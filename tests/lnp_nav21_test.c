@@ -16,7 +16,7 @@
  *   8. the levels' knob elsewhere (PLACES, EDIT, GLO, the drums): nothing (the page, the sound, the bank kept); the
  *      pages' knob still walks a bank's pages (PLACES > BANK)
  *   9. HOME from a preset's or the drums' pages: back where their button opened them (PLACES, MIX, BANKS, STAGE)
- *  10. STAGE's help line: "SAVE: ALL PRESETS" in rehearsal (Show's EDIT<SONG>GLO: tests/lnp_view_test.c)
+ *  10. STAGE's help line: "SAVE: ALL PRESETS" in rehearsal; Show's HOME: BANK LIST (SMK PATCH: BANK LIST), still
  *  12. (2.1, UX on a6de79f) the texts: KNOB 4 PUT IN on PRESETS, BANK / OPEN on BANKS; the bank's pages by their own
  *      names (NAME 3/6, DRUMS 4/6); MIX's first column the place, not a squeezed name; ADD TO LIST, IN LIST; the tips
  *      (the wheels PRESET / BANK, ALGO: BPM, SEQ: THE DRUMS, A BANK CAN BE A SONG kept, no HOLD EDIT FOR SOUNDS) and
@@ -350,6 +350,10 @@ int main(int argc, char **argv)
     /* 10. STAGE's help line */
     FORK(lnp_tips = 0; stage(); frames(3);
          CHECK(hint_is(BOARD_SMK37 ? "PARA: ALL PRESETS" : "SAVE: ALL PRESETS", 4), "STAGE's help: SAVE: ALL PRESETS"));
+    FORK(lnp_show = 1; lnp_show_list = 0; lnp_cue = LNP_NONE; stage(); frames(3);
+         CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", 104), "Show's help: HOME: BANK LIST");
+         fm1_ms += 9000; frames(3);
+         CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", 104), "Show's help: still, 9 s on"));
 
     /* 12. the texts */
     FORK(press(B_SAVE);

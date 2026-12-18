@@ -596,17 +596,16 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
     } else {
         const char *hn = LNP_TIP_KNOBS;                  /* (QA QW-V20-E12: the knobs as printed; SELECT's role is
                                                           * printed PRESETS; 2.1, UX: PRESET and BANK, lnp_tips.h) */
-        const char *hh = lnp_show ? (BOARD_SMK37 ? "GLOBE<BANK>BT" : "EDIT<BANK>GLO") :   /* (2.0.1, QA BF-F-02,
-                                                          * coordinator: Show's way to the songs, fixed: Show's screen
-                                                          * still with nothing touched, QA fuzz; 2.0.2, Marketing: on the
-                                                          * SMK GLOBE is the song before, BT the next, as B_GLO below) */
+        const char *hh = lnp_show ? "HOME: BANK LIST" :  /* (2.0.1, QA BF-F-02: Show's line fixed, Show's screen still
+                                                          * with nothing touched, QA fuzz. 2.1, the coordinator on QA
+                                                          * N21-04: HOME's list of the banks, was EDIT<BANK>GLO; the
+                                                          * SMK's HOME by its printed name, PATCH, lnp_bw) */
                          lnp_cur == LNP_NONE ? "SAVE: NEW BANK" :
                          LNP_HINT_ALLP;                  /* (2.1, Jim 2026-12-18: fixed, the way to every preset; the
                                                           * tips still turn above it) */
         if (tip && str_eq(hh, tip))
             hh = hn;                                     /* (1.0, QA: not the tip above it twice: the knobs then) */
-        if (!lnp_show)
-            hh = lnp_bw(hh);
+        hh = lnp_bw(hh);
         if ((int32_t)text_w(&FONT_S, hh) <= 236 - (int32_t)x)
             cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, LNP_SY_FOOT + 2, &FONT_S, hh, C_DIM);
     }
