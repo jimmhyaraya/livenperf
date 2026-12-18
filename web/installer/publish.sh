@@ -22,7 +22,7 @@ else
   OUT=${OUT:-../../docs/install}
   node test/install.cjs "$PKG_DIR"
 fi
-BUILD=$(cat index.html js/*.js ../fm1ota.js ../editor/js/examples.js ../editor/js/proto.js ../editor/js/fm6.js $MANIFEST pick.svg | sha256sum | cut -c1-8)
+BUILD=$( { [ "$FLAVOR" = yei ] && cat publish.sh; cat index.html js/*.js ../fm1ota.js ../editor/js/examples.js ../editor/js/proto.js ../editor/js/fm6.js $MANIFEST pick.svg; } | sha256sum | cut -c1-8)
 rm -rf "$OUT"
 mkdir -p "$OUT/js" "$OUT/firmware"
 sed -e "s/@BUILD@/$BUILD/g" index.html > "$OUT/index.html"
@@ -31,6 +31,13 @@ for f in js/*.js ../fm1ota.js ../editor/js/examples.js ../editor/js/proto.js ../
 done
 if [ "$FLAVOR" = yei ]; then
   sed -i -e 's|<title>LIVEnPERF installer</title>|<title>LIVEnPERF Yei Edition installer</title>|' -e 's|<b>LIVEnPERF</b>|<b>LIVEnPERF Yei Edition</b>|' -e 's|href="\.\./editor/"|href="../../editor/"|' -e 's|href="\.\./manual/"|href="../manual/"|' "$OUT/index.html"
+  # no examples for the Yei (samples and FM6 voices are LIVEnPERF's; the Yei has neither): box hidden and unticked
+  sed -i -e 's|id="exOn" checked|id="exOn"|' -e 's|</head>|<style>#exBox{display:none!important}</style></head>|' "$OUT/index.html"
+  # the Yei's own wording (the common texts name LIVEnPERF and the FM-1)
+  sed -i -e 's|title: "Install LIVEnPERF"|title: "Install LIVEnPERF Yei Edition"|' -e 's|Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite|Install or update the LIVEnPERF Yei Edition on an SMK-37 Pro or SMK-37 Elite|' \
+    -e 's|LIVEnPERF is new firmware\. Install it|the Yei Edition is new firmware. Install it|' -e 's|`Install LIVEnPERF \${v} on the|`Install the Yei Edition ${v} on the|' \
+    -e 's|title: "Instalar LIVEnPERF"|title: "Instalar LIVEnPERF Yei Edition"|' -e 's|Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite|Instala o actualiza la LIVEnPERF Yei Edition en un SMK-37 Pro o SMK-37 Elite|' \
+    -e 's|LIVEnPERF es un firmware nuevo\. Inst|la Yei Edition es un firmware nuevo. Inst|' -e 's|`Instalar LIVEnPERF \${v} en el|`Instalar la Yei Edition ${v} en el|' "$OUT/js/installer.js"
   sed -i -e 's|"\.\./samples/examples/"|"../../samples/examples/"|' -e 's|"\.\./fm6/examples/|"../../fm6/examples/|' "$OUT/js/installer.js"
 fi
 cp pick.svg "$OUT/"; cp $MANIFEST "$OUT/packages.json"

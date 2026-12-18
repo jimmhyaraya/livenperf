@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=f75f8365";
-import { checkPackage, modelOf } from "./pkg.js?v=f75f8365";
-import * as EX from "./examples.js?v=f75f8365";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=f75f8365";
-import { FM6 } from "./fm6.js?v=f75f8365";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=ca6c01fa";
+import { checkPackage, modelOf } from "./pkg.js?v=ca6c01fa";
+import * as EX from "./examples.js?v=ca6c01fa";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ca6c01fa";
+import { FM6 } from "./fm6.js?v=ca6c01fa";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -24,7 +24,7 @@ const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_(9\d\d|567\d{3}|568\d{3})$/i;   //
 
 const T = {
   en: {
-    other: "Español", title: "Install LIVEnPERF", lead: "Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite, from this page. The package is checked byte by byte before anything is sent.",
+    other: "Español", title: "Install LIVEnPERF Yei Edition", lead: "Install or update the LIVEnPERF Yei Edition on an SMK-37 Pro or SMK-37 Elite, from this page. The package is checked byte by byte before anything is sent.",
     beforeT: "Before you start",
     b1: "Use Chrome or Edge on a computer, or Chrome on Android.",
     b2: "Connect the unit with a USB data cable straight to the computer: no hub, no adapter chain.",
@@ -33,10 +33,10 @@ const T = {
     s1: "1. Find the unit", connect: "Connect", searching: "Looking for the unit…",
     s2: "2. Model", modelHelp: "Read the model on the label under the unit or on its box.",
     s3: "3. Install",
-    go: (v, m) => `Install LIVEnPERF ${v} on the ${m}`, goResume: (m) => `Finish the interrupted update (${m})`,
+    go: (v, m) => `Install the Yei Edition ${v} on the ${m}`, goResume: (m) => `Finish the interrupted update (${m})`,
     assisted: "Not available here yet: on this model, an install cut off halfway cannot be recovered from the browser. Install it only with assistance (see the manual).",
     soon: "only with assistance",
-    betaT: "Beta testers wanted: LIVEnPERF is new firmware. Install it, play it, and tell us what you find.",
+    betaT: "Beta testers wanted: the Yei Edition is new firmware. Install it, play it, and tell us what you find.",
     xiaoWarn: (m) => `Keep the ${m} connected directly to the computer (no USB hub) until the install finishes. If an install on an SMK-37 is cut off halfway, recovering the keyboard needs the XIAO rescue cable (a Seeed XIAO RP2040, a few dollars): it is recommended to have one.`,
     resumeWarn: (m) => `Keep the ${m} connected directly to the computer (no USB hub) until the install finishes. If it is cut off anyway, switch the keyboard off and on: it comes back in update mode, then press Connect and Install to finish. Last resort, if it does not come back: the XIAO rescue cable.`,
     fm1Beta: "FM-1: beta. Versions 1.1 and 1.2 have been tested on the SMK-37 Pro and Elite, not yet on a real FM-1. Back up your setup with the editor before updating, and tell us how it goes.",
@@ -112,7 +112,7 @@ const T = {
     credits: "Based on SLOOP by isod89 and Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, no warranty. M-VAVE, FM-1 and SMK-37 are trademarks of their owners.",
   },
   es: {
-    other: "English", title: "Instalar LIVEnPERF", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
+    other: "English", title: "Instalar LIVEnPERF Yei Edition", lead: "Instala o actualiza la LIVEnPERF Yei Edition en un SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
     beforeT: "Antes de empezar",
     b1: "Usa Chrome o Edge en un computador, o Chrome en Android.",
     b2: "Conecta el equipo con un cable USB de datos directo al computador: sin hub ni cadenas de adaptadores.",
@@ -121,10 +121,10 @@ const T = {
     s1: "1. Buscar el equipo", connect: "Conectar", searching: "Buscando el equipo…",
     s2: "2. Modelo", modelHelp: "Lee el modelo en la etiqueta de abajo del equipo o en su caja.",
     s3: "3. Instalar",
-    go: (v, m) => `Instalar LIVEnPERF ${v} en el ${m}`, goResume: (m) => `Terminar la actualización interrumpida (${m})`,
+    go: (v, m) => `Instalar la Yei Edition ${v} en el ${m}`, goResume: (m) => `Terminar la actualización interrumpida (${m})`,
     assisted: "Todavía no disponible aquí: en este modelo, una instalación cortada a medias no se puede recuperar desde el navegador. Instálalo solo con asistencia (ver el manual).",
     soon: "solo con asistencia",
-    betaT: "Se buscan beta testers: LIVEnPERF es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
+    betaT: "Se buscan beta testers: la Yei Edition es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
     xiaoWarn: (m) => `Mantén el ${m} conectado directo al computador (sin hub USB) hasta que termine la instalación. Si una instalación en un SMK-37 se corta a medias, recuperar el teclado requiere el cable de rescate XIAO (una Seeed XIAO RP2040, de pocos dólares): se recomienda tener uno.`,
     resumeWarn: (m) => `Mantén el ${m} conectado directo al computador (sin hub USB) hasta que termine la instalación. Si aun así se corta, apaga y enciende el teclado: vuelve en modo de actualización; presiona Conectar e Instalar para terminar. Último recurso, si no vuelve: el cable de rescate XIAO.`,
     fm1Beta: "FM-1: beta. Las versiones 1.1 y 1.2 se probaron en el SMK-37 Pro y Elite, pero aún no en un FM-1 real. Respalda tu configuración con el editor antes de actualizar y cuéntanos cómo te va.",
