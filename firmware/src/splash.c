@@ -40,12 +40,13 @@ UI_SMALL static const uint8_t *lnp_spl_rows(const uint8_t *p, uint32_t rows)   /
 }
 
 UI_SMALL static const char *lnp_version(void) { return "v" LNP_VERSION LNP_TEST_TAG; }   /* (GLO > INFO) */
-/* the boot screen: the picture (the stage, the wordmark), who made it, where it comes from, the version */
+/* the boot screen: the picture (the stage, the wordmark), who made it, the version (2.1, Jim: the credits to SLOOP
+ * and Felucca only in GLO > INFO and the documentation, the band with room) */
 UI_SMALL static void sloop_splash(void)
 {
-    static const char *const T[3] = {"by jimmhy araya", "based on sloop / felucca", "v" LNP_VERSION LNP_TEST_TAG};
-    static const uint8_t Y[3] = {6, 20, 37};
-    const uint16_t C[3] = {RGB(197, 198, 205), RGB(176, 112, 32), RGB(176, 112, 32)};
+    static const char *const T[2] = {"by jimmhy araya", "v" LNP_VERSION LNP_TEST_TAG};
+    static const uint8_t Y[2] = {8, 30};
+    const uint16_t C[2] = {RGB(197, 198, 205), RGB(176, 112, 32)};
     const uint8_t *p = LNP_SPL;
     uint32_t i, y, n;
     for (y = 0; y < LNP_SPL_H; y += n) {
@@ -55,7 +56,7 @@ UI_SMALL static void sloop_splash(void)
         cv_blit(0, y);
     }
     cv_begin(240, 240u - LNP_SPL_H, C_BLACK);
-    for (i = 0; i < 3u; i++)
+    for (i = 0; i < 2u; i++)
         cv_text(120 - text_w(&FONT_S, T[i]) / 2, Y[i], &FONT_S, T[i], C[i]);
     cv_blit(0, LNP_SPL_H);
 }
