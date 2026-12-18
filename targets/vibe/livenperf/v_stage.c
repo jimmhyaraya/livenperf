@@ -443,6 +443,15 @@ static void vs_read(void)
         vs_first = (uint8_t)(vs_v.n > 4u ? vs_v.n - 4u : 0u);
     vs_v.first = vs_first;
 }
+static void vs_nm12(uint32_t place, char *nm)      /* (2.0.1) the big view's names: 12 letters, as the FM-1's */
+{
+    char eng[10];
+    lnp_lbl_n = 12;
+    if (!lnp_place_info(place, nm, eng))
+        nm[0] = 0;
+    lnp_lbl_n = 8;
+}
+static int vs_big(void) { return vs_v.sel != 0xFFu && vs_v.sel < vs_v.n && !lnp_snd_listing(); }
 static void vs_sounds(void)
 {
     char b[24];
@@ -453,7 +462,54 @@ static void vs_sounds(void)
         vg_text(lnp_cur == LNP_NONE ? "NO SONG" : "NO SOUNDS IN THIS SONG: SOUNDS (F2) ADDS ONE", 240, VS_SY + 26,
                 VG_BOLD, VS_DIM, VG_CENTER);
     }
-    for (k = 0; k < 4u && vs_v.first + k < vs_v.n; k++) {
+    if (vs_big()) {                                /* (2.0.1, Jim 2026-12-18, Core 2d51d0f) playing: the chosen sound
+                                                    * big; the four cards only while SELECT searches (lnp_snd_listing) */
+        const lnp_vsnd_t *s = &vs_v.s[vs_v.sel];
+        vg_rect(10, VS_SY, 460, VS_SH, vg_mix(0x000000, VS_AM, 0.18f));
+        vg_frame(10, VS_SY, 460, VS_SH, 2, VS_AM);
+        fmt_int(b, (int32_t)vs_v.sel + 1);
+        str_cpy(b + str_len(b), " / ", sizeof b - str_len(b));
+        fmt_int(b + str_len(b), (int32_t)vs_v.n);
+        vg_text(b, 18, VS_SY + 4, VG_SMALL, VS_MID, VG_LEFT);
+        vg_text(s->kind == 2 ? "USER" : s->eng, 462, VS_SY + 4, VG_SMALL, VS_MID, VG_RIGHT);
+        if (s->ring)
+            vg_text("\xE2\x96\xB6 RINGING", 240, VS_SY + 4, VG_SMALL, VS_GR, VG_CENTER);
+        vs_nm12(s->place, b);
+        while (str_len(b) > 1u && vg_text_width(b, VG_BIG) > 400)
+            b[str_len(b) - 1u] = 0;
+        vg_text(b, 240, VS_SY + 17, VG_BIG, VS_AM, VG_CENTER);
+        for (k = 0; k < 3u; k++) {                 /* the one before, the LAYER, the one after */
+            const lnp_vsnd_t *o = 0;
+            uint32_t j;
+            if (k == 0u && vs_v.sel)
+                o = &vs_v.s[vs_v.sel - 1u];
+            else if (k == 2u && vs_v.sel + 1u < vs_v.n)
+                o = &vs_v.s[vs_v.sel + 1u];
+            else if (k == 1u && s->layer != 0xFFu)
+                for (j = 0; j < vs_v.n; j++)
+                    if (vs_v.s[j].place == s->layer)
+                        o = &vs_v.s[j];
+            if (!o)
+                continue;
+            {
+                char nm[16];
+                uint32_t L = 0;
+                vs_nm12(o->place, nm);
+                do {
+                    if (L)
+                        nm[str_len(nm) - 1u] = 0;
+                    L = 1;
+                    str_cpy(b, k == 0u ? "< " : k == 1u ? "+ LAYER " : "", sizeof b);
+                    str_cpy(b + str_len(b), nm, sizeof b - str_len(b));
+                    if (k == 2u)
+                        str_cpy(b + str_len(b), " >", sizeof b - str_len(b));
+                } while (str_len(nm) > 1u && vg_text_width(b, VG_SMALL) > (k == 1u ? 150 : 140));
+            }
+            vg_text(b, k == 0u ? 18 : k == 1u ? 240 : 462, VS_SY + 50, VG_SMALL, k == 1u ? 0xAA78DC : VS_DIM,
+                    k == 0u ? VG_LEFT : k == 1u ? VG_CENTER : VG_RIGHT);
+        }
+    }
+    for (k = 0; k < 4u && vs_v.first + k < vs_v.n && !vs_big(); k++) {
         const lnp_vsnd_t *s = &vs_v.s[vs_v.first + k];
         int x = VS_CX[k], sel = vs_v.first + k == vs_v.sel;
         uint32_t c = sel ? VS_AM : VS_MID;
@@ -473,9 +529,9 @@ static void vs_sounds(void)
         else if (s->layer != 0xFFu)
             vg_text("+ LAYER", x + 5, VS_SY + 50, VG_SMALL, 0xAA78DC, VG_LEFT);
     }
-    if (vs_v.first)                                /* more to the left / right: ◀ ▶ (B) scroll */
+    if (vs_v.first && !vs_big())                   /* more to the left / right: ◀ ▶ (B) scroll */
         vg_text("\xE2\x97\x80", 2, VS_SY + 26, VG_BOLD, VS_AM, VG_LEFT);
-    if (vs_v.first + 4u < vs_v.n)
+    if (vs_v.first + 4u < vs_v.n && !vs_big())
         vg_text("\xE2\x96\xB6", 478, VS_SY + 26, VG_BOLD, VS_AM, VG_RIGHT);
     i = vs_v.sel != 0xFFu ? vs_v.s[vs_v.sel].place + 1u : 0u;   /* (coordinator D2: always the place's number, as the
                                                     * cards and SOUNDS: SOUND 4/16) */
@@ -512,6 +568,16 @@ static void vs_snd_touch(int x, int y)             /* a DOWN in the cards or the
     if (y < VS_SY || y >= VS_SY + VS_SH)
         return;
     vs_read();
+    if (vs_big()) {                                /* (2.0.1) the big one: its sides the one before / after, the middle
+                                                    * EDIT as the chosen card was */
+        if (x < 130 && vs_v.sel)
+            lnp_play_place(vs_v.s[vs_v.sel - 1u].place);
+        else if (x >= 350 && vs_v.sel + 1u < vs_v.n)
+            lnp_play_place(vs_v.s[vs_v.sel + 1u].place);
+        else if (x >= 130 && x < 350 && !lnp_show)
+            vq_put(VQ_TAP, B_EDIT, 80, 0);
+        return;
+    }
     for (k = 0; k < 4u && vs_v.first + k < vs_v.n; k++)
         if (x >= VS_CX[k] && x < VS_CX[k] + 111) {
             if (vs_v.first + k == vs_v.sel && !lnp_show)

@@ -394,9 +394,8 @@ static int vu_event(const vibe_event *e)           /* SEND TO's KNOB 2 (WHERE), 
             ui_message("RETURN: OUT  DATA: SAVE");
         return 1;
     }
-    if (e->type == VIBE_EV_ENCODER && e->id == VE_DATA && (vu_send_on() || vo_on()))
-        return 1;                                  /* (QA VB-15) PUT ON, SEND TO: DATA (the track) would change the
-                                                    * sound being put or sent under the question */
+    /* (QA VB-15 was here: DATA, the track, blocked in PUT ON / SEND TO. Core 2.0.1 2d51d0f: DATA off STAGE is KNOB 1,
+     * which both pages take as their own: no block) */
     if (e->type == VIBE_EV_ENCODER && e->id == VE_2 && vu_send_on() && e->value != 0.0f) {
         vu_where(e->value > 0.0f ? 1 : -1);
         return 1;
