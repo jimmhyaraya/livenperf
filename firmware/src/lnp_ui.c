@@ -277,7 +277,7 @@ UI_SMALL static int lnp_glo_page(void)                   /* a GLO page shown (no
  * "ENV 2/2"); k of n */
 UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n)
 {
-    static const char *const LVN[6] = {"", "BANK LIST", "BANK", "PARTS", "PLACES", "GROOVES"};   /* (2.1 names) */
+    static const char *const LVN[6] = {"", "BANK LIST", "BANK", "PARTS", "PRESETS", "GROOVES"};   /* (2.1 names) */
     /* (0.9, Jim 2026-12-08: the sound's pages say what they are, the family and the page, 12 letters at most with
      * " k/n": the sound's name, up to 12, keeps its room beside it) */
     static const char *const PGN[][2] = {{"FX", "FX SENDS"}, {"SLICER", "FX SLICE"}, {"INSERT", "FX COLOR"},
