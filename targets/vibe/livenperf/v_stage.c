@@ -48,7 +48,7 @@ static uint32_t v_tcol(uint32_t t)
 static const char *vt_act(const char *a)           /* (2.1, UX: K4 says what ENTER does: ADD, OPEN, LOAD) */
 {
 #if LNP_V21
-    if (str_eq(a, "USE"))
+    if (str_eq(a, "USE") || str_eq(a, "PUT IN"))
         return "ADD";
     if (str_eq(a, "ENTER"))
         return "OPEN";
@@ -490,7 +490,7 @@ static void vs_sounds(void)
     vs_read();
     if (!vs_v.n) {
         vg_frame(10, VS_SY, 460, VS_SH, 1, VS_SEP);
-        vg_text(lnp_cur == LNP_NONE ? VT("NO SONG", "NO BANK") : VT("NO SOUNDS IN THIS SONG: SOUNDS (F2) ADDS ONE", "NO PRESETS IN THIS BANK: SAVE, PRESETS"), 240, VS_SY + 26,
+        vg_text(lnp_cur == LNP_NONE ? VT("NO SONG", "NO BANK") : VT("NO SOUNDS IN THIS SONG: SOUNDS (F2) ADDS ONE", "NO PRESETS IN THIS BANK: ENTER, PRESETS"), 240, VS_SY + 26,
                 VG_BOLD, VS_DIM, VG_CENTER);
     }
     if (vs_big()) {                                /* (2.0.1, Jim 2026-12-18, Core 2d51d0f) playing: the chosen sound
@@ -714,6 +714,9 @@ static void vs_draw(void)
     char nm[24];
     uint32_t ring = v_home_held();
     vs_header();
+#if LNP_V21
+    v_list_msg();
+#endif
     vs_band();
     if (lnp_cur != LNP_NONE)
         lnp_name(lnp_cur, nm);
@@ -893,6 +896,10 @@ static void vs_brw_head2(int tab)                  /* tab: 0 SOUNDS, 1 BROWSE li
             lnp_slot_label(b + 5, lnp_cur);
         w = 64 + w + 12 + (uint32_t)vg_text(b, 64 + (int)w + 12, 10, VG_SMALL, VS_MID, VG_LEFT) + 8;
         vg_text(nm, (int)w, 10, VG_BOLD, VS_HI, VG_LEFT);
+        goto bpm;
+    }
+    if (tab == -2) {                               /* (2.1, UX: a bank's NAME says the bank alone) */
+        vg_text(nm, 64 + (int)w + 12, 10, VG_BOLD, VS_HI, VG_LEFT);
         goto bpm;
     }
 #endif

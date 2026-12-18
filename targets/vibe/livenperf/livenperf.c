@@ -129,6 +129,7 @@ static int8_t vb_label(uint32_t vb)               /* VIBE button -> FM-1 label (
 #define V_LIST_SWAP 0                              /* (2.1) 1: swap A/B on the lists here (core before a886ffd); 0: the core swaps them (lnp_lists_wheel) */
 #endif
 #if LNP_V21
+static uint8_t v_view;                             /* (below: the native view drawn last) */
 static int v_in_lists(void)                        /* (2.1) PRESETS, BANKS, BANK LIST: the level of the lists */
 {
     const page_t *pg = cur_page();
@@ -137,10 +138,11 @@ static int v_in_lists(void)                        /* (2.1) PRESETS, BANKS, BANK
 }
 static void v_list_msg(void)                       /* (2.1, UX: a message of one list not left on another) */
 {
-    static uint8_t last = 0xFFu;
-    if (last != 0xFFu && last != ui.page && v_in_lists())
-        ui.msg_t = 0, ui.msg[0] = 0;
-    last = (uint8_t)ui.page;
+    static uint32_t last = 0xFFFFFFFFu;
+    uint32_t now = (uint32_t)v_view << 16 | (lnp_stage ? 0xFEu : (uint32_t)ui.page);
+    if (last != 0xFFFFFFFFu && last != now && (v_in_lists() || lnp_show))   /* (UX: in SHOW too, STAGE and the lists) */
+        ui.msg_t = 0, ui.msg[0] = 0, ui.force = 1;
+    last = now;
 }
 #endif
 static int8_t ve_role(uint32_t ve)                /* VIBE encoder -> FM-1 encoder role (EN_*), -1 = none */
@@ -444,12 +446,21 @@ void vibe_on_init(float sample_rate)
 #define V_HSW_SET(i) (v_help_sw[((unsigned)(i) >> 5) & 3u] |= 1u << ((unsigned)(i) & 31u))
 static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
+#if LNP_V21                                        /* (2.1, UX: the quick start's words; ENTER, not the FM-1's SAVE) */
+    "ENCODERS 1-4", "the page's knobs 1-4", "A", "the bank \xC2\xB7 in lists: the tabs",
+    "B", "the preset \xC2\xB7 lists: rows \xC2\xB7 else pages", "DATA", "tempo on STAGE \xC2\xB7 elsewhere: KNOB 1",
+    "K1-K6", "SEL ENV LFO ARP FX: edit the preset \xC2\xB7 SEQ: drums", "RETURN", "back (held 3 s: SHOW / REH)",
+    "DATA PUSH / ENTER", "STAGE: all presets \xC2\xB7 else down (held: store)", "ENTER held", "FOCUS: DATA walks, ENTER presses",
+    "PLAY  STOP  REC  OCT", "transport; REC: TAP; OCT: octave", "F1-F6", "the row on screen",
+    "TOUCH", "rows, tabs, tracks; pick: up; ENTER value: ENTER"};
+#else
     "ENCODERS 1-4", "the page's knobs 1-4", "A", VT("levels: STAGE, SETLIST, SONG, SOUNDS", "STAGE: the bank; lists: the tabs"),
     "B", VT("STAGE: the sound; elsewhere: pages", "STAGE: the preset; lists: rows; else pages"), "DATA", "STAGE: tempo; elsewhere: KNOB 1",
     "K1-K6", VT("SEL ENV LFO ARP FX: sound; SEQ: drums", "SEL ENV LFO ARP FX: preset; SEQ: drums"), "RETURN", "up a level (held 3 s: SHOW / REH)",
     "DATA PUSH / ENTER", VT("SAVE: one level down (DATA held: store)", "SAVE: down; STAGE: the lists (held: store)"), "ENTER held", "FOCUS: DATA walks, ENTER presses",
     "PLAY  STOP  REC  OCT", "transport; REC: TAP; OCT: octave", "F1-F6", "the row on screen",
-    "TOUCH", "rows, tabs, tracks; pick: up; SAVE value: SAVE"};   /* (QA TRANSVERSAL-13: fits its row; Marketing's
+    "TOUCH", "rows, tabs, tracks; pick: up; SAVE value: SAVE"};
+#endif   /* (QA TRANSVERSAL-13: fits its row; Marketing's
                                                     * 2.0 audit: DATA and B as the core has them, RETURN by its name) */
 /* (Jim 2026-12-16, in REAPER: "which one is ENTER?") the first start's one screen: the way down, up and around. Any
  * control closes it (that press does nothing else); the HOME help above has it all again */
@@ -1048,6 +1059,9 @@ void vibe_on_draw(uint16_t *fb)
         v_blit_scaled(fb), v_view = 0;
         v_column();
     }
+#if LNP_V21
+    v_list_msg();                                 /* (the view just drawn: a message of the last one goes) */
+#endif
     V_MT_LEAVE();
 #if V_HAS_MEDIA
     v_media_poll();                               /* (Port C) its own lock, only on the core's calls (the door, up_*) */

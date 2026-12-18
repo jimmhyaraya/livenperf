@@ -52,6 +52,10 @@ static void vn_msg(void)
 }
 static void vn_knob4(int x, const char *lb, const char *v, uint32_t c, int lit, int last)
 {
+#if LNP_V21
+    if (lb && str_eq(lb, "SAVE"))                  /* (2.1, UX: the VIBE's key is ENTER; SAVE is the FM-1's) */
+        lb = "ENTER";
+#endif
     vg_text(lb, x + 4, 224, VG_BOLD, c, VG_LEFT);
     vg_text(v, x + 4, 238, VG_BIG, lit ? VS_HI : VS_DIM, VG_LEFT);
     if (!last)

@@ -503,19 +503,22 @@ static int vl_tab_touch(int x)                     /* a touch on the tab bar: th
     t = vl_tab_at(x);
     if (t < 0)
         return 0;
-    if ((uint32_t)t != vl_ct)
-        lnp_page_walk(t - (int)vl_ct), ui.force = 1;
+    if ((uint32_t)t != vl_ct) {
+#if LNP_V21                                        /* (2.1, UX: on the lists the pages' wheel walks rows now) */
+        if (v_in_lists())
+            lnp_page_step(t - (int)vl_ct);
+        else
+#endif
+            lnp_page_walk(t - (int)vl_ct);
+        ui.force = 1;
+    }
     return 1;
 }
 static void vl_touch(int x, int y)
 {
     uint32_t g = cur_page()->graph;
     if (y >= 40 && y < 68) {                       /* a tab: that page */
-        int t;
-        vl_tabs();
-        t = vl_tab_at(x);
-        if (t >= 0 && (uint32_t)t != vl_ct)
-            lnp_page_walk(t - (int)vl_ct), ui.force = 1;
+        vl_tab_touch(x);
     } else if (y >= 282) {
         vl_key(x / 80);
     } else if (g == GR_LSET && lnp_spk && y >= 72 && y < 72 + 6 * 24) {   /* (VB-07) the picker's row: that song */

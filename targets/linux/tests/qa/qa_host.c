@@ -415,14 +415,14 @@ static void sc_songs(void)
     AT(2) peer_cmd("b 0"); WAIT(800);
     AT(3) peer_q();
           /* (a fresh flash has one song, MY ATUN: > says LAST SONG and keeps it) */
-          CHECK(strstr(H.msgs, "LAST SONG") != 0, "> on the only song: the host says LAST SONG (%s)", H.msgs);
+          CHECK(strstr(H.msgs, "LAST BANK") != 0, "> on the only song: the host says LAST BANK (%s)", H.msgs);
           CHECK(!strcmp(H.txt[0], save_txt0) && !strcmp(H.txt[2], "STAGE"), "> : still the same song, still STAGE ('%s', '%s')", H.txt[0], H.txt[2]);
           CHECK(!strcmp(P.txt[0], H.txt[0]) && !strcmp(P.scr[2], H.txt[0]), "the SMK shows the host's song ('%s' / '%s')", P.scr[2], H.txt[0]);
           shot("next-song");
           peer_cmd("b %x", 1u << HW_LEFT); WAIT(60);
     AT(4) peer_cmd("b 0"); WAIT(800);
     AT(5) peer_q();
-          CHECK(strstr(H.msgs, "FIRST SONG") != 0, "< on the only song: FIRST SONG (%s)", H.msgs);
+          CHECK(strstr(H.msgs, "FIRST BANK") != 0, "< on the only song: FIRST BANK (%s)", H.msgs);
           CHECK(!strcmp(H.txt[0], save_txt0), "< : the same song ('%s' / '%s')", H.txt[0], save_txt0);
           CHECK(!strcmp(P.scr[2], save_txt0), "the SMK shows it ('%s')", P.scr[2]);
           peer_cmd("e 0 -6"); WAIT(150);                       /* K1 = MASTER (the peer's encoder 0) */
@@ -673,7 +673,7 @@ static void sc_save_held(void)
     AT(0) peer_cmd("m 1"); WAIT(1500);
     AT(1) flash_signature(flash_sig); peer_cmd("b %x", HW(QB_SAVE)); WAIT(2600);
     AT(2) peer_cmd("b 0"); WAIT(1500);
-    AT(3) CHECK(strstr(H.msgs, "SONG SAVED") != 0, "SAVE held 2.5 s from the SMK: the host stores the song, as its own SAVE (messages: %s)", H.msgs);
+    AT(3) CHECK(strstr(H.msgs, "BANK SAVED") != 0, "SAVE held 2.5 s from the SMK: the host stores the song, as its own SAVE (messages: %s)", H.msgs);
           shot("save-held");
           DONE();
     }
