@@ -691,5 +691,15 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   TRACK: NO SOUND), as lnp_pages.c says it; ui_studio.c drum_black_pick "DRUM KICK" (was SOUND KICK, QA M21-20).
   SLOOP's own song arranger texts (project.c, ui_song.c, ui_layers.c,
   ui_studio.c, ui_input.c) keep SONG: that song is the arrangement, not a bank.
+- LIVEnPERF 2.2 (Jim: no click when a control moves; the Yei Edition's VOLUME fix, 6c177684): gains held for a block
+  of CTL samples stepped at its edge. Each now goes from the last block's value to this one's sample by sample, the
+  same samples while nothing moves (the golden renders unchanged). fx.c: mix_part_run a part's CHO / DLY / REV sends
+  (snd_last; THROW and STAGE SPACE through them); fx_buses the delay's REPEAT and LEVEL (dly_fb_last, dly_mix_last);
+  dust_process the drive, and the block DUST leaves or reaches 0 a fade (dust.d); mix_block USB AUDIO = FULL's MUTE
+  (usb_mute_was); djf_block / djf_run (master FILTER and the track FILTER): at open a fade to the signal over DJF_XO
+  blocks (djf_t xo), across the centre open first. drums.c drums_mix LEVEL, PAN and the sends (DR_RAMP, drums.g0 /
+  g1); slicer.c slicer_drums PAN and the sends from those. punch.c FLANGER's feedback in over its first 64 samples.
+  tests/lnp_ramp_test.c (each control, PUNCH's 27 effects, a scene / bank change in rehearsal and SHOW).
+
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
