@@ -144,7 +144,7 @@ static const char *vl_act(void)
 static uint8_t vl_first;
 static void vl_set_draw(void)
 {
-#if LNP_V21
+#if LNP_V21 && !LNP_V22                         /* (2.2: four tabs, no room; the tab says it) */
     vg_text("THE ORDER OF BANKS FOR A SHOW", 470, 49, VG_SMALL, VS_DIM, VG_RIGHT);   /* (2.1, UX: BANK LIST's subtitle) */
 #endif
     uint32_t r, n = lnp_set.n + 1u;                /* (+ the ADD SONG row) */
