@@ -277,6 +277,19 @@ int main(void)
     song.sel = 0;
     t = TSEL;
     set_engine_of(t, ENGI_JUNO);
+    {   /* before yei_store_init (or with no flash found): the zeroed index is not read */
+        up_rec_t r;
+        rand_rec(&r, 1);
+        memset(nor, 0xFF, sizeof nor);
+        check("before init: every preset factory, the natural order, saves refused (YEI_EFLASH), nothing written",
+              !yei_store_edited(0) && yei_order_at(3) == 3 && yei_store_count() == 0 && yei_store_load(0, &pr, nm) == 0 &&
+              yei_store_apply(0) == 1 && yei_store_save(0) == YEI_EFLASH && ys_put_rec(0, &r) == YEI_EFLASH &&
+              yei_store_reset(0) == 0 && yei_order_set(0, 0) == YEI_EFLASH && progs == 0 && erases_n == 0);
+        flash_ok = 0;
+        yei_store_init();
+        check("init with no flash found (flash_ok 0): still factory, not ready; a later init scans", !ys.ready &&
+              !yei_store_edited(0) && (flash_ok = 1, yei_store_init(), ys.ready && ys.ok));
+    }
     wipe();
     check("an empty (erased) area: no user's versions, the natural order 0..N-1", yei_store_count() == 0 &&
           !yei_store_edited(0) && yei_order_count() == YEI_NPRESETS && yei_order_at(0) == 0 &&
@@ -815,6 +828,52 @@ int main(void)
                   !request(ED_YEI_INFO, a, 1) && !request(ED_YEI_ORDER_GET, a, 2) && !request(ED_YEI_LIST, a, 0) &&
                   !request(ED_YEI_GET, a, 3) && !request(ED_YEI_RESET, a, 1) && !request(ED_YEI_RESET_ALL, a, 1));
         }
+    }
+
+    /* ---- random editor frames: whatever they say, RAM and flash agree ---- */
+    {
+        uint8_t a[700];
+        static uint8_t ed1[YEI_PRESET_MAX];
+        static uint16_t o1[YEI_NPRESETS];
+        uint32_t it, ok = 1, n;
+        wipe();
+        for (it = 0; it < 30000u && ok; it++) {
+            uint32_t cmd = ED_YEI_INFO + rnd() % 8u, k;
+            n = rnd() % 3u == 0u ? rnd() % 700u : rnd() % 12u;
+            if (cmd == ED_YEI_PUT && rnd() % 2u)
+                n = 3u + 9u + 2u * P_COUNT + 32u + rnd() % 3u * 17u;
+            if (cmd == ED_YEI_ORDER_SET && rnd() % 2u)
+                n = 4u + 2u * (rnd() % 97u);
+            for (k = 0; k < n; k++)
+                a[k] = (uint8_t)(rnd() & 127u);
+            if (cmd == ED_YEI_PUT && n > 12u) {      /* (often a valid record) */
+                a[1] &= 3u; a[2] = ENGI_JUNO;
+                for (k = 3; k < 11u; k++) a[k] = (uint8_t)('A' + rnd() % 26u);
+                a[11] = 0;
+                for (k = 12; k + 1u < 12u + 2u * P_COUNT && k + 1u < n; k += 2u) { a[k] = (uint8_t)(rnd() % 100u); a[k + 1] = 64; }
+            }
+            if (cmd == ED_YEI_ORDER_SET && n >= 4u) {
+                a[1] &= 3u; a[2] = (uint8_t)(rnd() % 4u); a[3] = (uint8_t)((n - 4u) / 2u);
+                for (k = 4; k + 1u < n; k += 2u) a[k + 1] &= 1u;
+            }
+            if (cmd == ED_YEI_RESET_ALL && rnd() % 50u)
+                continue;
+            request(cmd, a, n);
+            if (it % 1000u == 999u) {
+                for (k = 0; k < YEI_PRESET_MAX; k++)
+                    ed1[k] = (uint8_t)yei_store_edited((uint16_t)k);
+                for (k = 0; k < YEI_NPRESETS; k++)
+                    o1[k] = yei_order_at((uint16_t)k);
+                reboot();
+                for (k = 0; k < YEI_PRESET_MAX; k++)
+                    ok &= ed1[k] == yei_store_edited((uint16_t)k);
+                for (k = 0; k < YEI_NPRESETS; k++)
+                    ok &= o1[k] == yei_order_at((uint16_t)k);
+                ok &= order_whole();
+            }
+        }
+        check("30000 random editor frames (cmds 82..89, any length, often valid records / chunks): after each 1000 a "
+              "reboot finds what RAM had", ok && yei_store_count() > 0);
     }
 
     check("nothing ever written outside 0xB1000..0xBAFFF; no program across a page", outside == 0 && wraps == 0);

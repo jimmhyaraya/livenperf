@@ -550,6 +550,8 @@ static int ys_put_rec(uint32_t p, const up_rec_t *r)
     int s;
     if (p >= YEI_PRESET_MAX || !up_valid(r))
         return YEI_EARG;
+    if (!ys.ok)
+        return YEI_EFLASH;
     if (ys_idx[p] == YS_NONE && ys.nrec >= YEI_STORE_MAX)
         return YEI_EFULL;
     e.key = YS_KEY(YK_REC, p);
@@ -565,7 +567,7 @@ static int ys_put_rec(uint32_t p, const up_rec_t *r)
 }
 static int ys_get_rec(uint32_t p, up_rec_t *r)  /* 1 = the user's version of p, valid, in *r */
 {
-    if (p >= YEI_PRESET_MAX || ys_idx[p] == YS_NONE || st_read(ys_addr(ys_idx[p]) + 16u, r, sizeof *r))
+    if (!ys.ready || p >= YEI_PRESET_MAX || ys_idx[p] == YS_NONE || st_read(ys_addr(ys_idx[p]) + 16u, r, sizeof *r))
         return 0;
     return up_valid(r);
 }
@@ -641,16 +643,13 @@ void yei_store_init(void)
 {
     if (ys.ready)
         return;
-    if (!flash_ok) {                                    /* (not the expected part: RAM only, every preset factory) */
-        memset(&ys, 0, sizeof ys);
-        memset(ys_idx, YS_NONE, sizeof ys_idx);
-        memset(ys_obm, 0, sizeof ys_obm);
-        ys.ready = 1;
+    if (!flash_ok)                                      /* (not the expected part, or before persist_boot found it:
+                                                         * not ready, every preset factory; the next call scans) */
         return;
-    }
     ys_scan();
 }
-int yei_store_edited(uint16_t preset) { return preset < YEI_PRESET_MAX && ys_idx[preset] != YS_NONE; }
+/* (before yei_store_init, or without the flash: ys.ready 0, the .pool index not read: every preset factory) */
+int yei_store_edited(uint16_t preset) { return ys.ready && preset < YEI_PRESET_MAX && ys_idx[preset] != YS_NONE; }
 uint16_t yei_store_count(void) { return ys.nrec; }
 int yei_order_custom(void) { return ys.ord_n != 0; }
 
@@ -659,7 +658,7 @@ int yei_store_reset(uint16_t preset)
     int rc;
     if (preset >= YEI_PRESET_MAX)
         return YEI_EARG;
-    if (ys_idx[preset] == YS_NONE)
+    if (!yei_store_edited(preset))
         return 0;
     if (transport_busy())
         return YEI_EBUSY;
