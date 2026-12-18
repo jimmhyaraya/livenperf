@@ -1,0 +1,140 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* Yei Edition: J-COMBO's panel (the 60s transistor combo organ; WHEEL with its COMBO registrations, eng_wheel.c, engine 7),
+ * as the approved design has it (edicion-especial/fuente/build.py SYN: J-COMBO), on the panel framework (yei_panel.h).
+ *   K1..K8   VOICES:  REGISTRATION (WHEEL's REG: its 16 tonewheel ones and the 8 COMBO ones), SUB 16', BODY 8' 4', TOP
+ *                     (-8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, LEVEL
+ *            VIBRATO: VIB DEPTH (LFO > PITCH), VIB RATE (the LFO's), ROTARY (OFF SLOW FAST), VIB DELAY (the LFO's fade-in),
+ *                     CHORUS (the send), REVERB (the send), TREMOLO (LFO > AMP), GLIDE
+ *            FX:      J-106's
+ *   Changed from the design, to what the engine has: ROT SPEED is ROTARY's SLOW / FAST (K3, SEQ PLAY); BRIGHT is TOP
+ *   (K4 of VOICES); K4 / K5 / K8 of VIBRATO are VIB DELAY, CHORUS and GLIDE.
+ *   PADS     KNOBS RANGE GROUP | VIB ON (LFO > PITCH on / off, the depth kept) | VIB FAST (the vibrato's rate: 4.6 /
+ *            7.8 Hz) | PERC (on / off, the kind kept: 2ND first) | ROTARY (OFF -> SLOW -> FAST) | BASS (the bass
+ *            manual: an octave down, MONO legato; again: back, POLY) |
+ *            the eight COMBO registrations: GARAGE (C-FUL), SKA (C-STR), SURF (C-RED), PSYCH (C-MIX), BRIGHT (C-248),
+ *            MELLOW (C-SFT), DEEP (C-BAS: 16' and 8'), SOLO (C-FLT: one 8' tab); SUB / BODY / TOP back to 0
+ *   SEQ      held: ROTARY FAST (the speed switch held), as before on the release
+ *   SEQ PLAY ROTARY SLOW <-> FAST (from OFF: FAST) */
+#include "yei_panels_common.h"
+
+#define YC_C_VOI 0xFB4Bu         /* #ff6b5a */
+#define YC_C_VIB 0xFE89u         /* #ffd34d */
+#define YC_VIB_DEF 2             /* VIB ON with no depth kept: LIVEnPERF's COMBO presets' */
+#define YC_SLOW 86               /* VIB FAST off / on: P_LRATE (4.6 Hz, 7.8 Hz) */
+#define YC_FAST 96
+
+/* pads 8..15: the COMBO registrations (eng_wheel.c DRW_REG 16..23) */
+static const uint8_t YC_REG[8] = {20, 18, 19, 22, 17, 23, 21, 16};
+static int16_t yc_vib = YC_VIB_DEF;              /* the depth VIB ON puts back */
+static int16_t yc_perc = 1;                      /* the PERC kind PERC puts back (2ND) */
+
+static void ycombo_press(int p)
+{
+    track_t *t = TSEL;
+    static const char *const ROT[3] = {"OFF", "SLOW", "FAST"};
+    static const char *const RN[8] = {"GARAGE", "SKA", "SURF", "PSYCH", "BRIGHT", "MELLOW", "DEEP", "SOLO"};
+    if (ypn_common_pad(t, p, -1, -1, -1, -1))  /* (RANGE only: no LFO TRIG HOLD ARP MANUAL pads) */
+        return;
+    switch (p) {
+    case 3:                                     /* VIB ON */
+        if (t->p[P_LD_PIT]) {
+            yc_vib = t->p[P_LD_PIT];
+            yei_put(t, P_LD_PIT, 0);
+        } else {
+            yei_put(t, P_LD_PIT, yc_vib ? yc_vib : YC_VIB_DEF);
+        }
+        ui_say("VIBRATO ", t->p[P_LD_PIT] ? "ON" : "OFF");
+        break;
+    case 4:                                     /* VIB FAST */
+        yei_put(t, P_LRATE, t->p[P_LRATE] >= (YC_SLOW + YC_FAST) / 2 ? YC_SLOW : YC_FAST);
+        ui_say("VIBRATO ", t->p[P_LRATE] >= (YC_SLOW + YC_FAST) / 2 ? "FAST" : "SLOW");
+        break;
+    case 5:                                     /* PERC */
+        if (t->p[P_E4]) {
+            yc_perc = t->p[P_E4];
+            yei_put(t, P_E4, 0);
+        } else {
+            yei_put(t, P_E4, yc_perc ? yc_perc : 1);
+        }
+        ui_say("PERC ", t->p[P_E4] ? "ON" : "OFF");
+        break;
+    case 6:                                     /* ROTARY */
+        yei_put(t, P_E7, (t->p[P_E7] + 1) % 3);
+        ui_say("ROTARY ", ROT[t->p[P_E7] % 3]);
+        break;
+    case 7: {                                   /* BASS */
+        int on = t->p[P_TRANS] < 0 && t->p[P_VOICE] == V_LEGATO;
+        yei_put(t, P_TRANS, on ? 0 : -12);
+        yei_put(t, P_VOICE, on ? V_POLY : V_LEGATO);
+        ui_say("BASS ", on ? "OFF" : "ON");
+        break;
+    }
+    default:
+        if (p >= 8 && p < 16) {                 /* a registration */
+            yei_put(t, P_E0, YC_REG[p - 8]);
+            yei_put(t, P_E1, 0);
+            yei_put(t, P_E2, 0);
+            yei_put(t, P_E3, 0);
+            ui_say("REGISTRATION ", RN[p - 8]);
+        }
+        break;
+    }
+}
+
+static int ycombo_lit(int p)
+{
+    const track_t *t = TSEL;
+    int c = ypn_common_lit(t, p, -1, -1, -1, -1);
+    if (c >= 0)
+        return c;
+    switch (p) {
+    case 3: return t->p[P_LD_PIT] != 0;
+    case 4: return t->p[P_LRATE] >= (YC_SLOW + YC_FAST) / 2;
+    case 5: return t->p[P_E4] != 0;
+    case 6: return t->p[P_E7] != 0;
+    case 7: return t->p[P_TRANS] < 0 && t->p[P_VOICE] == V_LEGATO;
+    default: return p >= 8 && p < 16 && t->p[P_E0] == YC_REG[p - 8];
+    }
+}
+
+static ypn_hold_t yc_seq;
+static void ycombo_seq(int which, int held)
+{
+    track_t *t = TSEL;
+    if (which == 0) {
+        ypn_momentary(&yc_seq, t, P_E7, 2, held, "ROTARY FAST ");
+    } else if (held) {
+        yei_put(t, P_E7, t->p[P_E7] == 2 ? 1 : 2);
+        ui_say("ROTARY ", t->p[P_E7] == 2 ? "FAST" : "SLOW");
+    }
+}
+
+const yei_panel_t YEI_PCOMBO = {
+    .engi = ENGI_WHEEL,
+    .logo = "J-COMBO",
+    .model = "COMBO",
+    .band = 0xD145,               /* #d62828 */
+    .band2 = 0x38A2,              /* #3a1416 */
+    .seg = 0xD145,                /* #d62828 */
+    .pg = {
+        {"VOICES", YC_C_VOI, {{"REG", "REGISTRATION", P_E0, 1, 0}, {"SUB", "SUB 16'", P_E1, 2, 0},
+                              {"BDY", "BODY 8' 4'", P_E2, 2, 0}, {"TOP", "TOP", P_E3, 2, 0},
+                              {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
+                              {"DRV", "DRIVE", P_E6, 0, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}},
+        {"VIBRATO", YC_C_VIB, {{"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "VIB RATE", P_LRATE, 0, 0},
+                               {"ROT", "ROTARY", P_E7, 1, 0}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
+                               {"CHO", "CHORUS", P_CHOR, 0, 0}, {"REV", "REVERB", P_REV, 0, YEI_C_FX},
+                               {"TRM", "TREMOLO", P_LD_AMP, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
+        YEI_FX_PAGE,
+    },
+    .pad = {
+        {"KNOBS", 0xFF6B5A}, {"RANGE", 0xD62828}, {"GROUP", 0xD62828}, {"VIB ON", 0xFFD34D},
+        {"VIB FAST", 0xFFD34D}, {"PERC", 0xFF6B5A}, {"ROTARY", 0xFF6B5A}, {"BASS", 0xFF6B5A},
+        {"GARAGE", 0xE8D9B5}, {"SKA", 0xE8D9B5}, {"SURF", 0xE8D9B5}, {"PSYCH", 0xE8D9B5},
+        {"BRIGHT", 0xE8D9B5}, {"MELLOW", 0xE8D9B5}, {"DEEP", 0xE8D9B5}, {"SOLO", 0xE8D9B5},
+    },
+    .pad_press = ycombo_press,
+    .pad_lit = ycombo_lit,
+    .seq_btn = ycombo_seq,
+};

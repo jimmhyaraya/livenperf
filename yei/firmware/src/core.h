@@ -44,9 +44,10 @@
 #if FELUCCA_JUNO && FELUCCA_SLICE
 #error "JUNO takes SLICE's number 13: build with FELUCCA_SLICE=0"
 #endif
-#define NENGINES (13 + FELUCCA_SLICE + FELUCCA_JUNO)   /* SLICE (13) comes last: the other engines keep their numbers */
+#define NENGINES (13 + FELUCCA_SLICE + 3 * FELUCCA_JUNO)   /* SLICE (13) comes last: the other engines keep their numbers;
+                                                          * Yei Edition (FELUCCA_JUNO): JUNO 13, LADDER 14, POLYMOD 15 */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (FELUCCA_JUNO ? 1 : NENGINES - !FELUCCA_FM4)   /* (Jr-106: JUNO alone) */   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+#define NENG_SHOWN (FELUCCA_JUNO ? 4 : NENGINES - !FELUCCA_FM4)   /* (Yei Edition: JUNO LADDER POLYMOD WHEEL) */   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER */
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 
@@ -129,6 +130,9 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define ENGI_PHYS 9u
 #define ENGI_DRUM 10u
 #define ENGI_JUNO 13u            /* Jr-106 (FELUCCA_JUNO) */
+#define ENGI_WHEEL 7u            /* Yei Edition: J-COMBO (WHEEL with its COMBO registrations) */
+#define ENGI_LADDER 14u          /* Yei Edition (FELUCCA_JUNO): J-MONO, LIVEnPERF's LADDER (eng_ladder.c) */
+#define ENGI_POLYMOD 15u         /* Yei Edition (FELUCCA_JUNO): J-FIVE, LIVEnPERF's POLYMOD (eng_polymod.c) */
 /* PHYS MODEL DRUM (MODEL 4, before 1.0) -> the DRUM engine, its E values in place: {MODEL, TUNE, TONE, DECY,
  * SNAP, ACC, KICK 0..127, PERC 0..127} -> {KIT, TUNE, TONE, DECY, SNAP, ACC, KICK 0..1, DRV 0}. 1 = it was one
  * (its engine is ENGI_DRUM now); projects (project.c) and user presets (upreset.c) */

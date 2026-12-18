@@ -227,6 +227,7 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
 #endif
 #if FELUCCA_JUNO
     0x56,                                             /* JUNO CUT RES */
+    0x67, 0x78,                                       /* Yei Edition: LADDER CUT EMPH, POLYMOD CUT RES */
 #endif
 };
 /* a CC sets parameter id of track t as a knob would: 0..127 over its range */

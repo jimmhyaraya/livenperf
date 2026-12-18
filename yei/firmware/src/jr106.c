@@ -232,7 +232,7 @@ static void jr_put(track_t *t, uint32_t id, int32_t v)
     ui.force = 1;
 }
 /* (the panels' pads: yei_panels_*.c) a track parameter set, the patch marked changed */
-static void yei_put(uint32_t id, int32_t v) { jr_put(TSEL, id, v); }
+static void yei_put(track_t *t, uint32_t id, int32_t v) { jr_put(t, id, v); }
 
 /* the knobs' acceleration, the Jr-106's own (the SMK-37's knobs: ~23 detents a turn). By the time a detent takes
  * (smoothed over the last few): a click at a time (160 ms or more) moves one step, the finest; faster, the steps per
@@ -779,7 +779,7 @@ static void jr_fader(uint32_t i, uint32_t v)
 }
 
 /* the buttons with no sequencer (Yei): BT (SAVE; held 2 s WRITE), SEQ REC (held 2 s BACK TO FACTORY), SEQ and SEQ
- * PLAY (the panel's seq_btn: a tap on release, held once at 700 ms). Their presses are taken from *pressed (no
+ * PLAY (the panel's seq_btn: held = 1 on the press, 0 on the release). Their presses are taken from *pressed (no
  * layer arms, no transport); ui_input drops their taps and holds (jr_poll -> 1) */
 #define JR_HOLD2 2000u
 #define JR_HOLD1 700u
@@ -795,6 +795,8 @@ static void jr_buttons(uint32_t *pressed)
             *pressed &= ~bit;
             jr_bt[i].t0 = now | 1u;
             jr_bt[i].done = jr_bt[i].hint = 0;
+            if (i >= 2u && pn && pn->seq_btn)
+                pn->seq_btn((int)(i - 2u), 1);          /* SEQ / SEQ PLAY: pressed */
         }
         if (!jr_bt[i].t0)
             continue;
@@ -811,10 +813,6 @@ static void jr_buttons(uint32_t *pressed)
             } else if (i < 2u && held >= 600u && !jr_bt[i].hint) {
                 jr_bt[i].hint = 1;
                 ui_message(i == 0u ? jr_write ? "HOLD: CANCEL WRITE" : "HOLD: SAVE AS" : "HOLD: BACK TO FACTORY");
-            } else if (i >= 2u && held >= JR_HOLD1) {
-                jr_bt[i].done = 1;
-                if (pn && pn->seq_btn)
-                    pn->seq_btn((int)(i - 2u), 1);
             }
             continue;
         }
@@ -830,7 +828,7 @@ static void jr_buttons(uint32_t *pressed)
             if (jr_bt[i].hint)
                 ui_message("HOLD 2 S: BACK TO FACTORY");
         } else if (pn && pn->seq_btn) {
-            pn->seq_btn((int)(i - 2u), 0);
+            pn->seq_btn((int)(i - 2u), 0);              /* SEQ / SEQ PLAY: let go */
         }
     }
 }
