@@ -548,10 +548,17 @@ static void vs_sounds(void)
         vg_rect(x + 5, VS_SY + 5, 22, 17, sel ? VS_AM : VS_SEP);
         vg_text(b, x + 16, VS_SY + 6, VG_BOLD, sel ? 0x000000 : VS_HI, VG_CENTER);
         vg_text(s->kind == 2 ? "USER" : s->eng, x + 32, VS_SY + 7, VG_SMALL, VS_DIM, VG_LEFT);
-        str_cpy(b, s->nm, sizeof b);
-        while (str_len(b) > 1u && vg_text_width(b, VG_MED) > 101)
-            b[str_len(b) - 1u] = 0;
-        vg_text(b, x + 5, VS_SY + 26, VG_MED, sel ? VS_HI : VS_AM, VG_LEFT);
+        {                                          /* (UX 2.1: the whole name, as elsewhere; narrower letters if needed) */
+            int f = VG_MED;
+            vs_nm12(s->place, b);
+            if (!b[0])
+                str_cpy(b, s->nm, sizeof b);
+            if (vg_text_width(b, VG_MED) > 101)
+                f = VG_SMALL;
+            while (str_len(b) > 1u && vg_text_width(b, f) > 101)
+                b[str_len(b) - 1u] = 0;
+            vg_text(b, x + 5, VS_SY + (f == VG_MED ? 26 : 29), f, sel ? VS_HI : VS_AM, VG_LEFT);
+        }
         if (s->ring)                               /* still ringing on its own (LATCH, held, its arp) */
             vg_text("\xE2\x96\xB6 RINGING", x + 5, VS_SY + 50, VG_SMALL, VS_GR, VG_LEFT);
         else if (s->layer != 0xFFu)
