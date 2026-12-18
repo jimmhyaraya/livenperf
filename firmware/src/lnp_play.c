@@ -178,10 +178,10 @@ UI_SMALL static int lnp_snd_listing(void)                /* 1: STAGE shows the l
 }
 UI_SMALL static void lnp_sound_knob(int32_t d)
 {
-    uint32_t now = fm1_ms;
+    uint32_t now = fm1_ms | 1u;                          /* (odd, as kept: an even ms gave now - t = -1, QA AMP-S-02) */
     if (lnp_snd_listing() || d > 1 || d < -1 || (lnp_sndl_t && now - lnp_sndl_t < LNP_SNDL_MS))
         lnp_sndl_until = (now + LNP_SNDL_MS) | 1u;
-    lnp_sndl_t = now | 1u;
+    lnp_sndl_t = now;
     lnp_sound_step(d);
 }
 UI_SMALL static void lnp_ring_stop(void)         /* STOP ▶: every sound still ringing, not the chosen one, not the drums */

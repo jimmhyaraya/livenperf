@@ -342,6 +342,13 @@ static void stage_big(void)
     ui_frame();
     CHECK(lnp_snd_listing(), "STAGE: two detents at once: the list");
     fm1_ms += 2000u, ui_frame();
+    fm1_ms = (fm1_ms + 2u) & ~1u, ui_frame();            /* (QA AMP-S-02: two knobs in one pass, an even ms) */
+    CHECK(!lnp_snd_listing(), "STAGE: big again");
+    lnp_sound_knob(1);
+    lnp_sound_knob(1);
+    ui_frame();
+    CHECK(lnp_snd_listing(), "STAGE: two detents in one pass at an even ms: the list");
+    fm1_ms += 2000u, ui_frame();
     lnp_stage = 0, ui.force = 1;
     ui_frame();
 }

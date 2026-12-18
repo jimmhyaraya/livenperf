@@ -280,7 +280,7 @@ static uint8_t lnp_quant, lnp_cin;
 #endif
 #define LNP_PARTS_MK 0x5Bu                       /* ext[5]: the parts shown (lnp_parts_on, lnp_ui.h) */
 #define LNP_PADS_MK 0xA0u                        /* ext[6]: 0xA0 | the SMK's pads mode (0 STAGE, 1 PLAY, 2 SOUNDS,
-                                                  * 3 SONG + TRACKS: 1.1) */
+                                                  * 3 SONG + TRACKS: 1.1, 4 ENGINE: 2.0.1) */
 #define LNP_VEL_MK 0xC0u                         /* ext[7]: 0xC0 | the SMK's KEY VELOCITY (smk_vel.h VEL_*, 0.9) */
 #define LNP_HINT_SND "HOLD EDIT FOR SOUNDS"            /* (0.7, Jim: EDIT held 1 s, LIBRARY; lnp_hold) */
 static const char *const LNP_QN[4] = {"NOW", "1 BAR", "2 BARS", "4 BARS"};
@@ -955,8 +955,8 @@ UI_SMALL static void lnp_set_read(void)
             lnp_ped[LNP_PA_MALL] = (uint8_t)(lnp_setobj_xip->ext[5] ^ 0x80u);   /* (1.1, Jim 2026-12-11: no parts;
                                                           * the host tests of their code keep them) */
 #if LNP_PADS
-        if ((lnp_setobj_xip->ext[6] & 0xFCu) == LNP_PADS_MK)
-            lnp_smk_play = lnp_setobj_xip->ext[6] & 3u;
+        if ((lnp_setobj_xip->ext[6] & 0xF8u) == LNP_PADS_MK && (lnp_setobj_xip->ext[6] & 7u) < LNP_PADS_N)
+            lnp_smk_play = lnp_setobj_xip->ext[6] & 7u;  /* (2.0.1: 4 ENGINE, 0xA4: 2.0 reads no mode there) */
 #endif
 #if BOARD_SMK37
         /* (1.2) 0.9's KEY VELOCITY (ext[7]) no longer read: the factory curves per engine (lnp_vel.h); still written */

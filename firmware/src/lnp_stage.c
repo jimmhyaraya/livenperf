@@ -122,9 +122,9 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
     if (LNP_SMK_PLAY)                                    /* (the SMK-37: its pads play / load sounds, KNOB BANK +
                                                          * FADER BANK) */
-        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "SNDS" : LNP_SMK_PLAY == 3u ? "SONG" : "PADS",
-                          C_AMB);                        /* (2.0, QA QF-21: PADS in PLAY only; 2.0.1, QA P201-H-01:
-                                                         * PADS: SONGS says SONG) */
+        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "SNDS" : LNP_SMK_PLAY == 3u ? "SONG" :
+                          LNP_SMK_PLAY == 4u ? "ENG" : "PADS", C_AMB);   /* (2.0, QA QF-21: PADS in PLAY only; 2.0.1,
+                                                         * QA P201-H-01: PADS: SONGS says SONG; ENGINE ENG) */
 #if LNP_TEST
     if (lnp_t_on)                                        /* (the hardware tests: unlocked, lnp_test.c) */
         mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, "TEST", RGB(255, 60, 60));
@@ -776,6 +776,9 @@ UI_SMALL static void lnp_show_enter(void)
 #if LNP_FADERS
 static void lnp_fsv_back(void);                         /* (lnp_pads.c) */
 #endif
+#if LNP_PADS
+static void lnp_eg_back(void);                          /* (lnp_pads.c, 2.0.1: ENGINE's pads in Show) */
+#endif
 UI_SMALL static void lnp_show_exit(void)
 {
     lnp_show = 0;
@@ -788,6 +791,9 @@ UI_SMALL static void lnp_show_exit(void)
     vis_on = 0;
 #if LNP_FADERS
     lnp_fsv_back();                                      /* (2.0, QA QF-05: the faders' moves on the tracks too) */
+#endif
+#if LNP_PADS
+    lnp_eg_back();                                       /* (2.0.1: ENGINE's pads' too) */
 #endif
     if (lnp_cur != LNP_NONE) {                           /* what Show did does not stay (Jim, UX Expert 2026-12-05): the
                                                          * song's tempo and swing as saved, the STAGE knobs clean, the

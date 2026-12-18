@@ -241,10 +241,10 @@ static void case_buttons_stage(void)
     {
         uint32_t m0 = lnp_smk_play, fb = lnp_fbank;
         bdown(KBNK); frames(2); bdown(FBNK); frames(2); bup(FBNK); frames(1); bup(KBNK); frames(3);
-        CHECK("SMK-BT-8", lnp_smk_play == (m0 + 1u) % 4u && lnp_fbank == fb, "KNOB BANK + FADER BANK: the next mode only "
+        CHECK("SMK-BT-8", lnp_smk_play == (m0 + 1u) % LNP_PADS_N && lnp_fbank == fb, "KNOB BANK + FADER BANK: the next mode only "
               "(mode %u -> %u, bank %u -> %u)", m0, lnp_smk_play, fb, lnp_fbank);
         bdown(FBNK); frames(2); bdown(KBNK); frames(2); bup(KBNK); frames(1); bup(FBNK); frames(3);
-        CHECK("SMK-BT-8", lnp_smk_play == (m0 + 2u) % 4u && lnp_fbank == fb, "FADER BANK + KNOB BANK (other order) "
+        CHECK("SMK-BT-8", lnp_smk_play == (m0 + 2u) % LNP_PADS_N && lnp_fbank == fb, "FADER BANK + KNOB BANK (other order) "
               "(mode %u, bank %u -> %u)", lnp_smk_play, fb, lnp_fbank);
         lnp_smk_play = (uint8_t)m0;
     }
@@ -355,7 +355,7 @@ static void case_buttons_show(void)
         uint32_t m0 = lnp_smk_play;
         ui.msg[0] = 0;
         bdown(KBNK); frames(1); bdown(FBNK); frames(2); bup(FBNK); bup(KBNK); frames(2);
-        CHECK("SMK-SH-8", lnp_smk_play == (m0 + 1u) % 4u, "the pads' mode in SHOW (%u -> %u)", m0, lnp_smk_play);
+        CHECK("SMK-SH-8", lnp_smk_play == (m0 + 1u) % LNP_PADS_N, "the pads' mode in SHOW (%u -> %u)", m0, lnp_smk_play);
         CHECK("SMK-SH-8", strstr(ui.msg, "PADS:") != 0, "the pads' mode named in SHOW (msg '%s')", ui.msg);
         lnp_smk_play = (uint8_t)m0;
         lnp_set_touch();
@@ -384,7 +384,7 @@ static void case_buttons_show(void)
 static void pads_set_mode(uint32_t m)                    /* through KNOB BANK + FADER BANK, as a player does */
 {
     uint32_t i;
-    for (i = 0; i < 4u && lnp_smk_play != m; i++) {
+    for (i = 0; i < LNP_PADS_N && lnp_smk_play != m; i++) {
         bdown(KBNK); frames(1); bdown(FBNK); frames(2); bup(FBNK); bup(KBNK); frames(2);
     }
     frames(2);
@@ -1308,7 +1308,7 @@ static void fuzz_invariants(uint32_t seq, uint32_t a)
     snprintf(cur_case, sizeof cur_case, "fuzz seq %u act %u", seq, a);
     lnp_view_head(&h);
     CHECK("SMK-FZ-1", h.show == lnp_show && (h.latch != 0) == (lnp_latch != 0), "head vs state (show %u/%u latch %u/%u)", h.show, lnp_show, h.latch, lnp_latch);
-    CHECK("SMK-FZ-2", lnp_smk_play < 4u && lnp_fbank < 2u && song.sel < NTRK, "mode %u bank %u sel %u", lnp_smk_play, lnp_fbank,
+    CHECK("SMK-FZ-2", lnp_smk_play < LNP_PADS_N && lnp_fbank < 2u && song.sel < NTRK, "mode %u bank %u sel %u", lnp_smk_play, lnp_fbank,
           song.sel);
     CHECK("SMK-FZ-3", fm1_led[FBNK] == lnp_fbank || lnp_ctl, "FADER BANK LED %u vs bank %u", fm1_led[FBNK], lnp_fbank);
     if (params_check(why, sizeof why) == 0)
@@ -1373,7 +1373,7 @@ static void fuzz(uint32_t nseq, uint32_t nact)
                 frames(1 + rnd(3));
             } else if (r < 97) {                         /* KNOB BANK + FADER BANK */
                 ALOG("%s KNOB BANK+FADER BANK", scr());
-                pads_set_mode((lnp_smk_play + 1u) % 4u);
+                pads_set_mode((lnp_smk_play + 1u) % LNP_PADS_N);
             } else {
                 frames(rnd(60));
             }
