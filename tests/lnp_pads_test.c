@@ -413,6 +413,11 @@ int main(void)
                     CHECK(on == (n == j || (LNP_EG_K(g) == LNP_EG_T)), "%s pad %u at %d (knob): pad %u %s",
                           ENGINES[g->eng]->name, p + 1u, t->p[x], LNP_EG_P0(g) + n + 1u, on ? "lit" : "dim");
                 }
+                if (LNP_EG_K(g) == LNP_EG_S && j && t->p[x] != want) {   /* (coordinator on QA VIBE: lit, near it, not
+                                                          * it: a tap sets the step's value, never the first) */
+                    tap(num);
+                    CHECK(t->p[x] == want, "%s pad %u near its step: %d (%d)", ENGINES[g->eng]->name, p + 1u, want, t->p[x]);
+                }
             }
         }
         /* CHIP: LOFI's chips have 5 waves, the pads past them dark and taking nothing */

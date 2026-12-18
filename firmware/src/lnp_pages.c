@@ -2180,7 +2180,9 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
     uint32_t s = lnp_bsid(lnp_bsel), k = s & 0x7FFFu, v;
     char b[16];
     if (a == LA_USE) {                                   /* the track's sound (the row's): PUT ON (1.4.1; no song: SEND TO) */
-        if (lnp_cur == LNP_NONE || is_drum(TSEL))
+        if (lnp_smp_subbed(song.sel))                    /* (2.0.1, QA VIBE VBF-SCR-17: the row's samples not installed, */
+            ui_message("SAMPLES NOT INSTALLED");         /* TINE EP in its place: not that one into the song) */
+        else if (lnp_cur == LNP_NONE || is_drum(TSEL))
             lnp_usub = 1, lnp_usub_pg = (uint8_t)ui.page, lnp_lconf = 0, lnp_act = 0;
         else
             lnp_pon_open(LNP_PON_BRW);

@@ -606,8 +606,9 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
     d = track_desc(t, P_E0 + e);
     if (LNP_EG_K(g) == LNP_EG_T)
         v = LNP_EV[g->a][k ? 0 : 1];
-    else if (LNP_EG_K(g) == LNP_EG_S && i == k)
-        v = LNP_EV[g->a][0];                             /* (the step lit tapped: the first, OFF) */
+    else if (LNP_EG_K(g) == LNP_EG_S && i == k && t->p[P_E0 + e] == lnp_eg_val(g, i))
+        v = LNP_EV[g->a][0];                             /* (the step's own value tapped: the first, OFF; near it, the
+                                                          * step's value: coordinator on QA VIBE, ANALOG DTN 10 ct, 8) */
     else
         v = lnp_eg_val(g, i);
     if (v < d->min || v > d->max)

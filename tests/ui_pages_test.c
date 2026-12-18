@@ -127,6 +127,7 @@ static uint16_t lnp_trk_label(uint32_t i, char *b, char *e) { (void)i; (void)b; 
 static void lnp_trk_snd(int32_t d) { (void)d; }
 static uint32_t lnp_nsounds(void) { return 0; }            /* (2.0: lnp_play.c; lnp_song_test runs the real ones) */
 static void lnp_sound_step(int32_t d) { (void)d; }
+static void lnp_sound_knob(int32_t d) { (void)d; }               /* (2.0.1: STAGE's sound knob, lnp_play.c) */
 static void lnp_tempo_step(int32_t d) { (void)d; }
 static int lnp_on_tracks_draw(void) { return 0; }
 static void lnp_drums_open(uint32_t page) { (void)page; }
