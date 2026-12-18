@@ -845,7 +845,8 @@ static void c_reh_mute(void)
              QA_DRUM_MUTED());
 }
 /* EDIT / ENV / LFO / FX / SEL / ARP from STAGE (rehearsal): the chosen sound's page, its player the keys'; never a
- * "SELECT T1, T2 OR T3"; ALGORITHM there: the next sound, the page kept */
+ * "SELECT T1, T2 OR T3"; ALGORITHM there: nothing, the sound and the page kept (2.0.1, Jim 2026-12-18: it changed the
+ * song's sound under the page, turned by mistake; was the next sound) */
 static void c_edit_btns(void)
 {
     static const uint32_t BT[6] = {B_EDIT, B_ENV, B_LFO, B_FX, B_SCL, B_ARP};
@@ -873,21 +874,21 @@ static void c_edit_btns(void)
                  pl, QA_PLACE_TRK(pl), BN[b], song.sel, QA_CHOSEN(), lnp_sv_screen());
         if (tx_has("SELECT T") || strstr(msg_log, "SELECT T") || tx_has("DRUM SOUND"))
             viol("C_EDITBTN", sg, "STAGE: %s: \"SELECT T1, T2 OR T3\" / \"DRUM SOUND\" (msgs %s)", BN[b], msg_log);
-        if (!lnp_stage) {                                  /* ALGORITHM on the page: the next sound, the same page */
+        if (!lnp_stage) {                                  /* ALGORITHM on the page: nothing (2.0.1, Jim) */
+            uint32_t s0 = song.sel;
             skey(k0, sizeof k0);
             printf("    REH %s -> %s (player %u, place %u)", BN[b], lnp_sv_screen(), song.sel, QA_CHOSEN());
             c = cur_page()->fam;
             in_enc(EN_ALGO, 1);
             settle();
             snprintf(sg, sizeof sg, "%s ALGORITHM", BN[b]);
-            if (QA_CHOSEN() != QA_PLACE_OF(2))
-                viol("C_ALGOPAGE", sg, "%s (%s): ALGORITHM +1: chosen place %u, the list's 3rd %u", BN[b], k0,
-                     QA_CHOSEN(), QA_PLACE_OF(2));
+            if (QA_CHOSEN() != pl)
+                viol("C_ALGOPAGE", sg, "%s (%s): ALGORITHM +1 changed the sound: chosen place %u, was %u", BN[b], k0,
+                     QA_CHOSEN(), pl);
             if (lnp_stage || cur_page()->fam != c)
                 viol("C_ALGOPAGE", sg, "%s: ALGORITHM +1 left the page (%s -> %s)", BN[b], k0, lnp_sv_screen());
-            else if (song.sel != QA_PLACE_TRK(QA_CHOSEN()))
-                viol("C_ALGOPAGE", sg, "%s: ALGORITHM +1: song.sel %u, the chosen sound's player %u", BN[b], song.sel,
-                     QA_PLACE_TRK(QA_CHOSEN()));
+            else if (song.sel != s0)
+                viol("C_ALGOPAGE", sg, "%s: ALGORITHM +1: song.sel %u, was %u", BN[b], song.sel, s0);
             printf("; ALGORITHM +1 -> %s (place %u)\n", lnp_sv_screen(), QA_CHOSEN());
         }
         for (h = 0; h < 8u && !lnp_stage; h++)

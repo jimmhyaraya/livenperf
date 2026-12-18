@@ -927,7 +927,8 @@ UI_SMALL static int lnp_on_oct(uint32_t b)          /* recording PAT: OCT- a res
     return 1;
 }
 /* (2.0, Jim 2026-12-17: no T1 / T2 / T3) ALGORITHM: on STAGE and the drums' four pages the tempo (SELECT the sounds,
- * ui_input.c); elsewhere the song's sounds, the page then on the one chosen. 0: SLOOP's (the track), no song */
+ * ui_input.c). (2.0.1, Jim 2026-12-18: off STAGE it changed the song's sound under the page, turned by mistake while
+ * walking the menus) elsewhere nothing: the sound is chosen on STAGE; never SLOOP's track either */
 UI_SMALL static int lnp_on_algo(int32_t s)
 {
     if (LNP_SEQ_UI)
@@ -937,9 +938,6 @@ UI_SMALL static int lnp_on_algo(int32_t s)
         lnp_tempo_step(accel(EN_ALGO, s, 200));
         return 1;
     }
-    if (!lnp_nsounds())
-        return 0;
-    lnp_sound_step(s);                                   /* (QA VIBE D3: every detent) */
     return 1;
 }
 UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the performance knobs (not the page under it) */
