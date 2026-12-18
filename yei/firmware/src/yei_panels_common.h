@@ -68,9 +68,10 @@ static int ypn_common_pad(track_t *t, int p, int trig, int hold, int arp, int ma
         yei_put(t, P_LTRIG, !t->p[P_LTRIG]);
         ui_say("LFO TRIG ", N_LTRIG[t->p[P_LTRIG] ? 1 : 0]);
     } else if (p == hold) {
-        ypn_toggle(t, P_AHOLD, "HOLD ");
+        yei_put_moment(t, P_AHOLD, !t->p[P_AHOLD]);   /* (a performance switch: not the preset's) */
+        ui_say("HOLD ", t->p[P_AHOLD] ? "ON" : "OFF");
     } else if (p == arp) {
-        yei_put(t, P_AMODE, t->p[P_AMODE] ? 0 : 1);
+        yei_put_moment(t, P_AMODE, t->p[P_AMODE] ? 0 : 1);   /* (performance: kept across presets) */
         ui_say("ARP ", t->p[P_AMODE] ? "ON" : "OFF");
     } else if (p == manual) {
         yei_manual();
