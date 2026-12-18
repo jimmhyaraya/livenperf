@@ -7,7 +7,8 @@
  *   3. the lists, the wheels swapped (2.1, the coordinator: lnp_stage.c lnp_lists_wheel): the presets' wheel (printed
  *      PRESETS, EN_SELECT; the SMK's K3) walks the rows as KNOB 1, each heard on the keys' player; the banks' wheel
  *      (printed SELECT, EN_PRESET; K2) the lists, no wrap, out of PRESETS the preset chosen again; HOME: the preset
- *      chosen again. PUT IN BANK's places, BANK LIST's ADD row: the presets' wheel too
+ *      chosen again. PUT IN BANK's places, BANK LIST's ADD row: the presets' wheel too; on PUT IN BANK's places
+ *      the banks' wheel (the SMK's < >) does nothing (2.1, UX: it left them for BANKS unsaid)
  *   4. BANKS: SAVE loads the bank and opens PLACES; HOME: BANKS again
  *   5. BANK LIST: SAVE loads (the list stays); the ADD row: the picker
  *   6. STAGE, the levels' knob: the next / previous bank at once, STAGE kept; edits not saved: NOT SAVED, the turn that
@@ -257,8 +258,26 @@ int main(int argc, char **argv)
          knob(EN_SELECT, n ? -1 : 1);
          CHECK(lnp_pon_on() && g_now() == GR_BROWSE && lnp_pon_row != n,
                "the presets' wheel there: the places, as KNOB 1 (%u, was %u)", lnp_pon_row, n);
+         n = lnp_pon_row;                        /* (2.1, UX: the banks' wheel, the SMK's < >, left for BANKS unsaid) */
+         for (i = 0; i < 4u; i++) {
+             knob(EN_PRESET, i & 1u ? -1 : 1);
+             CHECK(lnp_pon_on() && g_now() == GR_BROWSE && lnp_pon_row == n, "the banks' wheel %+d on PUT IN BANK's "
+                   "places: nothing (%x, row %u, was %u)", i & 1u ? -1 : 1, g_now(), lnp_pon_row, n);
+         }
+#if BOARD_SMK37
+         for (i = 0; i < 2u; i++) {
+             fm1_in.buttons |= 1u << (SMK_BTN_RIGHT - i); frames(3);
+             fm1_in.buttons &= ~(3u << SMK_BTN_LEFT); frames(3);
+             CHECK(lnp_pon_on() && g_now() == GR_BROWSE && lnp_pon_row == n, "SMK %s on PUT IN BANK's places: nothing "
+                   "(%x, row %u)", i ? "<" : ">", g_now(), lnp_pon_row);
+         }
+#endif
+         knob(EN_SELECT, n ? -1 : 1);
+         CHECK(lnp_pon_on() && lnp_pon_row != n, "the presets' wheel after them: the places still (%u)", lnp_pon_row);
          press(B_HOME);
-         CHECK(!lnp_pon_on() && g_now() == GR_BROWSE, "HOME: the list again"));
+         CHECK(!lnp_pon_on() && g_now() == GR_BROWSE, "HOME: the list again");
+         knob(EN_PRESET, 1);
+         CHECK(g_now() == GR_LLIB, "the banks' wheel on PRESETS again: BANKS (%x)", g_now()));
 
     /* 4. BANKS: SAVE loads the bank and opens PLACES; HOME: BANKS */
     FORK(press(B_SAVE); knob(EN_PRESET, 1);
