@@ -1430,8 +1430,9 @@ int main(void)
                 frames(1);
             hold_btn(B_SAVE, 0);
             frames(3);
-            CHECK(!strcmp(ui.msg, "SAVED: EDIT NOT STORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
-                                                          * QA M21-18: was SAVED:PRESET NOT STORED, no space) */
+            CHECK(!strcmp(ui.msg, "SAVED: PRESET UNSTORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
+                                                          * QA M21-18: was SAVED:PRESET NOT STORED, no space; 2.2, NF-03:
+                                                          * SAVED: EDIT NOT STORED, now PRESET as Show, LOST) */
             set_engine_of(t, ke);
             apply_preset_to(t, kp);
             fm1_irq_off();

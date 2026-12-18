@@ -1113,12 +1113,14 @@ int main(int argc, char **argv)
         const char *u, *nl = strchr(LNP_GD_SMALL[0], '\n');
         param_format(&TP[P_SLCR], 2, v, &u);
         CHECK(!strcmp(v, "REPT"), "M21-17: FX SLICE's third MODE whole: %s", v);
-        CHECK(strlen("SAVED: EDIT NOT STORED") < sizeof ui.msg, "M21-18: the saved message fits ui.msg");
+        CHECK(strlen("SAVED: PRESET UNSTORED") < sizeof ui.msg, "M21-18: the saved message fits ui.msg");
+        CHECK(strlen("SAVED: PRESET UNSTORED") <= 22 && strlen("SHOW: PRESET UNSTORED") <= 22 &&
+              strlen("LOST: PRESET UNSTORED") <= 22, "NF-03: one form, 22 at most");
         CHECK(!nl || text_w(&FONT_S, nl + 1) <= 232, "M21-19: the welcome's second line, 4 px each side at least (%d)",
               nl ? (int)text_w(&FONT_S, nl + 1) : 0);
     }
     FORK(edit_preset();
-         CHECK(!strcmp(lnp_saved_msg(), "SAVED: EDIT NOT STORED"), "M21-18: %s", lnp_saved_msg()));
+         CHECK(!strcmp(lnp_saved_msg(), "SAVED: PRESET UNSTORED"), "M21-18, NF-03: %s", lnp_saved_msg()));
     FORK(int32_t x, y, bad = 0;                          /* M21-19: GLO KEY VELOCITY's lines and GROOVE's grid, room */
          lnp_open_graph(GR_LVEL); ui.force = 1; frames(2);
          for (y = Y_GRAPH; y < Y_GRAPH + 120; y++)

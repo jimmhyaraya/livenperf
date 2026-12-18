@@ -780,7 +780,7 @@ UI_SMALL static void lnp_show_enter(void)
     if (lnp_cur == LNP_NONE && lnp_set.n)
         lnp_go(lnp_set.slot[0]);
     ui.force = 1;
-    ui_message(str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET NOT STORED");   /* (2.0, QA NV-16, the
+    ui_message(str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET UNSTORED");   /* (2.0, QA NV-16, the
                                                          * coordinator: a sound edited, not STOREd, said as SAVE held says it) */
 }
 #if LNP_FADERS

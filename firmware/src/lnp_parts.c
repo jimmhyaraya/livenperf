@@ -458,12 +458,13 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
 }
 UI_SMALL static const char *lnp_saved_msg(void)          /* "BANK SAVED", or that a sound's edit is not with it (2.1:
                                                           * ui.msg holds 23; QA M21-18: the colon's space, "SAVED: PRESET
-                                                          * NOT STORED" is 24, so the edit's, 22) */
+                                                          * NOT STORED" is 24, so the edit's, 22; 2.2, QA NF-03: one form
+                                                          * for SAVE, Show and a player taken, PRESET UNSTORED, 22 at most) */
 {
     uint32_t t;
     for (t = 0; t < NPART; t++)
         if (lnp_snd_edited(t))
-            return "SAVED: EDIT NOT STORED";
+            return "SAVED: PRESET UNSTORED";
     return "BANK SAVED";
 }
 /* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */

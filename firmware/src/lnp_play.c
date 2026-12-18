@@ -134,7 +134,7 @@ UI_SMALL static void lnp_play_place(uint32_t place)
         lnp_player_cut(t);
         lnp_snd_on(t, place);
         if (lost)
-            ui_message("LOST: PRESET NOT STORED");
+            ui_message("LOST: PRESET UNSTORED");          /* (2.2, QA NF-03: as SAVE, Show) */
     }
     trk[t].p[P_MUTE] = 0;
     lnp_puse[t] = ++lnp_pclk;
