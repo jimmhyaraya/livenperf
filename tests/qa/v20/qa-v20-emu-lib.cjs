@@ -4,7 +4,7 @@
 // WASM env: EMU_WASM (default /home/user/wt20/docs/emu-v5/livenperf.wasm); 1.4.2: /home/user/livenperf/docs/emu/livenperf.wasm
 const fs = require("node:fs"), zlib = require("node:zlib");
 const WASM20 = process.env.EMU_WASM || "/home/user/wt20/docs/emu-v5/livenperf.wasm";
-const WASM14 = "/home/user/livenperf/docs/emu/livenperf.wasm";
+const WASM14 = process.env.EMU_WASM14 || "/home/user/wt20/docs/emu/livenperf.wasm";   // (1.4.2: docs/emu of the editor 2.0 branch; livenperf's docs/emu is 2.0 since 2026-12-17)
 const B = { FX: 0, SEL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
 // encoder roles (web_enc): by the knob PRINTED on the panel (index.html's EN)
 const EN = { SELECT: 2, ALGORITHM: 1, PRESETS: 0, K1: 3, K2: 4, K3: 5, K4: 6 };
