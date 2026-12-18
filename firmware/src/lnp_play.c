@@ -134,7 +134,7 @@ UI_SMALL static void lnp_play_place(uint32_t place)
         lnp_player_cut(t);
         lnp_snd_on(t, place);
         if (lost)
-            ui_message("LOST: PRESET NOT STORED");
+            ui_message("LOST: PRESET UNSTORED");          /* (2.2, QA NF-03: as SAVE, Show) */
     }
     trk[t].p[P_MUTE] = 0;
     lnp_puse[t] = ++lnp_pclk;
@@ -171,11 +171,14 @@ UI_SMALL static void lnp_sound_step(int32_t d)
         i = (uint32_t)clamp((int32_t)i + d, 0, (int32_t)n - 1);
     lnp_play_place(lnp_place_of(i));
 }
-/* (2.0.1, Jim 2026-12-18) STAGE shows the chosen sound big; the list of four only while searching: one detent alone
- * changes the sound and the big view stays (the next one known); a second within LNP_SNDL_MS, or two in one frame, shows
- * the list, until LNP_SNDL_MS after the last. The knobs only (SELECT, PRESETS in Show): pads, pedal, MIDI keep it big */
+/* (2.0.1, Jim 2026-12-18) STAGE shows the chosen sound big; the list of four only while searching. (2.2, Jim
+ * 2026-12-18) each of the first three detents in a row changes the preset and the big view stays; the fourth (within
+ * LNP_SNDL_MS of the one before; several in one frame count each) shows the list, until LNP_SNDL_MS after the last.
+ * The knobs only (SELECT, PRESETS in Show): pads, pedal, MIDI keep it big */
 #define LNP_SNDL_MS 1000u
+#define LNP_SNDL_N 4u                                    /* (the detent in a row that shows the list; 2.0.1: 2) */
 static uint32_t lnp_sndl_t, lnp_sndl_until;              /* the last detent's time; the list shown until (0: big) */
+static uint8_t lnp_sndl_n;                               /* (2.2) the detents in a row so far */
 UI_SMALL static int lnp_snd_listing(void)                /* 1: STAGE shows the list (the ports too) */
 {
     if (lnp_sndl_until && (int32_t)(fm1_ms - lnp_sndl_until) >= 0)
@@ -184,8 +187,12 @@ UI_SMALL static int lnp_snd_listing(void)                /* 1: STAGE shows the l
 }
 UI_SMALL static void lnp_sound_knob(int32_t d)
 {
-    uint32_t now = fm1_ms | 1u;                          /* (odd, as kept: an even ms gave now - t = -1, QA AMP-S-02) */
-    if (lnp_snd_listing() || d > 1 || d < -1 || (lnp_sndl_t && now - lnp_sndl_t < LNP_SNDL_MS))
+    uint32_t now = fm1_ms | 1u, a = (uint32_t)(d < 0 ? -d : d);   /* (odd, as kept: an even ms gave now - t = -1, QA
+                                                          * AMP-S-02) */
+    if (!(lnp_sndl_t && now - lnp_sndl_t < LNP_SNDL_MS))
+        lnp_sndl_n = 0;                                  /* (a rest: counted from this one) */
+    lnp_sndl_n = (uint8_t)(lnp_sndl_n + a < LNP_SNDL_N ? lnp_sndl_n + a : LNP_SNDL_N);
+    if (lnp_snd_listing() || lnp_sndl_n >= LNP_SNDL_N)
         lnp_sndl_until = (now + LNP_SNDL_MS) | 1u;
     lnp_sndl_t = now;
     lnp_sound_step(d);

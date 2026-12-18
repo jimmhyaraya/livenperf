@@ -310,7 +310,8 @@ int main(void)
             memcpy(fv, fav, sizeof fv);
             for (x = 0; x < FAV_N; x++)
                 fav[x] = FAV_NONE;
-            encs[panel.enc[EN_K2]] -= 3;                 /* BASS USER ALL FAV (2.1: FAV last) */
+            encs[panel.enc[EN_K2]] += 12;                /* BASS .. FX (----) FAV (2.1: FAV last; 2.2: no wrap, FAV
+                                                          * the end: more turns stay there) */
             frames(3);
             CHECK(lnp_btype == 1u && (lnp_bsel >= LNP_BN || !lnp_bok(lnp_bsel)) && !lnp_acts(),
                   "TYPE FAV, none: no row, no action (%u)", lnp_bsel);
@@ -319,7 +320,13 @@ int main(void)
             CHECK(cur_page()->graph == GR_BROWSE && !lnp_usub_on() && lnp_btsid() == s1 && !ui.arm && !lnp_lconf,
                   "TYPE FAV, none: SAVE does nothing");
             memcpy(fav, fv, sizeof fv);
-            encs[panel.enc[EN_K2]] += 3;                 /* back to BASS (FAV ALL USER BASS) */
+            encs[panel.enc[EN_K2]] -= 12;                /* back to BASS: ALL, the other end (2.2: no wrap) ... */
+            frames(3);
+            CHECK(lnp_btype == 0u, "TYPE: back to ALL, no wrap past it (%u)", lnp_btype);
+            encs[panel.enc[EN_K2]] -= 1;                 /* (a turn back from ALL: still ALL, not FAV) */
+            frames(3);
+            CHECK(lnp_btype == 0u, "TYPE: ALL, a turn back stays (2.2, UX: not an empty FAV) (%u)", lnp_btype);
+            encs[panel.enc[EN_K2]] += 2;                 /* ... then ALL USER BASS */
             frames(3);
         }
         s0 = lnp_btsid(), b0 = lnp_bsel;

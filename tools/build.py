@@ -67,7 +67,8 @@ BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}       # the FM-1 build ge
 MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37"}
 VERSION = None                      # FELUCCA_VERSION for release builds (default: firmware/src/ui.c)
 LNP_VER = None                      # LIVEnPERF: LNP_VERSION for release builds, X.Y (default: firmware/src/splash.c)
-LNP_REL = None                      # LIVEnPERF 2.1: INFO's last byte, major * 10 + minor (default: firmware/src/lnp_bk.c)
+LNP_REL = None                      # LIVEnPERF 2.1: INFO's last byte, major * 10 + minor (default: firmware/src/lnp_ver.h,
+                                    # a development build's 100 + X * 10 + Y; LIVEnPERF 2.2)
 
 
 def toolchain():

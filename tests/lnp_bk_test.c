@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF's objects in the editor's backup (firmware/src/lnp_bk.c), through usb.c's SysEx as the web editor sends:
- *   - INFO ends with LIVEnPERF's bytes (its contract 1, LNP_VER, the setlist object's 3, 0.6: the board 0, 2.1: 21)
+ *   - INFO ends with LIVEnPERF's bytes (its contract 1, LNP_VER, the setlist object's 3, 0.6: the board 0, 2.1: the
+ *     version, X * 10 + Y; 2.2: a development build's 100 + X * 10 + Y, lnp_ver.h)
  *   - BK_LIST names 40 (the setlist object) and 41..47 (the song banks; 1.4: 4 songs a bank), their CRCs those of what is stored, and
  *     saves what waits first (stopped, out of Show only)
  *   - BK_GET reads them as stored; BK_PUT of what was read is taken back (rc 0)
@@ -14,6 +15,7 @@
  *   - STATS (lnp_stats.c) reads the counters, STATS_CLR puts the counts of trouble back to 0; nothing written */
 #define LNP_PARTS_KEEP 1                      /* (1.1: the parts gone from the unit; their code tested) */
 #include "editor_host.c"
+#include "lnp_ver.h"                                     /* (2.2: the development version, checked below) */
 
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("lnp_bk: FAIL " __VA_ARGS__); printf("\n"); fails++; } } while (0)
@@ -130,8 +132,18 @@ int main(void)
     /* INFO */
     ed(ED_INFO, 0, 0);
     CHECK(rx_n > 9 && rx_last[rx_n - 1] == 0xF7 && rx_last[rx_n - 6] == 2u && rx_last[rx_n - 5] == LNP_VER5 &&
-              rx_last[rx_n - 4] == 3u && rx_last[rx_n - 3] == 0u && rx_last[rx_n - 2] == 21u && rx_last[rx_n - 7] == ED_PROTO,
-          "INFO: SLOOP's protocol byte, then 2 (2.0), LNP_VER5, 3, the board (0: the FM-1), 21 (2.1: the version)");
+              rx_last[rx_n - 4] == 3u && rx_last[rx_n - 3] == 0u && rx_last[rx_n - 2] == LNP_REL && rx_last[rx_n - 7] == ED_PROTO,
+          "INFO: SLOOP's protocol byte, then 2 (2.0), LNP_VER5, 3, the board (0: the FM-1), the version (2.1; %u)",
+          rx_last[rx_n - 2]);
+#if LNP_REL >= 100u                                     /* (2.2, Auditor L6 of 2.1: no --release: a development build's,
+                                                          * 100 + X * 10 + Y, never a release's X * 10 + Y) */
+    CHECK(LNP_REL == LNP_DEV_REL && LNP_DEV_REL == 100u + LNP_DEV_X * 10u + LNP_DEV_Y && LNP_DEV_REL >= 122u &&
+          LNP_DEV_REL < 128u && !strcmp(lnp_version() + 1, LNP_DEV_VERSION), "INFO: a development build says %u, "
+          "the screen %s (want v%s)", LNP_REL, lnp_version(), LNP_DEV_VERSION);
+#endif
+    CHECK(LNP_DEV_VERSION[0] == '0' + LNP_DEV_X && LNP_DEV_VERSION[1] == '.' && LNP_DEV_VERSION[2] == '0' + LNP_DEV_Y &&
+          !strcmp(LNP_DEV_VERSION + 3, "-DEV"), "lnp_ver.h: %s is X.Y-DEV, X %u, Y %u", LNP_DEV_VERSION, LNP_DEV_X,
+          LNP_DEV_Y);
 
     /* LIST in Show: nothing saved (the set waits) */
     lnp_show = 1;

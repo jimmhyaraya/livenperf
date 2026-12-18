@@ -157,7 +157,6 @@ UI_SMALL static void lnp_midi_poll(void)
                 continue;
             if (v)
                 lnp_ped_t[a] = fm1_ms, lnp_nsv_touch(LNP_NS_PED(c));   /* (2.1, S21-10: another pedal, a no) */
-            lnp_nsv_src = LNP_NS_PED(c);                 /* (S21-11: the same pedal answers its question) */
             LNP_T_MARK(2u, a);
             if (a == LNP_PA_DROP || a == LNP_PA_PUNCH) {
                 uint32_t on = v && !((lnp_ped_hi >> a) & 1u);
@@ -173,11 +172,16 @@ UI_SMALL static void lnp_midi_poll(void)
             }
             if (!v)
                 continue;
-            if (a <= LNP_PA_SONGU)
-                lnp_step(a ? 1 : -1);
-            else if (a <= LNP_PA_SCNU)
-                lnp_scene_step(a == LNP_PA_SCNU ? 1 : -1);
-            else if (a == LNP_PA_TAP)
+            if (a <= LNP_PA_SCNU) {                      /* (S21-11: the same pedal answers its question; 2.2, Auditor
+                                                         * L3 of 2.1: said only by what asks for a bank or a part, and
+                                                         * gone after it, not left for the next frame's control) */
+                lnp_nsv_src = LNP_NS_PED(c);
+                if (a <= LNP_PA_SONGU)
+                    lnp_step(a ? 1 : -1);
+                else
+                    lnp_scene_step(a == LNP_PA_SCNU ? 1 : -1);
+                lnp_nsv_src = 0;
+            } else if (a == LNP_PA_TAP)
                 lnp_tap(lnp_tq_ms);                      /* (its press's ms: the burst filter held it) */
             else if (a <= LNP_PA_SNDU)
                 lnp_sound_step(a == LNP_PA_SNDU ? 1 : -1);   /* (2.0 "sounds": the song's list, as SELECT) */
@@ -309,9 +313,13 @@ UI_SMALL static void lnp_poll(void)
         ui_message(lnp_bgev == 1u ? "WAIT 1" : "CLOCK OFF");
         lnp_bgev = 0;
     }
+    if (lnp_mnote)                                       /* (2.2, QA NF-02: a MIDI note played, as a key: a no to NOT */
+        lnp_mnote = 0, lnp_nsv_touch(LNP_NS_KEYS);       /* SAVED's question, the cue's too) */
     lnp_midi_poll();
     lnp_rmt_poll();
     lnp_ctlh_input();                                    /* (2.0: an SMK-37 controller, lnp_ctlh.c) */
+    lnp_nsv_src = 0;                                     /* (2.2, Auditor L3 of 2.1: a control's id is its own question's,
+                                                          * never left to the next frame's control) */
 #if LNP_BT_N
     lnp_bt_poll();                                       /* (1.0: the battery's warnings) */
 #endif

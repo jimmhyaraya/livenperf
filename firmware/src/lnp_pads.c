@@ -885,6 +885,8 @@ UI_SMALL static void lnp_pads_poll(void)
 #endif
     lnp_pad_xhit = 0;
     irq_restore(f);
+    lnp_tch_bnk = (uint16_t)(st == 3u ? 0xC0FFu : st == 1u && !lnp_parts_on ? 0x00FFu : 0u);   /* (2.2, S21-15: the top
+                                                         * row the set's places; BANKS' 15, 16 the bank before / after) */
     if (hits)                                            /* (QA NV-09: a pad taken by its mode, SOUNDS, SONG + TRACKS on */
         lnp_tch_pad = st == 1u || st == 3u, lnp_on_touch(0, hits), lnp_tch_pad = 0;   /* any page: a no to a question
                                                          * armed, as a key; 2.1, S21-10: STAGE's, BANKS' pads by their

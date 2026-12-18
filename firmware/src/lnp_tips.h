@@ -14,7 +14,7 @@
  * banks' order (2.1: BANK LIST); the SMK's PATCH: BANK ORDER is 136 px, wider than the 132 beside PCH DRP LAT, so
  * there HOME: ORDER (lnp_stage.c lnp_stage_half leaves out a hint that does not fit) */
 #define LNP_HINT_ALLP "SAVE: BANK PRESETS"
-#define LNP_HINT_ORDER (BOARD_SMK37 ? "HOME: ORDER" : "HOME: BANK ORDER")
+#define LNP_HINT_ORDER "HOME: BANK ORDER"   /* (2.2: the SMK says PATCH: BANK ORDER, lnp_bw; it fits beside the pads' mode in the 1 m footer) */
 #define LNP_TIP_KNOBS (BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK")   /* (QA OBS-21-1: 26 letters, still) */
 static const char *const LNP_TIPS[] = {
     LNP_TIP_KNOBS,                                       /* (E12: as printed; 2.0, UX: the new gesture first; 2.1, UX:

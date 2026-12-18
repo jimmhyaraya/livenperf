@@ -120,8 +120,8 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
     mx = (!stage && usb.config && !usb.suspended ? bx - 28 : bx) - 9;
     if (lnp_dirty())
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
-    if (LNP_SMK_PLAY)                                    /* (the SMK-37: its pads play / load sounds, KNOB BANK +
-                                                         * FADER BANK) */
+    if (LNP_SMK_PLAY && !stage)                          /* (the SMK-37: its pads play / load sounds, KNOB BANK +
+                                                         * FADER BANK; 2.2: on STAGE its own line, lnp_stage_padsln) */
         mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "PRST" : LNP_SMK_PLAY == 3u ? "BANK" :
                           LNP_SMK_PLAY == 4u ? "ENG" : "PADS", C_AMB);   /* (2.0, QA QF-21: PADS in PLAY only; 2.0.1,
                                                          * QA P201-H-01: PADS: SONGS says SONG; ENGINE ENG; 2.1: PADS:
@@ -165,13 +165,15 @@ UI_SMALL static uint32_t lnp_head_sig(void)
            (uint32_t)lnp_qscn * 0x3C6EFu ^ (uint32_t)lnp_cue * 0x1B873u ^ (uint32_t)lnp_plearn * 0x7F4A7u ^
            (uint32_t)LNP_SMK_PLAY * 0x5BD1Eu;
 }
-/* the STAGE knobs' names under their bars (UX Expert, Jim 2026-12-05): FLT SPC DST, then PUNCH's effect, red while it
- * plays; y in the canvas begun */
-UI_SMALL static void lnp_knob_names(int32_t y)
+/* (LIVEnPERF 2.2, ux/lectura-1m 11, Jim 2026-12-18) the four STAGE knobs right under the preset: a column every 60 px
+ * from x 4, the whole name in the knob's colour, under it its bar (52 x 6; FILTER from the middle) or, PUNCH, its
+ * effect's name (red while it plays); y: the names' capitals */
+UI_SMALL static void lnp_stage_knobs(int32_t y)
 {
-    static const char *const KN[3] = {"FLT", "SPC", "DST"};
+    static const char *const KN[4] = {"FILTER", "SPACE", "DUST", "PUNCH"};
     char pn[12];
-    uint32_t c, i, j;
+    int32_t v[3], c;
+    uint32_t i, j;
     str_cpy(pn, PUNCH_NAME[lnp_pfx % PUNCH_NFX], sizeof pn);
     if (str_len(pn) > 7u) {                              /* (7 letters fit its column: KILL L / M / H, AUTOPAN, FADEOUT) */
         if (pn[0] == 'K')
@@ -180,9 +182,21 @@ UI_SMALL static void lnp_knob_names(int32_t y)
             for (i = j = 0; (pn[j] = pn[i]) != 0; i++)
                 j += pn[i] != ' ' && pn[i] != '-';
     }
-    for (c = 0; c < 4u; c++) {
-        const char *t = c < 3u ? KN[c] : pn;
-        cv_text((int32_t)c * 60 + 30 - text_w(&FONT_S, t) / 2, y, &FONT_S, t, c == 3u && lnp_pon ? RGB(255, 60, 60) : C_DIM);
+    v[0] = song.g[G_FILT] * 26 / 64, v[1] = fx_space * 52 / 127, v[2] = song.g[G_DUST] * 52 / 127;
+    for (c = 0; c < 4; c++) {
+        int32_t xc = c * 60 + 4, yb = y + 16;
+        cv_text(xc, y - 2, &FONT_S, KN[c], TE_COL[c]);
+        if (c == 3) {
+            cv_text(xc, y + 12, &FONT_S, pn, lnp_pon ? RGB(255, 60, 60) : C_HI);
+            continue;
+        }
+        cv_rect(xc, yb, 52, 6, RGB(48, 32, 8));
+        if (c == 0) {
+            cv_rect(xc + 26 + (v[0] < 0 ? v[0] : 0), yb, v[0] < 0 ? -v[0] : v[0], 6, TE_COL[0]);
+            cv_rect(xc + 26, yb - 1, 1, 8, C_GRAY);      /* (its middle) */
+        } else {
+            cv_rect(xc, yb, v[c], 6, TE_COL[c]);
+        }
     }
 }
 /* (1.0, Jim 2026-12-09) TIPS: on STAGE in rehearsal, stopped, after 20 s untouched, one every 8 s in turn, on a
@@ -235,7 +249,24 @@ static uint16_t lnp_beat_col(uint32_t k, uint32_t b)   /* (1.1.3, Jim on the Eli
         return k != b ? C_LINE : k ? C_DIM : C_GRAY;
     return k != b ? C_DIM : k ? C_WHITE : C_AMB;
 }
-UI_SMALL static void lnp_beat_dots(int32_t y)            /* centred; the 1 wider, in amber when it is the beat now */
+/* (LIVEnPERF 2.2, ux/lectura-1m/regla-lectura-1m-es.txt 11-13, Jim 2026-12-18 22:09: STAGE read at 1 metre) the rows,
+ * a text's y its capitals' top. Both modes: the header (0..17), the bank's name 30 px in its colour (19), the preset in
+ * an amber band 54..101 (its name 40 px from 58), the engine and the next preset (107); the presets' list, the wheel's
+ * second step, over 54..150 instead. Then, rehearsal / Show (13): */
+typedef struct {
+    uint8_t knob, line, dots, doth, drum, help;          /* the knobs' names; the bank line (20 rows); the beat's gap;
+                                                          * the drums (19 rows; a notice over them); the help's letters */
+} lnp_sy_t;
+static const lnp_sy_t LNP_SYS[2] = {{124, 158, 178, 8, 186, 224}, {122, 153, 173, 3, 176, 229}};
+#define LNP_SYM (&LNP_SYS[lnp_show != 0])
+#define LNP_SY_BAND 54
+#define LNP_SY_ENG 107
+#define LNP_SY_FOOT 220                                  /* the footer's strip, rows 220..239 (the help, a tip, PCH ..) */
+#define LNP_SY_DOTS ((int32_t)LNP_SYM->dots)             /* the beat's strip (doth rows) */
+#define LNP_SY_DRUM ((int32_t)LNP_SYM->drum)
+#define LNP_SY_HELP ((int32_t)LNP_SYM->help - 2)         /* the help's cell (FONT_S's top) */
+#define LNP_VIS(a, b) ((b) > -cv_oy && (a) < -cv_oy + (int32_t)cv_h)   /* rows a .. b-1 in the canvas begun */
+UI_SMALL static void lnp_beat_dots(int32_t y, int32_t h)  /* centred; the 1 wider, in amber when it is the beat now */
 {
     uint32_t n, b = lnp_beat_now(&n), k, w = n > 4u ? 14u : 20u, g = n > 4u ? 6u : 8u, x;
     if (b == 0xFFu)
@@ -243,27 +274,16 @@ UI_SMALL static void lnp_beat_dots(int32_t y)            /* centred; the 1 wider
     x = 120u - (n * (w + g) - g + 6u) / 2u;
     for (k = 0; k < n; k++) {
         uint32_t ww = k ? w : w + 6u;
-        cv_rect((int32_t)x, y, (int32_t)ww, 10, lnp_beat_col(k, b));
+        cv_rect((int32_t)x, y, (int32_t)ww, h, lnp_beat_col(k, b));
         x += ww + g;
     }
 }
-/* (2.0, Jim 2026-12-17; UX's alternative A) STAGE: the song's sounds in a list, its drums apart. The rows of the screen
- * (one layout of 240, drawn in two halves of 120: cv_oy): */
-#define LNP_SY_BAND 48                                  /* the band: NEXT, the part, what waits */
-#define LNP_SY_ROWS 68                                  /* four sounds, 22 each */
-#define LNP_SY_DRUM 158                                 /* the drums: muted, their groove, their kit */
-#define LNP_SY_DOTS 180                                 /* the beat (OCT left of it); the tip's band over it */
-#define LNP_SY_KNOB 198                                 /* the STAGE knobs' names, their bars under them */
-#define LNP_SY_FOOT 220                                 /* the hint, Show's PCH DRP LAT; a message over it */
-UI_SMALL static void lnp_stage_dots(int32_t y)           /* the beat strip (16 rows): OCT, the dots */
+UI_SMALL static void lnp_stage_dots(void)                /* (1.2, Jim on the Elite; 2.2: the bulb's line gone) the beat,
+                                                          * thin, between the bank line and the drums */
 {
-    char b[12];
-    lnp_beat_dots(y + 3);
-    if (song.octave) {                                   /* the keys' octave, when moved */
-        str_cpy(b, song.octave > 0 ? "OCT +" : "OCT -", sizeof b);
-        fmt_int(b + 5, song.octave > 0 ? song.octave : -song.octave);
-        cv_text(4, y, &FONT_S, b, C_AMB);
-    }
+    const lnp_sy_t *m = LNP_SYM;
+    int32_t h = m->doth > 4u ? 4 : (int32_t)m->doth;
+    lnp_beat_dots((int32_t)m->dots + ((int32_t)m->doth - h) / 2, h);
 }
 UI_SMALL static void lnp_stage_play_tri(int32_t x, int32_t y, uint16_t c)   /* "▶": a triangle 7 wide, 11 high */
 {
@@ -271,89 +291,161 @@ UI_SMALL static void lnp_stage_play_tri(int32_t x, int32_t y, uint16_t c)   /* "
     for (k = 0; k < 6; k++)
         cv_rect(x + k, y + k, 1, 11 - 2 * k, c);
 }
-UI_SMALL static void lnp_stage_sounds(void)              /* four of the song's sounds, the chosen one's row lit */
+/* the engine's line (107): the engine (a layer: "+ LAYER" and its name instead), Show's counter, OCT, dim, left; the next preset (or
+ * the part waiting for the bar) right, when it fits */
+UI_SMALL static void lnp_stage_engl(uint32_t sel, uint32_t n, const char *eng, uint32_t lay)
 {
-    uint32_t n = lnp_nsounds(), sel = lnp_list_pos(lnp_place), first, r, lay = lnp_place_layer(lnp_place);
-    char nm[16], eng[10], num[4];
-    if (lnp_cur == LNP_NONE)
-        return;
-    if (!n) {
-        cv_text(8, LNP_SY_ROWS + 3, &FONT_S, "NO PRESETS YET", C_DIM);
-        cv_text(8, LNP_SY_ROWS + 25, &FONT_S, lnp_bw(LNP_HINT_ALLP), C_DIM);
-        return;
-    }
-    if (sel < n && !lnp_snd_listing()) {                 /* (2.0.1, Jim 2026-12-18) playing: the chosen sound big, its
-                                                          * neighbours small; the list only while searching */
-        uint32_t p = lnp_place_of(sel);
-        int32_t x;
+    char b[24], e2[10];
+    int32_t x = 6, y = LNP_SY_ENG - 2, w;
+    uint16_t rc = C_DIM;
+    if (lay != LNP_NONE && lay < LNP_SNDS) {             /* (2.0: the layer, in its purple) */
         lnp_lbl_n = 12;
-        x = (int32_t)lnp_place_info(p, nm, eng);
+        str_cpy(b, "+ LAYER ", sizeof b);
+        w = (int32_t)lnp_place_info(lay, b + 8, e2);
+        lnp_lbl_n = 8;
+        if (w)
+            x = cv_text(x, y, &FONT_S, b, RGB(190, 120, 255));
+    }
+    if (x == 6) {
+        str_cpy(b, eng, 10);
+        x = cv_text(x, y, &FONT_S, b, C_DIM);
+    }
+    if (lnp_show) {                                      /* (13: "WHEEL  3/12", the counter left the header) */
+        fmt_int(b, (int32_t)sel + 1);
+        str_cpy(b + str_len(b), "/", 2);
+        fmt_int(b + str_len(b), (int32_t)n);
+        x = cv_text(x + 16, y, &FONT_S, b, C_DIM);
+    }
+    if (song.octave) {                                   /* (the keys' octave, when moved: was on the beat's line) */
+        str_cpy(b, song.octave > 0 ? "OCT +" : "OCT -", sizeof b);
+        fmt_int(b + 5, song.octave > 0 ? song.octave : -song.octave);
+        x = cv_text(x + 16, y, &FONT_S, b, C_AMB);
+    }
+    b[0] = 0;
+    if (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (v0.3) what waits for the bar, blinking */
+        int e = lnp_end_s != LNP_S_NONE;
+        if (e)
+            str_cpy(b, "> END", sizeof b);
+        else if (str_cpy(b, "> ", sizeof b), !lnp_scn_name(lnp_qscn, b + 2))
+            str_cpy(b + 2, "PART ", 6), fmt_int(b + 7, (int32_t)lnp_qscn + 1);
+        rc = (ui.frame / 8u) & 1u ? (e ? RGB(255, 60, 60) : LNP_SCOL[lnp_scn_col(lnp_qscn)]) : C_HI;
+    } else if (sel + 1u < n) {
+        lnp_lbl_n = 12;
+        w = (int32_t)lnp_place_info(lnp_place_of(sel + 1u), b, e2);
+        lnp_lbl_n = 8;
+        if (w)
+            str_cpy(b + str_len(b), " >", sizeof b - str_len(b));
+        else
+            b[0] = 0;
+    }
+    w = text_w(&FONT_S, b);
+    if (b[0] && 236 - w >= x + 8)
+        cv_text(236 - w, y, &FONT_S, b, rc);
+}
+/* the song's presets: the one playing big in the amber band; the list (the wheel's second step) over 54..150. 1: the
+ * list (the knobs not drawn) */
+UI_SMALL static int lnp_stage_sounds(void)
+{
+    static const uint8_t LY[5] = {57, 71, 89, 121, 135};   /* (13: two rows above, the marked one, two below) */
+    uint32_t n = lnp_nsounds(), sel = lnp_list_pos(lnp_place), r, lay = lnp_place_layer(lnp_place), k, c, on;
+    char nm[16], eng[10], num[4];
+    int32_t x;
+    if (lnp_cur == LNP_NONE)
+        return 0;
+    if (!n) {
+        cv_text(8, LNP_SY_BAND + 3, &FONT_S, "NO PRESETS YET", C_DIM);
+        cv_text(8, LNP_SY_BAND + 25, &FONT_S, lnp_bw(LNP_HINT_ALLP), C_DIM);
+        return 0;
+    }
+    if (sel < n && !lnp_snd_listing()) {                 /* (2.0.1, Jim 2026-12-18) playing: the chosen preset big */
+        lnp_lbl_n = 12;
+        x = (int32_t)lnp_place_info(lnp_place_of(sel), nm, eng);
         lnp_lbl_n = 8;
         if (x) {
-            char b[24];
             lnp_fitn(nm, 12);
-            fmt_int(b, (int32_t)sel + 1);
-            str_cpy(b + str_len(b), " / ", sizeof b - str_len(b));
-            fmt_int(b + str_len(b), (int32_t)n);
-            cv_text(6, LNP_SY_ROWS + 1, &FONT_S, b, C_DIM);
+            if (LNP_VIS(LNP_SY_BAND, LNP_SY_BAND + 48)) {
+                lnp_rrect(0, LNP_SY_BAND, 240, 48, C_AMB);
+                k = lnp_kfit(nm, 232, 3);                /* (3x wide to 9 letters, 2x to 14: never cut) */
+                lnp_textk(120 - text_w(&FONT_S, nm) * (int32_t)k / 2, LNP_SY_BAND + 4, nm, C_BLACK, k ? k : 1u, 4);
+            }
             eng[9] = 0;
-            cv_text(234 - text_w(&FONT_S, eng), LNP_SY_ROWS + 1, &FONT_S, eng, C_DIM);
-            cv_text(120 - (int32_t)text_w(&FONT_L, nm) / 2, LNP_SY_ROWS + 22, &FONT_L, nm, C_AMB);
-            if (lay != LNP_NONE && lay < LNP_SNDS) {
-                lnp_lbl_n = 12;
-                str_cpy(b, "+ LAYER ", sizeof b);
-                x = (int32_t)lnp_place_info(lay, b + 8, eng);
-                lnp_lbl_n = 8;
-                if (x)
-                    cv_text(120 - (int32_t)text_w(&FONT_S, b) / 2, LNP_SY_ROWS + 56, &FONT_S, b, RGB(190, 120, 255));
-            }
-            for (r = 0; r < 2u; r++) {                   /* the one before, the one after */
-                if (r ? sel + 1u >= n : !sel)
-                    continue;
-                lnp_lbl_n = 12;
-                str_cpy(b, r ? "" : "< ", sizeof b);
-                x = (int32_t)lnp_place_info(lnp_place_of(r ? sel + 1u : sel - 1u), b + str_len(b), eng);
-                lnp_lbl_n = 8;
-                if (!x)
-                    continue;
-                if (r)
-                    str_cpy(b + str_len(b), " >", sizeof b - str_len(b));
-                cv_text(r ? 234 - (int32_t)text_w(&FONT_S, b) : 6, LNP_SY_ROWS + 72, &FONT_S, b, C_DIM);
-            }
-            return;
+            if (LNP_VIS(LNP_SY_ENG - 2, LNP_SY_ENG + 14))
+                lnp_stage_engl(sel, n, eng, lay);
+            return 0;
         }
     }
-    first = sel < n && n > 4u ? (uint32_t)clamp((int32_t)sel - 1, 0, (int32_t)n - 4) : 0u;
-    for (r = 0; r < 4u && first + r < n; r++) {
-        uint32_t p = lnp_place_of(first + r), on = first + r == sel;
-        int32_t y = LNP_SY_ROWS + (int32_t)r * 22;
-        uint16_t tc = on ? C_BLACK : C_HI;
-        uint32_t ok;
-        lnp_lbl_n = 12;                                  /* (the list's names: 12 letters, nm holds 16) */
-        ok = lnp_place_info(p, nm, eng);
-        lnp_lbl_n = 8;
-        if (!ok)
+    if (!LNP_VIS(LNP_SY_BAND, 151))
+        return 1;
+    on = sel < n;
+    c = on ? sel : 2u;
+    for (r = 0; r < 5u; r++) {
+        uint32_t i = c + r - 2u, p;
+        int32_t y = LY[r];
+        if (c + r < 2u || i >= n)
             continue;
-        if (on)
-            lnp_rrect(0, y, 234, 21, C_AMB);   /* (2.0 image D: rounded, lnp_gfx.h) */
-        fmt_int(num, (int32_t)p + 1);
-        cv_text(6, y + 3, &FONT_S, num, on ? C_BLACK : C_DIM);
+        p = lnp_place_of(i);
+        lnp_lbl_n = 12;                                  /* (the list's names: 12 letters, nm holds 16) */
+        x = (int32_t)lnp_place_info(p, nm, eng);
+        lnp_lbl_n = 8;
+        if (!x)
+            continue;
         lnp_fitn(nm, 12);
-        cv_text(30, y + 3, &FONT_S, nm, tc);
-        if (on)
-            cv_text(228 - text_w(&FONT_S, "KEYS"), y + 3, &FONT_S, "KEYS", C_BLACK);
-        else if (p == lay)
-            cv_text(228 - text_w(&FONT_S, "+ LAYER"), y + 3, &FONT_S, "+ LAYER", RGB(190, 120, 255));
+        fmt_int(num, (int32_t)p + 1);
+        if (r == 2u && on) {                             /* the marked one: 20 px in the band 85..113, its type 10 px */
+            lnp_rrect(0, 85, 240, 29, C_AMB);
+            x = lnp_textk(6, y, num, C_BLACK, 2, 2) + 8;
+            x = x > 30 ? x : 30;
+            k = lnp_kfit(nm, 236 - text_w(&FONT_S, "KEYS") - 6 - x, 2);   /* (narrower, then smaller: never cut) */
+            lnp_textk(x, k ? y : y + 5, nm, C_BLACK, k ? k : 1u, k ? 2u : 1u);
+            cv_text(236 - text_w(&FONT_S, "KEYS"), 92, &FONT_S, "KEYS", C_BLACK);
+            continue;
+        }
+        if (r == 2u)
+            y = 103;
+        cv_text(6, y - 2, &FONT_S, num, C_DIM);
+        cv_text(30, y - 2, &FONT_S, nm, C_HI);
+        if (p == lay)
+            cv_text(228 - text_w(&FONT_S, "+ LAYER"), y - 2, &FONT_S, "+ LAYER", RGB(190, 120, 255));
         else if (lnp_place_ringing(p))
-            lnp_stage_play_tri(220, y + 5, RGB(60, 220, 120));
+            lnp_stage_play_tri(220, y, RGB(60, 220, 120));
     }
-    if (n > 4u) {                                        /* where the four are in the list */
-        int32_t h = 88 * 4 / (int32_t)n, y0 = (88 - h) * (int32_t)first / (int32_t)(n - 4u);
-        cv_rect(237, LNP_SY_ROWS, 2, 88, C_LINE);
-        cv_rect(237, LNP_SY_ROWS + y0, 2, h, C_GRAY);
+    return 1;
+}
+/* (2.2, Jim: the bar of NEXT / LAST BANK under the preset) the bank before, left, and the next, right, each in its
+ * colour; FIRST BANK / LAST BANK outlined where there is none; the list empty: said across */
+UI_SMALL static void lnp_stage_banks(int32_t at, int32_t y)
+{
+    char b[20], nm[13];
+    int32_t side, i, lo = at - 1, hi = at + 1;
+    if (!lnp_set.n) {
+        lnp_rframe(2, y, 236, 20, C_DIM);
+        cv_text(120 - text_w(&FONT_S, "THE LIST IS EMPTY") / 2, y + 3, &FONT_S, "THE LIST IS EMPTY", C_DIM);
+        return;
+    }
+    if (at < 0)                                          /* (taken out of the list: around the place it left, as EDIT /
+                                                          * GLO step from it, lnp_step) */
+        lo = (int32_t)lnp_spos - 1, hi = (int32_t)lnp_spos;
+    for (side = 0; side < 2; side++) {
+        int32_t x0 = side ? 121 : 2;
+        i = side ? hi : lo;
+        if (i < 0 || i >= (int32_t)lnp_set.n) {
+            const char *t = side ? "LAST BANK" : "FIRST BANK";
+            lnp_rframe(x0, y, 117, 20, C_DIM);
+            cv_text(x0 + 58 - text_w(&FONT_S, t) / 2, y + 3, &FONT_S, t, C_DIM);
+            continue;
+        }
+        lnp_name(lnp_set.slot[i], nm);
+        lnp_fitn(nm, 12);
+        str_cpy(b, side ? "" : "< ", sizeof b);
+        str_cpy(b + str_len(b), nm, sizeof b - str_len(b));
+        if (side)
+            str_cpy(b + str_len(b), " >", sizeof b - str_len(b));
+        lnp_rrect(x0, y, 117, 20, LNP_SCOL[lnp_song_col(lnp_set.slot[i])]);
+        cv_text(x0 + 58 - text_w(&FONT_S, b) / 2, y + 3, &FONT_S, b, C_BLACK);
     }
 }
-UI_SMALL static void lnp_stage_drums(void)               /* DRUMS (red, muted), their groove, their kit; ▶ while they play */
+UI_SMALL static void lnp_stage_drums(int32_t y)          /* DRUMS (red, muted), their groove, their kit; ▶ while they play
+                                                          * (2.2, UX: nothing when they do not: MUTED says the silence) */
 {
     char g[10], k[16];
     int m = lnp_drums_muted();
@@ -362,205 +454,158 @@ UI_SMALL static void lnp_stage_drums(void)               /* DRUMS (red, muted), 
                                                           * reads as on, recording, and competes with SHOW) */
     if (lnp_cur == LNP_NONE)
         return;
-    lnp_rframe(2, LNP_SY_DRUM, 58, 19, rc);
-    cv_text(31 - text_w(&FONT_S, m ? "MUTED" : "DRUMS") / 2, LNP_SY_DRUM + 2, &FONT_S, m ? "MUTED" : "DRUMS", rc);
+    lnp_rframe(2, y, 58, 19, rc);
+    cv_text(31 - text_w(&FONT_S, m ? "MUTED" : "DRUMS") / 2, y + 2, &FONT_S, m ? "MUTED" : "DRUMS", rc);
     lnp_drum_what(g);
     g[7] = 0;
-    x = cv_text(68, LNP_SY_DRUM + 2, &FONT_S, g, m ? C_DIM : C_HI) + 10;
+    x = cv_text(68, y + 2, &FONT_S, g, m ? C_DIM : C_HI) + 10;
     str_cpy(k, "KIT ", sizeof k);
     str_cpy(k + 4, DRUM_KIT_NAMES[drum_kit() % DRUM_KITS], sizeof k - 4u);
     lnp_fitn(k, 12);
-    cv_text(x, LNP_SY_DRUM + 2, &FONT_S, k, m ? C_DIM : C_AMB);
+    cv_text(x, y + 2, &FONT_S, k, m ? C_DIM : C_AMB);
     if (song.playing && !m && (lnp_scn[lnp_scene % LNP_SCN].drum & 1u))
-        lnp_stage_play_tri(226, LNP_SY_DRUM + 4, RGB(60, 220, 120));
-    else
-        cv_rect(226, LNP_SY_DRUM + 5, 8, 8, C_AMB);
+        lnp_stage_play_tri(226, y + 4, RGB(60, 220, 120));
 }
-/* one half of STAGE: h 0 the top (cv_oy 0), 1 the bottom (cv_oy -120); what crosses the line, drawn in both */
-UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, char *tb, int32_t mo, uint32_t ring)
+#if BOARD_SMK37
+/* (2.2, UX 14, Jim on the Elite: which pads' mode is on) the SMK's pads' mode, always: an icon of 2 x 2 pads and
+ * "PADS STAGE" .. "PADS ENGINE" at 10 px, right, y 210 (Show: in the footer's row, 229, the mode's word alone, its help
+ * left). STAGE, the factory's, in the mid tone; another in full colour: PLAY green (the play mark's), PRESETS amber,
+ * BANKS the bank's colour (its pads: the banks in theirs), ENGINE violet (as a layer's) */
+UI_SMALL static void lnp_stage_padsln(void)
+{
+    static const char *const PM[LNP_PADS_N] = {"STAGE", "PLAY", "PRESETS", "BANKS", "ENGINE"};
+    uint32_t m = lnp_smk_play % LNP_PADS_N;
+    char b[16];
+    int32_t y = lnp_show ? 229 : 210, x, a;
+    uint16_t c = m == 0u ? RGB(181, 113, 33) : m == 1u ? RGB(60, 220, 120) : m == 2u ? C_AMB : m == 4u ? RGB(190, 120, 255) :
+                 lnp_cur != LNP_NONE ? LNP_SCOL[lnp_song_col(lnp_cur)] : C_AMB;
+    str_cpy(b, lnp_show ? "" : "PADS ", sizeof b);
+    str_cpy(b + str_len(b), PM[m], sizeof b - str_len(b));
+    x = 236 - text_w(&FONT_S, b) - 14;
+    for (a = 0; a < 4; a++)
+        cv_rect(x + (a & 1) * 5, y + (a >> 1) * 5, 4, 4, c);
+    cv_text(x + 14, y - 2, &FONT_S, b, c);
+}
+#endif
+/* the header (0..17), the bank's name in its colour, the key and the place right of it (Show: the tempo) */
+UI_SMALL static void lnp_stage_head(int32_t at)
 {
     char b[40], nm[13], pt[24];
-    uint32_t i, x, w;
-    int32_t nx;
-    if (!h) {
-        int32_t hr;
-        lnp_pick_draw(0);                                /* (UX Expert, Jim 2026-12-05: the pages' header, level 0) */
-        hr = lnp_head_marks(1);                          /* the transport, the battery, REH's unsaved mark */
-        uint32_t bq;                                     /* (2.1, QA M21-12: "--" kept "BANK " where "1/1" would not:
-                                                          * one form, SHOW 3/3 and SHOW --; measured as "n/n") */
-        x = (uint32_t)cv_text(44, 2, &FONT_S, lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH",
-                              lnp_show || lnp_mute || lnp_drop ? RGB(255, 60, 60) : C_AMB) + 7u;
-        str_cpy(b, "BANK ", sizeof b);           /* (2.1, Jim: BANK 3/16, was SONG) */
-        if (at >= 0) {
-            fmt_int(b + 5, at + 1);
-            str_cpy(b + str_len(b), "/", 2);
-            fmt_int(b + str_len(b), (int32_t)lnp_set.n);
-        } else {
-            str_cpy(b + 5, "--", 3);
-        }
-        bq = at >= 0 ? 0u : 8u;
-        pt[0] = 0;
-        i = 0;
-        if (lnp_cur != LNP_NONE && lnp_parts_on) {       /* the scene: "PART 2/3", "VERSO 2/3" when named */
-            char kn[10];
-            if (!lnp_scn_name(lnp_scene, pt))
-                str_cpy(pt, "PART", sizeof pt);
-            str_cpy(kn, " ", sizeof kn);
-            fmt_int(kn + 1, (int32_t)lnp_scene + 1);
-            str_cpy(kn + str_len(kn), "/", 2);
-            fmt_int(kn + str_len(kn), (int32_t)lnp_scn_count());
-            w = text_w(&FONT_S, kn);                     /* (no room: "BANK " goes, then the part's name shortens) */
-            if (x + text_w(&FONT_S, b) + bq + 7u + text_w(&FONT_S, pt) + w > LNP_HEAD_R)
-                i = 5;
-            while (str_len(pt) > 1u && x + text_w(&FONT_S, b + i) + 7u + text_w(&FONT_S, pt) + w > LNP_HEAD_R)
-                LNP_CUTN(pt, str_len(pt) - 1u);
-            str_cpy(pt + str_len(pt), kn, sizeof pt - str_len(pt));
-        }
-        if (!pt[0] && !i) {                              /* (QA QW-V20-E29: no room for the tempo, Show's longer word:
-                                                          * "SONG " goes, as for a part, not the name's letters) */
-            char tb3[12];
-            fmt_int(tb3, song.g[G_BPM]);
-            str_cpy(tb3 + str_len(tb3), " BPM", 5);
-            if (hr - text_w(&FONT_S, tb3) <= (int32_t)(x + text_w(&FONT_S, b) + bq + 7u))
-                i = 5;
-        }
-        x = (uint32_t)cv_text((int32_t)x, 2, &FONT_S, b + i, C_GRAY) + 7u;
-        if (pt[0]) {
-            int32_t xs = (int32_t)LNP_HEAD_R - (int32_t)text_w(&FONT_S, pt);
-            xs = xs < 132 ? xs : 132;
-            cv_text(xs > (int32_t)x ? xs : (int32_t)x, 2, &FONT_S, pt, LNP_SCOL[lnp_scn_col(lnp_scene)]);
-        }
-        {                                                /* (2.0) the tempo, right in the header; the key and time and
-                                                          * the sound's place, right under it; the name left */
-            int32_t rw;
-            int top;
-            fmt_int(b, song.g[G_BPM]);
-            str_cpy(b + str_len(b), " BPM", 5);
-            top = !pt[0] && hr - text_w(&FONT_S, b) > (int32_t)x;
-            if (top)
-                cv_text(hr - text_w(&FONT_S, b), 2, &FONT_S, b, C_AMB);
-            str_cpy(b, N_NOTE[trk[0].p[P_ROOT] % 12], 4);
-            str_cpy(b + str_len(b), " ", 2);
-            str_cpy(b + str_len(b), N_SCALE[trk[0].p[P_SCALE] % NELEM(N_SCALE)], 6);
-            str_cpy(b + str_len(b), " ", 2);
-            str_cpy(b + str_len(b), LNP_SIG[lnp_sig_now % LNP_NSIG], 5);
-            if (!top) {                                  /* (a part in the header, or no room there even without
-                                                          * "SONG " (QA QF-54, E29): the tempo with the key) */
-                char tb2[12];
-                fmt_int(tb2, song.g[G_BPM]);
-                str_cpy(b + str_len(b), " ", 2);
-                str_cpy(b + str_len(b), tb2, 5);
-            }
-            rw = text_w(&FONT_S, b);
-            cv_text(236 - rw, 17, &FONT_S, b, C_GRAY);
-            if (lnp_cur != LNP_NONE && lnp_nsounds() && lnp_list_pos(lnp_place) < lnp_nsounds()) {
-                char sn[16];
-                str_cpy(sn, "PRESET ", sizeof sn);       /* (2.1, Jim: PRESET 4/15, was SOUND) */
-                fmt_int(sn + 7, (int32_t)lnp_list_pos(lnp_place) + 1);
-                str_cpy(sn + str_len(sn), "/", 2);
-                fmt_int(sn + str_len(sn), (int32_t)lnp_nsounds());
-                cv_text(236 - text_w(&FONT_S, sn), 31, &FONT_S, sn, C_GRAY);
-                rw = rw > text_w(&FONT_S, sn) ? rw : text_w(&FONT_S, sn);
-            }
-            if (lnp_cur != LNP_NONE)                     /* the song's name, large, left of them */
-                lnp_name(lnp_cur, nm);
-            else
-                str_cpy(nm, "NO BANK", sizeof nm);
-            while (str_len(nm) > 1u && 4 + text_w(&FONT_L, nm) > 236 - rw - 8)
-                LNP_CUTN(nm, str_len(nm) - 1u);
-            cv_text(4, 14, &FONT_L, nm, lnp_cur != LNP_NONE ? C_HI : C_DIM);
-        }
-    }
-    if (lnp_cur != LNP_NONE && LNP_SY_BAND < 120 && !h) {   /* the band, in the part's colour (the song's) */
-        nm[0] = 0, pt[0] = 0;
-        if (!lnp_parts_on) {                             /* (1.1: no parts: the next song of the set, "LAST SONG"; 2.1,
-                                                          * Jim: "NEXT BANK: RIVER", "LAST BANK") */
-            if (at >= 0 && (uint32_t)at + 1u < lnp_set.n) {
-                char nx2[13];
-                lnp_name(lnp_set.slot[at + 1], nx2);
-                lnp_fitn(nx2, 12);
-                str_cpy(pt, "NEXT BANK: ", sizeof pt);
-                str_cpy(pt + 11, nx2, sizeof pt - 11u);
-            } else if (at >= 0) {
-                str_cpy(pt, "LAST BANK", sizeof pt);
-            } else if (lnp_spos < lnp_set.n) {           /* (taken out of the set: the song now at its place) */
-                char nx2[13];
-                lnp_name(lnp_set.slot[lnp_spos], nx2);
-                lnp_fitn(nx2, 12);
-                str_cpy(pt, "NEXT BANK: ", sizeof pt);
-                str_cpy(pt + 11, nx2, sizeof pt - 11u);
-            } else {                                     /* (2.1, QA M21-13: not an empty band) */
-                str_cpy(pt, lnp_set.n ? "NOT IN THE LIST" : "THE LIST IS EMPTY", sizeof pt);
-            }
-        } else if (!lnp_scn_name(lnp_scene, nm)) {
-            str_cpy(nm, "PART ", sizeof nm);
-            fmt_int(nm + 5, (int32_t)lnp_scene + 1);
-        }
-        lnp_rrect(0, LNP_SY_BAND, 240, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
-        if (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (v0.3) what waits for the bar: the right half */
-            char wn[13];
-            int e = lnp_end_s != LNP_S_NONE;
-            if (!lnp_parts_on) {
-                str_cpy(nm, pt, sizeof nm);
-                if (pt[0] == 'N')                        /* (2.1: in half the band "NEXT: RIV", as 2.0) */
-                    str_cpy(nm + 4, pt + 9, sizeof nm - 4u);
-            }
-            lnp_fitn(nm, 9);
-            cv_text(60 - (int32_t)text_w(&FONT_S, nm) / 2, LNP_SY_BAND + 1, &FONT_S, nm, C_BLACK);
-            if (e)
-                str_cpy(wn, "> END", sizeof wn);
-            else if (str_cpy(wn, "> ", sizeof wn), !lnp_scn_name(lnp_qscn, wn + 2))
-                str_cpy(wn + 2, "PART ", 6), fmt_int(wn + 7, (int32_t)lnp_qscn + 1);
-            if ((ui.frame / 8u) & 1u) {
-                lnp_rrect(120, LNP_SY_BAND, 120, 18, e ? RGB(255, 60, 60) : LNP_SCOL[lnp_scn_col(lnp_qscn)]);
-                cv_text(180 - (int32_t)text_w(&FONT_S, wn) / 2, LNP_SY_BAND + 1, &FONT_S, wn, C_BLACK);
-            } else {
-                cv_rect(120, LNP_SY_BAND, 120, 18, C_BLACK), lnp_rrect(110, LNP_SY_BAND, 10, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
-                cv_text(180 - (int32_t)text_w(&FONT_S, wn) / 2, LNP_SY_BAND + 1, &FONT_S, wn, C_HI);
-            }
-        } else {
-            const char *t = lnp_parts_on ? nm : pt;
-            cv_text(120 - (int32_t)text_w(&FONT_S, t) / 2, LNP_SY_BAND + 1, &FONT_S, t, C_BLACK);
-        }
-    }
-    lnp_stage_sounds();                                  /* (rows 68..156: both halves) */
-    if (!h)
-        return;
-    lnp_stage_drums();
-    if (tip) {   /* (1.0, Jim 2026-12-09) the tip's band: dark amber, a lighter line on top, a bulb, the text (a window
-                  * of it while it moves: never past the band) */
-        static const uint8_t BULB[7][4] = {{5, 2, 6, 1}, {4, 3, 8, 1}, {3, 4, 10, 4}, {4, 8, 8, 1}, {5, 9, 6, 2},
-                                           {6, 12, 4, 1}, {6, 14, 4, 1}};   /* (the bulb: its rows, x y w h) */
-        uint32_t k = (uint32_t)mo >> 3, m = (uint32_t)mo & 7u, n = 28u;
-        int32_t y = LNP_SY_DOTS - 2;
-        tb[k + n] = 0;
-        lnp_rrect(0, y, 240, 18, RGB(58, 46, 10));
-        cv_text(16 - (int32_t)m, y + 1, &FONT_S, tb + k, RGB(255, 226, 120));
-        cv_rect(234, y, 6, 18, C_BLACK), lnp_rrect(226, y, 14, 18, RGB(58, 46, 10));   /* (the text's tail inside) */
-        lnp_rrect(0, y, 15, 18, RGB(58, 46, 10)), cv_rect(5, y, 10, 18, RGB(58, 46, 10));
-        cv_rect(3, y, 234, 1, RGB(150, 118, 34));
-        for (n = 0; n < 7u; n++)
-            cv_rect(BULB[n][0], y + BULB[n][1], BULB[n][2], BULB[n][3], RGB(255, 226, 120));
+    uint32_t i, x, w, bq, k;
+    int32_t hr, rw = 0;
+    uint16_t bc = lnp_cur != LNP_NONE ? LNP_SCOL[lnp_song_col(lnp_cur)] : C_DIM;   /* (2.2, Jim: the bank in its colour;
+                                                          * the eight: 5.4:1 or more on black, tests/lnp_stage22_test.c) */
+    lnp_pick_draw(0);                                    /* (UX Expert, Jim 2026-12-05: the pages' header, level 0) */
+    hr = lnp_head_marks(1);                              /* the transport, the battery, REH's unsaved mark */
+    x = (uint32_t)cv_text(44, 2, &FONT_S, lnp_mute ? "MUTE" : lnp_drop ? "DROP" : lnp_show ? "SHOW" : "REH",
+                          lnp_show || lnp_mute || lnp_drop ? RGB(255, 60, 60) : C_AMB) + 7u;
+    str_cpy(b, "BANK ", sizeof b);                       /* (2.1, Jim: BANK 3/16, was SONG; QA M21-12: "--" as "n/n") */
+    if (at >= 0) {
+        fmt_int(b + 5, at + 1);
+        str_cpy(b + str_len(b), "/", 2);
+        fmt_int(b + str_len(b), (int32_t)lnp_set.n);
     } else {
-        lnp_stage_dots(LNP_SY_DOTS);                     /* (1.2: where the tips go, stopped) */
+        str_cpy(b + 5, "--", 3);
     }
-    lnp_knob_names(LNP_SY_KNOB);
-    {   /* the STAGE knobs, under each one, in its colour: FILTER from the middle, SPACE, DUST, PUNCH (full while held) */
-        int32_t v[4], c, yb = LNP_SY_KNOB + 16;
-        v[0] = song.g[G_FILT] * 26 / 64, v[1] = fx_space * 52 / 127, v[2] = song.g[G_DUST] * 52 / 127, v[3] = lnp_pon ? 52 : 0;
-        for (c = 0; c < 4; c++) {
-            int32_t xc = c * 60 + 4;
-            lnp_dots(xc, yb + 2, 52, C_DIM);
-            if (c == 0) {
-                cv_rect(xc + 26 + (v[0] < 0 ? v[0] : 0), yb, v[0] < 0 ? -v[0] : v[0], 4, TE_COL[0]);
-                cv_rect(xc + 26, yb - 1, 1, 6, C_DIM);
-            } else {
-                cv_rect(xc, yb, v[c], 4, TE_COL[c]);
-            }
+    bq = at >= 0 ? 0u : 8u;
+    pt[0] = 0;
+    i = lnp_show ? 5u : 0u;                              /* (2.2, UX 13: Show "SHOW 2/3 C MAJ 4/4") */
+    if (lnp_cur != LNP_NONE && lnp_parts_on) {           /* the scene: "PART 2/3", "VERSO 2/3" when named */
+        char kn[10];
+        if (!lnp_scn_name(lnp_scene, pt))
+            str_cpy(pt, "PART", sizeof pt);
+        str_cpy(kn, " ", sizeof kn);
+        fmt_int(kn + 1, (int32_t)lnp_scene + 1);
+        str_cpy(kn + str_len(kn), "/", 2);
+        fmt_int(kn + str_len(kn), (int32_t)lnp_scn_count());
+        w = text_w(&FONT_S, kn);                         /* (no room: "BANK " goes, then the part's name shortens) */
+        if (x + text_w(&FONT_S, b) + bq + 7u + text_w(&FONT_S, pt) + w > LNP_HEAD_R)
+            i = 5;
+        while (str_len(pt) > 1u && x + text_w(&FONT_S, b + i) + 7u + text_w(&FONT_S, pt) + w > LNP_HEAD_R)
+            LNP_CUTN(pt, str_len(pt) - 1u);
+        str_cpy(pt + str_len(pt), kn, sizeof pt - str_len(pt));
+    }
+    if (!pt[0] && !i) {                                  /* (QA QW-V20-E29: no room for the tempo: "BANK " goes) */
+        char tb3[12];
+        fmt_int(tb3, song.g[G_BPM]);
+        str_cpy(tb3 + str_len(tb3), " BPM", 5);
+        if (hr - text_w(&FONT_S, tb3) <= (int32_t)(x + text_w(&FONT_S, b) + bq + 7u))
+            i = 5;
+    }
+    x = (uint32_t)cv_text((int32_t)x, 2, &FONT_S, b + i, C_GRAY) + 7u;
+    if (pt[0]) {
+        int32_t xs = (int32_t)LNP_HEAD_R - (int32_t)text_w(&FONT_S, pt);
+        xs = xs < 132 ? xs : 132;
+        cv_text(xs > (int32_t)x ? xs : (int32_t)x, 2, &FONT_S, pt, LNP_SCOL[lnp_scn_col(lnp_scene)]);
+    }
+    str_cpy(b, N_NOTE[trk[0].p[P_ROOT] % 12], 4);        /* the key and time */
+    str_cpy(b + str_len(b), " ", 2);
+    str_cpy(b + str_len(b), N_SCALE[trk[0].p[P_SCALE] % NELEM(N_SCALE)], 6);
+    str_cpy(b + str_len(b), " ", 2);
+    str_cpy(b + str_len(b), LNP_SIG[lnp_sig_now % LNP_NSIG], 5);
+    if (lnp_show) {                                      /* (13) the key in the header when it fits (the presets' list
+                                                          * shown: PRESET n/N, the engine's line under it); the tempo,
+                                                          * white, 20 px right of the bank */
+        uint32_t n = lnp_nsounds(), sel = lnp_list_pos(lnp_place);
+        if (lnp_cur != LNP_NONE && n && sel < n && lnp_snd_listing()) {
+            str_cpy(b, "PRESET ", sizeof b);
+            fmt_int(b + 7, (int32_t)sel + 1);
+            str_cpy(b + str_len(b), "/", 2);
+            fmt_int(b + str_len(b), (int32_t)n);
+        }
+        if (!pt[0] && (int32_t)x + text_w(&FONT_S, b) <= hr)
+            cv_text((int32_t)x, 2, &FONT_S, b, C_GRAY);
+        fmt_int(b, song.g[G_BPM]);
+        rw = 236 - 30 - text_w(&FONT_S, b) * 2;
+        lnp_textk(rw, 24, b, C_WHITE, 2, 2);
+        cv_text(236 - text_w(&FONT_S, "BPM"), 32, &FONT_S, "BPM", C_GRAY);
+        rw = 236 - rw;
+    } else {
+        int top = !pt[0];
+        char tb[12];
+        fmt_int(tb, song.g[G_BPM]);
+        str_cpy(tb + str_len(tb), " BPM", 5);
+        top = top && hr - text_w(&FONT_S, tb) > (int32_t)x;
+        if (top)                                         /* (2.2, Jim: "100 BPM" in white) */
+            cv_text(hr - text_w(&FONT_S, tb), 2, &FONT_S, tb, C_WHITE);
+        else                                             /* (a part in the header, or no room: the tempo with the key) */
+            str_cpy(b + str_len(b), " ", 2), fmt_int(b + str_len(b), song.g[G_BPM]);
+        rw = text_w(&FONT_S, b);
+        cv_text(236 - rw, 18, &FONT_S, b, C_GRAY);
+        if (lnp_cur != LNP_NONE && lnp_nsounds() && lnp_list_pos(lnp_place) < lnp_nsounds()) {
+            str_cpy(b, "PRESET ", sizeof b);             /* (2.1, Jim: PRESET 4/15, was SOUND) */
+            fmt_int(b + 7, (int32_t)lnp_list_pos(lnp_place) + 1);
+            str_cpy(b + str_len(b), "/", 2);
+            fmt_int(b + str_len(b), (int32_t)lnp_nsounds());
+            cv_text(236 - text_w(&FONT_S, b), 34, &FONT_S, b, C_GRAY);
+            rw = rw > text_w(&FONT_S, b) ? rw : text_w(&FONT_S, b);
         }
     }
-    if (lnp_ask) {                                       /* RF-11: the question over the drums and below */
-        int32_t y = LNP_SY_DRUM;
+    if (lnp_cur != LNP_NONE)                             /* the bank's name, 30 px: 3x wide to 5 letters, 2x to 8 (Show:
+                                                          * 2x), then narrow; never cut */
+        lnp_name(lnp_cur, nm);
+    else
+        str_cpy(nm, "NO BANK", sizeof nm);
+    while (!(k = lnp_kfit(nm, 236 - rw - 8 - 6, lnp_show ? 2u : 3u)) && str_len(nm) > 1u)
+        LNP_CUTN(nm, str_len(nm) - 1u);
+    lnp_textk(6, 19, nm, bc, k ? k : 1u, 3);
+}
+/* one part of STAGE: what lies in the canvas begun (cv_oy: its top's screen row) drawn, the rest left out (h: unused
+ * since 2.2, each part drawn where its rows fall) */
+UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, char *tb, int32_t mo, uint32_t ring)
+{
+    const lnp_sy_t *m = LNP_SYM;
+    char b[40];
+    uint32_t i, x, listed;
+    int32_t nx, hy = LNP_SY_HELP;
+    (void)h;
+    if (LNP_VIS(0, 50))
+        lnp_stage_head(at);
+    listed = lnp_stage_sounds();                         /* (54..150) */
+    if (!listed && LNP_VIS(m->knob - 2, m->knob + 22))
+        lnp_stage_knobs(m->knob);
+    if (lnp_ask) {                                       /* RF-11: the question over the bank line and below */
+        int32_t y = m->line;
         cv_rect(0, y, 240, 240 - y, C_BLACK);
         cv_text(8, y, &FONT_S, "NOT SAVED", RGB(255, 60, 60));
         cv_text(cv_text(cv_text(cv_text(8, y + 18, &FONT_S, lnp_bname(B_GLO), C_AMB), y + 18, &FONT_S, "/", C_AMB),
@@ -570,56 +615,65 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         lnp_foot_msg(LNP_SY_FOOT);
         return;
     }
+    if (lnp_cur != LNP_NONE && LNP_VIS(m->line, m->line + 20))
+        lnp_stage_banks(at, m->line);
+    if (ring)                                            /* HOME held: the 3 s to the other mode, a bar, the beat's place */
+        cv_rect(0, m->dots + (m->doth - 3) / 2, 240, 3, C_DIM),
+        cv_rect(0, m->dots + (m->doth - 3) / 2, (int32_t)(ring * 240u / 1000u), 3, lnp_show ? C_AMB : RGB(255, 60, 60));
+    else
+        lnp_stage_dots();
+    lnp_stage_drums(m->drum);
+#if BOARD_SMK37
+    lnp_stage_padsln();
+#endif
     x = 4;
-    if (lnp_show) {                                      /* Show (UX Expert, Jim 2026-12-05): what the buttons hold:
-                                                          * PCH, DRP, LAT, always in place */
+    if (lnp_show) {                                      /* Show (13): PCH, DRP, LAT, 20 px, three boxes 76 x 25; lit:
+                                                          * filled, black letters; off: outlined */
         static const char *const LB[3] = {"PCH", "DRP", "LAT"};
         uint32_t on = (uint32_t)lnp_pon | (uint32_t)(lnp_drop != 0) << 1 | (uint32_t)(lnp_latch != 0) << 2;
-        int32_t by = LNP_SY_FOOT + 2;
         for (i = 0; i < 3u; i++) {
-            int32_t bx = 2 + 33 * (int32_t)i;
-            uint16_t c = (on >> i) & 1u ? (i < 2u ? RGB(255, 60, 60) : C_AMB) : C_DIM;
-            if ((on >> i) & 1u) {
-                lnp_rrect(bx, by, 30, 16, c);
-            } else {
-                lnp_rframe(bx, by, 30, 16, c);
-            }
-            cv_text(bx + 15 - (int32_t)text_w(&FONT_S, LB[i]) / 2, by, &FONT_S, LB[i], (on >> i) & 1u ? C_BLACK : c);
+            int32_t bx = 2 + 80 * (int32_t)i;
+            uint16_t c = (on >> i) & 1u ? (i < 2u ? RGB(255, 60, 60) : C_AMB) : C_GRAY;
+            if ((on >> i) & 1u)
+                lnp_rrect(bx, 201, 76, 25, c);
+            else
+                lnp_rframe(bx, 201, 76, 25, c);
+            lnp_textk(bx + 38 - text_w(&FONT_S, LB[i]), 204, LB[i], (on >> i) & 1u ? C_BLACK : c, 2, 2);
         }
-        x = 104;
-    } else if (lnp_latch) {                              /* (2.0.1, QA B_LATCH_REH: rehearsal's LATCH said, as Show's LAT
-                                                          * box; the hint or NEXT beside it, the hint when it fits) */
-        lnp_rrect(2, LNP_SY_FOOT + 2, 30, 16, C_AMB);
-        cv_text(17 - (int32_t)text_w(&FONT_S, "LAT") / 2, LNP_SY_FOOT + 2, &FONT_S, "LAT", C_BLACK);
+    } else if (lnp_latch) {                              /* (2.0.1, QA B_LATCH_REH: rehearsal's LATCH said, as Show's LAT) */
+        lnp_rrect(2, hy, 30, 16, C_AMB);
+        cv_text(17 - (int32_t)text_w(&FONT_S, "LAT") / 2, hy, &FONT_S, "LAT", C_BLACK);
         x = 37;
     }
     nx = lnp_cue != LNP_NONE ? (int32_t)lnp_cue : -1;
-    if (nx >= 0) {                                       /* a song cued: said on the last line */
+    if (nx >= 0) {                                       /* a bank cued: said on the last line */
         str_cpy(b, "NEXT: ", sizeof b);
         lnp_name((uint32_t)nx, b + 6);
-        cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, LNP_SY_FOOT + 2, &FONT_S, b, C_HI);
+        cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, hy, &FONT_S, b, C_HI);
+    } else if (tip && x == 4u && !listed) {              /* (2.2: the tips in the footer, rehearsal at rest; a wide one
+                                                          * moves, a window of 28 letters, x 8 .. 232) */
+        uint32_t k = (uint32_t)mo >> 3, mm = (uint32_t)mo & 7u;
+        if (text_w(&FONT_S, tb) <= 224) {
+            cv_text(120 - text_w(&FONT_S, tb) / 2, hy, &FONT_S, tb, C_DIM);
+        } else {
+            tb[k + 28u] = 0;
+            cv_text(8 - (int32_t)mm, hy, &FONT_S, tb + k, C_DIM);
+            cv_rect(0, hy, 8, 16, C_BLACK);
+        }
     } else {
-        const char *hn = LNP_TIP_KNOBS;                  /* (QA QW-V20-E12: the knobs as printed; SELECT's role is
-                                                          * printed PRESETS; 2.1, UX: PRESET and BANK, lnp_tips.h) */
-        const char *hh = lnp_show ? LNP_HINT_ORDER :     /* (2.0.1, QA BF-F-02: Show's line fixed, Show's screen still
-                                                          * with nothing touched, QA fuzz. 2.1, the coordinator on QA
-                                                          * N21-04: HOME's list of the banks, was EDIT<BANK>GLO; the
-                                                          * SMK's HOME by its printed name, PATCH, lnp_bw) */
+        const char *hh = lnp_show ? LNP_HINT_ORDER :     /* (2.0.1, QA BF-F-02; 2.1, QA N21-04: HOME's list of the banks;
+                                                          * the SMK's HOME by its printed name, PATCH, lnp_bw) */
                          lnp_cur == LNP_NONE ? "SAVE: NEW BANK" :
-                         LNP_HINT_ALLP;                  /* (2.1, Jim 2026-12-18: fixed, the way to every preset; the
-                                                          * tips still turn above it) */
-        if (tip && str_eq(hh, tip))
-            hh = hn;                                     /* (1.0, QA: not the tip above it twice: the knobs then) */
+                         listed ? LNP_TIP_KNOBS :        /* (2.2: the list: the wheels' roles) */
+                         LNP_HINT_ALLP;                  /* (2.1, Jim 2026-12-18: the way to every preset) */
         hh = lnp_bw(hh);
-        if ((int32_t)text_w(&FONT_S, hh) <= 236 - (int32_t)x)
-            cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, LNP_SY_FOOT + 2, &FONT_S, hh, C_DIM);
+        if (BOARD_SMK37 && lnp_show)                     /* (the pads' mode right of it, lnp_stage_padsln) */
+            cv_text(4, hy, &FONT_S, hh, C_DIM);
+        else if ((int32_t)text_w(&FONT_S, hh) <= 236 - (int32_t)x)
+            cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, hy, &FONT_S, hh, C_DIM);
     }
-    lnp_foot_msg(LNP_SY_DOTS - 2);                       /* a message (SHOW LOCK, NEXT ..) over the beat or the tip (UX:
-                                                          * one place in both modes; PCH DRP LAT, the hint always seen) */
-    if (ring) {                                          /* HOME held: the 3 s to the other mode, a bar */
-        cv_rect(0, LNP_SY_KNOB - 3, 240, 3, C_DIM);   /* (Auditor M2: between the beat and the knobs, not on their bars) */
-        cv_rect(0, LNP_SY_KNOB - 3, (int32_t)(ring * 240u / 1000u), 3, lnp_show ? C_AMB : RGB(255, 60, 60));
-    }
+    lnp_foot_msg(m->drum);                               /* a notice (SHOW LOCK, FIRST BANK ..) over the drums' row (2.2,
+                                                          * UX 11: the bulb's line gone) */
 }
 /* (2.0) rows y .. y + n of the stage alone: its half drawn into a strip (the rest clipped), one small transfer */
 UI_SMALL static void lnp_stage_strip(uint32_t h, int32_t at, const char *tip, char *tb, int32_t mo, uint32_t ring,
@@ -638,7 +692,7 @@ UI_SMALL static void lnp_stage_draw(void)
     int32_t mo = 0;
     if (tip) {   /* (1.0, Jim 2026-12-09) on a band of its own; one wider moves left after 1.5 s, a pixel in 100 ms */
         str_cpy(tb, lnp_bw(tip), sizeof tb);
-        mo = (int32_t)text_w(&FONT_S, tb) - 208;   /* (2.0, QA BF2-01: x 16 .. 224, the band's rounded end from 226) */
+        mo = (int32_t)text_w(&FONT_S, tb) - 224;   /* (2.2: in the footer, x 8 .. 232; 2.0, QA BF2-01: the band's) */
         if (mo > 0) {
             int32_t e = (int32_t)((fm1_ms - lnp_tip_t) / 100u) - 15;
             mo = e < 0 ? 0 : e < mo ? e : mo;
@@ -676,13 +730,15 @@ UI_SMALL static void lnp_stage_draw(void)
         if (sh != lnp_stage_sh && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list))
             lnp_stage_strip(1, at, tip, tb, mo, ring, LNP_SY_FOOT, 20);
         if (mo != lnp_stage_mo && tip && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list))
-            lnp_stage_strip(1, at, tip, tb, mo, ring, LNP_SY_DOTS - 2, 18);
+            lnp_stage_strip(1, at, tip, tb, mo, ring, LNP_SY_FOOT, 20);   /* (2.2: the tip in the footer) */
         lnp_stage_sb = (uint8_t)sb, lnp_stage_sh = (uint8_t)sh, lnp_stage_mo = (int16_t)mo;
-        if (bt != lnp_stage_bt && !tip && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list)) {   /* (Auditor M1: not over the
-                                                          * Show list's rows) */
-            cv_begin(240, 16, C_BLACK);
-            lnp_stage_dots(0);
-            cv_blit(0, LNP_SY_DOTS);
+        if (bt != lnp_stage_bt && !ring && !lnp_ask && !(lnp_show && lnp_show_list)) {   /* (Auditor M1: not over the
+                                                          * Show list's rows; 2.2: their own gap, under no tip) */
+            cv_begin(240, LNP_SYM->doth, C_BLACK);
+            cv_oy = -LNP_SY_DOTS;
+            lnp_stage_dots();
+            cv_oy = 0;
+            cv_blit(0, (uint32_t)LNP_SY_DOTS);
         }
         lnp_stage_bt = (uint8_t)bt;
         return;
@@ -780,7 +836,7 @@ UI_SMALL static void lnp_show_enter(void)
     if (lnp_cur == LNP_NONE && lnp_set.n)
         lnp_go(lnp_set.slot[0]);
     ui.force = 1;
-    ui_message(str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET NOT STORED");   /* (2.0, QA NV-16, the
+    ui_message(str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET UNSTORED");   /* (2.0, QA NV-16, the
                                                          * coordinator: a sound edited, not STOREd, said as SAVE held says it) */
 }
 #if LNP_FADERS
@@ -1394,6 +1450,8 @@ UI_SMALL static void lnp_home_tap(void)
     if (lnp_pon_on()) {                                  /* (1.4.1) PUT ON: HOME, back */
         lnp_pon_src = 0;
         ui_message("NOT PUT IN BANK");
+        lnp_msg_once = "NOT PUT IN BANK", lnp_msg_once_new = 1;   /* (2.2, UX: gone with the next control,
+                                                         * lnp_msg_poll) */
         return;
     }
     if (lnp_usub_on()) {                                 /* (1.4) USER's SEND TO, NEW: HOME, back to the list */

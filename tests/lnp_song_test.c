@@ -535,6 +535,9 @@ int main(void)
                     lnp_pos = (uint8_t)(at + d), lnp_level_down(GR_LSET);
                 frames(3);
                 CHECK(lnp_cur == c0 && lnp_nsv, "QF-04 (%u): 2 s later: asked again", k);
+                if (k == 3)
+                    fm1_ms += 500;                       /* (2.2, Auditor L4 of 2.1: KNOB 4's answer a detent after a
+                                                          * rest, as the bank wheel's; the same turn does not answer) */
                 if (k == 0)
                     lnp_step(d);
                 else if (k == 1)
@@ -1426,8 +1429,9 @@ int main(void)
                 frames(1);
             hold_btn(B_SAVE, 0);
             frames(3);
-            CHECK(!strcmp(ui.msg, "SAVED: EDIT NOT STORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
-                                                          * QA M21-18: was SAVED:PRESET NOT STORED, no space) */
+            CHECK(!strcmp(ui.msg, "SAVED: PRESET UNSTORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
+                                                          * QA M21-18: was SAVED:PRESET NOT STORED, no space; 2.2, NF-03:
+                                                          * SAVED: EDIT NOT STORED, now PRESET as Show, LOST) */
             set_engine_of(t, ke);
             apply_preset_to(t, kp);
             fm1_irq_off();
@@ -2655,6 +2659,36 @@ int main(void)
                 }
                 frames(600);
                 CHECK(!lnp_ringing(1) && trk[1].p[P_MUTE] && !(lnp_hush & 2u), "its tail over: muted");
+                {   /* (2.2, Auditor L2 of 2.1) the parts' NOT SAVED is keyed as a bank's: the pedal's PART- asks, the
+                     * same pedal again goes; another control's question is not its answer, it asks its own */
+                    uint32_t c = lnp_ped[LNP_PA_SCND], j;
+                    trk[0].p[P_PAN] += 2;                /* (an edit not saved) */
+                    CHECK(lnp_scene == 1 && lnp_unsaved() && c != LNP_PED_OFF && c < 128u, "L2: scene 2, an edit (%u, scene %u, unsaved %d, playing %d)", c, lnp_scene, lnp_unsaved(), song.playing);
+                    for (j = 0; j < 2u; j++) {
+                        fm1_ms += 300;
+                        ui.msg[0] = 0;
+                        lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(c << 7 | 127u), lnp_mq_w++;
+                        frames(1);
+                        lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(c << 7), lnp_mq_w++;
+                        frames(1);
+                        CHECK(j ? lnp_scene == 0 && strcmp(ui.msg, "NOT SAVED: AGAIN TO GO") :
+                              lnp_scene == 1 && !strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"),
+                              "L2: the pedal's PART- %s (scene %u, %s)", j ? "again: goes" : "asks", lnp_scene, ui.msg);
+                    }
+                    lnp_scene_go(1);
+                    trk[0].p[P_PAN] += 2;
+                    fm1_ms += 300;
+                    lnp_nsv_ask(LNP_NS_KNOB(EN_PRESET) << 16 | 0x8000u | lnp_cur);   /* (the levels' wheel asked) */
+                    fm1_ms += 300;
+                    ui.msg[0] = 0;
+                    lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(c << 7 | 127u), lnp_mq_w++;
+                    frames(1);
+                    lnp_mq[lnp_mq_w % LNP_MQ] = (uint16_t)(c << 7), lnp_mq_w++;
+                    frames(1);
+                    CHECK(lnp_scene == 1 && !strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"), "L2: within 2 s of another "
+                          "control's question the pedal asks its own (scene %u, %s)", lnp_scene, ui.msg);
+                    lnp_scene_go(1);
+                }
                 song.playing = 0;
                 frames(5);
                 lnp_scn_sel = 0;

@@ -48,3 +48,22 @@ UI_SMALL static void lnp_dots(int32_t x, int32_t y, int32_t w, uint16_t c)
     for (i = 0; i < w; i += 3)
         cv_pset(x + i, y, c);
 }
+
+/* LIVEnPERF 2.2 (ux/lectura-1m, the reading at 1 m): FONT_S's letter kx wide and ky tall, its capitals 10 * ky px from
+ * y + 2 * ky (FONT_S's capitals: rows 2..11); the end x. Through cv_text (gfx.c cv_kx / cv_ky): the names, the host's
+ * cut check and the QA probes see it as any text */
+UI_SMALL static int32_t lnp_textk(int32_t x, int32_t y, const char *s, uint16_t c, uint32_t kx, uint32_t ky)
+{
+    cv_kx = (uint8_t)kx, cv_ky = (uint8_t)ky;
+    x = cv_text(x, y - 2 * (int32_t)ky, &FONT_S, s, c);
+    cv_kx = cv_ky = 1;
+    return x;
+}
+/* the widest of k, k - 1 .. 1 times FONT_S's width that fits in room px; 0: none (never cut: narrower first) */
+UI_SMALL static uint32_t lnp_kfit(const char *s, int32_t room, uint32_t k)
+{
+    int32_t w = text_w(&FONT_S, s);
+    while (k && w * (int32_t)k > room)
+        k--;
+    return k;
+}

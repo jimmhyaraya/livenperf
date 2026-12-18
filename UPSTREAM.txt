@@ -38,6 +38,8 @@ lnp_test.h     the same build: the screen's hash on lcd_blit / lcd_fill, the wat
 lnp_dhash.h    the screen's hash itself, for that build, the emulator (web/emu) and the host (tests/editor_host.c)
 lnp_bk.c       the setlist (object 40) and the song banks (41..49) through the editor's backup, for the web
                editor (web/editor/PROTOCOL.txt); INFO's LIVEnPERF bytes
+lnp_ver.h      (2.2) the version under development, the one place to bump: a development build's "X.Y-DEV" and
+               INFO's 100 + X * 10 + Y (a release's from tools/build.py --release)
 lnp_core.h     state the audio side reads (SPACE, the scene's hush, MUTE, MONO, LNP_TEXTURE) and lnp_thr();
                included once, by core.h
 lnp_seq.h      state in the sequencer (LINK, PAT, FILL / END / DROP / COUNT IN, the Show channel's queue, the
@@ -328,6 +330,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   - tools/build.py, fm1pkg_make.py, fm1_install.py: BOARD=smk37, its package and the Pro's flash part.
   - tools/build.py --release X.Y also sets LNP_VERSION (splash.c, GLO > INFO): the screen says the package's version
     (Jim 2026-12-08, v0.6).
+  - (2.1, risks R6) tools/build.py --release X.Y also sets LNP_REL = X * 10 + Y (INFO's last byte, lnp_bk.c
+    lnp_on_ed_info; tools/build.py:70, :213-214, :397, marked "LIVEnPERF 2.1"). Without --release the default is
+    firmware/src/lnp_ver.h's development number, 100 + X * 10 + Y (2.2: build.py:70's comment says so).
   - (Jim 2026-12-06: FM-1, SMK-37 Pro and SMK-37 Elite, three packages) release.yml: the MODEL=elite builds
     (livenperf-smk37-elite-X.Y[-test].fwsc, identity SMK-37 Elite_9XY, loader ota-SMK-37 Elite_9XY, recovery
     SMK-37 Elite_000; build.py's MODEL as Snoop37's), lnp_size_smk_elite lines. hal/fm1_flash_id.h: no part tied to
@@ -565,6 +570,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   never negative. CHIP (eng_chip.c) picks LOFI or TRIO by its sid every block, so a voice started by trio_note_on
   (its s[5] the cutoff drift, < 0 possible) can be rendered by lofi_render; a positive counter as before.
   tests/lnp_nav21_test.c (the LOFI section).
+- LIVEnPERF 2.2 (ux/lectura-1m, STAGE read at 1 m): gfx.c cv_text (marked): cv_kx / cv_ky, a 1-bit font's pixel drawn
+  kx wide and ky tall (cv_rect), the advance times kx; 1 / 1 (the default) as before. Set only by lnp_gfx.h lnp_textk
+  (FONT_S at 20, 30, 40 px, narrow or wide), which puts them back to 1. LNP_CUT_CHECK counts a scaled pixel left out.
+  tests/lnp_stage22_test.c.
 - (LIVEnPERF 2.2, Jim on 2.1's unit: the two lists told apart) params.c PAGES (marked): PRESETS (GR_BROWSE) is ALL
   PRESETS, PLACES (GR_LSND) is BANK PRESETS, BANK LIST (GR_LSET) is BANK ORDER (the footer, STATE's SCREEN, the TEST
   state); the lists' four rows in their new order, BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER (lnp_ui.c lnp_level:

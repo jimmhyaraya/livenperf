@@ -106,12 +106,15 @@ static int foot_is(const char *t, uint32_t k, uint32_t n)
 }
 static int hint_is(const char *s, int32_t x0)   /* STAGE's last line, x0..236: this text, centred, and nothing else */
 {
-    int32_t x, y, ok = 1, ink = 0;
+    int32_t x, y, ok = 1, ink = 0, xe;
     cv_begin(240, 18, C_BLACK);
-    cv_text(x0 + ((236 - x0) - text_w(&FONT_S, s)) / 2, 0, &FONT_S, s, C_DIM);
-    for (y = 0; y < 18; y++)
-        for (x = x0; x < 236; x++) {
-            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_FOOT + 2 + y) * 240 + x];
+    cv_text(x0 < 0 ? -x0 : x0 + ((236 - x0) - text_w(&FONT_S, s)) / 2, 0, &FONT_S, s, C_DIM);   /* (x0 < 0: left
+                                                     * at -x0, 2.2: the SMK's in Show, its pads' mode right of it) */
+    xe = x0 < 0 ? -x0 + text_w(&FONT_S, s) : 236;
+    x0 = x0 < 0 ? 0 : x0;
+    for (y = 0; y < 18 && LNP_SY_HELP + y < 240; y++)   /* (2.2: the help's row, rehearsal 222, Show 227) */
+        for (x = x0; x < xe; x++) {
+            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_HELP + y) * 240 + x];
             ink += a != C_BLACK;
             ok &= a == b || a == swap16(b);
         }
@@ -130,15 +133,16 @@ static int ink_at(const char *s, int32_t x0, int32_t y0, uint16_t c)   /* (QX) t
         }
     return ok && ink > 10;
 }
-static int band_is(const char *s)                   /* (QX) STAGE's band: its colour, this text centred, nothing else */
+static int band_is(const char *s)                   /* (QX; 2.2: the bank line, NEXT / LAST BANK's band gone) STAGE's
+                                                     * bank line across: outlined, this text centred, nothing else */
 {
     int32_t x, y, ok = 1;
-    cv_begin(240, 18, C_BLACK);
-    lnp_rrect(0, 0, 240, 18, LNP_SCOL[lnp_scn_col(lnp_scene)]);
-    cv_text(120 - (int32_t)text_w(&FONT_S, s) / 2, 1, &FONT_S, s, C_BLACK);
-    for (y = 0; y < 18; y++)
+    cv_begin(240, 20, C_BLACK);
+    lnp_rframe(2, 0, 236, 20, C_DIM);
+    cv_text(120 - (int32_t)text_w(&FONT_S, s) / 2, 3, &FONT_S, s, C_DIM);
+    for (y = 0; y < 20; y++)
         for (x = 0; x < 240; x++) {
-            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SY_BAND + y) * 240 + x];
+            uint16_t a = cv_px[y * 240 + x], b = screen[(LNP_SYM->line + y) * 240 + x];
             ok &= a == b || a == swap16(b);
         }
     return ok;
@@ -449,12 +453,12 @@ int main(int argc, char **argv)
          CHECK(lnp_stage, "STAGE > EDIT > HOME: STAGE"));
 
     /* 10. STAGE's help line */
-    FORK(lnp_tips = 0; stage(); frames(3);   /* (2.2, Jim: SAVE always opens BANK PRESETS) */
+    FORK(lnp_tips = 0; stage(); frames(3);
          CHECK(hint_is(BOARD_SMK37 ? "PARA: BANK PRESETS" : "SAVE: BANK PRESETS", 4), "STAGE's help: SAVE: BANK PRESETS"));
-    FORK(lnp_show = 1; lnp_show_list = 0; lnp_cue = LNP_NONE; stage(); frames(3);   /* (2.2: BANK ORDER; the SMK's */
-         CHECK(hint_is(BOARD_SMK37 ? "PATCH: ORDER" : "HOME: BANK ORDER", 104), "Show's help: HOME: BANK ORDER");   /* 136 px */
-         fm1_ms += 9000; frames(3);                     /* PATCH: BANK ORDER does not fit beside PCH DRP LAT) */
-         CHECK(hint_is(BOARD_SMK37 ? "PATCH: ORDER" : "HOME: BANK ORDER", 104), "Show's help: still, 9 s on");
+    FORK(lnp_show = 1; lnp_show_list = 0; lnp_cue = LNP_NONE; stage(); frames(3);
+         CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK ORDER" : "HOME: BANK ORDER", BOARD_SMK37 ? -4 : 4), "Show's help: HOME: BANK ORDER");
+         fm1_ms += 9000; frames(3);   /* (2.2, UX 13: alone on its line, centred, PCH DRP LAT above it) */
+         CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK ORDER" : "HOME: BANK ORDER", BOARD_SMK37 ? -4 : 4), "Show's help: still, 9 s on");
          lnp_show_list = 1; frames(2);
          CHECK(!strcmp(lnp_sv_screen(), "SHOW BANK ORDER"), "Show's list: STATE's SCREEN SHOW BANK ORDER (%s)",
                lnp_sv_screen()));
@@ -519,9 +523,12 @@ int main(int argc, char **argv)
         CHECK(!strcmp(LNP_GD_SMALL[0], BOARD_SMK37 ? "PLAY FIRST, LEARN LATER" : "WELCOME TO LIVENPERF\nSAVE AGAIN: EDIT THE PRESET"),
               "the welcome: %s", LNP_GD_SMALL[0]);
     }
-    FORK(stage(); lnp_tips = 1; lnp_set.rsv[2] |= LNP_R2_ALLS; frames(3);   /* (the tip is SAVE: BANK PRESETS: the knobs */
-         CHECK(hint_is(BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK", 4),   /* under it) */
-               "STAGE: the line under SAVE: BANK PRESETS names the wheels"));
+    FORK(stage(); lnp_tips = 1; lnp_set.rsv[2] |= LNP_R2_ALLS; frames(3);   /* (2.2, UX 11: one help line, the tip in */
+         CHECK(hint_is(BOARD_SMK37 ? "PARA: BANK PRESETS" : "SAVE: BANK PRESETS", 4),   /* it: SAVE: BANK PRESETS, a unit */
+               "STAGE: the unit as new, the footer SAVE: BANK PRESETS");   /* as new; the wheels with the list) */
+         knob_now(EN_SELECT, 4); frames(2);   /* (2.2, Jim: the list from the fourth detent in a row) */
+         CHECK(lnp_snd_listing() && hint_is(BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK", 4),
+               "STAGE: the presets' list, the footer names the wheels"));
 
     /* 13. a notice belongs to its page */
     FORK(press(B_SAVE); knob(EN_PRESET, 2); ui.msg_t = 0;
@@ -539,6 +546,17 @@ int main(int argc, char **argv)
                ui.msg_t ? ui.msg : "");
          bdown(B_HOME); frames(3); bup(B_HOME); frames(2);
          CHECK(lnp_stage && !(ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK")), "PRESETS > HOME: STAGE, the notice gone (%s)",
+               ui.msg_t ? ui.msg : ""));
+    FORK(press(B_SAVE); knob(EN_PRESET, 2); press(B_SAVE);   /* (2.2, UX: the notice goes with the next control:
+                                                          * KNOB 2; ALL PRESETS 3/4, Jim) */
+         CHECK(lnp_pon_on(), "ALL PRESETS > SAVE: PUT IN BANK's places");
+         bdown(B_HOME); frames(3); bup(B_HOME); frames(2);
+         CHECK(!lnp_pon_on() && g_now() == GR_BROWSE && ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK"),
+               "places > HOME: NOT PUT IN BANK on PRESETS (%s)", ui.msg_t ? ui.msg : "");
+         fm1_ms += 300; frames(2);
+         CHECK(ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK"), "no control: still said (%s)", ui.msg_t ? ui.msg : "");
+         knob_now(EN_K2, 1); frames(2);
+         CHECK(g_now() == GR_BROWSE && !(ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK")), "KNOB 2: the notice gone (%s)",
                ui.msg_t ? ui.msg : ""));
     FORK(lnp_open_graph(GR_LSND); frames(2);           /* (said in the pass that changes the page: it stays) */
          ui_message("KEEP ME"); go_home(); frames(2);
@@ -812,8 +830,11 @@ int main(int argc, char **argv)
     /* 20. (2.1, risks R1) PLACES > STORE over the player's own USER sound: other banks play it too, the question names it
      *     and the banks ("STORE U12: IN 2 BANKS", this one counted); only here, the question as before. A write that
      *     fails leaves the place, the USER sounds and the player as one: a new USER sound whose place was not written
-     *     is gone again, the player on its preset, the edit still there; its own USER sound: the place first (it plays
-     *     it already), a USER write that fails says so, the place still on it */
+     *     is gone again, the player on its preset, the edit still there (2.2, L1: an erase that fails too: said, "STORE
+     *     FAILED: Uk LEFT"); its own USER sound: on place n already, the place first (it plays it already), a USER write
+     *     that fails says so, the place still on it; onto another place (2.2, L1), the USER sound first: a USER write
+     *     that fails writes nothing, a place's write that fails leaves the USER sound stored and the place as it was,
+     *     "Uk STORED, NOT PLACED" */
     FORK(uint32_t c = lnp_cur, t = song.sel, pl = lnp_tsnd[song.sel], o = LNP_NONE, u, j;
          char q[24];
          edit_preset();
@@ -885,6 +906,52 @@ int main(int argc, char **argv)
                lnp_su(&lnp_song(c)->snd[pl]) == u + 1u && lnp_tsnd[t] == pl,
                "R1 own, the USER write fails: said, the place on it, the edit still there (%s, stored ATK %d)", ui.msg,
                v[P_ATK]));
+    FORK(uint32_t c = lnp_cur, t, pl, p2, u, d;          /* (2.2, Auditor L1 of 2.1: its own USER sound onto another
+                                                          * place: the USER sound first; the place's write fails: the
+                                                          * USER sound stored, the player on it, that place as it was) */
+         int16_t a, v[P_COUNT];
+         char nm[16], q[24];
+         lnp_snd_t o;
+         edit_preset();
+         t = song.sel, pl = lnp_tsnd[t], p2 = (pl + 7u) % LNP_SNDS;
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2); lnp_knob_snd(5, 1); frames(2);
+         u = user_of(&trk[t]);
+         CHECK(u < UP_SLOTS && !lnp_snd_edited(t), "L1 own: a USER sound (%u)", u);
+         up_name(u, nm);
+         d = fl_progs; up_store(u, nm); d = fl_progs - d;   /* (the programs a USER write takes; the same values) */
+         trk[t].p[P_ATK] = (int16_t)(trk[t].p[P_ATK] < 60 ? trk[t].p[P_ATK] + 5 : trk[t].p[P_ATK] - 5); frames(2);
+         a = trk[t].p[P_ATK];
+         o = lnp_song(c)->snd[p2];
+         CHECK(d > 0u && lnp_snd_edited(t) && lnp_su(&o) != u + 1u, "L1 own: edited, place %u another sound (%u programs)",
+               p2, d);
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)p2; frames(2);
+         lnp_knob_snd(5, 1); frames(2);
+         fl_fail_at = (int)d + 1;                        /* (the USER sound written, the bank's first program fails) */
+         lnp_knob_snd(5, 1); frames(2); fl_fail_at = -1;
+         up_cvalues(up_crec(u), v);
+         up_slot_label(q, u), str_cpy(q + str_len(q), " STORED, NOT PLACED", sizeof q - str_len(q));
+         CHECK(!strcmp(ui.msg, q) && v[P_ATK] == a && user_of(&trk[t]) == u && !lnp_snd_edited(t) && lnp_tsnd[t] == pl &&
+               !memcmp(&lnp_song(c)->snd[p2], &o, sizeof o) && lnp_su(&lnp_song(c)->snd[pl]) == u + 1u,
+               "L1 own, the place fails: the USER sound stored, said, place %u as it was (%s, stored ATK %d, edit %d, "
+               "edited %d)", p2, ui.msg, v[P_ATK], a, lnp_snd_edited(t)));
+    FORK(uint32_t c = lnp_cur, t, pl, n0, k, d;          /* (2.2, Auditor L1 of 2.1: a new USER sound, the place's write
+                                                          * fails, the rollback's too: said, the USER sound left) */
+         int16_t a;
+         char q[24];
+         edit_preset();
+         t = song.sel, pl = lnp_tsnd[t], a = trk[t].p[P_ATK], n0 = up_count(), k = lnp_ufree();
+         d = fl_progs; up_store(k, "R1"); d = fl_progs - d; up_put(k, 0, 0);
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2);
+         fl_fail_from = (int)d + 1;                      /* (the USER sound written, then every program fails) */
+         lnp_knob_snd(5, 1); frames(2); fl_fail_from = -1;
+         str_cpy(q, "STORE FAILED: ", sizeof q), up_slot_label(q + 14, k), str_cpy(q + str_len(q), " LEFT", sizeof q - str_len(q));
+         CHECK(!strcmp(ui.msg, q) && user_of(&trk[t]) >= UP_SLOTS && up_used(k) && up_count() == n0 + 1u,
+               "L1 fail, the rollback fails: said, the USER sound left (%s, want %s, user %u, %u used)", ui.msg, q,
+               user_of(&trk[t]), up_count());
+         CHECK(lnp_snd_edited(t) && trk[t].p[P_ATK] == a && !lnp_su(&lnp_song(c)->snd[pl]) && lnp_tsnd[t] == pl,
+               "L1 fail, the rollback fails: the edit still there, the place as it was"));
 
     /* 21. (2.1, QA fuzz B) PLACES > STORE onto another, empty place (an edited factory preset): that place is the bank's
      *     chosen one now, as PUT IN BANK records it: the bank loaded again plays it, the edit there; onto its own place
@@ -990,6 +1057,17 @@ int main(int argc, char **argv)
          CHECK(lnp_pon_on() && lnp_pon_row == r, "N21-11: PUT IN BANK, ALGORITHM: the place kept (%u, was %u)", lnp_pon_row,
                r);
          CHECK((uint32_t)song.g[G_BPM] == b, "N21-11: the tempo kept (%d)", song.g[G_BPM]));
+    FORK(uint32_t r;                                     /* (2.2) N21-13: GLO's PEDAL MAP, REMOTE MAP */
+         lnp_open_graph(GR_LPED); frames(2);
+         r = lnp_pact; knob(EN_ALGO, 3);
+         CHECK(g_now() == GR_LPED && lnp_pact == r, "N21-13: PEDAL MAP, ALGORITHM: the row kept (%u, was %u)", lnp_pact, r);
+         knob(EN_K1, 1);
+         CHECK(lnp_pact == r + 1u, "N21-13: PEDAL MAP, KNOB 1: the next row (%u)", lnp_pact);
+         lnp_open_graph(GR_LRMT); frames(2);
+         r = lnp_rsel; knob(EN_ALGO, 3);
+         CHECK(g_now() == GR_LRMT && lnp_rsel == r, "N21-13: REMOTE MAP, ALGORITHM: the row kept (%u, was %u)", lnp_rsel, r);
+         knob(EN_K1, 1);
+         CHECK(lnp_rsel == r + 1u, "N21-13: REMOTE MAP, KNOB 1: the next row (%u)", lnp_rsel));
     FORK(uint32_t v, v2;                                 /* L21-01 */
          press(B_SAVE); knob(EN_PRESET, 2);
          CHECK(g_now() == GR_BROWSE, "L21-01: ALL PRESETS");
@@ -1003,8 +1081,19 @@ int main(int argc, char **argv)
          CHECK(ui.msg_t && strstr(ui.msg, "NOT INSTALLED"), "L21-01: its notice (%s)", ui.msg_t ? ui.msg : "");
          lnp_bgo(v2, 1); frames(2);
          CHECK(!(ui.msg_t && strstr(ui.msg, "NOT INSTALLED")), "L21-01: another row, the notice gone (%s)",
-               ui.msg_t ? ui.msg : ""));
-    FORK(int32_t y, x, ink = 0, bank;                    /* F21-02, M21-12, M21-14: Show's BANK ORDER (2.2: was BANK LIST) */
+               ui.msg_t ? ui.msg : "");
+         for (v2 = lnp_bnext(-1, 1); v2 < LNP_BN && !(lnp_beng(lnp_bsid(v2)) == ENGI_FM6 && !(lnp_bsid(v2) & 0x8000u) &&
+                                                     !bank_pi[bank_list[lnp_bsid(v2) % NBANK]]); v2 = lnp_bnext((int32_t)v2, 1))
+             ;                                           /* (2.2: FM6's first preset, TINE EP: the one played for a SAMPLE) */
+         CHECK(v2 < LNP_BN, "L21-01: FM6's TINE EP row (%u)", v2);
+         lnp_bgo(v, 1); frames(2);
+         CHECK(ui.msg_t && strstr(ui.msg, "NOT INSTALLED") && lnp_smp_subbed(song.sel), "L21-01: the SAMPLE row again, "
+               "played as TINE EP (%s)", ui.msg_t ? ui.msg : "");
+         lnp_bgo(v2, 1); frames(2);
+         CHECK(!(ui.msg_t && strstr(ui.msg, "NOT INSTALLED")) && !lnp_smp_subbed(song.sel) &&
+               trk[song.sel].eng_req == ENGI_FM6 && !trk[song.sel].preset, "L21-01 (2.2): TINE EP's row, the notice gone, "
+               "TINE EP the track's own (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(int32_t y, x, ink = 0, bank;                    /* F21-02, M21-12, M21-14: Show's BANK LIST */
          char tg[24];
          lnp_show = 1; lnp_stage = 1; ui.force = 1; frames(3); ui.msg_t = 0; ui.force = 1; frames(2);
          bank = ink_at("BANK", 83, 2, C_GRAY);
@@ -1025,8 +1114,8 @@ int main(int argc, char **argv)
          lnp_show_list = 0; ui.force = 1; frames(2);
          CHECK(ink_at("BANK", 83, 2, C_GRAY) == bank && ink_at(bank ? "BANK --" : "--", 83, 2, C_GRAY),
                "M21-12: the header's one form, the list empty (BANK %s)", bank ? "kept" : "left out"));
-    FORK(lnp_set.n = 0; stage(); ui.force = 1; frames(2);   /* M21-13 b: STAGE's band said */
-         CHECK(band_is("THE LIST IS EMPTY"), "M21-13: STAGE's band, the list empty: THE LIST IS EMPTY"));
+    FORK(lnp_set.n = 0; stage(); ui.force = 1; frames(2);   /* M21-13 b: STAGE's bank line said (2.2: was the band) */
+         CHECK(band_is("THE LIST IS EMPTY"), "M21-13: STAGE's bank line, the list empty: THE LIST IS EMPTY"));
     FORK(uint32_t pl = lnp_tsnd[song.sel], r, t;           /* F21-03: INIT on the row */
          const lnp_song_t *sg = lnp_song(lnp_cur);
          for (r = 0; r < LNP_SNDS && (r == pl || lnp_snd_kind(sg, r) != LNP_SND_PART); r++)
@@ -1056,10 +1145,12 @@ int main(int argc, char **argv)
          for (i = 0; i < 24u; i++)
              knob(EN_K2, 1), seen |= lnp_btype == 11u;
          CHECK(seen == !none, "F21-04: TYPE ---- %s (untyped USER presets: %s)", seen ? "a stop" : "skipped", none ? "none" : "some");
+         CHECK(lnp_btype == 1u, "TYPE: FAV the end, no wrap (2.2, UX) (%u)", lnp_btype);
          for (i = 0; i < 24u; i++)
              knob(EN_K2, -1), seen |= lnp_btype == 11u;
-         CHECK(seen == !none, "F21-04: the other way too"));
-    FORK(press(B_SAVE); knob(EN_PRESET, 2);                                 /* M21-15 */
+         CHECK(seen == !none, "F21-04: the other way too");
+         CHECK(lnp_btype == 0u, "TYPE: ALL the other end, no wrap to FAV (2.2, UX) (%u)", lnp_btype));
+    FORK(press(B_SAVE); knob(EN_PRESET, 2);             /* M21-15 (2.2: ALL PRESETS 3/4) */
          for (i = 0; i < 40u && lnp_lib_eng != ENGI_SUPERSAW + 1u; i++)
              knob(EN_K3, 1);
          CHECK(!strcmp(col_val(2, 0), "SUPSAW"), "M21-15: ENGINE SUPERSAW's column: %s", col_val(2, 0));
@@ -1084,12 +1175,14 @@ int main(int argc, char **argv)
         const char *u, *nl = strchr(LNP_GD_SMALL[0], '\n');
         param_format(&TP[P_SLCR], 2, v, &u);
         CHECK(!strcmp(v, "REPT"), "M21-17: FX SLICE's third MODE whole: %s", v);
-        CHECK(strlen("SAVED: EDIT NOT STORED") < sizeof ui.msg, "M21-18: the saved message fits ui.msg");
+        CHECK(strlen("SAVED: PRESET UNSTORED") < sizeof ui.msg, "M21-18: the saved message fits ui.msg");
+        CHECK(strlen("SAVED: PRESET UNSTORED") <= 22 && strlen("SHOW: PRESET UNSTORED") <= 22 &&
+              strlen("LOST: PRESET UNSTORED") <= 22, "NF-03: one form, 22 at most");
         CHECK(!nl || text_w(&FONT_S, nl + 1) <= 232, "M21-19: the welcome's second line, 4 px each side at least (%d)",
               nl ? (int)text_w(&FONT_S, nl + 1) : 0);
     }
     FORK(edit_preset();
-         CHECK(!strcmp(lnp_saved_msg(), "SAVED: EDIT NOT STORED"), "M21-18: %s", lnp_saved_msg()));
+         CHECK(!strcmp(lnp_saved_msg(), "SAVED: PRESET UNSTORED"), "M21-18, NF-03: %s", lnp_saved_msg()));
     FORK(int32_t x, y, bad = 0;                          /* M21-19: GLO KEY VELOCITY's lines and GROOVE's grid, room */
          lnp_open_graph(GR_LVEL); ui.force = 1; frames(2);
          for (y = Y_GRAPH; y < Y_GRAPH + 120; y++)
@@ -1360,6 +1453,194 @@ int main(int argc, char **argv)
                  NS_ACT(i);
                  CHECK(lnp_cur != c && !NSV_ASKED(), "23 %u/%u: again within 2 s: the bank goes (%u, %s)", i, k, lnp_cur,
                        MSG_NOW()));
+
+    /* 27. (2.2, Auditor M1 of 2.1) the set not saved (STORE marks it: a scene's value changed, lnp_set_touch), playing,
+     *     a bank loaded on QUANT's bar: nothing written at the bar; the scenes of the bank left are kept (read as
+     *     stored: its colour; loaded again while playing: as edited), written once stopped (1.5 s, quiet). A second
+     *     bank's own scenes changed in the same take: both kept (the set written then, as 2.1 did) */
+#define WR() (fl_erases + fl_progs)
+    FORK(uint32_t c = lnp_cur, w, wr, col, col2;
+         for (k = 0; k < 4u; k++)                        /* (whatever waited, written) */
+             fm1_ms += 30000, frames(20);
+         track_select(0); frames(2);
+         lnp_quant = 1;
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         w = lnp_cue;
+         CHECK(song.playing && w != LNP_NONE && w != c && lnp_qsong, "27: cued for the bar (%u)", w);
+         col = 1u + (lnp_scn_col(0) + 3u) % 8u;          /* (another colour, 1..8) */
+         lnp_scn[0].col = (uint8_t)((lnp_scn[0].col & 0x80u) | col);
+         lnp_set_touch();
+         wr = WR();
+         for (k = 0; k < 600u && lnp_cue != LNP_NONE; k++)
+             frames(1);
+         CHECK(song.playing && lnp_cur == w && WR() == wr, "27: on the bar: loaded, nothing written (bank %u, %u writes)",
+               lnp_cur, WR() - wr);
+         CHECK(lnp_set_dirty && lnp_song_col(c) == col - 1u, "27: the bank left: its scenes kept, as edited (dirty %u, "
+               "colour %u, want %u)", lnp_set_dirty, lnp_song_col(c), col - 1u);
+         lnp_load_now(c); frames(2);                     /* (back to it while playing: the same side again's way) */
+         CHECK(song.playing && lnp_cur == c && WR() == wr && (lnp_scn[0].col & 15u) == col, "27: loaded again while "
+               "playing: as edited, nothing written (colour %u, %u writes)", lnp_scn[0].col & 15u, WR() - wr);
+         col2 = 1u + col % 8u;
+         lnp_scn[0].col = (uint8_t)((lnp_scn[0].col & 0x80u) | col2);
+         lnp_set_touch();
+         lnp_load_now(w); frames(2);
+         CHECK(lnp_cur == w && WR() == wr && lnp_song_col(c) == col2 - 1u, "27: edited again, left again: kept, nothing "
+               "written (colour %u, %u writes)", lnp_song_col(c), WR() - wr);
+         press(B_PLAY); frames(5);
+         CHECK(!song.playing && WR() == wr, "27: STOP: nothing written at once (%u)", WR() - wr);
+         fm1_ms += 2000; frames(20);
+         CHECK(WR() > wr && !lnp_set_dirty && lnp_setobj_xip && (lnp_setobj_xip->scn[c][0].col & 15u) == col2,
+               "27: stopped 1.5 s: the set written, the bank left's scenes in it (%u writes, dirty %u, stored colour %u, "
+               "want %u)", WR() - wr, lnp_set_dirty, lnp_setobj_xip ? lnp_setobj_xip->scn[c][0].col & 15u : 99u, col2));
+    FORK(uint32_t c = lnp_cur, w, x, wr, cc, cw;          /* (two banks' scenes in one take: both kept) */
+         for (k = 0; k < 4u; k++)
+             fm1_ms += 30000, frames(20);
+         w = lnp_set.slot[((uint32_t)lnp_at(c, lnp_spos) + 1u) % lnp_set.n];
+         x = lnp_set.slot[((uint32_t)lnp_at(c, lnp_spos) + 2u) % lnp_set.n];
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         cc = 1u + (lnp_scn_col(0) + 3u) % 8u;
+         lnp_scn[0].col = (uint8_t)((lnp_scn[0].col & 0x80u) | cc);
+         lnp_set_touch();
+         wr = WR();
+         lnp_load_now(w); frames(2);
+         CHECK(song.playing && lnp_cur == w && WR() == wr, "27 two: the first left, nothing written (%u)", WR() - wr);
+         cw = 1u + (lnp_scn_col(0) + 5u) % 8u;
+         lnp_scn[0].col = (uint8_t)((lnp_scn[0].col & 0x80u) | cw);
+         lnp_set_touch();
+         lnp_load_now(x); frames(2);
+         CHECK(lnp_cur == x && lnp_song_col(c) == cc - 1u && lnp_song_col(w) == cw - 1u, "27 two: both banks' scenes "
+               "kept (colours %u %u, want %u %u)", lnp_song_col(c), lnp_song_col(w), cc - 1u, cw - 1u);
+         press(B_PLAY); frames(5); fm1_ms += 2000; frames(20);
+         CHECK(!lnp_set_dirty && lnp_setobj_xip && (lnp_setobj_xip->scn[c][0].col & 15u) == cc &&
+               (lnp_setobj_xip->scn[w][0].col & 15u) == cw, "27 two: both stored once stopped"));
+    FORK(uint32_t c = lnp_cur, w, wr;                     /* (nothing of the scenes changed: nothing waits, nothing written) */
+         for (k = 0; k < 4u; k++)
+             fm1_ms += 30000, frames(20);
+         w = lnp_set.slot[((uint32_t)lnp_at(c, lnp_spos) + 1u) % lnp_set.n];
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         lnp_set_touch();
+         wr = WR();
+         lnp_load_now(w); frames(2);
+         CHECK(lnp_cur == w && WR() == wr && lnp_scn_pk == LNP_NONE && lnp_set_dirty, "27 same: nothing waits, nothing "
+               "written, the set still to save (%u, %u)", lnp_scn_pk, WR() - wr));
+
+    /* 29. (2.2, Auditor L4 of 2.1) KNOB 4 GO on BANK LIST (lnp_knob_set's slot 3: KNOB 4 itself where there is no
+     *     ACTION knob, LNP_SEQ_UI; here called as a frame's steps), edits not saved: one fast turn of detents over
+     *     frames asks, it does not answer its own question; a detent after a rest goes */
+    FORK(uint32_t c = lnp_cur, w;
+         press(B_SAVE); knob(EN_PRESET, 3);             /* (2.2: BANK ORDER 4/4) */
+         CHECK(g_now() == GR_LSET, "29: BANK ORDER (%x)", g_now());
+         lnp_pos = (uint8_t)(lnp_at(lnp_cur, lnp_spos) == 1 ? 2 : 1); frames(2);
+         w = lnp_set.slot[lnp_pos];
+         edit_preset();
+         ui.msg_t = 0;
+         fm1_ms += 600;
+         lnp_knob_set(3, 1); frames(1); fm1_ms += 20; lnp_knob_set(3, 1); frames(1); fm1_ms += 20; lnp_knob_set(3, 1);
+         frames(3);
+         CHECK(lnp_cur == c && lnp_cue == LNP_NONE && NSV_ASKED(), "29: a fast turn: asked, not answered (%u, %s)",
+               lnp_cur, MSG_NOW());
+         fm1_ms += 500;
+         lnp_knob_set(3, 1); frames(3);
+         CHECK(lnp_cur == w && !NSV_ASKED(), "29: a detent after a rest: it goes (%u, want %u, %s)", lnp_cur, w,
+               MSG_NOW()));
+
+    /* 30. (2.2, QA S21-15 / NF-01) the cue's question (a clean cue, an edit after it, STOP: "NOT SAVED: AGAIN TO GO") is
+     *     a no to a pedal that asks for no bank (TAP, LATCH, PUNCH, DR MUTE) and to a STAGE pad that asks for none (the
+     *     SMK's TAP pad): the wheel after it asks again, the edit kept. A BANK+ pedal still answers it (that bank) */
+#if BOARD_SMK37 && LNP_PADS
+#define CQ_N 6u
+#else
+#define CQ_N 5u
+#endif
+    for (k = 0; k < CQ_N; k++)
+        FORK(uint32_t c = lnp_cur, w, j;
+             static const uint8_t PA[5] = {LNP_PA_TAP, LNP_PA_LATCH, LNP_PA_PUNCH, LNP_PA_MUTE, LNP_PA_SONGU};
+#if BOARD_SMK37 && LNP_PADS
+             if (k == 5u)
+                 lnp_smk_play = 0, frames(3);            /* (the pads' STAGE mode) */
+#endif
+             track_select(0); frames(2);
+             press(B_PLAY); fm1_ms += 1000; frames(5);
+             fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+             w = lnp_cue;
+             edit_preset();
+             press(B_PLAY); frames(5);
+             CHECK(!song.playing && w != LNP_NONE && lnp_cur == c && lnp_cue == LNP_NONE && NSV_ASKED(),
+                   "30 %u: STOP: the cue's question (%u, %s)", k, lnp_cur, MSG_NOW());
+             fm1_ms += 300;
+             if (k < 5u) {
+                 j = lnp_ped[PA[k]];
+                 pedal(j, 127), fm1_ms += 100, pedal(j, 0);
+             }
+#if BOARD_SMK37 && LNP_PADS
+             else {
+                 CHECK(lnp_smk_stage == 1u, "30: the pads on STAGE (%u)", lnp_smk_stage);
+                 smk__padq(LNP_SP_TAP, 100), frames(3), smk__padq(LNP_SP_TAP, 0), frames(3);
+             }
+#endif
+             if (k == 4u) {
+                 CHECK(lnp_cur == w && !NSV_ASKED(), "30 BANK+: the pedal for that bank answers (%u, want %u, %s)", lnp_cur,
+                       w, MSG_NOW());
+             } else {
+                 CHECK(lnp_cur == c && !NSV_ASKED(), "30 %u: the question gone (%u, %s)", k, lnp_cur, MSG_NOW());
+                 fm1_ms += 300; knob_now(EN_PRESET, 1); frames(3);
+                 CHECK(lnp_cur == c && NSV_ASKED() && lnp_snd_edited(0), "30 %u: then the wheel asks again, the edit kept "
+                       "(%u, %s)", k, lnp_cur, MSG_NOW());
+             });
+
+    /* 31. (2.2, QA NF-02) a MIDI note the unit plays (its channel routed to a track) is a no to NOT SAVED's question, as
+     *     a key of its own: the wheel's question and the cue's; the wheel after it asks again */
+#define MNOTE(ch, n, v) (midi_in_q[mi_w % MQ] = ((v) ? 0x09u : 0x08u) | (((v) ? 0x90u : 0x80u) | (ch)) << 8 | \
+                         (uint32_t)(n) << 16 | (uint32_t)(v) << 24, mi_w++, frames(2))
+    for (k = 0; k < 2u; k++)
+        FORK(uint32_t c = lnp_cur, ch;
+             if (song.g[G_ROUTE] >= 2)                   /* (IN = CH n: PLAY's channel) */
+                 ch = (uint32_t)song.g[G_ROUTE] - 2u;
+             else
+                 for (ch = 0; ch < 16u && !midi_track(ch); ch++)
+                     ;
+             CHECK(ch < 16u && song.g[G_ROUTE] != 1, "31: a channel that plays (%u, route %d)", ch, song.g[G_ROUTE]);
+             track_select(0); frames(2);
+             if (k) {                                    /* (the cue's question) */
+                 press(B_PLAY); fm1_ms += 1000; frames(5);
+                 fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+                 edit_preset();
+                 press(B_PLAY); frames(5);
+             } else {
+                 edit_preset();
+                 fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+             }
+             CHECK(lnp_cur == c && NSV_ASKED(), "31 %u: asked (%u, %s)", k, lnp_cur, MSG_NOW());
+             fm1_ms += 300;
+             MNOTE(ch, 60, 100); MNOTE(ch, 60, 0);
+             CHECK(lnp_cur == c && !NSV_ASKED(), "31 %u: a MIDI note: the question gone (%s)", k, MSG_NOW());
+             fm1_ms += 300; knob_now(EN_PRESET, 1); frames(3);
+             CHECK(lnp_cur == c && NSV_ASKED() && lnp_snd_edited(0), "31 %u: the wheel asks again, the edit kept (%u, %s)",
+                   k, lnp_cur, MSG_NOW()));
+
+#if BOARD_SMK37
+    /* 28. (2.2, Auditor L3 of 2.1) a MIDI pedal's TAP leaves no id for the next frame: the SMK's own pedal jack asking
+     *     NOT SAVED just after it is answered by its own second press (was: keyed to the MIDI pedal, a third press) */
+#define JACK(dn) (fm1_in.pedal = (uint16_t)((dn) ? (lnp_smk_ped0 > 512u ? 0u : 1000u) : lnp_smk_ped0), fm1_ms += 30, \
+                  frames(1), fm1_ms += 30, frames(1))
+    FORK(uint32_t c = lnp_cur;
+         CHECK(lnp_smk_ped_ok && !lnp_parts_on, "28: the jack read, the parts hidden");
+         edit_preset(); stage();
+         ui.msg_t = 0;
+         fm1_ms += 600;
+         lnp_mq[lnp_mq_w % LNP_MQ] = lnp_ped[LNP_PA_TAP] << 7 | 127u, lnp_mq_w++;
+         frames(1);                                      /* (TAP: at the end of this frame's lnp_poll) */
+         JACK(1);
+         CHECK(lnp_cur == c && NSV_ASKED(), "28: the jack asks (%u, %s)", lnp_cur, MSG_NOW());
+         JACK(0);
+         lnp_mq[lnp_mq_w % LNP_MQ] = lnp_ped[LNP_PA_TAP] << 7, lnp_mq_w++;
+         frames(2);
+         fm1_ms += 300;
+         JACK(1);
+         CHECK(lnp_cur != c && !NSV_ASKED(), "28: its second press goes (%u, %s)", lnp_cur, MSG_NOW());
+         JACK(0));
+#endif
 
     if (fails)
         printf("lnp_nav21: %d failures\n", fails);

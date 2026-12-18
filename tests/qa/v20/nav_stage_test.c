@@ -529,6 +529,12 @@ static int sound_nn(uint32_t *n, uint32_t *N)              /* the last "PRESET n
         if (p && sscanf(p + 7, "%u/%u", n, N) == 2)
             return 1;
     }
+    for (i = (int32_t)ntx - 1; lnp_show && i >= 0; i--) {   /* (2.2, UX 13: Show's counter "3/12" on the engine's line,
+                                                          * drawn after the header's "2/3") */
+        char e;
+        if (sscanf(qtx[i].s, "%u/%u%c", n, N, &e) == 2)
+            return 1;
+    }
     return 0;
 }
 /* a sound's name drawn: its first 4 letters, spaces left out on both sides. (lnp_view_sounds' nm is fitted to 8
@@ -578,18 +584,21 @@ static void screen_check(void)
     sg_(sg, sizeof sg, "rows");
 #ifdef LNP_SNDL_MS                                         /* (2.0.1, Jim 2026-12-18: the chosen sound big, the ones
                                                          * before / after it small; the list of four while searching) */
-    if (!lnp_snd_listing()) {
-        for (i = pos_now() > 1u ? pos_now() - 2u : 0u; pos_now() && i < pos_now() + 1u && i < v.n; i++)
+    if (!lnp_snd_listing()) {                           /* (2.2, UX 11: the chosen one big, the next one at 10 px; the
+                                                          * one before no more) */
+        for (i = pos_now() ? pos_now() - 1u : 0u; pos_now() && i < pos_now() + 1u && i < v.n; i++)
             if (!name_drawn(v.s[i].nm))
                 viol("C_LIST4", sg, "%s: big view, sound %u \"%s\" (chosen %u of %u) not drawn", where_(), i + 1u,
                      v.s[i].nm, pos_now(), v.n);
         return;
     }
 #endif
-    for (i = v.first; i < v.first + 4u && i < v.n; i++)
+    for (i = pos_now() > 3u ? pos_now() - 3u : 0u; i < (pos_now() ? pos_now() + 2u : 5u) && i < v.n; i++)   /* (2.2,
+                                                          * UX 13: the marked row, two above, two below; none chosen:
+                                                          * the first five) */
         if (!name_drawn(v.s[i].nm))
-            viol("C_LIST4", sg, "%s: list row %u \"%s\" (rows %u..%u of %u) not drawn", where_(), i + 1u, v.s[i].nm,
-                 v.first + 1u, v.first + 4u, v.n);
+            viol("C_LIST4", sg, "%s: list row %u \"%s\" (chosen %u of %u) not drawn", where_(), i + 1u, v.s[i].nm,
+                 pos_now(), v.n);
 }
 static void choose_first(void)
 {

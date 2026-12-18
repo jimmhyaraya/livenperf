@@ -104,6 +104,7 @@ static volatile uint32_t lnp_min;                       /* 1 << 31 | the status'
 #else
 #define LNP_MIN_REC(st, ch, d1, d2) ((void)0)
 #endif
+static volatile uint8_t lnp_mnote;                /* (2.2, QA NF-02) a MIDI note played came (lnp_seq.c), lnp_poll: a key */
 static volatile uint8_t lnp_msrc;                 /* the message under way came by TRS (seq.c events_block): USB gone, what
                                                  * TRS holds stays held (Auditor P2) */
 static volatile uint8_t lnp_mq_w, lnp_mq_r;
@@ -232,8 +233,11 @@ static uint8_t lnp_touched;                                     /* (2.1, QA N21-
 #define LNP_NS_CTLH(i) (0x600u | (i))                    /* an SMK-37 controller heard: < >, its pedal */
 #define LNP_NS_KEYS 0x700u                               /* the keys, a fader, a pad of another mode */
 #define LNP_NS_CUE 0x800u                                /* the bank waiting, held at its load (lnp_cue_held) */
+#define LNP_NS_PADX(p) (0x900u | (p))                    /* (2.2, QA S21-15) a pad of STAGE / BANKS that asks for no bank
+                                                          * (TAP, LATCH, PUNCH..: lnp_tch_bnk) */
 static void lnp_nsv_touch(uint32_t id);
 static uint8_t lnp_tch_pad;                                     /* (2.1, S21-10) lnp_on_touch's notes are the stage pads' hits */
+static uint16_t lnp_tch_bnk;                                    /* (2.2, QA S21-15) of them, the pads that ask for a bank */
 static uint8_t lnp_turned;                                      /* (1.4.3) a knob turned (panel.c panel_enc), lnp_arm_poll;
                                                                  * (2.0, QA NV-09) a button but SAVE, a key (lnp_on_touch) */
 #define LNP_RMT_ON() (lnp_ron != 0u || lnp_ctlh_on)     /* (ui_input.c remote_poll: the buttons kept; 2.0 an SMK-37

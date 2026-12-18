@@ -71,6 +71,8 @@ static uint32_t scope_w;
 #define FL_FAR(fn) fn
 static uint32_t fl_erases, fl_progs, fl_bad;          /* counters; fl_bad: a refused (out of range) access */
 static int fl_fail_at = -1;                           /* > 0: the n-th program from now fails (a torn write) */
+static int fl_fail_from = -1;                         /* (2.2) > 0: the n-th program from now and every one after fail
+                                                       * (a flash gone bad: a rollback's write fails too) */
 #include "fm1_flash_id.h"              /* FL_JEDEC_OK, as project.c / recovery.c see it through hal/fm1_flash.h */
 static uint32_t fl_jedec_ram(void) { return 0x856014u; }
 static void fl_plain_window_init(void) {}
@@ -91,6 +93,7 @@ static int fl_prog_ram(uint32_t off, const uint8_t *src, uint32_t n, uint32_t *t
     *took = 0;
     if (!FL_RANGE_OK(off, n) || n == 0 || n > 256u || ((off & 0xFFu) + n) > 256u) { fl_bad++; return -1; }
     if (fl_fail_at > 0 && --fl_fail_at == 0) { fl_fail_at = -1; return -3; }
+    if (fl_fail_from > 0 && (fl_fail_from == 1 || (fl_fail_from--, 0))) return -3;
     for (i = 0; i < n; i++)
         nor[off + i] &= src[i];
     fl_progs++;

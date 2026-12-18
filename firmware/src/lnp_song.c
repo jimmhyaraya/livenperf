@@ -356,6 +356,16 @@ static const lnp_pbank_t *lnp_pbank_xip;
 static const lnp_setobj_t *lnp_setobj_xip;      /* the setlist object in flash (with the scenes), 0: none / old */
 static uint32_t lnp_setobj_len;                  /* its length: sizeof, or LNP_SETOBJ_V1 (no user grooves yet) */
 static lnp_scn_t lnp_scn[LNP_SCN];               /* the loaded song's scenes (or the defaults: no song) */
+/* (2.2, Auditor M1 of 2.1) a bank left while playing with the set not saved: its scenes, as edited, wait here for the set's
+ * save once stopped (lnp_midi.c), not written at the bar; read as if stored (lnp_scn_of). One bank's: lnp_scn_keep */
+static lnp_scn_t lnp_scn_pd[LNP_SCN];
+static uint8_t lnp_scn_pk = LNP_NONE;                    /* its song (slot), LNP_NONE: none waiting */
+UI_SMALL static const lnp_scn_t *lnp_scn_of(uint32_t k)  /* song k's scenes as kept (waiting, else stored), 0: none */
+{
+    if (k < LNP_SONGS && k == lnp_scn_pk)
+        return lnp_scn_pd[0].used == LNP_SCN_USED ? lnp_scn_pd : 0;
+    return lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED ? lnp_setobj_xip->scn[k] : 0;
+}
 static uint8_t lnp_scene;                        /* the scene playing */
 static uint8_t lnp_tsnd[3] = {0, 1, 2};          /* the song's sound each part track holds, LNP_NONE: silent / none */
 #define lnp_drum_snd LNP_PL_DRUM                 /* (2.0) the song's drums: its own, not a place (snd[LNP_PL_DRUM]) */
@@ -555,8 +565,7 @@ static lnp_song_t lnp_sc[LNP_SC];
  * tracks' places, both ways (as 1.4.x plays it; a save keeps it as v5) */
 UI_SMALL static void lnp_w_links(lnp_song_t *w, uint32_t k)
 {
-    const lnp_scn_t *sc = lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED ?
-                          &lnp_setobj_xip->scn[k][0] : 0;
+    const lnp_scn_t *sc = lnp_scn_of(k);
     uint32_t t, a = LNP_NONE, b = LNP_NONE;
     if (!w->from4 || !sc)
         return;
@@ -836,15 +845,21 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
 UI_SMALL static void lnp_set_save(void)
 {
     lnp_setobj_t *o = lnp_set_stage();
-    if (lnp_cur < LNP_SONGS)
+    int rc = 0;
+    if (lnp_scn_pk < LNP_SONGS)
+        memcpy(o->scn[lnp_scn_pk], lnp_scn_pd, sizeof lnp_scn_pd);   /* (2.2, M1: a bank left while playing; the loaded */
+    if (lnp_cur < LNP_SONGS)                                          /* song's own after it, the newer) */
         memcpy(o->scn[lnp_cur], lnp_scn, sizeof lnp_scn);
 #if FELUCCA_FLASH
     if (flash_ok)
-        lnp_st_save(OBJ_SETLIST, o, sizeof *o);
+        rc = lnp_st_save(OBJ_SETLIST, o, sizeof *o);
     else
-        ui_message(LNP_NOFL);
+        ui_message(LNP_NOFL), rc = 1;
 #endif
     lnp_setobj_find();
+    if (!rc)
+        lnp_scn_pk = LNP_NONE;                           /* (written: read from the flash now; not written: still read
+                                                          * from here, as before the flash kept nothing) */
     lnp_set_dirty = 0;
 }
 
@@ -916,6 +931,7 @@ UI_SMALL static void lnp_set_read(void)
 {
     uint32_t b;
     memset(&lnp_set, 0, sizeof lnp_set);
+    lnp_scn_pk = LNP_NONE;                               /* (2.2, M1: the set as stored wins, the editor's too) */
     lnp_setobj_find();
     if (lnp_setobj_xip)
         memcpy(&lnp_set, &lnp_setobj_xip->set, sizeof lnp_set);

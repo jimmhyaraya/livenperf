@@ -287,6 +287,7 @@ static void lnp_cut(const char *kind, const char *s, int32_t a, int32_t b);
 #endif
 #include "lnp_names.h"                                /* LIVEnPERF 1.1: SONGS or BANKS, where drawn */
 static int32_t text_w(const felucca_font_t *f, const char *s);
+static uint8_t cv_kx = 1, cv_ky = 1;   /* LIVEnPERF 2.2 (reading at 1 m): a 1-bit font's pixel drawn kx wide, ky tall */
 static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
     uint16_t ramp[16];
@@ -309,10 +310,22 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
             for (gy = 0; gy < f->h; gy++)
                 for (gx = 0; gx < w; gx++) {
                     uint32_t i = (gy >> f->sh) * sw + (gx >> f->sh);
-                    if ((gd[i >> 3] >> (7u - (i & 7u))) & 1u)
+                    if (!((gd[i >> 3] >> (7u - (i & 7u))) & 1u))
+                        continue;
+                    if (cv_kx == 1u && cv_ky == 1u) {
                         cv_pset(x - f->pad + (int32_t)gx, y + (int32_t)gy, ramp[15]);
+                        continue;
+                    }
+                    {                                   /* LIVEnPERF 2.2: scaled (lnp_gfx.h lnp_textk) */
+                        int32_t px = x + ((int32_t)gx - f->pad) * cv_kx, py = y + (int32_t)gy * cv_ky;
+                        cv_rect(px, py, cv_kx, cv_ky, ramp[15]);
+#ifdef LNP_CUT_CHECK
+                        if ((px < 0 || px + cv_kx > (int32_t)cv_w) && (uint32_t)(py + cv_oy) < cv_h)
+                            lnp_clipped++;
+#endif
+                    }
                 }
-            x += f->adv[gi];
+            x += f->adv[gi] * cv_kx;
             continue;
         }
         bpr = ((w >> f->sh) + 1u) / 2u;

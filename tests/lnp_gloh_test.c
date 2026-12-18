@@ -11,6 +11,8 @@
  *      With LNP_GH_ALL (the port's build): a phrase for the knobs the FM-1 has none for, not drawn (x 0)
  *   3. LNP_COL_HOOK (a port's, defined before ui_draw.c): every column's label and value as drawn (GLO > PLAY) */
 #define LNP_ATUN 1
+#define LNP_VERSION "0.9"                                /* (2.2: INFO drawn with the version its table was taken with, not
+                                                          * the development one that follows lnp_ver.h) */
 #include <stdint.h>
 #include <stdio.h>
 static char col_l[4][16], col_v[4][16];                  /* 3. LNP_COL_HOOK (ui_draw.c draw_column): what a port reads */

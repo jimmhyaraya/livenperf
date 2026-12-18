@@ -37,7 +37,7 @@ On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH,
 
 ## For editor and app developers
 - INFO has one more byte at the end: LIVEnPERF's version, major × 10 + minor (21 = 2.1). Editors that ignore extra bytes keep working.
-- The screen names follow the new words (PRESETS, BANKS, BANK LIST, PLACES, BANK, SHOW BANK LIST). A backup's NAMES object (96) is still accepted but changes nothing.
+- The screen names follow the new words (PRESETS, BANKS, BANK LIST, PLACES, BANK, SHOW BANK LIST, DRUMS (was PART DRUMS)). A backup's NAMES object (96) is still accepted but changes nothing: it always reads back as BANKS (4E 01 00 00), so a check after restoring a 2.0.x backup must not count it as a difference.
 
 ## Good to know
 - Data and backups made with 2.1 always carry the BANKS names setting (backup object 96, NAMES). A unit still on 2.0.x that receives them starts with the BANKS names. 2.1 itself no longer has that option.

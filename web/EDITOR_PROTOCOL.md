@@ -48,7 +48,7 @@ after an engine change.
 
 | cmd | Request args | Reply args |
 | --- | --- | --- |
-| 1 INFO | — | version string, NENGINES, P_COUNT, G_COUNT, NSTEP, P_E0, then NENGINES engine-name strings, then (v3) NTRK (4), then (v5) the protocol version (5); older firmware ends after the names / NTRK. LIVEnPERF appends (web/editor/PROTOCOL.txt, 1): lnp_proto, song_ver, set_ver, board, rel; rel (from 2.1) = LIVEnPERF's version, major × 10 + minor (21 for 2.1) |
+| 1 INFO | — | version string, NENGINES, P_COUNT, G_COUNT, NSTEP, P_E0, then NENGINES engine-name strings, then (v3) NTRK (4), then (v5) the protocol version (5); older firmware ends after the names / NTRK. LIVEnPERF appends (web/editor/PROTOCOL.txt, 1): lnp_proto, song_ver, set_ver, board, rel; rel (from 2.1) = LIVEnPERF's version, major × 10 + minor (21 for 2.1); from 2.2 a development build (no `--release`) says 100 + major × 10 + minor (122 while 2.2 is made): rel ≥ 100 is a development build. LIVEnPERF's backup object 96 (NAMES, 4 B) is always read `4E 01 00 00` from 2.1 (BANKS; a `BK_PUT` of `4E 00` or `4E 01` is rc 0 and changes nothing): a CRC check after restoring a 2.0.x backup must tolerate it (web/editor/PROTOCOL.txt, 2) |
 | 2 GET | scope, id | scope, id, v14 |
 | 3 SET | scope, id, v14 | scope, id, v14 (the value after clamping). Setting global `G_ENGSEL` (id from DESC label "ENG") changes the engine with its defaults |
 | 4 DUMP | — | engine, preset, then P_COUNT × v14 (the selected track), then G_COUNT × v14 (globals) |
