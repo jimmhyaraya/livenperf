@@ -18,10 +18,18 @@
  *      sectors that are already equal, and verifies each one; a sector that
  *      comes in different from the checked pass is read again, never written;
  *      the flash head (SPL, isd_config) is never written;
+ *      LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF
+ *      0.8: the first app sector is erased before any other sector changes and written LAST, its page 0
+ *      last of all (Auditor L1), from a second serving checked against the
+ *      CRC of 2b (L2): a cut (power, cable) leaves a blank app start, so the
+ *      SPL does not boot a half-written app but runs the loader again from
+ *      the flash update record; on the SMK the record an older app wrote only
+ *      at OTA_RES (0xBFF00) is first copied to OTA_RES2 (0xBEF00);
  *   4. asks 0xF0000000 ("success"), then invalidates the update record (RAM
  *      and flash: 4K boundary - 256 between 0x93000 and 0xFC000, outside
  *      Felucca's store, where only user data lives) so the SPL boots the new
- *      app, and resets.
+ *      app, and resets. No "success": the record stays (LDR_ENOFIN), the
+ *      loader keeps waiting and the host can finish.
  * Power loss during 3: the record is still there, the SPL runs the loader
  * again on the next power-on and the host can resume.
  *
@@ -121,11 +129,77 @@ static int ldr_check(uint32_t fl_off, uint32_t fl_size, uint32_t want, uint16_t 
     return crc == want ? 0 : -12;
 }
 
+/* ---- LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8 ---- */
+#define LDR_ENOFIN (-15)                                 /* no "success" from the host: the record stays */
+
+/* one app sector as checked in 2b (its CRC16 in sc), read up to three times: -13 if it never comes in so */
+static int ldr_get(uint32_t fl_off, uint32_t s, const uint16_t *sc, uint8_t *sec)
+{
+    uint32_t again, k;
+    for (again = 0;; again++) {
+        for (k = 0; k < 0x1000u; k += 512u)
+            if (ota_read(fl_off + s + k, sec + k, 512))
+                return -7;
+        if (ota_crc16(sec, 0x1000u, 0) == sc[(s - LDR_APP_LO) >> 12])
+            return 0;
+        if (again == 2u)
+            return -13;
+    }
+}
+
+/* one sector written as sec: erase, program, verify (twice at most); its first page last (Auditor L1: the app
+ * start's page 0 holds the app's head, so a cut inside this sector still leaves it blank) */
+static int ldr_sector(uint32_t s, const uint8_t *sec, uint8_t *cur)
+{
+    uint32_t tries, k;
+    for (tries = 0; tries < 2u; tries++) {
+        if (ldr_erase(s))
+            return -9;
+        for (k = 256u; k <= 0x1000u; k += 256u)
+            if (ldr_prog(s + k % 0x1000u, sec + k % 0x1000u, 256))
+                return -10;
+        if (ldr_fread(s, cur, 0x1000u))
+            return -8;
+        if (ota_memeq(sec, cur, 0x1000u))
+            return 0;
+    }
+    return -11;                                          /* verify failed twice */
+}
+
+#ifdef OTA_RES2
+/* the SMK: an app before 0.1.1 (Yei 0.1, Jr-106, Felucca) wrote the flash record only at OTA_RES (0xBFF00), which
+ * the SPL may not read; before the app start is blanked, the record is copied to OTA_RES2 (0xBEF00, the stock 016
+ * app's place) when that sector is still empty (this loader, staged at OTA_AREA, ends below it), so a cut in this
+ * very update resumes */
+static void ldr_record_mirror(void)
+{
+    uint8_t r[112], e[256];
+    uint32_t i, k;
+    if (ldr_fread(OTA_RES, r, sizeof r) || ota_rd16(r + 6) != 0x5441u || !ota_rd16(r) ||
+        ota_rd16(r) != ota_crc16(r + 2, 78, 0))
+        return;
+    for (k = OTA_RES2 & ~0xFFFu; k < (OTA_RES2 & ~0xFFFu) + 0x1000u; k += sizeof e) {
+        if (ldr_fread(k, e, sizeof e))
+            return;
+        for (i = 0; i < sizeof e; i++)
+            if (e[i] != 0xFFu)
+                return;                                  /* (a record there already, or anything else: left) */
+    }
+    for (k = 0; k < sizeof r; k += i) {                  /* (in the 256-byte pages' bounds) */
+        i = 256u - ((OTA_RES2 + k) & 0xFFu);
+        if (i > sizeof r - k)
+            i = sizeof r - k;
+        if (ldr_prog(OTA_RES2 + k, r + k, i))
+            return;
+    }
+}
+#endif
+
 static int ldr_session(void)
 {
     static uint8_t hdr[0x400], sec[0x1000], cur[0x1000];
     static uint16_t sc[LDR_NSEC];
-    uint32_t i, k, fl_off, fl_size, ota_off, ota_len, key, s, want = ~0u, done = 0;   /* (no CRC16: no flash.bin entry) */
+    uint32_t i, k, fl_off, fl_size, ota_off, ota_len, key, s, want = ~0u, done = 0, first;   /* (want: no CRC16 if no flash.bin entry) */
     int rc;
     /* 1. UFW header + entry list (ota.c; it leaves the entries decoded in hdr) */
     if ((rc = ota_ufw(hdr, &fl_off, &fl_size, &ota_off, &ota_len)) != 0)
@@ -148,43 +222,47 @@ static int ldr_session(void)
     /* 2b. the whole package first: nothing is erased for a damaged one */
     if ((rc = ldr_check(fl_off, fl_size, want, sc, sec)) != 0)
         return rc;
-    /* 3. app area, sector by sector */
+    /* 3. app area, sector by sector. LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8:
+     *    the first app sector last, erased before any other sector changes, so a cut always leaves a blank app
+     *    start and with it the SPL runs the loader from the flash record at the next power-on, not a half-written
+     *    app (LIVEnPERF, the SMK-37 Elite 2026-12-08: the app start intact, a black screen) */
+#ifdef OTA_RES2
+    ldr_record_mirror();
+#endif
+    first = 0;                                           /* 1: the first sector differs, 2: and is blank now */
     for (s = LDR_APP_LO; s < LDR_APP_HI; s += 0x1000u) {
-        uint32_t again;
-        for (again = 0;; again++) {                      /* as checked in 2b, else read it again */
-            for (k = 0; k < 0x1000u; k += 512u)
-                if (ota_read(fl_off + s + k, sec + k, 512))
-                    return -7;
-            if (ota_crc16(sec, 0x1000u, 0) == sc[(s - LDR_APP_LO) >> 12])
-                break;
-            if (again == 2u)
-                return -13;
-        }
+        if ((rc = ldr_get(fl_off, s, sc, sec)) != 0)
+            return rc;
         if (ldr_fread(s, cur, 0x1000u))
             return -8;
-        if (!ota_memeq(sec, cur, 0x1000u)) {
-            uint32_t tries;
-            for (tries = 0; tries < 2u; tries++) {
-                if (ldr_erase(s))
-                    return -9;
-                for (k = 0; k < 0x1000u; k += 256u)
-                    if (ldr_prog(s + k, sec + k, 256))
-                        return -10;
-                if (ldr_fread(s, cur, 0x1000u))
-                    return -8;
-                if (ota_memeq(sec, cur, 0x1000u))
-                    break;
-            }
-            if (tries == 2u)
-                return -11;                              /* verify failed twice */
+        if (s == LDR_APP_LO) {
+            first = !ota_memeq(sec, cur, 0x1000u);
+            for (k = 0; first && k < 0x1000u && cur[k] == 0xFFu; k++)
+                ;
+            if (first && k == 0x1000u)
+                first = 2;                               /* (a cut before: blank already) */
+        } else if (!ota_memeq(sec, cur, 0x1000u)) {
+            if (first != 2u && ldr_erase(LDR_APP_LO))
+                return -9;
+            first = 2;
+            if ((rc = ldr_sector(s, sec, cur)) != 0)
+                return rc;
         }
         done += 0x1000u;
         ldr_progress(done, LDR_APP_HI - LDR_APP_LO);
+    }
+    if (first) {                                         /* the app start, last: served again (L2), written, verified */
+        if ((rc = ldr_get(fl_off, LDR_APP_LO, sc, sec)) != 0)
+            return rc;                                   /* (served otherwise each time: the start stays blank) */
+        if ((rc = ldr_sector(LDR_APP_LO, sec, cur)) != 0)
+            return rc;
     }
     /* 4. finish: the host confirms, the record goes, the SPL boots the app */
     for (i = 0; i < 4u; i++)
         if (!ota_read(0xF0000000u, sec, 8))
             break;
+    if (i == 4u)
+        return LDR_ENOFIN;                               /* (Yei 0.1.1) the record stays */
     ldr_record_clear();
     for (s = LDR_REC_HI; s > LDR_REC_LO; s -= 0x1000u) {   /* flash records: 4K boundary - 256 */
         uint8_t r[80];

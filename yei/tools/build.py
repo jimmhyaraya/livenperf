@@ -188,6 +188,11 @@ def build_loader():
     if not image or len(image) > 0x14000:
         raise SystemExit("loader: image empty or too big")
     ota = ldr_wrap(image)
+    # LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8: on the SMK the app writes the second
+    # update record at 0xBEF00 (ota.c OTA_RES2) only when the staged loader (0xBB000 + 32 + body) ends below 0xBE000;
+    # a bigger loader would silently lose it, so the build stops instead
+    if BOARD == "smk37" and 0xBB000 + 32 + (len(ota) - 0x20) > 0xBE000:
+        raise SystemExit(f"loader: ota.bin {len(ota)} B reaches 0xBE000: no room for the record at 0xBEF00")
     (LDR / "ota.bin").write_bytes(ota)
     bss = [int(ln.split()[0], 16) for ln in syms.splitlines() if ln.rstrip().endswith("_bss_end")]
     print(f"loader: image {len(image)} B at {LOADER_LOAD:#x}" + (f", bss end {bss[0]:#x}" if bss else ""))

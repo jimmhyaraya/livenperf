@@ -190,6 +190,8 @@ def cli(args, dev, answer=True):
     old, sys.stderr = sys.stderr, err
     try:
         rc = I.main(args, backend=dev, out=out, ask=lambda _p: answer)
+    except SystemExit as e:                             # (argparse: a usage error; Yei 0.1.1 --cut-at tests)
+        rc = e.code
     finally:
         sys.stderr = old
     return rc, out.getvalue(), err.getvalue()
@@ -389,8 +391,48 @@ def smk():
     ok(product == "SMK-37 Pro_016" and image2 == image, "... accepted for the return to stock (pinned SHA-256)")
 
 
+def resume_aids():
+    """LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8: --stop-at-loader / --cut-at"""
+    class TwoPass(FakeFM1):              # the Yei loader: the whole package read once to check it, then to write it
+        def rx(self, d):
+            super().rx(d)
+            if d == I.UPGRADE and self.identity.startswith("ota-"):
+                whole = [(a, min(512, len(self.image) - a)) for a in range(0, len(self.image), 512)]
+                self.queue = whole[1:] + whole + [(I.FINISH_WRITE, 8)]
+                self.reads = 2 * len(whole)
+
+    p = pkgfile("smk_cut.fwsc", package("SMK-37 Pro_900"))
+    image = I.logical_image(package("SMK-37 Pro_900"))
+    mk = lambda **k: TwoPass(image, identity="SMK-37 Pro_016", name="SMK-37 Pro Midi", after_write="SMK-37 Pro_900",
+                             loader=("ota-SMK-37 Pro_900", "Felucca Update"), **k)
+    dev = mk()
+    rc, out, err = cli([p, "--yes", "--stop-at-loader"], dev)
+    ok(rc == 0 and dev.upgrades == 1 and dev.identity.startswith("ota-") and "stopped at the update loader" in out,
+       "--stop-at-loader: step 1 only, the loader left waiting")
+    dev = FakeFM1(image, identity="ota-SMK-37 Pro_900", name="Felucca Update")
+    rc, out, err = cli([p, "--yes", "--stop-at-loader"], dev)
+    ok(rc == 0 and dev.upgrades == 0 and dev.served == 0, "--stop-at-loader in our loader: nothing served")
+    dev = mk()
+    rc, out, err = cli([p, "--yes", "--cut-at", "40"], dev)
+    ok(rc == 0 and dev.upgrades == 2 and "cut at" in out and "done:" not in out and dev.identity.startswith("ota-")
+       and dev.reads // 2 < dev.served < dev.reads,
+       f"--cut-at: step 2 stops serving in the writing pass (at read {dev.served}, step 1 incl.), the loader left waiting")
+    rc, out, err = cli([p, "--yes"], dev)
+    ok(rc == 0 and dev.upgrades == 3 and "SMK-37 Pro_900" in out, "... the install again finishes from the loader")
+    dev = mk()
+    rc, out, err = cli([p, "--yes", "--cut-at", "1", "--stop-at-loader"], dev)
+    ok(rc == 2 and dev.sent == [], "--cut-at with --stop-at-loader -> usage error, no MIDI")
+    rc, out, err = cli([p, "--yes", "--cut-at", "0"], dev)
+    ok(rc == 2 and dev.sent == [], "--cut-at 0 -> usage error")
+    dev = mk()
+    rc, out, err = cli([pkgfile("plain_cut.fwsc", package("SMK-37 Pro_900", marker=False)), "--yes", "--force",
+                        "--cut-at", "5"], dev)
+    ok(rc == 2 and dev.upgrades == 0, "--cut-at with a package without our loader -> exit 2, nothing started")
+
+
 wire()
 installs()
+resume_aids()
 errors()
 smk()
 # a package installs only on exactly its own model: each SMK model's build on that model, never FM-1 <-> SMK

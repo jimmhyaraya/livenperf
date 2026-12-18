@@ -47,6 +47,12 @@ static size_t logical_len;
 static uint8_t rx[1024];
 static uint32_t rx_len, rx_full, now_ms, requests, erases, bad_range, record_cleared, f0_asked;
 static uint32_t flip_addr = 0xFFFFFFFFu, flip_seen, flip_on;   /* serve addr's flip_on-th reply with a byte changed */
+/* LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8 (after LIVEnPERF's tests/ldr_test.c): */
+static uint32_t cut_after;                            /* the host gone after this many reads (a cut: power, cable) */
+static uint32_t cut_prog, progs0;                     /* power gone at the app start's n-th page write */
+static uint32_t corrupt_at, corrupt_nth, corrupt_from, served_nth;   /* serve a damaged byte at corrupt_at: only its
+                                                      * corrupt_nth-th serving, or from its corrupt_from-th on, or always */
+static uint32_t no_finish, mirror_progs;              /* the host never says "success"; programs at OTA_RES2 */
 
 static uint32_t pack7(const uint8_t *in, uint32_t n, uint8_t *out)
 {
@@ -79,6 +85,12 @@ static int ota_wire_send(const uint8_t *p, uint32_t n)
     addr = u[7] | u[8] << 8 | u[9] << 16 | (uint32_t)u[10] << 24;
     len = u[11] | u[12] << 8 | u[13] << 16;
     requests++;
+    if (cut_after && requests > cut_after)
+        return 0;                                    /* no reply: gone */
+    if (addr == 0xF0000000u && no_finish) {
+        f0_asked++;
+        return 0;                                    /* no reply */
+    }
     memcpy(m, "\x00\x59\x30", 3);
     m[3] = (uint8_t)(len + 8); m[4] = (uint8_t)((len + 8) >> 8); m[5] = 0; m[6] = 0;
     memcpy(m + 7, &addr, 4);
@@ -92,6 +104,11 @@ static int ota_wire_send(const uint8_t *p, uint32_t n)
         memcpy(m + 14, logical + addr, len);
         if (addr == flip_addr && ++flip_seen == flip_on)
             m[14 + len / 2u] ^= 0x10;                /* a transfer error the frame checksum does not see */
+        if (corrupt_at && addr <= corrupt_at && corrupt_at < addr + len) {
+            ++served_nth;
+            if ((!corrupt_nth || served_nth == corrupt_nth) && (!corrupt_from || served_nth >= corrupt_from))
+                m[14 + corrupt_at - addr] ^= 0x08;   /* (the frame's own checksum is fine: only the CRC sees it) */
+        }
     }
     for (i = 6; i < 14 + len; i++) s += m[i];
     m[14 + len] = (uint8_t)~s;
@@ -124,7 +141,15 @@ static int ldr_prog(uint32_t off, const void *p, uint32_t n)
 {
     const uint8_t *s = p;
     uint32_t i;
+#ifdef OTA_RES2
+    if (off >= OTA_RES2 && off + n <= OTA_RES2 + 112u && ((off & 0xFFu) + n) <= 256u) {   /* the record's mirror */
+        mirror_progs++;
+        for (i = 0; i < n; i++) nor[off + i] &= s[i];
+        return 0;
+    }
+#endif
     if (off < 0x4000u || off + n > T_APP_HI || ((off & 0xFFu) + n) > 256u) bad_range++;
+    if (cut_prog && off >= 0x4000u && off < 0x5000u && ++progs0 >= cut_prog) return -1;   /* (gone: nothing more) */
     for (i = 0; i < n; i++) nor[off + i] &= s[i];
     return 0;
 }
@@ -303,6 +328,103 @@ int main(int argc, char **argv)
         bad += check("foreign key / damaged app head refused, nothing erased", rc == -6 && erases == 0);
         logical[nfo + 0x4000 + 5] = save;
     }
+    /* LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8 */
+    {
+        const uint8_t r6 = 0x41;                     /* byte 6 of a valid record ("AT"); 0xFF once erased */
+        static const uint32_t PCT[] = {3, 10, 35, 60, 70, 97, 99, 0};   /* (0: in the app start's own reads, at the end) */
+        static const uint32_t AT[] = {1, 8, 16};
+        uint32_t c, j, full, blank, moved;
+#define T_FRESH() (memcpy(nor, old + ofo, T_APP_HI), put_record_at(T_REC), record_cleared = 0, requests = 0, \
+                   erases = 0, mirror_progs = 0)
+#define T_NEW_APP() (!memcmp(nor + 0x4000, logical + nfo + 0x4000, T_APP_HI - 0x4000))
+#define T_OLD_APP() (!memcmp(nor + 0x4000, old + ofo + 0x4000, T_APP_HI - 0x4000))
+#ifdef OTA_RES2
+#define T_MIRROR_KEPT() (nor[OTA_RES2 + 6u] == r6 && !memcmp(nor + OTA_RES2, nor + T_REC, 112))
+#define T_MIRROR_GONE() (nor[OTA_RES2 + 6u] == 0xFF)
+#else
+#define T_MIRROR_KEPT() 1
+#define T_MIRROR_GONE() 1
+#endif
+        /* no "success" from the host: the app is written, the record stays (the host can finish later) */
+        T_FRESH();
+        no_finish = 1;
+        rc = ldr_session();
+        bad += check("no \"success\" from the host: the record stays", rc == LDR_ENOFIN && !record_cleared &&
+                     nor[T_REC + 6u] == r6 && T_MIRROR_KEPT() && T_NEW_APP());
+        no_finish = 0;
+        rc = ldr_session();
+        bad += check("... and the next session finishes", rc == 0 && record_cleared && nor[T_REC + 6u] == 0xFF &&
+                     T_MIRROR_GONE() && T_NEW_APP());
+        /* a cut at any point (power, cable): the old app whole, or its start blank, the record kept; the next
+         * session finishes (LIVEnPERF: the SMK-37 Elite, 2026-12-08) */
+        T_FRESH();
+        rc = ldr_session();
+        full = requests;
+        for (c = 0; c < sizeof PCT / sizeof PCT[0]; c++) {
+            T_FRESH();
+            cut_after = PCT[c] ? full * PCT[c] / 100u : full - 5u;
+            rc = ldr_session();
+            for (j = 0x4000, blank = 1; j < 0x5000; j++)
+                blank &= nor[j] == 0xFFu;
+            moved = !T_OLD_APP();
+            printf("  cut at %u%% (0: the end; %u of %u reads): rc %d, app start %s, app %s\n", PCT[c], cut_after,
+                   full, rc, blank ? "blank" : "kept", moved ? "partly written" : "as before");
+            cut_after = 0;
+            bad += check("a cut: the old app whole, or its start blank; the record kept", rc != 0 && (blank || !moved) &&
+                         !record_cleared && nor[T_REC + 6u] == r6);
+#ifdef OTA_RES2
+            bad += check("... the record also at 0xBEF00 once the app start is blanked", !blank ||
+                         (mirror_progs > 0 && T_MIRROR_KEPT()));
+#endif
+            rc = ldr_session();
+            bad += check("... the next session finishes", rc == 0 && record_cleared && nor[T_REC + 6u] == 0xFF &&
+                         T_MIRROR_GONE() && T_NEW_APP());
+        }
+        /* a cut while the app start itself is written, last (Auditor L1): its first page is the last one */
+        for (c = 0; c < 3u; c++) {
+            T_FRESH();
+            progs0 = 0;
+            cut_prog = AT[c];
+            rc = ldr_session();
+            cut_prog = 0;
+            for (j = 0x4000, blank = 1; j < 0x4100; j++)
+                blank &= nor[j] == 0xFFu;
+            printf("  cut at the app start's page write %u: rc %d\n", AT[c], rc);
+            bad += check("... its first page blank, the record kept", rc != 0 && blank && !record_cleared &&
+                         nor[T_REC + 6u] == r6 && T_MIRROR_KEPT());
+            rc = ldr_session();
+            bad += check("... the next session finishes", rc == 0 && record_cleared && T_NEW_APP());
+        }
+        /* the app start served otherwise at the end (Auditor L2; servings: 1 the check of 2b, 2 the pass, 3 the end) */
+        T_FRESH();
+        corrupt_at = nfo + 0x4800u;
+        corrupt_nth = 3, served_nth = 0;
+        rc = ldr_session();
+        bad += check("the app start served otherwise once at the end: read again, completes", rc == 0 &&
+                     record_cleared && served_nth == 4 && T_NEW_APP());
+        T_FRESH();
+        corrupt_nth = 0, corrupt_from = 3, served_nth = 0;
+        rc = ldr_session();
+        for (j = 0x4000, blank = 1; j < 0x5000; j++)
+            blank &= nor[j] == 0xFFu;
+        bad += check("... otherwise every time at the end: -13, not written, the start blank, the record kept",
+                     rc == -13 && blank && !record_cleared && nor[T_REC + 6u] == r6 && T_MIRROR_KEPT());
+        corrupt_at = 0, corrupt_from = 0;
+        rc = ldr_session();
+        bad += check("... the next session finishes", rc == 0 && record_cleared && T_NEW_APP());
+        /* a damaged package with the record set: refused before anything is erased, the record stays */
+        T_FRESH();
+        corrupt_at = nfo + 0x30123u;
+        rc = ldr_session();
+        corrupt_at = 0;
+        bad += check("a damaged package: refused (-12), nothing erased, the record stays", rc == -12 && erases == 0 &&
+                     !record_cleared && nor[T_REC + 6u] == r6 && T_OLD_APP());
+        corrupt_at = nfo + 0x100u;                   /* in the head: never written, still in the package's CRC */
+        rc = ldr_session();
+        corrupt_at = 0;
+        bad += check("... also when the damage is in the head", rc == -12 && erases == 0 && !record_cleared);
+    }
+    bad += check("no write outside the allowed windows (cut tests)", bad_range == 0);
     bad += check("protected ranges untouched (SMK: BTIF, USRTRIM, USR, key_mac)", protect_ok());
     printf("%s\n", bad ? "LOADER TEST FAILED" : "loader test passed");
     return bad != 0;

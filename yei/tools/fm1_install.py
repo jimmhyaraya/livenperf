@@ -13,6 +13,13 @@ the FM-1 restarts and the installed identity is checked.
   fm1_install.py FM-1.fwsc            (the official V15 file: back to the stock firmware)
   fm1_install.py SMK-37_Pro_016.fwsc (the official SMK-37 Pro V016 file: back to the stock firmware)
   fm1_install.py --info [--port NAME]
+  fm1_install.py PACKAGE.fwsc --stop-at-loader | --cut-at PCT   (the resume test on hardware, below)
+
+LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8 (DevOps test aids, from
+LIVEnPERF's installer; the protocol is unchanged): --stop-at-loader runs step 1 only and leaves the update loader waiting (nothing of the app
+written): power-cycled, --info shows whether the SPL starts the loader again from the flash record. --cut-at PCT
+stops serving step 2 at PCT% (the app partly written, its start blank), as a power or cable cut would: power-cycled,
+--info must show the update loader; then install again without the flag to finish. Have a XIAO programmer at hand.
 
 If the FM-1 is still in update mode (an earlier install was cut off), the
 install finishes the write. Needs mido with python-rtmidi.
@@ -404,13 +411,29 @@ class Updater:
                                            "run the install again: the FM-1 stays in update mode until it is done")
         return ota
 
-    def write(self, ota, image, step):
-        """step 2: the loader reads and writes the whole package, then restarts"""
+    def write(self, ota, image, step, cut=0):
+        """step 2: the loader reads and writes the whole package, then restarts. Yei 0.1.1 (the resume test):
+        cut, a percentage: no more reads served from there, as a cut would (-> "cut")"""
         step("write", 0)
         ota.link.send(UPGRADE)
         time.sleep(DELAY["start"])
-        served, finished, lost = self.serve(ota.link, image, FINISH_WRITE, DELAY["idle_write"],
-                                            lambda k, end: step("write", min(99, end * 100 // len(image))))
+
+        seen = {"end": 0, "pass": 0}
+
+        def progress(k, end):
+            pct = min(99, end * 100 // len(image))
+            step("write", pct)
+            if seen["end"] > len(image) // 2 > end:
+                seen["pass"] += 1                # (the Yei loader reads the whole package once to check it, nothing
+            seen["end"] = end                    # erased, then again to write it: the cut is in the writing pass)
+            if cut and seen["pass"] >= 1 and pct >= cut:
+                raise _Cut(pct)
+        try:
+            served, finished, lost = self.serve(ota.link, image, FINISH_WRITE, DELAY["idle_write"], progress)
+        except _Cut as c:
+            ota.link.close()
+            step("cut", c.pct)
+            return "cut"
         ota.link.close()
         if not finished:
             raise InstallError("lost" if lost else "stopped",
@@ -430,14 +453,26 @@ class Updater:
         step("done", back.id.text)
         return back.id.text
 
-    def install(self, dev, image, product, step=lambda *a: None):
+    def stop_at_loader(self, dev, image, product, step=lambda *a: None):
+        """Yei 0.1.1 (the resume test, from LIVEnPERF): step 1 only, the package's loader started and left waiting;
+        no read of step 2 is served, so nothing of the app is written"""
+        if not same_model(dev.id.text, product):
+            dev.link.close()
+            raise InstallError("model", f"the device is {dev.id.text}, the package is for {product}")
+        ota = dev if dev.id.loader else self.check(dev, image, step)
+        step("stopped", ota.id.text)
+        ota.link.close()
+        return ota.id.text
+
+    def install(self, dev, image, product, step=lambda *a: None, cut=0):
         """running firmware -> loader -> new firmware; dev from find(). A device already in
         update mode only needs the write."""
         if not same_model(dev.id.text, product):
             dev.link.close()
             raise InstallError("model", f"the device is {dev.id.text}, the package is for {product}")
         ota = dev if dev.id.loader else self.check(dev, image, step)
-        self.write(ota, image, step)
+        if self.write(ota, image, step, cut) == "cut":
+            return None
         return self.verify(product, step)
 
 
@@ -466,6 +501,13 @@ def not_found(up):
                         f"\n  MIDI inputs: {', '.join(names) if names else '(none)'}")
 
 
+class _Cut(Exception):
+    """Yei 0.1.1 --cut-at: the reads stop here"""
+    def __init__(self, pct):
+        super().__init__(pct)
+        self.pct = pct
+
+
 class Progress:
     def __init__(self, out):
         self.out, self.line = out, False
@@ -478,6 +520,8 @@ class Progress:
         else:
             self.end()
             msg = {"start": f"starting the update on {a}", "loader": "switching to update mode",
+                   "stopped": f"stopped at the update loader ({a}): nothing of the app written",
+                   "cut": f"cut at {a}%: no more reads served, the app partly written, the loader waiting",
                    "reboot": "restarting", "done": f"done: the FM-1 runs {a}"}[k]
             print(msg, file=self.out, flush=True)
 
@@ -508,6 +552,38 @@ def run(a, backend, out, ask):
         raise not_found(up)
     print(f"device:  {dev.id.text}  ({dev.name})" + ("  in update mode: the write will be finished" if dev.id.loader else ""),
           file=out)
+    if (a.stop_at_loader or a.cut_at) and LOADER_MARK not in image:
+        dev.link.close()
+        raise InstallError("badpkg", "--stop-at-loader / --cut-at need a package with Felucca's update loader")
+    if a.stop_at_loader:
+        if not a.yes and not ask("Start the update loader and stop there (nothing is written to the app)? [y/N] "):
+            dev.link.close()
+            print("cancelled", file=out)
+            return 1
+        prog = Progress(out)
+        try:
+            up.stop_at_loader(dev, image, product, prog)
+        finally:
+            prog.end()
+        print("The device waits in update mode (its screen dark). Power-cycle it and run --info: 'update loader' "
+              "means the update record is read after a power-off. To finish, run this install again without "
+              "--stop-at-loader", file=out)
+        return 0
+    if a.cut_at:
+        if not a.yes and not ask(f"Start an install and stop serving it at {a.cut_at}% (the app left partly "
+                                 "written, to test a power-off in the middle; a XIAO programmer at hand)? [y/N] "):
+            dev.link.close()
+            print("cancelled", file=out)
+            return 1
+        prog = Progress(out)
+        try:
+            up.install(dev, image, product, prog, cut=a.cut_at)
+        finally:
+            prog.end()
+        print("The loader waits with the app partly written. Switch the keyboard off, wait 5 s, switch it on and run "
+              "--info after 20 s: 'update loader' means a cut install resumes without the XIAO. Then run this "
+              "install again without --cut-at to finish", file=out)
+        return 0
     if not a.yes and not ask("Install? Do not unplug the FM-1 while writing. [y/N] "):
         dev.link.close()
         print("cancelled", file=out)
@@ -534,7 +610,15 @@ def main(argv=None, backend=None, out=sys.stdout, ask=ask_tty):
     ap.add_argument("--port", metavar="NAME", help="MIDI port to use (part of its name)")
     ap.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     ap.add_argument("--force", action="store_true", help="install a package without the Felucca loader marker")
+    ap.add_argument("--stop-at-loader", action="store_true",
+                    help="Yei 0.1.1 test: start the update loader and stop there (nothing of the app written), "
+                         "to see after a power cycle whether the update record brings it back")
+    ap.add_argument("--cut-at", type=int, metavar="PCT", choices=range(1, 96),
+                    help="Yei 0.1.1 test: install, but stop serving the loader at PCT%% (1-95), as a cut would, "
+                         "to test that a power-off in the middle resumes")
     a = ap.parse_args(argv)
+    if a.stop_at_loader and a.cut_at:
+        ap.error("--stop-at-loader and --cut-at: one at a time")
     if bool(a.info) == bool(a.package):
         ap.error("give a PACKAGE.fwsc or --info")
     try:

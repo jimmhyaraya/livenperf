@@ -278,6 +278,11 @@ $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recove
     -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_arp_san" tests/yei_arp_test.c -lm
 run "the same under ASan + UBSan (no -fwrapv: signed overflow is caught), J-106 at LEVEL 127, a longer fuzz" env FUZZ=8000 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_arp_san"
 
+# LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8: the SMK loader copies an older app's
+# record (0xBFF00) to 0xBEF00 before it blanks the app start (the cut tests themselves are in ldr_test, below)
+$CC -DBOARD_SMK37=1 -o "$OUT/ldr_mirror_test" tests/ldr_mirror_test.c
+run "update loader, SMK: an older app's record also at 0xBEF00, only into an empty sector" "$OUT/ldr_mirror_test"
+
 [ -f build/felucca.fwsc ] || { echo "run ./build.sh first"; exit 1; }
 
 $CC -DOWN_PKG=1 -o "$OUT/ota_test" tests/ota_test.c

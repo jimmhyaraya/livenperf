@@ -36,6 +36,14 @@
 #define SMK_MODEL "SMK-37 Pro"                   /* (fm1_cc.h) */
 #endif
 #define OTA_PARM_ID "ota-" SMK_MODEL "_016"       /* the stock app's parm identity (Pro 18 B, Elite 20 B) */
+/* LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8:
+ * the record also where the stock 016 app puts its own (fm1-dev wiki, m-bootloader SPEC 11.7), when the staged
+ * loader ends below that sector: the SMK's SPL was seen not to run the loader from 0xBFF00 alone. 0xBEF00 is
+ * inside FL_OTA (0xBB000..0xBFFFF, erased by the staging and by ota_unstage), outside the Yei store
+ * (0xB1000..0xBAFFF); the staged loader (ota.bin, ~7 KB in 0.1) must end below 0xBE000 (tools/build.py stops if not) */
+#define OTA_RES2 0x000BEF00u
+_Static_assert(OTA_RES2 > OTA_AREA && OTA_RES2 < OTA_RES && (OTA_RES2 & 0xFFFu) == 0xF00u,
+               "SMK: OTA_RES2 inside the staging area, a 4K boundary - 256");
 _Static_assert(OTA_AREA + OTA_AREA_LEN <= 0xC0000u && OTA_AREA >= 0x9D000u, "SMK: OTA area outside the VM");
 #else
 #define OTA_AREA 0x000E0000u                     /* staged loader, 5 x 4 KiB */
@@ -277,6 +285,10 @@ static int ota_ufw(uint8_t *hdr, uint32_t *fl_off, uint32_t *fl_len, uint32_t *o
 
 /* ota_stage's failures from step 4's first erase on (-8 .. -13; the steps before: -1 .. -7 and -15, nothing written) */
 #define OTA_STAGED_RC(rc) ((rc) <= -8 && (rc) >= -13)
+#ifdef OTA_RES2
+/* LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8 */
+static uint32_t ota_staged;                      /* the staged loader's length (OTA_RES2) */
+#endif
 static int ota_stage(void)                       /* steps 1..6; 0 = host said success */
 {
     static uint8_t hdr[0x400] __attribute__((section(".pool"))), b[512] __attribute__((section(".pool"))), mine[512] __attribute__((section(".pool")));
@@ -344,6 +356,9 @@ static int ota_stage(void)                       /* steps 1..6; 0 = host said su
     }
     if (ota_stage_head(len))
         return -12;
+#ifdef OTA_RES2
+    ota_staged = len;                            /* (Yei 0.1.1, OTA_RES2) */
+#endif
     /* 6. the host confirms: nothing is committed without it */
     ota_show(4, 0);
     for (i = 0; i < 4u; i++)
@@ -399,6 +414,18 @@ static int ota_session(void)
         ota_show(9, -14);
         return -14;
     }
+#ifdef OTA_RES2
+    /* LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8:
+     * the second copy, only when the staged loader ends below its sector (else the loader would be overwritten);
+     * written and read back like the first, else nothing is committed */
+    if (!FELUCCA_OTA_RAMONLY && OTA_AREA + 32u + ota_staged <= (OTA_RES2 & ~0xFFFu) &&
+        (ota_prog(OTA_RES2, parm, sizeof parm) || ota_fread(OTA_RES2, back, sizeof back) ||
+         !ota_memeq(back, parm, sizeof parm))) {
+        ota_unstage();
+        ota_show(9, -14);
+        return -14;
+    }
+#endif
     ota_show(5, 0);
     ota_commit(parm);
     return 0;

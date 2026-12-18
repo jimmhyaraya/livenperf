@@ -246,6 +246,18 @@ int main(int argc, char **argv)
                      (p[0] | p[1] << 8) == ota_crc16(p + 2, 78, 0) && (p[2] | p[3] << 8) == 0x5A0D &&
                      (p[6] | p[7] << 8) == 0x5441 && ota_rd32(p + 72) == T_AREA);
         bad += check("nothing written outside the staging area", bad_erase == 0);
+#ifdef OTA_RES2
+        /* LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8:
+         * the record also at 0xBEF00 (the stock 016 app's place), the staged loader ending below its sector;
+         * outside the Yei store 0xB1000..0xBAFFF */
+        _Static_assert(OTA_RES2 == 0xBEF00u && OTA_RES2 >= T_AREA && OTA_RES2 + 112u <= T_AREA_HI,
+                       "OTA_RES2 in the staging area");
+        _Static_assert(OTA_RES2 >= 0xBB000u, "OTA_RES2 above the Yei store (0xB1000..0xBAFFF)");
+        printf("  staged loader %u B: ends at %#x (0xBEF00's sector: 0xBE000)\n", ota_staged,
+               T_AREA + 32u + ota_staged);
+        bad += check("the staged loader ends below 0xBE000 (room for 0xBEF00)", T_AREA + 32u + ota_staged <= 0xBE000u);
+        bad += check("record at 0xBEF00 too == RAM record", !memcmp(nor + OTA_RES2, p, 112));
+#endif
     }
     /* boot cleanup erases it */
     bad += check("boot cleanup erases the area", ota_boot_cleanup() == 1 && area_erased());
