@@ -1436,7 +1436,7 @@ static void c_qf56(void)
     choose_first();
     to_stage();
 #if QA_V21_CONTRACT
-#define QA_SOUNDS "PLACES"                                 /* (2.1: SOUNDS is PLACES, the bank's first page) */
+#define QA_SOUNDS "BANK PRESETS"                           /* (2.1: SOUNDS is PLACES, the bank's first page; 2.2: BANK PRESETS) */
     to_bank();
 #else
 #define QA_SOUNDS "SOUNDS"

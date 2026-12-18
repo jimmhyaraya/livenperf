@@ -1138,14 +1138,14 @@ int main(void)
     }
     {   /* STATE sub 3 SCREEN (0.6, the app's help): the manual's names of the screens */
         static const struct { const char *title; uint32_t fam; uint32_t dp; const char *want; } SC[] = {
-            {"PARTS", FAM_SAVE, 0, "PARTS"}, {"PLACES", FAM_SAVE, 0, "PLACES"},   /* (2.1: SOUNDS is PLACES) */ {"EDIT 1", FAM_EDIT, 0, "EDIT 1"},
+            {"PARTS", FAM_SAVE, 0, "PARTS"}, {"BANK PRESETS", FAM_SAVE, 0, "BANK PRESETS"},   /* (2.1: SOUNDS is PLACES; 2.2: BANK PRESETS) */ {"EDIT 1", FAM_EDIT, 0, "EDIT 1"},
             {"FILTER", FAM_EDIT, 0, "FILTER (EDIT)"}, {"FILTER", FAM_FX, 0, "FILTER (FX)"},
             {"GLOBAL", FAM_GLO, 0, "CLICK + SYNC"}, {"REMOTE", FAM_GLO, 0, "REMOTE MAP"}, {"SETUP", FAM_GLO, 0, "DEVICE SETUP"},
             {"TRACKS", FAM_TRK, 0, "MIX"}, {"DRUMS", FAM_TRK, 1, "KIT"}, {"DRUMS", FAM_TRK, 2, "DRUM"},
             {"DRUMS", FAM_TRK, 0, "GRID"}, {"GROOVES", FAM_SAVE, 0, "GROOVE"},   /* (2.0.1, AP-4: the 2.0 names) */
             {"PART LINK", FAM_SAVE, 0, "LAYER"}, {"PART DRUMS", FAM_SAVE, 0, "DRUMS"},   /* (2.1: its title, DRUMS 4/6) */
             {"BANK", FAM_SAVE, 0, "BANK"}, {"NAME", FAM_SAVE, 0, "NAME"}, {"BANKS", FAM_SAVE, 0, "BANKS"},
-            {"BANK LIST", FAM_SAVE, 0, "BANK LIST"}, {"PRESETS", FAM_SAVE, 0, "PRESETS"}};
+            {"BANK ORDER", FAM_SAVE, 0, "BANK ORDER"}, {"ALL PRESETS", FAM_SAVE, 0, "ALL PRESETS"}};   /* (2.2: was PRESETS) */
         uint8_t a1[1] = {3}, pg0 = ui.page, hm = ui.home, st = lnp_stage, sh = lnp_show, sl = lnp_show_list, dp = drum_page;
         uint32_t i, j;
         char why[48];
@@ -1168,7 +1168,8 @@ int main(void)
         CHECK(!strcmp((const char *)rx_last + 7, "SHOW STAGE"), "SCREEN: SHOW STAGE");
         lnp_show_list = 1;
         ed(99, a1, 1);
-        CHECK(!strcmp((const char *)rx_last + 7, "SHOW BANK LIST"), "SCREEN: SHOW BANK LIST (2.1, was SHOW SETLIST)");
+        CHECK(!strcmp((const char *)rx_last + 7, "SHOW BANK ORDER"), "SCREEN: SHOW BANK ORDER (2.2; 2.1 SHOW BANK LIST, "
+              "SHOW SETLIST before)");
         ui.menu = 1;
         ed(99, a1, 1);
         CHECK(!strcmp((const char *)rx_last + 7, "MENU"), "SCREEN: MENU");

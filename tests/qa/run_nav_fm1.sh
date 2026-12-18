@@ -32,7 +32,7 @@ echo "nav_fm1: 2.0 contract $( [ "$CONTRACT" = 1 ] && echo 'present: SELECT on S
 # 2.1's (the presets first: HOME and the PRESETS knob, lnp_lists_pg in firmware/src); CONTRACT21=0|1 forces it
 if [ -z "$CONTRACT21" ]; then
     CONTRACT21=0
-    grep -q 'lnp_lists_pg' firmware/src/*.h 2>/dev/null && CONTRACT21=1
+    grep -Eq 'lnp_lists_pg|lnp_lists_wheel' firmware/src/*.h 2>/dev/null && CONTRACT21=1
 fi
 echo "nav_fm1: 2.1 contract $( [ "$CONTRACT21" = 1 ] && echo 'present: HOME back where a page was opened, PRESETS walks no levels' || echo absent)"
 # shellcheck disable=SC2086

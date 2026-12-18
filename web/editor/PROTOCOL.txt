@@ -90,3 +90,17 @@ the whole reply, its command byte first. The host joins them into F0 7D 46 4C <b
 reply (proto.js Link.join). 0x7E is no command of this protocol. A piece out of order drops what was gathered:
 the request times out and is retried, as with a lost reply. Requests stay one frame each (the editor reads
 in 192-byte pieces from a board 2 unit, so its requests and most replies fit anyway).
+
+10. STATE's SCREEN (cmd 99 sub 3, the Companion app's help; web/app/STATE.txt, firmware/src/lnp_state.c)
+------------------------------------------------------------------------------------------------------
+Reply: sub 3, rc 0, then the name of the screen shown, 0-terminated (20 letters at most): the title as the unit
+shows it, as the manual's "Every screen" annex names it (STAGE, SHOW STAGE, SHOW BANK LIST, MENU, a page's title;
+FILTER (EDIT) / FILTER (FX); GLO's pages by their GLO names). The names follow the unit's words, so they change with
+a version that renames a screen: match them by text, never by position, and keep the old ones for older units.
+  2.1  PRESETS, BANKS, BANK LIST (level 1, the lists); PLACES, BANK, NAME, DRUMS, LAYER, MIX (level 2, the bank's)
+  2.2  (Jim, 2.1 on the unit) PRESETS is ALL PRESETS (every preset of the unit, GR_BROWSE), PLACES is BANK
+       PRESETS (the bank's 16 places, GR_LSND), BANK LIST is BANK ORDER and SHOW BANK LIST is SHOW BANK ORDER. The
+       tree changed too: level 1 (STATE byte 18) is BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER; level 2 is BANK,
+       NAME, DRUMS, LAYER, MIX (BANK PRESETS is no longer a level 2 screen). INFO's rel tells them apart (21 / 22,
+       122 a 2.2 development build). The same names are in the TEST state (tools/hil, cmd 98) and the VIBE's
+       lnp_view screen.

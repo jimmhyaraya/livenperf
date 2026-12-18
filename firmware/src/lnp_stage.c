@@ -601,7 +601,7 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
     } else {
         const char *hn = LNP_TIP_KNOBS;                  /* (QA QW-V20-E12: the knobs as printed; SELECT's role is
                                                           * printed PRESETS; 2.1, UX: PRESET and BANK, lnp_tips.h) */
-        const char *hh = lnp_show ? "HOME: BANK LIST" :  /* (2.0.1, QA BF-F-02: Show's line fixed, Show's screen still
+        const char *hh = lnp_show ? LNP_HINT_ORDER :     /* (2.0.1, QA BF-F-02: Show's line fixed, Show's screen still
                                                           * with nothing touched, QA fuzz. 2.1, the coordinator on QA
                                                           * N21-04: HOME's list of the banks, was EDIT<BANK>GLO; the
                                                           * SMK's HOME by its printed name, PATCH, lnp_bw) */
@@ -1159,8 +1159,6 @@ UI_SMALL static void lnp_open_idx(uint32_t i)
     ui.page = (uint8_t)i;
     ui.fam_last[PAGES[i].fam] = (uint8_t)i;
     ui.home = 0;
-    if (lnp_level(&PAGES[i]) == 1u)
-        lnp_lists_pg = (uint8_t)i;                       /* (2.1: SAVE on STAGE opens it again) */
     page_entered();
 }
 UI_SMALL static void lnp_open_graph(uint32_t g)
@@ -1188,23 +1186,25 @@ UI_SMALL static void lnp_pick_open(uint32_t k)
     lnp_addk = (uint8_t)k;
     ui.force = 1;
 }
-/* (2.1, Jim 2026-12-18: the presets first) the lists' level (PRESETS, BANKS, BANK LIST) from STAGE or from below: on the
- * page last shown there (RAM; at first PRESETS), BANKS and BANK LIST on the bank loaded. PRESETS from STAGE: on the sound
- * the keys play, every type and engine (as EDIT held did, 1.0) */
+/* (2.2, Jim on the Elite) the lists' level (BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER) from STAGE: always on BANK
+ * PRESETS, its cursor on the preset playing (lnp_place; no page remembered, 2.1's lnp_lists_pg gone); BANKS and BANK
+ * ORDER on the bank loaded; ALL PRESETS, reached by the banks' wheel, on the sound the keys play, every type and engine
+ * (as EDIT held did, 1.0) */
 UI_SMALL static void lnp_open_lists(void)
 {
-    uint32_t g = lnp_lists_pg < NPAGES && lnp_level(&PAGES[lnp_lists_pg]) == 1u ? PAGES[lnp_lists_pg].graph : GR_BROWSE;
     int32_t i = lnp_at(lnp_cur, lnp_spos);
     if (i >= 0)
         lnp_pos = (uint8_t)i;                            /* (the cursor on the bank loaded, its place if twice) */
     if (lnp_cur != LNP_NONE)
         lnp_slot = lnp_cur;
-    if (g == GR_BROWSE && lnp_stage) {
+    if (lnp_stage) {
         lnp_ldest = 0xFFFFu;
         lnp_lconf = 0;
         lnp_lib_pos = 0, lnp_lib_eng = 0, lnp_btype = 0;
     }
-    lnp_open_graph(g);
+    if (lnp_place < LNP_SNDS)
+        lnp_snd_sel = lnp_place;                         /* (the preset playing) */
+    lnp_open_graph(GR_LSND);
 }
 UI_SMALL static void lnp_level_down(uint32_t g)
 {
@@ -1283,9 +1283,9 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         ui.force = 1;
         if (g == GR_LSET)                                /* (2.1, Jim 2026-12-18) BANK LIST: SAVE is LOAD, the list stays */
             return;
-        if (lnp_place < LNP_SNDS)                        /* BANKS: SAVE opens the bank's pages, PLACES first, on the */
-            lnp_snd_sel = lnp_place;                     /* chosen preset (the parts shown: SONG, as before) */
-        lnp_open_graph(lnp_parts_on ? GR_LSONG : GR_LSND);
+        if (lnp_place < LNP_SNDS)                        /* BANKS: SAVE opens the bank's pages (2.2, Jim: BANK first; */
+            lnp_snd_sel = lnp_place;                     /* BANK PRESETS is the lists'; the parts shown: SONG) */
+        lnp_open_graph(GR_LSONG);
     } else if (g == GR_LNAME && lnp_newnm) {            /* (1.2.3, Jim 2026-12-12: making a song is not opening it) the new
                                                          * song named: saved, the setlist again, on it */
         lnp_newnm = 0;
@@ -1348,8 +1348,9 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         lnp_open_graph(GR_LSONG);
     }
 }
-/* SAVE tapped: into what is on the screen (a level down). STAGE: the lists (2.1: PRESETS, or the one last shown);
- * TRACKS (MIX, the bank's level): PLACES; a bank's page: a level down; a preset's page (no level below): how to save */
+/* SAVE tapped: into what is on the screen (a level down). STAGE: the lists (2.2: always BANK PRESETS); BANK PRESETS:
+ * the marked preset's EDIT pages; TRACKS (MIX, the bank's level): BANK PRESETS; a bank's page: a level down (BANK,
+ * NAME, LAYER: BANK PRESETS, as 2.1's PLACES); a preset's page (no level below): how to save */
 UI_SMALL static int lnp_save_tap(void)
 {
     if (lnp_stage && lnp_cur == LNP_NONE) {            /* no song (an empty unit): the picker on NEW SONG (1.2.1; before,
@@ -1357,9 +1358,9 @@ UI_SMALL static int lnp_save_tap(void)
         lnp_open_graph(GR_LSET);
         lnp_pick_open(0xFFu);
     } else if (lnp_stage) {
-        lnp_open_lists();                                /* (2.1, Jim 2026-12-18: "SAVE: ALL PRESETS") */
+        lnp_open_lists();                                /* (2.2, Jim: "SAVE: BANK PRESETS", always) */
     } else if (ui.home || cur_page()->scope == SC_TRK) {
-        lnp_level_down(GR_LSONG);                        /* (2.1: PLACES) */
+        lnp_level_down(GR_LSONG);                        /* (2.1: PLACES; 2.2: BANK PRESETS) */
     } else if (lnp_act_do()) {                          /* a page with actions: KNOB 4's (ENTER: a level down) */
     } else if (cur_page()->fam == FAM_SAVE) {
         lnp_level_down(cur_page()->graph);
@@ -1368,11 +1369,11 @@ UI_SMALL static int lnp_save_tap(void)
     }
     return 1;
 }
-/* HOME tapped: a level up the tree (Jim, 2026-12-04; 2.1, Jim 2026-12-18, the presets first):
- *   STAGE > the lists (PRESETS, BANKS, BANK LIST) > the bank's pages (PLACES, BANK, NAME, DRUMS, LAYER, MIX)
- *   [> PARTS, the parts shown]; GLO (the unit's settings) > STAGE. STAGE is the top. A preset's pages (EDIT, ENV, LFO, FX,
- *   SEL, ARP) and the drums' (GROOVE, GRID, KIT, DRUM): back where their button opened them (lnp_ret, lnp_from_stg),
- *   else PLACES (the drums: the bank's DRUMS) */
+/* HOME tapped: a level up the tree (Jim, 2026-12-04; 2.1, Jim 2026-12-18, the presets first; 2.2, Jim on the Elite):
+ *   STAGE > the lists (BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER) > the bank's pages (BANK, NAME, DRUMS, LAYER,
+ *   MIX), whose HOME is BANKS (SAVE there opened them) [> PARTS, the parts shown]; GLO (the unit's settings) > STAGE.
+ *   STAGE is the top. A preset's pages (EDIT, ENV, LFO, FX, SEL, ARP) and the drums' (GROOVE, GRID, KIT, DRUM): back
+ *   where their button opened them (lnp_ret, lnp_from_stg), else BANK PRESETS (the drums: the bank's DRUMS) */
 UI_SMALL static void lnp_home_tap(void)
 {
     uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit, fb = lnp_fx_back,
@@ -1447,7 +1448,7 @@ UI_SMALL static void lnp_home_tap(void)
     } else if (lv == 1u || cur_fam() == FAM_GLO) {      /* the lists' level, GLO: the top (2.1: PRESETS too, nothing */
         lnp_stage = 1;                                   /* changed: lnp_bun_back above) */
     } else if (lv == 2u || ui.home || cur_page()->scope == SC_TRK) {   /* the bank's level (MIX: TRACKS too) */
-        lnp_open_lists();                                /* (2.1: the lists' page last shown) */
+        lnp_open_graph(GR_LLIB);                         /* (2.2, Jim: BANKS, where SAVE opened them, on the bank) */
     } else if (lv == 4u) {                              /* (SLOOP's interface) SOUNDS: the parts (hidden, 0.7: the song) */
         lnp_scn_sel = lnp_scene;
         lnp_open_graph(lnp_parts_on ? GR_LSCN : GR_LSONG);
@@ -1468,8 +1469,8 @@ UI_SMALL static void lnp_home_tap(void)
  *   the lists    PRESETS, BANKS, BANK LIST: the pages (the wheels swapped there, lnp_lists_wheel below)
  *   elsewhere    nothing (2.0.1: a knob turned by mistake changes nothing under the page)
  * GLO, a layer held: nothing. Show: lnp_show_input (unchanged) */
-/* (2.1, the coordinator 2026-12-18, final) THE LISTS' WHEELS, the one place they are decided. On the three lists
- * (PRESETS 1/3, BANKS 2/3, BANK LIST 3/3; not on STAGE, HOME or the menu):
+/* (2.1, the coordinator 2026-12-18, final) THE LISTS' WHEELS, the one place they are decided. On the lists (2.2: four,
+ * BANK PRESETS 1/4, BANKS 2/4, ALL PRESETS 3/4, BANK ORDER 4/4; not on STAGE, HOME or the menu):
  *   the presets' wheel (role EN_SELECT: the FM-1's printed PRESETS, the SMK-37's K3)  the ROWS, KNOB 1's steps
  *                (PRESETS: each row heard, as KNOB 1; PUT IN BANK's places, ADD's picker too)
  *   the banks' wheel (role EN_PRESET: the FM-1's printed SELECT, the SMK-37's K2), and the SMK's < >   the PAGES
@@ -1480,7 +1481,7 @@ UI_SMALL static void lnp_home_tap(void)
 #ifndef LNP_LISTS_SWAP
 #define LNP_LISTS_SWAP 1
 #endif
-UI_SMALL static int lnp_on_lists(void)                  /* 1: one of the three lists is shown (rehearsal) */
+UI_SMALL static int lnp_on_lists(void)                  /* 1: one of the lists is shown (rehearsal) */
 {
     const page_t *pg = cur_page();
     return !LNP_SEQ_UI && !lnp_stage && !lnp_show && !ui.home && !ui.menu && pg->fam == FAM_SAVE && lnp_level(pg) == 1u;
@@ -1725,12 +1726,12 @@ UI_SMALL static void lnp_on_leds(uint8_t *nl, uint8_t *dl, uint8_t *bl)
 UI_SMALL static void lnp_show_list_draw(void)
 {
     int32_t at = lnp_at(lnp_cur, lnp_spos), first, row, half, cq = lnp_at(lnp_cue, lnp_qpos);
-    char tag[16], nm[13];
+    char tag[20], nm[13];                                /* (2.2: "BANK ORDER 32/32", 16 letters) */
     first = clamp(at - 2, 0, lnp_set.n > 10u ? (int32_t)lnp_set.n - 10 : 0);
     for (half = 0; half < 2; half++) {                    /* (two 120-row canvases; the last one ends with the footer) */
         cv_begin(240, 120, C_BLACK);
         if (!half)                                       /* (the pick, as on STAGE) */
-            cv_text(cv_text(2 + lnp_pick_draw(0), 2, &FONT_S, "SHOW", RGB(255, 60, 60)) + 7, 2, &FONT_S, "BANK LIST", C_GRAY);
+            cv_text(cv_text(2 + lnp_pick_draw(0), 2, &FONT_S, "SHOW", RGB(255, 60, 60)) + 7, 2, &FONT_S, "BANK ORDER", C_GRAY);
         for (row = 0; row < 10 && first + row < (int32_t)lnp_set.n; row++) {   /* (10 rows: the footer below) */
             uint32_t i = (uint32_t)(first + row);
             int32_t y = 22 + row * 17 - half * 120;
@@ -1751,7 +1752,7 @@ UI_SMALL static void lnp_show_list_draw(void)
         if (!lnp_set.n && !half)                         /* (2.1, QA F21-02 / M21-13: said, as the wheels say it) */
             cv_text(120 - (int32_t)text_w(&FONT_S, "THE LIST IS EMPTY") / 2, 22 + 17, &FONT_S, "THE LIST IS EMPTY", C_DIM);
         if (half) {                                     /* the footer, as every page's (Jim F2): the setlist, k/n */
-            str_cpy(tag, "BANK LIST ", sizeof tag);
+            str_cpy(tag, "BANK ORDER ", sizeof tag);      /* (2.2, Jim: was BANK LIST) */
             fmt_int(tag + str_len(tag), at >= 0 ? at + 1 : 0);
             str_cpy(tag + str_len(tag), "/", 2);
             fmt_int(tag + str_len(tag), (int32_t)lnp_set.n);

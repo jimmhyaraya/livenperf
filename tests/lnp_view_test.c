@@ -266,8 +266,8 @@ static void show_hint(void)
     lnp_cue = LNP_NONE, ui.msg_t = 0;
     lnp_stage = 1, lnp_show = 1, ui.home = 0, ui.menu = 0, ui.force = 1;
     ui_frame(), ui_frame(), ui_frame();
-    CHECK(hint_is(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", 104) && !hint_is("PRESETS: PRESET", 104),
-          "Show's hint: HOME: BANK LIST (BF-F-02; 2.1, QA N21-04: was EDIT<BANK>GLO)");
+    CHECK(hint_is(BOARD_SMK37 ? "PATCH: ORDER" : "HOME: BANK ORDER", 104) && !hint_is("PRESETS: PRESET", 104),
+          "Show's hint: HOME: BANK ORDER (BF-F-02; 2.1, QA N21-04: was EDIT<BANK>GLO; 2.2: was HOME: BANK LIST)");
     lnp_show = 0, lnp_stage = 0, ui.force = 1;
     ui_frame();
 }

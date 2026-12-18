@@ -565,6 +565,13 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   never negative. CHIP (eng_chip.c) picks LOFI or TRIO by its sid every block, so a voice started by trio_note_on
   (its s[5] the cutoff drift, < 0 possible) can be rendered by lofi_render; a positive counter as before.
   tests/lnp_nav21_test.c (the LOFI section).
+- (LIVEnPERF 2.2, Jim on 2.1's unit: the two lists told apart) params.c PAGES (marked): PRESETS (GR_BROWSE) is ALL
+  PRESETS, PLACES (GR_LSND) is BANK PRESETS, BANK LIST (GR_LSET) is BANK ORDER (the footer, STATE's SCREEN, the TEST
+  state); the lists' four rows in their new order, BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER (lnp_ui.c lnp_level:
+  GR_LSND on level 1; the order is these rows'). ui_draw.c draw_foot
+  (marked): after LNP_VIEW_FOOT, no sound's name when lnp_ft_bare (lnp_ui.c lnp_foot_title: those two pages' titles
+  whole, "BANK PRESETS 1/6" and a 10-letter name do not fit 240 px together). web/EDITOR_PROTOCOL.md: a note on the
+  names (web/editor/PROTOCOL.txt, 10). tests/lnp_nav21_test.c, lnp_bk_test.c "SCREEN".
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

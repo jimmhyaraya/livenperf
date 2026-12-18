@@ -925,6 +925,8 @@ UI_SMALL static void draw_foot(void)
     if (!LNP_SEQ_UI && lnp_spk && !lnp_stage)          /* LIVEnPERF 1.2.1: SETLIST's picker, not the songs' list (2.1: LIST) */
         str_cpy(ti, "ADD TO LIST", sizeof ti);
     LNP_VIEW_FOOT(ti, pn, ename);                       /* LIVEnPERF 2.0-A: the title, k / n, the sound (lnp_view.h) */
+    if (!LNP_SEQ_UI && lnp_ft_bare)
+        pn[0] = 0;                                     /* LIVEnPERF 2.2: ALL PRESETS, BANK PRESETS whole, no name (lnp_ui.c) */
     str_cpy(s, ename, sizeof s);
     s[str_len(s) + 1u] = 0;
     s[str_len(s)] = (char)('1' + song.sel);
