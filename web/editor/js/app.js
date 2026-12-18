@@ -41,7 +41,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.31.2";
+export const EDITOR_VERSION = "0.31.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -156,7 +156,9 @@ let sayTimer = 0;
 function say(text, kind = "", again) {
   const m = $("msg"); said = again || null; m.textContent = text; m.className = "banner toast " + kind; m.hidden = !text;
   m.setAttribute("role", kind === "err" || kind === "warn" ? "alert" : "status");
-  clearTimeout(sayTimer); m.onclick = () => { m.hidden = true; }; m.onmouseenter = () => clearTimeout(sayTimer);
+  clearTimeout(sayTimer); m.onclick = () => { m.hidden = true; }; m.tabIndex = 0; m.onkeydown = (e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); m.hidden = true; } };
+  m.onmouseenter = () => clearTimeout(sayTimer);
+  m.onmouseleave = () => { if (text && (kind === "ok" || kind === "") && !m.hidden) { clearTimeout(sayTimer); sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 3000); } };   // (QW-312-N2)
   if (text && (kind === "ok" || kind === "")) sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 7000);
 }
 const sayK = (k, vars, kind = "") => say(T(k, vars), kind, () => sayK(k, vars, kind));
