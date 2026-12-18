@@ -6,7 +6,7 @@
 // where the POLY MOD goes, how far and when it moves its target over the note, and what the ladder lets through.
 // The common ENV (amplitude and the POLY MOD's source) and LFO (PWM by SHP, the filter) stay: both matter here.
 import { P, FS, clamp, lerp, frac, saw, tri, pulse, cutoffHz, responsePicture, fmtHz, NOTE16_C4, noteHz, ladder,
-  F_HI, RESP_N, freqX, dbY, waveLines, timeMs, esyncMs } from "./gr-core.js?v=6f6f34b5";
+  F_HI, RESP_N, freqX, dbY, waveLines, timeMs, esyncMs } from "./gr-core.js?v=0d2b63b9";
 
 // ---- the firmware's units ----------------------------------------------------------------------------------------------
 const q15 = (v) => (clamp(v, 0, 127) * 258) / 32768;                 // a value as Q15 (v * 258)
