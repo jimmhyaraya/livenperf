@@ -1355,6 +1355,47 @@ static void splash_band(uint32_t y, uint32_t h, int32_t ly, const char *const *l
     cv_text_on(SPL_PAD, ly + SPL_PITCH, &AF_M, l[1], c2, T_RAISE);   /* (Yei: YEI EDITION in the theme's colour) */
     cv_blit(SPL_X0, y);
 }
+#if YEI
+/* LIVEnPERF Yei Edition (Jim 2026-12-18): LIVEnPERF's boot picture (lnp_splash.h, tools/gen_lnp_splash.py: the stage
+ * and the wordmark, 240 x 187), the edition's name under it in the theme's colour and the version; no lineage line (the
+ * credits are in MENU > ABOUT and on the web page). The picture goes through the canvas in strips */
+#include "lnp_splash.h"
+static const uint8_t *yei_spl_rows(const uint8_t *p, uint32_t rows)
+{
+    uint32_t i = 0, end, x, n, b;
+    uint16_t c;
+    for (end = rows * LNP_SPL_W; i < end;) {
+        for (x = 0; x < LNP_SPL_W; x += n) {
+            b = *p++;
+            n = b & 3u;
+            if (!n)
+                n = *p++;
+            if (n > LNP_SPL_W - x)
+                n = LNP_SPL_W - x;
+            c = swap16(LNP_SPL_PAL[(b >> 2) % (sizeof LNP_SPL_PAL / sizeof LNP_SPL_PAL[0])]);
+            for (b = 0; b < n; b++)
+                cv_px[i++] = c;
+        }
+    }
+    return p;
+}
+static void draw_splash(void)
+{
+    const uint8_t *p = LNP_SPL;
+    uint32_t y, n;
+    for (y = 0; y < LNP_SPL_H; y += n) {
+        n = LNP_SPL_H - y < CV_MAX / LNP_SPL_W ? LNP_SPL_H - y : CV_MAX / LNP_SPL_W;
+        cv_begin(LNP_SPL_W, n, 0x0000u);
+        p = yei_spl_rows(p, n);
+        cv_blit(0, y);
+    }
+    cv_begin(240, 240u - LNP_SPL_H, 0x0000u);
+    cv_text_on(120 - text_w(&AF_M, "YEI EDITION") / 2, 6, &AF_M, "YEI EDITION", T_THEME, 0x0000u);
+    cv_text_on(120 - text_w(&AF_S, FELUCCA_VERSION) / 2, 32, &AF_S, FELUCCA_VERSION, RGB(176, 112, 32), 0x0000u);
+    cv_blit(0, LNP_SPL_H);
+    lcd_sync();
+}
+#else
 static void draw_splash(void)
 {
     int32_t h = SPL_PAD - AF_M_CAP_Y + SPL_PITCH + AF_M.h;     /* a band: its two lines, the descenders in */
@@ -1367,6 +1408,7 @@ static void draw_splash(void)
                 "splash maker's baseline SPL_PAD from the bottom", T_TEXT);
     lcd_sync();
 }
+#endif
 
 /* UPDATE MODE countdown (main.c: OCT- + OCT+ held): over everything, the menu and the dialogs too */
 static void draw_uboot(void)
