@@ -124,7 +124,7 @@ static void ycombo_seq(int which, int held)
 const yei_panel_t YEI_PCOMBO = {
     .engi = ENGI_WHEEL,
     .logo = "J-FISA",
-    .model = "COMBO",
+    .model = "FISA",
     .band = 0xC246u,   /* #c04a30 */
     .band2 = 0x2881u,   /* #2a100b: the band at 22 % */
     .seg = 0xE329u,   /* #e0664a: the preset number, the bars' colour */

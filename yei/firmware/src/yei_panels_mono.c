@@ -91,7 +91,7 @@ static void ymono_seq(int which, int held)
 const yei_panel_t YEI_PMONO = {
     .engi = ENGI_LADDER,
     .logo = "J-MINI",
-    .model = "MONO",
+    .model = "MINI",
     .band = 0x3C6Cu,   /* #3e8f62 */
     .band2 = 0x08E2u,   /* #0e1f16: the band at 22 % */
     .seg = 0x6DF1u,   /* #6cbe8c: the preset number, the bars' colour */

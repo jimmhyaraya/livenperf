@@ -115,7 +115,7 @@ static void yfive_seq(int which, int held)
 const yei_panel_t YEI_PFIVE = {
     .engi = ENGI_POLYMOD,
     .logo = "J-PRO",
-    .model = "POLY 5",
+    .model = "PRO",
     .band = 0xB4C5u,   /* #b79a28 */
     .band2 = 0x2901u,   /* #282209: the band at 22 % */
     .seg = 0xE66Bu,   /* #e3cf5c: the preset number, the bars' colour */

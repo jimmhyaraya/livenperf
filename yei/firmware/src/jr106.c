@@ -80,10 +80,10 @@ static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
     {'B', &YEI_P106, ENGI_JUNO, 64, 64, "106", 0xFFC800},
     {'C', &YEI_P106, ENGI_JUNO, 128, 64, "60", 0x3CDC3C},
     {'D', &YEI_P106, ENGI_JUNO, 192, 64, "60", 0x00AAFF},
-    {'M', &YEI_PMONO, YEI_E_MONO, 0, 0, "MONO", 0x00FF64u},
-    {'P', &YEI_PFIVE, YEI_E_FIVE, 0, 0, "POLY 5", 0xFFD900u},
-    {'O', &YEI_PCOMBO, ENGI_WHEEL, 5, 24, "COMBO", 0xFF3000u},    /* WHEEL_PRESETS[5..28] (eng_wheel.c WHEEL_COMBO_P0) */
-    {'E', &YEI_P80, YEI_E_80, 0, 0, "80", 0xCF00FFu},
+    {'M', &YEI_PMONO, YEI_E_MONO, 0, 0, "MINI", 0x00FF64u},
+    {'P', &YEI_PFIVE, YEI_E_FIVE, 0, 0, "PRO", 0xFFD900u},
+    {'O', &YEI_PCOMBO, ENGI_WHEEL, 5, 24, "FISA", 0xFF3000u},    /* WHEEL_PRESETS[5..28] (eng_wheel.c WHEEL_COMBO_P0) */
+    {'E', &YEI_P80, YEI_E_80, 0, 0, "C80", 0xCF00FFu},
     {'U', 0, YEI_NOENG, 0, JR_NUSER, "USER", 0xC8C8C8},
 };
 
