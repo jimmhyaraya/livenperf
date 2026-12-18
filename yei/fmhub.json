@@ -1,14 +1,30 @@
 {
-  "name": "Jr-106",
-  "maker": "FLM Firmware Lab (Fabio Lopes Music)",
-  "device": "SMK-37 Pro",
-  "tagline": "A Roland Juno-106 for the SMK-37 Pro",
-  "description": "A dedicated Juno-style instrument: a Juno-106 voice (DCO, 4-pole VCF, HPF, VCA) and chorus I / II / I+II, the 128 Juno-106 and 112 Juno-60 factory patches, a user group, and the knobs, faders and pads laid out like the Juno's panel. Built on Felucca and its SMK-37 port, with the voice model of Ultramaster KR-106.",
-  "tags": ["synth", "virtual analog", "juno"],
-  "repository": "https://github.com/fabiolopesmusic/Jr-106",
+  "what": "Five synths in one firmware: J-106 (Juno-106/60), J-MONO (Minimoog), J-FIVE (Prophet-5), J-80 (CS-80) and J-COMBO (combo organ). Eight knobs in three pages, lit pads as switches, faders as the envelope, arpeggiator, saves in place. Built on Jr-106 by FLM Firmware Lab. Beta.",
+  "author": "Jimmhy Araya",
+  "kinds": [
+    "synth"
+  ],
+  "devices": [
+    "m-vave-smk-37-pro",
+    "m-vave-smk-37-elite"
+  ],
+  "play": "https://livenperf.jimmhy.band/yei/emu/",
+  "cheat": "https://livenperf.jimmhy.band/yei/",
+  "image": "docs/yei/fmhub.png",
+  "color": "#8B1E3F",
+  "sounds": "no samples: synthesised voices only. Factory patches: the J-106 groups use the Juno-106 (SysEx) and Juno-60 (tape) patch data as shipped in Ultramaster KR-106 and Jr-106 (GPL-3.0); J-MONO, J-FIVE, J-COMBO and J-80 presets are LIVEnPERF's own (GPL-3.0). Roland, Juno, Moog, Minimoog, Sequential, Prophet, Yamaha, CS-80 and Farfisa are trademarks of their owners, named only to describe what inspired each synth; not affiliated with them, nor with M-VAVE.",
+  "built_on": [
+    "Jr-106 (FLM Firmware Lab, Fabio Lopes Music)",
+    "Felucca (Leo Kuroshita, Hügelton Instruments)",
+    "Felucca SMK-37 port (genkigenki)",
+    "Ultramaster KR-106 (Karl LaRocca, David Mansfield)",
+    "LIVEnPERF (LADDER and POLYMOD engines)"
+  ],
   "license": "GPL-3.0-only",
-  "built_on": ["Felucca (Leo Kuroshita, Hügelton Instruments)", "Felucca SMK-37 port (genkigenki)", "Ultramaster KR-106 (Karl LaRocca, David Mansfield)"],
-  "sounds": "Factory patches: the Juno-106 (SysEx) and Juno-60 (tape) patch data as shipped in Ultramaster KR-106 (GPL-3.0). No samples.",
-  "image": "docs/panel.png",
-  "verification": "PASTE-THE-HUB-CODE-HERE"
+  "verify": "PASTE-THE-HUB-CODE-HERE",
+  "smk37": {
+    "what": "Five classic-inspired synths for the SMK-37, played the same way: J-106, J-MONO, J-FIVE, J-80 and J-COMBO, every parameter on screen.",
+    "install": "https://livenperf.jimmhy.band/yei/install/",
+    "guide": "https://livenperf.jimmhy.band/yei/"
+  }
 }
