@@ -361,7 +361,7 @@ static void vs_band(void)                          /* the band: the part, or the
             str_cpy(nm, "NEXT: ", sizeof nm);
             lnp_name(lnp_set.slot[at + 1], nm + 6);
         } else {
-            str_cpy(nm, at >= 0 ? "END OF THE LIST" : "", sizeof nm);   /* (QA VB-27: the state; LAST SONG is the
+            str_cpy(nm, at >= 0 ? "END OF THE SET" : "", sizeof nm);   /* (QA VB-27: the state; LAST SONG is the
                                                     * message of a tap on SONG> there, in the bar) */
         }
     } else if (!lnp_scn_name(lnp_scene, nm)) {
