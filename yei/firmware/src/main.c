@@ -315,6 +315,7 @@ static void fm1_main(void)
     }
     autosave_boot(boot_clean);                /* (1.2) the last session's music, under the splash */
 #if BOARD_SMK37 && FELUCCA_JUNO
+    yei_store_init();                         /* Yei Edition: the user's versions of the presets, the order (yei_store.c) */
     jr_boot();                                /* Jr-106: track 1 JUNO, the others muted, the Jr-106 screen (jr106.c) */
 #endif
     for (ms = 0; ms < 400u; ms += 10u) {      /* the splash; the pot followed (MIDI IN plays under it) */

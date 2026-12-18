@@ -599,8 +599,9 @@ static void up_ui_named(uint32_t op, uint32_t k, const char *name, uint32_t cat)
 static void up_ui(uint32_t op, uint32_t k) { up_ui_named(op, k, 0, 0); }
 #endif
 
-#if FELUCCA_JUNO
-/* Jr-106 (jr106.c): 1 = user slot k holds a JUNO sound (the U group), its name as stored (b holds 13) */
+#if JR106
+/* Jr-106 (jr106.c): 1 = user slot k holds a JUNO sound (the U group), its name as stored (b holds 13). Yei Edition:
+ * the sound of any Yei synth (yei_panel_for: J-106, J-MONO, J-FIVE, J-COMBO) */
 static int jr_user_info(uint32_t k, char *b)
 {
     const up_rec_t *r;
@@ -608,7 +609,7 @@ static int jr_user_info(uint32_t k, char *b)
     if (!up_used(k))
         return 0;
     r = up_rec(k);
-    if (eng_idx(r->engine) != ENGI_JUNO)
+    if (!yei_panel_for((uint8_t)eng_idx(r->engine)))
         return 0;
     for (i = 0; i < 12u && r->name[i]; i++)
         b[i] = r->name[i];

@@ -1639,8 +1639,8 @@ static void ui_input(void)
     rec = btn_hold(&ui.rec_t0, B_REC, now, 0);          /* (a tap; held, the REC layer: ui_layer.c) */
     save = btn_hold(&ui.save_t0, B_SAVE, now, !ui.menu && !ui.confirm);   /* held: UNDO (ui.c undo_swap) */
 #if JR106 && BOARD_SMK37
-    if (save == BT_TAP && jr_write_key())               /* Jr-106: BT is WRITE (the U group, jr106.c) */
-        save = BT_NONE;
+    if (jrown)                                          /* Yei: BT, SEQ REC (and SEQ, SEQ PLAY) are the panel's */
+        rec = save = BT_NONE;                           /* (jr106.c jr_buttons: SAVE, WRITE, BACK TO FACTORY) */
 #endif
     layer_lock_input(pressed);                          /* (#83: a button closes a locked layer) */
     layer_arm(pressed, now);
@@ -1788,6 +1788,10 @@ static void ui_input(void)
                 if (!chain_busy()) { set_engine(TSEL->eng_req); ui_message("SOUND INIT"); }
             } else if (kind == CF_CLEAN_SOUND) {
                 if (!chain_busy()) { clean_engine(); ui_message("CLEAN INIT"); }
+#if JR106
+            } else if (kind == CF_YEI_RESTORE) {        /* Yei: MENU > RESTORE ALL (jr106.c) */
+                jr_restore_all();
+#endif
             } else {
                 track_t *t = &trk[ui.confirm_trk % NTRK];
                 load_begin(t, UNDO_PAT);
@@ -1901,8 +1905,8 @@ static void ui_input(void)
                                                          * waits for the next pass, as the layers' do: K4 is DELAY
                                                          * TYPE there, it must not load a patch) */
 #if JR106
-        if (jr_track())                                 /* Jr-106: on a JUNO track PRESETS steps the Juno's */
-            jr_patch_step(s);                           /* patches only (never to another engine) */
+        if (jr_track())                                 /* Jr-106: on a Yei synth's track PRESETS steps the Yei */
+            jr_patch_step(s);                           /* presets only (their order: yei_order_at) */
         else
 #endif
             presets_turn(s);

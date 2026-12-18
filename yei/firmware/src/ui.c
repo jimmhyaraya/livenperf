@@ -226,7 +226,8 @@ static struct {
 } ui;
 
 enum { CF_NONE, CF_CLEAR_SEQ, CF_CLEAR_TRK, CF_OVR_PROJ, CF_OVR_USER, CF_LOAD_PAT,
-       CF_DEL_ROW, CF_CLEAR_SONG, CF_INIT_SOUND, CF_CLEAR_MOTION, CF_ERASE_USER, CF_ERASE_PROJ, CF_CLEAN_SOUND };
+       CF_DEL_ROW, CF_CLEAR_SONG, CF_INIT_SOUND, CF_CLEAR_MOTION, CF_ERASE_USER, CF_ERASE_PROJ, CF_CLEAN_SOUND,
+       CF_YEI_RESTORE };                       /* (Yei Edition: MENU > RESTORE ALL) */
                                   /* ui.confirm: TOOLS' clears; SAVE over a used slot; a pattern over the user's steps;
                                    * USER ERASE; PROJECT ERASE (1.5.5, #199); CLEAN INIT (1.5.5, #190) */
 
@@ -1333,8 +1334,9 @@ static void fm4_load_preset(track_t *t, uint32_t k)
 #endif
 
 static void set_engine_of(track_t *t, uint32_t ei);
-/* preset pi of the engine the track asked for: the sound only (not the steps, not param_kept) */
-static void apply_preset_to(track_t *t, uint32_t pi)
+/* preset pi of the engine the track asked for: the sound only (not the steps, not param_kept). Yei Edition: over (0 =
+ * none) the values to load in place of the table's preset pi (the user's version of it, yei_store_load) */
+static void apply_preset_rec(track_t *t, uint32_t pi, const preset_t *over)
 {
     const engine_t *e = ENGINES[t->eng_req % NENGINES];
     uint32_t i;
@@ -1359,20 +1361,22 @@ static void apply_preset_to(track_t *t, uint32_t pi)
     }
     pi = preset_orig(e, pi % e->npresets);
     t->preset = (uint8_t)pi;
+    if (!over)
+        over = &e->presets[pi];
     for (i = 0; i < P_E0; i++)                        /* the rest of the sound to its defaults: a preset */
         if (!param_kept(i))                           /* sounds the same after any edit */
             t->p[i] = TP[i].def;
     for (i = 0; i < 8u; i++)
-        t->p[P_E0 + i] = (int16_t)e->presets[pi].e[i];
-    t->p[P_ATK] = e->presets[pi].env[0];
-    t->p[P_DEC] = e->presets[pi].env[1];
-    t->p[P_SUS] = e->presets[pi].env[2];
-    t->p[P_REL] = e->presets[pi].env[3];
-    t->p[P_ED_FLT] = e->presets[pi].fenv;
-    t->p[P_VOICE] = e->presets[pi].mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
+        t->p[P_E0 + i] = (int16_t)over->e[i];
+    t->p[P_ATK] = over->env[0];
+    t->p[P_DEC] = over->env[1];
+    t->p[P_SUS] = over->env[2];
+    t->p[P_REL] = over->env[3];
+    t->p[P_ED_FLT] = over->fenv;
+    t->p[P_VOICE] = over->mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
     {   /* the sends */
         static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
-        const preset_t *pr = &e->presets[pi];
+        const preset_t *pr = over;
         for (i = 0; i < 4u; i++)
             t->p[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
     }
@@ -1383,6 +1387,7 @@ static void apply_preset_to(track_t *t, uint32_t pi)
 #endif
     load_end(t);
 }
+static void apply_preset_to(track_t *t, uint32_t pi) { apply_preset_rec(t, pi, 0); }
 
 /* the engine's defaults and its first preset. With the audio IRQ off: the ISR sees the old engine with
  * its values or the new one with its own (voice.c engine_block), never one with the other's */

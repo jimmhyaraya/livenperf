@@ -19,6 +19,13 @@
 #ifndef JR106_VERSION
 #define JR106_VERSION "v0.7"      /* Jr-106: what the splash and ABOUT show (Felucca stays in the credits) */
 #endif
+/* LIVEnPERF Yei Edition: the panel framework (jr106.c, yei_*.c) is in: the SMK-37 build of Jr-106 (or the host's
+ * screen renderer, tests/yei_render.c: JR_HOST) */
+#if (BOARD_SMK37 || defined(JR_HOST)) && FELUCCA_JUNO
+#define YEI 1
+#else
+#define YEI 0
+#endif
 #ifndef FELUCCA_SLICE
 #define FELUCCA_SLICE (!FELUCCA_JUNO)         /* the SLICE engine (eng_slice.c), engine 13; FELUCCA_SLICE=0 builds without it */
 #endif

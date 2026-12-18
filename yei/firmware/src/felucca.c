@@ -135,4 +135,8 @@
 #include "console.c"
 #endif
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
+#if JR106
+#include "yei_files.h"           /* Yei Edition: every firmware/src/yei_*.c (the panels, the store), listed by
+                                  * tools/build.py (tools/gen_yei_files.py): a file added or deleted is all a merge needs */
+#endif
 #include "main.c"
