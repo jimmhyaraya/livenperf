@@ -535,6 +535,9 @@ int main(void)
                     lnp_pos = (uint8_t)(at + d), lnp_level_down(GR_LSET);
                 frames(3);
                 CHECK(lnp_cur == c0 && lnp_nsv, "QF-04 (%u): 2 s later: asked again", k);
+                if (k == 3)
+                    fm1_ms += 500;                       /* (2.2, Auditor L4 of 2.1: KNOB 4's answer a detent after a
+                                                          * rest, as the bank wheel's; the same turn does not answer) */
                 if (k == 0)
                     lnp_step(d);
                 else if (k == 1)
