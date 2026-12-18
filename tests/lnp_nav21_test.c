@@ -486,6 +486,16 @@ int main(int argc, char **argv)
          bdown(B_HOME); frames(3); bup(B_HOME); frames(2);
          CHECK(lnp_stage && !(ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK")), "PRESETS > HOME: STAGE, the notice gone (%s)",
                ui.msg_t ? ui.msg : ""));
+    FORK(press(B_SAVE); press(B_SAVE);                  /* (2.2, UX: the notice goes with the next control: KNOB 2) */
+         CHECK(lnp_pon_on(), "PRESETS > SAVE: PUT IN BANK's places");
+         bdown(B_HOME); frames(3); bup(B_HOME); frames(2);
+         CHECK(!lnp_pon_on() && g_now() == GR_BROWSE && ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK"),
+               "places > HOME: NOT PUT IN BANK on PRESETS (%s)", ui.msg_t ? ui.msg : "");
+         fm1_ms += 300; frames(2);
+         CHECK(ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK"), "no control: still said (%s)", ui.msg_t ? ui.msg : "");
+         knob_now(EN_K2, 1); frames(2);
+         CHECK(g_now() == GR_BROWSE && !(ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK")), "KNOB 2: the notice gone (%s)",
+               ui.msg_t ? ui.msg : ""));
     FORK(lnp_open_graph(GR_LSND); frames(2);           /* (said in the pass that changes the page: it stays) */
          ui_message("KEEP ME"); go_home(); frames(2);
          CHECK(ui.msg_t && !strcmp(ui.msg, "KEEP ME"), "a notice said with the page change: kept (%s)", ui.msg);

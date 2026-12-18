@@ -1393,6 +1393,8 @@ UI_SMALL static void lnp_home_tap(void)
     if (lnp_pon_on()) {                                  /* (1.4.1) PUT ON: HOME, back */
         lnp_pon_src = 0;
         ui_message("NOT PUT IN BANK");
+        lnp_msg_once = "NOT PUT IN BANK", lnp_msg_once_new = 1;   /* (2.2, UX: gone with the next control,
+                                                         * lnp_msg_poll) */
         return;
     }
     if (lnp_usub_on()) {                                 /* (1.4) USER's SEND TO, NEW: HOME, back to the list */

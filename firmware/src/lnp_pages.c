@@ -2145,12 +2145,25 @@ UI_SMALL static void lnp_arm_poll(void)                  /* (lnp_poll) a questio
 /* (2.1, UX on a6de79f: "ENGINE PHASE" from PRESETS stayed over BANKS' footer, "NOT PUT IN BANK" reached STAGE) a notice
  * belongs to the page it was said on: the page or the level changed since (STAGE, Show, HOME, the menu, a drums' page)
  * with no notice said in the same pass: gone. A question armed keeps its own rules (lnp_arm_poll) */
+/* (2.2, UX) a notice of a step not taken (PUT IN BANK's places left by HOME: lnp_msg_once, its text) goes with the
+ * next control too (a knob, a button, a key; lnp_touched of a later pass), as a question does */
+static const char *lnp_msg_once;
+static uint8_t lnp_msg_once_new;                         /* (said this pass: the touch that said it is not the next) */
 UI_SMALL static void lnp_msg_poll(void)
 {
     static uint32_t where;
     static uint8_t said;
     uint32_t w = lnp_arm_where() | (uint32_t)on_drum_page() << 12 | (uint32_t)drum_page << 13;
     if (w != where && said == lnp_say_n && ui.msg_t && !ui.arm) {
+        ui.msg_t = 0;
+        ui.force = 1;
+    }
+    if (lnp_msg_once && (!ui.msg_t || !str_eq(ui.msg, lnp_msg_once))) {
+        lnp_msg_once = 0;                                /* (gone, or another said over it) */
+    } else if (lnp_msg_once_new) {
+        lnp_msg_once_new = 0;
+    } else if (lnp_msg_once && lnp_touched) {
+        lnp_msg_once = 0;
         ui.msg_t = 0;
         ui.force = 1;
     }
