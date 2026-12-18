@@ -30,7 +30,7 @@ static void t(const char *in, const char *want, uint32_t cap)
 int main(void)
 {
     t("HOLD EDIT FOR SOUNDS", "HOLD BT FOR SOUNDS", 24);
-    t(LNP_TIP_ALLS, "HOLD BT 1 S: ALL SOUNDS", 30);                   /* (1.2.3: STAGE's line on a unit as new) */
+    t(LNP_TIP_ALLS, "PARA: ALL PRESETS", 30);   /* (1.2.3: STAGE's line on a unit as new; 2.1: SAVE, was HOLD BT 1 S: ALL SOUNDS) */
     t("PRESETS: DRILL DOWN", "K2: DRILL DOWN", 24);                       /* (1.0, Jim 2026-12-09: K2 the levels; 1.2.3 DRILL) */
     t("SELECT >: NEXT PAGE", "K3 >: NEXT PAGE", 24);
     t("ALGORITHM: PICK TRACK", "K4: PICK TRACK", 24);
