@@ -1,6 +1,6 @@
 {
  "version": "0.1-test",
- "source": "Yei Edition test build 39c44ef (edicion-especial/paquetes/0.1-test-39c44ef); identity family 568",
+ "source": "Yei Edition test build 8b0ebf2 (edicion-especial/paquetes/0.1-test-8b0ebf2); identity family 568",
  "models": {
   "pro": {
    "name": "SMK-37 Pro",
@@ -9,7 +9,7 @@
    "file": "yei-smk37-pro-0.1-test.fwsc",
    "src": "yei-smk37-pro-0.1-test.fwsc",
    "size": 651202,
-   "sha256": "5ce1c80077846cca23e9b9f34a88bd3ac4b5d32fc6873680b835983aa13d097c",
+   "sha256": "992e497d5157b04534089e18f3a325574f976c5fd343cb727129f1fb54b7a5bf",
    "enabled": true,
    "warn": "resume"
   },
@@ -20,7 +20,7 @@
    "file": "yei-smk37-elite-0.1-test.fwsc",
    "src": "yei-smk37-elite-0.1-test.fwsc",
    "size": 651206,
-   "sha256": "1f6ca5712973f33b5ae67c9d6222a60a8828d10609745841435fdcb4b350ef9e",
+   "sha256": "6d73ee8e90cac9bf7796ecb1d3037627399e2a3afd34df17f93647ce2876d80d",
    "enabled": true,
    "warn": "resume"
   }
