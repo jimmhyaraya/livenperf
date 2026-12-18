@@ -500,7 +500,7 @@ UI_SMALL static void up_ui(uint32_t op, uint32_t k)     /* 0 load, 1 erase, 2 sa
     int rc;
     up_slot_label(l, k);
     if (op != 1u && is_drum(TSEL)) {
-        ui_message("DRUM TRACK: NO SOUND");
+        ui_message("DRUMS: NO PRESET");                  /* (LIVEnPERF 2.1: PRESET, the unit's word) */
         return;
     }
     if (op < 2u && !up_used(k)) {

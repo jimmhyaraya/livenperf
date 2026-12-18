@@ -278,7 +278,7 @@ UI_SMALL static void lnp_stage_sounds(void)              /* four of the song's s
     if (lnp_cur == LNP_NONE)
         return;
     if (!n) {
-        cv_text(8, LNP_SY_ROWS + 3, &FONT_S, "NO SOUNDS YET", C_DIM);
+        cv_text(8, LNP_SY_ROWS + 3, &FONT_S, "NO PRESETS YET", C_DIM);
         cv_text(8, LNP_SY_ROWS + 25, &FONT_S, lnp_bw(LNP_HINT_SND), C_DIM);
         return;
     }

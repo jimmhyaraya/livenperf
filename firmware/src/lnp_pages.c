@@ -362,9 +362,9 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
                                                           * again when it changes, Jim on the Elite) */   /* (0.9.1: the battery log, -test only) */   /* (the pedal's and the remote's lists: what they show) */
 }
 
-UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "S07" */
+UI_SMALL static void lnp_slot_label(char *b, uint32_t k)    /* "B07" (2.1, Jim: a bank's; was S07) */
 {
-    b[0] = 'S';
+    b[0] = 'B';
     b[1] = (char)('0' + (k + 1u) / 10u);
     b[2] = (char)('0' + (k + 1u) % 10u);
     b[3] = 0;
