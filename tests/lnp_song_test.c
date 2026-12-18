@@ -1999,6 +1999,10 @@ int main(void)
             CHECK(s12->snd[6].kind == LNP_SND_EMPTY && trk[0].eng_req == ENGI_TINE && lnp_tsnd[0] == 0 && !lnp_pv.on,
                   "back as it was (kind %u, eng %u)", s12->snd[6].kind, trk[0].eng_req);
             song.sel = 0;                                /* INIT (batch 3: TOOLS gone, an action of SOUNDS) */
+            lnp_knob(GR_LSND, 6, 1);                     /* (2.1, QA F21-03: INIT is the row's, place 7 here, empty: */
+            CHECK(!strcmp(ui.msg, "EMPTY PLACE") && !ui.arm, "SOUNDS > INIT on an empty place: said, not asked (%s)",
+                  ui.msg);                               /* said, no question; then on place 1, track 1's, as before) */
+            lnp_knob(GR_LSND, 0, -6);
             lnp_knob(GR_LSND, 6, 1);
             CHECK(strstr(ui.msg, "INIT") != 0 && trk[0].eng_req == ENGI_TINE, "SOUNDS > INIT: SAVE once asks (%s)", ui.msg);
             lnp_knob(GR_LSND, 6, 1);

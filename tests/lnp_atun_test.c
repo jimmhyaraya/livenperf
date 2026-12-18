@@ -457,7 +457,12 @@ int main(void)
         CHECK(!up_used(b) && up_used(a) && lnp_bsel != LNP_BO + b && (lnp_bsel == LNP_BN || lnp_bok(lnp_bsel)), "SAVE again: U%u erased (%s), U%u kept",
               (unsigned)b + 1u, ui.msg, (unsigned)a + 1u);
         /* TYPE FAV: U(a) there */
-        encs[panel.enc[EN_K2]] += 2;                     /* FX ---- FAV (2.1: FAV last) */
+        {                                                /* FX ---- FAV (2.1: FAV last; QA F21-04: ---- a stop only */
+            uint32_t u2, unt = 0;                        /* while a USER preset has no type) */
+            for (u2 = 0; u2 < UP_SLOTS; u2++)
+                unt |= up_used(u2) && up_crec(u2)->kind == 0u;
+            encs[panel.enc[EN_K2]] += unt ? 2 : 1;
+        }
         frames(3);
         CHECK(lnp_btype == 1u, "KNOB 2: FAV (%u)", lnp_btype);
         encs[panel.enc[EN_K3]] -= (int32_t)NENGINES + 1;
