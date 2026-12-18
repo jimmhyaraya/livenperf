@@ -272,8 +272,21 @@ def _show_run(c, seconds, label):
         import numpy as np
         a = np.concatenate(rec)
         an = audio.analyse(a)
+        # (2.1 HIL, DevOps 2026-12-18) the 4 s captures are joined end to end: a join is a cut in the recording, not
+        # in the unit's sound, and the click finder flags it (Elite: 15 of 20 clicks within 2 ms of a join). Gaps
+        # and clicks within 5 ms of a join are dropped, and counted apart
+        joins, t = [], 0.0
+        for r in rec[:-1]:
+            t += len(r) / audio.FS
+            joins.append(t)
+
+        def off_join(ts):
+            return [x for x in ts if all(abs(x - j) > 0.005 for j in joins)]
+        gaps, clicks = off_join(an["gaps"]), off_join(an["clicks"])
+        m["at_joins"] = len(an["gaps"]) + len(an["clicks"]) - len(gaps) - len(clicks)
+        an["gaps"], an["clicks"] = gaps, clicks
         m.update({"peak_dbfs": round(an["peak_dbfs"], 1), "gaps": an["gaps"][:20], "clicks": len(an["clicks"]),
-                  "clipped": an["clipped"]})
+                  "click_times": an["clicks"][:20], "clipped": an["clipped"]})
         if an["gaps"]:
             bad.append("%d audio gap(s) at %s s" % (len(an["gaps"]), an["gaps"][:5]))
         if an["gaps"] or an["clicks"]:
