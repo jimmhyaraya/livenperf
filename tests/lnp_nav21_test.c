@@ -758,8 +758,11 @@ int main(int argc, char **argv)
     /* 20. (2.1, risks R1) PLACES > STORE over the player's own USER sound: other banks play it too, the question names it
      *     and the banks ("STORE U12: IN 2 BANKS", this one counted); only here, the question as before. A write that
      *     fails leaves the place, the USER sounds and the player as one: a new USER sound whose place was not written
-     *     is gone again, the player on its preset, the edit still there; its own USER sound: the place first (it plays
-     *     it already), a USER write that fails says so, the place still on it */
+     *     is gone again, the player on its preset, the edit still there (2.2, L1: an erase that fails too: said, "STORE
+     *     FAILED: Uk LEFT"); its own USER sound: on place n already, the place first (it plays it already), a USER write
+     *     that fails says so, the place still on it; onto another place (2.2, L1), the USER sound first: a USER write
+     *     that fails writes nothing, a place's write that fails leaves the USER sound stored and the place as it was,
+     *     "Uk STORED, NOT PLACED" */
     FORK(uint32_t c = lnp_cur, t = song.sel, pl = lnp_tsnd[song.sel], o = LNP_NONE, u, j;
          char q[24];
          edit_preset();
@@ -831,6 +834,52 @@ int main(int argc, char **argv)
                lnp_su(&lnp_song(c)->snd[pl]) == u + 1u && lnp_tsnd[t] == pl,
                "R1 own, the USER write fails: said, the place on it, the edit still there (%s, stored ATK %d)", ui.msg,
                v[P_ATK]));
+    FORK(uint32_t c = lnp_cur, t, pl, p2, u, d;          /* (2.2, Auditor L1 of 2.1: its own USER sound onto another
+                                                          * place: the USER sound first; the place's write fails: the
+                                                          * USER sound stored, the player on it, that place as it was) */
+         int16_t a, v[P_COUNT];
+         char nm[16], q[24];
+         lnp_snd_t o;
+         edit_preset();
+         t = song.sel, pl = lnp_tsnd[t], p2 = (pl + 7u) % LNP_SNDS;
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2); lnp_knob_snd(5, 1); frames(2);
+         u = user_of(&trk[t]);
+         CHECK(u < UP_SLOTS && !lnp_snd_edited(t), "L1 own: a USER sound (%u)", u);
+         up_name(u, nm);
+         d = fl_progs; up_store(u, nm); d = fl_progs - d;   /* (the programs a USER write takes; the same values) */
+         trk[t].p[P_ATK] = (int16_t)(trk[t].p[P_ATK] < 60 ? trk[t].p[P_ATK] + 5 : trk[t].p[P_ATK] - 5); frames(2);
+         a = trk[t].p[P_ATK];
+         o = lnp_song(c)->snd[p2];
+         CHECK(d > 0u && lnp_snd_edited(t) && lnp_su(&o) != u + 1u, "L1 own: edited, place %u another sound (%u programs)",
+               p2, d);
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)p2; frames(2);
+         lnp_knob_snd(5, 1); frames(2);
+         fl_fail_at = (int)d + 1;                        /* (the USER sound written, the bank's first program fails) */
+         lnp_knob_snd(5, 1); frames(2); fl_fail_at = -1;
+         up_cvalues(up_crec(u), v);
+         up_slot_label(q, u), str_cpy(q + str_len(q), " STORED, NOT PLACED", sizeof q - str_len(q));
+         CHECK(!strcmp(ui.msg, q) && v[P_ATK] == a && user_of(&trk[t]) == u && !lnp_snd_edited(t) && lnp_tsnd[t] == pl &&
+               !memcmp(&lnp_song(c)->snd[p2], &o, sizeof o) && lnp_su(&lnp_song(c)->snd[pl]) == u + 1u,
+               "L1 own, the place fails: the USER sound stored, said, place %u as it was (%s, stored ATK %d, edit %d, "
+               "edited %d)", p2, ui.msg, v[P_ATK], a, lnp_snd_edited(t)));
+    FORK(uint32_t c = lnp_cur, t, pl, n0, k, d;          /* (2.2, Auditor L1 of 2.1: a new USER sound, the place's write
+                                                          * fails, the rollback's too: said, the USER sound left) */
+         int16_t a;
+         char q[24];
+         edit_preset();
+         t = song.sel, pl = lnp_tsnd[t], a = trk[t].p[P_ATK], n0 = up_count(), k = lnp_ufree();
+         d = fl_progs; up_store(k, "R1"); d = fl_progs - d; up_put(k, 0, 0);
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2);
+         fl_fail_from = (int)d + 1;                      /* (the USER sound written, then every program fails) */
+         lnp_knob_snd(5, 1); frames(2); fl_fail_from = -1;
+         str_cpy(q, "STORE FAILED: ", sizeof q), up_slot_label(q + 14, k), str_cpy(q + str_len(q), " LEFT", sizeof q - str_len(q));
+         CHECK(!strcmp(ui.msg, q) && user_of(&trk[t]) >= UP_SLOTS && up_used(k) && up_count() == n0 + 1u,
+               "L1 fail, the rollback fails: said, the USER sound left (%s, want %s, user %u, %u used)", ui.msg, q,
+               user_of(&trk[t]), up_count());
+         CHECK(lnp_snd_edited(t) && trk[t].p[P_ATK] == a && !lnp_su(&lnp_song(c)->snd[pl]) && lnp_tsnd[t] == pl,
+               "L1 fail, the rollback fails: the edit still there, the place as it was"));
 
     /* 21. (2.1, QA fuzz B) PLACES > STORE onto another, empty place (an edited factory preset): that place is the bank's
      *     chosen one now, as PUT IN BANK records it: the bank loaded again plays it, the edit there; onto its own place

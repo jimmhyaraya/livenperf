@@ -3331,32 +3331,37 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
     } else if (slot == 5u) {                         /* STORE: the selected track's sound into sound n */
         char nm[16], b[24];
         uint32_t k = UP_SLOTS, u0 = TSEL->user;
-        int own = 0;
+        int mine = user_of(TSEL) < UP_SLOTS, own = 0;   /* its own USER sound; own: place n on it already (written
+                                                         * first) */
         lnp_pv_end(1);                               /* (the track's own sound, not one heard) */
         if (lnp_snd_edited(t)) {                     /* (2.1, the coordinator: a place is a preset or USER sound by
                                                       * reference, an edit is kept in a USER sound: its own, or a new
                                                       * one for a factory preset, which the place then plays; as the
                                                       * VIBE's STORE, VB-01) */
-            own = user_of(TSEL) < UP_SLOTS;
-            k = own ? user_of(TSEL) : lnp_ufree();
+            k = mine ? user_of(TSEL) : lnp_ufree();
             if (k >= UP_SLOTS) {
                 ui_message("USER FULL");
                 lnp_gen++;
                 return;
             }
-            if (own && lnp_put_snd(n, t) != 0) {     /* (risks R1: its own USER sound, the place first: it plays it as
-                                                      * it is, so a write that fails leaves both as they were) */
+            own = mine && lnp_su(&lnp_song(lnp_cur)->snd[n]) == k + 1u;
+            if (own && lnp_put_snd(n, t) != 0) {     /* (risks R1: its own USER sound on place n already: the place
+                                                      * first, as it plays it, so a write that fails leaves both as
+                                                      * they were; 2.2, Auditor L1 of 2.1: onto another place, the USER
+                                                      * sound first, that place's old sound is not lost to a USER write
+                                                      * that fails) */
                 ui_message("STORE FAILED");
                 lnp_gen++;
                 return;
             }
             if (up_store(k, lnp_up_name(nm)) != 0 || !up_used(k)) {
-                if (own) {                           /* (the place written, playing it; the edit still not stored) */
+                if (own) {                           /* (the place written, on it as before; the edit still not
+                                                      * stored) */
                     lnp_snd_stored(n, t);
                     lnp_store_chosen(n, t);
                     str_cpy(b, "STORE FAILED: ", sizeof b), up_slot_label(b + 14, k);
                     ui_message(b);
-                } else {
+                } else {                             /* (nothing written) */
                     ui_message("STORE FAILED");
                 }
                 lnp_gen++;
@@ -3371,12 +3376,22 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
             if (k < UP_SLOTS)
                 str_cpy(b + 13, " IN ", sizeof b - 13), up_slot_label(b + 17, k);
             ui_message(b);
-        } else {
-            if (k < UP_SLOTS) {                      /* (risks R1: the new USER sound no place plays: gone again, the
-                                                      * player on its preset as before, the edit still there) */
-                TSEL->user = u0;
-                up_put(k, 0, 0);
+        } else if (k < UP_SLOTS && mine) {           /* (2.2, L1: its own USER sound, stored (the player on it, its
+                                                      * place plays it), place n as it was: said) */
+            up_slot_label(b, k), str_cpy(b + str_len(b), " STORED, NOT PLACED", sizeof b - str_len(b));
+            ui_message(b);
+        } else if (k < UP_SLOTS) {                   /* (risks R1: the new USER sound no place plays: gone again, the
+                                                      * player on its preset as before, the edit still there; 2.2, L1:
+                                                      * an erase that fails too leaves it, said, to be erased) */
+            TSEL->user = u0;
+            if (up_put(k, 0, 0) != 0) {
+                str_cpy(b, "STORE FAILED: ", sizeof b), up_slot_label(b + 14, k);
+                str_cpy(b + str_len(b), " LEFT", sizeof b - str_len(b));
+                ui_message(b);
+            } else {
+                ui_message("STORE FAILED");
             }
+        } else {
             ui_message("STORE FAILED");
         }
     } else if (slot == 3u && lnp_snd_kind(s, n) != LNP_SND_EMPTY && lnp_armed(0xD7u, "CLEAR")) {
