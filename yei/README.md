@@ -29,6 +29,9 @@ What the firmware does (yei_panels_*.c; where it differs from the design's table
 K1..K8 are the eight knobs of the page shown; pad 1 (KNOBS) changes page. **(G)**: a global control, not part of the
 preset (not saved with it, the same on every preset): its label is drawn in teal with a small G after its name. Every
 other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not saved). Pad 2 RANGE steps 32' 16' 8' 4'; pad 3 GROUP the synths' groups.
+Pad 14 HOLD (0.2) works as the Juno-106's, with or without the ARP: the notes you play sound on after you let go, until
+you press HOLD again. A chord played after every key is up replaces the held one; keys added while others are still
+down join it. With the ARP on, HOLD latches the arpeggio; switching the ARP on or off hands the held chord over.
 
 #### J-106
 
@@ -87,7 +90,10 @@ default.
 
 ## Presets
 
-- **< / >** step through every preset of every synth; **PATCH** shows the groups, banks and numbers on the pads.
+- **< / >** step through every preset of every synth (on the button's release); **PATCH** shows the groups, banks and
+  numbers on the pads.
+- **< / > held 0.6 s** jumps to the previous / next synth, J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-106, on its
+  first preset (in your < / > order), and shows its name. The U presets are not a stop of their own.
 - **BT** (tap) saves over the preset you are playing, with no question: your version is kept apart from the factory
   one and marked EDITED. **SEQ REC held 2 s** puts it back to factory; **MENU > RESTORE ALL** does it for every
   preset.

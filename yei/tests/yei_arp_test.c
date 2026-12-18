@@ -343,7 +343,8 @@ static void t_switch_with_keys(void)
         ykey(11, 0);
         yrun_ms(300);
         CK(!ygates(), "A-07", "%s: the keys let go: silence (gates %u)", SYN[s].name, ygates());
-        /* with HOLD: ARP off lets go of the latched chord, the key still down sounds */
+        /* with HOLD (Yei 0.2, HOLD without the ARP): ARP off hands the latched chord over to HOLD, it sounds on; HOLD
+         * off then lets go of it, the key still down sounds */
         t->p[P_AMODE] = 1;
         t->p[P_AHOLD] = 1;
         ykey(7, 1);
@@ -353,8 +354,12 @@ static void t_switch_with_keys(void)
         t->p[P_AMODE] = 0;
         yrun_ms(300);
         g1 = ygates();
-        CK(g1 == 1u && !t->nheld, "A-07", "%s: HOLD, one key of two still down, ARP off: that key sounds (gates %u)",
-           SYN[s].name, g1);
+        CK(g1 >= 1u && t->nheld == 2u && !t->arp_note, "A-07", "%s: HOLD, one key of two still down, ARP off: the latched "
+           "chord sounds on, held (gates %u, held %u)", SYN[s].name, g1, t->nheld);
+        t->p[P_AHOLD] = 0;
+        yrun_ms(300);
+        g1 = ygates();
+        CK(g1 == 1u && !t->nheld, "A-07", "%s: ... then HOLD off: the key still down sounds (gates %u)", SYN[s].name, g1);
         yquiet("A-07", SYN[s].name);
     }
 }

@@ -440,8 +440,10 @@ static void rec_clear(void)
     load_begin(t, UNDO_PAT);
     track_defaults_steps(t);
     load_end(t);
-    t->nheld = 0;
-    t->arp_phys = 0;
+    if (t->p[P_AMODE] || !t->p[P_AHOLD]) {   /* (Yei 0.2: not HOLD's sounding notes without the ARP) */
+        t->nheld = 0;                           /* and the latched arp chord */
+        t->arp_phys = 0;
+    }
     ui_message("SEQUENCE CLEARED");
     if (!lys.loaded)                                    /* (the first one: how to take it back) */
         str_cpy(ui.msg2, "[SAVE] HOLD TO UNDO", sizeof ui.msg2);

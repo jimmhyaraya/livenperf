@@ -1807,8 +1807,10 @@ static void ui_input(void)
                 load_begin(t, UNDO_PAT);
                 track_defaults_steps(t);
                 load_end(t);
-                t->nheld = 0;                           /* and the latched arp chord */
-                t->arp_phys = 0;
+                if (t->p[P_AMODE] || !t->p[P_AHOLD]) {   /* (Yei 0.2: not HOLD's sounding notes without the ARP) */
+                    t->nheld = 0;                           /* and the latched arp chord */
+                    t->arp_phys = 0;
+                }
                 if (kind == CF_CLEAR_TRK) {
                     char b[12] = "1 CLEARED";
                     b[0] = (char)('1' + ui.confirm_trk);

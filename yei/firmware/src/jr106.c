@@ -94,6 +94,9 @@ static uint8_t jr_wr_arm;              /* WRITE: 1 + the occupied U slot tapped 
 static uint8_t jr_group, jr_bank;      /* PATCH / GROUP / WRITE: the group (YEI_GA .. YEI_GU) and the bank chosen */
 static uint8_t jr_dirty;               /* the patch was changed since it was loaded (the asterisk: the Juno's MANUAL) */
 static uint16_t jr_dirty_of;           /* .. the patch that held for (another load, by any path, clears it) */
+static int8_t jr_lr_d;                 /* < (-1) / > (1) down since jr_lr_ms (fm1_ms), 0 none; jr_lr_fired: its hold done */
+static uint8_t jr_lr_fired;
+static uint32_t jr_lr_ms;
 static uint8_t jr_was;                 /* jr_active on the last pass */
 static uint8_t jr_view, jr_hot, jr_view_t;   /* screen: 0 the bars, 2 the envelope (a moment); the control; frames left */
 static char jr_name[16], jr_val[24];   /* the fader moved last and its value (the envelope view) */
@@ -671,6 +674,60 @@ static void jr_patch_step(int32_t d)
         jr_load(idx);
 }
 
+/* Yei 0.2: < / > held (JR_LR_HOLD): the next / previous synth, in the order J-106 J-MINI J-PRO J-FISA J-C80 (round; the
+ * user's U slots are no synth of their own: a U sound counts as its engine's synth). Its first preset in the < / >
+ * order (yei_store.c: the user's order; A11 .. as shipped), its name shown large. jr_synth_of: the synth (0..4) of the
+ * track's engine */
+#define JR_LR_HOLD 600u
+#if BOARD_SMK37
+#define JR_BTN_L SMK_BTN_LEFT
+#define JR_BTN_R SMK_BTN_RIGHT
+#else
+#define JR_BTN_L 2u                                     /* (the host tests: the SMK's bits) */
+#define JR_BTN_R 3u
+#endif
+static const uint8_t JR_SYN_G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
+static const char *const JR_SYN_NAME[5] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80"};
+static uint32_t jr_synth_of(const track_t *t)
+{
+    uint32_t s, e = eng_idx(t->eng_req);
+    for (s = 0; s < 5u; s++)
+        if (YEI_GROUPS[JR_SYN_G[s]].engi == e)
+            return s;
+    return 0;
+}
+/* the first preset of synth s in the < / > order (YEI_NONE: none of its presets there) */
+static uint32_t jr_synth_first(uint32_t s)
+{
+    uint32_t n = yei_order_count(), pos, idx, g;
+    char b[17];
+    for (pos = 0; pos < n; pos++) {
+        idx = yei_order_at((uint16_t)pos);
+        g = idx / YEI_GSIZE;
+        if (g < YEI_GU && YEI_GROUPS[g].engi == YEI_GROUPS[JR_SYN_G[s]].engi && jr_name_of(idx, b))
+            return idx;
+    }
+    return yg_count(JR_SYN_G[s]) && jr_name_of(JR_SYN_G[s] * YEI_GSIZE, b) ? JR_SYN_G[s] * YEI_GSIZE : YEI_NONE;
+}
+/* the synth after (d 1) / before (d -1) synth s that has a preset (s itself if none has) */
+static uint32_t jr_synth_step(uint32_t s, int32_t d)
+{
+    uint32_t k, t = s % 5u;
+    for (k = 0; k < 5u; k++) {
+        t = (t + (d > 0 ? 1u : 4u)) % 5u;
+        if (jr_synth_first(t) != YEI_NONE)
+            return t;
+    }
+    return s;
+}
+static void jr_synth_jump(int32_t d)
+{
+    uint32_t s = jr_synth_step(jr_synth_of(TSEL), d), idx = jr_synth_first(s);
+    if (idx == YEI_NONE || !jr_load_q(idx, 1))
+        return;
+    ui_message(JR_SYN_NAME[s]);
+}
+
 /* "U HAS BANKS 1-4": group g has fewer banks */
 static void jr_say_banks(uint32_t g)
 {
@@ -1089,6 +1146,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         if (jr_was)
             jr_patch = jr_write = 0;
         jr_was = 0;
+        jr_lr_d = 0;                                    /* (a < / > held: not the panel's any more) */
         jr_bt[0].t0 = 0;                                /* (SEQ REC, SEQ, SEQ PLAY: jr_seq_guard, on any screen) */
         if (*home == BT_TAP && jr_track() && !ui.home && !ui.menu && !ui.confirm && !ui.layer && !ui.ly &&
             !name_on()) {                               /* on one of Felucca's pages (MIXER, CLOCK ..) of a Yei */
@@ -1110,9 +1168,26 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         jr_page_next();
         *kb = 0;
     }
-    if (*lr) {                                          /* < / >: the patches (not MIXER / CLOCK) */
-        jr_patch_step(*lr);
+    /* < / >: the patches (not MIXER / CLOCK). Yei 0.2: a tap steps one on its release; held JR_LR_HOLD the next /
+     * previous synth (jr_synth_jump), and its release nothing (no preset stepped first: the hold's load is the only
+     * one). A press of the other while one is held takes over */
+    if (*lr) {
+        jr_lr_d = (int8_t)*lr;
+        jr_lr_ms = fm1_ms;
+        jr_lr_fired = 0;
         *lr = 0;
+    }
+    if (jr_lr_d) {
+        if (fm1_in.buttons & 1u << (jr_lr_d > 0 ? JR_BTN_R : JR_BTN_L)) {
+            if (!jr_lr_fired && fm1_ms - jr_lr_ms >= JR_LR_HOLD) {
+                jr_lr_fired = 1;
+                jr_synth_jump(jr_lr_d);
+            }
+        } else {
+            if (!jr_lr_fired)
+                jr_patch_step(jr_lr_d);
+            jr_lr_d = 0;
+        }
     }
     if (*home == BT_TAP) {
         *home = BT_NONE;
