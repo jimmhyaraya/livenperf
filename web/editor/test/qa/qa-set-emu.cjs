@@ -15,7 +15,7 @@ const bpmInput = (p) => p.locator("#song .grid").first().locator("label.f:nth-ch
 async function libAdd(p, k) { const li = p.locator(`#lists section:nth-child(2) ul.list li:nth-child(${k + 1})`); await li.hover(); await li.locator("button").click(); await p.waitForTimeout(100); }
 async function setCtl(p, i, label) { const li = p.locator(`#lists section:nth-child(1) ol.list li:nth-child(${i + 1})`); await li.hover(); await li.locator(`button[aria-label="${label}"]`).click(); await p.waitForTimeout(100); }
 const pedView = (p) => p.$$eval("main section:first-of-type table.ped tbody tr", (rs) => rs.map((r) => r.querySelector("select").value + (r.querySelector("input") ? ":" + r.querySelector("input").value : "")).join(" "));
-const grooveView = (p) => p.$$eval("main section:nth-of-type(1) .gr button", (bs) => bs.map((x) => x.className.match(/v(\d)/)[1]).join(""));
+const grooveView = (p) => p.$$eval("main section:nth-of-type(1) .gr button:not(.hlp)", (bs) => bs.map((x) => x.className.match(/v(\d)/)[1]).join(""));
 async function screen(p) {
   await L.tab(p, "set");
   const lib = await L.libRows(p), set = await L.setRows(p), cnt = await L.setCount(p);

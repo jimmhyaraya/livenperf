@@ -26,6 +26,14 @@ async function visibleText(p) {
 }
 const otherLang = (lines, lang) => lines.filter((t) => !UNIT_WORDS.test(t.replace(/^tip: /, "")) && (lang === "es" ? EN_WORDS : ES_WORDS).test(t.replace(/LIVEnPERF|SHOW|USER|SAVE|HOME|GLO|EDIT|MIDI|USB|SysEx|FM-1|SMK-37/g, "")));
 
+// 0.31.0: the help popup replaces the title (help.js takes it away and sets aria-description)
+const tipOf = async (p, sel) => {   // the title, else the control's aria-description, else the text of the "?" right after it
+  const t = (await p.getAttribute(sel, "title")) || (await p.getAttribute(sel, "aria-description"));
+  if (t) return t;
+  const q = p.locator(`${sel} + button.hlp`); if (!(await q.count())) return "";
+  await q.click(); await p.waitForTimeout(150);
+  const x = (await p.textContent("#lnp-help")) || ""; await q.click(); await p.waitForTimeout(100); return x;
+};
 (async () => {
   const b = await L.launch();
   // ------------------------------------------------------------ the switch
@@ -37,7 +45,7 @@ const otherLang = (lines, lang) => lines.filter((t) => !UNIT_WORDS.test(t.replac
     check(await p.textContent("#bLang") === "EN" && await p.getAttribute("html", "lang") === "es", "click: Spanish, html lang es");
     const m2 = await L.msg(p);
     check(m1 !== m2 && /^Leído: 16 canciones, 16 en el set/.test(m2), "the last message said again in Spanish", m2);
-    check(/^Enviar( al FM-1)?$/.test(await p.textContent("#bSend")) && /* (f98e4e7: shorter ES header labels, "Enviar") */ /Escribe|escribe|Enviar|cambios/.test(await p.getAttribute("#bSend", "title")), "header button and its tip in Spanish", await p.getAttribute("#bSend", "title"));
+    check(/^Enviar( al FM-1)?$/.test(await p.textContent("#bSend")) && /* (f98e4e7: shorter ES header labels, "Enviar") */ /Escribe|escribe|Enviar|cambios|envía|Envía/.test(await tipOf(p, "#bSend")), "header button and its tip in Spanish", await tipOf(p, "#bSend"));
     await p.reload(); await p.waitForTimeout(1800);
     check(await p.textContent("#bLang") === "EN", "the choice survives a reload");
     // the questions in Spanish

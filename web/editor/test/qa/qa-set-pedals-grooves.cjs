@@ -10,7 +10,7 @@ const pedView = (p) => p.$$eval("main section:first-of-type table.ped tbody tr",
   return s + (n ? ":" + n.value : "") + (r.classList.contains("dup") ? "!" : "");
 }));
 const codeOf = (v) => { const [k, n] = v.replace("!", "").split(":"); return k === "off" ? 0x80 : k === "cc" ? +n : 0x80 + +n; };
-const grooveView = (p, g) => p.$$eval(`main section:nth-of-type(${g + 1}) .gr button`, (bs) => bs.map((x) => x.className.match(/v(\d)/)[1] + (x.disabled ? "x" : "")).join(""));
+const grooveView = (p, g) => p.$$eval(`main section:nth-of-type(${g + 1}) .gr button:not(.hlp)`, (bs) => bs.map((x) => x.className.match(/v(\d)/)[1] + (x.disabled ? "x" : "")).join(""));
 
 (async () => {
   const b = await L.launch();
@@ -46,7 +46,7 @@ const grooveView = (p, g) => p.$$eval(`main section:nth-of-type(${g + 1}) .gr bu
       const fad = p.locator("main table.fad tbody tr");
       check(await fad.count() === 8, `${tag} 8 fader rows A1..B4`);
       await fad.nth(0).locator("td:nth-child(2) select").selectOption("2"); await p.waitForTimeout(100);
-      const resetBtn = fad.nth(0).locator("button");
+      const resetBtn = fad.nth(0).locator("button:not(.hlp)");
       check(await resetBtn.count() === 1, `${tag} a changed fader shows its Reset`);
       fadBefore = await p.$$eval("main table.fad tbody tr td:nth-child(2) select", (xs) => xs.map((x) => +x.value));
       check(fadBefore[0] === 2, `${tag} A1 -> FILTER`, fadBefore.join(","));
@@ -89,7 +89,7 @@ const grooveView = (p, g) => p.$$eval(`main section:nth-of-type(${g + 1}) .gr bu
     await step(1, 2, 2).click(); await p.waitForTimeout(100);
     s = await L.sendLabel(p);
     check(s.text === "Send 2 change(s)", `${tag} two grooves changed: 2 changes`, s.text);
-    await p.locator("main section:nth-of-type(2) h2 button").click(); await p.waitForTimeout(100);
+    await p.locator("main section:nth-of-type(2) h2 button:not(.hlp)").click(); await p.waitForTimeout(100);
     s = await L.sendLabel(p);
     check(s.text === "Send 1 change(s)", `${tag} QW-S6 Clear on groove 2 (never sent): back to 1 change`, s.text);
     await p.click("#bSend"); await p.waitForTimeout(1500);
@@ -102,7 +102,7 @@ const grooveView = (p, g) => p.$$eval(`main section:nth-of-type(${g + 1}) .gr bu
     await p.click("#bRead"); await p.waitForTimeout(1500);
     check(await grooveView(p, 0) === shown, `${tag} read back: the same groove 1 on screen`);
     // Clear on a groove the unit has: one change, and Send empties it there
-    await p.locator("main section:nth-of-type(1) h2 button").click(); await p.waitForTimeout(100);
+    await p.locator("main section:nth-of-type(1) h2 button:not(.hlp)").click(); await p.waitForTimeout(100);
     s = await L.sendLabel(p);
     check(s.text === "Send 1 change(s)", `${tag} Clear on a stored groove: 1 change, nothing written yet`, s.text);
     check((await L.demoState(p)).ugr[0].len === 8, `${tag} Clear writes nothing by itself`);
