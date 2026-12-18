@@ -80,10 +80,10 @@ static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
     {'B', &YEI_P106, ENGI_JUNO, 64, 64, "106", 0xFFC800},
     {'C', &YEI_P106, ENGI_JUNO, 128, 64, "60", 0x3CDC3C},
     {'D', &YEI_P106, ENGI_JUNO, 192, 64, "60", 0x00AAFF},
-    {'M', &YEI_PMONO, YEI_E_MONO, 0, 0, "MONO", 0xC98A4B},
-    {'P', &YEI_PFIVE, YEI_E_FIVE, 0, 0, "POLY 5", 0xF2C94C},
-    {'O', &YEI_PCOMBO, ENGI_WHEEL, 5, 24, "COMBO", 0xD62828},    /* WHEEL_PRESETS[5..28] (eng_wheel.c WHEEL_COMBO_P0) */
-    {'E', &YEI_P80, YEI_E_80, 0, 0, "80", 0x8B1E3F},
+    {'M', &YEI_PMONO, YEI_E_MONO, 0, 0, "MONO", 0x00FF64u},
+    {'P', &YEI_PFIVE, YEI_E_FIVE, 0, 0, "POLY 5", 0xFFD900u},
+    {'O', &YEI_PCOMBO, ENGI_WHEEL, 5, 24, "COMBO", 0xFF3000u},    /* WHEEL_PRESETS[5..28] (eng_wheel.c WHEEL_COMBO_P0) */
+    {'E', &YEI_P80, YEI_E_80, 0, 0, "80", 0xCF00FFu},
     {'U', 0, YEI_NOENG, 0, JR_NUSER, "USER", 0xC8C8C8},
 };
 
@@ -1315,35 +1315,12 @@ static void jr_draw_name(const yei_panel_t *pn)
     if (dirty)                                          /* changed: the asterisk (the Juno's MANUAL) */
         str_cpy(b + str_len(b), "*", sizeof b - str_len(b));
     cv_begin(240, 42, pn->band);
-    if (text_w(&AF_J, b) <= 226)                        /* the whole name, upper and lower case (AF_J, Rajdhani) */
-        cv_text(8, CAP_IN(J, 42), &AF_J, b, JR_WHITE);
-    else
+    if (text_w(&AF_J, b) <= 225) {                      /* the whole name, upper and lower case (AF_J, Rajdhani), */
+        cv_text(8, CAP_IN(J, 42), &AF_J, b, JR_WHITE);  /* .. bold (Yei 0.1.1: twice, 1 px apart; the widest name is */
+        cv_text(9, CAP_IN(J, 42), &AF_J, b, JR_WHITE);  /* 187 px of 226, tests/yei_render.sh) */
+    } else
         cv_text(8, CAP_IN(M, 42), &AF_M, b, JR_WHITE);
     cv_blit(0, 24);
-}
-
-/* one 7-segment digit (d 10: a dash): the unlit segments (a dark "8") and the lit ones */
-static void jr_seg7(int32_t x, int32_t y, int32_t w, int32_t h, uint32_t d, uint16_t on, uint16_t off)
-{
-    static const uint8_t M[11] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F, 0x40};
-    const int32_t t = 5, hh = h / 2;
-    const int16_t S[7][4] = {
-        {(int16_t)(x + t), (int16_t)y, (int16_t)(w - 2 * t), t},                   /* a */
-        {(int16_t)(x + w - t), (int16_t)(y + t), t, (int16_t)(hh - t)},            /* b */
-        {(int16_t)(x + w - t), (int16_t)(y + hh + 1), t, (int16_t)(hh - t)},       /* c */
-        {(int16_t)(x + t), (int16_t)(y + h - t + 1), (int16_t)(w - 2 * t), t},     /* d */
-        {(int16_t)x, (int16_t)(y + hh + 1), t, (int16_t)(hh - t)},                 /* e */
-        {(int16_t)x, (int16_t)(y + t), t, (int16_t)(hh - t)},                      /* f */
-        {(int16_t)(x + t), (int16_t)(y + hh - t / 2), (int16_t)(w - 2 * t), t},    /* g */
-    };
-    uint32_t k, m = M[d % 11u];
-    for (k = 0; k < 7u; k++)
-        cv_rect(S[k][0], S[k][1], S[k][2], S[k][3], (m >> k) & 1u ? on : off);
-}
-static uint16_t jr_dark(uint16_t c)                     /* an unlit segment: the lit colour at ~23 % */
-{
-    uint32_t r = (c >> 11) * 23u / 100u, g = ((c >> 5) & 63u) * 23u / 100u, b = (c & 31u) * 23u / 100u;
-    return (uint16_t)(r << 11 | g << 5 | b);
 }
 
 static void jr_draw_bank(const yei_panel_t *pn)
@@ -1366,18 +1343,21 @@ static void jr_draw_bank(const yei_panel_t *pn)
     str_cpy(b, "GROUP ", sizeof b);
     b[6] = none ? '-' : YEI_GROUPS[grp].letter;
     b[7] = 0;
-    cv_text(12, 9, &AF_S, b, JR_WHITE);
-    cv_text(70, 9, &AF_S, model, JR_WHITE);             /* the model: no trademarks (106, 60, MONO ..) */
+    /* Yei 0.1.1 (Jim): the preset's name above is what matters; here, small: GROUP and the model, then BANK n (AF_M,
+     * below the name's AF_J), and the preset's number in plain figures (AF_M, in the bars' colour: no 7-segment) */
+    cv_text(12, 14, &AF_S, b, JR_WHITE);
+    cv_text(70, 14, &AF_S, model, JR_WHITE);            /* the model: no trademarks (106, 60, MONO ..) */
     if (ed) {                                           /* EDITED: the user's version of this preset */
-        cv_rrect(110, 7, 44, 13, 3, JR_WHITE, pn->band2);
-        cv_text_in(110, 7 + CAP_IN(S, 13), 44, &AF_S, "EDITED", pn->band2, JR_WHITE);
+        cv_rrect(110, 12, 44, 13, 3, JR_WHITE, pn->band2);
+        cv_text_in(110, 12 + CAP_IN(S, 13), 44, &AF_S, "EDITED", pn->band2, JR_WHITE);
     }
     str_cpy(b, "BANK ", sizeof b);
     str_cpy(b + 5, none ? "-" : D[bank], sizeof b - 5);
-    cv_text(12, 22, &AF_K, b, JR_WHITE);                /* (AF_K: Rajdhani, 32 px) */
-    cv_rect(158, 8, 76, 48, RGB(11, 11, 12));
-    jr_seg7(166, 14, 26, 36, none ? 10u : bank + 1u, pn->seg, jr_dark(pn->seg));
-    jr_seg7(200, 14, 26, 36, none ? 10u : num + 1u, pn->seg, jr_dark(pn->seg));
+    cv_text(12, 31, &AF_M, b, JR_WHITE);
+    b[0] = none ? '-' : (char)('1' + bank);             /* the number: bank and slot, "23" (as the display showed it) */
+    b[1] = none ? '-' : (char)('1' + num);
+    b[2] = 0;
+    cv_text_r(228, 31, &AF_M, b, pn->seg, pn->band2);
     cv_blit(0, 176);
 }
 

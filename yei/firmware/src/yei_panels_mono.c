@@ -17,8 +17,16 @@
  *   SEQ PLAY held: vibrato (LFO > PITCH 3 at the LFO's rate), off on the release */
 #include "yei_panels_common.h"
 
-#define YM_C_OSC 0xF60Fu         /* #f4c27a */
-#define YM_C_FLT 0xFC67u         /* #ff8c3a */
+/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
+ * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
+#define YM_COL0 0x6DF1u   /* #6cbe8c */
+#define YM_COL1 0x8E75u   /* #8fcea8 */
+#define YM_COLFX 0x4D4Eu   /* #4cab71 */
+#define YM_COLLFO 0xBF19u   /* #bae0c9 */
+#define YM_PA 0x00FF64u
+#define YM_PB 0x26FFBCu
+#define YM_PC 0x26FF3Au
+#define YM_PL 0x8CFFB9u
 #define YM_GLIDE_DEF 53          /* GLIDE pad on with no time kept: LIVEnPERF's 30 (eng_ladder.c LADDER_GL) */
 
 static ypn_keep_t ym_glide;                      /* the time GLIDE (pad 8) puts back (this load's, YEI-P-13) */
@@ -84,25 +92,25 @@ const yei_panel_t YEI_PMONO = {
     .engi = ENGI_LADDER,
     .logo = "J-MINI",
     .model = "MONO",
-    .band = 0x7A45,               /* #7a4a2a */
-    .band2 = 0x2924,              /* #2b2420 */
-    .seg = 0xFD88,                /* #ffb347 */
+    .band = 0x3C6Cu,   /* #3e8f62 */
+    .band2 = 0x08E2u,   /* #0e1f16: the band at 22 % */
+    .seg = 0x6DF1u,   /* #6cbe8c: the preset number, the bars' colour */
     .pg = {
-        {"OSC", YM_C_OSC, {{"W1", "OSC 1 WAVE", P_E0, 1, 0}, {"W2", "OSC 2 WAVE", P_E1, 1, 0},
+        {"OSC", YM_COL0, {{"W1", "OSC 1 WAVE", P_E0, 1, 0}, {"W2", "OSC 2 WAVE", P_E1, 1, 0},
                            {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"DTN", "DETUNE", P_E2, 0, 0},
                            {"O2", "OSC 2 LEVEL", P_E3, 0, 0}, {"O3", "OSC 3 LEVEL", P_E4, 0, 0},
-                           {"GLI", "GLIDE", P_GLIDE, 0, 0}, {"DRV", "MIXER DRIVE", P_E7, 0, 0}}},
-        {"FILTER", YM_C_FLT, {{"CUT", "CUTOFF", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
+                           {"GLI", "GLIDE", P_GLIDE, 0, 0}, {"DRV", "MIXER DRIVE", P_E7, 0, 0}}, YM_PA},
+        {"FILTER", YM_COL1, {{"CUT", "CUTOFF", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
                               {"ENV", "CONTOUR", P_ED_FLT, 2, 0}, {"MOD", "LFO > FILTER", P_LD_FLT, 0, 0},
-                              {"RTE", "LFO RATE", P_LRATE, 0, YEI_C_LFO}, {"VIB", "LFO > PITCH", P_LD_PIT, 0, YEI_C_LFO},
-                              {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}},
-        YEI_FX_PAGE,
+                              {"RTE", "LFO RATE", P_LRATE, 0, YM_COLLFO}, {"VIB", "LFO > PITCH", P_LD_PIT, 0, YM_COLLFO},
+                              {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YM_PL},
+        YEI_FX_PAGE_C(YM_COLFX, YM_PC),
     },
     .pad = {
-        {"KNOBS", 0xFF8C3A}, {"RANGE", 0xC98A4B}, {"GROUP", 0x7A4A2A}, {"SAW", 0xF4C27A},
-        {"TRI", 0xF4C27A}, {"SQR", 0xF4C27A}, {"PULSE", 0xF4C27A}, {"GLIDE", 0xC98A4B},
-        {"OSC 2 +7", 0xC98A4B}, {"OSC 2 +12", 0xC98A4B}, {"OSC 2 -12", 0xC98A4B}, {"LEGATO", 0xC98A4B},
-        {"LFO TRIG", 0xFFB020}, {"HOLD", 0x8C5AD8}, {"ARP", 0x8C5AD8}, {"MANUAL", 0x8C5AD8},
+        {"KNOBS", YM_PA}, {"RANGE", YM_PB}, {"GROUP", YM_PA}, {"SAW", YM_PA},
+        {"TRI", YM_PA}, {"SQR", YM_PA}, {"PULSE", YM_PA}, {"GLIDE", YM_PB},
+        {"OSC 2 +7", YM_PC}, {"OSC 2 +12", YM_PC}, {"OSC 2 -12", YM_PC}, {"LEGATO", YM_PB},
+        {"LFO TRIG", YM_PL}, {"HOLD", YEI_PAD_PERF}, {"ARP", YEI_PAD_PERF}, {"MANUAL", YEI_PAD_PERF},
     },
     .pad_press = ymono_press,
     .pad_lit = ymono_lit,

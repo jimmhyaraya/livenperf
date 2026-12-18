@@ -9,12 +9,22 @@
  * globals G_RTYPE (with its size and damping fixed per type), G_JDTYPE, G_JDTIME (fx.c jr_delay).
  * No sequencer (Yei): SEQ steps the chorus (OFF -> I -> II -> I+II -> OFF; held: OFF), SEQ PLAY the arpeggio's mode
  * (OFF -> UP -> DN -> .. -> CHORD -> UP; held: OFF), pads 9..12 and 15 still set them directly. */
-#define J6_DCO 0x2878FFu                /* the pads' sections: DCO VCF VCA CHORUS LFO SYSTEM */
-#define J6_VCF 0xFF500Au
-#define J6_VCA 0x3CDC3Cu
-#define J6_CHO 0x00C8AAu
-#define J6_LFO 0xFFA000u
-#define J6_SYS 0x9646FFu
+/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
+ * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
+#define J6_COL0 RGB(110, 155, 224)   /* #6e9be0 */
+#define J6_COL1 RGB(152, 184, 233)   /* #98b8e9 */
+#define J6_COLFX RGB(68, 126, 215)   /* #447ed7 */
+#define J6_COLLFO RGB(202, 219, 244)   /* #cadbf4 */
+#define J6_PA 0x0065FFu
+#define J6_PB 0x263BFFu
+#define J6_PC 0x26BDFFu
+#define J6_PL 0x8CBAFFu
+#define J6_DCO J6_PA                    /* the pads' sections: DCO VCF VCA CHORUS LFO SYSTEM, shades of the blue */
+#define J6_VCF J6_PB
+#define J6_VCA J6_PC
+#define J6_CHO 0x26FEFFu
+#define J6_LFO J6_PL
+#define J6_SYS YEI_PAD_PERF
 
 /* WAVE (E0: 0 SAW, 1 PLS, 2 S+P, 3 OFF) from the PULSE and SAW switches */
 static void j6_wave(int saw, int pls) { yei_put(TSEL, P_E0, saw && pls ? 2 : saw ? 0 : pls ? 1 : 3); }
@@ -140,19 +150,19 @@ static const char *j6_status(void)
 }
 
 const yei_panel_t YEI_P106 = {
-    ENGI_JUNO, "J-106", "106", RGB(200, 16, 46), RGB(31, 79, 180), RGB(255, 59, 47),
+    ENGI_JUNO, "J-106", "106", RGB(63, 109, 184), RGB(14, 24, 40), J6_COL0,   /* band #3f6db8, bottom #0e1828 */
     {
-        {"VCF", RGB(255, 122, 69),
+        {"VCF", J6_COL0,
          {{"FRQ", "FREQ", P_E4, 0, 0}, {"RES", "RES", P_E5, 0, 0}, {"ENV", "ENV", YEI_K_ENV, 0, 0},
           {"KYB", "KYBD", P_E7, 0, 0}, {"LFO", "VCF LFO", P_LD_FLT, 0, 0}, {"HPF", "HPF", P_E6, 1, 0},
-          {"RTE", "LFO RATE", P_LRATE, 0, RGB(242, 180, 65)}, {"DLY", "LFO DELAY", P_LFADE, 0, RGB(242, 180, 65)}},
-         0xFF5A00},
-        {"DCO", RGB(255, 72, 72),
+          {"RTE", "LFO RATE", P_LRATE, 0, J6_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, J6_COLLFO}},
+         J6_PA},
+        {"DCO", J6_COL1,
          {{"LFO", "DCO LFO", P_LD_PIT, 0, 0}, {"PWM", "PWM", YEI_K_PWM, 0, 0}, {"SUB", "SUB", P_E2, 0, 0},
           {"NOI", "NOISE", P_E3, 0, 0}, {"LVL", "VCA LEVEL", P_LEVEL, 0, 0}, {"POR", "PORTA", P_GLIDE, 0, 0},
           {"TUN", "TUNE", YEI_K_TUNE, 0, 0}, {"", "", 0, 0, 0}},
-         0xFF0000},
-        {"FX", YEI_FX_COL, YEI_FX_KNOBS, YEI_FX_PAD},
+         J6_PL},
+        {"FX", J6_COLFX, YEI_FX_KNOBS, J6_PC},
     },
     {{"KNOBS", J6_DCO}, {"RANGE", J6_DCO}, {"GROUP", J6_SYS}, {"PULSE", J6_DCO}, {"SAW", J6_DCO}, {"PWM", J6_DCO},
      {"ENV +/-", J6_VCF}, {"VCA", J6_VCA}, {"CHORUS OFF", J6_CHO}, {"CHORUS I", J6_CHO}, {"CHORUS II", J6_CHO},

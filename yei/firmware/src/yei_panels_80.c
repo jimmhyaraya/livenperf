@@ -15,12 +15,20 @@
  *   SEQ PLAY the balance mirrored (I <-> II: BALANCE v -> 127 - v; I+II stays) */
 #include "yei_panels_common.h"
 
-#define Y80_C_LAY 0xCA4Du        /* #c8486a */
-#define Y80_C_FLT 0xF44Bu        /* #f08a5d */
-#define Y80_LYR 0xC8486Au        /* pads: the layers' waves */
-#define Y80_BAL 0xE0526Eu        /* .. the balance */
-#define Y80_LFO 0xF08A5Du        /* .. the LFO */
-#define Y80_PRF 0x8C5AD8u        /* .. HOLD ARP MANUAL (as J-PRO's) */
+/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
+ * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
+#define Y80_COL0 0xB3F8u   /* #b77fc4 */
+#define Y80_COL1 0xCD1Au   /* #cba2d4 */
+#define Y80_COLFX 0xA2F6u   /* #a35cb4 */
+#define Y80_COLLFO 0xE67Cu   /* #e2cce7 */
+#define Y80_PA 0xCF00FFu
+#define Y80_PB 0xFF26E7u
+#define Y80_PC 0x9526FFu
+#define Y80_PL 0xE98CFFu
+#define Y80_LYR Y80_PA           /* pads: the layers' waves */
+#define Y80_BAL Y80_PB           /* .. the balance */
+#define Y80_LFO Y80_PL           /* .. the LFO */
+#define Y80_PRF YEI_PAD_PERF     /* .. HOLD ARP MANUAL (as every synth's) */
 
 /* the balance's three positions (BALANCE, P_E3) */
 static uint32_t y80_bal(const track_t *t)
@@ -114,23 +122,23 @@ const yei_panel_t YEI_P80 = {
     .engi = ENGI_DUAL,
     .logo = "JC80",
     .model = "80",
-    .band = 0x88E7,               /* #8b1e3f */
-    .band2 = 0x2842,              /* #2a0a14 */
-    .seg = 0xE28D,                /* #e0526e */
+    .band = 0x8A73u,   /* #8a4e9a */
+    .band2 = 0x1884u,   /* #1e1122: the band at 22 % */
+    .seg = 0xB3F8u,   /* #b77fc4: the preset number, the bars' colour */
     .pg = {
-        {"LAYERS", Y80_C_LAY, {{"WV1", "LAYER I WAVE", P_E0, 1, 0}, {"WV2", "LAYER II WAV", P_E1, 1, 0},
+        {"LAYERS", Y80_COL0, {{"WV1", "LAYER I WAVE", P_E0, 1, 0}, {"WV2", "LAYER II WAV", P_E1, 1, 0},
                                {"DET", "DETUNE II", P_E2, 2, 0}, {"BAL", "BALANCE", P_E3, 0, 0},
-                               {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"PWM", "PWM", P_LD_SHP, 0, YEI_C_LFO},
-                               {"TRM", "TREMOLO", P_LD_AMP, 0, YEI_C_LFO}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
-        {"FILTER", Y80_C_FLT, {{"BRI", "BRILLIANCE", P_E4, 0, 0}, {"RES", "RESONANCE", P_E5, 0, 0},
+                               {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"PWM", "PWM", P_LD_SHP, 0, Y80_COLLFO},
+                               {"TRM", "TREMOLO", P_LD_AMP, 0, Y80_COLLFO}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}, Y80_PA},
+        {"FILTER", Y80_COL1, {{"BRI", "BRILLIANCE", P_E4, 0, 0}, {"RES", "RESONANCE", P_E5, 0, 0},
                                {"HPF", "HPF", P_E6, 0, 0}, {"IL", "INITIAL LVL", P_E7, 2, 0},
-                               {"AL", "ATTACK LVL", P_ED_FLT, 2, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YEI_C_LFO},
-                               {"VIB", "LFO > PITCH", P_LD_PIT, 0, YEI_C_LFO},
-                               {"MOD", "LFO > FILTER", P_LD_FLT, 0, YEI_C_LFO}}},
-        YEI_FX_PAGE,
+                               {"AL", "ATTACK LVL", P_ED_FLT, 2, 0}, {"RTE", "LFO RATE", P_LRATE, 0, Y80_COLLFO},
+                               {"VIB", "LFO > PITCH", P_LD_PIT, 0, Y80_COLLFO},
+                               {"MOD", "LFO > FILTER", P_LD_FLT, 0, Y80_COLLFO}}, Y80_PL},
+        YEI_FX_PAGE_C(Y80_COLFX, Y80_PC),
     },
     .pad = {
-        {"KNOBS", 0xF08A5D}, {"RANGE", 0x8B1E3F}, {"GROUP", 0x8B1E3F}, {"I SAW", Y80_LYR},
+        {"KNOBS", Y80_PA}, {"RANGE", Y80_PC}, {"GROUP", Y80_PA}, {"I SAW", Y80_LYR},
         {"I PULSE", Y80_LYR}, {"I SINE", Y80_LYR}, {"II SAW", Y80_LYR}, {"II PULSE", Y80_LYR},
         {"II SINE", Y80_LYR}, {"LAYER I", Y80_BAL}, {"LAYER II", Y80_BAL}, {"I+II", Y80_BAL},
         {"LFO WAVE", Y80_LFO}, {"HOLD", Y80_PRF}, {"ARP", Y80_PRF}, {"MANUAL", Y80_PRF},

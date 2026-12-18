@@ -93,6 +93,8 @@ typedef struct {
  * DRIVE and the INSERT effect. In a table: {"FX", YEI_FX_COL, YEI_FX_KNOBS, YEI_FX_PAD} */
 #define YEI_FX_COL RGB(86, 150, 255)
 #define YEI_FX_PAD 0x0046FFu
+/* Yei 0.1.1: HOLD ARP MANUAL's pads on every synth (performance, not the sound): white, apart from any synth's hue */
+#define YEI_PAD_PERF 0xF0F0F0u
 #define YEI_FX_KNOBS {{"VOL", "VOLUME", YEI_K_VOLUME, 0, 0}, {"RTY", "REV TYPE", YEI_K_REVTYPE, 1, 0},          \
                       {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DLYTYPE, 1, 0},              \
                       {"TIM", "DLY TIME", YEI_K_DLYTIME, 0, 0}, {"DLY", "DLY LEVEL", P_DLY, 0, 0},              \

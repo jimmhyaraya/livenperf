@@ -17,8 +17,16 @@
  *   SEQ PLAY UNISON on / off (every voice on one note, detuned: P_VOICE UNISON <-> POLY; mono presets: LEGATO) */
 #include "yei_panels_common.h"
 
-#define YF_C_OSC 0xF649u         /* #f2c94c */
-#define YF_C_MOD 0xFCCAu         /* #ff9a52 */
+/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
+ * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
+#define YF_COL0 0xE66Bu   /* #e3cf5c */
+#define YF_COL1 0xEEF1u   /* #eadc88 */
+#define YF_COLFX 0xDE06u   /* #dcc230 */
+#define YF_COLLFO 0xF757u   /* #f3ebbc */
+#define YF_PA 0xFFD900u
+#define YF_PB 0xDEFF26u
+#define YF_PC 0xFF9E26u
+#define YF_PL 0xFFEE8Cu
 
 static ypn_keep_t yf_wb;                         /* B's wave before LO FREQ + 1 (this load's, YEI-P-13; SAW) */
 
@@ -108,26 +116,26 @@ const yei_panel_t YEI_PFIVE = {
     .engi = ENGI_POLYMOD,
     .logo = "J-PRO",
     .model = "POLY 5",
-    .band = 0xBC85,               /* #b8902f */
-    .band2 = 0x18E3,              /* #1d1d1f */
-    .seg = 0xF649,                /* #f2c94c */
+    .band = 0xB4C5u,   /* #b79a28 */
+    .band2 = 0x2901u,   /* #282209: the band at 22 % */
+    .seg = 0xE66Bu,   /* #e3cf5c: the preset number, the bars' colour */
     .pg = {
-        {"OSC", YF_C_OSC, {{"WA", "OSC A WAVE", P_E0, 1, 0}, {"WB", "OSC B WAVE", P_E1, 1, 0},
+        {"OSC", YF_COL0, {{"WA", "OSC A WAVE", P_E0, 1, 0}, {"WB", "OSC B WAVE", P_E1, 1, 0},
                            {"TNB", "OSC B TUNE", P_E2, 1, 0}, {"MXB", "OSC B LEVEL", P_E3, 0, 0},
                            {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0},
-                           {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}},
-        {"MOD+FLT", YF_C_MOD, {{"CUT", "CUTOFF", P_E6, 0, 0}, {"RES", "RESONANCE", P_E7, 0, 0},
+                           {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YF_PA},
+        {"MOD+FLT", YF_COL1, {{"CUT", "CUTOFF", P_E6, 0, 0}, {"RES", "RESONANCE", P_E7, 0, 0},
                                {"ENV", "FILTER ENV", P_ED_FLT, 2, 0}, {"PM", "POLY MOD", P_E4, 0, 0},
-                               {"DST", "PM DEST", P_E5, 1, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YEI_C_LFO},
-                               {"VIB", "LFO > PITCH", P_LD_PIT, 0, YEI_C_LFO},
-                               {"MOD", "LFO > FILTER", P_LD_FLT, 0, YEI_C_LFO}}},
-        YEI_FX_PAGE,
+                               {"DST", "PM DEST", P_E5, 1, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YF_COLLFO},
+                               {"VIB", "LFO > PITCH", P_LD_PIT, 0, YF_COLLFO},
+                               {"MOD", "LFO > FILTER", P_LD_FLT, 0, YF_COLLFO}}, YF_PL},
+        YEI_FX_PAGE_C(YF_COLFX, YF_PC),
     },
     .pad = {
-        {"KNOBS", 0xFF9A52}, {"RANGE", 0xB8902F}, {"GROUP", 0xB8902F}, {"A SAW", 0xF2C94C},
-        {"A PULSE", 0xF2C94C}, {"SYNC", 0xF2C94C}, {"B SAW", 0xE0B24A}, {"B TRI", 0xE0B24A},
-        {"B PULSE", 0xE0B24A}, {"B LO FREQ", 0xE0B24A}, {"PM>FREQ", 0xFF9A52}, {"PM>PW", 0xFF9A52},
-        {"PM>FILT", 0xFF9A52}, {"HOLD", 0x8C5AD8}, {"ARP", 0x8C5AD8}, {"MANUAL", 0x8C5AD8},
+        {"KNOBS", YF_PA}, {"RANGE", YF_PL}, {"GROUP", YF_PA}, {"A SAW", YF_PA},
+        {"A PULSE", YF_PA}, {"SYNC", YF_PA}, {"B SAW", YF_PB}, {"B TRI", YF_PB},
+        {"B PULSE", YF_PB}, {"B LO FREQ", YF_PB}, {"PM>FREQ", YF_PC}, {"PM>PW", YF_PC},
+        {"PM>FILT", YF_PC}, {"HOLD", YEI_PAD_PERF}, {"ARP", YEI_PAD_PERF}, {"MANUAL", YEI_PAD_PERF},
     },
     .pad_press = yfive_press,
     .pad_lit = yfive_lit,

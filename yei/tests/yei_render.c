@@ -630,6 +630,33 @@ int main(int argc, char **argv)
     ydraw();
     yshot("j106_write");
     jr_write = 0;
+    {   /* Yei 0.1.1: the widest preset name of every group fits the top band with its asterisk (AF_J, else AF_M, within
+         * 226 px: as before); the J-106's widest, shown */
+        char n[24];
+        uint32_t g, l, best = 0, bw = 0, worst = 0;
+        int ok = 1;
+        for (g = 0; g < YEI_GU; g++)
+            for (l = 0; l < yg_count(g); l++) {
+                uint32_t w;
+                if (!jr_name_of(g * YEI_GSIZE + l, n))
+                    continue;
+                str_cpy(n + str_len(n), "*", sizeof n - str_len(n));
+                w = (uint32_t)text_w(&AF_J, n) <= 226u ? (uint32_t)text_w(&AF_J, n) : (uint32_t)text_w(&AF_M, n);
+                if (w > 226u)
+                    ok = 0;
+                if (w > worst)
+                    worst = w;
+                if (YEI_GROUPS[g].engi == ENGI_JUNO && (uint32_t)text_w(&AF_J, n) > bw)
+                    bw = (uint32_t)text_w(&AF_J, n), best = g * YEI_GSIZE + l;
+            }
+        printf("yei: widest name %u px (J-106's in AF_J: %u px, %c%u%u)\n", (unsigned)worst, (unsigned)bw,
+               YEI_GROUPS[best / YEI_GSIZE].letter, (unsigned)(best % 64u / 8u + 1u), (unsigned)(best % 8u + 1u));
+        ycheck(ok, "Yei 0.1.1: every preset name fits the top band (with the asterisk)");
+        yload(best);
+        jr_page = 0;
+        ydraw();
+        yshot("j106_longname");
+    }
     jr_page = 0;
     yload(YEI_GO * YEI_GSIZE + 1u);                     /* J-COMBO: O12 */
     ydraw();

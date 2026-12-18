@@ -20,8 +20,16 @@
  *   SEQ PLAY ROTARY SLOW <-> FAST (from OFF: FAST) */
 #include "yei_panels_common.h"
 
-#define YC_C_VOI 0xFB4Bu         /* #ff6b5a */
-#define YC_C_VIB 0xFE89u         /* #ffd34d */
+/* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
+ * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
+#define YC_COL0 0xE329u   /* #e0664a */
+#define YC_COL1 0xE44Eu   /* #e78b76 */
+#define YC_COLFX 0xD224u   /* #d34524 */
+#define YC_COLLFO 0xF5B5u   /* #f0b7aa */
+#define YC_PA 0xFF3000u
+#define YC_PB 0xFF9026u
+#define YC_PC 0xFF263Fu
+#define YC_PL 0xFFA28Cu
 #define YC_VIB_DEF 2             /* VIB ON with no depth kept: LIVEnPERF's COMBO presets' */
 #define YC_SLOW 86               /* VIB FAST off / on: P_LRATE (4.6 Hz, 7.8 Hz) */
 #define YC_FAST 96
@@ -117,25 +125,25 @@ const yei_panel_t YEI_PCOMBO = {
     .engi = ENGI_WHEEL,
     .logo = "J-COMBO",
     .model = "COMBO",
-    .band = 0xD145,               /* #d62828 */
-    .band2 = 0x38A2,              /* #3a1416 */
-    .seg = 0xD145,                /* #d62828 */
+    .band = 0xC246u,   /* #c04a30 */
+    .band2 = 0x2881u,   /* #2a100b: the band at 22 % */
+    .seg = 0xE329u,   /* #e0664a: the preset number, the bars' colour */
     .pg = {
-        {"VOICES", YC_C_VOI, {{"REG", "REGISTRATION", YEI_K_CREG, 1, 0}, {"SUB", "SUB 16'", P_E1, 2, 0},
+        {"VOICES", YC_COL0, {{"REG", "REGISTRATION", YEI_K_CREG, 1, 0}, {"SUB", "SUB 16'", P_E1, 2, 0},
                               {"BDY", "BODY 8' 4'", P_E2, 2, 0}, {"TOP", "TOP", P_E3, 2, 0},
                               {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
-                              {"DRV", "DRIVE", P_E6, 0, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}},
-        {"VIBRATO", YC_C_VIB, {{"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "VIB RATE", P_LRATE, 0, 0},
+                              {"DRV", "DRIVE", P_E6, 0, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YC_PA},
+        {"VIBRATO", YC_COL1, {{"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "VIB RATE", P_LRATE, 0, 0},
                                {"ROT", "ROTARY", P_E7, 1, 0}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
-                               {"CHO", "CHORUS", P_CHOR, 0, 0}, {"REV", "REVERB", P_REV, 0, YEI_C_FX},
-                               {"TRM", "TREMOLO", P_LD_AMP, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
-        YEI_FX_PAGE,
+                               {"CHO", "CHORUS", P_CHOR, 0, 0}, {"REV", "REVERB", P_REV, 0, YC_COLFX},
+                               {"TRM", "TREMOLO", P_LD_AMP, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}, YC_PB},
+        YEI_FX_PAGE_C(YC_COLFX, YC_PC),
     },
     .pad = {
-        {"KNOBS", 0xFF6B5A}, {"RANGE", 0xD62828}, {"GROUP", 0xD62828}, {"VIB ON", 0xFFD34D},
-        {"VIB FAST", 0xFFD34D}, {"PERC", 0xFF6B5A}, {"ROTARY", 0xFF6B5A}, {"BASS", 0xFF6B5A},
-        {"GARAGE", 0xE8D9B5}, {"SKA", 0xE8D9B5}, {"SURF", 0xE8D9B5}, {"PSYCH", 0xE8D9B5},
-        {"BRIGHT", 0xE8D9B5}, {"HOLD", 0x8C5AD8}, {"ARP", 0x8C5AD8}, {"DEEP", 0xE8D9B5},
+        {"KNOBS", YC_PA}, {"RANGE", YC_PC}, {"GROUP", YC_PA}, {"VIB ON", YC_PB},
+        {"VIB FAST", YC_PB}, {"PERC", YC_PA}, {"ROTARY", YC_PA}, {"BASS", YC_PA},
+        {"GARAGE", YC_PL}, {"SKA", YC_PL}, {"SURF", YC_PL}, {"PSYCH", YC_PL},
+        {"BRIGHT", YC_PL}, {"HOLD", YEI_PAD_PERF}, {"ARP", YEI_PAD_PERF}, {"DEEP", YC_PL},
     },
     .pad_press = ycombo_press,
     .pad_lit = ycombo_lit,

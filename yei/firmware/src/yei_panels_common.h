@@ -27,11 +27,13 @@
 #define YEI_C_FX 0x4D1Fu          /* #4aa3ff: the FX page */
 #define YEI_C_LFO 0xFE89u         /* #ffd34d: the LFO knobs */
 /* the FX page, J-106's (jr106.c JR_NF and jr_turn's FX case) */
-#define YEI_FX_PAGE                                                                                    \
-    {"FX", YEI_C_FX, {{"VOL", "VOLUME", YEI_K_VOLUME, 0, 0}, {"RTY", "REV TYPE", YEI_K_RTYPE, 1, 0}, \
+#define YEI_FX_PAGE YEI_FX_PAGE_C(YEI_C_FX, 0)
+/* .. in the synth's own colour (Yei 0.1.1: each synth one hue, its FX page a darker shade of it) and its KNOBS pad's */
+#define YEI_FX_PAGE_C(col, pad)                                                                        \
+    {"FX", col, {{"VOL", "VOLUME", YEI_K_VOLUME, 0, 0}, {"RTY", "REV TYPE", YEI_K_RTYPE, 1, 0}, \
                       {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0},     \
                       {"DTM", "DLY TIME", YEI_K_DTIME, 0, 0}, {"DLY", "DLY LEVEL", P_DLY, 0, 0},     \
-                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, 0}}}
+                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, 0}}, pad}
 
 /* the framework's (the panel framework that replaces jr106.c): a track parameter set as a knob or a pad sets it (jr106.c
  * jr_put: the value, motion_capture, the patch marked changed, the screen redrawn), and MANUAL (jr106.c jr_pad 15: the
