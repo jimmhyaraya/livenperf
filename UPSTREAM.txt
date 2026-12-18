@@ -328,6 +328,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   - tools/build.py, fm1pkg_make.py, fm1_install.py: BOARD=smk37, its package and the Pro's flash part.
   - tools/build.py --release X.Y also sets LNP_VERSION (splash.c, GLO > INFO): the screen says the package's version
     (Jim 2026-12-08, v0.6).
+  - (2.1, risks R6) tools/build.py --release X.Y also sets LNP_REL = X * 10 + Y (INFO's last byte, lnp_bk.c
+    lnp_on_ed_info; tools/build.py:70, :213-214, :397, marked "LIVEnPERF 2.1").
   - (Jim 2026-12-06: FM-1, SMK-37 Pro and SMK-37 Elite, three packages) release.yml: the MODEL=elite builds
     (livenperf-smk37-elite-X.Y[-test].fwsc, identity SMK-37 Elite_9XY, loader ota-SMK-37 Elite_9XY, recovery
     SMK-37 Elite_000; build.py's MODEL as Snoop37's), lnp_size_smk_elite lines. hal/fm1_flash_id.h: no part tied to
