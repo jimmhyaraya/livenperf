@@ -1962,6 +1962,12 @@ UI_SMALL static void lnp_bgo(uint32_t v, int load)       /* row v selected; hear
 {
     const lnp_acts_t *t;
     lnp_bsel = (uint16_t)v;
+    if (load && v && v < LNP_BN && !is_drum(TSEL) && ((lnp_smp_sub >> song.sel) & 1u))
+        lnp_smp_unsub(song.sel);                         /* (2.2, QA L21-01's edge: a row heard over a SAMPLE sound
+                                                         * played as TINE EP is the track's sound now, FM6's TINE EP itself
+                                                         * too (the track has it: nothing loaded), and the notice goes with
+                                                         * the old row; a SAMPLE row without its set: said again,
+                                                         * lnp_smp_fb) */
     if (load && v && v < LNP_BN && !is_drum(TSEL) && lnp_btsid() != lnp_bsid(v)) {
         if (v < LNP_BO) {
             preset_go(v - 1u);

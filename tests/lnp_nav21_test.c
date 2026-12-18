@@ -1019,7 +1019,18 @@ int main(int argc, char **argv)
          CHECK(ui.msg_t && strstr(ui.msg, "NOT INSTALLED"), "L21-01: its notice (%s)", ui.msg_t ? ui.msg : "");
          lnp_bgo(v2, 1); frames(2);
          CHECK(!(ui.msg_t && strstr(ui.msg, "NOT INSTALLED")), "L21-01: another row, the notice gone (%s)",
-               ui.msg_t ? ui.msg : ""));
+               ui.msg_t ? ui.msg : "");
+         for (v2 = lnp_bnext(-1, 1); v2 < LNP_BN && !(lnp_beng(lnp_bsid(v2)) == ENGI_FM6 && !(lnp_bsid(v2) & 0x8000u) &&
+                                                     !bank_pi[bank_list[lnp_bsid(v2) % NBANK]]); v2 = lnp_bnext((int32_t)v2, 1))
+             ;                                           /* (2.2: FM6's first preset, TINE EP: the one played for a SAMPLE) */
+         CHECK(v2 < LNP_BN, "L21-01: FM6's TINE EP row (%u)", v2);
+         lnp_bgo(v, 1); frames(2);
+         CHECK(ui.msg_t && strstr(ui.msg, "NOT INSTALLED") && lnp_smp_subbed(song.sel), "L21-01: the SAMPLE row again, "
+               "played as TINE EP (%s)", ui.msg_t ? ui.msg : "");
+         lnp_bgo(v2, 1); frames(2);
+         CHECK(!(ui.msg_t && strstr(ui.msg, "NOT INSTALLED")) && !lnp_smp_subbed(song.sel) &&
+               trk[song.sel].eng_req == ENGI_FM6 && !trk[song.sel].preset, "L21-01 (2.2): TINE EP's row, the notice gone, "
+               "TINE EP the track's own (%s)", ui.msg_t ? ui.msg : ""));
     FORK(int32_t y, x, ink = 0, bank;                    /* F21-02, M21-12, M21-14: Show's BANK LIST */
          char tg[24];
          lnp_show = 1; lnp_stage = 1; ui.force = 1; frames(3); ui.msg_t = 0; ui.force = 1; frames(2);
