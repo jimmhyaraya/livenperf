@@ -2066,7 +2066,8 @@ static void lnp_arm_obj(char *b)                         /* what the question on
         lnp_slot_label(b, lnp_set.slot[lnp_pos]);
     } else if (g == GR_LLIB) {
         lnp_slot_label(b, lnp_slot);
-    } else if (g == GR_LSND && ui.arm != 0xDFu) {        /* (STORE, CLEAR: the sound; INIT: the track's, below) */
+    } else if (g == GR_LSND) {                           /* (STORE, CLEAR, INIT: the row's place; 2.1, QA F21-03: INIT
+                                                          * too, was the track's) */
         str_cpy(b, "PLACE ", 12);                       /* (2.1: the page's 16 PLACES) */
         fmt_int(b + 6, (int32_t)lnp_snd_sel + 1);
     } else if (g == GR_LSND || g == GR_LPAT) {
@@ -3233,12 +3234,20 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
             ui_message(LNP_ENTRY(n) ? "ENTRY: ARP ON THE 1" : "ENTRY: NOW");   /* (1.2: the arp waits, not the sound) */
             ui.msg_t = 90;                               /* (1.1.1: long enough to be read, Jim on the Elite) */
         }
-    } else if (slot == 6u && lnp_armed(0xDFu, "INIT")) {   /* INIT: the selected track's sound from its engine's start */
-        if (drum) {
-            ui_message("NOT ON DRUMS");
+    } else if (slot == 6u && lnp_snd_kind(s, n) != LNP_SND_PART) {   /* (2.1, QA F21-03: INIT is the row's, as STORE and
+                                                      * CLEAR: no question on an empty place, nor on the drums) */
+        ui_message(lnp_snd_kind(s, n) == LNP_SND_EMPTY ? "EMPTY PLACE" : "NOT ON DRUMS");
+    } else if (slot == 6u && lnp_armed(0xDFu, "INIT")) {   /* INIT: place n's preset from its engine's start (2.1, QA
+                                                      * F21-03: the row highlighted, was the KEY's; the keys on it, as TO) */
+        lnp_pv_end(1);
+        if (lnp_place_trk(n) != t)
+            lnp_play_place(n);
+        t = lnp_place_trk(n);
+        if (t >= NPART) {
+            ui_message("EMPTY PLACE");
         } else {
-            lnp_pv_end(1);
-            sound_init(TSEL);                        /* (1.1: the engine's INIT preset) */
+            track_select(t);
+            sound_init(&trk[t]);                     /* (1.1: the engine's INIT preset) */
             ui_message("PRESET INIT");
         }
     } else if (slot == 5u && drum) {
