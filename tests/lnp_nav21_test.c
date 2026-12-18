@@ -695,6 +695,83 @@ int main(int argc, char **argv)
          CHECK(lnp_stage, "SMK: PATCH on BANKS: STAGE"));
 #endif
 
+    /* 20. (2.1, risks R1) PLACES > STORE over the player's own USER sound: other banks play it too, the question names it
+     *     and the banks ("STORE U12: IN 2 BANKS", this one counted); only here, the question as before. A write that
+     *     fails leaves the place, the USER sounds and the player as one: a new USER sound whose place was not written
+     *     is gone again, the player on its preset, the edit still there; its own USER sound: the place first (it plays
+     *     it already), a USER write that fails says so, the place still on it */
+    FORK(uint32_t c = lnp_cur, t = song.sel, pl = lnp_tsnd[song.sel], o = LNP_NONE, u, j;
+         char q[24];
+         edit_preset();
+         t = song.sel, pl = lnp_tsnd[t];
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2); lnp_knob_snd(5, 1); frames(2);
+         u = user_of(&trk[t]);
+         CHECK(u < UP_SLOTS && lnp_su(&lnp_song(c)->snd[pl]) == u + 1u, "R1: a USER sound for the edit (%u, %s)", u, ui.msg);
+         trk[t].p[P_ATK] = (int16_t)(trk[t].p[P_ATK] < 60 ? trk[t].p[P_ATK] + 5 : trk[t].p[P_ATK] - 5); frames(2);
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2);
+         CHECK(lnp_snd_edited(t) && ui.arm == 0xD6u && strstr(ui.msg, "STORE PLACE") && !strstr(ui.msg, "BANKS"),
+               "R1: its USER sound in this bank only: the question as before (%s)", ui.msg);
+         lnp_disarm();
+         for (j = 0; j < lnp_set.n && o == LNP_NONE; j++)
+             if (lnp_set.slot[j] != c)
+                 o = lnp_set.slot[j];
+         CHECK(o != LNP_NONE && lnp_put_snd_to(o, 5, t, u) == 0 && lnp_user_songs(u) == 2u,
+               "R1: another bank plays it too (bank %u, %u banks)", o, lnp_user_songs(u));
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2);
+         str_cpy(q, "STORE ", sizeof q), up_slot_label(q + 6, u), str_cpy(q + str_len(q), ": IN 2 BANKS", sizeof q - str_len(q));
+         CHECK(ui.arm == 0xD6u && ui.msg_t && !strcmp(ui.msg, q), "R1: the question names it (%s, not %s)", ui.msg, q);
+         CHECK(lnp_snd_edited(t) && lnp_su(&lnp_song(o)->snd[5]) == u + 1u, "R1: nothing stored yet");
+         lnp_knob_snd(5, 1); frames(2);
+         CHECK(user_of(&trk[t]) == u && !lnp_snd_edited(t) && strstr(ui.msg, "PRESET STORED IN U"),
+               "R1: SAVE again: into it (user %u, %s)", user_of(&trk[t]), ui.msg));
+    FORK(uint32_t c = lnp_cur, t, pl, n0, k, d;          /* (a new USER sound, the place's write fails) */
+         int16_t a;
+         edit_preset();
+         t = song.sel, pl = lnp_tsnd[t], a = trk[t].p[P_ATK], n0 = up_count(), k = lnp_ufree();
+         d = fl_progs; up_store(k, "R1"); d = fl_progs - d; up_put(k, 0, 0);   /* (the programs a USER write takes) */
+         CHECK(t < NPART && pl < LNP_SNDS && user_of(&trk[t]) >= UP_SLOTS && up_count() == n0 && d > 0u,
+               "R1 fail: a factory preset edited (%u programs)", d);
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2);
+         fl_fail_at = (int)d + 1;                        /* (the USER sound written, the bank's first program fails) */
+         lnp_knob_snd(5, 1); frames(2); fl_fail_at = -1;
+         CHECK(!strcmp(ui.msg, "STORE FAILED") && user_of(&trk[t]) >= UP_SLOTS && !up_used(k) && up_count() == n0,
+               "R1 fail: no USER sound left, the player on its preset (%s, user %u, %u used)", ui.msg, user_of(&trk[t]),
+               up_count());
+         CHECK(lnp_snd_edited(t) && trk[t].p[P_ATK] == a && !lnp_su(&lnp_song(c)->snd[pl]) && lnp_tsnd[t] == pl,
+               "R1 fail: the edit still there, the place as it was (place's user %u)", lnp_su(&lnp_song(c)->snd[pl])));
+    FORK(uint32_t c = lnp_cur, t, pl, p2, u, d;          /* (its own USER sound: the place's write fails, then the USER's) */
+         int16_t a, v[P_COUNT];
+         edit_preset();
+         t = song.sel, pl = lnp_tsnd[t], p2 = (pl + 7u) % LNP_SNDS;
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2); lnp_knob_snd(5, 1); frames(2);
+         u = user_of(&trk[t]);
+         trk[t].p[P_ATK] = (int16_t)(trk[t].p[P_ATK] < 60 ? trk[t].p[P_ATK] + 5 : trk[t].p[P_ATK] - 5); frames(2);
+         a = trk[t].p[P_ATK];
+         CHECK(u < UP_SLOTS && lnp_snd_edited(t), "R1 own: a USER sound edited (%u)", u);
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)p2; frames(2);   /* (another place: its write a real one) */
+         lnp_knob_snd(5, 1); frames(2);
+         fl_fail_at = 1;
+         lnp_knob_snd(5, 1); frames(2); fl_fail_at = -1;
+         up_cvalues(up_crec(u), v);
+         CHECK(!strcmp(ui.msg, "STORE FAILED") && v[P_ATK] != a && user_of(&trk[t]) == u && lnp_snd_edited(t) &&
+               lnp_su(&lnp_song(c)->snd[p2]) != u + 1u && lnp_tsnd[t] == pl,
+               "R1 own, the place fails: nothing written (%s, stored ATK %d, edit %d)", ui.msg, v[P_ATK], a);
+         d = fl_progs; lnp_put_snd(pl, t); d = fl_progs - d;   /* (its own place: on it already, nothing to write) */
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2);
+         fl_fail_at = (int)d + 1;                        /* (the place written, the USER sound's first program fails) */
+         lnp_knob_snd(5, 1); frames(2); fl_fail_at = -1;
+         up_cvalues(up_crec(u), v);
+         CHECK(!strncmp(ui.msg, "STORE FAILED: U", 15) && v[P_ATK] != a && user_of(&trk[t]) == u && lnp_snd_edited(t) &&
+               lnp_su(&lnp_song(c)->snd[pl]) == u + 1u && lnp_tsnd[t] == pl,
+               "R1 own, the USER write fails: said, the place on it, the edit still there (%s, stored ATK %d)", ui.msg,
+               v[P_ATK]));
+
     if (fails)
         printf("lnp_nav21: %d failures\n", fails);
     else
