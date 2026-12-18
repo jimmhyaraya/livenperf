@@ -547,8 +547,9 @@ int main(int argc, char **argv)
          bdown(B_HOME); frames(3); bup(B_HOME); frames(2);
          CHECK(lnp_stage && !(ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK")), "PRESETS > HOME: STAGE, the notice gone (%s)",
                ui.msg_t ? ui.msg : ""));
-    FORK(press(B_SAVE); press(B_SAVE);                  /* (2.2, UX: the notice goes with the next control: KNOB 2) */
-         CHECK(lnp_pon_on(), "PRESETS > SAVE: PUT IN BANK's places");
+    FORK(press(B_SAVE); knob(EN_PRESET, 2); press(B_SAVE);   /* (2.2, UX: the notice goes with the next control:
+                                                          * KNOB 2; ALL PRESETS 3/4, Jim) */
+         CHECK(lnp_pon_on(), "ALL PRESETS > SAVE: PUT IN BANK's places");
          bdown(B_HOME); frames(3); bup(B_HOME); frames(2);
          CHECK(!lnp_pon_on() && g_now() == GR_BROWSE && ui.msg_t && !strcmp(ui.msg, "NOT PUT IN BANK"),
                "places > HOME: NOT PUT IN BANK on PRESETS (%s)", ui.msg_t ? ui.msg : "");
@@ -1149,7 +1150,7 @@ int main(int argc, char **argv)
              knob(EN_K2, -1), seen |= lnp_btype == 11u;
          CHECK(seen == !none, "F21-04: the other way too");
          CHECK(lnp_btype == 0u, "TYPE: ALL the other end, no wrap to FAV (2.2, UX) (%u)", lnp_btype));
-    FORK(press(B_SAVE);                                 /* M21-15 */
+    FORK(press(B_SAVE); knob(EN_PRESET, 2);             /* M21-15 (2.2: ALL PRESETS 3/4) */
          for (i = 0; i < 40u && lnp_lib_eng != ENGI_SUPERSAW + 1u; i++)
              knob(EN_K3, 1);
          CHECK(!strcmp(col_val(2, 0), "SUPSAW"), "M21-15: ENGINE SUPERSAW's column: %s", col_val(2, 0));
@@ -1528,8 +1529,8 @@ int main(int argc, char **argv)
      *     ACTION knob, LNP_SEQ_UI; here called as a frame's steps), edits not saved: one fast turn of detents over
      *     frames asks, it does not answer its own question; a detent after a rest goes */
     FORK(uint32_t c = lnp_cur, w;
-         press(B_SAVE); knob(EN_PRESET, 2);
-         CHECK(g_now() == GR_LSET, "29: BANK LIST (%x)", g_now());
+         press(B_SAVE); knob(EN_PRESET, 3);             /* (2.2: BANK ORDER 4/4) */
+         CHECK(g_now() == GR_LSET, "29: BANK ORDER (%x)", g_now());
          lnp_pos = (uint8_t)(lnp_at(lnp_cur, lnp_spos) == 1 ? 2 : 1); frames(2);
          w = lnp_set.slot[lnp_pos];
          edit_preset();
