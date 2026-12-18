@@ -2884,9 +2884,9 @@ async function connect() {
       }
       access.onstatechange = onState;
     }
-    const isF = (p) => /felucca/i.test(p.name || "") && p.state !== "disconnected";
-    const input = [...access.inputs.values()].find(isF);
-    const output = [...access.outputs.values()].find(isF);
+    const isF = (p) => isDevPort(p) && p.state !== "disconnected";
+    const input = bestDevPort([...access.inputs.values()].filter(isF));
+    const output = bestDevPort([...access.outputs.values()].filter(isF));
     if (!input || !output) { sayK("nodevice"); return; }
     const link = new Link((d) => output.send(d), {
       timeout: 300,
@@ -2936,9 +2936,18 @@ function disconnect(reasonKey = "disconnected") {
   sayK(reasonKey);
 }
 
+/* the unit's USB MIDI port: Felucca, or the LIVEnPERF Yei Edition on the SMK-37 ("LIVEnPERF Yei", "Yei", "Jr-106",
+ * the SMK's own name), case ignored; the most specific name first when several match */
+const DEV_PORT_RANKS = [/yei/i, /felucca/i, /livenperf/i, /smk/i];
+function isDevPort(p) { return DEV_PORT_RANKS.some((re) => re.test((p && p.name) || "")); }
+function bestDevPort(ports) {
+  for (const re of DEV_PORT_RANKS) { const p = ports.find((q) => re.test(q.name || "")); if (p) return p; }
+  return undefined;
+}
+
 function onState(e) {
   const p = e.port;
-  if (!p || !/felucca/i.test(p.name || "")) return;
+  if (!p || !isDevPort(p)) return;
   if (dev && p.state === "disconnected" && (p.id === dev.input.id || p.id === dev.output.id)) {
     disconnect("lost");
   } else if (!dev && wantConnected && p.state === "connected" && p.type === "output") {

@@ -394,6 +394,59 @@ int main(void)
               yei_order_at(10) == 10 && order_whole());
     }
 
+    /* ---- 2nd audit Y-M2: uploads of the order cut short never lose the order in use after a reboot ---- */
+    {
+        static uint16_t l[YEI_PRESET_MAX], d[YS_OPC];
+        uint32_t round, ok = 1, ok2 = 1;
+        up_rec_t r;
+        wipe();
+        for (i = 0; i < 200u; i++)
+            l[i] = (uint16_t)(199u - i);
+        rc = yei_order_set(l, 200);                  /* 3 chunks */
+        for (i = 0; i < YS_OPC; i++)
+            d[i] = 5;                                /* (duplicates: a chunk refused) */
+        for (round = 0; round < 12u; round++) {      /* the auditor's case: 8 and more, chunk 1 refused */
+            ok &= ys_ord_begin(200) == 0 && ys_ord_chunk(0, l, YS_OPC) == 0 && ys_ord_chunk(1, d, YS_OPC) == YEI_EARG;
+            ok &= yei_order_custom() && yei_order_at(0) == 199;
+        }
+        reboot();
+        check("Y-M2: 12 uploads abandoned at chunk 1 (refused) after a whole one: after a reboot the whole one in use",
+              rc == 0 && ok && yei_order_custom() && yei_order_at(0) == 199 && yei_order_at(199) == 0 && order_whole());
+        for (round = 0; round < 12u; round++)        /* the last chunk never sent (the editor closed, USB unplugged) */
+            ok &= ys_ord_begin(200) == 0 && ys_ord_chunk(0, l, YS_OPC) == 0 && ys_ord_chunk(1, l + YS_OPC, YS_OPC) == 0;
+        reboot();
+        check("Y-M2: 12 more without their last chunk: after a reboot the same order", ok && yei_order_custom() &&
+              yei_order_at(0) == 199 && yei_order_at(199) == 0 && order_whole());
+        for (round = 0; round < 40u; round++) {      /* a power cut in chunk 0, 1 or 2 of a new upload */
+            uint32_t c, lim = round % 3u;
+            ok2 &= ys_ord_begin(200) == 0;
+            for (c = 0; c < lim; c++)
+                ok2 &= ys_ord_chunk(c, l + c * YS_OPC, YS_OPC) == 0;
+            cut_bytes = (long)(rnd() % 208u);
+            (void)ys_ord_chunk(lim, l + lim * YS_OPC, lim == 2u ? 8u : YS_OPC);
+            reboot();
+            ok2 &= yei_order_custom() && yei_order_at(0) == 199 && order_whole();
+            if (round % 4u == 3u) {                  /* saves in between: compactions move the chunks in use */
+                for (c = 0; c < 30u; c++) {
+                    rand_rec(&r, round * 100u + c);
+                    (void)ys_put_rec(rnd() % 140u, &r);
+                }
+                reboot();
+                ok2 &= yei_order_custom() && yei_order_at(0) == 199 && order_whole();
+            }
+        }
+        check("Y-M2: 40 power cuts mid-upload (chunk 0 / 1 / 2), with saves and compactions in between: the whole "
+              "order in use after every reboot", ok2);
+        l[0] = 7; l[1] = 199;
+        for (i = 2; i < 200u; i++)
+            l[i] = (uint16_t)(i - 2u < 7u ? i - 2u : i - 1u);   /* (0..198 but 7) */
+        rc = yei_order_set(l, 200);
+        reboot();
+        check("Y-M2: then a whole upload: the new order in use after a reboot", rc == 0 && yei_order_at(0) == 7 &&
+              yei_order_at(1) == 199 && yei_order_at(2) == 0 && order_whole());
+        wipe();
+    }
+
     /* ---- full ---- */
     {
         up_rec_t r;
@@ -939,6 +992,40 @@ int main(void)
             check("86 YEI_GET 300: used, JUNO, its name and values (E5 = 42)", ed_yei_u14(rep) == 300 && rep[2] == 1 &&
                   rep[3] == ENGI_JUNO && !strcmp((char *)rep + 4, "YEI PUT") &&
                   ed_rv(rep + 4 + 8 + 2 * P_E4) == 42);
+            {   /* YEI_PUT takes a record exactly as YEI_GET sent it (kind 0, the category: no 16 hi bytes), and still
+                 * UP_PUT's form (kind 0, 16 x 0, the category) */
+                static uint8_t g[1024], b[1100];
+                uint32_t gn = n, k, ok = 1;
+                memcpy(g, rep, gn);
+                ok &= gn > 4u + 8u + 2u * P_COUNT + 32u && g[gn - 2u] == 0u;   /* (kind 0, then the category) */
+                b[0] = 302 & 127; b[1] = 302 >> 7;
+                memcpy(b + 2, g + 3, gn - 3u);
+                request(ED_YEI_PUT, b, gn - 1u);
+                ok &= rep_n == 3 && ed_yei_u14(rep) == 302 && rep[2] == 0;
+                b[0] = 302 & 127;
+                n = request(ED_YEI_GET, b, 2);
+                ok &= n == gn && !memcmp(rep + 2, g + 2, gn - 2u);
+                /* UP_PUT's: 16 zero hi bytes before the category */
+                b[0] = 303 & 127; b[1] = 303 >> 7;
+                memcpy(b + 2, g + 3, gn - 4u);
+                k = 2u + gn - 4u;
+                memset(b + k, 0, 16u);
+                b[k + 16u] = g[gn - 1u];
+                request(ED_YEI_PUT, b, k + 17u);
+                ok &= rep_n == 3 && rep[2] == 0;
+                n = request(ED_YEI_GET, b, 2);
+                ok &= n == gn && !memcmp(rep + 2, g + 2, gn - 2u);
+                b[0] = 302 & 127; b[1] = 302 >> 7;           /* a kind 1 with no hi bytes: refused */
+                memcpy(b + 2, g + 3, gn - 3u);
+                b[2u + gn - 3u - 2u] = 1;
+                request(ED_YEI_PUT, b, gn - 1u);
+                ok &= rep[2] == 1;
+                check("87 YEI_PUT of a record as 86 YEI_GET sent it (kind 0, category) and as UP_PUT's (16 hi bytes): "
+                      "both stored, read back the same; kind 1 without its hi bytes refused", ok);
+                b[0] = 302 & 127; request(ED_YEI_RESET, b, 2);
+                b[0] = 303 & 127; request(ED_YEI_RESET, b, 2);
+                a[0] = 300 & 127; a[1] = 300 >> 7;
+            }
             a[0] = 301 & 127;
             n = request(ED_YEI_GET, a, 2);
             check("86 YEI_GET 301 (factory): used 0", rep[2] == 0);
