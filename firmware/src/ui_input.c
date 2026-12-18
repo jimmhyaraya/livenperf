@@ -296,6 +296,7 @@ UI_SMALL static void ui_leds(void)
     lnp_pads_leds(nl, dl, bl);                     /* (LIVEnPERF 2.0: a port's pads, lnp_pads.c lnp_pads_rgb) */
 #endif
 #endif
+    LNP_T_LEDS();                                  /* (LIVEnPERF 2.2, the hardware tests' build: TEST's LEDs over it) */
 }
 
 /* ---------------------------------------------------------- input --- */

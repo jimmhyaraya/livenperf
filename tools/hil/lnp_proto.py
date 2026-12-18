@@ -137,6 +137,36 @@ def test_req(sub, args=b""):
     return frame(TEST, bytes([sub]) + bytes(args))
 
 
+# TEST sub 13 LED (2.2): what an LED shows, nothing of the unit changed (TEST-PROTOCOL.txt)
+LED, LED_GROUP, LED_PAD, LED_BUTTON, LED_ALL = 13, 0, 1, 2, 127
+LED_OFF, LED_LIT, LED_GLOW, LED_MID, LED_FREE = 0, 1, 2, 3, 127   # (MID: the SMK-37 Pro only)
+# the SMK-37 Pro's LEDs by hardware id (LED_GROUP's index; firmware/hal/smk_input.h SMK_LEDC)
+SMK_LEDS = ["KNOB BANK", "FADER BANK", "<", ">", "OCTAVE-", "OCTAVE+", "ARP", "NOTE REPEAT", "SCALE", "CHORD",
+            "GLOBE", "BT", "PATCH", "PARA", "FX", "SEQ", "SEQ PLAY", "SEQ REC", "SEQ PLAY RED"]
+
+
+def led_args(group, index, value=LED_LIT, rgb=None):
+    """sub 13's args: LED_GROUP / LED_BUTTON index (an SMK_LEDS name, a BUTTONS name, or a number) and value;
+    LED_PAD index 0..15 with rgb (0..127 each; value LED_LIT) or value LED_OFF / LED_FREE"""
+    if isinstance(index, str):
+        index = SMK_LEDS.index(index) if group == LED_GROUP else BUTTONS.index(index)
+    a = bytes([group & 127, index & 127, value & 127])
+    if group == LED_PAD and value == LED_LIT:
+        r, g, b = rgb or (127, 127, 127)
+        a += bytes([r & 127, g & 127, b & 127])
+    return a
+
+
+def led_req(group, index, value=LED_LIT, rgb=None):
+    """the whole TEST LED request: target.test(LED, led_args(...)) sends the same"""
+    return test_req(LED, led_args(group, index, value, rgb))
+
+
+def led_all_req(dark=False):
+    """ALL: dark=True every LED and pad off (the overrides after it on a dark panel); False every override let go"""
+    return test_req(LED, bytes([LED_ALL, 1 if dark else 0, 0]))
+
+
 def parse_test(f):
     body = f[5:-1]
     return body[0], body[1], bytes(body[2:])          # sub, rc, data
