@@ -23,9 +23,10 @@ credits below, it uses and thanks:
 - **[Ultramaster KR-106](https://github.com/kayrockscreenprinting/ultramaster_kr106)** by Karl LaRocca and David Mansfield
   (GPL-3.0): the Juno-106 voice's measured constants and curves, the chorus constants and the factory patches
   (Juno-106 SysEx, Juno-60 tape). The KR-106 thanks Gordon Pearce for the ROM disassembly.
-- Fonts: [Rajdhani](https://github.com/google/fonts/tree/main/ofl/rajdhani) by Indian Type Foundry and
-  [Unbounded](https://github.com/google/fonts/tree/main/ofl/unbounded) by The Unbounded Project Authors,
-  [SIL OFL 1.1](LICENSES/) (`OFL-Rajdhani.txt`, `OFL-Unbounded.txt`)
+- Fonts: [Rajdhani](https://github.com/google/fonts/tree/main/ofl/rajdhani) by Indian Type Foundry,
+  [Unbounded](https://github.com/google/fonts/tree/main/ofl/unbounded) by The Unbounded Project Authors, and
+  [Mr Dafoe](https://github.com/google/fonts/tree/main/ofl/mrdafoe) by Alejandro Paul (Sudtipos; the "Yei" signature),
+  [SIL OFL 1.1](LICENSES/) (`OFL-Rajdhani.txt`, `OFL-Unbounded.txt`, `OFL-MrDafoe.txt`)
 
 Roland, Juno, Juno-60 and Juno-106 are trademarks of Roland Corporation; Jr-106 is not affiliated with Roland.
 

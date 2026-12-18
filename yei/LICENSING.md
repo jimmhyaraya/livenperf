@@ -31,6 +31,7 @@ David Mansfield). The SMK-37 port (M. Geisler, genkigenki) is GPL-3.0-only.
 | Jr-106's files | GPL-3.0-only | [LICENSE](LICENSE) |
 | Rajdhani Bold (screen text) | SIL OFL 1.1 | [LICENSES/OFL-Rajdhani.txt](LICENSES/OFL-Rajdhani.txt) |
 | Unbounded (logo) | SIL OFL 1.1 | [LICENSES/OFL-Unbounded.txt](LICENSES/OFL-Unbounded.txt) |
+| Mr Dafoe (the "Yei" signature of the synth screen) | SIL OFL 1.1 | [LICENSES/OFL-MrDafoe.txt](LICENSES/OFL-MrDafoe.txt) |
 
 Every Felucca component below keeps its own licence. What Jr-106 changed in Felucca: [NOTICE-JR106.md](NOTICE-JR106.md).
 

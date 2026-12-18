@@ -122,7 +122,7 @@ def generate():
             [tools / "gen_fm6_patches.py", GEN / "felucca_fm6.h"],
             [tools / "gen_samples.py", GEN / "felucca_samples.h"]]
     if os.environ.get("FELUCCA_JUNO") == "1":                # Jr-106: the status-bar logo (tools/gen_jr_logo.py);
-        cmds.append([tools / "gen_jr_logo.py", GEN / "jr_logo.h", GEN / "yei_logos.h"])   # Yei: the four synths'
+        cmds.append([tools / "gen_jr_logo.py", GEN / "jr_logo.h", GEN / "yei_logos.h"])   # Yei: the "Yei" signature
     cmds.append([tools / "gen_yei_files.py", GEN / "yei_files.h"])   # Yei Edition: every firmware/src/yei_*.c
     procs = [subprocess.Popen([sys.executable, *map(str, c)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) for c in cmds]
