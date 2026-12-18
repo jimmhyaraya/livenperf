@@ -1,5 +1,16 @@
 # Changelog
 
+## LIVEnPERF Yei Edition 0.1.1 (beta) — December 2026
+
+- **Install-cut protection** (from LIVEnPERF 0.8): the update loader writes the app's first sector last and checks it,
+  and the update record is mirrored where the SMK-37's boot code finds it, so an update cut by a power loss resumes at
+  the next power-on (not yet tried with a real cut on hardware).
+- **New synth screen**: the preset name much larger, taller bars, a one-colour LIVEnPERF palette per synth, BANK and
+  the preset number in plain figures, the synth's name in the header with the "Yei" signature.
+- **Names**: J-106, J-MINI, J-PRO, J-FISA and J-C80 (formerly J-MONO, J-FIVE, J-COMBO and J-80).
+- **Splash**: the LIVEnPERF picture with "Yei Edition" written on it, no text underneath.
+- PAN (fader bank or CC) no longer marks the preset as changed: it belongs to the track.
+
 ## LIVEnPERF Yei Edition 0.1 (beta) — December 2026
 
 The first release of the **LIVEnPERF Yei Edition**, by Jimmhy Araya, built on Jr-106 v0.7 (FLM Firmware Lab, Fabio
