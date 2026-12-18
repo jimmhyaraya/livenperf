@@ -4,6 +4,10 @@
 
 > **Beta.** Tested on an SMK-37 Elite (install and play); the SMK-37 Pro build is the same firmware but has not been tried on a Pro yet. Installing custom firmware is at your own risk: back up your keyboard's flash and keep M-VAVE's stock V016 package for your model at hand.
 
+## Why it exists
+
+The Yei Edition started with a request from a professional keyboard player. He liked how Jr-106 plays: every parameter as a bar on screen, the pads as the panel's switches, ready to play. He wanted the other synths he uses most to work the same way. So that way of playing was extended to five of the most representative kinds of synth, a classic three-oscillator mono included, with the same in-line bars for every parameter and no oscilloscope, which added nothing for him. The idea is plug and play: switch it on and play, with no show to program beforehand.
+
 ## What's in it
 
 ### Five synths
