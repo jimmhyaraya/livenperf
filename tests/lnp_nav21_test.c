@@ -29,6 +29,8 @@
  *  15. QA's 2.1 pass: N21-01 the levels' wheel's NOT SAVED is a no to any other control (HOME, SAVE, EDIT, the presets'
  *      wheel): the next detent asks again, never goes unseen; N21-02 PRESETS left by any way but its SAVE (ENV, EDIT,
  *      FX, SEQ, GLO) gives the preset tried back; N21-03 BANKS keeps its row after a preset's page and HOME
+ *  16. QA SMK on a6de79f: S21-01 a place picked on PRESETS (a pad) while a preset is tried: STAGE shows and plays that
+ *      place's own preset, the bank clean; S21-05 STAGE > GLO > EDIT > HOME: GLO, then STAGE
  *  lnp_nav21_test shots DIR: the screens as PPM images (STAGE, the lists, PLACES) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -523,6 +525,37 @@ int main(int argc, char **argv)
          CHECK(g_now() == GR_LLIB && lnp_slot == k, "N21-03: ENV, HOME: BANKS on its row (%u, was %u)", lnp_slot, k);
          press(B_HOME); press(B_SAVE);
          CHECK(g_now() == GR_LLIB && lnp_slot == lnp_cur, "N21-03: BANKS from STAGE: on the bank loaded (%u)", lnp_slot));
+
+    /* 16. QA SMK on a6de79f */
+    for (i = 0; i < 2u; i++)
+        FORK(uint32_t p5 = lnp_place_of(4), t;
+             lnp_play_place(lnp_place_of(0)); frames(2);
+             CHECK(!lnp_unsaved(), "S21-01: the bank clean");
+             press(B_SAVE); knob(EN_PRESET, -2);
+             CHECK(g_now() == GR_BROWSE, "S21-01: PRESETS");
+             knob(EN_K1, 2);
+#if BOARD_SMK37 && LNP_PADS
+             lnp_smk_sound(p5);                         /* (the pad, PRESETS mode) */
+#else
+             lnp_play_place(p5);                        /* (as a pad picks it) */
+#endif
+             frames(2);
+             if (i)
+                 knob(EN_K1, 3);                        /* (tried again, on the new place's player) */
+             press(B_HOME);
+             t = song.sel;
+             CHECK(lnp_stage && lnp_place == p5 && lnp_tsnd[t] == p5 && !lnp_snd_edited(t) && !lnp_unsaved(),
+                   "S21-01 %u: STAGE on place 5, its own preset heard, the bank clean (place %u, player %u holds %u, "
+                   "edited %d, unsaved %d)", i, lnp_place, t, lnp_tsnd[t], lnp_snd_edited(t), lnp_unsaved()));
+    FORK(press(B_GLO); knob(EN_SELECT, 1);
+         n = ui.page;
+         CHECK(!lnp_stage && cur_page()->fam == FAM_GLO, "S21-05: STAGE > GLO, page 2");
+         press(B_EDIT);
+         CHECK(cur_page()->fam == FAM_EDIT, "S21-05: GLO > EDIT");
+         press(B_HOME);
+         CHECK(!lnp_stage && ui.page == n, "S21-05: EDIT > HOME: GLO's page again (%s)", lnp_stage ? "STAGE" : cur_page()->title);
+         press(B_HOME);
+         CHECK(lnp_stage, "S21-05: GLO > HOME: STAGE"));
 
 #if BOARD_SMK37
     FORK(uint32_t c = lnp_cur;                          /* the SMK's >: as the wheel */

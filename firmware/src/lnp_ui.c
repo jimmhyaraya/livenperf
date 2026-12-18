@@ -83,6 +83,9 @@ UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the sta
     if (st)
         lnp_from_stg = 1;
     lnp_ret = (uint8_t)(fam == FAM_SAVE || fam == FAM_GLO ? 0u : lnp_ret_here());   /* (2.1) */
+    if (!st && lnp_ret)
+        lnp_from_stg = 0;                                /* (2.1, QA S21-05: from a page of the tree, GLO opened from
+                                                         * STAGE too: HOME back to that page, not STAGE) */
     if (!(fam == FAM_FX && f == FAM_FX && !ui.home))     /* (1.2.2, Jim 2026-12-12: EDIT > FX, then HOME: back on EDIT; FX
                                                          * again, the next FX page, keeps it) */
         lnp_fx_back = (uint8_t)(!LNP_SEQ_UI && !st && !ui.home && !ui.menu && fam == FAM_FX &&

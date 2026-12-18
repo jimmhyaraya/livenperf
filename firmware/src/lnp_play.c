@@ -119,9 +119,13 @@ UI_SMALL static void lnp_player_cut(uint32_t t)  /* player t's notes, its LATCH 
 }
 UI_SMALL static void lnp_play_place(uint32_t place)
 {
-    uint32_t t, l, tl;
+    uint32_t t, l, tl, brw;
     if (!lnp_place_ok(place))
         return;
+    brw = lnp_bun.on && place != lnp_place && !ui.home && !ui.menu && !lnp_stage && cur_page()->graph == GR_BROWSE;
+    if (brw)                                             /* (2.1, QA S21-01: a place picked on PRESETS, a pad, while a */
+        lnp_bun_back();                                  /* preset is tried: the one tried given back first, so no place
+                                                         * holds it; PRESETS tries again on the new place's player) */
     t = lnp_player_for(place, LNP_NONE);
     if (t == LNP_NONE)
         return;
@@ -149,6 +153,8 @@ UI_SMALL static void lnp_play_place(uint32_t place)
     lnp_mix_dr = 0;
     lnp_gen++;
     ui.force = 1;
+    if (brw)
+        lnp_bun_take();                                  /* (S21-01: what HOME gives back now, the new place's) */
 }
 UI_SMALL static void lnp_sound_step(int32_t d)
 {
