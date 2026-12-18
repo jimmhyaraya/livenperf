@@ -13,7 +13,7 @@
  *            7.8 Hz) | PERC (on / off, the kind kept: 2ND first) | ROTARY (OFF -> SLOW -> FAST) | BASS (the bass
  *            manual: an octave down, MONO legato; again: back, POLY) |
  *            the eight COMBO registrations: GARAGE (C-FUL), SKA (C-STR), SURF (C-RED), PSYCH (C-MIX), BRIGHT (C-248),
- *            MELLOW (C-SFT), DEEP (C-BAS: 16' and 8'), SOLO (C-FLT: one 8' tab); SUB / BODY / TOP back to 0
+ *            DEEP (C-BAS: 16' and 8'); SUB / BODY / TOP back to 0 (MELLOW C-SFT and SOLO C-FLT on K1) | HOLD ARP
  *   SEQ      held: ROTARY FAST (the speed switch held), as before on the release
  *   SEQ PLAY ROTARY SLOW <-> FAST (from OFF: FAST) */
 #include "yei_panels_common.h"
@@ -24,8 +24,8 @@
 #define YC_SLOW 86               /* VIB FAST off / on: P_LRATE (4.6 Hz, 7.8 Hz) */
 #define YC_FAST 96
 
-/* pads 8..15: the COMBO registrations (eng_wheel.c DRW_REG 16..23) */
-static const uint8_t YC_REG[8] = {20, 18, 19, 22, 17, 23, 21, 16};
+/* pads 8..13: six of the COMBO registrations (eng_wheel.c DRW_REG 16..23); 14 HOLD, 15 ARP (as the other synths) */
+static const uint8_t YC_REG[6] = {20, 18, 19, 22, 17, 21};   /* (MELLOW C-SFT and SOLO C-FLT: on K1 REG) */
 static int16_t yc_vib = YC_VIB_DEF;              /* the depth VIB ON puts back */
 static int16_t yc_perc = 1;                      /* the PERC kind PERC puts back (2ND) */
 
@@ -33,8 +33,8 @@ static void ycombo_press(int p)
 {
     track_t *t = TSEL;
     static const char *const ROT[3] = {"OFF", "SLOW", "FAST"};
-    static const char *const RN[8] = {"GARAGE", "SKA", "SURF", "PSYCH", "BRIGHT", "MELLOW", "DEEP", "SOLO"};
-    if (ypn_common_pad(t, p, -1, -1, -1, -1))  /* (RANGE only: no LFO TRIG HOLD ARP MANUAL pads) */
+    static const char *const RN[6] = {"GARAGE", "SKA", "SURF", "PSYCH", "BRIGHT", "DEEP"};
+    if (ypn_common_pad(t, p, -1, 14, 15, -1))  /* (RANGE, HOLD, ARP: no LFO TRIG or MANUAL pads) */
         return;
     switch (p) {
     case 3:                                     /* VIB ON */
@@ -71,7 +71,7 @@ static void ycombo_press(int p)
         break;
     }
     default:
-        if (p >= 8 && p < 16) {                 /* a registration */
+        if (p >= 8 && p < 14) {                 /* a registration */
             yei_put(t, P_E0, YC_REG[p - 8]);
             yei_put(t, P_E1, 0);
             yei_put(t, P_E2, 0);
@@ -85,7 +85,7 @@ static void ycombo_press(int p)
 static int ycombo_lit(int p)
 {
     const track_t *t = TSEL;
-    int c = ypn_common_lit(t, p, -1, -1, -1, -1);
+    int c = ypn_common_lit(t, p, -1, 14, 15, -1);
     if (c >= 0)
         return c;
     switch (p) {
@@ -94,7 +94,7 @@ static int ycombo_lit(int p)
     case 5: return t->p[P_E4] != 0;
     case 6: return t->p[P_E7] != 0;
     case 7: return t->p[P_TRANS] < 0 && t->p[P_VOICE] == V_LEGATO;
-    default: return p >= 8 && p < 16 && t->p[P_E0] == YC_REG[p - 8];
+    default: return p >= 8 && p < 14 && t->p[P_E0] == YC_REG[p - 8];
     }
 }
 
@@ -132,7 +132,7 @@ const yei_panel_t YEI_PCOMBO = {
         {"KNOBS", 0xFF6B5A}, {"RANGE", 0xD62828}, {"GROUP", 0xD62828}, {"VIB ON", 0xFFD34D},
         {"VIB FAST", 0xFFD34D}, {"PERC", 0xFF6B5A}, {"ROTARY", 0xFF6B5A}, {"BASS", 0xFF6B5A},
         {"GARAGE", 0xE8D9B5}, {"SKA", 0xE8D9B5}, {"SURF", 0xE8D9B5}, {"PSYCH", 0xE8D9B5},
-        {"BRIGHT", 0xE8D9B5}, {"MELLOW", 0xE8D9B5}, {"DEEP", 0xE8D9B5}, {"SOLO", 0xE8D9B5},
+        {"BRIGHT", 0xE8D9B5}, {"DEEP", 0xE8D9B5}, {"HOLD", 0x8C5AD8}, {"ARP", 0x8C5AD8},
     },
     .pad_press = ycombo_press,
     .pad_lit = ycombo_lit,
