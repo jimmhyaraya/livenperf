@@ -2,7 +2,7 @@
 // LIVEnPERF editor: PLAY (P2), an on-screen piano to hear sounds without the unit.
 //
 // Wiring (app.js):
-//   import { playPanel, attachKeyboard } from "./play.js?v=0b64a07a";   // transport.js now also exports emuMidi(bytes)
+//   import { playPanel, attachKeyboard } from "./play.js?v=1aaf6fc9";   // transport.js now also exports emuMidi(bytes)
 //   const el = playPanel({ h, T, send: (b) => PT.emuMidi(b) || (conn && conn.mock ? (conn.mock.send?.(b), true) : false),
 //                          channel: () => 0 /* optional: 0-15, e.g. the selected sound's channel */,
 //                          onOpen: () => openEmu-flow /* optional: default window.open of ../emu/?editor=1 in the
@@ -67,6 +67,7 @@ export function attachKeyboard(sendFn, active) {   // active(): optional, the ke
 const panels = new Set();                                 // (setters of the panels, for the exported setCollapsed)
 export function setCollapsed(b) { panels.forEach((f) => f(!!b)); }
 // opts.collapsed (optional): true/false adds a "KEYBOARD" toggle; true starts as a single-line bar. Absent: always open.
+import { helpOn } from "./help.js?v=1aaf6fc9";
 export function playPanel({ h, T, send, channel, onOpen, collapsed, demo }) {
   core.chFn = channel || (() => 0);
   let frame = null, ok = false, connected = null;
@@ -97,11 +98,11 @@ export function playPanel({ h, T, send, channel, onOpen, collapsed, demo }) {
   };
   const nm = (n) => ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"][n % 12] + (Math.floor(n / 12) - 1);
   const octLbl = h("span", { class: "poct" });
-  const velIn = h("input", { type: "range", min: 1, max: 127, value: core.vel, "aria-label": T("playVel"), oninput: () => { core.vel = +velIn.value; velLbl.textContent = core.vel; } });
+  const velIn = helpOn(h("input", { type: "range", min: 1, max: 127, value: core.vel, "aria-label": T("playVel"), oninput: () => { core.vel = +velIn.value; velLbl.textContent = core.vel; } }), "play.vel", { T });
   const velLbl = h("span", { class: "pvel" }, core.vel);
   const helpTxt = h("span", {});
-  const openBtn = h("button", { type: "button", onclick: () => { if (onOpen) onOpen(); else window.open(new URL("../emu/?editor=1", location.href).href, "livenperf-emu"); } }, T("playOpen"));
-  const frameBtn = h("button", { type: "button", onclick: () => startFrame() }, T("playHere"));
+  const openBtn = helpOn(h("button", { type: "button", onclick: () => { if (onOpen) onOpen(); else window.open(new URL("../emu/?editor=1", location.href).href, "livenperf-emu"); } }, T("playOpen")), "play.open", { T });
+  const frameBtn = helpOn(h("button", { type: "button", onclick: () => startFrame() }, T("playHere")), "play.here", { T });
   const fbox = h("div", { class: "pframe", hidden: true });
   const hint = h("div", { class: "phint" }, openBtn, frameBtn);
   function show() {
@@ -137,11 +138,11 @@ export function playPanel({ h, T, send, channel, onOpen, collapsed, demo }) {
   const hasToggle = collapsed != null;
   const el = h("section", { class: "card play playbox" },
     h("div", { class: "prow" },
-      hasToggle ? h("button", { type: "button", class: "pkb", "aria-expanded": "true", onclick: () => setCol(!el.classList.contains("collapsed")) }, "KEYBOARD") : null,
+      hasToggle ? helpOn(h("button", { type: "button", class: "pkb", "aria-expanded": "true", onclick: () => setCol(!el.classList.contains("collapsed")) }, "KEYBOARD"), "play.fold", { T }) : null,
       h("div", { class: "poctg" },
-        h("button", { type: "button", "aria-label": T("playOctDn"), onclick: () => setOctave(core.oct - 1) }, "-"),
+        helpOn(h("button", { type: "button", "aria-label": T("playOctDn"), onclick: () => setOctave(core.oct - 1) }, "-"), "play.octDn", { T }),
         octLbl,
-        h("button", { type: "button", "aria-label": T("playOctUp"), onclick: () => setOctave(core.oct + 1) }, "+")),
+        helpOn(h("button", { type: "button", "aria-label": T("playOctUp"), onclick: () => setOctave(core.oct + 1) }, "+"), "play.octUp", { T })),
       h("label", { class: "pv vc" }, h("span", { class: "vclab" }, T("playVel")), velIn, velLbl),
       h("div", { class: "pact" }, hint)),
     keys, h("p", { class: "muted pkh" }, helpTxt), fbox);

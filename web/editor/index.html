@@ -10,23 +10,24 @@
 <link rel="stylesheet" href="css/viz2.css?v=@BUILD@">
 <link rel="stylesheet" href="css/theme2.css?v=@BUILD@">
 <link rel="stylesheet" href="css/sound2.css?v=@BUILD@">
+<link rel="stylesheet" href="css/help.css?v=@BUILD@">
 </head>
 <body>
 <header class="top">
   <div class="brand"><img src="pick.svg" alt="" width="22" height="22"><b data-t="title"></b><span class="ver">v@VERSION@ · build @BUILD@</span></div>
   <div class="conn">
     <span id="status" class="pill" data-t="notConnected"></span>
-    <button id="bUsb" data-t="connect" data-tip="tipConnect"></button>
-    <button id="bEmu" class="ghost" data-t="emu" data-tip="tipEmu"></button>
-    <button id="bDemo" class="ghost" data-t="demo" data-tip="tipDemo"></button>
-    <button id="bOff" class="ghost" data-t="disconnect" data-tip="tipDisconnect" hidden></button>
+    <button id="bUsb" data-t="connect"></button>
+    <button id="bEmu" class="ghost" data-t="emu"></button>
+    <button id="bDemo" class="ghost" data-t="demo"></button>
+    <button id="bOff" class="ghost" data-t="disconnect" hidden></button>
   </div>
   <div class="acts">
-    <button id="bRead" data-t="read" data-tip="tipRead" disabled></button>
-    <button id="bSend" class="primary" data-t="send" data-tip="tipSend" disabled></button>
-    <button id="bSave" class="ghost" data-t="saveFile" data-tip="tipSave"></button>
-    <label class="btn ghost" data-tip="tipOpen"><span data-t="openFile"></span><input id="fOpen" type="file" accept=".json,application/json" hidden></label>
-    <select id="sNames" class="small" data-tip="tipNames" aria-label="Songs or banks"><option value="songs" data-t="namesSongs"></option><option value="banks" data-t="namesBanks"></option></select>
+    <button id="bRead" data-t="read" disabled></button>
+    <button id="bSend" class="primary" data-t="send" disabled></button>
+    <button id="bSave" class="ghost" data-t="saveFile"></button>
+    <label class="btn ghost"><span data-t="openFile"></span><input id="fOpen" type="file" accept=".json,application/json" hidden></label>
+    <select id="sNames" class="small" aria-label="Songs or banks"><option value="songs" data-t="namesSongs"></option><option value="banks" data-t="namesBanks"></option></select>
     <button id="bLang" class="ghost small" data-tip="tipLang"></button>
   </div>
 </header>
