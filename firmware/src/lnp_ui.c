@@ -952,9 +952,9 @@ UI_SMALL static int lnp_on_oct(uint32_t b)          /* recording PAT: OCT- a res
 }
 /* (2.0, Jim 2026-12-17: no T1 / T2 / T3) ALGORITHM: on STAGE (and Show) the tempo (SELECT the sounds, ui_input.c).
  * (2.0.1, Jim 2026-12-18: off STAGE it changed the song's sound under the page, turned by mistake while walking the
- * menus) elsewhere KNOB 1's, the blue knob (the SMK's K5): its steps handed to KNOB 1 (lnp_on_enc), a list's rows or the
- * page's first value, as KNOB 1 itself; the drums' pages and GROOVE too (was the tempo); not where KNOB 1 picks the
- * song's sound or kit. Never SLOOP's track */
+ * menus) elsewhere KNOB 1's, the blue knob (the SMK's K5): its steps handed to KNOB 1 (lnp_on_enc), the page's first
+ * value, as KNOB 1 itself; the drums' pages and GROOVE too (was the tempo); not where KNOB 1 picks the song's sound or
+ * kit, nor on 2.1's three lists (QA N21-11). Never SLOOP's track */
 UI_SMALL static int lnp_on_algo(int32_t s)
 {
     if (LNP_SEQ_UI)
@@ -970,6 +970,12 @@ UI_SMALL static int lnp_on_algo(int32_t s)
                            : ui.home || pg->scope == SC_TRK || pg->graph == GR_LSND || pg->graph == GR_LSCN ||
                                  pg->graph == GR_LSCNL)
             return 1;
+        if (!lnp_stage && !lnp_show && pg->fam == FAM_SAVE && lnp_level(pg) == 1u)
+            return 1;                                    /* (2.1, QA N21-11: the three lists, PRESETS, BANKS, BANK LIST,
+                                                          * PUT IN BANK's places and ADD's picker too: nothing. Their rows
+                                                          * have KNOB 1 and the presets' wheel; PRESETS' row is the preset
+                                                          * heard, PUT IN BANK's the place written: AMP-01's rule, and
+                                                          * 2.0.1's ALL SOUNDS, where ALGORITHM did nothing) */
     }
     fm1_irq_off();
     lnp_rmt_steps(EN_K1, s);
