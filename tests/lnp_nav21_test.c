@@ -32,6 +32,11 @@
  *  16. QA SMK on a6de79f: S21-01 a place picked on PRESETS (a pad) while a preset is tried: STAGE shows and plays that
  *      place's own preset, the bank clean; S21-05 STAGE > GLO > EDIT > HOME: GLO, then STAGE
  *  17. QA N21-05: PRESETS left with nothing moved (HOME, FX, SEL, ENV, LFO, EDIT) writes nothing to the flash
+ *  18. QA N21-06: HOME held 3 s on PRESETS, a row tried: the preset given back first, Show without NOT SAVED. V21-05 /
+ *      S21-08: a preset edited, the bank changed anyway (asked, then again; in Show; loaded by itself): the edit gone
+ *      with it, no player keeps it; the next bank does not ask, SAVE and Show do not say PRESET NOT STORED
+ *  19. PLACES > STORE onto the edited preset's own place: kept as a USER sound (its own, or a new one for a factory
+ *      preset) that the place plays: nothing unsaved, no NOT SAVED; the bank loaded again has the edit
  *  lnp_nav21_test shots DIR: the screens as PPM images (STAGE, the lists, PLACES) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -578,6 +583,94 @@ int main(int argc, char **argv)
                        "N21-05 %s: PRESETS left with nothing moved, then STAGE: nothing written (%u writes)",
                        B_NAME[OUT[i]], fl_erases + fl_progs - w));
     }
+
+    /* 18. N21-06, V21-05 */
+    FORK(uint32_t e = trk[song.sel].eng_req, p = trk[song.sel].preset, t0;
+         press(B_SAVE);
+         CHECK(g_now() == GR_BROWSE, "N21-06: PRESETS");
+         knob(EN_K1, 4);
+         CHECK(trk[song.sel].eng_req != e || trk[song.sel].preset != p, "N21-06: a row tried");
+         bdown(B_HOME);
+         for (t0 = fm1_ms; fm1_ms - t0 < 3300u && !lnp_show && !lnp_ask; fm1_ms += 20)
+             frames(1);
+         bup(B_HOME); frames(3);
+         CHECK(lnp_show && !lnp_ask && trk[song.sel].eng_req == e && trk[song.sel].preset == p,
+               "N21-06: HOME 3 s: Show at once, the preset given back (show %d, ask %d, %u %u, was %u %u)", lnp_show,
+               lnp_ask, trk[song.sel].eng_req, trk[song.sel].preset, e, p));
+    FORK(uint32_t c = lnp_cur, t;
+         int16_t a = trk[0].p[P_ATK];
+         edit_preset();
+         fm1_ms += 600; knob_now(EN_PRESET, 1);
+         CHECK(lnp_cur == c && ui.msg_t && strstr(ui.msg, "NOT SAVED"), "V21-05: asked (%s)", ui.msg);
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK(lnp_cur != c, "V21-05: again: the next bank (%u)", lnp_cur);
+         for (t = 0; t < NPART; t++)
+             CHECK(!lnp_snd_edited(t), "V21-05: the edit gone with the bank (player %u)", t);
+         CHECK(trk[0].p[P_ATK] == a && !lnp_unsaved(), "V21-05: player 1's preset as stored (ATK %d, was %d)",
+               trk[0].p[P_ATK], a);
+         c = lnp_cur; fm1_ms += 3000; frames(3); ui.msg_t = 0;
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK(lnp_cur != c && !(ui.msg_t && strstr(ui.msg, "NOT SAVED")), "V21-05: the bank after it at once (%u, %s)",
+               lnp_cur, ui.msg_t ? ui.msg : "");
+         CHECK(!strcmp(lnp_saved_msg(), "BANK SAVED"), "S21-08: SAVE says BANK SAVED (%s)", lnp_saved_msg());
+         lnp_home_mode(); frames(2);
+         CHECK(lnp_show && !lnp_ask && !strstr(ui.msg, "NOT STORED"), "S21-08: HOME 3 s: Show, no PRESET NOT STORED (%s)",
+               ui.msg));
+    for (i = 0; i < 2u; i++)                            /* (S21-08: the bank loaded by itself, or changed in Show) */
+        FORK(uint32_t c = lnp_cur, t;
+             edit_preset();
+             if (i)
+                 lnp_show = 1, frames(2), lnp_step(1), frames(3), lnp_show_exit(), frames(2);
+             else
+                 lnp_load_now(lnp_set.slot[lnp_at(c, lnp_spos) == 1 ? 2 : 1]), frames(3);
+             CHECK(lnp_cur != c, "S21-08 %u: another bank (%u)", i, lnp_cur);
+             for (t = 0; t < NPART; t++)
+                 CHECK(!lnp_snd_edited(t), "S21-08 %u: no edit left (player %u, place %u)", i, t, lnp_tsnd[t]);
+             c = lnp_cur; fm1_ms += 3000; frames(3); ui.msg_t = 0;
+             fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+             CHECK(lnp_cur != c && !(ui.msg_t && strstr(ui.msg, "NOT SAVED")), "S21-08 %u: the next bank at once (%u, %s)",
+                   i, lnp_cur, ui.msg_t ? ui.msg : ""));
+
+    /* 19. PLACES > STORE onto the preset's own place: the edit kept (a USER sound, the place plays it), nothing left to
+     *     ask; the bank loaded again has it. Again: the same USER sound */
+    FORK(uint32_t c = lnp_cur, t = song.sel, pl = lnp_tsnd[song.sel], n0 = up_count(), u;
+         int16_t a;
+         CHECK(t < NPART && pl < LNP_SNDS && user_of(&trk[t]) >= UP_SLOTS, "STORE: a factory preset on place %u", pl);
+         trk[t].p[P_ATK] = (int16_t)(trk[t].p[P_ATK] < 60 ? trk[t].p[P_ATK] + 20 : trk[t].p[P_ATK] - 20);
+         a = trk[t].p[P_ATK];
+         frames(2);
+         CHECK(lnp_snd_edited(t), "STORE: edited");
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2);
+         CHECK(ui.msg_t && strstr(ui.msg, "STORE"), "STORE: asked (%s)", ui.msg);
+         lnp_knob_snd(5, 1); frames(2);
+         u = user_of(&trk[t]);
+         CHECK(ui.msg_t && strstr(ui.msg, "PRESET STORED IN U") && u < UP_SLOTS && up_count() == n0 + 1u,
+               "STORE: a new USER sound (%s, user %u, %u used)", ui.msg, u, up_count());
+         CHECK(!lnp_snd_edited(t) && !lnp_unsaved() && lnp_tsnd[t] == pl && trk[t].p[P_ATK] == a,
+               "STORE: nothing unsaved, the edit heard (edited %d, unsaved %d, ATK %d)", lnp_snd_edited(t), lnp_unsaved(),
+               trk[t].p[P_ATK]);
+         CHECK(lnp_su(&lnp_song(c)->snd[pl]) == u + 1u, "STORE: place %u plays it (%u)", pl, lnp_su(&lnp_song(c)->snd[pl]));
+         stage(); fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK(lnp_cur != c && !(ui.msg_t && strstr(ui.msg, "NOT SAVED")), "STORE: the next bank at once (%u, %s)", lnp_cur,
+               ui.msg_t ? ui.msg : "");
+         lnp_load_now(c); frames(3);
+         t = lnp_place_trk(pl);
+         CHECK(t < NPART && trk[t].p[P_ATK] == a && user_of(&trk[t]) == u && !lnp_snd_edited(t),
+               "STORE: loaded again, the edit there (ATK %d, was %d)", t < NPART ? trk[t].p[P_ATK] : -1, a);
+         track_select(t); frames(2);
+         trk[t].p[P_ATK] = (int16_t)(a + 3); frames(2);
+         CHECK(lnp_snd_edited(t), "STORE: a USER sound edited");
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2); lnp_knob_snd(5, 1); frames(2);
+         CHECK(user_of(&trk[t]) == u && up_count() == n0 + 1u && !lnp_snd_edited(t) && !lnp_unsaved(),
+               "STORE again: into its own USER sound (user %u, %u used, %s)", user_of(&trk[t]), up_count(), ui.msg));
+    FORK(uint32_t t = song.sel, pl = lnp_tsnd[song.sel];   /* (not edited: the place as before, no USER sound) */
+         uint32_t n0 = up_count();
+         lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
+         lnp_knob_snd(5, 1); frames(2); lnp_knob_snd(5, 1); frames(2);
+         CHECK(ui.msg_t && !strcmp(ui.msg, "PRESET STORED") && up_count() == n0 && user_of(&trk[t]) >= UP_SLOTS,
+               "STORE, nothing edited: PRESET STORED, no USER sound (%s, %u used)", ui.msg, up_count()));
 
 #if BOARD_SMK37
     FORK(uint32_t c = lnp_cur;                          /* the SMK's >: as the wheel */
