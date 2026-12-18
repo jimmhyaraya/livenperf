@@ -1389,10 +1389,8 @@ static void draw_splash(void)
         p = yei_spl_rows(p, n);
         cv_blit(0, y);
     }
-    cv_begin(240, 240u - LNP_SPL_H, 0x0000u);
-    cv_text_on(120 - text_w(&AF_M, "YEI EDITION") / 2, 6, &AF_M, "YEI EDITION", T_THEME, 0x0000u);
-    cv_text_on(120 - text_w(&AF_S, FELUCCA_VERSION) / 2, 32, &AF_S, FELUCCA_VERSION, RGB(176, 112, 32), 0x0000u);
-    cv_blit(0, LNP_SPL_H);
+    cv_begin(240, 240u - LNP_SPL_H, 0x0000u);           /* (0.1.1, Jim: no text under the picture; "Yei Edition" is */
+    cv_blit(0, LNP_SPL_H);                              /* drawn on it, the version is in MENU > ABOUT) */
     lcd_sync();
 }
 #else
