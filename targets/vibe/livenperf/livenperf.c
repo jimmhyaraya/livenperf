@@ -126,7 +126,7 @@ static int8_t vb_label(uint32_t vb)               /* VIBE button -> FM-1 label (
     }
 }
 #ifndef V_LIST_SWAP
-#define V_LIST_SWAP 1                              /* (2.1) 0: the lists' wheels as the core's spec (A rows, B tabs) */
+#define V_LIST_SWAP 0                              /* (2.1) 1: swap A/B on the lists here (core before a886ffd); 0: the core swaps them (lnp_lists_wheel) */
 #endif
 #if LNP_V21
 static int v_in_lists(void)                        /* (2.1) PRESETS, BANKS, BANK LIST: the level of the lists */

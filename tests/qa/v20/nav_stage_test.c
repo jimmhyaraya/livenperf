@@ -94,9 +94,9 @@ static void to_bank(void)                                  /* from STAGE, the us
 {
 #if QA_V21_CONTRACT
     in_press(B_SAVE), settle();
-    in_enc(EN_SELECT, -1), settle();                       /* (PRESETS: the lists' first, no wrap) */
-    in_enc(EN_SELECT, -1), settle();
-    in_enc(EN_SELECT, 1), settle();                        /* BANKS, on the bank loaded */
+    in_enc(QA_LIST_PAGES, -1), settle();                   /* (PRESETS: the lists' first, no wrap) */
+    in_enc(QA_LIST_PAGES, -1), settle();
+    in_enc(QA_LIST_PAGES, 1), settle();                    /* BANKS, on the bank loaded */
     in_press(B_SAVE), settle();                            /* (loaded again) PLACES; the parts shown: BANK */
 #else
     in_press(B_SAVE), settle();

@@ -5,7 +5,7 @@
  * (/smk37/mapa-controles-smk37-en-es.txt, Jim's decisions 2026-12-06):
  *   a  the button LEDs; away from STAGE the pads are the FM-1's 16 white keys F3..G5, lit in the song's colour (2.0)
  *   b  on STAGE (REH and SHOW) the pads are the stage's: the top row the song's parts 1-8, the bottom row (2.0)
- *      SOUND- SOUND+ STOP > DRUMS,
+ *      SOUND- SOUND+ STOP > DRUMS (2.1: PRESET- PRESET+ TAP DRUMS; lnp_pads.c),
  *      PUNCH and DROP while held, LATCH, END / the next song (SHOW); the pedal jack: NEXT PART, held 1 s in SHOW the
  *      next song
  *   c  the faders: 2 banks of 4, each assigned (GLO > FADERS), with pickup and a dead band
@@ -207,8 +207,10 @@ UI_SMALL static void lnp_faders(void)
                 lnp_song_dir(b ? 1 : -1);                /* (1.1.2: < > as GLOBE / BT, one side whichever) */
                 lnp_show_list = 0;
             } else {
+                uint32_t r = lnp_lists_pages_role();     /* (2.1: the pages' step; on the lists the banks' wheel's, K2,
+                                                         * the wheels swapped there: lnp_stage.c lnp_lists_wheel) */
                 fm1_irq_off();
-                lnp_rsteps[EN_SELECT] = (int16_t)(lnp_rsteps[EN_SELECT] + (b ? 1 : -1));
+                lnp_rsteps[r] = (int16_t)(lnp_rsteps[r] + (b ? 1 : -1));
                 fm1_irq_on();
             }
         }

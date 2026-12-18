@@ -1334,14 +1334,26 @@ static uint32_t lnp_nsv;                                 /* the scene change hel
  * Change, the SMK-37's < > and pads), in rehearsal with edits not saved: the first asks, as a part does; the same
  * again within 2 s goes. Show never asks (nothing there is kept); a song already waiting was asked for */
 static uint8_t lnp_cap_nobpm;                            /* (1.4.4) lnp_cap_crc: the tempo as saved (lnp_stage.c) */
+/* (2.1, the coordinator on V21-04, found by Port on the VIBE) a preset edited and not STOREd is lost with the bank too
+ * (a bank keeps its presets as stored, lnp_snd_edited), the bank itself saved or not: every bank change of rehearsal
+ * that asks NOT SAVED asks for it as well, here, the one place they share (the levels' wheel on STAGE, the SMK's < >,
+ * the pedal's and the remote's BANK- / BANK+, PART# and a PC, BANKS' and BANK LIST's SAVE / LOAD). Show never asks */
+UI_SMALL static int lnp_any_snd_edited(void)
+{
+    uint32_t t;
+    for (t = 0; t < NPART; t++)
+        if (lnp_snd_edited(t))
+            return 1;
+    return 0;
+}
 UI_SMALL static int lnp_nsv_hold(void)
 {
     int u;
     if (lnp_show || lnp_cue != LNP_NONE)
         return 0;
     lnp_cap_nobpm = 1;                                   /* (the coordinator: a tempo tapped, the usual in rehearsal, */
-    u = lnp_unsaved();                                   /* does not ask; it goes as any change does) */
-    lnp_cap_nobpm = 0;
+    u = lnp_unsaved() || lnp_any_snd_edited();           /* does not ask; it goes as any change does; 2.1: a preset */
+    lnp_cap_nobpm = 0;                                   /* edited not stored asks, V21-04) */
     if (!u)
         return 0;
     if (lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000) {

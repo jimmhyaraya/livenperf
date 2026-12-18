@@ -110,7 +110,7 @@ int main(void)
     /* 7b. (2.0.1, QA PUB-H-01) the same by the SEQ button's way (lnp_seq_tap), from STAGE */
     FORK(lnp_scn[0].drum = (uint8_t)(5u << 1 | 1u); lnp_grv_sel = 1; lnp_stage = 1; lnp_seq_tap(); frames(2);
          CHECK(cur_page()->graph == GR_LGRV && lnp_grv_sel == 5u, "SEQ tapped: GROOVE on the song's (%u)", lnp_grv_sel));
-    /* 8. (QA BF-F-06) SETLIST's picker, then another page (FX, GLO): its footer not "ADD TO SET" */
+    /* 8. (QA BF-F-06) SETLIST's picker, then another page (FX, GLO): its footer not "ADD TO LIST" */
     FORK(go(page_of(GR_LSET)); lnp_pick_open(0); frames(2);
          CHECK(lnp_spk, "SETLIST > ADD SONG > SAVE: the picker");
          go(page_of(GR_LSONG)); frames(2);

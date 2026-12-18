@@ -12,6 +12,8 @@ static void lnp_columns(uint32_t g);
 static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
 static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: the ESCENARIO screen up; drawn last frame */
 static uint8_t lnp_from_stg;                                    /* a sound's page opened from STAGE: HOME goes back there (Jim, O4) */
+static uint8_t lnp_lib_back;                                    /* (2.1, QA N21-03) BANKS again by HOME from a page its button
+                                                                 * opened there: its row kept (lnp_midi.c lnp_poll) */
 static uint8_t lnp_ret;                                         /* (2.1) a preset's or the drums' pages opened from another one:
                                                                  * HOME goes back there; 1 + its page, LNP_RET_MIX (lnp_ui.c) */
 #define LNP_RET_MIX 0xFFu
@@ -113,6 +115,10 @@ static const char *lnp_up_name(char *nm);                       /* USER SAVE: th
 static int lnp_on_open_family(uint32_t fam);                    /* ui.c */
 static void lnp_on_family_opened(uint32_t fam);
 static int lnp_page_walk(int32_t s);
+static int lnp_page_step(int32_t s);
+static uint8_t lnp_say_n;                                       /* (2.1) the notices said (ui_say), lnp_msg_poll */                            /* (2.1) a step of a level's pages (lnp_ui.c) */
+static int lnp_lists_wheel(uint32_t role, int32_t s);           /* (2.1) the lists' wheels, swapped (lnp_stage.c) */
+static uint32_t lnp_lists_pages_role(void);
 static int lnp_on_draw_graph(void);                             /* ui_draw.c */
 #if BOARD_SMK37
 static void lnp_smk_words(char *b, uint32_t cap);               /* lnp_pages.c */

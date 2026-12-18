@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF's objects in the editor's backup (firmware/src/lnp_bk.c), through usb.c's SysEx as the web editor sends:
- *   - INFO ends with LIVEnPERF's bytes (its contract 1, LNP_VER, the setlist object's 3, 0.6: the board 0)
+ *   - INFO ends with LIVEnPERF's bytes (its contract 1, LNP_VER, the setlist object's 3, 0.6: the board 0, 2.1: 21)
  *   - BK_LIST names 40 (the setlist object) and 41..47 (the song banks; 1.4: 4 songs a bank), their CRCs those of what is stored, and
  *     saves what waits first (stopped, out of Show only)
  *   - BK_GET reads them as stored; BK_PUT of what was read is taken back (rc 0)
@@ -129,9 +129,9 @@ int main(void)
 
     /* INFO */
     ed(ED_INFO, 0, 0);
-    CHECK(rx_n > 8 && rx_last[rx_n - 1] == 0xF7 && rx_last[rx_n - 5] == 2u && rx_last[rx_n - 4] == LNP_VER5 &&
-              rx_last[rx_n - 3] == 3u && rx_last[rx_n - 2] == 0u && rx_last[rx_n - 6] == ED_PROTO,
-          "INFO: SLOOP's protocol byte, then 2 (2.0), LNP_VER5, 3, the board (0: the FM-1)");
+    CHECK(rx_n > 9 && rx_last[rx_n - 1] == 0xF7 && rx_last[rx_n - 6] == 2u && rx_last[rx_n - 5] == LNP_VER5 &&
+              rx_last[rx_n - 4] == 3u && rx_last[rx_n - 3] == 0u && rx_last[rx_n - 2] == 21u && rx_last[rx_n - 7] == ED_PROTO,
+          "INFO: SLOOP's protocol byte, then 2 (2.0), LNP_VER5, 3, the board (0: the FM-1), 21 (2.1: the version)");
 
     /* LIST in Show: nothing saved (the set waits) */
     lnp_show = 1;

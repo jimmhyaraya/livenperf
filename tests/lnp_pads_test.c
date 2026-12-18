@@ -3,8 +3,12 @@
  * the FM-1's host build, as a port sets them: the VIBE), through the API a port calls (lnp_pads.c):
  *   1. a unit as new: SOUNDS; the mode steps STAGE -> PLAY -> SOUNDS -> SONGS -> ENGINE and round, ENGINE kept
  *   2. away from STAGE in STAGE mode: a pad is the white key n (not taken, its release not taken either)
- *   3. STAGE: (2.0 "sounds") SOUND- SOUND+ STOP > DRUMS, PUNCH and DROP while held, LATCH toggles; the lights by pad
- *      number
+ *   3. STAGE: (2.0 "sounds") SOUND- SOUND+ TAP (2.1; was STOP >) DRUMS, PUNCH and DROP while held, LATCH toggles; the
+ *      lights by pad number
+ *   3b. (2.1, Jim 2026-12-18) STAGE's TAP pad (number 2): REC's TAP at the hit's ms (the series' tempo, momentary: not
+ *      unsaved), white on a tap, its light PLAY's (from the clock: stopped with the background clock mid on the 1, low
+ *      on the beats, dark between; playing full on the 1, mid on the beats; no clock dim), in SHOW nothing written;
+ *      STAGE only (SONG+TRACKS' pad 2 still STOP >, SOUNDS' a place)
  *   4. SOUNDS: pad n chooses the song's place n (an empty one said, dark)
  *   5. PLAY: a note on the chosen sound's player, its pressure, its release
  *   6. SONG+TRACKS: SOUND+, DRUMS, LATCH
@@ -23,6 +27,16 @@ static int fails;
 
 static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_pads_poll(); lnp_poll(); } }
 static void tap(uint32_t n) { lnp_pad_in(n, 100); frames(1); lnp_pad_in(n, 0); frames(1); }
+static void taps(uint32_t pad, uint32_t n, uint32_t f)   /* (2.1) n taps on a pad, f frames apart (16 ms each, the
+                                                          * audio in them) */
+{
+    while (n--) {
+        lnp_pad_in(pad, 100);
+        frames(1);
+        lnp_pad_in(pad, 0);
+        frames(f - 1u);
+    }
+}
 static uint8_t c[16][3];
 static int rgb(uint32_t n, uint32_t r, uint32_t g, uint32_t b)
 {
@@ -84,9 +98,110 @@ int main(void)
         tap(3);
         CHECK(!lnp_drums_muted() && !strcmp(ui.msg, "DRUMS ON"), "STAGE: pad 3 again, DRUMS on (%s)", ui.msg);
         frames(1);
-        CHECK(rgb(2, 0, 0, 0), "STAGE: nothing else sounding, STOP > dark");
-        tap(2);                                          /* (STOP >: nothing to let go, nothing happens) */
-        CHECK(lnp_list_pos(lnp_place) == 0u && !lnp_drums_muted(), "STAGE: STOP > alone changes nothing");
+    }
+    {   /* 3b (2.1, Jim 2026-12-18) TAP TEMPO on STAGE's pad 2 (was STOP >) */
+        uint32_t t0, i, st, l, top[5] = {0}, dark = 1, lit = 0, edges = 0, was = 0, e0, p0;
+        int16_t b0;
+        CHECK(!song.playing && !lnp_bg, "TAP: stopped, no clock (%u %u)", song.playing, lnp_bg);
+        song.g[G_BPM] = 100, lnp_bpm_mom = 100;
+        frames(12);
+        CHECK(rgb(2, 0, 200 >> 3, 220 >> 3), "TAP: no clock, its pad dim (%u %u %u)", c[2][0], c[2][1], c[2][2]);
+        t0 = fm1_ms;                                     /* the hit's ms, not the frame's */
+        lnp_pad_in(2, 100);
+        fm1_ms += 9;
+        frames(1);
+        CHECK(lnp_tp_t[lnp_tp_j & 15u] == t0 && lnp_tp_n == 1u, "TAP pad: the hit's ms (%u, the hit %u, now %u)",
+              lnp_tp_t[lnp_tp_j & 15u], t0, fm1_ms);
+        frames(1);
+        CHECK(rgb(2, 200, 200, 200), "TAP pad held: white (%u %u %u)", c[2][0], c[2][1], c[2][2]);
+        lnp_pad_in(2, 0);
+        frames(190);                                     /* (a pause: a new burst) */
+        CHECK(song.g[G_BPM] == 100, "TAP: one tap, the tempo as it was (%d)", song.g[G_BPM]);
+        taps(2, 5, 30);                                  /* 480 ms: 125 BPM, a quarter a tap */
+        CHECK(song.g[G_BPM] == 125 && lnp_bpm_mom == 125, "TAP pad x5 at 480 ms: 125 BPM (%d, %d)", song.g[G_BPM],
+              lnp_bpm_mom);
+        CHECK(!lnp_unsaved() && !lnp_dirty(), "TAP pad: the tempo momentary, not unsaved");
+        CHECK(lnp_bg && !song.playing, "TAP pad stopped: the background clock runs (%u)", lnp_bg);
+        CHECK(lnp_list_pos(lnp_place) == 0u && !lnp_drums_muted(), "TAP pad: nothing else changes");
+        lnp_pad_in(2, 100);                              /* (one more, on the beat: white at once) */
+        frames(1);
+        lnp_pad_in(2, 0);
+        frames(1);
+        CHECK(rgb(2, 200, 200, 200), "TAP: a tap, white (%u %u %u)", c[2][0], c[2][1], c[2][2]);
+        frames(10);
+        for (i = 0; i < 240u; i++) {                     /* two bars (3840 ms): the light by the clock's beat (PLAY's) */
+            frames(1);
+            st = lnp_pled;
+            lnp_pads_rgb(c);
+            l = (uint32_t)c[2][0] + c[2][1] + c[2][2];
+            if (st < 5u && l > top[st])
+                top[st] = l;
+            if (st == 1u && l)
+                dark = 0;
+            if (l && !was)
+                edges++;
+            lit += l != 0u, was = l != 0u;
+        }
+        CHECK(dark, "TAP: dark between the beats, as PLAY");
+        CHECK(top[3] == (200u >> 2) + (220u >> 2) && top[2] == (200u >> 4) + (220u >> 4) && !top[4],
+              "TAP stopped (the background clock): mid on the 1 (%u), low on the beats (%u), never full (%u)", top[3],
+              top[2], top[4]);
+        CHECK(edges == 8u, "TAP: 8 beats lit in two bars of 4/4 (%u)", edges);
+        transport_req = 1;                               /* PLAY: waits for the 1 (WAIT 1), then plays */
+        frames(150);
+        CHECK(song.playing, "TAP: PLAY with the background clock: playing");
+        memset(top, 0, sizeof top);
+        for (i = 0; i < 240u; i++) {
+            frames(1);
+            st = lnp_pled;
+            lnp_pads_rgb(c);
+            l = (uint32_t)c[2][0] + c[2][1] + c[2][2];
+            if (st < 5u && l > top[st])
+                top[st] = l;
+        }
+        CHECK(top[4] == 200u + 220u && top[3] == (200u >> 2) + (220u >> 2) && !top[1],
+              "TAP playing: full on the 1 (%u), mid on the beats (%u), dark between (%u)", top[4], top[3], top[1]);
+        transport_req = 2;
+        frames(10);
+        transport_req = 2;                               /* (STOP again: the background clock off) */
+        frames(10);
+        CHECK(!song.playing && !lnp_bg, "TAP: stopped, the clock off (%u %u)", song.playing, lnp_bg);
+        frames(2);
+        CHECK(rgb(2, 0, 200 >> 3, 220 >> 3), "TAP: no clock again, dim (%u %u %u)", c[2][0], c[2][1], c[2][2]);
+        /* SHOW: the pad taps, nothing written */
+        b0 = song.g[G_BPM];
+        lnp_show_enter();
+        frames(10);
+        e0 = fl_erases, p0 = fl_progs;
+        CHECK(lnp_smk_stage == 1u, "SHOW: STAGE's pads (%u)", lnp_smk_stage);
+        taps(2, 5, 25);                                  /* 400 ms: 150 BPM */
+        CHECK(song.g[G_BPM] == 150 && b0 != 150, "SHOW: TAP pad x5 at 400 ms, 150 BPM (%d)", song.g[G_BPM]);
+        transport_req = 2;
+        frames(190);
+        CHECK(fl_erases == e0 && fl_progs == p0, "SHOW: TAP pad, no flash written (%u erases, %u writes)",
+              fl_erases - e0, fl_progs - p0);
+        lnp_show_exit();
+        frames(5);
+        if (song.playing || lnp_bg)
+            transport_req = 2, frames(5);
+        /* STAGE only: SONG+TRACKS' pad 2 still STOP > (no tempo), SOUNDS' a place */
+        b0 = song.g[G_BPM] = 100;
+        lnp_smk_play = 3;
+        frames(3);
+        CHECK(lnp_smk_stage == 3u, "SONG+TRACKS (%u)", lnp_smk_stage);
+        CHECK(rgb(2, 0, 0, 0), "SONG+TRACKS: nothing else sounding, STOP > dark");
+        i = lnp_tp_n;
+        taps(2, 4, 30);
+        CHECK(song.g[G_BPM] == b0 && lnp_tp_n == i, "SONG+TRACKS: pad 2 no TAP (%d, %u taps)", song.g[G_BPM], lnp_tp_n);
+        CHECK(!strcmp(ui.msg, "NOTHING RINGING"), "SONG+TRACKS: pad 2 STOP > (%s)", ui.msg);
+        lnp_smk_play = 2;
+        frames(3);
+        taps(2, 4, 30);
+        CHECK(song.g[G_BPM] == b0, "SOUNDS: pad 2 no TAP (%d)", song.g[G_BPM]);
+        lnp_play_place(lnp_place_of(0));
+        lnp_smk_play = 0;
+        frames(3);
+        CHECK(lnp_smk_stage == 1u, "STAGE again (%u)", lnp_smk_stage);
     }
     lnp_pad_in(4, 100);
     frames(1);

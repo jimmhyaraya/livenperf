@@ -263,6 +263,8 @@ static void lnp_bl_poll(void);
 #include "lnp_batt.c"                                   /* (1.0) the time left on the battery */
 static void lnp_brw_poll(void);
 static void lnp_arm_poll(void);
+static void lnp_msg_poll(void);
+static void lnp_bw_poll(void);
 static void lnp_vel_poll(void);
 /* (1.4.3, DevOps 2026-12-16: the Pro and the Elite left a request unanswered 2 s, now and then, the Elite at rest every
  * ~3 min; the FM-1 never) STATS: the main loop's longest turn (between two lnp_poll), the turns of 1 s or more and the
@@ -285,14 +287,18 @@ UI_SMALL static void lnp_poll(void)
     }
     int lib = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LLIB;
     AUDIO_DUCK_TICK();                                   /* (1.4.2: the output back after a flash write, felucca.c) */
-    if (lib && !lib_was && lnp_cur != LNP_NONE)
-        lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST) */
+    if (lib && !lib_was && lnp_cur != LNP_NONE && !lnp_lib_back)
+        lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST; 2.1,
+                                                          * QA N21-03: not back by HOME from a preset's page, its row) */
+    lnp_lib_back = 0;
     lib_was = (uint8_t)lib;
     if (!ui.home && !lnp_stage && !ui.menu && cur_page()->fam == FAM_SAVE && lnp_level(cur_page()) == 1u)
         lnp_lists_pg = ui.page;                          /* (2.1: the lists' page last shown, by any way: SAVE on STAGE) */
     if (!LNP_SEQ_UI)
         lnp_brw_poll();                                  /* (1.4.1: BROWSE entered, its row) */
     lnp_arm_poll();                                      /* (1.4.3: a question armed and left behind: gone) */
+    lnp_msg_poll();                                      /* (2.1: a notice left behind: gone) */
+    lnp_bw_poll();                                       /* (2.1, QA N21-01: the levels' wheel's NOT SAVED, no) */
     lnp_play_sync();                                     /* (2.0: the chosen sound, from the player the keys play) */
     lnp_vel_poll();                                      /* (1.2: VELO opens on the track's engine) */
     lnp_retired();                                       /* (1.1: DIGITAL, TRIO, GRAIN retired) */
@@ -388,7 +394,7 @@ UI_SMALL static void lnp_poll(void)
         lnp_plearn = 0, lnp_ppend = 0;                   /* (8: LEARN only on MIDI 5; 2.0, QA QW-V20-M1: HOME to STAGE leaves it too) */
     if (lnp_spk && (lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_LSET))
         lnp_spk = 0;                                     /* (2.0, QA BF-F-06: SETLIST's picker left by a button, FX, GLO:
-                                                          * not "ADD TO SET" on their pages, HOME from them as theirs) */
+                                                          * not "ADD TO LIST" on their pages, HOME from them as theirs) */
     if (arp_prec && (cur_page()->graph != GR_LPAT || arp_prec != song.sel + 1u || ui.home))
         arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
     if (lnp_cue != LNP_NONE && !song.playing)
