@@ -348,7 +348,9 @@ static uint8_t usb_cdc_on = FELUCCA_CDC_DEFAULT != 0;      /* the console is pre
 #endif
 #define UAC_AS_IF (AUD_IF + 2u)
 static const uint8_t STR0[4] = {4, 3, 0x09, 0x04};
-#if FELUCCA_JUNO
+#if YEI && !defined(FELUCCA_LOADER)
+static const uint8_t STR1[] = {20, 3, 'L', 0, 'I', 0, 'V', 0, 'E', 0, 'n', 0, 'P', 0, 'E', 0, 'R', 0, 'F', 0};   /* the maker: the LIVEnPERF project (Yei Edition) */
+#elif FELUCCA_JUNO
 static const uint8_t STR1[] = {34, 3, 'F', 0, 'L', 0, 'M', 0, ' ', 0, 'F', 0, 'i', 0, 'r', 0, 'm', 0, 'w', 0, 'a', 0, 'r', 0, 'e', 0, ' ', 0, 'L', 0, 'a', 0, 'b', 0};   /* the maker: FLM Firmware Lab */
 #else
 static const uint8_t STR1[] = {42, 3, 'H', 0, 0xFC, 0, 'g', 0, 'e', 0, 'l', 0, 't', 0, 'o', 0, 'n', 0, ' ', 0, 'I', 0,
@@ -358,7 +360,13 @@ static const uint8_t STR1[] = {42, 3, 'H', 0, 0xFC, 0, 'g', 0, 'e', 0, 'l', 0, '
 static const uint8_t STR2[] = {30, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0, ' ', 0, 'U', 0, 'p', 0,
                                'd', 0, 'a', 0, 't', 0, 'e', 0};
 #else
-#if FELUCCA_JUNO
+#if YEI
+/* LIVEnPERF Yei Edition (Auditor L-M3 / L-M7): the name a computer shows. "LIVEnPERF" is what LIVEnPERF's installer
+ * (web/fm1ota.js FM1_PORT) and the Yei editor (web/yei-editor/app.js) match; yei/web/fm1ota.js and
+ * tools/fm1_install.py match "yei" / "livenperf" too. Felucca's editor (web/editor.html, /felucca/i) does not: it has no
+ * Yei protocol, so it must not write to a Yei unit */
+static const uint8_t STR2[] = {28, 3, 'L', 0, 'I', 0, 'V', 0, 'E', 0, 'n', 0, 'P', 0, 'E', 0, 'R', 0, 'F', 0, ' ', 0, 'Y', 0, 'e', 0, 'i', 0};
+#elif FELUCCA_JUNO
 static const uint8_t STR2[] = {14, 3, 'J', 0, 'r', 0, '-', 0, '1', 0, '0', 0, '6', 0};   /* Jr-106: the name a computer shows */
 #else
 static const uint8_t STR2[] = {16, 3, 'F', 0, 'e', 0, 'l', 0, 'u', 0, 'c', 0, 'c', 0, 'a', 0};

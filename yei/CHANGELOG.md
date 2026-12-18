@@ -1,5 +1,26 @@
 # Changelog
 
+## LIVEnPERF Yei Edition 0.1 (beta) — December 2026
+
+The first release of the **LIVEnPERF Yei Edition**, by Jimmhy Araya, built on Jr-106 v0.7 (FLM Firmware Lab, Fabio
+Lopes Music), Felucca (Hügelton Instruments) and the Ultramaster KR-106. GPL-3.0-only. Not yet tested on hardware.
+
+- **Five synths in one firmware**, each with its own preset groups: J-106 (80s six-voice poly, Jr-106's voice,
+  groups A-D), J-MONO (three-oscillator mono, LIVEnPERF's LADDER, group M), J-FIVE (five-voice poly-mod, LIVEnPERF's
+  POLYMOD, group P), J-COMBO (60s combo organ, the WHEEL engine's combo registrations, group O) and J-80 (eight-voice
+  dual-layer, the new DUAL engine, group E); U holds your own sounds.
+- **One panel for all five**: eight knobs on three pages, the parameters always on screen, switches on the lit pads,
+  the faders as the envelope, the arpeggiator. SEQ / SEQ PLAY are synth functions; there is no sequencer.
+- **Transparent editing**: every preset, factory ones included, can be edited and saved over itself (BT tap), saved
+  as a new sound in U (BT held), or taken back to factory (SEQ REC held). The preset is the whole sound, octave and
+  level included. A wear-levelled preset store of its own in flash.
+- **Yei editor** (`web/yei-editor/`): browse, back up, restore, reset and reorder the presets over USB-MIDI.
+- **Browser emulator** (`web/emu-yei/`): the firmware compiled to WebAssembly, to try the five synths without a unit.
+- The unit shows itself as **"LIVEnPERF Yei"** over USB; the ABOUT screen and the credits name the edition and keep
+  every upstream credit. On screen the J-106 engine is called "J-106".
+
+What follows is Jr-106's own history.
+
 ## v0.7 (beta) — December 2026
 
 ### Sound

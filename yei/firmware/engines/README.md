@@ -78,3 +78,9 @@ MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Leo Kuroshita (@kurogedelic), HÃ
 Instruments.
 
 Changes to these files are welcome as pull requests here, under the MIT licence.
+
+**In the LIVEnPERF Yei Edition** (this vendored copy, 2026-12-18): `src/eng_wheel.c` now also holds GPL-3.0-only code
+(the COMBO registrations, the WT_COMBO tone, the COMBO presets and WHEEL_X, Copyright (C) 2026 Jimmhy Araya), so
+that file is distributed here under GPL-3.0-only (`SPDX-License-Identifier: GPL-3.0-only AND MIT`: its original
+WHEEL code keeps the MIT notice above), and `src/wt_combo.h` is GPL-3.0-only. Every other file in this folder is
+MIT as published. Provenance: `yei/UPSTREAM-YEI.txt`.

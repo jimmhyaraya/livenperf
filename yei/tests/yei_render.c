@@ -843,6 +843,19 @@ int main(int argc, char **argv)
     ui.menu = 0;
     draw_splash();
     yshot("splash");
+    /* ---- Auditor L-B1 / L-M3 / L-M4: the edition's name on screen, no trademark as the engine's name ---- */
+    ycheck(str_eq(ENGINES[ENGI_JUNO]->name, "J-106") && str_eq(N_ENGNAME[ENGI_JUNO], "J-106"),
+           "L-M4: engine 13 shows as J-106 (ENGINES name, engine menu), ENGI_JUNO kept");
+    ycheck(str_eq(MENU_CREDITS[0].text, "LIVEnPERF Yei Edition") && MENU_CREDITS[0].kind == MC_TITLE,
+           "L-B1: CREDITS start with LIVEnPERF Yei Edition");
+    {
+        static const char *const ab[] = {"Yei Edition, by Jimmhy Araya", "Built on Jr-106 (FLM Firmware Lab),",
+                                         "Felucca (H\xFCgelton Instr.), KR-106.", "GPL-3.0-only"};
+        int fit = text_w(&AF_J, "LIVEnPERF") <= 228 && text_w(&AF_M, FELUCCA_VERSION) + 6 < 232 - text_w(&AF_S, __DATE__);
+        for (i = 0; i < NELEM(ab); i++)
+            fit = fit && text_w(&AF_S, ab[i]) <= 228;
+        ycheck(fit, "L-B1: ABOUT's Yei lines fit the screen (228 px)");
+    }
     printf("yei: %s\n", yfail ? "FAILED" : "all ok");
     return yfail;
 }

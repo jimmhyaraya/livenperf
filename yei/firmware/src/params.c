@@ -79,7 +79,7 @@ static const char *const N_ENGNAME[] = {"ANALOG", FELUCCA_FM4 ? "DIGITAL" : "-",
                                              "SLICE",
 #endif
 #if FELUCCA_JUNO
-                                             "JUNO",
+                                             YEI ? "J-106" : "JUNO",   /* (Yei: no trademark on screen; ENGI_JUNO stays) */
 #endif
 };
 

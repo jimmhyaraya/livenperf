@@ -270,7 +270,7 @@ static void juno_patch_x(track_t *t, uint32_t pi)
 }
 
 static const engine_t ENG_JUNO = {
-    .name = "JUNO",
+    .name = YEI ? "J-106" : "JUNO",   /* Yei Edition: no trademark on screen (menus, INFO, auto names); ENGI_JUNO stays */
     .page_title = {"DCO", "VCF"},
     .edit = {
         {"WAVE", F_ENUM, 0, 3, 0, N_JUNO_WAVE, 0},

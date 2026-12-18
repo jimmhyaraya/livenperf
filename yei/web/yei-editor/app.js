@@ -222,7 +222,7 @@ function listPorts() {
     const was = sel.value;
     sel.textContent = "";
     for (const p of ports) sel.append(new Option(p.name || p.id, p.id));
-    const guess = ports.find((p) => p.id === was) || ports.find((p) => /yei|livenperf|felucca|smk|jr-?106/i.test(p.name || ""));
+    const guess = ports.find((p) => p.id === was) || ports.find((p) => /yei/i.test(p.name || "")) || ports.find((p) => /livenperf|felucca|smk|jr-?106/i.test(p.name || ""));   // ("LIVEnPERF Yei" first)
     if (guess) sel.value = guess.id;
     if (!ports.length) sel.append(new Option("(no ports)", ""));
   };

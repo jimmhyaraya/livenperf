@@ -36,10 +36,23 @@ static void draw_about_qr(int32_t x, int32_t y)
 enum { MC_TEXT, MC_TITLE, MC_URL };
 typedef struct { const char *text; uint8_t kind; } menu_credit_t;
 static const menu_credit_t MENU_CREDITS[] = {
+#if YEI
+    {"LIVEnPERF Yei Edition", MC_TITLE},     /* the edition: who makes it, what it adds (Auditor L-B1 / L-M3) */
+    {"by Jimmhy Araya. (C) 2026 Jimmhy Araya, GPL-3.0-only.", MC_TEXT},
+    {"Five synths: J-106, J-MONO, J-FIVE, J-COMBO, J-80. The J-MONO and J-FIVE voices come from LIVEnPERF; J-80 and the preset store are the edition's.", MC_TEXT},
+    {"Built on Jr-106 by FLM Firmware Lab (Fabio Lopes Music), on Felucca and the Ultramaster KR-106; their credits follow, unchanged.", MC_TEXT},
+    {"https://github.com/jimmhyaraya/livenperf", MC_URL},
+    {"", MC_TEXT},
+#endif
 #if FELUCCA_JUNO
     {"Jr-106", MC_TITLE},                     /* Jr-106: what it adds, and where it comes from */
+#if YEI
+    {"Jr-106 by FLM Firmware Lab, on the SMK-37 Pro, built on Felucca (Hugelton Instruments, GPL-3.0).", MC_TEXT},
+    {"Voice model and groups A-D: Ultramaster KR-106, GPL-3.0.", MC_TEXT},   /* (Yei: no model names on screen) */
+#else
     {"A Juno-106 on the SMK-37 Pro, built on Felucca (Hugelton Instruments, GPL-3.0).", MC_TEXT},
     {"Voice model and factory patches: Ultramaster KR-106, GPL-3.0 (Juno-106 SysEx, Juno-60 tape).", MC_TEXT},
+#endif
     {"(C) 2026 Fabio Lopes Music, FLM Firmware Lab. GPL-3.0-only.", MC_TEXT},
     {"", MC_TEXT},
     {"SMK-37 PORT", MC_TITLE},
@@ -133,13 +146,25 @@ static int32_t menu_document(int32_t y, int draw)
     uint32_t i;
     if (draw) {
 #if FELUCCA_JUNO
+#if YEI
+        /* LIVEnPERF Yei Edition (Auditor L-B1 / L-M3): the edition's name and author first, then what it is built on;
+         * every upstream credit follows in CREDITS, unchanged */
+        cv_text(6, y + 6, &AF_J, "LIVEnPERF", T_THEME);
+        cv_text(6, y + 38, &AF_S, "Yei Edition, by Jimmhy Araya", T_TEXT);
+        cv_text(6, y + 58, &AF_M, FELUCCA_VERSION, T_THEME);   /* (the release's version: build.py --release) */
+        cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
+        cv_text(6, y + 82, &AF_S, "Built on Jr-106 (FLM Firmware Lab),", T_TEXT);
+        cv_text(6, y + 100, &AF_S, "Felucca (H\xFCgelton Instr.), KR-106.", T_TEXT);
+        cv_text(6, y + 118, &AF_S, "GPL-3.0-only", T_TEXT);
+#else
         cv_text(6, y + 6, &AF_J, "Jr-106", T_THEME);  /* Jr-106: the name; Felucca and the KR-106 in the credits (GPL-3.0) */
-        cv_text(6, y + 38, &AF_S, YEI ? "Yei Edition" : "Juno-106 emulation", T_TEXT);   /* (Yei: no trademarks) */
+        cv_text(6, y + 38, &AF_S, "Juno-106 emulation", T_TEXT);
         cv_text(6, y + 58, &AF_M, JR106_VERSION, T_THEME);
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
         cv_text(6, y + 82, &AF_S, "Felucca " FELUCCA_VERSION ": (C) 2026", T_TEXT);
         cv_text(6, y + 100, &AF_S, "Leo Kuroshita, H\xFCgelton Instr.", T_TEXT);
         cv_text(6, y + 118, &AF_S, "+ KR-106. GPL-3.0-only", T_TEXT);
+#endif
 #else
         cv_text(6, y + 2, &AF_L, "FELUCCA", T_THEME);
         cv_text(6, y + 38, &AF_S, "Multi-engine synthesizer", T_TEXT);
@@ -169,6 +194,9 @@ static int32_t menu_document(int32_t y, int draw)
     y = menu_text("Fonts and icons: their licences travel with the source and the release files.", y, T_TEXT, draw);
     y = menu_text("NO WARRANTY", y, T_TEXT, draw);
     y = menu_text("Full notices in source:", y + 8, T_TEXT, draw);
+#if YEI
+    y = menu_text("github.com/jimmhyaraya/livenperf", y, T_MID, draw);   /* the edition's source (yei/) */
+#endif
 #if FELUCCA_JUNO
     y = menu_text("github.com/fabiolopesmusic/Jr-106", y, T_MID, draw);   /* Jr-106: its own source; Felucca's below */
 #endif

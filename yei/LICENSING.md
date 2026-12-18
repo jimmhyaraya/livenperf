@@ -1,5 +1,24 @@
 # Licensing
 
+## LIVEnPERF Yei Edition
+
+**LIVEnPERF Yei Edition** is by Jimmhy Araya: Copyright (C) 2026 Jimmhy Araya, licensed under **GPL-3.0-only**
+(full text in [LICENSE](LICENSE)). It is a modified version of Jr-106 (FLM Firmware Lab, Fabio Lopes Music), which is
+built on Felucca (Hügelton Instruments) and on the Ultramaster KR-106; every notice of theirs below is kept as it was.
+What the Yei Edition changed and added, with the date and where each part comes from (GPL-3.0 section 5(a)):
+[UPSTREAM-YEI.txt](UPSTREAM-YEI.txt); in the sources each change is marked "Yei Edition".
+
+| Component | Licence | Where |
+| --- | --- | --- |
+| The Yei Edition's own files: the panel framework and panels (`firmware/src/yei_*.c`, `yei_*.h`), the preset store (`yei_store.c`, `editor_yei.c`), the DUAL engine (`eng_dual.c`), the splash (`lnp_splash.h`), the Yei editor (`web/yei-editor/`), the browser emulator (`web/emu-yei/`), their tools and tests (`tools/gen_yei_*.py`, `tools/gen_lnp_splash.py`, `tests/yei_*`) | GPL-3.0-only, (C) 2026 Jimmhy Araya | [LICENSE](LICENSE) |
+| LADDER and POLYMOD (`firmware/src/eng_ladder.c`, `eng_polymod.c`), the COMBO tone (`firmware/engines/src/wt_combo.h`): from LIVEnPERF | GPL-3.0-only, (C) 2026 Jimmhy Araya | [LICENSE](LICENSE) |
+| `firmware/engines/src/eng_wheel.c`: Felucca-Engines' WHEEL (MIT, its notice kept) with the Yei Edition's COMBO additions (GPL-3.0-only); distributed here as GPL-3.0-only | GPL-3.0-only AND MIT | [LICENSE](LICENSE), [LICENSES/MIT-Felucca-Engines.txt](LICENSES/MIT-Felucca-Engines.txt) |
+| The LIVEnPERF splash and hub images (`tools/art/lnp-splash-240.png`, `docs/fmhub.png`): the project's own artwork | GPL-3.0-only, (C) 2026 Jimmhy Araya | [LICENSE](LICENSE) |
+| Changes to Jr-106's and Felucca's files (marked "Yei Edition") | GPL-3.0-only, like the files they change | [LICENSE](LICENSE) |
+
+Product and model names of other makers that appear in upstream documents are trademarks of their owners; the
+LIVEnPERF Yei Edition is not affiliated with them or endorsed by them.
+
 ## Jr-106
 
 Jr-106 (Copyright (C) 2026 Fabio Lopes Music, FLM Firmware Lab) is licensed under **GPL-3.0-only**, like Felucca, which it is built on.
@@ -42,7 +61,9 @@ Five engines and the code they share are under the MIT licence, not the GPL. The
 Hügelton Instruments' own work and live in their own repository, Felucca-Engines
 (<https://github.com/hugelton/Felucca-Engines>), included here as the git submodule
 `firmware/engines/`: the ANALOG, LOFI, TRIO, WHEEL and NOISE engines (`eng_analog.c`,
-`eng_lofi.c`, `eng_trio.c`, `eng_wheel.c`, `eng_noise.c`), the engine interface
+`eng_lofi.c`, `eng_trio.c`, `eng_wheel.c`, `eng_noise.c`) (LIVEnPERF Yei Edition: in this tree `eng_wheel.c` also
+holds GPL-3.0-only COMBO code and is distributed as GPL-3.0-only, its MIT notice kept, and `wt_combo.h` in the same
+folder is GPL-3.0-only; see the top of this file), the engine interface
 (`felucca_engine.h`), the shared DSP helpers (`dsp.c`) and the generator of their tables
 (`SPDX-License-Identifier: MIT`, `firmware/engines/LICENSE`, also
 `LICENSES/MIT-Felucca-Engines.txt`). The firmware built with them is GPL-3.0-only as a whole.

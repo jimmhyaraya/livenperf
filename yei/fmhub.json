@@ -1,5 +1,5 @@
 {
-  "what": "Five synths in one firmware: J-106 (Juno-106/60), J-MONO (Minimoog), J-FIVE (Prophet-5), J-80 (CS-80) and J-COMBO (combo organ). Eight knobs in three pages, lit pads as switches, faders as the envelope, arpeggiator, saves in place. Built on Jr-106 by FLM Firmware Lab. Beta.",
+  "what": "Five classic-inspired synths in one firmware: J-106 (80s six-voice poly), J-MONO (three-oscillator mono), J-FIVE (five-voice poly-mod), J-80 (eight-voice dual-layer) and J-COMBO (60s combo organ). Eight knobs in three pages, lit pads as switches, faders as the envelope, arpeggiator, saves in place. Built on Jr-106 by FLM Firmware Lab. Beta.",
   "author": "Jimmhy Araya",
   "kinds": [
     "synth"
@@ -12,7 +12,7 @@
   "cheat": "https://livenperf.jimmhy.band/yei/",
   "image": "docs/fmhub.png",
   "color": "#8B1E3F",
-  "sounds": "no samples: synthesised voices only. Factory patches: the J-106 groups use the Juno-106 (SysEx) and Juno-60 (tape) patch data as shipped in Ultramaster KR-106 and Jr-106 (GPL-3.0); J-MONO, J-FIVE, J-COMBO and J-80 presets are LIVEnPERF's own (GPL-3.0). Roland, Juno, Moog, Minimoog, Sequential, Prophet, Yamaha, CS-80 and Farfisa are trademarks of their owners, named only to describe what inspired each synth; not affiliated with them, nor with M-VAVE.",
+  "sounds": "The five synths are synthesised voices. The J-106 groups A-D use the classic 80s polysynth patch data as shipped in Ultramaster KR-106 and Jr-106 (GPL-3.0); the J-MONO, J-FIVE, J-COMBO and J-80 presets are LIVEnPERF's own (GPL-3.0). The package also carries Felucca's CC0 and GPL-3.0 samples (not used by the five synths). Product names of other makers are trademarks of their owners; LIVEnPERF Yei Edition is not affiliated with them, nor with M-VAVE.",
   "built_on": [
     "Jr-106 (FLM Firmware Lab, Fabio Lopes Music)",
     "Felucca (Leo Kuroshita, Hügelton Instruments)",

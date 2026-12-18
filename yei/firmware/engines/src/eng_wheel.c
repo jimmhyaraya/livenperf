@@ -1,5 +1,12 @@
-/* SPDX-License-Identifier: MIT
- * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
+/* SPDX-License-Identifier: GPL-3.0-only AND MIT
+ * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments (the WHEEL engine: MIT, notice below kept)
+ * Copyright (C) 2026 Jimmhy Araya (COMBO additions, LIVEnPERF Yei Edition: GPL-3.0-only)
+ *
+ * The file as Felucca-Engines published it is under the MIT licence (firmware/engines/LICENSE,
+ * LICENSES/MIT-Felucca-Engines.txt): "Permission is hereby granted, free of charge, ..." That notice still covers
+ * the original WHEEL code here. The COMBO registrations, WT_COMBO tone, COMBO presets and WHEEL_X added in the
+ * Yei Edition are GPL-3.0-only, so this file as a whole is distributed under GPL-3.0-only. Provenance:
+ * yei/UPSTREAM-YEI.txt. */
 /* WHEEL: a tonewheel-style additive organ. Felucca's own design.
  *
  * Partials: nine sines per voice at the classic drawbar footages, 16' 5 1/3' 8' 4' 2 2/3' 2'
