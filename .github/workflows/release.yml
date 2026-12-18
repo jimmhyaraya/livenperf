@@ -31,7 +31,7 @@ jobs:
     with:
       # build.sh is not executable in git (mode 644, as in SLOOP): run it through sh
       # release/v* and release-check also make the hardware tests' build first (LNP_TEST=1, cmd 98 TEST:
-      # felucca-X.Y-test.fwsc, for tools/hil/ only; an artifact, never on a Release), then the release's, last, so
+      # felucca-X.Y-test.fwsc, from 2.1 livenperf-fm1-X.Y-test.fwsc, for tools/hil/ only; an artifact, never on a Release), then the release's, last, so
       # build/felucca.bin and the size report are the release's. The SMK-37 Pro's two (BOARD=smk37, Jim 2026-12-06:
       # livenperf-smk37-X.Y-test.fwsc, livenperf-smk37-X.Y.fwsc) go first, then the SMK-37 Elite's (MODEL=elite, the same
       # build under the Elite's name: livenperf-smk37-elite-X.Y[-test].fwsc; Jim 2026-12-06), the FM-1's after them
@@ -61,7 +61,7 @@ jobs:
         else sh ./build.sh; fi
       packages: build/*.fwsc
       # the full suite is long: on release branches only. It tests build/felucca.fwsc (the development build, as in
-      # SLOOP's own runs), so it makes that one too, then removes it: only the release package (build/felucca-X.Y.fwsc)
+      # SLOOP's own runs), so it makes that one too, then removes it: only the release package (build/livenperf-fm1-X.Y.fwsc from 2.1, felucca-X.Y.fwsc before)
       # is kept
       test: |
         if [ "$GITHUB_REF_NAME" = release-check ] || [ "${GITHUB_REF_NAME#release/v}" != "$GITHUB_REF_NAME" ]; then
