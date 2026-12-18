@@ -242,6 +242,11 @@ EOF
         "$OUT/usb_desc_test"
 done
 
+# LIVEnPERF Yei Edition: the panel framework (jr106.c, firmware/src/yei_*.c) on the host, its checks and its screens
+# (build/yei/*.png); no toolchain needed (it generates what it needs in build/gen)
+run "Yei Edition panel: groups, < / >, GROUP, PATCH, SAVE / BACK TO FACTORY / WRITE / RESTORE ALL, J-106 pads, screens" \
+    sh tests/yei_render.sh build/yei
+
 [ -f build/felucca.fwsc ] || { echo "run ./build.sh first"; exit 1; }
 
 $CC -DOWN_PKG=1 -o "$OUT/ota_test" tests/ota_test.c

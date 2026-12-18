@@ -65,7 +65,7 @@ writes the keyboard's calibration, Bluetooth pairing or key areas (see [SMK37.md
 
 ## Quick start
 
-1. **Play.** The keys play the Jr-106. The screen shows the patch name and an oscilloscope.
+1. **Play.** The keys play the Jr-106. The screen shows the patch name and the eight knobs' bars.
 2. **Choose a sound.** Press **<** or **>** to step through the patches, or tap **PATCH**: the pads become
    8 banks (top row) and 8 numbers (bottom row), like the Juno's patch buttons. Tap PATCH again to go back.
 3. **Shape it.** Turn **K1–K8**: the VCF page is first (FREQ, RES, ENV...). Press **pad 1** (or KNOB BANK) for
@@ -80,8 +80,8 @@ The guide at the top of this page shows every control. In detail:
 ### Knobs: three pages
 
 **Pad 1 (KNOBS)** or the **KNOB BANK** button changes the page: VCF → DCO → FX. Pad 1 is lit in the page's colour,
-and the page's name is on the top right of the screen. Turning a knob shows its name, its value and the eight
-bars of the page on the screen for about 1.5 seconds.
+and the page's name is on the top right of the screen. The screen always shows the page's eight bars (Yei
+Edition: no oscilloscope); the knob you turned last is framed in white, its name and value above the bars.
 
 Values read **0.0 to 10.0**, like the Juno's sliders (with 128 steps underneath); the switches show their names
 (ROOM, PING-PONG...). Turn slowly, a click at a time, for the finest step; turn faster and the steps grow, so one
@@ -150,13 +150,15 @@ Jr-106's track).
 | Button | Jr-106 |
 | --- | --- |
 | **PATCH** | tap: the PATCH layer on the pads (tap again: back to the switches). Hold: the menu (settings, ABOUT / CREDITS, INFO) |
-| **BT** | tap: **WRITE** your sound to the U group |
-| **<** / **>** | the previous / next patch (the factory ones, then your U slots) |
+| **BT** | tap: **SAVE** the sound in place (the preset's own *edited* version, the **EDITED** tag). Hold 2 s: **WRITE** it as another preset in the U group |
+| **<** / **>** | the previous / next patch, through every group and synth (in the order set in the web editor; empty U slots are skipped) |
 | **KNOB BANK** | the knob page (as pad 1). Lit on the DCO and FX pages |
 | **FADER BANK** | the faders' bank: ENV, LEVEL, PAN, REV, DLY |
 | **OCT−** / **OCT+** | the keyboard's octave. In the PATCH layer: the group before / after |
-| **ARP**, **SCALE**, **GLOBE**, **FX**, **SEQ** | open those settings pages (Felucca's); tap **PATCH** to come back to the Jr-106 screen |
-| **SEQ PLAY** / **SEQ REC** | the sequencer's play and record |
+| **ARP**, **SCALE**, **GLOBE**, **FX** | open those settings pages (Felucca's); tap **PATCH** to come back to the Jr-106 screen |
+| **SEQ** | J-106: the chorus, OFF → I → II → I+II → OFF (hold: OFF). No sequencer in the Yei Edition |
+| **SEQ PLAY** | J-106: the arpeggiator's mode, UP → DOWN → ... (hold: ARP OFF) |
+| **SEQ REC** | hold 2 s: **BACK TO FACTORY**, the preset's edited version deleted and the factory sound loaded again |
 | **CHORD**, **NOTE REPEAT**, **PARA** | not used: their pages (envelope, LFO, sound edit) are on the Jr-106 panel itself |
 
 ### Keys and wheels
@@ -172,34 +174,50 @@ Jr-106's track).
 
 | Group | Model | Banks | Patches |
 | --- | --- | --- | --- |
-| **A** | JUNO-106 | 1–8 | the Juno-106's factory patches A11–A88 |
-| **B** | JUNO-106 | 1–8 | the Juno-106's factory patches B11–B88 |
-| **C** | JUNO-60 | 1–8 | the Juno-60's factory patches |
-| **D** | JUNO-60 | 1–8 | the rest of the Juno-60's patches, then INIT sounds |
-| **U** | USER | 1–4 | your 32 sounds, U11–U48 |
+| **A** | 106 | 1–8 | J-106: the Juno-106's factory patches A11–A88 |
+| **B** | 106 | 1–8 | J-106: the Juno-106's factory patches B11–B88 |
+| **C** | 60 | 1–8 | J-106: the Juno-60's factory patches |
+| **D** | 60 | 1–8 | J-106: the rest of the Juno-60's patches, then INIT sounds |
+| **M** | MONO | as many as it has | J-MONO's presets |
+| **P** | POLY 5 | as many as it has | J-FIVE's presets |
+| **O** | COMBO | as many as it has | J-COMBO's presets |
+| **U** | USER | 1–4 | your 32 sounds (of any of the four synths), U11–U48 |
+
+Each synth is its group(s): choosing a preset of another group plays it on that synth, and the screen, pads, colours
+and knobs change with it. Inside the firmware a preset is numbered group × 64 + bank × 8 + number (A11 = 0, M11 = 256,
+U11 = 448): the web editor's order and the edited versions use these numbers.
 
 A patch is named by its group, bank and number, like the Juno: **A15** is group A, bank 1, number 5.
 
 ### Choosing a patch
 
-- **< / >**: one patch at a time, through all the groups (empty U slots are skipped).
+- **< / >**: one patch at a time, through all the groups (empty U slots are skipped), in the order set in the web
+  editor (by default A11 ... D88, M, P, O, U).
 - **PATCH layer**: tap PATCH. Top row = **BANK 1–8**, bottom row = **NUMBER 1–8**: press a bank, then a number,
   and the patch loads. **OCT− / OCT+** choose the group. The screen lists the 8 patches of the bank.
-- **Pad 3 (GROUP)**: the same bank and number in the next group (A15 → B15 → C15...).
+- **Pad 3 (GROUP)**: the same bank and number in the next group (A15 → B15 → C15 ... M P O U); a group with fewer
+  banks says so.
 
 When you change a sound, an **asterisk** appears after its name (*Moving Strings\**), like the Juno-106's MANUAL
 light: the sound is no longer the stored patch. Loading a patch clears it.
 
-**At power-on** the Jr-106 loads its last patch again, as the Juno does: changes you did not WRITE are gone.
+**At power-on** the Jr-106 loads its last patch again, as the Juno does: changes you did not save are gone.
 
-## Saving your sounds (WRITE)
+## Saving your sounds (SAVE, WRITE, back to factory)
 
-1. Tap **BT**. The screen turns to **WRITE** and shows the U slots; the pads turn red.
+**Any preset can be edited and saved in place**, the factory ones too: tap **BT** and the sound is kept as that
+preset's own version (the screen says **SAVED**, the asterisk goes, and a white **EDITED** tag appears in the bottom
+band). Opening the preset later brings your version. **SEQ REC held 2 s** puts that preset back to factory; **MENU
+(PATCH held) > SYSTEM > RESTORE ALL** (with a YES / NO dialog) puts every preset back.
+
+To keep a sound as **another** preset (WRITE, the U group):
+
+1. Hold **BT** 2 s. The screen turns to **WRITE** and shows the U slots; the pads turn red.
 2. Press a **top-row pad (1–4)** for the U bank.
 3. Press a **bottom-row pad (1–8)** for the number. The sound is saved there, named after the patch it came from,
    and the screen says **WRITTEN U23** (for example).
 
-Tap **PATCH** (or BT again) to cancel. Writing to a slot replaces what was in it.
+Tap **PATCH** (or BT) to cancel. Writing to a slot replaces what was in it.
 
 ## The screen
 
@@ -208,11 +226,12 @@ Tap **PATCH** (or BT again) to cancel. Writing to a slot replaces what was in it
 - **Top line**: the Jr-106 logo; on the right the knob page (VCF / DCO / FX), or PATCH, WRITE or ENV; the chorus
   mode (CH I, CH II, CH I+II) and ARP when it is on; the battery. Messages (a pad, a button) appear here for a moment.
 - **Red band**: the patch name, with the asterisk when it was changed.
-- **Centre**: the oscilloscope. A knob you move shows large: its name, its value (0.0–10.0) and the page's bars.
-  A fader shows the envelope: the patch's in grey, the faders' in amber, the arrows of the faders still to pick up.
+- **Centre**: the page's eight bars, always; the knob turned last framed in white, its name and value (0.0–10.0)
+  above. A fader shows the envelope for a moment: the patch's in grey, the faders' in amber, the arrows of the faders
+  still to pick up.
   In the PATCH and WRITE layers, the 8 patches of the bank.
-- **Blue band**: GROUP, the model (JUNO-106, JUNO-60 or USER), BANK and the bank-and-number display in red
-  7-segment digits, like the Juno's.
+- **Blue band**: GROUP, the model (106, 60, MONO, POLY 5, COMBO or USER), **EDITED** when the preset has your
+  version, BANK and the bank-and-number display in 7-segment digits, like the Juno's. Each synth has its own colours.
 
 ## Effects, arpeggiator and sequencer
 
@@ -227,7 +246,7 @@ The Juno sound is dry, as the original; the chorus is the Juno's own effect. On 
 - **Drive** (K7) and the **INSERT** effect (K8). The **FX** button opens Felucca's effect settings.
 - **Arpeggiator**: pad 15 turns it on, pad 14 holds it. The **ARP** button opens its settings (mode, rate,
   octaves, gate...).
-- **Sequencer**: the **SEQ** button opens it; **SEQ PLAY** and **SEQ REC** start and record.
+- **Sequencer**: none in the Yei Edition: SEQ, SEQ PLAY and SEQ REC are the synth's (see Buttons).
 
 ## The sound
 
@@ -261,6 +280,13 @@ The Jr-106 sources are `firmware/src/eng_juno.c` (the voice), `firmware/src/juno
 (the panel and the screen). `tools/jr106/gen_patches.cpp` generates `juno_patches.h` from the KR-106's presets
 (with `j6map.txt` and `level_fix.txt`); `tools/gen_jr_panel.py` draws the panel guide above. Everything else is Felucca, with
 the changes listed in [NOTICE-JR106.md](NOTICE-JR106.md).
+
+**Yei Edition.** `firmware/src/jr106.c` is the panel framework: each synth is a table, a `yei_panel_t`
+(`firmware/src/yei_panel.h`: 3 pages of 8 knobs, 16 pads, colours, logo, what SEQ / SEQ PLAY do) in a
+`firmware/src/yei_panels_*.c`; the store of the edited presets and the < / > order is `firmware/src/yei_store.c`
+(API: `yei_store.h`). Every `firmware/src/yei_*.c` is built in (`tools/gen_yei_files.py` lists them for
+`tools/build.py`): adding or deleting such a file is all it takes. On the host, without the JieLi toolchain,
+`tests/yei_render.sh` checks the framework and draws its screens as PNGs (`build/yei/`).
 
 ## Credits
 

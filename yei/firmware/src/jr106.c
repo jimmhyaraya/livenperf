@@ -379,7 +379,6 @@ static void jr_turn(uint32_t j, int32_t s)
         return;                                         /* (an empty knob) */
     jr_hot = (uint8_t)j;
     jr_view_t = 0;                                      /* (the bars again, at once) */
-    ui.force = 1;
     switch (k->param) {
     case YEI_K_ENV: {                                   /* ENV: the amount; its sign is the ENV +/- pad */
         int32_t e = jr_target(t, P_ED_FLT), neg = e < 0, m = neg ? -e : e;

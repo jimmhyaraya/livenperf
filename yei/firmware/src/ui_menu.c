@@ -134,7 +134,7 @@ static int32_t menu_document(int32_t y, int draw)
     if (draw) {
 #if FELUCCA_JUNO
         cv_text(6, y + 6, &AF_J, "Jr-106", T_THEME);  /* Jr-106: the name; Felucca and the KR-106 in the credits (GPL-3.0) */
-        cv_text(6, y + 38, &AF_S, "Juno-106 emulation", T_TEXT);
+        cv_text(6, y + 38, &AF_S, YEI ? "Yei Edition" : "Juno-106 emulation", T_TEXT);   /* (Yei: no trademarks) */
         cv_text(6, y + 58, &AF_M, JR106_VERSION, T_THEME);
         cv_text_r(232, y + 61, &AF_S, __DATE__, T_MID, T_BG);
         cv_text(6, y + 82, &AF_S, "Felucca " FELUCCA_VERSION ": (C) 2026", T_TEXT);
