@@ -40,7 +40,7 @@ button:disabled { opacity: .45; cursor: default; }
 body.writing main { padding-top: 70px; }
 [hidden] { display: none !important; }
 </style>
-</head>
+<style>#exBox{display:none!important}</style></head>
 <body>
 <div id="busy" hidden data-t="busy"></div>
 <main>
@@ -77,7 +77,7 @@ body.writing main { padding-top: 70px; }
   <section class="card off" id="step3">
     <h2 data-t="s3"></h2>
     <div id="exBox" hidden>
-      <label class="check"><input type="checkbox" id="exOn" checked><span data-t="exOn"></span></label>
+      <label class="check"><input type="checkbox" id="exOn"><span data-t="exOn"></span></label>
       <div id="exList" class="exlist"></div>
       <p class="small" data-t="exNote"></p>
       <p class="small warn" id="exOff" data-t="exOff" hidden></p>
@@ -93,6 +93,6 @@ body.writing main { padding-top: 70px; }
   <p class="small" data-t="beta"></p>
   <p class="small" data-t="credits"></p>
 </main>
-<script type="module" src="js/installer.js?v=f75f8365"></script>
+<script type="module" src="js/installer.js?v=ca6c01fa"></script>
 </body>
 </html>
