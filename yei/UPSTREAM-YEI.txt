@@ -1,0 +1,11 @@
+LIVEnPERF Yei Edition - base
+
+Base: Jr-106 by FLM Firmware Lab (Fabio Lopes Music), https://github.com/fabiolopesmusic/Jr-106
+  branch jr-106, commit 9438e28 (v0.7, 2026-12-11), GPL-3.0-only.
+  firmware/engines = Felucca-Engines fork https://github.com/fabiolopesmusic/Felucca-Engines branch jr-106,
+  commit 9a0b8fe (MIT), vendored here (no submodule).
+Jr-106 itself is built on Felucca by Leo Kuroshita (@kurogedelic), Hugelton Instruments (GPL-3.0-only),
+with the SMK-37 layer by M. Geisler (genkigenki). All their notices are kept unchanged.
+
+Yei Edition changes (LIVEnPERF project, Jim Araya, 2026-12-18) are marked "Yei Edition" in the sources.
+Engines LADDER and POLYMOD come from LIVEnPERF (GPL-3.0-only, Copyright (C) 2026 Jimmhy Araya).
