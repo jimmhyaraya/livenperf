@@ -1,0 +1,41 @@
+**BETA TEST.** LIVEnPERF 2.1 for the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite. The headline: navigation with the presets first. SAVE on STAGE now opens every preset. Same data as 2.0 and 2.0.1: update straight from either, nothing to convert. Coming from 1.x, read the 2.0 notes first (back up the unit).
+
+On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH, EDIT is BT, GLO is GLOBE.
+
+## What is new
+- One word for each thing, everywhere on the unit: PRESET (was sound), BANK (was song; a bank can be a song) and BANK LIST (was setlist). The pages are PRESETS, BANKS, BANK LIST, PLACES and BANK, and empty banks show B01, B02… (was S01). The pedal and remote actions are BANK-, BANK+, PRST- and PRST+, with the same codes as before, so your pedal and remote mappings still work. The SMK-37 pad modes are STAGE, PLAY, PRESETS, BANKS and ENGINE. GLO > SETUP no longer has NAMES (songs or banks).
+- STAGE keeps the preset big. The PRESETS wheel (SMK-37: K3) works the same way: one step plays the next preset, a second step right after shows the list, and the big view comes back 1 s later. SELECT (SMK-37: K2) now changes the bank directly in rehearsal, in BANK LIST order, with no list in between. While playing, the bank waits as before.
+- SAVE on STAGE opens three lists side by side:
+  - PRESETS: every preset. KNOB 1 plays each one as you scroll, KNOB 2 filters by TYPE (ALL, USER, BASS, KEYS… and FAV last) and KNOB 3 by engine. SAVE is PUT IN BANK. HOME gives back the preset you had before.
+  - BANKS: SAVE opens the bank and its pages: PLACES, BANK, NAME, DRUMS, LAYER, MIX.
+  - BANK LIST: SAVE loads the bank and the list stays on screen (KNOB 4: LOAD, REMOVE). The list opens on the place that is playing.
+
+  On the lists, the PRESETS wheel (SMK-37: K3) moves through the rows, and SELECT (SMK-37: K2 or < >) switches between the lists. SAVE on STAGE opens the list you used last. Holding EDIT for 1 s is no longer the way to the presets. It still opens PRESETS, but SAVE is the way the unit shows.
+- NOT SAVED: AGAIN TO GO now also appears in rehearsal when a bank change would lose a preset you edited but did not store. This covers SELECT, the pedal and the remote, a PC message, and BANKS or BANK LIST. SHOW never asks and never writes. As in 2.0, a tempo set with ALGORITHM or TAP lasts only until you change bank, unless you SAVE it. The tempo on the BANK page is part of the bank and is kept by itself.
+- PLACES > STORE of an edited preset now keeps the edit as a USER sound (the unit says PRESET STORED IN U07, for example). A factory preset gets a new USER slot. A USER sound is updated in its own slot, so the change reaches every bank that uses it. With no slot free, the unit says USER FULL.
+- SMK-37: TAP TEMPO is now on a pad in the STAGE pad mode: the 3rd pad of the bottom row, blinking with the beat. It was STOP ▶, which is still on the BANKS pad mode, the pedal and the remote. In SHOW a tapped tempo is never written.
+- Help lines: in rehearsal STAGE's bottom line says SAVE: ALL PRESETS. In SHOW it says HOME: BANK LIST (SMK-37: PATCH: BANK LIST). The tips and the first-power-on guide use the new words and gestures.
+- The boot screen no longer has the credit line. The credits are in GLO > INFO and the documentation.
+
+## Fixed
+- After NOT SAVED from SELECT (SMK-37: K2) on STAGE, any other control now cancels the question. Only another turn of the same knob changes the bank.
+- Leaving PRESETS any way other than SAVE (ENV, EDIT, FX, SEQ, GLO) now gives back the preset you had before. If you opened PRESETS and changed nothing, nothing is written to memory.
+- An edited preset lost with a bank change no longer counts as unsaved in every bank after it.
+- HOME held 3 s on PRESETS while trying a preset now goes to SHOW without asking NOT SAVED.
+- SMK-37: picking a place with the pads on PRESETS now plays the preset shown on STAGE. Before, STAGE could show one preset and play another, and SAVE held could store the wrong one.
+- BANKS keeps its row when you come back with HOME from a preset's page.
+- A preset's page opened from GLO goes back to GLO with HOME.
+- On GROOVE, GRID, KIT and DRUM, SELECT does nothing. HOME goes back to where SEQ was pressed.
+- Messages stay on their own page and are gone when the page changes. MIX's first column shows the place (1/15), not a cut name. The FM-1's knobs tip fits the screen.
+
+## For editor and app developers
+- INFO has one more byte at the end: LIVEnPERF's version, major × 10 + minor (21 = 2.1). Editors that ignore extra bytes keep working.
+- The screen names follow the new words (PRESETS, BANKS, BANK LIST, PLACES, BANK, SHOW BANK LIST). A backup's NAMES object (96) is still accepted but changes nothing.
+
+## Known issues
+- A manual SAVE can cut the audio for about 0.1 s (cleanly, no click).
+- The ACID engine fix is not in this version.
+- Tested through the emulator and the host test suites on all three models.
+
+## Files
+`livenperf-fm1-2.1.fwsc` (FM-1; up to 2.0.1 the FM-1's file was named `felucca-X.Y.fwsc`), `livenperf-smk37-2.1.fwsc` (SMK-37 Pro), `livenperf-smk37-elite-2.1.fwsc` (SMK-37 Elite). Check them against `SHA256SUMS.txt`. Use the package of your own model only.
