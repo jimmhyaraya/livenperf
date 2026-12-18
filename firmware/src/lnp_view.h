@@ -28,7 +28,7 @@ typedef struct {
     uint8_t bipolar;                                    /* a parameter below and above 0 (PAN, a detune): its ring centred */
 } lnp_vcol_t;
 typedef struct {
-    char tag[8], nm[16];                                /* "S07" / "T1" / "+", the name */
+    char tag[8], nm[16];                                /* "B07" / "T1" / "+", the name */
     uint16_t c;                                         /* the name's colour (C_DIM: empty or off) */
     uint8_t sel, cur, cue;                              /* the selected row; the one playing / loaded ("<"); cued (NXT) */
     /* (SOUNDS and BROWSE; "" / 0 / 0xFF elsewhere) */

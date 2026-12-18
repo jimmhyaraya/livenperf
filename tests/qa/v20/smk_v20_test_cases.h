@@ -219,7 +219,7 @@ static void case_v20_help(void)
             const char *t = i < sizeof LNP_TIPS / sizeof *LNP_TIPS ? LNP_TIPS[i] : (i - sizeof LNP_TIPS / sizeof *LNP_TIPS) % 2u
                             ? LNP_GD_BIG[(i - sizeof LNP_TIPS / sizeof *LNP_TIPS) / 2u] : LNP_GD_SMALL[(i - sizeof LNP_TIPS / sizeof *LNP_TIPS) / 2u];
             const char *q3 = strstr(t, "K3"), *q4 = strstr(t, "K4");
-            k3 |= q3 && strstr(q3, "SOUND") != 0;
+            k3 |= q3 && strstr(q3, "PRESET") != 0;       /* (2.1: was SOUND) */
             k4 |= q4 && strstr(q4, "TEMPO") != 0;
         }
         CHECK("SMK20-TX-11", k3 && k4, "no tip / guide line says K3 = the sound (%d), K4 = the tempo (%d)", k3, k4);
@@ -412,7 +412,7 @@ static int fd_expect(const char *dest, const char *tr, char *o, size_t n)
     if (!strcmp(dest, "LEVEL") || !strcmp(dest, "REV") || !strcmp(dest, "DLY")) {
         if (tr[0] == 'T' && tr[1] >= '1' && tr[1] <= '3' && !tr[2]) t = tr[1] - '1';          /* (1.x) */
         else if (!strcmp(tr, "DR") || !strncmp(tr, "DRUM", 4)) t = TRK_DRUM;
-        else if (!strcmp(tr, "SEL") || !strcmp(tr, "SND") || !strcmp(tr, "SOUND")) {
+        else if (!strcmp(tr, "SEL") || !strcmp(tr, "SND") || !strcmp(tr, "SOUND") || !strcmp(tr, "PRST")) {   /* (2.1 PRST) */
 #if QA_V20_CONTRACT
             t = (int)v20_trk_of_place(v20_chosen());     /* (2.0: the chosen sound, wherever it plays) */
 #else
@@ -468,7 +468,7 @@ static void case_v20_faders(void)
         key_off(10); frames(40);
         if (v20_trk_of_place(v20_chosen()) == 0u)
             FAIL("SMK20-FD-0", "setup: the chosen sound (place %u) still on the first player", v20_chosen());
-        if (!strcmp(tr, "SND")) id = "SMK20-FD-2";
+        if (!strcmp(tr, "SND") || !strcmp(tr, "PRST")) id = "SMK20-FD-2";
 #else
         song.sel = 0; frames(2);
 #endif

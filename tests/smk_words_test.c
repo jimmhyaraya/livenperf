@@ -30,15 +30,15 @@ static void t(const char *in, const char *want, uint32_t cap)
 int main(void)
 {
     t("HOLD EDIT FOR SOUNDS", "HOLD BT FOR SOUNDS", 24);
-    t(LNP_TIP_ALLS, "HOLD BT 1 S: ALL SOUNDS", 30);                   /* (1.2.3: STAGE's line on a unit as new) */
+    t(LNP_TIP_ALLS, "PARA: ALL PRESETS", 30);   /* (1.2.3: STAGE's line on a unit as new; 2.1: SAVE, was HOLD BT 1 S: ALL SOUNDS) */
     t("PRESETS: DRILL DOWN", "K2: DRILL DOWN", 24);                       /* (1.0, Jim 2026-12-09: K2 the levels; 1.2.3 DRILL) */
     t("SELECT >: NEXT PAGE", "K3 >: NEXT PAGE", 24);
     t("ALGORITHM: PICK TRACK", "K4: PICK TRACK", 24);
     t("SELECT T1, T2 OR T3", "SELECT T1, T2 OR T3", 24);
     t("HOLD SAVE: SAVE SONG", "HOLD PARA: SAVE SONG", 24);
     t("HOLD SAVE TO SAVE", "HOLD PARA TO SAVE", 24);
-    t("SAVE:SETLIST  HOME 3S:SHOW", "PARA:SETLIST  PATCH 3S:SHOW", 48);
-    t("SAVE: NEW SONG", "PARA: NEW SONG", 24);
+    t("SAVE:BANK LIST  HOME 3S:SHOW", "PARA:BANK LIST  PATCH 3S:SHOW", 48);   /* (2.1 names) */
+    t("SAVE: NEW BANK", "PARA: NEW BANK", 24);
     t("SAVE: STORE   HOME: NO", "PARA: STORE   PATCH: NO", 48);
     t("SAVE: REPLACE   HOME: NO", "PARA: REPLACE   PATCH: NO", 48);
     t("SAVE TWICE: CHANGE", "PARA TWICE: CHANGE", 24);
@@ -47,8 +47,10 @@ int main(void)
     t("NEW PART: PRESS SAVE", "NEW PART: PRESS PARA", 24);
     t("SAVE FAILED", "SAVE FAILED", 24);
     t("STOP TO SAVE", "STOP TO SAVE", 24);
-    t("SONG SAVED", "SONG SAVED", 24);
-    t("SOUND STORED", "SOUND STORED", 24);
+    t("BANK SAVED", "BANK SAVED", 24);
+    t("PRESET STORED", "PRESET STORED", 24);
+    t("PADS: PRESETS", "PADS: PRESETS", 24);              /* (2.1: PRESETS a word, not the knob, with no ":") */
+    t("NO BANK: BANKS > SAVE", "NO BANK: BANKS > SAVE", 24);
     t("SELECT T1, T2 OR T3", "SELECT T1, T2 OR T3", 24);
     t("HOLD 3 S: SHOW", "HOLD 3 S: SHOW", 24);
     t("REC ON (KNOB 1), PLAY NOTES", "REC ON (K5), PLAY NOTES", 48);   /* (1.0, Jim: K1 is MASTER on the SMK-37) */
@@ -60,7 +62,7 @@ int main(void)
     t("SEL HELD IN SHOW: DROP DRUMS", "SCALE HELD IN SHOW: DROP DRUMS", 48);
     t("TAP REC TWICE: TAP TEMPO", "TAP SEQ REC TWICE: TAP TEMPO", 48);
     t("HOLD HOME 3S: SHOW MODE", "HOLD PATCH 3S: SHOW MODE", 48);
-    t("HOLD SAVE 1 S: SAVE THE SONG", "HOLD PARA 1 S: SAVE THE SONG", 48);
+    t("HOLD SAVE 1 S: SAVE THE BANK", "HOLD PARA 1 S: SAVE THE BANK", 48);
     {   /* (1.0) the tips and the GUIDE's lines fit, as the SMK-37 says them: 30 small letters, 15 big ones */
         uint32_t i, k;
         for (i = 0; i < sizeof LNP_TIPS / sizeof LNP_TIPS[0]; i++) {

@@ -266,7 +266,7 @@ static void show_hint(void)
     lnp_cue = LNP_NONE, ui.msg_t = 0;
     lnp_stage = 1, lnp_show = 1, ui.home = 0, ui.menu = 0, ui.force = 1;
     ui_frame(), ui_frame(), ui_frame();
-    CHECK(hint_is("EDIT<SONG>GLO", 104) && !hint_is("PRESETS: SOUND", 104), "Show's hint: EDIT<SONG>GLO (BF-F-02)");
+    CHECK(hint_is("EDIT<BANK>GLO", 104) && !hint_is("PRESETS: PRESET", 104), "Show's hint: EDIT<BANK>GLO (BF-F-02; 2.1 BANK)");
     lnp_show = 0, lnp_stage = 0, ui.force = 1;
     ui_frame();
 }
@@ -287,7 +287,7 @@ static void mix_frame(void)
     go(mix);
     ui.msg_t = 0, ui.force = 1;
     ui_frame(), ui_frame();
-    CHECK(lnp_view_cols_now() && !strcmp(lnp_view.col[0].lb, "SOUND") && !strcmp(lnp_view.col[1].lb, "LEVEL") &&
+    CHECK(lnp_view_cols_now() && !strcmp(lnp_view.col[0].lb, "PRESET") && !strcmp(lnp_view.col[1].lb, "LEVEL") &&
           !strcmp(lnp_view.col[2].lb, "SWING") && !strcmp(lnp_view.col[3].lb, "PAN"), "MIX: the four columns (%s %s %s %s)",
           lnp_view.col[0].lb, lnp_view.col[1].lb, lnp_view.col[2].lb, lnp_view.col[3].lb);
     CHECK(lnp_view_foot_now() && !strcmp(lnp_view.title, "MIX") && lnp_view.k == k + 1u && lnp_view.k == lnp_view.n,

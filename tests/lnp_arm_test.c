@@ -58,7 +58,8 @@ static int fails;
     waitpid(p_, &st_, 0); if (!WIFEXITED(st_) || WEXITSTATUS(st_)) fails++; } while (0)
 
 /* the setups: KNOB 4 on the action, nothing asked yet */
-static void s_setlist(void) { lnp_set.slot[lnp_set.n++] = 1; lnp_set_touch(); go(page_of(GR_LSET)); lnp_pos = 1; k4_to(2); }
+static void s_setlist(void) { lnp_set.slot[lnp_set.n++] = 1; lnp_set_touch(); go(page_of(GR_LSET)); lnp_pos = 1; k4_to(1); }
+                                                         /* (2.1: BANK LIST's KNOB 4 LOAD, REMOVE; ENTER, MOVE?, REMOVE before) */
 static void s_songs(void) { go(page_of(GR_LLIB)); knob(EN_K1, 1); k4_to(3); }
 static void s_store(void) { go(page_of(GR_LSND)); k4_to(2); }
 static void s_grv(void) { go(page_of(GR_LGRV)); k4_to(1); }
@@ -135,20 +136,19 @@ int main(void)
     FORK(s_pbk(); press(B_SAVE); knob(EN_PRESET, 1); frames(2); press(B_SAVE);
          CHECK(lnp_patrec(0), "PAT BANK: the level wheel, SAVE deleted"));
 
-    /* 4. NV-14: from each of the drums' pages, the level wheel goes where HOME goes, the keys back on the sound */
-    for (c = 0; c < 4; c++) {
-        static char home_t[40];
-        FORK(stage(); press(B_SEQ); for (i = 0; i < c; i++) knob(EN_SELECT, 1); fm1_ms += 300;
-             press(B_HOME); CHECK(!lnp_stage, "drums %u: HOME on a page", c);
-             snprintf(home_t, sizeof home_t, "%u %s", ui.page, PAGES[ui.page].title); uint32_t hp = ui.page;
-             uint32_t hs = song.sel;
-             go(0); stage(); press(B_SEQ); for (i = 0; i < c; i++) knob(EN_SELECT, 1); fm1_ms += 300;
+    /* 4. NV-14: from each of the drums' pages, the level wheel goes where HOME goes, the keys back on the sound.
+     *    (2.1, Jim 2026-12-18: the level wheel walks no levels: on the drums' pages it does nothing; HOME goes back where
+     *    SEQ was tapped, STAGE here, the keys back on the sound) */
+    for (c = 0; c < 4; c++)
+        FORK(stage(); uint32_t s0 = song.sel; press(B_SEQ); for (i = 0; i < c; i++) knob(EN_SELECT, 1); fm1_ms += 300;
+             uint32_t pg = ui.page, dp = drum_page, od = (uint32_t)on_drum_page(), ds = song.sel;
              knob(EN_PRESET, -1);
-             CHECK(!lnp_stage && ui.page == hp, "drums %u: the wheel on %u %s, HOME on %s", c, ui.page,
-                   PAGES[ui.page].title, home_t);
-             CHECK(song.sel == hs, "drums %u: the keys on %u by the wheel, %u by HOME", c, song.sel, hs));
-    }
-    printf("NV-14: the level wheel from GROOVE, GRID, KIT, DRUM where HOME goes\n");
+             CHECK(!lnp_stage && ui.page == pg && (uint32_t)on_drum_page() == od && (!od || drum_page == dp) && song.sel == ds,
+                   "drums %u: the level wheel does nothing (%u %s)", c, ui.page, PAGES[ui.page].title);
+             press(B_HOME);
+             CHECK(lnp_stage, "drums %u: HOME: STAGE, where SEQ was tapped", c);
+             CHECK(song.sel == s0, "drums %u: the keys back on %u (%u)", c, s0, song.sel));
+    printf("NV-14 (2.1): GROOVE, GRID, KIT, DRUM: the level wheel nothing, HOME back to STAGE\n");
 
     /* 5. NV-03: the song's DRUMS page (parts hidden): KNOB 4 ENTER in its column, SAVE enters GROOVES */
     FORK(go(page_of(GR_LSCN2)); CHECK(lnp_view_cols_now() && !strcmp(lnp_view.col[3].val, "ENTER"),
@@ -195,7 +195,7 @@ int main(void)
     /* NV-16: Show entered with a sound edited, not STOREd: said, as SAVE held says it; not edited: "SHOW" */
     FORK(stage(); lnp_show_enter(); CHECK(!strcmp(msg(), "SHOW"), "NV-16: nothing edited, \"%s\"", msg()));
     FORK(stage(); trk[song.sel].p[P_REL] = (int16_t)(trk[song.sel].p[P_REL] + 9); lnp_show_enter();
-         CHECK(!strcmp(msg(), "SHOW: SOUND NOT STORED"), "NV-16: a sound edited, \"%s\"", msg()));
+         CHECK(!strcmp(msg(), "SHOW: PRESET NOT STORED"), "NV-16: a sound edited, \"%s\"", msg()));
     printf("NV-16: Show entered with a sound not stored says so\n");
 
 #if LNP_PADS

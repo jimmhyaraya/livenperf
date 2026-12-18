@@ -883,23 +883,25 @@ int main(void)
         lnp_show = 0;
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 0u && !memcmp(fav, f0, sizeof f0), "PUT 50: back as they were");
     }
-    {                                                    /* (1.4.1) 96: GLO > SETUP NAMES (lnp_names.h, 4 B) */
-        uint8_t n1[4] = {LNX_MK, 1, 0, 0}, got[4], bad[4] = {0x31, 0, 0, 0};
-        uint8_t b0 = lnp_banks;
+    {                                                    /* (1.4.1) 96: GLO > SETUP NAMES (lnp_names.h, 4 B). 2.1 (Jim
+                                                          * 2026-12-18): no option; written as BANKS (the editor says it
+                                                          * the unit's way), an older backup's checked and left */
+        uint8_t n1[4] = {LNX_MK, 1, 0, 0}, n0[4] = {LNX_MK, 0, 0, 0}, got[4], bad[4] = {0x31, 0, 0, 0};
         CHECK(bk_list() && list_has[96] && list_len[96] == 4u && !list_has[49], "LIST: 96, NAMES, 4 B (49: none)");
-        CHECK(bk_put(96, n1, 4) == 0u && lnp_banks == 1u && !fav_dirty, "PUT 96: BANKS, taken and written");
+        CHECK(bk_list() && bk_get(96, got, 4) == 4u && !memcmp(got, n1, 4), "GET 96: BANKS (2.1: always)");
+        CHECK(bk_put(96, n0, 4) == 0u && lnp_banks == 0u && !fav_dirty, "PUT 96: SONGS (an older backup's): rc 0, left");
         {
             side_rec_t r;
             CHECK(st_side_load(OBJ_SETTINGS, &r, sizeof r) == 0 && r.lnx[0] == LNX_MK && r.lnx[1] == 1u,
-                  "NAMES in the settings' side record (power-on)");
+                  "NAMES in the settings' side record: BANKS (power-on)");
         }
-        CHECK(bk_list() && bk_get(96, got, 4) == 4u && !memcmp(got, n1, 4), "GET 96: the same");
-        CHECK(bk_put(96, bad, 4) == 2u && lnp_banks == 1u, "PUT 96, not NAMES (an old song bank's bytes): rc 2");
+        CHECK(bk_list() && bk_get(96, got, 4) == 4u && !memcmp(got, n1, 4), "GET 96: BANKS still");
+        CHECK(bk_put(96, bad, 4) == 2u, "PUT 96, not NAMES (an old song bank's bytes): rc 2");
         CHECK(bk_put(96, n1, 3) == 2u, "PUT 96, 3 B: rc 2");
         n1[1] = 2;
-        CHECK(bk_put(96, n1, 4) == 2u && lnp_banks == 1u, "PUT 96, NAMES 2: rc 2");
-        n1[1] = b0;
-        CHECK(bk_put(96, n1, 4) == 0u && lnp_banks == b0, "PUT 96: back as it was");
+        CHECK(bk_put(96, n1, 4) == 2u, "PUT 96, NAMES 2: rc 2");
+        n1[1] = 1;
+        CHECK(bk_put(96, n1, 4) == 0u && lnp_banks == 0u, "PUT 96: BANKS: rc 0");
     }
     {                                                    /* (2.0) 97: GLO > VELO (lnp_vel.h vel_put2, 3 x VEL_NE + 3 B) */
         static uint8_t v0[VEL2_LEN], v1[VEL2_LEN], got[VEL2_LEN];
@@ -1136,7 +1138,7 @@ int main(void)
     }
     {   /* STATE sub 3 SCREEN (0.6, the app's help): the manual's names of the screens */
         static const struct { const char *title; uint32_t fam; uint32_t dp; const char *want; } SC[] = {
-            {"PARTS", FAM_SAVE, 0, "PARTS"}, {"SOUNDS", FAM_SAVE, 0, "SOUNDS"}, {"EDIT 1", FAM_EDIT, 0, "EDIT 1"},
+            {"PARTS", FAM_SAVE, 0, "PARTS"}, {"PLACES", FAM_SAVE, 0, "PLACES"},   /* (2.1: SOUNDS is PLACES) */ {"EDIT 1", FAM_EDIT, 0, "EDIT 1"},
             {"FILTER", FAM_EDIT, 0, "FILTER (EDIT)"}, {"FILTER", FAM_FX, 0, "FILTER (FX)"},
             {"GLOBAL", FAM_GLO, 0, "CLICK + SYNC"}, {"REMOTE", FAM_GLO, 0, "REMOTE MAP"}, {"SETUP", FAM_GLO, 0, "DEVICE SETUP"},
             {"TRACKS", FAM_TRK, 0, "MIX"}, {"DRUMS", FAM_TRK, 1, "KIT"}, {"DRUMS", FAM_TRK, 2, "DRUM"},
@@ -1164,7 +1166,7 @@ int main(void)
         CHECK(!strcmp((const char *)rx_last + 7, "SHOW STAGE"), "SCREEN: SHOW STAGE");
         lnp_show_list = 1;
         ed(99, a1, 1);
-        CHECK(!strcmp((const char *)rx_last + 7, "SHOW SETLIST"), "SCREEN: SHOW SETLIST");
+        CHECK(!strcmp((const char *)rx_last + 7, "SHOW BANK LIST"), "SCREEN: SHOW BANK LIST (2.1, was SHOW SETLIST)");
         ui.menu = 1;
         ed(99, a1, 1);
         CHECK(!strcmp((const char *)rx_last + 7, "MENU"), "SCREEN: MENU");

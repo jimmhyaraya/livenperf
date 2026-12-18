@@ -479,10 +479,18 @@ static const page_t PAGES[] = {
 #endif
     {"INFO", FAM_GLO, SC_GLOBAL, GR_LINFO, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: the version, the model, the credits */
 #endif
-    /* LIVEnPERF: the SAVE pages by level (lnp_song.c lnp_level): setlist (and SLOOP's library), song, scene, sound;
-     * GROOVES (SEQ). SAVE tapped goes a level down, HOME up, SELECT walks the pages of one level */
+    /* LIVEnPERF: the SAVE pages by level (lnp_ui.c lnp_level). 2.1 (Jim 2026-12-18, the presets first): 1 the lists
+     * PRESETS, BANKS, BANK LIST in this order; 2 the bank's pages PLACES, BANK, NAME, DRUMS, LAYER (MIX after them);
+     * GROOVES (SEQ). SAVE tapped goes a level down, HOME up, the PRESETS knob (SELECT's role) walks a level's pages */
+#if !LNP_SEQ_UI
+    {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 1.4.1 BROWSE: every preset */
+    {"BANKS", FAM_SAVE, SC_GLOBAL, GR_LLIB, {0xFF, 0xFF, 0xFF, 0xFF}},     /* (SONGS) SLOT LOAD ERASE SAVE */
+    {"BANK LIST", FAM_SAVE, SC_GLOBAL, GR_LSET, {0xFF, 0xFF, 0xFF, 0xFF}},   /* (SETLIST, lnp_song.c) POS MOVE LOAD */
+    {"PLACES", FAM_SAVE, SC_GLOBAL, GR_LSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* (SOUNDS) the bank's 16 places */
+#else
     {"SETLIST", FAM_SAVE, SC_GLOBAL, GR_LSET, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF (lnp_song.c): POS SONG MOVE GO */
     {"SONGS", FAM_SAVE, SC_GLOBAL, GR_LLIB, {0xFF, 0xFF, 0xFF, 0xFF}},     /* SLOT LOAD ERASE SAVE */
+#endif
 #if LNP_SEQ_UI                                          /* (LIVEnPERF: PRESETS and USER beside SOUNDS, below) */
     {"PRESETS", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},   /* browser: PRESETS knob / KNOB 1 */
     {"USER", FAM_SAVE, SC_GLOBAL, GR_USER, {0xFF, 0xFF, 0xFF, 0xFF}},       /* user presets: SLOT LOAD ERASE SAVE */
@@ -493,7 +501,11 @@ static const page_t PAGES[] = {
 #if LNP_SEQ_UI                                          /* (LIVEnPERF: no TOOLS; INIT is a SOUNDS action) */
     {"TOOLS", FAM_SAVE, SC_GLOBAL, GR_NONE, {G_CLRSEQ, G_INITSND, 0xFF, G_NEWPRJ}},
 #endif
+#if LNP_SEQ_UI
     {"SONG", FAM_SAVE, SC_GLOBAL, GR_LSONG, {0xFF, 0xFF, 0xFF, 0xFF}},     /* BPM KEY SCALE SIG */
+#else
+    {"BANK", FAM_SAVE, SC_GLOBAL, GR_LSONG, {0xFF, 0xFF, 0xFF, 0xFF}},     /* (SONG) BPM KEY SCALE SIG */
+#endif
     {"NAME", FAM_SAVE, SC_GLOBAL, GR_LNAME, {0xFF, 0xFF, 0xFF, 0xFF}},     /* the loaded song's name: POS CHAR DEL SAVE */
     {"PARTS", FAM_SAVE, SC_GLOBAL, GR_LSCN, {0xFF, 0xFF, 0xFF, 0xFF}},    /* SCENE, the sound of tracks 1..3 */
     {"PART DRUMS", FAM_SAVE, SC_GLOBAL, GR_LSCN2, {0xFF, 0xFF, 0xFF, 0xFF}}, /* DRUMS on / off, FX, ERASE */
@@ -501,10 +513,8 @@ static const page_t PAGES[] = {
     {"PART ARP", FAM_SAVE, SC_GLOBAL, GR_LSCN3, {0xFF, 0xFF, 0xFF, 0xFF}}, /* tracks 1..3's arpeggiator */
     {"PART LINK", FAM_SAVE, SC_GLOBAL, GR_LSCNL, {0xFF, 0xFF, 0xFF, 0xFF}}, /* 6.4: tracks 1..3 played together by the keys */
     {"PART NAME", FAM_SAVE, SC_GLOBAL, GR_LSCNN, {0xFF, 0xFF, 0xFF, 0xFF}}, /* the scene's name and colour: POS CHAR COLOR */
+#if LNP_SEQ_UI                                          /* (LIVEnPERF 2.1: PLACES and PRESETS above) */
     {"SOUNDS", FAM_SAVE, SC_GLOBAL, GR_LSND, {0xFF, 0xFF, 0xFF, 0xFF}},    /* the song's 8 sounds: SOUND TO-TRK STORE CLEAR */
-#if !LNP_SEQ_UI                                         /* LIVEnPERF (UX Expert, Jim 2026-12-05): the library beside SOUNDS;
-                                                         * 1.4.1 (Jim 2026-12-13): BROWSE, SLOOP's PRESETS and USER as one */
-    {"BROWSE", FAM_SAVE, SC_GLOBAL, GR_BROWSE, {0xFF, 0xFF, 0xFF, 0xFF}},
 #endif
     {"GROOVES", FAM_SAVE, SC_GLOBAL, GR_LGRV, {0xFF, 0xFF, 0xFF, 0xFF}},  /* 7.2: GROOVE LOAD SAVE CLEAR (DRUMS > GRID edits) */
     {"ARP", FAM_ARP, SC_TRACK, GR_NONE, {P_AMODE, P_ARATE, P_AOCT, P_AGATE}},   /* (2.7.2: its values large, as ARP 2:

@@ -98,7 +98,7 @@ UI_SMALL static void lnp_midi_poll(void)
                 if (!lnp_nsv_hold())                     /* (1.4.4, QF-04: rehearsal, NOT SAVED: a second PC goes) */
                     lnp_want = (uint8_t)v, lnp_go(lnp_set.slot[v]);   /* (that place: a song can be there twice) */
             } else
-                ui_message("NO SUCH SONG");
+                ui_message("NO SUCH BANK");
             continue;
         }
         if (lnp_plearn) {                                /* LEARN: the first press, for the action shown */
@@ -288,6 +288,8 @@ UI_SMALL static void lnp_poll(void)
     if (lib && !lib_was && lnp_cur != LNP_NONE)
         lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST) */
     lib_was = (uint8_t)lib;
+    if (!ui.home && !lnp_stage && !ui.menu && cur_page()->fam == FAM_SAVE && lnp_level(cur_page()) == 1u)
+        lnp_lists_pg = ui.page;                          /* (2.1: the lists' page last shown, by any way: SAVE on STAGE) */
     if (!LNP_SEQ_UI)
         lnp_brw_poll();                                  /* (1.4.1: BROWSE entered, its row) */
     lnp_arm_poll();                                      /* (1.4.3: a question armed and left behind: gone) */
@@ -362,8 +364,8 @@ UI_SMALL static void lnp_poll(void)
     }
     {                                                    /* (0.9, Jim 2026-12-08) an FX page entered: what it does, */
         static const char *const FXH[][2] = {{"FILTER", "LEFT DARK, RIGHT THIN"},   /* once, over the footer */
-                                             {"SLICER", "CUTS THE SOUND IN TIME"}, {"DLY", "SHARED BY ALL SOUNDS"},
-                                             {"REV/CHO", "SHARED BY ALL SOUNDS"}};
+                                             {"SLICER", "CUTS THE SOUND IN TIME"}, {"DLY", "SHARED BY ALL PRESETS"},
+                                             {"REV/CHO", "SHARED BY ALL PRESETS"}};
         static uint8_t pg0 = 0xFF;
         if (lnp_pmsg[0] && ui.msg_t < 20) {              /* (0.9: the pattern bank's word, after the save's own) */
             ui_message(lnp_pmsg);

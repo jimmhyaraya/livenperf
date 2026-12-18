@@ -423,13 +423,14 @@ UI_SMALL static int lnp_snd_edited(uint32_t t)
     }
     return 0;
 }
-UI_SMALL static const char *lnp_saved_msg(void)          /* "SONG SAVED", or that a sound's edit is not with it */
+UI_SMALL static const char *lnp_saved_msg(void)          /* "BANK SAVED", or that a sound's edit is not with it (2.1:
+                                                          * ui.msg holds 23, no room for the colon's space) */
 {
     uint32_t t;
     for (t = 0; t < NPART; t++)
         if (lnp_snd_edited(t))
-            return "SAVED: SOUND NOT STORED";
-    return "SONG SAVED";
+            return "SAVED:PRESET NOT STORED";
+    return "BANK SAVED";
 }
 /* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
 UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
@@ -1101,7 +1102,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     ui.force = 1;
     lnp_load_crc = LNP_ED_STAGING() ? LNP_CRC_LATER : lnp_cap_crc();   /* (what the load gave: not "unsaved", QA D1) */
     lnp_name(k, nm);
-    ui_say("SONG ", nm);
+    ui_say("BANK ", nm);
 }
 /* a song asked for: at once when stopped, else at the next STOP (CUE) */
 UI_SMALL static void lnp_go(uint32_t k)
@@ -1537,7 +1538,7 @@ UI_SMALL static int lnp_snd_pick(uint32_t n)
     if (lnp_smp_out(&trk[song.sel % NTRK]))
         lnp_smp_fb();                                    /* (1.2: its set not installed: the warning at once, not */
     else                                                 /* the name and then the warning, Jim) */
-        ui_say("SOUND ", nm);
+        ui_say("PRESET ", nm);
     return 1;
 }
 #if defined(LNP_PADS) && LNP_PADS
@@ -1564,5 +1565,5 @@ UI_SMALL static void lnp_snd_step(int32_t d)
         if (lnp_snd_pick(n))
             return;
     }
-    ui_message(is_drum(TSEL) ? "NO OTHER DRUM SOUND" : "NO OTHER SOUND");
+    ui_message(is_drum(TSEL) ? "NO OTHER DRUM SOUND" : "NO OTHER PRESET");
 }

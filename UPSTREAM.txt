@@ -435,7 +435,7 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   factory: HARD, a MIN per engine (tools/velocity_engines.py); its 1.1 curve and 0.9 KEY VELOCITY no longer read.
 - (1.2.1, Jim 2026-12-12) NAMES = BANKS: on the setlist's level the banks' list (SONGS) first. ui_draw.c page_pos walks
   the pages through lnp_pg_ord (lnp_ui.c, own; lnp_ui.h declares it), as lnp_page_walk does; SAVE on STAGE and HOME
-  from the song's level open the level with lnp_open_lv1 (lnp_stage.c).
+  from the song's level open the level with lnp_open_lv1 (lnp_stage.c). (2.1: gone, see 2.1 below.)
 - (1.2.1, Jim 2026-12-12) SETLIST's ADD SONG: one row; SAVE opens the songs to pick from (lnp_spk, lnp_ui.h; drawn
   over the setlist, lnp_pages.c lnp_graph_pick). ui_draw.c draw_foot titles it ADD TO SET (marked). No KNOB 2 pick,
   no CHANGE, no NEW SONG row (NEW SONG is the picker's first).
@@ -553,6 +553,9 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   (lnp_er_n, lnp_er_max, us: fm1_ms stands still while the IRQs are off); usb.c usb_sysex_byte: the frames handed to
   the main loop and those lost because the one before still waited (lnp_sx_in, lnp_sx_lost); ed_send the replies
   queued whole (lnp_sx_out). Read only.
+- (2.1, Jim 2026-12-18: the presets first) params.c PAGES (!LNP_SEQ_UI): level 1 PRESETS (GR_BROWSE), BANKS, BANK
+  LIST, then PLACES (GR_LSND) first on level 2 and BANK for SONG; BROWSE no longer after SOUNDS. ui_draw.c page_pos
+  walks PAGES in order again: 1.2.1's lnp_pg_ord (above) is gone.
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------
@@ -675,5 +678,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   writes them (lnp_parts.c lnp_ccm_back). tests/lnp_bk_test.c "M2".
 - LIVEnPERF 2.0 (QA BF-H-01): ui_studio.c drum_screen_input, ALGORITHM: lnp_on_algo first (the tempo on the drums'
   pages, as on STAGE and GROOVE), SLOOP's track_select only when it declines (LNP_SEQ_UI). tests/lnp_tempo_test.c 6.
+- LIVEnPERF 2.1 (Jim 2026-12-18, the names PRESET / BANK / BANK LIST): upreset.c up_ui "DRUMS: NO PRESET" (was DRUM
+  TRACK: NO SOUND), as lnp_pages.c says it. SLOOP's own song arranger texts (project.c, ui_song.c, ui_layers.c,
+  ui_studio.c, ui_input.c) keep SONG: that song is the arrangement, not a bank.
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

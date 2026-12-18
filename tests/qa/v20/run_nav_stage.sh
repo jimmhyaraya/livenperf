@@ -32,8 +32,14 @@ if [ -z "$CONTRACT" ]; then
     fi
 fi
 echo "nav_stage: contract (lnp_play_place, lnp_place_of) $( [ "$CONTRACT" = 1 ] && echo present || echo 'absent: PENDIENTE CONTRATO')"
+# 2.1's (the presets first: SAVE / HOME, the PRESETS knob; lnp_lists_pg in firmware/src); CONTRACT21=0|1 forces it
+if [ -z "$CONTRACT21" ]; then
+    CONTRACT21=0
+    grep -q 'lnp_lists_pg' firmware/src/*.h 2>/dev/null && CONTRACT21=1
+fi
 CF="-O1 -w"
 [ -n "$ASAN" ] && CF="-O1 -g -w -fsanitize=address,undefined -fno-sanitize=shift-base -fno-omit-frame-pointer"
+CF="$CF -DQA_V21_CONTRACT=$CONTRACT21"
 mkdir -p "$OUT"
 BIN="$OUT/nav_stage_test"
 # shellcheck disable=SC2086

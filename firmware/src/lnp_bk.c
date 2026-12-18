@@ -18,7 +18,7 @@
 #endif
 _Static_assert(LNP_BK_UB0 + UP_NBANK == (BOARD_SMK37 ? 69u : 65u), "the user presets' backup ids (1.4.1: 5 more)");
 #define LNP_BK_NAMES 96u                                 /* (1.4.1) GLO > SETUP NAMES: lnp_names.h lnx_put's 4 bytes (an id no
-                                                          * song bank ever had: Web Developer) */
+                                                          * song bank ever had: Web Developer; 2.1: BANKS always) */
 #define LNP_BK_VELO 97u                                  /* (2.0) GLO > VELO: lnp_vel.h vel_put2's record, every engine's curve
                                                           * and the drums' (VEL2_MK, n, CURVE MIN MAX x n, a sum: 3n + 3 B) */
 #define LNP_BK_IDS 40, 41, 42, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS, LNP_BK_NAMES, LNP_BK_VELO   /* (which its backup leaves
@@ -210,7 +210,7 @@ UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0:
         *len = sizeof fav;                               /* factory sound's BANK index, FAV_USER | a user slot) */
         return (const uint8_t *)fav;
     }
-    if (id == LNP_BK_NAMES) {                            /* (1.4.1) 96: NAMES, SONGS or BANKS */
+    if (id == LNP_BK_NAMES) {                            /* (1.4.1) 96: NAMES, SONGS or BANKS (2.1: BANKS) */
         static uint8_t lnx[4];
         lnx_put(lnx);
         *len = sizeof lnx;
@@ -341,15 +341,11 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         ui.force = 1;
         return fav_dirty ? 4u : 0u;                      /* (settings_save clears it once written) */
     }
-    if (id == LNP_BK_NAMES) {                            /* (1.4.1) NAMES: with the settings, as the favourites */
-        if (n != 4u || raw[0] != LNX_MK || raw[1] > 1u)
+    if (id == LNP_BK_NAMES) {                            /* (1.4.1) NAMES; 2.1: no option, an older backup's checked */
+        if (n != 4u || raw[0] != LNX_MK || raw[1] > 1u)  /* and taken as it is (lnp_names.h: the words are BANKS') */
             return 2;
         lnx_take(raw);
-        fav_dirty = 1;
-        settings_save();
-        lnp_gen++;
-        ui.force = 1;
-        return fav_dirty ? 4u : 0u;
+        return 0;
     }
     if (id == LNP_BK_VELO) {                             /* (2.0) VELO: checked as at power-on (vel_take2: the marker, the
                                                           * sum, each CURVE < 5 and MIN / MAX 1..127), taken at once (the

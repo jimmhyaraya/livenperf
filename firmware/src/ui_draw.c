@@ -877,11 +877,10 @@ UI_SMALL static uint32_t page_pos(uint32_t *n)
     uint32_t i, k = 0;
     *n = 0;
     for (i = 0; i < NPAGES; i++) {
-        uint32_t o = lnp_pg_ord(i);                     /* (LIVEnPERF 1.2.1: BANKS, the banks' list first) */
-        if (PAGES[o].fam == pg->fam && lnp_level(&PAGES[o]) == lnp_level(pg) &&
-            (o == ui.page || (page_shown(&PAGES[o]) && PAGES[o].scope != SC_SONG && PAGES[o].scope != SC_DRUM))) {
+        if (PAGES[i].fam == pg->fam && lnp_level(&PAGES[i]) == lnp_level(pg) &&   /* (LIVEnPERF: a SAVE page's level) */
+            (i == ui.page || (page_shown(&PAGES[i]) && PAGES[i].scope != SC_SONG && PAGES[i].scope != SC_DRUM))) {
             (*n)++;
-            if (o == ui.page)
+            if (i == ui.page)
                 k = *n;
         }
     }
