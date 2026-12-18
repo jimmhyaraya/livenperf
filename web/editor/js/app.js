@@ -104,10 +104,13 @@ const PW = {
   en: [[/\bSounds\b/g, "Presets"], [/\bsounds\b/g, "presets"], [/\bSOUNDS\b/g, "PRESETS"], [/\bSound\b/g, "Preset"], [/\bsound\b/g, "preset"], [/\bSOUND\b/g, "PRESET"]],
   es: [[/\bSonidos\b/g, "Presets"], [/\bsonidos\b/g, "presets"], [/\bSONIDOS\b/g, "PRESETS"], [/\bSonido\b/g, "Preset"], [/\bsonido\b/g, "preset"], [/\bSONIDO\b/g, "PRESET"]],
 };
-for (const l of ["en", "es"]) PW[l].push([/\bSND-/g, "PRST-"], [/\bSND\+/g, "PRST+"]);
+PW.en.unshift([/\(a preset or a USER sound\)/g, "(a factory preset or a USER preset)"], [/\bsound presets\b/g, "presets"]);   // (2.1: "a sound (a preset or a USER sound)", "your sound presets")
+PW.es.unshift([/\(un preset o un sonido USER\)/g, "(un preset de fábrica o un preset USER)"], [/\bpresets de sonido\b/g, "presets"]);
+for (const l of ["en", "es"]) PW[l].unshift([/\bSOUND-/g, "PRST-"], [/\bSOUND\+(?!\w)/g, "PRST+"]), PW[l].push([/\bSND-/g, "PRST-"], [/\bSND\+/g, "PRST+"]);
 function presetWords(s) {
   if (!is21()) return s;
   if (Array.isArray(s)) return s.map(presetWords);
+  if (s && typeof s === "object") return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, presetWords(v)]));   // (pedHelp: {action: text})
   if (typeof s !== "string") return s;
   return s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
 }
@@ -116,13 +119,22 @@ function bankWords(s) {
   if (names !== "banks" || is21()) s = bankWords1(s);
   return presetWords(s);
 }
+// (es: "canción" is feminine, "banco" masculine: what agrees with it follows, "una canción nueva" -> "un banco nuevo")
+const FEM2MASC = { una: "un", unas: "unos", la: "el", las: "los", esta: "este", estas: "estos", otra: "otro", otras: "otros", toda: "todo", todas: "todos", mismas: "mismos", misma: "mismo", nuevas: "nuevos", nueva: "nuevo", ninguna: "ningún" };
+function bancoGender(x) {
+  x = x.replace(/\b(una|unas|las|esta|estas|otra|otras|toda|todas|ninguna)(\s+(?:las\s+)?(?:mismas?\s+)?(?:nuevas?\s+)?)(bancos?)\b/gi, (m, a, mid, b) => (FEM2MASC[a.toLowerCase()] ? (a[0] === a[0].toUpperCase() ? FEM2MASC[a.toLowerCase()][0].toUpperCase() + FEM2MASC[a.toLowerCase()].slice(1) : FEM2MASC[a.toLowerCase()]) : a) + mid.replace(/\b(mismas?|nuevas?)\b/g, (w) => FEM2MASC[w]).replace(/\blas\b/, "los") + b);
+  x = x.replace(/\b(bancos?)(\s+)(nuevas?|elegidas?|abiertas?|vacías?|guardadas?|seleccionadas?|propias?|mismas?|actuales)\b/g, (m, b, sp, a) => b + sp + (a === "actuales" ? a : a.replace(/a(s?)$/, "o$1").replace(/ías?$/, (z) => "ío" + (z.endsWith("s") ? "s" : ""))));
+  return x.replace(/\bde el banco\b/g, "del banco").replace(/\ba el banco\b/g, "al banco");
+}
 function bankWords1(s) {
   if (Array.isArray(s)) return s.map(bankWords);
+  if (s && typeof s === "object") return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, bankWords(v)]));
   if (typeof s !== "string") return s;
   if (is21()) s = s.replace(/SONG\+TRACKS/g, "BANKS");
   return s.split(/(\{[^}]*\})/).map((x) => {           // (the {placeholders} as they are)
     if (x[0] === "{") return x;
     for (const [a, b] of BW[lang] || BW.en) x = x.replace(a, b);
+    if (lang === "es") x = bancoGender(x);
     return x.replace(/\bS(\d\d)\b/g, "B$1");
   }).join("");
 }
@@ -165,7 +177,7 @@ const sel = (vals, cur, onchange, attrs = {}) => h("select", { onchange: (e) => 
 const st = new Store();
 let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown (slot)
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
-const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS ? `S${String((id - LNP.OBJ_SONG0) * st.lay.perBank + 1).padStart(2, "0")}-S${String(Math.min(LNP.SONGS, (id - LNP.OBJ_SONG0 + 1) * st.lay.perBank)).padStart(2, "0")}`
+const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS ? `${SP()}${String((id - LNP.OBJ_SONG0) * st.lay.perBank + 1).padStart(2, "0")}-${SP()}${String(Math.min(LNP.SONGS, (id - LNP.OBJ_SONG0 + 1) * st.lay.perBank)).padStart(2, "0")}`
   : id === 1 ? T("oSettings") : id <= 5 ? T("oProject", { x: "ABCD"[id - 2] }) : id <= 7 ? T("oPresets", { n: id - 5 }) : id === 8 ? T("oFm6") : id === 9 ? T("oSyn")
   : id === 10 ? T("oMidi") : id === 11 ? T("oTheme") : id === 50 ? T("oFav") : id === 51 ? T("oPat")
   : id >= 52 && id < 64 ? `USER ${uLabel((id - 52) * uPer())}-${uLabel((id - 52) * uPer() + uPer() - 1)}` : "USR" + (id - 31));
@@ -173,7 +185,8 @@ const uPer = () => (users && users.lay && users.lay.per) || 24;   // (USER recor
 // the firmware's version in its identity: _9XY (up to 1.0.x) or, from 1.1, _567XYZ (Core 4a1f655)
 const lnpVersion = (n) => (n >= 567000 && n <= 567999 ? ` · LIVEnPERF ${Math.floor(n / 100) % 10}.${Math.floor(n / 10) % 10}.${n % 10}`
   : n >= 900 && n <= 999 ? ` · LIVEnPERF ${Math.floor((n % 100) / 10)}.${n % 10}` : "");
-const slotLabel = (k) => (names === "banks" ? "B" : "S") + String(k + 1).padStart(2, "0");
+const SP = () => (names === "banks" || is21() ? "B" : "S");   // (the slot letter: S01 song, B01 bank)
+const slotLabel = (k) => SP() + String(k + 1).padStart(2, "0");
 
 // ------------------------------------------------------------- messages ---
 let said = null;                                       // (the last message, said again in the other language)
@@ -1351,7 +1364,7 @@ function patBankSave(slot, ev) {                          // the bank's slot now
   touched();
   return true;
 }
-const usesText = (slot) => patUses(slot).map((u) => `S${String(u.s.slot + 1).padStart(2, "0")} ${u.s.name || ""} · ${T("soundN", { n: u.k + 1 })}`.trim());
+const usesText = (slot) => patUses(slot).map((u) => `${SP()}${String(u.s.slot + 1).padStart(2, "0")} ${u.s.name || ""} · ${T("soundN", { n: u.k + 1 })}`.trim());
 // the grid of one pattern: c = { key, get() its events, save(ev) (false: refused), opts() for the preview, rate }
 function patGrid(c) {
   const ps = patSt.get(c.key) || { rec: false, cur: 0, step: 1, base: null, kbd: 60, msg: "", hist: [], id: null };
@@ -3539,7 +3552,7 @@ function shareFrom(d, from = "") {
 function cmSources() {
   const out = [];
   if (users && users.recs) users.recs.forEach((r, i) => { if (r) out.push({ g: "USER", label: `${uLabel(i)} ${r.name}`, get: () => recOut(r), from: "USER " + uLabel(i) }); });
-  st.songs.forEach((s, i) => { if (s.used) s.snd.forEach((d, k) => { if (d.kind) out.push({ g: s.name || slotLabel(i), label: sndName(d), get: () => songSoundOut(s, k), from: s.name || `S${String(i + 1).padStart(2, "0")}` }); }); });
+  st.songs.forEach((s, i) => { if (s.used) s.snd.forEach((d, k) => { if (d.kind) out.push({ g: s.name || slotLabel(i), label: sndName(d), get: () => songSoundOut(s, k), from: s.name || `${SP()}${String(i + 1).padStart(2, "0")}` }); }); });
   return out;
 }
 // (0.18, Jim: USER sounds too, and several at once) every sound that can be shared, ticked in a list; "Share N" makes
