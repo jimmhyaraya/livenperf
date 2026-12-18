@@ -18,8 +18,10 @@ UI_SMALL static void lnp_fitn(char *b, uint32_t n)
 }
 
 /* ------------------------------------------------------------------ ui.c --- */
-/* LIVEnPERF: the level of a SAVE page (0: not one): 1 setlist (and SLOOP's TOOLS), 2 song, 3 scene,
- * 4 sound (and PRESETS, USER), 5 the grooves (SEQ). SELECT and the page counter keep to one level */
+/* LIVEnPERF: the level of a SAVE page (0: not one): 1 the lists, PRESETS BANKS BANK LIST (and SLOOP's TOOLS), 2 the
+ * bank's pages (PLACES, BANK, NAME, DRUMS, LAYER; MIX), 3 a part's (the parts shown), 4 SOUNDS (the parts shown;
+ * SLOOP's PRESETS, USER), 5 the grooves (SEQ). The PRESETS knob and the page counter keep to one level. (2.1, Jim 2026-12-18: the presets
+ * first; PLACES, SOUNDS before, on the bank's level, BROWSE, PRESETS now, on the lists') */
 #define LNP_LV_OFF 6u                                    /* a SAVE page hidden (the parts hidden: PART FILL, ARP, NAME) */
 static uint32_t lnp_level(const page_t *p)
 {
@@ -29,6 +31,8 @@ static uint32_t lnp_level(const page_t *p)
     case GR_LSONG:
     case GR_LNAME:
         return 2;
+    case GR_LSND:                                        /* (2.1: PLACES, the bank's first page; the parts shown, a */
+        return LNP_SEQ_UI || lnp_parts_on ? 4u : 2u;     /* test's only since 1.1: below PARTS, as before) */
     case GR_LSCN2:                                       /* (0.7: the parts hidden, PART 1's drums and links are the */
     case GR_LSCNL:                                       /* song's, on its level; its tracks' sounds what they play when */
         return lnp_parts_on ? 3u : 2u;                   /* it is saved (lnp_put); FILL, ARP, NAME: LNP_LV_OFF) */
@@ -37,9 +41,8 @@ static uint32_t lnp_level(const page_t *p)
     case GR_LSCN3:
     case GR_LSCNN:
         return lnp_parts_on ? 3u : LNP_LV_OFF;
-    case GR_LSND:
-    case GR_BROWSE:                                      /* (BROWSE: beside SOUNDS; UX Expert, Jim 2026-12-05, 1.4.1) */
-        return 4;
+    case GR_BROWSE:
+        return LNP_SEQ_UI ? 4u : 1u;
     case GR_LGRV:
         return 5;
     default:
@@ -56,6 +59,20 @@ UI_SMALL static uint32_t lnp_mix_pos(uint32_t *n)
     return c;
 }
 
+/* (2.1, Jim 2026-12-18) a preset's pages (EDIT ENV LFO FX SEL ARP) and the drums' (SEQ: GROOVE GRID KIT DRUM) open by
+ * their button from anywhere, HOME goes back where it was: a page of the tree (a list, a bank's page, MIX, GLO) is where
+ * they were opened from (lnp_ret); from one of them to another, the first one's kept. STAGE: lnp_from_stg */
+UI_SMALL static int lnp_ret_sub(void)                    /* the page shown is a preset's or the drums' */
+{
+    const page_t *pg = cur_page();
+    return !ui.home && (on_drum_page() || pg->graph == GR_LGRV ||
+                        (pg->fam != FAM_SAVE && pg->fam != FAM_GLO && pg->scope != SC_TRK));   /* (MIX: TRACKS, a tree's) */
+}
+UI_SMALL static uint32_t lnp_ret_here(void)              /* lnp_ret for one of them opened from here */
+{
+    return LNP_SEQ_UI || lnp_stage || ui.menu ? 0u : ui.home || cur_page()->scope == SC_TRK ? LNP_RET_MIX
+         : lnp_ret_sub() ? lnp_ret : ui.page + 1u;
+}
 /* open_family, first: a page over the stage screen (HOME goes back there, Jim O4); Jim N6: a button opens its family's
  * first page (FX as EDIT, ENV, LFO), SAVE where it was left */
 UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the stage screen (review C4-1: GLO from
@@ -65,6 +82,7 @@ UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the sta
     uint32_t f = cur_page()->fam;
     if (st)
         lnp_from_stg = 1;
+    lnp_ret = (uint8_t)(fam == FAM_SAVE || fam == FAM_GLO ? 0u : lnp_ret_here());   /* (2.1) */
     if (!(fam == FAM_FX && f == FAM_FX && !ui.home))     /* (1.2.2, Jim 2026-12-12: EDIT > FX, then HOME: back on EDIT; FX
                                                          * again, the next FX page, keeps it) */
         lnp_fx_back = (uint8_t)(!LNP_SEQ_UI && !st && !ui.home && !ui.menu && fam == FAM_FX &&
@@ -86,21 +104,6 @@ UI_SMALL static void lnp_on_family_opened(uint32_t fam)
     if (i < NPAGES && PAGES[i].fam == fam)
         ui.page = (uint8_t)i;
 }
-/* (1.2.1, Jim 2026-12-12) with NAMES = BANKS the setlist means little: on its level the banks' list (SONGS) comes
- * first, the setlist (LIST) second. The pages' order as SELECT and the page counter walk them: i -> the page there */
-UI_SMALL static uint32_t lnp_pg_ord(uint32_t i)
-{
-    static uint8_t a = 0xFFu, b;
-    uint32_t k;
-    if (a == 0xFFu)
-        for (a = b = 0, k = 0; k < NPAGES; k++) {
-            if (PAGES[k].graph == GR_LSET)
-                a = (uint8_t)k;
-            if (PAGES[k].graph == GR_LLIB)
-                b = (uint8_t)k;
-        }
-    return !lnp_banks || LNP_SEQ_UI ? i : i == a ? b : i == b ? a : i;
-}
 /* (2.0, UX Expert) the drums' four pages, siblings: GROOVE (the song's groove, GROOVES), GRID, KIT, DRUM (its sounds'
  * TUNE, DECAY); SELECT walks them, HOME goes a level up from any. Where: 0..3 */
 static const char *const LNP_DRUM_SIB[4] = {"GROOVE", "GRID", "KIT", "DRUM"};
@@ -118,12 +121,13 @@ UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums
         j += s > 0 ? 1 : -1;
     if (j == (int32_t)i)
         return 1;
-    if (!j)
-        lnp_drums_open(0);                               /* (the keys back on the sound: lnp_grid_sel, lnp_midi.c) */
-    else if (!i)
-        lnp_drums_open((uint32_t)j);
-    else
+    if (!i || !j) {                                      /* (2.1: where HOME goes back, kept) */
+        uint8_t r = lnp_ret, fs = lnp_from_stg;
+        lnp_drums_open((uint32_t)j);                     /* (GROOVE: the keys back on the sound: lnp_grid_sel, lnp_midi.c) */
+        lnp_ret = r, lnp_from_stg = fs;
+    } else {
         drum_page = (uint8_t)(j - 1);
+    }
     ui.msg_t = 0;
     ui.force = 1;
     return 1;
@@ -143,14 +147,13 @@ UI_SMALL static int lnp_page_walk(int32_t s)
     if (trk)                                       /* LIVEnPERF: TRACKS is MIX, a page of the song's level, after NAME */
         fam = FAM_SAVE;
     lv = trk ? 2u : lnp_level(pg);
-    for (i = 0; i < NPAGES && n < 16u; i++) {
-        uint32_t o = lnp_pg_ord(i);                /* (1.2.1: BANKS, the banks' list first) */
-        if (PAGES[o].fam != fam || PAGES[o].scope == SC_SONG || PAGES[o].scope == SC_DRUM || !page_shown(&PAGES[o]) ||
-            lnp_level(&PAGES[o]) != lv)
+    for (i = 0; i < NPAGES && n < 16u; i++) {          /* (2.1: the table's order, PRESETS BANKS BANK LIST; 1.2.1's */
+        if (PAGES[i].fam != fam || PAGES[i].scope == SC_SONG || PAGES[i].scope == SC_DRUM || !page_shown(&PAGES[i]) ||
+            lnp_level(&PAGES[i]) != lv)                /* swap of SONGS and SETLIST gone) */
             continue;
-        if (!trk && o == ui.page)
+        if (!trk && i == ui.page)
             cur = (int32_t)n;
-        idx[n++] = (uint8_t)o;
+        idx[n++] = (uint8_t)i;
     }
     all = n + (trk || (fam == FAM_SAVE && lv == 2u) ? 1u : 0u);   /* (2.0, UX and the coordinator: MIX, a row per sound,
                                                  * is the song's level's last page again; QA QF-51. 1.x: gone, Jim 12-04) */
@@ -165,10 +168,15 @@ UI_SMALL static int lnp_page_walk(int32_t s)
         go_home();
         return 1;
     }
+    if (!trk && pg->graph == GR_BROWSE)
+        lnp_bun_back();                                 /* (2.1: out of PRESETS to its siblings, as HOME: the preset tried
+                                                         * given back; PUT IN BANK keeps one) */
     ui.home = 0;
     lnp_spk = 0;                                        /* (1.2.1: SELECT out of SETLIST's picker) */
     ui.page = idx[to];
     ui.fam_last[fam] = ui.page;
+    if (lv == 1u && fam == FAM_SAVE)
+        lnp_lists_pg = ui.page;                         /* (2.1: SAVE on STAGE opens it again) */
     page_entered();
     return 1;
 }
@@ -277,7 +285,7 @@ UI_SMALL static int lnp_glo_page(void)                   /* a GLO page shown (no
  * "ENV 2/2"); k of n */
 UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n)
 {
-    static const char *const LVN[6] = {"", "SETLIST", "SONG", "PARTS", "SOUNDS", "GROOVES"};
+    static const char *const LVN[6] = {"", "", "BANK", "PARTS", "SOUNDS", "GROOVES"};   /* (2.1: the lists by their name) */
     /* (0.9, Jim 2026-12-08: the sound's pages say what they are, the family and the page, 12 letters at most with
      * " k/n": the sound's name, up to 12, keeps its room beside it) */
     static const char *const PGN[][2] = {{"FX", "FX SENDS"}, {"SLICER", "FX SLICE"}, {"INSERT", "FX COLOR"},
@@ -293,8 +301,8 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
             str_cpy(ti, "LAYER", 10);                /* (2.0, UX: SONG 4/4 named for what it sets) */
         if (lnp_level(pg) == 2u)
             (void)lnp_mix_pos(n);                    /* (2.0, QA QW-V20-E25: k/5, MIX the song's 5th page) */
-        if (pg->graph == GR_LLIB || (pg->graph == GR_LSET && lnp_banks))   /* (1.2.3, Jim 2026-12-12: the setlist's level's */
-            str_cpy(ti, pg->graph == GR_LLIB ? "ALL SONGS" : "SET ORDER", 10);   /* two pages told apart; BANKS: ALL BANKS) */
+        if (lnp_level(pg) == 1u || pg->graph == GR_LSND)   /* (2.1, UX Expert: "PRESETS 1/3", "BANKS 2/3", "BANK LIST */
+            str_cpy(ti, pg->title, 10);                  /* 3/3"; the bank's PLACES by its name, as LAYER, MIX) */
     } else if (pg->fam == FAM_GLO) {
         str_cpy(ti, "GLO", 10);
     } else if (pg->fam == FAM_FX && str_eq(pg->title, "FILTER")) {

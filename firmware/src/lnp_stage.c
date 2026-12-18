@@ -1138,6 +1138,7 @@ UI_SMALL static void lnp_open_idx(uint32_t i)
 {
     lnp_stage = 0;
     lnp_from_stg = 0;
+    lnp_ret = 0;                                         /* (2.1: a page of the tree: HOME by the tree from here) */
     lnp_spk = 0;
     lnp_newnm = 0;
     lnp_fk = 0xFFu;                                      /* (the knob's view: the page's 2 x 2 again) */
@@ -1145,6 +1146,8 @@ UI_SMALL static void lnp_open_idx(uint32_t i)
     ui.page = (uint8_t)i;
     ui.fam_last[PAGES[i].fam] = (uint8_t)i;
     ui.home = 0;
+    if (lnp_level(&PAGES[i]) == 1u)
+        lnp_lists_pg = (uint8_t)i;                       /* (2.1: SAVE on STAGE opens it again) */
     page_entered();
 }
 UI_SMALL static void lnp_open_graph(uint32_t g)
@@ -1172,16 +1175,24 @@ UI_SMALL static void lnp_pick_open(uint32_t k)
     lnp_addk = (uint8_t)k;
     ui.force = 1;
 }
-/* (1.2.1, Jim 2026-12-12) the setlist's level from below or from STAGE: with NAMES = BANKS the banks' list, on the song
- * loaded (the setlist means little then); with no song the setlist (its NEW SONG row) */
-UI_SMALL static void lnp_open_lv1(void)
+/* (2.1, Jim 2026-12-18: the presets first) the lists' level (PRESETS, BANKS, BANK LIST) from STAGE or from below: on the
+ * page last shown there (RAM; at first PRESETS), BANKS and BANK LIST on the bank loaded. PRESETS from STAGE: on the sound
+ * the keys play, every type and engine (as EDIT held did, 1.0) */
+UI_SMALL static void lnp_open_lists(void)
 {
-    if (lnp_banks && lnp_cur != LNP_NONE && !LNP_SEQ_UI) {
+    uint32_t i, g = lnp_lists_pg < NPAGES && lnp_level(&PAGES[lnp_lists_pg]) == 1u ? PAGES[lnp_lists_pg].graph : GR_BROWSE;
+    for (i = 0; i < lnp_set.n && lnp_set.slot[i] != lnp_cur; i++)
+        ;
+    if (i < lnp_set.n)
+        lnp_pos = (uint8_t)i;                            /* (the cursor on the bank loaded) */
+    if (lnp_cur != LNP_NONE)
         lnp_slot = lnp_cur;
-        lnp_open_graph(GR_LLIB);
-    } else {
-        lnp_open_graph(GR_LSET);
+    if (g == GR_BROWSE && lnp_stage) {
+        lnp_ldest = 0xFFFFu;
+        lnp_lconf = 0;
+        lnp_lib_pos = 0, lnp_lib_eng = 0, lnp_btype = 0;
     }
+    lnp_open_graph(g);
 }
 UI_SMALL static void lnp_level_down(uint32_t g)
 {
@@ -1256,7 +1267,12 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         else if (lnp_at_ok(lnp_want, k))
             lnp_spos = lnp_want, lnp_gen++;
         lnp_want = LNP_NONE;
-        lnp_open_graph(GR_LSONG);
+        ui.force = 1;
+        if (g == GR_LSET)                                /* (2.1, Jim 2026-12-18) BANK LIST: SAVE is LOAD, the list stays */
+            return;
+        if (lnp_place < LNP_SNDS)                        /* BANKS: SAVE opens the bank's pages, PLACES first, on the */
+            lnp_snd_sel = lnp_place;                     /* chosen preset (the parts shown: SONG, as before) */
+        lnp_open_graph(lnp_parts_on ? GR_LSONG : GR_LSND);
     } else if (g == GR_LNAME && lnp_newnm) {            /* (1.2.3, Jim 2026-12-12: making a song is not opening it) the new
                                                          * song named: saved, the setlist again, on it */
         lnp_newnm = 0;
@@ -1319,8 +1335,8 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         lnp_open_graph(GR_LSONG);
     }
 }
-/* SAVE tapped: into what is on the screen (a level down). STAGE: the SETLIST, on the song loaded; TRACKS (MIX, the song's level):
- * PARTS; a song page: a level down; a sound's page (no level below): how to save */
+/* SAVE tapped: into what is on the screen (a level down). STAGE: the lists (2.1: PRESETS, or the one last shown);
+ * TRACKS (MIX, the bank's level): PLACES; a bank's page: a level down; a preset's page (no level below): how to save */
 UI_SMALL static int lnp_save_tap(void)
 {
     if (lnp_stage && lnp_cur == LNP_NONE) {            /* no song (an empty unit): the picker on NEW SONG (1.2.1; before,
@@ -1328,14 +1344,9 @@ UI_SMALL static int lnp_save_tap(void)
         lnp_open_graph(GR_LSET);
         lnp_pick_open(0xFFu);
     } else if (lnp_stage) {
-        uint32_t i;
-        for (i = 0; i < lnp_set.n && lnp_set.slot[i] != lnp_cur; i++)
-            ;
-        if (i < lnp_set.n)
-            lnp_pos = (uint8_t)i;                         /* (the cursor on the song loaded: SAVE again, into it) */
-        lnp_open_lv1();                                  /* (1.2.1: BANKS, the banks' list) */
+        lnp_open_lists();                                /* (2.1, Jim 2026-12-18: "SAVE: ALL PRESETS") */
     } else if (ui.home || cur_page()->scope == SC_TRK) {
-        lnp_level_down(GR_LSONG);
+        lnp_level_down(GR_LSONG);                        /* (2.1: PLACES) */
     } else if (lnp_act_do()) {                          /* a page with actions: KNOB 4's (ENTER: a level down) */
     } else if (cur_page()->fam == FAM_SAVE) {
         lnp_level_down(cur_page()->graph);
@@ -1344,13 +1355,15 @@ UI_SMALL static int lnp_save_tap(void)
     }
     return 1;
 }
-/* HOME tapped: a level up the tree, always to the same place whatever the way in (Jim, 2026-12-04):
- *   STAGE > SETLIST (SONGS, LIBRARY, USER) > SONG (NAME, MIX: TRACKS) > PARTS (DRUMS, FILL, ARP, LINK, NAME)
- *   > SOUNDS (and GROOVES, the drums' parts) > the sound's pages (EDIT, ENV, LFO, FX, SEL, ARP, the drums' KIT / SOUND); the GRID > GROOVES;
- *   GLO (the unit's settings) > STAGE. STAGE is the top */
+/* HOME tapped: a level up the tree (Jim, 2026-12-04; 2.1, Jim 2026-12-18, the presets first):
+ *   STAGE > the lists (PRESETS, BANKS, BANK LIST) > the bank's pages (PLACES, BANK, NAME, DRUMS, LAYER, MIX)
+ *   [> PARTS, the parts shown]; GLO (the unit's settings) > STAGE. STAGE is the top. A preset's pages (EDIT, ENV, LFO, FX,
+ *   SEL, ARP) and the drums' (GROOVE, GRID, KIT, DRUM): back where their button opened them (lnp_ret, lnp_from_stg),
+ *   else PLACES (the drums: the bank's DRUMS) */
 UI_SMALL static void lnp_home_tap(void)
 {
-    uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit, fb = lnp_fx_back;
+    uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit, fb = lnp_fx_back,
+             rt = lnp_ret, sub = !lnp_stage && lnp_ret_sub() && cur_fam() != FAM_GLO;
     ui.force = 1;
     lnp_disarm();                                        /* (1.4.3, QA QW-E2: HOME is no to a question armed) */
     lnp_uedit = 0;
@@ -1391,6 +1404,7 @@ UI_SMALL static void lnp_home_tap(void)
         return;
     }
     lnp_from_stg = 0;
+    lnp_ret = 0;
     if (lnp_stage) {
 #if LNP_BT_N
         char t[24];                                      /* (1.0, Jim 2026-12-09: HOME tapped at the top, the battery) */
@@ -1401,19 +1415,27 @@ UI_SMALL static void lnp_home_tap(void)
 #else
         ui_message("HOLD 3 S: SHOW");
 #endif
-    } else if (fs && !lv && !ui.home && cur_fam() != FAM_GLO && !(on_drum_page() && !drum_page)) {
+    } else if (fs && sub) {
         if (on_drum_page())                             /* (not under STAGE: the drum screen reads the buttons) */
             lnp_open_graph(GR_LSND);
-        lnp_stage = 1;                                  /* (a sound's page opened from STAGE: back there at once; Jim O4,
-                                                         * the one exception to the fixed tree) */
+        lnp_stage = 1;                                  /* (a preset's or the drums' page opened from STAGE: back there at
+                                                         * once; Jim O4; 2.1: the drums' too, the GRID too) */
+    } else if (ue && sub && !on_drum_page() && cur_page()->graph != GR_LGRV) {
+        lnp_brw_back(ue - 1u);                           /* (0.9.2, Jim) a user preset's pages, opened by its EDIT (KNOB 4):
+                                                         * back to PRESETS on its row, KNOB 4 on SAVE (1.4.1) */
+    } else if (rt && sub && (rt == LNP_RET_MIX || (rt - 1u < NPAGES && rt - 1u != ui.page && page_shown(&PAGES[rt - 1u])))) {
+        if (rt == LNP_RET_MIX)                           /* (2.1, Jim 2026-12-18) where their button opened them: a list, */
+            go_home();                                   /* a bank's page, MIX, GLO */
+        else
+            lnp_open_idx(rt - 1u);
     } else if (lv == 3u || lv == 5u || on_drum_page()) {   /* the part's level: its song; GROOVES and (2.0) its siblings
                                                          * GRID, KIT, DRUM: the parts (hidden: the song's DRUMS) */
         lnp_open_graph(lv == 3u ? GR_LSONG : lnp_parts_on ? GR_LSCN : GR_LSCN2);
-    } else if (lv == 1u || cur_fam() == FAM_GLO) {      /* the setlist's level, GLO: the top */
-        lnp_stage = 1;
-    } else if (lv == 2u || ui.home || cur_page()->scope == SC_TRK) {   /* the song's level (MIX: TRACKS too) */
-        lnp_open_lv1();                                  /* (1.2.1: BANKS, the banks' list) */
-    } else if (lv == 4u) {                              /* SOUNDS: the parts (hidden, 0.7: the song) */
+    } else if (lv == 1u || cur_fam() == FAM_GLO) {      /* the lists' level, GLO: the top (2.1: PRESETS too, nothing */
+        lnp_stage = 1;                                   /* changed: lnp_bun_back above) */
+    } else if (lv == 2u || ui.home || cur_page()->scope == SC_TRK) {   /* the bank's level (MIX: TRACKS too) */
+        lnp_open_lists();                                /* (2.1: the lists' page last shown) */
+    } else if (lv == 4u) {                              /* (SLOOP's interface) SOUNDS: the parts (hidden, 0.7: the song) */
         lnp_scn_sel = lnp_scene;
         lnp_open_graph(lnp_parts_on ? GR_LSCN : GR_LSONG);
     } else if (lnp_cur == LNP_NONE) {                   /* a sound's page, no song loaded: the SETLIST */
@@ -1422,25 +1444,45 @@ UI_SMALL static void lnp_home_tap(void)
         n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
         if (n < LNP_SNDS)
             lnp_snd_sel = (uint8_t)n;
-                                                        /* (0.9.2, Jim) a user sound's pages, opened by its EDIT: back
-                                                         * to BROWSE on its row, KNOB 4 on SAVE (1.4.1) */
-        if (ue)
-            lnp_brw_back(ue - 1u);
-        else
-            lnp_open_graph(GR_LSND);
+        lnp_open_graph(GR_LSND);
     }
 }
-/* PRESETS in rehearsal (Jim, UX Expert 2026-12-05): the tree's levels, one a detent, a pause after each: 0 STAGE, 1
- * SETLIST (on the song loaded), 2 SONG, 3 PARTS (the part playing), 4 SOUNDS (the selected track's sound), 5 its first
- * EDIT page (DR: KIT). Nothing loaded, made or erased; no wrap. GROOVES goes up to PARTS and down to its GRID, the
- * GRID up to GROOVES; GLO, the menu and a layer held: nothing. No song: STAGE and SETLIST only. Read first, so nothing
- * else sees the wheel */
+/* (2.1, Jim 2026-12-18, the presets first) the levels' knob (printed SELECT on the FM-1, its role EN_PRESET; the
+ * SMK-37's K2) walks no levels any more: HOME and SAVE do. In rehearsal, read first so nothing else sees it:
+ *   STAGE        the bank before / after in BANK LIST at once, no list (lnp_step: playing, it waits for STOP; the
+ *                next detent from the one waiting). Edits not saved: NOT SAVED asks (lnp_nsv_hold); the answer is a
+ *                detent after the knob rested (LNP_BW_REST), so the turn that asked never answers it
+ *   the lists    PRESETS, BANKS, BANK LIST: KNOB 1's, the rows (and PUT IN BANK's places, ADD's picker)
+ *   elsewhere    nothing (2.0.1: a knob turned by mistake changes nothing under the page)
+ * GLO, a layer held: nothing. Show: lnp_show_input (unchanged) */
+#define LNP_BW_MS 150u                                   /* (a bank a detent, at most one each 150 ms: the load's time) */
+#define LNP_BW_REST 400u
+static uint32_t lnp_bw_t, lnp_bw_at;                     /* the last detent; the last bank asked for */
+static uint8_t lnp_bw_ask;                               /* NOT SAVED asked by the knob: the answer after a rest */
+UI_SMALL static void lnp_bank_wheel(int32_t s)
+{
+    uint32_t now = fm1_ms, rest = now - lnp_bw_t >= LNP_BW_REST, q = lnp_nsv;
+    lnp_bw_t = now;
+    if (lnp_bw_ask && !rest)
+        return;                                          /* (the turn that asked: not its answer) */
+    if (!rest && now - lnp_bw_at < LNP_BW_MS)
+        return;
+    lnp_bw_at = now;
+    lnp_bw_ask = 0;
+    if (lnp_cur == LNP_NONE && !lnp_set.n) {
+        ui_message("NO SONG: SAVE=NEW SONG");            /* (no bank, none in the list: how to make one, QA C14-1) */
+        return;
+    }
+    lnp_step(s > 0 ? 1 : -1);
+    if (lnp_nsv != q && lnp_nsv)
+        lnp_bw_ask = 1;                                  /* (lnp_nsv_hold asked now: "NOT SAVED: AGAIN TO GO") */
+    lnp_show_list = 0;
+    ui.force = 1;
+}
 UI_SMALL static void lnp_lvl_wheel(void)
 {
-    static uint32_t t0;
     const page_t *pg = cur_page();
-    int32_t s, d, lv, to;
-    uint32_t i, n;
+    int32_t s;
     if (LNP_SEQ_UI || ui.menu || ui.hold_kind || layer_now() != LY_PLAY)
         return;
     s = panel_enc(EN_PRESET);
@@ -1449,72 +1491,12 @@ UI_SMALL static void lnp_lvl_wheel(void)
                                                           * reaches a page's own (the kit, HOME's presets) */
     if (!s)
         return;
-    if (fm1_ms - t0 < 150u || (!lnp_stage && !ui.home && pg->fam == FAM_GLO))
-        return;
-    d = s > 0 ? 1 : -1;
-    t0 = fm1_ms;
-    if (lnp_stage)
-        lv = 0;
-    else if (on_drum_page() || (!ui.home && pg->graph == GR_LGRV)) {   /* (2.0) GROOVE, GRID, KIT, DRUM: one level, */
-        if (d > 0)                                       /* siblings (SELECT); up to PARTS (hidden: the song), nothing */
-            return;                                      /* below */
-        if (!lnp_parts_on) {                             /* (QA NV-14: where HOME goes, the song's DRUMS page) */
-            ui.force = 1;
-            lnp_open_graph(GR_LSCN2);
-            return;
-        }
-        lv = 4;
-    } else if (ui.home || pg->scope == SC_TRK)
-        lv = 2;
-    else if (pg->fam != FAM_SAVE)
-        lv = 5;
-    else
-        lv = (int32_t)lnp_level(pg);
-    to = clamp(lv + d, 0, lnp_cur == LNP_NONE ? 1 : 5);
-    if (to == 3 && !lnp_parts_on)
-        to += d;                                         /* (0.7: the parts hidden, no PARTS level) */
-    if (to == lv) {
-        if (lnp_cur == LNP_NONE && lv == 1 && d > 0)
-            ui_message("NO SONG: SAVE=NEW SONG");        /* (nothing below SETLIST yet: said, Jim 2026-12-06;
-                                                             * ui.msg holds 23) */
-        return;
-    }
-    ui.force = 1;
-    switch (to) {
-    case 0:
-        if (on_drum_page())
-            lnp_open_graph(GR_LSND);                     /* (the drum screen reads the buttons: off it first) */
-        lnp_stage = 1;
-        break;
-    case 1:
-        for (i = 0; i < lnp_set.n && lnp_set.slot[i] != lnp_cur; i++)
-            ;
-        if (i < lnp_set.n)
-            lnp_pos = (uint8_t)i;
-        lnp_open_lv1();                                  /* (1.2.1: BANKS, the banks' list) */
-        if (lnp_cur == LNP_NONE)
-            lnp_pick_open(0xFFu);                        /* (no song: the picker on NEW SONG, so SAVE makes it, as the
-                                                         * wheel's NO SONG: SAVE=NEW SONG says, QA C14-1) */
-        break;
-    case 2:
-        lnp_open_graph(GR_LSONG);
-        break;
-    case 3:
-        lnp_scn_sel = lnp_scene;
-        lnp_open_graph(GR_LSCN);
-        break;
-    case 4:
-        n = is_drum(TSEL) ? lnp_drum_snd : lnp_tsnd[song.sel % 3u];
-        if (n < LNP_SNDS)
-            lnp_snd_sel = (uint8_t)n;
-        lnp_open_graph(GR_LSND);
-        break;
-    default:
-        if (is_drum(TSEL))
-            studio_open(SC_DRUM);                        /* (it opens on KIT) */
-        else
-            open_family(FAM_EDIT);
-        break;
+    if (lnp_stage) {
+        lnp_bank_wheel(s);
+    } else if (!ui.home && pg->fam == FAM_SAVE && lnp_level(pg) == 1u) {
+        fm1_irq_off();                                   /* (as ALGORITHM, lnp_on_algo: KNOB 1's steps this pass) */
+        lnp_rmt_steps(EN_K1, s);
+        fm1_irq_on();
     }
 }
 static void lnp_drums_open(uint32_t page);              /* (lnp_play.c) */
@@ -1528,8 +1510,10 @@ UI_SMALL static void lnp_seq_tap(void)
         studio_open(SC_DRUM);
         drum_page = 0;                                  /* (after studio_open, which opens the drums on KIT) */
     } else {
+        uint8_t r = (uint8_t)lnp_ret_here(), fs = lnp_stage;   /* (2.1: HOME goes back where SEQ was tapped) */
         lnp_drums_open(0);                               /* (2.0.1, QA PUB-H-01 / BF-F-01: on the song's groove, as SONG's */
-    }                                                    /* PART DRUMS and SELECT GRID -> GROOVE) */
+        lnp_ret = r, lnp_from_stg = fs;                  /* PART DRUMS and SELECT GRID -> GROOVE) */
+    }
 }
 /* a STAGE-layer key (seq.c lnp_kb_pick): 1..8 a scene, 9..16 a sound into the selected track; the parts hidden (0.7):
  * 1..16 the song's sounds */

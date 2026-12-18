@@ -1702,7 +1702,8 @@ typedef struct {
     uint8_t g, dead, n, a[6];                            /* dead: bit c, KNOB c+1 did an action (now nothing) */
 } lnp_acts_t;
 static const lnp_acts_t LNP_ACTS[] = {
-    {GR_LSET, 0, 3, {LA(LA_ENTER, 0), LA(LA_GO, 3), LA(LA_REMOVE, 4)}},   /* (1.2.1: no CHANGE, the picker adds) */
+    {GR_LSET, 0, 2, {LA(LA_LOAD, 0), LA(LA_REMOVE, 4)}},   /* (1.2.1: no CHANGE, the picker adds; 2.1, Jim: SAVE is LOAD,
+                                                         * lnp_level_down, the list stays; no ENTER, no GO) */
     {GR_LLIB, 6, 4, {LA(LA_ENTER, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 3), LA(LA_ERASE, 2)}},
     {GR_LNAME, 0, 2, {LA(LA_ENTER, 0), LA(LA_DEL, 5)}},
     {GR_LSND, 0, 6, {LA(LA_ENTER, 0), LA(LA_TO, 1), LA(LA_STORE, 5), LA(LA_CLEAR, 3), LA(LA_INIT, 6), LA(LA_ENTRY, 4)}},
@@ -2508,7 +2509,8 @@ UI_SMALL static int lnp_act_do(void)
         return 0;
     a = t->a[lnp_act % t->n];
     k = a & 7u;
-    if ((a >> 3) == LA_ENTER || (t->g == GR_LSET && lnp_pos >= lnp_set.n)) {   /* (the ADD row: SAVE adds) */
+    if ((a >> 3) == LA_ENTER || (t->g == GR_LSET && ((a >> 3) == LA_LOAD || lnp_pos >= lnp_set.n))) {   /* (the ADD row:
+                                                         * SAVE adds; 2.1: BANK LIST's LOAD) */
         lnp_level_down(cur_page()->graph);
         return 1;
     }

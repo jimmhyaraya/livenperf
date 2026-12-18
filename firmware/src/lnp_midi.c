@@ -288,6 +288,8 @@ UI_SMALL static void lnp_poll(void)
     if (lib && !lib_was && lnp_cur != LNP_NONE)
         lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST) */
     lib_was = (uint8_t)lib;
+    if (!ui.home && !lnp_stage && !ui.menu && cur_page()->fam == FAM_SAVE && lnp_level(cur_page()) == 1u)
+        lnp_lists_pg = ui.page;                          /* (2.1: the lists' page last shown, by any way: SAVE on STAGE) */
     if (!LNP_SEQ_UI)
         lnp_brw_poll();                                  /* (1.4.1: BROWSE entered, its row) */
     lnp_arm_poll();                                      /* (1.4.3: a question armed and left behind: gone) */
