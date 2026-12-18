@@ -230,7 +230,7 @@ static void vl_pick_draw(void)
     vg_rect(VS_CX[0] + 4, 266, (int)((c + 1u) * 100u / (n + 1u)), 3, VS_TCOL[0]);
     vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);
     vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
-    vn_knob4(VS_CX[3], "SAVE", c ? "ADD" : "NEW", VS_TCOL[3], 1, 1);
+    vn_knob4(VS_CX[3], VT("SAVE", "ENTER"), c ? "ADD" : "NEW", VS_TCOL[3], 1, 1);
 }
 
 /* ---- SONGS: every slot, six rows ---- */
