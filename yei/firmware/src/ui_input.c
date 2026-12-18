@@ -1441,7 +1441,7 @@ static int page_tap(uint32_t b)
 #if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
             if (jr_track() && (f == FAM_ENV || f == FAM_LFO || f == FAM_EDIT)) {   /* Jr-106: the envelope, the LFO and */
                 go_home();                              /* the sound are on its knobs, faders and pads */
-                ui_message("ON THE Jr-106 PANEL");
+                ui_message(YEI ? "ON THE PANEL" : "ON THE Jr-106 PANEL");
                 return 0;
             }
 #endif
