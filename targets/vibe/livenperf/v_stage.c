@@ -467,10 +467,7 @@ static void vs_sounds(void)
         const lnp_vsnd_t *s = &vs_v.s[vs_v.sel];
         vg_rect(10, VS_SY, 460, VS_SH, vg_mix(0x000000, VS_AM, 0.18f));
         vg_frame(10, VS_SY, 460, VS_SH, 2, VS_AM);
-        fmt_int(b, (int32_t)vs_v.sel + 1);
-        str_cpy(b + str_len(b), " / ", sizeof b - str_len(b));
-        fmt_int(b + str_len(b), (int32_t)vs_v.n);
-        vg_text(b, 18, VS_SY + 4, VG_SMALL, VS_MID, VG_LEFT);
+        /* (coordinator, QA VBF-SCR-16, D2: one count on STAGE, the place's SOUND k/16 beside the song; no "n / N") */
         vg_text(s->kind == 2 ? "USER" : s->eng, 462, VS_SY + 4, VG_SMALL, VS_MID, VG_RIGHT);
         if (s->ring)
             vg_text("\xE2\x96\xB6 RINGING", 240, VS_SY + 4, VG_SMALL, VS_GR, VG_CENTER);
