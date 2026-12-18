@@ -93,7 +93,7 @@ static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {"SOUNDS", 0, VA_SNDS}, {
 static const vs_key VS_SHOW_K[6] = {{"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP}, {"LATCH", 0, VA_LATCH},
                                     {"PADS", 0, VA_PADS}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
                                     /* (Jim 2026-12-16: PADS on F4, the mode under it; in SHOW the tempo is REC tapped) */
-static const char *const VS_PADM[LNP_PADS_N] = {"STAGE", "PLAY", "SOUNDS", "SONG+TR", "ENGINE"};   /* (2.0.1: + ENGINE) */
+static const char *const VS_PADM[LNP_PADS_N] = {"STAGE", "PLAY", "SOUNDS", "SONGS", "ENGINE"};   /* (2.0.1: + ENGINE) */
 static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"FAV", 0, VA_FAV}, {"PUT ON", 0, VA_PUTON},
                                    {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static int8_t vs_down = -1;                        /* the key under the finger */
