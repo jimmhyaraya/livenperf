@@ -363,6 +363,13 @@ int main(void)
                 t->p[P_E0] = 5;                          /* (CHIP's waves: SID's 8) */
             t->p[P_E0 + LNP_EG_E(g)] = (int16_t)(LNP_EG_K(g) == LNP_EG_R ? g->a : LNP_EV[g->a][0]);
             frames(1);
+            {
+                int32_t lv = LNP_EG_K(g) == LNP_EG_T ? LNP_EV[g->a][1] : lnp_eg_val(g, LNP_EG_N(g) - 1u);
+                CHECK(lv == SP[k].v, "%s pad %u: %s %d in the table (%d)", ENGINES[SP[k].e]->name, SP[k].p1, SP[k].lb,
+                      SP[k].v, lv);
+            }
+            if (lnp_eg_off(t, g, d, SP[k].v))
+                continue;                                /* (2.0.1, QA ENG-03: a SAMPLE set not installed here: dark) */
             EG_TAP(SP[k].p1);
             CHECK(t->p[P_E0 + LNP_EG_E(g)] == SP[k].v, "%s pad %u: %s %d (%d)", ENGINES[SP[k].e]->name, SP[k].p1,
                   SP[k].lb, SP[k].v, t->p[P_E0 + LNP_EG_E(g)]);
@@ -388,6 +395,12 @@ int main(void)
                 t->p[x] = (int16_t)lo;
                 frames(1);
                 tap(num);
+                if (lnp_eg_off(t, g, track_desc(t, x), want)) {   /* (2.0.1, QA ENG-03: a SAMPLE set not installed here:
+                                                          * dark, nothing) */
+                    CHECK(t->p[x] == lo && rgb(num, 0, 0, 0), "%s pad %u: not installed, dark, nothing (%d)",
+                          ENGINES[g->eng]->name, p + 1u, t->p[x]);
+                    continue;
+                }
                 CHECK(t->p[x] == want, "%s pad %u: %d (%d)", ENGINES[g->eng]->name, p + 1u, want, t->p[x]);
                 {
                     char m[40], val[8];
@@ -430,6 +443,22 @@ int main(void)
         CHECK(t->p[P_E1] == 1 && rgb(LNP_PP_DEG(7u), 0, 0, 0), "CHIP 4BIT, pad 8: dark, nothing (%d)", t->p[P_E1]);
         EG_TAP(5);
         CHECK(t->p[P_E1] == 4 && !strcmp(ui.msg, "CHIP WAVE: WRAM"), "CHIP 4BIT, pad 5: WRAM (%d, %s)", t->p[P_E1], ui.msg);
+        {   /* (2.0.1, QA ENG-03) SAMPLE: a set not installed, its pad dark and taking nothing (not TINE EP under it) */
+            uint32_t v, miss = SMP_NSETS;
+            for (k = 0; k < NENGINES && ENGINES[k] != &ENG_SAMPLE; k++)
+                ;
+            set_engine_of(t, k), frames(1);
+            for (v = 0; v < 7u && v < SMP_NSETS && miss == SMP_NSETS; v++)
+                if (smp_res(v) >= SMP_NALL)
+                    miss = v;
+            if (miss < SMP_NSETS) {
+                t->p[P_E0] = (int16_t)(miss ? 0 : 1);
+                EG_TAP(9u + miss);
+                frames(1);
+                CHECK(t->p[P_E0] == (miss ? 0 : 1) && rgb(LNP_PP_DEG(8u + miss), 0, 0, 0),
+                      "SAMPLE: set %u not installed: its pad dark, nothing (%d)", miss, t->p[P_E0]);
+            }
+        }
         /* RESET: the 8 values of the sound's preset */
         set_engine_of(t, ENGI_DCO), frames(1);
         apply_preset_to(t, 2u), frames(1);
@@ -523,6 +552,26 @@ int main(void)
         for (k = 0, n = 0; k < 8u; k++)
             n += t->p[P_E0 + k] != v8[k];
         CHECK(!n && !lnp_unsaved(), "SHOW left: the values as before (%u differ), not unsaved", n);
+        {   /* (2.0.1, QA ENG-01) a fader on an engine value and a pad on the same one, in either order: as before Show */
+            const lnp_eg_t *g = lnp_eg_at(t, 8u);
+            uint32_t x = g ? P_E0 + LNP_EG_E(g) : P_E0, o;
+            int16_t v0 = t->p[x];
+            CHECK(g != 0, "ENG-01: pad 9 has a group");
+            for (o = 0; o < 2u && g; o++) {
+                lnp_show_enter();
+                frames(2);
+                if (!o)
+                    lnp_fsv_keep(&t->p[x]), t->p[x] = (int16_t)(v0 == 1 ? 2 : 1);   /* (the fader first) */
+                EG_TAP(o ? 9u : 10u);
+                if (o)
+                    lnp_fsv_keep(&t->p[x]), t->p[x] = (int16_t)(v0 == 1 ? 2 : 1);   /* (the pad first) */
+                lnp_show_exit();
+                frames(2);
+                CHECK(t->p[x] == v0 && !lnp_unsaved(), "ENG-01: %s first, Show left: E%u %d (%d)", o ? "the pad" : "the fader",
+                      x - P_E0 + 1u, v0, t->p[x]);
+                t->p[x] = v0;
+            }
+        }
         fm1_ms += 400, frames(2);
         CHECK(!lnp_dirty(), "rehearsal: no red mark");
         {   /* rehearsal: a pad's change as a knob's on its EDIT page (the sound edited, the header's mark the same) */

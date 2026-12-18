@@ -657,10 +657,13 @@ def _fader(c, n, v, wait=150):
     c.t.wait(wait)
 
 
+LNP_PADS_N = 5  # the pads' modes (firmware/src/lnp_ui.h LNP_PADS_N, 2.0.1: + ENGINE)
+
+
 def _smk_play(c, on):
-    """the pads' mode: 0 STAGE, 1 PLAY, 2 SOUNDS (KNOB BANK + FADER BANK steps through them)"""
+    """the pads' mode: 0 STAGE, 1 PLAY, 2 SOUNDS, 3 SONGS, 4 ENGINE (2.0.1; KNOB BANK + FADER BANK steps through them)"""
     st = _state(c)
-    for _ in range(3):
+    for _ in range(LNP_PADS_N):
         if not st or st["smk"]["play"] == on:
             break
         _sbtn(c, ["KNOB BANK", "FADER BANK"])

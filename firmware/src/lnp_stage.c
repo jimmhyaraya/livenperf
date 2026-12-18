@@ -592,9 +592,10 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (in turns; 2.0: the sounds and the tempo) */
         const char *hn = BOARD_SMK37 ? "K3: SOUND  K4: BPM" : "PRESETS: SOUND  ALGO: BPM";   /* (QA
                                                           * QW-V20-E12: the knobs as printed; SELECT's role is printed PRESETS) */
-        const char *hh = lnp_show ? (BOARD_SMK37 ? "BT<SONG>GLOBE" : "EDIT<SONG>GLO") :   /* (2.0.1, QA BF-F-02,
+        const char *hh = lnp_show ? (BOARD_SMK37 ? "GLOBE<SONG>BT" : "EDIT<SONG>GLO") :   /* (2.0.1, QA BF-F-02,
                                                           * coordinator: Show's way to the songs, fixed: Show's screen
-                                                          * still with nothing touched, QA fuzz) */
+                                                          * still with nothing touched, QA fuzz; 2.0.2, Marketing: on the
+                                                          * SMK GLOBE is the song before, BT the next, as B_GLO below) */
                          lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
                          !tip ? hn :                     /* (2.0, UX: the new gesture, fixed while no tip shows) */
                          turn == 3u ? "SEQ: THE DRUMS" : turn == 2u ? LNP_HINT_SND : turn ? hn :
@@ -760,6 +761,7 @@ UI_SMALL static void lnp_show_enter(void)
     if (on_drum_page())
         go_home();                                       /* (1.4.3, QA QF-06) not the drum page under STAGE: KNOB 1 FILTER */
     lnp_show = 1;
+    lnp_dirty_c = 0;                                     /* (2.0.1, QA OBS-1: no red mark in Show, not 300 ms of it) */
     lnp_ly_off = 0xFEu;                                  /* (no layer under the stage controls: seq.c) */
     ly_lock = LY_PLAY;
     lnp_stage = 1;

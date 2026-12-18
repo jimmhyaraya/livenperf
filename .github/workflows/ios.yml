@@ -6,6 +6,7 @@
 name: ios
 on:
   push:
+    branches: ['**']           # (2.0.1) not on tags: GitHub ignores paths on a tag push, so every tag ran it
     paths: ['web/app/native/**', '.github/workflows/ios.yml']
   workflow_dispatch:
     inputs:

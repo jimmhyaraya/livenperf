@@ -301,6 +301,13 @@ static void sc_handshake(void)
     AT(0) peer_q(); CHECK(P.ctl == 0 && P.hosted == 0, "SMK starts in SYNTH, not hosted"); peer_cmd("m 1"); WAIT(2000);
     AT(1)
         peer_q();
+        /* (2.0.1) under ThreadSanitizer in real time the first PADS frame or the SMK's redraw can come after 2 s (CI:
+         * "(1 1 0)"): this step again every 100 ms until everything is there, up to 5 s; the checks are unchanged */
+        if (qa_ms() < 5000 && !(P.ctl == 1 && P.hosted == 1 && H.have_st && H.have_lvl && H.have_rgb && H.txt[0][0]
+                                && !strcmp(P.scr[2], H.txt[0]) && strspn(P.padled, "0") != strlen(P.padled))) {
+            wait_to = qa_ms() + 100;
+            return;
+        }
         CHECK(P.ctl == 1, "SMK in CONTROL");
         CHECK(H.hello_back >= 1, "the host answered HELLO (%d)", H.hello_back);
         CHECK(P.hosted == 1, "SMK hosted by lnp-host");
