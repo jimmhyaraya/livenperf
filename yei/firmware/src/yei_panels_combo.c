@@ -104,7 +104,7 @@ static void ycombo_seq(int which, int held)
     track_t *t = TSEL;
     if (which == 0) {
         ypn_momentary(&yc_seq, t, P_E7, 2, held, "ROTARY FAST ");
-    } else if (held) {
+    } else if (held > 0) {
         yei_put(t, P_E7, t->p[P_E7] == 2 ? 1 : 2);
         ui_say("ROTARY ", t->p[P_E7] == 2 ? "FAST" : "SLOW");
     }

@@ -71,6 +71,54 @@ static void ybutton(uint32_t label, uint32_t ms)
     jr_buttons(&pressed);
 }
 
+/* a button through ui_input, as the SMK's loop runs it (Felucca's pages too): pressed, held ms, let go */
+static void yui_button(uint32_t label, uint32_t ms)
+{
+    uint32_t t;
+    fm1_in.buttons |= 1u << panel.btn[label];
+    host_pressed |= 1u << panel.btn[label];
+    ui_input();
+    for (t = 0; t < ms; t += 10u) {
+        fm1_ms += 10u;
+        host_ticks += 10000u;
+        ui_input();
+    }
+    fm1_in.buttons &= ~(1u << panel.btn[label]);
+    fm1_ms += 10u;
+    host_ticks += 10000u;
+    ui_input();
+}
+/* a button pressed (jr_buttons), or let go */
+static void ybtn_down(uint32_t label)
+{
+    uint32_t pressed = 1u << panel.btn[label];
+    fm1_in.buttons |= pressed;
+    jr_buttons(&pressed);
+}
+static void ybtn_up(uint32_t label)
+{
+    uint32_t pressed = 0;
+    fm1_in.buttons &= ~(1u << panel.btn[label]);
+    fm1_ms += 10u;
+    jr_buttons(&pressed);
+}
+static void yblocks(uint32_t n)
+{
+    static int32_t o[2u * CTL];
+    while (n--) {
+        memset(o, 0, sizeof o);
+        mix_block(o, CTL);
+        host_ticks += CTL * 1000000u / FS;
+    }
+}
+static uint32_t ygates(const track_t *t)
+{
+    uint32_t i, g = 0;
+    for (i = 0; i < NVOICE; i++)
+        g += t->v[i].gate != 0;
+    return g;
+}
+
 static void ysetup(void)
 {
     ui_power_on();
@@ -205,6 +253,244 @@ int main(int argc, char **argv)
         jr_pad(0);
     ycheck(jr_page == 0u, "KNOBS x2: VCF again");
 
+    /* ---- QA round 1 (f4c51e1): regression checks ---- */
+    /* YEI-A-01: SEQ, SEQ PLAY, SEQ REC never reach Felucca's sequencer, on any screen */
+    ysetup();
+    ui.home = 0;                                        /* a Felucca page (the ARP button opened its page) */
+    TSEL->p[P_AMODE] = 0;
+    yui_button(B_PLAY, 50);
+    yblocks(4);
+    ycheck(!song.playing && !transport_req && TSEL->p[P_AMODE] == AM_UP,
+           "A-01: SEQ PLAY on a Felucca page: no transport, the arp's mode (UP)");
+    yui_button(B_REC, 100);
+    yblocks(4);
+    ycheck(!song.rec && !song.playing && !ui.ly && !ui.layer, "A-01: SEQ REC tapped there: no recording, no layer");
+    yui_button(B_REC, 1500);
+    ycheck(!song.rec && !ui.ly && !ui.layer, "A-01: SEQ REC held there: no REC layer");
+    yui_button(B_SEQ, 100);
+    ycheck(cur_fam() != FAM_SEQ && !ui.ly && !ui.layer && TSEL->p[P_CHOR] != 0,
+           "A-01: SEQ tapped there: no SEQ page or layer, the chorus (J-106)");
+    yui_button(B_SEQ, 1500);
+    ycheck(!ui.ly && !ui.layer, "A-01: SEQ held there: no SEQ TOOLS layer");
+    ui.home = 1;
+    yui_button(B_PLAY, 50);
+    yblocks(4);
+    ycheck(!song.playing && !transport_req, "A-01: SEQ PLAY on the panel (through ui_input): no transport");
+    yui_button(B_REC, 50);
+    ycheck(!song.rec, "A-01: SEQ REC on the panel (through ui_input): no recording");
+    ui.menu = 1;
+    {
+        int32_t m = TSEL->p[P_AMODE];
+        yui_button(B_PLAY, 50);
+        yblocks(4);
+        ycheck(!song.playing && TSEL->p[P_AMODE] == m, "A-01: SEQ PLAY in the menu: nothing");
+    }
+    ui.menu = 0;
+    song.rec = 1;                                       /* (armed by another path: the editor, a session) */
+    ui_input();
+    ycheck(!song.rec, "A-01: recording armed by another path: off again");
+    {                                                   /* a transport from another path (a DAW's MIDI Start) with a */
+        track_t *t = TSEL;                              /* pattern in the track: no step plays */
+        uint32_t k, g = 0;
+        TSEL->p[P_AMODE] = 0;
+        t->p[P_SLEN] = 4;
+        for (k = 0; k < 4u; k++) {
+            memset(&t->step[k], 0, sizeof t->step[k]);
+            t->step[k].time = ST_NOTE;
+            t->step[k].n = 1;
+            t->step[k].note[0] = 60;
+            t->step[k].vel = 100;
+        }
+        transport_req = 1;
+        for (k = 0; k < 400u; k++) {
+            yblocks(1);
+            g |= ygates(t);
+        }
+        ycheck(song.playing && !g, "A-01: transport started by MIDI with steps in the pattern: no step sounds");
+        transport_req = 2;
+        yblocks(4);
+        for (k = 0; k < 4u; k++)
+            memset(&t->step[k], 0, sizeof t->step[k]);
+    }
+
+    /* YEI-P-03: RANGE's LED on J-MONO / J-FIVE / J-COMBO / J-80: brighter than off (10 %) in every position */
+    ysetup();
+    {
+        static const yei_panel_t *const PN[4] = {&YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
+        uint32_t k, r, ok = 1;
+        for (k = 0; k < 4u; k++)
+            for (r = 0; r < 4u; r++) {
+                int v;
+                TSEL->p[P_TRANS] = (int16_t)(r * 12 - 24);
+                v = PN[k]->pad_lit(1);
+                ok &= v == 1 || (v > 10 && v <= 100);
+            }
+        ycheck(ok, "P-03: RANGE pad lit 25 / 50 / 75 / 100 % on the four synths");
+    }
+
+    /* YEI-P-04: the faders pick the value up again after the same preset is loaded again */
+    ysetup();
+    {
+        int32_t a0 = TSEL->p[P_ATK], v;
+        for (v = 127; v >= 0; v -= 4)
+            jr_fader(0, (uint32_t)v);
+        jr_fader(0, 0);
+        ycheck(TSEL->p[P_ATK] == 0, "P-04: fader 1 caught ATTACK, down to 0");
+        yload(0);                                       /* (PATCH to the same number, BACK TO FACTORY ..) */
+        a0 = TSEL->p[P_ATK];
+        jr_fader(0, 1);
+        ycheck(TSEL->p[P_ATK] == a0 && a0 > 3, "P-04: A11 loaded again: the fader does not jump (picks it up again)");
+        jr_turn(0, 3);
+        ybutton(B_REC, 2100);                           /* BACK TO FACTORY */
+        a0 = TSEL->p[P_ATK];
+        jr_fader(0, 2);
+        ycheck(TSEL->p[P_ATK] == a0, "P-04: BACK TO FACTORY: the fader does not jump");
+    }
+
+    /* YEI-P-05 / A-04: the momentary SEQ functions: never into another preset, never stuck */
+    ysetup();
+    yload(YEI_GM * YEI_GSIZE);                          /* J-MONO M11 */
+    {
+        track_t *t = TSEL;
+        int32_t p0, p1;
+        yload(YEI_GM * YEI_GSIZE + 1u);
+        p1 = t->p[P_LD_PIT];
+        yload(YEI_GM * YEI_GSIZE);
+        t->p[P_LD_PIT] = 20;                            /* (M11 edited) */
+        p0 = 20;
+        ybtn_down(B_PLAY);                              /* vibrato held */
+        ycheck(t->p[P_LD_PIT] == 3 && !jr_dirty, "P-05: J-MONO SEQ PLAY held: vibrato, no asterisk");
+        jr_patch_step(1);                               /* > : M12 */
+        ybtn_up(B_PLAY);
+        ycheck(jr_cur(t) == YEI_GM * YEI_GSIZE + 1u && t->p[P_LD_PIT] == p1 && !jr_dirty,
+               "P-05: > while held: M12 keeps its own LFO > PITCH, not M11's, no asterisk");
+        ybtn_down(B_PLAY);
+        ycheck(t->p[P_LD_PIT] == 3, "P-05: the next SEQ PLAY held works at once (not stuck)");
+        ybtn_up(B_PLAY);
+        ycheck(t->p[P_LD_PIT] == p1, "P-05: .. and goes back on the release");
+        (void)p0;
+        ybtn_down(B_SEQ);                               /* GLIDE the other way */
+        yload(0);                                       /* another synth while held */
+        ybtn_up(B_SEQ);
+        yload(YEI_GM * YEI_GSIZE + 1u);
+        {
+            int32_t g = t->p[P_GLIDE];
+            ybtn_down(B_SEQ);
+            ycheck(t->p[P_GLIDE] != g, "P-05: J-MONO SEQ after a synth change while held: works at once");
+            ybtn_up(B_SEQ);
+            ycheck(t->p[P_GLIDE] == g, "P-05: .. back on the release");
+            ybtn_down(B_PLAY);                          /* another screen while held (ARP, FX, the menu) */
+            ui.home = 0;
+            {
+                uint32_t pr = 0;
+                jr_seq_guard(&pr);
+            }
+            ycheck(t->p[P_LD_PIT] == p1, "P-05: another screen while SEQ PLAY held: the vibrato off");
+            ui.home = 1;
+            ybtn_up(B_PLAY);
+            ycheck(t->p[P_LD_PIT] == p1, "P-05: .. and its release later: nothing");
+        }
+        yload(YEI_GE * YEI_GSIZE);                      /* J-80: TOUCH held, J-106 loaded, let go */
+        ybtn_down(B_SEQ);
+        ycheck(t->at == 127, "P-05: J-80 SEQ held: TOUCH (pressure 127)");
+        yload(0);
+        ybtn_up(B_SEQ);
+        ycheck(t->at == 0, "P-05: .. J-106 loaded while held: no pressure left");
+        yload(YEI_GE * YEI_GSIZE);
+        ybtn_down(B_SEQ);
+        jr_patch_step(-1);
+        ycheck(t->at == 0, "P-05: J-80 TOUCH held, < : the pressure off at once");
+        ybtn_up(B_SEQ);
+    }
+    /* YEI-A-05: BT with a SEQ function held saves the preset's value, not the momentary one */
+    ysetup();
+    yload(YEI_GM * YEI_GSIZE);
+    {
+        track_t *t = TSEL;
+        int32_t g = t->p[P_GLIDE];
+        ybtn_down(B_SEQ);
+        ycheck(t->p[P_GLIDE] != g, "A-05: J-MONO M11 SEQ held: GLIDE the other way");
+        ybutton(B_SAVE, 50);
+        ybtn_up(B_SEQ);
+        yload(YEI_GM * YEI_GSIZE + 1u);
+        yload(YEI_GM * YEI_GSIZE);
+        ycheck(yei_store_edited(YEI_GM * YEI_GSIZE) && t->p[P_GLIDE] == g,
+               "A-05: BT tapped while held: M11 saved with its own GLIDE");
+        yei_store_reset(YEI_GM * YEI_GSIZE);
+    }
+
+    /* YEI-P-06: J-MONO is mono */
+    ysetup();
+    {
+        uint32_t k, ok = 1;
+        for (k = 0; k < yg_count(YEI_GM); k++) {
+            yload(YEI_GM * YEI_GSIZE + k);
+            ok &= TSEL->p[P_VOICE] == V_MONO || TSEL->p[P_VOICE] == V_LEGATO;
+        }
+        ycheck(ok, "P-06: every J-MONO preset loads MONO or LEGATO, none POLY");
+        yload(YEI_GM * YEI_GSIZE);
+        TSEL->p[P_VOICE] = V_LEGATO;
+        jr_pad(11);
+        ycheck(TSEL->p[P_VOICE] == V_MONO && !YEI_PMONO.pad_lit(11), "P-06: LEGATO off: MONO (each note), not POLY");
+        jr_pad(11);
+        ycheck(TSEL->p[P_VOICE] == V_LEGATO && YEI_PMONO.pad_lit(11), "P-06: LEGATO on again");
+    }
+
+    /* YEI-P-08: WRITE asks before it replaces an occupied U slot */
+    ysetup();
+    {
+        char n[17];
+        jr_write = 1;
+        jr_bank = 2;
+        jr_pad(8 + 2);                                  /* U33: empty, written at once */
+        ycheck(jr_cur(TSEL) == YEI_GU * YEI_GSIZE + 18u && jr_user_info(18, n) && str_eq(n, JUNO_PRESETS[0].name),
+               "P-08: WRITE to an empty U slot: written at once");
+        yload(1);                                       /* A12 */
+        jr_write = 1;
+        jr_bank = 2;
+        jr_pad(8 + 2);                                  /* U33 holds A11's: asks */
+        ycheck(jr_write && jr_cur(TSEL) == 1u && jr_user_info(18, n) && str_eq(n, JUNO_PRESETS[0].name),
+               "P-08: WRITE to an occupied U slot: the first tap asks (U33 USED), nothing written");
+        jr_pad(8 + 3);                                  /* another slot: the question is gone */
+        jr_write = 1;
+        jr_pad(8 + 2);
+        ycheck(jr_write && jr_user_info(18, n) && str_eq(n, JUNO_PRESETS[0].name), "P-08: another pad between: asks again");
+        jr_pad(8 + 2);
+        ycheck(!jr_write && jr_cur(TSEL) == YEI_GU * YEI_GSIZE + 18u && jr_user_info(18, n) && !str_eq(n, JUNO_PRESETS[0].name),
+               "P-08: the same slot tapped again: replaced");
+    }
+
+    /* YEI-P-09: ENV at its full positive travel reads 10.0; YEI-P-11: DLY TYPE's names whole */
+    ysetup();
+    {
+        char nm[16], v[24];
+        uint32_t k;
+        jr_page = 0;
+        TSEL->p[P_ED_FLT] = 63;
+        jr_kshow(2, nm, v);
+        ycheck(str_eq(v, "10.0"), "P-09: J-106 ENV + at its maximum: 10.0");
+        TSEL->p[P_ED_FLT] = -64;
+        jr_kshow(2, nm, v);
+        ycheck(str_eq(v, "10.0"), "P-09: ENV - at its maximum: 10.0");
+        jr_page = 2;
+        for (k = 0; k < 8u && !(jr_knob(k) && jr_knob(k)->param == YEI_K_DLYTYPE); k++)
+            ;
+        song.g[G_JDTYPE] = 1;
+        jr_kshow(k, nm, v);
+        ycheck(str_eq(v, "PING-PONG"), "P-11: DLY TYPE: PING-PONG, whole");
+        song.g[G_JDTYPE] = 0;
+        jr_page = 0;
+    }
+
+    /* YEI-G-03: BACK TO FACTORY says when it could not (here: the transport the store refuses to erase under) */
+    ysetup();
+    jr_turn(0, 3);
+    jr_glide_flush(TSEL);
+    ybutton(B_SAVE, 50);
+    ycheck(yei_store_edited(0), "G-03: A11 saved (EDITED)");
+    ybutton(B_REC, 2100);
+    ycheck(!yei_store_edited(0) && str_eq(ui.msg, "BACK TO FACTORY"), "G-03: BACK TO FACTORY when it did");
+
     /* ---- the screens ---- */
     ysetup();
     yload(0u * 64u + 8u * 1u + 2u);                     /* A23 */
@@ -230,6 +516,20 @@ int main(int argc, char **argv)
     jr_save_here();
     ydraw();
     yshot("j106_edited");                               /* SAVED: the EDITED tag */
+    TSEL->p[P_AMODE] = AM_CHORD;                        /* (YEI-A-09: the arp's mode and HOLD on the status bar) */
+    TSEL->p[P_AHOLD] = 1;
+    jr_page = 2;
+    ydraw();
+    yshot("j106_arp_hold");
+    TSEL->p[P_AMODE] = AM_REPEAT;                       /* (the longest, with J-106's chorus: nothing over the logo) */
+    TSEL->p[P_CHOR] = 3;
+    jr_page = 0;
+    ydraw();
+    yshot("j106_arp_chorus");
+    TSEL->p[P_CHOR] = 0;
+    TSEL->p[P_AMODE] = 0;
+    TSEL->p[P_AHOLD] = 0;
+    jr_page = 0;
     jr_fader(1, 20);
     ydraw();
     yshot("j106_env");                                  /* a fader: the envelope view, for a moment */

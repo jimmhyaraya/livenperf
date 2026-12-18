@@ -1582,6 +1582,7 @@ static void ui_input(void)
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
     uint32_t home, rec, save;
     int jrown;                                          /* the Jr-106 owns the knobs this pass (jr_poll) */
+    int jrbt = 0;                                       /* (Yei: BT was the panel's this pass, jr_seq_guard) */
     uint32_t oct;
     uint32_t lay, combo = 0, lytap, lkeys, glo, kq = 0;
     int32_t s, sel = 0, ks[4] = {0, 0, 0, 0};
@@ -1636,12 +1637,18 @@ static void ui_input(void)
 #if JR106 && BOARD_SMK37
     jrown = jr_poll(&smk_kb, &home, &pressed, &smk_lr);   /* Jr-106: pads, knobs, KNOB BANK, PATCH, < > (jr106.c) */
 #endif
+#if JR106
+    jrbt = jr_seq_guard(&pressed);                      /* Yei: no sequencer. SEQ, SEQ PLAY, SEQ REC never reach */
+#endif                                                  /* Felucca's (transport, recording, the SEQ / REC layers) on
+                                                         * any screen: the panel's (jr106.c), or nothing */
     rec = btn_hold(&ui.rec_t0, B_REC, now, 0);          /* (a tap; held, the REC layer: ui_layer.c) */
     save = btn_hold(&ui.save_t0, B_SAVE, now, !ui.menu && !ui.confirm);   /* held: UNDO (ui.c undo_swap) */
-#if JR106 && BOARD_SMK37
-    if (jrown)                                          /* Yei: BT, SEQ REC (and SEQ, SEQ PLAY) are the panel's */
-        rec = save = BT_NONE;                           /* (jr106.c jr_buttons: SAVE, WRITE, BACK TO FACTORY) */
+#if JR106
+    rec = BT_NONE;                                      /* Yei: SEQ REC is never Felucca's REC */
+    if (jrown || jrbt)                                  /* Yei: BT is the panel's on its screen */
+        save = BT_NONE;                                 /* (jr106.c jr_buttons: SAVE, WRITE, BACK TO FACTORY) */
 #endif
+    (void)jrbt;
     layer_lock_input(pressed);                          /* (#83: a button closes a locked layer) */
     layer_arm(pressed, now);
     if (((pressed >> panel.btn[B_REC]) & 1u) && ui.ly == LAYER_REC)
@@ -1650,6 +1657,9 @@ static void ui_input(void)
     oct = oct_taps(pressed, ui.menu || ui.confirm || act_cols() || name_on() || layer_set_open() || ui.ml.on);
     oct = layer_oct(pressed, oct);                      /* (a SET layer's OCT-: put back) */
     layer_masks();                                      /* seq.c: keys pressed with a layer's button are its own */
+#if JR106
+    kb_mask &= ~(ly_bit(LAYER_SEQ) | ly_bit(LAYER_REC));   /* Yei: SEQ, SEQ REC open no layer: a key with them, a note */
+#endif
     lay = layer_held();
     glo = lay && ui.ly == LAYER_GLO;                    /* GLO held: SELECT is the tempo, BPM LOCK or not (#58) */
     if (!layer_allowed()) {

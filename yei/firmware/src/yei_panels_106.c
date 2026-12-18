@@ -112,8 +112,8 @@ static void j6_seq(int which, int down)
 {
     track_t *t = TSEL;
     int held;
-    if (down) {
-        j6_t0[which & 1] = fm1_ms | 1u;
+    if (down) {                                         /* (-1, cancelled: nothing done) */
+        j6_t0[which & 1] = down > 0 ? fm1_ms | 1u : 0u;
         return;
     }
     if (!j6_t0[which & 1])

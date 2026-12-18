@@ -97,7 +97,7 @@ static void yfive_seq(int which, int held)
     track_t *t = TSEL;
     if (which == 0) {
         ypn_momentary(&yf_seq, t, P_LD_PIT, 3, held, "VIBRATO ");
-    } else if (held) {                          /* UNISON: on the press */
+    } else if (held > 0) {                          /* UNISON: on the press */
         int32_t mono = t->p[P_VOICE] == V_LEGATO || t->p[P_VOICE] == V_MONO;
         yei_put(t, P_VOICE, t->p[P_VOICE] == V_UNISON ? (mono ? V_LEGATO : V_POLY) : V_UNISON);
         ui_say("UNISON ", t->p[P_VOICE] == V_UNISON ? "ON" : "OFF");

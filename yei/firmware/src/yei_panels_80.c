@@ -98,13 +98,13 @@ static ypn_hold_t y80_vib;
 static void y80_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0) {                           /* TOUCH: pressure full while held */
-        if (held && !y80_vib.on)
+    if (which == 0) {                           /* TOUCH: pressure full while held (let go, cancelled: none, on the */
+        if (held > 0)                           /* track it was pressed on) */
             t->at = 127;
-        else if (!held && y80_vib.on)
-            t->at = 0;
+        else if (y80_vib.on)
+            (y80_vib.t ? y80_vib.t : t)->at = 0;
         ypn_momentary(&y80_vib, t, P_LD_PIT, 2, held, "TOUCH ");
-    } else if (held) {                          /* the balance mirrored */
+    } else if (held > 0) {                          /* the balance mirrored */
         yei_put(t, P_E3, 127 - t->p[P_E3]);
         ui_say("LAYER ", y80_bal(t) == 0u ? "I" : y80_bal(t) == 1u ? "II" : "I+II");
     }

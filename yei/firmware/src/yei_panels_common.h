@@ -37,6 +37,7 @@
  * jr_put: the value, motion_capture, the patch marked changed, the screen redrawn), and MANUAL (jr106.c jr_pad 15: the
  * ADSR where the faders stand, the faders caught) */
 static void yei_put(track_t *t, uint32_t id, int32_t v);
+static void yei_put_moment(track_t *t, uint32_t id, int32_t v);
 static void yei_manual(void);
 
 /* RANGE: 32' 16' 8' 4' (P_TRANS -24 -12 0 +12, the 106's three and the bass presets' 32'); the position 0..3 */
@@ -78,11 +79,13 @@ static int ypn_common_pad(track_t *t, int p, int trig, int hold, int arp, int ma
     }
     return 1;
 }
-/* their LEDs: -1 = not one of them; RANGE: 1 + its position (1 dim .. 4 full, as J-106's RANGE in thirds) */
+/* their LEDs: -1 = not one of them; RANGE: its position as a brightness (jr106.c jr_pad_leds: 1 full, 2..100 that
+ * percentage): 32' 25 %, 16' 50 %, 8' 75 %, 4' full (as J-106's RANGE in thirds) */
 static int ypn_common_lit(const track_t *t, int p, int trig, int hold, int arp, int manual)
 {
+    static const uint8_t PCT[4] = {25, 50, 75, 1};
     if (p == 1)
-        return (int)ypn_range(t) + 1;
+        return PCT[ypn_range(t) & 3u];
     if (p == trig)
         return t->p[P_LTRIG] != 0;
     if (p == hold)
@@ -94,20 +97,31 @@ static int ypn_common_lit(const track_t *t, int p, int trig, int hold, int arp, 
     return -1;
 }
 
-/* a momentary function on a SEQ button: v while held, the value before back on the release */
-typedef struct { int16_t was; uint8_t on, id; } ypn_hold_t;
+/* a momentary function on a SEQ button (held: 1 pressed, 0 let go, -1 cancelled, jr106.c jr_buttons): v while held,
+ * not an edit of the patch (yei_put_moment: no asterisk); the value before back on the release, only on the patch it
+ * was pressed on (the same number, not loaded since: jr_load_gen) and only if nothing else changed it meanwhile (a
+ * knob): a momentary never writes into another preset and never stays on */
+typedef struct { int16_t was, v; uint8_t on, id; uint16_t of; uint32_t gen; track_t *t; } ypn_hold_t;
 static void ypn_momentary(ypn_hold_t *h, track_t *t, uint32_t id, int32_t v, int held, const char *say)
 {
-    if (held && !h->on) {
+    if (held > 0) {
         h->on = 1;
         h->id = (uint8_t)id;
+        h->t = t;
+        h->of = (uint16_t)jr_cur(t);
+        h->gen = jr_load_gen;
         h->was = t->p[id];
-        yei_put(t, id, v);
+        h->v = (int16_t)v;
+        yei_put_moment(t, id, v);
+        h->v = t->p[id];
         ui_say(say, "ON");
-    } else if (!held && h->on) {
+    } else if (h->on) {
+        track_t *o = h->t ? h->t : t;
         h->on = 0;
-        yei_put(t, h->id, h->was);
-        ui_say(say, "OFF");
+        if (jr_cur(o) == h->of && jr_load_gen == h->gen && o->p[h->id] == h->v)
+            yei_put_moment(o, h->id, h->was);
+        if (held == 0)
+            ui_say(say, "OFF");
     }
 }
 #endif /* YEI_PANELS_COMMON_H */
