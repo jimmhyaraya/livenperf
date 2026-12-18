@@ -2,9 +2,9 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5 } from "./format.js?v=040d79a0";
-import { userLayout } from "./soundfile.js?v=040d79a0";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=040d79a0";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5 } from "./format.js?v=22e78a55";
+import { userLayout } from "./soundfile.js?v=22e78a55";
+import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js?v=22e78a55";
 
 const PATS = 51;                        // (0.9) the pattern bank: read and sent with the songs (before them) when the unit has it
 // the objects of a layout's unit (1.4: songs in 41..47; before, 41..49)

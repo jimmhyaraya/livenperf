@@ -1,47 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=040d79a0";
-import { Store } from "./store.js?v=040d79a0";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=040d79a0";
+import { STR } from "./i18n.js?v=22e78a55";
+import { Store } from "./store.js?v=22e78a55";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=22e78a55";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=040d79a0";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=040d79a0";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=040d79a0";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=040d79a0";
-import * as PT from "./transport.js?v=040d79a0";
-import { playPanel } from "./play.js?v=040d79a0";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=22e78a55";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=22e78a55";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=22e78a55";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=22e78a55";
+import * as PT from "./transport.js?v=22e78a55";
+import { playPanel } from "./play.js?v=22e78a55";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=040d79a0";
-import * as BK from "./backup.js?v=040d79a0";
-import { USER_KINDS } from "./soundfile.js?v=040d79a0";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=040d79a0";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=040d79a0";
-import * as EX from "./examples.js?v=040d79a0";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=040d79a0";
-import { FM6 } from "./fm6.js?v=040d79a0";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=040d79a0";
+import * as PG from "./patgrid.js?v=22e78a55";
+import * as BK from "./backup.js?v=22e78a55";
+import { USER_KINDS } from "./soundfile.js?v=22e78a55";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=22e78a55";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=22e78a55";
+import * as EX from "./examples.js?v=22e78a55";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=22e78a55";
+import { FM6 } from "./fm6.js?v=22e78a55";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=22e78a55";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=040d79a0";
-import * as VZ from "./viz.js?v=040d79a0";
-import { libWrap } from "./libpanel.js?v=040d79a0";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=040d79a0";
-import { KINDS, kindOfPreset } from "./kinds.js?v=040d79a0";
-import { Community, NOTES_MAX } from "./community.js?v=040d79a0";
-import { COMMUNITY } from "./community-config.js?v=040d79a0";
-import * as GL from "./glo.js?v=040d79a0";
-import { helpIcon, helpClose } from "./help.js?v=040d79a0";
-import { DEV_STR } from "./i18n-device.js?v=040d79a0";
+import { SoundEditor, groupsFor } from "./sound.js?v=22e78a55";
+import * as VZ from "./viz.js?v=22e78a55";
+import { libWrap } from "./libpanel.js?v=22e78a55";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=22e78a55";
+import { KINDS, kindOfPreset } from "./kinds.js?v=22e78a55";
+import { Community, NOTES_MAX } from "./community.js?v=22e78a55";
+import { COMMUNITY } from "./community-config.js?v=22e78a55";
+import * as GL from "./glo.js?v=22e78a55";
+import { helpIcon, helpClose } from "./help.js?v=22e78a55";
+import { DEV_STR } from "./i18n-device.js?v=22e78a55";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=040d79a0";
+import { PED_STR } from "./i18n-pedals.js?v=22e78a55";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=040d79a0";
+import { SETLIB_STR } from "./i18n-setlib.js?v=22e78a55";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=040d79a0";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=040d79a0";
+import { SND_STR } from "./i18n-sounds.js?v=22e78a55";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=22e78a55";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.31.6";
+export const EDITOR_VERSION = "0.31.7";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -231,6 +231,8 @@ async function connect(how) {
     dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: new URLSearchParams(location.search).get("fw") === "2.0", engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
+    // (the Yei Edition has its own editor: identity _568XYZ, or "Yei" in the port name)
+    if (dev.id && ((dev.id.version >= 568000 && dev.id.version <= 568999) || /yei/i.test(dev.id.text || ""))) { const d0 = dev; dev = null; try { d0.close(); } catch {} busy = false; say(T("yeiUnit"), "err"); header(); return; }
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
     await read(true, st.dirty && !confirm(T("confirmRead")));   // (keep: changes not sent stay, compared with this device)
@@ -468,7 +470,7 @@ async function soundClose1() {
 // the rest is its preset's or USER sound's as they are now (lnp_parts.c lnp_song_prm). Units before 1.1 keep it all
 const AM_PAT = 15;
 const noParts = () => mixOnly();                       // (the same firmware: 1.1 has no parts and keeps only the mix)
-const mixOnly = () => !!(dev && ((dev.id && dev.id.version >= 567000 && dev.id.version <= 599999) || (st.info && ((st.info.engines || []).includes("-") || st.info.songVer >= 3))));   // (1.4: songs of 784 B, songVer 3)   // (the emulator: no identity; 1.1's retired engines say it)
+const mixOnly = () => !!(dev && ((dev.id && dev.id.version >= 567000 && dev.id.version <= 567999) || (st.info && ((st.info.engines || []).includes("-") || st.info.songVer >= 3))));   // (1.4: songs of 784 B, songVer 3)   // (the emulator: no identity; 1.1's retired engines say it)
 const songKeeps = (i, p) => i === 0 || i === 39 || i === 40 || (i >= 17 && i <= 24 && p[17] === AM_PAT);
 const lostEdits = (x) => x.d.kind === 1 && ((!!x.edited && [...x.edited].some((i) => !songKeeps(i, x.d.p)))
   || (!x.d.user && x.snap && x.d.name !== x.snap.name));   // (Jim 2026-12-13: a factory sound renamed is no longer the factory's: saved as USER)
@@ -1311,7 +1313,7 @@ const patL = () => (new URLSearchParams(location.search).get("pl") === "16x104" 
 const decodePats = (b) => decodePats0(b, patL()), putPat = (b, i, ev) => putPat0(b, i, ev, patL());
 const patNext = (i) => patNext0(st.pbank, i, patL()), setPatNext = (i, j) => { st.pbank = setPatNext0(st.pbank, i, j, patL()); };
 // (1.2.3, Core 8c19442) a song keeps no notes of its own: only pref. Before, the first 16 too (lnp_pat_to needs them)
-const patInSong = () => !(dev && dev.id && dev.id.version >= 567123 && dev.id.version <= 599999);
+const patInSong = () => !(dev && dev.id && dev.id.version >= 567123 && dev.id.version <= 567999);
 const patBankOk = () => !!(dev && st.pbankOn && !st.bad.has(51));
 const pLabel = (i) => "P" + String(i + 1).padStart(2, "0");
 const prefOf = (s, k) => (s.raw && k < LNP.SND ? s.raw[24 + k] : 0);
