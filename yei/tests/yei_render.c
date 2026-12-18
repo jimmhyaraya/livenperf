@@ -245,19 +245,19 @@ int main(int argc, char **argv)
     ydraw();
     yshot("j106_write");
     jr_write = 0;
-    yload(YEI_GO * YEI_GSIZE + 1u);                     /* J-COMBO (the stand-in panel) with WHEEL's preset */
+    jr_page = 0;
+    yload(YEI_GO * YEI_GSIZE + 1u);                     /* J-COMBO: O12 */
     ydraw();
     yshot("jcombo");
-    yload(0);
-    jr_force = &YEI_PMONO;
+    yload(YEI_GM * YEI_GSIZE);                          /* J-MONO: M11 */
+    jr_page = 0;
     ydraw();
     yshot("jmono");
-    jr_force = &YEI_PFIVE;
+    yload(YEI_GP * YEI_GSIZE + 1u);                     /* J-FIVE: P12, its second page */
     jr_page = 1;
     jr_hot = 3;
     ydraw();
     yshot("jfive");
-    jr_force = 0;
     jr_page = 0;
     yload(YEI_GE * YEI_GSIZE);                          /* J-80: E11 (DUAL BRASS), its LAYERS page */
     ycheck(eng_idx(TSEL->eng_req) == ENGI_DUAL && jr_pn() == &YEI_P80 && jr_cur(TSEL) == YEI_GE * YEI_GSIZE,
