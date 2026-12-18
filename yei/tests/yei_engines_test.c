@@ -49,6 +49,7 @@ static void load(track_t *t, uint32_t e, uint32_t pi)
 
 /* every check in a child of a process that never rendered (regress.c does the same): all state as at boot */
 typedef struct { int fails; double db; uint32_t dc; } cres_t;
+static int child_quiet;                         /* 1: the child's own lines unprinted (JUNO's reference renders) */
 static cres_t child(void (*fn)(uint32_t, uint32_t, cres_t *), uint32_t e, uint32_t pi)
 {
     int fd[2];
@@ -59,6 +60,8 @@ static cres_t child(void (*fn)(uint32_t, uint32_t, cres_t *), uint32_t e, uint32
     fflush(stdout);
     if (!(pid = fork())) {
         cres_t c = {0, 0, 0};
+        if (child_quiet && !freopen("/dev/null", "w", stdout))
+            _exit(1);
         fails = 0;
         fn(e, pi, &c);
         c.fails = fails;
@@ -234,7 +237,7 @@ int main(void)
 {
     uint32_t y, pi, nv;
     int levels = getenv("LEVELS") != 0, cpu = !getenv("CPU") || atoi(getenv("CPU")) != 0;
-    double juno_db[256], jmed, juno_v = 0, worst[3] = {0};
+    double juno_db[256], jmed, juno_v = 0, juno_sum = 0, worst[3] = {0};
     const char *juno_worst = "";
     uint32_t nj = 0, i, j, np[3] = {0};
     for (y = 0; y < 3u; y++) {
@@ -256,7 +259,10 @@ int main(void)
            np[0], np[1], np[2], fails ? "FAIL" : "ok");
     /* the loudness reference: JUNO's 256 patches, their median */
     for (pi = 0; pi < 256u; pi += levels ? 1u : 8u) {
-        cres_t r = child(check_mix, ENGI_JUNO, pi);   /* (its own FAILs, if any: not counted here) */
+        cres_t r;
+        child_quiet = 1;                        /* (JUNO's own findings, if any: not this test's) */
+        r = child(check_mix, ENGI_JUNO, pi);
+        child_quiet = 0;
         juno_db[nj++] = r.db;
     }
     for (i = 0; i < nj; i++)
@@ -294,13 +300,14 @@ int main(void)
     }
     for (pi = 0; pi < 64u; pi++) {              /* JUNO: the heaviest voice of its first 64 patches */
         double v = cpu_voice(ENGI_JUNO, pi, &nv);
+        juno_sum += v;
         if (v > juno_v) {
             juno_v = v;
             juno_worst = ENG_JUNO.presets[pi].name;
         }
     }
-    printf("yei: CPU, ns per sample per voice (host, idle %.1f ns subtracted); JUNO heaviest %.1f (%s)\n", idle_ns,
-           juno_v, juno_worst);
+    printf("yei: CPU, ns per sample per voice (host, idle %.1f ns subtracted); JUNO mean %.1f, heaviest %.1f (%s)\n",
+           idle_ns, juno_sum / 64.0, juno_v, juno_worst);
     for (y = 0; y < 3u; y++) {
         const engine_t *en = ENGINES[YE[y].e];
         double sum = 0;

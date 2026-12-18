@@ -1,0 +1,184 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* Yei Edition: the panel tables of J-MONO, J-FIVE and J-COMBO (firmware/src/yei_panels_*.c) on the host, with the
+ * engines and parameters of the firmware (hostsim.c) and the framework's helpers stubbed (yei_put: jr106.c jr_put's
+ * write; yei_manual; ui_say):
+ *   1. every knob of the OSC / FILTER .. pages is a real parameter (a track parameter or the engine's E0..E7, or one of
+ *      the global codes of yei_panels_common.h), shown in a way its format allows, none twice; the FX page is J-106's;
+ *      labels of 3 characters at most, names of 12; logos, models and pad names free of trademarks;
+ *   2. every pad (1, 3..15) does something: pressed on every preset of the synth's group, a parameter changes (or
+ *      MANUAL is asked for), and what it writes is in range; its LED follows (pressing a lit radio pad keeps it lit);
+ *      2000 random presses over random presets leave every parameter in range;
+ *   3. SEQ / SEQ PLAY: held and released, the momentary ones put back what was there. */
+#define main hostsim_main
+#include "hostsim.c"
+#undef main
+
+static uint32_t puts_n, manual_n;
+static void yei_put(track_t *t, uint32_t id, int32_t v)
+{
+    t->p[id] = (int16_t)v;
+    puts_n++;
+}
+static void yei_manual(void) { manual_n++; }
+static char said[64];
+static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "%s%s", a, b); }
+#include "../firmware/src/yei_panel.h"
+#include "../firmware/src/yei_panels_mono.c"
+#include "../firmware/src/yei_panels_five.c"
+#include "../firmware/src/yei_panels_combo.c"
+
+static int fails;
+#define FAIL(...) (printf("FAIL: " __VA_ARGS__), printf("\n"), fails++)
+static const yei_panel_t *const PN[3] = {&YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO};
+static const uint32_t P0[3] = {0, 0, WHEEL_COMBO_P0};
+
+static int kept(uint32_t i)
+{
+    return i == P_LEVEL || i == P_PAN || i == P_MUTE || (i >= P_AMODE && i <= P_SGATE) ||
+           (i >= P_SLCR && i <= P_SLDEPTH) || i == P_CHRD || i == P_VOIC || i == P_SQNT;
+}
+static void load(track_t *t, uint32_t e, uint32_t pi)
+{
+    uint32_t i;
+    for (i = 0; i < P_E0; i++)
+        if (!kept(i) || i == P_LEVEL)
+            t->p[i] = TP[i].def;
+    host_preset(t, e, pi);
+    yei_preset_x(t->p, e, pi);
+}
+static const param_desc_t *desc_of(uint32_t e, uint32_t id)
+{
+    return id >= P_E0 && id < P_COUNT ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
+}
+static int in_range(const track_t *t, uint32_t e, const char *what)
+{
+    uint32_t i;
+    for (i = 0; i < P_COUNT; i++) {
+        const param_desc_t *d = desc_of(e, i);
+        if (t->p[i] < d->min || t->p[i] > d->max) {
+            FAIL("%s: parameter %u = %d out of %d..%d", what, i, t->p[i], d->min, d->max);
+            return 0;
+        }
+    }
+    return 1;
+}
+static int tm(const char *s)
+{
+    static const char *const TM[] = {"JUNO", "MOOG", "MINI", "PROPHET", "FARFISA", "VOX", "HAMMOND", "ROLAND", "LESLIE",
+                                     "SEQUENTIAL"};
+    uint32_t k;
+    for (k = 0; k < NELEM(TM); k++)
+        if (strstr(s, TM[k]))
+            return 1;
+    return 0;
+}
+
+int main(void)
+{
+    uint32_t y, g, k, pi, n, seen[256];
+    track_t *t = &trk[0];
+    static const yei_page_t FXP = YEI_FX_PAGE;
+    for (y = 0; y < 3u; y++) {
+        const yei_panel_t *P = PN[y];
+        const engine_t *en = ENGINES[P->engi];
+        memset(seen, 0, sizeof seen);
+        if (tm(P->logo) || tm(P->model))
+            FAIL("%s: a trademark in the logo / model", P->logo);
+        for (g = 0; g < 3u; g++)
+            for (k = 0; k < 8u; k++) {
+                const yei_knob_t *K = &P->pg[g].k[k];
+                uint32_t id = K->param;
+                if (strlen(K->lab) > 3u || strlen(K->name) > 12u || tm(K->name))
+                    FAIL("%s %s K%u: label '%s' / name '%s'", P->logo, P->pg[g].name, k + 1u, K->lab, K->name);
+                if (g == 2u) {
+                    if (id != FXP.k[k].param || K->show != FXP.k[k].show)
+                        FAIL("%s FX K%u: not J-106's", P->logo, k + 1u);
+                    continue;
+                }
+                if (id >= YEI_K_VOLUME && id <= YEI_K_TUNE) {
+                    if (id != YEI_K_TUNE)
+                        FAIL("%s %s K%u: an FX-page control off the FX page", P->logo, P->pg[g].name, k + 1u);
+                } else if (id >= P_COUNT) {
+                    FAIL("%s %s K%u: parameter %u is none", P->logo, P->pg[g].name, k + 1u, id);
+                    continue;
+                } else {
+                    const param_desc_t *d = desc_of(P->engi, id);
+                    if (d->max <= d->min)
+                        FAIL("%s %s K%u (%s): parameter %u does nothing here", P->logo, P->pg[g].name, k + 1u, K->name, id);
+                    if (K->show == 1u && d->fmt != F_ENUM && d->fmt != F_INT)
+                        FAIL("%s %s K%u (%s): shown as names, format %u", P->logo, P->pg[g].name, k + 1u, K->name, d->fmt);
+                    if (K->show == 2u && d->min >= 0)
+                        FAIL("%s %s K%u (%s): signed, but %d..%d", P->logo, P->pg[g].name, k + 1u, K->name, d->min, d->max);
+                }
+                if (seen[id]++)
+                    FAIL("%s %s K%u (%s): parameter %u on two knobs", P->logo, P->pg[g].name, k + 1u, K->name, id);
+            }
+        for (k = 0; k < 16u; k++)
+            if (tm(P->pad[k].name) || strlen(P->pad[k].name) > 9u || P->pad[k].col > 0xFFFFFFu || !P->pad[k].col)
+                FAIL("%s pad %u: name '%s' / colour", P->logo, k + 1u, P->pad[k].name);
+        /* 2: each pad on each preset */
+        for (pi = P0[y]; pi < en->npresets; pi++)
+            for (k = 1; k < 16u; k++) {
+                int16_t before[P_COUNT];
+                uint32_t m0 = manual_n, i, changed = 0;
+                int lit0, lit1;
+                if (k == 2u)
+                    continue;
+                host_tracks_init();
+                load(t, P->engi, pi);
+                memcpy(before, t->p, sizeof before);
+                lit0 = P->pad_lit((int)k);
+                P->pad_press((int)k);
+                lit1 = P->pad_lit((int)k);
+                for (i = 0; i < P_COUNT; i++)
+                    changed += t->p[i] != before[i];
+                if (!changed && manual_n == m0) {
+                    /* a radio pad already lit (a wave, a registration) may change nothing: it stays lit */
+                    if (!(lit0 && lit1))
+                        FAIL("%s/%u %s: pad %u (%s) did nothing", P->logo, pi, en->presets[pi].name, k + 1u, P->pad[k].name);
+                }
+                if (changed && k != 1u && lit0 == lit1 && !(lit0 && lit1))
+                    FAIL("%s/%u %s: pad %u (%s): its LED did not follow", P->logo, pi, en->presets[pi].name, k + 1u,
+                         P->pad[k].name);
+                if (!in_range(t, P->engi, P->pad[k].name))
+                    break;
+            }
+        /* random presses */
+        srand(1234u + y);
+        host_tracks_init();
+        load(t, P->engi, P0[y]);
+        for (n = 0; n < 2000u; n++) {
+            uint32_t p = (uint32_t)rand() % 16u;
+            if (p == 0u || p == 2u)
+                continue;
+            if (n % 97u == 0u)
+                load(t, P->engi, P0[y] + (uint32_t)rand() % (en->npresets - P0[y]));
+            P->pad_press((int)p);
+            if (!in_range(t, P->engi, "random presses"))
+                break;
+        }
+        /* 3: SEQ, SEQ PLAY */
+        if (P->seq_btn) {
+            for (k = 0; k < 2u; k++) {
+                int16_t before[P_COUNT];
+                uint32_t i, changed = 0;
+                host_tracks_init();
+                load(t, P->engi, P0[y]);
+                memcpy(before, t->p, sizeof before);
+                P->seq_btn((int)k, 1);
+                for (i = 0; i < P_COUNT; i++)
+                    changed += t->p[i] != before[i];
+                if (!changed)
+                    FAIL("%s: SEQ %s held did nothing", P->logo, k ? "PLAY" : "");
+                in_range(t, P->engi, "SEQ");
+                P->seq_btn((int)k, 0);
+                if (k == 0u && memcmp(before, t->p, sizeof before))
+                    FAIL("%s: SEQ released left a change", P->logo);
+            }
+        }
+        printf("yei panels: %-7s (%s, engine %u): 16 knobs + FX, 14 pads on %u presets, SEQ / SEQ PLAY: %s\n", P->logo,
+               en->name, P->engi, en->npresets - P0[y], fails ? "FAIL" : "ok");
+    }
+    return fails != 0;
+}
