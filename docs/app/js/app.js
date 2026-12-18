@@ -2,24 +2,24 @@
 // LIVEnPERF Companion: the screens of package 4 PREPARE (SET, BACKUP, MORE). The phone complements, never conditions:
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
-import { STR } from "./i18n.js?v=5b29718a";
-import { W21, OLD } from "./words21.js?v=5b29718a";
-import { Connection } from "./conn.js?v=5b29718a";
-import { webMidiBackend } from "./midi/webmidi.js?v=5b29718a";
-import { nativeBackend } from "./midi/native.js?v=5b29718a";
-import * as RC from "./rec.js?v=5b29718a";
-import * as PT from "./pitch.js?v=5b29718a";
-import * as HL from "./help.js?v=5b29718a";
-import { readScreen } from "./state.js?v=5b29718a";
-import { emuBackend } from "./midi/emu.js?v=5b29718a";
-import { demoBackend } from "./midi/demo.js?v=5b29718a";
-import { idbKv, memoryKv, keepStorage } from "./kv.js?v=5b29718a";
-import { History, KEEP } from "./history.js?v=5b29718a";
-import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=5b29718a";
-import { LiveState } from "./state.js?v=5b29718a";
-import * as NT from "./notes.js?v=5b29718a";
-import * as PF from "./perform.js?v=5b29718a";
-import { Names } from "./names.js?v=5b29718a";
+import { STR } from "./i18n.js?v=0c26aec6";
+import { W21, OLD } from "./words21.js?v=0c26aec6";
+import { Connection } from "./conn.js?v=0c26aec6";
+import { webMidiBackend } from "./midi/webmidi.js?v=0c26aec6";
+import { nativeBackend } from "./midi/native.js?v=0c26aec6";
+import * as RC from "./rec.js?v=0c26aec6";
+import * as PT from "./pitch.js?v=0c26aec6";
+import * as HL from "./help.js?v=0c26aec6";
+import { readScreen } from "./state.js?v=0c26aec6";
+import { emuBackend } from "./midi/emu.js?v=0c26aec6";
+import { demoBackend } from "./midi/demo.js?v=0c26aec6";
+import { idbKv, memoryKv, keepStorage } from "./kv.js?v=0c26aec6";
+import { History, KEEP } from "./history.js?v=0c26aec6";
+import { saveWork, loadWork, readMerged, takeDevice, WORK_IDS } from "./work.js?v=0c26aec6";
+import { LiveState } from "./state.js?v=0c26aec6";
+import * as NT from "./notes.js?v=0c26aec6";
+import * as PF from "./perform.js?v=0c26aec6";
+import { Names } from "./names.js?v=0c26aec6";
 import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
@@ -526,7 +526,7 @@ async function doRestore(s, sounds) {
 function viewMore() {
   const can = webMidiBackend().available() || nativeBackend().available();
   return [
-    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 5b29718a" })),
+    h("h1", {}, T("title")), h("p", { class: "sub" }, T("version", { v: APP_VERSION + " · build 0c26aec6" })),
     h("div", { class: "conn" },
       conn ? [backend && backend.kind === "emu" && !conn.ready ? h("button", { class: "primary", onclick: openEmu }, T("openEmu")) : null,
         h("button", { onclick: disconnect }, T("disconnect"))] : [
@@ -793,7 +793,7 @@ const NATIVE = !!nativeBackend().available();
 const WEB_BASE = "https://jimmhyaraya.github.io/livenperf/";
 const manualUrl = () => (NATIVE ? WEB_BASE : "../") + (lang === "es" ? "manual/es/" : "manual/");
 async function helpData() {
-  if (!hp.data) { try { hp.data = await (await fetch("help.json?v=5b29718a")).json(); } catch { hp.data = { en: [], es: [] }; } }
+  if (!hp.data) { try { hp.data = await (await fetch("help.json?v=0c26aec6")).json(); } catch { hp.data = { en: [], es: [] }; } }
   return hp.data;
 }
 function helpWhere() {
