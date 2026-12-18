@@ -113,6 +113,7 @@ static void lnp_snd_step(int32_t d) { (void)d; }
 static void lnp_lvl_wheel(void) {}
 static void lnp_bun_back(void) {}                /* (2.1: PRESETS left by the pages knob: the audition undone) */
 static int lnp_lists_wheel(uint32_t role, int32_t s) { (void)role; (void)s; return 0; }   /* (2.1: lnp_stage.c, the lists' wheels swapped) */
+static void lnp_nsv_touch(uint32_t id) { (void)id; }                      /* (2.1, S21-10: lnp_parts.c, NOT SAVED answered by the one that asked) */
 static void lnp_head_state(void) {}
 static uint32_t lnp_head_sig(void) { return 0; }
 static void lnp_row(int32_t y, const char *tag, const char *nm, int sel, uint16_t c, int cur, int cue) { (void)y; (void)tag; (void)nm; (void)sel; (void)c; (void)cur; (void)cue; }
