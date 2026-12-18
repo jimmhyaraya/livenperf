@@ -115,8 +115,8 @@ UI_SMALL static int32_t panel_enc(uint32_t role)
         return 0;
     s = fm1_enc_take(panel.enc[role]) * panel.dir[role] + lnp_on_enc(role);   /* (LIVEnPERF: the MIDI remote) */
     if (s)
-        ui_input_ms = fm1_ms, lnp_turned = 1;      /* a knob turning is not idle either: autosave waits (LIVEnPERF 1.4.3:
-                                                    * nor is a question armed still asked, QA QF-03) */
+        ui_input_ms = fm1_ms, lnp_turned = 1,      /* a knob turning is not idle either: autosave waits (LIVEnPERF 1.4.3: */
+        lnp_touched |= (uint8_t)(1u << role);      /* nor is a question armed still asked, QA QF-03; 2.1 N21-01: which) */
     return s;
 }
 

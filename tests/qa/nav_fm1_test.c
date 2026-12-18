@@ -40,13 +40,24 @@
 /* 2.1 "the presets first" (v21/spec-nav-2.1): level 1 the lists (PRESETS BANKS BANK LIST), 2 the bank's pages; HOME
  * from a list = STAGE, from the bank's pages = the lists, from a sound's or the drums' pages = where their button
  * opened them (lnp_ret: HOMEPATH tells those ways apart as it does fs / fx); the PRESETS knob (EN_PRESET) walks no
- * levels: STAGE stays (the bank), a list stays on its page (its rows), anywhere else nothing. Built with
+ * levels: STAGE stays (the bank), a list stays a list (its pages, the wheels swapped there: QA_LIST_ROWS below; its
+ * rows before), anywhere else nothing. Built with
  * -DQA_V21_CONTRACT=1 (run_nav_fm1.sh: when firmware/src has lnp_lists_pg) */
 #ifndef QA_V21_CONTRACT
 #define QA_V21_CONTRACT 0
 #endif
 #define LNP_CUT_CHECK 1
 #include "editor_host.c"
+/* 2.1 (the coordinator 2026-12-18, final): on the three lists the wheels swapped (lnp_stage.c LNP_LISTS_SWAP): the
+ * presets' wheel (EN_SELECT, printed PRESETS) the rows, the banks' wheel (EN_PRESET, printed SELECT) the pages. A
+ * firmware without it: the pages on EN_SELECT, the rows on EN_PRESET */
+#if defined(LNP_LISTS_SWAP) && LNP_LISTS_SWAP
+#define QA_LIST_ROWS EN_SELECT
+#define QA_LIST_PAGES EN_PRESET
+#else
+#define QA_LIST_ROWS EN_PRESET
+#define QA_LIST_PAGES EN_SELECT
+#endif
 #include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -537,7 +548,8 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
 #if QA_V21_CONTRACT
     if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_PRESET && !sub0) {   /* (2.1: no level: the bank, the rows, nothing) */
         size_t t0 = strcspn(k0, "|");
-        if (stage0 ? !lnp_stage : lv0 == 1u ? lv1 != 1u || strncmp(k0, k1, t0 + 1u) : strcmp(k0, k1) != 0)
+        if (stage0 ? !lnp_stage
+                   : lv0 == 1u ? lv1 != 1u || (QA_LIST_ROWS == EN_PRESET && strncmp(k0, k1, t0 + 1u)) : strcmp(k0, k1) != 0)
             viol("PRESLV", sg, "PRESETS (2.1) on %s: %s", stage0 ? "STAGE" : lv0 == 1u ? "a list" : "a page", k1);
     } else
 #endif
@@ -556,6 +568,14 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
             viol("PRESLV", sg, "PRESETS %+d: level %u -> %u (%s)", d, lv0, lv1, k1);
         }
     }
+#if QA_V21_CONTRACT
+    if (QA_LIST_ROWS == EN_SELECT && a >= A_ENC0 && (a - A_ENC0) / 4u == EN_SELECT && !sub0 && !stage0 && !glo0 &&
+        lv0 == 1u) {                                       /* (2.1: the wheels swapped: a list's rows, its page kept) */
+        size_t t0 = strcspn(k0, "|");
+        if (lv1 != 1u || strncmp(k0, k1, t0 + 1u))
+            viol("SELROW", sg, "the presets' wheel (2.1) on a list: %s", k1);
+    }
+#endif
     /* SELECT: the same level */
     if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_SELECT && !sub0 && lv1 != lv0 && !(lv0 == 2u && lv1 == 2u))
         viol("SELLV", sg, "SELECT: level %u -> %u (%s)", lv0, lv1, k1);

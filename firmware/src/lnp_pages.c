@@ -849,7 +849,7 @@ UI_SMALL static void lnp_graph_pick(void)
         lnp_name(k, nm);
         lnp_row(y, tag, nm, i == c, i == c ? C_WHITE : C_HI, 0, 0);
         if (lnp_in_set(k))
-            cv_text(236 - (int32_t)text_w(&FONT_S, "IN SET"), y, &FONT_S, "IN SET", i == c ? C_BLACK : C_DIM);
+            cv_text(236 - (int32_t)text_w(&FONT_S, "IN LIST"), y, &FONT_S, "IN LIST", i == c ? C_BLACK : C_DIM);
     }
 }
 UI_SMALL static void lnp_graph_set(void)
@@ -1506,7 +1506,8 @@ UI_SMALL static void lnp_cols_lib(void)
     char val[16];
     int used = lnp_used(lnp_slot);
     lnp_slot_label(val, lnp_slot);
-    draw_column(0, "SLOT", val, "", VAL(0u), (int32_t)lnp_slot * 1000 / (int32_t)(LNP_SONGS - 1u), ICON_AUTO);
+    draw_column(0, "BANK", val, "", VAL(0u), (int32_t)lnp_slot * 1000 / (int32_t)(LNP_SONGS - 1u), ICON_SAVE);   /* (2.1,
+                                                         * UX: BANK B01, was SLOT; SLOT's icon kept) */
     (void)used;
     lnp_act_cols(1);
 }
@@ -1688,7 +1689,8 @@ enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, 
        LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME, LA_ENTRY, LA_SEND, LA_USE, LA_FAV, LA_PUT };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "STORE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
                                      "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "RESET", "GUIDE", "EDIT",
-                                     "NAME", "ENTRY", "SEND", "USE", "FAV", "PUT"};
+                                     "NAME", "ENTRY", "SEND", "PUT IN", "FAV", "PUT"};   /* (2.1, UX: PRESETS' USE is
+                                                         * PUT IN, it opens PUT IN BANK) */
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
 #define GR_TOOLS 0xFEu                                   /* (SLOOP's TOOLS has no graph of its own) */
 #define GR_UNAME 0xFDu                                   /* (1.0) USER's NAME: the slot's name under edit */
@@ -2112,6 +2114,20 @@ UI_SMALL static void lnp_arm_poll(void)                  /* (lnp_poll) a questio
         lnp_fac_hold = 0;
     }
 }
+/* (2.1, UX on a6de79f: "ENGINE PHASE" from PRESETS stayed over BANKS' footer, "NOT PUT IN BANK" reached STAGE) a notice
+ * belongs to the page it was said on: the page or the level changed since (STAGE, Show, HOME, the menu, a drums' page)
+ * with no notice said in the same pass: gone. A question armed keeps its own rules (lnp_arm_poll) */
+UI_SMALL static void lnp_msg_poll(void)
+{
+    static uint32_t where;
+    static uint8_t said;
+    uint32_t w = lnp_arm_where() | (uint32_t)on_drum_page() << 12 | (uint32_t)drum_page << 13;
+    if (w != where && said == lnp_say_n && ui.msg_t && !ui.arm) {
+        ui.msg_t = 0;
+        ui.force = 1;
+    }
+    where = w, said = lnp_say_n;
+}
 UI_SMALL static void lnp_brw_poll(void)                  /* (lnp_poll) BROWSE entered: where it was left for this track and
                                                           * song (heard again), else on the track's sound */
 {
@@ -2137,10 +2153,14 @@ UI_SMALL static void lnp_brw_poll(void)                  /* (lnp_poll) BROWSE en
         }
         lnp_bkeep = 0;
         lnp_bfix(0);
-        if (lnp_set.rsv[2] & LNP_R2_ALLS) {              /* (1.2.3) opened: STAGE's line to it, gone for good (written */
-            lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;     /* when stopped, as any set change) */
-            lnp_set_touch();
-        }
+        if (lnp_set.rsv[2] & LNP_R2_ALLS)                /* (1.2.3) opened: STAGE's line to it, gone for good. (2.1, QA */
+            lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;     /* N21-05: PRESETS left with nothing moved writes nothing: kept
+                                                         * with the set's next write, not one of its own) */
+    } else if (was && !lnp_uedit) {                          /* (2.1, QA N21-02, the coordinator: PRESETS left by any way */
+        lnp_bun_back();                                  /* but its SAVE (PUT IN BANK, SEND, STORE keep theirs: taken; a
+                                                         * USER preset's EDIT: lnp_uedit, back on its row): the preset
+                                                         * tried given back, as HOME and the pages' wheel do. EDIT, ENV,
+                                                         * FX, SEQ, GLO .. too, the bank as it was */
     }
     was = (uint8_t)in, wtrk = (uint8_t)song.sel;
 }
@@ -2427,6 +2447,13 @@ UI_SMALL static int lnp_act_knob(uint32_t slot, int32_t steps)
     }
     return (t->dead >> slot) & 1u;
 }
+UI_SMALL static const char *lnp_act_name(const lnp_acts_t *t)   /* KNOB 4's action as said (a VIBE's port too) */
+{
+    uint32_t a = t->a[lnp_act % t->n] >> 3;
+    return t->g == GR_UNAME && a == LA_SAVE ? "DONE"     /* (QA NV-05: no action is called SAVE; LA_SAVE reads STORE, */
+         : t->g == GR_LLIB && a == LA_ENTER ? "OPEN"     /* the name's DONE; 2.1, UX: BANKS' ENTER opens the bank) */
+         : LNP_AN[a];
+}
 UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the knobs from "from" up that acted: blank */
 {
     const lnp_acts_t *t = lnp_acts();
@@ -2436,10 +2463,8 @@ UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the k
     for (c = from; c < 3u; c++)
         if ((t->dead >> c) & 1u)
             draw_column(c, "", "", "", C_DIM, -1, ICON_AUTO);
-    draw_column(3, "SAVE", LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS"
-                : t->g == GR_UNAME && (t->a[lnp_act % t->n] >> 3) == LA_SAVE ? "DONE"   /* (QA NV-05: no action is */
-                : LNP_AN[t->a[lnp_act % t->n] >> 3],     /* called SAVE; LA_SAVE reads STORE, the name's DONE) */
-                "", VAL(3u), -1, ICON_AUTO);
+    draw_column(3, "SAVE", LNP_SEQ_UI ? "" : t->g == GR_LPED && lnp_plearn ? "PRESS" : lnp_act_name(t), "", VAL(3u), -1,
+                ICON_AUTO);
 }
 /* GLO > INFO (Jim 2026-12-08): the version, the model, who made it, what it stands on; a line kept for the testers */
 #define LNP_TESTERS ""                                   /* (the testers' names, when there are: one line, 28 letters) */
@@ -2696,7 +2721,7 @@ UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
             lnp_set.slot[i] = lnp_set.slot[i + 1u];
         lnp_set.n--;
         lnp_set_touch();
-        ui_message("REMOVED FROM THE SET");
+        ui_message("REMOVED FROM THE LIST");
     }
     lnp_gen++;
     return;

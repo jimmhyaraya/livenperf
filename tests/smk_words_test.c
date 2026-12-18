@@ -63,6 +63,9 @@ int main(void)
     t("TAP REC TWICE: TAP TEMPO", "TAP SEQ REC TWICE: TAP TEMPO", 48);
     t("HOLD HOME 3S: SHOW MODE", "HOLD PATCH 3S: SHOW MODE", 48);
     t("HOLD SAVE 1 S: SAVE THE BANK", "HOLD PARA 1 S: SAVE THE BANK", 48);
+    t(LNP_TIP_KNOBS, "K3: PRESET  K2: BANK", 48);         /* (2.1, UX: the two wheels, the presets' and the banks') */
+    t("K4: BPM", "K4: BPM", 24);
+    t("SEQ: THE DRUMS", "SEQ: THE DRUMS", 24);
     {   /* (1.0) the tips and the GUIDE's lines fit, as the SMK-37 says them: 30 small letters, 15 big ones */
         uint32_t i, k;
         for (i = 0; i < sizeof LNP_TIPS / sizeof LNP_TIPS[0]; i++) {

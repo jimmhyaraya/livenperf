@@ -233,13 +233,14 @@ int main(void)
             up_load_to(&trk[1], u);
             CHECK(trk[1].eng_req == eng && trk[1].p[5] == p5, "U%02u: the sound heard (eng %u/%u)", (unsigned)u + 1u,
                   trk[1].eng_req, (unsigned)eng);
-            encs[panel.enc[EN_SELECT]] += 1;             /* (2.1: BANKS, PRESETS' sibling (SOUNDS before); another sound
-                                                          * on the track there; back) */
+            encs[panel.enc[EN_PRESET]] += 1;             /* (2.1: BANKS, PRESETS' sibling (SOUNDS before); another sound
+                                                          * on the track there; back. The lists' pages on the banks'
+                                                          * wheel, the wheels swapped there) */
             frames(3);
-            CHECK(cur_page()->graph == GR_LLIB, "SELECT: BANKS (%u)", cur_page()->graph);
+            CHECK(cur_page()->graph == GR_LLIB, "the banks' wheel: BANKS (%u)", cur_page()->graph);
             up_load(0);
             frames(2);
-            encs[panel.enc[EN_SELECT]] -= 1;
+            encs[panel.enc[EN_PRESET]] -= 1;
             frames(3);
             CHECK(cur_page()->graph == GR_BROWSE && lnp_bsel == v && TSEL->eng_req == eng && TSEL->preset == pre &&
                       user_of(TSEL) >= UP_SLOTS,

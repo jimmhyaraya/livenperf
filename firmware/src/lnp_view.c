@@ -55,7 +55,7 @@ UI_SMALL static void lnp_view_col(uint32_t c, const char *lb, const char *val, c
     lnp_view.ver += (uint32_t)ch;
 }
 
-/* ui_draw.c draw_foot: its title as built ("ENV DEST 2/3", "MENU", "ADD TO SET"), the sound and the engine */
+/* ui_draw.c draw_foot: its title as built ("ENV DEST 2/3", "MENU", "ADD TO LIST"), the sound and the engine */
 UI_SMALL static void lnp_view_foot(const char *ti, const char *sound, const char *eng)
 {
     char t[20];

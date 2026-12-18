@@ -83,6 +83,9 @@ UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the sta
     if (st)
         lnp_from_stg = 1;
     lnp_ret = (uint8_t)(fam == FAM_SAVE || fam == FAM_GLO ? 0u : lnp_ret_here());   /* (2.1) */
+    if (!st && lnp_ret)
+        lnp_from_stg = 0;                                /* (2.1, QA S21-05: from a page of the tree, GLO opened from
+                                                         * STAGE too: HOME back to that page, not STAGE) */
     if (!(fam == FAM_FX && f == FAM_FX && !ui.home))     /* (1.2.2, Jim 2026-12-12: EDIT > FX, then HOME: back on EDIT; FX
                                                          * again, the next FX page, keeps it) */
         lnp_fx_back = (uint8_t)(!LNP_SEQ_UI && !st && !ui.home && !ui.menu && fam == FAM_FX &&
@@ -132,9 +135,14 @@ UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums
     ui.force = 1;
     return 1;
 }
-/* page_walk (LIVEnPERF; on STAGE too): SELECT within a level of the SAVE pages; TRACKS is MIX, the song's level's
- * last page, after NAME */
+/* page_walk (LIVEnPERF; on STAGE too): the pages' wheel (role EN_SELECT). On the three lists the wheels are swapped
+ * (2.1, lnp_stage.c lnp_lists_wheel): there it walks the rows; elsewhere the pages, lnp_page_step */
 UI_SMALL static int lnp_page_walk(int32_t s)
+{
+    return lnp_lists_wheel(EN_SELECT, s) || lnp_page_step(s);
+}
+/* page_step: a step within a level of the SAVE pages; TRACKS is MIX, the song's level's last page, after NAME */
+UI_SMALL static int lnp_page_step(int32_t s)
 {
     const page_t *pg = cur_page();
     uint32_t i, fam = pg->fam, n = 0, lv, trk = !LNP_SEQ_UI && (ui.home || pg->scope == SC_TRK), all;
@@ -187,6 +195,7 @@ UI_SMALL static int lnp_page_walk(int32_t s)
 /* (0.9, Jim 2026-12-08) on the SMK-37 a message or a hint names its printed buttons (lnp_pages.c lnp_smk_words) */
 UI_SMALL static void lnp_on_say(char *m)
 {
+    lnp_say_n++;                                         /* (2.1: a notice said now, lnp_msg_poll) */
 #if BOARD_SMK37
     lnp_smk_words(m, sizeof ui.msg);
 #else
@@ -297,6 +306,8 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
     if (pg->fam == FAM_SAVE) {
         if (LVN[lnp_level(pg) % 6u][0])
             str_cpy(ti, LVN[lnp_level(pg) % 6u], 10);
+        if (lnp_level(pg) == 2u && !lnp_parts_on)   /* (2.1, UX: the bank's pages each by its own name: BANK, NAME, */
+            str_cpy(ti, pg->graph == GR_LSCN2 ? "DRUMS" : pg->title, 10);   /* DRUMS (PART DRUMS), as PLACES, MIX) */
         if (pg->graph == GR_LSCNL && !lnp_parts_on)
             str_cpy(ti, "LAYER", 10);                /* (2.0, UX: SONG 4/4 named for what it sets) */
         if (lnp_level(pg) == 2u)
@@ -830,6 +841,7 @@ UI_SMALL static void lnp_on_drum_open(void)        /* EDIT on the drums: their K
  * question too */
 UI_SMALL static void lnp_on_touch(uint32_t pressed, uint32_t notes)
 {
+    lnp_touched |= 0x80u;                                /* (2.1, QA N21-01: SAVE too, lnp_bw_poll) */
     if (!(pressed & ~(1u << panel.btn[B_SAVE])) && !notes)
         return;
     lnp_turned = 1;

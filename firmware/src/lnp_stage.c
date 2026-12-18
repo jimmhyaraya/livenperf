@@ -46,7 +46,7 @@ UI_SMALL static void lnp_step(int32_t d)
 {
     int32_t p = lnp_at(lnp_cur, lnp_spos), i = lnp_cue != LNP_NONE ? lnp_at(lnp_cue, lnp_qpos) : p;
     if (!lnp_set.n || (i >= 0 && (i + d < 0 || i + d >= (int32_t)lnp_set.n))) {
-        ui_message(!lnp_set.n ? "THE SET IS EMPTY" : d < 0 ? "FIRST BANK" : "LAST BANK");   /* (said, not silent; */
+        ui_message(!lnp_set.n ? "THE LIST IS EMPTY" : d < 0 ? "FIRST BANK" : "LAST BANK");   /* (said, not silent; */
         ui.msg_t = 90;                                   /* long enough to be read on stage: QA, Jim 2026-12-06) */
         return;
     }
@@ -594,19 +594,18 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         lnp_name((uint32_t)nx, b + 6);
         cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, LNP_SY_FOOT + 2, &FONT_S, b, C_HI);
     } else {
-        const char *hn = BOARD_SMK37 ? "K3: PRESET  K4: BPM" : "PRESETS: PRESET  ALGO: BPM";   /* (QA
-                                                          * QW-V20-E12: the knobs as printed; SELECT's role is printed PRESETS) */
-        const char *hh = lnp_show ? (BOARD_SMK37 ? "GLOBE<BANK>BT" : "EDIT<BANK>GLO") :   /* (2.0.1, QA BF-F-02,
-                                                          * coordinator: Show's way to the songs, fixed: Show's screen
-                                                          * still with nothing touched, QA fuzz; 2.0.2, Marketing: on the
-                                                          * SMK GLOBE is the song before, BT the next, as B_GLO below) */
+        const char *hn = LNP_TIP_KNOBS;                  /* (QA QW-V20-E12: the knobs as printed; SELECT's role is
+                                                          * printed PRESETS; 2.1, UX: PRESET and BANK, lnp_tips.h) */
+        const char *hh = lnp_show ? "HOME: BANK LIST" :  /* (2.0.1, QA BF-F-02: Show's line fixed, Show's screen still
+                                                          * with nothing touched, QA fuzz. 2.1, the coordinator on QA
+                                                          * N21-04: HOME's list of the banks, was EDIT<BANK>GLO; the
+                                                          * SMK's HOME by its printed name, PATCH, lnp_bw) */
                          lnp_cur == LNP_NONE ? "SAVE: NEW BANK" :
                          LNP_HINT_ALLP;                  /* (2.1, Jim 2026-12-18: fixed, the way to every preset; the
                                                           * tips still turn above it) */
         if (tip && str_eq(hh, tip))
             hh = hn;                                     /* (1.0, QA: not the tip above it twice: the knobs then) */
-        if (!lnp_show)
-            hh = lnp_bw(hh);
+        hh = lnp_bw(hh);
         if ((int32_t)text_w(&FONT_S, hh) <= 236 - (int32_t)x)
             cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, LNP_SY_FOOT + 2, &FONT_S, hh, C_DIM);
     }
@@ -1215,7 +1214,7 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             if (song.playing) {
                 ui_message("STOP TO SAVE");
             } else if (k >= LNP_SONGS || lnp_set.n >= LNP_SETMAX) {
-                ui_message(k >= LNP_SONGS ? "NO FREE SLOT" : "SET FULL");
+                ui_message(k >= LNP_SONGS ? "NO FREE SLOT" : "LIST FULL");
             } else if (lnp_put(k, 1) == 0) {
                 uint32_t n;
                 lnp_cur = (uint8_t)k;
@@ -1239,14 +1238,14 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             if (!lnp_used(lnp_addk)) {
                 ui_message("NO BANK HERE");
             } else if (lnp_set.n >= LNP_SETMAX) {
-                ui_message("SET FULL");
+                ui_message("LIST FULL");
             } else {
                 lnp_set.slot[lnp_set.n++] = lnp_addk;
                 lnp_set_touch();
                 lnp_pos = (uint8_t)(lnp_set.n - 1u);
                 lnp_spk = 0;
                 ui.force = 1;
-                ui_message("ADDED TO THE SET");
+                ui_message("ADDED TO THE LIST");
             }
             return;
         }
@@ -1431,7 +1430,7 @@ UI_SMALL static void lnp_home_tap(void)
         if (rt == LNP_RET_MIX)                           /* (2.1, Jim 2026-12-18) where their button opened them: a list, */
             go_home();                                   /* a bank's page, MIX, GLO */
         else
-            lnp_open_idx(rt - 1u);
+            lnp_lib_back = 1, lnp_open_idx(rt - 1u);     /* (N21-03: BANKS on the row it was left on) */
     } else if (lv == 3u || lv == 5u || on_drum_page()) {   /* the part's level: its song; GROOVES and (2.0) its siblings
                                                          * GRID, KIT, DRUM: the parts (hidden: the song's DRUMS) */
         lnp_open_graph(lv == 3u ? GR_LSONG : lnp_parts_on ? GR_LSCN : GR_LSCN2);
@@ -1456,13 +1455,46 @@ UI_SMALL static void lnp_home_tap(void)
  *   STAGE        the bank before / after in BANK LIST at once, no list (lnp_step: playing, it waits for STOP; the
  *                next detent from the one waiting). Edits not saved: NOT SAVED asks (lnp_nsv_hold); the answer is a
  *                detent after the knob rested (LNP_BW_REST), so the turn that asked never answers it
- *   the lists    PRESETS, BANKS, BANK LIST: KNOB 1's, the rows (and PUT IN BANK's places, ADD's picker)
+ *   the lists    PRESETS, BANKS, BANK LIST: the pages (the wheels swapped there, lnp_lists_wheel below)
  *   elsewhere    nothing (2.0.1: a knob turned by mistake changes nothing under the page)
  * GLO, a layer held: nothing. Show: lnp_show_input (unchanged) */
+/* (2.1, the coordinator 2026-12-18, final) THE LISTS' WHEELS, the one place they are decided. On the three lists
+ * (PRESETS 1/3, BANKS 2/3, BANK LIST 3/3; not on STAGE, HOME or the menu):
+ *   the presets' wheel (role EN_SELECT: the FM-1's printed PRESETS, the SMK-37's K3)  the ROWS, KNOB 1's steps
+ *                (PRESETS: each row heard, as KNOB 1; PUT IN BANK's places, ADD's picker too)
+ *   the banks' wheel (role EN_PRESET: the FM-1's printed SELECT, the SMK-37's K2), and the SMK's < >   the PAGES
+ *                PRESETS / BANKS / BANK LIST (lnp_page_step: out of PRESETS the preset given back, no wrap)
+ * LNP_LISTS_SWAP 0 puts them back as 2.1 had them first (the pages' wheel the pages, the levels' wheel the rows).
+ * Everywhere else the roles are as they were: the pages' wheel walks a level's pages (lnp_page_step), the levels'
+ * wheel nothing (STAGE: the bank) */
+#ifndef LNP_LISTS_SWAP
+#define LNP_LISTS_SWAP 1
+#endif
+UI_SMALL static int lnp_on_lists(void)                  /* 1: one of the three lists is shown (rehearsal) */
+{
+    const page_t *pg = cur_page();
+    return !LNP_SEQ_UI && !lnp_stage && !lnp_show && !ui.home && !ui.menu && pg->fam == FAM_SAVE && lnp_level(pg) == 1u;
+}
+UI_SMALL static uint32_t lnp_lists_pages_role(void)     /* the role whose steps walk the pages here (the SMK's < >) */
+{
+    return LNP_LISTS_SWAP && lnp_on_lists() ? EN_PRESET : EN_SELECT;
+}
+UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s on a list: 1 done here */
+{
+    if (!s || !lnp_on_lists())
+        return 0;
+    if ((role == EN_SELECT) == !LNP_LISTS_SWAP)
+        return lnp_page_step(s);                         /* (the pages) */
+    fm1_irq_off();                                       /* (the rows: KNOB 1's steps this pass, as ALGORITHM's, */
+    lnp_rmt_steps(EN_K1, s);                             /* lnp_on_algo) */
+    fm1_irq_on();
+    return 1;
+}
 #define LNP_BW_MS 150u                                   /* (a bank a detent, at most one each 150 ms: the load's time) */
 #define LNP_BW_REST 400u
 static uint32_t lnp_bw_t, lnp_bw_at;                     /* the last detent; the last bank asked for */
 static uint8_t lnp_bw_ask;                               /* NOT SAVED asked by the knob: the answer after a rest */
+static uint8_t lnp_bw_q;                                 /* (2.1, QA N21-01) NOT SAVED, the wheel's: still asked */
 UI_SMALL static void lnp_bank_wheel(int32_t s)
 {
     uint32_t now = fm1_ms, rest = now - lnp_bw_t >= LNP_BW_REST, q = lnp_nsv;
@@ -1477,15 +1509,30 @@ UI_SMALL static void lnp_bank_wheel(int32_t s)
         ui_message("NO BANK: SAVE=NEW BANK");            /* (no bank, none in the list: how to make one, QA C14-1) */
         return;
     }
+    lnp_bw_q = 0;
     lnp_step(s > 0 ? 1 : -1);
     if (lnp_nsv != q && lnp_nsv)
-        lnp_bw_ask = 1;                                  /* (lnp_nsv_hold asked now: "NOT SAVED: AGAIN TO GO") */
+        lnp_bw_ask = 1, lnp_bw_q = 1;                    /* (lnp_nsv_hold asked now: "NOT SAVED: AGAIN TO GO") */
     lnp_show_list = 0;
     ui.force = 1;
 }
+/* (2.1, QA N21-01, the coordinator) the wheel's NOT SAVED is a question as ui.arm's: any other control is a no (a
+ * button, a key, SAVE, another knob: lnp_touched), the question's text gone with it; only the levels' wheel answers.
+ * Its 2 s as before (lnp_nsv_hold). lnp_poll, after the input */
+UI_SMALL static void lnp_bw_poll(void)
+{
+    uint8_t t = lnp_touched;
+    lnp_touched = 0;
+    if (!lnp_bw_q || !lnp_nsv || !(t & (uint8_t)~(1u << EN_PRESET))) {
+        lnp_bw_q = (uint8_t)(lnp_bw_q && lnp_nsv);
+        return;
+    }
+    lnp_bw_q = 0, lnp_bw_ask = 0, lnp_nsv = 0;
+    if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+        ui.msg_t = 0, ui.force = 1;
+}
 UI_SMALL static void lnp_lvl_wheel(void)
 {
-    const page_t *pg = cur_page();
     int32_t s;
     if (LNP_SEQ_UI || ui.menu || ui.hold_kind || layer_now() != LY_PLAY)
         return;
@@ -1497,10 +1544,8 @@ UI_SMALL static void lnp_lvl_wheel(void)
         return;
     if (lnp_stage) {
         lnp_bank_wheel(s);
-    } else if (!ui.home && pg->fam == FAM_SAVE && lnp_level(pg) == 1u) {
-        fm1_irq_off();                                   /* (as ALGORITHM, lnp_on_algo: KNOB 1's steps this pass) */
-        lnp_rmt_steps(EN_K1, s);
-        fm1_irq_on();
+    } else {
+        lnp_lists_wheel(EN_PRESET, s);                   /* (the lists: the pages, LNP_LISTS_SWAP; elsewhere nothing) */
     }
 }
 static void lnp_drums_open(uint32_t page);              /* (lnp_play.c) */

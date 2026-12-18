@@ -207,8 +207,10 @@ UI_SMALL static void lnp_faders(void)
                 lnp_song_dir(b ? 1 : -1);                /* (1.1.2: < > as GLOBE / BT, one side whichever) */
                 lnp_show_list = 0;
             } else {
+                uint32_t r = lnp_lists_pages_role();     /* (2.1: the pages' step; on the lists the banks' wheel's, K2,
+                                                         * the wheels swapped there: lnp_stage.c lnp_lists_wheel) */
                 fm1_irq_off();
-                lnp_rsteps[EN_SELECT] = (int16_t)(lnp_rsteps[EN_SELECT] + (b ? 1 : -1));
+                lnp_rsteps[r] = (int16_t)(lnp_rsteps[r] + (b ? 1 : -1));
                 fm1_irq_on();
             }
         }
