@@ -395,8 +395,22 @@ static void vl_draw(void)
         vl_lib_draw();
     else if (g == GR_LSONG)
         vl_song_draw();
-    else if (g == GR_TRK)
-        vl_mix_draw(), vg_knobs();
+    else if (g == GR_TRK) {
+        uint32_t n, cur, first;                    /* (QA SCR-14) SOUND: the row's name, not the FM-1's 6 letters */
+        char eng[10];
+        vl_mix_draw();
+        vl_mix_rows(&n, &cur, &first);
+        if (cur >= n)
+            str_cpy(vg_col[0].val, "DRUMS", sizeof vg_col[0].val);
+        else {
+            lnp_lbl_n = 10;
+            lnp_place_info(lnp_place_of(cur), vg_col[0].val, eng);
+            lnp_lbl_n = 8;
+        }
+        while (str_len(vg_col[0].val) > 1u && vg_text_width(vg_col[0].val, VG_BIG) > 106)   /* (its column) */
+            vg_col[0].val[str_len(vg_col[0].val) - 1u] = 0;
+        vg_knobs();
+    }
     else
         vg_rows(), vg_knobs();                     /* PART DRUMS, PART LINK: a row a knob, the core's values */
     vn_keys_draw(vl_keys(), sub, 0u);
