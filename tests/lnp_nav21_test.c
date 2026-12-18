@@ -32,6 +32,9 @@
  *  16. QA SMK on a6de79f: S21-01 a place picked on PRESETS (a pad) while a preset is tried: STAGE shows and plays that
  *      place's own preset, the bank clean; S21-05 STAGE > GLO > EDIT > HOME: GLO, then STAGE
  *  17. QA N21-05: PRESETS left with nothing moved (HOME, FX, SEL, ENV, LFO, EDIT) writes nothing to the flash
+ *  18. QA N21-06: HOME held 3 s on PRESETS, a row tried: the preset given back first, Show without NOT SAVED. V21-05 /
+ *      S21-08: a preset edited, the bank changed anyway (asked, then again; in Show; loaded by itself): the edit gone
+ *      with it, no player keeps it; the next bank does not ask, SAVE and Show do not say PRESET NOT STORED
  *  lnp_nav21_test shots DIR: the screens as PPM images (STAGE, the lists, PLACES) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -578,6 +581,53 @@ int main(int argc, char **argv)
                        "N21-05 %s: PRESETS left with nothing moved, then STAGE: nothing written (%u writes)",
                        B_NAME[OUT[i]], fl_erases + fl_progs - w));
     }
+
+    /* 18. N21-06, V21-05 */
+    FORK(uint32_t e = trk[song.sel].eng_req, p = trk[song.sel].preset, t0;
+         press(B_SAVE);
+         CHECK(g_now() == GR_BROWSE, "N21-06: PRESETS");
+         knob(EN_K1, 4);
+         CHECK(trk[song.sel].eng_req != e || trk[song.sel].preset != p, "N21-06: a row tried");
+         bdown(B_HOME);
+         for (t0 = fm1_ms; fm1_ms - t0 < 3300u && !lnp_show && !lnp_ask; fm1_ms += 20)
+             frames(1);
+         bup(B_HOME); frames(3);
+         CHECK(lnp_show && !lnp_ask && trk[song.sel].eng_req == e && trk[song.sel].preset == p,
+               "N21-06: HOME 3 s: Show at once, the preset given back (show %d, ask %d, %u %u, was %u %u)", lnp_show,
+               lnp_ask, trk[song.sel].eng_req, trk[song.sel].preset, e, p));
+    FORK(uint32_t c = lnp_cur, t;
+         int16_t a = trk[0].p[P_ATK];
+         edit_preset();
+         fm1_ms += 600; knob_now(EN_PRESET, 1);
+         CHECK(lnp_cur == c && ui.msg_t && strstr(ui.msg, "NOT SAVED"), "V21-05: asked (%s)", ui.msg);
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK(lnp_cur != c, "V21-05: again: the next bank (%u)", lnp_cur);
+         for (t = 0; t < NPART; t++)
+             CHECK(!lnp_snd_edited(t), "V21-05: the edit gone with the bank (player %u)", t);
+         CHECK(trk[0].p[P_ATK] == a && !lnp_unsaved(), "V21-05: player 1's preset as stored (ATK %d, was %d)",
+               trk[0].p[P_ATK], a);
+         c = lnp_cur; fm1_ms += 3000; frames(3); ui.msg_t = 0;
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK(lnp_cur != c && !(ui.msg_t && strstr(ui.msg, "NOT SAVED")), "V21-05: the bank after it at once (%u, %s)",
+               lnp_cur, ui.msg_t ? ui.msg : "");
+         CHECK(!strcmp(lnp_saved_msg(), "BANK SAVED"), "S21-08: SAVE says BANK SAVED (%s)", lnp_saved_msg());
+         lnp_home_mode(); frames(2);
+         CHECK(lnp_show && !lnp_ask && !strstr(ui.msg, "NOT STORED"), "S21-08: HOME 3 s: Show, no PRESET NOT STORED (%s)",
+               ui.msg));
+    for (i = 0; i < 2u; i++)                            /* (S21-08: the bank loaded by itself, or changed in Show) */
+        FORK(uint32_t c = lnp_cur, t;
+             edit_preset();
+             if (i)
+                 lnp_show = 1, frames(2), lnp_step(1), frames(3), lnp_show_exit(), frames(2);
+             else
+                 lnp_load_now(lnp_set.slot[lnp_at(c, lnp_spos) == 1 ? 2 : 1]), frames(3);
+             CHECK(lnp_cur != c, "S21-08 %u: another bank (%u)", i, lnp_cur);
+             for (t = 0; t < NPART; t++)
+                 CHECK(!lnp_snd_edited(t), "S21-08 %u: no edit left (player %u, place %u)", i, t, lnp_tsnd[t]);
+             c = lnp_cur; fm1_ms += 3000; frames(3); ui.msg_t = 0;
+             fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+             CHECK(lnp_cur != c && !(ui.msg_t && strstr(ui.msg, "NOT SAVED")), "S21-08 %u: the next bank at once (%u, %s)",
+                   i, lnp_cur, ui.msg_t ? ui.msg : ""));
 
 #if BOARD_SMK37
     FORK(uint32_t c = lnp_cur;                          /* the SMK's >: as the wheel */

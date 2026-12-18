@@ -423,6 +423,14 @@ UI_SMALL static int lnp_snd_edited(uint32_t t)
     }
     return 0;
 }
+UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track t's edit dropped: its preset or USER sound
+                                                          * as stored */
+{
+    track_t *tr = &trk[t % NTRK];
+    uint32_t u = user_of(tr);
+    if (u >= UP_SLOTS || up_load_to(tr, u))
+        apply_preset_to(tr, tr->preset);
+}
 UI_SMALL static const char *lnp_saved_msg(void)          /* "BANK SAVED", or that a sound's edit is not with it (2.1:
                                                           * ui.msg holds 23, no room for the colon's space) */
 {
@@ -1083,6 +1091,9 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_cur = (uint8_t)k;
     lnp_tsnd[0] = lnp_tsnd[1] = lnp_tsnd[2] = LNP_NONE;
     lnp_ovr = 0;                                         /* (every sound loaded again: its own values) */
+    for (i = 0; i < NPART; i++)                          /* (2.1, QA V21-05: a preset edited, not STOREd, is lost with */
+        if (lnp_snd_edited(i))                           /* the bank (asked, or Show): its stored values back, its */
+            lnp_snd_forget(i);                           /* player free; no NOT SAVED for it in the next bank) */
     lnp_scene_apply(0, 1);
     for (i = 0; i < NPART; i++) {
         trk[i].p[P_ROOT] = (int16_t)(s->root % 12u);
