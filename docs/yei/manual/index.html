@@ -39,13 +39,14 @@ figure img{width:240px;max-width:100%;height:auto;border-radius:6px;display:bloc
 figcaption{font-size:13px;color:var(--dim);max-width:240px;margin-top:4px}
 .figs{display:flex;flex-wrap:wrap;gap:14px}
 .note{color:var(--dim);font-size:14.5px}
+@media (max-width:600px){.how{min-width:0}.how,.how tbody,.how tr,.how td{display:block;width:auto}.how tr:first-child{display:none}.how tr{border:1px solid var(--line);border-radius:6px;margin:0 0 10px;padding:8px 10px}.how td{border:0;padding:2px 0}.how td:first-child{white-space:normal;color:var(--amber);font-weight:600}}
 footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-size:13.5px;color:var(--dim)}
 </style>
 </head>
 <body>
 <main>
 <div class="top">
-  <a href="../">← LIVEnPERF Yei Edition</a>
+  <a href="../?lang=en">← LIVEnPERF Yei Edition</a>
   <span class="lang"><b>EN</b> · <a href="es/" hreflang="es" lang="es">ES</a></span>
 </div>
 
@@ -96,7 +97,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Turn a knob, press a pad or move a fader and you hear the change at once. An <b>asterisk</b> appears after the name (<i>Combo Organ*</i>): the sound is not the stored one any more. Loading a preset clears it. Changes you do not save are lost when you load another preset or switch off.</p>
 <p>Everything on the panel is part of the preset, RANGE and LEVEL too. <b>ARP and HOLD are not</b>: see <a href="#arp">arpeggiator</a>.</p>
 <p>A few settings belong to the keyboard, not to the preset: <b>VOLUME</b>, <b>TUNE</b>, <b>REV TYPE</b>, <b>DLY TYPE</b> and <b>DLY TIME</b>. They stay as you set them when you change preset. REV LEVEL, DLY LEVEL, DRIVE and INSERT go with the preset.</p>
-<div class="wrap"><table>
+<div class="wrap"><table class="how">
 <tr><th>You want to…</th><th>Do this</th><th>What happens</th></tr>
 <tr><td>Save over this preset</td><td>Tap <kbd>BT</kbd></td><td>The screen says SAVED. The asterisk goes and a white <b>EDITED</b> tag appears. Next time you open this preset you get your version. Factory presets can be saved this way too.</td></tr>
 <tr><td>Save as a new sound</td><td>Hold <kbd>BT</kbd> 2 s</td><td>WRITE: pick a U bank on the top row (pads 1–4), then a number on the bottom row. The sound is saved there with the name of the preset it came from (WRITTEN U23, for example). If the slot is used, the screen says <b>USED: TAP AGAIN</b>: tap the same pad again to replace it. Tap <kbd>BT</kbd> or <kbd>PATCH</kbd> to cancel.</td></tr>
@@ -299,7 +300,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>The first start clears the stock firmware's settings.</li>
 </ul>
 <p><b>Going back:</b> open M-UPGRADE, choose the V016 package and start the upgrade.</p>
-<p>The Elite has its own stock V016 package: use the Elite one, not the Pro's. Going back to factory works as with LIVEnPERF; it has not been tried yet with the Yei Edition.</p>
+<p>The Elite has its own stock V016 package: use the Elite one, not the Pro's. Going back to the stock firmware works as with LIVEnPERF; it has not been tried yet with the Yei Edition.</p>
 
 <h2 id="credits">7. Credits and licence</h2>
 <p>LIVEnPERF Yei Edition is built on:</p>
@@ -314,7 +315,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <!-- CHECK: link to the Yei Edition source repository once it is public. -->
 <p class="note">Roland, Juno, Moog, Minimoog, Sequential, Prophet, Yamaha, CS-80 and Farfisa are trademarks of their owners, used only to describe what inspired each synth. LIVEnPERF Yei Edition is not affiliated with them, nor with M-VAVE.</p>
 
-<footer>LIVEnPERF Yei Edition · user manual · beta · <a href="es/" hreflang="es" lang="es">Español</a> · <a href="../">Yei Edition</a></footer>
+<footer>LIVEnPERF Yei Edition · user manual · beta · <a href="es/" hreflang="es" lang="es">Español</a> · <a href="../?lang=en">Yei Edition</a></footer>
 </main>
 </body>
 </html>

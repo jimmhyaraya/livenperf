@@ -39,13 +39,14 @@ figure img{width:240px;max-width:100%;height:auto;border-radius:6px;display:bloc
 figcaption{font-size:13px;color:var(--dim);max-width:240px;margin-top:4px}
 .figs{display:flex;flex-wrap:wrap;gap:14px}
 .note{color:var(--dim);font-size:14.5px}
+@media (max-width:600px){.how{min-width:0}.how,.how tbody,.how tr,.how td{display:block;width:auto}.how tr:first-child{display:none}.how tr{border:1px solid var(--line);border-radius:6px;margin:0 0 10px;padding:8px 10px}.how td{border:0;padding:2px 0}.how td:first-child{white-space:normal;color:var(--amber);font-weight:600}}
 footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-size:13.5px;color:var(--dim)}
 </style>
 </head>
 <body>
 <main>
 <div class="top">
-  <a href="../../">← LIVEnPERF Yei Edition</a>
+  <a href="../../?lang=es">← LIVEnPERF Yei Edition</a>
   <span class="lang"><a href="../" hreflang="en" lang="en">EN</a> · <b>ES</b></span>
 </div>
 
@@ -84,7 +85,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <ul>
 <li><kbd>&lt;</kbd> / <kbd>&gt;</kbd>: el preset anterior o el siguiente, pasando por todos los grupos. Los lugares U vacíos se saltan. <span class="note">(El orden se puede cambiar con el editor web.)</span></li>
 <!-- CHECK: todavía no hay enlace a un editor web de la Yei Edition. -->
-<li><kbd>PATCH</kbd> (toque): los pads pasan a la capa PATCH. <b>Fila de arriba</b> = banco 1–8, <b>fila de abajo</b> = número 1–8. Toca un banco y luego un número. <kbd>OCT−</kbd> / <kbd>OCT+</kbd> eligen el grupo. Toca <kbd>PATCH</kbd> otra vez para volver a los interruptores.</li>
+<li><kbd>PATCH</kbd> (un toque): los pads pasan a la capa PATCH. <b>Fila de arriba</b> = banco 1–8, <b>fila de abajo</b> = número 1–8. Toca un banco y luego un número. <kbd>OCT−</kbd> / <kbd>OCT+</kbd> eligen el grupo. Toca <kbd>PATCH</kbd> otra vez para volver a los interruptores.</li>
 <li><b>Pad 3 (GROUP)</b>: el mismo banco y número en el grupo siguiente (A → B → C → D → M → P → O → E → U). Si ese grupo tiene menos bancos, la pantalla lo avisa.</li>
 </ul>
 <div class="figs">
@@ -96,14 +97,14 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Gira una perilla, toca un pad o mueve un fader y oyes el cambio al instante. Aparece un <b>asterisco</b> después del nombre (<i>Combo Organ*</i>): el sonido ya no es el guardado. Al cargar un preset, el asterisco se va. Los cambios que no guardes se pierden al cargar otro preset o al apagar.</p>
 <p>Todo lo del panel es parte del preset, también RANGE y LEVEL. <b>ARP y HOLD no</b>: mira el <a href="#arp">arpegiador</a>.</p>
 <p>Algunos ajustes son del teclado, no del preset: <b>VOLUME</b>, <b>TUNE</b>, <b>REV TYPE</b>, <b>DLY TYPE</b> y <b>DLY TIME</b>. Se quedan como los dejaste al cambiar de preset. REV LEVEL, DLY LEVEL, DRIVE e INSERT van con el preset.</p>
-<div class="wrap"><table>
+<div class="wrap"><table class="how">
 <tr><th>Quieres…</th><th>Haz esto</th><th>Qué pasa</th></tr>
 <tr><td>Guardar sobre este preset</td><td>Toca <kbd>BT</kbd></td><td>La pantalla dice SAVED. El asterisco se va y aparece la marca blanca <b>EDITED</b>. La próxima vez que abras este preset tendrás tu versión. Los presets de fábrica también se pueden guardar así.</td></tr>
 <tr><td>Guardar como sonido nuevo</td><td>Mantén <kbd>BT</kbd> 2 s</td><td>WRITE: elige un banco U en la fila de arriba (pads 1–4) y luego un número en la fila de abajo. El sonido se guarda ahí con el nombre del preset de origen (por ejemplo WRITTEN U23). Si el lugar está ocupado, la pantalla dice <b>USED: TAP AGAIN</b>: toca el mismo pad otra vez para reemplazarlo. Toca <kbd>BT</kbd> o <kbd>PATCH</kbd> para cancelar.</td></tr>
 <tr><td>Volver a fábrica (un preset)</td><td>Mantén <kbd>SEQ REC</kbd> 2 s</td><td>BACK TO FACTORY: se borra tu versión de este preset y se vuelve a cargar el sonido de fábrica. Los lugares U no tienen sonido de fábrica.</td></tr>
 <tr><td>Volver a fábrica (todos)</td><td>Mantén <kbd>PATCH</kbd> (menú) → SYSTEM → <b>RESTORE ALL</b></td><td>La pantalla pregunta <b>RESTORE ALL PRESETS?</b> <kbd>OCT+</kbd> = YES, <kbd>OCT−</kbd> = NO. Todos los presets editados vuelven a fábrica. Tus sonidos U y el orden que fijaste en el editor se quedan.</td></tr>
 </table></div>
-<p class="note"><b>En el menú</b> (mantén <kbd>PATCH</kbd> o pulsa <kbd>KNOB BANK</kbd>): K3 cambia de pestaña, K4 o <kbd>&lt;</kbd> <kbd>&gt;</kbd> recorren las filas, <kbd>OCT+</kbd> cambia un valor o entra, <kbd>OCT−</kbd> vuelve, y K5–K8 cambian los valores.</p>
+<p class="note"><b>En el menú</b> (mantén <kbd>PATCH</kbd> o toca <kbd>KNOB BANK</kbd>): K3 cambia de pestaña, K4 o <kbd>&lt;</kbd> <kbd>&gt;</kbd> recorren las filas, <kbd>OCT+</kbd> cambia un valor o entra, <kbd>OCT−</kbd> vuelve, y K5–K8 cambian los valores.</p>
 <p class="note">Hasta 128 presets pueden tener una versión editada al mismo tiempo. Si la pantalla dice <b>STOP FIRST</b>, detén lo que está sonando y guarda otra vez.</p>
 <div class="figs">
 <figure><img src="../../img/j106_changed.png" alt="Nombre del preset con asterisco" width="480" height="480" loading="lazy"><figcaption>Cambiado, sin guardar: el asterisco después del nombre.</figcaption></figure>
@@ -166,7 +167,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>1–3</td><td>KNOBS, RANGE, GROUP</td><td>RANGE: 32' → 16' → 8' → 4'</td></tr>
 <tr><td>4–7</td><td>SAW, TRI, SQR, PULSE</td><td>onda del OSC 1</td></tr>
 <tr><td>8</td><td>GLIDE</td><td>glide sí / no (el tiempo se conserva)</td></tr>
-<tr><td>9–11</td><td>OSC 2 +7, +12, −12</td><td>intervalo del OSC 2; toca otra vez el encendido para volver a unísono</td></tr>
+<tr><td>9–11</td><td>OSC 2 +7, +12, −12</td><td>intervalo del OSC 2; toca otra vez el encendido para pasar a unísono</td></tr>
 <tr><td>12</td><td>LEGATO</td><td>sí: legato; no: cada nota se redispara</td></tr>
 <tr><td>13</td><td>LFO TRIG</td><td>NOTE / FREE</td></tr>
 <tr><td>14</td><td>HOLD</td><td>retención del arpegiador</td></tr>
@@ -266,7 +267,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3>Faders</h3>
 <p>F1–F4 son ATTACK, DECAY, SUSTAIN y RELEASE. Al cargar un preset, lo más probable es que los faders no estén donde está su envolvente. Un fader solo toma el control cuando llega al valor del preset, así el sonido nunca salta. Mientras tanto, la pantalla muestra la envolvente del preset en gris, la de los faders en ámbar y una flecha bajo cada fader: <b>▲</b> súbelo, <b>▼</b> bájalo. <b>MANUAL</b> (pad 16; no existe en J-COMBO) toma los cuatro faders de una vez, desde donde están.</p>
 <p><kbd>FADER BANK</kbd> cambia los faders entre ENV → LEVEL → PAN → REV → DLY.</p>
-<figure><img src="../../img/j106_env.png" alt="Vista de envolvente con flechas" width="480" height="480" loading="lazy"><figcaption>Vista de envolvente: preset en gris, faders en ámbar, flechas por recoger.</figcaption></figure>
+<figure><img src="../../img/j106_env.png" alt="Vista de envolvente con flechas" width="480" height="480" loading="lazy"><figcaption>Vista de envolvente: preset en gris, faders en ámbar y flechas en los faders que aún no toman el control.</figcaption></figure>
 
 <h3 id="fx">Página FX (página 3, igual en todos los sintes)</h3>
 <div class="wrap"><table>
@@ -299,7 +300,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>El primer arranque borra los ajustes del firmware original.</li>
 </ul>
 <p><b>Para volver atrás:</b> abre M-UPGRADE, elige el paquete V016 e inicia la actualización.</p>
-<p>El Elite tiene su propio paquete original V016: usa el del Elite, no el del Pro. Volver a fábrica funciona igual que con LIVEnPERF; todavía no se ha probado con la Yei Edition.</p>
+<p>El Elite tiene su propio paquete original V016: usa el del Elite, no el del Pro. Volver al firmware original funciona igual que con LIVEnPERF; todavía no se ha probado con la Yei Edition.</p>
 
 <h2 id="credits">7. Créditos y licencia</h2>
 <p>LIVEnPERF Yei Edition está hecho sobre:</p>
@@ -314,7 +315,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <!-- CHECK: enlazar el repositorio de código de la Yei Edition cuando sea público. -->
 <p class="note">Roland, Juno, Moog, Minimoog, Sequential, Prophet, Yamaha, CS-80 y Farfisa son marcas de sus respectivos dueños y se usan solo para describir en qué se inspira cada sinte. LIVEnPERF Yei Edition no está afiliado a ellos ni a M-VAVE.</p>
 
-<footer>LIVEnPERF Yei Edition · manual de uso · beta · <a href="../" hreflang="en" lang="en">English</a> · <a href="../../">Yei Edition</a></footer>
+<footer>LIVEnPERF Yei Edition · manual de uso · beta · <a href="../" hreflang="en" lang="en">English</a> · <a href="../../?lang=es">Yei Edition</a></footer>
 </main>
 </body>
 </html>
