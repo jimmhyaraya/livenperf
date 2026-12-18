@@ -901,3 +901,5 @@ Object.assign(STR.en, { noAnswer: "The unit did not answer (command {n}). Check 
 Object.assign(STR.es, { noAnswer: "El equipo no respondió (comando {n}). Revisa el cable USB y que ningún otro programa (un DAW u otra pestaña del navegador) esté usando el puerto MIDI del equipo; luego pulsa Leer para ver qué llegó." });
 Object.assign(STR.en, { patOn5: "This place plays the pattern with the song's own arpeggiator (MODE PAT). Pick the pattern below.", patOff5: "MODE PAT is off for this place: a pattern is stored but does not sound until it is on." });
 Object.assign(STR.es, { patOn5: "Este lugar toca el patrón con el arpegiador propio de la canción (MODE PAT). Elige el patrón abajo.", patOff5: "MODE PAT está apagado en este lugar: el patrón queda guardado pero no suena hasta encenderlo." });
+Object.assign(STR.en, { sendSoundOpen: "Close the sound editor before sending: the unit reloads the song and the open sound would change under your edits." });
+Object.assign(STR.es, { sendSoundOpen: "Cierra el editor de sonido antes de enviar: el equipo recarga la canción y el sonido abierto cambiaría bajo tus ediciones." });
