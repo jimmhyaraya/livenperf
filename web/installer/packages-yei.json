@@ -1,26 +1,26 @@
 {
- "version": "0.0-test",
- "source": "Yei Edition test build a2f9910 (edicion-especial/paquetes/0.0-test-a2f9910); the installer for the Yei Edition (SMK-37 Pro and Elite only)",
+ "version": "0.1-test",
+ "source": "Yei Edition test build 3b75739 (edicion-especial/paquetes/0.1-test-3b75739, CI 50349435349); identity family 568",
  "models": {
   "pro": {
    "name": "SMK-37 Pro",
-   "product": "SMK-37 Pro_900",
+   "product": "SMK-37 Pro_568010",
    "board": "smk",
-   "file": "yei-smk37-pro-0.0-test.fwsc",
-   "src": "yei-smk37-pro-0.0-test.fwsc",
+   "file": "yei-smk37-pro-0.1-test.fwsc",
+   "src": "yei-smk37-pro-0.1-test.fwsc",
    "size": 651202,
-   "sha256": "67b11ab4d1dcc71f3b1c0e967e5a24c49ce51a2bf39aa28fc6a393685c681e89",
+   "sha256": "bd0387dd8620abd4d80bc16a99040eeda7c1c6ed7d11b17dcb88fb2f66a76080",
    "enabled": true,
    "warn": "resume"
   },
   "elite": {
    "name": "SMK-37 Elite",
-   "product": "SMK-37 Elite_900",
+   "product": "SMK-37 Elite_568010",
    "board": "smk",
-   "file": "yei-smk37-elite-0.0-test.fwsc",
-   "src": "yei-smk37-elite-0.0-test.fwsc",
+   "file": "yei-smk37-elite-0.1-test.fwsc",
+   "src": "yei-smk37-elite-0.1-test.fwsc",
    "size": 651206,
-   "sha256": "8fa179099768e930b8022aeb123c676bfced9e426a2226b5a37e295193da6807",
+   "sha256": "1bb2bc5cdddbe700d709bac0dbe4e726b6f2181a081a1fb7fd851341a292c343",
    "enabled": true,
    "warn": "resume"
   }
