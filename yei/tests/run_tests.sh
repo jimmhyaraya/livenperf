@@ -180,6 +180,13 @@
 #                   operator envelopes (stages, rates, the voice ending), bit-stable notes, a click-free retrigger, no DC /
 #                   clipping over the factory patches, the macros' directions, PTCH, pack / unpack and the SysEx
 #                   layouts, the 6-voice cap, the cost per voice; demos in build/fm6_demo/.
+# YEI STORE (tests/yei_store_test.c, Yei Edition): the user's versions of the presets and the < / > order
+#                   (src/yei_store.c, src/editor_yei.c) against simulated NOR at 0xB1000..0xBAFFF: save / apply / load /
+#                   reset / reset all, the order (subsets, at / pos, kept by reset all), full at 128, 20000 random operations
+#                   against a model with reboots, compaction (the most dead first; deletions and reset alls kept while they
+#                   hide something), a power cut after every programmed byte / in every erase of 800 operations (the state
+#                   before or after; 150 operations on from cut states), other versions, CRC damage, write protect, the
+#                   editor's cmds 82..89; nothing written outside its area, no page wraps.
 # ROBUST (tests/robust_test.c): damaged or crafted stored data and editor requests: a SLICE scan bounded by the slot,
 #                   a slot that fails its check leaves no zone, engine numbers past the last refused, a retained older
 #                   RAM project bounded, user preset patterns inside their fields, malformed requests never stop PLAY.
@@ -206,6 +213,17 @@ run "flash storage (A/B, torn writes)" "$OUT/storage_test"
 
 $CC -o "$OUT/upreset_test" tests/upreset_test.c
 run "user presets (UP_PUT parser, bank round trip, versions, PHYS DRUM and SAMPLE PERC -> DRUM, grid records, DIGITAL kept)" "$OUT/upreset_test"
+
+# Yei Edition: the preset store (tests/yei_store_test.c) and the SMK flash map / owner tag with its area (they run
+# again below with the package tests); here too, so they run without a firmware build (build/gen only)
+if [ -f build/gen/felucca_tables.h ]; then
+    $CC -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_store_test" tests/yei_store_test.c -lm
+    run "Yei Edition preset store (0xB1000..0xBAFFF): save / load / apply / reset / reset all / order, full at 128, churn against a model, compaction, power cut after every byte and in every erase, versions, CRC damage, editor cmds 82..89" "$OUT/yei_store_test"
+fi
+$CC -DBOARD_SMK37=1 -Ifirmware/hal -o "$OUT/smk_flash_test" tests/smk_flash_test.c
+run "SMK-37 flash map (Yei Edition: with the preset store 0xB1000..0xBAFFF)" "$OUT/smk_flash_test"
+$CC -DBOARD_SMK37=1 -Ifirmware/hal -o "$OUT/smk_owner_test" tests/smk_owner_test.c
+run "SMK-37 store owner tag (Yei Edition: the preset store cleared with the rest)" "$OUT/smk_owner_test"
 
 $CC -o "$OUT/input_test" tests/input_test.c
 run "keys and buttons: fast press, long release, bouncy contacts (one note each), glitches, encoders" "$OUT/input_test"
@@ -500,7 +518,7 @@ else
     run "ASan/UBSan: update loader (other app -> this build)" "$A/ldr_test" "$OUT/old.fwsc" build/felucca.fwsc
     $SCC -DOWN_PKG=1 -o "$A/ota_test" tests/ota_test.c
     run "ASan/UBSan: M-UPGRADE entry (own loader)" "$A/ota_test" build/felucca.fwsc
-    for t in editor_test project_test backup_test robust_test fun10_test fm6bank_test; do
+    for t in editor_test project_test backup_test robust_test fun10_test fm6bank_test yei_store_test; do
         $SCC -o "$A/$t" tests/$t.c -lm
         run "ASan/UBSan: $t" "$A/$t"
     done
