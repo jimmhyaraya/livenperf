@@ -1977,10 +1977,8 @@ UI_SMALL static uint32_t lnp_user_in(uint32_t k, uint32_t skip)   /* (1.4.1) how
     uint32_t i, n, c = 0;
     for (i = 0; i < LNP_SONGS; i++) {
         const lnp_csong_t *s = lnp_csong(i);
-        if (i == skip)
-            continue;
         const lnp_pl5_t *q = ((const lnp_c5song_t *)s)->pl;   /* (2.0: v5 by record, as stored) */
-        for (n = 0; lnp_used(i) && n < LNP_SNDS; n++)
+        for (n = 0; i != skip && lnp_used(i) && n < LNP_SNDS; n++)
             if (s->ver == LNP_VER5 ? (q[n].f & LNP_F5_KIND) == 1u && (q[n].rhi & 0x80u) &&
                                          ((uint32_t)q[n].rlo | (q[n].rhi & 0x7Fu) << 8) == k + 1u
                                    : (s->plc[n].kind & LNP_PL_KIND) == LNP_SND_PART &&
