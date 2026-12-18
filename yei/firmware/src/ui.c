@@ -1351,7 +1351,11 @@ static void apply_preset_rec(track_t *t, uint32_t pi, const preset_t *over)
         return;                                       /* (core.h drum_from_perc) */
     }
     load_begin(t, UNDO_SOUND);
+#if YEI
+    load_req |= (uint8_t)(1u << trk_index(t));        /* YEI-A-02: what sounds ends (MONO/POLY may change); the keys held, */
+#else                                                 /* the ARP and HOLD's chord go on (seq.c events_block) */
     panic_req |= (uint8_t)(1u << trk_index(t));       /* MONO/POLY may change: release what sounds */
+#endif
     t->user = 0;
     if (t == TSEL)
         sync_reload = 1;
