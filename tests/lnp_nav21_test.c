@@ -431,7 +431,8 @@ int main(int argc, char **argv)
             old += strstr(LNP_TIPS[i], "FOR SOUNDS") || strstr(LNP_TIPS[i], "ALGO: BPM ") ||
                    strstr(LNP_TIPS[i], "PRESET  ALGO") || strstr(LNP_TIPS[i], "PRESET  K4");
         }
-        CHECK(knobs == 1 && algo == 1 && seq == 1 && song == 1 && !old && LNP_NTIP == (BOARD_SMK37 ? 24u : 14u),
+        CHECK(knobs == 1 && algo == 1 && seq == 1 && song == 1 && !old && LNP_NTIP == (BOARD_SMK37 ? 25u : 14u),   /* (2.1, UX: the SMK's
+              * K5-K8 tip two, K5 FILTER, K6 SPACE / K7 DUST, K8 PUNCH: 24 before) */
               "the tips: the wheels, ALGO: BPM, SEQ: THE DRUMS, A BANK CAN BE A SONG once each, nothing old (%u tips)",
               (unsigned)LNP_NTIP);
         CHECK(!strcmp(LNP_GD_SMALL[0], BOARD_SMK37 ? "PLAY FIRST, LEARN LATER" : "WELCOME TO LIVENPERF\nEVERY PRESET BY TYPE OR ENGINE"),

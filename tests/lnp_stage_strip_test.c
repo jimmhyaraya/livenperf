@@ -94,6 +94,11 @@ int main(void)
                           ph ? " moved" : "", r);
                 if (ph && text_w(&FONT_S, lnp_bw(LNP_TIPS[i])) > 208u)
                     CHECK(r >= 212u, "tip %u moved: its end not seen (rightmost x %u)", i, r);
+                CHECK(ph || !BOARD_SMK37 || text_w(&FONT_S, lnp_bw(LNP_TIPS[i])) <= 208u, "SMK-37 tip %u \"%s\": %u px, wider "
+                      "than the band's 208 (2.1, UX: whole, never moving)", i, lnp_bw(LNP_TIPS[i]),
+                      (unsigned)text_w(&FONT_S, lnp_bw(LNP_TIPS[i])));
+                CHECK(ph || strlen(lnp_bw(LNP_TIPS[i])) <= 30u, "tip %u \"%s\": past 30 letters (the band's window moves "
+                      "28 of them, tb 40)", i, lnp_bw(LNP_TIPS[i]));
             }
         }
     }
