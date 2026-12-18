@@ -41,7 +41,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.31.4";
+export const EDITOR_VERSION = "0.32.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -76,7 +76,7 @@ const NAMES_ID = 96;
 let namesOnUnit = false;
 async function namesRead() {
   namesOnUnit = false;
-  if (!dev) return;
+  if (!dev || is21()) return;
   try {
     const it = (await bkList(dev.rq)).find((x) => x.id === NAMES_ID);
     if (!it || it.len !== 4) return;
@@ -86,12 +86,29 @@ async function namesRead() {
   } catch (e) { console.warn("NAMES", e); }
 }
 async function namesWrite() {
-  if (!dev || !namesOnUnit) return;
+  if (!dev || !namesOnUnit || is21()) return;
   try { await bkWrite(dev.rq, NAMES_ID, Uint8Array.from([0x4E, names === "banks" ? 1 : 0, 0, 0])); }
   catch (e) { sayErr(e); }
 }
+// (2.1, Jim 2026-12-18: "the presets first") the unit says PRESET (before: sound), BANK (song), BANK LIST (setlist): one word, no SETUP NAMES.
+// A unit of 2.1 or later (its identity, FM-1_5672nn with nn >= 10) is always in the bank words and in the preset words
+const is21 = () => !!(typeof dev !== "undefined" && dev && dev.id && dev.id.version >= 567210);
+const PW = {
+  en: [[/\bSounds\b/g, "Presets"], [/\bsounds\b/g, "presets"], [/\bSOUNDS\b/g, "PRESETS"], [/\bSound\b/g, "Preset"], [/\bsound\b/g, "preset"], [/\bSOUND\b/g, "PRESET"]],
+  es: [[/\bSonidos\b/g, "Presets"], [/\bsonidos\b/g, "presets"], [/\bSONIDOS\b/g, "PRESETS"], [/\bSonido\b/g, "Preset"], [/\bsonido\b/g, "preset"], [/\bSONIDO\b/g, "PRESET"]],
+};
+function presetWords(s) {
+  if (!is21()) return s;
+  if (Array.isArray(s)) return s.map(presetWords);
+  if (typeof s !== "string") return s;
+  return s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
+}
 function bankWords(s) {
-  if (names !== "banks") return s;
+  if (names !== "banks" && !is21()) return presetWords(s);
+  if (names !== "banks" || is21()) s = bankWords1(s);
+  return presetWords(s);
+}
+function bankWords1(s) {
   if (Array.isArray(s)) return s.map(bankWords);
   if (typeof s !== "string") return s;
   return s.split(/(\{[^}]*\})/).map((x) => {           // (the {placeholders} as they are)
@@ -193,6 +210,7 @@ function header() {
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = T(e.dataset.t);
   for (const e of document.querySelectorAll("[data-tip]")) e.title = T(e.dataset.tip);   // (Jim: what each button is for)
   $("bLang").textContent = T("lang");
+  $("sNames").hidden = is21(); if ($("sNames").previousElementSibling && $("sNames").previousElementSibling.classList.contains("hlp")) $("sNames").previousElementSibling.hidden = is21();   // (2.1: one word, no SETUP NAMES)
   for (const a of document.querySelectorAll("footer.foot a")) if (/emu/.test(a.getAttribute("href"))) a.textContent = T("emu");   // (QW-31-H09)
   const s = $("status");
   s.textContent = dev ? T("connectedTo", { name: dev.label || dev.name }) : st.source === "file" ? T("fromFile") : T("notConnected");
@@ -217,7 +235,8 @@ async function connect(how) {
     const onLost = () => { dev = null; glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: new URLSearchParams(location.search).get("fw") === "2.0", engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: ["2.0", "2.1"].includes(new URLSearchParams(location.search).get("fw")), engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
