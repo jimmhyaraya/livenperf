@@ -13,8 +13,9 @@
  *   PADS     KNOBS RANGE GROUP | VIB ON (LFO > PITCH on / off, the depth kept) | VIB FAST (the vibrato's rate: 4.6 /
  *            7.8 Hz) | PERC (on / off, the kind kept: 2ND first) | ROTARY (OFF -> SLOW -> FAST) | BASS (the bass
  *            manual: an octave down, MONO legato; again: back, POLY) |
- *            the eight COMBO registrations: GARAGE (C-FUL), SKA (C-STR), SURF (C-RED), PSYCH (C-MIX), BRIGHT (C-248),
- *            DEEP (C-BAS: 16' and 8'); SUB / BODY / TOP back to 0 (MELLOW C-SFT and SOLO C-FLT on K1) | HOLD ARP
+ *            pads 9..13: GARAGE (C-FUL), SKA (C-STR), SURF (C-RED), PSYCH (C-MIX), BRIGHT (C-248) | 14 HOLD | 15 ARP |
+ *            16 DEEP (C-BAS: 16' and 8'); a registration puts SUB / BODY / TOP back to 0 (all eight, MELLOW and SOLO
+ *            too, on K1)
  *   SEQ      held: ROTARY FAST (the speed switch held), as before on the release
  *   SEQ PLAY ROTARY SLOW <-> FAST (from OFF: FAST) */
 #include "yei_panels_common.h"
