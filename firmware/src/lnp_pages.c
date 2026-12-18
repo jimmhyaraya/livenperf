@@ -2279,8 +2279,14 @@ UI_SMALL static void lnp_brw_knob(uint32_t k, int32_t s)  /* (lnp_ui.c lnp_on_kn
         }
         if (v != lnp_bsel)
             lnp_bgo(v, 1);
-    } else if (k == 1u && s) {                           /* TYPE: ALL FAV USER BASS .. FX ---- */
-        lnp_btype = (uint8_t)(((int32_t)lnp_btype + s % 12 + 12) % 12);
+    } else if (k == 1u && s) {                           /* TYPE: ALL USER BASS .. FX ---- FAV (2.1, UX, the coordinator:
+                                                          * FAV last, not the first turn's dead end with none yet; the
+                                                          * values stay: 0 ALL, 1 FAV, 2 USER, 3 + BK_*, 11 ----) */
+        static const uint8_t ORD[12] = {0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1};
+        uint32_t i = 0;
+        while (i < 11u && ORD[i] != lnp_btype)
+            i++;
+        lnp_btype = ORD[((int32_t)i + s % 12 + 12) % 12];
         lnp_bfix(1);
     } else if (k == 2u && s) {                           /* the engine: ALL, ANALOG .. (not a retired one, 1.1) */
         for (; s; s -= d)

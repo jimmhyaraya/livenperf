@@ -690,7 +690,7 @@ int main(void)
             e0 = trk[0].eng_req, u0 = trk[0].user;
             open_page(GR_BROWSE);
             frames(2);
-            lnp_brw_knob(1, 2);                          /* TYPE: USER */
+            lnp_brw_knob(1, 1);                          /* TYPE: USER (2.1: ALL USER .. FAV) */
             frames(2);
             CHECK(lnp_btype == 2u && lnp_bok(LNP_BO + 2u), "1.4.1: BROWSE, TYPE USER: U03 shown (%u)", lnp_btype);
             while (lnp_bsel < LNP_BO + 2u && lnp_bnext((int32_t)lnp_bsel, 1) <= LNP_BO + 2u)
