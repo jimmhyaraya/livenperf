@@ -1372,10 +1372,13 @@ UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of
     lnp_cap_nobpm = 0;                                   /* edited not stored asks, V21-04) */
     return u;
 }
+static void lnp_bun_brw_back(void);
 UI_SMALL static int lnp_nsv_hold(void)
 {
     if (lnp_show)
         return 0;
+    lnp_bun_brw_back();                                  /* (2.1, QA fuzz: a row only tried on PRESETS: given back
+                                                         * first, lost by no bank change) */
     if ((lnp_cue != LNP_NONE && lnp_cue_ok) || !lnp_nsv_lost())
         return 0;
     if (lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000) {

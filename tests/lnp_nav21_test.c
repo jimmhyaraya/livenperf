@@ -872,6 +872,38 @@ int main(int argc, char **argv)
          CHECK(!memcmp(o1, o2, sizeof o1) && v1.ph[0] == v2.ph[0], "21: LOFI on TRIO's voice: the arp's third step "
                "(the same sound as its counter above 0)"));
 
+    /* 22. (2.1, QA fuzz, the coordinator) a row only tried on PRESETS is not "NOT SAVED": the pedal's BANK+ and a PC
+     *     there change the bank at once (the preset tried given back first, as HOME does); a preset edited before
+     *     PRESETS still asks, its edit kept, and again goes: the new bank clean, the edit not given back to it */
+    for (i = 0; i < 3u; i++)
+        FORK(uint32_t c = lnp_cur, e, p, w, at = (uint32_t)lnp_at(lnp_cur, lnp_spos) + 1u;
+             int16_t a = 0;
+             lnp_ped[LNP_PA_SONGU] = 20;
+             track_select(0); frames(2);
+             if (i == 2u)
+                 edit_preset(), a = trk[0].p[P_ATK];
+             press(B_SAVE);
+             CHECK(g_now() == GR_BROWSE && song.sel == 0u, "22 %u: PRESETS, track 1", i);
+             e = trk[0].eng_req, p = trk[0].preset;
+             knob(EN_SELECT, 4);
+             CHECK((trk[0].eng_req != e || trk[0].preset != p) && lnp_nsv_lost(), "22 %u: a row tried (%u %u, was %u %u)", i,
+                   trk[0].eng_req, trk[0].preset, e, p);
+             w = at < lnp_set.n ? lnp_set.slot[at] : LNP_NONE;
+             fm1_ms += 1000; ui.msg_t = 0;
+             if (i == 1u)
+                 lnp_mq[lnp_mq_w % LNP_MQ] = 0x8000u | at, lnp_mq_w++, frames(3);   /* (a PC: that place) */
+             else
+                 pedal(20, 127), pedal(20, 0), frames(3);
+             if (i == 2u) {
+                 CHECK(lnp_cur == c && NSV_ASKED() && lnp_snd_edited(0) && trk[0].p[P_ATK] == a, "22: edited before PRESETS: "
+                       "pedal BANK+ asks, the edit kept (%u, %s, ATK %d, was %d)", lnp_cur, MSG_NOW(), trk[0].p[P_ATK], a);
+                 fm1_ms += 500; pedal(20, 127); pedal(20, 0); frames(3);
+             }
+             CHECK(w != LNP_NONE && lnp_cur == w && (i == 2u || !NSV_ASKED()) && !lnp_nsv_lost(), "22 %u: the bank at once, "
+                   "no NOT SAVED (%u, want %u, %s; unsaved %d)", i, lnp_cur, w, MSG_NOW(), lnp_nsv_lost());
+             press(B_HOME); frames(3);
+             CHECK(lnp_stage && !lnp_nsv_lost(), "22 %u: HOME: STAGE, the bank as it loads (unsaved %d)", i, lnp_nsv_lost()));
+
     if (fails)
         printf("lnp_nav21: %d failures\n", fails);
     else
