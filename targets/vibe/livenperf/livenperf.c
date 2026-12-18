@@ -454,11 +454,20 @@ static const char *const V_HELP[] = {
 /* (Jim 2026-12-16, in REAPER: "which one is ENTER?") the first start's one screen: the way down, up and around. Any
  * control closes it (that press does nothing else); the HOME help above has it all again */
 static const char *const V_QUICK[] = {
+#if LNP_V21                                        /* (2.1, UX: the most used first; what ENTER gives, not "down") */
+    "B", "the preset \xC2\xB7 in lists: the rows", "DATA PUSH / ENTER", "on STAGE: all presets, banks, bank list",
+    "A", "the bank \xC2\xB7 in lists: the tabs", "RETURN", "back (held 3 s: SHOW / REH)",
+    "DATA", "tempo on STAGE \xC2\xB7 elsewhere: KNOB 1", "K1-K6", "SEL ENV LFO ARP FX: edit the preset \xC2\xB7 SEQ: drums",
+    "PLAY", "the bank plays", "DATA PUSH held", "store the bank",
+    "F1-F6 / TOUCH", "the row on screen, rows and tabs", "HOME", "every control, any time",
+    "", "ANY BUTTON OR KNOB: START"};
+#else
     "DATA PUSH / ENTER", VT("SAVE: one level down (DATA held: store)", "SAVE: down; STAGE: the lists (held: store)"), "RETURN", "up a level (held 3 s: SHOW / REH)",
     "A", VT("levels: STAGE, SETLIST, SONG, SOUNDS", "STAGE: the bank; lists: the tabs"), "B", VT("STAGE: the sound; elsewhere: pages", "STAGE: the preset; lists: rows; else pages"),
     "DATA", "STAGE: tempo; elsewhere: KNOB 1", "K1-K6", VT("SEL ENV LFO ARP FX: sound; SEQ: drums", "SEL ENV LFO ARP FX: preset; SEQ: drums"),
     "PLAY", VT("the song plays", "the bank plays"), "F1-F6 / TOUCH", "the row on screen, rows and tabs",
     "HOME", "every control, any time", "", "ANY BUTTON OR KNOB: START"};
+#endif
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
 static void v_event(const vibe_event *e)
