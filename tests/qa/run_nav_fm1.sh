@@ -29,8 +29,14 @@ if [ -z "$CONTRACT" ]; then
     fi
 fi
 echo "nav_fm1: 2.0 contract $( [ "$CONTRACT" = 1 ] && echo 'present: SELECT on STAGE = the sound, ALGORITHM = the tempo' || echo 'absent: SELECT on STAGE = the tempo')"
+# 2.1's (the presets first: HOME and the PRESETS knob, lnp_lists_pg in firmware/src); CONTRACT21=0|1 forces it
+if [ -z "$CONTRACT21" ]; then
+    CONTRACT21=0
+    grep -q 'lnp_lists_pg' firmware/src/*.h 2>/dev/null && CONTRACT21=1
+fi
+echo "nav_fm1: 2.1 contract $( [ "$CONTRACT21" = 1 ] && echo 'present: HOME back where a page was opened, PRESETS walks no levels' || echo absent)"
 # shellcheck disable=SC2086
-cc $CF -DQA_V20_CONTRACT=$CONTRACT -I build/gen -I firmware/src -I firmware/hal -I tests -o "$BIN" tests/qa/nav_fm1_test.c -lm
+cc $CF -DQA_V21_CONTRACT=$CONTRACT21 -DQA_V20_CONTRACT=$CONTRACT -I build/gen -I firmware/src -I firmware/hal -I tests -o "$BIN" tests/qa/nav_fm1_test.c -lm
 KNOWN="$(pwd)/tests/qa/nav_fm1_known.txt"
 rc=0
 export ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=0}

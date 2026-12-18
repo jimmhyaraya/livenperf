@@ -86,6 +86,23 @@ static void in_hold(uint32_t b, uint32_t ms) { hold(b, ms); }
 static void in_enc(uint32_t e, int32_t d) { enc(e, d); }
 static void qa_inkey(int on) { if (on) fm1_in.notes |= 1u << 4; else fm1_in.notes &= ~(1u << 4); }
 #endif
+/* 2.1 (the presets first, v21/spec-nav-2.1; QA_V21_CONTRACT, nav_fm1_test.c): SAVE on STAGE opens the lists (PRESETS
+ * at first, then the one last shown), SAVE on PRESETS puts the preset in the bank; the bank's pages (PLACES first)
+ * from BANKS' SAVE. 2.0: SAVE twice (SETLIST, SONG) */
+static void to_stage(void);
+static void to_bank(void)                                  /* from STAGE, the user's way: the bank's pages */
+{
+#if QA_V21_CONTRACT
+    in_press(B_SAVE), settle();
+    in_enc(EN_SELECT, -1), settle();                       /* (PRESETS: the lists' first, no wrap) */
+    in_enc(EN_SELECT, -1), settle();
+    in_enc(EN_SELECT, 1), settle();                        /* BANKS, on the bank loaded */
+    in_press(B_SAVE), settle();                            /* (loaded again) PLACES; the parts shown: BANK */
+#else
+    in_press(B_SAVE), settle();
+    in_press(B_SAVE), settle();
+#endif
+}
 
 /* ------------------------------------------------------------------ texts --- */
 #define NTX 600u
@@ -313,6 +330,28 @@ static void c_levels(void)
 {
     uint32_t lv[8], n = 0, i;
     char k[112];
+#if QA_V21_CONTRACT
+    in_press(B_SAVE), settle();                            /* (2.1: STAGE > the lists > the bank's pages, HOME back up) */
+    if (lnp_stage || lv_now() != 1u)
+        viol("STGSAVE", "level", "SAVE on STAGE (2.1): level %u, want 1 (the lists)", lv_now());
+    to_stage();
+    to_bank();
+    if (lnp_stage || lv_now() != 2u)
+        viol("STGSAVE", "level", "BANKS > SAVE (2.1): level %u, want 2 (the bank's pages)", lv_now());
+    in_press(B_HOME), settle();
+    if (lnp_stage || lv_now() != 1u) {
+        skey(k, sizeof k);
+        viol("STGHOME", "level", "HOME (2.1) from the bank's pages: level %u, want 1 (%s)", lv_now(), k);
+    }
+    in_press(B_HOME), settle();
+    printf("    SAVE from STAGE (2.1): the lists, BANKS > SAVE the bank's pages; HOME back to %s\n", lnp_stage ? "STAGE" : "?");
+    if (!lnp_stage) {
+        skey(k, sizeof k);
+        viol("STGHOME", "back", "HOME x2 from the bank's pages: not back on STAGE (%s)", k);
+    }
+    (void)lv, (void)n, (void)i;
+    return;
+#endif
     lv[n++] = lv_now();
     for (i = 0; i < 4u; i++) {
         uint32_t l0 = lv_now();
@@ -929,8 +968,7 @@ static int go_mix(void)
 {
     uint32_t i;
     char k[112];
-    for (i = 0; i < 2u; i++)
-        in_press(B_SAVE), settle();
+    to_bank();
     for (i = 0; i < 8u && strcmp(lnp_sv_screen(), "MIX"); i++)
         in_enc(EN_SELECT, 1), settle();
     if (!strcmp(lnp_sv_screen(), "MIX"))
@@ -1183,8 +1221,7 @@ static void c_qf51(void)
     tx_on = 1;
     choose_first();
     to_stage();
-    for (i = 0; i < 2u; i++)
-        in_press(B_SAVE), settle();
+    to_bank();
     lv = lv_now();
     for (i = 0; i < 10u && strcmp(lnp_sv_screen(), "MIX"); i++, steps++) {
         snprintf(pv, sizeof pv, "%s", lnp_sv_screen());
@@ -1269,8 +1306,7 @@ static void c_qf53(void)
     choose_first();
     to_stage();
     a = QA_CHOSEN();
-    for (i = 0; i < 2u; i++)
-        in_press(B_SAVE), settle();
+    to_bank();
     for (i = 0; i < 8u && !(cur_page()->graph == GR_LSCNL && !ui.home && cur_page()->scope != SC_TRK); i++)
         in_enc(EN_SELECT, 1), settle();
     if (cur_page()->graph != GR_LSCNL || ui.home) {
@@ -1399,9 +1435,15 @@ static void c_qf56(void)
     tx_on = 1;
     choose_first();
     to_stage();
-    for (i = 0; i < 6u && strcmp(lnp_sv_screen(), "SOUNDS"); i++)
+#if QA_V21_CONTRACT
+#define QA_SOUNDS "PLACES"                                 /* (2.1: SOUNDS is PLACES, the bank's first page) */
+    to_bank();
+#else
+#define QA_SOUNDS "SOUNDS"
+#endif
+    for (i = 0; i < 6u && strcmp(lnp_sv_screen(), QA_SOUNDS); i++)
         in_press(B_SAVE), settle();
-    if (strcmp(lnp_sv_screen(), "SOUNDS")) {
+    if (strcmp(lnp_sv_screen(), QA_SOUNDS)) {
         skey(k, sizeof k);
         viol("QF56", "SOUNDS", "SAVE from STAGE: no SOUNDS (%s)", k);
         return;

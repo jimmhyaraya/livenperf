@@ -137,7 +137,8 @@ static void case_guide(void)
         for (n0 = 0; n0 < qa_txt_n; n0++)
             ;
         if (i == 2u)
-            CHECK("SMK-GD-2", drawn("BT") && !drawn("HOLD EDIT"), "screen 2 names BT (HOLD BT 1 S), not EDIT");
+            CHECK("SMK-GD-2", drawn("PARA") && !drawn("HOLD EDIT"),   /* (2.1, Jim 2026-12-18: SAVE, all the presets; */
+                  "screen 2 names PARA (PARA: ALL PRESETS), not EDIT");       /* HOLD BT 1 S before) */
         if (i == 4u)
             CHECK("SMK-GD-3", drawn("PATCH") && drawn("PARA") && !drawn("HOME =") , "screen 4 names PATCH / PARA");
         press(PARA);

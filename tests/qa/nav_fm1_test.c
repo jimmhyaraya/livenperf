@@ -37,6 +37,14 @@
 #ifndef QA_V20_CONTRACT
 #define QA_V20_CONTRACT 0
 #endif
+/* 2.1 "the presets first" (v21/spec-nav-2.1): level 1 the lists (PRESETS BANKS BANK LIST), 2 the bank's pages; HOME
+ * from a list = STAGE, from the bank's pages = the lists, from a sound's or the drums' pages = where their button
+ * opened them (lnp_ret: HOMEPATH tells those ways apart as it does fs / fx); the PRESETS knob (EN_PRESET) walks no
+ * levels: STAGE stays (the bank), a list stays on its page (its rows), anywhere else nothing. Built with
+ * -DQA_V21_CONTRACT=1 (run_nav_fm1.sh: when firmware/src has lnp_lists_pg) */
+#ifndef QA_V21_CONTRACT
+#define QA_V21_CONTRACT 0
+#endif
 #define LNP_CUT_CHECK 1
 #include "editor_host.c"
 #include <sys/mman.h>
@@ -499,6 +507,12 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
     if (stage0 || glo0 || sub0)
         ;
     /* HOME */
+#if QA_V21_CONTRACT
+    if (a == A_HOME && !sub0 && !stage0 && !glo0) {
+        if (lv0 == 1u ? !lnp_stage : lv0 == 2u ? lv1 != 1u : !(lnp_stage || lv1 < lv0))
+            viol("HOMELV", sg, "HOME (2.1): level %u -> %u (%s)", lv0, lv1, k1);
+    } else
+#endif
     if (a == A_HOME && !sub0) {
         if (stage0) {
             if (!lnp_stage || !strstr(msg_log, "HOLD 3"))
@@ -520,6 +534,13 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
     if (a == A_HOME && sub0 && strcmp(k0, k1) == 0)
         viol("HOMESUB", sg, "HOME in a sub-screen changed nothing");
     /* PRESETS: a level, as HOME / SAVE would */
+#if QA_V21_CONTRACT
+    if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_PRESET && !sub0) {   /* (2.1: no level: the bank, the rows, nothing) */
+        size_t t0 = strcspn(k0, "|");
+        if (stage0 ? !lnp_stage : lv0 == 1u ? lv1 != 1u || strncmp(k0, k1, t0 + 1u) : strcmp(k0, k1) != 0)
+            viol("PRESLV", sg, "PRESETS (2.1) on %s: %s", stage0 ? "STAGE" : lv0 == 1u ? "a list" : "a page", k1);
+    } else
+#endif
     if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_PRESET && !sub0) {
         int d = EDET[(a - A_ENC0) % 4u] > 0 ? 1 : -1;
         uint32_t top = nosong0 ? 1u : parts ? 5u : 4u;
@@ -703,7 +724,11 @@ static void home_paths(void)
                 close(fd[0]);
                 alarm(120);
                 replay(pa, n);
+#if QA_V21_CONTRACT
+                snprintf(pre, sizeof pre, "fs%u fx%u rt%u", lnp_from_stg, lnp_fx_back != 0, lnp_ret);   /* (2.1: the origin) */
+#else
                 snprintf(pre, sizeof pre, "fs%u fx%u", lnp_from_stg, lnp_fx_back != 0);
+#endif
                 press(B_HOME);
                 settle();
                 skey(k, sizeof k);
@@ -802,7 +827,8 @@ int main(int argc, char **argv)
              * opened from STAGE, FX from a sound's page, STAGE itself, GLO) */
             char h[112], pr[112], sg[300];
             uint32_t ap = A_ENC0 + EN_PRESET * 4u + 1u;
-            if (S->res[A_HOME].valid && S->res[ap].valid && !strstr(nd->key, " SHOW") && !strstr(nd->key, " ASK")) {
+            if (!QA_V21_CONTRACT &&                        /* (2.1: PRESETS walks no levels: not HOME's twin) */
+                S->res[A_HOME].valid && S->res[ap].valid && !strstr(nd->key, " SHOW") && !strstr(nd->key, " ASK")) {
                 snprintf(h, sizeof h, "%s", S->res[A_HOME].key), snprintf(pr, sizeof pr, "%s", S->res[ap].key);
                 strip_act(h), strip_act(pr);
                 if (strcmp(h, pr) && strncmp(h, "STAGE|", 6) && strncmp(nd->key, "STAGE|", 6) && !strstr(nd->key, "PICKER") &&
