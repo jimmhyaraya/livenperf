@@ -7,7 +7,7 @@ Base: Jr-106 by FLM Firmware Lab (Fabio Lopes Music), https://github.com/fabiolo
 Jr-106 itself is built on Felucca by Leo Kuroshita (@kurogedelic), Hugelton Instruments (GPL-3.0-only),
 with the SMK-37 layer by M. Geisler (genkigenki). All their notices are kept unchanged.
 
-Yei Edition changes (LIVEnPERF project, jimmhy araya, 2026-12-18) are marked "Yei Edition" in the sources.
+Yei Edition changes (LIVEnPERF project, Jimmhy Araya, 2026-12-18) are marked "Yei Edition" in the sources.
 Engines LADDER and POLYMOD come from LIVEnPERF (GPL-3.0-only, Copyright (C) 2026 Jimmhy Araya).
 
 Engines (Yei Edition, 2026-12-18), from LIVEnPERF branch v20-sounds (GPL-3.0-only, Copyright (C) 2026 Jimmhy Araya):

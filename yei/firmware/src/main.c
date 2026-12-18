@@ -115,7 +115,8 @@ static void smk_faders(void)
             if (*pv != (int16_t)(bk == 1 ? (int32_t)v - 64 : (int32_t)v)) {
                 *pv = (int16_t)(bk == 1 ? (int32_t)v - 64 : (int32_t)v);
 #if YEI
-                jr_mark_edit(&trk[i]);                    /* Yei Edition: an edit of the patch (the asterisk) */
+                if (bk != 1u)                             /* Yei Edition: an edit of the patch (the asterisk); PAN is the */
+                    jr_mark_edit(&trk[i]);                /* track's, not the patch's (QA YEI-P-20) */
 #endif
             }
         }

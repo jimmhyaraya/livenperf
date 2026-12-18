@@ -244,7 +244,7 @@ static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
     t->p[id] = (int16_t)v;
     (void)motion_capture(t, id, (int16_t)v);
 #if YEI
-    if (yei_cc_io && id != P_AHOLD && id != P_AMODE)   /* Yei Edition: an edit of the patch, as a knob's (the asterisk; */
+    if (yei_cc_io && id != P_AHOLD && id != P_AMODE && id != P_PAN)   /* Yei Edition: an edit of the patch (the asterisk; PAN: the track's, QA YEI-P-20; */
         *yei_cc_io |= (uint8_t)(1u << trk_index(t));   /* ARP / HOLD: performance switches, not marked) */
 #endif
 }
