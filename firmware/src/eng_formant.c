@@ -103,6 +103,7 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     const int16_t *p = t->p;
     fres_t r1, r2, r3, r4;
     int32_t fa[3], ba[3], fb[3], bb[3], k, j, buzz, oq, tilt, gv, gn, og, ogk;
+    pe_rmp_t rg[4];
     uint32_t inc = m->inc, i, te, tp, rp, rn, ratio, bws, f0;
     uint32_t ph = v->ph[0];
     int32_t y1 = v->s[0], y2 = v->s[1], y3 = v->s[2], y4 = v->s[3], y5 = v->s[4], y6 = v->s[5];
@@ -158,6 +159,17 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     og = 13000 - ((p[P_E6] - 64) * 50);                 /* output: narrower bands ring louder */
     og = (int32_t)(((int64_t)og * fmt_ratio((60 * 16 - v->pitch_cur) / 4)) >> 16);   /* 1.5 dB / oct: low notes are sparse pulses */
     ogk = (og >> 2) * (4 + (buzz >> 10));               /* presence k = 1 .. 4.9 */
+    if (pe_moved(t, P_E4) | pe_moved(t, P_E5) | pe_moved(t, P_E6) | (m->shp0 != m->shape)) {   /* LIVEnPERF 2.2: BUZZ,
+         * BRTH, Q or an ENV / LFO amount on SHP moved: the
+         * voicing, the noise and the output's gains from the last block's to this one's over the block (they stepped:
+         * up to 3 times the voice's slope, tests/lnp_ramp_test.c); at rest as they were */
+        int32_t b0 = clamp((pe_was(t, P_E4) << 8) + m->shp0 - (64 << 8) + (v->vel - 96) * 40, 0, 127 << 8), q0 = pe_was(t, P_E6);
+        int32_t o0 = (int32_t)(((int64_t)(13000 - ((q0 - 64) * 50)) * fmt_ratio((60 * 16 - v->pitch_cur) / 4)) >> 16);
+        pe_rmp(&rg[0], 32767 - pe_was(t, P_E5) * pe_was(t, P_E5) * 2, gv), pe_rmp(&rg[1], pe_was(t, P_E5) * 258, gn);
+        pe_rmp(&rg[2], o0, og), pe_rmp(&rg[3], (o0 >> 2) * (4 + (b0 >> 10)), ogk);
+        gn |= pe_was(t, P_E5);
+    } else
+        pe_rmp(&rg[0], gv, gv), pe_rmp(&rg[1], gn, gn), pe_rmp(&rg[2], og, og), pe_rmp(&rg[3], ogk, ogk);
 
     for (i = 0; i < n; i++) {
         int32_t e, x, a, s;
@@ -169,9 +181,10 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             e = 0;
         e += blep(ph - te, inc) >> 1;                   /* the closure step, band-limited */
         lp += ((e - lp) * tilt) >> 14;
-        x = (lp * gv) >> 15;
+        x = (lp * pe_rmp_next(&rg[0])) >> 15;
+        og = pe_rmp_next(&rg[2]), ogk = pe_rmp_next(&rg[3]);
         if (gn) {
-            int32_t nz = (((int32_t)(noise32(&nst) >> 16) - 32768) * gn) >> 15;
+            int32_t nz = (((int32_t)(noise32(&nst) >> 16) - 32768) * pe_rmp_next(&rg[1])) >> 15;
             x += ph < te ? nz : nz >> 1;                /* aspiration follows the glottal opening */
         }
         /* F1 -> F2 -> F3 -> F4, Q30, rounded; the signal x 64 inside: the rounding

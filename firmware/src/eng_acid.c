@@ -33,6 +33,7 @@ static void acid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t acc = v->s[6] ? p[P_E5] : 0, fe = v->s[5], pile = v->s[7], st[5], gk, k, cut, g;
     int32_t kd = 120000 / (2 + p[P_E4]);                        /* Q30 a sample: tau 0.1 .. 2.5 s */
     int32_t drv = 4096 + p[P_E6] * 96;
+    pe_rmp_t rd;                                                /* LIVEnPERF 2.2: DRV moved, a ramp (was a step) */
     if (m->fine)
         inc += (uint32_t)((int32_t)(inc >> 12) * m->fine);
     for (i = 0; i < 5u; i++)
@@ -44,11 +45,12 @@ static void acid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     gk = lad_gk(cut);
     k = p[P_E2] * 15800 / 127 + acc * 8;
     g = 32767 + acc * 120;                                      /* the accent: up to ~+3 dB */
+    pe_rmp(&rd, 4096 + pe_was(t, P_E6) * 96, drv);
     for (i = 0; i < n; i++) {
         int32_t s = sq ? osc_pulse(ph, inc, 0x80000000u) : osc_saw(ph, inc), y;
         ph += inc;
         y = lad4(s >> 1, st, gk, k);
-        y = softclip((y * drv) >> 12);
+        y = softclip((y * pe_rmp_next(&rd)) >> 12);
         out[i] += mulq15(mulq15(mulq15(y, g), amp_at(m, i)), VOICE_FS) << 1;
     }
     v->ph[0] = ph;

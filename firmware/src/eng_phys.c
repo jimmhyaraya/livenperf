@@ -180,16 +180,33 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     if (S->model != md)                                  /* MODEL changed under a sounding note */
         phys_reset(S, md, rng());
     switch (md) {
-    case PM_MODAL: {
+    case PM_MODAL:
+    case PM_MEMB: {   /* LIVEnPERF 2.2: POS or STRC moved: each mode's gain from the last block's values to this one's
+                       * over the block (POS jumped them: up to 25 times the sound's slope, tests/lnp_ramp_test.c) */
         px_modal_blk_t B;
-        px_modal_block(&B, &S->u.m, f0, strc, brit, damp, acc, pos * 129, bow);   /* pos 0..1/4 */
-        px_modal_run(&B, &S->u.m, y, ax, n);
-        break;
-    }
-    case PM_MEMB: {
-        px_modal_blk_t B;
-        px_memb_block(&B, &S->u.m, f0, strc, brit, damp, acc, pos * 516, p[P_E6] * 6192);   /* BEND 0..12 st */
-        px_modal_run(&B, &S->u.m, y, ax, n);
+        int32_t da[PX_NMODE], *dp = 0, sp = pe_was(t, P_E4), ss = pe_was(t, P_E1) * 516;
+        if ((sp != pos || ss != strc) && md == (uint32_t)pe_was(t, P_E0) % PM_COUNT) {
+            uint8_t tr = S->u.m.trig;
+            int32_t be = S->u.m.benv;
+            if (md == PM_MODAL)
+                px_modal_block(&B, &S->u.m, f0, ss, brit, damp, acc, sp * 129, bow);
+            else
+                px_memb_block(&B, &S->u.m, f0, ss, brit, damp, acc, sp * 516, p[P_E6] * 6192);
+            for (i = 0; i < PX_NMODE; i++)
+                da[i] = i < B.n ? B.m[i].a : 0;
+            S->u.m.trig = tr, S->u.m.benv = be, dp = da;   /* (the strike and the bend as they were) */
+        }
+        if (md == PM_MODAL)
+            px_modal_block(&B, &S->u.m, f0, strc, brit, damp, acc, pos * 129, bow);   /* pos 0..1/4 */
+        else
+            px_memb_block(&B, &S->u.m, f0, strc, brit, damp, acc, pos * 516, p[P_E6] * 6192);   /* BEND 0..12 st */
+        if (dp)
+            for (i = 0; i < B.n; i++) {
+                int32_t a1 = B.m[i].a;
+                B.m[i].a = da[i];
+                da[i] = (a1 - da[i]) >> CTL_LOG2;
+            }
+        px_modal_run(&B, &S->u.m, y, ax, n, dp);
         break;
     }
     case PM_STRING: {

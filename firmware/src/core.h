@@ -185,6 +185,8 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
     int32_t envq15;              /* env value (for engines that use it as a mod source) */
     int32_t fine;                /* the residual below 1/16 semitone in inc: unison detune, TUNE, the glide's
                                   * fraction (1/4096); FM6 reads it (the others take inc) */
+    int32_t cut0, shp0;          /* LIVEnPERF 2.2: cutoff and shape with the last block's ENV / LFO amounts (voice.c:
+                                  * cutoff and shape themselves unless one moved; an engine ramps from them) */
 } vmod_t;
 
 typedef struct {

@@ -33,6 +33,8 @@ static void clav_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t mute = p[P_E7], cut, drv = 4096 + p[P_E5] * 80;
     int32_t dk = 32767 - (60 + mute * 4) * 128 / (8 + p[P_E3]);   /* the brightness, a block: ~25 .. 420 ms */
     tsvf_t c;
+    pe_rmp_t rd;                                               /* LIVEnPERF 2.2: DRV moved, a ramp (was a step) */
+    pe_rmp(&rd, 4096 + pe_was(t, P_E5) * 80, drv);
     cut = (32 << 8) + (((p[P_E2] + p[P_E6] * (int32_t)v->vel / 127 - mute / 3) * br) >> 7) + m->cutoff +
           ((v->pitch16 - 60 * 16) << 3);
     tsvf_coef(&c, cut, 40);
@@ -52,7 +54,7 @@ static void clav_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         y = fs == 0 ? y - tl + (tl >> 2) : fs == 1 ? y - (tl >> 1) : fs == 2 ? y : tl;
         hp += (y - hp) >> 9;
         y -= hp;
-        y = softclip((y * drv) >> 12);
+        y = softclip((y * pe_rmp_next(&rd)) >> 12);
         out[i] += mulq15(mulq15(y, amp_at(m, i)), VOICE_FS) * 3;
     }
     v->ph[0] = ph;

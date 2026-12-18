@@ -7,6 +7,25 @@
  * engine_block). The first engine to ask for it after another one gets it cleared, as at power-on. */
 static void *eng_arena_of(const track_t *t, uint32_t eng);
 static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i) { return mulq15(mulq15(s, amp_at(m, i)), VOICE_FS); }
+/* LIVEnPERF 2.2 (Jim: no click from a value turned live): P_E0..P_E7 as the part's engine rendered its last block
+ * (voice.c track_render). An engine that takes a gain or a mix from one of them once a block ramps it from the value
+ * these give to this block's, sample by sample, only in a block where it moved (pe_moved): at rest the same samples.
+ * Its switches (a value with names: a WAVE, an ALG, a MODEL) are voice.c's (PE_DIP) */
+static int16_t pe_last[NTRK][8];
+static inline int32_t pe_was(const track_t *t, uint32_t id) { return pe_last[(uint32_t)(t - trk) % NTRK][(id - P_E0) & 7u]; }
+static inline int pe_moved(const track_t *t, uint32_t id) { return t->p[id] != pe_was(t, id); }
+/* a ramp from a (the last block's value) to b over the block (|a|, |b - a| < 2^26): pe_rmp_next once a sample gives a,
+ * then on to b by CTL. a == b: b every sample (bit for bit) */
+typedef struct {
+    int32_t q, d;
+} pe_rmp_t;
+static inline void pe_rmp(pe_rmp_t *r, int32_t a, int32_t b) { r->q = a * CTL, r->d = b - a; }
+static inline int32_t pe_rmp_next(pe_rmp_t *r)
+{
+    int32_t x = r->q >> CTL_LOG2;
+    r->q += r->d;
+    return x;
+}
 static inline int32_t soft_knee(int32_t y, int32_t k)   /* linear up to k, then only the peaks saturate */
 {
     int32_t a = y < 0 ? -y : y;

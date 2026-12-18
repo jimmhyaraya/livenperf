@@ -231,6 +231,7 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     int32_t bits = p[P_E2], lp = 4000 + ((clamp((p[P_E4] << 8) + m->cutoff, 0, 127 << 8) * 28767) >> 15);
     int32_t drv = p[P_E6], sh = bits / 10, aak, af = (int16_t)v->ph[2], ag = (int16_t)(v->ph[2] >> 16);
     vmod_t m0;
+    pe_rmp_t rd;                                      /* LIVEnPERF 2.2: DRV moved, a ramp (was a step) */
     if (stepq > (lim > SMP_STEP_MAX ? lim : SMP_STEP_MAX))
         stepq = lim > SMP_STEP_MAX ? lim : SMP_STEP_MAX;
     if (v->s[6] || !z->n) {
@@ -251,6 +252,8 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         out += i;
         n -= i;
     }
+    pe_rmp(&rd, pe_was(t, P_E6), drv);
+    drv |= pe_was(t, P_E6);
     aak = stepq >> 14 > 4u ? SMP_AAK[stepq >> 14 < 32u ? (stepq >> 14) - 4u : 28u] : 0;
     if (v->ph[0] == 0 && v->ph[1] == 0 && v->s[3] == 0)
         v->s[3] = af = ag = sample_next(z, v, p[P_E3]);   /* prime the interpolator */
@@ -278,7 +281,7 @@ static void sample_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
         if (sh)                                       /* BITS: 0 = clean, up to 12 bits removed */
             s = (s >> sh) << sh;
         if (drv)
-            s = softclip(s + (((s >> 2) * (drv * 150)) >> 11));   /* = s * drv * 600 / 32768, no overflow */
+            s = softclip(s + (((s >> 2) * (pe_rmp_next(&rd) * 150)) >> 11));   /* = s * drv * 600 / 32768, no overflow */
         v->s[7] += mulq15(s - v->s[7], lp);           /* gentle tone control (CUT) */
         out[i] += mulq15(mulq15(v->s[7], amp_at(m, i)), VOICE_FS) << 1;
         if (v->s[6])
