@@ -231,6 +231,9 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
     0x56,                                             /* Yei Edition: DUAL BRI RES */
 #endif
 };
+#if YEI
+static volatile uint8_t *const yei_cc_io;   /* ui.yei_cc (ui.c; a build without the UI: none) */
+#endif
 /* a CC sets parameter id of track t as a knob would: 0..127 over its range */
 static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
 {
@@ -240,6 +243,10 @@ static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
         return;
     t->p[id] = (int16_t)v;
     (void)motion_capture(t, id, (int16_t)v);
+#if YEI
+    if (yei_cc_io && id != P_AHOLD && id != P_AMODE)   /* Yei Edition: an edit of the patch, as a knob's (the asterisk; */
+        *yei_cc_io |= (uint8_t)(1u << trk_index(t));   /* ARP / HOLD: performance switches, not marked) */
+#endif
 }
 /* MIDI LEARN (1.5, Discussion #170): up to ML_N CCs, each set to one parameter of one track, whatever channel it
  * comes on (a channel ROUT ignores stays ignored) and whichever track that channel plays. Kept with the settings in

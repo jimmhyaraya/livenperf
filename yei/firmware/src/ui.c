@@ -223,6 +223,10 @@ static struct {
     } ml;
     volatile uint8_t mpc[NTRK];  /* MIDI Program Change per track, 0x80 | program, 0 none (midi_control.c mpc_io: here
                                   * for the same reason as ml.io; midi_pc_poll) */
+#if YEI
+    volatile uint8_t yei_cc;     /* Yei Edition: the tracks a MIDI CC edited (bit per track; midi_control.c yei_cc_io,
+                                  * here for the same reason as ml.io): midi_pc_poll marks the patch changed */
+#endif
 } ui;
 
 enum { CF_NONE, CF_CLEAR_SEQ, CF_CLEAR_TRK, CF_OVR_PROJ, CF_OVR_USER, CF_LOAD_PAT,
@@ -1477,9 +1481,18 @@ static void clean_engine(void) { clean_engine_of(TSEL); }
  * then the voice bank's B1..B32 through SLOT as the knob loads them (fm6_poll; the rest of the sound stays), an empty
  * one ignored. A program past the last is ignored, not wrapped: a number is always the same sound */
 static volatile uint8_t *const mpc_io = ui.mpc;
+#if YEI
+static volatile uint8_t *const yei_cc_io = &ui.yei_cc;
+static int jr_midi_pc(track_t *t, uint32_t n);         /* (jr106.c: a Yei synth's track loads as its panel does) */
+static void jr_mark_edit(const track_t *t);            /* (jr106.c: the patch marked changed, the asterisk) */
+#endif
 static void midi_pc_load(track_t *t, uint32_t n)
 {
     uint32_t e = t->eng_req % NENGINES, k;
+#if YEI
+    if (jr_midi_pc(t, n))
+        return;
+#endif
     if (e == ENGI_DRUM) {
         const param_desc_t *d = param_desc_of(e, P_E0);
         for (k = (uint32_t)d->min; k <= (uint32_t)d->max && (enum_orig(d, (int32_t)k) != (int32_t)k || n--); k++)
@@ -1501,6 +1514,17 @@ static void midi_pc_load(track_t *t, uint32_t n)
 static void midi_pc_poll(void)                       /* main loop (ui_input) */
 {
     uint32_t k, v;
+#if YEI
+    if (ui.yei_cc) {
+        fm1_irq_off();
+        v = ui.yei_cc;
+        ui.yei_cc = 0;
+        fm1_irq_on();
+        for (k = 0; k < NTRK; k++)
+            if (v & (1u << k))
+                jr_mark_edit(&trk[k]);
+    }
+#endif
     for (k = 0; k < NTRK; k++) {
         if (!ui.mpc[k])
             continue;

@@ -603,6 +603,53 @@ static int jr_load_q(uint32_t idx, int quiet)
 }
 static int jr_load(uint32_t idx) { return jr_load_q(idx, 0); }
 
+/* (ui.c midi_pc_poll, main.c smk_faders) a parameter of track t changed outside the panel (a MIDI CC, the LEVEL / PAN /
+ * REV / DLY fader banks): the patch marked changed as jr_put does (the asterisk), when t is the track the panel shows */
+static void jr_mark_edit(const track_t *t)
+{
+    if (t != TSEL || !jr_track())
+        return;
+    jr_dirty = 1;
+    jr_dirty_of = (uint16_t)jr_cur(t);
+    ui.force = 1;
+}
+/* (ui.c midi_pc_load) MIDI Program Change n on a Yei synth's selected track: the patch the panel's PATCH would load
+ * (jr_load: the user's version when there is one), numbered within the current group's synth: 0.. the presets of its
+ * groups from the current pair on (J-106: A B, or C D; J-COMBO: O alone, never the WHEEL's other sounds), U its slots.
+ * A program past the last, or an empty U slot, is ignored. 0: not the panel's (Felucca's own load) */
+static int jr_midi_pc(track_t *t, uint32_t n)
+{
+    uint32_t cur, g, k, e;
+    if (t != TSEL || !jr_track())
+        return 0;
+    cur = jr_cur(t);
+    e = eng_idx(t->eng_req);
+    if (cur != YEI_NONE)
+        g = cur / YEI_GSIZE;
+    else {
+        for (g = 0; g < YEI_GU && !(YEI_GROUPS[g].engi == e && yg_count(g)); g++)
+            ;
+        if (g == YEI_GU)
+            return 1;
+    }
+    if (g == YEI_GU) {
+        char b[17];
+        if (n < JR_NUSER && jr_name_of(YEI_GU * YEI_GSIZE + n, b))
+            (void)jr_load(YEI_GU * YEI_GSIZE + n);
+        return 1;
+    }
+    e = YEI_GROUPS[g].engi;
+    for (k = 0; k < g && YEI_GROUPS[k].engi != e; k++)  /* (the synth's first group: the pair the current one is in) */
+        ;
+    if ((g - k) & 1u)
+        g--;
+    for (; g < YEI_GU && YEI_GROUPS[g].engi == e && n >= yg_count(g); g++)
+        n -= yg_count(g);
+    if (g < YEI_GU && YEI_GROUPS[g].engi == e && n < yg_count(g))
+        (void)jr_load(g * YEI_GSIZE + n);
+    return 1;
+}
+
 /* < / > (and K4 on Felucca's pages): the patch before / after in the order yei_order_at gives, those that hold one */
 static void jr_patch_step(int32_t d)
 {
