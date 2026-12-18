@@ -112,7 +112,12 @@ static void smk_faders(void)
         {
             uint32_t bk = smk_fbank - 1u;                 /* (the mixer banks: A LEVEL, B PAN, C REV, D DLY) */
             pv = bk == 1 ? &trk[i].p[P_PAN] : bk == 2 ? &trk[i].p[P_REV] : bk == 3 ? &trk[i].p[P_DLY] : &trk[i].p[P_LEVEL];
-            *pv = (int16_t)(bk == 1 ? (int32_t)v - 64 : (int32_t)v);
+            if (*pv != (int16_t)(bk == 1 ? (int32_t)v - 64 : (int32_t)v)) {
+                *pv = (int16_t)(bk == 1 ? (int32_t)v - 64 : (int32_t)v);
+#if YEI
+                jr_mark_edit(&trk[i]);                    /* Yei Edition: an edit of the patch (the asterisk) */
+#endif
+            }
         }
 #else
         pv = smk_fbank == 1 ? &trk[i].p[P_PAN] : smk_fbank == 2 ? &trk[i].p[P_REV] :
