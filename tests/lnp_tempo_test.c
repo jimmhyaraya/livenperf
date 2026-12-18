@@ -93,6 +93,17 @@ int main(void)
     FORK(go(page_of(GR_LSONG)); { int16_t b = song.g[G_BPM]; knob(EN_ALGO, 2); frames(2);
          CHECK(song.g[G_BPM] == b + 2 && lnp_unsaved(), "SONG, ALGORITHM +2 = KNOB 1 (BPM, an edit): %d, was %d",
                song.g[G_BPM], b); });
+    /* 6c. (2.0.1, coordinator on QA AMP-01) where KNOB 1 picks the song's sound (SOUNDS, LAYER, MIX): ALGORITHM nothing */
+    FORK(static const uint32_t G[3] = {GR_LSND, GR_LSCNL, 0}; uint32_t g, p0;
+         for (g = 0; g < 3u; g++) {
+             lnp_play_place(lnp_place_of(0)); frames(2);
+             if (G[g]) go(page_of(G[g])); else go(page_of(GR_LSONG)), ui.home = 1;
+             frames(2); p0 = lnp_place;
+             knob(EN_ALGO, 1); frames(2); knob(EN_ALGO, -3); frames(2);
+             CHECK(lnp_place == p0 && !lnp_unsaved(), "%s: ALGORITHM keeps the sound (%u, was %u)",
+                   g == 0 ? "SOUNDS" : g == 1 ? "LAYER" : "MIX", lnp_place, p0);
+             ui.home = 0;
+         });
     /* 7. (QA BF-F-01) STAGE > SEQ: GROOVE on the song's groove, not the last one looked at */
     FORK(lnp_scn[0].drum = (uint8_t)(5u << 1 | 1u); lnp_grv_sel = 1; lnp_drums_open(0); frames(2);
          CHECK(cur_page()->graph == GR_LGRV && lnp_grv_sel == 5u, "SEQ: GROOVE on the song's (%u)", lnp_grv_sel));
