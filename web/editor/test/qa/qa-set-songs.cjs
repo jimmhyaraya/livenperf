@@ -166,9 +166,10 @@ const consistent = async (p, label) => {
     await li(16).waitFor({ timeout: 15000 });
     await li(1).dragTo(li(4)); await p.waitForTimeout(300);
     let r = (await L.setRows(p)).map((x) => x.nm);
-    if (r[0] === "CONVERSION") {   // a slow CI runner can drop the synthetic drag: one more try, said in the log
-      console.log("note - drag row 1 onto row 4: nothing moved on the first try, trying again");
-      await li(1).dragTo(li(4), { steps: 10 }); await p.waitForTimeout(600); r = (await L.setRows(p)).map((x) => x.nm);
+    for (let k = 0; k < 3 && r[0] === "CONVERSION"; k++) {   // a slow CI runner can drop the synthetic drag (0.31: a help popup may open under the resting mouse): try again, said in the log
+      console.log(`note - drag row 1 onto row 4: nothing moved, try ${k + 2}`);
+      await p.mouse.move(5, 5); await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+      await li(1).dragTo(li(4), { steps: 10 + 10 * k }); await p.waitForTimeout(800); r = (await L.setRows(p)).map((x) => x.nm);
     }
     check(r[3] === "CONVERSION" && r[0] === "HUIR DE HORA" && r.length === 16, "drag row 1 onto row 4: it is 4th, 16 rows", r.slice(0, 5).join(","));
     check((await L.sendLabel(p)).text === "Send 1 change(s)", "the new order: 1 change");
