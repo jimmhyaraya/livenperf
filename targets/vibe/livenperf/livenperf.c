@@ -19,7 +19,7 @@
 #define WEB_UI_EXTERN
 #endif
 #ifndef LNP_VERSION
-#define LNP_VERSION "2.1"             /* (INFO, the splash: the VIBE port's own; a release passes -DLNP_VERSION) */
+#define LNP_VERSION "2.2"             /* (INFO, the splash: the VIBE port's own; a release passes -DLNP_VERSION) */
 #endif
 #ifndef LNP_V21
 #define LNP_V21 1                 /* (2.1, Jim 2026-12-18: presets first) PRESET, BANK, BANK LIST on the port's screens (the core 2.1, a6de79f) */
