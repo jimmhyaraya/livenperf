@@ -4,7 +4,7 @@
 // What an organist reads off a drawbar organ: the nine drawbars as they stand, which harmonics they make, what a key
 // strike does (percussion, single trigger, key click), how the rotary speaker spins and ramps, how the drive bends the
 // wave. Played at C4, from the same tables as the C. The engine reads neither m.cutoff nor m.shape: no ENV ghosts.
-import { P, FS, clamp, sine, frac, noise, sampleWave, waveLines, noteHz, NOTE16_C4, freqX } from "./gr-core.js?v=0b64a07a";
+import { P, FS, clamp, sine, frac, noise, sampleWave, waveLines, noteHz, NOTE16_C4, freqX } from "./gr-core.js?v=1aaf6fc9";
 
 const F0 = noteHz(NOTE16_C4);                                    // C4, 261.6 Hz
 const CTL = 32, BPS = FS / CTL;                                  // samples a block; blocks a second
