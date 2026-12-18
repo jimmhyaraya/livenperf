@@ -121,6 +121,8 @@ UI_SMALL static void lnp_ctlh_input(void)
         if (!((ev >> i) & 1u) || ui.menu)
             continue;
         if (lnp_stage || lnp_show) {
+            lnp_nsv_touch(LNP_NS_CTLH(i));              /* (2.1, S21-10 / S21-11: NOT SAVED, the same one answers) */
+            lnp_nsv_src = LNP_NS_CTLH(i);
             lnp_song_dir(i ? 1 : -1);
             lnp_show_list = 0;
         } else {
@@ -134,6 +136,8 @@ UI_SMALL static void lnp_ctlh_input(void)
 #endif
     if (ev & 8u) {                                       /* the pedal (lnp_smk.c lnp_smk_pedal's) */
         lnp_ctlh_pdn = 1, lnp_ctlh_plong = 0, lnp_ctlh_pt = fm1_ms;
+        lnp_nsv_touch(LNP_NS_CTLH(8u));                 /* (2.1, S21-10: its pedal, as a pedal) */
+        lnp_nsv_src = LNP_NS_CTLH(8u);
         if (!lnp_show)
             lnp_scene_step(1);
     }

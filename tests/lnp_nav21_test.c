@@ -904,6 +904,82 @@ int main(int argc, char **argv)
              press(B_HOME); frames(3);
              CHECK(lnp_stage && !lnp_nsv_lost(), "22 %u: HOME: STAGE, the bank as it loads (unsaved %d)", i, lnp_nsv_lost()));
 
+    /* 23. (2.1, QA S21-10 / S21-11, the coordinator) "NOT SAVED: AGAIN TO GO" is answered only by the control that
+     *     asked, for the same bank: whoever asked (the pedal's BANK+, a PC, BANKS' and BANK LIST's SAVE, the levels'
+     *     wheel, the SMK's > and a STAGE pad), a key, KNOB 1 or another bank control in between is a no (its text gone; another bank
+     *     control asks its own), the same action again asks again, and once more goes. Nothing in between: the second
+     *     goes, as before */
+#if BOARD_SMK37 && LNP_PADS
+#define NS_PATHS 7u
+#elif BOARD_SMK37
+#define NS_PATHS 6u
+#else
+#define NS_PATHS 5u
+#endif
+#define NS_ACT(pth) do { fm1_ms += 600; \
+        if ((pth) == 0u) pedal(21, 127), pedal(21, 0), frames(3); \
+        else if ((pth) == 1u) lnp_mq[lnp_mq_w % LNP_MQ] = 0x8000u | at1, lnp_mq_w++, frames(3); \
+        else if ((pth) <= 3u) press(B_SAVE); \
+        else if ((pth) == 4u) knob_now(EN_PRESET, 1), frames(3); \
+        else if ((pth) == 5u) NS_GT(); \
+        else NS_PAD(); } while (0)
+#if BOARD_SMK37
+#define NS_GT() (fm1_in.buttons |= 1u << SMK_BTN_RIGHT, fm1_in.pressed |= 1u << SMK_BTN_RIGHT, frames(3), \
+                 fm1_in.buttons &= ~(3u << SMK_BTN_LEFT), frames(3))
+#define NS_PAD() (smk__padq(at1, 100), frames(3), smk__padq(at1, 0), frames(3))   /* (PADS: BANKS, the set's place) */
+#else
+#define NS_GT() ((void)0)
+#define NS_PAD() ((void)0)
+#endif
+    for (i = 0; i < NS_PATHS; i++)
+        for (k = 0; k < 4u; k++)
+            FORK(uint32_t c = lnp_cur, at1 = (uint32_t)lnp_at(lnp_cur, lnp_spos) + 1u, j;
+                 lnp_ped[LNP_PA_SONGD] = 20, lnp_ped[LNP_PA_SONGU] = 21;
+#if BOARD_SMK37 && LNP_PADS
+                 if (i == 6u)
+                     lnp_smk_play = 3u, frames(3);       /* (PADS: BANKS, the top row the set's places) */
+#endif
+                 if (i == 2u || i == 3u) {               /* (BANKS: another bank's row; BANK LIST: the next place's) */
+                     press(B_SAVE); knob(EN_PRESET, (int32_t)i - 1);
+                     CHECK(g_now() == (i == 2u ? GR_LLIB : GR_LSET), "23 %u: the list (%x)", i, g_now());
+                     for (j = 0; j < LNP_SONGS && (j == lnp_cur || !lnp_used(j)); j++)
+                         ;
+                     if (i == 2u)
+                         lnp_slot = (uint8_t)j;
+                     else
+                         lnp_pos = (uint8_t)at1;
+                     frames(2);
+                 }
+                 edit_preset();
+                 ui.msg_t = 0;
+                 NS_ACT(i);
+                 CHECK(lnp_cur == c && NSV_ASKED(), "23 %u/%u: asked (%u, %s)", i, k, lnp_cur, MSG_NOW());
+                 if (k == 0u) {                          /* (a key) */
+                     fm1_ms += 300;
+#if BOARD_SMK37
+                     fm1_in.notes_pressed |= 1u << 3;
+#endif
+                     fm1_in.notes |= 1u << 3; frames(3);
+                     fm1_in.notes &= ~(1u << 3); frames(3);
+                 } else if (k == 1u) {                   /* (KNOB 1) */
+                     fm1_ms += 300; knob(EN_K1, 1);
+                 } else if (k == 2u) {                   /* (another bank control: its own question) */
+                     NS_ACT(i == 0u || i == 1u || i >= 5u ? 4u : 0u);
+                     CHECK(lnp_cur == c && NSV_ASKED(), "23 %u: another bank control asks its own, no bank (%u, %s)", i,
+                           lnp_cur, MSG_NOW());
+                 }
+                 if (k < 2u)
+                     CHECK(lnp_cur == c && !NSV_ASKED(), "23 %u/%u: another control: the question gone (%u, %s)", i, k,
+                           lnp_cur, MSG_NOW());
+                 if (k < 3u) {
+                     NS_ACT(i);
+                     CHECK(lnp_cur == c && NSV_ASKED(), "23 %u/%u: the same action again: asked again (%u, %s)", i, k,
+                           lnp_cur, MSG_NOW());
+                 }
+                 NS_ACT(i);
+                 CHECK(lnp_cur != c && !NSV_ASKED(), "23 %u/%u: again within 2 s: the bank goes (%u, %s)", i, k, lnp_cur,
+                       MSG_NOW()));
+
     if (fails)
         printf("lnp_nav21: %d failures\n", fails);
     else
