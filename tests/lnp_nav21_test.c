@@ -194,6 +194,8 @@ int main(int argc, char **argv)
                        PAGES[i].title);
                  lnp_open_graph(PAGES[i].graph); frames(2);
                  CHECK(page_pos(&k) == n + 1u && k == 3u, "%s: %u/%u", PAGES[i].title, page_pos(&k), k);
+                 CHECK(n < 3u && !strcmp(lnp_sv_screen(), T1[n]), "STATE's SCREEN on %s: %s", PAGES[i].title,
+                       lnp_sv_screen());   /* (2.1: the app's name, the screen's title) */
                  n++;
              }
          CHECK(n == 3u, "three lists (%u)", n);
@@ -374,14 +376,18 @@ int main(int argc, char **argv)
                !strcmp(col_val(3, 0), "OPEN"), "BANKS: BANK %s, KNOB 4 OPEN (%s %s)", col_val(0, 0), col_val(0, 1),
                col_val(3, 0));
          CHECK(foot_is("BANKS", 2u, 3u), "BANKS 2/3 (%s %u/%u)", lnp_view.title, lnp_view.k, lnp_view.n);
+         CHECK(!strcmp(lnp_sv_screen(), "BANKS"), "STATE's SCREEN BANKS (%s)", lnp_sv_screen());
          press(B_SAVE);
          CHECK(foot_is("PLACES", 1u, 6u), "PLACES 1/6 (%s %u/%u)", lnp_view.title, lnp_view.k, lnp_view.n);
+         CHECK(!strcmp(lnp_sv_screen(), "PLACES"), "STATE's SCREEN PLACES (%s)", lnp_sv_screen());
          {
              static const char *const T[5] = {"BANK", "NAME", "DRUMS", "LAYER", "MIX"};
              for (i = 0; i < 5u; i++) {
                  knob(EN_SELECT, 1);
                  CHECK(foot_is(T[i], i + 2u, 6u), "the bank's page %u: %s %u/6 (%s %u/%u)", i + 2u, T[i], i + 2u,
                        lnp_view.title, lnp_view.k, lnp_view.n);
+                 CHECK(!strcmp(lnp_sv_screen(), T[i]), "the bank's page %u: STATE's SCREEN %s, as its title (%s)",
+                       i + 2u, T[i], lnp_sv_screen());   /* (2.1, the coordinator: DRUMS, was PART DRUMS) */
              }
          }
          CHECK(!strcmp(col_val(0, 1), "PRESET") && !strcmp(col_val(0, 0), "1") && col_val(0, 2)[0] == '/',
