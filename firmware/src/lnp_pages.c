@@ -2153,10 +2153,9 @@ UI_SMALL static void lnp_brw_poll(void)                  /* (lnp_poll) BROWSE en
         }
         lnp_bkeep = 0;
         lnp_bfix(0);
-        if (lnp_set.rsv[2] & LNP_R2_ALLS) {              /* (1.2.3) opened: STAGE's line to it, gone for good (written */
-            lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;     /* when stopped, as any set change) */
-            lnp_set_touch();
-        }
+        if (lnp_set.rsv[2] & LNP_R2_ALLS)                /* (1.2.3) opened: STAGE's line to it, gone for good. (2.1, QA */
+            lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;     /* N21-05: PRESETS left with nothing moved writes nothing: kept
+                                                         * with the set's next write, not one of its own) */
     } else if (was && !lnp_uedit) {                          /* (2.1, QA N21-02, the coordinator: PRESETS left by any way */
         lnp_bun_back();                                  /* but its SAVE (PUT IN BANK, SEND, STORE keep theirs: taken; a
                                                          * USER preset's EDIT: lnp_uedit, back on its row): the preset

@@ -31,6 +31,7 @@
  *      FX, SEQ, GLO) gives the preset tried back; N21-03 BANKS keeps its row after a preset's page and HOME
  *  16. QA SMK on a6de79f: S21-01 a place picked on PRESETS (a pad) while a preset is tried: STAGE shows and plays that
  *      place's own preset, the bank clean; S21-05 STAGE > GLO > EDIT > HOME: GLO, then STAGE
+ *  17. QA N21-05: PRESETS left with nothing moved (HOME, FX, SEL, ENV, LFO, EDIT) writes nothing to the flash
  *  lnp_nav21_test shots DIR: the screens as PPM images (STAGE, the lists, PLACES) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -556,6 +557,27 @@ int main(int argc, char **argv)
          CHECK(!lnp_stage && ui.page == n, "S21-05: EDIT > HOME: GLO's page again (%s)", lnp_stage ? "STAGE" : cur_page()->title);
          press(B_HOME);
          CHECK(lnp_stage, "S21-05: GLO > HOME: STAGE"));
+
+    /* 17. N21-05: PRESETS left, nothing moved: nothing written */
+    {
+        static const uint32_t OUT[6] = {B_HOME, B_FX, B_SCL, B_ENV, B_LFO, B_EDIT};
+        for (i = 0; i < 6u; i++)
+            FORK(uint32_t w;
+                 for (k = 0; k < 4u; k++)                /* (whatever waited written: the autosave's 20 s between two; */
+                     fm1_ms += 30000, frames(20);        /* a unit as new: PRESETS' first opening measured too) */
+                 w = fl_erases + fl_progs;
+                 press(B_SAVE);
+                 CHECK(g_now() == GR_BROWSE, "N21-05: PRESETS");
+                 fm1_ms += 1000; frames(5);
+                 press(OUT[i]);
+                 for (k = 0; k < 4u && !lnp_stage; k++)
+                     press(B_HOME);
+                 fm1_ms += 5000; frames(20);
+                 fm1_ms += 60000; frames(20);
+                 CHECK(lnp_stage && fl_erases + fl_progs == w && !lnp_unsaved(),
+                       "N21-05 %s: PRESETS left with nothing moved, then STAGE: nothing written (%u writes)",
+                       B_NAME[OUT[i]], fl_erases + fl_progs - w));
+    }
 
 #if BOARD_SMK37
     FORK(uint32_t c = lnp_cur;                          /* the SMK's >: as the wheel */

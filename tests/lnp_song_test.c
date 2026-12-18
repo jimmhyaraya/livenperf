@@ -699,8 +699,18 @@ int main(void)
             CHECK(lnp_bsel == LNP_BO + 2u && user_of(TSEL) == 2u, "1.4.1: KNOB 1 onto U03: it plays (user %u)", trk[0].user);
             open_page(GR_LSND);
             frames(2);
-            CHECK(user_of(TSEL) == 2u, "1.4.1: BROWSE left: the row's sound stays (user %u, was %u %u)", trk[0].user,
-                  (unsigned)u0, (unsigned)e0);
+            CHECK(trk[0].user == u0 && trk[0].eng_req == e0, "1.4.1 (2.1, QA N21-02: replaces \"kept when left\"): "
+                  "BROWSE left but by its SAVE: the sound before it back (user %u eng %u, was %u %u)", trk[0].user,
+                  trk[0].eng_req, (unsigned)u0, (unsigned)e0);
+            open_page(GR_BROWSE);                        /* (the row's sound on the track again, as the test goes on) */
+            frames(2);
+            while (lnp_bsel != LNP_BO + 2u && lnp_bnext((int32_t)lnp_bsel, 1) <= LNP_BO + 2u)
+                lnp_brw_knob(0, 1);
+            frames(2);
+            lnp_bun_take();                              /* (kept: what a SAVE there keeps) */
+            open_page(GR_LSND);
+            frames(2);
+            CHECK(user_of(TSEL) == 2u, "1.4.1: U03 kept (a SAVE's keep: lnp_bun_take) (user %u)", trk[0].user);
             {                                            /* (1.1) TO: another song's sound (SEND TO, the track's sound) */
                 uint32_t k2, n0;
                 char v[8], nm[13];
@@ -2740,6 +2750,16 @@ int main(void)
         CHECK(lnp_mch == 5 && lnp_pedset == 6u && !lnp_mpc_off, "MIDI CHANNELS: PEDAL CH 5, PC ON");
         CHECK(lnp_set.n >= 2u, "the set has two songs (%u)", (unsigned)lnp_set.n);
         song.playing = 0;
+        if (lnp_any_snd_edited()) {                      /* (2.1, V21-04: a preset edited and not stored asks NOT SAVED
+                                                          * at a bank change, as an unsaved bank: the phases before left
+                                                          * some; the bank loaded again, as stored) */
+            for (i0 = 0; i0 < NPART; i0++)
+                if (lnp_snd_edited(i0))
+                    printf("lnp_song: (phase 4: track %u's preset edited, not stored: the bank loaded again)\n", (unsigned)i0);
+            lnp_load_now(lnp_cur);
+            frames(3);
+        }
+        CHECK(!lnp_any_snd_edited() && !lnp_unsaved(), "phase 4: no edit waiting (V21-04)");
         LNP_MIN(0xC4u, 1, 0);                            /* PC 1 on channel 5: the set's song 2 */
         CHECK(lnp_cur == lnp_set.slot[1], "PC 1: the set's song 2 (%u)", (unsigned)lnp_cur);
         LNP_MIN(0xC3u, 0, 0);                            /* another channel: nothing */
@@ -3641,8 +3661,8 @@ int main(void)
             lnp_stage = 0;
             open_page(GR_BROWSE);
             frames(2);
-            CHECK(!(lnp_set.rsv[2] & LNP_R2_ALLS) && lnp_set_dirty, "ALL SOUNDS line: LIBRARY opened, gone, the set to "
-                  "be written (%02x)", lnp_set.rsv[2]);
+            CHECK(!(lnp_set.rsv[2] & LNP_R2_ALLS) && !lnp_set_dirty, "ALL SOUNDS line: LIBRARY opened, gone; no write of "
+                  "its own (2.1, QA N21-05: kept with the set's next write) (%02x)", lnp_set.rsv[2]);
             open_page(GR_LSND);
             lnp_stage = 1;
             ui_input_ms = fm1_ms;
