@@ -1235,3 +1235,48 @@ device gone at ~0.3 s, the MIDI port gone at ~0.57 s and back at ~1.15 s; ON -> 
 at ~0.6 s while the MIDI port was not seen to disappear at all (so do not wait for a disconnect event: after
 a real change, wait ~1.5 s and open again). What the editor sends in that window is lost, `WATCH` ends with the
 bus reset (send `INFO` and `WATCH` again after reconnecting), and a backup in progress answers rc 5 (stale).
+
+## Yei Edition: the user's versions of the presets and the preset order (82-89)
+
+LIVEnPERF Yei Edition (an SMK-37 build: `firmware/src/yei_store.c`, `firmware/src/editor_yei.c`, the flash layout in
+`yei/YEI-STORAGE.txt`). Any preset (factory included) can hold one edited sound, "the user's version of preset N", kept
+in flash and linked to N: the device loads it whenever N is opened, and "back to factory" deletes it. The < / > order
+of the presets is a separate table of preset numbers, set here (the web editor's drag and drop); moving a preset never
+breaks its link. A **preset number** is two 7-bit bytes, LSB first: 0..511 (the device has `YEI_NPRESETS` of them,
+`YEI_INFO` says how many; the key space is 512). Firmware without the Yei store (any other Felucca / Jr-106 build)
+answers none of these commands. A build without flash answers them with rc 2 for every write.
+
+Records are the user presets' records (v2 above: engine, name 1..12 chars, P_COUNT × v14, the 16-step pattern, the
+kind byte and the category): `YEI_GET` / `YEI_PUT` have exactly `UP_GET` / `UP_PUT`'s shape with the slot byte replaced
+by the two-byte preset number. A version saved on the device (BT) has no pattern (16 rests) unless the track had one.
+
+| cmd | Request args | Reply args |
+| --- | --- | --- |
+| 82 YEI_INFO | — | format (1), presets (2 bytes: `YEI_NPRESETS`), key space (2 bytes: 512), capacity (2 bytes: 128), edited (2 bytes: how many user's versions there are), custom order (0/1) |
+| 83 YEI_ORDER_GET | start (2 bytes), count 1..64 | start (2 bytes), count, total (2 bytes: = presets), custom (0/1), count × preset (2 bytes). count is cut at 64 and at the end (start ≥ total: 0) |
+| 84 YEI_ORDER_SET | total (2 bytes, 0..presets), chunk 0..5, count 0..96, count × preset (2 bytes) | rc, chunk, in use (1 when this chunk completed the order: it is in use from now on) |
+| 85 YEI_LIST | start (2 bytes: an index among the edited presets, in number order), count 1..32 | start (2 bytes), count, total (2 bytes: edited), count × (preset (2 bytes), engine, name string) |
+| 86 YEI_GET | preset (2 bytes) | preset (2 bytes), used (0/1), engine, name, P_COUNT × v14, 16 × (note, flags), kind [, 16 × hi], category (`UP_GET`'s; used 0: the same shape, all 0, name "") |
+| 87 YEI_PUT | preset (2 bytes), engine, name, P_COUNT × v14, 16 × (note, flags) [, kind, 16 × hi [, category]] | preset (2 bytes), rc |
+| 88 YEI_RESET | preset (2 bytes) | preset (2 bytes), rc: back to factory (0 also when it had no user's version) |
+| 89 YEI_RESET_ALL | — | rc: every preset back to factory (the order stays) |
+
+rc: 0 ok, 1 arguments (a preset ≥ 512, a malformed record or frame, an order chunk out of turn, a duplicate or a preset
+≥ presets in the order), 2 flash (a write failed or the build has no store; nothing changed), 3 full (128 user's
+versions already: `YEI_PUT` of a preset without one), 4 the transport runs and does not stop in 100 ms (the device
+stops it first, as for `UP_PUT`).
+
+**The order.** The order is a list of distinct preset numbers; < / > on the device walks it, and presets missing from
+the list follow it in their natural order (so a firmware with more presets still reaches the new ones, and a short list
+moves only those to the front). `YEI_ORDER_SET` sends it in chunks of 96: chunk 0 (it starts a new order of `total`
+entries; a chunk 0 again starts over), then 1, 2 .. in turn, each with min(96, total − 96 × chunk) entries. Each chunk
+is written to flash as it arrives; the new order is in use when its last chunk is written (`in use` 1) and not before:
+an abandoned transfer, a power cut or a chunk refused (rc 1, the transfer is dropped: send chunk 0 again) leaves the
+order that was in use. total 0 (chunk 0, count 0) is back to the natural order 0..presets−1. Each chunk is one flash
+write (allow 100 ms; a chunk that needs a sector erased: about 200 ms). 256 presets: 3 frames. Example, the order
+10, 3, 200 (the rest after it): `F0 7D 46 4C 54 03 00 00 03 0A 00 03 00 48 01 F7`.
+
+**Writes.** `YEI_PUT`, `YEI_RESET`, `YEI_RESET_ALL` and each `YEI_ORDER_SET` chunk append one 208-byte entry to the
+store (a few ms); now and then one also compacts a sector (one 4 KiB erase and up to 19 entries copied: about the cost of
+`UP_PUT`). The device does not reload the track: a `YEI_PUT` or `YEI_RESET` of the preset the device plays takes effect
+the next time it is opened (the EDITED tag follows at once).
