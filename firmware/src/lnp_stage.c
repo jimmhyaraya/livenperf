@@ -760,6 +760,7 @@ UI_SMALL static void lnp_show_enter(void)
     if (on_drum_page())
         go_home();                                       /* (1.4.3, QA QF-06) not the drum page under STAGE: KNOB 1 FILTER */
     lnp_show = 1;
+    lnp_dirty_c = 0;                                     /* (2.0.1, QA OBS-1: no red mark in Show, not 300 ms of it) */
     lnp_ly_off = 0xFEu;                                  /* (no layer under the stage controls: seq.c) */
     ly_lock = LY_PLAY;
     lnp_stage = 1;

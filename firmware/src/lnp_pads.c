@@ -365,7 +365,7 @@ typedef struct {
     uint8_t eng, pn, ke;
     int8_t a;
 } lnp_eg_t;
-#define EG(e, p, n, k, x, c, a) {ENGI_##e, (uint8_t)((p) - 1 | ((n) - 1) << 4), (uint8_t)((k) | ((x) - 1) << 2 | (c) << 5), (a)}
+#define EG(e, p, n, k, x, c, a) {ENGI_##e, (uint8_t)(((p) - 1) | ((n) - 1) << 4), (uint8_t)((k) | ((x) - 1) << 2 | (c) << 5), (a)}
 #define R_ LNP_EG_R
 #define T_ LNP_EG_T
 #define S_ LNP_EG_S
@@ -388,7 +388,7 @@ static const lnp_eg_t LNP_EG[] = {
     EG(FORMANT, 1, 4, S_, 5, LNP_EC_B, LNP_EV_P4), EG(FORMANT, 5, 4, S_, 6, LNP_EC_G, LNP_EV_P4),
     EG(LA, 9, 7, R_, 1, LNP_EC_B, 0), EG(LA, 1, 4, R_, 4, LNP_EC_B, 0), EG(LA, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
     EG(LADDER, 9, 4, R_, 1, LNP_EC_B, 0), EG(LADDER, 13, 3, S_, 4, LNP_EC_G, LNP_EV_P3),   /* (OSC2's level: WAV2's interval the knob's) */
-    EG(LADDER, 1, 4, S_, 7, LNP_EC_O, LNP_EV_P4), EG(LADDER, 5, 4, S_, 8, LNP_EC_G, LNP_EV_P4),
+    EG(LADDER, 1, 4, S_, 7, LNP_EC_O, LNP_EV_P4), EG(LADDER, 5, 4, S_, 8, LNP_EC_O, LNP_EV_P4),   /* (DRV orange as elsewhere, QA ENG-04) */
     EG(NOISE, 9, 4, R_, 1, LNP_EC_B, 0), EG(NOISE, 13, 3, S_, 7, LNP_EC_A, LNP_EV_P3), EG(NOISE, 1, 4, S_, 2, LNP_EC_O, LNP_EV_P4),
     EG(NOISE, 5, 4, S_, 6, LNP_EC_G, LNP_EV_P4),
     EG(OPS4, 9, 7, R_, 1, LNP_EC_B, 0), EG(OPS4, 1, 4, S_, 5, LNP_EC_O, LNP_EV_P4), EG(OPS4, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
@@ -396,7 +396,7 @@ static const lnp_eg_t LNP_EG[] = {
     EG(PHASE, 6, 3, S_, 8, LNP_EC_G, LNP_EV_P3),
     EG(PHYS, 9, 4, R_, 1, LNP_EC_B, 0), EG(PHYS, 13, 3, S_, 8, LNP_EC_G, LNP_EV_P3), EG(PHYS, 1, 4, S_, 4, LNP_EC_A, LNP_EV_P4),
     EG(PHYS, 5, 4, S_, 3, LNP_EC_O, LNP_EV_P4),
-    EG(POLYMOD, 9, 4, R_, 1, LNP_EC_B, 0), EG(POLYMOD, 13, 3, R_, 2, LNP_EC_G, 0), EG(POLYMOD, 1, 4, R_, 6, LNP_EC_A, 0),
+    EG(POLYMOD, 9, 4, R_, 1, LNP_EC_B, 0), EG(POLYMOD, 13, 3, R_, 2, LNP_EC_B, 0), EG(POLYMOD, 1, 4, R_, 6, LNP_EC_A, 0),
     EG(POLYMOD, 5, 4, S_, 5, LNP_EC_O, LNP_EV_P4),
     EG(REED, 9, 7, R_, 1, LNP_EC_B, 0), EG(REED, 1, 4, S_, 6, LNP_EC_A, LNP_EV_P4), EG(REED, 5, 4, S_, 5, LNP_EC_G, LNP_EV_P4),
     EG(SAMPLE, 9, 7, R_, 1, LNP_EC_B, 0), EG(SAMPLE, 1, 1, T_, 4, LNP_EC_A, LNP_EV_ON), EG(SAMPLE, 2, 3, S_, 3, LNP_EC_G, LNP_EV_P3),
@@ -472,6 +472,14 @@ UI_SMALL static uint32_t lnp_eg_lit(const track_t *t, const lnp_eg_t *g)
     }
     return k;
 }
+/* (QA ENG-03) a pad's value this sound cannot take: out of range (CHIP's LOFI waves), a SAMPLE set not installed */
+UI_SMALL static int lnp_eg_off(const track_t *t, const lnp_eg_t *g, const param_desc_t *d, int32_t v)
+{
+    if (v < d->min || v > d->max)
+        return 1;
+    return LNP_EG_K(g) == LNP_EG_R && !LNP_EG_E(g) && ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE &&
+           (uint32_t)v < SMP_NSETS && smp_res((uint32_t)v) >= SMP_NALL;
+}
 /* the 8 values its sound has as saved (its USER sound's, else its preset's); 0: none to go back to */
 UI_SMALL static int lnp_eg_saved(const track_t *t, int16_t *v8)
 {
@@ -495,6 +503,9 @@ UI_SMALL static int lnp_eg_same(uint32_t k)             /* player k still on the
     return lnp_tsnd[k] == lnp_eg_svp[k] && trk[k].eng_req == lnp_eg_svk[k][0] && trk[k].preset == lnp_eg_svk[k][1] &&
            trk[k].user == lnp_eg_svu[k];
 }
+#if LNP_FADERS
+static void lnp_fsv_orig(uint32_t t, uint32_t id, int16_t *v);   /* (below: a fader's kept value, QA ENG-01) */
+#endif
 UI_SMALL static void lnp_eg_keep(const track_t *t)       /* SHOW: its values before the pads' first change */
 {
     uint32_t k = (uint32_t)(t - trk), i;
@@ -504,8 +515,12 @@ UI_SMALL static void lnp_eg_keep(const track_t *t)       /* SHOW: its values bef
         lnp_eg_svc = (uint16_t)lnp_cur, lnp_eg_svs = lnp_scene;
     lnp_eg_svm |= (uint8_t)(1u << k), lnp_eg_svp[k] = lnp_tsnd[k];
     lnp_eg_svk[k][0] = t->eng_req, lnp_eg_svk[k][1] = t->preset, lnp_eg_svu[k] = t->user;
-    for (i = 0; i < 8u; i++)
+    for (i = 0; i < 8u; i++) {
         lnp_eg_sv[k][i] = t->p[P_E0 + i];
+#if LNP_FADERS
+        lnp_fsv_orig(k, P_E0 + i, &lnp_eg_sv[k][i]);     /* (a fader moved it first in this Show: the value before it) */
+#endif
+    }
 }
 UI_SMALL static void lnp_eg_back(void)                   /* SHOW's values given back (its end, a part change) */
 {
@@ -553,8 +568,8 @@ UI_SMALL static void lnp_eg_leds(void)
         }
         i = p - LNP_EG_P0(g), k = lnp_eg_lit(t, g), v = lnp_eg_val(g, i);
         d = track_desc(t, P_E0 + LNP_EG_E(g));
-        if (LNP_EG_K(g) == LNP_EG_R && (v < d->min || v > d->max))
-            lnp_pad_led(p, 0, 0, 0);                     /* (not this mode's: CHIP's LOFI waves) */
+        if (LNP_EG_K(g) == LNP_EG_R && lnp_eg_off(t, g, d, v))
+            lnp_pad_led(p, 0, 0, 0);                     /* (not this mode's: CHIP's LOFI waves; a SAMPLE set not here) */
         else if (LNP_EG_K(g) == LNP_EG_S)                /* (the steps up to the value: a bar) */
             lnp_smk_dim(p, LNP_EG_COL[LNP_EG_C(g)], i == k ? 0u : i < k ? 2u : 3u);
         else
@@ -596,6 +611,9 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
             lnp_eg_keep(t);
             for (i = 0; i < 8u; i++)
                 t->p[P_E0 + i] = v8[i];
+        } else if (lnp_smp_subbed((uint32_t)(t - trk))) {
+            ui_message("SAMPLES NOT INSTALLED");         /* (QA ENG-02: TINE EP in a SAMPLE's place, nothing to reset) */
+            return;
         }
         lnp_eg_say(t, 0, 0);
         return;
@@ -611,8 +629,8 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
                                                           * step's value: coordinator on QA VIBE, ANALOG DTN 10 ct, 8) */
     else
         v = lnp_eg_val(g, i);
-    if (v < d->min || v > d->max)
-        return;                                          /* (a dark pad: not this mode's) */
+    if (lnp_eg_off(t, g, d, v))
+        return;                                          /* (a dark pad: not this mode's, a set not installed) */
     lnp_eg_keep(t);
     t->p[P_E0 + e] = (int16_t)v;
     lnp_eg_say(t, track_desc(t, P_E0 + e), v);
@@ -996,10 +1014,26 @@ static void lnp_fsv_keep(const int16_t *vp)
     for (k = 0; k < lnp_fsvn; k++)
         if (lnp_fsv[k].t == t && lnp_fsv[k].id == vp - trk[t].p && lnp_fsv[k].cur == lnp_cur)
             return;
-    if (lnp_fsvn < LNP_FSV)
-        lnp_fsv[lnp_fsvn].t = (uint8_t)t, lnp_fsv[lnp_fsvn].id = (uint8_t)(vp - trk[t].p),
-        lnp_fsv[lnp_fsvn].cur = (uint16_t)lnp_cur, lnp_fsv[lnp_fsvn++].v = *vp;
+    if (lnp_fsvn < LNP_FSV) {
+        int16_t v = *vp;
+        uint32_t id = (uint32_t)(vp - trk[t].p);
+#if LNP_PADS
+        if (id >= P_E0 && id < P_E0 + 8u && t < NPART && ((lnp_eg_svm >> t) & 1u) && lnp_cur == lnp_eg_svc && lnp_eg_same(t))
+            v = lnp_eg_sv[t][id - P_E0];                 /* (2.0.1, QA ENG-01: an ENGINE pad moved it first in this Show) */
+#endif
+        lnp_fsv[lnp_fsvn].t = (uint8_t)t, lnp_fsv[lnp_fsvn].id = (uint8_t)id,
+        lnp_fsv[lnp_fsvn].cur = (uint16_t)lnp_cur, lnp_fsv[lnp_fsvn++].v = v;
+    }
 }
+#if LNP_PADS
+static void lnp_fsv_orig(uint32_t t, uint32_t id, int16_t *v)   /* a fader's kept value of trk[t].p[id] in this Show */
+{
+    uint32_t k;
+    for (k = 0; k < lnp_fsvn; k++)
+        if (lnp_fsv[k].t == t && lnp_fsv[k].id == id && lnp_fsv[k].cur == lnp_cur)
+            *v = lnp_fsv[k].v;
+}
+#endif
 UI_SMALL static void lnp_fsv_back(void)
 {
     uint32_t k;
