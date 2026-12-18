@@ -371,10 +371,17 @@ int main(int argc, char **argv)
     /* 12. the texts */
     FORK(press(B_SAVE);
          CHECK(!strcmp(col_val(3, 0), "PUT IN"), "PRESETS: KNOB 4 PUT IN (%s)", col_val(3, 0));
+         CHECK(!strcmp(col_val(3, 1), BOARD_SMK37 ? "PARA" : "SAVE"), "PRESETS: KNOB 4's head, the button as printed "
+               "(%s)", col_val(3, 1));       /* (2.1, UX: the SMK's PARA, never SAVE) */
          knob(EN_PRESET, 1);
          CHECK(g_now() == GR_LLIB && !strcmp(col_val(0, 1), "BANK") && col_val(0, 0)[0] == 'B' &&
                !strcmp(col_val(3, 0), "OPEN"), "BANKS: BANK %s, KNOB 4 OPEN (%s %s)", col_val(0, 0), col_val(0, 1),
                col_val(3, 0));
+         CHECK(!strcmp(col_val(3, 1), BOARD_SMK37 ? "PARA" : "SAVE"), "BANKS: KNOB 4's head (%s)", col_val(3, 1));
+         knob(EN_PRESET, 1);
+         CHECK(g_now() == GR_LSET && !strcmp(col_val(3, 1), BOARD_SMK37 ? "PARA" : "SAVE"),
+               "BANK LIST: KNOB 4's head (%s)", col_val(3, 1));
+         knob(EN_PRESET, -1);
          CHECK(foot_is("BANKS", 2u, 3u), "BANKS 2/3 (%s %u/%u)", lnp_view.title, lnp_view.k, lnp_view.n);
          CHECK(!strcmp(lnp_sv_screen(), "BANKS"), "STATE's SCREEN BANKS (%s)", lnp_sv_screen());
          press(B_SAVE);
