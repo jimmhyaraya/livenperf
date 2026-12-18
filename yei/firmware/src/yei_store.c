@@ -68,6 +68,8 @@ _Static_assert(sizeof(ys_ent_t) == YS_ESZ, "Yei store: entry");
 static uint8_t ys_idx[YEI_PRESET_MAX] __attribute__((section(".pool")));   /* preset -> slot (YS_NONE: factory) */
 static uint8_t ys_obm[YEI_PRESET_MAX / 8u] __attribute__((section(".pool")));   /* presets in the stored order */
 static uint8_t ys_pbm[YEI_PRESET_MAX / 8u] __attribute__((section(".pool")));   /* .. in the one being written */
+static uint8_t ys_ubm[YEI_PRESET_MAX / 8u] __attribute__((section(".pool")));   /* presets whose indexed record this
+                                                * firmware cannot read (a newer record version: kept, not EDITED) */
 static struct {
     uint32_t sseq[YS_NSEC];                     /* a sector's sequence, 0: not in use (free, retired, foreign) */
     uint8_t sfill[YS_NSEC];                     /* its next free slot */
@@ -186,6 +188,7 @@ static void ys_order_check(void)               /* the stored order's bitmap; a b
     }
 }
 
+static int ys_fits(uint32_t p, uint32_t engine);
 /* the whole area -> the index (boot; tests after a simulated power cut) */
 #define YS_NCAND 8u                             /* order generations followed while reading the log */
 static void ys_scan(void)
@@ -207,23 +210,35 @@ static void ys_scan(void)
             order[j] = order[j - 1u];
         order[j] = i;
     }
+    memset(ys_ubm, 0, sizeof ys_ubm);
     for (j = 0; j < n; j++) {
         uint32_t sec = order[j], k;
-        ys.sfill[sec] = YS_NSL;
+        ys.sfill[sec] = 0;
         for (k = 0; k < YS_NSL; k++) {
             uint32_t s = sec * YS_NSL + k, kind, p, c, lo;
-            if (st_read(ys_addr(s), &e, sizeof e))
+            if (st_read(ys_addr(s), &e, sizeof e)) {
+                ys.sfill[sec] = (uint8_t)(k + 1u);
                 continue;
-            if (e.key == 0xFFFFu && ys_blank(ys_addr(s), YS_ESZ)) {
-                ys.sfill[sec] = (uint8_t)k;     /* (entries are appended: the rest is free) */
-                break;
             }
+            /* a blank slot is free, but not the end of the sector: the entries after a hole (a program that failed
+             * without writing, by firmware before YEI-G-01's fix) are read too; the next free slot is after the last
+             * one used */
+            if (e.key == 0xFFFFu && ys_blank(ys_addr(s), YS_ESZ))
+                continue;
+            ys.sfill[sec] = (uint8_t)(k + 1u);
             if (!ys_ent_ok(&e))
                 continue;                       /* a cut or damaged entry: skipped */
             kind = e.key >> 12;
             p = e.key & 0xFFFu;
             if (kind == YK_REC) {
+                up_rec_t r;
+                memcpy(&r, e.d, sizeof r);
                 ys_idx[p] = (uint8_t)s;
+                if (up_valid(&r) && ys_fits(p, r.engine))
+                    ys_ubm[p >> 3] &= (uint8_t)~(1u << (p & 7u));
+                else
+                    ys_set(ys_ubm, p);          /* (another version's record, another synth's sound: kept, the
+                                                 * preset plays factory) */
             } else if (kind == YK_DEL) {
                 ys_idx[p] = YS_NONE;
             } else if (kind == YK_CLR) {
@@ -535,11 +550,18 @@ static int ys_append(ys_ent_t *e)
     if ((rc = ys_room()) != 0)
         return rc == YEI_EFULL ? rc : YEI_EFLASH;
     h = ys_head();
-    s = (uint32_t)h * YS_NSL + ys.sfill[h]++;  /* (the slot is used, written or not) */
+    s = (uint32_t)h * YS_NSL + ys.sfill[h];
     e->rsv = 0;
     e->crc = ys_crc(e);
-    if (ys_prog(ys_addr(s), e, sizeof *e) || !ys_same(ys_addr(s), e, sizeof *e))
+    if (ys_prog(ys_addr(s), e, sizeof *e) || !ys_same(ys_addr(s), e, sizeof *e)) {
+        /* YEI-G-01: a program that wrote nothing leaves the slot free (the next write tries it again); one that wrote
+         * a part uses it (its CRC fails: skipped when read). Never a blank slot before used ones that the RAM state
+         * counts on (ys_scan reads past holes as well) */
+        if (!ys_blank(ys_addr(s), YS_ESZ))
+            ys.sfill[h]++;
         return YEI_EFLASH;
+    }
+    ys.sfill[h]++;
     return (int)s;
 }
 
@@ -562,6 +584,7 @@ static int ys_put_rec(uint32_t p, const up_rec_t *r)
         return s;
     ys.nrec += ys_idx[p] == YS_NONE;
     ys_idx[p] = (uint8_t)s;
+    ys_ubm[p >> 3] &= (uint8_t)~(1u << (p & 7u));
     yei_store_gen++;
     return 0;
 }
@@ -649,7 +672,10 @@ void yei_store_init(void)
     ys_scan();
 }
 /* (before yei_store_init, or without the flash: ys.ready 0, the .pool index not read: every preset factory) */
-int yei_store_edited(uint16_t preset) { return ys.ready && preset < YEI_PRESET_MAX && ys_idx[preset] != YS_NONE; }
+static int ys_in(uint32_t preset) { return ys.ready && preset < YEI_PRESET_MAX && ys_idx[preset] != YS_NONE; }
+/* EDITED: a record this firmware reads (YEI-G-08: one it cannot, a newer version's, is kept and listed for the editor,
+ * counts for the 128, but the preset plays and shows factory; BACK TO FACTORY or a save replaces it) */
+int yei_store_edited(uint16_t preset) { return ys_in(preset) && !ys_bit(ys_ubm, preset); }
 uint16_t yei_store_count(void) { return ys.nrec; }
 int yei_order_custom(void) { return ys.ord_n != 0; }
 
@@ -658,13 +684,14 @@ int yei_store_reset(uint16_t preset)
     int rc;
     if (preset >= YEI_PRESET_MAX)
         return YEI_EARG;
-    if (!yei_store_edited(preset))
+    if (!ys_in(preset))
         return 0;
     if (transport_busy())
         return YEI_EBUSY;
     if ((rc = ys_mark(YK_DEL, preset)) != 0)
         return rc;
     ys_idx[preset] = YS_NONE;
+    ys_ubm[preset >> 3] &= (uint8_t)~(1u << (preset & 7u));
     ys.nrec--;
     return 0;
 }
@@ -678,6 +705,7 @@ int yei_store_reset_all(void)
     if ((rc = ys_mark(YK_CLR, 0)) != 0)
         return rc;
     memset(ys_idx, YS_NONE, sizeof ys_idx);
+    memset(ys_ubm, 0, sizeof ys_ubm);
     ys.nrec = 0;
     return 0;
 }
@@ -757,6 +785,7 @@ static int ys_ord_begin(uint32_t n) { (void)n; return YEI_EFLASH; }
 static int ys_ord_chunk(uint32_t c, const uint16_t *v, uint32_t cnt) { (void)c; (void)v; (void)cnt; return YEI_EFLASH; }
 void yei_store_init(void) {}
 int yei_store_edited(uint16_t preset) { return preset < YEI_PRESET_MAX && ys_has[preset]; }
+static int ys_in(uint32_t preset) { return yei_store_edited((uint16_t)preset); }
 uint16_t yei_store_count(void)
 {
     uint16_t n = 0;
@@ -790,6 +819,7 @@ static int ys_ord_begin(uint32_t n) { (void)n; return YEI_EFLASH; }
 static int ys_ord_chunk(uint32_t c, const uint16_t *v, uint32_t cnt) { (void)c; (void)v; (void)cnt; return YEI_EFLASH; }
 void yei_store_init(void) {}
 int yei_store_edited(uint16_t preset) { (void)preset; return 0; }
+static int ys_in(uint32_t preset) { (void)preset; return 0; }
 uint16_t yei_store_count(void) { return 0; }
 int yei_order_custom(void) { return 0; }
 int yei_store_reset(uint16_t preset) { return preset < YEI_PRESET_MAX ? 0 : YEI_EARG; }
@@ -801,9 +831,38 @@ int yei_order_set(const uint16_t *list, uint16_t n) { (void)list; return n > YEI
 
 uint16_t yei_order_count(void) { return YEI_NPRESETS; }
 
-/* ---- the selected track (as upreset.c up_store / up_load) ---- */
-static void ys_default_name(char *b, uint32_t p)   /* "PRESET 123" */
+/* YEI-G-06: a user's version must be a sound of the preset's own synth, for a preset the panel has (not a U number:
+ * those are the user slots, cmds 16..21; not past a group's presets): else opening it would move the panel to another
+ * synth's group, or it would take one of the 128 and never be shown. Without the panel (the FM-1, host tests of the
+ * store alone): any number of the key space */
+static int ys_fits(uint32_t p, uint32_t engine)
 {
+#ifdef YEI_GSIZE
+    uint32_t g = p / YEI_GSIZE;
+    return p < YEI_NPRESET && g != YEI_GU && p % YEI_GSIZE < yg_count(g) && engine < NENGINES &&
+           YEI_GROUPS[g].engi == engine;
+#else
+    (void)engine;
+    return p < YEI_PRESET_MAX;
+#endif
+}
+
+/* ---- the selected track (as upreset.c up_store / up_load) ---- */
+/* the name a save without one gives (YEI-G-07): the factory preset's own ("Clavichord 1"; the panel's numbers,
+ * jr106.c), else "PRESET 123" */
+static void ys_default_name(char *b, uint32_t p)
+{
+#ifdef YEI_GSIZE
+    uint32_t g = p / YEI_GSIZE, l = p % YEI_GSIZE, i;
+    if (p < YEI_NPRESET && g != YEI_GU && l < yg_count(g)) {
+        const char *n = ENGINES[YEI_GROUPS[g].engi]->presets[YEI_GROUPS[g].first + l].name;
+        for (i = 0; n && i < 12u && n[i]; i++)
+            b[i] = n[i] >= 32 && n[i] <= 126 ? n[i] : ' ';
+        b[i] = 0;
+        if (i && b[0] != ' ')
+            return;
+    }
+#endif
     str_cpy(b, "PRESET ", 8);
     b[7] = (char)('0' + p / 100u % 10u);
     b[8] = (char)('0' + p / 10u % 10u);
@@ -877,7 +936,7 @@ int yei_store_apply(uint16_t preset)
     int16_t v[P_COUNT];
     uint32_t i;
     track_t *t = TSEL;
-    if (!ys_get_rec(preset, &r))
+    if (!ys_get_rec(preset, &r) || !ys_fits(preset, r.engine))   /* (another synth's sound: factory, YEI-G-06) */
         return 1;
     up_values(&r, v);
     load_begin(t, UNDO_SOUND);

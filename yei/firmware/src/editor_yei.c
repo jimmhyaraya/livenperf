@@ -85,7 +85,8 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
             up_rec_t r;
             char nm[13] = {0};
             uint32_t j, u;
-            if (!yei_store_edited((uint16_t)p) || k++ < s0)
+            if (!ys_in(p) || k++ < s0)                     /* (one this firmware cannot read too: engine 0, */
+                                                           /* no name; RESET deletes it) */
                 continue;
             u = (uint32_t)ys_get_rec(p, &r);
             for (j = 0; u && j < 12u; j++)
@@ -135,7 +136,7 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
             return 0;
         p = ed_yei_u14(a);
         /* up_parse wants a slot byte first: a[1] (the preset's high 7 bits, 0..3 < UP_SLOTS) stands in for it */
-        rc = p < YEI_PRESET_MAX && !up_parse(a + 1, na - 1u, &r, &slot) ? 0u : 1u;
+        rc = p < YEI_PRESET_MAX && !up_parse(a + 1, na - 1u, &r, &slot) && ys_fits(p, r.engine) ? 0u : 1u;
         if (!rc) {
             int16_t v[P_COUNT];
             up_values(&r, v);                              /* each value inside its range */

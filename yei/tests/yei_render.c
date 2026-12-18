@@ -169,6 +169,91 @@ int main(int argc, char **argv)
     jr_restore_all();
     ycheck(!yei_store_edited(5) && !yei_store_edited(70), "RESTORE ALL: nothing EDITED");
 
+    /* YEI-P-01 / P-02: RANGE (P_TRANS) and LEVEL are part of the preset: loaded, saved, back to factory, never carried */
+    {
+        int16_t f_tr, f_lv, p_tr[3], p_lv[3];
+        static const uint32_t OTHER[3] = {YEI_GP * 64u, YEI_GO * 64u + 2u, YEI_GE * 64u + 1u};   /* P11 O13 E12 */
+        char nm[16];
+        int ok = 1;
+        ysetup();
+        yload(1);                                        /* A12 as it comes */
+        f_tr = TSEL->p[P_TRANS];
+        f_lv = TSEL->p[P_LEVEL];
+        for (i = 0; i < 3u; i++) {                       /* the others as they come, after A12 */
+            yload(OTHER[i]);
+            p_tr[i] = TSEL->p[P_TRANS];
+            p_lv[i] = TSEL->p[P_LEVEL];
+        }
+        yload(1);
+        TSEL->p[P_TRANS] = (int16_t)(f_tr == 12 ? -12 : 12);   /* (RANGE to another octave, VCA LEVEL down) */
+        TSEL->p[P_LEVEL] = (int16_t)(f_lv - 20);
+        for (i = 0; i < 3u; i++) {                       /* .. not carried into another synth's preset */
+            yload(OTHER[i]);
+            ok &= TSEL->p[P_TRANS] == p_tr[i] && TSEL->p[P_LEVEL] == p_lv[i];
+        }
+        ycheck(ok, "P-01/P-02: RANGE and LEVEL changed, then P11 O13 E12: each its own (nothing carried)");
+        yload(1);
+        TSEL->p[P_TRANS] = (int16_t)(f_tr == 12 ? -12 : 12);
+        TSEL->p[P_LEVEL] = (int16_t)(f_lv - 20);
+        ybutton(B_SAVE, 100);
+        yload(OTHER[0]);
+        yload(1);
+        ycheck(yei_store_edited(1) && TSEL->p[P_TRANS] == (f_tr == 12 ? -12 : 12) && TSEL->p[P_LEVEL] == f_lv - 20,
+               "P-01/P-02: BT saves RANGE and LEVEL: A12 opens with them again");
+        ycheck(yei_store_load(1, 0, nm) && !strncmp(nm, JUNO_PRESETS[1].name, 12) && strncmp(nm, "PRESET", 6),
+               "G-07: the user's version is named as the factory preset");
+        ybutton(B_REC, 2100);
+        ycheck(!yei_store_edited(1) && TSEL->p[P_TRANS] == f_tr && TSEL->p[P_LEVEL] == f_lv,
+               "P-01/P-02: SEQ REC held 2 s: RANGE and LEVEL back to factory too");
+        yload(OTHER[0]);                                 /* J-FIVE P11 the same */
+        TSEL->p[P_TRANS] = (int16_t)(p_tr[0] == 12 ? 0 : 12);
+        ybutton(B_SAVE, 100);
+        ybutton(B_REC, 2100);
+        ycheck(!yei_store_edited(OTHER[0]) && TSEL->p[P_TRANS] == p_tr[0] && TSEL->p[P_LEVEL] == p_lv[0],
+               "P-01: J-FIVE P11 saved at another RANGE, SEQ REC held 2 s: its factory RANGE");
+        TSEL->p[P_TRANS] = -24;
+        TSEL->p[P_LEVEL] = 50;
+        jr_store(3, 0);                                  /* WRITE to U14 */
+        yload(1);
+        jr_load(YEI_GU * 64u + 3u);
+        ycheck(TSEL->user == 4u && TSEL->p[P_TRANS] == -24 && TSEL->p[P_LEVEL] == 50,
+               "P-01/P-02: WRITE to U14: U14 opens with its RANGE and LEVEL (not the last preset's)");
+    }
+
+    /* YEI-G-02: a U preset comes back at power-on (the session keeps track 1's U slot) */
+    {
+        static project_t pj;
+        static project_store_t st;
+        jr_load(YEI_GU * 64u + 3u);                      /* U14, J-FIVE's sound */
+        project_capture(&pj);
+        ycheck(proj_pack(&st, &pj) && pj.rsv == 4u, "G-02: the session holds track 1's U slot");
+        yload(5);
+        ycheck(proj_import(&pj, &st, sizeof st) && !project_restore_runtime(&pj) && TSEL->user == 4u,
+               "G-02: .. restored with the session");
+        jr_boot();
+        ycheck(jr_cur(TSEL) == YEI_GU * 64u + 3u && TSEL->p[P_TRANS] == -24 && eng_idx(TSEL->eng_req) == ENGI_POLYMOD,
+               "G-02: power-on: U14 again (its sound, its synth), not the preset it came from");
+        up_put(3, 0);
+        jr_load(YEI_GU * 64u + 3u);
+        TSEL->user = 4u;
+        jr_boot();
+        ycheck(TSEL->user == 0u && jr_cur(TSEL) != YEI_NONE, "G-02: a U slot emptied since: a preset, not EMPTY");
+    }
+
+    /* YEI-G-06: a user's version of another synth (YEI_PUT): refused; one stored before plays factory */
+    {
+        up_rec_t r;
+        ycheck(ys_fits(0, ENGI_JUNO) && !ys_fits(0, ENGI_LADDER) && !ys_fits(YEI_GU * 64u, ENGI_JUNO) &&
+               ys_fits(YEI_GM * 64u, ENGI_LADDER) && !ys_fits(YEI_GM * 64u + 63u, ENGI_LADDER),
+               "G-06: a user's version fits its preset's synth only (not U, not past a group's presets)");
+        yload(YEI_GM * 64u);                             /* a LADDER sound .. */
+        up_rec_from(&r, TSEL);
+        ys_put_rec(0, &r);                               /* .. as A11's (as YEI_PUT took it before) */
+        yload(0);
+        ycheck(eng_idx(TSEL->eng_req) == ENGI_JUNO && jr_cur(TSEL) == 0u, "G-06: A11 holding a LADDER sound: J-106, A11");
+        yei_store_reset(0);
+    }
+
     /* SEQ / SEQ PLAY (J-106): the chorus, the arpeggio's mode */
     ysetup();
     TSEL->p[P_CHOR] = 0;

@@ -1261,8 +1261,14 @@ static void jr_boot(void)
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         if (!i && yei_panel_for((uint8_t)eng_idx(t->eng_req))) {
-            uint32_t c = jr_cur(t);
-            if (c == YEI_NONE || !jr_load_q(c, 1))
+            uint32_t c = jr_cur(t);                     /* (a U slot too: the session keeps it, project.c) */
+            int ok = c != YEI_NONE && jr_load_q(c, 1);
+            if (!ok && t->user) {                       /* (that slot emptied since: the preset it came from) */
+                t->user = 0;
+                c = jr_cur(t);
+                ok = c != YEI_NONE && jr_load_q(c, 1);
+            }
+            if (!ok)
                 jr_load_q(0, 1);                        /* (a sound from elsewhere: A11) */
         } else if (eng_idx(t->eng_req) != ENGI_JUNO) {
             set_engine_of(t, ENGI_JUNO);

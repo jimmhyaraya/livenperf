@@ -7,6 +7,14 @@
  * Id 8 (the FM6 patch bank of 1.0..1.0.2) is listed empty since 1.0.3; a PUT of it from an older archive moves its
  * patches into the user presets restored before it (ids 6, 7), as the first boot after the update does (up_fm6.c).
  * Id 9 is the user presets' FM6 patches (up_fm6.c), appended in 1.0.3.
+ * Yei Edition (YEI-G-04): the preset store (the user's versions of the presets and the < / > order, yei_store.c, 40 KiB
+ * of log at 0xB1000..0xBAFFF) is NOT one of these objects. The archive's format has no room for it: the web client
+ * (web/fm1backup.js) knows the archive by its exact id list and takes at most 3840 bytes an object below id 32, so a new
+ * id here would make every backup fail ("Incomplete archive manifest"). The store is backed up and restored by the
+ * editor's own commands instead (editor_yei.c, web/EDITOR_PROTOCOL.md "Yei Edition"): 83 ORDER GET / 84 ORDER SET for the
+ * order, 85 LIST + 86 GET for each user's version (UP_GET's record) and 87 PUT to write it back (a sound of the preset's
+ * own synth), 89 RESET ALL first for a clean restore. A complete Yei backup = this archive + those; the web side of
+ * 82..89 is still to be written.
  */
 static const uint8_t ED_BK_IDS[13] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 32, 33, 34};
 #define ED_BK_N ((uint32_t)sizeof ED_BK_IDS)

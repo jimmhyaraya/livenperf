@@ -34,6 +34,7 @@ static uint8_t nor[0x100000], flash_ok = 1;
 static long cut_bytes = -1, cut_erase = -1;      /* the power goes after that many programmed bytes / in that erase */
 static int dead;                                 /* .. and stays off */
 static int wp;                                   /* write protected: programs and erases "succeed", nothing changes */
+static int fail_progs;                           /* the next n programs fail without writing (YEI-G-01) */
 static uint64_t progs, erases_n;
 static uint32_t erases_at[16];                   /* per sector of the area (wear) */
 static uint32_t outside, wraps;
@@ -69,6 +70,10 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
         wraps++;
     if (off < AREA_LO || off + n > AREA_HI)
         outside++;
+    if (fail_progs > 0) {                        /* (the driver's fl_enter / WEL failing: -2 / -3, nothing written) */
+        fail_progs--;
+        return -2;
+    }
     for (i = 0; i < n; i++) {
         if (dead || (cut_bytes >= 0 && cut_bytes-- == 0)) {
             if (!dead && (rnd() & 1u))
@@ -637,8 +642,18 @@ int main(void)
             check("(the entry appended as a newer firmware would)", sl >= 0);
             reboot();
         }
-        check("a record of an unknown version: listed as edited, but load / apply give nothing (factory plays)",
-              yei_store_edited(43) && yei_store_load(43, &pr, nm) == 0 && yei_store_apply(43) == 1);
+        check("YEI-G-08: a record of an unknown version: kept (counted, in the index) but not EDITED, factory plays",
+              !yei_store_edited(43) && ys_in(43) && yei_store_count() == 2u && yei_store_load(43, &pr, nm) == 0 &&
+              yei_store_apply(43) == 1);
+        {
+            uint8_t a3[3] = {0, 0, 32};
+            request(ED_YEI_LIST, a3, 3);
+            check("YEI-G-08: 85 YEI_LIST still lists it (engine 0, no name) for the editor to reset",
+                  rep_n > 5u && rep[2] == 2u && ed_yei_u14(rep + 3) == 2u);
+        }
+        check("YEI-G-08: BACK TO FACTORY deletes it", yei_store_reset(43) == 0 && !ys_in(43) && yei_store_count() == 1u);
+        reboot();
+        check("YEI-G-08: .. and it stays deleted after a reboot", !ys_in(43) && yei_store_count() == 1u);
         wipe();
         rand_rec(&r, 3);
         ys_put_rec(50, &r);
@@ -722,6 +737,47 @@ int main(void)
         reboot();
         check("... and after it a reboot finds the store as it was; saves work again", yei_store_edited(60) &&
               !yei_store_edited(61) && ys_put_rec(61, &r) == 0 && (reboot(), yei_store_edited(61)));
+    }
+
+    /* ---- YEI-G-01: a program that fails without writing, then saves without a reboot ---- */
+    {
+        up_rec_t r;
+        int ok = 1;
+        uint32_t p;
+        wipe();
+        rand_rec(&r, 7);
+        ys_put_rec(20, &r);                          /* (the sector open) */
+        fail_progs = 1;
+        rand_rec(&r, 8);
+        rc = ys_put_rec(21, &r);
+        check("YEI-G-01: a program that writes nothing: YEI_EFLASH, not edited", rc == YEI_EFLASH && !yei_store_edited(21));
+        for (p = 21; p < 27u; p++) {
+            rand_rec(&r, p);
+            ok &= ys_put_rec(p, &r) == 0;
+        }
+        reboot();
+        for (p = 20; p < 27u; p++)
+            ok &= yei_store_edited((uint16_t)p);
+        check("YEI-G-01: .. the saves after it (no reboot between) all there after a reboot", ok && yei_store_count() == 7u);
+        ok = 1;
+        for (p = 27; p < 60u; p++) {                 /* and the store goes on (into new sectors) */
+            rand_rec(&r, p);
+            ok &= ys_put_rec(p, &r) == 0;
+        }
+        reboot();
+        check("YEI-G-01: .. and later saves too, every one there after a reboot", ok && yei_store_count() == 40u);
+        /* a hole a firmware before the fix left (a blank slot before used ones): the entries after it are read */
+        wipe();
+        rand_rec(&r, 9);
+        ys_put_rec(30, &r);
+        ys_put_rec(31, &r);
+        ys_put_rec(32, &r);
+        memset(nor + ys_addr(ys_idx[31]), 0xFF, YS_ESZ);   /* (slot 1 blank again, as never written) */
+        reboot();
+        check("YEI-G-01: a blank slot inside a sector (an old hole): the entries after it read, the next save after them",
+              yei_store_edited(30) && !yei_store_edited(31) && yei_store_edited(32) && ys_put_rec(33, &r) == 0 &&
+              (reboot(), yei_store_edited(32) && yei_store_edited(33)));
+        fail_progs = 0;
     }
 
     /* ---- the editor's commands ---- */
