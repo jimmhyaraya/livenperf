@@ -148,8 +148,11 @@ UI_SMALL static void lnp_smk_pedal(void)
     lnp_smk_ped_dn = (uint8_t)dn;
     if (dn) {
         lnp_smk_ped_t = fm1_ms, lnp_smk_ped_long = 0;
+        lnp_nsv_touch(LNP_NS_CTLH(9u));                 /* (2.2, Auditor L3 of 2.1: the jack's pedal, its own id: */
+        lnp_nsv_src = LNP_NS_CTLH(9u);                   /* another control's question a no, its own answered by it) */
         if (!lnp_show)
             lnp_scene_step(1);
+        lnp_nsv_src = 0;
     } else if (lnp_show && !lnp_smk_ped_long) {
         lnp_scene_step(1);
     }

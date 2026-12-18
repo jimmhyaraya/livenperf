@@ -1427,6 +1427,29 @@ int main(int argc, char **argv)
          CHECK(lnp_cur == w && WR() == wr && lnp_scn_pk == LNP_NONE && lnp_set_dirty, "27 same: nothing waits, nothing "
                "written, the set still to save (%u, %u)", lnp_scn_pk, WR() - wr));
 
+#if BOARD_SMK37
+    /* 28. (2.2, Auditor L3 of 2.1) a MIDI pedal's TAP leaves no id for the next frame: the SMK's own pedal jack asking
+     *     NOT SAVED just after it is answered by its own second press (was: keyed to the MIDI pedal, a third press) */
+#define JACK(dn) (fm1_in.pedal = (uint16_t)((dn) ? (lnp_smk_ped0 > 512u ? 0u : 1000u) : lnp_smk_ped0), fm1_ms += 30, \
+                  frames(1), fm1_ms += 30, frames(1))
+    FORK(uint32_t c = lnp_cur;
+         CHECK(lnp_smk_ped_ok && !lnp_parts_on, "28: the jack read, the parts hidden");
+         edit_preset(); stage();
+         ui.msg_t = 0;
+         fm1_ms += 600;
+         lnp_mq[lnp_mq_w % LNP_MQ] = lnp_ped[LNP_PA_TAP] << 7 | 127u, lnp_mq_w++;
+         frames(1);                                      /* (TAP: at the end of this frame's lnp_poll) */
+         JACK(1);
+         CHECK(lnp_cur == c && NSV_ASKED(), "28: the jack asks (%u, %s)", lnp_cur, MSG_NOW());
+         JACK(0);
+         lnp_mq[lnp_mq_w % LNP_MQ] = lnp_ped[LNP_PA_TAP] << 7, lnp_mq_w++;
+         frames(2);
+         fm1_ms += 300;
+         JACK(1);
+         CHECK(lnp_cur != c && !NSV_ASKED(), "28: its second press goes (%u, %s)", lnp_cur, MSG_NOW());
+         JACK(0));
+#endif
+
     if (fails)
         printf("lnp_nav21: %d failures\n", fails);
     else
