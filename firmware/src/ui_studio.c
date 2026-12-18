@@ -34,7 +34,7 @@ UI_SMALL static void drum_black_pick(uint32_t b)          /* black key b: its so
 {
     const uint8_t *g = DRUM_BLACK[b % 11u];
     pen_lane = pen_lane == g[0] && g[1] != g[0] ? g[1] : g[0];
-    ui_say("SOUND ", LANE_NAME[pen_lane]);
+    ui_say("DRUM ", LANE_NAME[pen_lane]);              /* (LIVEnPERF 2.1, QA M21-20: was SOUND, as DRUM 4/4 says) */
     ui.force = 1;
 }
 UI_SMALL static void drum_hear(uint32_t lane) { if (drum_preview) audition_lane(lane); }   /* (2.7.1) menu DRUM PREVIEW */

@@ -1143,7 +1143,9 @@ int main(void)
             {"GLOBAL", FAM_GLO, 0, "CLICK + SYNC"}, {"REMOTE", FAM_GLO, 0, "REMOTE MAP"}, {"SETUP", FAM_GLO, 0, "DEVICE SETUP"},
             {"TRACKS", FAM_TRK, 0, "MIX"}, {"DRUMS", FAM_TRK, 1, "KIT"}, {"DRUMS", FAM_TRK, 2, "DRUM"},
             {"DRUMS", FAM_TRK, 0, "GRID"}, {"GROOVES", FAM_SAVE, 0, "GROOVE"},   /* (2.0.1, AP-4: the 2.0 names) */
-            {"PART LINK", FAM_SAVE, 0, "LAYER"}};
+            {"PART LINK", FAM_SAVE, 0, "LAYER"}, {"PART DRUMS", FAM_SAVE, 0, "DRUMS"},   /* (2.1: its title, DRUMS 4/6) */
+            {"BANK", FAM_SAVE, 0, "BANK"}, {"NAME", FAM_SAVE, 0, "NAME"}, {"BANKS", FAM_SAVE, 0, "BANKS"},
+            {"BANK LIST", FAM_SAVE, 0, "BANK LIST"}, {"PRESETS", FAM_SAVE, 0, "PRESETS"}};
         uint8_t a1[1] = {3}, pg0 = ui.page, hm = ui.home, st = lnp_stage, sh = lnp_show, sl = lnp_show_list, dp = drum_page;
         uint32_t i, j;
         char why[48];

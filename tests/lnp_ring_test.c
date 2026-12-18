@@ -4,7 +4,8 @@
  *   1. A chosen, LATCH on, a note played and let go: A goes on sounding.
  *   2. B chosen: B on another player, LATCH still A's, A marked ringing (▶) and still sounding.
  *   3. STOP ▶: A cut, LATCH off, B still the chosen one (its player untouched).
- *   4. LATCH on the chosen one: STOP ▶ leaves it (not the chosen one, contract §2). */
+ *   4. LATCH on the chosen one: STOP ▶ leaves it (not the chosen one, contract §2).
+ *   6. (2.1, risks R2) Show, a bank change on the bar: an edit forgotten with the bank does not cut a held note. */
 #define LNP_ATUN 1                                       /* (the factory song MY ATUN, with its sounds) */
 #include "editor_host.c"
 
@@ -128,6 +129,47 @@ int main(void)
             lnp_play_place(d != LNP_NONE ? d : c), blocks(2);
             CHECK(str_eq(ui.msg, "LOST: PRESET NOT STORED"), "5: every player edited: the one taken said (%s)", ui.msg);
         }
+    }
+
+    /* 6 (2.1, risks R2) Show, playing, QUANT 1 BAR: a bank with the same presets cued and loaded on the bar. The player's
+     * edit goes with the bank (lnp_snd_forget: its stored values back) without a panic, so the note held on it is not
+     * cut for it (the bank change itself silences the players it leaves, as ever: lnp_scene_apply, cut) */
+    {
+        uint32_t c, k2, t, w;
+        int16_t atk;
+        lnp_latch_off();
+        for (i = 0; i < NPART; i++)
+            input_off(&trk[i], 60), input_off(&trk[i], 64), input_off(&trk[i], 67);
+        blocks(400);
+        c = lnp_cur;
+        lnp_load_now(c), blocks(50);
+        for (k2 = 0; k2 < LNP_SONGS && lnp_used(k2); k2++)
+            ;
+        CHECK(k2 < LNP_SONGS && lnp_put(k2, 1) == 0, "6: the bank copied (%u)", k2);
+        lnp_load_now(c), blocks(50);
+        lnp_show_enter(), blocks(100);
+        lnp_quant = 1;
+        transport_req = 1, blocks(100);
+        t = song.sel;
+        atk = trk[t].p[P_ATK];
+        trk[t].p[P_ATK] = (int16_t)(atk < 100 ? atk + 9 : atk - 9);
+        blocks(20);
+        CHECK(lnp_show && song.playing && t < NPART && lnp_snd_edited(t), "6: Show, playing, player %u edited", t);
+        input_on(&trk[t], 60, 100);
+        blocks(30);
+        CHECK(sounding(&trk[t]) == 1u, "6: the note held (%u)", sounding(&trk[t]));
+        lnp_go(k2);
+        CHECK(lnp_cur == c && lnp_qsong, "6: the bank cued for the bar (%u, %u)", lnp_cur, lnp_qsong);
+        for (w = 0; w < 20000u && lnp_cur == c; w++)
+            blocks(1);
+        blocks(30);
+        CHECK(lnp_cur == k2, "6: the bank loaded on the bar (%u)", lnp_cur);
+        CHECK(!lnp_snd_edited(t) && trk[t].p[P_ATK] == atk, "6: the edit gone with the bank (ATK %d, stored %d)",
+              trk[t].p[P_ATK], atk);
+        CHECK(sounding(&trk[t]) == 1u, "6: the held note not cut by forgetting the edit (%u)", sounding(&trk[t]));
+        input_off(&trk[t], 60);
+        transport_req = 2, blocks(200);
+        lnp_show_exit(), blocks(20);
     }
 
     if (fails)

@@ -357,6 +357,7 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
         if (LNP_SMK_TOP(p)) {
             if ((hits >> p) & 1u) {
                 int32_t at = lnp_at(lnp_cur, lnp_spos);
+                lnp_nsv_src = LNP_NS_PAD(p);             /* (2.1, S21-10: the same pad answers its NOT SAVED) */
                 if (!lnp_set.n)
                     ui_message("THE LIST IS EMPTY");
                 else
@@ -370,7 +371,7 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
             else if (p == 12u)
                 lnp_latch_tgl();
             else if (p >= 14u)
-                lnp_song_dir(p == 14u ? -1 : 1);         /* (1.1.2: as EDIT / GLO) */
+                lnp_nsv_src = LNP_NS_PAD(p), lnp_song_dir(p == 14u ? -1 : 1);   /* (1.1.2: as EDIT / GLO) */
         }
     }
 }
@@ -688,6 +689,7 @@ UI_SMALL static void lnp_smk_press(uint32_t p)
 {
     if (LNP_SMK_TOP(p) && !lnp_parts_on) {               /* (0.7: the parts hidden) the set's place, 8 a row */
         int32_t at = lnp_at(lnp_cur, lnp_spos);
+        lnp_nsv_src = LNP_NS_PAD(p);                     /* (2.1, S21-10: the same pad answers its NOT SAVED) */
         lnp_set_go((at > 0 ? (uint32_t)at / 8u * 8u : 0u) + p);
         return;
     }
@@ -884,7 +886,9 @@ UI_SMALL static void lnp_pads_poll(void)
     lnp_pad_xhit = 0;
     irq_restore(f);
     if (hits)                                            /* (QA NV-09: a pad taken by its mode, SOUNDS, SONG + TRACKS on */
-        lnp_on_touch(0, hits);                           /* any page: a no to a question armed, as a key) */
+        lnp_tch_pad = st == 1u || st == 3u, lnp_on_touch(0, hits), lnp_tch_pad = 0;   /* any page: a no to a question
+                                                         * armed, as a key; 2.1, S21-10: STAGE's, BANKS' pads by their
+                                                         * own, the one that asked answers) */
     if (st == 3u) {
         lnp_smk_st_poll(hits);
         return;

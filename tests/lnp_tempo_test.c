@@ -56,7 +56,7 @@ int main(void)
     FORK(knob(EN_ALGO, 3);
          CHECK(song.g[G_BPM] != b0, "ALGORITHM on STAGE: the tempo (%d)", song.g[G_BPM]);
          CHECK(!lnp_unsaved() && !dirty(), "ALGORITHM's tempo: not unsaved, no red mark");
-         CHECK(!lnp_nsv_hold() && !strstr(ui.msg_t ? ui.msg : "", "NOT SAVED"), "the next song: no NOT SAVED");
+         CHECK(!lnp_nsv_hold(0) && !strstr(ui.msg_t ? ui.msg : "", "NOT SAVED"), "the next song: no NOT SAVED");
          lnp_home_mode();
          CHECK(!lnp_ask && lnp_show, "HOME 3 s: Show, nothing asked"));
     /* 1b. (2.1, the coordinator: E28 kept) ALGORITHM's tempo, then another bank loaded and this one again: nothing
@@ -72,7 +72,7 @@ int main(void)
     FORK(lnp_tap(fm1_ms); fm1_ms += 400; lnp_tap(fm1_ms); fm1_ms += 400; lnp_tap(fm1_ms); fm1_ms += 400; lnp_tap(fm1_ms);
          frames(2);
          CHECK(song.g[G_BPM] != b0, "TAP: the tempo (%d)", song.g[G_BPM]);
-         CHECK(!lnp_unsaved() && !dirty() && !lnp_nsv_hold(), "TAP's tempo: not unsaved"));
+         CHECK(!lnp_unsaved() && !dirty() && !lnp_nsv_hold(0), "TAP's tempo: not unsaved"));
     /* 3. SAVE held after ALGORITHM: the tempo written with the song; loaded again, the song's */
     FORK(int16_t b; knob(EN_ALGO, 4); b = song.g[G_BPM];
          CHECK(lnp_put(lnp_cur, 1) == 0 && lnp_song(lnp_cur)->bpm == (uint16_t)b, "SAVE: the tempo kept (%d)", b);

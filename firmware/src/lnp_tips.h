@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF 1.0 (Jim 2026-12-09, Product Owner's texts): STAGE's TIPS (lnp_stage.c lnp_tip), the FM-1's names; on the
- * SMK-37 its printed ones by lnp_bw (lnp_smkw.c). One line of 30 letters at most, after that */
+ * SMK-37 its printed ones by lnp_bw (lnp_smkw.c). One line of 30 letters at most, after that; the band shows 26 (208
+ * px, x 16 .. 224): a longer one starts cut and moves left after 1.5 s. (2.1, UX: the SMK's were read cut) on the SMK-37
+ * every tip fits the band as it says it, 26 letters, never moving; the FM-1's longer ones move as before
+ * (tests/smk_words_test.c, lnp_stage_strip_test.c) */
 /* (2.1, UX) STAGE's knobs, as printed: the presets' wheel the preset, the banks' wheel the bank (a tip, and the line
  * under the tips when that one is the tip: lnp_stage.c) */
 #define LNP_TIP_KNOBS (BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK")   /* (QA OBS-21-1: 26 letters, still) */
@@ -11,14 +14,23 @@ static const char *const LNP_TIPS[] = {
     BOARD_SMK37 ? "K2: THE NEXT BANK" : "SELECT: THE NEXT BANK",   /* (2.1, Jim: the levels' knob on STAGE; 0.7's
                                                          * "HOLD EDIT FOR SOUNDS": SAVE, the line under the tips) */
     BOARD_SMK37 ? "K4: BPM" : "ALGO: BPM", "SEQ: THE DRUMS",   /* (2.1, UX: the tempo and the drums, tips of their own) */
-    "HOME = BACK, SAVE = ENTER", "HOLD SAVE 1 S: SAVE THE BANK", "A BANK CAN BE A SONG",   /* (2.1, Jim: BANK, once said) */
+    "HOME = BACK, SAVE = ENTER", "HOLD SAVE 1 S: SAVE BANK", "A BANK CAN BE A SONG",   /* (2.1, Jim: BANK, once said;
+                                                         * UX: SAVE BANK, was SAVE THE BANK, the SMK's 28 letters) */
     "HOLD HOME 3S: SHOW MODE",
-    "TAP REC TWICE: TAP TEMPO", BOARD_SMK37 ? "K5-K8: FILTER SPACE DUST PUNCH" : "KNOBS: FILTER SPACE DUST PUNCH",
-    "FX HELD IN SHOW: PUNCH", "SEL HELD IN SHOW: DROP DRUMS", "ARP IN SHOW: LATCH THE PRESET", "SHOW NEVER WRITES MEMORY",
+    BOARD_SMK37 ? "REC TWICE: TAP TEMPO" : "TAP REC TWICE: TAP TEMPO",   /* (2.1, UX: the SMK's SEQ REC, 24 letters) */
 #if BOARD_SMK37
-    "KNOB BNK+FADR BNK: PADS MODE", "PADS: TAP THE BANK'S PRESETS", "PAD PRESSURE SHAPES THE SOUND",
-    "GLO > FADERS: ASSIGN FADERS", "FADERS PICK UP, NO JUMPS", "PEDAL JACK: NEXT BANK OR PART", "K1 MASTER, K2 BANK",
-    "K5-K8 EDIT THE SCREEN", "PADS: PRESET -/+, TAP, DRUMS", "GLO > INFO: VERSION, CREDITS",
+    "K5 FILTER, K6 SPACE", "K7 DUST, K8 PUNCH",          /* (2.1, UX: two tips, was K5-K8: FILTER SPACE DUST PUNCH) */
+#else
+    "KNOBS: FILTER SPACE DUST PUNCH",
+#endif
+    "FX HELD IN SHOW: PUNCH", "SHOW, SEL HELD: NO DRUMS", "ARP IN SHOW: LATCH",   /* (2.1, UX: SCALE on the SMK, 26
+                                                         * letters; were .. HELD IN SHOW: DROP DRUMS, LATCH THE PRESET) */
+    "SHOW NEVER WRITES MEMORY",
+#if BOARD_SMK37                                          /* (2.1, UX: 26 letters at most, each) */
+    "KNOB BNK+FADR BNK: PADS", "PADS: THE BANK'S PRESETS", "PAD PRESSURE SHAPES PRESET",
+    "GLO > FADERS: ASSIGN THEM", "FADERS PICK UP, NO JUMPS", "PEDAL: NEXT BANK", "K1 MASTER, K2 BANK",   /* (QA M21-21:
+                                                         * no PART, the parts hidden; was .. NEXT BANK OR PART) */
+    "K5-K8 EDIT THE SCREEN", "PADS: PRESET-/+ TAP DRUMS", "GLO > INFO: VERSION",
 #endif
 };
 /* (1.0) the first-power-on GUIDE (lnp_stage.c lnp_gd_draw): big lines of 15 letters, small ones of 30. (1.2.3, Jim)
@@ -38,8 +50,9 @@ static const uint8_t LNP_GD_HL[LNP_GD_N] = {0, 8, 3, 1, 2, 5, 6, 7};
 #else
 #define LNP_GD_N 1u
 static const char *const LNP_GD_BIG[LNP_GD_N] = {"SAVE:\nALL PRESETS"};
-static const char *const LNP_GD_SMALL[LNP_GD_N] = {"WELCOME TO LIVENPERF\nEVERY PRESET BY TYPE OR ENGINE"};   /* (2.1,
-                                                         * UX: PRESET, KNOB 2 TYPE and KNOB 3 ENGINE on PRESETS) */
+static const char *const LNP_GD_SMALL[LNP_GD_N] = {"WELCOME TO LIVENPERF\nEVERY PRESET, BY TYPE/ENGINE"};   /* (2.1,
+                                                         * UX: PRESET, KNOB 2 TYPE and KNOB 3 ENGINE on PRESETS; QA M21-19:
+                                                         * 28 letters, 8 px each side, was 30 edge to edge) */
 #endif
 /* (1.2.3, Jim) STAGE, stopped, on a unit as new: the way to every sound, where the tips go, till LIBRARY is opened
  * (2.1: SAVE, as the line under it says; that line shows the knobs then) */

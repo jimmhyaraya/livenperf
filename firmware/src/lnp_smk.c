@@ -204,6 +204,7 @@ UI_SMALL static void lnp_faders(void)
             if (!((e >> b) & 1u) || panel_btn_of(SMK_BTN_LEFT + b) != NB)
                 continue;
             if (m == 1u || (m == 0u && (lnp_stage || lnp_show))) {
+                lnp_nsv_src = LNP_NS_BTN(SMK_BTN_LEFT + b);   /* (2.1, S21-11: the same one answers NOT SAVED) */
                 lnp_song_dir(b ? 1 : -1);                /* (1.1.2: < > as GLOBE / BT, one side whichever) */
                 lnp_show_list = 0;
             } else {

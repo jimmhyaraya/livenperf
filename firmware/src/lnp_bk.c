@@ -437,7 +437,9 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
     return 0;
 }
 /* INFO, after SLOOP's protocol byte: this is LIVEnPERF, the contract's version, the song's, the setlist object's */
-#define LNP_REL 21u                                     /* (2.1) INFO's last byte; one more each X.Y (7 bits) */
+#ifndef LNP_REL                                         /* (2.1) INFO's last byte, major * 10 + minor (7 bits); a release */
+#define LNP_REL 21u                                     /* build's from its --release X.Y (tools/build.py, risks R6) */
+#endif
 UI_SMALL static void lnp_on_ed_info(void)
 {
     ed_b(LNP_PROTO);

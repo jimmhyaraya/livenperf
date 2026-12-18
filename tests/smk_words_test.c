@@ -66,14 +66,19 @@ int main(void)
     t(LNP_TIP_KNOBS, "K3: PRESET  K2: BANK", 48);         /* (2.1, UX: the two wheels, the presets' and the banks') */
     t("K4: BPM", "K4: BPM", 24);
     t("SEQ: THE DRUMS", "SEQ: THE DRUMS", 24);
-    {   /* (1.0) the tips and the GUIDE's lines fit, as the SMK-37 says them: 30 small letters, 15 big ones */
+    t("SHOW, SEL HELD: NO DRUMS", "SHOW, SCALE HELD: NO DRUMS", 48);   /* (2.1, UX: the SMK's tips, 26 letters) */
+    t("REC TWICE: TAP TEMPO", "SEQ REC TWICE: TAP TEMPO", 48);
+    t("HOLD SAVE 1 S: SAVE BANK", "HOLD PARA 1 S: SAVE BANK", 48);
+    {   /* (1.0) the tips and the GUIDE's lines fit, as the SMK-37 says them: 30 small letters, 15 big ones. (2.1, UX:
+         * the SMK's tips were read cut) a tip as the SMK-37 says it fits STAGE's tip band whole, never moving: 26
+         * letters, the band's 208 px (lnp_stage.c; lnp_stage_strip_test.c checks the pixels on each board) */
         uint32_t i, k;
         for (i = 0; i < sizeof LNP_TIPS / sizeof LNP_TIPS[0]; i++) {
             char b[48];
             str_cpy(b, LNP_TIPS[i], sizeof b);
             lnp_smk_words(b, sizeof b);
-            if (strlen(LNP_TIPS[i]) > 30u || strlen(b) > 30u)
-                printf("smk words: tip %u does not fit: %s FAIL\n", i + 1u, b), bad++;
+            if (strlen(LNP_TIPS[i]) > 30u || strlen(b) > 26u)
+                printf("smk words: tip %u does not fit the band (26 letters): %s FAIL\n", i + 1u, b), bad++;
         }
         for (i = 0; i < 2u * LNP_GD_N; i++) {
             const char *s = i < LNP_GD_N ? LNP_GD_BIG[i] : LNP_GD_SMALL[i - LNP_GD_N];

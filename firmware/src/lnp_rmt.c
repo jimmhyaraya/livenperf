@@ -10,7 +10,9 @@
  * rmt[] (one map for the unit). The audio side: lnp_seq.c lnp_on_rmt_msg; GLO > REMOTE, REMOTE 2 here */
 static const char *const LNP_RCN[LNP_RC] = {"FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ",
                                             "PLAY", "REC", "OCT-", "OCT+", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4",
-                                            "PAGES", "LEVELS", "ALGO", "FILTER", "SPACE", "DUST", "PUNCH"};
+                                            "PRESET", "BANK", "ALGO", "FILTER", "SPACE", "DUST", "PUNCH"};
+/* (2.1, UX) the two wheels by what they turn on STAGE: SELECT's role (CC 86, PAGES before) the preset, PRESETS' role
+ * (CC 87, LEVELS before) the bank; names only, the codes and the stored map as they were */
 static const uint8_t LNP_RDEF[LNP_RC - 14u] = {116, 117, 118, 119, 86, 87, 88, 3, 9, 14, 15};
 static uint8_t lnp_rsel;                                 /* GLO > REMOTE: the control picked */
 static uint16_t lnp_rpend;                               /* (what LEARN took, to be confirmed: 0x8000 | ch << 8 | code) */
@@ -527,14 +529,14 @@ static const lnp_ghl_t LNP_GH_PLAY[] = {{"QUANT: A BANK ASKED FOR", 14, 4, 4, 0}
                                         {"DUCK: KICK DIPS THE SYNTHS", 0, 0, 2, 3},
 #endif
 };
-static const lnp_ghl_t LNP_GH_VEL[] = {{"PLAYED", 152, 24, 2, 0xFF},
-                                       {"-> GIVEN", 152, 38, 2, 0xFF},
+static const lnp_ghl_t LNP_GH_VEL[] = {{"PLAYED", 148, 24, 2, 0xFF},   /* (2.1, QA M21-19: x 148, was 152: 11 letters */
+                                       {"-> GIVEN", 148, 38, 2, 0xFF},   /* end at 236, not on the screen's edge) */
 #if BOARD_SMK37
-                                       {"KEYS, PADS", 152, 60, 1, 0xFF},
-                                       {"AND MIDI IN", 152, 74, 1, 0xFF},
+                                       {"KEYS, PADS", 148, 60, 1, 0xFF},
+                                       {"AND MIDI IN", 148, 74, 1, 0xFF},
 #else
-                                       {"MIDI IN", 152, 60, 1, 0xFF},
-                                       {"(KEYS: 100)", 152, 74, 1, 0xFF},
+                                       {"MIDI IN", 148, 60, 1, 0xFF},
+                                       {"(KEYS: 100)", 148, 74, 1, 0xFF},
 #endif
 #if LNP_GH_ALL
                                        {"CURVE: SOFT, HARD, S, FIXED", 0, 0, 2, 0},

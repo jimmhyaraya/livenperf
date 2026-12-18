@@ -513,7 +513,7 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
         }
         if ((smk_pad_pick >> pad) & 1u) {
             smk_pick_hits |= (uint16_t)(1u << pad);
-            smk_pick_ms = fm1_ms;
+            smk_pick_ms = fm1_ms;                     /* (LIVEnPERF 2.1: the hit's ms, the TAP pad's: lnp_pads.c) */
             return;
         }
         if ((smk_pad_drums || smk_pad_steps) && !smk_pad_piano && !smk_pad_grid) {   /* DRUM KIT / STEPS: no note key */
