@@ -221,6 +221,8 @@ static void lnp_t_plat(uint32_t p);
 #endif
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static int32_t lnp_on_enc(uint32_t role);
+static uint8_t lnp_touched;                                     /* (2.1, QA N21-01) the knobs turned since lnp_poll (a bit per
+                                                                 * EN_* role), bit 7 a button or key (lnp_stage.c lnp_bw_poll) */
 static uint8_t lnp_turned;                                      /* (1.4.3) a knob turned (panel.c panel_enc), lnp_arm_poll;
                                                                  * (2.0, QA NV-09) a button but SAVE, a key (lnp_on_touch) */
 #define LNP_RMT_ON() (lnp_ron != 0u || lnp_ctlh_on)     /* (ui_input.c remote_poll: the buttons kept; 2.0 an SMK-37

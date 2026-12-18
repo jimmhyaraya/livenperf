@@ -2157,6 +2157,11 @@ UI_SMALL static void lnp_brw_poll(void)                  /* (lnp_poll) BROWSE en
             lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;     /* when stopped, as any set change) */
             lnp_set_touch();
         }
+    } else if (was && !lnp_uedit) {                          /* (2.1, QA N21-02, the coordinator: PRESETS left by any way */
+        lnp_bun_back();                                  /* but its SAVE (PUT IN BANK, SEND, STORE keep theirs: taken; a
+                                                         * USER preset's EDIT: lnp_uedit, back on its row): the preset
+                                                         * tried given back, as HOME and the pages' wheel do. EDIT, ENV,
+                                                         * FX, SEQ, GLO .. too, the bank as it was */
     }
     was = (uint8_t)in, wtrk = (uint8_t)song.sel;
 }

@@ -12,6 +12,8 @@ static void lnp_columns(uint32_t g);
 static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps);
 static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: the ESCENARIO screen up; drawn last frame */
 static uint8_t lnp_from_stg;                                    /* a sound's page opened from STAGE: HOME goes back there (Jim, O4) */
+static uint8_t lnp_lib_back;                                    /* (2.1, QA N21-03) BANKS again by HOME from a page its button
+                                                                 * opened there: its row kept (lnp_midi.c lnp_poll) */
 static uint8_t lnp_ret;                                         /* (2.1) a preset's or the drums' pages opened from another one:
                                                                  * HOME goes back there; 1 + its page, LNP_RET_MIX (lnp_ui.c) */
 #define LNP_RET_MIX 0xFFu

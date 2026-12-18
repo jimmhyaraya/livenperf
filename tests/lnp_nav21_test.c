@@ -26,6 +26,9 @@
  *  14. (V21-04) a preset edited and not stored, the bank saved: every bank change of rehearsal asks NOT SAVED as an
  *      unsaved bank does (the levels' wheel, the SMK's < >, the pedal's BANK+, BANKS' and BANK LIST's SAVE); Show
  *      never asks
+ *  15. QA's 2.1 pass: N21-01 the levels' wheel's NOT SAVED is a no to any other control (HOME, SAVE, EDIT, the presets'
+ *      wheel): the next detent asks again, never goes unseen; N21-02 PRESETS left by any way but its SAVE (ENV, EDIT,
+ *      FX, SEQ, GLO) gives the preset tried back; N21-03 BANKS keeps its row after a preset's page and HOME
  *  lnp_nav21_test shots DIR: the screens as PPM images (STAGE, the lists, PLACES) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -467,6 +470,60 @@ int main(int argc, char **argv)
          lnp_show = 1; frames(2);
          lnp_step(1); frames(3);
          CHECK(lnp_cur != c && !(ui.msg_t && strstr(ui.msg, "NOT SAVED")), "Show: the next bank at once (%u)", lnp_cur));
+    /* 15. QA's 2.1 pass */
+    {
+        static const uint32_t NO[4] = {B_HOME, B_SAVE, B_EDIT, 0xFFu};   /* (0xFF: the presets' wheel) */
+        for (i = 0; i < 4u; i++)
+            FORK(uint32_t c = lnp_cur;
+                 song.g[G_SWING] = (int16_t)(song.g[G_SWING] + 7); lnp_hdr_touch(); frames(2);
+                 fm1_ms += 600; knob_now(EN_PRESET, 1);
+                 CHECK(lnp_cur == c && ui.msg_t && strstr(ui.msg, "NOT SAVED"), "N21-01: asked (%s)", ui.msg);
+                 if (NO[i] == 0xFFu)
+                     knob_now(EN_SELECT, 1), frames(2);
+                 else if (NO[i] == B_SAVE)
+                     press(B_SAVE), press(B_HOME);
+                 else if (NO[i] == B_EDIT)
+                     press(B_EDIT), press(B_HOME);
+                 else
+                     press(B_HOME);
+                 CHECK(lnp_stage && !(ui.msg_t && strstr(ui.msg, "NOT SAVED")), "N21-01 %u: the question gone (%s)", i,
+                       ui.msg_t ? ui.msg : "");
+                 fm1_ms += 600; knob_now(EN_PRESET, 1); frames(2);
+                 CHECK(lnp_cur == c && ui.msg_t && strstr(ui.msg, "NOT SAVED"),
+                       "N21-01 %u: the next detent asks again, the bank kept (%u, %s)", i, lnp_cur, ui.msg);
+                 fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+                 CHECK(lnp_cur != c, "N21-01 %u: and a detent after it goes (%u)", i, lnp_cur));
+    }
+    {
+        static const uint32_t OUT[5] = {B_ENV, B_EDIT, B_FX, B_SEQ, B_GLO};
+        for (i = 0; i < 5u; i++)
+            FORK(uint32_t e = trk[0].eng_req, p = trk[0].preset, pl = lnp_place;
+                 int16_t pp[P_COUNT];
+                 track_select(0); frames(2);
+                 memcpy(pp, trk[0].p, sizeof pp);
+                 press(B_SAVE); knob(EN_PRESET, -2);
+                 CHECK(g_now() == GR_BROWSE, "N21-02: PRESETS");
+                 knob(EN_K1, 4);
+                 CHECK(trk[0].eng_req != e || trk[0].preset != p, "N21-02: a row tried");
+                 press(OUT[i]);
+                 CHECK(g_now() != GR_BROWSE && trk[0].eng_req == e && trk[0].preset == p && !memcmp(pp, trk[0].p, sizeof pp),
+                       "N21-02 %s: PRESETS left, the preset given back (%u %u, was %u %u)", B_NAME[OUT[i]],
+                       trk[0].eng_req, trk[0].preset, e, p);
+                 for (k = 0; k < 4u && !lnp_stage; k++)
+                     press(B_HOME);
+                 CHECK(lnp_stage && trk[0].eng_req == e && trk[0].preset == p && !lnp_unsaved() && lnp_place == pl,
+                       "N21-02 %s, HOME..: STAGE, the bank as it was (%u %u, unsaved %d)", B_NAME[OUT[i]],
+                       trk[0].eng_req, trk[0].preset, lnp_unsaved()));
+    }
+    FORK(press(B_SAVE); knob(EN_PRESET, -2); knob(EN_PRESET, 1);
+         CHECK(g_now() == GR_LLIB, "N21-03: BANKS");
+         k = (lnp_slot + 2u) % LNP_SONGS;
+         lnp_slot = (uint8_t)k; frames(2);
+         press(B_ENV); press(B_HOME);
+         CHECK(g_now() == GR_LLIB && lnp_slot == k, "N21-03: ENV, HOME: BANKS on its row (%u, was %u)", lnp_slot, k);
+         press(B_HOME); press(B_SAVE);
+         CHECK(g_now() == GR_LLIB && lnp_slot == lnp_cur, "N21-03: BANKS from STAGE: on the bank loaded (%u)", lnp_slot));
+
 #if BOARD_SMK37
     FORK(uint32_t c = lnp_cur;                          /* the SMK's >: as the wheel */
          edit_preset();

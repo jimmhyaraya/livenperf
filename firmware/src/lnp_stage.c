@@ -1430,7 +1430,7 @@ UI_SMALL static void lnp_home_tap(void)
         if (rt == LNP_RET_MIX)                           /* (2.1, Jim 2026-12-18) where their button opened them: a list, */
             go_home();                                   /* a bank's page, MIX, GLO */
         else
-            lnp_open_idx(rt - 1u);
+            lnp_lib_back = 1, lnp_open_idx(rt - 1u);     /* (N21-03: BANKS on the row it was left on) */
     } else if (lv == 3u || lv == 5u || on_drum_page()) {   /* the part's level: its song; GROOVES and (2.0) its siblings
                                                          * GRID, KIT, DRUM: the parts (hidden: the song's DRUMS) */
         lnp_open_graph(lv == 3u ? GR_LSONG : lnp_parts_on ? GR_LSCN : GR_LSCN2);
@@ -1494,6 +1494,7 @@ UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s
 #define LNP_BW_REST 400u
 static uint32_t lnp_bw_t, lnp_bw_at;                     /* the last detent; the last bank asked for */
 static uint8_t lnp_bw_ask;                               /* NOT SAVED asked by the knob: the answer after a rest */
+static uint8_t lnp_bw_q;                                 /* (2.1, QA N21-01) NOT SAVED, the wheel's: still asked */
 UI_SMALL static void lnp_bank_wheel(int32_t s)
 {
     uint32_t now = fm1_ms, rest = now - lnp_bw_t >= LNP_BW_REST, q = lnp_nsv;
@@ -1508,11 +1509,27 @@ UI_SMALL static void lnp_bank_wheel(int32_t s)
         ui_message("NO BANK: SAVE=NEW BANK");            /* (no bank, none in the list: how to make one, QA C14-1) */
         return;
     }
+    lnp_bw_q = 0;
     lnp_step(s > 0 ? 1 : -1);
     if (lnp_nsv != q && lnp_nsv)
-        lnp_bw_ask = 1;                                  /* (lnp_nsv_hold asked now: "NOT SAVED: AGAIN TO GO") */
+        lnp_bw_ask = 1, lnp_bw_q = 1;                    /* (lnp_nsv_hold asked now: "NOT SAVED: AGAIN TO GO") */
     lnp_show_list = 0;
     ui.force = 1;
+}
+/* (2.1, QA N21-01, the coordinator) the wheel's NOT SAVED is a question as ui.arm's: any other control is a no (a
+ * button, a key, SAVE, another knob: lnp_touched), the question's text gone with it; only the levels' wheel answers.
+ * Its 2 s as before (lnp_nsv_hold). lnp_poll, after the input */
+UI_SMALL static void lnp_bw_poll(void)
+{
+    uint8_t t = lnp_touched;
+    lnp_touched = 0;
+    if (!lnp_bw_q || !lnp_nsv || !(t & (uint8_t)~(1u << EN_PRESET))) {
+        lnp_bw_q = (uint8_t)(lnp_bw_q && lnp_nsv);
+        return;
+    }
+    lnp_bw_q = 0, lnp_bw_ask = 0, lnp_nsv = 0;
+    if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+        ui.msg_t = 0, ui.force = 1;
 }
 UI_SMALL static void lnp_lvl_wheel(void)
 {

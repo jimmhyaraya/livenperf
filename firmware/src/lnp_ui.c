@@ -838,6 +838,7 @@ UI_SMALL static void lnp_on_drum_open(void)        /* EDIT on the drums: their K
  * question too */
 UI_SMALL static void lnp_on_touch(uint32_t pressed, uint32_t notes)
 {
+    lnp_touched |= 0x80u;                                /* (2.1, QA N21-01: SAVE too, lnp_bw_poll) */
     if (!(pressed & ~(1u << panel.btn[B_SAVE])) && !notes)
         return;
     lnp_turned = 1;
