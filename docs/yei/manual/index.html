@@ -109,7 +109,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>Keys (37)</td><td>play the synth</td><td>—</td></tr>
 <tr><td><kbd>OCT−</kbd> <kbd>OCT+</kbd></td><td>keyboard octave down / up. In the PATCH browser: the group before / after</td><td>both 5 s: UPDATE MODE (see <a href="#install">install</a>)</td></tr>
 <tr><td>Pitch wheel</td><td>pitch bend (±2 semitones)</td><td>—</td></tr>
-<tr><td>Mod wheel</td><td>vibrato from the synth's LFO</td><td>—</td></tr>
+<tr><td>Mod wheel</td><td>J-106: vibrato from its LFO. Not used on the other four synths</td><td>—</td></tr>
 <tr><td>K1–K8</td><td>the eight controls of the knob page shown</td><td>—</td></tr>
 <tr><td>Pads 1–16</td><td>the synth's switches. In the PATCH browser: bank and number</td><td>—</td></tr>
 <tr><td>Faders F1–F4</td><td>ATTACK, DECAY, SUSTAIN, RELEASE (FADER BANK changes this)</td><td>—</td></tr>
@@ -122,10 +122,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td><kbd>SEQ PLAY</kbd></td><td colspan="2">the synth's own function (each synth below)</td></tr>
 <tr><td><kbd>SEQ REC</kbd></td><td>nothing</td><td>2 s: back to factory</td></tr>
 <tr><td><kbd>ARP</kbd></td><td>arpeggiator settings</td><td>—</td></tr>
-<tr><td><kbd>FX</kbd></td><td>effect settings</td><td><!-- PENDING: FX held opens a quick layer of the base firmware; not documented yet. -->a quick layer of the base firmware</td></tr>
-<tr><td><kbd>SCALE</kbd></td><td>scale and chord keys</td><td>—</td></tr>
-<tr><td><kbd>CHORD</kbd> <kbd>NOTE REPEAT</kbd> <kbd>PARA</kbd></td><td>not used: the screen says ON THE Jr-106 PANEL</td><td>—</td></tr>
-<tr><td><kbd>GLOBE</kbd></td><td>the base firmware's song page (no use here)</td><td>—</td></tr>
+<tr><td><kbd>FX</kbd></td><td>effect settings</td><td>performance effects on the keys while held (see <a href="#other">the other buttons</a>)</td></tr>
+<tr><td><kbd>SCALE</kbd></td><td>scale and chord keys</td><td>quick scale: a key sets the root (see <a href="#scale">scale</a>)</td></tr>
+<tr><td><kbd>CHORD</kbd> <kbd>NOTE REPEAT</kbd> <kbd>PARA</kbd></td><td>not used: the screen says ON THE PANEL</td><td>PARA: the base firmware's sound layer (not needed)</td></tr>
+<tr><td><kbd>GLOBE</kbd></td><td>the base firmware's song page (no use here)</td><td>MIDI LEARN, tap tempo and mute (see <a href="#other">the other buttons</a>)</td></tr>
 </table></div>
 <p class="note">On every screen that is not the synth screen, tap <kbd>PATCH</kbd> to come back.</p>
 
@@ -149,7 +149,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <ol>
 <li>The splash shows the LIVEnPERF picture, YEI EDITION and the version.</li>
 <li>The synth screen opens with the preset you played last. Changes you did not save are gone. If that preset is missing, you get A11.</li>
-<li>Global settings come back as you left them (with MENU → SYSTEM → RESTORE LAST on). <b>VOLUME starts at 7.1</b> every time.</li>
+<li>Global settings come back as you left them (with MENU → SYSTEM → RESTORE LAST on). <b>VOLUME starts at 7.1</b> every time. This is on purpose, as on Jr-106: VOLUME is not kept.</li>
 </ol>
 <p>The first start after another firmware (stock or LIVEnPERF) clears that firmware's data and says <b>OLD DATA CLEARED</b> once.</p>
 <p>Hold <kbd>OCT−</kbd> and <kbd>OCT+</kbd> while you switch on to open HARDWARE CALIBRATION (see <a href="#m-system">SYSTEM</a>).</p>
@@ -194,7 +194,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Group U has 32 slots, U11 to U48 (banks 1–4). Each one holds a sound of any of the five synths, with its name. You fill them with <a href="#write">WRITE</a>. Loading a U sound changes to its synth. A U sound has no factory version.</p>
 
 <h2 id="save">6. Editing and saving</h2>
-<p>Turn a knob, press a pad or move a fader and you hear the change at once. An <b>asterisk</b> appears after the name (<i>Combo Organ*</i>): the sound is not the stored one any more. Loading a preset clears it. Changes you do not save are lost when you load another preset or switch off.</p>
+<p>Turn a knob, press a pad or move a fader and you hear the change at once. An <b>asterisk</b> appears after the name (<i>Combo Organ*</i>): the sound is not the stored one any more. A MIDI CC and the LEVEL, PAN, REV and DLY fader banks add it too. Loading a preset clears it. Changes you do not save are lost when you load another preset or switch off.</p>
 <div class="wrap"><table class="how">
 <tr><th>You want to…</th><th>Do this</th><th>What happens</th></tr>
 <tr><td>Save over this preset</td><td>Tap <kbd>BT</kbd></td><td>SAVED. The asterisk goes and the <b>EDITED</b> tag appears. Next time you open this preset you get your version.</td></tr>
@@ -259,7 +259,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <div class="wrap"><table>
 <tr><th>Bank</th><th>F1 sets</th><th>Note</th></tr>
 <tr><td>ENV</td><td>ATTACK (F2 DECAY, F3 SUSTAIN, F4 RELEASE)</td><td>with pick-up, as above</td></tr>
-<tr><td>LEVEL</td><td>the synth's level</td><td rowspan="4" style="white-space:normal">The value jumps to the fader as soon as it moves. F2–F4 set silent background parts: leave them.</td></tr>
+<tr><td>LEVEL</td><td>the synth's level</td><td rowspan="4" style="white-space:normal">The value jumps to the fader as soon as it moves, and the asterisk appears. F2–F4 set silent background parts: leave them.</td></tr>
 <tr><td>PAN</td><td>the synth's pan</td></tr>
 <tr><td>REV</td><td>REV LEVEL</td></tr>
 <tr><td>DLY</td><td>DLY LEVEL</td></tr>
@@ -269,8 +269,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <ul>
 <li>The 37 keys play the synth. <kbd>OCT−</kbd> / <kbd>OCT+</kbd> move the keyboard by octaves (not in the PATCH browser, where they choose the group).</li>
 <li>J-106 plays every note at full level, with no velocity, like the original.</li>
-<!-- PENDING: confirm on hardware whether J-MONO, J-FIVE, J-80 and J-COMBO respond to velocity. -->
-<li>The pitch wheel bends ±2 semitones. The mod wheel adds vibrato from the synth's LFO.</li>
+<li>J-MONO, J-FIVE, J-80 and J-COMBO follow velocity: the harder you play, the louder the note. On J-MONO, J-FIVE and J-80 a very hard note also opens the filter a little.</li>
+<li>The pitch wheel bends ±2 semitones. On J-106 the mod wheel adds vibrato from the LFO; on the other four it does nothing (use their own vibrato: see each synth).</li>
 <li>RANGE (pad 2) moves the synth's pitch by octaves and is saved with the preset.</li>
 </ul>
 
@@ -508,13 +508,14 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>SLICER 2/7</td><td>SLCR</td><td>PAT</td><td>RATE</td><td>DEPTH</td><td style="white-space:normal">a rhythmic gate: OFF, GATE, STUT; pattern 1–16. Not saved with the preset.</td></tr>
 <tr><td>INSERT 3/7</td><td>INSRT</td><td>INS A</td><td>INS B</td><td>INS C</td><td style="white-space:normal">the INSERT type and its settings: SOFT, HARD, FOLD, FUZZ = DRIVE, TONE, LEVEL; CRUSH = BITS, RATE, LPF; PHASR, FLANG, CHOR = RATE, DEPTH, FDBK.</td></tr>
 <tr><td>INSERT 2 4/7</td><td>MIX</td><td>—</td><td>—</td><td>—</td><td style="white-space:normal">the insert's dry / wet.</td></tr>
-<tr><td>DLY 5/7</td><td>TIME</td><td>FDBK</td><td>COLR</td><td>MIX</td><td style="white-space:normal">the base firmware's delay. <b>No effect</b> in this edition: use DLY TYPE and DLY TIME.</td></tr>
+<tr><td>DLY 5/7</td><td>DTYPE</td><td>DTIME</td><td>—</td><td>—</td><td style="white-space:normal">global: the same DLY TYPE and DLY TIME as on the FX knob page.</td></tr>
 <tr><td>REVERB 6/7</td><td>TYPE</td><td>SIZE</td><td>DAMP</td><td>—</td><td style="white-space:normal">global. REV TYPE on the FX knob page sets all three again.</td></tr>
 <tr><td>CHORUS 7/7</td><td>CRT</td><td>CDP</td><td>—</td><td>—</td><td style="white-space:normal">global chorus rate and depth, for the chorus send. J-106 uses its own chorus.</td></tr>
 </table></div>
 <div class="figs">
 <figure><img src="../img/fxbtn_fx.png" alt="FX button, page FX 1/7" width="480" height="480" loading="lazy"><figcaption>FX button: FX 1/7.</figcaption></figure>
 <figure><img src="../img/fxbtn_insert.png" alt="FX button, page INSERT 3/7" width="480" height="480" loading="lazy"><figcaption>FX button: INSERT 3/7.</figcaption></figure>
+<figure><img src="../img/fxbtn_dly.png" alt="FX button, page DLY 5/7" width="480" height="480" loading="lazy"><figcaption>FX button: DLY 5/7.</figcaption></figure>
 </div>
 
 <h2 id="arp">10. Arpeggiator and tempo</h2>
@@ -537,8 +538,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td></td><td>K7</td><td>HOLD</td><td>OFF, ON (the same as the HOLD pad)</td></tr>
 <tr><td></td><td>K8</td><td>ORD</td><td>NOTE (by pitch), PLAY (in the order you played)</td></tr>
 </table></div>
-<p><b>Tempo</b>: on the ARP pages, <b>K2</b> sets the tempo, 40–240 BPM (shown at the top). The tempo belongs to the keyboard, not to the preset.</p>
-<!-- PENDING: check on hardware whether the arpeggiator follows an incoming MIDI clock, and how to choose the clock source. -->
+<p><b>Tempo</b>: on the ARP pages, <b>K2</b> sets the tempo, 40–240 BPM (shown at the top). You can also hold <kbd>GLOBE</kbd> and tap the F4 key in time (TAP). The tempo belongs to the keyboard, not to the preset.</p>
+<p>The arpeggiator always follows this tempo. It does not follow an incoming MIDI clock: this edition has no clock source setting.</p>
 <div class="figs">
 <figure><img src="../img/arpbtn_arp.png" alt="ARP button, page ARP 1/2" width="480" height="480" loading="lazy"><figcaption>ARP button: ARP 1/2.</figcaption></figure>
 <figure><img src="../img/arpbtn_arp2.png" alt="ARP button, page ARP 2" width="480" height="480" loading="lazy"><figcaption>ARP button: ARP 2 2/2.</figcaption></figure>
@@ -556,12 +557,16 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td></td><td>K6</td><td>VOIC</td><td>CLOSE, OPEN, INV1, INV2, +OCT</td></tr>
 </table></div>
 <p>With CHRD on, each key plays a chord. The chord keys are not saved with the preset; the scale settings are.</p>
+<p><b>Quick scale</b>: hold <kbd>SCALE</kbd> and press a key: its note becomes the ROOT. While you hold it, K1–K4 set ROOT, SCL, CHRD and VOIC. <kbd>OCT−</kbd> undoes; let go to finish (as in Jr-106).</p>
 <figure><img src="../img/scalebtn.png" alt="SCALE button, page SCL 1/2" width="480" height="480" loading="lazy"><figcaption>SCALE button: SCL 1/2.</figcaption></figure>
 
 <h2 id="other">12. The other buttons</h2>
 <ul>
-<li><kbd>CHORD</kbd>, <kbd>NOTE REPEAT</kbd> and <kbd>PARA</kbd>: not used. The envelope, the LFO and the sound are on the synth's knobs, faders and pads. The screen says ON THE Jr-106 PANEL and stays on the synth screen.</li>
-<li><kbd>GLOBE</kbd>: opens the base firmware's song page. It belongs to the sequencer and has no use here. Tap <kbd>PATCH</kbd> to go back.</li>
+<li><kbd>CHORD</kbd> and <kbd>NOTE REPEAT</kbd>: not used. The envelope, the LFO and the sound are on the synth's knobs, faders and pads. The screen says ON THE PANEL and stays on the synth screen.</li>
+<li><kbd>PARA</kbd>: a tap says ON THE PANEL too. Held, it opens the base firmware's sound layer (ENG, No., FAV), which loads sounds outside the groups. You don't need it: use <kbd>PATCH</kbd>. <kbd>OCT−</kbd> undoes; let go to close.</li>
+<li><kbd>FX</kbd> held: the base firmware's performance effects, as in Jr-106. While you hold it, the keys trigger effects instead of notes (repeats, filter sweeps, stop, freeze, octave, flanger, phaser, reverb and echo), and K1–K4 are FILTER, CRUSH, THROW and DEPTH. Let go to stop.</li>
+<li><kbd>GLOBE</kbd>: a tap opens the base firmware's song page. It belongs to the sequencer and has no use here. Tap <kbd>PATCH</kbd> to go back.</li>
+<li><kbd>GLOBE</kbd> held, as in Jr-106: the D4 key turns <a href="#learn">MIDI LEARN</a> on or off, F4 is TAP tempo, K1 is the synth's level (K2–K4: silent background parts). F#3 mutes the synth; C4 unmutes it. <kbd>OCT−</kbd> undoes; let go to close.</li>
 <li>On the FX, ARP and SCALE pages, <kbd>&lt;</kbd> / <kbd>&gt;</kbd> change page and K4 steps through the presets.</li>
 </ul>
 
@@ -643,8 +648,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 
 <h3 id="about">INFO and ABOUT</h3>
 <p><b>INFO</b> shows three rows: FIRMWARE (the version), USB (OFF, WAIT, BUS, ENUM or MIDI: MIDI means the computer is talking to it) and CPU (the sound engine's load in %).</p>
-<p><b>ABOUT</b> shows the name, the versions, the build date and the credits. K4 scrolls the credits. <kbd>OCT−</kbd> goes back.</p>
-<!-- PENDING: ABOUT shows "Jr-106 / Yei Edition / v0.7" (the base project's version) and "Felucca v0.1" (the release); its credits do not list LIVEnPERF or Felucca-Engines yet. Update this text when the firmware changes. -->
+<p><b>ABOUT</b> shows LIVEnPERF, "Yei Edition, by Jimmhy Araya", the version and the build date, then "Built on Jr-106 (FLM Firmware Lab), Felucca (Hügelton Instr.), KR-106", the licence and the credits. K4 scrolls the credits. <kbd>OCT−</kbd> goes back.</p>
 <div class="figs">
 <figure><img src="../img/menu_info.png" alt="Menu, INFO" width="480" height="480" loading="lazy"><figcaption>INFO.</figcaption></figure>
 <figure><img src="../img/menu_about.png" alt="Menu, ABOUT" width="480" height="480" loading="lazy"><figcaption>ABOUT.</figcaption></figure>
@@ -656,13 +660,12 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <ul>
 <li><b>Notes</b> play the synth on channel 1 (see MENU → MIDI → MIDI IN for other channels).</li>
 <li><b>Pitch bend</b>: ±2 semitones; RPN 0 can change the range (up to 24 semitones).</li>
-<li><b>Program Change</b> 0–127 loads a factory sound of the synth that plays.</li>
-<!-- PENDING: Program Change loads the engine's factory sound number n and ignores your edited version; on J-COMBO 0–4 load organ sounds outside group O. To be decided whether this stays. -->
+<li><b>Program Change</b> loads a preset as PATCH does (your saved version when there is one), counted within the synth's groups: on J-106, 0–127 are A11–B88 while you play group A or B, and C11–D88 in C or D; on J-MONO, J-FIVE, J-80 and J-COMBO, 0–23 are the 24 presets of its group (J-COMBO: group O only); on a U sound, 0–31 are U11–U48. A number past the last, or an empty U slot, is ignored.</li>
 <li><b>Control changes</b>:</li>
 </ul>
 <div class="wrap"><table>
 <tr><th>CC</th><th>Sets</th></tr>
-<tr><td>1</td><td>mod wheel (vibrato)</td></tr>
+<tr><td>1</td><td>mod wheel (J-106: vibrato)</td></tr>
 <tr><td>5</td><td>glide / portamento time</td></tr>
 <tr><td>7</td><td>the synth's level</td></tr>
 <tr><td>10</td><td>pan</td></tr>
@@ -679,8 +682,16 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>120, 123</td><td>all sound off, all notes off</td></tr>
 <tr><td>121</td><td>reset controllers</td></tr>
 </table></div>
-<p class="note">A CC change does not add the asterisk, but BT saves it.</p>
-<!-- PENDING: MIDI LEARN (assign any CC to any control) comes from the base firmware; how to start it on the SMK-37 with this edition is not documented yet. -->
+<p class="note">A CC that sets a sound value adds the asterisk, as a knob does; BT saves it. ARP and HOLD never add it.</p>
+<h3 id="learn">MIDI LEARN</h3>
+<p>You can choose which CC of your controller sets a knob, as in Jr-106:</p>
+<ol>
+<li>Hold <kbd>GLOBE</kbd> and press the D4 key: LEARN lights. Let go of <kbd>GLOBE</kbd>.</li>
+<li>Press <kbd>FX</kbd>, <kbd>ARP</kbd> or <kbd>SCALE</kbd> and turn the knob you want. The screen says, for example, T1 DST: SEND A CC.</li>
+<li>Move the control on your controller. That CC now sets the knob. Turn another knob to teach the next one.</li>
+<li><kbd>OCT−</kbd> clears the CC of the knob you picked. <kbd>OCT+</kbd> ends (LEARN DONE).</li>
+</ol>
+<p>Up to 16 CCs, kept when you switch off. The synth screen's knobs and the global values (the DLY, REVERB and CHORUS pages, the tempo) cannot be learned. MENU → MIDI → LEARN CLEAR clears them all.</p>
 <h3>MIDI out</h3>
 <p>The keys, the pitch wheel and the mod wheel (CC1) are sent over USB on the synth's channel (channel 1 by default).</p>
 <h3>USB audio</h3>
@@ -707,8 +718,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3>Update mode</h3>
 <p>Hold <kbd>OCT−</kbd> and <kbd>OCT+</kbd> together. After 2 s the screen counts down UPDATE MODE IN 3, 2, 1. At 5 s the keyboard shows UBOOT and waits for an update. Let go before the end to cancel (UPDATE CANCELLED). Use it only when an installer asks for it.</p>
 <h3>Updating to a new version</h3>
-<p>Install the new package the same way.</p>
-<!-- PENDING: confirm whether installing a new version keeps the edited presets, the U sounds and the settings, and whether each new version must be sent again through M-UPGRADE. -->
+<p>Install the new package the same way. Your edited presets, your U sounds and your settings stay: only another firmware's data is cleared at the first start.</p>
+<!-- PENDING: hardware testing: confirm on a real Pro and Elite that an update keeps them; installer steps for an update (whether each new version goes through M-UPGRADE again). -->
 <h3>Going back to the stock firmware</h3>
 <ol>
 <li>Open M-UPGRADE.</li>
@@ -721,7 +732,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h2 id="faq">16. Troubleshooting and FAQ</h2>
 <dl>
 <dt><b>No sound.</b></dt>
-<dd>Check VOLUME (FX page, K1); it starts at 7.1. Check the synth's level (J-106 VCA LEVEL; LEVEL on the others) and FADER BANK → LEVEL. On J-106, PULSE and SAW off with SUB and NOISE at 0 is silent. On J-FIVE, B LO FREQ is not heard.</dd>
+<dd>Check VOLUME (FX page, K1); it starts at 7.1. Check the synth's level (J-106 VCA LEVEL; LEVEL on the others) and FADER BANK → LEVEL. On J-106, PULSE and SAW off with SUB and NOISE at 0 is silent. On J-FIVE, B LO FREQ is not heard. If you held GLOBE and pressed F#3, the synth is muted: hold GLOBE and press C4.</dd>
 <dt><b>A fader does nothing.</b></dt>
 <dd>It is waiting to pick up the preset's value. Move it in the direction of the arrow, or press MANUAL. Check that FADER BANK is on ENV.</dd>
 <dt><b>The sound changed when I loaded another preset: the arpeggio keeps going.</b></dt>
@@ -791,7 +802,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>LAYER I ONE WAVE STAYS</td><td>J-80: the last wave of a layer cannot be switched off</td></tr>
 <tr><td>TOUCH ON, LAYER I+II, LFO S&amp;H</td><td>J-80 pads and SEQ functions</td></tr>
 <tr><td>REGISTRATION SKA, BASS ON, ROTARY FAST</td><td>J-COMBO pads and SEQ functions</td></tr>
-<tr><td>ON THE Jr-106 PANEL</td><td>CHORD, NOTE REPEAT or PARA: not used here</td></tr>
+<tr><td>ON THE PANEL</td><td>CHORD, NOTE REPEAT or PARA: not used here</td></tr>
+<tr><td>LEARN: TURN A KNOB / T1 DST: SEND A CC / LEARN DONE</td><td>MIDI LEARN (see <a href="#learn">MIDI LEARN</a>)</td></tr>
 <tr><td>OLD DATA CLEARED</td><td>first start after another firmware</td></tr>
 <tr><td>UPDATE MODE IN 3…1 / UPDATE CANCELLED / UBOOT</td><td>OCT− and OCT+ held (see <a href="#install">update mode</a>)</td></tr>
 </table></div>
@@ -815,7 +827,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>Felucca-Engines' WHEEL engine (J-COMBO), with the COMBO registrations from LIVEnPERF.</li>
 </ul>
 <p>Licence: <b>GPL-3.0-only</b>. The WHEEL engine file comes from Felucca-Engines (MIT); with the GPL COMBO registrations added, it is distributed here under GPL-3.0-only. You can use, study, change and share this firmware under the GPL. It comes with no warranty. The full credit list is in the source (CREDITS.md, LICENSING.md, NOTICE-JR106.md, UPSTREAM-YEI.txt). The keyboard shows part of it under MENU → SYSTEM → ABOUT.</p>
-<!-- PENDING: link to the Yei Edition source repository once it is public. -->
+<p>Source code: <a href="https://github.com/jimmhyaraya/livenperf-yei">github.com/jimmhyaraya/livenperf-yei</a>.</p>
 <p class="note">Roland, Juno, Moog, Minimoog, Sequential, Prophet, Yamaha, CS-80 and Farfisa are trademarks of their owners, used only to describe what inspired each synth. LIVEnPERF Yei Edition is not affiliated with them, nor with M-VAVE.</p>
 
 <footer>LIVEnPERF Yei Edition · user manual · beta · <a href="es/" hreflang="es" lang="es">Español</a> · <a href="../?lang=en">Yei Edition</a></footer>

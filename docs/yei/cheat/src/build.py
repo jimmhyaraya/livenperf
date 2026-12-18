@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds docs/yei/cheat/index.html: one landscape control sheet per Yei synth, EN + ES in one file.
-Sources: yei/firmware/src/yei_panels_*.c and yei/README.md on origin/yei (39c44ef6), docs/yei/manual/index.html.
+Sources: yei/firmware/src/yei_panels_*.c and yei/README.md on origin/yei (8b0ebf2), docs/yei/manual/index.html.
 The SMK-37 drawing is the one in docs/quick-start/index.html (its base geometry is read from there)."""
 import html, re, sys
 
@@ -189,7 +189,7 @@ def t(x, y, s, size, fill='#fff', weight=700, anchor='middle', fam='IBM Plex San
             f'font-size="{size}" fill="{fill}"{extra}>{s}</text>')
 
 
-HOT = {'PATCH', 'BT', 'SEQ', 'SEQ PLAY', 'SEQ REC', 'ARP', 'FX'}
+HOT = {'PATCH', 'BT', 'SEQ', 'SEQ PLAY', 'SEQ REC', 'ARP', 'FX', 'SCALE', 'GLOBE'}
 RIGHT = [['ARP', 'NOTE REP.', 'SCALE', 'CHORD', 'GLOBE', 'BT'], ['PATCH', 'PARA', 'FX', 'SEQ', 'SEQ PLAY', 'SEQ REC']]
 LEFT = [['KNOB BANK', 'FADER BANK'], ['&lt;', '&gt;'], ['OCT−', 'OCT+']]
 
@@ -288,9 +288,6 @@ def sheet(s, n):
     note = ''
     if s.get('note_en'):
         note = f'<p class="pnote">{L(s["note_en"], s["note_es"])}</p>'
-    if s['id'] == 'jcombo':
-        note += ('<!-- PENDING: the manual draft (docs/yei/manual) lists J-COMBO pads 9-14 as registrations, 15 HOLD, 16 ARP; '
-                 'this sheet follows the firmware (yei/README.md, yei_panels_combo.c @39c44ef6): 9-13 GARAGE..BRIGHT, 14 HOLD, 15 ARP, 16 DEEP -->')
     return f'''
 <section class="sheet" id="{s["id"]}" style="--c:{s["col"]}">
   <header class="sh">
@@ -335,11 +332,10 @@ def sheet(s, n):
         <dt>SEQ PLAY</dt><dd>{L(s["play_en"], s["play_es"])}</dd>
         <dt>F1–F4</dt><dd>{L("ATTACK, DECAY, SUSTAIN, RELEASE. A fader takes over once it reaches the preset's value (▲ ▼ on screen)", "ATTACK, DECAY, SUSTAIN, RELEASE. Un fader toma el control al llegar al valor del preset (▲ ▼ en pantalla)")}</dd>
         <dt>FADER BANK</dt><dd>{L("faders: ENV → LEVEL → PAN → REV → DLY", "faders: ENV → LEVEL → PAN → REV → DLY")}</dd>
-        <dt>ARP · FX</dt><dd>{L("open the arpeggiator / effect settings; PATCH comes back", "abren los ajustes del arpegiador / efectos; PATCH vuelve")}</dd>
+        <dt>ARP · FX</dt><dd>{L("these and SCALE open their settings; PATCH comes back · GLOBE + D4: MIDI LEARN", "estos y SCALE abren sus ajustes; PATCH vuelve · GLOBE + D4: MIDI LEARN")}</dd>
         <dt>OCT− / OCT+</dt><dd>{L("octave (in the PATCH layer: the group)", "octava (en la capa PATCH: el grupo)")}</dd>
-        <dt>{L("Wheels", "Ruedas")}</dt><dd>{L("PITCH: bend · MOD: vibrato", "PITCH: bend · MOD: vibrato")}<!-- PENDING: MOD = vibrato is from jr106.c (J-106); confirm on the other four synths --></dd>
+        <dt>{L("Wheels", "Ruedas")}</dt><dd>{L("PITCH: bend · MOD: vibrato", "PITCH: bend · MOD: vibrato") if s['id'] == 'j106' else L("PITCH: bend · MOD: not used", "PITCH: bend · MOD: no se usa")}</dd>
       </dl>
-      <!-- PENDING: what NOTE REPEAT, SCALE, CHORD, GLOBE and PARA do in the Yei Edition (Felucca's pages?); left unlabelled on purpose -->
     </aside>
   </div>
 </section>'''
@@ -435,7 +431,7 @@ page = f'''<!DOCTYPE html>
 <meta name="description" content="One printable control sheet per synth of LIVEnPERF Yei Edition for the M-VAVE SMK-37 Pro and Elite: J-106, J-MONO, J-FIVE, J-80 and J-COMBO. Beta.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=IBM+Plex+Sans:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
-<!-- DRAFT (18-dic): not published. Built from origin/yei 39c44ef6 (yei/README.md, yei/firmware/src/yei_panels_*.c) and docs/yei/manual. Print: A4 landscape, background graphics on. -->
+<!-- DRAFT (18-dic): not published. Built from origin/yei 8b0ebf2 (yei/README.md, yei/firmware/src/yei_panels_*.c) and docs/yei/manual. Print: A4 landscape, background graphics on. -->
 <style>{CSS}</style>
 </head>
 <body>
