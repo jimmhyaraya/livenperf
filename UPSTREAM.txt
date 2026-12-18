@@ -278,7 +278,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   ui_draw.c fit() and its two shortening loops call them. Without LNP_CUT_CHECK nothing changes.
 - LIVEnPERF 0.9, the FX pages in words (Jim 2026-12-08): params.c labels (TP: DRIVE CHORUS DELAY REVERB, the SLICER's
   MODE RHYTHM STEP AMOUNT, TONE, TYPE, WET; GP: REPEAT TONE LEVEL, DARK SPEED DEPTH; INS_DESC TONE SPEED FEEDBK),
-  N_ITYPE PHASER FLANGE CHORUS, N_SLCR REPEAT, F_FILT 0 "OPEN". icons.c: their ICON_MAP lines, param_icon P_SLCR.
+  N_ITYPE PHASER FLANGE CHORUS, N_SLCR REPEAT (2.1, QA M21-17: REPT, F_ENUM shows 5 letters), F_FILT 0 "OPEN".
+  icons.c: their ICON_MAP lines, param_icon P_SLCR.
   ui_draw.c draw_column: a label wider than 40 px (6 letters, icons on) drawn whole without its icon. Values stored
   are unchanged (names only); the editor's names are its own.
 - LIVEnPERF 0.9, the pattern bank (Jim 2026-12-08: patterns up to 64 gestures, kept apart from the songs):
@@ -679,7 +680,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - LIVEnPERF 2.0 (QA BF-H-01): ui_studio.c drum_screen_input, ALGORITHM: lnp_on_algo first (the tempo on the drums'
   pages, as on STAGE and GROOVE), SLOOP's track_select only when it declines (LNP_SEQ_UI). tests/lnp_tempo_test.c 6.
 - LIVEnPERF 2.1 (Jim 2026-12-18, the names PRESET / BANK / BANK LIST): upreset.c up_ui "DRUMS: NO PRESET" (was DRUM
-  TRACK: NO SOUND), as lnp_pages.c says it. SLOOP's own song arranger texts (project.c, ui_song.c, ui_layers.c,
+  TRACK: NO SOUND), as lnp_pages.c says it; ui_studio.c drum_black_pick "DRUM KICK" (was SOUND KICK, QA M21-20).
+  SLOOP's own song arranger texts (project.c, ui_song.c, ui_layers.c,
   ui_studio.c, ui_input.c) keep SONG: that song is the arrangement, not a bank.
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

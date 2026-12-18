@@ -424,14 +424,14 @@ UI_SMALL static int32_t lnp_head_pick(void)
 }
 /* LIVEnPERF (Jim 2026-12-04, screens 41, 42 "out of the norm"): KIT and SOUND in the pages' own frame: the header,
  * the four columns, the 16 pads in the graph, the footer (SND KIT 1/2, 2/2); the knobs as before (drum_screen_input) */
-UI_SMALL static void drum_std_cols(void)
+UI_SMALL static void drum_std_cols(void)               /* (2.1, QA M21-10 / M21-20: KNOB 1 the DRUM, was SOUND) */
 {
     char v[8];
     uint32_t kit = drum_kit();
     if (!drum_page) {                                   /* GRID (Jim F1): the lane, the step, its hit and level */
         const dstep_t *s = &TDRUM->dstep[drum_cursor];
         uint32_t len = (uint32_t)clamp(TDRUM->p[P_SLEN], 1, 64), on = dstep_has(s, drum_lane);
-        draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
+        draw_column(0, "DRUM", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
         fmt_int(v, drum_cursor + 1);
         draw_column(1, "STEP", v, "", VAL(1u), (int32_t)drum_cursor * 1000 / (int32_t)(len > 1u ? len - 1u : 1u), ICON_AUTO);
         draw_column(2, "HIT", on ? "ON" : "--", "", VAL(2u), on ? 1000 : 0, ICON_AUTO);
@@ -442,7 +442,7 @@ UI_SMALL static void drum_std_cols(void)
         return;
     }
     if (drum_page == 2u) {
-        draw_column(0, "SOUND", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
+        draw_column(0, "DRUM", LANE_SHORT[drum_lane], "", VAL(0u), (int32_t)drum_lane * 1000 / (DRUM_LANES - 1), ICON_AUTO);
         fmt_int(v, drum_tune[drum_lane]);
         if (drum_tune[drum_lane] > 0) { v[0] = '+'; fmt_int(v + 1, drum_tune[drum_lane]); }
         draw_column(1, "TUNE", v, "", VAL(1u), (drum_tune[drum_lane] - DRUM_TUNE_MIN) * 1000 / (DRUM_TUNE_MAX - DRUM_TUNE_MIN),

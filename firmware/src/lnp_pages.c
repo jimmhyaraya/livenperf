@@ -406,11 +406,11 @@ UI_SMALL static void lnp_graph_grv(void) /* 7.2: the groove under KNOB 1, a row 
     for (l = 0; l < DRUM_LANES; l++) {
         if (!(cell[l][0] | cell[l][1] | cell[l][2] | cell[l][3]))
             continue;
-        if (rh >= 9u)
-            cv_text(4, (int32_t)y - 3, &FONT_S, LANE_SHORT[l], C_GRAY);
+        if (rh >= 9u)                                    /* (2.1, QA M21-19: the grid from x 48, was 46: SNARE's E */
+            cv_text(4, (int32_t)y - 3, &FONT_S, LANE_SHORT[l], C_GRAY);   /* touched it; 64 steps end at 239) */
         for (i = 0; i < len; i++) {
             uint32_t v = LNP_CELL(cell, l, i);
-            cv_rect(46 + (int32_t)(i * w), (int32_t)y, (int32_t)(w > 3u ? w - 2u : w - 1u), (int32_t)(rh > 9u ? 8u : rh - 1u),
+            cv_rect(48 + (int32_t)(i * w), (int32_t)y, (int32_t)(w > 3u ? w - 2u : w - 1u), (int32_t)(rh > 9u ? 8u : rh - 1u),
                     v == 3u ? C_WHITE : v == 2u ? TE_COL[1] : v ? TE_COL[3] : (i % 16u) == 0u ? C_GRAY : (i % 4u) ? C_DIM : C_GRAY);
         }
         y += rh;
@@ -942,8 +942,9 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
         str_cpy(b, LNP_PAN[row], sizeof b);
         cv_text(x, y, &FONT_S, b, sel ? C_BLACK : C_HI);
         lnp_code_lbl(b, m);
-        cv_text(x + (row < 8 ? 58 : 68), y, &FONT_S, b, sel ? C_BLACK : m == LNP_PED_OFF ? C_DIM : C_HI);   /* (QF-57:
-                                                          * DR MUTE, ALL MUTE: the right list's codes a little further) */
+        cv_text(x + (row < 8 ? 58 : 72), y, &FONT_S, b, sel ? C_BLACK : m == LNP_PED_OFF ? C_DIM : C_HI);   /* (QF-57:
+                                                          * DR MUTE, ALL MUTE: the right list's codes a little further;
+                                                          * 2.1, QA M21-16: a letter's space after ALL MUTE) */
     }
     return;
 }
@@ -1112,6 +1113,12 @@ UI_SMALL static void lnp_graph_song(void) /* the song loaded, large */
     cv_text(150, 84, &FONT_S, LNP_SIG[lnp_sig_now % LNP_NSIG], C_AMB);
 }
 /* (1.2, Jim 2026-12-12) GLO > VELO's curves: one per engine (lnp_vel.h), the drums' last */
+/* (2.1, QA M21-15) an engine's name in a knob's column: 6 letters at most, as every value there (the 7 and 8 letters
+ * reached the next column, "POLYMODPUT IN", or were cut, "SUPERSA"); the whole name stays in the notice and the rows */
+UI_SMALL static const char *lnp_eng_col(const char *n)
+{
+    return str_eq(n, "POLYMOD") ? "POLYMD" : str_eq(n, "STRINGS") ? "STRNGS" : str_eq(n, "SUPERSAW") ? "SUPSAW" : n;
+}
 UI_SMALL static const char *lnp_vel_name(uint32_t e) { return e >= NENGINES ? "DRUMS" : N_ENGNAME[e % NENGINES]; }
 UI_SMALL static void lnp_vel_step(int32_t s)            /* KNOB 4: the next engine (not a retired one), then DRUMS */
 {
@@ -1142,7 +1149,8 @@ UI_SMALL static void lnp_graph_vel(void)
             cv_line(px, py, x, y, C_HI);
         px = x, py = y;
     }
-    cv_text(152, 4, &FONT_S, lnp_vel_name(vel_ed), C_HI);   /* (1.2, Jim: the engine this curve is for, on top) */
+    cv_text(148, 4, &FONT_S, lnp_vel_name(vel_ed), C_HI);   /* (1.2, Jim: the engine this curve is for, on top; 2.1 x 148,
+                                                          * as the lines under it, QA M21-19) */
     lnp_glo_draw(GR_LVEL);                               /* (PLAYED -> GIVEN, what it acts on: lnp_glo_help) */
 }
 UI_SMALL static void lnp_graph(uint32_t g)
@@ -1494,7 +1502,9 @@ UI_SMALL static void lnp_cols_ped(void)
 {
     char val[16];
     uint32_t m = lnp_ped[lnp_pact];
-    draw_column(0, "ACT", LNP_PAN[lnp_pact], "", VAL(0u), -1, ICON_AUTO);
+    draw_column(0, "ACT", lnp_pact == LNP_PA_MUTE ? "DRMUTE" : lnp_pact == LNP_PA_MALL ? "ALLMUT" : LNP_PAN[lnp_pact], "",
+                VAL(0u), -1, ICON_AUTO);                 /* (2.1, QA M21-16: whole in 6 letters, not "DR MUT", "ALL MU";
+                                                          * the list says them whole) */
     lnp_code_lbl(val, m);
     draw_column(1, "CODE", val, "", VAL(1u), -1, ICON_AUTO);
     draw_column(2, "TAP", LNP_TAP8() ? "8THS" : "BEAT", "", VAL(2u), -1, ICON_AUTO);   /* (1.0.1: 6/8, 12/8 by */
@@ -1556,7 +1566,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
         draw_column(0, "CURVE", VC_NAME[vel_curve % VC_N], "", VAL(0u), -1, ICON_AUTO);
         draw_column(1, vel_curve == VC_FIXED ? "VALUE" : "MIN", a, "", VAL(1u), vel_min * 1000 / 127, ICON_AUTO);
         draw_column(2, "MAX", b, "", vel_curve == VC_FIXED ? C_DIM : VAL(2u), vel_max * 1000 / 127, ICON_AUTO);
-        draw_column(3, "ENGINE", lnp_vel_name(vel_ed), "", VAL(3u), -1, ICON_AUTO);   /* (1.2, Jim) */
+        draw_column(3, "ENGINE", lnp_eng_col(lnp_vel_name(vel_ed)), "", VAL(3u), -1, ICON_AUTO);   /* (1.2, Jim) */
         break;
     }
     case GR_LSET2: {                                     /* (1.0) LIGHTS, OUTPUT, LOWCUT, USB AUDIO */
@@ -2395,7 +2405,7 @@ UI_SMALL static void lnp_brw_cols(void)                  /* KNOB 1 the row (OF n
             lnp_lib_col();
         } else {
             const char *en = ENGINES[lnp_new_eng()]->name;
-            draw_column(0, "ENGINE", en, "", VAL(0u), -1, engine_icon(en));
+            draw_column(0, "ENGINE", lnp_eng_col(en), "", VAL(0u), -1, engine_icon(en));
         }
         draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
         draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
@@ -2425,7 +2435,8 @@ UI_SMALL static void lnp_brw_cols(void)                  /* KNOB 1 the row (OF n
     draw_column(0, lb, v, "", VAL(0u), m > 1u ? (int32_t)(r * 1000u / (m - 1u)) : -1, ICON_NONE);
     draw_column(1, "TYPE", lnp_btype < 3u ? TY[lnp_btype] : lnp_btype == 11u ? "----" : BANK_KIND[lnp_btype - 3u], "",
                 lnp_btype ? VAL(1u) : C_DIM, -1, ICON_AUTO);
-    draw_column(2, "ENGINE", lnp_lib_eng ? ENGINES[lnp_lib_eng - 1u]->name : "ALL", "", lnp_lib_eng ? VAL(2u) : C_DIM, -1,
+    draw_column(2, "ENGINE", lnp_lib_eng ? lnp_eng_col(ENGINES[lnp_lib_eng - 1u]->name) : "ALL", "",
+                lnp_lib_eng ? VAL(2u) : C_DIM, -1,
                 lnp_lib_eng ? engine_icon(ENGINES[lnp_lib_eng - 1u]->name) : ICON_AUTO);
 }
 UI_SMALL static const lnp_acts_t *lnp_acts(void)          /* the page's actions (0: none) */
