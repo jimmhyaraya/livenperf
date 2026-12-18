@@ -122,8 +122,9 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
     if (LNP_SMK_PLAY)                                    /* (the SMK-37: its pads play / load sounds, KNOB BANK +
                                                          * FADER BANK) */
-        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "SNDS" : LNP_SMK_PLAY == 3u ? "TRKS" : "PADS",
-                          C_AMB);                        /* (2.0, QA QF-21: PADS in PLAY only; SONG + TRACKS: TRKS) */
+        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "SNDS" : LNP_SMK_PLAY == 3u ? "SONG" : "PADS",
+                          C_AMB);                        /* (2.0, QA QF-21: PADS in PLAY only; 2.0.1, QA P201-H-01:
+                                                         * PADS: SONGS says SONG) */
 #if LNP_TEST
     if (lnp_t_on)                                        /* (the hardware tests: unlocked, lnp_test.c) */
         mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, "TEST", RGB(255, 60, 60));

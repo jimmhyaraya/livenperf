@@ -5,10 +5,11 @@
  * DLY SND, the track SND or DR; PEDAL: 15 actions in 8 rows, MUTE named DR MUTE (QF-57; the master ALL MUTE), STOP and the master MUTE added; PLAYER
  * CH (was TRACK CH MULTI): P1-P3 and its line, SET2 "EACH PLAYER", MIDI CHANNELS "THE SOUND IN USE"; PEDAL
  * STOP on CC 80 (QA MIDI M2) and MIDI CHANNELS' LAST IN line on every board (QA MIDI 7, the FM-1 too); 2.0 image D: the
- * LNP letters S and L, rounded bars and badges, dotted knob guides (UX 2026-12-17) */
+ * LNP letters S and L, rounded bars and badges, dotted knob guides (UX 2026-12-17); 2.0.1 PLAY: QUANT "A SONG ASKED
+ * FOR / COMES ON THE BAR" (QA P201-H-02) */
 #if !LNP_FADERS
 static const uint32_t G[NG][NS] = {
-    {0x47F9CD89u, 0x47F9CD89u, 0x47F9CD89u, 0x47F9CD89u, 0x47F9CD89u, 0x47F9CD89u},
+    {0xA0361F22u, 0xA0361F22u, 0xA0361F22u, 0xA0361F22u, 0xA0361F22u, 0xA0361F22u},
     {0x113DB931u, 0x113DB931u, 0x113DB931u, 0x113DB931u, 0x113DB931u, 0x113DB931u},
     {0xF3ECF283u, 0xE58F8C47u, 0x50A9C009u, 0xF1FF2A23u, 0xF1FF2A23u, 0x889C5963u},
     {0x6E81CE85u, 0xDF8D664Du, 0xDF8D664Du, 0xDF8D664Du, 0x6E81CE85u, 0x6E81CE85u},
@@ -21,7 +22,7 @@ static const uint32_t G[NG][NS] = {
 };
 #else
 static const uint32_t GF[NG][NS] = {
-    {0x47F9CD89u, 0x47F9CD89u, 0x47F9CD89u, 0x47F9CD89u, 0x47F9CD89u, 0x47F9CD89u},
+    {0xA0361F22u, 0xA0361F22u, 0xA0361F22u, 0xA0361F22u, 0xA0361F22u, 0xA0361F22u},
     {0x113DB931u, 0x113DB931u, 0x113DB931u, 0x113DB931u, 0x113DB931u, 0x113DB931u},
     {0xF3ECF283u, 0xE58F8C47u, 0x50A9C009u, 0xAABFC10Du, 0xAABFC10Du, 0x889C5963u},
     {0x6E81CE85u, 0xDF8D664Du, 0xDF8D664Du, 0xDF8D664Du, 0x6E81CE85u, 0x6E81CE85u},
