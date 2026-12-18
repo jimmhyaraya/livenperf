@@ -459,6 +459,6 @@ button.star .ic { width: 15px; height: 15px; }
   .sed .vclab { white-space: normal; line-height: 1.05; overflow-wrap: break-word; }
   .sed .sedid .crumb { max-width: 100%; flex-wrap: wrap !important; overflow-wrap: anywhere; }
   .sed .grh { flex-wrap: wrap; white-space: normal; }
-  .sed .grro { margin-left: 0; flex: 1 1 100%; white-space: normal; }
+  .sed .grro { margin-left: 0; flex: 1 1 100%; white-space: normal; min-height: 2.8em; }   /* (QW-31-H02: room for two lines: the reading grows when a cell is focused and the page must not move under the tap) */
 }
 @media (max-width: 700px) { .sed fieldset.pg .ctls.mp { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sed fieldset.pg .ctls > .pgn { grid-column: 1 / -1; } }
