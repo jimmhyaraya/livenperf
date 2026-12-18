@@ -556,6 +556,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (2.1, Jim 2026-12-18: the presets first) params.c PAGES (!LNP_SEQ_UI): level 1 PRESETS (GR_BROWSE), BANKS, BANK
   LIST, then PLACES (GR_LSND) first on level 2 and BANK for SONG; BROWSE no longer after SOUNDS. ui_draw.c page_pos
   walks PAGES in order again: 1.2.1's lnp_pg_ord (above) is gone.
+- (2.1, QA fuzz: UBSan, an array read at -1) eng_lofi.c lofi_render: the arp step's index ((s[5] / 28) % 3 + 3) % 3,
+  never negative. CHIP (eng_chip.c) picks LOFI or TRIO by its sid every block, so a voice started by trio_note_on
+  (its s[5] the cutoff drift, < 0 possible) can be rendered by lofi_render; a positive counter as before.
+  tests/lnp_nav21_test.c (the LOFI section).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

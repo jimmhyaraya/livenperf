@@ -849,6 +849,29 @@ int main(int argc, char **argv)
          CHECK(lnp_cur == w && !NSV_ASKED() && !lnp_snd_edited(0), "20 again: the same side: at once (%u, %s)", lnp_cur,
                MSG_NOW()));
 
+    /* 21. (2.1, QA fuzz, UBSan) CHIP picks LOFI or TRIO by its sid every block: a voice TRIO started (its s[5] the
+     *     cutoff's drift, below 0 possible) rendered by LOFI after a sid turned down: the arp's step read in the table
+     *     (eng_lofi.c lofi_render, was ARPS[ar][-1]); as the counter's same step above 0 */
+    FORK(track_t *t = &trk[0];
+         voice_t v1, v2;
+         vmod_t m;
+         int32_t o1[CTL], o2[CTL];
+         set_engine_of(t, 3u); apply_preset_to(t, 0); t->engine = t->eng_req;
+         CHECK(ENGINES[t->eng_req] == &ENG_CHIP, "21: track 1 on CHIP (%u)", t->eng_req);
+         t->p[P_E0] = CHIP_SID;                         /* (TRIO starts the voice) */
+         memset(&v1, 0, sizeof v1);
+         chip_note_on(t, &v1);
+         v1.s[5] = -29;                                 /* (its drift: -28 after LOFI's count, (-28 / 28) % 3 = -1) */
+         v2 = v1;
+         v2.s[5] = 55;                                  /* (56 / 28 = 2: the same step) */
+         t->p[P_E0] = 0, t->p[P_E6] = 2;                /* (LOFI now; the arp 0 4 7) */
+         memset(&m, 0, sizeof m);
+         m.pitch16 = 60 * 16, m.amp0 = m.amp1 = 32767;
+         chip_render(t, &v1, o1, CTL, &m);
+         chip_render(t, &v2, o2, CTL, &m);
+         CHECK(!memcmp(o1, o2, sizeof o1) && v1.ph[0] == v2.ph[0], "21: LOFI on TRIO's voice: the arp's third step "
+               "(the same sound as its counter above 0)"));
+
     if (fails)
         printf("lnp_nav21: %d failures\n", fails);
     else
