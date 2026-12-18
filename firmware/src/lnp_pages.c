@@ -440,7 +440,7 @@ UI_SMALL static void lnp_graph_pat(void)
     uint32_t ti = song.sel, i, n, tot, at, lo = 127, hi = 0, w0, rh, y0 = 28, H = 58, play = 0xFFFFu;
     uint16_t col;
     if (is_drum(TSEL) || ti >= NPART) {
-        cv_text(14, 40, &FONT_S, "SOUNDS ONLY, NOT DRUMS", C_DIM);
+        cv_text(14, 40, &FONT_S, "PRESETS ONLY, NOT DRUMS", C_DIM);
         return;
     }
     col = C_AMB;                                         /* (2.0, QA QF-49: the sound's place, not T1-T3) */
@@ -523,7 +523,7 @@ UI_SMALL static void lnp_graph_pbk(void)
     if (!any) {
         cv_text(14, 20, &FONT_S, "NO PATTERNS YET", C_HI);
         cv_text(14, 40, &FONT_S, "ARP PAT: REC A PATTERN,", C_DIM);
-        cv_text(14, 56, &FONT_S, "SAVE THE SONG: KEPT HERE", C_DIM);
+        cv_text(14, 56, &FONT_S, "SAVE THE BANK: KEPT HERE", C_DIM);
         return;
     }
     for (row = 0; row < 6; row++) {
@@ -809,7 +809,7 @@ UI_SMALL static int lnp_focus_draw(void)
 UI_SMALL static const char *lnp_fx_whose(void)
 {
     const page_t *pg = cur_page();
-    return pg->scope == SC_GLOBAL ? "GLOBAL" : pg->id[0] == P_TFLT || is_drum(TSEL) ? "SONG" : "SOUND";
+    return pg->scope == SC_GLOBAL ? "GLOBAL" : pg->id[0] == P_TFLT || is_drum(TSEL) ? "BANK" : "PRESET";
 }
 UI_SMALL static void lnp_fx_tag(void)
 {
@@ -841,7 +841,7 @@ UI_SMALL static void lnp_graph_pick(void)
         uint32_t i = (uint32_t)first + row, k;
         int32_t y = 4 + (int32_t)row * 17;
         if (!i) {
-            lnp_row(y, "+", "NEW SONG", c == 0u, c == 0u ? C_WHITE : C_DIM, 0, 0);
+            lnp_row(y, "+", "NEW BANK", c == 0u, c == 0u ? C_WHITE : C_DIM, 0, 0);
             continue;
         }
         k = l[i - 1u];
@@ -866,7 +866,9 @@ UI_SMALL static void lnp_graph_set(void)
         int32_t y = 4 + row * 17;
         int sel = i == lnp_pos;
         if (i == lnp_set.n) {                            /* (1.2.1: one row, SAVE picks; obs. 3) */
-            lnp_row(y, "+", "ADD SONG", sel, sel ? C_WHITE : C_DIM, 0, 0);
+            lnp_row(y, "+", "ADD BANK", sel, sel ? C_WHITE : C_DIM, 0, 0);
+            if (row < 6)                                 /* (2.1, Jim: what the list is, where a row is free) */
+                cv_text(4, 4 + 6 * 17, &FONT_S, "THE ORDER OF BANKS FOR A SHOW", C_DIM);
             break;
         }
         tag[0] = (char)('0' + (i + 1u) / 10u);
@@ -901,7 +903,7 @@ UI_SMALL static void lnp_graph_name(void) /* the name, its character under edit 
     uint32_t i, x = 12;
     lnp_nm_sync();
     if (lnp_cur == LNP_NONE) {
-        cv_text(14, 30, &FONT_S, "LOAD OR SAVE A SONG", C_DIM);
+        cv_text(14, 30, &FONT_S, "LOAD OR SAVE A BANK", C_DIM);
         cv_text(14, 48, &FONT_S, "TO NAME IT", C_DIM);
         return;
     }
@@ -917,7 +919,7 @@ UI_SMALL static void lnp_graph_name(void) /* the name, its character under edit 
             cv_rect((int32_t)x + 5, 34, 6, 2, C_DIM);
         x += w;
     }
-    cv_text(14, 60, &FONT_S, "SAVED WITH THE SONG", C_DIM);
+    cv_text(14, 60, &FONT_S, "SAVED WITH THE BANK", C_DIM);
     return;
 }
 UI_SMALL static void lnp_graph_midi(void) /* GLO > MIDI OPTIONS (4/8): what each does */
@@ -1012,7 +1014,7 @@ UI_SMALL static void lnp_graph_scnn(void) /* the scene's name, large, its charac
         else
             cv_rect((int32_t)x + 8, 34, 6, 2, C_DIM);
     }
-    cv_text(14, 60, &FONT_S, "SAVED WITH THE SONG", C_DIM);
+    cv_text(14, 60, &FONT_S, "SAVED WITH THE BANK", C_DIM);
     return;
 }
 UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's sounds, the drums */
@@ -1045,7 +1047,7 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
             break;
         }
         if (!lnp_parts_on)
-            cv_text(8, y, &FONT_S, "SONG", LNP_INK(C_AMB));   /* (0.7: the parts hidden, the song's own) */
+            cv_text(8, y, &FONT_S, "BANK", LNP_INK(C_AMB));   /* (0.7: the parts hidden, the song's own) */
         else if (lnp_scn_name(sc, nm))               /* (Jim 2026-12-04: the part's name, not its drums: "DR" read
                                                       * as a name; the drums are on PART DRUMS. Review C6-1: its six
                                                       * letters in the number's place, the number in the footer) */
@@ -1088,7 +1090,7 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
     }
     i = lnp_scn_sel < n ? lnp_scn_poly(lnp_scn_sel) : 0u;
     if (i > 2u)
-        cv_text(14, 106, &FONT_S, "3 POLY SOUNDS SHARE 8 VOICES", RGB(255, 60, 60));
+        cv_text(14, 106, &FONT_S, "8 VOICES FOR 3 POLY PRESETS", RGB(255, 60, 60));
     return;
 }
 UI_SMALL static void lnp_graph_song(void) /* the song loaded, large */
@@ -1098,7 +1100,7 @@ UI_SMALL static void lnp_graph_song(void) /* the song loaded, large */
     if (lnp_cur != LNP_NONE)
         lnp_name(lnp_cur, nm);
     else
-        str_cpy(nm, "NO SONG", sizeof nm);
+        str_cpy(nm, "NO BANK", sizeof nm);
     cv_text(8, 4, &FONT_L, nm, lnp_cur != LNP_NONE ? C_WHITE : C_DIM);
     fmt_int(b, song.g[G_BPM]);
     str_cpy(b + str_len(b), " BPM", 5);
@@ -1146,8 +1148,8 @@ UI_SMALL static void lnp_graph_vel(void)
 UI_SMALL static void lnp_graph(uint32_t g)
 {
     if ((g == GR_LSND || LNP_SCNPG(g)) && lnp_cur == LNP_NONE) {
-        cv_text(14, 30, &FONT_S, "LOAD OR SAVE A SONG", C_DIM);
-        cv_text(14, 48, &FONT_S, g == GR_LSND ? "FOR ITS SOUNDS" : "FOR ITS PARTS", C_DIM);
+        cv_text(14, 30, &FONT_S, "LOAD OR SAVE A BANK", C_DIM);
+        cv_text(14, 48, &FONT_S, g == GR_LSND ? "FOR ITS PRESETS" : "FOR ITS PARTS", C_DIM);
         return;
     }
     if (g == GR_LSCNL && !lnp_parts_on) {            /* (2.0, E7) LAYER */
@@ -1254,7 +1256,7 @@ UI_SMALL static void lnp_cols_set(void)
         else
             str_cpy(val, "NEW", sizeof val);
         draw_column(0, "POS", val, "", VAL(0u), -1, ICON_AUTO);
-        draw_column(1, "SONG", "", "", C_DIM, -1, ICON_AUTO);
+        draw_column(1, "BANK", "", "", C_DIM, -1, ICON_AUTO);
         draw_column(2, "MOVE", "", "", C_DIM, -1, ICON_AUTO);
         draw_column(3, "SAVE", c ? "ADD" : "NEW", "", VAL(3u), -1, ICON_AUTO);
         return;
@@ -1267,7 +1269,7 @@ UI_SMALL static void lnp_cols_set(void)
         lnp_slot_label(val, lnp_set.slot[lnp_pos]);
     else
         val[0] = 0;
-    draw_column(1, "SONG", val, "", on ? C_HI : C_DIM, -1, ICON_AUTO);   /* (1.2.1: shown; KNOB 2 picks nothing) */
+    draw_column(1, "BANK", val, "", on ? C_HI : C_DIM, -1, ICON_AUTO);   /* (1.2.1: shown; KNOB 2 picks nothing) */
     draw_column(2, "MOVE", on ? "<>" : "", "", on ? C_HI : C_DIM, -1, ICON_AUTO);
     if (on)
         lnp_act_cols(3);
@@ -1311,7 +1313,7 @@ UI_SMALL static void lnp_cols_snd(void)
     char val[16], u[8];
     int on = lnp_cur != LNP_NONE, full = on && lnp_snd_kind(lnp_song(lnp_cur), lnp_snd_sel) != LNP_SND_EMPTY;
     fmt_int(val, (int32_t)lnp_snd_sel + 1);
-    draw_column(0, "SOUND", on ? val : "--", on ? "/16" : "", on ? VAL(0u) : C_DIM,
+    draw_column(0, "PLACE", on ? val : "--", on ? "/16" : "", on ? VAL(0u) : C_DIM,
                 -1, ICON_AUTO);                          /* (0.7: 8..16 a preset as it is: PRESET) */
     {                                                /* (1.4.1, Jim) ON: the track that plays it (TO: PUT ON) */
         uint32_t h = on ? lnp_snd_trk(lnp_snd_sel) : NTRK;
@@ -1402,7 +1404,7 @@ UI_SMALL static void lnp_cols_scn(uint32_t g)
         uint32_t l = lnp_place_layer(lnp_place);
         if (lnp_place < LNP_SNDS)
             fmt_int(val, (int32_t)lnp_place + 1);
-        draw_column(0, "SOUND", lnp_place < LNP_SNDS ? val : "--", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+        draw_column(0, "PRESET", lnp_place < LNP_SNDS ? val : "--", "", on ? VAL(0u) : C_DIM, -1, ICON_AUTO);
         if (l < LNP_SNDS)
             fmt_int(val, (int32_t)l + 1);
         draw_column(1, "LAYER", l < LNP_SNDS ? val : "OFF", "", lnp_place < LNP_SNDS ? VAL(1u) : C_DIM, -1, ICON_AUTO);
@@ -1447,7 +1449,7 @@ UI_SMALL static void lnp_cols_midi(void)                 /* PC, OUT, BEND, DRMAP
 {
     char val[16];
     const char *u = "";
-    draw_column(0, "PC", lnp_mpc_off ? "OFF" : "SONG", "", lnp_mch ? VAL(0u) : C_DIM, -1, ICON_AUTO);
+    draw_column(0, "PC", lnp_mpc_off ? "OFF" : "BANK", "", lnp_mch ? VAL(0u) : C_DIM, -1, ICON_AUTO);
     draw_column(1, "OUT", N_MOUT[song.g[G_MIDI] & 1], "", VAL(1u), -1, ICON_AUTO);
     param_format(&GP[G_BEND], song.g[G_BEND], val, &u);
     draw_column(2, "BEND", val, u, VAL(2u), -1, ICON_AUTO);
@@ -1573,7 +1575,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
         lnp_act_cols(3);                                 /* (BUTTON MAP: KNOB 4 LEARN, INIT; INFO: GUIDE, the SMK-37) */
 #if BOARD_SMK37
         if (g == GR_LMAP) {                              /* (0.9.1) what < > do (lnp_smk_poll) */
-            static const char *const LR[4] = {"AUTO", "SONGS", "PAGES", "OFF"};
+            static const char *const LR[4] = {"AUTO", "BANKS", "PAGES", "OFF"};
             draw_column(0, "< >", LR[LNP_R0_LR(lnp_set.rsv[0])], "", VAL(0u), -1, ICON_NONE);
             draw_column(1, "MODE", lnp_ctl_want ? "CONTROL" : "SYNTH", "", VAL(1u), -1, ICON_NONE);   /* (2.0, lnp_ctl.c) */
             done |= 3u;
@@ -1763,7 +1765,7 @@ UI_SMALL static void lnp_u_new(uint32_t k, uint32_t e)  /* (1.1) NEW SOUND in sl
     set_engine_of(TSEL, e);
     apply_preset_to(TSEL, eng_init_pi(e));
     lnp_uedit = (uint16_t)(k + 1u), open_family(FAM_EDIT);
-    ui_say("NEW SOUND ", ENGINES[e]->name);
+    ui_say("NEW PRESET ", ENGINES[e]->name);
 }
 UI_SMALL static void lnp_urn_start(uint32_t k)
 {
@@ -2053,7 +2055,7 @@ static uint32_t lnp_arm_row(void)                        /* the rows and the tra
     return (((((uint32_t)lnp_pos * 31u + lnp_slot) * 31u + lnp_snd_sel) * 31u + lnp_scn_sel) * 31u + lnp_grv_sel) *
                31u + lnp_bsel * 7u + song.sel;
 }
-static void lnp_arm_obj(char *b)                         /* what the question on this page is about: "S02", "SOUND 3" */
+static void lnp_arm_obj(char *b)                         /* what the question on this page is about: "B02", "PLACE 3" */
 {
     uint32_t g = lnp_stage || ui.home || ui.menu ? GR_NONE : cur_page()->graph;
     b[0] = 0;
@@ -2062,14 +2064,14 @@ static void lnp_arm_obj(char *b)                         /* what the question on
     } else if (g == GR_LLIB) {
         lnp_slot_label(b, lnp_slot);
     } else if (g == GR_LSND && ui.arm != 0xDFu) {        /* (STORE, CLEAR: the sound; INIT: the track's, below) */
-        str_cpy(b, "SOUND ", 12);
+        str_cpy(b, "PLACE ", 12);                       /* (2.1: the page's 16 PLACES) */
         fmt_int(b + 6, (int32_t)lnp_snd_sel + 1);
     } else if (g == GR_LSND || g == GR_LPAT) {
-        str_cpy(b, is_drum(TSEL) ? "DRUMS" : "SOUND ", 12);   /* (2.0, QA QF-49: the chosen sound, not T1-T3) */
+        str_cpy(b, is_drum(TSEL) ? "DRUMS" : "PRESET ", 12);   /* (2.0, QA QF-49: the chosen sound, not T1-T3) */
         if (!is_drum(TSEL) && lnp_tsnd[song.sel % NPART] < LNP_SNDS)
-            fmt_int(b + 6, (int32_t)lnp_tsnd[song.sel % NPART] + 1);
+            fmt_int(b + 7, (int32_t)lnp_tsnd[song.sel % NPART] + 1);
         else if (!is_drum(TSEL))
-            b[5] = 0;
+            b[6] = 0;
     } else if (g == GR_LPBK) {
         lnp_pat_label(b, lnp_pbk_sel);                   /* (2.0, QA NV-10: "SAVE AGAIN: DELETE P01", "AGAIN: DEL P01 */
         if (lnp_pbk_used(lnp_pbk_sel))                   /* USED 3") */
@@ -2164,7 +2166,7 @@ UI_SMALL static void lnp_brw_new(void)                   /* NEW: in the first fr
 {
     uint32_t k = lnp_ufree();
     if (is_drum(TSEL)) {
-        ui_message("DRUMS: NO SOUND");
+        ui_message("DRUMS: NO PRESET");
     } else if (k >= UP_SLOTS) {
         ui_message("USER FULL");
     } else {
@@ -2215,7 +2217,7 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
         return;
     } else if (a == LA_EDIT) {                           /* (0.9.2, Jim) the sound's EDIT pages; HOME back here, on SAVE */
         if (is_drum(TSEL))
-            ui_message("DRUMS: NO SOUND");
+            ui_message("DRUMS: NO PRESET");
         else if (user_of(TSEL) == k || !up_load(k))
             lnp_uedit = (uint16_t)(k + 1u), open_family(FAM_EDIT);
     } else if (a == LA_NAME) {
@@ -2232,7 +2234,7 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
         } else if (n && ui.arm == 0xD5u) {               /* (1.4.1) in songs: said (they play INIT then, lnp_parts.c) */
             str_cpy(b, "IN ", sizeof b);
             fmt_int(b + 3, (int32_t)n);
-            str_cpy(b + str_len(b), n > 1u ? " SONGS: " : " SONG: ", sizeof b - str_len(b));
+            str_cpy(b + str_len(b), n > 1u ? " BANKS: " : " BANK: ", sizeof b - str_len(b));
             ui_say(b, LNP_SEQ_UI ? "AGAIN" : "SAVE AGAIN");
         }
     }
@@ -2292,7 +2294,7 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
     if (lnp_usub_on() == 2u) {                           /* NEW: the engine, KNOB 1 */
         char t[5];
         up_slot_label(t, ui.uslot);
-        cv_text(14, 6, &FONT_S, "NEW SOUND IN", C_DIM);
+        cv_text(14, 6, &FONT_S, "NEW PRESET IN", C_DIM);
         cv_text(130, 6, &FONT_S, t, C_HI);
         lnp_big(36, ENGINES[lnp_new_eng()]->name, C_WHITE, 1, 1);
         cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: NEW   HOME: BACK") / 2, 96, &FONT_S, lnp_bw("SAVE: NEW   HOME: BACK"),
@@ -2302,7 +2304,7 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
     lnp_bprep();
     m = lnp_bcount(&r);
     if (lnp_bsel >= LNP_BN || !lnp_bok(lnp_bsel)) {
-        cv_text(14, 55, &FONT_S, lnp_btype == 1u && !lnp_bnf ? "NO FAVOURITES YET" : "NO SOUND OF THESE", C_DIM);
+        cv_text(14, 55, &FONT_S, lnp_btype == 1u && !lnp_bnf ? "NO FAVOURITES YET" : "NO PRESETS OF THESE", C_DIM);
         return;
     }
     first = r > 3u ? r - 3u : 0u;
@@ -2316,7 +2318,7 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
         char tag[5], nm[16];
         const char *en;
         if (!v) {
-            const char *t = lnp_bnew ? "+ NEW SOUND, EDITED" : "+ NEW SOUND";
+            const char *t = lnp_bnew ? "+ NEW PRESET, EDITED" : "+ NEW PRESET";
             if (sel)
                 lnp_rrect(0, y - 1, 240, 17, C_AMB);
             cv_text(120 - (int32_t)text_w(&FONT_S, t) / 2, y, &FONT_S, t, sel ? C_BLACK : C_HI);
@@ -2607,7 +2609,7 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* GROOVE, LOAD 
                 lnp_scn[sc].drum = (uint8_t)((uint32_t)lnp_grv_sel << 1 | 1u);
                 lnp_groove_now = (uint8_t)lnp_grv_sel;
                 lnp_set_touch();
-                ui_message("THE SONG'S GROOVE");
+                ui_message("THE BANK'S GROOVE");
             } else {
                 lnp_groove_now = 0xFEu;              /* (no song: a scene writes its own again) */
                 ui_message("LOADED: EDIT IN GRID");   /* (review C2-1: it fits, the page's name) */
@@ -2984,7 +2986,7 @@ UI_SMALL static int lnp_lib_store(void)                  /* 1: stored (1.4) */
     lnp_snd_stored(m, t);
     lnp_snd_sel = (uint8_t)m;
     lnp_open_graph(GR_LSND);
-    ui_message("SOUND STORED");
+    ui_message("PRESET STORED");
     return 1;
 }
 /* (2.0, coordinator and UX 2026-12-17) PUT ON: BROWSE's USE puts the sound heard into the song: a place 1-16 (the one
@@ -3032,7 +3034,7 @@ UI_SMALL static void lnp_pon_label(char *b, uint32_t r)  /* row r: what place r 
     else
         b[0] = 0;
 }
-static const char *const LNP_PON_T[2] = {"OTHER SONG...", "USER..."};
+static const char *const LNP_PON_T[2] = {"OTHER BANK...", "USER..."};
 UI_SMALL static const char *lnp_pon_tag(uint32_t r)
 {
     static char t[4];
@@ -3044,7 +3046,7 @@ UI_SMALL static const char *lnp_pon_tag(uint32_t r)
 UI_SMALL static void lnp_pon_cols(void)
 {
     lnp_act_cols(3);
-    draw_column(0, "ON", lnp_pon_row < LNP_PON_NPL ? lnp_pon_tag(lnp_pon_row) : lnp_pon_row == LNP_PON_NPL ? "SONG" : "USER",
+    draw_column(0, "ON", lnp_pon_row < LNP_PON_NPL ? lnp_pon_tag(lnp_pon_row) : lnp_pon_row == LNP_PON_NPL ? "BANK" : "USER",
                 "", VAL(0u), -1, ICON_AUTO);
     draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
     draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
@@ -3052,16 +3054,16 @@ UI_SMALL static void lnp_pon_cols(void)
 UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the page's graph (5 seen, the cursor's) */
 {
     static uint32_t last;
-    char nm[16], b[16], hd[24];
+    char nm[16], b[16], hd[28];
     uint32_t r, n = lnp_pon_rows(), h, f;
     const char *ask;
     lnp_up_name(nm);
     ask = lnp_bw(lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO  HOME: BACK"
                  : lnp_pon_row == lnp_pon_same() ? "ALREADY HERE   HOME: BACK"
-                 : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE  HOME: BACK" : "SAVE: PUT ON   HOME: BACK");
-    str_cpy(hd, "PUT ", sizeof hd);
+                 : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE  HOME: BACK" : "SAVE: PUT HERE  HOME: BACK");
+    str_cpy(hd, "PUT ", sizeof hd);                      /* (2.1, Jim: "PUT IN BANK", was PUT .. ON) */
     str_cpy(hd + 4, nm, 13);
-    str_cpy(hd + str_len(hd), " ON", sizeof hd - str_len(hd));
+    str_cpy(hd + str_len(hd), " IN BANK", sizeof hd - str_len(hd));
     h = str_hash(str_hash(2166136261u, hd), ask) ^ (lnp_pon_row << 8) ^ n ^ (uint32_t)lnp_gen << 12;
     if (!ui.force && h == last)
         return 1;
@@ -3143,7 +3145,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         if (h >= NTRK) {                             /* (2.0, QA VIBE D9, the coordinator: a sound on no player, its
                                                       * level all the same, kept as MIX's rows: until SAVE, E30) */
             if (n >= LNP_SNDS || lnp_snd_kind(s, n) != LNP_SND_PART) {
-                ui_message("EMPTY SOUND");
+                ui_message("EMPTY PLACE");
             } else {
                 int32_t pn;
                 int16_t v = (int16_t)clamp((int32_t)lnp_mix_val(n, &pn) + steps, TP[P_LEVEL].min, TP[P_LEVEL].max);
@@ -3175,7 +3177,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         return;
     } else if (slot == 1u) {                         /* TO (2.0): the sound chosen (it is in the song already) */
         if (lnp_snd_kind(s, n) == LNP_SND_EMPTY) {
-            ui_message("EMPTY SOUND");
+            ui_message("EMPTY PLACE");
         } else {
             if (lnp_pv.on && lnp_pv.snd == n && lnp_pv.trk < NPART)
                 lnp_pv_keep();
@@ -3192,7 +3194,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         }
     } else if (slot == 4u && lnp_act_run) {          /* ENTRY (1.1, Jim 2026-12-11): NOW, or BAR (on the 1) */
         if (lnp_snd_kind(s, n) == LNP_SND_EMPTY) {
-            ui_message("EMPTY SOUND");
+            ui_message("EMPTY PLACE");
         } else {
             lnp_entm ^= (uint16_t)(1u << n);         /* (the song's: saved with it, lnp_capture) */
             ui_message(LNP_ENTRY(n) ? "ENTRY: ARP ON THE 1" : "ENTRY: NOW");   /* (1.2: the arp waits, not the sound) */
@@ -3204,14 +3206,14 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         } else {
             lnp_pv_end(1);
             sound_init(TSEL);                        /* (1.1: the engine's INIT preset) */
-            ui_message("SOUND INIT");
+            ui_message("PRESET INIT");
         }
     } else if (slot == 5u && drum) {
         ui_message("THE DRUMS: KIT PAGE");              /* (2.0: the drums are no place) */
     } else if (slot == 5u && lnp_armed(0xD6u, "STORE")) {   /* STORE: the selected track's sound into sound n */
         if (lnp_put_snd(n, t) == 0) {
             lnp_snd_stored(n, t);
-            ui_message("SOUND STORED");
+            ui_message("PRESET STORED");
         } else {
             ui_message("STORE FAILED");
         }
@@ -3226,7 +3228,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
                     if (lnp_scn[i].snd[j] == n)
                         lnp_scn[i].snd[j] = LNP_NONE;
             lnp_set_touch();
-            ui_message("SOUND CLEARED");
+            ui_message("PLACE CLEARED");
         } else {
             ui_message("CLEAR FAILED");
         }
@@ -3415,7 +3417,7 @@ UI_SMALL static void lnp_knob_lib(uint32_t slot, int32_t steps)
                 lnp_cue = LNP_NONE;
             lnp_set_clean();
             lnp_set_touch();
-            ui_message("SONG ERASED");
+            ui_message("BANK ERASED");
         } else {
             ui_message("ERASE FAILED");
         }
