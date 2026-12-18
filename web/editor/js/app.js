@@ -99,6 +99,19 @@ const is21 = () => {
   const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");   // (the emulator and a dev build: INFO's version)
   return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 1));
 };
+// (2.2, Core: the page BANK LIST is BANK ORDER; BANK PRESETS, BANKS and ALL PRESETS are the other lists) a unit that says 2.2 or later
+const is22 = () => {
+  if (typeof dev === "undefined" || !dev) return false;
+  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel >= 22;
+  if (dev.id && dev.id.version) return dev.id.version >= 567220;
+  const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");
+  return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 2));
+};
+const ORDER = {
+  en: [[/\bBank list\b/g, "Bank order"], [/\bbank list\b/g, "bank order"], [/\bBANK LIST\b/g, "BANK ORDER"]],
+  es: [[/\bde la lista de bancos\b/g, "del orden de bancos"], [/\bDe la lista de bancos\b/g, "Del orden de bancos"], [/\b([Ll])a lista de bancos\b/g, (m, c) => c + "a" === "La" ? "El orden de bancos" : "el orden de bancos"],
+    [/\b([Uu])na lista de bancos\b/g, (m, c) => (c === "U" ? "Un" : "un") + " orden de bancos"], [/\b[Ll]ista de bancos\b/g, (m) => (m[0] === "L" ? "Orden de bancos" : "orden de bancos")], [/\bLISTA DE BANCOS\b/g, "ORDEN DE BANCOS"]],
+};
 const PED21 = { "SONG-": "BANK-", "SONG+": "BANK+", "SND-": "PRST-", "SND+": "PRST+" }, PADS21 = { SOUNDS: "PRESETS", "SONG+TRACKS": "BANKS" };
 const PW = {
   en: [[/\bSounds\b/g, "Presets"], [/\bsounds\b/g, "presets"], [/\bSOUNDS\b/g, "PRESETS"], [/\bSound\b/g, "Preset"], [/\bsound\b/g, "preset"], [/\bSOUND\b/g, "PRESET"]],
@@ -135,6 +148,7 @@ function bankWords1(s) {
     if (x[0] === "{") return x;
     for (const [a, b] of BW[lang] || BW.en) x = x.replace(a, b);
     if (lang === "es") x = bancoGender(x);
+    if (is22()) for (const [a, b] of ORDER[lang] || ORDER.en) x = x.replace(a, b);
     return x.replace(/\bS(\d\d)\b/g, "B$1");
   }).join("");
 }
@@ -268,7 +282,8 @@ async function connect(how) {
     const onLost = () => { dev = null; glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: ["2.0", "2.1"].includes(new URLSearchParams(location.search).get("fw")), engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: ["2.0", "2.1", "2.2"].includes(new URLSearchParams(location.search).get("fw")), engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.2") dev.id = { text: "FM-1_567220", model: "FM-1", version: 567220 };   // (2.2: BANK ORDER)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
