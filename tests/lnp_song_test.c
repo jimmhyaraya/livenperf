@@ -324,7 +324,7 @@ int main(void)
         fm1_ms += 1600;
         frames(1);
         lnp_name(lnp_cur, b);
-        CHECK(b[0] == 'S' && strlen(b) == 3u, "a name of spaces: shown as the slot (\"%s\")", b);
+        CHECK(b[0] == 'B' && strlen(b) == 3u, "a name of spaces: shown as the slot (\"%s\", 2.1: B01)", b);
         lnp_knob(GR_LNAME, 1, -20);
         lnp_knob(GR_LNAME, 2, 13);                       /* M */
         lnp_knob(GR_LNAME, 1, 1);
@@ -346,7 +346,7 @@ int main(void)
     lnp_step(1);
     CHECK(lnp_cur == 0, "stage: next (%u)", lnp_cur);
     lnp_step(1);
-    CHECK(lnp_cur == 0 && strcmp(ui.msg, "LAST SONG") == 0 && ui.msg_t > 80u, "stage: the end of the set stays, said long "
+    CHECK(lnp_cur == 0 && strcmp(ui.msg, "LAST BANK") == 0 && ui.msg_t > 80u, "stage: the end of the set stays, said long "
           "enough to read (%u, %s)", lnp_cur, ui.msg);
     {
         uint8_t n0 = lnp_set.n;
@@ -395,7 +395,7 @@ int main(void)
         CHECK(pl[0] == 1 && pl[1] == 2 && pl[2] == 3 && lnp_cur == 4, "stage: the same song twice, GLO goes on by "
               "place (%u %u %u)", pl[0], pl[1], pl[2]);
         lnp_step(1);
-        CHECK(lnp_spos == 3 && strcmp(ui.msg, "LAST SONG") == 0, "stage: the last place, said (%u)", lnp_spos);
+        CHECK(lnp_spos == 3 && strcmp(ui.msg, "LAST BANK") == 0, "stage: the last place, said (%u)", lnp_spos);
         lnp_step(-1);
         lnp_step(-1);
         CHECK(lnp_spos == 1 && lnp_cur == 4, "stage: EDIT back by place too (%u)", lnp_spos);
@@ -930,7 +930,7 @@ int main(void)
                 frames(2);
                 lnp_name(lnp_cur, nb);
                 CHECK(cur_page()->graph == GR_LSET && !lnp_spk && lnp_pos == n0 && lnp_set.slot[lnp_pos] == lnp_cur &&
-                      !strcmp(ui.msg, "SONG SAVED") && nb[0] == 'Z' && !lnp_hdr_t0,
+                      !strcmp(ui.msg, "BANK SAVED") && nb[0] == 'Z' && !lnp_hdr_t0,
                       "1.2.3 NEW SONG named, ENTER: SONG SAVED, the setlist on it (%s, row %u, %s)", ui.msg, lnp_pos, nb);
                 open_page(GR_LNAME);
                 lnp_level_down(GR_LNAME);
@@ -1157,12 +1157,12 @@ int main(void)
             CHECK(lnp_act == 2u, "SOUNDS: KNOB 4 picks the ACTION, STORE (%u)", lnp_act);
             press(B_SAVE);
             {
-                char q[24] = "AGAIN: STORE SOUND ";              /* (1.4.3, QA A3: the question names the sound) */
-                fmt_int(q + 19, (int32_t)lnp_snd_sel + 1);
+                char q[24] = "AGAIN: STORE PLACE ";              /* (1.4.3, QA A3: the question names the sound; 2.1 */
+                fmt_int(q + 19, (int32_t)lnp_snd_sel + 1);       /* its PLACE) */
                 CHECK(strcmp(ui.msg, q) == 0 && cur_page()->graph == GR_LSND, "STORE: SAVE once asks, naming it (%s)", ui.msg);
             }
             press(B_SAVE);
-            CHECK(strcmp(ui.msg, "SOUND STORED") == 0 && lnp_act == 0, "STORE: SAVE again stores, ACTION back to ENTER (%s)",
+            CHECK(strcmp(ui.msg, "PRESET STORED") == 0 && lnp_act == 0, "STORE: SAVE again stores, ACTION back to ENTER (%s)",
                   ui.msg);
             {   /* (1.4.3, QA QF-02) STORE asked on T1, ALGORITHM (the track) turned: no, nothing stored on the next SAVE */
                 uint32_t sel0 = song.sel;
@@ -1176,7 +1176,7 @@ int main(void)
                       (unsigned)song.sel, (unsigned)sel0);
                 ui.msg[0] = 0;
                 press(B_SAVE);
-                CHECK(ui.arm && strcmp(ui.msg, "SOUND STORED"), "QF-02: SAVE asks again, nothing stored (%s)", ui.msg);
+                CHECK(ui.arm && strcmp(ui.msg, "PRESET STORED"), "QF-02: SAVE asks again, nothing stored (%s)", ui.msg);
                 encs[panel.enc[EN_ALGO]] -= 1;
                 frames(2);
                 CHECK(!ui.arm && song.sel == sel0, "QF-02: back on its track, not armed");
@@ -1358,7 +1358,7 @@ int main(void)
                 frames(1);
             hold_btn(B_SAVE, 0);
             frames(3);
-            CHECK(fl_erases + fl_progs > w && strcmp(ui.msg, "SONG SAVED") == 0, "SAVE held 1 s: SONG SAVED (%s)", ui.msg);
+            CHECK(fl_erases + fl_progs > w && strcmp(ui.msg, "BANK SAVED") == 0, "SAVE held 1 s: BANK SAVED (%s)", ui.msg);
             CHECK(cur_page()->graph == GR_LSONG, "SAVE held: the page stays");
         }
         {   /* (1.4.3, VB-01) a sound edited, not stored: SAVE held says so; every preset as loaded: not edited */
@@ -1395,7 +1395,7 @@ int main(void)
                 frames(1);
             hold_btn(B_SAVE, 0);
             frames(3);
-            CHECK(!strcmp(ui.msg, "SAVED: SOUND NOT STORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);
+            CHECK(!strcmp(ui.msg, "SAVED:PRESET NOT STORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);
             set_engine_of(t, ke);
             apply_preset_to(t, kp);
             fm1_irq_off();
@@ -1508,7 +1508,7 @@ int main(void)
             press(B_OCTDN);
             hold_btn(B_EDIT, 0);
             frames(3);
-            CHECK(strcmp(ui.msg, "SOUND AS SAVED") == 0 || strcmp(ui.msg, "NOT SAVED YET") == 0, "EDIT + OCT-: %s", ui.msg);
+            CHECK(strcmp(ui.msg, "PRESET AS SAVED") == 0 || strcmp(ui.msg, "NOT SAVED YET") == 0, "EDIT + OCT-: %s", ui.msg);
             CHECK(song.octave == oc, "EDIT + OCT-: the octave left alone");
         }
         open_page(GR_TRK);
@@ -1685,7 +1685,7 @@ int main(void)
                 lnp_save_tap();
                 CHECK(cur_page()->graph == GR_BROWSE && lnp_lconf, "UX: SEND TO, SAVE once (taken): asks again");
                 lnp_save_tap();
-                CHECK(cur_page()->graph == GR_LSND && !strcmp(ui.msg, "SOUND STORED"),
+                CHECK(cur_page()->graph == GR_LSND && !strcmp(ui.msg, "PRESET STORED"),
                       "UX: SEND TO, SAVE twice: stored, back on SOUNDS (%s)", ui.msg);
                 open_page(GR_BROWSE);
                 press(B_HOME);
@@ -1950,7 +1950,7 @@ int main(void)
             lnp_knob(GR_LSND, 6, 1);
             CHECK(strstr(ui.msg, "INIT") != 0 && trk[0].eng_req == ENGI_TINE, "SOUNDS > INIT: SAVE once asks (%s)", ui.msg);
             lnp_knob(GR_LSND, 6, 1);
-            CHECK(strcmp(ui.msg, "SOUND INIT") == 0 && trk[0].eng_req == ENGI_TINE && !lnp_pv.on, "SOUNDS > INIT: SAVE again inits (%s)",
+            CHECK(strcmp(ui.msg, "PRESET INIT") == 0 && trk[0].eng_req == ENGI_TINE && !lnp_pv.on, "SOUNDS > INIT: SAVE again inits (%s)",
                   ui.msg);
             snd_to();                     /* (sound 1 back on track 1) */
             lnp_snd_sel = 0;
@@ -2030,7 +2030,7 @@ int main(void)
                 frames(1);
             lnp_snd_pick(m);
             pm = lnp_place_trk(m) % NPART;               /* (2.0: on a free player, the contract's 2) */
-            CHECK(lnp_place == m && lnp_tsnd[pm] == m && song.sel == pm && strncmp(ui.msg, "SOUND ", 6) == 0,
+            CHECK(lnp_place == m && lnp_tsnd[pm] == m && song.sel == pm && strncmp(ui.msg, "PRESET ", 7) == 0,
                   "1.2 (Jim): ENTRY ON THE 1, playing: the sound changed at once (%u on %u, %s)", lnp_place, pm, ui.msg);
             {                                            /* (1.2) its arp: a chord mid-bar starts on the next 1 */
                 uint32_t on = 0, at = 0, k2, s0;
@@ -2427,7 +2427,7 @@ int main(void)
             lnp_knob(GR_LGRV, 1, 1);
             lnp_knob(GR_LGRV, 1, 1);
             CHECK(lnp_groove_now == 1u && (TDRUM->dstep[0].on[0] & 1u) && lnp_scn_groove(&lnp_scn[lnp_scene]) == 1u &&
-                      !strcmp(ui.msg, "THE SONG'S GROOVE"),
+                      !strcmp(ui.msg, "THE BANK'S GROOVE"),
                   "2.0: GROOVES: LOAD ROCK, the song's groove (the part playing), into the drum steps");
             dstep_set(&TDRUM->dstep[1], 13, LV_SOFT, 0);  /* (as the GRID does) a shaker on step 2 */
             lnp_knob(GR_LGRV, 2, 1);
@@ -3276,7 +3276,7 @@ int main(void)
             wheel(1);
             ui.msg[0] = 0;
             wheel(1);
-            CHECK(cur_page()->graph == GR_LSET && strcmp(ui.msg, "NO SONG: SAVE=NEW SONG") == 0,
+            CHECK(cur_page()->graph == GR_LSET && strcmp(ui.msg, "NO BANK: SAVE=NEW BANK") == 0,
                   "no song: the wheel stops on SETLIST, said (%s)", ui.msg);
             CHECK(lnp_pos == lnp_set.n && lnp_spk && lnp_addk == 0xFFu, "no song: SETLIST's picker on NEW SONG, so SAVE makes it (row %u of %u)", lnp_pos, lnp_set.n);
             lnp_cur = (uint8_t)c0;
@@ -3311,8 +3311,8 @@ int main(void)
     }
     {   /* (1.2.2, Jim 2026-12-12) EDIT > FX, HOME: back on EDIT; each FX page says whose its values are */
         uint32_t pe, i, n = 0, px;
-        static const char *const W[][2] = {{"FX", "SOUND"}, {"FILTER", "SONG"}, {"SLICER", "SOUND"}, {"INSERT", "SOUND"},
-                                           {"INSERT 2", "SOUND"}, {"DLY", "GLOBAL"}, {"REV/CHO", "GLOBAL"}};
+        static const char *const W[][2] = {{"FX", "PRESET"}, {"FILTER", "BANK"}, {"SLICER", "PRESET"}, {"INSERT", "PRESET"},
+                                           {"INSERT 2", "PRESET"}, {"DLY", "GLOBAL"}, {"REV/CHO", "GLOBAL"}};
         lnp_stage = 0, lnp_from_stg = 0, lnp_uedit = 0;
         song.sel = 0;
         open_family(FAM_EDIT);
@@ -3374,11 +3374,11 @@ int main(void)
             open_page(GR_LLIB);
             str_cpy(ti, cur_page()->title, 10);
             lnp_foot_title(cur_page(), ti, &k, &n);
-            CHECK(str_eq(lnp_names(ti), lnp_banks ? "ALL BANKS" : "ALL SONGS"), "1.2.3: the songs' list says %s", lnp_names(ti));
+            CHECK(str_eq(lnp_names(ti), "ALL BANKS"), "1.2.3: the songs' list says %s (2.1: ALL BANKS)", lnp_names(ti));
             open_page(GR_LSET);
             str_cpy(ti, cur_page()->title, 10);
             lnp_foot_title(cur_page(), ti, &k, &n);
-            CHECK(str_eq(lnp_names(ti), lnp_banks ? "SET ORDER" : "SETLIST"), "1.2.3: the setlist says %s", lnp_names(ti));
+            CHECK(str_eq(lnp_names(ti), "BANK LIST"), "1.2.3: the setlist says %s (2.1: BANK LIST)", lnp_names(ti));
         }
         lnp_banks = (uint8_t)b0;
         go_home();
@@ -3543,7 +3543,7 @@ int main(void)
         CHECK(a && lnp_tip() == a, "tips: one shown, for 8 s (%s)", a ? a : "-");
         fm1_ms += 1500;
         b2 = lnp_tip();
-        CHECK(b2 && b2 != a && b2 == LNP_TIPS[(lnp_tip_i) % LNP_NTIP] && LNP_NTIP == 11u, "tips: then the next, of the FM-1's 11 (2.0: SELECT: SOUND first) (%s)",
+        CHECK(b2 && b2 != a && b2 == LNP_TIPS[(lnp_tip_i) % LNP_NTIP] && LNP_NTIP == 12u, "tips: then the next, of the FM-1's 12 (2.0: SELECT: SOUND first; 2.1: A BANK CAN BE A SONG) (%s)",
               b2 ? b2 : "-");
         song.playing = 1;
         CHECK(lnp_tip() == 0, "tips: none while playing");
@@ -3639,27 +3639,24 @@ int main(void)
             open_page(GR_LSETUP);                        /* (where the next ones start) */
         }
         lnp_set.rsv[0] = r0, lnp_tips = t0;
-        {   /* 1.1 (Jim 2026-12-11): SETUP KNOB 2 NAMES, SONGS or BANKS: said the other way where drawn, kept in the
-             * settings' side record */
+        {   /* 1.1 (Jim 2026-12-11): SETUP KNOB 2 NAMES, SONGS or BANKS. 2.1 (Jim 2026-12-18): gone, the texts say BANK
+             * themselves; the side record still holds NAMES' 4 bytes, written as BANKS, an older one's read and left */
             side_rec_t sr;
             encs[panel.enc[EN_K2]] += 1;
             frames(2);
-            CHECK(lnp_banks == 1, "NAMES: SETUP KNOB 2 to BANKS (%u %u)", lnp_banks, cur_page()->graph);
-            CHECK(strcmp(lnp_names("LAST SONG"), "LAST BANK") == 0 && strcmp(lnp_names("SETLIST: S01 SONGS"), "LIST: B01 BANKS") == 0,
-                  "NAMES: SONG, SETLIST, S01, SONGS said the other way (%s)", lnp_names("SETLIST: S01 SONGS"));
-            CHECK(strcmp(lnp_names("SONGBOOK S1 S012 XSONG"), "SONGBOOK S1 S012 XSONG") == 0 &&
-                      strcmp(lnp_names("\1SONGS OR BANKS"), "SONGS OR BANKS") == 0 && text_w(&FONT_S, "SETLIST") == text_w(&FONT_S, "LIST"),
-                  "NAMES: whole words only; \\1 as it is; the width the drawn one's");
+            CHECK(lnp_banks == 0, "NAMES (2.1): SETUP KNOB 2 sets nothing (%u %u)", lnp_banks, cur_page()->graph);
+            CHECK(strcmp(lnp_names("LAST SONG"), "LAST SONG") == 0 && strcmp(lnp_names("BANK LIST: B01 BANKS"), "BANK LIST: B01 BANKS") == 0,
+                  "NAMES (2.1): a text drawn as it is (%s)", lnp_names("LAST SONG"));
             side_fill(&sr);
-            lnp_banks = 0;
+            CHECK(sr.lnx[0] == LNX_MK && sr.lnx[1] == 1u, "NAMES (2.1): the side record says BANKS (%02x %02x)", sr.lnx[0], sr.lnx[1]);
+            sr.lnx[1] = 0;
             side_take(&sr);
-            CHECK(lnp_banks == 1, "NAMES: kept in the side record");
             memset(sr.lnx, 0xFF, sizeof sr.lnx);
             side_take(&sr);
-            CHECK(lnp_banks == 1, "NAMES: an older record (none): as it was");
+            CHECK(lnp_banks == 0, "NAMES (2.1): an older record (SONGS, none): read and left");
             encs[panel.enc[EN_K2]] -= 1;
             frames(2);
-            CHECK(lnp_banks == 0 && strcmp(lnp_names("SONG"), "SONG") == 0, "NAMES: SONGS again");
+            CHECK(lnp_banks == 0, "NAMES (2.1): KNOB 2 back: nothing");
         }
         ui.page = 0;
         open_family(FAM_HOME);
@@ -3769,7 +3766,7 @@ int main(void)
             hold_btn(B_SAVE, 1);
             while (fm1_ms - t0 < 1500u)
                 frames(1);
-            CHECK(!lnp_fac_t && lnp_fac_hold && strcmp(ui.msg, "SONG SAVED") && strncmp(ui.msg, "SAVED", 5),
+            CHECK(!lnp_fac_t && lnp_fac_hold && strcmp(ui.msg, "BANK SAVED") && strncmp(ui.msg, "SAVED", 5),
                   "1.4.3 FACTORY: SAVE held 1.5 s: not yet, no song saved, the bar (%s)", ui.msg);
             while (fm1_ms - t0 < 3200u && !lnp_fac_t)
                 frames(1);
@@ -4118,7 +4115,7 @@ int main(void)
             lnp_w_c5((lnp_c5song_t *)&sb[0], &w), lnp_sc_gone();
             lnp_tsnd[1] = (uint8_t)(LNP_SND + 1u);
             lnp_snd_step(-1);
-            CHECK(lnp_tsnd[1] == LNP_SND + 1u && !strncmp(ui.msg, "NO OTHER SOUND", 14),
+            CHECK(lnp_tsnd[1] == LNP_SND + 1u && !strncmp(ui.msg, "NO OTHER PRESET", 15),
                   "1.2: SOUND - passes GRAND PNO without its set: no other sound (tsnd %u, %s)", lnp_tsnd[1], ui.msg);
             w.snd[LNP_SND + 2u] = w.snd[LNP_SND + 1u];
             lnp_w_c5((lnp_c5song_t *)&sb[0], &w), lnp_sc_gone();
