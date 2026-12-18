@@ -45,7 +45,7 @@ run "flash storage (A/B, torn writes)" "$OUT/storage_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_song_test" tests/lnp_song_test.c -lm
 run "LIVEnPERF: songs, setlist, CUE, stage screen, the song pages fuzzed" "$OUT/lnp_song_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_atun_test" tests/lnp_atun_test.c -lm
-run "LIVEnPERF: the quick start (factory song MY ATUN, EDIT held = BROWSE: filters, USE (SEND TO), FAV, EDIT, SAVE, NAME, ERASE, NEW)" "$OUT/lnp_atun_test"
+run "LIVEnPERF: the quick start (factory song MY ATUN, EDIT held = PRESETS: filters, USE (SEND TO), FAV, EDIT, SAVE, NAME, ERASE, NEW)" "$OUT/lnp_atun_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests/lnp_bk_test.c -lm
 run "LIVEnPERF: the setlist and the songs through the editor's backup (40..51, 52.. USER, 96 NAMES)" "$OUT/lnp_bk_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rmt_test" tests/lnp_rmt_test.c -lm
@@ -372,6 +372,12 @@ fi
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_view_test" tests/lnp_view_test.c -lm
 run "LIVEnPERF 2.0-A: the page's model for a port (lnp_view: columns, title k/n, footer, rows, header)" "$OUT/lnp_view_test"
+# LIVEnPERF 2.1 (Jim 2026-12-18, the presets first): the navigation, FM-1 and SMK-37 (the same code), ASan + UBSan
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_nav21_${b%%:*}" tests/lnp_nav21_test.c -lm &&
+    run "LIVEnPERF 2.1 (${b%%:*}): PRESETS BANKS BANK LIST, PLACES first; SAVE / HOME; the levels' knob: banks on STAGE, rows in the lists" "$OUT/lnp_nav21_${b%%:*}"
+done
 # LIVEnPERF 2.0 (Jim 2026-12-17): FM6's algorithm drawn on the unit (the ALG cell, the knob's large view), ASan + UBSan
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_alg_test" tests/lnp_alg_test.c -lm

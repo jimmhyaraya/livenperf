@@ -86,7 +86,7 @@ int main(void)
     uint32_t i, sets;
     harness_init();
     CHECK(flash_ok, "the harness's flash known");
-    CHECK(strcmp(ui.msg, "HOLD EDIT FOR SOUNDS") == 0 && ui.msg_t >= 90u, "power-on: the hint (%s, %u)", ui.msg,
+    CHECK(strcmp(ui.msg, "SAVE: ALL PRESETS") == 0 && ui.msg_t >= 90u, "power-on: the hint (%s, %u)", ui.msg,   /* (2.1) */
           (unsigned)ui.msg_t);
     frames(5);
 
@@ -142,7 +142,7 @@ int main(void)
     CHECK(cur_page()->graph == GR_BROWSE && !lnp_btype && !lnp_lib_eng && lnp_bsel < LNP_BN &&
               lnp_bsid(lnp_bsel) == lnp_btsid() && !lnp_act && lnp_acts() && lnp_acts()->g == GR_BRWF,
           "EDIT held 1 s: BROWSE, ALL, on the track's sound, KNOB 4 USE (%u %u)", cur_page()->graph, lnp_bsel);
-    CHECK(!strcmp(cur_page()->title, "BROWSE"), "the page: BROWSE (%s)", cur_page()->title);
+    CHECK(!strcmp(cur_page()->title, "PRESETS"), "the page: PRESETS (2.1; BROWSE before) (%s)", cur_page()->title);
 
     /* (2.0, coordinator 2026-12-17) USE: PUT ON, the song's 16 places (the one holding the sound heard first), OTHER
      * SONG..., USER...; KNOB 2, 3 nothing; HOME back */
@@ -233,12 +233,13 @@ int main(void)
             up_load_to(&trk[1], u);
             CHECK(trk[1].eng_req == eng && trk[1].p[5] == p5, "U%02u: the sound heard (eng %u/%u)", (unsigned)u + 1u,
                   trk[1].eng_req, (unsigned)eng);
-            encs[panel.enc[EN_SELECT]] -= 1;             /* (SOUNDS; another sound on the track there; back) */
+            encs[panel.enc[EN_SELECT]] += 1;             /* (2.1: BANKS, PRESETS' sibling (SOUNDS before); another sound
+                                                          * on the track there; back) */
             frames(3);
-            CHECK(cur_page()->graph == GR_LSND, "SELECT: SOUNDS (%u)", cur_page()->graph);
+            CHECK(cur_page()->graph == GR_LLIB, "SELECT: BANKS (%u)", cur_page()->graph);
             up_load(0);
             frames(2);
-            encs[panel.enc[EN_SELECT]] += 1;
+            encs[panel.enc[EN_SELECT]] -= 1;
             frames(3);
             CHECK(cur_page()->graph == GR_BROWSE && lnp_bsel == v && TSEL->eng_req == eng && TSEL->preset == pre &&
                       user_of(TSEL) >= UP_SLOTS,

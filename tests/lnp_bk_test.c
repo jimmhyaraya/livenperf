@@ -1136,7 +1136,7 @@ int main(void)
     }
     {   /* STATE sub 3 SCREEN (0.6, the app's help): the manual's names of the screens */
         static const struct { const char *title; uint32_t fam; uint32_t dp; const char *want; } SC[] = {
-            {"PARTS", FAM_SAVE, 0, "PARTS"}, {"SOUNDS", FAM_SAVE, 0, "SOUNDS"}, {"EDIT 1", FAM_EDIT, 0, "EDIT 1"},
+            {"PARTS", FAM_SAVE, 0, "PARTS"}, {"PLACES", FAM_SAVE, 0, "PLACES"},   /* (2.1: SOUNDS is PLACES) */ {"EDIT 1", FAM_EDIT, 0, "EDIT 1"},
             {"FILTER", FAM_EDIT, 0, "FILTER (EDIT)"}, {"FILTER", FAM_FX, 0, "FILTER (FX)"},
             {"GLOBAL", FAM_GLO, 0, "CLICK + SYNC"}, {"REMOTE", FAM_GLO, 0, "REMOTE MAP"}, {"SETUP", FAM_GLO, 0, "DEVICE SETUP"},
             {"TRACKS", FAM_TRK, 0, "MIX"}, {"DRUMS", FAM_TRK, 1, "KIT"}, {"DRUMS", FAM_TRK, 2, "DRUM"},
