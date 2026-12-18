@@ -284,6 +284,7 @@ static void up_values(const up_rec_t *r, int16_t *v)   /* mapped and clamped for
         v[i] = (int16_t)param_fit(param_desc_of(r->engine, i), v[i]);   /* (a retired KIT: the kit it plays) */
 }
 
+#include "yei_store.h"                         /* Yei Edition: the user's versions of the presets (end of this file) */
 #include "up_fm6.c"                            /* the FM6 user presets' patches: the same kind of store */
 #include "fm6_vbank.c"                         /* FM6's voice bank (SLOT B1..B32, 1.4.1) */
 
@@ -296,6 +297,7 @@ static void up_boot(void)                      /* persist_boot: the banks from f
 #endif
     upf_boot();                                  /* (after the banks: it may move the retired FM6 bank's patches) */
     fvb_boot();                                  /* FM6's voice bank: a staged one finished, its voices */
+    yei_store_init();                            /* Yei Edition: the user's versions of the presets, the order */
 #ifdef FELUCCA_FAVORITES
     for (uint32_t k = 0; k < UP_SLOTS; k++)
         if (!up_used(k)) favorite_set(NENGINES, k, 0);
@@ -394,34 +396,41 @@ static void up_set_name(up_rec_t *r, uint32_t k, const char *name)
 static uint32_t up_cat(uint32_t k) { return up_cat_of(up_rec(k % UP_SLOTS)); }   /* a used slot's category */
 static uint32_t track_cat(const track_t *t);     /* (ui.c: the category of the sound a track plays) */
 
+/* track t's sound (engine, every parameter as saved, the first 16 steps as the pattern, a DRUM track's grid) -> *r,
+ * without a name or a category (Yei Edition: shared by up_store_cat and yei_store.c) */
+static void up_rec_from(up_rec_t *r, const track_t *t)
+{
+    uint32_t i;
+    memset(r, 0, sizeof *r);
+    r->used = UP_USED;
+    r->ver = UP_VER;
+    r->engine = t->eng_req;
+    r->np = P_COUNT;
+    for (i = 0; i < P_COUNT; i++)
+        up_set_value(r, i, motion_base_value(t, i));
+    up_pat_from(r, t->step);
+    if (drum_track(t)) {                                /* a DRUM track that strikes a lane: its grid */
+        uint32_t any = 0;
+        for (i = 0; i < 16u; i++)
+            any |= step_lanes(&t->step[i]);
+        if (any) {
+            r->ver = UP_VER_GRID;
+            for (i = 0; i < 16u; i++) {
+                r->note[i] = (uint8_t)step_lanes(&t->step[i]);
+                r->flags[i] = (uint8_t)step_accents(&t->step[i]);
+            }
+        }
+    }
+}
+
 /* the selected part's sound -> slot k; name 0 or "": the automatic name (up_auto_name); cat its category (CAT_*), 0:
  * the one of the sound it came from (track_cat); up_put's result */
 static int up_store_cat(uint32_t k, const char *name, uint32_t cat)
 {
     up_rec_t r;
-    uint32_t i;
-    memset(&r, 0, sizeof r);
-    r.used = UP_USED;
-    r.ver = UP_VER;
-    r.engine = TSEL->eng_req;
-    r.np = P_COUNT;
+    up_rec_from(&r, TSEL);
     up_set_name(&r, k, name);
-    for (i = 0; i < P_COUNT; i++)
-        up_set_value(&r, i, motion_base_value(TSEL, i));
-    up_pat_from(&r, TSEL->step);
     up_set_cat(&r, cat ? cat : track_cat(TSEL));
-    if (drum_track(TSEL)) {                             /* a DRUM track that strikes a lane: its grid */
-        uint32_t any = 0;
-        for (i = 0; i < 16u; i++)
-            any |= step_lanes(&TSEL->step[i]);
-        if (any) {
-            r.ver = UP_VER_GRID;
-            for (i = 0; i < 16u; i++) {
-                r.note[i] = (uint8_t)step_lanes(&TSEL->step[i]);
-                r.flags[i] = (uint8_t)step_accents(&TSEL->step[i]);
-            }
-        }
-    }
     {
         int rc = up_put(k, &r);                         /* the record first, then its FM6 patch (up_fm6.c) */
         if ((rc == 0 || rc == 3) && r.engine == ENGI_FM6) {
@@ -615,4 +624,8 @@ static int jr_user_info(uint32_t k, char *b)
     b[i] = 0;
     return 1;
 }
+#endif
+
+#ifndef UP_HOST
+#include "yei_store.c"                         /* Yei Edition: transparent preset editing (yei_store.h) */
 #endif
