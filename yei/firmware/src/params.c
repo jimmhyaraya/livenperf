@@ -243,6 +243,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 #if FELUCCA_JUNO
     if (id == P_CHOR && eng_idx(t->eng_req) == ENGI_JUNO)
         return &JUNO_CHO;                             /* Jr-106: OFF / I / II / I+II */
+    if (eng_idx(t->eng_req) == ENGI_JUNO && juno_desc(id))
+        return juno_desc(id);                         /* (YEI-P-10: up to 64, the factory set's) */
 #endif
     if (id >= P_IA && id <= P_IC)                     /* the INSERT's values as its TYPE names them */
         return ins_desc(t->p[P_ITYPE], id - P_IA);
@@ -255,6 +257,10 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
  * only; range and default are the same): what the editor protocol, user presets and projects use */
 static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
 {
+#if FELUCCA_JUNO
+    if (e == ENGI_JUNO && juno_desc(id))            /* (YEI-P-10, as track_desc) */
+        return juno_desc(id);
+#endif
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
 }
 
@@ -349,7 +355,7 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         fmt_int(val, v * 100 / 64);
         if (v > 0) {
             char t[8];
-            fmt_int(t, v * 100 / 63);
+            fmt_int(t, v * 100 / (d->max > 0 ? d->max : 63));   /* (JUNO's LFO depths: to 64, YEI-P-10) */
             val[0] = '+';
             str_cpy(val + 1, t, 6);
         }

@@ -101,7 +101,11 @@ int main(void)
                         FAIL("%s FX K%u: not J-106's", P->logo, k + 1u);
                     continue;
                 }
-                if (id >= YEI_K_VOLUME && id <= YEI_K_TUNE) {
+                if (id == YEI_K_CREG) {                 /* (J-COMBO's REGISTRATION: P_E0 through the COMBO ones) */
+                    if (P->engi != ENGI_WHEEL)
+                        FAIL("%s %s K%u: COMBO registrations off J-COMBO", P->logo, P->pg[g].name, k + 1u);
+                    id = P_E0;
+                } else if (id >= YEI_K_VOLUME && id <= YEI_K_TUNE) {
                     if (id != YEI_K_TUNE)
                         FAIL("%s %s K%u: an FX-page control off the FX page", P->logo, P->pg[g].name, k + 1u);
                 } else if (id >= P_COUNT) {

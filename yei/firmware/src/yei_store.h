@@ -30,6 +30,9 @@
 
 void yei_store_init(void);                                       /* at boot, after storage init (idempotent; upreset.c
                                                                   * up_boot calls it) */
+int yei_store_idle(void);                                        /* YEI-G-05: main loop, while nothing sounds and
+                                                                  * the transport is stopped: a free sector erased
+                                                                  * ahead of the saves (one a call); 1 = erased */
 int yei_store_load(uint16_t preset, preset_t *out, char name[16]);   /* 1 = the user's version of 'preset' exists:
                                                                   * *out its factory-format summary (out->name = name),
                                                                   * name its stored name (<= 12 chars) */
