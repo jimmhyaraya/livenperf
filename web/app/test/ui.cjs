@@ -133,7 +133,10 @@ async function runEmu(browser, dir) {
     ok(!/PART [A-Z1-9]/.test(await p.innerText("#where")) && !/PART/.test(await p.innerText("main")), "no parts on a 2.0 unit (AP-2)"); await shot("stage");
   });
   await step("PERFORM SOUND + and DRUMS reach the emulator; STAGE shows it", async () => {
-    await tab("perform"); await p.click("button:text-is('SOUND +')"); await p.waitForTimeout(600);
+    await tab("perform");
+    const w21 = !!(await p.$("button:text-is('PRESET +')"));   // (a 2.1 unit: INFO's rel 21 -> the 2.1 words)
+    ok(w21 === /21/.test(dir), (w21 ? "2.1" : "2.0") + " words with " + dir);
+    await p.click(`button:text-is('${w21 ? "PRESET +" : "SOUND +"}')`); await p.waitForTimeout(600);
     await p.click("button:text-is('DRUMS')"); await p.waitForTimeout(600);
     await tab("stage"); await p.waitForTimeout(800);
     ok(/^02/.test(await p.innerText(".snd b")), "sound 02: " + (await p.innerText(".snd b")));
