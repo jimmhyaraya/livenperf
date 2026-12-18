@@ -1205,6 +1205,37 @@ UI_SMALL static void lnp_level_down(uint32_t g)
     uint32_t k, t;
     if (g == GR_LSET || g == GR_LLIB) {                  /* the song on the row: loaded (playing: cued), its scenes */
         if (g == GR_LSET && lnp_pos >= lnp_set.n && !lnp_spk) {   /* (1.2.1) ADD SONG: the songs to pick from, on the
+/* (2.1, QA N21-10, the rule of N21-01 on the lists) BANKS' and BANK LIST's SAVE (LOAD) on another bank, edits not saved:
+ * "NOT SAVED: AGAIN TO GO" is asked for that row. Its answer is SAVE again on the same row within its 2 s; another row,
+ * another page, a knob turned, a button but SAVE or a key is a no (the text gone): the next SAVE asks again. A NOT SAVED
+ * asked elsewhere (a pedal, a PC, the levels' wheel) is no answer here. lnp_ls_at: the list's graph and its row asked for
+ * (lnp_slot on BANKS, lnp_pos on BANK LIST); lnp_ls_nsv: lnp_nsv as it asked (0: nothing asked) */
+static uint32_t lnp_ls_nsv;
+static uint16_t lnp_ls_at;
+UI_SMALL static void lnp_ls_no(void)
+{
+    if (!lnp_ls_nsv)
+        return;
+    if (lnp_nsv == lnp_ls_nsv)
+        lnp_nsv = 0;
+    lnp_ls_nsv = 0;
+    if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+        ui.msg_t = 0, ui.force = 1;
+}
+UI_SMALL static int lnp_ls_hold(uint32_t g, uint32_t row)   /* 1: asked now (or still to answer), nothing done */
+{
+    uint16_t at = (uint16_t)(g << 8 | (row & 0xFFu));
+    if (lnp_ls_nsv && (lnp_nsv != lnp_ls_nsv || lnp_ls_at != at || (lnp_touched & 0x7Fu)))
+        lnp_ls_no();                                     /* (another row, a knob turned in this pass: asked again) */
+    if (!lnp_ls_nsv)
+        lnp_nsv = 0;                                     /* (a NOT SAVED asked elsewhere: not this row's answer) */
+    if (lnp_nsv_hold()) {
+        lnp_ls_nsv = lnp_nsv, lnp_ls_at = at;
+        return 1;
+    }
+    lnp_ls_nsv = 0;
+    return 0;
+}
                                                          * first not in the set yet (none: NEW SONG) */
             for (k = 0; k < LNP_SONGS && (!lnp_used(k) || lnp_in_set(k)); k++)
                 ;
@@ -1260,7 +1291,8 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             ui_message("NO BANK HERE");
             return;
         }
-        if (k != lnp_cur && lnp_nsv_hold())              /* (1.4.4, QF-04: rehearsal, NOT SAVED: SAVE again goes) */
+        if (k != lnp_cur && lnp_ls_hold(g, g == GR_LSET ? lnp_pos : lnp_slot))   /* (1.4.4, QF-04: rehearsal, NOT
+                                                         * SAVED: SAVE again goes; 2.1, N21-10: on the same row) */
             return;
         if (g == GR_LSET)                                /* (the place picked: a song can be there twice) */
             lnp_want = lnp_pos;
@@ -1532,6 +1564,8 @@ UI_SMALL static void lnp_bw_poll(void)
         return;
     }
     lnp_bw_q = 0, lnp_bw_ask = 0, lnp_nsv = 0;
+    if (t & 0x7Fu)
+        lnp_ls_no();                                     /* (2.1, QA N21-10: a knob turned, the lists' NOT SAVED: no) */
     if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
         ui.msg_t = 0, ui.force = 1;
 }
