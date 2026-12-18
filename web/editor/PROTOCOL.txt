@@ -4,7 +4,10 @@ The FM-1 keeps SLOOP's editor protocol (web/EDITOR_PROTOCOL.md: SysEx F0 7D 46 4
 request). LIVEnPERF adds:
 
 1. INFO (cmd 1): after the protocol byte, three bytes: lnp_proto = 1, song_ver = LNP_VER (2), set_ver = 3; then one
-   byte board: 0 FM-1, 1 SMK-37 (a firmware without it reads as an FM-1; agreed with Core Developer 2026-12-06).
+   byte board: 0 FM-1, 1 SMK-37 (a firmware without it reads as an FM-1; agreed with Core Developer 2026-12-06;
+   2.0-A: 2 the VIBE); then (2.1) one byte rel: LIVEnPERF's version, major * 10 + minor (21 for 2.1; a release
+   build's from its --release X.Y, tools/build.py; 7 bits). INFO ends: ..., protocol, lnp_proto, song_ver, set_ver,
+   board, rel. A firmware before 2.1 ends after board.
    The version string stays the inherited one. No lnp_proto byte: not LIVEnPERF, or a firmware without the door.
    The editor writes nothing to a device whose lnp_proto differs from its own.
 
