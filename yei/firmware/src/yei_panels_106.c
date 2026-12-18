@@ -76,7 +76,7 @@ static void j6_pad(int p)
         break;
     case 15:                                            /* MANUAL: the ADSR where the faders stand */
         yei_manual();
-        ui_message("MANUAL: ADSR FROM THE FADERS");
+        ui_message("MANUAL: FADER ADSR");
         break;
     default:
         break;

@@ -549,10 +549,6 @@ static void jr_apply(uint32_t idx)
     apply_preset_to(t, pi);                             /* the factory sound, then its user's version over it (all of */
     if (yei_store_edited((uint16_t)idx))                /* its parameters, yei_store_apply) */
         (void)yei_store_apply((uint16_t)idx);
-#ifdef ENGI_LADDER
-    if (G->engi == ENGI_LADDER && t->p[P_VOICE] == V_POLY)   /* (QA YEI-P-16) J-MONO is mono: a version saved in POLY */
-        t->p[P_VOICE] = V_LEGATO;                       /* before 49752e4 opens LEGATO */
-#endif
 }
 
 /* load patch idx: a factory one, or a U slot that holds a Yei synth's sound (an empty one says so) */
@@ -576,6 +572,10 @@ static int jr_load_q(uint32_t idx, int quiet)
         jr_apply(idx);
     else if (up_load(idx % YEI_GSIZE) == 0)
         TSEL->user = (uint8_t)(idx % YEI_GSIZE + 1u);
+#ifdef ENGI_LADDER
+    if (eng_idx(TSEL->eng_req) == ENGI_LADDER && TSEL->p[P_VOICE] == V_POLY)   /* (QA P-16 / P-18: J-MONO is mono, */
+        TSEL->p[P_VOICE] = V_LEGATO;                    /* also a U slot saved in POLY) */
+#endif
     jr_dirty = 0;
     jr_group = (uint8_t)(idx / YEI_GSIZE);
     jr_bank = (uint8_t)((idx / 8u) % 8u);
@@ -657,6 +657,8 @@ static void jr_stop_first(void)
         fm1_wdt_feed();
 #else
     (void)t0;
+    seq_stop();                                         /* (the host tests: no audio ISR to take the request) */
+    transport_req = 0;
 #endif
 }
 
@@ -711,7 +713,7 @@ static void jr_save_here(void)
             jr_dirty = 0;
             ui_message("SAVED");
         } else {
-            ui_message(rc == YEI_EBUSY ? "STOP FIRST, THEN SAVE" : rc == YEI_EFULL ? "SAVE: 128 EDITED, FULL"
+            ui_message(rc == YEI_EBUSY ? "SAVE: STOP FIRST" : rc == YEI_EFULL ? "SAVE: 128 EDITED: FULL"
                                                                                   : "SAVE FAILED");
         }
     }
@@ -727,7 +729,7 @@ static void jr_write_toggle(void)
     if (jr_write) {
         uint32_t c = jr_cur(TSEL);
         jr_bank = (uint8_t)(c != YEI_NONE && c / YEI_GSIZE == YEI_GU ? (c % YEI_GSIZE) / 8u : 0u);
-        ui_message("WRITE: U BANK, THEN NUMBER");
+        ui_message("WRITE: U BANK, NUMBER");
     } else {
         ui_message("WRITE CANCELLED");
     }
@@ -960,7 +962,7 @@ static void jr_buttons_m(uint32_t *pressed, uint32_t mask)
                 jr_save_here();
         } else if (i == 1u) {
             if (jr_bt[i].hint)
-                ui_message("HOLD 2 S: BACK TO FACTORY");
+                ui_message("HOLD 2 S: TO FACTORY");
         } else if (jr_sq[i - 2u].on) {
             jr_sq[i - 2u].on = 0;                       /* SEQ / SEQ PLAY: let go, to the panel it was pressed on */
             if (jr_sq[i - 2u].pn->seq_btn)
@@ -1189,10 +1191,10 @@ static void jr_draw_status(const yei_panel_t *pn)
         return;
     last = h;
     cv_begin(240, 24, JR_BLACK);
-    x = jr_draw_logo(pn);
-    cv_icon_mid(HEAD_BAT_X, 12, 24, batt_icon(lvl), JR_WHITE, JR_BLACK);
-    if (ui.msg_t) {                                     /* a message (a pad, a button): after the logo */
-        int32_t x0 = x + 5;
+    x = ui.msg_t ? 0 : jr_draw_logo(pn);                /* (QA G-13: a message has the whole bar, the logo is left */
+    cv_icon_mid(HEAD_BAT_X, 12, 24, batt_icon(lvl), JR_WHITE, JR_BLACK);   /* out while it shows) */
+    if (ui.msg_t) {                                     /* a message (a pad, a button) */
+        int32_t x0 = x + 4;
         cv_text_in(x0, CAP_IN(S, 24), HEAD_BAT_X - 6 - x0, &AF_S, ui.msg, JR_WHITE, JR_BLACK);
     } else {
         int32_t xl = x + 6;                             /* (nothing over the logo: what does not fit is left out) */
