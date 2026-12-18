@@ -10,7 +10,8 @@
  *   in one value: SAW, SAW+7 .. PLS-12 ..), the interval also on pads 9..11; K3 (the design's INTERVAL) is PULSE WIDTH
  *   (P_ED_FX, eng_ladder.c ladder_shape: the PULSE wave's width, 5.0 = square).
  *   PADS     KNOBS RANGE GROUP | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
- *            OSC 2 +7 +12 -12 (its interval; the lit one again: unison) | LEGATO (on: MONO legato, off: POLY) |
+ *            OSC 2 +7 +12 -12 (its interval; the lit one again: unison) | LEGATO (on: MONO legato, off: MONO, each
+ *            note retriggered; J-MONO is never POLY: every preset of group M loads MONO or LEGATO, eng_ladder.c) |
  *            LFO TRIG HOLD ARP MANUAL (as J-106's)
  *   SEQ      held: GLIDE the other way (a portamento pedal: on with the time GLIDE keeps, or off), back on the release
  *   SEQ PLAY held: vibrato (LFO > PITCH 3 at the LFO's rate), off on the release */
@@ -45,8 +46,8 @@ static void ymono_press(int p)
         int32_t w = t->p[P_E1], iv = (w >> 2) == IV[p - 8] ? 0 : IV[p - 8];
         yei_put(t, P_E1, (w & 3) + iv * 4);
         ui_say("OSC 2 ", iv ? IVN[p - 8] : "UNISON");
-    } else if (p == 11) {                       /* LEGATO: the mono synth's legato, or POLY */
-        yei_put(t, P_VOICE, t->p[P_VOICE] == V_LEGATO ? V_POLY : V_LEGATO);
+    } else if (p == 11) {                       /* LEGATO: the mono synth's legato, or plain MONO (each note again) */
+        yei_put(t, P_VOICE, t->p[P_VOICE] == V_LEGATO ? V_MONO : V_LEGATO);
         ui_say("LEGATO ", t->p[P_VOICE] == V_LEGATO ? "ON" : "OFF");
     }
 }
@@ -74,7 +75,7 @@ static void ymono_seq(int which, int held)
     track_t *t = TSEL;
     if (which == 0)
         ypn_momentary(&ym_seq[0], t, P_GLIDE, t->p[P_GLIDE] ? 0 : ym_glide ? ym_glide : YM_GLIDE_DEF, held,
-                      t->p[P_GLIDE] && held ? "GLIDE OFF: " : "GLIDE ");
+                      t->p[P_GLIDE] && held > 0 ? "GLIDE OFF: " : "GLIDE ");
     else
         ypn_momentary(&ym_seq[1], t, P_LD_PIT, 3, held, "VIBRATO ");
 }

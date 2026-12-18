@@ -22,9 +22,12 @@
  *               pages: the presets in the order yei_order_at gives (yei_store.c; the web editor sets it)
  *   BT          tap: SAVE in place (the user's version of the preset, yei_store_save; a U preset: its slot again);
  *               held 2 s: WRITE, save as (into the U group: top pads BANK 1..4, bottom pads NUMBER)
- *   SEQ, SEQ PLAY  the synth's (panel->seq_btn; J-106: SEQ the chorus, SEQ PLAY the arpeggio's mode). No sequencer
+ *   SEQ, SEQ PLAY  the synth's (panel->seq_btn; J-106: SEQ the chorus, SEQ PLAY the arpeggio's mode). No sequencer:
+ *               on Felucca's pages too they are the synth's, in the menu nothing (jr_seq_guard); no step ever plays
+ *               (seq.c seq_play), nothing is recorded (song.rec off)
  *   SEQ REC     held 2 s: BACK TO FACTORY (yei_store_reset: the preset's user's version deleted, the factory sound
- *               loaded again); a tap does nothing
+ *               loaded again; refused: it says so); a tap does nothing
+ *   WRITE       an occupied U slot: the first tap asks ("U23 USED: TAP AGAIN"), the second replaces it
  *   MOD wheel   vibrato from the LFO (voice.c), as pushing the Juno's bender lever
  * Every preset load goes through yei_store_load first (the user's version, when there is one; the EDITED tag).
  * Preset numbers (yei_panel.h): group * 64 + bank * 8 + number, groups A B C D M P O E U. */
@@ -87,6 +90,7 @@ static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
 static uint8_t jr_page;                /* the knob page: 0 1 2 */
 static uint8_t jr_patch;               /* pads: 0 SWITCHES, 1 PATCH */
 static uint8_t jr_write;               /* 1: WRITE (BT held) is choosing the U slot */
+static uint8_t jr_wr_arm;              /* WRITE: 1 + the occupied U slot tapped once (tapped again: replaced) */
 static uint8_t jr_group, jr_bank;      /* PATCH / GROUP / WRITE: the group (YEI_GA .. YEI_GU) and the bank chosen */
 static uint8_t jr_dirty;               /* the patch was changed since it was loaded (the asterisk: the Juno's MANUAL) */
 static uint16_t jr_dirty_of;           /* .. the patch that held for (another load, by any path, clears it) */
@@ -104,6 +108,9 @@ static const char *const JR_RTN[3] = {"ROOM", "HALL", "SPRING"};
 static const uint8_t JR_RTG[3] = {0, 2, 1}, JR_RSZ[3] = {60, 85, 70}, JR_RDP[3] = {70, 60, 45};
 static uint8_t jr_caught, jr_fpos[4] = {0xFF, 0xFF, 0xFF, 0xFF};   /* the faders that took over the ADSR; where they stand */
 static uint16_t jr_caught_of = 0xFFFF;                           /* .. for this patch (another one: none) */
+static uint32_t jr_load_gen = 1;       /* bumped by every load of the framework (the same number again too: BACK TO
+                                        * FACTORY, PATCH to the patch playing, RESTORE ALL) */
+static uint32_t jr_caught_gen;         /* .. jr_caught_of's load (another load of the same number: none caught) */
 
 const yei_panel_t *yei_panel_for(uint8_t engi)
 {
@@ -240,6 +247,16 @@ static void jr_put(track_t *t, uint32_t id, int32_t v)
 }
 /* (the panels' pads: yei_panels_*.c) a track parameter set, the patch marked changed */
 static void yei_put(track_t *t, uint32_t id, int32_t v) { jr_put(t, id, v); }
+/* (the panels' momentary SEQ / SEQ PLAY functions) a value held for a moment: not an edit of the patch (no asterisk,
+ * nothing recorded), the value before back on the release */
+static void yei_put_moment(track_t *t, uint32_t id, int32_t v)
+{
+    if (id < P_COUNT && t->p[id] != v) {
+        t->p[id] = (int16_t)v;
+        ui.force = 1;
+    }
+}
+static void jr_seq_cancel_all(void);   /* (below: SEQ / SEQ PLAY held let go first, before a load or a save) */
 
 /* the knobs' acceleration, the Jr-106's own (the SMK-37's knobs: ~23 detents a turn). By the time a detent takes
  * (smoothed over the last few): a click at a time (160 ms or more) moves one step, the finest; faster, the steps per
@@ -436,9 +453,12 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
         x = jr_target(t, P_ED_FLT);
         if (x < 0)
             str_cpy(n + str_len(n), " -", 16 - str_len(n));
-        x = x < 0 ? -x : x;
-        jr_fmt10(v, x, 0, 64);
-        return x * 100 / 64;
+        {
+            int32_t mx = x < 0 ? 64 : 63;               /* (the full travel either way reads 10.0: + 63, - 64) */
+            x = x < 0 ? -x : x;
+            jr_fmt10(v, x, 0, mx);
+            return clamp(x, 0, mx) * 100 / mx;
+        }
     case YEI_K_VOLUME:
         jr_fmt10(v, smk_master, 0, 1023);
         return clamp(smk_master, 0, 1023) * 100 / 1023;
@@ -449,7 +469,9 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
         id = k->param == YEI_K_DLYTYPE ? G_JDTYPE : k->param == YEI_K_DLYTIME ? G_JDTIME : G_TUNE;
         d = &GP[id];
         x = clamp(song.g[id], d->min, d->max);
-        if (d->fmt == F_ENUM || id == G_TUNE) {
+        if (d->fmt == F_ENUM && d->names) {
+            str_cpy(v, d->names[x], 24);                /* (the whole name: PING-PONG, not PING-) */
+        } else if (d->fmt == F_ENUM || id == G_TUNE) {
             param_format(d, x, v, &unit);
             str_cpy(v + str_len(v), unit, 24 - str_len(v));
         } else
@@ -539,7 +561,14 @@ static int jr_load_q(uint32_t idx, int quiet)
             ui_say(l, idx >= YEI_NPRESET ? " -" : " EMPTY");
         return 0;
     }
-    if (idx / YEI_GSIZE != YEI_GU)
+    jr_seq_cancel_all();                                /* (a SEQ function held: back first, on the patch it was for) */
+    {
+        uint32_t k;
+        for (k = 0; k < 4u; k++)                        /* (the knobs' glides: not into the patch loaded) */
+            jr_gl[k].on = 0;
+    }
+    jr_load_gen++;                                      /* (the faders pick the values up again, also from the same */
+    if (idx / YEI_GSIZE != YEI_GU)                      /* number: BACK TO FACTORY, PATCH, RESTORE ALL) */
         jr_apply(idx);
     else if (up_load(idx % YEI_GSIZE) == 0)
         TSEL->user = (uint8_t)(idx % YEI_GSIZE + 1u);
@@ -615,6 +644,7 @@ static void jr_store(uint32_t k, const char *done)
     track_t *t = TSEL;
     char n[17], l[4];
     int rc;
+    jr_seq_cancel_all();                                /* (a SEQ function held: the patch's own value is written) */
     jr_glide_flush(t);                                  /* (the values as the screen shows them) */
     jr_name_of(jr_cur(t), n);
     n[12] = 0;                                          /* (a user slot's name: 12 characters) */
@@ -624,6 +654,7 @@ static void jr_store(uint32_t k, const char *done)
     if (rc == 0 || rc == 3) {
         t->user = (uint8_t)(k + 1u);
         jr_caught_of = (uint16_t)jr_cur(t);             /* (the same sound, now a U slot: the faders stay on it) */
+        jr_caught_gen = jr_load_gen;
         jr_dirty = 0;
         jr_group = YEI_GU;
         jr_bank = (uint8_t)(k / 8u);
@@ -649,6 +680,7 @@ static void jr_save_here(void)
         jr_store(cur % YEI_GSIZE, "SAVED");
         return;
     }
+    jr_seq_cancel_all();                                /* (a SEQ function held: the patch's own value is saved) */
     jr_glide_flush(t);
     {
         int rc = yei_store_save((uint16_t)cur);         /* 0 ok, < 0 YEI_E* */
@@ -667,6 +699,7 @@ static void jr_save_here(void)
 static void jr_write_toggle(void)
 {
     jr_write ^= 1u;
+    jr_wr_arm = 0;
     jr_patch = 0;
     if (jr_write) {
         uint32_t c = jr_cur(TSEL);
@@ -686,7 +719,14 @@ static void jr_factory(void)
         ui_message(cur == YEI_NONE ? "NO PRESET" : "U: NO FACTORY SOUND");
         return;
     }
-    (void)yei_store_reset((uint16_t)cur);
+    {
+        int rc = yei_store_reset((uint16_t)cur);       /* 0 ok (or nothing to delete), < 0 YEI_E*: kept as it was */
+        if (rc != YEI_OK) {
+            ui_message(rc == YEI_EBUSY ? "STOP FIRST: NOT RESET" : "FACTORY FAILED");
+            ui.force = 1;
+            return;
+        }
+    }
     jr_load_q(cur, 1);
     ui_message("BACK TO FACTORY");
 }
@@ -695,8 +735,10 @@ static void jr_factory(void)
 static void jr_restore_all(void)
 {
     uint32_t cur = jr_cur(TSEL);
-    if (yei_store_reset_all() != YEI_OK) {
-        ui_message("RESTORE FAILED");
+    int rc;
+    jr_seq_cancel_all();
+    if ((rc = yei_store_reset_all()) != YEI_OK) {
+        ui_message(rc == YEI_EBUSY ? "STOP FIRST: NOT RESTORED" : "RESTORE FAILED");
         return;
     }
     if (cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU)
@@ -713,6 +755,7 @@ static void yei_manual(void)
         jr_put(t, P_ATK + i, JR_FADER(i));
     jr_caught = 0x0F;                                   /* (all four have it now) */
     jr_caught_of = (uint16_t)jr_cur(t);
+    jr_caught_gen = jr_load_gen;
 }
 
 static void jr_pad(uint32_t p)
@@ -726,9 +769,21 @@ static void jr_pad(uint32_t p)
                 return;
             }
             jr_bank = (uint8_t)p;
+            jr_wr_arm = 0;
             ui_say("WRITE TO U BANK ", B[p]);
         } else {
-            jr_store(jr_bank * 8u + (p - 8u), 0);
+            uint32_t k = jr_bank * 8u + (p - 8u), cur = jr_cur(TSEL);
+            char n[17], l[4];
+            if (jr_user_info(k, n) && cur != YEI_GU * YEI_GSIZE + k && jr_wr_arm != k + 1u) {
+                jr_wr_arm = (uint8_t)(k + 1u);          /* an occupied slot (not the sound's own): the first tap asks */
+                jr_label(YEI_GU * YEI_GSIZE + k, l);
+                ui_say(l, " USED: TAP AGAIN");
+                str_cpy(ui.msg2, "TAP AGAIN TO REPLACE", sizeof ui.msg2);
+                ui.force = 1;
+                return;
+            }
+            jr_wr_arm = 0;
+            jr_store(k, 0);
         }
         return;
     }
@@ -756,13 +811,15 @@ static void jr_pad(uint32_t p)
     ui.force = 1;
 }
 
-/* another patch (by any path): no fader has its ADSR yet */
+/* another patch (by any path), or the same one loaded again (BACK TO FACTORY, PATCH to it, RESTORE ALL): no fader
+ * has its ADSR yet */
 static void jr_catch_check(const track_t *t)
 {
     uint32_t cur = jr_cur(t);
-    if (cur != jr_caught_of) {
+    if (cur != jr_caught_of || jr_caught_gen != jr_load_gen) {
         jr_caught = 0;
         jr_caught_of = (uint16_t)cur;
+        jr_caught_gen = jr_load_gen;
     }
 }
 
@@ -791,24 +848,64 @@ static void jr_fader(uint32_t i, uint32_t v)
 }
 
 /* the buttons with no sequencer (Yei): BT (SAVE; held 2 s WRITE), SEQ REC (held 2 s BACK TO FACTORY), SEQ and SEQ
- * PLAY (the panel's seq_btn: held = 1 on the press, 0 on the release). Their presses are taken from *pressed (no
- * layer arms, no transport); ui_input drops their taps and holds (jr_poll -> 1) */
+ * PLAY (the panel's seq_btn: held = 1 on the press, 0 on the release, -1 cancelled). Their presses are taken from
+ * *pressed (no layer arms, no transport); ui_input drops their taps and holds (jr_poll -> 1, jr_seq_guard).
+ * A SEQ / SEQ PLAY held belongs to the panel and the patch it was pressed on: its release goes to that panel, and it
+ * is cancelled (seq_btn -1: back as before, nothing done) before a load or a save of the framework's, and when the
+ * synth, the patch (by any path) or the screen changes; the button's own release then does nothing */
 #define JR_HOLD2 2000u
 #define JR_HOLD1 700u
 static struct { uint32_t t0; uint8_t done, hint; } jr_bt[4];   /* BT, SEQ REC, SEQ, SEQ PLAY */
-static void jr_buttons(uint32_t *pressed)
+static struct { const yei_panel_t *pn; uint32_t gen; uint16_t of; uint8_t on; } jr_sq[2];   /* SEQ, SEQ PLAY held */
+static uint8_t jr_polled;              /* jr_poll ran the buttons this pass (jr_seq_guard: not again) */
+static void jr_seq_cancel(uint32_t w)
+{
+    const yei_panel_t *pn = jr_sq[w].pn;
+    if (!jr_sq[w].on)
+        return;
+    jr_sq[w].on = 0;
+    if (jr_bt[2u + w].t0)
+        jr_bt[2u + w].done = 1;                         /* (its release: nothing) */
+    if (pn && pn->seq_btn)
+        pn->seq_btn((int)w, -1);
+}
+static void jr_seq_cancel_all(void)
+{
+    jr_seq_cancel(0);
+    jr_seq_cancel(1);
+}
+/* every pass: a SEQ / SEQ PLAY held over another synth or another patch (loaded by any path: MIDI, the editor ..) */
+static void jr_seq_watch(void)
+{
+    uint32_t w;
+    for (w = 0; w < 2u; w++)
+        if (jr_sq[w].on && (jr_pn() != jr_sq[w].pn || jr_cur(TSEL) != jr_sq[w].of || jr_sq[w].gen != jr_load_gen))
+            jr_seq_cancel(w);
+}
+/* the buttons in mask (bit i: BT, SEQ REC, SEQ, SEQ PLAY) */
+static void jr_buttons_m(uint32_t *pressed, uint32_t mask)
 {
     static const uint8_t L[4] = {B_SAVE, B_REC, B_SEQ, B_PLAY};
     const yei_panel_t *pn = jr_pn();
     uint32_t i, now = fm1_ms;
+    jr_seq_watch();
     for (i = 0; i < 4u; i++) {
         uint32_t bit = 1u << panel.btn[L[i]], down = (fm1_in.buttons & bit) != 0u, held;
+        if (!((mask >> i) & 1u))
+            continue;
         if (*pressed & bit) {
             *pressed &= ~bit;
+            if (i >= 2u)
+                jr_seq_cancel(i - 2u);                  /* (one still held from before: let go first) */
             jr_bt[i].t0 = now | 1u;
             jr_bt[i].done = jr_bt[i].hint = 0;
-            if (i >= 2u && pn && pn->seq_btn)
-                pn->seq_btn((int)(i - 2u), 1);          /* SEQ / SEQ PLAY: pressed */
+            if (i >= 2u && pn && pn->seq_btn) {
+                jr_sq[i - 2u].pn = pn;                  /* SEQ / SEQ PLAY: pressed, on this panel and patch */
+                jr_sq[i - 2u].of = (uint16_t)jr_cur(TSEL);
+                jr_sq[i - 2u].gen = jr_load_gen;
+                jr_sq[i - 2u].on = 1;
+                pn->seq_btn((int)(i - 2u), 1);
+            }
         }
         if (!jr_bt[i].t0)
             continue;
@@ -839,10 +936,50 @@ static void jr_buttons(uint32_t *pressed)
         } else if (i == 1u) {
             if (jr_bt[i].hint)
                 ui_message("HOLD 2 S: BACK TO FACTORY");
-        } else if (pn && pn->seq_btn) {
-            pn->seq_btn((int)(i - 2u), 0);              /* SEQ / SEQ PLAY: let go */
+        } else if (jr_sq[i - 2u].on) {
+            jr_sq[i - 2u].on = 0;                       /* SEQ / SEQ PLAY: let go, to the panel it was pressed on */
+            if (jr_sq[i - 2u].pn->seq_btn)
+                jr_sq[i - 2u].pn->seq_btn((int)(i - 2u), 0);
         }
     }
+}
+static void jr_buttons(uint32_t *pressed) { jr_buttons_m(pressed, 15u); }
+/* the panel's screen shown or left (on: jr_active): a SEQ function held let go */
+static void jr_screen_check(int on)
+{
+    static uint8_t was;
+    if ((uint8_t)(on != 0) != was) {
+        was = (uint8_t)(on != 0);
+        jr_seq_cancel_all();
+    }
+}
+
+/* Yei: SEQ, SEQ PLAY and SEQ REC are never Felucca's sequencer, on any screen (ui_input, every pass, after jr_poll).
+ * On the panel's screen they are the panel's (jr_poll ran them; on the host, here); on Felucca's pages of a Yei synth's
+ * track (ARP, FX, the layers ..) they still do the synth's function (SEQ REC held: back to factory); in the menu, a
+ * dialog or NAME, or on another engine's track: nothing (a SEQ function held: cancelled). No recording, by any path
+ * (song.rec off: MIDI, the editor). -> 1: BT was the panel's too (SAVE, WRITE): Felucca's SAVE does nothing */
+static int jr_seq_guard(uint32_t *pressed)
+{
+    uint32_t m = 1u << panel.btn[B_REC] | 1u << panel.btn[B_SEQ] | 1u << panel.btn[B_PLAY], k;
+    int took = 0, on = jr_active();
+    song.rec = 0;
+    jr_screen_check(on);
+    if (on) {
+        if (!jr_polled)
+            jr_buttons(pressed);
+        took = 1;
+    } else if (jr_track() && !ui.menu && !ui.confirm && !name_on()) {
+        jr_bt[0].t0 = 0;                                /* (BT: Felucca's here) */
+        jr_buttons_m(pressed, 14u);
+    } else {
+        jr_seq_cancel_all();
+        for (k = 0; k < 4u; k++)
+            jr_bt[k].t0 = 0;
+    }
+    *pressed &= ~m;
+    jr_polled = 0;
+    return took;
 }
 
 /* once a pass of ui_input, before anything else reads the knobs: the pads, the knobs, KNOB BANK, PATCH, < >, BT, SEQ
@@ -852,6 +989,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
 {
     int on = jr_active();
     uint32_t hits, k, p;
+    jr_screen_check(on);
     smk_k1_jr = (uint8_t)on;
     smk_pad_jr = (uint8_t)on;
     k = fm1__lock();
@@ -862,8 +1000,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         if (jr_was)
             jr_patch = jr_write = 0;
         jr_was = 0;
-        for (k = 0; k < 4u; k++)
-            jr_bt[k].t0 = 0;
+        jr_bt[0].t0 = 0;                                /* (SEQ REC, SEQ, SEQ PLAY: jr_seq_guard, on any screen) */
         if (*home == BT_TAP && jr_track() && !ui.home && !ui.menu && !ui.confirm && !ui.layer && !ui.ly &&
             !name_on()) {                               /* on one of Felucca's pages (MIXER, CLOCK ..) of a Yei */
             go_home();                                  /* track: PATCH goes straight back to the panel's screen */
@@ -879,6 +1016,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         ui.force = 1;
     }
     jr_buttons(pressed);
+    jr_polled = 1;
     if (*kb) {                                          /* KNOB BANK: the same as pad 1 */
         jr_page_next();
         *kb = 0;
@@ -1012,7 +1150,9 @@ static void jr_draw_status(const yei_panel_t *pn)
     static uint32_t last;
     const track_t *t = TSEL;
     const yei_page_t *pg = &pn->pg[jr_page % 3u];
-    int32_t lvl = batt_shown(), arp = t->p[P_AMODE] != 0, x;
+    int32_t lvl = batt_shown(), mode = clamp(t->p[P_AMODE], 0, (int32_t)NELEM(N_AMODE) - 1), x;
+    int32_t arp = mode | (t->p[P_AHOLD] ? 0x100 : 0);   /* the arpeggio's mode and HOLD, as the pads set them */
+    char ab[16];
     const char *st = pn->status ? pn->status() : 0;
     const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? "ENV" : pg->name;
     uint16_t pc = jr_write ? JR_LED_ON : jr_patch ? JR_PURPLE : jr_view_t && jr_view == 2 ? JR_WHITE : pg->col;
@@ -1030,14 +1170,24 @@ static void jr_draw_status(const yei_panel_t *pn)
         int32_t x0 = x + 5;
         cv_text_in(x0, CAP_IN(S, 24), HEAD_BAT_X - 6 - x0, &AF_S, ui.msg, JR_WHITE, JR_BLACK);
     } else {
+        int32_t xl = x + 6;                             /* (nothing over the logo: what does not fit is left out) */
         x = HEAD_BAT_X - 6;
         x = cv_text_r(x, CAP_IN(S, 24), &AF_S, pgn, pc, JR_BLACK) - 8;
-        if (arp) {
-            x = cv_text_r(x, CAP_IN(S, 24), &AF_S, "ARP", JR_AMBER, JR_BLACK) - 10;
+        if (arp) {                                      /* "UPDN", "CHORD HOLD", "HOLD" (no arpeggio: the notes held) */
+            const char *mn = mode ? N_AMODE[mode] : "";
+            int32_t sw = st && st[0] ? text_w(&AF_S, st) + 4 : 0, k;
+            for (k = 0; k < 3; k++) {                   /* (too long with the panel's state: HOLD as H, then ARP) */
+                str_cpy(ab, k == 2 ? "ARP" : mn, sizeof ab);
+                if (k < 2 && (arp & 0x100))
+                    str_cpy(ab + str_len(ab), k ? mode ? " H" : "H" : mode ? " HOLD" : "HOLD", sizeof ab - str_len(ab));
+                if (x - text_w(&AF_S, ab) - 16 - sw >= xl)
+                    break;
+            }
+            x = cv_text_r(x, CAP_IN(S, 24), &AF_S, ab, JR_AMBER, JR_BLACK) - 10;
             cv_rrect(x + 1, 9, 6, 6, 3, JR_AMBER, JR_BLACK);
             x -= 6;
         }
-        if (st && st[0])                                /* the panel's state (J-106: the chorus mode) */
+        if (st && st[0] && x - text_w(&AF_S, st) >= xl)   /* the panel's state (J-106: the chorus mode) */
             cv_text_r(x, CAP_IN(S, 24), &AF_S, st, JR_TEAL, JR_BLACK);
     }
     cv_blit(0, 0);

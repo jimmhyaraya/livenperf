@@ -1123,6 +1123,10 @@ static __attribute__((noinline)) void seq_play(track_t *t, uint32_t idx, uint32_
     const step_t *s = &seq_steps(t)[idx];
     const motion_store_t *m = chain_motion(t);
     uint32_t skip = SEQ_ROLLED, i, k;
+#if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
+    if (1)                                          /* Yei Edition: no sequencer. A transport started by any path (a DAW's */
+        return;                                     /* MIDI Start, the editor) plays no step: no loop the panel can't stop */
+#endif
     if (seq_miss(t, s, idx))
         skip = SEQ_MISS;
     if (m)

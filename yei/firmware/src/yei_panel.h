@@ -34,7 +34,9 @@ typedef struct yei_panel {
     yei_pad_t pad[16];
     void (*pad_press)(int i);       /* pads 1..16 as 0..15 in the SWITCHES layer (pad 0 = KNOBS and pad 2 = GROUP are handled by the framework, never passed) */
     int  (*pad_lit)(int i);         /* 1 = on (bright), 0 = off (dim) */
-    void (*seq_btn)(int which, int held); /* 0 SEQ, 1 SEQ PLAY: synth functions (may be 0) */
+    void (*seq_btn)(int which, int held); /* 0 SEQ, 1 SEQ PLAY: synth functions (may be 0). held: 1 pressed, 0 let go,
+                                     * -1 cancelled (a load, a save, another synth, patch or screen while held: back as
+                                     * before, nothing done; the release that follows is not passed) */
     /* (added) optional, 0 = none: a short state on the status bar left of the page name (J-106: the chorus) */
     const char *(*status)(void);
 } yei_panel_t;

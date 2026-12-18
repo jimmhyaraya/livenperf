@@ -21,6 +21,9 @@ static void yei_put(track_t *t, uint32_t id, int32_t v)
     puts_n++;
 }
 static void yei_manual(void) { manual_n++; }
+static void yei_put_moment(track_t *t, uint32_t id, int32_t v) { t->p[id] = (int16_t)v; }   /* (jr106.c: no asterisk) */
+static uint32_t jr_load_gen = 1;                       /* (jr106.c: the framework's loads) */
+static uint32_t jr_cur(const track_t *t) { (void)t; return 0; }   /* (jr106.c: the preset number; one here) */
 static char said[64];
 static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "%s%s", a, b); }
 #include "../firmware/src/yei_panel.h"
