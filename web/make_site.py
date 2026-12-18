@@ -138,8 +138,8 @@ def main(pkg, version, out):
         notes = HERE / "beta_banner.html"
         banner = notes.read_text(encoding="utf-8") if notes.exists() else "<p><b>BETA</b></p>"
     html = html.replace("<!--BANNER-->", banner)
-    for old in list(fw.glob("felucca-*.fwsc")) + list(fw.glob("sloop-*.fwsc")):   # one package: the current one
-        old.unlink()
+    for old in [*fw.glob("felucca-*.fwsc"), *fw.glob("livenperf-fm1-*.fwsc"), *fw.glob("sloop-*.fwsc")]:   # one package:
+        old.unlink()                               # the current one (2.1: the FM-1's livenperf-fm1-X.Y.fwsc too)
     shutil.copy(pkg, fw / name)
     ed_html = (HERE / "editor.html").read_text(encoding="utf-8")
     dl = f'download="sloop-editor-{re.sub(r"[^A-Za-z0-9.-]", "-", version)}.html"'

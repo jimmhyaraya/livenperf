@@ -381,12 +381,11 @@ UI_SMALL static int lnp_smp_subbed(uint32_t t)
  * it is (1.1), so the edit goes when the song is loaded again; SONG SAVED says so (lnp_saved_msg). The values the
  * sound's preset (ui.c apply_preset_to) or USER record gives, compared where the song does not keep its own: not the
  * mix, the pattern's (param_kept), the arp (a running one goes on across sounds); a scene's arp / FX: the sound's */
-UI_SMALL static int lnp_snd_edited(uint32_t t)
+UI_SMALL static int lnp_snd_vals(uint32_t t, int16_t *v)   /* (2.1) track t's sound as stored -> v; 0: none to compare */
 {
     static const uint8_t FX_DEF[4] = {0, 24, 28, 36};    /* (apply_preset_to's) */
     const track_t *tr = &trk[t % NTRK];
-    int16_t v[P_COUNT];
-    uint32_t i, j, u = user_of(tr);
+    uint32_t i, u = user_of(tr);
     if (t >= NPART || is_drum(tr) || lnp_smp_subbed(t))
         return 0;
     if (u < UP_SLOTS) {
@@ -411,6 +410,15 @@ UI_SMALL static int lnp_snd_edited(uint32_t t)
             v[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
         preset_extras(v, pr);
     }
+    return 1;
+}
+UI_SMALL static int lnp_snd_edited(uint32_t t)
+{
+    const track_t *tr = &trk[t % NTRK];
+    int16_t v[P_COUNT];
+    uint32_t i, j;
+    if (!lnp_snd_vals(t, v))
+        return 0;
     for (i = 0; i < P_COUNT; i++) {
         int32_t x = tr->p[i];
         if (param_kept(i) || lnp_song_prm(i) || arp_param(i))
@@ -427,9 +435,25 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
                                                           * as stored */
 {
     track_t *tr = &trk[t % NTRK];
-    uint32_t u = user_of(tr);
-    if (u >= UP_SLOTS || up_load_to(tr, u))
-        apply_preset_to(tr, tr->preset);
+    int16_t v[P_COUNT];
+    uint32_t i, u = user_of(tr);
+    if (!lnp_snd_vals(t, v))
+        return;
+    if (u < UP_SLOTS && up_crec(u)->engine != tr->eng_req) {   /* (another engine: loaded, its notes cut, as ever) */
+        up_load_to(tr, u);
+        return;
+    }
+    fm1_irq_off();                                       /* (2.1, risks R2: the same sound, its edited values back and no
+                                                          * panic, as lnp_bun_back: a note held through a bank change in
+                                                          * Show is not cut for it; the ISR never sees half a sound) */
+    for (i = 0; i < P_COUNT; i++)                        /* (what lnp_snd_edited compares: the pattern's, the song's, */
+        if (!param_kept(i) && !lnp_song_prm(i) && !arp_param(i))   /* the arp stay) */
+            tr->p[i] = v[i];
+    fm1_irq_on();
+    fm6_track_loaded(tr);
+    if (tr == TSEL)
+        sync_reload = 1;
+    ui.force = 1;
 }
 UI_SMALL static const char *lnp_saved_msg(void)          /* "BANK SAVED", or that a sound's edit is not with it (2.1:
                                                           * ui.msg holds 23, no room for the colon's space) */

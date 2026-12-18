@@ -20,7 +20,8 @@ SAFETY
   - The quick, full and soak suites write nothing to flash: SHOW never saves, and REH is only played and stopped.
   - install writes firmware (tools/fm1_install.py) and only when given --packages; it checks after each step
     that the songs, the setlist and the settings are the same.
-  - The TEST command exists only in a test build (LNP_TEST=1, felucca-<ver>-test.fwsc, never a Release). It is
+  - The TEST command exists only in a test build (LNP_TEST=1, livenperf-fm1-<ver>-test.fwsc from 2.1, before it
+    felucca-<ver>-test.fwsc; never a Release). It is
     unlocked for 60 s at a time, and any real button, key or knob takes it back (except in WATCH, sub 10, where it
     drives nothing and only records the marks while a person plays: keylat_play).
 

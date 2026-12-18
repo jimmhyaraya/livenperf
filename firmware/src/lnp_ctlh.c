@@ -124,8 +124,11 @@ UI_SMALL static void lnp_ctlh_input(void)
             lnp_song_dir(i ? 1 : -1);
             lnp_show_list = 0;
         } else {
-            lnp_rmt_steps(lnp_lists_pages_role(), i ? 1 : -1);   /* (2.1: the pages' step; on the lists the banks'
-                                                         * wheel's, lnp_stage.c lnp_lists_wheel) */
+            uint32_t r = lnp_lists_pages_role();
+            fm1_irq_off();                               /* (2.1, risks R4: lnp_rsteps is the audio side's too, as */
+            lnp_rmt_steps(r, i ? 1 : -1);                /* lnp_smk.c's < >: a step never lost; 2.1: the pages' step, on
+                                                         * the lists the banks' wheel's, lnp_stage.c lnp_lists_wheel) */
+            fm1_irq_on();
         }
     }
 #if LNP_PADS

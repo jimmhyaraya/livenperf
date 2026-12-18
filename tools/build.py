@@ -67,6 +67,7 @@ BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}       # the FM-1 build ge
 MODELS = {"pro": "SMK-37 Pro", "elite": "SMK-37 Elite", "mke": "MKE-P37"}
 VERSION = None                      # FELUCCA_VERSION for release builds (default: firmware/src/ui.c)
 LNP_VER = None                      # LIVEnPERF: LNP_VERSION for release builds, X.Y (default: firmware/src/splash.c)
+LNP_REL = None                      # LIVEnPERF 2.1: INFO's last byte, major * 10 + minor (default: firmware/src/lnp_bk.c)
 
 
 def toolchain():
@@ -209,6 +210,8 @@ def build_app():
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')
     if LNP_VER:                     # LIVEnPERF: the screen's version (splash.c, GLO > INFO) the package's (Jim 2026-12-08)
         flags.append(f'-DLNP_VERSION="{LNP_VER}"')
+    if LNP_REL is not None:         # (2.1, risks R6) INFO's version byte from --release, never one left behind
+        flags.append(f"-DLNP_REL={LNP_REL}u")
     tc_all(("cc", "-c", FW / "crt0.S", "-o", OUT / "crt0.o"),
            ("cc", "-c", FW / "hal" / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
@@ -355,7 +358,7 @@ def mmio_check():
 
 
 def main():
-    global PRODUCT, VERSION, BOARD, APP_SLOT, LNP_VER
+    global PRODUCT, VERSION, BOARD, APP_SLOT, LNP_VER, LNP_REL
     ap = argparse.ArgumentParser()
     ap.add_argument("--release", metavar="X.Y", help="release build: identity FM-1_567XYZ, version string X.Y")
     ap.add_argument("--board", choices=sorted(BOARD_PREFIX), default=None,
@@ -391,6 +394,7 @@ def main():
         VERSION = a.release.upper()   # (1.0.1, Jim 2026-12-11: a stable release; " BETA" only when its --release says
                                       # so, X.Y-beta; up to 1.0.1 every release had it)
         LNP_VER = a.release.upper()
+        LNP_REL = int(m[1]) * 10 + int(m[2])   # (2.1: INFO's last byte, lnp_bk.c; X.Y one digit each: up to 99)
         name = f"{stem}-{a.release}.fwsc"
         if BOARD == "fm1" and (int(m[1]), int(m[2])) >= (2, 1):   # (2.1, The Firmware Hub: livenperf-fm1-X.Y.fwsc;
             name = f"livenperf-fm1-{a.release}.fwsc"              # build/felucca.fwsc stays the development build's)
