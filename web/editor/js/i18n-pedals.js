@@ -62,7 +62,8 @@ export const PED_STR = {
     "help.fad.thArg": "Sound parameter: which parameter of the sound the fader moves (the engine's own list, or ENGINE 1-8). MIDI CC: the CC number, 0-127.",
     "help.fad.reset": "Puts this position back to its factory assignment (bank A: levels and sends; bank B: FILTER, SPACE, DUST, PUNCH). Goes to the unit with Send.",
     // ---- Grooves
-    "help.gr.card": "A groove of your own (USER n): up to 16 steps on up to 6 drum sounds. Any song can play it (Set tab > Drums > Groove). It is kept with the setlist and goes to the unit with Send.",
+    "help.gr.card": "A groove of your own (USER n): up to 16 steps on up to 6 drum sounds. It is kept with the setlist and goes to the unit with Send.",
+    "help.gr.card$20": "A groove of your own (USER n): up to 16 steps on up to 6 drum sounds. Any song can play it (Set tab > Drums > Groove). It is kept with the setlist and goes to the unit with Send.",
     "help.gr.len": "How many steps the groove has (1-16); then it starts again. \"—\" is an empty groove.",
     "help.gr.div": "How long one step lasts: 1/16 = sixteenth notes (16 steps fill a 4/4 bar), 1/8 eighths, 8T and 16T triplets, 1/4, 1/2, 1BAR and 2BAR longer steps.",
     "help.gr.clear": "Empties this groove (every step and sound). An Undo appears right after.",
@@ -97,7 +98,7 @@ export const PED_STR = {
     "help.pat.midChain": "When the rest of the part repeats the first phrase with a few notes changed: also keep the variation, as a second pattern that plays after this one (firmware 2.0). Off: the first phrase loops.",
     "help.pat.midDone": "Closes these options; the pattern stays as imported.",
     // ---- Backup
-    "help.bk.move": "Moves your show from one unit to another (an FM-1 and an SMK-37 take the same songs and sounds): 1 take it from one, 2 connect the other, 3 send it. The target keeps its own settings and calibration; its pedal map, remote map, channels and faders stay unless you tick the box.",
+    "help.bk.move": "Moves your show from one unit to another (an {fm1} and an SMK-37 take the same songs and sounds): 1 take it from one, 2 connect the other, 3 send it. The target keeps its own settings and calibration; its pedal map, remote map, channels and faders stay unless you tick the box.",
     "help.bk.take": "Step 1. Reads the songs, setlist, grooves, pattern bank, sounds and the samples that fit from the connected unit into this page. It writes nothing to any unit.",
     "help.bk.open": "Instead of step 1: opens a file made with Save as a file (by you or by someone else) so you can send it to the connected unit. It writes nothing yet.",
     "help.bk.samples": "Also takes the samples in USR1-USR3. Those that do not fit the target (the SMK-37 has fewer slots) are listed before sending.",
@@ -175,7 +176,8 @@ export const PED_STR = {
     "help.fad.thArg": "Parámetro del sonido: qué parámetro del sonido mueve el fader (la lista del propio motor, o ENGINE 1-8). CC MIDI: el número de CC, 0-127.",
     "help.fad.reset": "Devuelve esta posición a su asignación de fábrica (banco A: niveles y envíos; banco B: FILTER, SPACE, DUST, PUNCH). Llega al equipo con Enviar.",
     // ---- Grooves
-    "help.gr.card": "Un groove propio (USER n): hasta 16 pasos en hasta 6 sonidos de batería. Cualquier canción puede tocarlo (pestaña Set > Batería > Groove). Se guarda con el setlist y llega al equipo con Enviar.",
+    "help.gr.card": "Un groove propio (USER n): hasta 16 pasos en hasta 6 sonidos de batería. Se guarda con el setlist y llega al equipo con Enviar.",
+    "help.gr.card$20": "Un groove propio (USER n): hasta 16 pasos en hasta 6 sonidos de batería. Cualquier canción puede tocarlo (pestaña Set > Batería > Groove). Se guarda con el setlist y llega al equipo con Enviar.",
     "help.gr.len": "Cuántos pasos tiene el groove (1-16); luego vuelve a empezar. «—» es un groove vacío.",
     "help.gr.div": "Cuánto dura un paso: 1/16 = semicorcheas (16 pasos llenan un compás de 4/4), 1/8 corcheas, 8T y 16T tresillos, 1/4, 1/2, 1BAR y 2BAR pasos más largos.",
     "help.gr.clear": "Vacía este groove (todos los pasos y sonidos). Justo después aparece Deshacer.",
@@ -210,7 +212,7 @@ export const PED_STR = {
     "help.pat.midChain": "Cuando el resto de la parte repite la primera frase con algunas notas distintas: conserva también la variación, como un segundo patrón que suena después de este (firmware 2.0). Apagado: la primera frase se repite.",
     "help.pat.midDone": "Cierra estas opciones; el patrón queda como se importó.",
     // ---- Respaldo
-    "help.bk.move": "Pasa tu show de un equipo a otro (un FM-1 y un SMK-37 aceptan las mismas canciones y sonidos): 1 tómalo de uno, 2 conecta el otro, 3 envíalo. El equipo de destino conserva sus ajustes y su calibración; su pedalera, mapa del remoto, canales y faders se quedan, salvo que marques la casilla.",
+    "help.bk.move": "Pasa tu show de un equipo a otro (un {fm1} y un SMK-37 aceptan las mismas canciones y sonidos): 1 tómalo de uno, 2 conecta el otro, 3 envíalo. El equipo de destino conserva sus ajustes y su calibración; su pedalera, mapa del remoto, canales y faders se quedan, salvo que marques la casilla.",
     "help.bk.take": "Paso 1. Lee del equipo conectado las canciones, el setlist, los grooves, el banco de patrones, los sonidos y los samples que caben, y los deja en esta página. No escribe nada en ningún equipo.",
     "help.bk.open": "En vez del paso 1: abre un archivo hecho con Guardar como archivo (por ti o por otra persona) para enviarlo al equipo conectado. Todavía no escribe nada.",
     "help.bk.samples": "También toma los samples de USR1-USR3. Los que no caben en el equipo de destino (el SMK-37 tiene menos espacios) se listan antes de enviar.",
