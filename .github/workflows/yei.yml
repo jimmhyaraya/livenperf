@@ -1,0 +1,27 @@
+name: yei
+# LIVEnPERF Yei Edition (yei/, a copy of Jr-106): the SMK-37 packages (Pro and Elite), development builds only.
+# Nothing is published: the packages are this run's artifact "packages".
+on:
+  push:
+    branches: ['claude/project-thread-f425q0', 'yei/**']
+    paths: ['yei/**', '.github/workflows/yei.yml']
+  workflow_dispatch:
+concurrency:
+  group: yei-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    uses: zvenson/fm1-build/.github/workflows/build.yml@v1
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    with:
+      build: |
+        cd yei
+        FELUCCA_SLICE=0 FELUCCA_JUNO=1 BOARD=smk37 MODEL=elite sh ./build.sh --release 0.0
+        mv build/felucca-0.0.fwsc build/yei-smk37-elite-0.0-test.fwsc 2>/dev/null || ls build
+        FELUCCA_SLICE=0 FELUCCA_JUNO=1 BOARD=smk37 sh ./build.sh --release 0.0
+        mv build/felucca-0.0.fwsc build/yei-smk37-pro-0.0-test.fwsc 2>/dev/null || ls build
+        ls -la build
+      packages: yei/build/*.fwsc
