@@ -5,7 +5,7 @@
 // phase: the harmonics each choice keeps), the TONE (switch and low-pass as a response, and where it is after the strike),
 // the STRIKE (the first milliseconds: snap and drive) and the BRIGHTNESS over time (how fast it fades, by how hard you
 // play, the damper, an ENV or LFO wah). The common ENV (the pluck's shape) and LFO (the wah's rate) stay.
-import { P, FS, clamp, frac, timeMs, lfoHz, lfoAt, cutoffHz, fmtHz, freqX, noise, noteHz, svf, FREQS, RESP_N, dbY, NOTE16_C4 } from "./gr-core.js?v=1aaf6fc9";
+import { P, FS, clamp, frac, timeMs, lfoHz, lfoAt, cutoffHz, fmtHz, freqX, noise, noteHz, svf, FREQS, RESP_N, dbY, NOTE16_C4 } from "./gr-core.js?v=a36dd112";
 
 const F0 = noteHz(NOTE16_C4), PER = FS / F0;                              // C4, the pictures' note: 168.6 samples
 const sc = (x) => Math.tanh(clamp(x, -2, 2));                              // dsp.c softclip

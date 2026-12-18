@@ -41,7 +41,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.31.0";
+export const EDITOR_VERSION = "0.31.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -244,6 +244,7 @@ async function read(force, keep = false) {
 }
 async function send() {
   if (!dev || busy) return;
+  if (sed) { sayK("sendSoundOpen", null, "warn"); return; }   // the unit reloads the song on Send: a sound open on a track would change under the edits
   undo = null;                                           // (RD-40) what was sent cannot be undone from here
   busy = true; header(); sayK("sending"); progress(0);
   try {
@@ -851,7 +852,7 @@ function setMpat5(s, n, on) {                                          // MODE P
     j = s.v5.arp.findIndex((a) => !a || !a[0]);
     if (j < 0) { sayK("v5NoArp", null, "warn"); return false; }
     const tpl = s.v5.arp.find((a) => a && a[0] && a[1] === 15);
-    s.v5.arp[j] = [n + 1, ...(tpl ? tpl.slice(1) : [15, 0, 0, 0, 0, 0, 0, 0])];
+    s.v5.arp[j] = [n + 1, ...(tpl ? tpl.slice(1) : [15, 2, 1, 64, 0, 127, 0, 0])];   // template: RATE 2, OCT 1, GATE 64, PROB 127 (a PROB 0 arp stays silent)
   }
   x.mpat = true; return true;
 }
@@ -1011,7 +1012,7 @@ function soundsCard5(s) {
       h("td", {}, num(() => x.level, 0, 127, (v) => { x.level = v; }, T("v5Own"))),
       h("td", {}, num(() => x.pan, -64, 63, (v) => { x.pan = v; }, T("v5Own"))),
       h("td", { class: "c" }, h("input", { type: "checkbox", "aria-label": T("v5Mute"), checked: x.mute, onchange: (e) => ch5(s, () => { x.mute = e.target.checked; }) })),
-      h("td", {}, sel([[0, "—"], ...Array.from({ length: 24 }, (_, j) => [j + 1, "P" + String(j + 1).padStart(2, "0")])], x.pat, (v) => { ch5(s, () => { x.pat = v; if (v && !x.mpat) setMpat5(s, n, true); }); render(); }, { "aria-label": T("v5Pat"), title: T("tipV5Pat") })),
+      h("td", {}, sel([[0, "—"], ...Array.from({ length: 24 }, (_, j) => [j + 1, "P" + String(j + 1).padStart(2, "0")])], x.pat, (v) => { ch5(s, () => { x.pat = v; if (v && !x.mpat) setMpat5(s, n, true); else if (!v && x.mpat) setMpat5(s, n, false); }); render(); }, { "aria-label": T("v5Pat"), title: T("tipV5Pat") })),
       h("td", {}, sel(layers, x.layer, (v) => { ch5(s, () => { setLayer5(s, n, v); }); render(); }, { "aria-label": T("v5Layer"), title: T("tipV5Layer") })),
       h("td", { class: "c" }, h("input", { type: "checkbox", "aria-label": T("v5ModePat"), title: T("tipV5ModePat"), checked: x.mpat, onchange: (e) => { if (setMpat5(s, n, e.target.checked)) { proj5(s); touched(); } render(); } })),
       h("td", { class: "r" },
@@ -1550,7 +1551,7 @@ function patEditor(s, k, d) {
         hp(h("button", { class: "small primary", onclick: () => { ch5(song, () => { setMpat5(song, n, true); }); render(); } }, T("patUse")), "sed.patUse"))];
     if (!patBankOk()) return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head5, h("p", { class: "note warn" }, T("patNoBank")));
     const bank = decodePats(st.pbank), slot = x.pat ? x.pat - 1 : -1;
-    const point = (v) => { ch5(song, () => { x.pat = v >= 0 ? v + 1 : 0; if (v >= 0) setMpat5(song, n, true); }); render(); };
+    const point = (v) => { ch5(song, () => { x.pat = v >= 0 ? v + 1 : 0; setMpat5(song, n, v >= 0); }); render(); };
     const pick = (v) => { if (v === -2) { const f = patFree5(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } point(f); } else point(v); };
     const msg = patSt.get("sndmsg"); patSt.delete("sndmsg");
     return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head5,
