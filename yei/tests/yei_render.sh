@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 OUT="${1:-build/yei}"
 mkdir -p build/gen build/host "$OUT"
 export FELUCCA_JUNO=1
-[ -f build/gen/ui_fonts.h ] && grep -q "AF_J" build/gen/ui_fonts.h || python3 tools/gen_aa_font.py build/gen/ui_fonts.h --preset inter-tight
+[ -f build/gen/ui_fonts.h ] && grep -q "AF_P" build/gen/ui_fonts.h || python3 tools/gen_aa_font.py build/gen/ui_fonts.h --preset inter-tight
 [ -f build/gen/ui_icons.h ] || python3 tools/gen_aa_icons.py build/gen/ui_icons.h
 [ -f build/gen/ui_keycaps.h ] || python3 tools/gen_aa_keycaps.py build/gen/ui_keycaps.h
 [ -f build/gen/ui_palettes.h ] || python3 tools/gen_ui_palettes.py build/gen/ui_palettes.h

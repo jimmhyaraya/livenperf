@@ -41,7 +41,7 @@ CODE = {0x2026: 0x85}                  # characters outside Latin-1 -> their one
 PHASES, PHASES_L = 4, 2                # horizontal phases per glyph (aa_raster.raster_font): S M, L
 # faces stored Huffman-coded (--huff): M and L. S, the most drawn and the least compressible (-15 %), stays
 # 2 px per byte, so the labels draw at full speed
-HUFF = [("M", "L", "J", "K")]   # (J, K: Jr-106 only, FELUCCA_JUNO=1: the patch name and the bank)
+HUFF = [("M", "L", "J", "K", "P")]   # (J, K, P: Jr-106 only, FELUCCA_JUNO=1: the patch name and the bank)
 # L draws only "FELUCCA", the UPDATE MODE countdown digit, the calibration's control names (panel.c
 # B_NAME / E_NAME) and MENU > LARGE's card values and page titles (ui_draw.c draw_column_tall, ui_graph.c
 # graph_title: # . / J W too; a value with another character is set in M): a sparse face of those glyphs, the
@@ -51,8 +51,9 @@ L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
 
 
 def jr106_faces(fallback):
-    """Jr-106 (FELUCCA_JUNO=1): J, the patch name (Rajdhani Bold, all of ASCII), and K, the bank (Rajdhani Bold,
-    digits and capitals). Rajdhani (SIL OFL 1.1) lives in assets/fonts/ (build-juno.sh fetches it); without it the
+    """Jr-106 (FELUCCA_JUNO=1): J, the patch name (Rajdhani Bold, all of ASCII), K, the bank (Rajdhani Bold,
+    digits and capitals), and P (Yei 0.1.1), the preset's name big on the synth screen (Rajdhani Bold 34, all of
+    ASCII; jr106.c jr_draw_name falls back to J when a name is wider than 224 px). Rajdhani (SIL OFL 1.1) lives in assets/fonts/ (build-juno.sh fetches it); without it the
     UI font stands in, so a build never fails for want of a font"""
     if os.environ.get("FELUCCA_JUNO") != "1":
         return []
@@ -61,7 +62,8 @@ def jr106_faces(fallback):
     if not r.exists():
         print("gen_aa_font: Rajdhani-Bold.ttf not in assets/fonts: the UI font stands in for J and K")
     return [("J", f, 24, (32, 126), [], 0.0, PHASES_L),
-            ("K", f, 32, (32, 32), [ord(c) for c in "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-"], 0.0, PHASES_L)]
+            ("K", f, 32, (32, 32), [ord(c) for c in "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-"], 0.0, PHASES_L),
+            ("P", f, 34, (32, 126), [], 0.0, PHASES_L)]
 
 
 def preset(name):
