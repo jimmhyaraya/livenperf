@@ -8,7 +8,8 @@
  *      BANK outlined at the ends
  *   5. no bulb's line: a tip goes in the footer (224), nothing between the drums and it; the drums' row: no square
  *      stopped, the green triangle while they play
- *   6. the presets' list (the wheel's second step): the marked row in the band 85..113, the knobs gone, back after 1 s
+ *   6. the presets' list (2.2, Jim: the wheel's fourth detent in a row; the first three keep the band): the marked row
+ *      in the band 85..113, the knobs gone, back after 1 s
  *   7. SHOW: the tempo white, 20 px, right of the bank; PCH DRP LAT as three boxes (lit filled, off outlined); the
  *      help HOME: BANK LIST alone at 229; a notice over the drums' row
  *   8. the banks' eight colours: 4.5:1 or more on black (the floor for the big name, rule 10); nothing cut
@@ -252,10 +253,14 @@ int main(int argc, char **argv)
     CHECK(ink(222, 186, 240, 206) == 0u, "5. stopped again: nothing");
     /* 6. the presets' list */
     stage();
-    ENC_ADD(EN_SELECT, 1), frames(1), ENC_ADD(EN_SELECT, 1), frames(3);
+    for (i = 0; i < 3u; i++) {                           /* (2.2, Jim: three detents in a row, each a preset, big) */
+        ENC_ADD(EN_SELECT, 1), frames(3);
+        CHECK(!lnp_snd_listing() && count(0, 54, 240, 102, C_AMB) > 6000u, "6. detent %u in a row: the band still", i + 1u);
+    }
+    ENC_ADD(EN_SELECT, 1), frames(3);
     if (shots)
         ppm(shots, "stage-list");
-    CHECK(lnp_snd_listing(), "6. two detents: the list");
+    CHECK(lnp_snd_listing(), "6. the fourth detent: the list");
     CHECK(count(0, 85, 240, 114, C_AMB) > 3000u && count(0, 54, 240, 85, C_AMB) == 0u && px_is(236, 100, C_AMB),
           "6. the marked row: the band 85..113 (%u)", count(0, 85, 240, 114, C_AMB));
     CHECK(count(0, 120, 240, 150, TE_COL[0]) == 0u && count(0, 150, 240, 152, C_BLACK) == 480u, "6. the knobs gone under "

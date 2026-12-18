@@ -472,7 +472,7 @@ int main(int argc, char **argv)
     FORK(stage(); lnp_tips = 1; lnp_set.rsv[2] |= LNP_R2_ALLS; frames(3);   /* (2.2, UX 11: one help line, the tip in */
          CHECK(hint_is(BOARD_SMK37 ? "PARA: ALL PRESETS" : "SAVE: ALL PRESETS", 4),   /* it: SAVE: ALL PRESETS, a unit */
                "STAGE: the unit as new, the footer SAVE: ALL PRESETS");   /* as new; the wheels with the list) */
-         knob_now(EN_SELECT, 2); frames(2);
+         knob_now(EN_SELECT, 4); frames(2);   /* (2.2, Jim: the list from the fourth detent in a row) */
          CHECK(lnp_snd_listing() && hint_is(BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK", 4),
                "STAGE: the presets' list, the footer names the wheels"));
 
