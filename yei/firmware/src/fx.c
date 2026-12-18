@@ -1194,8 +1194,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
     mod_begin(t);                                       /* the matrix's per-block values into t->p (mod.c) */
     T_SPREAD(t) = t->p[P_SPRD] > 0 && (trk_vmode(t) == V_POLY || trk_vmode(t) == V_UNISON);   /* (SPREAD, mix_spread) */
 #if FELUCCA_JUNO
-    if (t->engine == ENGI_JUNO && juno_cho_mode(t->p[P_CHOR]))
-        T_SPREAD(t) = 0;                                /* Jr-106: the chorus is the stereo already */
+    if (t->engine == ENGI_JUNO && (juno_cho_mode(t->p[P_CHOR]) | jch[(uint32_t)(t - trk) % NTRK].pm))
+        T_SPREAD(t) = 0;                                /* Jr-106: the chorus is the stereo already (and its fade out) */
 #endif
 #if FELUCCA_CPU2
     nr = track_render(t, b, n);
@@ -1215,6 +1215,10 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         tr_on[(uint32_t)(t - trk) % NTRK] = 0;          /* silent: the next note at the knobs' gains (tr_begin) */
         return;
     }
+#if FELUCCA_JUNO
+    if (t->engine == ENGI_JUNO && !(juno_cho_mode(t->p[P_CHOR]) | jch[(uint32_t)(t - trk) % NTRK].pm))
+        jch_feed(&jch[(uint32_t)(t - trk) % NTRK], b, n);   /* chorus OFF: its line still written (Yei 0.2) */
+#endif
     if (T_SPREAD(t))
         mix_spread(t, b, n SM_ARG(sm));
     else {
@@ -1226,7 +1230,9 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
             perf_mute((uint32_t)(t - trk), b, n);       /* perform.c: a black key in the FX layer */
     }
 #if FELUCCA_JUNO
-    if (!T_SPREAD(t) && t->engine == ENGI_JUNO && juno_cho_mode(t->p[P_CHOR])) {   /* Jr-106: the 106's chorus, stereo */
+    if (!T_SPREAD(t) && t->engine == ENGI_JUNO &&
+        (juno_cho_mode(t->p[P_CHOR]) | jch[(uint32_t)(t - trk) % NTRK].pm)) {   /* Jr-106: the 106's chorus, stereo (and
+                                                                                    * the block it fades out: Yei 0.2) */
         juno_chorus_t *js = &jch[(uint32_t)(t - trk) % NTRK];
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN];
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);

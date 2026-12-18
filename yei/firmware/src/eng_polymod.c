@@ -24,10 +24,11 @@ enum { PMR_EA, PMR_BA, PMR_EPW, PMR_BPW, PMR_BFL, PMR_ALL };
 
 static void polymod_note_on(track_t *t, voice_t *v)
 {
-    (void)t;
-    if (!v->env && !v->env_out)
+    if (!v->env && !v->env_out) {                     /* (Yei 0.2: the ladder's states too, as eng_ladder.c) */
         v->ph[0] = v->ph[1] = 0;
-    v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+        v->s[5] = t->p[P_E6] << 8;                    /* (eng_ladder.c yei_cut_glide: from the knob) */
+    }
 }
 
 static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -37,7 +38,7 @@ static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t sync = wa >= 2u, pls = wa & 1u, low = wb == 3u, ia = m->inc, ib, pa = v->ph[0], pb = v->ph[1];
     uint32_t pw = 0x80000000u + (uint32_t)((ladder_shape(t, m) - (64 << 8)) << 15);   /* (Yei: + PW) */
     int32_t mixb = low ? 0 : p[P_E3] * 258, amt = p[P_E4] * 258, k = p[P_E7] * 15600 / 127, st[5], gk;
-    int32_t env = mulq15(m->envq15, amt), cut = (p[P_E6] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
+    int32_t env = mulq15(m->envq15, amt), cut = yei_cut_glide(&v->s[5], p[P_E6]) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
     int sa = rt == PMR_EA || rt == PMR_ALL, sb = rt == PMR_BA || rt == PMR_ALL;   /* A's pitch from the env / B */
     int wpe = rt == PMR_EPW, wpb = rt == PMR_BPW, fb = rt == PMR_BFL || rt == PMR_ALL;
     for (i = 0; i < 5u; i++)

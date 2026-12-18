@@ -19,6 +19,9 @@
 # YEI RAMP (tests/yei_ramp_test.c, 0.2): a part's LEVEL, PAN, sends and MASTER ramped per sample (fx.c tr_begin,
 #                   master_ramp): a knob jumping between blocks, the output's largest sample-to-sample jump ramped vs
 #                   stepped (as before), plain / SPREAD / Jr-106's chorus, every gain exactly at its target after.
+# YEI CLICK (tests/yei_click_test.c, 0.2): the five synths holding a note, a change between two blocks (CUT, RES, the
+#                   oscillator mixes, J-106's chorus OFF / I / II, a MONO retrigger, a voice stolen, a preset load):
+#                   the output's largest jump against the sound's own steepest step.
 # FELUCCA-ENGINES (engines/tests, MIT): ANALOG LOFI TRIO WHEEL NOISE on their own host against their golden renders,
 #                   once with their own tables and once with build/gen's (the two generators agree).
 # ENGINE MEMORY (tests/union_test.c, 1.5): engine switches on a part (every pair and A -> B -> A of the engines that
@@ -449,6 +452,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
         -o "$OUT/yei_ramp_san" tests/yei_ramp_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_ramp_san"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_click_test" tests/yei_click_test.c -lm
+    run "Yei Edition 0.2: no implementation clicks on the five synths (CUT / RES / mixes by CC, chorus switch, MONO retrigger, steal, preset load while a note sounds)" "$OUT/yei_click_test"
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
+        -o "$OUT/yei_click_san" tests/yei_click_test.c -lm
+    run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_click_san"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_panels_test" tests/yei_panels_test.c -lm
     run "Yei Edition: the J-MINI / J-PRO / J-FISA / J-C80 panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm

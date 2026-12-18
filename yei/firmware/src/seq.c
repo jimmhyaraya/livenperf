@@ -1507,6 +1507,8 @@ static void events_block(uint32_t n)
     }
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
+        if ((pr | lr) >> i & 1u)
+            trk_fade_out(t);                          /* Yei 0.2: the old sound's voices fade (voice.c), not cut */
         if ((pr >> i) & 1u) {
             midi_forget_track(i);
             trk_all_off(t);

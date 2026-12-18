@@ -28,14 +28,30 @@ static const char *const N_LADDER_WAV2[] = {"SAW", "TRI", "SQR", "PLS", "SAW+7",
                                             "SAW+19", "TRI+19", "SQR+19", "PLS+19", "SAW+24", "TRI+24", "SQR+24", "PLS+24"};
 static const int8_t LADDER_IV[6] = {0, 7, 12, -12, 19, 24};   /* oscillator 2's interval, semitones (WAV2 >> 2) */
 
+/* Yei 0.2: the CUT knob glides, per voice (q8 in an engine state slot, YEI_CGL a block: a CC jumping the whole range
+ * takes ~90 ms). Stepped, a CC's jump of the cutoff at a high resonance rang the filter, a click (J-C80 BRI 20 -> 110
+ * at RES 120: 3.4x the sound's own steepest step; tests/yei_click_test.c); a knob (jr106.c jr_glide: 0.22 step a block)
+ * never reaches the limit. A fresh note starts at the knob. J-106 has its own (eng_juno.c JUNO_CGL, the 106's) */
+#define YEI_CGL 256
+static inline int32_t yei_cut_glide(int32_t *st, int32_t knob)
+{
+    int32_t c = *st + clamp((knob << 8) - *st, -YEI_CGL, YEI_CGL);
+    *st = c;
+    return c;
+}
+
 static void ladder_note_on(track_t *t, voice_t *v)
 {
-    (void)t;
     if (!v->env && !v->env_out)
         v->ph[0] = 0;                                 /* a fresh note: from phase 0 */
     v->ph[1] = v->ph[0] + 0x15555555u;
     v->ph[2] = v->ph[0] + 0x2AAAAAAAu;
-    v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;   /* the four stages, the fed back output */
+    /* the four stages, the fed back output: from 0 on a fresh note only (Yei 0.2: zeroed under a sounding voice, a
+     * MONO retrigger or a steal in place, they clicked, tests/yei_click_test.c; voice.c keeps the phases there) */
+    if (!v->env && !v->env_out) {
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+        v->s[5] = t->p[P_E5] << 8;                    /* (yei_cut_glide: from the knob) */
+    }
 }
 
 /* (Yei Edition) the pulse's shape: the track's SHP, moved by PW (P_ED_FX) when it is set (then kept inside the range) */
@@ -63,7 +79,7 @@ static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     const int16_t *p = t->p;
     uint32_t w1 = (uint32_t)p[P_E0] & 3u, w2 = (uint32_t)p[P_E1] & 3u, i;
     int32_t det = p[P_E2], l2 = p[P_E3] * 258, l3 = p[P_E4] * 258;            /* levels Q15 */
-    int32_t cut = (p[P_E5] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
+    int32_t cut = yei_cut_glide(&v->s[5], p[P_E5]) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
     int32_t k = p[P_E6] * 15900 / 127;                                        /* EMPH: 0 .. 3.88, Q12 */
     int32_t drv = 4096 + p[P_E7] * 160;                                       /* DRV: 1x .. ~6x, Q12 */
     int32_t comp = 4096 + (k >> 2);                                           /* a quarter of the low end back */
@@ -207,7 +223,7 @@ static const engine_t ENG_LADDER = {
     .npresets = NELEM(LADDER_PRESETS),
     .knob = {P_E5, P_E6, P_ATK, P_REL},
     .note_on = ladder_note_on,
-    .render = ladder_render,       /* (keep 0: LIVEnPERF's retrigger kept no filter state of LADDER's either) */
+    .render = ladder_render,       /* (keep 0: ladder_note_on keeps the states of a sounding voice itself) */
 };
 
 /* (1.1) the ladder for the other classic engines (POLYMOD, DCO, ACID): a stage's coefficient for a cutoff

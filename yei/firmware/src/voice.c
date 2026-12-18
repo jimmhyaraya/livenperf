@@ -494,6 +494,18 @@ static void trk_all_off(track_t *t)
  * then the engine switches and the notes that came during the fade start on it. A part with nothing
  * sounding switches at once. */
 #define XF_BLOCKS 4u                                    /* 4 x 32 samples: 2.9 ms */
+/* Yei 0.2: a preset load on the same engine (seq.c: panic_req / load_req) fades the voices the same way, on the old
+ * values (pe_old): they went on in their release with the new sound's values at once, a click (a step of the waveform,
+ * the filter, a DC; tests/yei_click_test.c). The keys and the ARP's step that come meanwhile sound after it, as above */
+static void trk_fade_out(track_t *t)
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE && !t->xf_on; i++)
+        if (t->v[i].active) {
+            t->xf_on = 1;
+            t->xf = XF_BLOCKS;
+        }
+}
 static void engine_block(track_t *t)
 {
     uint32_t i, any = 0;

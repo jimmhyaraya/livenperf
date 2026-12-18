@@ -30,10 +30,10 @@ static const char *const N_DUAL_W[] = {"SAW", "PLS", "S+P", "SIN", "S+SI", "P+SI
 
 static void dual_note_on(track_t *t, voice_t *v)
 {
-    (void)t;
     if (!v->env && !v->env_out) {
         v->ph[0] = 0;
         v->ph[1] = 0x40000000u;                        /* (a quarter turn apart: no cancelling at DET 0) */
+        v->s[7] = t->p[P_E4] << 8;                     /* (Yei 0.2: BRI glides, eng_ladder.c yei_cut_glide) */
     }
     v->s[0] = v->s[1] = v->s[4] = v->s[5] = 0;
     v->s[6] = 1 << 24;                                 /* the INITIAL LEVEL, from full (Q24) */
@@ -70,7 +70,7 @@ static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         inc1 += (uint32_t)((int32_t)(inc1 >> 15) * d);
         inc2 += (uint32_t)((int32_t)(inc2 >> 15) * d);
     }
-    cut = (p[P_E4] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4) + (((il >> 9) * p[P_E7]) >> 7) + at * 40;
+    cut = yei_cut_glide(&v->s[7], p[P_E4]) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4) + (((il >> 9) * p[P_E7]) >> 7) + at * 40;
     tsvf_coef(&lp, cut, p[P_E5]);
     if (hpc) {
         hpc += (32 * (v->pitch16 - 60 * 16)) >> 4;      /* (half the key tracking of the low-pass) */
