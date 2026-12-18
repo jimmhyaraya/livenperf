@@ -9,9 +9,9 @@
 <rect x="358" y="10" width="52" height="52" rx="7" fill="#6FC2C9"/>
 <rect x="416" y="10" width="52" height="52" rx="7" fill="#D8D0C4"/>
 <rect x="10" y="68" width="52" height="52" rx="7" fill="#2f5a3e"/>
-<text x="36" y="99" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="700" fill="#f2e6d0">SND−</text>
+<text x="36" y="99" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="700" fill="#f2e6d0">PRE−</text>
 <rect x="68" y="68" width="52" height="52" rx="7" fill="#2f5a3e"/>
-<text x="94" y="99" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="700" fill="#f2e6d0">SND+</text>
+<text x="94" y="99" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="700" fill="#f2e6d0">PRE+</text>
 <rect x="126" y="68" width="52" height="52" rx="7" fill="#4e4e4e"/>
 <text x="152" y="99" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="12" font-weight="700" fill="#f2e6d0">STOP▶</text>
 <rect x="184" y="68" width="52" height="52" rx="7" fill="#6b290a"/>
