@@ -1144,6 +1144,11 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_name(k, nm);
     ui_say("BANK ", nm);
 }
+static int lnp_nsv_lost(void);
+/* (2.1, QA fuzz, the coordinator) the bank waiting was asked for in rehearsal with something not saved already (NOT
+ * SAVED answered, or a way that does not ask): it goes at its STOP / bar as before. Cued with nothing to lose (or in
+ * Show), what is edited after it asks when it would load (lnp_cue_held) and before another is cued (lnp_nsv_hold) */
+static uint8_t lnp_cue_ok;
 /* a song asked for: at once when stopped, else at the next STOP (CUE) */
 UI_SMALL static void lnp_go(uint32_t k)
 {
@@ -1157,6 +1162,7 @@ UI_SMALL static void lnp_go(uint32_t k)
         return;
     }
     lnp_cue = (uint8_t)k;
+    lnp_cue_ok = (uint8_t)(!lnp_show && lnp_nsv_lost());
     lnp_qpos = lnp_want, lnp_want = LNP_NONE;
     lnp_gen++;
     lnp_name(k, nm);
@@ -1370,9 +1376,15 @@ UI_SMALL static void lnp_scene_now(uint32_t n)           /* (v0.3) the part that
     lnp_quant &= 3u;
 }
 static uint32_t lnp_nsv;                                 /* the scene change held back (NOT SAVED), since */
+/* (2.1, QA S21-10 / S21-11, the coordinator) "NOT SAVED: AGAIN TO GO" is answered only by the same control asking
+ * for the same bank (lnp_nsv_key: who << 16 | where); any other control is a no (lnp_nsv_touch: a button, a key, a
+ * pad, a fader, a knob, a pedal, a PC), the next bank change asks again. Who: lnp_nsv_src, set by each control just
+ * before it asks for a bank (0: not said; LNP_NS_*, lnp_seq.h). Where: the set's place, or 0x8000 | the bank (BANKS) */
+static uint32_t lnp_nsv_key, lnp_nsv_src;
 /* (1.4.4, QA QF-04, the coordinator) a song picked without a question (the pedal's SONG- / SONG+ and PART#, a Program
  * Change, the SMK-37's < > and pads), in rehearsal with edits not saved: the first asks, as a part does; the same
- * again within 2 s goes. Show never asks (nothing there is kept); a song already waiting was asked for */
+ * again within 2 s goes. Show never asks (nothing there is kept). (2.1, QA fuzz) A bank waiting asked for over what was
+ * not saved (lnp_cue_ok): another goes too; one cued with nothing to lose: another asks if something would be lost now */
 static uint8_t lnp_cap_nobpm;                            /* (1.4.4) lnp_cap_crc: the tempo as saved (lnp_stage.c) */
 /* (2.1, the coordinator on V21-04, found by Port on the VIBE) a preset edited and not STOREd is lost with the bank too
  * (a bank keeps its presets as stored, lnp_snd_edited), the bank itself saved or not: every bank change of rehearsal
@@ -1386,22 +1398,71 @@ UI_SMALL static int lnp_any_snd_edited(void)
             return 1;
     return 0;
 }
-UI_SMALL static int lnp_nsv_hold(void)
+UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of rehearsal would lose */
 {
     int u;
-    if (lnp_show || lnp_cue != LNP_NONE)
-        return 0;
     lnp_cap_nobpm = 1;                                   /* (the coordinator: a tempo tapped, the usual in rehearsal, */
     u = lnp_unsaved() || lnp_any_snd_edited();           /* does not ask; it goes as any change does; 2.1: a preset */
     lnp_cap_nobpm = 0;                                   /* edited not stored asks, V21-04) */
-    if (!u)
+    return u;
+}
+UI_SMALL static void lnp_nsv_ask(uint32_t key)          /* the question, asked by key */
+{
+    lnp_nsv = fm1_ms | 1u, lnp_nsv_key = key;
+    ui_message("NOT SAVED: AGAIN TO GO");
+}
+UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can ask for a bank (the cue held's answer) */
+{
+    uint32_t k = id >> 8;
+#if BOARD_SMK37
+    if (id == LNP_NS_BTN(SMK_BTN_LEFT) || id == LNP_NS_BTN(SMK_BTN_RIGHT))
+        return 1;
+#endif
+    return id == LNP_NS_KNOB(EN_PRESET) || id == LNP_NS_PC || k == 3u || k == 5u || k == 6u;   /* (a pedal, a pad) */
+}
+/* a control touched (lnp_on_touch, lnp_bw_poll, the pedals' and a PC's): not the one that asked: no, the question
+ * gone, its text with it. The cue held's question: any control that asks for a bank may answer it, for its bank */
+UI_SMALL static void lnp_nsv_touch(uint32_t id)
+{
+    uint32_t w = lnp_nsv_key >> 16;
+    if (!lnp_nsv || w == id || (w == LNP_NS_CUE && lnp_ns_bank(id)))
+        return;
+    lnp_nsv = 0, lnp_nsv_key = 0;
+    if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+        ui.msg_t = 0, ui.force = 1;
+}
+static void lnp_bun_brw_back(void);
+UI_SMALL static int lnp_nsv_hold(uint32_t to)            /* to: where (the set's place, 0x8000 | a bank) */
+{
+    uint32_t key = lnp_nsv_src << 16 | (to & 0xFFFFu);
+    lnp_nsv_src = 0;
+    if (lnp_show)
         return 0;
-    if (lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000) {
-        lnp_nsv = 0;
+    lnp_bun_brw_back();                                  /* (2.1, QA fuzz: a row only tried on PRESETS: given back
+                                                         * first, lost by no bank change) */
+    if ((lnp_cue != LNP_NONE && lnp_cue_ok) || !lnp_nsv_lost())
+        return 0;
+    if (lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000 &&
+        (lnp_nsv_key == key || (lnp_nsv_key >> 16 == LNP_NS_CUE && (lnp_nsv_key & 0xFFFFu) == (key & 0xFFFFu)))) {
+        lnp_nsv = 0, lnp_nsv_key = 0;                    /* (the same control, the same bank: the answer) */
         return 0;
     }
-    lnp_nsv = fm1_ms | 1u;
-    ui_message("NOT SAVED: AGAIN TO GO");
+    lnp_nsv_ask(key);                                    /* (another control or bank: its own question) */
+    return 1;
+}
+/* (2.1, QA fuzz, the coordinator) the bank waiting, at the moment it would load (its STOP, its bar, the same side
+ * again: lnp_song_dir), in rehearsal, cued with nothing to lose and something edited since: not loaded. The cue gone,
+ * "NOT SAVED: AGAIN TO GO" with lnp_nsv_hold's 2 s: the wheel, a pedal, < > again within them cue it again and it goes
+ * (lnp_cue_ok, no second question). 1: held. Show: it goes, as always */
+UI_SMALL static int lnp_cue_held(void)
+{
+    int32_t at;
+    if (lnp_show || lnp_cue == LNP_NONE || lnp_cue_ok || !lnp_nsv_lost())
+        return 0;
+    at = lnp_at(lnp_cue, lnp_qpos);
+    lnp_nsv_ask(LNP_NS_CUE << 16 | (at >= 0 ? (uint32_t)at : 0x8000u | lnp_cue));
+    lnp_cue = LNP_NONE, lnp_qsong = 0, lnp_qpos = LNP_NONE;
+    lnp_gen++;
     return 1;
 }
 static void lnp_step(int32_t d);
@@ -1420,7 +1481,7 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
         return;
     }
     if (!lnp_show && n != (int32_t)lnp_scene && (!lnp_nsv || (int32_t)(fm1_ms - lnp_nsv) > 2000) && lnp_unsaved()) {   /* rehearsal, edits not saved: */
-        lnp_nsv = fm1_ms | 1u;                           /* a new scene may load over them, so a second press goes */
+        lnp_nsv = fm1_ms | 1u, lnp_nsv_key = 0;          /* a new scene may load over them, so a second press goes */
         ui_message("NOT SAVED: AGAIN TO GO");
         return;
     }

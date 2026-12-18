@@ -839,16 +839,21 @@ UI_SMALL static void lnp_on_drum_open(void)        /* EDIT on the drums: their K
 /* (ui_input) a button or a key pressed (2.0, QA NV-09, the manual: "anything else cancels it"): a question armed is
  * not asked any more (lnp_arm_poll), as a knob turned (panel_enc); SAVE, its answer, not. LIBRARY's (SEND TO's)
  * question too */
-static void lnp_ls_no(void);                             /* (2.1, QA N21-10: the lists' NOT SAVED, lnp_stage.c) */
-static int lnp_ls_hold(uint32_t g, uint32_t row);
 UI_SMALL static void lnp_on_touch(uint32_t pressed, uint32_t notes)
 {
+    uint32_t b;
     lnp_touched |= 0x80u;                                /* (2.1, QA N21-01: SAVE too, lnp_bw_poll) */
+    for (b = 0; pressed >> b; b++)                       /* (2.1, QA S21-10: NOT SAVED's question, any control but the */
+        if ((pressed >> b) & 1u)                         /* one that asked is a no; SAVE too) */
+            lnp_nsv_touch(LNP_NS_BTN(b));
+    for (b = 0; lnp_tch_pad && notes >> b; b++)
+        if ((notes >> b) & 1u)
+            lnp_nsv_touch(LNP_NS_PAD(b));
+    if (notes && !lnp_tch_pad)
+        lnp_nsv_touch(LNP_NS_KEYS);
     if (!(pressed & ~(1u << panel.btn[B_SAVE])) && !notes)
         return;
     lnp_turned = 1;
-    lnp_ls_no();                                         /* (2.1, QA N21-10: a button but SAVE, a key: the lists' NOT
-                                                          * SAVED is a no, before SAVE in this same pass is read) */
     if (lnp_lconf)
         lnp_lconf = 0, ui.force = 1;
 }

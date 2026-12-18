@@ -94,8 +94,10 @@ UI_SMALL static void lnp_midi_poll(void)
         if (burst && v && !(e & 0x8000u))
             continue;
         if (e & 0x8000u) {                               /* PC n: the set's song n + 1 (playing: CUE) */
+            lnp_nsv_touch(LNP_NS_PC);                   /* (2.1, S21-10: a PC is a no to another's question; */
             if (v < lnp_set.n) {
-                if (!lnp_nsv_hold())                     /* (1.4.4, QF-04: rehearsal, NOT SAVED: a second PC goes) */
+                lnp_nsv_src = LNP_NS_PC;                 /* a PC to the same place answers its own) */
+                if (!lnp_nsv_hold(v))                    /* (1.4.4, QF-04: rehearsal, NOT SAVED: a second PC goes) */
                     lnp_want = (uint8_t)v, lnp_go(lnp_set.slot[v]);   /* (that place: a song can be there twice) */
             } else
                 ui_message("NO SUCH BANK");
@@ -154,7 +156,8 @@ UI_SMALL static void lnp_midi_poll(void)
             if (v && fm1_ms - lnp_ped_t[a] < LNP_PED_DEB)
                 continue;
             if (v)
-                lnp_ped_t[a] = fm1_ms;
+                lnp_ped_t[a] = fm1_ms, lnp_nsv_touch(LNP_NS_PED(c));   /* (2.1, S21-10: another pedal, a no) */
+            lnp_nsv_src = LNP_NS_PED(c);                 /* (S21-11: the same pedal answers its question) */
             LNP_T_MARK(2u, a);
             if (a == LNP_PA_DROP || a == LNP_PA_PUNCH) {
                 uint32_t on = v && !((lnp_ped_hi >> a) & 1u);
@@ -227,7 +230,8 @@ UI_SMALL static void lnp_qpoll(void)
     if (!lnp_q_due(lnp_qat))
         return;
     if (lnp_qsong) {
-        lnp_load_now(lnp_cue);
+        if (!lnp_cue_held())                             /* (2.1, QA fuzz: edited since it was cued: NOT SAVED) */
+            lnp_load_now(lnp_cue);
     } else {
         uint32_t n = lnp_qscn;
         lnp_qscn = LNP_NONE;
@@ -397,8 +401,8 @@ UI_SMALL static void lnp_poll(void)
                                                           * not "ADD TO LIST" on their pages, HOME from them as theirs) */
     if (arp_prec && (cur_page()->graph != GR_LPAT || arp_prec != song.sel + 1u || ui.home))
         arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
-    if (lnp_cue != LNP_NONE && !song.playing)
-        lnp_load_now(lnp_cue);
+    if (lnp_cue != LNP_NONE && !song.playing && !lnp_cue_held())   /* (2.1, QA fuzz: edited since it was cued: */
+        lnp_load_now(lnp_cue);                           /* NOT SAVED, not loaded) */
     if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.4.2: silent, no click) */
         lnp_set_save();
     if (lnp_grid_sel && (lnp_stage || ui.home || ui.menu || !on_drum_page())) {   /* the GRID left (not for KIT): */

@@ -561,6 +561,10 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   draw_foot: SETLIST's picker titled ADD TO LIST (was ADD TO SET, 1.2.1 above).
 - (2.1, QA SMK: TAP on a pad) hal/smk_input.h (marked): smk_pick_ms, the ms of the last hit of a "pick" pad, written
   in smk__padq with smk_pick_hits; lnp_pads.c lnp_pad_ms reads it for the TAP pad (the hit's time, not the frame's).
+- (2.1, QA fuzz: UBSan, an array read at -1) eng_lofi.c lofi_render: the arp step's index ((s[5] / 28) % 3 + 3) % 3,
+  never negative. CHIP (eng_chip.c) picks LOFI or TRIO by its sid every block, so a voice started by trio_note_on
+  (its s[5] the cutoff drift, < 0 possible) can be rendered by lofi_render; a positive counter as before.
+  tests/lnp_nav21_test.c (the LOFI section).
 
 5. WHERE EACH INHERITED FILE COMES FROM
 --------------------------------------

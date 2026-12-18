@@ -223,6 +223,17 @@ static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
 static int32_t lnp_on_enc(uint32_t role);
 static uint8_t lnp_touched;                                     /* (2.1, QA N21-01) the knobs turned since lnp_poll (a bit per
                                                                  * EN_* role), bit 7 a button or key (lnp_stage.c lnp_bw_poll) */
+/* (2.1, QA S21-10 / S21-11) the controls, as NOT SAVED's question knows them (lnp_parts.c lnp_nsv_touch, lnp_nsv_hold) */
+#define LNP_NS_KNOB(r) (0x100u | (r))                    /* a knob's role (EN_PRESET: the levels' wheel) */
+#define LNP_NS_BTN(b) (0x200u | (b))                     /* a button, its bit in fm1_in.buttons */
+#define LNP_NS_PED(c) (0x300u | (c))                     /* a pedal: its CC / NOTE (MIDI, the remote) */
+#define LNP_NS_PC 0x400u
+#define LNP_NS_PAD(p) (0x500u | (p))                     /* a stage pad (lnp_pads.c: STAGE, BANKS) */
+#define LNP_NS_CTLH(i) (0x600u | (i))                    /* an SMK-37 controller heard: < >, its pedal */
+#define LNP_NS_KEYS 0x700u                               /* the keys, a fader, a pad of another mode */
+#define LNP_NS_CUE 0x800u                                /* the bank waiting, held at its load (lnp_cue_held) */
+static void lnp_nsv_touch(uint32_t id);
+static uint8_t lnp_tch_pad;                                     /* (2.1, S21-10) lnp_on_touch's notes are the stage pads' hits */
 static uint8_t lnp_turned;                                      /* (1.4.3) a knob turned (panel.c panel_enc), lnp_arm_poll;
                                                                  * (2.0, QA NV-09) a button but SAVE, a key (lnp_on_touch) */
 #define LNP_RMT_ON() (lnp_ron != 0u || lnp_ctlh_on)     /* (ui_input.c remote_poll: the buttons kept; 2.0 an SMK-37

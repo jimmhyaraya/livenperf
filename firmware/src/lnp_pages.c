@@ -2024,6 +2024,7 @@ UI_SMALL static void lnp_bfix(int first)                 /* the row selected no 
  * (PUT ON, SEND TO, a SAVE into USER) keep the one tried: what is kept then is the one HOME goes back to */
 static struct {
     uint8_t on, t, eng, preset;
+    uint8_t cur;                                         /* (2.1, QA fuzz) the bank it was taken in */
     uint16_t user;
     int8_t fav;
     int16_t p[P_COUNT];
@@ -2034,6 +2035,7 @@ UI_SMALL static void lnp_bun_take(void)
     lnp_bun.on = (uint8_t)!is_drum(t);
     lnp_bun.t = (uint8_t)song.sel, lnp_bun.eng = t->eng_req, lnp_bun.preset = t->preset, lnp_bun.user = t->user;
     lnp_bun.fav = fav_at;
+    lnp_bun.cur = lnp_cur;
     memcpy(lnp_bun.p, t->p, sizeof lnp_bun.p);
 }
 UI_SMALL static void lnp_bun_back(void)
@@ -2043,6 +2045,9 @@ UI_SMALL static void lnp_bun_back(void)
     if (!lnp_bun.on || is_drum(t))
         return;
     lnp_bun.on = 0;
+    if (lnp_bun.cur != lnp_cur)                          /* (2.1, QA fuzz: taken in the bank before, an edit too: gone
+                                                         * with it, not given to this one's players) */
+        return;
     if (t->eng_req != lnp_bun.eng || t->preset != lnp_bun.preset || t->user != u) {
         if (!u || up_load_to(t, u - 1u)) {               /* (its USER sound erased since: the engine's preset) */
             if (t->eng_req != lnp_bun.eng)
@@ -2059,6 +2064,16 @@ UI_SMALL static void lnp_bun_back(void)
     if (lnp_bun.t == song.sel)
         fav_at = lnp_bun.fav, sync_reload = 1;
     ui.force = 1;
+}
+/* (2.1, QA fuzz, the coordinator) a bank asked for while PRESETS only tries a row (the pedal's BANK- / BANK+ and
+ * PART#, a PC, the remote's BANK- / BANK+: lnp_nsv_hold): the preset tried given back first, as HOME and HOME held do,
+ * so it is not "NOT SAVED"; PRESETS goes on trying from the sound given back (what HOME gives back) */
+UI_SMALL static void lnp_bun_brw_back(void)
+{
+    if (!lnp_bun.on || lnp_show || lnp_stage || ui.home || ui.menu || cur_page()->graph != GR_BROWSE)
+        return;
+    lnp_bun_back();
+    lnp_bun_take();
 }
 static uint32_t lnp_arm_where(void)                      /* the page, the mode: STAGE, Show, HOME, the menu */
 {
@@ -2741,8 +2756,9 @@ UI_SMALL static void lnp_knob_set(uint32_t slot, int32_t steps)
         lnp_pos = (uint8_t)to;
         lnp_set_touch();
     } else if (slot == 3u && steps > 0 && lnp_pos < lnp_set.n) {
-        if (!lnp_ls_hold(GR_LSET, lnp_pos))              /* (1.4.4, QF-04: rehearsal, NOT SAVED: again goes; 2.1, */
-            lnp_go(lnp_set.slot[lnp_pos]);               /* N21-10: on the same row, lnp_stage.c) */
+        lnp_nsv_src = LNP_NS_KNOB(EN_K1 + 3u);          /* (2.1, S21-10: KNOB 4 again, on the same row) */
+        if (!lnp_nsv_hold(lnp_pos))                      /* (1.4.4, QF-04: rehearsal, NOT SAVED: again goes) */
+            lnp_go(lnp_set.slot[lnp_pos]);
     } else if (slot == 4u && lnp_pos < lnp_set.n && lnp_armed(0xDCu, "REMOVE")) {   /* (the song stays in SONGS) */
         uint32_t i;
         for (i = lnp_pos; i + 1u < lnp_set.n; i++)

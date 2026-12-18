@@ -62,7 +62,7 @@ UI_SMALL static void lnp_step(int32_t d)
         }
         return;
     }
-    if (lnp_nsv_hold())
+    if (lnp_nsv_hold((uint32_t)i))
         return;
     lnp_want = (uint8_t)i;
     lnp_go(lnp_set.slot[i]);                             /* (the same song at another place: loaded again, from its start) */
@@ -79,7 +79,7 @@ UI_SMALL static void lnp_set_go(uint32_t n)
             lnp_cue = LNP_NONE, lnp_qsong = 0, lnp_gen++;
         return;
     }
-    if (lnp_nsv_hold())
+    if (lnp_nsv_hold(n))
         return;
     lnp_want = (uint8_t)n;
     lnp_go(lnp_set.slot[n]);
@@ -734,9 +734,10 @@ static uint8_t lnp_home_fired, lnp_last_dir, lnp_home_hint;   /* hint: "LET GO" 
 UI_SMALL static void lnp_song_dir(int32_t d)
 {
     uint8_t dir = d > 0 ? 2u : 1u;
-    if (lnp_cue != LNP_NONE && lnp_last_dir == dir)
-        lnp_load_now(lnp_cue);
-    else
+    if (lnp_cue != LNP_NONE && lnp_last_dir == dir) {
+        if (!lnp_cue_held())                             /* (2.1, QA fuzz: rehearsal, edited since it was cued) */
+            lnp_load_now(lnp_cue);
+    } else
         lnp_step(d);
     lnp_last_dir = dir;
 }
@@ -1205,37 +1206,6 @@ UI_SMALL static void lnp_open_lists(void)
     }
     lnp_open_graph(g);
 }
-/* (2.1, QA N21-10, the rule of N21-01 on the lists) BANKS' and BANK LIST's SAVE (LOAD) on another bank, edits not saved:
- * "NOT SAVED: AGAIN TO GO" is asked for that row. Its answer is SAVE again on the same row within its 2 s; another row,
- * another page, a knob turned, a button but SAVE or a key is a no (the text gone): the next SAVE asks again. A NOT SAVED
- * asked elsewhere (a pedal, a PC, the levels' wheel) is no answer here. lnp_ls_at: the list's graph and its row asked for
- * (lnp_slot on BANKS, lnp_pos on BANK LIST); lnp_ls_nsv: lnp_nsv as it asked (0: nothing asked) */
-static uint32_t lnp_ls_nsv;
-static uint16_t lnp_ls_at;
-UI_SMALL static void lnp_ls_no(void)
-{
-    if (!lnp_ls_nsv)
-        return;
-    if (lnp_nsv == lnp_ls_nsv)
-        lnp_nsv = 0;
-    lnp_ls_nsv = 0;
-    if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
-        ui.msg_t = 0, ui.force = 1;
-}
-UI_SMALL static int lnp_ls_hold(uint32_t g, uint32_t row)   /* 1: asked now (or still to answer), nothing done */
-{
-    uint16_t at = (uint16_t)(g << 8 | (row & 0xFFu));
-    if (lnp_ls_nsv && (lnp_nsv != lnp_ls_nsv || lnp_ls_at != at || (lnp_touched & 0x7Fu)))
-        lnp_ls_no();                                     /* (another row, a knob turned in this pass: asked again) */
-    if (!lnp_ls_nsv)
-        lnp_nsv = 0;                                     /* (a NOT SAVED asked elsewhere: not this row's answer) */
-    if (lnp_nsv_hold()) {
-        lnp_ls_nsv = lnp_nsv, lnp_ls_at = at;
-        return 1;
-    }
-    lnp_ls_nsv = 0;
-    return 0;
-}
 UI_SMALL static void lnp_level_down(uint32_t g)
 {
     uint32_t k, t;
@@ -1296,9 +1266,9 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             ui_message("NO BANK HERE");
             return;
         }
-        if (k != lnp_cur && lnp_ls_hold(g, g == GR_LSET ? lnp_pos : lnp_slot))   /* (1.4.4, QF-04: rehearsal, NOT
-                                                         * SAVED: SAVE again goes; 2.1, N21-10: on the same row) */
-            return;
+        lnp_nsv_src = LNP_NS_BTN(panel.btn[B_SAVE]);    /* (2.1, S21-10: SAVE again, on the same row, answers) */
+        if (k != lnp_cur && lnp_nsv_hold(g == GR_LSET ? lnp_pos : 0x8000u | k))   /* (1.4.4, QF-04: rehearsal, NOT */
+            return;                                      /* SAVED: SAVE again goes) */
         if (g == GR_LSET)                                /* (the place picked: a song can be there twice) */
             lnp_want = lnp_pos;
         if (k != lnp_cur && song.playing) {
@@ -1535,7 +1505,6 @@ UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s
 #define LNP_BW_REST 400u
 static uint32_t lnp_bw_t, lnp_bw_at;                     /* the last detent; the last bank asked for */
 static uint8_t lnp_bw_ask;                               /* NOT SAVED asked by the knob: the answer after a rest */
-static uint8_t lnp_bw_q;                                 /* (2.1, QA N21-01) NOT SAVED, the wheel's: still asked */
 UI_SMALL static void lnp_bank_wheel(int32_t s)
 {
     uint32_t now = fm1_ms, rest = now - lnp_bw_t >= LNP_BW_REST, q = lnp_nsv;
@@ -1550,29 +1519,27 @@ UI_SMALL static void lnp_bank_wheel(int32_t s)
         ui_message("NO BANK: SAVE=NEW BANK");            /* (no bank, none in the list: how to make one, QA C14-1) */
         return;
     }
-    lnp_bw_q = 0;
+    lnp_nsv_src = LNP_NS_KNOB(EN_PRESET);               /* (2.1, S21-11: only the wheel answers its question) */
     lnp_step(s > 0 ? 1 : -1);
     if (lnp_nsv != q && lnp_nsv)
-        lnp_bw_ask = 1, lnp_bw_q = 1;                    /* (lnp_nsv_hold asked now: "NOT SAVED: AGAIN TO GO") */
+        lnp_bw_ask = 1;                                  /* (lnp_nsv_hold asked now: "NOT SAVED: AGAIN TO GO") */
     lnp_show_list = 0;
     ui.force = 1;
 }
-/* (2.1, QA N21-01, the coordinator) the wheel's NOT SAVED is a question as ui.arm's: any other control is a no (a
- * button, a key, SAVE, another knob: lnp_touched), the question's text gone with it; only the levels' wheel answers.
- * Its 2 s as before (lnp_nsv_hold). lnp_poll, after the input */
+/* (2.1, QA N21-01, the coordinator) NOT SAVED is a question as ui.arm's: any other control is a no, the question's
+ * text gone with it; only the control that asked answers (2.1, S21-10 / S21-11: whichever asked, lnp_nsv_touch). The
+ * knobs turned this pass here (lnp_touched); a button, a key, a pad, a fader at once (lnp_ui.c lnp_on_touch); a pedal,
+ * a PC as read (lnp_midi.c). Its 2 s as before (lnp_nsv_hold). lnp_poll, after the input */
 UI_SMALL static void lnp_bw_poll(void)
 {
-    uint8_t t = lnp_touched;
+    uint32_t t = lnp_touched & 0x7Fu, r;
     lnp_touched = 0;
-    if (t & 0x7Fu)
-        lnp_ls_no();                                     /* (2.1, QA N21-10: a knob turned, the lists' NOT SAVED: no) */
-    if (!lnp_bw_q || !lnp_nsv || !(t & (uint8_t)~(1u << EN_PRESET))) {
-        lnp_bw_q = (uint8_t)(lnp_bw_q && lnp_nsv);
-        return;
-    }
-    lnp_bw_q = 0, lnp_bw_ask = 0, lnp_nsv = 0;
-    if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
-        ui.msg_t = 0, ui.force = 1;
+    lnp_nsv_src = 0;                                     /* (a control says it just before it asks) */
+    for (r = 0; t && r < 7u; r++)
+        if ((t >> r) & 1u)
+            lnp_nsv_touch(LNP_NS_KNOB(r));
+    if (!lnp_nsv)
+        lnp_bw_ask = 0;
 }
 UI_SMALL static void lnp_lvl_wheel(void)
 {
