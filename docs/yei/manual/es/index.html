@@ -53,9 +53,9 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
   <span class="lang"><a href="../" hreflang="en" lang="en">EN</a> · <b>ES</b></span>
 </div>
 
-<h1>LIVEnPERF Yei Edition<small>Manual de uso · firmware para el M-VAVE SMK-37 Pro y Elite · versión 0.1 (beta)</small></h1>
+<h1>LIVEnPERF Yei Edition<small>Manual de uso · firmware para el M-VAVE SMK-37 Pro y Elite · versión 0.1.1 (beta)</small><!-- YEI-CHECK: ¿0.1.1 publicada? (firmware 6c17768) --></h1>
 
-<div class="beta"><b>Beta.</b> Esta es una versión de prueba (0.1-test). Se probó en un SMK-37 Elite real; todavía no en el Pro. Instálala bajo tu propio riesgo, guarda un respaldo y <b>prueba tus sonidos antes de tocar en vivo</b>.</div>
+<div class="beta"><b>Beta.</b> Esta es una versión de prueba (0.1.1-test). La versión 0.1 se probó en un SMK-37 Elite real; todavía no en el Pro. <!-- YEI-CHECK: estado de las pruebas en hardware de 0.1.1 --> Instálala bajo tu propio riesgo, guarda un respaldo y <b>prueba tus sonidos antes de tocar en vivo</b>.</div>
 
 <nav class="toc" aria-label="Contenido">
 <ol>
@@ -70,7 +70,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><a href="#knobs">Perillas, valores y faders</a>
   <ol><li><a href="#values">Cómo se leen los valores</a></li><li><a href="#faders">Faders y FADER BANK</a></li><li><a href="#keys">Teclas, octava y ruedas</a></li></ol></li>
 <li><a href="#synths">Los cinco sintetizadores</a>
-  <ol><li><a href="#j106">J-106</a></li><li><a href="#jmono">J-MONO</a></li><li><a href="#jfive">J-FIVE</a></li><li><a href="#j80">J-80</a></li><li><a href="#jcombo">J-COMBO</a></li></ol></li>
+  <ol><li><a href="#j106">J-106</a></li><li><a href="#jmono">J-MINI</a></li><li><a href="#jfive">J-PRO</a></li><li><a href="#j80">J-C80</a></li><li><a href="#jcombo">J-FISA</a></li></ol></li>
 <li><a href="#fx">Efectos</a>
   <ol><li><a href="#fxpage">La página de perillas FX</a></li><li><a href="#fxbtn">Las páginas del botón FX</a></li></ol></li>
 <li><a href="#arp">Arpegiador y tempo</a></li>
@@ -93,10 +93,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <div class="wrap"><table>
 <tr><th>Sinte</th><th>Qué es</th><th>Grupo</th></tr>
 <tr><td>J-106</td><td>un polifónico de seis voces de los 80, con su chorus</td><td>A, B, C, D</td></tr>
-<tr><td>J-MONO</td><td>un monofónico de tres osciladores con filtro escalera de 24 dB</td><td>M</td></tr>
-<tr><td>J-FIVE</td><td>un polifónico de cinco voces con poly-mod</td><td>P</td></tr>
-<tr><td>J-80</td><td>un polifónico de ocho voces y dos capas</td><td>E</td></tr>
-<tr><td>J-COMBO</td><td>un órgano combo de los 60</td><td>O</td></tr>
+<tr><td>J-MINI</td><td>un monofónico de tres osciladores con filtro escalera de 24 dB</td><td>M</td></tr>
+<tr><td>J-PRO</td><td>un polifónico de cinco voces con poly-mod</td><td>P</td></tr>
+<tr><td>J-C80</td><td>un polifónico de ocho voces y dos capas</td><td>E</td></tr>
+<tr><td>J-FISA</td><td>un órgano combo de los 60</td><td>O</td></tr>
 </table></div>
 <p>Los cinco se tocan igual. Las 8 perillas funcionan en 3 páginas. Los 16 pads son los interruptores del sinte. Los 4 faders son la envolvente (ADSR). <kbd>PATCH</kbd> te deja elegir grupo, banco y número. La pantalla siempre muestra las ocho barras de las perillas.</p>
 <p>El teclado toca un sinte a la vez. No hay secuenciador: <kbd>SEQ</kbd>, <kbd>SEQ PLAY</kbd> y <kbd>SEQ REC</kbd> hacen otras cosas (mira cada sinte y <a href="#factory">volver a fábrica</a>).</p>
@@ -129,24 +129,26 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p class="note">En cualquier pantalla que no sea la del sinte, toca <kbd>PATCH</kbd> para volver.</p>
 
 <h2 id="screen">3. La pantalla y las luces</h2>
-<p>La pantalla del sinte tiene cuatro franjas, de arriba abajo:</p>
+<p>La pantalla del sinte está pensada para leerse a un metro: el nombre del preset es lo más grande, después BANK y el número. Tiene cuatro franjas, de arriba abajo:</p>
+<!-- YEI-CHECK: descripción de la pantalla según el CHANGELOG 0.1.1 y las capturas del emulador v011c (antes del commit de letras 46/40 f97844e); revisar contra la pantalla 0.1.1 -->
 <ul>
-<li><b>Barra de estado</b>: el logo del sinte; el modo del arpegiador y HOLD (en ámbar, con un punto) cuando están activos; el chorus de J-106 (CH I, CH II, CH I+II); y el nombre de la página de perillas en su color (WRITE o PATCH en el navegador, ENV mientras se mueve un fader). Un mensaje reemplaza la barra por un momento.</li>
-<li><b>Franja del nombre</b>: el nombre del preset. Un <b>asterisco</b> después del nombre quiere decir que cambiaste el sonido y no lo guardaste.</li>
-<li><b>Centro</b>: las ocho barras de las perillas de la página. La perilla que tocaste al último tiene un marco blanco; arriba se ven su nombre largo y su valor. Una perilla con signo dibuja su barra desde el centro. Durante 1,5 s después de mover un fader, el centro muestra la envolvente. En el navegador PATCH y en WRITE muestra una lista de ocho presets.</li>
-<li><b>Franja de abajo</b>: GROUP y su letra, un texto corto del modelo (106, 60, MONO, POLY 5, COMBO, 80, USER), la etiqueta blanca <b>EDITED</b> si guardaste tu propia versión, BANK y dos dígitos LED (banco y número).</li>
+<li><b>Barra de estado</b> (la cabecera): el nombre del sinte (J-106, J-MINI, J-PRO, J-FISA, J-C80) con la firma manuscrita <i>Yei</i>; el modo del arpegiador y HOLD (en ámbar, con un punto) cuando están activos; el chorus de J-106 (CH I, CH II, CH I+II); y el nombre de la página de perillas en su color (WRITE o PATCH en el navegador, ENV mientras se mueve un fader). Un mensaje reemplaza la barra por un momento.</li>
+<li><b>Franja del nombre</b>: el nombre del preset, grande, sobre una franja del color del sinte (cada sinte tiene un color). Un nombre largo se dibuja más angosto para que quepa. Un <b>asterisco</b> después del nombre quiere decir que cambiaste el sonido y no lo guardaste.</li>
+<li><b>Centro</b>: las ocho barras de las perillas de la página, altas. La perilla que tocaste al último tiene un marco blanco; arriba se ven su nombre largo y su valor. Una perilla con signo dibuja su barra desde el centro. Durante 1,5 s después de mover un fader, el centro muestra la envolvente. En el navegador PATCH y en WRITE muestra una lista de ocho presets.</li>
+<li><b>Franja de abajo</b>: GROUP y su letra, un texto corto del modelo (106, 60, MINI, PRO, FISA, C80, USER), la etiqueta blanca <b>EDITED</b> si guardaste tu propia versión, y BANK con su número y el número del preset en cifras grandes y simples.</li>
 </ul>
 <p><b>Las etiquetas turquesa</b> marcan controles globales. Son del teclado, no del preset: <span class="g">VOLUME</span>, <span class="g">REV TYPE</span>, <span class="g">DLY TYPE</span>, <span class="g">DLY TIME</span> y <span class="g">TUNE</span>. Cuando eliges uno, aparece una pequeña <span class="g">G</span> después de su nombre.</p>
 <p><b>Luces de los pads.</b> Cada pad se ilumina en el color de su sección: fuerte si está activo, tenue si no. El pad 1 (KNOBS) toma el color de la página de perillas. El pad 3 (GROUP) toma el color del grupo. RANGE muestra su posición con el brillo. <kbd>KNOB BANK</kbd> se enciende cuando no estás en la primera página. En el navegador PATCH los pads son morados; en WRITE son rojos.</p>
+<!-- YEI-CHECK: las capturas de ../../img/ muestran la pantalla 0.1 (nombres viejos, dígitos LED, franja del nombre chica); volver a capturarlas con 0.1.1 -->
 <div class="figs">
-<figure><img src="../../img/j106_vcf.png" alt="Pantalla de J-106, página VCF" width="480" height="480" loading="lazy"><figcaption>J-106, página VCF: logo, nombre, las ocho barras, grupo, banco y número.</figcaption></figure>
+<figure><img src="../../img/j106_vcf.png" alt="Pantalla de J-106, página VCF" width="480" height="480" loading="lazy"><figcaption>J-106, página VCF: nombre del sinte, nombre del preset, las ocho barras, grupo, banco y número.</figcaption></figure>
 <figure><img src="../../img/j106_arp_chorus.png" alt="Barra de estado con el arpegiador y el chorus" width="480" height="480" loading="lazy"><figcaption>Barra de estado: chorus y arpegiador.</figcaption></figure>
 <figure><img src="../../img/j106_fx.png" alt="Página FX con etiquetas globales turquesa" width="480" height="480" loading="lazy"><figcaption>Página FX: las etiquetas turquesa son globales.</figcaption></figure>
 </div>
 
 <h2 id="power">4. Al encender</h2>
 <ol>
-<li>La pantalla de inicio muestra la imagen de LIVEnPERF, YEI EDITION y la versión.</li>
+<li>La pantalla de inicio muestra la imagen de LIVEnPERF con "Yei Edition" escrito encima.</li>
 <li>Se abre la pantalla del sinte con el último preset que tocaste. Los cambios que no guardaste ya no están. Si ese preset no existe, carga A11.</li>
 <li>Los ajustes globales vuelven como los dejaste (con MENU → SYSTEM → RESTORE LAST activo). <b>VOLUME empieza en 7.1</b> cada vez. Es a propósito, como en Jr-106: VOLUME no se guarda.</li>
 </ol>
@@ -162,10 +164,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><th>Grupo</th><th>Sinte</th><th>Qué contiene</th><th>Bancos</th></tr>
 <tr><td>A, B</td><td>J-106</td><td>sonidos de fábrica del polifónico de seis voces de los 80 (franja de abajo: 106)</td><td>1–8</td></tr>
 <tr><td>C, D</td><td>J-106</td><td>sonidos de fábrica de su hermano anterior, con sus propias curvas de filtro y envolvente (franja de abajo: 60); los últimos ocho de C y de D son sonidos INIT</td><td>1–8</td></tr>
-<tr><td>M</td><td>J-MONO</td><td>24 presets</td><td>1–3</td></tr>
-<tr><td>P</td><td>J-FIVE</td><td>24 presets</td><td>1–3</td></tr>
-<tr><td>O</td><td>J-COMBO</td><td>24 presets</td><td>1–3</td></tr>
-<tr><td>E</td><td>J-80</td><td>24 presets</td><td>1–3</td></tr>
+<tr><td>M</td><td>J-MINI</td><td>24 presets</td><td>1–3</td></tr>
+<tr><td>P</td><td>J-PRO</td><td>24 presets</td><td>1–3</td></tr>
+<tr><td>O</td><td>J-FISA</td><td>24 presets</td><td>1–3</td></tr>
+<tr><td>E</td><td>J-C80</td><td>24 presets</td><td>1–3</td></tr>
 <tr><td>U</td><td>cualquiera</td><td>tus 32 sonidos, U11–U48</td><td>1–4</td></tr>
 </table></div>
 <p>Un preset se nombra por grupo, banco y número: <b>A15</b> es el grupo A, banco 1, número 5. Los grupos van en este orden: A → B → C → D → M → P → O → E → U.</p>
@@ -185,14 +187,14 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>El preset que suena aparece en rojo en la lista. Un lugar U vacío dice <i>(empty)</i>; si lo tocas, la pantalla dice <i>U23 EMPTY</i>.</p>
 <div class="figs">
 <figure><img src="../../img/j106_patch.png" alt="Navegador PATCH" width="480" height="480" loading="lazy"><figcaption>Navegador PATCH: los ocho presets del banco.</figcaption></figure>
-<figure><img src="../../img/j80_patch.png" alt="Navegador PATCH en el grupo E" width="480" height="480" loading="lazy"><figcaption>Navegador PATCH en el grupo E (J-80).</figcaption></figure>
+<figure><img src="../../img/j80_patch.png" alt="Navegador PATCH en el grupo E" width="480" height="480" loading="lazy"><figcaption>Navegador PATCH en el grupo E (J-C80).</figcaption></figure>
 </div>
 
 <h3 id="user">Tus lugares U</h3>
 <p>El grupo U tiene 32 lugares, de U11 a U48 (bancos 1–4). Cada uno guarda un sonido de cualquiera de los cinco sintes, con su nombre. Los llenas con <a href="#write">WRITE</a>. Al cargar un sonido U se cambia a su sinte. Un sonido U no tiene versión de fábrica.</p>
 
 <h2 id="save">6. Editar y guardar</h2>
-<p>Gira una perilla, toca un pad o mueve un fader y oyes el cambio al instante. Aparece un <b>asterisco</b> después del nombre (<i>Combo Organ*</i>): el sonido ya no es el guardado. Un CC MIDI y los bancos de faders LEVEL, PAN, REV y DLY también lo ponen. Al cargar un preset, el asterisco se va. Los cambios que no guardes se pierden al cargar otro preset o al apagar.</p>
+<p>Gira una perilla, toca un pad o mueve un fader y oyes el cambio al instante. Aparece un <b>asterisco</b> después del nombre (<i>Combo Organ*</i>): el sonido ya no es el guardado. Un CC MIDI y los bancos de faders LEVEL, REV y DLY también lo ponen. PAN no: el paneo es de la pista, no del preset. Al cargar un preset, el asterisco se va. Los cambios que no guardes se pierden al cargar otro preset o al apagar.</p>
 <div class="wrap"><table class="how">
 <tr><th>Quieres…</th><th>Haz esto</th><th>Qué pasa</th></tr>
 <tr><td>Guardar sobre este preset</td><td>Toca <kbd>BT</kbd></td><td>SAVED. El asterisco se va y aparece la etiqueta <b>EDITED</b>. La próxima vez que abras este preset tendrás tu versión.</td></tr>
@@ -251,13 +253,13 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Una perilla vacía (K8 de DCO en J-106) no tiene barra y no hace nada.</p>
 
 <h3 id="faders">Faders y FADER BANK</h3>
-<p>F1–F4 son ATTACK, DECAY, SUSTAIN y RELEASE. Cuando cargas un preset, lo normal es que los faders no estén donde está su envolvente. Un fader solo toma el control cuando llega al valor del preset, así el sonido nunca salta. Mientras tanto la pantalla muestra la envolvente del preset en gris, la de los faders en ámbar, y una flecha bajo cada fader: <b>▲</b> súbelo, <b>▼</b> bájalo. <b>MANUAL</b> (pad 16; no está en J-COMBO) toma los cuatro faders de una vez, desde donde están.</p>
+<p>F1–F4 son ATTACK, DECAY, SUSTAIN y RELEASE. Cuando cargas un preset, lo normal es que los faders no estén donde está su envolvente. Un fader solo toma el control cuando llega al valor del preset, así el sonido nunca salta. Mientras tanto la pantalla muestra la envolvente del preset en gris, la de los faders en ámbar, y una flecha bajo cada fader: <b>▲</b> súbelo, <b>▼</b> bájalo. <b>MANUAL</b> (pad 16; no está en J-FISA) toma los cuatro faders de una vez, desde donde están.</p>
 <figure><img src="../../img/j106_env.png" alt="Vista de la envolvente con flechas" width="480" height="480" loading="lazy"><figcaption>Vista de la envolvente: el preset en gris, los faders en ámbar, flechas por recoger.</figcaption></figure>
 <p><kbd>FADER BANK</kbd> pasa por cinco bancos. Su luz se enciende cuando no estás en ENV.</p>
 <div class="wrap"><table>
 <tr><th>Banco</th><th>F1 ajusta</th><th>Nota</th></tr>
 <tr><td>ENV</td><td>ATTACK (F2 DECAY, F3 SUSTAIN, F4 RELEASE)</td><td>con recogida, como arriba</td></tr>
-<tr><td>LEVEL</td><td>el nivel del sinte</td><td rowspan="4" style="white-space:normal">El valor salta al fader apenas se mueve, y aparece el asterisco. F2–F4 ajustan partes de fondo que no suenan: déjalos.</td></tr>
+<tr><td>LEVEL</td><td>el nivel del sinte</td><td rowspan="4" style="white-space:normal">El valor salta al fader apenas se mueve, y aparece el asterisco (no con PAN, que no es parte del preset). F2–F4 ajustan partes de fondo que no suenan: déjalos.</td></tr>
 <tr><td>PAN</td><td>el paneo del sinte</td></tr>
 <tr><td>REV</td><td>REV LEVEL</td></tr>
 <tr><td>DLY</td><td>DLY LEVEL</td></tr>
@@ -267,14 +269,14 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <ul>
 <li>Las 37 teclas tocan el sinte. <kbd>OCT−</kbd> / <kbd>OCT+</kbd> mueven el teclado por octavas (no en el navegador PATCH, donde eligen el grupo).</li>
 <li>J-106 toca todas las notas a nivel completo, sin velocidad, como el original.</li>
-<li>J-MONO, J-FIVE, J-80 y J-COMBO responden a la velocidad: mientras más fuerte tocas, más fuerte suena la nota. En J-MONO, J-FIVE y J-80 una nota muy fuerte también abre un poco el filtro.</li>
+<li>J-MINI, J-PRO, J-C80 y J-FISA responden a la velocidad: mientras más fuerte tocas, más fuerte suena la nota. En J-MINI, J-PRO y J-C80 una nota muy fuerte también abre un poco el filtro.</li>
 <li>La rueda de pitch dobla ±2 semitonos. En J-106 la rueda de modulación agrega vibrato desde el LFO; en los otros cuatro no hace nada (usa su propio vibrato: mira cada sinte).</li>
 <li>RANGE (pad 2) mueve la afinación del sinte por octavas y se guarda con el preset.</li>
 </ul>
 
 <h2 id="synths">8. Los cinco sintetizadores</h2>
 <p>En todos los sintes: el <b>pad 1 (KNOBS)</b> o <kbd>KNOB BANK</kbd> cambia la página de perillas, el <b>pad 2</b> es RANGE y el <b>pad 3</b> es GROUP. La tercera página de perillas siempre es <a href="#fxpage">FX</a>. Un pad encendido está activo; un pad tenue está apagado. HOLD y ARP están en todos los sintes (mira <a href="#arp">arpegiador</a>). <kbd>SEQ</kbd> y <kbd>SEQ PLAY</kbd> hacen algo distinto en cada sinte.</p>
-<p>Un pad que apaga algo y lo vuelve a encender (GLIDE en J-MONO, B LO FREQ en J-FIVE, VIB ON y PERC en J-COMBO) devuelve el valor que tenía el preset. Si cargas otro preset, devuelve un valor por defecto.</p>
+<p>Un pad que apaga algo y lo vuelve a encender (GLIDE en J-MINI, B LO FREQ en J-PRO, VIB ON y PERC en J-FISA) devuelve el valor que tenía el preset. Si cargas otro preset, devuelve un valor por defecto.</p>
 
 <!-- ============================ J-106 ============================ -->
 <h3 id="j106">J-106 — polifónico de seis voces de los 80</h3>
@@ -318,8 +320,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <figure><img src="../../img/j106_dco.png" alt="J-106, página DCO" width="480" height="480" loading="lazy"><figcaption>J-106, página DCO: TUNE va en turquesa (global).</figcaption></figure>
 </div>
 
-<!-- ============================ J-MONO ============================ -->
-<h3 id="jmono">J-MONO — monofónico de tres osciladores</h3>
+<!-- ============================ J-MINI ============================ -->
+<h3 id="jmono">J-MINI — monofónico de tres osciladores</h3>
 <p>Tres osciladores (el tercero una octava abajo), un drive en el mezclador y un filtro escalera de 24 dB. Siempre es monofónico: legato o con redisparo. Grupo M.</p>
 <div class="wrap"><table>
 <tr><th>Perilla</th><th>OSC</th><th>Valores</th><th>FILTER</th><th>Valores</th></tr>
@@ -353,12 +355,12 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><kbd>SEQ PLAY</kbd> (mantenido): vibrato mientras lo mantienes.</li>
 </ul>
 <div class="figs">
-<figure><img src="../../img/jmono.png" alt="J-MONO, página OSC" width="480" height="480" loading="lazy"><figcaption>J-MONO, página OSC.</figcaption></figure>
-<figure><img src="../../img/jmono_filter.png" alt="J-MONO, página FILTER" width="480" height="480" loading="lazy"><figcaption>J-MONO, página FILTER: CONTOUR tiene signo.</figcaption></figure>
+<figure><img src="../../img/jmono.png" alt="J-MINI, página OSC" width="480" height="480" loading="lazy"><figcaption>J-MINI, página OSC.</figcaption></figure>
+<figure><img src="../../img/jmono_filter.png" alt="J-MINI, página FILTER" width="480" height="480" loading="lazy"><figcaption>J-MINI, página FILTER: CONTOUR tiene signo.</figcaption></figure>
 </div>
 
-<!-- ============================ J-FIVE ============================ -->
-<h3 id="jfive">J-FIVE — polifónico de cinco voces con poly-mod</h3>
+<!-- ============================ J-PRO ============================ -->
+<h3 id="jfive">J-PRO — polifónico de cinco voces con poly-mod</h3>
 <p>Cinco voces con dos osciladores cada una (A y B), un filtro resonante y POLY MOD: la envolvente del filtro o el oscilador B pueden mover la afinación de A, el ancho de pulso de A o el filtro. Grupo P.</p>
 <div class="wrap"><table>
 <tr><th>Perilla</th><th>OSC</th><th>Valores</th><th>MOD+FLT</th><th>Valores</th></tr>
@@ -389,18 +391,18 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>15</td><td>ARP</td><td>arpegiador sí / no</td></tr>
 <tr><td>16</td><td>MANUAL</td><td>ADSR desde los faders</td></tr>
 </table></div>
-<p>La cantidad de POLY MOD es K4 en la página MOD+FLT. Con 0 no se oye POLY MOD, digan lo que digan los pads. J-FIVE no tiene pad LFO TRIG.</p>
+<p>La cantidad de POLY MOD es K4 en la página MOD+FLT. Con 0 no se oye POLY MOD, digan lo que digan los pads. J-PRO no tiene pad LFO TRIG.</p>
 <ul>
 <li><kbd>SEQ</kbd> (mantenido): vibrato mientras lo mantienes.</li>
 <li><kbd>SEQ PLAY</kbd> (toque): UNISON sí / no. En unísono todas las voces tocan una nota, desafinadas entre sí.</li>
 </ul>
 <div class="figs">
-<figure><img src="../../img/jfive.png" alt="J-FIVE, página OSC" width="480" height="480" loading="lazy"><figcaption>J-FIVE, página OSC.</figcaption></figure>
-<figure><img src="../../img/jfive_mod.png" alt="J-FIVE, página MOD+FLT" width="480" height="480" loading="lazy"><figcaption>J-FIVE, página MOD+FLT.</figcaption></figure>
+<figure><img src="../../img/jfive.png" alt="J-PRO, página OSC" width="480" height="480" loading="lazy"><figcaption>J-PRO, página OSC.</figcaption></figure>
+<figure><img src="../../img/jfive_mod.png" alt="J-PRO, página MOD+FLT" width="480" height="480" loading="lazy"><figcaption>J-PRO, página MOD+FLT.</figcaption></figure>
 </div>
 
-<!-- ============================ J-80 ============================ -->
-<h3 id="j80">J-80 — polifónico de ocho voces y dos capas</h3>
+<!-- ============================ J-C80 ============================ -->
+<h3 id="j80">J-C80 — polifónico de ocho voces y dos capas</h3>
 <p>Ocho voces con dos capas cada una (I y II). Cada capa mezcla sierra, pulso y seno. Las dos pasan por un filtro pasa altos y un pasa bajos resonante (BRILLIANCE), con un nivel inicial y un nivel de ataque en el filtro. Grupo E.</p>
 <div class="wrap"><table>
 <tr><th>Perilla</th><th>LAYERS</th><th>Valores</th><th>FILTER</th><th>Valores</th></tr>
@@ -434,12 +436,12 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><kbd>SEQ PLAY</kbd> (toque): invierte el balance, I ↔ II (I+II se queda).</li>
 </ul>
 <div class="figs">
-<figure><img src="../../img/j80_layers.png" alt="J-80, página LAYERS" width="480" height="480" loading="lazy"><figcaption>J-80, página LAYERS.</figcaption></figure>
-<figure><img src="../../img/j80_filter.png" alt="J-80, página FILTER" width="480" height="480" loading="lazy"><figcaption>J-80, página FILTER.</figcaption></figure>
+<figure><img src="../../img/j80_layers.png" alt="J-C80, página LAYERS" width="480" height="480" loading="lazy"><figcaption>J-C80, página LAYERS.</figcaption></figure>
+<figure><img src="../../img/j80_filter.png" alt="J-C80, página FILTER" width="480" height="480" loading="lazy"><figcaption>J-C80, página FILTER.</figcaption></figure>
 </div>
 
-<!-- ============================ J-COMBO ============================ -->
-<h3 id="jcombo">J-COMBO — órgano combo de los 60</h3>
+<!-- ============================ J-FISA ============================ -->
+<h3 id="jcombo">J-FISA — órgano combo de los 60</h3>
 <p>Un órgano combo a transistores con ocho registros, percusión, clic de tecla, drive, vibrato y un parlante rotativo. Grupo O.</p>
 <div class="wrap"><table>
 <tr><th>Perilla</th><th>VOICES</th><th>Valores</th><th>VIBRATO</th><th>Valores</th></tr>
@@ -471,14 +473,14 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>15</td><td>ARP</td><td>arpegiador sí / no</td></tr>
 <tr><td>16</td><td>DEEP</td><td>registro (16' y 8')</td></tr>
 </table></div>
-<p>MELLOW y SOLO solo están en K1, junto con los demás. J-COMBO no tiene pads LFO TRIG ni MANUAL.</p>
+<p>MELLOW y SOLO solo están en K1, junto con los demás. J-FISA no tiene pads LFO TRIG ni MANUAL.</p>
 <ul>
 <li><kbd>SEQ</kbd> (mantenido): ROTARY FAST mientras lo mantienes, como un interruptor de velocidad.</li>
 <li><kbd>SEQ PLAY</kbd> (toque): ROTARY SLOW ↔ FAST (desde OFF: FAST).</li>
 </ul>
 <div class="figs">
-<figure><img src="../../img/jcombo.png" alt="J-COMBO, página VOICES" width="480" height="480" loading="lazy"><figcaption>J-COMBO, página VOICES: registro SKA.</figcaption></figure>
-<figure><img src="../../img/jcombo_vib.png" alt="J-COMBO, página VIBRATO" width="480" height="480" loading="lazy"><figcaption>J-COMBO, página VIBRATO.</figcaption></figure>
+<figure><img src="../../img/jcombo.png" alt="J-FISA, página VOICES" width="480" height="480" loading="lazy"><figcaption>J-FISA, página VOICES: registro SKA.</figcaption></figure>
+<figure><img src="../../img/jcombo_vib.png" alt="J-FISA, página VIBRATO" width="480" height="480" loading="lazy"><figcaption>J-FISA, página VIBRATO.</figcaption></figure>
 </div>
 
 <h2 id="fx">9. Efectos</h2>
@@ -487,7 +489,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3 id="fxpage">La página de perillas FX (página 3, igual en todos los sintes)</h3>
 <div class="wrap"><table>
 <tr><th>Perilla</th><th>Nombre</th><th>Valores</th><th>Qué hace</th></tr>
-<tr><td>K1</td><td><span class="g">VOLUME</span></td><td>0.0–10.0</td><td>volumen general; 7.1 al encender</td></tr>
+<tr><td>K1</td><td><span class="g">VOLUME</span></td><td>0.0–10.0</td><td>volumen general; 7.1 al encender. Se desliza al girarla, sin clic</td></tr>
 <tr><td>K2</td><td><span class="g">REV TYPE</span></td><td>ROOM, HALL, SPRING</td><td>la reverb, cada tipo con su tamaño y amortiguación</td></tr>
 <tr><td>K3</td><td>REV LEVEL</td><td>0.0–10.0</td><td>cuánta reverb</td></tr>
 <tr><td>K4</td><td><span class="g">DLY TYPE</span></td><td>MONO, PING-PONG, STEREO, ANALOG</td><td>MONO: un eco. PING-PONG: ecos a izquierda y derecha. STEREO: dos ecos, el derecho más corto. ANALOG: más oscuro en cada repetición, con una ondulación lenta</td></tr>
@@ -658,7 +660,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <ul>
 <li>Las <b>notas</b> tocan el sinte en el canal 1 (para otros canales, mira MENU → MIDI → MIDI IN).</li>
 <li><b>Pitch bend</b>: ±2 semitonos; el RPN 0 puede cambiar el rango (hasta 24 semitonos).</li>
-<li><b>Program Change</b> carga un preset igual que PATCH (tu versión guardada, si la hay), contado dentro de los grupos del sinte: en J-106, 0–127 son A11–B88 mientras tocas el grupo A o B, y C11–D88 en C o D; en J-MONO, J-FIVE, J-80 y J-COMBO, 0–23 son los 24 presets de su grupo (J-COMBO: solo el grupo O); en un sonido U, 0–31 son U11–U48. Un número después del último, o un slot U vacío, se ignora.</li>
+<li><b>Program Change</b> carga un preset igual que PATCH (tu versión guardada, si la hay), contado dentro de los grupos del sinte: en J-106, 0–127 son A11–B88 mientras tocas el grupo A o B, y C11–D88 en C o D; en J-MINI, J-PRO, J-C80 y J-FISA, 0–23 son los 24 presets de su grupo (J-FISA: solo el grupo O); en un sonido U, 0–31 son U11–U48. Un número después del último, o un slot U vacío, se ignora.</li>
 <li><b>Control changes</b>:</li>
 </ul>
 <div class="wrap"><table>
@@ -669,10 +671,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>10</td><td>paneo</td></tr>
 <tr><td>11</td><td>expresión</td></tr>
 <tr><td>64</td><td>pedal de sustain</td></tr>
-<tr><td>71</td><td>resonancia: RES en J-106, EMPHASIS en J-MONO, RESONANCE en J-FIVE y J-80 (no en J-COMBO)</td></tr>
+<tr><td>71</td><td>resonancia: RES en J-106, EMPHASIS en J-MINI, RESONANCE en J-PRO y J-C80 (no en J-FISA)</td></tr>
 <tr><td>72</td><td>release</td></tr>
 <tr><td>73</td><td>attack</td></tr>
-<tr><td>74</td><td>corte: FREQ en J-106, CUTOFF en J-MONO y J-FIVE, BRILLIANCE en J-80 (no en J-COMBO)</td></tr>
+<tr><td>74</td><td>corte: FREQ en J-106, CUTOFF en J-MINI y J-PRO, BRILLIANCE en J-C80 (no en J-FISA)</td></tr>
 <tr><td>75</td><td>decay</td></tr>
 <tr><td>91</td><td>REV LEVEL</td></tr>
 <tr><td>93</td><td>chorus (J-106: el modo de chorus)</td></tr>
@@ -680,7 +682,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>120, 123</td><td>silenciar todo, apagar todas las notas</td></tr>
 <tr><td>121</td><td>reiniciar controladores</td></tr>
 </table></div>
-<p class="note">Un CC que ajusta un valor del sonido pone el asterisco, igual que una perilla; BT lo guarda. ARP y HOLD nunca lo ponen.</p>
+<p class="note">Un CC que ajusta un valor del sonido pone el asterisco, igual que una perilla; BT lo guarda. ARP, HOLD y el paneo (CC 10) nunca lo ponen.</p>
 <h3 id="learn">MIDI LEARN</h3>
 <p>Puedes elegir qué CC de tu controlador ajusta una perilla, como en Jr-106:</p>
 <ol>
@@ -703,7 +705,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>Actualiza el teclado al firmware de fábrica de M-VAVE <b>V016</b> con el actualizador de M-VAVE (M-UPGRADE). Guarda ese paquete V016: es tu forma de volver.</li>
 <li>Usa el paquete de tu modelo: el paquete Pro en un Pro, el paquete Elite en un Elite. Cada uno mantiene el nombre de tu modelo, así que los instaladores rechazan el equivocado.</li>
 <li>Primero respalda la memoria flash del teclado.</li>
-<li>Deja el cable USB conectado hasta que el teclado se reinicie.</li>
+<li>Deja el cable USB conectado hasta que el teclado se reinicie. Si se corta la luz o el cable durante una actualización, esta sigue en el próximo encendido (desde la versión 0.1.1; todavía no probado con un corte real en hardware). <!-- YEI-CHECK: ¿cubre la instalación de la propia 0.1.1 o solo las actualizaciones posteriores? --></li>
 <li>El primer arranque borra los ajustes del firmware de fábrica y los datos de cualquier otro firmware (OLD DATA CLEARED). La calibración del teclado y el emparejamiento Bluetooth nunca se tocan.</li>
 </ul>
 <h3>Instalar</h3>
@@ -715,6 +717,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Mantén <kbd>OCT−</kbd> y <kbd>OCT+</kbd> juntos. A los 2 s la pantalla cuenta UPDATE MODE IN 3, 2, 1. A los 5 s el teclado muestra UBOOT y espera una actualización. Suelta antes del final para cancelar (UPDATE CANCELLED). Úsalo solo cuando un instalador lo pida.</p>
 <h3>Actualizar a una versión nueva</h3>
 <p>Instala el paquete nuevo de la misma forma. Tus presets editados, tus sonidos U y tus ajustes se mantienen: en el primer arranque solo se borran los datos de otro firmware.</p>
+<p class="note">En 0.1.1 cuatro sintes tomaron su nombre definitivo: J-MONO ahora es J-MINI, J-FIVE es J-PRO, J-COMBO es J-FISA y J-80 es J-C80. Solo cambiaron los nombres: grupos, presets, perillas y pads son los mismos. <!-- YEI-CHECK: presets guardados y slots U se mantienen de 0.1 a 0.1.1 --></p>
 <h3>Volver al firmware de fábrica</h3>
 <ol>
 <li>Abre M-UPGRADE.</li>
@@ -726,7 +729,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h2 id="faq">16. Problemas y preguntas frecuentes</h2>
 <dl>
 <dt><b>No hay sonido.</b></dt>
-<dd>Revisa VOLUME (página FX, K1); empieza en 7.1. Revisa el nivel del sinte (VCA LEVEL en J-106; LEVEL en los demás) y FADER BANK → LEVEL. En J-106, PULSE y SAW apagados con SUB y NOISE en 0 no suena. En J-FIVE, B LO FREQ no se oye. Si mantuviste GLOBE y tocaste F#3, el sinte quedó silenciado: mantén GLOBE y toca C4.</dd>
+<dd>Revisa VOLUME (página FX, K1); empieza en 7.1. Revisa el nivel del sinte (VCA LEVEL en J-106; LEVEL en los demás) y FADER BANK → LEVEL. En J-106, PULSE y SAW apagados con SUB y NOISE en 0 no suena. En J-PRO, B LO FREQ no se oye. Si mantuviste GLOBE y tocaste F#3, el sinte quedó silenciado: mantén GLOBE y toca C4.</dd>
 <dt><b>Un fader no hace nada.</b></dt>
 <dd>Está esperando recoger el valor del preset. Muévelo en la dirección de la flecha o toca MANUAL. Revisa que FADER BANK esté en ENV.</dd>
 <dt><b>Cargué otro preset y el arpegio sigue sonando.</b></dt>
@@ -742,7 +745,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <dt><b>La pantalla dice … HAS BANKS 1-3.</b></dt>
 <dd>Ese grupo tiene menos bancos. Elige un banco más bajo.</dd>
 <dt><b>Las teclas suenan en otra octava.</b></dt>
-<dd>Revisa OCT−/OCT+ y RANGE (pad 2). En J-COMBO revisa BASS (pad 8).</dd>
+<dd>Revisa OCT−/OCT+ y RANGE (pad 2). En J-FISA revisa BASS (pad 8).</dd>
 <dt><b>Una perilla avanza en pasos muy pequeños.</b></dt>
 <dd>Es el paso fino. Gira más rápido para avanzar más.</dd>
 <dt><b>Mi Mac no muestra la entrada de audio USB.</b></dt>
@@ -790,11 +793,11 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>MANUAL: FADER ADSR</td><td>se tocó MANUAL en J-106</td></tr>
 <tr><td>RANGE 8', PULSE ON, CHORUS II, ARP ON, HOLD ON…</td><td>el nuevo estado de un pad</td></tr>
 <tr><td>ARP UPDN</td><td>SEQ PLAY en J-106: modo de arpegio</td></tr>
-<tr><td>OSC 2 UNISON, GLIDE OFF: ON, VIBRATO ON</td><td>pads y funciones SEQ de J-MONO</td></tr>
-<tr><td>POLY MOD B &gt; FREQ A, B LO FREQ ON, UNISON ON</td><td>pads y SEQ PLAY de J-FIVE</td></tr>
-<tr><td>LAYER I ONE WAVE STAYS</td><td>J-80: la última onda de una capa no se puede apagar</td></tr>
-<tr><td>TOUCH ON, LAYER I+II, LFO S&amp;H</td><td>pads y funciones SEQ de J-80</td></tr>
-<tr><td>REGISTRATION SKA, BASS ON, ROTARY FAST</td><td>pads y funciones SEQ de J-COMBO</td></tr>
+<tr><td>OSC 2 UNISON, GLIDE OFF: ON, VIBRATO ON</td><td>pads y funciones SEQ de J-MINI</td></tr>
+<tr><td>POLY MOD B &gt; FREQ A, B LO FREQ ON, UNISON ON</td><td>pads y SEQ PLAY de J-PRO</td></tr>
+<tr><td>LAYER I ONE WAVE STAYS</td><td>J-C80: la última onda de una capa no se puede apagar</td></tr>
+<tr><td>TOUCH ON, LAYER I+II, LFO S&amp;H</td><td>pads y funciones SEQ de J-C80</td></tr>
+<tr><td>REGISTRATION SKA, BASS ON, ROTARY FAST</td><td>pads y funciones SEQ de J-FISA</td></tr>
 <tr><td>ON THE PANEL</td><td>CHORD, NOTE REPEAT o PARA: aquí no se usan</td></tr>
 <tr><td>LEARN: TURN A KNOB / T1 DST: SEND A CC / LEARN DONE</td><td>MIDI LEARN (mira <a href="#learn">MIDI LEARN</a>)</td></tr>
 <tr><td>OLD DATA CLEARED</td><td>primer arranque después de otro firmware</td></tr>
@@ -804,7 +807,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h2 id="presets">18. Listas de presets</h2>
 <p>Los grupos A, B, C y D tienen los 256 sonidos de fábrica de J-106; sus nombres se ven en pantalla y en el navegador PATCH.</p>
 <div class="wrap"><table>
-<tr><th>Banco</th><th>M (J-MONO)</th><th>P (J-FIVE)</th><th>O (J-COMBO)</th><th>E (J-80)</th></tr>
+<tr><th>Banco</th><th>M (J-MINI)</th><th>P (J-PRO)</th><th>O (J-FISA)</th><th>E (J-C80)</th></tr>
 <tr><td>1</td><td style="white-space:normal">MINI BASS, MINI LEAD, FAT BRASS, INIT, PEDAL BASS, RUBBER BAS, BOUNCE BAS, PROG LEAD</td><td style="white-space:normal">SYNC SWEEP, POLY BRASS, BELL MOD, WARM POLY, INIT, POLY PAD, PWM STRING, BELL PAD</td><td style="white-space:normal">GARAGE ORG, SKA ORGAN, SURF ORGAN, PSYCH ORG, 60S COMBO, COMBO ORG, COMBO BASS, MELLOW TAB</td><td style="white-space:normal">DUAL BRASS, BRASS SWELL, SOFT HORNS, BRIGHT STAB, TOUCH LEAD, SINE LEAD, GLIDE LEAD, FAT BASS</td></tr>
 <tr><td>2</td><td style="white-space:normal">TRI LEAD, SOFT LEAD, SWEEP PAD, FAT STAB, FUNK BASS, SUB BASS, ACID LADR, LUCKY LEAD</td><td style="white-space:normal">SYNC BRASS, GROWL BASS, METAL KEYS, SWEEP LEAD, OCT BRASS, SCREAM SYN, 80S SYNC, STRINGS 5</td><td style="white-space:normal">FULL COMBO, SOLO REED, BRIGHT TAB, PERC COMBO, TREMOLO OR, ROTARY CMB, FUZZ ORGAN, SPY THEME</td><td style="white-space:normal">DUAL STRING, SLOW STRING, WARM PAD, GLASS PAD, AIR CHOIR, DARK SWEEP, RISING TIDE, PWM ENSEMBLE</td></tr>
 <tr><td>3</td><td style="white-space:normal">FIFTH LEAD, OCTAVE LD, WHISTLE LD, SOFT BRASS, BRASS STAB, HOLLOW PAD, TINE BELL, ZAP BASS</td><td style="white-space:normal">GLASS BELL, CLAV 5, CHOIR PAD, FIFTH STAB, PLUCK 5, WOW BASS, PULSE BASS, WAH CHORD</td><td style="white-space:normal">TEX MEX, BALLAD ORG, DUB SKANK, MOD ORGAN, CARNIVAL, DRIVE SOLO, PSYCH LEAD, LO BASS</td><td style="white-space:normal">TINE BELLS, CHIME KEYS, DUAL PIANO, TOUCH CLAV, PLUCK HARP, DEEP BASS, WAH BASS, INIT</td></tr>
@@ -816,8 +819,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><a href="https://github.com/fabiolopesmusic/Jr-106">Jr-106</a> de FLM Firmware Lab (Fabio Lopes Music): el panel, la pantalla y la voz de J-106;</li>
 <li>Felucca de Leo Kuroshita (Hügelton Instruments), y su versión para el SMK-37 de M. Geisler (genkigenki);</li>
 <li>el Ultramaster KR-106 de Karl LaRocca y David Mansfield: el modelo de voz de J-106 y los datos de sus sonidos de fábrica;</li>
-<li>los motores LADDER (J-MONO) y POLYMOD (J-FIVE) de LIVEnPERF; el motor DUAL (J-80), escrito para la Yei Edition;</li>
-<li>el motor WHEEL de Felucca-Engines (J-COMBO), con los registros COMBO de LIVEnPERF.</li>
+<li>los motores LADDER (J-MINI) y POLYMOD (J-PRO) de LIVEnPERF; el motor DUAL (J-C80), escrito para la Yei Edition;</li>
+<li>el motor WHEEL de Felucca-Engines (J-FISA), con los registros COMBO de LIVEnPERF.</li>
 </ul>
 <p>Licencia: <b>GPL-3.0-only</b>. El archivo del motor WHEEL viene de Felucca-Engines (MIT); con los registros COMBO (GPL) agregados, aquí se distribuye bajo GPL-3.0-only. Puedes usar, estudiar, cambiar y compartir este firmware según la GPL. Viene sin ninguna garantía. La lista completa de créditos está en el código fuente (CREDITS.md, LICENSING.md, NOTICE-JR106.md, UPSTREAM-YEI.txt). El teclado muestra una parte en MENU → SYSTEM → ABOUT.</p>
 <p>Código fuente: <a href="https://github.com/jimmhyaraya/livenperf-yei">github.com/jimmhyaraya/livenperf-yei</a>.</p>
