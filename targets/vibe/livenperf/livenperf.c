@@ -748,7 +748,7 @@ static int v_btn_at(int x, int y)
     }
     return -1;
 }
-/* the start screen's version, drawn over the picture's (made for 1.4.1) in the firmware's own font, 1:1 as the
+/* the start screen's version, drawn on the picture (2.1: it has none) in the firmware's own font, 1:1 as the
  * picture has it: "V" LNP_VERSION right-aligned on the bottom line (x 425.., y 298), amber */
 static void v_splash_ver(uint16_t *fb)
 {
