@@ -388,7 +388,11 @@ static void vs_band(void)                          /* the band: the part, or the
             str_cpy(nm, "NEXT: ", sizeof nm);
             lnp_name(lnp_set.slot[at + 1], nm + 6);
         } else {
-            str_cpy(nm, at >= 0 ? VT("END OF THE SET", "END OF THE LIST") : "", sizeof nm);   /* (QA VB-27: the state; LAST SONG is the
+#if LNP_V21   /* (2.1, coordinator on QA V21-01: no NEXT, the way to the lists instead) */
+            str_cpy(nm, lnp_show ? "RETURN: BANK LIST" : "ENTER: ALL PRESETS", sizeof nm);
+#else
+            str_cpy(nm, at >= 0 ? "END OF THE SET" : "", sizeof nm);
+#endif   /* (QA VB-27: the state; LAST SONG is the
                                                     * message of a tap on SONG> there, in the bar) */
         }
     } else if (!lnp_scn_name(lnp_scene, nm)) {
