@@ -1200,11 +1200,6 @@ UI_SMALL static void lnp_open_lists(void)
     }
     lnp_open_graph(g);
 }
-UI_SMALL static void lnp_level_down(uint32_t g)
-{
-    uint32_t k, t;
-    if (g == GR_LSET || g == GR_LLIB) {                  /* the song on the row: loaded (playing: cued), its scenes */
-        if (g == GR_LSET && lnp_pos >= lnp_set.n && !lnp_spk) {   /* (1.2.1) ADD SONG: the songs to pick from, on the
 /* (2.1, QA N21-10, the rule of N21-01 on the lists) BANKS' and BANK LIST's SAVE (LOAD) on another bank, edits not saved:
  * "NOT SAVED: AGAIN TO GO" is asked for that row. Its answer is SAVE again on the same row within its 2 s; another row,
  * another page, a knob turned, a button but SAVE or a key is a no (the text gone): the next SAVE asks again. A NOT SAVED
@@ -1236,6 +1231,11 @@ UI_SMALL static int lnp_ls_hold(uint32_t g, uint32_t row)   /* 1: asked now (or 
     lnp_ls_nsv = 0;
     return 0;
 }
+UI_SMALL static void lnp_level_down(uint32_t g)
+{
+    uint32_t k, t;
+    if (g == GR_LSET || g == GR_LLIB) {                  /* the song on the row: loaded (playing: cued), its scenes */
+        if (g == GR_LSET && lnp_pos >= lnp_set.n && !lnp_spk) {   /* (1.2.1) ADD SONG: the songs to pick from, on the
                                                          * first not in the set yet (none: NEW SONG) */
             for (k = 0; k < LNP_SONGS && (!lnp_used(k) || lnp_in_set(k)); k++)
                 ;
@@ -1559,13 +1559,13 @@ UI_SMALL static void lnp_bw_poll(void)
 {
     uint8_t t = lnp_touched;
     lnp_touched = 0;
+    if (t & 0x7Fu)
+        lnp_ls_no();                                     /* (2.1, QA N21-10: a knob turned, the lists' NOT SAVED: no) */
     if (!lnp_bw_q || !lnp_nsv || !(t & (uint8_t)~(1u << EN_PRESET))) {
         lnp_bw_q = (uint8_t)(lnp_bw_q && lnp_nsv);
         return;
     }
     lnp_bw_q = 0, lnp_bw_ask = 0, lnp_nsv = 0;
-    if (t & 0x7Fu)
-        lnp_ls_no();                                     /* (2.1, QA N21-10: a knob turned, the lists' NOT SAVED: no) */
     if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
         ui.msg_t = 0, ui.force = 1;
 }
