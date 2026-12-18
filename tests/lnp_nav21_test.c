@@ -728,6 +728,127 @@ int main(int argc, char **argv)
          CHECK(lnp_stage, "SMK: PATCH on BANKS: STAGE"));
 #endif
 
+    /* 20. (2.1, QA fuzz, the coordinator) a bank cued in rehearsal with nothing to lose, a preset edited after it: when
+     *     it would load (STOP, its bar, the same side again) it is not loaded, NOT SAVED asks; again within 2 s cues it
+     *     again and it goes, no second question; after 2 s it asks again. A clean cue loads at STOP as before; another
+     *     cued over the edit asks; Show never asks, its cue asks back in rehearsal */
+#define NSV_ASKED() (ui.msg_t && strstr(ui.msg, "NOT SAVED"))
+#define MSG_NOW() (ui.msg_t ? ui.msg : "")
+    for (i = 0; i < 2u; i++)
+        FORK(uint32_t c = lnp_cur, w;
+             int16_t a;
+             track_select(0); frames(2);
+             press(B_PLAY); fm1_ms += 1000; frames(5);
+             CHECK(song.playing, "20 STOP %u: playing", i);
+             fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+             w = lnp_cue;
+             CHECK(w != LNP_NONE && w != c && lnp_cur == c && !NSV_ASKED(), "20 STOP %u: clean: the next bank cued, no "
+                   "question (%u, %s)", i, w, MSG_NOW());
+             edit_preset(); a = trk[0].p[P_ATK];
+             CHECK(lnp_snd_edited(0), "20 STOP %u: player 1's preset edited after the cue", i);
+             press(B_PLAY); frames(5);
+             CHECK(!song.playing && lnp_cur == c && lnp_cue == LNP_NONE && NSV_ASKED() && lnp_snd_edited(0) &&
+                   trk[0].p[P_ATK] == a, "20 STOP %u: not loaded, NOT SAVED, the edit kept (bank %u, cue %u, edited %d, "
+                   "%s)", i, lnp_cur, lnp_cue, lnp_snd_edited(0), MSG_NOW());
+             if (i) {                                   /* (2 s gone: a question again, not an answer) */
+                 fm1_ms += 2500; frames(2);
+                 fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+                 CHECK(lnp_cur == c && NSV_ASKED() && lnp_snd_edited(0), "20 STOP: after 2 s the wheel asks again (%u, "
+                       "%s)", lnp_cur, MSG_NOW());
+             }
+             fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+             CHECK(lnp_cur == w && !NSV_ASKED() && !lnp_snd_edited(0), "20 STOP %u: the wheel within 2 s: the bank goes, "
+                   "the edit with it (%u, want %u, %s)", i, lnp_cur, w, MSG_NOW()));
+    FORK(uint32_t c = lnp_cur, w;                       /* (a clean cue: at STOP, as before) */
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         w = lnp_cue;
+         press(B_PLAY); frames(5);
+         CHECK(w != LNP_NONE && w != c && lnp_cur == w && lnp_cue == LNP_NONE && !NSV_ASKED(),
+               "20 clean: the bank cued loads at STOP, no question (%u, want %u, %s)", lnp_cur, w, MSG_NOW()));
+    FORK(uint32_t c = lnp_cur, w, k;                    /* (QUANT: on the bar) */
+         track_select(0); frames(2);
+         lnp_quant = 1;
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         w = lnp_cue;
+         CHECK(w != LNP_NONE && lnp_qsong && !NSV_ASKED(), "20 QUANT: clean: cued for the bar (%u, %s)", w, MSG_NOW());
+         edit_preset();
+         for (k = 0; k < 600u && lnp_cue != LNP_NONE; k++)
+             frames(1);
+         CHECK(song.playing && lnp_cur == c && lnp_cue == LNP_NONE && !lnp_qsong && NSV_ASKED() && lnp_snd_edited(0),
+               "20 QUANT: on the bar: not loaded, NOT SAVED (bank %u, cue %u, %s)", lnp_cur, lnp_cue, MSG_NOW());
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK((lnp_cue == w || lnp_cur == w) && !NSV_ASKED(), "20 QUANT: the wheel within 2 s: cued again (or on this "
+               "bar, a turn a little late), no question (%u, %s)", lnp_cue, MSG_NOW());
+         for (k = 0; k < 600u && lnp_cur == c && !NSV_ASKED(); k++)
+             frames(1);
+         if (lnp_cur == c && !NSV_ASKED())
+             press(B_PLAY), frames(5);
+         CHECK(lnp_cur == w && !NSV_ASKED() && !lnp_snd_edited(0), "20 QUANT: it goes, no second question (%u, %s)",
+               lnp_cur, MSG_NOW()));
+    FORK(uint32_t c = lnp_cur, w, x;                    /* (another cued over the edit: asked; again: it goes) */
+         track_select(0); frames(2);
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         w = lnp_cue;
+         x = lnp_at(w, lnp_qpos) + 1 < (int32_t)lnp_set.n ? lnp_set.slot[lnp_at(w, lnp_qpos) + 1] : LNP_NONE;
+         CHECK(w != LNP_NONE && x != LNP_NONE, "20 re-cue: a bank cued, one after it (%u, %u)", w, x);
+         edit_preset();
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK(lnp_cue == w && NSV_ASKED(), "20 re-cue: asked, the cue as it was (%u, want %u, %s)", lnp_cue, w,
+               MSG_NOW());
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK(lnp_cue == x && !NSV_ASKED(), "20 re-cue: again within 2 s: the one after cued (%u, want %u, %s)", lnp_cue, x,
+               MSG_NOW());
+         press(B_PLAY); frames(5);
+         CHECK(lnp_cur == x && !NSV_ASKED() && !lnp_snd_edited(0), "20 re-cue: STOP: it goes, no second question (%u, %s)",
+               lnp_cur, MSG_NOW());
+         (void)c);
+    FORK(uint32_t c = lnp_cur, w;                       /* (Show: the cue goes at STOP, never asks) */
+         track_select(0); frames(2);
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         lnp_show = 1; frames(2);
+         lnp_step(1); frames(2);
+         w = lnp_cue;
+         edit_preset();
+         press(B_PLAY); frames(5);
+         CHECK(w != LNP_NONE && w != c && lnp_cur == w && !NSV_ASKED(), "20 Show: the cue goes at STOP, no question (%u, "
+               "want %u, %s)", lnp_cur, w, MSG_NOW()));
+    FORK(uint32_t c = lnp_cur, w;                       /* (cued in Show, rehearsal again, edited) */
+         track_select(0); frames(2);
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         lnp_show = 1; frames(2);
+         lnp_step(1); frames(2);
+         w = lnp_cue;
+         lnp_show_exit(); frames(2);
+         CHECK(!lnp_show && song.playing && w != LNP_NONE && lnp_cue == w, "20 Show's cue: rehearsal, still cued (%u)",
+               lnp_cue);
+         ui.msg_t = 0;
+         edit_preset();
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
+         CHECK(lnp_cue == w && lnp_cur == c && NSV_ASKED(), "20 Show's cue: the wheel asks (cue %u, %s)", lnp_cue,
+               MSG_NOW());
+         fm1_ms += 3000; frames(2); ui.msg_t = 0;
+         press(B_PLAY); frames(5);
+         CHECK(lnp_cur == c && lnp_cue == LNP_NONE && NSV_ASKED() && lnp_snd_edited(0), "20 Show's cue: STOP: asked, not "
+               "loaded (%u, %s)", lnp_cur, MSG_NOW()));
+    FORK(uint32_t c = lnp_cur, w;                       /* (the same side again, lnp_song_dir: the pads, < >) */
+         track_select(0); frames(2);
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         lnp_song_dir(1); frames(2);
+         w = lnp_cue;
+         CHECK(w != LNP_NONE && w != c && !NSV_ASKED(), "20 again: cued (%u, %s)", w, MSG_NOW());
+         edit_preset();
+         lnp_song_dir(1); frames(2);
+         CHECK(lnp_cur == c && lnp_cue == LNP_NONE && NSV_ASKED() && lnp_snd_edited(0), "20 again: asked, not loaded (%u, "
+               "%s)", lnp_cur, MSG_NOW());
+         fm1_ms += 300; lnp_song_dir(1); frames(2);
+         CHECK(lnp_cue == w && !NSV_ASKED(), "20 again within 2 s: cued again (%u, %s)", lnp_cue, MSG_NOW());
+         lnp_song_dir(1); frames(2);
+         CHECK(lnp_cur == w && !NSV_ASKED() && !lnp_snd_edited(0), "20 again: the same side: at once (%u, %s)", lnp_cur,
+               MSG_NOW()));
+
     if (fails)
         printf("lnp_nav21: %d failures\n", fails);
     else

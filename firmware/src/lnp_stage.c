@@ -729,9 +729,10 @@ static uint8_t lnp_home_fired, lnp_last_dir, lnp_home_hint;   /* hint: "LET GO" 
 UI_SMALL static void lnp_song_dir(int32_t d)
 {
     uint8_t dir = d > 0 ? 2u : 1u;
-    if (lnp_cue != LNP_NONE && lnp_last_dir == dir)
-        lnp_load_now(lnp_cue);
-    else
+    if (lnp_cue != LNP_NONE && lnp_last_dir == dir) {
+        if (!lnp_cue_held())                             /* (2.1, QA fuzz: rehearsal, edited since it was cued) */
+            lnp_load_now(lnp_cue);
+    } else
         lnp_step(d);
     lnp_last_dir = dir;
 }

@@ -227,7 +227,8 @@ UI_SMALL static void lnp_qpoll(void)
     if (!lnp_q_due(lnp_qat))
         return;
     if (lnp_qsong) {
-        lnp_load_now(lnp_cue);
+        if (!lnp_cue_held())                             /* (2.1, QA fuzz: edited since it was cued: NOT SAVED) */
+            lnp_load_now(lnp_cue);
     } else {
         uint32_t n = lnp_qscn;
         lnp_qscn = LNP_NONE;
@@ -397,8 +398,8 @@ UI_SMALL static void lnp_poll(void)
                                                           * not "ADD TO LIST" on their pages, HOME from them as theirs) */
     if (arp_prec && (cur_page()->graph != GR_LPAT || arp_prec != song.sel + 1u || ui.home))
         arp_prec = 0;                                    /* (6.3: REC only on ARP PAT, on its track) */
-    if (lnp_cue != LNP_NONE && !song.playing)
-        lnp_load_now(lnp_cue);
+    if (lnp_cue != LNP_NONE && !song.playing && !lnp_cue_held())   /* (2.1, QA fuzz: edited since it was cued: */
+        lnp_load_now(lnp_cue);                           /* NOT SAVED, not loaded) */
     if (lnp_set_dirty && !song.playing && !lnp_show && fm1_ms - lnp_set_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.4.2: silent, no click) */
         lnp_set_save();
     if (lnp_grid_sel && (lnp_stage || ui.home || ui.menu || !on_drum_page())) {   /* the GRID left (not for KIT): */

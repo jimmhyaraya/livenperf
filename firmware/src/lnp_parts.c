@@ -1115,6 +1115,11 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_name(k, nm);
     ui_say("BANK ", nm);
 }
+static int lnp_nsv_lost(void);
+/* (2.1, QA fuzz, the coordinator) the bank waiting was asked for in rehearsal with something not saved already (NOT
+ * SAVED answered, or a way that does not ask): it goes at its STOP / bar as before. Cued with nothing to lose (or in
+ * Show), what is edited after it asks when it would load (lnp_cue_held) and before another is cued (lnp_nsv_hold) */
+static uint8_t lnp_cue_ok;
 /* a song asked for: at once when stopped, else at the next STOP (CUE) */
 UI_SMALL static void lnp_go(uint32_t k)
 {
@@ -1128,6 +1133,7 @@ UI_SMALL static void lnp_go(uint32_t k)
         return;
     }
     lnp_cue = (uint8_t)k;
+    lnp_cue_ok = (uint8_t)(!lnp_show && lnp_nsv_lost());
     lnp_qpos = lnp_want, lnp_want = LNP_NONE;
     lnp_gen++;
     lnp_name(k, nm);
@@ -1343,7 +1349,8 @@ UI_SMALL static void lnp_scene_now(uint32_t n)           /* (v0.3) the part that
 static uint32_t lnp_nsv;                                 /* the scene change held back (NOT SAVED), since */
 /* (1.4.4, QA QF-04, the coordinator) a song picked without a question (the pedal's SONG- / SONG+ and PART#, a Program
  * Change, the SMK-37's < > and pads), in rehearsal with edits not saved: the first asks, as a part does; the same
- * again within 2 s goes. Show never asks (nothing there is kept); a song already waiting was asked for */
+ * again within 2 s goes. Show never asks (nothing there is kept). (2.1, QA fuzz) A bank waiting asked for over what was
+ * not saved (lnp_cue_ok): another goes too; one cued with nothing to lose: another asks if something would be lost now */
 static uint8_t lnp_cap_nobpm;                            /* (1.4.4) lnp_cap_crc: the tempo as saved (lnp_stage.c) */
 /* (2.1, the coordinator on V21-04, found by Port on the VIBE) a preset edited and not STOREd is lost with the bank too
  * (a bank keeps its presets as stored, lnp_snd_edited), the bank itself saved or not: every bank change of rehearsal
@@ -1357,20 +1364,38 @@ UI_SMALL static int lnp_any_snd_edited(void)
             return 1;
     return 0;
 }
-UI_SMALL static int lnp_nsv_hold(void)
+UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of rehearsal would lose */
 {
     int u;
-    if (lnp_show || lnp_cue != LNP_NONE)
-        return 0;
     lnp_cap_nobpm = 1;                                   /* (the coordinator: a tempo tapped, the usual in rehearsal, */
     u = lnp_unsaved() || lnp_any_snd_edited();           /* does not ask; it goes as any change does; 2.1: a preset */
     lnp_cap_nobpm = 0;                                   /* edited not stored asks, V21-04) */
-    if (!u)
+    return u;
+}
+UI_SMALL static int lnp_nsv_hold(void)
+{
+    if (lnp_show)
+        return 0;
+    if ((lnp_cue != LNP_NONE && lnp_cue_ok) || !lnp_nsv_lost())
         return 0;
     if (lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000) {
         lnp_nsv = 0;
         return 0;
     }
+    lnp_nsv = fm1_ms | 1u;
+    ui_message("NOT SAVED: AGAIN TO GO");
+    return 1;
+}
+/* (2.1, QA fuzz, the coordinator) the bank waiting, at the moment it would load (its STOP, its bar, the same side
+ * again: lnp_song_dir), in rehearsal, cued with nothing to lose and something edited since: not loaded. The cue gone,
+ * "NOT SAVED: AGAIN TO GO" with lnp_nsv_hold's 2 s: the wheel, a pedal, < > again within them cue it again and it goes
+ * (lnp_cue_ok, no second question). 1: held. Show: it goes, as always */
+UI_SMALL static int lnp_cue_held(void)
+{
+    if (lnp_show || lnp_cue == LNP_NONE || lnp_cue_ok || !lnp_nsv_lost())
+        return 0;
+    lnp_cue = LNP_NONE, lnp_qsong = 0, lnp_qpos = LNP_NONE;
+    lnp_gen++;
     lnp_nsv = fm1_ms | 1u;
     ui_message("NOT SAVED: AGAIN TO GO");
     return 1;
