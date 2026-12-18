@@ -8,6 +8,7 @@
  *   build/host/yei_render OUTDIR        (build/gen/yei_files.h and yei_logos.h first: tests/yei_render.sh) */
 #define UI_TEST_NO_MAIN 1
 #define JR_HOST 1
+#define YEI_STORE_RAM 1                    /* (yei_store.c: the store in RAM) */
 #include "ui_test.c"
 #include "yei_files.h"
 

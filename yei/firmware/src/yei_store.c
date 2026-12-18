@@ -736,6 +736,53 @@ int yei_order_set(const uint16_t *list, uint16_t n)
     return 0;
 }
 
+#elif defined(YEI_STORE_RAM) /* (host tests of the panel, tests/yei_render.c: the store in RAM, the natural order) */
+static up_rec_t ys_ram[YEI_PRESET_MAX];
+static uint8_t ys_has[YEI_PRESET_MAX];
+static int ys_put_rec(uint32_t p, const up_rec_t *r)
+{
+    ys_ram[p] = *r;
+    ys_has[p] = 1;
+    yei_store_gen++;
+    return 0;
+}
+static int ys_get_rec(uint32_t p, up_rec_t *r)
+{
+    if (p >= YEI_PRESET_MAX || !ys_has[p])
+        return 0;
+    *r = ys_ram[p];
+    return 1;
+}
+static int ys_ord_begin(uint32_t n) { (void)n; return YEI_EFLASH; }
+static int ys_ord_chunk(uint32_t c, const uint16_t *v, uint32_t cnt) { (void)c; (void)v; (void)cnt; return YEI_EFLASH; }
+void yei_store_init(void) {}
+int yei_store_edited(uint16_t preset) { return preset < YEI_PRESET_MAX && ys_has[preset]; }
+uint16_t yei_store_count(void)
+{
+    uint16_t n = 0;
+    for (uint32_t i = 0; i < YEI_PRESET_MAX; i++)
+        n += ys_has[i];
+    return n;
+}
+int yei_order_custom(void) { return 0; }
+int yei_store_reset(uint16_t preset)
+{
+    if (preset >= YEI_PRESET_MAX)
+        return YEI_EARG;
+    ys_has[preset] = 0;
+    yei_store_gen++;
+    return 0;
+}
+int yei_store_reset_all(void)
+{
+    memset(ys_has, 0, sizeof ys_has);
+    yei_store_gen++;
+    return 0;
+}
+uint16_t yei_order_at(uint16_t pos) { return pos < YEI_NPRESETS ? pos : 0; }
+uint16_t yei_order_pos(uint16_t preset) { return preset < YEI_NPRESETS ? preset : YEI_NPRESETS; }
+int yei_order_set(const uint16_t *list, uint16_t n) { (void)list; return n > YEI_NPRESETS ? YEI_EARG : YEI_EFLASH; }
+
 #else /* no store on this build (the FM-1, or no flash): every preset is factory, the natural order */
 static int ys_put_rec(uint32_t p, const up_rec_t *r) { (void)p; (void)r; return YEI_EFLASH; }
 static int ys_get_rec(uint32_t p, up_rec_t *r) { (void)p; (void)r; return 0; }

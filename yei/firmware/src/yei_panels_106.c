@@ -17,7 +17,7 @@
 #define J6_SYS 0x9646FFu
 
 /* WAVE (E0: 0 SAW, 1 PLS, 2 S+P, 3 OFF) from the PULSE and SAW switches */
-static void j6_wave(int saw, int pls) { yei_put(t, P_E0, saw && pls ? 2 : saw ? 0 : pls ? 1 : 3); }
+static void j6_wave(int saw, int pls) { yei_put(TSEL, P_E0, saw && pls ? 2 : saw ? 0 : pls ? 1 : 3); }
 static int32_t j6_range(const track_t *t) { return t->p[P_TRANS] <= -12 ? 0 : t->p[P_TRANS] >= 12 ? 2 : 1; }
 
 static void j6_pad(int p)
