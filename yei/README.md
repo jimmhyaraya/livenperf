@@ -16,8 +16,8 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 | J-106 | a 1984 six-voice polysynth and its 1982 sibling (groups A-D) | JUNO (Jr-106) |
 | J-MINI | a classic three-oscillator mono synth (group M) | LADDER (LIVEnPERF) |
 | J-PRO | a classic five-voice polysynth with poly-mod (group P) | POLYMOD (LIVEnPERF) |
-| J-COMBO | a 60s transistor combo organ (group O) | WHEEL, combo registrations |
-| JC80 | a classic eight-voice dual-layer polysynth (group E) | DUAL |
+| J-FISA | a 60s transistor combo organ (group O) | WHEEL, combo registrations |
+| J-C80 | a classic eight-voice dual-layer polysynth (group E) | DUAL |
 
 Every synth has the same layout: eight knobs in three pages (pad 1 changes page), its parameters always on screen as
 bars, its switches on the lit pads, the faders as the envelope, the arpeggiator, and SEQ / SEQ PLAY as the synth's
@@ -60,7 +60,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 SAW, 5 TRI, 6 SQR, 7 PULSE, 8 GLIDE, 9 OSC 2 
 
 Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 HOLD, 15 ARP, 16 MANUAL
 
-#### J-COMBO
+#### J-FISA
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
@@ -70,7 +70,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9
 
 Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 VIB ON, 5 VIB FAST, 6 PERC, 7 ROTARY, 8 BASS, 9 GARAGE, 10 SKA, 11 SURF, 12 PSYCH, 13 BRIGHT, 14 HOLD, 15 ARP, 16 DEEP
 
-#### JC80
+#### J-C80
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
@@ -80,9 +80,9 @@ Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 VIB ON, 5 VIB FAST, 6 PERC, 7 ROTARY, 8 BASS,
 
 Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 LAYER I, 11 LAYER II, 12 I+II, 13 LFO WAVE, 14 HOLD, 15 ARP, 16 MANUAL
 
-J-COMBO's REGISTRATION (K1) steps only the 8 COMBO registrations, by the pads' names: GARAGE SKA SURF PSYCH BRIGHT
+J-FISA's REGISTRATION (K1) steps only the 8 COMBO registrations, by the pads' names: GARAGE SKA SURF PSYCH BRIGHT
 MELLOW DEEP SOLO (MELLOW and SOLO are on K1 only). A pad that switches something off and on again (J-MINI GLIDE,
-J-COMBO VIB ON and PERC, J-PRO B LO FREQ) puts back the value the preset had; after another preset is loaded, its
+J-FISA VIB ON and PERC, J-PRO B LO FREQ) puts back the value the preset had; after another preset is loaded, its
 default.
 
 ## Presets

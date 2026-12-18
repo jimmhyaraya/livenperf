@@ -131,10 +131,10 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define ENGI_PHYS 9u
 #define ENGI_DRUM 10u
 #define ENGI_JUNO 13u            /* Jr-106 (FELUCCA_JUNO) */
-#define ENGI_WHEEL 7u            /* Yei Edition: J-COMBO (WHEEL with its COMBO registrations) */
+#define ENGI_WHEEL 7u            /* Yei Edition: J-FISA (WHEEL with its COMBO registrations) */
 #define ENGI_LADDER 14u          /* Yei Edition (FELUCCA_JUNO): J-MINI, LIVEnPERF's LADDER (eng_ladder.c) */
 #define ENGI_POLYMOD 15u         /* Yei Edition (FELUCCA_JUNO): J-PRO, LIVEnPERF's POLYMOD (eng_polymod.c) */
-#define ENGI_DUAL 16u            /* Yei Edition (FELUCCA_JUNO): JC80, DUAL (eng_dual.c) */
+#define ENGI_DUAL 16u            /* Yei Edition (FELUCCA_JUNO): J-C80, DUAL (eng_dual.c) */
 /* PHYS MODEL DRUM (MODEL 4, before 1.0) -> the DRUM engine, its E values in place: {MODEL, TUNE, TONE, DECY,
  * SNAP, ACC, KICK 0..127, PERC 0..127} -> {KIT, TUNE, TONE, DECY, SNAP, ACC, KICK 0..1, DRV 0}. 1 = it was one
  * (its engine is ENGI_DRUM now); projects (project.c) and user presets (upreset.c) */

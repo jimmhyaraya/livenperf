@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Fabio Lopes Music (FLM Firmware Lab)
  * Jr-106: the SMK-37 Pro's panel and screen for the JUNO engine (eng_juno.c), as the approved panel map has them.
  * LIVEnPERF Yei Edition: the same panel made table-driven, one yei_panel_t per synth (yei_panel.h, yei_panels_*.c):
- * J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-COMBO (WHEEL), JC80 (DUAL). The selected track's engine picks the panel
+ * J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80 (DUAL). The selected track's engine picks the panel
  * (yei_panel_for); active while that track plays a Yei synth and the screen is on HOME with no menu, layer or dialog
  * open (jr_active). Anything else is Felucca as ever.
  *   K1..K8      three pages of the panel's (yei_page_t), PAD 1 (KNOBS) or KNOB BANK cycles them, each in its colour.
@@ -17,7 +17,7 @@
  *   PADS        SWITCHES layer: pad 1 KNOBS and pad 3 GROUP (the framework's), the others the synth's (pad_press /
  *               pad_lit; J-106: RANGE PULSE SAW PWM-LFO/MAN ENV+/- ENV/GATE | CHORUS OFF I II I+II, LFO TRIG, HOLD, ARP,
  *               MANUAL). PATCH layer (PATCH tapped): top row = BANK, bottom row = NUMBER, OCT- / OCT+ = the group
- *               (A B: 106, C D: 60, M: J-MINI, P: J-PRO, O: J-COMBO, E: JC80, U: the user's; an empty group is skipped)
+ *               (A B: 106, C D: 60, M: J-MINI, P: J-PRO, O: J-FISA, E: J-C80, U: the user's; an empty group is skipped)
  *   PATCH       tap: the PATCH layer; held: the menu (Felucca's HOME; Yei: RESTORE ALL there). < / > and K4 on Felucca
  *               pages: the presets in the order yei_order_at gives (yei_store.c; the web editor sets it)
  *   BT          tap: SAVE in place (the user's version of the preset, yei_store_save; a U preset: its slot again);
@@ -56,7 +56,7 @@ static int jr_user_info(uint32_t k, char *name);    /* (upreset.c: 1 = slot k ho
 static void apply_preset_rec(track_t *t, uint32_t pi, const preset_t *over);   /* (ui.c) */
 
 #ifndef ENGI_WHEEL
-#define ENGI_WHEEL 7u                                /* (engines.c: WHEEL, J-COMBO's engine) */
+#define ENGI_WHEEL 7u                                /* (engines.c: WHEEL, J-FISA's engine) */
 #endif
 #ifdef ENGI_LADDER                                   /* (an engine not in this build: its group is empty) */
 #define YEI_E_MONO ENGI_LADDER
@@ -428,7 +428,7 @@ static void jr_turn(uint32_t j, int32_t s)
     case YEI_K_PWM:                                     /* PWM: the width (MAN) or the LFO depth (LFO) */
         jr_step(t, jr_pwm_lfo(t) ? P_LD_SHP : P_E1, s, j, 0);
         return;
-    case YEI_K_CREG: {                                  /* J-COMBO REGISTRATION: the 8 COMBO ones, as an enum */
+    case YEI_K_CREG: {                                  /* J-FISA REGISTRATION: the 8 COMBO ones, as an enum */
         int32_t i = jr_creg(t->p[P_E0]);
         i = i < 0 ? (s > 0 ? 0 : 7) : clamp(i + s, 0, 7);
         jr_put(t, P_E0, JR_CRG[i]);
@@ -615,7 +615,7 @@ static void jr_mark_edit(const track_t *t)
 }
 /* (ui.c midi_pc_load) MIDI Program Change n on a Yei synth's selected track: the patch the panel's PATCH would load
  * (jr_load: the user's version when there is one), numbered within the current group's synth: 0.. the presets of its
- * groups from the current pair on (J-106: A B, or C D; J-COMBO: O alone, never the WHEEL's other sounds), U its slots.
+ * groups from the current pair on (J-106: A B, or C D; J-FISA: O alone, never the WHEEL's other sounds), U its slots.
  * A program past the last, or an empty U slot, is ignored. 0: not the panel's (Felucca's own load) */
 static int jr_midi_pc(track_t *t, uint32_t n)
 {

@@ -5,7 +5,7 @@
  *
  * A panel: 3 pages of 8 knobs (pad 1 / KNOB BANK cycle them), 16 pads (pad 1 KNOBS and pad 3 GROUP belong to the
  * framework; the others are the synth's switches: pad_press / pad_lit), the colours of the screen's bands, its logo
- * (drawn striped, tools/gen_jr_logo.py: J-106, J-MINI, J-PRO, J-COMBO, JC80) and what SEQ / SEQ PLAY do (seq_btn).
+ * (drawn striped, tools/gen_jr_logo.py: J-106, J-MINI, J-PRO, J-FISA, J-C80) and what SEQ / SEQ PLAY do (seq_btn).
  *
  * yei_knob_t.param: a track parameter P_xxx (P_E0..P_E7 or a common one), or one of the YEI_K_* below (the globals
  * and the few knobs that are more than one parameter). show: 0 the value as 0.0 .. 10.0 over [max(0, min), max] (a
@@ -27,7 +27,7 @@ typedef struct { const char *name; uint16_t col; yei_knob_t k[8];
 typedef struct { const char *name; uint32_t col;                  /* pad LED colour 0xRRGGBB */ } yei_pad_t;
 typedef struct yei_panel {
     uint8_t engi;                   /* ENGI_xxx this panel drives */
-    const char *logo;               /* "J-106", "J-MINI", "J-PRO", "J-COMBO", "JC80" (drawn in the striped logo style) */
+    const char *logo;               /* "J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80" (drawn in the striped logo style) */
     const char *model;              /* bottom band text: NO trademarks (the per-group text below) */
     uint16_t band, band2, seg;      /* RGB565: preset band, bottom band, 7-segment digits */
     yei_page_t pg[3];
@@ -51,12 +51,12 @@ const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
 #define YEI_K_TUNE    0xF4u        /* fine tune, global, in cents (G_TUNE) */
 #define YEI_K_ENV     0xF5u        /* P_ED_FLT's amount 0.0 .. 10.0; its sign is a pad's (yei_env_flip): "ENV -" */
 #define YEI_K_PWM     0xF6u        /* J-106: the pulse width (P_E1, MAN) or its LFO depth (P_LD_SHP, LFO): pad PWM */
-#define YEI_K_CREG    0xF7u        /* J-COMBO: REGISTRATION (P_E0) through the 8 COMBO ones only (eng_wheel.c REG 16..23),
+#define YEI_K_CREG    0xF7u        /* J-FISA: REGISTRATION (P_E0) through the 8 COMBO ones only (eng_wheel.c REG 16..23),
                                     * by the pads' names (JR_CRN / JR_CRG below): GARAGE SKA SURF PSYCH BRIGHT MELLOW
                                     * DEEP SOLO (a tonewheel one, from older data: its own name, the first turn to GARAGE /
                                     * SOLO) */
 
-/* J-COMBO's COMBO registrations (YEI_K_CREG, the pads: yei_panels_combo.c) in the panel's order, by the pads' names */
+/* J-FISA's COMBO registrations (YEI_K_CREG, the pads: yei_panels_combo.c) in the panel's order, by the pads' names */
 static const char *const JR_CRN[8] = {"GARAGE", "SKA", "SURF", "PSYCH", "BRIGHT", "MELLOW", "DEEP", "SOLO"};
 static const uint8_t JR_CRG[8] = {20, 18, 19, 22, 17, 23, 21, 16};   /* eng_wheel.c C-FUL C-STR C-RED C-MIX C-248
                                                                     * C-SFT C-BAS C-FLT */
@@ -70,10 +70,10 @@ static inline int32_t jr_creg(int32_t v)                /* the position of REG v
 }
 
 /* ---- the preset numbers (yei_store.c, yei_order_*, the web editor): group * 64 + bank * 8 + number ----
- * A B C D: J-106 (JUNO's 256 factory patches), M: J-MINI, P: J-PRO, O: J-COMBO, E: JC80 (each engine's own preset
+ * A B C D: J-106 (JUNO's 256 factory patches), M: J-MINI, P: J-PRO, O: J-FISA, E: J-C80 (each engine's own preset
  * table, the first 64 at most; an engine missing from the build: an empty group, skipped), U: the user's (Felucca's 32
  * user slots, banks 1..4: a slot holding a sound of a Yei synth). A number whose slot holds nothing is skipped by < / >.
- * (JC80's E came in before U: U's numbers moved from 448..511 to 512..575; the store never keeps a version of a U
+ * (J-C80's E came in before U: U's numbers moved from 448..511 to 512..575; the store never keeps a version of a U
  * number, only an order may name one, and a stored order's numbers past it follow in natural order) */
 #define YEI_GSIZE 64u
 enum { YEI_GA, YEI_GB, YEI_GC, YEI_GD, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GU, YEI_NGRP };

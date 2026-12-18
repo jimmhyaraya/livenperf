@@ -442,7 +442,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_engines_test" tests/yei_engines_test.c -lm
     run "Yei Edition: J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL COMBO), J-80 (DUAL): every preset loads, sounds, no overflow / clipping, levels, CPU per voice vs JUNO" "$OUT/yei_engines_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_panels_test" tests/yei_panels_test.c -lm
-    run "Yei Edition: the J-MONO / J-FIVE / J-COMBO / J-80 panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
+    run "Yei Edition: the J-MINI / J-PRO / J-FISA / J-C80 panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
     run "regression: golden renders, health, voices, CPU budget (2ND CORE OFF: one core)" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     $CC -O2 -w -DFELUCCA_CPU2=0 -Ibuild/gen -Ifirmware/src -o "$OUT/regress_cpu2_0" tests/regress.c -lm

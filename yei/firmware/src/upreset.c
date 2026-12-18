@@ -614,7 +614,7 @@ static void up_ui(uint32_t op, uint32_t k) { up_ui_named(op, k, 0, 0); }
 
 #if JR106
 /* Jr-106 (jr106.c): 1 = user slot k holds a JUNO sound (the U group), its name as stored (b holds 13). Yei Edition:
- * the sound of any Yei synth (yei_panel_for: J-106, J-MINI, J-PRO, J-COMBO) */
+ * the sound of any Yei synth (yei_panel_for: J-106, J-MINI, J-PRO, J-FISA) */
 static int jr_user_info(uint32_t k, char *b)
 {
     const up_rec_t *r;

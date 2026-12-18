@@ -9,7 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Yei Edition — emulator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23d62828%22/%3E%3Crect x=%224%22 y=%224%22 width=%228%22 height=%228%22 fill=%22%23fff%22/%3E%3C/svg%3E">
-<meta name="description" content="LIVEnPERF Yei Edition running in the browser: five synths (J-106, J-MINI, J-PRO, J-COMBO, JC80) on an emulated 37-key controller, built from the same code that runs on the keyboard.">
+<meta name="description" content="LIVEnPERF Yei Edition running in the browser: five synths (J-106, J-MINI, J-PRO, J-FISA, J-C80) on an emulated 37-key controller, built from the same code that runs on the keyboard.">
 <style>
 :root { --bg: #18181b; --fg: #e8e8ea; --dim: #9a9aa0; --body: #232326; --body2: #1b1b1e; --edge: #38383d;
         --btn: #2e2e33; --btn-fg: #b8b8be; --lit: #fff1c9; --accent: #d62828; color-scheme: dark; }
@@ -103,7 +103,7 @@ footer p { margin: 0 0 6px; }
 <body>
 <header>
   <h1>LIVEnPERF <span>Yei Edition</span> — emulator</h1>
-  <p>Five synths — J-106, J-MINI, J-PRO, J-COMBO and JC80 — on a 37-key controller with a screen, 8 knobs, 4 faders and 16 pads, running in your browser from the same code as the firmware.</p>
+  <p>Five synths — J-106, J-MINI, J-PRO, J-FISA and J-C80 — on a 37-key controller with a screen, 8 knobs, 4 faders and 16 pads, running in your browser from the same code as the firmware.</p>
 </header>
 
 <div class="stage"><div class="scaler" id="scaler"><div class="device" id="device">
@@ -177,7 +177,7 @@ footer p { margin: 0 0 6px; }
   <div>
     <h2>The panel</h2>
     <ul>
-      <li><b>&lt; / &gt;</b> step through every patch of every synth. <b>PATCH</b> turns the pads into banks (top row) and numbers (bottom row); <b>OCT− / OCT+</b> then choose the group: A B C D (J-106), M (J-MINI), P (J-PRO), O (J-COMBO), E (JC80), U (yours).</li>
+      <li><b>&lt; / &gt;</b> step through every patch of every synth. <b>PATCH</b> turns the pads into banks (top row) and numbers (bottom row); <b>OCT− / OCT+</b> then choose the group: A B C D (J-106), M (J-MINI), P (J-PRO), O (J-FISA), E (J-C80), U (yours).</li>
       <li><b>K1–K8</b> edit the page shown; <b>pad 1</b> or <b>KNOB BANK</b> changes the page. The other pads are the synth's switches.</li>
       <li><b>Faders</b>: the envelope (ATTACK, DECAY, SUSTAIN, RELEASE); <b>FADER BANK</b> switches to level, pan and the sends.</li>
       <li><b>BT</b> saves the sound; hold it 2 s to write it to the U group. Hold <b>SEQ REC</b> 2 s to go back to the factory sound. Hold <b>PATCH</b> for the menu.</li>

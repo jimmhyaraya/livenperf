@@ -40,7 +40,7 @@
  * percussion run once per block. State: the per-track rotor and bar gains (drw_trk) and the
  * per-voice phases / gains (drw_vc) live here, indexed by part and voice; voice_t is unused.
  *
- * Yei Edition (LIVEnPERF Yei Edition, 2026-12-18): this engine is J-COMBO there. The COMBO registrations below
+ * Yei Edition (LIVEnPERF Yei Edition, 2026-12-18): this engine is J-FISA there. The COMBO registrations below
  * (REG 16..23, DRW_NREG / DRW_COMBO / DRW_CMB_LIM, drw_trk_t.combo, the WT_COMBO tone in wheel_render) were
  * written in LIVEnPERF (its eng_drawbar.c, which descends from this file; branch v20-sounds, "after 1.2.3",
  * Jimmhy Araya, 2026-12-13) and are GPL-3.0-only, as wt_combo.h; the COMBO presets and WHEEL_X are Yei Edition's.
@@ -308,7 +308,7 @@ static const preset_t WHEEL_PRESETS[] = {
     {"GOSPEL", {6, 0, 0, 0, 1, 60, 40, 2}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 40), PAT(6)},
     {"SOFT FLUTE", {1, 0, -2, 0, 0, 10, 0, 1}, {0, 64, 127, 55}, 0, 0, FX(0, 20, 15, 55), PAT(5)},
     {"ROCK DRIVE", {7, 0, 0, 0, 0, 70, 100, 2}, {0, 64, 127, 40}, 0, 0, FX(35, 0, 10, 25), PAT(4)},
-    /* Yei Edition: J-COMBO's sounds, group O (WHEEL_COMBO_P0 on, three banks of 8). The first seven are LIVEnPERF's
+    /* Yei Edition: J-FISA's sounds, group O (WHEEL_COMBO_P0 on, three banks of 8). The first seven are LIVEnPERF's
      * COMBO presets (eng_drawbar.c, after 1.2.3), as they were; their vibrato, transpose and level trim: WHEEL_X */
     {"GARAGE ORG", {20, 0, 0, 0, 0, 40, 60, 0}, {0, 64, 127, 30}, 0, 0, FX(20, 0, 6, 16)},           /* O11 */
     {"SKA ORGAN", {18, 0, 0, 0, 0, 30, 10, 0}, {0, 70, 40, 20}, 0, 0, FX(0, 0, 14, 16)},
@@ -335,7 +335,7 @@ static const preset_t WHEEL_PRESETS[] = {
     {"PSYCH LEAD", {19, 0, 0, 2, 0, 30, 60, 2}, {0, 64, 127, 40}, 0, 1, FX(0, 0, 30, 40)},
     {"LO BASS", {21, 2, 0, 0, 0, 40, 0, 0}, {0, 64, 127, 12}, 0, 1, FX(0, 0, 0, 6)},
 };
-#define WHEEL_COMBO_P0 5u        /* (Yei Edition) the first COMBO preset: J-COMBO's group O is WHEEL_PRESETS[5..28] */
+#define WHEEL_COMBO_P0 5u        /* (Yei Edition) the first COMBO preset: J-FISA's group O is WHEEL_PRESETS[5..28] */
 #ifdef YEI_PX
 /* (Yei Edition) the rest of each COMBO preset (as LIVEnPERF's preset_t.x): up to four (track parameter id + 1,
  * value) pairs, set after the load (engines.c yei_preset_x). The vibrato is LFO > PITCH (P_LD_PIT) at P_LRATE; the

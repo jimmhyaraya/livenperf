@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: host tests of the engines J-MINI (LADDER, 14), J-PRO (POLYMOD, 15), J-COMBO (WHEEL's COMBO sounds, 7)
- * and JC80 (DUAL, 16),
+/* Yei Edition: host tests of the engines J-MINI (LADDER, 14), J-PRO (POLYMOD, 15), J-FISA (WHEEL's COMBO sounds, 7)
+ * and J-C80 (DUAL, 16),
  * with the same sources as the firmware (through hostsim.c, as regress.c):
  *   1. every factory preset of the three loads as ui.c apply_preset_to loads it (the defaults, the preset, the
  *      engines.c yei_preset_x extras): every value in its range, the names short and free of trademarks;
@@ -12,14 +12,14 @@
  *      LEVELS=1 next to JUNO's (the trims of the presets: eng_ladder.c LADDER_X ..);
  *   4. CPU: ns per sample per voice of each preset with 8 keys held (the engine's voice cap), against JUNO's heaviest
  *      of its first 64 patches (hostsim.c tracks_cost: the fastest of four 2 s stretches, idle subtracted). The ratio
- *      is checked against YEI_CPU_MAX x JUNO, JC80's against YEI_CPU_MAX80 (its eight voices) (CPU=0 skips this part).
+ *      is checked against YEI_CPU_MAX x JUNO, J-C80's against YEI_CPU_MAX80 (its eight voices) (CPU=0 skips this part).
  *   build/host/yei_engines_test      (tests/run_tests.sh builds and runs it) */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
 
-#define YEI_CPU_MAX 1.6           /* a J-MINI / J-PRO / J-COMBO voice: at most this many JUNO voices */
-#define YEI_CPU_MAX80 1.0         /* a JC80 voice: at most one JUNO voice (eight of them, the JUNO six) */
+#define YEI_CPU_MAX 1.6           /* a J-MINI / J-PRO / J-FISA voice: at most this many JUNO voices */
+#define YEI_CPU_MAX80 1.0         /* a J-C80 voice: at most one JUNO voice (eight of them, the JUNO six) */
 #define LIM_RAW (8 * 32768)       /* one voice into track_render: at most 8x full scale (a Q15 voice is out << 1 of VOICE_FS;
                                    * the ladder's resonance and the mixer drive go past it by design, as in LIVEnPERF);
                                    * past this, a sum of eight could wrap int32 in fx.c */
@@ -30,7 +30,7 @@
 #define NYE 4u
 static const struct { uint32_t e, p0, own; const char *panel; double cpu; } YE[NYE] = {
     {ENGI_LADDER, 0, 12, "J-MINI", YEI_CPU_MAX}, {ENGI_POLYMOD, 0, 12, "J-PRO", YEI_CPU_MAX},
-    {ENGI_WHEEL, WHEEL_COMBO_P0, WHEEL_COMBO_P0 + 7, "J-COMBO", YEI_CPU_MAX}, {ENGI_DUAL, 0, 0, "JC80", YEI_CPU_MAX80},
+    {ENGI_WHEEL, WHEEL_COMBO_P0, WHEEL_COMBO_P0 + 7, "J-FISA", YEI_CPU_MAX}, {ENGI_DUAL, 0, 0, "J-C80", YEI_CPU_MAX80},
 };
 static int fails;
 #define FAIL(...) (printf("FAIL: " __VA_ARGS__), printf("\n"), fails++)

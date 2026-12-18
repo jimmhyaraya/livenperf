@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* DUAL (LIVEnPERF Yei Edition, 2026-12-18): JC80's engine, engine 16 (core.h ENGI_DUAL), written for the Yei Edition.
+/* DUAL (LIVEnPERF Yei Edition, 2026-12-18): J-C80's engine, engine 16 (core.h ENGI_DUAL), written for the Yei Edition.
  * Inspired by a classic 1977 eight-voice polysynth: every voice is two layers (I and II) of one oscillator each, mixed
  * into a 12 dB high-pass filter in series with a 12 dB resonant low-pass filter, with an initial-level transient on
  * the filter, touch (channel pressure) opening the filter and adding vibrato, and a sub-oscillator style LFO.
@@ -15,7 +15,7 @@
  *   IL    the filter envelope's INITIAL LEVEL: a signed offset of the cutoff at the note's start that decays to 0
  *         with the envelope's DEC time; the ATTACK LEVEL is the track's ENV > FLT (the ADSR to the filter)
  * The LFO is the track's (SIN TRI SAW SQR S&H; LFO > PITCH / FLT / AMP / SHP). The touch: channel pressure (t->at,
- * MIDI 0xD0; JC80's SEQ held sets it full) up to ~+20 filter steps and up to +-0.5 semitone of vibrato from the LFO.
+ * MIDI 0xD0; J-C80's SEQ held sets it full) up to ~+20 filter steps and up to +-0.5 semitone of vibrato from the LFO.
  * The pitch wheel bends as ever: a ribbon's slide.
  *
  * Approximated, for the CPU (one voice at most ~1x JUNO's heaviest on the host, tests/yei_engines_test.c): the two

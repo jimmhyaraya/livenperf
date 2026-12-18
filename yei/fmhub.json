@@ -1,5 +1,5 @@
 {
-  "what": "Five classic-inspired synths in one firmware: J-106 (80s six-voice poly), J-MINI (three-oscillator mono), J-PRO (five-voice poly-mod), JC80 (eight-voice dual-layer) and J-COMBO (60s combo organ). Eight knobs in three pages, lit pads as switches, faders as the envelope, arpeggiator, saves in place. Built on Jr-106 by FLM Firmware Lab. Beta.",
+  "what": "Five classic-inspired synths in one firmware: J-106 (80s six-voice poly), J-MINI (three-oscillator mono), J-PRO (five-voice poly-mod), J-C80 (eight-voice dual-layer) and J-FISA (60s combo organ). Eight knobs in three pages, lit pads as switches, faders as the envelope, arpeggiator, saves in place. Built on Jr-106 by FLM Firmware Lab. Beta.",
   "author": "Jimmhy Araya",
   "kinds": [
     "synth"
@@ -12,7 +12,7 @@
   "cheat": "https://livenperf.jimmhy.band/yei/",
   "image": "docs/fmhub.png",
   "color": "#8B1E3F",
-  "sounds": "The five synths are synthesised voices. The J-106 groups A-D use the classic 80s polysynth patch data as shipped in Ultramaster KR-106 and Jr-106 (GPL-3.0); the J-MINI, J-PRO, J-COMBO and JC80 presets are LIVEnPERF's own (GPL-3.0). The package also carries Felucca's CC0 and GPL-3.0 samples (not used by the five synths). Product names of other makers are trademarks of their owners; LIVEnPERF Yei Edition is not affiliated with them, nor with M-VAVE.",
+  "sounds": "The five synths are synthesised voices. The J-106 groups A-D use the classic 80s polysynth patch data as shipped in Ultramaster KR-106 and Jr-106 (GPL-3.0); the J-MINI, J-PRO, J-FISA and J-C80 presets are LIVEnPERF's own (GPL-3.0). The package also carries Felucca's CC0 and GPL-3.0 samples (not used by the five synths). Product names of other makers are trademarks of their owners; LIVEnPERF Yei Edition is not affiliated with them, nor with M-VAVE.",
   "built_on": [
     "Jr-106 (FLM Firmware Lab, Fabio Lopes Music)",
     "Felucca (Leo Kuroshita, Hügelton Instruments)",
@@ -23,7 +23,7 @@
   "license": "GPL-3.0-only",
   "verify": "PASTE-THE-HUB-CODE-HERE",
   "smk37": {
-    "what": "Five classic-inspired synths for the SMK-37, played the same way: J-106, J-MINI, J-PRO, JC80 and J-COMBO, every parameter on screen.",
+    "what": "Five classic-inspired synths for the SMK-37, played the same way: J-106, J-MINI, J-PRO, J-C80 and J-FISA, every parameter on screen.",
     "install": "https://livenperf.jimmhy.band/yei/install/",
     "guide": "https://livenperf.jimmhy.band/yei/"
   }

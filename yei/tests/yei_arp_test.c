@@ -202,7 +202,7 @@ static void t_drift(void)
 /* ---------------------------------------------------------------- YEI-A-02 --- */
 static const struct { const char *name; uint32_t preset; } SYN[5] = {
     {"J-106", 0u}, {"J-MINI", YEI_GM * YEI_GSIZE}, {"J-PRO", YEI_GP * YEI_GSIZE},
-    {"J-COMBO", YEI_GO * YEI_GSIZE}, {"JC80", YEI_GE * YEI_GSIZE},
+    {"J-FISA", YEI_GO * YEI_GSIZE}, {"J-C80", YEI_GE * YEI_GSIZE},
 };
 
 static void t_load_keeps_arp(void)

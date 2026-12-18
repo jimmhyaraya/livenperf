@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: the panel tables of J-MINI, J-PRO, J-COMBO and JC80 (firmware/src/yei_panels_*.c) on the host, with the
+/* Yei Edition: the panel tables of J-MINI, J-PRO, J-FISA and J-C80 (firmware/src/yei_panels_*.c) on the host, with the
  * engines and parameters of the firmware (hostsim.c) and the framework's helpers stubbed (yei_put: jr106.c jr_put's
  * write; yei_manual; ui_say):
  *   1. every knob of the OSC / FILTER .. pages is a real parameter (a track parameter or the engine's E0..E7, or one of
@@ -70,7 +70,7 @@ static int in_range(const track_t *t, uint32_t e, const char *what)
 }
 static int tm(const char *s)
 {
-    static const char *const TM[] = {"JUNO", "MOOG", "MINI", "PROPHET", "FARFISA", "VOX", "HAMMOND", "ROLAND", "LESLIE",
+    static const char *const TM[] = {"JUNO", "MOOG", "MINIMOOG", "PROPHET", "FARFISA", "VOX", "HAMMOND", "ROLAND", "LESLIE",
                                      "SEQUENTIAL", "YAMAHA", "CS-80", "CS80"};
     uint32_t k;
     for (k = 0; k < NELEM(TM); k++)
@@ -101,9 +101,9 @@ int main(void)
                         FAIL("%s FX K%u: not J-106's", P->logo, k + 1u);
                     continue;
                 }
-                if (id == YEI_K_CREG) {                 /* (J-COMBO's REGISTRATION: P_E0 through the COMBO ones) */
+                if (id == YEI_K_CREG) {                 /* (J-FISA's REGISTRATION: P_E0 through the COMBO ones) */
                     if (P->engi != ENGI_WHEEL)
-                        FAIL("%s %s K%u: COMBO registrations off J-COMBO", P->logo, P->pg[g].name, k + 1u);
+                        FAIL("%s %s K%u: COMBO registrations off J-FISA", P->logo, P->pg[g].name, k + 1u);
                     id = P_E0;
                 } else if (id >= YEI_K_VOLUME && id <= YEI_K_TUNE) {
                     if (id != YEI_K_TUNE)

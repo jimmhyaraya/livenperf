@@ -350,7 +350,7 @@ export const YEI_NAMES = {
   },
   {
    "letter": "O",
-   "synth": "J-COMBO",
+   "synth": "J-FISA",
    "engine": 7,
    "names": [
     "GARAGE ORG",
@@ -381,7 +381,7 @@ export const YEI_NAMES = {
   },
   {
    "letter": "E",
-   "synth": "JC80",
+   "synth": "J-C80",
    "engine": 16,
    "names": [
     "DUAL BRASS",

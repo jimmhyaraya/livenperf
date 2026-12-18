@@ -6,7 +6,7 @@ device with Web MIDI SysEx (Chrome, Edge or Opera; the browser asks for the SysE
 
 - Connect: pick the MIDI input and output (a port named Yei / LIVEnPERF / Felucca / SMK is picked by itself), INFO and
   YEI_INFO are read.
-- Preset order: every preset A11..D88 (J-106), M (J-MINI), P (J-PRO), O (J-COMBO), E (JC80) and U11..U48 (the user
+- Preset order: every preset A11..D88 (J-106), M (J-MINI), P (J-PRO), O (J-FISA), E (J-C80) and U11..U48 (the user
   slots) in the device's order (YEI_ORDER_GET). Drag and drop, ↑ ↓, "Top", filter by name / number / synth; "Write
   order" sends it (YEI_ORDER_SET, chunks of 96, in use with the last chunk) and reads it back; "Reset order" puts the
   factory order in the list (written as total 0).

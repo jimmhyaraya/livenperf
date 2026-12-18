@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: J-COMBO's panel (the 60s transistor combo organ; WHEEL with its COMBO registrations, eng_wheel.c, engine 7),
- * as the approved design has it (edicion-especial/fuente/build.py SYN: J-COMBO), on the panel framework (yei_panel.h).
+/* Yei Edition: J-FISA's panel (the 60s transistor combo organ; WHEEL with its COMBO registrations, eng_wheel.c, engine 7),
+ * as the approved design has it (edicion-especial/fuente/build.py SYN: J-FISA), on the panel framework (yei_panel.h).
  *   K1..K8   VOICES:  REGISTRATION (the 8 COMBO ones only, by the pads' names, YEI_K_CREG: GARAGE SKA SURF PSYCH
  *                     BRIGHT MELLOW DEEP SOLO; YEI-P-12), SUB 16', BODY 8' 4', TOP
  *                     (-8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, LEVEL
@@ -123,7 +123,7 @@ static void ycombo_seq(int which, int held)
 
 const yei_panel_t YEI_PCOMBO = {
     .engi = ENGI_WHEEL,
-    .logo = "J-COMBO",
+    .logo = "J-FISA",
     .model = "COMBO",
     .band = 0xC246u,   /* #c04a30 */
     .band2 = 0x2881u,   /* #2a100b: the band at 22 % */

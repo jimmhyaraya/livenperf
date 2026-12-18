@@ -6,8 +6,8 @@
     python3 tools/gen_yei_names.py [web/yei-editor/names.js]
 
 Preset number = group * 64 + bank * 8 + n (yei_panel.h YEI_GSIZE), groups A B C D M P O E U as jr106.c YEI_GROUPS:
-A-D the J-106's 256 (JUNO_PRESETS), M J-MINI (LADDER_PRESETS), P J-PRO (POLYMOD_PRESETS), O J-COMBO (WHEEL_PRESETS
-from 5, 24 of them), E JC80 (DUAL_PRESETS), U the 32 user slots (no factory names)."""
+A-D the J-106's 256 (JUNO_PRESETS), M J-MINI (LADDER_PRESETS), P J-PRO (POLYMOD_PRESETS), O J-FISA (WHEEL_PRESETS
+from 5, 24 of them), E J-C80 (DUAL_PRESETS), U the 32 user slots (no factory names)."""
 import json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,7 +62,7 @@ def main():
         ("A", "J-106", 13, juno[0:64]), ("B", "J-106", 13, juno[64:128]),
         ("C", "J-106", 13, juno[128:192]), ("D", "J-106", 13, juno[192:256]),
         ("M", "J-MINI", 14, mono[:64]), ("P", "J-PRO", 15, five[:64]),
-        ("O", "J-COMBO", 7, combo[5:5 + 24]), ("E", "JC80", 16, j80[:64]),
+        ("O", "J-FISA", 7, combo[5:5 + 24]), ("E", "J-C80", 16, j80[:64]),
         ("U", "USER", None, [""] * 32),
     ]
     data = {"gsize": 64, "groups": [{"letter": l, "synth": s, "engine": e, "names": n} for l, s, e, n in groups]}

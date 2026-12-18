@@ -12,7 +12,7 @@
 #pragma once
 #include <stdint.h>
 
-#define YEI_PRESET_MAX 576u              /* preset numbers 0..575 (the store's key space; 512 before JC80's group E: the
+#define YEI_PRESET_MAX 576u              /* preset numbers 0..575 (the store's key space; 512 before J-C80's group E: the
                                           * flash layout is the same, format 1) */
 #ifndef YEI_NPRESETS
 #define YEI_NPRESETS 256u                /* the presets the firmware has (the panel defines it before this header:
