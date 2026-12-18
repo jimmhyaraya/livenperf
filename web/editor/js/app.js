@@ -2187,7 +2187,7 @@ function deviceTab() {
   const remRow = (r, i) => {
     const kind = r.code === 0x80 ? "off" : r.code < 128 ? "cc" : "note", val = r.code === 0x80 ? 0 : r.code & 127;
     const put = (code, ch) => { GL.setRemote(raw, i, code, ch); touched(); render(); };
-    return h("tr", { class: clash.has(i) ? "dup" : "" }, h("td", {}, h("b", {}, r.name)),
+    return h("tr", { class: clash.has(i) ? "dup" : "" }, h("td", {}, h("b", {}, is21() ? ({ PAGES: "PRESET", LEVELS: "BANK" }[r.name] || r.name) : r.name)),   // (2.1: the two wheels are PRESET and BANK; same codes)
       h("td", {}, h("div", { class: "code" },
         h("select", { onchange: (e) => put(e.target.value === "off" ? 0x80 : e.target.value === "cc" ? GL.remoteDefault(i) & 127 : 0x80 + 60, r.ch) },
           opt("off", T("off"), kind), opt("cc", "CC", kind), opt("note", "NOTE", kind)),
