@@ -648,6 +648,9 @@ int main(int argc, char **argv)
                         break;
                 cnt[k]++;
                 all++;
+                if (k >= 3u && getenv("YEI_LONGNAMES"))      /* (the list for UX: the names below AF_P) */
+                    printf("yei: long name %c%u%u \"%s\" %u px in AF_P\n", YEI_GROUPS[g].letter, (unsigned)(l / 8u + 1u),
+                           (unsigned)(l % 8u + 1u), n, (unsigned)text_w(&AF_P, n));
                 wq = (uint32_t)text_w(&AF_Q, n);
                 if (w > 226u)
                     ok = 0;
