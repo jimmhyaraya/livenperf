@@ -127,7 +127,7 @@ static void vw_list_draw(void)
         vw_lscroll = (int16_t)(f - (at - 1) < 0 ? f - (at - 1) : 0);
     vw_lfirst = (uint8_t)f;
     if (!lnp_set.n)
-        vg_text("THE SET IS EMPTY", 240, 120, VG_BIG, VS_DIM, VG_CENTER);
+        vg_text(VT("THE SET IS EMPTY", "THE BANK LIST IS EMPTY"), 240, 120, VG_BIG, VS_DIM, VG_CENTER);
     for (row = 0; row < VW_LROWS && f + row < (int32_t)lnp_set.n; row++) {
         uint32_t i = (uint32_t)(f + row);
         int y = VW_LY + row * VW_LH, now = (int32_t)i == at, nx = (int32_t)i == cq;

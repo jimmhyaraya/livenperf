@@ -44,7 +44,7 @@ static void vd_top(const char *what, uint32_t lv)  /* the header: pick, transpor
         vg_rect(474 - w - 46, 14, 6, 10, VS_RE);
     vg_rect(0, 37, 480, 1, VS_SEP);
 }
-static const char *const VD_TAB[3] = {"GRID", "DRUM KIT", "SOUND"};
+static const char *const VD_TAB[3] = {"GRID", "DRUM KIT", VT("SOUND", "PRESET")};
 static int vd_tab_x(uint32_t k) { return 10 + (int)k * 110; }
 static void vd_tabs(const char *right)
 {

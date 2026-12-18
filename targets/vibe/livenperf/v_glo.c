@@ -59,7 +59,7 @@ static void vg_pages(void)                         /* GLO's pages, as SELECT wal
     uint32_t i;
     vg_np = vg_cp = 0;
     for (i = 0; i < NPAGES && vg_np < VG_MAXP; i++) {
-        uint32_t o = lnp_pg_ord(i);
+        uint32_t o = i;
         if (PAGES[o].fam != FAM_GLO || PAGES[o].scope == SC_SONG || PAGES[o].scope == SC_DRUM ||
             (o != ui.page && !page_shown(&PAGES[o])) || lnp_level(&PAGES[o]) != lnp_level(cur_page()))
             continue;

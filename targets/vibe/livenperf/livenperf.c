@@ -22,8 +22,7 @@
 #define LNP_VERSION "2.0"             /* (INFO, the splash: the VIBE port's own; a release passes -DLNP_VERSION) */
 #endif
 #ifndef LNP_V21
-#define LNP_V21 0                 /* (2.1, Jim 2026-12-18: presets first) PRESET / BANK / BANK LIST on the port's screens; 1 once
-                                   * the core's 2.1 (claude/v21-nav, v21-names) is in */
+#define LNP_V21 1                 /* (2.1, Jim 2026-12-18: presets first) PRESET, BANK, BANK LIST on the port's screens (the core 2.1, a6de79f) */
 #endif
 #if LNP_V21
 #define VT(old, new) new          /* (2.1) the port's words: SOUND > PRESET, SONG > BANK, SETLIST > BANK LIST */
@@ -126,11 +125,29 @@ static int8_t vb_label(uint32_t vb)               /* VIBE button -> FM-1 label (
     default: return -1;
     }
 }
+#ifndef V_LIST_SWAP
+#define V_LIST_SWAP 1                              /* (2.1) 0: the lists' wheels as the core's spec (A rows, B tabs) */
+#endif
+#if LNP_V21 && V_LIST_SWAP
+static int v_in_lists(void)                        /* (2.1) PRESETS, BANKS, BANK LIST: the level of the lists */
+{
+    const page_t *pg = cur_page();
+    return !lnp_stage && !ui.home && !ui.menu && pg->fam == FAM_SAVE &&
+           (pg->graph == GR_BROWSE || pg->graph == GR_LLIB || pg->graph == GR_LSET);
+}
+#endif
 static int8_t ve_role(uint32_t ve)                /* VIBE encoder -> FM-1 encoder role (EN_*), -1 = none */
 {
     switch (ve) {
     case VE_1: return EN_K1; case VE_2: return EN_K2; case VE_3: return EN_K3; case VE_4: return EN_K4;
-    case VE_A: return EN_PRESET; case VE_B: return EN_SELECT; case VE_DATA: return EN_ALGO;   /* (Jim 2026-12-15: levels left, pages right, as the SMK) */
+#if LNP_V21 && V_LIST_SWAP                         /* (2.1, the coordinator 2026-12-18 14:42, UX: in the lists B, the
+                                                    * presets' wheel, walks the rows, A the tabs: the core's roles crossed) */
+    case VE_A: return v_in_lists() ? EN_SELECT : EN_PRESET;
+    case VE_B: return v_in_lists() ? EN_PRESET : EN_SELECT;
+#else
+    case VE_A: return EN_PRESET; case VE_B: return EN_SELECT;
+#endif
+    case VE_DATA: return EN_ALGO;                   /* (Jim 2026-12-15: levels left, pages right, as the SMK) */
     default: return -1;
     }
 }

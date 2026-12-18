@@ -77,16 +77,19 @@ b = frameBox();
 ok(b && b.y0 > 278, `DATA: the row, F1 ${JSON.stringify(b)}`);
 turn(VE.DATA, 1);                                        // F2 SOUNDS
 tap(VB.ENTER); step(0.4);
-ok(view() === 9, `ENTER on F2: SOUNDS (view ${view()})`);
+ok(view() === 2, `ENTER on F2: PRESETS, the lists (2.1) (view ${view()})`);
 shot('focus-sounds');
 b = frameBox();
-ok(b !== null, `FOCUS stays on in SOUNDS ${JSON.stringify(b)}`);
+ok(b !== null, `FOCUS stays on in PRESETS ${JSON.stringify(b)}`);
 // up a level with A, as a stand-in: the pick, ENTER, DATA turned back
 for (let i = 0; i < 20; i++) turn(VE.DATA, -1);
 b = frameBox();
 ok(b && b.x0 < 10 && b.y1 < 45, `DATA back to the pick ${JSON.stringify(b)}`);
-tap(VB.ENTER); for (let i = 0; i < 4; i++) { turn(VE.DATA, -1); step(0.2); } tap(VB.ENTER); step(0.4);   // (the levels: a pause after each detent)
-ok(view() === 1, `A (levels) by DATA: back to STAGE (view ${view()})`);
+tap(VB.ENTER); turn(VE.DATA, 2); step(0.3); tap(VB.ENTER); step(0.4);   // (2.1: A in the lists, the tabs)
+ok(view() === 6, `A by DATA in the lists: BANK LIST (view ${view()})`);
+tap(VB.RETURN); step(0.4); tap(VB.RETURN); step(0.4);   // (FOCUS takes the first RETURN, the second goes up)
+ok(view() === 1, `RETURN: back to STAGE (view ${view()})`);
+if (!frameBox()) { tap(VB.ENTER, 0.8); step(0.2); }   // (FOCUS on again)
 // GLO by F1 with FOCUS
 turn(VE.DATA, 6); tap(VB.ENTER); step(0.4);
 ok(view() === 4, `F1 GLO by FOCUS (view ${view()})`);
@@ -100,7 +103,7 @@ tap(VB.RETURN); step(0.4);
 tap(VB.F1 + 1); step(0.4); tap(VB.RETURN); step(0.4);
 ok(view() === 1, `SOUNDS from STAGE: RETURN back to STAGE (view ${view()})`);
 // NAME (SONG > NAME): its touch keyboard with FOCUS, a letter written by DATA + ENTER
-tap(VB.F1 + 1); step(0.4); turn(VE.A, -1); step(0.4);   // SOUNDS, up to SONG by A (RETURN goes back to STAGE: QA D-1)
+tap(VB.F1 + 1); step(0.4); turn(VE.A, 1); step(0.4); tap(VB.ENTER); step(0.4);   // (2.1) PRESETS, BANKS by A, ENTER opens the bank
 for (let i = 0; i < 3 && view() !== 7; i++) { turn(VE.B, 1); step(0.3); }
 ok(view() === 7, `NAME (view ${view()})`);
 const nameArea = () => { const p = px(), a = []; for (let y = 36; y < 66; y++) for (let x = 112; x < 376; x++) a.push(p[y * 480 + x]); return a.join(','); };

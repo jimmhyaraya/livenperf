@@ -45,6 +45,16 @@ static uint32_t v_tcol(uint32_t t)
     return VS_TCOL[t & 3u];
 #endif
 }
+static const char *vt_act(const char *a)           /* (2.1, UX: K4 says what ENTER does: ADD, OPEN, LOAD) */
+{
+#if LNP_V21
+    if (str_eq(a, "USE"))
+        return "ADD";
+    if (str_eq(a, "ENTER"))
+        return "OPEN";
+#endif
+    return a;
+}
 static void v_tname(char *b, uint32_t t)           /* in a header: "SOUND 3", "DRUMS" (2.0); T1..DR before */
 {
 #if LNP_VIEW_SOUNDS
@@ -53,7 +63,7 @@ static void v_tname(char *b, uint32_t t)           /* in a header: "SOUND 3", "D
         return;
     }
     str_cpy(b, VT("SOUND ", "PRESET "), 12);
-    v_ttag(b + 6, t);
+    v_ttag(b + str_len(b), t);
 #else
     v_ttag(b, t);
 #endif
@@ -84,24 +94,34 @@ static void vs_pick(int x, int y, uint32_t level, int k)
 /* the touch row: six keys, 80 px each */
 typedef struct { const char *cap, *sub; uint8_t act; } vs_key;
 enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA_DROP, VA_LATCH,
-       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME, VA_PADS };   /* (the rows below are tables: a key's place is its index,
+       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME, VA_PADS, VA_NEW };   /* (the rows below are tables: a key's place is its index,
                                                                   * F1..F6; UX Expert / Jim may move them) */
 /* (Jim 2026-12-16, via UX Expert: the screen does not repeat the VIBE's own keys. HOME is Back (RETURN), held 3 s
  * rehearsal / SHOW; SAVE is DATA pressed; PLAY STOP REC the transport; the house key the host's) */
-static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {"SOUNDS", 0, VA_SNDS}, {"TAP", 0, VA_TAP},
+static const vs_key VS_REH_K[6] = {{"GLO", 0, VA_GLO}, {VT("SOUNDS", "PRESETS"), 0, VA_SNDS}, {"TAP", 0, VA_TAP},
                                    {"PADS", 0, VA_PADS}, {VT("<SONG", "<BANK"), 0, VA_PREV}, {VT("SONG>", "BANK>"), 0, VA_NEXT}};
 static const vs_key VS_SHOW_K[6] = {{"PUNCH", 0, VA_PUNCH}, {"DROP", 0, VA_DROP}, {"LATCH", 0, VA_LATCH},
-                                    {"PADS", 0, VA_PADS}, {"<SONG", 0, VA_PREV}, {"SONG>", 0, VA_NEXT}};
+                                    {"PADS", 0, VA_PADS}, {VT("<SONG", "<BANK"), 0, VA_PREV}, {VT("SONG>", "BANK>"), 0, VA_NEXT}};
                                     /* (Jim 2026-12-16: PADS on F4, the mode under it; in SHOW the tempo is REC tapped) */
 static const char *const VS_PADM[LNP_PADS_N] = {"STAGE", "PLAY", VT("SOUNDS", "PRESETS"), VT("SONGS", "BANKS"), "ENGINE"};   /* (2.0.1: + ENGINE) */
+#if LNP_V21                                        /* (2.1, UX: GLO | NEW; ENTER is PUT IN BANK, FAV is KNOB 2's TYPE) */
+static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"NEW", 0, VA_NEW}, {0, 0, VA_NONE},
+                                   {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
+#else
 static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"FAV", 0, VA_FAV}, {"PUT ON", 0, VA_PUTON},
                                    {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
+#endif
 static int8_t vs_down = -1;                        /* the key under the finger */
 
 static void vs_act(uint32_t a)                     /* (the control flow: the main loop's side) */
 {
     switch (a) {
     case VA_SNDS: {                                /* SOUNDS: the song's sounds, on the one the track plays */
+#if LNP_V21                                        /* (2.1, UX: F2 PRESETS, the list of every preset) */
+        lnp_open_graph(GR_BROWSE);
+        ui.force = 1;
+        break;
+#endif
         uint32_t m = song.sel == TRK_DRUM ? lnp_drum_snd : lnp_tsnd[song.sel % NPART];
         if (lnp_cur == LNP_NONE)
             break;
@@ -112,6 +132,12 @@ static void vs_act(uint32_t a)                     /* (the control flow: the mai
         break;
     }
     case VA_TAP: vq_put(VQ_TAP, B_REC, 80, 0); break;
+    case VA_NAME:                                  /* (2.1, UX: BANKS' NAME, the loaded bank's; another: load it first) */
+        if (lnp_cur != LNP_NONE && lnp_slot == lnp_cur)
+            lnp_open_graph(GR_LNAME), ui.force = 1;
+        else
+            ui_message("ENTER LOADS IT, THEN NAME");
+        break;
     case VA_PREV: case VA_NEXT:
         lnp_song_dir(a == VA_NEXT ? 1 : -1);       /* (as the SMK-37's < >: on STAGE and in Show, the set) */
         lnp_show_list = 0;
@@ -362,7 +388,7 @@ static void vs_band(void)                          /* the band: the part, or the
             str_cpy(nm, "NEXT: ", sizeof nm);
             lnp_name(lnp_set.slot[at + 1], nm + 6);
         } else {
-            str_cpy(nm, at >= 0 ? "END OF THE SET" : "", sizeof nm);   /* (QA VB-27: the state; LAST SONG is the
+            str_cpy(nm, at >= 0 ? VT("END OF THE SET", "END OF THE LIST") : "", sizeof nm);   /* (QA VB-27: the state; LAST SONG is the
                                                     * message of a tap on SONG> there, in the bar) */
         }
     } else if (!lnp_scn_name(lnp_scene, nm)) {
@@ -672,7 +698,7 @@ static void vs_name(char *nm)                      /* the song's name: VG_HUGE, 
 static int vs_msg_ok(void)                         /* (UX Expert c) no FM-1 hint or tip: their button names are not the VIBE's */
 {
     uint32_t i;
-    if (str_eq(ui.msg, LNP_HINT_SND) || str_eq(ui.msg, "SHOW") || str_eq(ui.msg, "REHEARSAL"))   /* (the header says it) */
+    if (str_eq(ui.msg, LNP_HINT_ALLP) || str_eq(ui.msg, "SHOW") || str_eq(ui.msg, "REHEARSAL"))   /* (the header says it) */
         return 0;
     for (i = 0; i < LNP_NTIP; i++)
         if (str_eq(ui.msg, LNP_TIPS[i]))
@@ -688,7 +714,7 @@ static void vs_draw(void)
     if (lnp_cur != LNP_NONE)
         lnp_name(lnp_cur, nm);
     else
-        str_cpy(nm, "NO SONG", sizeof nm);
+        str_cpy(nm, VT("NO SONG", "NO BANK"), sizeof nm);
 #if LNP_VIEW_SOUNDS
     {                                              /* (2.0) the song's name smaller, left: SOUND k/n at its right */
         uint32_t n = str_len(nm);
@@ -731,7 +757,29 @@ static uint32_t vs_tsid(uint32_t t)                /* as lnp_btsid, for track t 
             s = i;
     return s;
 }
+#if LNP_V21
+static uint32_t vs_psid(uint32_t n)                /* (2.1, UX: "IN BANK n") place n's preset as BROWSE's rows name it */
+{
+    const lnp_snd_t *d;
+    uint32_t su, e, p, i;
+    if (lnp_cur == LNP_NONE || !lnp_place_ok(n) || lnp_place_gone(n))
+        return LNP_BNONE;
+    d = &lnp_song(lnp_cur)->snd[n];
+    su = lnp_su(d);
+    if (su)
+        return su <= UP_SLOTS ? 0x8000u | (su - 1u) : LNP_BNONE;
+    e = d->engine, p = d->preset;
+    lnp_fac_live(&e, &p);
+    for (i = 0; i < bank_n; i++)
+        if (BANK[bank_list[i]].e == e && bank_pi[bank_list[i]] == p)
+            return i;
+    return LNP_BNONE;
+}
+#endif
 #define VS_ROWS 6u
+#if LNP_V21
+static const uint32_t *vs_ps;
+#endif
 static uint16_t vs_rowv[VS_ROWS];                  /* the rows drawn (their places), for a touch */
 static uint32_t vs_rown;
 static void vs_brw_rows(void)
@@ -746,6 +794,14 @@ static void vs_brw_rows(void)
     }
     for (i = 0; i < 3u; i++)
         ts[i] = vs_tsid(i);
+#if LNP_V21
+    {
+        static uint32_t ps[LNP_SNDS];
+        for (i = 0; i < LNP_SNDS; i++)
+            ps[i] = vs_psid(i);
+        vs_ps = ps;
+    }
+#endif
     first = r > 2u ? r - 2u : 0u;
     if (m > VS_ROWS && first > m - VS_ROWS)
         first = m - VS_ROWS;
@@ -783,6 +839,18 @@ static void vs_brw_rows(void)
         vg_text(org, 264, y + 4, VG_SMALL, own ? c : c2, VG_LEFT);
         if (fv)
             vg_text("FAV", 344, y + 4, VG_SMALL, c2, VG_LEFT);
+#if LNP_V21
+        for (i = 0; i < LNP_SNDS; i++)             /* (2.1, UX) in the loaded bank: its place */
+            if (vs_ps[i] == s && s != LNP_BNONE) {
+                char ib[12];
+                str_cpy(ib, "IN BANK ", sizeof ib);
+                fmt_int(ib + 8, (int32_t)i + 1);
+                vg_text(ib, 470, y + 4, VG_SMALL, sel ? 0x000000 : VS_AM, VG_RIGHT);
+                break;
+            }
+        (void)x;
+        if (0)
+#endif
         for (i = 3u; i-- > 0u;)                    /* the tracks that play it: T3 T2 T1 from the right */
             if (ts[i] == s) {
                 char tn[4];
@@ -799,7 +867,7 @@ static void vs_brw_head2(int tab)                  /* tab: 0 SOUNDS, 1 BROWSE li
 {
     char b[24], nm[14];
     uint32_t w;
-    vs_pick(6, 4, 4, 2);
+    vs_pick(6, 4, LNP_V21 ? lnp_level(cur_page()) : 4u, 2);   /* (2.1: PRESETS on level 1, PLACES on 2) */
     if (song.playing)
         vg_tri(40, 10, 40, 26, 54, 18, VS_GR);
     else
@@ -808,10 +876,28 @@ static void vs_brw_head2(int tab)                  /* tab: 0 SOUNDS, 1 BROWSE li
     if (lnp_cur != LNP_NONE)
         lnp_name(lnp_cur, nm);
     else
-        str_cpy(nm, "NO SONG", sizeof nm);
+        str_cpy(nm, VT("NO SONG", "NO BANK"), sizeof nm);
+#if LNP_V21
+    if (tab == 1 && lnp_cur != LNP_NONE) {         /* (2.1, UX: PRESETS says the bank they go into: "BANK 3/16 OPENER") */
+        int at = lnp_at(lnp_cur, lnp_spos);
+        str_cpy(b, "BANK ", sizeof b);
+        if (at >= 0) {
+            fmt_int(b + 5, at + 1);
+            str_cpy(b + str_len(b), "/", sizeof b - str_len(b));
+            fmt_int(b + str_len(b), (int32_t)lnp_set.n);
+        } else
+            lnp_slot_label(b + 5, lnp_cur);
+        w = 64 + w + 12 + (uint32_t)vg_text(b, 64 + (int)w + 12, 10, VG_SMALL, VS_MID, VG_LEFT) + 8;
+        vg_text(nm, (int)w, 10, VG_BOLD, VS_HI, VG_LEFT);
+        goto bpm;
+    }
+#endif
     w = 64 + w + 12 + (uint32_t)vg_text(nm, 64 + (int)w + 12, 10, VG_SMALL, VS_MID, VG_LEFT) + 12;
     v_tname(b, song.sel);
     vg_text(b, (int)w, 10, VG_BOLD, v_tcol(song.sel), VG_LEFT);
+#if LNP_V21
+bpm:
+#endif
     fmt_int(b, (int32_t)bpm_div());
     w = (uint32_t)vg_text(b, 474, 4, VG_BIG, VS_HI, VG_RIGHT);
     vg_text("BPM", 474 - (int)w - 6, 12, VG_SMALL, VS_MID, VG_RIGHT);
@@ -865,9 +951,9 @@ static void vs_brw_knobs(void)                     /* as lnp_brw_cols: KNOB 1 th
         fmt_int(v, (int32_t)r + 1);
     vg_rect(0, 220, 480, 1, VS_SEP);
     {
-        const char *L[4] = {lb, "TYPE", "ENGINE", "SAVE"};
+        const char *L[4] = {lb, "TYPE", "ENGINE", VT("SAVE", "ENTER")};
         const char *V[4] = {v, lnp_btype < 3u ? TY[lnp_btype] : lnp_btype == 11u ? "----" : BANK_KIND[lnp_btype - 3u],
-                            lnp_lib_eng ? ENGINES[lnp_lib_eng - 1u]->name : "ALL", t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : ""};
+                            lnp_lib_eng ? ENGINES[lnp_lib_eng - 1u]->name : "ALL", t ? vt_act(LNP_AN[t->a[lnp_act % t->n] >> 3]) : ""};
         int lit[4] = {1, lnp_btype != 0, lnp_lib_eng != 0, t != 0};
         for (c = 0; c < 4; c++) {
             int x = VS_CX[c];
@@ -894,6 +980,8 @@ static void vs_brw_key(int i)                      /* (the control flow) */
         lnp_brw_act(LA_USE), ui.force = 1;
     else if (a == VA_GLO || a == VA_SAVE)
         vs_act(a);
+    else if (a == VA_NEW)                          /* (2.1) NEW: the "+ NEW PRESET" row, and SAVE on it, as today */
+        lnp_bgo(0, 1), vs_act(VA_SAVE), ui.force = 1;
 }
 static void vs_brw_keys(void)
 {

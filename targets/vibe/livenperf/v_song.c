@@ -36,7 +36,15 @@ static const vs_key VL_K[6] = {{"GLO", 0, VA_GLO}, {0, 0, VA_NONE}, {0, 0, VA_NO
                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key VL_SONG_K[6] = {{"GLO", 0, VA_GLO}, {"TAP", 0, VA_TAP}, {0, 0, VA_NONE},
                                     {0, 0, VA_NONE}, {VT("<SONG", "<BANK"), 0, VA_PREV}, {VT("SONG>", "BANK>"), 0, VA_NEXT}};
-static const vs_key *vl_keys(void) { return cur_page()->graph == GR_LSONG || cur_page()->graph == GR_TRK ? VL_SONG_K : VL_K; }
+static const vs_key VL_LIB_K[6] = {{"GLO", 0, VA_GLO}, {"NAME", 0, VA_NAME}, {0, 0, VA_NONE},
+                                   {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (2.1, UX: BANKS) */
+static const vs_key *vl_keys(void)
+{
+    uint32_t g = cur_page()->graph;
+    if (LNP_V21 && g == GR_LLIB)
+        return VL_LIB_K;
+    return g == GR_LSONG || g == GR_TRK ? VL_SONG_K : VL_K;
+}
 
 #define VL_MAXT 6u
 static uint8_t vl_tab[VL_MAXT];
@@ -47,7 +55,7 @@ static void vl_tabs(void)                          /* the level's pages, as SELE
     uint32_t i, lv = vl_lv(pg);
     vl_nt = vl_ct = 0;
     for (i = 0; i < NPAGES && vl_nt < VL_MAXT; i++) {
-        uint32_t o = lnp_pg_ord(i), mx = PAGES[o].fam == FAM_TRK && PAGES[o].graph == GR_TRK && !LNP_SEQ_UI;
+        uint32_t o = i, mx = PAGES[o].fam == FAM_TRK && PAGES[o].graph == GR_TRK && !LNP_SEQ_UI;
         if ((PAGES[o].fam != FAM_SAVE && !mx) || (PAGES[o].scope == SC_SONG && !mx) || PAGES[o].scope == SC_DRUM ||
             (o != ui.page && !page_shown(&PAGES[o])) || vl_lv(&PAGES[o]) != lv)
             continue;
@@ -78,7 +86,7 @@ static void vl_head(void)
         }
     } else {
         fmt_int(b, (int32_t)lnp_set.n);
-        str_cpy(b + str_len(b), lnp_set.n == 1u ? VT(" SONG IN THE SET", " BANK IN THE SHOW") : VT(" SONGS IN THE SET", " BANKS IN THE SHOW"), 19);
+        str_cpy(b + str_len(b), lnp_set.n == 1u ? VT(" SONG IN THE SET", " BANK IN THE LIST") : VT(" SONGS IN THE SET", " BANKS IN THE LIST"), 19);
     }
     vg_text(b, 64 + w + 12, 10, VG_SMALL, VS_MID, VG_LEFT);
     fmt_int(b, (int32_t)bpm_div());
@@ -121,13 +129,16 @@ static uint32_t vl_col(uint32_t k) { return vs_565(LNP_SCOL[lnp_song_col(k) % 8u
 static const char *vl_act(void)
 {
     const lnp_acts_t *t = lnp_acts();
-    return t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : "";
+    return t ? vt_act(LNP_AN[t->a[lnp_act % t->n] >> 3]) : "";
 }
 
 /* ---- SETLIST: four rows, large ---- */
 static uint8_t vl_first;
 static void vl_set_draw(void)
 {
+#if LNP_V21
+    vg_text("THE ORDER OF BANKS FOR A SHOW", 470, 49, VG_SMALL, VS_DIM, VG_RIGHT);   /* (2.1, UX: BANK LIST's subtitle) */
+#endif
     uint32_t r, n = lnp_set.n + 1u;                /* (+ the ADD SONG row) */
     int f = (int)lnp_pos - 1;
     char b[16], nm[14];
@@ -140,7 +151,7 @@ static void vl_set_draw(void)
             vg_rect(0, y, 480, 35, VS_AM);
         if (i == lnp_set.n) {
             vg_text("+", 24, y + 4, VG_BIG, sel ? 0x000000 : VS_DIM, VG_LEFT);
-            vg_text(VT("ADD SONG", "+ ADD BANK"), 70, y + 4, VG_BIG, sel ? 0x000000 : VS_DIM, VG_LEFT);
+            vg_text(VT("ADD SONG", "ADD BANK"), 70, y + 4, VG_BIG, sel ? 0x000000 : VS_DIM, VG_LEFT);
             continue;
         }
         vg_rect(4, y + 4, 6, 27, vl_col(lnp_set.slot[i]));
@@ -169,7 +180,7 @@ static void vl_set_draw(void)
         }
         vn_knob4(VS_CX[1], VT("SONG", "BANK"), on ? s : "", VS_TCOL[1], on, 0);
         vn_knob4(VS_CX[2], "MOVE", on ? "<>" : "", VS_TCOL[2], on, 0);
-        vn_knob4(VS_CX[3], "SAVE", on ? vl_act() : "ADD", VS_TCOL[3], 1, 1);
+        vn_knob4(VS_CX[3], VT("SAVE", "ENTER"), on ? vl_act() : "ADD", VS_TCOL[3], 1, 1);
     }
 }
 
@@ -199,7 +210,7 @@ static void vl_pick_draw(void)
         lnp_name(k, nm);
         vg_text(nm, 64, y + 4, VG_MED, sel ? 0x000000 : VS_HI, VG_LEFT);
         if (lnp_in_set(k))
-            vg_text("IN SET", 470, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_RIGHT);
+            vg_text(VT("IN SET", "IN LIST"), 470, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_RIGHT);
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
     if (c)
@@ -215,6 +226,10 @@ static void vl_pick_draw(void)
 }
 
 /* ---- SONGS: every slot, six rows ---- */
+#if LNP_V21
+static uint8_t vl_np[LNP_SONGS];
+static uint32_t vl_np_gen;
+#endif
 static void vl_lib_draw(void)
 {
     uint32_t r;
@@ -236,8 +251,29 @@ static void vl_lib_draw(void)
         else
             str_cpy(nm, "EMPTY", sizeof nm);
         vg_text(nm, 64, y + 4, VG_MED, sel ? 0x000000 : used ? VS_HI : VS_DIM, VG_LEFT);
+#if LNP_V21
+        if (used) {                                /* (2.1, UX: "15 PRESETS"; counted once a bank, until it changes) */
+            char c[14];
+            uint32_t q, np;
+            if (vl_np_gen != (uint32_t)lnp_gen + 1u) {
+                for (q = 0; q < LNP_SONGS; q++)
+                    vl_np[q] = 0xFFu;
+                vl_np_gen = (uint32_t)lnp_gen + 1u;
+            }
+            if (vl_np[k] == 0xFFu || k == lnp_cur) {   /* (the loaded one: as it is now) */
+                const lnp_song_t *sg = lnp_song(k);
+                for (q = 0, np = 0; q < LNP_SNDS; q++)
+                    np += lnp_snd_kind(sg, q) != LNP_SND_EMPTY;
+                vl_np[k] = (uint8_t)np;
+            }
+            np = vl_np[k];
+            fmt_int(c, (int32_t)np);
+            str_cpy(c + str_len(c), np == 1u ? " PRESET" : " PRESETS", sizeof c - str_len(c));
+            vg_text(c, 200, y + 4, VG_SMALL, sel ? 0x000000 : VS_DIM, VG_LEFT);
+        }
+#endif
         if (used && lnp_in_set(k))
-            vg_text("IN SET", 300, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_LEFT);
+            vg_text(VT("IN SET", "IN LIST"), 300, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_LEFT);
         if (k == lnp_cur)
             vg_text("LOADED", 470, y + 4, VG_SMALL, sel ? 0x000000 : VS_MID, VG_RIGHT);
         else if (k == lnp_cue)
@@ -245,12 +281,12 @@ static void vl_lib_draw(void)
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
     lnp_slot_label(v, lnp_slot);
-    vn_knob4(VS_CX[0], "SLOT", v, VS_TCOL[0], 1, 0);
+    vn_knob4(VS_CX[0], VT("SLOT", "BANK"), v, VS_TCOL[0], 1, 0);
     vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);
     vg_rect(VS_CX[0] + 4, 266, (int)((lnp_slot + 1u) * 100u / LNP_SONGS), 3, VS_TCOL[0]);
     vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);
     vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
-    vn_knob4(VS_CX[3], "SAVE", vl_act(), VS_TCOL[3], lnp_acts() != 0, 1);
+    vn_knob4(VS_CX[3], VT("SAVE", "ENTER"), vl_act(), VS_TCOL[3], lnp_acts() != 0, 1);
 }
 
 /* ---- SONG: the loaded song, its four tracks ---- */

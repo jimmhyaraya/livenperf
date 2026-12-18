@@ -29,7 +29,7 @@ static void vp_pages(void)                         /* the family's pages as SELE
     uint32_t i;
     vp_n = vp_cur = 0;
     for (i = 0; i < NPAGES && vp_n < VP_MAXP; i++) {
-        uint32_t o = lnp_pg_ord(i);
+        uint32_t o = i;
         if (PAGES[o].fam != pg->fam || PAGES[o].scope == SC_SONG || PAGES[o].scope == SC_DRUM ||
             (o != ui.page && !page_shown(&PAGES[o])))
             continue;
