@@ -903,3 +903,20 @@ Object.assign(STR.en, { patOn5: "This place plays the pattern with the song's ow
 Object.assign(STR.es, { patOn5: "Este lugar toca el patrón con el arpegiador propio de la canción (MODE PAT). Elige el patrón abajo.", patOff5: "MODE PAT está apagado en este lugar: el patrón queda guardado pero no suena hasta encenderlo." });
 Object.assign(STR.en, { sendSoundOpen: "Close the sound editor before sending: the unit reloads the song and the open sound would change under your edits." });
 Object.assign(STR.es, { sendSoundOpen: "Cierra el editor de sonido antes de enviar: el equipo recarga la canción y el sonido abierto cambiaría bajo tus ediciones." });
+// 0.31.5 (QA 0.31.0 leftovers)
+Object.assign(STR.en, {
+  v5NoArpPat: "Only 7 sounds of a song can use MODE PAT: the pattern is kept, but this place plays it only once MODE PAT is on (turn it off on another sound first).",
+  patOff5n: "MODE PAT is off for this place. Pick a pattern below and it turns on.",
+  grooveGrid: "Groove {n} grid",
+  noAnsDo: "The unit did not answer (command {n}: {w}). Check the USB cable and that no other program (a DAW, another browser tab) is using the unit's MIDI port, then press Read to check what reached it.",
+  noAnsW1: "reading the unit's information", noAnsW34: "listing what the unit holds", noAnsW36: "writing a song or bank", noAnsW31: "changing a sound parameter", noAnsW29: "reading a sound",
+  sedWaitSend: "Sending to the unit: your sound changes wait for it and go right after.",
+});
+Object.assign(STR.es, {
+  v5NoArpPat: "Solo 7 sonidos de una canción pueden usar MODE PAT: el patrón queda guardado, pero este lugar lo toca solo cuando MODE PAT esté encendido (apágalo antes en otro sonido).",
+  patOff5n: "MODE PAT está apagado en este lugar. Elige un patrón abajo y se enciende.",
+  grooveGrid: "Cuadrícula del Groove {n}",
+  noAnsDo: "El equipo no respondió (comando {n}: {w}). Revisa el cable USB y que ningún otro programa (un DAW u otra pestaña del navegador) esté usando el puerto MIDI del equipo; luego pulsa Leer para ver qué llegó.",
+  noAnsW1: "leyendo la información del equipo", noAnsW34: "listando lo que guarda el equipo", noAnsW36: "escribiendo una canción o un banco", noAnsW31: "cambiando un parámetro del sonido", noAnsW29: "leyendo un sonido",
+  sedWaitSend: "Enviando al equipo: tus cambios del sonido esperan y salen justo después.",
+});

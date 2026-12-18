@@ -1,47 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=0d2b63b9";
-import { Store } from "./store.js?v=0d2b63b9";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=0d2b63b9";
+import { STR } from "./i18n.js?v=4ee816a3";
+import { Store } from "./store.js?v=4ee816a3";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=4ee816a3";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=0d2b63b9";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=0d2b63b9";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=0d2b63b9";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=0d2b63b9";
-import * as PT from "./transport.js?v=0d2b63b9";
-import { playPanel } from "./play.js?v=0d2b63b9";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=4ee816a3";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=4ee816a3";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=4ee816a3";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=4ee816a3";
+import * as PT from "./transport.js?v=4ee816a3";
+import { playPanel } from "./play.js?v=4ee816a3";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=0d2b63b9";
-import * as BK from "./backup.js?v=0d2b63b9";
-import { USER_KINDS } from "./soundfile.js?v=0d2b63b9";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=0d2b63b9";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=0d2b63b9";
-import * as EX from "./examples.js?v=0d2b63b9";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=0d2b63b9";
-import { FM6 } from "./fm6.js?v=0d2b63b9";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=0d2b63b9";
+import * as PG from "./patgrid.js?v=4ee816a3";
+import * as BK from "./backup.js?v=4ee816a3";
+import { USER_KINDS } from "./soundfile.js?v=4ee816a3";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=4ee816a3";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=4ee816a3";
+import * as EX from "./examples.js?v=4ee816a3";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=4ee816a3";
+import { FM6 } from "./fm6.js?v=4ee816a3";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=4ee816a3";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=0d2b63b9";
-import * as VZ from "./viz.js?v=0d2b63b9";
-import { libWrap } from "./libpanel.js?v=0d2b63b9";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=0d2b63b9";
-import { KINDS, kindOfPreset } from "./kinds.js?v=0d2b63b9";
-import { Community, NOTES_MAX } from "./community.js?v=0d2b63b9";
-import { COMMUNITY } from "./community-config.js?v=0d2b63b9";
-import * as GL from "./glo.js?v=0d2b63b9";
-import { helpIcon, helpClose } from "./help.js?v=0d2b63b9";
-import { DEV_STR } from "./i18n-device.js?v=0d2b63b9";
+import { SoundEditor, groupsFor } from "./sound.js?v=4ee816a3";
+import * as VZ from "./viz.js?v=4ee816a3";
+import { libWrap } from "./libpanel.js?v=4ee816a3";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=4ee816a3";
+import { KINDS, kindOfPreset } from "./kinds.js?v=4ee816a3";
+import { Community, NOTES_MAX } from "./community.js?v=4ee816a3";
+import { COMMUNITY } from "./community-config.js?v=4ee816a3";
+import * as GL from "./glo.js?v=4ee816a3";
+import { helpIcon, helpClose } from "./help.js?v=4ee816a3";
+import { DEV_STR } from "./i18n-device.js?v=4ee816a3";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=0d2b63b9";
+import { PED_STR } from "./i18n-pedals.js?v=4ee816a3";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=0d2b63b9";
+import { SETLIB_STR } from "./i18n-setlib.js?v=4ee816a3";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=0d2b63b9";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=0d2b63b9";
+import { SND_STR } from "./i18n-sounds.js?v=4ee816a3";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=4ee816a3";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.31.4";
+export const EDITOR_VERSION = "0.31.5";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -138,6 +138,7 @@ const sel = (vals, cur, onchange, attrs = {}) => h("select", { onchange: (e) => 
 
 const st = new Store();
 let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown (slot)
+const unitBusy = () => busy;                           // (a Read / Send runs; the sound page has its own "busy")
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
 const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS ? `S${String((id - LNP.OBJ_SONG0) * st.lay.perBank + 1).padStart(2, "0")}-S${String(Math.min(LNP.SONGS, (id - LNP.OBJ_SONG0 + 1) * st.lay.perBank)).padStart(2, "0")}`
   : id === 1 ? T("oSettings") : id <= 5 ? T("oProject", { x: "ABCD"[id - 2] }) : id <= 7 ? T("oPresets", { n: id - 5 }) : id === 8 ? T("oFm6") : id === 9 ? T("oSyn")
@@ -153,22 +154,32 @@ const slotLabel = (k) => (names === "banks" ? "B" : "S") + String(k + 1).padStar
 let said = null;                                       // (the last message, said again in the other language)
 let sayTimer = 0;
 // (Jim 2026-12-18) the notices float (css #msg: fixed, bottom centre) and never push the page: a click on one closes it; ok and info fade after 7 s, errors and warnings stay
+let heldOk = null;                                       // (QW-31-T04) an ok / info notice that came while an error or warning was still showing: said when that one is closed
 function say(text, kind = "", again) {
-  const m = $("msg"); said = again || null; m.textContent = text; m.className = "banner toast " + kind; m.hidden = !text;
+  const m = $("msg");
+  const showing = !m.hidden && /\b(err|warn)\b/.test(m.className);
+  if (showing && text && (kind === "ok" || kind === "")) { heldOk = [text, kind, again]; return; }   // (the error stays until it is read or closed)
+  heldOk = null;
+  said = again || null; m.textContent = text; m.className = "banner toast " + kind; m.hidden = !text;
   m.setAttribute("role", kind === "err" || kind === "warn" ? "alert" : "status");
-  clearTimeout(sayTimer); m.onclick = () => { m.hidden = true; }; m.tabIndex = 0; m.onkeydown = (e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); m.hidden = true; } };
+  clearTimeout(sayTimer); const close = () => { m.hidden = true; const k = heldOk; heldOk = null; if (k) say(...k); };
+  m.onclick = close; m.tabIndex = 0; m.onkeydown = (e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); close(); } };
   m.onmouseenter = () => clearTimeout(sayTimer);
   m.onmouseleave = () => { if (text && (kind === "ok" || kind === "") && !m.hidden) { clearTimeout(sayTimer); sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 3000); } };   // (QW-312-N2)
   if (text && (kind === "ok" || kind === "")) sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 7000);
 }
+// (QW-31-T02) an error / warning stays until it is closed: the page gets room under it (scroll up to reach what it covers)
+new MutationObserver(() => { const m = $("msg"), on = !m.hidden && /\b(err|warn)\b/.test(m.className); document.documentElement.style.setProperty("--toast-h", on ? m.offsetHeight + 28 + "px" : "0px"); })
+  .observe($("msg"), { attributes: true, attributeFilter: ["hidden", "class"], childList: true, characterData: true, subtree: true });
+const noAns = (n) => (STR.en["noAnsW" + n] ? T("noAnsDo", { n, w: T("noAnsW" + n) }) : T("noAnswer", { n }));   // (QW-31-S5: says what was being done)
 const sayK = (k, vars, kind = "") => say(T(k, vars), kind, () => sayK(k, vars, kind));
 function sayErr(e) {
   console.error(e);
   const k = e && e.key;
   const na = e && /^no answer to command (\d+)/.exec(e.message || "");
-  if (k === "read") say(na ? T("noAnswer", { n: na[1] }) : T("read_", { d: e.message }), "err");
+  if (k === "read") say(na ? noAns(na[1]) : T("read_", { d: e.message }), "err");
   else if (k && STR.en[k]) sayK(k, { d: e.message }, k === "playing" || k === "showMode" ? "warn" : "err");
-  else if (e && /^no answer to command (\d+)/.test(e.message || "")) say(T("noAnswer", { n: /(\d+)/.exec(e.message)[1] }), "err");
+  else if (e && /^no answer to command (\d+)/.test(e.message || "")) say(noAns(/(\d+)/.exec(e.message)[1]), "err");
   else say(T("write", { d: (e && e.message) || e }), "err");
 }
 function progress(f) { const p = $("prog"); p.hidden = f == null; if (f != null) p.firstChild.style.width = Math.round(f * 100) + "%"; }
@@ -264,7 +275,7 @@ async function send() {
     }
     ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
   } catch (e) {
-    if (e.done && e.done.length) sayK("partial", { done: e.done.map(objName).join(", "), left: e.left.map(objName).join(", "), why: /^no answer to command (\d+)/.test(e.message || "") ? T("noAnswer", { n: /(\d+)/.exec(e.message)[1] }) : T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message }) }, "err");
+    if (e.done && e.done.length) sayK("partial", { done: e.done.map(objName).join(", "), left: e.left.map(objName).join(", "), why: /^no answer to command (\d+)/.test(e.message || "") ? noAns(/(\d+)/.exec(e.message)[1]) : T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message }) }, "err");
     else sayErr(e);
   }
   finally { busy = false; progress(null); render(); }
@@ -726,7 +737,7 @@ const browseBtns = (tag) => (dev && st.info ? h("span", { class: "brw" },
   hp(h("button", { class: "small", title: T("tipBrwUp"), "aria-label": T("tipBrwUp"), onclick: () => browseStep(-1, tag) }, ic("up")), "snd.brwUp"),
   hp(h("button", { class: "small", title: T("tipBrwDn"), "aria-label": T("tipBrwDn"), onclick: () => browseStep(1, tag) }, ic("dn")), "snd.brwDn")) : null);
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { const m = $("msg"); if (m && !m.hidden && !document.querySelector(".hlp-pop:not([hidden])")) { m.hidden = true; clearTimeout(sayTimer); } }   // (QW-31-T02)
+  if (e.key === "Escape") { const m = $("msg"); if (m && !m.hidden && !document.querySelector(".hlp-pop:not([hidden])")) { clearTimeout(sayTimer); m.onclick ? m.onclick() : (m.hidden = true); } }   // (QW-31-T02)
   if (undo && undo.ok && !undo.ok()) undo = null;
   if ((e.key === "z" || e.key === "Z") && (e.ctrlKey || e.metaKey) && !e.shiftKey && !sed && undo && undo.where === "drop") {   // (RD-25: Ctrl+Z undoes the last drop; a text field keeps its own)
     const tn = e.target && e.target.tagName;
@@ -850,13 +861,13 @@ const list5 = (s) => s.v5.pl.map((x, n) => (x.on ? n : -1)).filter((n) => n >= 0
 const info5 = (x) => refInfo(x.user ? { kind: LNP.REF_USR, a: x.user - 1, b: 0 } : { kind: LNP.REF_FAC, a: x.e, b: x.p });
 const arpIx5 = (s, n) => s.v5.arp.findIndex((a) => a && a[0] === n + 1);
 const unArp5 = (s, n) => { const j = arpIx5(s, n); if (j >= 0) s.v5.arp[j] = new Array(9).fill(0); };
-function setMpat5(s, n, on) {                                          // MODE PAT: the song keeps this place's arp (at most 8 places)
+function setMpat5(s, n, on, noKey = "v5NoArp") {                       // MODE PAT: the song keeps this place's arp (at most 7 places: NARP)
   const x = s.v5.pl[n];
   if (!on) { x.mpat = false; unArp5(s, n); return true; }
   let j = arpIx5(s, n);
   if (j < 0) {
     j = s.v5.arp.findIndex((a) => !a || !a[0]);
-    if (j < 0) { sayK("v5NoArp", null, "warn"); return false; }
+    if (j < 0) { sayK(noKey, null, "warn"); return false; }
     const tpl = s.v5.arp.find((a) => a && a[0] && a[1] === 15);
     s.v5.arp[j] = [n + 1, ...(tpl ? tpl.slice(1) : [15, 2, 1, 64, 0, 127, 0, 0])];   // template: RATE 2, OCT 1, GATE 64, PROB 127 (a PROB 0 arp stays silent)
   }
@@ -1018,7 +1029,7 @@ function soundsCard5(s) {
       h("td", {}, num(() => x.level, 0, 127, (v) => { x.level = v; }, T("v5Own"))),
       h("td", {}, num(() => x.pan, -64, 63, (v) => { x.pan = v; }, T("v5Own"))),
       h("td", { class: "c" }, h("input", { type: "checkbox", "aria-label": T("v5Mute"), checked: x.mute, onchange: (e) => ch5(s, () => { x.mute = e.target.checked; }) })),
-      h("td", {}, sel([[0, "—"], ...Array.from({ length: 24 }, (_, j) => [j + 1, "P" + String(j + 1).padStart(2, "0")])], x.pat, (v) => { ch5(s, () => { x.pat = v; if (v && !x.mpat) setMpat5(s, n, true); else if (!v && x.mpat) setMpat5(s, n, false); }); render(); }, { "aria-label": T("v5Pat"), title: T("tipV5Pat") })),
+      h("td", {}, sel([[0, "—"], ...Array.from({ length: 24 }, (_, j) => [j + 1, "P" + String(j + 1).padStart(2, "0")])], x.pat, (v) => { ch5(s, () => { x.pat = v; if (v && !x.mpat) setMpat5(s, n, true, "v5NoArpPat"); else if (!v && x.mpat) setMpat5(s, n, false); }); render(); }, { "aria-label": T("v5Pat"), title: T("tipV5Pat") })),
       h("td", {}, sel(layers, x.layer, (v) => { ch5(s, () => { setLayer5(s, n, v); }); render(); }, { "aria-label": T("v5Layer"), title: T("tipV5Layer") })),
       h("td", { class: "c" }, h("input", { type: "checkbox", "aria-label": T("v5ModePat"), title: T("tipV5ModePat"), checked: x.mpat, onchange: (e) => { if (setMpat5(s, n, e.target.checked)) { proj5(s); touched(); } render(); } })),
       h("td", { class: "r" },
@@ -1547,17 +1558,33 @@ const patSummary = (ev) => { const g = PG.decode(ev); return T("patSum", { n: ev
 // (2.0, Jim 2026-12-18) a place of a v5 song keeps its pattern in the song (pl[n].pat) and plays it only with MODE PAT (the song's arp for that
 // place): the sound page of a song's place assigns both. A USER sound opened from the Sounds tab keeps no pattern.
 const v5Place = () => (is20() && ed5 && st.songs[ed5.slot] && st.songs[ed5.slot].v5 && st.songs[ed5.slot].v5.pl[ed5.n] ? { s: st.songs[ed5.slot], n: ed5.n, x: st.songs[ed5.slot].v5.pl[ed5.n] } : null);
+// (QW-31-P2) the sound page of a song's place remembers the pattern and MODE PAT the place had when it opened (first change only):
+// "Undo changes" and "Discard" put them back
+function pat5Save(song, n) {
+  if (!sed || sed.pat5) return;
+  const x = song.v5.pl[n], j = arpIx5(song, n);
+  sed.pat5 = { slot: song.slot, n, pat: x.pat, mpat: !!x.mpat, arp: j >= 0 ? song.v5.arp[j].slice() : null };
+}
+function pat5Restore() {
+  const p = sed && sed.pat5, song = p && st.songs[p.slot];
+  if (!song || !song.v5 || !song.v5.pl[p.n]) { if (sed) sed.pat5 = null; return; }
+  ch5(song, () => {
+    song.v5.pl[p.n].pat = p.pat;
+    if (p.mpat) { if (setMpat5(song, p.n, true) && p.arp) { const j = arpIx5(song, p.n); if (j >= 0) song.v5.arp[j] = p.arp.slice(); } } else setMpat5(song, p.n, false);
+  });
+  sed.pat5 = null;
+}
 function patEditor(s, k, d) {
   const v5 = v5Place();
   if (s.slot === "U" && !v5) return null;                // (a USER sound keeps no pattern: only songs do)
   if (v5) {
     const song = v5.s, n = v5.n, x = v5.x, on = !!x.mpat;
     const head5 = [h("legend", {}, T("patTitle"), hq("sed.pat", T("patTitle"))),
-      on ? h("p", { class: "note" }, T("patOn5")) : h("p", { class: "note warn" }, T("patOff5"), " ",
-        hp(h("button", { class: "small primary", onclick: () => { ch5(song, () => { setMpat5(song, n, true); }); render(); } }, T("patUse")), "sed.patUse"))];
+      on ? h("p", { class: "note" }, T("patOn5")) : h("p", { class: "note warn" }, T(x.pat ? "patOff5" : "patOff5n"), " ",
+        hp(h("button", { class: "small primary", onclick: () => { pat5Save(song, n); ch5(song, () => { setMpat5(song, n, true); }); render(); } }, T("patUse")), "sed.patUse"))];
     if (!patBankOk()) return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head5, h("p", { class: "note warn" }, T("patNoBank")));
     const bank = decodePats(st.pbank), slot = x.pat ? x.pat - 1 : -1;
-    const point = (v) => { ch5(song, () => { x.pat = v >= 0 ? v + 1 : 0; setMpat5(song, n, v >= 0); }); render(); };
+    const point = (v) => { ch5(song, () => { pat5Save(song, n); x.pat = v >= 0 ? v + 1 : 0; setMpat5(song, n, v >= 0, "v5NoArpPat"); }); render(); };
     const pick = (v) => { if (v === -2) { const f = patFree5(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } point(f); } else point(v); };
     const msg = patSt.get("sndmsg"); patSt.delete("sndmsg");
     return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head5,
@@ -1576,7 +1603,9 @@ function patEditor(s, k, d) {
   if (k >= LNP.SND) return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head, h("p", { class: "note" }, T("patRefSound")));
   const bank = decodePats(st.pbank), pref = prefOf(s, k), slot = pref ? pref - 1 : -1;
   const others = slot >= 0 ? patUses(slot).filter((u) => !(u.s === s && u.k === k)) : [];
-  const pick = (v) => { if (v === -2) { const f = patFree(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } patPoint(s, k, f); } else patPoint(s, k, v); touched(); render(); };
+  const pick = (v) => { if (v === -2) { const f = patFree(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } patPoint(s, k, f); } else patPoint(s, k, v);
+    if (v !== -1 && d.p[17] !== AM_PAT) { d.p[17] = AM_PAT; sedLive(17, AM_PAT); }      // (QW-31-P5: a pattern chosen here plays: ARP MODE goes to PAT as in 2.0)
+    touched(); render(); };
   const copy = () => { const f = patFree(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } st.pbank = putPat(st.pbank, f, bank[slot] || []); patPoint(s, k, f); touched(); render(); };
   const msg = patSt.get("sndmsg"); patSt.delete("sndmsg");
   return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head,
@@ -1657,15 +1686,17 @@ const selCell = (label, vals, cur, onchange) => {
 function soundEditor(s) {
   const d = sed.d, se = sed.se, busy = sed.busy;
   if (busy || !sed.desc) return h("div", { class: "sed" }, h("p", { class: "note" }, T("soundLoading")));
+  sed.waitEl = h("p", { class: "note sedwait", role: "status", hidden: !(unitBusy() && sed.fly && sed.fly.size) }, T("sedWaitSend"));
   const live = (id, v) => {                              // the latest value of a control goes to the FM-1 (as you move it)
     sed.want = sed.want || {}; sed.fly = sed.fly || new Set();
     sed.want[id] = v; (sed.edited = sed.edited || new Set()).add(id);
+    if (unitBusy() && sed.waitEl) sed.waitEl.hidden = false;   // (QW-31-S5: a Send / Read is running: these changes wait for it)
     if (sed.fly.has(id)) return;
     sed.fly.add(id);
     const x = sed;
     sq(async () => {
       try { while (x.want[id] !== undefined) { const w = x.want[id]; delete x.want[id]; await x.se.set(x.d, id, w); } }
-      finally { x.fly.delete(id); }                        // (QW-31-S3: a control whose write got no answer must not stay "in flight")
+      finally { x.fly.delete(id); if (!x.fly.size && x.waitEl) x.waitEl.hidden = true; }                        // (QW-31-S3: a control whose write got no answer must not stay "in flight")
       touched(); redrawViz(x);
       if (x.d.kind !== 1 || id < st.info.pe0 || sed !== x) return;   // an engine id: the engine may rename or hide its others
       const ids = Array.from({ length: 8 }, (_, i) => st.info.pe0 + i), nd = await x.se.describe(x.d.engine, ids, true);
@@ -1830,7 +1861,7 @@ function soundEditor(s) {
     const goEdit = () => sq(async () => { await soundClose1(); tab = "sounds"; render(); uEdit(ui); });
     return h("div", { class: "sed sedmix" },
       h("h3", {}, T("soundN", { n: sed.k + 1 }), " ", sndName(d), " ", origBadge(d)),
-      h("p", { class: "note live" }, st.lay.v === 5 ? T("v5Live") : T("soundLive", { t: sed.t + 1 })),
+      h("p", { class: "note live" }, st.lay.v === 5 ? T("v5Live") : T("soundLive", { t: sed.t + 1 })), sed.waitEl,
       h("p", { class: "note" }, T(ur ? "songOnlyUser" : "songOnlyFac", { u: ui >= 0 ? uLabel(ui) : "", name: facName(d.engine, d.preset) || d.name })),
       h("div", { class: "row" },
         ur ? hp(h("button", { class: "primary", title: T("tipSongEditUser"), onclick: goEdit }, T("songEditUser", { u: uLabel(ui) })), "sed.songEditUser")
@@ -1839,11 +1870,11 @@ function soundEditor(s) {
       h("fieldset", { class: "pg" }, h("legend", {}, T("songMix")), h("div", { class: "ctls" }, [0, 39].flatMap((id) => ctl(id) || []))),
       ((ag) => (d.p[17] === AM_PAT && ag ? arpPanel(T(ag[0]), ag[1], ctl, d, s) : patEditor(s, sed.k, d)))(groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).find(([, ids]) => ids[0] === 17)),
       h("div", { class: "row" },
-        hp(h("button", { class: "small", title: T("tipRevert"), onclick: () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); }) }, T("revert")), "sed.revert"),
+        hp(h("button", { class: "small", title: T("tipRevert"), onclick: () => reload(async () => { pat5Restore(); Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); }) }, T("revert")), "sed.revert"),
         hp(h("button", { class: "small primary", title: T("tipDone"), onclick: soundClose }, T("done")), "sed.done")));
   }
   const isU = s.slot === "U", ur = isU && users && users.recs ? users.recs[s.ui] : null;
-  const revert = () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); });
+  const revert = () => reload(async () => { pat5Restore(); Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); });
   const sndHead = () => {                                // (2.0) the sound's header: crumb, the name (click to edit), chips, actions
     const cat = isU ? (ur && ur.kind ? USER_KINDS[ur.kind - 1] : "") : catOfSongSound(d);
     const fromSet = isU && !!ed5, sSong = fromSet ? st.songs[ed5.slot] : null;
@@ -1859,7 +1890,7 @@ function soundEditor(s) {
         cat ? h("span", { class: "chip cat", style: KCOL[cat] ? "border-color:" + KCOL[cat] + ";color:" + KCOL[cat] : "" }, cat) : null)),
       h("div", { class: "sedact" },
         hp(h("button", { class: "small", title: T("tipRevert"), onclick: revert }, T("revert")), "sed.revert"),
-        isU ? hp(h("button", { class: "small ghost", title: T("tipUEdDiscard"), onclick: () => sq(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await soundClose1(); uSong = null; render(); }) }, T("uEdDiscard")), "sed.discard") : null,
+        isU ? hp(h("button", { class: "small ghost", title: T("tipUEdDiscard"), onclick: () => sq(async () => { pat5Restore(); Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await soundClose1(); uSong = null; render(); }) }, T("uEdDiscard")), "sed.discard") : null,
         hp(h("button", { class: "small primary", title: T(isU ? "tipUEdSave" : "tipDone"), onclick: soundClose }, isU ? T("uEdSave", { u: uLabel(s.ui) }) : T("done")), isU ? "sed.save" : "sed.done")));
   };
   const help = [isU ? uEdUses(s.ui) : d.kind === 1 ? T(d.user ? "origUserEd" : mixOnly() ? "origFacEd" : "origOwnEd", { u: d.user ? uLabel(d.user - 1) : "", name: facName(d.engine, d.preset) || "" }) : "",
@@ -1906,7 +1937,7 @@ function soundEditor(s) {
     return [[scc, h("fieldset", { class: "pg" + (wells ? " vzp" : "") + (gr ? " grp" : "") + (scc ? " " + scc : "") }, gr ? gr.head : h("legend", {}, cap, pgHelp(scc, cap)),
       ...(SFIRST.has(scc) && !gr ? [ctls, wells] : [wells, ctls, nenote]))]];
   }).map(([scc, el]) => [scc, [].concat(el).filter(Boolean)]);
-  return h("div", { class: "sed" }, sndHead(),
+  return h("div", { class: "sed" }, sndHead(), sed.waitEl,
     h("div", { class: "sedgrid" }, parts.filter(([c]) => MAIN.includes(c)).flatMap(([, el]) => el)),
     h("div", { class: "sedstrip" }, parts.filter(([c]) => !MAIN.includes(c) && c !== "arppat").flatMap(([, el]) => el),
       // (2.0) the keyboard is folded in the editor too: its button ends the strip, the keys open below it
@@ -2224,7 +2255,7 @@ function groovesTab() {
           if (was.len || was.row.some((x) => x)) undo = { where: "groove" + gi, text: T("grooveCleared", { n: gi + 1 }), fn: () => { g.len = was.len; g.row = was.row; if (was.lane) g.lane = was.lane; } };
           render(); } }, T("clear")), pHelp("gr.clear", T("clear"))),
       undoBar("groove" + gi),
-      h("div", { class: "gr hg" }, pHelp("gr.grid", T("groove", { n: gi + 1 })), h("table", {}, h("tbody", {}, rows))));
+      h("div", { class: "gr hg" }, pHelp("gr.grid", T("grooveGrid", { n: gi + 1 })), h("table", {}, h("tbody", {}, rows))));
   });
   return [h("p", { class: "note" }, T("groovesNote")), ...cards];
 }
