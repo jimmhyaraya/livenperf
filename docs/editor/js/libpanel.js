@@ -4,7 +4,7 @@
 // Receives a context from app.js; every drop goes through app.js's own paths (pickTake5, dropSound5).
 let slot = null;                                       // the song shown (null: the selected one)
 
-import { KCOL } from "./labels.js?v=4e66f01c";
+import { KCOL } from "./labels.js?v=acb29e6f";
 const songs5 = (c) => c.st.songs.filter((s) => s && s.used && c.v5on(s));
 
 export function libPanel(c) {

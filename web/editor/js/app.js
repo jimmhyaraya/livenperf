@@ -94,6 +94,7 @@ async function namesWrite() {
 // A unit of 2.1 or later (its identity, FM-1_5672nn with nn >= 10) is always in the bank words and in the preset words
 const is21 = () => {
   if (typeof dev === "undefined" || !dev) return false;
+  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel >= 21;   // (INFO's last byte: the firmware's own word)
   if (dev.id && dev.id.version) return dev.id.version >= 567210;
   const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");   // (the emulator and a dev build: INFO's version)
   return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 1));

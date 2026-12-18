@@ -5,6 +5,7 @@ request). LIVEnPERF adds:
 
 1. INFO (cmd 1): after the protocol byte, three bytes: lnp_proto = 1, song_ver = LNP_VER (2; 3 in 1.4, 4 in 1.4.1, 5 in 2.0), set_ver = 3; then one
    byte board: 0 FM-1, 1 SMK-37 (a firmware without it reads as an FM-1; agreed with Core Developer 2026-12-06).
+   byte rel (after board, firmware 2.1): the release, major*10+minor (21 = 2.1); a firmware without it is 2.0.x or older (reads as 0).
    The version string stays the inherited one. No lnp_proto byte: not LIVEnPERF, or a firmware without the door.
    The editor writes nothing to a device whose lnp_proto differs from its own.
 
