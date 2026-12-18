@@ -282,7 +282,8 @@ static uint8_t lnp_quant, lnp_cin;
 #define LNP_PADS_MK 0xA0u                        /* ext[6]: 0xA0 | the SMK's pads mode (0 STAGE, 1 PLAY, 2 SOUNDS,
                                                   * 3 SONG + TRACKS: 1.1, 4 ENGINE: 2.0.1) */
 #define LNP_VEL_MK 0xC0u                         /* ext[7]: 0xC0 | the SMK's KEY VELOCITY (smk_vel.h VEL_*, 0.9) */
-#define LNP_HINT_SND "HOLD EDIT FOR SOUNDS"            /* (0.7, Jim: EDIT held 1 s, LIBRARY; lnp_hold) */
+#define LNP_HINT_ALLP "SAVE: ALL PRESETS"              /* (2.1, Jim 2026-12-18: SAVE on STAGE, the lists on PRESETS;
+                                                         * 0.7's EDIT held 1 s, LIBRARY, kept as a way: lnp_hold) */
 static const char *const LNP_QN[4] = {"NOW", "1 BAR", "2 BARS", "4 BARS"};
 static uint8_t lnp_qscn = 0xFFu, lnp_qsong;            /* the part waiting for its bar; 1: the song cued (lnp_cue) too */
 static uint32_t lnp_qat;                                /* their bar: a sixteenth of the transport (seq.c lnp_six) */
@@ -1050,7 +1051,7 @@ UI_SMALL static void lnp_boot(void)
     }
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
     if (!lnp_show && !lnp_resumed) {                     /* (0.7: the way to the sounds, 2 s at power-on (QA, 16-dic: it hid the foot); never in Show) */
-        ui_message(LNP_HINT_SND);
+        ui_message(LNP_HINT_ALLP);
         ui.msg_t = 100;
     }
 #if FELUCCA_FLASH

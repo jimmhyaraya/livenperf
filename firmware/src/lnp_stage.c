@@ -278,7 +278,7 @@ UI_SMALL static void lnp_stage_sounds(void)              /* four of the song's s
         return;
     if (!n) {
         cv_text(8, LNP_SY_ROWS + 3, &FONT_S, "NO SOUNDS YET", C_DIM);
-        cv_text(8, LNP_SY_ROWS + 25, &FONT_S, lnp_bw(LNP_HINT_SND), C_DIM);
+        cv_text(8, LNP_SY_ROWS + 25, &FONT_S, lnp_bw(LNP_HINT_ALLP), C_DIM);
         return;
     }
     if (sel < n && !lnp_snd_listing()) {                 /* (2.0.1, Jim 2026-12-18) playing: the chosen sound big, its
@@ -589,7 +589,6 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         lnp_name((uint32_t)nx, b + 6);
         cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, LNP_SY_FOOT + 2, &FONT_S, b, C_HI);
     } else {
-        uint32_t turn = fm1_ms / 4000u % (song.playing ? 2u : 4u);   /* (in turns; 2.0: the sounds and the tempo) */
         const char *hn = BOARD_SMK37 ? "K3: SOUND  K4: BPM" : "PRESETS: SOUND  ALGO: BPM";   /* (QA
                                                           * QW-V20-E12: the knobs as printed; SELECT's role is printed PRESETS) */
         const char *hh = lnp_show ? (BOARD_SMK37 ? "GLOBE<SONG>BT" : "EDIT<SONG>GLO") :   /* (2.0.1, QA BF-F-02,
@@ -597,11 +596,10 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
                                                           * still with nothing touched, QA fuzz; 2.0.2, Marketing: on the
                                                           * SMK GLOBE is the song before, BT the next, as B_GLO below) */
                          lnp_cur == LNP_NONE ? "SAVE: NEW SONG" :
-                         !tip ? hn :                     /* (2.0, UX: the new gesture, fixed while no tip shows) */
-                         turn == 3u ? "SEQ: THE DRUMS" : turn == 2u ? LNP_HINT_SND : turn ? hn :
-                         "SAVE:SETLIST  HOME 3S:SHOW";
-        if (tip && (str_eq(hh, tip) || (lnp_tip_on == 2u && str_eq(hh, LNP_HINT_SND))))
-            hh = "SAVE:SETLIST  HOME 3S:SHOW";            /* (1.0, QA: not the tip above it twice; 1.2.3 nor its like) */
+                         LNP_HINT_ALLP;                  /* (2.1, Jim 2026-12-18: fixed, the way to every preset; the
+                                                          * tips still turn above it) */
+        if (tip && str_eq(hh, tip))
+            hh = hn;                                     /* (1.0, QA: not the tip above it twice: the knobs then) */
         if (!lnp_show)
             hh = lnp_bw(hh);
         if ((int32_t)text_w(&FONT_S, hh) <= 236 - (int32_t)x)
@@ -1618,7 +1616,8 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
             ui_message("NOT SAVED YET");
         }
     } else if (l == LY_ERASE && d && dt >= 1000u && !*used && !lnp_show && !ui.menu && !lnp_ask) {
-        *used = 1;                                       /* EDIT held 1 s: BROWSE on the track (0.7, Jim 2026-12-08) */
+        *used = 1;                                       /* EDIT held 1 s: BROWSE on the track (0.7, Jim 2026-12-08); 2.1:
+                                                          * PRESETS, kept as a way (said nowhere: SAVE on STAGE is) */
         lnp_ldest = 0xFFFFu;
         lnp_lconf = 0;
         lnp_lib_pos = 0, lnp_lib_eng = 0, lnp_btype = 0; /* (1.0: on the track's own sound, every engine, 1.4.1 type) */
@@ -1783,10 +1782,8 @@ UI_SMALL static void lnp_gd_draw(void)
         lnp_gd_btn(i, off);
     if (hl == 1u || hl == 6u)
         lnp_gd_btn(panel.btn[B_HOME], on);
-    if (hl == 1u || hl == 7u)
+    if (hl == 1u || hl == 7u || hl == 8u)               /* (2.1: 8, SAVE and the pads; EDIT held before) */
         lnp_gd_btn(panel.btn[B_SAVE], on);
-    if (hl == 8u)
-        lnp_gd_btn(panel.btn[B_EDIT], on);
     cv_rect(44, 56, 190, 18, C_GRAY);                    /* the keys */
     for (i = 0; i < 23u; i++)
         cv_rect(44 + (int32_t)i * 8 + 7, 56, 1, 18, C_BLACK);
