@@ -11,8 +11,8 @@ On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH,
   - BANK LIST: SAVE loads the bank and the list stays on screen (KNOB 4: LOAD, REMOVE). The list opens on the place that is playing.
 
   On the lists, the PRESETS wheel (SMK-37: K3) moves through the rows, and SELECT (SMK-37: K2 or < >) switches between the lists. SAVE on STAGE opens the list you used last. Holding EDIT for 1 s is no longer the way to the presets. It still opens PRESETS, but SAVE is the way the unit shows.
-- NOT SAVED: AGAIN TO GO now also appears in rehearsal when a bank change would lose a preset you edited but did not store. This covers SELECT, the pedal and the remote, a PC message, and BANKS or BANK LIST. SHOW never asks and never writes. As in 2.0, a tempo set with ALGORITHM or TAP lasts only until you change bank, unless you SAVE it. The tempo on the BANK page is part of the bank and is kept by itself.
-- PLACES > STORE of an edited preset now keeps the edit as a USER sound (the unit says PRESET STORED IN U07, for example). A factory preset gets a new USER slot. A USER sound is updated in its own slot, so the change reaches every bank that uses it. With no slot free, the unit says USER FULL.
+- NOT SAVED: AGAIN TO GO now also appears in rehearsal when a bank change would lose a preset you edited but did not store. This covers SELECT, the pedal and the remote, a PC message, and BANKS or BANK LIST. While a bank plays, a cued bank that would lose an edit is not loaded: the cue is cancelled and the unit says NOT SAVED: AGAIN TO GO, so cueing it again goes. SHOW never asks and never writes. As in 2.0, a tempo set with ALGORITHM or TAP lasts only until you change bank, unless you SAVE it. The tempo on the BANK page is part of the bank and is kept by itself.
+- PLACES > STORE of an edited preset now keeps the edit as a USER sound (the unit says PRESET STORED IN U07, for example). A factory preset gets a new USER slot. A USER sound is updated in its own slot, so the change reaches every bank that uses it: when other banks use it, the question says so first (STORE U12: IN 3 BANKS). With no slot free, the unit says USER FULL. STOREd onto another place, that place becomes the one the bank starts on.
 - SMK-37: TAP TEMPO is now on a pad in the STAGE pad mode: the 3rd pad of the bottom row, blinking with the beat. It was STOP ▶, which is still on the BANKS pad mode, the pedal and the remote. In SHOW a tapped tempo is never written.
 - Help lines: in rehearsal STAGE's bottom line says SAVE: ALL PRESETS. In SHOW it says HOME: BANK LIST (SMK-37: PATCH: BANK LIST). The tips and the first-power-on guide use the new words and gestures.
 - The boot screen no longer has the credit line. The credits are in GLO > INFO and the documentation.
@@ -26,6 +26,13 @@ On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH,
 - BANKS keeps its row when you come back with HOME from a preset's page.
 - A preset's page opened from GLO goes back to GLO with HOME.
 - On GROOVE, GRID, KIT and DRUM, SELECT does nothing. HOME goes back to where SEQ was pressed.
+- On BANKS and BANK LIST, NOT SAVED belongs to its row: another row, a knob, another button or a key cancels the question, and only SAVE again loads the bank.
+- ALGORITHM (SMK-37: K4) does nothing on the three lists and on PUT IN BANK's places. It used to move the row.
+- PLACES > INIT acts on the highlighted place, like STORE and CLEAR. An empty place says EMPTY PLACE.
+- TYPE on PRESETS shows ---- only while a USER preset has no type.
+- SHOW's BANK LIST with no banks says THE LIST IS EMPTY, and STAGE's band says NOT IN THE LIST or THE LIST IS EMPTY instead of staying blank.
+- A sample's NOT INSTALLED notice goes away with its row.
+- Shorter names that fit: engine names in six letters (POLYMD, STRNGS, SUPSAW), the pedal's DRMUTE and ALLMUT, the slicer's REPT, GRID's and DRUM's first column says DRUM.
 - Messages stay on their own page and are gone when the page changes. MIX's first column shows the place (1/15), not a cut name. The FM-1's knobs tip fits the screen.
 
 ## For editor and app developers
