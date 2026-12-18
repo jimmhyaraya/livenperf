@@ -41,7 +41,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.31.5";
+export const EDITOR_VERSION = "0.31.6";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1900,7 +1900,9 @@ function soundEditor(s) {
   const arpCells = (ids) => {
     const q = sed.desc[17];
     if (!q || !q.names.length) return ids.flatMap((i) => ctl(i) || []);
-    const mode = selCell(fullLabel(q.label.trim(), "", lang), q.names.map((n, i) => [q.min + i, n]), d.p[17], (x) => { d.p[17] = x; sedLive(17, x); if (x !== AM_PAT) patPrev.stop(); render(); });
+    const v5p = v5Place(), songPat = !!(v5p && v5p.x.mpat);   // (P4: the song's place is MODE PAT: the cell SHOWS PAT, but nothing is written to the sound)
+    const mode = selCell(fullLabel(q.label.trim(), "", lang), q.names.map((n, i) => [q.min + i, n]), songPat ? AM_PAT : d.p[17], (x) => { d.p[17] = x; sedLive(17, x); if (x !== AM_PAT) patPrev.stop(); render(); });
+    if (songPat) { mode.dataset.songPat = "1"; mode.querySelector("select").title = T("armPatSong"); mode.append(h("span", { class: "vcnote", title: T("armPatSong"), style: "display:block;font-size:10px;opacity:.8" }, T("armPatSongS"))); }
     hp(mode, "sed.id.17", { corner: true });
     return [mode, ...(d.p[17] === 0 ? [] : ids.filter((i) => i > 17).flatMap((i) => ctl(i) || []))];
   };
