@@ -1448,66 +1448,70 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 </section>
 <section id="vibe">
   <h2>15. LIVEnPERF on the VIBE FM</h2>
-  <p>The <span class="nw">VIBE FM</span> is in production and not on sale yet. Today LIVEnPERF 2.0 runs on it, as a native Vibe, in two ways. The start screen shows V2.0. It is a beta: test your set before you play it live. Its screens use the 2.0 names: SETLIST for the BANK LIST, SONG for a bank, SOUNDS for the bank's places and BROWSE for the PRESETS list.<!-- 2.1: section 15 belongs to the VIBE team; only the shared names rule was applied to its prose, and its 2.0 screen labels were left as they are --></p>
+  <p>The <span class="nw">VIBE FM</span> is in production and not on sale yet. Today LIVEnPERF 2.1 runs on it, as a native Vibe, in two ways. The start screen shows V2.1. It is a beta: test your set before you play it live.<!-- 2.1-CHECK: the VIBE release name (vibe-v2.1) and V2.1 on the start screen once Port's release is built with Jim's OK (dev build 33d4b12 shows V2.0) --></p>
   <ul>
-    <li><b>Playground, no install.</b> Open the <a href="https://play.thefirmwarehub.com/">Playground</a> (play.thefirmwarehub.com) and load the file <b>livenperf.wasm</b> from the release <b>vibe-v2.0</b> on <a href="https://github.com/jimmhyaraya/livenperf/releases">GitHub</a>.</li>
+    <li><b>Playground, no install.</b> Open the <a href="https://play.thefirmwarehub.com/">Playground</a> (play.thefirmwarehub.com) and load the file <b>livenperf.wasm</b> from the release <b>vibe-v2.1</b> on <a href="https://github.com/jimmhyaraya/livenperf/releases">GitHub</a>.</li>
     <li><b>DAW plugin.</b> Download <b>livenperf.zip</b> from the same release and install it in your DAW as a <span class="nw">VIBE FM</span> plugin. Tested in REAPER on macOS; not yet tested in other DAWs.</li>
   </ul>
   <h3>What is the same</h3>
-  <p>It is the same LIVEnPERF as on the <span class="nw">FM-1</span> and the <span class="nw">SMK-37</span>: the same banks and bank list, the 16 presets of each bank, the factory and USER presets and their engines, the drums and grooves, the arpeggiator and PAT, the pages and what their knobs do, and the same SHOW rules (only the stage gestures work, SAVE is locked and nothing you change in SHOW is saved; back in REH the bank is as saved). A first start opens on <b>MY ATUN</b>, as a new <span class="nw">FM-1</span>. Everything in this manual applies; where it names an <span class="nw">FM-1</span> button, the table below gives the <span class="nw">VIBE FM</span> control.</p>
+  <p>It is the same LIVEnPERF as on the <span class="nw">FM-1</span> and the <span class="nw">SMK-37</span>: the same banks and bank list, the 16 presets of each bank, the factory and USER presets and their engines, the drums and grooves, the arpeggiator and PAT, the pages and what their knobs do, the three lists (PRESETS, BANKS, BANK LIST) and the same SHOW rules (only the stage gestures work, SAVE is locked and nothing you change in SHOW is saved; back in REH the bank is as saved). A first start opens on <b>MY ATUN</b>, as a new <span class="nw">FM-1</span>. Everything in this manual applies; where it names an <span class="nw">FM-1</span> button, the table below gives the <span class="nw">VIBE FM</span> control.</p>
   <h3>How the screen differs</h3>
   <ul>
-    <li><b>480 × 320, touch.</b> Tap rows, tabs and sound cards; drag the four value columns at the bottom, as you would turn KNOB 1 to KNOB 4.</li>
-    <li><b>STAGE</b> shows the bank's sounds as cards (framed: the one the keys play), the DRUMS line with the bank's groove, and FILTER, SPACE, DUST and PUNCH over KNOB 1 to 4. The top line shows the mode (REH or SHOW), the bank, the key, the bar and the BPM; the blue bar shows where you are in the set.</li>
-    <li><b>F1 to F6.</b> Under the screen, its bottom row names the six F buttons. On STAGE in REH they are GLO, SOUNDS, TAP, PADS, &lt;SONG and SONG&gt;; in SHOW the row turns into PUNCH, DROP, LATCH, PADS, &lt;SONG and SONG&gt;. On other screens the bottom row says what F1 to F6 do there.</li>
-    <li><b>SOUNDS</b> (F2 on STAGE) shows the bank's 16 places with their level; the chosen one plays on the keys. The <b>BROWSE</b> tab lists every preset, and PUT ON (F3) puts the chosen one into a place.</li>
-    <li><b>Help.</b> The first start shows one guide screen; any button or knob closes it. HOME (⌂) brings the full help back at any time: what each control does (HOME again or RETURN closes it).</li>
+    <li><b>480 × 320, touch.</b> Tap rows, tabs and the preset card; drag the four value columns at the bottom, as you would turn KNOB 1 to KNOB 4.</li>
+    <li><b>STAGE</b> shows the bank's name, the chosen preset in large type on its card (with its engine and the next preset), its position (<b>PRESET 1/16</b>), the DRUMS line with the bank's groove, and FILTER, SPACE, DUST and PUNCH over KNOB 1 to 4. The top line shows the mode (REH or SHOW), the bank (<b>BANK 1/1</b>), the key, the bar and the BPM. The blue band names the next bank of the bank list (<b>NEXT:</b> and its name); on the last one it reminds the way in: <b>ENTER: ALL PRESETS</b> in REH, <b>RETURN: BANK LIST</b> in SHOW.</li>
+    <li><b>F1 to F6.</b> Under the screen, its bottom row names the six F buttons. On STAGE in REH they are GLO, ALL PRESETS, TAP, PADS, &lt;BANK and BANK&gt;; in SHOW the row turns into PUNCH, DROP, LATCH, PADS, &lt;BANK and BANK&gt;. On other screens the bottom row says what F1 to F6 do there.</li>
+    <li><b>The lists.</b> ENTER on STAGE (or F2, ALL PRESETS) opens the lists, as tabs: <b>PRESETS</b> (every preset, with TYPE and ENGINE as filters and <b>IN BANK n</b> on the ones a bank uses; ENTER: PUT IN), <b>BANKS</b> and <b>BANK LIST</b>. A changes the tab and B walks the rows.</li>
+    <li><b>A bank's pages</b> are tabs too: PLACES (the bank's 16 places with their level; the chosen one plays on the keys), BANK, NAME, DRUMS, LAYER and MIX.</li>
+    <li><b>Changing bank with changes not saved</b> (a preset edited and not stored included): the band says <b>NOT SAVED: AGAIN TO GO</b>; a second turn or press within 2 s changes bank anyway. SHOW never asks. The tempo is not a change: it is for the moment, and saving the bank keeps it.</li>
+    <li><b>Help.</b> The first start shows one guide screen with every control; any button or knob closes it. HOME (⌂) brings the full help back at any time (HOME again or RETURN closes it).</li>
     <li>There is no battery: the header shows no battery or USB.</li>
   </ul>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:10px 0 14px">
-    <figure style="margin:0"><img src="../quick-start/img/vibe-start.png" alt="VIBE FM start screen, V2.0" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>Start screen (V2.0)</figcaption></figure>
-    <figure style="margin:0"><img src="../quick-start/img/vibe-stage-reh.png" alt="VIBE FM, STAGE in REH" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>STAGE · REH: F1–F6 in the bottom row</figcaption></figure>
-    <figure style="margin:0"><img src="../quick-start/img/vibe-stage-show.png" alt="VIBE FM, STAGE in SHOW" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>STAGE · SHOW: PUNCH, DROP, LATCH, PADS, &lt;SONG, SONG&gt;</figcaption></figure>
-    <figure style="margin:0"><img src="../quick-start/img/vibe-sounds.png" alt="VIBE FM, SOUNDS" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>SOUNDS (F2 on STAGE)</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe21/00-quick-start.png" alt="VIBE FM, the first start's guide: every control" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>First start: the controls</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe21/01-stage-reh.png" alt="VIBE FM, STAGE in REH" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>STAGE · REH: GLO, ALL PRESETS, TAP, PADS, &lt;BANK, BANK&gt;</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe21/08-stage-show.png" alt="VIBE FM, STAGE in SHOW" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>STAGE · SHOW: PUNCH, DROP, LATCH, PADS, &lt;BANK, BANK&gt;</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe21/03-presets.png" alt="VIBE FM, the PRESETS list" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>PRESETS (ENTER on STAGE)</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe21/06-places.png" alt="VIBE FM, the bank's PLACES" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>PLACES: the bank's 16 places</figcaption></figure>
   </div>
   <h3 id="vibe-controls">The controls: REH and SHOW</h3>
   <p class="note">The numbers match the table. Shaded controls do something different in SHOW. K1 to K6 are names added for this manual (the row of six buttons under the knobs).</p>
   <div style="display:flex;flex-wrap:wrap;gap:12px">
-    <figure style="flex:1 1 320px;margin:0"><img src="img/panel-vibe-reh.png" alt="VIBE FM, REH · rehearsal" style="width:100%;height:auto;border-radius:8px"><figcaption>REH · rehearsal</figcaption></figure>
-    <figure style="flex:1 1 320px;margin:0"><img src="img/panel-vibe-show.png" alt="VIBE FM, SHOW · stage" style="width:100%;height:auto;border-radius:8px"><figcaption>SHOW · stage</figcaption></figure>
+    <figure style="flex:1 1 320px;margin:0"><img src="img/panel-vibe-reh.png" alt="VIBE FM, REH · rehearsal" style="width:100%;height:auto;border-radius:8px"><!-- 2.1-SHOT: panel-vibe-reh.png with the 2.1 STAGE --><figcaption>REH · rehearsal</figcaption></figure>
+    <figure style="flex:1 1 320px;margin:0"><img src="img/panel-vibe-show.png" alt="VIBE FM, SHOW · stage" style="width:100%;height:auto;border-radius:8px"><!-- 2.1-SHOT: panel-vibe-show.png with the 2.1 STAGE --><figcaption>SHOW · stage</figcaption></figure>
   </div>
   <div class="table-wrap">
   <table>
     <thead><tr><th>No.</th><th>Control</th><th>REH</th><th>SHOW</th></tr></thead>
     <tbody>
       <tr><td>1</td><td><b>VOLUME · SHIFT</b></td><td>The <span class="nw">VIBE FM</span>'s own controls (volume, and SHIFT for its own functions). LIVEnPERF does not use them.</td><td>Same.</td></tr>
-      <tr><td>2</td><td><b>RETURN ↵</b></td><td>Tap: one level up (the <span class="nw">FM-1</span>'s HOME). Hold 3 s: SHOW.</td><td>Tap: opens / closes the SETLIST. Hold 3 s: back to REH.</td></tr>
-      <tr><td>3</td><td><b>HOME ⌂</b></td><td>Help: what each control does (HOME again or RETURN closes it). Hold 1 s: the <span class="nw">VIBE FM</span>'s library of firmwares.</td><td>Same.</td></tr>
-      <tr><td>4</td><td><b>Touch screen</b></td><td>Tap rows, tabs and sound cards; drag the four value columns at the bottom.</td><td>Same.</td></tr>
-      <tr><td>5</td><td><b>F1 · F2 · F3</b></td><td>On STAGE: GLO (settings), SOUNDS (the bank's sounds), TAP (tempo). On other screens: what the bottom row says.</td><td>F1 held: PUNCH. F2 held: DROP. F3: LATCH on / off.</td></tr>
-      <tr><td>6</td><td><b>F4 PADS</b></td><td>Changes the pads' mode: STAGE, PLAY, SOUNDS, SONG+TR (shown under PADS).</td><td>Same.</td></tr>
-      <tr><td>7</td><td><b>F5 · F6</b></td><td>&lt;SONG / SONG&gt;: previous / next bank of the bank list.</td><td>Same.</td></tr>
+      <tr><td>2</td><td><b>RETURN ↵</b></td><td>Tap: back, one level up (the <span class="nw">FM-1</span>'s HOME). Hold 3 s: SHOW.</td><td>Tap: opens / closes the BANK LIST. Hold 3 s: back to REH.</td></tr>
+      <tr><td>3</td><td><b>HOME ⌂</b></td><td>Help: every control, at any time (HOME again or RETURN closes it). Hold 1 s: the <span class="nw">VIBE FM</span>'s library of firmwares.</td><td>Same.</td></tr>
+      <tr><td>4</td><td><b>Touch screen</b></td><td>Tap rows, tabs and the preset card; drag the four value columns at the bottom.</td><td>Same.</td></tr>
+      <tr><td>5</td><td><b>F1 · F2 · F3</b></td><td>On STAGE: GLO (settings), ALL PRESETS (the lists, on PRESETS), TAP (tempo). On other screens: what the bottom row says.</td><td>F1 held: PUNCH. F2 held: DROP. F3: LATCH on / off.</td></tr>
+      <tr><td>6</td><td><b>F4 PADS</b></td><td>Changes the pads' mode: STAGE, PLAY, PRESETS, BANKS, ENGINE (shown under PADS).</td><td>Same.</td></tr>
+      <tr><td>7</td><td><b>F5 · F6</b></td><td>&lt;BANK / BANK&gt;: previous / next bank of the bank list.</td><td>Same.</td></tr>
       <tr><td>8</td><td><b>KNOB 1–4</b></td><td>On STAGE: FILTER, SPACE, DUST, PUNCH (the effect). On other pages: the four values at the bottom.</td><td>FILTER, SPACE, DUST, PUNCH (not saved).</td></tr>
-      <tr><td>9</td><td><b>DATA</b></td><td>Turn: tempo on STAGE (the <span class="nw">FM-1</span>'s ALGORITHM); on the other screens, the preset. Press: one level down (SAVE). Hold: saves the bank.</td><td>Turn: tempo (not saved). Press: locked (SHOW LOCK).</td></tr>
+      <tr><td>9</td><td><b>DATA · ENTER</b></td><td>Turn: tempo on STAGE (the <span class="nw">FM-1</span>'s ALGORITHM), for the moment; on the other screens, KNOB 1. Press (ENTER): on STAGE the lists; elsewhere one level down (SAVE). Hold: saves the bank. ENTER held: FOCUS (DATA walks the controls, ENTER presses).</td><td>Turn: tempo (not saved). Press: locked (SHOW LOCK).</td></tr>
       <tr><td>10</td><td><b>K1 SEL · K5 FX</b></td><td>Open the chosen preset's pages: SEL (key and scale), FX (effects).</td><td>Hold K1: DROP. Hold K5: PUNCH.</td></tr>
       <tr><td>11</td><td><b>K2 ENV · K3 LFO</b></td><td>Open the preset's ENV and LFO pages.</td><td>Previous / next bank (as ENV and LFO on the <span class="nw">FM-1</span>).</td></tr>
       <tr><td>12</td><td><b>K4 ARP</b></td><td>Opens the arpeggiator page.</td><td>Tap: LATCH on / off.</td></tr>
       <tr><td>13</td><td><b>K6 SEQ</b></td><td>The bank's drums (GROOVES).</td><td>Drums off / on (until the next bank).</td></tr>
-      <tr><td>14</td><td><b>A</b></td><td>Levels: STAGE, SETLIST, SONG, SOUNDS.</td><td>Previous / next preset of the bank.</td></tr>
-      <tr><td>15</td><td><b>B</b></td><td>On STAGE: previous / next preset of the bank. Elsewhere: the pages of the level.</td><td>Previous / next preset of the bank.</td></tr>
+      <tr><td>14</td><td><b>A</b></td><td>On STAGE: previous / next bank (the <span class="nw">FM-1</span>'s SELECT). On the lists: the tabs (PRESETS, BANKS, BANK LIST).</td><td>Previous / next preset of the bank.</td></tr>
+      <tr><td>15</td><td><b>B</b></td><td>On STAGE: previous / next preset of the bank (the <span class="nw">FM-1</span>'s PRESETS). On the lists: the rows. Elsewhere: the pages.</td><td>Previous / next preset of the bank.</td></tr>
       <tr><td>16</td><td><b>− · +</b></td><td>Octave down / up (both together: back to 0).</td><td>Same.</td></tr>
-      <tr><td>17</td><td><b>○ · ■ · ▶</b></td><td>○ REC: tap tempo. ■ STOP: stops (never starts). ▶ PLAY: plays / stops the bank.</td><td>Same (the tapped tempo is not saved).</td></tr>
-      <tr><td>18</td><td><b>Pads 1–16</b></td><td>F4 picks one of four modes (the <span class="nw">SMK-37</span> adds a fifth, ENGINE, in 2.0.1). STAGE: the top two rows are the bank list's banks; the bottom two are SOUND −, SOUND +, STOP ▶, DRUMS, PUNCH, DROP, LATCH, END. PLAY: they play the chosen preset in its scale, with pressure. SOUNDS: pad n picks sound n of the bank (the mode of a first start). SONG+TR: the set's banks, SOUND − / +, STOP ▶, DRUMS, LATCH, previous / next bank.</td><td>Same.</td></tr>
+      <tr><td>17</td><td><b>○ · ■ · ▶</b></td><td>○ REC: tap tempo, for the moment (saving the bank keeps it). ■ STOP: stops (never starts). ▶ PLAY: plays / stops the bank.</td><td>Same (the tapped tempo is not saved).</td></tr>
+      <tr><td>18</td><td><b>Pads 1–16</b></td><td>From a pad controller over MIDI; the screen shows no pad legend. F4 picks one of five modes. STAGE: the top two rows are the bank list's banks; the bottom two are PRESET −, PRESET +, TAP (tap tempo), DRUMS, PUNCH, DROP, LATCH, END. PLAY: they play the chosen preset in its scale, with pressure. PRESETS: pad n picks preset n of the bank (the mode of a first start). BANKS: the bank list's banks, PRESET − / +, STOP ▶, DRUMS, LATCH, previous / next bank. ENGINE: the main settings of the chosen preset's engine.<!-- 2.1-CHECK: Port has not tested the pads with a real pad controller --></td><td>Same.</td></tr>
       <tr><td>19</td><td><b>Keys (25)</b></td><td>Play the chosen preset (C on the first key).</td><td>Same.</td></tr>
     </tbody>
   </table>
   </div>
   <h3>First steps on the VIBE FM</h3>
   <ol class="steps">
-    <li><b>Make the bank list.</b> On STAGE, press DATA: the SETLIST opens. Use <b>+ ADD SONG</b> to add banks in order.</li>
-    <li><b>Build a bank.</b> DATA on a bank opens its page: BPM, swing, key and scale. DATA again opens SOUNDS, the bank's 16 places (F2 on STAGE goes straight there). Touch the BROWSE tab for every preset; PUT ON (F3) puts the chosen one into a place.</li>
+    <li><b>Find a preset.</b> On STAGE, press ENTER (or F2, ALL PRESETS): the PRESETS list opens. B walks the presets and the keys play the one on the cursor; TYPE and ENGINE filter the list. ENTER puts the preset into a place of the bank (PUT IN).</li>
+    <li><b>Make the bank list.</b> A goes to the BANK LIST tab. Use <b>+ ADD BANK</b> to add banks in order.</li>
+    <li><b>Build a bank.</b> On BANKS, ENTER on a bank opens its pages: PLACES (its 16 places), BANK (BPM, swing, key and scale), NAME, DRUMS, LAYER and MIX.</li>
     <li><b>Save.</b> Hold DATA: the bank is saved. RETURN goes back up, one level at a time.</li>
-    <li><b>Go on stage.</b> Hold RETURN 3 s: <span class="show">SHOW</span>. Hold F1 for PUNCH and F2 for DROP; F3 is LATCH; F5 and F6 change bank. Hold RETURN 3 s again to go back to <span class="reh">REH</span>.</li>
+    <li><b>Go on stage.</b> Hold RETURN 3 s: <span class="show">SHOW</span>. Hold F1 for PUNCH and F2 for DROP; F3 is LATCH; F5 and F6 change bank; RETURN shows the BANK LIST. Hold RETURN 3 s again to go back to <span class="reh">REH</span>.</li>
   </ol>
   <p>A printable sheet with these controls is in the <a href="../quick-start/">quick start</a> (pages 4 and 5).</p>
 </section>
