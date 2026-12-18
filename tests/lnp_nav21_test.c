@@ -2,7 +2,8 @@
 /* LIVEnPERF 2.1 (Jim 2026-12-18, "the presets first", v21/spec-nav-2.1): the navigation on the real firmware (the
  * editor's harness, the FM-1; -DBOARD_SMK37=1 the SMK-37's panel through the same roles), each case in its own process:
  *   1. the tree: level 1 PRESETS 1/3, BANKS 2/3, BANK LIST 3/3 in that order; level 2 PLACES first (BANK, NAME, DRUMS,
- *      LAYER, MIX after it: k/6)
+ *      LAYER, MIX after it: k/6). (2.2, Jim: PRESETS is ALL PRESETS, PLACES is BANK PRESETS, on the screen and in
+ *      STATE's SCREEN; their footers whole, without the sound's name)
  *   2. STAGE: SAVE opens PRESETS, then the lists' page last shown (RAM); HOME back to STAGE, the preset as it was
  *   3. the lists, the wheels swapped (2.1, the coordinator: lnp_stage.c lnp_lists_wheel): the presets' wheel (printed
  *      PRESETS, EN_SELECT; the SMK's K3) walks the rows as KNOB 1, each heard on the keys' player; the banks' wheel
@@ -214,7 +215,7 @@ int main(int argc, char **argv)
 
     /* 1. the tree */
     FORK(static const uint32_t L1[3] = {GR_BROWSE, GR_LLIB, GR_LSET};
-         static const char *const T1[3] = {"PRESETS", "BANKS", "BANK LIST"};
+         static const char *const T1[3] = {"ALL PRESETS", "BANKS", "BANK LIST"};   /* (2.2, Jim: was PRESETS) */
          for (i = 0, n = 0; i < NPAGES; i++)
              if (PAGES[i].fam == FAM_SAVE && lnp_level(&PAGES[i]) == 1u) {
                  CHECK(n < 3u && PAGES[i].graph == L1[n] && !strcmp(PAGES[i].title, T1[n]), "level 1, page %u: %s", n,
@@ -227,10 +228,10 @@ int main(int argc, char **argv)
              }
          CHECK(n == 3u, "three lists (%u)", n);
          lnp_open_graph(GR_LSND); frames(2);
-         CHECK(lnp_level(cur_page()) == 2u && page_pos(&k) == 1u && !strcmp(cur_page()->title, "PLACES"),
-               "PLACES: the bank's first page (%u)", page_pos(&k));
+         CHECK(lnp_level(cur_page()) == 2u && page_pos(&k) == 1u && !strcmp(cur_page()->title, "BANK PRESETS"),
+               "BANK PRESETS (2.2, was PLACES): the bank's first page (%u)", page_pos(&k));
          lnp_mix_pos(&k);
-         CHECK(k == 6u, "the bank's pages: PLACES BANK NAME DRUMS LAYER MIX (%u)", k);
+         CHECK(k == 6u, "the bank's pages: BANK PRESETS BANK NAME DRUMS LAYER MIX (%u)", k);
          CHECK(!strcmp(PAGES[page_of(GR_LSONG)].title, "BANK"), "SONG's page: BANK"));
 
     /* 2. STAGE: SAVE opens PRESETS (at first), then the lists' page last shown; HOME back, nothing changed */
@@ -416,6 +417,9 @@ int main(int argc, char **argv)
 
     /* 12. the texts */
     FORK(press(B_SAVE);
+         CHECK(foot_is("ALL PRESETS", 1u, 3u) && lnp_ft_bare, "ALL PRESETS 1/3, whole, no sound's name (2.2; %s %u/%u)",
+               lnp_view.title, lnp_view.k, lnp_view.n);
+         CHECK(!strcmp(lnp_sv_screen(), "ALL PRESETS"), "STATE's SCREEN ALL PRESETS (2.2; %s)", lnp_sv_screen());
          CHECK(!strcmp(col_val(3, 0), "PUT IN"), "PRESETS: KNOB 4 PUT IN (%s)", col_val(3, 0));
          CHECK(!strcmp(col_val(3, 1), BOARD_SMK37 ? "PARA" : "SAVE"), "PRESETS: KNOB 4's head, the button as printed "
                "(%s)", col_val(3, 1));       /* (2.1, UX: the SMK's PARA, never SAVE) */
@@ -428,11 +432,13 @@ int main(int argc, char **argv)
          CHECK(g_now() == GR_LSET && !strcmp(col_val(3, 1), BOARD_SMK37 ? "PARA" : "SAVE"),
                "BANK LIST: KNOB 4's head (%s)", col_val(3, 1));
          knob(EN_PRESET, -1);
-         CHECK(foot_is("BANKS", 2u, 3u), "BANKS 2/3 (%s %u/%u)", lnp_view.title, lnp_view.k, lnp_view.n);
+         CHECK(foot_is("BANKS", 2u, 3u) && !lnp_ft_bare, "BANKS 2/3, the sound's name beside it (%s %u/%u)",
+               lnp_view.title, lnp_view.k, lnp_view.n);
          CHECK(!strcmp(lnp_sv_screen(), "BANKS"), "STATE's SCREEN BANKS (%s)", lnp_sv_screen());
          press(B_SAVE);
-         CHECK(foot_is("PLACES", 1u, 6u), "PLACES 1/6 (%s %u/%u)", lnp_view.title, lnp_view.k, lnp_view.n);
-         CHECK(!strcmp(lnp_sv_screen(), "PLACES"), "STATE's SCREEN PLACES (%s)", lnp_sv_screen());
+         CHECK(foot_is("BANK PRESETS", 1u, 6u) && lnp_ft_bare, "BANK PRESETS 1/6, whole, no sound's name (2.2; %s %u/%u)",
+               lnp_view.title, lnp_view.k, lnp_view.n);
+         CHECK(!strcmp(lnp_sv_screen(), "BANK PRESETS"), "STATE's SCREEN BANK PRESETS (2.2; %s)", lnp_sv_screen());
          {
              static const char *const T[5] = {"BANK", "NAME", "DRUMS", "LAYER", "MIX"};
              for (i = 0; i < 5u; i++) {
@@ -1310,7 +1316,7 @@ int main(int argc, char **argv)
     if (fails)
         printf("lnp_nav21: %d failures\n", fails);
     else
-        printf("lnp_nav21: ok (the lists PRESETS BANKS BANK LIST, PLACES first, SAVE / HOME, the levels' knob: banks on STAGE, "
+        printf("lnp_nav21: ok (the lists ALL PRESETS BANKS BANK LIST, BANK PRESETS first, SAVE / HOME, the levels' knob: banks on STAGE, "
                "rows in the lists, nothing elsewhere; HOME back where a preset's or the drums' pages opened)\n");
     return fails != 0;
 }

@@ -303,6 +303,7 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
                                          {"LFO 2", "LFO SYNC"}, {"LFO DEST", "LFO TO"}, {"PRESSURE", "PRESS"},
                                          {"ARP 2", "ARP MORE"}, {"SEL 2", "SEL"}};
     uint32_t i;
+    lnp_ft_bare = 0;
     if (pg->fam == FAM_SAVE) {
         if (LVN[lnp_level(pg) % 6u][0])
             str_cpy(ti, LVN[lnp_level(pg) % 6u], 10);
@@ -313,7 +314,11 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
         if (lnp_level(pg) == 2u)
             (void)lnp_mix_pos(n);                    /* (2.0, QA QW-V20-E25: k/5, MIX the song's 5th page) */
         if (lnp_level(pg) == 1u || pg->graph == GR_LSND)   /* (2.1, UX Expert: "PRESETS 1/3", "BANKS 2/3", "BANK LIST */
-            str_cpy(ti, pg->title, 10);                  /* 3/3"; the bank's PLACES by its name, as LAYER, MIX) */
+            str_cpy(ti, pg->title, 16);                  /* 3/3"; the bank's PLACES by its name, as LAYER, MIX; 2.2, Jim:
+                                                          * "ALL PRESETS 1/3", "BANK PRESETS 1/6", 12 letters, not 9) */
+        lnp_ft_bare = pg->graph == GR_BROWSE || pg->graph == GR_LSND;   /* (2.2: those two whole, no sound's name beside
+                                                          * them: "BANK PRESETS 1/6" and a 10-letter name do not fit 240 px;
+                                                          * the list shows the presets, the badge the place) */
     } else if (pg->fam == FAM_GLO) {
         str_cpy(ti, "GLO", 10);
     } else if (pg->fam == FAM_FX && str_eq(pg->title, "FILTER")) {
@@ -333,6 +338,8 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
     }
     if (lnp_glo_page())
         ti[0] = 0;                                 /* (GLO: its name in the badge, its title left; here "k/9") */
+    if (ui.home || ui.menu || lnp_spk || on_drum_page() || lnp_glo_page())
+        lnp_ft_bare = 0;                           /* (2.2: another title than those two: the name as before) */
 }
 /* the footer's row 2: the sound's place ("3", 2.0: no T1-T3 in sight; the drums "DR") in amber (a filled badge), then
  * the sound and the page; x after it */

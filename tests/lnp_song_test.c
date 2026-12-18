@@ -1724,7 +1724,7 @@ int main(void)
             {                                            /* UX Expert (Jim 2026-12-05; 1.4.1: BROWSE) beside SOUNDS */
                 uint32_t k, n, gq;
                 k = page_pos(&n);
-                CHECK(k == 1u && n == 3u, "UX: BROWSE is PRESETS 1/3 (2.1; %u/%u)", (unsigned)k, (unsigned)n);
+                CHECK(k == 1u && n == 3u, "UX: BROWSE is ALL PRESETS 1/3 (2.2; %u/%u)", (unsigned)k, (unsigned)n);
                 song.playing = 0;
                 lnp_snd_sel = lnp_tsnd[0];               /* (the track's own sound: stored back where it is) */
                 lnp_save_tap();
@@ -3440,11 +3440,11 @@ int main(void)
         go_home();
     }
     {   /* (1.2.3, Jim 2026-12-12) the setlist's level: its pages told apart in the footer. (2.1: three pages, their own
-         * names whatever NAMES says: PRESETS 1/3, BANKS 2/3, BANK LIST 3/3) */
+         * names whatever NAMES says: PRESETS 1/3, BANKS 2/3, BANK LIST 3/3; 2.2, Jim: ALL PRESETS 1/3) */
         char ti[20];
         uint32_t k = 0, n = 0, g;
         static const uint8_t G[3] = {GR_BROWSE, GR_LLIB, GR_LSET};
-        static const char *const T[3] = {"PRESETS", "BANKS", "BANK LIST"};
+        static const char *const T[3] = {"ALL PRESETS", "BANKS", "BANK LIST"};
         lnp_stage = 0;
         for (g = 0; g < 3u; g++) {
             open_page(G[g]);

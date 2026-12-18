@@ -142,7 +142,8 @@ int main(void)
     CHECK(cur_page()->graph == GR_BROWSE && !lnp_btype && !lnp_lib_eng && lnp_bsel < LNP_BN &&
               lnp_bsid(lnp_bsel) == lnp_btsid() && !lnp_act && lnp_acts() && lnp_acts()->g == GR_BRWF,
           "EDIT held 1 s: BROWSE, ALL, on the track's sound, KNOB 4 USE (%u %u)", cur_page()->graph, lnp_bsel);
-    CHECK(!strcmp(cur_page()->title, "PRESETS"), "the page: PRESETS (2.1; BROWSE before) (%s)", cur_page()->title);
+    CHECK(!strcmp(cur_page()->title, "ALL PRESETS"), "the page: ALL PRESETS (2.2; PRESETS in 2.1, BROWSE before) (%s)",
+          cur_page()->title);
 
     /* (2.0, coordinator 2026-12-17) USE: PUT ON, the song's 16 places (the one holding the sound heard first), OTHER
      * SONG..., USER...; KNOB 2, 3 nothing; HOME back */

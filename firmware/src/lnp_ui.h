@@ -141,6 +141,8 @@ static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m);
 static void lnp_glo_draw(uint32_t g);
 static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n);
 static int32_t lnp_foot_badge(const track_t *t, char *en);
+static uint8_t lnp_ft_bare;                                     /* (2.2, Jim: ALL PRESETS, BANK PRESETS) lnp_foot_title: the
+                                                                 * title whole, no sound's name beside it (ui_draw.c draw_foot) */
 static uint32_t lnp_pick_lv(void);
 static uint32_t lnp_head_sig(void);                             /* ui_draw.c draw_head: the pick's level, the states */
 static void lnp_head_state(void);                               /* .. the states (lnp_stage.c) */
