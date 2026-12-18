@@ -437,6 +437,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
     return 0;
 }
 /* INFO, after SLOOP's protocol byte: this is LIVEnPERF, the contract's version, the song's, the setlist object's */
+#define LNP_REL 21u                                     /* (2.1) INFO's last byte; one more each X.Y (7 bits) */
 UI_SMALL static void lnp_on_ed_info(void)
 {
     ed_b(LNP_PROTO);
@@ -450,4 +451,7 @@ UI_SMALL static void lnp_on_ed_info(void)
 #else
     ed_b(0);
 #endif
+    ed_b(LNP_REL);                                       /* (2.1, App Developer) LIVEnPERF's version, major * 10 + minor:
+                                                         * the editor and the app tell a 2.1 unit by it (on every port;
+                                                         * the USB identity is the FM-1's and SMK's only) */
 }
