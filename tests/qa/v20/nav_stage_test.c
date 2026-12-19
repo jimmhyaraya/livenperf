@@ -88,16 +88,21 @@ static void qa_inkey(int on) { if (on) fm1_in.notes |= 1u << 4; else fm1_in.note
 #endif
 /* 2.1 (the presets first, v21/spec-nav-2.1; QA_V21_CONTRACT, nav_fm1_test.c): SAVE on STAGE opens the lists (PRESETS
  * at first, then the one last shown), SAVE on PRESETS puts the preset in the bank; the bank's pages (PLACES first)
- * from BANKS' SAVE. 2.0: SAVE twice (SETLIST, SONG) */
+ * from BANKS' SAVE. 2.2 (v22/spec-nav-2.2): SAVE on STAGE opens BANK PRESETS (the parts shown: BANKS), the lists'
+ * wheel to BANKS, SAVE: BANK. 2.0: SAVE twice (SETLIST, SONG) */
 static void to_stage(void);
 static void to_bank(void)                                  /* from STAGE, the user's way: the bank's pages */
 {
 #if QA_V21_CONTRACT
+    uint32_t i;
     in_press(B_SAVE), settle();
-    in_enc(QA_LIST_PAGES, -1), settle();                   /* (PRESETS: the lists' first, no wrap) */
+    in_enc(QA_LIST_PAGES, -1), settle();                   /* (the lists' first, no wrap) */
     in_enc(QA_LIST_PAGES, -1), settle();
-    in_enc(QA_LIST_PAGES, 1), settle();                    /* BANKS, on the bank loaded */
-    in_press(B_SAVE), settle();                            /* (loaded again) PLACES; the parts shown: BANK */
+    in_enc(QA_LIST_PAGES, -1), settle();
+    for (i = 0; i < 3u && !lnp_stage && PAGES[ui.page].graph != GR_LLIB; i++)
+        in_enc(QA_LIST_PAGES, 1), settle();                /* BANKS, on the bank loaded (2.2: the 2nd of 4; the
+                                                            * parts shown: the 1st of 3) */
+    in_press(B_SAVE), settle();                            /* (loaded again) the bank's pages: BANK (2.1: PLACES) */
 #else
     in_press(B_SAVE), settle();
     in_press(B_SAVE), settle();
