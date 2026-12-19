@@ -78,7 +78,8 @@ static void um_byte(uint32_t b)
     }
     {
         uint32_t d1 = um.need == 2u ? um.d0 : b, d2 = um.need == 2u ? b : 0u;
-        uint32_t pkt = (um.st >> 4) | (uint32_t)um.st << 8 | d1 << 16 | d2 << 24;
+        uint32_t pkt = 0x10u | (um.st >> 4) | (uint32_t)um.st << 8 | d1 << 16 | d2 << 24;   /* (LIVEnPERF 2.3, QA
+                                                   * M23-02: cable 1, the TRS jack, as its clock: lnp_msrc) */
         um.got = 0;
         if (mi_w - mi_r < MQ) {
             midi_in_q[mi_w % MQ] = pkt;
