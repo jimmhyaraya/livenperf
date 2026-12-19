@@ -200,6 +200,15 @@ int main(void)
          hold(B_SAVE);
          CHECK(msg_is("NO FREE USER GROOVE") && lnp_drum_grv() == 1u && lnp_grv_edited() && lnp_unsaved(),
                "D3: no USER free: said, ROCK edited still (unsaved: 2.3, V23-01), the bank saved (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* (2.3, QA: SHOW entered, the GRID edited) */
+         press(B_HOME);
+         CHECK(lnp_stage, "V23-01 SHOW: STAGE");
+         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
+         CHECK(lnp_ask && !lnp_show && lnp_grv_edited(), "V23-01 SHOW: HOME held asks first, the edit kept (ask %u show %u)",
+               lnp_ask, lnp_show);
+         press(B_GLO);
+         CHECK(lnp_show && !lnp_grv_edited() && !lnp_unsaved(), "V23-01 SHOW: GLO saves it (a USER groove), then SHOW (%s)",
+               ui.msg_t ? ui.msg : ""));
     FORK(drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* (2.3, QA VIBE V23-01) */
          CHECK(lnp_grv_edited() && lnp_unsaved(), "V23-01: the GRID edited: the bank unsaved");
          press(B_HOME); { uint32_t b0 = lnp_cur; fm1_ms += 1000; knob_now(EN_PRESET, lnp_at(lnp_cur, lnp_spos) > 0 ? -1 : 1);
