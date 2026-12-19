@@ -151,6 +151,15 @@ static void lnp_bg_block(uint32_t n);
  * lnp_stage.c lnp_on_leds): fm1_led's byte (the FM-1: fm1_led_dim's, fm1_led_bg's too, and the bit); dark between
  * the beats, LIGHTS too; after a TAP's move, no beat till the next one (lnp_pled_hold) */
 #define LNP_BG_IDLE 30000u                               /* (1.2.3) the background clock on: flash written only so long untouched */
+/* (2.3.1, Jim: GLO's CLICK, TUNE, DUCK lost at a power-off within ~20 s of the change) GLO's own values the working
+ * project carries (backup object 98, lnp_bk.c LNP_BK_GLO_G): changed, project.c autosave_tick writes them ~2 s after
+ * the last touch (LNP_GLO_IDLE, then its check each second), not after its 20 s between two saves nor the background
+ * clock's 30 s untouched (as the unit's settings, project.c sections_flush); still never playing, in the COUNT IN,
+ * WAIT 1 or SHOW. lnp_glo_sv: their signature as stored (0: not read yet) */
+#define LNP_GLO_IDLE 1500u
+#define LNP_GLO_SIG() (1u | ((uint32_t)song.g[G_CLOCK] & 3u) << 1 | ((uint32_t)song.g[G_TUNE] & 0xFFu) << 3 | \
+                       ((uint32_t)song.g[G_DUCK] & 0xFFu) << 11)
+static uint32_t lnp_glo_sv;
 static volatile uint8_t lnp_pled, lnp_pled_bit, lnp_pled_hold;
 static uint8_t *volatile lnp_pled_p, *volatile lnp_pled_dp, *volatile lnp_pled_bp;
 /* the MIDI remote (Jim 2026-12-05, lnp_rmt.c, GLO > REMOTE): 25 controls, the 14 buttons in panel.c's order, KNOB

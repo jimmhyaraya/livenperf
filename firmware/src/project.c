@@ -781,18 +781,23 @@ UI_SMALL static int audio_quiet(void)
 UI_SMALL static void autosave_tick(void)                /* main loop */
 {
 #if FELUCCA_FLASH
-    uint32_t h, now = fm1_ms;
+    uint32_t h, now = fm1_ms, gl;
+    if (!lnp_glo_sv)                                    /* LIVEnPERF 2.3.1: GLO's CLICK, TUNE, DUCK changed: written */
+        lnp_glo_sv = LNP_GLO_SIG();                     /* ~2 s after the last touch, not after AUTOSAVE_GAP (lnp_seq.h) */
+    gl = LNP_GLO_SIG() != lnp_glo_sv;
     if (!flash_ok || song.playing || transport_req || rec_wait || FT_ON || ui.menu || ci_on || lnp_w1 ||   /* LIVEnPERF 1.2.3: the */
-        now - ui_input_ms < (lnp_bg ? LNP_BG_IDLE : AUTOSAVE_IDLE) || now - autosave_ms < AUTOSAVE_GAP ||
+        now - ui_input_ms < (gl ? LNP_GLO_IDLE : lnp_bg ? LNP_BG_IDLE : AUTOSAVE_IDLE) || (!gl && now - autosave_ms < AUTOSAVE_GAP) ||
         now - autosave_checked < 1000u)                 /* background clock on, only 30 s untouched (Jim on the Elite: */
         return;                                         /* the write stopped the buttons' lights a moment; it never */
     autosave_checked = now;                             /* ends alone, so an edit still gets written) */
     proj_capture(&autosave_buf);
     h = autosave_buf.sum;
+    if (h == autosave_hash)
+        lnp_glo_sv = LNP_GLO_SIG();                     /* (LIVEnPERF 2.3.1: as stored) */
     if (h == autosave_hash || !audio_quiet() || !AUDIO_OUT_QUIET())   /* (LIVEnPERF 1.4.2: the tails too: no click) */
         return;
     if (st_save(OBJ_AUTOSAVE, &autosave_buf, sizeof autosave_buf) == 0)
-        autosave_hash = h;
+        autosave_hash = h, lnp_glo_sv = LNP_GLO_SIG();  /* (LIVEnPERF 2.3.1) */
     autosave_ms = fm1_ms;
 #endif
 }
