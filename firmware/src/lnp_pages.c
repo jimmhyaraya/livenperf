@@ -3852,7 +3852,9 @@ UI_SMALL static void lnp_knob_lib(uint32_t slot, int32_t steps)
         return;
     if (slot == 1u && lnp_used(lnp_slot) && lnp_armed(0xD1u, "LOAD")) {
         lnp_go(lnp_slot);
-    } else if (slot == 2u && lnp_used(lnp_slot) && lnp_armed(0xD2u, "ERASE")) {
+    } else if (slot == 2u && lnp_used(lnp_slot) && lnp_armed(0xD2u, lnp_slot == lnp_cur ? "ERASE LOADED" : "ERASE")) {
+                                                     /* (2.3, QA M4 on 2.2: the bank loaded named so, "AGAIN: ERASE
+                                                      * LOADED B01", 23; playing: STOP TO SAVE, lnp_armed) */
         if (lnp_put(lnp_slot, 0) == 0) {
             if (lnp_cur == lnp_slot)
                 lnp_cur = LNP_NONE;
