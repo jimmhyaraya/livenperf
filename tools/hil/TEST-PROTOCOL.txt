@@ -37,7 +37,7 @@ firmware side exists.
                  TEST in red in the header (STAGE and the pages) while unlocked; the boot screen of a
                  test build says "v0.5 TEST".
                  Any TEST command restarts the 60 s; none for 60 s: locked, all released.
-   sub 1 LOCK    -> rc. Releases every injected button / key.
+   sub 1 LOCK    -> rc. Releases every injected button / key, and every LED override (sub 13).
    sub 2 BUTTONS args u35 mask (bit b = B_* b held; replaces the last mask) -> rc
                  Merged as the MIDI remote's buttons are (fm1_remote_btn): the UI sees
                  the matrix closed, edges as a real press. A bit set then cleared before the
@@ -106,6 +106,34 @@ firmware side exists.
                  lets every one go. A pad's hit is a KEY mark of code 64 + pad (PLAY), its note a SOUND mark.
    sub 12 FADER  (SMK-37 Pro) args n(1) 0..3, on(1), value(1) 0..127 -> rc. on 1: fader n reads value; on 0: the
                  real one again (60 ms quiet, then every fader caught again where it is). LOCK gives them all back.
+   sub 13 LED    (2.2) args group(1), index(1), value(1) [, r(1), g(1), b(1) for a PAD] -> rc. What an LED shows,
+                 set for the LED test: the unit builds its picture as always (ui_leds), the overrides go over it
+                 (its last step); nothing of the unit changes (no button, key or control seen, no setting, song,
+                 page or dirty flag, no flash write; REC lit is not REC armed). Each override stays until it is let
+                 go, ALL 0, LOCK, the window's end (any TEST command restarts it: send one at least every 60 s),
+                 a real control (rc 3) or UNLOCK; the picture is back on the next UI frame.
+                 group 0 LED     index = the LED's hardware id; value 0 off, 1 lit, 2 glow, 3 mid (SMK-37 Pro
+                                 only), 127 let go (the picture there again).
+                                 SMK-37 Pro: 0..18, smk_input.h's order: 0 KNOB BANK, 1 FADER BANK, 2 <, 3 >,
+                                 4 OCTAVE-, 5 OCTAVE+, 6 ARP, 7 NOTE REPEAT, 8 SCALE, 9 CHORD, 10 GLOBE, 11 BT,
+                                 12 PATCH, 13 PARA, 14 FX, 15 SEQ, 16 SEQ PLAY green, 17 SEQ REC, 18 SEQ PLAY red.
+                                 FM-1: 0..40, the key map's ids (FM1_KEYMAP: 0..13 the buttons, 14..40 the 27 keys
+                                 F3..G5); an id with no LED: rc 1.
+                 group 1 PAD     (SMK-37 Pro; the FM-1: rc 1) index = hardware pad 0..15 (0..7 the top row, 8..15
+                                 the bottom, left to right, as sub 11); value 0 dark, 1 the colour r g b (0..127
+                                 each, sent x2: 0..254, through HOME > LIGHTS > PAD LIGHT as every pad colour;
+                                 100 %: as sent), 127 let go. value 1 without r g b: rc 1.
+                 group 2 BUTTON  index = B_* label 0..13 (as BUTTONS): the LED of the button it is on (panel.c
+                                 panel.btn; the SMK-37 Pro's PLAY: SEQ PLAY green); values as group 0.
+                 group 127 ALL   index 0: every override let go (the picture again); 1: every LED and pad dark,
+                                 the overrides set after it lit on a dark panel (one at a time). value: any.
+                 Any other group or index, a value out of range, fewer than 3 args: rc 1. While PLAY's LED is
+                 overridden (or ALL dark) its beat (the clock's side) does not write over it.
+                 Not there: knob rings and fader lights (the SMK-37 Pro has none this firmware drives: its 595
+                 word lights the 19 button LEDs, the pads are their own chain).
+                 Bytes: F0 7D 46 4C 62 0D 00 11 01 F7 (LED 17 SEQ REC lit) -> F0 7D 46 4C 62 0D 00 F7;
+                        F0 7D 46 4C 62 0D 01 03 01 7F 00 00 F7 (pad 3 red); F0 7D 46 4C 62 0D 7F 01 00 F7 (ALL dark);
+                        F0 7D 46 4C 62 0D 7F 00 00 F7 (ALL let go).
    STATE on the SMK-37 Pro ends with 'S' and 25 bytes: play, fader bank, PUNCH DEPTH, its wet now, the
                  selected sound's AFTERTOUCH (P_AT, 7 bits and 7 bits: SENS | DEST << 4 | AMOUNT << 7, signed), the selected track, LEVEL T1 T2 T3 DR, the stage
                  FILTER + 64, the faders caught (4 bits), PLAY's pressure now, the cued part, the tracks muted by the

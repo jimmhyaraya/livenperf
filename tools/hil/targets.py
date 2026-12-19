@@ -90,6 +90,16 @@ class Target:
         s, rc, data = P.parse_test(f)
         return rc, data
 
+    def led(self, group, index, value=P.LED_LIT, rgb=None):
+        """TEST sub 13 LED (LNP_TEST builds): one LED / pad shown as asked, nothing of the unit changed; the rc"""
+        r = self.test(P.LED, P.led_args(group, index, value, rgb))
+        return r[0] if r else None
+
+    def led_all(self, dark=False):
+        """TEST sub 13 ALL: dark=True every LED and pad off under the overrides; False every override let go"""
+        r = self.test(P.LED, bytes([P.LED_ALL, 1 if dark else 0, 0]))
+        return r[0] if r else None
+
     def remote_button(self, name, hold_ms=80):
         k = P.BUTTONS.index(name)
         self.midi(0xB0, P.REMOTE_BTN_CC0 + k, 127)

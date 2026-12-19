@@ -208,6 +208,8 @@ static void lnp_t_klat(uint32_t k);
 #define LNP_T_MARK(t, c) lnp_t_mark(t, c)
 #define LNP_T_BLK() lnp_t_blk()                          /* (seq.c keyboard_block: each audio block) */
 #define LNP_T_KEY(k) lnp_t_klat(k)
+static void lnp_t_leds(void);
+#define LNP_T_LEDS() lnp_t_leds()                        /* (ui_input.c ui_leds' last: TEST's LED overrides, sub 13) */
 #if BOARD_SMK37
 static void lnp_t_plat(uint32_t p);
 #define LNP_T_PAD(p) lnp_t_plat(p)                       /* (lnp_smk.c lnp_on_ext_pad: a pad's note) */
@@ -218,6 +220,7 @@ static void lnp_t_plat(uint32_t p);
 #define LNP_T_MARK(t, c) ((void)0)
 #define LNP_T_BLK() ((void)0)
 #define LNP_T_KEY(k) ((void)0)
+#define LNP_T_LEDS() ((void)0)
 #define LNP_T_PAD(p) ((void)0)
 #endif
 static int lnp_on_rmt_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);
