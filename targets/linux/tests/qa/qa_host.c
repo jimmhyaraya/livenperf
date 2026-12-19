@@ -923,11 +923,46 @@ static void sc_sxpieces(void)
     }
 }
 
+/* 21. the DIN port (Jim 2026-12-19): OUT+THRU copies its IN back out on it, THRU takes the host's MIDI off it (and
+ * still copies without the hardware THRU), OUT neither; a USB keyboard's notes never reach it as a copy */
+static fs_dev *DIN;
+static int din_has(int from, uint8_t st, uint8_t d1)
+{
+    int i;
+    for (i = from; i + 2 < DIN->nlog; i++)
+        if (DIN->log[i] == st && DIN->log[i + 1] == d1)
+            return 1;
+    return 0;
+}
+static void sc_din(void)
+{
+    static int at;
+    uint8_t on[3] = {0x92, 64, 90}, off[3] = {0x82, 64, 0}, kb[3] = {0x93, 70, 90}, kbo[3] = {0x83, 70, 0};
+    switch (step) {
+    AT(0) DIN = fs_plug("Serial MIDI 0-0", 40, 1); WAIT(500);
+    AT(1) CHECK(din_c == 40 && din_p == DIN->port, "the DIN port found by its name (Serial MIDI)");
+          CHECK(DIN->sub_out, "OUT: the host's MIDI on the DIN port");
+          thru_set(1); at = DIN->nlog; fs_send(DIN, on, 3); fs_send(KB2, kb, 3); WAIT(300);
+    AT(2) CHECK(din_has(at, 0x92, 64), "OUT+THRU: the DIN IN's note back out on the DIN OUT");
+          CHECK(!din_has(at, 0x93, 70), "OUT+THRU: a USB keyboard's note not copied to the DIN");
+          fs_send(DIN, off, 3); fs_send(KB2, kbo, 3);
+          thru_set(2); WAIT(300);
+    AT(3) CHECK(!DIN->sub_out, "THRU: the host's MIDI off the DIN port");
+          at = DIN->nlog; fs_send(DIN, on, 3); WAIT(300);
+    AT(4) CHECK(din_has(at, 0x92, 64), "THRU without the hardware: the IN still copied to the OUT");
+          fs_send(DIN, off, 3); thru_set(0); WAIT(300);
+    AT(5) CHECK(DIN->sub_out, "OUT again: the host's MIDI back on the DIN port");
+          at = DIN->nlog; fs_send(DIN, on, 3); WAIT(300);
+    AT(6) CHECK(!din_has(at, 0x92, 64), "OUT: nothing copied");
+          fs_send(DIN, off, 3); DONE();
+    }
+}
+
 static const struct { const char *name; scen_fn f; double secs; } SCEN[] = {
     {"handshake", sc_handshake, 6}, {"keys", sc_keys, 17}, {"buttons", sc_buttons, 10}, {"songs", sc_songs, 8},
     {"pads", sc_pads, 40}, {"unplug", sc_unplug, 20}, {"editor", sc_editor, 12}, {"editor2", sc_editor2, 5}, {"two-smk", sc_two_smk, 12},
     {"burst", sc_burst, 12}, {"burst2", sc_burst2, 8}, {"mode", sc_mode, 14}, {"idle-flash", sc_idle_flash, 14}, {"save-held", sc_save_held, 10}, {"garbage", sc_garbage, 12}, {"silent", sc_silent, 16},
-    {"storm", sc_storm, 14}, {"rate", sc_rate, 10}, {"sxpieces", sc_sxpieces, 8}, {"latency", sc_latency, 30}};
+    {"storm", sc_storm, 14}, {"rate", sc_rate, 10}, {"sxpieces", sc_sxpieces, 8}, {"latency", sc_latency, 30}, {"din", sc_din, 6}};
 
 static int pre_done;
 static double peer_ms = -100;

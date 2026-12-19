@@ -244,7 +244,7 @@ int snd_seq_connect_to(snd_seq_t *s, int my, int c, int p)
     return 0;
 }
 struct _snd_seq_client_info { int client; };
-struct _snd_seq_port_info { int client, port; unsigned cap, type; };
+struct _snd_seq_port_info { int client, port; unsigned cap, type; const char *name; };
 size_t snd_seq_client_info_sizeof(void) { return sizeof(struct _snd_seq_client_info); }
 size_t snd_seq_port_info_sizeof(void) { return sizeof(struct _snd_seq_port_info); }
 void snd_seq_client_info_set_client(snd_seq_client_info_t *i, int c) { i->client = c; }
@@ -270,6 +270,16 @@ void snd_seq_port_info_set_port(snd_seq_port_info_t *i, int p) { i->port = p; }
 int snd_seq_port_info_get_port(const snd_seq_port_info_t *i) { return i->port; }
 unsigned int snd_seq_port_info_get_capability(const snd_seq_port_info_t *i) { return i->cap; }
 unsigned int snd_seq_port_info_get_type(const snd_seq_port_info_t *i) { return i->type; }
+const char *snd_seq_port_info_get_name(const snd_seq_port_info_t *i) { return i->name ? i->name : ""; }
+int snd_seq_disconnect_to(snd_seq_t *s, int my, int c, int p)   /* (the DIN port in THRU: the host's MIDI off it) */
+{
+    fs_dev *d;
+    (void)s, (void)my;
+    if (!(d = fs_find(c)) || d->port != p || !d->sub_out)
+        return -ENOENT;
+    d->sub_out = 0;
+    return 0;
+}
 int snd_seq_query_next_port(snd_seq_t *s, snd_seq_port_info_t *i)
 {
     fs_dev *d = fs_find(i->client);
@@ -277,6 +287,7 @@ int snd_seq_query_next_port(snd_seq_t *s, snd_seq_port_info_t *i)
     if (!d || i->port >= d->port)
         return -ENOENT;
     i->port = d->port;
+    i->name = d->name;
     i->cap = (d->readable ? SND_SEQ_PORT_CAP_READ | SND_SEQ_PORT_CAP_SUBS_READ : 0) |
              (d->writable ? SND_SEQ_PORT_CAP_WRITE | SND_SEQ_PORT_CAP_SUBS_WRITE : 0);
     i->type = SND_SEQ_PORT_TYPE_MIDI_GENERIC | (d->hardware ? SND_SEQ_PORT_TYPE_HARDWARE | SND_SEQ_PORT_TYPE_PORT
@@ -417,4 +428,11 @@ int snd_pcm_sw_params(snd_pcm_t *p, snd_pcm_sw_params_t *s) { (void)p, (void)s; 
 snd_pcm_sframes_t snd_pcm_writei(snd_pcm_t *p, const void *b, snd_pcm_uframes_t n) { (void)p, (void)b, (void)n; return -ENODEV; }
 int snd_pcm_recover(snd_pcm_t *p, int e, int s) { (void)p, (void)e, (void)s; return -ENODEV; }
 int snd_pcm_drain(snd_pcm_t *p) { (void)p; return 0; }
+snd_pcm_sframes_t snd_pcm_readi(snd_pcm_t *p, void *b, snd_pcm_uframes_t n) { (void)p, (void)b, (void)n; return -ENODEV; }
+int snd_pcm_hw_params_set_rate(snd_pcm_t *p, snd_pcm_hw_params_t *h, unsigned int v, int d) { (void)p, (void)h, (void)v, (void)d; return -ENODEV; }
+int snd_pcm_link(snd_pcm_t *a, snd_pcm_t *b) { (void)a, (void)b; return -ENODEV; }
+int snd_pcm_unlink(snd_pcm_t *p) { (void)p; return 0; }
+int snd_pcm_prepare(snd_pcm_t *p) { (void)p; return -ENODEV; }
+int snd_pcm_start(snd_pcm_t *p) { (void)p; return -ENODEV; }
+int snd_pcm_close(snd_pcm_t *p) { (void)p; return 0; }
 #endif
