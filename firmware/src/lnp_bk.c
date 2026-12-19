@@ -226,6 +226,9 @@ UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0:
         gb[0] = 'G', gb[1] = 1u, gb[2] = (uint8_t)sizeof LNP_BK_GLO_G, gb[3] = 0;
         for (i = 0; i < sizeof LNP_BK_GLO_G; i++) {
             uint16_t v = (uint16_t)song.g[LNP_BK_GLO_G[i]];
+            if (LNP_BK_GLO_G[i] == G_CLOCK && v == 1u)   /* (2.3.1) CLICK's REC (SLOOP's; an older project, the scope 1
+                                                          * SET): it sounds as OFF here, sent so (a PUT takes 0 or 2) */
+                v = 0;
             gb[4u + 2u * i] = (uint8_t)v, gb[5u + 2u * i] = (uint8_t)(v >> 8);
         }
         *len = sizeof gb;
@@ -362,8 +365,10 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         lnx_take(raw);
         return 0;
     }
-    if (id == LNP_BK_GLO) {                              /* (2.3) GLO's settings in song.g: each checked against its range,
-                                                          * taken at once; the project's autosave keeps them. A newer
+    if (id == LNP_BK_GLO) {                              /* (2.3) GLO's settings in song.g: each checked against its range
+                                                          * (2.3.1: CLICK 0 OFF or 2 ON, what GLO offers), taken at once
+                                                          * and (2.3.1, the Auditor) written with the working project
+                                                          * before the answer: rc 0 once stored, 4 not written. A newer
                                                           * record's extra values: left out */
         uint32_t i, k;
         if (n < 4u || raw[0] != 'G' || raw[1] != 1u || n != 4u + 2u * raw[2] || raw[2] < sizeof LNP_BK_GLO_G)
@@ -371,12 +376,24 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         for (i = 0; i < sizeof LNP_BK_GLO_G; i++) {
             int32_t v = (int16_t)((uint16_t)raw[4u + 2u * i] | (uint16_t)raw[5u + 2u * i] << 8);
             k = LNP_BK_GLO_G[i];
-            if (v < GP[k].min || v > GP[k].max)
+            if (v < GP[k].min || v > GP[k].max || (k == G_CLOCK && v == 1))
                 return 2;
         }
         for (i = 0; i < sizeof LNP_BK_GLO_G; i++)
             song.g[LNP_BK_GLO_G[i]] = (int16_t)((uint16_t)raw[4u + 2u * i] | (uint16_t)raw[5u + 2u * i] << 8);
         ui.force = 1;
+#if FELUCCA_FLASH
+        if (!flash_ok)
+            return 4;
+        proj_capture(&autosave_buf);                     /* (project.c autosave_tick's write, now) */
+        if (autosave_buf.sum != autosave_hash) {
+            if (lnp_st_save(OBJ_AUTOSAVE, &autosave_buf, sizeof autosave_buf))
+                return 4;
+            autosave_hash = autosave_buf.sum;
+            autosave_ms = fm1_ms;
+        }
+        lnp_glo_sv = LNP_GLO_SIG();
+#endif
         return 0;
     }
     if (id == LNP_BK_VELO) {                             /* (2.0) VELO: checked as at power-on (vel_take2: the marker, the
