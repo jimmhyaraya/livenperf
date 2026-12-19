@@ -64,7 +64,7 @@ On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH,
 - M-VAVE FM-1: `livenperf-fm1-2.3.fwsc`.
 - M-VAVE SMK-37 Pro: `livenperf-smk37-2.3.fwsc`.
 - M-VAVE SMK-37 Elite: `livenperf-smk37-elite-2.3.fwsc`.
-- VIBE FM is in production and not on sale. LIVEnPERF runs on it today only in the Playground and as a DAW plugin (release vibe-v2.2).
+- VIBE FM is in production and not on sale. LIVEnPERF runs on it today only in the Playground and as a DAW plugin (release vibe-v2.3).
 
 ## Install or update
 - Same data as 2.0, 2.0.1 and 2.2: update directly, nothing to convert. Your banks, bank order, grooves, maps, settings, synth drum kits and MIDI settings are kept; the example banks are added only to a unit with nothing stored. Backing up first (Backup tab in the editor) is still a good habit. Coming from 1.x, read the 2.0 notes first.
