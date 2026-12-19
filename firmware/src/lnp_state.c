@@ -81,8 +81,8 @@ UI_SMALL static const char *lnp_sv_screen(void)
     if (pg->graph == GR_LSCN2 && !lnp_parts_on)          /* (2.1, the coordinator: the bank's 4/6 as its title and the */
         return "DRUMS";                                  /* 2.1 manual say it, lnp_ui.c lnp_foot_title; PART DRUMS before) */
     if (pg->fam == FAM_GLO) {
-        k = page_pos(&n);
-        return k >= 1u && k <= NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k - 1u] : pg->title;
+        k = lnp_glo_idx(pg->graph, &n, &n);              /* (2.3: by the table, PLAYER CH may be hidden) */
+        return k < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k] : pg->title;
     }
     if (pg->graph == GR_NONE && pg->id[0] == P_FTYPE)
         return "FILTER (EDIT)";

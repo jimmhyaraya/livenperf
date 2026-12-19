@@ -203,7 +203,9 @@ UI_SMALL static void lnp_faders(void)
         uint32_t lr = (fm1_in.buttons >> SMK_BTN_LEFT) & 3u, m = LNP_R0_LR(lnp_set.rsv[0]), b;
         e = lr & ~(uint32_t)lr0;
         lr0 = (uint8_t)lr;
-        for (b = 0; b < 2u && !ui.menu && m != 3u; b++) {
+        for (b = 0; b < 2u && !ui.menu && m != 3u && !lnp_in_glo(); b++) {   /* (2.3, the coordinator on UX's GLO
+                                                          * review 5.4: nothing while GLO is open, BANKS' bank loads
+                                                          * included; its pages by K2, K3, K4 and GLOBE) */
             if (!((e >> b) & 1u) || panel_btn_of(SMK_BTN_LEFT + b) != NB)
                 continue;
             if (m == 1u || (m == 0u && (lnp_stage || lnp_show))) {

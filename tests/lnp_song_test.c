@@ -1536,7 +1536,8 @@ int main(void)
             open_family(FAM_GLO);
             k = ui.page;
             wheel(1);
-            CHECK(ui.page == k && cur_page()->fam == FAM_GLO, "wheel: GLO, nothing");
+            CHECK(ui.page != k && cur_page()->fam == FAM_GLO, "wheel: GLO, its next page (2.3, UX's GLO review 5.1 A: was "
+                  "nothing)");
             CHECK(fl_erases + fl_progs == w, "wheel: nothing written");
             go_home();
             lnp_stage = 0;

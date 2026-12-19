@@ -290,6 +290,53 @@ UI_SMALL static int lnp_glo_page(void)                   /* a GLO page shown (no
 {                                                        /* footer (lnp_pages.c LNP_GLO_TI) */
     return !LNP_SEQ_UI && !ui.home && !ui.menu && cur_page()->fam == FAM_GLO;
 }
+/* (2.3) GLO open now: one of its pages, not STAGE or Show over it (ui.page stays GLO's under STAGE) */
+UI_SMALL static int lnp_in_glo(void) { return !lnp_stage && !lnp_show && lnp_glo_page(); }
+/* (2.3, the coordinator on UX's GLO review 5.5 A) params.c page_shown: GLO > PLAYER CH only while MULTI is ON (with
+ * MULTI OFF its channels play nothing); the other pages, as they were */
+#ifndef LNP_TCH_HIDE
+#if defined(LNP_BOARD_ID)
+#define LNP_TCH_HIDE 0                                   /* (a port that draws its own GLO, the VIBE: its titles by the
+                                                          * walk's place, targets/vibe v_glo.c; as 2.2 there) */
+#else
+#define LNP_TCH_HIDE 1
+#endif
+#endif
+static int lnp_page_hidden(const page_t *pg)
+{
+    return LNP_TCH_HIDE && !LNP_SEQ_UI && pg->graph == GR_LTCH && !lnp_multi;
+}
+/* (2.3) GLO's pages by the table, not by their place now: graph g's place among all of GLO's (0-based; its footer
+ * title, lnp_pages.c LNP_GLO_TI), and "GLO k/n" as the footer counts the pages shown (UX 5.5: was "GLO 4/13" fixed,
+ * wrong with PLAYER CH hidden) */
+UI_SMALL static uint32_t lnp_glo_idx(uint32_t g, uint32_t *k, uint32_t *n)
+{
+    uint32_t i, a = 0, r = 0xFFu;
+    *k = 0, *n = 0;
+    for (i = 0; i < NPAGES; i++) {
+        if (PAGES[i].fam != FAM_GLO)
+            continue;
+        if (page_shown(&PAGES[i]) || PAGES[i].graph == g)
+            (*n)++;
+        if (PAGES[i].graph == g && r == 0xFFu)
+            r = a, *k = *n;
+        a++;
+    }
+    return r;
+}
+UI_SMALL static void lnp_glo_ref(char *b, uint32_t cap, const char *pre, uint32_t g, const char *post)
+{
+    uint32_t k, n, l;
+    (void)lnp_glo_idx(g, &k, &n);
+    str_cpy(b, pre, cap);
+    l = str_len(b);
+    if (l + 10u > cap)                                   /* ("GLO kk/nn" and its end) */
+        return;
+    str_cpy(b + l, "GLO ", cap - l), l += 4u;
+    fmt_int(b + l, (int32_t)k), l = str_len(b);
+    b[l++] = '/', fmt_int(b + l, (int32_t)n), l = str_len(b);
+    str_cpy(b + l, post, cap - l);
+}
 /* the footer's title: the level's (or button's) name, not the page's (Jim, 2026-12-04: "SONG 2/3", "PARTS 4/5",
  * "ENV 2/2"); k of n */
 UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n)
@@ -813,6 +860,15 @@ UI_SMALL static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t s
 {
     if (!LNP_SEQ_UI && lnp_act_knob(slot, steps))
         return 1;
+    if (!LNP_SEQ_UI && pg->fam == FAM_GLO && pg->graph == GR_NONE && steps &&
+        (pg->id[slot] == G_CLOCK || (BOARD_SMK37 && pg->id[slot] == G_SYNC))) {   /* (2.3, UX's GLO review 4.8 / 4.9) */
+        if (pg->id[slot] == G_CLOCK)                     /* CLICK: OFF / ON (REC sounded only with SLOOP's recording, */
+            song.g[G_CLOCK] = (int16_t)(steps > 0 ? 2 : 0);   /* off since 1.0: it was OFF) */
+        else                                             /* SYNC on the SMK-37: INT / USB (its jack is MIDI OUT only, */
+            song.g[G_SYNC] = (int16_t)clamp(song.g[G_SYNC] + (steps > 0 ? 1 : -1), 0, 1);   /* felucca.c FELUCCA_UART:
+                                                         * TRS never heard) */
+        return 1;
+    }
     if (LNP_PAGE(pg)) {                                 /* (never a STEP or TRACKS page) */
         lnp_knob(pg->graph, slot, steps);
         return 1;
@@ -974,6 +1030,12 @@ UI_SMALL static int lnp_on_algo(int32_t s)
         return 0;
     if (lnp_stage) {
         lnp_tempo_step(accel(EN_ALGO, s, 200));
+        return 1;
+    }
+    if (lnp_in_glo()) {                                /* (2.3, Jim on the Elite, UX's GLO review 5.1 A: in GLO the
+                                                          * left wheels only walk its pages, as PRESETS; a global
+                                                          * setting changes only by the knob under its column) */
+        lnp_page_step(s);
         return 1;
     }
     if (!ui.menu) {                                      /* (2.0.1, coordinator on QA AMP-01: where KNOB 1 picks the
