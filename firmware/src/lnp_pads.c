@@ -630,6 +630,10 @@ UI_SMALL static void lnp_eg_say(const track_t *t, const param_desc_t *d, int32_t
     }
     ui_message(b);
 }
+/* (2.3, QA M3) RESET's question: ui.arm's (its 2.5 s, shown while armed), not a page's (0xD0.., lnp_arm_poll: the pad's
+ * own touch would end it); asked for that player (+ 1) */
+#define LNP_EG_ARM 0xCEu
+static uint8_t lnp_eg_ask;
 UI_SMALL static void lnp_eg_tap(uint32_t p)
 {
     track_t *t = lnp_eg_trk();
@@ -643,8 +647,20 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
         ui_message("NO ENGINE");
         return;
     }
+    if (ui.arm == LNP_EG_ARM && (p != LNP_EG_RESET || lnp_eg_ask != (uint8_t)(t - trk + 1)))
+        ui.arm = 0, ui.arm_t = 0;                        /* (another pad, another player: a no) */
     if (p == LNP_EG_RESET) {                             /* the 8 values as saved */
         if (lnp_eg_saved(t, v8)) {
+            for (i = 0; i < 8u && t->p[P_E0 + i] == v8[i]; i++)
+                ;
+            if (i < 8u && ui.arm != LNP_EG_ARM) {        /* (2.3, QA M3 on 2.2: an edit to lose: asked first, as SAVE
+                                                          * twice; the same pad again resets, anything else is a no) */
+                ui.arm = LNP_EG_ARM, ui.arm_t = UI_ARM_T;
+                lnp_eg_ask = (uint8_t)(t - trk + 1);
+                ui_message("PAD 16 AGAIN: RESET");
+                return;
+            }
+            ui.arm = 0, ui.arm_t = 0;
             lnp_eg_keep(t);
             for (i = 0; i < 8u; i++)
                 t->p[P_E0 + i] = v8[i];
