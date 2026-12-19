@@ -119,6 +119,7 @@ ui_input.c    remote_poll         LNP_RMT_ON()                  the remote's but
 ui_input.c    remote_poll         keep = lnp_rtrs               USB gone: the buttons held by TRS stay held
 ui_input.c    ui_input            !lnp_on_algo(s)               (2.0) ALGORITHM: the tempo on STAGE; 2.0.1 KNOB 1's elsewhere
 ui_input.c    ui_input            lnp_sound_knob() on STAGE     (2.0) SELECT on STAGE: the song's sounds (no T1 / T2 / T3; 2.0.1 the list while searching)
+ui_input.c    ui_leds             LNP_T_LEDS()                  (2.2) the hardware tests' build only (LNP_TEST): TEST sub 13's LEDs over the picture; ((void)0) in a release
 editor.c      ed_flash_busy       lnp_flash_busy()              no flash write while playing or in Show
 editor.c      ed_backup (PUT)     lnp_flash_rc()                begin and commit (every id) refused: 3 playing, 6 Show
 editor.c      SMP_BEGIN..END      lnp_flash_busy(), lnp_flash_rc()  the samples as every other write (6.)
