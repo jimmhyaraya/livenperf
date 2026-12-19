@@ -272,7 +272,10 @@ int main(void)
            knob(EN_K3, 3); fm1_ms += 2000; frames(200);
            lnp_name(k, nm1);
            CHECK(strcmp(nm0, nm1), "Q15: a letter changed (%s -> %s)", nm0, nm1);
-           press(B_HOME); fm1_ms += 2000; frames(200);
+           press(B_HOME);
+           CHECK(g_now() == GR_LSET && msg_is("NAME NOT SAVED") && !lnp_newnm, "Q15: HOME: BANK ORDER, NAME NOT SAVED (%x, %s)",
+                 g_now(), msg());
+           fm1_ms += 2000; frames(200);
            lnp_name(k, nm1);
            CHECK(lnp_used(k) && !strcmp(nm0, nm1), "Q15: HOME: the name it was made with (%s, %s; %s)", nm0, nm1, msg()); });
 
