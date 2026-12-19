@@ -574,7 +574,7 @@ UI_SMALL static void lnp_knob_pbk(uint32_t slot, int32_t steps)
             ui_message("EMPTY SLOT");
             return;
         }
-        if (song.playing) {
+        if (lnp_audio_busy()) {                      /* (2.3: COUNT IN, WAIT 1 too) */
             ui_message("STOP TO SAVE");
             return;
         }
@@ -1806,7 +1806,7 @@ UI_SMALL static void lnp_urn_save(void)
         ui_message("NAME IS EMPTY");
         return;
     }
-    if (song.playing || transport_req) {
+    if (lnp_audio_busy()) {                              /* (2.3: COUNT IN, WAIT 1 too) */
         ui_message("STOP TO SAVE");
         return;
     }
@@ -3056,7 +3056,7 @@ UI_SMALL static int lnp_lib_store(void)                  /* 1: stored (1.4) */
         ui_message("EMPTY SLOT");
         return 0;
     }
-    if (song.playing) {                                  /* (a flash write: stopped only) */
+    if (lnp_audio_busy()) {                              /* (a flash write: stopped only; 2.3: not counting in) */
         lnp_lconf = 0, ui.force = 1;
         ui_message("STOP TO SAVE");
         return 0;
@@ -3216,7 +3216,7 @@ UI_SMALL static void lnp_pon_save(void)
         lnp_ldest = (uint16_t)(r == LNP_PON_NPL ? 0xFFFFu : LNP_LDST_USER + lnp_ufree() % UP_SLOTS);
         return;
     }
-    if (song.playing) {                                  /* (a flash write: stopped only) */
+    if (lnp_audio_busy()) {                              /* (a flash write: stopped only; 2.3: not counting in) */
         ui_message("STOP TO SAVE");
         return;
     }

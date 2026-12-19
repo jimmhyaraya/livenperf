@@ -352,7 +352,7 @@ UI_SMALL static void lnp_poll(void)
     if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show ||
         (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())
         lnp_rst_put(lnp_rst.tries && fm1_ms < 10000u);   /* (10 s up: the resume worked, a later reset may again) */
-    if (lnp_mode_pend && !lnp_show && !song.playing && !transport_req && AUDIO_OUT_QUIET()) {   /* (the mode, changed while playing; 1.4.2:
+    if (lnp_mode_pend && !lnp_show && !lnp_audio_busy() && AUDIO_OUT_QUIET()) {   /* (2.3, Auditor L2: COUNT IN too) */   /* (the mode, changed while playing; 1.4.2:
                                                          * after the tail, Auditor M1) */
         lnp_mode_pend = 0;
         lnp_set_save();
@@ -417,7 +417,8 @@ UI_SMALL static void lnp_poll(void)
             track_select(lnp_grid_sel - 1u);            /* the track selected before it, back (Jim N3) */
         lnp_grid_sel = 0;
     }
-    if (lnp_hdr_t0 && !song.playing && (!lnp_bg || (fm1_ms - ui_input_ms >= LNP_BG_IDLE && audio_quiet())) && !lnp_show &&
-        fm1_ms - lnp_hdr_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.2.3: the clock on, 30 s untouched, nothing sounding: Auditor R1; 1.4.2 silent) */
+    if (lnp_hdr_t0 && !lnp_audio_busy() && (!lnp_bg || (fm1_ms - ui_input_ms >= LNP_BG_IDLE && audio_quiet())) && !lnp_show &&
+        fm1_ms - lnp_hdr_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.2.3: the clock on, 30 s untouched, nothing sounding: Auditor R1; 1.4.2 silent;
+                                                          * 2.3: not under COUNT IN's clicks) */
         lnp_put_hdr(lnp_cur);                            /* (SONG, NAME: by themselves, Jim O1 O2) */
 }

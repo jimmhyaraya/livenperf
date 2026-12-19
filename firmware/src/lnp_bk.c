@@ -156,7 +156,7 @@ UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
 UI_SMALL static void lnp_on_bk_list(void)
 {
     lnp_bk_rd = fm1_ms;                                  /* (the snapshot taken now: kept while the editor reads) */
-    if (song.playing || transport_req || lnp_show)
+    if (lnp_audio_busy() || lnp_show)                    /* (2.3, Auditor L1 of 2.2: COUNT IN, WAIT 1 too) */
         return;
     if (lnp_hdr_t0 && lnp_cur != LNP_NONE)
         lnp_put_hdr(lnp_cur);
@@ -426,6 +426,14 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         lnp_set_dirty = 0;                               /* (the parts not saved yet: the same) */
         lnp_set_read();
     } else {
+        uint32_t i, j;
+        for (i = j = 0; i < lnp_scn_pn; i++)             /* (2.3, Auditor L4 of 2.2: what was sent wins: the scenes of */
+            if ((lnp_scn_pk[i] / LNP_PER_BANK) % LNP_BANKS != id - LNP_BK_SET - 1u) {   /* its songs left while */
+                if (i != j)                              /* playing wait no more; the set's save after STOP would */
+                    memcpy(lnp_scn_pd[j], lnp_scn_pd[i], sizeof lnp_scn_pd[0]);   /* put them on the songs sent) */
+                lnp_scn_pk[j++] = lnp_scn_pk[i];
+            }
+        lnp_scn_pn = (uint8_t)j;
         lnp_bank_find(id - LNP_BK_SET - 1u);
         sn = lnp_set.n;
         lnp_set_clean();                                 /* (a song gone leaves the set) */

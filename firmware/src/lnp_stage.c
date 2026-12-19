@@ -815,12 +815,12 @@ UI_SMALL static void lnp_song_dir(int32_t d)
 UI_SMALL static void lnp_mode_save(void)                 /* the mode with the set (a transition: Show writes nothing) */
 {
     lnp_set.rsv[0] = (uint8_t)((lnp_set.rsv[0] & ~LNP_R0_SHOW) | lnp_show);   /* (1.0: the other bits kept) */
-    if ((lnp_show && song.playing) ||                    /* (1.4.4, QA QF-10: Show entered playing writes nothing, not */
+    if ((lnp_show && lnp_audio_busy()) ||                /* (1.4.4, QA QF-10: Show entered playing writes nothing, not */
         (lnp_setobj_xip && !((lnp_setobj_xip->set.rsv[0] ^ lnp_set.rsv[0]) & LNP_R0_SHOW))) {   /* at its STOP either; */
         lnp_mode_pend = 0;                               /* the mode the flash has already: nothing to write) */
         return;
     }
-    if (song.playing)
+    if (lnp_audio_busy())                                /* (2.3, Auditor L2 of 2.2: COUNT IN's clicks, WAIT 1 too) */
         lnp_mode_pend = 1;                               /* (robustness 2: no flash erase under the music) */
     else
         lnp_set_save();
@@ -1015,7 +1015,7 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
     if (pressed & (1u << panel.btn[B_PLAY]))
         transport_req = song.playing ? 2 : 1;
     if (pressed & (1u << panel.btn[B_GLO] | 1u << panel.btn[B_SAVE])) {   /* (1.4.3, QA A6: SAVE saves too) */
-        if (song.playing) {                              /* (robustness 2: a save stopped only) */
+        if (lnp_audio_busy()) {                          /* (robustness 2: a save stopped only; 2.3: not counting in) */
             ui_message("STOP TO SAVE");
             return;
         }
@@ -1292,7 +1292,7 @@ UI_SMALL static void lnp_level_down(uint32_t g)
         if (g == GR_LSET && lnp_spk && lnp_addk >= LNP_SONGS) {   /* NEW SONG: the song loaded, copied to the first free slot */
             for (k = 0; k < LNP_SONGS && lnp_used(k); k++)
                 ;
-            if (song.playing) {
+            if (lnp_audio_busy()) {                      /* (2.3, Auditor L2 of 2.2: COUNT IN, WAIT 1 too) */
                 ui_message("STOP TO SAVE");
             } else if (k >= LNP_SONGS || lnp_set.n >= LNP_SETMAX) {
                 ui_message(k >= LNP_SONGS ? "NO FREE SLOT" : "LIST FULL");
@@ -1361,7 +1361,7 @@ UI_SMALL static void lnp_level_down(uint32_t g)
     } else if (g == GR_LNAME && lnp_newnm) {            /* (1.2.3, Jim 2026-12-12: making a song is not opening it) the new
                                                          * song named: saved, the setlist again, on it */
         lnp_newnm = 0;
-        if (song.playing && lnp_hdr_t0)
+        if (lnp_audio_busy() && lnp_hdr_t0)              /* (2.3: COUNT IN, WAIT 1 too: lnp_poll saves it stopped) */
             ui_message("NAME: SAVED AT STOP");
         else
             ui_message(lnp_hdr_t0 && lnp_put_hdr(lnp_cur) ? "SAVE FAILED" : "BANK SAVED");

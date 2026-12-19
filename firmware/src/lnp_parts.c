@@ -1090,14 +1090,14 @@ UI_SMALL static int32_t lnp_at(uint32_t k, uint32_t at)
  * for the set's save once stopped (lnp_midi.c: stopped, 1.5 s, quiet, out of Show), read meanwhile as stored (lnp_scn_of).
  * The same as kept: nothing to hold. (2.2, Auditor M-1 of 2.2) never the flash here: up to LNP_SCN_PN banks wait, the
  * one left last the newest; a fifth bank's edits in the same take: the oldest waiting dropped (its scenes read as stored
- * again), the newest edits kept, said ("STOP TO KEEP PARTS", in Show "EXIT SHOW .."). Also in Show (Auditor L-2b): RAM
- * only, written when Show is left. Not kept over a power-off: what waits reaches the flash only once stopped out of Show
- * (Auditor L-2a: a trade-off, for the release notes) */
-UI_SMALL static int lnp_scn_keep(void)                  /* 1: the oldest waiting dropped (said by lnp_load_now) */
+ * again), the newest edits kept, said ("PARTS LOST: <its name>", 2.3, Auditor L3 of 2.2: was "STOP TO KEEP PARTS",
+ * read as "they will be kept"). Never bank k, the one being loaded: dropped, it came back without its edits (L3 a).
+ * Also in Show (Auditor L-2b): RAM only, written when Show is left. Not kept over a power-off: what waits reaches the
+ * flash only once stopped out of Show (Auditor L-2a: a trade-off, for the release notes) */
+UI_SMALL static uint32_t lnp_scn_keep(uint32_t k)       /* the bank dropped + 1 (said by lnp_load_now), 0: none */
 {
     lnp_scn_t sc[LNP_SCN];
-    uint32_t i;
-    int lost = 0;
+    uint32_t i, lost = 0;
     if (lnp_cur >= LNP_SONGS)
         return 0;
     lnp_scn_read(lnp_cur, sc);
@@ -1105,8 +1105,11 @@ UI_SMALL static int lnp_scn_keep(void)                  /* 1: the oldest waiting
         return 0;
     for (i = 0; i < lnp_scn_pn && lnp_scn_pk[i] != lnp_cur; i++)
         ;
-    if (i == lnp_scn_pn && lnp_scn_pn == LNP_SCN_PN)
-        i = 0, lost = 1;                                 /* (full: the oldest dropped) */
+    if (i == lnp_scn_pn && lnp_scn_pn == LNP_SCN_PN) {   /* (full: the oldest dropped, not k: no entry twice, so the */
+        for (i = 0; i + 1u < lnp_scn_pn && lnp_scn_pk[i] == k; i++)   /* first or the second) */
+            ;
+        lost = lnp_scn_pk[i] + 1u;
+    }
     if (i < lnp_scn_pn) {                                /* (out of its place; back as the newest, below) */
         lnp_scn_pn--;
         for (; i < lnp_scn_pn; i++) {                    /* (one down each; no memmove in the firmware's libc) */
@@ -1121,15 +1124,14 @@ UI_SMALL static int lnp_scn_keep(void)                  /* 1: the oldest waiting
 UI_SMALL static void lnp_load_now(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
-    uint32_t i;
+    uint32_t i, lost = 0;
     char nm[13];
-    int lost = 0;
     if (!lnp_used(k))
         return;
     lnp_entm = (uint16_t)(s->rsv0[0] | s->rsv0[1] << 8);
     if (lnp_hdr_t0) {                                    /* (SONG / NAME changed less than 1.5 s ago: kept first; the same
                                                          * song too, at another place of the set: Auditor P1) */
-        if (!song.playing && !lnp_show)                  /* (QA QF-44: Show never writes the flash) */
+        if (!lnp_audio_busy() && !lnp_show)              /* (QA QF-44: Show never writes the flash; 2.3: nor COUNT IN) */
             lnp_put_hdr(lnp_cur);
         lnp_hdr_t0 = 0;
     }
@@ -1141,7 +1143,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
         if (!lnp_audio_busy() && !lnp_show)
             lnp_set_save();
         else
-            lost = lnp_scn_keep();                       /* (2.2, Auditor M1 of 2.1, M-1, L-1, L-2b of 2.2: playing,
+            lost = lnp_scn_keep(k);                       /* (2.2, Auditor M1 of 2.1, M-1, L-1, L-2b of 2.2: playing,
                                                           * counting in or in Show: RAM only, no flash write) */
     }
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
@@ -1184,9 +1186,10 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_gen++;
     ui.force = 1;
     lnp_load_crc = LNP_ED_STAGING() ? LNP_CRC_LATER : lnp_cap_crc();   /* (what the load gave: not "unsaved", QA D1) */
-    lnp_name(k, nm);
-    if (lost)                                            /* (2.2, M-1: a waiting bank's edits dropped: said, not the name) */
-        ui_message(lnp_show ? "EXIT SHOW TO KEEP PARTS" : "STOP TO KEEP PARTS");
+    lnp_name(lost ? lost - 1u : k, nm);
+    if (lost)                                            /* (2.2, M-1: a waiting bank's edits dropped: said, not the name;
+                                                          * 2.3, Auditor L3: which one, lost: 23 characters at most) */
+        ui_say(str_len(nm) < 12u ? "PARTS LOST: " : "PARTS LOST ", nm);
     else
         ui_say("BANK ", nm);
 }
