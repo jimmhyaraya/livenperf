@@ -414,6 +414,15 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_drum23_${b%%:*}" tests/lnp_drum23_test.c -lm &&
     run "LIVEnPERF 2.3 (${b%%:*}): the drums: GROOVE loads, GRID, EDITED + SAVE held into a USER, NOT SAVED, STORE / CLEAR, HOME's origins, SEQ round" "$OUT/lnp_drum23_${b%%:*}"
 done
+# LIVEnPERF 2.3 (QA on 2.2, matriz v23), FM-1 and SMK-37, ASan + UBSan: BANK PRESETS' KNOB 1 / presets' wheel over a
+# preset edited (NOT SAVED, the end stop nothing), ARP's edits the preset's, SAVE held on the GRID (a USER), a bank's
+# own drum level at power-on, ENGINE's RESET pad asked (SMK), ERASE LOADED named, NEW BANK's HOME keeps its name
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_qa23a_${b%%:*}" tests/lnp_qa23a_test.c -lm; then
+        run "LIVEnPERF 2.3 (${b%%:*}): QA 2.2's lost edits: BANK PRESETS asks NOT SAVED, ARP edited, GRID SAVE, drum level at power-on, RESET pad, ERASE LOADED, NEW BANK's HOME" "$OUT/lnp_qa23a_${b%%:*}"
+    fi
+done
 # LIVEnPERF 2.0 (Jim 2026-12-17): FM6's algorithm drawn on the unit (the ALG cell, the knob's large view), ASan + UBSan
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_alg_test" tests/lnp_alg_test.c -lm
