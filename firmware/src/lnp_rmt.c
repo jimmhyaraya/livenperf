@@ -558,7 +558,7 @@ static const lnp_ghl_t LNP_GH_MCH[] = {{"KEYS PLAY THE PRESET IN USE", 14, 62, 2
 #endif
 };
 #if LNP_GH_ALL
-static const lnp_ghl_t LNP_GH_GLOBAL[] = {{"CLICK: METRONOME (OR IN REC)", 0, 0, 2, 0},
+static const lnp_ghl_t LNP_GH_GLOBAL[] = {{"CLICK: METRONOME", 0, 0, 2, 0},
                                           {"TUNE: WHOLE UNIT, IN CENTS", 0, 0, 2, 1},
                                           {"SYNC: INTERNAL OR MIDI CLOCK", 0, 0, 2, 2},
                                           {"CLOCK: SENDS THE MIDI CLOCK", 0, 0, 2, 3}};   /* (no USB, TRS named:
