@@ -5,7 +5,9 @@
  *       header saved once, 1.5 s after the last step, stopped (polled in an even ms: fm1_ms - (fm1_ms | 1) was
  *       0xFFFFFFFF, a save a step: QA M2)
  *   Q6  HOME held 0.7..3 s and let go: a tap (a level up), as a short one; 3 s: SHOW, its let-go nothing more; SHOW
- *       left with 3 s again, its let-go nothing more either */
+ *       left with 3 s again, its let-go nothing more either
+ *   Q13 KNOB 4's action list stops at its ends (QA MU-04): a detent left of the first never lands on ERASE / CLEAR /
+ *       ENTRY (BANKS, BANK PRESETS, GROOVE, DRUM's RESET ALL); right of the last, the last */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -131,6 +133,37 @@ int main(void)
          CHECK(!lnp_show && lnp_stage, "Q6: HOME held 3 s in SHOW: out of it, on STAGE (%x)", g_now());
          home_for(1000);
          CHECK(!lnp_show, "Q6: STAGE: HOME 1 s: no SHOW"));
+
+    /* Q13 */
+    {
+        static const uint32_t G[] = {GR_LLIB, GR_LSND, GR_LGRV, GR_LSCN2, GR_LNAME};
+        for (i = 0; i < sizeof G / sizeof G[0]; i++)
+            FORK(const lnp_acts_t *t;
+                 lnp_open_graph(G[i]); frames(3);
+                 t = lnp_acts();
+                 CHECK(t && lnp_act == 0u, "Q13: graph %x: an action list, on its first (%u)", G[i], lnp_act);
+                 if (t) {
+                     knob(EN_K4, -1);
+                     CHECK(lnp_act == 0u && !ui.arm, "Q13: %s: KNOB 4 -1 on the first: the first still (%s)", cur_page()->title,
+                           lnp_act_name(t));
+                     knob(EN_K4, -5);
+                     CHECK(lnp_act == 0u, "Q13: %s: -5: the first still (%s)", cur_page()->title, lnp_act_name(t));
+                     knob(EN_K4, 20);
+                     CHECK(lnp_act == t->n - 1u, "Q13: %s: +20: the last (%u of %u)", cur_page()->title, lnp_act, t->n);
+                     knob(EN_K4, 1);
+                     CHECK(lnp_act == t->n - 1u, "Q13: %s: past the last: the last still (%u)", cur_page()->title, lnp_act);
+                     knob(EN_K4, -1);
+                     CHECK(lnp_act == (t->n > 1u ? t->n - 2u : 0u), "Q13: %s: one back (%u)", cur_page()->title, lnp_act);
+                 });
+    }
+    FORK(stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ); press(B_SEQ);   /* DRUM: none, RESET, RESET ALL */
+         CHECK(on_drum_page() && drum_page == 2u && !lnp_drst, "Q13: DRUM, KNOB 4 none (%u %u)", drum_page, lnp_drst);
+         knob(EN_K4, -1);
+         CHECK(!lnp_drst, "Q13: DRUM: KNOB 4 -1 on none: none still, not RESET ALL (%u)", lnp_drst);
+         knob(EN_K4, 5);
+         CHECK(lnp_drst == 2u, "Q13: DRUM: +5: RESET ALL, the last (%u)", lnp_drst);
+         knob(EN_K4, 1);
+         CHECK(lnp_drst == 2u, "Q13: DRUM: past the last: RESET ALL still (%u)", lnp_drst));
 
     printf(fails ? "lnp_qa23b: %d FAILED\n" : "lnp_qa23b: all passed\n", fails);
     return fails != 0;

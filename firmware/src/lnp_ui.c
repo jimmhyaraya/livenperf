@@ -802,7 +802,8 @@ UI_SMALL static int lnp_on_drum_input(uint32_t home)
         return 1;
     }
     if (!LNP_SEQ_UI && drum_page == 2u && (s = panel_enc(EN_K4)) != 0) {   /* (2.3, UX K4: DRUM's KNOB 4 the action */
-        lnp_drst = (uint8_t)(((int32_t)lnp_drst + s % 3 + 3) % 3);   /* none, RESET, RESET ALL; not LEVEL) */
+        lnp_drst = (uint8_t)clamp((int32_t)lnp_drst + s, 0, 2);   /* none, RESET, RESET ALL; not LEVEL. 2.3, QA MU-04:
+                                                          * no wrap, RESET ALL never a detent left of none) */
         ui.arm = 0;
         ui.force = 1;
     }
