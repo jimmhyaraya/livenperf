@@ -105,6 +105,7 @@ static int lnp_stage_tap(uint32_t layer) { (void)layer; lnp_stage = 0; return 0;
 static void lnp_stage_knob(uint32_t k, int32_t st) { (void)k; (void)st; }
 static void lnp_grid_title(char *b) { b[0] = 0; }
 static uint32_t lnp_drum_ix(void) { return 2; }             /* (2.3: lnp_parts.c, the bank's drums: ROCK) */
+static int lnp_dtw_tuned(uint32_t kit) { (void)kit; return 0; }   /* (2.3: lnp_dtw.c) */
 static uint32_t lnp_drum_grv(void) { return 1; }
 static void lnp_grv_none(int32_t x, int32_t y, uint32_t ix) { (void)x; (void)y; (void)ix; }
 static int lnp_armed(uint32_t id, const char *what) { (void)id; (void)what; return 1; }

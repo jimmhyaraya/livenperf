@@ -100,6 +100,7 @@ static char lnp_menu_ti[12];                                    /* (the setup me
 static void drum_std_cols(void);                               /* the drums' pages in the pages' frame (lnp_ui.c) */
 static void drum_std_pads(void);
 static void lnp_grid_title(char *b);                            /* (the GRID's title: the groove; lnp_pages.c) */
+static int lnp_dtw_tuned(uint32_t kit);                 /* (2.3) a kit with its TUNE / DECAY kept (lnp_dtw.c) */
 static uint32_t lnp_drum_ix(void);                      /* (2.3) the bank's drums: 0 OFF, 1 KEYS, 1 + its groove (lnp_parts.c) */
 static uint32_t lnp_drum_grv(void);
 static void lnp_grv_none(int32_t x, int32_t y, uint32_t ix);   /* (2.3, UX D2) no grid: what to do (lnp_pages.c) */

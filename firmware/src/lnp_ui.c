@@ -660,11 +660,14 @@ UI_SMALL static void drum_std_pads(void)
     lnp_drum_title(tt);
     for (i = 0; tt[i]; i++)
         sig = sig * 31u + (uint8_t)tt[i];
+    sig = sig * 3u + (uint32_t)lnp_dtw_tuned(drum_kit());
     if (!ui.force && sig == psig)
         return;
     psig = sig;
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_text(12, 1, &FONT_S, tt, C_HI);                  /* (2.3, UX K1 / K2: the kit by its name, whole) */
+    if (lnp_dtw_tuned(drum_kit()))                      /* (2.3, Jim: this kit's TUNE / DECAY kept, lnp_dtw.c) */
+        cv_text(236 - (int32_t)text_w(&FONT_S, "TUNED"), 1, &FONT_S, "TUNED", TE_COL[3]);
     for (i = 0; i < DRUM_LANES; i++) {                  /* (2.3: below the title, 22 px a row; 2.2: 27 from 6) */
         int32_t x = 2 + (int32_t)(i % 4u) * 60, y = 18 + (int32_t)(i / 4u) * 22;
         int sel = drum_page == 2u && i == drum_lane;
@@ -673,8 +676,8 @@ UI_SMALL static void drum_std_pads(void)
             cv_rect(x + 3, y + 3, 4, 4, sel ? C_BLACK : TE_COL[3]);
         te_text_c(x + 28, y + 2, LANE_SHORT[i], pad_lit[i] || sel ? C_BLACK : TE_G3);
     }
-    if (drum_page == 2u)                                /* (2.3, UX K3 B: the unit's, not the bank's; drums.c) */
-        cv_text(12, 106, &FONT_S, "TUNE, DECAY: ALL BANKS", C_DIM);
+    if (drum_page == 2u)                                /* (2.3, Jim: a kit's, in every bank; lnp_dtw.c) */
+        cv_text(12, 106, &FONT_S, "TUNE, DECAY: THIS KIT", C_DIM);
     cv_blit(0, Y_GRAPH);
 }
 
