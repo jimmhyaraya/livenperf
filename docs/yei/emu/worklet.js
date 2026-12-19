@@ -90,7 +90,7 @@ if (typeof registerProcessor === "function") {
       else if (m.type === "probe") {                  // (the test: the state, and the output's peak since the last probe)
         const mem = ex.memory.buffer;
         this.port.postMessage({ type: "probe", engine: ex.web_engine(), preset: ex.web_preset(), page: ex.web_page(),
-          label: cstr(mem, ex.web_preset_label(), 24), synth: cstr(mem, ex.web_synth()), peak: this.peak,
+          label: cstr(mem, ex.web_preset_label(), 40), synth: cstr(mem, ex.web_synth()), peak: this.peak,
           ms: ex.web_now_ms(), panel: ex.web_on_panel(), writes: ex.web_flash_writes_count() });
         this.peak = 0;
       }
