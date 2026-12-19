@@ -1447,7 +1447,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 </section>
 <section id="vibe">
   <h2>15. LIVEnPERF on the VIBE FM</h2>
-  <p>The <span class="nw">VIBE FM</span> is in production and not on sale yet. Today LIVEnPERF 2.2 runs on it, as a native Vibe, in two ways. The start screen shows V2.2. It is a beta: test your set before you play it live.<!-- 2.2-CHECK: VIBE: the release name (vibe-v2.2) and V2.2 on the start screen once Port's release is built with Jim's OK (the lists, STAGE, F2 and the help line follow the VIBE 2.2 dev build, 11d4160) --></p>
+  <p>The <span class="nw">VIBE FM</span> is in production and not on sale yet. Today LIVEnPERF 2.2 runs on it, as a native Vibe, in two ways. The start screen shows V2.2. It is a beta: test your set before you play it live.<!-- 2.2-CHECK: VIBE: the release tag name (vibe-v2.2) is not published yet. Text and screens follow Port's release build fd6c6c1, whose start screen shows V2.2 --></p>
   <ul>
     <li><b>Playground, no install.</b> Open the <a href="https://play.thefirmwarehub.com/">Playground</a> (play.thefirmwarehub.com) and load the file <b>livenperf.wasm</b> from the release <b>vibe-v2.2</b> on <a href="https://github.com/jimmhyaraya/livenperf/releases">GitHub</a>.</li>
     <li><b>DAW plugin.</b> Download <b>livenperf.zip</b> from the same release and install it in your DAW as a <span class="nw">VIBE FM</span> plugin. Tested in REAPER on macOS; not yet tested in other DAWs.</li>
@@ -1457,20 +1457,27 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <h3>How the screen differs</h3>
   <ul>
     <li><b>480 × 320, touch.</b> Tap rows, tabs and the preset card; drag the four value columns at the bottom, as you would turn KNOB 1 to KNOB 4.</li>
-    <li><b>STAGE</b> is the STAGE of the other units, on the larger screen: the bank's name large in its colour, the chosen preset's position (<b>PRESET 1/16</b>), the preset in large black letters on the amber band (with its engine and the next preset under it), FILTER, SPACE, DUST and PUNCH over KNOB 1 to 4, the bank line (the previous and the next bank of the bank order, each in its colour; <b>FIRST BANK</b> / <b>LAST BANK</b> at the ends) and the DRUMS line with the bank's groove. The top line shows the mode (REH or SHOW), the bank (<b>BANK 2/3</b>), the key, the bar and the BPM. The help line over the F row reminds the way in: <b>ENTER: BANK PRESETS</b> in REH, <b>RETURN: BANK ORDER</b> in SHOW.</li>
+    <li><b>STAGE</b> is made to be read at one metre: the bank's name in its colour, the chosen preset's position (<b>PRESET 1/16</b>), the preset in large letters on an amber band and, under it, the previous preset, the engine and the next preset. Then FILTER, SPACE, DUST and PUNCH over KNOB 1 to 4, a line with the previous and the next bank of the bank order, each in its colour (touch one to change to that bank; <b>FIRST BANK</b> / <b>LAST BANK</b> at the ends), and the DRUMS line with the bank's groove. The top line shows the mode (REH or SHOW), the bank (<b>BANK 2/3</b>), the key, the bar and the BPM. A line over the F row reminds the way in: <b>ENTER: BANK PRESETS</b> in REH, <b>RETURN: BANK ORDER</b> in SHOW.</li>
+    <li><b>Cards.</b> At the fourth step of B, STAGE shows the presets around the chosen one as cards (place, engine and name), the chosen one framed.</li>
     <li><b>F1 to F6.</b> Under the screen, its bottom row names the six F buttons. On STAGE in REH they are GLO, BANK PRESETS, TAP, PADS, &lt;BANK and BANK&gt;; in SHOW the row turns into PUNCH, DROP, LATCH, PADS, &lt;BANK and BANK&gt;. On other screens the bottom row says what F1 to F6 do there.</li>
-    <li><b>The lists.</b> ENTER on STAGE (or F2, BANK PRESETS) opens the lists, as four tabs in the same order as on the other units: <b>BANK PRESETS</b> (the bank's 16 places with their engine and level; the chosen one plays on the keys; ENTER: EDIT), <b>BANKS</b>, <b>ALL PRESETS</b> (every preset, with TYPE and ENGINE as filters and <b>IN BANK n</b> on the ones a bank uses; ENTER: ADD, into a place of the bank) and <b>BANK ORDER</b> (ENTER: LOAD). A changes the tab and B walks the rows.</li>
-    <li><b>A bank's pages</b> are tabs too: BANK, NAME, DRUMS, LAYER and MIX.</li>
+    <li><b>The lists.</b> ENTER on STAGE (or F2, BANK PRESETS) opens the lists, as four tabs in the same order as on the other units: <b>BANK PRESETS</b> (the bank's 16 places with their engine and level; the chosen one plays on the keys; ENTER: EDIT), <b>BANKS</b> (every bank, with how many presets it has; ENTER: OPEN, the bank screen), <b>ALL PRESETS</b> (every preset, with TYPE and ENGINE as filters and <b>IN BANK n</b> on the ones a bank uses; ENTER: ADD, into a place of the bank) and <b>BANK ORDER</b> (the banks in order; MOVE changes a bank's place, <b>+ ADD BANK</b> adds one; ENTER: LOAD). A changes the tab and B changes the row.</li>
+    <li><b>The bank screen</b> (ENTER on BANKS) has five tabs: BANK (the bank's presets, BPM, swing, key and scale), NAME, DRUMS, LAYER and MIX.</li>
     <li><b>Changing bank with changes not saved</b> (a preset edited and not stored included): the screen says <b>NOT SAVED: AGAIN TO GO</b>; a second turn or press within 2 s changes bank anyway. SHOW never asks. The tempo is not a change: it is for the moment, and saving the bank keeps it.</li>
     <li><b>Help.</b> The first start shows one guide screen with every control; any button or knob closes it. HOME (⌂) brings the full help back at any time (HOME again or RETURN closes it).</li>
     <li>There is no battery: the header shows no battery or USB.</li>
   </ul>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin:10px 0 14px">
     <figure style="margin:0"><img src="img/vibe21/00-quick-start.png" alt="VIBE FM, the first start's guide: every control" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>First start: the controls</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe22/03-home-help.png" alt="VIBE FM, the HOME help" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>HOME: the full help, at any time</figcaption></figure>
     <figure style="margin:0"><img src="img/vibe21/01-stage-reh.png" alt="VIBE FM, STAGE in REH" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>STAGE · REH: GLO, BANK PRESETS, TAP, PADS, &lt;BANK, BANK&gt;</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe22/02-stage-cards.png" alt="VIBE FM, STAGE with the preset cards" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>STAGE: the cards, at the fourth step of B</figcaption></figure>
     <figure style="margin:0"><img src="img/vibe21/08-stage-show.png" alt="VIBE FM, STAGE in SHOW" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>STAGE · SHOW: PUNCH, DROP, LATCH, PADS, &lt;BANK, BANK&gt;</figcaption></figure>
-    <figure style="margin:0"><img src="img/vibe21/03-presets.png" alt="VIBE FM, the ALL PRESETS list" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>ALL PRESETS: every preset</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe22/10-show-latch.png" alt="VIBE FM, SHOW with LATCH on" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>SHOW: LATCH on</figcaption></figure>
     <figure style="margin:0"><img src="img/vibe21/06-places.png" alt="VIBE FM, the bank's BANK PRESETS" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>BANK PRESETS: the bank's 16 places</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe22/05-banks.png" alt="VIBE FM, the BANKS list" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>BANKS: every bank; ENTER: OPEN</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe21/03-presets.png" alt="VIBE FM, the ALL PRESETS list" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>ALL PRESETS: every preset</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe22/07-bank-order.png" alt="VIBE FM, the BANK ORDER list" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>BANK ORDER: the order of the banks</figcaption></figure>
+    <figure style="margin:0"><img src="img/vibe22/08-bank-page.png" alt="VIBE FM, the bank screen" loading="lazy" style="width:100%;height:auto;border-radius:8px"><figcaption>The bank screen: BANK, NAME, DRUMS, LAYER, MIX</figcaption></figure>
   </div>
   <h3 id="vibe-controls">The controls: REH and SHOW</h3>
   <p class="note">The numbers match the table. Shaded controls do something different in SHOW. K1 to K6 are names added for this manual (the row of six buttons under the knobs).</p>
@@ -1506,9 +1513,9 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   </div>
   <h3>First steps on the VIBE FM</h3>
   <ol class="steps">
-    <li><b>Find a preset.</b> On STAGE, press ENTER (or F2, BANK PRESETS), then A to the ALL PRESETS tab. B walks the presets and the keys play the one on the cursor; TYPE and ENGINE filter the list. ENTER (ADD) puts the preset into a place of the bank.</li>
+    <li><b>Find a preset.</b> On STAGE, press ENTER (or F2, BANK PRESETS): the lists open on BANK PRESETS. A goes to the ALL PRESETS tab. B walks the presets and the keys play the one on the cursor; TYPE and ENGINE filter the list. ENTER (ADD) puts the preset into a place of the bank.</li>
     <li><b>Make the bank order.</b> A goes to the BANK ORDER tab. Use <b>+ ADD BANK</b> to add banks in order.</li>
-    <li><b>Build a bank.</b> On BANKS, ENTER on a bank opens its pages: BANK PRESETS (its 16 places), BANK (BPM, swing, key and scale), NAME, DRUMS, LAYER and MIX.</li>
+    <li><b>Build a bank.</b> On BANKS, ENTER on a bank opens the bank screen: BANK (its presets, BPM, swing, key and scale), NAME, DRUMS, LAYER and MIX. Its places are on BANK PRESETS.</li>
     <li><b>Save.</b> Hold DATA: the bank is saved. RETURN goes back up, one level at a time.</li>
     <li><b>Go on stage.</b> Hold RETURN 3 s: <span class="show">SHOW</span>. Hold F1 for PUNCH and F2 for DROP; F3 is LATCH; F5 and F6 change bank; RETURN shows the BANK ORDER. Hold RETURN 3 s again to go back to <span class="reh">REH</span>.</li>
   </ol>
