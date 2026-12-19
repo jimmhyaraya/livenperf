@@ -98,6 +98,8 @@ canvas#screen { display: block; width: 300px; height: 300px; image-rendering: pi
 kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid #4a4a50; padding: 0 4px; border-radius: 3px; color: #fff; }
 footer { margin: 30px auto 40px; color: var(--dim); font-size: 12px; border-top: 1px solid #2e2e33; padding-top: 14px; }
 footer p { margin: 0 0 6px; }
+#rotate { display: none; margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: #3a2f12; color: #ffd27a; font-size: 14px; }
+@media (max-width: 700px) and (orientation: portrait) { #rotate { display: block; } }
 </style>
 </head>
 <body>
@@ -106,7 +108,7 @@ footer p { margin: 0 0 6px; }
   <p>Five synths — J-106, J-MINI, J-PRO, J-FISA and J-C80 — on a 37-key controller with a screen, 8 knobs, 4 faders and 16 pads, running in your browser from the same code as the firmware.</p>
 </header>
 
-<div class="stage"><div class="scaler" id="scaler"><div class="device" id="device">
+<div class="stage"><p id="rotate">On a phone, turn it sideways: the whole keyboard is drawn at full width.</p><div class="scaler" id="scaler"><div class="device" id="device">
   <div class="top">
     <div>
       <div class="brand"><b>Yei</b> Edition</div>
@@ -424,7 +426,12 @@ $("vol").addEventListener("input", (e) => { if (gain) gain.gain.value = VOL(+e.t
 $("go").onclick = async () => {
   $("go").disabled = true; $("status").textContent = "Starting…";
   try {
+    // phones: the silent switch of an iPhone mutes Web Audio unless the page plays "playback" audio; the context is resumed inside
+    // the tap itself (iOS refuses a resume() after the awaits below)
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
     ctx = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
+    ctx.resume().catch(() => {});
+    ctx.onstatechange = () => { if (ready && ctx.state !== "running") $("status").textContent = "Audio paused: tap the screen to resume"; };
     await ctx.audioWorklet.addModule("worklet.js?v=" + BUILD);
     const wasm = await (await fetch("yei.wasm?v=" + BUILD)).arrayBuffer();
     node = new AudioWorkletNode(ctx, "yei", { numberOfInputs: 0, outputChannelCount: [2] });
@@ -456,6 +463,8 @@ $("go").onclick = async () => {
     $("status").textContent = "Could not start: " + (err && err.message || err); $("go").disabled = false;
   }
 };
+// iOS suspends the context after a call, a lock or a tab switch: the next touch wakes it
+for (const ev of ["pointerdown", "touchend"]) document.addEventListener(ev, () => { if (ctx && ctx.state !== "running" && ctx.state !== "closed") ctx.resume().catch(() => {}); }, { passive: true });
 document.addEventListener("visibilitychange", () => post({ type: "visible", on: !document.hidden }));
 </script>
 </body>
