@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The Yei emulator's page driven in Chromium (Playwright): boot, the splash, the J-106 screen, a knob, a pad, > to
-// the next patch, the PATCH layer to group E (J-80), a note that must sound (the output's peak, read in the
+// the next patch, the PATCH layer to group E (J-C80), a note that must sound (the output's peak, read in the
 // worklet and on an AnalyserNode), the saved data surviving a reload. Screenshots into SHOTS (default /tmp/emu-yei).
 //   python3 -m http.server 8765 --directory build/emu-yei &   node web/emu-yei/emu_test.mjs [URL]
 import { createRequire } from "module";
@@ -73,7 +73,7 @@ let pk = (await probe()).peak, an = await page.evaluate(() => window.__an());
 await page.keyboard.up("KeyA"); await wait(400);
 check(pk > 0.003 && an > 0.003, `J-106 note: worklet peak ${pk.toFixed(4)}, analyser ${an.toFixed(4)}`);
 
-// PATCH layer, OCT+ to group E (J-80), bank 1 number 1
+// PATCH layer, OCT+ to group E (J-C80), bank 1 number 1
 await btn(12);
 await wait(200);
 const seen = [];
@@ -82,11 +82,11 @@ for (let i = 0; i < 10; i++) {                                  // A B C D M P O
   await pad(1); await pad(9);
   s = await probe();
   seen.push(s.label);
-  if (s.synth === "J-80") break;
+  if (s.synth === "J-C80") break;
 }
 await page.locator("#screen").screenshot({ path: `${SHOTS}/emu-screen-patch.png` });
 console.log("emu-yei: groups seen:", seen.join(" | "));
-check(s.synth === "J-80", `PATCH + OCT+ + pads: J-80 (${s.label})`);
+check(s.synth === "J-C80", `PATCH + OCT+ + pads: J-C80 (${s.label})`);
 await btn(12);                                                 // back to the switches
 await wait(400);
 await page.screenshot({ path: `${SHOTS}/emu-3-j80.png` });
@@ -99,7 +99,7 @@ await page.mouse.move(kr.x + kr.width / 2, kr.y + kr.height - 20);
 await page.mouse.down(); await wait(700);
 pk = (await probe()).peak; an = await page.evaluate(() => window.__an());
 await page.mouse.up(); await wait(300);
-check(pk > 0.003 && an > 0.003, `J-80 note (on-screen key): worklet peak ${pk.toFixed(4)}, analyser ${an.toFixed(4)}`);
+check(pk > 0.003 && an > 0.003, `J-C80 note (on-screen key): worklet peak ${pk.toFixed(4)}, analyser ${an.toFixed(4)}`);
 
 // fader 1 (ENV ATTACK) moves
 await page.locator("#faders input").nth(0).fill("20");
