@@ -8,8 +8,8 @@ import { Link, YeiDevice, rcText } from "./yei-proto.js";
 
 const $ = (id) => document.getElementById(id);
 const GS = YEI_NAMES.gsize, GROUPS = YEI_NAMES.groups;
-const SYNTH_COLOR = { "J-106": "var(--g106)", "J-MONO": "var(--gmono)", "J-FIVE": "var(--gfive)", "J-COMBO": "var(--gcombo)",
-  "J-80": "var(--g80)", USER: "var(--guser)" };
+const SYNTH_COLOR = { "J-106": "var(--g106)", "J-MINI": "var(--gmono)", "J-PRO": "var(--gfive)", "J-FISA": "var(--gcombo)",
+  "J-C80": "var(--g80)", USER: "var(--guser)" };
 const BACKUP_FORMAT = "livenperf-yei-backup";
 
 /* ---- the presets (the firmware's numbering) ---- */
@@ -222,7 +222,9 @@ function listPorts() {
     const was = sel.value;
     sel.textContent = "";
     for (const p of ports) sel.append(new Option(p.name || p.id, p.id));
-    const guess = ports.find((p) => p.id === was) || ports.find((p) => /yei|livenperf|felucca|smk|jr-?106/i.test(p.name || ""));
+    // the Yei's port ("LIVEnPERF Yei", "Yei", "Jr-106", Felucca's, the SMK's own name; case ignored), the most specific first
+    const guess = ports.find((p) => p.id === was) ||
+      [/yei/i, /livenperf/i, /felucca/i, /jr-?106/i, /smk/i].reduce((g, re) => g || ports.find((p) => re.test(p.name || "")), undefined);
     if (guess) sel.value = guess.id;
     if (!ports.length) sel.append(new Option("(no ports)", ""));
   };
