@@ -27,17 +27,64 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #define YEI_PX 1
 typedef struct { int8_t x[8]; } yei_px_t;
 #endif
+#if FELUCCA_JUNO
+/* (Yei 0.4, Jim 2026-12-19) the Yei plays J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80 (DUAL);
+ * Felucca's other engines and their recordings are left out of the build (flash for the Yei's own synths). Their
+ * places in ENGINES stay (stored sounds and the editor protocol number engines): a silent engine with no presets,
+ * never offered (eng_ok), as DIGITAL's ENG_FM4_GONE. PHASE stays (a CZ-type synth to come) */
+#define YEI_LEAN 1
+static void yei_gone_note_on(struct track *t, voice_t *v) { (void)t; (void)v; }
+static void yei_gone_render(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    (void)t; (void)v; (void)out; (void)n; (void)m;
+}
+#define YEI_GONE_P {"-", F_INT, 0, 0, 0, 0, 0}
+#define YEI_GONE(N) static const engine_t N = {.name = "-", .page_title = {"-", "-"},                              \
+    .edit = {YEI_GONE_P, YEI_GONE_P, YEI_GONE_P, YEI_GONE_P, YEI_GONE_P, YEI_GONE_P, YEI_GONE_P, YEI_GONE_P},    \
+    .note_on = yei_gone_note_on, .render = yei_gone_render, .knob = {P_E4, P_E5, P_E6, P_REL}}
+#else
+#define YEI_LEAN 0
+#endif
+#if YEI_LEAN
+YEI_GONE(ENG_ANALOG);
+#else
 #include "../engines/src/eng_analog.c"   /* Felucca-Engines (MIT): ANALOG LOFI TRIO WHEEL NOISE */
+#endif
 #include "eng_phase.c"
+#if YEI_LEAN
+YEI_GONE(ENG_LOFI);
+#else
 #include "../engines/src/eng_lofi.c"
+#endif
 #include "eng_sample.c"
+#if YEI_LEAN
+YEI_GONE(ENG_FORMANT);
+#else
 #include "eng_formant.c"
+#endif
+#if YEI_LEAN
+YEI_GONE(ENG_TRIO);
+#else
 #include "../engines/src/eng_trio.c"
+#endif
 #include "../engines/src/eng_wheel.c"
+#if YEI_LEAN
+YEI_GONE(ENG_GRAIN);
+#else
 #include "eng_grain.c"
+#endif
+#if YEI_LEAN
+YEI_GONE(ENG_PHYS);
+static void phys_legacy(int16_t *e) { (void)e; }   /* (old PHYS records: PHYS is not in the Yei) */
+#else
 #include "eng_phys.c"           /* PHYS: DaisySP physical models (phys_dsp.c, MIT) */
+#endif
 #include "eng_drum.c"           /* DRUM: the 8-lane kit (drum_voice.c) */
+#if YEI_LEAN
+YEI_GONE(ENG_NOISE);
+#else
 #include "../engines/src/eng_noise.c"
+#endif
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0) */
 #include "fm4_convert.c"        /* DIGITAL's tables, and its sounds -> FM6 */
 #if FELUCCA_FM4
@@ -53,6 +100,11 @@ typedef struct { int8_t x[8]; } yei_px_t;
 #include "eng_dual.c"           /* Yei Edition: DUAL (J-C80); uses eng_ladder.c's ladder_shape */
 #endif
 
+#if YEI_LEAN
+YEI_GONE(ENG_SAMPLE_GONE);
+YEI_GONE(ENG_DRUM_GONE);
+YEI_GONE(ENG_FM6_GONE);
+#endif
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
     &ENG_ANALOG,                 /* 0 */
@@ -63,15 +115,26 @@ static const engine_t *const ENGINES[NENGINES] = {
 #endif
     &ENG_PHASE,                  /* 2 */
     &ENG_LOFI,                   /* 3 */
+#if YEI_LEAN                     /* (Yei 0.4: SAMPLE, DRUM and FM6 compiled, their declarations used elsewhere, but not
+                                  * in the table: their DSP and data left out by the compiler) */
+    &ENG_SAMPLE_GONE,            /* 4 */
+#else
     &ENG_SAMPLE,                 /* 4 */
+#endif
     &ENG_FORMANT,                /* 5 VOICE (eng_formant.c: "voice" is a sounding note in voice.c) */
     &ENG_TRIO,                   /* 6 */
     &ENG_WHEEL,                  /* 7 */
     &ENG_GRAIN,                  /* 8 */
     &ENG_PHYS,                   /* 9 (ENGI_PHYS) */
+#if YEI_LEAN
+    &ENG_DRUM_GONE,              /* 10 (ENGI_DRUM) */
+    &ENG_NOISE,                  /* 11 */
+    &ENG_FM6_GONE,               /* 12 (ENGI_FM6) */
+#else
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
     &ENG_NOISE,                  /* 11 */
     &ENG_FM6,                    /* 12 (ENGI_FM6) */
+#endif
 #if FELUCCA_SLICE
     &ENG_SLICE,                  /* 13 (FELUCCA_SLICE=0 builds without it) */
 #endif
@@ -194,7 +257,11 @@ static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 
 /* the engines one can pick (engine 1 only with FELUCCA_FM4), in ENGINE_ORDER: eng_ok(e), the n-th of them
  * eng_vis(n), e's place among them eng_rank(e), the next / previous one eng_step(e, dir) (wraps) */
+#if YEI_LEAN                                    /* (Yei 0.4: an engine left out is never offered) */
+static int eng_ok(uint32_t e) { return e < NENGINES && e != ENGI_DIGITAL && ENGINES[e]->render != yei_gone_render; }
+#else
 static int eng_ok(uint32_t e) { return e < NENGINES && (FELUCCA_FM4 || e != ENGI_DIGITAL); }
+#endif
 static uint32_t eng_vis(uint32_t n) { return ENGINE_ORDER[n % NENG_SHOWN]; }
 static uint32_t eng_rank(uint32_t e)
 {

@@ -1521,8 +1521,9 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
         if (k >= n)
             c = 0, pct = 0;
     } else if (p == 0u) {                               /* KNOBS (0.3.1, JJ: back to 0.2's): the page's colour, as its */
-        const yei_page_t *pg = &pn->pg[jr_page % 3u];   /* bars on screen (FX its own stronger one), PADS white */
-        c = jr_pads ? YEI_PAD_PERF : pg->padcol ? pg->padcol : jr_888(pg->col);
+        const yei_page_t *pg = &pn->pg[jr_page % 3u];   /* bars on screen (FX its own stronger one), PADS the synth's */
+        c = jr_pads ? JR_LIST_COL[jr_list_cur(TSEL)] : pg->padcol ? pg->padcol : jr_888(pg->col);   /* (JJ, 0.4: PADS
+                                                         * in the synth's colour, as SYNTH) */
         pct = 1;
     } else if (p == JR_PAD_MANUAL) {                    /* (Yei 0.3) MANUAL: white, dim (a function, not a switch) */
         c = YEI_PAD_PERF;
