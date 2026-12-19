@@ -45,7 +45,13 @@ run "flash storage (A/B, torn writes)" "$OUT/storage_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_song_test" tests/lnp_song_test.c -lm
 run "LIVEnPERF: songs, setlist, CUE, stage screen, the song pages fuzzed" "$OUT/lnp_song_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_atun_test" tests/lnp_atun_test.c -lm
-run "LIVEnPERF: the quick start (factory song MY ATUN, EDIT held = PRESETS: filters, USE (SEND TO), FAV, EDIT, SAVE, NAME, ERASE, NEW)" "$OUT/lnp_atun_test"
+run "LIVEnPERF: the quick start (factory banks MYGIRLS, MYATUN, MYMILA; EDIT held = PRESETS: filters, USE (SEND TO), FAV, EDIT, SAVE, NAME, ERASE, NEW)" "$OUT/lnp_atun_test"
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_fbank_${b%%:*}" tests/lnp_fbank_test.c -lm; then
+        run "LIVEnPERF 2.3 (${b%%:*}): a first installation's 3 banks (MYGIRLS, MYATUN, MYMILA: in order, drums on with a groove, no sound shared); an upgrade keeps the owner's banks" "$OUT/lnp_fbank_${b%%:*}"
+    fi
+done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests/lnp_bk_test.c -lm
 run "LIVEnPERF: the setlist and the songs through the editor's backup (40..51, 52.. USER, 96 NAMES)" "$OUT/lnp_bk_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rmt_test" tests/lnp_rmt_test.c -lm

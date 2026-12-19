@@ -340,7 +340,8 @@ static void sc_keys(void)
     AT(0) peer_cmd("m 1"); WAIT(1500);
     AT(1) {                                              /* (2.0: no T1-T3; TEXT 4 is the sound's place in the list, "2/15":
                                                           * K3, SELECT on STAGE, a detent at a time to the 4th, WARM PAD,
-                                                          * which sustains) */
+                                                          * which sustains; 2.3: the first factory bank is MYGIRLS, its 4th
+                                                          * SOFT STR, which sustains too) */
               static int tries;
               int at = atoi(H.txt[4]);
               if (at != 4 && at > 0 && tries++ < 16) {
@@ -352,7 +353,7 @@ static void sc_keys(void)
               WAIT(300);
           }
     AT(2) t = qa_ms(); audio_expect("silence before any key", t - 400, t, 0);
-          CHECK(!strcmp(H.txt[1], "WARM PAD") && !strncmp(H.txt[4], "4/", 2), "WARM PAD (4th sound) chosen for the test ('%s' '%s')", H.txt[1], H.txt[4]);
+          CHECK(!strcmp(H.txt[1], "SOFT STR") && !strncmp(H.txt[4], "4/", 2), "SOFT STR (4th sound) chosen for the test ('%s' '%s')", H.txt[1], H.txt[4]);
           peer_cmd("v 5 100"); peer_cmd("k 1"); WAIT(3000);
     AT(3) audio_expect("the SMK's key F3 sounds on the host", t + 100, t + 500, 1);
           audio_expect("held 3 s it still sounds (the sound sustains: a lost note-off would show)", t + 2500, t + 2950, 1);
@@ -411,20 +412,21 @@ static void sc_songs(void)
     switch (step) {
     AT(0) peer_cmd("m 1"); WAIT(1500);
     AT(1) snprintf(save_txt0, sizeof save_txt0, "%s", H.txt[0]);
-          peer_cmd("b %x", 1u << HW_RIGHT); WAIT(60);
+          peer_cmd("b %x", 1u << HW_LEFT); WAIT(60);
     AT(2) peer_cmd("b 0"); WAIT(800);
     AT(3) peer_q();
-          /* (a fresh flash has one song, MY ATUN: > says LAST SONG and keeps it) */
-          CHECK(strstr(H.msgs, "LAST BANK") != 0, "> on the only song: the host says LAST BANK (%s)", H.msgs);
-          CHECK(!strcmp(H.txt[0], save_txt0) && !strcmp(H.txt[2], "STAGE"), "> : still the same song, still STAGE ('%s', '%s')", H.txt[0], H.txt[2]);
+          /* (2.3: a fresh flash has the factory banks MYGIRLS, MYATUN, MYMILA, on the first: < says FIRST BANK and keeps
+           * it; > moves to MYATUN. Before 2.3 MY ATUN alone: > said LAST BANK) */
+          CHECK(!strcmp(save_txt0, "MYGIRLS"), "a fresh flash: on the first factory bank, MYGIRLS ('%s')", save_txt0);
+          CHECK(strstr(H.msgs, "FIRST BANK") != 0, "< on the first bank: FIRST BANK (%s)", H.msgs);
+          CHECK(!strcmp(H.txt[0], save_txt0) && !strcmp(H.txt[2], "STAGE"), "< : still the same song, still STAGE ('%s', '%s')", H.txt[0], H.txt[2]);
           CHECK(!strcmp(P.txt[0], H.txt[0]) && !strcmp(P.scr[2], H.txt[0]), "the SMK shows the host's song ('%s' / '%s')", P.scr[2], H.txt[0]);
           shot("next-song");
-          peer_cmd("b %x", 1u << HW_LEFT); WAIT(60);
+          peer_cmd("b %x", 1u << HW_RIGHT); WAIT(60);
     AT(4) peer_cmd("b 0"); WAIT(800);
     AT(5) peer_q();
-          CHECK(strstr(H.msgs, "FIRST BANK") != 0, "< on the only song: FIRST BANK (%s)", H.msgs);
-          CHECK(!strcmp(H.txt[0], save_txt0), "< : the same song ('%s' / '%s')", H.txt[0], save_txt0);
-          CHECK(!strcmp(P.scr[2], save_txt0), "the SMK shows it ('%s')", P.scr[2]);
+          CHECK(!strcmp(H.txt[0], "MYATUN") && !strcmp(H.txt[2], "STAGE"), "> : the next bank, MYATUN, on STAGE ('%s', '%s')", H.txt[0], H.txt[2]);
+          CHECK(!strcmp(P.txt[0], H.txt[0]) && !strcmp(P.scr[2], H.txt[0]), "the SMK shows it ('%s' / '%s')", P.scr[2], H.txt[0]);
           peer_cmd("e 0 -6"); WAIT(150);                       /* K1 = MASTER (the peer's encoder 0) */
     AT(6) peer_q();
           CHECK(!strncmp(H.txt[5], "MASTER ", 7), "K1: the host's MASTER, sent back as TEXT 5 ('%s')", H.txt[5]);
@@ -957,7 +959,7 @@ static void fs_tick(void)
                 nsmk_out = 0;
         }
     }
-    if (!pre_done && ms >= 300) {                      /* T2 (WARM PAD, it sustains): a note lost keeps sounding */
+    if (!pre_done && ms >= 300) {                      /* T2 (SOFT STR, 2.3; WARM PAD before: it sustains): a note lost keeps sounding */
         pre_done = 1;
         if (!getenv("QA_T1") && scen != sc_latency) {
             touch_event(VIBE_TOUCH_DOWN, 180, 170);

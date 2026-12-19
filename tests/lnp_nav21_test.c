@@ -180,8 +180,10 @@ int main(int argc, char **argv)
         for (i = 1; lnp_set.n < 3u && i < 4u; i++)
             if (!lnp_used(i))
                 lnp_put(i, 1), lnp_set_add(i);
-        lnp_set_save();
     }
+    lnp_set_save();                                      /* (2.3: the factory's 3 banks already there: saved all the same,
+                                                          * the walk starts clean as before; the first frame marks the set
+                                                          * to save, its autosave not yet due) */
     if (lnp_cur == LNP_NONE)
         lnp_load_now(lnp_set.slot[0]);
     frames(5);

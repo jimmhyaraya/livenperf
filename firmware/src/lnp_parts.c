@@ -1573,55 +1573,88 @@ static void lnp_snd_label(char *b, uint32_t k, uint32_t n);
 #define LNP_ATUN 1                                       /* (the host tests: 0, tests/hostsim.c) */
 #endif
 #if LNP_ATUN
-static const char *const LNP_ATUN_SND[LNP_SNDS] = {"TINE EP", "STAGE EP",   /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS",
-    "SYNC LEAD", "BRASS SECT", "PD STRING", "MINI BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR",
-    "8BIT ARP", 0};                                      /* (2.0: 15 in a row, place 16 free; the drums the song's own) */
-#define LNP_ATUN_GRV 1u                                  /* (2.0, Jim 2026-12-17) the factory song's groove: ROCK */
+/* (2.3, Jim 2026-12-19) a first installation ships 3 example banks, the setlist in this order: MYGIRLS, MYATUN, MYMILA
+ * (names without spaces; MYATUN was MY ATUN). Each its own sounds (none shared between them), its own groove, kit and
+ * tempo, the drums on in PART A: PLAY plays at once. PART A: places 1, 4 and 5 on tracks 1..3 (keys / lead, pad, bass) */
+typedef struct {
+    const char *name;
+    const char *snd[LNP_SNDS];                   /* places 1..16 by preset name (0 or a missing one: that place empty) */
+    uint8_t grv, kit, bpm;                       /* PART A's groove (1: ROCK, LNP_GROOVE + 1), the kit (DRUM_KIT_NAMES) */
+} lnp_fbank_t;
+#define LNP_ATUN_GRV 1u                                  /* (2.0, Jim 2026-12-17) MYATUN's groove: ROCK */
 #define LNP_ATUN_KIT (DRUM_SAMPLED + 3u)                 /* ... and its kit: 80S ("80S POP", drums.c): no ROCK kit; the
                                                           * punchiest kick and snare of the sampled kits (ACOUSTIC and the
                                                           * other GM kits are out since 1.1: LNP_KIT_OFF, ACOUSTIC plays JAZZ) */
-_Static_assert(LNP_ATUN_GRV <= LNP_NGROOVE, "ROCK: a factory groove");
+#define LNP_FAC_POP 3u                                   /* (LNP_GROOVE: ROCK 1, ROCK 2 2, POP 3, BALAD 4, HALF 5, FUNK 6) */
+#define LNP_FAC_FUNK 6u
+static const lnp_fbank_t LNP_FBANK[] = {
+    {"MYGIRLS",                                          /* pop: piano, strings, bass; POP on DISCO, 104 */
+     {"DIGI PIANO", "BALLAD EP", "GOSPEL", "SOFT STR", "DCO BASS", "PULSE LEAD", "POLY BRASS", "CHORUS PAD", "FM BASS",
+      "SUPERSAW", "SOUL OOH", "VIOLINS 8", "STEEL GTR", "MUSIC BOX", "DREAM BELL", 0},
+     LNP_FAC_POP, DRUM_SAMPLED + 15u, 104},
+    {"MYATUN",                                           /* (0.7's MY ATUN) EP, pad, bass; ROCK on 80S, 100 */
+     {"TINE EP", "STAGE EP", /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS", "SYNC LEAD",
+      "BRASS SECT", "PD STRING", "MINI BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR", "8BIT ARP",
+      0},                                                /* (2.0: 15 in a row, place 16 free; the drums the song's own) */
+     LNP_ATUN_GRV, LNP_ATUN_KIT, 100},
+    {"MYMILA",                                           /* funk: organ, lead, bass; FUNK on VINTAGE, 112 */
+     {"DIRTY B3", "FUNK CLAV", "FM EP", "MINI LEAD", "SLAP BASS", "FAT BRASS", "SYN BRASS", "PWM STRING", "RUBBER BAS",
+      "TALKBOX", "DISCO STR", "MUTED GTR", "G-FUNK LD", "HOUSE CHRD", "WAH CLAV", 0},
+     LNP_FAC_FUNK, DRUM_SAMPLED + 4u, 112},
+};
+#define LNP_NFAC NELEM(LNP_FBANK)
+_Static_assert(LNP_ATUN_GRV <= LNP_NGROOVE && LNP_FAC_POP <= LNP_NGROOVE && LNP_FAC_FUNK <= LNP_NGROOVE,
+               "the factory banks' grooves: built in");
+_Static_assert(LNP_NFAC <= LNP_PER_BANK && LNP_NFAC <= LNP_SCN_PN && LNP_NFAC <= LNP_SETMAX,
+               "the factory banks: one flash bank, their scenes in one setlist save");
 UI_SMALL static void lnp_atun(void)
 {
-    lnp_song_t *s = lnp_wget(0);
-    uint32_t i, e, p;
-    memset(lnp_wbk, 0, LNP_BANK_LEN);                    /* (a new unit: its first bank, MY ATUN alone) */
-    memset(s, 0, sizeof *s);
-    for (i = 0; i < LNP_SNDS; i++) {
-        if (!LNP_ATUN_SND[i])
-            continue;
-        for (e = 0, p = 0; e < NENGINES; e++) {
-            for (p = 0; p < ENGINES[e]->npresets && !str_eq(ENGINES[e]->presets[p].name, LNP_ATUN_SND[i]); p++)
-                ;
-            if (p < ENGINES[e]->npresets)
-                break;
+    lnp_song_t *s = lnp_wget(0);                         /* (the flash bank of songs 1..14, empty: a new unit) */
+    uint32_t i, e, p, k;
+    memset(lnp_wbk, 0, LNP_BANK_LEN);
+    for (k = 0; k < LNP_NFAC; k++) {
+        const lnp_fbank_t *f = &LNP_FBANK[k];
+        memset(s, 0, sizeof *s);
+        for (i = 0; i < LNP_SNDS; i++) {
+            if (!f->snd[i])
+                continue;
+            for (e = 0, p = 0; e < NENGINES; e++) {
+                for (p = 0; p < ENGINES[e]->npresets && !str_eq(ENGINES[e]->presets[p].name, f->snd[i]); p++)
+                    ;
+                if (p < ENGINES[e]->npresets)
+                    break;
+            }
+            if (e >= NENGINES)
+                continue;
+            s->snd[i].kind = LNP_SND_PART;               /* (2.0: every place by reference, the sound's own mix) */
+            s->snd[i].engine = (uint8_t)e, s->snd[i].preset = (uint8_t)p;
+            s->snd[i].p[P_LEVEL] = LNP_LV5_OWN, s->snd[i].p[P_PAN] = LNP_PAN_OWN;
         }
-        if (e >= NENGINES)
-            continue;
-        s->snd[i].kind = LNP_SND_PART;                   /* (2.0: every place by reference, the sound's own mix) */
-        s->snd[i].engine = (uint8_t)e, s->snd[i].preset = (uint8_t)p;
-        s->snd[i].p[P_LEVEL] = LNP_LV5_OWN, s->snd[i].p[P_PAN] = LNP_PAN_OWN;
-    }
-    lnp_snd_from(&s->snd[LNP_PL_DRUM], TRK_DRUM);        /* (the factory kit) */
-    lnp_sp_set(&s->snd[LNP_PL_DRUM], P_E0, LNP_ATUN_KIT);   /* (2.0, Jim: a kit loaded, the one for rock; it took
+        lnp_snd_from(&s->snd[LNP_PL_DRUM], TRK_DRUM);    /* (the factory kit) */
+        lnp_sp_set(&s->snd[LNP_PL_DRUM], P_E0, f->kit);  /* (2.0, Jim: a kit loaded, the one for its groove; it took
                                                           * whatever the drum track held at power-on) */
-    lnp_sp_set(&s->snd[LNP_PL_DRUM], P_MUTE, 0);
-    s->used = LNP_USED, s->ver = LNP_VER5, s->np = P_COUNT;
-    s->root = 0, s->scale = 1, s->sig = 0;               /* C MAJ, 4/4 */
-    s->bpm = 100;
-    memcpy(s->name, "MY ATUN", 7);                    /* (Jim 2026-12-08: "My Atun"; the screen shows capitals) */
-    if (lnp_wput(0))
-        return;
-    lnp_set.n = 1, lnp_set.slot[0] = 0;
-    lnp_scn_default(lnp_scn);                            /* PART A: TINE EP, WARM PAD, SUB BASS, the drums on, ROCK */
-    lnp_scn[0].snd[1] = 3, lnp_scn[0].snd[2] = 4;
-    lnp_scn[0].drum = (uint8_t)(1u | LNP_ATUN_GRV << 1);   /* (1.4.5, Jim: PLAY plays the drums; 2.0, Jim 2026-12-17:
-                                                          * the groove ROCK, it was POP) */
-    memcpy(lnp_scn[0].name, "PART A", 6);
+        lnp_sp_set(&s->snd[LNP_PL_DRUM], P_MUTE, 0);
+        s->used = LNP_USED, s->ver = LNP_VER5, s->np = P_COUNT;
+        s->root = 0, s->scale = 1, s->sig = 0;           /* C MAJ, 4/4 */
+        s->bpm = f->bpm;
+        memcpy(s->name, f->name, strlen(f->name));       /* (Jim 2026-12-08: "My Atun"; the screen shows capitals) */
+        if (k + 1u < LNP_NFAC)
+            lnp_w_c5((lnp_c5song_t *)&lnp_wbk[k], s);    /* (into the bank; the last one writes it: one flash save) */
+        else if (lnp_wput(k))
+            return;
+        lnp_scn_default(lnp_scn_pd[k]);                  /* PART A: places 1, 4, 5, the drums on, the bank's groove */
+        lnp_scn_pd[k][0].snd[1] = 3, lnp_scn_pd[k][0].snd[2] = 4;
+        lnp_scn_pd[k][0].drum = (uint8_t)(1u | f->grv << 1);   /* (1.4.5, Jim: PLAY plays the drums; never groove 0,
+                                                          * KEYS: the bank's own grid, empty, silent) */
+        memcpy(lnp_scn_pd[k][0].name, "PART A", 6);
+        lnp_scn_pk[k] = (uint8_t)k;
+        lnp_set.slot[k] = (uint8_t)k;
+    }
+    lnp_scn_pn = (uint8_t)LNP_NFAC;                      /* (their scenes: lnp_set_save writes them with the set) */
+    lnp_set.n = (uint8_t)LNP_NFAC;
     lnp_set.rsv[2] |= LNP_R2_ALLS;                       /* (1.2.3, Jim) STAGE says the way to every sound till it is taken */
-    lnp_cur = 0;
-    lnp_set_save();
     lnp_cur = LNP_NONE;
+    lnp_set_save();
 }
 #endif
 /* the loaded song's sound n onto track ti, now */
