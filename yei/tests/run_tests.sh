@@ -481,6 +481,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "Yei Edition 0.2: VELOCITY kept with the settings (round trip, older records, unknown bytes, DIGITAL's favourites)" "$OUT/yei_velo_persist"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_panels_test" tests/yei_panels_test.c -lm
     run "Yei Edition: the J-MINI / J-PRO / J-FISA / J-C80 panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_knobs_test" tests/yei_knobs_test.c -lm
+    run "Yei Edition 0.3: the knobs and pads that replaced the duplicates change the sound on their engine (LFO DELAY, UNI DETUNE, LFO > AMP, SPREAD, CHORUS, UNISON, GLIDE, LFO WAVE, LFO TRIG, MONO, OSC 3)" "$OUT/yei_knobs_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
     run "regression: golden renders, health, voices, CPU budget (2ND CORE OFF: one core)" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     $CC -O2 -w -DFELUCCA_CPU2=0 -Ibuild/gen -Ifirmware/src -o "$OUT/regress_cpu2_0" tests/regress.c -lm

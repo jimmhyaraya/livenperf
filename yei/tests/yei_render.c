@@ -515,20 +515,30 @@ int main(int argc, char **argv)
         }
         ycheck(ok, "Yei 0.3: KNOB BANK: 2, FX, PADS, 1 (its LED off on the first only)");
     }
-    /* Yei 0.3: pad 15 free on every synth (dark, nothing); the ARP button: tap on / off, held its pages */
+    /* Yei 0.3: pads 3 and 16 free in every synth's table (the framework's: MANUAL, SYNTH), pad 15 the synth's; KNOBS
+     * white, the page by its brightness; the ARP button: tap on / off, held its pages */
     {
         static const uint32_t G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
-        uint32_t g, l;
+        uint32_t g, l, c[4];
         int ok = 1;
         for (g = 0; g < 5u; g++) {
             int16_t before[P_COUNT];
             yload(G[g] * YEI_GSIZE);
             memcpy(before, TSEL->p, sizeof before);
-            jr_pad(14);
-            ok = ok && !jr_pn()->pad[14].name && !memcmp(before, TSEL->p, sizeof before) && !jr_pad_col(jr_pn(), 14, &l) &&
-                 !l;
+            (void)before;                                /* (pad 16 is SYNTH now: the framework's, tested below) */
+            ok = ok && !jr_pn()->pad[2].name && !jr_pn()->pad[15].name && jr_pn()->pad[14].name &&
+                 jr_pn()->pad[13].name &&
+                 jr_pn()->pad[0].col == YEI_PAD_PERF && jr_pn()->pad[1].col == YEI_PAD_PERF;
         }
-        ycheck(ok, "Yei 0.3: pad 15 free on the five synths: no name, nothing, dark");
+        ycheck(ok, "Yei 0.3: pads 3 and 16 free in the five tables (the framework's), 14 and 15 the synth's, KNOBS RANGE white");
+        for (g = 0; g < 4u; g++) {
+            jr_page = g < 3u ? g : 2u;
+            jr_pads = g == 3u;
+            c[g] = jr_pad_col(jr_pn(), 0, &l);
+        }
+        jr_page = jr_pads = 0;
+        ycheck((c[0] >> 16) < (c[1] >> 16) && (c[1] >> 16) < (c[2] >> 16) && c[2] == c[3] && c[3] == YEI_PAD_PERF,
+               "Yei 0.3: KNOBS: white, page 1 a third, 2 two, 3 and PADS full");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -541,8 +551,50 @@ int main(int argc, char **argv)
         yui_button(B_ARP, 100);
         ycheck(TSEL->p[P_AMODE] == AM_UP && !ui.home && cur_page()->fam == FAM_ARP,
                "Yei 0.3: ARP tapped on its page: on, the page stays");
+        TSEL->p[P_AHOLD] = 0;
+        yui_button(B_LFO, 100);
+        ycheck(TSEL->p[P_AHOLD] == 1 && !ui.home && cur_page()->fam == FAM_ARP,
+               "Yei 0.3: NOTE REPEAT tapped on the ARP page: HOLD on, the page stays (no LFO page)");
         TSEL->p[P_AMODE] = 0;
         go_home();
+        jr_dirty = 0;
+        yui_button(B_LFO, 100);
+        ycheck(TSEL->p[P_AHOLD] == 0 && ui.home && !jr_dirty, "Yei 0.3: NOTE REPEAT tapped on the panel: HOLD off, not marked *");
+        yui_button(B_LFO, 100);
+        ycheck(TSEL->p[P_AHOLD] == 1 && ui.home && !jr_dirty && !strcmp(ui.msg, "HOLD ON"),
+               "Yei 0.3: NOTE REPEAT tapped again: HOLD on (HOLD ON said), the panel stays");
+        ydraw();
+        yshot("j106_hold_btn");
+        TSEL->p[P_AHOLD] = 0;
+        {   /* the faders' bank on the footer, every page (PATCH too): ENV white, FX blue, at its small line's end */
+            static uint16_t s0[240 * 240];
+            uint32_t q, pg, k;
+            int ok = 1;
+            for (pg = 0; pg < 5u; pg++) {
+                jr_page = pg < 3u ? pg : 2u;
+                jr_pads = pg == 3u;
+                jr_patch = pg == 4u;
+                smk_fbank = 0;
+                ydraw();
+                memcpy(s0, host_screen, sizeof s0);
+                q = host_screen[(201 + 2) * 240 + JR_FB_X + 13];
+                q = (uint16_t)(q >> 8 | q << 8);
+                ok &= q == RGB(240, 240, 240);
+                smk_fbank = 1;
+                ydraw();
+                q = host_screen[(201 + 2) * 240 + JR_FB_X + 13];
+                q = (uint16_t)(q >> 8 | q << 8);
+                ok &= q == YEI_FX_COL && memcmp(s0, host_screen, sizeof s0);
+                for (k = 0; k < 240u * 240u; k++)       /* (nothing else moved) */
+                    if (s0[k] != host_screen[k] && (k / 240u < 201u || k % 240u < (uint32_t)JR_FB_X))
+                        ok = 0;
+                if (pg == 3u)
+                    yshot("pads_j106_fx_bank");
+            }
+            smk_fbank = 0;
+            jr_page = jr_pads = jr_patch = 0;
+            ycheck(ok, "Yei 0.3: the faders' bank (FADERS ENV / FX) on the footer of every page (PATCH too)");
+        }
     }
 
     /* ---- QA round 1 (f4c51e1): regression checks ---- */
@@ -897,14 +949,14 @@ int main(int argc, char **argv)
     jr_ppage = 18;                                      /* J-106 145-152 (C-) */
     ydraw();
     yshot("j106_patch");
-    ycheck(!strcmp(yfoot, "J-106|60|PAGE 19|145-152|") && !yfoot_cut && yfoot_x1 <= 232,
+    ycheck(!strcmp(yfoot, "FADERS|ENV|J-106|60|PAGE 19|145-152|") && !yfoot_cut && yfoot_x1 <= 232,
            "Yei 0.3: PATCH's footer: J-106 60, PAGE 19, 145-152") || printf("yei:   footer %s\n", yfoot);
     jr_patch = 0;
     jr_write = 1;
     jr_ppage = 0;
     ydraw();
     yshot("j106_write");
-    ycheck(!strcmp(yfoot, "USER|PAGE 1|1-8|"), "Yei 0.3: WRITE's footer: USER, PAGE 1, 1-8") || printf("yei:   footer %s\n", yfoot);
+    ycheck(!strcmp(yfoot, "FADERS|ENV|USER|PAGE 1|1-8|"), "Yei 0.3: WRITE's footer: USER, PAGE 1, 1-8") || printf("yei:   footer %s\n", yfoot);
     jr_write = 0;
     {   /* Yei 0.3: the footer: the list, PRESET and the number in it (no GROUP, no BANK); the widest: 256 EDITED */
         int ok;
@@ -912,17 +964,17 @@ int main(int argc, char **argv)
         yei_store_save(255u);
         ydraw();
         yshot("j106_footer_256");
-        ok = !strcmp(yfoot, "J-106|60|PRESET|256|EDITED|") && !yfoot_cut && yfoot_x1 <= 232;
+        ok = !strcmp(yfoot, "FADERS|ENV|J-106|60|PRESET|256|EDITED|") && !yfoot_cut && yfoot_x1 <= 232;
         ycheck(ok, "Yei 0.3: footer: J-106 60, PRESET, 256, EDITED: fits, nothing cut") || printf("yei:   footer %s\n", yfoot);
         yei_store_reset(255u);
         yload(YEI_GO * 64u + 12u);                       /* J-FISA 13 */
         ydraw();
         yshot("jcombo_footer_13");
-        ycheck(!strcmp(yfoot, "J-FISA|PRESET|13|"), "Yei 0.3: footer: J-FISA, PRESET, 13") || printf("yei:   footer %s\n", yfoot);
+        ycheck(!strcmp(yfoot, "FADERS|ENV|J-FISA|PRESET|13|"), "Yei 0.3: footer: J-FISA, PRESET, 13") || printf("yei:   footer %s\n", yfoot);
         jr_store(13u, 0);                                /* USER 14 (J-FISA's sound) */
         ydraw();
         yshot("user_footer_14");
-        ycheck(!strcmp(yfoot, "USER|J-FISA|PRESET|14|") && !strstr(yfoot, "GROUP") && !strstr(yfoot, "BANK"),
+        ycheck(!strcmp(yfoot, "FADERS|ENV|USER|J-FISA|PRESET|14|") && !strstr(yfoot, "GROUP") && !strstr(yfoot, "BANK"),
                "Yei 0.3: footer: USER J-FISA, PRESET, 14") || printf("yei:   footer %s\n", yfoot);
         jr_patch = 1;
         jr_ppage = 1;
@@ -975,37 +1027,23 @@ int main(int argc, char **argv)
     yload(YEI_GO * YEI_GSIZE + 1u);                     /* J-FISA: O12 */
     ydraw();
     yshot("jcombo");
-    {   /* YEI-P-12: K1 REGISTRATION steps the 8 COMBO registrations only, by the pads' names */
-        static const char *const W[8] = {"GARAGE", "SKA", "SURF", "PSYCH", "BRIGHT", "MELLOW", "DEEP", "SOLO"};
+    {   /* Yei 0.3 (D1): J-MINI OSC K1 is OSC 2's wave alone (SAW TRI SQR PLS), its interval (pads 9..11) kept */
         char n[16], v[24];
         int ok = 1, i;
-        yload(YEI_GO * YEI_GSIZE);                      /* O11 GARAGE ORG */
+        static const char *const W[4] = {"SAW", "TRI", "SQR", "PLS"};
+        yload(YEI_GM * YEI_GSIZE);
         jr_page = 0;
-        for (i = 0; i < 12; i++) {
+        TSEL->p[P_E1] = 2 * 4 + 1;                      /* (TRI +12) */
+        for (i = 0; i < 5; i++)
+            jr_turn(0, -1);
+        for (i = 0; i < 4; i++) {
             jr_kshow(0, n, v);
-            ok &= !strcmp(v, W[i < 7 ? i : 7]) && jr_creg(TSEL->p[P_E0]) == (i < 7 ? i : 7);
+            ok &= !strcmp(n, "OSC 2 WAVE") && !strcmp(v, W[i]) && TSEL->p[P_E1] == 2 * 4 + i;
             jr_turn(0, 1);
         }
-        for (i = 0; i < 12; i++)
-            jr_turn(0, -1);
-        jr_kshow(0, n, v);
-        ok &= !strcmp(v, "GARAGE") && TSEL->p[P_E0] == 20;
-        ycheck(ok, "YEI-P-12: J-FISA K1 REG: GARAGE .. SOLO, the 8 COMBO registrations only, by the pads' names");
-        ok = 1;
-        for (i = 0; i < 24; i++) {                      /* every COMBO preset: K1 names its registration */
-            yload(YEI_GO * YEI_GSIZE + (uint32_t)(i / 8 * 8 + i % 8));
-            jr_kshow(0, n, v);
-            ok &= jr_creg(TSEL->p[P_E0]) >= 0 && !strcmp(v, W[jr_creg(TSEL->p[P_E0])]);
-            if (TSEL->p[P_E0] == 23 || TSEL->p[P_E0] == 16)
-                ok &= !strcmp(v, TSEL->p[P_E0] == 23 ? "MELLOW" : "SOLO");
-        }
-        ycheck(ok, "YEI-P-12: the 24 J-FISA presets: K1 shows the registration's pad name (MELLOW / SOLO too)");
-        TSEL->p[P_E0] = 5;                              /* (a tonewheel one, older data) */
-        jr_kshow(0, n, v);
-        ok = !strcmp(v, "BLUES");
-        jr_turn(0, 1);
-        ycheck(ok && TSEL->p[P_E0] == 20, "YEI-P-12: a tonewheel registration shows its name; K1 then goes to GARAGE");
-        yload(YEI_GO * YEI_GSIZE + 1u);
+        ok &= TSEL->p[P_E1] == 2 * 4 + 3;               /* (the last: it stays) */
+        ycheck(ok, "Yei 0.3: J-MINI K1 OSC 2 WAVE: SAW TRI SQR PLS, the interval (+12) kept");
+        yload(YEI_GM * YEI_GSIZE);
     }
     {   /* YEI-A-13: the arp's mode and HOLD on the status bar, every synth, every page (no bare "ARP") */
         static const uint32_t G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
@@ -1081,9 +1119,9 @@ int main(int argc, char **argv)
     }
     {   /* YEI-P-13: what a pad keeps to put back (GLIDE, VIB ON, PERC, B LO FREQ) is forgotten by a load */
         struct { uint32_t g; const yei_panel_t *pn; int pad; uint32_t id; int16_t set, def; const char *what; } C[4] = {
-            {YEI_GM, &YEI_PMONO, 7, P_GLIDE, 90, YM_GLIDE_DEF, "YEI-P-13: J-MINI GLIDE: what it kept is forgotten by a load"},
+            {YEI_GM, &YEI_PMONO, 7, P_GLIDE, 90, YPN_GLIDE_DEF, "YEI-P-13: J-MINI GLIDE: what it kept is forgotten by a load"},
             {YEI_GO, &YEI_PCOMBO, 3, P_LD_PIT, 40, YC_VIB_DEF, "YEI-P-13: J-FISA VIB ON: the same"},
-            {YEI_GO, &YEI_PCOMBO, 5, P_E4, 4, 1, "YEI-P-13: J-FISA PERC: the same"},
+            {YEI_GO, &YEI_PCOMBO, 4, P_E4, 4, 1, "YEI-P-13: J-FISA PERC: the same"},
             {YEI_GP, &YEI_PFIVE, 9, P_E1, 2, 0, "YEI-P-13: J-PRO B LO FREQ: the same"}};
         uint32_t c, i;
         for (c = 0; c < 4u; c++) {
@@ -1130,7 +1168,7 @@ int main(int argc, char **argv)
                         ok &= kn->param >= YEI_K_VOLUME && kn->param <= YEI_K_TUNE;
                     } else {
                         ok &= kn->param < P_COUNT || kn->param == YEI_K_ENV || kn->param == YEI_K_PWM ||
-                              kn->param == YEI_K_CREG || !kn->lab || !kn->lab[0];
+                              kn->param == YEI_K_W2 || !kn->lab || !kn->lab[0];
                     }
                 }
             if (n != NG[y])

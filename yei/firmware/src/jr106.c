@@ -15,7 +15,8 @@
  *               REV-TYPE REV-LEVEL DLY-TYPE DLY-TIME DLY-LEVEL DRIVE INSERT (yei_panels_106.c)
  *   FADER 1..4  ENV bank: the selected track's A D S R, each taking over once it reaches the patch's value (the
  *               envelope view, for a moment: the patch's in grey, the faders' in colour, an arrow on each fader still
- *               to move); FADER BANK: ENV <-> FX, the FX page's VOLUME REV-LEVEL DLY-LEVEL DRIVE (jr_ffx, main.c)
+ *               to move); FADER BANK: ENV <-> FX, the FX page's VOLUME REV-LEVEL DLY-LEVEL DRIVE (jr_ffx, main.c);
+ *               (Yei 0.3) the footer always says which: FADERS ENV / FX (jr_draw_fbank)
  *   PADS        SWITCHES layer: pad 1 KNOBS, (Yei 0.3) pad 3 MANUAL and pad 16 SYNTH (the framework's, whatever the
  *               panel's table holds there: jr_pad_def), the others the synth's (pad_press / pad_lit; a pad with no
  *               name is free: dark, nothing). PATCH layer (PATCH tapped): the list being played, top row = its pages
@@ -32,6 +33,7 @@
  *               held 2 s: WRITE, save as (into USER: top pads its pages 1-8 .. 25-32, bottom pads the number)
  *   ARP         (Yei 0.3) tap: the arpeggiator on / off (pad 15's before; its LED lit while on, the beat while it
  *               plays); held JR_LR_HOLD: its settings pages (Felucca's ARP pages, as the button opened them before)
+ *   NOTE REPEAT (Yei 0.3) HOLD: a tap on / off (pad 14's before), its LED lit while on (jr_hold_btn)
  *   SEQ, SEQ PLAY  the synth's (panel->seq_btn; J-106: SEQ the chorus, SEQ PLAY the arpeggio's mode). No sequencer:
  *               on Felucca's pages too they are the synth's, in the menu nothing (jr_seq_guard); no step ever plays
  *               (seq.c seq_play), nothing is recorded (song.rec off)
@@ -48,6 +50,7 @@ static int32_t smk_master = 724;
 static volatile uint8_t smk_pad_jr, smk_k1_jr;
 static volatile uint16_t smk_pad_hits;
 static int16_t jr_host_fader[4];
+static uint8_t smk_fbank;                             /* (ui_input.c's on the SMK: FADER BANK 0 ENV, 1 FX) */
 #define SMK_ENC_MASTER 0u
 #define SMK_BTN_KNOB_BANK 0u
 #define JR_FADER(i) jr_host_fader[i]
@@ -508,10 +511,9 @@ static void jr_turn(uint32_t j, int32_t s)
     case YEI_K_PWM:                                     /* PWM: the width (MAN) or the LFO depth (LFO) */
         jr_step(t, jr_pwm_lfo(t) ? P_LD_SHP : P_E1, s, j, 0);
         return;
-    case YEI_K_CREG: {                                  /* J-FISA REGISTRATION: the 8 COMBO ones, as an enum */
-        int32_t i = jr_creg(t->p[P_E0]);
-        i = i < 0 ? (s > 0 ? 0 : 7) : clamp(i + s, 0, 7);
-        jr_put(t, P_E0, JR_CRG[i]);
+    case YEI_K_W2: {                                    /* J-MINI OSC 2 WAVE: the wave alone, its interval kept */
+        int32_t w = t->p[P_E1];
+        jr_put(t, P_E1, (w & ~3) | clamp((w & 3) + s, 0, 3));
         return;
     }
     default:
@@ -563,15 +565,10 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
         } else
             jr_fmt10(v, x, d->min, d->max);
         return d->max > d->min ? (x - d->min) * 100 / (d->max - d->min) : 0;
-    case YEI_K_CREG:
-        x = jr_creg(t->p[P_E0]);
-        if (x >= 0) {
-            str_cpy(v, JR_CRN[x], 24);
-            return x * 100 / 7;
-        }
-        d = track_desc(t, P_E0);                        /* (a tonewheel registration: the engine's name) */
-        param_format(d, clamp(t->p[P_E0], d->min, d->max), v, &unit);
-        return 0;
+    case YEI_K_W2:                                      /* (WAV2's first four names: the waves alone) */
+        x = t->p[P_E1] & 3;
+        param_format(track_desc(t, P_E1), x, v, &unit);
+        return x * 100 / 3;
     case YEI_K_PWM:
         if (jr_pwm_lfo(t))
             str_cpy(n + str_len(n), " LFO", 16 - str_len(n));
@@ -1293,6 +1290,22 @@ static void jr_arp_btn(uint32_t *pressed, int ok)
     ui.force = 1;
 }
 
+/* Yei 0.3 (approved item 13): the NOTE REPEAT button (B_LFO) on a Yei synth's track is HOLD, as pad 14 was: a tap
+ * on / off (a performance switch: kept across presets, not the preset's, no asterisk), its LED lit while on (ui_input.c
+ * ui_leds). Felucca's LFO pages it opened were never reached from a Yei track (ui_input.c: "ON THE PANEL"). ok 0: not
+ * ours (the press stays Felucca's) */
+static void jr_hold_btn(uint32_t *pressed, int ok)
+{
+    uint32_t bit = 1u << panel.btn[B_LFO];
+    track_t *t = TSEL;
+    if (!ok || !(*pressed & bit))
+        return;
+    *pressed &= ~bit;
+    yei_put_moment(t, P_AHOLD, !t->p[P_AHOLD]);
+    ui_say("HOLD ", t->p[P_AHOLD] ? "ON" : "OFF");
+    ui.force = 1;
+}
+
 /* Yei: SEQ, SEQ PLAY and SEQ REC are never Felucca's sequencer, on any screen (ui_input, every pass, after jr_poll).
  * On the panel's screen they are the panel's (jr_poll ran them; on the host, here); on Felucca's pages of a Yei synth's
  * track (ARP, FX, the layers ..) they still do the synth's function (SEQ REC held: back to factory); in the menu, a
@@ -1305,6 +1318,7 @@ static int jr_seq_guard(uint32_t *pressed)
     song.rec = 0;
     jr_screen_check(on);
     jr_arp_btn(pressed, jr_track() && !ui.menu && !ui.confirm && !name_on() && !ui.ly);
+    jr_hold_btn(pressed, jr_track() && !ui.menu && !ui.confirm && !name_on() && !ui.ly);
     if (on) {
         if (!jr_polled)
             jr_buttons(pressed);
@@ -1422,11 +1436,6 @@ static void jr_rgb(uint32_t c, uint32_t pct, uint8_t *q)   /* 0xRRGGBB at pct % 
     q[1] = (uint8_t)(((c >> 8) & 255u) * pct / 100u);
     q[2] = (uint8_t)((c & 255u) * pct / 100u);
 }
-static uint32_t jr_888(uint16_t c)                      /* RGB565 -> 0xRRGGBB */
-{
-    uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
-    return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
-}
 
 /* pad p's LED (0xRRGGBB, as lit): each switch in its section's colour, full when on, a tenth when off (a free pad
  * dark); the PATCH / WRITE layers' too. The PADS page draws the same (jr_center_pads) */
@@ -1453,10 +1462,9 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
         }
         if (k >= n)
             c = 0, pct = 0;
-    } else if (p == 0u) {                               /* KNOBS: the page's colour (PADS: white) */
-        const yei_page_t *pg = &pn->pg[jr_page % 3u];
-        c = jr_pads ? YEI_PAD_PERF : pg->padcol ? pg->padcol : jr_888(pg->col);
-        pct = 1;
+    } else if (p == 0u) {                               /* KNOBS (Yei 0.3): white, the page by its brightness: 1 a */
+        c = YEI_PAD_PERF;                               /* third, 2 two, 3 and PADS full (as RANGE) */
+        pct = jr_pads || jr_page >= 2u ? 1u : jr_page ? 67u : 33u;
     } else if (p == JR_PAD_MANUAL) {                    /* (Yei 0.3) MANUAL: white, dim (a function, not a switch) */
         c = YEI_PAD_PERF;
         pct = 0;
@@ -1502,6 +1510,7 @@ static void jr_pad_leds(void)
 #define JR_LED_ON RGB(255, 59, 47)
 #define JR_SIG_AMBER RGB(255, 182, 74) /* the "Yei" signature (#ffb64a) and its underline (#e3cf5c) */
 #define JR_SIG_LINE RGB(227, 207, 92)
+#define JR_FB_X 205                    /* (Yei 0.3) the faders' bank, ENV / FX: the footer's small line, x 205..230 */
 #define JR_STAT_Y 5                    /* the status bar's small text (AF_S): capitals on rows 8..16 */
 #define JR_BAND_H 52                   /* the preset's band: rows 24..75 */
 #define JR_FOOT_H 39                   /* the footer: rows 201..239 */
@@ -1640,6 +1649,15 @@ static void jr_draw_name(const yei_panel_t *pn)
     cv_blit(0, 24);
 }
 
+/* Yei 0.3 (approved item 14): the faders' bank, on every page of the panel's screen: the footer's small line ends
+ * with FADERS and a pill, ENV white or FX blue (FADER BANK, ui_input.c smk_fbank); on the footer's canvas */
+static void jr_draw_fbank(uint16_t bg)
+{
+    uint16_t fc = smk_fbank ? YEI_FX_COL : RGB(240, 240, 240);
+    cv_text_r(JR_FB_X - 5, 0, &AF_S, "FADERS", ux_mix(bg, JR_WHITE, 65), bg);
+    cv_rrect(JR_FB_X, 1, 26, 13, 3, fc, bg);
+    cv_text_in(JR_FB_X, 1 + CAP_IN(S, 13), 26, &AF_S, smk_fbank ? "FX" : "ENV", JR_BLACK, fc);
+}
 static void jr_draw_bank(const yei_panel_t *pn)
 {
     static uint32_t last;
@@ -1668,10 +1686,12 @@ static void jr_draw_bank(const yei_panel_t *pn)
             fmt_int(num, (int32_t)jr_lin(cur) + 1);
     }
     h = jr_hs(jr_hs(jr_hs(jr_h(jr_h(jr_h(2166136261u, l), (uint32_t)(uintptr_t)pn), (uint32_t)ed), big), num), sub);
+    h = jr_h(h, smk_fbank);
     if (h == last && !ui.force)
         return;
     last = h;
     cv_begin(240, JR_FOOT_H, pn->band2);
+    jr_draw_fbank(pn->band2);
     /* Yei 0.1.1 (UX's mock-up 2): a small line dimmed (AF_S, capitals on rows 204..212); under it a word in Rajdhani
      * Bold 28 (AF_K, capitals 18 px: rows 218..235, baseline 236), white, from x 9, and the number the same size in
      * plain figures (no 7-segment) in the bars' colour, ending at x 231. EDITED (the user's version of the preset): a
@@ -1814,9 +1834,10 @@ static void jr_center_patch(void)
 }
 
 /* (Yei 0.3) the PADS page: the 16 pads as two rows of 8 (as on the keyboard), each a square in the colour its LED
- * shows now (jr_pad_col: lit, dim, dark) in a gray frame, its label under it (yei_pad_t.lab, else its name; two words:
- * a line each), white when lit, gray when not; a free pad: the frame alone. The line on top: the knob of the page the
- * knobs edit (the one shown before PADS), as on the other pages */
+ * shows now (jr_pad_col; ux-pads-0.3 section 4): lit (a brightness too: RANGE, KNOBS, LFO WAVE) filled, off its 1 px
+ * outline in the pad's colour; a free pad a gray outline. Its label under it (yei_pad_t.lab, else its name; two words:
+ * a line each) in light gray, whatever the state. The line on top: the knob of the page the knobs edit (the one shown
+ * before PADS), as on the other pages */
 static void jr_center_pads(const yei_panel_t *pn)
 {
     uint32_t p, lit, c;
@@ -1830,8 +1851,11 @@ static void jr_center_pads(const yei_panel_t *pn)
         int32_t x = (int32_t)(p % 8u) * 30, y = 26 + (int32_t)(p / 8u) * 50, sp = -1, i;
         char b[12];
         c = jr_pad_col(pn, p, &lit);
-        cv_rrect(x + 4, y, 22, 22, 4, RGB(64, 64, 70), JR_BLACK);
-        cv_rrect(x + 5, y + 1, 20, 20, 3, RGB(c >> 16 & 255u, c >> 8 & 255u, c & 255u), RGB(64, 64, 70));
+        if (!lit)
+            c = pd->col ? pd->col : 0x404046u;          /* (off: the outline in its colour; free: gray) */
+        cv_rrect(x + 4, y, 22, 22, 4, RGB(c >> 16 & 255u, c >> 8 & 255u, c & 255u), JR_BLACK);
+        if (!lit)
+            cv_rrect(x + 5, y + 1, 20, 20, 3, JR_BLACK, JR_BLACK);
         if (!s)
             continue;                                   /* (a free pad) */
         str_cpy(b, s, sizeof b);
@@ -1841,9 +1865,9 @@ static void jr_center_pads(const yei_panel_t *pn)
         if (sp >= 0)
             b[sp] = 0;
         y += 25 - (int32_t)AF_S_CAP_Y;                  /* (the capitals 3 px under the square) */
-        cv_text_in(x, y, 30, &AF_S, b, lit ? JR_WHITE : JR_GRAY, JR_BLACK);
+        cv_text_in(x, y, 30, &AF_S, b, RGB(216, 216, 216), JR_BLACK);
         if (sp >= 0)
-            cv_text_in(x, y + 11, 30, &AF_S, b + sp + 1, lit ? JR_WHITE : JR_GRAY, JR_BLACK);
+            cv_text_in(x, y + 11, 30, &AF_S, b + sp + 1, RGB(216, 216, 216), JR_BLACK);
     }
 }
 

@@ -1,5 +1,25 @@
 # Changelog
 
+## LIVEnPERF Yei Edition 0.3 (beta, test) — December 2026
+
+- **Presets in one list per synth**: J-106 1-256, J-MINI, J-PRO, J-FISA and J-C80 1-24, USER 1-32; no groups or
+  banks on screen. < > step through the list and wrap; Program Change n loads preset n+1 of the synth you are playing.
+- **Pad 16 SYNTH** goes to the next synth (J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> USER), back to the preset
+  last played on each. **Pad 3 MANUAL** sets the envelope to where the faders stand.
+- **PATCH** browses with the pads: the top row the pages of 8, the bottom row the presets of the page; OCT- / OCT+
+  move by 64 and on to the next list.
+- **Same pads on every synth**: 1 KNOBS, 2 RANGE, 3 MANUAL, 16 SYNTH (13 LFO TRIG on all but J-FISA); pads 14 and 15 now hold one switch
+  of each synth (e.g. J-106 GLIDE and UNISON, J-MINI OSC 3 and LFO WAVE). J-FISA has its eight registrations on pads.
+- **No knob repeats a pad**: the knobs that only switched a wave or a route now set an amount (e.g. J-MINI OSC 2 WAVE
+  and LFO DELAY, J-PRO UNI DETUNE and LFO>AMP, J-C80 CHORUS and LFO DELAY).
+- **HOLD** is the NOTE REPEAT button (it was pad 14). With HOLD on, OCT- / OCT+ move the held chord.
+- **ARP button**: a tap turns the arpeggiator on and off, held 0.6 s opens its settings (it was pad 15).
+- **PADS page**: the fourth KNOB BANK page shows the 16 pads as on the keyboard, with their state.
+- **FADER BANK** switches the faders between the envelope (ENV) and the effects (FX); the footer shows which.
+  A fader takes over at its own position after the switch (no jump).
+- **Mod wheel = vibrato** on all five synths.
+- The second CPU core is off: the Yei plays one part, and the core only split parts.
+
 ## LIVEnPERF Yei Edition 0.2 (beta) — December 2026
 
 0.2 includes everything prepared for 0.1.1, which was not released on its own.

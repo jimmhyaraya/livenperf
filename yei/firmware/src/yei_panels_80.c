@@ -2,14 +2,16 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition: J-C80's panel (inspired by a classic 1977 eight-voice polysynth; DUAL, eng_dual.c, engine 16) on the
  * panel framework (yei_panel.h).
- *   K1..K8   LAYERS:  LAYER I WAVE, LAYER II WAVE, DETUNE II (cents, signed), BALANCE (I .. I+II .. II), PULSE WIDTH
+ *   K1..K8   LAYERS:  CHORUS (the send; Yei 0.3: the waves are the pads'), LFO DELAY, DETUNE II (cents, signed), BALANCE (I .. I+II .. II), PULSE WIDTH
  *                     (P_ED_FX), PWM (LFO > SHP), TREMOLO (LFO > AMP), GLIDE
  *            FILTER:  BRILLIANCE (the low-pass cutoff), RESONANCE, HPF (the high-pass cutoff), INITIAL LEVEL (signed),
  *                     ATTACK LEVEL (ENV > FLT, signed), LFO RATE, LFO > PITCH, LFO > FILTER
  *            FX:      J-106's
- *   PADS     KNOBS RANGE GROUP | I SAW, I PULSE, I SINE: layer I's waves, each on / off (one always stays on) | II SAW,
- *            II PULSE, II SINE: layer II's | LAYER I, LAYER II, I+II: the balance (radio) | LFO WAVE: SINE -> SAW ->
- *            SQUARE -> S&H (the sub-oscillator's waves) | HOLD (as J-106's) | pad 15 free (Yei 0.3) | MANUAL
+ *   PADS     (Yei 0.3, ux-pads-0.3 D3) KNOBS RANGE (MANUAL: the framework's) | I SAW, I PULSE, I SINE: layer I's
+ *            waves, each on / off (one always stays on) | II SAW, II PULSE, II SINE: layer II's | UNISON (POLY <->
+ *            UNISON) | CHORUS (on / off, the amount on LAYERS K1 kept) | MONO (POLY <-> LEGATO) | LFO TRIG | GLIDE
+ *            (on / off, the time on LAYERS K8 kept) | LFO WAVE: SINE -> SAW -> SQUARE -> S&H | (SYNTH: the
+ *            framework's). The balance is K4's alone (and SEQ PLAY's mirror)
  *   SEQ      held: TOUCH, full pressure (as channel pressure: the filter opens, the LFO's vibrato) and LFO > PITCH 2,
  *            off on the release
  *   SEQ PLAY the balance mirrored (I <-> II: BALANCE v -> 127 - v; I+II stays) */
@@ -21,35 +23,24 @@
 #define Y80_COL1 0xCD1Au   /* #cba2d4 */
 #define Y80_COLFX 0xA2F6u   /* #a35cb4 */
 #define Y80_COLLFO 0xE67Cu   /* #e2cce7 */
-#define Y80_PA 0xCF00FFu
-#define Y80_PB 0xFF26E7u
-#define Y80_PC 0x9526FFu
+#define Y80_PA 0xCF00FFu         /* Yei 0.3 (ux-pads-0.3 section 4): the synth's pads full, the LFO light */
 #define Y80_PL 0xE98CFFu
-#define Y80_LYR Y80_PA           /* pads: the layers' waves */
-#define Y80_BAL Y80_PB           /* .. the balance */
-#define Y80_LFO Y80_PL           /* .. the LFO */
-#define Y80_PRF YEI_PAD_PERF     /* .. HOLD MANUAL (as every synth's) */
+#define Y80_PC 0x9526FFu         /* (the FX page's KNOBS colour, as before) */
+#define Y80_CHO_DEF 64           /* CHORUS on with no amount kept */
 
-/* the balance's three positions (BALANCE, P_E3) */
+/* the balance's three positions (BALANCE, P_E3): SEQ PLAY's message */
 static uint32_t y80_bal(const track_t *t)
 {
     int32_t b = t->p[P_E3];
     return b <= 8 ? 0u : b >= 119 ? 1u : 2u;     /* 0 I, 1 II, 2 I+II */
 }
-/* the LFO's waves on the pad: SIN SAW SQR S&H (N_LWAVE 0 2 3 4); its place 0..3 (TRI, 1, from elsewhere: SAW's) */
-static const uint8_t Y80_LW[4] = {0, 2, 3, 4};
-static uint32_t y80_lw(const track_t *t)
-{
-    static const uint8_t K[5] = {0, 1, 1, 2, 3};
-    return K[(uint32_t)t->p[P_LWAVE] % 5u];
-}
+static ypn_keep_t y80_cho;                       /* the amount CHORUS (pad 11) puts back (this load's, YEI-P-13) */
 
 static void y80_press(int p)
 {
     track_t *t = TSEL;
     static const char *const WN[3] = {"SAW", "PULSE", "SINE"};
-    static const char *const LN[4] = {"SINE", "SAW", "SQUARE", "S&H"};
-    if (ypn_common_pad(t, p, -1, 13, 15))
+    if (ypn_common_pad(t, p, 12))
         return;
     switch (p) {
     case 3: case 4: case 5: case 6: case 7: case 8: {   /* a layer's wave on / off (N_DUAL_W: the bits of v + 1) */
@@ -63,20 +54,22 @@ static void y80_press(int p)
         ui_say(b & bit ? (p < 6 ? "I ON " : "II ON ") : (p < 6 ? "I OFF " : "II OFF "), WN[(p - 3) % 3]);
         break;
     }
-    case 9: case 10: case 11: {                 /* the balance */
-        static const int16_t B[3] = {0, 127, 64};
-        static const char *const BN[3] = {"I", "II", "I+II"};
-        if (y80_bal(t) != (uint32_t)(p - 9))
-            yei_put(t, P_E3, B[p - 9]);
-        ui_say("LAYER ", BN[p - 9]);
+    case 9:
+        ypn_unison(t);
         break;
-    }
-    case 12: {                                  /* the LFO's wave */
-        uint32_t k = t->p[P_LWAVE] == 1 ? 1u : (y80_lw(t) + 1u) % 4u;   /* (TRI: SAW next) */
-        yei_put(t, P_LWAVE, Y80_LW[k]);
-        ui_say("LFO ", LN[k]);
+    case 10:
+        ypn_switch(t, P_CHOR, &y80_cho, Y80_CHO_DEF, "CHORUS ");
         break;
-    }
+    case 11:                                    /* MONO: POLY (or UNISON) <-> LEGATO */
+        yei_put(t, P_VOICE, t->p[P_VOICE] == V_LEGATO ? V_POLY : V_LEGATO);
+        ui_say("MONO ", t->p[P_VOICE] == V_LEGATO ? "ON" : "OFF");
+        break;
+    case 13:
+        ypn_glide(t);
+        break;
+    case 14:
+        ypn_lwave(t);
+        break;
     default:
         break;
     }
@@ -85,7 +78,7 @@ static void y80_press(int p)
 static int y80_lit(int p)
 {
     const track_t *t = TSEL;
-    int c = ypn_common_lit(t, p, -1, 13, 15);
+    int c = ypn_common_lit(t, p, 12);
     if (c >= 0)
         return c;
     switch (p) {
@@ -93,10 +86,11 @@ static int y80_lit(int p)
         return (DUAL_WB(t->p[P_E0]) >> (p - 3)) & 1u;
     case 6: case 7: case 8:
         return (DUAL_WB(t->p[P_E1]) >> (p - 6)) & 1u;
-    case 9: case 10: case 11:
-        return y80_bal(t) == (uint32_t)(p - 9);
-    case 12:                                    /* the wave: 25 50 75 100 % */
-        return t->p[P_LWAVE] == 1 ? 10 : 25 * (int)(y80_lw(t) + 1u);
+    case 9: return t->p[P_VOICE] == V_UNISON;
+    case 10: return t->p[P_CHOR] != 0;
+    case 11: return t->p[P_VOICE] == V_LEGATO;
+    case 13: return t->p[P_GLIDE] != 0;
+    case 14: return ypn_lwave_lit(t);
     default:
         return 0;
     }
@@ -126,7 +120,7 @@ const yei_panel_t YEI_P80 = {
     .band2 = 0x1884u,   /* #1e1122: the band at 22 % */
     .seg = 0xB3F8u,   /* #b77fc4: the preset number, the bars' colour */
     .pg = {
-        {"LAYERS", Y80_COL0, {{"WV1", "LAYER I WAVE", P_E0, 1, 0}, {"WV2", "LAYER II WAV", P_E1, 1, 0},
+        {"LAYERS", Y80_COL0, {{"CHO", "CHORUS", P_CHOR, 0, 0}, {"DLY", "LFO DELAY", P_LFADE, 0, Y80_COLLFO},
                                {"DET", "DETUNE II", P_E2, 2, 0}, {"BAL", "BALANCE", P_E3, 0, 0},
                                {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"PWM", "PWM", P_LD_SHP, 0, Y80_COLLFO},
                                {"TRM", "TREMOLO", P_LD_AMP, 0, Y80_COLLFO}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}, Y80_PA},
@@ -138,10 +132,11 @@ const yei_panel_t YEI_P80 = {
         YEI_FX_PAGE_C(Y80_COLFX, Y80_PC),
     },
     .pad = {
-        {"KNOBS", Y80_PA, "PAGE"}, {"RANGE", Y80_PC, "RNG"}, {"GROUP", Y80_PA, "GRP"}, {"I SAW", Y80_LYR},
-        {"I PULSE", Y80_LYR, "I PLS"}, {"I SINE", Y80_LYR}, {"II SAW", Y80_LYR}, {"II PULSE", Y80_LYR, "II PLS"},
-        {"II SINE", Y80_LYR}, {"LAYER I", Y80_BAL, "LYR I"}, {"LAYER II", Y80_BAL, "LYR II"}, {"I+II", Y80_BAL},
-        {"LFO WAVE", Y80_LFO}, {"HOLD", Y80_PRF}, YEI_PAD_FREE, {"MANUAL", Y80_PRF, "MAN"},
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"I SAW", Y80_PA, "1 SAW"},
+        {"I PULSE", Y80_PA, "1 PLS"}, {"I SINE", Y80_PA, "1 SIN"}, {"II SAW", Y80_PA, "2 SAW"},
+        {"II PULSE", Y80_PA, "2 PLS"}, {"II SINE", Y80_PA, "2 SIN"}, {"UNISON", Y80_PA, "UNI"},
+        {"CHORUS", Y80_PA, "CHO"}, {"MONO", Y80_PA, "MON"}, {"LFO TRIG", Y80_PL}, {"GLIDE", Y80_PA, "GLID"}, {"LFO WAVE", Y80_PL},
+        YEI_PAD_FREE,
     },
     .pad_press = y80_press,
     .pad_lit = y80_lit,

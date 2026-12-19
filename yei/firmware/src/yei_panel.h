@@ -27,12 +27,12 @@ typedef struct { const char *lab;   /* 3-letter label under the bar, e.g. "FRQ" 
                  uint8_t show;      /* 0: 0.0-10.0 value, 1: the engine's enum names (desc), 2: signed */
                  uint16_t col;      /* RGB565 bar colour, 0 = the page's */ } yei_knob_t;
 typedef struct { const char *name; uint16_t col; yei_knob_t k[8];
-                 uint32_t padcol;   /* (added) pad 1 KNOBS' colour on this page, 0xRRGGBB; 0 = from col */ } yei_page_t;
+                 uint32_t padcol;   /* (added) unused since Yei 0.3 (KNOBS white, the page by its brightness) */ } yei_page_t;
 typedef struct { const char *name; uint32_t col;                  /* pad LED colour 0xRRGGBB */
                  const char *lab;   /* (added) its label on the PADS page, 0 = name: a word up to ~30 px of AF_S
                                      * ("CHO"), or two ("LFO TRIG": a line each, split at the last space) */
 } yei_pad_t;
-/* a free pad (Yei 0.3: pad 15, the ARP's before the ARP button took it): no name, dark, pad_press never called */
+/* a free pad (Yei 0.3: pads 3 and 16 in the tables, the framework's): no name, dark, pad_press never called */
 #define YEI_PAD_FREE {0, 0, 0}
 typedef struct yei_panel {
     uint8_t engi;                   /* ENGI_xxx this panel drives */
@@ -61,23 +61,13 @@ const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
 #define YEI_K_TUNE    0xF4u        /* fine tune, global, in cents (G_TUNE) */
 #define YEI_K_ENV     0xF5u        /* P_ED_FLT's amount 0.0 .. 10.0; its sign is a pad's (yei_env_flip): "ENV -" */
 #define YEI_K_PWM     0xF6u        /* J-106: the pulse width (P_E1, MAN) or its LFO depth (P_LD_SHP, LFO): pad PWM */
-#define YEI_K_CREG    0xF7u        /* J-FISA: REGISTRATION (P_E0) through the 8 COMBO ones only (eng_wheel.c REG 16..23),
-                                    * by the pads' names (JR_CRN / JR_CRG below): GARAGE SKA SURF PSYCH BRIGHT MELLOW
-                                    * DEEP SOLO (a tonewheel one, from older data: its own name, the first turn to GARAGE /
-                                    * SOLO) */
+#define YEI_K_W2      0xF7u        /* J-MINI (Yei 0.3): OSC 2's wave alone (P_E1's bits 0-1, eng_ladder.c WAV2: SAW TRI SQR
+                                    * PLS), its interval (the bits above: pads 9..11) kept */
 
-/* J-FISA's COMBO registrations (YEI_K_CREG, the pads: yei_panels_combo.c) in the panel's order, by the pads' names */
+/* J-FISA's COMBO registrations (its pads: yei_panels_combo.c) by the pads' names */
 static const char *const JR_CRN[8] = {"GARAGE", "SKA", "SURF", "PSYCH", "BRIGHT", "MELLOW", "DEEP", "SOLO"};
 static const uint8_t JR_CRG[8] = {20, 18, 19, 22, 17, 23, 21, 16};   /* eng_wheel.c C-FUL C-STR C-RED C-MIX C-248
                                                                     * C-SFT C-BAS C-FLT */
-static inline int32_t jr_creg(int32_t v)                /* the position of REG v in JR_CRG, -1: not a COMBO one */
-{
-    int32_t i;
-    for (i = 0; i < 8; i++)
-        if (JR_CRG[i] == v)
-            return i;
-    return -1;
-}
 
 /* ---- the preset numbers (yei_store.c, yei_order_*, the web editor): group * 64 + bank * 8 + number ----
  * (Yei 0.3: the store's keys only; the player sees each synth's list numbered 1..N, J-106 A B C D in a row, USER 1..32:
@@ -105,8 +95,8 @@ typedef struct {
  * DRIVE and the INSERT effect. In a table: {"FX", YEI_FX_COL, YEI_FX_KNOBS, YEI_FX_PAD} */
 #define YEI_FX_COL RGB(86, 150, 255)
 #define YEI_FX_PAD 0x0046FFu
-/* Yei 0.1.1: HOLD MANUAL's pads on every synth (performance, not the sound; 0.3: the ARP is its button's): white,
- * apart from any synth's hue */
+/* Yei 0.1.1: the general pads on every synth (performance, not the sound; 0.3, ux-pads-0.3 section 4: KNOBS RANGE
+ * and the framework's): white, apart from any synth's hue (HOLD and the ARP are buttons since 0.3) */
 #define YEI_PAD_PERF 0xF0F0F0u
 #define YEI_FX_KNOBS {{"VOL", "VOLUME", YEI_K_VOLUME, 0, 0}, {"RTY", "REV TYPE", YEI_K_REVTYPE, 1, 0},          \
                       {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DLYTYPE, 1, 0},              \
