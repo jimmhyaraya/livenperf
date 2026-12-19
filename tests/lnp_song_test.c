@@ -1140,9 +1140,16 @@ int main(void)
         press(B_HOME);
         CHECK(lnp_stage, "GLO, HOME: STAGE");
         lnp_stage = 0;
-        open_page(GR_LSONG);
-        hold_home(1500);
-        CHECK(!ui.menu && !lnp_show && cur_page()->graph == GR_LSONG, "HOME held 1.5 s: no menu (SHOW only, at 3 s)");
+        {
+            uint32_t g_tap;
+            open_page(GR_LSONG);
+            press(B_HOME);
+            g_tap = lnp_stage ? 0xFFFFu : cur_page()->graph;   /* (2.3, QA v23: HOME let go before SHOW's 3 s is a */
+            open_page(GR_LSONG);                         /* tap: a level up, as this one) */
+            hold_home(1500);
+            CHECK(!ui.menu && !lnp_show && (lnp_stage ? 0xFFFFu : cur_page()->graph) == g_tap && g_tap != GR_LSONG,
+                  "HOME held 1.5 s: no menu (SHOW only, at 3 s), a tap: a level up (%x)", g_tap);
+        }
         open_page(GR_LSETUP);                            /* (1.0, Jim 2026-12-09: no SLOOP menu; SAVE runs KNOB 4's
                                                           * CALIB, the calibration: not run here, it waits for the
                                                           * panel) */

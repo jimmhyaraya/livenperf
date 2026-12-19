@@ -3,7 +3,9 @@
  * -DBOARD_SMK37=1 the SMK-37's panel through the same roles), each case in its own process:
  *   Q7  the bank's header (BPM, SWING, KEY, SCALE; NAME's SIG, CHAR): a burst of knob steps writes no flash; the
  *       header saved once, 1.5 s after the last step, stopped (polled in an even ms: fm1_ms - (fm1_ms | 1) was
- *       0xFFFFFFFF, a save a step: QA M2) */
+ *       0xFFFFFFFF, a save a step: QA M2)
+ *   Q6  HOME held 0.7..3 s and let go: a tap (a level up), as a short one; 3 s: SHOW, its let-go nothing more; SHOW
+ *       left with 3 s again, its let-go nothing more either */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -63,6 +65,21 @@ static void q7_burst(uint32_t g, uint32_t e, int32_t dir, uint32_t n, uint32_t o
               song.g[G_BPM]);
 }
 
+static void home_for(uint32_t ms) { bdown(B_HOME); frames(ms / 16u); bup(B_HOME); frames(3); }
+static uint32_t q6_after(uint32_t g, uint32_t ms)    /* from page g, HOME held ms: where it lands (a fork) */
+{
+    int st;
+    pid_t p;
+    fflush(stdout);
+    if (!(p = fork())) {
+        lnp_open_graph(g); frames(3);
+        home_for(ms);
+        _exit((int)(g_now() & 0xFFu) ^ (lnp_show ? 0x80 : 0));
+    }
+    waitpid(p, &st, 0);
+    return WIFEXITED(st) ? (uint32_t)WEXITSTATUS(st) : 0xFFFu;
+}
+
 int main(void)
 {
     uint32_t i;
@@ -91,6 +108,29 @@ int main(void)
     FORK(q7_burst(GR_LSONG, EN_K3, 1, 25, 0));           /* KEY: round the 12 twice, and one */
     FORK(q7_burst(GR_LSONG, EN_K2, 1, 8, 0); q7_burst(GR_LSONG, EN_K4, 1, 4, 0));
     FORK(q7_burst(GR_LNAME, EN_K1, 1, 3, 0); q7_burst(GR_LNAME, EN_K3, 1, 13, 0));
+
+    /* Q6 */
+    {
+        static const uint32_t G[] = {GR_LSONG, GR_LNAME, GR_LGRV};
+        static const uint32_t MS[] = {800, 1500, 2600};
+        uint32_t j, tap, at;
+        for (i = 0; i < sizeof G / sizeof G[0]; i++) {
+            tap = q6_after(G[i], 48);
+            CHECK(tap != (G[i] & 0xFFu), "Q6: graph %x: a HOME tap goes somewhere (%x)", G[i], tap);
+            for (j = 0; j < sizeof MS / sizeof MS[0]; j++) {
+                at = q6_after(G[i], MS[j]);
+                CHECK(at == tap, "Q6: graph %x: HOME held %u ms: as a tap (%x, the tap %x)", G[i], MS[j], at, tap);
+            }
+        }
+    }
+    FORK(lnp_open_graph(GR_LSONG); frames(3);
+         home_for(3300);
+         CHECK(lnp_show && !lnp_show_list && g_now() == 0xFFFFu, "Q6: HOME held 3 s: SHOW, its let-go no tap (list %u)",
+               lnp_show_list);
+         home_for(3300);
+         CHECK(!lnp_show && lnp_stage, "Q6: HOME held 3 s in SHOW: out of it, on STAGE (%x)", g_now());
+         home_for(1000);
+         CHECK(!lnp_show, "Q6: STAGE: HOME 1 s: no SHOW"));
 
     printf(fails ? "lnp_qa23b: %d FAILED\n" : "lnp_qa23b: all passed\n", fails);
     return fails != 0;
