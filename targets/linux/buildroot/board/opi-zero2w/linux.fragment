@@ -12,6 +12,15 @@ CONFIG_SND_USB_AUDIO=y
 CONFIG_SND_SEQUENCER=y
 CONFIG_SND_SEQ_DUMMY=n
 CONFIG_SND_HRTIMER=y
+# the I2S audio module (DAC PCM5102A + ADC PCM1808 on I2S0 of the audio hub; Armbian's driver, patches/linux)
+CONFIG_SND_SOC=y
+CONFIG_SND_SOC_SUNXI_AHUB=y
+# DIN MIDI on UART2 (serial-midi: an ALSA raw MIDI port, seen by the sequencer)
+CONFIG_SERIAL_8250_DW=y
+CONFIG_SERIAL_DEV_BUS=y
+CONFIG_SERIAL_DEV_CTRL_TTYPORT=y
+CONFIG_SND_SERIAL_GENERIC=y
+CONFIG_SND_SEQ_MIDI=y
 # the 4" SPI display (ST7796S, panel-mipi-dbi) and its touch panel (FT6336U, edt-ft5x06)
 CONFIG_SPI=y
 CONFIG_SPI_SUN6I=y

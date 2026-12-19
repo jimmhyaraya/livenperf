@@ -55,6 +55,10 @@ Controls
             controls: F1-F6, 1-6 = K1-K6, Esc = RETURN (LIVEnPERF's HOME; hold it 3 s for SHOW), Home = HOME,
             Enter = DATA push, Space = PLAY, End = STOP, Insert = REC, - / = = OCT, Shift, arrows LEFT/RIGHT, M = MENU.
             Encoders: q/a E1, w/s E2, e/d E3, r/f E4, u/j A, i/k B, Up/Down DATA.
+  --no-input                  do not open the card's capture side. By default the --audio device's input is opened
+                              with the output (same card, linked start) and read before each block: IN 1 / IN 2 for
+                              FILES > RECORD SAMPLE, handed to the firmware once it asks (VIBE_REQ_AUDIO_INPUT). A card
+                              without input: the screen says NO INPUT. Test: targets/linux/tests/rec_input.sh.
   --touch /dev/input/eventN   the display's touch panel (FT6336U, edt-ft5x06), scaled to 480 x 320
             (--touch-swap, --touch-inv-x, --touch-inv-y for a rotated panel).
   --power-key /dev/input/eventN   a gpio-keys button: KEY_POWER held 2 s saves (VIBE_EV_SAVE) and exits 76, so

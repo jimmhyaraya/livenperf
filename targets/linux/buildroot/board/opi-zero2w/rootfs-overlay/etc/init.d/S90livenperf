@@ -1,7 +1,7 @@
 #!/bin/sh
 # LIVEnPERF OS: starts lnp-host and keeps it running.
 #   exit 75 = the firmware asked for a restart; 76 = the power button (saved): switch off; anything else: start again.
-# The sound card: the first USB audio interface (waits for one); the display /dev/fb0; the touch panel (ft5x06).
+# The sound card: the first USB audio interface, or after 5 s without one the I2S module (LNPI2S); the display /dev/fb0; the touch panel (ft5x06).
 
 DATA=/data/livenperf
 LOG=/log    # FAT partition 3 (LNPLOG): read with the card in a Mac or PC
@@ -63,10 +63,12 @@ run() {
 	for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$g" 2>/dev/null; done
 	fails=0                                    # quick exits in a row: wait longer each time (1 s .. 30 s)
 	while :; do
-		card=""
+		card=""; waited=0                     # a USB interface first; after 5 s without one, the I2S module (LNPI2S)
 		while [ -z "$card" ]; do
 			card=$(sed -n 's/^ *\([0-9]*\) \[\([^ ]*\) *\]: USB-Audio.*/\1/p' /proc/asound/cards 2>/dev/null | head -1)
-			[ -z "$card" ] && sleep 1
+			[ -z "$card" ] && [ "$waited" -ge 5 ] && \
+				card=$(sed -n 's/^ *\([0-9]*\) \[LNPI2S *\]:.*/\1/p' /proc/asound/cards 2>/dev/null | head -1)
+			[ -z "$card" ] && { sleep 1; waited=$((waited + 1)); }
 		done
 		touch_dev=""
 		for e in /sys/class/input/event*; do

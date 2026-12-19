@@ -65,7 +65,7 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 /* ---- options ---- */
 static struct {
     const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log;
-    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu;
+    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input;
 } opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
         .rt = 1, .cpu = -1 };
 
@@ -443,10 +443,14 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
         return -1;
     }
 }
+static int in_on, in_ok;                         /* the firmware asked for the input; the card has a capture side */
 void vibe_host_log(const char *s, int n) { fprintf(stderr, "[fw] %.*s\n", n, s); }
 void vibe_host_request(int what)
 {
-    if (what == 3) {                                 /* VIBE_REQ_RESTART: exit 75, the service starts us again */
+    if (what == 2) {                                 /* VIBE_REQ_AUDIO_INPUT: IN 1 / IN 2 from the card's capture */
+        if (!__atomic_exchange_n(&in_on, 1, __ATOMIC_RELEASE))
+            hlog("audio input on (%s)", in_ok ? "the card's capture" : "this card has none: the firmware says NO INPUT");
+    } else if (what == 3) {                          /* VIBE_REQ_RESTART: exit 75, the service starts us again */
         hlog("firmware asked for a restart");
         exit_code = 75; SET_QUIT();
     } else if (opt.verbose)
@@ -474,12 +478,13 @@ static void wav_header(void)
     fwrite("data", 1, 4, wav); fwrite(&data, 4, 1, wav);
     fseek(wav, 0, SEEK_END);
 }
+static int capture(float *in1, float *in2, int frames);
 static void render(int16_t *pcm, int frames)
 {
     float *io = vibe_wasm_io(), *l = io + VIBE_MAX_BLOCK, *r = io + 2 * VIBE_MAX_BLOCK;
     double t = now_s();
-    int i;
-    vibe_wasm_audio(frames, 0);
+    int i, has_in = capture(io, io + 3 * VIBE_MAX_BLOCK, frames);   /* (the SDK's io: IN 1, L, R, IN 2) */
+    vibe_wasm_audio(frames, has_in);
     t = now_s() - t;
     sum_block_s += t;
     if (t > worst_block_s)
@@ -544,7 +549,66 @@ static void *audio_null(void *u)                     /* no device: real-time pac
     return 0;
 }
 #if LNP_ALSA
-static snd_pcm_t *pcm_h;
+static snd_pcm_t *pcm_h, *cap_h;
+/* The input: the same card's capture side, opened with the output and started with it (snd_pcm_link: one clock, a
+ * fixed delay), read without waiting before each block. Always read, so it never overruns; handed to the firmware
+ * only once it asked (VIBE_REQ_AUDIO_INPUT). A short read (the first blocks, an xrun) is filled with silence. */
+static int capture(float *in1, float *in2, int frames)
+{
+    int16_t b[2 * VIBE_MAX_BLOCK];
+    snd_pcm_sframes_t n;
+    int i;
+    if (!cap_h)
+        return 0;
+    n = snd_pcm_readi(cap_h, b, (snd_pcm_uframes_t)frames);
+    if (n < 0) {
+        if (n != -EAGAIN) {
+            __atomic_fetch_add(&xruns, 1, __ATOMIC_RELAXED);
+            if (snd_pcm_recover(cap_h, (int)n, 1) >= 0)
+                snd_pcm_start(cap_h);
+        }
+        n = 0;
+    }
+    if (!__atomic_load_n(&in_on, __ATOMIC_ACQUIRE))
+        return 0;
+    for (i = 0; i < frames; i++) {
+        in1[i] = i < n ? (float)b[2 * i] * (1.0f / 32768.0f) : 0.0f;
+        in2[i] = i < n ? (float)b[2 * i + 1] * (1.0f / 32768.0f) : 0.0f;
+    }
+    return 3;
+}
+static void capture_open(snd_pcm_uframes_t per)
+{
+    snd_pcm_hw_params_t *hw;
+    snd_pcm_uframes_t buf = per * 8u;
+    unsigned rate = (unsigned)opt.rate;
+    int e;
+    if ((e = snd_pcm_open(&cap_h, opt.audio_dev, SND_PCM_STREAM_CAPTURE, SND_PCM_NONBLOCK)) < 0) {
+        hlog("audio: no input on %s (%s)", opt.audio_dev, snd_strerror(e));
+        cap_h = 0;
+        return;
+    }
+    snd_pcm_hw_params_alloca(&hw);
+    snd_pcm_hw_params_any(cap_h, hw);
+    snd_pcm_hw_params_set_access(cap_h, hw, SND_PCM_ACCESS_RW_INTERLEAVED);
+    snd_pcm_hw_params_set_format(cap_h, hw, SND_PCM_FORMAT_S16_LE);
+    snd_pcm_hw_params_set_channels(cap_h, hw, 2);
+    snd_pcm_hw_params_set_rate(cap_h, hw, rate, 0);
+    snd_pcm_hw_params_set_period_size_near(cap_h, hw, &per, 0);
+    snd_pcm_hw_params_set_buffer_size_near(cap_h, hw, &buf);
+    if ((e = snd_pcm_hw_params(cap_h, hw)) < 0) {
+        hlog("audio: the input of %s refuses 16-bit stereo at %u Hz: %s", opt.audio_dev, rate, snd_strerror(e));
+        snd_pcm_close(cap_h);
+        cap_h = 0;
+        return;
+    }
+    if (snd_pcm_link(pcm_h, cap_h) < 0) {          /* (not linkable: it starts now, a few ms ahead) */
+        snd_pcm_prepare(cap_h);
+        snd_pcm_start(cap_h);
+    }
+    in_ok = 1;
+    hlog("audio: input on %s, 2 channels (IN 1 / IN 2)", opt.audio_dev);
+}
 static int alsa_open(void)
 {
     snd_pcm_hw_params_t *hw;
@@ -577,6 +641,8 @@ static int alsa_open(void)
     snd_pcm_sw_params_set_start_threshold(pcm_h, sw, buf);
     snd_pcm_sw_params(pcm_h, sw);
     ((h_time *)vibe_wasm_time())->latency_out = (uint32_t)buf;
+    if (!opt.no_input)
+        capture_open((snd_pcm_uframes_t)opt.period);
     hlog("audio: %s, %u Hz, period %d, buffer %lu (%.1f ms)", opt.audio_dev, rate, opt.period, (unsigned long)buf, 1000.0 * (double)buf / rate);
     return 0;
 }
@@ -588,6 +654,10 @@ static void *audio_alsa(void *u)
     while (!QUIT()) {
         snd_pcm_sframes_t w;
         int off = 0;
+        if (opt.fast && BLOCKS() >= __atomic_load_n(&allow, __ATOMIC_ACQUIRE)) {
+            sched_yield();                         /* (tests with a device that does not wait, ALSA's null: in step) */
+            continue;
+        }
         render(pcm, opt.period);
         while (off < opt.period && !QUIT()) {
             w = snd_pcm_writei(pcm_h, pcm + 2 * off, (snd_pcm_uframes_t)(opt.period - off));
@@ -605,8 +675,12 @@ static void *audio_alsa(void *u)
             fclose(wav), wav = 0;                    /* (a recording stops by itself after 10 minutes) */
     }
     snd_pcm_drain(pcm_h);
+    if (cap_h)
+        snd_pcm_unlink(cap_h), snd_pcm_close(cap_h);
     return 0;
 }
+#else
+static int capture(float *in1, float *in2, int frames) { (void)in1, (void)in2, (void)frames; return 0; }
 #endif
 
 /* ================================================================ MIDI ========================================== */
@@ -1148,6 +1222,7 @@ static void usage(void)
     fputs("lnp-host: LIVEnPERF without Sven's host (built with the VIBE FM SDK)\n"
           "  --data DIR        files (store/, media/), default ./lnp-data\n"
           "  --audio DEV       ALSA device (default, hw:1, plughw:UGREEN...), or none (no device)\n"
+          "  --no-input        do not open the card's capture side (IN 1 / IN 2 for RECORD SAMPLE; on by default)\n"
           "  --rate HZ --period N --periods N   48000 / 128 / 2\n"
           "  --fb /dev/fbN     the SPI display (RGB565)      --touch /dev/input/eventN [--touch-swap --touch-inv-x --touch-inv-y]\n"
           "  --window          a window on a PC (SDL)        --map FILE   controller map\n"
@@ -1183,6 +1258,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--fast")) opt.fast = 1;
         else if (!strcmp(a, "--window")) opt.window = 1;
         else if (!strcmp(a, "--no-rt")) opt.rt = 0;
+        else if (!strcmp(a, "--no-input")) opt.no_input = 1;
         else if (!strcmp(a, "--touch-swap")) opt.touch_swap = 1;
         else if (!strcmp(a, "--touch-inv-x")) opt.touch_inv_x = 1;
         else if (!strcmp(a, "--touch-inv-y")) opt.touch_inv_y = 1;

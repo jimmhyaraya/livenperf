@@ -13,7 +13,14 @@ What is in it
   - Kernel with PREEMPT_RT (mainline on arm64 since 6.12), HZ 1000 and the performance CPU governor. isolcpus=3
     reserves core 3, and lnp-host --cpu 3 runs the audio and the control thread there.
   - USB audio and MIDI (snd-usb-audio, ALSA sequencer). The service uses the first "USB-Audio" card it finds, through
-    plughw, and waits for one to be plugged in.
+    plughw; after 5 s without one it uses the I2S module (below), and without either it keeps waiting.
+  - The I2S audio module: DAC PCM5102A (out) and ADC PCM1808 (in) on I2S0 of the H616's audio hub, the ALSA card
+    "LNPI2S" (playback and capture, 48 kHz, I2S, the SoC the clock master, MCLK 256 fs for the ADC). The H616's I2S
+    is not in mainline Linux (not even 7.4): the image carries Armbian's audio hub driver
+    (board/opi-zero2w/patches/linux, GPL-2.0, taken from Armbian's sunxi-6.12 patches). [check] DMA DRQ 3 and the
+    card's name on the board. A later board with a TLV320AIC3204 (mic gain, phantom by GPIO) adds its codec to the
+    same card.
+  - DIN MIDI on UART2 (serial-midi, 31250 baud): an ALSA raw MIDI port that the sequencer sees like a USB one.
   - The 4" SPI display ST7796S through panel-mipi-dbi (/dev/fb0, RGB565). Its start-up commands are in
     /lib/firmware/livenperf,st7796s-480x320.bin, written by board/opi-zero2w/post-build.sh.
   - The FT6336U touch panel (edt-ft5x06, as focaltech,ft6236), a power button (gpio-keys: KEY_POWER held for 2 s
@@ -30,10 +37,15 @@ What is in it
 
 Pins (a PROPOSAL, in board/opi-zero2w/dts/allwinner/sun50i-h618-orangepi-zero2w-livenperf.dts; check against the panel's own
 pin list before wiring)
-  display (SPI1)   23 SCK (PH6), 19 MOSI (PH7), 24 CS (PH5), 18 DC (PH4), 16 RESET (PI14), 12 backlight (PI1),
+  display (SPI1)   23 SCK (PH6), 19 MOSI (PH7), 24 CS (PH5), 18 DC (PH4), 16 RESET (PI14), 31 backlight (PI15),
                    1 or 17 3.3 V, any GND
   touch (I2C1)     5 SCL (PI7), 3 SDA (PI8), 11 INT (PH2), 13 RESET (PH3)
-  power button     37 (PI16) to GND          status LED   40 (PI3) through 330 ohm to GND
+  power button     37 (PI16) to GND          status LED   36 (PC12) through 330 ohm to GND
+  audio (I2S0)     29 MCLK (PI0) to the ADC's SCKI, 12 BCLK (PI1) and 35 LRCK (PI2) to both chips,
+                   40 DOUT (PI3) to the DAC's DIN, 38 DIN (PI4) from the ADC's DOUT  (the Raspberry Pi's I2S pins)
+  DIN MIDI (UART2) 15 TX (PI5) MIDI OUT, 22 RX (PI6) MIDI IN through the optocoupler
+  (2026-12-19: the backlight moved from 12 and the LED from 40 to free the I2S pins.) Still free GPIOs: 7 (PI13),
+  21 (PH8, SPI1 MISO, unused by the display), 26 (PH9), 27/28 (PI10/PI9: I2C2 or UART3), 32/33 (PI11/PI12: PWM).
 Pin numbers come from the Orange Pi Zero 2W header table
 (https://deepbluembedded.com/orange-pi-zero-2w-pinout-datasheet-schematic/), the functions from Linux's
 pinctrl-sun50i-h616.c.
