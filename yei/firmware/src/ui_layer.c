@@ -118,7 +118,8 @@ static uint32_t layer_bits(void)
 {
     uint32_t l, m = 0;
     for (l = LAYER_FX; l < LAYER_N; l++)
-        m |= ly_bit(l);                                 /* (1.2: every layer on every page, SEQ's too) */
+        if (!(YEI && l == LAYER_EDIT))                  /* (Yei 0.3: no [EDIT] SET, see layer_arm) */
+            m |= ly_bit(l);                                 /* (1.2: every layer on every page, SEQ's too) */
     return m;
 }
 static uint32_t layer_btn(void) { return LAYERS[ui.layer % LAYER_N].btn; }
@@ -150,7 +151,11 @@ static void layer_arm(uint32_t pressed, uint32_t now)
     if (ui.ly)
         return;
     for (l = LAYER_FX; l < LAYER_N; l++)
-        if (pressed & ly_bit(l)) {
+        if (YEI && l == LAYER_EDIT)                     /* (Yei 0.3, JJ: PARA held opened Felucca's engine / INIT /
+                                                         * CLEAN picker; on the Yei the synth sets the engine and BT /
+                                                         * SEQ REC save and restore: not opened) */
+            continue;
+        else if (pressed & ly_bit(l)) {
             ui.ly = (uint8_t)l;
             ui.ly_t0 = (now & ~15u) | 1u | (layer_allowed() ? 0u : LY_DEAD);
             lys.dtap = lys.dt_l == l && fm1_ms - lys.dt_ms <= LY_DTAP_MS;   /* (#83: the second tap of a double tap?) */

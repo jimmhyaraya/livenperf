@@ -121,14 +121,17 @@ speed is VIB RATE (K2 of VIBRATO). A pad that switches something off and on agai
 and PERC, J-C80 CHORUS, J-PRO B LO FREQ) puts back the value the preset had; after another preset is loaded, its
 default.
 
-### Velocity (0.2)
+### Velocity (0.2; 0.3: MIN and MAX)
 
-Each synth has its own velocity setting, a keyboard setting (not part of the preset): **MENU > AUDIO > VELO SYNTH**
-picks the synth (the one you are playing when the menu opens), **VELO CURVE** sets its curve: **OFF** (every note at
-full level, as the Juno-106), **SOFT** (a light touch plays louder), **NORMAL** (the velocity as it comes), **HARD**
-(it takes a harder touch). J-106 starts at OFF, the other four at NORMAL (as in 0.1.x). Keys, MIDI IN, the steps and
-the arpeggiator all go through it; it reaches what velocity already does on each engine (the level, and the filter's
-accent over 110), nothing new. Kept with the settings (`firmware/src/yei_velo.h`).
+Each synth has its own velocity setting, a keyboard setting (not part of the preset), as LIVEnPERF's GLO > VELO:
+**MENU > VELOCITY** (hold PATCH 0.7 s for MENU). **SYNTH** picks the synth (the one you are playing when the menu
+opens); **CURVE** its curve: **LINEAR**, **SOFT** (up fast, then slow: a light touch plays louder), **HARD** (slow,
+then up: loud takes a harder touch), **S** (soft at both ends), **OFF** (every note at MAX, as the Juno-106);
+**MIN** and **MAX** the range the curve gives (1-127): raise MIN so the softest touch still sounds, lower MAX to tame
+the hardest. Factory: J-106 OFF; J-MINI, J-PRO, J-FISA and J-C80 HARD with MIN 63 / 57 / 55 / 55 and MAX 127 (the
+values LIVEnPERF measured on the SMK-37's keys). Keys, MIDI IN, the steps and the arpeggiator all go through it; it
+reaches what velocity already does on each engine (the level, and the filter's accent over 110). Kept with the
+settings (`firmware/src/yei_velo.h`).
 
 ## Presets
 

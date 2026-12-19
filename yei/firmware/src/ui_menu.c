@@ -248,7 +248,11 @@ static void menu_head(void)
  *                   CLOSE is in the header: the four would not fit in S (cv_key_row drops words, from the last)
  * Drawn in two bands (the canvas holds 124 rows) split in a gap between two rows; while the tabs slide only their
  * strip (24..58) is drawn again */
+#if YEI
+static const uint16_t MTAB_ICON[MTAB_COUNT] = {ICON_X_EYE, ICON_X_KNOB, ICON_X_SPEAKER, ICON_X_MIXER, ICON_MIDI, ICON_X_COG};
+#else
 static const uint16_t MTAB_ICON[MTAB_COUNT] = {ICON_X_EYE, ICON_X_KNOB, ICON_X_SPEAKER, ICON_MIDI, ICON_X_COG};
+#endif
 #define MT_Y 29                                        /* the tab bar */
 #define MT_H 24
 #define MT_IW 26                                       /* a cushion with its icon alone (the icon centred in it; 1.2, five
@@ -484,7 +488,8 @@ static void draw_menu(void)
           (song.mch[0] | (uint32_t)song.mch[1] << 8 | (uint32_t)song.mch[2] << 16 | (uint32_t)song.mch[3] << 24) *
           2246822519u +                                   /* (1.5.5: T1..T4 CHANNEL) */
 #if YEI
-          (velo_pick + 8u * velo_get(velo_pick % VELO_NSYN)) * 15485863u +   /* (Yei 0.2: VELO SYNTH / CURVE) */
+          (velo_pick + 8u * velo_get(velo_pick % VELO_NSYN) + 64u * velo_lo(velo_pick % VELO_NSYN) +
+           8192u * velo_hi(velo_pick % VELO_NSYN)) * 15485863u +   /* (Yei 0.2: VELO SYNTH / CURVE) */
 #endif
           (ui.menu == 2 ? ui.menu_scroll * 48611u : 0u) + (ui.menu == 3 ? info_sig() * 2654435761u : 0u);
     if (!ui.force && sig == ui.menu_sig) {

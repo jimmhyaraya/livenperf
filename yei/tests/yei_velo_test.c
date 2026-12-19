@@ -136,23 +136,46 @@ int main(void)
                (unsigned)velo_map(VELO_HARD, 64), (unsigned)velo_map(VELO_HARD, 100));
         CHK(velo_map(VELO_SOFT, 64) > 64u && velo_map(VELO_HARD, 64) < 64u, "SOFT / HARD bend the middle (64)");
         memset(yei_velo, 0, sizeof yei_velo);
-        CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL && velo_get(2) == VELO_NORMAL &&
-            velo_get(3) == VELO_NORMAL && velo_get(4) == VELO_NORMAL, "defaults: J-106 OFF, the other four NORMAL");
+        memset(yei_vlo, 0, sizeof yei_vlo);
+        memset(yei_vhi, 0, sizeof yei_vhi);
+        CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_HARD && velo_get(2) == VELO_HARD &&
+            velo_get(3) == VELO_HARD && velo_get(4) == VELO_HARD && velo_lo(1) == 63u && velo_hi(1) == 127u,
+            "defaults (0.3): J-106 OFF, the other four HARD from LIVEnPERF's SMK MIN, MAX 127");
+        {   /* 0.3: MIN / MAX: the range, every curve inside it and never falling; OFF = MAX */
+            uint32_t c2, v2, ok = 1;
+            for (c2 = 0; c2 < VELO_N; c2++)
+                for (v2 = 1; v2 <= 127u; v2++) {
+                    uint32_t y = velo_map_r(c2, v2, 40u, 100u);
+                    ok &= c2 == VELO_OFF ? y == 100u : y >= 40u && y <= 100u && (v2 == 1u || y >= velo_map_r(c2, v2 - 1u, 40u, 100u));
+                }
+            CHK(ok && velo_map_r(VELO_NORMAL, 1, 40u, 100u) == 40u && velo_map_r(VELO_NORMAL, 127, 40u, 100u) == 100u &&
+                velo_map_r(VELO_S, 64, 1u, 127u) > 50u && velo_map_r(VELO_S, 64, 1u, 127u) < 78u,
+                "MIN 40 MAX 100: LINEAR SOFT HARD S inside 40..100 from 1 to 127, never falling; OFF 100; S's middle near 64");
+            velo_set_lo(2, 90u);
+            velo_set_hi(2, 70u);
+            CHK(velo_apply(ENGI_POLYMOD, 1) == 70u && velo_apply(ENGI_POLYMOD, 127) == 70u, "MIN over MAX: MAX (no inverted range)");
+            yei_vlo[2] = yei_vhi[2] = 0;
+        }
         CHK(velo_apply(ENGI_FM6, 33) == 33u && velo_apply(ENGI_DRUM, 33) == 33u, "the other engines: untouched");
     }
 #endif
-    for (s = 0; s < 5u; s++) {                          /* the defaults: 0.1.1 exactly */
+    for (s = 0; s < 5u; s++) {                          /* (0.3: LINEAR 1..127 = 0.2's NORMAL, 0.1.1's sound; the */
+        velo_set(s, s ? VELO_NORMAL : VELO_OFF);        /* rest of the test on the full range) */
+        velo_set_lo(s, 1u);
+        velo_set_hi(s, 127u);
+    }
+    for (s = 0; s < 5u; s++) {                          /* LINEAR (J-106 OFF): 0.1.1 exactly */
         int same = 1;
         for (k = 0; k < 3u; k++) {
             lvl_t r = render(SYN[s], VEL[k]);
             same &= r.peak == BASE[s][k].peak && r.hash == BASE[s][k].hash;
         }
-        CHK(same, "%-6s default: peaks %6d %6d %6d at vel 32 64 127, every sample as 0.1.1", SYN_N[s],
+        CHK(same, "%-6s LINEAR: peaks %6d %6d %6d at vel 32 64 127, every sample as 0.1.1", SYN_N[s],
             (int)BASE[s][0].peak, (int)BASE[s][1].peak, (int)BASE[s][2].peak);
     }
 #ifdef YEI_VELO_H
     for (s = 0; s < 5u; s++) {                          /* every curve on every synth */
-        lvl_t off[3], c[4];
+        lvl_t off[3], c[VELO_N];
         uint32_t m;
         velo_set(s, VELO_OFF);
         for (k = 0; k < 3u; k++)

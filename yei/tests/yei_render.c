@@ -255,7 +255,7 @@ int main(int argc, char **argv)
         midi_event(0xB0u, ch, 0u, 1u);
         midi_event(0xC0u, ch, 4u, 0u);
         midi_pc_poll();
-        ycheck(jr_cur(TSEL) == YEI_GP * 64u, "Yei 0.3: CC 0 = 1 + PC on J-PRO (24): ignored");
+        ycheck(jr_cur(TSEL) == YEI_GP * 64u + 4u, "Yei 0.3: CC 0 = 1 + PC 4 on J-PRO (24): the bank not used, J-PRO 5 (QA D-03)");
         midi_event(0xB0u, ch, 0u, 0u);
         /* WRITE open, then a PC: WRITE ends (it would save the sound loaded) */
         jr_write = 1;
@@ -331,12 +331,29 @@ int main(int argc, char **argv)
         ycheck(jr_cur(TSEL) == c0 && !jr_dirty, "Yei 0.3: PATCH, second tap: loaded again (edit dropped)");
         jr_pad(8u + 0u);
         ycheck(jr_cur(TSEL) == YEI_GM * 64u, "Yei 0.3: PATCH without an edit: loads at once");
+        /* (QA YEI-L-02) the arm is the action's: another PATCH page, PATCH -> SYNTH, a load between: asks again */
+        jr_mark_edit(TSEL);
+        jr_pad(8u + 1u);
+        jr_ppage = 1;
+        jr_pad(8u + 1u);
+        ycheck(jr_cur(TSEL) == YEI_GM * 64u && jr_dirty, "Yei 0.3: the same pad on another PATCH page: asks again");
+        jr_pad(8u + 7u);
+        jr_patch = 0;
+        jr_pad(15);
+        ycheck(jr_cur(TSEL) == YEI_GM * 64u && jr_dirty, "Yei 0.3: PATCH pad 16 armed, then SYNTH: asks again");
+        jr_patch_step(1);
+        jr_mark_edit(TSEL);
+        jr_pad(15);
+        ycheck(jr_synth_of(TSEL) == JR_LMINI && jr_dirty, "Yei 0.3: SYNTH armed, < > load, a new edit: SYNTH asks again");
+        jr_patch = 1;
+        jr_ppage = 0;
         /* OCT+ past J-C80 in PATCH: USER skipped while empty (QA 0.3) */
         jr_plist = (uint8_t)JR_LC80;
         jr_ppage = 0;
         jr_patch_window(1);
         ycheck(jr_plist == JR_L106, "Yei 0.3: PATCH OCT+ from J-C80: J-106 (USER empty, skipped)");
         jr_patch = 0;
+        ycheck(!(layer_bits() & ly_bit(LAYER_EDIT)), "Yei 0.3: PARA held opens no [EDIT] SET (engine / INIT / CLEAN picker)");
     }
     /* MANUAL (pad 3): the ADSR where the faders stand, on every synth */
     {
@@ -1337,24 +1354,37 @@ int main(int argc, char **argv)
     ui.menu_sel = MI_YRESTORE;
     ydraw();
     yshot("menu_restore_all");
-    /* ---- Yei 0.2: MENU > AUDIO > VELO SYNTH / VELO CURVE (yei_velo.h): J-MINI SOFT, its curve set at once ---- */
+    /* ---- Yei 0.2 / 0.3: MENU > VELOCITY > SYNTH / CURVE / MIN / MAX (yei_velo.h): J-MINI SOFT, MIN 20, MAX 110 ---- */
     memset(yei_velo, 0, sizeof yei_velo);
-    ycheck(menu_get(MI_VSYN) < VELO_NSYN && velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL,
-           "VELO: the defaults (J-106 OFF, the others NORMAL)");
+    memset(yei_vlo, 0, sizeof yei_vlo);
+    memset(yei_vhi, 0, sizeof yei_vhi);
+    ycheck(menu_get(MI_VSYN) < VELO_NSYN && velo_get(0) == VELO_OFF && velo_get(1) == VELO_HARD,
+           "VELO: the defaults (J-106 OFF, the others HARD)");
     menu_put(MI_VSYN, 1);
-    menu_put(MI_VCRV, menu_step(MI_VCRV, -1));          /* NORMAL -> SOFT */
+    menu_put(MI_VCRV, VELO_SOFT);
+    menu_put(MI_VMIN, 19u);
+    menu_put(MI_VMAX, 109u);
     ycheck(velo_get(1) == VELO_SOFT && velo_get(0) == VELO_OFF && favorites.factory[VELO_ROW][VELO_AT + 1] == 2u &&
+           velo_lo(1) == 20u && velo_hi(1) == 110u && favorites.factory[VELO_ROW][VELO_LO_AT + 1] == 20u &&
+           favorites.factory[VELO_ROW][VELO_HI_AT + 1] == 110u &&
            str_eq(menu_vname(MI_VSYN, menu_get(MI_VSYN)), "J-MINI") && str_eq(menu_vname(MI_VCRV, menu_get(MI_VCRV)), "SOFT") &&
-           MI_TAB[MI_VSYN] == MTAB_AUDIO && MI_TAB[MI_VCRV] == MTAB_AUDIO && mtab_rows(MTAB_AUDIO) <= MTAB_ROWS,
-           "VELO: MENU > AUDIO > VELO SYNTH J-MINI, VELO CURVE SOFT (set, its settings byte too)");
-    ui.menu_sel = MI_VCRV;
-    mt.pos = (int16_t)(MTAB_AUDIO * MT_ONE);            /* (the tab bar there, not sliding from SYSTEM) */
+           str_eq(menu_vname(MI_VMIN, menu_get(MI_VMIN)), "20") && str_eq(menu_vname(MI_VMAX, menu_get(MI_VMAX)), "110") &&
+           MI_TAB[MI_VSYN] == MTAB_VELO && MI_TAB[MI_VMAX] == MTAB_VELO && mtab_rows(MTAB_VELO) <= MTAB_ROWS &&
+           mtab_rows(MTAB_AUDIO) <= MTAB_ROWS,
+           "VELO: MENU > VELOCITY: J-MINI SOFT, MIN 20, MAX 110 (set, its settings bytes too)");
+    menu_put(MI_VMAX, 9u);
+    ycheck(velo_hi(1) == 10u && velo_lo(1) == 10u, "VELO: MAX under MIN brings MIN down");
+    menu_put(MI_VMIN, 19u);
+    menu_put(MI_VMAX, 109u);
+    ui.menu_sel = MI_VMIN;
+    mt.pos = (int16_t)(MTAB_VELO * MT_ONE);             /* (the tab bar there, not sliding from SYSTEM) */
     ui.force = 1;
     ydraw();
     yshot("menu_velocity");
-    menu_put(MI_VCRV, VELO_NORMAL);
     memset(yei_velo, 0, sizeof yei_velo);
-    favorites.factory[VELO_ROW][VELO_AT + 1] = 0;
+    memset(yei_vlo, 0, sizeof yei_vlo);
+    memset(yei_vhi, 0, sizeof yei_vhi);
+    velo_export(favorites.factory[VELO_ROW]);
     ui.menu = 0;
     draw_splash();
     yshot("splash");

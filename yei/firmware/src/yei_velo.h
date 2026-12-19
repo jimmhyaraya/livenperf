@@ -11,12 +11,21 @@
  * synth's default (every older setting), else the curve + 1; anything else reads as 0 */
 #ifndef YEI_VELO_H
 #define YEI_VELO_H
+/* 0.3 (JJ: "the curves don't match the keyboard's real sensitivity; the box with the minimum and the maximum, as
+ * LIVEnPERF's"): each synth also has MIN and MAX, the range the curve gives (LIVEnPERF's GLO > VELO, lnp_vel.h, same
+ * shapes): LINEAR (0.2's NORMAL), SOFT (up fast, then slow), HARD (slow, then up), S (soft at both ends), OFF (every note
+ * at MAX). Factory, as LIVEnPERF's on the SMK-37 (tools/velocity_engines.py: the SMK's keys give low values): HARD with a
+ * MIN per engine, MAX 127; J-106 OFF (the Juno-106's). MIN / MAX kept in favorites.factory[1][8..12] / [13..17], 0 = the
+ * synth's default (every older setting) */
 #define VELO_NSYN 5u
-enum { VELO_OFF, VELO_SOFT, VELO_NORMAL, VELO_HARD, VELO_N };
+enum { VELO_OFF, VELO_SOFT, VELO_NORMAL, VELO_HARD, VELO_S, VELO_N };   /* (the saved codes: append only) */
 #define VELO_ROW 1u                                     /* favorites.factory[VELO_ROW][VELO_AT + synth] */
 #define VELO_AT 24u
-static uint8_t yei_velo[VELO_NSYN];                     /* the settings' bytes, as saved */
+#define VELO_LO_AT 8u
+#define VELO_HI_AT 13u
+static uint8_t yei_velo[VELO_NSYN], yei_vlo[VELO_NSYN], yei_vhi[VELO_NSYN];   /* the settings' bytes, as saved */
 static const uint8_t VELO_ENG[VELO_NSYN] = {ENGI_JUNO, ENGI_LADDER, ENGI_POLYMOD, ENGI_WHEEL, ENGI_DUAL};
+static const uint8_t VELO_LO_DEF[VELO_NSYN] = {52u, 63u, 57u, 55u, 55u};   /* (lnp_vel.h: DCO LADDER POLYMOD WHEEL; DUAL as WHEEL) */
 static uint32_t velo_syn(uint32_t e)                    /* the engine's synth, VELO_NSYN: none */
 {
     uint32_t s = 0;
@@ -27,34 +36,71 @@ static uint32_t velo_syn(uint32_t e)                    /* the engine's synth, V
 static uint32_t velo_get(uint32_t s)                    /* synth s's curve */
 {
     uint32_t c = yei_velo[s % VELO_NSYN] - 1u;
-    return c < VELO_N ? c : s ? VELO_NORMAL : VELO_OFF;
+    return c < VELO_N ? c : s % VELO_NSYN ? VELO_HARD : VELO_OFF;
 }
 static void velo_set(uint32_t s, uint32_t c)
 {
     if (s < VELO_NSYN)
         yei_velo[s] = (uint8_t)(c < VELO_N ? c + 1u : 0u);
 }
-/* velocity v (1..127) through curve c: SOFT / HARD bend it by 3/4 v (127 - v) / 127 up / down (64 -> 87 / 41), the ends
- * kept; both never fall as v grows (the bend's step is under 1) */
-static uint32_t velo_map(uint32_t c, uint32_t v)
+static uint32_t velo_lo(uint32_t s)                     /* MIN, 1..127 */
 {
-    uint32_t b;
-    if (c == VELO_OFF)
-        return 127u;
-    if (c == VELO_NORMAL || v - 1u >= 127u)
-        return v;
-    b = 3u * v * (127u - v) / 508u;
-    return c == VELO_SOFT ? v + b : v - b;
+    uint32_t v = yei_vlo[s % VELO_NSYN];
+    return v >= 1u && v <= 127u ? v : VELO_LO_DEF[s % VELO_NSYN];
 }
+static uint32_t velo_hi(uint32_t s)                     /* MAX, 1..127 */
+{
+    uint32_t v = yei_vhi[s % VELO_NSYN];
+    return v >= 1u && v <= 127u ? v : 127u;
+}
+static void velo_set_lo(uint32_t s, uint32_t v) { if (s < VELO_NSYN) yei_vlo[s] = (uint8_t)(v >= 1u && v <= 127u ? v : 0u); }
+static void velo_set_hi(uint32_t s, uint32_t v) { if (s < VELO_NSYN) yei_vhi[s] = (uint8_t)(v >= 1u && v <= 127u ? v : 0u); }
+/* the curve's height at v (1..127), 0..126 (lnp_vel.h vel_shape) */
+static uint32_t velo_shape(uint32_t c, uint32_t v)
+{
+    uint32_t q = v - 1u, r = 126u - q;
+    switch (c) {
+    case VELO_SOFT: return 126u - r * r / 126u;
+    case VELO_HARD: return q * q / 126u;
+    case VELO_S: return (3u * 126u * q * q - 2u * q * q * q) / (126u * 126u);
+    default: return q;
+    }
+}
+/* velocity v (1..127) through curve c from lo to hi (OFF: hi); never falls as v grows */
+static uint32_t velo_map_r(uint32_t c, uint32_t v, uint32_t lo, uint32_t hi)
+{
+    int32_t o;
+    if (c == VELO_OFF)
+        return hi;
+    if (v - 1u >= 127u)
+        return v;
+    if (lo > hi)
+        lo = hi;
+    o = (int32_t)lo + ((int32_t)(hi - lo) * (int32_t)velo_shape(c, v) + 63) / 126;
+    return o < 1 ? 1u : o > 127 ? 127u : (uint32_t)o;
+}
+static uint32_t velo_map(uint32_t c, uint32_t v) { return velo_map_r(c, v, 1u, 127u); }   /* (the full range) */
 static uint32_t velo_apply(uint32_t e, uint32_t v)
 {
     uint32_t s = velo_syn(e);
-    return s < VELO_NSYN ? velo_map(velo_get(s), v) : v;
+    return s < VELO_NSYN ? velo_map_r(velo_get(s), v, velo_lo(s), velo_hi(s)) : v;
 }
 static void velo_import(const uint8_t *row)              /* (settings_import: p's row VELO_ROW) */
 {
     uint32_t s;
-    for (s = 0; s < VELO_NSYN; s++)
+    for (s = 0; s < VELO_NSYN; s++) {
         yei_velo[s] = row[VELO_AT + s] <= VELO_N ? row[VELO_AT + s] : 0u;
+        yei_vlo[s] = row[VELO_LO_AT + s] <= 127u ? row[VELO_LO_AT + s] : 0u;
+        yei_vhi[s] = row[VELO_HI_AT + s] <= 127u ? row[VELO_HI_AT + s] : 0u;
+    }
+}
+static void velo_export(uint8_t *row)                    /* (the settings' bytes for the save) */
+{
+    uint32_t s;
+    for (s = 0; s < VELO_NSYN; s++) {
+        row[VELO_AT + s] = yei_velo[s];
+        row[VELO_LO_AT + s] = yei_vlo[s];
+        row[VELO_HI_AT + s] = yei_vhi[s];
+    }
 }
 #endif

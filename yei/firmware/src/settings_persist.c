@@ -116,6 +116,6 @@ static void settings_export(persist_t *p)
     memcpy(&p->favorites, &favorites, sizeof favorites);
 #endif
 #if defined(YEI_VELO_H) && !FELUCCA_FM4
-    memcpy(&p->favorites.factory[VELO_ROW][VELO_AT], yei_velo, VELO_NSYN);
+    velo_export(p->favorites.factory[VELO_ROW]);        /* (0.3: the curve, MIN and MAX) */
 #endif
 }

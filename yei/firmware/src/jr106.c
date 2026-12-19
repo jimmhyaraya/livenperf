@@ -652,6 +652,8 @@ static void jr_apply(uint32_t idx)
 }
 
 /* load patch idx: a factory one, or a U slot that holds a Yei synth's sound (an empty one says so) */
+static uint16_t jr_arm_key_v;          /* (QA YEI-L-02) the second tap armed: the pad, PATCH or not, its page; 0 none */
+static void jr_arm_key_clear(void) { jr_arm_key_v = 0; }
 static int jr_load_q(uint32_t idx, int quiet)
 {
     char l[24], n[17];
@@ -677,6 +679,7 @@ static int jr_load_q(uint32_t idx, int quiet)
         TSEL->p[P_VOICE] = V_LEGATO;                    /* also a U slot saved in POLY) */
 #endif
     jr_dirty = 0;
+    jr_arm_key_clear();                                 /* (QA YEI-L-02: an armed second tap ends with any load) */
     jr_write = 0;                                       /* (QA 0.3: a load, a PC too, ends WRITE: it would save the
                                                          * sound loaded) */
     jr_plist = (uint8_t)jr_list_of(idx);                /* (PATCH opens on it: its list, its page) */
@@ -710,6 +713,8 @@ static int jr_midi_pc(track_t *t, uint32_t n)
     char b[17];
     if (t != TSEL || !jr_track())
         return 0;
+    if (n > 127u && jr_list_len(jr_list_cur(t)) <= 128u)   /* (QA YEI-D-03) Bank Select on a list of 24 / 32: */
+        n &= 127u;                                      /* not used, the PC loads */
     idx = jr_list_at(jr_list_cur(t), n);
     if (idx != YEI_NONE && jr_name_of(idx, b))
         (void)jr_load(idx);
@@ -949,23 +954,23 @@ static void yei_manual(void)
  * the first tap only warns, a second tap of the same pad within 2 s goes (an edit is never lost to a stray tap on the
  * pad row; < > and Program Change load at once, as before). 1: go */
 static uint32_t jr_arm_t;
-static uint8_t jr_arm_pad;
 static int jr_pad_go(uint32_t p)
 {
-    uint32_t cur = jr_cur(TSEL);
+    uint32_t cur = jr_cur(TSEL), key = (p + 1u) | (uint32_t)(jr_patch != 0) << 5 | (uint32_t)jr_ppage << 6;
     if (!(jr_dirty && jr_dirty_of == cur)) {
-        jr_arm_pad = 0;
+        jr_arm_key_v = 0;
         return 1;
     }
-    if (jr_arm_pad == p + 1u && fm1_ms - jr_arm_t < 2000u) {
-        jr_arm_pad = 0;
+    if (jr_arm_key_v == key && fm1_ms - jr_arm_t < 2000u) {
+        jr_arm_key_v = 0;
         return 1;
     }
-    jr_arm_pad = (uint8_t)(p + 1u);
+    jr_arm_key_v = (uint16_t)key;
     jr_arm_t = fm1_ms;
     ui_message("NOT SAVED: AGAIN TO GO");
     return 0;
 }
+#define JR_MSG_MS 1500u
 #define JR_PAD_MANUAL 2u
 #define JR_PAD_SYNTH 15u
 static const yei_pad_t JR_PAD_FW[2] = {{"MANUAL", YEI_PAD_PERF, "MAN"}, {"SYNTH", 0, "SYN"}};
@@ -2009,7 +2014,10 @@ static void jr_draw(void)
         ux.light = light;
         ux.gen++;
     }
-    if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {        /* (the timers Felucca's drawing runs) */
+    if (ui.msg_t == 1u && fm1_ms - ui.msg_ms < JR_MSG_MS)
+        ;                                               /* (Yei 0.3, JJ: a message stays 1.5 s at least; a new one
+                                                         * replaces it at once) */
+    else if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {   /* (the timers Felucca's drawing runs) */
         str_cpy(ui.msg, ui.msg2, sizeof ui.msg);
         ui.msg2[0] = 0;
         ui.msg_t = 60;
