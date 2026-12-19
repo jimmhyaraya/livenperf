@@ -1326,7 +1326,7 @@ UI_SMALL static void sections_flush(void)                        /* main loop */
         song_dirty = 1;                                 /* (settings_save when quiet, with the song) */
     }
     if ((!sec_dirty && !song_dirty) || song.playing || transport_req || !audio_quiet() || !AUDIO_OUT_QUIET() || fm1_ms - ui_input_ms < 1500u ||
-        fm1_ms - tried < 5000u)
+        fm1_ms - tried < 5000u || ci_on || lnp_w1)      /* LIVEnPERF 2.3 (QA R23-M1): nor during the COUNT IN, as autosave */
         return;
     tried = fm1_ms;                                     /* (a failed write: again in 5 s, not every frame) */
     sections_write();
