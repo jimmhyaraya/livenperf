@@ -18,7 +18,8 @@
  * MIN per engine, MAX 127; J-106 OFF (the Juno-106's). MIN / MAX kept in favorites.factory[1][8..12] / [13..17], 0 = the
  * synth's default (every older setting; with a curve set in 0.2: MIN 1) */
 #define VELO_NSYN 5u
-enum { VELO_OFF, VELO_SOFT, VELO_NORMAL, VELO_HARD, VELO_S, VELO_N };   /* (the saved codes: append only) */
+enum { VELO_OFF, VELO_SOFT, VELO_NORMAL, VELO_HARD, VELO_S, VELO_XSOFT, VELO_XHARD, VELO_N };   /* (the saved codes:
+                                                         * append only; 0.4, JJ: EXTRA SOFT, EXTRA HARD) */
 #define VELO_ROW 1u                                     /* favorites.factory[VELO_ROW][VELO_AT + synth] */
 #define VELO_AT 24u
 #define VELO_LO_AT 8u
@@ -70,6 +71,8 @@ static uint32_t velo_shape(uint32_t c, uint32_t v)
     case VELO_SOFT: return 126u - r * r / 126u;
     case VELO_HARD: return q * q / 126u;
     case VELO_S: return (3u * 126u * q * q - 2u * q * q * q) / (126u * 126u);
+    case VELO_XSOFT: return 126u - r * r * r / (126u * 126u);   /* (0.4) cubed: softer than SOFT, harder than HARD */
+    case VELO_XHARD: return q * q * q / (126u * 126u);
     default: return q;
     }
 }

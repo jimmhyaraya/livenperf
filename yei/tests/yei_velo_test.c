@@ -151,7 +151,7 @@ int main(void)
                 }
             CHK(ok && velo_map_r(VELO_NORMAL, 1, 40u, 100u) == 40u && velo_map_r(VELO_NORMAL, 127, 40u, 100u) == 100u &&
                 velo_map_r(VELO_S, 64, 1u, 127u) > 50u && velo_map_r(VELO_S, 64, 1u, 127u) < 78u,
-                "MIN 40 MAX 100: LINEAR SOFT HARD S inside 40..100 from 1 to 127, never falling; OFF 100; S's middle near 64");
+                "MIN 40 MAX 100: every curve (EXTRA SOFT / HARD too) inside 40..100 from 1 to 127, never falling; OFF 100; S's middle near 64");
             velo_set_lo(2, 90u);
             velo_set_hi(2, 70u);
             CHK(velo_apply(ENGI_POLYMOD, 1) == 70u && velo_apply(ENGI_POLYMOD, 127) == 70u, "MIN over MAX: MAX (no inverted range)");
@@ -192,6 +192,8 @@ int main(void)
                 "%-6s OFF: one level at any velocity (= NORMAL at 127, %d); NORMAL 32 -> %d", SYN_N[s], (int)hi.peak,
                 (int)lo.peak);
         }
+        CHK(c[VELO_XSOFT].peak > c[VELO_SOFT].peak && c[VELO_HARD].peak > c[VELO_XHARD].peak, "%-6s vel 64 (0.4): "
+            "EXTRA SOFT %6d > SOFT, HARD > EXTRA HARD %6d", SYN_N[s], (int)c[VELO_XSOFT].peak, (int)c[VELO_XHARD].peak);
         CHK(c[VELO_SOFT].peak > c[VELO_NORMAL].peak && c[VELO_NORMAL].peak > c[VELO_HARD].peak &&
             c[VELO_OFF].peak >= c[VELO_SOFT].peak, "%-6s vel 64: OFF %6d >= SOFT %6d > NORMAL %6d > HARD %6d", SYN_N[s],
             (int)c[VELO_OFF].peak, (int)c[VELO_SOFT].peak, (int)c[VELO_NORMAL].peak, (int)c[VELO_HARD].peak);
