@@ -49,7 +49,7 @@ each pad you press. On the PADS page K1..K8 keep editing the FX page (the page s
 before it), its knob's name and value on the line above the pads. **(G)**: a global control, not part of the
 preset (not saved with it, the same on every preset): its label is drawn in teal with a small G after its name. Every
 other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not saved). Pad 2 RANGE steps 32' 16' 8' 4'.
-0.3: the same places on every synth: pad 1 KNOBS, 2 RANGE, 3 MANUAL, 16 SYNTH (the next synth; lit in the colour of the synth played), the others white; 13 LFO TRIG
+0.3: the same places on every synth: pad 1 KNOBS, 2 RANGE, 3 MANUAL, 16 SYNTH (the next synth; lit in the colour of the synth played), the others white; 13 LFO TRIG on J-106, J-MINI and J-C80 (J-PRO: PM>FILT)
 (J-106, J-MINI, J-C80), 15 LFO WAVE (J-MINI, J-PRO, J-C80: SINE SAW SQUARE S&H, the LED's brightness says which);
 the rest in the synth's colour, full (its sound's switches) or light (chorus, OSC 2, POLY MOD, the registrations, the
 LFO). A pad switches; a knob sets an amount: no knob repeats a pad (0.3: the wave, route and registration knobs gave

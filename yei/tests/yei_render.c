@@ -854,6 +854,7 @@ int main(int argc, char **argv)
         ycheck(t->p[P_ATK] == 4, "ENV bank: a fast first push from the bottom past ATTACK 0 takes it over (YEI-F-01)");
         jr_ffx(1, 41);
         ycheck(jr_hot == 2u, "FX bank: fader 2: REV LEVEL's knob lit");
+        smk_fbank = 1;                                  /* (the footer: FADERS FX, as main.c's fader path has it) */
         ydraw();
         yshot("j106_fx_fader");                         /* the FX page, REV LEVEL lit */
         jr_page = 0;
@@ -863,6 +864,7 @@ int main(int argc, char **argv)
         ui.force = 1;
         ui_draw();
         yshot("j106_fx_fader_msg");                     /* the VCF page, the FX fader's value on the status bar */
+        smk_fbank = 0;
         ui.msg_t = 0;
         smk_master = 724;
     }

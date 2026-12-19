@@ -17,7 +17,7 @@
   last played on each. **Pad 3 MANUAL** sets the envelope to where the faders stand.
 - **PATCH** browses with the pads: the top row the pages of 8, the bottom row the presets of the page; OCT- / OCT+
   move by 64 and on to the next list.
-- **Same pads on every synth**: 1 KNOBS, 2 RANGE, 3 MANUAL, 16 SYNTH (13 LFO TRIG on all but J-FISA); pads 14 and 15 now hold one switch
+- **Same pads on every synth**: 1 KNOBS, 2 RANGE, 3 MANUAL, 16 SYNTH (13 LFO TRIG on J-106, J-MINI and J-C80; PM>FILT on J-PRO); pads 14 and 15 now hold one switch
   of each synth (e.g. J-106 GLIDE and UNISON, J-MINI OSC 3 and LFO WAVE). J-FISA has its eight registrations on pads.
 - **No knob repeats a pad**: the knobs that only switched a wave or a route now set an amount (e.g. J-MINI OSC 2 WAVE
   and LFO DELAY, J-PRO UNI DETUNE and LFO>AMP, J-C80 CHORUS and LFO DELAY).
