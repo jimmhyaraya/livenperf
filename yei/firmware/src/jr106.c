@@ -1397,7 +1397,8 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     jr_was = 1;
     if (jr_pn() != jr_pshown) {                         /* another synth: its first page, its first knob */
         jr_pshown = jr_pn();
-        jr_page = jr_pads = 0;
+        jr_page = (uint8_t)(jr_pads ? 2u : 0u);         /* (0.3.1, JJ: the PADS page stays PADS: its knobs the FX's, */
+                                                        /* as when reached from FX) */
         jr_hot = jr_first_knob();
         ui.force = 1;
     }
@@ -2005,7 +2006,7 @@ static void jr_draw(void)
         return;
     if (pn != jr_pshown) {                              /* (another synth: its first page; jr_poll does it too) */
         jr_pshown = pn;
-        jr_page = jr_pads = 0;
+        jr_page = (uint8_t)(jr_pads ? 2u : 0u);         /* (0.3.1: PADS stays) */
         jr_hot = jr_first_knob();
         ui.force = 1;
     }

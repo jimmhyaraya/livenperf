@@ -363,6 +363,19 @@ int main(int argc, char **argv)
         ycheck(jr_plist == JR_L106, "Yei 0.3: PATCH OCT+ from J-C80: J-106 (USER empty, skipped)");
         jr_patch = 0;
         ycheck(!(layer_bits() & ly_bit(LAYER_EDIT)), "Yei 0.3: PARA held opens no [EDIT] SET (engine / INIT / CLEAN picker)");
+        /* (0.3.1, JJ) on the PADS page, another synth: PADS stays; on a knob page: its first page */
+        jr_pads = 1;
+        jr_page = 2;
+        jr_pad(15);
+        jr_pad(15);
+        jr_draw();
+        ycheck(jr_pads && jr_page == 2u, "Yei 0.3.1: SYNTH from the PADS page: the PADS page stays");
+        jr_pads = 0;
+        jr_page = 1;
+        jr_pad(15);
+        jr_pad(15);
+        jr_draw();
+        ycheck(!jr_pads && jr_page == 0u, "Yei 0.3.1: SYNTH from knob page 2: the next synth's page 1");
     }
     /* MANUAL (pad 3): the ADSR where the faders stand, on every synth */
     {

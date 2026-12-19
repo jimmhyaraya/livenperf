@@ -4,6 +4,8 @@
 
 - **KNOBS (pad 1) in the page's colour** again, as in 0.2: each knob page lights it in the colour of its bars on
   screen (FX a stronger one), the PADS page white.
+- **The PADS page stays** when you change synth (SYNTH, < > held, PATCH); from a knob page the new synth opens on its
+  first page, as before.
 
 ## LIVEnPERF Yei Edition 0.3 (beta, test) — December 2026
 
