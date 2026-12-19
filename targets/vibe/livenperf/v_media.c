@@ -3941,8 +3941,11 @@ static int vx_pages(const vibe_event *e)
 {
     static float acc;
     int n;
-    if (e->type != VIBE_EV_ENCODER || e->id != VE_B || vg_index || !vx_open_ok() || vm_st.busy)
+    if (e->type != VIBE_EV_ENCODER || vg_index || !vx_open_ok() || vm_st.busy)
         return 0;
+    if (e->id != VE_B && !((e->id == VE_A || e->id == VE_DATA) && (!vm_files_on() || vx_scr == VX_TASKS)))
+        return 0;                                  /* (2.3, QA V23-03: on GLO the left wheels and DATA walk the pages,
+                                                    * never edit; inside a FILES task DATA is its KNOB 1 still) */
     vg_pages();
     if (vg_fp >= vg_np || !(vg_cp + 1u == vg_fp || vg_cp == vg_fp || vg_cp == vg_fp + 1u))
         return acc = 0.0f, 0;                      /* (away from FILES: the core's own walk) */

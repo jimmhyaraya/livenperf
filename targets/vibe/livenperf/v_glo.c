@@ -92,7 +92,15 @@ static const char *vg_title(uint32_t k)            /* page k's (0..) title, as t
     const char *t;
     if (k == vg_fp)
         return "FILES";
+#if LNP_V23
+    {                                              /* (2.3) by the page's place among all of GLO's, not by the walk's:
+                                                    * PLAYER CH hidden with MULTI OFF (QA V23-02, LNP_TCH_HIDE) */
+        uint32_t a, n, i = lnp_glo_idx(PAGES[vg_pg[k % VG_MAXP]].graph, &a, &n);
+        t = i < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[i] : PAGES[vg_pg[k % VG_MAXP]].title;
+    }
+#else
     t = vg_core(k) < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[vg_core(k)] : PAGES[vg_pg[k % VG_MAXP]].title;
+#endif
     return str_eq(t, "LIGHTS + AUDIO") ? "AUDIO" : t;   /* (no LIGHTS on a VIBE: UX Expert) */
 }
 static void vg_go(uint32_t k)

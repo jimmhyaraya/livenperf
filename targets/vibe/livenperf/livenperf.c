@@ -30,6 +30,10 @@
 #ifndef LNP_V23
 #define LNP_V23 1                 /* (2.3, the core claude/v23) the drums: GROOVE loads, OFF / KEYS, four pages, a kit TUNED */
 #endif
+#if LNP_V23 && !defined(LNP_TCH_HIDE)
+#define LNP_TCH_HIDE 1            /* (2.3, QA V23-02) GLO > PLAYER CH hidden with MULTI OFF, as the FM-1's; v_glo.c titles by
+                                   * lnp_glo_idx */
+#endif
 #if LNP_V21
 #define VT(old, new) new          /* (2.1) the port's words: SOUND > PRESET, SONG > BANK, SETLIST > BANK LIST */
 #else
