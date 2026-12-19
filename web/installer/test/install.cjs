@@ -357,7 +357,8 @@ async function exampleFiles() {
     await page.waitForFunction(() => !document.getElementById("exResult").hidden, null, { timeout: 180000 });
     const r = await text(page, "#exResult"), res = await text(page, "#result");
     const slots = await page.evaluate(() => [32, 33, 34].map((id) => { const o = window.__units[0].mockDev.objs.get(id); return o && o.length ? String.fromCharCode(...o.subarray(8, 16)).replace(/\0+$/, "") : ""; }));
-    ok(NEW("fm1").test(res) && /keep it connected/.test(res), "firmware done: 'now the example samples: keep it connected'");
+    ok(NEW("fm1").test(res) && !/keep it connected/.test(res) && /You can unplug it/.test(res), "end: one final message ('You can unplug it'), the 'keep it connected' line replaced");
+    ok(await page.isDisabled("#go") && /^Installed$/.test(await text(page, "#go")), "end: the Install button reads 'Installed' and is off");
     ok(/PIANO: written on USR\d/.test(r) && /VIBES: written on USR\d/.test(r) && !/BASS/.test(r) && /unplug/.test(r) && slots.includes("PIANO") && slots.includes("VIBES"),
       `example samples written into empty slots (${slots.join("/")}), 'You can unplug the unit'`);
     ok(await page.isHidden("#busy") && !(await page.isDisabled("#connect")), "done: the banner gone, Connect on");
