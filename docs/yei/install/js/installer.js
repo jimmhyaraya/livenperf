@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=6dcf393e";
-import { checkPackage, modelOf } from "./pkg.js?v=6dcf393e";
-import * as EX from "./examples.js?v=6dcf393e";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=6dcf393e";
-import { FM6 } from "./fm6.js?v=6dcf393e";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=ce2a3263";
+import { checkPackage, modelOf } from "./pkg.js?v=ce2a3263";
+import * as EX from "./examples.js?v=ce2a3263";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ce2a3263";
+import { FM6 } from "./fm6.js?v=ce2a3263";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -33,7 +33,7 @@ const T = {
     s1: "1. Find the unit", connect: "Connect", searching: "Looking for the unit…",
     s2: "2. Model", modelHelp: "Read the model on the label under the unit or on its box.",
     s3: "3. Install",
-    go: (v, m) => `Install the Yei Edition ${v} on the ${m}`, goResume: (m) => `Finish the interrupted update (${m})`,
+    go: (v, m) => `Install the Yei Edition ${v} on the ${m}`, goResume: (m) => `Finish the interrupted update (${m})`, installed: "Installed",
     assisted: "Not available here yet: on this model, an install cut off halfway cannot be recovered from the browser. Install it only with assistance (see the manual).",
     soon: "only with assistance",
     betaT: "Beta testers wanted: the Yei Edition is new firmware. Install it, play it, and tell us what you find.",
@@ -121,7 +121,7 @@ const T = {
     s1: "1. Buscar el equipo", connect: "Conectar", searching: "Buscando el equipo…",
     s2: "2. Modelo", modelHelp: "Lee el modelo en la etiqueta de abajo del equipo o en su caja.",
     s3: "3. Instalar",
-    go: (v, m) => `Instalar la Yei Edition ${v} en el ${m}`, goResume: (m) => `Terminar la actualización interrumpida (${m})`,
+    go: (v, m) => `Instalar la Yei Edition ${v} en el ${m}`, goResume: (m) => `Terminar la actualización interrumpida (${m})`, installed: "Instalado",
     assisted: "Todavía no disponible aquí: en este modelo, una instalación cortada a medias no se puede recuperar desde el navegador. Instálalo solo con asistencia (ver el manual).",
     soon: "solo con asistencia",
     betaT: "Se buscan beta testers: la Yei Edition es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
@@ -207,7 +207,7 @@ const t = (k, ...a) => { const v = T[lang][k] ?? T.en[k]; return typeof v === "f
 let manifest = null, access = null, up = null;
 let dev = null;          // { text, model, loader } of the unit found
 let chosen = null;       // "fm1" | "pro" | "elite"
-let writing = false, wakeLock = null, blocked = false;
+let writing = false, wakeLock = null, blocked = false, finished = false;   // finished: this unit's install (and examples) ended, nothing left to press
 let lastStatus = null, lastResult = null;
 let exIndex = null, exWant = null, lastEx = null;   // the example sets (index.json), the ids ticked, the last outcome   // [key, args] to re-render on a language change
 
@@ -302,7 +302,7 @@ function renderModels() {
     const r = document.createElement("input");
     r.type = "radio"; r.name = "model"; r.value = key; r.checked = chosen === key;
     r.disabled = writing || installing || !dev || devKind() === "foreign" || (fixed && fixed !== key);
-    r.onchange = () => { chosen = key; $("other").checked = false; $("ack").checked = false; check(); };
+    r.onchange = () => { finished = false; chosen = key; $("other").checked = false; $("ack").checked = false; check(); };
     lab.append(r, document.createTextNode(m.name));
     if (!m.enabled) { const s = document.createElement("small"); s.textContent = t("soon"); lab.append(s); }
     if (r.disabled) lab.classList.add("dis");
@@ -375,9 +375,9 @@ function check() {
   const ready = dev && m && why === null && !blocked;
   $("step2").classList.toggle("off", !dev);
   $("step3").classList.toggle("off", !ready);
-  go.disabled = !ready || writing || installing;
+  go.disabled = !ready || writing || installing || finished;
   renderEx();
-  go.textContent = m ? (k === "loader" ? t("goResume", m.name) : t("go", manifest.version, m.name)) : t("go", manifest ? manifest.version : "", "…");
+  go.textContent = finished ? t("installed") : m ? (k === "loader" ? t("goResume", m.name) : t("go", manifest.version, m.name)) : t("go", manifest ? manifest.version : "", "…");
   return ready;
 }
 
@@ -386,7 +386,7 @@ async function connect() {
   $("connect").disabled = true;
   showResult(null); setStatus(null); bar(0);
   const before = dev && { text: dev.text, chosen, other: $("other").checked, ack: $("ack").checked };
-  dev = null; chosen = null; $("other").checked = false; $("ack").checked = false;
+  finished = false; dev = null; chosen = null; $("other").checked = false; $("ack").checked = false;
   $("found").hidden = false; $("found").className = "msg"; $("found").textContent = t("searching");
   try {
     if (!access) {
@@ -494,6 +494,7 @@ async function install1() {
     setStatus(null);
     lock(false);
     showResult("ok", exSets.length || fm6 ? "doneEx" : "done", got);
+    finished = !(exSets.length || fm6);
     dev = { text: got, model: modelOf(got), loader: false };
     { const k = keyOf(modelOf(got)); if (k) chosen = k; }   // (QW-I3: the other models are not offered for a unit that now runs this one)
     renderFound(); renderModels();
@@ -612,6 +613,9 @@ async function exUpload(sets, fm6 = false) {
     const all = res.every((q) => q.why === "ok" || q.why === "there") && (!f6 || f6.ok);
     bar(100);
     showEx({ kind: all ? "ok" : "warn", lines, end: all ? "exUnplug" : "exLater" });
+    showResult("ok", "done", dev.text);                         // the one final message: the "keep it connected" line is replaced
+    finished = true;
+    check();
   } catch (_) {
     showEx({ msg: "exNoUnit" });
   } finally {
