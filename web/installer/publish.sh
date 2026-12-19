@@ -30,7 +30,7 @@ for f in js/*.js ../fm1ota.js ../editor/js/examples.js ../editor/js/proto.js ../
   sed -e "s/\(from \"\.\/[a-z0-9]*\.js\)\"/\1?v=$BUILD\"/g" "$f" > "$OUT/js/$(basename "$f")"
 done
 if [ "$FLAVOR" = yei ]; then
-  sed -i -e 's|<title>LIVEnPERF installer</title>|<title>LIVEnPERF Yei Edition installer</title>|' -e 's|<b>LIVEnPERF</b>|<b>LIVEnPERF Yei Edition</b>|' -e 's|href="\.\./editor/"|href="../../editor/"|' -e 's|href="\.\./manual/"|href="../manual/"|' "$OUT/index.html"
+  sed -i -e 's|<title>LIVEnPERF installer</title>|<title>LIVEnPERF Yei Edition installer</title>|' -e 's|<b>LIVEnPERF</b>|<b>LIVEnPERF Yei Edition</b>|' -e 's|href="\.\./editor/"|href="../editor/"|' -e 's|href="\.\./manual/"|href="../manual/"|' "$OUT/index.html"
   # no examples for the Yei (samples and FM6 voices are LIVEnPERF's; the Yei has neither): box hidden and unticked
   sed -i -e 's|id="exOn" checked|id="exOn"|' -e 's|</head>|<style>#exBox{display:none!important}</style></head>|' "$OUT/index.html"
   # the Yei's own wording (the common texts name LIVEnPERF and the FM-1)
