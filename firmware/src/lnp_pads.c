@@ -885,6 +885,10 @@ UI_SMALL static void lnp_pads_poll(void)
 #endif
     lnp_pad_xhit = 0;
     irq_restore(f);
+    if (st >= 2u && lnp_in_glo())
+        hits = 0;                                        /* (2.3, the coordinator on UX's GLO review 5.4: PRESETS', BANKS',
+                                                          * ENGINE's pads do nothing while GLO is open; PLAY's play, as
+                                                          * the keys) */
     lnp_tch_bnk = (uint16_t)(st == 3u ? 0xC0FFu : st == 1u && !lnp_parts_on ? 0x00FFu : 0u);   /* (2.2, S21-15: the top
                                                          * row the set's places; BANKS' 15, 16 the bank before / after) */
     if (hits)                                            /* (QA NV-09: a pad taken by its mode, SOUNDS, SONG + TRACKS on */

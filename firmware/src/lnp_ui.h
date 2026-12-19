@@ -58,12 +58,8 @@ static void lnp_wheel_setup(void);                             /* (1.0) HARDWARE
 static void lnp_graph_at(void);                                 /* EDIT > PRESSURE, the sound's AFTERTOUCH (lnp_smk.c) */
 static void lnp_cols_at(void);
 static void lnp_knob_at(uint32_t slot, int32_t steps);
-#define LNP_GLO_OF "/13"                                        /* (GLO's pages: FADERS the 9th, BUTTON MAP the 12th; 1.4.2) */
-#elif LNP_FADERS
-#define LNP_GLO_OF "/12"                                        /* (2.0: FADERS the 9th, no BUTTON MAP) */
-#else
-#define LNP_GLO_OF "/11"                                        /* (INFO the 11th; 1.4.2: since 1.1's VELO the hints said 3/9) */
-#endif
+#endif                                                          /* (2.3: no LNP_GLO_OF, "GLO k/n" by the table:
+                                                                 * lnp_ui.c lnp_glo_ref) */
 static void lnp_stage_draw(void);
 static int lnp_stage_tap(uint32_t layer);
 static void lnp_stage_knob(uint32_t k, int32_t st);

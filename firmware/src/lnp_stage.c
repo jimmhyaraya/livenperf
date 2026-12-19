@@ -1437,7 +1437,8 @@ UI_SMALL static int lnp_save_tap(void)
     } else if (cur_page()->fam == FAM_SAVE) {
         lnp_level_down(cur_page()->graph);
     } else {
-        ui_message("HOLD SAVE TO SAVE");
+        ui_message(lnp_in_glo() ? "GLO SAVES ITSELF" : "HOLD SAVE TO SAVE");   /* (2.3, UX's GLO review 5.3 A: GLO's
+                                                         * settings are kept as turned; SAVE held there saves nothing) */
     }
     return 1;
 }
@@ -1542,7 +1543,7 @@ UI_SMALL static void lnp_home_tap(void)
  *                detent after the knob rested (LNP_BW_REST), so the turn that asked never answers it
  *   the lists    PRESETS, BANKS, BANK LIST: the pages (the wheels swapped there, lnp_lists_wheel below)
  *   elsewhere    nothing (2.0.1: a knob turned by mistake changes nothing under the page)
- * GLO, a layer held: nothing. Show: lnp_show_input (unchanged) */
+ * GLO (2.3): its pages, as the pages' wheel and ALGORITHM. A layer held: nothing. Show: lnp_show_input (unchanged) */
 /* (2.1, the coordinator 2026-12-18, final) THE LISTS' WHEELS, the one place they are decided. On the lists (2.2: four,
  * BANK PRESETS 1/4, BANKS 2/4, ALL PRESETS 3/4, BANK ORDER 4/4; not on STAGE, HOME or the menu):
  *   the presets' wheel (role EN_SELECT: the FM-1's printed PRESETS, the SMK-37's K3)  the ROWS, KNOB 1's steps
@@ -1629,8 +1630,9 @@ UI_SMALL static void lnp_lvl_wheel(void)
         return;
     if (lnp_stage) {
         lnp_bank_wheel(s);
-    } else {
-        lnp_lists_wheel(EN_PRESET, s);                   /* (the lists: the pages, LNP_LISTS_SWAP; elsewhere nothing) */
+    } else if (!lnp_lists_wheel(EN_PRESET, s) && lnp_in_glo()) {   /* (the lists: the pages, LNP_LISTS_SWAP) */
+        lnp_page_step(s);                                /* (2.3, UX's GLO review 5.1 A: GLO's pages, as PRESETS and
+                                                          * ALGORITHM there; elsewhere nothing) */
     }
 }
 static void lnp_drums_open(uint32_t page);              /* (lnp_play.c) */
@@ -1704,7 +1706,10 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
     }
     if (l == LY_SONG && d && dt >= 1000u && !*used) {     /* SAVE held 1 s: the loaded song saved, its scenes too */
         *used = 1;
-        if (lnp_cur == LNP_NONE)
+        if (lnp_in_glo())
+            ;                                            /* (2.3, UX's GLO review 5.3 A: not in GLO, a page that does not
+                                                          * show the bank; was BANK SAVED there. Its tap not run either) */
+        else if (lnp_cur == LNP_NONE)
             ui_message("NO BANK: BANKS > SAVE");
         else if (lnp_audio_busy())                       /* (2.2, Auditor L-1: COUNT IN / WAIT 1 too) */
             ui_message("STOP TO SAVE");                  /* (robustness 2: a flash erase silences ~50 ms) */

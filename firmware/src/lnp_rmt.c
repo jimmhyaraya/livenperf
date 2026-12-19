@@ -337,6 +337,8 @@ UI_SMALL static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps)
     (void)g;
     if (slot == 0u) {
         lnp_rsel = (uint8_t)clamp((int32_t)lnp_rsel + steps, 0, LNP_RC - 1);
+        if (lnp_rlrn)
+            ui_message("LEARN OFF");                     /* (2.3, as PEDAL MAP's: "MOVE OR PRESS IT" not left over) */
         lnp_rlrn = 0, lnp_rpend = 0;
         return;
     }
@@ -357,7 +359,11 @@ UI_SMALL static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps)
             return;
         }
         lnp_rlrn = (uint16_t)(lnp_act_run ? !lnp_rlrn && lnp_cch : steps > 0 && lnp_cch);
-        ui_message(!lnp_cch ? "CTRL CH OFF: GLO 4" LNP_GLO_OF : lnp_rlrn ? "MOVE OR PRESS IT" : "LEARN OFF");
+        {
+            char m[28];                                  /* (2.3: "GLO k/n" by the table, lnp_glo_ref) */
+            lnp_glo_ref(m, sizeof m, "CTRL CH OFF: ", GR_LMCH, "");
+            ui_message(!lnp_cch ? m : lnp_rlrn ? "MOVE OR PRESS IT" : "LEARN OFF");
+        }
         return;
     }
     if (slot == 1u)                                      /* CODE: OFF, C0..C127, N1..N127 (LEARN the way in) */
@@ -565,9 +571,10 @@ static const lnp_ghl_t LNP_GH_MIDI[] = {{"PC n ON PEDAL CH: BANK n+1", 14, 4, 4,
 static const lnp_ghl_t LNP_GH_TCH[] = {{0, 14, 4, 4, 0xFF}, {0, 14, 22, 2, 0xFF},
                                        {"P1-P3: THE 3 PRESET PLAYERS", 14, 44, 2, 0xFF},   /* (2.0, no T1-T3) */
                                        {"MIDI OUT: EACH PLAYER'S CH", 14, 62, 2, 0xFF}, {0, 14, 84, 1, 0xFF}};
-static const lnp_ghl_t LNP_GH_PED[] = {{"PEDAL CH OFF", 14, 22, 1, 0xFF}, {"SET IT IN GLO 4" LNP_GLO_OF, 14, 40, 1, 0xFF}};
+static const lnp_ghl_t LNP_GH_PED[] = {{"PEDAL CH OFF", 14, 22, 1, 0xFF}, {0, 14, 40, 1, 0xFF}};   /* (2.3: "SET IT IN
+                                                          * GLO k/n", lnp_glo_ref) */
 static const lnp_ghl_t LNP_GH_RMT[] = {{"REMOTE OFF", 14, 22, 1, 0xFF},
-                                       {"CTRL CHANNEL: GLO 4" LNP_GLO_OF, 14, 40, 1, 0xFF}};
+                                       {0, 14, 40, 1, 0xFF}};   /* (2.3: "CTRL CHANNEL: GLO k/n") */
 static const lnp_ghl_t LNP_GH_INFO[] = {{"BY JIMMHY ARAYA", 14, 40, 4, 0xFF},   /* (the credits; then the testers) */
                                         {"THANKS TO FELUCCA, SLOOP", 14, 62, 2, 0xFF},
                                         {"AND SNOOP37", 14, 80, 2, 0xFF},
@@ -620,7 +627,7 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
     if (g == GR_LMIDI && !k && (lnp_mpc_off || !lnp_mch))
         tone = 1u;
     if (g == GR_LMCH && k == 1u && !t->s) {
-        s = lnp_multi ? "MULTI: PLAYER CH, GLO 6" LNP_GLO_OF : "ALL OTHER CHANNELS: IGNORED";
+        s = lnp_multi ? (lnp_glo_ref(b, sizeof b, "MULTI: PLAYER CH, ", GR_LTCH, ""), b) : "ALL OTHER CHANNELS: IGNORED";
         if (!lnp_multi && song.g[G_DRCH] > 0 && !LNP_CH_FREE((uint32_t)song.g[G_DRCH] - 1u)) {   /* (2.0, QA QW-V20-E20:
                                                           * the drums' channel plays them, MULTI */
             str_cpy(b, "CH ", sizeof b);                 /* or not: QA MIDI M5) */
@@ -630,10 +637,12 @@ UI_SMALL static const char *lnp_glo_help(uint32_t g, uint32_t k, lnp_gh_t *m)
                                                           * GLO 6's "NO OWN INPUT") */
         }
     }
+    if (!s && k == 1u && (g == GR_LPED || g == GR_LRMT))   /* (2.3) where the channel is set, as the table has it now */
+        lnp_glo_ref(b, sizeof b, g == GR_LPED ? "SET IT IN " : "CTRL CHANNEL: ", GR_LMCH, ""), s = b;
     if (g == GR_LTCH && k == 0u)
         s = lnp_multi ? "MULTI ON: EACH PLAYER ALSO" : "MULTI OFF: KEYS ON PLAY ONLY";
     if (g == GR_LTCH && k == 1u)
-        s = lnp_multi ? "PLAYS FROM ITS CHANNEL" : "(MULTI: GLO 4" LNP_GLO_OF ")";
+        s = lnp_multi ? "PLAYS FROM ITS CHANNEL" : (lnp_glo_ref(b, sizeof b, "(MULTI: ", GR_LMCH, ")"), b);
     if (g == GR_LTCH && k == 4u) {                       /* (UX Expert: said plainly, not an error; out still on it) */
         uint32_t x = lnp_tch_taken(), c = (uint32_t)song.g[x < 3u ? G_CH1 + x : G_DRCH];
         str_cpy(b, LNP_TCH_L[x], sizeof b);

@@ -393,8 +393,10 @@ int main(int argc, char **argv)
          CHECK(lnp_cur == c && lnp_place != p0 && lnp_stage, "STAGE, the pages' knob: the next sound, the bank kept"));
 
     /* 8. the levels' knob elsewhere: nothing */
-    FORK(static const uint32_t G[4] = {GR_LNAME, GR_LSONG, GR_LSCNL, GR_LSETUP};   /* (2.2: BANK PRESETS a list) */
-         for (i = 0; i < 4u; i++) {
+    FORK(static const uint32_t G[3] = {GR_LNAME, GR_LSONG, GR_LSCNL};   /* (2.2: BANK PRESETS a list; 2.3: GLO's
+                                                         * SETUP out, the levels' knob walks GLO's pages there:
+                                                         * tests/lnp_glo23_test.c) */
+         for (i = 0; i < 3u; i++) {
              uint32_t pg = page_of(G[i]), c = lnp_cur, pl;
              lnp_open_idx(pg); frames(2);
              if (G[i] == GR_LSND)
@@ -1073,15 +1075,20 @@ int main(int argc, char **argv)
          CHECK(lnp_pon_on() && lnp_pon_row == r, "N21-11: PUT IN BANK, ALGORITHM: the place kept (%u, was %u)", lnp_pon_row,
                r);
          CHECK((uint32_t)song.g[G_BPM] == b, "N21-11: the tempo kept (%d)", song.g[G_BPM]));
-    FORK(uint32_t r;                                     /* (2.2) N21-13: GLO's PEDAL MAP, REMOTE MAP */
+    FORK(uint32_t r;                                     /* (2.2) N21-13: GLO's PEDAL MAP, REMOTE MAP (2.3: ALGORITHM
+                                                          * walks GLO's pages, tests/lnp_glo23_test.c; the row kept) */
          lnp_open_graph(GR_LPED); frames(2);
          r = lnp_pact; knob(EN_ALGO, 3);
-         CHECK(g_now() == GR_LPED && lnp_pact == r, "N21-13: PEDAL MAP, ALGORITHM: the row kept (%u, was %u)", lnp_pact, r);
+         CHECK(g_now() != GR_LPED && cur_fam() == FAM_GLO && lnp_pact == r,
+               "N21-13: PEDAL MAP, ALGORITHM: another GLO page, the row kept (%u, was %u)", lnp_pact, r);
+         lnp_open_graph(GR_LPED); frames(2);
          knob(EN_K1, 1);
          CHECK(lnp_pact == r + 1u, "N21-13: PEDAL MAP, KNOB 1: the next row (%u)", lnp_pact);
          lnp_open_graph(GR_LRMT); frames(2);
          r = lnp_rsel; knob(EN_ALGO, 3);
-         CHECK(g_now() == GR_LRMT && lnp_rsel == r, "N21-13: REMOTE MAP, ALGORITHM: the row kept (%u, was %u)", lnp_rsel, r);
+         CHECK(g_now() != GR_LRMT && cur_fam() == FAM_GLO && lnp_rsel == r,
+               "N21-13: REMOTE MAP, ALGORITHM: another GLO page, the row kept (%u, was %u)", lnp_rsel, r);
+         lnp_open_graph(GR_LRMT); frames(2);
          knob(EN_K1, 1);
          CHECK(lnp_rsel == r + 1u, "N21-13: REMOTE MAP, KNOB 1: the next row (%u)", lnp_rsel));
     FORK(uint32_t v, v2;                                 /* L21-01 */

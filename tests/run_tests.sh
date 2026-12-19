@@ -382,6 +382,12 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_nav21_${b%%:*}" tests/lnp_nav21_test.c -lm &&
     run "LIVEnPERF 2.1 (${b%%:*}): PRESETS BANKS BANK LIST, PLACES first; SAVE / HOME; the levels' knob: banks on STAGE, rows in the lists" "$OUT/lnp_nav21_${b%%:*}"
 done
+# LIVEnPERF 2.3 (UX's GLO review, the coordinator 2026-12-19): GLO, FM-1 and SMK-37, ASan + UBSan
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_glo23_${b%%:*}" tests/lnp_glo23_test.c -lm &&
+    run "LIVEnPERF 2.3 (${b%%:*}): GLO: SELECT, PRESETS, ALGORITHM walk its pages and edit nothing; SAVE held nothing; PLAYER CH only with MULTI, GLO k/n; CLICK OFF/ON; the SMK: MODE CONTROL asked, < > and the pads nothing" "$OUT/lnp_glo23_${b%%:*}"
+done
 # LIVEnPERF 2.2 (ux/lectura-1m, Jim 2026-12-18): STAGE read at 1 m, FM-1 and SMK-37, ASan + UBSan, nothing cut
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \

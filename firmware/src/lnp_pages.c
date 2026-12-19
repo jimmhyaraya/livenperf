@@ -189,8 +189,8 @@ UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
 {
     uint32_t n = t == TRK_DRUM ? lnp_drum_snd : t < NPART ? lnp_tsnd[t] : LNP_NONE;
     if (lnp_glo_page()) {                                /* GLO: the page's title, not a sound */
-        uint32_t k = page_pos(&n);
-        str_cpy(b, k >= 1u && k <= NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k - 1u] : "", 16);
+        uint32_t k = lnp_glo_idx(cur_page()->graph, &n, &n);   /* (2.3: by the table, PLAYER CH may be hidden) */
+        str_cpy(b, k < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k] : "", 16);
         return 1;
     }
     if (lnp_pv.on && lnp_pv.trk == t)                    /* (SOUNDS browsing: what is heard, Jim 2026-12-04) */
@@ -2593,9 +2593,11 @@ UI_SMALL static void lnp_knob_map(uint32_t slot)
         return;
     if (song.playing || transport_req || lnp_show) {
         ui_message("STOP FIRST");
-    } else if (slot == 4u) {
+    } else if (slot == 4u && lnp_armed(0xD4u, "CALIB")) {   /* (2.3, UX's GLO review 5.2: SAVE twice, as DEVICE
+                                                          * SETUP's CALIB; was at the first SAVE) */
         panel_setup();                                   /* (the screens it draws, then this page again) */
-    } else if (slot == 5u && lnp_armed(0xD7u, "INIT MAP")) {
+    } else if (slot == 5u && lnp_armed(0xD7u, "FACTORY MAP")) {   /* (2.3, UX 5.5: one word for the maps' reset, as
+                                                          * REMOTE MAP's; was INIT MAP) */
         panel = PANEL_DEFAULT;
         layers_init();
         ui_message("FACTORY MAP");
@@ -2652,6 +2654,15 @@ UI_SMALL static int lnp_act_do(void)
         ui.force = 1;
         return 1;
     }
+#if BOARD_SMK37
+    if (t->g == GR_LMAP && ui.arm == 0xDDu) {            /* (2.3) BUTTON MAP: MODE CONTROL asked by KNOB 2, SAVE: done */
+        lnp_act_run = 1;
+        lnp_knob(GR_LMAP, 1, 1);
+        lnp_act_run = 0;
+        ui.force = 1;
+        return 1;
+    }
+#endif
     if (t->g == GR_UNEW) {                               /* (1.4) NEW: SAVE starts it */
         lnp_usub = 0, lnp_act = 0;
         lnp_u_new(ui.uslot, lnp_new_eng());
@@ -3579,6 +3590,8 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
 {
     if (slot == 0u) {
         lnp_pact = (uint8_t)clamp((int32_t)lnp_pact + steps, 0, LNP_PA - 1);
+        if (lnp_plearn)
+            ui_message("LEARN OFF");                     /* (2.3, UX's GLO review 5.7: "PRESS A PEDAL" stayed) */
         lnp_plearn = 0, lnp_ppend = 0;
         return;
     }
@@ -3589,7 +3602,11 @@ UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TY
         }
         lnp_ppend = 0;
         lnp_plearn = (uint8_t)(lnp_act_run ? !lnp_plearn && lnp_mch : steps > 0 && lnp_mch);   /* (SAVE: on / off) */
-        ui_message(!lnp_mch ? "PEDAL CH: GLO 4" LNP_GLO_OF : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
+        {
+            char m[28];                                  /* (2.3: "GLO k/n" by the table, lnp_glo_ref) */
+            lnp_glo_ref(m, sizeof m, "PEDAL CH: ", GR_LMCH, "");
+            ui_message(!lnp_mch ? m : lnp_plearn ? "PRESS A PEDAL" : "LEARN OFF");
+        }
         return;
     }
     if (slot == 2u) {                                /* (1.0.1, Jim 2026-12-10) TAP in 6/8, 12/8: the dotted beat or */
@@ -3691,10 +3708,20 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
                                        (uint32_t)clamp((int32_t)LNP_R0_LR(lnp_set.rsv[0]) + (steps > 0 ? 1 : -1), 0, 3) << 3);
             lnp_set_touch();
         } else if (slot == 1u && (steps > 0) != (lnp_ctl_want != 0u)) {   /* (2.0) MODE: SYNTH / CONTROL (lnp_ctl.c) */
-            if (song.playing || transport_req)
+            if (song.playing || transport_req) {
                 ui_message("STOP FIRST");
-            else
-                lnp_ctl_want = (uint8_t)(steps > 0), lnp_set_touch();
+            } else if (steps <= 0) {
+                lnp_ctl_want = 0, lnp_set_touch();
+            } else if (!lnp_act_run) {                   /* (2.3, UX's GLO review 5.2: CONTROL, no sound, never at a
+                                                          * turn: the knob asks, SAVE (PARA) does it, lnp_act_do; any
+                                                          * other control or the page left is a no, as every question) */
+                if (ui.arm != 0xDDu)
+                    lnp_armed(0xDDu, "");
+                ui.arm_t = UI_ARM_T, lnp_turned = 0;     /* (the turn that asked is not its no: lnp_arm_poll) */
+                ui_message("SAVE: CONTROL, NO SOUND");   /* (23 letters, ui.msg) */
+            } else if (lnp_armed(0xDDu, "")) {
+                lnp_ctl_want = 1, lnp_set_touch();
+            }
         }
         lnp_knob_map(slot);
         break;
