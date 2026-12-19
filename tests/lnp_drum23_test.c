@@ -198,8 +198,13 @@ int main(void)
     FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* D3: none free */
          drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
          hold(B_SAVE);
-         CHECK(msg_is("NO FREE USER GROOVE") && lnp_drum_grv() == 1u && lnp_grv_edited() && !lnp_unsaved(),
-               "D3: no USER free: said, ROCK edited still, the bank saved (%s)", ui.msg_t ? ui.msg : ""));
+         CHECK(msg_is("NO FREE USER GROOVE") && lnp_drum_grv() == 1u && lnp_grv_edited() && lnp_unsaved(),
+               "D3: no USER free: said, ROCK edited still (unsaved: 2.3, V23-01), the bank saved (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* (2.3, QA VIBE V23-01) */
+         CHECK(lnp_grv_edited() && lnp_unsaved(), "V23-01: the GRID edited: the bank unsaved");
+         press(B_HOME); { uint32_t b0 = lnp_cur; fm1_ms += 1000; knob_now(EN_PRESET, lnp_at(lnp_cur, lnp_spos) > 0 ? -1 : 1);
+         CHECK(lnp_cur == b0 && ui.msg_t && strstr(ui.msg, "NOT SAVED") && lnp_grv_edited(),
+               "V23-01: the next bank asks, the edit kept (%s)", ui.msg); });
     FORK(stage(); press(B_SEQ); press(B_SEQ);           /* D3: not edited: as ever */
          hold(B_SAVE);
          CHECK(msg_is("BANK SAVED") && !lnp_ugr(0) && lnp_drum_grv() == 1u, "D3: not edited: %s", ui.msg_t ? ui.msg : ""));
@@ -276,6 +281,25 @@ int main(void)
          for (i = 0; t && i < t->n; i++)
              CHECK((t->a[i] >> 3) != LA_ENTER && (t->a[i] >> 3) != LA_LOAD, "D5: no ENTER, no LOAD (%u)", i));
 
+    /* (2.3, QA VIBE V23-04, UX) a preset's page opened from the drums: HOME back on the drums, then where they go */
+    FORK(stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
+         CHECK(on_drum_page() && drum_page == 1u, "V23-04: STAGE > SEQ x3: KIT");
+         press(B_ENV);
+         CHECK(!on_drum_page() && cur_page()->fam == FAM_ENV, "V23-04: KIT > ENV");
+         press(B_HOME);
+         CHECK(on_drum_page() && drum_page == 1u, "V23-04: ENV, HOME: KIT (%x)", g_now());
+         press(B_HOME);
+         CHECK(lnp_stage, "V23-04: KIT, HOME: STAGE"));
+    FORK(stage(); press(B_SAVE); knob(EN_PRESET, 1); press(B_SEQ);
+         CHECK(g_now() == GR_LGRV, "V23-04: BANKS > SEQ: GROOVE");
+         press(B_EDIT); press(B_FX);
+         CHECK(cur_page()->fam == FAM_FX, "V23-04: GROOVE > EDIT > FX");
+         press(B_HOME);
+         CHECK(cur_page()->fam == FAM_EDIT, "V23-04: FX, HOME: EDIT");
+         press(B_HOME);
+         CHECK(g_now() == GR_LGRV, "V23-04: EDIT, HOME: GROOVE (%x)", g_now());
+         press(B_HOME);
+         CHECK(g_now() == GR_LLIB, "V23-04: GROOVE, HOME: BANKS (%x)", g_now()));
     /* D6: HOME's four origins, and none */
     FORK(stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          CHECK(on_drum_page() && drum_page == 1u, "D6: STAGE > SEQ x3: KIT");

@@ -64,6 +64,7 @@ UI_SMALL static uint32_t lnp_mix_pos(uint32_t *n)
 /* (2.1, Jim 2026-12-18) a preset's pages (EDIT ENV LFO FX SEL ARP) and the drums' (SEQ: GROOVE GRID KIT DRUM) open by
  * their button from anywhere, HOME goes back where it was: a page of the tree (a list, a bank's page, MIX, GLO) is where
  * they were opened from (lnp_ret); from one of them to another, the first one's kept. STAGE: lnp_from_stg */
+static uint32_t lnp_drum_sib_at(void);
 UI_SMALL static int lnp_ret_sub(void)                    /* the page shown is a preset's or the drums' */
 {
     const page_t *pg = cur_page();
@@ -82,6 +83,12 @@ UI_SMALL static int lnp_on_open_family(uint32_t fam)   /* 1: opened from the sta
 {
     int st = lnp_stage;
     uint32_t f = cur_page()->fam;
+    if (fam == FAM_SAVE || fam == FAM_GLO || st || ui.home || ui.menu || LNP_SEQ_UI)
+        lnp_pdr = 0;                                     /* (2.3, V23-04: from the drums' pages, below; from a preset's */
+    else if (on_drum_page() || cur_page()->graph == GR_LGRV)   /* page to another the drums' kept) */
+        lnp_pdr = (uint8_t)(lnp_drum_sib_at() + 1u), lnp_pdr_r[0] = lnp_ret, lnp_pdr_r[1] = lnp_from_stg;
+    else if (!lnp_ret_sub())
+        lnp_pdr = 0;
     if (st)
         lnp_from_stg = 1;
     lnp_ret = (uint8_t)(fam == FAM_SAVE || fam == FAM_GLO ? 0u : lnp_ret_here());   /* (2.1) */

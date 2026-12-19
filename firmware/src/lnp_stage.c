@@ -1000,7 +1000,9 @@ UI_SMALL static int lnp_unsaved(void)
 {
     uint32_t c = lnp_cap_crc();
     if (lnp_pats_unsaved())                              /* (2.0, the coordinator: another sound chosen is not an edit) */
-        return 1;                                        /* (0.9: a long PAT, the bank's, edited) */                                        /* (0.7: the parts hidden, a track on another of its sounds) */
+        return 1;
+    if (lnp_grv_edited())                                /* (2.3, QA VIBE V23-01: the GRID edited, not stored: a bank */
+        return 1;                                        /* change asks NOT SAVED, the mark red; SAVE held stores it, D3) */                                        /* (0.9: a long PAT, the bank's, edited) */                                        /* (0.7: the parts hidden, a track on another of its sounds) */
     if (lnp_load_crc == LNP_CRC_LATER && !LNP_ED_STAGING())
         lnp_load_crc = c;
     return c && c != lnp_load_crc;
@@ -1020,6 +1022,10 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
             return;
         }
         lnp_ask = 0;
+        if (lnp_grv_edited()) {                          /* (2.3: the GRID edited goes with the bank, as SAVE held) */
+            uint32_t u = 0;
+            (void)lnp_grv_keep(&u);
+        }
         if (lnp_put(lnp_cur, 1) == 2) {
             ui_message("SAVE FAILED");
             ui.force = 1;
@@ -1223,6 +1229,7 @@ UI_SMALL static void lnp_open_idx(uint32_t i)
     lnp_stage = 0;
     lnp_from_stg = 0;
     lnp_ret = 0;                                         /* (2.1: a page of the tree: HOME by the tree from here) */
+    lnp_pdr = 0;
     lnp_spk = 0;
     lnp_newnm = 0;
     lnp_fk = 0xFFu;                                      /* (the knob's view: the page's 2 x 2 again) */
@@ -1503,6 +1510,14 @@ UI_SMALL static void lnp_home_tap(void)
         page_entered();
         return;
     }
+    if (lnp_pdr && sub && !dr && !ui.menu) {             /* (2.3, QA VIBE V23-04, UX: a preset's page opened from the */
+        uint32_t i = lnp_pdr - 1u;                       /* drums: back on that drums' page, where they go back kept) */
+        lnp_pdr = 0;
+        lnp_drums_open(i);
+        lnp_ret = lnp_pdr_r[0], lnp_from_stg = lnp_pdr_r[1];
+        return;
+    }
+    lnp_pdr = 0;
     lnp_from_stg = 0;
     lnp_ret = 0;
     lnp_dpre = 0;
@@ -1672,6 +1687,7 @@ UI_SMALL static void lnp_seq_tap(void)
     }
     r = (uint8_t)lnp_ret_here(), fs = lnp_stage;         /* (2.1: HOME goes back where SEQ was tapped) */
     lnp_dpre = 0;
+    lnp_pdr = 0;                                         /* (2.3: the drums opened again: their own way back) */
     if (!LNP_SEQ_UI && !lnp_stage && !ui.menu && !ui.home && lnp_ret_sub()) {   /* (a preset's page: there, not where */
         lnp_dpre = r = (uint8_t)(ui.page + 1u);          /* it came from; 2.2 fell on DRUMS 3/5) */
         lnp_dpre_r[0] = lnp_ret, lnp_dpre_r[1] = lnp_from_stg, lnp_dpre_r[2] = lnp_fx_back, lnp_dpre_ue = lnp_uedit;
