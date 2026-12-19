@@ -1435,13 +1435,17 @@ int main(int argc, char **argv)
     ui.force = 1;
     ydraw();
     yshot("menu_velocity");
-    ycheck(mtab_rows(MTAB_DISPLAY) == 6u && mtab_first(MTAB_DISPLAY) == MI_COLOR,
-           "MENU > DISPLAY: no SCOPE, no HOME (0.3.1, JJ: no scope in the Yei)");
-    ui.menu_sel = MI_SCROFF;
+    ycheck(MTAB_COUNT == 5u && !strcmp(MTAB_NAME[0], "CONTROL") && MI_TAB[MI_COLOR] >= MTAB_COUNT &&
+           MI_TAB[MI_SCOPE] >= MTAB_COUNT && mtab_first(0) < MI_COUNT,
+           "MENU: no DISPLAY tab (0.4, JJ): CONTROL first");
+    palette_apply();
+    ycheck((ui_prefs & PREF_LARGE) && (ui_prefs & PREF_ANIM_OFF) && ui_style == 0,
+           "MENU: LARGE on, ANIM off, FLAT, fixed (0.4)");
+    ui.menu_sel = (uint8_t)mtab_first(0);
     mt.pos = 0;
     ui.force = 1;
     ydraw();
-    yshot("menu_display");
+    yshot("menu_first");
     ui.menu_sel = MI_SELECT;
     mt.pos = (int16_t)(MTAB_CONTROL * MT_ONE);
     ui.force = 1;

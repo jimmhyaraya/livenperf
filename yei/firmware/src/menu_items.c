@@ -68,13 +68,13 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR", "STYLE", "LARGE", "ANIM",
  * joins a tab here. Tabs are in the order the device shows them; a tab's index is what the editor is told, not an id
  * (1.2: MIDI came in before SYSTEM, SYSTEM's index 3 -> 4) */
 #if YEI                                                 /* (Yei 0.3: VELOCITY its own tab, 4 rows: AUDIO had 8) */
-enum { MTAB_DISPLAY, MTAB_CONTROL, MTAB_AUDIO, MTAB_VELO, MTAB_MIDI, MTAB_SYSTEM, MTAB_COUNT };
+enum { MTAB_CONTROL, MTAB_AUDIO, MTAB_VELO, MTAB_MIDI, MTAB_SYSTEM, MTAB_COUNT, MTAB_DISPLAY = MTAB_COUNT };   /* (DISPLAY: none) */
 #else
 enum { MTAB_DISPLAY, MTAB_CONTROL, MTAB_AUDIO, MTAB_MIDI, MTAB_SYSTEM, MTAB_COUNT };
 #endif
 #define MTAB_ROWS 8u
-#if YEI
-static const char *const MTAB_NAME[MTAB_COUNT] = {"DISPLAY", "CONTROL", "AUDIO", "VELO", "MIDI", "SYSTEM"};
+#if YEI                                 /* (0.4, JJ: no DISPLAY tab; its values fixed, favorites.c palette_apply) */
+static const char *const MTAB_NAME[MTAB_COUNT] = {"CONTROL", "AUDIO", "VELO", "MIDI", "SYSTEM"};
 #else
 static const char *const MTAB_NAME[MTAB_COUNT] = {"DISPLAY", "CONTROL", "AUDIO", "MIDI", "SYSTEM"};
 #endif

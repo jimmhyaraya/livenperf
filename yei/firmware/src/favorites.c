@@ -49,6 +49,12 @@ static const char *palette_name(uint32_t v) { return v == NPALETTES ? "CUSTOM" :
 /* the palette in use into gfx.c (the settings changed under it: a start, an import, a restore, a STYLE change) */
 static void palette_apply(void)
 {
+#if YEI                                                 /* (0.4, JJ: no DISPLAY tab) the menus black and white (HI-CON), */
+    favorites.factory[15][30] |= 32u | 2u;              /* big letters, no animation (ui.c ui_prefs: PREF_LARGE, */
+    favorites.factory[15][29] = 0;                      /* PREF_ANIM_OFF), FLAT (ui_style) */
+    palette_set(7u);
+    return;
+#endif
     if (cpal_on()) {
         palette_custom_load(ui_cpal);
         palette_set(NPALETTES);

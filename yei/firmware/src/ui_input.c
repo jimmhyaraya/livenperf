@@ -1736,6 +1736,8 @@ static void ui_input(void)
         } else {
             ui.menu = 1;                                /* (at the tab and row it was left at) */
 #if YEI
+            if (MI_TAB[ui.menu_sel % MI_COUNT] >= MTAB_COUNT)   /* (0.4: a row no tab shows: CONTROL's first) */
+                ui.menu_sel = (uint8_t)mtab_first(0);
             if (velo_syn(TSEL->eng_req) < VELO_NSYN)    /* (VELO SYNTH: the synth playing) */
                 velo_pick = (uint8_t)velo_syn(TSEL->eng_req);
 #endif
