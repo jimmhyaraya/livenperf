@@ -292,13 +292,18 @@ UI_SMALL static void lnp_stage_play_tri(int32_t x, int32_t y, uint16_t c)   /* "
         cv_rect(x + k, y + k, 1, 11 - 2 * k, c);
 }
 /* the engine's line (107): the engine (a layer: "+ LAYER" and its name instead), Show's counter, OCT, dim, left; the next preset (or
- * the part waiting for the bar) right, when it fits */
-UI_SMALL static void lnp_stage_engl(uint32_t sel, uint32_t n, const char *eng, uint32_t lay)
+ * the part waiting for the bar, END) right, when it fits. st: the states alone (OCT, what waits), the list's last row
+ * (y: the capitals') */
+UI_SMALL static void lnp_stage_engl(uint32_t sel, uint32_t n, const char *eng, uint32_t lay, int32_t y, int st)
 {
     char b[24], e2[10];
-    int32_t x = 6, y = LNP_SY_ENG - 2, w;
+    int32_t x = 6, w;
     uint16_t rc = C_DIM;
-    if (lay != LNP_NONE && lay < LNP_SNDS) {             /* (2.0: the layer, in its purple) */
+    y -= 2;
+    if (st || lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (something waits for the bar: the engine left out,
+                                                          * the room for what waits) */
+        x = 6 - 16;
+    } else if (lay != LNP_NONE && lay < LNP_SNDS) {             /* (2.0: the layer, in its purple) */
         lnp_lbl_n = 12;
         str_cpy(b, "+ LAYER ", sizeof b);
         w = (int32_t)lnp_place_info(lay, b + 8, e2);
@@ -310,7 +315,7 @@ UI_SMALL static void lnp_stage_engl(uint32_t sel, uint32_t n, const char *eng, u
         str_cpy(b, eng, 10);
         x = cv_text(x, y, &FONT_S, b, C_DIM);
     }
-    if (lnp_show) {                                      /* (13: "WHEEL  3/12", the counter left the header) */
+    if (lnp_show && !st) {                                      /* (13: "WHEEL  3/12", the counter left the header) */
         fmt_int(b, (int32_t)sel + 1);
         str_cpy(b + str_len(b), "/", 2);
         fmt_int(b + str_len(b), (int32_t)n);
@@ -329,7 +334,7 @@ UI_SMALL static void lnp_stage_engl(uint32_t sel, uint32_t n, const char *eng, u
         else if (str_cpy(b, "> ", sizeof b), !lnp_scn_name(lnp_qscn, b + 2))
             str_cpy(b + 2, "PART ", 6), fmt_int(b + 7, (int32_t)lnp_qscn + 1);
         rc = (ui.frame / 8u) & 1u ? (e ? RGB(255, 60, 60) : LNP_SCOL[lnp_scn_col(lnp_qscn)]) : C_HI;
-    } else if (sel + 1u < n) {
+    } else if (sel + 1u < n && !st) {
         lnp_lbl_n = 12;
         w = (int32_t)lnp_place_info(lnp_place_of(sel + 1u), b, e2);
         lnp_lbl_n = 8;
@@ -370,7 +375,7 @@ UI_SMALL static int lnp_stage_sounds(void)
             }
             eng[9] = 0;
             if (LNP_VIS(LNP_SY_ENG - 2, LNP_SY_ENG + 14))
-                lnp_stage_engl(sel, n, eng, lay);
+                lnp_stage_engl(sel, n, eng, lay, LNP_SY_ENG, 0);
             return 0;
         }
     }
@@ -378,7 +383,10 @@ UI_SMALL static int lnp_stage_sounds(void)
         return 1;
     on = sel < n;
     c = on ? sel : 2u;
-    for (r = 0; r < 5u; r++) {
+    k = song.octave || lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE;   /* (OCT, what waits: the last row's place) */
+    if (k)
+        lnp_stage_engl(sel, n, "", LNP_NONE, LY[4], 1);
+    for (r = 0; r < 5u - k; r++) {
         uint32_t i = c + r - 2u, p;
         int32_t y = LY[r];
         if (c + r < 2u || i >= n)

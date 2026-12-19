@@ -534,10 +534,13 @@ static int sound_nn(uint32_t *n, uint32_t *N)              /* the last "PRESET n
         if (p && sscanf(p + 7, "%u/%u", n, N) == 2)
             return 1;
     }
-    for (i = (int32_t)ntx - 1; lnp_show && i >= 0; i--) {   /* (2.2, UX 13: Show's counter "3/12" on the engine's line,
-                                                          * drawn after the header's "2/3") */
-        char e;
-        if (sscanf(qtx[i].s, "%u/%u%c", n, N, &e) == 2)
+    for (i = (int32_t)ntx - 1; lnp_show && i >= 0; i--) {   /* (2.2, UX 13: Show's counter "3/12" on the engine's line;
+                                                          * the header's place "2/3" (its strip drawn again later) is
+                                                          * not it) */
+        char e, pl[16];
+        int32_t at = lnp_at(lnp_cur, lnp_spos);
+        snprintf(pl, sizeof pl, "%d/%u", at + 1, lnp_set.n);
+        if (sscanf(qtx[i].s, "%u/%u%c", n, N, &e) == 2 && (at < 0 || strcmp(qtx[i].s, pl)))
             return 1;
     }
     return 0;
@@ -598,9 +601,10 @@ static void screen_check(void)
         return;
     }
 #endif
-    for (i = pos_now() > 3u ? pos_now() - 3u : 0u; i < (pos_now() ? pos_now() + 2u : 5u) && i < v.n; i++)   /* (2.2,
-                                                          * UX 13: the marked row, two above, two below; none chosen:
-                                                          * the first five) */
+    for (i = pos_now() > 3u ? pos_now() - 3u : 0u; i < (pos_now() ? pos_now() + 2u : 5u) - (song.octave ||
+         lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) && i < v.n; i++)   /* (2.2, UX 13: the marked row, two above,
+                                                          * two below, the last one OCT / what waits when there is; none
+                                                          * chosen: the first five) */
         if (!name_drawn(v.s[i].nm))
             viol("C_LIST4", sg, "%s: list row %u \"%s\" (chosen %u of %u) not drawn", where_(), i + 1u, v.s[i].nm,
                  pos_now(), v.n);
