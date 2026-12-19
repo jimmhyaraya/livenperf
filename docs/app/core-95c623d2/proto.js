@@ -131,7 +131,7 @@ export const parse = {
     const r = new Reader(a);
     const o = { version: r.s(), nengines: r.b(), pcount: r.b(), gcount: r.b(), nstep: r.b(), pe0: r.b() };
     o.engines = Array.from({ length: o.nengines }, () => r.s());
-    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer", "board"]) o[k] = r.more ? r.b() : 0;   // (board: 0 FM-1, 1 SMK-37, 2 VIBE)
+    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer", "board", "rel"]) o[k] = r.more ? r.b() : 0;   // (board: 0 FM-1, 1 SMK-37, 2 VIBE; rel: the release, major*10+minor, 21 = 2.1; 0 = 2.0.x or older)
     return o;
   },
   [CMD.BK_LIST](a) {

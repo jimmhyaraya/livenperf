@@ -89,7 +89,7 @@ const r0up = (r) => (r & R0_MK ? r : r | R0_MK | R0_GDONE);   // (lnp_song.c LNP
 export const KNOBS = ["ABS", "REL64", "REL2C"];
 export const LR = ["AUTO", "SONGS", "PAGES", "OFF"];
 export const MODE = ["SYNTH", "CONTROL"];
-export const PADS = ["STAGE", "PLAY", "SOUNDS", "SONG+TRACKS"];   // (2.0: SOUNDS = pad p is place p; STAGE and SONG+TRACKS: the 4 pads are SOUND-, SOUND+, STOP, DRUMS)
+export const PADS = ["STAGE", "PLAY", "SOUNDS", "SONG+TRACKS", "ENGINE"];   // (2.0: SOUNDS = pad p is place p; STAGE and SONG+TRACKS: the 4 pads are SOUND-, SOUND+, STOP, DRUMS)
 export const PUNCH = ["LOOP 4", "LOOP 8", "LOOP 16", "LOOP 32", "STUTTER", "REVERSE", "STOP", "HALF", "LOW", "HIGH", "PHONE",
   "CRUSH", "ALIAS", "GATE", "ECHO", "WOBBLE", "KILL LOW", "KILL MID", "KILL HIGH", "REWIND", "OCT UP", "FLANGER", "AUTO-PAN",
   "FREEZE", "LOOP 8T", "MONO", "FADE OUT"];                  // (punch.c PUNCH_NAME: the order is the stored number)
@@ -104,7 +104,7 @@ export function decodeUnitBits(o) {
     punch: pf < PUNCH.length ? pf : 4,                      // (none stored: STUTTER)
     knobs: hasRmt(o) ? Math.min(o[RMT + 2], 2) : null,
     mode: hasRmt(o) ? (o[RMT + 54] >> 2) & 1 : null,
-    pads: (o[EXT + 6] & 0xFC) === 0xA0 ? o[EXT + 6] & 3 : 0,
+    pads: (o[EXT + 6] & 0xF8) === 0xA0 && (o[EXT + 6] & 7) < 5 ? o[EXT + 6] & 7 : 0,
   };
 }
 // write one value into the object's bytes (o: the decoded setlist's raw, changed in place)
@@ -115,7 +115,7 @@ export function setUnitBit(o, key, v) {
   else if (key === "punch") o[RSV2] = (o[RSV2] & 0x83) | ((Math.min(v, PUNCH.length - 1) & 31) << 2);
   else if (key === "knobs" && hasRmt(o)) o[RMT + 2] = Math.max(0, Math.min(2, v));
   else if (key === "mode" && hasRmt(o)) o[RMT + 54] = (o[RMT + 54] & ~4) | (v ? 4 : 0);
-  else if (key === "pads") o[EXT + 6] = 0xA0 | (v & 3);
+  else if (key === "pads") o[EXT + 6] = 0xA0 | (v & 7);
   else return false;
   return true;
 }
