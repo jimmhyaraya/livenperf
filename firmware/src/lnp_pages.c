@@ -2841,7 +2841,7 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
     if (steps <= 0)
         return;
     if (slot == 2u) {                                /* STORE: the drum steps into this USER (full: SAVE twice) */
-        if (lnp_ugr(us) && !lnp_armed(0xDAu, "STORE GROOVE"))
+        if (lnp_ugr(us) && !lnp_armed(0xDAu, "STORE"))   /* (the USER named after it: 23 letters) */
             return;
         rc = lnp_grv_store(us);
         str_cpy(m, "STORED IN USER ", sizeof m);
@@ -2850,7 +2850,7 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
     } else if (slot == 3u) {
         if (!lnp_ugr(us)) {
             ui_message("EMPTY GROOVE");
-        } else if (lnp_armed(0xDBu, "CLEAR GROOVE")) {
+        } else if (lnp_armed(0xDBu, "CLEAR")) {
             rc = lnp_ugr_save(us, 1);
             if (!rc && lnp_drum_grv() == LNP_NGROOVE + 1u + us)
                 lnp_groove_put(LNP_NGROOVE + 1u + us);   /* (the bank's: what is heard and shown, emptied too) */

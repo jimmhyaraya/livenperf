@@ -207,7 +207,12 @@ int main(void)
          press(B_SEQ); grid_edit(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          CHECK(g_now() == GR_LGRV && lnp_grv_edited(), "D3: GROOVE after the GRID edited");
          ui.force = 1; frames(2);
-         CHECK(ink_at("ROCK  EDITED", 14, Y_GRAPH + 2, C_HI), "D3: GROOVE's title ROCK  EDITED"));
+         CHECK(ink_at("ROCK  EDITED", 14, Y_GRAPH + 2, C_HI), "D3: GROOVE's title ROCK  EDITED");
+         hold(B_SAVE);                                   /* (SAVE held on GROOVE too, no action run, no page change) */
+         CHECK(g_now() == GR_LGRV && msg_is("GRV USER 1 + BANK SAVED") && lnp_ugr(0) && !lnp_grv_edited(),
+               "D3: GROOVE, SAVE held: %s", ui.msg_t ? ui.msg : "");
+         knob(EN_K1, -1);
+         CHECK(lnp_drum_grv() == LNP_NGROOVE && !msg_is("NOT SAVED: AGAIN TO GO"), "D3: stored: KNOB 1 goes at once"));
 
     /* D4 */
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
@@ -253,10 +258,15 @@ int main(void)
          press(B_SAVE);
          CHECK(lnp_ugr(2) && lnp_drum_grv() == LNP_NGROOVE + 3u && msg_is("STORED IN USER 3"), "D5: STORE: %s",
                ui.msg_t ? ui.msg : "");
+         knob(EN_K4, 1); knob(EN_K2, -1); knob(EN_K2, 1);   /* (STORE into a full USER: SAVE twice) */
+         press(B_SAVE);
+         CHECK(ui.arm && strstr(ui.msg, "AGAIN: STORE USER 3"), "D5: STORE onto USER 3: asked (%s)", ui.msg);
+         press(B_SAVE);
+         CHECK(msg_is("STORED IN USER 3"), "D5: SAVE again: stored (%s)", ui.msg);
          knob(EN_K4, 2);
          CHECK(!strcmp(col_val(3, 0), "CLEAR") && !strcmp(col_val(1, 0), "USER 3"), "D5: CLEAR of USER 3");
          press(B_SAVE);
-         CHECK(lnp_ugr(2) && ui.arm, "D5: CLEAR: asked first");
+         CHECK(lnp_ugr(2) && ui.arm && strstr(ui.msg, "AGAIN: CLEAR USER 3"), "D5: CLEAR: asked first (%s)", ui.msg);
          press(B_SAVE);
          CHECK(!lnp_ugr(2) && !steps_on() && msg_is("GROOVE CLEARED"), "D5: CLEAR: SAVE again, gone, the bank's steps too"));
     FORK(const lnp_acts_t *t; stage(); press(B_SEQ); t = lnp_acts();
