@@ -2,6 +2,8 @@
 /* LIVEnPERF 0.7 quick start ("tocar al tiro", Product Owner / Jim 2026-12-08) on the editor harness's RAM flash:
  *   - a unit with nothing stored boots on the factory song MY ATUN (lnp_atun, lnp_parts.c): the set's only song,
  *     7 sounds of its own (the drums the 7th) and 9 factory sounds by reference, PART A on sounds 1, 4 and 5
+ *     (2.3, Jim 2026-12-19: 3 factory banks, MYGIRLS, MYATUN (was MY ATUN), MYMILA, the set in that order; it boots
+ *     on MYGIRLS, the same shape: 15 sounds by reference, place 16 free; tests/lnp_fbank_test.c checks the three)
  *   - a second boot does not make it again; the power-on hint HOLD EDIT FOR SOUNDS (never in Show)
  *   - EDIT held 1 s: LIBRARY; KNOB 4 picks where SAVE stores (SONG 1..16, USER); SAVE asks in a box, SAVE again
  *     stores, HOME says NOT STORED; the drums only in 1..7; stopped only
@@ -92,10 +94,13 @@ int main(void)
 
     /* the factory song */
     s = lnp_song(0);
-    CHECK(lnp_used(0) && s && !strncmp(s->name, "MY ATUN", 8), "MY ATUN in song 1");
-    for (i = 1; i < LNP_SONGS; i++)
-        CHECK(!lnp_used(i), "only song 1 (%u used)", (unsigned)i);
-    CHECK(lnp_set.n == 1u && lnp_set.slot[0] == 0u, "the set: MY ATUN alone (%u)", (unsigned)lnp_set.n);
+    CHECK(lnp_used(0) && s && !strncmp(s->name, "MYGIRLS", 8), "MYGIRLS in song 1 (2.3; MY ATUN alone before)");
+    CHECK(lnp_used(1) && lnp_song(1) && !strncmp(lnp_song(1)->name, "MYATUN", 7), "MYATUN in song 2 (2.3)");
+    CHECK(lnp_used(2) && lnp_song(2) && !strncmp(lnp_song(2)->name, "MYMILA", 7), "MYMILA in song 3 (2.3)");
+    for (i = 3; i < LNP_SONGS; i++)
+        CHECK(!lnp_used(i), "only songs 1..3 (%u used)", (unsigned)i);
+    CHECK(lnp_set.n == 3u && lnp_set.slot[0] == 0u && lnp_set.slot[1] == 1u && lnp_set.slot[2] == 2u,
+          "the set: MYGIRLS, MYATUN, MYMILA (%u)", (unsigned)lnp_set.n);
     CHECK(lnp_cur == 0u && lnp_stage && !lnp_show, "boots on it, STAGE, rehearsal (%u)", (unsigned)lnp_cur);
     for (i = 0; i < LNP_SNDS; i++)                      /* (2.0: 15 factory references in a row, place 16 free) */
         CHECK(lnp_snd_kind(s, i) == (i == LNP_SNDS - 1u ? LNP_SND_EMPTY : LNP_SND_PART) && !lnp_su(&s->snd[i]),
@@ -103,32 +108,36 @@ int main(void)
     CHECK(s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM, "2.0: the song's own drums");
     {
         char nm[16];
-        lnp_snd_label(nm, 0, 0);                         /* (1.4.1: the preset's name, the song keeps none) */
-        CHECK(!strncmp(nm, "TINE EP", 8), "sound 1 TINE EP (%s)", nm);
+        lnp_snd_label(nm, 1, 0);                         /* (1.4.1: the preset's name, the song keeps none) */
+        CHECK(!strncmp(nm, "TINE EP", 8), "MYATUN's sound 1 TINE EP (%s)", nm);   /* (2.3: song 2) */
+        CHECK(s->snd[0].kind == LNP_SND_PART && !strcmp(ENGINES[s->snd[0].engine]->presets[s->snd[0].preset].name,
+                                                         "DIGI PIANO"), "MYGIRLS's sound 1 DIGI PIANO (2.3)");
     }
     CHECK(lnp_tsnd[0] == 0u && (!lnp_parts_on || (lnp_tsnd[1] == 3u && lnp_tsnd[2] == 4u)) && lnp_drum_snd == LNP_PL_DRUM,
           "PART A: sound 1 (with parts: 4, 5), the song's drums (%u %u %u)", lnp_tsnd[0], lnp_tsnd[1], lnp_tsnd[2]);
     CHECK(!strncmp(lnp_scn[0].name, "PART A", 6), "the part's name");
     {   /* (1.4.5, Jim) PLAY on the factory song: the drums play (its part: the groove ROCK, 2.0, Jim 2026-12-17; it was
-         * POP), its kit loaded: 80S, not muted */
+         * POP), its kit loaded: 80S, not muted. (2.3: it boots on MYGIRLS: POP on DISCO; MYATUN keeps ROCK on 80S) */
         char g[12];
         uint32_t k, hits = 0;
         lnp_groove_name(lnp_scn_groove(&lnp_scn[0]), g);
         for (k = 0; k < 16u; k++)
             hits += dstep_mask(&trk[TRK_DRUM].dstep[k]) != 0u;
-        CHECK((lnp_scn[0].drum & 1u) && !strcmp(g, "ROCK") && hits >= 8u, "PART A: the drums on, ROCK (%s, %u steps)", g,
+        CHECK((lnp_scn[0].drum & 1u) && !strcmp(g, "POP") && hits >= 8u, "PART A: the drums on, POP (%s, %u steps)", g,
               (unsigned)hits);
-        CHECK(s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM && LNP_SP(&s->snd[LNP_PL_DRUM], P_E0) == LNP_ATUN_KIT &&
-              TDRUM->p[P_E0] == LNP_ATUN_KIT && !strcmp(DRUM_KIT_NAMES[TDRUM->p[P_E0]], "80S") &&
+        CHECK(s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM && LNP_SP(&s->snd[LNP_PL_DRUM], P_E0) == DRUM_SAMPLED + 15u &&
+              TDRUM->p[P_E0] == DRUM_SAMPLED + 15u && !strcmp(DRUM_KIT_NAMES[TDRUM->p[P_E0]], "DISCO") &&
               !LNP_KIT_OFF((uint32_t)TDRUM->p[P_E0]) && !lnp_drums_muted(),
-              "the song's kit: 80S, loaded, not muted (%d, %d)", LNP_SP(&s->snd[LNP_PL_DRUM], P_E0), TDRUM->p[P_E0]);
+              "the song's kit: DISCO, loaded, not muted (%d, %d)", LNP_SP(&s->snd[LNP_PL_DRUM], P_E0), TDRUM->p[P_E0]);
+        CHECK(LNP_SP(&lnp_song(1)->snd[LNP_PL_DRUM], P_E0) == LNP_ATUN_KIT &&
+              !strcmp(DRUM_KIT_NAMES[LNP_ATUN_KIT], "80S"), "MYATUN's kit: 80S (2.3: song 2)");
     }
-    CHECK(song.g[G_BPM] == 100, "100 BPM (%d)", song.g[G_BPM]);
+    CHECK(song.g[G_BPM] == 104 && lnp_song(1)->bpm == 100, "104 BPM (MYATUN 100) (%d)", song.g[G_BPM]);
     /* a second power-on: not made again, no second song */
     sets = fl_erases;
     lnp_boot();
     frames(3);
-    CHECK(fl_erases == sets && lnp_set.n == 1u && !lnp_used(1), "reboot: MY ATUN not made again");
+    CHECK(fl_erases == sets && lnp_set.n == 3u && !lnp_used(3), "reboot: the factory banks not made again");
 
     /* (1.4.1, Jim 2026-12-13) EDIT held 1 s: BROWSE (LIBRARY and USER as one) on the track's sound; a tap does not */
     go_home();
@@ -153,7 +162,9 @@ int main(void)
         CHECK(lnp_pon_on() == LNP_PON_BRW && lnp_pon_row == lnp_tsnd[song.sel] && lnp_pon_rows() == LNP_PON_NPL + 2u &&
                   lnp_acts() && lnp_acts()->g == GR_PON, "USE, SAVE: PUT ON, on the place it is in (%u)", lnp_pon_row);
         lnp_pon_label(nm, 1);
-        lnp_snd_label(n2, lnp_cur, 1);
+        snprintf(n2, sizeof n2, "%s", ENGINES[lnp_song(lnp_cur)->snd[1].engine]->presets[lnp_song(lnp_cur)->snd[1].preset].name);
+                                                         /* (2.3: the preset's whole name, BALLAD EP: the 8 of lnp_snd_label
+                                                          * were MY ATUN's STAGE EP's whole name) */
         CHECK(!strcmp(lnp_pon_tag(1), "2") && !strcmp(lnp_pon_tag(15), "16") && !strcmp(nm, n2) &&
                   !strcmp(lnp_pon_tag(LNP_PON_NPL), "OTHER BANK..."),
               "PUT ON: place 2 with what it holds, 16, OTHER BANK... (%s)", nm);

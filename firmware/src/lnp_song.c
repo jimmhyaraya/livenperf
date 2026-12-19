@@ -742,7 +742,7 @@ static void lnp_load_now(uint32_t k);
 #define LNP_GD_FM1 1                                     /* (1.2.3: the FM-1's GUIDE; the host tests: 0) */
 #endif
 #ifndef LNP_ATUN
-#define LNP_ATUN 1                                       /* (lnp_parts.c lnp_atun; the host tests: 0) */
+#define LNP_ATUN 1                                       /* (lnp_parts.c lnp_atun: the factory banks; the host tests: 0) */
 #endif
 #if LNP_ATUN
 static void lnp_atun(void);
@@ -1026,11 +1026,12 @@ UI_SMALL static void lnp_boot(void)
     if ((BOARD_SMK37 || LNP_GD_FM1) &&                   /* (the host tests: no FM-1 GUIDE, tests/hostsim.c) */
         (!lnp_setobj_xip || (lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_GDONE)) == LNP_R0_MK)) {   /* (1.0) the GUIDE: a unit as
                                                           * new, or one that left it with HOME (1.2.3: the FM-1 too) */
-        lnp_set.rsv[0] |= LNP_R0_MK;                     /* (ATUN's set keeps it: again at the next power-on) */
+        lnp_set.rsv[0] |= LNP_R0_MK;                     /* (the factory set keeps it: again at the next power-on) */
         lnp_gd = 1;
     }
 #if LNP_ATUN && FELUCCA_FLASH
-    if (flash_ok && !lnp_setobj_xip && !lnp_set.n) {     /* (nothing stored: ATUN, lnp_parts.c) */
+    if (flash_ok && !lnp_setobj_xip && !lnp_set.n) {     /* (nothing stored: the factory banks, lnp_parts.c lnp_atun; a
+                                                          * unit with songs or a setlist object: never, an update keeps them) */
         for (b = 0; b < LNP_SONGS && !lnp_used(b); b++)
             ;
         if (b >= LNP_SONGS)

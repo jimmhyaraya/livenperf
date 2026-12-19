@@ -28,7 +28,7 @@
 #ifndef LNP_GD_FM1
 #define LNP_GD_FM1 1                    /* (1.2.3: the FM-1's GUIDE screen on an empty flash, as the unit; VIBE: 0) */
 #endif
-#define LNP_ATUN 1                      /* (0.7 quick start: an empty flash boots on MY ATUN, as the unit; tests/hostsim.c: 0) */
+#define LNP_ATUN 1                      /* (0.7 quick start: an empty flash boots on the factory banks, 2.3: MYGIRLS first, as the unit; tests/hostsim.c: 0) */
 /* the flash: a RAM image, read where it is (the XIP window) */
 static uint8_t nor[0x100000] __attribute__((aligned(4096)));
 #define SMP_USER_XIP(k) ((const uint8_t *)nor + SMP_USER_OFF((uint32_t)(k)))

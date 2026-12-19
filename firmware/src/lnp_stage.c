@@ -1850,7 +1850,7 @@ UI_SMALL static void lnp_show_list_draw(void)
 }
 
 /* (1.0, Jim 2026-12-09) the SMK-37's GUIDE: 8 screens at the first power-on (a unit as new, or after a RESET), before
- * MY ATUN, and again from GLO > INFO (KNOB 4 GUIDE). SAVE the next one, HOME out (again at the next power-on), the last
+ * the factory banks (2.3: MYGIRLS, MYATUN, MYMILA), and again from GLO > INFO (KNOB 4 GUIDE). SAVE the next one, HOME out (again at the next power-on), the last
  * one or HOME + SAVE: never again (the set's rsv[0], LNP_R0_GDONE). Big words over a sketch of the panel, the control
  * lit; the buttons by their printed names (lnp_bw: BUTTON MAP's) */
 UI_SMALL static void lnp_gd_lines(const char *s, int32_t y, const felucca_font_t *f, int32_t dy, uint16_t c)
