@@ -80,7 +80,7 @@ async function run(browser, unit, dev, lang) {
   await step("SET: the set, a song edited (BPM), SEND, the FM-1 has it", async () => {
     await tab("set"); await p.waitForTimeout(800);
     const rows = await p.$$(".row"); ok(rows.length >= 3, "set rows: " + rows.length);
-    if (unit === "21") ok(/BANK LIST/.test(await p.innerText("main h1")) && /ORDER OF BANKS|ORDEN DE LOS BANCOS/.test(await p.innerText("main")), "2.1 words: BANK LIST and its subtitle");
+    if (unit === "21") ok(/BANK ORDER/.test(await p.innerText("main h1")) && /ORDER OF BANKS|ORDEN DE LOS BANCOS/.test(await p.innerText("main")), "2.1+ words: BANK ORDER and its subtitle");
     await rows[1].click(); await p.waitForTimeout(400);
     const bpm = await p.$("#sheet input[type=number]"); await bpm.fill("141"); await bpm.dispatchEvent("change");
     await p.click("#sheet button.small"); await p.waitForTimeout(300);
@@ -135,7 +135,7 @@ async function runEmu(browser, dir) {
   await step("PERFORM SOUND + and DRUMS reach the emulator; STAGE shows it", async () => {
     await tab("perform");
     const w21 = !!(await p.$("button:text-is('PRESET +')"));   // (a 2.1 unit: INFO's rel 21 -> the 2.1 words)
-    ok(w21 === /21/.test(dir), (w21 ? "2.1" : "2.0") + " words with " + dir);
+    ok(w21 === !/2\.0$/.test(dir), (w21 ? "2.1+" : "2.0") + " words with " + dir);   // (emu-2.0: 2.0 words; emu = 2.3, 2.1+ dirs: PRESET)
     await p.click(`button:text-is('${w21 ? "PRESET +" : "SOUND +"}')`); await p.waitForTimeout(600);
     await p.click("button:text-is('DRUMS')"); await p.waitForTimeout(600);
     await tab("stage"); await p.waitForTimeout(800);
@@ -164,7 +164,7 @@ async function runEmu(browser, dir) {
   if (!process.env.ONLY_EMU) for (const unit of ["fm1", "141", "20"]) for (const dev of ["iPhone 13", "Pixel 7"]) await run(browser, unit, dev, "en");
   if (!process.env.ONLY_EMU) await run(browser, "20", "iPhone 13", "es");
   if (!process.env.ONLY_EMU) { await run(browser, "21", "Pixel 7", "en"); await run(browser, "21", "iPhone 13", "es"); }   // (2.1's words)
-  for (const dir of (process.env.EMU_DIRS || "emu-2.0").split(",")) await runEmu(browser, dir);
+  for (const dir of (process.env.EMU_DIRS || "emu-2.0,emu").split(",")) await runEmu(browser, dir);
   await browser.close(); server.close();
   console.log(`app ui: ${n} passed, ${failed} failed (screenshots in ${OUT})`);
   if (failed) process.exitCode = 1;   // (publish.sh stops: a failing run is never published)

@@ -627,12 +627,16 @@ await test("DISCOVER: the manual's screens, found by the unit's screen title, or
   const at = (q) => { const r = HL.locate(en, q); return r && r.n ? HL.byN(en, r.n).title : r && r.group; };
   assert.equal(at({ screen: "LIVE TIMING" }), "LIVE TIMING");
   assert.equal(at({ screen: "REMOTE MAP" }), "REMOTE MAP");
-  assert.equal(at({ screen: "BROWSE" }), "BROWSE"); assert.equal(at({ screen: "PUT ON" }), "PUT ON");
+  assert.equal(at({ screen: "ALL PRESETS" }), "ALL PRESETS"); assert.equal(at({ screen: "PUT IN BANK" }), "PUT IN BANK");
+  assert.equal(at({ screen: "BANK ORDER" }), "BANK ORDER"); assert.equal(at({ screen: "SHOW BANK ORDER" }), "SHOW BANK ORDER");
+  // (2.3 annex) a 2.0 or 2.1 unit's names find the same screens
+  for (const [u, a] of [["BROWSE", "ALL PRESETS"], ["PUT ON", "PUT IN BANK"], ["SETLIST", "BANK ORDER"], ["SHOW SETLIST", "SHOW BANK ORDER"], ["SONGS", "BANKS"], ["SONG", "BANK"], ["SOUNDS", "BANK PRESETS"],
+    ["PRESETS", "ALL PRESETS"], ["BANK LIST", "BANK ORDER"], ["SHOW BANK LIST", "SHOW BANK ORDER"], ["PLACES", "BANK PRESETS"]]) assert.equal(at({ screen: u }), a, u);
   assert.equal(at({ screen: "FILTER (FX)" }), "FILTER (FX)");
   assert.equal(at({ screen: "DRUMS GRID" }), "GRID");   // (2.0 annex: the unit still says DRUMS GRID, AP-4)
   assert.equal(at({ screen: "LAYER" }), "LAYER"); assert.equal(at({ screen: "GROOVE" }), "GROOVE");
   assert.equal(at({ stage: true, show: true }), "SHOW STAGE");
-  assert.match(at({ level: 3 }), /^Level 3/);
+  assert.match(at({ level: 2 }), /^Level 2/);   // (2.3 annex: only levels 1-2 are numbered; a 2.x unit always names its screen)
   assert.equal(HL.locate(en, { level: 0 }), null);
   // the demo answers SCREEN; an older firmware does not
   const be = demoBackend({ latency: 0 }), c = new Connection(be, fast);

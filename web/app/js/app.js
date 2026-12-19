@@ -27,7 +27,7 @@ import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 export const APP_VERSION = "0.6.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
-// (2.1) the unit's words: PRESET / BANK / BANK LIST with a 2.1 unit, or when the last one seen was (kept for offline)
+// (2.1) the unit's words: PRESET / BANK / BANK ORDER with a 2.1+ unit, or when the last one seen was (kept for offline)
 let w21 = localStorage.getItem("lnp-w21") === "1";
 function setW21(on) { on = !!on; if (on !== w21) { w21 = on; localStorage.setItem("lnp-w21", on ? "1" : "0"); } }
 const T = (k, v) => { let s = (w21 ? W21[lang][k] ?? W21.en[k] : OLD[k]) ?? STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
@@ -150,7 +150,7 @@ function unitV21(c) {
   if (backend && backend.kind === "demo") return !!backend.v21;
   return !!(c.info && (c.info.rel >= 21 || c.info.lnp >= 3));   // (INFO's LIVEnPERF release byte: 0 on 2.0.x and older)
 }
-const SCREENS21 = new Set(["PRESETS", "BANKS", "BANK LIST", "SHOW BANK LIST", "PLACES", "BANK"]);
+const SCREENS21 = new Set(["PRESETS", "BANKS", "BANK LIST", "SHOW BANK LIST", "PLACES", "BANK", "BANK PRESETS", "ALL PRESETS", "BANK ORDER", "SHOW BANK ORDER", "PUT IN BANK"]);
 async function onReady() {
   const c = conn;
   setW21(unitV21(c));
