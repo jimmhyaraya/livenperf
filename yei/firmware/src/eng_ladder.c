@@ -199,7 +199,7 @@ static const yei_px_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {{P_VOICE + 1, V_MONO, LADDER_LV(4)}},                       /* BRASS STAB */
     {{P_LD_FLT + 1, 6, P_LRATE + 1, 50, LADDER_LV(-6)}},         /* HOLLOW PAD */
     {{P_VOICE + 1, V_MONO, LADDER_LV(19)}},                      /* TINE BELL */
-    {{P_TRANS + 1, -12, P_ED_PIT + 1, 40, LADDER_LV(19)}},       /* ZAP BASS */
+    {{P_TRANS + 1, -12, P_ED_PIT + 1, 40, LADDER_LV(14)}},       /* ZAP BASS */
 };
 #undef LADDER_GL
 #undef LADDER_LV
