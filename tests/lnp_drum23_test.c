@@ -281,6 +281,17 @@ int main(void)
          for (i = 0; t && i < t->n; i++)
              CHECK((t->a[i] >> 3) != LA_ENTER && (t->a[i] >> 3) != LA_LOAD, "D5: no ENTER, no LOAD (%u)", i));
 
+    {   /* (2.3, QA VIBE V23-05) GLO > SEQ once or more, HOME: back on GLO */
+        uint32_t nseq;
+        for (nseq = 1; nseq <= 3u; nseq++)
+            FORK(uint8_t pg, k; stage(); press(B_GLO); pg = ui.page;
+                 CHECK(cur_page()->fam == FAM_GLO, "V23-05: GLO");
+                 for (k = 0; k < nseq; k++)
+                     press(B_SEQ);
+                 press(B_HOME);
+                 CHECK(!lnp_stage && ui.page == pg, "V23-05: GLO > SEQ x%u > HOME: GLO (stage %d, %x, %s)", nseq, lnp_stage,
+                       g_now(), PAGES[ui.page].title));
+    }
     /* (2.3, QA VIBE V23-04, UX) a preset's page opened from the drums: HOME back on the drums, then where they go */
     FORK(stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          CHECK(on_drum_page() && drum_page == 1u, "V23-04: STAGE > SEQ x3: KIT");
