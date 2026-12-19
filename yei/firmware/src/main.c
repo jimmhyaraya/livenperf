@@ -82,9 +82,11 @@ static void smk_grid(void)
     smk_pad_grid = (uint8_t)(grid_on() || (name_on() && !ui.menu) || (l && l != LAYER_SCL));
 }
 
-/* the SMK-37 Pro's 4 faders, tracks 1..4, by FADER BANK (ui_input.c smk_fbank), as the MIXER page: A LEVEL,
- * B PAN (the middle centre), C REV send, D DLY send. A fader takes over only once it moves (also after a bank
- * change), so nothing jumps. */
+/* the SMK-37 Pro's 4 faders by FADER BANK (ui_input.c smk_fbank). Yei Edition (FELUCCA_JUNO on the SMK: YEI) plays
+ * the selected track alone: ENV, its A D S R (jr106.c jr_fader), or FX, the FX page's VOLUME REV-LEVEL DLY-LEVEL DRIVE
+ * (jr_ffx), each taking over once it reaches the value. Felucca: tracks 1..4 as the MIXER page, A LEVEL, B PAN (the
+ * middle centre), C REV send, D DLY send. A fader takes over only once it moves (also after a bank change), so nothing
+ * jumps. */
 static void smk_faders(void)
 {
     static uint8_t last[4] = {0xFF, 0xFF, 0xFF, 0xFF};
@@ -93,10 +95,15 @@ static void smk_faders(void)
         smk_fbank_new = 0;
         for (i = 0; i < 4u; i++)
             last[i] = 0xFF;
+#if FELUCCA_JUNO
+        jr_fx_reset();
+#endif
     }
     for (i = 0; i < 4u && i < NTRK; i++) {
         uint32_t v = fm1_in.fader[i];
+#if !FELUCCA_JUNO
         int16_t *pv;
+#endif
         if (last[i] == 0xFF || fm1_in.frames < 200u) {   /* (the first readings settle) */
             last[i] = (uint8_t)v;
             continue;
@@ -105,21 +112,10 @@ static void smk_faders(void)
             continue;
         last[i] = (uint8_t)v;
 #if FELUCCA_JUNO
-        if (smk_fbank == 0) {                             /* Jr-106: the ENV bank, the selected track's ADSR */
+        if (smk_fbank == 0)                               /* Yei: the ENV bank, the selected track's ADSR */
             jr_fader(i, v);
-            continue;
-        }
-        {
-            uint32_t bk = smk_fbank - 1u;                 /* (the mixer banks: A LEVEL, B PAN, C REV, D DLY) */
-            pv = bk == 1 ? &trk[i].p[P_PAN] : bk == 2 ? &trk[i].p[P_REV] : bk == 3 ? &trk[i].p[P_DLY] : &trk[i].p[P_LEVEL];
-            if (*pv != (int16_t)(bk == 1 ? (int32_t)v - 64 : (int32_t)v)) {
-                *pv = (int16_t)(bk == 1 ? (int32_t)v - 64 : (int32_t)v);
-#if YEI
-                if (bk != 1u)                             /* Yei Edition: an edit of the patch (the asterisk); PAN is the */
-                    jr_mark_edit(&trk[i]);                /* track's, not the patch's (QA YEI-P-20) */
-#endif
-            }
-        }
+        else                                              /* .. the FX bank */
+            jr_ffx(i, v);
 #else
         pv = smk_fbank == 1 ? &trk[i].p[P_PAN] : smk_fbank == 2 ? &trk[i].p[P_REV] :
              smk_fbank == 3 ? &trk[i].p[P_DLY] : &trk[i].p[P_LEVEL];

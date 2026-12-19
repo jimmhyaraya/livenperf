@@ -13,7 +13,7 @@
  *               REV-TYPE REV-LEVEL DLY-TYPE DLY-TIME DLY-LEVEL DRIVE INSERT (yei_panels_106.c)
  *   FADER 1..4  ENV bank: the selected track's A D S R, each taking over once it reaches the patch's value (the
  *               envelope view, for a moment: the patch's in grey, the faders' in colour, an arrow on each fader still
- *               to move); FADER BANK: ENV -> LEVEL -> PAN -> REV -> DLY (main.c)
+ *               to move); FADER BANK: ENV <-> FX, the FX page's VOLUME REV-LEVEL DLY-LEVEL DRIVE (jr_ffx, main.c)
  *   PADS        SWITCHES layer: pad 1 KNOBS and pad 3 GROUP (the framework's), the others the synth's (pad_press /
  *               pad_lit; J-106: RANGE PULSE SAW PWM-LFO/MAN ENV+/- ENV/GATE | CHORUS OFF I II I+II, LFO TRIG, HOLD, ARP,
  *               MANUAL). PATCH layer (PATCH tapped): top row = BANK, bottom row = NUMBER, OCT- / OCT+ = the group
@@ -606,8 +606,7 @@ static int jr_load_q(uint32_t idx, int quiet)
 }
 static int jr_load(uint32_t idx) { return jr_load_q(idx, 0); }
 
-/* (ui.c midi_pc_poll, main.c smk_faders) a parameter of track t changed outside the panel (a MIDI CC, the LEVEL / PAN /
- * REV / DLY fader banks): the patch marked changed as jr_put does (the asterisk), when t is the track the panel shows */
+/* (ui.c midi_pc_poll) a parameter of track t changed outside the panel (a MIDI CC): the patch marked changed as jr_put does (the asterisk), when t is the track the panel shows */
 static void jr_mark_edit(const track_t *t)
 {
     if (t != TSEL || !jr_track())
@@ -991,6 +990,56 @@ static void jr_fader(uint32_t i, uint32_t v)
     jr_view = 2;
     jr_fhot = (uint8_t)i;
     jr_view_t = JR_VIEW_T;
+}
+
+/* Yei 0.2: fader i in the FX bank (main.c smk_faders; the Yei plays the selected track alone, so not the mixer's
+ * tracks 1..4): 1 VOLUME, 2 REV LEVEL, 3 DLY LEVEL, 4 DRIVE, the very values the FX page's knobs set (jr_turn: VOLUME
+ * global, smk_master ramped by master_ramp; the others the patch's, gliding, the asterisk). Each takes over once it
+ * reaches the value (as the ENV bank); a value changed since by anything else (a knob, another patch, MIDI) has to be
+ * reached again. The status bar says the value (and UP / DOWN until it is reached); on the FX page its bar is lit */
+static int16_t jr_fxw[4] = {-1, -1, -1, -1};   /* the value each fader set last (-1: none, not taken over) */
+static uint8_t jr_fxpos[4] = {0xFF, 0xFF, 0xFF, 0xFF};
+static void jr_fx_reset(void)                   /* (a new bank: every fader has to reach its value again) */
+{
+    uint32_t i;
+    for (i = 0; i < 4u; i++)
+        jr_fxw[i] = -1, jr_fxpos[i] = 0xFF;
+}
+static void jr_ffx(uint32_t i, uint32_t v)
+{
+    static const char *const N[4] = {"VOLUME ", "REV LEVEL ", "DLY LEVEL ", "DRIVE "};
+    static const uint8_t ID[4] = {YEI_K_VOLUME, P_REV, P_DLY, P_DIST}, KN[4] = {0, 2, 5, 6};   /* (the FX page's knobs) */
+    track_t *t = TSEL;
+    const yei_knob_t *k;
+    char s[8];
+    int32_t cur, p, n, w;
+    i &= 3u;
+    w = jr_fxpos[i];
+    cur = i ? jr_target(t, ID[i]) : smk_master;                    /* (P_REV P_DLY P_DIST: 0..127, as the fader) */
+    p = i ? cur : (cur * 127 + 511) / 1023;
+    if (jr_fxw[i] != cur && ((w != 0xFF && ((w <= p && (int32_t)v >= p) || (w >= p && (int32_t)v <= p))) ||
+                             ((int32_t)v + 2 >= p && (int32_t)v <= p + 2)))
+        jr_fxw[i] = (int16_t)cur;                                  /* reached: taken over */
+    jr_fxpos[i] = (uint8_t)v;
+    if (jr_fxw[i] == cur) {
+        n = i ? (int32_t)v : ((int32_t)v * 1023 + 63) / 127;
+        if (n != cur) {
+            if (i)
+                jr_glide(t, ID[i], n);                             /* (as jr_step: the asterisk) */
+            else
+                smk_master = n;                                    /* (global: not the patch's) */
+        }
+        jr_fxw[i] = (int16_t)(cur = n);
+    }
+    jr_fmt10(s, cur, 0, i ? 127 : 1023);
+    ui_say(N[i], s);
+    if (jr_fxw[i] != cur)
+        str_cpy(ui.msg + str_len(ui.msg), (int32_t)v < p ? " UP" : " DOWN", sizeof ui.msg - str_len(ui.msg));
+    k = jr_knob(KN[i]);
+    if (k && k->param == ID[i])                                    /* the FX page shown: its knob lit */
+        jr_hot = KN[i];
+    jr_view_t = 0;
+    ui.force = 1;
 }
 
 /* the buttons with no sequencer (Yei): BT (SAVE; held 2 s WRITE), SEQ REC (held 2 s BACK TO FACTORY), SEQ and SEQ

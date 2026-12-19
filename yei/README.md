@@ -20,8 +20,23 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 | J-C80 | a classic eight-voice dual-layer polysynth (group E) | DUAL |
 
 Every synth has the same layout: eight knobs in three pages (pad 1 changes page), its parameters always on screen as
-bars, its switches on the lit pads, the faders as the envelope, the arpeggiator, and SEQ / SEQ PLAY as the synth's
+bars, its switches on the lit pads, the faders as the envelope or the FX, the arpeggiator, and SEQ / SEQ PLAY as the synth's
 own functions. There is no sequencer.
+
+### The faders
+
+The four faders play the selected synth (the Yei plays one part). **FADER BANK** switches between two banks; its LED
+is lit on FX, and the screen names the bank:
+
+| Bank | Fader 1 | Fader 2 | Fader 3 | Fader 4 |
+|---|---|---|---|---|
+| ENV | ATTACK | DECAY | SUSTAIN | RELEASE |
+| FX | VOLUME (G) | REV LEVEL | DLY LEVEL | DRIVE |
+
+The FX bank sets the same values as the FX page's knobs (their bars follow). A fader takes over only once it reaches
+the current value, so nothing jumps: until then the screen says the value and UP or DOWN. A value changed since by
+anything else (a knob, another preset, MIDI) has to be reached again. As with the knobs, REV LEVEL, DLY LEVEL and DRIVE
+are the preset's (the asterisk); VOLUME is global.
 
 ### The knobs and pads of each synth
 

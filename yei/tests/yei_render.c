@@ -432,6 +432,61 @@ int main(int argc, char **argv)
         ycheck(TSEL->p[P_ATK] == a0, "P-04: BACK TO FACTORY: the fader does not jump");
     }
 
+    /* Yei 0.2: the FX fader bank (jr_ffx): 1 VOLUME, 2 REV LEVEL, 3 DLY LEVEL, 4 DRIVE of the selected track, the FX
+     * page's own values; each picks its value up first (nothing jumps), VOLUME global (no asterisk), the rest the patch's */
+    ysetup();
+    {
+        track_t *t = TSEL;
+        int32_t r0 = t->p[P_REV], v, st = r0 < 64 ? 127 : 0;
+        smk_master = 724;
+        jr_fx_reset();
+        jr_dirty = 0;
+        jr_ffx(0, 0);
+        ycheck(smk_master == 724 && strstr(ui.msg, "VOLUME") && strstr(ui.msg, " UP"),
+               "FX bank: fader 1 far below VOLUME: nothing yet, VOLUME .. UP");
+        for (v = 0; v <= 127; v += 4)
+            jr_ffx(0, (uint32_t)v);
+        jr_ffx(0, 127);
+        ycheck(smk_master == 1023 && !jr_dirty, "FX bank: fader 1 picked VOLUME up, to the top; global, no asterisk");
+        jr_ffx(1, (uint32_t)st);
+        ycheck(jr_target(t, P_REV) == r0 && !jr_dirty, "FX bank: fader 2 away from REV LEVEL: no jump");
+        for (v = st; st ? v >= 0 : v <= 127; v += st ? -4 : 4)
+            jr_ffx(1, (uint32_t)v);
+        jr_ffx(1, st ? 0u : 127u);                      /* (the end of the travel: past REV LEVEL) */
+        jr_ffx(1, 40);
+        jr_glide_flush(t);
+        ycheck(t->p[P_REV] == 40 && jr_dirty, "FX bank: fader 2 picked REV LEVEL up: 40, the asterisk");
+        jr_ffx(2, (uint32_t)clamp(t->p[P_DLY], 0, 127));
+        jr_ffx(2, 30);
+        jr_glide_flush(t);
+        ycheck(t->p[P_DLY] == 30, "FX bank: fader 3 at DLY LEVEL takes it: 30");
+        t->p[P_DLY] = 100;                              /* (changed elsewhere: a knob, MIDI) */
+        jr_ffx(2, 32);
+        jr_glide_flush(t);
+        ycheck(t->p[P_DLY] == 100 && strstr(ui.msg, " UP"), "FX bank: DLY LEVEL changed elsewhere: fader 3 picks it up again");
+        jr_ffx(2, 99);
+        jr_glide_flush(t);
+        ycheck(t->p[P_DLY] == 99, "FX bank: .. reached, it follows again");
+        jr_page = 2;                                    /* (the FX page) */
+        jr_ffx(3, (uint32_t)clamp(t->p[P_DIST], 0, 127));
+        jr_ffx(3, 90);
+        jr_glide_flush(t);
+        ycheck(t->p[P_DIST] == 90 && jr_hot == 6u, "FX bank: fader 4 DRIVE 90, its knob lit on the FX page");
+        jr_ffx(1, 41);
+        ycheck(jr_hot == 2u, "FX bank: fader 2: REV LEVEL's knob lit");
+        ydraw();
+        yshot("j106_fx_fader");                         /* the FX page, REV LEVEL lit */
+        jr_page = 0;
+        t->p[P_DLY] = 127;                              /* (a long message: DLY LEVEL 10.0 UP) */
+        jr_ffx(2, 20);
+        ycheck(!strcmp(ui.msg, "DLY LEVEL 10.0 UP"), "FX bank: the status bar says what fader 3 has to reach");
+        ui.force = 1;
+        ui_draw();
+        yshot("j106_fx_fader_msg");                     /* the VCF page, the FX fader's value on the status bar */
+        ui.msg_t = 0;
+        smk_master = 724;
+    }
+
     /* YEI-P-05 / A-04: the momentary SEQ functions: never into another preset, never stuck */
     ysetup();
     yload(YEI_GM * YEI_GSIZE);                          /* J-MINI M11 */
