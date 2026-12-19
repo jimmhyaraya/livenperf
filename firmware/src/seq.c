@@ -3584,26 +3584,9 @@ static void events_block(uint32_t n)
         LNP_MIN_REC(st, ch, d1, d2);                  /* (LIVEnPERF 2.0: GLO 4's LAST IN) */
         if (st == 0xB0u && (d1 == 120u || d1 == 123u) &&
             (song.g[G_ROUTE] >= 2 ? ch == (uint32_t)song.g[G_ROUTE] - 2u : !song.g[G_ROUTE] && midi_track(ch) != 0)) {
-            uint32_t ti, w, b;                        /* LIVEnPERF 2.3 (QA M23-01): ALL SOUND OFF / ALL NOTES OFF, a
-                                                       * DAW's panic, on a channel the unit plays: the notes MIDI holds
-                                                       * end (123: the sustain keeps them, MIDI 1.0); 120: the sustain
-                                                       * let go and the voices cut */
-            for (ti = 0; ti < NTRK; ti++) {
-                for (w = 0; w < 4u; w++)
-                    for (b = 0; b < 32u; b++)
-                        if ((mi_trk_held[ti][w] >> b) & 1u) {
-                            mi_trk_held[ti][w] &= ~(1u << b);
-                            input_off(&trk[ti], w * 32u + b);
-                        }
-                if (d1 == 120u) {
-                    sus_set(&trk[ti], 0);
-                    trk_all_off(&trk[ti]);
-                    for (b = 0; b < NVOICE; b++)
-                        if (trk[ti].v[b].active)
-                            voice_kill(&trk[ti].v[b]);   /* (a 1.5 ms fade: no click) */
-                }
-            }
-            mi_pen[0] = mi_pen[1] = mi_pen[2] = mi_pen[3] = 0;
+            lnp_midi_panic(ch, d1);                   /* LIVEnPERF 2.3 (QA M23-01): ALL SOUND OFF / ALL NOTES OFF, a
+                                                       * DAW's panic, on a channel the unit plays (2.3.1: what that
+                                                       * channel plays only, LATCH off with 120; lnp_seq.c) */
             continue;
         }
         if (lnp_on_show_msg(st, ch, d1, d2))

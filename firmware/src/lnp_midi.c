@@ -295,6 +295,13 @@ UI_SMALL static void lnp_poll(void)
     }
     int lib = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LLIB;
     AUDIO_DUCK_TICK();                                   /* (1.4.2: the output back after a flash write, felucca.c) */
+    if (lnp_pan_lat) {                                   /* (2.3.1) a MIDI ALL SOUND OFF on LATCH's track (lnp_seq.c */
+        lnp_pan_lat = 0;                                 /* lnp_midi_panic): LATCH off, said */
+        if (lnp_latch) {
+            lnp_latch_off();
+            ui_message("LATCH OFF");
+        }
+    }
     lnp_dtw_poll();                                      /* (2.3: the drums' TUNE / DECAY, the kit's; lnp_dtw.c) */
     if (lib && !lib_was && lnp_cur != LNP_NONE && !lnp_lib_back)
         lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST; 2.1,

@@ -738,6 +738,73 @@ static void lnp_ui_midi(uint32_t pkt)                    /* the UI side: whole o
     lnp_umq_w = (uint8_t)(w + 1u);
 }
 #endif
+/* (2.3 QA M23-01; 2.3.1 the Auditor, Jim) CC 120 ALL SOUND OFF / 123 ALL NOTES OFF, a DAW's panic, on channel ch, one
+ * the unit plays (seq.c events_block): what that channel plays, no other channel's. The tracks it plays: its own (GLO >
+ * MIDI, the drums' CH), else the selected one (OTHER = SEL, IN = CH n), and each track one of its notes went to (seq.c
+ * midi_sel_on). The notes it holds end (123: the sustain keeps them, MIDI 1.0; an own channel's: not one another
+ * channel holds there). 120 also: the sustain let go, KBD HOLD and the arpeggio ended (HOLD's chord too: it played
+ * again a step later), the voices cut (a 1.5 ms fade: no click), what those tracks sent to MIDI OUT ended; LATCH on one
+ * of them, or PLAY's channel, off, its LAYER's partner with it (lnp_pan_lat: the main loop's LATCH, lnp_midi.c). The
+ * sequencer plays on */
+static void lnp_midi_panic(uint32_t ch, uint32_t cc)
+{
+    uint32_t m = 0, own = 0xFFu, n, w, ti, c, v;
+    track_t *t;
+    ch &= 15u;
+    if (song.g[G_ROUTE] >= 2 ? LNP_DR_IN(0x90u, ch) : (t = midi_own(ch)) != 0)
+        own = song.g[G_ROUTE] >= 2 ? TRK_DRUM : trk_index(t) % NTRK;
+    if (own < NTRK)
+        m = 1u << own;
+    else if (song.g[G_ROUTE] >= 2 || !LNP_CHOTH(ch))
+        m = 1u << (song.sel % NTRK);
+    for (n = 0; n < 128u; n++) {
+        if ((w = midi_sel_get(ch, n)) != 0) {
+            ti = (w - 1u) % NTRK;
+            midi_sel_set(ch, n, 0);
+            m |= 1u << ti;
+        } else if (own < NTRK) {
+            ti = own;
+            for (c = 0; c < 16u; c++)            /* (another channel's note there: that one's) */
+                if (c != ch && midi_sel_get(c, n) == own + 1u)
+                    break;
+            if (c < 16u)
+                continue;
+        } else {
+            continue;
+        }
+        if (!((mi_trk_held[ti][n >> 5] >> (n & 31u)) & 1u))
+            continue;
+        mi_trk_held[ti][n >> 5] &= ~(1u << (n & 31u));
+        mi_pen[n >> 5] &= ~(1u << (n & 31u));
+        input_off(&trk[ti], n);
+    }
+    if (cc != 120u)
+        return;
+    if (lnp_lat_p && (((m >> (trk_index(lnp_lat_p) % NTRK)) & 1u) || (m & lnp_lat_lnk) ||
+                      (!LNP_SEQ_UI && ch + 1u == lnp_pch))) {   /* (PLAY's: LATCH's, another track selected since too) */
+        m |= 1u << (trk_index(lnp_lat_p) % NTRK) | lnp_lat_lnk;
+        lnp_pan_lat = 1;
+    }
+    if (ch_sus[ch] && ((m >> ((ch_sus[ch] - 1u) % NTRK)) & 1u))
+        ch_sus[ch] = 0;
+    for (ti = 0; ti < NTRK; ti++) {
+        if (!((m >> ti) & 1u))
+            continue;
+        t = &trk[ti];
+        sus_set(t, 0);
+        kh_release(t);
+        if (ti < NPART) {
+            t->nheld = 0;
+            t->arp_phys = 0;
+            arp_end(t);                          /* (its notes' MIDI OUT too) */
+        }
+        trk_all_off(t);
+        for (v = 0; v < NVOICE; v++)
+            if (t->v[v].active)
+                voice_kill(&t->v[v]);
+        seq_out_track_off(t);
+    }
+}
 /* what the UI asked of the audio side (phase 8), before the tracks tick: TAP's (the clock's pulse or bar), the pedal's
  * latch (a key held or let go) */
 static void lnp_on_ui_req(void)

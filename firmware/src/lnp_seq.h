@@ -132,6 +132,11 @@ static volatile uint8_t lnp_lat_rel;
  * LATCH goes on); LATCH off lets both go (lnp_lat_relm) */
 static volatile uint8_t lnp_lat_lnk, lnp_lat_relm;
 #define LNP_AHOLD(t) ((t) == lnp_lat_p || (lnp_lat_p && ((lnp_lat_lnk >> (uint32_t)((t) - trk)) & 1u)) ? 2 : (t)->p[P_AHOLD])
+/* (2.3.1, Jim: the arpeggio LATCH held played again ~800 ms after a DAW's panic) MIDI CC 120 / 123 on a channel the
+ * unit plays (seq.c events_block, lnp_seq.c lnp_midi_panic); lnp_pan_lat: 120 reached LATCH's track, the main loop
+ * turns LATCH off (lnp_midi.c lnp_poll) */
+static void lnp_midi_panic(uint32_t ch, uint32_t cc);
+static volatile uint8_t lnp_pan_lat;
 /* (1.0.1, Jim 2026-12-10) TAP and the background clock (lnp_seq.c, lnp_ui.c lnp_tap): lnp_bg the clock runs stopped
  * too; lnp_w1 PLAY waits for the next 1; the song's bar in eighths and the tap's figure in sixteenths (lnp_poll); the
  * UI's ask (lnp_tpq: 1 the pulse onto the nearest tap, 2 the bar onto lnp_tph units into it, 3 the same, the clock
