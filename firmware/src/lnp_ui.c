@@ -116,6 +116,19 @@ UI_SMALL static uint32_t lnp_drum_sib_at(void)
 {
     return on_drum_page() ? (uint32_t)drum_page % 3u + 1u : 0u;
 }
+UI_SMALL static void lnp_drum_go(uint32_t i, uint32_t j)   /* from the drums' page i to j (0..3); where HOME goes kept */
+{
+    uint8_t r = lnp_ret, fs = lnp_from_stg;              /* (2.1; 2.3, UX D6: whichever way, the SEQ inside too) */
+    if (j == i)
+        return;
+    if (!i || !j)
+        lnp_drums_open(j);                               /* (GROOVE: the keys back on the sound: lnp_grid_sel, lnp_midi.c) */
+    else
+        drum_page = (uint8_t)(j - 1u);
+    lnp_ret = r, lnp_from_stg = fs;
+    ui.msg_t = 0;
+    ui.force = 1;
+}
 UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums' page: 1, done here */
 {
     uint32_t i = lnp_drum_sib_at();
@@ -124,17 +137,7 @@ UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums
         return 0;
     if (!LNP_DGRID && j == 1)                            /* (no GRID: GROOVE <-> KIT) */
         j += s > 0 ? 1 : -1;
-    if (j == (int32_t)i)
-        return 1;
-    if (!i || !j) {                                      /* (2.1: where HOME goes back, kept) */
-        uint8_t r = lnp_ret, fs = lnp_from_stg;
-        lnp_drums_open((uint32_t)j);                     /* (GROOVE: the keys back on the sound: lnp_grid_sel, lnp_midi.c) */
-        lnp_ret = r, lnp_from_stg = fs;
-    } else {
-        drum_page = (uint8_t)(j - 1);
-    }
-    ui.msg_t = 0;
-    ui.force = 1;
+    lnp_drum_go(i, (uint32_t)j);
     return 1;
 }
 /* page_walk (LIVEnPERF; on STAGE too): the pages' wheel (role EN_SELECT). On the three lists the wheels are swapped
@@ -294,7 +297,7 @@ UI_SMALL static int lnp_glo_page(void)                   /* a GLO page shown (no
  * "ENV 2/2"); k of n */
 UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uint32_t *n)
 {
-    static const char *const LVN[6] = {"", "", "BANK", "PARTS", "PRESETS", "GROOVES"};   /* (2.1: the lists by their name) */
+    static const char *const LVN[6] = {"", "", "BANK", "PARTS", "PRESETS", "GROOVE"};   /* (2.1: the lists by their name) */
     /* (0.9, Jim 2026-12-08: the sound's pages say what they are, the family and the page, 12 letters at most with
      * " k/n": the sound's name, up to 12, keeps its room beside it) */
     static const char *const PGN[][2] = {{"FX", "FX SENDS"}, {"SLICER", "FX SLICE"}, {"INSERT", "FX COLOR"},
@@ -498,6 +501,11 @@ UI_SMALL static void drum_std_grid(void)               /* GRID (Jim F1): the 16 
     gsig = sig;
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_text(12, 1, &FONT_S, tt, C_HI);                  /* the groove, on top (Jim N3) */
+    if (!lnp_drum_grv()) {                              /* (2.3, UX D2: OFF, KEYS: no empty grid, what to do) */
+        lnp_grv_none(12, 40, lnp_drum_ix());
+        cv_blit(0, Y_GRAPH);
+        return;
+    }
     {                                                   /* (0.9) the page shown of the LEN's, REC */
         char pg[8];
         fmt_int(pg, (int32_t)bank + 1);
@@ -682,12 +690,17 @@ UI_SMALL static void lnp_on_tracks_vals(const track_t *t, char (*v)[8], int32_t 
 /* the drums' pages, first: never the GRID without it (LNP_DGRID); HOME a level up (GRID: GROOVES), as on every page */
 UI_SMALL static int lnp_on_drum_input(uint32_t home)
 {
+    uint32_t k;
     if (!LNP_DGRID && !drum_page)
         drum_page = 1;
     if (home == 1u && !LNP_SEQ_UI && song.sel == TRK_DRUM) {
         lnp_home_tap();
         return 1;
     }
+    if (!LNP_SEQ_UI && LNP_DGRID && !drum_page && !lnp_drum_grv())   /* (2.3, UX D2: OFF, KEYS: no grid to edit; its */
+        for (k = 0; k < 4u; k++)                         /* knobs nothing, the drums' others as ever) */
+            if (panel_enc(EN_K1 + k))
+                ui_message(lnp_drum_ix() ? "KEYS: NO GROOVE PLAYS" : "DRUMS OFF");
     return 0;
 }
 /* (0.9, Jim 2026-12-08) GRID: OCT+ tapped turns the LEN round, 1 to 4 pages of 16 (1, 2, 3, 4, 1). A shorter LEN
@@ -711,7 +724,7 @@ UI_SMALL static void lnp_grid_len(void)
 UI_SMALL static int lnp_grid_shown(void)
 {
     return LNP_DGRID && !LNP_SEQ_UI && on_drum_page() && !drum_page && song.sel == TRK_DRUM && !ui.menu && !lnp_stage &&
-           !lnp_show;
+           !lnp_show && lnp_drum_grv();                  /* (2.3: OFF, KEYS: no grid, nothing recorded into it) */
 }
 UI_SMALL static void lnp_drum_leave(void)          /* off the drums: SLOOP's HOME; LIVEnPERF, that track's sound */
 {

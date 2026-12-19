@@ -233,9 +233,11 @@ UI_SMALL static void lnp_tempo_step(int32_t d)
 UI_SMALL static void lnp_drums_open(uint32_t page)
 {
     if (!page) {
-        uint32_t g = lnp_cur != LNP_NONE ? lnp_scn_groove(&lnp_scn[lnp_parts_on ? lnp_scene % LNP_SCN : 0u]) : 0u;
-        if (g)                                           /* (QA BF-F-01: on the song's groove, as SONG's PART DRUMS) */
-            lnp_grv_sel = (uint8_t)g;
+        uint32_t g = lnp_drum_grv(), u;                  /* (QA BF-F-01: on the song's groove, as SONG's PART DRUMS; 2.3: */
+        lnp_grv_sel = (uint8_t)g;                        /* OFF, KEYS too, no cursor of its own, UX D1) */
+        for (u = 0; u < LNP_UGR && lnp_ugr(u); u++)      /* (STORE's USER: the bank's if a USER, else the first free) */
+            ;
+        lnp_gst = (uint8_t)(g > LNP_NGROOVE ? g - LNP_NGROOVE - 1u : u < LNP_UGR ? u : 0u);
         lnp_open_graph(GR_LGRV);
         return;
     }

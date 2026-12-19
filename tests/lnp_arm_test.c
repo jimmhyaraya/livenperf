@@ -62,7 +62,14 @@ static void s_setlist(void) { lnp_set.slot[lnp_set.n++] = 1; lnp_set_touch(); go
                                                          /* (2.1: BANK LIST's KNOB 4 LOAD, REMOVE; ENTER, MOVE?, REMOVE before) */
 static void s_songs(void) { go(page_of(GR_LLIB)); knob(EN_K1, 1); k4_to(3); }
 static void s_store(void) { go(page_of(GR_LSND)); k4_to(2); }
-static void s_grv(void) { go(page_of(GR_LGRV)); k4_to(1); }
+static void s_grv(void)                                 /* (2.3, UX D5: GROOVE's KNOB 4 none, STORE, CLEAR; LOAD gone: */
+{                                                       /* CLEAR of a USER that holds one, SAVE twice) */
+    if (!lnp_ugr(0))
+        lnp_groove_put(1), lnp_ugr_save(0, 0);
+    go(page_of(GR_LGRV));
+    lnp_gst = 0;
+    k4_to(2);
+}
 static void s_rmt(void) { go(page_of(GR_LRMT)); k4_to(1); }
 static void s_pbk(void)
 {
@@ -73,7 +80,7 @@ static void s_pbk(void)
 }
 typedef void (*setup_f)(void);
 static const struct { const char *nm; setup_f f; } ARM[] = {
-    {"SETLIST REMOVE", s_setlist}, {"SONGS ERASE", s_songs}, {"SOUNDS STORE", s_store}, {"GROOVES LOAD", s_grv},
+    {"SETLIST REMOVE", s_setlist}, {"SONGS ERASE", s_songs}, {"SOUNDS STORE", s_store}, {"GROOVE CLEAR", s_grv},
     {"REMOTE INIT", s_rmt}, {"PAT BANK DELETE", s_pbk},
 };
 #define NARM (sizeof ARM / sizeof ARM[0])
@@ -96,7 +103,7 @@ static void cancel(uint32_t c)
 static uint32_t snap(void)                               /* what any of the actions changes */
 {
     const lnp_patrec_t *r = lnp_patrec(0);
-    return lnp_set.n * 7u + lnp_used(1) * 131u + (r != 0) * 1009u + lnp_gen * 0u;
+    return lnp_set.n * 7u + lnp_used(1) * 131u + (r != 0) * 1009u + (lnp_ugr(0) != 0) * 7919u + lnp_gen * 0u;
 }
 
 int main(void)

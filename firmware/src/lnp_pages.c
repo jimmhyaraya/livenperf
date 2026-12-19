@@ -353,7 +353,7 @@ UI_SMALL static uint32_t lnp_sig(void)                  /* ui_draw.c graph_signa
            (uint32_t)trk[0].p[P_SCALE] * 257u ^ (uint32_t)lnp_sig_now * 3u ^ (uint32_t)lnp_nm_pos * 7u ^
            (uint32_t)lnp_snd_sel * 65537u ^ (uint32_t)lnp_scn_sel * 0x3001u ^ (uint32_t)lnp_scene * 0x101u ^
            (uint32_t)song.sel * 0x7F4A7C15u ^ (uint32_t)arp_pgen * 0x9E3779B1u ^ (uint32_t)arp_prec * 0x51u ^
-           (uint32_t)TSEL->p[P_AMODE] * 0x1F1u ^ (uint32_t)lnp_grv_sel * 0x2F9u ^ lnp_setobj_len * 3u ^
+           (uint32_t)TSEL->p[P_AMODE] * 0x1F1u ^ (uint32_t)lnp_grv_sel * 0x2F9u ^ lnp_dsig * 0x45Du ^ (uint32_t)lnp_gst * 0x1D3u ^ lnp_setobj_len * 3u ^
            (uint32_t)(uintptr_t)lnp_setobj_xip ^ (uint32_t)lnp_pact * 0x6F3u ^ (uint32_t)lnp_plearn * 0x7A1u ^
            (uint32_t)lnp_mute * 0x3Bu ^ lnp_rmt_sig() ^ (uint32_t)arp_pref[song.sel % NPART] * 0x2Du ^
            (!ui.home && cur_page()->graph == GR_LPAT && song.playing ? TSEL->arp_idx * 0x9Du + 1u : 0u) ^   /* (0.9) */
@@ -384,23 +384,50 @@ UI_SMALL static void lnp_row(int32_t y, const char *tag, const char *nm, int sel
 }
 
 /* the list over the columns: the setlist (GR_LSET) or the songs (GR_LLIB); SONG (GR_LSONG): the song loaded */
-UI_SMALL static void lnp_graph_grv(void) /* 7.2: the groove under KNOB 1, a row a sound (0.9: up to 64 steps, 16 sounds) */
+/* (2.3) a groove's name as GROOVE and the GRID say it: "BALAD", "BALAD  EDITED" (the steps changed, not stored) */
+UI_SMALL static void lnp_grv_label(char *b, uint32_t g)
 {
-    char nm[13];
-    uint32_t cell[DRUM_LANES][4], div = 2, len = lnp_groove_cells(lnp_grv_sel, cell, &div), l, i, n = 0, y = 20, rh, w;
-    lnp_groove_name(lnp_grv_sel, nm);
-    cv_text(14, 2, &FONT_S, nm, lnp_grv_sel > LNP_NGROOVE ? C_AMB : C_HI);
-    if (!len) {
+    lnp_groove_name(g, b);
+    if (lnp_grv_edited())
+        str_cpy(b + str_len(b), "  EDITED", 9);
+}
+/* (2.3, UX D2) OFF or KEYS: no grid, what to do instead (GROOVE and the GRID, 240 px, two lines) */
+UI_SMALL static void lnp_grv_none(int32_t x, int32_t y, uint32_t ix)
+{
+    cv_text(x, y, &FONT_S, ix ? "KEYS: NO GROOVE PLAYS" : "DRUMS OFF", C_DIM);
+    cv_text(x, y + 18, &FONT_S, lnp_bw("KNOB 1 ON GROOVE: PICK ONE"), C_DIM);
+}
+UI_SMALL static void lnp_graph_grv(void) /* 7.2: the bank's groove, a row a sound (0.9: up to 64 steps, 16 sounds); 2.3:
+                                          * as the drum steps have it now, the one heard and edited (UX D1) */
+{
+    static const uint8_t V_OF[4] = {1, 2, 2, 3};          /* LV_NORM GHOST SOFT HARD -> NORM SOFT SOFT HARD */
+    char nm[24];
+    uint32_t cell[DRUM_LANES][4], ix = lnp_drum_ix(), g = ix >= 2u ? ix - 1u : 0u, div = (uint32_t)TDRUM->p[P_SDIV],
+             len = trk_len(TDRUM), l, i, n = 0, y = 20, rh, w;
+    if (!g) {
+        cv_text(14, 2, &FONT_S, ix ? "KEYS" : "OFF", C_HI);
+        lnp_grv_none(14, 30, ix);
+        return;
+    }
+    lnp_grv_label(nm, g);
+    cv_text(14, 2, &FONT_S, nm, g > LNP_NGROOVE ? C_AMB : C_HI);
+    memset(cell, 0, sizeof cell);
+    for (l = 0; l < DRUM_LANES; l++)
+        for (i = 0; i < len && i < NSTEP; i++)
+            if (dstep_has(&TDRUM->dstep[i], l))
+                cell[l][i >> 4] |= (uint32_t)V_OF[dstep_lvl(&TDRUM->dstep[i], l) & 3u] << 2u * (i & 15u);
+    for (l = 0; l < DRUM_LANES; l++)
+        n += (cell[l][0] | cell[l][1] | cell[l][2] | cell[l][3]) != 0u;
+    if (!n) {
         cv_text(14, 30, &FONT_S, "EMPTY: SEQ OPENS GRID,", C_DIM);
-        cv_text(14, 48, &FONT_S, "MAKE IT, THEN SAVE", C_DIM);
+        cv_text(14, 48, &FONT_S, lnp_bw("EDIT IT, THEN HOLD SAVE"), C_DIM);   /* (2.3, UX D8) */
         return;
     }
     fmt_int(nm, (int32_t)len);
     str_cpy(nm + str_len(nm), " x ", 4);
     str_cpy(nm + str_len(nm), N_SDIV[div % NELEM(N_SDIV)], 5);
-    cv_text(236 - text_w(&FONT_S, nm), 2, &FONT_S, nm, C_DIM);
-    for (l = 0; l < DRUM_LANES; l++)
-        n += (cell[l][0] | cell[l][1] | cell[l][2] | cell[l][3]) != 0u;
+    if (!lnp_grv_edited())                               /* (the title long: the steps' size left out) */
+        cv_text(236 - text_w(&FONT_S, nm), 2, &FONT_S, nm, C_DIM);
     rh = n > 6u ? 80u / n : 13u;                         /* (the rows' height: all the sounds in 80 px) */
     w = 192u / (len > 16u ? (len + 15u) / 16u * 16u : 16u);   /* (the steps across 192 px: 12, 6, 4 or 3) */
     for (l = 0; l < DRUM_LANES; l++) {
@@ -1090,7 +1117,7 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
 #undef LNP_INK
     }
     i = lnp_scn_sel < n ? lnp_scn_poly(lnp_scn_sel) : 0u;
-    if (i > 2u)
+    if (i > 2u && lnp_parts_on)                      /* (2.3, UX D8: the parts' notice; DRUMS 3/5 of a bank, none) */
         cv_text(14, 106, &FONT_S, "8 VOICES FOR 3 POLY PRESETS", RGB(255, 60, 60));
     return;
 }
@@ -1206,13 +1233,18 @@ UI_SMALL static void lnp_graph(uint32_t g)
     }
 }
 
-UI_SMALL static void lnp_grid_title(char *b)              /* the GRID's top line (Jim N3): "GRV 3/30 ROCK", the groove in
-                                                           * the steps (review C2-3: not the GROOVES cursor) */
+UI_SMALL static void lnp_grid_title(char *b)              /* the GRID's top line (Jim N3): "GRV 3/30 ROCK", the bank's
+                                                           * groove (2.3, UX D2: the one in the steps); edited: "ROCK  EDITED"
+                                                           * (D3); OFF, KEYS: "GRV --", the grid not drawn (lnp_ui.c) */
 {
-    uint32_t g = lnp_groove_now == 0xFEu ? lnp_grv_ld : lnp_groove_now;
+    uint32_t g = lnp_drum_grv();
     str_cpy(b, "GRV ", 5);
-    if (g < 1u || g > LNP_NGALL) {
-        str_cpy(b + 4, "--", 3);                         /* (none: KEYS, or the steps of before) */
+    if (!g) {
+        str_cpy(b + 4, "--", 3);
+        return;
+    }
+    if (lnp_grv_edited()) {
+        lnp_grv_label(b, g);
         return;
     }
     fmt_int(b + 4, (int32_t)g);
@@ -1221,17 +1253,27 @@ UI_SMALL static void lnp_grid_title(char *b)              /* the GRID's top line
     str_cpy(b + str_len(b), " ", 2);
     lnp_groove_name(g, b + str_len(b));
 }
-UI_SMALL static void lnp_cols_grv(void)
+static uint32_t lnp_act_now(void);
+UI_SMALL static void lnp_cols_grv(void)    /* (2.3) KNOB 1 the bank's drums (OFF, KEYS, the grooves: loaded at once),
+                                           * KNOB 2 the USER for STORE / CLEAR, KNOB 4 the action (none, STORE, CLEAR) */
 {
-    char val[16];
-    int user = lnp_grv_sel > LNP_NGROOVE, full = user && lnp_ugr(lnp_grv_sel - LNP_NGROOVE - 1u);
-    char u[8];
-    fmt_int(val, (int32_t)lnp_grv_sel);                 /* (where in the list: 3/30, Jim 2026-12-04) */
+    char val[16], u[8];
+    uint32_t ix = lnp_drum_ix(), a = lnp_act_now();
     str_cpy(u, "/", sizeof u);
     fmt_int(u + 1, (int32_t)LNP_NGALL);
-    draw_column(0, "GRV", val, u, VAL(0u), -1, ICON_AUTO);
-    (void)full;
-    lnp_act_cols(1);
+    if (ix >= 2u)
+        fmt_int(val, (int32_t)ix - 1);                   /* (where in the list: 3/30, Jim 2026-12-04) */
+    else
+        str_cpy(val, ix ? "KEYS" : "OFF", sizeof val);
+    draw_column(0, "GRV", val, ix >= 2u ? u : "", VAL(0u), -1, ICON_AUTO);
+    if (a) {                                             /* (STORE, CLEAR: into / of which USER) */
+        str_cpy(val, "USER ", sizeof val);
+        val[5] = (char)('1' + lnp_gst % LNP_UGR), val[6] = 0;
+        draw_column(1, a == 1u ? "TO" : "OF", val, lnp_ugr(lnp_gst % LNP_UGR) ? "FULL" : "EMPTY", VAL(1u), -1, ICON_AUTO);
+    } else {
+        draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
+    }
+    lnp_act_cols(2);
     return;
 }
 UI_SMALL static void lnp_cols_pat(void)
@@ -1696,10 +1738,10 @@ UI_SMALL static void lnp_on_arm_out(uint32_t id)         /* (ui_draw.c ui_timers
  * (ENTER first where there is a level below) and SAVE runs it; then ACTION is the first again. What erases or
  * overwrites asks for SAVE twice (lnp_armed). Each action: its name << 3 | the knob code that does it (0: ENTER) */
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
-       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME, LA_ENTRY, LA_SEND, LA_USE, LA_FAV, LA_PUT };
+       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME, LA_ENTRY, LA_SEND, LA_USE, LA_FAV, LA_PUT, LA_NONE };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "STORE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
                                      "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "RESET", "GUIDE", "EDIT",
-                                     "NAME", "ENTRY", "SEND", "PUT IN", "FAV", "PUT"};   /* (2.1, UX: PRESETS' USE is
+                                     "NAME", "ENTRY", "SEND", "PUT IN", "FAV", "PUT", ""};   /* (2.1, UX: PRESETS' USE is
                                                          * PUT IN, it opens PUT IN BANK) */
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
 #define GR_TOOLS 0xFEu                                   /* (SLOOP's TOOLS has no graph of its own) */
@@ -1723,7 +1765,8 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LSND, 0, 6, {LA(LA_ENTER, 0), LA(LA_TO, 1), LA(LA_STORE, 5), LA(LA_CLEAR, 3), LA(LA_INIT, 6), LA(LA_ENTRY, 4)}},
                                                          /* (1.1, Jim: ENTRY, the sound's NOW or BAR) */
     {GR_LSCN2, 0, 2, {LA(LA_ENTER, 0), LA(LA_ERASE, 3)}},
-    {GR_LGRV, 6, 4, {LA(LA_ENTER, 0), LA(LA_LOAD, 1), LA(LA_SAVE, 2), LA(LA_CLEAR, 3)}},
+    {GR_LGRV, 4, 3, {LA(LA_NONE, 0), LA(LA_SAVE, 2), LA(LA_CLEAR, 3)}},   /* (2.3, UX D5: no ENTER, no LOAD; none
+                                                         * first: SAVE tapped says HOLD SAVE TO SAVE) */
     {GR_LPAT, 0, 2, {LA(LA_UNDO, 4), LA(LA_CLEAR, 5)}},
     {GR_LPBK, 0, 1, {LA(LA_DEL, 5)}},
     {GR_LPED, 0, 1, {LA(LA_LEARN, 3)}},
@@ -2099,7 +2142,7 @@ static uint32_t lnp_arm_where(void)                      /* the page, the mode: 
 }
 static uint32_t lnp_arm_row(void)                        /* the rows and the track a question can be about */
 {
-    return (((((uint32_t)lnp_pos * 31u + lnp_slot) * 31u + lnp_snd_sel) * 31u + lnp_scn_sel) * 31u + lnp_grv_sel) *
+    return (((((uint32_t)lnp_pos * 31u + lnp_slot) * 31u + lnp_snd_sel) * 31u + lnp_scn_sel) * 31u + lnp_grv_sel * 9u + lnp_gst) *
                31u + lnp_bsel * 7u + song.sel;
 }
 static void lnp_arm_obj(char *b)                         /* what the question on this page is about: "B02", "PLACE 3" */
@@ -2124,9 +2167,9 @@ static void lnp_arm_obj(char *b)                         /* what the question on
         lnp_pat_label(b, lnp_pbk_sel);                   /* (2.0, QA NV-10: "SAVE AGAIN: DELETE P01", "AGAIN: DEL P01 */
         if (lnp_pbk_used(lnp_pbk_sel))                   /* USED 3") */
             str_cpy(b + 3, " USED ", 7), fmt_int(b + 9, (int32_t)lnp_pbk_used(lnp_pbk_sel));
-    } else if (g == GR_LGRV) {
-        b[0] = 'G';
-        fmt_int(b + 1, (int32_t)lnp_grv_sel);
+    } else if (g == GR_LGRV) {                           /* (2.3: STORE, CLEAR: the USER on KNOB 2) */
+        str_cpy(b, "USER ", 12);
+        b[5] = (char)('1' + lnp_gst % LNP_UGR), b[6] = 0;
     } else if (g >= GR_LSCN && g <= GR_LSCNN) {
         str_cpy(b, "PART ", 12);
         fmt_int(b + 5, (int32_t)lnp_scn_sel + 1);
@@ -2532,6 +2575,12 @@ UI_SMALL static const char *lnp_act_name(const lnp_acts_t *t)   /* KNOB 4's acti
          : t->g == GR_LLIB && a == LA_ENTER ? "OPEN"     /* the name's DONE; 2.1, UX: BANKS' ENTER opens the bank) */
          : LNP_AN[a];
 }
+UI_SMALL static uint32_t lnp_act_now(void)              /* (2.3) GROOVE's action: 0 none, 1 STORE, 2 CLEAR */
+{
+    const lnp_acts_t *t = lnp_acts();
+    uint32_t a = t && t->g == GR_LGRV ? t->a[lnp_act % t->n] >> 3 : LA_NONE;
+    return a == LA_SAVE ? 1u : a == LA_CLEAR ? 2u : 0u;
+}
 UI_SMALL static void lnp_act_cols(uint32_t from)        /* KNOB 4: ACTION; the knobs from "from" up that acted: blank */
 {
     const lnp_acts_t *t = lnp_acts();
@@ -2614,6 +2663,10 @@ UI_SMALL static int lnp_act_do(void)
         return 0;
     a = t->a[lnp_act % t->n];
     k = a & 7u;
+    if ((a >> 3) == LA_NONE) {                           /* (2.3, UX D5: GROOVE with no action, as GRID, KIT, DRUM) */
+        ui_message("HOLD SAVE TO SAVE");
+        return 1;
+    }
     if ((a >> 3) == LA_ENTER || (t->g == GR_LSET && ((a >> 3) == LA_LOAD || lnp_pos >= lnp_set.n))) {   /* (the ADD row:
                                                          * SAVE adds; 2.1: BANK LIST's LOAD) */
         lnp_level_down(cur_page()->graph);
@@ -2687,50 +2740,122 @@ UI_SMALL static char lnp_char_step(char ch, int32_t steps)
     const int32_t n = (int32_t)LNP_NCHARS;
     return LNP_CHARS[((int32_t)lnp_char_at(ch) + steps % n + n) % n];
 }
-UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* GROOVE, LOAD (into the drum steps), SAVE (from them), CLEAR */
+/* (2.3, UX D4) the GRID edited, not stored, and its groove about to change (GROOVE's KNOB 1, DRUMS 3/5's KNOB 2):
+ * "NOT SAVED: AGAIN TO GO", as a bank's (lnp_nsv_ask: any other control is a no, lnp_nsv_touch). The turn that asked
+ * never answers it: a detent after the knob rested LNP_DQ_REST, within the 2 s, does. 1: held */
+#define LNP_DQ_REST 400u
+static uint32_t lnp_dq_t;
+UI_SMALL static int lnp_drum_held(uint32_t role)
 {
-    int user = lnp_grv_sel > LNP_NGROOVE, rc;
-    uint32_t us = user ? lnp_grv_sel - LNP_NGROOVE - 1u : 0u;
+    uint32_t now = fm1_ms, rest = now - lnp_dq_t >= LNP_DQ_REST, key = LNP_NS_KNOB(role) << 16 | 0x3F00u;
+    lnp_dq_t = now;
+    if (lnp_show || !lnp_grv_edited())
+        return 0;
+    if (lnp_nsv && lnp_nsv_key == key && (int32_t)(now - lnp_nsv) <= 2000) {
+        if (!rest)
+            return 1;                                    /* (the turn that asked: not its answer) */
+        lnp_nsv = 0, lnp_nsv_key = 0;
+        if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+            ui.msg_t = 0;
+        return 0;
+    }
+    lnp_nsv_ask(key);
+    return 1;
+}
+/* (2.3, UX D1) the bank's drums, one list in both places (GROOVE's KNOB 1, DRUMS 3/5's KNOB 2): OFF, KEYS, the 30
+ * grooves; chosen is loaded, at once: the scene's drums (bit 0 on, groove << 1), the steps, the drums' mute; kept with
+ * the bank as any choice of it (lnp_set_touch) */
+UI_SMALL static void lnp_drum_pick(uint32_t sc, int32_t steps, uint32_t role)
+{
+    int32_t ix, nx;
+    if (lnp_cur == LNP_NONE || sc >= LNP_SCN) {
+        ui_message("NO BANK: BANKS > SAVE");
+        return;
+    }
+    ix = (lnp_scn[sc].drum & 1u) ? 1 + (int32_t)lnp_scn_groove(&lnp_scn[sc]) : 0;
+    nx = clamp(ix + steps, 0, (int32_t)LNP_NGALL + 1);
+    if (nx == ix || (sc == lnp_dscn() && lnp_drum_held(role)))
+        return;
+    lnp_scn[sc].drum = (uint8_t)(nx ? ((uint32_t)(nx - 1) << 1) | 1u : 0u);
+    lnp_scn[sc].used = LNP_SCN_USED;
+    lnp_scene_apply(sc, 0);
+    lnp_set_touch();
+    if (sc == lnp_dscn())
+        lnp_grv_sel = (uint8_t)(nx >= 2 ? nx - 1 : 0);
+    ui.arm = 0;
+    lnp_gen++;
+}
+/* (2.3) the drum steps into USER slot + 1, the bank on it then (what is heard and shown is that USER, nothing
+ * EDITED). lnp_ugr_save's rc */
+UI_SMALL static int lnp_grv_store(uint32_t slot)
+{
+    uint32_t g = LNP_NGROOVE + 1u + slot;
+    int rc = lnp_ugr_save(slot, 0);
+    if (rc)
+        return rc;
+    lnp_groove_now = (uint8_t)g;                         /* (the steps are it: not written again) */
+    lnp_dsig = lnp_drum_hash();
+    if (lnp_cur != LNP_NONE) {
+        lnp_scn[lnp_dscn()].drum = (uint8_t)(g << 1 | 1u);   /* (no scene applied: the GRID stays the keys') */
+        TDRUM->p[P_MUTE] = (int16_t)lnp_drmute;
+        lnp_set_touch();
+    }
+    lnp_grv_sel = (uint8_t)g;
+    return 0;
+}
+/* (2.3, UX D3) SAVE held, the GRID edited: the groove into a USER first (a factory one: the first free USER; a USER:
+ * itself), the bank on it, then the bank saved as ever (lnp_stage.c). 0: stored, *u its number; else what to say,
+ * the groove not stored (the steps as they are, nothing lost) */
+UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
+{
+    uint32_t g = lnp_drum_grv(), s;
+    int rc;
+    if (g > LNP_NGROOVE) {
+        s = g - LNP_NGROOVE - 1u;
+    } else {
+        for (s = 0; s < LNP_UGR && lnp_ugr(s); s++)
+            ;
+        if (s >= LNP_UGR)
+            return "NO FREE USER GROOVE";
+    }
+    rc = lnp_grv_store(s);
+    *u = s + 1u;
+    return rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "GROOVE NOT SAVED" : 0;
+}
+UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE: KNOB 1 the bank's drums (loaded), KNOB 2
+                                                                  * the USER, STORE into it, CLEAR it (SAVE twice) */
+{
+    int rc;
+    uint32_t us = lnp_gst % LNP_UGR;
+    char m[24];
     lnp_gen++;
     if (slot == 0u) {
-        lnp_grv_sel = (uint8_t)clamp((int32_t)lnp_grv_sel + steps, 1, (int32_t)LNP_NGALL);
+        lnp_drum_pick(lnp_dscn(), steps, EN_K1);
+        return;
+    }
+    if (slot == 1u) {
+        lnp_gst = (uint8_t)clamp((int32_t)lnp_gst + steps, 0, (int32_t)LNP_UGR - 1);
         ui.arm = 0;
-        if (lnp_grv_sel <= LNP_NGROOVE || lnp_ugr(lnp_grv_sel - LNP_NGROOVE - 1u))
-            lnp_gpv_hear(lnp_grv_sel);               /* (heard as it is picked, given back on leaving) */
         return;
     }
     if (steps <= 0)
         return;
-    if (slot == 1u) {                                /* LOAD: into the drum steps, to hear and edit (DRUMS > GRID) */
-        if (user && !lnp_ugr(us)) {
+    if (slot == 2u) {                                /* STORE: the drum steps into this USER (full: SAVE twice) */
+        if (lnp_ugr(us) && !lnp_armed(0xDAu, "STORE GROOVE"))
+            return;
+        rc = lnp_grv_store(us);
+        str_cpy(m, "STORED IN USER ", sizeof m);
+        m[15] = (char)('1' + us), m[16] = 0;
+        ui_message(rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "SAVE FAILED" : m);
+    } else if (slot == 3u) {
+        if (!lnp_ugr(us)) {
             ui_message("EMPTY GROOVE");
-        } else if (lnp_armed(0xD9u, "LOAD GROOVE")) {
-            lnp_gpv_end(0);                          /* (what is heard: kept) */
-            lnp_groove_put(lnp_grv_sel);
-            lnp_grv_ld = lnp_grv_sel;
-            if (lnp_cur != LNP_NONE) {               /* (2.0, coordinator: the song's groove, as PART DRUMS; the STAGE
-                                                      * strip and what plays agree, kept with the song's parts) */
-                uint32_t sc = lnp_parts_on ? lnp_scene % LNP_SCN : 0u;
-                lnp_scn[sc].drum = (uint8_t)((uint32_t)lnp_grv_sel << 1 | 1u);
-                lnp_groove_now = (uint8_t)lnp_grv_sel;
-                lnp_set_touch();
-                ui_message("THE BANK'S GROOVE");
-            } else {
-                lnp_groove_now = 0xFEu;              /* (no song: a scene writes its own again) */
-                ui_message("LOADED: EDIT IN GRID");   /* (review C2-1: it fits, the page's name) */
-            }
+        } else if (lnp_armed(0xDBu, "CLEAR GROOVE")) {
+            rc = lnp_ugr_save(us, 1);
+            if (!rc && lnp_drum_grv() == LNP_NGROOVE + 1u + us)
+                lnp_groove_put(LNP_NGROOVE + 1u + us);   /* (the bank's: what is heard and shown, emptied too) */
+            ui_message(rc ? "CLEAR FAILED" : "GROOVE CLEARED");
         }
-    } else if (slot == 2u) {                         /* SAVE: the drum steps into this user groove */
-        if (!user) {
-            ui_message("STORE INTO USER 1-8");
-        } else if (lnp_armed(0xDAu, "STORE GROOVE")) {
-            lnp_gpv_end(1);                          /* (the steps as they were, not the one heard) */
-            rc = lnp_ugr_save(us, 0);
-            ui_message(rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "SAVE FAILED" : "GROOVE SAVED");
-        }
-    } else if (slot == 3u && user && lnp_ugr(us) && lnp_armed(0xDBu, "CLEAR GROOVE")) {
-        rc = lnp_ugr_save(us, 1);
-        ui_message(rc ? "CLEAR FAILED" : "GROOVE CLEARED");
     }
     return;
 }
@@ -3543,10 +3668,9 @@ UI_SMALL static void lnp_knob_scn(uint32_t g, uint32_t slot, int32_t steps)
         lnp_set_touch();
         lnp_gen++;
         return;
-    } else if (slot == 1u) {
-        int32_t ix = (lnp_scn[sc].drum & 1u) ? 1 + (int32_t)lnp_scn_groove(&lnp_scn[sc]) : 0;   /* OFF, KEYS, the grooves */
-        ix = clamp(ix + steps, 0, (int32_t)LNP_NGALL + 1);
-        lnp_scn[sc].drum = (uint8_t)(ix ? ((uint32_t)(ix - 1) << 1) | 1u : 0u);
+    } else if (slot == 1u) {                         /* OFF, KEYS, the grooves: GROOVE's KNOB 1's list (2.3, UX D1, D4) */
+        lnp_drum_pick(sc, steps, EN_K2);
+        return;
     } else if (slot == 2u) {
         lnp_scn[sc].dry = (uint8_t)((lnp_scn[sc].dry & ~7u) | (steps > 0 ? 7u : 0u));
     } else if (slot == 3u && steps > 0) {
