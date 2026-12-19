@@ -52,3 +52,6 @@ th > button.hlp { margin-left: 4px; }
 .row > button.hlp { margin-right: 8px; }
 .gr.hg { display: flex; align-items: flex-start; gap: 8px; }
 .gr.hg > button.hlp { order: 2; margin: 4px 0 0 0; }
+
+/* (H12) between 481 and 900 px the top bar and footer "?" are hidden so the bar does not grow */
+@media (min-width: 481px) and (max-width: 900px) { .top button.hlp, .foot button.hlp { display: none; } }
