@@ -2479,6 +2479,7 @@ enum { VT_BACKUP, VT_RESTORE, VT_SAMPLE, VT_DX7, VT_REC };
 #define VX_NT 5u                                   /* the tasks' rows: RECORD SAMPLE after LOAD SAMPLE */
 static const uint8_t VX_ROWT[VX_NT] = {VT_BACKUP, VT_RESTORE, VT_SAMPLE, VT_REC, VT_DX7};
 static int vr_busy(void);
+static void vr_mon_key(void);
 static void vr_open(void), vr_back(void), vr_toggle(void), vr_turn(uint32_t knob, int n), vr_draw(void), vr_poll(void);
 static volatile uint32_t vr_mon;
 static uint8_t vx_is_open, vx_scr, vx_tsel, vx_task, vx_arm, vx_after;   /* vx_after: the screen a job returns to */
@@ -2924,7 +2925,7 @@ static const vs_key VX_SK[6] = {{"GLO", "EXIT", VA_GLO}, {0, 0, VA_NONE}, {0, 0,
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (HEAR: lot 2, no dead key) */
 static const vs_key VX_HK[6] = {{"GLO", "EXIT", VA_GLO}, {"HEAR", 0, VA_NONE}, {0, 0, VA_NONE},
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (lot 2: the sample screen) */
-static const vs_key VX_RK[6] = {{"GLO", "EXIT", VA_GLO}, {"MON", 0, VA_NONE}, {0, 0, VA_NONE},
+static vs_key VX_RK[6] = {{"GLO", "EXIT", VA_GLO}, {"MON", "OFF", VA_NONE}, {0, 0, VA_NONE},
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (RECORD: MON, the input heard) */
 static const vs_key *vm_files_keys(void)
 {
@@ -3116,7 +3117,7 @@ static void vx_draw_sample(void)
     vx_knob(1, "ROOT", t, 1);
     vx_meter(1, vx_root, 128);
     vx_knob(2, "MODE", vx_loop ? "LOOP" : "ONCE", 1);
-    vx_knob(3, "SAVE", "LOAD", 1);
+    vx_knob(3, "SAVE", vx_task == VT_REC ? "SAVE" : "LOAD", 1);   /* (UX: a take is saved, a file loaded) */
 }
 static void vx_draw_dx7(void)
 {
@@ -3358,6 +3359,8 @@ static void vm_files_draw(void)                    /* (v_glo.c vg_draw: the head
         break;
     }
     vn_keys_draw(vm_files_keys(), (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
+    if (vx_scr == VX_REC)
+        vr_mon_key();
     if (vx_scr == VX_SAMPLE && vh_on && vs_down != 1) {   /* HEAR lit while it plays (as GLO EXIT, LATCH ON) */
         vg_rect(82, 284, 76, 34, VS_AM);
         vg_text("HEAR", 120, 285, VG_BOLD, 0x000000, VG_CENTER);
@@ -3773,7 +3776,7 @@ static void vx_job_done(void)
         vx_scr = VX_SAMPLE;
         vm_scpy(t, "USR", sizeof t);
         t[3] = (char)('1' + vx_slot), t[4] = 0;
-        vm_scat(t, " LOADED: ", sizeof t);
+        vm_scat(t, vx_task == VT_REC ? " SAVED: " : " LOADED: ", sizeof t);
         vx_say(t, vm_w.name);
         if (vm_st.cut)
             vm_scat(vx_bar, ", THE END CUT", sizeof vx_bar);
@@ -4067,10 +4070,20 @@ static int16_t vr_pre[VR_PRE];
 static uint32_t vr_pw;
 static float vr_hx, vr_hy;                         /* a 20 Hz high-pass: no DC in the take */
 static int vr_busy(void) { return vr_st == VR_WAIT || vr_st == VR_REC; }
+static uint32_t vr_clip_t;                         /* the last CLIP, shown 2 s */
+static void vr_mon_key(void)                       /* F2: MON OFF / ON, lit while on (UX) */
+{
+    VX_RK[1].sub = vr_mon ? "ON" : "OFF";
+    if (vr_mon && vs_down != 1) {
+        vg_rect(82, 284, 76, 34, VS_AM);
+        vg_text("MON", 120, 285, VG_BOLD, 0x000000, VG_CENTER);
+        vg_text("ON", 120, 301, VG_SMALL, 0x000000, VG_CENTER);
+    }
+}
 static uint32_t vr_rate(void) { return (uint32_t)(v_sr > 8000.0f ? v_sr : 48000.0f); }
 static uint32_t vr_max(void)                       /* the most a take holds: a slot's 7.4 s and a little, or the RAM */
 {
-    uint32_t m = vr_rate() * 8u;
+    uint32_t m = (uint32_t)((uint64_t)VM_MAXS * vr_rate() / VM_RATE);   /* (UX: what a slot really keeps, ~7.4 s) */
     return m < VR_MAXF ? m : VR_MAXF;
 }
 static void vr_put16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
@@ -4299,14 +4312,28 @@ static void vr_draw(void)
     else
         vm_scpy(t, "IN ", sizeof t), fmt_int(t + 3, (int32_t)vr_in + 1);
     vx_upper(t);
-    vx_strip(t, vr_none > 8u ? "NO INPUT" : vr_clip ? "CLIP" : "");
+    if (vr_clip)
+        vr_clip_t = fm1_ms | 1u, vr_clip = 0;     /* (UX: CLIP held 2 s) */
+    if (vr_clip_t && (int32_t)(fm1_ms - vr_clip_t) > 2000)
+        vr_clip_t = 0;
+    if (!vr_none && str_eq(vx_bar, "NO INPUT: CONNECT OR ALLOW IT"))
+        vx_bar[0] = 0;                             /* (the input came: the notice goes) */
+    vx_strip(t, vr_none > 8u ? "NO INPUT: CONNECT OR ALLOW IT" : "");
+    if (vr_clip_t) {
+        vg_rect(398, 42, 72, 23, VS_RE);
+        vg_text("CLIP", 434, 45, VG_BOLD, 0xFFFFFF, VG_CENTER);
+    }
     /* the level: -60..0 dB across 440 px, red over -1 dB */
-    vg_frame(18, 84, 444, 30, 1, VS_SEP);
+    vg_frame(18, 84, 444, 30, st == VR_REC ? 2 : 1, st == VR_REC ? VS_RE : VS_SEP);
     {
         float d = vr_db(pk);
         int x = (int)((d + 60.0f) * 440.0f / 60.0f);
         x = x < 0 ? 0 : x > 440 ? 440 : x;
-        vg_rect(20, 86, x, 26, d > -1.0f ? VS_RE : d > -12.0f ? VS_AM : VS_GR);
+        vg_rect(20, 86, x, 26, VS_GR);           /* (UX: green under -12 dB, amber to -3, red above) */
+        if (x > 440 * 48 / 60)
+            vg_rect(20 + 440 * 48 / 60, 86, x - 440 * 48 / 60, 26, VS_AM);
+        if (x > 440 * 57 / 60)
+            vg_rect(20 + 440 * 57 / 60, 86, x - 440 * 57 / 60, 26, VS_RE);
         vg_rect(20 + 440 * 48 / 60, 84, 1, 30, VS_MID);   /* (-12 dB: a good take's top) */
     }
     vg_text("-60", 20, 116, VG_SMALL, VS_DIM, VG_LEFT);
@@ -4315,7 +4342,8 @@ static void vr_draw(void)
     /* what it does now, the time */
     vm_scpy(t, st == VR_WAIT ? "WAITING FOR A SOUND" : st == VR_REC ? "RECORDING" : vr_wh > 0 ? "SAVING THE TAKE"
                                                                                                : "REC OR DATA PUSH: RECORD", sizeof t);
-    vg_text(t, 240, 146, VG_BOLD, st == VR_REC ? VS_RE : st == VR_WAIT ? VS_AM : VS_HI, VG_CENTER);
+    vg_text(t, 240, 132, st == VR_READY && !vr_wh ? VG_BOLD : VG_BIG, st == VR_REC ? VS_RE : st == VR_WAIT ? VS_AM : VS_HI,
+            VG_CENTER);                            /* (UX: read at 1 m, from the microphone) */
     if (lim) {
         uint32_t ds = (uint32_t)((uint64_t)n * 10u / sr), dl = (uint32_t)((uint64_t)lim * 10u / sr);
         fmt_int(v, (int32_t)(ds / 10u));
@@ -4323,17 +4351,17 @@ static void vr_draw(void)
         vm_scat(v, " / ", sizeof v), fmt_int(v + strlen(v), (int32_t)(dl / 10u));
         vm_scat(v, ".", sizeof v), fmt_int(v + strlen(v), (int32_t)(dl % 10u));
         vm_scat(v, " S", sizeof v);
-        w = vg_text(v, 240, 172, VG_SMALL, VS_MID, VG_CENTER);
+        w = vg_text(v, 240, 160, VG_BIG, st == VR_REC ? VS_HI : VS_MID, VG_CENTER);
         (void)w;
-        vg_rect(20, 192, 440, 4, VS_SEP);
-        vg_rect(20, 192, (int)((uint64_t)n * 440u / (lim ? lim : 1u)), 4, st == VR_REC ? VS_RE : VS_AM);
+        vg_rect(20, 196, 440, 4, VS_SEP);
+        vg_rect(20, 196, (int)((uint64_t)n * 440u / (lim ? lim : 1u)), 4, st == VR_REC ? VS_RE : VS_AM);
     } else {
-        vg_text(vr_len ? "STOPS BY ITSELF AT THE LAST BAR" : "", 240, 172, VG_SMALL, VS_MID, VG_CENTER);
+        vg_text(vr_len ? "STOPS BY ITSELF AT THE LAST BAR" : "", 240, 166, VG_SMALL, VS_MID, VG_CENTER);
     }
-    vg_text(vr_mon ? "MON ON: THE INPUT IS HEARD" : "", 240, 202, VG_SMALL, VS_AM, VG_CENTER);
+    vg_text(vr_mon ? "MON ON: THE INPUT IS HEARD" : "", 240, 204, VG_SMALL, VS_AM, VG_CENTER);
     vg_rect(0, 220, 480, 1, VS_SEP);
     vx_knob(0, "IN", vr_in < 0 ? "1+2" : (fmt_int(v, (int32_t)vr_in + 1), v), 1);
-    vx_knob(1, "START", vr_auto ? "AUTO" : "REC", 1);
+    vx_knob(1, "START", vr_auto ? "AUTO" : "MANUAL", 1);
     {
         char b[12];
         if (!vr_len)
