@@ -302,6 +302,12 @@ UI_SMALL static void lnp_poll(void)
     lib_was = (uint8_t)lib;
     if (!LNP_SEQ_UI)
         lnp_brw_poll();                                  /* (1.4.1: BROWSE entered, its row) */
+    if ((lnp_set.rsv[2] & LNP_R2_ALLS) && !ui.home && !ui.menu && !lnp_stage && cur_page()->graph == GR_BROWSE)
+        lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;         /* (1.2.3) STAGE's line to the presets, gone for good once ALL
+                                                          * PRESETS is opened. 2.3: by any way (was: entered from another
+                                                          * page only, not back from EDIT nor with LNP_SEQ_UI); the lists
+                                                          * opened by its own SAVE too (lnp_open_lists). (2.1, QA N21-05:
+                                                          * no write of its own, kept with the set's next one) */
     lnp_arm_poll();                                      /* (1.4.3: a question armed and left behind: gone) */
     lnp_msg_poll();                                      /* (2.1: a notice left behind: gone) */
     lnp_bw_poll();                                       /* (2.1, QA N21-01: the levels' wheel's NOT SAVED, no) */

@@ -1275,6 +1275,9 @@ UI_SMALL static void lnp_open_lists(void)
     }
     if (lnp_place < LNP_SNDS)
         lnp_snd_sel = lnp_place;                         /* (the preset playing) */
+    lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;             /* (2.3) STAGE's "SAVE: BANK PRESETS" taken: gone for good (it
+                                                          * waited for ALL PRESETS, a wheel further); with the set's next
+                                                          * write, none of its own */
     lnp_open_graph(lnp_parts_on ? GR_LLIB : GR_LSND);   /* (the parts shown, a test's only: SOUNDS below PARTS as
                                                           * before, the lists BANKS 1/3, ALL PRESETS, BANK ORDER) */
 }

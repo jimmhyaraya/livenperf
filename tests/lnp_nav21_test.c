@@ -529,6 +529,19 @@ int main(int argc, char **argv)
          knob_now(EN_SELECT, 4); frames(2);   /* (2.2, Jim: the list from the fourth detent in a row) */
          CHECK(lnp_snd_listing() && hint_is(BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK", 4),
                "STAGE: the presets' list, the footer names the wheels"));
+    /* (2.3) the tip "SAVE: BANK PRESETS" of a unit as new: gone once taken, its own SAVE (it waited for ALL PRESETS, a
+     * wheel further, so SAVE kept it), or ALL PRESETS by any way: back from a USER preset's EDIT (lnp_brw_back) too */
+    FORK(stage(); lnp_tips = 1; lnp_set.rsv[2] |= LNP_R2_ALLS; frames(3);
+         press(B_SAVE);
+         CHECK(g_now() == GR_LSND && !(lnp_set.rsv[2] & LNP_R2_ALLS), "tip ALLS: SAVE taken, gone (%x, %02x)", g_now(),
+               lnp_set.rsv[2]);
+         press(B_HOME); stage();
+         CHECK(!hint_is(BOARD_SMK37 ? "PARA: BANK PRESETS" : "SAVE: BANK PRESETS", 4) || !lnp_tip() ||
+               strcmp(lnp_tip(), LNP_TIP_ALLS), "tip ALLS: not on STAGE again"));
+    FORK(stage(); lnp_tips = 1; lnp_set.rsv[2] |= LNP_R2_ALLS; frames(3);
+         lnp_stage = 0; lnp_brw_back(0); frames(3);     /* (ALL PRESETS opened back from EDIT: placed already) */
+         CHECK(g_now() == GR_BROWSE && !(lnp_set.rsv[2] & LNP_R2_ALLS), "tip ALLS: ALL PRESETS back from EDIT, gone (%x, "
+               "%02x)", g_now(), lnp_set.rsv[2]));
 
     /* 13b. (2.2, Jim on the Elite) ALL PRESETS: a row of another engine heard, no "ENGINE <name>" notice (the column
      *      names it), arriving or scrolling */

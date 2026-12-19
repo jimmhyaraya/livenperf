@@ -2249,10 +2249,7 @@ UI_SMALL static void lnp_brw_poll(void)                  /* (lnp_poll) BROWSE en
                 lnp_bsel = (uint16_t)lnp_bnext(-1, 1);   /* (a sound the list has not, the drum track: nothing heard) */
         }
         lnp_bkeep = 0;
-        lnp_bfix(0);
-        if (lnp_set.rsv[2] & LNP_R2_ALLS)                /* (1.2.3) opened: STAGE's line to it, gone for good. (2.1, QA */
-            lnp_set.rsv[2] &= (uint8_t)~LNP_R2_ALLS;     /* N21-05: PRESETS left with nothing moved writes nothing: kept
-                                                         * with the set's next write, not one of its own) */
+        lnp_bfix(0);                                     /* (STAGE's line to it: gone in lnp_poll, 2.3) */
     } else if (was && !lnp_uedit) {                          /* (2.1, QA N21-02, the coordinator: PRESETS left by any way */
         lnp_bun_back();                                  /* but its SAVE (PUT IN BANK, SEND, STORE keep theirs: taken; a
                                                          * USER preset's EDIT: lnp_uedit, back on its row): the preset
