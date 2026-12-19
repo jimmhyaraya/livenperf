@@ -12,7 +12,7 @@
  *   PADS     KNOBS RANGE GROUP | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
  *            OSC 2 +7 +12 -12 (its interval; the lit one again: unison) | LEGATO (on: MONO legato, off: MONO, each
  *            note retriggered; J-MINI is never POLY: every preset of group M loads MONO or LEGATO, eng_ladder.c) |
- *            LFO TRIG HOLD ARP MANUAL (as J-106's)
+ *            LFO TRIG HOLD (as J-106's) | pad 15 free (Yei 0.3: the ARP is its button's) | MANUAL
  *   SEQ      held: GLIDE the other way (a portamento pedal: on with the time GLIDE keeps, or off), back on the release
  *   SEQ PLAY held: vibrato (LFO > PITCH 3 at the LFO's rate), off on the release */
 #include "yei_panels_common.h"
@@ -37,7 +37,7 @@ static void ymono_press(int p)
     static const char *const W[4] = {"SAW", "TRI", "SQR", "PULSE"};
     static const int8_t IV[3] = {1, 2, 3};      /* pads 9..11: eng_ladder.c LADDER_IV's +7 +12 -12 */
     static const char *const IVN[3] = {"+7", "+12", "-12"};
-    if (ypn_common_pad(t, p, 12, 13, 14, 15))
+    if (ypn_common_pad(t, p, 12, 13, 15))
         return;
     if (p >= 3 && p <= 6) {                     /* OSC 1's wave */
         yei_put(t, P_E0, p - 3);
@@ -63,7 +63,7 @@ static void ymono_press(int p)
 static int ymono_lit(int p)
 {
     const track_t *t = TSEL;
-    int c = ypn_common_lit(t, p, 12, 13, 14, 15);
+    int c = ypn_common_lit(t, p, 12, 13, 15);
     if (c >= 0)
         return c;
     if (p >= 3 && p <= 6)
@@ -107,10 +107,11 @@ const yei_panel_t YEI_PMONO = {
         YEI_FX_PAGE_C(YM_COLFX, YM_PC),
     },
     .pad = {
-        {"KNOBS", YM_PA}, {"RANGE", YM_PB}, {"GROUP", YM_PA}, {"SAW", YM_PA},
-        {"TRI", YM_PA}, {"SQR", YM_PA}, {"PULSE", YM_PA}, {"GLIDE", YM_PB},
-        {"OSC 2 +7", YM_PC}, {"OSC 2 +12", YM_PC}, {"OSC 2 -12", YM_PC}, {"LEGATO", YM_PB},
-        {"LFO TRIG", YM_PL}, {"HOLD", YEI_PAD_PERF}, {"ARP", YEI_PAD_PERF}, {"MANUAL", YEI_PAD_PERF},
+        {"KNOBS", YM_PA, "PAGE"}, {"RANGE", YM_PB, "RNG"}, {"GROUP", YM_PA, "GRP"}, {"SAW", YM_PA},
+        {"TRI", YM_PA}, {"SQR", YM_PA}, {"PULSE", YM_PA, "PULS"}, {"GLIDE", YM_PB, "GLID"},
+        {"OSC 2 +7", YM_PC, "OSC 2+7"}, {"OSC 2 +12", YM_PC, "OSC 2+12"}, {"OSC 2 -12", YM_PC, "OSC 2-12"},
+        {"LEGATO", YM_PB, "LEG"},
+        {"LFO TRIG", YM_PL}, {"HOLD", YEI_PAD_PERF}, YEI_PAD_FREE, {"MANUAL", YEI_PAD_PERF, "MAN"},
     },
     .pad_press = ymono_press,
     .pad_lit = ymono_lit,

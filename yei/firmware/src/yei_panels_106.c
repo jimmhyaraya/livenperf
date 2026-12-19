@@ -8,7 +8,8 @@
  * 1 GATE, eng_juno.c juno_amp), P_LTRIG, P_AHOLD, P_AMODE; the FX page: P_REV, P_DLY, P_DIST, P_ITYPE and the
  * globals G_RTYPE (with its size and damping fixed per type), G_JDTYPE, G_JDTIME (fx.c jr_delay).
  * No sequencer (Yei): SEQ steps the chorus (OFF -> I -> II -> I+II -> OFF; held: OFF), SEQ PLAY the arpeggio's mode
- * (OFF -> UP -> DN -> .. -> CHORD -> UP; held: OFF), pads 9..12 and 15 still set them directly. */
+ * (OFF -> UP -> DN -> .. -> CHORD -> UP; held: OFF), pads 9..12 and the ARP button (on / off) still set them directly.
+ * Pad 15 is free (Yei 0.3: the ARP is its button's). */
 /* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
  * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
 #define J6_COL0 RGB(110, 155, 224)   /* #6e9be0 */
@@ -80,10 +81,6 @@ static void j6_pad(int p)
         yei_put_moment(t, P_AHOLD, !t->p[P_AHOLD]);   /* (a performance switch: not the preset's) */
         ui_say("HOLD ", t->p[P_AHOLD] ? "ON" : "OFF");
         break;
-    case 14:
-        yei_put_moment(t, P_AMODE, t->p[P_AMODE] ? 0 : 1);   /* (performance: kept across presets) */
-        ui_say("ARP ", t->p[P_AMODE] ? "ON" : "OFF");
-        break;
     case 15:                                            /* MANUAL: the ADSR where the faders stand */
         yei_manual();
         ui_message("MANUAL: FADER ADSR");
@@ -110,7 +107,6 @@ static int j6_lit(int p)
     case 8: case 9: case 10: case 11: return t->p[P_CHOR] == (int32_t)(p - 8);
     case 12: return t->p[P_LTRIG] != 0;
     case 13: return t->p[P_AHOLD] != 0;
-    case 14: return t->p[P_AMODE] != 0;
     default: return 0;
     }
 }
@@ -164,8 +160,9 @@ const yei_panel_t YEI_P106 = {
          J6_PL},
         {"FX", J6_COLFX, YEI_FX_KNOBS, J6_PC},
     },
-    {{"KNOBS", J6_DCO}, {"RANGE", J6_DCO}, {"GROUP", J6_SYS}, {"PULSE", J6_DCO}, {"SAW", J6_DCO}, {"PWM", J6_DCO},
-     {"ENV +/-", J6_VCF}, {"VCA", J6_VCA}, {"CHORUS OFF", J6_CHO}, {"CHORUS I", J6_CHO}, {"CHORUS II", J6_CHO},
-     {"CHORUS I+II", J6_CHO}, {"LFO TRIG", J6_LFO}, {"HOLD", J6_SYS}, {"ARP", J6_SYS}, {"MANUAL", J6_SYS}},
+    {{"KNOBS", J6_DCO, "PAGE"}, {"RANGE", J6_DCO, "RNG"}, {"GROUP", J6_SYS, "GRP"}, {"PULSE", J6_DCO, "PULS"},
+     {"SAW", J6_DCO}, {"PWM", J6_DCO}, {"ENV +/-", J6_VCF}, {"VCA", J6_VCA}, {"CHORUS OFF", J6_CHO, "CHO OFF"},
+     {"CHORUS I", J6_CHO, "CHO I"}, {"CHORUS II", J6_CHO, "CHO II"}, {"CHORUS I+II", J6_CHO, "CHO I+II"},
+     {"LFO TRIG", J6_LFO}, {"HOLD", J6_SYS}, YEI_PAD_FREE, {"MANUAL", J6_SYS, "MAN"}},
     j6_pad, j6_lit, j6_seq, j6_status,
 };

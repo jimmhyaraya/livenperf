@@ -3,9 +3,11 @@
  * LIVEnPERF Yei Edition: the panel framework's shared types (jr106.c is the framework; one yei_panel_t per synth,
  * yei_panels_*.c). The selected track's engine picks the panel (yei_panel_for); 0 = Felucca as ever.
  *
- * A panel: 3 pages of 8 knobs (pad 1 / KNOB BANK cycle them), 16 pads (pad 1 KNOBS and pad 3 GROUP belong to the
- * framework; the others are the synth's switches: pad_press / pad_lit), the colours of the screen's bands, its logo
- * (drawn striped, tools/gen_jr_logo.py: J-106, J-MINI, J-PRO, J-FISA, J-C80) and what SEQ / SEQ PLAY do (seq_btn).
+ * A panel: 3 pages of 8 knobs (pad 1 / KNOB BANK cycle them, then the PADS page: the 16 pads drawn, jr106.c
+ * jr_center_pads), 16 pads (pad 1 KNOBS and pad 3 GROUP belong to the framework; the others are the synth's switches:
+ * pad_press / pad_lit; a pad with no name is free: dark, no function, YEI_PAD_FREE), the colours of the screen's
+ * bands, its logo (drawn striped, tools/gen_jr_logo.py: J-106, J-MINI, J-PRO, J-FISA, J-C80) and what SEQ / SEQ PLAY
+ * do (seq_btn).
  *
  * yei_knob_t.param: a track parameter P_xxx (P_E0..P_E7 or a common one), or one of the YEI_K_* below (the globals
  * and the few knobs that are more than one parameter). show: 0 the value as 0.0 .. 10.0 over [max(0, min), max] (a
@@ -24,7 +26,12 @@ typedef struct { const char *lab;   /* 3-letter label under the bar, e.g. "FRQ" 
                  uint16_t col;      /* RGB565 bar colour, 0 = the page's */ } yei_knob_t;
 typedef struct { const char *name; uint16_t col; yei_knob_t k[8];
                  uint32_t padcol;   /* (added) pad 1 KNOBS' colour on this page, 0xRRGGBB; 0 = from col */ } yei_page_t;
-typedef struct { const char *name; uint32_t col;                  /* pad LED colour 0xRRGGBB */ } yei_pad_t;
+typedef struct { const char *name; uint32_t col;                  /* pad LED colour 0xRRGGBB */
+                 const char *lab;   /* (added) its label on the PADS page, 0 = name: a word up to ~30 px of AF_S
+                                     * ("CHO"), or two ("LFO TRIG": a line each, split at the last space) */
+} yei_pad_t;
+/* a free pad (Yei 0.3: pad 15, the ARP's before the ARP button took it): no name, dark, pad_press never called */
+#define YEI_PAD_FREE {0, 0, 0}
 typedef struct yei_panel {
     uint8_t engi;                   /* ENGI_xxx this panel drives */
     const char *logo;               /* "J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80" (drawn in the striped logo style) */
@@ -93,7 +100,8 @@ typedef struct {
  * DRIVE and the INSERT effect. In a table: {"FX", YEI_FX_COL, YEI_FX_KNOBS, YEI_FX_PAD} */
 #define YEI_FX_COL RGB(86, 150, 255)
 #define YEI_FX_PAD 0x0046FFu
-/* Yei 0.1.1: HOLD ARP MANUAL's pads on every synth (performance, not the sound): white, apart from any synth's hue */
+/* Yei 0.1.1: HOLD MANUAL's pads on every synth (performance, not the sound; 0.3: the ARP is its button's): white,
+ * apart from any synth's hue */
 #define YEI_PAD_PERF 0xF0F0F0u
 #define YEI_FX_KNOBS {{"VOL", "VOLUME", YEI_K_VOLUME, 0, 0}, {"RTY", "REV TYPE", YEI_K_REVTYPE, 1, 0},          \
                       {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DLYTYPE, 1, 0},              \

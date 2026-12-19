@@ -20,15 +20,24 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 | J-C80 | a classic eight-voice dual-layer polysynth (group E) | DUAL |
 
 Every synth has the same layout: eight knobs in three pages (pad 1 changes page), its parameters always on screen as
-bars, its switches on the lit pads, the faders as the envelope, the arpeggiator, and SEQ / SEQ PLAY as the synth's
-own functions. There is no sequencer.
+bars, its switches on the lit pads (and on the PADS page), the faders as the envelope, the arpeggiator on the ARP
+button, and SEQ / SEQ PLAY as the synth's own functions. There is no sequencer.
 
 ### The knobs and pads of each synth
 
 What the firmware does (yei_panels_*.c; where it differs from the design's table, this is what the engine has).
-K1..K8 are the eight knobs of the page shown; pad 1 (KNOBS) changes page. **(G)**: a global control, not part of the
+K1..K8 are the eight knobs of the page shown; pad 1 (KNOBS) or KNOB BANK changes page: 1 -> 2 -> FX -> PADS -> 1
+(KNOB BANK lit on any page but the first). **PADS** (0.3) shows the 16 pads as two rows of eight, as on the keyboard,
+each in the colour its LED shows (bright when on, dim when off) with its name under it, so you can see every switch
+at a glance; the screen follows each pad you press. On the PADS page K1..K8 keep editing the FX page (the page shown
+before it), its knob's name and value on the line above the pads. **(G)**: a global control, not part of the
 preset (not saved with it, the same on every preset): its label is drawn in teal with a small G after its name. Every
 other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not saved). Pad 2 RANGE steps 32' 16' 8' 4'; pad 3 GROUP the synths' groups.
+Pad 15 is free (0.3: dark, it does nothing; it will get a function later).
+**ARP button** (0.3): a tap switches the arpeggiator on and off (pad 15 did it before); its LED is lit while it is
+on, and flashes with the beat while it plays. **Held 0.6 s**, it opens the arpeggiator's settings (the ARP pages:
+mode, rate, octaves, gate ..; held again, the next page), as a tap did before. SEQ PLAY (J-106) still steps the
+arpeggio's modes.
 Pad 14 HOLD (0.2) works as the Juno-106's, with or without the ARP: the notes you play sound on after you let go, until
 you press HOLD again. A chord played after every key is up replaces the held one; keys added while others are still
 down join it. With the ARP on, HOLD latches the arpeggio; switching the ARP on or off hands the held chord over.
@@ -41,7 +50,7 @@ down join it. With the ARP on, HOLD latches the arpeggio; switching the ARP on o
 | DCO | DCO LFO | PWM | SUB | NOISE | VCA LEVEL | PORTA | TUNE (G) | - |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 PULSE, 5 SAW, 6 PWM, 7 ENV +/-, 8 VCA, 9 CHORUS OFF, 10 CHORUS I, 11 CHORUS II, 12 CHORUS I+II, 13 LFO TRIG, 14 HOLD, 15 ARP, 16 MANUAL
+Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 PULSE, 5 SAW, 6 PWM, 7 ENV +/-, 8 VCA, 9 CHORUS OFF, 10 CHORUS I, 11 CHORUS II, 12 CHORUS I+II, 13 LFO TRIG, 14 HOLD, 15 -, 16 MANUAL
 
 #### J-MINI
 
@@ -51,7 +60,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 PULSE, 5 SAW, 6 PWM, 7 ENV +/-, 8 VCA, 9 CHOR
 | FILTER | CUTOFF | EMPHASIS | CONTOUR | LFO > FILTER | LFO RATE | LFO > PITCH | TUNE (G) | LEVEL |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 SAW, 5 TRI, 6 SQR, 7 PULSE, 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 LEGATO, 13 LFO TRIG, 14 HOLD, 15 ARP, 16 MANUAL
+Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 SAW, 5 TRI, 6 SQR, 7 PULSE, 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 LEGATO, 13 LFO TRIG, 14 HOLD, 15 -, 16 MANUAL
 
 #### J-PRO
 
@@ -61,7 +70,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 SAW, 5 TRI, 6 SQR, 7 PULSE, 8 GLIDE, 9 OSC 2 
 | MOD+FLT | CUTOFF | RESONANCE | FILTER ENV | POLY MOD | PM DEST | LFO RATE | LFO > PITCH | LFO > FILTER |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 HOLD, 15 ARP, 16 MANUAL
+Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 HOLD, 15 -, 16 MANUAL
 
 #### J-FISA
 
@@ -71,7 +80,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9
 | VIBRATO | VIB DEPTH | VIB RATE | ROTARY | VIB DELAY | CHORUS | REVERB | TREMOLO | GLIDE |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 VIB ON, 5 VIB FAST, 6 PERC, 7 ROTARY, 8 BASS, 9 GARAGE, 10 SKA, 11 SURF, 12 PSYCH, 13 BRIGHT, 14 HOLD, 15 ARP, 16 DEEP
+Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 VIB ON, 5 VIB FAST, 6 PERC, 7 ROTARY, 8 BASS, 9 GARAGE, 10 SKA, 11 SURF, 12 PSYCH, 13 BRIGHT, 14 HOLD, 15 -, 16 DEEP
 
 #### J-C80
 
@@ -81,7 +90,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 VIB ON, 5 VIB FAST, 6 PERC, 7 ROTARY, 8 BASS,
 | FILTER | BRILLIANCE | RESONANCE | HPF | INITIAL LVL | ATTACK LVL | LFO RATE | LFO > PITCH | LFO > FILTER |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 LAYER I, 11 LAYER II, 12 I+II, 13 LFO WAVE, 14 HOLD, 15 ARP, 16 MANUAL
+Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 LAYER I, 11 LAYER II, 12 I+II, 13 LFO WAVE, 14 HOLD, 15 -, 16 MANUAL
 
 J-FISA's REGISTRATION (K1) steps only the 8 COMBO registrations, by the pads' names: GARAGE SKA SURF PSYCH BRIGHT
 MELLOW DEEP SOLO (MELLOW and SOLO are on K1 only). A pad that switches something off and on again (J-MINI GLIDE,

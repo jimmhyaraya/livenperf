@@ -2,8 +2,9 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition: what the panel tables of J-MINI, J-PRO and J-FISA (yei_panels_mono.c, yei_panels_five.c,
  * yei_panels_combo.c) share: the knob codes of the global controls, the FX page (J-106's, jr106.c JR_NF), and the pad
- * functions every synth has (RANGE, LFO TRIG, HOLD, ARP, MANUAL). Included by each of the three files, once (the
- * firmware is one translation unit: they come after yei_panel.h, ui.c and the framework's yei_put / yei_manual).
+ * functions every synth has (RANGE, LFO TRIG, HOLD, MANUAL; Yei 0.3: the ARP is the ARP button's, jr106.c
+ * jr_arp_btn). Included by each of the three files, once (the firmware is one translation unit: they come after
+ * yei_panel.h, ui.c and the framework's yei_put / yei_manual).
  *
  * yei_knob_t.param holds a track parameter (P_*, all below 0xF0); these codes stand for the controls that are not one:
  *   YEI_K_VOLUME  the overall volume (jr106.c smk_master, 0..1023), J-106's FX K1
@@ -69,7 +70,7 @@ static void ypn_toggle(track_t *t, uint32_t id, const char *say)
     ui_say(say, t->p[id] ? "ON" : "OFF");
 }
 /* the pads every synth has, as J-106's (jr106.c jr_pad): 1 = it was one of them */
-static int ypn_common_pad(track_t *t, int p, int trig, int hold, int arp, int manual)
+static int ypn_common_pad(track_t *t, int p, int trig, int hold, int manual)
 {
     if (p == 1) {
         ypn_range_next(t);
@@ -79,9 +80,6 @@ static int ypn_common_pad(track_t *t, int p, int trig, int hold, int arp, int ma
     } else if (p == hold) {
         yei_put_moment(t, P_AHOLD, !t->p[P_AHOLD]);   /* (a performance switch: not the preset's) */
         ui_say("HOLD ", t->p[P_AHOLD] ? "ON" : "OFF");
-    } else if (p == arp) {
-        yei_put_moment(t, P_AMODE, t->p[P_AMODE] ? 0 : 1);   /* (performance: kept across presets) */
-        ui_say("ARP ", t->p[P_AMODE] ? "ON" : "OFF");
     } else if (p == manual) {
         yei_manual();
     } else {
@@ -91,7 +89,7 @@ static int ypn_common_pad(track_t *t, int p, int trig, int hold, int arp, int ma
 }
 /* their LEDs: -1 = not one of them; RANGE: its position as a brightness (jr106.c jr_pad_leds: 1 full, 2..100 that
  * percentage): 32' 25 %, 16' 50 %, 8' 75 %, 4' full (as J-106's RANGE in thirds) */
-static int ypn_common_lit(const track_t *t, int p, int trig, int hold, int arp, int manual)
+static int ypn_common_lit(const track_t *t, int p, int trig, int hold, int manual)
 {
     static const uint8_t PCT[4] = {25, 50, 75, 1};
     if (p == 1)
@@ -100,8 +98,6 @@ static int ypn_common_lit(const track_t *t, int p, int trig, int hold, int arp, 
         return t->p[P_LTRIG] != 0;
     if (p == hold)
         return t->p[P_AHOLD] != 0;
-    if (p == arp)
-        return t->p[P_AMODE] != 0;
     if (p == manual)
         return 0;
     return -1;

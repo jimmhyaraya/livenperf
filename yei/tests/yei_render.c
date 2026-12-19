@@ -334,9 +334,60 @@ int main(int argc, char **argv)
     ycheck(jr_page == 1u, "KNOBS: the DCO page");
     jr_turn(7, 3);
     ycheck(jr_page == 1u && !jr_knob(7), "DCO K8: empty, nothing");
-    for (i = 0; i < 2u; i++)
-        jr_pad(0);
-    ycheck(jr_page == 0u, "KNOBS x2: VCF again");
+    jr_pad(0);
+    ycheck(jr_page == 2u && !jr_pads, "KNOBS: the FX page");
+    jr_hot = 4;
+    jr_pad(0);
+    ycheck(jr_pads && jr_page == 2u && jr_hot == 4u, "Yei 0.3: KNOBS after FX: the PADS page (FX's knob kept)");
+    {
+        int32_t r = TSEL->p[P_DLY];
+        jr_turn(5, 3);
+        jr_glide_flush(TSEL);
+        ycheck(jr_pads && TSEL->p[P_DLY] != r, "Yei 0.3: PADS page: the knobs edit the page before it (FX K6 DLY)");
+    }
+    jr_pad(0);
+    ycheck(jr_page == 0u && !jr_pads, "KNOBS x3: FX, PADS, VCF again");
+    {   /* KNOB BANK steps them too, its LED lit on any page but the first */
+        uint32_t kb = 1, home = 0, pr = 0, n;
+        int32_t lr = 0;
+        int ok = 1;
+        for (n = 1; n <= 4u; n++) {
+            kb = 1;
+            jr_poll(&kb, &home, &pr, &lr);
+            jr_pad_leds();
+            ok = ok && (n == 3u ? jr_pads : !jr_pads && jr_page == n % 4u) && fm1_led[SMK_BTN_KNOB_BANK] == (n != 4u);
+        }
+        ycheck(ok, "Yei 0.3: KNOB BANK: 2, FX, PADS, 1 (its LED off on the first only)");
+    }
+    /* Yei 0.3: pad 15 free on every synth (dark, nothing); the ARP button: tap on / off, held its pages */
+    {
+        static const uint32_t G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
+        uint32_t g, l;
+        int ok = 1;
+        for (g = 0; g < 5u; g++) {
+            int16_t before[P_COUNT];
+            yload(G[g] * YEI_GSIZE);
+            memcpy(before, TSEL->p, sizeof before);
+            jr_pad(14);
+            ok = ok && !jr_pn()->pad[14].name && !memcmp(before, TSEL->p, sizeof before) && !jr_pad_col(jr_pn(), 14, &l) &&
+                 !l;
+        }
+        ycheck(ok, "Yei 0.3: pad 15 free on the five synths: no name, nothing, dark");
+        ysetup();
+        TSEL->p[P_AMODE] = 0;
+        yui_button(B_ARP, 100);
+        ycheck(TSEL->p[P_AMODE] == AM_UP && ui.home && !jr_dirty, "Yei 0.3: ARP tapped: the ARP on (UP), the panel stays");
+        yui_button(B_ARP, 100);
+        ycheck(TSEL->p[P_AMODE] == AM_OFF && ui.home, "Yei 0.3: ARP tapped again: off");
+        yui_button(B_ARP, 800);
+        ycheck(TSEL->p[P_AMODE] == AM_OFF && !ui.home && cur_page()->fam == FAM_ARP,
+               "Yei 0.3: ARP held 0.6 s: its page (the ARP unchanged)");
+        yui_button(B_ARP, 100);
+        ycheck(TSEL->p[P_AMODE] == AM_UP && !ui.home && cur_page()->fam == FAM_ARP,
+               "Yei 0.3: ARP tapped on its page: on, the page stays");
+        TSEL->p[P_AMODE] = 0;
+        go_home();
+    }
 
     /* ---- QA round 1 (f4c51e1): regression checks ---- */
     /* YEI-A-01: SEQ, SEQ PLAY, SEQ REC never reach Felucca's sequencer, on any screen */
@@ -712,13 +763,14 @@ int main(int argc, char **argv)
         for (g = 0; g < 5u; g++) {
             yload(G[g] * YEI_GSIZE);
             TSEL->p[P_CHOR] = 0;
-            for (pg = 0; pg < 3u; pg++)
+            for (pg = 0; pg < 4u; pg++)                 /* (3: the PADS page, Yei 0.3) */
                 for (m = 0; m < NELEM(N_AMODE); m++)
                     for (h = 0; h < 2u; h++) {
                         char want[16];
                         if (!m && !h)
                             continue;
-                        jr_page = (uint8_t)pg;
+                        jr_page = (uint8_t)(pg < 3u ? pg : 2u);
+                        jr_pads = pg == 3u;
                         TSEL->p[P_AMODE] = (int16_t)m;
                         TSEL->p[P_AHOLD] = (int16_t)h;
                         ydraw();
@@ -733,7 +785,7 @@ int main(int argc, char **argv)
             TSEL->p[P_AMODE] = 0;
             TSEL->p[P_AHOLD] = 0;
         }
-        jr_page = 0;
+        jr_page = jr_pads = 0;
         ycheck(ok, "YEI-A-13: the arp's mode and HOLD (or H) fit on the status bar of every synth's every page");
         yload(YEI_GO * YEI_GSIZE + 1u);
         jr_page = 0;
@@ -870,6 +922,52 @@ int main(int argc, char **argv)
     ydraw();
     yshot("j80_patch");
     jr_patch = 0;
+    {   /* Yei 0.3: the PADS page of each synth (after FX): the 16 pads as their LEDs, their labels; the labels fit (a
+         * line's advance at most 32 px, two neighbours' lines 2 px apart at least by their advances) */
+        static const uint32_t G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
+        static const char *const N[5] = {"pads_j106", "pads_jmono", "pads_jfive", "pads_jcombo", "pads_j80"};
+        uint32_t g, p, ln;
+        int fit = 1, redraw = 1;
+        for (g = 0; g < 5u; g++) {
+            const yei_panel_t *pn;
+            int32_t w[16][2];
+            yload(G[g] * YEI_GSIZE + (g == 0u ? 10u : 1u));
+            pn = jr_pn();
+            for (p = 0; p < 16u; p++) {
+                const char *s = pn->pad[p].lab ? pn->pad[p].lab : pn->pad[p].name;
+                const char *sp = s ? strrchr(s, ' ') : 0;
+                char a[16] = "";
+                if (s)
+                    snprintf(a, sizeof a, "%.*s", sp ? (int)(sp - s) : (int)strlen(s), s);
+                w[p][0] = text_w(&AF_S, a);
+                w[p][1] = sp ? text_w(&AF_S, sp + 1) : 0;
+                for (ln = 0; ln < 2u; ln++)
+                    if (w[p][ln] > 32 || (p % 8u && (w[p][ln] + w[p - 1u][ln] + 1) / 2 > 28)) {
+                        fit = 0;
+                        printf("yei: %s pad %u label '%s' line %u: %d px (does not fit)\n", pn->logo, p + 1u, s, ln + 1u,
+                               (int)w[p][ln]);
+                    }
+            }
+            jr_pshown = pn;                             /* (another synth: not its first page again) */
+            jr_page = 2;
+            jr_pads = 1;
+            jr_hot = 0;
+            ydraw();
+            yshot(N[g]);
+            {   /* a pad pressed: the page drawn again (its LED changed) */
+                static uint16_t s0[240 * 240];
+                uint32_t q = g == 0u ? 4u : 3u;         /* (SAW / A SAW / VIB ON / I SAW / SAW) */
+                memcpy(s0, host_screen, sizeof s0);
+                jr_pad(q);
+                ui_draw();
+                redraw = redraw && memcmp(s0, host_screen, sizeof s0);
+                jr_pad(q);
+            }
+        }
+        ycheck(fit, "Yei 0.3: PADS page: every pad label of the five synths fits (30 px a pad)");
+        ycheck(redraw, "Yei 0.3: PADS page: a pad pressed, the page redrawn");
+        jr_page = jr_pads = 0;
+    }
     yload(0);
     ui.confirm = CF_YEI_RESTORE;
     ydraw();

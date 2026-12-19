@@ -6,8 +6,9 @@
  *   1. every knob of the OSC / FILTER .. pages is a real parameter (a track parameter or the engine's E0..E7, or one of
  *      the global codes of yei_panels_common.h), shown in a way its format allows, none twice; the FX page is J-106's;
  *      labels of 3 characters at most, names of 12; logos, models and pad names free of trademarks;
- *   2. every pad (1, 3..15) does something: pressed on every preset of the synth's group, a parameter changes (or
- *      MANUAL is asked for), and what it writes is in range; its LED follows (pressing a lit radio pad keeps it lit);
+ *   2. every pad (1, 3..15, but pad 15: free since Yei 0.3, the ARP is its button's: no name, dark, nothing) does
+ *      something: pressed on every preset of the synth's group, a parameter changes (or MANUAL is asked for), and what
+ *      it writes is in range; its LED follows (pressing a lit radio pad keeps it lit);
  *      2000 random presses over random presets leave every parameter in range;
  *   3. SEQ / SEQ PLAY: held and released, the momentary ones put back what was there. */
 #define main hostsim_main
@@ -124,15 +125,27 @@ int main(void)
                     FAIL("%s %s K%u (%s): parameter %u on two knobs", P->logo, P->pg[g].name, k + 1u, K->name, id);
             }
         for (k = 0; k < 16u; k++)
-            if (tm(P->pad[k].name) || strlen(P->pad[k].name) > 9u || P->pad[k].col > 0xFFFFFFu || !P->pad[k].col)
-                FAIL("%s pad %u: name '%s' / colour", P->logo, k + 1u, P->pad[k].name);
+            if (k == 14u ? P->pad[k].name || P->pad[k].col || P->pad[k].lab :
+                           tm(P->pad[k].name) || strlen(P->pad[k].name) > 9u || P->pad[k].col > 0xFFFFFFu ||
+                           !P->pad[k].col || (P->pad[k].lab && (tm(P->pad[k].lab) || strlen(P->pad[k].lab) > 9u)))
+                FAIL("%s pad %u: name '%s' / label / colour (pad 15: free)", P->logo, k + 1u,
+                     P->pad[k].name ? P->pad[k].name : "-");
+        {   /* pad 15, free: even if pressed, nothing, and dark */
+            int16_t before[P_COUNT];
+            host_tracks_init();
+            load(t, P->engi, P0[y]);
+            memcpy(before, t->p, sizeof before);
+            P->pad_press(14);
+            if (memcmp(before, t->p, sizeof before) || P->pad_lit(14))
+                FAIL("%s pad 15 (free): it did something, or it is lit", P->logo);
+        }
         /* 2: each pad on each preset */
         for (pi = P0[y]; pi < en->npresets; pi++)
             for (k = 1; k < 16u; k++) {
                 int16_t before[P_COUNT];
                 uint32_t m0 = manual_n, i, changed = 0;
                 int lit0, lit1;
-                if (k == 2u)
+                if (k == 2u || k == 14u)                /* (GROUP: the framework's; 15: free, jr106.c never passes it) */
                     continue;
                 host_tracks_init();
                 load(t, P->engi, pi);
@@ -159,7 +172,7 @@ int main(void)
         load(t, P->engi, P0[y]);
         for (n = 0; n < 2000u; n++) {
             uint32_t p = (uint32_t)rand() % 16u;
-            if (p == 0u || p == 2u)
+            if (p == 0u || p == 2u || p == 14u)
                 continue;
             if (n % 97u == 0u)
                 load(t, P->engi, P0[y] + (uint32_t)rand() % (en->npresets - P0[y]));
@@ -186,7 +199,7 @@ int main(void)
                     FAIL("%s: SEQ released left a change", P->logo);
             }
         }
-        printf("yei panels: %-7s (%s, engine %u): 16 knobs + FX, 14 pads on %u presets, SEQ / SEQ PLAY: %s\n", P->logo,
+        printf("yei panels: %-7s (%s, engine %u): 16 knobs + FX, 13 pads (15 free) on %u presets, SEQ / SEQ PLAY: %s\n", P->logo,
                en->name, P->engi, en->npresets - P0[y], fails ? "FAIL" : "ok");
     }
     return fails != 0;

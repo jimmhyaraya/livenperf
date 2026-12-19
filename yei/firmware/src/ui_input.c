@@ -454,6 +454,9 @@ static void smk_leds(const uint8_t *nl, const uint8_t *nb, const uint8_t *nm, co
 }
 #endif
 
+#if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
+static int jr_track(void);                              /* (jr106.c: the selected track plays a Yei synth) */
+#endif
 static void ui_leds(void)
 {
     uint8_t nl[LED_BUF] = {0}, nd[LED_BUF] = {0}, own[LED_BUF] = {0}, og[LED_BUF] = {0}, nb[LED_BUF] = {0};
@@ -470,7 +473,12 @@ static void ui_leds(void)
     }
     if (!ui.layer || FAM_BTN[fam] != layer_btn())
         led_put(nl, panel.btn[FAM_BTN[fam]], 1);
-    if ((k = arp_led()) != 2u && (!ui.layer || layer_btn() != B_ARP))
+    k = arp_led();
+#if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
+    if (k == 2u && jr_track() && TSEL->p[P_AMODE])      /* Yei 0.3: the ARP button switches it: lit while it is on */
+        k = 1u;                                         /* (no note held: steady; playing: the beat, as ever) */
+#endif
+    if (k != 2u && (!ui.layer || layer_btn() != B_ARP))
         led_put(nl, panel.btn[B_ARP], FAM_BTN[fam] == B_ARP ? !k : (int)k);   /* (on ARP's page: dark flashes) */
     if (!ui.layer && (perf_latched || perf_k[0] || perf_k[1] || perf_k[2] || perf_k[3]))
         led_put(nl, panel.btn[B_FX], 1);                /* FX LATCH: lit while an effect or a macro is on */
