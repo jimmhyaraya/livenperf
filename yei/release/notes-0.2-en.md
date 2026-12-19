@@ -14,7 +14,7 @@ The Yei Edition started with a request from a professional keyboard player. He l
 - **HOLD works like the 106's**: it sustains the chord also with the arpeggiator off; a new chord played after every key is up replaces it; only pressing HOLD again turns it off. Panic and All Notes Off clear it.
 - **Jump between synths**: hold **<** or **>** for 0.6 s to go to the previous or next synth (J-106, J-MINI, J-PRO, J-FISA, J-C80). A tap still moves one preset.
 - **Velocity per synth**: MENU > AUDIO > VELO SYNTH / VELO CURVE turns velocity off or picks a curve (SOFT, NORMAL, HARD) for each synth. The defaults play as 0.1 did.
-- **Install-cut protection** (from LIVEnPERF): if the power or the cable is lost during an update, the keyboard goes back to update mode at the next power-on and the install can be finished.
+- **Install-cut protection** (from LIVEnPERF): if the power or the cable is lost during an update, the keyboard is not left unusable: at the next power-on it starts the firmware it had, or goes back to update mode, and the install can simply be repeated. Tested on an SMK-37 Elite with an update cut at 30 %.
 - **New synth screen**: the preset name much larger, taller bars, one LIVEnPERF colour per synth, BANK and the preset number in plain proportional figures, the synth's name in the header with the "Yei" signature.
 - **New names**: J-MINI, J-PRO, J-FISA and J-C80 (formerly J-MONO, J-FIVE, J-COMBO and J-80), and shorter preset names so every name shows large.
 - **Splash**: the LIVEnPERF picture with "Yei Edition" signed across it.
@@ -105,7 +105,7 @@ The Yei Edition starts from Jr-106 v0.7 (commit 9438e28) and keeps its J-106 voi
 4. Use the package for **your model** — the installer only takes a package made for the connected model:
    - SMK-37 Pro: `livenperf-yei-smk37-pro-0.2.fwsc` (identity SMK-37 Pro_568020)
    - SMK-37 Elite: `livenperf-yei-smk37-elite-0.2.fwsc` (identity SMK-37 Elite_568020)
-5. **Keep the USB cable connected** (directly, without a hub) until the keyboard restarts. If an update is cut, power the keyboard on again: it returns to update mode and the installer can finish. Updating from 0.1 is not protected yet (the protection comes with 0.2 itself), so keep the cable in.
+5. **Keep the USB cable connected** (directly, without a hub) until the keyboard restarts. If an update is cut, power the keyboard on again: it starts the firmware it had (or goes back to update mode) and you can install again. The protection comes with 0.2 itself: updating from 0.1 to 0.2 is not protected yet, so keep the cable in for that one.
 
 The first start clears the stock firmware's settings in the shared data area.
 
