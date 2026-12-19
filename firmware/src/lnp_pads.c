@@ -688,7 +688,8 @@ UI_SMALL static void lnp_smk_sound(uint32_t p)
                 lnp_grid_sel = (uint8_t)(song.sel + 1u); /* left, lnp_drums_back, lnp_poll) */
             track_select(TRK_DRUM);
         }
-        if (dr) {                                        /* (and GROOVE's: said, nothing else shows it) */
+        if (dr && !(ui.msg_t && str_eq(ui.msg, "LOST: PRESET UNSTORED"))) {   /* (and GROOVE's: said, nothing else
+                                                         * shows it; a lost edit said first) */
             lnp_snd_label(nm, lnp_cur, p);
             ui_say("PRESET ", nm);
         }
