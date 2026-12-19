@@ -16,6 +16,7 @@
  *   lnp_smk.c    the SMK-37 Pro build only (BOARD_SMK37): its pads' pressure and lights, faders read, the pedal */
 #include "lnp_song.c"
 #include "lnp_parts.c"
+#include "lnp_dtw.c"              /* (2.3) the drums' TUNE / DECAY a kit's, 16 kits with the settings */
 #include "lnp_midi.c"
 #include "lnp_pages.c"
 #include "lnp_stage.c"

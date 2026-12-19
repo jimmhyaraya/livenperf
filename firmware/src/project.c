@@ -838,16 +838,23 @@ typedef struct {
     smk_wcal_t wcal;                               /* LIVEnPERF 1.0: HARDWARE CALIBRATION's wheels (smk_wheel.h), appended
                                                     * as lights was: an older copy reads without them (self-calibrating) */
 #endif
+    uint8_t dtw_kit[16];                           /* LIVEnPERF 2.3 (Jim 2026-12-19): the drums' TUNE / DECAY of 16 kits,
+                                                    * appended: its kit + 1 (0 free), most recent first; */
+    uint8_t dtw[16][16];                           /* a byte a drum, TUNE (4 bits) | DECAY (3) << 4 (lnp_dtw.c) */
 } persist_t;
+static uint8_t lnp_dtw_kit[16], lnp_dtw_v[16][16], lnp_dtw_load;   /* (LIVEnPERF 2.3: the table, lnp_dtw.c; load:
+                                                    * a stored table taken, the kit's values to the drums) */
+#define PERSIST_SIZE_V24 __builtin_offsetof(persist_t, dtw_kit)   /* (LIVEnPERF: the settings before 2.3, no table) */
 #define PERSIST_SIZE_V23 (__builtin_offsetof(persist_t, lights) + 4u)   /* (LIVEnPERF: without the wheels) */
 _Static_assert(sizeof(side_rec_t) == 88u + VEL2_LEN && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites, (LIVEnPERF 1.1) VELO, NAMES, (1.2) VELO per engine");
 static side_rec_t side_out;
 #define PERSIST_SIZE_V22 __builtin_offsetof(persist_t, lights)   /* the settings as 2.2 wrote them (no lights) */
 #if BOARD_SMK37
-_Static_assert(sizeof(persist_t) == PERSIST_SIZE_V22 + 4u + sizeof(smk_wcal_t), "lights, then (LIVEnPERF) the wheels");
+_Static_assert(PERSIST_SIZE_V24 == PERSIST_SIZE_V22 + 4u + sizeof(smk_wcal_t), "lights, then (LIVEnPERF) the wheels");
 #else
-_Static_assert(sizeof(persist_t) == PERSIST_SIZE_V22 + 4u, "lights: the last word, no padding before it");
+_Static_assert(PERSIST_SIZE_V24 == PERSIST_SIZE_V22 + 4u, "lights: the last word, no padding before it");
 #endif
+_Static_assert(sizeof(persist_t) == PERSIST_SIZE_V24 + 272u, "(LIVEnPERF 2.3) the kits' table: 272 B, no padding");
 #if FELUCCA_ARRANGER
 _Static_assert(__builtin_offsetof(persist_t, arrangement) == 48u && sizeof(arr_config_t) == 36u,
                "the web editor's Song page edits bytes 48..83 of the settings (web/editor.html ARR)");
@@ -888,13 +895,16 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
         int n = st_load(OBJ_SETTINGS, &p, sizeof p);
         if (n == (int)PERSIST_SIZE_V22 && p.magic == PERSIST_MAGIC)
             p.lights = 0;                          /* from 2.2: backlight off */
+        if (n < (int)sizeof p)                     /* (LIVEnPERF 2.3: no kits' table yet) */
+            memset(p.dtw_kit, 0, sizeof p.dtw_kit), memset(p.dtw, 0, sizeof p.dtw);
 #if BOARD_SMK37
-        if (n < (int)sizeof p)
+        if (n < (int)PERSIST_SIZE_V24)
             memset(&p.wcal, 0, sizeof p.wcal);     /* (LIVEnPERF 1.0: no wheels taught yet) */
         else if (p.magic == PERSIST_MAGIC && p.wcal.magic == SMK_WCAL_MAGIC)
             wcal = p.wcal, wcal_gen++;
 #endif
-        if (((n == (int)sizeof p || n == (int)PERSIST_SIZE_V22 || n == (int)PERSIST_SIZE_V23) && p.magic == PERSIST_MAGIC)
+        if (((n == (int)sizeof p || n == (int)PERSIST_SIZE_V22 || n == (int)PERSIST_SIZE_V23 || n == (int)PERSIST_SIZE_V24) &&
+             p.magic == PERSIST_MAGIC)                 /* (LIVEnPERF 2.3: V24, before the kits' table) */
 #if FELUCCA_ARRANGER
             || (n == (int)(16u + sizeof(panel_t)) && p.magic == 0x50455232u)
 #endif
@@ -915,6 +925,8 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
             else
                 p.arrangement = arrangement;
 #endif
+            memcpy(lnp_dtw_kit, p.dtw_kit, sizeof lnp_dtw_kit);   /* (LIVEnPERF 2.3) */
+            memcpy(lnp_dtw_v, p.dtw, sizeof lnp_dtw_v);
             persist_saved = p;
             {   /* 2.7: the theme and the favourites, in the side record of the same copy (gfx.c, storage.c st_side) */
                 side_rec_t r;
@@ -1092,6 +1104,8 @@ UI_SMALL static void persist_fill(persist_t *p)              /* the settings as 
 #if BOARD_SMK37
     p->wcal = wcal;                                /* (LIVEnPERF 1.0) */
 #endif
+    memcpy(p->dtw_kit, lnp_dtw_kit, sizeof p->dtw_kit);   /* (LIVEnPERF 2.3) */
+    memcpy(p->dtw, lnp_dtw_v, sizeof p->dtw);
 }
 
 UI_SMALL static void settings_save(void)
@@ -1138,7 +1152,8 @@ UI_SMALL static int panel_valid(const panel_t *q)           /* a permutation of 
 UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
 {
     persist_t p;
-    if (n != sizeof p && n != PERSIST_SIZE_V22 && n != PERSIST_SIZE_V23 && n != PERSIST_SIZE_V23 + 16u)   /* (LIVEnPERF 1.0:
+    if (n != sizeof p && n != PERSIST_SIZE_V22 && n != PERSIST_SIZE_V23 && n != PERSIST_SIZE_V23 + 16u &&
+        n != PERSIST_SIZE_V24 && n != PERSIST_SIZE_V23 + 272u && n != PERSIST_SIZE_V23 + 16u + 272u)   /* (LIVEnPERF 1.0:
                                                     * an FM-1's onto an SMK-37 and back, the wheels or not) */
         return 2;
     memset(&p, 0, sizeof p);
@@ -1154,6 +1169,16 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
 #if BOARD_SMK37
     p.wcal = wcal;                                 /* (LIVEnPERF 1.0: the wheels are this unit's, not the backup's) */
 #endif
+    {                                              /* (LIVEnPERF 2.3) the kits' table: where the backup's board has it
+                                                    * (an FM-1's at V23, an SMK-37's after its wheels); none: this unit's */
+        uint32_t o = n == PERSIST_SIZE_V23 + 272u ? PERSIST_SIZE_V23 : n == PERSIST_SIZE_V23 + 16u + 272u ? PERSIST_SIZE_V23 + 16u : 0u;
+        if (o) {
+            memcpy(p.dtw_kit, (const uint8_t *)raw + o, sizeof p.dtw_kit);
+            memcpy(p.dtw, (const uint8_t *)raw + o + sizeof p.dtw_kit, sizeof p.dtw);
+        } else {
+            memcpy(p.dtw_kit, lnp_dtw_kit, sizeof p.dtw_kit), memcpy(p.dtw, lnp_dtw_v, sizeof p.dtw);
+        }
+    }
     p.panel = panel;                               /* (LIVEnPERF 2.3, Web Developer: the panel's calibration too, this
                                                     * unit's: a backup's settings never move another unit's buttons) */
     if (!flash_ok || settings_write(&p))
@@ -1163,6 +1188,8 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
     settings.lowcut = p.lowcut;
     settings.zoom = p.zoom;
     panel = p.panel;
+    memcpy(lnp_dtw_kit, p.dtw_kit, sizeof lnp_dtw_kit), memcpy(lnp_dtw_v, p.dtw, sizeof lnp_dtw_v);   /* (LIVEnPERF 2.3) */
+    lnp_dtw_load = 1;
 #if FELUCCA_ARRANGER
     arrangement = p.arrangement;
 #endif

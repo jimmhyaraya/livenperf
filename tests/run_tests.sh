@@ -52,6 +52,12 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         run "LIVEnPERF 2.3 (${b%%:*}): a first installation's 3 banks (MYGIRLS, MYATUN, MYMILA: in order, drums on with a groove, no sound shared); an upgrade keeps the owner's banks" "$OUT/lnp_fbank_${b%%:*}"
     fi
 done
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_dtw_${b%%:*}" tests/lnp_dtw_test.c -lm; then
+        run "LIVEnPERF 2.3 (${b%%:*}): TUNE/DECAY per kit (16 kits kept in the settings, a 17th refused until a RESET, the backup)" "$OUT/lnp_dtw_${b%%:*}"
+    fi
+done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests/lnp_bk_test.c -lm
 run "LIVEnPERF: the setlist and the songs through the editor's backup (40..51, 52.. USER, 96 NAMES)" "$OUT/lnp_bk_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rmt_test" tests/lnp_rmt_test.c -lm

@@ -466,6 +466,9 @@ params.c      page_shown          && !lnp_page_hidden()         (2.3, UX's GLO r
   kept when the USB goes).
 - (2.3, Web Developer) project.c settings_restore (marked): the panel's calibration (panel_t) stays this unit's,
   as the SMK-37's wheels already did: a backup's settings never move another unit's buttons.
+- (2.3, Jim 2026-12-19) project.c persist_t, settings load/fill/restore (marked): two fields after wcal, the
+  TUNE/DECAY of 16 kits (dtw_kit, dtw; lnp_dtw.c keeps them: drum_tune/drum_dec given back per kit, a 17th refused
+  until one is RESET); an older settings record or backup reads with the table empty (the unit's own on a restore).
 - (1.2.3, Jim's card "B") PLAY's light from the audio clock, each block (lnp_seq.c lnp_pled_blk; was each UI frame:
   +-25 ms), three levels. ui_input.c ui_leds (marked): lnp_on_leds takes bl too; fm1_led_bg_ns keeps LIGHTS LOW's
   pulse with LIGHTS OFF while the clock drives PLAY. hal/smk_input.h (marked): a mid level, fm1_led 3 (smk_ledm,
