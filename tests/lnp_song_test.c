@@ -824,7 +824,7 @@ int main(void)
         press(B_SEQ);
         CHECK(on_drum_page() && drum_page == 0u && grid_keys_on(), "GROOVES, SEQ again: the drum GRID");
         press(B_SEQ);
-        CHECK(!ui.home && cur_page()->graph == GR_LGRV, "GRID, SEQ again: GROOVES");
+        CHECK(on_drum_page() && drum_page == 1u, "GRID, SEQ again: KIT (2.3, UX D7: the next page, round; 2.2: GROOVES)");
         press(B_SEQ);
         press(B_HOME);                                   /* (2.1, Jim 2026-12-18: HOME back where SEQ opened them; 2.0: */
         CHECK(!lnp_stage && cur_page()->scope == SC_TRK, "GRID, HOME: back on TRACKS (MIX), where SEQ was tapped");   /* the
@@ -839,7 +839,8 @@ int main(void)
         lnp_open_graph(GR_LSCN2);
         press(B_SAVE);
         press(B_HOME);
-        CHECK(!lnp_stage && cur_page()->graph == GR_LSCN, "GROOVES by the tree (DRUMS > SAVE), HOME: up, PARTS");
+        CHECK(!lnp_stage && cur_page()->graph == GR_LSCN2, "GROOVE by the tree (DRUMS > SAVE), HOME: back on DRUMS, where "
+              "they were opened (2.3, UX D6; 2.2: up, PARTS)");
         go_home();
         for (k1 = 0; k1 < 3u; k1++) {
             hold_btn(held[k1], 1);
@@ -1387,7 +1388,8 @@ int main(void)
         }
         open_page(GR_LGRV);
         press(B_SAVE);
-        CHECK(on_drum_page() && drum_page == 0u, "GROOVES, SAVE: the drum GRID (as SEQ)");
+        CHECK(!on_drum_page() && cur_page()->graph == GR_LGRV && !strcmp(ui.msg, "HOLD SAVE TO SAVE"),
+              "GROOVE, SAVE tapped, no action: HOLD SAVE TO SAVE (2.3, UX D5; 2.2: the drum GRID, ENTER)");
         {                                                /* SAVE held 1 s: the song saved, no page change */
             uint32_t t0 = fm1_ms, w = fl_erases + fl_progs;
             open_page(GR_LSONG);
@@ -1790,23 +1792,24 @@ int main(void)
                 lnp_scn_sel = lnp_scene;
                 gq = lnp_scn_groove(&lnp_scn[lnp_scn_sel]);
                 lnp_save_tap();
-                CHECK(cur_page()->graph == GR_LGRV && lnp_grv_sel == (gq ? gq : 1u),
+                CHECK(cur_page()->graph == GR_LGRV && lnp_grv_sel == gq,   /* (2.3, UX D1: OFF / KEYS: none, 2.2: 1) */
                       "UX: SAVE on PART DRUMS: GROOVES on the part's groove (%u, %u)", (unsigned)lnp_grv_sel, (unsigned)gq);
             }
             open_page(GR_LGRV);
             lnp_seq_tap();
             frames(2);
             CHECK(on_drum_page() && is_drum(TSEL), "N3: GROOVES, SEQ: the GRID, on DR");
-            {                                            /* (review C2-3) the title: the groove in the steps */
+            {                                            /* (review C2-3) the title: the bank's groove (2.3, UX D2: the
+                                                          * one in the steps; 2.2 set lnp_groove_now alone) */
                 char gt[24];
-                uint8_t gn = lnp_groove_now;
-                lnp_groove_now = 0;
+                uint8_t d0 = lnp_scn[lnp_dscn()].drum;
+                lnp_scn[lnp_dscn()].drum = 1u;           /* (KEYS) */
                 lnp_grid_title(gt);
-                CHECK(!strcmp(gt, "GRV --"), "C2-3: no groove in the steps, GRID says GRV -- (%s)", gt);
-                lnp_groove_now = 1;
+                CHECK(!strcmp(gt, "GRV --"), "C2-3: no groove (KEYS), GRID says GRV -- (%s)", gt);
+                lnp_scn[lnp_dscn()].drum = 1u << 1 | 1u;
                 lnp_grid_title(gt);
-                CHECK(!strncmp(gt, "GRV 1/", 6), "C2-3: groove 1 in the steps, its name (%s)", gt);
-                lnp_groove_now = gn;
+                CHECK(!strncmp(gt, "GRV 1/", 6) || strstr(gt, "EDITED"), "C2-3: groove 1, its name (%s)", gt);
+                lnp_scn[lnp_dscn()].drum = d0;
             }
             press(B_HOME);
             frames(2);
@@ -2489,24 +2492,18 @@ int main(void)
         {                                                /* 7.2: a user groove, from the drum steps */
             uint32_t k;
             uint8_t dr0 = lnp_scn[lnp_scene].drum, sc0 = lnp_scene;
-            lnp_grv_sel = 1;                             /* ROCK */
-            lnp_knob(GR_LGRV, 1, 1);
-            lnp_knob(GR_LGRV, 1, 1);
-            CHECK(lnp_groove_now == 1u && (TDRUM->dstep[0].on[0] & 1u) && lnp_scn_groove(&lnp_scn[lnp_scene]) == 1u &&
-                      !strcmp(ui.msg, "THE BANK'S GROOVE"),
-                  "2.0: GROOVES: LOAD ROCK, the song's groove (the part playing), into the drum steps");
+            lnp_scene_apply(lnp_scene, 1);               /* (2.3: the steps as the part has them, nothing EDITED) */
+            lnp_knob(GR_LGRV, 0, -40);                   /* (2.3, UX D1: KNOB 1 loads at once: OFF, KEYS, ROCK; 2.2: */
+            lnp_knob(GR_LGRV, 0, 2);                     /* the cursor, then LOAD, SAVE twice) */
+            CHECK(lnp_groove_now == 1u && (TDRUM->dstep[0].on[0] & 1u) && lnp_scn_groove(&lnp_scn[lnp_scene]) == 1u,
+                  "2.3: GROOVE: KNOB 1 on ROCK, the song's groove (the part playing), into the drum steps at once");
             dstep_set(&TDRUM->dstep[1], 13, LV_SOFT, 0);  /* (as the GRID does) a shaker on step 2 */
-            lnp_knob(GR_LGRV, 2, 1);
-            lnp_knob(GR_LGRV, 2, 1);
-            CHECK(!lnp_ugr(0), "SAVE needs a USER groove");
-            lnp_knob(GR_LGRV, 0, (int32_t)LNP_NGROOVE - 1);   /* the last built-in one, heard, */
-            lnp_knob(GR_LGRV, 0, 1);                     /* then USER 1 */
-            CHECK(lnp_grv_sel == LNP_NGROOVE + 1u && lnp_gpv.on && !(TDRUM->dstep[1].on[1] & (1u << 5)),
-                  "GROOVE: USER 1, the grooves on the way heard (the shaker not in them) on %u now %u", lnp_gpv.on, lnp_groove_now);
-            lnp_knob(GR_LGRV, 2, 1);
-            lnp_knob(GR_LGRV, 2, 1);
-            CHECK(!lnp_gpv.on && (TDRUM->dstep[1].on[1] & (1u << 5)) && lnp_groove_now == 1u,
-                  "SAVE: the drum steps given back first (the shaker)");
+            CHECK(lnp_grv_edited(), "2.3: the shaker: ROCK EDITED");
+            lnp_gst = 0;
+            lnp_knob(GR_LGRV, 2, 1);                     /* STORE into USER 1 (empty: at once; 2.2: a cursor on it) */
+            CHECK((TDRUM->dstep[1].on[1] & (1u << 5)) && lnp_groove_now == LNP_NGROOVE + 1u && !lnp_grv_edited() &&
+                      lnp_scn_groove(&lnp_scn[lnp_scene]) == LNP_NGROOVE + 1u && !strcmp(ui.msg, "STORED IN USER 1"),
+                  "2.3: STORE: the drum steps as they are (the shaker), the part on USER 1 (%s)", ui.msg);
             lnp_scn[sc0].drum = dr0;                     /* (the part's drums as they were) */
             CHECK(lnp_ugr(0) == 16u && lnp_pbank_xip && lnp_pbank_xip->gh[0].ok == LNP_LGR_OK, "USER 1 saved (16 steps), in the bank");
             {
@@ -2525,7 +2522,7 @@ int main(void)
             lnp_boot();
             CHECK(lnp_ugr(0) == 16u, "power cycle: USER 1 kept");
             lnp_load_now(12);
-            lnp_grv_sel = LNP_NGROOVE + 1u;
+            lnp_gst = 0;                                 /* (2.3: CLEAR's USER on KNOB 2) */
             lnp_knob(GR_LGRV, 3, 1);
             lnp_knob(GR_LGRV, 3, 1);
             CHECK(!lnp_ugr(0), "USER 1 cleared");
@@ -2576,15 +2573,18 @@ int main(void)
                 *TDRUM = keep;
                 lnp_groove_now = gn, lnp_grv_ld = gl;
             }
-            open_page(GR_LGRV);                          /* KNOB 1 heard, GROOVES left: the steps given back */
-            {
-                dstep_t keep = TDRUM->dstep[1];
-                lnp_grv_sel = 2;
-                lnp_knob(GR_LGRV, 0, 1);
-                CHECK(lnp_gpv.on && lnp_groove_now == 3u, "GROOVES, KNOB 1: POP heard (%u)", lnp_groove_now);
+            open_page(GR_LGRV);                          /* (2.3, UX D1) KNOB 1 loads, GROOVE left: it stays (2.2: heard */
+            {                                            /* only, given back on leaving) */
+                uint8_t d0 = lnp_scn[lnp_dscn()].drum;
+                lnp_scene_apply(lnp_scene, 1);
+                lnp_knob(GR_LGRV, 0, -40);
+                lnp_knob(GR_LGRV, 0, 4);                 /* OFF, KEYS, ROCK, ROCK 2, POP */
+                CHECK(lnp_groove_now == 3u && lnp_scn_groove(&lnp_scn[lnp_dscn()]) == 3u, "GROOVE, KNOB 1: POP loaded (%u)",
+                      lnp_groove_now);
                 go_home();
                 lnp_poll();
-                CHECK(!lnp_gpv.on && !memcmp(&TDRUM->dstep[1], &keep, sizeof keep), "GROOVES left: the steps given back");
+                CHECK(lnp_groove_now == 3u && lnp_scn_groove(&lnp_scn[lnp_dscn()]) == 3u, "GROOVE left: POP stays");
+                lnp_scn[lnp_dscn()].drum = d0;
             }
             for (k = 0; k < 2u; k++)
                 CHECK(lnp_scn[k].used == LNP_SCN_USED || k, "the scenes untouched");

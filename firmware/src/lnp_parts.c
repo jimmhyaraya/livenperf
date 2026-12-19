@@ -152,11 +152,29 @@ UI_SMALL static uint32_t lnp_groove_cells(uint32_t g, uint32_t (*cell)[4], uint3
     return len;
 }
 static uint8_t lnp_groove_now;                   /* the groove in the drum steps (+ 1), 0: none written */
-static uint8_t lnp_grv_ld;                       /* 0xFE above: the groove GROOVES' LOAD put in the steps */
+static uint8_t lnp_grv_ld;                       /* 0xFE above: the USER groove stored from the steps (lnp_ugr_save) */
 UI_SMALL static uint32_t lnp_scn_groove(const lnp_scn_t *sc)   /* a scene's groove + 1, 0: none */
 {
     uint32_t g = (uint32_t)sc->drum >> 1;
     return (sc->drum & 1u) && g <= LNP_NGALL ? g : 0u;
+}
+/* (2.3, UX "the groove you see is the one heard and the one you edit") the drum steps as a groove put them or a USER
+ * store took them: their hash then (lnp_dsig, 0: none taken). Differs now: the GRID edited, not stored ("EDITED") */
+static uint32_t lnp_dsig;
+UI_SMALL static uint32_t lnp_drum_hash(void)
+{
+    const track_t *t = TDRUM;
+    const uint8_t *p = (const uint8_t *)t->dstep;
+    uint32_t h = 2166136261u, i;
+    for (i = 0; i < sizeof t->dstep; i++)
+        h = (h ^ p[i]) * 16777619u;
+    for (i = 0; i < NSTEP; i++)
+        h = (h ^ (uint8_t)t->micro[i]) * 16777619u;
+    for (i = 0; i < NSTEP / 4u; i++)
+        h = (h ^ t->fill[i]) * 16777619u;
+    h = (h ^ (uint16_t)t->p[P_SLEN]) * 16777619u;
+    h = (h ^ (uint16_t)t->p[P_SDIV]) * 16777619u;
+    return h | 1u;
 }
 UI_SMALL static void lnp_groove_put(uint32_t g)  /* the drum steps <- groove g (0: emptied) */
 {
@@ -183,49 +201,8 @@ UI_SMALL static void lnp_groove_put(uint32_t g)  /* the drum steps <- groove g (
     t->seq_active = len ? 1u : 0u;
     fm1_irq_on();
     lnp_groove_now = (uint8_t)g;
+    lnp_dsig = lnp_drum_hash();
 }
-/* GROOVES: KNOB 1 heard as it browses (with PLAY), for a while: the drum steps given back on leaving the page or
- * before SAVE; LOAD keeps what is heard. Dropped, not given back, when the song or the part changed */
-static struct {
-    uint8_t on, cur, scn, now, act;
-    int16_t slen, sdiv;
-    dstep_t st[NSTEP];
-    int8_t micro[NSTEP];
-    uint8_t fill[NSTEP / 4];
-} lnp_gpv;
-UI_SMALL static void lnp_gpv_end(int give_back)
-{
-    track_t *t = TDRUM;
-    if (!lnp_gpv.on)
-        return;
-    lnp_gpv.on = 0;
-    if (!give_back || lnp_cur != lnp_gpv.cur || lnp_scene != lnp_gpv.scn)
-        return;
-    fm1_irq_off();
-    memcpy(t->dstep, lnp_gpv.st, sizeof t->dstep);
-    memcpy(t->micro, lnp_gpv.micro, sizeof t->micro);
-    memcpy(t->fill, lnp_gpv.fill, sizeof t->fill);
-    t->p[P_SLEN] = lnp_gpv.slen;
-    t->p[P_SDIV] = lnp_gpv.sdiv;
-    t->seq_active = lnp_gpv.act;
-    fm1_irq_on();
-    lnp_groove_now = lnp_gpv.now;
-}
-UI_SMALL static void lnp_gpv_hear(uint32_t g)
-{
-    track_t *t = TDRUM;
-    if (lnp_gpv.on && (lnp_gpv.cur != lnp_cur || lnp_gpv.scn != lnp_scene))
-        lnp_gpv_end(0);
-    if (!lnp_gpv.on) {
-        lnp_gpv.on = 1, lnp_gpv.cur = lnp_cur, lnp_gpv.scn = (uint8_t)lnp_scene, lnp_gpv.now = lnp_groove_now;
-        memcpy(lnp_gpv.st, t->dstep, sizeof t->dstep);
-        memcpy(lnp_gpv.micro, t->micro, sizeof t->micro);
-        memcpy(lnp_gpv.fill, t->fill, sizeof t->fill);
-        lnp_gpv.slen = t->p[P_SLEN], lnp_gpv.sdiv = t->p[P_SDIV], lnp_gpv.act = t->seq_active;
-    }
-    lnp_groove_put(g);
-}
-
 /* (0.9) user groove slot <- the drum steps, all of them (up to 64) and every sound that has a hit (clear: emptied),
  * into the bank (lnp_song.c lnp_lgrh_t: the grooves' rows packed again). 0 ok, 1 no hits, 2 the flash failed, 3 none,
  * 4 no room left for its rows */
@@ -297,7 +274,24 @@ UI_SMALL static uint32_t lnp_lgr_rows(void)
             n += lnp_pbank_xip->gh[j].nl;
     return n;
 }
-static uint8_t lnp_grv_sel = 1;                          /* GROOVES: the groove under KNOB 1 (1..LNP_NGALL) */
+static uint8_t lnp_grv_sel = 1;                          /* GROOVE: the bank's groove as last shown (1..LNP_NGALL, 0 OFF /
+                                                          * KEYS; 2.3: KNOB 1 loads, no cursor of its own; a port's) */
+static uint8_t lnp_gst;                                  /* (2.3, UX D5) GROOVE's STORE / CLEAR: the USER (0..7), KNOB 2 */
+UI_SMALL static uint32_t lnp_dscn(void) { return lnp_parts_on ? lnp_scene % LNP_SCN : 0u; }   /* the drums' scene */
+/* (2.3) the bank's drums as GROOVE's list and DRUMS 3/5's KNOB 2 have them: 0 OFF, 1 KEYS (on, no groove: only what
+ * is played, the pads, the keys on the drums' pages, the drums' MIDI channel), 1 + g groove g. No bank: the steps' */
+UI_SMALL static uint32_t lnp_drum_ix(void)
+{
+    uint32_t g = lnp_groove_now == 0xFEu ? lnp_grv_ld : lnp_groove_now;
+    if (lnp_cur == LNP_NONE)
+        return g >= 1u && g <= LNP_NGALL ? 1u + g : 0u;
+    return (lnp_scn[lnp_dscn()].drum & 1u) ? 1u + lnp_scn_groove(&lnp_scn[lnp_dscn()]) : 0u;
+}
+UI_SMALL static uint32_t lnp_drum_grv(void) { uint32_t ix = lnp_drum_ix(); return ix >= 2u ? ix - 1u : 0u; }
+UI_SMALL static int lnp_grv_edited(void)               /* the GRID edited since its groove was put or stored */
+{
+    return lnp_drum_grv() && lnp_dsig && lnp_drum_hash() != lnp_dsig;
+}
 
 UI_SMALL static void lnp_scn_default(lnp_scn_t *sc)     /* scene 1: sounds 1, 2, 3 on tracks 1, 2, 3, the drums on */
 {
@@ -1306,8 +1300,9 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
             lnp_play_place(pl);
         }
         TDRUM->p[P_MUTE] = (int16_t)(!(sc->drum & 1u) || lnp_drmute);   /* (the song's drums muted, apart) */
-        if ((lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now)) || (cut && !lnp_scn_groove(sc)))
-            lnp_groove_put(lnp_scn_groove(sc));         /* (QA QF-46: a song with no groove: no steps of the one before) */
+        if ((lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now)) || (cut && !lnp_scn_groove(sc)) ||
+            (cut && lnp_dsig && lnp_drum_hash() != lnp_dsig))   /* (2.3: a bank loaded: its groove as stored, not the */
+            lnp_groove_put(lnp_scn_groove(sc));         /* GRID edited before; QA QF-46: a song with no groove: no steps of the one before) */
         LNP_T_MARK(3u, n);
         lnp_gen++;
         ui.force = 1;
@@ -1351,7 +1346,8 @@ UI_SMALL static void lnp_scene_apply(uint32_t n, int cut)
     }
     TDRUM->p[P_MUTE] = (int16_t)(!(sc->drum & 1u) || lnp_drmute);   /* (2.0: the song's drums muted, apart) */
     lnp_link = lnp_scn_link(sc);
-    if (lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now))
+    if ((lnp_scn_groove(sc) != lnp_groove_now && (lnp_scn_groove(sc) || lnp_groove_now)) ||
+        (cut && lnp_scn_groove(sc) && lnp_dsig && lnp_drum_hash() != lnp_dsig))   /* (2.3: a song loaded: as stored) */
         lnp_groove_put(lnp_scn_groove(sc));             /* (7.1: none asked, none written: the steps left alone) */
     lnp_scene = (uint8_t)n;
     lnp_place = (uint8_t)(song.sel < NPART && lnp_tsnd[song.sel] < LNP_SNDS ? lnp_tsnd[song.sel] : LNP_NONE);
