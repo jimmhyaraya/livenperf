@@ -3,7 +3,8 @@
 ## LIVEnPERF Yei Edition 0.3 (beta, test) — December 2026
 
 - **Presets in one list per synth**: J-106 1-256, J-MINI, J-PRO, J-FISA and J-C80 1-24, USER 1-32; no groups or
-  banks on screen. < > step through the list and wrap; Program Change n loads preset n+1 of the synth you are playing.
+  banks on screen. < > step through the list and wrap; Program Change n loads preset n+1 of the synth you are playing
+  (J-106 129-256: Bank Select CC 0 = 1 first).
 - **Pad 16 SYNTH** goes to the next synth (J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> USER), back to the preset
   last played on each. **Pad 3 MANUAL** sets the envelope to where the faders stand.
 - **PATCH** browses with the pads: the top row the pages of 8, the bottom row the presets of the page; OCT- / OCT+
@@ -17,6 +18,7 @@
 - **PADS page**: the fourth KNOB BANK page shows the 16 pads as on the keyboard, with their state.
 - **FADER BANK** switches the faders between the envelope (ENV) and the effects (FX); the footer shows which.
   A fader takes over at its own position after the switch (no jump).
+- **An unsaved edit is kept from a stray tap**: SYNTH or a PATCH pad asks for a second tap (NOT SAVED: AGAIN TO GO).
 - **Mod wheel = vibrato** on all five synths.
 - The second CPU core is off: the Yei plays one part, and the core only split parts.
 

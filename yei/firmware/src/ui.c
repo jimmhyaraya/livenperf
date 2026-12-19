@@ -221,6 +221,7 @@ static struct {
         uint8_t pick, trk, id;   /* a parameter picked (1): its track and P_* id */
         volatile uint8_t io[2];  /* midi_control.c ml_arm, ml_heard */
     } ml;
+    volatile uint8_t mpcb[NTRK]; /* (Yei 0.3) the Bank Select MSB that came with mpc (midi_control.c mpcb_io) */
     volatile uint8_t mpc[NTRK];  /* MIDI Program Change per track, 0x80 | program, 0 none (midi_control.c mpc_io: here
                                   * for the same reason as ml.io; midi_pc_poll) */
 #if YEI
@@ -1482,6 +1483,9 @@ static void clean_engine(void) { clean_engine_of(TSEL); }
  * one ignored. A program past the last is ignored, not wrapped: a number is always the same sound */
 static volatile uint8_t *const mpc_io = ui.mpc;
 #if YEI
+static volatile uint8_t *const mpcb_io = ui.mpcb;
+#endif
+#if YEI
 static volatile uint8_t *const yei_cc_io = &ui.yei_cc;
 static int jr_midi_pc(track_t *t, uint32_t n);         /* (jr106.c: a Yei synth's track loads as its panel does) */
 static void jr_mark_edit(const track_t *t);            /* (jr106.c: the patch marked changed, the asterisk) */
@@ -1492,6 +1496,7 @@ static void midi_pc_load(track_t *t, uint32_t n)
 #if YEI
     if (jr_midi_pc(t, n))
         return;
+    n &= 127u;                                       /* (Felucca's own load: bank select not used) */
 #endif
     if (e == ENGI_DRUM) {
         const param_desc_t *d = param_desc_of(e, P_E0);
@@ -1531,8 +1536,11 @@ static void midi_pc_poll(void)                       /* main loop (ui_input) */
         fm1_irq_off();                               /* (the ISR may note another meanwhile) */
         v = ui.mpc[k];
         ui.mpc[k] = 0;
+#if YEI
+        v = (v & 127u) | ((uint32_t)ui.mpcb[k] << 7);   /* (QA YEI-D-01) bank 1: J-106 129-256 */
+#endif
         fm1_irq_on();
-        midi_pc_load(&trk[k], v & 127u);
+        midi_pc_load(&trk[k], v);
         ui.force = 1;
     }
 }

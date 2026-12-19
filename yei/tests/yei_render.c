@@ -234,6 +234,35 @@ int main(int argc, char **argv)
     ycheck(jr_cur(TSEL) == YEI_GP * 64u + 3u && jr_pn() == &YEI_PFIVE, "Yei 0.3: PC 3 on J-PRO: J-PRO 4");
     jr_midi_pc(TSEL, yg_count(YEI_GP));
     ycheck(jr_cur(TSEL) == YEI_GP * 64u + 3u, "Yei 0.3: PC past J-PRO's last: ignored");
+    /* (QA YEI-D-01) J-106 129-256 by MIDI: Bank Select CC 0 = 1 then PC 0-127; CC 0 = 0 back to 1-128 */
+    {
+        uint32_t ch;
+        for (ch = 0; ch < 16u && midi_track(ch) != TSEL; ch++)
+            ;
+        yload(5u);
+        midi_event(0xB0u, ch, 0u, 1u);
+        midi_event(0xC0u, ch, 4u, 0u);
+        midi_pc_poll();
+        ycheck(jr_cur(TSEL) == 132u, "Yei 0.3: CC 0 = 1 + PC 4 on J-106: J-106 133");
+        midi_event(0xC0u, ch, 127u, 0u);
+        midi_pc_poll();
+        ycheck(jr_cur(TSEL) == 255u, "Yei 0.3: CC 0 = 1 + PC 127: J-106 256 (bank kept)");
+        midi_event(0xB0u, ch, 0u, 0u);
+        midi_event(0xC0u, ch, 4u, 0u);
+        midi_pc_poll();
+        ycheck(jr_cur(TSEL) == 4u, "Yei 0.3: CC 0 = 0 + PC 4: J-106 5");
+        yload(YEI_GP * 64u);
+        midi_event(0xB0u, ch, 0u, 1u);
+        midi_event(0xC0u, ch, 4u, 0u);
+        midi_pc_poll();
+        ycheck(jr_cur(TSEL) == YEI_GP * 64u, "Yei 0.3: CC 0 = 1 + PC on J-PRO (24): ignored");
+        midi_event(0xB0u, ch, 0u, 0u);
+        /* WRITE open, then a PC: WRITE ends (it would save the sound loaded) */
+        jr_write = 1;
+        midi_event(0xC0u, ch, 2u, 0u);
+        midi_pc_poll();
+        ycheck(!jr_write && jr_cur(TSEL) == YEI_GP * 64u + 2u, "Yei 0.3: a PC during WRITE ends WRITE");
+    }
 
     /* SYNTH (pad 16): J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> (USER: empty, skipped) -> J-106, each on its
      * preset played last, else its first */
@@ -276,6 +305,38 @@ int main(int argc, char **argv)
         jr_synth_jump(-1);
         ycheck(jr_synth_of(TSEL) == JR_LC80, "Yei 0.3: < held from USER: J-C80");
         up_put(5u, 0);                                   /* (USER empty again) */
+    }
+    /* (QA YEI-L-01) an unsaved edit: SYNTH and a PATCH pad ask for a second tap within 2 s */
+    {
+        uint32_t c0;
+        yload(YEI_GM * 64u + 2u);
+        jr_mark_edit(TSEL);
+        c0 = jr_cur(TSEL);
+        jr_pad(15);
+        ycheck(jr_cur(TSEL) == c0 && jr_dirty && !strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"),
+               "Yei 0.3: SYNTH over an edit: NOT SAVED: AGAIN TO GO, the edit kept");
+        fm1_ms += 2500u;
+        jr_pad(15);
+        ycheck(jr_cur(TSEL) == c0 && jr_dirty, "Yei 0.3: the second tap after 2 s: asks again");
+        jr_pad(15);
+        ycheck(jr_synth_of(TSEL) == JR_LPRO, "Yei 0.3: the second tap within 2 s: the next synth");
+        yload(YEI_GM * 64u + 2u);
+        jr_mark_edit(TSEL);
+        jr_patch = 1;
+        jr_plist = (uint8_t)JR_LMINI;
+        jr_ppage = 0;
+        jr_pad(8u + 2u);
+        ycheck(jr_cur(TSEL) == c0 && jr_dirty, "Yei 0.3: PATCH, the same preset over its edit: asks first");
+        jr_pad(8u + 2u);
+        ycheck(jr_cur(TSEL) == c0 && !jr_dirty, "Yei 0.3: PATCH, second tap: loaded again (edit dropped)");
+        jr_pad(8u + 0u);
+        ycheck(jr_cur(TSEL) == YEI_GM * 64u, "Yei 0.3: PATCH without an edit: loads at once");
+        /* OCT+ past J-C80 in PATCH: USER skipped while empty (QA 0.3) */
+        jr_plist = (uint8_t)JR_LC80;
+        jr_ppage = 0;
+        jr_patch_window(1);
+        ycheck(jr_plist == JR_L106, "Yei 0.3: PATCH OCT+ from J-C80: J-106 (USER empty, skipped)");
+        jr_patch = 0;
     }
     /* MANUAL (pad 3): the ADSR where the faders stand, on every synth */
     {
@@ -341,10 +402,19 @@ int main(int argc, char **argv)
         jr_poll(&kb, &home, &pressed, &lr);
         pressed = 1u << panel.btn[B_OCTDN];
         jr_poll(&kb, &home, &pressed, &lr);
-        ycheck(jr_plist == JR_LUSER && !strcmp(ui.msg, "USER 1-32"), "PATCH + OCT- past J-106 1: USER 1-32 (round)");
+        ycheck(jr_plist == JR_LC80 && !strncmp(ui.msg, "J-C80", 5), "PATCH + OCT- past J-106 1: J-C80 (USER empty, skipped; round)");
+        printf("yei:   %s\n", ui.msg);
+        jr_store(0u, 0);                                 /* (a USER sound: USER 1) */
+        jr_patch = 1;
+        jr_plist = (uint8_t)JR_L106;
+        jr_ppage = 0;
+        pressed = 1u << panel.btn[B_OCTDN];
+        jr_poll(&kb, &home, &pressed, &lr);
+        ycheck(jr_plist == JR_LUSER && !strcmp(ui.msg, "USER 1-32"), "PATCH + OCT- past J-106 1 with a USER sound: USER 1-32 (round)");
         c = jr_cur(TSEL);
         jr_pad(8 + 2);
         ycheck(jr_cur(TSEL) == c && strstr(ui.msg, "EMPTY"), "PATCH: an empty USER slot: EMPTY, nothing loaded");
+        up_put(0u, 0);
         home = BT_TAP;
         jr_poll(&kb, &home, &pressed, &lr);
         ycheck(!jr_patch, "PATCH tapped again: the switches");

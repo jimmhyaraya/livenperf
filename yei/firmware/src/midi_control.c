@@ -399,6 +399,12 @@ static void __attribute__((noinline)) midi_route_block(void)
  * noted here, 0x80 | d1 per track (a later one before the main loop wins): a sound load is the main loop's work
  * (undo, motion, FM6's patch), never the audio ISR's. ui.mpc (ui.c; a build without the UI: none) */
 static volatile uint8_t *const mpc_io;
+#if YEI
+/* (Yei 0.3, QA YEI-D-01) Bank Select MSB (CC 0) per track, taken with the next Program Change: J-106's presets 129-256
+ * are bank 1's programs (CC 0 = 1, PC 0-127). ui.mpcb (ui.c) */
+static uint8_t yei_msb[NTRK];
+static volatile uint8_t *const mpcb_io;
+#endif
 
 /* Keep the occasional controller/panic dispatch outside the hot rendering loop. Channel voice messages only
  * (realtime and clock are handled in events_block, SysEx never reaches here). With ROUT CH1-4 channels
@@ -414,10 +420,19 @@ static void __attribute__((noinline)) midi_event(uint32_t st, uint32_t ch, uint3
         midi_channel(ch)->bend = (int16_t)((int32_t)(d1 | (d2 << 7)) - 8192);
         midi_expression_channel(ch);
     } else if (st == 0xB0u) {
+#if YEI
+        if (d1 == 0u)
+            yei_msb[trk_index(midi_track(ch))] = (uint8_t)d2;
+#endif
         mod_midi(midi_track(ch), st, d1, d2);
         midi_control(ch, d1, d2);
     } else if (st == 0xD0u)
         mod_midi(midi_track(ch), st, d1, d2);
-    else if (st == 0xC0u && mpc_io)                /* Program Change: the main loop loads it (ui.c midi_pc_poll) */
+    else if (st == 0xC0u && mpc_io) {              /* Program Change: the main loop loads it (ui.c midi_pc_poll) */
+#if YEI
+        if (mpcb_io)
+            mpcb_io[trk_index(midi_track(ch))] = yei_msb[trk_index(midi_track(ch))];
+#endif
         mpc_io[trk_index(midi_track(ch))] = (uint8_t)(0x80u | d1);
+    }
 }

@@ -677,6 +677,8 @@ static int jr_load_q(uint32_t idx, int quiet)
         TSEL->p[P_VOICE] = V_LEGATO;                    /* also a U slot saved in POLY) */
 #endif
     jr_dirty = 0;
+    jr_write = 0;                                       /* (QA 0.3: a load, a PC too, ends WRITE: it would save the
+                                                         * sound loaded) */
     jr_plist = (uint8_t)jr_list_of(idx);                /* (PATCH opens on it: its list, its page) */
     jr_ppage = (uint8_t)(jr_lin(idx) / 8u);
     jr_last[jr_plist] = (uint16_t)(idx + 1u);
@@ -943,6 +945,27 @@ static void yei_manual(void)
 /* Yei 0.3: the pads the framework keeps on every synth, whatever the panel's table holds there (yei_panel.h):
  * pad 1 KNOBS, pad 3 MANUAL (the ADSR where the faders stand), pad 16 SYNTH (the next list: J-106 J-MINI J-PRO J-FISA
  * J-C80 USER, jr_synth_jump) */
+/* (Yei 0.3, QA YEI-L-01) a pad that would load another preset (or the same again) over an unsaved edit (the asterisk):
+ * the first tap only warns, a second tap of the same pad within 2 s goes (an edit is never lost to a stray tap on the
+ * pad row; < > and Program Change load at once, as before). 1: go */
+static uint32_t jr_arm_t;
+static uint8_t jr_arm_pad;
+static int jr_pad_go(uint32_t p)
+{
+    uint32_t cur = jr_cur(TSEL);
+    if (!(jr_dirty && jr_dirty_of == cur)) {
+        jr_arm_pad = 0;
+        return 1;
+    }
+    if (jr_arm_pad == p + 1u && fm1_ms - jr_arm_t < 2000u) {
+        jr_arm_pad = 0;
+        return 1;
+    }
+    jr_arm_pad = (uint8_t)(p + 1u);
+    jr_arm_t = fm1_ms;
+    ui_message("NOT SAVED: AGAIN TO GO");
+    return 0;
+}
 #define JR_PAD_MANUAL 2u
 #define JR_PAD_SYNTH 15u
 static const yei_pad_t JR_PAD_FW[2] = {{"MANUAL", YEI_PAD_PERF, "MAN"}, {"SYNTH", 0, "SYN"}};
@@ -974,7 +997,7 @@ static void jr_patch_window(int32_t d)
     else {
         for (k = 0; k < JR_NLIST; k++) {
             l = (l + (d > 0 ? 1u : JR_NLIST - 1u)) % JR_NLIST;
-            if (jr_list_len(l))
+            if (jr_synth_first(l) != YEI_NONE)      /* (QA 0.3: USER while it holds nothing, as SYNTH) */
                 break;
         }
         w = d > 0 ? 0u : (jr_list_len(l) + 63u) / 64u - 1u;
@@ -1036,7 +1059,7 @@ static void jr_pad(uint32_t p)
             str_cpy(ui.msg + str_len(ui.msg), r, sizeof ui.msg - str_len(ui.msg));
         } else {
             uint32_t k = jr_ppage * 8u + (p - 8u);
-            if (k < n)
+            if (k < n && jr_pad_go(p))
                 jr_load(jr_list_at(l, k));
         }
         return;
@@ -1046,8 +1069,10 @@ static void jr_pad(uint32_t p)
     else if (p == JR_PAD_MANUAL) {                      /* (Yei 0.3) MANUAL: the ADSR where the faders stand */
         yei_manual();
         ui_message("MANUAL: FADER ADSR");
-    } else if (p == JR_PAD_SYNTH)                       /* (Yei 0.3) SYNTH: the next list */
-        jr_synth_jump(1);
+    } else if (p == JR_PAD_SYNTH) {                     /* (Yei 0.3) SYNTH: the next list */
+        if (jr_pad_go(p))
+            jr_synth_jump(1);
+    }
     else if (!pn->pad[p & 15u].name)                    /* a free pad: nothing */
         return;
     else if (pn->pad_press)

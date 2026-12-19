@@ -49,7 +49,7 @@ each pad you press. On the PADS page K1..K8 keep editing the FX page (the page s
 before it), its knob's name and value on the line above the pads. **(G)**: a global control, not part of the
 preset (not saved with it, the same on every preset): its label is drawn in teal with a small G after its name. Every
 other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not saved). Pad 2 RANGE steps 32' 16' 8' 4'.
-0.3: the same places on every synth: pad 1 KNOBS, 2 RANGE, 3 MANUAL, 16 SYNTH (the next synth), white; 13 LFO TRIG
+0.3: the same places on every synth: pad 1 KNOBS, 2 RANGE, 3 MANUAL, 16 SYNTH (the next synth; lit in the colour of the synth played), the others white; 13 LFO TRIG
 (J-106, J-MINI, J-C80), 15 LFO WAVE (J-MINI, J-PRO, J-C80: SINE SAW SQUARE S&H, the LED's brightness says which);
 the rest in the synth's colour, full (its sound's switches) or light (chorus, OSC 2, POLY MOD, the registrations, the
 LFO). A pad switches; a knob sets an amount: no knob repeats a pad (0.3: the wave, route and registration knobs gave
@@ -146,9 +146,11 @@ save as your own are their own list, **USER** 1-32. The footer shows the synth (
 - **PATCH** (tap) turns the pads into the preset browser of the synth you are playing: the top row the pages of 8 (pad 1
   presets 1-8, pad 2 9-16 .. pad 8 57-64), the bottom row the 8 presets of the page (tap one to load it); the screen
   lists the page, its numbers and names. **OCT- / OCT+** show the 64 before / after (J-106: 1-64, 65-128, 129-192,
-  193-256), and past the first / last the synth before / after, so every preset is reachable without leaving PATCH.
+  193-256), and past the first / last the synth before / after (USER only once it holds a sound), so every preset is reachable without leaving PATCH.
   PATCH again: the pads are the switches.
-- **MIDI Program Change** n loads preset n + 1 of the synth you are playing (PC 0 = 1; J-106 PC 0-255; USER: its slot
+- **An unsaved edit** (the asterisk) is never lost to a stray tap: SYNTH or a PATCH pad first shows NOT SAVED: AGAIN
+  TO GO, and a second tap of the same pad within 2 s loads (< > and Program Change load at once).
+- **MIDI Program Change** n loads preset n + 1 of the synth you are playing (PC 0 = 1; J-106 129-256: Bank Select CC 0 = 1 first, then PC 0-127; CC 0 = 0 for 1-128; USER: its slot
   n + 1, an empty one ignored); a number past the synth's last is ignored.
 - **BT** (tap) saves over the preset you are playing, with no question: your version is kept apart from the factory
   one and marked EDITED. **SEQ REC held 2 s** puts it back to factory; **MENU > RESTORE ALL** does it for every
