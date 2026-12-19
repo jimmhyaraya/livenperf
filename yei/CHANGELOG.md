@@ -7,6 +7,13 @@
 - **The envelope view** (moving a fader on ENV) stays about 2 s (was 1.5 s).
 - **The PADS page stays** when you change synth (SYNTH, < > held, PATCH); from a knob page the new synth opens on its
   first page, as before.
+- **SAVE asks first**: BT tapped once says SAVE? BT AGAIN; a second tap within 3 s saves (a load in between cancels).
+- **Messages stay 2.5 s** on screen at least (was 1.5 s); a new one still replaces them at once.
+- **MANUAL (pad 3) with FADERS on FX** does nothing and says MANUAL: FADERS ON ENV (it used to set the ADSR from the
+  FX faders' positions).
+- **Factory sounds closer to the originals**: J-MINI, J-PRO, J-FISA and J-C80 load with REVERB, DELAY and DRIVE at 0
+  (the originals had none); turn them up as you like. Presets you saved keep their own values.
+- **The chorus is stereo** on J-MINI, J-PRO, J-FISA and J-C80 (the J-106 chorus already was).
 
 ## LIVEnPERF Yei Edition 0.3 (beta, test) — December 2026
 

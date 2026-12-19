@@ -680,6 +680,18 @@ static __attribute__((noinline)) void jr_delay(const int32_t *dly_in, int32_t *w
 }
 #endif
 
+/* the chorus line read r (Q8 samples) behind its next write, between two samples */
+static inline int32_t cho_tap(int32_t r)
+{
+    uint32_t ri = (uint32_t)r >> 8;
+    int32_t f = r & 255, c0 = cho_buf[(fx.cho_w - ri) & (CHO_LEN - 1u)];
+    int32_t c1 = cho_buf[(fx.cho_w - ri - 1u) & (CHO_LEN - 1u)];
+    return c0 + (((c1 - c0) * f) >> 8);
+}
+#if FELUCCA_JUNO && !defined(YEI_CHO_MONO)   /* (YEI_CHO_MONO: tests/yei_velo_test.c, the chorus as 0.1.1) */
+static int32_t cho_side[CTL];                           /* (Yei) the chorus bus's left minus right half */
+#endif
+
 static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t *rev_in, int32_t *wet,
                      uint32_t n)
 {
@@ -703,12 +715,15 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         cho_buf[fx.cho_w & (CHO_LEN - 1u)] = (int16_t)clamp(cho_in[i] >> 1, -32768, 32767);
         fx.cho_ph += cinc;
         r = (400 << 8) + ((osc_sine(fx.cho_ph) + 32768) * cdepth >> 8);   /* Q8 delay: read between samples */
-        {
-            uint32_t ri = (uint32_t)r >> 8;
-            int32_t f = r & 255, c0 = cho_buf[(fx.cho_w - ri) & (CHO_LEN - 1u)];
-            int32_t c1 = cho_buf[(fx.cho_w - ri - 1u) & (CHO_LEN - 1u)];
-            y += (c0 + (((c1 - c0) * f) >> 8)) << 1;
+#if FELUCCA_JUNO && !defined(YEI_CHO_MONO)
+        {                                               /* (Yei 0.3.1, JJ) stereo: the left tap and a right one with */
+            int32_t a = cho_tap(r), b = cho_tap((400 << 8) + ((osc_sine(fx.cho_ph + 0x80000000u) + 32768) * cdepth >> 8));
+            y += a + b;                                 /* its LFO opposite: their mean to both, half their */
+            cho_side[i] = a - b;                        /* difference to the left and from the right (mix_block) */
         }
+#else
+        y += cho_tap(r) << 1;
+#endif
         fx.cho_w++;
 #if !FELUCCA_JUNO
         /* delay with a low-passed feedback */
@@ -1450,6 +1465,12 @@ static void mix_block(int32_t *out, uint32_t n)
             mix_r[i] -= jdly_side[i];
         }
     }
+#ifndef YEI_CHO_MONO
+    for (i = 0; i < n; i++) {                           /* (Yei 0.3.1) the chorus bus, stereo: its side */
+        mix_l[i] += cho_side[i];
+        mix_r[i] -= cho_side[i];
+    }
+#endif
 #endif
     if (scope_mix)
         scope_take_mix(n);

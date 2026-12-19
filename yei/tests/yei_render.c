@@ -465,6 +465,8 @@ int main(int argc, char **argv)
     jr_glide_run();
     ycheck(jr_dirty && jr_target(TSEL, P_E4) != JUNO_PRESETS[0].e[4], "K1 turned: FREQ moves, the patch marked changed *");
     ybutton(B_SAVE, 100);
+    ycheck(jr_dirty && !yei_store_edited(0) && str_eq(ui.msg, "SAVE? BT AGAIN"), "BT tapped once: SAVE? BT AGAIN, nothing saved (0.3.1)");
+    ybutton(B_SAVE, 100);
     ycheck(!jr_dirty && yei_store_edited(0) && !jr_write, "BT tapped: SAVED, EDITED, no asterisk");
     ybutton(B_REC, 300);
     ycheck(yei_store_edited(0), "SEQ REC tapped: nothing");
@@ -509,6 +511,7 @@ int main(int argc, char **argv)
         TSEL->p[P_TRANS] = (int16_t)(f_tr == 12 ? -12 : 12);
         TSEL->p[P_LEVEL] = (int16_t)(f_lv - 20);
         ybutton(B_SAVE, 100);
+        ybutton(B_SAVE, 100);
         yload(OTHER[0]);
         yload(1);
         ycheck(yei_store_edited(1) && TSEL->p[P_TRANS] == (f_tr == 12 ? -12 : 12) && TSEL->p[P_LEVEL] == f_lv - 20,
@@ -520,6 +523,7 @@ int main(int argc, char **argv)
                "P-01/P-02: SEQ REC held 2 s: RANGE and LEVEL back to factory too");
         yload(OTHER[0]);                                 /* J-PRO P11 the same */
         TSEL->p[P_TRANS] = (int16_t)(p_tr[0] == 12 ? 0 : 12);
+        ybutton(B_SAVE, 100);
         ybutton(B_SAVE, 100);
         ybutton(B_REC, 2100);
         ycheck(!yei_store_edited(OTHER[0]) && TSEL->p[P_TRANS] == p_tr[0] && TSEL->p[P_LEVEL] == p_lv[0],
@@ -864,9 +868,27 @@ int main(int argc, char **argv)
         ui.force = 1;
         ui_draw();
         yshot("j106_fx_fader_msg");                     /* the VCF page, the FX fader's value on the status bar */
+        {                                               /* (0.3.1, JJ) MANUAL in the FX bank: the faders are FX */
+            int32_t a = TSEL->p[P_ATK];
+            smk_fbank = 1;
+            jr_pad(JR_PAD_MANUAL);
+            ycheck(TSEL->p[P_ATK] == a && str_eq(ui.msg, "MANUAL: FADERS ON ENV"),
+                   "MANUAL with FADERS FX: the ADSR untouched, it says so (0.3.1)");
+        }
         smk_fbank = 0;
         ui.msg_t = 0;
         smk_master = 724;
+    }
+    {                                                   /* (0.3.1, JJ) the factory sounds of J-MINI J-PRO J-FISA */
+        static const uint8_t G[4] = {YEI_GM, YEI_GP, YEI_GO, YEI_GE};   /* J-C80: no reverb, delay or drive */
+        uint32_t g, k, bad = 0;
+        ysetup();
+        for (g = 0; g < 4u; g++)
+            for (k = 0; k < 24u; k++)
+                if (yload(G[g] * YEI_GSIZE + (k / 8u) * 8u + k % 8u) &&
+                    (TSEL->p[P_REV] | TSEL->p[P_DLY] | TSEL->p[P_DIST]))
+                    bad++;
+        ycheck(!bad, "factory J-MINI J-PRO J-FISA J-C80: REV DLY DRIVE at 0 (0.3.1)");
     }
 
     /* YEI-P-05 / A-04: the momentary SEQ functions: never into another preset, never stuck */
@@ -932,6 +954,7 @@ int main(int argc, char **argv)
         int32_t g = t->p[P_GLIDE];
         ybtn_down(B_SEQ);
         ycheck(t->p[P_GLIDE] != g, "A-05: J-MINI M11 SEQ held: GLIDE the other way");
+        ybutton(B_SAVE, 50);
         ybutton(B_SAVE, 50);
         ybtn_up(B_SEQ);
         yload(YEI_GM * YEI_GSIZE + 1u);
@@ -1009,6 +1032,7 @@ int main(int argc, char **argv)
     jr_turn(0, 3);
     jr_glide_flush(TSEL);
     ybutton(B_SAVE, 50);
+    ybutton(B_SAVE, 50);
     ycheck(yei_store_edited(0), "G-03: A11 saved (EDITED)");
     ybutton(B_REC, 2100);
     ycheck(!yei_store_edited(0) && str_eq(ui.msg, "BACK TO FACTORY"), "G-03: BACK TO FACTORY when it did");
@@ -1036,6 +1060,7 @@ int main(int argc, char **argv)
     ydraw();
     yshot("j106_changed");                              /* the asterisk */
     jr_save_here();
+    jr_save_here();                                     /* (0.3.1: the second tap saves) */
     ydraw();
     yshot("j106_edited");                               /* SAVED: the EDITED tag */
     TSEL->p[P_AMODE] = AM_CHORD;                        /* (YEI-A-09: the arp's mode and HOLD on the status bar) */
@@ -1206,6 +1231,7 @@ int main(int argc, char **argv)
             memcpy(f, TSEL->p, sizeof f);
             n64 += TSEL->p[P_LD_FLT] == 64 || TSEL->p[P_LD_SHP] == 64 || TSEL->p[P_ED_SHP] == 64;
             jr_save_here();
+            jr_save_here();                                     /* (0.3.1: the second tap saves) */
             yload((i + 1u) % 256u);
             yload(i);
             if (memcmp(f, TSEL->p, sizeof f))

@@ -54,7 +54,7 @@ other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not 
 the rest in the synth's colour, full (its sound's switches) or light (chorus, OSC 2, POLY MOD, the registrations, the
 LFO). A pad switches; a knob sets an amount: no knob repeats a pad (0.3: the wave, route and registration knobs gave
 their place to LFO DELAY, UNISON DETUNE, LFO > AMP, SPREAD and CHORUS). GLIDE, OSC 3, VIB ON, PERC and CHORUS switch
-what their knob sets on and off. KNOBS is white too: page 1 dim, page 2 half, FX and PADS full.
+what their knob sets on and off. KNOBS (0.3.1) lights in the colour of the page shown (its bars' colour; FX its own), PADS white.
 **FADERS ENV / FX** (0.3): the footer always shows what the four faders move (FADER BANK): ENV (white: ATTACK DECAY
 SUSTAIN RELEASE) or FX (blue: VOLUME REVERB DELAY DRIVE).
 **ARP button** (0.3): a tap switches the arpeggiator on and off (pad 15 did it before); its LED is lit while it is

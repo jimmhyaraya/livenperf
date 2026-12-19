@@ -10,6 +10,7 @@
  * The settings round trip (settings_persist.c: import / export, older settings, unknown bytes, DIGITAL's favourites):
  *   cc -O1 -w -DVELO_PERSIST -Ibuild/gen -Ifirmware/src -o build/host/yei_velo_persist tests/yei_velo_test.c */
 #ifndef VELO_PERSIST
+#define YEI_CHO_MONO 1                         /* (0.3.1: the stereo chorus off: the levels as 0.1.1) */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main

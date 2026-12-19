@@ -647,9 +647,16 @@ static void jr_apply(uint32_t idx)
     (void)p;
     (void)n;
     apply_preset_to(t, pi);                             /* the factory sound, then its user's version over it (all of */
+    if (idx / YEI_GSIZE >= YEI_GM && idx / YEI_GSIZE <= YEI_GE)     /* (0.3.1, JJ) J-MINI J-PRO J-FISA J-C80: the */
+        t->p[P_REV] = t->p[P_DLY] = t->p[P_DIST] = 0;   /* originals had no reverb, delay or drive: the sends at 0 */
     if (yei_store_edited((uint16_t)idx))                /* its parameters, yei_store_apply) */
         (void)yei_store_apply((uint16_t)idx);
 }
+
+/* (0.3.1, JJ) BT SAVE: the first tap asks, the second within 3 s saves (jr_save_here) */
+#define JR_SAVE_MS 3000u
+static uint32_t jr_save_ms;            /* the first tap's time */
+static uint16_t jr_save_of;            /* .. and the preset it was for, + 1 (0: none armed) */
 
 /* load patch idx: a factory one, or a U slot that holds a Yei synth's sound (an empty one says so) */
 static uint16_t jr_arm_key_v;          /* (QA YEI-L-02 / L-04) the second tap armed: the pad, PATCH or not, its list and page; 0 none */
@@ -680,6 +687,7 @@ static int jr_load_q(uint32_t idx, int quiet)
 #endif
     jr_dirty = 0;
     jr_arm_key_clear();                                 /* (QA YEI-L-02: an armed second tap ends with any load) */
+    jr_save_of = 0;                                     /* (0.3.1) and an armed SAVE */
     jr_write = 0;                                       /* (QA 0.3: a load, a PC too, ends WRITE: it would save the
                                                          * sound loaded) */
     jr_plist = (uint8_t)jr_list_of(idx);                /* (PATCH opens on it: its list, its page) */
@@ -853,7 +861,8 @@ static void jr_store(uint32_t k, const char *done)
     }
 }
 
-/* BT tapped: SAVE in place, the user's version of the preset the track plays (a U preset: its slot again) */
+/* BT tapped: SAVE in place, the user's version of the preset the track plays (a U preset: its slot again).
+ * (0.3.1, JJ) the first tap asks, a second within 3 s on the same preset saves */
 static void jr_save_here(void)
 {
     jr_stop_first();                                    /* (QA YEI-A-11) */
@@ -863,6 +872,13 @@ static void jr_save_here(void)
         ui_message("NOTHING TO SAVE");
         return;
     }
+    if (jr_save_of != cur + 1u || fm1_ms - jr_save_ms >= JR_SAVE_MS) {
+        jr_save_of = (uint16_t)(cur + 1u);
+        jr_save_ms = fm1_ms;
+        ui_message("SAVE? BT AGAIN");
+        return;
+    }
+    jr_save_of = 0;
     if (cur / YEI_GSIZE == YEI_GU) {
         jr_store(cur % YEI_GSIZE, "SAVED");
         return;
@@ -971,7 +987,7 @@ static int jr_pad_go(uint32_t p)
     ui_message("NOT SAVED: AGAIN TO GO");
     return 0;
 }
-#define JR_MSG_MS 1500u
+#define JR_MSG_MS 2500u                       /* (0.3.1, JJ: 1.5 s was short) */
 #define JR_PAD_MANUAL 2u
 #define JR_PAD_SYNTH 15u
 static const yei_pad_t JR_PAD_FW[2] = {{"MANUAL", YEI_PAD_PERF, "MAN"}, {"SYNTH", 0, "SYN"}};
@@ -1073,8 +1089,12 @@ static void jr_pad(uint32_t p)
     if (p == 0u)                                        /* KNOBS: the knob page */
         jr_page_next();
     else if (p == JR_PAD_MANUAL) {                      /* (Yei 0.3) MANUAL: the ADSR where the faders stand */
-        yei_manual();
-        ui_message("MANUAL: FADER ADSR");
+        if (smk_fbank)                                  /* (0.3.1, JJ) the FX bank: the faders are FX, not an ADSR */
+            ui_message("MANUAL: FADERS ON ENV");
+        else {
+            yei_manual();
+            ui_message("MANUAL: FADER ADSR");
+        }
     } else if (p == JR_PAD_SYNTH) {                     /* (Yei 0.3) SYNTH: the next list */
         if (jr_pad_go(p))
             jr_synth_jump(1);
@@ -2024,7 +2044,7 @@ static void jr_draw(void)
         ux.gen++;
     }
     if (ui.msg_t == 1u && fm1_ms - ui.msg_ms < JR_MSG_MS)
-        ;                                               /* (Yei 0.3, JJ: a message stays 1.5 s at least; a new one
+        ;                                               /* (Yei 0.3, JJ: a message stays 2.5 s at least (0.3.1); a new one
                                                          * replaces it at once) */
     else if (ui.msg_t && !--ui.msg_t && ui.msg2[0]) {   /* (the timers Felucca's drawing runs) */
         str_cpy(ui.msg, ui.msg2, sizeof ui.msg);
