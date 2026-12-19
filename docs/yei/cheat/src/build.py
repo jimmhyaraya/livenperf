@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds docs/yei/cheat/index.html: one landscape control sheet per Yei synth, EN + ES in one file.
-Sources: yei/firmware/src/yei_panels_*.c and yei/README.md on origin/yei (8b0ebf2), docs/yei/manual/index.html.
+Sources: yei/firmware/src/yei_panels_*.c and yei/README.md on origin/yei (8b0ebf2; 0.2 names and HOLD from d12ef12), docs/yei/manual/index.html.
 The SMK-37 drawing is the one in docs/quick-start/index.html (its base geometry is read from there)."""
 import html, re, sys
 
@@ -31,7 +31,7 @@ COMMON3 = lambda pages, rng_en, rng_es: [
     ('RANGE', None, rng_en, rng_es),
     ('GROUP', None, 'same bank and number in the next group', 'mismo banco y número en el grupo siguiente'),
 ]
-HOLD = ('HOLD', None, 'arpeggiator hold', 'hold del arpegiador')
+HOLD = ('HOLD', None, 'holds the notes, with or without ARP', 'sostiene las notas, con o sin ARP')
 ARP = ('ARP', None, 'arpeggiator on / off', 'arpegiador sí / no')
 MAN = ('MANUAL', None, 'ADSR from where the faders stand', 'ADSR desde donde están los faders')
 R4 = ("32' → 16' → 8' → 4'", "32' → 16' → 8' → 4'")
@@ -61,7 +61,7 @@ SYN = [
         play_en='next arpeggio mode · hold: ARP OFF', play_es='siguiente modo del arpegio · mantener: ARP OFF',
     ),
     dict(
-        id='jmono', name='J-MONO', col='#c98a4b', img='../img/jmono.png',
+        id='jmono', name='J-MINI', col='#4fae7c', img='../img/jmono.png',
         tag_en='A classic three-oscillator mono synth, 24 dB ladder filter', tag_es='Un monofónico clásico de tres osciladores, filtro escalera de 24 dB',
         groups_en='Group <b>M</b>: 24 presets, banks 1–3 · always mono: legato or retriggered',
         groups_es='Grupo <b>M</b>: 24 presets, bancos 1–3 · siempre mono: legato o redisparado',
@@ -84,7 +84,7 @@ SYN = [
         play_en='hold: vibrato', play_es='mantener: vibrato',
     ),
     dict(
-        id='jfive', name='J-FIVE', col='#d9b13f', img='../img/jfive.png',
+        id='jfive', name='J-PRO', col='#d9b13f', img='../img/jfive.png',
         tag_en='A classic five-voice poly with two oscillators and POLY MOD', tag_es='Un polifónico clásico de cinco voces, dos osciladores y POLY MOD',
         groups_en='Group <b>P</b>: 24 presets, banks 1–3', groups_es='Grupo <b>P</b>: 24 presets, bancos 1–3',
         pages=[('OSC', '#f2c94c', ['OSC A WAVE', 'OSC B WAVE', 'OSC B TUNE', 'OSC B LEVEL', 'PULSE WIDTH', 'GLIDE', 'TUNE*', 'LEVEL']),
@@ -106,7 +106,7 @@ SYN = [
         play_en='UNISON on / off', play_es='UNISON sí / no',
     ),
     dict(
-        id='j80', name='J-80', col='#c0504d', img='../img/j80_layers.png',
+        id='j80', name='J-C80', col='#a96bbb', img='../img/j80_layers.png',
         tag_en='A dual-layer poly: two layers per voice, BRILLIANCE and touch', tag_es='Un polifónico de dos capas: dos capas por voz, BRILLIANCE y presión',
         groups_en='Group <b>E</b>: 24 presets, banks 1–3 · each layer: high-pass + resonant low-pass',
         groups_es='Grupo <b>E</b>: 24 presets, bancos 1–3 · cada capa: pasa-altos + pasa-bajos resonante',
@@ -129,7 +129,7 @@ SYN = [
         play_en='swap the balance, I ↔ II', play_es='invierte el balance, I ↔ II',
     ),
     dict(
-        id='jcombo', name='J-COMBO', col='#5fae7a', img='../img/jcombo.png',
+        id='jcombo', name='J-FISA', col='#de5a3a', img='../img/jcombo.png',
         tag_en='A 60s transistor combo organ', tag_es='Un órgano combo a transistores de los 60',
         groups_en='Group <b>O</b>: 24 presets, banks 1–3 · registrations MELLOW and SOLO: on K1 only',
         groups_es='Grupo <b>O</b>: 24 presets, bancos 1–3 · registros MELLOW y SOLO: solo en K1',
@@ -146,7 +146,7 @@ SYN = [
             ('SURF', '#e8d9b5', 'registration SURF', 'registro SURF'),
             ('PSYCH', '#e8d9b5', 'registration PSYCH', 'registro PSYCH'),
             ('BRIGHT', '#e8d9b5', 'registration BRIGHT', 'registro BRIGHT'),
-            ('HOLD', '#8c5ad8', 'arpeggiator hold', 'hold del arpegiador'),
+            ('HOLD', '#8c5ad8', 'holds the notes, with or without ARP', 'sostiene las notas, con o sin ARP'),
             ('ARP', '#8c5ad8', 'arpeggiator on / off', 'arpegiador sí / no'),
             ('DEEP', '#e8d9b5', "registration DEEP (16' and 8')", "registro DEEP (16' y 8')")],
         first3=['#ff6b5a', '#d62828', '#d62828'], hapr=None,
@@ -156,6 +156,7 @@ SYN = [
         play_en='ROTARY SLOW ↔ FAST', play_es='ROTARY SLOW ↔ FAST',
     ),
 ]
+SYN = [SYN[i] for i in (0, 1, 2, 4, 3)]   # the unit's synth order: J-106 J-MINI J-PRO J-FISA J-C80
 
 
 def pad_colours(s):
@@ -292,7 +293,7 @@ def sheet(s, n):
 <section class="sheet" id="{s["id"]}" style="--c:{s["col"]}">
   <header class="sh">
     <div class="ttl"><h1>{s["name"]}</h1><p class="tagl">{L(s["tag_en"], s["tag_es"])}</p></div>
-    <div class="meta"><b>LIVEnPERF</b> Yei Edition<br>{L("Control sheet", "Hoja de controles")} · {n}/5 · <span class="beta">{L("beta v0.1", "beta v0.1")}</span><!-- PENDING: version label for the sheets (README says beta v0.1) --></div>
+    <div class="meta"><b>LIVEnPERF</b> Yei Edition<br>{L("Control sheet", "Hoja de controles")} · {n}/5 · <span class="beta">{L("beta v0.2", "beta v0.2")}</span></div>
   </header>
   <div class="row1">
     <figure class="drw">{drawing(s)}
@@ -302,7 +303,7 @@ def sheet(s, n):
       <h2>{L("Presets", "Presets")}</h2>
       <p class="grp">{L(s["groups_en"], s["groups_es"])}</p>
       <dl>
-        <dt>&lt; / &gt;</dt><dd>{L("previous / next preset, through every group", "preset anterior / siguiente, por todos los grupos")}</dd>
+        <dt>&lt; / &gt;</dt><dd>{L("previous / next preset · held: previous / next synth", "preset anterior / siguiente · mantener: otro sinte")}</dd>
         <dt>PATCH</dt><dd>{L("tap: the pads pick a preset. Top row = <b>bank</b> 1–8, bottom row = <b>number</b> 1–8; OCT− / OCT+ = <b>group</b>. Tap PATCH again for the switches", "toca: los pads eligen un preset. Fila de arriba = <b>banco</b> 1–8, fila de abajo = <b>número</b> 1–8; OCT− / OCT+ = <b>grupo</b>. Toca PATCH de nuevo para volver a los interruptores")}</dd>
         <dt>{L("pad 3", "pad 3")}</dt><dd>{L("GROUP: same bank and number, next group (A B C D M P O E U)", "GROUP: mismo banco y número, grupo siguiente (A B C D M P O E U)")}</dd>
       </dl>
@@ -428,10 +429,10 @@ page = f'''<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Yei Edition · control sheets</title>
-<meta name="description" content="One printable control sheet per synth of LIVEnPERF Yei Edition for the M-VAVE SMK-37 Pro and Elite: J-106, J-MONO, J-FIVE, J-80 and J-COMBO. Beta.">
+<meta name="description" content="One printable control sheet per synth of LIVEnPERF Yei Edition for the M-VAVE SMK-37 Pro and Elite: J-106, J-MINI, J-PRO, J-FISA and J-C80. Beta.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=IBM+Plex+Sans:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
-<!-- DRAFT (18-dic): not published. Built from origin/yei 8b0ebf2 (yei/README.md, yei/firmware/src/yei_panels_*.c) and docs/yei/manual. Print: A4 landscape, background graphics on. -->
+<!-- DRAFT (19-dic): version 0.2. Built from origin/yei 8b0ebf2 and d12ef12 (yei/README.md, yei/firmware/src/yei_panels_*.c) and docs/yei/manual. Print: A4 landscape, background graphics on. -->
 <style>{CSS}</style>
 </head>
 <body>

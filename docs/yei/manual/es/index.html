@@ -53,9 +53,9 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
   <span class="lang"><a href="../" hreflang="en" lang="en">EN</a> · <b>ES</b></span>
 </div>
 
-<h1>LIVEnPERF Yei Edition<small>Manual de uso · firmware para el M-VAVE SMK-37 Pro y Elite · versión 0.1.1 (beta)</small><!-- YEI-CHECK: ¿0.1.1 publicada? (firmware 6c17768) --></h1>
+<h1>LIVEnPERF Yei Edition<small>Manual de uso · firmware para el M-VAVE SMK-37 Pro y Elite · versión 0.2 (beta)</small><!-- YEI-CHECK: ¿0.2 publicada? (firmware d12ef12) --></h1>
 
-<div class="beta"><b>Beta.</b> Esta es una versión de prueba (0.1.1-test). La versión 0.1 se probó en un SMK-37 Elite real; todavía no en el Pro. <!-- YEI-CHECK: estado de las pruebas en hardware de 0.1.1 --> Instálala bajo tu propio riesgo, guarda un respaldo y <b>prueba tus sonidos antes de tocar en vivo</b>.</div>
+<div class="beta"><b>Beta.</b> Esta es una versión de prueba (0.2-test). La versión 0.1 se probó en un SMK-37 Elite real; todavía no en el Pro. <!-- YEI-CHECK: estado de las pruebas en hardware de 0.2 --> Instálala bajo tu propio riesgo, guarda un respaldo y <b>prueba tus sonidos antes de tocar en vivo</b>.</div>
 
 <nav class="toc" aria-label="Contenido">
 <ol>
@@ -130,7 +130,6 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 
 <h2 id="screen">3. La pantalla y las luces</h2>
 <p>La pantalla del sinte está pensada para leerse a un metro: el nombre del preset es lo más grande, después BANK y el número. Tiene cuatro franjas, de arriba abajo:</p>
-<!-- YEI-CHECK: descripción de la pantalla según el CHANGELOG 0.1.1 y las capturas del emulador v011c (antes del commit de letras 46/40 f97844e); revisar contra la pantalla 0.1.1 -->
 <ul>
 <li><b>Barra de estado</b> (la cabecera): el nombre del sinte (J-106, J-MINI, J-PRO, J-FISA, J-C80) con la firma manuscrita <i>Yei</i>; el modo del arpegiador y HOLD (en ámbar, con un punto) cuando están activos; el chorus de J-106 (CH I, CH II, CH I+II); y el nombre de la página de perillas en su color (WRITE o PATCH en el navegador, ENV mientras se mueve un fader). Un mensaje reemplaza la barra por un momento.</li>
 <li><b>Franja del nombre</b>: el nombre del preset, grande, sobre una franja del color del sinte (cada sinte tiene un color). Un nombre largo se dibuja más angosto para que quepa. Un <b>asterisco</b> después del nombre quiere decir que cambiaste el sonido y no lo guardaste.</li>
@@ -139,7 +138,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </ul>
 <p><b>Las etiquetas turquesa</b> marcan controles globales. Son del teclado, no del preset: <span class="g">VOLUME</span>, <span class="g">REV TYPE</span>, <span class="g">DLY TYPE</span>, <span class="g">DLY TIME</span> y <span class="g">TUNE</span>. Cuando eliges uno, aparece una pequeña <span class="g">G</span> después de su nombre.</p>
 <p><b>Luces de los pads.</b> Cada pad se ilumina en el color de su sección: fuerte si está activo, tenue si no. El pad 1 (KNOBS) toma el color de la página de perillas. El pad 3 (GROUP) toma el color del grupo. RANGE muestra su posición con el brillo. <kbd>KNOB BANK</kbd> se enciende cuando no estás en la primera página. En el navegador PATCH los pads son morados; en WRITE son rojos.</p>
-<!-- YEI-CHECK: las capturas de ../../img/ muestran la pantalla 0.1 (nombres viejos, dígitos LED, franja del nombre chica); volver a capturarlas con 0.1.1 -->
+<!-- YEI-CHECK: las capturas de ../../img/ salen del emulador 0.2 (build de d12ef12); revisar una contra el equipo -->
 <div class="figs">
 <figure><img src="../../img/j106_vcf.png" alt="Pantalla de J-106, página VCF" width="480" height="480" loading="lazy"><figcaption>J-106, página VCF: nombre del sinte, nombre del preset, las ocho barras, grupo, banco y número.</figcaption></figure>
 <figure><img src="../../img/j106_arp_chorus.png" alt="Barra de estado con el arpegiador y el chorus" width="480" height="480" loading="lazy"><figcaption>Barra de estado: chorus y arpegiador.</figcaption></figure>
@@ -705,7 +704,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>Actualiza el teclado al firmware de fábrica de M-VAVE <b>V016</b> con el actualizador de M-VAVE (M-UPGRADE). Guarda ese paquete V016: es tu forma de volver.</li>
 <li>Usa el paquete de tu modelo: el paquete Pro en un Pro, el paquete Elite en un Elite. Cada uno mantiene el nombre de tu modelo, así que los instaladores rechazan el equivocado.</li>
 <li>Primero respalda la memoria flash del teclado.</li>
-<li>Deja el cable USB conectado hasta que el teclado se reinicie. Si se corta la luz o el cable durante una actualización, esta sigue en el próximo encendido (desde la versión 0.1.1; todavía no probado con un corte real en hardware). <!-- YEI-CHECK: ¿cubre la instalación de la propia 0.1.1 o solo las actualizaciones posteriores? --></li>
+<li>Deja el cable USB conectado hasta que el teclado se reinicie. Si se corta la luz o el cable durante una actualización, esta sigue en el próximo encendido (desde la versión 0.2; todavía no probado con un corte real en hardware). <!-- YEI-CHECK: ¿cubre la instalación de la propia 0.2 o solo las actualizaciones posteriores? --></li>
 <li>El primer arranque borra los ajustes del firmware de fábrica y los datos de cualquier otro firmware (OLD DATA CLEARED). La calibración del teclado y el emparejamiento Bluetooth nunca se tocan.</li>
 </ul>
 <h3>Instalar</h3>
@@ -717,7 +716,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Mantén <kbd>OCT−</kbd> y <kbd>OCT+</kbd> juntos. A los 2 s la pantalla cuenta UPDATE MODE IN 3, 2, 1. A los 5 s el teclado muestra UBOOT y espera una actualización. Suelta antes del final para cancelar (UPDATE CANCELLED). Úsalo solo cuando un instalador lo pida.</p>
 <h3>Actualizar a una versión nueva</h3>
 <p>Instala el paquete nuevo de la misma forma. Tus presets editados, tus sonidos U y tus ajustes se mantienen: en el primer arranque solo se borran los datos de otro firmware.</p>
-<p class="note">En 0.1.1 cuatro sintes tomaron su nombre definitivo: J-MONO ahora es J-MINI, J-FIVE es J-PRO, J-COMBO es J-FISA y J-80 es J-C80. Solo cambiaron los nombres: grupos, presets, perillas y pads son los mismos. <!-- YEI-CHECK: presets guardados y slots U se mantienen de 0.1 a 0.1.1 --></p>
+<p class="note">En 0.2 cuatro sintes tomaron su nombre definitivo: J-MONO ahora es J-MINI, J-FIVE es J-PRO, J-COMBO es J-FISA y J-80 es J-C80. Solo cambiaron los nombres: grupos, presets, perillas y pads son los mismos. <!-- YEI-CHECK: presets guardados y slots U se mantienen de 0.1 a 0.2 --></p>
 <h3>Volver al firmware de fábrica</h3>
 <ol>
 <li>Abre M-UPGRADE.</li>

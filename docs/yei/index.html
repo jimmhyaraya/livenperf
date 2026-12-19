@@ -82,7 +82,7 @@ footer p{max-width:none}
         <a href="manual/" data-es="manual/es/"><span lang="en">Manual</span><span lang="es">Manual</span></a>
       </div>
     </div>
-    <!-- YEI-CHECK: every image in img/ (and og:image splash.png) shows the 0.1 screen and old names; recapture with 0.1.1 -->
+    <!-- YEI-CHECK: the images in img/ were recaptured from the 0.2 browser emulator (d12ef12); the emulator in emu/ is still 0.1 (old names and screen) -->
     <div class="screens">
       <img src="img/jfive.png" alt="J-PRO screen: preset POLY BRASS, eight parameter bars, group P bank 1" width="480" height="480">
       <img src="img/j106_vcf.png" alt="J-106 screen, VCF page" width="480" height="480" loading="lazy">
@@ -105,7 +105,7 @@ footer p{max-width:none}
   <div class="wrap">
     <h2><span lang="en">Five synths</span><span lang="es">Cinco sintetizadores</span></h2>
     <p class="mute"><span lang="en">Each synth is a group of presets. Choose a preset from another group and the synth changes with it: the screen, the pads, the colours and the knobs.</span><span lang="es">Cada sintetizador es un grupo de presets. Al elegir un preset de otro grupo cambia el sintetizador, y con él la pantalla, los pads, los colores y las perillas.</span></p>
-    <p class="mute"><span lang="en"><b>New in 0.1.1:</b> the screen reads from a metre away (a large preset name, BANK and number in large figures), the synths' final names (J-MINI, J-PRO, J-FISA and J-C80, formerly J-MONO, J-FIVE, J-COMBO and J-80), VOLUME turns without a click, and an update cut by a power loss picks up again at the next power-on.</span><span lang="es"><b>Nuevo en 0.1.1:</b> la pantalla se lee a un metro (nombre del preset grande, BANK y número en cifras grandes), los nombres definitivos de los sintes (J-MINI, J-PRO, J-FISA y J-C80, antes J-MONO, J-FIVE, J-COMBO y J-80), VOLUME gira sin clic y una actualización cortada por un corte de luz sigue en el próximo encendido.</span></p>
+    <p class="mute"><span lang="en"><b>New in 0.2:</b> a screen that reads from a metre away (a large preset name, BANK and number in large figures), the synths' final names (J-MINI, J-PRO, J-FISA and J-C80, formerly J-MONO, J-FIVE, J-COMBO and J-80), no clicks when you turn VOLUME, move a fader or change preset while you play, HOLD with or without the arpeggiator, &lt; or &gt; held to jump to the previous or next synth, velocity set per synth, and an update cut by a power loss that picks up again at the next power-on.</span><span lang="es"><b>Nuevo en 0.2:</b> la pantalla se lee a un metro (nombre del preset grande, BANK y número en cifras grandes), los nombres definitivos de los sintes (J-MINI, J-PRO, J-FISA y J-C80, antes J-MONO, J-FIVE, J-COMBO y J-80), VOLUME gira sin clic y una actualización cortada por un corte de luz sigue en el próximo encendido.</span></p>
     <div class="synths">
       <article class="synth" style="--c:var(--j106)">
         <h3>J-106</h3>
@@ -160,13 +160,13 @@ footer p{max-width:none}
     <h2><span lang="en">Try it, then install it</span><span lang="es">Pruébalo y luego instálalo</span></h2>
     <img class="splash" src="img/splash.png" width="240" height="240" alt="LIVEnPERF Yei Edition start screen" loading="lazy">
     <ol class="steps">
-      <li><span lang="en"><b>Play it in your browser.</b> The <a href="emu/">emulator</a> runs the same firmware, with nothing to install.</span><span lang="es"><b>Tócalo en el navegador.</b> El <a href="emu/">emulador</a> corre el mismo firmware, sin instalar nada.</span></li>
+      <li><span lang="en"><b>Play it in your browser.</b> The <a href="emu/">emulator</a> runs the same firmware, with nothing to install.</span><!-- YEI-CHECK: emu/ is still 0.1; publish the 0.2 build (edicion-especial/emu-0.2) or say so --><span lang="es"><b>Tócalo en el navegador.</b> El <a href="emu/">emulador</a> corre el mismo firmware, sin instalar nada.</span></li>
       <li><span lang="en"><b>Back up your keyboard</b> and update it to M-VAVE's stock firmware V016. Keep that package: it is your way back.</span><span lang="es"><b>Respalda tu teclado</b> y actualízalo al firmware original de M-VAVE V016. Guarda ese paquete: es tu camino de vuelta.</span></li>
       <li><span lang="en"><b>Install</b> from the <a href="install/">web installer</a> (Chrome or Edge on a computer). Connect the USB cable directly and keep it connected until the keyboard restarts.</span><span lang="es"><b>Instala</b> desde el <a href="install/">instalador web</a> (Chrome o Edge en un computador). Conecta el cable USB directo al teclado y no lo desconectes hasta que se reinicie.</span></li>
       <li><span lang="en"><b>Read the</b> <a href="manual/" data-es="manual/es/">manual</a>: the knobs and pads of each synth, saving, and going back to factory. Print the <a href="cheat/">control sheets</a>, one page per synth.</span><span lang="es"><b>Lee el</b> <a href="manual/" data-es="manual/es/">manual</a>: las perillas y los pads de cada sinte, cómo guardar y cómo volver a fábrica. Imprime las <a href="cheat/">láminas de controles</a>, una página por sinte.</span></li>
     </ol>
-    <p class="mute" style="margin-top:20px"><!-- YEI-CHECK: 0.1.1 published? hardware test of 0.1.1? (0.1 was tried on an Elite) -->
-    <span lang="en">Version 0.1.1, a beta (0.1 was tried on a real SMK-37 Elite). Installing custom firmware is at your own risk; test your sounds before you play them live.</span><span lang="es">Versión 0.1.1, una beta (la 0.1 se probó en un SMK-37 Elite real). Instalar un firmware no oficial es bajo tu propio riesgo; prueba tus sonidos antes de tocarlos en vivo.</span></p>
+    <p class="mute" style="margin-top:20px"><!-- YEI-CHECK: 0.2 published? hardware test of 0.2? (0.1 was tried on an Elite); ES "Nuevo en 0.2" still lists only the 0.1.1 items -->
+    <span lang="en">Version 0.2, a beta (0.1 was tried on a real SMK-37 Elite). Installing custom firmware is at your own risk; test your sounds before you play them live.</span><span lang="es">Versión 0.2, una beta (la 0.1 se probó en un SMK-37 Elite real). Instalar un firmware no oficial es bajo tu propio riesgo; prueba tus sonidos antes de tocarlos en vivo.</span></p>
   </div>
 </section>
 
