@@ -13,14 +13,6 @@
   "image": "docs/fmhub.png",
   "color": "#8B1E3F",
   "sounds": "The five synths are synthesised voices. The J-106 groups A-D use the classic 80s polysynth patch data as shipped in Ultramaster KR-106 and Jr-106 (GPL-3.0); the J-MINI, J-PRO, J-FISA and J-C80 presets are LIVEnPERF's own (GPL-3.0). The package also carries Felucca's CC0 and GPL-3.0 samples (not used by the five synths). Product names of other makers are trademarks of their owners; LIVEnPERF Yei Edition is not affiliated with them, nor with M-VAVE.",
-  "built_on": [
-    "Jr-106 (FLM Firmware Lab, Fabio Lopes Music)",
-    "Felucca (Leo Kuroshita, Hügelton Instruments)",
-    "Felucca SMK-37 port (genkigenki)",
-    "Ultramaster KR-106 (Karl LaRocca, David Mansfield)",
-    "LIVEnPERF (LADDER and POLYMOD engines)"
-  ],
-  "license": "GPL-3.0-only",
   "verify": "hub-7dcbbe4d",
   "smk37": {
     "what": "Five classic-inspired synths for the SMK-37, played the same way: J-106, J-MINI, J-PRO, J-C80 and J-FISA, every parameter on screen.",
