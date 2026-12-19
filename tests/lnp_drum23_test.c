@@ -330,6 +330,55 @@ int main(void)
          lnp_load_now(lnp_cur); frames(3);
          CHECK(!lnp_grv_edited() && lnp_drum_grv() == 1u, "a bank loaded again: its ROCK as stored"));
 
+    /* K1-K5 (UX's annex, the coordinator): KIT 3/4 and DRUM 4/4 */
+    FORK(char t[32]; stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
+         CHECK(on_drum_page() && drum_page == 1u, "K1: KIT");
+         snprintf(t, sizeof t, "KIT %u  %s", drum_kit() + 1u, DRUM_KIT_NAMES[drum_kit()]);
+         ui.force = 1; frames(2);
+         CHECK(ink_at(t, 12, Y_GRAPH + 1, C_HI) && 12 + text_w(&FONT_S, t) <= 238, "K1: KIT's title \"%s\"", t);
+         press(B_SEQ); drum_lane = 0; ui.force = 1; frames(2);
+         lnp_lane_up(t, 0); snprintf(t + strlen(t), sizeof t - strlen(t), " - %s", DRUM_KIT_NAMES[drum_kit()]);
+         CHECK(drum_page == 2u && ink_at(t, 12, Y_GRAPH + 1, C_HI), "K2: DRUM's title \"%s\"", t);
+         CHECK(ink_at("TUNE, DECAY: ALL BANKS", 12, Y_GRAPH + 106, C_DIM), "K3 B: DRUM says TUNE, DECAY are the unit's"));
+    {   /* K1 / K2: every kit's and drum's title fits */
+        char t[32];
+        uint32_t k, l, w = 0;
+        for (k = 0; k < DRUM_KITS; k++)
+            for (l = 0; l < DRUM_LANES; l++) {
+                snprintf(t, sizeof t, "KIT %u  %s", k + 1u, DRUM_KIT_NAMES[k]);
+                w = text_w(&FONT_S, t) > w ? text_w(&FONT_S, t) : w;
+                lnp_lane_up(t, l); snprintf(t + strlen(t), sizeof t - strlen(t), " - %s", DRUM_KIT_NAMES[k]);
+                w = text_w(&FONT_S, t) > w ? text_w(&FONT_S, t) : w;
+            }
+        CHECK(12 + w <= 238, "K1 / K2: the widest title fits (%u px)", w);
+    }
+    FORK(int16_t lv; stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ); press(B_SEQ);   /* K4 */
+         CHECK(drum_page == 2u && !strcmp(col_val(3, 0), ""), "K4: DRUM's KNOB 4: no action first (%s)", col_val(3, 0));
+         drum_lane = 0; drum_tune[0] = 3; drum_dec[0] = -2; drum_tune[5] = 2; lv = song.g[G_DRLVL];
+         press(B_SAVE);
+         CHECK(drum_tune[0] == 3 && msg_is(BOARD_SMK37 ? "HOLD PARA TO SAVE" : "HOLD SAVE TO SAVE"), "K4: none: %s", ui.msg);
+         knob(EN_K4, 1);
+         CHECK(!strcmp(col_val(3, 0), "RESET") && song.g[G_DRLVL] == lv, "K4: KNOB 4 RESET, not LEVEL (%s)", col_val(3, 0));
+         press(B_SAVE);
+         CHECK(ui.arm && drum_tune[0] == 3 && strstr(ui.msg, "RESET KICK"), "K4: RESET asked (%s)", ui.msg);
+         press(B_SAVE);
+         CHECK(!drum_tune[0] && !drum_dec[0] && drum_tune[5] == 2 && !strcmp(col_val(3, 0), ""), "K4: KICK reset, the others kept");
+         knob(EN_K4, 2);
+         CHECK(!strcmp(col_val(3, 0), "RST ALL"), "K4: RESET ALL (%s)", col_val(3, 0));
+         press(B_SAVE); press(B_SAVE);
+         CHECK(!drum_tune[5], "K4: all 16 reset"));
+    FORK(uint32_t c; for (c = 0; c < 4u; c++) FORK(stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ);   /* K5 */
+         CHECK(!lnp_unsaved(), "K5: the bank saved");
+         knob(EN_K1 + c, c ? 5 : 1);
+         CHECK(lnp_unsaved(), "K5: KIT's KNOB %u: the bank NOT SAVED", c + 1u);
+         press(B_HOME); CHECK(lnp_stage, "K5: HOME: STAGE"); { uint32_t b0 = lnp_cur; fm1_ms += 1000; knob_now(EN_PRESET, lnp_at(lnp_cur, lnp_spos) > 0 ? -1 : 1);
+         CHECK(lnp_cur == b0 && ui.msg_t && strstr(ui.msg, "NOT SAVED"), "K5: KNOB %u, the next bank: asked (%s)", c + 1u, ui.msg); }));
+    FORK(uint32_t b0 = lnp_cur, i2; drum_tune[3] = 4; drum_dec[3] = -1;   /* does a bank's load touch TUNE / DECAY? */
+         for (i2 = 0; i2 < lnp_set.n && lnp_set.slot[i2] == b0; i2++)
+             ;
+         lnp_load_now(i2 < lnp_set.n ? lnp_set.slot[i2] : b0); frames(3);
+         CHECK(drum_tune[3] == 4 && drum_dec[3] == -1, "a bank loaded: TUNE, DECAY the unit's, untouched"));
+
     printf("lnp_drum23: %s (D1-D8, HOME's origins, SEQ round, %s)\n", fails ? "FAILED" : "ok",
            BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails ? 1 : 0;

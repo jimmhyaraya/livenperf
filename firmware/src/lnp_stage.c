@@ -1439,6 +1439,7 @@ UI_SMALL static int lnp_save_tap(void)
         lnp_open_lists();                                /* (2.2, Jim: "SAVE: BANK PRESETS", always) */
     } else if (ui.home || cur_page()->scope == SC_TRK) {
         lnp_level_down(GR_LSONG);                        /* (2.1: PLACES; 2.2: BANK PRESETS) */
+    } else if (lnp_drum_rst()) {                        /* (2.3, UX K4: DRUM 4/4's RESET) */
     } else if (lnp_act_do()) {                          /* a page with actions: KNOB 4's (ENTER: a level down) */
     } else if (cur_page()->fam == FAM_SAVE) {
         lnp_level_down(cur_page()->graph);

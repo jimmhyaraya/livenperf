@@ -247,6 +247,8 @@ static void lnp_drums_mute_toggle(void);
 static void lnp_tempo_step(int32_t d);
 static void lnp_drums_open(uint32_t page);
 static int lnp_drum_sib(int32_t s);                 /* (2.0) SELECT on the drums' four pages (lnp_ui.c) */
+static uint8_t lnp_drst;                              /* (2.3, UX K4) DRUM 4/4's KNOB 4: 0 none, 1 RESET, 2 RESET ALL */
+static int lnp_armed(uint32_t id, const char *what);
 static void lnp_drum_go(uint32_t i, uint32_t j);     /* (2.3) from one of them to another (lnp_ui.c) */
 static void lnp_drums_back(void);                   /* (2.0) off the drums: the chosen sound's player (lnp_play.c) */
 static uint32_t lnp_place_info(uint32_t place, char *nm, char *eng);

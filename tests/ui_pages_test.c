@@ -107,6 +107,10 @@ static void lnp_on_leds(uint8_t *nl, uint8_t *dl, uint8_t *bl) { (void)nl; (void
 static int lnp_stage_tap(uint32_t layer) { (void)layer; lnp_stage = 0; return 0; }
 static void lnp_stage_knob(uint32_t k, int32_t st) { (void)k; (void)st; }
 static void lnp_grid_title(char *b) { b[0] = 0; }
+static uint32_t lnp_drum_ix(void) { return 2; }             /* (2.3: lnp_parts.c, the bank's drums: ROCK) */
+static uint32_t lnp_drum_grv(void) { return 1; }
+static void lnp_grv_none(int32_t x, int32_t y, uint32_t ix) { (void)x; (void)y; (void)ix; }
+static int lnp_armed(uint32_t id, const char *what) { (void)id; (void)what; return 1; }
 static int lnp_save_tap(void) { return 0; }
 static void lnp_home_tap(void) {}
 static void lnp_snd_step(int32_t d) { (void)d; }
