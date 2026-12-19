@@ -851,7 +851,7 @@ UI_SMALL static void lnp_show_enter(void)
     if (lnp_cur == LNP_NONE && lnp_set.n)
         lnp_go(lnp_set.slot[0]);
     ui.force = 1;
-    ui_message(str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET UNSTORED");   /* (2.0, QA NV-16, the
+    ui_message(str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET NOT STORED");   /* (2.0, QA NV-16, the
                                                          * coordinator: a sound edited, not STOREd, said as SAVE held says it) */
 }
 #if LNP_FADERS
@@ -1378,6 +1378,9 @@ UI_SMALL static void lnp_level_down(uint32_t g)
             lnp_load_now(k);
         else if (lnp_at_ok(lnp_want, k))
             lnp_spos = lnp_want, lnp_gen++;
+        if (k == lnp_cur && g == GR_LSET)
+            ui_message("BANK LOADED");                   /* (2.3.1, QA L231-5: BANK ORDER's LOAD on the bank loaded:
+                                                          * said, not silent) */
         lnp_want = LNP_NONE;
         ui.force = 1;
         if (g == GR_LSET)                                /* (2.1, Jim 2026-12-18) BANK LIST: SAVE is LOAD, the list stays */
@@ -1463,14 +1466,14 @@ UI_SMALL static void lnp_save_held(void)
         return;
     g = lnp_drum_grv();
     if (lnp_grv_edited() && g > LNP_NGROOVE && (o = lnp_ugr_in(g - LNP_NGROOVE - 1u, lnp_cur)) != 0u &&
-        ui.arm != LNP_ARM_GSAVE) {                       /* (C2: a USER groove other banks play: "STORE USER 1 IN 3
+        !lnp_sarm_is(LNP_ARM_GSAVE)) {                       /* (C2: a USER groove other banks play: "STORE USER 1 IN 3
                                                           * BANKS", SAVE again stores it) */
         char m[28];
         str_cpy(m, "STORE USER 1 IN ", sizeof m);
         m[11] = (char)('0' + (g - LNP_NGROOVE) % 10u);
         fmt_int(m + 16, (int32_t)o + 1);
         str_cpy(m + str_len(m), " BANKS", sizeof m - str_len(m));
-        ui.arm = (uint8_t)LNP_ARM_GSAVE, ui.arm_t = UI_ARM_T;
+        lnp_sarm(LNP_ARM_GSAVE);
         lnp_say_saved(m);
         ui.msg_t = UI_ARM_T;
         return;
@@ -1506,6 +1509,9 @@ UI_SMALL static void lnp_save_held(void)
 }
 UI_SMALL static int lnp_save_tap(void)
 {
+    if ((ui.arm == LNP_ARM_PSAVE || ui.arm == LNP_ARM_GSAVE) && lnp_cur != LNP_NONE &&
+        !lnp_sarm_is(ui.arm))                            /* (2.3.1, Auditor L1: asked elsewhere: no more, SAVE is SAVE) */
+        ui.arm = 0, ui.arm_t = 0;
     if ((ui.arm == LNP_ARM_PSAVE || ui.arm == LNP_ARM_GSAVE) && lnp_cur != LNP_NONE) {   /* (2.3.1: the store's
                                                           * question, SAVE again its yes) */
         if (lnp_audio_busy()) {
@@ -1843,8 +1849,9 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
     if (l == LY_SONG && d && dt >= 1000u && !*used) {     /* SAVE held 1 s: the loaded song saved, its scenes too */
         *used = 1;
         if (lnp_in_glo())
-            ;                                            /* (2.3, UX's GLO review 5.3 A: not in GLO, a page that does not
-                                                          * show the bank; was BANK SAVED there. Its tap not run either) */
+            ui_message("GLO SAVES ITSELF");              /* (2.3, UX's GLO review 5.3 A: not in GLO, a page that does not
+                                                          * show the bank; was BANK SAVED there. Its tap not run either;
+                                                          * 2.3.1, QA L231-3: said, as its tap) */
         else if (lnp_cur == LNP_NONE)
             ui_message("NO BANK: BANKS > SAVE");
         else if (lnp_audio_busy())                       /* (2.2, Auditor L-1: COUNT IN / WAIT 1 too) */

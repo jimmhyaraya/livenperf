@@ -2620,6 +2620,8 @@ UI_SMALL static const char *lnp_act_name(const lnp_acts_t *t)   /* KNOB 4's acti
     uint32_t a = t->a[lnp_act % t->n] >> 3;
     return t->g == GR_UNAME && a == LA_SAVE ? "DONE"     /* (QA NV-05: no action is called SAVE; LA_SAVE reads STORE, */
          : t->g == GR_LLIB && a == LA_ENTER ? "OPEN"     /* the name's DONE; 2.1, UX: BANKS' ENTER opens the bank) */
+         : t->g == GR_LNAME && a == LA_ENTER ? "DONE"    /* (2.3.1, QA L231-4: NAME's ENTER is done with it, the
+                                                          * letters turned on KNOB 2 and 3) */
          : LNP_AN[a];
 }
 UI_SMALL static uint32_t lnp_act_now(void)              /* (2.3) GROOVE's action: 0 none, 1 STORE, 2 CLEAR */
@@ -2946,7 +2948,8 @@ UI_SMALL static void lnp_knob_pat(uint32_t slot, int32_t steps) /* REC on / off,
         arp_plen[ti] = 0;
         ui_message("PAT CLEARED");
     } else if ((slot == 4u || slot == 5u) && steps > 0 && !arp_plen[ti]) {
-        ui_message(slot == 4u ? "NOTHING TO UNDO" : "PAT EMPTY");   /* (said, not silent: Jim J4) */
+        ui_message("PAT EMPTY");                     /* (said, not silent: Jim J4; 2.3.1, the coordinator: not "NOTHING
+                                                      * TO UNDO", SAVE's undo not named) */
     } else if (slot == 1u) {                         /* MODE: PAT / OFF (KNOB 2; KNOB 4 is ACTION) */
         TSEL->p[P_AMODE] = (int16_t)(steps > 0 ? AM_PAT : AM_OFF);
     } else if (slot == 2u) {                         /* (0.9, Jim) BANK: none (1.2.3; was OWN), P01.. the bank's, heard */
@@ -3592,22 +3595,42 @@ UI_SMALL static int lnp_on_preset_page(void)
     return pg->fam == FAM_ENV || pg->fam == FAM_LFO || (pg->fam == FAM_FX && pg->scope == SC_TRACK) ||
            pg->fam == FAM_SCL || pg->fam == FAM_EDIT || (pg->fam == FAM_ARP && pg->graph == GR_NONE);
 }
+/* (2.3.1, Auditor L1) SAVE held's store question (LNP_ARM_PSAVE, lnp_stage.c's LNP_ARM_GSAVE) answered only where it
+ * was asked: the bank, the track, the page, the row; elsewhere SAVE is SAVE again, not a yes to another USER sound */
+static uint32_t lnp_sarm_at;
+UI_SMALL static uint32_t lnp_sarm_ctx(void)
+{
+    return (lnp_cur & 0xFFu) << 24 | (song.sel & 0xFu) << 20 | (uint32_t)ui.page << 12 | (lnp_snd_sel & 0x3Fu) << 4 |
+           (uint32_t)(lnp_stage != 0) << 2 | (uint32_t)(ui.home != 0) << 1 | (uint32_t)(ui.menu != 0);
+}
+UI_SMALL static void lnp_sarm(uint32_t id)              /* the question armed, here */
+{
+    ui.arm = (uint8_t)id, ui.arm_t = UI_ARM_T;
+    lnp_sarm_at = lnp_sarm_ctx();
+}
+UI_SMALL static int lnp_sarm_is(uint32_t id)            /* armed, and still where it was asked */
+{
+    return ui.arm == id && lnp_sarm_at == lnp_sarm_ctx();
+}
 UI_SMALL static int lnp_preset_save(void)
 {
     uint32_t t = song.sel, n, k, o, ko = UP_SLOTS;
     char b[28], l[5];
-    int mine, rc;
-    if (lnp_cur == LNP_NONE || !lnp_on_preset_page() || !lnp_snd_edited(t))
+    int mine, rc, lsnd = lnp_cur != LNP_NONE && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_LSND;
+    if (lnp_cur == LNP_NONE || (!lsnd && !lnp_on_preset_page()) || !lnp_snd_edited(t))
         return 0;
+    if (lsnd && (t >= NPART || lnp_pv_osel || (lnp_pv.on && lnp_pv.trk == t) || lnp_tsnd[t % 3u] != lnp_snd_sel))
+        return 0;                                        /* (2.3.1, the coordinator: BANK PRESETS, the row marked the
+                                                          * edited preset the track plays, not one heard: it as well) */
     n = lnp_tsnd[t % 3u];
     if (n >= LNP_SNDS || lnp_snd_kind(lnp_song(lnp_cur), n) != LNP_SND_PART)
         return 0;
     k = user_of(TSEL);
     mine = k < UP_SLOTS;
-    if (mine && (o = lnp_user_in(k, lnp_cur)) != 0u && ui.arm != LNP_ARM_PSAVE) {
+    if (mine && (o = lnp_user_in(k, lnp_cur)) != 0u && !lnp_sarm_is(LNP_ARM_PSAVE)) {
         up_slot_label(l, k);
         lnp_store_qtxt(b, l, o);
-        ui.arm = (uint8_t)LNP_ARM_PSAVE, ui.arm_t = UI_ARM_T;
+        lnp_sarm(LNP_ARM_PSAVE);
         lnp_say_saved(b);
         ui.msg_t = UI_ARM_T;
         return 1;
@@ -3769,11 +3792,11 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
             str_cpy(b, "PRESET STORED", sizeof b);
             if (k < UP_SLOTS)
                 str_cpy(b + 13, " IN ", sizeof b - 13), up_slot_label(b + 17, k);
-            ui_message(b);
+            lnp_say_saved(b);                        /* (2.3.1, QA L231-1: a USER's number, 2.5 s) */
         } else if (rc == LNP_STO_NOPLACE) {          /* (2.2, L1: its own USER sound, stored (the player on it, its
                                                       * place plays it), place n as it was: said) */
             up_slot_label(b, k), str_cpy(b + str_len(b), " STORED, NOT PLACED", sizeof b - str_len(b));
-            ui_message(b);
+            lnp_say_saved(b);
         } else if (rc == LNP_STO_FULL) {
             ui_message("USER FULL");
             lnp_gen++;

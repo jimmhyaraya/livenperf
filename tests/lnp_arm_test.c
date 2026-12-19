@@ -202,7 +202,7 @@ int main(void)
     /* NV-16: Show entered with a sound edited, not STOREd: said, as SAVE held says it; not edited: "SHOW" */
     FORK(stage(); lnp_show_enter(); CHECK(!strcmp(msg(), "SHOW"), "NV-16: nothing edited, \"%s\"", msg()));
     FORK(stage(); trk[song.sel].p[P_REL] = (int16_t)(trk[song.sel].p[P_REL] + 9); lnp_show_enter();
-         CHECK(!strcmp(msg(), "SHOW: PRESET UNSTORED"), "NV-16: a sound edited, \"%s\"", msg()));
+         CHECK(!strcmp(msg(), "SHOW: PRESET NOT STORED"), "NV-16: a sound edited, \"%s\"", msg()));
     printf("NV-16: Show entered with a sound not stored says so\n");
 
 #if LNP_PADS

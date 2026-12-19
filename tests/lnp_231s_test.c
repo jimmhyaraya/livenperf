@@ -12,7 +12,11 @@
  *   S9 the GRID edited on a USER groove another bank plays: asked (STORE USER 1 IN 2 BANKS); SAVE tapped: stored
  *   S10 the GRID edited, no USER groove free: NO FREE USER GROOVE, then CLEAR ONE IN GROOVE; the bank not saved
  *   S11 NOT SAVED answered only while its text is shown: another message over it, the same turn asks again
- *   S12 SHOW: 2.3's times (1.5 s, 1.8 s), the drums' row under them */
+ *   S12 SHOW: 2.3's times (1.5 s, 1.8 s), the drums' row under them
+ *   S13 QA 2.3.1: BANK PRESETS, the edited preset marked: SAVE held stores it, then the bank (the coordinator); GLO:
+ *       SAVE held says GLO SAVES ITSELF; BANK ORDER's LOAD on the bank loaded: BANK LOADED; NAME's ENTER reads DONE;
+ *       a USER's number 2.5 s; SMK: CONTROL entered over an edit says PRESET NOT STORED
+ *   S14 Auditor L1: the store question asked on one track, SAVE tapped on another: no yes, nothing stored */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -244,6 +248,72 @@ int main(void)
                lnp_cur, ui.msg_t ? ui.msg : "");
          fm1_ms += 600; knob_now(EN_PRESET, 1); frames(2);
          CHECK(lnp_cur != c, "S11: shown: the same turn answers it (%u)", lnp_cur));
+    FORK(to_edit(); edit_e0();                            /* S13 */
+         CHECK(lnp_snd_edited(0), "S13: edited");
+         stage(); press(B_SAVE);
+         CHECK(g_now() == GR_LSND && lnp_snd_sel == place0(), "S13: BANK PRESETS on the preset playing (%x, %u)", g_now(),
+               lnp_snd_sel);
+         hold(B_SAVE);
+         CHECK(msg_is("PRESET SAVED AS U01") && !lnp_snd_edited(0) && user_of(TSEL) == 0u, "S13: BANK PRESETS: the preset "
+               "stored (%s)", ui.msg_t ? ui.msg : "");
+         msg_next();
+         CHECK(msg_is("BANK SAVED") && !lnp_unsaved(), "S13: then BANK SAVED (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(to_edit(); edit_e0(); stage(); press(B_SAVE);
+         knob(EN_K1, 1);                                  /* (another row marked: not the edited preset) */
+         if (lnp_snd_sel != place0()) {
+             hold(B_SAVE);
+             CHECK(lnp_snd_edited(0) || lnp_pv.on, "S13: another row marked: the preset not stored (%s)",
+                   ui.msg_t ? ui.msg : "");
+         });
+    FORK(stage(); press(B_GLO); frames(3);
+         CHECK(lnp_in_glo(), "S13: GLO");
+         hold(B_SAVE);
+         CHECK(msg_is("GLO SAVES ITSELF"), "S13: GLO, SAVE held: said (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(uint32_t i, j;
+         stage(); press(B_SAVE);
+         for (j = 0; j < 3u && g_now() != GR_LSET; j++)
+             knob(EN_PRESET, 1);
+         CHECK(g_now() == GR_LSET, "S13: BANK ORDER (%x)", g_now());
+         for (i = 0; i < lnp_set.n && lnp_set.slot[i] != lnp_cur; i++)
+             ;
+         lnp_pos = (uint8_t)i; ui.msg_t = 0;
+         press(B_SAVE);
+         CHECK(i >= lnp_set.n || msg_is("BANK LOADED"), "S13: BANK ORDER, the bank loaded: said (%s)",
+               ui.msg_t ? ui.msg : ""));
+    FORK(lnp_stage = 0, ui.home = 0, ui.menu = 0;
+         lnp_open_graph(GR_LNAME); frames(3);
+         CHECK(lnp_acts() && !strcmp(lnp_act_name(lnp_acts()), "DONE"), "S13: NAME's ENTER reads DONE (%s)",
+               lnp_acts() ? lnp_act_name(lnp_acts()) : "-"));
+    CHECK(lnp_msg_dur("PRESET STORED IN U01") == LNP_MSG_SAVED && lnp_msg_dur("U01 STORED, NOT PLACED") == LNP_MSG_SAVED &&
+          lnp_msg_dur("BANK SAVED") == UI_MSG_T, "S13: a USER's number 2.5 s, BANK SAVED 2 s");
+#if BOARD_SMK37
+    FORK(to_edit(); edit_e0(); stage(); ui.msg_t = 0;
+         lnp_ctl_want = 1; frames(2);
+         CHECK(lnp_ctl && msg_is("PRESET NOT STORED") && lnp_snd_edited(0), "S13: CONTROL over an edit: said, kept (%s)",
+               ui.msg_t ? ui.msg : "");
+         lnp_ctl_want = 0; frames(2));
+#endif
+    FORK(uint32_t other = LNP_SONGS, k;                  /* S14 */
+         to_edit(); edit_e0(); hold(B_SAVE); msg_next();  /* (U01, this bank's) */
+         for (k = 0; k < LNP_SONGS; k++)
+             if (k != lnp_cur && lnp_used(k)) {
+                 other = k;
+                 break;
+             }
+         CHECK(other < LNP_SONGS && lnp_put_snd_to(other, 0, 0, 0) == 0, "S14: U01 in another bank too");
+         to_edit(); edit_e0();
+         hold(B_SAVE);
+         CHECK(msg_is("STORE U01: IN 2 BANKS") && ui.arm, "S14: asked (%s)", ui.msg_t ? ui.msg : "");
+         track_select(1); frames(2);
+         press(B_SAVE);
+         CHECK(lnp_snd_edited(0) && !msg_is("PRESET U01 SAVED"), "S14: another track: SAVE no yes, nothing stored (%s)",
+               ui.msg_t ? ui.msg : "");
+         to_edit(); hold(B_SAVE);
+         CHECK(msg_is("STORE U01: IN 2 BANKS") && ui.arm, "S14: asked again (%s)", ui.msg_t ? ui.msg : "");
+         ui.home = 1; frames(2);                          /* (another page, by no control: the arm left as it was) */
+         press(B_SAVE);
+         CHECK(lnp_snd_edited(0) && !msg_is("PRESET U01 SAVED") && !msg_is("BANK SAVED"),
+               "S14: another page: SAVE is that page's, no yes (%s)", ui.msg_t ? ui.msg : ""));
     FORK(lnp_show = 1;                                     /* S12 */
          ui_message("SOMETHING");
          CHECK(ui.msg_t == LNP_MSG_SHOW && LNP_MSG_SHOW * UI_TICK_MS == 1500u && LNP_MSG_STAGE * UI_TICK_MS == 1800u &&

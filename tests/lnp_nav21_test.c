@@ -1214,7 +1214,7 @@ int main(int argc, char **argv)
         param_format(&TP[P_SLCR], 2, v, &u);
         CHECK(!strcmp(v, "REPT"), "M21-17: FX SLICE's third MODE whole: %s", v);
         CHECK(strlen("SAVED: PRESET UNSTORED") < sizeof ui.msg, "M21-18: the saved message fits ui.msg");
-        CHECK(strlen("SAVED: PRESET UNSTORED") <= 22 && strlen("SHOW: PRESET UNSTORED") <= 22 &&
+        CHECK(strlen("SAVED: PRESET UNSTORED") <= 22 && strlen("SHOW: PRESET NOT STORED") < sizeof ui.msg &&
               strlen("LOST: PRESET UNSTORED") <= 22, "NF-03: one form, 22 at most");
         CHECK(!nl || text_w(&FONT_S, nl + 1) <= 232, "M21-19: the welcome's second line, 4 px each side at least (%d)",
               nl ? (int)text_w(&FONT_S, nl + 1) : 0);

@@ -3385,7 +3385,7 @@ int main(void)
         arp_plen[0] = 0;
         ui.msg[0] = 0;
         lnp_knob_pat(4, 1);
-        CHECK(strcmp(ui.msg, "NOTHING TO UNDO") == 0, "J4: PAT, UNDO with nothing: said (%s)", ui.msg);
+        CHECK(strcmp(ui.msg, "PAT EMPTY") == 0, "J4: PAT, UNDO with nothing: said (2.3.1: PAT EMPTY) (%s)", ui.msg);
         {   /* (Jim 2026-12-06) no song: the wheel says how to make one. (2.1: the wheel walks BANK LIST on STAGE, no
              * levels: none in the list, it says so; SAVE opens BANK LIST's picker on NEW SONG, as 2.0's wheel did) */
             uint32_t c0 = lnp_cur, n0 = lnp_set.n;
