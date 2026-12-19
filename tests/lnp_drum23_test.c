@@ -251,10 +251,13 @@ int main(void)
              }
              CHECK(!strcmp(seen, "STORE|CLEAR||STORE|"), "D5: KNOB 4: %s", seen);
          }
-         CHECK(!strcmp(col_val(1, 1), "TO") && !strcmp(col_val(1, 0), "USER 1"), "D5: STORE: TO USER 1 (%s %s)",
+         CHECK(!strcmp(col_val(1, 1), "USER") && !strcmp(col_val(1, 0), "1"), "D5: STORE: USER 1 (%s %s)",
                col_val(1, 1), col_val(1, 0));
          knob(EN_K2, 2);
-         CHECK(!strcmp(col_val(1, 0), "USER 3"), "D5: KNOB 2: USER 3");
+         CHECK(!strcmp(col_val(1, 0), "3"), "D5: KNOB 2: USER 3");
+         CHECK((!strcmp(col_val(1, 2), "FREE") || !strcmp(col_val(1, 2), "FULL")) &&
+               text_w(&FONT_S, "8") + 3u + text_w(&FONT_S, "FULL") <= 54u && text_w(&FONT_S, "USER") <= 54u - LABEL_X,
+               "D5: USER n FULL / FREE, whole (UX 2.3: was USER F)");
          press(B_SAVE);
          CHECK(lnp_ugr(2) && lnp_drum_grv() == LNP_NGROOVE + 3u && msg_is("STORED IN USER 3"), "D5: STORE: %s",
                ui.msg_t ? ui.msg : "");
@@ -264,7 +267,7 @@ int main(void)
          press(B_SAVE);
          CHECK(msg_is("STORED IN USER 3"), "D5: SAVE again: stored (%s)", ui.msg);
          knob(EN_K4, 2);
-         CHECK(!strcmp(col_val(3, 0), "CLEAR") && !strcmp(col_val(1, 0), "USER 3"), "D5: CLEAR of USER 3");
+         CHECK(!strcmp(col_val(3, 0), "CLEAR") && !strcmp(col_val(1, 0), "3"), "D5: CLEAR of USER 3");
          press(B_SAVE);
          CHECK(lnp_ugr(2) && ui.arm && strstr(ui.msg, "AGAIN: CLEAR USER 3"), "D5: CLEAR: asked first (%s)", ui.msg);
          press(B_SAVE);
