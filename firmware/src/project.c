@@ -1154,6 +1154,8 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
 #if BOARD_SMK37
     p.wcal = wcal;                                 /* (LIVEnPERF 1.0: the wheels are this unit's, not the backup's) */
 #endif
+    p.panel = panel;                               /* (LIVEnPERF 2.3, Web Developer: the panel's calibration too, this
+                                                    * unit's: a backup's settings never move another unit's buttons) */
     if (!flash_ok || settings_write(&p))
         return 4;
     persist_saved = p;

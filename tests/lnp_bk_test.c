@@ -151,7 +151,7 @@ int main(void)
     CHECK(bk_list() > 0 && list_has[40] && fl_erases + fl_progs == w && lnp_set_dirty, "LIST in Show: nothing written");
     lnp_show = 0;
     /* LIST: the set saved first, then 40..49 as stored */
-    CHECK(bk_list() == 21 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 40, 41, 42, 50, 51 + the USER banks (1.0) + NAMES (1.4.1) + VELO (2.0), the set saved first");
+    CHECK(bk_list() == 22 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 40, 41, 42, 50, 51 + the USER banks (1.0) + NAMES (1.4.1) + VELO (2.0) + GLO (2.3), the set saved first");
     CHECK(list_has[40] && list_len[40] == sizeof(lnp_setobj_t) && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so),
           "LIST: 40 the setlist object, its CRC");
     CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
@@ -169,7 +169,7 @@ int main(void)
         fm1_ms += 3000;                                  /* the editor quiet 3 s: the check takes the buffer, */
         ui_400ms();
         CHECK(bk_get(0, p0, 256) == 0 && rx_last[6] == 5u, "GET 0, 3 s after: rc 5 (LIST again), not other bytes");
-        CHECK(bk_list() == 21 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
+        CHECK(bk_list() == 22 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
               "LIST again: GET 0 is what it listed");
     }
 
@@ -328,7 +328,7 @@ int main(void)
         CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 70: rc 5 (no such object)");
     }
     crc = st_crc32(lnp_bank_xip[0], sizeof bank);
-    CHECK(bk_list() == 21 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
+    CHECK(bk_list() == 22 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
     for (i = 0; i < LNP_BANKS - 1u; i++)
         CHECK(list_len[42 + i] == sizeof bank, "LIST: bank %u", (unsigned)(i + 2));
 
@@ -894,6 +894,32 @@ int main(void)
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 6u, "PUT 50 in SHOW: rc 6");
         lnp_show = 0;
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 0u && !memcmp(fav, f0, sizeof f0), "PUT 50: back as they were");
+    }
+    {                                                    /* (2.3, QA GLO-M2) 98: GLO's settings in song.g: CLICK TUNE DUCK */
+        uint8_t got[10], w[10], panel0[sizeof panel];
+        int16_t c0 = song.g[G_CLOCK], t0 = song.g[G_TUNE], d0 = song.g[G_DUCK], b0 = song.g[G_BPM];
+        CHECK(bk_list() && list_has[98] && list_len[98] == 10u, "LIST: 98, GLO, 10 B");
+        song.g[G_CLOCK] = 2, song.g[G_TUNE] = -17, song.g[G_DUCK] = 31;
+        CHECK(bk_get(98, got, 10) == 10u && got[0] == 'G' && got[1] == 1u && got[2] == 3u && got[4] == 2u && got[5] == 0u &&
+                  (int16_t)(got[6] | got[7] << 8) == -17 && got[8] == 31u, "GET 98: 'G' 1 3, CLICK 2, TUNE -17, DUCK 31");
+        song.g[G_CLOCK] = 0, song.g[G_TUNE] = 0, song.g[G_DUCK] = 0, song.g[G_BPM] = 99;
+        CHECK(bk_put(98, got, 10) == 0u && song.g[G_CLOCK] == 2 && song.g[G_TUNE] == -17 && song.g[G_DUCK] == 31 &&
+                  song.g[G_BPM] == 99, "PUT 98: the three back, nothing else (BPM kept)");
+        memcpy(w, got, 10), w[6] = 51, w[7] = 0;
+        CHECK(bk_put(98, w, 10) == 2u && song.g[G_TUNE] == -17, "PUT 98, TUNE 51 (out of range): rc 2, nothing taken");
+        memcpy(w, got, 10), w[0] = 'X';
+        CHECK(bk_put(98, w, 10) == 2u, "PUT 98, not 'G': rc 2");
+        CHECK(bk_put(98, got, 8) == 2u, "PUT 98, short: rc 2");
+        song.g[G_CLOCK] = c0, song.g[G_TUNE] = t0, song.g[G_DUCK] = d0, song.g[G_BPM] = b0;
+        {                                                /* (2.3) PUT 1: the settings, the panel's calibration this unit's */
+            uint8_t s1[sizeof(persist_t)];
+            persist_t *ps = (persist_t *)s1;
+            CHECK(bk_list() && bk_get(1, s1, list_len[1]) == list_len[1] && list_len[1] == sizeof s1, "GET 1: the settings (LIST again: a PUT took the staging RAM)");
+            memcpy(panel0, &panel, sizeof panel);
+            ps->panel.dir[0] = (int8_t)-ps->panel.dir[0];
+            CHECK(bk_put(1, s1, sizeof s1) == 0u && !memcmp(&panel, panel0, sizeof panel),
+                  "PUT 1 with another panel: rc 0, this unit's calibration kept");
+        }
     }
     {                                                    /* (1.4.1) 96: GLO > SETUP NAMES (lnp_names.h, 4 B). 2.1 (Jim
                                                           * 2026-12-18): no option; written as BANKS (the editor says it

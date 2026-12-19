@@ -21,7 +21,10 @@ _Static_assert(LNP_BK_UB0 + UP_NBANK == (BOARD_SMK37 ? 69u : 65u), "the user pre
                                                           * song bank ever had: Web Developer; 2.1: BANKS always) */
 #define LNP_BK_VELO 97u                                  /* (2.0) GLO > VELO: lnp_vel.h vel_put2's record, every engine's curve
                                                           * and the drums' (VEL2_MK, n, CURVE MIN MAX x n, a sum: 3n + 3 B) */
-#define LNP_BK_IDS 40, 41, 42, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS, LNP_BK_NAMES, LNP_BK_VELO   /* (which its backup leaves
+#define LNP_BK_GLO 98u                                   /* (2.3, QA GLO-M2, Web Developer) GLO's settings that live in the
+                                                          * working project (song.g): 'G', 1, n, 0, then n int16 LE: CLICK
+                                                          * (G_CLOCK), TUNE, DUCK. 10 B. Its PUT takes only these */
+#define LNP_BK_IDS 40, 41, 42, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS, LNP_BK_NAMES, LNP_BK_VELO, LNP_BK_GLO   /* (which its backup leaves
                                                           * out: QA RB-1) */
 #define LNP_PROTO 2u                                     /* INFO's LIVEnPERF bytes: this contract's version (2.0: 2, the songs v5:
                                                           * an older editor refuses the unit, never re-encodes a v5 bank), */
@@ -167,8 +170,9 @@ UI_SMALL static void lnp_on_bk_get(void) { lnp_bk_rd = fm1_ms; }   /* BK_GET: th
 UI_SMALL static int lnp_on_bk_id(uint32_t id)
 {
     return (id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS) || id == LNP_BK_FAV || id == LNP_BK_PATS ||
-           (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK) || id == LNP_BK_NAMES || id == LNP_BK_VELO;
+           (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK) || id == LNP_BK_NAMES || id == LNP_BK_VELO || id == LNP_BK_GLO;
 }
+static const uint8_t LNP_BK_GLO_G[3] = {G_CLOCK, G_TUNE, G_DUCK};   /* (98: CLICK, TUNE, DUCK, in this order) */
 UI_SMALL static int lnp_bk_pats_ok(const lnp_pbank_t *b, uint32_t n)   /* (0.9) each pattern empty or well formed */
 {
     uint32_t i, j, st;
@@ -215,6 +219,17 @@ UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0:
         lnx_put(lnx);
         *len = sizeof lnx;
         return lnx;
+    }
+    if (id == LNP_BK_GLO) {                              /* (2.3) 98: GLO's settings in song.g */
+        static uint8_t gb[4u + 2u * sizeof LNP_BK_GLO_G];
+        uint32_t i;
+        gb[0] = 'G', gb[1] = 1u, gb[2] = (uint8_t)sizeof LNP_BK_GLO_G, gb[3] = 0;
+        for (i = 0; i < sizeof LNP_BK_GLO_G; i++) {
+            uint16_t v = (uint16_t)song.g[LNP_BK_GLO_G[i]];
+            gb[4u + 2u * i] = (uint8_t)v, gb[5u + 2u * i] = (uint8_t)(v >> 8);
+        }
+        *len = sizeof gb;
+        return gb;
     }
     if (id == LNP_BK_VELO) {                             /* (2.0) 97: VELO, this unit's engines and the drums */
         static uint8_t v[VEL2_LEN];
@@ -345,6 +360,23 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         if (n != 4u || raw[0] != LNX_MK || raw[1] > 1u)  /* and taken as it is (lnp_names.h: the words are BANKS') */
             return 2;
         lnx_take(raw);
+        return 0;
+    }
+    if (id == LNP_BK_GLO) {                              /* (2.3) GLO's settings in song.g: each checked against its range,
+                                                          * taken at once; the project's autosave keeps them. A newer
+                                                          * record's extra values: left out */
+        uint32_t i, k;
+        if (n < 4u || raw[0] != 'G' || raw[1] != 1u || n != 4u + 2u * raw[2] || raw[2] < sizeof LNP_BK_GLO_G)
+            return 2;
+        for (i = 0; i < sizeof LNP_BK_GLO_G; i++) {
+            int32_t v = (int16_t)((uint16_t)raw[4u + 2u * i] | (uint16_t)raw[5u + 2u * i] << 8);
+            k = LNP_BK_GLO_G[i];
+            if (v < GP[k].min || v > GP[k].max)
+                return 2;
+        }
+        for (i = 0; i < sizeof LNP_BK_GLO_G; i++)
+            song.g[LNP_BK_GLO_G[i]] = (int16_t)((uint16_t)raw[4u + 2u * i] | (uint16_t)raw[5u + 2u * i] << 8);
+        ui.force = 1;
         return 0;
     }
     if (id == LNP_BK_VELO) {                             /* (2.0) VELO: checked as at power-on (vel_take2: the marker, the

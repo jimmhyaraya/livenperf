@@ -463,6 +463,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
   (120: the sustain let go and its voices cut, trk_all_off). (QA M23-02) midi_uart.c um_byte (marked): channel
   messages from the TRS jack on cable 1, as its clock (seq.c lnp_msrc: the SMK-37 controller by TRS, the TRS pedal
   kept when the USB goes).
+- (2.3, Web Developer) project.c settings_restore (marked): the panel's calibration (panel_t) stays this unit's,
+  as the SMK-37's wheels already did: a backup's settings never move another unit's buttons.
 - (1.2.3, Jim's card "B") PLAY's light from the audio clock, each block (lnp_seq.c lnp_pled_blk; was each UI frame:
   +-25 ms), three levels. ui_input.c ui_leds (marked): lnp_on_leds takes bl too; fm1_led_bg_ns keeps LIGHTS LOW's
   pulse with LIGHTS OFF while the clock drives PLAY. hal/smk_input.h (marked): a mid level, fm1_led 3 (smk_ledm,
