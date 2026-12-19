@@ -1636,7 +1636,7 @@ UI_SMALL static void lnp_atun(void)
         s->used = LNP_USED, s->ver = LNP_VER5, s->np = P_COUNT;
         s->root = 0, s->scale = 1, s->sig = 0;           /* C MAJ, 4/4 */
         s->bpm = f->bpm;
-        memcpy(s->name, f->name, strlen(f->name));       /* (Jim 2026-12-08: "My Atun"; the screen shows capitals) */
+        memcpy(s->name, f->name, str_len(f->name));       /* (Jim 2026-12-08: "My Atun"; the screen shows capitals) */
         if (k + 1u < LNP_NFAC)
             lnp_w_c5((lnp_c5song_t *)&lnp_wbk[k], s);    /* (into the bank; the last one writes it: one flash save) */
         else if (lnp_wput(k))
