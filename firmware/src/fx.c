@@ -48,7 +48,7 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
         t->dist_hp = b[0];
         t->dist_lp1 = t->dist_lp2 = 0;
     }
-    xf = !d0 ? 1 : !d ? -1 : 0;                         /* (2.2) in from the dry sound, out to it, or neither */
+    xf = !d0 ? 1 : !d ? -1 : 0;                         /* (LIVEnPERF 2.2) in from the dry sound, out to it, or neither */
     d = d ? d : d0, d0 = d0 ? d0 : d;
     g = 4096 + d * d * 2;                                /* Q12: 1x .. ~9x, gentle at first */
     k = 32000 - d * 95;                                  /* tone: transparent at low drive .. ~3 kHz, Q15 */
@@ -65,7 +65,7 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
         t->dist_lp1 += mulq15(y - t->dist_lp1, k);         /* two poles: tames the fizz */
         t->dist_lp2 += mulq15(t->dist_lp1 - t->dist_lp2, k);
         y = mulq15(t->dist_lp2, pe_rmp_next(&rm));
-        if (xf)                                             /* (2.2) the block DRIVE left or reached 0: a fade */
+        if (xf)                                             /* (LIVEnPERF 2.2) the block DRIVE left or reached 0: a fade */
             y = b[i] + (((y - b[i]) * (xf > 0 ? i + 1 : (int32_t)CTL - 1 - i)) >> CTL_LOG2);
         b[i] = y;
     }
@@ -249,7 +249,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     int32_t fb = song.g[G_DFDBK] * 230, col = 2000 + song.g[G_DCOLOR] * 240;
     if (thr_dly && fb < 89 * 230)                       /* ECHO THROW: FDBK at least 70 %, gliding with it (2.6) */
         fb += ((89 * 230 - fb) * thr_dly) >> 15;
-    int32_t dmix = song.g[G_DMIX] * 258, fbr, dfb, dmr, ddm;   /* (2.2: fbr, dmr ramped, << CTL_LOG2) */
+    int32_t dmix = song.g[G_DMIX] * 258, fbr, dfb, dmr, ddm;   /* (LIVEnPERF 2.2: fbr, dmr ramped, << CTL_LOG2) */
     if (dly_fb_last < 0)
         dly_fb_last = fb, dly_mix_last = dmix;
     fbr = dly_fb_last << CTL_LOG2, dfb = fb - dly_fb_last, dmr = dly_mix_last << CTL_LOG2, ddm = dmix - dly_mix_last;
@@ -272,7 +272,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         m1 = osc_sine(fx.rev_ph);
         ca0 = (400 << 8) + ((s0 + 32768) * cho_d_last >> 8), ca1 = (400 << 8) + ((s1 + 32768) * cdepth >> 8);
         cb0 = (400 << 8) + ((32767 - s0) * cho_d_last >> 8), cb1 = (400 << 8) + ((32767 - s1) * cdepth >> 8);
-        cho_d_last = cdepth;                            /* (2.2: from the last block's DEPTH) */
+        cho_d_last = cdepth;                            /* (LIVEnPERF 2.2: from the last block's DEPTH) */
         ma = (REV_MOD << 8) + ((m0 * REV_MOD) >> 7), mb = (REV_MOD << 8) + ((m1 * REV_MOD) >> 7);
         dca = (ca1 - ca0) >> CTL_LOG2, dcb = (cb1 - cb0) >> CTL_LOG2;
     }
@@ -330,7 +330,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
             o3 = c[B3 + fx.line_i[3]];
             s0 = o0 + o1, d0 = o0 - o1, s1 = o2 + o3, d1 = o2 - o3;   /* Hadamard / 2: each feeds all four */
             if (!frnd) {
-                lpk = kq >> CTL_LOG2, g = gq >> CTL_LOG2;   /* (2.2: SIZE and DAMP ramped) */
+                lpk = kq >> CTL_LOG2, g = gq >> CTL_LOG2;   /* (LIVEnPERF 2.2: SIZE and DAMP ramped) */
                 fx.line_lp[0] += mulq15(((s0 + s1) >> 1) - fx.line_lp[0], lpk);
                 fx.line_lp[1] += mulq15(((d0 + d1) >> 1) - fx.line_lp[1], lpk);
                 fx.line_lp[2] += mulq15(((s0 - s1) >> 1) - fx.line_lp[2], lpk);
@@ -444,7 +444,7 @@ _Static_assert(1u << DJF_XO_LOG2 == DJF_XO * CTL, "DJF_XO_LOG2 is log2(DJF_XO * 
 static int djf_block(djf_t *f, int32_t v, tsvf_t *c, int32_t reso)
 {
     int32_t to, st;
-    if (f->xo && !--f->xo)                              /* (2.2) faded to the signal: off */
+    if (f->xo && !--f->xo)                              /* (LIVEnPERF 2.2) faded to the signal: off */
         f->mode = 0;
     if (v < 0 && !f->mode) {                            /* (switching side: from off, 2.2) */
         f->mode = -1;
@@ -464,7 +464,7 @@ static int djf_block(djf_t *f, int32_t v, tsvf_t *c, int32_t reso)
                                                          * 4 times that, to open (then the fade, then the other side) */
     f->cut += clamp(to - f->cut, -st, st);
     if (!f->xo && (f->mode < 0 ? v >= 0 : v <= 0) && f->cut == to)
-        f->xo = DJF_XO;                                 /* fully open again: off, after the fade (2.2) */
+        f->xo = DJF_XO;                                 /* fully open again: off, after the fade (LIVEnPERF 2.2) */
     tsvf_coef(c, f->cut, reso);
     return 1;
 }
@@ -871,7 +871,7 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             xs = clamp(x, -xmax, xmax);                 /* sends: mulq15 would overflow */
             if (a > pk)
                 pk = a;
-            if (c | dc)                                 /* (2.2: from the last block's send to this one's) */
+            if (c | dc)                                 /* (LIVEnPERF 2.2: from the last block's send to this one's) */
                 mx->sc[i] += mulq15(xs, sc0 >> CTL_LOG2), sc0 += dc;
             if (d | dd)
                 mx->sd[i] += mulq15(xs, sd0 >> CTL_LOG2), sd0 += dd;
@@ -919,7 +919,7 @@ static void dust_process(int32_t *l, int32_t *r, uint32_t n)
         dust.bed = 0;
         return;
     }
-    xf = !d0 ? 1 : !d ? -1 : 0;                         /* (2.2) in from the dry mix, out to it, or neither */
+    xf = !d0 ? 1 : !d ? -1 : 0;                         /* (LIVEnPERF 2.2) in from the dry mix, out to it, or neither */
     d = d ? d : d0, d0 = d0 ? d0 : d;
     drv0 = 4096 + d0 * 24;
     hold = 1 + d * 3 / 127;
@@ -935,7 +935,7 @@ static void dust_process(int32_t *l, int32_t *r, uint32_t n)
         int32_t bed = bed0 + (((bed1 - bed0) * i) >> CTL_LOG2);
         uint32_t nz = noise32(&dust.rnd);
         if (--dust.hn <= 0) {                           /* sample and hold, then the bits */
-            int32_t dv = drv0 + (((drive - drv0) * i) >> CTL_LOG2);   /* (2.2) */
+            int32_t dv = drv0 + (((drive - drv0) * i) >> CTL_LOG2);   /* (LIVEnPERF 2.2) */
             dust.hn = hold;
             dust.hl = softclip(((x >> 2) * dv) >> 10);
             dust.hr = softclip(((y >> 2) * dv) >> 10);
@@ -951,7 +951,7 @@ static void dust_process(int32_t *l, int32_t *r, uint32_t n)
         x = dust.ll + dust.click + mulq15(((int32_t)(nz >> 16) - 32768) * hiss >> 15, bed);
         y = dust.lr + dust.click + mulq15(((int32_t)(nz & 0xFFFFu) - 32768) * hiss >> 15, bed);
         dust.click -= dust.click >> 2;
-        if (xf) {                                       /* (2.2) the block DUST left or reached 0: a fade */
+        if (xf) {                                       /* (LIVEnPERF 2.2) the block DUST left or reached 0: a fade */
             int32_t w = xf > 0 ? i + 1 : (int32_t)CTL - 1 - i;
             x = l[i] + (((x - l[i]) * w) >> CTL_LOG2);
             y = r[i] + (((y - r[i]) * w) >> CTL_LOG2);
@@ -1416,7 +1416,7 @@ static void mix_block(int32_t *out, uint32_t n)
             }
             if (usb_full_now) {                         /* USB AUDIO = FULL: MASTER all the way up (4096) */
                 ul[i] = mix_l[i], ur[i] = mix_r[i];     /* (#4: x 4096 / 4096, every bit; it was floored to 4 LSB) */
-                if (u0 + u1 < 8192) {                   /* (2.2: muted, or the MUTE's ramp) */
+                if (u0 + u1 < 8192) {                   /* (LIVEnPERF 2.2: muted, or the MUTE's ramp) */
                     int32_t u = u0 + (((u1 - u0) * (int32_t)i) >> CTL_LOG2);
                     ul[i] = MULQ12R(ul[i], u, 2), ur[i] = MULQ12R(ur[i], u, 2);
                 }

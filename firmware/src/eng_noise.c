@@ -138,7 +138,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     int32_t drift = (int32_t)v->ph[2], d16 = 0, gain = 32767, gq, colr, cut, k, a1, a2, a3, g, bpg, mix, cf, thr = 0;
     uint32_t inc = 0, taps = NOISE_TAPS[sel];
     uint64_t inc64 = 0;                               /* (after 2.8.3) LFSR: its clock, Q32, past the sample rate too */
-    int32_t was[4] = {-1, 0, 0, 0};                   /* (2.2) cf, bpg, mix, gq of the last block's values */
+    int32_t was[4] = {-1, 0, 0, 0};                   /* (LIVEnPERF 2.2) cf, bpg, mix, gq of the last block's values */
     pe_rmp_t rl[4];
     /* drift: a new random target every 0.7..3 s, followed with a 0.7 s lag */
     if (drft) {
@@ -182,7 +182,7 @@ static void noise_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         int32_t now[4];
         noise_lvl(mode, colr, cut, res, gain, now);
         cf = now[0], bpg = now[1], mix = now[2], gq = now[3];
-        if (was[0] < 0)                               /* (2.2: nothing moved) */
+        if (was[0] < 0)                               /* (LIVEnPERF 2.2: nothing moved) */
             for (i = 0; i < 4u; i++)
                 was[i] = now[i];
         for (i = 0; i < 4u; i++)

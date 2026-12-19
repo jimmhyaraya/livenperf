@@ -64,7 +64,7 @@ static void tine_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 static void tine_post(track_t *t, int32_t *out, uint32_t n)   /* the tremolo (the amp's) */
 {
     uint32_t *a, i, ph, inc;
-    int32_t d = t->p[P_E4] * 129, d0 = pe_was(t, P_E4) * 129;   /* (2.2: TREM moved, a ramp: was a step) */
+    int32_t d = t->p[P_E4] * 129, d0 = pe_was(t, P_E4) * 129;   /* (LIVEnPERF 2.2: TREM moved, a ramp: was a step) */
     pe_rmp_t rd;
     if (!d && !d0)
         return;

@@ -680,7 +680,7 @@ static void sound_change(track_t *t)
  * values (1/2, 0), the engine switches, they come back over 2 (1/2, 1): 2.9 ms, no click. Nothing sounding: at once */
 #define PE_DIP 3u
 static uint8_t pe_dip[NTRK];                            /* blocks of it left, per part (track_render) */
-/* (2.2) as pe_last: ENV > FLT, ENV > SHP, LFO > FLT, LFO > SHP (m.cut0, m.shp0: an engine whose bend or level they move
+/* (LIVEnPERF 2.2) as pe_last: ENV > FLT, ENV > SHP, LFO > FLT, LFO > SHP (m.cut0, m.shp0: an engine whose bend or level they move
  * ramps from them), VOICE's mode and ANALOG's filter TYPE (switches: PE_DIP) as the part's last block rendered them */
 static const uint8_t PM_IDS[4] = {P_ED_FLT, P_ED_SHP, P_LD_FLT, P_LD_SHP};
 static int16_t pm_last[NTRK][6];
@@ -710,7 +710,7 @@ static void engine_block(track_t *t)
             return;                                     /* (2.6) FM6: the new notes wait for the preset's patch
                                                          * (eng_fm6.c fm6_poll, main loop): not a note of the old */
         t->engine = t->eng_req % NENGINES;
-        for (i = 0; i < 8u; i++)                        /* (2.2: the new engine starts from its own values) */
+        for (i = 0; i < 8u; i++)                        /* (LIVEnPERF 2.2: the new engine starts from its own values) */
             pe_last[(uint32_t)(t - trk) % NTRK][i] = t->p[P_E0 + i];
         pm_last[(uint32_t)(t - trk) % NTRK][4] = t->p[P_VOICE], pm_last[(uint32_t)(t - trk) % NTRK][5] = t->p[P_FTYPE];
         pe_dip[(uint32_t)(t - trk) % NTRK] = 0;
@@ -853,13 +853,13 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
 #endif
     int16_t pe_new[8];
-    int16_t *pl = pe_last[(uint32_t)(t - trk) % NTRK];   /* (2.2) the engine's values as it rendered its last block */
+    int16_t *pl = pe_last[(uint32_t)(t - trk) % NTRK];   /* (LIVEnPERF 2.2) the engine's values as it rendered its last block */
     int16_t *pm = pm_last[(uint32_t)(t - trk) % NTRK], pc_new[2];
     uint8_t *dip = &pe_dip[(uint32_t)(t - trk) % NTRK];
     uint32_t held = 0, pmv = 0;
     for (i = 0; i < n; i++)
         out[i] = 0;
-    if (!(pe_on & (1u << ((uint32_t)(t - trk) % NTRK)))) {   /* (2.2: the part's first block: as it is) */
+    if (!(pe_on & (1u << ((uint32_t)(t - trk) % NTRK)))) {   /* (LIVEnPERF 2.2: the part's first block: as it is) */
         pe_on |= (uint8_t)(1u << ((uint32_t)(t - trk) % NTRK));
         for (i = 0; i < 8u; i++)
             pl[i] = t->p[P_E0 + i];
@@ -891,7 +891,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             t->p[P_VOICE] = pm[4], t->p[P_FTYPE] = pm[5];
         }
     }
-    for (i = 0; i < 4u; i++)                            /* (2.2) an ENV / LFO amount moved (m.cut0, m.shp0) */
+    for (i = 0; i < 4u; i++)                            /* (LIVEnPERF 2.2) an ENV / LFO amount moved (m.cut0, m.shp0) */
         pmv |= (uint32_t)(t->p[PM_IDS[i]] != pm[i]);
     track_lfo_tick(t);
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
@@ -971,7 +971,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 m.amp1 = mulq15(m.amp1, 32767 - mulq15(p[P_LPOL] ? lfo : (lfo + 32768) >> 1, p[P_LD_AMP] * 258));
             if (fade)                                   /* linear to 0 over the fade */
                 m.amp1 = m.amp1 * (int32_t)(t->xf - 1u) / (int32_t)XF_BLOCKS;
-            else if (*dip)                              /* (2.2) PE_DIP: 1/2, 0 (the old values), 1/2 (the new) */
+            else if (*dip)                              /* (LIVEnPERF 2.2) PE_DIP: 1/2, 0 (the old values), 1/2 (the new) */
                 m.amp1 = *dip == 2u ? 0 : m.amp1 >> 1;
             m.amp0 = v->env_out;
             v->env_out = m.amp1;
@@ -1038,7 +1038,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #if LNP_AT
         m.shape += at_s;                                /* LIVEnPERF: AFTERTOUCH */
 #endif
-        m.cut0 = m.cutoff, m.shp0 = m.shape;            /* (2.2) with the last block's amounts (PM_IDS) */
+        m.cut0 = m.cutoff, m.shp0 = m.shape;            /* (LIVEnPERF 2.2) with the last block's amounts (PM_IDS) */
         if (pmv) {
             m.cut0 += ((lfo * (pm[2] - p[P_LD_FLT])) >> 7) + ((m.envq15 * (pm[0] - p[P_ED_FLT])) >> 7);
             m.shp0 += ((lfo * (pm[3] - p[P_LD_SHP])) >> 7) + ((m.envq15 * (pm[1] - p[P_ED_SHP])) >> 7);
@@ -1048,7 +1048,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     }
     if (e->post && nr)                                  /* (LIVEnPERF 1.1) the DCO's chorus, the STRINGS' ensemble */
         e->post(t, out, n);
-    for (i = 0; i < 8u; i++)                            /* (2.2: what this block rendered with) */
+    for (i = 0; i < 8u; i++)                            /* (LIVEnPERF 2.2: what this block rendered with) */
         pl[i] = t->p[P_E0 + i];
     for (i = 0; i < 4u; i++)
         pm[i] = t->p[PM_IDS[i]];

@@ -167,7 +167,7 @@ static void dco_post(track_t *t, int32_t *out, uint32_t n)
     else if (mode)
         bbd_juno(b, out, n, mode, (uint32_t)(t - trk));   /* (the arena's bbd; the 106's chorus) */
     else
-        bbd_feed(b, out, n);                            /* (2.2: off, the line kept, for when it comes on) */
+        bbd_feed(b, out, n);                            /* (LIVEnPERF 2.2: off, the line kept, for when it comes on) */
 }
 
 static void dco_spread(track_t *t, voice_t *v, uint32_t r)

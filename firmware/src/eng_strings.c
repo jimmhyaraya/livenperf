@@ -62,7 +62,7 @@ static void strings_post(track_t *t, int32_t *out, uint32_t n)
     if (t->p[P_E5] | pe_was(t, P_E5))                   /* (LIVEnPERF 2.2: ENS moved, its wet ramped, eng_bbd.c) */
         bbd_ensemble(b, out, n, t->p[P_E5], t->p[P_E7], pe_was(t, P_E5));   /* (the arena's bbd) */
     else
-        bbd_feed(b, out, n);                            /* (2.2: off, the line kept, for when it comes on) */
+        bbd_feed(b, out, n);                            /* (LIVEnPERF 2.2: off, the line kept, for when it comes on) */
 }
 
 static void strings_spread(track_t *t, voice_t *v, uint32_t r)

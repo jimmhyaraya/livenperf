@@ -85,8 +85,8 @@ static void la_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     fz = end >> 2;                                               /* the last quarter fades */
     inc1 = inc + (uint32_t)(int32_t)(((int64_t)inc * dt) >> 15);
     swd = p[P_E5] ? 23774 / ms : 32767;                          /* per block: 32767 x CTL / (ms x 44.1) */
-    pe_rmp(&ra, pe_was(t, P_E1) * 258, alvl);                    /* (2.2) ALVL moved: a ramp */
-    if (pe_moved(t, P_E5))                                       /* (2.2) SWEL moved: to the next block's swell over this
+    pe_rmp(&ra, pe_was(t, P_E1) * 258, alvl);                    /* (LIVEnPERF 2.2) ALVL moved: a ramp */
+    if (pe_moved(t, P_E5))                                       /* (LIVEnPERF 2.2) SWEL moved: to the next block's swell over this
                                                                   * one (SWEL 0 took it to full at once) */
         pe_rmp(&rs, sw, sw + swd > 32767 ? 32767 : sw + swd);
     else

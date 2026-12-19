@@ -125,7 +125,7 @@ static const int32_t *lnp_side_of(const track_t *t)
         return 0;
     bbd_side_on[ti] = 0;
     mono = t->engine != ENGI_DCO || p[P_DIST] || p[P_ITYPE] || t->ins_run || p[P_SLCR] || p[P_TFLT];
-    if (bbd_side_mono[ti] && mono + 1u != bbd_side_mono[ti]) {   /* (2.2) DIST, the INSERT, the SLICER or the FILTER
+    if (bbd_side_mono[ti] && mono + 1u != bbd_side_mono[ti]) {   /* (LIVEnPERF 2.2) DIST, the INSERT, the SLICER or the FILTER
                                                          * turned on or off: the side out or in over the block (it was
                                                          * a step) */
         bbd_side_mono[ti] = (uint8_t)(mono + 1u);
