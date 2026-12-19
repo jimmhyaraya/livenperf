@@ -4243,7 +4243,7 @@ static void vr_nofile(int say)                     /* (QA REC-03: no WAV on the 
         d++;
     *d = 0;
     if (say)
-        vx_say("TAKE NOT SAVED TO THE DRIVE", "");
+        vx_say("TAKE NOT ON DRIVE: SAVE TO USR", "");
     ui.force = 1;
 }
 static void vr_poll(void)
