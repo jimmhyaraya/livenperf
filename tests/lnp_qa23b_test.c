@@ -7,7 +7,9 @@
  *   Q6  HOME held 0.7..3 s and let go: a tap (a level up), as a short one; 3 s: SHOW, its let-go nothing more; SHOW
  *       left with 3 s again, its let-go nothing more either
  *   Q13 KNOB 4's action list stops at its ends (QA MU-04): a detent left of the first never lands on ERASE / CLEAR /
- *       ENTRY (BANKS, BANK PRESETS, GROOVE, DRUM's RESET ALL); right of the last, the last */
+ *       ENTRY (BANKS, BANK PRESETS, GROOVE, DRUM's RESET ALL); right of the last, the last
+ *   Q10 (SMK) PRESETS' pads on the drums' pages (GROOVE, GRID, KIT, DRUM): the preset chosen, said, the page kept; the
+ *       drums left (ENV): the keys on the preset the pad chose */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -164,6 +166,33 @@ int main(void)
          CHECK(lnp_drst == 2u, "Q13: DRUM: +5: RESET ALL, the last (%u)", lnp_drst);
          knob(EN_K4, 1);
          CHECK(lnp_drst == 2u, "Q13: DRUM: past the last: RESET ALL still (%u)", lnp_drst));
+
+    /* Q10 */
+#if BOARD_SMK37
+    {
+        uint32_t n;
+        for (n = 1; n <= 4u; n++)
+            FORK(uint32_t p, p0 = lnp_place, j, dp, g;
+                 lnp_smk_play = 2;
+                 stage();
+                 for (j = 0; j < n; j++)
+                     press(B_SEQ);
+                 g = g_now(), dp = drum_page;
+                 CHECK(n == 1u ? g == GR_LGRV : on_drum_page(), "Q10: SEQ x%u: a drums' page (%x)", n, g);
+                 for (p = 0; p < 16u && (p == p0 || lnp_list_pos(p) == LNP_NONE); p++)
+                     ;
+                 CHECK(p < 16u, "Q10: another preset to choose");
+                 ui.msg_t = 0;
+                 smk__padq(p, 100), frames(3), smk__padq(p, 0), frames(3);
+                 CHECK(lnp_place == p, "Q10: SEQ x%u: pad %u: its preset chosen (%u)", n, p + 1u, lnp_place);
+                 CHECK(g_now() == g && (n == 1u || (on_drum_page() && drum_page == dp && is_drum(TSEL))),
+                       "Q10: SEQ x%u: pad %u: the page kept (%x, was %x)", n, p + 1u, g_now(), g);
+                 CHECK(ui.msg_t && !strncmp(ui.msg, "PRESET ", 7), "Q10: SEQ x%u: said (%s)", n, ui.msg_t ? ui.msg : "");
+                 press(B_ENV);
+                 CHECK(!on_drum_page() && song.sel < NPART && lnp_tsnd[song.sel] == p,
+                       "Q10: SEQ x%u: ENV: the chosen preset's (%u, %u)", n, song.sel, song.sel < NPART ? lnp_tsnd[song.sel] : 99u));
+    }
+#endif
 
     printf(fails ? "lnp_qa23b: %d FAILED\n" : "lnp_qa23b: all passed\n", fails);
     return fails != 0;

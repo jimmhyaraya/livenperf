@@ -675,12 +675,24 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
 
 UI_SMALL static void lnp_smk_sound(uint32_t p)
 {
+    uint32_t dr = !lnp_stage && !ui.menu && !ui.home && (on_drum_page() || cur_page()->graph == GR_LGRV);
+    char nm[16];
     if (lnp_cur == LNP_NONE)                             /* (0.9, Jim: what to do, said) */
         ui_message("NO BANK LOADED");
     else if (lnp_list_pos(p) == LNP_NONE)
         ui_message("EMPTY PLACE");
-    else
+    else {
         lnp_play_place(p);                               /* (2.0: the sound chosen, as SELECT) */
+        if (dr && on_drum_page()) {                      /* (2.3, QA H-10: GRID, KIT, DRUM kept, on the drums; the */
+            if (song.sel < NPART)                        /* chosen preset's player the keys get when the drums are */
+                lnp_grid_sel = (uint8_t)(song.sel + 1u); /* left, lnp_drums_back, lnp_poll) */
+            track_select(TRK_DRUM);
+        }
+        if (dr) {                                        /* (and GROOVE's: said, nothing else shows it) */
+            lnp_snd_label(nm, lnp_cur, p);
+            ui_say("PRESET ", nm);
+        }
+    }
     ui.force = 1;
 }
 
