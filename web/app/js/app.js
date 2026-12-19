@@ -24,7 +24,7 @@ import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.6.0";
+export const APP_VERSION = "0.7.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
 // (2.1) the unit's words: PRESET / BANK / BANK ORDER with a 2.1+ unit, or when the last one seen was (kept for offline)
