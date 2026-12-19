@@ -132,6 +132,11 @@ static volatile uint8_t lnp_lat_rel;
  * LATCH goes on); LATCH off lets both go (lnp_lat_relm) */
 static volatile uint8_t lnp_lat_lnk, lnp_lat_relm;
 #define LNP_AHOLD(t) ((t) == lnp_lat_p || (lnp_lat_p && ((lnp_lat_lnk >> (uint32_t)((t) - trk)) & 1u)) ? 2 : (t)->p[P_AHOLD])
+/* (2.3.1, Jim: the arpeggio LATCH held played again ~800 ms after a DAW's panic) MIDI CC 120 / 123 on a channel the
+ * unit plays (seq.c events_block, lnp_seq.c lnp_midi_panic); lnp_pan_lat: 120 reached LATCH's track, the main loop
+ * turns LATCH off (lnp_midi.c lnp_poll) */
+static void lnp_midi_panic(uint32_t ch, uint32_t cc);
+static volatile uint8_t lnp_pan_lat;
 /* (1.0.1, Jim 2026-12-10) TAP and the background clock (lnp_seq.c, lnp_ui.c lnp_tap): lnp_bg the clock runs stopped
  * too; lnp_w1 PLAY waits for the next 1; the song's bar in eighths and the tap's figure in sixteenths (lnp_poll); the
  * UI's ask (lnp_tpq: 1 the pulse onto the nearest tap, 2 the bar onto lnp_tph units into it, 3 the same, the clock
@@ -146,6 +151,15 @@ static void lnp_bg_block(uint32_t n);
  * lnp_stage.c lnp_on_leds): fm1_led's byte (the FM-1: fm1_led_dim's, fm1_led_bg's too, and the bit); dark between
  * the beats, LIGHTS too; after a TAP's move, no beat till the next one (lnp_pled_hold) */
 #define LNP_BG_IDLE 30000u                               /* (1.2.3) the background clock on: flash written only so long untouched */
+/* (2.3.1, Jim: GLO's CLICK, TUNE, DUCK lost at a power-off within ~20 s of the change) GLO's own values the working
+ * project carries (backup object 98, lnp_bk.c LNP_BK_GLO_G): changed, project.c autosave_tick writes them ~2 s after
+ * the last touch (LNP_GLO_IDLE, then its check each second), not after its 20 s between two saves nor the background
+ * clock's 30 s untouched (as the unit's settings, project.c sections_flush); still never playing, in the COUNT IN,
+ * WAIT 1 or SHOW. lnp_glo_sv: their signature as stored (0: not read yet) */
+#define LNP_GLO_IDLE 1500u
+#define LNP_GLO_SIG() (1u | ((uint32_t)song.g[G_CLOCK] & 3u) << 1 | ((uint32_t)song.g[G_TUNE] & 0xFFu) << 3 | \
+                       ((uint32_t)song.g[G_DUCK] & 0xFFu) << 11)
+static uint32_t lnp_glo_sv;
 static volatile uint8_t lnp_pled, lnp_pled_bit, lnp_pled_hold;
 static uint8_t *volatile lnp_pled_p, *volatile lnp_pled_dp, *volatile lnp_pled_bp;
 /* the MIDI remote (Jim 2026-12-05, lnp_rmt.c, GLO > REMOTE): 25 controls, the 14 buttons in panel.c's order, KNOB

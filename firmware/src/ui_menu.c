@@ -268,7 +268,8 @@ UI_SMALL static void enc_drop(void)                             /* knob turns no
 
 UI_SMALL static void menu_close(void)
 {
-    if (song.playing || transport_req)
+    if (song.playing || transport_req || ci_on || lnp_w1 || lnp_show)   /* LIVEnPERF 2.3.1 (Auditor): nor in the COUNT
+                                                       * IN, PLAY's wait for the 1 or SHOW (nothing written there) */
         settings_later = 1;                            /* (a flash write stops the audio: once stopped) */
     else
         settings_save();                               /* palette / panel table, if changed */

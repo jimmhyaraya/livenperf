@@ -436,6 +436,16 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         run "LIVEnPERF 2.3 (${b%%:*}): QA 2.2's lost edits: BANK PRESETS asks NOT SAVED, ARP edited, GRID SAVE, drum level at power-on, RESET pad, ERASE LOADED, NEW BANK's HOME" "$OUT/lnp_qa23a_${b%%:*}"
     fi
 done
+# LIVEnPERF 2.3.1 (the coordinator's list, the Auditor's notes on 2.3), FM-1 and SMK-37, ASan + UBSan: MIDI CC 120 turns
+# LATCH off and ends its arpeggio (123 keeps it), a channel's panic ends that channel's notes only and what its tracks
+# sent to MIDI OUT; GLO's CLICK / TUNE / DUCK written ~2 s after the touch (not playing); backup 98 answers once written,
+# CLICK 0 / 2 only; LNP_SEQ_UI=1: SLOOP's menu closed in the COUNT IN, WAIT 1 or SHOW writes nothing then
+for b in fm1: "smk:-DBOARD_SMK37=1" "seq:-DLNP_SEQ_UI=1"; do
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_231a_${b%%:*}" tests/lnp_231a_test.c -lm; then
+        run "LIVEnPERF 2.3.1 (${b%%:*}): CC 120 and LATCH, a channel's panic its own, GLO written in ~2 s, backup 98 once written, the menu's write" "$OUT/lnp_231a_${b%%:*}"
+    fi
+done
 # LIVEnPERF 2.0 (Jim 2026-12-17): FM6's algorithm drawn on the unit (the ALG cell, the knob's large view), ASan + UBSan
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_alg_test" tests/lnp_alg_test.c -lm
