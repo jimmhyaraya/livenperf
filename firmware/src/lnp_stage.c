@@ -1597,6 +1597,8 @@ UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s
     fm1_irq_off();                                       /* (the rows: KNOB 1's steps this pass, as the remote's, */
     lnp_rmt_steps(EN_K1, s);                             /* lnp_rmt_steps) */
     fm1_irq_on();
+    lnp_touched &= (uint8_t)~(1u << role);               /* (2.3, QA MU-01: KNOB 1 for NOT SAVED's question too, which
+                                                          * its steps ask and answer: lnp_pv_held) */
     return 1;
 }
 #define LNP_BW_MS 150u                                   /* (a bank a detent, at most one each 150 ms: the load's time) */
