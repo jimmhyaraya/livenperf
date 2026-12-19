@@ -836,7 +836,7 @@ UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOU
 UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl)
 {
     uint8_t col[3];
-    uint32_t w;
+    uint32_t w, g = 0;
     lnp_smk_scol(col);
     lnp_pad_play = lnp_smk_play == 1u && layer_now() == LY_PLAY && !ui.menu;   /* (a layer held: its pads, as before) */
     if (lnp_pad_play) {
@@ -859,8 +859,14 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
         lnp_smk_stage_leds();
         return;
     }
+#if BOARD_SMK37
+    g = (uint32_t)grid_keys_on();                        /* (2.3.1, Jim: the GRID's steps in reading order, as STEPS: the
+                                                          * top row 1-8, the bottom 9-16; smk_input.h smk_pad_grid, the
+                                                          * pads and their lights alike) */
+    smk_pad_grid = (uint8_t)g;
+#endif
     for (w = 0; w < LNP_NPAD; w++) {
-        uint32_t id = LED_KEY(LNP_PAD_WHITE[w]), p = LNP_PP_DEG(w);
+        uint32_t id = LED_KEY(LNP_PAD_WHITE[w]), p = g ? w : LNP_PP_DEG(w);
         if (LNP_PAD_LIT(nl, id))
             lnp_pad_led(p, col[0], col[1], col[2]);
         else if (LNP_PAD_LIT(dl, id))

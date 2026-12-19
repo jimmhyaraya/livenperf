@@ -196,6 +196,23 @@ int main(void)
                  CHECK(lnp_grv_edited(), "Q9: the GRID EDITED");
          });
 
+#if BOARD_SMK37
+    /* (2.3.1, Jim) the GRID's pads in reading order: the top row (hardware pads 0-7) steps 1-8, the bottom (8-15) 9-16 */
+    FORK(uint32_t p;
+         lnp_smk_play = 0;                               /* (the pads' STAGE mode: on the GRID, its steps; PRESETS: Q10) */
+         stage(); press(B_SEQ); press(B_SEQ);
+         CHECK(on_drum_page() && !drum_page && grid_keys_on() && smk_pad_grid, "G231: GRID: the pads in reading order");
+         drum_cursor = 0;
+         for (p = 0; p < 16u; p += 8u) {
+             uint32_t idx = p, had = dstep_has(&TDRUM->dstep[idx], drum_lane) != 0;
+             smk__padq(p, 100), frames(3), smk__padq(p, 0), frames(3);
+             CHECK((dstep_has(&TDRUM->dstep[idx], drum_lane) != 0) == !had, "G231: pad %u (%s row) turned step %u over",
+                   p + 1u, p < 8u ? "top" : "bottom", idx + 1u);
+         }
+         stage();
+         CHECK(!smk_pad_grid, "G231: STAGE: the pads as before"));
+#endif
+
     /* Q10 */
 #if BOARD_SMK37
     {
