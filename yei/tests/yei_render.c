@@ -1435,6 +1435,13 @@ int main(int argc, char **argv)
     ui.force = 1;
     ydraw();
     yshot("menu_velocity");
+    ycheck(mtab_rows(MTAB_DISPLAY) == 6u && mtab_first(MTAB_DISPLAY) == MI_COLOR,
+           "MENU > DISPLAY: no SCOPE, no HOME (0.3.1, JJ: no scope in the Yei)");
+    ui.menu_sel = MI_SCROFF;
+    mt.pos = 0;
+    ui.force = 1;
+    ydraw();
+    yshot("menu_display");
     ui.menu_sel = MI_SELECT;
     mt.pos = (int16_t)(MTAB_CONTROL * MT_ONE);
     ui.force = 1;

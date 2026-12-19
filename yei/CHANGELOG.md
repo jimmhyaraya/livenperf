@@ -16,6 +16,7 @@
 - **INIT moves to the end** of J-MINI's and J-PRO's lists (24): it sat 4th / 5th between real sounds. **The numbers
   after it move one up** (J-MINI 5-24, J-PRO 6-24) and so does **Program Change** on those two synths; your saved
   versions stay with their sounds. J-C80's INIT was already last. The web editor shows the same numbers.
+- **MENU > DISPLAY** without SCOPE and HOME (the Yei has no scope).
 - **The chorus is stereo** on J-MINI, J-PRO, J-FISA and J-C80 (the J-106 chorus already was).
 
 ## LIVEnPERF Yei Edition 0.3 (beta, test) — December 2026

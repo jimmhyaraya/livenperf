@@ -86,7 +86,7 @@ static int ed_menu_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
             for (i = 0; i < k; i++)
                 ed_str(menu_vname(row, i), 12);
         ed_b(MI_TAB[row]);                             /* (after the names: an older editor stops before it) */
-        ed_str(MTAB_NAME[MI_TAB[row]], 12);
+        ed_str(MI_TAB[row] < MTAB_COUNT ? MTAB_NAME[MI_TAB[row]] : "", 12);   /* (Yei: SCOPE, HOME in none) */
         return 1;
     }
     if (cmd != ED_MENU_SET)
