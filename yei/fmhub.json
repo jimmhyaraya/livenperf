@@ -1,5 +1,5 @@
 {
-  "what": "Five classic-inspired synths in one firmware: J-106 (80s six-voice poly), J-MINI (three-oscillator mono), J-PRO (five-voice poly-mod), J-C80 (eight-voice dual-layer) and J-FISA (60s combo organ). Eight knobs in three pages, lit pads as switches, faders as the envelope, arpeggiator, saves in place. Built on Jr-106 by FLM Firmware Lab. Beta.",
+  "what": "Five classic-inspired synths in one firmware: J-106 (80s poly), J-MINI (three-oscillator mono), J-PRO (poly-mod), J-C80 (dual-layer) and J-FISA (60s combo organ). Every parameter on screen, pads as switches, faders as the envelope, arpeggiator, saves in place. Built on Jr-106. Beta.",
   "author": "Jimmhy Araya",
   "kinds": [
     "synth"
@@ -12,7 +12,7 @@
   "cheat": "https://livenperf.jimmhy.band/yei/quick-start/",
   "image": "docs/fmhub.png",
   "color": "#FF453A",
-  "sounds": "The five synths are synthesised voices. The J-106 groups A-D use the classic 80s polysynth patch data as shipped in Ultramaster KR-106 and Jr-106 (GPL-3.0); the J-MINI, J-PRO, J-FISA and J-C80 presets are LIVEnPERF's own (GPL-3.0). The package also carries Felucca's CC0 and GPL-3.0 samples (not used by the five synths). Product names of other makers are trademarks of their owners; LIVEnPERF Yei Edition is not affiliated with them, nor with M-VAVE.",
+  "sounds": "licensed: the J-106 groups A-D use the 80s polysynth patch data shipped in Ultramaster KR-106 and Jr-106 (GPL-3.0); the J-MINI, J-PRO, J-FISA and J-C80 presets are LIVEnPERF's own (GPL-3.0); Felucca's CC0 samples are bundled but not used. Trademarks belong to their owners.",
   "verify": "hub-7dcbbe4d",
   "smk37": {
     "what": "Five classic-inspired synths for the SMK-37, played the same way: J-106, J-MINI, J-PRO, J-C80 and J-FISA, every parameter on screen.",
