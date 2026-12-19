@@ -1517,10 +1517,17 @@ UI_SMALL static void lnp_mq_poll(void)                   /* (lnp_poll, every fra
     lnp_mq2[0] = 0;
 }
 /* (2.3.1, QA, the coordinator: a fault) NOT SAVED is answered only while its text is on the screen: its time, and
- * not over-written by another message */
+ * the question gone with its text once a frame ends without it (lnp_nsv_gone: another message over it). Checked at
+ * the frame's end, not at the answer: a control that says something and then asks or answers in one go (a pedal on
+ * both BANK- and BANK+ at the list's end: FIRST BANK, then the question) keeps it */
 UI_SMALL static int lnp_nsv_shown(void)
 {
-    return lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= LNP_NSV_MS && ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO");
+    return lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= LNP_NSV_MS;
+}
+UI_SMALL static void lnp_nsv_gone(void)                  /* (lnp_poll, at its end) */
+{
+    if (lnp_nsv && !(ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO")))
+        lnp_nsv = 0, lnp_nsv_key = 0;
 }
 UI_SMALL static void lnp_nsv_ask(uint32_t key)          /* the question, asked by key */
 {
