@@ -11,6 +11,9 @@
  *           cleanly on an engine switch); MIDI IN notes held; All Notes Off / All Sound Off end them
  *   HOLD-5  a fuzz (keys, MIDI IN, HOLD, ARP, preset loads, All Notes Off, BPM): while HOLD holds without the ARP every
  *           voice gated is a held note or a note down; at the end nothing left sounding
+ *   HOLD-6  (0.3) OCT+ / OCT- with HOLD on move the held chord: without the ARP it sounds again an octave up / down (the
+ *           old pitches ended), with the ARP the arpeggio plays the moved notes; a key still down when OCT moves it,
+ *           let go, leaves the moved note held; HOLD off: nothing left (every synth)
  *   SYN-1   < / > held 0.6 s: J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-106 (and back), the first preset of each,
  *           the name shown; a tap steps one preset on its release, a hold steps none before its jump
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_hold_test tests/yei_hold_test.c -lm
@@ -416,10 +419,12 @@ static void t_fuzz(uint32_t iters)
                 fm1_in.notes = 0;
                 for (n = 48u; n < 72u; n++)
                     midi_off(n);
-            }
+            } else if (w < 96)                            /* 0.3: OCT- / OCT+ (HOLD's notes move along) */
+                song.octave = (int8_t)((int32_t)((r >> 8) % 7u) - 3);
             yblocks(1u + (r >> 24) % 30u);
             orph += yorphans();
         }
+        song.octave = 0;
         if (!yquiet(0, 0)) {
             printf("   round %u: gates %u active %u\n", round, ygates(), yactives());
             bad++;
@@ -429,6 +434,103 @@ static void t_fuzz(uint32_t iters)
     CK(!orph, "HOLD-5", "fuzz: with HOLD and no ARP, every gated voice a held note or a note down (orphans %u)", orph);
     CK(!bad, "HOLD-5", "10 rounds x %u events (keys, MIDI IN, HOLD, ARP, loads, < >, All Notes Off, pedal, pads): "
                        "nothing left sounding (rounds failed %u)", iters, bad);
+}
+
+/* ---------------------------------------------------------------- HOLD-6 --- */
+/* the gated notes of the selected track, as a bit set: every one in want[] (n of them) and none other */
+static int ygated_only(const uint32_t *want, uint32_t n)
+{
+    uint32_t i, j, ok = 1, any = 0;
+    for (i = 0; i < NVOICE; i++) {
+        if (!TSEL->v[i].gate)
+            continue;
+        any = 1;
+        for (j = 0; j < n && want[j] != (TSEL->v[i].note & 0x7Fu); j++)
+            ;
+        ok &= j < n;
+    }
+    return ok && any;
+}
+static int yheld_is(const uint32_t *want, uint32_t n)
+{
+    uint32_t i, j, ok = TSEL->nheld == n;
+    for (i = 0; ok && i < n; i++) {
+        for (j = 0; j < TSEL->nheld && TSEL->held[j] != want[i]; j++)
+            ;
+        ok &= j < TSEL->nheld;
+    }
+    return ok;
+}
+static void t_hold_oct(void)
+{
+    static const uint32_t K[3] = {0u, 4u, 7u};
+    uint32_t s, arp, i;
+    for (s = 0; s < 5u; s++)
+        for (arp = 0; arp < 2u; arp++) {
+            track_t *t;
+            uint32_t base[3], up[3], dn[3], ok_up, ok_dn, held_up, max_up;
+            const char *how = arp ? "ARP UP" : "no ARP";
+            ysetup();
+            song.octave = 0;
+            yblocks(2);
+            yload(SYN[s].preset);
+            t = TSEL;
+            t->p[P_AHOLD] = 1;
+            t->p[P_AMODE] = (int16_t)arp;
+            yblocks(2);
+            for (i = 0; i < 3u; i++) {
+                base[i] = knote(K[i]);
+                up[i] = base[i] + 12u;
+                dn[i] = base[i] - 12u;
+                ykey(K[i], 1);
+            }
+            yrun_ms(100);
+            for (i = 0; i < 3u; i++)
+                ykey(K[i], 0);
+            yrun_ms(600);
+            song.octave = 1;                            /* OCT+ */
+            yblocks(1);
+            held_up = yheld_is(up, 3);
+            ok_up = arp ? 1 : ygated_only(up, 3) && yheard(3);
+            max_up = 0;
+            for (i = 0; i < 40u; i++) {                 /* (the arp: every step a moved note) */
+                yrun_ms(25);
+                ok_up &= !ynotes() || ygated_only(up, 3);
+                max_up |= ynotes() != 0;
+            }
+            CK(held_up && ok_up && max_up, "HOLD-6", "%s, %s: OCT+ moves the held chord +12, only the new pitches "
+               "sound (held %u, notes %u)", SYN[s].name, how, t->nheld, ynotes());
+            song.octave = -1;                           /* OCT- twice */
+            yblocks(1);
+            ok_dn = yheld_is(dn, 3);
+            for (i = 0; i < 40u; i++) {
+                yrun_ms(25);
+                ok_dn &= !ynotes() || ygated_only(dn, 3);
+            }
+            song.octave = 0;
+            yrun_ms(500);
+            ok_dn &= yheld_is(base, 3) && (arp || (ygated_only(base, 3) && yheard(3)));
+            CK(ok_dn, "HOLD-6", "%s, %s: OCT- moves it down, back at 0 the chord as played (held %u, notes %u)",
+               SYN[s].name, how, t->nheld, ynotes());
+            ykey(2, 1);                                 /* a key still down when OCT moves it, then let go */
+            yrun_ms(100);
+            song.octave = 1;
+            yrun_ms(100);
+            ykey(2, 0);
+            yrun_ms(500);
+            {
+                uint32_t w = knote(2);                  /* (the octave +1 now: its moved note) */
+                CK(yheld_is(&w, 1) && (arp || (ygated_only(&w, 1) && yheard(1))), "HOLD-6", "%s, %s: a key down "
+                   "through OCT+, let go: its moved note held (held %u, notes %u)", SYN[s].name, how, t->nheld,
+                   ynotes());
+            }
+            t->p[P_AHOLD] = 0;
+            yrun_ms(500);
+            CK(arp ? !t->nheld : !ygates() && !t->nheld, "HOLD-6", "%s, %s: HOLD off: the chord ends (gates %u)",
+               SYN[s].name, how, ygates());
+            song.octave = 0;
+            yquiet("HOLD-6", SYN[s].name);
+        }
 }
 
 /* ---------------------------------------------------------------- SYN-1 --- */
@@ -527,6 +629,7 @@ int main(void)
     t_replace_add();
     t_arp_handover();
     t_load_midi_panic();
+    t_hold_oct();
     t_synth_jump();
     t_fuzz(f ? (uint32_t)atoi(f) : 3000u);
     printf("yei hold: %s (%d FAIL)\n", nfail ? "FAILED" : "all ok", nfail);

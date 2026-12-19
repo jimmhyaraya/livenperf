@@ -287,7 +287,7 @@ $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recove
 run "the same under ASan + UBSan (no -fwrapv: signed overflow is caught), J-106 at LEVEL 127, a longer fuzz" env FUZZ=8000 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_arp_san"
 # Yei 0.2 (tests/yei_hold_test.c): HOLD without the ARP (the Juno-106's: sustains, a new chord replaces / a key added while
 # others are down joins, ARP on / off hands the chord over, preset loads, MIDI IN, All Notes / Sound Off, a fuzz: no
-# orphaned voice, nothing left sounding) and < / > held = the next / previous synth (A M P O E; a tap steps on release)
+# orphaned voice, nothing left sounding), 0.3: OCT- / OCT+ move HOLD's chord (with and without the ARP), and < / > held = the next / previous synth (A M P O E; a tap steps on release)
 $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_hold_test" tests/yei_hold_test.c -lm
 run "Yei Edition 0.2 HOLD without ARP (replace / add, ARP hand-over, loads, MIDI, panic, fuzz) and < / > held: next synth" \
     "$OUT/yei_hold_test"
