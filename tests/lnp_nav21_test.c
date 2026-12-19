@@ -530,12 +530,28 @@ int main(int argc, char **argv)
          CHECK(lnp_snd_listing() && hint_is(BOARD_SMK37 ? "K3: PRESET  K2: BANK" : "PRESETS=PRESET SELECT=BANK", 4),
                "STAGE: the presets' list, the footer names the wheels"));
 
+    /* 13b. (2.2, Jim on the Elite) ALL PRESETS: a row of another engine heard, no "ENGINE <name>" notice (the column
+     *      names it), arriving or scrolling */
+    FORK(uint32_t e0, seen = 0, moved = 0;
+         press(B_SAVE); ui.msg_t = 0; knob(EN_PRESET, 2);
+         CHECK(g_now() == GR_BROWSE, "13b: ALL PRESETS (%x)", g_now());
+         seen |= ui.msg_t && !strncmp(ui.msg, "ENGINE ", 7);
+         for (i = 0; i < 40u; i++) {
+             e0 = TSEL->eng_req;
+             ENC_ADD(EN_SELECT, 1); frames(2);
+             moved |= TSEL->eng_req != e0;
+             seen |= ui.msg_t && !strncmp(ui.msg, "ENGINE ", 7);
+         }
+         CHECK(moved && !seen, "13b: rows of other engines heard (%u), no ENGINE notice (%s)", moved,
+               ui.msg_t ? ui.msg : ""));
     /* 13. a notice belongs to its page */
     FORK(press(B_SAVE); knob(EN_PRESET, 2); ui.msg_t = 0;
-         knob(EN_K3, 1); frames(1);
-         CHECK(ui.msg_t && strstr(ui.msg, "ENGINE"), "ALL PRESETS, KNOB 3: the engine said (%s)", ui.msg);
+         knob(EN_K3, 1); frames(1);                     /* (2.2, Jim: the engine not said, the column names it; was: */
+         CHECK(!(ui.msg_t && !strncmp(ui.msg, "ENGINE ", 7)), "ALL PRESETS, KNOB 3: no ENGINE notice (%s)",   /* said) */
+               ui.msg_t ? ui.msg : "");
+         ui_message("A NOTICE"); frames(1);             /* (a notice of this page: gone with it) */
          ENC_ADD(EN_PRESET, -1); frames(2);
-         CHECK(g_now() == GR_LLIB && !ui.msg_t, "BANKS: the engine's notice gone (%s)", ui.msg_t ? ui.msg : ""));
+         CHECK(g_now() == GR_LLIB && !ui.msg_t, "BANKS: ALL PRESETS' notice gone (%s)", ui.msg_t ? ui.msg : ""));
     FORK(press(B_SAVE); knob(EN_PRESET, 2); press(B_HOME);
          CHECK(lnp_stage && !(ui.msg_t && strstr(ui.msg, "PUT IN")), "ALL PRESETS > HOME: nothing said of PUT IN BANK (%s)",
                ui.msg_t ? ui.msg : ""));

@@ -1958,6 +1958,17 @@ UI_SMALL static uint32_t lnp_btv(void)                   /* the row of the track
             v = 1u + n;
     return lnp_bok(v) ? v : LNP_BN;
 }
+/* (2.2, Jim on the Elite) a row of another engine heard on ALL PRESETS: the base's "ENGINE <name>" notice (select_engine)
+ * not said, the ENGINE column beside the row names it; a notice already up stays */
+UI_SMALL static void lnp_bgo_quiet(uint32_t n)
+{
+    char m[sizeof ui.msg];
+    uint8_t mt = ui.msg_t;
+    str_cpy(m, ui.msg, sizeof m);
+    preset_go(n);
+    if (ui.msg_t && !str_eq(ui.msg, m) && !memcmp(ui.msg, "ENGINE ", 7))
+        str_cpy(ui.msg, m, sizeof ui.msg), ui.msg_t = mt;
+}
 UI_SMALL static void lnp_bgo(uint32_t v, int load)       /* row v selected; heard (load), if the track has not it already */
 {
     const lnp_acts_t *t;
@@ -1970,12 +1981,12 @@ UI_SMALL static void lnp_bgo(uint32_t v, int load)       /* row v selected; hear
                                                          * lnp_smp_fb) */
     if (load && v && v < LNP_BN && !is_drum(TSEL) && lnp_btsid() != lnp_bsid(v)) {
         if (v < LNP_BO) {
-            preset_go(v - 1u);
+            lnp_bgo_quiet(v - 1u);
         } else if (v < LNP_BF) {
             fav_at = -1;
             up_load(v - LNP_BO);
         } else {
-            preset_go(lnp_bnf + v - LNP_BF);
+            lnp_bgo_quiet(lnp_bnf + v - LNP_BF);
         }
     } else if (v && v < LNP_BN) {
         fav_at = (int8_t)(v < LNP_BO ? (int32_t)v - 1 : -1);

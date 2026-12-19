@@ -28,6 +28,7 @@ On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH,
 - SMK-37: picking a place with the pads in the PRESETS pad mode now plays the preset shown on STAGE. Before, STAGE could show one preset and play another, and SAVE held could store the wrong one.
 - ALGORITHM (SMK-37: K4) does nothing on the four lists, on PUT IN BANK's places and on GLO's PEDAL MAP and REMOTE MAP. It used to move the row.
 - TYPE on ALL PRESETS stops at ALL and at FAV instead of wrapping around. It shows ---- only while a USER preset has no type.
+- ALL PRESETS no longer covers its footer with an ENGINE notice when a preset of another engine plays: the ENGINE column beside the row already names it.
 - The NOT PUT IN BANK notice goes away with the next control.
 - One wording for an edit you did not store: SAVED: PRESET UNSTORED, SHOW: PRESET UNSTORED and LOST: PRESET UNSTORED.
 - BANKS keeps its row when you come back with HOME from a preset's page.
