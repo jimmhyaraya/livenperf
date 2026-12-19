@@ -71,6 +71,11 @@ On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH,
 - Going back from 2.3 to 2.2: if any kit has TUNE or DECAY set, 2.2 resets the synth drum kits and the MIDI settings (channels, LEARN, remote map) to factory. Back up before returning to 2.2.
 - Web installer: https://livenperf.jimmhy.band/install/. Keep the unit connected directly to the computer until the install ends.
 - Or download the package for your model from this release and check it against `SHA256SUMS.txt`. Use the package of your own model only.
+- After updating, the WELCOME screen may show again at the first power-on. This is expected: close it as on a new unit.
+
+## Good to know
+- After changing CLICK, TUNE or DUCK in GLO, wait about 20 s before switching the unit off, or the change may be lost.
+- An edited drum grid is kept only by holding SAVE (it becomes a USER groove). A grid not saved with SAVE held is lost at power-off.
 
 ## Known issues
 - CC 121 (Reset All Controllers) resets only the expression; pitch bend and sustain stay as they were.
