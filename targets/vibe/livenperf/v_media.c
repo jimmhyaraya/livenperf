@@ -4065,6 +4065,8 @@ static uint32_t vr_len, vr_take, vr_none;          /* vr_len: 0 FREE, 1 / 2 / 4 
 static int vr_wh;                                  /* the take's WAV being written (handle), its place */
 static uint32_t vr_wpos;
 static char vr_wpath[VIBE_MEDIA_PATH];
+static char vr_wnm[24];                           /* (QA REC-01: the take's WAV asked for again while the host says PENDING) */
+static uint32_t vr_wtry;                           /* frames left to ask again (0: not waiting) */
 #define VR_PRE 4096u                               /* AUTO: the sound just before it started (up to 50 ms) */
 static int16_t vr_pre[VR_PRE];
 static uint32_t vr_pw;
@@ -4179,6 +4181,7 @@ static void vr_back(void)
 {
     if (vr_busy()) {                               /* (Back during a take: thrown away, never kept by surprise) */
         __atomic_store_n(&vr_st, VR_READY, __ATOMIC_RELEASE);
+        vr_n = 0;                                  /* (QA REC-02: the thrown take's time not shown) */
         vx_say("TAKE THROWN AWAY", "");
         return;
     }
@@ -4195,14 +4198,12 @@ static void vr_toggle(void)                        /* REC, DATA PUSH: record; ag
     }
     if (st != VR_READY)
         return;
-    if (vr_wh > 0) {
+    if (vr_wh > 0 || vr_wtry) {
         vx_say("SAVING THE LAST TAKE", "");
         return;
     }
-    if (vr_none > 8u) {
-        vx_say("NO INPUT: CONNECT OR ALLOW IT", "");
-        return;
-    }
+    if (vr_none > 8u)
+        return;                                    /* (the screen says NO INPUT) */
     {
         uint32_t m = vr_max(), lim = m;
         if (vr_len) {                              /* bars of 4 beats at the bank's tempo */
@@ -4255,7 +4256,8 @@ static void vr_poll(void)
         vm_scpy(nm, "rec ", sizeof nm);
         fmt_int(nm + 4, (int32_t)vr_take);
         vm_scat(nm, ".wav", sizeof nm);
-        vr_wh = vibe_media_create(nm, vr_wpath, sizeof vr_wpath);   /* (D2: the take kept as it came; -1: no drive, fine) */
+        vm_scpy(vr_wnm, nm, sizeof vr_wnm);
+        vr_wh = 0, vr_wtry = 400u;                 /* (D2: the take kept as it came; asked below, again while PENDING) */
         vr_wpos = 0;
         vx_file[0] = VR_MEMP, vx_file[1] = '/';
         vm_scpy(vx_file + 2, nm, sizeof vx_file - 2u);
@@ -4269,6 +4271,13 @@ static void vr_poll(void)
             __atomic_store_n(&vr_st, VR_READY, __ATOMIC_RELEASE);
             vx_say("BUSY", "");
         }
+    }
+    if (vr_wtry) {                                 /* the take's WAV: created at the host's pace (about 6 s at most) */
+        int h = vibe_media_create(vr_wnm, vr_wpath, sizeof vr_wpath);
+        if (h == VIBE_MEDIA_PENDING && --vr_wtry)
+            return;
+        vr_wtry = 0;
+        vr_wh = h > 0 ? h : 0;                     /* (-1, or still PENDING at the end: no drive, the USR slot still gets it) */
     }
     if (vr_wh > 0) {                               /* the WAV, a piece each frame (never from the audio side) */
         uint32_t left = vr_size - vr_wpos, k = left > 32768u ? 32768u : left;
@@ -4316,9 +4325,8 @@ static void vr_draw(void)
         vr_clip_t = fm1_ms | 1u, vr_clip = 0;     /* (UX: CLIP held 2 s) */
     if (vr_clip_t && (int32_t)(fm1_ms - vr_clip_t) > 2000)
         vr_clip_t = 0;
-    if (!vr_none && str_eq(vx_bar, "NO INPUT: CONNECT OR ALLOW IT"))
-        vx_bar[0] = 0;                             /* (the input came: the notice goes) */
-    vx_strip(t, vr_none > 8u ? "NO INPUT: CONNECT OR ALLOW IT" : "");
+
+    vx_strip(t, "");
     if (vr_clip_t) {
         vg_rect(398, 42, 72, 23, VS_RE);
         vg_text("CLIP", 434, 45, VG_BOLD, 0xFFFFFF, VG_CENTER);
@@ -4340,11 +4348,15 @@ static void vr_draw(void)
     vg_text("-12", 20 + 440 * 48 / 60, 116, VG_SMALL, VS_DIM, VG_CENTER);
     vg_text("0 DB", 460, 116, VG_SMALL, VS_DIM, VG_RIGHT);
     /* what it does now, the time */
-    vm_scpy(t, st == VR_WAIT ? "WAITING FOR A SOUND" : st == VR_REC ? "RECORDING" : vr_wh > 0 ? "SAVING THE TAKE"
+    vm_scpy(t, st == VR_WAIT ? "WAITING FOR A SOUND" : st == VR_REC ? "RECORDING" : vr_wh > 0 || vr_wtry ? "SAVING THE TAKE"
                                                                                                : "REC OR DATA PUSH: RECORD", sizeof t);
-    vg_text(t, 240, 132, st == VR_READY && !vr_wh ? VG_BOLD : VG_BIG, st == VR_REC ? VS_RE : st == VR_WAIT ? VS_AM : VS_HI,
-            VG_CENTER);                            /* (UX: read at 1 m, from the microphone) */
-    if (lim) {
+    if (vr_none > 8u && !vr_busy()) {              /* (UX: no input, said where RECORDING goes; REC does nothing) */
+        vg_text("NO INPUT", 240, 132, VG_BIG, VS_AM, VG_CENTER);
+        vg_text("CONNECT OR ALLOW IT", 240, 166, VG_MED, VS_MID, VG_CENTER);
+    } else
+        vg_text(t, 240, 132, VG_BIG, st == VR_REC ? VS_RE : st == VR_WAIT ? VS_AM : VS_HI, VG_CENTER);   /* (UX: read at 1 m) */
+    if (vr_none > 8u && !vr_busy()) {
+    } else if (lim) {
         uint32_t ds = (uint32_t)((uint64_t)n * 10u / sr), dl = (uint32_t)((uint64_t)lim * 10u / sr);
         fmt_int(v, (int32_t)(ds / 10u));
         vm_scat(v, ".", sizeof v), fmt_int(v + strlen(v), (int32_t)(ds % 10u));
@@ -4370,5 +4382,5 @@ static void vr_draw(void)
             fmt_int(b, (int32_t)vr_len), vm_scat(b, vr_len == 1u ? " BAR" : " BARS", sizeof b);
         vx_knob(2, "LENGTH", b, 1);
     }
-    vx_knob(3, "SAVE", vr_busy() ? "STOP" : "REC", 1);
+    vx_knob(3, "SAVE", vr_busy() ? "STOP" : vr_none > 8u ? "--" : "REC", vr_busy() || vr_none <= 8u);
 }
