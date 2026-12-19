@@ -347,6 +347,15 @@ int main(int argc, char **argv)
         ycheck(jr_synth_of(TSEL) == JR_LMINI && jr_dirty, "Yei 0.3: SYNTH armed, < > load, a new edit: SYNTH asks again");
         jr_patch = 1;
         jr_ppage = 0;
+        /* (QA L-04) armed in J-MINI's PATCH page, another list on the same page: asks again */
+        jr_plist = (uint8_t)JR_LMINI;
+        jr_mark_edit(TSEL);
+        jr_pad(8u + 3u);
+        jr_plist = (uint8_t)JR_LPRO;
+        jr_pad(8u + 3u);
+        ycheck(jr_synth_of(TSEL) == JR_LMINI && jr_dirty, "Yei 0.3: PATCH, armed on J-MINI, J-PRO's same page: asks again (L-04)");
+        jr_plist = (uint8_t)JR_LMINI;
+        jr_ppage = 0;
         /* OCT+ past J-C80 in PATCH: USER skipped while empty (QA 0.3) */
         jr_plist = (uint8_t)JR_LC80;
         jr_ppage = 0;
@@ -1381,6 +1390,11 @@ int main(int argc, char **argv)
     ui.force = 1;
     ydraw();
     yshot("menu_velocity");
+    ui.menu_sel = MI_SELECT;
+    mt.pos = (int16_t)(MTAB_CONTROL * MT_ONE);
+    ui.force = 1;
+    ydraw();
+    yshot("menu_control");
     memset(yei_velo, 0, sizeof yei_velo);
     memset(yei_vlo, 0, sizeof yei_vlo);
     memset(yei_vhi, 0, sizeof yei_vhi);

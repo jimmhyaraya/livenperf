@@ -652,7 +652,7 @@ static void jr_apply(uint32_t idx)
 }
 
 /* load patch idx: a factory one, or a U slot that holds a Yei synth's sound (an empty one says so) */
-static uint16_t jr_arm_key_v;          /* (QA YEI-L-02) the second tap armed: the pad, PATCH or not, its page; 0 none */
+static uint16_t jr_arm_key_v;          /* (QA YEI-L-02 / L-04) the second tap armed: the pad, PATCH or not, its list and page; 0 none */
 static void jr_arm_key_clear(void) { jr_arm_key_v = 0; }
 static int jr_load_q(uint32_t idx, int quiet)
 {
@@ -956,7 +956,8 @@ static void yei_manual(void)
 static uint32_t jr_arm_t;
 static int jr_pad_go(uint32_t p)
 {
-    uint32_t cur = jr_cur(TSEL), key = (p + 1u) | (uint32_t)(jr_patch != 0) << 5 | (uint32_t)jr_ppage << 6;
+    uint32_t cur = jr_cur(TSEL), key = (p + 1u) | (uint32_t)(jr_patch != 0) << 5 | (uint32_t)jr_ppage << 6 |
+                                (uint32_t)(jr_plist % JR_NLIST) << 11;   /* (QA L-04: the list too) */
     if (!(jr_dirty && jr_dirty_of == cur)) {
         jr_arm_key_v = 0;
         return 1;

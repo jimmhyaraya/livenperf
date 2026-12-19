@@ -261,20 +261,33 @@ int main(void)
     p.magic = PERSIST_MAGIC;
     p.panel = PANEL_DEFAULT;
     assert(settings_import(&p, sizeof p) == 1);
-    CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL && velo_get(4) == VELO_NORMAL,
-        "a setting without them (every older one): J-106 OFF, the others NORMAL");
+    CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_HARD && velo_get(4) == VELO_HARD && velo_lo(1) == 63u && velo_hi(1) == 127u,
+        "a setting without them (every older one): J-106 OFF, the others HARD (0.3's factory MIN, MAX 127)");
+    {   /* (QA V-02) a 0.2 record with a curve chosen (NORMAL), no MIN / MAX: the full range, as 0.2 played */
+        persist_t o = p;
+        o.favorites.factory[VELO_ROW][VELO_AT + 2] = VELO_NORMAL + 1u;
+        assert(settings_import(&o, sizeof o) == 1);
+        CHK(velo_get(2) == VELO_NORMAL && velo_lo(2) == 1u && velo_hi(2) == 127u && velo_apply(ENGI_POLYMOD, 30) == 30u &&
+            velo_lo(1) == 63u, "a 0.2 curve (J-PRO NORMAL) keeps MIN 1 MAX 127: played as in 0.2; the others the factory's");
+        assert(settings_import(&p, sizeof p) == 1);
+        velo_set(1, VELO_SOFT);
+        CHK(velo_lo(1) == 63u, "0.3: a curve picked in MENU keeps the factory MIN (written with it)");
+        memset(yei_velo, 0, sizeof yei_velo);
+        memset(yei_vlo, 0, sizeof yei_vlo);
+    }
     for (s = 0; s < VELO_NSYN; s++)                     /* as MENU sets them (menu_items.c menu_put) */
         velo_set(s, (s + 1u) % VELO_N);
     memset(&q, 0, sizeof q);
     settings_export(&q);
     memset(yei_velo, 0, sizeof yei_velo);
+    memset(yei_vlo, 0, sizeof yei_vlo);
     memset(&favorites, 0, sizeof favorites);
     assert(settings_import(&q, sizeof q) == 1);
     {
         int ok = 1;
         for (s = 0; s < VELO_NSYN; s++)
             ok &= velo_get(s) == (s + 1u) % VELO_N;
-        CHK(ok, "export -> import: every synth's curve back (SOFT NORMAL HARD OFF SOFT)");
+        CHK(ok && velo_lo(3) == 55u, "export -> import: every synth's curve back (SOFT LINEAR HARD S OFF), MIN too");
     }
     {
         persist_t r;
@@ -285,11 +298,11 @@ int main(void)
     q.favorites.factory[VELO_ROW][VELO_AT] = 9;         /* unknown: the default */
     q.favorites.factory[VELO_ROW][0] = 0x21;            /* DIGITAL's favourites (retired): cleared as before */
     assert(settings_import(&q, sizeof q) == 1);
-    CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL && velo_get(2) == VELO_HARD && velo_get(3) == VELO_OFF, "an unknown byte reads as the synth's default, the others kept");
+    CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL && velo_get(2) == VELO_HARD && velo_get(3) == VELO_S, "an unknown byte reads as the synth's default, the others kept");
     CHK(!favorites.factory[VELO_ROW][0] || !FAV_NENG, "DIGITAL's own favourites byte still cleared (FM4 off)");
     q.magic = 0x50455233u;                              /* PER3: no favourites at all */
     assert(settings_import(&q, sizeof q - sizeof q.favorites) == 2);
-    CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL && velo_get(2) == VELO_NORMAL, "PER3 record: the defaults");
+    CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_HARD && velo_get(2) == VELO_HARD && velo_lo(2) == 57u, "PER3 record: the defaults");
     printf("yei velo persist: %s\n", fails ? "FAILED" : "all ok");
     return fails != 0;
 }

@@ -124,7 +124,7 @@ default.
 ### Velocity (0.2; 0.3: MIN and MAX)
 
 Each synth has its own velocity setting, a keyboard setting (not part of the preset), as LIVEnPERF's GLO > VELO:
-**MENU > VELOCITY** (hold PATCH 0.7 s for MENU). **SYNTH** picks the synth (the one you are playing when the menu
+**MENU > VELO** (hold PATCH 0.7 s for MENU). **SYNTH** picks the synth (the one you are playing when the menu
 opens); **CURVE** its curve: **LINEAR**, **SOFT** (up fast, then slow: a light touch plays louder), **HARD** (slow,
 then up: loud takes a harder touch), **S** (soft at both ends), **OFF** (every note at MAX, as the Juno-106);
 **MIN** and **MAX** the range the curve gives (1-127): raise MIN so the softest touch still sounds, lower MAX to tame

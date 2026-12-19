@@ -19,7 +19,7 @@
 - **FADER BANK** switches the faders between the envelope (ENV) and the effects (FX); the footer shows which.
   A fader takes over at its own position after the switch (no jump).
 - **An unsaved edit is kept from a stray tap**: SYNTH or a PATCH pad asks for a second tap (NOT SAVED: AGAIN TO GO).
-- **Velocity as LIVEnPERF's**: MENU > VELOCITY sets, per synth, the CURVE (LINEAR, SOFT, HARD, S, OFF) and the
+- **Velocity as LIVEnPERF's**: MENU > VELO sets, per synth, the CURVE (LINEAR, SOFT, HARD, S, OFF) and the
   MIN and MAX it gives. Factory: J-106 OFF, the others HARD from a MIN measured on the SMK-37's keys (0.2's NORMAL
   is LINEAR; a curve set in 0.2 is kept).
 - **Messages stay 1.5 s** at the top of the synth screen (a new one replaces it at once).

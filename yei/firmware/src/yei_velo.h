@@ -16,7 +16,7 @@
  * shapes): LINEAR (0.2's NORMAL), SOFT (up fast, then slow), HARD (slow, then up), S (soft at both ends), OFF (every note
  * at MAX). Factory, as LIVEnPERF's on the SMK-37 (tools/velocity_engines.py: the SMK's keys give low values): HARD with a
  * MIN per engine, MAX 127; J-106 OFF (the Juno-106's). MIN / MAX kept in favorites.factory[1][8..12] / [13..17], 0 = the
- * synth's default (every older setting) */
+ * synth's default (every older setting; with a curve set in 0.2: MIN 1) */
 #define VELO_NSYN 5u
 enum { VELO_OFF, VELO_SOFT, VELO_NORMAL, VELO_HARD, VELO_S, VELO_N };   /* (the saved codes: append only) */
 #define VELO_ROW 1u                                     /* favorites.factory[VELO_ROW][VELO_AT + synth] */
@@ -38,15 +38,22 @@ static uint32_t velo_get(uint32_t s)                    /* synth s's curve */
     uint32_t c = yei_velo[s % VELO_NSYN] - 1u;
     return c < VELO_N ? c : s % VELO_NSYN ? VELO_HARD : VELO_OFF;
 }
+static uint32_t velo_lo(uint32_t s);
 static void velo_set(uint32_t s, uint32_t c)
 {
-    if (s < VELO_NSYN)
+    if (s < VELO_NSYN) {
+        if (!yei_vlo[s])                                /* (the MIN in force kept: the factory's, not 0.2's 1) */
+            yei_vlo[s] = (uint8_t)velo_lo(s);
         yei_velo[s] = (uint8_t)(c < VELO_N ? c + 1u : 0u);
+    }
 }
 static uint32_t velo_lo(uint32_t s)                     /* MIN, 1..127 */
 {
     uint32_t v = yei_vlo[s % VELO_NSYN];
-    return v >= 1u && v <= 127u ? v : VELO_LO_DEF[s % VELO_NSYN];
+    if (v >= 1u && v <= 127u)
+        return v;
+    return yei_velo[s % VELO_NSYN] ? 1u : VELO_LO_DEF[s % VELO_NSYN];   /* (QA V-02: a curve chosen in 0.2, no MIN
+                                                         * saved: its full range, as it played; MENU's CURVE writes MIN) */
 }
 static uint32_t velo_hi(uint32_t s)                     /* MAX, 1..127 */
 {
