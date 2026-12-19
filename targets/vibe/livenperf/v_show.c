@@ -111,7 +111,7 @@ static void vw_list_draw(void)
     int32_t at = lnp_at(lnp_cur, lnp_spos), cq = lnp_cue != LNP_NONE ? lnp_at(lnp_cue, lnp_qpos) : -1, f, row;
     char b[24];
     vs_header();
-    vg_text(VT("SETLIST", "BANK LIST"), 12, 46, VG_BOLD, VS_HI, VG_LEFT);
+    vg_text(VT("SETLIST", "BANK ORDER"), 12, 46, VG_BOLD, VS_HI, VG_LEFT);
     fmt_int(b, at >= 0 ? at + 1 : 0);
     str_cpy(b + str_len(b), " OF ", 5);
     fmt_int(b + str_len(b), (int32_t)lnp_set.n);
@@ -127,7 +127,7 @@ static void vw_list_draw(void)
         vw_lscroll = (int16_t)(f - (at - 1) < 0 ? f - (at - 1) : 0);
     vw_lfirst = (uint8_t)f;
     if (!lnp_set.n)
-        vg_text(VT("THE SET IS EMPTY", "THE BANK LIST IS EMPTY"), 240, 120, VG_BIG, VS_DIM, VG_CENTER);
+        vg_text(VT("THE SET IS EMPTY", "THE BANK ORDER IS EMPTY"), 240, 120, VG_BIG, VS_DIM, VG_CENTER);
     for (row = 0; row < VW_LROWS && f + row < (int32_t)lnp_set.n; row++) {
         uint32_t i = (uint32_t)(f + row);
         int y = VW_LY + row * VW_LH, now = (int32_t)i == at, nx = (int32_t)i == cq;

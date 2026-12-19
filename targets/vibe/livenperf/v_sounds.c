@@ -106,7 +106,7 @@ static void vn_rows(void)
     f = f < 0 ? 0 : f > (int)(LNP_SNDS - VN_ROWS) ? (int)(LNP_SNDS - VN_ROWS) : f;
     vn_first = (uint8_t)f;
     for (row = 0; row < VN_ROWS; row++) {
-        int y = 72 + (int)row * 24, on;
+        int y = 72 + (int)row * 24, on, big;
         uint32_t kd, h, lv, cl, c2;
         char tag[4], nm[16], eb[12];
         n = (uint32_t)f + row;
@@ -119,12 +119,13 @@ static void vn_rows(void)
         lnp_lbl_n = 12;                            /* (2.1, UX: the full name, as STAGE and PRESETS) */
         lnp_snd_label(nm, lnp_cur, n);
         lnp_lbl_n = 8;
-        while (str_len(nm) > 1u && vg_text_width(nm, VG_MED) > 132)
+        big = on && vg_text_width(nm, VG_BIG) <= 132;   /* (2.2, UX: the marked row at 16 px caps, where it fits) */
+        while (!big && str_len(nm) > 1u && vg_text_width(nm, VG_MED) > 132)
             nm[str_len(nm) - 1u] = 0;
         cl = on ? 0x000000 : kd == LNP_SND_EMPTY ? VS_DIM : n >= LNP_SND && !LNP_VIEW_SOUNDS ? VS_MID : VS_HI;
         c2 = on ? 0x000000 : VS_DIM;
         vg_text(tag, 12, y + 4, VG_BOLD, c2, VG_LEFT);
-        vg_text(nm, 40, y + 4, VG_MED, cl, VG_LEFT);
+        vg_text(nm, 40, big ? y - 1 : y + 4, big ? VG_BIG : VG_MED, cl, VG_LEFT);
         if (kd != LNP_SND_EMPTY)                   /* (QA VB-39: no empty text on an empty place) */
             vg_text(vn_eng(n, eb), 176, y + 4, VG_SMALL, c2, VG_LEFT);
         if (kd != LNP_SND_EMPTY && LNP_ENTRY(n))
