@@ -28,6 +28,7 @@
 #define SMK_LED_PLAY_RED 18u
 #define LNP_CTL_HOLD 2000u
 #define LNP_CTL_HOST 5000u
+#define LNP_CTL_EXIT "HOLD PATCH+PARA: SYNTH"          /* (2.3, QA mal-uso: CONTROL's only way out, said; 22 letters) */
 #if LNP_ELITE
 #define LNP_CTL_MODEL 2u                                 /* (HELLO: 1 Pro, 2 Elite) */
 #else
@@ -363,12 +364,12 @@ UI_SMALL static void lnp_ctl_draw(void)
         draw_text_box(0, 70, 240, &FONT_L, "NO HOST", C_WHITE, 1);
         draw_text_box(0, 120, 240, &FONT_S, "CONNECT USB OR TRS", C_GRAY, 1);
         draw_text_box(0, 150, 240, &FONT_S, "", C_GRAY, 1);
-        draw_text_box(0, 180, 240, &FONT_S, "", C_GRAY, 1);
+        draw_text_box(0, 180, 240, &FONT_S, LNP_CTL_EXIT, C_GRAY, 1);   /* (2.3, QA: the way out said) */
     } else if (t) {
         draw_text_box(0, 70, 240, &FONT_L, lnp_ctl_txt[5], C_WHITE, 1);
         draw_text_box(0, 120, 240, &FONT_S, "", C_GRAY, 1);
         draw_text_box(0, 150, 240, &FONT_S, "", C_GRAY, 1);
-        draw_text_box(0, 180, 240, &FONT_S, "", C_GRAY, 1);
+        draw_text_box(0, 180, 240, &FONT_S, LNP_CTL_EXIT, C_GRAY, 1);
     } else {
         uint32_t bpm = (uint32_t)lnp_ctl_st[0] << 7 | lnp_ctl_st[1], fl = lnp_ctl_st[5];
         draw_text_box(0, 70, 240, &FONT_L, lnp_ctl_txt[0][0] ? lnp_ctl_txt[0] : "-", C_WHITE, 1);
@@ -384,7 +385,8 @@ UI_SMALL static void lnp_ctl_draw(void)
         str_cpy(b + str_len(b), fl & 4u ? "PCH " : "", 5);
         str_cpy(b + str_len(b), fl & 8u ? "DRP " : "", 5);
         str_cpy(b + str_len(b), fl & 16u ? "LAT" : "", 4);
-        draw_text_box(0, 180, 240, &FONT_S, b, C_HI, 1);
+        draw_text_box(0, 180, 240, &FONT_S, b[0] ? b : LNP_CTL_EXIT, b[0] ? C_HI : C_GRAY, 1);   /* (nothing on: the
+                                                          * way out) */
     }
     str_cpy(b, lnp_ctl_bank ? "FADERS B  OCT " : "FADERS A  OCT ", sizeof b);
     if (lnp_ctl_oct > 0)

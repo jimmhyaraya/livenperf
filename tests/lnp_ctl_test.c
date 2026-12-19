@@ -117,6 +117,7 @@ int main(void)
     /* no receiver: NO HOST, the pads dim; then its frames */
     ui.force = 1, lnp_ctl_draw();
     CHECK(!strcmp(screen[2], "NO HOST"), "NO HOST shown (%s)", screen[2]);
+    CHECK(!strcmp(screen[6], "HOLD PATCH+PARA: SYNTH"), "NO HOST: the way out said (%s)", screen[6]);
     lnp_ctl_leds();
     CHECK(pad_rgb[8] != 0 && fm1_led[12] == 0, "dim pads, lights off");
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 1, 0, 127, 0, 0}, 8);
@@ -134,6 +135,7 @@ int main(void)
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 5, 'F', 'I', 'L', 'T', 'E', 'R', ' ', '6', '4'}, 14);
     ui.force = 1, lnp_ctl_draw();
     CHECK(!strcmp(screen[2], "FILTER 64"), "the control touched (%s)", screen[2]);
+    CHECK(!strcmp(screen[6], "HOLD PATCH+PARA: SYNTH"), "touched: the way out said (%s)", screen[6]);
     fm1_ms += 2100, ui.force = 1, lnp_ctl_draw();
     CHECK(strcmp(screen[2], "FILTER 64") != 0, "gone after 2 s");
     fm1_ms += 5100, ui.force = 1, lnp_ctl_draw();

@@ -316,6 +316,7 @@ int main(void)
          stage(); press(B_SEQ);
          for (i = 0; i < 5u; i++) {
              CHECK(foot_is(W[i], i % 4u + 1u, 4u), "D7: SEQ %u: %s %u/%u (%s)", i, lnp_view.title, lnp_view.k, lnp_view.n, W[i]);
+             CHECK(!strcmp(lnp_view.sound, "BANK DRUMS"), "the footer: BANK DRUMS (%s)", lnp_view.sound);
              if (i < 4u)
                  press(B_SEQ);
          }

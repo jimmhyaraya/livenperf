@@ -193,6 +193,11 @@ UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
         str_cpy(b, k < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k] : "", 16);
         return 1;
     }
+    if (!ui.home && (on_drum_page() || cur_page()->graph == GR_LGRV)) {   /* (2.3, coordinator on QA's matrix: the four
+                                                          * drum pages are the bank's drums, never a preset's name) */
+        str_cpy(b, "BANK DRUMS", 16);
+        return 1;
+    }
     if (lnp_pv.on && lnp_pv.trk == t)                    /* (SOUNDS browsing: what is heard, Jim 2026-12-04) */
         n = lnp_snd_sel;
     if (lnp_cur == LNP_NONE || n > LNP_PL_DRUM)
