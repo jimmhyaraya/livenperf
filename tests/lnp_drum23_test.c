@@ -287,6 +287,22 @@ int main(void)
          CHECK(lnp_ugr(2) && ui.arm && strstr(ui.msg, "AGAIN: CLEAR USER 3"), "D5: CLEAR: asked first (%s)", ui.msg);
          press(B_SAVE);
          CHECK(!lnp_ugr(2) && !steps_on() && msg_is("GROOVE CLEARED"), "D5: CLEAR: SAVE again, gone, the bank's steps too"));
+    FORK(stage(); press(B_SEQ);                      /* (2.3, Auditor B2) STORE, CLEAR playing: not written, said */
+         knob(EN_K4, 1);
+         song.playing = 1;
+         press(B_SAVE);
+         CHECK(!lnp_ugr(0) && !ui.arm && msg_is("STOP TO STORE"), "B2: STORE playing: refused (%s)", ui.msg);
+         song.playing = 0;
+         knob(EN_K4, -2); knob(EN_K4, 1);                /* (an action chosen expires: chosen again) */
+         CHECK(!strcmp(col_val(3, 0), "STORE"), "B2: STORE again (%s)", col_val(3, 0));
+         press(B_SAVE);
+         CHECK(lnp_ugr(0) && msg_is("STORED IN USER 1"), "B2: STORE stopped: stored (%s)", ui.msg);
+         knob(EN_K4, -2); knob(EN_K4, 2);
+         CHECK(!strcmp(col_val(3, 0), "CLEAR"), "B2: CLEAR (%s)", col_val(3, 0));
+         song.playing = 1;
+         press(B_SAVE);
+         CHECK(lnp_ugr(0) && !ui.arm && msg_is("STOP TO CLEAR"), "B2: CLEAR playing: refused (%s)", ui.msg);
+         song.playing = 0);
     FORK(const lnp_acts_t *t; stage(); press(B_SEQ); t = lnp_acts();
          for (i = 0; t && i < t->n; i++)
              CHECK((t->a[i] >> 3) != LA_ENTER && (t->a[i] >> 3) != LA_LOAD, "D5: no ENTER, no LOAD (%u)", i));

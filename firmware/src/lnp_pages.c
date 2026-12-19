@@ -2898,6 +2898,12 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
     }
     if (steps <= 0)
         return;
+    if (lnp_audio_busy() || lnp_show) {              /* (2.3, Auditor B2: STORE, CLEAR write the flash: stopped only,
+                                                      * as any save; nothing done, nothing armed) */
+        ui.arm = 0;
+        ui_message(slot == 2u ? "STOP TO STORE" : "STOP TO CLEAR");
+        return;
+    }
     if (slot == 2u) {                                /* STORE: the drum steps into this USER (full: SAVE twice) */
         if (lnp_ugr(us) && !lnp_armed(0xDAu, "STORE"))   /* (the USER named after it: 23 letters) */
             return;
