@@ -684,7 +684,8 @@ static uint8_t pe_dip[NTRK];                            /* blocks of it left, pe
  * ramps from them), VOICE's mode and ANALOG's filter TYPE (switches: PE_DIP) as the part's last block rendered them */
 static const uint8_t PM_IDS[4] = {P_ED_FLT, P_ED_SHP, P_LD_FLT, P_LD_SHP};
 static int16_t pm_last[NTRK][6];
-static uint8_t pe_on;                                   /* bit per part: pe_last, pm_last hold its values */
+static uint8_t pe_on[NTRK];                             /* per part: pe_last, pm_last hold its values (a byte each:
+                                                         * the two cores render parts at once, fx.c mix_units) */
 static void engine_block(track_t *t)
 {
     uint32_t i, any = 0;
@@ -859,8 +860,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     uint32_t held = 0, pmv = 0;
     for (i = 0; i < n; i++)
         out[i] = 0;
-    if (!(pe_on & (1u << ((uint32_t)(t - trk) % NTRK)))) {   /* (LIVEnPERF 2.2: the part's first block: as it is) */
-        pe_on |= (uint8_t)(1u << ((uint32_t)(t - trk) % NTRK));
+    if (!pe_on[(uint32_t)(t - trk) % NTRK]) {   /* (LIVEnPERF 2.2: the part's first block: as it is) */
+        pe_on[(uint32_t)(t - trk) % NTRK] = 1;
         for (i = 0; i < 8u; i++)
             pl[i] = t->p[P_E0 + i];
         for (i = 0; i < 4u; i++)
