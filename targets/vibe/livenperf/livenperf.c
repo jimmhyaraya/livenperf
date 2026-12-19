@@ -435,9 +435,25 @@ static void v_par_sync(void)                       /* the panel's own changes go
 }
 
 static volatile int v_help;                        /* HOME (the VIBE's): what every control does; 2: the first start's quick start */
+/* DIN MIDI OUT (Jim 2026-12-19, the Orange Pi box): OUT, OUT+THRU (MIDI IN on top) or THRU (MIDI IN alone). The host
+ * does it, port by port: lnp-host has a DIN port (it answers "din" for lnp-host.caps) and reads midi-thru.cfg, which
+ * this writes. The SDK's hosts have no DIN and no thru: there the key is not shown. GLO > MIDI pages, F5 (v_glo.c). */
+static uint8_t v_din, v_thru;
+static const char *const V_THRU_N[3] = {"OUT", "OUT+THRU", "THRU"};
+static void v_thru_set(uint32_t m)
+{
+    v_thru = (uint8_t)(m % 3u);
+    vibe_store_write("midi-thru.cfg", &v_thru, 1);
+}
 void vibe_on_init(float sample_rate)
 {
     int n;
+    {
+        char c[8] = {0};
+        v_din = vibe_store_read("lnp-host.caps", c, (int)sizeof c - 1) >= 3 && c[0] == 'd' && c[1] == 'i' && c[2] == 'n';
+        if (vibe_store_read("midi-thru.cfg", &v_thru, 1) != 1 || v_thru > 2u)
+            v_thru = 0;
+    }
     v_sr = sample_rate > 8000.0f ? sample_rate : 48000.0f;
     v_step = (float)FS / v_sr;
     n = vibe_store_read("flash.bin", nor, (int)sizeof nor);

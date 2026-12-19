@@ -84,7 +84,7 @@ run() {
 		[ "$fails" -ge 5 ] && { args=""; echo "safe mode: livenperf.conf not used" >> /tmp/lnp-host.log; }
 		started=$(cut -d. -f1 /proc/uptime)
 		lnp-host --data "$DATA" --audio "plughw:$card" $fb ${touch_dev:+--touch $touch_dev} \
-			${key_dev:+--power-key $key_dev} --cpu 3 -v $args >> /tmp/lnp-host.log 2>&1
+			${key_dev:+--power-key $key_dev} --thru-gpio /dev/gpiochip0:268 --cpu 3 -v $args >> /tmp/lnp-host.log 2>&1
 		rc=$?
 		echo "lnp-host exited $rc" >> /tmp/lnp-host.log
 		sync

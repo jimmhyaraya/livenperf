@@ -37,6 +37,7 @@
 #include <sys/ioctl.h>
 #include <linux/fb.h>
 #include <linux/input.h>
+#include <linux/gpio.h>
 #include "vibe.h"
 #include "lnp_route.h"                              /* the controller's and the editor's SysEx: back to their port */
 #if LNP_ALSA
@@ -64,11 +65,13 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 
 /* ---- options ---- */
 static struct {
-    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log;
+    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio;
     int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input;
 } opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
         .rt = 1, .cpu = -1 };
 
+static int thru_mode, din_c = -1, din_p = -1, thru_fd = -1;   /* DIN MIDI THRU (its section, below MIDI) */
+static void thru_set(int m);
 static volatile sig_atomic_t quit;
 static int exit_code;
 #define QUIT() __atomic_load_n(&quit, __ATOMIC_ACQUIRE)          /* control and signals write, audio reads */
@@ -326,12 +329,20 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
     long sz;
     switch (op) {
     case 0:                                          /* read */
+        if (len == 13 && !memcmp(name, "lnp-host.caps", 13)) {   /* (what this host has: the firmware asks) */
+            const char *caps = din_c >= 0 || thru_fd >= 0 || getenv("LNP_TEST_DIN") ? "din" : "-";   /* (tests: LNP_TEST_DIN) */
+            int l = (int)strlen(caps) < n ? (int)strlen(caps) : n;
+            memcpy(data, caps, (size_t)l);
+            return l;
+        }
         if (store_path(p, sizeof p, name, len) || (sz = file_size(p)) < 0)
             return -1;
         return read_at(p, 0, data, n < sz ? n : (int)sz);
     case 1:                                          /* write */
         if (store_path(p, sizeof p, name, len) || mkdirs(p, 0) || write_atomic(p, data, n))
             return -1;
+        if (len == 13 && !memcmp(name, "midi-thru.cfg", 13) && n >= 1)
+            thru_set(((const uint8_t *)data)[0]);
         return 0;
     case 2:                                          /* size */
         return store_path(p, sizeof p, name, len) ? -1 : (int)file_size(p);
@@ -683,6 +694,55 @@ static void *audio_alsa(void *u)
 static int capture(float *in1, float *in2, int frames) { (void)in1, (void)in2, (void)frames; return 0; }
 #endif
 
+/* ================================================================ DIN MIDI THRU ================================= */
+/* The DIN port (the board's UART, serial-midi: "Serial MIDI ..."): its OUT is OUT (the firmware), OUT+THRU (the firmware
+ * and what comes in on its IN, merged here) or THRU (its IN alone). The firmware's GLO > MIDI key writes the mode to
+ * midi-thru.cfg in the store (v_glo.c); this answers "din" for lnp-host.caps so it shows the key. On a board with the
+ * hardware THRU (a 74HC157 that hands the IN straight to the OUT, Layout Engineer), --thru-gpio /dev/gpiochipN:LINE
+ * drives its select: 1 = the IN (THRU), 0 = the UART; then THRU needs no copy here. */
+static void thru_gpio_open(void)
+{
+    struct gpio_v2_line_request rq;
+    char dev[256];
+    const char *c = opt.thru_gpio ? strrchr(opt.thru_gpio, ':') : 0;
+    int fd;
+    if (!c || c == opt.thru_gpio || (size_t)(c - opt.thru_gpio) >= sizeof dev)
+        return;
+    snprintf(dev, sizeof dev, "%.*s", (int)(c - opt.thru_gpio), opt.thru_gpio);
+    if ((fd = open(dev, O_RDWR | O_CLOEXEC)) < 0) {
+        hlog("thru: cannot open %s: %s", dev, strerror(errno));
+        return;
+    }
+    memset(&rq, 0, sizeof rq);
+    rq.offsets[0] = (uint32_t)atoi(c + 1);
+    rq.num_lines = 1;
+    rq.config.flags = GPIO_V2_LINE_FLAG_OUTPUT;
+    snprintf(rq.consumer, sizeof rq.consumer, "lnp-midi-thru");
+    if (ioctl(fd, GPIO_V2_GET_LINE_IOCTL, &rq) < 0) {
+        hlog("thru: cannot take line %s: %s", c + 1, strerror(errno));
+        close(fd);
+        return;
+    }
+    close(fd);
+    thru_fd = rq.fd;
+}
+static void thru_gpio_set(int v)
+{
+    struct gpio_v2_line_values lv = { (uint64_t)(v != 0), 1 };
+    if (thru_fd >= 0 && ioctl(thru_fd, GPIO_V2_LINE_SET_VALUES_IOCTL, &lv) < 0)
+        hlog("thru: cannot set the line: %s", strerror(errno));
+}
+static void thru_apply(void);
+static void thru_set(int m)
+{
+    m = m < 0 || m > 2 ? 0 : m;
+    if (m != thru_mode)
+        hlog("DIN OUT: %s", m == 2 ? "THRU" : m == 1 ? "OUT+THRU" : "OUT");
+    thru_mode = m;
+    thru_gpio_set(m == 2);
+    thru_apply();
+}
+
 /* ================================================================ MIDI ========================================== */
 static void midi_drain(void);
 static int midi_in_left;                             /* short messages this poll may still pass (see midi_poll) */
@@ -725,10 +785,34 @@ static void seq_connect_all(void)                     /* every hardware MIDI por
                 continue;                          /* (hardware only: no loops through software ports) */
             if ((cap & SND_SEQ_PORT_CAP_READ) && (cap & SND_SEQ_PORT_CAP_SUBS_READ))
                 snd_seq_connect_from(seq, seq_port, c, p);
-            if ((cap & SND_SEQ_PORT_CAP_WRITE) && (cap & SND_SEQ_PORT_CAP_SUBS_WRITE))
-                snd_seq_connect_to(seq, seq_port, c, p);
+            if (din_c < 0 && !strncmp(snd_seq_port_info_get_name(pi), "Serial MIDI", 11))
+                din_c = c, din_p = p, hlog("DIN MIDI: port %d:%d (%s)", c, p, snd_seq_port_info_get_name(pi));
+            if ((cap & SND_SEQ_PORT_CAP_WRITE) && (cap & SND_SEQ_PORT_CAP_SUBS_WRITE) &&
+                !(c == din_c && p == din_p && thru_mode == 2))
+                snd_seq_connect_to(seq, seq_port, c, p);   /* (DIN in THRU: the firmware's MIDI not on it) */
         }
     }
+}
+static void thru_apply(void)
+{
+    if (!seq || din_c < 0)
+        return;
+    if (thru_mode == 2)
+        snd_seq_disconnect_to(seq, seq_port, din_c, din_p);
+    else
+        snd_seq_connect_to(seq, seq_port, din_c, din_p);
+}
+static void thru_copy(const snd_seq_event_t *in)  /* what came in on the DIN IN, out on the DIN OUT (not the hardware's) */
+{
+    snd_seq_event_t ev;
+    if (din_c < 0 || in->source.client != din_c || in->source.port != din_p ||
+        !(thru_mode == 1 || (thru_mode == 2 && thru_fd < 0)))
+        return;
+    ev = *in;
+    snd_seq_ev_set_source(&ev, seq_port);
+    snd_seq_ev_set_dest(&ev, (unsigned char)din_c, (unsigned char)din_p);
+    snd_seq_ev_set_direct(&ev);
+    snd_seq_event_output_direct(seq, &ev);
 }
 static int midi_open(void)
 {
@@ -769,6 +853,7 @@ static void midi_poll(void)
             seq_connect_all();
             continue;
         }
+        thru_copy(ev);
         if (ev->type == SND_SEQ_EVENT_PORT_EXIT || ev->type == SND_SEQ_EVENT_CLIENT_EXIT) {
             lnp_route_gone(&seq_route, ev->data.addr.client, ev->type == SND_SEQ_EVENT_PORT_EXIT ? ev->data.addr.port : -1);
             continue;
@@ -843,6 +928,7 @@ static void midi_send(const uint8_t *b, int n)
 }
 #else
 static void midi_send(const uint8_t *b, int n) { (void)b; (void)n; }
+static void thru_apply(void) {}
 #endif
 static uint64_t midi_out_count;
 static FILE *midi_log;                                 /* --midi-log: each message out, before routing (tests) */
@@ -1229,6 +1315,7 @@ static void usage(void)
           "  --seconds N  --fast  --wav FILE  --script FILE  --shot FILE.ppm  --midi-log FILE   (tests)\n"
           "  --power-key /dev/input/eventN   KEY_POWER held 2 s: save, exit 76 (the service switches off)\n"
           "  --cpu N           audio and control on core N (as on the FM-1: the audio interrupts, never runs beside)\n"
+          "  --thru-gpio /dev/gpiochipN:LINE   the DIN MIDI hardware THRU's select (1 = IN to OUT), as GLO > MIDI asks\n"
           "  --no-rt  -v\n", stderr);
 }
 int main(int argc, char **argv)
@@ -1249,6 +1336,7 @@ int main(int argc, char **argv)
         else if (ARG("--touch")) opt.touch_dev = v;
         else if (ARG("--map")) opt.map = v;
         else if (ARG("--cpu")) opt.cpu = atoi(v);
+        else if (ARG("--thru-gpio")) opt.thru_gpio = v;
         else if (ARG("--power-key")) opt.key_dev = v;
         else if (ARG("--seconds")) opt.seconds = atoi(v);
         else if (ARG("--wav")) opt.wav = v;
@@ -1317,6 +1405,14 @@ int main(int argc, char **argv)
 #endif
     pin_cpu();
     hlog("SDK protocol %d, %d flow(s), %d Hz, block %d, data %s", vibe_sdk_version(), vibe_wasm_flows(), opt.rate, opt.period, opt.data);
+    thru_gpio_open();                                  /* DIN OUT: the mode the firmware left (it reads it too) */
+    {
+        uint8_t m = 0;
+        if (vibe_host_store(0, "midi-thru.cfg", 13, &m, 1) == 1)
+            thru_set(m);
+        else
+            thru_gpio_set(0);
+    }
     vibe_wasm_init((float)opt.rate);
 #if LNP_ALSA
     if (use_alsa)

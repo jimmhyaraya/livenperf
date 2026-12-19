@@ -44,8 +44,11 @@ pin list before wiring)
   audio (I2S0)     29 MCLK (PI0) to the ADC's SCKI, 12 BCLK (PI1) and 35 LRCK (PI2) to both chips,
                    40 DOUT (PI3) to the DAC's DIN, 38 DIN (PI4) from the ADC's DOUT  (the Raspberry Pi's I2S pins)
   DIN MIDI (UART2) 15 TX (PI5) MIDI OUT, 22 RX (PI6) MIDI IN through the optocoupler
+  DIN THRU select  33 (PI12, gpiochip0 line 268) RESERVED: the hardware THRU's 74HC157, 1 = IN to OUT, 0 = the UART.
+                   GLO > MIDI OPTIONS > DIN OUT (F5): OUT, OUT+THRU (the IN merged by lnp-host), THRU. Without the
+                   74HC157 (the module prototype) THRU is a copy by lnp-host. [check] line 268 on the board (gpioinfo).
   (2026-12-19: the backlight moved from 12 and the LED from 40 to free the I2S pins.) Still free GPIOs: 7 (PI13),
-  21 (PH8, SPI1 MISO, unused by the display), 26 (PH9), 27/28 (PI10/PI9: I2C2 or UART3), 32/33 (PI11/PI12: PWM).
+  21 (PH8, SPI1 MISO, unused by the display), 26 (PH9), 27/28 (PI10/PI9: I2C2 or UART3), 32 (PI11: the phantom switch of a later board).
 Pin numbers come from the Orange Pi Zero 2W header table
 (https://deepbluembedded.com/orange-pi-zero-2w-pinout-datasheet-schematic/), the functions from Linux's
 pinctrl-sun50i-h616.c.

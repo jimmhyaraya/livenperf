@@ -55,6 +55,11 @@ Controls
             controls: F1-F6, 1-6 = K1-K6, Esc = RETURN (LIVEnPERF's HOME; hold it 3 s for SHOW), Home = HOME,
             Enter = DATA push, Space = PLAY, End = STOP, Insert = REC, - / = = OCT, Shift, arrows LEFT/RIGHT, M = MENU.
             Encoders: q/a E1, w/s E2, e/d E3, r/f E4, u/j A, i/k B, Up/Down DATA.
+  --thru-gpio /dev/gpiochipN:LINE   the DIN MIDI hardware THRU's select (a 74HC157: 1 = the IN to the OUT). DIN OUT
+                              (GLO > MIDI OPTIONS, F5; shown only on a host with a DIN port, which this answers for
+                              "lnp-host.caps"): OUT, OUT+THRU (the DIN IN merged here), THRU (the IN alone: hardware with
+                              the line, else a copy here; the firmware's MIDI then off the DIN port). midi-thru.cfg in
+                              the store keeps it. Test: targets/linux/tests/din_thru.sh.
   --no-input                  do not open the card's capture side. By default the --audio device's input is opened
                               with the output (same card, linked start) and read before each block: IN 1 / IN 2 for
                               FILES > RECORD SAMPLE, handed to the firmware once it asks (VIBE_REQ_AUDIO_INPUT). A card
