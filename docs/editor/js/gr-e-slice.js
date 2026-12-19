@@ -13,7 +13,7 @@
 // below as peak envelopes measured through TONE 0 / 32 / 64 / 96 / 127, and its AUTO slices (its hits). A user slot
 // (USR1..3) is drawn from ctx.data.samples[set] (SAMPLE's set numbers: USR1 = 8) when the editor has it; its AUTO
 // cuts then come from a rough onset search on that envelope (the unit's own, slc_scan, is finer).
-import { P, clamp, lerp, timeMs } from "./gr-core.js?v=ce5377d3";
+import { P, clamp, lerp, timeMs } from "./gr-core.js?v=dc79bd64";
 
 // BREAK: 512-point peak envelopes (0..63 as B64, squared) through TONE 0 / 32 / 64 / 96 / 127; its AUTO slices (samples of 44100)
 const BRK = [
