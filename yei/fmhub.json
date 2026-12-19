@@ -21,7 +21,7 @@
     "LIVEnPERF (LADDER and POLYMOD engines)"
   ],
   "license": "GPL-3.0-only",
-  "verify": "PASTE-THE-HUB-CODE-HERE",
+  "verify": "hub-7dcbbe4d",
   "smk37": {
     "what": "Five classic-inspired synths for the SMK-37, played the same way: J-106, J-MINI, J-PRO, J-C80 and J-FISA, every parameter on screen.",
     "install": "https://livenperf.jimmhy.band/yei/install/",
