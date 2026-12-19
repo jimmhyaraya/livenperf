@@ -1,0 +1,97 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* LIVEnPERF 2.3 (QA matriz v23 on 2.2, second pass): on the real firmware (the editor's harness, the FM-1;
+ * -DBOARD_SMK37=1 the SMK-37's panel through the same roles), each case in its own process:
+ *   Q7  the bank's header (BPM, SWING, KEY, SCALE; NAME's SIG, CHAR): a burst of knob steps writes no flash; the
+ *       header saved once, 1.5 s after the last step, stopped (polled in an even ms: fm1_ms - (fm1_ms | 1) was
+ *       0xFFFFFFFF, a save a step: QA M2) */
+#define LNP_ATUN 1
+#define LNP_VIEW 1
+#define LNP_NO_CALIB 1
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include "editor_host.c"
+
+#if BOARD_SMK37
+static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_smk_poll(); lnp_poll(); } }
+static void bdown(uint32_t b) { fm1_in.buttons |= 1u << panel.btn[b]; fm1_in.pressed |= 1u << panel.btn[b]; fm1_press_ms = fm1_ms; }
+static void bup(uint32_t b) { fm1_in.buttons &= ~(1u << panel.btn[b]); fm1_in.released |= 1u << panel.btn[b]; }
+#define ENC_ADD(e, s) (fm1_in.enc_steps[panel.enc[e]] = (int16_t)(fm1_in.enc_steps[panel.enc[e]] + (s)))
+#else
+static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_poll(); } }
+static void bdown(uint32_t b) { fm1_in.buttons |= 1u << panel.btn[b]; edges_btn |= 1u << panel.btn[b]; }
+static void bup(uint32_t b) { fm1_in.buttons &= ~(1u << panel.btn[b]); }
+#define ENC_ADD(e, s) (encs[panel.enc[e]] += (s))
+#endif
+static void press(uint32_t b) { bdown(b); frames(3); bup(b); frames(3); }
+static void knob(uint32_t e, int32_t s) { ENC_ADD(e, s); frames(3); fm1_ms += 500; frames(2); }
+static void knob_now(uint32_t e, int32_t s) { ENC_ADD(e, s); frames(1); }   /* (a turn: no rest after) */
+static uint32_t g_now(void) { return lnp_stage ? 0xFFFFu : ui.home ? 0xFFFEu : cur_page()->graph; }
+static void stage(void) { lnp_stage = 1; ui.home = 0; ui.force = 1; frames(4); ui.msg_t = 0; }
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); \
+                           fails++; } } while (0)
+#define FORK(...) do { int st_; fflush(stdout); pid_t p_ = fork(); if (!p_) { fails = 0; __VA_ARGS__; fflush(stdout); \
+                       _exit(fails ? 1 : 0); } waitpid(p_, &st_, 0); if (!WIFEXITED(st_) || WEXITSTATUS(st_)) fails++; } while (0)
+#define WR() (fl_erases + fl_progs)
+static int msg_is(const char *m) { return ui.msg_t && !strcmp(ui.msg, m); }
+
+/* Q7: on page g, n steps of knob e, one a frame (16 ms: a fast turn), even ms and odd ms; no write during the burst,
+ * the header saved once after the rest, nothing more after */
+static void q7_burst(uint32_t g, uint32_t e, int32_t dir, uint32_t n, uint32_t odd)
+{
+    uint32_t i, w0, w1, b0 = (uint32_t)song.g[G_BPM];
+    lnp_open_graph(g); frames(2);
+    fm1_ms += 2000; frames(2);                           /* (whatever opening the page left: saved first) */
+    fm1_ms = (fm1_ms & ~1u) | odd;
+    w0 = WR();
+    for (i = 0; i < n; i++) {                            /* (the main loop polls in the step's own ms, as on the unit) */
+        ENC_ADD(e, (i & 1u) && g == GR_LNAME && e == EN_K3 ? -dir : dir);
+        ui_input(); lnp_poll();
+        frames(1);
+    }
+    w1 = WR();
+    CHECK(w1 == w0 && lnp_hdr_t0, "Q7: %s KNOB %u, %u steps in %u ms (%s ms): %u flash writes, none expected", cur_page()->title,
+          e - EN_K1 + 1u, n, n * 16u, odd ? "odd" : "even", w1 - w0);
+    fm1_ms += 1600; frames(3);
+    CHECK(WR() > w1 && !lnp_hdr_t0, "Q7: %s KNOB %u: saved once after the rest (%u writes, t0 %u)", cur_page()->title,
+          e - EN_K1 + 1u, WR() - w1, lnp_hdr_t0);
+    if (g == GR_LSONG && e == EN_K1)
+        CHECK(lnp_song(lnp_cur)->bpm == song.g[G_BPM] && song.g[G_BPM] != (int16_t)b0, "Q7: the BPM stored (%d)",
+              song.g[G_BPM]);
+}
+
+int main(void)
+{
+    uint32_t i;
+    harness_init();
+    frames(10);
+#if BOARD_SMK37
+    frames(30);
+    if (lnp_gd) {
+        bdown(B_HOME); frames(1); bdown(B_SAVE); frames(2); bup(B_SAVE); bup(B_HOME); frames(4);
+    }
+#endif
+    if (lnp_cur == LNP_NONE || lnp_set.n < 2u) {
+        for (i = 1; lnp_set.n < 2u && i < 4u; i++)
+            if (!lnp_used(i))
+                lnp_put(i, 1), lnp_set_add(i);
+        lnp_set_save();
+    }
+    if (lnp_cur == LNP_NONE)
+        lnp_load_now(lnp_set.slot[0]);
+    frames(5);
+    stage();
+    CHECK(lnp_cur != LNP_NONE && !song.playing, "a bank loaded, stopped");
+
+    /* Q7 */
+    FORK(q7_burst(GR_LSONG, EN_K1, 1, 10, 0); q7_burst(GR_LSONG, EN_K1, 1, 10, 1));
+    FORK(q7_burst(GR_LSONG, EN_K3, 1, 25, 0));           /* KEY: round the 12 twice, and one */
+    FORK(q7_burst(GR_LSONG, EN_K2, 1, 8, 0); q7_burst(GR_LSONG, EN_K4, 1, 4, 0));
+    FORK(q7_burst(GR_LNAME, EN_K1, 1, 3, 0); q7_burst(GR_LNAME, EN_K3, 1, 13, 0));
+
+    printf(fails ? "lnp_qa23b: %d FAILED\n" : "lnp_qa23b: all passed\n", fails);
+    return fails != 0;
+}

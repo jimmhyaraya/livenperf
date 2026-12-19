@@ -423,7 +423,9 @@ UI_SMALL static void lnp_poll(void)
         lnp_grid_sel = 0;
     }
     if (lnp_hdr_t0 && !lnp_audio_busy() && (!lnp_bg || (fm1_ms - ui_input_ms >= LNP_BG_IDLE && audio_quiet())) && !lnp_show &&
-        fm1_ms - lnp_hdr_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.2.3: the clock on, 30 s untouched, nothing sounding: Auditor R1; 1.4.2 silent;
-                                                          * 2.3: not under COUNT IN's clicks) */
+        (int32_t)(fm1_ms - lnp_hdr_t0) > 1500 && AUDIO_OUT_QUIET())   /* (1.2.3: the clock on, 30 s untouched, nothing sounding:
+                                                          * Auditor R1; 1.4.2 silent; 2.3: not under COUNT IN's clicks; 2.3, QA M2:
+                                                          * signed, t0 is (ms | 1): polled in the same even ms, unsigned gave
+                                                          * 0xFFFFFFFF, a save at every knob step) */
         lnp_put_hdr(lnp_cur);                            /* (SONG, NAME: by themselves, Jim O1 O2) */
 }
