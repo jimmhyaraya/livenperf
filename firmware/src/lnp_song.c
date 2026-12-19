@@ -357,13 +357,21 @@ static const lnp_setobj_t *lnp_setobj_xip;      /* the setlist object in flash (
 static uint32_t lnp_setobj_len;                  /* its length: sizeof, or LNP_SETOBJ_V1 (no user grooves yet) */
 static lnp_scn_t lnp_scn[LNP_SCN];               /* the loaded song's scenes (or the defaults: no song) */
 /* (2.2, Auditor M1 of 2.1) a bank left while playing with the set not saved: its scenes, as edited, wait here for the set's
- * save once stopped (lnp_midi.c), not written at the bar; read as if stored (lnp_scn_of). One bank's: lnp_scn_keep */
-static lnp_scn_t lnp_scn_pd[LNP_SCN];
-static uint8_t lnp_scn_pk = LNP_NONE;                    /* its song (slot), LNP_NONE: none waiting */
+ * save once stopped (lnp_midi.c), not written at the bar; read as if stored (lnp_scn_of). (2.2, Auditor M-1 of 2.2) up to
+ * LNP_SCN_PN banks' (128 B each), oldest first: lnp_scn_keep; never the flash while playing */
+#define LNP_SCN_PN 4u
+/* (2.2, Auditor L-1 of 2.2) the sound runs or is about to: playing, PLAY's wait (COUNT IN's clicks, WAIT 1) or a START /
+ * STOP queued. No flash write then (an erase: ~50 ms of silence); the editor's lnp_flash_rc is the same test */
+UI_SMALL static uint32_t lnp_audio_busy(void) { return song.playing || transport_req || ci_on || lnp_w1; }
+static lnp_scn_t lnp_scn_pd[LNP_SCN_PN][LNP_SCN];
+static uint8_t lnp_scn_pk[LNP_SCN_PN];                   /* their songs (slots) */
+static uint8_t lnp_scn_pn;                               /* how many wait, 0: none */
 UI_SMALL static const lnp_scn_t *lnp_scn_of(uint32_t k)  /* song k's scenes as kept (waiting, else stored), 0: none */
 {
-    if (k < LNP_SONGS && k == lnp_scn_pk)
-        return lnp_scn_pd[0].used == LNP_SCN_USED ? lnp_scn_pd : 0;
+    uint32_t i;
+    for (i = 0; i < lnp_scn_pn; i++)
+        if (k == lnp_scn_pk[i])
+            return lnp_scn_pd[i][0].used == LNP_SCN_USED ? lnp_scn_pd[i] : 0;
     return lnp_setobj_xip && k < LNP_SONGS && lnp_setobj_xip->scn[k][0].used == LNP_SCN_USED ? lnp_setobj_xip->scn[k] : 0;
 }
 static uint8_t lnp_scene;                        /* the scene playing */
@@ -846,9 +854,10 @@ UI_SMALL static void lnp_set_save(void)
 {
     lnp_setobj_t *o = lnp_set_stage();
     int rc = 0;
-    if (lnp_scn_pk < LNP_SONGS)
-        memcpy(o->scn[lnp_scn_pk], lnp_scn_pd, sizeof lnp_scn_pd);   /* (2.2, M1: a bank left while playing; the loaded */
-    if (lnp_cur < LNP_SONGS)                                          /* song's own after it, the newer) */
+    uint32_t i;
+    for (i = 0; i < lnp_scn_pn; i++)                     /* (2.2, M1: the banks left while playing; the loaded */
+        memcpy(o->scn[lnp_scn_pk[i]], lnp_scn_pd[i], sizeof lnp_scn_pd[i]);   /* song's own after them, the newer) */
+    if (lnp_cur < LNP_SONGS)
         memcpy(o->scn[lnp_cur], lnp_scn, sizeof lnp_scn);
 #if FELUCCA_FLASH
     if (flash_ok)
@@ -858,7 +867,7 @@ UI_SMALL static void lnp_set_save(void)
 #endif
     lnp_setobj_find();
     if (!rc)
-        lnp_scn_pk = LNP_NONE;                           /* (written: read from the flash now; not written: still read
+        lnp_scn_pn = 0;                                  /* (written: read from the flash now; not written: still read
                                                           * from here, as before the flash kept nothing) */
     lnp_set_dirty = 0;
 }
@@ -931,7 +940,7 @@ UI_SMALL static void lnp_set_read(void)
 {
     uint32_t b;
     memset(&lnp_set, 0, sizeof lnp_set);
-    lnp_scn_pk = LNP_NONE;                               /* (2.2, M1: the set as stored wins, the editor's too) */
+    lnp_scn_pn = 0;                                      /* (2.2, M1: the set as stored wins, the editor's too) */
     lnp_setobj_find();
     if (lnp_setobj_xip)
         memcpy(&lnp_set, &lnp_setobj_xip->set, sizeof lnp_set);

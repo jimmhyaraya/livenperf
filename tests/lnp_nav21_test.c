@@ -1457,8 +1457,11 @@ int main(int argc, char **argv)
     /* 27. (2.2, Auditor M1 of 2.1) the set not saved (STORE marks it: a scene's value changed, lnp_set_touch), playing,
      *     a bank loaded on QUANT's bar: nothing written at the bar; the scenes of the bank left are kept (read as
      *     stored: its colour; loaded again while playing: as edited), written once stopped (1.5 s, quiet). A second
-     *     bank's own scenes changed in the same take: both kept (the set written then, as 2.1 did) */
+     *     bank's own scenes changed in the same take: both kept. (2.2, Auditor M-1 / L-1 of 2.2) and nothing written
+     *     while playing for it, nor for three or four banks, nor under COUNT IN; a fifth: the oldest dropped, said, still
+     *     nothing written; in Show: kept in RAM (L-2b), written when Show is left */
 #define WR() (fl_erases + fl_progs)
+#define WAITS(k) (lnp_scn_of(k) && !(lnp_setobj_xip && lnp_scn_of(k) == lnp_setobj_xip->scn[k]))   /* (in RAM, not the flash) */
     FORK(uint32_t c = lnp_cur, w, wr, col, col2;
          for (k = 0; k < 4u; k++)                        /* (whatever waited, written) */
              fm1_ms += 30000, frames(20);
@@ -1511,9 +1514,98 @@ int main(int argc, char **argv)
          lnp_load_now(x); frames(2);
          CHECK(lnp_cur == x && lnp_song_col(c) == cc - 1u && lnp_song_col(w) == cw - 1u, "27 two: both banks' scenes "
                "kept (colours %u %u, want %u %u)", lnp_song_col(c), lnp_song_col(w), cc - 1u, cw - 1u);
+         CHECK(song.playing && WR() == wr && WAITS(c) && WAITS(w), "27 two: the second left while the first waits: "
+               "nothing written while playing (%u flash operations, waiting %d %d)", WR() - wr, WAITS(c), WAITS(w));
+         lnp_load_now(c); frames(2);                     /* (the first again: as edited, still nothing written) */
+         CHECK(song.playing && WR() == wr && (lnp_scn[0].col & 15u) == cc, "27 two: the first loaded again: as edited "
+               "(colour %u, want %u, %u writes)", lnp_scn[0].col & 15u, cc, WR() - wr);
          press(B_PLAY); frames(5); fm1_ms += 2000; frames(20);
          CHECK(!lnp_set_dirty && lnp_setobj_xip && (lnp_setobj_xip->scn[c][0].col & 15u) == cc &&
-               (lnp_setobj_xip->scn[w][0].col & 15u) == cw, "27 two: both stored once stopped"));
+               (lnp_setobj_xip->scn[w][0].col & 15u) == cw && !WAITS(c) && !WAITS(w), "27 two: both stored once stopped"));
+    FORK(uint32_t c = lnp_cur, b[6], wr, cl[6], j, n;    /* (three, four, five banks' scenes in one take) */
+         for (k = 0; k < 4u; k++)
+             fm1_ms += 30000, frames(20);
+         for (k = 0; k < LNP_SONGS && lnp_set.n < 6u; k++)   /* (six banks in the set: copies of this one, stopped) */
+             if (!lnp_used(k) && lnp_put(k, 1) == 0)
+                 lnp_set_add(k);
+         lnp_set_save(); lnp_load_now(c); frames(2);
+         n = lnp_set.n < 6u ? lnp_set.n : 6u;
+         CHECK(n == 6u && lnp_cur == c && !lnp_set_dirty, "27 many: a set of 6 banks (%u, dirty %u)", lnp_set.n,
+               lnp_set_dirty);
+         for (j = 0; j < n; j++)
+             b[j] = lnp_set.slot[((uint32_t)lnp_at(c, lnp_spos) + j) % lnp_set.n];
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         wr = WR();
+         for (j = 0; j + 1u < n; j++) {                  /* (bank j edited, left for bank j + 1, playing) */
+             CHECK(lnp_cur == b[j], "27 many: on bank %u (%u)", b[j], lnp_cur);
+             cl[j] = 1u + (lnp_scn_col(0) + 3u + j) % 8u;
+             lnp_scn[0].col = (uint8_t)((lnp_scn[0].col & 0x80u) | cl[j]);
+             lnp_set_touch();
+             lnp_load_now(b[j + 1u]); frames(2);
+             CHECK(song.playing && WR() == wr, "27 many: bank %u of %u left: nothing written while playing (%u flash "
+                   "operations)", j + 1u, n - 1u, WR() - wr);
+             CHECK(lnp_song_col(b[j]) == cl[j] - 1u, "27 many: bank %u kept as edited (%u, want %u)", j + 1u,
+                   lnp_song_col(b[j]), cl[j] - 1u);
+             if (j < 4u)
+                 CHECK(!strstr(MSG_NOW(), "KEEP"), "27 many: %u waiting, none dropped (%s)", j + 1u, MSG_NOW());
+         }
+         if (n - 1u > 4u)                                /* (a fifth: the oldest dropped, said; the newest kept) */
+             CHECK(!WAITS(b[0]) && WAITS(b[n - 2u]) && strstr(MSG_NOW(), "STOP TO KEEP PARTS"),
+                   "27 many: a fifth: the oldest dropped, said (%d %d, %s)", WAITS(b[0]), WAITS(b[n - 2u]), MSG_NOW());
+         press(B_PLAY); frames(5);
+         CHECK(WR() == wr, "27 many: STOP: nothing at once (%u)", WR() - wr);
+         fm1_ms += 2000; frames(20);
+         for (j = n - 1u > 4u ? n - 5u : 0u; j + 1u < n; j++)
+             CHECK(lnp_setobj_xip && (lnp_setobj_xip->scn[b[j]][0].col & 15u) == cl[j] && !WAITS(b[j]),
+                   "27 many: bank %u stored once stopped (%u, want %u)", j + 1u,
+                   lnp_setobj_xip ? lnp_setobj_xip->scn[b[j]][0].col & 15u : 99u, cl[j]);
+         CHECK(!lnp_set_dirty, "27 many: the set saved"));
+    FORK(uint32_t c = lnp_cur, w, wr, cc, t;              /* (COUNT IN: its clicks are playing too: Auditor L-1) */
+         for (k = 0; k < 4u; k++)
+             fm1_ms += 30000, frames(20);
+         w = lnp_set.slot[((uint32_t)lnp_at(c, lnp_spos) + 1u) % lnp_set.n];
+         lnp_cin = 1;
+         cc = 1u + (lnp_scn_col(0) + 3u) % 8u;
+         lnp_scn[0].col = (uint8_t)((lnp_scn[0].col & 0x80u) | cc);
+         lnp_set_touch();
+         wr = WR();
+         press(B_PLAY); frames(1);
+         CHECK(ci_on && !song.playing, "27 count: counting in (ci_on %u, playing %u)", ci_on, song.playing);
+         t = fm1_ms; fm1_ms += 2000; frames(1);          /* (the stopped save's 1.5 s gone by: not under the clicks) */
+         CHECK(!ci_on || WR() == wr, "27 count: the set not written under COUNT IN's clicks (%u)", WR() - wr);
+         fm1_ms = t;
+         if (ci_on) {
+             lnp_load_now(w); frames(1);
+             CHECK(lnp_cur == w && WR() == wr && lnp_song_col(c) == cc - 1u, "27 count: a bank loaded counting in: "
+                   "nothing written, the scenes left kept (%u flash operations, colour %u, want %u)", WR() - wr,
+                   lnp_song_col(c), cc - 1u);
+         }
+         for (k = 0; k < 2000u && !song.playing; k++)
+             frames(1);
+         CHECK(song.playing && WR() == wr, "27 count: playing after it, nothing written (%u)", WR() - wr);
+         press(B_PLAY); frames(5); fm1_ms += 2000; frames(20);
+         CHECK(!lnp_set_dirty && lnp_setobj_xip && (lnp_setobj_xip->scn[c][0].col & 15u) == cc,
+               "27 count: stored once stopped"));
+    FORK(uint32_t c = lnp_cur, w, wr, cc;                 /* (Show entered playing, another bank there: Auditor L-2b) */
+         for (k = 0; k < 4u; k++)
+             fm1_ms += 30000, frames(20);
+         w = lnp_set.slot[((uint32_t)lnp_at(c, lnp_spos) + 1u) % lnp_set.n];
+         press(B_PLAY); fm1_ms += 1000; frames(5);
+         cc = 1u + (lnp_scn_col(0) + 3u) % 8u;
+         lnp_scn[0].col = (uint8_t)((lnp_scn[0].col & 0x80u) | cc);
+         lnp_set_touch();
+         wr = WR();
+         lnp_show_enter(); frames(2);
+         lnp_load_now(w); frames(2);
+         CHECK(lnp_show && lnp_cur == w && WR() == wr && lnp_song_col(c) == cc - 1u, "27 show: a bank loaded in Show: "
+               "the scenes left kept in RAM, nothing written (%u, colour %u, want %u)", WR() - wr, lnp_song_col(c), cc - 1u);
+         press(B_PLAY); frames(5); fm1_ms += 2000; frames(20);
+         CHECK(!song.playing && WR() == wr && lnp_song_col(c) == cc - 1u, "27 show: STOP in Show: nothing written, still "
+               "kept (%u)", WR() - wr);
+         lnp_show_exit(); frames(2); fm1_ms += 2000; frames(20);
+         CHECK(!lnp_show && WR() > wr && lnp_setobj_xip && (lnp_setobj_xip->scn[c][0].col & 15u) == cc && !WAITS(c),
+               "27 show: Show left: written (%u, stored colour %u, want %u)", WR() - wr,
+               lnp_setobj_xip ? lnp_setobj_xip->scn[c][0].col & 15u : 99u, cc));
     FORK(uint32_t c = lnp_cur, w, wr;                     /* (nothing of the scenes changed: nothing waits, nothing written) */
          for (k = 0; k < 4u; k++)
              fm1_ms += 30000, frames(20);
@@ -1522,8 +1614,8 @@ int main(int argc, char **argv)
          lnp_set_touch();
          wr = WR();
          lnp_load_now(w); frames(2);
-         CHECK(lnp_cur == w && WR() == wr && lnp_scn_pk == LNP_NONE && lnp_set_dirty, "27 same: nothing waits, nothing "
-               "written, the set still to save (%u, %u)", lnp_scn_pk, WR() - wr));
+         CHECK(lnp_cur == w && WR() == wr && !WAITS(c) && !WAITS(w) && lnp_set_dirty, "27 same: nothing waits, nothing "
+               "written, the set still to save (%d, %u)", WAITS(c), WR() - wr));
 
     /* 29. (2.2, Auditor L4 of 2.1) KNOB 4 GO on BANK LIST (lnp_knob_set's slot 3: KNOB 4 itself where there is no
      *     ACTION knob, LNP_SEQ_UI; here called as a frame's steps), edits not saved: one fast turn of detents over

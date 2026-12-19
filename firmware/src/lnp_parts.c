@@ -1087,29 +1087,41 @@ UI_SMALL static int32_t lnp_at(uint32_t k, uint32_t at)
     return -1;
 }
 /* (2.2, Auditor M1 of 2.1) a bank left while playing, the set not saved: the scenes it leaves wait in RAM (lnp_scn_pd)
- * for the set's save once stopped (lnp_midi.c: stopped, 1.5 s, quiet), read meanwhile as stored (lnp_scn_of). The same as
- * kept: nothing to hold. A second bank's own edits while another's wait (one take, two banks' scenes changed): the set
- * written now, as 2.1 did (nothing lost; one bank's waiting only) */
-UI_SMALL static void lnp_scn_keep(void)
+ * for the set's save once stopped (lnp_midi.c: stopped, 1.5 s, quiet, out of Show), read meanwhile as stored (lnp_scn_of).
+ * The same as kept: nothing to hold. (2.2, Auditor M-1 of 2.2) never the flash here: up to LNP_SCN_PN banks wait, the
+ * one left last the newest; a fifth bank's edits in the same take: the oldest waiting dropped (its scenes read as stored
+ * again), the newest edits kept, said ("STOP TO KEEP PARTS", in Show "EXIT SHOW .."). Also in Show (Auditor L-2b): RAM
+ * only, written when Show is left. Not kept over a power-off: what waits reaches the flash only once stopped out of Show
+ * (Auditor L-2a: a trade-off, for the release notes) */
+UI_SMALL static int lnp_scn_keep(void)                  /* 1: the oldest waiting dropped (said by lnp_load_now) */
 {
     lnp_scn_t sc[LNP_SCN];
+    uint32_t i;
+    int lost = 0;
     if (lnp_cur >= LNP_SONGS)
-        return;
+        return 0;
     lnp_scn_read(lnp_cur, sc);
     if (!memcmp(sc, lnp_scn, sizeof sc))
-        return;
-    if (lnp_scn_pk != LNP_NONE && lnp_scn_pk != lnp_cur) {
-        lnp_set_save();
-        return;
+        return 0;
+    for (i = 0; i < lnp_scn_pn && lnp_scn_pk[i] != lnp_cur; i++)
+        ;
+    if (i == lnp_scn_pn && lnp_scn_pn == LNP_SCN_PN)
+        i = 0, lost = 1;                                 /* (full: the oldest dropped) */
+    if (i < lnp_scn_pn) {                                /* (out of its place; back as the newest, below) */
+        lnp_scn_pn--;
+        memmove(lnp_scn_pd[i], lnp_scn_pd[i + 1], (lnp_scn_pn - i) * sizeof lnp_scn_pd[0]);
+        memmove(&lnp_scn_pk[i], &lnp_scn_pk[i + 1], lnp_scn_pn - i);
     }
-    memcpy(lnp_scn_pd, lnp_scn, sizeof lnp_scn_pd);
-    lnp_scn_pk = lnp_cur;
+    memcpy(lnp_scn_pd[lnp_scn_pn], lnp_scn, sizeof lnp_scn_pd[0]);
+    lnp_scn_pk[lnp_scn_pn++] = (uint8_t)lnp_cur;
+    return lost;
 }
 UI_SMALL static void lnp_load_now(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
     uint32_t i;
     char nm[13];
+    int lost = 0;
     if (!lnp_used(k))
         return;
     lnp_entm = (uint16_t)(s->rsv0[0] | s->rsv0[1] << 8);
@@ -1123,11 +1135,12 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_lay_k = 0, lnp_lay_cp = LNP_NONE;               /* (2.0, E7: a LAYER not saved: gone, as the levels) */
     lnp_mix_k = 0;                                       /* (2.0, E30: the levels kept, gone with the song) */
     lnp_ccm_off(0), lnp_ccm_off(1), lnp_ccm_off(2), lnp_ccm_off(TRK_DRUM);   /* (2.0, QA Web M2: MIDI's, with it) */
-    if (lnp_set_dirty && !lnp_show) {                    /* (the scenes edited of the song before: kept) */
-        if (!song.playing)
+    if (lnp_set_dirty) {                                 /* (the scenes edited of the song before: kept) */
+        if (!lnp_audio_busy() && !lnp_show)
             lnp_set_save();
         else
-            lnp_scn_keep();                              /* (2.2, Auditor M1 of 2.1: no flash write at the bar) */
+            lost = lnp_scn_keep();                       /* (2.2, Auditor M1 of 2.1, M-1, L-1, L-2b of 2.2: playing,
+                                                          * counting in or in Show: RAM only, no flash write) */
     }
     song.g[G_BPM] = (int16_t)clamp(s->bpm, GP[G_BPM].min, GP[G_BPM].max);
     lnp_bpm_mom = -1;                                    /* (E28: the song's own tempo) */
@@ -1170,7 +1183,10 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     ui.force = 1;
     lnp_load_crc = LNP_ED_STAGING() ? LNP_CRC_LATER : lnp_cap_crc();   /* (what the load gave: not "unsaved", QA D1) */
     lnp_name(k, nm);
-    ui_say("BANK ", nm);
+    if (lost)                                            /* (2.2, M-1: a waiting bank's edits dropped: said, not the name) */
+        ui_message(lnp_show ? "EXIT SHOW TO KEEP PARTS" : "STOP TO KEEP PARTS");
+    else
+        ui_say("BANK ", nm);
 }
 static int lnp_nsv_lost(void);
 /* (2.1, QA fuzz, the coordinator) the bank waiting was asked for in rehearsal with something not saved already (NOT

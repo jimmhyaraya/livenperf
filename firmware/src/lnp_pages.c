@@ -1647,7 +1647,7 @@ static uint32_t lnp_arm_row(void);
 static void lnp_arm_obj(char *b);
 UI_SMALL static int lnp_armed(uint32_t id, const char *what)
 {
-    if (song.playing && id >= 0xD0u && ((0xCDCu >> (id - 0xD0u)) & 1u)) {   /* (robustness 2: ERASE, SAVE, SAVE NAME,
+    if (lnp_audio_busy() && id >= 0xD0u && ((0xCDCu >> (id - 0xD0u)) & 1u)) {   /* (robustness 2: ERASE, SAVE, SAVE NAME,
                                                           * STORE, CLEAR, SAVE / CLEAR GROOVE write the flash, whose
                                                           * erase silences the sound ~50 ms: stopped only) */
         ui.arm = 0;

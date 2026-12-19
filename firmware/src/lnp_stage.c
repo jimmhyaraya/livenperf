@@ -1703,7 +1703,7 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
         *used = 1;
         if (lnp_cur == LNP_NONE)
             ui_message("NO BANK: BANKS > SAVE");
-        else if (song.playing)
+        else if (lnp_audio_busy())                       /* (2.2, Auditor L-1: COUNT IN / WAIT 1 too) */
             ui_message("STOP TO SAVE");                  /* (robustness 2: a flash erase silences ~50 ms) */
         else if (lnp_put(lnp_cur, 1) == 0) {
             lnp_set_save();
