@@ -44,6 +44,9 @@ static uint8_t kb_vel = 100;             /* 1.5.6 (#84): the keys' velocity (MEN
  * mapping (MIDI IN, the DRUM grid, an engine's own key map), held[i] plays as it is. held_dt: held[i] above the key's
  * note (a CHRD chord's other notes). Out of track_t: its size stays as the audio ISR's trk[] indexing wants it */
 static uint8_t held_key[NTRK][16];
+#if YEI
+static int8_t hold_oct_at[NTRK];   /* Yei 0.3: the octave the track's held chord is at (hold_oct; QA YEI-H-02) */
+#endif
 static int8_t held_dt[NTRK][16];
 static volatile uint8_t kb_asleep;       /* MENU > SCREEN OFF (ui.c): the screen dark or waking, a key pressed now only
                                           * wakes it (silent, no layer, its release nothing) */
@@ -194,6 +197,10 @@ static void arp_add(track_t *t, uint32_t note)
         held_dt[trk_index(t)][t->nheld] = (int8_t)(hk[t->nheld] ? (int32_t)note - kb_note[k] : 0);
         t->held[t->nheld++] = (uint8_t)note;
     }
+#if YEI
+    if (t->nheld == 1u)
+        hold_oct_at[trk_index(t)] = (int8_t)song.octave;   /* a new chord: at the octave it is played in */
+#endif
     if (t->nheld == 1u) {
         t->arp_pos = 0xFFFFFFF;                     /* fire on this block */
         t->arp_idx = 0xFFFFFFFFu;
@@ -677,22 +684,26 @@ static __attribute__((noinline)) void hold_sound(track_t *t)   /* the held notes
  * along; without the ARP the held chord sounds again at the new pitch (the old notes ended first: none left on). A key
  * still down lets go of its old pitch (input_off: not held any more, a note-off of nothing). armp: the ARP as it
  * sounds now (switched in this block: events_block hands over after) */
-static __attribute__((noinline)) void hold_oct(track_t *t, int32_t d)
+static __attribute__((noinline)) int hold_oct(track_t *t, int32_t d)
 {
     uint32_t i, nh = t->nheld;
     uint8_t *hk = held_key[trk_index(t)];
+    for (i = 0; i < nh; i++) {                      /* all or nothing (QA YEI-H-02): a chord at the edge stays whole */
+        int32_t o = (int32_t)(hk[i] >> 5) + d, x = (int32_t)t->held[i] + 12 * d;
+        if (hk[i] && (o < 0 || o > 7 || x < 0 || x > 127))
+            return 0;
+    }
     if (!t->armp)
         hold_release(t, 0);                         /* (the old pitches end; MONO's sounding one last) */
-    for (i = 0; i < nh; i++) {
-        int32_t o = (int32_t)(hk[i] >> 5) + d, x = (int32_t)t->held[i] + 12 * d;
-        if (hk[i] && o >= 0 && o <= 7 && x >= 0 && x <= 127) {
-            hk[i] = (uint8_t)((hk[i] & 31u) | (uint32_t)o << 5);
-            t->held[i] = (uint8_t)x;
+    for (i = 0; i < nh; i++)
+        if (hk[i]) {
+            hk[i] = (uint8_t)((hk[i] & 31u) | (uint32_t)((int32_t)(hk[i] >> 5) + d) << 5);
+            t->held[i] = (uint8_t)((int32_t)t->held[i] + 12 * d);
         }
-    }
     t->nheld = (uint8_t)nh;
     if (!t->armp)
         hold_sound(t);
+    return 1;
 }
 
 static __attribute__((noinline)) void hold_on(track_t *t, uint32_t note, uint32_t vel)
@@ -1591,13 +1602,13 @@ static void events_block(uint32_t n)
     }
 #if YEI
     {
-        static int8_t oct_prev;                       /* Yei 0.3: the octave the held notes were moved to (hold_oct) */
-        int32_t d = song.octave - oct_prev;
-        oct_prev = (int8_t)song.octave;
-        if (d)
-            for (i = 0; i < NTRK; i++)
-                if (trk[i].p[P_AHOLD] && trk[i].aholdp && trk[i].nheld)
-                    hold_oct(&trk[i], d);
+        for (i = 0; i < NTRK; i++) {                  /* Yei 0.3: OCT moves the held chord (hold_oct); one blocked at the */
+            track_t *t = &trk[i];                     /* edge keeps its octave and follows once OCT comes back (YEI-H-02) */
+            if (!(t->p[P_AHOLD] && t->aholdp && t->nheld))
+                hold_oct_at[i] = (int8_t)song.octave;
+            else if (song.octave != hold_oct_at[i] && hold_oct(t, song.octave - hold_oct_at[i]))
+                hold_oct_at[i] = (int8_t)song.octave;
+        }
     }
 #endif
     for (i = 0; i < NTRK; i++) {

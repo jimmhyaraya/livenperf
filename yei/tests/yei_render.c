@@ -523,6 +523,17 @@ int main(int argc, char **argv)
         jr_ffx(3, 90);
         jr_glide_flush(t);
         ycheck(t->p[P_DIST] == 90 && jr_hot == 6u, "FX bank: fader 4 DRIVE 90, its knob lit on the FX page");
+        jr_fx_reset();                                  /* QA YEI-F-01: a new bank, the fader at the bottom, DRIVE 0 */
+        t->p[P_DIST] = 0;
+        jr_fseed(3, 0);
+        jr_ffx(3, 3);                                   /* (a fast push: its first reading already 3) */
+        jr_ffx(3, 60);
+        jr_glide_flush(t);
+        ycheck(t->p[P_DIST] == 60, "FX bank: a fast first push from the bottom past DRIVE 0 takes it over (YEI-F-01)");
+        jr_fseed(0, 0);                                 /* the ENV bank too: ATTACK 0, a fast push */
+        t->p[P_ATK] = 0;
+        jr_fader(0, 4);
+        ycheck(t->p[P_ATK] == 4, "ENV bank: a fast first push from the bottom past ATTACK 0 takes it over (YEI-F-01)");
         jr_ffx(1, 41);
         ycheck(jr_hot == 2u, "FX bank: fader 2: REV LEVEL's knob lit");
         ydraw();

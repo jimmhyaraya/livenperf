@@ -1020,7 +1020,13 @@ static void jr_fx_reset(void)                   /* (a new bank: every fader has 
 {
     uint32_t i;
     for (i = 0; i < 4u; i++)
-        jr_fxw[i] = -1, jr_fxpos[i] = 0xFF;
+        jr_fxw[i] = -1;
+}
+/* (main.c smk_faders) where fader i stands before it moves (power-on, a new bank): a fast first push from there that
+ * crosses the value takes it over (QA YEI-F-01: the first reading past it was taken as "no position yet") */
+static void jr_fseed(uint32_t i, uint32_t v)
+{
+    jr_fpos[i & 3u] = jr_fxpos[i & 3u] = (uint8_t)v;
 }
 static void jr_ffx(uint32_t i, uint32_t v)
 {

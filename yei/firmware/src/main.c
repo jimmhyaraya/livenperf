@@ -106,6 +106,9 @@ static void smk_faders(void)
 #endif
         if (last[i] == 0xFF || fm1_in.frames < 200u) {   /* (the first readings settle) */
             last[i] = (uint8_t)v;
+#if FELUCCA_JUNO
+            jr_fseed(i, v);                               /* (where it stands: a first push that crosses takes over) */
+#endif
             continue;
         }
         if (v == last[i])

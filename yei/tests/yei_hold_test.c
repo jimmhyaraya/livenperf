@@ -512,6 +512,30 @@ static void t_hold_oct(void)
             ok_dn &= yheld_is(base, 3) && (arp || (ygated_only(base, 3) && yheard(3)));
             CK(ok_dn, "HOLD-6", "%s, %s: OCT- moves it down, back at 0 the chord as played (held %u, notes %u)",
                SYN[s].name, how, t->nheld, ynotes());
+            {                                           /* QA YEI-H-02: down to the edge and back, the chord whole */
+                static const int32_t W[6] = {-1, -2, -3, -4, -3, -2};
+                int32_t at = 0, o, k;
+                uint32_t want[3], okw = 1;
+                for (k = 0; k < 6; k++) {
+                    int fits = 1;
+                    song.octave = W[k];
+                    yrun_ms(60);
+                    for (i = 0; i < 3u; i++) {
+                        o = (int32_t)base[i] + 12 * W[k];
+                        fits &= o >= 0 && o <= 127 && W[k] + 3 >= 0;
+                    }
+                    if (fits)
+                        at = W[k];
+                    for (i = 0; i < 3u; i++)
+                        want[i] = (uint32_t)((int32_t)base[i] + 12 * at);
+                    okw &= yheld_is(want, 3);
+                }
+                song.octave = 0;
+                yrun_ms(300);
+                okw &= yheld_is(base, 3);
+                CK(okw, "HOLD-6", "%s, %s: OCT down to the edge and back: the chord moves whole or not at all (held %u)",
+                   SYN[s].name, how, t->nheld);
+            }
             ykey(2, 1);                                 /* a key still down when OCT moves it, then let go */
             yrun_ms(100);
             song.octave = 1;
