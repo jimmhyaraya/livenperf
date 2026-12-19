@@ -193,6 +193,11 @@ UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
         str_cpy(b, k < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k] : "", 16);
         return 1;
     }
+    if (!ui.home && (on_drum_page() || cur_page()->graph == GR_LGRV)) {   /* (2.3, coordinator on QA's matrix: the four
+                                                          * drum pages are the bank's drums, never a preset's name) */
+        str_cpy(b, "BANK DRUMS", 16);
+        return 1;
+    }
     if (lnp_pv.on && lnp_pv.trk == t)                    /* (SOUNDS browsing: what is heard, Jim 2026-12-04) */
         n = lnp_snd_sel;
     if (lnp_cur == LNP_NONE || n > LNP_PL_DRUM)
@@ -1306,9 +1311,9 @@ UI_SMALL static void lnp_cols_grv(void)    /* (2.3) KNOB 1 the bank's drums (OFF
         str_cpy(val, ix ? "KEYS" : "OFF", sizeof val);
     draw_column(0, "GRV", val, ix >= 2u ? u : "", VAL(0u), -1, ICON_AUTO);
     if (a) {                                             /* (STORE, CLEAR: into / of which USER) */
-        str_cpy(val, "USER ", sizeof val);
-        val[5] = (char)('1' + lnp_gst % LNP_UGR), val[6] = 0;
-        draw_column(1, a == 1u ? "TO" : "OF", val, lnp_ugr(lnp_gst % LNP_UGR) ? "FULL" : "EMPTY", VAL(1u), -1, ICON_AUTO);
+        val[0] = (char)('1' + lnp_gst % LNP_UGR), val[1] = 0;   /* (UX 2.3: "USER 1" + a unit cut to "USER F": the
+                                                          * number as the value, FULL / FREE whole) */
+        draw_column(1, "USER", val, lnp_ugr(lnp_gst % LNP_UGR) ? "FULL" : "FREE", VAL(1u), -1, ICON_AUTO);
     } else {
         draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
     }

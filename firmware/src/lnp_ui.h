@@ -14,6 +14,8 @@ static uint8_t lnp_stage, lnp_stage_last;                       /* LIVEnPERF: th
 static uint8_t lnp_from_stg;                                    /* a sound's page opened from STAGE: HOME goes back there (Jim, O4) */
 static uint8_t lnp_lib_back;                                    /* (2.1, QA N21-03) BANKS again by HOME from a page its button
                                                                  * opened there: its row kept (lnp_midi.c lnp_poll) */
+static uint8_t lnp_pdr, lnp_pdr_r[2];                   /* (2.3, QA VIBE V23-04) a preset's pages opened from the drums: 1 + the
+                                                         * drums' page (0..3) HOME goes back to, their own lnp_ret / lnp_from_stg */
 static uint8_t lnp_ret;                                         /* (2.1) a preset's or the drums' pages opened from another one:
                                                                  * HOME goes back there; 1 + its page, LNP_RET_MIX (lnp_ui.c) */
 #define LNP_RET_MIX 0xFFu

@@ -156,7 +156,7 @@ static int test_uart_ring(void)
     dma_put(pad, sizeof pad);
     um_drain();
     bad += check("uart ring: a burst's last message (note-off) at once",
-                 mi_w - mi_r == 5u && midi_in_q[(mi_w - 1u) % MQ] == 0x003A8008u && ring_clean());
+                 mi_w - mi_r == 5u && midi_in_q[(mi_w - 1u) % MQ] == 0x003A8018u && ring_clean());
     mi_r = mi_w;
 
     ok = 1;                                           /* byte by byte, many times round the ring */
@@ -168,7 +168,7 @@ static int test_uart_ring(void)
             if (i == 2u)
                 ok &= mi_w == w0 + 1u;                /* the note-on with its third byte */
         }
-        ok &= mi_w == w0 + 5u && midi_in_q[(mi_w - 1u) % MQ] == 0x003A8008u && um.rd == dma_w;
+        ok &= mi_w == w0 + 5u && midi_in_q[(mi_w - 1u) % MQ] == 0x003A8018u && um.rd == dma_w;
         mi_r = mi_w;
     }
     bad += check("uart ring: byte-by-byte arrival across the wrap", ok && ring_clean());
@@ -178,7 +178,7 @@ static int test_uart_ring(void)
     ok = mi_w - mi_r == 1u && um.rd != dma_w;        /* the stray byte waits for its successor */
     dma_put((const uint8_t[]){0x80, 0x3C, 0x00}, 3);
     um_drain();
-    ok &= mi_w - mi_r == 2u && midi_in_q[(mi_w - 1u) % MQ] == 0x003C8008u && um.rd == dma_w;
+    ok &= mi_w - mi_r == 2u && midi_in_q[(mi_w - 1u) % MQ] == 0x003C8018u && um.rd == dma_w;
     bad += check("uart ring: a received FD is skipped, not taken for empty", ok && ring_clean());
     mi_r = mi_w;
     return bad;
@@ -233,7 +233,7 @@ int main(void)
         0x80, 60, 0,
     };
     static const uint32_t want[] = {
-        0x643C9009u, 0x653E9009u, 0x0000F81Fu, 0x66409009u, 0x0005C10Cu, 0x0006C10Cu, 0x7F07B00Bu, 0x003C8008u,
+        0x643C9019u, 0x653E9019u, 0x0000F81Fu, 0x66409019u, 0x0005C11Cu, 0x0006C11Cu, 0x7F07B01Bu, 0x003C8018u,
     };
     uint32_t i, bad = 0, n = sizeof want / sizeof want[0];
     for (i = 0; i < sizeof in; i++)
@@ -248,14 +248,14 @@ int main(void)
             bad = 1;
         }
     bad += (uint32_t)check("uart: running status, realtime, SysEx, system common", !bad);
-    {   /* 4-track routing reads the channel from the packet as for USB-MIDI: cable 0, CIN = status >> 4 */
+    {   /* 4-track routing reads the channel from the packet as for USB-MIDI: CIN = status >> 4 (2.3, QA M23-02: cable 1, TRS) */
         static const uint8_t chs[] = {0x90, 60, 1, 0x91, 61, 2, 0x92, 62, 3, 0x99, 36, 4, 0x9F, 63, 5, 0x89, 36, 0};
         uint32_t w0 = mi_w, ok = 1;
         for (i = 0; i < sizeof chs; i++)
             um_byte(chs[i]);
         for (i = 0; i < 6u; i++) {
             uint32_t pkt = midi_in_q[(w0 + i) % MQ], st = chs[3u * i];
-            ok &= mi_w == w0 + 6u && (pkt & 0xFFu) == (st >> 4) && ((pkt >> 8) & 0xFFu) == st &&
+            ok &= mi_w == w0 + 6u && (pkt & 0xFFu) == (0x10u | st >> 4) && ((pkt >> 8) & 0xFFu) == st &&
                   ((pkt >> 16) & 0x7Fu) == chs[3u * i + 1u] && (pkt >> 24) == chs[3u * i + 2u];
         }
         bad += (uint32_t)check("uart: channels 1, 2, 3, 10, 16 -> USB-MIDI packets", ok);

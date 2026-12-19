@@ -198,8 +198,13 @@ int main(void)
     FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* D3: none free */
          drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
          hold(B_SAVE);
-         CHECK(msg_is("NO FREE USER GROOVE") && lnp_drum_grv() == 1u && lnp_grv_edited() && !lnp_unsaved(),
-               "D3: no USER free: said, ROCK edited still, the bank saved (%s)", ui.msg_t ? ui.msg : ""));
+         CHECK(msg_is("NO FREE USER GROOVE") && lnp_drum_grv() == 1u && lnp_grv_edited() && lnp_unsaved(),
+               "D3: no USER free: said, ROCK edited still (unsaved: 2.3, V23-01), the bank saved (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* (2.3, QA VIBE V23-01) */
+         CHECK(lnp_grv_edited() && lnp_unsaved(), "V23-01: the GRID edited: the bank unsaved");
+         press(B_HOME); { uint32_t b0 = lnp_cur; fm1_ms += 1000; knob_now(EN_PRESET, lnp_at(lnp_cur, lnp_spos) > 0 ? -1 : 1);
+         CHECK(lnp_cur == b0 && ui.msg_t && strstr(ui.msg, "NOT SAVED") && lnp_grv_edited(),
+               "V23-01: the next bank asks, the edit kept (%s)", ui.msg); });
     FORK(stage(); press(B_SEQ); press(B_SEQ);           /* D3: not edited: as ever */
          hold(B_SAVE);
          CHECK(msg_is("BANK SAVED") && !lnp_ugr(0) && lnp_drum_grv() == 1u, "D3: not edited: %s", ui.msg_t ? ui.msg : ""));
@@ -251,10 +256,13 @@ int main(void)
              }
              CHECK(!strcmp(seen, "STORE|CLEAR||STORE|"), "D5: KNOB 4: %s", seen);
          }
-         CHECK(!strcmp(col_val(1, 1), "TO") && !strcmp(col_val(1, 0), "USER 1"), "D5: STORE: TO USER 1 (%s %s)",
+         CHECK(!strcmp(col_val(1, 1), "USER") && !strcmp(col_val(1, 0), "1"), "D5: STORE: USER 1 (%s %s)",
                col_val(1, 1), col_val(1, 0));
          knob(EN_K2, 2);
-         CHECK(!strcmp(col_val(1, 0), "USER 3"), "D5: KNOB 2: USER 3");
+         CHECK(!strcmp(col_val(1, 0), "3"), "D5: KNOB 2: USER 3");
+         CHECK((!strcmp(col_val(1, 2), "FREE") || !strcmp(col_val(1, 2), "FULL")) &&
+               text_w(&FONT_S, "8") + 3u + text_w(&FONT_S, "FULL") <= 54u && text_w(&FONT_S, "USER") <= 54u - LABEL_X,
+               "D5: USER n FULL / FREE, whole (UX 2.3: was USER F)");
          press(B_SAVE);
          CHECK(lnp_ugr(2) && lnp_drum_grv() == LNP_NGROOVE + 3u && msg_is("STORED IN USER 3"), "D5: STORE: %s",
                ui.msg_t ? ui.msg : "");
@@ -264,7 +272,7 @@ int main(void)
          press(B_SAVE);
          CHECK(msg_is("STORED IN USER 3"), "D5: SAVE again: stored (%s)", ui.msg);
          knob(EN_K4, 2);
-         CHECK(!strcmp(col_val(3, 0), "CLEAR") && !strcmp(col_val(1, 0), "USER 3"), "D5: CLEAR of USER 3");
+         CHECK(!strcmp(col_val(3, 0), "CLEAR") && !strcmp(col_val(1, 0), "3"), "D5: CLEAR of USER 3");
          press(B_SAVE);
          CHECK(lnp_ugr(2) && ui.arm && strstr(ui.msg, "AGAIN: CLEAR USER 3"), "D5: CLEAR: asked first (%s)", ui.msg);
          press(B_SAVE);
@@ -273,6 +281,36 @@ int main(void)
          for (i = 0; t && i < t->n; i++)
              CHECK((t->a[i] >> 3) != LA_ENTER && (t->a[i] >> 3) != LA_LOAD, "D5: no ENTER, no LOAD (%u)", i));
 
+    {   /* (2.3, QA VIBE V23-05) GLO > SEQ once or more, HOME: back on GLO */
+        uint32_t nseq;
+        for (nseq = 1; nseq <= 3u; nseq++)
+            FORK(uint8_t pg, k; stage(); press(B_GLO); pg = ui.page;
+                 CHECK(cur_page()->fam == FAM_GLO, "V23-05: GLO");
+                 for (k = 0; k < nseq; k++)
+                     press(B_SEQ);
+                 press(B_HOME);
+                 CHECK(!lnp_stage && ui.page == pg, "V23-05: GLO > SEQ x%u > HOME: GLO (stage %d, %x, %s)", nseq, lnp_stage,
+                       g_now(), PAGES[ui.page].title));
+    }
+    /* (2.3, QA VIBE V23-04, UX) a preset's page opened from the drums: HOME back on the drums, then where they go */
+    FORK(stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
+         CHECK(on_drum_page() && drum_page == 1u, "V23-04: STAGE > SEQ x3: KIT");
+         press(B_ENV);
+         CHECK(!on_drum_page() && cur_page()->fam == FAM_ENV, "V23-04: KIT > ENV");
+         press(B_HOME);
+         CHECK(on_drum_page() && drum_page == 1u, "V23-04: ENV, HOME: KIT (%x)", g_now());
+         press(B_HOME);
+         CHECK(lnp_stage, "V23-04: KIT, HOME: STAGE"));
+    FORK(stage(); press(B_SAVE); knob(EN_PRESET, 1); press(B_SEQ);
+         CHECK(g_now() == GR_LGRV, "V23-04: BANKS > SEQ: GROOVE");
+         press(B_EDIT); press(B_FX);
+         CHECK(cur_page()->fam == FAM_FX, "V23-04: GROOVE > EDIT > FX");
+         press(B_HOME);
+         CHECK(cur_page()->fam == FAM_EDIT, "V23-04: FX, HOME: EDIT");
+         press(B_HOME);
+         CHECK(g_now() == GR_LGRV, "V23-04: EDIT, HOME: GROOVE (%x)", g_now());
+         press(B_HOME);
+         CHECK(g_now() == GR_LLIB, "V23-04: GROOVE, HOME: BANKS (%x)", g_now()));
     /* D6: HOME's four origins, and none */
     FORK(stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          CHECK(on_drum_page() && drum_page == 1u, "D6: STAGE > SEQ x3: KIT");
@@ -313,6 +351,7 @@ int main(void)
          stage(); press(B_SEQ);
          for (i = 0; i < 5u; i++) {
              CHECK(foot_is(W[i], i % 4u + 1u, 4u), "D7: SEQ %u: %s %u/%u (%s)", i, lnp_view.title, lnp_view.k, lnp_view.n, W[i]);
+             CHECK(!strcmp(lnp_view.sound, "BANK DRUMS"), "the footer: BANK DRUMS (%s)", lnp_view.sound);
              if (i < 4u)
                  press(B_SEQ);
          }
