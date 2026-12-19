@@ -1643,13 +1643,9 @@ static void events_block(uint32_t n)
         if (t->armp && !t->p[P_AMODE]) {
             if (t->arp_note)
                 arp_silence(t);
-            if (YEI && t->p[P_AHOLD] && t->aholdp)
-                hold_sound(t);                        /* Yei 0.2: HOLD on: the latched chord sounds on, held */
-            else {
-                t->nheld = 0;
-                t->arp_phys = 0;
-                arp_keys(t, 0);
-            }
+            t->nheld = 0;                             /* (Yei 0.4, Jim: with HOLD on too, the latched chord goes; */
+            t->arp_phys = 0;                          /* HOLD stays on and holds the next chord played) */
+            arp_keys(t, 0);
         } else if (!t->armp && t->p[P_AMODE]) {
             if (YEI && t->p[P_AHOLD] && t->aholdp && t->nheld) {   /* Yei 0.2: HOLD's notes become the latched arp chord */
                 uint8_t nh = t->nheld;

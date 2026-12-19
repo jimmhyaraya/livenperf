@@ -5,8 +5,8 @@
  *   HOLD-2  a new chord: played after every key was let go it replaces the held one; a key played while others are
  *           down joins it (the ARP latch's rule: arp_phys); a key down when HOLD goes off sounds on until let go;
  *           keys down when HOLD goes on are held
- *   HOLD-3  ARP on with HOLD's notes: they become the latched arp chord (their own voices end); ARP off: the latched
- *           chord sounds on, held; HOLD off then: nothing
+ *   HOLD-3  ARP on with HOLD's notes: they become the latched arp chord (their own voices end); ARP off (0.4): the
+ *           latched chord goes, HOLD stays on and holds the next chord; HOLD off then: nothing
  *   HOLD-4  a preset load (the same synth, another synth) with HOLD's notes: they sound on the new preset (or end
  *           cleanly on an engine switch); MIDI IN notes held; All Notes Off / All Sound Off end them
  *   HOLD-5  a fuzz (keys, MIDI IN, HOLD, ARP, preset loads, All Notes Off, BPM): while HOLD holds without the ARP every
@@ -291,8 +291,15 @@ static void t_arp_handover(void)
         yrun_ms(300);
         t->p[P_AMODE] = 0;
         yrun_ms(500);
-        CK(yheard(2) && t->nheld == 2u && !t->arp_note, "HOLD-3", "%s: ARP off with HOLD: the latched chord sounds on "
-           "(notes %u, held %u)", SYN[s].name, ynotes(), t->nheld);
+        CK(!ygates() && !t->nheld && !t->arp_note && t->p[P_AHOLD], "HOLD-3", "%s: ARP off with HOLD (0.4): the latched "
+           "chord goes, HOLD stays on (gates %u, held %u)", SYN[s].name, ygates(), t->nheld);
+        ykey(4, 1);                                     /* .. and holds the next chord played */
+        ykey(7, 1);
+        ykey(4, 0);
+        ykey(7, 0);
+        yrun_ms(300);
+        CK(yheard(2) && t->nheld == 2u, "HOLD-3", "%s: then a chord: held (notes %u, held %u)", SYN[s].name, ynotes(),
+           t->nheld);
         t->p[P_AHOLD] = 0;
         yrun_ms(500);
         CK(!ygates() && !t->nheld, "HOLD-3", "%s: then HOLD off: silence (gates %u)", SYN[s].name, ygates());
