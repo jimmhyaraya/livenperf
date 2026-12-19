@@ -5,7 +5,7 @@
  *   K1..K8   VOICES:  SPREAD (the voices across the stereo; Yei 0.3: the registrations are the pads'), SUB 16',
  *                     BODY 8' 4', TOP
  *                     (-8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, LEVEL
- *            VIBRATO: VIB DEPTH (LFO > PITCH), VIB RATE (the LFO's), - (empty, 0.3: ROTARY is the pad's), VIB DELAY (the
+ *            VIBRATO: VIB DEPTH (LFO > PITCH), VIB RATE (the LFO's), ROTARY (0.4, JJ: OFF SLOW FAST, as the pad), VIB DELAY (the
  *                     LFO's fade-in),
  *                     CHORUS (the send), REVERB (the send), TREMOLO (LFO > AMP), GLIDE
  *            FX:      J-106's
@@ -117,7 +117,7 @@ const yei_panel_t YEI_PCOMBO = {
                               {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
                               {"DRV", "DRIVE", P_E6, 0, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YC_PA},
         {"VIBRATO", YC_COL1, {{"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "VIB RATE", P_LRATE, 0, 0},
-                               {"", "", YEI_K_NONE, 0, 0}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
+                               {"ROT", "ROTARY", P_E7, 1, 0}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
                                {"CHO", "CHORUS", P_CHOR, 0, 0}, {"REV", "REVERB", P_REV, 0, YC_COLFX},
                                {"TRM", "TREMOLO", P_LD_AMP, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}, YC_PL},
         YEI_FX_PAGE_C(YC_COLFX, YC_PC),
