@@ -59,9 +59,9 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
   <span class="lang"><a href="../" hreflang="en" lang="en">EN</a> · <b>ES</b></span>
 </div>
 
-<h1>LIVEnPERF Yei Edition<small>Manual de uso · firmware para el M-VAVE SMK-37 Pro y Elite · versión 0.2 (beta)</small><!-- YEI-CHECK: ¿0.2 publicada? (firmware d12ef12; build de prueba 0.2-test) --></h1>
+<h1>LIVEnPERF Yei Edition<small>Manual de uso · firmware para el M-VAVE SMK-37 Pro y Elite · versión 0.3 (beta)</small><!-- YEI-CHECK: 0.3 = firmware 85179ed --></h1>
 
-<div class="beta"><b>Beta.</b> Esta es una versión de prueba (0.2-test). La versión 0.1 se probó en un SMK-37 Elite real; todavía no en el Pro. <!-- YEI-CHECK: estado de las pruebas en hardware de 0.2 --> Instálala bajo tu propio riesgo, guarda un respaldo y <b>prueba tus sonidos antes de tocar en vivo</b>.</div>
+<div class="beta"><b>Beta.</b> Esta es una versión de prueba (0.3). La probó en un SMK-37 Elite real el tecladista para quien se hizo; la versión para el Pro es el mismo firmware, pero todavía no se ha probado en un Pro. Instálala bajo tu propio riesgo, guarda un respaldo y <b>prueba tus sonidos antes de tocar en vivo</b>.</div>
 
 <div class="box">
 <h3>Las tres cosas que hay que recordar</h3>
@@ -81,11 +81,11 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><a href="#screen">La pantalla y las luces</a></li>
 <li><a href="#power">Al encender</a></li>
 <li><a href="#choose">Elegir un sintetizador y un preset</a>
-  <ol><li><a href="#groups">Grupos</a></li><li><a href="#synthjump">Saltar a otro sinte</a></li><li><a href="#patch">El navegador PATCH</a></li><li><a href="#user">Tus lugares U</a></li></ol></li>
+  <ol><li><a href="#lists">Una lista por sinte</a></li><li><a href="#synthjump">Cambiar de sinte</a></li><li><a href="#patch">El navegador PATCH</a></li><li><a href="#user">Tus sonidos USER</a></li></ol></li>
 <li><a href="#save">Editar y guardar</a>
   <ol><li><a href="#bt">Guardar (BT)</a></li><li><a href="#write">WRITE: guardar como</a></li><li><a href="#factory">Volver a fábrica</a></li><li><a href="#saved">Qué guarda un preset</a></li></ol></li>
-<li><a href="#knobs">Perillas, valores y faders</a>
-  <ol><li><a href="#values">Cómo se leen los valores</a></li><li><a href="#faders">Faders y FADER BANK</a></li><li><a href="#keys">Teclas, octava, velocity y ruedas</a></li></ol></li>
+<li><a href="#knobs">Perillas, pads, valores y faders</a>
+  <ol><li><a href="#values">Cómo se leen los valores</a></li><li><a href="#padspage">La página PADS</a></li><li><a href="#faders">Faders y FADER BANK</a></li><li><a href="#keys">Teclas, octava, velocity y ruedas</a></li></ol></li>
 <li><a href="#synths">Los cinco sintetizadores</a>
   <ol><li><a href="#j106">J-106</a></li><li><a href="#jmono">J-MINI</a></li><li><a href="#jfive">J-PRO</a></li><li><a href="#jcombo">J-FISA</a></li><li><a href="#j80">J-C80</a></li></ol></li>
 <li><a href="#fx">Efectos</a>
@@ -94,7 +94,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><a href="#scale">Escala y teclas de acorde</a></li>
 <li><a href="#other">Los otros botones</a></li>
 <li><a href="#menu">MENU</a>
-  <ol><li><a href="#menu-open">Abrir y cerrar MENU</a></li><li><a href="#menu-move">Moverse y cambiar un valor</a></li><li><a href="#m-display">DISPLAY</a></li><li><a href="#m-control">CONTROL</a></li><li><a href="#m-audio">AUDIO (velocity)</a></li><li><a href="#m-midi">MIDI</a></li><li><a href="#m-system">SYSTEM</a></li><li><a href="#about">INFO y ABOUT</a></li></ol></li>
+  <ol><li><a href="#menu-open">Abrir y cerrar MENU</a></li><li><a href="#menu-move">Moverse y cambiar un valor</a></li><li><a href="#m-display">DISPLAY</a></li><li><a href="#m-control">CONTROL</a></li><li><a href="#m-audio">AUDIO</a></li><li><a href="#m-velo">VELO (velocity)</a></li><li><a href="#m-midi">MIDI</a></li><li><a href="#m-system">SYSTEM</a></li><li><a href="#about">INFO y ABOUT</a></li></ol></li>
 <li><a href="#midi">MIDI y USB</a></li>
 <li><a href="#install">Instalar, actualizar y volver atrás</a></li>
 <li><a href="#faq">Problemas y preguntas frecuentes</a></li>
@@ -105,309 +105,325 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </nav>
 
 <h2 id="what">1. Qué es</h2>
-<p>LIVEnPERF Yei Edition es un firmware para el M-VAVE SMK-37 Pro y Elite. Convierte el teclado en cinco sintetizadores. Lo enciendes y tocas: no hay que programar nada antes.</p>
-<p>Nació del pedido de un tecladista profesional. Quería que los sintes que más usa funcionaran de la misma forma: cada parámetro como una barra en la pantalla, los pads como interruptores, listo para tocar.</p>
+<p>LIVEnPERF Yei Edition es un firmware para el M-VAVE SMK-37 Pro y Elite. Convierte el teclado en cinco sintetizadores. Lo enciendes y tocas: no hay nada que programar antes.</p>
+<p>Nació del pedido de un tecladista profesional. Quería que los sintes que más usa funcionaran igual: cada ajuste como una barra en la pantalla, los pads como interruptores, listo para tocar.</p>
 <div class="wrap"><table>
-<tr><th>Sinte</th><th>Qué es</th><th>Grupos de presets</th></tr>
-<tr><td>J-106</td><td>un polifónico de seis voces de los 80, con su chorus</td><td>A, B, C, D</td></tr>
-<tr><td>J-MINI</td><td>un monofónico de tres osciladores y filtro de 24 dB, para bajos y solos</td><td>M</td></tr>
-<tr><td>J-PRO</td><td>un polifónico de cinco voces con modulación entre sus osciladores</td><td>P</td></tr>
-<tr><td>J-FISA</td><td>un órgano combo de los 60</td><td>O</td></tr>
-<tr><td>J-C80</td><td>un sinte de ocho voces con dos capas por nota, para bronces, cuerdas y colchones</td><td>E</td></tr>
+<tr><th>Sinte</th><th>Qué es</th><th>Presets</th></tr>
+<tr><td>J-106</td><td>un polifónico de seis voces de los 80, con su chorus</td><td>1–256</td></tr>
+<tr><td>J-MINI</td><td>un monofónico de tres osciladores y filtro de 24 dB, para bajos y leads</td><td>1–24</td></tr>
+<tr><td>J-PRO</td><td>un polifónico de cinco voces con modulación entre sus osciladores</td><td>1–24</td></tr>
+<tr><td>J-FISA</td><td>un órgano combo de los 60</td><td>1–24</td></tr>
+<tr><td>J-C80</td><td>un sinte de ocho voces con dos capas por nota, para bronces, cuerdas y colchones</td><td>1–24</td></tr>
 </table></div>
+<p>Tus propios sonidos tienen su propia lista, <b>USER</b> 1–32.</p>
 <p>Los cinco se tocan igual:</p>
 <ul>
-<li>Las <b>8 perillas</b> ajustan el sonido. Tienen 3 páginas; la pantalla siempre muestra los ocho valores como barras.</li>
-<li>Los <b>16 pads</b> son los interruptores del sinte. Un pad encendido está activo.</li>
-<li>Los <b>4 faders</b> dan forma a cada nota: ATTACK, DECAY, SUSTAIN, RELEASE.</li>
-<li><kbd>&lt;</kbd> / <kbd>&gt;</kbd> cambian de preset. <kbd>PATCH</kbd> te deja elegir cualquier preset.</li>
+<li>Las <b>8 perillas</b> ajustan el sonido. Tienen 3 páginas; la pantalla siempre muestra los ocho valores como barras. Una cuarta página, PADS, muestra los 16 pads.</li>
+<li>Los <b>16 pads</b> son los interruptores del sinte. Un pad encendido está activo. El pad 1 (KNOBS), el 2 (RANGE), el 3 (MANUAL) y el 16 (SYNTH) son iguales en todos los sintes.</li>
+<li>Los <b>4 faders</b> dan forma a cada nota: ATTACK, DECAY, SUSTAIN, RELEASE. <kbd>FADER BANK</kbd> los convierte en niveles de efectos.</li>
+<li><kbd>&lt;</kbd> / <kbd>&gt;</kbd> cambian de preset. El <b>pad 16</b> (SYNTH) cambia de sinte. <kbd>PATCH</kbd> te deja elegir cualquier preset.</li>
 <li><kbd>BT</kbd> guarda. Mantener <kbd>PATCH</kbd> abre MENU, los ajustes del teclado.</li>
 </ul>
-<p>El teclado toca un sinte a la vez. No hay secuenciador: <kbd>SEQ</kbd>, <kbd>SEQ PLAY</kbd> y <kbd>SEQ REC</kbd> hacen otras cosas (mira cada sinte y <a href="#factory">volver a fábrica</a>).</p>
+<p>El teclado toca un sinte a la vez. No hay secuenciador: <kbd>SEQ</kbd>, <kbd>SEQ PLAY</kbd> y <kbd>SEQ REC</kbd> hacen otras cosas (ve cada sinte y <a href="#factory">volver a fábrica</a>).</p>
 
 <h2 id="start">2. Tus primeros diez minutos</h2>
-<p>Sigue estos pasos una vez, en orden. Cada paso dice qué tocar y qué muestra la pantalla. Nada de esto puede dañar tus sonidos: el último paso muestra cómo deshacer un guardado.</p>
+<p>Sigue estos pasos una vez, en orden. Cada paso dice qué presionar y qué muestra la pantalla. Nada de esto puede dañar tus sonidos: el último paso muestra cómo deshacer un guardado.</p>
 <ol class="steps">
 <li><b>Enciende.</b> Espera unos segundos.
-  <span class="see">la imagen de LIVEnPERF con "Yei Edition" y luego la pantalla del sinte: el nombre del sinte arriba a la izquierda (J-106), el nombre del preset en grande en una franja de color (la primera vez: <i>Brass</i>), ocho barras y, abajo, GROUP A, BANK 1 y el número 1.</span> <!-- YEI-CHECK: el primer encendido después de instalar abre A11 Brass (jr_boot vuelve a A11; confirmar en un equipo recién instalado) --></li>
-<li><b>Toca.</b> Toca las teclas. Si no oyes nada, mira <a href="#nosound">No hay sonido</a>. El volumen está en la página 3 de perillas: toca <kbd>KNOB BANK</kbd> dos veces y gira <b>K1</b> (VOLUME). Toca <kbd>KNOB BANK</kbd> una vez más para volver a la página 1.
-  <span class="see">las barras cambian con cada página, y el nombre de la página aparece arriba a la derecha (VCF, DCO, FX en J-106).</span></li>
+  <span class="see">la imagen de LIVEnPERF con "Yei Edition", luego la pantalla del sinte: el nombre del sinte arriba a la izquierda (J-106), el nombre del preset en grande sobre una franja de color (la primera vez: <i>Brass</i>), ocho barras, y abajo J-106 106, FADERS ENV, la palabra PRESET y el número 1.</span> <!-- YEI-CHECK: el primer encendido después de instalar abre J-106 1 Brass (jr_boot vuelve a él; confirmar en una unidad nueva) --></li>
+<li><b>Toca.</b> Toca las teclas. Si no oyes nada, ve <a href="#nosound">Sin sonido</a>. El volumen está en la página 3 de perillas: presiona <kbd>KNOB BANK</kbd> dos veces y gira <b>K1</b> (VOLUME). Presiona <kbd>KNOB BANK</kbd> dos veces más para volver a la página 1 (en el camino pasas por PADS, un dibujo de los 16 pads).
+  <span class="see">las barras cambian con cada página, y el nombre de la página aparece arriba a la derecha (VCF, DCO, FX, PADS en J-106).</span></li>
 <li><b>Cambia de preset.</b> Toca <kbd>&gt;</kbd>. Toca <kbd>&lt;</kbd> para volver.
   <span class="see">un nombre nuevo en la franja y un número nuevo abajo a la derecha (2, y luego 1 otra vez).</span></li>
-<li><b>Cambia de sinte.</b> Mantén <kbd>&gt;</kbd> hasta que cambie el sonido (algo más de medio segundo) y suelta. Repite para recorrer los cinco. Mantén <kbd>&lt;</kbd> para volver.
-  <span class="see">el nombre del sinte arriba (J-MINI, luego J-PRO, J-FISA, J-C80 y otra vez J-106), un color nuevo, barras nuevas y luces de pads nuevas. Abajo, el grupo M, P, O o E.</span></li>
-<li><b>Gira una perilla.</b> Gira <b>K1</b> despacio, un clic a la vez, y luego más rápido.
+<li><b>Cambia de sinte.</b> Toca el <b>pad 16</b> (SYNTH, el último pad de la fila de abajo). Tócalo de nuevo para recorrer los cinco. (Mantener <kbd>&gt;</kbd> un poco más de medio segundo hace lo mismo; mantener <kbd>&lt;</kbd> va hacia atrás.)
+  <span class="see">el nombre del sinte arriba (J-MINI, luego J-PRO, J-FISA, J-C80, y J-106 otra vez), un color nuevo, barras nuevas y luces de pads nuevas. El pad 16 se enciende del color del sinte en que estás.</span></li>
+<li><b>Gira una perilla.</b> Gira <b>K1</b> despacio, de a un clic, y luego más rápido.
   <span class="see">la primera barra se mueve y tiene un marco blanco; su nombre completo y su valor (0.0 a 10.0) aparecen sobre las barras. Aparece un <b>asterisco</b> (*) después del nombre del preset: el sonido cambió pero no está guardado.</span></li>
-<li><b>Mueve un fader.</b> Sube y baja <b>F1</b> (ATTACK) hasta los extremos.
-  <span class="see">por un momento las barras dejan paso a la envolvente: la del preset en gris, la de los faders en color, y una flecha bajo cada fader. El fader empieza a actuar cuando pasa por el valor del preset (entonces la flecha se va).</span></li>
+<li><b>Mueve un fader.</b> Mueve <b>F1</b> (ATTACK) hasta arriba y hasta abajo.
+  <span class="see">por un momento las barras dejan su lugar a la envolvente: la del preset en gris, la de los faders en color, y una flecha bajo cada fader. Arriba, el nombre del fader con UP o DOWN hasta que llega al valor del propio preset; ahí empieza a actuar y la flecha se va.</span></li>
 <li><b>Guarda.</b> Toca <kbd>BT</kbd>.
   <span class="see">SAVED arriba. El asterisco se va y aparece una etiqueta blanca <b>EDITED</b> en la franja de abajo: este preset ahora se abre con tu versión.</span></li>
-<li><b>Abre MENU.</b> Presiona y <b>mantén</b> <kbd>PATCH</kbd>. Sigue presionando cerca de un segundo, hasta que cambie la pantalla, y suelta. (Un toque corto abre el navegador PATCH, con los pads morados; toca <kbd>PATCH</kbd> otra vez para cerrarlo y prueba manteniendo más tiempo.)
-  <span class="see">MENU arriba a la izquierda, cinco pestañas (DISPLAY, CONTROL, AUDIO, MIDI, SYSTEM) y una lista de filas. La fila naranja es la seleccionada.</span></li>
-<li><b>Recorre el menú.</b> Gira <b>K3</b> para ir de pestaña en pestaña. Gira <b>K4</b>, o toca <kbd>&lt;</kbd> / <kbd>&gt;</kbd>, para moverte entre filas. Detente en AUDIO.
-  <span class="see">la pestaña en la que estás es roja y muestra su nombre; las filas cambian con ella.</span></li>
+<li><b>Abre MENU.</b> Presiona y <b>mantén</b> <kbd>PATCH</kbd>. Sigue manteniendo cerca de un segundo, hasta que la pantalla cambie, y suelta. (Un toque corto abre el navegador PATCH, con los pads morados; toca <kbd>PATCH</kbd> otra vez para cerrarlo y prueba manteniendo más tiempo.)
+  <span class="see">MENU arriba a la izquierda, seis pestañas (DISPLAY, CONTROL, AUDIO, VELO, MIDI, SYSTEM) y una lista de filas. La fila naranja es la seleccionada.</span></li>
+<li><b>Recorre.</b> Gira <b>K3</b> para pasar de pestaña en pestaña. Gira <b>K4</b>, o presiona <kbd>&lt;</kbd> / <kbd>&gt;</kbd>, para moverte entre filas. Detente en VELO.
+  <span class="see">la pestaña en que estás es roja y muestra su nombre; las filas cambian con ella.</span></li>
 <li><b>Sal de MENU.</b> Toca <kbd>PATCH</kbd>.
   <span class="see">otra vez la pantalla del sinte, como la dejaste.</span></li>
-<li><b>Deshaz el guardado</b> (solo si quieres recuperar el sonido de fábrica). Mantén <kbd>SEQ REC</kbd> 2 segundos.
-  <span class="see">HOLD: BACK TO FACTORY y luego BACK TO FACTORY. La etiqueta EDITED se va.</span></li>
+<li><b>Deshaz el guardado</b> (solo si quieres el sonido de fábrica de vuelta). Mantén <kbd>SEQ REC</kbd> 2 segundos.
+  <span class="see">HOLD: BACK TO FACTORY, luego BACK TO FACTORY. La etiqueta EDITED se va.</span></li>
 </ol>
 
 <div class="box" id="lost">
 <h3>Si te pierdes</h3>
-<p>Siempre puedes volver a la pantalla del sinte (la que tiene el nombre del preset y las ocho barras):</p>
+<p>Siempre puedes volver a la pantalla del sinte (la del nombre del preset y las ocho barras):</p>
 <ol>
-<li><b>Suelta</b> todos los botones. Algunos botones solo muestran una página mientras los mantienes (<kbd>FX</kbd>, <kbd>SCALE</kbd>, <kbd>GLOBE</kbd>, <kbd>PARA</kbd>).</li>
-<li>Si la pantalla hace una pregunta (termina en <b>?</b>), toca <kbd>OCT−</kbd>. Eso es NO.</li>
+<li><b>Suelta</b> todos los botones. Algunos botones muestran una página solo mientras los mantienes (<kbd>FX</kbd>, <kbd>SCALE</kbd>, <kbd>GLOBE</kbd>).</li>
+<li>Si la pantalla hace una pregunta (termina en <b>?</b>), presiona <kbd>OCT−</kbd>. Eso es NO.</li>
 <li><b>Toca <kbd>PATCH</kbd></b>. Cierra MENU, las páginas FX, ARP y SCALE y cualquier otra página.</li>
 <li>Si los pads están <b>morados</b> (navegador PATCH) o <b>rojos</b> (WRITE), toca <kbd>PATCH</kbd> una vez más.</li>
 <li>Si la pantalla está oscura, toca cualquier control: el primer toque solo la despierta.</li>
 </ol>
-<p>No se pierde nada de lo que hiciste en el camino: los ajustes de MENU se conservan, y un sonido cambiado mantiene su asterisco hasta que lo guardes o cargues otro preset.</p>
+<p>No pierdes nada de lo que hiciste en el camino: los ajustes de MENU se mantienen, y un sonido cambiado conserva su asterisco hasta que lo guardes o cargues otro preset.</p>
 </div>
 
 <h2 id="panel">3. El panel de un vistazo</h2>
-<p>Este manual usa los nombres impresos en el teclado. <kbd>OCT−</kbd> y <kbd>OCT+</kbd> son los dos botones de octava. Las ocho perillas son <b>K1 a K8</b> de izquierda a derecha, los cuatro faders <b>F1 a F4</b> de izquierda a derecha. Los pads 1 a 8 son la fila de arriba; los pads 9 a 16, la fila de abajo. <!-- YEI-CHECK: etiquetas impresas (OCTAVE −/+, el botón del globo) y la numeración de perillas y pads contra los paneles del SMK-37 Elite y Pro --></p>
-<p>Esto hace cada control en la pantalla del sinte. En otras pantallas algunos controles cambian: mira <a href="#other">los otros botones</a> y <a href="#menu">MENU</a>.</p>
+<p>Este manual usa los nombres impresos en el teclado. <kbd>OCT−</kbd> y <kbd>OCT+</kbd> son los dos botones de octava. Las ocho perillas son <b>K1 a K8</b> de izquierda a derecha, los cuatro faders <b>F1 a F4</b> de izquierda a derecha. Los pads 1 a 8 son la fila de arriba, los pads 9 a 16 la fila de abajo. <!-- YEI-CHECK: rótulos impresos (OCTAVE −/+, el botón del globo) y la numeración de perillas y pads contra los paneles del SMK-37 Elite y Pro --></p>
+<p>Esto es lo que hace cada control en la pantalla del sinte. En otras pantallas algunos controles cambian: ve <a href="#other">los otros botones</a> y <a href="#menu">MENU</a>.</p>
 <div class="wrap"><table class="how">
 <tr><th>Control</th><th>Toque</th><th>Mantener</th></tr>
 <tr><td>Teclas (37)</td><td>tocan el sinte</td><td>—</td></tr>
-<tr><td><kbd>OCT−</kbd> <kbd>OCT+</kbd></td><td>bajan / suben una octava el teclado. En el navegador PATCH: el grupo anterior / siguiente. En MENU: cambian el valor</td><td>los dos juntos 5 s: modo de actualización (mira <a href="#install">instalar</a>)</td></tr>
+<tr><td><kbd>OCT−</kbd> <kbd>OCT+</kbd></td><td>teclado una octava abajo / arriba (con HOLD activo, el acorde sostenido también se mueve). En el navegador PATCH: los 64 presets anteriores / siguientes, y luego el sinte anterior / siguiente. En MENU: cambian el valor</td><td>los dos juntos 5 s: modo de actualización (ve <a href="#install">instalar</a>)</td></tr>
 <tr><td>Rueda de pitch</td><td>dobla la afinación (±2 semitonos)</td><td>—</td></tr>
-<tr><td>Rueda de modulación</td><td>J-106: vibrato. No se usa en los otros cuatro sintes</td><td>—</td></tr>
-<tr><td>K1–K8</td><td>los ocho parámetros de la página de perillas que se ve</td><td>—</td></tr>
-<tr><td>Pads 1–16</td><td>los interruptores del sinte. En el navegador PATCH: banco y número</td><td>—</td></tr>
-<tr><td>Faders F1–F4</td><td>ATTACK, DECAY, SUSTAIN, RELEASE (<kbd>FADER BANK</kbd> lo cambia)</td><td>—</td></tr>
+<tr><td>Rueda de modulación</td><td>vibrato, en los cinco sintes</td><td>—</td></tr>
+<tr><td>K1–K8</td><td>los ocho ajustes de la página de perillas que se muestra</td><td>—</td></tr>
+<tr><td>Pads 1–16</td><td>los interruptores del sinte: pad 1 KNOBS, 2 RANGE, 3 MANUAL y 16 SYNTH en todos los sintes. En el navegador PATCH: página y preset</td><td>—</td></tr>
+<tr><td>Faders F1–F4</td><td>ATTACK, DECAY, SUSTAIN, RELEASE, o VOLUME, REV LEVEL, DLY LEVEL, DRIVE (<kbd>FADER BANK</kbd>)</td><td>—</td></tr>
 <tr><td><kbd>KNOB BANK</kbd></td><td>siguiente página de perillas (igual que el pad 1). En las páginas FX, ARP y SCALE y en MENU: abre / cierra MENU</td><td>—</td></tr>
-<tr><td><kbd>FADER BANK</kbd></td><td>qué ajustan los faders: ENV → LEVEL → PAN → REV → DLY</td><td>—</td></tr>
-<tr><td><kbd>&lt;</kbd> <kbd>&gt;</kbd></td><td>preset anterior / siguiente. En MENU: fila anterior / siguiente</td><td>0.6 s: sinte anterior / siguiente</td></tr>
+<tr><td><kbd>FADER BANK</kbd></td><td>qué ajustan los faders: ENV ↔ FX. El pie de pantalla muestra cuál</td><td>—</td></tr>
+<tr><td><kbd>&lt;</kbd> <kbd>&gt;</kbd></td><td>preset anterior / siguiente del sinte que estás tocando. En MENU: fila anterior / siguiente</td><td>0.6 s: sinte anterior / siguiente</td></tr>
 <tr><td><kbd>PATCH</kbd></td><td>navegador PATCH sí / no. Desde cualquier otra página o MENU: vuelve a la pantalla del sinte</td><td><b>cerca de 1 s: MENU</b> (en cualquier pantalla)</td></tr>
-<tr><td><kbd>BT</kbd></td><td>guarda sobre este preset</td><td>2 s: WRITE (guardar como sonido U)</td></tr>
-<tr><td><kbd>SEQ</kbd></td><td colspan="2">la función propia del sinte (mira cada sinte)</td></tr>
-<tr><td><kbd>SEQ PLAY</kbd></td><td colspan="2">la función propia del sinte (mira cada sinte)</td></tr>
+<tr><td><kbd>BT</kbd></td><td>guarda sobre este preset</td><td>2 s: WRITE (guardar como sonido USER)</td></tr>
+<tr><td><kbd>SEQ</kbd></td><td colspan="2">la función propia del sinte (ve cada sinte)</td></tr>
+<tr><td><kbd>SEQ PLAY</kbd></td><td colspan="2">la función propia del sinte (ve cada sinte)</td></tr>
 <tr><td><kbd>SEQ REC</kbd></td><td>nada</td><td>2 s: volver a fábrica</td></tr>
-<tr><td><kbd>ARP</kbd></td><td>ajustes del arpegiador</td><td>—</td></tr>
-<tr><td><kbd>FX</kbd></td><td>ajustes de efectos</td><td>efectos de interpretación en las teclas mientras lo mantienes (mira <a href="#other">los otros botones</a>)</td></tr>
-<tr><td><kbd>SCALE</kbd></td><td>escala y teclas de acorde</td><td>escala rápida: una tecla elige la tónica (mira <a href="#scale">escala</a>)</td></tr>
-<tr><td><kbd>CHORD</kbd> <kbd>NOTE REPEAT</kbd> <kbd>PARA</kbd></td><td>no se usan: la pantalla dice ON THE PANEL</td><td>PARA: una página que no necesitas (mira <a href="#other">los otros botones</a>)</td></tr>
-<tr><td><kbd>GLOBE</kbd></td><td>una página que no necesitas (toca <kbd>PATCH</kbd> para salir)</td><td>MIDI LEARN, tempo con tap y silencio (mira <a href="#other">los otros botones</a>)</td></tr>
+<tr><td><kbd>ARP</kbd></td><td>arpegiador sí / no</td><td>0.6 s: ajustes del arpegiador</td></tr>
+<tr><td><kbd>NOTE REPEAT</kbd></td><td>HOLD sí / no: las notas siguen sonando después de soltarlas (ve <a href="#hold">HOLD</a>)</td><td>—</td></tr>
+<tr><td><kbd>FX</kbd></td><td>ajustes de efectos</td><td>efectos de interpretación en las teclas mientras lo mantienes (ve <a href="#other">los otros botones</a>)</td></tr>
+<tr><td><kbd>SCALE</kbd></td><td>escala y teclas de acorde</td><td>escala rápida: una tecla fija la tónica (ve <a href="#scale">escala</a>)</td></tr>
+<tr><td><kbd>CHORD</kbd> <kbd>PARA</kbd></td><td>no se usan: la pantalla dice ON THE PANEL</td><td>—</td></tr>
+<tr><td><kbd>GLOBE</kbd></td><td>una página que no necesitas (toca <kbd>PATCH</kbd> para salir)</td><td>MIDI LEARN, tap tempo y silencio (ve <a href="#other">los otros botones</a>)</td></tr>
 </table></div>
 
 <h2 id="screen">4. La pantalla y las luces</h2>
 <p>La pantalla del sinte está hecha para leerse a un metro de distancia. Tiene cuatro franjas, de arriba abajo:</p>
 <ul>
-<li><b>Barra de estado</b>: el nombre del sinte (J-106, J-MINI, J-PRO, J-FISA, J-C80) con la firma manuscrita <i>Yei</i>. Cuando están activos, también muestra el modo del arpegiador, HOLD (en ámbar) y el chorus de J-106 (CH I, CH II, CH I+II). A la derecha: el nombre de la página de perillas en su color (PATCH o WRITE en esos modos, ENV mientras se mueve un fader). Un mensaje reemplaza la barra por un momento.</li>
-<li><b>Franja del nombre</b>: el nombre del preset, en grande, sobre el color del sinte. Un <b>asterisco</b> después del nombre significa que cambiaste el sonido y no lo guardaste. Un nombre largo se dibuja más angosto para que quepa.</li>
-<li><b>Centro</b>: las ocho barras de perillas de la página. La perilla que tocaste al último tiene un marco blanco; su nombre completo y su valor están arriba. Una perilla que va de menos a más dibuja su barra desde el medio. Durante cerca de 1.5 s después de mover un fader, el centro muestra la envolvente. En el navegador PATCH y en WRITE muestra ocho presets.</li>
-<li><b>Franja de abajo</b>: GROUP y su letra, un texto corto del modelo (106, 60, MINI, PRO, FISA, C80, USER), la etiqueta blanca <b>EDITED</b> cuando guardaste tu propia versión, luego BANK y su número, y el número del preset en cifras grandes.</li>
+<li><b>Barra de estado</b>: el nombre del sinte (J-106, J-MINI, J-PRO, J-FISA, J-C80) con la firma manuscrita <i>Yei</i>. Cuando están activos, también muestra el modo del arpegiador después de un punto ámbar, HOLD (en ámbar; solo <b>H</b> cuando falta espacio) y el chorus de J-106 (CH I, CH II, CH I+II). A la derecha: el nombre de la página de perillas en su color (PADS en la cuarta página, PATCH o WRITE en esos modos, ENV mientras se mueve un fader). Un mensaje reemplaza la barra por al menos 1.5 s; uno nuevo toma su lugar de inmediato.</li>
+<li><b>Franja del nombre</b>: el nombre del preset, en grande, sobre el color del sinte. Un <b>asterisco</b> después significa que cambiaste el sonido y no lo guardaste. Un nombre largo se dibuja más angosto para que quepa.</li>
+<li><b>Centro</b>: las ocho barras de la página. La perilla que tocaste al último tiene un marco blanco; su nombre completo y su valor van arriba. Una perilla que va de menos a más dibuja su barra desde el medio. Durante cerca de 1.5 s después de mover un fader, el centro muestra la envolvente. En la página PADS muestra los 16 pads. En el navegador PATCH y en WRITE lista ocho presets con sus números.</li>
+<li><b>Franja de abajo</b>: una línea pequeña con el sinte (J-106, J-MINI, J-PRO, J-FISA, J-C80 o USER) y un texto corto: en J-106, <b>106</b> o <b>60</b> (el set del que viene el preset); en un sonido USER, el sinte que toca. A la derecha, <b>FADERS</b> y <b>ENV</b> (blanco) o <b>FX</b> (azul): lo que ajustan los faders. Debajo, la palabra PRESET y el número del preset en la lista de su sinte en cifras grandes, con la etiqueta blanca <b>EDITED</b> cuando guardaste tu propia versión. En el navegador PATCH y en WRITE: PAGE y los números de la página (por ejemplo 9-16).</li>
 </ul>
-<p>Los <b>nombres en turquesa</b> son ajustes del teclado, no parte del preset: <span class="g">VOLUME</span>, <span class="g">REV TYPE</span>, <span class="g">DLY TYPE</span>, <span class="g">DLY TIME</span> y <span class="g">TUNE</span>. Se quedan como están cuando cambias de preset. Cuando uno está seleccionado, una pequeña <span class="g">G</span> sigue a su nombre.</p>
-<p><b>Luces de los pads.</b> Cada pad se enciende en el color de su sección: brillante si está activo, tenue si no. El pad 1 (KNOBS) toma el color de la página de perillas. El pad 3 (GROUP) toma el color del grupo. RANGE muestra su posición con el brillo. <kbd>KNOB BANK</kbd> se enciende cuando no estás en la primera página de perillas, y mientras MENU está abierto. En el navegador PATCH los pads son morados; en WRITE son rojos.</p>
-<!-- YEI-CHECK: las capturas de ../../img/ salen del emulador 0.2 (build de d12ef12); revisar una contra el equipo -->
+<p><b>Los nombres turquesa</b> son ajustes del teclado, no son parte del preset: <span class="g">VOLUME</span>, <span class="g">REV TYPE</span>, <span class="g">DLY TYPE</span>, <span class="g">DLY TIME</span> y <span class="g">TUNE</span>. Se quedan como están al cambiar de preset. Cuando uno está seleccionado, una pequeña <span class="g">G</span> va después de su nombre.</p>
+<p><b>Luces de los pads.</b> Cada pad se enciende del color de su sinte: brillante cuando está activo, tenue cuando no. El pad 1 (KNOBS) es blanco y más brillante en cada página: página 1 tenue, página 2 a medias, FX y PADS al máximo. El pad 3 (MANUAL) es blanco y tenue. El pad 16 (SYNTH) se enciende del color del sinte que estás tocando. RANGE y LFO WAVE muestran su posición con el brillo. <kbd>KNOB BANK</kbd> se enciende cuando no estás en la primera página de perillas y mientras MENU está abierto; <kbd>FADER BANK</kbd> se enciende cuando los faders están en FX; <kbd>ARP</kbd> se enciende mientras el arpegiador está activo (parpadea con el pulso mientras toca); <kbd>NOTE REPEAT</kbd> se enciende mientras HOLD está activo. En el navegador PATCH los pads son morados; en WRITE son rojos.</p>
+<!-- YEI-CHECK: las capturas de ../img/ son renders de 0.3 (firmware 85179ed); comparar una con la unidad -->
 <div class="figs">
-<figure><img src="../../img/j106_vcf.png" alt="Pantalla de J-106, página VCF" width="480" height="480" loading="lazy"><figcaption>J-106, página VCF: nombre del sinte, nombre del preset, las ocho barras, grupo, banco y número.</figcaption></figure>
-<figure><img src="../../img/j106_arp_chorus.png" alt="Barra de estado con el arpegiador y el chorus" width="480" height="480" loading="lazy"><figcaption>Barra de estado: chorus y arpegiador.</figcaption></figure>
-<figure><img src="../../img/j106_fx.png" alt="Página FX con ajustes del teclado en turquesa" width="480" height="480" loading="lazy"><figcaption>Página FX: los nombres en turquesa son ajustes del teclado.</figcaption></figure>
+<figure><img src="../../img/j106_vcf.png" alt="Pantalla de J-106, página VCF" width="480" height="480" loading="lazy"><figcaption>J-106, página VCF: nombre del sinte, nombre del preset, las ocho barras, y PRESET con su número.</figcaption></figure>
+<figure><img src="../../img/j106_arp_chorus.png" alt="Barra de estado con el chorus, el arpegiador y HOLD" width="480" height="480" loading="lazy"><figcaption>Barra de estado: chorus CH I+II, arpegiador activo con HOLD (ARP H).</figcaption></figure>
+<figure><img src="../../img/j106_fx.png" alt="Página FX con ajustes del teclado en turquesa" width="480" height="480" loading="lazy"><figcaption>Página FX: los nombres turquesa son ajustes del teclado (DLY TIME G).</figcaption></figure>
+<figure><img src="../../img/j106_footer_256.png" alt="Franja de abajo: J-106 60, EDITED, preset 256" width="480" height="480" loading="lazy"><figcaption>Franja de abajo: J-106 preset 256 (del set 60), guardado como EDITED; FADERS ENV.</figcaption></figure>
+<figure><img src="../../img/user_footer_14.png" alt="Franja de abajo de un sonido USER" width="480" height="480" loading="lazy"><figcaption>Un sonido USER: USER, el sinte que toca (J-FISA) y su lugar, 14.</figcaption></figure>
 </div>
 
 <h2 id="power">5. Al encender</h2>
 <ol>
 <li>La pantalla de inicio muestra la imagen de LIVEnPERF con "Yei Edition" escrito encima.</li>
-<li>Se abre la pantalla del sinte con el último preset que tocaste. Los cambios que no guardaste ya no están. Si ese preset no existe, carga A11.</li>
-<li>Los ajustes de MENU vuelven como los dejaste. <b>VOLUME empieza en 7.1</b> cada vez: no se guarda, a propósito.</li>
+<li>La pantalla del sinte se abre con el preset que tocaste al último (también un sonido USER). Los cambios que no guardaste se pierden. Si ese preset ya no está, obtienes el preset 1 de J-106.</li>
+<li>Los ajustes de MENU vuelven como los dejaste. <b>VOLUME parte en 7.1</b> cada vez: no se guarda, a propósito.</li>
 </ol>
-<p>El primer arranque después de otro firmware (el de fábrica o LIVEnPERF) borra los datos de ese firmware y dice <b>OLD DATA CLEARED</b> una vez.</p>
-<p>Mantén <kbd>OCT−</kbd> y <kbd>OCT+</kbd> mientras enciendes para abrir HARDWARE CALIBRATION (mira <a href="#m-system">SYSTEM</a>).</p>
+<p>El primer inicio después de otro firmware (el de fábrica o LIVEnPERF) borra los datos de ese firmware y dice <b>OLD DATA CLEARED</b> una vez.</p>
+<p>Mantén <kbd>OCT−</kbd> y <kbd>OCT+</kbd> mientras enciendes para abrir HARDWARE CALIBRATION (ve <a href="#m-system">SYSTEM</a>).</p>
 <figure><img src="../../img/splash.png" alt="Pantalla de inicio" width="480" height="480" loading="lazy"><figcaption>La pantalla de inicio.</figcaption></figure>
 
 <h2 id="choose">6. Elegir un sintetizador y un preset</h2>
-<p>Cada sinte tiene su propio grupo de presets. Si cargas un preset de otro grupo, cambias de sinte: la pantalla, los colores, las perillas y los pads cambian con él. El sinte nuevo se abre en su primera página de perillas.</p>
+<p>Cada sinte tiene su propia lista de presets, numerados desde 1. Al cambiar de sinte cambian con él la pantalla, los colores, las perillas y los pads. El sinte nuevo se abre en su primera página de perillas.</p>
 <p>Cambiar de preset mientras tocas no produce clics: el sonido anterior se apaga en menos de 3 ms antes de que empiece el nuevo. Esto vale también para un Program Change por MIDI.</p>
 
-<h3 id="groups">Grupos</h3>
+<h3 id="lists">Una lista por sinte</h3>
 <div class="wrap"><table>
-<tr><th>Grupo</th><th>Sinte</th><th>Qué contiene</th><th>Bancos</th></tr>
-<tr><td>A, B</td><td>J-106</td><td>sus 128 sonidos de fábrica (franja de abajo: 106)</td><td>1–8</td></tr>
-<tr><td>C, D</td><td>J-106</td><td>128 sonidos de fábrica de su hermano anterior, con las curvas de filtro y envolvente de ese modelo (franja de abajo: 60); los últimos ocho de C y de D son sonidos INIT</td><td>1–8</td></tr>
-<tr><td>M</td><td>J-MINI</td><td>24 presets</td><td>1–3</td></tr>
-<tr><td>P</td><td>J-PRO</td><td>24 presets</td><td>1–3</td></tr>
-<tr><td>O</td><td>J-FISA</td><td>24 presets</td><td>1–3</td></tr>
-<tr><td>E</td><td>J-C80</td><td>24 presets</td><td>1–3</td></tr>
-<tr><td>U</td><td>cualquiera</td><td>tus 32 sonidos, U11–U48</td><td>1–4</td></tr>
+<tr><th>Sinte</th><th>Qué tiene</th><th>Presets</th></tr>
+<tr><td>J-106</td><td>1–128: sus 128 sonidos de fábrica (franja de abajo: 106). 129–256: 128 sonidos de fábrica de su hermano anterior, con las curvas de filtro y envolvente de ese modelo (franja de abajo: 60); 185–192 y 249–256 son sonidos INIT</td><td>1–256</td></tr>
+<tr><td>J-MINI</td><td>24 presets</td><td>1–24</td></tr>
+<tr><td>J-PRO</td><td>24 presets</td><td>1–24</td></tr>
+<tr><td>J-FISA</td><td>24 presets</td><td>1–24</td></tr>
+<tr><td>J-C80</td><td>24 presets</td><td>1–24</td></tr>
+<tr><td>USER</td><td>tus 32 sonidos propios, de cualquier sinte</td><td>1–32</td></tr>
 </table></div>
-<p>Un preset se nombra por grupo, banco y número: <b>A15</b> es el grupo A, banco 1, número 5. Los grupos van en este orden: A → B → C → D → M → P → O → E → U.</p>
 <ul>
-<li><kbd>&lt;</kbd> / <kbd>&gt;</kbd> (toque): el preset anterior o siguiente, por todos los grupos. Se saltan los lugares U vacíos. Puedes cambiar este orden con el <a href="../../editor/">editor de presets</a>.</li>
-<li><b>Pad 3 (GROUP)</b>: el mismo banco y número en el grupo siguiente. Si ese grupo tiene menos bancos, la pantalla lo dice (por ejemplo <i>U HAS BANKS 1-4</i>) y no carga nada.</li>
+<li><kbd>&lt;</kbd> / <kbd>&gt;</kbd> (toque): el preset anterior o siguiente del sinte que estás tocando. Después del último vuelve el primero: <kbd>&gt;</kbd> en J-MINI 24 da J-MINI 1. En USER recorren tus sonidos guardados; los lugares vacíos se saltan. Puedes cambiar el orden con el <a href="../../editor/">editor de presets</a> (cada sinte conserva sus propios presets).</li>
+<li><b>Pad 16 (SYNTH)</b>: el sinte siguiente, J-106 → J-MINI → J-PRO → J-FISA → J-C80 → USER → J-106. USER entra en la vuelta solo cuando ya guardaste un sonido ahí. Cada sinte se abre en el preset que tocaste al último en él desde que encendiste, o en su primero.</li>
 </ul>
 
-<h3 id="synthjump">Saltar a otro sinte</h3>
-<p>Mantén <kbd>&gt;</kbd> 0.6 s para ir al sinte siguiente, o <kbd>&lt;</kbd> para el anterior. El orden es J-106 → J-MINI → J-PRO → J-FISA → J-C80 → J-106. Llegas al primer preset de ese sinte (el primero en tu orden de <kbd>&lt;</kbd> / <kbd>&gt;</kbd>), y la barra de estado muestra el nombre del sinte por un momento. Puedes soltar en cuanto cambie el sonido.</p>
-<p>Un toque sigue moviendo un preset; actúa al soltar. Tus sonidos U no son una parada propia.</p>
+<h3 id="synthjump">Cambiar de sinte</h3>
+<p>Toca el pad 16 (SYNTH) para el sinte siguiente. O mantén <kbd>&gt;</kbd> 0.6 s para el sinte siguiente, <kbd>&lt;</kbd> para el anterior; puedes soltar apenas cambie el sonido. De cualquier forma la barra de estado muestra el nombre del sinte por un momento, y llegas al preset que tocaste al último en ese sinte (desde que encendiste), o a su primero.</p>
+<p>Un toque de <kbd>&lt;</kbd> / <kbd>&gt;</kbd> sigue moviendo un preset; actúa al soltar.</p>
 
 <h3 id="patch">El navegador PATCH</h3>
 <ol>
-<li>Toca <kbd>PATCH</kbd> (corto). Los pads se ponen morados y la pantalla muestra los ocho presets del banco. La barra de estado dice PATCH.</li>
-<li><kbd>OCT−</kbd> / <kbd>OCT+</kbd>: el grupo anterior / siguiente. La pantalla dice GROUP M, por ejemplo.</li>
-<li><b>Fila de arriba</b> (pads 1–8): el banco. Si el grupo no tiene ese banco, la pantalla lo dice.</li>
-<li><b>Fila de abajo</b> (pads 9–16): el número. El preset carga al instante. Puedes tocarlo y elegir otro.</li>
-<li>Toca <kbd>PATCH</kbd> otra vez para volver a los interruptores.</li>
+<li>Toca <kbd>PATCH</kbd> (corto). Los pads se ponen morados y la pantalla lista los ocho presets de la página con sus números. La barra de estado dice PATCH; la franja de abajo dice PAGE y sus números.</li>
+<li><b>Fila de arriba</b> (pads 1–8): la página de ocho. El pad 1 muestra los presets 1–8, el pad 2 los 9–16 … el pad 8 los 57–64. La pantalla dice, por ejemplo, J-106 9-16. Un pad que pasa del último preset del sinte queda apagado.</li>
+<li><b>Fila de abajo</b> (pads 9–16): el preset. Se carga de inmediato. Puedes tocarlo y elegir otro.</li>
+<li><kbd>OCT−</kbd> / <kbd>OCT+</kbd>: los 64 presets anteriores / siguientes (J-106: 1–64, 65–128, 129–192, 193–256). Pasado el primero o el último, el sinte anterior / siguiente. La pantalla dice, por ejemplo, J-106 65-128 o J-MINI 1-24. Así llegas a cualquier preset sin salir de PATCH.</li>
+<li>Toca <kbd>PATCH</kbd> otra vez para recuperar los interruptores.</li>
 </ol>
-<p>El preset que suena aparece en rojo en la lista. Un lugar U vacío dice <i>(empty)</i>; si lo tocas, la pantalla dice <i>U23 EMPTY</i>.</p>
+<p>El pad del preset que suena está encendido, y el preset aparece resaltado en la lista. Un lugar USER vacío muestra <i>(empty)</i>; al presionarlo dice <i>USER 23 EMPTY</i>.</p>
+<p>Si el sonido tiene cambios sin guardar, el primer toque en un pad de la fila de abajo solo avisa: ve <a href="#save">editar y guardar</a>.</p>
 <div class="figs">
-<figure><img src="../../img/j106_patch.png" alt="Navegador PATCH" width="480" height="480" loading="lazy"><figcaption>Navegador PATCH: los ocho presets del banco.</figcaption></figure>
-<figure><img src="../../img/j80_patch.png" alt="Navegador PATCH en el grupo E" width="480" height="480" loading="lazy"><figcaption>Navegador PATCH en el grupo E (J-C80).</figcaption></figure>
+<figure><img src="../../img/j106_patch.png" alt="Navegador PATCH en J-106" width="480" height="480" loading="lazy"><figcaption>Navegador PATCH: J-106, página 19, presets 145–152.</figcaption></figure>
+<figure><img src="../../img/j80_patch.png" alt="Navegador PATCH en J-C80" width="480" height="480" loading="lazy"><figcaption>Navegador PATCH en J-C80: página 2, presets 9–16.</figcaption></figure>
+<figure><img src="../../img/user_patch.png" alt="Navegador PATCH en USER" width="480" height="480" loading="lazy"><figcaption>Navegador PATCH en USER: página 2, el sonido que suena resaltado.</figcaption></figure>
 </div>
 
-<h3 id="user">Tus lugares U</h3>
-<p>El grupo U tiene 32 lugares, de U11 a U48 (bancos 1–4). Cada uno guarda un sonido de cualquiera de los cinco sintes, con su nombre. Los llenas con <a href="#write">WRITE</a>. Al cargar un sonido U se cambia a su sinte. Un sonido U no tiene versión de fábrica.</p>
+<h3 id="user">Tus sonidos USER</h3>
+<p>USER tiene 32 lugares, USER 1 a USER 32. Cada uno guarda un sonido de cualquiera de los cinco sintes, con su nombre. Los llenas con <a href="#write">WRITE</a>. Al cargar un sonido USER cambias a su sinte; la franja de abajo dice USER y ese sinte. Un sonido USER no tiene versión de fábrica.</p>
 
 <h2 id="save">7. Editar y guardar</h2>
-<p>Gira una perilla, toca un pad o mueve un fader y oyes el cambio al instante. Aparece un <b>asterisco</b> después del nombre (<i>Combo Organ*</i>): el sonido ya no es el guardado. Un controlador MIDI y los bancos de faders LEVEL, REV y DLY también lo ponen. PAN no: no es parte del preset.</p>
-<p><b>Qué pierdes si no guardas:</b> todos los cambios desde el último guardado, en cuanto cargas otro preset (con <kbd>&lt;</kbd> / <kbd>&gt;</kbd>, el navegador PATCH, GROUP, un salto de sinte o un Program Change) o apagas. No hay aviso. Los ajustes del teclado (MENU, VOLUME, tempo, arpegiador) no se ven afectados.</p>
+<p>Gira una perilla, presiona un pad o mueve un fader y oyes el cambio de inmediato. Aparece un <b>asterisco</b> después del nombre (<i>Combo Organ*</i>): el sonido ya no es el guardado. Un controlador MIDI y los faders en FX también lo agregan.</p>
+<p><b>Qué pierdes si no guardas:</b> todos los cambios desde el último guardado, apenas cargas otro preset o apagas. Los ajustes del teclado (MENU, VOLUME, tempo, arpegiador) no se ven afectados.</p>
+<p><b>Un toque sin querer no borra tus cambios.</b> Mientras se ve el asterisco, un toque en el pad 16 (SYNTH) o en un pad de PATCH primero dice <b>NOT SAVED: AGAIN TO GO</b> y no carga nada. Toca <kbd>BT</kbd> para guardar antes, o toca el mismo pad otra vez antes de 2 s para seguir sin guardar. <kbd>&lt;</kbd> / <kbd>&gt;</kbd> (toque o mantener) y un Program Change cargan de inmediato, sin aviso.</p>
 <div class="wrap"><table class="how">
 <tr><th>Quieres…</th><th>Haz esto</th><th>Qué pasa</th></tr>
-<tr><td>Guardar sobre este preset</td><td>Toca <kbd>BT</kbd></td><td>SAVED. El asterisco se va y aparece la etiqueta <b>EDITED</b>. La próxima vez que abras este preset tendrás tu versión.</td></tr>
-<tr><td>Guardar como sonido nuevo</td><td>Mantén <kbd>BT</kbd> 2 s</td><td>WRITE: elige un lugar U (abajo).</td></tr>
-<tr><td>Recuperar el sonido de fábrica (un preset)</td><td>Mantén <kbd>SEQ REC</kbd> 2 s</td><td>BACK TO FACTORY: tu versión se borra y vuelve a cargar el sonido de fábrica.</td></tr>
-<tr><td>Recuperar el sonido de fábrica (todos los presets)</td><td>MENU → SYSTEM → <b>RESTORE ALL</b></td><td>Todos los presets editados vuelven a fábrica.</td></tr>
+<tr><td>Guardar sobre este preset</td><td>Toca <kbd>BT</kbd></td><td>SAVED. El asterisco se va y aparece la etiqueta <b>EDITED</b>. La próxima vez que abras este preset obtienes tu versión.</td></tr>
+<tr><td>Guardar como sonido nuevo</td><td>Mantén <kbd>BT</kbd> 2 s</td><td>WRITE: elige un lugar USER (abajo).</td></tr>
+<tr><td>Volver al sonido de fábrica (un preset)</td><td>Mantén <kbd>SEQ REC</kbd> 2 s</td><td>BACK TO FACTORY: tu versión se borra y se carga otra vez el sonido de fábrica.</td></tr>
+<tr><td>Volver al sonido de fábrica (todos los presets)</td><td>MENU → SYSTEM → <b>RESTORE ALL</b></td><td>Todos los presets editados vuelven a fábrica.</td></tr>
 </table></div>
 
 <h3 id="bt">Guardar (BT)</h3>
-<p>Toca <kbd>BT</kbd>. No hay pregunta: el sonido se guarda sobre el preset que estás tocando. Tu versión se guarda aparte de la de fábrica, así que siempre puedes volver. Los presets de fábrica se pueden guardar así. En un sonido U, <kbd>BT</kbd> vuelve a guardar su lugar.</p>
+<p>Toca <kbd>BT</kbd>. No hay pregunta: el sonido se guarda sobre el preset que estás tocando. Tu versión se guarda aparte de la de fábrica, así que siempre puedes volver. Los presets de fábrica se pueden guardar así. En un sonido USER, <kbd>BT</kbd> vuelve a guardar su lugar.</p>
 <ul>
 <li><b>*</b> (asterisco después del nombre): cambiado, sin guardar.</li>
 <li><b>EDITED</b> (etiqueta blanca en la franja de abajo): este preset tiene tu versión guardada en lugar de la de fábrica.</li>
 </ul>
-<p>Hasta 128 presets pueden tener una versión editada al mismo tiempo. Cuando los 128 están usados, la pantalla dice <b>SAVE: 128 EDITED: FULL</b>: primero devuelve algunos a fábrica, o guarda como sonido U.</p>
-<p>Si un computador inició la reproducción en el teclado (MIDI Start), guardar la detiene primero: un guardado necesita una pausa breve en el sonido.</p>
+<p>Hasta 128 presets pueden tener una versión editada al mismo tiempo. Cuando los 128 están ocupados, la pantalla dice <b>SAVE: 128 EDITED: FULL</b>: devuelve algunos a fábrica primero, o guarda como sonido USER.</p>
+<p>Si un computador inició la reproducción en el teclado (MIDI Start), al guardar se detiene primero: guardar necesita una pausa corta en el sonido.</p>
 <div class="figs">
-<figure><img src="../../img/j106_changed.png" alt="Nombre del preset con un asterisco" width="480" height="480" loading="lazy"><figcaption>Cambiado, sin guardar: el asterisco.</figcaption></figure>
+<figure><img src="../../img/j106_changed.png" alt="Nombre del preset con asterisco" width="480" height="480" loading="lazy"><figcaption>Cambiado, sin guardar: el asterisco.</figcaption></figure>
 <figure><img src="../../img/j106_edited.png" alt="Etiqueta EDITED en la franja de abajo" width="480" height="480" loading="lazy"><figcaption>Guardado con BT: la etiqueta EDITED.</figcaption></figure>
 </div>
 
 <h3 id="write">WRITE: guardar como</h3>
 <ol>
-<li>Mantén <kbd>BT</kbd>. A los 0.6 s la pantalla dice HOLD: SAVE AS. Sigue manteniendo. A los 2 s dice <b>WRITE: U BANK, NUMBER</b>. Los pads se ponen rojos y la pantalla muestra los lugares U.</li>
-<li>Fila de arriba, pads 1–4: el banco U. Los pads 5–8 dicen U HAS BANKS 1-4.</li>
-<li>Fila de abajo, pads 9–16: el lugar. El sonido se guarda ahí con el nombre del preset del que salió. La pantalla dice WRITTEN U23, por ejemplo.</li>
-<li>Si el lugar está ocupado, la pantalla dice <b>U23 USED: TAP AGAIN</b>. Toca el mismo pad otra vez para reemplazarlo, o elige otro.</li>
+<li>Mantén <kbd>BT</kbd>. A los 0.6 s la pantalla dice HOLD: SAVE AS. Sigue manteniendo. A los 2 s dice <b>WRITE: USER PAGE, NUMBER</b>. Los pads se ponen rojos y la pantalla lista los lugares USER.</li>
+<li>Fila de arriba, pads 1–4: la página (1–8, 9–16, 17–24, 25–32). Los pads 5–8 dicen USER HAS 1-32.</li>
+<li>Fila de abajo, pads 9–16: el lugar. El sonido se guarda ahí con el nombre del preset del que vino. La pantalla dice WRITTEN USER 23, por ejemplo.</li>
+<li>Si el lugar está ocupado, la pantalla dice <b>USER 23 USED: TAP AGAIN</b>. Toca el mismo pad otra vez para reemplazarlo, o elige otro.</li>
 </ol>
-<p>Para cancelar, toca <kbd>BT</kbd> o <kbd>PATCH</kbd> (WRITE CANCELLED). Después de WRITE tocas el sonido U.</p>
-<figure><img src="../../img/j106_write.png" alt="Pantalla WRITE con los lugares U" width="480" height="480" loading="lazy"><figcaption>WRITE: los lugares U del banco 1.</figcaption></figure>
+<p>Para cancelar, toca <kbd>BT</kbd> o <kbd>PATCH</kbd> (WRITE CANCELLED). Después de WRITE tocas el sonido USER.</p>
+<figure><img src="../../img/j106_write.png" alt="Pantalla WRITE con los lugares USER" width="480" height="480" loading="lazy"><figcaption>WRITE: página 1 de USER, lugares 1–8.</figcaption></figure>
 
 <h3 id="factory">Volver a fábrica</h3>
 <ul>
-<li><b>Un preset</b>: en ese preset, mantén <kbd>SEQ REC</kbd>. A los 0.6 s la pantalla dice HOLD: BACK TO FACTORY; sigue manteniendo. A los 2 s dice <b>BACK TO FACTORY</b> y carga el sonido de fábrica. Si sueltas antes, dice HOLD 2 S: TO FACTORY y no cambia nada. En un sonido U la pantalla dice U: NO FACTORY SOUND.</li>
+<li><b>Un preset</b>: en ese preset, mantén <kbd>SEQ REC</kbd>. A los 0.6 s la pantalla dice HOLD: BACK TO FACTORY; sigue manteniendo. A los 2 s dice <b>BACK TO FACTORY</b> y se carga el sonido de fábrica. Si sueltas antes, dice HOLD 2 S: TO FACTORY y nada cambia. En un sonido USER la pantalla dice USER: NO FACTORY SOUND.</li>
 <li><b>Todos los presets</b>:
   <ol>
   <li>Mantén <kbd>PATCH</kbd> cerca de 1 s: se abre MENU.</li>
   <li>Gira K3 hasta que la pestaña SYSTEM esté roja.</li>
-  <li>Gira K4 (o toca <kbd>&gt;</kbd>) hasta que <b>RESTORE ALL</b> esté naranja.</li>
-  <li>Toca <kbd>OCT+</kbd>. MENU se cierra y la pantalla pregunta <b>RESTORE ALL PRESETS?</b></li>
+  <li>Gira K4 (o presiona <kbd>&gt;</kbd>) hasta que <b>RESTORE ALL</b> esté naranja.</li>
+  <li>Presiona <kbd>OCT+</kbd>. MENU se cierra y la pantalla pregunta <b>RESTORE ALL PRESETS?</b></li>
   <li><kbd>OCT+</kbd> = SÍ, <kbd>OCT−</kbd> = NO. Después de SÍ dice ALL PRESETS: FACTORY.</li>
   </ol></li>
 </ul>
-<p><b>Lo que RESTORE ALL no toca:</b> tus sonidos U, tu orden de presets, MIDI LEARN y los ajustes de MENU. No hay un solo botón que reinicie todo esto. Para vaciar un lugar U, escribe otro sonido encima; el <a href="../../editor/">editor de presets</a> también puede respaldar, restaurar y reiniciar tus presets. <!-- YEI-CHECK: en 0.2 no existe un "reiniciar todo" (ajustes + lugares U); confirmar si el editor puede borrar lugares U --></p>
+<p><b>Lo que RESTORE ALL no toca:</b> tus sonidos USER, tu orden de presets, MIDI LEARN y los ajustes de MENU. No hay un solo botón que reinicie todo eso. Para vaciar un lugar USER, escribe otro sonido encima; el <a href="../../editor/">editor de presets</a> también puede respaldar, restaurar y reiniciar tus presets. <!-- YEI-CHECK: no existe un "reiniciar todo" (ajustes + lugares USER); confirmar si el editor puede borrar lugares USER --></p>
 <div class="figs">
 <figure><img src="../../img/menu_restore_all.png" alt="MENU, pestaña SYSTEM, RESTORE ALL" width="480" height="480" loading="lazy"><figcaption>MENU → SYSTEM → RESTORE ALL.</figcaption></figure>
-<figure><img src="../../img/restore_all_dialog.png" alt="Pregunta para restaurar todos los presets" width="480" height="480" loading="lazy"><figcaption>La pregunta: OCT− NO, OCT+ SÍ.</figcaption></figure>
+<figure><img src="../../img/restore_all_dialog.png" alt="Pregunta de restaurar todos los presets" width="480" height="480" loading="lazy"><figcaption>La pregunta: OCT− NO, OCT+ SÍ.</figcaption></figure>
 </div>
 
 <h3 id="saved">Qué guarda un preset</h3>
 <div class="wrap"><table>
 <tr><th>Se guarda con el preset</th><th>No se guarda con el preset (ajustes del teclado)</th></tr>
-<tr><td style="white-space:normal;color:var(--ink)">Todas las perillas de las dos primeras páginas del sinte (salvo TUNE), todos los pads interruptores, RANGE, la envolvente de los cuatro faders, REV LEVEL, DLY LEVEL, DRIVE, INSERT y sus ajustes, el envío al chorus, los ajustes de escala.</td>
-<td style="white-space:normal;color:var(--ink)">ARP, HOLD y todos los ajustes del arpegiador; el tempo; <span class="g">VOLUME</span>, <span class="g">REV TYPE</span>, <span class="g">DLY TYPE</span>, <span class="g">DLY TIME</span>, <span class="g">TUNE</span>; PAN; el SLICER; las teclas de acorde; la velocity (MENU → AUDIO); todos los ajustes de MENU. Se quedan como están cuando cambias de preset.</td></tr>
+<tr><td style="white-space:normal;color:var(--ink)">Todas las perillas de las dos primeras páginas del sinte (salvo TUNE), todos los pads de interruptor, RANGE, la envolvente, REV LEVEL, DLY LEVEL, DRIVE, INSERT y sus ajustes, el envío al chorus, los ajustes de escala.</td>
+<td style="white-space:normal;color:var(--ink)">ARP, HOLD y todos los ajustes del arpegiador; el tempo; <span class="g">VOLUME</span>, <span class="g">REV TYPE</span>, <span class="g">DLY TYPE</span>, <span class="g">DLY TIME</span>, <span class="g">TUNE</span>; el paneo; el SLICER; las teclas de acorde; la velocity (MENU → VELO); todos los ajustes de MENU. Se quedan como están al cambiar de preset.</td></tr>
 </table></div>
 <p class="note">Las funciones de SEQ y SEQ PLAY que actúan mientras las mantienes (vibrato, TOUCH, ROTARY FAST…) nunca cambian el preset.</p>
 
 <span id="perf"></span>
-<h2 id="knobs">8. Perillas, valores y faders</h2>
+<h2 id="knobs">8. Perillas, pads, valores y faders</h2>
 <h3 id="values">Cómo se leen los valores</h3>
 <ul>
 <li>La mayoría de los valores van de <b>0.0 a 10.0</b>.</li>
 <li>Los valores que van en ambos sentidos van de <b>−10.0 a +10.0</b>, con 0.0 al medio. Su barra crece desde el centro.</li>
 <li>Las perillas que eligen un tipo muestran nombres (SAW, HALL, PING-PONG…).</li>
-<li>TUNE se lee en cents, de −50 a +50, un cent por clic.</li>
+<li>TUNE se lee en cents, −50 a +50, un cent por clic.</li>
 </ul>
-<p><b>Respuesta de las perillas.</b> Un clic a la vez es el paso más fino. Si giras rápido, los pasos crecen: un giro rápido de unos 2 s recorre todo el rango. El sonido se desliza hasta el valor nuevo, así que un giro rápido del filtro es un barrido suave. Una pausa o un cambio de dirección vuelve al paso más fino.</p>
-<p>Una perilla vacía (página DCO de J-106, K8) no tiene barra y no hace nada.</p>
+<p><b>Sensación de las perillas.</b> Un clic a la vez es el paso más fino. Gira rápido y los pasos crecen: un giro rápido de unos 2 s recorre todo el rango. El sonido se desliza al nuevo valor, así que un giro rápido del filtro es un barrido suave. Una pausa o un cambio de sentido vuelve al paso más fino.</p>
+<p>Una perilla vacía (K8 de la página DCO de J-106, K3 de la página VIBRATO de J-FISA) no tiene barra y no hace nada.</p>
+<p><b>Un pad conmuta, una perilla ajusta una cantidad.</b> Ninguna perilla repite un pad. Donde un pad conmuta algo que además tiene una cantidad (GLIDE, OSC 3 de J-MINI, VIB ON y PERC de J-FISA, CHORUS de J-C80), el pad lo activa y desactiva, y la perilla fija cuánto.</p>
+
+<h3 id="padspage">La página PADS</h3>
+<p>Después de la página FX, <kbd>KNOB BANK</kbd> (o el pad 1) abre una cuarta página, <b>PADS</b>. Dibuja los 16 pads en dos filas de ocho, como en el teclado, cada uno del color de su luz: relleno cuando está activo, solo el contorno cuando no, con su nombre corto debajo. Ves de un vistazo todos los interruptores del sinte, y el dibujo sigue cada pad que presionas. Las perillas siguen ajustando la página FX: el nombre y el valor de la perilla que giras aparecen sobre los pads. Presiona <kbd>KNOB BANK</kbd> otra vez para volver a la página 1.</p>
+<div class="figs">
+<figure><img src="../../img/pads_j106.png" alt="Página PADS de J-106" width="480" height="480" loading="lazy"><figcaption>Página PADS, J-106: CHORUS I y SAW activos, SYNTH del color de J-106.</figcaption></figure>
+<figure><img src="../../img/pads_j106_fx_bank.png" alt="Página PADS con los faders en FX" width="480" height="480" loading="lazy"><figcaption>La misma página con los faders en FX (abajo a la derecha: FADERS FX).</figcaption></figure>
+</div>
 
 <h3 id="faders">Faders y FADER BANK</h3>
-<p>F1–F4 son ATTACK, DECAY, SUSTAIN y RELEASE. Cuando cargas un preset, lo más probable es que los faders no estén donde está su envolvente. Por eso un fader solo empieza a actuar cuando llega al valor del preset: el sonido nunca salta. Hasta entonces la pantalla muestra la envolvente del preset en gris, la de los faders en ámbar, y una flecha bajo cada fader: <b>▲</b> súbelo, <b>▼</b> bájalo. <b>MANUAL</b> (pad 16; no en J-FISA) hace que los cuatro faders actúen de inmediato, desde donde están.</p>
-<figure><img src="../../img/j106_env.png" alt="Vista de la envolvente con flechas" width="480" height="480" loading="lazy"><figcaption>Vista de la envolvente: preset en gris, faders en ámbar, flechas en los faders que todavía no actúan.</figcaption></figure>
-<p><kbd>FADER BANK</kbd> recorre cinco bancos. Su luz está encendida cuando no estás en ENV.</p>
+<p>F1–F4 son ATTACK, DECAY, SUSTAIN y RELEASE. Cuando cargas un preset, lo más probable es que los faders no estén donde está su envolvente. Por eso un fader empieza a actuar solo cuando llega al valor del preset: el sonido nunca salta. Hasta entonces la pantalla muestra la envolvente del preset en gris, la de los faders en ámbar, una flecha bajo cada fader (<b>▲</b> súbelo, <b>▼</b> bájalo), y arriba el nombre del fader con UP o DOWN. <b>MANUAL</b> (pad 3, en todos los sintes) hace que los cuatro faders actúen de una vez, desde donde están.</p>
+<figure><img src="../../img/j106_env.png" alt="Vista de la envolvente con flechas" width="480" height="480" loading="lazy"><figcaption>Vista de la envolvente: preset en gris, faders en ámbar, flechas en los faders que aún no actúan (DECAY UP).</figcaption></figure>
+<p><kbd>FADER BANK</kbd> cambia los faders entre dos bancos. El pie de pantalla siempre muestra cuál: <b>FADERS ENV</b> (blanco) o <b>FADERS FX</b> (azul). Su luz se enciende cuando los faders están en FX.</p>
 <div class="wrap"><table>
-<tr><th>Banco</th><th>F1 ajusta</th><th>Nota</th></tr>
-<tr><td>ENV</td><td>ATTACK (F2 DECAY, F3 SUSTAIN, F4 RELEASE)</td><td>actúa cuando llega al valor del preset, como arriba</td></tr>
-<tr><td>LEVEL</td><td>el nivel del sinte</td><td rowspan="4" style="white-space:normal">El valor sigue al fader en cuanto se mueve, sin clics. Aparece el asterisco (no con PAN, que no es parte del preset). F2–F4 ajustan partes de fondo que no suenan: déjalos.</td></tr>
-<tr><td>PAN</td><td>el paneo del sinte</td></tr>
-<tr><td>REV</td><td>REV LEVEL</td></tr>
-<tr><td>DLY</td><td>DLY LEVEL</td></tr>
+<tr><th>Banco</th><th>F1</th><th>F2</th><th>F3</th><th>F4</th></tr>
+<tr><td>ENV</td><td>ATTACK</td><td>DECAY</td><td>SUSTAIN</td><td>RELEASE</td></tr>
+<tr><td>FX</td><td><span class="g">VOLUME</span></td><td>REV LEVEL</td><td>DLY LEVEL</td><td>DRIVE</td></tr>
 </table></div>
+<p>En FX los faders ajustan los mismos valores que la página de perillas FX (sus barras los siguen). Igual que los faders ENV, cada uno toma el control solo cuando llega al valor actual, así que nada salta: hasta entonces la barra de estado dice el valor con UP o DOWN (por ejemplo DLY LEVEL 10.0 UP). Después de cambiar de banco, o cuando una perilla, otro preset o MIDI cambió el valor, el fader tiene que alcanzarlo de nuevo. REV LEVEL, DLY LEVEL y DRIVE son parte del preset (el asterisco); VOLUME es un ajuste del teclado.</p>
+<div class="figs">
+<figure><img src="../../img/j106_fx_fader_msg.png" alt="Barra de estado: DLY LEVEL 10.0 UP" width="480" height="480" loading="lazy"><figcaption>Un fader FX que aún no llega: DLY LEVEL 10.0 UP.</figcaption></figure>
+<figure><img src="../../img/j106_fx_fader.png" alt="Página FX con REV LEVEL marcado" width="480" height="480" loading="lazy"><figcaption>En la página FX se marca la barra del fader que mueves (REV LEVEL).</figcaption></figure>
+</div>
 
 <h3 id="keys">Teclas, octava, velocity y ruedas</h3>
 <ul>
-<li>Las 37 teclas tocan el sinte. <kbd>OCT−</kbd> / <kbd>OCT+</kbd> mueven el teclado por octavas (no en el navegador PATCH ni en MENU, donde hacen otras cosas).</li>
-<li>La <b>velocity</b> (la fuerza con que tocas) se ajusta por sinte, en MENU → AUDIO → <b>VELO SYNTH</b> y <b>VELO CURVE</b> (mira <a href="#m-audio">AUDIO</a>). De fábrica, J-106 toca todas las notas al mismo nivel, y J-MINI, J-PRO, J-FISA y J-C80 siguen la velocity: cuanto más fuerte tocas, más fuerte suena la nota.</li>
+<li>Las 37 teclas tocan el sinte. <kbd>OCT−</kbd> / <kbd>OCT+</kbd> mueven el teclado por octavas (no en el navegador PATCH ni en MENU, donde hacen otras cosas). Con HOLD activo también mueven el acorde sostenido (ve <a href="#hold">HOLD</a>).</li>
+<li>La <b>velocity</b> (qué tan fuerte tocas) se ajusta por sinte, en MENU → <b>VELO</b> (ve <a href="#m-velo">VELO</a>). De fábrica, J-106 toca todas las notas al mismo nivel, y J-MINI, J-PRO, J-FISA y J-C80 siguen la velocity con la curva HARD, desde un mínimo ajustado a las teclas del SMK-37.</li>
 <li>Con la velocity activa, una nota muy fuerte en J-MINI, J-PRO y J-C80 también abre un poco el filtro. <!-- YEI-CHECK: el acento sobre velocity 110 llega a estos tres motores --></li>
-<li>La rueda de pitch dobla ±2 semitonos. En J-106 la rueda de modulación agrega vibrato; en los otros cuatro no hace nada (usa su propio vibrato: mira cada sinte).</li>
+<li>La rueda de pitch dobla ±2 semitonos. La rueda de modulación agrega vibrato en los cinco sintes.</li>
 <li>RANGE (pad 2) mueve la afinación del sinte por octavas y se guarda con el preset.</li>
 </ul>
 
 <h2 id="synths">9. Los cinco sintetizadores</h2>
-<p>En todos los sintes: el <b>pad 1 (KNOBS)</b> o <kbd>KNOB BANK</kbd> cambia la página de perillas, el <b>pad 2</b> es RANGE y el <b>pad 3</b> es GROUP. La tercera página de perillas siempre es <a href="#fxpage">FX</a>. Un pad encendido está activo; un pad tenue está apagado. HOLD (pad 14) y ARP (pad 15) están en todos los sintes (mira <a href="#arp">HOLD y arpegiador</a>). <kbd>SEQ</kbd> y <kbd>SEQ PLAY</kbd> hacen algo distinto en cada sinte.</p>
-<p>Un pad que apaga algo y lo vuelve a encender (J-MINI GLIDE, J-PRO B LO FREQ, J-FISA VIB ON y PERC) recupera el valor que tenía el preset. Después de cargar otro preset, recupera un valor por defecto.</p>
+<p>Los mismos pads en todos los sintes: el <b>pad 1 (KNOBS)</b> o <kbd>KNOB BANK</kbd> cambia la página de perillas (1 → 2 → FX → PADS), el <b>pad 2</b> es RANGE, el <b>pad 3</b> es MANUAL (la envolvente desde donde están los faders) y el <b>pad 16</b> es SYNTH (el sinte siguiente). El pad 13 es LFO TRIG en J-106, J-MINI y J-C80; el pad 15 es LFO WAVE en J-MINI, J-PRO y J-C80 (SINE → SAW → SQUARE → S&amp;H, pasos al azar; su brillo indica cuál). La tercera página de perillas siempre es <a href="#fxpage">FX</a>. Un pad brillante está activo; uno tenue, no. HOLD es el botón <kbd>NOTE REPEAT</kbd> y el arpegiador es el botón <kbd>ARP</kbd>, en todos los sintes (ve <a href="#arp">HOLD y arpegiador</a>). <kbd>SEQ</kbd> y <kbd>SEQ PLAY</kbd> hacen algo distinto en cada sinte.</p>
+<p>Un pad que apaga algo y lo vuelve a encender (GLIDE, OSC 3 de J-MINI, B LO FREQ de J-PRO, VIB ON y PERC de J-FISA, CHORUS de J-C80) recupera el valor que tenía el preset. Después de cargar otro preset, recupera un valor por defecto.</p>
 
 <!-- ============================ J-106 ============================ -->
 <h3 id="j106">J-106 — polifónico de seis voces de los 80</h3>
-<p>Seis voces. Cada una tiene un oscilador con suboscilador y ruido, un filtro pasa bajos resonante, un filtro pasa altos, un LFO (una oscilación lenta para vibrato y barridos) y un chorus. Grupos A, B, C, D. La franja de abajo dice 106 (A, B) o 60 (C, D).</p>
+<p>Seis voces. Cada una tiene un oscilador con sub-oscilador y ruido, un filtro pasa-bajos resonante, un filtro pasa-altos, un LFO (una oscilación lenta para vibrato y barridos) y un chorus. Presets 1–256; la franja de abajo dice 106 (1–128) o 60 (129–256).</p>
 <div class="wrap"><table>
-<tr><th>Perilla</th><th>Página VCF (naranja)</th><th>Valores</th><th>Página DCO (roja)</th><th>Valores</th></tr>
+<tr><th>Perilla</th><th>Página VCF</th><th>Valores</th><th>Página DCO</th><th>Valores</th></tr>
 <tr><td>K1</td><td>FREQ (corte del filtro)</td><td>0.0–10.0</td><td>DCO LFO (profundidad del vibrato)</td><td>0.0–10.0</td></tr>
-<tr><td>K2</td><td>RES (resonancia)</td><td>0.0–10.0</td><td>PWM</td><td>0.0–10.0 (pad 6 en MAN: ancho de pulso; en LFO: su profundidad, el nombre dice PWM LFO)</td></tr>
-<tr><td>K3</td><td>ENV (envolvente al filtro)</td><td>0.0–10.0 (su dirección es el pad 7; el nombre dice ENV − cuando es negativa)</td><td>SUB</td><td>0.0–10.0</td></tr>
-<tr><td>K4</td><td>KYBD (el filtro sigue a las teclas)</td><td>0.0–10.0</td><td>NOISE</td><td>0.0–10.0</td></tr>
+<tr><td>K2</td><td>RES (resonancia)</td><td>0.0–10.0</td><td>PWM</td><td>0.0–10.0 (pad 6 MAN: ancho de pulso; LFO: su profundidad, el nombre dice PWM LFO)</td></tr>
+<tr><td>K3</td><td>ENV (envolvente al filtro)</td><td>0.0–10.0 (su sentido es el pad 7; el nombre dice ENV − cuando es negativo)</td><td>SUB</td><td>0.0–10.0</td></tr>
+<tr><td>K4</td><td>KYBD (el filtro sigue las teclas)</td><td>0.0–10.0</td><td>NOISE</td><td>0.0–10.0</td></tr>
 <tr><td>K5</td><td>VCF LFO (LFO al filtro)</td><td>0.0–10.0</td><td>VCA LEVEL</td><td>0.0–10.0</td></tr>
-<tr><td>K6</td><td>HPF</td><td>0, 1, 2, 3</td><td>PORTA (glide)</td><td>0.0–10.0</td></tr>
+<tr><td>K6</td><td>HPF</td><td>0, 1, 2, 3</td><td>PORTA (tiempo de glide)</td><td>0.0–10.0</td></tr>
 <tr><td>K7</td><td>LFO RATE</td><td>0.0–10.0</td><td><span class="g">TUNE</span></td><td>−50 a +50 cents</td></tr>
 <tr><td>K8</td><td>LFO DELAY</td><td>0.0–10.0</td><td>—</td><td>vacía</td></tr>
 </table></div>
 <div class="wrap"><table class="pads">
 <tr><th>Pad</th><th>Nombre</th><th>Qué hace</th></tr>
-<tr><td>1</td><td>KNOBS</td><td>página de perillas: VCF → DCO → FX</td></tr>
+<tr><td>1</td><td>KNOBS</td><td>página de perillas: VCF → DCO → FX → PADS</td></tr>
 <tr><td>2</td><td>RANGE</td><td>16' → 8' → 4' (luz: tenue, media, plena)</td></tr>
-<tr><td>3</td><td>GROUP</td><td>grupo siguiente, mismo banco y número</td></tr>
+<tr><td>3</td><td>MANUAL</td><td>envolvente desde donde están los faders</td></tr>
 <tr><td>4</td><td>PULSE</td><td>onda de pulso sí / no</td></tr>
 <tr><td>5</td><td>SAW</td><td>diente de sierra sí / no (las dos apagadas: solo suenan SUB y NOISE)</td></tr>
-<tr><td>6</td><td>PWM</td><td>LFO (encendido) / MAN (tenue). K2 conserva su valor al cambiar</td></tr>
-<tr><td>7</td><td>ENV +/-</td><td>dirección de la envolvente del filtro: + encendido, − tenue</td></tr>
-<tr><td>8</td><td>VCA</td><td>ENV (encendido): el volumen sigue a los faders / GATE (tenue): sí o no</td></tr>
+<tr><td>6</td><td>PWM</td><td>LFO (brillante) / MAN (tenue). K2 conserva su valor al cambiar</td></tr>
+<tr><td>7</td><td>ENV +/-</td><td>sentido de la envolvente del filtro: + brillante, − tenue</td></tr>
+<tr><td>8</td><td>VCA</td><td>ENV (brillante): el volumen sigue los faders / GATE (tenue): encendido y apagado</td></tr>
 <tr><td>9</td><td>CHORUS OFF</td><td>chorus apagado</td></tr>
 <tr><td>10</td><td>CHORUS I</td><td>chorus I</td></tr>
 <tr><td>11</td><td>CHORUS II</td><td>chorus II</td></tr>
 <tr><td>12</td><td>CHORUS I+II</td><td>los dos</td></tr>
-<tr><td>13</td><td>LFO TRIG</td><td>NOTE (tenue): el LFO reinicia en cada nota / FREE (encendido)</td></tr>
-<tr><td>14</td><td>HOLD</td><td>las notas siguen sonando después de soltarlas (mira <a href="#hold">HOLD</a>)</td></tr>
-<tr><td>15</td><td>ARP</td><td>arpegiador sí / no</td></tr>
-<tr><td>16</td><td>MANUAL</td><td>envolvente desde donde están los faders</td></tr>
+<tr><td>13</td><td>LFO TRIG</td><td>NOTE (tenue): el LFO reinicia en cada nota / FREE (brillante)</td></tr>
+<tr><td>14</td><td>GLIDE</td><td>glide sí / no; el tiempo es PORTA (página DCO, K6) y se conserva para la próxima vez</td></tr>
+<tr><td>15</td><td>UNISON</td><td>todas las voces en una nota, levemente desafinadas / vuelta a seis voces</td></tr>
+<tr><td>16</td><td>SYNTH</td><td>sinte siguiente</td></tr>
 </table></div>
 <ul>
 <li><kbd>SEQ</kbd> (toque): chorus OFF → I → II → I+II. Mantener 0.7 s: chorus OFF. Actúa al soltar.</li>
-<li><kbd>SEQ PLAY</kbd> (toque): siguiente modo de arpegio (UP, DN, UPDN … CHORD, y otra vez UP). Mantener 0.7 s: ARP OFF.</li>
+<li><kbd>SEQ PLAY</kbd> (toque): siguiente modo de arpegio (UP, DN, UPDN … CHORD, y luego UP otra vez). Mantener 0.7 s: ARP OFF.</li>
 </ul>
 <div class="figs">
-<figure><img src="../../img/j106_vcf.png" alt="J-106, página VCF" width="480" height="480" loading="lazy"><figcaption>J-106, página VCF.</figcaption></figure>
-<figure><img src="../../img/j106_dco.png" alt="J-106, página DCO" width="480" height="480" loading="lazy"><figcaption>J-106, página DCO: TUNE va en turquesa (ajuste del teclado).</figcaption></figure>
+<figure><img src="../../img/j106_vcf.png" alt="Página VCF de J-106" width="480" height="480" loading="lazy"><figcaption>J-106, página VCF.</figcaption></figure>
+<figure><img src="../../img/j106_dco.png" alt="Página DCO de J-106" width="480" height="480" loading="lazy"><figcaption>J-106, página DCO: TUNE es turquesa (ajuste del teclado).</figcaption></figure>
+<figure><img src="../../img/pads_j106.png" alt="Página PADS de J-106" width="480" height="480" loading="lazy"><figcaption>J-106, página PADS.</figcaption></figure>
 </div>
 
 <!-- ============================ J-MINI ============================ -->
 <h3 id="jmono">J-MINI — monofónico de tres osciladores</h3>
-<p>Tres osciladores (el tercero una octava abajo), saturación en el mezclador y un filtro de 24 dB. Toca una nota a la vez, ligando de nota a nota (legato) o reiniciando cada nota. Grupo M.</p>
+<p>Tres osciladores (el tercero una octava abajo), saturación del mezclador y un filtro de 24 dB. Toca una nota a la vez, ligando de nota a nota (legato) o reiniciando cada nota. Presets 1–24.</p>
 <div class="wrap"><table>
 <tr><th>Perilla</th><th>Página OSC</th><th>Valores</th><th>Página FILTER</th><th>Valores</th></tr>
-<tr><td>K1</td><td>OSC 1 WAVE</td><td>SAW, TRI, SQR, PLS</td><td>CUTOFF</td><td>0.0–10.0</td></tr>
-<tr><td>K2</td><td>OSC 2 WAVE</td><td>onda e intervalo en uno: SAW, TRI, SQR, PLS; luego cada una +7, +12, −12, +19, +24 semitonos (SAW+7 … PLS+24)</td><td>EMPHASIS (resonancia)</td><td>0.0–10.0</td></tr>
+<tr><td>K1</td><td>OSC 2 WAVE</td><td>SAW, TRI, SQR, PLS (su intervalo está en los pads 9–11)</td><td>CUTOFF</td><td>0.0–10.0</td></tr>
+<tr><td>K2</td><td>LFO DELAY</td><td>0.0–10.0 (el LFO entra de a poco)</td><td>EMPHASIS (resonancia)</td><td>0.0–10.0</td></tr>
 <tr><td>K3</td><td>PULSE WIDTH</td><td>0.0–10.0 (5.0 = cuadrada)</td><td>CONTOUR (envolvente al filtro)</td><td>−10.0 a +10.0</td></tr>
 <tr><td>K4</td><td>DETUNE</td><td>0.0–10.0</td><td>LFO &gt; FILTER</td><td>0.0–10.0</td></tr>
 <tr><td>K5</td><td>OSC 2 LEVEL</td><td>0.0–10.0</td><td>LFO RATE</td><td>0.0–10.0</td></tr>
@@ -417,79 +433,78 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </table></div>
 <div class="wrap"><table class="pads">
 <tr><th>Pad</th><th>Nombre</th><th>Qué hace</th></tr>
-<tr><td>1</td><td>KNOBS</td><td>página de perillas: OSC → FILTER → FX</td></tr>
+<tr><td>1</td><td>KNOBS</td><td>página de perillas: OSC → FILTER → FX → PADS</td></tr>
 <tr><td>2</td><td>RANGE</td><td>32' → 16' → 8' → 4' (luz 25, 50, 75, 100 %)</td></tr>
-<tr><td>3</td><td>GROUP</td><td>grupo siguiente</td></tr>
-<tr><td>4–7</td><td>SAW, TRI, SQR, PULSE</td><td>onda del OSC 1 (uno encendido)</td></tr>
-<tr><td>8</td><td>GLIDE</td><td>glide sí / no; el tiempo se conserva para la próxima vez</td></tr>
+<tr><td>3</td><td>MANUAL</td><td>envolvente desde los faders</td></tr>
+<tr><td>4–7</td><td>SAW, TRI, SQR, PULSE</td><td>onda del OSC 1 (una encendida)</td></tr>
+<tr><td>8</td><td>GLIDE</td><td>glide sí / no; el tiempo (K7) se conserva para la próxima vez</td></tr>
 <tr><td>9</td><td>OSC 2 +7</td><td>OSC 2 una quinta arriba</td></tr>
 <tr><td>10</td><td>OSC 2 +12</td><td>OSC 2 una octava arriba</td></tr>
 <tr><td>11</td><td>OSC 2 −12</td><td>OSC 2 una octava abajo. Toca otra vez el encendido para unísono</td></tr>
-<tr><td>12</td><td>LEGATO</td><td>activo: una nota tocada mientras otra está presionada no reinicia la envolvente; apagado: cada nota la reinicia</td></tr>
+<tr><td>12</td><td>LEGATO</td><td>sí: una nota tocada mientras otra está apretada no reinicia la envolvente; no: cada nota la reinicia</td></tr>
 <tr><td>13</td><td>LFO TRIG</td><td>NOTE / FREE</td></tr>
-<tr><td>14</td><td>HOLD</td><td>las notas siguen sonando después de soltarlas (mira <a href="#hold">HOLD</a>)</td></tr>
-<tr><td>15</td><td>ARP</td><td>arpegiador sí / no</td></tr>
-<tr><td>16</td><td>MANUAL</td><td>envolvente desde los faders</td></tr>
+<tr><td>14</td><td>OSC 3</td><td>tercer oscilador sí / no; su nivel (K6) se conserva</td></tr>
+<tr><td>15</td><td>LFO WAVE</td><td>SINE → SAW → SQUARE → S&amp;H</td></tr>
+<tr><td>16</td><td>SYNTH</td><td>sinte siguiente</td></tr>
 </table></div>
 <ul>
-<li><kbd>SEQ</kbd> (mantener): invierte el glide mientras lo mantienes, como un pedal de glide (lo activa si estaba apagado y lo apaga si estaba activo).</li>
+<li><kbd>SEQ</kbd> (mantener): glide al revés mientras lo mantienes, como un pedal de glide (se activa si estaba apagado, se apaga si estaba activo).</li>
 <li><kbd>SEQ PLAY</kbd> (mantener): vibrato mientras lo mantienes.</li>
 </ul>
 <div class="figs">
-<figure><img src="../../img/jmono.png" alt="J-MINI, página OSC" width="480" height="480" loading="lazy"><figcaption>J-MINI, página OSC.</figcaption></figure>
-<figure><img src="../../img/jmono_filter.png" alt="J-MINI, página FILTER" width="480" height="480" loading="lazy"><figcaption>J-MINI, página FILTER: CONTOUR va en ambos sentidos.</figcaption></figure>
+<figure><img src="../../img/jmono.png" alt="Página OSC de J-MINI" width="480" height="480" loading="lazy"><figcaption>J-MINI, página OSC.</figcaption></figure>
+<figure><img src="../../img/pads_jmono.png" alt="Página PADS de J-MINI" width="480" height="480" loading="lazy"><figcaption>J-MINI, página PADS.</figcaption></figure>
 </div>
 
 <!-- ============================ J-PRO ============================ -->
 <h3 id="jfive">J-PRO — polifónico de cinco voces con poly mod</h3>
-<p>Cinco voces con dos osciladores cada una (A y B) y un filtro resonante. POLY MOD deja que la envolvente del filtro o el oscilador B modulen la afinación de A, el ancho de pulso de A o el filtro, para campanas, gruñidos y barridos de sync. Grupo P.</p>
+<p>Cinco voces con dos osciladores cada una (A y B) y un filtro resonante. POLY MOD deja que la envolvente del filtro o el oscilador B doblen la afinación de A, el ancho de pulso de A o el filtro, para campanas, gruñidos y barridos con sync. Presets 1–24.</p>
 <div class="wrap"><table>
 <tr><th>Perilla</th><th>Página OSC</th><th>Valores</th><th>Página MOD+FLT</th><th>Valores</th></tr>
-<tr><td>K1</td><td>OSC A WAVE</td><td>SAW, PLS, SAWS, PLSS (S = sincronizado con B)</td><td>CUTOFF</td><td>0.0–10.0</td></tr>
-<tr><td>K2</td><td>OSC B WAVE</td><td>SAW, TRI, PLS, LOW (LO FREQ)</td><td>RESONANCE</td><td>0.0–10.0</td></tr>
+<tr><td>K1</td><td>LFO DELAY</td><td>0.0–10.0 (el LFO entra de a poco)</td><td>CUTOFF</td><td>0.0–10.0</td></tr>
+<tr><td>K2</td><td>UNI DETUNE</td><td>0.0–10.0 (cuánto se separan las voces en UNISON)</td><td>RESONANCE</td><td>0.0–10.0</td></tr>
 <tr><td>K3</td><td>OSC B TUNE</td><td>0st a 36st sobre A (en LO FREQ: la velocidad de B)</td><td>FILTER ENV</td><td>−10.0 a +10.0</td></tr>
 <tr><td>K4</td><td>OSC B LEVEL</td><td>0.0–10.0</td><td>POLY MOD</td><td>0.0–10.0 (0 = apagado)</td></tr>
-<tr><td>K5</td><td>PULSE WIDTH</td><td>0.0–10.0 (5.0 = cuadrada)</td><td>PM DEST</td><td>E&gt;A, B&gt;A, E&gt;PW, B&gt;PW, B&gt;FL, ALL</td></tr>
+<tr><td>K5</td><td>PULSE WIDTH</td><td>0.0–10.0 (5.0 = cuadrada)</td><td>LFO &gt; AMP</td><td>0.0–10.0 (trémolo)</td></tr>
 <tr><td>K6</td><td>GLIDE</td><td>0.0–10.0</td><td>LFO RATE</td><td>0.0–10.0</td></tr>
 <tr><td>K7</td><td><span class="g">TUNE</span></td><td>−50 a +50 cents</td><td>LFO &gt; PITCH</td><td>0.0–10.0</td></tr>
 <tr><td>K8</td><td>LEVEL</td><td>0.0–10.0</td><td>LFO &gt; FILTER</td><td>0.0–10.0</td></tr>
 </table></div>
-<p class="note">PM DEST: E = envolvente del filtro, B = oscilador B, A = afinación de A, PW = ancho de pulso de A, FL = filtro, ALL = B al filtro, más envolvente y B a la afinación de A.</p>
 <div class="wrap"><table class="pads">
 <tr><th>Pad</th><th>Nombre</th><th>Qué hace</th></tr>
-<tr><td>1</td><td>KNOBS</td><td>página de perillas: OSC → MOD+FLT → FX</td></tr>
+<tr><td>1</td><td>KNOBS</td><td>página de perillas: OSC → MOD+FLT → FX → PADS</td></tr>
 <tr><td>2</td><td>RANGE</td><td>32' → 16' → 8' → 4'</td></tr>
-<tr><td>3</td><td>GROUP</td><td>grupo siguiente</td></tr>
+<tr><td>3</td><td>MANUAL</td><td>envolvente desde los faders</td></tr>
 <tr><td>4</td><td>A SAW</td><td>diente de sierra del OSC A</td></tr>
 <tr><td>5</td><td>A PULSE</td><td>pulso del OSC A</td></tr>
 <tr><td>6</td><td>SYNC</td><td>A sincronizado con B sí / no</td></tr>
 <tr><td>7–9</td><td>B SAW, B TRI, B PULSE</td><td>onda del OSC B</td></tr>
-<tr><td>10</td><td>B LO FREQ</td><td>B pasa a ser un LFO lento para POLY MOD (no se oye); toca otra vez para la onda de B que había antes</td></tr>
+<tr><td>10</td><td>B LO FREQ</td><td>B se vuelve un LFO lento para POLY MOD (no se oye); toca otra vez para la onda que tenía B</td></tr>
 <tr><td>11</td><td>PM&gt;FREQ</td><td>POLY MOD a la afinación de A; toca otra vez para cambiar la fuente, envolvente ↔ B</td></tr>
 <tr><td>12</td><td>PM&gt;PW</td><td>POLY MOD al ancho de pulso de A; toca otra vez: envolvente ↔ B</td></tr>
-<tr><td>13</td><td>PM&gt;FILT</td><td>B al filtro; toca otra vez: ALL</td></tr>
-<tr><td>14</td><td>HOLD</td><td>las notas siguen sonando después de soltarlas (mira <a href="#hold">HOLD</a>)</td></tr>
-<tr><td>15</td><td>ARP</td><td>arpegiador sí / no</td></tr>
-<tr><td>16</td><td>MANUAL</td><td>envolvente desde los faders</td></tr>
+<tr><td>13</td><td>PM&gt;FILT</td><td>B al filtro; toca otra vez: ALL (B al filtro, más envolvente y B a la afinación de A)</td></tr>
+<tr><td>14</td><td>GLIDE</td><td>glide sí / no; el tiempo (página OSC, K6) se conserva</td></tr>
+<tr><td>15</td><td>LFO WAVE</td><td>SINE → SAW → SQUARE → S&amp;H</td></tr>
+<tr><td>16</td><td>SYNTH</td><td>sinte siguiente</td></tr>
 </table></div>
-<p>La cantidad de POLY MOD es K4 en la página MOD+FLT. En 0 no se oye POLY MOD, digan lo que digan los pads. J-PRO no tiene pad LFO TRIG.</p>
+<p>La cantidad de POLY MOD es K4 en la página MOD+FLT. En 0 no oyes POLY MOD, digan lo que digan los pads. J-PRO no tiene pad LFO TRIG.</p>
 <ul>
 <li><kbd>SEQ</kbd> (mantener): vibrato mientras lo mantienes.</li>
-<li><kbd>SEQ PLAY</kbd> (toque): UNISON sí / no. En unísono todas las voces tocan una nota, levemente desafinadas.</li>
+<li><kbd>SEQ PLAY</kbd> (toque): UNISON sí / no. En unísono todas las voces tocan una nota, desafinadas según UNI DETUNE (K2).</li>
 </ul>
 <div class="figs">
-<figure><img src="../../img/jfive.png" alt="J-PRO, página OSC" width="480" height="480" loading="lazy"><figcaption>J-PRO, página OSC.</figcaption></figure>
-<figure><img src="../../img/jfive_mod.png" alt="J-PRO, página MOD+FLT" width="480" height="480" loading="lazy"><figcaption>J-PRO, página MOD+FLT.</figcaption></figure>
+<figure><img src="../../img/jfive.png" alt="Página OSC de J-PRO" width="480" height="480" loading="lazy"><figcaption>J-PRO, página OSC.</figcaption></figure>
+<figure><img src="../../img/pads_jfive.png" alt="Página PADS de J-PRO" width="480" height="480" loading="lazy"><figcaption>J-PRO, página PADS.</figcaption></figure>
 </div>
 
 <!-- ============================ J-FISA ============================ -->
 <h3 id="jcombo">J-FISA — órgano combo de los 60</h3>
-<p>Un órgano combo de transistores con ocho registraciones (mezclas predefinidas de registros del órgano), percusión, clic de tecla, saturación, vibrato y un parlante rotativo. Grupo O.</p>
+<p>Un órgano combo de transistores con ocho registros (mezclas fijas de registros de órgano), percusión, clic de tecla, saturación, vibrato y un parlante rotativo. Presets 1–24.</p>
 <div class="wrap"><table>
 <tr><th>Perilla</th><th>Página VOICES</th><th>Valores</th><th>Página VIBRATO</th><th>Valores</th></tr>
-<tr><td>K1</td><td>REGISTRATION</td><td>GARAGE, SKA, SURF, PSYCH, BRIGHT, MELLOW, DEEP, SOLO</td><td>VIB DEPTH</td><td>0.0–10.0</td></tr>
-<tr><td>K2</td><td>SUB 16'</td><td>−10.0 a +10.0 (sobre la registración)</td><td>VIB RATE</td><td>0.0–10.0</td></tr>
-<tr><td>K3</td><td>BODY 8' 4'</td><td>−10.0 a +10.0</td><td>ROTARY</td><td>OFF, SLOW, FAST</td></tr>
+<tr><td>K1</td><td>SPREAD</td><td>0.0–10.0 (las voces repartidas en el estéreo)</td><td>VIB DEPTH</td><td>0.0–10.0</td></tr>
+<tr><td>K2</td><td>SUB 16'</td><td>−10.0 a +10.0 (sobre el registro)</td><td>VIB RATE</td><td>0.0–10.0</td></tr>
+<tr><td>K3</td><td>BODY 8' 4'</td><td>−10.0 a +10.0</td><td>—</td><td>vacía</td></tr>
 <tr><td>K4</td><td>TOP</td><td>−10.0 a +10.0</td><td>VIB DELAY</td><td>0.0–10.0 (el vibrato entra de a poco)</td></tr>
 <tr><td>K5</td><td>PERCUSSION</td><td>OFF, 2ND, 3RD, 2SOFT, 3SOFT, 2SLOW, 3SLOW</td><td>CHORUS</td><td>0.0–10.0 (envío al chorus)</td></tr>
 <tr><td>K6</td><td>KEY CLICK</td><td>0.0–10.0</td><td>REVERB</td><td>0.0–10.0 (el mismo valor que REV LEVEL en FX)</td></tr>
@@ -498,40 +513,40 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </table></div>
 <div class="wrap"><table class="pads">
 <tr><th>Pad</th><th>Nombre</th><th>Qué hace</th></tr>
-<tr><td>1</td><td>KNOBS</td><td>página de perillas: VOICES → VIBRATO → FX</td></tr>
+<tr><td>1</td><td>KNOBS</td><td>página de perillas: VOICES → VIBRATO → FX → PADS</td></tr>
 <tr><td>2</td><td>RANGE</td><td>32' → 16' → 8' → 4'</td></tr>
-<tr><td>3</td><td>GROUP</td><td>grupo siguiente</td></tr>
-<tr><td>4</td><td>VIB ON</td><td>vibrato sí / no (se conserva la profundidad)</td></tr>
-<tr><td>5</td><td>VIB FAST</td><td>vibrato lento / rápido</td></tr>
-<tr><td>6</td><td>PERC</td><td>percusión sí / no (al activarla: se conserva el tipo, 2ND al principio)</td></tr>
-<tr><td>7</td><td>ROTARY</td><td>OFF → SLOW → FAST</td></tr>
-<tr><td>8</td><td>BASS</td><td>modo bajo: una octava abajo, una nota a la vez; toca otra vez para volver</td></tr>
-<tr><td>9</td><td>GARAGE</td><td rowspan="5" style="white-space:normal">registraciones. Cada una vuelve SUB, BODY y TOP a 0.</td></tr>
+<tr><td>3</td><td>MANUAL</td><td>envolvente desde los faders</td></tr>
+<tr><td>4</td><td>VIB ON</td><td>vibrato sí / no (la profundidad se conserva)</td></tr>
+<tr><td>5</td><td>PERC</td><td>percusión sí / no (al activarla: el tipo se conserva, 2ND al principio)</td></tr>
+<tr><td>6</td><td>ROTARY</td><td>OFF → SLOW → FAST</td></tr>
+<tr><td>7</td><td>BASS</td><td>modo bajo: una octava abajo, una nota a la vez; toca otra vez para volver</td></tr>
+<tr><td>8</td><td>SOLO</td><td rowspan="8" style="white-space:normal">los ocho registros. Cada uno pone SUB, BODY y TOP en 0. DEEP es 16' y 8'.</td></tr>
+<tr><td>9</td><td>GARAGE</td></tr>
 <tr><td>10</td><td>SKA</td></tr>
 <tr><td>11</td><td>SURF</td></tr>
 <tr><td>12</td><td>PSYCH</td></tr>
 <tr><td>13</td><td>BRIGHT</td></tr>
-<tr><td>14</td><td>HOLD</td><td>las notas siguen sonando después de soltarlas (mira <a href="#hold">HOLD</a>)</td></tr>
-<tr><td>15</td><td>ARP</td><td>arpegiador sí / no</td></tr>
-<tr><td>16</td><td>DEEP</td><td>registración (16' y 8')</td></tr>
+<tr><td>14</td><td>DEEP</td></tr>
+<tr><td>15</td><td>MELLOW</td></tr>
+<tr><td>16</td><td>SYNTH</td><td>sinte siguiente</td></tr>
 </table></div>
-<p>MELLOW y SOLO solo están en K1, junto con las demás. J-FISA no tiene pads LFO TRIG ni MANUAL.</p>
+<p>La velocidad del vibrato es VIB RATE (K2, página VIBRATO). J-FISA no tiene pad LFO TRIG.</p>
 <ul>
 <li><kbd>SEQ</kbd> (mantener): ROTARY FAST mientras lo mantienes, como un selector de velocidad.</li>
 <li><kbd>SEQ PLAY</kbd> (toque): ROTARY SLOW ↔ FAST (desde OFF: FAST).</li>
 </ul>
 <div class="figs">
-<figure><img src="../../img/jcombo.png" alt="J-FISA, página VOICES" width="480" height="480" loading="lazy"><figcaption>J-FISA, página VOICES: registración SKA.</figcaption></figure>
-<figure><img src="../../img/jcombo_vib.png" alt="J-FISA, página VIBRATO" width="480" height="480" loading="lazy"><figcaption>J-FISA, página VIBRATO.</figcaption></figure>
+<figure><img src="../../img/jcombo.png" alt="Página VOICES de J-FISA" width="480" height="480" loading="lazy"><figcaption>J-FISA, página VOICES.</figcaption></figure>
+<figure><img src="../../img/pads_jcombo.png" alt="Página PADS de J-FISA" width="480" height="480" loading="lazy"><figcaption>J-FISA, página PADS: los registros en la fila de abajo.</figcaption></figure>
 </div>
 
 <!-- ============================ J-C80 ============================ -->
 <h3 id="j80">J-C80 — polifónico de ocho voces y dos capas</h3>
-<p>Ocho voces con dos capas cada una (I y II). Cada capa mezcla diente de sierra, pulso y seno. Las dos pasan por un filtro pasa altos y un pasa bajos resonante (BRILLIANCE). El filtro tiene su propio nivel inicial y nivel de ataque, para crescendos de bronces. Grupo E.</p>
+<p>Ocho voces con dos capas cada una (I y II). Cada capa mezcla sierra, pulso y seno. Las dos pasan por un filtro pasa-altos y uno pasa-bajos resonante (BRILLIANCE). El filtro tiene su propio nivel inicial y nivel de ataque, para bronces que crecen. Presets 1–24.</p>
 <div class="wrap"><table>
 <tr><th>Perilla</th><th>Página LAYERS</th><th>Valores</th><th>Página FILTER</th><th>Valores</th></tr>
-<tr><td>K1</td><td>LAYER I WAVE</td><td>SAW, PLS, S+P, SIN, S+SI, P+SI, ALL</td><td>BRILLIANCE</td><td>0.0–10.0 (pasa bajos)</td></tr>
-<tr><td>K2</td><td>LAYER II WAV</td><td>la misma lista</td><td>RESONANCE</td><td>0.0–10.0</td></tr>
+<tr><td>K1</td><td>CHORUS</td><td>0.0–10.0 (envío al chorus)</td><td>BRILLIANCE</td><td>0.0–10.0 (pasa-bajos)</td></tr>
+<tr><td>K2</td><td>LFO DELAY</td><td>0.0–10.0 (el LFO entra de a poco)</td><td>RESONANCE</td><td>0.0–10.0</td></tr>
 <tr><td>K3</td><td>DETUNE II</td><td>−10.0 a +10.0 (hasta ±50 cents)</td><td>HPF</td><td>0.0–10.0</td></tr>
 <tr><td>K4</td><td>BALANCE</td><td>0.0 = I, 5.0 = I+II, 10.0 = II</td><td>INITIAL LVL</td><td>−10.0 a +10.0</td></tr>
 <tr><td>K5</td><td>PULSE WIDTH</td><td>0.0–10.0</td><td>ATTACK LVL</td><td>−10.0 a +10.0</td></tr>
@@ -539,59 +554,60 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>K7</td><td>TREMOLO</td><td>0.0–10.0</td><td>LFO &gt; PITCH</td><td>0.0–10.0</td></tr>
 <tr><td>K8</td><td>GLIDE</td><td>0.0–10.0</td><td>LFO &gt; FILTER</td><td>0.0–10.0</td></tr>
 </table></div>
-<p class="note">En pantalla, el nombre largo de K2 se escribe LAYER II WAV.</p>
 <div class="wrap"><table class="pads">
 <tr><th>Pad</th><th>Nombre</th><th>Qué hace</th></tr>
-<tr><td>1</td><td>KNOBS</td><td>página de perillas: LAYERS → FILTER → FX</td></tr>
+<tr><td>1</td><td>KNOBS</td><td>página de perillas: LAYERS → FILTER → FX → PADS</td></tr>
 <tr><td>2</td><td>RANGE</td><td>32' → 16' → 8' → 4'</td></tr>
-<tr><td>3</td><td>GROUP</td><td>grupo siguiente</td></tr>
-<tr><td>4–6</td><td>I SAW, I PULSE, I SINE</td><td>ondas de la capa I, cada una sí / no. Siempre queda una activa (ONE WAVE STAYS)</td></tr>
+<tr><td>3</td><td>MANUAL</td><td>envolvente desde los faders</td></tr>
+<tr><td>4–6</td><td>I SAW, I PULSE, I SINE</td><td>ondas de la capa I, cada una sí / no. Siempre queda una (ONE WAVE STAYS)</td></tr>
 <tr><td>7–9</td><td>II SAW, II PULSE, II SINE</td><td>ondas de la capa II, igual</td></tr>
-<tr><td>10</td><td>LAYER I</td><td>oír solo la capa I</td></tr>
-<tr><td>11</td><td>LAYER II</td><td>oír solo la capa II</td></tr>
-<tr><td>12</td><td>I+II</td><td>oír las dos</td></tr>
-<tr><td>13</td><td>LFO WAVE</td><td>SINE → SAW → SQUARE → S&amp;H (pasos al azar) (luz 25, 50, 75, 100 %)</td></tr>
-<tr><td>14</td><td>HOLD</td><td>las notas siguen sonando después de soltarlas (mira <a href="#hold">HOLD</a>)</td></tr>
-<tr><td>15</td><td>ARP</td><td>arpegiador sí / no</td></tr>
-<tr><td>16</td><td>MANUAL</td><td>envolvente desde los faders</td></tr>
+<tr><td>10</td><td>UNISON</td><td>todas las voces en una nota, desafinadas / vuelta a ocho voces</td></tr>
+<tr><td>11</td><td>CHORUS</td><td>chorus sí / no; su cantidad (K1) se conserva</td></tr>
+<tr><td>12</td><td>MONO</td><td>una nota a la vez, ligada / vuelta a ocho voces</td></tr>
+<tr><td>13</td><td>LFO TRIG</td><td>NOTE / FREE</td></tr>
+<tr><td>14</td><td>GLIDE</td><td>glide sí / no; el tiempo (K8) se conserva</td></tr>
+<tr><td>15</td><td>LFO WAVE</td><td>SINE → SAW → SQUARE → S&amp;H (luz 25, 50, 75, 100 %)</td></tr>
+<tr><td>16</td><td>SYNTH</td><td>sinte siguiente</td></tr>
 </table></div>
+<p>Qué capas oyes lo fija BALANCE (K4).</p>
 <ul>
-<li><kbd>SEQ</kbd> (mantener): TOUCH, como si presionaras las teclas con más fuerza: el filtro se abre, con vibrato. Se apaga al soltar.</li>
+<li><kbd>SEQ</kbd> (mantener): TOUCH, como si apretaras más fuerte las teclas: el filtro se abre, con vibrato. Se apaga al soltar.</li>
 <li><kbd>SEQ PLAY</kbd> (toque): invierte el balance, I ↔ II (I+II se queda).</li>
 </ul>
 <div class="figs">
-<figure><img src="../../img/j80_layers.png" alt="J-C80, página LAYERS" width="480" height="480" loading="lazy"><figcaption>J-C80, página LAYERS.</figcaption></figure>
-<figure><img src="../../img/j80_filter.png" alt="J-C80, página FILTER" width="480" height="480" loading="lazy"><figcaption>J-C80, página FILTER.</figcaption></figure>
+<figure><img src="../../img/j80_layers.png" alt="Página LAYERS de J-C80" width="480" height="480" loading="lazy"><figcaption>J-C80, página LAYERS.</figcaption></figure>
+<figure><img src="../../img/j80_filter.png" alt="Página FILTER de J-C80" width="480" height="480" loading="lazy"><figcaption>J-C80, página FILTER.</figcaption></figure>
+<figure><img src="../../img/pads_j80.png" alt="Página PADS de J-C80" width="480" height="480" loading="lazy"><figcaption>J-C80, página PADS.</figcaption></figure>
 </div>
 
 <h2 id="fx">10. Efectos</h2>
-<p>Cada sinte pasa por DRIVE, luego por un efecto INSERT, luego por un chorus, un delay y una reverb.</p>
+<p>Cada sinte pasa por DRIVE, luego por un efecto INSERT, y después por un chorus, un delay y una reverb.</p>
 
 <h3 id="fxpage">La página de perillas FX (página 3, igual en todos los sintes)</h3>
-<p>Toca <kbd>KNOB BANK</kbd> (o el pad 1) hasta que el nombre de la página, arriba a la derecha, diga FX.</p>
+<p>Presiona <kbd>KNOB BANK</kbd> (o el pad 1) hasta que el nombre de la página arriba a la derecha diga FX. Con <kbd>FADER BANK</kbd> en FX, los faders también ajustan VOLUME, REV LEVEL, DLY LEVEL y DRIVE (ve <a href="#faders">faders</a>).</p>
 <div class="wrap"><table>
 <tr><th>Perilla</th><th>Nombre</th><th>Valores</th><th>Qué hace</th></tr>
-<tr><td>K1</td><td><span class="g">VOLUME</span></td><td>0.0–10.0</td><td>nivel general; 7.1 al encender. Cambia suavemente, sin clics</td></tr>
-<tr><td>K2</td><td><span class="g">REV TYPE</span></td><td>ROOM, HALL, SPRING</td><td>el tipo de reverb, cada uno con su propio tamaño y tono</td></tr>
+<tr><td>K1</td><td><span class="g">VOLUME</span></td><td>0.0–10.0</td><td>nivel general; 7.1 al encender. Cambia suave, sin clics</td></tr>
+<tr><td>K2</td><td><span class="g">REV TYPE</span></td><td>ROOM, HALL, SPRING</td><td>el tipo de reverb, cada uno con su tamaño y su tono</td></tr>
 <tr><td>K3</td><td>REV LEVEL</td><td>0.0–10.0</td><td>cuánta reverb</td></tr>
 <tr><td>K4</td><td><span class="g">DLY TYPE</span></td><td>MONO, PING-PONG, STEREO, ANALOG</td><td>MONO: un eco. PING-PONG: ecos a izquierda y derecha. STEREO: dos ecos, el derecho más corto. ANALOG: más oscuro en cada repetición, con una oscilación lenta</td></tr>
 <tr><td>K5</td><td><span class="g">DLY TIME</span></td><td>0.0–10.0</td><td>20 ms a 1.4 s. Se desliza como un eco de cinta</td></tr>
 <tr><td>K6</td><td>DLY LEVEL</td><td>0.0–10.0</td><td>cuánto delay</td></tr>
 <tr><td>K7</td><td>DRIVE</td><td>0.0–10.0</td><td>distorsión</td></tr>
-<tr><td>K8</td><td>INSERT</td><td>OFF, SOFT, HARD, FOLD, FUZZ, CRUSH, PHASR, FLANG, CHOR</td><td>un efecto de inserción; sus detalles se ajustan en las páginas INSERT del botón FX</td></tr>
+<tr><td>K8</td><td>INSERT</td><td>OFF, SOFT, HARD, FOLD, FUZZ, CRUSH, PHASR, FLANG, CHOR</td><td>un efecto insert; sus detalles se ajustan en las páginas INSERT del botón FX</td></tr>
 </table></div>
-<figure><img src="../../img/j106_fx.png" alt="Página FX" width="480" height="480" loading="lazy"><figcaption>Página FX (azul).</figcaption></figure>
+<figure><img src="../../img/j106_fx.png" alt="Página FX" width="480" height="480" loading="lazy"><figcaption>Página FX.</figcaption></figure>
 
 <h3 id="fxbtn">Las páginas del botón FX</h3>
-<p>Toca <kbd>FX</kbd>. Aparecen siete páginas que se ven distintas de la pantalla del sinte. <kbd>&lt;</kbd> / <kbd>&gt;</kbd> cambian de página. <b>K5–K8</b> ajustan los cuatro valores que se muestran. En estas páginas K1 es el volumen general. Toca <kbd>PATCH</kbd> para volver.</p>
+<p>Presiona <kbd>FX</kbd>. Aparecen siete páginas que se ven distintas a la pantalla del sinte. <kbd>&lt;</kbd> / <kbd>&gt;</kbd> cambian de página. <b>K5–K8</b> ajustan los cuatro valores que se muestran. K1 es el volumen general en estas páginas. Toca <kbd>PATCH</kbd> para volver.</p>
 <div class="wrap"><table>
 <tr><th>Página</th><th>K5</th><th>K6</th><th>K7</th><th>K8</th><th>Notas</th></tr>
-<tr><td>FX 1/7</td><td>DST</td><td>CHO</td><td>DLY</td><td>REV</td><td style="white-space:normal">DST = DRIVE, DLY = DLY LEVEL, REV = REV LEVEL. CHO es el envío al chorus; en J-106 muestra el modo del chorus.</td></tr>
+<tr><td>FX 1/7</td><td>DST</td><td>CHO</td><td>DLY</td><td>REV</td><td style="white-space:normal">DST = DRIVE, DLY = DLY LEVEL, REV = REV LEVEL. CHO es el envío al chorus; en J-106 muestra en cambio el modo de chorus.</td></tr>
 <tr><td>SLICER 2/7</td><td>SLCR</td><td>PAT</td><td>RATE</td><td>DEPTH</td><td style="white-space:normal">corta el sonido en ritmo: OFF, GATE, STUT; patrón 1–16. No se guarda con el preset.</td></tr>
 <tr><td>INSERT 3/7</td><td>INSRT</td><td>INS A</td><td>INS B</td><td>INS C</td><td style="white-space:normal">el tipo de INSERT y sus ajustes: SOFT, HARD, FOLD, FUZZ = DRIVE, TONE, LEVEL; CRUSH = BITS, RATE, LPF; PHASR, FLANG, CHOR = RATE, DEPTH, FDBK.</td></tr>
-<tr><td>INSERT 2 4/7</td><td>MIX</td><td>—</td><td>—</td><td>—</td><td style="white-space:normal">cuánto del efecto de inserción se oye.</td></tr>
+<tr><td>INSERT 2 4/7</td><td>MIX</td><td>—</td><td>—</td><td>—</td><td style="white-space:normal">cuánto del efecto insert oyes.</td></tr>
 <tr><td>DLY 5/7</td><td>DTYPE</td><td>DTIME</td><td>—</td><td>—</td><td style="white-space:normal">ajuste del teclado: los mismos DLY TYPE y DLY TIME de la página de perillas FX.</td></tr>
-<tr><td>REVERB 6/7</td><td>TYPE</td><td>SIZE</td><td>DAMP</td><td>—</td><td style="white-space:normal">ajuste del teclado. REV TYPE en la página de perillas FX vuelve a ajustar los tres.</td></tr>
+<tr><td>REVERB 6/7</td><td>TYPE</td><td>SIZE</td><td>DAMP</td><td>—</td><td style="white-space:normal">ajuste del teclado. REV TYPE en la página de perillas FX vuelve a fijar los tres.</td></tr>
 <tr><td>CHORUS 7/7</td><td>CRT</td><td>CDP</td><td>—</td><td>—</td><td style="white-space:normal">ajuste del teclado: velocidad y profundidad del chorus, para el envío al chorus. J-106 usa su propio chorus.</td></tr>
 </table></div>
 <div class="figs">
@@ -601,107 +617,114 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </div>
 
 <h2 id="arp">11. HOLD, arpegiador y tempo</h2>
-<h3 id="hold">HOLD (pad 14)</h3>
-<p>HOLD mantiene las notas sonando después de que sueltas las teclas, con o sin el arpegiador.</p>
+<h3 id="hold">HOLD (el botón NOTE REPEAT)</h3>
+<p>HOLD mantiene las notas sonando después de soltar las teclas, con o sin el arpegiador.</p>
 <ol>
-<li>Toca el pad 14 (HOLD). Se enciende y la barra de estado muestra HOLD en ámbar.</li>
+<li>Toca <kbd>NOTE REPEAT</kbd>. Se enciende y la barra de estado muestra HOLD (o H) en ámbar.</li>
 <li>Toca un acorde y suelta. El acorde sigue sonando.</li>
-<li>Toca un acorde nuevo después de soltar todas las teclas: <b>reemplaza</b> al que estaba sonando.</li>
-<li>Una tecla que presionas mientras otras siguen abajo <b>se suma</b> al acorde.</li>
-<li>Toca HOLD otra vez para detenerlo. Una tecla que sigue presionada cuando apagas HOLD suena hasta que la sueltas.</li>
+<li>Toca un acorde nuevo después de soltar todas las teclas: <b>reemplaza</b> al sostenido.</li>
+<li>Una tecla que presionas mientras otras siguen apretadas <b>se suma</b> al acorde.</li>
+<li>Con HOLD activo, <kbd>OCT−</kbd> / <kbd>OCT+</kbd> mueven el acorde sostenido una octava abajo / arriba, junto con el teclado. Un acorde que pasaría de la nota más grave o más aguda se queda donde está.</li>
+<li>Toca <kbd>NOTE REPEAT</kbd> otra vez para parar. Una tecla todavía apretada al apagar HOLD suena hasta que la sueltes.</li>
 </ol>
 <ul>
-<li>Solo HOLD lo apaga. Después de cambiar de preset en el mismo sinte, las notas sostenidas siguen con el sonido nuevo; un salto a otro sinte las termina, pero HOLD queda activo. <!-- YEI-CHECK: las pruebas HOLD-4 dicen que las notas terminan limpias al cambiar de motor; confirmar que el pad HOLD queda encendido --></li>
-<li>Con el arpegiador activo, HOLD mantiene el arpegio andando. Activar o apagar ARP conserva el acorde sostenido.</li>
+<li>Solo HOLD lo apaga. Después de cambiar de preset en el mismo sinte, las notas sostenidas siguen con el sonido nuevo; un cambio a otro sinte las termina, pero HOLD sigue activo. <!-- YEI-CHECK: las pruebas HOLD-4 dicen que las notas terminan limpias al cambiar de motor; confirmar que la luz de NOTE REPEAT sigue encendida --></li>
+<li>Con el arpegiador activo, HOLD mantiene el arpegio. Activar o apagar ARP conserva el acorde sostenido.</li>
 <li>Un "All Notes Off" o "All Sound Off" MIDI desde un computador también suelta las notas.</li>
 </ul>
+<div class="figs">
+<figure><img src="../../img/j106_hold_btn.png" alt="Barra de estado con HOLD activo" width="480" height="480" loading="lazy"><figcaption>HOLD activo, sin arpegio: un punto ámbar y H.</figcaption></figure>
+<figure><img src="../../img/j106_arp_hold.png" alt="Barra de estado con el arpegiador en modo CHORD y HOLD" width="480" height="480" loading="lazy"><figcaption>Arpegiador en modo CHORD con HOLD.</figcaption></figure>
+</div>
 
 <h3>Arpegiador</h3>
 <ul>
-<li><b>Pad ARP</b> (pad 15): arpegiador sí (modo UP) / no. La barra de estado muestra el modo.</li>
+<li><b>Toca <kbd>ARP</kbd></b>: arpegiador sí (modo UP) / no. Su luz está encendida mientras el arpegiador está activo y parpadea con el pulso. La barra de estado muestra el modo.</li>
+<li><b>Mantén <kbd>ARP</kbd> 0.6 s</b>: los ajustes del arpegiador (abajo). Mantenlo otra vez para la página siguiente.</li>
 <li>En J-106, <kbd>SEQ PLAY</kbd> recorre los modos.</li>
 </ul>
-<p>ARP y HOLD son interruptores de interpretación. No ponen el asterisco, no se guardan con el preset y siguen andando cuando cambias de preset.</p>
-<p>Toca <kbd>ARP</kbd> (el botón) para los ajustes. <kbd>&lt;</kbd> / <kbd>&gt;</kbd> cambian de página, K5–K8 ajustan los valores, <kbd>PATCH</kbd> vuelve.</p>
+<p>ARP y HOLD son interruptores de interpretación. No agregan el asterisco, no se guardan con el preset y siguen corriendo a tempo cuando cambias de preset, así que puedes cambiar de sonido bajo un arpegio que está sonando.</p>
+<p>En las páginas de ajustes, <kbd>&lt;</kbd> / <kbd>&gt;</kbd> cambian de página, K5–K8 ajustan los valores, <kbd>PATCH</kbd> vuelve.</p>
 <div class="wrap"><table>
 <tr><th>Página</th><th>Perilla</th><th>Nombre</th><th>Valores</th></tr>
 <tr><td>ARP 1/2</td><td>K5</td><td>MODE</td><td>OFF, UP, DN, UPDN, RND, ORD, REPEAT, DNUP, UP+8, CONV, DIVG, PINKY, THUMB, WALK, CHORD</td></tr>
 <tr><td></td><td>K6</td><td>RATE</td><td>1/4, 1/8, 1/16, 1/32, 8T, 16T, 1/2, 1/1, 2BAR, 4BAR</td></tr>
 <tr><td></td><td>K7</td><td>OCT</td><td>1–4 octavas</td></tr>
-<tr><td></td><td>K8</td><td>GATE</td><td>duración de la nota, 1–100 %</td></tr>
+<tr><td></td><td>K8</td><td>GATE</td><td>largo de nota, 1–100 %</td></tr>
 <tr><td>ARP 2 2/2</td><td>K5</td><td>SWG</td><td>swing 0–100 %</td></tr>
 <tr><td></td><td>K6</td><td>PROB</td><td>probabilidad de que suene un paso, 0–100 %</td></tr>
-<tr><td></td><td>K7</td><td>HOLD</td><td>OFF, ON (lo mismo que el pad HOLD)</td></tr>
+<tr><td></td><td>K7</td><td>HOLD</td><td>OFF, ON (lo mismo que HOLD en <kbd>NOTE REPEAT</kbd>)</td></tr>
 <tr><td></td><td>K8</td><td>ORD</td><td>NOTE (por altura), PLAY (en el orden en que tocaste)</td></tr>
 </table></div>
-<p><b>Tempo</b>: en las páginas ARP, <b>K2</b> ajusta el tempo, 40–240 BPM (se muestra arriba). También puedes mantener <kbd>GLOBE</kbd> y tocar la tecla F4 a tiempo (TAP). El tempo es un ajuste del teclado, no parte del preset.</p>
+<p><b>Tempo</b>: en las páginas ARP, <b>K2</b> fija el tempo, 40–240 BPM (se muestra arriba). También puedes mantener <kbd>GLOBE</kbd> y tocar la tecla F4 a tiempo (TAP). El tempo es un ajuste del teclado, no parte del preset.</p>
 <p>El arpegiador siempre sigue este tempo. No sigue el reloj MIDI de un computador.</p>
 <div class="figs">
-<figure><img src="../../img/arpbtn_arp.png" alt="Botón ARP, página ARP 1/2" width="480" height="480" loading="lazy"><figcaption>Botón ARP: ARP 1/2.</figcaption></figure>
-<figure><img src="../../img/arpbtn_arp2.png" alt="Botón ARP, página ARP 2" width="480" height="480" loading="lazy"><figcaption>Botón ARP: ARP 2 2/2.</figcaption></figure>
+<figure><img src="../../img/arpbtn_arp.png" alt="Botón ARP, página ARP 1/2" width="480" height="480" loading="lazy"><figcaption>Ajustes de ARP: ARP 1/2.</figcaption></figure>
+<figure><img src="../../img/arpbtn_arp2.png" alt="Botón ARP, página ARP 2" width="480" height="480" loading="lazy"><figcaption>Ajustes de ARP: ARP 2 2/2.</figcaption></figure>
 </div>
 
 <h2 id="scale">12. Escala y teclas de acorde</h2>
-<p>Toca <kbd>SCALE</kbd>. K5–K8 ajustan los valores, <kbd>&lt;</kbd> / <kbd>&gt;</kbd> cambian de página, <kbd>PATCH</kbd> vuelve.</p>
+<p>Presiona <kbd>SCALE</kbd>. K5–K8 ajustan los valores, <kbd>&lt;</kbd> / <kbd>&gt;</kbd> cambian de página, <kbd>PATCH</kbd> vuelve.</p>
 <div class="wrap"><table>
 <tr><th>Página</th><th>Perilla</th><th>Nombre</th><th>Valores</th></tr>
 <tr><td>SCL 1/2</td><td>K5</td><td>ROOT</td><td>C a B</td></tr>
 <tr><td></td><td>K6</td><td>SCL</td><td>CHR (todas las notas), MAJ, MIN, DOR, MIX, PEN, MPEN, HARM, PHRY, LYD, LOC, MEL, BLUES, WHOLE, DIMHW, DIMWH</td></tr>
-<tr><td></td><td>K7</td><td>QNT</td><td>OFF, SNAP (las teclas fuera de la escala se ajustan a ella), WHITE (las teclas blancas tocan la escala), SEQ, SEQ+T</td></tr>
+<tr><td></td><td>K7</td><td>QNT</td><td>OFF, SNAP (las teclas fuera de la escala se mueven a ella), WHITE (las teclas blancas tocan la escala), SEQ, SEQ+T</td></tr>
 <tr><td></td><td>K8</td><td>TRN</td><td>transposición en semitonos; es el mismo valor que RANGE</td></tr>
 <tr><td>CHORD 2/2</td><td>K5</td><td>CHRD</td><td>OFF, DIA3, DIA7 (acordes de la escala), MAJ, MIN, DOM7, MAJ7, MIN7, SUS4, POW</td></tr>
 <tr><td></td><td>K6</td><td>VOIC</td><td>CLOSE, OPEN, INV1, INV2, +OCT</td></tr>
 </table></div>
 <p>Con CHRD activo, cada tecla toca un acorde. Las teclas de acorde no se guardan con el preset; los ajustes de escala sí.</p>
-<p><b>Escala rápida</b>: mantén <kbd>SCALE</kbd> y toca una tecla: su nota pasa a ser la ROOT. Mientras lo mantienes, K1–K4 ajustan ROOT, SCL, CHRD y VOIC. <kbd>OCT−</kbd> deshace; suelta para terminar.</p>
+<p><b>Escala rápida</b>: mantén <kbd>SCALE</kbd> y presiona una tecla: su nota pasa a ser la ROOT. Mientras lo mantienes, K1–K4 ajustan ROOT, SCL, CHRD y VOIC. <kbd>OCT−</kbd> deshace; suelta para terminar.</p>
 <figure><img src="../../img/scalebtn.png" alt="Botón SCALE, página SCL 1/2" width="480" height="480" loading="lazy"><figcaption>Botón SCALE: SCL 1/2.</figcaption></figure>
 
 <h2 id="other">13. Los otros botones</h2>
 <ul>
-<li><kbd>CHORD</kbd> y <kbd>NOTE REPEAT</kbd>: no se usan. La pantalla dice ON THE PANEL y se queda en la pantalla del sinte.</li>
-<li><kbd>PARA</kbd>: un toque también dice ON THE PANEL. Si lo mantienes, abre una página de sonidos (ENG, No., FAV) que puede cargar sonidos de fuera de los grupos. No la necesitas: usa <kbd>PATCH</kbd>. <kbd>OCT−</kbd> deshace; suelta para cerrar.</li>
-<li><kbd>FX</kbd> mantenido: efectos de interpretación. Mientras lo mantienes, las teclas disparan efectos en vez de notas (repeticiones, barridos de filtro, stop, congelar, octava, flanger, phaser, reverb y eco), y K1–K4 son FILTER, CRUSH, THROW y DEPTH. Suelta para detenerlos.</li>
+<li><kbd>NOTE REPEAT</kbd>: HOLD (ve <a href="#hold">HOLD</a>).</li>
+<li><kbd>ARP</kbd>: un toque activa o apaga el arpegiador; mantenido 0.6 s abre sus ajustes (ve <a href="#arp">arpegiador</a>).</li>
+<li><kbd>CHORD</kbd> y <kbd>PARA</kbd>: no se usan. Un toque dice ON THE PANEL y te deja en la pantalla del sinte; mantenerlos no hace nada.</li>
+<li><kbd>FX</kbd> mantenido: efectos de interpretación. Mientras lo mantienes, las teclas disparan efectos en vez de notas (repeticiones, barridos de filtro, stop, congelar, octava, flanger, phaser, reverb y eco), y K1–K4 son FILTER, CRUSH, THROW y DEPTH. Suelta para parar.</li>
 <li><kbd>GLOBE</kbd> (toque): abre una página de canción que aquí no sirve. Toca <kbd>PATCH</kbd> para volver.</li>
-<li><kbd>GLOBE</kbd> mantenido: la tecla D4 activa o apaga <a href="#learn">MIDI LEARN</a>, F4 es el tempo con TAP, K1 es el nivel del sinte (K2–K4: partes de fondo que no suenan). F#3 silencia el sinte; C4 le devuelve el sonido. <kbd>OCT−</kbd> deshace; suelta para cerrar.</li>
-<li>En las páginas FX, ARP y SCALE, <kbd>&lt;</kbd> / <kbd>&gt;</kbd> cambian de página, K4 recorre los presets y <kbd>KNOB BANK</kbd> abre MENU.</li>
+<li><kbd>GLOBE</kbd> mantenido: la tecla D4 activa o apaga <a href="#learn">MIDI LEARN</a>, F4 es TAP tempo, K1 es el nivel del sinte (K2–K4: partes de fondo en silencio). F#3 silencia el sinte; C4 lo vuelve a activar. <kbd>OCT−</kbd> deshace; suelta para cerrar.</li>
+<li>En las páginas FX, ARP y SCALE, <kbd>&lt;</kbd> / <kbd>&gt;</kbd> cambian de página, K4 recorre los presets del sinte que estás tocando y <kbd>KNOB BANK</kbd> abre MENU.</li>
 </ul>
 
 <h2 id="menu">14. MENU</h2>
-<p>MENU guarda los ajustes del teclado: pantalla, controles, salida de sonido, velocity, MIDI y sistema. Nada en MENU cambia tus presets, salvo RESTORE ALL, que pregunta antes.</p>
+<p>MENU tiene los ajustes del teclado: pantalla, controles, salida de sonido, velocity, MIDI y sistema. Nada en MENU cambia tus presets, salvo RESTORE ALL, que pregunta antes.</p>
 
 <h3 id="menu-open">Abrir y cerrar MENU</h3>
 <div class="wrap"><table class="how">
 <tr><th>Para…</th><th>Haz esto</th><th>Qué muestra la pantalla</th></tr>
-<tr><td>Abrir MENU</td><td><b>Presiona y mantén <kbd>PATCH</kbd></b> cerca de 1 segundo (0.7 s basta) y suelta. Funciona desde cualquier pantalla.</td><td>MENU arriba a la izquierda, cinco pestañas, una lista de filas. <kbd>KNOB BANK</kbd> se enciende.</td></tr>
-<tr><td>Abrir MENU (otra forma)</td><td>En las páginas FX, ARP o SCALE: toca <kbd>KNOB BANK</kbd>. (En la pantalla del sinte, <kbd>KNOB BANK</kbd> cambia la página de perillas.)</td><td>lo mismo</td></tr>
-<tr><td>Cerrar MENU</td><td><b>Toca <kbd>PATCH</kbd></b>. Tocar <kbd>KNOB BANK</kbd> o mantener <kbd>PATCH</kbd> otra vez también lo cierra.</td><td>la pantalla del sinte, como la dejaste</td></tr>
+<tr><td>Abrir MENU</td><td><b>Presiona y mantén <kbd>PATCH</kbd></b> cerca de 1 segundo (0.7 s basta) y suelta. Funciona desde cualquier pantalla.</td><td>MENU arriba a la izquierda, seis pestañas, una lista de filas. <kbd>KNOB BANK</kbd> se enciende.</td></tr>
+<tr><td>Abrir MENU (otra forma)</td><td>En las páginas FX, ARP o SCALE: presiona <kbd>KNOB BANK</kbd>. (En la pantalla del sinte, <kbd>KNOB BANK</kbd> cambia la página de perillas.)</td><td>lo mismo</td></tr>
+<tr><td>Cerrar MENU</td><td><b>Toca <kbd>PATCH</kbd></b>. Presionar <kbd>KNOB BANK</kbd> o mantener <kbd>PATCH</kbd> otra vez también lo cierra.</td><td>la pantalla del sinte, como la dejaste</td></tr>
 <tr><td>Salir de INFO o ABOUT</td><td><kbd>OCT−</kbd> vuelve a la lista; <kbd>PATCH</kbd> cierra MENU</td><td>la pestaña SYSTEM, o la pantalla del sinte</td></tr>
 </table></div>
-<p><b>Error frecuente:</b> un toque corto de <kbd>PATCH</kbd> abre el navegador PATCH (pads morados, una lista de presets), no MENU. Toca <kbd>PATCH</kbd> otra vez para cerrarlo y luego mantenlo más tiempo. El menú aparece mientras todavía lo mantienes: puedes soltar en cuanto lo veas.</p>
-<p>MENU se abre en la pestaña y la fila que usaste la última vez. La primera vez se abre en DISPLAY, fila COLOR. Puedes seguir tocando las teclas con MENU abierto, y K1 sigue ajustando el volumen. Los ajustes cambian al instante y se guardan cuando cierras MENU. <!-- YEI-CHECK: settings_save en menu_close; apagar con MENU abierto puede perder el último cambio --></p>
+<p><b>Error común:</b> un toque corto de <kbd>PATCH</kbd> abre el navegador PATCH (pads morados, una lista de presets), no MENU. Toca <kbd>PATCH</kbd> otra vez para cerrarlo y luego mantenlo más tiempo. El menú aparece mientras todavía lo mantienes: puedes soltar apenas lo veas.</p>
+<p>MENU se abre en la pestaña y la fila que usaste al último. La primera vez se abre en DISPLAY, fila COLOR. Puedes seguir tocando las teclas con MENU abierto, y K1 sigue ajustando el volumen. Los ajustes cambian de inmediato y se guardan al cerrar MENU. <!-- YEI-CHECK: settings_save en menu_close; apagar con MENU abierto podría perder el último cambio --></p>
 
 <h3 id="menu-move">Moverse y cambiar un valor</h3>
-<p>La línea de abajo de la pantalla del menú nombra los controles con etiquetas cortas. Esto significan en el SMK-37:</p>
+<p>La línea de abajo de la pantalla del menú nombra los controles con rótulos cortos. Esto es lo que significan en el SMK-37:</p>
 <div class="wrap"><table>
 <tr><th>En pantalla</th><th>Significa</th><th>Qué hace</th></tr>
 <tr><td>HOME CLOSE (arriba)</td><td><kbd>PATCH</kbd> (toque)</td><td>cierra MENU</td></tr>
-<tr><td>ALGO TAB</td><td><b>K3</b> (tercera perilla)</td><td>pestaña siguiente / anterior: DISPLAY, CONTROL, AUDIO, MIDI, SYSTEM. La pestaña en la que estás es roja y muestra su nombre</td></tr>
-<tr><td>PRESETS ROW</td><td><b>K4</b> (cuarta perilla), o <kbd>&lt;</kbd> / <kbd>&gt;</kbd></td><td>mueve la barra naranja hacia arriba o abajo por las filas</td></tr>
-<tr><td>OCT-/+ VALUE</td><td><kbd>OCT−</kbd> / <kbd>OCT+</kbd>, o cualquiera de <b>K5–K8</b></td><td>cambia el valor de la fila naranja, un paso a la vez</td></tr>
+<tr><td>ALGO TAB</td><td><b>K3</b> (tercera perilla)</td><td>pestaña siguiente / anterior: DISPLAY, CONTROL, AUDIO, VELO, MIDI, SYSTEM. La pestaña en que estás es roja, con su nombre</td></tr>
+<tr><td>PRESETS ROW</td><td><b>K4</b> (cuarta perilla), o <kbd>&lt;</kbd> / <kbd>&gt;</kbd></td><td>mueve la barra naranja por las filas</td></tr>
+<tr><td>OCT-/+ VALUE</td><td><kbd>OCT−</kbd> / <kbd>OCT+</kbd>, o cualquiera de <b>K5–K8</b></td><td>cambia el valor de la fila naranja, de a un paso</td></tr>
 <tr><td>OCT+ OPEN</td><td><kbd>OCT+</kbd></td><td>en una fila con flecha (›): la abre</td></tr>
 <tr><td>OCT+ CLEAR</td><td><kbd>OCT+</kbd></td><td>en LEARN CLEAR: la borra</td></tr>
 </table></div>
-<p>El valor de una fila aparece a su derecha. Una fila ON/OFF muestra un interruptor: <b>con color y el punto a la derecha = ON</b>, gris y el punto a la izquierda = OFF. Los puntos arriba a la derecha muestran en cuál de las cinco pestañas estás.</p>
-<p><b>Ejemplo: apagar la velocity en J-MINI.</b></p>
+<p>El valor de una fila aparece a su derecha. Una fila ON/OFF muestra un interruptor: <b>de color con el punto a la derecha = ON</b>, gris con el punto a la izquierda = OFF. Los puntos de arriba a la derecha muestran en cuál de las seis pestañas estás.</p>
+<p><b>Ejemplo: que J-MINI siga tu toque tal cual.</b></p>
 <ol>
 <li>En J-MINI, mantén <kbd>PATCH</kbd> hasta que aparezca MENU.</li>
-<li>Gira K3 hasta que la pestaña AUDIO esté roja.</li>
-<li>Gira K4 (o toca <kbd>&gt;</kbd>) hasta que VELO SYNTH esté naranja. Ya dice J-MINI: se abre en el sinte que estás tocando.</li>
-<li>Toca <kbd>&gt;</kbd> una vez más: VELO CURVE queda naranja. Dice NORMAL.</li>
-<li>Toca <kbd>OCT−</kbd> hasta que diga OFF.</li>
-<li>Toca <kbd>PATCH</kbd>. Toca: ahora todas las notas tienen el mismo nivel.</li>
+<li>Gira K3 hasta que la pestaña VELO esté roja.</li>
+<li>La primera fila, SYNTH, ya dice J-MINI: se abre en el sinte que estás tocando.</li>
+<li>Presiona <kbd>&gt;</kbd> una vez: CURVE queda naranja. Dice HARD.</li>
+<li>Presiona <kbd>OCT−</kbd> hasta que diga LINEAR.</li>
+<li>Toca <kbd>PATCH</kbd>. Toca: ahora el nivel sigue tu toque tal cual, de MIN a MAX.</li>
 </ol>
-<p>Abajo, cada pestaña con sus filas. Las filas marcadas "no se usa" son de funciones que esta edición no tiene: déjalas como están.</p>
+<p>Abajo, cada pestaña con sus filas. Las filas marcadas "no se usa" pertenecen a funciones que esta edición no tiene: déjalas como están.</p>
 
 <h3 id="m-display">DISPLAY</h3>
 <p>Cómo se ven la pantalla y las luces.</p>
@@ -710,100 +733,106 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>COLOR</td><td><b>GREY</b>, GREEN, AMBER, ICE, VIOLET, ROSE, PAPER, NIGHT, MONO, CUSTOM</td><td>colores de MENU y de las páginas FX, ARP y SCALE. La pantalla del sinte mantiene sus propios colores</td></tr>
 <tr><td>STYLE</td><td><b>FLAT</b>, LINE</td><td>en esas páginas: cajas rellenas (FLAT) o líneas finas (LINE)</td></tr>
 <tr><td>LARGE</td><td><b>OFF</b>, ON</td><td>nombres y valores más grandes en esas páginas</td></tr>
-<tr><td>ANIM</td><td>OFF, <b>ON</b>, IDLE</td><td>animaciones de pantalla. IDLE: además, una animación en las luces después de un minuto sin uso</td></tr>
-<tr><td>LEDS</td><td>OFF, DIM LO, <b>DIM HI</b>, INV, INV LO, INV HI</td><td>el brillo tenue de los botones y pads apagados: OFF ninguno, DIM LO más oscuro, DIM HI más brillante. INV invierte encendido y apagado <!-- YEI-CHECK: significado de INV / INV LO / INV HI en los pads de la pantalla del sinte --></td></tr>
-<tr><td>SCREEN OFF</td><td><b>NEVER</b>, 5, 15, 30, 60 MIN</td><td>la pantalla se oscurece después de este tiempo sin uso. El sonido sigue. El primer toque solo la despierta</td></tr>
+<tr><td>ANIM</td><td>OFF, <b>ON</b>, IDLE</td><td>animaciones de pantalla. IDLE: también una animación en las luces después de un minuto sin uso</td></tr>
+<tr><td>LEDS</td><td>OFF, DIM LO, <b>DIM HI</b>, INV, INV LO, INV HI</td><td>el brillo suave de botones y pads apagados: OFF ninguno, DIM LO más oscuro, DIM HI más claro. INV invierte encendidos y apagados <!-- YEI-CHECK: significado de INV / INV LO / INV HI en los pads de la pantalla del sinte --></td></tr>
+<tr><td>SCREEN OFF</td><td><b>NEVER</b>, 5, 15, 30, 60 MIN</td><td>la pantalla se oscurece después de ese tiempo sin uso. El sonido sigue. El primer toque solo la despierta</td></tr>
 <tr><td>SCOPE</td><td><b>OUT</b>, MIX</td><td>no se usa</td></tr>
 <tr><td>HOME</td><td><b>SCOPE</b>, TRACKS, LEVELS</td><td>no se usa</td></tr>
 </table></div>
-<figure><img src="../../img/menu_display.png" alt="MENU, pestaña DISPLAY" width="480" height="480" loading="lazy"><figcaption>MENU → DISPLAY. Línea de abajo: ALGO = K3, PRESETS = K4, OCT-/+ = los botones de octava. HOME = PATCH.</figcaption></figure>
+<p class="note">La línea de abajo de cada pestaña: ALGO = K3, PRESETS = K4, OCT-/+ = los botones de octava. HOME = PATCH.</p>
 
 <h3 id="m-control">CONTROL</h3>
 <p>Cómo se comportan algunos botones y perillas.</p>
 <div class="wrap"><table>
 <tr><th>Fila</th><th>Valores (de fábrica en negrita)</th><th>Qué hace</th></tr>
-<tr><td>HOLD</td><td>0.3, <b>0.4</b>, 0.5, 0.6 s</td><td>cuánto mantienes <kbd>FX</kbd>, <kbd>SCALE</kbd>, <kbd>GLOBE</kbd> o <kbd>PARA</kbd> antes de que se abra su página mantenida. No es el pad HOLD. <kbd>PATCH</kbd>, <kbd>BT</kbd> y <kbd>SEQ REC</kbd> tienen sus propios tiempos</td></tr>
-<tr><td>KNOB ACCEL</td><td><b>OFF</b>, ON</td><td>pasos de perilla más rápidos en las páginas FX, ARP y SCALE. La pantalla del sinte siempre tiene los suyos (mira <a href="#values">respuesta de las perillas</a>)</td></tr>
+<tr><td>HOLD</td><td>0.3, <b>0.4</b>, 0.5, 0.6 s</td><td>cuánto mantienes <kbd>FX</kbd>, <kbd>SCALE</kbd> o <kbd>GLOBE</kbd> antes de que se abra su página mantenida. No es HOLD en <kbd>NOTE REPEAT</kbd>. <kbd>PATCH</kbd>, <kbd>BT</kbd>, <kbd>SEQ REC</kbd>, <kbd>ARP</kbd> y <kbd>&lt;</kbd> / <kbd>&gt;</kbd> tienen sus propios tiempos</td></tr>
+<tr><td>KNOB ACCEL</td><td><b>OFF</b>, ON</td><td>pasos de perilla más rápidos en las páginas FX, ARP y SCALE. La pantalla del sinte siempre tiene la suya (ve <a href="#values">sensación de las perillas</a>)</td></tr>
 <tr><td>FX LATCH</td><td><b>OFF</b>, ON</td><td>ON: los efectos de FX mantenido siguen activos después de soltar <kbd>FX</kbd></td></tr>
-<tr><td>BPM LOCK</td><td><b>OFF</b>, ON</td><td>ON: K2 ajusta el tempo solo mientras mantienes <kbd>GLOBE</kbd>, para que no lo cambies por error</td></tr>
+<tr><td>BPM LOCK</td><td><b>OFF</b>, ON</td><td>ON: K2 fija el tempo solo mientras mantienes <kbd>GLOBE</kbd>, para no cambiarlo sin querer</td></tr>
 <tr><td>SCALE LEDS</td><td><b>OFF</b>, ON</td><td>no se usa</td></tr>
 <tr><td>STEP PREVIEW</td><td><b>OFF</b>, ON</td><td>no se usa</td></tr>
 <tr><td>CHORD ENTRY</td><td><b>HOLD</b>, ADD</td><td>no se usa</td></tr>
 <tr><td>SELECT</td><td><b>BPM</b>, PAGE, MODW, VEL</td><td>qué hace K2 en las páginas FX, ARP y SCALE. Déjalo en BPM (el tempo)</td></tr>
 </table></div>
-<figure><img src="../../img/menu_control.png" alt="MENU, pestaña CONTROL" width="480" height="480" loading="lazy"><figcaption>MENU → CONTROL.</figcaption></figure>
+<figure><img src="../../img/menu_control.png" alt="MENU, pestaña CONTROL" width="480" height="480" loading="lazy"><figcaption>MENU → CONTROL. Línea de abajo: ALGO = K3, PRESETS = K4, OCT-/+ = los botones de octava.</figcaption></figure>
 
 <h3 id="m-audio">AUDIO</h3>
-<p>La salida de sonido, la afinación y la velocity.</p>
+<p>La salida de sonido y la afinación.</p>
 <div class="wrap"><table>
 <tr><th>Fila</th><th>Valores (de fábrica en negrita)</th><th>Qué hace</th></tr>
-<tr><td>SPEAKER EQ</td><td><b>FLAT</b>, LOWCUT, BASS+</td><td>una curva de tono sobre todo lo que toca el teclado: LOWCUT quita graves profundos, BASS+ agrega algo. También llega a los audífonos y al audio USB</td></tr>
+<tr><td>SPEAKER EQ</td><td><b>FLAT</b>, LOWCUT, BASS+</td><td>una curva de tono sobre todo lo que toca el teclado: LOWCUT quita graves profundos, BASS+ agrega algunos. Llega también a los audífonos y al audio USB</td></tr>
 <tr><td>USB LEVEL</td><td><b>MASTER</b>, FIXED</td><td>el sonido por USB sigue a VOLUME (MASTER) o queda a nivel completo (FIXED)</td></tr>
 <tr><td>CLICK</td><td><b>OFF</b>, REC, ON</td><td>no se usa (metrónomo)</td></tr>
 <tr><td>CLICK LEVEL</td><td>LOW, <b>MID</b>, HIGH</td><td>no se usa</td></tr>
 <tr><td>COUNT-IN</td><td><b>OFF</b>, 1 BAR, 2 BARS</td><td>no se usa</td></tr>
 <tr><td>TUNE</td><td>−50 a +50 ct (<b>0</b>)</td><td>afinación fina de todo el teclado, en cents. El mismo valor que la perilla TUNE</td></tr>
-<tr><td>VELO SYNTH</td><td>J-106, J-MINI, J-PRO, J-FISA, J-C80</td><td>elige qué sinte ajusta la fila siguiente. No es un ajuste: al abrir MENU muestra el sinte que estás tocando</td></tr>
-<tr><td>VELO CURVE</td><td>OFF, SOFT, NORMAL, HARD</td><td>cómo responde ese sinte a la fuerza con que tocas (abajo)</td></tr>
 </table></div>
-<p><b>VELO CURVE, valor por valor:</b></p>
+
+<h3 id="m-velo">VELO (velocity)</h3>
+<p>Cómo responde cada sinte a la fuerza con que tocas. Cada uno de los cinco sintes tiene su propio ajuste.</p>
+<div class="wrap"><table>
+<tr><th>Fila</th><th>Valores</th><th>Qué hace</th></tr>
+<tr><td>SYNTH</td><td>J-106, J-MINI, J-PRO, J-FISA, J-C80</td><td>elige qué sinte ajustan las tres filas siguientes. No es un ajuste: al abrir MENU muestra el sinte que estás tocando</td></tr>
+<tr><td>CURVE</td><td>OFF, SOFT, LINEAR, HARD, S</td><td>la forma de la respuesta (abajo)</td></tr>
+<tr><td>MIN</td><td>1–127</td><td>el nivel de tu toque más suave: súbelo para que las notas suaves igual suenen</td></tr>
+<tr><td>MAX</td><td>1–127</td><td>el nivel de tu toque más fuerte: bájalo para domar las notas más fuertes</td></tr>
+</table></div>
+<p><b>CURVE, valor por valor:</b></p>
 <ul>
-<li><b>OFF</b>: todas las notas suenan a nivel completo, toques como toques.</li>
-<li><b>SOFT</b>: un toque suave ya suena fuerte. Para una mano liviana.</li>
-<li><b>NORMAL</b>: el nivel sigue tu toque tal como es.</li>
-<li><b>HARD</b>: tienes que tocar más fuerte para que las notas suenen fuerte.</li>
+<li><b>LINEAR</b>: el nivel sigue tu toque tal cual.</li>
+<li><b>SOFT</b>: sube rápido y luego despacio: un toque liviano ya suena fuerte. Para una mano liviana.</li>
+<li><b>HARD</b>: sube despacio y luego rápido: las notas fuertes piden un toque más firme.</li>
+<li><b>S</b>: suave en los dos extremos, más empinada al medio.</li>
+<li><b>OFF</b>: todas las notas suenan en MAX, sin importar cómo toques.</li>
 </ul>
-<p><b>Valores de fábrica:</b> J-106 está en OFF; J-MINI, J-PRO, J-FISA y J-C80 en NORMAL. Cada sinte guarda su propia curva. La velocity es un ajuste del teclado: <b>no se guarda en el preset</b>, RESTORE ALL no la cambia y se conserva al apagar. Se aplica a las teclas, a las notas que llegan por MIDI y al arpegiador.</p>
-<figure><img src="../../img/menu_audio.png" alt="MENU, pestaña AUDIO" width="480" height="480" loading="lazy"><figcaption>MENU → AUDIO: VELO SYNTH y VELO CURVE abajo.</figcaption></figure>
+<p>MIN nunca pasa de MAX: si mueves uno más allá del otro, lo empuja.</p>
+<p><b>Valores de fábrica:</b> J-106 está en OFF (todas las notas a nivel completo, como en el instrumento que lo inspira). J-MINI, J-PRO, J-FISA y J-C80 están en HARD, con MAX 127 y un MIN medido en las teclas del SMK-37: 63 en J-MINI, 57 en J-PRO, 55 en J-FISA y J-C80. La velocity es un ajuste del teclado: <b>no se guarda en el preset</b>, RESTORE ALL no la cambia y se mantiene al apagar. Se aplica a las teclas, a las notas que llegan por MIDI y al arpegiador.</p>
+<figure><img src="../../img/menu_velocity.png" alt="MENU, pestaña VELO" width="480" height="480" loading="lazy"><figcaption>MENU → VELO: SYNTH, CURVE, MIN y MAX (aquí J-MINI en SOFT, de 20 a 110).</figcaption></figure>
 
 <h3 id="m-midi">MIDI</h3>
 <p>Cómo escucha el teclado a un computador u otro controlador por USB.</p>
 <div class="wrap"><table>
 <tr><th>Fila</th><th>Valores (de fábrica en negrita)</th><th>Qué hace</th></tr>
-<tr><td>MIDI IN</td><td><b>CH1-4</b>, SEL, CH5-8, CH9-12, CH13-16, TRACK</td><td>qué canal MIDI toca el sinte. CH1-4: canal 1. SEL: cualquier canal. CH5-8: canal 5; CH9-12: canal 9; CH13-16: canal 13. TRACK: el canal ajustado en T1 CHANNEL</td></tr>
+<tr><td>MIDI IN</td><td><b>CH1-4</b>, SEL, CH5-8, CH9-12, CH13-16, TRACK</td><td>qué canal MIDI toca el sinte. CH1-4: canal 1. SEL: cualquier canal. CH5-8: canal 5; CH9-12: canal 9; CH13-16: canal 13. TRACK: el canal fijado en T1 CHANNEL</td></tr>
 <tr><td>T1 CHANNEL</td><td>1–16, OMNI, OFF (<b>1</b>)</td><td>el canal del sinte cuando MIDI IN está en TRACK</td></tr>
-<tr><td>T2–T4 CHANNEL</td><td>1–16, OMNI, OFF</td><td>partes de fondo que no suenan: déjalas</td></tr>
-<tr><td>AUTO SELECT</td><td><b>OFF</b>, ON</td><td>déjalo en OFF: ON puede cambiar a una parte de fondo que no suena</td></tr>
+<tr><td>T2–T4 CHANNEL</td><td>1–16, OMNI, OFF</td><td>partes de fondo en silencio: déjalas</td></tr>
+<tr><td>AUTO SELECT</td><td><b>OFF</b>, ON</td><td>déjalo en OFF: ON puede cambiar a una parte de fondo en silencio</td></tr>
 <tr><td>SCREEN WAKE</td><td><b>+MIDI</b>, PANEL</td><td>qué despierta una pantalla oscura: el panel y las notas MIDI que llegan, o solo el panel</td></tr>
 <tr><td>LEARN CLEAR</td><td>NONE, o cuántos controles están aprendidos</td><td><kbd>OCT+</kbd> olvida todas las asignaciones de <a href="#learn">MIDI LEARN</a></td></tr>
 </table></div>
-<figure><img src="../../img/menu_midi.png" alt="MENU, pestaña MIDI" width="480" height="480" loading="lazy"><figcaption>MENU → MIDI.</figcaption></figure>
 
 <h3 id="m-system">SYSTEM</h3>
 <p>Encendido, calibración, presets de fábrica e información.</p>
 <div class="wrap"><table>
 <tr><th>Fila</th><th>Valores (de fábrica en negrita)</th><th>Qué hace</th></tr>
-<tr><td>USB SERIAL</td><td><b>ON</b>, OFF</td><td>una conexión para desarrollo por USB. Ponlo en OFF si tu Mac no muestra la entrada de audio USB del teclado. El teclado se reconecta al computador cuando cierras MENU</td></tr>
-<tr><td>RESTORE LAST</td><td><b>ON</b>, OFF</td><td>ON: al encender vuelven tu último preset y tus ajustes. OFF: empieza de cero cada vez</td></tr>
+<tr><td>USB SERIAL</td><td><b>ON</b>, OFF</td><td>una conexión para desarrolladores por USB. Ponla en OFF si tu Mac no muestra la entrada de audio USB del teclado. El teclado se reconecta al computador al cerrar MENU</td></tr>
+<tr><td>RESTORE LAST</td><td><b>ON</b>, OFF</td><td>ON: al encender vuelven tu último preset y tus ajustes. OFF: parte de cero cada vez</td></tr>
 <tr><td>HELP</td><td><b>OFF</b>, ON</td><td>ON: una pista corta en las páginas FX, ARP y SCALE</td></tr>
-<tr><td>CALIBRATION</td><td>›</td><td>HARDWARE CALIBRATION: vuelve a enseñarle al teclado sus botones y perillas. Úsalo solo si un control no responde bien, y sigue la pantalla</td></tr>
-<tr><td>RESTORE ALL</td><td>›</td><td>todos los presets a fábrica, después de una pregunta (mira <a href="#factory">volver a fábrica</a>)</td></tr>
-<tr><td>INFO</td><td>›</td><td>versión del firmware, estado del USB y carga del procesador</td></tr>
+<tr><td>CALIBRATION</td><td>›</td><td>HARDWARE CALIBRATION: enseñarle de nuevo al teclado sus botones y perillas. Úsala solo si un control no responde bien, y sigue la pantalla</td></tr>
+<tr><td>RESTORE ALL</td><td>›</td><td>todos los presets a fábrica, después de una pregunta (ve <a href="#factory">volver a fábrica</a>)</td></tr>
+<tr><td>INFO</td><td>›</td><td>versión del firmware, estado USB y carga del procesador</td></tr>
 <tr><td>ABOUT</td><td>›</td><td>nombre, versión y créditos</td></tr>
 </table></div>
-<figure><img src="../../img/menu_system.png" alt="MENU, pestaña SYSTEM" width="480" height="480" loading="lazy"><figcaption>MENU → SYSTEM.</figcaption></figure>
+<figure><img src="../../img/menu_restore_all.png" alt="MENU, pestaña SYSTEM" width="480" height="480" loading="lazy"><figcaption>MENU → SYSTEM.</figcaption></figure>
 
 <h3 id="about">INFO y ABOUT</h3>
-<p>Selecciona la fila con K4 y toca <kbd>OCT+</kbd> para abrirla. <kbd>OCT−</kbd> vuelve a la lista.</p>
+<p>Selecciona la fila con K4 y presiona <kbd>OCT+</kbd> para abrirla. <kbd>OCT−</kbd> vuelve a la lista.</p>
 <p><b>INFO</b> muestra tres filas: FIRMWARE (la versión), USB (OFF, WAIT, BUS, ENUM o MIDI: MIDI significa que el computador está hablando con el teclado) y CPU (qué tan ocupado está el motor de sonido, en %).</p>
-<p><b>ABOUT</b> muestra LIVEnPERF, "Yei Edition, by Jimmhy Araya", la versión y la fecha de compilación, y luego los proyectos sobre los que se construye, la licencia y los créditos. K4 desplaza el texto.</p>
-<div class="figs">
-<figure><img src="../../img/menu_info.png" alt="MENU, INFO" width="480" height="480" loading="lazy"><figcaption>INFO.</figcaption></figure>
-<figure><img src="../../img/menu_about.png" alt="MENU, ABOUT" width="480" height="480" loading="lazy"><figcaption>ABOUT.</figcaption></figure>
-</div>
+<p><b>ABOUT</b> muestra LIVEnPERF, "Yei Edition, by Jimmhy Araya", la versión y la fecha de compilación, luego los proyectos sobre los que se construye, la licencia y los créditos. K4 desplaza el texto.</p>
 
 <h2 id="midi">15. MIDI y USB</h2>
 <p>Conecta el teclado a un computador con un cable USB. Aparece como un dispositivo MIDI USB y un dispositivo de audio USB. El conector MIDI TRS del teclado no se usa.</p>
 <h3>Entrada MIDI</h3>
 <ul>
-<li>Las <b>notas</b> tocan el sinte en el canal 1 (mira MENU → MIDI → MIDI IN para otros canales).</li>
-<li><b>Pitch bend</b>: ±2 semitonos; el RPN 0 puede cambiar el rango (hasta 24 semitonos).</li>
-<li><b>Program Change</b> carga un preset como lo hace PATCH (tu versión guardada cuando la hay), contado dentro del sinte que estás tocando: en J-106, 0–127 son A11–B88 mientras tocas el grupo A o B, y C11–D88 en C o D; en J-MINI, J-PRO, J-FISA y J-C80, 0–23 son los 24 presets de su grupo; en un sonido U, 0–31 son U11–U48. Un número más allá del último, o un lugar U vacío, se ignora.</li>
+<li>Las <b>notas</b> tocan el sinte en el canal 1 (ve MENU → MIDI → MIDI IN para otros canales).</li>
+<li><b>Pitch bend</b>: ±2 semitonos; RPN 0 puede cambiar el rango (hasta 24 semitonos).</li>
+<li><b>Program Change</b> n carga el preset n + 1 del sinte que estás tocando (PC 0 = preset 1), como lo hace PATCH (tu versión guardada cuando la hay). En J-106, presets 129–256: envía primero Bank Select <b>CC 0 = 1</b> y luego PC 0–127 (CC 0 = 0 para 1–128). En un sonido USER, el lugar n + 1. Un número más allá del último preset del sinte, o un lugar USER vacío, se ignora. Un Program Change carga de inmediato, incluso sobre cambios sin guardar.</li>
 <li><b>Control changes</b>:</li>
 </ul>
 <div class="wrap"><table>
 <tr><th>CC</th><th>Ajusta</th></tr>
-<tr><td>1</td><td>rueda de modulación (J-106: vibrato)</td></tr>
+<tr><td>0</td><td>Bank Select para el siguiente Program Change (J-106: 0 = presets 1–128, 1 = 129–256)</td></tr>
+<tr><td>1</td><td>rueda de modulación (vibrato, en los cinco sintes)</td></tr>
 <tr><td>5</td><td>tiempo de glide</td></tr>
 <tr><td>7</td><td>el nivel del sinte</td></tr>
 <tr><td>10</td><td>paneo</td></tr>
@@ -815,52 +844,52 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>74</td><td>corte: J-106 FREQ, J-MINI y J-PRO CUTOFF, J-C80 BRILLIANCE (no J-FISA)</td></tr>
 <tr><td>75</td><td>decay</td></tr>
 <tr><td>91</td><td>REV LEVEL</td></tr>
-<tr><td>93</td><td>chorus (J-106: el modo del chorus)</td></tr>
+<tr><td>93</td><td>chorus (J-106: el modo de chorus)</td></tr>
 <tr><td>94</td><td>DLY LEVEL</td></tr>
-<tr><td>120, 123</td><td>todo el sonido apagado, todas las notas apagadas</td></tr>
-<tr><td>121</td><td>reinicia los controladores</td></tr>
+<tr><td>120, 123</td><td>all sound off, all notes off</td></tr>
+<tr><td>121</td><td>reinicio de controladores</td></tr>
 </table></div>
-<p class="note">Un CC que cambia el sonido pone el asterisco, como una perilla; BT lo guarda. ARP, HOLD y el paneo (CC 10) nunca lo ponen.</p>
+<p class="note">Un CC que cambia el sonido agrega el asterisco, como una perilla; BT lo guarda. ARP, HOLD y el paneo (CC 10) nunca lo agregan.</p>
 <h3 id="learn">MIDI LEARN</h3>
 <p>Puedes elegir qué control de otro controlador MIDI mueve una perilla:</p>
 <ol>
-<li>Mantén <kbd>GLOBE</kbd> y toca la tecla D4: LEARN se enciende. Suelta <kbd>GLOBE</kbd>.</li>
-<li>Toca <kbd>FX</kbd>, <kbd>ARP</kbd> o <kbd>SCALE</kbd> y gira la perilla que quieras. La pantalla dice, por ejemplo, T1 DST: SEND A CC.</li>
+<li>Mantén <kbd>GLOBE</kbd> y presiona la tecla D4: se enciende LEARN. Suelta <kbd>GLOBE</kbd>.</li>
+<li>Presiona <kbd>FX</kbd> o <kbd>SCALE</kbd> (o mantén <kbd>ARP</kbd>) y gira la perilla que quieras. La pantalla dice, por ejemplo, T1 DST: SEND A CC.</li>
 <li>Mueve el control en tu controlador. Ahora mueve esa perilla. Gira otra perilla para enseñar la siguiente.</li>
-<li><kbd>OCT−</kbd> borra el control de la perilla que elegiste. <kbd>OCT+</kbd> termina (LEARN DONE).</li>
+<li><kbd>OCT−</kbd> borra el control de la perilla elegida. <kbd>OCT+</kbd> termina (LEARN DONE).</li>
 </ol>
-<p>Hasta 16 controles, que se conservan al apagar. Las perillas de la pantalla del sinte y los ajustes del teclado (las páginas DLY, REVERB y CHORUS, el tempo) no se pueden aprender. MENU → MIDI → LEARN CLEAR los olvida todos.</p>
+<p>Hasta 16 controles, que se mantienen al apagar. Las perillas de la pantalla del sinte y los ajustes del teclado (las páginas DLY, REVERB y CHORUS, el tempo) no se pueden aprender. MENU → MIDI → LEARN CLEAR los olvida todos.</p>
 <h3>Salida MIDI</h3>
 <p>Las teclas, la rueda de pitch y la rueda de modulación (CC1) se envían por USB en el canal del sinte (canal 1 por defecto).</p>
 <h3>Audio USB</h3>
 <p>El teclado también envía su sonido por USB. MENU → AUDIO → USB LEVEL elige si sigue a VOLUME.</p>
 <h3>Editor web</h3>
-<p>El <a href="../../editor/">editor de presets</a> funciona en Chrome, Edge u Opera en un computador, con el teclado conectado por cable USB (el navegador pide permiso para MIDI). Con él puedes: ordenar los presets como quieras para <kbd>&lt;</kbd> / <kbd>&gt;</kbd>; ver qué presets están editados y devolver uno o todos a fábrica (el orden se conserva); y respaldar todos tus sonidos editados y el orden en un archivo, y restaurarlo después.</p>
+<p>El <a href="../../editor/">editor de presets</a> funciona en Chrome, Edge u Opera en un computador, con el teclado conectado por USB (el navegador pide permiso para MIDI). Con él puedes: poner los presets en el orden que quieras para <kbd>&lt;</kbd> / <kbd>&gt;</kbd> (cada sinte conserva sus propios presets); ver qué presets están editados y devolver uno o todos a fábrica (el orden se mantiene); y respaldar todos tus sonidos editados y el orden en un archivo, y restaurarlo después.</p>
 
 <h2 id="install">16. Instalar, actualizar y volver atrás</h2>
 <h3>Antes de instalar</h3>
 <ul>
 <li>Actualiza el teclado al firmware de fábrica de M-VAVE <b>V016</b> con el actualizador de M-VAVE (M-UPGRADE). Guarda ese paquete V016: es tu camino de vuelta.</li>
-<li>Usa el paquete de tu modelo: el paquete Pro en un Pro, el paquete Elite en un Elite. Cada uno lleva el nombre de tu modelo, así que los instaladores rechazan el equivocado.</li>
-<li>Primero respalda la memoria flash del teclado.</li>
-<li>Mantén el cable USB conectado hasta que el teclado se reinicie. Si se corta la corriente o el cable durante una actualización, la actualización se retoma en el siguiente encendido (desde la versión 0.2; todavía no se probó con un corte real en el equipo). <!-- YEI-CHECK: ¿esto cubre la instalación de la propia 0.2 o solo actualizaciones posteriores? --></li>
-<li>El primer arranque borra los ajustes del firmware de fábrica y los datos de cualquier otro firmware (OLD DATA CLEARED). La calibración de tu teclado y el emparejamiento Bluetooth nunca se tocan.</li>
+<li>Usa el paquete de tu modelo: <code>livenperf-yei-smk37-pro-0.3.fwsc</code> en un Pro, <code>livenperf-yei-smk37-elite-0.3.fwsc</code> en un Elite. Cada uno lleva el nombre de tu modelo, así que los instaladores rechazan el equivocado.</li>
+<li>Respalda primero la memoria flash del teclado.</li>
+<li>Mantén el cable USB conectado (directo, sin hub) hasta que el teclado se reinicie. Si se corta la luz o el cable durante una actualización, vuelve a encender el teclado: regresa al modo de actualización y el instalador puede terminar. Actualizar desde 0.2 está protegido así; actualizar desde 0.1 no, así que no desconectes el cable.</li>
+<li>El primer inicio borra los ajustes del firmware de fábrica y los datos de cualquier otro firmware (OLD DATA CLEARED). La calibración de tu teclado y el emparejamiento Bluetooth nunca se tocan.</li>
 </ul>
 <h3>Instalar</h3>
 <ul>
-<li><a href="../../install/">Instalador web</a>: Chrome o Edge en un computador, un paquete por modelo (Pro o Elite). Conecta el cable USB directo y mantenlo conectado hasta que el teclado se reinicie.</li>
+<li><a href="../../install/">Instalador web</a>: Chrome o Edge en un computador, un paquete por modelo (Pro o Elite). Conecta el cable USB directo y no lo desconectes hasta que el teclado se reinicie.</li>
 <li><a href="../../emu/">Emulador en el navegador</a>: prueba los cinco sintes en tu navegador antes de instalar.</li>
 </ul>
 <h3>Modo de actualización</h3>
 <p>Mantén <kbd>OCT−</kbd> y <kbd>OCT+</kbd> juntos. A los 2 s la pantalla cuenta UPDATE MODE IN 3, 2, 1. A los 5 s el teclado muestra UBOOT y espera una actualización. Suelta antes del final para cancelar (UPDATE CANCELLED). Úsalo solo cuando un instalador te lo pida.</p>
 <h3>Actualizar a una versión nueva</h3>
-<p>Instala el paquete nuevo de la misma forma. Tus presets editados, tus sonidos U y tus ajustes se quedan: solo se borran los datos de otro firmware en el primer arranque.</p>
-<p class="note">En 0.2 cuatro sintes tomaron sus nombres definitivos: J-MONO ahora es J-MINI, J-FIVE es J-PRO, J-COMBO es J-FISA y J-80 es J-C80. Algunos presets de fábrica tienen nombres más cortos (por ejemplo Brass Ens., Dark Piano, Combo Org. II). Solo cambiaron los nombres: los grupos, presets, perillas y pads son los mismos. <!-- YEI-CHECK: presets guardados y lugares U conservados de 0.1 a 0.2 --></p>
+<p>Instala el paquete nuevo de la misma forma. Tus presets editados, tus sonidos USER, tu orden de presets y tus ajustes se mantienen al actualizar desde 0.2: solo se borran los datos de otro firmware en el primer inicio.</p>
+<p class="note">En 0.3 desaparecen los grupos y los bancos: cada sinte tiene una lista. Tus sonidos guardados conservan su lugar: el A11 de J-106 ahora es J-106 1 y el C11 es J-106 129; los grupos M, P, O y E son J-MINI, J-PRO, J-FISA y J-C80 1–24; U11–U48 son USER 1–32. Una curva de velocity elegida en 0.2 sigue sonando igual (la NORMAL de 0.2 ahora se llama LINEAR). En 0.2 cuatro sintes tomaron sus nombres definitivos: J-MONO ahora es J-MINI, J-FIVE es J-PRO, J-COMBO es J-FISA y J-80 es J-C80.</p>
 <h3>Volver al firmware de fábrica</h3>
 <ol>
 <li>Abre M-UPGRADE.</li>
 <li>Elige el <b>paquete V016 de tu modelo</b>: el del Pro en un Pro, el del Elite en un Elite. No uses el otro.</li>
-<li>Inicia la actualización y mantén el cable conectado hasta que el teclado se reinicie.</li>
+<li>Inicia la actualización y no desconectes el cable hasta que el teclado se reinicie.</li>
 </ol>
 <p>Esto funciona igual que con LIVEnPERF. Todavía no se ha probado con la Yei Edition.</p>
 
@@ -868,99 +897,108 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <dl>
 <dt><b>No encuentro MENU.</b></dt>
 <dd>Mantén <kbd>PATCH</kbd> cerca de un segundo, hasta que la pantalla diga MENU. Un toque corto abre el navegador PATCH (pads morados): toca <kbd>PATCH</kbd> otra vez para cerrarlo. En las páginas FX, ARP y SCALE, <kbd>KNOB BANK</kbd> también abre MENU.</dd>
-<dt><b>Me quedé en una página y no sé cómo volver.</b></dt>
-<dd>Suelta todos los botones y toca <kbd>PATCH</kbd>. Mira <a href="#lost">Si te pierdes</a>.</dd>
+<dt><b>Estoy atrapado en una página y no sé cómo volver.</b></dt>
+<dd>Suelta todos los botones y toca <kbd>PATCH</kbd>. Ve <a href="#lost">Si te pierdes</a>.</dd>
 <dt><b>El menú dice HOME, ALGO y PRESETS. ¿Dónde están?</b></dt>
-<dd>HOME es <kbd>PATCH</kbd>, ALGO es K3, PRESETS es K4 (mira <a href="#menu-move">la tabla</a>).</dd>
-<dt id="nosound"><b>No hay sonido.</b></dt>
-<dd>Revisa VOLUME (página 3 de perillas, FX, K1); empieza en 7.1. Revisa el nivel del sinte (J-106 VCA LEVEL; LEVEL en los demás) y <kbd>FADER BANK</kbd> → LEVEL. En J-106, PULSE y SAW apagados con SUB y NOISE en 0 no suena. En J-PRO, B LO FREQ no se oye. Si mantuviste <kbd>GLOBE</kbd> y tocaste F#3, el sinte está silenciado: mantén <kbd>GLOBE</kbd> y toca C4.</dd>
+<dd>HOME es <kbd>PATCH</kbd>, ALGO es K3, PRESETS es K4 (ve <a href="#menu-move">la tabla</a>).</dd>
+<dt id="nosound"><b>Sin sonido.</b></dt>
+<dd>Revisa VOLUME (página 3 de perillas, FX, K1); parte en 7.1. Revisa el nivel del sinte (J-106 VCA LEVEL; LEVEL en los demás). En J-106, PULSE y SAW apagados con SUB y NOISE en 0 no suena. En J-PRO, B LO FREQ no se oye. Si mantuviste <kbd>GLOBE</kbd> y presionaste F#3, el sinte está silenciado: mantén <kbd>GLOBE</kbd> y presiona C4.</dd>
 <dt><b>Todas las notas suenan al mismo nivel.</b></dt>
-<dd>Es el ajuste de fábrica de J-106. Para cambiarlo: MENU → AUDIO → VELO SYNTH (el sinte) → VELO CURVE (NORMAL).</dd>
+<dd>Es el ajuste de fábrica de J-106 (CURVE OFF). Para cambiarlo: MENU → VELO → SYNTH (el sinte) → CURVE (por ejemplo LINEAR o HARD).</dd>
+<dt><b>Las notas suaves suenan muy bajo, o las fuertes demasiado fuerte.</b></dt>
+<dd>MENU → VELO: sube MIN, o baja MAX, para ese sinte.</dd>
+<dt><b>La pantalla dice NOT SAVED: AGAIN TO GO.</b></dt>
+<dd>El sonido tiene cambios sin guardar. Toca <kbd>BT</kbd> para guardarlos, o toca el mismo pad otra vez antes de 2 s para seguir sin guardar.</dd>
 <dt><b>Un fader no hace nada.</b></dt>
-<dd>Está esperando llegar al valor del preset. Muévelo en la dirección de la flecha, o toca MANUAL. Revisa que <kbd>FADER BANK</kbd> esté en ENV.</dd>
+<dd>Está esperando llegar al valor actual. Muévelo en el sentido de la flecha (o de UP / DOWN), o presiona MANUAL (pad 3). Revisa el pie de pantalla: FADERS ENV para la envolvente, FADERS FX para los efectos.</dd>
 <dt><b>El arpegio sigue después de cambiar de preset.</b></dt>
-<dd>ARP y HOLD no son parte del preset. Toca el pad ARP para detener el arpegio, y HOLD para soltar las notas sostenidas.</dd>
+<dd>ARP y HOLD no son parte del preset. Toca el botón <kbd>ARP</kbd> para parar el arpegio, y <kbd>NOTE REPEAT</kbd> (HOLD) para soltar las notas sostenidas.</dd>
 <dt><b>Las notas siguen sonando después de soltarlas.</b></dt>
-<dd>HOLD está activo (HOLD en ámbar en la barra de estado). Toca otra vez el pad HOLD (pad 14).</dd>
-<dt><b>Mi cambio desapareció después de apagar.</b></dt>
-<dd>Solo se conservan los sonidos guardados. Toca <kbd>BT</kbd> antes de cambiar de preset o apagar.</dd>
-<dt><b>Quiero recuperar el sonido de fábrica.</b></dt>
-<dd>Mantén <kbd>SEQ REC</kbd> 2 s en ese preset, o usa MENU → SYSTEM → RESTORE ALL para todos los presets.</dd>
+<dd>HOLD está activo (HOLD o H en ámbar en la barra de estado, <kbd>NOTE REPEAT</kbd> encendido). Toca <kbd>NOTE REPEAT</kbd> otra vez.</dd>
+<dt><b>Mi cambio desapareció al apagar.</b></dt>
+<dd>Solo se mantienen los sonidos guardados. Toca <kbd>BT</kbd> antes de cambiar de preset o apagar.</dd>
+<dt><b>Quiero el sonido de fábrica de vuelta.</b></dt>
+<dd>Mantén <kbd>SEQ REC</kbd> 2 s en ese preset, o usa MENU → SYSTEM → RESTORE ALL para todos.</dd>
 <dt><b>La pantalla dice SAVE: 128 EDITED: FULL.</b></dt>
-<dd>Ya hay 128 presets con tu versión. Devuelve algunos a fábrica, o guarda como sonido U con WRITE.</dd>
+<dd>128 presets ya tienen tu versión. Devuelve algunos a fábrica, o guarda como sonido USER con WRITE.</dd>
 <dt><b>La pantalla dice STOP FIRST.</b></dt>
-<dd>Un computador inició la reproducción en el teclado. Detenla en el computador y vuelve a guardar.</dd>
-<dt><b>La pantalla dice … HAS BANKS 1-3.</b></dt>
-<dd>Ese grupo tiene menos bancos. Elige un banco más bajo.</dd>
+<dd>Un computador inició la reproducción en el teclado. Detenla en el computador y guarda otra vez.</dd>
+<dt><b>El pad 16 nunca llega a USER.</b></dt>
+<dd>USER entra en la vuelta cuando ya guardaste un sonido ahí con WRITE.</dd>
 <dt><b>Las teclas suenan en la octava equivocada.</b></dt>
-<dd>Revisa <kbd>OCT−</kbd>/<kbd>OCT+</kbd> y RANGE (pad 2). En J-FISA revisa BASS (pad 8).</dd>
-<dt><b>Una perilla gira en pasos muy pequeños.</b></dt>
+<dd>Revisa <kbd>OCT−</kbd>/<kbd>OCT+</kbd> y RANGE (pad 2). En J-FISA revisa BASS (pad 7).</dd>
+<dt><b>Una perilla avanza en pasos muy pequeños.</b></dt>
 <dd>Es el paso fino. Gira más rápido para avanzar más.</dd>
 <dt><b>Mi Mac no muestra la entrada de audio USB.</b></dt>
 <dd>MENU → SYSTEM → USB SERIAL → OFF, y luego cierra MENU.</dd>
 <dt><b>Las notas MIDI del computador no suenan.</b></dt>
-<dd>Envía en el canal 1, o pon MENU → MIDI → MIDI IN en SEL.</dd>
+<dd>Envía por el canal 1, o pon MENU → MIDI → MIDI IN en SEL.</dd>
 <dt><b>La pantalla se oscureció.</b></dt>
 <dd>SCREEN OFF está activo. Toca cualquier control para despertarla.</dd>
 <dt><b>Los botones o las perillas actúan raro.</b></dt>
 <dd>Ejecuta MENU → SYSTEM → CALIBRATION.</dd>
 <dt><b>El teclado no arranca.</b></dt>
-<dd>Vuelve al paquete de fábrica V016 de tu modelo con M-UPGRADE (mira arriba).</dd>
+<dd>Vuelve al paquete V016 de fábrica de tu modelo con M-UPGRADE (ve arriba).</dd>
 </dl>
 
 <h2 id="messages">18. Mensajes en pantalla</h2>
+<p>Un mensaje aparece arriba en la pantalla del sinte por al menos 1.5 s.</p>
 <div class="wrap"><table>
 <tr><th>Mensaje</th><th>Qué significa</th></tr>
-<tr><td>A15 Brass (etiqueta y nombre)</td><td>se cargó un preset</td></tr>
-<tr><td>U23 EMPTY</td><td>ese lugar U está vacío</td></tr>
-<tr><td>M HAS BANKS 1-3 / U HAS BANKS 1-4</td><td>ese grupo tiene menos bancos</td></tr>
-<tr><td>GROUP M</td><td>navegador PATCH: grupo elegido</td></tr>
-<tr><td>M BANK 2</td><td>navegador PATCH: banco elegido</td></tr>
+<tr><td>12 Brass / USER 14 Tremolo Or (número y nombre)</td><td>se cargó un preset</td></tr>
+<tr><td>USER 23 EMPTY</td><td>ese lugar USER está vacío</td></tr>
+<tr><td>J-MINI (el nombre del sinte)</td><td>pad 16 SYNTH, o &lt; / &gt; mantenido: otro sinte</td></tr>
+<tr><td>NOT SAVED: AGAIN TO GO</td><td>cambios sin guardar: toca el mismo pad otra vez antes de 2 s para seguir, o BT para guardar</td></tr>
 <tr><td>PADS: PATCH / PADS: SWITCHES</td><td>navegador PATCH sí / no</td></tr>
-<tr><td>KNOBS: VCF</td><td>cambió la página de perillas</td></tr>
-<tr><td>J-MINI (el nombre del sinte)</td><td>&lt; o &gt; mantenido: otro sinte</td></tr>
+<tr><td>J-106 9-16</td><td>navegador PATCH: página elegida</td></tr>
+<tr><td>J-106 65-128 / J-MINI 1-24</td><td>navegador PATCH: OCT− / OCT+, los 64 que se muestran</td></tr>
+<tr><td>KNOBS: VCF / KNOBS: PADS</td><td>cambió la página de perillas</td></tr>
+<tr><td>FADER BANK ENV A D S R / FADER BANK FX</td><td>lo que ajustan ahora los faders</td></tr>
+<tr><td>DLY LEVEL 10.0 UP</td><td>un fader FX que aún no llega: súbelo (DOWN: bájalo)</td></tr>
 <tr><td>SAVED</td><td>BT guardó el sonido</td></tr>
-<tr><td>SAVE: STOP FIRST</td><td>detén la reproducción en el computador y vuelve a guardar</td></tr>
+<tr><td>SAVE: STOP FIRST</td><td>detén la reproducción en el computador y guarda otra vez</td></tr>
 <tr><td>SAVE: 128 EDITED: FULL</td><td>128 presets editados: devuelve algunos a fábrica</td></tr>
-<tr><td>SAVE FAILED / WRITE FAILED U23</td><td>no se pudo escribir la memoria; inténtalo otra vez</td></tr>
+<tr><td>SAVE FAILED / WRITE FAILED USER 23</td><td>no se pudo escribir en la memoria; intenta otra vez</td></tr>
 <tr><td>NOTHING TO SAVE</td><td>el sonido no viene de un preset</td></tr>
 <tr><td>HOLD: SAVE AS</td><td>sigue manteniendo BT para WRITE</td></tr>
 <tr><td>HOLD: CANCEL WRITE</td><td>sigue manteniendo BT para salir de WRITE</td></tr>
-<tr><td>WRITE: U BANK, NUMBER</td><td>WRITE está abierto</td></tr>
-<tr><td>WRITE TO U BANK 2</td><td>WRITE: banco elegido</td></tr>
-<tr><td>U23 USED: TAP AGAIN</td><td>el lugar está ocupado: toca otra vez para reemplazarlo</td></tr>
-<tr><td>WRITTEN U23</td><td>guardado en ese lugar U</td></tr>
-<tr><td>WRITE CANCELLED</td><td>WRITE se cerró, no se guardó nada</td></tr>
+<tr><td>WRITE: USER PAGE, NUMBER</td><td>WRITE está abierto</td></tr>
+<tr><td>WRITE TO USER 9-16</td><td>WRITE: página elegida</td></tr>
+<tr><td>USER HAS 1-32</td><td>WRITE: los pads 5–8 no tienen página</td></tr>
+<tr><td>USER 23 USED: TAP AGAIN</td><td>el lugar está ocupado: toca otra vez para reemplazarlo</td></tr>
+<tr><td>WRITTEN USER 23</td><td>guardado en ese lugar USER</td></tr>
+<tr><td>WRITE CANCELLED</td><td>WRITE cerrado, no se guardó nada</td></tr>
 <tr><td>HOLD: BACK TO FACTORY</td><td>sigue manteniendo SEQ REC</td></tr>
-<tr><td>HOLD 2 S: TO FACTORY</td><td>soltaste SEQ REC demasiado pronto</td></tr>
+<tr><td>HOLD 2 S: TO FACTORY</td><td>soltaste SEQ REC antes de tiempo</td></tr>
 <tr><td>BACK TO FACTORY</td><td>volvió el sonido de fábrica</td></tr>
-<tr><td>RESET: STOP FIRST / FACTORY FAILED</td><td>volver a fábrica no funcionó; detén la reproducción en el computador e inténtalo otra vez</td></tr>
-<tr><td>U: NO FACTORY SOUND / NO PRESET</td><td>no hay nada que devolver</td></tr>
+<tr><td>RESET: STOP FIRST / FACTORY FAILED</td><td>volver a fábrica no funcionó; detén la reproducción en el computador e intenta otra vez</td></tr>
+<tr><td>USER: NO FACTORY SOUND / NO PRESET</td><td>no hay nada que restaurar</td></tr>
 <tr><td>RESTORE ALL PRESETS?</td><td>pregunta: OCT+ SÍ, OCT− NO</td></tr>
 <tr><td>ALL PRESETS: FACTORY</td><td>RESTORE ALL terminado</td></tr>
 <tr><td>RESTORE: STOP FIRST / RESTORE FAILED</td><td>RESTORE ALL no funcionó</td></tr>
-<tr><td>MANUAL: FADER ADSR</td><td>se tocó MANUAL en J-106</td></tr>
-<tr><td>RANGE 8', PULSE ON, CHORUS II, ARP ON, HOLD ON…</td><td>el nuevo estado de un pad</td></tr>
+<tr><td>MANUAL: FADER ADSR</td><td>se presionó el pad 3 MANUAL</td></tr>
+<tr><td>RANGE 8', PULSE ON, CHORUS II, GLIDE ON, UNISON ON, LFO SAW…</td><td>el nuevo estado de un pad</td></tr>
+<tr><td>ARP ON / ARP OFF, HOLD ON / HOLD OFF</td><td>el botón ARP, el botón NOTE REPEAT</td></tr>
 <tr><td>ARP UPDN</td><td>SEQ PLAY de J-106: modo de arpegio</td></tr>
-<tr><td>OSC 2 UNISON, GLIDE OFF: ON, VIBRATO ON</td><td>pads y funciones SEQ de J-MINI</td></tr>
-<tr><td>POLY MOD B &gt; FREQ A, B LO FREQ ON, UNISON ON</td><td>pads y SEQ PLAY de J-PRO</td></tr>
-<tr><td>REGISTRATION SKA, BASS ON, ROTARY FAST</td><td>pads y funciones SEQ de J-FISA</td></tr>
+<tr><td>OSC 1 SAW, OSC 2 UNISON, OSC 3 OFF, LEGATO ON, GLIDE OFF: ON, VIBRATO ON</td><td>pads y funciones SEQ de J-MINI</td></tr>
+<tr><td>OSC A PULSE, SYNC ON, POLY MOD B &gt; FREQ A, B LO FREQ ON, UNISON ON</td><td>pads y SEQ PLAY de J-PRO</td></tr>
+<tr><td>REGISTRATION SKA, PERC ON, BASS ON, ROTARY FAST</td><td>pads y funciones SEQ de J-FISA</td></tr>
 <tr><td>LAYER I ONE WAVE STAYS</td><td>J-C80: la última onda de una capa no se puede apagar</td></tr>
-<tr><td>TOUCH ON, LAYER I+II, LFO S&amp;H</td><td>pads y funciones SEQ de J-C80</td></tr>
-<tr><td>ON THE PANEL</td><td>CHORD, NOTE REPEAT o PARA: aquí no se usan</td></tr>
-<tr><td>LEARN: TURN A KNOB / T1 DST: SEND A CC / LEARN DONE</td><td>MIDI LEARN (mira <a href="#learn">MIDI LEARN</a>)</td></tr>
+<tr><td>I ON SINE, MONO ON, TOUCH ON, LAYER I+II</td><td>pads y funciones SEQ de J-C80</td></tr>
+<tr><td>ON THE PANEL</td><td>CHORD o PARA: aquí no se usan</td></tr>
+<tr><td>LEARN: TURN A KNOB / T1 DST: SEND A CC / LEARN DONE</td><td>MIDI LEARN (ve <a href="#learn">MIDI LEARN</a>)</td></tr>
 <tr><td>LEARN CLEARED / NOTHING LEARNED</td><td>MENU → MIDI → LEARN CLEAR</td></tr>
-<tr><td>OLD DATA CLEARED</td><td>primer arranque después de otro firmware</td></tr>
-<tr><td>UPDATE MODE IN 3…1 / UPDATE CANCELLED / UBOOT</td><td>OCT− y OCT+ mantenidos (mira <a href="#install">modo de actualización</a>)</td></tr>
+<tr><td>OLD DATA CLEARED</td><td>primer inicio después de otro firmware</td></tr>
+<tr><td>UPDATE MODE IN 3…1 / UPDATE CANCELLED / UBOOT</td><td>OCT− y OCT+ mantenidos (ve <a href="#install">modo de actualización</a>)</td></tr>
 </table></div>
 
 <h2 id="presets">19. Listas de presets</h2>
-<p>Los grupos A, B, C y D tienen los 256 sonidos de fábrica de J-106; sus nombres están en la pantalla y en el navegador PATCH.</p>
+<p>Los presets 1–256 de J-106 son sus sonidos de fábrica; sus nombres están en la pantalla y en el navegador PATCH. J-MINI, J-PRO, J-FISA y J-C80 tienen 24 cada uno:</p>
 <div class="wrap"><table>
-<tr><th>Banco</th><th>M (J-MINI)</th><th>P (J-PRO)</th><th>O (J-FISA)</th><th>E (J-C80)</th></tr>
-<tr><td>1</td><td style="white-space:normal">MINI BASS, MINI LEAD, FAT BRASS, INIT, PEDAL BASS, RUBBER BAS, BOUNCE BAS, PROG LEAD</td><td style="white-space:normal">SYNC SWEEP, POLY BRASS, BELL MOD, WARM POLY, INIT, POLY PAD, PWM STRING, BELL PAD</td><td style="white-space:normal">GARAGE ORG, SKA ORGAN, SURF ORGAN, PSYCH ORG, 60S COMBO, COMBO ORG, COMBO BASS, MELLOW TAB</td><td style="white-space:normal">DUAL BRASS, BRASS SWELL, SOFT HORNS, BRIGHT STAB, TOUCH LEAD, SINE LEAD, GLIDE LEAD, FAT BASS</td></tr>
-<tr><td>2</td><td style="white-space:normal">TRI LEAD, SOFT LEAD, SWEEP PAD, FAT STAB, FUNK BASS, SUB BASS, ACID LADR, LUCKY LEAD</td><td style="white-space:normal">SYNC BRASS, GROWL BASS, METAL KEYS, SWEEP LEAD, OCT BRASS, SCREAM SYN, 80S SYNC, STRINGS 5</td><td style="white-space:normal">FULL COMBO, SOLO REED, BRIGHT TAB, PERC COMBO, TREMOLO OR, ROTARY CMB, FUZZ ORGAN, SPY THEME</td><td style="white-space:normal">DUAL STRING, SLOW STRING, WARM PAD, GLASS PAD, AIR CHOIR, DARK SWEEP, RISING TIDE, PWM ENS.</td></tr>
-<tr><td>3</td><td style="white-space:normal">FIFTH LEAD, OCTAVE LD, WHISTLE LD, SOFT BRASS, BRASS STAB, HOLLOW PAD, TINE BELL, ZAP BASS</td><td style="white-space:normal">GLASS BELL, CLAV 5, CHOIR PAD, FIFTH STAB, PLUCK 5, WOW BASS, PULSE BASS, WAH CHORD</td><td style="white-space:normal">TEX MEX, BALLAD ORG, DUB SKANK, MOD ORGAN, CARNIVAL, DRIVE SOLO, PSYCH LEAD, LO BASS</td><td style="white-space:normal">TINE BELLS, CHIME KEYS, DUAL PIANO, TOUCH CLAV, PLUCK HARP, DEEP BASS, WAH BASS, INIT</td></tr>
+<tr><th>Presets</th><th>J-MINI</th><th>J-PRO</th><th>J-FISA</th><th>J-C80</th></tr>
+<tr><td>1–8</td><td style="white-space:normal">MINI BASS, MINI LEAD, FAT BRASS, INIT, PEDAL BASS, RUBBER BAS, BOUNCE BAS, PROG LEAD</td><td style="white-space:normal">SYNC SWEEP, POLY BRASS, BELL MOD, WARM POLY, INIT, POLY PAD, PWM STRING, BELL PAD</td><td style="white-space:normal">GARAGE ORG, SKA ORGAN, SURF ORGAN, PSYCH ORG, 60S COMBO, COMBO ORG, COMBO BASS, MELLOW TAB</td><td style="white-space:normal">DUAL BRASS, BRASS SWELL, SOFT HORNS, BRIGHT STAB, TOUCH LEAD, SINE LEAD, GLIDE LEAD, FAT BASS</td></tr>
+<tr><td>9–16</td><td style="white-space:normal">TRI LEAD, SOFT LEAD, SWEEP PAD, FAT STAB, FUNK BASS, SUB BASS, ACID LADR, LUCKY LEAD</td><td style="white-space:normal">SYNC BRASS, GROWL BASS, METAL KEYS, SWEEP LEAD, OCT BRASS, SCREAM SYN, 80S SYNC, STRINGS 5</td><td style="white-space:normal">FULL COMBO, SOLO REED, BRIGHT TAB, PERC COMBO, TREMOLO OR, ROTARY CMB, FUZZ ORGAN, SPY THEME</td><td style="white-space:normal">DUAL STRING, SLOW STRING, WARM PAD, GLASS PAD, AIR CHOIR, DARK SWEEP, RISING TIDE, PWM ENS.</td></tr>
+<tr><td>17–24</td><td style="white-space:normal">FIFTH LEAD, OCTAVE LD, WHISTLE LD, SOFT BRASS, BRASS STAB, HOLLOW PAD, TINE BELL, ZAP BASS</td><td style="white-space:normal">GLASS BELL, CLAV 5, CHOIR PAD, FIFTH STAB, PLUCK 5, WOW BASS, PULSE BASS, WAH CHORD</td><td style="white-space:normal">TEX MEX, BALLAD ORG, DUB SKANK, MOD ORGAN, CARNIVAL, DRIVE SOLO, PSYCH LEAD, LO BASS</td><td style="white-space:normal">TINE BELLS, CHIME KEYS, DUAL PIANO, TOUCH CLAV, PLUCK HARP, DEEP BASS, WAH BASS, INIT</td></tr>
 </table></div>
 
 <h2 id="credits">20. Créditos y licencia</h2>
