@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The Yei emulator's page driven in Chromium (Playwright): boot, the splash, the J-106 screen, a knob, a pad, > to
-// the next patch, the PATCH layer to group E (J-C80), a note that must sound (the output's peak, read in the
+// the next patch, SYNTH (pad 16) round the synths, the PATCH layer (OCT+ through J-106's 64s to J-C80), a note that must sound (the output's peak, read in the
 // worklet and on an AnalyserNode), the saved data surviving a reload. Screenshots into SHOTS (default /tmp/emu-yei).
 //   python3 -m http.server 8765 --directory build/emu-yei &   node web/emu-yei/emu_test.mjs [URL]
 import { createRequire } from "module";
@@ -73,11 +73,22 @@ let pk = (await probe()).peak, an = await page.evaluate(() => window.__an());
 await page.keyboard.up("KeyA"); await wait(400);
 check(pk > 0.003 && an > 0.003, `J-106 note: worklet peak ${pk.toFixed(4)}, analyser ${an.toFixed(4)}`);
 
-// PATCH layer, OCT+ to group E (J-C80), bank 1 number 1
+// Yei 0.3: SYNTH (pad 16): J-MINI, then round (USER empty) back to J-106 on the preset it left
+const left = (await probe()).preset;
+await pad(16);
+await wait(300);
+s = await probe();
+check(s.synth === "J-MINI" && /^J-MINI 1 /.test(s.label), `SYNTH (pad 16): J-MINI 1 (${s.label})`);
+await page.locator("#screen").screenshot({ path: `${SHOTS}/emu-screen-synth.png` });
+for (let i = 0; i < 4; i++) { await pad(16); await wait(200); }
+s = await probe();
+check(s.synth === "J-106" && s.preset === left, `SYNTH x4 more: J-106 again, on its preset (${s.label})`);
+
+// PATCH layer: OCT+ through J-106 65-128 .. 193-256, J-MINI, J-PRO, J-FISA to J-C80; page 1, preset 1
 await btn(12);
 await wait(200);
 const seen = [];
-for (let i = 0; i < 10; i++) {                                  // A B C D M P O E: the group after, its patch 11
+for (let i = 0; i < 10; i++) {                                  // the 64 after, the synth after: its preset 1
   await btn(5);
   await pad(1); await pad(9);
   s = await probe();
@@ -85,7 +96,7 @@ for (let i = 0; i < 10; i++) {                                  // A B C D M P O
   if (s.synth === "J-C80") break;
 }
 await page.locator("#screen").screenshot({ path: `${SHOTS}/emu-screen-patch.png` });
-console.log("emu-yei: groups seen:", seen.join(" | "));
+console.log("emu-yei: PATCH + OCT+ seen:", seen.join(" | "));
 check(s.synth === "J-C80", `PATCH + OCT+ + pads: J-C80 (${s.label})`);
 await btn(12);                                                 // back to the switches
 await wait(400);

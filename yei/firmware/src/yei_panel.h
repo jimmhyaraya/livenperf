@@ -4,8 +4,10 @@
  * yei_panels_*.c). The selected track's engine picks the panel (yei_panel_for); 0 = Felucca as ever.
  *
  * A panel: 3 pages of 8 knobs (pad 1 / KNOB BANK cycle them, then the PADS page: the 16 pads drawn, jr106.c
- * jr_center_pads), 16 pads (pad 1 KNOBS and pad 3 GROUP belong to the framework; the others are the synth's switches:
- * pad_press / pad_lit; a pad with no name is free: dark, no function, YEI_PAD_FREE), the colours of the screen's
+ * jr_center_pads), 16 pads (pad 1 KNOBS, and since Yei 0.3 pad 3 MANUAL and pad 16 SYNTH, belong to the framework:
+ * jr106.c handles them before the table and draws its own name and LED, so a table leaves pads[2] and pads[15]
+ * YEI_PAD_FREE and its pad_press / pad_lit never see 2 or 15; the others are the synth's switches: pad_press /
+ * pad_lit; a pad with no name is free: dark, no function, YEI_PAD_FREE), the colours of the screen's
  * bands, its logo (drawn striped, tools/gen_jr_logo.py: J-106, J-MINI, J-PRO, J-FISA, J-C80) and what SEQ / SEQ PLAY
  * do (seq_btn).
  *
@@ -39,7 +41,8 @@ typedef struct yei_panel {
     uint16_t band, band2, seg;      /* RGB565: preset band, bottom band, 7-segment digits */
     yei_page_t pg[3];
     yei_pad_t pad[16];
-    void (*pad_press)(int i);       /* pads 1..16 as 0..15 in the SWITCHES layer (pad 0 = KNOBS and pad 2 = GROUP are handled by the framework, never passed) */
+    void (*pad_press)(int i);       /* pads 1..16 as 0..15 in the SWITCHES layer (0 KNOBS, 2 MANUAL and 15 SYNTH are
+                                     * handled by the framework, never passed) */
     int  (*pad_lit)(int i);         /* 1 = on (bright), 0 = off (dim) */
     void (*seq_btn)(int which, int held); /* 0 SEQ, 1 SEQ PLAY: synth functions (may be 0). held: 1 pressed, 0 let go,
                                      * -1 cancelled (a load, a save, another synth, patch or screen while held: back as
@@ -77,6 +80,8 @@ static inline int32_t jr_creg(int32_t v)                /* the position of REG v
 }
 
 /* ---- the preset numbers (yei_store.c, yei_order_*, the web editor): group * 64 + bank * 8 + number ----
+ * (Yei 0.3: the store's keys only; the player sees each synth's list numbered 1..N, J-106 A B C D in a row, USER 1..32:
+ * jr106.c jr_lin / jr_list_at) 
  * A B C D: J-106 (JUNO's 256 factory patches), M: J-MINI, P: J-PRO, O: J-FISA, E: J-C80 (each engine's own preset
  * table, the first 64 at most; an engine missing from the build: an empty group, skipped), U: the user's (Felucca's 32
  * user slots, banks 1..4: a slot holding a sound of a Yei synth). A number whose slot holds nothing is skipped by < / >.
@@ -93,7 +98,7 @@ typedef struct {
     uint8_t engi;                   /* the engine whose presets it holds, YEI_NOENG: none (U: the user slots) */
     uint16_t first, count;          /* the engine's presets first .. first + count - 1 (count 0: all, up to 64) */
     const char *model;              /* the bottom band's text for it (0: the panel's model) */
-    uint32_t col;                   /* pad 3 GROUP's colour, 0xRRGGBB */
+    uint32_t col;                   /* its colour, 0xRRGGBB (pad 3 GROUP's until 0.3) */
 } yei_group_t;
 
 /* the FX page every synth can share (J-106's): VOLUME, the reverb's type and level, the delay's type, time and level,

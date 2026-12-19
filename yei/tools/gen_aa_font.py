@@ -52,8 +52,8 @@ L_CHARS = " #+-./0123456789ABCDEFGHIJKLMNOPQRSTUVWXY"
 
 def jr106_faces(fallback):
     """Jr-106 (FELUCCA_JUNO=1): J, the patch name (Rajdhani Bold 24, all of ASCII; Yei 0.1.1: also the synth's name
-    in the status bar), K, the footer's "BANK n" and the preset's number (Yei 0.1.1, UX's mock-up 2: Rajdhani Bold 28,
-    capitals 18; only " -0123456789ABKN"), and the preset's name big on the synth screen, the largest that fits
+    in the status bar), K, the footer's "BANK n" (0.3: "PRESET", "PAGE n") and the preset's number (Yei 0.1.1, UX's mock-up 2: Rajdhani Bold 28,
+    capitals 18; only " -0123456789ABEGKNPRST": Yei 0.3 PRESET and PAGE), and the preset's name big on the synth screen, the largest that fits
     226 px (jr106.c jr_draw_name): Q Rajdhani Bold 46 (capitals 30), R 40, P 34, all of ASCII; then J. Rajdhani (SIL OFL 1.1) lives in assets/fonts/ (build-juno.sh fetches it); without it the
     UI font stands in, so a build never fails for want of a font"""
     if os.environ.get("FELUCCA_JUNO") != "1":
@@ -63,7 +63,7 @@ def jr106_faces(fallback):
     if not r.exists():
         print("gen_aa_font: Rajdhani-Bold.ttf not in assets/fonts: the UI font stands in for J and K")
     return [("J", f, 24, (32, 126), [], 0.0, PHASES_L),
-            ("K", f, 28, (32, 32), [ord(c) for c in "-0123456789ABKN"], 0.0, PHASES_L),
+            ("K", f, 28, (32, 32), [ord(c) for c in "-0123456789ABEGKNPRST"], 0.0, PHASES_L),
             ("P", f, 34, (32, 126), [], 0.0, PHASES_L),
             ("Q", f, 46, (32, 126), [], 0.0, 1),
             ("R", f, 40, (32, 126), [], 0.0, 1)]

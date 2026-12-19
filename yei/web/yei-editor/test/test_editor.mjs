@@ -86,7 +86,7 @@ await page.route("http://yei.test/**", (route) => {
 });
 
 const rows = () => page.$$eval("#list li", (l) => l.map((li) => ({ p: +li.dataset.p, text: li.querySelector(".nm").textContent,
-  lbl: li.querySelector(".lbl").textContent, edited: !!li.querySelector(".tag") })));
+  lbl: li.querySelector(".syn").textContent + " " + li.querySelector(".lbl").textContent, edited: !!li.querySelector(".tag") })));
 const statusText = () => page.textContent("#status");
 const waitStatus = (re) => page.waitForFunction((s) => new RegExp(s).test(document.getElementById("status").textContent), re.source, { timeout: 20000 });
 const confirmDlg = async () => { await page.waitForSelector("dialog[open]"); await page.click("#dlgYes"); };
@@ -104,20 +104,25 @@ try {
   /* the list */
   let r = await rows();
   ok(r.length === 256 + 4 * 24 + 32, `list: every preset (${r.length}: A-D 256, M P O E 24 each, U 32)`);
-  ok(r[0].lbl === "A11" && r[63].lbl === "A88" && r[64].lbl === "B11" && r[256].lbl === "M11" && r[256 + 48].lbl === "O11" &&
-     r[r.length - 1].lbl === "U48", "list: labels A11..A88, B11, M11, O11 .. U48 in the natural order");
-  ok(r[1].text === "Brass Swell" && r.find((x) => x.lbl === "M12").text === "MINI LEAD" && r.find((x) => x.lbl === "O11").text === "GARAGE ORG",
+  ok(r[0].lbl === "J-106 1" && r[63].lbl === "J-106 64" && r[64].lbl === "J-106 65" && r[255].lbl === "J-106 256" &&
+     r[256].lbl === "J-MINI 1" && r[256 + 48].lbl === "J-FISA 1" && r[r.length - 1].lbl === "USER 32" && r[r.length - 32].lbl === "USER 1",
+     "list (Yei 0.3): each synth numbered 1..N in a row (J-106 1..256), USER 1..32, in the natural order");
+  ok(r[1].text === "Brass Swell" && r.find((x) => x.lbl === "J-MINI 2").text === "MINI LEAD" && r.find((x) => x.lbl === "J-FISA 1").text === "GARAGE ORG",
      "list: factory names from the firmware (names.js)");
-  ok(r.filter((x) => x.edited).map((x) => x.lbl).join() === "A11,M11,O13,E11" && /MY BRASS.*EDITED.*factory: Brass/.test(r[0].text),
+  ok(r.filter((x) => x.edited).map((x) => x.lbl).join() === "J-106 1,J-MINI 1,J-FISA 3,J-C80 1" && /MY BRASS.*EDITED.*factory: Brass/.test(r[0].text),
      "list: the 4 edited presets tagged EDITED with their stored names (YEI_LIST)");
 
-  /* reorder: drag M11 onto the top, E11 "Top", A11 one down; write; read back */
-  await page.fill("#filter", "11 ");                          // (the filter: A11 B11 .. M11 .. both on screen)
-  ok(await page.$$eval("#list li:not(.hidden)", (l) => l.length) === 9, "filter: \"11 \" shows the 9 x11 presets");
+  /* reorder: drag J-MINI 1 onto the top, J-C80 1 "Top", J-106 1 one down; write; read back */
+  await page.fill("#filter", "j-mini 2");                     // (the filter: synth and number)
+  ok((await page.$$eval("#list li:not(.hidden)", (l) => l.map((li) => li.dataset.p))).join() === "257,275,276,277,278,279",
+     "filter: \"j-mini 2\" shows J-MINI 2 and 20..24");
+  await page.fill("#filter", "my b");                         // (J-106 1 "MY BRASS" and J-MINI 1 "MY BASS" alone on screen)
+  ok((await page.$$eval("#list li:not(.hidden)", (l) => l.map((li) => li.dataset.p))).join() === "0,256",
+     "filter: \"my b\" shows J-106 1 and J-MINI 1 (their edited names)");
   await page.locator('#list li[data-p="256"] .grip').dragTo(page.locator('#list li[data-p="0"]'), { targetPosition: { x: 20, y: 2 } });
   await page.fill("#filter", "");
   r = await rows();
-  ok(r[0].lbl === "M11" && r[1].lbl === "A11", "reorder: drag and drop M11 before A11") || console.log(r.slice(0, 4).map((x) => x.lbl).join(), r.findIndex((x) => x.lbl === "M11"));
+  ok(r[0].lbl === "J-MINI 1" && r[1].lbl === "J-106 1", "reorder: drag and drop J-MINI 1 before J-106 1") || console.log(r.slice(0, 4).map((x) => x.lbl).join(), r.findIndex((x) => x.lbl === "J-MINI 1"));
   await page.click('#list li[data-p="448"] button[data-act="top"]');
   await page.click('#list li[data-p="0"] button[data-act="down"]');
   await page.click('#list li[data-p="200"] button[data-act="up"]');
@@ -138,10 +143,10 @@ try {
   /* back to factory: one */
   await page.click('#list li[data-p="386"] button[data-act="factory"]');
   await confirmDlg();
-  await waitStatus(/O13 is factory again/);
+  await waitStatus(/J-FISA 3 is factory again/);
   r = await rows();
   ok(!r.find((x) => x.p === 386).edited && r.find((x) => x.p === 386).text === "SURF ORGAN" && r.filter((x) => x.edited).length === 3 &&
-     r.map((x) => x.p).join() === want.join(), "reset one: O13 factory (SURF ORGAN), 3 edited left, the order kept");
+     r.map((x) => x.p).join() === want.join(), "reset one: J-FISA 3 factory (SURF ORGAN), 3 edited left, the order kept");
   const before = await snapshot();
 
   /* backup */
@@ -159,7 +164,7 @@ try {
   await confirmDlg();
   await waitStatus(/Every preset is factory again/);
   r = await rows();
-  ok(r.filter((x) => x.edited).length === 0 && r[0].lbl === "E11" && /0 of 128/.test(await page.textContent("#iEdited")),
+  ok(r.filter((x) => x.edited).length === 0 && r[0].lbl === "J-C80 1" && /0 of 128/.test(await page.textContent("#iEdited")),
      "reset all: no edited preset left, the order stays");
 
   /* scramble the order too (Reset order + write: natural), then restore */
@@ -167,7 +172,7 @@ try {
   await confirmDlg();
   await page.click("#writeOrder");
   await waitStatus(/Order written/);
-  ok((await rows())[0].lbl === "A11" && /natural/.test(await page.textContent("#iOrder")), "reset order: the natural order written (total 0)");
+  ok((await rows())[0].lbl === "J-106 1" && /natural/.test(await page.textContent("#iOrder")), "reset order: the natural order written (total 0)");
   ok((await snapshot()) !== before, "restore: the device differs from the backup before it");
   const file = join(YEI_ROOT, "build", "host", "yei-editor-backup.json");
   (await import("node:fs")).writeFileSync(file, JSON.stringify(bk));
@@ -178,7 +183,7 @@ try {
      await page.$eval("#prog", (p) => p.value === p.max), "restore: YEI_PUT x3 then ORDER_SET; progress full; summary");
   ok((await snapshot()) === before, "restore: the device is identical to before the backup (order + every record byte for byte)");
   r = await rows();
-  ok(r.filter((x) => x.edited).map((x) => x.lbl).sort().join() === "A11,E11,M11" && r[0].lbl === "E11", "restore: the list shows it");
+  ok(r.filter((x) => x.edited).map((x) => x.lbl).sort().join() === "J-106 1,J-C80 1,J-MINI 1" && r[0].lbl === "J-C80 1", "restore: the list shows it");
   await page.fill("#filter", "");
   await page.evaluate(() => window.scrollTo(0, 0));
   const shot = process.argv[2] || join(YEI_ROOT, "build", "host", "editor-yei.png");

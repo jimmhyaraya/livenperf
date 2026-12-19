@@ -13,11 +13,11 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 
 | Synth | Inspired by | Engine |
 | --- | --- | --- |
-| J-106 | a 1984 six-voice polysynth and its 1982 sibling (groups A-D) | JUNO (Jr-106) |
-| J-MINI | a classic three-oscillator mono synth (group M) | LADDER (LIVEnPERF) |
-| J-PRO | a classic five-voice polysynth with poly-mod (group P) | POLYMOD (LIVEnPERF) |
-| J-FISA | a 60s transistor combo organ (group O) | WHEEL, combo registrations |
-| J-C80 | a classic eight-voice dual-layer polysynth (group E) | DUAL |
+| J-106 | a 1984 six-voice polysynth and its 1982 sibling (presets 1-256) | JUNO (Jr-106) |
+| J-MINI | a classic three-oscillator mono synth | LADDER (LIVEnPERF) |
+| J-PRO | a classic five-voice polysynth with poly-mod | POLYMOD (LIVEnPERF) |
+| J-FISA | a 60s transistor combo organ | WHEEL, combo registrations |
+| J-C80 | a classic eight-voice dual-layer polysynth | DUAL |
 
 Every synth has the same layout: eight knobs in three pages (pad 1 changes page), its parameters always on screen as
 bars, its switches on the lit pads (and on the PADS page), the faders as the envelope or the FX, the arpeggiator on the ARP
@@ -47,7 +47,7 @@ each in the colour its LED shows (bright when on, dim when off) with its name un
 at a glance; the screen follows each pad you press. On the PADS page K1..K8 keep editing the FX page (the page shown
 before it), its knob's name and value on the line above the pads. **(G)**: a global control, not part of the
 preset (not saved with it, the same on every preset): its label is drawn in teal with a small G after its name. Every
-other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not saved). Pad 2 RANGE steps 32' 16' 8' 4'; pad 3 GROUP the synths' groups.
+other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not saved). Pad 2 RANGE steps 32' 16' 8' 4'. On every synth (0.3) pad 3 is MANUAL (the envelope where the faders stand) and pad 16 SYNTH (the next synth, see Presets).
 Pad 15 is free (0.3: dark, it does nothing; it will get a function later).
 **ARP button** (0.3): a tap switches the arpeggiator on and off (pad 15 did it before); its LED is lit while it is
 on, and flashes with the beat while it plays. **Held 0.6 s**, it opens the arpeggiator's settings (the ARP pages:
@@ -123,15 +123,32 @@ accent over 110), nothing new. Kept with the settings (`firmware/src/yei_velo.h`
 
 ## Presets
 
-- **< / >** step through every preset of every synth (on the button's release); **PATCH** shows the groups, banks and
-  numbers on the pads.
-- **< / > held 0.6 s** jumps to the previous / next synth, J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-106, on its
-  first preset (in your < / > order), and shows its name. The U presets are not a stop of their own.
+There are no groups or banks (0.3). Each synth has its presets numbered 1, 2, 3 .. in a row: J-106 1-256 (the
+Juno-106's and the Juno-60's sounds, 106 or 60 under its name), J-MINI, J-PRO, J-FISA and J-C80 1-24 each. The sounds you
+save as your own are their own list, **USER** 1-32. The footer shows the synth (USER: and the synth its sound plays),
+**PRESET** and the number, and EDITED when it is your version.
+
+- **< / >** step to the previous / next preset of the synth you are playing (on the button's release), round inside
+  it: after J-MINI's last comes J-MINI 1. On USER they step through your saved sounds (the empty slots skipped). They
+  follow the order the web editor sets, kept to that synth.
+- **Pad 16 SYNTH** goes to the next synth, J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> USER -> J-106 (USER only once
+  you have saved a sound there), each on the preset you played last there since power-on, else its first; the screen
+  shows its name. **< / > held 0.6 s** does the same forwards / backwards.
+- **PATCH** (tap) turns the pads into the preset browser of the synth you are playing: the top row the pages of 8 (pad 1
+  presets 1-8, pad 2 9-16 .. pad 8 57-64), the bottom row the 8 presets of the page (tap one to load it); the screen
+  lists the page, its numbers and names. **OCT- / OCT+** show the 64 before / after (J-106: 1-64, 65-128, 129-192,
+  193-256), and past the first / last the synth before / after, so every preset is reachable without leaving PATCH.
+  PATCH again: the pads are the switches.
+- **MIDI Program Change** n loads preset n + 1 of the synth you are playing (PC 0 = 1; J-106 PC 0-255; USER: its slot
+  n + 1, an empty one ignored); a number past the synth's last is ignored.
 - **BT** (tap) saves over the preset you are playing, with no question: your version is kept apart from the factory
   one and marked EDITED. **SEQ REC held 2 s** puts it back to factory; **MENU > RESTORE ALL** does it for every
   preset.
-- **BT held 2 s** saves as a user preset (group U).
-- The web editor can set the order the presets come in (SysEx commands 82-89, see `web/EDITOR_PROTOCOL.md`).
+- **BT held 2 s** saves as a USER sound: the top pads choose the page (1-8 .. 25-32), the bottom pads the slot; an
+  occupied slot asks for a second tap.
+- The web editor can set the order the presets come in (SysEx commands 82-89, see `web/EDITOR_PROTOCOL.md`); it shows
+  each preset with its synth and number. Inside, the presets keep their numbers of 0.2 (group * 64 + bank * 8 + n): your
+  edited presets and the order survive the update.
 
 Storage details: [YEI-STORAGE.txt](YEI-STORAGE.txt).
 

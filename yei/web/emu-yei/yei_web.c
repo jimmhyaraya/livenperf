@@ -581,11 +581,18 @@ EXPORT(web_preset) uint32_t web_preset(void) { return jr_cur(TSEL); }
 EXPORT(web_page) uint32_t web_page(void) { return jr_page; }
 EXPORT(web_preset_label) const char *web_preset_label(void)
 {
-    static char b[24];
-    uint32_t i = jr_cur(TSEL);
-    jr_label(i, b);
-    b[3] = ' ';
-    jr_name_of(i, b + 4);
+    static char b[40];
+    uint32_t i = jr_cur(TSEL), n;
+    str_cpy(b, JR_SYN_NAME[jr_list_cur(TSEL)], sizeof b);   /* "J-106 12 Brass", "USER 3 MY PAD" (Yei 0.3) */
+    n = str_len(b);
+    b[n++] = ' ';
+    if (i < YEI_NPRESET)
+        fmt_int(b + n, (int32_t)jr_lin(i) + 1);
+    else
+        str_cpy(b + n, "-", 2);
+    n = str_len(b);
+    b[n++] = ' ';
+    jr_name_of(i, b + n);
     return b;
 }
 /* the page's labels: the synth's logo, pad p's name (the SWITCHES layer), knob j's name on the page shown;
@@ -597,14 +604,12 @@ EXPORT(web_pad_name) const char *web_pad_name(uint32_t p)
     if (!pn || p >= 16u)
         return "";
     if (jr_write)
-        return p < 8u ? (p < JR_NUSER / 8u ? "BANK" : "") : "NUMBER";
+        return p < 8u ? (p < JR_NUSER / 8u ? "PAGE" : "") : "NUMBER";
     if (jr_patch)
-        return p < 8u ? "BANK" : "NUMBER";
+        return p < 8u ? "PAGE" : "PRESET";
     if (p == 0u)
         return "KNOBS";
-    if (p == 2u)
-        return "GROUP";
-    return pn->pad[p].name ? pn->pad[p].name : "";
+    return jr_pad_def(pn, p)->name ? jr_pad_def(pn, p)->name : "";   /* (3 MANUAL, 16 SYNTH: the framework's) */
 }
 EXPORT(web_knob_name) const char *web_knob_name(uint32_t j)
 {

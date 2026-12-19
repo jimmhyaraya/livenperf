@@ -16,15 +16,20 @@
  *   FADER 1..4  ENV bank: the selected track's A D S R, each taking over once it reaches the patch's value (the
  *               envelope view, for a moment: the patch's in grey, the faders' in colour, an arrow on each fader still
  *               to move); FADER BANK: ENV <-> FX, the FX page's VOLUME REV-LEVEL DLY-LEVEL DRIVE (jr_ffx, main.c)
- *   PADS        SWITCHES layer: pad 1 KNOBS and pad 3 GROUP (the framework's), the others the synth's (pad_press /
- *               pad_lit; J-106: RANGE PULSE SAW PWM-LFO/MAN ENV+/- ENV/GATE | CHORUS OFF I II I+II, LFO TRIG, HOLD, -,
- *               MANUAL; a pad with no name is free: dark, nothing). PATCH layer (PATCH tapped): top row = BANK,
- *               bottom row = NUMBER, OCT- / OCT+ = the group
- *               (A B: 106, C D: 60, M: J-MINI, P: J-PRO, O: J-FISA, E: J-C80, U: the user's; an empty group is skipped)
+ *   PADS        SWITCHES layer: pad 1 KNOBS, (Yei 0.3) pad 3 MANUAL and pad 16 SYNTH (the framework's, whatever the
+ *               panel's table holds there: jr_pad_def), the others the synth's (pad_press / pad_lit; a pad with no
+ *               name is free: dark, nothing). PATCH layer (PATCH tapped): the list being played, top row = its pages
+ *               of 8 (1-8 9-16 .. 57-64), bottom row = the 8 presets of the page, OCT- / OCT+ = the 64 before / after
+ *               (J-106: 65-128 ..), past a list's ends the list before / after (USER too; an empty one is skipped)
+ *   LISTS       (Yei 0.3: no groups, no banks for the player) each synth's presets numbered 1..N in a row: J-106 1..256
+ *               (its groups A B C D), J-MINI (M), J-PRO (P), J-FISA (O), J-C80 (E); the user's sounds USER 1..32 (U).
+ *               SYNTH, or < / > held: the next / previous list (J-106 J-MINI J-PRO J-FISA J-C80 USER, round), on its
+ *               preset played last (RAM), else its first. MIDI Program Change n: the list's n + 1
  *   PATCH       tap: the PATCH layer; held: the menu (Felucca's HOME; Yei: RESTORE ALL there). < / > and K4 on Felucca
- *               pages: the presets in the order yei_order_at gives (yei_store.c; the web editor sets it)
- *   BT          tap: SAVE in place (the user's version of the preset, yei_store_save; a U preset: its slot again);
- *               held 2 s: WRITE, save as (into the U group: top pads BANK 1..4, bottom pads NUMBER)
+ *               pages: the presets of the list being played (round inside it), in the order yei_order_at gives
+ *               (yei_store.c; the web editor sets it)
+ *   BT          tap: SAVE in place (the user's version of the preset, yei_store_save; a USER preset: its slot again);
+ *               held 2 s: WRITE, save as (into USER: top pads its pages 1-8 .. 25-32, bottom pads the number)
  *   ARP         (Yei 0.3) tap: the arpeggiator on / off (pad 15's before; its LED lit while on, the beat while it
  *               plays); held JR_LR_HOLD: its settings pages (Felucca's ARP pages, as the button opened them before)
  *   SEQ, SEQ PLAY  the synth's (panel->seq_btn; J-106: SEQ the chorus, SEQ PLAY the arpeggio's mode). No sequencer:
@@ -32,10 +37,10 @@
  *               (seq.c seq_play), nothing is recorded (song.rec off)
  *   SEQ REC     held 2 s: BACK TO FACTORY (yei_store_reset: the preset's user's version deleted, the factory sound
  *               loaded again; refused: it says so); a tap does nothing
- *   WRITE       an occupied U slot: the first tap asks ("U23 USED: TAP AGAIN"), the second replaces it
+ *   WRITE       an occupied USER slot: the first tap asks ("USER 23 USED: TAP AGAIN"), the second replaces it
  *   MOD wheel   vibrato from the LFO (voice.c), as pushing the Juno's bender lever
  * Every preset load goes through yei_store_load first (the user's version, when there is one; the EDITED tag).
- * Preset numbers (yei_panel.h): group * 64 + bank * 8 + number, groups A B C D M P O E U. */
+ * Preset numbers (yei_panel.h; inside, never shown since 0.3): group * 64 + bank * 8 + number, groups A B C D M P O E U. */
 #if (BOARD_SMK37 || defined(JR_HOST)) && FELUCCA_JUNO
 #define JR106 1
 #if defined(JR_HOST) && !BOARD_SMK37                /* tests/yei_render.c: the screen alone, on the host */
@@ -98,7 +103,9 @@ static uint8_t jr_pads;                /* (Yei 0.3) the PADS page shown, after t
 static uint8_t jr_patch;               /* pads: 0 SWITCHES, 1 PATCH */
 static uint8_t jr_write;               /* 1: WRITE (BT held) is choosing the U slot */
 static uint8_t jr_wr_arm;              /* WRITE: 1 + the occupied U slot tapped once (tapped again: replaced) */
-static uint8_t jr_group, jr_bank;      /* PATCH / GROUP / WRITE: the group (YEI_GA .. YEI_GU) and the bank chosen */
+static uint8_t jr_plist, jr_ppage;     /* (Yei 0.3) PATCH / WRITE: the list browsed (JR_L*: a synth's, USER) and its
+                                        * page of 8 (0: 1-8, 1: 9-16 ..; WRITE: USER's) */
+static uint16_t jr_last[6];            /* (Yei 0.3) each list's preset played last, + 1 (0: none yet; RAM only) */
 static uint8_t jr_dirty;               /* the patch was changed since it was loaded (the asterisk: the Juno's MANUAL) */
 static uint16_t jr_dirty_of;           /* .. the patch that held for (another load, by any path, clears it) */
 static int8_t jr_lr_d;                 /* < (-1) / > (1) down since jr_lr_ms (fm1_ms), 0 none; jr_lr_fired: its hold done */
@@ -165,7 +172,6 @@ static uint32_t yg_count(uint32_t g)
         n = G->count;
     return n < YEI_GSIZE ? n : YEI_GSIZE;
 }
-static uint32_t yg_banks(uint32_t g) { return (yg_count(g) + 7u) / 8u; }
 
 /* the patch the track plays: its preset number (yei_panel.h), YEI_NONE for a sound from elsewhere */
 static uint32_t jr_cur(const track_t *t)
@@ -191,13 +197,77 @@ static int jr_name_of(uint32_t idx, char *b)
     str_cpy(b, "-", 17);
     return 0;
 }
-/* "A11" .. "D88", "M11", "U11" .. "U48" */
+/* ---- Yei 0.3: the lists the player sees (no groups, no banks) ----
+ * Each synth's presets numbered 1..N in a row: J-106 its groups A B C D in that order (1..256), J-MINI M, J-PRO P,
+ * J-FISA O, J-C80 E; the user's sounds (U) their own list, USER 1..32 (an empty slot skipped by < / >). Underneath the
+ * preset numbers stay group * 64 + bank * 8 + n (the store's keys, the < / > order, the session): only what the
+ * player sees and steps through changed. JR_LIST_G: list l holds the groups JR_LIST_G[l] .. JR_LIST_G[l + 1] - 1 */
+#define JR_NLIST 6u
+enum { JR_L106, JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LUSER };
+static const uint8_t JR_LIST_G[JR_NLIST + 1u] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GU, YEI_NGRP};
+static const char *const JR_SYN_NAME[JR_NLIST] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "USER"};
+static const uint32_t JR_LIST_COL[JR_NLIST] = {0xFF6E14u, 0x00FF64u, 0xFFD900u, 0xFF3000u, 0xCF00FFu, 0xC8C8C8u};
+static uint32_t jr_list_of(uint32_t idx)               /* the list preset number idx is in */
+{
+    uint32_t l, g = idx / YEI_GSIZE;
+    for (l = 0; l + 1u < JR_NLIST && g >= JR_LIST_G[l + 1u]; l++)
+        ;
+    return l;
+}
+static uint32_t jr_list_len(uint32_t l)                /* its presets (USER: its 32 slots, empty or not) */
+{
+    uint32_t g, n = 0;
+    for (g = JR_LIST_G[l % JR_NLIST]; g < JR_LIST_G[l % JR_NLIST + 1u]; g++)
+        n += yg_count(g);
+    return n;
+}
+static uint32_t jr_lin(uint32_t idx)                   /* its number in its list, from 0 (J-106's C11: 128) */
+{
+    uint32_t g, n = idx % YEI_GSIZE;
+    for (g = JR_LIST_G[jr_list_of(idx)]; g < idx / YEI_GSIZE; g++)
+        n += yg_count(g);
+    return n;
+}
+static uint32_t jr_list_at(uint32_t l, uint32_t n)     /* the n-th (from 0) of list l, YEI_NONE past its last */
+{
+    uint32_t g;
+    for (g = JR_LIST_G[l % JR_NLIST]; g < JR_LIST_G[l % JR_NLIST + 1u]; g++) {
+        if (n < yg_count(g))
+            return g * YEI_GSIZE + n;
+        n -= yg_count(g);
+    }
+    return YEI_NONE;
+}
+/* the list of what track t plays: its preset's; a sound from elsewhere: its engine's synth */
+static uint32_t jr_list_cur(const track_t *t)
+{
+    uint32_t g, cur = jr_cur(t), e = eng_idx(t->eng_req);
+    if (cur != YEI_NONE)
+        return jr_list_of(cur);
+    for (g = 0; g < YEI_GU; g++)
+        if (YEI_GROUPS[g].engi == e && yg_count(g))
+            return jr_list_of(g * YEI_GSIZE);
+    return JR_L106;
+}
+/* the preset's number as the player sees it: "12" (its synth's list), "USER 14"; "-" none (b holds 12) */
 static void jr_label(uint32_t idx, char *b)
 {
-    b[0] = idx < YEI_NPRESET ? YEI_GROUPS[idx / YEI_GSIZE].letter : '-';
-    b[1] = (char)('1' + (idx / 8u) % 8u);
-    b[2] = (char)('1' + idx % 8u);
-    b[3] = 0;
+    if (idx >= YEI_NPRESET) {
+        str_cpy(b, "-", 2);
+        return;
+    }
+    b[0] = 0;
+    if (jr_list_of(idx) == JR_LUSER)
+        str_cpy(b, "USER ", 6);
+    fmt_int(b + str_len(b), (int32_t)jr_lin(idx) + 1);
+}
+/* "9-16": page pg (from 0) of a list of n */
+static void jr_range(char *b, uint32_t pg, uint32_t n)
+{
+    uint32_t a = pg * 8u + 1u, z = pg * 8u + 8u;
+    fmt_int(b, (int32_t)a);
+    str_cpy(b + str_len(b), "-", 2);
+    fmt_int(b + str_len(b), (int32_t)(z < n ? z : n));
 }
 
 /* the knob j of the page shown (0: an empty one) */
@@ -587,7 +657,7 @@ static void jr_apply(uint32_t idx)
 /* load patch idx: a factory one, or a U slot that holds a Yei synth's sound (an empty one says so) */
 static int jr_load_q(uint32_t idx, int quiet)
 {
-    char l[6], n[17];
+    char l[24], n[17];
     jr_label(idx, l);
     if (idx >= YEI_NPRESET || !jr_name_of(idx, n)) {
         if (!quiet)
@@ -610,11 +680,12 @@ static int jr_load_q(uint32_t idx, int quiet)
         TSEL->p[P_VOICE] = V_LEGATO;                    /* also a U slot saved in POLY) */
 #endif
     jr_dirty = 0;
-    jr_group = (uint8_t)(idx / YEI_GSIZE);
-    jr_bank = (uint8_t)((idx / 8u) % 8u);
+    jr_plist = (uint8_t)jr_list_of(idx);                /* (PATCH opens on it: its list, its page) */
+    jr_ppage = (uint8_t)(jr_lin(idx) / 8u);
+    jr_last[jr_plist] = (uint16_t)(idx + 1u);
     ui.force = 1;
     if (!quiet) {
-        str_cpy(l + 3, " ", 2);
+        str_cpy(l + str_len(l), " ", 2);
         ui_say(l, n);
     }
     return 1;
@@ -630,47 +701,27 @@ static void jr_mark_edit(const track_t *t)
     jr_dirty_of = (uint16_t)jr_cur(t);
     ui.force = 1;
 }
-/* (ui.c midi_pc_load) MIDI Program Change n on a Yei synth's selected track: the patch the panel's PATCH would load
- * (jr_load: the user's version when there is one), numbered within the current group's synth: 0.. the presets of its
- * groups from the current pair on (J-106: A B, or C D; J-FISA: O alone, never the WHEEL's other sounds), U its slots.
- * A program past the last, or an empty U slot, is ignored. 0: not the panel's (Felucca's own load) */
+/* (ui.c midi_pc_load) MIDI Program Change n on a Yei synth's selected track (Yei 0.3): the n-th preset (from 0: PC 0
+ * loads 1) of the list being played (J-106: 1..256, J-MINI 1..24 ..; USER: its n-th slot), as the panel's PATCH loads
+ * it (jr_load: the user's version when there is one). A program past the list's last, or an empty USER slot, is
+ * ignored. 0: not the panel's (Felucca's own load) */
 static int jr_midi_pc(track_t *t, uint32_t n)
 {
-    uint32_t cur, g, k, e;
+    uint32_t idx;
+    char b[17];
     if (t != TSEL || !jr_track())
         return 0;
-    cur = jr_cur(t);
-    e = eng_idx(t->eng_req);
-    if (cur != YEI_NONE)
-        g = cur / YEI_GSIZE;
-    else {
-        for (g = 0; g < YEI_GU && !(YEI_GROUPS[g].engi == e && yg_count(g)); g++)
-            ;
-        if (g == YEI_GU)
-            return 1;
-    }
-    if (g == YEI_GU) {
-        char b[17];
-        if (n < JR_NUSER && jr_name_of(YEI_GU * YEI_GSIZE + n, b))
-            (void)jr_load(YEI_GU * YEI_GSIZE + n);
-        return 1;
-    }
-    e = YEI_GROUPS[g].engi;
-    for (k = 0; k < g && YEI_GROUPS[k].engi != e; k++)  /* (the synth's first group: the pair the current one is in) */
-        ;
-    if ((g - k) & 1u)
-        g--;
-    for (; g < YEI_GU && YEI_GROUPS[g].engi == e && n >= yg_count(g); g++)
-        n -= yg_count(g);
-    if (g < YEI_GU && YEI_GROUPS[g].engi == e && n < yg_count(g))
-        (void)jr_load(g * YEI_GSIZE + n);
+    idx = jr_list_at(jr_list_cur(t), n);
+    if (idx != YEI_NONE && jr_name_of(idx, b))
+        (void)jr_load(idx);
     return 1;
 }
 
-/* < / > (and K4 on Felucca's pages): the patch before / after in the order yei_order_at gives, those that hold one */
+/* < / > (and K4 on Felucca's pages), Yei 0.3: the preset before / after within the list being played (round inside
+ * it), in the order yei_order_at gives (the web editor's, kept to that list), those that hold one */
 static void jr_patch_step(int32_t d)
 {
-    uint32_t n = yei_order_count(), cur = jr_cur(TSEL), pos, k, idx = YEI_NONE;
+    uint32_t n = yei_order_count(), cur = jr_cur(TSEL), l = jr_list_cur(TSEL), pos, k, idx = YEI_NONE;
     char b[17];
     if (!n)
         return;
@@ -681,17 +732,17 @@ static void jr_patch_step(int32_t d)
     for (k = 0; k < n; k++) {
         pos = (pos + (d > 0 ? 1u : n - 1u)) % n;
         idx = yei_order_at((uint16_t)pos);
-        if (jr_name_of(idx, b))
+        if (idx < YEI_NPRESET && jr_list_of(idx) == l && jr_name_of(idx, b))
             break;
     }
-    if (k < n)
+    if (k < n && idx != cur)                            /* (the list's only one: nothing to step to) */
         jr_load(idx);
 }
 
-/* Yei 0.2: < / > held (JR_LR_HOLD): the next / previous synth, in the order J-106 J-MINI J-PRO J-FISA J-C80 (round; the
- * user's U slots are no synth of their own: a U sound counts as its engine's synth). Its first preset in the < / >
- * order (yei_store.c: the user's order; A11 .. as shipped), its name shown large. jr_synth_of: the synth (0..4) of the
- * track's engine */
+/* Yei 0.3: SYNTH (pad 16) and < / > held (JR_LR_HOLD): the next / previous list, J-106 J-MINI J-PRO J-FISA J-C80 USER
+ * (round; USER skipped while it holds nothing, a synth missing from the build too). It loads the list's preset played
+ * last (jr_last, RAM: from power-on), else its first in the < / > order (yei_store.c: the user's order; 1 as shipped),
+ * the list's name shown. jr_synth_of: the list (0..5) being played */
 #define JR_LR_HOLD 600u
 #if BOARD_SMK37
 #define JR_BTN_L SMK_BTN_LEFT
@@ -700,35 +751,37 @@ static void jr_patch_step(int32_t d)
 #define JR_BTN_L 2u                                     /* (the host tests: the SMK's bits) */
 #define JR_BTN_R 3u
 #endif
-static const uint8_t JR_SYN_G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
-static const char *const JR_SYN_NAME[5] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80"};
-static uint32_t jr_synth_of(const track_t *t)
-{
-    uint32_t s, e = eng_idx(t->eng_req);
-    for (s = 0; s < 5u; s++)
-        if (YEI_GROUPS[JR_SYN_G[s]].engi == e)
-            return s;
-    return 0;
-}
-/* the first preset of synth s in the < / > order (YEI_NONE: none of its presets there) */
+static uint32_t jr_synth_of(const track_t *t) { return jr_list_cur(t); }
+/* the first preset of list s in the < / > order (YEI_NONE: none of it holds one) */
 static uint32_t jr_synth_first(uint32_t s)
 {
-    uint32_t n = yei_order_count(), pos, idx, g;
+    uint32_t n = yei_order_count(), pos, idx;
     char b[17];
     for (pos = 0; pos < n; pos++) {
         idx = yei_order_at((uint16_t)pos);
-        g = idx / YEI_GSIZE;
-        if (g < YEI_GU && YEI_GROUPS[g].engi == YEI_GROUPS[JR_SYN_G[s]].engi && jr_name_of(idx, b))
+        if (idx < YEI_NPRESET && jr_list_of(idx) == s && jr_name_of(idx, b))
             return idx;
     }
-    return yg_count(JR_SYN_G[s]) && jr_name_of(JR_SYN_G[s] * YEI_GSIZE, b) ? JR_SYN_G[s] * YEI_GSIZE : YEI_NONE;
+    for (pos = 0; pos < jr_list_len(s); pos++)          /* (an order without it: its first that holds one) */
+        if (jr_name_of(idx = jr_list_at(s, pos), b))
+            return idx;
+    return YEI_NONE;
 }
-/* the synth after (d 1) / before (d -1) synth s that has a preset (s itself if none has) */
+/* what list s opens on: its preset played last (still there), else its first */
+static uint32_t jr_synth_entry(uint32_t s)
+{
+    uint32_t idx = jr_last[s % JR_NLIST] ? jr_last[s % JR_NLIST] - 1u : YEI_NONE;
+    char b[17];
+    if (idx < YEI_NPRESET && jr_list_of(idx) == s && jr_name_of(idx, b))
+        return idx;
+    return jr_synth_first(s);
+}
+/* the list after (d 1) / before (d -1) list s that has a preset (s itself if none has) */
 static uint32_t jr_synth_step(uint32_t s, int32_t d)
 {
-    uint32_t k, t = s % 5u;
-    for (k = 0; k < 5u; k++) {
-        t = (t + (d > 0 ? 1u : 4u)) % 5u;
+    uint32_t k, t = s % JR_NLIST;
+    for (k = 0; k < JR_NLIST; k++) {
+        t = (t + (d > 0 ? 1u : JR_NLIST - 1u)) % JR_NLIST;
         if (jr_synth_first(t) != YEI_NONE)
             return t;
     }
@@ -736,43 +789,14 @@ static uint32_t jr_synth_step(uint32_t s, int32_t d)
 }
 static void jr_synth_jump(int32_t d)
 {
-    uint32_t s = jr_synth_step(jr_synth_of(TSEL), d), idx = jr_synth_first(s);
-    if (idx == YEI_NONE || !jr_load_q(idx, 1))
+    uint32_t s0 = jr_synth_of(TSEL), cur = jr_cur(TSEL), s, idx;
+    if (cur != YEI_NONE)                                /* (where it was: the list opens there again) */
+        jr_last[jr_list_of(cur)] = (uint16_t)(cur + 1u);
+    s = jr_synth_step(s0, d);
+    idx = jr_synth_entry(s);
+    if (s == s0 || idx == YEI_NONE || !jr_load_q(idx, 1))
         return;
     ui_message(JR_SYN_NAME[s]);
-}
-
-/* "U HAS BANKS 1-4": group g has fewer banks */
-static void jr_say_banks(uint32_t g)
-{
-    char b[24] = {YEI_GROUPS[g % YEI_NGRP].letter, 0};
-    char d[2] = {(char)('0' + yg_banks(g)), 0};
-    str_cpy(b + 1, yg_banks(g) == 1u ? " HAS BANK " : " HAS BANKS 1-", sizeof b - 1);
-    ui_say(b, d);
-}
-/* the group after (d 1) / before (d -1) g that has presets */
-static uint32_t jr_group_step(uint32_t g, int32_t d)
-{
-    uint32_t k;
-    for (k = 0; k < YEI_NGRP; k++) {
-        g = (g + (d > 0 ? 1u : YEI_NGRP - 1u)) % YEI_NGRP;
-        if (yg_count(g))
-            break;
-    }
-    return g;
-}
-
-/* GROUP (pad 3): A -> B -> C -> D -> M -> P -> O -> E -> U -> A (the empty ones skipped), the same bank and number (as the
- * Juno's GROUP button) */
-static void jr_group_next(void)
-{
-    uint32_t cur = jr_cur(TSEL), pos = cur == YEI_NONE ? 0u : cur % YEI_GSIZE;
-    jr_group = (uint8_t)jr_group_step(jr_group, 1);
-    if (pos >= yg_count(jr_group)) {                    /* (U has banks 1..4; M P O E as many as their presets) */
-        jr_say_banks(jr_group);
-        return;
-    }
-    jr_load(jr_group * YEI_GSIZE + pos);
 }
 
 /* WRITE: the sound as it is now into U slot k, named as the patch it came from */
@@ -799,7 +823,7 @@ static void jr_store(uint32_t k, const char *done)
 {
     jr_stop_first();                                    /* (QA YEI-A-11) */
     track_t *t = TSEL;
-    char n[17], l[4];
+    char n[17], l[12];
     int rc;
     jr_seq_cancel_all();                                /* (a SEQ function held: the patch's own value is written) */
     jr_glide_flush(t);                                  /* (the values as the screen shows them) */
@@ -813,8 +837,9 @@ static void jr_store(uint32_t k, const char *done)
         jr_caught_of = (uint16_t)jr_cur(t);             /* (the same sound, now a U slot: the faders stay on it) */
         jr_caught_gen = jr_load_gen;
         jr_dirty = 0;
-        jr_group = YEI_GU;
-        jr_bank = (uint8_t)(k / 8u);
+        jr_plist = JR_LUSER;
+        jr_ppage = (uint8_t)(k / 8u);
+        jr_last[JR_LUSER] = (uint16_t)(YEI_GU * YEI_GSIZE + k + 1u);
         if (done)
             ui_message(done);
         else
@@ -861,8 +886,8 @@ static void jr_write_toggle(void)
     jr_patch = 0;
     if (jr_write) {
         uint32_t c = jr_cur(TSEL);
-        jr_bank = (uint8_t)(c != YEI_NONE && c / YEI_GSIZE == YEI_GU ? (c % YEI_GSIZE) / 8u : 0u);
-        ui_message("WRITE: U BANK, NUMBER");
+        jr_ppage = (uint8_t)(c != YEI_NONE && c / YEI_GSIZE == YEI_GU ? (c % YEI_GSIZE) / 8u : 0u);
+        ui_message("WRITE: USER PAGE, NUMBER");
     } else {
         ui_message("WRITE CANCELLED");
     }
@@ -875,7 +900,7 @@ static void jr_factory(void)
     jr_stop_first();                                    /* (QA YEI-A-11) */
     uint32_t cur = jr_cur(TSEL);
     if (cur == YEI_NONE || cur / YEI_GSIZE == YEI_GU) {
-        ui_message(cur == YEI_NONE ? "NO PRESET" : "U: NO FACTORY SOUND");
+        ui_message(cur == YEI_NONE ? "NO PRESET" : "USER: NO FACTORY SOUND");
         return;
     }
     {
@@ -918,22 +943,71 @@ static void yei_manual(void)
     jr_caught_gen = jr_load_gen;
 }
 
+/* Yei 0.3: the pads the framework keeps on every synth, whatever the panel's table holds there (yei_panel.h):
+ * pad 1 KNOBS, pad 3 MANUAL (the ADSR where the faders stand), pad 16 SYNTH (the next list: J-106 J-MINI J-PRO J-FISA
+ * J-C80 USER, jr_synth_jump) */
+#define JR_PAD_MANUAL 2u
+#define JR_PAD_SYNTH 15u
+static const yei_pad_t JR_PAD_FW[2] = {{"MANUAL", YEI_PAD_PERF, "MAN"}, {"SYNTH", 0, "SYN"}};
+static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
+{
+    return p == JR_PAD_MANUAL ? &JR_PAD_FW[0] : p == JR_PAD_SYNTH ? &JR_PAD_FW[1] : &pn->pad[p & 15u];
+}
+/* PATCH: "J-MINI 1-24", "J-106 65-128": the 64 its top row shows now (window w) */
+static void jr_say_window(uint32_t l, uint32_t w)
+{
+    char b[24];
+    uint32_t n = jr_list_len(l), a = w * 64u + 1u, z = w * 64u + 64u;
+    str_cpy(b, JR_SYN_NAME[l % JR_NLIST], sizeof b);
+    str_cpy(b + str_len(b), " ", 2);
+    fmt_int(b + str_len(b), (int32_t)a);
+    str_cpy(b + str_len(b), "-", 2);
+    fmt_int(b + str_len(b), (int32_t)(z < n ? z : n));
+    ui_message(b);
+}
+/* PATCH: OCT- (d -1) / OCT+ (1): the 64 before / after (J-106: 1-64 65-128 129-192 193-256), past a list's ends the
+ * list before / after (an empty one skipped): J-106 .. J-C80, USER, round. The same page of 8 when there is one */
+static void jr_patch_window(int32_t d)
+{
+    uint32_t l = jr_plist % JR_NLIST, w = jr_ppage / 8u, off = jr_ppage % 8u, k, np;
+    if (d > 0 && (w + 1u) * 64u < jr_list_len(l))
+        w++;
+    else if (d < 0 && w)
+        w--;
+    else {
+        for (k = 0; k < JR_NLIST; k++) {
+            l = (l + (d > 0 ? 1u : JR_NLIST - 1u)) % JR_NLIST;
+            if (jr_list_len(l))
+                break;
+        }
+        w = d > 0 ? 0u : (jr_list_len(l) + 63u) / 64u - 1u;
+    }
+    np = (jr_list_len(l) + 7u) / 8u;
+    jr_plist = (uint8_t)l;
+    jr_ppage = (uint8_t)(w * 8u + off < np ? w * 8u + off : w * 8u);
+    jr_say_window(l, w);
+}
+
 static void jr_pad(uint32_t p)
 {
     const yei_panel_t *pn = jr_pn();
-    if (jr_write) {                                     /* WRITE: top row the U bank (1..4), bottom row the number */
+    char r[12];
+    if (jr_write) {                                     /* WRITE: top row USER's pages (1-8 .. 25-32), bottom row the
+                                                         * number */
         if (p < 8u) {
-            static const char *const B[8] = {"1", "2", "3", "4", "5", "6", "7", "8"};
             if (p >= JR_NUSER / 8u) {
-                ui_message("U HAS BANKS 1-4");
+                ui_message("USER HAS 1-32");
                 return;
             }
-            jr_bank = (uint8_t)p;
+            jr_ppage = (uint8_t)p;
             jr_wr_arm = 0;
-            ui_say("WRITE TO U BANK ", B[p]);
+            jr_range(r, p, JR_NUSER);
+            ui_say("WRITE TO USER ", r);
         } else {
-            uint32_t k = jr_bank * 8u + (p - 8u), cur = jr_cur(TSEL);
-            char n[17], l[4];
+            uint32_t k = jr_ppage * 8u + (p - 8u), cur = jr_cur(TSEL);
+            char n[17], l[12];
+            if (k >= JR_NUSER)
+                return;
             if (jr_user_info(k, n) && cur != YEI_GU * YEI_GSIZE + k && jr_wr_arm != k + 1u) {
                 jr_wr_arm = (uint8_t)(k + 1u);          /* an occupied slot (not the sound's own): the first tap asks */
                 jr_label(YEI_GU * YEI_GSIZE + k, l);
@@ -947,25 +1021,36 @@ static void jr_pad(uint32_t p)
         }
         return;
     }
-    if (jr_patch) {                                     /* PATCH: the bank (top) and the number (bottom) */
+    if (jr_patch) {                                     /* PATCH (Yei 0.3): the top row the pages of 8 of the 64 shown
+                                                         * (1-8 .. 57-64; OCT- / OCT+ the next 64, the next list), the
+                                                         * bottom row the 8 presets of the page */
+        uint32_t l = jr_plist % JR_NLIST, n = jr_list_len(l), w = jr_ppage / 8u;
         if (p < 8u) {
-            static const char *const B[8] = {"1", "2", "3", "4", "5", "6", "7", "8"};
-            char g[10] = {YEI_GROUPS[jr_group % YEI_NGRP].letter, ' ', 'B', 'A', 'N', 'K', ' ', 0, 0, 0};
-            if (p >= yg_banks(jr_group)) {
-                jr_say_banks(jr_group);
+            uint32_t pg = w * 8u + p;
+            if (pg * 8u >= n) {                         /* (past the list's last) */
+                jr_say_window(l, w);
                 return;
             }
-            jr_bank = (uint8_t)p;
-            ui_say(g, B[p]);
+            jr_ppage = (uint8_t)pg;
+            str_cpy(r, JR_SYN_NAME[l], sizeof r);       /* "J-106 9-16" */
+            str_cpy(r + str_len(r), " ", 2);
+            ui_message(r);
+            jr_range(r, pg, n);
+            str_cpy(ui.msg + str_len(ui.msg), r, sizeof ui.msg - str_len(ui.msg));
         } else {
-            jr_load(jr_group * YEI_GSIZE + jr_bank * 8u + (p - 8u));
+            uint32_t k = jr_ppage * 8u + (p - 8u);
+            if (k < n)
+                jr_load(jr_list_at(l, k));
         }
         return;
     }
     if (p == 0u)                                        /* KNOBS: the knob page */
         jr_page_next();
-    else if (p == 2u)                                   /* GROUP */
-        jr_group_next();
+    else if (p == JR_PAD_MANUAL) {                      /* (Yei 0.3) MANUAL: the ADSR where the faders stand */
+        yei_manual();
+        ui_message("MANUAL: FADER ADSR");
+    } else if (p == JR_PAD_SYNTH)                       /* (Yei 0.3) SYNTH: the next list */
+        jr_synth_jump(1);
     else if (!pn->pad[p & 15u].name)                    /* a free pad: nothing */
         return;
     else if (pn->pad_press)
@@ -1305,32 +1390,23 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
             ui_message("WRITE CANCELLED");
         } else {
             jr_patch ^= 1u;
-            if (jr_patch) {
+            if (jr_patch) {                             /* (the list played, the page of the preset playing) */
                 uint32_t c = jr_cur(TSEL);
-                jr_group = (uint8_t)(c == YEI_NONE ? YEI_GA : c / YEI_GSIZE);
-                jr_bank = (uint8_t)(c == YEI_NONE ? 0u : (c / 8u) % 8u);
+                jr_plist = (uint8_t)jr_list_cur(TSEL);
+                jr_ppage = (uint8_t)(c == YEI_NONE ? 0u : jr_lin(c) / 8u);
             }
             ui_message(jr_patch ? "PADS: PATCH" : "PADS: SWITCHES");
         }
         ui.force = 1;
     }
-    if (jr_patch && (*pressed & 1u << panel.btn[B_OCTDN])) {   /* PATCH: OCT- / OCT+ the group before / after */
-        char g[2] = {0, 0};
-        jr_group = (uint8_t)jr_group_step(jr_group, -1);   /* (and not the octave) */
-        if (jr_bank >= yg_banks(jr_group))
-            jr_bank = 0;
+    if (jr_patch && (*pressed & 1u << panel.btn[B_OCTDN])) {   /* PATCH: OCT- / OCT+ the 64 before / after, the list
+                                                         * before / after (and not the octave) */
+        jr_patch_window(-1);
         *pressed &= ~(1u << panel.btn[B_OCTDN]);
-        g[0] = YEI_GROUPS[jr_group].letter;
-        ui_say("GROUP ", g);
     }
     if (jr_patch && (*pressed & 1u << panel.btn[B_OCTUP])) {
-        char g[2] = {0, 0};
-        jr_group = (uint8_t)jr_group_step(jr_group, 1);
-        if (jr_bank >= yg_banks(jr_group))
-            jr_bank = 0;
+        jr_patch_window(1);
         *pressed &= ~(1u << panel.btn[B_OCTUP]);
-        g[0] = YEI_GROUPS[jr_group].letter;
-        ui_say("GROUP ", g);
     }
     for (p = 0; hits; p++, hits >>= 1)
         if (hits & 1u)
@@ -1359,20 +1435,33 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
     static const uint32_t PURPLE = 0x9646FF, RED = 0xFF0000;
     uint32_t c, pct, cur = jr_cur(TSEL);
     uint8_t q[3];
-    if (jr_write) {                                     /* WRITE: red, the U banks and the slot chosen */
+    if (jr_write) {                                     /* WRITE: red, USER's pages and the page chosen */
         c = RED;
-        pct = p < 8u ? p == jr_bank : 1u;
+        pct = p < 8u ? p == jr_ppage : 1u;
         if (p < 8u && p >= JR_NUSER / 8u)
             pct = 0, c = PURPLE;
-    } else if (jr_patch) {
+    } else if (jr_patch) {                              /* PATCH: purple, the page chosen and the preset playing lit;
+                                                         * a pad past the list's last dark */
+        uint32_t l = jr_plist % JR_NLIST, n = jr_list_len(l), k;
         c = PURPLE;
-        pct = p < 8u ? p == jr_bank : cur == jr_group * YEI_GSIZE + jr_bank * 8u + (p - 8u);
+        if (p < 8u) {
+            k = (jr_ppage / 8u * 8u + p) * 8u;
+            pct = p == jr_ppage % 8u;
+        } else {
+            k = jr_ppage * 8u + (p - 8u);
+            pct = k < n && cur == jr_list_at(l, k);
+        }
+        if (k >= n)
+            c = 0, pct = 0;
     } else if (p == 0u) {                               /* KNOBS: the page's colour (PADS: white) */
         const yei_page_t *pg = &pn->pg[jr_page % 3u];
         c = jr_pads ? YEI_PAD_PERF : pg->padcol ? pg->padcol : jr_888(pg->col);
         pct = 1;
-    } else if (p == 2u) {                               /* GROUP: the group's */
-        c = cur == YEI_NONE ? 0xC8C8C8u : YEI_GROUPS[cur / YEI_GSIZE].col;
+    } else if (p == JR_PAD_MANUAL) {                    /* (Yei 0.3) MANUAL: white, dim (a function, not a switch) */
+        c = YEI_PAD_PERF;
+        pct = 0;
+    } else if (p == JR_PAD_SYNTH) {                     /* (Yei 0.3) SYNTH: the colour of the list played */
+        c = JR_LIST_COL[jr_list_cur(TSEL)];
         pct = 1;
     } else {
         c = pn->pad[p].col;
@@ -1400,8 +1489,8 @@ static void jr_pad_leds(void)
 /* 240 x 240 (Yei 0.1.1, UX's new synth screen, mock-up 2 variant B, edicion-especial/distintivo/nueva-pantalla/scr.py):
  * status (0-23: the synth's name as text and the "Yei" signature after it, the page, the battery), the band with the
  * preset's name, big (24-75), the centre (76-200: the knob's name and value, the page's 8 bars and their labels; the
- * envelope for a moment after a fader, or the PATCH / WRITE list), the footer (201-239: group and model small, then
- * BANK n, EDITED and the preset's number big).
+ * envelope for a moment after a fader, or the PATCH / WRITE list), the footer (201-239: the list and model small, then
+ * PRESET, EDITED and the preset's number in its list big).
  * Each part is redrawn only when what it shows changes (a hash of it). Colours: the panel's */
 #define JR_BLACK RGB(5, 5, 6)
 #define JR_WHITE RGB(255, 255, 255)
@@ -1554,38 +1643,45 @@ static void jr_draw_name(const yei_panel_t *pn)
 static void jr_draw_bank(const yei_panel_t *pn)
 {
     static uint32_t last;
-    static const char *const D[8] = {"1", "2", "3", "4", "5", "6", "7", "8"};
     const track_t *t = TSEL;
-    uint32_t cur = jr_cur(t), c8 = cur == YEI_NONE ? 0u : cur % 8u;
-    uint32_t idx = jr_write ? YEI_GU * YEI_GSIZE + jr_bank * 8u + c8 :
-                   jr_patch ? jr_group * YEI_GSIZE + jr_bank * 8u + c8 : cur;
-    uint32_t none = idx == YEI_NONE, grp = none ? 0u : idx / YEI_GSIZE, bank = (idx % 64u) / 8u, num = idx % 8u, h;
+    uint32_t cur = jr_cur(t), lay = jr_patch || jr_write, h;
+    uint32_t l = jr_write ? JR_LUSER : jr_patch ? jr_plist % JR_NLIST : jr_list_cur(t), n = jr_list_len(l);
+    uint32_t idx = lay ? jr_list_at(l, jr_ppage * 8u) : cur;   /* (PATCH / WRITE: the page's first) */
     int32_t x;
-    const char *model = none ? "" : YEI_GROUPS[grp].model ? YEI_GROUPS[grp].model : pn->model ? pn->model : "";
-    int ed = !jr_patch && !jr_write && cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU &&
+    const char *sub = "";
+    int ed = !lay && cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU &&
              yei_store_edited((uint16_t)cur);   /* EDITED: the user's version of the preset playing */
-    char b[12];
-    h = jr_h(jr_h(jr_h(jr_h(jr_h(2166136261u, idx), jr_patch), jr_write), (uint32_t)(uintptr_t)pn), (uint32_t)ed);
+    char big[16], num[12];
+    if (l == JR_LUSER)                                  /* USER: the synth its sound plays (not on WRITE / PATCH) */
+        sub = lay ? "" : pn->logo ? pn->logo : "";
+    else if (l == JR_L106 && idx != YEI_NONE)           /* J-106: the model the preset (the page) comes from */
+        sub = YEI_GROUPS[idx / YEI_GSIZE].model ? YEI_GROUPS[idx / YEI_GSIZE].model : "";
+    if (lay) {                                          /* PATCH / WRITE: "PAGE 2", "9-16" */
+        str_cpy(big, "PAGE ", sizeof big);
+        fmt_int(big + 5, (int32_t)jr_ppage + 1);
+        jr_range(num, jr_ppage, n);
+    } else {                                            /* "PRESET", its number in its list: "12" */
+        str_cpy(big, "PRESET", sizeof big);
+        if (cur == YEI_NONE)
+            str_cpy(num, "-", sizeof num);
+        else
+            fmt_int(num, (int32_t)jr_lin(cur) + 1);
+    }
+    h = jr_hs(jr_hs(jr_hs(jr_h(jr_h(jr_h(2166136261u, l), (uint32_t)(uintptr_t)pn), (uint32_t)ed), big), num), sub);
     if (h == last && !ui.force)
         return;
     last = h;
     cv_begin(240, JR_FOOT_H, pn->band2);
-    str_cpy(b, "GROUP ", sizeof b);
-    b[6] = none ? '-' : YEI_GROUPS[grp].letter;
-    b[7] = 0;
-    /* Yei 0.1.1 (UX's mock-up 2): a small line, GROUP and the model dimmed (AF_S, capitals on rows 204..212); under
-     * it BANK n in Rajdhani Bold 28 (AF_K, capitals 18 px: rows 218..235, baseline 236), white, from x 9, and the
-     * preset's number the same size in plain figures (no 7-segment) in the bars' colour, ending at x 231. EDITED (the
-     * user's version of the preset): a small white pill left of the number, centred on the capitals */
-    x = cv_text(9, 0, &AF_S, b, ux_mix(pn->band2, JR_WHITE, 65));
-    cv_text(x + 8, 0, &AF_S, model, ux_mix(pn->band2, JR_WHITE, 65));   /* the model: no trademarks (106, MINI ..) */
-    str_cpy(b, "BANK ", sizeof b);
-    str_cpy(b + 5, none ? "-" : D[bank], sizeof b - 5);
-    cv_text(9, 35 - (int32_t)AF_K.asc, &AF_K, b, JR_WHITE);
-    b[0] = none ? '-' : (char)('1' + bank);             /* the number: bank and slot, "23" (as the display showed it) */
-    b[1] = none ? '-' : (char)('1' + num);
-    b[2] = 0;
-    x = cv_text_r(231, 35 - (int32_t)AF_K.asc, &AF_K, b, ux_mix(pn->seg, JR_WHITE, 20), pn->band2);
+    /* Yei 0.1.1 (UX's mock-up 2): a small line dimmed (AF_S, capitals on rows 204..212); under it a word in Rajdhani
+     * Bold 28 (AF_K, capitals 18 px: rows 218..235, baseline 236), white, from x 9, and the number the same size in
+     * plain figures (no 7-segment) in the bars' colour, ending at x 231. EDITED (the user's version of the preset): a
+     * small white pill left of the number, centred on the capitals. Yei 0.3 (no groups, no banks): the small line the
+     * list (J-106 .. J-C80, USER) and what it comes from (J-106: 106 / 60; USER: the synth of its sound); the big one
+     * PRESET and the preset's number in its list, 1..N (PATCH / WRITE: PAGE n and its numbers, "9-16") */
+    x = cv_text(9, 0, &AF_S, JR_SYN_NAME[l], ux_mix(pn->band2, JR_WHITE, 65));
+    cv_text(x + 8, 0, &AF_S, sub, ux_mix(pn->band2, JR_WHITE, 65));   /* (no trademarks: 106, 60, J-PRO ..) */
+    cv_text(9, 35 - (int32_t)AF_K.asc, &AF_K, big, JR_WHITE);
+    x = cv_text_r(231, 35 - (int32_t)AF_K.asc, &AF_K, num, ux_mix(pn->seg, JR_WHITE, 20), pn->band2);
     if (ed) {
         cv_rrect(x - 54, 20, 46, 12, 3, JR_WHITE, pn->band2);
         cv_text_in(x - 54, 20 + CAP_IN(S, 12), 46, &AF_S, "EDITED", pn->band2, JR_WHITE);
@@ -1691,23 +1787,29 @@ static void jr_center_env(void)
     }
 }
 
-/* the 8 patches of the bank chosen (PATCH), or the 8 U slots of the bank chosen (WRITE: red) */
+/* the 8 presets of the page chosen (PATCH), or the 8 USER slots of the page chosen (WRITE: red): each its number in
+ * its list (Yei 0.3) and its name */
 static void jr_center_patch(void)
 {
     const track_t *t = TSEL;
-    uint32_t k, cur = jr_cur(t), base = jr_write ? YEI_GU * YEI_GSIZE + jr_bank * 8u : jr_group * YEI_GSIZE + jr_bank * 8u;
+    uint32_t k, cur = jr_cur(t), l = jr_write ? JR_LUSER : jr_plist % JR_NLIST, n = jr_list_len(l);
     if (!jr_cstrip)
         return;                                         /* (all of it below the line of the bars' frame) */
     for (k = 0; k < 8u; k++) {
-        uint32_t idx = base + k;
+        uint32_t lin = jr_ppage * 8u + k, idx = lin < n ? jr_list_at(l, lin) : YEI_NONE;
         int32_t x = k < 4u ? 6 : 122, y = JR_BAR_Y + 2 + (int32_t)(k % 4u) * 24;
-        char n[17], l[4];
-        int cur1 = idx == cur, has = jr_name_of(idx, n);
-        jr_label(idx, l);
+        char nm[17], nb[8], nf[20];
+        int cur1 = idx != YEI_NONE && idx == cur, has = idx != YEI_NONE && jr_name_of(idx, nm);
+        if (idx == YEI_NONE)
+            continue;                                   /* (past the list's last: nothing) */
+        fmt_int(nb, (int32_t)lin + 1);
         if (cur1)
             cv_rrect(x, y, 112, 22, 4, jr_write ? RGB(70, 14, 20) : RGB(42, 35, 56), JR_BLACK);
-        cv_text(x + 4, y + CAP_IN(S, 22), &AF_S, l + 1, jr_write ? JR_LED_ON : cur1 ? JR_LED_ON : JR_GRAY);
-        cv_text(x + 26, y + CAP_IN(S, 22), &AF_S, has ? n : "(empty)", cur1 ? JR_WHITE : has ? JR_GRAY : JR_TRACK);
+        cv_text_r(x + 24, y + CAP_IN(S, 22), &AF_S, nb, jr_write ? JR_LED_ON : cur1 ? JR_LED_ON : JR_GRAY,
+                  cur1 ? (jr_write ? RGB(70, 14, 20) : RGB(42, 35, 56)) : JR_BLACK);
+        text_fit(nf, sizeof nf, has ? nm : "(empty)", &AF_S, 82);   /* (the name: what fits in the row, ...) */
+        cv_text_on(x + 28, y + CAP_IN(S, 22), &AF_S, nf, cur1 ? JR_WHITE : has ? JR_GRAY : JR_TRACK,
+                   cur1 ? (jr_write ? RGB(70, 14, 20) : RGB(42, 35, 56)) : JR_BLACK);
     }
 }
 
@@ -1723,7 +1825,7 @@ static void jr_center_pads(const yei_panel_t *pn)
         return;
     }
     for (p = 0; p < 16u; p++) {
-        const yei_pad_t *pd = &pn->pad[p];
+        const yei_pad_t *pd = jr_pad_def(pn, p);     /* (pads 3 and 16: the framework's) */
         const char *s = pd->lab ? pd->lab : pd->name;
         int32_t x = (int32_t)(p % 8u) * 30, y = 26 + (int32_t)(p / 8u) * 50, sp = -1, i;
         char b[12];
@@ -1757,7 +1859,7 @@ static void jr_draw_center(const yei_panel_t *pn)
         for (k = 0; v && k < 16u; k++)                  /* PADS: what the LEDs show */
             h = jr_h(h, jr_pad_col(pn, k, &l));
     } else if (v == 3u) {
-        h = jr_h(jr_h(jr_h(jr_h(h, jr_group), jr_bank), jr_write), jr_cur(TSEL));
+        h = jr_h(jr_h(jr_h(jr_h(h, jr_plist), jr_ppage), jr_write), jr_cur(TSEL));
     } else {
         h = jr_hs(jr_hs(jr_h(h, (uint32_t)JR_FADER(0) | (uint32_t)JR_FADER(1) << 8 | (uint32_t)JR_FADER(2) << 16 |
                                     (uint32_t)JR_FADER(3) << 24), jr_name), jr_val);
@@ -1795,6 +1897,8 @@ static uint8_t jr_old_cleared;                 /* main.c, from storage.c st_owne
 static void jr_boot(void)
 {
     uint32_t i;
+    for (i = 0; i < JR_NLIST; i++)                      /* (the lists' last played: from power-on) */
+        jr_last[i] = 0;
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
         if (!i && yei_panel_for((uint8_t)eng_idx(t->eng_req))) {
@@ -1816,8 +1920,8 @@ static void jr_boot(void)
     song.sel = 0;
     {
         uint32_t c = jr_cur(TSEL);
-        jr_group = (uint8_t)(c == YEI_NONE ? 0u : c / YEI_GSIZE);
-        jr_bank = (uint8_t)(c == YEI_NONE ? 0u : (c / 8u) % 8u);
+        jr_plist = (uint8_t)jr_list_cur(TSEL);
+        jr_ppage = (uint8_t)(c == YEI_NONE ? 0u : jr_lin(c) / 8u);
     }
     jr_dirty = 0;
     ui.home = 1;

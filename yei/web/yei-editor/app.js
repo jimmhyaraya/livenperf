@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Jimmhy Araya (LIVEnPERF)
 // LIVEnPERF Yei Edition: the preset editor page (index.html). Web MIDI SysEx with the Yei commands 82..89
-// (yei-proto.js). Preset number = group * 64 + bank * 8 + n; groups A B C D M P O E U (names.js, generated from the
-// firmware sources by tools/gen_yei_names.py).
+// (yei-proto.js). Preset number (the device's key) = group * 64 + bank * 8 + n; groups A B C D M P O E U (names.js,
+// generated from the firmware sources by tools/gen_yei_names.py). Yei 0.3: the player sees no groups or banks: each
+// synth's presets numbered 1..N in a row (J-106: A B C D, 1..256), the user's slots USER 1..32, as the keyboard shows them
+// (jr106.c jr_lin); the list shows the synth and that number.
 import { YEI_NAMES } from "./names.js";
 import { Link, YeiDevice, rcText } from "./yei-proto.js";
 
@@ -15,10 +17,13 @@ const BACKUP_FORMAT = "livenperf-yei-backup";
 /* ---- the presets (the firmware's numbering) ---- */
 const grp = (p) => GROUPS[Math.floor(p / GS)];
 const exists = (p) => p >= 0 && p < GROUPS.length * GS && (p % GS) < grp(p).names.length;
-const label = (p) => grp(p).letter + (1 + ((p >> 3) & 7)) + (1 + (p & 7));
 const factoryName = (p) => grp(p).names[p % GS] || "";
 const NATURAL = [];
 for (let p = 0; p < GROUPS.length * GS; p++) if (exists(p)) NATURAL.push(p);
+const LIN = new Map();                            // preset -> its number in its synth's list, 1..N (USER: its slot)
+{ const n = {}; for (const p of NATURAL) { const s = grp(p).synth; n[s] = (n[s] || 0) + 1; LIN.set(p, n[s]); } }
+const num = (p) => LIN.get(p);
+const label = (p) => `${grp(p).synth} ${num(p)}`;  // "J-106 12", "J-MINI 3", "USER 14"
 
 /* ---- state ---- */
 let access = null, dev = null, link = null, port = null;
@@ -88,7 +93,7 @@ function rowFor(p, i) {
   const g = grp(p), e = edited.get(p);
   const grip = Object.assign(document.createElement("span"), { className: "grip", textContent: "⋮⋮", title: "Drag to move" });
   const pos = Object.assign(document.createElement("span"), { className: "pos", textContent: i + 1 });
-  const lbl = Object.assign(document.createElement("span"), { className: "lbl", textContent: label(p) });
+  const lbl = Object.assign(document.createElement("span"), { className: "lbl", textContent: num(p), title: label(p) });
   const syn = Object.assign(document.createElement("span"), { className: "syn", textContent: g.synth });
   syn.style.color = syn.style.borderColor = SYNTH_COLOR[g.synth];
   const nm = document.createElement("span");
@@ -99,7 +104,7 @@ function rowFor(p, i) {
     if (factoryName(p)) nm.append(Object.assign(document.createElement("span"), { className: "fac", textContent: "factory: " + factoryName(p) }));
   } else if (g.letter === "U") {
     nm.classList.add("empty");
-    nm.textContent = "User slot " + (p % GS + 1);
+    nm.textContent = "User slot " + num(p);
   } else nm.textContent = factoryName(p);
   const acts = document.createElement("span");
   acts.className = "acts";
@@ -108,7 +113,7 @@ function rowFor(p, i) {
   btn("↓", "down", "Move down");
   btn("Top", "top", "Send to the top of the list");
   if (e) btn("Factory", "factory", "Back to the factory sound (deletes your version)");
-  li.append(grip, pos, lbl, syn, nm, acts);
+  li.append(grip, pos, syn, lbl, nm, acts);
   return li;
 }
 function render() {

@@ -642,7 +642,8 @@ static void t_synth_jump(void)
     }
     ybtn(2, 0);
     ypoll(0);
-    CK(ysynth() == 0u && jr_cur(TSEL) == 0u, "SYN-1", "< held 0.7 s from J-MINI: J-106's A11 (%s)", ui.msg);
+    CK(ysynth() == 0u && jr_cur(TSEL) == c0, "SYN-1", "< held 0.7 s from J-MINI: J-106 on the preset it left "
+       "(Yei 0.3: each synth's played last, %s)", ui.msg);
     yquiet(0, 0);
 }
 

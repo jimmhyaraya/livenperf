@@ -45,7 +45,7 @@ progress { width: 100%; height: 10px; margin-top: 10px; accent-color: var(--acce
 .toolbar .grow { flex: 1; min-width: 160px; }
 #dirty { color: var(--warn); font-size: 13px; }
 #list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-#list li { display: grid; grid-template-columns: 18px 44px 40px 78px 1fr auto; gap: 10px; align-items: center; padding: 5px 10px;
+#list li { display: grid; grid-template-columns: 18px 44px 78px 40px 1fr auto; gap: 10px; align-items: center; padding: 5px 10px;
   background: var(--row); border-bottom: 1px solid var(--line); }
 #list li:nth-child(even) { background: var(--row2); }
 #list li.drag { opacity: .4; }
@@ -114,14 +114,14 @@ dialog p { margin-top: 0; }
     <section class="card">
       <h2>Preset order</h2>
       <div class="toolbar">
-        <input type="search" id="filter" class="grow" placeholder="Filter by name or number (e.g. A1, bass)">
+        <input type="search" id="filter" class="grow" placeholder="Filter by name, synth or number (e.g. j-106 12, bass)">
         <button id="writeOrder" class="primary" disabled>Write order</button>
         <button id="revert" disabled>Revert</button>
         <button id="resetOrder" disabled>Reset order</button>
         <span id="dirty"></span>
       </div>
       <div class="legend" id="legend"></div>
-      <div class="hint">Drag a row (or use ↑ ↓ and “Top”) to move it; synths mix freely. &lt; / &gt; on the device walks this order. Changes are sent with “Write order”.</div>
+      <div class="hint">Drag a row (or use ↑ ↓ and “Top”) to move it; the numbers are each synth's own, as the keyboard shows them. &lt; / &gt; on the device walk this order within the synth being played. Changes are sent with “Write order”.</div>
       <ol id="list" style="margin-top:10px"></ol>
     </section>
   </div>

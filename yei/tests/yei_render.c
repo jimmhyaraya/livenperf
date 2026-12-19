@@ -9,16 +9,47 @@
 #define UI_TEST_NO_MAIN 1
 #define JR_HOST 1
 #define YEI_STORE_RAM 1                    /* (yei_store.c: the store in RAM) */
+/* (Yei 0.3) the texts the footer (rows 201..239) was drawn with, "J-106|106|PRESET|11|", and whether one was cut or
+ * ellipsised, its right end (gfx.c's hooks: the texts of a canvas, kept when it is blitted there) */
+#include <stdint.h>
+#include <string.h>
+static char ypend[1024], yfoot[1024];
+static int ypend_cut, yfoot_cut;
+static int32_t ypend_x1, yfoot_x1;
+static void yhk_text(int32_t x1, const char *s, uint32_t flags)
+{
+    size_t n = strlen(ypend);
+    if (n + strlen(s) + 2u < sizeof ypend) {
+        strcpy(ypend + n, s);
+        strcat(ypend, "|");
+    }
+    ypend_cut |= (flags & 3u) != 0u;
+    if (x1 > ypend_x1)
+        ypend_x1 = x1;
+}
+static void yhk_blit(uint32_t y)
+{
+    if (y >= 201u) {
+        strcpy(yfoot, ypend);
+        yfoot_cut = ypend_cut;
+        yfoot_x1 = ypend_x1;
+    }
+}
+#define GFX_HOOK_TEXT(x0, y0, x1, y1, s, flags) yhk_text(x1, s, flags)
+#define GFX_HOOK_BLIT(x, y, r0) yhk_blit(y)
+#define GFX_HOOK_BEGIN() (ypend[0] = 0, ypend_cut = 0, ypend_x1 = 0)
+#define GFX_HOOK_PIXELS(n) ((void)0)
 #include "ui_test.c"
 #include "yei_files.h"
 
 static const char *ydir = "build/yei";
 static int yfail;
-static void ycheck(int ok, const char *what)
+static int ycheck(int ok, const char *what)
 {
     printf("yei: %-72s %s\n", what, ok ? "ok" : "FAIL");
     if (!ok)
         yfail = 1;
+    return ok;
 }
 
 /* the screen as a PPM (host_screen: RGB565, bytes swapped as the LCD takes them) */
@@ -146,49 +177,174 @@ int main(int argc, char **argv)
            yei_panel_for(ENGI_DUAL) == &YEI_P80 && !yei_panel_for(ENGI_FM6),
            "yei_panel_for: JUNO J-106, WHEEL J-FISA, DUAL J-C80, FM6 none");
     jr_patch_step(1);
-    ycheck(jr_cur(TSEL) == 1u && TSEL->preset == 1u, "> : A11 -> A12");
+    ycheck(jr_cur(TSEL) == 1u && TSEL->preset == 1u, "> : J-106 1 -> 2");
     jr_patch_step(-1);
     jr_patch_step(-1);
-    c = jr_cur(TSEL);
-    ycheck(c == YEI_GE * YEI_GSIZE + yg_count(YEI_GE) - 1u && eng_idx(TSEL->eng_req) == ENGI_DUAL &&
-           jr_pn() == &YEI_P80, "< from A11: the last of group E (U empty): DUAL, J-C80");
+    ycheck(jr_cur(TSEL) == 255u && eng_idx(TSEL->eng_req) == ENGI_JUNO && jr_pn() == &YEI_P106 && jr_lin(255u) == 255u,
+           "Yei 0.3: < from J-106 1: J-106 256 (round inside the synth, not another synth's)");
     jr_patch_step(1);
-    ycheck(jr_cur(TSEL) == 0u && eng_idx(TSEL->eng_req) == ENGI_JUNO && jr_pn() == &YEI_P106,
-           "> from there: A11 again, back to JUNO and J-106");
-    yload(3u * 64u + 63u);                              /* D88 */
+    ycheck(jr_cur(TSEL) == 0u && eng_idx(TSEL->eng_req) == ENGI_JUNO, "Yei 0.3: > from J-106 256: J-106 1 again");
+    yload(YEI_GM * YEI_GSIZE);
+    jr_patch_step(-1);
+    ycheck(jr_cur(TSEL) == YEI_GM * YEI_GSIZE + yg_count(YEI_GM) - 1u && jr_pn() == &YEI_PMONO,
+           "Yei 0.3: < from J-MINI 1: J-MINI's last");
     jr_patch_step(1);
-    ycheck(jr_cur(TSEL) == YEI_GM * YEI_GSIZE && eng_idx(TSEL->eng_req) == ENGI_LADDER && jr_pn() == &YEI_PMONO,
-           "> from D88: M11, LADDER, J-MINI");
-    yload(2u * 64u + 8u * 2u + 4u);                     /* C35 */
-    jr_group = YEI_GC;
-    jr_pad(2);
-    ycheck(jr_cur(TSEL) == 3u * 64u + 20u, "GROUP (pad 3): C35 -> D35");
-    jr_pad(2);
-    ycheck(jr_cur(TSEL) == YEI_GM * 64u + 20u && jr_pn() == &YEI_PMONO, "GROUP: D35 -> M35 (J-MINI)");
-    jr_pad(2);
-    ycheck(jr_cur(TSEL) == YEI_GP * 64u + 20u && jr_pn() == &YEI_PFIVE, "GROUP: -> P35 (J-PRO)");
-    jr_pad(2);
-    ycheck(jr_cur(TSEL) == YEI_GO * 64u + 20u && jr_pn() == &YEI_PCOMBO, "GROUP: -> O35 (J-FISA)");
-    jr_pad(2);
-    ycheck(jr_cur(TSEL) == YEI_GE * 64u + 20u && jr_pn() == &YEI_P80, "GROUP: -> E35 (J-C80)");
-    jr_pad(2);                                           /* U35: empty */
-    jr_pad(2);
-    ycheck(jr_cur(TSEL) == 20u && jr_group == YEI_GA, "GROUP: .. -> U (banks 1-4) -> A35");
+    ycheck(jr_cur(TSEL) == YEI_GM * YEI_GSIZE, "Yei 0.3: > from J-MINI's last: J-MINI 1");
+    /* the numbers: J-106's groups A B C D in a row (C11 is 129), the others 1..N, USER 1..32 */
+    ycheck(jr_lin(2u * 64u) == 128u && jr_lin(3u * 64u + 63u) == 255u && jr_list_len(JR_L106) == 256u &&
+           jr_list_of(3u * 64u) == JR_L106 && jr_list_of(YEI_GE * 64u) == JR_LC80 && jr_list_len(JR_LUSER) == 32u &&
+           jr_list_at(JR_L106, 200u) == 200u && jr_list_at(JR_LMINI, 3u) == YEI_GM * 64u + 3u &&
+           jr_list_at(JR_LMINI, yg_count(YEI_GM)) == YEI_NONE && jr_lin(YEI_GU * 64u + 13u) == 13u,
+           "Yei 0.3: linear numbers: J-106 1..256 (C11 = 129), J-MINI 1..N, USER 1..32");
+    {
+        char l[12];
+        jr_label(2u * 64u + 8u * 2u + 4u, l);           /* C35 */
+        ycheck(!strcmp(l, "149"), "Yei 0.3: C35's label is J-106 149");
+        jr_label(YEI_GU * 64u + 13u, l);
+        ycheck(!strcmp(l, "USER 14"), "Yei 0.3: U26's label is USER 14");
+    }
+    /* < / > keep the web editor's order, within the synth being played */
+    {
+        static const uint16_t ORD[3] = {YEI_GM * 64u + 2u, 4u, YEI_GM * 64u + 0u};
+        uint32_t last = YEI_GM * 64u + yg_count(YEI_GM) - 1u;
+        ycheck(yei_order_set(ORD, 3) == YEI_OK, "Yei 0.3: an order set: J-MINI 3, J-106 5, J-MINI 1, the rest");
+        yload(YEI_GM * 64u + 2u);
+        jr_patch_step(1);
+        c = jr_cur(TSEL);
+        jr_patch_step(1);
+        ycheck(c == YEI_GM * 64u && jr_cur(TSEL) == YEI_GM * 64u + 1u,
+               "Yei 0.3: > in the order: J-MINI 3 -> 1 (J-106 5 skipped) -> 2");
+        yload(last);
+        jr_patch_step(1);
+        ycheck(jr_cur(TSEL) == YEI_GM * 64u + 2u, "Yei 0.3: > from J-MINI's last in the order: round to J-MINI 3 (its first)");
+        jr_patch_step(-1);
+        ycheck(jr_cur(TSEL) == last, "Yei 0.3: < from there: J-MINI's last again");
+        yei_order_set(0, 0);
+    }
+    /* MIDI Program Change n: the n + 1-th of the synth played */
+    yload(5u);
+    jr_midi_pc(TSEL, 200u);
+    ycheck(jr_cur(TSEL) == 200u, "Yei 0.3: PC 200 on J-106: J-106 201 (group D, D19)");
+    jr_midi_pc(TSEL, 0u);
+    ycheck(jr_cur(TSEL) == 0u, "Yei 0.3: PC 0 on J-106: J-106 1");
+    jr_midi_pc(TSEL, 256u);
+    ycheck(jr_cur(TSEL) == 0u, "Yei 0.3: PC 256 on J-106: ignored (past 256)");
+    yload(YEI_GP * 64u);
+    jr_midi_pc(TSEL, 3u);
+    ycheck(jr_cur(TSEL) == YEI_GP * 64u + 3u && jr_pn() == &YEI_PFIVE, "Yei 0.3: PC 3 on J-PRO: J-PRO 4");
+    jr_midi_pc(TSEL, yg_count(YEI_GP));
+    ycheck(jr_cur(TSEL) == YEI_GP * 64u + 3u, "Yei 0.3: PC past J-PRO's last: ignored");
 
-    /* PATCH layer: OCT+ the group, a bank, a number */
+    /* SYNTH (pad 16): J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> (USER: empty, skipped) -> J-106, each on its
+     * preset played last, else its first */
+    ysetup();
+    yload(36u);                                          /* J-106 37 */
+    {
+        static const uint32_t L[6] = {JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_L106, JR_LMINI};
+        char seen[96] = "";
+        int ok = 1;
+        uint32_t lit;
+        for (i = 0; i < 5u; i++) {
+            jr_pad(15);
+            ok &= jr_synth_of(TSEL) == L[i] && !strcmp(ui.msg, JR_SYN_NAME[L[i]]);
+            strcat(seen, ui.msg);
+            strcat(seen, " ");
+        }
+        ycheck(ok && jr_cur(TSEL) == 36u, "Yei 0.3: SYNTH x5 from J-106 37: J-MINI J-PRO J-FISA J-C80 J-106 (USER empty), "
+               "J-106 on its 37 again");
+        printf("yei:   SYNTH: %s\n", seen);
+        ycheck(jr_cur(TSEL) == 36u && (jr_pad(15), jr_cur(TSEL) == YEI_GM * 64u),
+               "Yei 0.3: SYNTH: J-MINI on its first (none played since power-on but the first)");
+        jr_patch_step(1);
+        jr_patch_step(1);                                /* J-MINI 3 */
+        jr_pad(15);
+        jr_pad(15);
+        jr_pad(15);
+        jr_pad(15);                                      /* .. J-106 */
+        jr_pad(15);
+        ycheck(jr_cur(TSEL) == YEI_GM * 64u + 2u, "Yei 0.3: SYNTH round: J-MINI on its 3 (played last)");
+        c = jr_pad_col(jr_pn(), 15u, &lit);
+        ycheck(lit && c == JR_LIST_COL[JR_LMINI], "Yei 0.3: SYNTH's LED: the list's colour (J-MINI's)");
+        jr_store(5u, 0);                                 /* a USER sound (J-MINI's): USER 6 */
+        ycheck(jr_cur(TSEL) == YEI_GU * 64u + 5u && jr_synth_of(TSEL) == JR_LUSER, "Yei 0.3: WRITE to USER 6: the USER list");
+        c = jr_pad_col(jr_pn(), 15u, &lit);
+        ycheck(c == JR_LIST_COL[JR_LUSER] && jr_pn() == &YEI_PMONO, "Yei 0.3: on USER: J-MINI's panel, SYNTH in USER's colour");
+        jr_pad(15);
+        ycheck(jr_synth_of(TSEL) == JR_L106 && jr_cur(TSEL) == 36u, "Yei 0.3: SYNTH from USER: J-106 (its 37)");
+        jr_synth_jump(-1);
+        ycheck(jr_cur(TSEL) == YEI_GU * 64u + 5u && !strcmp(ui.msg, "USER"), "Yei 0.3: < held from J-106: USER (its 6)");
+        jr_synth_jump(-1);
+        ycheck(jr_synth_of(TSEL) == JR_LC80, "Yei 0.3: < held from USER: J-C80");
+        up_put(5u, 0);                                   /* (USER empty again) */
+    }
+    /* MANUAL (pad 3): the ADSR where the faders stand, on every synth */
+    {
+        static const uint32_t G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
+        int ok = 1;
+        uint32_t lit;
+        for (i = 0; i < 5u; i++) {
+            yload(G[i] * 64u);
+            jr_host_fader[0] = 11;
+            jr_host_fader[1] = 22;
+            jr_host_fader[2] = 33;
+            jr_host_fader[3] = (int16_t)(44 + i);
+            jr_pad(2);
+            ok &= TSEL->p[P_ATK] == 11 && TSEL->p[P_DEC] == 22 && TSEL->p[P_SUS] == 33 && TSEL->p[P_REL] == (int16_t)(44 + i) &&
+                  jr_caught == 0x0Fu && jr_dirty && !strcmp(ui.msg, "MANUAL: FADER ADSR");
+            jr_pad_col(jr_pn(), 2u, &lit);
+            ok &= !lit;
+        }
+        ycheck(ok, "Yei 0.3: MANUAL (pad 3) on the five synths: the faders' ADSR, the asterisk; its LED dim");
+        jr_host_fader[0] = jr_host_fader[1] = jr_host_fader[2] = jr_host_fader[3] = 0;
+    }
+
+    /* PATCH layer (Yei 0.3): the top row the pages of 8, the bottom row their presets, OCT+ / OCT- the 64 after /
+     * before, then the next / previous synth */
+    ysetup();
     {
         uint32_t kb = 0, home = BT_TAP, pressed = 0;
         int32_t lr = 0;
+        yload(20u);                                      /* J-106 21: page 3 (17-24) */
         ui.home = 1;
         jr_poll(&kb, &home, &pressed, &lr);
-        ycheck(jr_patch == 1u && jr_group == YEI_GA, "PATCH tapped: the PATCH layer, group A");
+        ycheck(jr_patch == 1u && jr_plist == JR_L106 && jr_ppage == 2u, "PATCH tapped: the PATCH layer, J-106, page 3 (17-24)");
         home = BT_NONE;
+        jr_pad(1);
+        ycheck(jr_ppage == 1u && !strcmp(ui.msg, "J-106 9-16"), "PATCH: top pad 2: page 9-16");
+        jr_pad(8 + 4);
+        ycheck(jr_cur(TSEL) == 12u, "PATCH: bottom pad 5: J-106 13");
         pressed = 1u << panel.btn[B_OCTUP];
         jr_poll(&kb, &home, &pressed, &lr);
-        ycheck(jr_group == YEI_GB && !(pressed & (1u << panel.btn[B_OCTUP])), "PATCH + OCT+: group B (not the octave)");
-        jr_pad(1);
-        jr_pad(8 + 4);
-        ycheck(jr_cur(TSEL) == 64u + 8u + 4u, "PATCH: bank 2, number 5 -> B25");
+        ycheck(jr_plist == JR_L106 && jr_ppage == 9u && !(pressed & (1u << panel.btn[B_OCTUP])) &&
+               !strcmp(ui.msg, "J-106 65-128"), "PATCH + OCT+: J-106 65-128 (not the octave), the same page: 73-80");
+        jr_pad(8 + 0);
+        ycheck(jr_cur(TSEL) == 72u, "PATCH: bottom pad 1: J-106 73 (B21)");
+        for (i = 0; i < 3u; i++) {
+            pressed = 1u << panel.btn[B_OCTUP];
+            jr_poll(&kb, &home, &pressed, &lr);
+        }
+        ycheck(jr_plist == JR_LMINI && jr_ppage == 1u && !strncmp(ui.msg, "J-MINI 1-", 9),
+               "PATCH + OCT+ x3: past J-106 256: J-MINI (1-N), its page 2");
+        jr_pad(8 + 0);
+        ycheck(jr_cur(TSEL) == YEI_GM * 64u + 8u && jr_pn() == &YEI_PMONO, "PATCH: bottom pad 1: J-MINI 9");
+        c = jr_cur(TSEL);
+        jr_pad(7);                                       /* page 57-64: past J-MINI's last */
+        ycheck(jr_ppage == 1u && jr_cur(TSEL) == c, "PATCH: a top pad past J-MINI's last: nothing");
+        pressed = 1u << panel.btn[B_OCTDN];
+        jr_poll(&kb, &home, &pressed, &lr);
+        ycheck(jr_plist == JR_L106 && jr_ppage == 25u && !strcmp(ui.msg, "J-106 193-256"), "PATCH + OCT-: back to J-106 193-256");
+        pressed = 1u << panel.btn[B_OCTDN];
+        jr_poll(&kb, &home, &pressed, &lr);
+        pressed = 1u << panel.btn[B_OCTDN];
+        jr_poll(&kb, &home, &pressed, &lr);
+        pressed = 1u << panel.btn[B_OCTDN];
+        jr_poll(&kb, &home, &pressed, &lr);
+        pressed = 1u << panel.btn[B_OCTDN];
+        jr_poll(&kb, &home, &pressed, &lr);
+        ycheck(jr_plist == JR_LUSER && !strcmp(ui.msg, "USER 1-32"), "PATCH + OCT- past J-106 1: USER 1-32 (round)");
+        c = jr_cur(TSEL);
+        jr_pad(8 + 2);
+        ycheck(jr_cur(TSEL) == c && strstr(ui.msg, "EMPTY"), "PATCH: an empty USER slot: EMPTY, nothing loaded");
         home = BT_TAP;
         jr_poll(&kb, &home, &pressed, &lr);
         ycheck(!jr_patch, "PATCH tapped again: the switches");
@@ -643,13 +799,13 @@ int main(int argc, char **argv)
     {
         char n[17];
         jr_write = 1;
-        jr_bank = 2;
+        jr_ppage = 2;
         jr_pad(8 + 2);                                  /* U33: empty, written at once */
         ycheck(jr_cur(TSEL) == YEI_GU * YEI_GSIZE + 18u && jr_user_info(18, n) && str_eq(n, JUNO_PRESETS[0].name),
                "P-08: WRITE to an empty U slot: written at once");
         yload(1);                                       /* A12 */
         jr_write = 1;
-        jr_bank = 2;
+        jr_ppage = 2;
         jr_pad(8 + 2);                                  /* U33 holds A11's: asks */
         ycheck(jr_write && jr_cur(TSEL) == 1u && jr_user_info(18, n) && str_eq(n, JUNO_PRESETS[0].name),
                "P-08: WRITE to an occupied U slot: the first tap asks (U33 USED), nothing written");
@@ -737,16 +893,45 @@ int main(int argc, char **argv)
     yshot("j106_env");                                  /* a fader: the envelope view, for a moment */
     jr_view_t = 0;
     jr_patch = 1;
-    jr_group = YEI_GC;
-    jr_bank = 2;
+    jr_plist = JR_L106;
+    jr_ppage = 18;                                      /* J-106 145-152 (C-) */
     ydraw();
     yshot("j106_patch");
+    ycheck(!strcmp(yfoot, "J-106|60|PAGE 19|145-152|") && !yfoot_cut && yfoot_x1 <= 232,
+           "Yei 0.3: PATCH's footer: J-106 60, PAGE 19, 145-152") || printf("yei:   footer %s\n", yfoot);
     jr_patch = 0;
     jr_write = 1;
-    jr_bank = 0;
+    jr_ppage = 0;
     ydraw();
     yshot("j106_write");
+    ycheck(!strcmp(yfoot, "USER|PAGE 1|1-8|"), "Yei 0.3: WRITE's footer: USER, PAGE 1, 1-8") || printf("yei:   footer %s\n", yfoot);
     jr_write = 0;
+    {   /* Yei 0.3: the footer: the list, PRESET and the number in it (no GROUP, no BANK); the widest: 256 EDITED */
+        int ok;
+        yload(255u);                                     /* J-106 256 (D88) */
+        yei_store_save(255u);
+        ydraw();
+        yshot("j106_footer_256");
+        ok = !strcmp(yfoot, "J-106|60|PRESET|256|EDITED|") && !yfoot_cut && yfoot_x1 <= 232;
+        ycheck(ok, "Yei 0.3: footer: J-106 60, PRESET, 256, EDITED: fits, nothing cut") || printf("yei:   footer %s\n", yfoot);
+        yei_store_reset(255u);
+        yload(YEI_GO * 64u + 12u);                       /* J-FISA 13 */
+        ydraw();
+        yshot("jcombo_footer_13");
+        ycheck(!strcmp(yfoot, "J-FISA|PRESET|13|"), "Yei 0.3: footer: J-FISA, PRESET, 13") || printf("yei:   footer %s\n", yfoot);
+        jr_store(13u, 0);                                /* USER 14 (J-FISA's sound) */
+        ydraw();
+        yshot("user_footer_14");
+        ycheck(!strcmp(yfoot, "USER|J-FISA|PRESET|14|") && !strstr(yfoot, "GROUP") && !strstr(yfoot, "BANK"),
+               "Yei 0.3: footer: USER J-FISA, PRESET, 14") || printf("yei:   footer %s\n", yfoot);
+        jr_patch = 1;
+        jr_ppage = 1;
+        ydraw();
+        yshot("user_patch");
+        jr_patch = 0;
+        up_put(13u, 0);
+        yload(10u);
+    }
     {   /* Yei 0.1.1 (UX's mock-up 2): every preset name of every group fits the top band with its asterisk, in the
          * largest of AF_Q 46, AF_R 40, AF_P 34, AF_J 24, AF_M within 226 px (jr_draw_name); how many in each; the
          * J-106's widest in AF_Q, shown */
@@ -983,8 +1168,8 @@ int main(int argc, char **argv)
     yshot("j80_filter");
     jr_page = 0;
     jr_patch = 1;
-    jr_group = YEI_GE;
-    jr_bank = 1;
+    jr_plist = JR_LC80;
+    jr_ppage = 1;
     ydraw();
     yshot("j80_patch");
     jr_patch = 0;
@@ -1000,7 +1185,8 @@ int main(int argc, char **argv)
             yload(G[g] * YEI_GSIZE + (g == 0u ? 10u : 1u));
             pn = jr_pn();
             for (p = 0; p < 16u; p++) {
-                const char *s = pn->pad[p].lab ? pn->pad[p].lab : pn->pad[p].name;
+                const yei_pad_t *pd = jr_pad_def(pn, p);   /* (3 MANUAL, 16 SYNTH: the framework's) */
+                const char *s = pd->lab ? pd->lab : pd->name;
                 const char *sp = s ? strrchr(s, ' ') : 0;
                 char a[16] = "";
                 if (s)

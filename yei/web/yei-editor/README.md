@@ -6,10 +6,12 @@ device with Web MIDI SysEx (Chrome, Edge or Opera; the browser asks for the SysE
 
 - Connect: pick the MIDI input and output (a port named Yei / LIVEnPERF / Felucca / SMK is picked by itself), INFO and
   YEI_INFO are read.
-- Preset order: every preset A11..D88 (J-106), M (J-MINI), P (J-PRO), O (J-FISA), E (J-C80) and U11..U48 (the user
-  slots) in the device's order (YEI_ORDER_GET). Drag and drop, ↑ ↓, "Top", filter by name / number / synth; "Write
-  order" sends it (YEI_ORDER_SET, chunks of 96, in use with the last chunk) and reads it back; "Reset order" puts the
-  factory order in the list (written as total 0).
+- Preset order: every preset, J-106 1..256, J-MINI, J-PRO, J-FISA and J-C80 1..N and USER 1..32 (the user slots), in
+  the device's order (YEI_ORDER_GET). Each row shows its synth and its number in that synth's list, as the keyboard
+  does since Yei 0.3 (no groups or banks; the device's key underneath is still group * 64 + bank * 8 + n). The
+  keyboard's < / > follow this order within the synth being played. Drag and drop, ↑ ↓, "Top", filter by name /
+  synth / number ("j-106 12", "bass"); "Write order" sends it (YEI_ORDER_SET, chunks of 96, in use with the last
+  chunk) and reads it back; "Reset order" puts the factory order in the list (written as total 0).
 - Edited presets (YEI_LIST) are tagged EDITED with their stored name: "Factory" deletes one (YEI_RESET), "Reset all
   edited presets" all of them (YEI_RESET_ALL, with a confirm dialog; the order stays).
 - Backup: one JSON file with every user's version (YEI_GET) and the order. Restore checks the file first, then puts

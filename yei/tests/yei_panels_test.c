@@ -145,7 +145,8 @@ int main(void)
                 int16_t before[P_COUNT];
                 uint32_t m0 = manual_n, i, changed = 0;
                 int lit0, lit1;
-                if (k == 2u || k == 14u)                /* (GROUP: the framework's; 15: free, jr106.c never passes it) */
+                if (k == 2u || k == 14u || k == 15u)    /* (3 MANUAL, 16 SYNTH: the framework's (Yei 0.3); 15: free,
+                                                         * jr106.c never passes them) */
                     continue;
                 host_tracks_init();
                 load(t, P->engi, pi);
@@ -172,7 +173,7 @@ int main(void)
         load(t, P->engi, P0[y]);
         for (n = 0; n < 2000u; n++) {
             uint32_t p = (uint32_t)rand() % 16u;
-            if (p == 0u || p == 2u || p == 14u)
+            if (p == 0u || p == 2u || p == 14u || p == 15u)
                 continue;
             if (n % 97u == 0u)
                 load(t, P->engi, P0[y] + (uint32_t)rand() % (en->npresets - P0[y]));
