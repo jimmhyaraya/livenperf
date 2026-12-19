@@ -117,8 +117,10 @@ await page.locator("#faders input").nth(0).fill("20");
 await wait(400);
 await page.locator("#screen").screenshot({ path: `${SHOTS}/emu-screen-fader.png` });
 
-// BT: save in place -> the flash is written and kept over a reload
+// BT: save in place (0.3.1: the first tap asks, the second saves) -> the flash is written and kept over a reload
 const w0 = (await probe()).writes;
+await btn(11);
+await wait(300);
 await btn(11);
 await wait(800);
 const w1 = (await probe()).writes;
