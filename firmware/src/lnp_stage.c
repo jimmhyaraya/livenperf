@@ -657,7 +657,11 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
     if (nx >= 0) {                                       /* a bank cued: said on the last line */
         str_cpy(b, "NEXT: ", sizeof b);
         lnp_name((uint32_t)nx, b + 6);
-        cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, hy, &FONT_S, b, C_HI);
+        if (BOARD_SMK37 && lnp_show)                     /* (2.2, Auditor M1: left as the help, the pads' mode right of
+                                                          * it; "NEXT: " + 10 letters 128 px, PRESETS' word from 166) */
+            cv_text(4, hy, &FONT_S, b, C_HI);
+        else
+            cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, hy, &FONT_S, b, C_HI);
     } else if (tip && x == 4u && !listed) {              /* (2.2: the tips in the footer, rehearsal at rest; a wide one
                                                           * moves, a window of 28 letters, x 8 .. 232) */
         uint32_t k = (uint32_t)mo >> 3, mm = (uint32_t)mo & 7u;

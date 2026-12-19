@@ -11,7 +11,7 @@
  *   6. the presets' list (2.2, Jim: the wheel's fourth detent in a row; the first three keep the band): the marked row
  *      in the band 85..113, the knobs gone, back after 1 s
  *   7. SHOW: the tempo white, 20 px, right of the bank; PCH DRP LAT as three boxes (lit filled, off outlined); the
- *      help HOME: BANK LIST alone at 229; a notice over the drums' row
+ *      help HOME: BANK ORDER alone at 229; a notice over the drums' row
  *   8. the banks' eight colours: 4.5:1 or more on black (the floor for the big name, rule 10); nothing cut
  *   9. (UX 14) the SMK only: the pads' mode at 10 px, right, y 210 (Show: in the footer's row); none on the FM-1
  *   lnp_stage22_test shots DIR: the screens as PPM images */
@@ -284,9 +284,9 @@ int main(int argc, char **argv)
               "7. SHOW: the tempo white, 20 px, right of the bank");
         CHECK(text_at("SHOW", 44, 4, RGB(255, 60, 60), 1, 1), "7. SHOW in the header");
     }
-    CHECK(text_at(BOARD_SMK37 ? "PATCH: BANK LIST" : "HOME: BANK LIST", BOARD_SMK37 ? 4 :
-                  120 - text_w(&FONT_S, lnp_bw("HOME: BANK LIST")) / 2, 229, C_DIM, 1, 1),
-          "7. SHOW: HOME: BANK LIST at y 229 (the SMK: left, its pads' mode right)");
+    CHECK(text_at(BOARD_SMK37 ? "PATCH: BANK ORDER" : "HOME: BANK ORDER", BOARD_SMK37 ? 4 :
+                  120 - text_w(&FONT_S, lnp_bw("HOME: BANK ORDER")) / 2, 229, C_DIM, 1, 1),
+          "7. SHOW: HOME: BANK ORDER at y 229 (the SMK: left, its pads' mode right)");
 #if BOARD_SMK37
     {
         const char *pm = lnp_smk_play == 0u ? "STAGE" : lnp_smk_play == 1u ? "PLAY" : lnp_smk_play == 2u ? "PRESETS" :
@@ -294,6 +294,18 @@ int main(int argc, char **argv)
         CHECK(text_at(pm, 236 - text_w(&FONT_S, pm), 229, lnp_smk_play == 0u ? RGB(181, 113, 33) : lnp_smk_play == 2u ?
                       C_AMB : lnp_smk_play == 4u ? RGB(190, 120, 255) : lnp_smk_play == 1u ? RGB(60, 220, 120) :
                       LNP_SCOL[lnp_song_col(lnp_cur)], 1, 1), "9. SHOW, the SMK: the pads' mode %s right of the help", pm);
+        if (lnp_set.n > 1u) {                            /* (Auditor M1 on f7529e87: NEXT: and the pads' mode apart) */
+            char nb[24];
+            uint32_t sv = lnp_smk_play;
+            lnp_smk_play = 2u;                           /* (PRESETS, the widest word) */
+            lnp_cue = lnp_set.slot[lnp_set.slot[0] == lnp_cur ? 1 : 0];
+            str_cpy(nb, "NEXT: ", sizeof nb);
+            lnp_name(lnp_cue, nb + 6);
+            ui.force = 1, ui_frame();                    /* (drawn as cued; stopped, lnp_poll would take the cue) */
+            CHECK(text_at(nb, 4, 229, C_HI, 1, 1) && text_at("PRESETS", 236 - text_w(&FONT_S, "PRESETS"), 229, C_AMB, 1, 1),
+                  "9. SHOW, the SMK, a bank cued: %s left, PRESETS right, apart", nb);
+            lnp_cue = LNP_NONE, lnp_smk_play = sv, ui.force = 1, frames(2);
+        }
     }
 #endif
     bank_line("SHOW", lnp_at(lnp_cur, lnp_spos), 153);
