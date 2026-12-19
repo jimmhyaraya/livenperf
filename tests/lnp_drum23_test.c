@@ -244,12 +244,13 @@ int main(void)
          CHECK(g_now() == GR_LGRV && msg_is(BOARD_SMK37 ? "HOLD PARA TO SAVE" : "HOLD SAVE TO SAVE"),
                "D5: SAVE tapped: %s", ui.msg_t ? ui.msg : "");
          {
+             static const int32_t ST[] = {1, 1, 1, -2, 1};   /* (2.3, QA MU-04: the list stops at CLEAR, no wrap) */
              char seen[64] = "";
-             for (i = 0; i < 4u; i++) {
-                 knob(EN_K4, 1);
+             for (i = 0; i < 5u; i++) {
+                 knob(EN_K4, ST[i]);
                  strcat(seen, col_val(3, 0)), strcat(seen, "|");
              }
-             CHECK(!strcmp(seen, "STORE|CLEAR||STORE|"), "D5: KNOB 4: %s", seen);
+             CHECK(!strcmp(seen, "STORE|CLEAR|CLEAR||STORE|"), "D5: KNOB 4: %s", seen);
          }
          CHECK(!strcmp(col_val(1, 1), "USER") && !strcmp(col_val(1, 0), "1"), "D5: STORE: USER 1 (%s %s)",
                col_val(1, 1), col_val(1, 0));
