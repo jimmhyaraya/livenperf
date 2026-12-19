@@ -1109,8 +1109,10 @@ UI_SMALL static int lnp_scn_keep(void)                  /* 1: the oldest waiting
         i = 0, lost = 1;                                 /* (full: the oldest dropped) */
     if (i < lnp_scn_pn) {                                /* (out of its place; back as the newest, below) */
         lnp_scn_pn--;
-        memmove(lnp_scn_pd[i], lnp_scn_pd[i + 1], (lnp_scn_pn - i) * sizeof lnp_scn_pd[0]);
-        memmove(&lnp_scn_pk[i], &lnp_scn_pk[i + 1], lnp_scn_pn - i);
+        for (; i < lnp_scn_pn; i++) {                    /* (one down each; no memmove in the firmware's libc) */
+            memcpy(lnp_scn_pd[i], lnp_scn_pd[i + 1], sizeof lnp_scn_pd[0]);
+            lnp_scn_pk[i] = lnp_scn_pk[i + 1];
+        }
     }
     memcpy(lnp_scn_pd[lnp_scn_pn], lnp_scn, sizeof lnp_scn_pd[0]);
     lnp_scn_pk[lnp_scn_pn++] = (uint8_t)lnp_cur;
