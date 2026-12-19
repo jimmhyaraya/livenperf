@@ -187,13 +187,16 @@ static void phys_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         int32_t da[PX_NMODE], *dp = 0, sp = pe_was(t, P_E4), ss = pe_was(t, P_E1) * 516;
         if ((sp != pos || ss != strc) && md == (uint32_t)pe_was(t, P_E0) % PM_COUNT) {
             uint8_t tr = S->u.m.trig;
-            int32_t be = S->u.m.benv;
+            int32_t be = S->u.m.benv, sv[PX_NMODE][2];
+            memcpy(sv, S->u.m.s, sizeof sv);             /* LIVEnPERF 2.3 (audit L5): the modes' states too: this call
+                                                          * zeroes those above its own count, a ringing top mode with them */
             if (md == PM_MODAL)
                 px_modal_block(&B, &S->u.m, f0, ss, brit, damp, acc, sp * 129, bow);
             else
                 px_memb_block(&B, &S->u.m, f0, ss, brit, damp, acc, sp * 516, p[P_E6] * 6192);
             for (i = 0; i < PX_NMODE; i++)
                 da[i] = i < B.n ? B.m[i].a : 0;
+            memcpy(S->u.m.s, sv, sizeof sv);
             S->u.m.trig = tr, S->u.m.benv = be, dp = da;   /* (the strike and the bend as they were) */
         }
         if (md == PM_MODAL)
