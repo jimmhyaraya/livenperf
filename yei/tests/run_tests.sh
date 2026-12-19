@@ -24,6 +24,8 @@
 # YEI CLICK (tests/yei_click_test.c, 0.2): the five synths holding a note, a change between two blocks (CUT, RES, the
 #                   oscillator mixes, J-106's chorus OFF / I / II, a MONO retrigger, a voice stolen, a preset load):
 #                   the output's largest jump against the sound's own steepest step.
+# YEI VIB (tests/yei_vib_test.c, 0.3): the mod wheel as vibrato on the five synths (voice.c track_render): a held note's
+#                   pitch tracked, swinging with the wheel at 127, steady at 0.
 # FELUCCA-ENGINES (engines/tests, MIT): ANALOG LOFI TRIO WHEEL NOISE on their own host against their golden renders,
 #                   once with their own tables and once with build/gen's (the two generators agree).
 # ENGINE MEMORY (tests/union_test.c, 1.5): engine switches on a part (every pair and A -> B -> A of the engines that
@@ -468,6 +470,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
         -o "$OUT/yei_click_san" tests/yei_click_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_click_san"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_vib_test" tests/yei_vib_test.c -lm
+    run "Yei Edition 0.3: the mod wheel is vibrato on the five synths (127: the pitch swings, 0: steady)" "$OUT/yei_vib_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_velo_test" tests/yei_velo_test.c -lm
     run "Yei Edition 0.2: VELOCITY per synth (OFF SOFT NORMAL HARD): curves monotonic, defaults = 0.1.1's levels sample for sample, every curve on the five synths, MIDI IN through the curve" "$OUT/yei_velo_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \
