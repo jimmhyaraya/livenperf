@@ -323,6 +323,9 @@ static void proj_phys(project_t *q)
  * over to FM6's macros. Idempotent */
 static void proj_fm4(project_t *q)
 {
+#if YEI_LEAN                                            /* Yei 0.4: no DIGITAL / FM6 imports */
+    return;
+#endif
 #if !FELUCCA_FM4
     uint32_t k, i, n, hit = 0;
     for (k = 0; k < NTRK; k++) {

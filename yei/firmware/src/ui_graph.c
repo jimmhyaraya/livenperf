@@ -793,6 +793,9 @@ static uint32_t fm6_alg_of(const track_t *t)
  * sel < 6 (the OPERATOR pages, ui_fm6op.c): that operator's box ACCENT with an INK numeral, its frequency top right */
 static void graph_fm6(const track_t *t, uint16_t c, uint32_t sel)
 {
+#if YEI_LEAN                                            /* Yei 0.4: no FM6 */
+    return;
+#endif
     uint32_t alg = fm6_alg_of(t), k, j, car = fm6_car_ops(alg), top = 0, hi = 0, fbop = fm6_fb_op(alg), hotset = 0;
     uint32_t hot = ui.hot_t ? (uint32_t)cur_page()->id[ui.hot_col & 3u] : 0u;
     const uint8_t *pt = fm6_patch[(t - trk) % NTRK];
@@ -868,6 +871,9 @@ static void graph_fm6(const track_t *t, uint16_t c, uint32_t sel)
  * edit (STAGE) ACCENT with a dot at its target; "OP3" top left, the stage's rate and level top right */
 static void graph_fm6env(const track_t *t, uint16_t c)
 {
+#if YEI_LEAN                                            /* Yei 0.4: no FM6 */
+    return;
+#endif
     static const char *const STG[4] = {"ATK", "DEC", "SUS", "REL"};
     const uint8_t *op = fop_bytes((uint32_t)(t - trk));
     int32_t top = 24, bot = 88, x[6], y[6], k;

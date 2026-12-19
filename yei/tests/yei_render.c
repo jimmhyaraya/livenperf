@@ -1448,6 +1448,23 @@ int main(int argc, char **argv)
     ui.force = 1;
     ydraw();
     yshot("menu_control");
+    {                                                   /* (0.4, only synths) the sequencer's rows gone, steps skip them */
+        uint32_t k, seen = 0, bad = 0;
+        ui.menu_sel = (uint8_t)mtab_first(MTAB_CONTROL);
+        for (k = 0; k < 2u * mtab_rows(MTAB_CONTROL); k++) {
+            menu_move(1);
+            bad |= MI_TAB[ui.menu_sel] != MTAB_CONTROL;
+            seen |= ui.menu_sel == MI_SELECT ? 1u : ui.menu_sel == MI_SCLLED || ui.menu_sel == MI_PREVIEW ? 2u : 0u;
+        }
+        ycheck(!bad && seen == 1u && MI_TAB[MI_CLICK] >= MTAB_COUNT && MI_TAB[MI_COUNTIN] >= MTAB_COUNT &&
+               MI_TAB[MI_TCH2] >= MTAB_COUNT && MI_TAB[MI_MFOLLOW] >= MTAB_COUNT && MI_TAB[MI_TCH1] == MTAB_MIDI,
+               "MENU (0.4): no SCALE LEDS, STEP PREVIEW, CHORD ENTRY, CLICK, COUNT-IN, T2-T4, AUTO SELECT; PRESETS skips them");
+        ui.menu_sel = (uint8_t)mtab_first(MTAB_MIDI);
+        mt.pos = (int16_t)(MTAB_MIDI * MT_ONE);
+        ui.force = 1;
+        ydraw();
+        yshot("menu_midi");
+    }
     memset(yei_velo, 0, sizeof yei_velo);
     memset(yei_vlo, 0, sizeof yei_vlo);
     memset(yei_vhi, 0, sizeof yei_vhi);

@@ -88,18 +88,32 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_DISPLAY,                                                           /* HOME (1.3) */
 #endif
     MTAB_CONTROL, MTAB_CONTROL, MTAB_CONTROL, MTAB_CONTROL,                 /* HOLD KNOB ACCEL FX LATCH BPM LOCK */
+#if YEI                                 /* (0.4, JJ: only synths) no scale LEDs, step entry, click or count-in: no
+                                         * sequencer */
+    MTAB_COUNT,                                                             /* SCALE LEDS */
+    MTAB_COUNT, MTAB_COUNT,                                                 /* STEP PREVIEW, CHORD ENTRY */
+    MTAB_CONTROL,                                                           /* SELECT (1.5.5) */
+    MTAB_AUDIO, MTAB_AUDIO, MTAB_COUNT, MTAB_COUNT, MTAB_COUNT,             /* SPEAKER EQ, USB LEVEL; CLICK, CLICK LEVEL,
+                                                                             * COUNT-IN none */
+#else
     MTAB_CONTROL,                                                           /* SCALE LEDS (1.2) */
     MTAB_CONTROL, MTAB_CONTROL,                                             /* STEP PREVIEW, CHORD ENTRY (1.2) */
     MTAB_CONTROL,                                                           /* SELECT (1.5.5) */
     MTAB_AUDIO, MTAB_AUDIO, MTAB_AUDIO, MTAB_AUDIO, MTAB_AUDIO,             /* SPEAKER EQ, USB LEVEL, CLICK, CLICK LEVEL,
                                                                              * COUNT-IN */
+#endif
     MTAB_AUDIO,                                                             /* TUNE (1.2) */
 #if YEI
     MTAB_VELO, MTAB_VELO, MTAB_VELO, MTAB_VELO,                             /* VELO SYNTH, CURVE (Yei 0.2), MIN, MAX (0.3) */
 #endif
     MTAB_MIDI,                                                              /* MIDI IN (1.2) */
+#if YEI                                 /* (0.4) one instrument: T1 CHANNEL only, no AUTO SELECT */
+    MTAB_MIDI, MTAB_COUNT, MTAB_COUNT, MTAB_COUNT,                          /* T1 CHANNEL; T2..T4 none */
+    MTAB_COUNT,                                                             /* AUTO SELECT none */
+#else
     MTAB_MIDI, MTAB_MIDI, MTAB_MIDI, MTAB_MIDI,                             /* T1..T4 CHANNEL (1.5.5) */
     MTAB_MIDI,                                                              /* AUTO SELECT (1.5.5) */
+#endif
     MTAB_MIDI,                                                              /* SCREEN WAKE (1.5.5: DISPLAY is full) */
     MTAB_MIDI,                                                              /* LEARN CLEAR (1.5) */
     MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM,                                  /* USB SERIAL, RESTORE LAST, HELP (1.5) */
@@ -130,6 +144,23 @@ static uint32_t mtab_rows(uint32_t t)                  /* .. and how many it has
     for (i = 0; i < MI_COUNT; i++)
         n += MI_TAB[i] == t;
     return n;
+}
+/* a tab's k-th row, and a row's place in its tab: a tab's rows need not be next to each other (Yei 0.4: rows no tab
+ * shows between them) */
+static uint32_t mtab_at(uint32_t t, uint32_t k)
+{
+    uint32_t i;
+    for (i = 0; i < MI_COUNT; i++)
+        if (MI_TAB[i] == t && !k--)
+            return i;
+    return mtab_first(t);
+}
+static uint32_t mtab_pos(uint32_t row)
+{
+    uint32_t i, k = 0;
+    for (i = 0; i < row && i < MI_COUNT; i++)
+        k += MI_TAB[i] == MI_TAB[row % MI_COUNT];
+    return k;
 }
 /* STYLE (ui_style, gfx.c ST_*): FLAT the filled cards; LINE black areas divided by 1 px rules (#50, #57: the 0.9 look)
  * (1.0.2: PIXEL retired, a saved PIXEL reads as LINE) */

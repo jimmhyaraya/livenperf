@@ -1333,6 +1333,9 @@ static void fm4_track(track_t *t)                     /* t holds a DIGITAL sound
  * power-on sound): its sound as a preset load sets it, converted. The sound only (not the steps, not param_kept) */
 static void fm4_load_preset(track_t *t, uint32_t k)
 {
+#if YEI_LEAN                                            /* Yei 0.4: no FM6 */
+    return;
+#endif
     int16_t p[P_COUNT];
     uint32_t i;
     load_begin(t, UNDO_SOUND);

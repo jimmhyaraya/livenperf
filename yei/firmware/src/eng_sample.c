@@ -17,7 +17,16 @@ typedef struct {
     const char *name;
     uint16_t z0, nz;
 } smp_set_t;
+#if YEI_LEAN                     /* Yei 0.4: no SAMPLE engine, so no piano / flute / sax data (126 KB): the full
+                                 * array, unreferenced, is dropped by the linker; SMP_DATA a few silent bytes (only
+                                 * the SAMPLE engine's zones read it, and eng_ok refuses that engine) */
+#define SMP_DATA SMP_DATA_FELUCCA
+#endif
 #include "felucca_samples.h"
+#if YEI_LEAN
+#undef SMP_DATA
+static const uint8_t SMP_DATA[4] = {0};
+#endif
 #if defined(SMP_PERC_SLOT) && SMP_PERC_SLOT != SMP_SET_PERC
 #error "tools/gen_samples.py PERC_SLOT != core.h SMP_SET_PERC"
 #endif
