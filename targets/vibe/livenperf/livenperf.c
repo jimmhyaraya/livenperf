@@ -872,8 +872,9 @@ static void v_held_rel(void)                      /* back in rehearsal: PUNCH / 
             from = 1, v_rs_g = 0;
         else if (from && (g == GR_LSND || g == GR_LGRV))
             v_rs_g = (uint8_t)g, from = 0;
-        else if (g != v_rs_g)
-            v_rs_g = 0, from = 0;
+        else if (g != v_rs_g || from)          /* (2.3, QA V23-05: any other page between, GLO's first one too, whose
+                                                * graph is none, and STAGE no longer opened it) */
+            v_rs_g = g == v_rs_g ? v_rs_g : 0, from = 0;
     }
     static uint8_t was_show;
     if (!lnp_show && was_show) {                      /* (QA VB-02) SHOW -> REH: the F keys' holds, and DROP, end */
