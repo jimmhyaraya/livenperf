@@ -4236,6 +4236,16 @@ static void vr_turn(uint32_t knob, int n)
     }
     ui.force = 1;
 }
+static void vr_nofile(int say)                     /* (QA REC-03: no WAV on the drive: the name without .WAV, and said) */
+{
+    char *d = vx_file;
+    while (*d && *d != '.')
+        d++;
+    *d = 0;
+    if (say)
+        vx_say("TAKE NOT SAVED TO THE DRIVE", "");
+    ui.force = 1;
+}
 static void vr_poll(void)
 {
     uint32_t st = __atomic_load_n(&vr_st, __ATOMIC_ACQUIRE);
@@ -4277,7 +4287,9 @@ static void vr_poll(void)
         if (h == VIBE_MEDIA_PENDING && --vr_wtry)
             return;
         vr_wtry = 0;
-        vr_wh = h > 0 ? h : 0;                     /* (-1, or still PENDING at the end: no drive, the USR slot still gets it) */
+        vr_wh = h > 0 ? h : 0;                     /* (-1: no drive, fine, said by the name; PENDING to the end: said) */
+        if (h <= 0)
+            vr_nofile(h == VIBE_MEDIA_PENDING);
     }
     if (vr_wh > 0) {                               /* the WAV, a piece each frame (never from the audio side) */
         uint32_t left = vr_size - vr_wpos, k = left > 32768u ? 32768u : left;
@@ -4287,6 +4299,7 @@ static void vr_poll(void)
         if (r < 0 && r != VIBE_MEDIA_PENDING) {
             vibe_media_close(vr_wh, 0);
             vr_wh = 0;
+            vr_nofile(1);
         } else if (vr_wpos >= vr_size) {
             vibe_media_close(vr_wh, 1);
             vr_wh = 0;
