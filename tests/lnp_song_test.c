@@ -1411,6 +1411,9 @@ int main(void)
             for (e = 0; e < NENGINES; e++)
                 for (k = 0; k < ENGINES[e]->npresets; k++) {
                     set_engine_of(t, e);
+                    t->engine = t->eng_req;              /* (2.3: the engine as the audio takes it before the next
+                                                          * action, as felucca_init does: arp_is_sounds reads it, the
+                                                          * arp now the sound's, lnp_snd_edited) */
                     apply_preset_to(t, k);
                     if (eng_live(e) == e && lnp_snd_edited(0))
                         bad++, printf("  edited as loaded: engine %u preset %u\n", (unsigned)e, (unsigned)k);
