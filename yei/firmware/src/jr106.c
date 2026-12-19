@@ -122,7 +122,7 @@ static const yei_panel_t *jr_pshown;   /* the panel the page / knob were for (an
 #ifdef JR_HOST
 static const yei_panel_t *jr_force;    /* (tests/yei_render.c: a panel drawn whatever the track plays) */
 #endif
-#define JR_VIEW_T 50u                  /* ~1.5 s of the envelope view, then the bars again */
+#define JR_VIEW_T 67u                  /* ~2 s of the envelope view (0.3.1, JJ; 0.3: 50, ~1.5 s), then the bars again */
 /* REV TYPE: ROOM HALL SPRING (G_RTYPE 0, 2, 1), each with its size and damping fixed (as the System-8's types) */
 static const char *const JR_RTN[3] = {"ROOM", "HALL", "SPRING"};
 static const uint8_t JR_RTG[3] = {0, 2, 1}, JR_RSZ[3] = {60, 85, 70}, JR_RDP[3] = {70, 60, 45};

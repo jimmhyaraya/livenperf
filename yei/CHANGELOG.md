@@ -4,6 +4,7 @@
 
 - **KNOBS (pad 1) in the page's colour** again, as in 0.2: each knob page lights it in the colour of its bars on
   screen (FX a stronger one), the PADS page white.
+- **The envelope view** (moving a fader on ENV) stays about 2 s (was 1.5 s).
 - **The PADS page stays** when you change synth (SYNTH, < > held, PATCH); from a knob page the new synth opens on its
   first page, as before.
 
