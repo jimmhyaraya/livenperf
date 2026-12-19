@@ -1297,6 +1297,7 @@ UI_SMALL static void lnp_open_lists(void)
     lnp_open_graph(lnp_parts_on ? GR_LLIB : GR_LSND);   /* (the parts shown, a test's only: SOUNDS below PARTS as
                                                           * before, the lists BANKS 1/3, ALL PRESETS, BANK ORDER) */
 }
+static char lnp_nm_mk[13];                               /* (2.3) NEW BANK's name as made (lnp_level_down, lnp_home_tap) */
 UI_SMALL static void lnp_level_down(uint32_t g)
 {
     uint32_t k, t;
@@ -1328,6 +1329,8 @@ UI_SMALL static void lnp_level_down(uint32_t g)
                 lnp_spk = 0;
                 lnp_open_graph(GR_LNAME);
                 lnp_newnm = 1;
+                lnp_nm_sync();                           /* (2.3, QA M5: its name as made, for HOME) */
+                memcpy(lnp_nm_mk, lnp_nm, sizeof lnp_nm_mk);
                 ui_message("NEW BANK: NAME IT");
             } else {
                 ui_message("SAVE FAILED");
@@ -1475,6 +1478,21 @@ UI_SMALL static void lnp_home_tap(void)
     ui.force = 1;
     lnp_disarm();                                        /* (1.4.3, QA QW-E2: HOME is no to a question armed) */
     lnp_uedit = 0;
+    if (lnp_newnm && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_LNAME && lnp_cur != LNP_NONE) {
+        lnp_newnm = 0;                                   /* (2.3, QA M5 on 2.2: NEW BANK named half way, HOME: the bank
+                                                          * stays, made by SAVE, with the name it was made with, as
+                                                          * USER's NAME (NAME NOT SAVED); back to BANK ORDER, where
+                                                          * NEW BANK was asked, as NAME's SAVE goes) */
+        lnp_nm_sync();
+        if (memcmp(lnp_nm, lnp_nm_mk, 12)) {
+            memcpy(lnp_nm, lnp_nm_mk, sizeof lnp_nm_mk);
+            lnp_hdr_touch();                             /* (written as NAME's letters are, lnp_poll; maybe already) */
+        }
+        lnp_nm_pos = 0;
+        lnp_open_graph(GR_LSET);
+        ui_message("NAME NOT SAVED");
+        return;
+    }
     lnp_newnm = 0;
     if (lnp_urn_on()) {                                  /* (1.0: USER's NAME: HOME, as it was) */
         lnp_urn = 0, lnp_act = 0;
@@ -1615,6 +1633,8 @@ UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s
     fm1_irq_off();                                       /* (the rows: KNOB 1's steps this pass, as the remote's, */
     lnp_rmt_steps(EN_K1, s);                             /* lnp_rmt_steps) */
     fm1_irq_on();
+    lnp_touched &= (uint8_t)~(1u << role);               /* (2.3, QA MU-01: KNOB 1 for NOT SAVED's question too, which
+                                                          * its steps ask and answer: lnp_pv_held) */
     return 1;
 }
 #define LNP_BW_MS 150u                                   /* (a bank a detent, at most one each 150 ms: the load's time) */

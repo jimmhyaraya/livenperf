@@ -585,6 +585,11 @@ int main(void)
         CHECK(n == 4u && t->p[P_E7] == 3 && !t->p[P_E1] && !t->p[P_E4] && t->p[P_E3] == 127, "DCO: the pads changed %u values",
               n);
         CHECK(lnp_snd_edited(song.sel), "DCO: rehearsal, the pads' change an edit, as a knob's");
+        EG_TAP(16);                                      /* (2.3, QA M3: an edit to lose, asked first; again: RESET) */
+        for (k = 0, n = 0; k < 8u; k++)
+            n += t->p[P_E0 + k] != s8[k];
+        CHECK(n == 4u && !strcmp(ui.msg, "PAD 16 AGAIN: RESET"), "DCO RESET over the edit: asked, nothing reset (%u, %s)",
+              n, ui.msg);
         EG_TAP(16);
         for (k = 0, n = 0; k < 8u; k++)
             n += t->p[P_E0 + k] != (int16_t)ENG_DCO.presets[2].e[k];
@@ -697,6 +702,9 @@ int main(void)
             fm1_ms += 400, frames(2);
             dk = lnp_dirty(), ek = lnp_snd_edited(song.sel);
             EG_TAP(16);
+            CHECK(lnp_snd_edited(song.sel) && !strcmp(ui.msg, "PAD 16 AGAIN: RESET"), "rehearsal: RESET after a knob, "
+                  "asked first (%s)", ui.msg);
+            EG_TAP(16);                                  /* (2.3, QA M3: the same pad again) */
             fm1_ms += 400, frames(2);
             CHECK(!lnp_dirty() && !lnp_snd_edited(song.sel), "rehearsal: RESET after a knob, as saved");
             for (k = 0; k < 7u; k++)
@@ -705,6 +713,9 @@ int main(void)
             dp = lnp_dirty(), ep = lnp_snd_edited(song.sel);
             CHECK(ek && ep && dk == dp, "rehearsal: the pads' change as a knob's (edited %d %d, mark %d %d)", ek, ep, dk, dp);
             EG_TAP(16);
+            CHECK(lnp_snd_edited(song.sel) && !strcmp(ui.msg, "PAD 16 AGAIN: RESET"), "rehearsal: RESET asked first (%s)",
+                  ui.msg);
+            EG_TAP(16);                                  /* (2.3, QA M3: the same pad again) */
             fm1_ms += 400, frames(2);
             CHECK(!lnp_dirty() && !lnp_snd_edited(song.sel), "rehearsal: RESET, as saved");
             ui.home = 1, ui.force = 1;

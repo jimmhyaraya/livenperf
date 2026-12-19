@@ -3468,6 +3468,34 @@ UI_SMALL static void lnp_store_chosen(uint32_t n, uint32_t t)
         lnp_set_touch();
     }
 }
+/* (2.3, QA MU-01 / smk-fm1 G1 on 2.2) BANK PRESETS' KNOB 1 (and the presets' wheel there, its steps: lnp_lists_wheel)
+ * heard row n over the preset its player holds, edited and not stored: as a bank change, "NOT SAVED: AGAIN TO GO" first
+ * (lnp_nsv_ask: any other control a no, lnp_nsv_touch); the turn that asked never answers it, a detent after
+ * LNP_DQ_REST within the 2 s does (as GROOVE's, lnp_drum_held). A row already heard over it (lnp_pv): asked before. 1:
+ * held */
+UI_SMALL static int lnp_pv_held(uint32_t n)
+{
+    static uint32_t t0;
+    const lnp_song_t *s = lnp_song(lnp_cur);
+    uint32_t now = fm1_ms, rest = now - t0 >= LNP_DQ_REST, key = LNP_NS_KNOB(EN_K1) << 16 | 0x3E00u, o, ti;
+    t0 = now;
+    if (lnp_show || n >= LNP_SNDS || lnp_snd_kind(s, n) != LNP_SND_PART)
+        return 0;                                    /* (an empty place heard nowhere; the drums: no preset's edit) */
+    o = lnp_pv_osel ? lnp_pv_osel - 1u : song.sel;
+    ti = o < NPART ? o : 0u;
+    if ((lnp_pv.on && lnp_pv.trk == ti) || !lnp_snd_edited(ti))
+        return 0;
+    if (lnp_nsv && lnp_nsv_key == key && (int32_t)(now - lnp_nsv) <= 2000) {
+        if (!rest)
+            return 1;                                /* (the turn that asked: not its answer) */
+        lnp_nsv = 0, lnp_nsv_key = 0;
+        if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+            ui.msg_t = 0;
+        return 0;
+    }
+    lnp_nsv_ask(key);
+    return 1;
+}
 UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
 {
     const lnp_song_t *s = lnp_song(lnp_cur);
@@ -3475,10 +3503,18 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
     if (lnp_cur == LNP_NONE)
         return;
     if (slot == 0u) {
-        lnp_snd_sel = (uint8_t)clamp((int32_t)lnp_snd_sel + steps, 0, LNP_SNDS - 1);
+        uint32_t to = (uint32_t)clamp((int32_t)lnp_snd_sel + steps, 0, LNP_SNDS - 1), h;
+        if (to == lnp_snd_sel || lnp_pv_held(to))    /* (2.3, QA MU-01: the end stop nothing; over an edit, asked) */
+            return;
+        lnp_snd_sel = (uint8_t)to;
         ui.arm = 0;
         lnp_pv_keys(lnp_snd_kind(s, lnp_snd_sel));   /* (the keys play the track that sounds) */
-        lnp_pv_hear(lnp_snd_sel);                    /* (heard as it is picked, given back on leaving) */
+        h = song.sel < NPART ? song.sel : 0u;
+        if (lnp_pv.on && lnp_pv.trk == h && lnp_pv.tsnd == to && lnp_snd_kind(s, to) == LNP_SND_PART)
+            lnp_pv_end(1);                           /* (2.3, QA MU-01: its own row again, its sound as it was there,
+                                                      * the edit with it) */
+        else
+            lnp_pv_hear(lnp_snd_sel);                /* (heard as it is picked, given back on leaving) */
     } else if (slot == 2u) {                         /* LEVEL: the sound's, on the track that plays it (MIX gone) */
         uint32_t h = lnp_snd_trk(n);
         if (h >= NTRK) {                             /* (2.0, QA VIBE D9, the coordinator: a sound on no player, its
@@ -3822,7 +3858,9 @@ UI_SMALL static void lnp_knob_lib(uint32_t slot, int32_t steps)
         return;
     if (slot == 1u && lnp_used(lnp_slot) && lnp_armed(0xD1u, "LOAD")) {
         lnp_go(lnp_slot);
-    } else if (slot == 2u && lnp_used(lnp_slot) && lnp_armed(0xD2u, "ERASE")) {
+    } else if (slot == 2u && lnp_used(lnp_slot) && lnp_armed(0xD2u, lnp_slot == lnp_cur ? "ERASE LOADED" : "ERASE")) {
+                                                     /* (2.3, QA M4 on 2.2: the bank loaded named so, "AGAIN: ERASE
+                                                      * LOADED B01", 23; playing: STOP TO SAVE, lnp_armed) */
         if (lnp_put(lnp_slot, 0) == 0) {
             if (lnp_cur == lnp_slot)
                 lnp_cur = LNP_NONE;

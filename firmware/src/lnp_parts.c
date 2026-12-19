@@ -331,18 +331,31 @@ UI_SMALL static uint32_t lnp_scn_count(void)            /* scenes 1..n in use (s
  * them in the drum sound, as its track's P_LEVEL, P_REV and P_DLY (the GLO review, Jim 2026-12-04: a song's drums
  * their own level and sends). Linked both ways: what changed since the last look wins (KIT edits the G_ ones, FX (DR)
  * and a song's sound the track's); once a frame (lnp_poll) and around each capture and load */
+static const uint8_t LNP_DRL_G[3] = {G_DRLVL, G_DRREV, G_DRDLY}, LNP_DRL_P[3] = {P_LEVEL, P_REV, P_DLY};
+static int16_t lnp_drl_last[3] = {-1, -1, -1};
 UI_SMALL static void lnp_drlink(void)
 {
-    static const uint8_t G[3] = {G_DRLVL, G_DRREV, G_DRDLY}, P[3] = {P_LEVEL, P_REV, P_DLY};
-    static int16_t last[3] = {-1, -1, -1};
     uint32_t i;
     for (i = 0; i < 3u; i++) {
-        int16_t *g = &song.g[G[i]], *q = &trk[TRK_DRUM].p[P[i]];
-        if (*g != last[i] || *q == last[i])
+        int16_t *g = &song.g[LNP_DRL_G[i]], *q = &trk[TRK_DRUM].p[LNP_DRL_P[i]];
+        if (*g != lnp_drl_last[i] || *q == lnp_drl_last[i])
             *q = *g;
         else
             *g = (int16_t)clamp(*q, 0, 127);
-        last[i] = *g;
+        lnp_drl_last[i] = *g;
+    }
+}
+/* (2.3, QA C-04 on 2.2) a bank's drum sound just put on the drums (a bank loaded, the power-on's first too): its own
+ * level and sends win, whatever the settings hold (at the power-on the project's, the last bank's: lnp_drlink's "the
+ * last to change" had nothing seen yet and took them) */
+UI_SMALL static void lnp_drlink_own(void)
+{
+    uint32_t i;
+    for (i = 0; i < 3u; i++) {
+        int16_t *q = &trk[TRK_DRUM].p[LNP_DRL_P[i]];
+        *q = (int16_t)clamp(*q, 0, 127);
+        song.g[LNP_DRL_G[i]] = *q;
+        lnp_drl_last[i] = *q;
     }
 }
 /* (1.1, Jim 2026-12-11) what a song keeps of a sound of its own: the mix; the rest, the arpeggiator too (Jim
@@ -401,22 +414,37 @@ UI_SMALL static int lnp_snd_vals(uint32_t t, int16_t *v)   /* (2.1) track t's so
         v[P_ED_FLT] = pr->fenv;
         v[P_ED_FX] = preset_trim(tr->eng_req % NENGINES, tr->preset % e->npresets);
         v[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
-        for (i = 0; i < 4u; i++)
+        for (i = 0; i < 4u; i++) {
             v[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
+            v[P_AMODE + i] = (int16_t)(pr->arp[i] ? pr->arp[i] - 1 : TP[P_AMODE + i].def);   /* (2.3: its arp,
+                                                          * apply_preset_to's) */
+        }
         preset_extras(v, pr);
     }
     return 1;
+}
+/* (2.3, QA MU-02 / C-02 on 2.2) the arp is the sound's (lnp_sound_put: its own, lnp_arp_own): an edit of it is the
+ * sound's edit as ENV's (PRESET UNSTORED, NOT SAVED, its player kept); not on the bank's PAT (MODE PAT, the bank's
+ * arp: lnp_song_arp, lnp_unsaved), as stored or as it is now */
+UI_SMALL static int lnp_snd_arp_pat(uint32_t t)
+{
+    const lnp_song_t *s = lnp_cur != LNP_NONE ? lnp_song(lnp_cur) : 0;
+    return trk[t % NTRK].p[P_AMODE] == AM_PAT ||
+           (s && t < NPART && lnp_tsnd[t] < LNP_SNDS && s->snd[lnp_tsnd[t]].kind == LNP_SND_PART &&
+            LNP_SP(&s->snd[lnp_tsnd[t]], P_AMODE) == AM_PAT);
 }
 UI_SMALL static int lnp_snd_edited(uint32_t t)
 {
     const track_t *tr = &trk[t % NTRK];
     int16_t v[P_COUNT];
     uint32_t i, j;
+    int pat;
     if (!lnp_snd_vals(t, v))
         return 0;
+    pat = lnp_snd_arp_pat(t);
     for (i = 0; i < P_COUNT; i++) {
         int32_t x = tr->p[i];
-        if (param_kept(i) || lnp_song_prm(i) || arp_param(i))
+        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)))
             continue;
         for (j = 0; t < 3u && j < 3u; j++)
             if (((lnp_ovr >> (t + 3u * j)) & 1u) && LNP_OVR_P[j] == i)
@@ -432,8 +460,10 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
     track_t *tr = &trk[t % NTRK];
     int16_t v[P_COUNT];
     uint32_t i, u = user_of(tr);
+    int pat;
     if (!lnp_snd_vals(t, v))
         return;
+    pat = lnp_snd_arp_pat(t);
     if (u < UP_SLOTS && up_crec(u)->engine != tr->eng_req) {   /* (another engine: loaded, its notes cut, as ever) */
         up_load_to(tr, u);
         return;
@@ -442,7 +472,8 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
                                                           * panic, as lnp_bun_back: a note held through a bank change in
                                                           * Show is not cut for it; the ISR never sees half a sound) */
     for (i = 0; i < P_COUNT; i++)                        /* (what lnp_snd_edited compares: the pattern's, the song's, */
-        if (!param_kept(i) && !lnp_song_prm(i) && !arp_param(i))   /* the arp stay) */
+        if (!param_kept(i) && !lnp_song_prm(i) && !(pat && arp_param(i)))   /* the bank's PAT stay; 2.3: the arp
+                                                          * the sound's, back too) */
             tr->p[i] = v[i];
     fm1_irq_on();
     fm6_track_loaded(tr);
@@ -854,7 +885,7 @@ UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, i
             t->p[i] = v[i];
         fm1_irq_on();
         if (t == TDRUM)
-            lnp_drlink();
+            lnp_drlink_own();                            /* (2.3, QA C-04: the sound's own, was lnp_drlink) */
         return 0;
     }
     if (d->kind != LNP_SND_PART || d->engine >= NENGINES)
