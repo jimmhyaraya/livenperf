@@ -25,5 +25,6 @@ jobs:
         FELUCCA_SLICE=0 FELUCCA_JUNO=1 BOARD=smk37 sh ./build.sh --release 0.3
         mv build/felucca-smk37-0.3.fwsc build/yei-smk37-pro-0.3-test.fwsc
         ls -la build
-        "${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump" -t build/felucca.elf | awk 'NF>=6 {print strtonum("0x"$5), $4, $NF}' | sort -n | tail -70 || true
+        "${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump" -h build/felucca.elf || true
+        "${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump" -t build/felucca.elf | awk 'NF>=6 {print strtonum("0x"$5), $4, $3, $NF}' | sort -n | awk '$1>=300' || true
       packages: yei/build/*.fwsc
