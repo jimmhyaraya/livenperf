@@ -417,6 +417,9 @@ def main():
     if model not in MODELS or (model != "pro" and BOARD != "smk37"):
         raise SystemExit(f"MODEL={model}: pro, elite or mke, with BOARD=smk37")
     fm1pkg_make.set_board(BOARD)
+    global CPU2                     # LIVEnPERF Yei Edition (smk37 with JUNO, the default): one core unless
+    if BOARD == "smk37" and os.environ.get("FELUCCA_JUNO") != "0" and os.environ.get("FELUCCA_CPU2") is None:
+        CPU2 = False                # FELUCCA_CPU2=1 asks (firmware/src/felucca.c: the same default)
     APP_SLOT = fm1pkg_make.APP_SLOT
     stem = BOARD_STEM[BOARD]
     PRODUCT = fm1pkg_make.BOARDS[BOARD][2]

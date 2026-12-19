@@ -34,8 +34,12 @@
                                   * by default; replaced by FM6, its sounds convert (fm4_convert.c) */
 #endif
 #ifndef FELUCCA_CPU2
+#if YEI
+#define FELUCCA_CPU2 0           /* Yei Edition 0.3: one core, no MENU > SYSTEM > 2ND CORE (src/felucca.c) */
+#else
 #define FELUCCA_CPU2 1           /* the second core (src/felucca.c): 1 = built in, MENU > 2ND CORE ON lets it render
                                   * some parts; 0 = none of it */
+#endif
 #endif
 #define C1_NP (FELUCCA_CPU2 ? NPART : 1)   /* the copies of the state a part's render writes that parts shared before the
                                             * second core (mod.c, voice.c SPREAD, eng_formant.c): one each with two cores,

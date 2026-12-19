@@ -44,10 +44,15 @@
 #endif
 #endif
 #ifndef FELUCCA_CPU2
+#if BOARD_SMK37 && (!defined(FELUCCA_JUNO) || FELUCCA_JUNO)
+#define FELUCCA_CPU2 0           /* LIVEnPERF Yei Edition 0.3: one core. It plays one track; the second core only splits
+                                  * the tracks between two cores, so none of it is built (no MENU > SYSTEM > 2ND CORE) */
+#else
 #define FELUCCA_CPU2 1           /* 1 (1.6.1): the second core is built in and renders some parts when MENU > SYSTEM >
                                   * 2ND CORE is ON (BETA; OFF by default: one core, as 1.6; hal/fm1_cpu1.h, fx.c
                                   * mix_block). 0 (FELUCCA_CPU2=0 build.py): none of it (no core 1 stack, waiting loop,
                                   * buffers or menu row). (The same default: core.h) */
+#endif
 #endif
 #define FM1_CPU1_USED FELUCCA_CPU2   /* hal/fm1_sys.h: the second core is built in; every reset holds it first (its
                                       * waiting loop is in RAM the ROM and the SPL use at boot) */
