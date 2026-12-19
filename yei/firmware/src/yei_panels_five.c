@@ -12,7 +12,7 @@
  *            PM>FREQ PM>PW PM>FILT: POLY MOD's destination. Its source: FREQ and PW take the filter envelope or B, the lit
  *            one pressed again swaps them (E>A <-> B>A, E>PW <-> B>PW); FILT is B (B>FL), pressed again B to the filter
  *            and the envelope and B to A's pitch (ALL), and back. The amount is K4 of MOD+FLT (0 = no POLY MOD) |
- *            HOLD ARP MANUAL (as J-106's)
+ *            HOLD (as J-106's) | pad 15 free (Yei 0.3: the ARP is its button's) | MANUAL
  *   SEQ      held: vibrato (LFO > PITCH 3), off on the release
  *   SEQ PLAY UNISON on / off (every voice on one note, detuned: P_VOICE UNISON <-> POLY; mono presets: LEGATO) */
 #include "yei_panels_common.h"
@@ -36,7 +36,7 @@ static void yfive_press(int p)
     int32_t wa = t->p[P_E0] & 3, wb = t->p[P_E1] & 3, rt = t->p[P_E5];
     static const char *const WB[3] = {"SAW", "TRI", "PULSE"};
     static const char *const RT[6] = {"ENV > FREQ A", "B > FREQ A", "ENV > PW A", "B > PW A", "B > FILTER", "ALL"};
-    if (ypn_common_pad(t, p, -1, 13, 14, 15))
+    if (ypn_common_pad(t, p, -1, 13, 15))
         return;
     switch (p) {
     case 3: case 4:                             /* A's wave: SAW / PULSE, the sync kept (N_PM_WA: bit 0 PLS, bit 1 S) */
@@ -84,7 +84,7 @@ static int yfive_lit(int p)
 {
     const track_t *t = TSEL;
     int32_t wa = t->p[P_E0] & 3, wb = t->p[P_E1] & 3, rt = t->p[P_E5];
-    int c = ypn_common_lit(t, p, -1, 13, 14, 15);
+    int c = ypn_common_lit(t, p, -1, 13, 15);
     if (c >= 0)
         return c;
     switch (p) {
@@ -132,10 +132,11 @@ const yei_panel_t YEI_PFIVE = {
         YEI_FX_PAGE_C(YF_COLFX, YF_PC),
     },
     .pad = {
-        {"KNOBS", YF_PA}, {"RANGE", YF_PL}, {"GROUP", YF_PA}, {"A SAW", YF_PA},
-        {"A PULSE", YF_PA}, {"SYNC", YF_PA}, {"B SAW", YF_PB}, {"B TRI", YF_PB},
-        {"B PULSE", YF_PB}, {"B LO FREQ", YF_PB}, {"PM>FREQ", YF_PC}, {"PM>PW", YF_PC},
-        {"PM>FILT", YF_PC}, {"HOLD", YEI_PAD_PERF}, {"ARP", YEI_PAD_PERF}, {"MANUAL", YEI_PAD_PERF},
+        {"KNOBS", YF_PA, "PAGE"}, {"RANGE", YF_PL, "RNG"}, {"GROUP", YF_PA, "GRP"}, {"A SAW", YF_PA},
+        {"A PULSE", YF_PA, "A PLS"}, {"SYNC", YF_PA}, {"B SAW", YF_PB}, {"B TRI", YF_PB},
+        {"B PULSE", YF_PB, "B PLS"}, {"B LO FREQ", YF_PB, "B LO FRQ"}, {"PM>FREQ", YF_PC, "PM> FRQ"},
+        {"PM>PW", YF_PC, "PM> PW"}, {"PM>FILT", YF_PC, "PM> FILT"}, {"HOLD", YEI_PAD_PERF}, YEI_PAD_FREE,
+        {"MANUAL", YEI_PAD_PERF, "MAN"},
     },
     .pad_press = yfive_press,
     .pad_lit = yfive_lit,

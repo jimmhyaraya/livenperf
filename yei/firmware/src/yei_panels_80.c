@@ -9,7 +9,7 @@
  *            FX:      J-106's
  *   PADS     KNOBS RANGE GROUP | I SAW, I PULSE, I SINE: layer I's waves, each on / off (one always stays on) | II SAW,
  *            II PULSE, II SINE: layer II's | LAYER I, LAYER II, I+II: the balance (radio) | LFO WAVE: SINE -> SAW ->
- *            SQUARE -> S&H (the sub-oscillator's waves) | HOLD ARP MANUAL (as J-106's)
+ *            SQUARE -> S&H (the sub-oscillator's waves) | HOLD (as J-106's) | pad 15 free (Yei 0.3) | MANUAL
  *   SEQ      held: TOUCH, full pressure (as channel pressure: the filter opens, the LFO's vibrato) and LFO > PITCH 2,
  *            off on the release
  *   SEQ PLAY the balance mirrored (I <-> II: BALANCE v -> 127 - v; I+II stays) */
@@ -28,7 +28,7 @@
 #define Y80_LYR Y80_PA           /* pads: the layers' waves */
 #define Y80_BAL Y80_PB           /* .. the balance */
 #define Y80_LFO Y80_PL           /* .. the LFO */
-#define Y80_PRF YEI_PAD_PERF     /* .. HOLD ARP MANUAL (as every synth's) */
+#define Y80_PRF YEI_PAD_PERF     /* .. HOLD MANUAL (as every synth's) */
 
 /* the balance's three positions (BALANCE, P_E3) */
 static uint32_t y80_bal(const track_t *t)
@@ -49,7 +49,7 @@ static void y80_press(int p)
     track_t *t = TSEL;
     static const char *const WN[3] = {"SAW", "PULSE", "SINE"};
     static const char *const LN[4] = {"SINE", "SAW", "SQUARE", "S&H"};
-    if (ypn_common_pad(t, p, -1, 13, 14, 15))
+    if (ypn_common_pad(t, p, -1, 13, 15))
         return;
     switch (p) {
     case 3: case 4: case 5: case 6: case 7: case 8: {   /* a layer's wave on / off (N_DUAL_W: the bits of v + 1) */
@@ -85,7 +85,7 @@ static void y80_press(int p)
 static int y80_lit(int p)
 {
     const track_t *t = TSEL;
-    int c = ypn_common_lit(t, p, -1, 13, 14, 15);
+    int c = ypn_common_lit(t, p, -1, 13, 15);
     if (c >= 0)
         return c;
     switch (p) {
@@ -138,10 +138,10 @@ const yei_panel_t YEI_P80 = {
         YEI_FX_PAGE_C(Y80_COLFX, Y80_PC),
     },
     .pad = {
-        {"KNOBS", Y80_PA}, {"RANGE", Y80_PC}, {"GROUP", Y80_PA}, {"I SAW", Y80_LYR},
-        {"I PULSE", Y80_LYR}, {"I SINE", Y80_LYR}, {"II SAW", Y80_LYR}, {"II PULSE", Y80_LYR},
-        {"II SINE", Y80_LYR}, {"LAYER I", Y80_BAL}, {"LAYER II", Y80_BAL}, {"I+II", Y80_BAL},
-        {"LFO WAVE", Y80_LFO}, {"HOLD", Y80_PRF}, {"ARP", Y80_PRF}, {"MANUAL", Y80_PRF},
+        {"KNOBS", Y80_PA, "PAGE"}, {"RANGE", Y80_PC, "RNG"}, {"GROUP", Y80_PA, "GRP"}, {"I SAW", Y80_LYR},
+        {"I PULSE", Y80_LYR, "I PLS"}, {"I SINE", Y80_LYR}, {"II SAW", Y80_LYR}, {"II PULSE", Y80_LYR, "II PLS"},
+        {"II SINE", Y80_LYR}, {"LAYER I", Y80_BAL, "LYR I"}, {"LAYER II", Y80_BAL, "LYR II"}, {"I+II", Y80_BAL},
+        {"LFO WAVE", Y80_LFO}, {"HOLD", Y80_PRF}, YEI_PAD_FREE, {"MANUAL", Y80_PRF, "MAN"},
     },
     .pad_press = y80_press,
     .pad_lit = y80_lit,
