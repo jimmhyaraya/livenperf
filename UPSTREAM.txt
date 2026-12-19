@@ -457,6 +457,8 @@ upreset.c     up_ui               lnp_up_name()                 USER SAVE stores
 - (1.2.3, Jim 2026-12-12 on the Elite) project.c autosave_tick (marked): while the background clock runs (lnp_bg),
   only after 30 s untouched (LNP_BG_IDLE; the flash write stopped the buttons' lights a moment, the clock showing after
   a TAP; the clock never ends alone, so an edit is still written).
+- (2.2.1, QA V22-CI-01) project.c autosave_tick (marked): nor during the COUNT IN (ci_on) or PLAY waiting for the
+  next 1 (lnp_w1): the write cut the audio between the count's clicks.
 - (1.2.3, Jim's card "B") PLAY's light from the audio clock, each block (lnp_seq.c lnp_pled_blk; was each UI frame:
   +-25 ms), three levels. ui_input.c ui_leds (marked): lnp_on_leds takes bl too; fm1_led_bg_ns keeps LIGHTS LOW's
   pulse with LIGHTS OFF while the clock drives PLAY. hal/smk_input.h (marked): a mid level, fm1_led 3 (smk_ledm,

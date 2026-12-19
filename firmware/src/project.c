@@ -782,7 +782,7 @@ UI_SMALL static void autosave_tick(void)                /* main loop */
 {
 #if FELUCCA_FLASH
     uint32_t h, now = fm1_ms;
-    if (!flash_ok || song.playing || transport_req || rec_wait || FT_ON || ui.menu ||   /* LIVEnPERF 1.2.3: the */
+    if (!flash_ok || song.playing || transport_req || rec_wait || FT_ON || ui.menu || ci_on || lnp_w1 ||   /* LIVEnPERF 1.2.3: the */
         now - ui_input_ms < (lnp_bg ? LNP_BG_IDLE : AUTOSAVE_IDLE) || now - autosave_ms < AUTOSAVE_GAP ||
         now - autosave_checked < 1000u)                 /* background clock on, only 30 s untouched (Jim on the Elite: */
         return;                                         /* the write stopped the buttons' lights a moment; it never */

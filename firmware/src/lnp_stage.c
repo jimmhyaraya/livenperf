@@ -403,8 +403,11 @@ UI_SMALL static int lnp_stage_sounds(void)
             lnp_rrect(0, 85, 240, 29, C_AMB);
             x = lnp_textk(6, y, num, C_BLACK, 2, 2) + 8;
             x = x > 30 ? x : 30;
-            k = lnp_kfit(nm, 236 - text_w(&FONT_S, "KEYS") - 6 - x, 2);   /* (narrower, then smaller: never cut) */
-            lnp_textk(x, k ? y : y + 5, nm, C_BLACK, k ? k : 1u, k ? 2u : 1u);
+            {                                            /* (2.2.1, QA V22-SMK-01: its own, k is the loop's end) */
+                uint32_t kf = lnp_kfit(nm, 236 - text_w(&FONT_S, "KEYS") - 6 - x, 2);   /* (narrower, then smaller:
+                                                         * never cut) */
+                lnp_textk(x, kf ? y : y + 5, nm, C_BLACK, kf ? kf : 1u, kf ? 2u : 1u);
+            }
             cv_text(236 - text_w(&FONT_S, "KEYS"), 92, &FONT_S, "KEYS", C_BLACK);
             continue;
         }

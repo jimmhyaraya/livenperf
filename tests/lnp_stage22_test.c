@@ -265,6 +265,8 @@ int main(int argc, char **argv)
           "6. the marked row: the band 85..113 (%u)", count(0, 85, 240, 114, C_AMB));
     CHECK(count(0, 120, 240, 150, TE_COL[0]) == 0u && count(0, 150, 240, 152, C_BLACK) == 480u, "6. the knobs gone under "
           "the list");
+    CHECK(ink(0, 121, 240, 133) > 40u && ink(0, 135, 240, 147) > 40u, "6. the two rows under the marked one drawn "
+          "(QA V22-SMK-01: %u, %u)", ink(0, 121, 240, 133), ink(0, 135, 240, 147));
     bank_line("the list", (int32_t)lnp_set.n - 1, 158);
     {
         uint32_t s = lnp_list_pos(lnp_place);
