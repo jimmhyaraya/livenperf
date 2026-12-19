@@ -272,9 +272,9 @@ static void bus(const char *name, int16_t *gv, int from, int to, int line, int s
  * per block (DRIVE, VOICE's mode, the filter TYPE, the ENV / LFO amounts on FLT and SHP), moved under a held note, on
  * every engine's INIT (or first) preset: each value to its far end and a quarter of the way there, the common ones from
  * their default to their top. Then an edited sound given back all at once (lnp_parts.c lnp_snd_forget, lnp_pages.c
- * lnp_bun_back: the same engine, every value written in one go, the note held). At b9a7fb61 here: 57 of these failed, up
- * to 26 times the slope (FM6 VCE), 21 (PHASE WAVE), a sound given back 11 (FM6); over every preset, up to 53 (PHASE
- * WAVE). Now a ramp, a crossfade or (a value with names) the part out and back in over 2 blocks each (voice.c PE_DIP):
+ * lnp_bun_back: the same engine, every value written in one go, the note held). At b9a7fb61 here: 65 of these failed, up
+ * to 31 times the slope (FM6 VCE), 19 (PHASE WAVE), a sound given back 24 (FM6), 6 engines of it; over every preset, up
+ * to 53 (PHASE WAVE). Now a ramp, a crossfade or (a value with names) the part out and back in over 2 blocks each (voice.c PE_DIP):
  * the same bound. 4 phases each; a case silent at its end is not checked. argv[1]: each case printed */
 static struct {
     uint32_t e, pi, id, give;
@@ -305,14 +305,16 @@ static void eng_run(uint32_t ph, int32_t *v)
         t->p[en.id] = (int16_t)en.from;
     }
     trk_note_on(t, en.e == ENGI_SLICE ? 60 : 45, 100);
-    for (b = 0; b < 150u + ph; b++)
+    for (b = 0; b < 136u + ph; b++)
         blk(0);
-    blk(0), blk(1);
+    for (b = 0; b < 14u; b++)                           /* (a turn of the note before: a saw's own edge may fall on a
+                                                         * block's edge, the sound after the move be darker) */
+        blk(b);
     if (en.give)
         memcpy(t->p, keep, sizeof keep);                /* (as lnp_bun_back: all of it at once) */
     else
         t->p[en.id] = (int16_t)en.to;
-    for (b = 2; b < NB; b++)
+    for (b = 14; b < NB; b++)
         blk(b);
     steps(cap[S_OUTL], 0, NB * CTL, &v[0], &v[1]);
     v[2] = peak(cap[S_OUTL], (NB - 8u) * CTL, NB * CTL);
