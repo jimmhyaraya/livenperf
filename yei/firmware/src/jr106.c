@@ -964,7 +964,7 @@ static void yei_manual(void)
 }
 
 /* Yei 0.3: the pads the framework keeps on every synth, whatever the panel's table holds there (yei_panel.h):
- * pad 1 KNOBS, pad 3 MANUAL (the ADSR where the faders stand), pad 16 SYNTH (the next list: J-106 J-MINI J-PRO J-FISA
+ * pad 1 KNOBS, pad 3 TAP (0.4: TAP TEMPO; MANUAL before), pad 16 SYNTH (the next list: J-106 J-MINI J-PRO J-FISA
  * J-C80 USER, jr_synth_jump) */
 /* (Yei 0.3, QA YEI-L-01) a pad that would load another preset (or the same again) over an unsaved edit (the asterisk):
  * the first tap only warns, a second tap of the same pad within 2 s goes (an edit is never lost to a stray tap on the
@@ -988,12 +988,43 @@ static int jr_pad_go(uint32_t p)
     return 0;
 }
 #define JR_MSG_MS 2500u                       /* (0.3.1, JJ: 1.5 s was short) */
-#define JR_PAD_MANUAL 2u
+#define JR_PAD_TAP 2u                           /* (0.4, JJ: TAP TEMPO, MANUAL before) */
+/* TAP: from the third tap the tempo of the taps (the last 4; 2 s without one starts over), as LIVEnPERF's GLO TAP
+ * (ui_layer.c glo_tap); the arpeggio and the delay follow G_BPM. An external MIDI clock leads: said so */
+static void jr_tap(void)
+{
+    static uint32_t tap[4];
+    static uint8_t ntap;
+    uint32_t n = ntap, i;
+    char b[12];
+    if (song.g[G_CLOCK]) {
+        ui_message("TAP: CLK IS EXT");
+        return;
+    }
+    if (n && fm1_ms - tap[n - 1u] > 2000u)
+        n = 0;
+    if (n == 4u) {
+        for (i = 0; i < 3u; i++)
+            tap[i] = tap[i + 1u];
+        n = 3;
+    }
+    tap[n++] = fm1_ms;
+    ntap = (uint8_t)n;
+    if (n >= 3u && tap[n - 1u] != tap[0]) {
+        song.g[G_BPM] = (int16_t)clamp((int32_t)(60000u * (n - 1u) / (tap[n - 1u] - tap[0])), GP[G_BPM].min,
+                                       GP[G_BPM].max);
+        fmt_int(b, song.g[G_BPM]);
+        str_cpy(b + str_len(b), " BPM", 5);
+        ui_say("TAP ", b);
+    } else {
+        ui_message(n == 1u ? "TAP ." : "TAP . .");
+    }
+}
 #define JR_PAD_SYNTH 15u
-static const yei_pad_t JR_PAD_FW[2] = {{"MANUAL", YEI_PAD_PERF, "MAN"}, {"SYNTH", 0, "SYN"}};
+static const yei_pad_t JR_PAD_FW[2] = {{"TAP", YEI_PAD_PERF, "TAP"}, {"SYNTH", 0, "SYN"}};
 static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
 {
-    return p == JR_PAD_MANUAL ? &JR_PAD_FW[0] : p == JR_PAD_SYNTH ? &JR_PAD_FW[1] : &pn->pad[p & 15u];
+    return p == JR_PAD_TAP ? &JR_PAD_FW[0] : p == JR_PAD_SYNTH ? &JR_PAD_FW[1] : &pn->pad[p & 15u];
 }
 /* PATCH: "J-MINI 1-24", "J-106 65-128": the 64 its top row shows now (window w) */
 static void jr_say_window(uint32_t l, uint32_t w)
@@ -1088,13 +1119,8 @@ static void jr_pad(uint32_t p)
     }
     if (p == 0u)                                        /* KNOBS: the knob page */
         jr_page_next();
-    else if (p == JR_PAD_MANUAL) {                      /* (Yei 0.3) MANUAL: the ADSR where the faders stand */
-        if (smk_fbank)                                  /* (0.3.1, JJ) the FX bank: the faders are FX, not an ADSR */
-            ui_message("MANUAL: FADERS ON ENV");
-        else {
-            yei_manual();
-            ui_message("MANUAL: FADER ADSR");
-        }
+    else if (p == JR_PAD_TAP) {                         /* (0.4, JJ) TAP TEMPO: the arpeggio's tempo from the taps */
+        jr_tap();
     } else if (p == JR_PAD_SYNTH) {                     /* (Yei 0.3) SYNTH: the next list */
         if (jr_pad_go(p))
             jr_synth_jump(1);
@@ -1525,7 +1551,7 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
         c = jr_pads ? JR_LIST_COL[jr_list_cur(TSEL)] : pg->padcol ? pg->padcol : jr_888(pg->col);   /* (JJ, 0.4: PADS
                                                          * in the synth's colour, as SYNTH) */
         pct = 1;
-    } else if (p == JR_PAD_MANUAL) {                    /* (Yei 0.3) MANUAL: white, dim (a function, not a switch) */
+    } else if (p == JR_PAD_TAP) {                       /* (0.4) TAP: white, dim (a function, not a switch) */
         c = YEI_PAD_PERF;
         pct = 0;
     } else if (p == JR_PAD_SYNTH) {                     /* (Yei 0.3) SYNTH: the colour of the list played */

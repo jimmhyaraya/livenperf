@@ -380,25 +380,29 @@ int main(int argc, char **argv)
         jr_draw();
         ycheck(!jr_pads && jr_page == 0u, "Yei 0.3.1: SYNTH from knob page 2: the next synth's page 1");
     }
-    /* MANUAL (pad 3): the ADSR where the faders stand, on every synth */
+    /* TAP (pad 3, 0.4): the tempo of the taps on every synth, from the third */
     {
         static const uint32_t G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
         int ok = 1;
         uint32_t lit;
         for (i = 0; i < 5u; i++) {
             yload(G[i] * 64u);
-            jr_host_fader[0] = 11;
-            jr_host_fader[1] = 22;
-            jr_host_fader[2] = 33;
-            jr_host_fader[3] = (int16_t)(44 + i);
+            fm1_ms += 5000u;                            /* (a new run of taps) */
             jr_pad(2);
-            ok &= TSEL->p[P_ATK] == 11 && TSEL->p[P_DEC] == 22 && TSEL->p[P_SUS] == 33 && TSEL->p[P_REL] == (int16_t)(44 + i) &&
-                  jr_caught == 0x0Fu && jr_dirty && !strcmp(ui.msg, "MANUAL: FADER ADSR");
+            ok &= !strcmp(ui.msg, "TAP .");
+            fm1_ms += 500u;
+            jr_pad(2);
+            fm1_ms += 500u;
+            jr_pad(2);
+            ok &= song.g[G_BPM] == 120 && !strcmp(ui.msg, "TAP 120 BPM");
+            fm1_ms += 400u;
+            jr_pad(2);
+            ok &= song.g[G_BPM] == 128 && !jr_dirty;     /* (3 gaps: 1400 ms) */
             jr_pad_col(jr_pn(), 2u, &lit);
             ok &= !lit;
         }
-        ycheck(ok, "Yei 0.3: MANUAL (pad 3) on the five synths: the faders' ADSR, the asterisk; its LED dim");
-        jr_host_fader[0] = jr_host_fader[1] = jr_host_fader[2] = jr_host_fader[3] = 0;
+        song.g[G_BPM] = 120;
+        ycheck(ok, "Yei 0.4: TAP (pad 3) on the five synths: 120 then 128 BPM, no asterisk; its LED dim");
     }
 
     /* PATCH layer (Yei 0.3): the top row the pages of 8, the bottom row their presets, OCT+ / OCT- the 64 after /
@@ -871,13 +875,6 @@ int main(int argc, char **argv)
         ui.force = 1;
         ui_draw();
         yshot("j106_fx_fader_msg");                     /* the VCF page, the FX fader's value on the status bar */
-        {                                               /* (0.3.1, JJ) MANUAL in the FX bank: the faders are FX */
-            int32_t a = TSEL->p[P_ATK];
-            smk_fbank = 1;
-            jr_pad(JR_PAD_MANUAL);
-            ycheck(TSEL->p[P_ATK] == a && str_eq(ui.msg, "MANUAL: FADERS ON ENV"),
-                   "MANUAL with FADERS FX: the ADSR untouched, it says so (0.3.1)");
-        }
         smk_fbank = 0;
         ui.msg_t = 0;
         smk_master = 724;
