@@ -44,17 +44,29 @@ static void vd_top(const char *what, uint32_t lv)  /* the header: pick, transpor
         vg_rect(474 - w - 46, 14, 6, 10, VS_RE);
     vg_rect(0, 37, 480, 1, VS_SEP);
 }
+#if LNP_V23
+/* (2.3, the core's UX D6) the drums' four pages as SEQ and SELECT walk them: GROOVE > GRID > KIT > DRUM */
+#define VD_NT 4u
+static const char *const VD_TAB[4] = {"GROOVE", "GRID", "KIT", "DRUM"};
+static int vd_tab_x(uint32_t k) { return 6 + (int)k * 84; }
+#define VD_TW 80
+static uint32_t vd_at(void) { return vr_on() ? 0u : (uint32_t)drum_page % 3u + 1u; }
+#else
+#define VD_NT 3u
 static const char *const VD_TAB[3] = {"GRID", "DRUM KIT", VT("SOUND", "PRESET")};
 static int vd_tab_x(uint32_t k) { return 10 + (int)k * 110; }
+#define VD_TW 104
+static uint32_t vd_at(void) { return drum_page; }
+#endif
 static void vd_tabs(const char *right)
 {
     uint32_t k;
-    for (k = 0; k < 3u; k++) {
+    for (k = 0; k < VD_NT; k++) {
         int x = vd_tab_x(k);
-        if (k == drum_page)
-            vg_rect(x, 42, 104, 25, VS_AM), vg_text(VD_TAB[k], x + 52, 46, VG_BOLD, 0x000000, VG_CENTER);
+        if (k == vd_at())
+            vg_rect(x, 42, VD_TW, 25, VS_AM), vg_text(VD_TAB[k], x + VD_TW / 2, 46, VG_BOLD, 0x000000, VG_CENTER);
         else
-            vg_frame(x, 42, 104, 25, 1, VS_SEP), vg_text(VD_TAB[k], x + 52, 46, VG_BOLD, VS_MID, VG_CENTER);
+            vg_frame(x, 42, VD_TW, 25, 1, VS_SEP), vg_text(VD_TAB[k], x + VD_TW / 2, 46, VG_BOLD, VS_MID, VG_CENTER);
     }
     vg_text(right, 470, 46, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 68, 480, 1, VS_SEP);
@@ -141,40 +153,65 @@ static void vd_bar(int d)                          /* <BAR BAR>: the bar of 16 s
 }
 
 /* ---- KIT, SOUND: the 16 sounds as the pads ---- */
+#if LNP_V23
+#define VD_CP 33                                   /* (KIT, DRUM: a line under the pads, TUNED, "TUNE, DECAY: THIS KIT") */
+#else
+#define VD_CP 36
+#endif
 static void vd_cells(void)
 {
     uint32_t i;
+#if LNP_V23
+    {                                              /* (Jim) this kit's TUNE / DECAY kept, in every bank; (UX) TUNED on
+                                                    * the line under the pads, with air */
+        int t = lnp_dtw_tuned(drum_kit()), w = t ? vg_text_width("TUNED", VG_SMALL) : 0,
+            w2 = drum_page == 2u ? vg_text_width("TUNE, DECAY: THIS KIT", VG_SMALL) : 0, x = 240 - (w + w2 + (t && w2 ? 24 : 0)) / 2;
+        if (t)
+            vg_text("TUNED", x, 204, VG_SMALL, VS_AM, VG_LEFT), x += w + 24;
+        if (w2)
+            vg_text("TUNE, DECAY: THIS KIT", x, 204, VG_SMALL, VS_DIM, VG_LEFT);
+    }
+#endif
     for (i = 0; i < DRUM_LANES; i++) {
-        int x = 6 + (int)(i % 4u) * 118, y = 72 + (int)(i < 8u ? 2u + i / 4u : (i - 8u) / 4u) * 36;
+        int x = 6 + (int)(i % 4u) * 118, y = 72 + (int)(i < 8u ? 2u + i / 4u : (i - 8u) / 4u) * VD_CP;
         /* (QA VB-11) as the VIBE's pads (livenperf.c, VIBE_EV_PAD): 9-12 and 13-16 above, 1-4 and 5-8 below */
+#if LNP_V23
+        int sel = drum_page == 2u && i == drum_lane;   /* (UX 2.3: KIT picks no drum, no frame there) */
+#else
         int sel = i == drum_lane;
+#endif
         char b[20];
-        vg_rect(x, y, 112, 32, pad_lit[i] ? VS_AM : sel ? 0x2A1A10 : 0x141414);
-        vg_frame(x, y, 112, 32, sel ? 2 : 1, sel ? VS_RE : VS_SEP);
+        vg_rect(x, y, 112, VD_CP - 4, pad_lit[i] ? VS_AM : sel ? 0x2A1A10 : 0x141414);
+        vg_frame(x, y, 112, VD_CP - 4, sel ? 2 : 1, sel ? VS_RE : VS_SEP);
         fmt_int(b, (int32_t)i + 1);
         vg_text(b, x + 8, y + 8, VG_SMALL, pad_lit[i] ? 0x000000 : VS_DIM, VG_LEFT);
         str_cpy(b, LANE_NAME[i], sizeof b);
         vg_text(b, x + 30, y + 8, VG_SMALL, pad_lit[i] ? 0x000000 : sel ? VS_HI : VS_MID, VG_LEFT);
+#if LNP_V23
+        if (drum_tune[i] || drum_dec[i])           /* (UX 2.3: tuned or its decay moved, kept whichever is chosen) */
+            vg_rect(x + 96, y + (VD_CP - 4) / 2 - 5, 10, 10, pad_lit[i] ? 0x000000 : VS_AM);
+#else
         if (drum_page == 2u && (drum_tune[i] || drum_dec[i]))
             vg_rect(x + 102, y + 4, 6, 6, VS_AM);  /* (tuned or shortened / lengthened) */
+#endif
     }
 }
 static void vd_cells_touch(int x, int y)
 {
     uint32_t c, r, l;
-    if (y < 72 || y >= 216 || x < 6 || x >= 6 + 4 * 118)
+    if (y < 72 || y >= 72 + 4 * VD_CP || x < 6 || x >= 6 + 4 * 118)
         return;
-    c = (uint32_t)(x - 6) / 118u, r = (uint32_t)(y - 72) / 36u, l = (r < 2u ? 8u + r * 4u : (r - 2u) * 4u) + c;
+    c = (uint32_t)(x - 6) / 118u, r = (uint32_t)(y - 72) / (uint32_t)VD_CP, l = (r < 2u ? 8u + r * 4u : (r - 2u) * 4u) + c;
     drum_lane = (uint8_t)l, ui.force = 1;
     drum_hear(l);
 }
 
 /* ---- GROOVES ---- */
 static uint8_t vr_first;
-static void vr_preview(uint32_t g, int x0, int y0, int w0, int h0)   /* a groove's cells, its sounds in use a row each */
+static void vr_cells_draw(uint32_t cell[DRUM_LANES][4], uint32_t len, int x0, int y0, int w0, int h0)
 {
-    uint32_t cell[DRUM_LANES][4], div = 2, len = lnp_groove_cells(g, cell, &div), l, i, n = 0, rh, w;
-    int y = y0;
+    uint32_t l, i, n = 0, rh, w;
+    int y = y0, lx = 0;
     vg_frame(x0, y0, w0, h0, 1, VS_SEP);
     if (!len) {
         vg_text("EMPTY", x0 + w0 / 2, y0 + h0 / 2 - 8, VG_SMALL, VS_DIM, VG_CENTER);
@@ -184,19 +221,109 @@ static void vr_preview(uint32_t g, int x0, int y0, int w0, int h0)   /* a groove
         n += (cell[l][0] | cell[l][1] | cell[l][2] | cell[l][3]) != 0u;
     rh = n ? (uint32_t)(h0 - 8) / n : 1u;
     rh = rh > 22u ? 22u : rh;
-    w = (uint32_t)(w0 - 8) / (len > 16u ? (len + 15u) / 16u * 16u : 16u);
+    lx = rh >= 12u ? 44 : 0;                       /* (UX 2.3: the rows named, KICK, SNARE, HAT, as the FM-1's) */
+    w = (uint32_t)(w0 - 8 - lx) / (len > 16u ? (len + 15u) / 16u * 16u : 16u);
     y += 4;
     for (l = 0; l < DRUM_LANES; l++) {
         if (!(cell[l][0] | cell[l][1] | cell[l][2] | cell[l][3]))
             continue;
+        if (lx) {
+            char nm[8];
+            uint32_t k;
+            str_cpy(nm, LANE_SHORT[l], sizeof nm);
+            for (k = 0; nm[k]; k++)
+                nm[k] = (char)(nm[k] >= 'a' && nm[k] <= 'z' ? nm[k] - 32 : nm[k]);
+            vg_text(nm, x0 + 4, y + (int)rh / 2 - 8, VG_SMALL, VS_MID, VG_LEFT);
+        }
         for (i = 0; i < len; i++) {
             uint32_t v = LNP_CELL(cell, l, i);
-            vg_rect(x0 + 4 + (int)(i * w), y, (int)(w > 3u ? w - 1u : w), (int)(rh > 2u ? rh - 2u : 1u),
+            vg_rect(x0 + 4 + lx + (int)(i * w), y, (int)(w > 3u ? w - 1u : w), (int)(rh > 2u ? rh - 2u : 1u),
                     v == 3u ? 0xFFE2B0 : v == 2u ? VS_AM : v ? 0xB07020 : i % 4u == 0u ? 0x2A2016 : 0x1A140E);
         }
         y += (int)rh;
     }
 }
+static void vr_preview(uint32_t g, int x0, int y0, int w0, int h0)   /* a groove's cells, its sounds in use a row each */
+{
+    uint32_t cell[DRUM_LANES][4], div = 2, len = lnp_groove_cells(g, cell, &div);
+    vr_cells_draw(cell, len, x0, y0, w0, h0);
+}
+#if LNP_V23
+/* (2.3, UX D1) the list is the bank's drums, loaded as KNOB 1 turns (lnp_drum_ix: 0 OFF, 1 KEYS, 1 + the groove); the
+ * preview is the drum steps as they are now, the one heard and edited (the core's lnp_graph_grv) */
+static void vr_now(int x0, int y0, int w0, int h0)
+{
+    static const uint8_t V_OF[4] = {1, 2, 2, 3};
+    uint32_t cell[DRUM_LANES][4], ix = lnp_drum_ix(), len = trk_len(TDRUM), l, i;
+    if (ix < 2u) {
+        vg_frame(x0, y0, w0, h0, 1, VS_SEP);
+        vg_text(ix ? "KEYS: NO GROOVE PLAYS" : "DRUMS OFF", x0 + w0 / 2, y0 + h0 / 2 - 22, VG_SMALL, VS_MID, VG_CENTER);
+        vg_text("KNOB 1: PICK A GROOVE", x0 + w0 / 2, y0 + h0 / 2 + 2, VG_SMALL, VS_DIM, VG_CENTER);
+        return;
+    }
+    memset(cell, 0, sizeof cell);
+    for (l = 0; l < DRUM_LANES; l++)
+        for (i = 0; i < len && i < NSTEP; i++)
+            if (dstep_has(&TDRUM->dstep[i], l))
+                cell[l][i >> 4] |= (uint32_t)V_OF[dstep_lvl(&TDRUM->dstep[i], l) & 3u] << 2u * (i & 15u);
+    for (l = 0; l < DRUM_LANES; l++)
+        if (cell[l][0] | cell[l][1] | cell[l][2] | cell[l][3])
+            break;
+    if (l == DRUM_LANES) {
+        vg_frame(x0, y0, w0, h0, 1, VS_SEP);
+        vg_text("EMPTY: SEQ OPENS GRID,", x0 + w0 / 2, y0 + h0 / 2 - 22, VG_SMALL, VS_MID, VG_CENTER);
+        vg_text("EDIT IT, HOLD DATA PUSH", x0 + w0 / 2, y0 + h0 / 2 + 2, VG_SMALL, VS_DIM, VG_CENTER);
+        return;
+    }
+    vr_cells_draw(cell, len, x0, y0, w0, h0);
+}
+static void vr_draw_mid(void)
+{
+    uint32_t n = LNP_NGALL + 2u, ix = lnp_drum_ix(), r;
+    int f = (int)ix - 2;
+    char b[28];
+    f = f < 0 ? 0 : f > (int)n - 6 ? (int)n - 6 : f;
+    vr_first = (uint8_t)f;
+    for (r = 0; r < 6u && (uint32_t)f + r < n; r++) {
+        uint32_t k = (uint32_t)f + r, g = k >= 2u ? k - 1u : 0u, cell[DRUM_LANES][4], div = 2, len = 0;
+        int y = 72 + (int)r * 24, on = k == ix;
+        if (on)
+            vg_rect(0, y, 244, 23, VS_AM);
+        if (!g)
+            str_cpy(b, k ? "KEYS" : "OFF", sizeof b);
+        else if (on)
+            lnp_grv_label(b, g);                   /* ("BALAD  EDITED": the steps changed, not stored) */
+        else
+            lnp_groove_name(g, b);
+        if (on && vg_text_width(b, VG_BIG) <= 150)  /* (the marked row read at 1 m, as the lists') */
+            vg_text(b, 10, y - 1, VG_BIG, 0x000000, VG_LEFT);
+        else
+            vg_text(b, 10, y + 4, VG_MED, on ? 0x000000 : !g ? VS_MID : g > LNP_NGROOVE ? VS_AM : VS_HI, VG_LEFT);
+        if (g)
+            len = lnp_groove_cells(g, cell, &div);
+        if (!g) {
+            b[0] = 0;
+        } else if (len) {
+            fmt_int(b, (int32_t)len);
+            str_cpy(b + str_len(b), " X ", 4);
+            str_cpy(b + str_len(b), N_SDIV[div % NELEM(N_SDIV)], 6);
+        } else {
+            str_cpy(b, "EMPTY", sizeof b);
+        }
+        if (!(on && lnp_grv_edited()))
+            vg_text(b, 236, y + 5, VG_SMALL, on ? 0x000000 : VS_DIM, VG_RIGHT);
+    }
+    vr_now(254, 72, 216, 140);
+}
+static void vr_touch(int x, int y)
+{
+    if (x < 244 && y >= 72 && y < 72 + 6 * 24) {   /* a row: KNOB 1 to it (loaded, as the knob does) */
+        uint32_t k = vr_first + (uint32_t)(y - 72) / 24u, ix = lnp_drum_ix();
+        if (k <= LNP_NGALL + 1u && k != ix)
+            lnp_knob(GR_LGRV, 0, (int32_t)k - (int32_t)ix), ui.force = 1;
+    }
+}
+#else
 static void vr_draw_mid(void)
 {
     uint32_t n = LNP_NGALL, sel = lnp_grv_sel, r;
@@ -230,6 +357,7 @@ static void vr_touch(int x, int y)
             lnp_knob(GR_LGRV, 0, (int32_t)g - (int32_t)lnp_grv_sel), ui.force = 1;
     }
 }
+#endif
 
 static void vd_draw(void)
 {
@@ -237,6 +365,20 @@ static void vd_draw(void)
     char b[32];
     if (vr_on()) {
         uint32_t n = LNP_NGALL;
+#if LNP_V23
+        uint32_t ix = lnp_drum_ix();
+        (void)n;
+        vd_top("DRUMS  DR", lnp_pick_lv());
+        if (ix >= 2u) {
+            str_cpy(b, "GRV ", sizeof b);
+            fmt_int(b + 4, (int32_t)ix - 1);
+            str_cpy(b + str_len(b), "/", 2);
+            fmt_int(b + str_len(b), (int32_t)LNP_NGALL);
+        } else {
+            str_cpy(b, ix ? "KEYS" : "OFF", sizeof b);
+        }
+        vd_tabs(b);
+#else
         vd_top("GROOVES", lnp_pick_lv());
         vg_rect(10, 42, 104, 25, VS_AM), vg_text("GROOVES", 62, 46, VG_BOLD, 0x000000, VG_CENTER);
         fmt_int(b, (int32_t)lnp_grv_sel);
@@ -245,6 +387,7 @@ static void vd_draw(void)
         str_cpy(b + str_len(b), "   K6 SEQ", 10);
         vg_text(b, 470, 46, VG_SMALL, VS_MID, VG_RIGHT);
         vg_rect(0, 68, 480, 1, VS_SEP);
+#endif
         vr_draw_mid();
     } else {
         uint32_t kit = drum_kit();
@@ -261,11 +404,24 @@ static void vd_draw(void)
                 fmt_int(b + str_len(b), (int32_t)((len + 15u) / 16u));
             }
             vd_tabs(b);
+#if LNP_V23
+            if (!lnp_drum_grv()) {                 /* (2.3, UX D2) OFF, KEYS: no grid, what to do */
+                vg_text(lnp_drum_ix() ? "KEYS: NO GROOVE PLAYS" : "DRUMS OFF", 240, 110, VG_BOLD, VS_MID, VG_CENTER);
+                vg_text("GROOVE'S KNOB 1: PICK ONE", 240, 140, VG_SMALL, VS_DIM, VG_CENTER);
+            } else
+#endif
             vd_grid();
         } else {
+#if LNP_V23
+            (void)kit;
+            lnp_drum_title(b);                     /* (UX K1 / K2) "KIT 9  80S", "KICK - 80S": the kit whole */
+            vd_tabs("");
+            vg_text(b, 474, 46, VG_SMALL, VS_HI, VG_RIGHT);
+#else
             str_cpy(b, "KIT ", sizeof b);
             fmt_int(b + 4, (int32_t)kit + 1);
             vd_tabs(b);
+#endif
             vd_cells();
         }
     }
@@ -289,6 +445,16 @@ static void vd_touch(int x, int y)
 {
     if (y >= 282) {
         vd_key(x / 80);
+#if LNP_V23
+    } else if (y >= 40 && y < 68) {                /* a tab: GROOVE, GRID, KIT, DRUM (as SEQ / SELECT walk them; HOME
+                                                    * still back where the drums were opened: lnp_drum_go) */
+        uint32_t k;
+        for (k = 0; k < VD_NT; k++)
+            if (x >= vd_tab_x(k) && x < vd_tab_x(k) + VD_TW && k != vd_at())
+                lnp_drum_go(vd_at(), k);
+    } else if (vr_on()) {
+        vr_touch(x, y);
+#else
     } else if (vr_on()) {
         vr_touch(x, y);
     } else if (y >= 40 && y < 68) {                /* a tab: GRID, DRUM KIT, SOUND (as SEQ / EDIT walk them) */
@@ -296,7 +462,11 @@ static void vd_touch(int x, int y)
         for (k = 0; k < 3u; k++)
             if (x >= vd_tab_x(k) && x < vd_tab_x(k) + 104 && k != drum_page)
                 drum_page = (uint8_t)k, ui.msg_t = 0, ui.force = 1;
+#endif
     } else if (!drum_page) {
+#if LNP_V23
+        if (lnp_drum_grv())                        /* (OFF, KEYS: no grid) */
+#endif
         vd_grid_touch(x, y);
     } else {
         vd_cells_touch(x, y);

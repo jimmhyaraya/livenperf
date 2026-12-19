@@ -19,13 +19,16 @@
 #define WEB_UI_EXTERN
 #endif
 #ifndef LNP_VERSION
-#define LNP_VERSION "2.2"             /* (INFO, the splash: the VIBE port's own; a release passes -DLNP_VERSION) */
+#define LNP_VERSION "2.3"             /* (INFO, the splash: the VIBE port's own; a release passes -DLNP_VERSION) */
 #endif
 #ifndef LNP_V21
 #define LNP_V21 1                 /* (2.1, Jim 2026-12-18: presets first) PRESET, BANK, BANK LIST on the port's screens (the core 2.1, a6de79f) */
 #endif
 #ifndef LNP_V22
 #define LNP_V22 1                 /* (2.2, Jim 2026-12-18) STAGE read at 1 m (UX ux/lectura-1m 15), four lists */
+#endif
+#ifndef LNP_V23
+#define LNP_V23 1                 /* (2.3, the core claude/v23) the drums: GROOVE loads, OFF / KEYS, four pages, a kit TUNED */
 #endif
 #if LNP_V21
 #define VT(old, new) new          /* (2.1) the port's words: SOUND > PRESET, SONG > BANK, SETLIST > BANK LIST */

@@ -168,6 +168,8 @@ static void vg_knobs(void)                         /* the four values as the cor
         char v[20];
         int hid = vg_hidden((uint32_t)c);
         str_cpy(v, str_eq(vg_col[c].val, "CALIB") ? "---" : vg_col[c].val, sizeof v);   /* (CALIB: not a VIBE's) */
+        if (vg_col[c].un[0] >= 'A' && vg_col[c].un[0] <= 'Z' && v[0] && str_len(v) + 1u < sizeof v)
+            str_cpy(v + str_len(v), " ", 2);       /* (UX 2.3: a word, "USER 3 EMPTY"; a unit stays on: "80%") */
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
         {
@@ -279,6 +281,8 @@ static void vg_rows(void)
         if (!vg_col[c].ok || !vg_col[c].lb[0] || vg_hidden((uint32_t)c))
             continue;
         str_cpy(v, str_eq(vg_col[c].val, "CALIB") ? "---" : vg_col[c].val, sizeof v);   /* (CALIB: not a VIBE's) */
+        if (vg_col[c].un[0] >= 'A' && vg_col[c].un[0] <= 'Z' && v[0] && str_len(v) + 1u < sizeof v)
+            str_cpy(v + str_len(v), " ", 2);       /* (UX 2.3: a word, "USER 3 EMPTY"; a unit stays on: "80%") */
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
         vg_rect(4, y + 4, 4, 28, VS_TCOL[c]);
