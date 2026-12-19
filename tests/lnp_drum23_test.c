@@ -241,8 +241,8 @@ int main(void)
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          fm1_ms += 1000; knob_now(EN_K1, 1);
          CHECK(msg_is("NOT SAVED: AGAIN TO GO"), "D4: asked");
-         fm1_ms += 3000; knob_now(EN_K1, 1);
-         CHECK(lnp_drum_grv() == 1u && msg_is("NOT SAVED: AGAIN TO GO"), "D4: after the 2 s: asked again"));
+         fm1_ms += 4000; knob_now(EN_K1, 1);         /* (2.3.1: the question's window 3.5 s, was 2 s) */
+         CHECK(lnp_drum_grv() == 1u && msg_is("NOT SAVED: AGAIN TO GO"), "D4: after the 3.5 s: asked again"));
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit(); lnp_open_graph(GR_LSCN2); frames(2);
          fm1_ms += 1000; knob_now(EN_K2, 1);
          CHECK(msg_is("NOT SAVED: AGAIN TO GO") && lnp_drum_grv() == 1u, "D4: DRUMS 3/5's KNOB 2 asks too");

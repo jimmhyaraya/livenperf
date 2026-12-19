@@ -1262,8 +1262,8 @@ int main(int argc, char **argv)
              CHECK(!song.playing && lnp_cur == c && lnp_cue == LNP_NONE && NSV_ASKED() && lnp_snd_edited(0) &&
                    trk[0].p[P_ATK] == a, "20 STOP %u: not loaded, NOT SAVED, the edit kept (bank %u, cue %u, edited %d, "
                    "%s)", i, lnp_cur, lnp_cue, lnp_snd_edited(0), MSG_NOW());
-             if (i) {                                   /* (2 s gone: a question again, not an answer) */
-                 fm1_ms += 2500; frames(2);
+             if (i) {                                   /* (3.5 s gone (2.3.1, was 2 s): a question again, not an answer) */
+                 fm1_ms += 3500; frames(2);
                  fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
                  CHECK(lnp_cur == c && NSV_ASKED() && lnp_snd_edited(0), "20 STOP: after 2 s the wheel asks again (%u, "
                        "%s)", lnp_cur, MSG_NOW());

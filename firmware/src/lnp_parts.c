@@ -1483,10 +1483,37 @@ UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of
     lnp_cap_nobpm = 0;                                   /* edited not stored asks, V21-04) */
     return u;
 }
+/* (2.3.1, UX guardado-2.3.1: what was saved, then where) two messages one after the other: the first UI_MSG_T, the
+ * second LNP_MSG_SAVED once the first has gone by itself (another message over it: the second not shown) */
+static char lnp_mq1[24], lnp_mq2[24];
+UI_SMALL static void lnp_say2(const char *a, const char *b)
+{
+    ui_message(a);
+    ui.msg_t = UI_MSG_T;
+    str_cpy(lnp_mq1, ui.msg, sizeof lnp_mq1);
+    str_cpy(lnp_mq2, b, sizeof lnp_mq2);
+}
+UI_SMALL static void lnp_say_saved(const char *a)        /* a save's result: 2.5 s */
+{
+    lnp_mq2[0] = 0;
+    ui_message(a);
+    ui.msg_t = LNP_MSG_SAVED;
+}
+UI_SMALL static void lnp_mq_poll(void)                   /* (lnp_poll, every frame) */
+{
+    if (!lnp_mq2[0] || ui.msg_t)
+        return;
+    if (str_eq(ui.msg, lnp_mq1)) {
+        ui_message(lnp_mq2);
+        ui.msg_t = LNP_MSG_SAVED;
+    }
+    lnp_mq2[0] = 0;
+}
 UI_SMALL static void lnp_nsv_ask(uint32_t key)          /* the question, asked by key */
 {
     lnp_nsv = fm1_ms | 1u, lnp_nsv_key = key;
     ui_message("NOT SAVED: AGAIN TO GO");
+    ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);       /* (2.3.1: shown as long as it can be answered) */
 }
 UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can ask for a bank (the cue held's answer) */
 {
@@ -1524,7 +1551,7 @@ UI_SMALL static int lnp_nsv_hold(uint32_t to)            /* to: where (the set's
                                                          * first, lost by no bank change) */
     if ((lnp_cue != LNP_NONE && lnp_cue_ok) || !lnp_nsv_lost())
         return 0;
-    if (lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000 &&
+    if (lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= LNP_NSV_MS &&
         (lnp_nsv_key == key || (lnp_nsv_key >> 16 == LNP_NS_CUE && (lnp_nsv_key & 0xFFFFu) == (key & 0xFFFFu)))) {
         lnp_nsv = 0, lnp_nsv_key = 0;                    /* (the same control, the same bank: the answer) */
         return 0;
@@ -1566,7 +1593,7 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
         return;
     }
     if (!lnp_show && n != (int32_t)lnp_scene && lnp_unsaved() &&   /* rehearsal, edits not saved: a new scene may */
-        !(lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000 && lnp_nsv_key == key)) {   /* load over them: asked; the same
+        !(lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= LNP_NSV_MS && lnp_nsv_key == key)) {   /* load over them: asked; the same
                                                          * control for the same part again within 2 s goes */
         lnp_nsv_ask(key);
         return;

@@ -77,13 +77,17 @@ static void lnp_trk_snd(int32_t d);
 /* (1.4.2, Jim on the FM-1: the messages went by in ~0.3 s) the UI's timers (ui_timers) count ticks of UI_TICK_MS of the
  * clock, not frames: the FM-1's loop turns ~130 times a second, the emulator's 60. UI_MS_TICKS 1: the FM-1, the SMK and
  * the emulator (build.py, livenperf_web.c); 0: the host tests, a frame a tick. A message 1.5 s, a question (SAVE
- * twice) shown while it is armed, 2.5 s */
+ * twice) shown while it is armed, 2.5 s. (2.3.1, Jim: a third longer at least; UX's guardado-2.3.1: a message 2 s,
+ * STAGE's 2.4 s, a save's result 2.5 s, a question and NOT SAVED 3.5 s, its answer as long as it is shown) */
 #ifndef UI_MS_TICKS
 #define UI_MS_TICKS 0
 #endif
 #define UI_TICK_MS 20u
-#define UI_MSG_T 75u
-#define UI_ARM_T 125u
+#define UI_MSG_T 100u
+#define UI_ARM_T 175u
+#define LNP_MSG_STAGE 120u
+#define LNP_MSG_SAVED 125u
+#define LNP_NSV_MS 3500
 static int lnp_act_knob(uint32_t slot, int32_t steps);
 static void lnp_latch_off(void);                                 /* (lnp_midi.c; lnp_parts.c at a song change) */
 static void lnp_act_cols(uint32_t from);

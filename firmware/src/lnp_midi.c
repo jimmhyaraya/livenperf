@@ -296,6 +296,7 @@ UI_SMALL static void lnp_poll(void)
     int lib = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LLIB;
     AUDIO_DUCK_TICK();                                   /* (1.4.2: the output back after a flash write, felucca.c) */
     lnp_dtw_poll();                                      /* (2.3: the drums' TUNE / DECAY, the kit's; lnp_dtw.c) */
+    lnp_mq_poll();                                       /* (2.3.1: a second message after the first, lnp_parts.c) */
     if (lib && !lib_was && lnp_cur != LNP_NONE && !lnp_lib_back)
         lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST; 2.1,
                                                           * QA N21-03: not back by HOME from a preset's page, its row) */

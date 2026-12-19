@@ -47,7 +47,7 @@ UI_SMALL static void lnp_step(int32_t d)
     int32_t p = lnp_at(lnp_cur, lnp_spos), i = lnp_cue != LNP_NONE ? lnp_at(lnp_cue, lnp_qpos) : p;
     if (!lnp_set.n || (i >= 0 && (i + d < 0 || i + d >= (int32_t)lnp_set.n))) {
         ui_message(!lnp_set.n ? "THE LIST IS EMPTY" : d < 0 ? "FIRST BANK" : "LAST BANK");   /* (said, not silent; */
-        ui.msg_t = 90;                                   /* long enough to be read on stage: QA, Jim 2026-12-06) */
+        ui.msg_t = LNP_MSG_STAGE;                        /* long enough to be read on stage: QA, Jim 2026-12-06) */
         return;
     }
     if (i < 0 && lnp_spos < lnp_set.n)                   /* (taken out of the set: from the place it left, QA 16-dic) */
@@ -1024,11 +1024,16 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
             ui_message("STOP TO SAVE");
             return;
         }
-        lnp_ask = 0;
         if (lnp_grv_edited()) {                          /* (2.3: the GRID edited goes with the bank, as SAVE held) */
             uint32_t u = 0;
-            (void)lnp_grv_keep(&u);
+            const char *gm = lnp_grv_keep(&u);
+            if (gm) {                                    /* (2.3.1, Auditor L: no USER free, not stored: said, still */
+                ui_message(gm);                          /* asked, nothing lost; EDIT drops it, HOME stays) */
+                ui.force = 1;
+                return;
+            }
         }
+        lnp_ask = 0;
         if (lnp_put(lnp_cur, 1) == 2) {
             ui_message("SAVE FAILED");
             ui.force = 1;
@@ -1445,8 +1450,68 @@ UI_SMALL static void lnp_level_down(uint32_t g)
 /* SAVE tapped: into what is on the screen (a level down). STAGE: the lists (2.2: always BANK PRESETS); BANK PRESETS:
  * the marked preset's EDIT pages; TRACKS (MIX, the bank's level): BANK PRESETS; a bank's page: a level down (BANK,
  * NAME, LAYER: BANK PRESETS, as 2.1's PLACES); a preset's page (no level below): how to save */
+/* SAVE held 1 s, stopped, a bank loaded (2.3.1, Jim; UX guardado-2.3.1): what is on the screen saved, said what and
+ * where. A preset's own pages, its sound edited: the preset, then the bank (lnp_preset_save). Elsewhere the bank, the
+ * GRID edited with it (its groove into a USER first, 2.3 UX D3; a USER groove other banks play: asked first, 0xCA);
+ * a preset edited left out: said after BANK SAVED. Also SAVE tapped over its question (lnp_save_tap) */
+#define LNP_ARM_GSAVE 0xCAu
+UI_SMALL static void lnp_save_held(void)
+{
+    const char *gm = 0;
+    uint32_t u = 0, g, o;
+    if (lnp_preset_save())
+        return;
+    g = lnp_drum_grv();
+    if (lnp_grv_edited() && g > LNP_NGROOVE && (o = lnp_ugr_in(g - LNP_NGROOVE - 1u, lnp_cur)) != 0u &&
+        ui.arm != LNP_ARM_GSAVE) {                       /* (C2: a USER groove other banks play: "STORE USER 1 IN 3
+                                                          * BANKS", SAVE again stores it) */
+        char m[28];
+        str_cpy(m, "STORE USER 1 IN ", sizeof m);
+        m[11] = (char)('0' + (g - LNP_NGROOVE) % 10u);
+        fmt_int(m + 16, (int32_t)o + 1);
+        str_cpy(m + str_len(m), " BANKS", sizeof m - str_len(m));
+        ui.arm = (uint8_t)LNP_ARM_GSAVE, ui.arm_t = UI_ARM_T;
+        lnp_say_saved(m);
+        ui.msg_t = UI_ARM_T;
+        return;
+    }
+    ui.arm = 0, ui.arm_t = 0;
+    if (lnp_grv_edited())                                /* (2.3, UX D3: the GRID edited: its groove into a USER, the */
+        gm = lnp_grv_keep(&u);                           /* bank on it, then the bank; no USER free: said, not stored) */
+    if (lnp_put(lnp_cur, 1) != 0) {
+        ui_message("SAVE FAILED");
+        return;
+    }
+    lnp_set_save();
+    if (gm) {
+        if (str_eq(gm, "NO FREE USER GROOVE"))
+            lnp_say2(gm, "CLEAR ONE IN GROOVE");         /* (C3; the bank saved, the GRID's edit kept) */
+        else
+            lnp_say_saved(gm);
+    } else if (!str_eq(lnp_saved_msg(), "BANK SAVED")) {
+        lnp_say2("BANK SAVED", "PRESET NOT STORED");     /* (A: was SAVED: PRESET UNSTORED; not UX's PRESET EDIT: NOT
+                                                          * STORED: the SMK names EDIT as its button, BT) */
+    } else if (u) {
+        char m[24];                                      /* (23 letters, ui.msg's room) */
+        str_cpy(m, "GRV USER 1 + BANK SAVED", sizeof m);
+        m[9] = (char)('0' + u % 10u);
+        lnp_say_saved(m);
+    } else {
+        lnp_say_saved("BANK SAVED");
+    }
+}
 UI_SMALL static int lnp_save_tap(void)
 {
+    if ((ui.arm == LNP_ARM_PSAVE || ui.arm == LNP_ARM_GSAVE) && lnp_cur != LNP_NONE) {   /* (2.3.1: the store's
+                                                          * question, SAVE again its yes) */
+        if (lnp_audio_busy()) {
+            ui.arm = 0;
+            ui_message("STOP TO SAVE");
+        } else {
+            lnp_save_held();
+        }
+        return 1;
+    }
     if (lnp_stage && lnp_cur == LNP_NONE) {            /* no song (an empty unit): the picker on NEW SONG (1.2.1; before,
                                                          * a new one at once, Jim O8) */
         lnp_open_graph(GR_LSET);
@@ -1780,27 +1845,8 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
             ui_message("NO BANK: BANKS > SAVE");
         else if (lnp_audio_busy())                       /* (2.2, Auditor L-1: COUNT IN / WAIT 1 too) */
             ui_message("STOP TO SAVE");                  /* (robustness 2: a flash erase silences ~50 ms) */
-        else {
-            const char *gm = 0;
-            uint32_t u = 0;
-            if (lnp_grv_edited())                        /* (2.3, UX D3: the GRID edited: its groove into a USER, the */
-                gm = lnp_grv_keep(&u);                   /* bank on it, then the bank; no USER free: said, not stored) */
-            if (lnp_put(lnp_cur, 1) == 0) {
-                lnp_set_save();
-                if (gm) {
-                    ui_message(gm);
-                } else if (u && str_eq(lnp_saved_msg(), "BANK SAVED")) {
-                    char m[24];                          /* (23 letters, ui.msg's room) */
-                    str_cpy(m, "GRV USER 1 + BANK SAVED", sizeof m);
-                    m[9] = (char)('0' + u % 10u);
-                    ui_message(m);
-                } else {
-                    ui_message(lnp_saved_msg());         /* (1.4.3: a sound's edit not with it, said) */
-                }
-            } else {
-                ui_message("SAVE FAILED");
-            }
-        }
+        else
+            lnp_save_held();
     } else if (l == LY_STEP) {                           /* SEQ held: the keys pick scenes and sounds */
         lnp_kb_pick = (uint8_t)d;
         while (d && lk_r != lk_w) {

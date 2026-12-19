@@ -406,6 +406,13 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stage22_${b%%:*}" tests/lnp_stage22_test.c -lm &&
     run "LIVEnPERF 2.2 (${b%%:*}): STAGE at 1 m: the bank in its colour, the amber band, the knobs, the bank line, no bulb, SHOW" "$OUT/lnp_stage22_${b%%:*}"
 done
+# LIVEnPERF 2.3.1 (Jim; UX guardado-2.3.1): SAVE held saves what is on the screen (a preset's page: the preset, then
+# the bank), says what and where in two messages, asks over a USER sound other banks play; the messages' times
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_231s_${b%%:*}" tests/lnp_231s_test.c -lm &&
+    run "LIVEnPERF 2.3.1 (${b%%:*}): SAVE held: the preset on its pages (U01 new or its own, asked over other banks), else the bank; two messages; their times" "$OUT/lnp_231s_${b%%:*}"
+done
 # LIVEnPERF 2.3 (UX bateria-propuesta-2.3): the drums' branch, FM-1 and SMK-37, ASan + UBSan: GROOVE's KNOB 1 loads (OFF,
 # KEYS, the grooves), the GRID the bank's groove or what to do, EDITED and SAVE held into a USER, NOT SAVED before the
 # groove changes, KNOB 4 STORE / CLEAR, HOME back where the drums were opened (four ways), SEQ round the four pages

@@ -522,7 +522,7 @@ int main(void)
                 frames(3);
                 CHECK(lnp_cur == c0 && lnp_cue == LNP_NONE && trk[0].p[P_LEVEL] == lv - 7 &&
                           !strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"), "QF-04 (%u): asked, nothing loaded (%s)", k, ui.msg);
-                fm1_ms += 2100;                          /* (its 2 s over: asks again) */
+                fm1_ms += 3600;                          /* (its 3.5 s over, 2.3.1 (was 2 s): asks again) */
                 if (k == 0)
                     lnp_step(d);
                 else if (k == 1)
@@ -1125,7 +1125,7 @@ int main(void)
             CHECK(ui.arm && lnp_set.n == n0, "A1: SAVE: asks again, on that row");
             {
                 uint32_t t0 = fm1_ms;
-                while (ui.arm && fm1_ms - t0 < 5000u)
+                while (ui.arm && fm1_ms - t0 < 8000u)    /* (2.3.1: 3.5 s, was 2.5 s) */
                     fm1_ms += 20, frames(1);
             }
             CHECK(!ui.arm && !lnp_act && lnp_set.n == n0, "A2: not answered: gone, KNOB 4 on ENTER (%u)", (unsigned)lnp_act);
@@ -1445,7 +1445,9 @@ int main(void)
                 frames(1);
             hold_btn(B_SAVE, 0);
             frames(3);
-            CHECK(!strcmp(ui.msg, "SAVED: PRESET UNSTORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
+            CHECK(!strcmp(ui.msg, "BANK SAVED"), "1.4.3: SAVE held, a sound edited: BANK SAVED first (%s)", ui.msg);
+            ui.msg_t = 1, frames(2);                     /* (2.3.1, UX guardado-2.3.1 A: then what was left out) */
+            CHECK(!strcmp(ui.msg, "PRESET NOT STORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
                                                           * QA M21-18: was SAVED:PRESET NOT STORED, no space; 2.2, NF-03:
                                                           * SAVED: EDIT NOT STORED, now PRESET as Show, LOST) */
             set_engine_of(t, ke);
