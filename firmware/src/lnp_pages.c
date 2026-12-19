@@ -382,6 +382,43 @@ UI_SMALL static void lnp_row(int32_t y, const char *tag, const char *nm, int sel
     if (cue)
         cv_text(196, y, &FONT_S, "NXT", sel ? C_BLACK : C_AMB);
 }
+/* (2.3, Jim: the marked row read at 1 m, as STAGE's list) the four lists, BANK PRESETS, BANKS, ALL PRESETS and BANK
+ * ORDER (its picker too): 6 rows, the marked one LNP_LBIG px with its texts 20 px tall, the others 17 px as before.
+ * lnp_lrow_y: row r's y (its 10 px text's top; the marked row's box from y - 1) when row m is the marked one */
+#define LNP_LROWS 6
+#define LNP_LBIG 26
+#define LNP_LMID 5                                       /* (the marked row's 10 px texts: cv_text at y + 5, its middle) */
+UI_SMALL static int32_t lnp_lrow_y(uint32_t r, uint32_t m) { return 4 + (int32_t)r * 17 + (r > m ? LNP_LBIG - 17 : 0); }
+/* the marked row's box, its tag 20 px (2 wide, else 1) and its name 20 px tall: 2 wide where it fits before xr (what
+ * the row shows at its right), else 1 wide, else 10 px (narrower first, then smaller: never cut, lnp_kfit) */
+UI_SMALL static void lnp_lrow_big(int32_t y, const char *tag, const char *nm, int32_t xr)
+{
+    int32_t x = 14;
+    uint32_t k;
+    lnp_rrect(0, y - 1, 240, LNP_LBIG, C_AMB);
+    if (tag[0]) {
+        k = lnp_kfit(tag, 44, 2);
+        x = lnp_textk(14, y + 2, tag, C_BLACK, k ? k : 1u, 2) + 8;
+        x = x > 54 ? x : 54;
+    }
+    k = lnp_kfit(nm, xr - 6 - x, 2);
+    x = lnp_textk(x, k ? y + 2 : y + LNP_LMID + 2, nm, C_BLACK, k ? k : 1u, k ? 2u : 1u);   /* (capitals y + 2..21) */
+    if (x > xr - 2)
+        LNP_CUT("row", nm, x, xr);                       /* (the host's check: over what the row shows at its right) */
+}
+UI_SMALL static void lnp_lrow(int32_t y, const char *tag, const char *nm, int sel, uint16_t c, int cur, int cue, int32_t xr)
+{
+    if (!sel) {
+        lnp_row(y, tag, nm, 0, c, cur, cue);
+        return;
+    }
+    LNP_VIEW_ROW(tag, nm, sel, c, cur, cue);             /* (2.0-A: as lnp_row) */
+    lnp_lrow_big(y, tag, nm, cue ? 196 : cur ? 206 : xr);
+    if (cur)
+        cv_text(206, y + LNP_LMID, &FONT_S, "<", C_BLACK);
+    if (cue)
+        cv_text(196, y + LNP_LMID, &FONT_S, "NXT", C_BLACK);
+}
 
 /* the list over the columns: the setlist (GR_LSET) or the songs (GR_LLIB); SONG (GR_LSONG): the song loaded */
 UI_SMALL static void lnp_graph_grv(void) /* 7.2: the groove under KNOB 1, a row a sound (0.9: up to 64 steps, 16 sounds) */
@@ -836,47 +873,48 @@ UI_SMALL static void lnp_graph_pick(void)
     uint8_t l[LNP_SONGS];
     char tag[4], nm[13];
     uint32_t c, n = lnp_pk_list(l, &c), row;
-    int32_t first = clamp((int32_t)c - 3, 0, n + 1u > 7u ? (int32_t)n + 1 - 7 : 0);
-    for (row = 0; row < 7u && (uint32_t)first + row <= n; row++) {
+    int32_t first = clamp((int32_t)c - 3, 0, n + 1u > LNP_LROWS ? (int32_t)n + 1 - LNP_LROWS : 0);
+    for (row = 0; row < LNP_LROWS && (uint32_t)first + row <= n; row++) {
         uint32_t i = (uint32_t)first + row, k;
-        int32_t y = 4 + (int32_t)row * 17;
+        int32_t y = lnp_lrow_y(row, c - (uint32_t)first), xi = 236 - (int32_t)text_w(&FONT_S, "IN LIST");
         if (!i) {
-            lnp_row(y, "+", "NEW BANK", c == 0u, c == 0u ? C_WHITE : C_DIM, 0, 0);
+            lnp_lrow(y, "+", "NEW BANK", c == 0u, c == 0u ? C_WHITE : C_DIM, 0, 0, 236);
             continue;
         }
         k = l[i - 1u];
         lnp_slot_label(tag, k);
         lnp_name(k, nm);
-        lnp_row(y, tag, nm, i == c, i == c ? C_WHITE : C_HI, 0, 0);
+        lnp_lrow(y, tag, nm, i == c, i == c ? C_WHITE : C_HI, 0, 0, lnp_in_set(k) ? xi : 236);
         if (lnp_in_set(k))
-            cv_text(236 - (int32_t)text_w(&FONT_S, "IN LIST"), y, &FONT_S, "IN LIST", i == c ? C_BLACK : C_DIM);
+            cv_text(xi, i == c ? y + LNP_LMID : y, &FONT_S, "IN LIST", i == c ? C_BLACK : C_DIM);
     }
 }
 UI_SMALL static void lnp_graph_set(void)
 {
     int32_t row;
     char tag[4], nm[13];
-    int32_t first = clamp((int32_t)lnp_pos - 3, 0, lnp_set.n + 1 > 7 ? (int32_t)lnp_set.n + 1 - 7 : 0);
+    int32_t first = clamp((int32_t)lnp_pos - 3, 0, lnp_set.n + 1 > LNP_LROWS ? (int32_t)lnp_set.n + 1 - LNP_LROWS : 0);
+    uint32_t m = (uint32_t)((int32_t)lnp_pos - first);
     if (lnp_spk) {
         lnp_graph_pick();
         return;
     }
-    for (row = 0; row < 7; row++) {
+    for (row = 0; row < LNP_LROWS; row++) {
         uint32_t i = (uint32_t)(first + row);
-        int32_t y = 4 + row * 17;
+        int32_t y = lnp_lrow_y((uint32_t)row, m);
         int sel = i == lnp_pos;
         if (i == lnp_set.n) {                            /* (1.2.1: one row, SAVE picks; obs. 3) */
-            lnp_row(y, "+", "ADD BANK", sel, sel ? C_WHITE : C_DIM, 0, 0);
-            if (row < 6)                                 /* (2.1, Jim: what the list is, where a row is free) */
-                cv_text(4, 4 + 6 * 17, &FONT_S, "THE ORDER OF BANKS FOR A SHOW", C_DIM);
+            lnp_lrow(y, "+", "ADD BANK", sel, sel ? C_WHITE : C_DIM, 0, 0, 236);
+            if (row < LNP_LROWS - 1)                     /* (2.1, Jim: what the list is, where a row is free) */
+                cv_text(4, lnp_lrow_y(LNP_LROWS - 1u, m), &FONT_S, "THE ORDER OF BANKS FOR A SHOW", C_DIM);
             break;
         }
         tag[0] = (char)('0' + (i + 1u) / 10u);
         tag[1] = (char)('0' + (i + 1u) % 10u);
         tag[2] = 0;
         lnp_name(lnp_set.slot[i], nm);
-        lnp_row(y, tag, nm, sel, sel ? C_WHITE : C_HI, (int32_t)i == lnp_at(lnp_cur, lnp_spos),
-                (int32_t)i == lnp_at(lnp_cue, lnp_qpos));   /* (by place: a song can be there twice) */
+        lnp_lrow(y, tag, nm, sel, sel ? C_WHITE : C_HI, (int32_t)i == lnp_at(lnp_cur, lnp_spos),
+                 (int32_t)i == lnp_at(lnp_cue, lnp_qpos), 236);   /* (by place: a song can be there twice) */
     }
     return;
 }
@@ -884,8 +922,8 @@ UI_SMALL static void lnp_graph_lib(void)
 {
     int32_t row;
     char tag[4], nm[13];
-    int32_t first = clamp((int32_t)lnp_slot - 3, 0, LNP_SONGS - 7);
-    for (row = 0; row < 7; row++) {
+    int32_t first = clamp((int32_t)lnp_slot - 3, 0, LNP_SONGS - LNP_LROWS);
+    for (row = 0; row < LNP_LROWS; row++) {
         uint32_t k = (uint32_t)(first + row);
         int used = lnp_used(k);
         lnp_slot_label(tag, k);
@@ -893,8 +931,8 @@ UI_SMALL static void lnp_graph_lib(void)
             lnp_name(k, nm);
         else
             str_cpy(nm, "EMPTY", sizeof nm);
-        lnp_row(4 + row * 17, tag, nm, k == lnp_slot, used ? (k == lnp_slot ? C_WHITE : C_HI) : C_DIM, k == lnp_cur,
-                k == lnp_cue);
+        lnp_lrow(lnp_lrow_y((uint32_t)row, lnp_slot - (uint32_t)first), tag, nm, k == lnp_slot,
+                 used ? (k == lnp_slot ? C_WHITE : C_HI) : C_DIM, k == lnp_cur, k == lnp_cue, 236);
     }
     return;
 }
@@ -958,10 +996,11 @@ UI_SMALL static uint32_t lnp_snd_trk(uint32_t n)       /* the track that plays s
 }
 UI_SMALL static void lnp_graph_snd(void) /* the 16 sounds, 7 at a time, the track holding each */
 {
-    int32_t row, first = clamp((int32_t)lnp_snd_sel - 3, 0, (int32_t)LNP_SNDS - 7);
+    int32_t row, first = clamp((int32_t)lnp_snd_sel - 3, 0, (int32_t)LNP_SNDS - LNP_LROWS);
     char tag[4], nm[13];
-    for (row = 0; row < 7; row++) {
-        uint32_t n = (uint32_t)(first + row), t, kd = lnp_snd_kind(lnp_song(lnp_cur), n);
+    for (row = 0; row < LNP_LROWS; row++) {
+        uint32_t n = (uint32_t)(first + row), t, kd = lnp_snd_kind(lnp_song(lnp_cur), n), sl = n == lnp_snd_sel;
+        int32_t y = lnp_lrow_y((uint32_t)row, lnp_snd_sel - (uint32_t)first), ym = sl ? y + LNP_LMID : y;
         char hold[4] = {0, 0, 0, 0};
         fmt_int(tag, (int32_t)n + 1);
         lnp_lbl_n = 11;                                  /* (2.0.1, QA BF-F-03: 11 letters, x 54..142, before ENTRY's "1") */
@@ -973,21 +1012,21 @@ UI_SMALL static void lnp_graph_snd(void) /* the 16 sounds, 7 at a time, the trac
                 hold[3] = (char)t;
         if (kd == LNP_SND_DRUM && lnp_drum_snd == n)
             str_cpy(hold, "DR", 4), hold[3] = 3;     /* (the drums only when they play it) */
-        lnp_row(4 + row * 17, tag, nm, n == lnp_snd_sel,
-                kd == LNP_SND_EMPTY ? C_DIM : n == lnp_snd_sel ? C_WHITE : C_HI, 0, 0);   /* (2.0: 16 alike) */
+        lnp_lrow(y, tag, nm, (int)sl, kd == LNP_SND_EMPTY ? C_DIM : sl ? C_WHITE : C_HI, 0, 0,   /* (2.0: 16 alike) */
+                 kd != LNP_SND_EMPTY && LNP_ENTRY(n) ? 148 : hold[0] ? 160 : 236);
 #if LNP_VIEW
         lnp_view_sndx(n, hold[0] ? (uint32_t)hold[3] : 0xFFu);   /* (2.0-A: the row's engine, USER, track) */
 #endif
         if (kd != LNP_SND_EMPTY && LNP_ENTRY(n))   /* (1.1: ENTRY BAR, on the 1) */
-            cv_text(148, 4 + row * 17, &FONT_S, "1", n == lnp_snd_sel ? C_WHITE : C_HI);
+            cv_text(148, ym, &FONT_S, "1", sl ? C_BLACK : C_HI);
         if (hold[0]) {
             uint32_t lv = (uint32_t)((hold[3] & 3) == TRK_DRUM ? song.g[G_DRLVL] : trk[hold[3] & 3].p[P_LEVEL]);
             uint16_t hc = (hold[3] & 3) == TRK_DRUM ? TE_COL[TRK_DRUM] : hold[0] == 'K' ? C_AMB : C_GRAY;
             char hs[4] = {hold[0], hold[1], hold[2], 0};
-            lnp_rrect(198, 3 + row * 17, (int32_t)text_w(&FONT_S, hs) + 5, 17, hc);
-            cv_text(200, 4 + row * 17, &FONT_S, hs, C_BLACK);   /* (its badge: KEY, ON, DR) */
-            cv_rect(160, 4 + row * 17 + 12, 30, 2, n == lnp_snd_sel ? C_BLACK : C_DIM);   /* (its LEVEL, KNOB 3) */
-            cv_rect(160, 4 + row * 17 + 12, (int32_t)(30u * lv / 127u), 2, hc);
+            lnp_rrect(198, ym - 1, (int32_t)text_w(&FONT_S, hs) + 5, 17, sl && hc == C_AMB ? C_BLACK : hc);
+            cv_text(200, ym, &FONT_S, hs, sl && hc == C_AMB ? C_AMB : C_BLACK);   /* (its badge: KEY, ON, DR) */
+            cv_rect(160, ym + 12, 30, 2, sl ? C_BLACK : C_DIM);   /* (its LEVEL, KNOB 3) */
+            cv_rect(160, ym + 12, (int32_t)(30u * lv / 127u), 2, sl && hc == C_AMB ? C_BLACK : hc);
         }
     }
     LNP_VIEW_TOTAL(LNP_SNDS, lnp_snd_sel);              /* (2.0-A: the 16, the selected one) */
@@ -2406,20 +2445,25 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
         return;
     }
     first = r > 3u ? r - 3u : 0u;
-    if (m > 7u && first > m - 7u)
-        first = m - 7u;
+    if (m > LNP_LROWS && first > m - LNP_LROWS)
+        first = m - LNP_LROWS;
     for (v = lnp_bsel, i = r; i > first; i--)
         v = lnp_bnext((int32_t)v, -1);
-    for (row = 0; row < 7u && v < LNP_BN; row++, v = lnp_bnext((int32_t)v, 1)) {
-        int32_t y = 4 + (int32_t)row * 17;
+    for (row = 0; row < LNP_LROWS && v < LNP_BN; row++, v = lnp_bnext((int32_t)v, 1)) {
+        int32_t y = lnp_lrow_y(row, r - first), ym;
         uint32_t s = lnp_bsid(v), sel = v == lnp_bsel, b;
         char tag[5], nm[16];
         const char *en;
+        ym = sel ? y + LNP_LMID : y;
         if (!v) {
             const char *t = lnp_bnew ? "+ NEW PRESET, EDITED" : "+ NEW PRESET";
-            if (sel)
-                lnp_rrect(0, y - 1, 240, 17, C_AMB);
-            cv_text(120 - (int32_t)text_w(&FONT_S, t) / 2, y, &FONT_S, t, sel ? C_BLACK : C_HI);
+            if (sel) {                                   /* (2.3: 20 px tall, centred, 2 wide where it fits) */
+                uint32_t k = lnp_kfit(t, 228, 2);
+                lnp_rrect(0, y - 1, 240, LNP_LBIG, C_AMB);
+                lnp_textk(120 - (int32_t)text_w(&FONT_S, t) * (int32_t)(k ? k : 1u) / 2, k ? y + 2 : ym + 2, t, C_BLACK,
+                          k ? k : 1u, k ? 2u : 1u);
+            } else
+                cv_text(120 - (int32_t)text_w(&FONT_S, t) / 2, y, &FONT_S, t, C_HI);
             LNP_VIEW_ROW("+", t, (int)sel, C_HI, 0, 0);
             continue;
         }
@@ -2433,12 +2477,12 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
         }
         if (v < LNP_BO)
             str_cpy(tag, "FAV", sizeof tag);
-        lnp_row(y, tag, nm, (int)sel, s & 0x8000u ? C_HI : C_AMB, 0, 0);
         en = N_ENGNAME[lnp_beng(s) % NENGINES];
+        lnp_lrow(y, tag, nm, (int)sel, s & 0x8000u ? C_HI : C_AMB, 0, 0, 236 - (int32_t)text_w(&FONT_S, en));
         LNP_VIEW_ROWX(en, v < LNP_BO, (s & 0x8000u) != 0u, 0xFFu, s == ts);   /* (2.0-A, lnp_view.h) */
-        cv_text(236 - (int32_t)text_w(&FONT_S, en), y, &FONT_S, en, sel ? C_BLACK : C_DIM);
+        cv_text(236 - (int32_t)text_w(&FONT_S, en), ym, &FONT_S, en, sel ? C_BLACK : C_DIM);
         if (s == ts)                                     /* (the track's sound) */
-            cv_rect(5, y + 6, 3, 3, sel ? C_BLACK : C_WHITE);
+            cv_rect(5, ym + 6, 3, 3, sel ? C_BLACK : C_WHITE);
     }
     LNP_VIEW_TOTAL(m, r);                                /* (2.0-A: the list's length, the selected one's place) */
 }
