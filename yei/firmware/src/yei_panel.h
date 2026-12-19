@@ -27,7 +27,7 @@ typedef struct { const char *lab;   /* 3-letter label under the bar, e.g. "FRQ" 
                  uint8_t show;      /* 0: 0.0-10.0 value, 1: the engine's enum names (desc), 2: signed */
                  uint16_t col;      /* RGB565 bar colour, 0 = the page's */ } yei_knob_t;
 typedef struct { const char *name; uint16_t col; yei_knob_t k[8];
-                 uint32_t padcol;   /* (added) unused since Yei 0.3 (KNOBS white, the page by its brightness) */ } yei_page_t;
+                 uint32_t padcol;   /* KNOBS's colour on this page (0: the page's col); FX's stronger one */ } yei_page_t;
 typedef struct { const char *name; uint32_t col;                  /* pad LED colour 0xRRGGBB */
                  const char *lab;   /* (added) its label on the PADS page, 0 = name: a word up to ~30 px of AF_S
                                      * ("CHO"), or two ("LFO TRIG": a line each, split at the last space) */

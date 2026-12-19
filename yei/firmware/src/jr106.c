@@ -1468,6 +1468,12 @@ static void jr_rgb(uint32_t c, uint32_t pct, uint8_t *q)   /* 0xRRGGBB at pct % 
     q[2] = (uint8_t)((c & 255u) * pct / 100u);
 }
 
+static uint32_t jr_888(uint16_t c)                      /* RGB565 -> 0xRRGGBB */
+{
+    uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
+    return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
+}
+
 /* pad p's LED (0xRRGGBB, as lit): each switch in its section's colour, full when on, a tenth when off (a free pad
  * dark); the PATCH / WRITE layers' too. The PADS page draws the same (jr_center_pads) */
 static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
@@ -1493,9 +1499,10 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
         }
         if (k >= n)
             c = 0, pct = 0;
-    } else if (p == 0u) {                               /* KNOBS (Yei 0.3): white, the page by its brightness: 1 a */
-        c = YEI_PAD_PERF;                               /* third, 2 two, 3 and PADS full (as RANGE) */
-        pct = jr_pads || jr_page >= 2u ? 1u : jr_page ? 67u : 33u;
+    } else if (p == 0u) {                               /* KNOBS (0.3.1, JJ: back to 0.2's): the page's colour, as its */
+        const yei_page_t *pg = &pn->pg[jr_page % 3u];   /* bars on screen (FX its own stronger one), PADS white */
+        c = jr_pads ? YEI_PAD_PERF : pg->padcol ? pg->padcol : jr_888(pg->col);
+        pct = 1;
     } else if (p == JR_PAD_MANUAL) {                    /* (Yei 0.3) MANUAL: white, dim (a function, not a switch) */
         c = YEI_PAD_PERF;
         pct = 0;

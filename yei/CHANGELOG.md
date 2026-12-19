@@ -1,5 +1,10 @@
 # Changelog
 
+## LIVEnPERF Yei Edition 0.3.1 (in progress)
+
+- **KNOBS (pad 1) in the page's colour** again, as in 0.2: each knob page lights it in the colour of its bars on
+  screen (FX a stronger one), the PADS page white.
+
 ## LIVEnPERF Yei Edition 0.3 (beta, test) — December 2026
 
 - **Presets in one list per synth**: J-106 1-256, J-MINI, J-PRO, J-FISA and J-C80 1-24, USER 1-32; no groups or

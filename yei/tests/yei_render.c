@@ -633,8 +633,9 @@ int main(int argc, char **argv)
             c[g] = jr_pad_col(jr_pn(), 0, &l);
         }
         jr_page = jr_pads = 0;
-        ycheck((c[0] >> 16) < (c[1] >> 16) && (c[1] >> 16) < (c[2] >> 16) && c[2] == c[3] && c[3] == YEI_PAD_PERF,
-               "Yei 0.3: KNOBS: white, page 1 a third, 2 two, 3 and PADS full");
+        ycheck(c[0] != c[1] && c[1] != c[2] && c[0] != c[2] && c[3] == YEI_PAD_PERF && c[2] != YEI_PAD_PERF,
+               "Yei 0.3.1: KNOBS: each page its colour (as its bars; FX its own), PADS white (JJ: as 0.2)");
+        printf("yei:   KNOBS %06X %06X %06X %06X synth %u\n", (unsigned)c[0], (unsigned)c[1], (unsigned)c[2], (unsigned)c[3], (unsigned)jr_list_cur(TSEL));
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
