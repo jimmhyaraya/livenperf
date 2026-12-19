@@ -739,6 +739,10 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   (revision-2.2-rampas.txt): drums.c dr_ramps / dr_q (the drums' ramps once per block); djf_run's fade without 32-bit
   overflow, djf_block DJF_ACROSS; mix_block lnp_mute read once; mix_part_run snd_rest. tests/lnp_ramp_test.c
   engines_all, bus_into, the bank change's STAGE knobs back in 32 blocks.
+- LIVEnPERF 2.3 (audit of 2.2's clicks, L2 / L5): eng_phys.c phys_render, the old-values px_modal_block /
+  px_memb_block call of a POS / STRC move keeps the modes' states (S->u.m.s saved and put back: it zeroed the modes
+  above its own count, a ringing top mode with them). fx.c mix_units: a comment only (a part's t->p may hold its last
+  block's values while it renders). tests/lnp_ramp_test.c phys_modes.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

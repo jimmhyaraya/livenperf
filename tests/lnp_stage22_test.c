@@ -14,6 +14,7 @@
  *      help HOME: BANK ORDER alone at 229; a notice over the drums' row
  *   8. the banks' eight colours: 4.5:1 or more on black (the floor for the big name, rule 10); nothing cut
  *   9. (UX 14) the SMK only: the pads' mode at 10 px, right, y 210 (Show: in the footer's row); none on the FM-1
+ *  10. (2.3) the lists BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER: the marked row 26 px, its name 20 px tall, never cut
  *   lnp_stage22_test shots DIR: the screens as PPM images */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -341,6 +342,52 @@ int main(int argc, char **argv)
         ui.force = 1, frames(2);
     }
     CHECK(!lnp_ncut, "8. nothing cut on STAGE (%u)", lnp_ncut);
+    /* 10. (2.3, Jim: as STAGE's list) the four lists' marked row: a box 26 px tall, its name 20 px tall (black on
+     *     amber), the others as before; a name of 12 wide letters: narrower, never cut, nothing over the row's marks */
+    {
+        static const uint32_t G[] = {GR_LSND, GR_LLIB, GR_BROWSE, GR_LSET};
+        static const char *const GN[] = {"BANK PRESETS", "BANKS", "ALL PRESETS", "BANK ORDER"};
+        uint32_t g, pass;
+        lnp_song_t *ws = lnp_wget(lnp_cur);
+        memcpy(ws->name, "WWWWWWWWWWWW", 12);            /* (12 wide letters: BANKS, BANK ORDER) */
+        CHECK(lnp_wput(lnp_cur) == 0, "10. the bank renamed");
+        lnp_bsel = 0;
+        for (pass = 0; pass < 2u; pass++)
+            for (g = 0; g < 4u; g++) {
+                int32_t x, y, top = -1, bot = -1, bt = -1, bb = -1;
+                lnp_open_graph(G[g]);
+                if (G[g] == GR_LLIB)
+                    lnp_slot = lnp_cur;
+                if (G[g] == GR_LSET)
+                    lnp_pos = (uint32_t)lnp_at(lnp_cur, lnp_spos);
+                if (G[g] == GR_BROWSE)
+                    lnp_bsel = lnp_bnext(0, 1);          /* (a preset's row, not NEW) */
+                lnp_stage = 0, ui.home = 0, ui.menu = 0, ui.msg_t = 0, ui.force = 1;
+                frames(3);
+                CHECK(cur_page()->graph == G[g] || G[g] == GR_BROWSE, "10. %s open (%u)", GN[g], cur_page()->graph);
+                for (y = Y_GRAPH; y < Y_GRAPH + H_GRAPH; y++)   /* (the box: amber at its right edge's inside) */
+                    if (px_is(232, y, C_AMB)) {
+                        top = top < 0 ? y : top;
+                        bot = y;
+                    }
+                for (y = top < 0 ? 0 : top; top >= 0 && y <= bot; y++)   /* (the name's black letters) */
+                    for (x = 60; x < 150; x++)
+                        if (px_is(x, y, C_BLACK)) {
+                            bt = bt < 0 ? y : bt;
+                            bb = y;
+                        }
+                CHECK(top >= 0 && bot - top + 1 >= 24 && bot - top + 1 <= 26, "10. %s %u: the marked row 26 px (%d..%d)",
+                      GN[g], pass, top, bot);
+                CHECK(bt >= 0 && bb - bt + 1 == 20, "10. %s %u: its name 20 px tall (%d..%d)", GN[g], pass, bt, bb);
+                if (shots) {
+                    char sn[32];
+                    snprintf(sn, sizeof sn, "10-list-%u-%u", pass, g);
+                    ppm(shots, sn);
+                }
+            }
+        CHECK(!lnp_ncut, "10. nothing cut in the lists (%u)", lnp_ncut);
+        stage();
+    }
     printf("lnp_stage22: %s (%d failed)\n", fails ? "FAILED" : "ok (the bank in its colour, the band, the knobs, the bank "
            "line, no bulb, the drums, the list, SHOW, the colours' floor)", fails);
     return fails != 0;

@@ -368,6 +368,70 @@ static void engines_all(void)
     printf("ramp: engines: %d moves under a held note within the bound\n", eng_ok);
 }
 
+/* ---- LIVEnPERF 2.3 (audit of 2.2's clicks, L5): PHYS MODAL / MEMB, STRC or POS moved under a held high note: the
+ * block's extra call with the old values (eng_phys.c, the gains' ramp) leaves the modes' states as they are. Its own
+ * mode count (the old values at this block's pitch, a bend moving it) can be lower than this block's or the last
+ * one's: it zeroed the modes above it, a ringing top mode cut. arg: note | model << 8
+ * | moved << 9 | id << 10 (0 STRC, 1 POS) | from << 11 | to << 18. v[0]: a hash of every mode's state after the move's
+ * block, v[1]: the modes ringing; moved 0: the same block with the old values already the new ones (no extra call) */
+static void phys_run(uint32_t arg, int32_t *v)
+{
+    track_t *t = &trk[0];
+    uint32_t b, i, note = arg & 0xFFu, md = (arg >> 8) & 1u ? PM_MEMB : PM_MODAL, id = (arg >> 10) & 1u ? P_E4 : P_E1;
+    int from = (int)((arg >> 11) & 127u), to = (int)((arg >> 18) & 127u);
+    phys_slot_t *S;
+    uint32_t h = 2166136261u;
+    host_tracks_init();
+    host_preset(t, ENGI_PHYS, 0);
+    t->p[P_E0] = (int16_t)md;
+    t->p[P_E6] = 0;                                     /* (struck: no bow / no bend) */
+    t->p[P_ATK] = 0, t->p[P_SUS] = 127;
+    t->p[P_DIST] = t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 0;
+    t->p[id] = (int16_t)from;
+    trk_note_on(t, note, 120);
+    for (b = 0; b < 6u; b++)
+        blk(0);
+    t->p[id] = (int16_t)to;
+    song.g[G_BEND] = 12, t->bend = 8191;                /* (the pitch up in the same block: a bend, as the audit says:
+                                                          * the old values' modes counted at this block's pitch) */
+    if (!((arg >> 9) & 1u))                             /* (as if the last block had rendered the new value) */
+        pe_last[0][(id - P_E0) & 7u] = (int16_t)to;
+    blk(1);
+    S = phys_slot_of(t, &t->v[0]);
+    for (i = 0; S && i < PX_NMODE; i++) {
+        h = (h ^ (uint32_t)S->u.m.s[i][0]) * 16777619u;
+        h = (h ^ (uint32_t)S->u.m.s[i][1]) * 16777619u;
+        v[1] += S->u.m.s[i][0] != 0 || S->u.m.s[i][1] != 0;
+    }
+    v[0] = (int32_t)(h & 0x7FFFFFFFu);
+    v[2] = S != 0;
+}
+static void phys_modes(void)
+{
+    static const uint8_t NOTE[] = {84, 96, 108, 115};
+    static const uint8_t MV[][3] = {{0, 127, 0}, {0, 0, 127}, {1, 0, 127}, {1, 127, 0}};   /* id, from, to */
+    uint32_t n, k, md, bad = 0, cases = 0;
+    char m[120];
+    for (md = 0; md < 2u; md++)
+        for (n = 0; n < sizeof NOTE; n++)
+            for (k = 0; k < sizeof MV / sizeof MV[0]; k++) {
+                uint32_t a = NOTE[n] | md << 8 | (uint32_t)MV[k][0] << 10 | (uint32_t)MV[k][1] << 11 |
+                             (uint32_t)MV[k][2] << 18;
+                int32_t ra[3], rb[3];
+                forked(phys_run, a | 1u << 9, ra);
+                forked(phys_run, a, rb);
+                cases++;
+                if (ra[2] != 1 || rb[2] != 1 || ra[0] != rb[0]) {
+                    bad++;
+                    snprintf(m, sizeof m, "PHYS %s note %u %s %u -> %u: the modes' states kept (%d / %d ringing)",
+                             md ? "MEMB" : "MODAL", NOTE[n], MV[k][0] ? "POS" : "STRC", MV[k][1], MV[k][2], ra[1], rb[1]);
+                    check(0, m);
+                }
+            }
+    snprintf(m, sizeof m, "PHYS MODAL / MEMB: STRC, POS moved: every mode's state kept (%u cases)", cases);
+    check(!bad, m);
+}
+
 /* ---- PUNCH: the effect fx on a 110 Hz sine (as the mix reaches punch_process), on at block E, off at E + H. arg:
  * fx | phase << 8 | depth move << 16. v: the largest step after on and after off (4 blocks each), and the larger of
  * the dry sine's and the held effect's own steps (a depth move: the 4 blocks after it, against the held effect's) */
@@ -613,6 +677,7 @@ int main(int argc, char **argv)
     bus_into("chorus DEPTH (output)", &song.g[G_CDEPTH], 10, 127, 0, 0, 2);
     bus_into("chorus DEPTH (output)", &song.g[G_CDEPTH], 127, 0, 0, 0, 2);
     engines_all();
+    phys_modes();
     for (fx = 0; fx < PUNCH_NFX; fx++)
         punch_case(fx, 0);
     punch_case(PX_LPF, 1);

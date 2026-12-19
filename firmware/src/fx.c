@@ -1031,7 +1031,9 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
     click_render(mx->l, mx->r, n);                        /* the metronome: its own voice (drums.c), any kit, any mute */
 }
 
-/* the units of mask into the set mx, in their order */
+/* the units of mask into the set mx, in their order. LIVEnPERF 2.3 (audit of 2.2's ramps, L2): while a part renders,
+ * its t->p may hold its last block's values (voice.c track_render: an engine's fade, PE_DIP's blocks out; eng_phase.c
+ * phase_move), put back after it. Only that part's own render reads them; never read another part's t->p here */
 static void mix_units(uint32_t mask, uint32_t n, mixacc_t *mx, int32_t *scratch)
 {
     uint32_t k;
