@@ -41,7 +41,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.32.0";
+export const EDITOR_VERSION = "0.33.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -194,7 +194,7 @@ const unitBusy = () => busy;                           // (a Read / Send runs; t
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
 const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS ? `${SP()}${String((id - LNP.OBJ_SONG0) * st.lay.perBank + 1).padStart(2, "0")}-${SP()}${String(Math.min(LNP.SONGS, (id - LNP.OBJ_SONG0 + 1) * st.lay.perBank)).padStart(2, "0")}`
   : id === 1 ? T("oSettings") : id <= 5 ? T("oProject", { x: "ABCD"[id - 2] }) : id <= 7 ? T("oPresets", { n: id - 5 }) : id === 8 ? T("oFm6") : id === 9 ? T("oSyn")
-  : id === 10 ? T("oMidi") : id === 11 ? T("oTheme") : id === 50 ? T("oFav") : id === 51 ? T("oPat")
+  : id === 96 ? "NAMES" : id === 97 ? "VELO" : id === 98 ? "GLO" : id === 10 ? T("oMidi") : id === 11 ? T("oTheme") : id === 50 ? T("oFav") : id === 51 ? T("oPat")
   : id >= 52 && id < 64 ? `USER ${uLabel((id - 52) * uPer())}-${uLabel((id - 52) * uPer() + uPer() - 1)}` : "USR" + (id - 31));
 const uPer = () => (users && users.lay && users.lay.per) || 24;   // (USER records a bank: 24 on 1.0..1.3, 42 on 1.4)
 // the firmware's version in its identity: _9XY (up to 1.0.x) or, from 1.1, _567XYZ (Core 4a1f655)

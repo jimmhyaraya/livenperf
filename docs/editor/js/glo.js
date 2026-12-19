@@ -11,7 +11,7 @@
 //    SMK-37's < >, MODE and pads mode; sent with the songs (Send). Only the bits shown here change.
 // GLO > VELO (the curves per engine) lives in the settings' side record: no object reaches it yet (asked of Core).
 
-import { v14enc, v14dec } from "./proto.js?v=a54225fa";
+import { v14enc, v14dec } from "./proto.js?v=dc79bd64";
 
 // ------------------------------------------------------------------ live ---
 // G_* ids (core.h), what GLO shows (params.c GP, lnp_pages.c), the values' names

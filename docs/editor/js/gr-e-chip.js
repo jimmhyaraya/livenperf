@@ -10,7 +10,7 @@
 //   MOTION  the pitch over the first 400 ms (SWP, VIB, ARP's 50 Hz steps) / CUT and PW over 1 s with ENV and LFO
 //   ENV     STEP: the 4-bit staircase that replaces the ADSR; the other chips the usual ADSR
 import { P, FS, clamp, frac, saw, tri, noise, noteHz, NOTE16_C4, svfG, cutoffHz, FREQS, freqX, fmtHz, responseLines,
-  timeMs, esyncMs, lfoHz, lfoAt, envPicture } from "./gr-core.js?v=a54225fa";
+  timeMs, esyncMs, lfoHz, lfoAt, envPicture } from "./gr-core.js?v=dc79bd64";
 
 const F0 = noteHz(NOTE16_C4), U32 = 4294967296, Q4 = 2184, CTL = 32;
 const pct = (v) => Math.round((v * 100) / 127) + "%";

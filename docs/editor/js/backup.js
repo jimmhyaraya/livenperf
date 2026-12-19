@@ -12,9 +12,9 @@
 //   1.4: 42 x 90 B (UP3, 3784 B): a file of either layout is written in the unit's, slot k as slot k
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=a54225fa";
-import { readInfo, bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=a54225fa";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=a54225fa";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=dc79bd64";
+import { readInfo, bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=dc79bd64";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=dc79bd64";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
 export const songsNewer = (m, songVer) => { const F = songLayOf(m); return F.v >= 4 && (songVer || 0) < F.v; };
@@ -38,7 +38,7 @@ export const GROUPS = [
   { key: "gSongs", ids: [51, ...SONGS, LNP.OBJ_SETLIST], on: true },   // (51 before the songs whose pref[] names its patterns)
   { key: "gSounds", ids: [6, 7, ...Array.from({ length: UP2.MAXB }, (_, b) => UP2.OBJ0 + b), 8, 9, 50], on: true },   // (50: the LIBRARY favourites, after the presets they name)
   { key: "gSamples", ids: [32, 33, 34], on: true },
-  { key: "gGlobal", ids: [11, 10, 1, 96, 97], on: false },   // (97: 2.0 VELO curves; 96: 1.4.1 NAMES, SONGS / BANKS)        // (the panel's calibration is this FM-1's: off by default)
+  { key: "gGlobal", ids: [11, 10, 1, 96, 97, 98], on: false },   // (97: 2.0 VELO curves; 98: 2.3 GLO = CLICK, TUNE, DUCK (Core; only a 2.3 unit lists it); 96: 1.4.1 NAMES, SONGS / BANKS)        // (the panel's calibration is this FM-1's: off by default)
 ];
 // (Jim 2026-12-10, for 1.0: SLOOP's projects A-D, objects 2-5, are neither backed up nor restored: 1.0 drops them and
 // may give their flash to more USER sounds. An older backup that has them still opens; 2-5 are left out, never written)
@@ -82,7 +82,9 @@ export function objectsOf(f) {
 export function summary(m) {
   return GROUPS.map((g) => {
     const ids = g.ids.filter((id) => m.has(id));
-    return { key: g.key, on: g.on, ids, bytes: ids.reduce((s, id) => s + m.get(id).length, 0),
+    // (2.3) a backup that holds object 98 was made on a unit that keeps its panel calibration when the settings come back (Core: the
+    // PUT of 1 leaves it): the settings are ticked by default; an older backup (no 98) stays unticked, as the calibration is the unit's
+    return { key: g.key, on: g.key === "gGlobal" ? m.has(98) : g.on, ids, bytes: ids.reduce((s, id) => s + m.get(id).length, 0),
       used: ids.filter((id) => m.get(id).length).length };
   });
 }
@@ -119,6 +121,11 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
   // FM-1 reads an empty one (songs unused; the default set)
   for (const id of SONGS) if (want.has(id) && !want.get(id).length) want.set(id, new Uint8Array(SL.bank));
   if (want.has(LNP.OBJ_SETLIST) && !want.get(LNP.OBJ_SETLIST).length) want.set(LNP.OBJ_SETLIST, encodeSetobj(decodeSetobj(null)));
+  if (keys.includes("gGlobal") && want.has(98)) {      // (2.3: a 2.2 unit refuses 98 (rc 1): sent only to a unit whose BK_LIST names it)
+    let has98 = false;
+    try { has98 = (await bkList(rq)).some((it) => it.id === 98); } catch (e) { has98 = false; }
+    if (!has98) { want.delete(98); newer.push({ id: 98, why: "notHere" }); }
+  }
   if (keys.includes("gGlobal")) {
     // (BK_LIST leaves out 10 while the MIDI part is the default and 11 while there is no theme (editor.c ed_bk_obj): a
     // backup without them had those; the default as project.c midi_part_fill writes MIDI_SET_DEF: 16 empty LEARN
