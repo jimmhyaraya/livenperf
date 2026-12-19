@@ -435,11 +435,15 @@ static int32_t tflt_reso(void) { return 40 + (int32_t)(flt_reso > 10u ? 10u : fl
  * the drum track's FILTER, tests/lnp_ramp_test.c). Now at open it fades to the signal over DJF_XO blocks (5.8 ms), and
  * across the centre it first opens, fades out, then starts on the other side (from off: as from the centre) */
 #define DJF_XO 8u
-#define DJF_XO_LOG2 (3u + CTL_LOG2)
+#define DJF_XO_LOG2 (3u + CTL_LOG2)                     /* (log2 of DJF_XO * CTL: change them together) */
+_Static_assert(1u << DJF_XO_LOG2 == DJF_XO * CTL, "DJF_XO_LOG2 is log2(DJF_XO * CTL)");
+#define DJF_ACROSS 1536                                 /* LIVEnPERF 2.2 (the audit's L2): the glide to open when the knob
+                                                         * is on the other side, 4 x 384: from the end ~15 blocks, 11 ms
+                                                         * (was ~59, 43 ms), then the fade's 8 */
 /* the knob v -> this block's coefficients in *c; 0 = bypassed (nothing to do). reso: tsvf_coef's resonance */
 static int djf_block(djf_t *f, int32_t v, tsvf_t *c, int32_t reso)
 {
-    int32_t to;
+    int32_t to, st;
     if (f->xo && !--f->xo)                              /* (2.2) faded to the signal: off */
         f->mode = 0;
     if (v < 0 && !f->mode) {                            /* (switching side: from off, 2.2) */
@@ -456,7 +460,9 @@ static int djf_block(djf_t *f, int32_t v, tsvf_t *c, int32_t reso)
     if (!f->mode)
         return 0;
     to = f->mode < 0 ? (v < 0 ? (127 << 8) + v * 90 * 4 : 127 << 8) : (v > 0 ? v * 90 * 4 : 0);
-    f->cut += clamp(to - f->cut, -384, 384);            /* ~1.5 index a block */
+    st = (f->mode < 0 ? v > 0 : v < 0) ? DJF_ACROSS : 384;   /* ~1.5 index a block; LIVEnPERF 2.2: across the centre
+                                                         * 4 times that, to open (then the fade, then the other side) */
+    f->cut += clamp(to - f->cut, -st, st);
     if (!f->xo && (f->mode < 0 ? v >= 0 : v <= 0) && f->cut == to)
         f->xo = DJF_XO;                                 /* fully open again: off, after the fade (2.2) */
     tsvf_coef(c, f->cut, reso);
@@ -477,8 +483,10 @@ static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t 
     for (i = 0; i < n; i++) {
         int32_t x = clamp(b[i], -140000, 140000), y = tsvf_lp(c, x, &z[0], &z[1]);
         y = f->mode < 0 ? y : x - y;
-        if (f->xo)                                      /* (2.2) to the signal, sample by sample (w: 255 .. 0) */
-            y = b[i] + (((y - b[i]) * (int32_t)((f->xo - 1u) * CTL + CTL - 1u - i)) >> DJF_XO_LOG2);
+        if (f->xo)                                      /* (LIVEnPERF 2.2) to the signal, sample by sample (w: 1023 ..
+                                                         * 0, DJF_XO_LOG2 bits); blended with the clamped x, b[i] - x
+                                                         * added back: no 32-bit overflow however loud b[i] is */
+            y = x + (((y - x) * (int32_t)((f->xo - 1u) * CTL + CTL - 1u - i)) >> DJF_XO_LOG2) + (b[i] - x);
         b[i] = y;
     }
 }
@@ -769,6 +777,9 @@ static __attribute__((noinline)) void ins_rest(track_t *t)
  * block's edge (tests/lnp_ramp_test.c: up to 63 times the signal's slope); now a ramp from these over the block. At
  * rest the same values: the same samples */
 static int16_t snd_last[NPART][3];
+static uint8_t snd_rest[NPART];   /* LIVEnPERF 2.2 (the audit's L5): the part silent or muted last block: its sends
+                                   * start from this block's values (snd_last not kept while it returns early). One
+                                   * byte per part: the two cores never write the same one */
 /* one synth part into the dry mix and the sends; a part with no voice sounding costs
  * the LFO tick and a cleared buffer only (after the DIST tail has run out) */
 static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b);
@@ -800,10 +811,12 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
         slicer_track(t, 0, n);                          /* (the SLICER's step clock runs on) */
         if (t->ins_run && !t->p[P_ITYPE])
             ins_rest(t);                                /* TYPE OFF while silent: no fade-out left for the next note */
+        snd_rest[(uint32_t)(t - trk) % NPART] = 1;
         return;
     }
     if (!g0 && !g1) {                                   /* silent (MUTE / SOLO): the voices run, nothing is heard */
         slicer_track(t, 0, n);
+        snd_rest[(uint32_t)(t - trk) % NPART] = 1;
         return;
     }
     {
@@ -814,8 +827,10 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
         int16_t *sl = snd_last[(uint32_t)(t - trk) % NPART];   /* LIVEnPERF 2.2: the sends ramped (snd_last) */
         int32_t xmax, sc0, sd0, sr0, dc, dd, dr;
         int32_t ga = mulq15(g0, duck.g0), gb = mulq15(g1, duck.g1);   /* mute x duck, ramped over the block */
-        if (!t->mix_on)
+        uint8_t *rest = &snd_rest[(uint32_t)(t - trk) % NPART];
+        if (!t->mix_on || *rest)                        /* (LIVEnPERF 2.2: after silence or MUTE, as it is now) */
             sl[0] = (int16_t)c, sl[1] = (int16_t)d, sl[2] = (int16_t)r;
+        *rest = 0;
         sc0 = sl[0], sd0 = sl[1], sr0 = sl[2];
         xmax = c > d ? c : d, xmax = xmax > r ? xmax : r;
         xmax = xmax > sc0 ? xmax : sc0, xmax = xmax > sd0 ? xmax : sd0, xmax = xmax > sr0 ? xmax : sr0;
@@ -1326,6 +1341,7 @@ static void mix_block(int32_t *out, uint32_t n)
 {
     uint32_t i, c1;
     int32_t m0, m1, u0, u1, *mix_l = acc[0].l, *mix_r = acc[0].r;
+    uint8_t mute;                                       /* (LIVEnPERF 2.2) lnp_mute, read once */
     static uint8_t usb_mute_was;
     for (i = 0; i < n; i++)
         acc[0].l[i] = acc[0].r[i] = acc[0].sc[i] = acc[0].sd[i] = acc[0].sr[i] = 0;
@@ -1375,12 +1391,13 @@ static void mix_block(int32_t *out, uint32_t n)
     dust_process(mix_l, mix_r, n);
     punch_process(mix_l, mix_r, n);
     djf_process(mix_l, mix_r, n);
-    m1 = lnp_mute ? 0 : (int32_t)song.master_q12;
+    mute = lnp_mute;                                    /* (LIVEnPERF 2.2: read once, for MASTER and USB alike) */
+    m1 = mute ? 0 : (int32_t)song.master_q12;
     m0 = master_cur < 0 ? m1 : master_cur;
     master_cur = m1;
-    u1 = lnp_mute ? 0 : 4096;                           /* LIVEnPERF 2.2: USB AUDIO = FULL's MUTE ramped as the MASTER's */
+    u1 = mute ? 0 : 4096;                               /* LIVEnPERF 2.2: USB AUDIO = FULL's MUTE ramped as the MASTER's */
     u0 = usb_mute_was ? 0 : 4096;                       /* (it was a step: tests/lnp_ramp_test.c) */
-    usb_mute_was = lnp_mute;
+    usb_mute_was = mute;
     if (n > CTL)
         n = CTL;                                        /* (the buffers' size) */
     {

@@ -398,6 +398,16 @@ static void show_run(uint32_t arg, int32_t *v)
         song.g[G_DUST] = 20, song.g[G_FILT] = 40, fx_space = 100;
     show_blocks(300u + ph, 0);
     show_blocks(40, &at);
+    if (arg & 16u) {                                    /* (LIVEnPERF 2.2, the audit's L6) the STAGE knobs back to 0 */
+        lnp_load_now(1);
+        for (k = 1; k <= 64u; k++) {
+            show_blocks(1, 0);
+            if (!djf.mode && !dust.d && !thr_rev && !song.g[G_FILT] && !song.g[G_DUST] && !fx_space)
+                break;
+        }
+        v[0] = (int32_t)k, v[1] = v[2] = 0;
+        return;
+    }
     if (arg & 2u)
         lnp_load_now(1);                                /* the bank */
     else
@@ -464,6 +474,8 @@ int main(int argc, char **argv)
     scene("FILTER (STAGE) HP", p_part, s_filt, 0, 40, 200, S_OUTL, 1);
     scene("FILTER (STAGE) HP off", p_part, s_filt, 40, 0, 200, S_OUTL, 1);
     scene("FILTER (STAGE) LP -> HP", p_part, s_filt, -40, 40, 200, S_OUTL, 1);
+    scene("FILTER (STAGE) HP -> LP", p_part, s_filt, 63, -64, 200, S_OUTL, 1);   /* (2.2: the glide across, 4x) */
+    scene("FILTER (STAGE) LP -> HP", p_part, s_filt, -64, 63, 200, S_OUTL, 1);
     scene("track FILTER LP", p_part, s_tflt, 0, -40, 200, S_OUTL, 1);
     scene("track FILTER LP off", p_part, s_tflt, -40, 0, 200, S_OUTL, 1);
     scene("track FILTER HP", p_part, s_tflt, 0, 40, 200, S_OUTL, 1);
@@ -490,6 +502,17 @@ int main(int argc, char **argv)
     punch_case(PX_CRUSH, 1);
     for (fx = 0; fx < 16u; fx++)
         show_case(fx);
+    {   /* LIVEnPERF 2.2 (the audit's L6): a bank change sets FILTER, DUST and SPACE back to 0; each is there (the
+         * filter off, DUST's drive 0, the reverb's THROW floor 0) within 32 blocks (23 ms), in rehearsal and SHOW */
+        int32_t r[3];
+        char m[160];
+        for (fx = 0; fx < 2u; fx++) {
+            forked(show_run, 16u | 8u | 2u | fx, r);
+            snprintf(m, sizeof m, "bank change, %s the STAGE knobs at their defaults after %d blocks (<= 32)",
+                     fx ? "SHOW," : "rehearsal,", r[0]);
+            check(r[0] >= 1 && r[0] <= 32, m);
+        }
+    }
     printf("ramp: %d failed\n", fails);
     return fails;
 }
