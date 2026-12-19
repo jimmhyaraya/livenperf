@@ -179,7 +179,7 @@ footer p { margin: 0 0 6px; }
     <ul>
       <li><b>&lt; / &gt;</b> step through every patch of every synth. <b>PATCH</b> turns the pads into banks (top row) and numbers (bottom row); <b>OCT− / OCT+</b> then choose the group: A B C D (J-106), M (J-MINI), P (J-PRO), O (J-FISA), E (J-C80), U (yours).</li>
       <li><b>K1–K8</b> edit the page shown; <b>pad 1</b> or <b>KNOB BANK</b> changes the page. The other pads are the synth's switches.</li>
-      <li><b>Faders</b>: the envelope (ATTACK, DECAY, SUSTAIN, RELEASE); <b>FADER BANK</b> switches to level, pan and the sends.</li>
+      <li><b>Faders</b>: the envelope (ATTACK, DECAY, SUSTAIN, RELEASE); <b>FADER BANK</b> switches to FX (VOLUME, REV LEVEL, DLY LEVEL, DRIVE) and back. A fader takes over once it reaches the value.</li>
       <li><b>BT</b> saves the sound; hold it 2 s to write it to the U group. Hold <b>SEQ REC</b> 2 s to go back to the factory sound. Hold <b>PATCH</b> for the menu.</li>
     </ul>
   </div>
@@ -279,9 +279,8 @@ for (let p = 0; p < 16; p++) {
 }
 
 /* ---- faders and wheels ---- */
-const FNAMES = [["ATTACK", "DECAY", "SUSTAIN", "RELEASE"], ["LEVEL 1", "LEVEL 2", "LEVEL 3", "LEVEL 4"], ["PAN 1", "PAN 2", "PAN 3", "PAN 4"],
-                ["REV 1", "REV 2", "REV 3", "REV 4"], ["DLY 1", "DLY 2", "DLY 3", "DLY 4"]];
-const BANKS = ["ENV", "LEVEL", "PAN", "REV", "DLY"];
+const FNAMES = [["ATTACK", "DECAY", "SUSTAIN", "RELEASE"], ["VOLUME", "REV LEVEL", "DLY LEVEL", "DRIVE"]];
+const BANKS = ["ENV", "FX"];
 const fLabels = [];
 for (let f = 0; f < 4; f++) {
   const c = document.createElement("div"); c.className = "fcell";

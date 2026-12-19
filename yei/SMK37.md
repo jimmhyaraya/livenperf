@@ -33,7 +33,7 @@ The FM-1's manual still applies; the SMK-37's controls map onto the FM-1's like 
 | OCTAVE- / OCTAVE+ | OCT- / OCT+ |
 | KNOB BANK | as HOME held: opens or closes the menu (lit while the menu is open) |
 | < / > | the previous / next page of the current page group; in the menu, the previous / next row; on HOME, > is HOME tapped |
-| FADER BANK | what the faders set for tracks 1..4: A LEVEL, B PAN, C REV send, D DLY send (lit off bank A) |
+| FADER BANK | what the faders set for tracks 1..4: A LEVEL, B PAN, C REV send, D DLY send (lit off bank A). Yei Edition: ENV / FX of the selected synth (README.md, The faders) |
 | Faders 1..4 | tracks 1..4 in the current bank; a fader takes over only once it moves |
 | Pitch wheel | pitch bend of the selected track (its MIDI channel's bend range, 2 semitones unless set); also sent as MIDI |
 | Mod wheel | the selected track's mod wheel (CC1, the MOD matrix's MODW source); also sent as MIDI |
