@@ -431,6 +431,15 @@ $("go").onclick = async () => {
     try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
     ctx = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
     ctx.resume().catch(() => {});
+    // the old iOS unlock, inside the tap: a silent buffer started now, and (before iOS 17's audioSession) a silent <audio> played now,
+    // which also lifts the silent-switch mute
+    try { const u = ctx.createBufferSource(); u.buffer = ctx.createBuffer(1, 1, 22050); u.connect(ctx.destination); u.start(0); } catch {}
+    if (!navigator.audioSession) {
+      try {
+        const au = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAABErAAABAAgAZGF0YQAAAAA="); au.loop = true; au.setAttribute("playsinline", ""); au.volume = 0.01;
+        au.play().catch(() => {});
+      } catch {}
+    }
     ctx.onstatechange = () => { if (ready && ctx.state !== "running") $("status").textContent = "Audio paused: tap the screen to resume"; };
     await ctx.audioWorklet.addModule("worklet.js?v=" + BUILD);
     const wasm = await (await fetch("yei.wasm?v=" + BUILD)).arrayBuffer();
@@ -443,7 +452,9 @@ $("go").onclick = async () => {
     node.port.onmessage = (e) => {
       const m = e.data;
       if (m.type === "ready") {
-        ready = true; $("start").hidden = true; post({ type: "visible", on: !document.hidden });
+        ready = true; if (ctx.state !== "running") ctx.resume().catch(() => {});
+        $("status").textContent = ctx.sampleRate === 44100 ? "" : "This browser runs audio at " + ctx.sampleRate + " Hz: the pitch is off.";
+        setTimeout(() => { if (ctx.state !== "running") $("status").textContent = "Audio is " + ctx.state + ": tap the screen once more"; }, 1500); $("start").hidden = true; post({ type: "visible", on: !document.hidden });
         document.querySelectorAll("#faders input").forEach((i, f) => post({ type: "fader", f, v: +i.value }));
         post({ type: "wheel", w: 0, raw: 540 }); post({ type: "wheel", w: 1, raw: 629 });
         midiOn();
