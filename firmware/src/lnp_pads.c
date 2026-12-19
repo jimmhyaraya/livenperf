@@ -653,8 +653,10 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
         if (lnp_eg_saved(t, v8)) {
             for (i = 0; i < 8u && t->p[P_E0 + i] == v8[i]; i++)
                 ;
-            if (i < 8u && ui.arm != LNP_EG_ARM) {        /* (2.3, QA M3 on 2.2: an edit to lose: asked first, as SAVE
-                                                          * twice; the same pad again resets, anything else is a no) */
+            if (i < 8u && !lnp_show && ui.arm != LNP_EG_ARM) {   /* (2.3, QA M3 on 2.2: rehearsal, an edit to lose:
+                                                          * asked first, as SAVE twice; the same pad again resets,
+                                                          * anything else is a no. Show: at once, as ever, nothing there
+                                                          * is kept: lnp_eg_back) */
                 ui.arm = LNP_EG_ARM, ui.arm_t = UI_ARM_T;
                 lnp_eg_ask = (uint8_t)(t - trk + 1);
                 ui_message("PAD 16 AGAIN: RESET");

@@ -10,8 +10,8 @@
  *   Q3  the GRID edited, SAVE held: a USER groove stored, the bank on it, the bank loaded again plays it; a groove
  *       chosen (not ROCK) and SAVE held: that one comes back
  *   Q4  a bank loaded (the power-on's first too): its own drum LEVEL / REVERB / DELAY, not the last bank's (lnp_drlink)
- *   Q12 (SMK) ENGINE's pad 16 RESET over an edit: asked first (PAD 16 AGAIN: RESET), the same pad again resets,
- *       another pad is a no; nothing to lose: at once
+ *   Q12 (SMK) ENGINE's pad 16 RESET over an edit, rehearsal: asked first (PAD 16 AGAIN: RESET), the same pad again
+ *       resets, another pad is a no; nothing to lose, or Show (nothing kept there): at once
  *   Q14 BANKS' ERASE on the bank loaded: the question names it (ERASE LOADED)
  *   Q15 NEW BANK named half way, HOME: the name it had when made, not the half one */
 #define LNP_ATUN 1
@@ -232,6 +232,16 @@ int main(void)
            lnp_eg_tap(0); t->p[P_E0] = e0; frames(2);
            lnp_eg_tap(LNP_EG_RESET); frames(2);
            CHECK(t->p[P_E0] == e0 && msg_is("PAD 16 AGAIN: RESET"), "Q12: another pad between: a no, asked again (%s)",
+                 msg()); });
+    FORK(stage(); track_select(0); frames(2);           /* (Show: nothing kept there, RESET at once as ever) */
+         { track_t *t = &trk[0];
+           int16_t v8[8];
+           lnp_eg_saved(t, v8);
+           lnp_show_enter(); frames(2);
+           CHECK(lnp_show, "Q12: Show");
+           t->p[P_E0] = (int16_t)(v8[0] > 0 ? v8[0] - 1 : v8[0] + 1); frames(2);
+           lnp_eg_tap(LNP_EG_RESET); frames(2);
+           CHECK(t->p[P_E0] == v8[0] && !msg_is("PAD 16 AGAIN: RESET"), "Q12: Show: RESET at once (%d, %s)", t->p[P_E0],
                  msg()); });
 #endif
 
