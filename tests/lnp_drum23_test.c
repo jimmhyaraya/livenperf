@@ -5,7 +5,7 @@
  *       the steps, the drums' mute; GROOVE shows the bank's (Jim: OFF shown as OFF, not a stale ROCK)
  *   D2  the GRID shows the bank's groove, "GRV 1/30 ROCK"; OFF / KEYS: no grid, what to do, 240 px, its knobs nothing
  *   D3  the GRID edited: "ROCK  EDITED"; SAVE held: into the first free USER, the bank on it, "GRV USER 1 + BANK SAVED";
- *       a USER edited: itself; none free: "NO FREE USER GROOVE", the bank saved, the edit kept; not edited: as ever
+ *       a USER edited: itself; none free: "NO FREE USER GROOVE" (2.3.1: the bank not saved either), the edit kept; not edited: as ever
  *   D4  the groove changed with the GRID edited (GROOVE's KNOB 1, DRUMS 3/5's KNOB 2): NOT SAVED: AGAIN TO GO, the
  *       turn that asked never answers, a detent after a rest does
  *   D5  GROOVE's KNOB 4: none, STORE, CLEAR (no ENTER, no LOAD); none: SAVE says HOLD SAVE TO SAVE; STORE into KNOB 2's
@@ -199,7 +199,7 @@ int main(void)
          drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
          hold(B_SAVE);
          CHECK(msg_is("NO FREE USER GROOVE") && lnp_drum_grv() == 1u && lnp_grv_edited() && lnp_unsaved(),
-               "D3: no USER free: said, ROCK edited still (unsaved: 2.3, V23-01), the bank saved (%s)", ui.msg_t ? ui.msg : ""));
+               "D3: no USER free: said, ROCK edited still (unsaved: 2.3, V23-01; 2.3.1: the bank not saved) (%s)", ui.msg_t ? ui.msg : ""));
     FORK(drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* (2.3, QA: SHOW entered, the GRID edited) */
          press(B_HOME);
          CHECK(lnp_stage, "V23-01 SHOW: STAGE");

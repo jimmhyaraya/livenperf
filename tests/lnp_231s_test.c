@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF 2.3.1 (Jim; UX guardado-2.3.1, the coordinator's decisions): SAVE held saves what is on the screen and says
  * what and where, FM-1 and SMK-37, ASan + UBSan.
- *   S1 STAGE, nothing edited: BANK SAVED, 2.5 s
+ *   S1 STAGE, nothing edited: BANK SAVED, 2 s (the coordinator: a USER's number 2.5 s)
  *   S2 a preset's page (EDIT), a factory preset edited: PRESET SAVED AS U01, then BANK SAVED; the place on U01
  *   S3 the same USER sound edited again, this bank's only: PRESET U01 SAVED, then BANK SAVED
  *   S4 a USER sound another bank plays: asked (STORE U01: IN 2 BANKS), nothing written; SAVE tapped: stored
@@ -9,7 +9,10 @@
  *   S6 a preset's page, nothing edited: the bank, BANK SAVED
  *   S7 playing: STOP TO SAVE, nothing written
  *   S8 the messages' times: 2 s, a question 3.5 s
- *   S9 the GRID edited on a USER groove another bank plays: asked (STORE USER 1 IN 2 BANKS); SAVE tapped: stored */
+ *   S9 the GRID edited on a USER groove another bank plays: asked (STORE USER 1 IN 2 BANKS); SAVE tapped: stored
+ *   S10 the GRID edited, no USER groove free: NO FREE USER GROOVE, then CLEAR ONE IN GROOVE; the bank not saved
+ *   S11 NOT SAVED answered only while its text is shown: another message over it, the same turn asks again
+ *   S12 SHOW: 2.3's times (1.5 s, 1.8 s), the drums' row under them */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -130,7 +133,7 @@ int main(void)
     FORK(uint32_t f; stage(); bdown(B_SAVE);              /* S1 */
          for (f = 0; f < 150u && !msg_is("BANK SAVED"); f++)
              frames(1);
-         CHECK(msg_is("BANK SAVED") && ui.msg_t + 1u >= LNP_MSG_SAVED, "S1: BANK SAVED, a save's time (%s %u)", ui.msg,
+         CHECK(msg_is("BANK SAVED") && ui.msg_t + 1u >= UI_MSG_T && ui.msg_t <= UI_MSG_T, "S1: BANK SAVED, 2 s (%s %u)", ui.msg,
                ui.msg_t);
          bup(B_SAVE); frames(3));
 
@@ -212,9 +215,44 @@ int main(void)
          CHECK(!lnp_grv_edited() && msg_is("GRV USER 1 + BANK SAVED"), "S9: SAVE again: stored (%s)",
                ui.msg_t ? ui.msg : ""));
 
+    FORK(uint32_t i; lnp_song_t was;                      /* S10 */
+         for (i = 0; i < LNP_UGR; i++)
+             lnp_ugr_save(i, 0);
+         drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         stage(); song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 7);
+         memcpy(&was, lnp_song(lnp_cur), sizeof was);
+         hold(B_SAVE);
+         CHECK(msg_is("NO FREE USER GROOVE") && lnp_grv_edited() && lnp_unsaved(), "S10: said, the edit kept (%s)",
+               ui.msg_t ? ui.msg : "");
+         CHECK(!memcmp(&was, lnp_song(lnp_cur), sizeof was), "S10: the bank not saved");
+         msg_next();
+         CHECK(msg_is("CLEAR ONE IN GROOVE"), "S10: then CLEAR ONE IN GROOVE (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(lnp_song_t was;                                  /* S10's control: the tempo saved with the bank */
+         stage(); song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 7);
+         memcpy(&was, lnp_song(lnp_cur), sizeof was);
+         hold(B_SAVE);
+         CHECK(msg_is("BANK SAVED") && memcmp(&was, lnp_song(lnp_cur), sizeof was), "S10: control: saved (%s)",
+               ui.msg_t ? ui.msg : ""));
+    FORK(uint32_t c = lnp_cur;                            /* S11 */
+         stage(); track_select(0); frames(2);
+         trk[0].p[P_AMODE] = (int16_t)(trk[0].p[P_AMODE] == AM_UP ? AM_DN : AM_UP); frames(2);
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(2);
+         CHECK(lnp_cur == c && msg_is("NOT SAVED: AGAIN TO GO"), "S11: asked (%u, %s)", lnp_cur, ui.msg_t ? ui.msg : "");
+         ui_message("SOMETHING ELSE"); frames(2);
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(2);
+         CHECK(lnp_cur == c && msg_is("NOT SAVED: AGAIN TO GO"), "S11: its text gone: asked again, not gone (%u, %s)",
+               lnp_cur, ui.msg_t ? ui.msg : "");
+         fm1_ms += 600; knob_now(EN_PRESET, 1); frames(2);
+         CHECK(lnp_cur != c, "S11: shown: the same turn answers it (%u)", lnp_cur));
+    FORK(lnp_show = 1;                                     /* S12 */
+         ui_message("SOMETHING");
+         CHECK(ui.msg_t == LNP_MSG_SHOW && LNP_MSG_SHOW * UI_TICK_MS == 1500u && LNP_MSG_STAGE * UI_TICK_MS == 1800u &&
+               UI_ARM_T * UI_TICK_MS == 2500u, "S12: SHOW as 2.3 (%u)", ui.msg_t);
+         lnp_show = 0);
+
     /* S8 */
     CHECK(UI_MSG_T * UI_TICK_MS == 2000u && UI_ARM_T * UI_TICK_MS == 3500u && LNP_MSG_SAVED * UI_TICK_MS == 2500u &&
-          LNP_MSG_STAGE * UI_TICK_MS == 2400u && LNP_NSV_MS == 3500, "S8: 2 s, 3.5 s, 2.5 s, 2.4 s");
+          LNP_MSG_STAGE * UI_TICK_MS == 2400u && LNP_NSV_MS == 3500 && LNP_MSG_REH == UI_MSG_T, "S8: 2 s, 3.5 s, 2.5 s, 2.4 s");
     {
         static const char *const T[] = {"PRESET SAVED AS U714", "PRESET U714 SAVED", "PRESET NOT STORED",
                                         "NO FREE USER PRESET", "FREE ONE IN ALL PRESETS", "STORE USER 1 IN 27 BANKS",

@@ -1478,16 +1478,20 @@ UI_SMALL static void lnp_save_held(void)
     ui.arm = 0, ui.arm_t = 0;
     if (lnp_grv_edited())                                /* (2.3, UX D3: the GRID edited: its groove into a USER, the */
         gm = lnp_grv_keep(&u);                           /* bank on it, then the bank; no USER free: said, not stored) */
+    if (gm && lnp_grv_noroom(gm)) {                      /* (2.3.1, the coordinator: no room for the groove, the bank */
+        if (str_eq(gm, "NO FREE USER GROOVE"))           /* not saved either, as a preset's NO FREE USER PRESET; the */
+            lnp_say2(gm, "CLEAR ONE IN GROOVE");         /* GRID's edit kept, NOT SAVED as before) */
+        else
+            ui_message(gm);
+        return;
+    }
     if (lnp_put(lnp_cur, 1) != 0) {
         ui_message("SAVE FAILED");
         return;
     }
     lnp_set_save();
     if (gm) {
-        if (str_eq(gm, "NO FREE USER GROOVE"))
-            lnp_say2(gm, "CLEAR ONE IN GROOVE");         /* (C3; the bank saved, the GRID's edit kept) */
-        else
-            lnp_say_saved(gm);
+        lnp_say_saved(gm);
     } else if (!str_eq(lnp_saved_msg(), "BANK SAVED")) {
         lnp_say2("BANK SAVED", "PRESET NOT STORED");     /* (A: was SAVED: PRESET UNSTORED; not UX's PRESET EDIT: NOT
                                                           * STORED: the SMK names EDIT as its button, BT) */

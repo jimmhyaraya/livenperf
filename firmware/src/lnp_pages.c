@@ -2809,7 +2809,7 @@ UI_SMALL static int lnp_drum_held(uint32_t role)
     lnp_dq_t = now;
     if (lnp_show || !lnp_grv_edited())
         return 0;
-    if (lnp_nsv && lnp_nsv_key == key && (int32_t)(now - lnp_nsv) <= LNP_NSV_MS) {
+    if (lnp_nsv_shown() && lnp_nsv_key == key) {
         if (!rest)
             return 1;                                    /* (the turn that asked: not its answer) */
         lnp_nsv = 0, lnp_nsv_key = 0;
@@ -2879,6 +2879,10 @@ UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
     rc = lnp_grv_store(s);
     *u = s + 1u;
     return rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "GROOVE NOT SAVED" : 0;
+}
+UI_SMALL static int lnp_grv_noroom(const char *gm)    /* (2.3.1) lnp_grv_keep's no room: nothing saved with it */
+{
+    return str_eq(gm, "NO FREE USER GROOVE") || str_eq(gm, "GROOVES FULL: CLEAR ONE");
 }
 UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE: KNOB 1 the bank's drums (loaded), KNOB 2
                                                                   * the USER, STORE into it, CLEAR it (SAVE twice) */
@@ -3496,7 +3500,7 @@ UI_SMALL static int lnp_pv_held(uint32_t n)
     ti = o < NPART ? o : 0u;
     if ((lnp_pv.on && lnp_pv.trk == ti) || !lnp_snd_edited(ti))
         return 0;
-    if (lnp_nsv && lnp_nsv_key == key && (int32_t)(now - lnp_nsv) <= LNP_NSV_MS) {
+    if (lnp_nsv_shown() && lnp_nsv_key == key) {
         if (!rest)
             return 1;                                /* (the turn that asked: not its answer) */
         lnp_nsv = 0, lnp_nsv_key = 0;
@@ -3616,16 +3620,23 @@ UI_SMALL static int lnp_preset_save(void)
     }
     if (rc == LNP_STO_FAIL)
         return 1;
-    if (lnp_grv_edited()) {                              /* (the GRID edited too: with the bank, as SAVE held anywhere) */
-        uint32_t u = 0;
-        (void)lnp_grv_keep(&u);
+    up_slot_label(l, ko < UP_SLOTS ? ko : k);
+    if (lnp_grv_edited()) {                              /* (the GRID edited too: with the bank, as SAVE held anywhere; */
+        uint32_t u = 0;                                  /* 2.3.1, the coordinator: no room for its groove, the bank */
+        const char *gm = lnp_grv_keep(&u);               /* not saved, the preset stored) */
+        if (gm && lnp_grv_noroom(gm)) {
+            str_cpy(b, "PRESET ", sizeof b);
+            str_cpy(b + 7, l, sizeof b - 7);
+            str_cpy(b + str_len(b), " SAVED", sizeof b - str_len(b));
+            lnp_say2(b, gm);
+            return 1;
+        }
     }
     if (lnp_put(lnp_cur, 1) != 0) {
         ui_message("SAVE FAILED");
         return 1;
     }
     lnp_set_save();
-    up_slot_label(l, ko < UP_SLOTS ? ko : k);
     if (mine) {
         str_cpy(b, "PRESET ", sizeof b);
         str_cpy(b + 7, l, sizeof b - 7);

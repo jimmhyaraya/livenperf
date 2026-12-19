@@ -14,7 +14,7 @@ On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH,
   - With no USER preset free: NO FREE USER PRESET, then FREE ONE IN ALL PRESETS. Nothing is saved and the edit stays.
   - With nothing edited, SAVE held saves the bank: BANK SAVED.
 - Holding SAVE elsewhere (STAGE, the lists, the bank's pages) saves the bank. If a preset is edited and not stored, the unit says BANK SAVED, then PRESET NOT STORED (it used to say SAVED: PRESET UNSTORED).
-- Drums: an edited grid on a USER groove that other banks also use asks first (STORE USER 1 IN 3 BANKS). With no USER groove free: NO FREE USER GROOVE, then CLEAR ONE IN GROOVE.
+- Drums: an edited grid on a USER groove that other banks also use asks first (STORE USER 1 IN 3 BANKS). With no USER groove free: NO FREE USER GROOVE, then CLEAR ONE IN GROOVE, and nothing is saved (the grid edit stays until you clear a USER groove in GROOVE and save again).
 - Message times: 2 s (was 1.5 s); bank changes on STAGE 2.4 s; a save's result 2.5 s; questions (press SAVE again) and NOT SAVED: AGAIN TO GO 3.5 s (was 2 to 2.5 s), and you can answer them for as long as they show.
 - SMK-37: on the GRID page the pads follow the screen: the top row is steps 1-8 and the bottom row steps 9-16, as in the STEPS pad mode.
 

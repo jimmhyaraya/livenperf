@@ -78,14 +78,18 @@ static void lnp_trk_snd(int32_t d);
  * clock, not frames: the FM-1's loop turns ~130 times a second, the emulator's 60. UI_MS_TICKS 1: the FM-1, the SMK and
  * the emulator (build.py, livenperf_web.c); 0: the host tests, a frame a tick. A message 1.5 s, a question (SAVE
  * twice) shown while it is armed, 2.5 s. (2.3.1, Jim: a third longer at least; UX's guardado-2.3.1: a message 2 s,
- * STAGE's 2.4 s, a save's result 2.5 s, a question and NOT SAVED 3.5 s, its answer as long as it is shown) */
+ * STAGE's 2.4 s, a save's result 2.5 s, a question and NOT SAVED 3.5 s, its answer as long as it is shown; the
+ * coordinator: BANK SAVED 2 s, a USER's number 2.5 s, lnp_msg_dur. SHOW as 2.3, 1.5 s, 1.8 s, a question 2.5 s: the
+ * drums' row under them; nothing is saved there) */
 #ifndef UI_MS_TICKS
 #define UI_MS_TICKS 0
 #endif
 #define UI_TICK_MS 20u
-#define UI_MSG_T 100u
-#define UI_ARM_T 175u
-#define LNP_MSG_STAGE 120u
+#define LNP_MSG_REH 100u
+#define LNP_MSG_SHOW 75u
+#define UI_MSG_T (lnp_show ? LNP_MSG_SHOW : LNP_MSG_REH)
+#define UI_ARM_T (lnp_show ? 125u : 175u)
+#define LNP_MSG_STAGE (lnp_show ? 90u : 120u)
 #define LNP_MSG_SAVED 125u
 #define LNP_NSV_MS 3500
 static int lnp_act_knob(uint32_t slot, int32_t steps);
