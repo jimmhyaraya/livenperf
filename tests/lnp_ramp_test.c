@@ -20,6 +20,9 @@
  * the larger of the dry sine's and the held effect's own (x 1.25 + 4: a loop's seam, a gate, a crusher are the effect);
  * its amount (PUNCH DEPTH, the pads' pressure) moved while held, as a scene. DROP: its steps silent, nothing ringing
  * cut. Then: nothing moving, nothing changes (tests/regress.c's golden renders, bit for bit, are the check of that).
+ * LIVEnPERF 2.2, second pass: every engine's own values, the DRIVE, VCE, TYPE and ENV / LFO amounts, an edited sound
+ * given back at once (engines_all); the reverb's SIZE and DAMP and the chorus' DEPTH (bus_into); a bank change's
+ * STAGE knobs back to 0 in time.
  * argv[1] (any): where each large step is. Exit status: the number of failed checks. */
 #include "editor_host.c"                               /* (hostsim.c and the rest: the songs, scenes and SHOW) */
 
@@ -27,6 +30,7 @@
 #define NB (WIN + 4u)
 #define NPH 13u
 static int fails;
+static int eng_ok;                                     /* (LIVEnPERF 2.2) the engines' cases passed */
 static int verbose;
 static void check(int ok, const char *what)
 {
@@ -216,7 +220,7 @@ static void s_drop(int v) { lnp_drop = (uint8_t)v; }
  * out a delay time later, wherever that falls in a block) */
 static struct {
     int16_t *gv;
-    int from, to, line, space;
+    int from, to, line, space, into;                    /* into: 0 the delay, 1 the reverb, 2 the chorus (2.2) */
 } bs;
 static void bus_run(uint32_t k, int32_t *v)
 {
@@ -232,21 +236,22 @@ static void bus_run(uint32_t k, int32_t *v)
         thr_dly = lnp_thr(thr_dly, 0);                  /* (as mix_block: SPACE's floor) */
         for (i = 0; i < CTL; i++)
             in[i] = (int32_t)(16000.0 * sin(6.283185307 * 110.0 * ph++ / FS));
-        w0 = fx.dly_w;
-        fx_buses(z, in, z, wl, wr, CTL);
+        w0 = bs.line == 2 ? fx.line_i[1] : fx.dly_w;
+        fx_buses(bs.into == 2 ? in : z, bs.into ? z : in, bs.into == 1 ? in : z, wl, wr, CTL);
         if (bb >= 0)
             for (i = 0; i < CTL; i++)
-                y[(uint32_t)bb * CTL + i] = bs.line ? dly_buf[(w0 + i) & (DLY_LEN - 1u)] : wl[i];
+                y[(uint32_t)bb * CTL + i] = bs.line == 2 ? rev_line[REV_LINE[0] + REV_MOD + 2u + (w0 + i) % REV_LINE[1]]
+                                          : bs.line ? dly_buf[(w0 + i) & (DLY_LEN - 1u)] : wl[i];
     }
     steps(y, 0, NB * CTL, &v[0], &v[1]);
     v[2] = peak(y, 0, NB * CTL);
 }
 static int16_t no_value;
-static void bus(const char *name, int16_t *gv, int from, int to, int line, int space)
+static void bus_into(const char *name, int16_t *gv, int from, int to, int line, int space, int into)
 {
     uint32_t k;
     int32_t e = 0, in = 0, pk = 0, r[3];
-    bs.gv = gv, bs.from = from, bs.to = to, bs.line = line, bs.space = space;
+    bs.gv = gv, bs.from = from, bs.to = to, bs.line = line, bs.space = space, bs.into = into;
     for (k = 0; k < NPH; k++) {
         forked(bus_run, k, r);
         if (r[0] < 0) {
@@ -256,6 +261,111 @@ static void bus(const char *name, int16_t *gv, int from, int to, int line, int s
         e = r[0] > e ? r[0] : e, in = r[1] > in ? r[1] : in, pk = r[2] > pk ? r[2] : pk;
     }
     report(name, space ? 0 : from, space ? space : to, pk, e, in, 1);
+}
+
+static void bus(const char *name, int16_t *gv, int from, int to, int line, int space)
+{
+    bus_into(name, gv, from, to, line, space, 0);
+}
+
+/* ---- LIVEnPERF 2.2: an engine's own values (P_E0..P_E7, its EDIT page), and the sound pages' values an engine reads
+ * per block (DRIVE, VOICE's mode, the filter TYPE, the ENV / LFO amounts on FLT and SHP), moved under a held note, on
+ * every engine's INIT (or first) preset: each value to its far end and a quarter of the way there, the common ones from
+ * their default to their top. Then an edited sound given back all at once (lnp_parts.c lnp_snd_forget, lnp_pages.c
+ * lnp_bun_back: the same engine, every value written in one go, the note held). At b9a7fb61 here: 65 of these failed, up
+ * to 31 times the slope (FM6 VCE), 19 (PHASE WAVE), a sound given back 24 (FM6), 6 engines of it; over every preset, up
+ * to 53 (PHASE WAVE). Now a ramp, a crossfade or (a value with names) the part out and back in over 2 blocks each (voice.c PE_DIP):
+ * the same bound. 4 phases each; a case silent at its end is not checked. argv[1]: each case printed */
+static struct {
+    uint32_t e, pi, id, give;
+    int from, to;
+} en;
+static void eng_run(uint32_t ph, int32_t *v)
+{
+    static int16_t keep[P_COUNT];
+    uint32_t b, k;
+    track_t *t = &trk[0];
+    const engine_t *E = ENGINES[en.e];
+    host_tracks_init();
+    host_preset(t, en.e, en.pi);
+    t->p[P_ATK] = 0;
+    t->p[P_SUS] = 127;
+    t->p[P_DIST] = t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 0;
+    t->p[P_LEVEL] = 90, t->p[P_PAN] = 0;
+    host_example_preset(0, en.e, en.pi, 1);             /* (SAMPLE: a sound in its slot) */
+    memcpy(keep, t->p, sizeof keep);
+    if (en.give) {                                      /* the edit: a quarter of the way to each value's far end */
+        for (k = 0; k < 8u; k++) {
+            const param_desc_t *d = &E->edit[k];
+            int x = t->p[P_E0 + k], to = x - d->min > d->max - x ? d->min : d->max;
+            t->p[P_E0 + k] = (int16_t)(x + (to - x) / 4);
+        }
+        t->p[P_ED_FLT] = 40, t->p[P_DIST] = 30, t->p[P_REV] = 60, t->p[P_DETUNE] = 20;
+    } else {
+        t->p[en.id] = (int16_t)en.from;
+    }
+    trk_note_on(t, en.e == ENGI_SLICE ? 60 : 45, 100);
+    for (b = 0; b < 136u + ph; b++)
+        blk(0);
+    for (b = 0; b < 14u; b++)                           /* (a turn of the note before: a saw's own edge may fall on a
+                                                         * block's edge, the sound after the move be darker) */
+        blk(b);
+    if (en.give)
+        memcpy(t->p, keep, sizeof keep);                /* (as lnp_bun_back: all of it at once) */
+    else
+        t->p[en.id] = (int16_t)en.to;
+    for (b = 14; b < NB; b++)
+        blk(b);
+    steps(cap[S_OUTL], 0, NB * CTL, &v[0], &v[1]);
+    v[2] = peak(cap[S_OUTL], (NB - 8u) * CTL, NB * CTL);
+}
+static void eng_case(const char *what, uint32_t id, int from, int to, uint32_t give)
+{
+    uint32_t ph;
+    int32_t e = 0, in = 0, pk = 0, r[3];
+    char m[120];
+    en.id = id, en.from = from, en.to = to, en.give = give;
+    for (ph = 0; ph < 4u; ph++) {
+        forked(eng_run, ph * 3u, r);
+        if (r[0] < 0) {
+            e = -1;
+            break;
+        }
+        e = r[0] > e ? r[0] : e, in = r[1] > in ? r[1] : in, pk = r[2] > pk ? r[2] : pk;
+    }
+    snprintf(m, sizeof m, "%s %s %s", ENGINES[en.e]->name, ENGINES[en.e]->presets[en.pi].name, what);
+    if (e >= 0 && !pk && !verbose)
+        return;                                         /* (silent at its end: nothing to hear) */
+    if (verbose || e < 0 || in <= 0 || e > in + in / 4 + 4)
+        report(m, from, to, pk, e, in, 1);
+    else
+        eng_ok++;
+}
+static void engines_all(void)
+{
+    static const uint8_t COM[] = {P_DIST, P_VOICE, P_FTYPE, P_ED_FLT, P_ED_SHP, P_LD_FLT, P_LD_SHP};
+    uint32_t e, k;
+    for (e = 0; e < NENGINES; e++) {
+        const engine_t *E = ENGINES[e];
+        if (ENG_HIDDEN(e) || !E->npresets)
+            continue;
+        en.e = e;
+        en.pi = str_eq(E->presets[E->npresets - 1u].name, "INIT") ? E->npresets - 1u : 0u;
+        if (str_eq(E->presets[en.pi].name, "GM KIT"))
+            continue;                                   /* (a drum kit: the drums' cases above) */
+        for (k = 0; k < 8u; k++) {
+            const param_desc_t *d = &E->edit[k];
+            int x = E->presets[en.pi].e[k], to = x - d->min > d->max - x ? d->min : d->max;
+            if (d->min == d->max)
+                continue;
+            eng_case(d->label, P_E0 + k, x, to, 0);
+            eng_case(d->label, P_E0 + k, x, x + (to - x) / 4, 0);
+        }
+        for (k = 0; k < sizeof COM; k++)
+            eng_case(TP[COM[k]].label, COM[k], TP[COM[k]].def, TP[COM[k]].max, 0);
+        eng_case("given back (all at once)", 0, 0, 0, 1);
+    }
+    printf("ramp: engines: %d moves under a held note within the bound\n", eng_ok);
 }
 
 /* ---- PUNCH: the effect fx on a 110 Hz sine (as the mix reaches punch_process), on at block E, off at E + H. arg:
@@ -398,6 +508,16 @@ static void show_run(uint32_t arg, int32_t *v)
         song.g[G_DUST] = 20, song.g[G_FILT] = 40, fx_space = 100;
     show_blocks(300u + ph, 0);
     show_blocks(40, &at);
+    if (arg & 16u) {                                    /* (LIVEnPERF 2.2, the audit's L6) the STAGE knobs back to 0 */
+        lnp_load_now(1);
+        for (k = 1; k <= 64u; k++) {
+            show_blocks(1, 0);
+            if (!djf.mode && !dust.d && !thr_rev && !song.g[G_FILT] && !song.g[G_DUST] && !fx_space)
+                break;
+        }
+        v[0] = (int32_t)k, v[1] = v[2] = 0;
+        return;
+    }
     if (arg & 2u)
         lnp_load_now(1);                                /* the bank */
     else
@@ -464,6 +584,8 @@ int main(int argc, char **argv)
     scene("FILTER (STAGE) HP", p_part, s_filt, 0, 40, 200, S_OUTL, 1);
     scene("FILTER (STAGE) HP off", p_part, s_filt, 40, 0, 200, S_OUTL, 1);
     scene("FILTER (STAGE) LP -> HP", p_part, s_filt, -40, 40, 200, S_OUTL, 1);
+    scene("FILTER (STAGE) HP -> LP", p_part, s_filt, 63, -64, 200, S_OUTL, 1);   /* (2.2: the glide across, 4x) */
+    scene("FILTER (STAGE) LP -> HP", p_part, s_filt, -64, 63, 200, S_OUTL, 1);
     scene("track FILTER LP", p_part, s_tflt, 0, -40, 200, S_OUTL, 1);
     scene("track FILTER LP off", p_part, s_tflt, -40, 0, 200, S_OUTL, 1);
     scene("track FILTER HP", p_part, s_tflt, 0, 40, 200, S_OUTL, 1);
@@ -484,12 +606,30 @@ int main(int argc, char **argv)
     bus("delay LEVEL (output)", &song.g[G_DMIX], 40, 127, 0, 0);
     bus("delay REPEAT (line)", &song.g[G_DFDBK], 20, 100, 1, 0);
     bus("SPACE: REPEAT (line)", &no_value, 0, 0, 1, 127);
+    bus_into("reverb SIZE (line 2)", &song.g[G_RSIZE], 10, 127, 2, 0, 1);   /* (2.2: the loop gain ramped) */
+    bus_into("reverb SIZE (line 2)", &song.g[G_RSIZE], 127, 0, 2, 0, 1);
+    bus_into("reverb DAMP (line 2)", &song.g[G_RDAMP], 0, 127, 2, 0, 1);
+    bus_into("reverb DAMP (line 2)", &song.g[G_RDAMP], 127, 0, 2, 0, 1);
+    bus_into("chorus DEPTH (output)", &song.g[G_CDEPTH], 10, 127, 0, 0, 2);
+    bus_into("chorus DEPTH (output)", &song.g[G_CDEPTH], 127, 0, 0, 0, 2);
+    engines_all();
     for (fx = 0; fx < PUNCH_NFX; fx++)
         punch_case(fx, 0);
     punch_case(PX_LPF, 1);
     punch_case(PX_CRUSH, 1);
     for (fx = 0; fx < 16u; fx++)
         show_case(fx);
+    {   /* LIVEnPERF 2.2 (the audit's L6): a bank change sets FILTER, DUST and SPACE back to 0; each is there (the
+         * filter off, DUST's drive 0, the reverb's THROW floor 0) within 32 blocks (23 ms), in rehearsal and SHOW */
+        int32_t r[3];
+        char m[160];
+        for (fx = 0; fx < 2u; fx++) {
+            forked(show_run, 16u | 8u | 2u | fx, r);
+            snprintf(m, sizeof m, "bank change, %s the STAGE knobs at their defaults after %d blocks (<= 32)",
+                     fx ? "SHOW," : "rehearsal,", r[0]);
+            check(r[0] >= 1 && r[0] <= 32, m);
+        }
+    }
     printf("ramp: %d failed\n", fails);
     return fails;
 }

@@ -373,8 +373,40 @@ static void drum_on(uint32_t note, uint32_t vel)
 /* LIVEnPERF 2.2 (the Yei Edition's VOLUME click, 6c177684): LEVEL, PAN and the sends were each held for the block, so
  * a move (and each block of LEVEL's and PAN's glide) was a step at the block's edge (tests/lnp_ramp_test.c: 8 to 62
  * times the kick's slope). Now each goes from its value at the block's start (a) to its end (b), sample by sample
- * (i of CTL). At rest a == b: the same samples */
+ * (i of CTL). At rest a == b: the same samples. Worked out once per block (dr_ramps), not per voice and sample: each
+ * voice's loop only reads them (LIVEnPERF 2.2, the audit's M1: drums_mix had grown 14 %) */
 #define DR_RAMP(a, b, i) ((a) + ((((b) - (a)) * (int32_t)(i)) >> CTL_LOG2))
+enum { DRQ_LA, DRQ_MU, DRQ_GL, DRQ_GR, DRQ_SR, DRQ_SD, DRQ_N };
+static int32_t dr_q[DRQ_N][CTL];   /* LIVEnPERF 2.2: the synthesised voices' LEVEL x the mute fade, the mute fade, PAN L,
+                                    * PAN R, the REV and DLY sends, sample by sample over this block */
+/* LIVEnPERF 2.2: dr_q for this block; pan != 0: PAN and the sends too (not mono). Each half is filled only when its
+ * values differ from those it holds (dr_key): at rest (the same values block after block) not at all */
+static int32_t dr_key[2][4];
+static uint8_t dr_ok;
+static __attribute__((noinline)) void dr_ramps(int32_t lv0, int32_t lvl, const int32_t *g0, const int32_t *g, int pan)
+{
+    int32_t a0 = drums.a0, da = drums.a1 - drums.a0;
+    uint32_t i;
+    if (!(dr_ok & 1u) || dr_key[0][0] != lv0 || dr_key[0][1] != lvl || dr_key[0][2] != a0 || dr_key[0][3] != da) {
+        dr_key[0][0] = lv0, dr_key[0][1] = lvl, dr_key[0][2] = a0, dr_key[0][3] = da, dr_ok |= 1u;
+        for (i = 0; i < CTL; i++) {
+            int32_t mu = 32767 - a0 - ((da * (int32_t)i) >> CTL_LOG2);
+            dr_q[DRQ_MU][i] = mu;
+            dr_q[DRQ_LA][i] = mulq15(DR_RAMP(lv0, lvl, i), mu);
+        }
+    }
+    if (pan && (!(dr_ok & 2u) || dr_key[1][0] != g0[0] - g[0] || dr_key[1][1] != g0[1] - g[1] ||
+                dr_key[1][2] != g0[2] - g[2] || dr_key[1][3] != g0[3] - g[3] || dr_q[DRQ_GL][0] != g0[0] ||
+                dr_q[DRQ_GR][0] != g0[1] || dr_q[DRQ_SR][0] != g0[2] || dr_q[DRQ_SD][0] != g0[3])) {
+        for (i = 0; i < 4u; i++)
+            dr_key[1][i] = g0[i] - g[i];
+        dr_ok |= 2u;
+        for (i = 0; i < CTL; i++) {
+            dr_q[DRQ_GL][i] = DR_RAMP(g0[0], g[0], i), dr_q[DRQ_GR][i] = DR_RAMP(g0[1], g[1], i);
+            dr_q[DRQ_SR][i] = DR_RAMP(g0[2], g[2], i), dr_q[DRQ_SD][i] = DR_RAMP(g0[3], g[3], i);
+        }
+    }
+}
 /* adds the drums into the dry mix and the reverb and delay sends; mono != 0: into mono instead, before
  * the pan and the sends (the SLICER, slicer.c slicer_drums, does those after it) */
 static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dly, int32_t *mono, uint32_t n)
@@ -383,7 +415,10 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
     int32_t lvl = expr_gain(song.g[G_DRLVL] * 200, TRK_DRUM), send = send_thr(song.g[G_DRREV] * 258, thr_rev),
             dsend = send_thr(song.g[G_DRDLY] * 258, thr_dly), pk = drums.peak;   /* (2.6: the THROWs) */
     int32_t pan = trk[TRK_DRUM].p[P_PAN], gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
-    int32_t lv0, gl0, gr0, sn0, ds0;                /* (2.2) at the block's start: DR_RAMP */
+    int32_t lv0, gl0, gr0, sn0, ds0;                /* (LIVEnPERF 2.2) at the block's start: DR_RAMP */
+    int snd, dsnd;                                  /* (LIVEnPERF 2.2) a send heard in this block */
+    if (n > CTL)                                    /* (LIVEnPERF 2.2: dr_q holds CTL; the mix's n is CTL) */
+        n = CTL;
     if (!drums.gon)                                 /* (2.7) LEVEL and PAN glide, block by block (mix_glide) */
         drums.glv = lvl, drums.ggl = gl, drums.ggr = gr, drums.g1[0] = send, drums.g1[1] = dsend, drums.gon = 1;
     lv0 = drums.glv, gl0 = drums.g0[0] = drums.ggl, gr0 = drums.g0[1] = drums.ggr;
@@ -392,6 +427,14 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
     lvl = drums.glv = mix_glide(drums.glv, lvl);
     gl = drums.ggl = mix_glide(drums.ggl, gl);
     gr = drums.ggr = mix_glide(drums.ggr, gr);
+    {   /* (LIVEnPERF 2.2) the ramps of this block, once (only if a voice sounds) */
+        const int32_t g0[4] = {gl0, gr0, sn0, ds0}, g1[4] = {gl, gr, send, dsend};
+        for (k = 0; k < NDRUM && !drums.v[k].active; k++)
+            ;
+        if (k < NDRUM)
+            dr_ramps(lv0, lvl, g0, g1, !mono);
+    }
+    snd = (send | sn0) != 0, dsnd = (dsend | ds0) != 0;
     for (i = 0; i < n && drums.tail; i++) {         /* declick tail, ~0.4 ms */
         if (mono) {
             mono[i] += drums.tail;
@@ -409,7 +452,7 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
         if (!ds_render(&drums.ds[k], ds_buf, m))
             v->active = 0;
         for (i = 0; i < m; i++) {
-            int32_t s = mulq15(ds_buf[i], mulq15(DR_RAMP(lv0, lvl, i), 32767 - drums.a0 - (((drums.a1 - drums.a0) * (int32_t)i) >> CTL_LOG2)));
+            int32_t s = mulq15(ds_buf[i], dr_q[DRQ_LA][i]);
             s = DRUM_VOICE_FX(k, s);
             v->s[7] = s;
             if (s > pk || -s > pk)
@@ -418,12 +461,12 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
                 mono[i] += s;
                 continue;
             }
-            ml[i] += (s * DRUM_VOICE_GL(k, DR_RAMP(gl0, gl, i))) >> 12;
-            mr[i] += (s * DRUM_VOICE_GR(k, DR_RAMP(gr0, gr, i))) >> 12;
-            if (send | sn0)
-                rev[i] += mulq15(s, DR_RAMP(sn0, send, i));
-            if (dsend | ds0)
-                dly[i] += mulq15(s, DR_RAMP(ds0, dsend, i));
+            ml[i] += (s * DRUM_VOICE_GL(k, dr_q[DRQ_GL][i])) >> 12;
+            mr[i] += (s * DRUM_VOICE_GR(k, dr_q[DRQ_GR][i])) >> 12;
+            if (snd)
+                rev[i] += mulq15(s, dr_q[DRQ_SR][i]);
+            if (dsnd)
+                dly[i] += mulq15(s, dr_q[DRQ_SD][i]);
         }
         if (!v->active) {
             drums.tail += v->s[7];                  /* ended: no step at the end */
@@ -443,7 +486,7 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
         g = mulq15(lvl, v->vel * 258);
         g += g * 3 >> 2;                           /* x1.75 (+5 dB): as loud as the synthesised kits */
         ga = mulq15(lv0, v->vel * 258);
-        ga += ga * 3 >> 2;                         /* (2.2: at the block's start, DR_RAMP) */
+        ga += ga * 3 >> 2;                         /* (LIVEnPERF 2.2: at the block's start, DR_RAMP) */
         for (i = 0; i < n; i++) {
             int32_t s;
             frac += stepq;
@@ -459,7 +502,7 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
             if (!v->active)
                 break;
             s = v->s[2] + (((v->s[3] - v->s[2]) * (int32_t)(frac >> 1)) >> 15);
-            s = mulq15(s, mulq15(DR_RAMP(ga, g, i), 32767 - drums.a0 - (((drums.a1 - drums.a0) * (int32_t)i) >> CTL_LOG2)));
+            s = mulq15(s, mulq15(DR_RAMP(ga, g, i), dr_q[DRQ_MU][i]));
             if (drums.kit[k] == 1u || drums.kit[k] == 4u) {
                 drums.filter[k] += (s - drums.filter[k]) >> (drums.kit[k] == 1u ? 2 : 1);
                 s = drums.filter[k];
@@ -482,12 +525,12 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
                 mono[i] += s;
                 continue;
             }
-            ml[i] += (s * DRUM_VOICE_GL(k, DR_RAMP(gl0, gl, i))) >> 12;
-            mr[i] += (s * DRUM_VOICE_GR(k, DR_RAMP(gr0, gr, i))) >> 12;
-            if (send | sn0)
-                rev[i] += mulq15(s, DR_RAMP(sn0, send, i));
-            if (dsend | ds0)
-                dly[i] += mulq15(s, DR_RAMP(ds0, dsend, i));
+            ml[i] += (s * DRUM_VOICE_GL(k, dr_q[DRQ_GL][i])) >> 12;
+            mr[i] += (s * DRUM_VOICE_GR(k, dr_q[DRQ_GR][i])) >> 12;
+            if (snd)
+                rev[i] += mulq15(s, dr_q[DRQ_SR][i]);
+            if (dsnd)
+                dly[i] += mulq15(s, dr_q[DRQ_SD][i]);
         }
         v->ph[1] = frac;
     }

@@ -717,6 +717,19 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   blocks (djf_t xo), across the centre open first. drums.c drums_mix LEVEL, PAN and the sends (DR_RAMP, drums.g0 /
   g1); slicer.c slicer_drums PAN and the sends from those. punch.c FLANGER's feedback in over its first 64 samples.
   tests/lnp_ramp_test.c (each control, PUNCH's 27 effects, a scene / bank change in rehearsal and SHOW).
+- LIVEnPERF 2.2, second pass (Jim: no click from any value turned live): an engine's values read once per block
+  stepped under a held note. engines.c pe_last / pe_was / pe_moved / pe_rmp (the values as last rendered, a ramp);
+  voice.c track_render: PE_DIP (a value with names, VCE or the filter TYPE switched under sounding voices: out over 2
+  blocks, switched, back in over 2), pm_last and vmod cut0 / shp0 (core.h: the ENV / LFO amounts on FLT and SHP as
+  last rendered), pe_on; ramps in eng_blade.c, eng_tine.c, eng_clav.c, eng_acid.c, eng_sample.c, eng_drawbar.c,
+  eng_la.c (ALEN kept per note in v->s[6]), eng_ops4.c, eng_noise.c (noise_lvl), eng_formant.c; eng_phase.c
+  phase_move (the block rendered twice, crossfaded); eng_phys.c / phys_dsp.c px_modal_run (each mode's gain ramped,
+  da); eng_bbd.c bbd_juno_move, bbd_ensemble's depth0, bbd_feed while off, lnp_side_of's mono gating faded; eng_dco.c
+  dco_post, eng_strings.c strings_post. fx.c track_dist (DRIVE's gain, tone, make-up ramped, 0 <-> on crossfaded;
+  dist_was), fx_buses the reverb's SIZE / DAMP and the chorus' DEPTH (rev_g_last, rev_k_last, cho_d_last). The audit
+  (revision-2.2-rampas.txt): drums.c dr_ramps / dr_q (the drums' ramps once per block); djf_run's fade without 32-bit
+  overflow, djf_block DJF_ACROSS; mix_block lnp_mute read once; mix_part_run snd_rest. tests/lnp_ramp_test.c
+  engines_all, bus_into, the bank change's STAGE knobs back in 32 blocks.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

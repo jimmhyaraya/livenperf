@@ -160,9 +160,14 @@ static int32_t dco_amp(track_t *t, voice_t *v, int32_t adsr)
 
 static void dco_post(track_t *t, int32_t *out, uint32_t n)
 {
-    uint32_t mode = (uint32_t)t->p[P_E7] & 3u;
-    if (mode)
-        bbd_juno((bbd_t *)eng_arena_of(t, ENGI_DCO), out, n, mode, (uint32_t)(t - trk));   /* (the arena's bbd; the 106's chorus) */
+    uint32_t mode = (uint32_t)t->p[P_E7] & 3u, m0 = (uint32_t)pe_was(t, P_E7) & 3u;
+    bbd_t *b = (bbd_t *)eng_arena_of(t, ENGI_DCO);
+    if (m0 != mode)                                     /* LIVEnPERF 2.2: CHOR moved, a crossfade (eng_bbd.c) */
+        bbd_juno_move(b, out, n, m0, mode, (uint32_t)(t - trk));
+    else if (mode)
+        bbd_juno(b, out, n, mode, (uint32_t)(t - trk));   /* (the arena's bbd; the 106's chorus) */
+    else
+        bbd_feed(b, out, n);                            /* (LIVEnPERF 2.2: off, the line kept, for when it comes on) */
 }
 
 static void dco_spread(track_t *t, voice_t *v, uint32_t r)

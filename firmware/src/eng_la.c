@@ -64,11 +64,11 @@ static inline int32_t la_osc(uint32_t w, uint32_t ph, uint32_t inc)
 
 static void la_note_on(track_t *t, voice_t *v)
 {
-    (void)t;
     if (!v->env && !v->env_out)
         v->ph[0] = 0, v->ph[1] = 0x55555555u;
     v->ph[2] = 0;
     v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = v->s[5] = 0;
+    v->s[6] = t->p[P_E2] >= 127 ? (int32_t)LA_ENDQ : (int32_t)((uint32_t)(((LA_LEN - 1) * (24 + t->p[P_E2])) / 151) << 12);
 }
 
 static void la_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -79,10 +79,18 @@ static void la_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     const int8_t *a = LA_DATA[k];
     int32_t alvl = p[P_E1] * 258, dt = p[P_E4] * 5, sw = v->s[5], st[5], cut, gk, rk = p[P_E7] * 16300 / 127, swd;
     int32_t ms = 5 + ((p[P_E5] * p[P_E5]) * 19) / 100;          /* the swell's time, ms (5 .. ~3070) */
-    end = p[P_E2] >= 127 ? LA_ENDQ : (uint32_t)(((LA_LEN - 1) * (24 + p[P_E2])) / 151) << 12;
+    pe_rmp_t ra, rs;
+    end = (uint32_t)v->s[6];                                     /* LIVEnPERF 2.2: ALEN the note's, as it started (moved
+                                                                  * under it, the attack's fade jumped: a click) */
     fz = end >> 2;                                               /* the last quarter fades */
     inc1 = inc + (uint32_t)(int32_t)(((int64_t)inc * dt) >> 15);
     swd = p[P_E5] ? 23774 / ms : 32767;                          /* per block: 32767 x CTL / (ms x 44.1) */
+    pe_rmp(&ra, pe_was(t, P_E1) * 258, alvl);                    /* (LIVEnPERF 2.2) ALVL moved: a ramp */
+    if (pe_moved(t, P_E5))                                       /* (LIVEnPERF 2.2) SWEL moved: to the next block's swell over this
+                                                                  * one (SWEL 0 took it to full at once) */
+        pe_rmp(&rs, sw, sw + swd > 32767 ? 32767 : sw + swd);
+    else
+        pe_rmp(&rs, sw, sw);
     cut = (p[P_E6] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
     gk = lad_gk(cut);
     for (i = 0; i < 5u; i++)
@@ -94,7 +102,7 @@ static void la_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
             s = (s + la_osc(w, ph1, inc1)) >> 1;
             ph1 += inc1;
         }
-        y = lad4(mulq15(s, sw) >> 1, st, gk, rk);
+        y = lad4(mulq15(s, pe_rmp_next(&rs)) >> 1, st, gk, rk);
         if (pos < end) {                                         /* the attack, round the filter */
             uint32_t j = pos >> 12;
             int32_t f = (int32_t)(pos & 4095u);
@@ -103,7 +111,7 @@ static void la_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
                 uint32_t g = (end - pos) / ((fz >> 15) + 1u);
                 x = mulq15(x, g > 32767u ? 32767 : (int32_t)g);
             }
-            x = mulq15(x, alvl);
+            x = mulq15(x, pe_rmp_next(&ra));
             pos += step;
         }
         out[i] += mulq15(mulq15(y * 2 + x, amp_at(m, i)), VOICE_FS) << 1;

@@ -283,10 +283,20 @@ static void drawbar_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         V->nz = nst;
         V->hp = hp;
     }
-    if (T->dg) {                                        /* overdrive */
-        int32_t dg = T->dg, dcomp = T->dcomp;
-        for (i = 0; i < n; i++)
-            acc[i] = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
+    if (T->dg || pe_moved(t, P_E6)) {                   /* overdrive */
+        int32_t dg = T->dg, dcomp = T->dcomp, mv = pe_moved(t, P_E6), d0 = 0, c0 = 0;
+        if (mv && pe_was(t, P_E6) > 0)                  /* LIVEnPERF 2.2: DRV moved (on, off, its amount): from the
+                                                         * sound as the last block drove it to this one's over the
+                                                         * block (it was a step: tests/lnp_ramp_test.c) */
+            d0 = 256 + pe_was(t, P_E6) * 6, c0 = (6 * 256 * 256) / (512 + d0);
+        for (i = 0; i < n; i++) {
+            int32_t a = acc[i], y = dg ? (softclip((a * dg) >> 9) * dcomp) >> 8 : a;
+            if (mv) {
+                int32_t yo = d0 ? (softclip((a * d0) >> 9) * c0) >> 8 : a;
+                y = yo + (((y - yo) * (int32_t)i) >> CTL_LOG2);
+            }
+            acc[i] = y;
+        }
     }
     for (i = 0; i < n; i++)                             /* acc: Q15 with headroom to 4.0 */
         out[i] += mulq15(mulq15(acc[i] >> 1, amp_at(m, i)), VOICE_FS) << 1;

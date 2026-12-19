@@ -17,6 +17,7 @@ static void ops4_note_on(track_t *t, voice_t *v)
     v->s[7] = 0;                 /* op 4 phase */
     v->s[4] = 1 << 24;           /* modulator envelope, Q24 */
     v->s[5] = v->s[6] = 0;       /* feedback history */
+    v->s[0] = -1;                /* (LIVEnPERF 2.2) the INDEX of the last block: none yet */
 }
 
 /* operator increment = carrier * ratio (Q8) without 32-bit overflow; kept below Nyquist */
@@ -37,6 +38,7 @@ static void ops4_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     uint32_t i4 = op4_ratio_inc(m->inc, OP4_RQ8[p[P_E3] % 15]);
     int32_t me, idx, fb = p[P_E6], fb1, fb2;                 /* fb1, fb2: op 4 feedback history */
     uint32_t ph0, ph1, ph2, ph4;
+    pe_rmp_t ri, rf;
     /* modulator envelope: decays (MODDEC) towards 25 %, per block */
     v->s[4] += mulq16((1 << 22) - v->s[4], ENV_EXP[p[P_E5] & 127]);
     me = v->s[4] >> 9;                                         /* Q15 */
@@ -49,6 +51,14 @@ static void ops4_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             pv = pv * 100 / 36 > 127 ? 127 : pv * 100 / 36;
         idx = clamp(idx + ((m->cutoff + m->shape - (64 << 8)) >> 8) + (pv - 96) / 4, 0, 127);
     }
+    {   /* LIVEnPERF 2.2: INDEX, MDEC, FDBK or an ENV / LFO amount on FLT or SHP moved: from the last block's to this
+         * one's over the block (a step of the index was up to 6 times the wave's slope, tests/lnp_ramp_test.c); at
+         * rest as it was */
+        int32_t mv = pe_moved(t, P_E4) | pe_moved(t, P_E5) | (m->cut0 != m->cutoff) | (m->shp0 != m->shape);
+        pe_rmp(&ri, mv && v->s[0] >= 0 ? v->s[0] : idx, idx);
+        pe_rmp(&rf, pe_was(t, P_E6), fb);
+        v->s[0] = idx;
+    }
     ph0 = v->ph[0];                                             /* state in locals: out[] may alias v->s[] */
     ph1 = v->ph[1];
     ph2 = v->ph[2];
@@ -57,6 +67,7 @@ static void ops4_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     fb2 = v->s[6];
     for (i = 0; i < n; i++) {
         int32_t o1, o2, o3, o4, s;
+        fb = pe_rmp_next(&rf), idx = pe_rmp_next(&ri);
         o4 = sine_i((ph4 + ops4_mod((fb1 + fb2) >> 1, fb)));
         fb2 = fb1;
         fb1 = o4;

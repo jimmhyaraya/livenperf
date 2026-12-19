@@ -272,9 +272,49 @@ static __attribute__((noinline)) void phase_xfade(track_t *t, voice_t *v, int32_
     }
 }
 
+/* LIVEnPERF 2.2 (Jim: no click from a value turned live): DCW, ENV, DTN, SUB or FOLD's amount moved under a note
+ * bent the wave anew in the middle of its turn (a step of up to 22 times its slope, tests/lnp_ramp_test.c; a bend's
+ * break points are no gain to ramp; ENV > FLT, SHP and LFO's amounts move DCW too). That block is rendered both ways from the same phases, with the last block's
+ * values and with this one's, and crossfaded (as FOLD going on or off: once a move, not the loop's cost) */
+static __attribute__((noinline)) void phase_move(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2], i;
+    int32_t tg0 = v->s[0], tg1 = v->s[1], s4 = v->s[4], s5 = v->s[5], k;
+    int32_t *xa = pd_x[(uint32_t)(t - trk) % NPART][0], *xb = pd_x[(uint32_t)(t - trk) % NPART][1];
+    int16_t pn[8];
+    vmod_t m0 = *m;                                               /* (the ENV / LFO amounts as they were, voice.c) */
+    m0.cutoff = m->cut0, m0.shape = m->shp0;
+    if (n > CTL)
+        n = CTL;
+    for (i = 0; i < n; i++)
+        xa[i] = xb[i] = 0;
+    for (i = 0; i < 8u; i++)                                      /* the last block's values */
+        pn[i] = t->p[P_E0 + i], t->p[P_E0 + i] = (int16_t)pe_was(t, P_E0 + i);
+    if (t->p[P_E7] > 0)
+        phase_render_f(t, v, xa, n, &m0);
+    else
+        phase_plain(t, v, xa, n, &m0);
+    for (i = 0; i < 8u; i++)
+        t->p[P_E0 + i] = pn[i];
+    v->ph[0] = ph0, v->ph[1] = ph1, v->ph[2] = ph2;               /* this block's, from the same phases */
+    v->s[0] = tg0, v->s[1] = tg1, v->s[4] = s4, v->s[5] = s5;
+    if (t->p[P_E7] > 0)
+        phase_render_f(t, v, xb, n, m);
+    else
+        phase_plain(t, v, xb, n, m);
+    for (i = 0; i < n; i++) {
+        k = (int32_t)i + 1;
+        out[i] += xa[i] + (xb[i] - xa[i]) * k / (int32_t)n;
+    }
+}
+
 static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    if (t->p[P_E7] > 0) {
+    if ((pe_moved(t, P_E2) | pe_moved(t, P_E3) | pe_moved(t, P_E4) | pe_moved(t, P_E6) | pe_moved(t, P_E7) |
+         (m->cut0 != m->cutoff) | (m->shp0 != m->shape)) && m->amp0 &&
+        (t->p[P_E7] > 0) == (pe_was(t, P_E7) > 0) && (t->p[P_E7] > 0) == (v->s[4] != PD_UNFOLDED))
+        phase_move(t, v, out, n, m);
+    else if (t->p[P_E7] > 0) {
         if (v->s[4] == PD_UNFOLDED)
             phase_xfade(t, v, out, n, m, 1);
         else

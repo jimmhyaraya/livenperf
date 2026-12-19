@@ -72,18 +72,69 @@ static void bbd_juno(bbd_t *b, int32_t *out, uint32_t n, uint32_t mode, uint32_t
     b->sp = sp;
     b->sp2 = sp2;
 }
+/* LIVEnPERF 2.2 (Jim: no click from a value turned live). Off, the line goes on taking the part's sound (bbd_feed):
+ * a chorus or an ensemble turned on reads what was played, not what was left in the line when it went off (a burst
+ * of an old sound, a step). The DCO's CHOR moved (bbd_juno_move): the block rendered with the old mode and with the
+ * new one, the output and the side crossfaded (its depth and its sweep jumped, the side came or went at once) */
+static void bbd_feed(bbd_t *b, const int32_t *out, uint32_t n)
+{
+    uint32_t i, w = b->w;
+    for (i = 0; i < n; i++, w++)
+        b->line[w & (BBD_LEN - 1u)] = (int16_t)clamp(out[i] >> 3, -32768, 32767);
+    b->w = w;
+}
+static __attribute__((noinline)) void bbd_juno_move(bbd_t *b, int32_t *out, uint32_t n, uint32_t m0, uint32_t m1, uint32_t ti)
+{
+    int32_t *xa = pd_x[ti % NPART][0], *xs = pd_x[ti % NPART][1], *sd = bbd_side[ti % BBD_NSIDE];   /* (PHASE's scratch:
+                                                         * a part plays one engine) */
+    uint32_t i, w = b->w, ph = b->ph[0];
+    int32_t lp = b->lp, lp2 = b->lp2, sp = b->sp, sp2 = b->sp2;
+    if (n > CTL)
+        n = CTL;
+    for (i = 0; i < n; i++)
+        xa[i] = out[i], xs[i] = 0;
+    if (m0) {                                           /* the old mode's, its side; then the state back */
+        bbd_juno(b, xa, n, m0, ti);
+        for (i = 0; i < n; i++)
+            xs[i] = sd[i];
+        b->w = w, b->ph[0] = ph, b->lp = lp, b->lp2 = lp2, b->sp = sp, b->sp2 = sp2;
+    }
+    if (m1)
+        bbd_juno(b, out, n, m1, ti);
+    else {
+        bbd_feed(b, out, n);
+        for (i = 0; i < n; i++)
+            sd[i] = 0;
+    }
+    for (i = 0; i < n; i++) {
+        int32_t k = (int32_t)i + 1;
+        out[i] = xa[i] + (out[i] - xa[i]) * k / (int32_t)n;
+        sd[i] = xs[i] + (sd[i] - xs[i]) * k / (int32_t)n;
+    }
+    bbd_side_on[ti % BBD_NSIDE] = 1;
+}
 /* fx.c mix_part_run: the part's side channel for this block, or 0 (none written, or the part runs it through what is
  * mono: DIST, the INSERT, the SLICER, its FILTER, which would leave the side unprocessed: then the mono chorus) */
+static uint8_t bbd_side_mono[BBD_NSIDE];              /* LIVEnPERF 2.2: the last side written went mono (2), not (1) */
 static const int32_t *lnp_side_of(const track_t *t)
 {
-    uint32_t ti = (uint32_t)(t - trk) % BBD_NSIDE;
+    uint32_t ti = (uint32_t)(t - trk) % BBD_NSIDE, i, mono;
     const int16_t *p = t->p;
+    int32_t *sd = bbd_side[ti];
     if (!bbd_side_on[ti])
         return 0;
     bbd_side_on[ti] = 0;
-    if (t->engine != ENGI_DCO || p[P_DIST] || p[P_ITYPE] || t->ins_run || p[P_SLCR] || p[P_TFLT])
-        return 0;
-    return bbd_side[ti];
+    mono = t->engine != ENGI_DCO || p[P_DIST] || p[P_ITYPE] || t->ins_run || p[P_SLCR] || p[P_TFLT];
+    if (bbd_side_mono[ti] && mono + 1u != bbd_side_mono[ti]) {   /* (LIVEnPERF 2.2) DIST, the INSERT, the SLICER or the FILTER
+                                                         * turned on or off: the side out or in over the block (it was
+                                                         * a step) */
+        bbd_side_mono[ti] = (uint8_t)(mono + 1u);
+        for (i = 0; i < CTL; i++)
+            sd[i] = (sd[i] * (int32_t)(mono ? CTL - 1u - i : i + 1u)) >> CTL_LOG2;
+        return sd;
+    }
+    bbd_side_mono[ti] = (uint8_t)(mono + 1u);
+    return mono ? 0 : sd;
 }
 /* one sample of it, as the part's: the LEVEL lv (Q12), the MUTE / duck g (Q12 once under 32767), the PAN's gl / gr */
 static inline void lnp_side_mix(int32_t *l, int32_t *r, int32_t s, int32_t lv, int32_t g, int32_t gl, int32_t gr)
@@ -95,11 +146,13 @@ static inline void lnp_side_mix(int32_t *l, int32_t *r, int32_t s, int32_t lv, i
     *r -= (s * (gr >> 4) + 128) >> 8;
 }
 /* depth 0..127, speed 0..127 (the slow sweep 0.3 .. 1.2 Hz; the fast one 10 x it) */
-static void bbd_ensemble(bbd_t *b, int32_t *out, uint32_t n, int32_t depth, int32_t speed)
+static void bbd_ensemble(bbd_t *b, int32_t *out, uint32_t n, int32_t depth, int32_t speed, int32_t depth0)
 {
     uint32_t i, k, w = b->w, slow = BBD_HZ(0.3) + (uint32_t)speed * (BBD_HZ(0.9) / 127u), fast = slow * 9u + slow / 3u;
     uint32_t s0 = b->ph[0], f0 = b->ph[1];
     int32_t wet = depth * 86, lp = b->lp;               /* (the three taps' sum: a third each) */
+    pe_rmp_t rw;                                        /* (LIVEnPERF 2.2: ENS moved, from depth0's wet: a ramp) */
+    pe_rmp(&rw, depth0 * 86, wet);
     for (i = 0; i < n; i++) {
         int32_t x = out[i], acc = 0;
         b->line[w & (BBD_LEN - 1u)] = (int16_t)clamp(x >> 3, -32768, 32767);
@@ -109,6 +162,7 @@ static void bbd_ensemble(bbd_t *b, int32_t *out, uint32_t n, int32_t depth, int3
             acc += bbd_read(b, w, d);
         }
         lp += (acc - lp) >> 1;
+        wet = pe_rmp_next(&rw);
         out[i] = x - (mulq15l(x, wet) >> 1) + mulq15l(lp, wet);
         s0 += slow;
         f0 += fast;
