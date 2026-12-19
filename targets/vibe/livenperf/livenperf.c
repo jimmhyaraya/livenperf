@@ -695,6 +695,7 @@ static void v_audio(const float *in, float *ol, float *or_, int frames)
 #if __has_include("v_media.c")
 static void v_media_audio(float *l, float *r, int n);   /* (Port C, v_media.c: HEAR, added to the output) */
 static volatile uint32_t vh_on;                         /* (v_media.c: HEAR playing) */
+static void v_rec_audio(float *l, float *r, int frames);   /* (v_media.c: RECORD SAMPLE, the input into RAM; MON) */
 #endif
 void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
 {
@@ -702,6 +703,7 @@ void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
     v_audio(in, ol, or_, frames);
     LNP_MT_UNLOCK();
 #if __has_include("v_media.c")
+    v_rec_audio(ol, or_, frames);                 /* (off: returns at once) */
     if (__atomic_load_n(&vh_on, __ATOMIC_ACQUIRE)) {   /* (HEAR on top of the mix: kept within -1..+1, rule 4) */
         int i;
         v_media_audio(ol, or_, frames);

@@ -354,10 +354,20 @@ static uint64_t vm_woff, vm_size;                  /* the window holds [vm_woff,
 static uint32_t vm_wn, vm_wfill;                   /* vm_wfill: a fill in progress up to this many bytes */
 static uint64_t vm_wfill_at;
 static int vm_gone;
+/* (Jim 2026-12-19) RECORD SAMPLE: a take from the audio input, kept in RAM as a whole WAV file (44-byte header, 16-bit
+ * mono at the host's rate) and read by the WAV chain below as if from a drive: a path that starts with VR_MEMP */
+#define VR_MEMP '\001'
+#define VR_MAXF 384000u                            /* 8 s at 48 kHz (a slot keeps about 7.4 s at 22,050 Hz) */
+static uint8_t vr_img[44u + 2u * VR_MAXF];
+static uint32_t vr_size;                           /* the image's bytes, set when a take ends */
 /* the bytes [off, off + n) (n <= the window), or 0: not here yet (come back) – vm_gone set when the file is gone.
  * At the end of the file fewer: *got */
 static const uint8_t *vm_at(uint64_t off, uint32_t n, uint32_t *got)
 {
+    if (vm_path[0] == VR_MEMP) {                   /* (a take in RAM: all here) */
+        *got = off >= vr_size ? 0u : (uint32_t)(vr_size - off < n ? vr_size - off : n);
+        return vr_img + (off < vr_size ? off : 0u);
+    }
     if (off >= vm_woff && off + n <= vm_woff + vm_wn) {
         *got = n;
         return vm_win + (off - vm_woff);
@@ -396,6 +406,12 @@ static int vm_open(const char *path)               /* 1 open, 0 not yet, -1 gone
     int r;
     if (path != vm_path)
         vm_scpy(vm_path, path, sizeof vm_path);
+    if (vm_path[0] == VR_MEMP) {
+        vm_size = vr_size;
+        vm_woff = vm_wn = vm_wfill = 0;
+        vm_gone = 0;
+        return vr_size > 44u ? 1 : -1;
+    }
     r = vibe_media_stat(vm_path, &b, &t);
     if (r == VIBE_MEDIA_PENDING)
         return 0;
@@ -1435,6 +1451,7 @@ static struct {
     uint64_t est;                                  /* outputs expected (the envelope's scale) */
     uint8_t env[440];                              /* the sound's outline, 440 columns, 0..255 of its peak (pass 1) */
     char name[12];
+    uint8_t notrim;                                /* (RECORD SAMPLE by bars: the take as it is, its length the loop's) */
 } vm_w;
 static int vm_isdigit(char c) { return c >= '0' && c <= '9'; }
 static uint32_t vm_root_from_name(const char *s)   /* samples.js rootFromName: "C#3", "Bb-1" -> MIDI; else 60 */
@@ -1721,7 +1738,7 @@ static void vm_pass_begin(uint32_t pass)
     vm_w.p = 0;
     vm_w.yi = 0;
     if (pass == 2u) {
-        vm_w.th = vm_w.pk * 0.001;
+        vm_w.th = vm_w.notrim ? -1.0 : vm_w.pk * 0.001;
         vm_w.a = (uint64_t)-1;
         vm_w.b = 0;
         vm_w.kept = 0;
@@ -2457,8 +2474,13 @@ static int v_media_list(const char *folder, int skip, char *out, int max) { retu
  * LOAD DX7 BANK (the voices, TO B1-B27, ONE / ALL, a USER sound per voice); RESTORE (groups, a backup first); progress
  * (Back: stop after this one). Only in rehearsal with the music stopped. HEAR: later (lot 2). v_glo.c shows the page
  * (vg_pages: "FILES" before INFO) and hands it its keys; the knobs, DATA, Back and the touches come here first. */
-enum { VX_TASKS, VX_PICK, VX_SAMPLE, VX_DX7, VX_RESTORE, VX_PROG };
-enum { VT_BACKUP, VT_RESTORE, VT_SAMPLE, VT_DX7 };
+enum { VX_TASKS, VX_PICK, VX_SAMPLE, VX_DX7, VX_RESTORE, VX_PROG, VX_REC };
+enum { VT_BACKUP, VT_RESTORE, VT_SAMPLE, VT_DX7, VT_REC };
+#define VX_NT 5u                                   /* the tasks' rows: RECORD SAMPLE after LOAD SAMPLE */
+static const uint8_t VX_ROWT[VX_NT] = {VT_BACKUP, VT_RESTORE, VT_SAMPLE, VT_REC, VT_DX7};
+static int vr_busy(void);
+static void vr_open(void), vr_back(void), vr_toggle(void), vr_turn(uint32_t knob, int n), vr_draw(void), vr_poll(void);
+static volatile uint32_t vr_mon;
 static uint8_t vx_is_open, vx_scr, vx_tsel, vx_task, vx_arm, vx_after;   /* vx_after: the screen a job returns to */
 static float vx_acc[5];
 static char vx_bar[64];                            /* the white bar (UX: messages), until vx_bar_ms */
@@ -2486,7 +2508,7 @@ static const char *vx_err(uint32_t e)              /* (UX: the messages) */
          : e == VM_E_NOMEDIA ? "NO CARD OR DRIVE FOUND" : e == VM_E_NOWRITE ? "NO ROOM ON THE CARD"
          : e == VM_E_GONE ? (vx_task == VT_BACKUP ? "WRITE FAILED: CARD FULL OR GONE" : "DRIVE REMOVED: NOTHING CHANGED")
          : e == VM_E_REFUSED ? (vx_task == VT_RESTORE ? "NEWER BACKUP: USE THE WEB EDITOR" : "REFUSED BY THE UNIT")
-         : e == VM_E_BADFILE ? (vx_task == VT_SAMPLE ? "NOT A WAV OR AIFF FILE" : vx_task == VT_DX7 ? "NOT A DX7 FILE"
+         : e == VM_E_BADFILE ? (vx_task == VT_SAMPLE || vx_task == VT_REC ? "NOT A WAV OR AIFF FILE" : vx_task == VT_DX7 ? "NOT A DX7 FILE"
                                                                                    : "NOT A LIVENPERF BACKUP")
          : e == VM_E_EMPTY ? VT("NO SOUND IN THIS FILE", "NO PRESET IN THIS FILE") : e == VM_E_CANCEL ? "STOPPED" : VM_ERR[e < 16u ? e : 0];
 }
@@ -2902,29 +2924,35 @@ static const vs_key VX_SK[6] = {{"GLO", "EXIT", VA_GLO}, {0, 0, VA_NONE}, {0, 0,
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (HEAR: lot 2, no dead key) */
 static const vs_key VX_HK[6] = {{"GLO", "EXIT", VA_GLO}, {"HEAR", 0, VA_NONE}, {0, 0, VA_NONE},
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (lot 2: the sample screen) */
-static const vs_key *vm_files_keys(void) { return vx_scr == VX_TASKS ? VX_TK : vx_scr == VX_SAMPLE && vm_w.ready ? VX_HK : VX_SK; }
+static const vs_key VX_RK[6] = {{"GLO", "EXIT", VA_GLO}, {"MON", 0, VA_NONE}, {0, 0, VA_NONE},
+                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};   /* (RECORD: MON, the input heard) */
+static const vs_key *vm_files_keys(void)
+{
+    return vx_scr == VX_TASKS ? VX_TK : vx_scr == VX_REC ? VX_RK : vx_scr == VX_SAMPLE && vm_w.ready ? VX_HK : VX_SK;
+}
 static void vx_draw_tasks(void)
 {
-    static const char *const T[4][2] = {{"BACKUP TO FILE", "EVERYTHING ON THIS VIBE, IN ONE FILE"},
+    static const char *const T[VX_NT][2] = {{"BACKUP TO FILE", "EVERYTHING ON THIS VIBE, IN ONE FILE"},
                                         {"RESTORE FROM FILE", VT("SONGS, SOUNDS OR SAMPLES FROM A BACKUP", "BANKS, PRESETS OR SAMPLES FROM A BACKUP")},
                                         {"LOAD SAMPLE", "A WAV OR AIFF INTO USR1, USR2 OR USR3"},
+                                        {"RECORD SAMPLE", "FROM THE AUDIO INPUT INTO USR1, USR2 OR USR3"},
                                         {"LOAD DX7 BANK", "VOICES FROM A .SYX BANK INTO FM6"}};
     uint32_t k;
     char v[12];
-    for (k = 0; k < 4u; k++) {
-        int y = 72 + (int)k * 36, on = k == vx_tsel;
+    for (k = 0; k < VX_NT; k++) {
+        int y = 72 + (int)k * 29, on = k == vx_tsel;
         if (on)
-            vg_rect(0, y, 480, 35, VS_AM);
-        vg_text(T[k][0], 16, y + 2, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
-        vg_text(T[k][1], 16, y + 19, VG_SMALL, on ? 0x000000 : VS_MID, VG_LEFT);
-        vg_text(">", 466, y + 10, VG_BOLD, on ? 0x000000 : VS_MID, VG_RIGHT);
-        if (k < 3u)
-            vg_rect(0, y + 35, 480, 1, VS_SEP);
+            vg_rect(0, y, 480, 28, VS_AM);
+        vg_text(T[k][0], 16, y + 0, VG_BOLD, on ? 0x000000 : VS_HI, VG_LEFT);
+        vg_text(T[k][1], 16, y + 15, VG_SMALL, on ? 0x000000 : VS_MID, VG_LEFT);
+        vg_text(">", 466, y + 6, VG_BOLD, on ? 0x000000 : VS_MID, VG_RIGHT);
+        if (k + 1u < VX_NT)
+            vg_rect(0, y + 28, 480, 1, VS_SEP);
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
-    vx_frac(v, vx_tsel, 4);
+    vx_frac(v, vx_tsel, VX_NT);
     vx_knob(0, "DO", v, 1);
-    vx_meter(0, vx_tsel, 4);
+    vx_meter(0, vx_tsel, VX_NT);
     vx_knob(1, "", "", 0);
     vx_knob(2, "", "", 0);
     vx_knob(3, "SAVE", "OPEN", 1);
@@ -3025,7 +3053,7 @@ static void vx_draw_sample(void)
     char v[64], t[16];
     uint32_t k, x, cut, lead;
     double total = (double)vm_w.nfr / (vm_w.sr ? vm_w.sr : 1u);
-    vx_head("LOAD SAMPLE", 0);
+    vx_head(vx_task == VT_REC ? "RECORD SAMPLE" : "LOAD SAMPLE", 0);
     vx_secs(t, (uint32_t)(total * 10.0));
     vx_strip(vm_base(vx_file), t);
     vg_frame(10, 74, 460, 70, 1, VS_SEP);           /* the outline: kept bright, the cut end and the trimmed ends dim */
@@ -3253,7 +3281,7 @@ static void vx_draw_prog(void)
     int y = 76;
     const char *big = vm_st.what[0] ? vm_st.what : "WORKING";
     vx_head(vx_task == VT_BACKUP ? "BACKUP" : vx_task == VT_RESTORE ? "RESTORE" : vx_task == VT_SAMPLE ? "LOAD SAMPLE"
-                                                                                                      : "LOAD DX7 BANK", 0);
+                                                                    : vx_task == VT_REC ? "RECORD SAMPLE" : "LOAD DX7 BANK", 0);
     vx_strip(vx_task == VT_BACKUP || (vx_chain && vm_st.job == VM_BACKUP) ? (vm_st.path[0] ? vm_base(vm_st.path) : "BACKUP")
                                                                           : vm_base(vx_file), 0);
     v[0] = 0;
@@ -3322,6 +3350,9 @@ static void vm_files_draw(void)                    /* (v_glo.c vg_draw: the head
     case VX_RESTORE:
         vx_draw_restore();
         break;
+    case VX_REC:
+        vr_draw();
+        break;
     default:
         vx_draw_prog();
         break;
@@ -3361,8 +3392,10 @@ static void vx_save(void)                          /* SAVE (DATA pushed) */
     }
     switch (vx_scr) {
     case VX_TASKS:
-        vx_task = vx_tsel;
-        if (vx_tsel == VT_BACKUP) {
+        vx_task = VX_ROWT[vx_tsel % VX_NT];
+        if (vx_task == VT_REC) {
+            vr_open();
+        } else if (vx_task == VT_BACKUP) {
             vx_chain = 0;
             vx_start((uint32_t)v_media_backup(), VT_BACKUP);
             vx_after = VX_TASKS;
@@ -3407,6 +3440,9 @@ static void vx_save(void)                          /* SAVE (DATA pushed) */
             vx_scr = VX_PROG;
         break;
     }
+    case VX_REC:
+        vr_toggle();
+        break;
     case VX_SAMPLE:
         if (vx_arm != 1u && vx_slot < vm_slots && vm_slot_nz[vx_slot]) {
             vx_arm = 1;                            /* (in use: SAVE again) */
@@ -3414,7 +3450,7 @@ static void vx_save(void)                          /* SAVE (DATA pushed) */
             return;
         }
         vx_arm = 0;
-        vx_start((uint32_t)v_media_wav_commit((int)vx_slot, (int)vx_root, (int)vx_loop), VT_SAMPLE);
+        vx_start((uint32_t)v_media_wav_commit((int)vx_slot, (int)vx_root, (int)vx_loop), vx_task == VT_REC ? VT_REC : VT_SAMPLE);
         vx_after = VX_SAMPLE;
         break;
     case VX_DX7:
@@ -3484,8 +3520,16 @@ static void vx_back(void)                          /* Back */
     case VX_TASKS:
         vm_files_open(0);                          /* (out of FILES: GLO's page before it) */
         break;
+    case VX_REC:
+        vr_back();
+        break;
     default:
-        vx_scr = VX_PICK;
+        if (vx_task == VT_REC && vx_scr == VX_SAMPLE) {   /* (a take's sample screen: back to RECORD) */
+            if (vh_on)
+                vh_stop();
+            vr_open();
+        } else
+            vx_scr = VX_PICK;
         break;
     }
 }
@@ -3496,7 +3540,10 @@ static void vx_turn(uint32_t knob, int n)          /* knob 0..3 (DATA = 0) */
     switch (vx_scr) {
     case VX_TASKS:
         if (knob == 0u)
-            vx_tsel = (uint8_t)clamp((int32_t)vx_tsel + n, 0, 3);
+            vx_tsel = (uint8_t)clamp((int32_t)vx_tsel + n, 0, (int32_t)VX_NT - 1);
+        break;
+    case VX_REC:
+        vr_turn(knob, n);
         break;
     case VX_PICK:
         if (knob == 0u && vx_rows())
@@ -3548,6 +3595,9 @@ static void vm_files_key(int i)                    /* F1-F6 (v_glo.c vg_key hand
         vg_exit();                                 /* (QA VB-09/VB-10: out of GLO, FILES closed) */
     } else if (vx_scr == VX_TASKS) {
         vg_key(i);                                 /* (<PAGE PAGE> INDEX: GLO's) */
+    } else if (vx_scr == VX_REC && i == 1) {      /* MON: the input heard, on / off */
+        vr_mon = !vr_mon;
+        ui.force = 1;
     } else if (vx_scr == VX_SAMPLE && i == 1 && k[i].cap) {   /* HEAR: on / off */
         if (vh_on)
             vh_stop();
@@ -3566,8 +3616,8 @@ static void vm_files_touch(int x, int y)           /* below the strip (the strip
         vx_save();
         return;
     }
-    if (vx_scr == VX_TASKS && y >= 72 && y < 72 + 4 * 36) {
-        uint32_t k = (uint32_t)(y - 72) / 36u;
+    if (vx_scr == VX_TASKS && y >= 72 && y < 72 + (int)VX_NT * 29) {
+        uint32_t k = (uint32_t)(y - 72) / 29u;
         if (k == vx_tsel)
             vx_save();
         else
@@ -3618,6 +3668,12 @@ static int vx_event(const vibe_event *e)
         vx_acc[k] -= (float)n;
         if (vx_scr != VX_PROG)
             vx_turn((uint32_t)k, n);
+        return 1;
+    }
+    if (e->type == VIBE_EV_BUTTON && (e->id == VB_REC || e->id == VB_STOP) && vx_scr == VX_REC) {
+        if (e->down && (e->id == VB_REC || vr_busy()))
+            vr_toggle();                           /* (REC records, again or STOP ends: the take's keys) */
+        ui.force = 1;
         return 1;
     }
     if (e->type == VIBE_EV_BUTTON && e->id == VB_RETURN && vx_scr == VX_TASKS)
@@ -3696,7 +3752,7 @@ static void vx_job_done(void)
             vx_scr = VX_SAMPLE;
             vx_slot = 0;
             vx_root = vm_w.root;
-            vx_loop = 0;
+            vx_loop = vx_task == VT_REC && vm_w.notrim;   /* (a take by bars: a loop at the tempo) */
             vm_smp_info();
             vx_used_n = -1;
         } else if (vm_st.job == VM_DX7) {
@@ -3781,6 +3837,7 @@ static void vx_job_done(void)
 static void vx_poll(void)                          /* each frame (and on READY): the picker's lists, the jobs' ends */
 {
     static uint32_t seen;
+    vr_poll();
     if (vh_on && (!vm_files_on() || vx_scr != VX_SAMPLE || vm_st.busy))
         vh_stop();                                 /* (HEAR: only on the sample screen, never during a job) */
     if (vx_is_open && !vx_open_ok() && !vm_st.busy)
@@ -3989,4 +4046,301 @@ static int v_media_event(const vibe_event *e)
         vm_step_free();                            /* (a stick pulled: the next read says -1; READY: also when the
                                                       host does not draw, the plugin closed) */
     return 1;
+}
+
+
+/* ===================================================================== (5) RECORD SAMPLE (Jim 2026-12-19) ======
+ * FILES > RECORD SAMPLE: the audio input into RAM (vr_img, a whole WAV), then the WAV chain above as if loaded from a
+ * drive: outline, trim, ROOT, ONCE / LOOP, HEAR, SAVE into USR1-3 (the coordinator, D1-D3: next to LOAD SAMPLE, the take
+ * also kept as a WAV in "VIBE FM/livenperf/", a length by bars too). The audio side (v_rec_audio) only copies the chosen
+ * input into vr_img and measures it; the control flow starts, stops, and hands the take over (vr_poll). */
+enum { VR_OFF, VR_READY, VR_WAIT, VR_REC, VR_END, VR_HELD };
+static volatile uint32_t vr_st, vr_n, vr_lim, vr_auto, vr_clip;
+static volatile int32_t vr_in = -1;               /* the input: 0.. (IN 1, IN 2, the interface's IN 3..); -1 IN 1 + 2 */
+static volatile float vr_pk;                       /* the peak since the screen last read it */
+static uint32_t vr_len, vr_take, vr_none;          /* vr_len: 0 FREE, 1 / 2 / 4 bars; vr_none: blocks seen without input */
+static int vr_wh;                                  /* the take's WAV being written (handle), its place */
+static uint32_t vr_wpos;
+static char vr_wpath[VIBE_MEDIA_PATH];
+#define VR_PRE 4096u                               /* AUTO: the sound just before it started (up to 50 ms) */
+static int16_t vr_pre[VR_PRE];
+static uint32_t vr_pw;
+static float vr_hx, vr_hy;                         /* a 20 Hz high-pass: no DC in the take */
+static int vr_busy(void) { return vr_st == VR_WAIT || vr_st == VR_REC; }
+static uint32_t vr_rate(void) { return (uint32_t)(v_sr > 8000.0f ? v_sr : 48000.0f); }
+static uint32_t vr_max(void)                       /* the most a take holds: a slot's 7.4 s and a little, or the RAM */
+{
+    uint32_t m = vr_rate() * 8u;
+    return m < VR_MAXF ? m : VR_MAXF;
+}
+static void vr_put16(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v, p[1] = (uint8_t)(v >> 8); }
+static void vr_put32(uint8_t *p, uint32_t v) { vr_put16(p, v & 0xFFFFu), vr_put16(p + 2, v >> 16); }
+static void vr_header(uint32_t n)                  /* the RIFF header of n mono 16-bit frames at the host's rate */
+{
+    uint32_t sr = vr_rate();
+    memcpy(vr_img, "RIFF", 4), vr_put32(vr_img + 4, 36u + 2u * n), memcpy(vr_img + 8, "WAVEfmt ", 8);
+    vr_put32(vr_img + 16, 16u), vr_put16(vr_img + 20, 1u), vr_put16(vr_img + 22, 1u), vr_put32(vr_img + 24, sr);
+    vr_put32(vr_img + 28, sr * 2u), vr_put16(vr_img + 32, 2u), vr_put16(vr_img + 34, 16u);
+    memcpy(vr_img + 36, "data", 4), vr_put32(vr_img + 40, 2u * n);
+}
+
+/* ---- the audio side (livenperf.c vibe_on_audio, after the mix): nothing but copies and sums ---- */
+static void v_rec_audio(float *l, float *r, int frames)
+{
+    uint32_t st = __atomic_load_n(&vr_st, __ATOMIC_ACQUIRE), n, lim;
+    const float *a, *b = 0;
+    float pk = vr_pk, R;
+    int i, in = vr_in, mon = vr_mon != 0u;
+    if (st == VR_OFF || st == VR_HELD)
+        return;
+    a = vibe_input(in < 0 ? 0 : in);
+    if (in < 0)
+        b = vibe_input(1);
+    if (!a && !b) {
+        vr_none++;
+        return;
+    }
+    vr_none = 0;
+    R = 1.0f - 6.2831853f * 20.0f / (float)vr_rate();
+    n = vr_n, lim = vr_lim;
+    for (i = 0; i < frames; i++) {
+        float x = (a ? a[i] : 0.0f) + (b ? b[i] : 0.0f), y, m;
+        int32_t q;
+        if (in < 0 && a && b)
+            x *= 0.5f;
+        x = x == x ? x : 0.0f;                     /* (NaN: 0) */
+        y = x - vr_hx + R * vr_hy;
+        vr_hx = x, vr_hy = y;
+        m = y < 0.0f ? -y : y;
+        if (m > pk)
+            pk = m;
+        if (m >= 0.999f)
+            vr_clip = 1;
+        if (mon) {
+            l[i] += x, r[i] += x;
+            l[i] = l[i] > 1.0f ? 1.0f : l[i] < -1.0f ? -1.0f : l[i];
+            r[i] = r[i] > 1.0f ? 1.0f : r[i] < -1.0f ? -1.0f : r[i];
+        }
+        q = (int32_t)(y * 32767.0f);
+        q = q > 32767 ? 32767 : q < -32767 ? -32767 : q;
+        if (st == VR_WAIT) {                       /* AUTO: waits for a sound over -34 dB, keeps 50 ms before it */
+            vr_pre[vr_pw++ % VR_PRE] = (int16_t)q;
+            if (m > 0.02f) {
+                uint32_t k = vr_rate() / 20u, j;
+                k = k > VR_PRE ? VR_PRE : k > vr_pw ? vr_pw : k;
+                for (j = 0; j < k && n < lim; j++, n++) {
+                    int16_t v = vr_pre[(vr_pw - k + j) % VR_PRE];
+                    vr_img[44u + 2u * n] = (uint8_t)v, vr_img[45u + 2u * n] = (uint8_t)((uint16_t)v >> 8);
+                }
+                st = VR_REC;
+            }
+        } else if (st == VR_REC) {
+            vr_img[44u + 2u * n] = (uint8_t)q, vr_img[45u + 2u * n] = (uint8_t)((uint16_t)q >> 8);
+            if (++n >= lim) {
+                st = VR_END;
+                break;
+            }
+        }
+    }
+    vr_pk = pk;
+    __atomic_store_n(&vr_n, n, __ATOMIC_RELEASE);
+    if (st != __atomic_load_n(&vr_st, __ATOMIC_ACQUIRE) && (st == VR_REC || st == VR_END))
+        __atomic_store_n(&vr_st, st, __ATOMIC_RELEASE);   /* (the control flow sets only READY / WAIT / REC / END) */
+}
+
+/* ---- the control flow ---- */
+static void vr_open(void)
+{
+    vibe_request(VIBE_REQ_AUDIO_INPUT);            /* (the browser asks once; the VIBE's host: the interface's inputs) */
+    if (vr_st == VR_OFF || vr_st == VR_HELD)
+        __atomic_store_n(&vr_st, VR_READY, __ATOMIC_RELEASE);
+    vr_pk = 0.0f, vr_clip = 0;
+    if (vr_st == VR_READY)
+        vr_n = 0;                                  /* (the last take's time not shown as this one's) */
+    vx_scr = VX_REC;
+    vx_task = VT_REC;
+    vx_arm = 0;
+    ui.force = 1;
+}
+static void vr_back(void)
+{
+    if (vr_busy()) {                               /* (Back during a take: thrown away, never kept by surprise) */
+        __atomic_store_n(&vr_st, VR_READY, __ATOMIC_RELEASE);
+        vx_say("TAKE THROWN AWAY", "");
+        return;
+    }
+    __atomic_store_n(&vr_st, VR_OFF, __ATOMIC_RELEASE);
+    vr_mon = 0;
+    vx_scr = VX_TASKS;
+}
+static void vr_toggle(void)                        /* REC, DATA PUSH: record; again (or STOP): the take ends */
+{
+    uint32_t st = vr_st;
+    if (st == VR_WAIT || st == VR_REC) {
+        __atomic_store_n(&vr_st, VR_END, __ATOMIC_RELEASE);
+        return;
+    }
+    if (st != VR_READY)
+        return;
+    if (vr_wh > 0) {
+        vx_say("SAVING THE LAST TAKE", "");
+        return;
+    }
+    if (vr_none > 8u) {
+        vx_say("NO INPUT: CONNECT OR ALLOW IT", "");
+        return;
+    }
+    {
+        uint32_t m = vr_max(), lim = m;
+        if (vr_len) {                              /* bars of 4 beats at the bank's tempo */
+            uint32_t bpm = bpm_div() ? (uint32_t)bpm_div() : 120u;
+            lim = (uint32_t)((uint64_t)vr_rate() * 60u * 4u * vr_len / bpm);
+            if (lim > m) {
+                vx_say("TOO LONG: FEWER BARS OR FASTER", "");
+                return;
+            }
+        }
+        vr_lim = lim;
+    }
+    vr_n = 0, vr_pw = 0, vr_clip = 0, vr_hx = vr_hy = 0.0f;
+    __atomic_store_n(&vr_st, vr_auto ? VR_WAIT : VR_REC, __ATOMIC_RELEASE);
+}
+static void vr_turn(uint32_t knob, int n)
+{
+    if (vr_busy())
+        return;                                    /* (nothing changes under a take) */
+    if (knob == 0u) {
+        int c = vibe_input_count(), k = vr_in + n;
+        vr_in = k < -1 ? -1 : k > c - 1 ? c - 1 : k;
+    } else if (knob == 1u) {
+        vr_auto = n > 0;
+    } else if (knob == 2u) {
+        static const uint8_t L[4] = {0, 1, 2, 4};
+        uint32_t i = vr_len == 4u ? 3u : vr_len;
+        i = (uint32_t)clamp((int32_t)i + n, 0, 3);
+        vr_len = L[i];
+    }
+    ui.force = 1;
+}
+static void vr_poll(void)
+{
+    uint32_t st = __atomic_load_n(&vr_st, __ATOMIC_ACQUIRE);
+    if (vx_scr == VX_REC && !vm_files_on() && !vr_busy())
+        __atomic_store_n(&vr_st, VR_OFF, __ATOMIC_RELEASE), vr_mon = 0;   /* (FILES left: the input not watched) */
+    if (st == VR_END) {
+        uint32_t n = __atomic_load_n(&vr_n, __ATOMIC_ACQUIRE);
+        char nm[24];
+        if (n < vr_rate() / 20u) {                 /* (under 50 ms: nothing kept) */
+            __atomic_store_n(&vr_st, VR_READY, __ATOMIC_RELEASE);
+            vx_say("TOO SHORT: NOTHING KEPT", "");
+            return;
+        }
+        __atomic_store_n(&vr_st, VR_HELD, __ATOMIC_RELEASE);   /* (the audio side leaves vr_img alone) */
+        vr_header(n);
+        vr_size = 44u + 2u * n;
+        vr_take++;
+        vm_scpy(nm, "rec ", sizeof nm);
+        fmt_int(nm + 4, (int32_t)vr_take);
+        vm_scat(nm, ".wav", sizeof nm);
+        vr_wh = vibe_media_create(nm, vr_wpath, sizeof vr_wpath);   /* (D2: the take kept as it came; -1: no drive, fine) */
+        vr_wpos = 0;
+        vx_file[0] = VR_MEMP, vx_file[1] = '/';
+        vm_scpy(vx_file + 2, nm, sizeof vx_file - 2u);
+        vx_upper(vx_file + 2);
+        vx_file_mtime = 0;
+        if (v_media_wav_prep(vx_file)) {
+            vm_w.notrim = vr_len != 0u;            /* (D3: a take by bars keeps its length: a loop at the tempo) */
+            vx_after = VX_PICK;
+            vx_scr = VX_PROG;
+        } else {
+            __atomic_store_n(&vr_st, VR_READY, __ATOMIC_RELEASE);
+            vx_say("BUSY", "");
+        }
+    }
+    if (vr_wh > 0) {                               /* the WAV, a piece each frame (never from the audio side) */
+        uint32_t left = vr_size - vr_wpos, k = left > 32768u ? 32768u : left;
+        int r = k ? vibe_media_append(vr_wh, vr_img + vr_wpos, (int)k) : 0;
+        if (r == 0 && k)
+            vr_wpos += k;
+        if (r < 0 && r != VIBE_MEDIA_PENDING) {
+            vibe_media_close(vr_wh, 0);
+            vr_wh = 0;
+        } else if (vr_wpos >= vr_size) {
+            vibe_media_close(vr_wh, 1);
+            vr_wh = 0;
+        }
+    }
+}
+static float vr_db(float a)                        /* 20 log10 a, for the meter (no libm here): the float's exponent */
+{                                                  /* and a parabola for the mantissa, within 0.1 dB */
+    union { float f; uint32_t u; } x;
+    float m, l2;
+    if (!(a > 0.000001f))
+        return -120.0f;
+    x.f = a;
+    l2 = (float)(int32_t)((x.u >> 23) & 0xFFu) - 127.0f;
+    x.u = (x.u & 0x007FFFFFu) | 0x3F800000u;
+    m = x.f;                                       /* 1..2 */
+    l2 += (-0.34484843f * m + 2.02466578f) * m - 0.67487759f;
+    return 6.0206f * l2;
+}
+static void vr_draw(void)
+{
+    uint32_t st = vr_st, n = vr_n, sr = vr_rate(), lim = vr_busy() ? vr_lim : (vr_len ? 0u : vr_max());
+    float pk = vr_pk;
+    char t[40], v[24];
+    int w;
+    vr_pk = pk * 0.85f;                            /* (the meter falls back slowly) */
+    vx_head("RECORD SAMPLE", 0);
+    if (vr_in < 0)
+        vm_scpy(t, "IN 1 + 2", sizeof t);
+    else if (vibe_input_name(vr_in) && vibe_input_name(vr_in)[0])
+        vm_scpy(t, vibe_input_name(vr_in), sizeof t);
+    else
+        vm_scpy(t, "IN ", sizeof t), fmt_int(t + 3, (int32_t)vr_in + 1);
+    vx_upper(t);
+    vx_strip(t, vr_none > 8u ? "NO INPUT" : vr_clip ? "CLIP" : "");
+    /* the level: -60..0 dB across 440 px, red over -1 dB */
+    vg_frame(18, 84, 444, 30, 1, VS_SEP);
+    {
+        float d = vr_db(pk);
+        int x = (int)((d + 60.0f) * 440.0f / 60.0f);
+        x = x < 0 ? 0 : x > 440 ? 440 : x;
+        vg_rect(20, 86, x, 26, d > -1.0f ? VS_RE : d > -12.0f ? VS_AM : VS_GR);
+        vg_rect(20 + 440 * 48 / 60, 84, 1, 30, VS_MID);   /* (-12 dB: a good take's top) */
+    }
+    vg_text("-60", 20, 116, VG_SMALL, VS_DIM, VG_LEFT);
+    vg_text("-12", 20 + 440 * 48 / 60, 116, VG_SMALL, VS_DIM, VG_CENTER);
+    vg_text("0 DB", 460, 116, VG_SMALL, VS_DIM, VG_RIGHT);
+    /* what it does now, the time */
+    vm_scpy(t, st == VR_WAIT ? "WAITING FOR A SOUND" : st == VR_REC ? "RECORDING" : vr_wh > 0 ? "SAVING THE TAKE"
+                                                                                               : "REC OR DATA PUSH: RECORD", sizeof t);
+    vg_text(t, 240, 146, VG_BOLD, st == VR_REC ? VS_RE : st == VR_WAIT ? VS_AM : VS_HI, VG_CENTER);
+    if (lim) {
+        uint32_t ds = (uint32_t)((uint64_t)n * 10u / sr), dl = (uint32_t)((uint64_t)lim * 10u / sr);
+        fmt_int(v, (int32_t)(ds / 10u));
+        vm_scat(v, ".", sizeof v), fmt_int(v + strlen(v), (int32_t)(ds % 10u));
+        vm_scat(v, " / ", sizeof v), fmt_int(v + strlen(v), (int32_t)(dl / 10u));
+        vm_scat(v, ".", sizeof v), fmt_int(v + strlen(v), (int32_t)(dl % 10u));
+        vm_scat(v, " S", sizeof v);
+        w = vg_text(v, 240, 172, VG_SMALL, VS_MID, VG_CENTER);
+        (void)w;
+        vg_rect(20, 192, 440, 4, VS_SEP);
+        vg_rect(20, 192, (int)((uint64_t)n * 440u / (lim ? lim : 1u)), 4, st == VR_REC ? VS_RE : VS_AM);
+    } else {
+        vg_text(vr_len ? "STOPS BY ITSELF AT THE LAST BAR" : "", 240, 172, VG_SMALL, VS_MID, VG_CENTER);
+    }
+    vg_text(vr_mon ? "MON ON: THE INPUT IS HEARD" : "", 240, 202, VG_SMALL, VS_AM, VG_CENTER);
+    vg_rect(0, 220, 480, 1, VS_SEP);
+    vx_knob(0, "IN", vr_in < 0 ? "1+2" : (fmt_int(v, (int32_t)vr_in + 1), v), 1);
+    vx_knob(1, "START", vr_auto ? "AUTO" : "REC", 1);
+    {
+        char b[12];
+        if (!vr_len)
+            vm_scpy(b, "FREE", sizeof b);
+        else
+            fmt_int(b, (int32_t)vr_len), vm_scat(b, vr_len == 1u ? " BAR" : " BARS", sizeof b);
+        vx_knob(2, "LENGTH", b, 1);
+    }
+    vx_knob(3, "SAVE", vr_busy() ? "STOP" : "REC", 1);
 }
