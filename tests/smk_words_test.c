@@ -38,7 +38,7 @@ int main(void)
     t("HOLD SAVE: SAVE SONG", "HOLD PARA: SAVE SONG", 24);
     t("HOLD SAVE TO SAVE", "HOLD PARA TO SAVE", 24);
     t("SAVE:BANK ORDER  HOME 3S:SHOW", "PARA:BANK ORDER  PATCH 3S:SHOW", 48);   /* (2.1 names; 2.2: BANK ORDER) */
-    t(LNP_HINT_ORDER, "PATCH: ORDER", 17);                /* (2.2: Show's line, 132 px beside PCH DRP LAT) */
+    t(LNP_HINT_ORDER, "PATCH: BANK ORDER", 18);          /* (2.2: Show's line, left, the pads' mode right of it: 136 px) */
     t("SAVE: NEW BANK", "PARA: NEW BANK", 24);
     t("SAVE: STORE   HOME: NO", "PARA: STORE   PATCH: NO", 48);
     t("SAVE: REPLACE   HOME: NO", "PARA: REPLACE   PATCH: NO", 48);
