@@ -9,23 +9,18 @@
  * globals G_RTYPE (with its size and damping fixed per type), G_JDTYPE, G_JDTIME (fx.c jr_delay).
  * No sequencer (Yei): SEQ steps the chorus (OFF -> I -> II -> I+II -> OFF; held: OFF), SEQ PLAY the arpeggio's mode
  * (OFF -> UP -> DN -> .. -> CHORD -> UP; held: OFF), pads 9..12 and the ARP button (on / off) still set them directly.
- * Pad 15 is free (Yei 0.3: the ARP is its button's). */
+ * Yei 0.3 (ux-pads-0.3, approved): pad 14 GLIDE (on / off, the time on DCO K6 PORTA), 15 UNISON (POLY <-> UNISON);
+ * pads 3 and 16 are the framework's (MANUAL, SYNTH), HOLD the NOTE REPEAT button's, the ARP the ARP button's. */
+#include "yei_panels_common.h"
 /* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
  * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
 #define J6_COL0 RGB(110, 155, 224)   /* #6e9be0 */
 #define J6_COL1 RGB(152, 184, 233)   /* #98b8e9 */
 #define J6_COLFX RGB(68, 126, 215)   /* #447ed7 */
 #define J6_COLLFO RGB(202, 219, 244)   /* #cadbf4 */
-#define J6_PA 0x0065FFu
-#define J6_PB 0x263BFFu
-#define J6_PC 0x26BDFFu
-#define J6_PL 0x8CBAFFu
-#define J6_DCO J6_PA                    /* the pads' sections: DCO VCF VCA CHORUS LFO SYSTEM, shades of the blue */
-#define J6_VCF J6_PB
-#define J6_VCA J6_PC
-#define J6_CHO 0x26FEFFu
-#define J6_LFO J6_PL
-#define J6_SYS YEI_PAD_PERF
+#define J6_PA 0x0065FFu                 /* Yei 0.3 (ux-pads-0.3 section 4): the synth's pads full, the chorus and the */
+#define J6_PL 0x8CBAFFu                 /* LFO light; KNOBS RANGE (and the framework's) white, YEI_PAD_PERF */
+#define J6_PC 0x263BFFu                 /* (the FX page's KNOBS colour, as before) */
 
 /* WAVE (E0: 0 SAW, 1 PLS, 2 S+P, 3 OFF) from the PULSE and SAW switches */
 static void j6_wave(int saw, int pls) { yei_put(TSEL, P_E0, saw && pls ? 2 : saw ? 0 : pls ? 1 : 3); }
@@ -74,16 +69,13 @@ static void j6_pad(int p)
         ui_say("CHORUS ", N_JUNO_CHO[p - 8]);
         break;
     case 12:
-        yei_put(t, P_LTRIG, !t->p[P_LTRIG]);
-        ui_say("LFO TRIG ", N_LTRIG[t->p[P_LTRIG] ? 1 : 0]);
+        ypn_common_pad(t, 12, 12);                      /* LFO TRIG */
         break;
     case 13:
-        yei_put_moment(t, P_AHOLD, !t->p[P_AHOLD]);   /* (a performance switch: not the preset's) */
-        ui_say("HOLD ", t->p[P_AHOLD] ? "ON" : "OFF");
+        ypn_glide(t);
         break;
-    case 15:                                            /* MANUAL: the ADSR where the faders stand */
-        yei_manual();
-        ui_message("MANUAL: FADER ADSR");
+    case 14:
+        ypn_unison(t);
         break;
     default:
         break;
@@ -106,7 +98,8 @@ static int j6_lit(int p)
     case 7: return !t->p[P_FTYPE];
     case 8: case 9: case 10: case 11: return t->p[P_CHOR] == (int32_t)(p - 8);
     case 12: return t->p[P_LTRIG] != 0;
-    case 13: return t->p[P_AHOLD] != 0;
+    case 13: return t->p[P_GLIDE] != 0;
+    case 14: return t->p[P_VOICE] == V_UNISON;
     default: return 0;
     }
 }
@@ -160,9 +153,9 @@ const yei_panel_t YEI_P106 = {
          J6_PL},
         {"FX", J6_COLFX, YEI_FX_KNOBS, J6_PC},
     },
-    {{"KNOBS", J6_DCO, "PAGE"}, {"RANGE", J6_DCO, "RNG"}, {"GROUP", J6_SYS, "GRP"}, {"PULSE", J6_DCO, "PULS"},
-     {"SAW", J6_DCO}, {"PWM", J6_DCO}, {"ENV +/-", J6_VCF}, {"VCA", J6_VCA}, {"CHORUS OFF", J6_CHO, "CHO OFF"},
-     {"CHORUS I", J6_CHO, "CHO I"}, {"CHORUS II", J6_CHO, "CHO II"}, {"CHORUS I+II", J6_CHO, "CHO I+II"},
-     {"LFO TRIG", J6_LFO}, {"HOLD", J6_SYS}, YEI_PAD_FREE, {"MANUAL", J6_SYS, "MAN"}},
+    {{"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"PULSE", J6_PA, "PULS"}, {"SAW", J6_PA},
+     {"PWM", J6_PA}, {"ENV +/-", J6_PA}, {"VCA", J6_PA}, {"CHORUS OFF", J6_PL, "CHO OFF"},
+     {"CHORUS I", J6_PL, "CHO I"}, {"CHORUS II", J6_PL, "CHO II"}, {"CHORUS I+II", J6_PL, "CHO I+II"},
+     {"LFO TRIG", J6_PL}, {"GLIDE", J6_PA, "GLID"}, {"UNISON", J6_PA, "UNI"}, YEI_PAD_FREE},
     j6_pad, j6_lit, j6_seq, j6_status,
 };

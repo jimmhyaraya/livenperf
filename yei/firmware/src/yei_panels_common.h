@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: what the panel tables of J-MINI, J-PRO and J-FISA (yei_panels_mono.c, yei_panels_five.c,
- * yei_panels_combo.c) share: the knob codes of the global controls, the FX page (J-106's, jr106.c JR_NF), and the pad
- * functions every synth has (RANGE, LFO TRIG, HOLD, MANUAL; Yei 0.3: the ARP is the ARP button's, jr106.c
- * jr_arp_btn). Included by each of the three files, once (the firmware is one translation unit: they come after
+/* Yei Edition: what the panel tables (yei_panels_*.c; J-106 since Yei 0.3 for GLIDE and UNISON) share: the knob codes of the global controls, the FX page (J-106's, jr106.c JR_NF), and the pad
+ * functions every synth has (RANGE, LFO TRIG; Yei 0.3: the ARP is the ARP button's, jr106.c jr_arp_btn, HOLD the NOTE
+ * REPEAT button's, jr_hold_btn; KNOBS MANUAL SYNTH the framework's pads 1 3 16) and the switches several have (GLIDE,
+ * UNISON, LFO WAVE). Included by each of the panel files, once (the firmware is one translation unit: they come after
  * yei_panel.h, ui.c and the framework's yei_put / yei_manual).
  *
  * yei_knob_t.param holds a track parameter (P_*, all below 0xF0); these codes stand for the controls that are not one:
@@ -37,11 +37,9 @@
                       {"DRV", "DRIVE", P_DIST, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, 0}}, pad}
 
 /* the framework's (the panel framework that replaces jr106.c): a track parameter set as a knob or a pad sets it (jr106.c
- * jr_put: the value, motion_capture, the patch marked changed, the screen redrawn), and MANUAL (jr106.c jr_pad 15: the
- * ADSR where the faders stand, the faders caught) */
+ * jr_put: the value, motion_capture, the patch marked changed, the screen redrawn) */
 static void yei_put(track_t *t, uint32_t id, int32_t v);
 static void yei_put_moment(track_t *t, uint32_t id, int32_t v);
-static void yei_manual(void);
 
 /* YEI-P-13: a value a pad keeps to put back (J-MINI GLIDE's time, J-PRO B's wave before LO FREQ, J-FISA VIB ON's
  * depth and PERC's kind) belongs to the preset it was taken from: any load (another preset, the same one again, BACK
@@ -63,25 +61,15 @@ static void ypn_range_next(track_t *t)
     yei_put(t, P_TRANS, (int32_t)r * 12 - 24);
     ui_say("RANGE ", N[r]);
 }
-/* an on / off parameter, its message */
-static void ypn_toggle(track_t *t, uint32_t id, const char *say)
-{
-    yei_put(t, id, !t->p[id]);
-    ui_say(say, t->p[id] ? "ON" : "OFF");
-}
-/* the pads every synth has, as J-106's (jr106.c jr_pad): 1 = it was one of them */
-static int ypn_common_pad(track_t *t, int p, int trig, int hold, int manual)
+/* the pads every synth has (Yei 0.3: pad 2 RANGE and LFO TRIG where the synth has one; KNOBS, MANUAL and SYNTH are
+ * the framework's, jr106.c; HOLD is the NOTE REPEAT button's): 1 = it was one of them */
+static int ypn_common_pad(track_t *t, int p, int trig)
 {
     if (p == 1) {
         ypn_range_next(t);
     } else if (p == trig) {
         yei_put(t, P_LTRIG, !t->p[P_LTRIG]);
         ui_say("LFO TRIG ", N_LTRIG[t->p[P_LTRIG] ? 1 : 0]);
-    } else if (p == hold) {
-        yei_put_moment(t, P_AHOLD, !t->p[P_AHOLD]);   /* (a performance switch: not the preset's) */
-        ui_say("HOLD ", t->p[P_AHOLD] ? "ON" : "OFF");
-    } else if (p == manual) {
-        yei_manual();
     } else {
         return 0;
     }
@@ -89,19 +77,56 @@ static int ypn_common_pad(track_t *t, int p, int trig, int hold, int manual)
 }
 /* their LEDs: -1 = not one of them; RANGE: its position as a brightness (jr106.c jr_pad_leds: 1 full, 2..100 that
  * percentage): 32' 25 %, 16' 50 %, 8' 75 %, 4' full (as J-106's RANGE in thirds) */
-static int ypn_common_lit(const track_t *t, int p, int trig, int hold, int manual)
+static int ypn_common_lit(const track_t *t, int p, int trig)
 {
     static const uint8_t PCT[4] = {25, 50, 75, 1};
     if (p == 1)
         return PCT[ypn_range(t) & 3u];
     if (p == trig)
         return t->p[P_LTRIG] != 0;
-    if (p == hold)
-        return t->p[P_AHOLD] != 0;
-    if (p == manual)
-        return 0;
     return -1;
 }
+
+/* Yei 0.3: a switch over an amount on a knob (GLIDE, OSC 3, VIB ON, PERC, CHORUS): off keeps the amount (this load's,
+ * YEI-P-13), on puts it back (or def); lit while not 0 */
+static void ypn_switch(track_t *t, uint32_t id, ypn_keep_t *k, int16_t def, const char *say)
+{
+    if (t->p[id]) {
+        ypn_keep(k, t->p[id]);
+        yei_put(t, id, 0);
+    } else {
+        yei_put(t, id, ypn_kept(k, def));
+    }
+    ui_say(say, t->p[id] ? "ON" : "OFF");
+}
+/* Yei 0.3: GLIDE on / off, the time on the synth's GLIDE / PORTA knob (one kept for the five synths: the pad of the
+ * synth shown) */
+static ypn_keep_t ypn_glide_k;
+#define YPN_GLIDE_DEF 53         /* GLIDE on with no time kept: LIVEnPERF's 30 (eng_ladder.c LADDER_GL) */
+static void ypn_glide(track_t *t) { ypn_switch(t, P_GLIDE, &ypn_glide_k, YPN_GLIDE_DEF, "GLIDE "); }
+/* UNISON on / off (every voice on one note, detuned: P_VOICE UNISON <-> POLY; a mono preset: back to LEGATO) */
+static void ypn_unison(track_t *t)
+{
+    int32_t mono = t->p[P_VOICE] == V_LEGATO || t->p[P_VOICE] == V_MONO;
+    yei_put(t, P_VOICE, t->p[P_VOICE] == V_UNISON ? (mono ? V_LEGATO : V_POLY) : V_UNISON);
+    ui_say("UNISON ", t->p[P_VOICE] == V_UNISON ? "ON" : "OFF");
+}
+/* LFO WAVE: SINE -> SAW -> SQUARE -> S&H (N_LWAVE 0 2 3 4; TRI, 1, from elsewhere: SAW next); its LED by brightness
+ * 25 50 75 100 % (TRI 10 %) */
+static const uint8_t YPN_LW[4] = {0, 2, 3, 4};
+static uint32_t ypn_lw(const track_t *t)
+{
+    static const uint8_t K[5] = {0, 1, 1, 2, 3};
+    return K[(uint32_t)t->p[P_LWAVE] % 5u];
+}
+static void ypn_lwave(track_t *t)
+{
+    static const char *const LN[4] = {"SINE", "SAW", "SQUARE", "S&H"};
+    uint32_t k = t->p[P_LWAVE] == 1 ? 1u : (ypn_lw(t) + 1u) % 4u;
+    yei_put(t, P_LWAVE, YPN_LW[k]);
+    ui_say("LFO ", LN[k]);
+}
+static int ypn_lwave_lit(const track_t *t) { return t->p[P_LWAVE] == 1 ? 10 : 25 * (int)(ypn_lw(t) + 1u); }
 
 /* a momentary function on a SEQ button (held: 1 pressed, 0 let go, -1 cancelled, jr106.c jr_buttons): v while held,
  * not an edit of the patch (yei_put_moment: no asterisk); the value before back on the release, only on the patch it

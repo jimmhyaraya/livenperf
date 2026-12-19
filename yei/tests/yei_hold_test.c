@@ -147,6 +147,12 @@ static int yquiet(const char *id, const char *what)
 }
 
 /* ---------------------------------------------------------------- HOLD-1 --- */
+/* Yei 0.3: HOLD is the NOTE REPEAT button's (jr106.c jr_hold_btn, through jr_seq_guard as ui_input runs it) */
+static void yhold_btn(void)
+{
+    uint32_t pr = 1u << panel.btn[B_LFO];
+    (void)jr_seq_guard(&pr);
+}
 static void t_hold_sustains(void)
 {
     uint32_t s;
@@ -157,8 +163,8 @@ static void t_hold_sustains(void)
         yload(SYN[s].preset);
         t = TSEL;
         was = t->p[P_AHOLD];
-        jr_pad(13);                                     /* (pad 14: HOLD on every synth) */
-        CK(!was && t->p[P_AHOLD] == 1, "HOLD-1", "%s: pad 14 turns HOLD on", SYN[s].name);
+        yhold_btn();                                    /* (Yei 0.3: NOTE REPEAT, HOLD on every synth) */
+        CK(!was && t->p[P_AHOLD] == 1, "HOLD-1", "%s: NOTE REPEAT turns HOLD on", SYN[s].name);
         t->p[P_AHOLD] = 1;
         ykey(0, 1);
         ykey(4, 1);
@@ -170,9 +176,9 @@ static void t_hold_sustains(void)
         yrun_ms(1500);
         CK(yheard(3) && t->nheld == 3u && !t->arp_phys, "HOLD-1", "%s: HOLD, no ARP: a chord of 3 let go sounds on "
            "(notes %u, held %u)", SYN[s].name, ynotes(), t->nheld);
-        jr_pad(13);
+        yhold_btn();
         yrun_ms(300);
-        CK(!t->p[P_AHOLD] && !ygates() && !t->nheld, "HOLD-1", "%s: pad 14 again: HOLD off, the chord ends (gates %u)",
+        CK(!t->p[P_AHOLD] && !ygates() && !t->nheld, "HOLD-1", "%s: NOTE REPEAT again: HOLD off, the chord ends (gates %u)",
            SYN[s].name, ygates());
         yquiet("HOLD-1", SYN[s].name);
     }
@@ -408,7 +414,7 @@ static void t_fuzz(uint32_t iters)
             else if (w < 84)
                 midi_cc(64, (r >> 8) & 1u ? 127u : 0u);
             else if (w < 86)
-                jr_pad(13);
+                yhold_btn();
             else if (w < 87)
                 song.g[G_BPM] = (int16_t)(40 + (r >> 8) % 200u);
             else if (w < 90) {                          /* HOLD and ARP switched in the same block */

@@ -43,17 +43,26 @@ are the preset's (the asterisk); VOLUME is global.
 What the firmware does (yei_panels_*.c; where it differs from the design's table, this is what the engine has).
 K1..K8 are the eight knobs of the page shown; pad 1 (KNOBS) or KNOB BANK changes page: 1 -> 2 -> FX -> PADS -> 1
 (KNOB BANK lit on any page but the first). **PADS** (0.3) shows the 16 pads as two rows of eight, as on the keyboard,
-each in the colour its LED shows (bright when on, dim when off) with its name under it, so you can see every switch
-at a glance; the screen follows each pad you press. On the PADS page K1..K8 keep editing the FX page (the page shown
+each in the colour its LED shows (filled when on, an outline in its colour when off; RANGE, KNOBS and LFO WAVE
+filled at their brightness) with its short name under it, so you can see every switch at a glance; the screen follows
+each pad you press. On the PADS page K1..K8 keep editing the FX page (the page shown
 before it), its knob's name and value on the line above the pads. **(G)**: a global control, not part of the
 preset (not saved with it, the same on every preset): its label is drawn in teal with a small G after its name. Every
-other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not saved). Pad 2 RANGE steps 32' 16' 8' 4'; pad 3 GROUP the synths' groups.
-Pad 15 is free (0.3: dark, it does nothing; it will get a function later).
+other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not saved). Pad 2 RANGE steps 32' 16' 8' 4'.
+0.3: the same places on every synth: pad 1 KNOBS, 2 RANGE, 3 MANUAL, 16 SYNTH (the next synth), white; 13 LFO TRIG
+(J-106, J-MINI, J-C80), 15 LFO WAVE (J-MINI, J-PRO, J-C80: SINE SAW SQUARE S&H, the LED's brightness says which);
+the rest in the synth's colour, full (its sound's switches) or light (chorus, OSC 2, POLY MOD, the registrations, the
+LFO). A pad switches; a knob sets an amount: no knob repeats a pad (0.3: the wave, route and registration knobs gave
+their place to LFO DELAY, UNISON DETUNE, LFO > AMP, SPREAD and CHORUS). GLIDE, OSC 3, VIB ON, PERC and CHORUS switch
+what their knob sets on and off. KNOBS is white too: page 1 dim, page 2 half, FX and PADS full.
+**FADERS ENV / FX** (0.3): the footer always shows what the four faders move (FADER BANK): ENV (white: ATTACK DECAY
+SUSTAIN RELEASE) or FX (blue: VOLUME REVERB DELAY DRIVE).
 **ARP button** (0.3): a tap switches the arpeggiator on and off (pad 15 did it before); its LED is lit while it is
 on, and flashes with the beat while it plays. **Held 0.6 s**, it opens the arpeggiator's settings (the ARP pages:
 mode, rate, octaves, gate ..; held again, the next page), as a tap did before. SEQ PLAY (J-106) still steps the
 arpeggio's modes.
-Pad 14 HOLD (0.2) works as the Juno-106's, with or without the ARP: the notes you play sound on after you let go, until
+**HOLD** (0.2; 0.3: the **NOTE REPEAT** button, next to ARP, was pad 14) works as the Juno-106's, with or without the
+ARP: a tap switches it, its LED is lit while it is on (played, not saved); the notes you play sound on after you let go, until
 you press HOLD again. A chord played after every key is up replaces the held one; keys added while others are still
 down join it. With the ARP on, HOLD latches the arpeggio; switching the ARP on or off hands the held chord over.
 
@@ -65,51 +74,51 @@ down join it. With the ARP on, HOLD latches the arpeggio; switching the ARP on o
 | DCO | DCO LFO | PWM | SUB | NOISE | VCA LEVEL | PORTA | TUNE (G) | - |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 PULSE, 5 SAW, 6 PWM, 7 ENV +/-, 8 VCA, 9 CHORUS OFF, 10 CHORUS I, 11 CHORUS II, 12 CHORUS I+II, 13 LFO TRIG, 14 HOLD, 15 -, 16 MANUAL
+Pads: 1 KNOBS, 2 RANGE, 3 MANUAL, 4 PULSE, 5 SAW, 6 PWM, 7 ENV +/-, 8 VCA, 9 CHORUS OFF, 10 CHORUS I, 11 CHORUS II, 12 CHORUS I+II, 13 LFO TRIG, 14 GLIDE (PORTA's time), 15 UNISON, 16 SYNTH
 
 #### J-MINI
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| OSC | OSC 1 WAVE | OSC 2 WAVE | PULSE WIDTH | DETUNE | OSC 2 LEVEL | OSC 3 LEVEL | GLIDE | MIXER DRIVE |
+| OSC | OSC 2 WAVE | LFO DELAY | PULSE WIDTH | DETUNE | OSC 2 LEVEL | OSC 3 LEVEL | GLIDE | MIXER DRIVE |
 | FILTER | CUTOFF | EMPHASIS | CONTOUR | LFO > FILTER | LFO RATE | LFO > PITCH | TUNE (G) | LEVEL |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 SAW, 5 TRI, 6 SQR, 7 PULSE, 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 LEGATO, 13 LFO TRIG, 14 HOLD, 15 -, 16 MANUAL
+Pads: 1 KNOBS, 2 RANGE, 3 MANUAL, 4 SAW, 5 TRI, 6 SQR, 7 PULSE (OSC 1's wave), 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 LEGATO, 13 LFO TRIG, 14 OSC 3 (on / off, its level kept), 15 LFO WAVE, 16 SYNTH. OSC 2 WAVE (K1) moves its wave only (SAW TRI SQR PLS), the interval stays the pads'
 
 #### J-PRO
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| OSC | OSC A WAVE | OSC B WAVE | OSC B TUNE | OSC B LEVEL | PULSE WIDTH | GLIDE | TUNE (G) | LEVEL |
-| MOD+FLT | CUTOFF | RESONANCE | FILTER ENV | POLY MOD | PM DEST | LFO RATE | LFO > PITCH | LFO > FILTER |
+| OSC | LFO DELAY | UNI DETUNE | OSC B TUNE | OSC B LEVEL | PULSE WIDTH | GLIDE | TUNE (G) | LEVEL |
+| MOD+FLT | CUTOFF | RESONANCE | FILTER ENV | POLY MOD | LFO > AMP | LFO RATE | LFO > PITCH | LFO > FILTER |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 HOLD, 15 -, 16 MANUAL
+Pads: 1 KNOBS, 2 RANGE, 3 MANUAL, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (UNISON: SEQ PLAY; UNI DETUNE sets its spread)
 
 #### J-FISA
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| VOICES | REGISTRATION | SUB 16' | BODY 8' 4' | TOP | PERCUSSION | KEY CLICK | DRIVE | LEVEL |
-| VIBRATO | VIB DEPTH | VIB RATE | ROTARY | VIB DELAY | CHORUS | REVERB | TREMOLO | GLIDE |
+| VOICES | SPREAD | SUB 16' | BODY 8' 4' | TOP | PERCUSSION | KEY CLICK | DRIVE | LEVEL |
+| VIBRATO | VIB DEPTH | VIB RATE | - | VIB DELAY | CHORUS | REVERB | TREMOLO | GLIDE |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 VIB ON, 5 VIB FAST, 6 PERC, 7 ROTARY, 8 BASS, 9 GARAGE, 10 SKA, 11 SURF, 12 PSYCH, 13 BRIGHT, 14 HOLD, 15 -, 16 DEEP
+Pads: 1 KNOBS, 2 RANGE, 3 MANUAL, 4 VIB ON, 5 PERC, 6 ROTARY, 7 BASS, 8 SOLO, 9 GARAGE, 10 SKA, 11 SURF, 12 PSYCH, 13 BRIGHT, 14 DEEP, 15 MELLOW, 16 SYNTH
 
 #### J-C80
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| LAYERS | LAYER I WAVE | LAYER II WAV | DETUNE II | BALANCE | PULSE WIDTH | PWM | TREMOLO | GLIDE |
+| LAYERS | CHORUS | LFO DELAY | DETUNE II | BALANCE | PULSE WIDTH | PWM | TREMOLO | GLIDE |
 | FILTER | BRILLIANCE | RESONANCE | HPF | INITIAL LVL | ATTACK LVL | LFO RATE | LFO > PITCH | LFO > FILTER |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 GROUP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 LAYER I, 11 LAYER II, 12 I+II, 13 LFO WAVE, 14 HOLD, 15 -, 16 MANUAL
+Pads: 1 KNOBS, 2 RANGE, 3 MANUAL, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 UNISON, 11 CHORUS (on / off, K1's amount kept), 12 MONO (POLY <-> LEGATO), 13 LFO TRIG, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (the layers' balance: K4 and SEQ PLAY)
 
-J-FISA's REGISTRATION (K1) steps only the 8 COMBO registrations, by the pads' names: GARAGE SKA SURF PSYCH BRIGHT
-MELLOW DEEP SOLO (MELLOW and SOLO are on K1 only). A pad that switches something off and on again (J-MINI GLIDE,
-J-FISA VIB ON and PERC, J-PRO B LO FREQ) puts back the value the preset had; after another preset is loaded, its
+J-FISA's 8 COMBO registrations are all on pads (0.3): SOLO GARAGE SKA SURF PSYCH BRIGHT DEEP MELLOW; the vibrato's
+speed is VIB RATE (K2 of VIBRATO). A pad that switches something off and on again (GLIDE, J-MINI OSC 3, J-FISA VIB ON
+and PERC, J-C80 CHORUS, J-PRO B LO FREQ) puts back the value the preset had; after another preset is loaded, its
 default.
 
 ### Velocity (0.2)

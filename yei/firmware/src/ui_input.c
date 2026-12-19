@@ -477,6 +477,8 @@ static void ui_leds(void)
 #if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
     if (k == 2u && jr_track() && TSEL->p[P_AMODE])      /* Yei 0.3: the ARP button switches it: lit while it is on */
         k = 1u;                                         /* (no note held: steady; playing: the beat, as ever) */
+    if (jr_track())                                     /* .. NOTE REPEAT is HOLD (jr106.c jr_hold_btn): lit while on */
+        led_put(nl, panel.btn[B_LFO], TSEL->p[P_AHOLD] != 0);
 #endif
     if (k != 2u && (!ui.layer || layer_btn() != B_ARP))
         led_put(nl, panel.btn[B_ARP], FAM_BTN[fam] == B_ARP ? !k : (int)k);   /* (on ARP's page: dark flashes) */
