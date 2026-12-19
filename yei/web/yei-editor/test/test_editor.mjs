@@ -114,7 +114,7 @@ try {
 
   /* reorder: drag J-MINI 1 onto the top, J-C80 1 "Top", J-106 1 one down; write; read back */
   await page.fill("#filter", "j-mini 2");                     // (the filter: synth and number)
-  ok((await page.$$eval("#list li:not(.hidden)", (l) => l.map((li) => li.dataset.p))).join() === "257,275,276,277,278,279",
+  ok((await page.$$eval("#list li:not(.hidden)", (l) => l.map((li) => li.dataset.p))).join() === "257,276,277,278,279,259",   // (0.3.1: J-MINI 24 = INIT, key 259)
      "filter: \"j-mini 2\" shows J-MINI 2 and 20..24");
   await page.fill("#filter", "my b");                         // (J-106 1 "MY BRASS" and J-MINI 1 "MY BASS" alone on screen)
   ok((await page.$$eval("#list li:not(.hidden)", (l) => l.map((li) => li.dataset.p))).join() === "0,256",

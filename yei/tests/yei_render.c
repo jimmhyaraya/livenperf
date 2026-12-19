@@ -186,16 +186,19 @@ int main(int argc, char **argv)
     ycheck(jr_cur(TSEL) == 0u && eng_idx(TSEL->eng_req) == ENGI_JUNO, "Yei 0.3: > from J-106 256: J-106 1 again");
     yload(YEI_GM * YEI_GSIZE);
     jr_patch_step(-1);
-    ycheck(jr_cur(TSEL) == YEI_GM * YEI_GSIZE + yg_count(YEI_GM) - 1u && jr_pn() == &YEI_PMONO,
+    ycheck(jr_cur(TSEL) == jr_list_at(JR_LMINI, yg_count(YEI_GM) - 1u) && jr_pn() == &YEI_PMONO,
            "Yei 0.3: < from J-MINI 1: J-MINI's last");
     jr_patch_step(1);
     ycheck(jr_cur(TSEL) == YEI_GM * YEI_GSIZE, "Yei 0.3: > from J-MINI's last: J-MINI 1");
     /* the numbers: J-106's groups A B C D in a row (C11 is 129), the others 1..N, USER 1..32 */
     ycheck(jr_lin(2u * 64u) == 128u && jr_lin(3u * 64u + 63u) == 255u && jr_list_len(JR_L106) == 256u &&
            jr_list_of(3u * 64u) == JR_L106 && jr_list_of(YEI_GE * 64u) == JR_LC80 && jr_list_len(JR_LUSER) == 32u &&
-           jr_list_at(JR_L106, 200u) == 200u && jr_list_at(JR_LMINI, 3u) == YEI_GM * 64u + 3u &&
+           jr_list_at(JR_L106, 200u) == 200u && jr_list_at(JR_LMINI, 3u) == YEI_GM * 64u + 4u &&
+           jr_list_at(JR_LMINI, 23u) == YEI_GM * 64u + 3u && jr_lin(YEI_GM * 64u + 3u) == 23u &&
+           jr_list_at(JR_LPRO, 4u) == YEI_GP * 64u + 5u && jr_lin(YEI_GP * 64u + 4u) == 23u &&
+           jr_list_at(JR_LC80, 23u) == YEI_GE * 64u + 23u && jr_list_at(JR_LFISA, 3u) == YEI_GO * 64u + 3u &&
            jr_list_at(JR_LMINI, yg_count(YEI_GM)) == YEI_NONE && jr_lin(YEI_GU * 64u + 13u) == 13u,
-           "Yei 0.3: linear numbers: J-106 1..256 (C11 = 129), J-MINI 1..N, USER 1..32");
+           "Yei 0.3: linear numbers: J-106 1..256 (C11 = 129), J-MINI 1..N (0.3.1: INIT 24), USER 1..32");
     {
         char l[12];
         jr_label(2u * 64u + 8u * 2u + 4u, l);           /* C35 */
@@ -206,7 +209,7 @@ int main(int argc, char **argv)
     /* < / > keep the web editor's order, within the synth being played */
     {
         static const uint16_t ORD[3] = {YEI_GM * 64u + 2u, 4u, YEI_GM * 64u + 0u};
-        uint32_t last = YEI_GM * 64u + yg_count(YEI_GM) - 1u;
+        uint32_t last = jr_list_at(JR_LMINI, yg_count(YEI_GM) - 1u);
         ycheck(yei_order_set(ORD, 3) == YEI_OK, "Yei 0.3: an order set: J-MINI 3, J-106 5, J-MINI 1, the rest");
         yload(YEI_GM * 64u + 2u);
         jr_patch_step(1);
@@ -255,7 +258,7 @@ int main(int argc, char **argv)
         midi_event(0xB0u, ch, 0u, 1u);
         midi_event(0xC0u, ch, 4u, 0u);
         midi_pc_poll();
-        ycheck(jr_cur(TSEL) == YEI_GP * 64u + 4u, "Yei 0.3: CC 0 = 1 + PC 4 on J-PRO (24): the bank not used, J-PRO 5 (QA D-03)");
+        ycheck(jr_cur(TSEL) == YEI_GP * 64u + 5u, "Yei 0.3: CC 0 = 1 + PC 4 on J-PRO (24): the bank not used, J-PRO 5 (QA D-03)");
         midi_event(0xB0u, ch, 0u, 0u);
         /* WRITE open, then a PC: WRITE ends (it would save the sound loaded) */
         jr_write = 1;
@@ -426,7 +429,7 @@ int main(int argc, char **argv)
         ycheck(jr_plist == JR_LMINI && jr_ppage == 1u && !strncmp(ui.msg, "J-MINI 1-", 9),
                "PATCH + OCT+ x3: past J-106 256: J-MINI (1-N), its page 2");
         jr_pad(8 + 0);
-        ycheck(jr_cur(TSEL) == YEI_GM * 64u + 8u && jr_pn() == &YEI_PMONO, "PATCH: bottom pad 1: J-MINI 9");
+        ycheck(jr_cur(TSEL) == YEI_GM * 64u + 9u && jr_pn() == &YEI_PMONO, "PATCH: bottom pad 1: J-MINI 9 (0.3.1: key 9)");
         c = jr_cur(TSEL);
         jr_pad(7);                                       /* page 57-64: past J-MINI's last */
         ycheck(jr_ppage == 1u && jr_cur(TSEL) == c, "PATCH: a top pad past J-MINI's last: nothing");

@@ -19,6 +19,26 @@
                                           * factory + the synths' groups (+ U, if the panel numbers U as presets));
                                           * the default order is 0..YEI_NPRESETS-1 */
 #endif
+/* (Yei 0.3.1, JJ) the natural (factory) order: each synth's list as the player numbers it. J-MINI (group M, 4) and
+ * J-PRO (group P, 5) have INIT at their 4th / 5th place (LIVEnPERF's: the sounds added after it); it goes to their
+ * 24th, the ones after it one up. The keys (the user's versions) stay: only the order and the numbers shown move.
+ * yei_nat_at(k): the preset at natural place k; yei_nat_pos(p): preset p's natural place (the same space 0..575) */
+#define YEI_NAT_N 24u
+static inline uint32_t yei_nat_init(uint32_t g) { return g == 4u ? 3u : g == 5u ? 4u : 0xFFu; }
+static inline uint16_t yei_nat_at(uint32_t k)
+{
+    uint32_t g = k / 64u, n = k % 64u, i = yei_nat_init(g);
+    if (i == 0xFFu || n < i || n >= YEI_NAT_N)
+        return (uint16_t)k;
+    return (uint16_t)(g * 64u + (n == YEI_NAT_N - 1u ? i : n + 1u));
+}
+static inline uint16_t yei_nat_pos(uint32_t p)
+{
+    uint32_t g = p / 64u, n = p % 64u, i = yei_nat_init(g);
+    if (i == 0xFFu || n < i || n >= YEI_NAT_N)
+        return (uint16_t)p;
+    return (uint16_t)(g * 64u + (n == i ? YEI_NAT_N - 1u : n - 1u));
+}
 #define YEI_STORE_MAX 128u               /* edited presets (user's versions) the store holds at most */
 
 /* save / reset results */

@@ -224,9 +224,9 @@ static uint32_t jr_list_len(uint32_t l)                /* its presets (USER: its
         n += yg_count(g);
     return n;
 }
-static uint32_t jr_lin(uint32_t idx)                   /* its number in its list, from 0 (J-106's C11: 128) */
-{
-    uint32_t g, n = idx % YEI_GSIZE;
+static uint32_t jr_lin(uint32_t idx)                   /* its number in its list, from 0 (J-106's C11: 128; 0.3.1: */
+{                                                       /* J-MINI's and J-PRO's INIT the 24th, yei_nat_pos) */
+    uint32_t g, n = yei_nat_pos(idx) % YEI_GSIZE;
     for (g = JR_LIST_G[jr_list_of(idx)]; g < idx / YEI_GSIZE; g++)
         n += yg_count(g);
     return n;
@@ -236,7 +236,7 @@ static uint32_t jr_list_at(uint32_t l, uint32_t n)     /* the n-th (from 0) of l
     uint32_t g;
     for (g = JR_LIST_G[l % JR_NLIST]; g < JR_LIST_G[l % JR_NLIST + 1u]; g++) {
         if (n < yg_count(g))
-            return g * YEI_GSIZE + n;
+            return yei_nat_at(g * YEI_GSIZE + n);
         n -= yg_count(g);
     }
     return YEI_NONE;

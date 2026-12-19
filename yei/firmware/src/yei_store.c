@@ -773,9 +773,9 @@ uint16_t yei_order_at(uint16_t pos)
         return v < YEI_NPRESETS ? v : 0;
     }
     k = pos - ys.ord_n;                         /* the k-th preset the stored order leaves out */
-    for (p = 0; p < YEI_NPRESETS; p++)
-        if (!ys_bit(ys_obm, p) && !k--)
-            return (uint16_t)p;
+    for (p = 0; p < YEI_NPRESETS; p++)          /* (0.3.1: the natural order, yei_nat_at) */
+        if (!ys_bit(ys_obm, yei_nat_at(p)) && !k--)
+            return yei_nat_at(p);
     return 0;
 }
 uint16_t yei_order_pos(uint16_t preset)
@@ -784,8 +784,8 @@ uint16_t yei_order_pos(uint16_t preset)
     if (preset >= YEI_NPRESETS)
         return YEI_NPRESETS;
     if (!ys_bit(ys_obm, preset)) {              /* after the stored ones, in natural order */
-        for (i = 0; i < preset; i++)
-            n += !ys_bit(ys_obm, i);
+        for (i = 0; i < yei_nat_pos(preset); i++)
+            n += !ys_bit(ys_obm, yei_nat_at(i));
         return (uint16_t)(ys.ord_n + n);
     }
     for (i = 0; i < ys.ord_n; i += YS_OPC) {     /* in the stored order: a chunk at a time */
@@ -864,12 +864,12 @@ int yei_store_reset_all(void)
     yei_store_gen++;
     return 0;
 }
-uint16_t yei_order_at(uint16_t pos) { return pos < YEI_NPRESETS ? (ys_rcustom ? ys_rord[pos] : pos) : 0; }
+uint16_t yei_order_at(uint16_t pos) { return pos < YEI_NPRESETS ? (ys_rcustom ? ys_rord[pos] : yei_nat_at(pos)) : 0; }
 uint16_t yei_order_pos(uint16_t preset)
 {
     uint32_t i;
     if (preset >= YEI_NPRESETS || !ys_rcustom)
-        return preset < YEI_NPRESETS ? preset : YEI_NPRESETS;
+        return preset < YEI_NPRESETS ? yei_nat_pos(preset) : YEI_NPRESETS;
     for (i = 0; i < YEI_NPRESETS && ys_rord[i] != preset; i++)
         ;
     return (uint16_t)i;
@@ -889,8 +889,8 @@ int yei_order_set(const uint16_t *list, uint16_t n)   /* (as the flash one: the 
     for (i = 0; i < n; i++)
         ys_rord[k++] = list[i];
     for (i = 0; i < YEI_NPRESETS; i++)
-        if (!seen[i])
-            ys_rord[k++] = (uint16_t)i;
+        if (!seen[yei_nat_at(i)])
+            ys_rord[k++] = yei_nat_at(i);
     ys_rcustom = n != 0;
     yei_store_gen++;
     return 0;
@@ -909,8 +909,8 @@ uint16_t yei_store_count(void) { return 0; }
 int yei_order_custom(void) { return 0; }
 int yei_store_reset(uint16_t preset) { return preset < YEI_PRESET_MAX ? 0 : YEI_EARG; }
 int yei_store_reset_all(void) { return 0; }
-uint16_t yei_order_at(uint16_t pos) { return pos < YEI_NPRESETS ? pos : 0; }
-uint16_t yei_order_pos(uint16_t preset) { return preset < YEI_NPRESETS ? preset : YEI_NPRESETS; }
+uint16_t yei_order_at(uint16_t pos) { return pos < YEI_NPRESETS ? yei_nat_at(pos) : 0; }
+uint16_t yei_order_pos(uint16_t preset) { return preset < YEI_NPRESETS ? yei_nat_pos(preset) : YEI_NPRESETS; }
 int yei_order_set(const uint16_t *list, uint16_t n) { (void)list; return n > YEI_NPRESETS ? YEI_EARG : YEI_EFLASH; }
 #endif
 

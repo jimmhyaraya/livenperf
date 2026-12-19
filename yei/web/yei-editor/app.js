@@ -18,8 +18,16 @@ const BACKUP_FORMAT = "livenperf-yei-backup";
 const grp = (p) => GROUPS[Math.floor(p / GS)];
 const exists = (p) => p >= 0 && p < GROUPS.length * GS && (p % GS) < grp(p).names.length;
 const factoryName = (p) => grp(p).names[p % GS] || "";
+// (Yei 0.3.1) the natural order as the firmware's (yei_store.h yei_nat_at): J-MINI's and J-PRO's INIT from their
+// 4th / 5th place to their 24th, the ones after it one up (the keys stay)
+const NAT_INIT = { 4: 3, 5: 4 }, NAT_N = 24;
+const natAt = (k) => {
+  const g = Math.floor(k / GS), n = k % GS, i = NAT_INIT[g];
+  if (i === undefined || n < i || n >= NAT_N) return k;
+  return g * GS + (n === NAT_N - 1 ? i : n + 1);
+};
 const NATURAL = [];
-for (let p = 0; p < GROUPS.length * GS; p++) if (exists(p)) NATURAL.push(p);
+for (let k = 0; k < GROUPS.length * GS; k++) { const p = natAt(k); if (exists(p)) NATURAL.push(p); }
 const LIN = new Map();                            // preset -> its number in its synth's list, 1..N (USER: its slot)
 { const n = {}; for (const p of NATURAL) { const s = grp(p).synth; n[s] = (n[s] || 0) + 1; LIN.set(p, n[s]); } }
 const num = (p) => LIN.get(p);

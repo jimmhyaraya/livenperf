@@ -13,6 +13,9 @@
   FX faders' positions).
 - **Factory sounds closer to the originals**: J-MINI, J-PRO, J-FISA and J-C80 load with REVERB, DELAY and DRIVE at 0
   (the originals had none); turn them up as you like. Presets you saved keep their own values.
+- **INIT moves to the end** of J-MINI's and J-PRO's lists (24): it sat 4th / 5th between real sounds. **The numbers
+  after it move one up** (J-MINI 5-24, J-PRO 6-24) and so does **Program Change** on those two synths; your saved
+  versions stay with their sounds. J-C80's INIT was already last. The web editor shows the same numbers.
 - **The chorus is stereo** on J-MINI, J-PRO, J-FISA and J-C80 (the J-106 chorus already was).
 
 ## LIVEnPERF Yei Edition 0.3 (beta, test) — December 2026
