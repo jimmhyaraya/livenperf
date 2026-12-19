@@ -531,7 +531,7 @@ UI_SMALL static int grid_keys_on(void) { return LNP_DGRID && on_drum_page() && !
  * (drum_black_pick), OCT- / OCT+ the page (steps 1-16, 17-32, 33-48, 49-64), as in the SEQ layer. The cursor follows */
 UI_SMALL static void grid_key(uint32_t k)
 {
-    uint32_t len = trk_len(TDRUM), idx;
+    uint32_t len = trk_len(TDRUM), idx, hit = 0;
     int32_t w = punch_key(k), b = drum_black_of(k);
     dstep_t *st;
     if (w < 0) {
@@ -560,9 +560,13 @@ UI_SMALL static void grid_key(uint32_t k)
     } else {
         dstep_set(st, drum_lane, LV_NORM, 0);
         TDRUM->seq_active = 1;
+        hit = 1;
     }
     fm1_irq_on();
     sync_reload = 1;                                    /* (2.7.1: not heard: the pattern plays it) */
+    if (hit && !LNP_SEQ_UI)
+        audition_lane(drum_lane);                       /* LIVEnPERF 2.3 (QA H-09): a hit written from a key (a pad) is
+                                                         * heard as it is written */
 }
 
 /* (2.7.2) the GRID's sheet (OCT+ held), as the NOTES page's: the hit of KNOB 1's sound on KNOB 2's step. RATCHET (its

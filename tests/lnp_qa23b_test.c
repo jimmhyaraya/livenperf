@@ -9,7 +9,9 @@
  *   Q13 KNOB 4's action list stops at its ends (QA MU-04): a detent left of the first never lands on ERASE / CLEAR /
  *       ENTRY (BANKS, BANK PRESETS, GROOVE, DRUM's RESET ALL); right of the last, the last
  *   Q10 (SMK) PRESETS' pads on the drums' pages (GROOVE, GRID, KIT, DRUM): the preset chosen, said, the page kept; the
- *       drums left (ENV): the keys on the preset the pad chose */
+ *       drums left (ENV): the keys on the preset the pad chose
+ *   Q9  GRID: a key writes its step (SLOOP's step entry, the title EDITED): the hit written is heard as it is written
+ *       (an audition of the row's drum), a hit cleared silent */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -166,6 +168,33 @@ int main(void)
          CHECK(lnp_drst == 2u, "Q13: DRUM: +5: RESET ALL, the last (%u)", lnp_drst);
          knob(EN_K4, 1);
          CHECK(lnp_drst == 2u, "Q13: DRUM: past the last: RESET ALL still (%u)", lnp_drst));
+
+    /* Q9 */
+    FORK(uint32_t heard, k, idx, had, j;
+         stage(); press(B_SEQ); press(B_SEQ);
+         CHECK(on_drum_page() && !drum_page && grid_keys_on(), "Q9: GRID, the keys its steps");
+         drum_cursor = 0; idx = 0;
+         for (j = 0; j < 2u; j++) {
+             had = dstep_has(&TDRUM->dstep[idx], drum_lane) != 0;
+             heard = 0;
+             aud_lanes = 0;
+             fm1_in.notes |= 1u;
+#if BOARD_SMK37
+             fm1_in.notes_pressed |= 1u;
+#endif
+             for (k = 0; k < 4u; k++) {
+                 frames(1);
+                 heard |= aud_lanes;
+             }
+             fm1_in.notes &= ~1u; frames(3);
+             CHECK((dstep_has(&TDRUM->dstep[idx], drum_lane) != 0) == !had, "Q9: the key turned step 1 over (%u)", had);
+             if (!had)
+                 CHECK(heard == 1u << drum_lane, "Q9: the hit written heard: lane %u (%x)", drum_lane, heard);
+             else
+                 CHECK(!heard, "Q9: a hit cleared: silent (%x)", heard);
+             if (!j)
+                 CHECK(lnp_grv_edited(), "Q9: the GRID EDITED");
+         });
 
     /* Q10 */
 #if BOARD_SMK37
