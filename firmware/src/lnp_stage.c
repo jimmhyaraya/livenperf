@@ -920,7 +920,10 @@ UI_SMALL static int lnp_home_poll(void)
             lnp_home_fired = 0;
             return 1;
         }
-        lnp_home_fired = 0;
+        if (lnp_home_fired || (rm && held >= (int32_t)LNP_HOLD_MS)) {
+            lnp_home_fired = 0;                          /* (2.3, QA: the 3 s hold's let-go, or a stuck one's, is no tap: */
+            return 1;                                    /* ui_input's 0.7 s hold, which swallowed it, gone) */
+        }
         return 0;
     }
     if (!lnp_home_t0)

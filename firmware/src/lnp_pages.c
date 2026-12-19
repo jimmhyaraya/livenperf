@@ -2605,8 +2605,9 @@ UI_SMALL static int lnp_act_knob(uint32_t slot, int32_t steps)
     if (!t)
         return 0;
     if (slot == 3u) {
-        lnp_act = (uint8_t)((((int32_t)lnp_act + steps) % (int32_t)t->n + (int32_t)t->n) % (int32_t)t->n);   /* (2.0, QA
-                                                          * VIBE D12, the coordinator: the list goes round) */
+        lnp_act = (uint8_t)clamp((int32_t)(lnp_act % t->n) + steps, 0, (int32_t)t->n - 1);   /* (2.3, QA MU-04: the list
+                                                          * stops at its ends, as the other knobs: a detent left of the first
+                                                          * is never ERASE / CLEAR; 2.0's VIBE D12 went round) */
         ui.arm = 0;
         lnp_lconf = 0;                                   /* (1.1: USER's TO asked, another action: not asked) */
         lnp_gen++;

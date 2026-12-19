@@ -414,6 +414,12 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_drum23_${b%%:*}" tests/lnp_drum23_test.c -lm &&
     run "LIVEnPERF 2.3 (${b%%:*}): the drums: GROOVE loads, GRID, EDITED + SAVE held into a USER, NOT SAVED, STORE / CLEAR, HOME's origins, SEQ round" "$OUT/lnp_drum23_${b%%:*}"
 done
+# LIVEnPERF 2.3 (QA matriz v23, second pass): the bank's header saved once, not at every knob step (M2), ASan + UBSan
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_qa23b_${b%%:*}" tests/lnp_qa23b_test.c -lm &&
+    run "LIVEnPERF 2.3 (${b%%:*}): QA v23 b: the bank's header written once after a burst of knob steps" "$OUT/lnp_qa23b_${b%%:*}"
+done
 # LIVEnPERF 2.0 (Jim 2026-12-17): FM6's algorithm drawn on the unit (the ALG cell, the knob's large view), ASan + UBSan
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_alg_test" tests/lnp_alg_test.c -lm

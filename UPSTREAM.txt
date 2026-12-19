@@ -206,6 +206,8 @@ ui_draw.c     ui_timers           lnp_on_arm_out()              (1.4.3, QA A2) a
 ui_studio.c   drum_screen_input   lnp_grid_len()                (0.9) GRID: OCT+ tapped turns the LEN (1-4 pages)
 upreset.c     up_ui               lnp_up_name()                 USER SAVE stores the sound's name (Jim N8)
 params.c      page_shown          && !lnp_page_hidden()         (2.3, UX's GLO review 5.5 A) GLO > PLAYER CH only while MULTI is ON
+ui_input.c    ui_input            btn_hold(.., LNP_SEQ_UI)      (2.3, QA) HOME: no 0.7 s hold without SLOOP's menu: let go before SHOW's 3 s, a tap
+ui_studio.c   grid_key            audition_lane() (!LNP_SEQ_UI) (2.3, QA H-09) GRID: a hit written from a key or a pad is heard as it is written
 
 
 4. OTHER CHANGES IN INHERITED FILES (not hooks)
