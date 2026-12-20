@@ -1473,7 +1473,12 @@ static void smk_wheels_block(void)
     }
     if (b != lb) {
         const midi_channel_t *c = midi_channel(mc);
+#if YEI                                                 /* (0.4) the synth's own BEND (yei_velo.h) */
+        int32_t range = bend_semis(trk[sel].engine, 0) ? (int32_t)bend_semis(trk[sel].engine, 0) * 256 :
+                        ((int32_t)c->semis * 100 + c->cents) * 256 / 100;
+#else
         int32_t range = ((int32_t)c->semis * 100 + c->cents) * 256 / 100;
+#endif
         uint32_t u = (uint32_t)(b + 8192);
         lb = b;
         if (!drum_track(&trk[sel]))

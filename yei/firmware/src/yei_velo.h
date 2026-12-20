@@ -100,10 +100,28 @@ static uint32_t velo_apply(uint32_t e, uint32_t v)
 static uint32_t velo_at_lo(uint32_t s) { return s < 5u ? VELO_LO_AT + s : 18u + s - 5u; }
 static uint32_t velo_at_hi(uint32_t s) { return s < 5u ? VELO_HI_AT + s : 20u + s - 5u; }
 static uint32_t velo_at_crv(uint32_t s) { return s < 5u ? VELO_AT + s : 29u + s - 5u; }
+/* (0.4, JJ) BEND: each synth's pitch bend range, 1..12 semitones (the wheel and MIDI pitch bend on its track; RPN 0 from
+ * outside no longer moves it on a Yei synth). In bytes 1..7 of the same row (DIGITAL's favourites never went past byte
+ * 0), 0 = the default, 2 */
+#define VELO_BEND_AT 1u
+#define BEND_DEF 2u
+static uint8_t yei_bend[VELO_NSYN];
+static uint32_t bend_get(uint32_t s)
+{
+    uint32_t v = yei_bend[s % VELO_NSYN];
+    return v >= 1u && v <= 12u ? v : BEND_DEF;
+}
+static void bend_set(uint32_t s, uint32_t v) { if (s < VELO_NSYN) yei_bend[s] = (uint8_t)(v >= 1u && v <= 12u ? v : 0u); }
+static uint32_t bend_semis(uint32_t e, uint32_t def)    /* engine e's range (another engine: def, the channel's) */
+{
+    uint32_t s = velo_syn(e);
+    return s < VELO_NSYN ? bend_get(s) : def;
+}
 static void velo_import(const uint8_t *row)              /* (settings_import: p's row VELO_ROW) */
 {
     uint32_t s;
     for (s = 0; s < VELO_NSYN; s++) {
+        yei_bend[s] = row[VELO_BEND_AT + s] <= 12u ? row[VELO_BEND_AT + s] : 0u;
         yei_velo[s] = row[velo_at_crv(s)] <= VELO_N ? row[velo_at_crv(s)] : 0u;
         yei_vlo[s] = row[velo_at_lo(s)] <= 127u ? row[velo_at_lo(s)] : 0u;
         yei_vhi[s] = row[velo_at_hi(s)] <= 127u ? row[velo_at_hi(s)] : 0u;
@@ -116,6 +134,7 @@ static void velo_export(uint8_t *row)                    /* (the settings' bytes
         row[velo_at_crv(s)] = yei_velo[s];
         row[velo_at_lo(s)] = yei_vlo[s];
         row[velo_at_hi(s)] = yei_vhi[s];
+        row[VELO_BEND_AT + s] = yei_bend[s];
     }
 }
 #endif

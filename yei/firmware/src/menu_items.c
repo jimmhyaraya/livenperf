@@ -17,7 +17,8 @@ enum { MI_COLOR, MI_STYLE, MI_LARGE, MI_ANIM, MI_LEDS, MI_SCROFF, MI_SCOPE, MI_H
        MI_PREVIEW, MI_CHADD, MI_SELECT, MI_LOWCUT, MI_USB,
        MI_CLICK, MI_CLKLVL, MI_COUNTIN, MI_TUNE,
 #if YEI
-       MI_VSYN, MI_VCRV, MI_VMIN, MI_VMAX,             /* Yei 0.2: VELOCITY per synth (yei_velo.h), AUDIO; 0.3 MIN MAX */
+       MI_VSYN, MI_VCRV, MI_VMIN, MI_VMAX, MI_VBEND,   /* Yei 0.2: VELOCITY per synth (yei_velo.h), AUDIO; 0.3 MIN MAX;
+                                                        * 0.4 BEND */
 #endif
        MI_MIDIIN, MI_TCH1, MI_TCH2, MI_TCH3, MI_TCH4, MI_MFOLLOW, MI_SCRWAKE, MI_LCLEAR, MI_SERIAL, MI_RESTORE, MI_HELP,
 #if FELUCCA_CPU2
@@ -48,7 +49,7 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR", "STYLE", "LARGE", "ANIM",
                                               "FX LATCH", "BPM LOCK", "SCALE LEDS", "STEP PREVIEW", "CHORD ENTRY", "SELECT",
                                               "SPEAKER EQ", "USB LEVEL", "CLICK", "CLICK LEVEL", "COUNT-IN", "TUNE",
 #if YEI
-                                              "SYNTH", "CURVE", "MIN", "MAX",
+                                              "SYNTH", "CURVE", "MIN", "MAX", "BEND",
 #endif
                                               "MIDI IN", "T1 CHANNEL", "T2 CHANNEL", "T3 CHANNEL", "T4 CHANNEL",
                                               "AUTO SELECT", "SCREEN WAKE", "LEARN CLEAR", "USB SERIAL", "RESTORE LAST", "HELP",
@@ -104,7 +105,8 @@ static const uint8_t MI_TAB[MI_COUNT] = {
 #endif
     MTAB_AUDIO,                                                             /* TUNE (1.2) */
 #if YEI
-    MTAB_VELO, MTAB_VELO, MTAB_VELO, MTAB_VELO,                             /* VELO SYNTH, CURVE (Yei 0.2), MIN, MAX (0.3) */
+    MTAB_VELO, MTAB_VELO, MTAB_VELO, MTAB_VELO, MTAB_VELO,                  /* VELO SYNTH, CURVE (Yei 0.2), MIN, MAX (0.3),
+                                                                             * BEND (0.4) */
 #endif
     MTAB_MIDI,                                                              /* MIDI IN (1.2) */
 #if YEI                                 /* (0.4) one instrument: T1 CHANNEL only, no AUTO SELECT */
@@ -251,7 +253,7 @@ static const char *const SELECT_N[SEL_N] = {"BPM", "PAGE", "MODW", "VEL"};
 static uint8_t velo_pick;
 static const char *const VELO_SYN_N[VELO_NSYN] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "J-CZ1", "J-B3"};
 static const char *const VELO_CRV_N[VELO_N] = {"OFF", "SOFT", "LINEAR", "HARD", "S", "EXTRA SOFT", "EXTRA HARD"};
-#define MI_VELO(row) ((row) >= MI_VSYN && (row) <= MI_VMAX)
+#define MI_VELO(row) ((row) >= MI_VSYN && (row) <= MI_VBEND)
 #else
 #define MI_VELO(row) 0
 #endif
@@ -260,7 +262,8 @@ static uint32_t menu_n(uint32_t row)
 {
 #if YEI
     if (MI_VELO(row))
-        return row == MI_VSYN ? VELO_NSYN : row == MI_VCRV ? VELO_N : 127u;   /* (MIN / MAX: 1..127) */
+        return row == MI_VSYN ? VELO_NSYN : row == MI_VCRV ? VELO_N : row == MI_VBEND ? 12u : 127u;   /* (MIN / MAX: 1..127;
+                                                         * BEND 1..12) */
 #endif
     return row == MI_COLOR ? palette_n() : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) ? 3u :
            row == MI_HOLD ? 4u : row == MI_LEDS ? LEDS_ROWS : row == MI_SCROFF ? NELEM(SCROFF_N) :
@@ -291,6 +294,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_VCRV: return velo_get(velo_pick % VELO_NSYN);
     case MI_VMIN: return velo_lo(velo_pick % VELO_NSYN) - 1u;
     case MI_VMAX: return velo_hi(velo_pick % VELO_NSYN) - 1u;
+    case MI_VBEND: return bend_get(velo_pick % VELO_NSYN) - 1u;
 #endif
     case MI_LEDS:
         while (i + 1u < LEDS_COUNT && LEDS_MENU[i] != settings_leds)
@@ -321,6 +325,12 @@ static const char *menu_vname(uint32_t row, uint32_t v)
 #if YEI
     case MI_VSYN: return VELO_SYN_N[v % VELO_NSYN];
     case MI_VCRV: return VELO_CRV_N[v % VELO_N];
+    case MI_VBEND: {                                   /* "2 ST" .. "12 ST" */
+        static char bb[8];
+        fmt_int(bb, (int32_t)(v % 12u) + 1);
+        str_cpy(bb + str_len(bb), " ST", 4);
+        return bb;
+    }
     case MI_VMIN: case MI_VMAX: {                      /* 1..127 */
         static char vb[4];
         uint32_t n = v % 127u + 1u, i = 0;
@@ -409,6 +419,10 @@ static void menu_put(uint32_t row, uint32_t v)
         velo_set_lo(velo_pick % VELO_NSYN, v % 127u + 1u);
         if (velo_hi(velo_pick % VELO_NSYN) < v % 127u + 1u)
             velo_set_hi(velo_pick % VELO_NSYN, v % 127u + 1u);
+        velo_export(favorites.factory[VELO_ROW]);
+        break;
+    case MI_VBEND:
+        bend_set(velo_pick % VELO_NSYN, v % 12u + 1u);
         velo_export(favorites.factory[VELO_ROW]);
         break;
     case MI_VMAX:

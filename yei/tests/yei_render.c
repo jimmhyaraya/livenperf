@@ -1460,6 +1460,31 @@ int main(int argc, char **argv)
     ui.force = 1;
     ydraw();
     yshot("menu_velocity");
+    {                                                   /* (0.4, JJ) BEND per synth, 1..12 semitones: the wheel's range */
+        uint32_t s0 = velo_syn(eng_idx(TSEL->eng_req)), was = menu_get(MI_VBEND);
+        int ok;
+        velo_pick = (uint8_t)s0;
+        ok = menu_n(MI_VBEND) == 12u && bend_get(s0) == 2u && !strcmp(menu_vname(MI_VBEND, 11u), "12 ST");
+        menu_put(MI_VBEND, 6u);                         /* 7 semitones */
+        {
+            midi_channel_t c;
+            memset(&c, 0, sizeof c);
+            c.semis = 2;                                /* (RPN 0's 2: the synth's own wins) */
+            c.bend = 8191;
+            midi_expression(TSEL, &c);
+            ok &= bend_get(s0) == 7u && midi_bend_target[song.sel] == 7 * 256 &&
+                  favorites.factory[VELO_ROW][VELO_BEND_AT + s0] == 7u;
+            c.bend = 0;
+            midi_expression(TSEL, &c);
+        }
+        menu_put(MI_VBEND, was);
+        ok &= bend_get(s0) == 2u;
+        ui.menu_sel = MI_VBEND;
+        ui.force = 1;
+        ydraw();
+        yshot("menu_bend");
+        ycheck(ok, "MENU > VELO > BEND (0.4): 1..12 ST per synth, pitch bend at the top: that many semitones, saved");
+    }
     ycheck(MTAB_COUNT == 5u && !strcmp(MTAB_NAME[0], "CONTROL") && MI_TAB[MI_COLOR] >= MTAB_COUNT &&
            MI_TAB[MI_SCOPE] >= MTAB_COUNT && mtab_first(0) < MI_COUNT,
            "MENU: no DISPLAY tab (0.4, JJ): CONTROL first");

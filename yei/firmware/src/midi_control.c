@@ -37,7 +37,12 @@ static uint32_t midi_targets(uint32_t ch)
 
 static void midi_expression(track_t *t, const midi_channel_t *c)
 {
+#if YEI                                                 /* (0.4) a Yei synth's own BEND (yei_velo.h) */
+    int32_t range = bend_semis(t->engine, 0) ? (int32_t)bend_semis(t->engine, 0) * 256 :
+                    ((int32_t)c->semis * 100 + c->cents) * 256 / 100;
+#else
     int32_t range = ((int32_t)c->semis * 100 + c->cents) * 256 / 100;
+#endif
     if (drum_track(t))
         return;
     midi_bend_target[trk_index(t)] = (int32_t)c->bend * range / (c->bend < 0 ? 8192 : 8191);
