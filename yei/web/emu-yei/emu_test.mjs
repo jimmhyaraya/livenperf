@@ -80,9 +80,9 @@ await wait(300);
 s = await probe();
 check(s.synth === "J-MINI" && /^J-MINI 1 /.test(s.label), `SYNTH (pad 16): J-MINI 1 (${s.label})`);
 await page.locator("#screen").screenshot({ path: `${SHOTS}/emu-screen-synth.png` });
-for (let i = 0; i < 4; i++) { await pad(16); await wait(200); }
+for (let i = 0; i < 6; i++) { await pad(16); await wait(200); }
 s = await probe();
-check(s.synth === "J-106" && s.preset === left, `SYNTH x4 more: J-106 again, on its preset (${s.label})`);
+check(s.synth === "J-106" && s.preset === left, `SYNTH x6 more (0.4: seven synths): J-106 again, on its preset (${s.label})`);
 
 // PATCH layer: OCT+ through J-106 65-128 .. 193-256, J-MINI, J-PRO, J-FISA to J-C80; page 1, preset 1
 await btn(12);
