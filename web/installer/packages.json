@@ -1,36 +1,36 @@
 {
- "version": "2.3.1",
- "source": "release/v2.3.1 8575d83d, CI run 50488645948 (normal packages, never -test)",
+ "version": "2.3.2",
+ "source": "release/v2.3.2 60d37ec6, CI run 50650418961 (normal packages, never -test)",
  "models": {
   "fm1": {
    "name": "FM-1",
-   "product": "FM-1_567231",
+   "product": "FM-1_567232",
    "board": "fm1",
-   "file": "livenperf-fm1-2.3.1.fwsc",
-   "src": "livenperf-fm1-2.3.1.fwsc",
-   "size": 610607,
-   "sha256": "397e9ec1287f819f772bc8d4b43838bef87f4921d2b213901bfa0894f05c3590",
+   "file": "livenperf-fm1-2.3.2.fwsc",
+   "src": "livenperf-fm1-2.3.2.fwsc",
+   "size": 610611,
+   "sha256": "62a9319bb6e31ebd4e7f827e4fc0e3dc6eb8c4ab5a8b7b10979483c1088cf98d",
    "enabled": true
   },
   "pro": {
    "name": "SMK-37 Pro",
-   "product": "SMK-37 Pro_567231",
+   "product": "SMK-37 Pro_567232",
    "board": "smk",
-   "file": "livenperf-smk37-pro-2.3.1.fwsc",
-   "src": "livenperf-smk37-2.3.1.fwsc",
+   "file": "livenperf-smk37-pro-2.3.2.fwsc",
+   "src": "livenperf-smk37-2.3.2.fwsc",
    "size": 651972,
-   "sha256": "ceec5059be37c95a025400217918c9f71f94db30027253e6c6e84b1fda4bd496",
+   "sha256": "a8746c6f807ae4413675e9794be7a58795995d37944a0b9a9a1d1772db41953f",
    "enabled": true,
    "warn": "resume"
   },
   "elite": {
    "name": "SMK-37 Elite",
-   "product": "SMK-37 Elite_567231",
+   "product": "SMK-37 Elite_567232",
    "board": "smk",
-   "file": "livenperf-smk37-elite-2.3.1.fwsc",
-   "src": "livenperf-smk37-elite-2.3.1.fwsc",
+   "file": "livenperf-smk37-elite-2.3.2.fwsc",
+   "src": "livenperf-smk37-elite-2.3.2.fwsc",
    "size": 651972,
-   "sha256": "0f0b3397c60347da1e85b02c594449e396b4cec77a8417941f8f4cb1d2b0d0d8",
+   "sha256": "e87d6495e0e665bc93a023b7c16871d998b3be20453b4f1af43b577d368aed05",
    "enabled": true,
    "warn": "resume"
   }

@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { logicalImage, productOf } from "./fm1pkg.js";
-import { Updater, pack7, unpack7, FM1_PORT } from "./fm1ota.js";
+import { Updater, pack7, unpack7, FM1_PORT, OUR_LOADER } from "./fm1ota.js";
 
 let failed = 0;
 const ok = (cond, what) => { console.log(`${what.padEnd(64)} ${cond ? "ok" : "FAIL"}`); if (!cond) failed++; };
@@ -1635,9 +1635,9 @@ const UPGRADE = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
 
 /* an FM-1 on WebMIDI: identity, then "device asks, host answers" reads of the image */
 class FakeFM1 {
-  constructor(image, { unplugAfter = Infinity, finalIdentity = "FM-1_900", name = "FM-1", identity = "FM-1_015", loaderName = "Felucca Update" } = {}) {
+  constructor(image, { unplugAfter = Infinity, finalIdentity = "FM-1_900", name = "FM-1", identity = "FM-1_015", loaderName = "Felucca Update", loaderId = "ota-FM-1_900" } = {}) {
     this.image = image; this.unplugAfter = unplugAfter; this.served = 0; this.bad = 0;
-    this.finalIdentity = finalIdentity; this.loaderName = loaderName;
+    this.finalIdentity = finalIdentity; this.loaderName = loaderName; this.loaderId = loaderId;   // (2.3.2: ota-FM-1_567XYZ)
     this.access = { inputs: new Map(), outputs: new Map() };
     this.boot(identity, name);
   }
@@ -1673,7 +1673,7 @@ class FakeFM1 {
       this.waiting = null;
       this.served++;
       if (this.served >= this.unplugAfter) { this.input.state = this.output.state = "disconnected"; return; }
-      if (addr === 0xE0000000) setTimeout(() => this.boot("ota-FM-1_900", this.loaderName), 300);
+      if (addr === 0xE0000000) setTimeout(() => this.boot(this.loaderId, this.loaderName), 300);
       else if (addr === 0xF0000000) setTimeout(() => this.boot(this.finalIdentity, "Felucca"), 300);
       else this.next();
     }
@@ -1698,6 +1698,17 @@ async function updater() {
   const got = await new Updater(dev.access).install(image, "FM-1_900", (k) => steps.push(k));
   ok(got === "FM-1_900" && dev.bad === 0 && steps.includes("write") && steps.at(-1) === "done",
     `fm1ota.js: install: running firmware -> loader -> Felucca (${dev.served} reads)`);
+  {   /* LIVEnPERF 2.3.2 (The Firmware Hub): an FM-1 release's loader is ota-FM-1_567XYZ; 2.3.1's ota-FM-1_900 ours too */
+    const d232 = new FakeFM1(image, { identity: "FM-1_567231", finalIdentity: "FM-1_567232", loaderId: "ota-FM-1_567232" });
+    const g = await new Updater(d232.access).install(image, "FM-1_567232");
+    ok(g === "FM-1_567232" && d232.bad === 0, "fm1ota.js: 2.3.1 -> 2.3.2 with the new loader ota-FM-1_567232");
+    const r232 = new FakeFM1(image, { finalIdentity: "FM-1_567232" });
+    r232.boot("ota-FM-1_567232", "Felucca Update");
+    ok(await new Updater(r232.access).resume(image, () => {}, { model: "FM-1" }) && r232.bad === 0,
+      "fm1ota.js: left in 2.3.2's loader -> resumed");
+    ok(OUR_LOADER({ text: "ota-FM-1_900" }) && OUR_LOADER({ text: "ota-FM-1_567232" }) && !OUR_LOADER({ text: "ota-FM-1_015" }) &&
+       !OUR_LOADER({ text: "ota-FM-1_5672" }), "fm1ota.js: OUR_LOADER takes 900 and 567XYZ, not the stock 015");
+  }
 
   {   /* Windows names the re-enumerated update loader generically ("USB MIDI Device"): the name filter
          misses it, so the installer must find it by its handshake or the loader "does not appear" (#loader) */

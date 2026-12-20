@@ -14,7 +14,9 @@ const IS_OTA = (id) => /^ota-/i.test(id.model);
 // the update loader of SLOOP / Felucca packages ("ota-FM-1_9XX"). A device left in the update mode of another
 // firmware (the stock updater's loader) is never written: its loader may lay the image out differently.
 // LIVEnPERF (DevOps 2026-12-08): the SMK-37 Pro and Elite packages' loaders too.
-export const OUR_LOADER = (id) => /^ota-(FM-1|SMK-37 (Pro|Elite))_9\d\d$/i.test(id.text);
+// (LIVEnPERF 2.3.2, The Firmware Hub) an FM-1 release's loader is "ota-" + its identity, ota-FM-1_567XYZ; up to 2.3.1
+// ota-FM-1_900, as Felucca's: both are ours (a unit on 2.3.1 updating starts its new package's loader)
+export const OUR_LOADER = (id) => /^ota-(FM-1|SMK-37 (Pro|Elite))_(9\d\d|567\d{3})$/i.test(id.text);
 // the MIDI ports the installer may probe (never other gear): the FM-1 under SLOOP / Felucca ("Felucca"), under
 // CLIPPER ("Clipper", its sister firmware), under a firmware named after itself ("SLOOP"), the update loaders, and
 // the names Windows / macOS give the stock firmware

@@ -27,7 +27,7 @@ Exit codes: 0 done, 1 cancelled or other error, 2 bad arguments or package,
 3 FM-1 not found, 4 connection lost or the device stopped, 5 timeout (no
 loader / no restart), 6 wrong model, another identity after the install, or the
 FM-1 is in the update mode of another firmware (only SLOOP's own loader,
-ota-FM-1_9XX or ota-SMK-37 Pro_9XX, is resumed).
+ota-FM-1_9XX, ota-FM-1_567XYZ (LIVEnPERF 2.3.2) or ota-SMK-37 Pro_9XX, is resumed).
 
 Packages: 20 interleave blocks (FM-1, SLOOP, SMK-37 Pro up to v011) or more (the stock SMK-37 Pro
 v016 has 36: the extra markers are 0x7D); the count is detected and checked with the files' CRCs.
@@ -53,7 +53,8 @@ LOADER_MARK = b"FELUCCA-LOADER-1"
 PORT_RE = re.compile(r"fm-1|livenperf|smk|elite|mke-p37|starry|felucca|sloop|clipper|melodee|fomni|x0x|makkuro|maku|rainbow|snoop|vector|vox|ota|composite|sinco|usb-midi", re.I)   # never probe other gear
 # (the FM-1 and the SMK-37 family under SLOOP / Felucca, under CLIPPER, the other SMK-37 ports, the update loaders,
 # the stock firmware: as web/fm1ota.js PORT_RE)
-OWN_LOADER_RE = re.compile(r"ota-(FM-1|SMK-37 Pro|SMK-37 Elite|MKE-P37)_9\d\d", re.I)   # SLOOP's own update loader
+OWN_LOADER_RE = re.compile(r"ota-(FM-1|SMK-37 Pro|SMK-37 Elite|MKE-P37)_(9\d\d|567\d{3})", re.I)   # SLOOP's own update
+# loader; LIVEnPERF 2.3.2: an FM-1 release's is ota-FM-1_567XYZ (its identity), up to 2.3.1 ota-FM-1_900
 UBOOT = bytes([0xF0, 0x22, 0x24, 0x35, 0x7D, 0xF7])   # LIVEnPERF: the soft key (usb.c, loader.c): mask-ROM UBOOT
 MODELS = {"fm1": "FM-1", "pro": "SMK-37 Pro", "elite": "SMK-37 Elite"}   # LIVEnPERF: --model, the device in hand
 
