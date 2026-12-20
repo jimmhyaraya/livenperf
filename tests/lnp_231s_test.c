@@ -21,7 +21,8 @@
  *       from the release; the second of two after it
  *   S16 2.3.2 (QA M-1): NOT SAVED's GLO / SAVE, the GRID edited, the groove's write failed: GROOVE NOT SAVED, no SHOW
  *   S17 2.3.2 (QA M-2, Auditor L2): the same, the GRID emptied: the bank saved, SHOW with the groove saved back on the
- *       GRID (plays and names the same), EMPTY GRID NOT SAVED (2.5 s) then SAVED - SHOW
+ *       GRID (plays and names the same), EMPTY GRID NOT SAVED (2.5 s) then SAVED - SHOW; a preset's edit not stored
+ *       and the STAGE's knobs kept (QA M-4, B-4)
  */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -335,10 +336,12 @@ int main(void)
          fl_fail_from = 1; press(B_GLO); fl_fail_from = -1;
          CHECK(!lnp_show && msg_is("GROOVE NOT SAVED") && lnp_grv_edited(), "S16: no SHOW, said (show %u, %s)", lnp_show,
                ui.msg_t ? ui.msg : ""));
-    FORK(lnp_song_t was;                                  /* S17 */
+    FORK(lnp_song_t was; int16_t f;                       /* S17 */
+         to_edit(); edit_e0();
          stage(); press(B_SEQ); press(B_SEQ); grid_edit();
          memset(TDRUM->dstep, 0, sizeof TDRUM->dstep); frames(2);
          stage(); song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 7);
+         f = song.g[G_FILT] = (int16_t)(song.g[G_FILT] + 9);
          memcpy(&was, lnp_song(lnp_cur), sizeof was);
          lnp_ask = 1; ui.force = 1; frames(2);
          CHECK(lnp_grv_edited() && !steps_on(), "S17: the GRID emptied");
@@ -347,6 +350,8 @@ int main(void)
                memcmp(&was, lnp_song(lnp_cur), sizeof was), "S17: the bank saved, SHOW, said (show %u, %s, %u)", lnp_show,
                ui.msg_t ? ui.msg : "", ui.msg_t);
          CHECK(!lnp_grv_edited() && steps_on(), "S17: the saved groove back on the GRID (%u hits)", steps_on());
+         CHECK(lnp_snd_edited(0) && song.g[G_FILT] == f, "S17: QA M-4: the preset's edit and the knobs kept (%d, %d)",
+               lnp_snd_edited(0), song.g[G_FILT]);
          msg_next();
          CHECK(msg_is("SAVED - SHOW"), "S17: then SAVED - SHOW (%s)", ui.msg_t ? ui.msg : ""));
     FORK(lnp_show = 1;                                     /* S12 */

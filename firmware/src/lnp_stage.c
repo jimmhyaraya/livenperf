@@ -1042,8 +1042,9 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
             return;
         }
         if (gm)                                          /* (2.3.2, Auditor L2 / QA M-2: an emptied GRID does not stop */
-            lnp_load_now(lnp_cur);                       /* the bank's save; SHOW plays and names what was saved, its
-                                                          * groove back on the GRID, said first and longer) */
+            lnp_groove_put(lnp_drum_grv());              /* the bank's save; SHOW plays and names what was saved, its
+                                                          * groove back on the GRID, said first and longer. QA M-4: the
+                                                          * GRID only, not lnp_load_now: presets edited, knobs kept) */
         lnp_gen++;
         lnp_show_enter();
         if (gm) {
