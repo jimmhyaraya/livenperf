@@ -1,26 +1,26 @@
 {
- "version": "0.4-test",
- "source": "Yei Edition 0.4 test build for beta testers (1019a62, CI run 50565993662); not a release; identity family 568",
+ "version": "0.5-test",
+ "source": "Yei Edition 0.5 test build for beta testers (07ef858, CI run 50588217210); not a release; identity family 568",
  "models": {
   "pro": {
    "name": "SMK-37 Pro",
-   "product": "SMK-37 Pro_568040",
+   "product": "SMK-37 Pro_568050",
    "board": "smk",
-   "file": "livenperf-yei-smk37-pro-0.4-test.fwsc",
-   "src": "livenperf-yei-smk37-pro-0.4-test.fwsc",
+   "file": "livenperf-yei-smk37-pro-0.5-test.fwsc",
+   "src": "livenperf-yei-smk37-pro-0.5-test.fwsc",
    "size": 651566,
-   "sha256": "4b43fa2fa0cbcb962c0a7852fb3cb046573f8446bdea94ad44c3ea69aad82ddf",
+   "sha256": "543ca2db3b4f8add607524e1948c4777cea5fbeb090ea3b5e85e290745eb6d18",
    "enabled": true,
    "warn": "xiao"
   },
   "elite": {
    "name": "SMK-37 Elite",
-   "product": "SMK-37 Elite_568040",
+   "product": "SMK-37 Elite_568050",
    "board": "smk",
-   "file": "livenperf-yei-smk37-elite-0.4-test.fwsc",
-   "src": "livenperf-yei-smk37-elite-0.4-test.fwsc",
+   "file": "livenperf-yei-smk37-elite-0.5-test.fwsc",
+   "src": "livenperf-yei-smk37-elite-0.5-test.fwsc",
    "size": 651570,
-   "sha256": "593f1547e21fe9c1ebab242e3541d7404971abc8b915e70364ced8df6fb1f95c",
+   "sha256": "4206105e531aee6b736a92e9057b1bedf35d1f83dd4265798433d12daadae070",
    "enabled": true,
    "warn": "xiao"
   }
