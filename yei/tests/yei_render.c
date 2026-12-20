@@ -272,23 +272,24 @@ int main(int argc, char **argv)
     ysetup();
     yload(36u);                                          /* J-106 37 */
     {
-        static const uint32_t L[8] = {JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LCZ1, JR_LB3, JR_L106, JR_LMINI};
+        static const uint32_t L[9] = {JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LCZ1, JR_LB3, JR_LBEAT, JR_L106, JR_LMINI};
         char seen[96] = "";
         int ok = 1;
         uint32_t lit;
-        for (i = 0; i < 7u; i++) {
+        for (i = 0; i < 8u; i++) {
             jr_pad(15);
             ok &= jr_synth_of(TSEL) == L[i] && !strcmp(ui.msg, JR_SYN_NAME[L[i]]);
             strcat(seen, ui.msg);
             strcat(seen, " ");
         }
-        ycheck(ok && jr_cur(TSEL) == 36u, "Yei 0.4: SYNTH x7 from J-106 37: J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 J-106 (USER empty), "
+        ycheck(ok && jr_cur(TSEL) == 36u, "Yei 0.5: SYNTH x8 from J-106 37: J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 J-BEAT J-106 (USER empty), "
                "J-106 on its 37 again");
         printf("yei:   SYNTH: %s\n", seen);
         ycheck(jr_cur(TSEL) == 36u && (jr_pad(15), jr_cur(TSEL) == YEI_GM * 64u),
                "Yei 0.3: SYNTH: J-MINI on its first (none played since power-on but the first)");
         jr_patch_step(1);
         jr_patch_step(1);                                /* J-MINI 3 */
+        jr_pad(15);
         jr_pad(15);
         jr_pad(15);
         jr_pad(15);
@@ -308,7 +309,7 @@ int main(int argc, char **argv)
         jr_synth_jump(-1);
         ycheck(jr_cur(TSEL) == YEI_GU * 64u + 5u && !strcmp(ui.msg, "USER"), "Yei 0.3: < held from J-106: USER (its 6)");
         jr_synth_jump(-1);
-        ycheck(jr_synth_of(TSEL) == JR_LB3, "Yei 0.4: < held from USER: J-B3");
+        ycheck(jr_synth_of(TSEL) == JR_LBEAT, "Yei 0.5: < held from USER: J-BEAT");
         up_put(5u, 0);                                   /* (USER empty again) */
     }
     /* (QA YEI-L-01) an unsaved edit: SYNTH and a PATCH pad ask for a second tap within 2 s */
@@ -361,11 +362,11 @@ int main(int argc, char **argv)
         ycheck(jr_synth_of(TSEL) == JR_LMINI && jr_dirty, "Yei 0.3: PATCH, armed on J-MINI, J-PRO's same page: asks again (L-04)");
         jr_plist = (uint8_t)JR_LMINI;
         jr_ppage = 0;
-        /* OCT+ past J-B3 in PATCH: USER skipped while empty (QA 0.3) */
-        jr_plist = (uint8_t)JR_LB3;
+        /* OCT+ past J-BEAT in PATCH: USER skipped while empty (QA 0.3) */
+        jr_plist = (uint8_t)JR_LBEAT;
         jr_ppage = 0;
         jr_patch_window(1);
-        ycheck(jr_plist == JR_L106, "Yei 0.4: PATCH OCT+ from J-B3: J-106 (USER empty, skipped)");
+        ycheck(jr_plist == JR_L106, "Yei 0.5: PATCH OCT+ from J-BEAT: J-106 (USER empty, skipped)");
         jr_patch = 0;
         ycheck(!(layer_bits() & ly_bit(LAYER_EDIT)), "Yei 0.3: PARA held opens no [EDIT] SET (engine / INIT / CLEAN picker)");
         /* (0.3.1, JJ) on the PADS page, another synth: PADS stays; on a knob page: its first page */
@@ -450,7 +451,7 @@ int main(int argc, char **argv)
         jr_poll(&kb, &home, &pressed, &lr);
         pressed = 1u << panel.btn[B_OCTDN];
         jr_poll(&kb, &home, &pressed, &lr);
-        ycheck(jr_plist == JR_LB3 && !strncmp(ui.msg, "J-B3", 4), "PATCH + OCT- past J-106 1: J-B3 (USER empty, skipped; round)");
+        ycheck(jr_plist == JR_LBEAT && !strncmp(ui.msg, "J-BEAT", 6), "PATCH + OCT- past J-106 1: J-BEAT (USER empty, skipped; round)");
         printf("yei:   %s\n", ui.msg);
         jr_store(0u, 0);                                 /* (a USER sound: USER 1) */
         jr_patch = 1;
@@ -1464,6 +1465,47 @@ int main(int argc, char **argv)
             }
         }
         ycheck(!bad, "Yei 0.4: J-CZ1 (Z, PHASE) and J-B3 (H, TONE): their panels, 24 presets each (INIT the 24th), a pad edits");
+    }
+    {                                                   /* (0.5, Jim) J-BEAT: the electronic drums, synthesized */
+        static const char *const SH[4] = {"jbeat_kit", "jbeat_mix", "jbeat_fx", "jbeat_pads"};
+        uint32_t pg, i, act;
+        int bad = 0;
+        char b[17];
+        yload(YEI_GR * YEI_GSIZE);
+        bad |= eng_idx(TSEL->eng_req) != ENGI_DRUM || jr_pn() != &YEI_PBEAT || jr_cur(TSEL) != YEI_GR * YEI_GSIZE ||
+               jr_synth_of(TSEL) != JR_LBEAT;
+        for (pg = 0; pg < 4u; pg++) {
+            jr_pads = pg == 3u;
+            jr_page = (uint8_t)(pg < 3u ? pg : 0u);
+            ydraw();
+            yshot(SH[pg]);
+        }
+        jr_pads = 0;
+        jr_page = 0;
+        ycheck(!bad && TSEL->p[P_REV] == 0 && TSEL->p[P_DLY] == 0, "Yei 0.5: J-BEAT (R, DRUM): its panel, its list, no reverb / delay");
+        yload(YEI_GR * YEI_GSIZE + 23u);
+        ycheck(jr_name_of(jr_cur(TSEL), b) && !strcmp(b, "Init") && TSEL->p[P_E0] == 0, "Yei 0.5: J-BEAT: 24 kits, INIT the 24th (STD)");
+        jr_turn(0, 1);                                  /* KIT: STD -> 80 (the retired 1..3 stepped over) */
+        i = (uint32_t)TSEL->p[P_E0];
+        jr_turn(0, -1);
+        ycheck(i == 4u && TSEL->p[P_E0] == 0, "Yei 0.5: J-BEAT KIT knob: STD -> 80 -> STD (no retired alias in between)");
+        yload(YEI_GR * YEI_GSIZE);
+        jr_dirty = 0;
+        yblocks(4);
+        jr_pad(3);                                      /* KICK */
+        yblocks(2);
+        for (act = 0, i = 0; i < NVOICE; i++)
+            act += TSEL->v[i].active != 0;
+        ycheck(act == 1u && !jr_dirty, "Yei 0.5: J-BEAT pad 4 KICK: one drum struck, nothing marked edited");
+        jr_pad(4);
+        jr_pad(7);
+        yblocks(2);
+        for (act = 0, i = 0; i < NVOICE; i++)
+            act += TSEL->v[i].active != 0;
+        ycheck(act == 3u, "Yei 0.5: .. SNARE and HAT CL on top: three lanes ring together");
+        yload(0);                                       /* (back where the checks after this expect: the engine */
+        yblocks(40);                                    /* running JUNO again, J-B3 INIT loaded) */
+        yload(YEI_GH * YEI_GSIZE + 23u);
     }
     jr_patch = 1;
     jr_plist = JR_LC80;

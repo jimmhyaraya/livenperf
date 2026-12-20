@@ -906,6 +906,34 @@ static void ext_keys_block(void)
 }
 #endif
 
+#if YEI
+/* Yei 0.5: J-BEAT's pads strike a drum (yei_panels_beat.c): the UI queues the note, the audio side plays it on the
+ * track at the next block (as a key: a hit, the note-off at once: a drum's hit is its own envelope, engine_t.oneshot) */
+#define YEI_HIT_Q 8u
+static volatile uint16_t yei_hit_q[YEI_HIT_Q];
+static volatile uint8_t yei_hit_w;
+static uint8_t yei_hit_r;
+static void yei_hit(const track_t *t, uint32_t note, uint32_t vel)   /* (UI) */
+{
+    if ((uint8_t)(yei_hit_w - yei_hit_r) >= YEI_HIT_Q)
+        return;
+    yei_hit_q[yei_hit_w % YEI_HIT_Q] = (uint16_t)((note & 127u) | (vel & 127u) << 7 | ((uint32_t)(t - trk) % NPART) << 14);
+    RING_PUBLISH();
+    yei_hit_w++;
+}
+static void yei_hits_block(void)                        /* (audio) */
+{
+    while (yei_hit_r != yei_hit_w) {
+        uint32_t v = yei_hit_q[yei_hit_r % YEI_HIT_Q];
+        track_t *t = &trk[(v >> 14) % NPART];
+        yei_hit_r++;
+        if (ENGINES[eng_idx(t->eng_req)]->oneshot) {
+            trk_note_on(t, v & 127u, (v >> 7) & 127u);   /* (the synth's VELOCITY curve: voice.c) */
+            trk_note_off(t, v & 127u);
+        }
+    }
+}
+#endif
 static void keyboard_block(void)
 {
     uint32_t cur = fm1_in.notes, ch, k;
@@ -1676,6 +1704,9 @@ static void events_block(uint32_t n)
     }
 #if BOARD_SMK37
     smk_wheels_block();
+#endif
+#if YEI
+    yei_hits_block();
 #endif
     keyboard_block();
     while (mi_r != mi_w) {                            /* USB-MIDI (and TRS) in */

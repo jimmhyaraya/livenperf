@@ -12,7 +12,8 @@
 #pragma once
 #include <stdint.h>
 
-#define YEI_PRESET_MAX 704u              /* preset numbers 0..703 (the store's key space; 0.4: 576 before J-CZ1's Z and
+#define YEI_PRESET_MAX 768u              /* preset numbers 0..767 (the store's key space; 0.5: 704 before J-BEAT's R (the
+                                          * order's chunks the same, 8); 0.4: 576 before J-CZ1's Z and
                                           * J-B3's H, after U; 512 before J-C80's group E: the
                                           * flash layout is the same, format 1) */
 #ifndef YEI_NPRESETS

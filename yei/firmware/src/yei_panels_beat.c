@@ -1,0 +1,96 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* Yei Edition 0.5 (Jim 2026-12-20: "an electronic drum synth, an 808 kind of thing"): J-BEAT's panel (DRUM,
+ * eng_drum.c, engine 10: Felucca's 8-lane kit, every hit synthesized, drum_voice.c; no samples, no patterns, no
+ * sequencer), on the panel framework (yei_panel.h). The keys play the General MIDI drum map (the kick on the first C,
+ * eng_drum.c drum_keys); the pads strike the drums too.
+ *   K1..K8   KIT:   KIT (STD or a classic machine's pieces: 80 10 66 55 77, DEEP TIGHT PERC), TUNE (5.0 as designed, +-12 st),
+ *                   TONE, DECAY, SNAP (each lane's extra: the snare's snappiness, the hats' noise ..), ACCENT (at full
+ *                   velocity), KICK (PUNCH / ROUND), DRIVE
+ *            MIX:   each lane's level: KICK SNARE CLAP HAT CL HAT OP TOM RIM BELL
+ *            FX:    J-106's with the preset's LEVEL first (as J-C80's: no LEVEL on the other pages)
+ *   PADS     KNOBS RANGE (TAP: the framework's) | 12 drums: KICK SNARE CLAP RIM HAT CL HAT OP TOM L TOM M TOM H CYMBAL
+ *            BELL CONGA (a hit at velocity 110, through the synth's VELOCITY curve; the pad flashes) | (SYNTH)
+ *   SEQ      ACCENT, a switch (ACCENT full while on)
+ *   SEQ PLAY KICK PUNCH <-> ROUND */
+#include "yei_panels_common.h"
+
+/* one hue per synth (P2 LIVEnPERF, as the others): pink, each page a shade of it */
+#define YR_COL0 0xC352u   /* #c76a95 */
+#define YR_COL1 0xD476u   /* #d68fb0 */
+#define YR_COLFX 0xB26Fu   /* #b04c7a */
+#define YR_PA 0xFF2D8Cu          /* the synth's pads full, the drums light */
+#define YR_PL 0xFF8CC0u
+#define YR_PC 0xFF4FA0u
+#define YR_VEL 110u              /* a pad's hit */
+#define YR_FLASH_MS 120u         /* .. its LED lit that long */
+
+/* pads 4..15 (3..14): the General MIDI notes they strike (eng_drum.c DRUM_GM) */
+static const uint8_t YR_NOTE[12] = {36, 38, 39, 37, 42, 46, 41, 45, 48, 49, 56, 63};
+static uint32_t yr_hit_ms[12];
+static uint16_t yr_hit_on;               /* (bit p: pad p struck since power-on) */
+
+static void ybeat_press(int p)
+{
+    track_t *t = TSEL;
+    if (ypn_common_pad(t, p, -1))
+        return;
+    if (p >= 3 && p <= 14) {
+        yei_hit(t, YR_NOTE[p - 3], YR_VEL);
+        yr_hit_ms[p - 3] = fm1_ms;
+        yr_hit_on |= (uint16_t)(1u << (p - 3));
+    }
+}
+
+static int ybeat_lit(int p)
+{
+    const track_t *t = TSEL;
+    int c = ypn_common_lit(t, p, -1);
+    if (c >= 0)
+        return c;
+    if (p >= 3 && p <= 14)
+        return (yr_hit_on >> (p - 3) & 1u) && fm1_ms - yr_hit_ms[p - 3] < YR_FLASH_MS ? 1 : 30;   /* (dim: the drums are there) */
+    return 0;
+}
+
+static ypn_hold_t yr_acc;
+static void ybeat_seq(int which, int held)
+{
+    track_t *t = TSEL;
+    if (which == 0) {
+        ypn_momentary(&yr_acc, t, P_E5, 127, held, "ACCENT ");
+    } else if (held > 0) {
+        yei_put(t, P_E6, !t->p[P_E6]);
+        ui_say("KICK ", t->p[P_E6] ? "ROUND" : "PUNCH");
+    }
+}
+
+const yei_panel_t YEI_PBEAT = {
+    .engi = ENGI_DRUM,
+    .logo = "J-BEAT",
+    .model = "BEAT",
+    .band = 0x89ECu,   /* #8f3e62 */
+    .band2 = 0x1862u,   /* #1f0e15: the band at 22 % */
+    .seg = 0xC352u,   /* #c76a95: the preset number, the bars' colour */
+    .pg = {
+        {"KIT", YR_COL0, {{"KIT", "KIT", P_E0, 1, 0}, {"TUN", "TUNE", P_E1, 0, 0},
+                           {"TON", "TONE", P_E2, 0, 0}, {"DEC", "DECAY", P_E3, 0, 0},
+                           {"SNP", "SNAP", P_E4, 0, 0}, {"ACC", "ACCENT", P_E5, 0, 0},
+                           {"KCK", "KICK", P_E6, 1, 0}, {"DRV", "DRIVE", P_E7, 0, 0}}, YR_PA},
+        {"MIX", YR_COL1, {{"BD", "KICK LEVEL", P_LN0, 0, 0}, {"SD", "SNARE LEVEL", P_LN1, 0, 0},
+                           {"CP", "CLAP LEVEL", P_LN2, 0, 0}, {"CH", "HAT CL LEVEL", P_LN3, 0, 0},
+                           {"OH", "HAT OP LEVEL", P_LN4, 0, 0}, {"TM", "TOM LEVEL", P_LN5, 0, 0},
+                           {"RS", "RIM LEVEL", P_LN6, 0, 0}, {"CB", "BELL LEVEL", P_LN7, 0, 0}}, YR_PL},
+        YEI_FX_PAGE_LVL(YR_COLFX, YR_PC),
+    },
+    .pad = {
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"KICK", YR_PA, "KCK"},
+        {"SNARE", YR_PA, "SNR"}, {"CLAP", YR_PA, "CLP"}, {"RIM", YR_PA}, {"HAT CL", YR_PL, "CH"}, {"HAT OP", YR_PL, "OH"},
+        {"TOM L", YR_PA, "LT"}, {"TOM M", YR_PA, "MT"}, {"TOM H", YR_PA, "HT"}, {"CYMBAL", YR_PL, "CYM"},
+        {"BELL", YR_PL, "BEL"}, {"CONGA", YR_PA, "CGA"}, YEI_PAD_FREE,
+    },
+    .pad_press = ybeat_press,
+    .pad_lit = ybeat_lit,
+    .seq_btn = ybeat_seq,
+    .seq_name = {"ACCENT", "KICK"},
+};

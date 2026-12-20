@@ -315,6 +315,38 @@ static int32_t drum_keys(const track_t *t, uint32_t k)
     return clamp(29 + 12 * song.octave + (int32_t)k, 0, 127);
 }
 
+#if FELUCCA_JUNO
+/* Yei Edition 0.5 (Jim 2026-12-20): J-BEAT's kits, group R: electronic drums, every hit synthesized (drum_voice.c),
+ * three banks of 8 (the classic machines' pieces, styles, colours), INIT last as the other synths'. No pattern
+ * (the Yei has no sequencer); REV / DLY / DRIVE 0 as every Yei factory sound (jr106.c jr_apply) */
+static const preset_t DRUM_PRESETS[] = {
+    /* name, {KIT, TUNE, TONE, DECY, SNAP, ACC, KICK, DRV}, {A D S R}, fenv, mono, FX(DIST, CHORUS, DELAY, REVERB) */
+    {"Eighty Kit", {DK_80, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Boom Kit", {DK_80, 58, 56, 100, 60, 100, 1, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Dance Kit", {DK_10, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Mini Kit", {DK_66, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Studio Kit", {DK_77, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Pop Kit", {DK_55, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Analog Kit", {DK_STD, 64, 70, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Deep Kit", {DK_DEEP, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Trap Kit", {DK_80, 54, 60, 110, 70, 110, 1, 10}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Hip Hop Kit", {DK_80, 60, 50, 80, 50, 100, 1, 20}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"House Kit", {DK_10, 64, 70, 60, 70, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Techno Kit", {DK_10, 60, 80, 50, 80, 110, 0, 40}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Electro Kit", {DK_80, 70, 80, 50, 90, 100, 0, 20}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Synthpop Kit", {DK_55, 66, 70, 60, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Lo-Fi Kit", {DK_77, 58, 40, 64, 50, 90, 1, 30}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Tight Kit", {DK_TIGHT, 64, 64, 56, 64, 100, 0, 16}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Perc Kit", {DK_PERC, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Latin Perc", {DK_PERC, 70, 64, 60, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Industrial", {DK_10, 50, 90, 70, 100, 120, 0, 90}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Soft Kit", {DK_STD, 64, 40, 70, 40, 80, 1, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Bright Kit", {DK_STD, 70, 100, 60, 90, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Low Kit", {DK_DEEP, 50, 50, 64, 60, 100, 1, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Crunch Kit", {DK_80, 64, 80, 60, 80, 110, 0, 70}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"Init", {DK_STD, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 0)},
+};
+#else
 /* {KIT, TUNE, TONE, DECY, SNAP, ACC, KICK, DRV}; every kit suggests the BEAT pattern (GM notes) */
 static const preset_t DRUM_PRESETS[] = {
     {"DRUM KIT", DRUM_KIT_E, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 20), PAT(12)},   /* (core.h: SAMPLE PERC's too) */
@@ -323,6 +355,7 @@ static const preset_t DRUM_PRESETS[] = {
     {"TIGHT KIT", {DK_TIGHT, 64, 64, 56, 64, 100, 0, 16}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 8), PAT(12)},
     {"PERC KIT", {DK_PERC, 64, 64, 64, 64, 100, 0, 0}, {0, 100, 127, 100}, 0, 0, FX(0, 0, 0, 24), PAT(12)},
 };
+#endif
 
 static const engine_t ENG_DRUM = {
     .name = "DRUM",

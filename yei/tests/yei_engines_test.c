@@ -28,11 +28,12 @@
 #define LIM_QUIET 250
 
 /* the engines, their group's first preset, the first of Yei Edition's own (before it: LIVEnPERF's, with its trims) */
-#define NYE 6u
+#define NYE 7u
 static const struct { uint32_t e, p0, own; const char *panel; double cpu; } YE[NYE] = {
     {ENGI_LADDER, 0, 12, "J-MINI", YEI_CPU_MAX}, {ENGI_POLYMOD, 0, 12, "J-PRO", YEI_CPU_MAX},
     {ENGI_WHEEL, WHEEL_COMBO_P0, WHEEL_COMBO_P0 + 7, "J-FISA", YEI_CPU_MAX}, {ENGI_DUAL, 0, 0, "J-C80", YEI_CPU_MAX80},
     {ENGI_PHASE, 0, 0, "J-CZ1", YEI_CPU_MAX}, {ENGI_TONE, 0, 0, "J-B3", YEI_CPU_MAX},   /* (0.4) */
+    {ENGI_DRUM, 0, 0, "J-BEAT", YEI_CPU_MAX},   /* (0.5) */
 };
 static int fails;
 #define FAIL(...) (printf("FAIL: " __VA_ARGS__), printf("\n"), fails++)

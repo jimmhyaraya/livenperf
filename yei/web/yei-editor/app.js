@@ -11,7 +11,7 @@ import { Link, YeiDevice, rcText } from "./yei-proto.js";
 const $ = (id) => document.getElementById(id);
 const GS = YEI_NAMES.gsize, GROUPS = YEI_NAMES.groups;
 const SYNTH_COLOR = { "J-106": "var(--g106)", "J-MINI": "var(--gmono)", "J-PRO": "var(--gfive)", "J-FISA": "var(--gcombo)",
-  "J-C80": "var(--g80)", "J-CZ1": "var(--gcz1)", "J-B3": "var(--gb3)", USER: "var(--guser)" };
+  "J-C80": "var(--g80)", "J-CZ1": "var(--gcz1)", "J-B3": "var(--gb3)", "J-BEAT": "var(--gbeat)", USER: "var(--guser)" };
 const BACKUP_FORMAT = "livenperf-yei-backup";
 
 /* ---- the presets (the firmware's numbering) ---- */
@@ -27,7 +27,8 @@ const natAt = (k) => {
   return g * GS + (n === NAT_N - 1 ? i : n + 1);
 };
 const NATURAL = [];
-// (0.4) the groups in the keyboard's list order: J-CZ1 (Z) and J-B3 (H) come after U in the numbers, USER stays last
+// (0.4) the groups in the keyboard's list order: J-CZ1 (Z), J-B3 (H) and (0.5) J-BEAT (R) come after U in the numbers,
+// USER stays last
 const GORDER = GROUPS.map((g, i) => i).sort((a, b) => (GROUPS[a].letter === "U") - (GROUPS[b].letter === "U"));
 for (const g of GORDER) for (let n = 0; n < GS; n++) { const p = natAt(g * GS + n); if (exists(p)) NATURAL.push(p); }
 const LIN = new Map();                            // preset -> its number in its synth's list, 1..N (USER: its slot)

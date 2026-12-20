@@ -1,6 +1,6 @@
 # LIVEnPERF Yei Edition
 
-**Seven classic-inspired synths for the M-VAVE SMK-37 Pro and Elite**, by Jimmhy Araya — free, open-source custom
+**Eight classic-inspired synths for the M-VAVE SMK-37 Pro and Elite**, by Jimmhy Araya — free, open-source custom
 firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr-106) by FLM Firmware Lab
 (Fabio Lopes Music).
 
@@ -20,6 +20,7 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 | J-C80 | a classic eight-voice dual-layer polysynth | DUAL |
 | J-CZ1 | the 1980s phase-distortion digital synths | PHASE |
 | J-B3 | a classic tonewheel organ with a rotary speaker | TONE (WHEEL, tonewheel registrations) |
+| J-BEAT | electronic drums after the classic drum machines, every hit synthesized | DRUM (Felucca) |
 
 Every synth has the same layout: eight knobs in three pages (pad 1 changes page), its parameters always on screen as
 bars, its switches on the lit pads (and on the PADS page), the faders as the envelope or the FX, the arpeggiator on the ARP
@@ -63,12 +64,13 @@ what their knob sets on and off. KNOBS (0.3.1) lights in the colour of the page 
 SUSTAIN RELEASE) or FX (blue: VOLUME REVERB DELAY DRIVE).
 **ARP button** (0.3): a tap switches the arpeggiator on and off (pad 15 did it before); its LED is lit while it is
 on, and flashes with the beat while it plays. **Held 0.6 s**, it opens the arpeggiator's settings (the ARP pages:
-mode, rate, octaves, gate ..; held again, the next page), as a tap did before. SEQ PLAY (J-106) still steps the
-arpeggio's modes.
-**HOLD** (0.2; 0.3: the **NOTE REPEAT** button, next to ARP, was pad 14) works as the Juno-106's, with or without the
-ARP: a tap switches it, its LED is lit while it is on (played, not saved); the notes you play sound on after you let go, until
-you press HOLD again. A chord played after every key is up replaces the held one; keys added while others are still
-down join it. With the ARP on, HOLD latches the arpeggio; switching the ARP on or off hands the held chord over.
+mode, rate, octaves, gate ..; held again, the next page), as a tap did before. (0.5) **SCALE** steps the arpeggio's
+type (from off it starts it) and **CHORD** its rate (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32).
+**HOLD** (the **NOTE REPEAT** button, next to ARP; 0.5: only with the arpeggiator) latches the arpeggio: a tap
+switches it, its LED is lit while it is on (played, not saved). With the ARP off it says HOLD: ARP IS OFF; switching
+the ARP off turns HOLD off too.
+**SEQ and SEQ PLAY** (0.5) are switches of each synth's own function (the table under each synth): a tap on, its LED
+lit; a tap again off; another preset turns them off.
 
 #### J-106
 
@@ -128,7 +130,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULS
 | MOD | VIB DEPTH | LFO RATE | LFO DELAY | LFO > DCW | CHORUS | TREMOLO | TUNE (G) | SPREAD |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-11 WAVE 1 (SAW, SQUARE, PULSE, DOUBLE SINE, SAW-PULSE, RES SAW, RES TRI, RES TRAP), 12 RING, 13 UNISON, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (SEQ held: DCW OPEN; SEQ PLAY: vibrato)
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-11 WAVE 1 (SAW, SQUARE, PULSE, DOUBLE SINE, SAW-PULSE, RES SAW, RES TRI, RES TRAP), 12 RING, 13 UNISON, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (SEQ: DCW OPEN on / off; SEQ PLAY: vibrato on / off)
 
 #### J-B3 (0.4)
 
@@ -138,7 +140,19 @@ Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-11 WAVE 1 (SAW, SQUARE, PULSE, DOUBLE SINE, SAW
 | ROTARY | ROTARY | VIB DEPTH | VIB RATE | CHORUS | REVERB | TREMOLO | SPREAD | TUNE (G) |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 PERC, 5 ROTARY, 6 BASS, 7 VIB ON, 8-14 registrations (FULL, GOSPEL, BLUES, JAZZ, ROCK, SMOOTH, FLUTE), 15 CHORUS, 16 SYNTH (SEQ held: ROTARY FAST; SEQ PLAY: ROTARY SLOW / FAST)
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 PERC, 5 ROTARY, 6 BASS, 7 VIB ON, 8-14 registrations (FULL, GOSPEL, BLUES, JAZZ, ROCK, SMOOTH, FLUTE), 15 CHORUS, 16 SYNTH (SEQ: ROTARY FAST on / off; SEQ PLAY: ROTARY SLOW / FAST)
+
+#### J-BEAT (0.5)
+
+The keys play the General MIDI drum map, the kick on the first C. No patterns, no sequencer.
+
+| Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
+|---|---|---|---|---|---|---|---|---|
+| KIT | KIT | TUNE | TONE | DECAY | SNAP | ACCENT | KICK | DRIVE |
+| MIX | KICK | SNARE | CLAP | HAT CL | HAT OP | TOM | RIM | BELL |
+| FX | LEVEL | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
+
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-15 KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, TOM L, TOM M, TOM H, CYMBAL, BELL, CONGA, 16 SYNTH (SEQ: ACCENT on / off; SEQ PLAY: KICK PUNCH / ROUND)
 
 J-FISA's 8 COMBO registrations are all on pads (0.3): SOLO GARAGE SKA SURF PSYCH BRIGHT DEEP MELLOW; the vibrato's
 speed is VIB RATE (K2 of VIBRATO). A pad that switches something off and on again (GLIDE, J-MINI OSC 3, J-FISA VIB ON
@@ -152,7 +166,7 @@ Each synth has its own velocity setting, a keyboard setting (not part of the pre
 opens); **CURVE** its curve: **LINEAR**, **SOFT** (up fast, then slow: a light touch plays louder), **HARD** (slow,
 then up: loud takes a harder touch), **EXTRA SOFT** and **EXTRA HARD** (0.4: the same, stronger), **S** (soft at both ends), **OFF** (every note at MAX, as the Juno-106);
 **MIN** and **MAX** the range the curve gives (1-127): raise MIN so the softest touch still sounds, lower MAX to tame
-the hardest. Factory: J-106 OFF; J-MINI, J-PRO, J-FISA, J-C80, J-CZ1 and J-B3 HARD with MIN 63 / 57 / 55 / 55 / 55 / 55 and MAX 127 (the
+the hardest. Factory: J-106 OFF; J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3 and J-BEAT HARD with MIN 63 / 57 / 55 / 55 / 55 / 55 / 40 and MAX 127 (the
 values LIVEnPERF measured on the SMK-37's keys). Keys, MIDI IN, the steps and the arpeggiator all go through it; it
 reaches what velocity already does on each engine (the level, and the filter's accent over 110). Kept with the
 settings (`firmware/src/yei_velo.h`). **BEND** (0.4) sets each synth's pitch bend range, 1-12 semitones (factory 2).
@@ -160,14 +174,14 @@ settings (`firmware/src/yei_velo.h`). **BEND** (0.4) sets each synth's pitch ben
 ## Presets
 
 There are no groups or banks (0.3). Each synth has its presets numbered 1, 2, 3 .. in a row: J-106 1-256 (the
-Juno-106's and the Juno-60's sounds, 106 or 60 under its name), J-MINI, J-PRO, J-FISA, J-C80, J-CZ1 and J-B3 1-24 each. The sounds you
+Juno-106's and the Juno-60's sounds, 106 or 60 under its name), J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3 and J-BEAT 1-24 each. The sounds you
 save as your own are their own list, **USER** 1-32. The status line shows the synth (USER: the synth its sound plays);
 the footer (0.4) the number, with EDITED above it when it is your version (or USER, 106 / 60).
 
 - **< / >** step to the previous / next preset of the synth you are playing (on the button's release), round inside
   it: after J-MINI's last comes J-MINI 1. On USER they step through your saved sounds (the empty slots skipped). They
   follow the order the web editor sets, kept to that synth.
-- **Pad 16 SYNTH** goes to the next synth, J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-CZ1 -> J-B3 -> USER -> J-106 (USER only once
+- **Pad 16 SYNTH** goes to the next synth, J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-CZ1 -> J-B3 -> J-BEAT -> USER -> J-106 (USER only once
   you have saved a sound there), each on the preset you played last there since power-on, else its first; the screen
   shows its name. **< / > held 0.6 s** does the same forwards / backwards.
 - **PATCH** (tap) turns the pads into the preset browser of the synth you are playing: the top row the pages of 8 (pad 1

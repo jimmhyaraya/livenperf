@@ -56,7 +56,7 @@
                                                           * Yei Edition (FELUCCA_JUNO): JUNO 13, LADDER 14, POLYMOD 15,
                                                           * DUAL 16, TONE 17 (0.4) */
 #define ENGI_DIGITAL 1u          /* reserved without FELUCCA_FM4: never selectable (eng_ok), its sounds load as FM6 */
-#define NENG_SHOWN (FELUCCA_JUNO ? 7 : NENGINES - !FELUCCA_FM4)   /* (Yei Edition: JUNO LADDER POLYMOD WHEEL DUAL) */   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
+#define NENG_SHOWN (FELUCCA_JUNO ? 8 : NENGINES - !FELUCCA_FM4)   /* (Yei Edition: JUNO LADDER POLYMOD WHEEL DUAL) */   /* the engines one can pick: PRESETS, the EDIT layer, the editor,
                                                 * in the display order of engines.c ENGINE_ORDER */
 #define UP_SLOTS 32u             /* user presets (upreset.c) */
 

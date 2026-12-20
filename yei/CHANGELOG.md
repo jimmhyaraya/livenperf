@@ -1,11 +1,38 @@
 # Changelog
 
-## Next (in progress, not released)
+## LIVEnPERF Yei Edition 0.5 (beta, test) — December 2026
 
+**A new synth**
+- **J-BEAT**, electronic drums (pink): every hit is synthesized, no samples, no patterns, no sequencer. 24 kits with
+  INIT last, from the pieces of the classic drum machines (KIT 80, 10, 66, 55, 77, DEEP, TIGHT, PERC) to trap, house,
+  techno, electro and lo-fi kits. The keys play the General MIDI drum map with the kick on the first C; pads 4 to 15
+  strike KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, three toms, CYMBAL, BELL and CONGA. Pages KIT (kit, tune, tone, decay,
+  snap, accent, kick type, drive), MIX (each drum's level) and FX. SEQ = ACCENT (a switch), SEQ PLAY = KICK PUNCH /
+  ROUND. SYNTH, < > held and PATCH now go J-106 ... J-B3, J-BEAT, USER; the web editor shows it.
+
+**Playing**
+- **HOLD works only with the arpeggiator**: with the arpeggiator off, NOTE REPEAT says HOLD: ARP IS OFF; turning the
+  arpeggiator off turns HOLD off too.
+- **SCALE changes the arpeggiator's type** (UP, DOWN, UP-DOWN ...; from off it starts it) and **CHORD its rate**
+  (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32). J-106's SEQ PLAY no longer changes the arpeggiator.
+- **SEQ and SEQ PLAY are switches**: a tap turns the synth's function on and its LED lights; another tap turns it off.
+  Loading another preset turns them off. Saving while one is on saves the preset's own value.
+- **PARA lights its LED** and stays open while pad 1 changes the knob pages; PARA again or PATCH closes it.
 - **GLOBE opens MIDI LEARN** from the panel: press GLOBE, turn a knob, send a CC from your controller; press GLOBE
   again when done.
-- J-CZ1 presets renamed PD Brass, PD Strings, PD E.Piano, PD Sub Bass and PD Organ.
+- Moving the octave does not move notes already sounding (as on other keyboards).
+
+**Sound**
+- **Each preset has its own LEVEL** (J-C80 and J-BEAT: first knob of the FX page); VOLUME stays the overall level.
+- **Seven reverb types**: ROOM, HALL, SPRING, PLATE, CATHEDRAL, AMBIENCE, STUDIO.
+- **The rotary is stereo** on J-FISA and J-B3: the sound turns between left and right as the rotors spin.
+- J-CZ1 and J-B3 factory presets start without reverb, delay or drive, as the other synths'.
+
+**Screen and names**
+- The battery icon fits inside the screen.
+- J-106's SYNTH pad and pad 1 use the J-106 blue.
 - Preset names of every synth written like the J-106's ("Poly Brass", "Full Organ"), acronyms kept (PD, PWM).
+- J-CZ1 presets renamed PD Brass, PD Strings, PD E.Piano, PD Sub Bass and PD Organ.
 
 ## LIVEnPERF Yei Edition 0.4 (beta, test) — December 2026
 

@@ -14,7 +14,7 @@ cd "$(dirname "$0")/../.."
 ZIG=${ZIG:-python3 -m ziglang}
 $ZIG version >/dev/null 2>&1 || { echo "emu-yei: no Zig (pip install ziglang==0.13.0, or ZIG=/path/to/zig)"; exit 1; }
 OUT=${OUT:-build/emu-yei}
-YEI_VERSION=${YEI_VERSION:-v0.3}   # the version the splash and ABOUT show (the packages': CI's --release)
+YEI_VERSION=${YEI_VERSION:-v0.5}   # the version the splash and ABOUT show (the packages': CI's --release)
 mkdir -p "$OUT"
 # shellcheck disable=SC2086
 $ZIG cc --target=wasm32-wasi -mexec-model=reactor ${EMU_OPT:--O2} -ffp-contract=off -std=gnu99 -w ${EMU_CFLAGS:-} \

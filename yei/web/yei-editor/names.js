@@ -510,6 +510,37 @@ export const YEI_NAMES = {
     "Church",
     "Init"
    ]
+  },
+  {
+   "letter": "R",
+   "synth": "J-BEAT",
+   "engine": 10,
+   "names": [
+    "Eighty Kit",
+    "Boom Kit",
+    "Dance Kit",
+    "Mini Kit",
+    "Studio Kit",
+    "Pop Kit",
+    "Analog Kit",
+    "Deep Kit",
+    "Trap Kit",
+    "Hip Hop Kit",
+    "House Kit",
+    "Techno Kit",
+    "Electro Kit",
+    "Synthpop Kit",
+    "Lo-Fi Kit",
+    "Tight Kit",
+    "Perc Kit",
+    "Latin Perc",
+    "Industrial",
+    "Soft Kit",
+    "Bright Kit",
+    "Low Kit",
+    "Crunch Kit",
+    "Init"
+   ]
   }
  ]
 };
