@@ -102,4 +102,5 @@ const yei_panel_t YEI_PCZ = {
     .pad_press = ycz_press,
     .pad_lit = ycz_lit,
     .seq_btn = ycz_seq,
+    .seq_name = {"DCW OPEN", "VIBRATO"},
 };

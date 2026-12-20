@@ -124,4 +124,5 @@ const yei_panel_t YEI_PB3 = {
     .pad_press = yb3_press,
     .pad_lit = yb3_lit,
     .seq_btn = yb3_seq,
+    .seq_name = {"ROTARY FAST", "ROTARY"},
 };

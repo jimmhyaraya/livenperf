@@ -33,6 +33,9 @@
   big.
 - **KNOBS (pad 1) in the page's colour** again, as in 0.2; **the PADS page stays** when you change synth.
 - **The envelope view** (moving a fader on ENV) stays about 2 s.
+- **The PADS page shows what SEQ and SEQ PLAY do** on the synth you are playing (e.g. SEQ DCW OPEN, PLAY VIBRATO).
+- **Power-on comes back to the last preset you played** (RESTORE LAST is always on; it is kept about 10 s after you
+  stop playing).
 - **MENU only has what a synth uses**: no DISPLAY tab (the synth screen has fixed settings), and no HOLD, FX LATCH,
   BPM LOCK, SELECT or RESTORE LAST; T1 CHANNEL is now MIDI CHANNEL. A CLICK, COUNT-IN or AUTO SELECT left on by 0.3
   is turned off.

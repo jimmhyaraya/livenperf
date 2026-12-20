@@ -49,6 +49,7 @@ typedef struct yei_panel {
                                      * before, nothing done; the release that follows is not passed) */
     /* (added) optional, 0 = none: a short state on the status bar left of the page name (J-106: the chorus) */
     const char *(*status)(void);
+    const char *seq_name[2];        /* (Yei 0.4, QA UI-05) what SEQ (held) and SEQ PLAY do, on the PADS page */
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */

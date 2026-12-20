@@ -131,4 +131,5 @@ const yei_panel_t YEI_PCOMBO = {
     .pad_press = ycombo_press,
     .pad_lit = ycombo_lit,
     .seq_btn = ycombo_seq,
+    .seq_name = {"ROTARY FAST", "ROTARY"},
 };

@@ -2050,7 +2050,7 @@ static void jr_center_pads(const yei_panel_t *pn)
     for (p = 0; p < 16u; p++) {
         const yei_pad_t *pd = jr_pad_def(pn, p);     /* (pads 3 and 16: the framework's) */
         const char *s = pd->lab ? pd->lab : pd->name;
-        int32_t x = (int32_t)(p % 8u) * 30, y = 26 + (int32_t)(p / 8u) * 50, sp = -1, i;
+        int32_t x = (int32_t)(p % 8u) * 30, y = 24 + (int32_t)(p / 8u) * 44, sp = -1, i;
         char b[12];
         c = jr_pad_col(pn, p, &lit);
         if (!lit)
@@ -2070,6 +2070,12 @@ static void jr_center_pads(const yei_panel_t *pn)
         cv_text_in(x, y, 30, &AF_S, b, RGB(216, 216, 216), JR_BLACK);
         if (sp >= 0)
             cv_text_in(x, y + 11, 30, &AF_S, b + sp + 1, RGB(216, 216, 216), JR_BLACK);
+    }
+    if (pn->seq_name[0] || pn->seq_name[1]) {           /* (0.4, QA UI-05) SEQ held and SEQ PLAY: the synth's */
+        int32_t x = cv_text(6, 114, &AF_S, "SEQ", JR_GRAY) + 4;
+        x = cv_text(x, 114, &AF_S, pn->seq_name[0] ? pn->seq_name[0] : "-", JR_WHITE) + 12;
+        x = cv_text(x, 114, &AF_S, "PLAY", JR_GRAY) + 4;
+        cv_text(x, 114, &AF_S, pn->seq_name[1] ? pn->seq_name[1] : "-", JR_WHITE);
     }
 }
 
@@ -2188,6 +2194,8 @@ static void jr_boot(void)
     rp_put(RP_CLICK, 0);                                /* (0.4, QA: a CLICK, a COUNT-IN or AUTO SELECT set on 0.3 */
     rp_put(RP_COUNTIN, 0);                              /* stays off: their rows are gone, only synths) */
     ui_rec_prefs &= (uint8_t)~(PREF_MIDI_FOLLOW >> 8);
+    ui_prefs &= ~PREF_RESTORE_OFF;                      /* (0.4, QA UI-10: RESTORE LAST is gone from MENU: always on, the
+                                                         * last preset played comes back at power-on, autosave) */
 #endif
     {
         uint32_t c = jr_cur(TSEL);

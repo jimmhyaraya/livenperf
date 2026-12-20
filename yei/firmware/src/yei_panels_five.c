@@ -145,4 +145,5 @@ const yei_panel_t YEI_PFIVE = {
     .pad_press = yfive_press,
     .pad_lit = yfive_lit,
     .seq_btn = yfive_seq,
+    .seq_name = {"VIBRATO", "UNISON"},
 };

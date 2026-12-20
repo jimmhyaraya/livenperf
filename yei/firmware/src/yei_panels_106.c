@@ -157,5 +157,5 @@ const yei_panel_t YEI_P106 = {
      {"PWM", J6_PA}, {"ENV +/-", J6_PA}, {"VCA", J6_PA}, {"CHORUS OFF", J6_PL, "CHO OFF"},
      {"CHORUS I", J6_PL, "CHO I"}, {"CHORUS II", J6_PL, "CHO II"}, {"CHORUS I+II", J6_PL, "CHO I+II"},
      {"LFO TRIG", J6_PL}, {"GLIDE", J6_PA, "GLID"}, {"UNISON", J6_PA, "UNI"}, YEI_PAD_FREE},
-    j6_pad, j6_lit, j6_seq, j6_status,
+    j6_pad, j6_lit, j6_seq, j6_status, {"CHORUS", "ARP MODE"},
 };

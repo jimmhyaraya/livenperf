@@ -141,4 +141,5 @@ const yei_panel_t YEI_P80 = {
     .pad_press = y80_press,
     .pad_lit = y80_lit,
     .seq_btn = y80_seq,
+    .seq_name = {"TOUCH", "LAYER"},
 };

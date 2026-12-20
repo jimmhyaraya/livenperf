@@ -117,4 +117,5 @@ const yei_panel_t YEI_PMONO = {
     .pad_press = ymono_press,
     .pad_lit = ymono_lit,
     .seq_btn = ymono_seq,
+    .seq_name = {"GLIDE", "VIBRATO"},
 };
