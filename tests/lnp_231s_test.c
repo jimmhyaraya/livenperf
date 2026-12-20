@@ -18,7 +18,10 @@
  *       a USER's number 2.5 s; SMK: CONTROL entered over an edit says PRESET NOT STORED
  *   S14 Auditor L1: the store question asked on one track, SAVE tapped on another: no yes, nothing stored
  *   S15 2.3.2 (the coordinator, QA DISEÑO-2): SAVE held 3 s: its message stays while SAVE is down, its whole time
- *       from the release; the second of two after it */
+ *       from the release; the second of two after it
+ *   S16 2.3.2 (QA M-1): NOT SAVED's GLO / SAVE, the GRID edited, the groove's write failed: GROOVE NOT SAVED, no SHOW
+ *   S17 2.3.2 (QA M-2, Auditor L2): the same, the GRID emptied: the bank saved, SHOW, SAVED - SHOW then NO DRUM HITS
+ */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -326,6 +329,23 @@ int main(void)
          CHECK(msg_is("BANK SAVED"), "S15: the first of two kept while held (%s)", ui.msg_t ? ui.msg : "");
          bup(B_SAVE); frames(UI_MSG_T + 3u);
          CHECK(msg_is("PRESET NOT STORED"), "S15: the second after it (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* S16 */
+         stage(); lnp_ask = 1; ui.force = 1; frames(2);
+         fl_fail_from = 1; press(B_GLO); fl_fail_from = -1;
+         CHECK(!lnp_show && msg_is("GROOVE NOT SAVED") && lnp_grv_edited(), "S16: no SHOW, said (show %u, %s)", lnp_show,
+               ui.msg_t ? ui.msg : ""));
+    FORK(lnp_song_t was;                                  /* S17 */
+         stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         memset(TDRUM->dstep, 0, sizeof TDRUM->dstep); frames(2);
+         stage(); song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 7);
+         memcpy(&was, lnp_song(lnp_cur), sizeof was);
+         lnp_ask = 1; ui.force = 1; frames(2);
+         CHECK(lnp_grv_edited() && !steps_on(), "S17: the GRID emptied");
+         press(B_GLO);
+         CHECK(lnp_show && msg_is("SAVED - SHOW") && memcmp(&was, lnp_song(lnp_cur), sizeof was),
+               "S17: the bank saved, SHOW (show %u, %s)", lnp_show, ui.msg_t ? ui.msg : "");
+         msg_next();
+         CHECK(msg_is("NO DRUM HITS"), "S17: then NO DRUM HITS (%s)", ui.msg_t ? ui.msg : ""));
     FORK(lnp_show = 1;                                     /* S12 */
          ui_message("SOMETHING");
          CHECK(ui.msg_t == LNP_MSG_SHOW && LNP_MSG_SHOW * UI_TICK_MS == 1500u && LNP_MSG_STAGE * UI_TICK_MS == 1800u &&

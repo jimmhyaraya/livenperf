@@ -1015,6 +1015,7 @@ UI_SMALL static int lnp_unsaved(void)
 UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
 {
     uint32_t k;
+    const char *gm;
     for (k = 0; k < NE; k++)
         panel_enc(k);
     if (pressed & (1u << panel.btn[B_PLAY]))
@@ -1024,12 +1025,13 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
             ui_message("STOP TO SAVE");
             return;
         }
+        gm = 0;
         if (lnp_grv_edited()) {                          /* (2.3: the GRID edited goes with the bank, as SAVE held) */
             uint32_t u = 0;
-            const char *gm = lnp_grv_keep(&u);
-            if (gm && lnp_grv_noroom(gm)) {              /* (2.3.1, Auditor L: no USER free, not stored: said, still */
-                ui_message(gm);                          /* asked, nothing lost; EDIT drops it, HOME stays) */
-                ui.force = 1;
+            gm = lnp_grv_keep(&u);
+            if (gm && !str_eq(gm, "NO DRUM HITS")) {     /* (2.3.1, Auditor L: no USER free or the write failed: said, */
+                ui_message(gm);                          /* still asked, nothing lost; EDIT drops it, HOME stays. 2.3.2, */
+                ui.force = 1;                            /* QA M-1: GROOVE NOT SAVED stops it too) */
                 return;
             }
         }
@@ -1041,7 +1043,10 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
         }
         lnp_gen++;
         lnp_show_enter();
-        ui_message("SAVED - SHOW");
+        if (gm)                                          /* (2.3.2, Auditor L2 / QA M-2: an emptied GRID does not stop */
+            lnp_say2("SAVED - SHOW", gm);                /* the bank's save, as SAVE held; NO DRUM HITS said after it) */
+        else
+            ui_message("SAVED - SHOW");
     } else if (pressed & (1u << panel.btn[B_EDIT])) {
         lnp_ask = 0;
         lnp_hdr_t0 = 0;                                  /* (SONG / NAME not kept either) */

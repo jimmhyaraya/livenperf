@@ -7,7 +7,7 @@ On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH,
 - Holding SAVE: the message stays on screen while SAVE is held, and then for its full time after you release it. When there are two messages (what was saved, then where), the second follows after the first.
 
 ## Fixed
-- Entering SHOW with GLO or SAVE while the drum grid is edited no longer stops on NO DRUM HITS. Only a full set of USER grooves keeps the question open.
+- Entering SHOW with GLO or SAVE after emptying the drum grid saves the bank and enters SHOW, then shows NO DRUM HITS: the emptied grid is not saved. If the edited grid cannot be saved (no free USER groove, or the write fails), the unit says so and stays at the question, as before.
 - If saving GLO's CLICK, TUNE or DUCK fails, the unit tries again with the regular autosave instead of every second.
 
 ## Devices
