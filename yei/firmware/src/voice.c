@@ -532,6 +532,9 @@ static void engine_block(track_t *t)
             v->active = v->gate = 0;
             v->stage = 0;
             v->env = v->env_out = 0;
+            if (t->engine != eng_idx(t->eng_req))       /* (Yei 0.4, QA A-01: another engine reads its slots as its
+                                                         * own: J-CZ1's FOLD marker in s[4] was J-106's filter) */
+                memset(v->s, 0, sizeof v->s);
         }
         t->engine = eng_idx(t->eng_req);
         eng_mem_claim(t);                               /* its state region, before the waiting notes */

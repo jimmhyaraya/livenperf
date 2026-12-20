@@ -123,13 +123,20 @@ static int32_t pd_wave(const pd_t *b, uint32_t ph)
 
 static void phase_note_on(track_t *t, voice_t *v)
 {
+#if FELUCCA_JUNO
+    v->ph[0] = 0x40000000u;      /* (Yei 0.4, QA A-03: a fresh voice starts a quarter turn in, where the cosine is 0,
+                                  * not at its peak: a fast attack stepped; a retrigger keeps its phases, voice_start) */
+    v->ph[1] = 0x40000000u;
+#else
     v->ph[1] = 0;
+#endif
     v->ph[2] = 0;
     v->s[0] = 0;                 /* WAVE / WAVE2 toggle, line 1 */
     v->s[1] = 0;                 /* line 2 */
     v->s[4] = t->p[P_E7] > 0 ? 0 : PD_UNFOLDED;   /* FOLD's DC blocker (only FOLD > 0 reads them; kept on a */
     v->s[5] = 0;                                   /* retrigger: .keep) */
     v->s[6] = 163;               /* FOLD's last gain (phase_xfade): FOLD 1's, PD_FOLD_G0, until a folded block */
+    v->s[7] = 0;                 /* (Yei 0.4) the waves / lines last rendered (pd_sig): none yet */
 }
 
 /* FOLD's gain (Q8) for a block: 0.64x at FOLD 1 (sin(pi/2 x) then has a small-signal gain of 1: a soft saturation),
@@ -146,14 +153,27 @@ static inline uint32_t pd_fold_gain(uint32_t fold, uint32_t inc)
 
 /* the loop: fg 0 (a constant: phase_render's loop, the code as it always was), fg > 0 the fold gain (phase_render_f's
  * own copy: the loop without FOLD gains nothing) */
-static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t *v, int32_t *out, uint32_t n,
-                                                            const vmod_t *m, uint32_t fg)
+/* the waves and lines a voice plays (WAVE, WAVE2, LINE 2 on, RING), 1 + ..: a change of it, a sounding voice's, is
+ * crossfaded over a block (Yei 0.4, QA A-02 / A-04: the wave pads, RING and DETUNE crossing 0 clicked) */
+static inline int32_t pd_sig(const int16_t *p)
+{
+    return 1 + (p[P_E0] & 7) + ((p[P_E1] & 15) << 3) + ((p[P_E5] != 0) << 7) + ((p[P_E4] != 0 || p[P_E5]) << 8);
+}
+static inline __attribute__((always_inline)) void phase_loop_s(track_t *t, voice_t *v, int32_t *out, uint32_t n,
+                                                              const vmod_t *m, uint32_t fg, int32_t sg)
 {
     const int16_t *p = t->p;
     uint32_t w1 = (uint32_t)p[P_E0] & 7u, w2 = (uint32_t)p[P_E1], i;
     int32_t depth = (p[P_E2] << 8) + m->cutoff + mulq15(m->envq15, p[P_E3] * 256);
     uint32_t dcw, inc = m->inc, inc2;
     int32_t det = p[P_E4], line2 = det != 0 || p[P_E5], ring = p[P_E5], sub = p[P_E6] * 200;
+    if (sg) {                                                /* (another sig's waves and lines: the crossfade's old) */
+        sg--;
+        w1 = (uint32_t)sg & 7u;
+        w2 = ((uint32_t)sg >> 3) & 15u;
+        ring = (sg >> 7) & 1;
+        line2 = (sg >> 8) & 1;
+    }
     int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100;   /* (cents_inc(), written out: the host
                                                                  * compiler makes the loop slower with it) */
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
@@ -208,6 +228,7 @@ static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t
         v->s[6] = (int32_t)fg;
     }
 }
+#define phase_loop(t, v, out, n, m, fg) phase_loop_s(t, v, out, n, m, fg, 0)
 static __attribute__((noinline)) void phase_render_f(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     phase_loop(t, v, out, n, m, pd_fold_gain((uint32_t)t->p[P_E7], m->inc));
@@ -246,8 +267,51 @@ static __attribute__((noinline)) void phase_xfade(track_t *t, voice_t *v, int32_
     }
 }
 
+#if FELUCCA_JUNO
+/* a sounding voice's waves / lines changed (pd_sig, s[7]): the block rendered with the old ones and the new ones from
+ * the same phases, crossfaded (FOLD as it was: on or off, its state kept across both) */
+static __attribute__((noinline)) void phase_wxfade(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m,
+                                                   int32_t old)
+{
+    uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2], i, fg;
+    int32_t tg0 = v->s[0], tg1 = v->s[1], s4 = v->s[4], s5 = v->s[5], k;
+    if (n > CTL)
+        n = CTL;
+    fg = t->p[P_E7] > 0 ? pd_fold_gain((uint32_t)t->p[P_E7], m->inc) : 0u;
+    for (i = 0; i < n; i++)
+        pd_xa[i] = pd_xb[i] = 0;
+    if (fg)
+        phase_loop_s(t, v, pd_xa, n, m, fg, old);
+    else
+        phase_loop_s(t, v, pd_xa, n, m, 0, old);
+    v->ph[0] = ph0;
+    v->ph[1] = ph1;
+    v->ph[2] = ph2;
+    v->s[0] = tg0;
+    v->s[1] = tg1;
+    v->s[4] = s4;
+    v->s[5] = s5;
+    if (fg)
+        phase_loop_s(t, v, pd_xb, n, m, fg, 0);
+    else
+        phase_loop_s(t, v, pd_xb, n, m, 0, 0);
+    for (i = 0; i < n; i++) {
+        k = (int32_t)i + 1;
+        out[i] += pd_xa[i] + (pd_xb[i] - pd_xa[i]) * k / (int32_t)n;
+    }
+}
+#endif
+
 static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+#if FELUCCA_JUNO
+    int32_t sg = pd_sig(t->p), old = v->s[7];
+    v->s[7] = sg;
+    if (old && old != sg && (t->p[P_E7] > 0) == (v->s[4] != PD_UNFOLDED)) {
+        phase_wxfade(t, v, out, n, m, old);
+        return;
+    }
+#endif
     if (t->p[P_E7] > 0) {
         if (v->s[4] == PD_UNFOLDED)
             phase_xfade(t, v, out, n, m, 1);
@@ -320,6 +384,7 @@ static const engine_t ENG_PHASE = {
     .npresets = NELEM(PHASE_PRESETS),
     .note_on = phase_note_on,
     .render = phase_render,
-    .keep = 0x30,                /* FOLD's DC blocker (1.5.5): a retrigger does not restart it */
+    .keep = FELUCCA_JUNO ? 0xB3 : 0x30,   /* FOLD's DC blocker (1.5.5): a retrigger does not restart it; Yei 0.4 (QA
+                                  * A-03): nor the WAVE2 toggles (a cycle's wave swapped mid-way) and the last sig */
     .knob = {P_E2, P_E3, P_E4, P_REL},
 };

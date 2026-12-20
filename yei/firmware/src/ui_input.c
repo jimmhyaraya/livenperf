@@ -456,6 +456,7 @@ static void smk_leds(const uint8_t *nl, const uint8_t *nb, const uint8_t *nm, co
 
 #if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
 static int jr_track(void);                              /* (jr106.c: the selected track plays a Yei synth) */
+static void jr_fx_page(void);                           /* (jr106.c, Yei 0.4: the panel's FX page) */
 #endif
 static void ui_leds(void)
 {
@@ -1449,9 +1450,15 @@ static int page_tap(uint32_t b)
     for (f = FAM_HOME + 1u; f < FAM_COUNT; f++)        /* (GLO SEQ SAVE ..: HOME is ui_input's, home_tap) */
         if (FAM_BTN[f] == b && b != B_HOME) {
 #if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
-            if (jr_track() && (f == FAM_ENV || f == FAM_LFO || f == FAM_EDIT)) {   /* Jr-106: the envelope, the LFO and */
-                go_home();                              /* the sound are on its knobs, faders and pads */
-                ui_message(YEI ? "ON THE PANEL" : "ON THE Jr-106 PANEL");
+            if (jr_track() && (f == FAM_ENV || f == FAM_LFO || f == FAM_EDIT ||
+                               (YEI && f != FAM_ARP))) {   /* Jr-106: the envelope, the LFO and the sound are on */
+                go_home();                              /* its knobs, faders and pads. Yei 0.4 (QA UI-01..03): only */
+                if (YEI && f == FAM_FX) {               /* synths: of Felucca's pages only ARP's; FX the panel's FX */
+                    jr_fx_page();                       /* page; GLOBE (SONG), SCALE, BT (SLOT: another way to write */
+                    ui_message("FX PAGE");              /* the USER slots) the panel's screen */
+                } else {
+                    ui_message(YEI ? "ON THE PANEL" : "ON THE Jr-106 PANEL");
+                }
                 return 0;
             }
 #endif
@@ -1934,7 +1941,9 @@ static void ui_input(void)
                                                          * TYPE there, it must not load a patch) */
 #if JR106
         if (jr_track())                                 /* Jr-106: on a Yei synth's track PRESETS steps the Yei */
-            jr_patch_step(s);                           /* presets only (their order: yei_order_at) */
+            (void)(YEI || (jr_patch_step(s), 0));       /* presets only (their order: yei_order_at). Yei 0.4 (QA
+                                                         * UI-04): nothing; < > step the presets, K4 off the panel's
+                                                         * screen (ARP's page) lost an edit unasked */
         else
 #endif
             presets_turn(s);

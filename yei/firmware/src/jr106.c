@@ -155,6 +155,7 @@ static const yei_panel_t *jr_pn(void)
     return yei_panel_for((uint8_t)eng_idx(TSEL->eng_req));
 }
 static int jr_track(void) { return jr_pn() != 0; }
+static void jr_fx_page(void) { jr_page = 2; jr_pads = 0; jr_plv = 0; ui.force = 1; }   /* (Yei 0.4: FX, ui_input.c) */
 static int jr_active(void)
 {
     return jr_track() && ui.home && !ui.menu && !ui.confirm && !ui.layer && !ui.ly && !name_on();
@@ -1408,6 +1409,25 @@ static void jr_para_btn(uint32_t *pressed, int ok)
     ui.force = 1;
 }
 
+/* Yei 0.4 (QA UI-01..03, "only synths"): FX, GLOBE and SCALE on a Yei synth's track never open Felucca's pages (FX 1/7,
+ * SONG, SCL) nor their quick layers (ui_layer.c layer_bits): FX the panel's FX page, GLOBE and SCALE the panel's
+ * screen. ok 0: not ours */
+static void jr_legacy_btn(uint32_t *pressed, int ok)
+{
+    uint32_t fx = 1u << panel.btn[B_FX], m = fx | 1u << panel.btn[B_GLO] | 1u << panel.btn[B_SCL];
+    if (!ok || !(*pressed & m))
+        return;
+    go_home();
+    if (*pressed & fx) {
+        jr_fx_page();
+        ui_message("FX PAGE");
+    } else {
+        ui_message("ON THE PANEL");
+    }
+    *pressed &= ~m;
+    ui.force = 1;
+}
+
 /* Yei: SEQ, SEQ PLAY and SEQ REC are never Felucca's sequencer, on any screen (ui_input, every pass, after jr_poll).
  * On the panel's screen they are the panel's (jr_poll ran them; on the host, here); on Felucca's pages of a Yei synth's
  * track (ARP, FX, the layers ..) they still do the synth's function (SEQ REC held: back to factory); in the menu, a
@@ -1422,13 +1442,24 @@ static int jr_seq_guard(uint32_t *pressed)
     jr_arp_btn(pressed, jr_track() && !ui.menu && !ui.confirm && !name_on() && !ui.ly);
     jr_hold_btn(pressed, jr_track() && !ui.menu && !ui.confirm && !name_on() && !ui.ly);
     jr_para_btn(pressed, on && !jr_patch && !jr_write);
+    jr_legacy_btn(pressed, YEI && jr_track() && !ui.menu && !ui.confirm && !name_on() && !jr_write);
     if (on) {
         if (!jr_polled)
             jr_buttons(pressed);
         took = 1;
     } else if (jr_track() && !ui.menu && !ui.confirm && !name_on()) {
-        jr_bt[0].t0 = 0;                                /* (BT: Felucca's here) */
+        jr_bt[0].t0 = 0;                                /* (BT: not the panel's SAVE here) */
         jr_buttons_m(pressed, 14u);
+        if (YEI) {                                      /* Yei 0.4 (QA UI-01): BT on Felucca's pages (ARP's) never */
+            uint32_t bt = 1u << panel.btn[B_SAVE];      /* opens its SLOT pages (another way to write the USER */
+            if (*pressed & bt) {                        /* slots): the panel's screen, where BT saves */
+                *pressed &= ~bt;
+                go_home();
+                ui_message("ON THE PANEL");
+                ui.force = 1;
+            }
+            took = 1;                                   /* (ui_input: Felucca's SAVE, tap or held, nothing) */
+        }
     } else {
         jr_seq_cancel_all();
         for (k = 0; k < 4u; k++)

@@ -1573,6 +1573,48 @@ int main(int argc, char **argv)
     memset(yei_vhi, 0, sizeof yei_vhi);
     velo_export(favorites.factory[VELO_ROW]);
     ui.menu = 0;
+    {   /* Yei 0.4 (QA A-01): J-CZ1's voices (FOLD 0 marks s[4]) and then J-106: its voices start clean (no filter state
+         * left by another engine: the first chord stepped +8 dB) */
+        uint32_t k, bad = 0;
+        yload(YEI_GZ * YEI_GSIZE + 23u);                 /* J-CZ1 INIT (FOLD 0) */
+        yblocks(40);
+        for (k = 0; k < 8u; k++)
+            trk_note_on(TSEL, 48u + k, 100u);
+        yblocks(60);
+        for (k = 0; k < 8u; k++)
+            trk_note_off(TSEL, 48u + k);
+        yblocks(1500);
+        yload(0u);                                       /* J-106 1 */
+        yblocks(400);
+        for (k = 0; k < NVOICE; k++)
+            bad += TSEL->v[k].s[4] == (-2147483647 - 1);
+        ycheck(TSEL->engine == ENGI_JUNO && !bad, "Yei 0.4 (QA A-01): J-CZ1 then J-106: no voice keeps J-CZ1's state");
+    }
+    {   /* Yei 0.4 (QA UI-01..03): of Felucca's pages only ARP's; from it BT, GLOBE, SCALE: the panel's screen (no SLOT
+         * page writing the USER slots), FX: the panel's FX page; no flash written */
+        uint32_t ok = 1, k;
+        static const uint32_t B[4] = {B_SAVE, B_GLO, B_SCL, B_FX};
+        go_home();
+        ui.force = 1;
+        ydraw();
+        for (k = 0; k < 4u; k++) {
+            jr_page = 0;
+            yui_button(B_ARP, 900);
+            if (ui.home)
+                printf("yei:   button %u: ARP held, no ARP page\n", (unsigned)k), ok = 0;
+            yui_button(B[k], 30);
+            yui_button(B[k], 30);
+            yui_button(B[k], 30);
+            if (!(ui.home && !ui.menu && !ui.confirm && !name_on() && (k != 3u || jr_page == 2u))) {
+                printf("yei:   button %u: home %d menu %d confirm %d name %d page %u\n", (unsigned)k, (int)ui.home,
+                       (int)ui.menu, (int)ui.confirm, (int)name_on(), (unsigned)jr_page);
+                ok = 0;
+            }
+        }
+        ycheck(ok, "Yei 0.4 (QA UI-01..03): from ARP's page BT, GLOBE, SCALE go to the panel (no SLOT, CONFIRM or NAME), FX its FX page");
+        jr_page = 0;
+        go_home();
+    }
     draw_splash();
     yshot("splash");
     /* ---- Auditor L-B1 / L-M3 / L-M4: the edition's name on screen, no trademark as the engine's name ---- */

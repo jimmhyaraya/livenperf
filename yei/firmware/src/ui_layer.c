@@ -117,6 +117,8 @@ static uint32_t ly_down(uint32_t l) { return l && ((fm1_in.buttons & ly_bit(l)) 
 static uint32_t layer_bits(void)
 {
     uint32_t l, m = 0;
+    if (YEI && jr_track())                              /* (Yei 0.4, QA UI-02/03: no quick layers on a Yei synth's */
+        return 0;                                       /* track: FX GLOBE SCALE are jr106.c's jr_legacy_btn) */
     for (l = LAYER_FX; l < LAYER_N; l++)
         if (!(YEI && l == LAYER_EDIT))                  /* (Yei 0.3: no [EDIT] SET, see layer_arm) */
             m |= ly_bit(l);                                 /* (1.2: every layer on every page, SEQ's too) */
