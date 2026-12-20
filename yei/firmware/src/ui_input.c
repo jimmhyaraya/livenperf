@@ -1499,7 +1499,7 @@ static void sample_notice(void)
         snd_said[k] = (uint8_t)code;
         {
 #if FELUCCA_JUNO
-            const char *msg = code == 96u ? MSG_NO_TAPE : MSG_NO_SAMPLE;   /* (Yei 0.5: J-TAPE's tapes) */
+            const char *msg = code == 96u ? MSG_NO_TAPE : code == 97u ? MSG_HALF_TAPE : MSG_NO_SAMPLE;   /* (Yei 0.5: J-TAPE's tapes) */
 #else
             const char *msg = MSG_NO_SAMPLE;
 #endif

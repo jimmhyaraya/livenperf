@@ -238,6 +238,20 @@ static void ypn_swap(int own)
     if (!own)
         ypn_swapped = 0;
 }
+/* (0.5, QA JT-01) a pad about to switch the parameter a SEQ switch has on: the switch off first, the preset's own
+ * value back (so the pad's off / on keeps that one, not the switch's: J-TAPE WARP then pad WOW) */
+static void ypn_release(track_t *t, uint32_t id)
+{
+    uint32_t w;
+    for (w = 0; w < 2u; w++) {
+        ypn_hold_t *h = ypn_cur[w];
+        if (ypn_live(h) && h->t == t && h->id == id) {
+            ypn_gl_land();
+            h->on = 0;
+            yei_put_moment(t, id, h->was);
+        }
+    }
+}
 /* (0.5, QA A5-01 / A5-06) a switch that adds: the preset's own value when already at least that */
 static int32_t ypn_more(int32_t p, int32_t v) { return p > v ? p : v; }
 static void ypn_momentary(ypn_hold_t *h, track_t *t, uint32_t id, int32_t v, int held, const char *say)

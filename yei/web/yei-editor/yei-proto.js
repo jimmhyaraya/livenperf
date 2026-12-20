@@ -32,6 +32,22 @@ export function pack7(bytes) {
 /** J-TAPE's tapes (0.5): a .yeitape file of tools/gen_tapes.py ("YEITAPE1", then per slot USR1, USR2: u32 header length,
  *  the 480-byte FSMP header, u32 data length, the IMA ADPCM data) -> [{name, zones, hdr, data}, ..] (throws if not one) */
 export const TAPE_MAGIC = "YEITAPE1", SLOT_HDR = 480, SLOT_DATA_MAX = 0x14000 - 512;
+/** zlib's CRC-32 (the firmware's st_crc32): a slot's data against its header */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+export function crc32(d) { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC_T[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+
+/** (0.5 QA ED-01) everything the keyboard will check, checked before anything is sent: a bad file never touches it */
+function checkSlot(k, hdr, data) {
+  const u32 = (i) => (hdr[i] | (hdr[i + 1] << 8) | (hdr[i + 2] << 16) | (hdr[i + 3] << 24)) >>> 0;
+  if (crc32(data) !== u32(20)) throw new Error(`the file is damaged (tapes ${k + 1}: data check)`);
+  for (let i = 0; i < hdr[6]; i++) {               // the zones, as the firmware's smp_user_scan
+    const z = 32 + 28 * i, off = u32(z), n = u32(z + 4), ls = u32(z + 8), le = u32(z + 12), rate = u32(z + 16);
+    const idx = hdr[z + 24], lo = hdr[z + 25], hi = hdr[z + 26];
+    if (off > data.length || off + Math.floor((n + 1) / 2) > data.length || idx > 88 || !rate || rate > 4 * 65536 ||
+        ls > le || le >= n || lo > hi) throw new Error(`the file is damaged (tapes ${k + 1}, tape ${i + 1})`);
+  }
+}
+
 export function parseTapePack(buf) {
   const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   const u32 = (i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
@@ -50,8 +66,12 @@ export function parseTapePack(buf) {
     const h32 = (i) => (hdr[i] | (hdr[i + 1] << 8) | (hdr[i + 2] << 16) | (hdr[i + 3] << 24)) >>> 0;
     if (h32(0) !== 0x504d5346 || hdr[4] !== 1 || !hdr[6] || hdr[6] > 16 || h32(16) !== dl) throw new Error("a tape header is not valid");
     const name = String.fromCharCode(...hdr.slice(8, 16)).replace(/\0.*$/, "");
+    checkSlot(k, hdr, data);
     slots.push({ name, zones: hdr[6], hdr, data });
   }
+  if (at !== b.length) throw new Error("the file has more than one tape set");
+  const base = (s) => s.name.replace(/\d+$/, "");
+  if (base(slots[0]) !== base(slots[1])) throw new Error(`the file mixes two tape sets (${base(slots[0])} + ${base(slots[1])})`);
   return slots;
 }
 
@@ -202,10 +222,12 @@ export class YeiDevice {
    *  (each 4 KiB sector erased as reached), END with the header (the device checks the CRC). onProgress(done, total) */
   async loadTapes(slots, onProgress = () => {}) {
     const total = slots.reduce((n, s) => n + s.data.length, 0);
-    let done = 0;
-    for (let k = 0; k < slots.length; k++) {
-      let rc = await this.smpBegin(k);
+    let done = 0, rc;
+    for (let k = 0; k < slots.length; k++) {       // (QA ED-01) both emptied first: a load cut short leaves no tapes
+      rc = await this.smpBegin(k);                 // or half the new set (the keyboard says HALF SET), never a mix
       if (rc) throw new Error(`USR${k + 1}: the slot could not be cleared (${rc})`);
+    }
+    for (let k = 0; k < slots.length; k++) {
       const d = slots[k].data;
       for (let o = 0; o < d.length; o += 256) {
         const off = 512 + o;

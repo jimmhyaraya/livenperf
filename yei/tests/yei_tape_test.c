@@ -128,9 +128,9 @@ int main(void)
                 n = play(init, &nt, 1, 0.6, 0.5, 0, &pk);
                 f = freq_of(n, hz(nt) / 1.6, hz(nt) * 1.6);
                 printf("yei tape:   tape %u.%u root %u: %.2f Hz (want %.2f), peak %d\n", k + 1u, z, nt, f, hz(nt), pk);
-                ok &= near_hz(f, hz(nt), 0.02) && pk > 1000;
+                ok &= near_hz(f, hz(nt), 0.0058) && pk > 1000;   /* (QA JA-02: 10 cents; gen_tapes.py tunes each root) */
             }
-        CK(ok, "every tape in tune at its root (within 2 %%), not silent");
+        CK(ok, "every tape in tune at its root (within 10 cents), not silent");
     }
     if (!pack) {
         static const uint8_t N[6] = {48, 60, 72, 52, 66, 96};
@@ -220,10 +220,66 @@ int main(void)
         CK(!bad, "%u presets: in range, names <= 12, sound at 6 pitches and a chord, no overflow", (unsigned)NELEM(TAPE_PRESETS));
     }
 
+    if (!pack) {   /* (0.5 QA JA-03) LEGATO: 48 held, then 72: the voice moves to 72's own tape (USR2), in tune */
+        track_t *t = &trk[0];
+        int32_t o[CTL];
+        uint32_t bb, i, m = 0;
+        host_tracks_init();
+        memset(&t->v, 0, sizeof t->v);
+        load(t, init);
+        t->p[P_VOICE] = V_LEGATO;
+        t->p[P_SUS] = 127;
+        trk_note_on(t, 48, 127);
+        for (bb = 0; bb < (uint32_t)(0.2 * FS / CTL); bb++)
+            engine_block(t), track_render(t, o, CTL);
+        trk_note_on(t, 72, 127);
+        for (bb = 0; bb < (uint32_t)(0.8 * FS / CTL); bb++) {
+            engine_block(t), track_render(t, o, CTL);
+            if (bb >= (uint32_t)(0.3 * FS / CTL))
+                for (i = 0; i < CTL; i++)
+                    ybuf[m++] = o[i];
+        }
+        f = freq_of(m, 300, 1200);
+        CK(t->v[0].note == 72 && ((uint32_t)t->v[0].s[4] >> 5 & 1u) && near_hz(f, hz(72), 0.005),
+           "LEGATO 48 -> 72: 72's own tape (USR2) at %.1f Hz (want %.1f)", f, hz(72));
+    }
+    if (!pack) {   /* (0.5 QA JA-04) MONO retrigger 48 -> 60 on a sounding voice: the wave does not jump (old output faded) */
+        track_t *t = &trk[0];
+        int32_t o[CTL], prev = 0;
+        uint32_t bb, i, ok = 1;
+        double jump = 0, steady = 0;
+        host_tracks_init();
+        memset(&t->v, 0, sizeof t->v);
+        load(t, init);
+        t->p[P_VOICE] = V_MONO;
+        t->p[P_SUS] = 127;
+        t->p[P_ATK] = 0;
+        trk_note_on(t, 48, 127);
+        for (bb = 0; bb < (uint32_t)(0.4 * FS / CTL); bb++) {
+            engine_block(t), track_render(t, o, CTL);
+            prev = o[CTL - 1];
+        }
+        trk_note_on(t, 60, 127);
+        for (bb = 0; bb < (uint32_t)(0.6 * FS / CTL); bb++) {
+            engine_block(t), track_render(t, o, CTL);
+            for (i = 0; i < CTL; i++) {
+                double d = fabs((double)o[i] - prev);
+                prev = o[i];
+                if (bb * CTL + i < FS / 200)            /* the first 5 ms */
+                    jump = d > jump ? d : jump;
+                else if (bb * CTL > FS / 5)             /* 60 steady */
+                    steady = d > steady ? d : steady;
+            }
+        }
+        ok = steady > 0 && jump < 1.5 * steady;
+        CK(ok, "MONO 48 -> 60 retrigger: largest step %.0f in the first 5 ms vs %.0f steady (< x1.5)", jump, steady);
+    }
+
     /* 4 */
     if (!pack) {
         memset((uint8_t *)host_slots + 0x14000u, 0xFF, 0x14000u);   /* USR2 erased (an upload begun) */
         smp_user_scan(1);
+        CK(tape_half() && snd_missing(&trk[0], &code) && code == 97u, "(QA ED-01) one slot only: HALF SET (code %u)", code);
         nt = 84;
         n = play(init, &nt, 1, 0.3, 0.5, 0, &pk);
         f = freq_of(n, 500, 2000);

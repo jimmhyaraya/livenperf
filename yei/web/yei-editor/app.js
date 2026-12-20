@@ -242,18 +242,24 @@ async function readTapes() {
   const name = (x) => x.name.replace(/\d+$/, "");
   $("tapeNow").textContent = !set.length ? "none: J-TAPE plays a sine" :
     `${[...new Set(set.map(name))].join(" + ")} (${set.reduce((n, x) => n + x.zones, 0)} tapes, ${set.reduce((n, x) => n + x.kib, 0)} KiB)` +
-    (set.length < 2 ? ", one slot only: load the set again" : "");
+    (set.length < 2 || new Set(set.map(name)).size > 1 ? ": half a set (the keyboard says HALF SET), load a whole set again" : "");
 }
 async function loadTapes(file) {
   let slots;
   try { slots = parseTapePack(new Uint8Array(await file.arrayBuffer())); } catch (e) { status(`Tapes: ${e.message}`, "err"); return; }
   const nm = slots[0].name.replace(/\d+$/, "");
-  if (!(await ask(`Load the ${nm} tapes from “${file.name}” (${Math.round(slots.reduce((n, s) => n + s.data.length, 0) / 1024)} KiB) into the keyboard? They replace the tapes it has. Keep it connected until it finishes.`, "Load tapes"))) return;
+  if (!(await ask(`Load the ${nm} tapes from “${file.name}” (${Math.round(slots.reduce((n, s) => n + s.data.length, 0) / 1024)} KiB) into the keyboard? They replace the tapes it has (and anything else in its user sample area; the stock firmware rebuilds its own if you go back to it). Keep it connected until it finishes.`, "Load tapes"))) return;
   await guarded("Load tapes", async () => {
     const p = $("tapeProg");
     p.hidden = false;
     p.value = 0;
-    await dev.loadTapes(slots, (d, t) => { p.max = t; p.value = d; status(`Loading the ${nm} tapes… ${Math.round(100 * d / t)} %`); });
+    try {
+      await dev.loadTapes(slots, (d, t) => { p.max = t; p.value = d; status(`Loading the ${nm} tapes… ${Math.round(100 * d / t)} %`); });
+    } catch (e) {                                  // (QA ED-01 / ED-02) say what the keyboard has now
+      p.hidden = true;
+      try { await readTapes(); } catch { /* (disconnected: refreshed when it is back) */ }
+      throw new Error(`the ${nm} tapes did not finish loading (${e.message}). The keyboard now has only part of a tape set: reconnect if needed and load ${nm} again.`);
+    }
     await readTapes();
     p.hidden = true;
     status(`${nm} tapes loaded: J-TAPE plays them.`, "ok");

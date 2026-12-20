@@ -494,7 +494,7 @@ static void jr_glide_run(void)                          /* every pass of jr_poll
 
 /* the range a knob turns a track parameter through: show 2 (signed) the whole; else from 0 (a depth, signed
  * underneath, one way only) */
-static int32_t jr_lo(const param_desc_t *d, uint32_t show) { return show == 2u || d->min > 0 ? d->min : 0; }
+static int32_t jr_lo(const param_desc_t *d, uint32_t show) { return show >= 2u || d->min > 0 ? d->min : 0; }
 
 /* a track parameter: s detents (accelerated, knob j); a continuous one glides there */
 static void jr_step(track_t *t, uint32_t id, int32_t s, uint32_t j, uint32_t show)
@@ -628,14 +628,14 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
         break;
     }
     x = clamp(jr_target(t, id), lo, d->max);
-    if (d->fmt == F_ENUM || k->show == 1u) {            /* the engine's names */
+    if (d->fmt == F_ENUM || k->show == 1u || k->show == 3u) {   /* the engine's names (3: signed, e.g. -7 ST) */
         param_format(d, x, v, &unit);
         str_cpy(v + str_len(v), unit, 24 - str_len(v));
     } else if (k->show == 2u)
         jr_fmt10s(v, x, lo, d->max);
     else
         jr_fmt10(v, x, lo, d->max);
-    if (k->show == 2u && lo < 0 && d->max > 0)          /* signed: 50 at 0 */
+    if (k->show >= 2u && lo < 0 && d->max > 0)          /* signed: 50 at 0 */
         return x >= 0 ? 50 + x * 50 / d->max : 50 - x * 50 / lo;
     return d->max > lo ? (x - lo) * 100 / (d->max - lo) : 0;
 }
@@ -708,8 +708,10 @@ static void jr_apply(uint32_t idx)
     (void)p;
     (void)n;
     apply_preset_to(t, pi);                             /* the factory sound, then its user's version over it (all of */
-    if (idx / YEI_GSIZE >= YEI_GM && idx / YEI_GSIZE != YEI_GU)     /* (0.3.1, JJ) J-MINI J-PRO J-FISA J-C80 (0.5: J-CZ1 J-B3 too): the */
-        t->p[P_REV] = t->p[P_DLY] = t->p[P_DIST] = 0;   /* originals had no reverb, delay or drive: the sends at 0 */
+    if (idx / YEI_GSIZE >= YEI_GM && idx / YEI_GSIZE < YEI_GR && idx / YEI_GSIZE != YEI_GU)   /* (0.3.1, JJ) J-MINI J-PRO */
+        t->p[P_REV] = t->p[P_DLY] = t->p[P_DIST] = 0;   /* J-FISA J-C80 (0.5: J-CZ1 J-B3 too): the originals had no reverb,
+                                                         * delay or drive, the sends at 0; (0.5 QA JA-01) J-BEAT and J-TAPE
+                                                         * keep their presets' own (Echo Tape's delay, Hall Tape's hall) */
     if (yei_store_edited((uint16_t)idx))                /* its parameters, yei_store_apply) */
         (void)yei_store_apply((uint16_t)idx);
 }
@@ -2041,7 +2043,7 @@ static void jr_center_knobs(const yei_panel_t *pn)
         if (hot)                                        /* the knob touched last: framed white, 1 px outside */
             cv_rect(x - 1, JR_BAR_Y - 1, 14, JR_BAR_H + 2, JR_WHITE);
         cv_rect(x, JR_BAR_Y, 12, JR_BAR_H, JR_TRACK);   /* the track, 12 px; the bar 8 px in it */
-        if (kn->show == 2u) {                           /* signed: from the middle */
+        if (kn->show >= 2u) {                           /* signed: from the middle */
             int32_t m = JR_BAR_Y + JR_BAR_H / 2, hh = (JR_BAR_H - 1) / 2;
             cv_rect(x + 2, m, 8, 1, JR_GRAY);
             if (hgt >= hh)

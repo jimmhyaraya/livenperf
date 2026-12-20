@@ -33,44 +33,93 @@ static int tape_missing(void)                     /* neither tape slot holds a u
     return !usr_nz[0] && !usr_nz[1 % SMP_USER_SLOTS];
 }
 
-static void tape_note_on(track_t *t, voice_t *v)
+/* the zone a note plays: the narrowest of either slot that holds it, else (a key past the tapes' range) the nearest;
+ * 0xFFFF none */
+static uint32_t tape_pick(uint32_t note)
 {
     uint32_t k, i, zi = 0xFFFFu, width = 128u;
-    (void)t;
     for (k = 0; k < 2u; k++)
         for (i = 0; i < usr_nz[k]; i++) {
             const smp_zone_t *z = &usr_zone[k][i];
-            if (v->note >= z->lo && v->note <= z->hi && (uint32_t)(z->hi - z->lo) <= width) {
+            if (note >= z->lo && note <= z->hi && (uint32_t)(z->hi - z->lo) <= width) {
                 zi = 0x8000u | k << 5 | i;
                 width = (uint32_t)(z->hi - z->lo);
             }
         }
-    if (zi == 0xFFFFu && !tape_missing()) {       /* a key past the tapes' range: the nearest tape plays it */
+    if (zi == 0xFFFFu && !tape_missing()) {
         int32_t best = 1000, d;
         for (k = 0; k < 2u; k++)
             for (i = 0; i < usr_nz[k]; i++) {
                 const smp_zone_t *z = &usr_zone[k][i];
-                d = v->note < z->lo ? z->lo - v->note : v->note - z->hi;
+                d = (int32_t)note < z->lo ? z->lo - (int32_t)note : (int32_t)note - z->hi;
                 if (d < best) {
                     best = d;
                     zi = 0x8000u | k << 5 | i;
                 }
             }
     }
-    v->s[4] = (int32_t)(zi == 0xFFFFu ? 0x8000u : zi);
+    return zi;
+}
+
+/* (0.5 QA JA-03/04) s[4] packs the zone (low 16 bits) and the note it was picked for (bits 16..23): LEGATO moves
+ * v->note without a note-on, and the render picks the new note's tape. s[6] packs the flag (low 8 bits: 0 playing,
+ * 1 ended, 2 no tapes) and the tail (x 256): what the voice was outputting when its tape restarted (retrigger, steal,
+ * legato to another tape), faded out over ~10 ms on top of the new tape, so the waveform never jumps */
+#define TAPE_ZI(v) ((uint32_t)(v)->s[4] & 0xFFFFu)
+#define TAPE_FL(v) ((v)->s[6] & 255)
+#define TAPE_TAIL(v) (((v)->s[6] - TAPE_FL(v)) / 256)
+#define TAPE_SET6(v, fl, tail) ((v)->s[6] = (int32_t)(fl) + (int32_t)(tail) * 256)
+
+static void tape_start(voice_t *v, uint32_t zi, int32_t tail)   /* the tape zi from its start */
+{
+    v->s[4] = (int32_t)((zi == 0xFFFFu ? 0x8000u : zi) | (uint32_t)v->note << 16);
     if (zi != 0xFFFFu) {
         uint32_t g = ((const smp_user_hdr_t *)smp_user_xip((zi >> 5) & 1u))->rsv;
         tape_lv[(zi >> 5) & 1u] = (uint8_t)(g && g <= 128u ? g : 64u);
     }
     v->ph[0] = 0;
     v->ph[1] = 0;
-    v->ph[2] = (uint32_t)v->note * 2654435761u;   /* each key's wobble starts elsewhere */
     v->s[0] = v->s[1] = v->s[2] = v->s[3] = 0;
-    v->s[5] = (int32_t)(0x9E3779B9u ^ (v->age * 747796405u)) | 1;
-    v->s[6] = zi == 0xFFFFu;
     v->s[7] = 0;
+    TAPE_SET6(v, zi == 0xFFFFu, clamp(tail, -32767, 32767));
+}
+
+/* (0.5 QA ED-01) a load cut short or a bad file leaves half a set: one slot only, or the two from different sets
+ * (FLUTE1 + STRINGS2). The tapes still play (the nearest), but the screen says so: "HALF SET - SEE EDITOR", HALF SET */
+static int tape_half(void)
+{
+    const smp_user_hdr_t *a, *b;
+    uint32_t i;
     if (tape_missing())
-        v->s[6] = 2;
+        return 0;
+    if (!usr_nz[0] || !usr_nz[1 % SMP_USER_SLOTS])
+        return 1;
+    a = (const smp_user_hdr_t *)smp_user_xip(0);
+    b = (const smp_user_hdr_t *)smp_user_xip(1);
+    for (i = 0; i < 8u && !(a->name[i] >= '0' && a->name[i] <= '9') && a->name[i]; i++)
+        if (a->name[i] != b->name[i])
+            return 1;
+    return i < 8u && b->name[i] != a->name[i] && !(b->name[i] >= '0' && b->name[i] <= '9');
+}
+
+static void tape_note_on(track_t *t, voice_t *v)
+{
+    int32_t tail = TAPE_FL(v) == 0 ? v->s[7] + TAPE_TAIL(v) : 0;   /* a sounding tape: where its output was */
+    (void)t;
+    v->ph[2] = (uint32_t)v->note * 2654435761u;   /* each key's wobble starts elsewhere */
+    v->s[5] = (int32_t)(0x9E3779B9u ^ (v->age * 747796405u)) | 1;
+    if (tape_missing()) {                         /* the sine: its phase and filter go on (no jump) */
+        if (TAPE_FL(v) != 2) {
+            v->ph[0] = 0;
+            v->s[7] = 0;
+        }
+        v->s[4] = (int32_t)(0x8000u | (uint32_t)v->note << 16);
+        TAPE_SET6(v, 2, 0);
+        return;
+    }
+    if (!v->stage || v->env_out == 0)             /* (a silent voice: nothing to carry over) */
+        tail = 0;
+    tape_start(v, tape_pick(v->note), tail);
 }
 
 #define TAPE_WOW_INC 53560u      /* 0.55 Hz at 44100 (2^32 * 0.55 / 44100) per sample */
@@ -110,35 +159,48 @@ static inline int32_t tape_next(const uint8_t *d, const smp_zone_t *z, voice_t *
 static void tape_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
-    const smp_zone_t *z = smp_zone((uint32_t)v->s[4]);
+    const smp_zone_t *z;
     uint32_t i, frac = v->ph[1], hs = (uint32_t)v->note * 2246822519u;
     /* pitch in 1/1024 semitone: WOW 127 +-0.3 st, FLUTTER 127 +-0.08 st, DRIFT 127 +-0.2 st (finer than pow2_q16's
      * 1/16 st, so a slow wow glides instead of stepping: the rest by a linear correction, 2^(x/12) ~ 1 + 0.0578 x) */
     int32_t w1024 = (sine_i(v->ph[2]) * p[P_E0] >> 15) * 307 / 127 + (sine_i(v->ph[2] * 13u) * p[P_E1] >> 15) * 82 / 127
                     + ((int32_t)(hs >> 24) - 128) * p[P_E6] / 80;
-    int32_t c1024 = (m->pitch16 + p[P_E5] * 16 - z->root16) * 64 + w1024;
+    int32_t c1024, lv, tail;
+    if (TAPE_FL(v) != 2 && ((uint32_t)v->s[4] >> 16 & 255u) != v->note) {   /* LEGATO moved the note: its own tape */
+        uint32_t zi = tape_pick(v->note);
+        if (zi != TAPE_ZI(v))
+        {
+            tape_start(v, zi, TAPE_FL(v) == 0 ? v->s[7] + TAPE_TAIL(v) : 0);
+            frac = 0;
+        } else
+            v->s[4] = (int32_t)(TAPE_ZI(v) | (uint32_t)v->note << 16);
+    }
+    z = smp_zone(TAPE_ZI(v));
+    lv = tape_lv[(TAPE_ZI(v) >> 5) & 1u];
+    tail = TAPE_TAIL(v);
+    c1024 = (m->pitch16 + p[P_E5] * 16 - z->root16) * 64 + w1024;
     int32_t d16 = c1024 >> 6, rem = c1024 & 63;
     uint32_t r, stepq;
     const uint8_t *d;
     int32_t lp = 1500 + ((clamp((p[P_E2] << 8) + m->cutoff, 0, 127 << 8) * 31000) >> 15);
-    int32_t drv = p[P_E3], hiss = p[P_E4], lv = tape_lv[((uint32_t)v->s[4] >> 5) & 1u];
+    int32_t drv = p[P_E3], hiss = p[P_E4];
     if (d16 < -1536 || d16 >= 576) {               /* <= 3 octaves up: bounded decode load (as SAMPLE) */
         d16 = clamp(d16, -1536, 576);
         rem = 0;
     }
     r = pow2_q16(d16);
     r += (r * (uint32_t)((rem * 237) >> 6)) >> 16;  /* (r < 2^19, x 233 at most: no overflow) */
-    stepq = (r >> 8) * (z->rate >> 8);
+    stepq = (uint32_t)(((uint64_t)r * z->rate) >> 16);   /* (QA JA-02: exact, no 1/256 steps) */
     v->ph[2] += TAPE_WOW_INC * n;
-    if (v->s[6] == 2) {                           /* no tapes: the sine at the note's pitch + TUNE */
+    if (TAPE_FL(v) == 2) {                           /* no tapes: the sine at the note's pitch + TUNE */
         smp_sine(out, n, m, p[P_E5] * 16, lp, &v->ph[0], &v->s[7]);
         return;
     }
-    if (v->s[6] || !z->n) {
+    if (TAPE_FL(v) || !z->n) {
         v->active = 0;
         return;
     }
-    d = tape_data((uint32_t)v->s[4], z);
+    d = tape_data(TAPE_ZI(v), z);
     if (v->ph[0] == 0 && v->ph[1] == 0 && v->s[3] == 0)
         v->s[3] = tape_next(d, z, v);             /* prime the interpolator */
     for (i = 0; i < n; i++) {
@@ -148,7 +210,7 @@ static void tape_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             frac -= 65536u;
             v->s[2] = v->s[3];
             if (v->ph[0] >= z->n) {               /* (a tape without a loop: it ran out) */
-                v->s[6] = 1;
+                TAPE_SET6(v, 1, tail);
                 v->s[3] = 0;
                 frac &= 65535u;
                 break;
@@ -162,10 +224,16 @@ static void tape_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         if (drv)
             s = softclip(s + (((s >> 2) * (drv * 150)) >> 11));
         v->s[7] += mulq15(s - v->s[7], lp);
-        out[i] += voice_amp(v->s[7], m, i) << 1;
-        if (v->s[6])
+        s = v->s[7];
+        if (tail) {                               /* the restarted tape's old output, fading (~1.5 ms time constant) */
+            s = clamp(s + tail, -32767, 32767);
+            tail = tail * 63 / 64;
+        }
+        out[i] += voice_amp(s, m, i) * 2;
+        if (TAPE_FL(v))
             break;
     }
+    TAPE_SET6(v, TAPE_FL(v), tail);
     v->ph[1] = frac;
 }
 

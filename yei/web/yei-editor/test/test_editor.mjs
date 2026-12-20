@@ -223,6 +223,24 @@ try {
     await page.setInputFiles("#tapeFile", notPack);
     await waitStatus(/not a J-TAPE tape set/);
     ok(true, "tapes: a file that is not a tape set refused before anything is sent");
+    /* (QA ED-01 / ED-03) a damaged file (one data byte changed) and a mixed one refused before anything is sent: the
+       set on the device stays */
+    await page.setInputFiles("#tapeFile", pack);
+    await confirmDlg();
+    await waitStatus(/TEST tapes loaded/);
+    const fs = await import("node:fs");
+    const good = fs.readFileSync(pack), dmg = Buffer.from(good);
+    dmg[8 + 4 + 480 + 4 + 100] ^= 1;
+    const dmgPath = join(YEI_ROOT, "build", "host", "damaged.yeitape");
+    fs.writeFileSync(dmgPath, dmg);
+    await page.setInputFiles("#tapeFile", dmgPath);
+    await waitStatus(/damaged/);
+    ok((await viaDirect((d) => d.smpInfo()))[0].zones === 1, "tapes: a damaged file refused before anything is sent (the set kept)");
+    const mixPath = join(YEI_ROOT, "build", "host", "mixed.yeitape");
+    fs.writeFileSync(mixPath, Buffer.from([..."YEITAPE1"].map((c) => c.charCodeAt(0)).concat(slot("TEST1", 48), slot("OTHER2", 72))));
+    await page.setInputFiles("#tapeFile", mixPath);
+    await waitStatus(/mixes two tape sets/);
+    ok((await viaDirect((d) => d.smpInfo()))[1].name === "TEST2", "tapes: a file mixing two sets refused (the set kept)");
   }
 
   /* a bad file */

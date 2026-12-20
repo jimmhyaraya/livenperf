@@ -259,8 +259,8 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
 #endif
 #if FELUCCA_JUNO
     if (e == &ENG_TAPE) {                        /* (Yei 0.5: J-TAPE without tapes: "NO TAPES", ui_input.c) */
-        *code = 96u;
-        return tape_missing() ? TAPE_NAMES[0] : 0;
+        *code = tape_half() ? 97u : 96u;           /* (0.5 QA ED-01: 97 half a set, "HALF SET") */
+        return tape_missing() || tape_half() ? TAPE_NAMES[0] : 0;
     }
 #endif
     if (e != &ENG_SAMPLE && e != &ENG_GRAIN)

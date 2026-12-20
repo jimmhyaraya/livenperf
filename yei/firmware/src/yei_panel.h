@@ -14,7 +14,8 @@
  * yei_knob_t.param: a track parameter P_xxx (P_E0..P_E7 or a common one), or one of the YEI_K_* below (the globals
  * and the few knobs that are more than one parameter). show: 0 the value as 0.0 .. 10.0 over [max(0, min), max] (a
  * depth that is signed underneath turns one way only, as Jr-106's), 1 the engine's enum names (desc; an F_ENUM
- * parameter always shows its names), 2 signed (-10.0 .. +10.0 over [min, max], the bar from its centre).
+ * parameter always shows its names), 2 signed (-10.0 .. +10.0 over [min, max], the bar from its centre). (0.5) 3 signed, its value
+ * in the engine's own words (J-TAPE's TUNE: -7 ST).
  * lab "" (or 0): an empty knob (no bar, the knob does nothing).
  * pad_lit: 0 off (dim: a tenth of the colour), 1 on (the colour), 2..100 that percentage (J-106's RANGE: 33 / 66 / 1) */
 #pragma once
@@ -24,7 +25,7 @@
 typedef struct { const char *lab;   /* 3-letter label under the bar, e.g. "FRQ" */
                  const char *name;  /* long name, e.g. "VCF LFO" */
                  uint8_t param;     /* P_xxx index of the track parameter it edits (P_E0..P_E7 or a track param) */
-                 uint8_t show;      /* 0: 0.0-10.0 value, 1: the engine's enum names (desc), 2: signed */
+                 uint8_t show;      /* 0: 0.0-10.0 value, 1: the engine's enum names (desc), 2: signed, 3: signed in the engine's words */
                  uint16_t col;      /* RGB565 bar colour, 0 = the page's */ } yei_knob_t;
 typedef struct { const char *name; uint16_t col; yei_knob_t k[8];
                  uint32_t padcol;   /* KNOBS's colour on this page (0: the page's col); FX's stronger one */ } yei_page_t;

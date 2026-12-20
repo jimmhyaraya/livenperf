@@ -1563,6 +1563,35 @@ int main(int argc, char **argv)
         jr_dirty = 0;
         jr_pad(5);                                      /* OCT + */
         ycheck(TSEL->p[P_E5] == 12 && jr_dirty, "Yei 0.5: J-TAPE pad 6 OCT +: TUNE +12, the preset edited");
+        {   /* (0.5 QA JT-01) WARP on, then pad WOW off and on: the preset's own WOW, not WARP's 127 */
+            int16_t own;
+            yload(YEI_GT * YEI_GSIZE);
+            own = TSEL->p[P_E0];
+            ybtn_down(B_SEQ);
+            ybtn_up(B_SEQ);
+            ysettle();
+            bad = TSEL->p[P_E0] != 127;
+            jr_pad(6);
+            ysettle();
+            bad |= TSEL->p[P_E0] != 0 || ypn_seq_lit(0);
+            jr_pad(6);
+            ysettle();
+            ycheck(!bad && TSEL->p[P_E0] == own && own && own != 127,
+                   "Yei 0.5 (QA JT-01): J-TAPE WARP on, pad WOW x2: WOW back to the preset's own, WARP off");
+        }
+        {   /* (0.5 QA JT-03) TUNE in semitones: Fifth Down's -7 reads -7, not -5.8 */
+            char nm[16], v[24];
+            uint32_t k;
+            yload(YEI_GT * YEI_GSIZE + 20u);
+            jr_page = 0;
+            for (k = 0; k < 8u; k++) {
+                jr_kshow(k, nm, v);
+                if (!strcmp(nm, "TUNE") || !strcmp(nm, "TUN"))
+                    break;
+            }
+            printf("yei: J-TAPE Fifth Down TUNE reads \"%s\"\n", v);
+            ycheck(k < 8u && strstr(v, "-7") && !strchr(v, '.'), "Yei 0.5 (QA JT-03): J-TAPE TUNE in semitones (Fifth Down: -7)");
+        }
     }
     {   /* (0.5, QA UI5-01/02/03) every synth: SEQ and SEQ PLAY switches with their LEDs, no asterisk, off puts the
          * preset back; WRITE to USER and BT x2 with one on save the preset's own value, the switch stays on after */

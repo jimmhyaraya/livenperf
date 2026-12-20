@@ -8,10 +8,10 @@
  *            PLAY: ATTACK, DECAY, SUSTAIN, RELEASE, VIB DEPTH, LFO RATE, CHORUS, SPREAD
  *            FX:   J-106's
  *   PADS     KNOBS RANGE (TAP: the framework's) | OCT - / OCT 0 / OCT + (TUNE -12 / 0 / +12) | WOW FLUTTER HISS DRIVE
- *            (switches: off keeps the amount) | DARK (TONE 50, again: back) | MONO | GLIDE | SWELL (ATTACK 70) | LONG
+ *            (switches: off keeps the amount) | DARK (TONE 20, again: back) | MONO | GLIDE | SWELL (ATTACK 95) | LONG
  *            (RELEASE 100) | (SYNTH)
- *   SEQ      held: WARP (WOW to the top), back on the release
- *   SEQ PLAY held: vibrato (LFO > PITCH 3), off on the release */
+ *   SEQ      a switch (0.5, as every synth's): WARP, WOW to the top; off: the preset's own back
+ *   SEQ PLAY a switch: vibrato (LFO > PITCH at least 3) */
 #include "yei_panels_common.h"
 
 /* one hue per synth (P2 LIVEnPERF, as the others): indigo, each page a shade of it */
@@ -55,16 +55,17 @@ static void ytape_press(int p)
         yei_put(t, P_E5, (p - 4) * 12);
         ui_say("OCTAVE ", O[p - 3]);
     } else if (p >= 6 && p <= 9) {
+        ypn_release(t, YT_SW_ID[p - 6]);        /* (QA JT-01: WARP on, pad WOW: the preset's WOW, not WARP's) */
         ypn_switch(t, YT_SW_ID[p - 6], &yt_k[p - 6], YT_SW_DEF[p - 6], YT_SW_SAY[p - 6]);
     } else if (p == 10) {
-        yt_flip(t, P_E2, 50, 1, &yt_dark, 110, "DARK ");
+        yt_flip(t, P_E2, 20, 1, &yt_dark, 110, "DARK ");
     } else if (p == 11) {
         yei_put(t, P_VOICE, t->p[P_VOICE] == V_POLY ? V_MONO : V_POLY);
         ui_say("MONO ", t->p[P_VOICE] == V_POLY ? "OFF" : "ON");
     } else if (p == 12) {
         ypn_glide(t);
     } else if (p == 13) {
-        yt_flip(t, P_ATK, 70, 0, &yt_swell, 4, "SWELL ");
+        yt_flip(t, P_ATK, 95, 0, &yt_swell, 4, "SWELL ");
     } else if (p == 14) {
         yt_flip(t, P_REL, 100, 0, &yt_long, 40, "LONG ");
     }
@@ -81,13 +82,13 @@ static int ytape_lit(int p)
     if (p >= 6 && p <= 9)
         return t->p[YT_SW_ID[p - 6]] != 0;
     if (p == 10)
-        return yt_at(t, P_E2, 50, 1);
+        return yt_at(t, P_E2, 20, 1);
     if (p == 11)
         return t->p[P_VOICE] != V_POLY;
     if (p == 12)
         return t->p[P_GLIDE] != 0;
     if (p == 13)
-        return yt_at(t, P_ATK, 70, 0);
+        return yt_at(t, P_ATK, 95, 0);
     if (p == 14)
         return yt_at(t, P_REL, 100, 0);
     return 0;
@@ -110,6 +111,8 @@ static const char *ytape_status(void)
     uint32_t i, k;
     if (tape_missing())
         return "NO TAPES";
+    if (tape_half())
+        return "HALF SET";
     k = usr_nz[0] ? 0u : 1u;
     {
         const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(k);
@@ -131,7 +134,7 @@ const yei_panel_t YEI_PTAPE = {
         {"TAPE", YT_COL0, {{"WOW", "WOW", P_E0, 0, 0}, {"FLT", "FLUTTER", P_E1, 0, 0},
                             {"TON", "TONE", P_E2, 0, 0}, {"DRV", "DRIVE", P_E3, 0, 0},
                             {"HIS", "HISS", P_E4, 0, 0}, {"DRF", "DRIFT", P_E6, 0, 0},
-                            {"TUN", "TUNE", P_E5, 2, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YT_PA},
+                            {"TUN", "TUNE", P_E5, 3, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YT_PA},
         {"PLAY", YT_COL1, {{"ATK", "ATTACK", P_ATK, 0, 0}, {"DEC", "DECAY", P_DEC, 0, 0},
                             {"SUS", "SUSTAIN", P_SUS, 0, 0}, {"REL", "RELEASE", P_REL, 0, 0},
                             {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YEI_C_LFO},
@@ -140,7 +143,7 @@ const yei_panel_t YEI_PTAPE = {
     },
     .pad = {
         {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"OCT -", YT_PL, "OCT -"},
-        {"OCT 0", YT_PL, "OCT 0"}, {"OCT +", YT_PL, "OCT +"}, {"WOW", YT_PA, "Wow"}, {"FLUTTER", YT_PA, "FLT"},
+        {"OCT 0", YT_PL, "OCT 0"}, {"OCT +", YT_PL, "OCT +"}, {"WOW", YT_PA}, {"FLUTTER", YT_PA, "FLT"},
         {"HISS", YT_PA, "HISS"}, {"DRIVE", YT_PA, "DRV"}, {"DARK", YT_PA, "DRK"}, {"MONO", YT_PL, "MON"}, {"GLIDE", YT_PL, "GLD"},
         {"SWELL", YT_PL, "SWL"}, {"LONG", YT_PL}, YEI_PAD_FREE,
     },

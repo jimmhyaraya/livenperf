@@ -18,6 +18,8 @@
   PLAY (envelope, vibrato, chorus, spread) and FX. Pads: OCT - / 0 / +, WOW, FLUTTER, HISS, DRIVE, DARK, MONO, GLIDE,
   SWELL, LONG. SEQ = WARP (full wow while on), SEQ PLAY = VIBRATO. Its own velocity and bend in MENU > VELO.
   Loading tapes replaces what the user sample area held (the stock firmware rebuilds its own on its return).
+  A load cut short says HALF SET - SEE EDITOR; the editor checks a file before sending anything. A retriggered or
+  stolen voice and LEGATO to another tape fade the old tape out instead of clicking; each tape is tuned to its note.
 
 **Playing**
 - **HOLD works only with the arpeggiator**: with the arpeggiator off, NOTE REPEAT says HOLD: ARP IS OFF; turning the

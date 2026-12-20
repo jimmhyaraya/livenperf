@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Copyright (C) 2026 Jimmhy Araya
-"""J-TAPE's tape banks (Yei Edition 0.6): mellodron's three banks, made into two Felucca user sample slots each
+"""J-TAPE's tape banks (Yei Edition 0.5): mellodron's three banks, made into two Felucca user sample slots each
 (USR1, USR2: firmware/src/eng_sample.c smp_user_hdr_t, IMA ADPCM at 11025 Hz, looped), for the web editor's TAPES
 page or tools/fm1_sample_upload.py.
 
@@ -88,13 +88,31 @@ def decode(z, data, cks):
 LEVEL = {"FLUTE": 55, "STRINGS": 94, "CHOIR": 90}
 
 
+def tape_cents(x, ls, root):
+    """(0.5 QA JA-02) how far the tape plays from its root, in cents, measured on its loop (autocorrelation around the
+    root's period, parabolic peak): the recordings are off by up to 26 cents; the slot's root16 takes it in"""
+    import numpy as np
+    seg = np.asarray(x[ls:ls + SLOT_RATE], dtype=np.float64)
+    seg -= seg.mean()
+    f0 = 440.0 * 2 ** ((root - 69) / 12)
+    p0 = SLOT_RATE / f0
+    lags = np.arange(int(p0 * 0.94), int(p0 * 1.06) + 2)
+    n = len(seg) - lags[-1] - 1
+    ac = np.array([np.dot(seg[:n], seg[k:k + n]) / np.sqrt(np.dot(seg[k:k + n], seg[k:k + n]) + 1e-9) for k in lags])
+    i = int(np.argmax(ac[1:-1])) + 1
+    a, b, c = ac[i - 1], ac[i], ac[i + 1]
+    lag = lags[i] + (0.5 * (a - c) / (a - 2 * b + c) if a - 2 * b + c else 0.0)
+    return 1200 * np.log2((SLOT_RATE / lag) / f0)
+
+
 def slot(name, zones, level=64):
     """zones: [(samples, loop start, root, lo, hi)] -> (480-byte header, ADPCM data)"""
     zb, data = b"", bytearray()
     rate = SLOT_RATE * 65536 // 44100
     for x, ls, root, lo, hi in zones:
         adp, (pred, idx) = sio.ima_encode(x, ls)
-        zb += struct.pack("<5I2h4B", len(data), len(x), ls, len(x) - 1, rate, root * 16, pred, idx, lo, hi, 1)
+        r16 = root * 16 + round(tape_cents(x, ls, root) / 6.25)   # (1/16 st = 6.25 cents)
+        zb += struct.pack("<5I2h4B", len(data), len(x), ls, len(x) - 1, rate, r16, pred, idx, lo, hi, 1)
         data += adp
         if len(data) & 1:
             data += b"\0"
