@@ -63,7 +63,7 @@ def jr106_faces(fallback):
     if not r.exists():
         print("gen_aa_font: Rajdhani-Bold.ttf not in assets/fonts: the UI font stands in for J and K")
     return [("J", f, 24, (32, 126), [], 0.0, PHASES_L),
-            ("K", f, 28, (32, 32), [ord(c) for c in "-0123456789ABEGKNPRST"], 0.0, PHASES_L),
+            ("K", f, 28, (32, 32), [ord(c) for c in "-0123456789ABEFGKNPRSTVX"], 0.0, PHASES_L),   # (0.4: ENV / FX in the footer)
             ("P", f, 34, (32, 126), [], 0.0, PHASES_L),
             ("Q", f, 46, (32, 126), [], 0.0, 1),
             ("R", f, 40, (32, 126), [], 0.0, 1)]

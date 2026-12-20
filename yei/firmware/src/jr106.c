@@ -1606,12 +1606,12 @@ static void jr_pad_leds(void)
 }
 
 /* ------------------------------------------------------------------ the screen --- */
-/* 240 x 240 (Yei 0.1.1, UX's new synth screen, mock-up 2 variant B, edicion-especial/distintivo/nueva-pantalla/scr.py):
- * status (0-23: the synth's name as text and the "Yei" signature after it, the page, the battery), the band with the
- * preset's name, big (24-75), the centre (76-200: the knob's name and value, the page's 8 bars and their labels; the
- * envelope for a moment after a fader, or the PATCH / WRITE list), the footer (201-239: the list and model small, then
- * PRESET, EDITED and the preset's number in its list big).
- * Each part is redrawn only when what it shows changes (a hash of it). Colours: the panel's */
+/* 240 x 240, Yei 0.4 screen B (UX's mock-up B, edicion-especial/distintivo/pantalla-0.3.1/scr031.py): the status
+ * bar (0-27: the synth's name and the "Yei" signature, its state, the battery upright with its percent; a message takes
+ * the whole line), the band with the preset's name (28-67, Rajdhani 40 at most), the centre (68-194: the knob's name and
+ * value, the page's 8 bars and their labels; the envelope for a moment after a fader, the PARA list, or the PATCH /
+ * WRITE list), the footer (195-239: the knobs' page big, the preset's number small with EDITED above it, the faders'
+ * bank big). Each part is redrawn only when what it shows changes (a hash of it). Colours: the panel's */
 #define JR_BLACK RGB(5, 5, 6)
 #define JR_WHITE RGB(255, 255, 255)
 #define JR_GRAY RGB(154, 150, 141)
@@ -1622,14 +1622,15 @@ static void jr_pad_leds(void)
 #define JR_LED_ON RGB(255, 59, 47)
 #define JR_SIG_AMBER RGB(255, 182, 74) /* the "Yei" signature (#ffb64a) and its underline (#e3cf5c) */
 #define JR_SIG_LINE RGB(227, 207, 92)
-#define JR_FB_X 205                    /* (Yei 0.3) the faders' bank, ENV / FX: the footer's small line, x 205..230 */
-#define JR_STAT_Y 5                    /* the status bar's small text (AF_S): capitals on rows 8..16 */
-#define JR_BAND_H 52                   /* the preset's band: rows 24..75 */
-#define JR_FOOT_H 39                   /* the footer: rows 201..239 */
-#define JR_CTR_H (240 - 24 - JR_BAND_H - JR_FOOT_H)   /* the centre: rows 76..200 (125) */
+#define JR_HEAD_H 28                   /* (Yei 0.4, screen B) the status bar: rows 0..27 */
+#define JR_STAT_Y 8                    /* .. its small text (AF_S): capitals on rows 11..19 */
+#define JR_BAND_H 40                   /* the preset's band: rows 28..67 */
+#define JR_FOOT_H 45                   /* the footer: rows 195..239 */
+#define JR_CTR_H (240 - JR_HEAD_H - JR_BAND_H - JR_FOOT_H)   /* the centre: rows 68..194 (127) */
+#define JR_BAT_X 216                   /* the battery, upright: 18 x 21 from (216, 5), its tip on rows 2..4 */
 #define JR_BAR_X 13                    /* the bars (centre's rows): 8 tracks 12 px wide every 28 px from x 13, */
-#define JR_BAR_Y 24                    /* .. rows 24..106 (screen 100..182), labels' capitals from 186 */
-#define JR_BAR_H 83
+#define JR_BAR_Y 23                    /* .. rows 23..107 (screen 91..175), labels' capitals from 179 */
+#define JR_BAR_H 85
 #define JR_BAR_B (JR_BAR_Y + JR_BAR_H - 1)
 
 static uint32_t jr_h(uint32_t h, uint32_t v) { return (h ^ v) * 16777619u; }
@@ -1653,69 +1654,102 @@ static int32_t jr_draw_logo(const yei_panel_t *pn, int sig)
 }
 
 static char jr_arp_txt[16];            /* (tests) the arpeggio's state the status bar shows */
+/* (Yei 0.4, screen B) the battery's percent, from the SMK-37's measured discharge (LIVEnPERF lnp_batt.c: {reading,
+ * minutes left}, Jim's Pro 2026-12-10); -1: powered by USB, or no reading yet (the emulator) */
+static const uint16_t JR_BT[8][2] = {{651, 578}, {635, 456}, {618, 365}, {603, 304},
+                                     {589, 243}, {578, 152}, {566, 91}, {559, 60}};
+static int32_t jr_batt_pct(void)
+{
+    int32_t r = song.batt_raw, i, m = JR_BT[7][1];
+    if (!r || (usb.config && !usb.suspended))
+        return -1;
+    if (r >= JR_BT[0][0])
+        return 100;
+    for (i = 1; i < 8; i++)
+        if (r >= JR_BT[i][0]) {
+            m = JR_BT[i][1] + (int32_t)(JR_BT[i - 1][1] - JR_BT[i][1]) * (r - JR_BT[i][0]) /
+                                  (int32_t)(JR_BT[i - 1][0] - JR_BT[i][0]);
+            break;
+        }
+    if (i == 8)                                         /* (under the table: its last hour reads flat) */
+        m = r * JR_BT[7][1] / JR_BT[7][0] - (JR_BT[7][0] - r) * 4;
+    return clamp(m * 100 / JR_BT[0][1], 0, 100);
+}
+/* .. drawn upright with the percent in it (UX's mock-up B): green over 30, amber to 15, red under; USB: the bolt */
+static void jr_draw_batt(int32_t pct)
+{
+    const int32_t x = JR_BAT_X, y = 5, w = 18, h = 21;
+    uint16_t c = pct > 30 ? RGB(110, 200, 120) : pct > 15 ? JR_AMBER : RGB(235, 80, 70), ol = RGB(200, 200, 200);
+    char b[4];
+    int32_t fh;
+    if (pct < 0) {
+        cv_icon_mid(x + w / 2, 14, 24, batt_icon(4), JR_WHITE, JR_BLACK);
+        return;
+    }
+    cv_rect(x + w / 2 - 3, y - 3, 6, 3, ol);
+    cv_rrect(x, y, w, h, 2, ol, JR_BLACK);
+    cv_rect(x + 1, y + 1, w - 2, h - 2, JR_BLACK);
+    fh = (h - 4) * pct / 100;
+    if (fh > 0)
+        cv_rect(x + 2, y + h - 2 - fh, w - 4, fh, ux_mix(JR_BLACK, c, 55));
+    fmt_int(b, pct);
+    if (text_w(&AF_S, b) > w - 2)                       /* ("100" is wider than the battery: 99) */
+        str_cpy(b, "99", sizeof b);
+    cv_text_in(x, y + CAP_IN(S, h), w, &AF_S, b, JR_WHITE, ux_mix(JR_BLACK, c, 55));
+}
 static void jr_draw_status(const yei_panel_t *pn)
 {
     static uint32_t last;
     const track_t *t = TSEL;
-    const yei_page_t *pg = &pn->pg[jr_page % 3u];
-    int32_t lvl = batt_shown(), mode = clamp(t->p[P_AMODE], 0, (int32_t)NELEM(N_AMODE) - 1), x;
+    int32_t pct = jr_batt_pct(), mode = clamp(t->p[P_AMODE], 0, (int32_t)NELEM(N_AMODE) - 1), x;
     int32_t arp = mode | (t->p[P_AHOLD] ? 0x100 : 0);   /* the arpeggio's mode and HOLD, as the pads set them */
     char ab[16];
     const char *st = pn->status ? pn->status() : 0;
-    const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? "ENV" : jr_pads ? "PADS" :
-                      pg->name;
-    uint16_t pc = jr_write ? JR_LED_ON : jr_patch ? JR_PURPLE : (jr_view_t && jr_view == 2) || jr_pads ? JR_WHITE :
-                  pg->col;
-    uint32_t h = jr_h(jr_h(jr_hs(jr_h(jr_h(2166136261u, (uint32_t)lvl), (uint32_t)arp), pgn), ui.msg_t ? 1u : 0u), pc);
+    uint32_t h = jr_h(jr_h(jr_h(2166136261u, (uint32_t)pct), (uint32_t)arp), ui.msg_t ? 1u : 0u);
     h = jr_hs(jr_h(h, (uint32_t)(uintptr_t)pn), st ? st : "");
     if (ui.msg_t)
         h = jr_hs(h, ui.msg);
     if (h == last && !ui.force)
         return;
     last = h;
-    cv_begin(240, 24, JR_BLACK);
-    /* (QA G-13: a message has the whole bar, the logo and the signature are left out while it shows) */
-    cv_icon_mid(HEAD_BAT_X, 12, 24, batt_icon(lvl), JR_WHITE, JR_BLACK);
-    if (ui.msg_t) {                                     /* a message (a pad, a button) */
-        int32_t x0 = 4;
-        cv_text_in(x0, JR_STAT_Y, HEAD_BAT_X - 6 - x0, &AF_S, ui.msg, JR_WHITE, JR_BLACK);
+    cv_begin(240, JR_HEAD_H, JR_BLACK);
+    /* Yei 0.4, screen B (UX's mock-up B, edicion-especial/distintivo/pantalla-0.3.1): one line, the synth's name
+     * (Rajdhani 24) and the "Yei" signature, its state right (CH I, HOLD, ARP) up to x 208, the battery upright.
+     * A message (2.5 s at least) takes the whole line, amber, the synth's name left out while it shows (JJ) */
+    jr_draw_batt(pct);
+    jr_arp_txt[0] = 0;
+    if (ui.msg_t) {
+        const aafont_t *f = text_w(&AF_M, ui.msg) <= JR_BAT_X - 16 ? &AF_M : &AF_S;
+        cv_text_in(4, CAP_IN(S, JR_HEAD_H) + (f == &AF_M ? (int32_t)AF_S_CAP_Y - AF_M_CAP_Y - 1 : 0),
+                   JR_BAT_X - 8, f, ui.msg, JR_AMBER, JR_BLACK);
     } else {
-        int32_t xl = jr_logo_w(pn, 1) + 6, xr = HEAD_BAT_X - 8;   /* (nothing over the logo: what does not fit is
-                                                        * left out; the page's name ends at x 206, UX's mock-up 2) */
+        int32_t xr = JR_BAT_X - 8, xl, sw = st && st[0] ? text_w(&AF_S, st) + 8 : 0, k;
         int sig = 1;
-        char pb[8];
-        jr_arp_txt[0] = 0;
+        x = xr;
         if (arp) {                                      /* "UPDN", "CHORD HOLD", "HOLD" (no arpeggio: the notes held) */
             const char *mn = mode ? N_AMODE[mode] : "";
-            int32_t sw = st && st[0] ? text_w(&AF_S, st) + 4 : 0, k;
-            /* YEI-A-13: too long with the panel's state and the page's name: HOLD as H; then (Yei 0.1.1) the "Yei"
-             * signature left out, HOLD again, then H; then the page's name cut to its first 3 letters ("VIB", "VOI":
-             * its colour says the rest); then ARP (H) */
-            for (k = 0; k < 7; k++) {
-                int kk = k < 2 ? k : k - 2;
+            /* too long beside the name: HOLD as H; then the "Yei" signature left out; then ARP H */
+            for (k = 0; k < 4; k++) {
                 if (k == 2)
-                    sig = 0, xl = jr_logo_w(pn, 0) + 6;
-                str_cpy(ab, kk == 4 ? "ARP" : mn, sizeof ab);
+                    sig = 0;
+                str_cpy(ab, k == 3 && mode ? "ARP" : mn, sizeof ab);
                 if (arp & 0x100) {
-                    int sh = kk == 1 || kk == 3 || kk == 4;   /* (H) */
                     if (ab[0])
                         str_cpy(ab + str_len(ab), " ", sizeof ab - str_len(ab));
-                    str_cpy(ab + str_len(ab), sh ? "H" : "HOLD", sizeof ab - str_len(ab));
+                    str_cpy(ab + str_len(ab), k & 1 || k == 3 ? "H" : "HOLD", sizeof ab - str_len(ab));
                 }
-                str_cpy(pb, pgn, kk >= 2 && str_len(pgn) > 4u ? 4u : sizeof pb);
-                if (xr - text_w(&AF_S, pb) - 8 - text_w(&AF_S, ab) - 16 - sw >= xl)
+                xl = jr_logo_w(pn, sig) + 6;
+                if (xr - text_w(&AF_S, ab) - 10 - sw >= xl)
                     break;
             }
-            x = cv_text_r(xr, JR_STAT_Y, &AF_S, pb, pc, JR_BLACK) - 8;
             str_cpy(jr_arp_txt, ab, sizeof jr_arp_txt);
-            x = cv_text_r(x, JR_STAT_Y, &AF_S, ab, JR_AMBER, JR_BLACK) - 10;
-            cv_rrect(x + 1, 9, 6, 6, 3, JR_AMBER, JR_BLACK);
-            x -= 6;
-        } else {
-            x = cv_text_r(xr, JR_STAT_Y, &AF_S, pgn, pc, JR_BLACK) - 8;
+            x = cv_text_r(xr, JR_STAT_Y, &AF_S, ab, JR_AMBER, JR_BLACK) - 10;
+            cv_rrect(x + 1, JR_STAT_Y + 4, 6, 6, 3, JR_AMBER, JR_BLACK);
+            x -= 8;
         }
+        xl = jr_logo_w(pn, sig) + 6;
         jr_draw_logo(pn, sig);
-        if (st && st[0] && x - text_w(&AF_S, st) >= xl)   /* the panel's state (J-106: the chorus mode) */
+        if (st && st[0] && x - text_w(&AF_S, st) >= xl)  /* the panel's state (J-106: the chorus mode) */
             cv_text_r(x, JR_STAT_Y, &AF_S, st, JR_TEAL, JR_BLACK);
     }
     cv_blit(0, 0);
@@ -1727,7 +1761,6 @@ static void jr_draw_name(const yei_panel_t *pn)
     const track_t *t = TSEL;
     uint32_t cur = jr_cur(t);
     int dirty = jr_dirty && jr_dirty_of == cur;
-    int ed = cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU && yei_store_edited((uint16_t)cur);
     char b[24];
     uint32_t h;
     if (cur == YEI_NONE)
@@ -1736,20 +1769,17 @@ static void jr_draw_name(const yei_panel_t *pn)
                 sizeof b);
     else
         jr_name_of(cur, b);
-    h = jr_h(jr_h(jr_h(jr_hs(jr_h(2166136261u, cur), b), (uint32_t)dirty), (uint32_t)ed), pn->band);
+    h = jr_h(jr_h(jr_hs(jr_h(2166136261u, cur), b), (uint32_t)dirty), pn->band);
     if (h == last && !ui.force)
         return;
     last = h;
     if (dirty)                                          /* changed: the asterisk (the Juno's MANUAL) */
         str_cpy(b + str_len(b), "*", sizeof b - str_len(b));
     cv_begin(240, JR_BAND_H, pn->band);
-    /* Yei 0.1.1 (UX's mock-up 2): the preset is what matters: its name in Rajdhani Bold 46 (AF_Q, capitals 30 px) from
-     * x 7, the capitals centred on the band (rows 35..64); one wider than 226 px a size down: 40 (AF_R, 26), 34 (AF_P,
-     * 22), 24 (AF_J, 16; bold: twice, 1 px apart), else AF_M. (EDITED: in the footer, jr_draw_bank: a pill up here
-     * would cross the capitals of most names) */
-    if (text_w(&AF_Q, b) <= 226)
-        cv_text(7, CAP_IN(Q, JR_BAND_H), &AF_Q, b, JR_WHITE);
-    else if (text_w(&AF_R, b) <= 226)
+    /* Yei 0.4, screen B: the band at three quarters of 0.3's height (rows 28..67); the name in Rajdhani Bold 40 (AF_R,
+     * capitals 26 px) from x 7, centred on the band; one wider than 226 px a size down: 34 (AF_P, 22), 24 (AF_J, 16;
+     * bold: twice, 1 px apart), else AF_M. (EDITED: in the footer, jr_draw_bank) */
+    if (text_w(&AF_R, b) <= 226)
         cv_text(7, CAP_IN(R, JR_BAND_H), &AF_R, b, JR_WHITE);
     else if (text_w(&AF_P, b) <= 226)
         cv_text(7, CAP_IN(P, JR_BAND_H), &AF_P, b, JR_WHITE);
@@ -1758,65 +1788,82 @@ static void jr_draw_name(const yei_panel_t *pn)
         cv_text(8, CAP_IN(J, JR_BAND_H), &AF_J, b, JR_WHITE);
     } else
         cv_text(7, CAP_IN(M, JR_BAND_H), &AF_M, b, JR_WHITE);
-    cv_blit(0, 24);
+    cv_blit(0, JR_HEAD_H);
 }
 
-/* Yei 0.3 (approved item 14): the faders' bank, on every page of the panel's screen: the footer's small line ends
- * with FADERS and a pill, ENV white or FX blue (FADER BANK, ui_input.c smk_fbank); on the footer's canvas */
-static void jr_draw_fbank(uint16_t bg)
+/* Yei 0.4, screen B: the footer (rows 195..239): left, the knobs' page big in its colour under a small KNOBS; right,
+ * the faders' bank big in a pill (ENV white, FX blue: FADER BANK, ui_input.c smk_fbank) under a small FADERS; between
+ * them the preset's number in its list, small, EDITED above it (the user's version of the preset playing) or what the
+ * preset comes from (J-106: 106 / 60; USER: USER; PATCH / WRITE: the list browsed, the number its page's range) */
+#define JR_FB_L (231 - 10 - text_w(&AF_K, "ENV"))  /* the ENV pill's left */
+static int32_t jr_draw_fbank(uint16_t bg)              /* -> the pill's left */
 {
-    uint16_t fc = smk_fbank ? YEI_FX_COL : RGB(240, 240, 240);
-    cv_text_r(JR_FB_X - 5, 0, &AF_S, "FADERS", ux_mix(bg, JR_WHITE, 65), bg);
-    cv_rrect(JR_FB_X, 1, 26, 13, 3, fc, bg);
-    cv_text_in(JR_FB_X, 1 + CAP_IN(S, 13), 26, &AF_S, smk_fbank ? "FX" : "ENV", JR_BLACK, fc);
+    uint16_t fc = smk_fbank ? YEI_FX_COL : RGB(235, 235, 235);
+    const char *s = smk_fbank ? "FX" : "ENV";
+    int32_t w = text_w(&AF_K, s) + 10, x = 231 - w;
+    cv_text_r(231, 2, &AF_S, "FADERS", ux_mix(bg, JR_WHITE, 65), bg);
+    cv_rrect(x, 15, w, 28, 3, fc, bg);
+    cv_text_in(x, 15 + 5 - ((int32_t)AF_K.asc - 18), w, &AF_K, s, JR_BLACK, fc);   /* (capitals 18 px on the pill's middle) */
+    return x;
 }
 static void jr_draw_bank(const yei_panel_t *pn)
 {
     static uint32_t last;
     const track_t *t = TSEL;
+    const yei_page_t *pg = &pn->pg[jr_page % 3u];
     uint32_t cur = jr_cur(t), lay = jr_patch || jr_write, h;
     uint32_t l = jr_write ? JR_LUSER : jr_patch ? jr_plist % JR_NLIST : jr_list_cur(t), n = jr_list_len(l);
     uint32_t idx = lay ? jr_list_at(l, jr_ppage * 8u) : cur;   /* (PATCH / WRITE: the page's first) */
-    int32_t x;
+    int32_t x, cx;
     const char *sub = "";
+    const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? "ENV" : jr_pads ? "PADS" :
+                      pg->name;
+    uint16_t pc = jr_write ? JR_LED_ON : jr_patch ? JR_PURPLE : (jr_view_t && jr_view == 2) || jr_pads ? JR_WHITE :
+                  ux_mix(pg->col, JR_WHITE, 15);
     int ed = !lay && cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU &&
              yei_store_edited((uint16_t)cur);   /* EDITED: the user's version of the preset playing */
-    char big[16], num[12];
-    if (l == JR_LUSER)                                  /* USER: the synth its sound plays (not on WRITE / PATCH) */
-        sub = lay ? "" : pn->logo ? pn->logo : "";
-    else if (l == JR_L106 && idx != YEI_NONE)           /* J-106: the model the preset (the page) comes from */
+    char num[12];
+    if (lay)                                            /* PATCH / WRITE: the list browsed */
+        sub = JR_SYN_NAME[l];
+    else if (l == JR_LUSER)
+        sub = "USER";
+    else if (l == JR_L106 && idx != YEI_NONE)           /* J-106: the model the preset comes from */
         sub = YEI_GROUPS[idx / YEI_GSIZE].model ? YEI_GROUPS[idx / YEI_GSIZE].model : "";
-    if (lay) {                                          /* PATCH / WRITE: "PAGE 2", "9-16" */
-        str_cpy(big, "PAGE ", sizeof big);
-        fmt_int(big + 5, (int32_t)jr_ppage + 1);
+    if (lay)                                            /* "9-16" */
         jr_range(num, jr_ppage, n);
-    } else {                                            /* "PRESET", its number in its list: "12" */
-        str_cpy(big, "PRESET", sizeof big);
-        if (cur == YEI_NONE)
-            str_cpy(num, "-", sizeof num);
-        else
-            fmt_int(num, (int32_t)jr_lin(cur) + 1);
-    }
-    h = jr_hs(jr_hs(jr_hs(jr_h(jr_h(jr_h(2166136261u, l), (uint32_t)(uintptr_t)pn), (uint32_t)ed), big), num), sub);
-    h = jr_h(h, smk_fbank);
+    else if (cur == YEI_NONE)
+        str_cpy(num, "-", sizeof num);
+    else
+        fmt_int(num, (int32_t)jr_lin(cur) + 1);
+    h = jr_hs(jr_hs(jr_hs(jr_h(jr_h(jr_h(2166136261u, l), (uint32_t)(uintptr_t)pn), (uint32_t)ed), pgn), num), sub);
+    h = jr_h(jr_h(h, smk_fbank), pc);
     if (h == last && !ui.force)
         return;
     last = h;
     cv_begin(240, JR_FOOT_H, pn->band2);
-    jr_draw_fbank(pn->band2);
-    /* Yei 0.1.1 (UX's mock-up 2): a small line dimmed (AF_S, capitals on rows 204..212); under it a word in Rajdhani
-     * Bold 28 (AF_K, capitals 18 px: rows 218..235, baseline 236), white, from x 9, and the number the same size in
-     * plain figures (no 7-segment) in the bars' colour, ending at x 231. EDITED (the user's version of the preset): a
-     * small white pill left of the number, centred on the capitals. Yei 0.3 (no groups, no banks): the small line the
-     * list (J-106 .. J-C80, USER) and what it comes from (J-106: 106 / 60; USER: the synth of its sound); the big one
-     * PRESET and the preset's number in its list, 1..N (PATCH / WRITE: PAGE n and its numbers, "9-16") */
-    x = cv_text(9, 0, &AF_S, JR_SYN_NAME[l], ux_mix(pn->band2, JR_WHITE, 65));
-    cv_text(x + 8, 0, &AF_S, sub, ux_mix(pn->band2, JR_WHITE, 65));   /* (no trademarks: 106, 60, J-PRO ..) */
-    cv_text(9, 35 - (int32_t)AF_K.asc, &AF_K, big, JR_WHITE);
-    x = cv_text_r(231, 35 - (int32_t)AF_K.asc, &AF_K, num, ux_mix(pn->seg, JR_WHITE, 20), pn->band2);
+    x = jr_draw_fbank(pn->band2);
+    cv_text(9, 2, &AF_S, "KNOBS", ux_mix(pn->band2, JR_WHITE, 65));
+    {
+        const aafont_t *pf = text_w(&AF_P, pgn) <= 100 ? &AF_P : &AF_J, *nf = &AF_J;
+        int32_t xe = cv_text(9, 41 - (int32_t)pf->asc, pf, pgn, pc) + 6, xm = JR_FB_L - 6, nw;
+        (void)x;
+        /* the number's centre between the page and the ENV pill (the wider: still when the bank changes); one
+         * that would touch them (PATCH's "145-152") in the room left, a size down if it must */
+        cx = (118 + JR_FB_L) / 2 + 4;
+        if (text_w(nf, num) > xm - xe)
+            nf = &AF_M;
+        nw = text_w(nf, num);
+        if (cx - nw / 2 < xe)
+            cx = xe + nw / 2;
+        if (cx + (nw + 1) / 2 > xm)
+            cx = xm - (nw + 1) / 2;
+        cv_text_in(cx - nw / 2 - 2, 41 - (int32_t)nf->asc, nw + 4, nf, num, ux_mix(pn->band2, JR_WHITE, 80), pn->band2);
+    }
     if (ed) {
-        cv_rrect(x - 54, 20, 46, 12, 3, JR_WHITE, pn->band2);
-        cv_text_in(x - 54, 20 + CAP_IN(S, 12), 46, &AF_S, "EDITED", pn->band2, JR_WHITE);
+        cv_rrect(cx - 24, 4, 48, 13, 3, JR_WHITE, pn->band2);
+        cv_text_in(cx - 24, 4 + CAP_IN(S, 13), 48, &AF_S, "EDITED", pn->band2, JR_WHITE);
+    } else if (sub[0]) {
+        cv_text_in(cx - 30, 4 + CAP_IN(S, 13), 60, &AF_S, sub, ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
     }
     cv_blit(0, 240 - JR_FOOT_H);
 }
@@ -2061,7 +2108,7 @@ static void jr_draw_center(const yei_panel_t *pn)
         else
             jr_center_knobs(pn);
         cv_oy = 0;
-        cv_blit(0, (uint32_t)(24 + JR_BAND_H + y0));
+        cv_blit(0, (uint32_t)(JR_HEAD_H + JR_BAND_H + y0));
     }
 }
 

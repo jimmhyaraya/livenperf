@@ -29,7 +29,7 @@ static void yhk_text(int32_t x1, const char *s, uint32_t flags)
 }
 static void yhk_blit(uint32_t y)
 {
-    if (y >= 201u) {
+    if (y >= 195u) {                                    /* (0.4, screen B: the footer from row 195) */
         strcpy(yfoot, ypend);
         yfoot_cut = ypend_cut;
         yfoot_x1 = ypend_x1;
@@ -700,16 +700,16 @@ int main(int argc, char **argv)
                 smk_fbank = 0;
                 ydraw();
                 memcpy(s0, host_screen, sizeof s0);
-                q = host_screen[(201 + 2) * 240 + JR_FB_X + 13];
+                q = host_screen[(195 + 17) * 240 + 229];
                 q = (uint16_t)(q >> 8 | q << 8);
-                ok &= q == RGB(240, 240, 240);
+                ok &= q == RGB(235, 235, 235);
                 smk_fbank = 1;
                 ydraw();
-                q = host_screen[(201 + 2) * 240 + JR_FB_X + 13];
+                q = host_screen[(195 + 17) * 240 + 229];
                 q = (uint16_t)(q >> 8 | q << 8);
                 ok &= q == YEI_FX_COL && memcmp(s0, host_screen, sizeof s0);
                 for (k = 0; k < 240u * 240u; k++)       /* (nothing else moved) */
-                    if (s0[k] != host_screen[k] && (k / 240u < 201u || k % 240u < (uint32_t)JR_FB_X))
+                    if (s0[k] != host_screen[k] && (k / 240u < 195u || k % 240u < (uint32_t)JR_FB_L))
                         ok = 0;
                 if (pg == 3u)
                     yshot("pads_j106_fx_bank");
@@ -1046,6 +1046,27 @@ int main(int argc, char **argv)
     jr_hot = 4;
     ydraw();
     yshot("j106_vcf");
+    {   /* Yei 0.4, screen B: the battery upright with its percent (the SMK-37's discharge table); USB: the bolt */
+        int32_t p0, p1, p2, p3, pu;
+        usb.config = 0;
+        song.batt_raw = 651, p0 = jr_batt_pct();
+        song.batt_raw = 610, p1 = jr_batt_pct();
+        ydraw();
+        yshot("batt_57");
+        song.batt_raw = 570, p2 = jr_batt_pct();
+        ydraw();
+        yshot("batt_19");
+        song.batt_raw = 555, p3 = jr_batt_pct();
+        ydraw();
+        yshot("batt_7");
+        usb.config = 1;
+        pu = jr_batt_pct();
+        song.batt_raw = 0;
+        ydraw();
+        ycheck(p0 == 100 && p1 == 57 && p2 == 19 && p3 >= 0 && p3 < 15 && pu == -1,
+               "Yei 0.4: battery percent from the SMK's table (100 57 19 <15; USB none)") ||
+            printf("yei:   %d %d %d %d %d\n", (int)p0, (int)p1, (int)p2, (int)p3, (int)pu);
+    }
     jr_page = 1;
     jr_hot = 1;
     ydraw();
@@ -1088,14 +1109,14 @@ int main(int argc, char **argv)
     jr_ppage = 18;                                      /* J-106 145-152 (C-) */
     ydraw();
     yshot("j106_patch");
-    ycheck(!strcmp(yfoot, "FADERS|ENV|J-106|60|PAGE 19|145-152|") && !yfoot_cut && yfoot_x1 <= 232,
-           "Yei 0.3: PATCH's footer: J-106 60, PAGE 19, 145-152") || printf("yei:   footer %s\n", yfoot);
+    ycheck(!strcmp(yfoot, "FADERS|ENV|KNOBS|PATCH|145-152|J-106|") && !yfoot_cut && yfoot_x1 <= 232,
+           "Yei 0.4: PATCH's footer (screen B): PATCH, 145-152, J-106") || printf("yei:   footer %s\n", yfoot);
     jr_patch = 0;
     jr_write = 1;
     jr_ppage = 0;
     ydraw();
     yshot("j106_write");
-    ycheck(!strcmp(yfoot, "FADERS|ENV|USER|PAGE 1|1-8|"), "Yei 0.3: WRITE's footer: USER, PAGE 1, 1-8") || printf("yei:   footer %s\n", yfoot);
+    ycheck(!strcmp(yfoot, "FADERS|ENV|KNOBS|WRITE|1-8|USER|"), "Yei 0.4: WRITE's footer (screen B): WRITE, 1-8, USER") || printf("yei:   footer %s\n", yfoot);
     jr_write = 0;
     {   /* Yei 0.3: the footer: the list, PRESET and the number in it (no GROUP, no BANK); the widest: 256 EDITED */
         int ok;
@@ -1103,18 +1124,18 @@ int main(int argc, char **argv)
         yei_store_save(255u);
         ydraw();
         yshot("j106_footer_256");
-        ok = !strcmp(yfoot, "FADERS|ENV|J-106|60|PRESET|256|EDITED|") && !yfoot_cut && yfoot_x1 <= 232;
-        ycheck(ok, "Yei 0.3: footer: J-106 60, PRESET, 256, EDITED: fits, nothing cut") || printf("yei:   footer %s\n", yfoot);
+        ok = !strcmp(yfoot, "FADERS|ENV|KNOBS|VCF|256|EDITED|") && !yfoot_cut && yfoot_x1 <= 232;
+        ycheck(ok, "Yei 0.4: footer (screen B): VCF, 256, EDITED: fits, nothing cut") || printf("yei:   footer %s\n", yfoot);
         yei_store_reset(255u);
         yload(YEI_GO * 64u + 12u);                       /* J-FISA 13 */
         ydraw();
         yshot("jcombo_footer_13");
-        ycheck(!strcmp(yfoot, "FADERS|ENV|J-FISA|PRESET|13|"), "Yei 0.3: footer: J-FISA, PRESET, 13") || printf("yei:   footer %s\n", yfoot);
+        ycheck(!strcmp(yfoot, "FADERS|ENV|KNOBS|VOICES|13|"), "Yei 0.4: footer (screen B): VOICES, 13") || printf("yei:   footer %s\n", yfoot);
         jr_store(13u, 0);                                /* USER 14 (J-FISA's sound) */
         ydraw();
         yshot("user_footer_14");
-        ycheck(!strcmp(yfoot, "FADERS|ENV|USER|J-FISA|PRESET|14|") && !strstr(yfoot, "GROUP") && !strstr(yfoot, "BANK"),
-               "Yei 0.3: footer: USER J-FISA, PRESET, 14") || printf("yei:   footer %s\n", yfoot);
+        ycheck(!strcmp(yfoot, "FADERS|ENV|KNOBS|VOICES|14|USER|") && !strstr(yfoot, "GROUP") && !strstr(yfoot, "BANK"),
+               "Yei 0.4: footer (screen B): VOICES, 14, USER") || printf("yei:   footer %s\n", yfoot);
         jr_patch = 1;
         jr_ppage = 1;
         ydraw();
@@ -1126,7 +1147,7 @@ int main(int argc, char **argv)
     {   /* Yei 0.1.1 (UX's mock-up 2): every preset name of every group fits the top band with its asterisk, in the
          * largest of AF_Q 46, AF_R 40, AF_P 34, AF_J 24, AF_M within 226 px (jr_draw_name); how many in each; the
          * J-106's widest in AF_Q, shown */
-        static const aafont_t *const F[5] = {&AF_Q, &AF_R, &AF_P, &AF_J, &AF_M};
+        static const aafont_t *const F[5] = {&AF_R, &AF_R, &AF_P, &AF_J, &AF_M};   /* (0.4, screen B: 40 at most) */
         char n[24];
         uint32_t g, l, best = 0, bw = 0, worst = 0, cnt[5] = {0}, all = 0, k;
         int ok = 1;
@@ -1152,7 +1173,7 @@ int main(int argc, char **argv)
                 if (YEI_GROUPS[g].engi == ENGI_JUNO && wq > bw)
                     bw = wq, best = g * YEI_GSIZE + l;
             }
-        printf("yei: widest name %u px; of %u names (with *): %u in AF_Q 46, %u AF_R 40, %u AF_P 34, %u AF_J, %u AF_M "
+        printf("yei: widest name %u px; of %u names (with *): %u -, %u AF_R 40, %u AF_P 34, %u AF_J, %u AF_M "
                "(J-106's widest in AF_Q: %u px, %c%u%u)\n", (unsigned)worst, (unsigned)all, (unsigned)cnt[0],
                (unsigned)cnt[1], (unsigned)cnt[2], (unsigned)cnt[3], (unsigned)cnt[4], (unsigned)bw,
                YEI_GROUPS[best / YEI_GSIZE].letter, (unsigned)(best % 64u / 8u + 1u), (unsigned)(best % 8u + 1u));
