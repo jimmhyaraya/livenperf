@@ -10,7 +10,7 @@
  * No sequencer (Yei): SEQ steps the chorus (OFF -> I -> II -> I+II -> OFF; held: OFF), SEQ PLAY the arpeggio's mode
  * (OFF -> UP -> DN -> .. -> CHORD -> UP; held: OFF), pads 9..12 and the ARP button (on / off) still set them directly.
  * Yei 0.3 (ux-pads-0.3, approved): pad 14 GLIDE (on / off, the time on DCO K6 PORTA), 15 UNISON (POLY <-> UNISON);
- * pads 3 and 16 are the framework's (MANUAL, SYNTH), HOLD the NOTE REPEAT button's, the ARP the ARP button's. */
+ * pads 3 and 16 are the framework's (TAP, SYNTH), HOLD the NOTE REPEAT button's, the ARP the ARP button's. */
 #include "yei_panels_common.h"
 /* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
  * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */

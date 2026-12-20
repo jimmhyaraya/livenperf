@@ -24,7 +24,7 @@
  *               (J-106: 65-128 ..), past a list's ends the list before / after (USER too; an empty one is skipped)
  *   LISTS       (Yei 0.3: no groups, no banks for the player) each synth's presets numbered 1..N in a row: J-106 1..256
  *               (its groups A B C D), J-MINI (M), J-PRO (P), J-FISA (O), J-C80 (E); the user's sounds USER 1..32 (U).
- *               SYNTH, or < / > held: the next / previous list (J-106 J-MINI J-PRO J-FISA J-C80 USER, round), on its
+ *               SYNTH, or < / > held: the next / previous list (J-106 J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 USER, round), on its
  *               preset played last (RAM), else its first. MIDI Program Change n: the list's n + 1
  *   PATCH       tap: the PATCH layer; held: the menu (Felucca's HOME; Yei: RESTORE ALL there). < / > and K4 on Felucca
  *               pages: the presets of the list being played (round inside it), in the order yei_order_at gives
@@ -770,7 +770,7 @@ static void jr_patch_step(int32_t d)
         jr_load(idx);
 }
 
-/* Yei 0.3: SYNTH (pad 16) and < / > held (JR_LR_HOLD): the next / previous list, J-106 J-MINI J-PRO J-FISA J-C80 USER
+/* Yei 0.3: SYNTH (pad 16) and < / > held (JR_LR_HOLD): the next / previous list, J-106 J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 USER
  * (round; USER skipped while it holds nothing, a synth missing from the build too). It loads the list's preset played
  * last (jr_last, RAM: from power-on), else its first in the < / > order (yei_store.c: the user's order; 1 as shipped),
  * the list's name shown. jr_synth_of: the list (0..5) being played */
@@ -984,7 +984,7 @@ static void yei_manual(void)
 
 /* Yei 0.3: the pads the framework keeps on every synth, whatever the panel's table holds there (yei_panel.h):
  * pad 1 KNOBS, pad 3 TAP (0.4: TAP TEMPO; MANUAL before), pad 16 SYNTH (the next list: J-106 J-MINI J-PRO J-FISA
- * J-C80 USER, jr_synth_jump) */
+ * J-C80 J-CZ1 J-B3 USER, jr_synth_jump) */
 /* (Yei 0.3, QA YEI-L-01) a pad that would load another preset (or the same again) over an unsaved edit (the asterisk):
  * the first tap only warns, a second tap of the same pad within 2 s goes (an edit is never lost to a stray tap on the
  * pad row; < > and Program Change load at once, as before). 1: go */

@@ -7,7 +7,7 @@
  *            FILTER:  BRILLIANCE (the low-pass cutoff), RESONANCE, HPF (the high-pass cutoff), INITIAL LEVEL (signed),
  *                     ATTACK LEVEL (ENV > FLT, signed), LFO RATE, LFO > PITCH, LFO > FILTER
  *            FX:      J-106's
- *   PADS     (Yei 0.3, ux-pads-0.3 D3) KNOBS RANGE (MANUAL: the framework's) | I SAW, I PULSE, I SINE: layer I's
+ *   PADS     (Yei 0.3, ux-pads-0.3 D3) KNOBS RANGE (TAP: the framework's) | I SAW, I PULSE, I SINE: layer I's
  *            waves, each on / off (one always stays on) | II SAW, II PULSE, II SINE: layer II's | UNISON (POLY <->
  *            UNISON) | CHORUS (on / off, the amount on LAYERS K1 kept) | MONO (POLY <-> LEGATO) | LFO TRIG | GLIDE
  *            (on / off, the time on LAYERS K8 kept) | LFO WAVE: SINE -> SAW -> SQUARE -> S&H | (SYNTH: the

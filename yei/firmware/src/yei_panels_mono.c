@@ -10,7 +10,7 @@
  *            FX:     J-106's
  *   Changed from the design, to what the engine has: K3 (the design's INTERVAL) is PULSE WIDTH (P_ED_FX,
  *   eng_ladder.c ladder_shape: the PULSE wave's width, 5.0 = square).
- *   PADS     KNOBS RANGE (MANUAL: the framework's) | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
+ *   PADS     KNOBS RANGE (TAP: the framework's) | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
  *            OSC 2 +7 +12 -12 (its interval; the lit one again: unison) | LEGATO (on: MONO legato, off: MONO, each
  *            note retriggered; J-MINI is never POLY: every preset of group M loads MONO or LEGATO, eng_ladder.c) |
  *            LFO TRIG | OSC 3 (on / off, its level on K6 kept) | LFO WAVE (SINE SAW SQUARE S&H) | (SYNTH: the

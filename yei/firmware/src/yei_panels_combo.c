@@ -11,7 +11,7 @@
  *            FX:      J-106's
  *   Changed from the design, to what the engine has: ROT SPEED is ROTARY's SLOW / FAST (SEQ PLAY); BRIGHT is TOP
  *   (K4 of VOICES); K4 / K5 / K8 of VIBRATO are VIB DELAY, CHORUS and GLIDE.
- *   PADS     (Yei 0.3, ux-pads-0.3 D2) KNOBS RANGE (MANUAL: the framework's) | VIB ON (LFO > PITCH on / off, the
+ *   PADS     (Yei 0.3, ux-pads-0.3 D2) KNOBS RANGE (TAP: the framework's) | VIB ON (LFO > PITCH on / off, the
  *            depth kept) | PERC (on / off, the kind on K5 kept: 2ND first) | ROTARY (OFF -> SLOW -> FAST) | BASS (the
  *            bass manual: an octave down, MONO legato; again: back, POLY) | the 8 COMBO registrations (eng_wheel.c
  *            DRW_REG 16..23): SOLO (C-FLT), GARAGE (C-FUL), SKA (C-STR), SURF (C-RED), PSYCH (C-MIX), BRIGHT (C-248),
