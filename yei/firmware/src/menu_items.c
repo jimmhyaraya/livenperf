@@ -51,7 +51,7 @@ static const char *const MI_NAME[MI_COUNT] = {"COLOR", "STYLE", "LARGE", "ANIM",
 #if YEI
                                               "SYNTH", "CURVE", "MIN", "MAX", "BEND",
 #endif
-                                              "MIDI IN", "T1 CHANNEL", "T2 CHANNEL", "T3 CHANNEL", "T4 CHANNEL",
+                                              "MIDI IN", YEI ? "MIDI CHANNEL" : "T1 CHANNEL", "T2 CHANNEL", "T3 CHANNEL", "T4 CHANNEL",
                                               "AUTO SELECT", "SCREEN WAKE", "LEARN CLEAR", "USB SERIAL", "RESTORE LAST", "HELP",
 #if FELUCCA_CPU2
                                               "2ND CORE",
@@ -88,12 +88,17 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_DISPLAY,                                                           /* SCOPE (1.2) */
     MTAB_DISPLAY,                                                           /* HOME (1.3) */
 #endif
+#if YEI                                 /* (0.4, QA: Felucca's layer hold, FX LATCH and BPM LOCK have no use: the */
+    MTAB_COUNT, MTAB_CONTROL, MTAB_COUNT, MTAB_COUNT,                       /* Yei's holds are fixed, no FX layer, TAP */
+#else                                                                       /* tempo) HOLD KNOB ACCEL FX LATCH BPM LOCK */
     MTAB_CONTROL, MTAB_CONTROL, MTAB_CONTROL, MTAB_CONTROL,                 /* HOLD KNOB ACCEL FX LATCH BPM LOCK */
+#endif
 #if YEI                                 /* (0.4, JJ: only synths) no scale LEDs, step entry, click or count-in: no
                                          * sequencer */
     MTAB_COUNT,                                                             /* SCALE LEDS */
     MTAB_COUNT, MTAB_COUNT,                                                 /* STEP PREVIEW, CHORD ENTRY */
-    MTAB_CONTROL,                                                           /* SELECT (1.5.5) */
+    MTAB_COUNT,                                                             /* SELECT (0.4, QA: the SMK has no SELECT
+                                                                             * knob on the panel's screen) */
     MTAB_AUDIO, MTAB_AUDIO, MTAB_COUNT, MTAB_COUNT, MTAB_COUNT,             /* SPEAKER EQ, USB LEVEL; CLICK, CLICK LEVEL,
                                                                              * COUNT-IN none */
 #else
@@ -118,9 +123,17 @@ static const uint8_t MI_TAB[MI_COUNT] = {
 #endif
     MTAB_MIDI,                                                              /* SCREEN WAKE (1.5.5: DISPLAY is full) */
     MTAB_MIDI,                                                              /* LEARN CLEAR (1.5) */
+#if YEI                                 /* (0.4, QA) RESTORE LAST: Felucca's project autosave (the Yei starts its own
+                                         * way, jr_boot); no second core */
+    MTAB_SYSTEM, MTAB_COUNT, MTAB_SYSTEM,                                   /* USB SERIAL, RESTORE LAST, HELP */
+#if FELUCCA_CPU2
+    MTAB_COUNT,                                                             /* 2ND CORE */
+#endif
+#else
     MTAB_SYSTEM, MTAB_SYSTEM, MTAB_SYSTEM,                                  /* USB SERIAL, RESTORE LAST, HELP (1.5) */
 #if FELUCCA_CPU2
     MTAB_SYSTEM,                                                            /* 2ND CORE (1.6.1) */
+#endif
 #endif
     MTAB_SYSTEM,                                                            /* CALIBRATION */
 #if YEI
@@ -253,6 +266,15 @@ static const char *const SELECT_N[SEL_N] = {"BPM", "PAGE", "MODW", "VEL"};
 static uint8_t velo_pick;
 static const char *const VELO_SYN_N[VELO_NSYN] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "J-CZ1", "J-B3"};
 static const char *const VELO_CRV_N[VELO_N] = {"OFF", "SOFT", "LINEAR", "HARD", "S", "EXTRA SOFT", "EXTRA HARD"};
+/* (0.4, QA: the row steps them softest to hardest, OFF first; the saved codes stay yei_velo.h's) */
+static const uint8_t VELO_CRV_AT[VELO_N] = {VELO_OFF, VELO_XSOFT, VELO_SOFT, VELO_NORMAL, VELO_S, VELO_HARD, VELO_XHARD};
+static uint32_t velo_crv_pos(uint32_t c)
+{
+    uint32_t k;
+    for (k = 0; k < VELO_N && VELO_CRV_AT[k] != c; k++)
+        ;
+    return k % VELO_N;
+}
 #define MI_VELO(row) ((row) >= MI_VSYN && (row) <= MI_VBEND)
 #else
 #define MI_VELO(row) 0
@@ -291,7 +313,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_TCH1: case MI_TCH2: case MI_TCH3: case MI_TCH4: return mch_get(row - MI_TCH1);
 #if YEI
     case MI_VSYN: return velo_pick % VELO_NSYN;
-    case MI_VCRV: return velo_get(velo_pick % VELO_NSYN);
+    case MI_VCRV: return velo_crv_pos(velo_get(velo_pick % VELO_NSYN));
     case MI_VMIN: return velo_lo(velo_pick % VELO_NSYN) - 1u;
     case MI_VMAX: return velo_hi(velo_pick % VELO_NSYN) - 1u;
     case MI_VBEND: return bend_get(velo_pick % VELO_NSYN) - 1u;
@@ -324,7 +346,7 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_MIDIIN: return N_ROUTE[v % NELEM(N_ROUTE)];
 #if YEI
     case MI_VSYN: return VELO_SYN_N[v % VELO_NSYN];
-    case MI_VCRV: return VELO_CRV_N[v % VELO_N];
+    case MI_VCRV: return VELO_CRV_N[VELO_CRV_AT[v % VELO_N]];
     case MI_VBEND: {                                   /* "2 ST" .. "12 ST" */
         static char bb[8];
         fmt_int(bb, (int32_t)(v % 12u) + 1);
@@ -412,7 +434,7 @@ static void menu_put(uint32_t row, uint32_t v)
 #if YEI
     case MI_VSYN: velo_pick = (uint8_t)(v % VELO_NSYN); break;
     case MI_VCRV:                                      /* (at once: voice.c; the settings' bytes too, for the save) */
-        velo_set(velo_pick % VELO_NSYN, v);
+        velo_set(velo_pick % VELO_NSYN, VELO_CRV_AT[v % VELO_N]);
         velo_export(favorites.factory[VELO_ROW]);
         break;
     case MI_VMIN:                                      /* (0.3: MIN over MAX pushes MAX up, and MAX under MIN MIN down) */

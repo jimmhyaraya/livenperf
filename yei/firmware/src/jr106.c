@@ -614,8 +614,15 @@ static void jr_knobs(void)
     uint32_t j;
     for (j = 0; j < 8u; j++) {
         int32_t s = j ? panel_enc(ROLE[j]) : fm1_enc_take(SMK_ENC_MASTER);
-        if (s)
-            jr_turn(j, s);                              /* (jr_kaccel: the Jr-106's own acceleration) */
+        if (!s)
+            continue;
+        if (jr_write)                                   /* (0.4, QA UI-06: WRITE saved what a knob changed unseen: */
+            continue;                                   /* the knobs wait; in PATCH a knob leaves the list for the */
+        if (jr_patch) {                                 /* bars, so what it does shows) */
+            jr_patch = 0;
+            ui.force = 1;
+        }
+        jr_turn(j, s);                                  /* (jr_kaccel: the Jr-106's own acceleration) */
     }
 }
 
@@ -1495,6 +1502,11 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
             go_home();                                  /* track: PATCH goes straight back to the panel's screen */
             *home = BT_NONE;
         }
+        if (YEI && *kb && jr_track() && !ui.home && !ui.menu && !ui.confirm && !name_on()) {
+            go_home();                                  /* (0.4, QA UI-07: KNOB BANK on ARP's page opened MENU; */
+            *kb = 0;                                    /* the panel's screen, where it changes page) */
+            ui.force = 1;
+        }
         return 0;
     }
     jr_was = 1;
@@ -2172,6 +2184,11 @@ static void jr_boot(void)
             t->p[P_MUTE] = 1;
     }
     song.sel = 0;
+#if YEI
+    rp_put(RP_CLICK, 0);                                /* (0.4, QA: a CLICK, a COUNT-IN or AUTO SELECT set on 0.3 */
+    rp_put(RP_COUNTIN, 0);                              /* stays off: their rows are gone, only synths) */
+    ui_rec_prefs &= (uint8_t)~(PREF_MIDI_FOLLOW >> 8);
+#endif
     {
         uint32_t c = jr_cur(TSEL);
         jr_plist = (uint8_t)jr_list_cur(TSEL);

@@ -6,7 +6,8 @@
 
 **Only synths**
 - **Two new synths**: **J-CZ1** (phase distortion, after the classic 1980s digital synths: 8 waves, DCW, ring,
-  unison; cyan) and **J-B3** (tonewheel organ: drawbars, percussion, rotary; amber), 24 presets each with INIT last.
+  unison; cyan) and **J-B3** (tonewheel organ: 16 drawbar registrations with three adjustable groups, percussion, key click,
+  rotary; amber), 24 presets each with INIT last.
   SYNTH, < > held and PATCH go J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, USER. Each has its own pages, pads,
   colour and velocity settings, and the web editor shows them.
 - **What a synth does not use is gone**: the inherited drum kits, grooves, patterns, samples and their menus
@@ -18,7 +19,8 @@
 - **PARA shows every parameter**: a tap lists the eight knobs of all three pages with their values; a tap again, or
   another page, goes back to the bars.
 - **MENU > VELO > BEND** sets each synth's pitch bend range, 1 to 12 semitones (factory 2).
-- **Two more velocity curves**: EXTRA SOFT and EXTRA HARD.
+- **Two more velocity curves**: EXTRA SOFT and EXTRA HARD. The CURVE row now goes from OFF to the softest and on
+  to the hardest: OFF, EXTRA SOFT, SOFT, LINEAR, S, HARD, EXTRA HARD.
 - **HOLD** works as in 0.2 (it sustains the chord also without the arpeggiator); turning the arpeggiator off now also
   releases the notes it held, and HOLD stays on for the next chord.
 - **J-FISA VIBRATO page, knob 3 = ROTARY** (OFF, SLOW, FAST).
@@ -31,7 +33,12 @@
   big.
 - **KNOBS (pad 1) in the page's colour** again, as in 0.2; **the PADS page stays** when you change synth.
 - **The envelope view** (moving a fader on ENV) stays about 2 s.
-- **No DISPLAY tab** in MENU: the synth screen has fixed settings.
+- **MENU only has what a synth uses**: no DISPLAY tab (the synth screen has fixed settings), and no HOLD, FX LATCH,
+  BPM LOCK, SELECT or RESTORE LAST; T1 CHANNEL is now MIDI CHANNEL. A CLICK, COUNT-IN or AUTO SELECT left on by 0.3
+  is turned off.
+- **FX, GLOBE and SCALE stay on the synth**: FX opens the synth's FX page; GLOBE and SCALE (and BT, KNOB BANK on the
+  arpeggiator's settings) go back to the synth screen. The knob next to the arpeggiator's settings no longer changes
+  preset, and turning a knob in PATCH goes back to the bars.
 
 **Sound**
 - **Factory sounds closer to the originals**: J-MINI, J-PRO, J-FISA and J-C80 load with REVERB, DELAY and DRIVE at 0;

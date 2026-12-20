@@ -1490,7 +1490,7 @@ int main(int argc, char **argv)
     ycheck(menu_get(MI_VSYN) < VELO_NSYN && velo_get(0) == VELO_OFF && velo_get(1) == VELO_HARD,
            "VELO: the defaults (J-106 OFF, the others HARD)");
     menu_put(MI_VSYN, 1);
-    menu_put(MI_VCRV, VELO_SOFT);
+    menu_put(MI_VCRV, velo_crv_pos(VELO_SOFT));   /* (0.4: the row's order, softest to hardest) */
     menu_put(MI_VMIN, 19u);
     menu_put(MI_VMAX, 109u);
     ycheck(velo_get(1) == VELO_SOFT && velo_get(0) == VELO_OFF && favorites.factory[VELO_ROW][VELO_AT + 1] == 2u &&
@@ -1546,7 +1546,7 @@ int main(int argc, char **argv)
     ui.force = 1;
     ydraw();
     yshot("menu_first");
-    ui.menu_sel = MI_SELECT;
+    ui.menu_sel = MI_ACCEL;
     mt.pos = (int16_t)(MTAB_CONTROL * MT_ONE);
     ui.force = 1;
     ydraw();
@@ -1557,11 +1557,13 @@ int main(int argc, char **argv)
         for (k = 0; k < 2u * mtab_rows(MTAB_CONTROL); k++) {
             menu_move(1);
             bad |= MI_TAB[ui.menu_sel] != MTAB_CONTROL;
-            seen |= ui.menu_sel == MI_SELECT ? 1u : ui.menu_sel == MI_SCLLED || ui.menu_sel == MI_PREVIEW ? 2u : 0u;
+            seen |= ui.menu_sel == MI_ACCEL ? 1u : ui.menu_sel == MI_SCLLED || ui.menu_sel == MI_PREVIEW || ui.menu_sel == MI_SELECT ||
+                    ui.menu_sel == MI_HOLD || ui.menu_sel == MI_LATCH || ui.menu_sel == MI_BPMLOCK ? 2u : 0u;
         }
         ycheck(!bad && seen == 1u && MI_TAB[MI_CLICK] >= MTAB_COUNT && MI_TAB[MI_COUNTIN] >= MTAB_COUNT &&
-               MI_TAB[MI_TCH2] >= MTAB_COUNT && MI_TAB[MI_MFOLLOW] >= MTAB_COUNT && MI_TAB[MI_TCH1] == MTAB_MIDI,
-               "MENU (0.4): no SCALE LEDS, STEP PREVIEW, CHORD ENTRY, CLICK, COUNT-IN, T2-T4, AUTO SELECT; PRESETS skips them");
+               MI_TAB[MI_TCH2] >= MTAB_COUNT && MI_TAB[MI_MFOLLOW] >= MTAB_COUNT && MI_TAB[MI_TCH1] == MTAB_MIDI &&
+               MI_TAB[MI_RESTORE] >= MTAB_COUNT,
+               "MENU (0.4): no SCALE LEDS, STEP PREVIEW, CHORD ENTRY, CLICK, COUNT-IN, T2-T4, AUTO SELECT, HOLD, FX LATCH, BPM LOCK, SELECT, RESTORE LAST; PRESETS skips them");
         ui.menu_sel = (uint8_t)mtab_first(MTAB_MIDI);
         mt.pos = (int16_t)(MTAB_MIDI * MT_ONE);
         ui.force = 1;
