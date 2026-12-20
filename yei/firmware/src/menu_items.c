@@ -113,7 +113,8 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_VELO, MTAB_VELO, MTAB_VELO, MTAB_VELO, MTAB_VELO,                  /* VELO SYNTH, CURVE (Yei 0.2), MIN, MAX (0.3),
                                                                              * BEND (0.4) */
 #endif
-    MTAB_MIDI,                                                              /* MIDI IN (1.2) */
+    YEI ? MTAB_COUNT : MTAB_MIDI,                                           /* MIDI IN (1.2; Yei 0.4, QA R-02: always
+                                                                             * TRACK, jr_boot: MIDI CHANNEL decides) */
 #if YEI                                 /* (0.4) one instrument: T1 CHANNEL only, no AUTO SELECT */
     MTAB_MIDI, MTAB_COUNT, MTAB_COUNT, MTAB_COUNT,                          /* T1 CHANNEL; T2..T4 none */
     MTAB_COUNT,                                                             /* AUTO SELECT none */

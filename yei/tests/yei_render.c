@@ -1592,6 +1592,9 @@ int main(int argc, char **argv)
             bad += TSEL->v[k].s[4] == (-2147483647 - 1);
         ycheck(TSEL->engine == ENGI_JUNO && !bad, "Yei 0.4 (QA A-01): J-CZ1 then J-106: no voice keeps J-CZ1's state");
     }
+    /* Yei 0.4 (QA R-02): MIDI IN is TRACK (MENU > MIDI CHANNEL decides), its row hidden. (R-01's autosave needs the
+     * flash: this build has none, QA's harness checks it) */
+    ycheck(song.g[G_ROUTE] == 5 && MI_TAB[MI_MIDIIN] == MTAB_COUNT, "Yei 0.4 (QA R-02): MIDI IN is TRACK, its row hidden");
     {   /* Yei 0.4 (QA UI-01..03): of Felucca's pages only ARP's; from it BT, GLOBE, SCALE: the panel's screen (no SLOT
          * page writing the USER slots), FX: the panel's FX page; no flash written */
         uint32_t ok = 1, k;

@@ -37,7 +37,8 @@
 - **Power-on comes back to the last preset you played** (RESTORE LAST is always on; it is kept about 10 s after you
   stop playing).
 - **MENU only has what a synth uses**: no DISPLAY tab (the synth screen has fixed settings), and no HOLD, FX LATCH,
-  BPM LOCK, SELECT or RESTORE LAST; T1 CHANNEL is now MIDI CHANNEL. A CLICK, COUNT-IN or AUTO SELECT left on by 0.3
+  BPM LOCK, SELECT, RESTORE LAST or MIDI IN; T1 CHANNEL is now MIDI CHANNEL, the channel the synth listens to
+  (1-16 or OMNI; channel 1 by default). A CLICK, COUNT-IN or AUTO SELECT left on by 0.3
   is turned off.
 - **FX, GLOBE and SCALE stay on the synth**: FX opens the synth's FX page; GLOBE and SCALE (and BT, KNOB BANK on the
   arpeggiator's settings) go back to the synth screen. The knob next to the arpeggiator's settings no longer changes

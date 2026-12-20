@@ -1309,6 +1309,9 @@ static struct {
     uint32_t t, last, poll;                      /* fm1_ms: seen changed / busy, the last write, the last check */
     uint32_t writes;                             /* (written since power-on: the host tests count them) */
     uint8_t wrote, err;                          /* a write since power-on (last is valid); the last one failed */
+#if YEI
+    uint32_t pid;                                /* the preset (track 1's engine, number, U slot) written last */
+#endif
 } as __attribute__((section(".pool")));
 
 static uint32_t as_mix(uint32_t h, const void *p, uint32_t n)   /* FNV-1a, continued */
@@ -1349,6 +1352,16 @@ static uint32_t autosave_sig(void)
     return as_mix(h, proj_name, sizeof proj_name);
 }
 
+#if YEI
+/* Yei 0.4 (QA R-01): the preset itself, so a preset change is kept after AS_IDLE_MS even inside AS_GAP_MS (power-on
+ * goes back to the preset last played); each still waits the 10 s idle, so browsing presets writes at most once
+ * per preset left alone that long */
+static uint32_t as_pid(void) { return trk[0].eng_req | (uint32_t)trk[0].preset << 8 | (uint32_t)trk[0].user << 16; }
+#define AS_NEW_PRESET (!as.err && as_pid() != as.pid)
+#else
+#define AS_NEW_PRESET 0
+#endif
+
 /* nothing going on that an erase (the audio stopped ~40 ms) would be heard in, or would race */
 static int autosave_quiet(void)
 {
@@ -1379,7 +1392,7 @@ static void autosave_poll(void)
         return;
     }
     if (sig == as.saved || (ui_prefs & PREF_RESTORE_OFF) || fm1_ms - as.t < AS_IDLE_MS ||
-        (as.wrote && fm1_ms - as.last < (as.err ? AS_RETRY_MS : AS_GAP_MS)))
+        (as.wrote && fm1_ms - as.last < (as.err ? AS_RETRY_MS : AS_GAP_MS) && !AS_NEW_PRESET))
         return;
     as.last = fm1_ms;
     as.wrote = 1;
@@ -1389,6 +1402,9 @@ static void autosave_poll(void)
     if (!as.err) {
         as.saved = sig;
         as.writes++;
+#if YEI
+        as.pid = as_pid();
+#endif
     }
 #endif
 }
@@ -1416,6 +1432,9 @@ static int autosave_boot(int allowed)
     (void)allowed;
 #endif
     as.saved = as.seen = autosave_sig();
+#if YEI
+    as.pid = as_pid();
+#endif
     as.t = fm1_ms;
     return rc;
 }
