@@ -57,7 +57,7 @@ static uint32_t sine_preset(void)
 {
     uint32_t i;
     for (i = 0; i < ENGINES[ENGI_DUAL]->npresets; i++)
-        if (!strcmp(ENGINES[ENGI_DUAL]->presets[i].name, "SINE LEAD"))
+        if (!strcmp(ENGINES[ENGI_DUAL]->presets[i].name, "Sine Lead"))
             return i;
     return 0;
 }

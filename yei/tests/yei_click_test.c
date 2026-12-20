@@ -192,7 +192,7 @@ static void steal(const char *what, uint32_t e, const char *pre)
 {
     uint32_t i;
     fresh(e, pre);
-    load(1, ENGI_DUAL, "SINE LEAD");
+    load(1, ENGI_DUAL, "Sine Lead");
     trk[0].p[P_VOICE] = trk[1].p[P_VOICE] = V_POLY;
     for (i = 0; i < 5u; i++)
         trk_note_on(&trk[0], 40 + 7 * i, 110);
@@ -224,60 +224,60 @@ int main(void)
     X(P_E4, 50);
     pjump("J-106 RES 0 -> 120, CUT 50", ENGI_JUNO, "", 40, P_E5, 0, 120, 0);
     X(P_E6, 110);
-    pjump("J-MINI CUT 30 -> 100, EMPH 110", ENGI_LADDER, "INIT", 40, P_E5, 30, 100, 0);
+    pjump("J-MINI CUT 30 -> 100, EMPH 110", ENGI_LADDER, "Init", 40, P_E5, 30, 100, 0);
     X(P_E6, 110);
-    pjump("J-MINI CUT 100 -> 30, EMPH 110", ENGI_LADDER, "INIT", 40, P_E5, 100, 30, 0);
-    pjump("J-MINI EMPH 0 -> 127", ENGI_LADDER, "INIT", 40, P_E6, 0, 127, 0);
+    pjump("J-MINI CUT 100 -> 30, EMPH 110", ENGI_LADDER, "Init", 40, P_E5, 100, 30, 0);
+    pjump("J-MINI EMPH 0 -> 127", ENGI_LADDER, "Init", 40, P_E6, 0, 127, 0);
     X(P_E7, 110);
-    pjump("J-PRO CUT 30 -> 100", ENGI_POLYMOD, "INIT", 40, P_E6, 30, 100, 0);
-    pjump("J-PRO RES 0 -> 127", ENGI_POLYMOD, "INIT", 40, P_E7, 0, 127, 0);
+    pjump("J-PRO CUT 30 -> 100", ENGI_POLYMOD, "Init", 40, P_E6, 30, 100, 0);
+    pjump("J-PRO RES 0 -> 127", ENGI_POLYMOD, "Init", 40, P_E7, 0, 127, 0);
     X(P_E5, 110);
-    pjump("J-C80 BRI 20 -> 100, RES high", ENGI_DUAL, "DUAL BRASS", 40, P_E4, 20, 100, 0);
-    pjump("J-C80 RES 0 -> 127", ENGI_DUAL, "DUAL BRASS", 40, P_E5, 0, 127, 0);
+    pjump("J-C80 BRI 20 -> 100, RES high", ENGI_DUAL, "Dual Brass", 40, P_E4, 20, 100, 0);
+    pjump("J-C80 RES 0 -> 127", ENGI_DUAL, "Dual Brass", 40, P_E5, 0, 127, 0);
     /* (on a sine, whose own steepest step is small: the most sensitive to a coefficient's step) */
     X(P_E5, 120);
-    pjump("J-C80 SINE LEAD: BRI 20 -> 110, RES 120", ENGI_DUAL, "SINE LEAD", 40, P_E4, 20, 110, 0);
-    pjump("J-C80 SINE LEAD: RES 0 -> 127", ENGI_DUAL, "SINE LEAD", 40, P_E5, 0, 127, 0);
+    pjump("J-C80 SINE LEAD: BRI 20 -> 110, RES 120", ENGI_DUAL, "Sine Lead", 40, P_E4, 20, 110, 0);
+    pjump("J-C80 SINE LEAD: RES 0 -> 127", ENGI_DUAL, "Sine Lead", 40, P_E5, 0, 127, 0);
     X(P_E0, 1);
-    pjump("J-MINI TRI: CUT 20 -> 90", ENGI_LADDER, "INIT", 40, P_E5, 20, 90, 0);
+    pjump("J-MINI TRI: CUT 20 -> 90", ENGI_LADDER, "Init", 40, P_E5, 20, 90, 0);
     /* 2) the other per-block values */
     /* (a square an octave down stepping its level: at most its own edge, ~1.5x the mix's steepest step: reported) */
     pjump("J-106 SUB 0 -> 127", ENGI_JUNO, "", 40, P_E2, 0, 127, 1);
     pjump("J-106 NOISE 0 -> 127", ENGI_JUNO, "", 40, P_E3, 0, 127, 0);
     pjump("J-106 PWM 0 -> 127", ENGI_JUNO, "", 40, P_E1, 0, 127, 0);
-    pjump("J-MINI OSC2 0 -> 127", ENGI_LADDER, "INIT", 40, P_E3, 0, 127, 0);
-    pjump("J-MINI OSC3 0 -> 127", ENGI_LADDER, "INIT", 40, P_E4, 0, 127, 0);
-    pjump("J-MINI DRV 0 -> 127", ENGI_LADDER, "INIT", 40, P_E7, 0, 127, 0);
-    pjump("J-PRO MIXB 0 -> 127", ENGI_POLYMOD, "INIT", 40, P_E3, 0, 127, 0);
-    pjump("J-C80 BAL 0 -> 127", ENGI_DUAL, "DUAL BRASS", 40, P_E3, 0, 127, 0);
-    pjump("J-FISA BODY -8 -> 8", ENGI_WHEEL, "GARAGE ORG", 52, P_E2, -8, 8, 0);
-    pjump("J-FISA REG 0 -> 23 (wheels to COMBO)", ENGI_WHEEL, "GARAGE ORG", 52, P_E0, 0, 23, 0);
-    pjump("J-FISA DRV 0 -> 127", ENGI_WHEEL, "GARAGE ORG", 52, P_E6, 0, 127, 0);
+    pjump("J-MINI OSC2 0 -> 127", ENGI_LADDER, "Init", 40, P_E3, 0, 127, 0);
+    pjump("J-MINI OSC3 0 -> 127", ENGI_LADDER, "Init", 40, P_E4, 0, 127, 0);
+    pjump("J-MINI DRV 0 -> 127", ENGI_LADDER, "Init", 40, P_E7, 0, 127, 0);
+    pjump("J-PRO MIXB 0 -> 127", ENGI_POLYMOD, "Init", 40, P_E3, 0, 127, 0);
+    pjump("J-C80 BAL 0 -> 127", ENGI_DUAL, "Dual Brass", 40, P_E3, 0, 127, 0);
+    pjump("J-FISA BODY -8 -> 8", ENGI_WHEEL, "Garage Org", 52, P_E2, -8, 8, 0);
+    pjump("J-FISA REG 0 -> 23 (wheels to COMBO)", ENGI_WHEEL, "Garage Org", 52, P_E0, 0, 23, 0);
+    pjump("J-FISA DRV 0 -> 127", ENGI_WHEEL, "Garage Org", 52, P_E6, 0, 127, 0);
     pjump("J-106 chorus OFF -> I", ENGI_JUNO, "", 40, P_CHOR, 0, 1, 0);
     pjump("J-106 chorus I -> OFF", ENGI_JUNO, "", 40, P_CHOR, 1, 0, 0);
     pjump("J-106 chorus I -> II", ENGI_JUNO, "", 40, P_CHOR, 1, 2, 0);
     /* 6) a retrigger (MONO: the same voice, a new note while it sounds) */
-    retrig("J-MINI MONO retrigger (FAT STAB, its ATK 0: a snap)", ENGI_LADDER, "FAT STAB", 0);
-    retrig("J-MINI MONO retrigger (FAT STAB, ATK 20)", ENGI_LADDER, "FAT STAB", 20);
-    retrig("J-MINI MONO retrigger (SOFT BRASS)", ENGI_LADDER, "SOFT BRASS", -1);
-    retrig("J-PRO MONO retrigger (POLY PAD)", ENGI_POLYMOD, "POLY PAD", -1);
-    retrig("J-PRO MONO retrigger (INIT, ATK 20)", ENGI_POLYMOD, "INIT", 20);
-    retrig("J-C80 MONO retrigger (DUAL BRASS)", ENGI_DUAL, "DUAL BRASS", -1);
+    retrig("J-MINI MONO retrigger (FAT STAB, its ATK 0: a snap)", ENGI_LADDER, "Fat Stab", 0);
+    retrig("J-MINI MONO retrigger (FAT STAB, ATK 20)", ENGI_LADDER, "Fat Stab", 20);
+    retrig("J-MINI MONO retrigger (Soft Brass)", ENGI_LADDER, "Soft Brass", -1);
+    retrig("J-PRO MONO retrigger (Poly Pad)", ENGI_POLYMOD, "Poly Pad", -1);
+    retrig("J-PRO MONO retrigger (INIT, ATK 20)", ENGI_POLYMOD, "Init", 20);
+    retrig("J-C80 MONO retrigger (Dual Brass)", ENGI_DUAL, "Dual Brass", -1);
     retrig("J-106 MONO retrigger (ATK 20)", ENGI_JUNO, "", 20);
-    retrig("J-FISA MONO retrigger", ENGI_WHEEL, "GARAGE ORG", -1);
+    retrig("J-FISA MONO retrigger", ENGI_WHEEL, "Garage Org", -1);
     /* 6) a voice stolen by another part (the budget of NVOICE full) */
     steal("J-106 voice stolen by part 2", ENGI_JUNO, "");
-    steal("J-MINI voice stolen by part 2", ENGI_LADDER, "SOFT BRASS");
-    steal("J-PRO voice stolen by part 2", ENGI_POLYMOD, "POLY PAD");
-    steal("J-C80 voice stolen by part 2", ENGI_DUAL, "DUAL BRASS");
-    steal("J-FISA voice stolen by part 2", ENGI_WHEEL, "GARAGE ORG");
+    steal("J-MINI voice stolen by part 2", ENGI_LADDER, "Soft Brass");
+    steal("J-PRO voice stolen by part 2", ENGI_POLYMOD, "Poly Pad");
+    steal("J-C80 voice stolen by part 2", ENGI_DUAL, "Dual Brass");
+    steal("J-FISA voice stolen by part 2", ENGI_WHEEL, "Garage Org");
     /* 5) a preset load while a note sounds (the same synth: no engine switch's fade before) */
     pload("J-106 preset A11 -> another, a note sounding", ENGI_JUNO, "", ENGI_JUNO, "");
-    pload("J-MINI MINI LEAD -> SUB BASS, a note sounding", ENGI_LADDER, "MINI LEAD", ENGI_LADDER, "SUB BASS");
-    pload("J-PRO POLY PAD -> BELL MOD, a note sounding", ENGI_POLYMOD, "POLY PAD", ENGI_POLYMOD, "BELL MOD");
-    pload("J-C80 DUAL BRASS -> SINE LEAD, a note sounding", ENGI_DUAL, "DUAL BRASS", ENGI_DUAL, "SINE LEAD");
-    pload("J-FISA GARAGE ORG -> LO BASS, a note sounding", ENGI_WHEEL, "GARAGE ORG", ENGI_WHEEL, "LO BASS");
-    pload("J-C80 -> J-MINI (another synth: the engine switch's fade)", ENGI_DUAL, "DUAL BRASS", ENGI_LADDER, "MINI LEAD");
+    pload("J-MINI MINI LEAD -> SUB BASS, a note sounding", ENGI_LADDER, "Mini Lead", ENGI_LADDER, "Sub Bass");
+    pload("J-PRO POLY PAD -> BELL MOD, a note sounding", ENGI_POLYMOD, "Poly Pad", ENGI_POLYMOD, "Bell Mod");
+    pload("J-C80 DUAL BRASS -> SINE LEAD, a note sounding", ENGI_DUAL, "Dual Brass", ENGI_DUAL, "Sine Lead");
+    pload("J-FISA GARAGE ORG -> LO BASS, a note sounding", ENGI_WHEEL, "Garage Org", ENGI_WHEEL, "Lo Bass");
+    pload("J-C80 -> J-MINI (another synth: the engine switch's fade)", ENGI_DUAL, "Dual Brass", ENGI_LADDER, "Mini Lead");
     if (getenv("BENCH")) {                        /* host ns: the chorus's line written while OFF, a switching block */
         static int32_t in[CTL], l[CTL], r[CTL];
         juno_chorus_t *c = &jch[3];

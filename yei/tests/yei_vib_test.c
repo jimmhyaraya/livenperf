@@ -21,8 +21,8 @@ static int fails;
                           fails += !(ok); } while (0)
 
 static const struct { const char *name, *preset; uint32_t e; } SYN[5] = {   /* ("": the first) */
-    {"J-106", "", ENGI_JUNO}, {"J-MINI", "INIT", ENGI_LADDER}, {"J-PRO", "INIT", ENGI_POLYMOD},
-    {"J-FISA", "", ENGI_WHEEL}, {"J-C80", "SINE LEAD", ENGI_DUAL},
+    {"J-106", "", ENGI_JUNO}, {"J-MINI", "Init", ENGI_LADDER}, {"J-PRO", "Init", ENGI_POLYMOD},
+    {"J-FISA", "", ENGI_WHEEL}, {"J-C80", "Sine Lead", ENGI_DUAL},
 };
 static uint32_t preset_of(uint32_t e, const char *name)
 {

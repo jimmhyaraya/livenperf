@@ -4,7 +4,8 @@
 
 - **GLOBE opens MIDI LEARN** from the panel: press GLOBE, turn a knob, send a CC from your controller; press GLOBE
   again when done.
-- J-CZ1 presets renamed PD BRASS, PD STRINGS, PD E.PIANO, PD BASS and PD ORGAN.
+- J-CZ1 presets renamed PD Brass, PD Strings, PD E.Piano, PD Sub Bass and PD Organ.
+- Preset names of every synth written like the J-106's ("Poly Brass", "Full Organ"), acronyms kept (PD, PWM).
 
 ## LIVEnPERF Yei Edition 0.4 (beta, test) — December 2026
 

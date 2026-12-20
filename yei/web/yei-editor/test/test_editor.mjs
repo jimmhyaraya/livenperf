@@ -107,7 +107,7 @@ try {
   ok(r[0].lbl === "J-106 1" && r[63].lbl === "J-106 64" && r[64].lbl === "J-106 65" && r[255].lbl === "J-106 256" &&
      r[256].lbl === "J-MINI 1" && r[256 + 48].lbl === "J-FISA 1" && r[r.length - 1].lbl === "USER 32" && r[r.length - 32].lbl === "USER 1",
      "list (Yei 0.3): each synth numbered 1..N in a row (J-106 1..256), USER 1..32, in the natural order");
-  ok(r[1].text === "Brass Swell" && r.find((x) => x.lbl === "J-MINI 2").text === "MINI LEAD" && r.find((x) => x.lbl === "J-FISA 1").text === "GARAGE ORG",
+  ok(r[1].text === "Brass Swell" && r.find((x) => x.lbl === "J-MINI 2").text === "Mini Lead" && r.find((x) => x.lbl === "J-FISA 1").text === "Garage Org",
      "list: factory names from the firmware (names.js)");
   ok(r.filter((x) => x.edited).map((x) => x.lbl).join() === "J-106 1,J-MINI 1,J-FISA 3,J-C80 1" && /MY BRASS.*EDITED.*factory: Brass/.test(r[0].text),
      "list: the 4 edited presets tagged EDITED with their stored names (YEI_LIST)");
@@ -145,8 +145,8 @@ try {
   await confirmDlg();
   await waitStatus(/J-FISA 3 is factory again/);
   r = await rows();
-  ok(!r.find((x) => x.p === 386).edited && r.find((x) => x.p === 386).text === "SURF ORGAN" && r.filter((x) => x.edited).length === 3 &&
-     r.map((x) => x.p).join() === want.join(), "reset one: J-FISA 3 factory (SURF ORGAN), 3 edited left, the order kept");
+  ok(!r.find((x) => x.p === 386).edited && r.find((x) => x.p === 386).text === "Surf Organ" && r.filter((x) => x.edited).length === 3 &&
+     r.map((x) => x.p).join() === want.join(), "reset one: J-FISA 3 factory (Surf Organ), 3 edited left, the order kept");
   const before = await snapshot();
 
   /* backup */

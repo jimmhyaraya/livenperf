@@ -1356,7 +1356,7 @@ int main(int argc, char **argv)
     ydraw();
     yshot("jfive");
     jr_page = 0;
-    yload(YEI_GE * YEI_GSIZE);                          /* J-C80: E11 (DUAL BRASS), its LAYERS page */
+    yload(YEI_GE * YEI_GSIZE);                          /* J-C80: E11 (Dual Brass), its LAYERS page */
     ycheck(eng_idx(TSEL->eng_req) == ENGI_DUAL && jr_pn() == &YEI_P80 && jr_cur(TSEL) == YEI_GE * YEI_GSIZE,
            "E11: DUAL, the J-C80 panel");
     ydraw();
@@ -1416,7 +1416,7 @@ int main(int argc, char **argv)
             yload(N[k].g * YEI_GSIZE + 23u);
             {
                 char b[17];
-                bad |= !jr_name_of(jr_cur(TSEL), b) || strcmp(b, "INIT");
+                bad |= !jr_name_of(jr_cur(TSEL), b) || strcmp(b, "Init");
             }
         }
         ycheck(!bad, "Yei 0.4: J-CZ1 (Z, PHASE) and J-B3 (H, TONE): their panels, 24 presets each (INIT the 24th), a pad edits");
