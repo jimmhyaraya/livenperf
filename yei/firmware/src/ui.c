@@ -480,6 +480,7 @@ static void ui_message(const char *s) { ui_say(s, ""); }
 /* a missing sample (ui_input.c sample_notice): NO SAMPLE (SAMPLE NOT FOUND, the SLICES page's, is 4 px too wide
  * for the header's 130 px after the icon) */
 #define MSG_NO_SAMPLE MSG_NOFILE "NO SAMPLE"
+#define MSG_NO_TAPE MSG_NOFILE "NO TAPES - SEE EDITOR"   /* (Yei 0.5: J-TAPE plays a sine until tapes are loaded) */
 
 static int chain_busy(void) { return chain.running || chain.armed; }
 /* Main loop only, with interrupts enabled. PLAY may be consumed between reads;

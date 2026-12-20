@@ -21,6 +21,7 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 | J-CZ1 | the 1980s phase-distortion digital synths | PHASE |
 | J-B3 | a classic tonewheel organ with a rotary speaker | TONE (WHEEL, tonewheel registrations) |
 | J-BEAT | electronic drums after the classic drum machines, every hit synthesized | DRUM (Felucca) |
+| J-TAPE | the 1960s tape-replay keyboards: one recorded tape per key, loaded from the editor (0.5) | TAPE |
 
 Every synth has the same layout: eight knobs in three pages (pad 1 changes page), its parameters always on screen as
 bars, its switches on the lit pads (and on the PADS page), the faders as the envelope or the FX, the arpeggiator on the ARP
@@ -82,6 +83,7 @@ lit; a tap again off; another preset turns them off.
 | J-CZ1 | DCW OPEN | VIBRATO |
 | J-B3 | ROTARY SPEED | VIBRATO |
 | J-BEAT | DRIVE | LONG (longer decay) |
+| J-TAPE | WARP | VIBRATO |
 
 #### J-106
 
@@ -165,6 +167,22 @@ The keys play the General MIDI drum map, the kick on the first C. No patterns, n
 
 Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-15 KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, TOM L, TOM M, TOM H, BELL/CYM (the kit's own: a cowbell or a cymbal), KICK 2, SNARE 2, 16 SYNTH
 
+#### J-TAPE (0.5)
+
+The firmware holds only J-TAPE's engine; its sounds are **tapes** loaded from the web editor (card **J-TAPE's
+tapes**) into the keyboard's user sample area, one set at a time: FLUTE, STRINGS or CHOIR, a separate download with
+its own licence (not in the firmware or this repository). Without tapes J-TAPE plays a plain tone and shows NO TAPES -
+SEE EDITOR. Each key plays the nearest recorded note, looped while held; WOW, FLUTTER and DRIFT give the tape's pitch
+movement. Loading tapes replaces what the user sample area held (the stock firmware rebuilds its own when it returns).
+
+| Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
+|---|---|---|---|---|---|---|---|---|
+| TAPE | WOW | FLUTTER | TONE | DRIVE | HISS | DRIFT | TUNE (±12 st) | LEVEL |
+| PLAY | ATTACK | DECAY | SUSTAIN | RELEASE | VIB DEPTH | LFO RATE | CHORUS | SPREAD |
+| FX | LEVEL | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
+
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-6 OCT - / 0 / +, 7 WOW, 8 FLUTTER, 9 HISS, 10 DRIVE, 11 DARK, 12 MONO, 13 GLIDE, 14 SWELL, 15 LONG, 16 SYNTH
+
 J-FISA's 8 COMBO registrations are all on pads (0.3): SOLO GARAGE SKA SURF PSYCH BRIGHT DEEP MELLOW; the vibrato's
 speed is VIB RATE (K2 of VIBRATO). A pad that switches something off and on again (GLIDE, J-MINI OSC 3, J-FISA VIB ON
 and PERC, J-C80 CHORUS, J-PRO B LO FREQ) puts back the value the preset had; after another preset is loaded, its
@@ -177,7 +195,7 @@ Each synth has its own velocity setting, a keyboard setting (not part of the pre
 opens); **CURVE** its curve: **LINEAR**, **SOFT** (up fast, then slow: a light touch plays louder), **HARD** (slow,
 then up: loud takes a harder touch), **EXTRA SOFT** and **EXTRA HARD** (0.4: the same, stronger), **S** (soft at both ends), **OFF** (every note at MAX, as the Juno-106);
 **MIN** and **MAX** the range the curve gives (1-127): raise MIN so the softest touch still sounds, lower MAX to tame
-the hardest. Factory: J-106 OFF; J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3 and J-BEAT HARD with MIN 63 / 57 / 55 / 55 / 55 / 55 / 40 and MAX 127 (the
+the hardest. Factory: J-106 OFF; J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT and J-TAPE HARD with MIN 63 / 57 / 55 / 55 / 55 / 55 / 40 / 55 and MAX 127 (the
 values LIVEnPERF measured on the SMK-37's keys). Keys, MIDI IN, the steps and the arpeggiator all go through it; it
 reaches what velocity already does on each engine (the level, and the filter's accent over 110). Kept with the
 settings (`firmware/src/yei_velo.h`). **BEND** (0.4) sets each synth's pitch bend range, 1-12 semitones (factory 2).
@@ -185,14 +203,14 @@ settings (`firmware/src/yei_velo.h`). **BEND** (0.4) sets each synth's pitch ben
 ## Presets
 
 There are no groups or banks (0.3). Each synth has its presets numbered 1, 2, 3 .. in a row: J-106 1-256 (the
-Juno-106's and the Juno-60's sounds, 106 or 60 under its name), J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3 and J-BEAT 1-24 each. The sounds you
+Juno-106's and the Juno-60's sounds, 106 or 60 under its name), J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT and J-TAPE 1-24 each. The sounds you
 save as your own are their own list, **USER** 1-32. The status line shows the synth (USER: the synth its sound plays);
 the footer (0.4) the number, with EDITED above it when it is your version (or USER, 106 / 60).
 
 - **< / >** step to the previous / next preset of the synth you are playing (on the button's release), round inside
   it: after J-MINI's last comes J-MINI 1. On USER they step through your saved sounds (the empty slots skipped). They
   follow the order the web editor sets, kept to that synth.
-- **Pad 16 SYNTH** goes to the next synth, J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-CZ1 -> J-B3 -> J-BEAT -> USER -> J-106 (USER only once
+- **Pad 16 SYNTH** goes to the next synth, J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-CZ1 -> J-B3 -> J-BEAT -> J-TAPE -> USER -> J-106 (USER only once
   you have saved a sound there), each on the preset you played last there since power-on, else its first; the screen
   shows its name. **< / > held 0.6 s** does the same forwards / backwards.
 - **PATCH** (tap) turns the pads into the preset browser of the synth you are playing: the top row the pages of 8 (pad 1

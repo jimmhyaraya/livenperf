@@ -101,6 +101,7 @@ static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
     {'Z', &YEI_PCZ, ENGI_PHASE, 0, 0, "CZ1", 0x00D2D2u},     /* (0.4) J-CZ1: PHASE_PRESETS (eng_phase.c, Yei's) */
     {'H', &YEI_PB3, ENGI_TONE, 0, 0, "B3", 0xFF8C1Eu},      /* (0.4) J-B3: TONE_PRESETS (eng_tone.c) */
     {'R', &YEI_PBEAT, ENGI_DRUM, 0, 0, "BEAT", 0xFF2D8Cu},   /* (0.5) J-BEAT: DRUM_PRESETS (eng_drum.c, Yei's kits) */
+    {'T', &YEI_PTAPE, ENGI_TAPE, 0, 0, "TAPE", 0x7A5CFFu},   /* (0.5) J-TAPE: TAPE_PRESETS (eng_tape.c; the tapes: USR1 + USR2) */
 };
 
 static uint8_t jr_page;                /* the knob page: 0 1 2 */
@@ -117,7 +118,7 @@ static uint8_t jr_write;               /* 1: WRITE (BT held) is choosing the U s
 static uint8_t jr_wr_arm;              /* WRITE: 1 + the occupied U slot tapped once (tapped again: replaced) */
 static uint8_t jr_plist, jr_ppage;     /* (Yei 0.3) PATCH / WRITE: the list browsed (JR_L*: a synth's, USER) and its
                                         * page of 8 (0: 1-8, 1: 9-16 ..; WRITE: USER's) */
-static uint16_t jr_last[9];            /* (Yei 0.3) each list's preset played last, + 1 (0: none yet; RAM only) */
+static uint16_t jr_last[10];            /* (Yei 0.3) each list's preset played last, + 1 (0: none yet; RAM only) */
 static uint8_t jr_dirty;               /* the patch was changed since it was loaded (the asterisk: the Juno's MANUAL) */
 static uint16_t jr_dirty_of;           /* .. the patch that held for (another load, by any path, clears it) */
 static int8_t jr_lr_d;                 /* < (-1) / > (1) down since jr_lr_ms (fm1_ms), 0 none; jr_lr_fired: its hold done */
@@ -146,10 +147,10 @@ static uint32_t jr_caught_gen;         /* .. jr_caught_of's load (another load o
 
 const yei_panel_t *yei_panel_for(uint8_t engi)
 {
-    static const yei_panel_t *const P[8] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80, &YEI_PCZ, &YEI_PB3,
-                                            &YEI_PBEAT};
+    static const yei_panel_t *const P[9] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80, &YEI_PCZ, &YEI_PB3,
+                                            &YEI_PBEAT, &YEI_PTAPE};
     uint32_t i;
-    for (i = 0; i < 8u; i++)
+    for (i = 0; i < 9u; i++)
         if (P[i]->engi == engi && engi != YEI_NOENG)
             return P[i];
     return 0;
@@ -231,17 +232,19 @@ static int jr_name_of(uint32_t idx, char *b)
  * J-FISA O, J-C80 E; the user's sounds (U) their own list, USER 1..32 (an empty slot skipped by < / >). Underneath the
  * preset numbers stay group * 64 + bank * 8 + n (the store's keys, the < / > order, the session): only what the
  * player sees and steps through changed. (JR_LIST_G / JR_LIST_G1 below) */
-#define JR_NLIST 9u
-enum { JR_L106, JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LCZ1, JR_LB3, JR_LBEAT, JR_LUSER };
+#define JR_NLIST 10u
+enum { JR_L106, JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LCZ1, JR_LB3, JR_LBEAT, JR_LTAPE, JR_LUSER };
 /* list l: the groups JR_LIST_G[l] .. JR_LIST_G1[l] - 1 (0.4: J-CZ1's Z and J-B3's H come after U in the numbers, before
  * USER in the lists) */
-static const uint8_t JR_LIST_G[JR_NLIST] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR, YEI_GU};
-static const uint8_t JR_LIST_G1[JR_NLIST] = {YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GU, YEI_GH, YEI_GR, YEI_NGRP, YEI_GZ};
+static const uint8_t JR_LIST_G[JR_NLIST] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR, YEI_GT,
+                                            YEI_GU};
+static const uint8_t JR_LIST_G1[JR_NLIST] = {YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GU, YEI_GH, YEI_GR, YEI_GT, YEI_NGRP,
+                                             YEI_GZ};
 static const char *const JR_SYN_NAME[JR_NLIST] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "J-CZ1", "J-B3", "J-BEAT",
-                                                  "USER"};
+                                                  "J-TAPE", "USER"};
 static const uint32_t JR_LIST_COL[JR_NLIST] = {0x2860FFu,   /* (0.5, JJ: J-106 blue, its theme; was Jr-106's orange) */
                                                 0x00FF64u, 0xFFD900u, 0xFF3000u, 0xCF00FFu, 0x00D2D2u, 0xFF8C1Eu,
-                                               0xFF2D8Cu, 0xC8C8C8u};   /* (0.5: J-BEAT pink) */
+                                               0xFF2D8Cu, 0x7A5CFFu, 0xC8C8C8u};   /* (0.5: J-BEAT pink, J-TAPE indigo) */
 static uint32_t jr_list_of(uint32_t idx)               /* the list preset number idx is in */
 {
     uint32_t l, g = idx / YEI_GSIZE;

@@ -265,7 +265,7 @@ static const char *const SELECT_N[SEL_N] = {"BPM", "PAGE", "MODW", "VEL"};
  * VELO CURVE is its curve (yei_velo.h): set at once, saved with the settings when the menu closes. VELO SYNTH is
  * where the menu stands, not a setting (the editor has neither: a keyboard's own) */
 static uint8_t velo_pick;
-static const char *const VELO_SYN_N[VELO_NSYN] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "J-CZ1", "J-B3", "J-BEAT"};
+static const char *const VELO_SYN_N[VELO_NSYN] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "J-CZ1", "J-B3", "J-BEAT", "J-TAPE"};
 static const char *const VELO_CRV_N[VELO_N] = {"OFF", "SOFT", "LINEAR", "HARD", "S", "EXTRA SOFT", "EXTRA HARD"};
 /* (0.4, QA: the row steps them softest to hardest, OFF first; the saved codes stay yei_velo.h's) */
 static const uint8_t VELO_CRV_AT[VELO_N] = {VELO_OFF, VELO_XSOFT, VELO_SOFT, VELO_NORMAL, VELO_S, VELO_HARD, VELO_XHARD};
@@ -436,23 +436,23 @@ static void menu_put(uint32_t row, uint32_t v)
     case MI_VSYN: velo_pick = (uint8_t)(v % VELO_NSYN); break;
     case MI_VCRV:                                      /* (at once: voice.c; the settings' bytes too, for the save) */
         velo_set(velo_pick % VELO_NSYN, VELO_CRV_AT[v % VELO_N]);
-        velo_export(favorites.factory[VELO_ROW]);
+        velo_export(favorites.factory);
         break;
     case MI_VMIN:                                      /* (0.3: MIN over MAX pushes MAX up, and MAX under MIN MIN down) */
         velo_set_lo(velo_pick % VELO_NSYN, v % 127u + 1u);
         if (velo_hi(velo_pick % VELO_NSYN) < v % 127u + 1u)
             velo_set_hi(velo_pick % VELO_NSYN, v % 127u + 1u);
-        velo_export(favorites.factory[VELO_ROW]);
+        velo_export(favorites.factory);
         break;
     case MI_VBEND:
         bend_set(velo_pick % VELO_NSYN, v % 12u + 1u);
-        velo_export(favorites.factory[VELO_ROW]);
+        velo_export(favorites.factory);
         break;
     case MI_VMAX:
         velo_set_hi(velo_pick % VELO_NSYN, v % 127u + 1u);
         if (velo_lo(velo_pick % VELO_NSYN) > v % 127u + 1u)
             velo_set_lo(velo_pick % VELO_NSYN, v % 127u + 1u);
-        velo_export(favorites.factory[VELO_ROW]);
+        velo_export(favorites.factory);
         break;
 #endif
     case MI_MIDIIN: song.g[G_ROUTE] = (int16_t)v; break;

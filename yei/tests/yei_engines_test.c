@@ -14,6 +14,7 @@
  *      of its first 64 patches (hostsim.c tracks_cost: the fastest of four 2 s stretches, idle subtracted). The ratio
  *      is checked against YEI_CPU_MAX x JUNO, J-C80's against YEI_CPU_MAX80 (its eight voices) (CPU=0 skips this part).
  *   build/host/yei_engines_test      (tests/run_tests.sh builds and runs it) */
+#include "yei_tape_slots.h"        /* (0.5: J-TAPE plays the synthetic tapes; TAPES=FILE.yeitape a real set) */
 #define JR_HOST 1                 /* (the Yei build: core.h YEI, fx.c the rotary stereo) */
 #define main hostsim_main
 #include "hostsim.c"
@@ -28,12 +29,13 @@
 #define LIM_QUIET 250
 
 /* the engines, their group's first preset, the first of Yei Edition's own (before it: LIVEnPERF's, with its trims) */
-#define NYE 7u
+#define NYE 8u
 static const struct { uint32_t e, p0, own; const char *panel; double cpu; } YE[NYE] = {
     {ENGI_LADDER, 0, 12, "J-MINI", YEI_CPU_MAX}, {ENGI_POLYMOD, 0, 12, "J-PRO", YEI_CPU_MAX},
     {ENGI_WHEEL, WHEEL_COMBO_P0, WHEEL_COMBO_P0 + 7, "J-FISA", YEI_CPU_MAX}, {ENGI_DUAL, 0, 0, "J-C80", YEI_CPU_MAX80},
     {ENGI_PHASE, 0, 0, "J-CZ1", YEI_CPU_MAX}, {ENGI_TONE, 0, 0, "J-B3", YEI_CPU_MAX},   /* (0.4) */
     {ENGI_DRUM, 0, 0, "J-BEAT", YEI_CPU_MAX},   /* (0.5) */
+    {ENGI_TAPE, 0, 0, "J-TAPE", YEI_CPU_MAX},   /* (0.5) */
 };
 static int fails;
 #define FAIL(...) (printf("FAIL: " __VA_ARGS__), printf("\n"), fails++)
@@ -286,6 +288,9 @@ int main(void)
     double juno_db[256], jmed, juno_v = 0, juno_sum = 0, worst[NYE] = {0};
     const char *juno_worst = "";
     uint32_t nj = 0, i, j, np[NYE] = {0};
+    if (!getenv("TAPES") || !tape_slots_pack(getenv("TAPES")))
+        tape_slots_synth();
+    smp_user_scan(0), smp_user_scan(1);
     for (y = 0; y < NYE; y++) {
         const engine_t *en = ENGINES[YE[y].e];
         np[y] = en->npresets - YE[y].p0;

@@ -1497,10 +1497,17 @@ static void sample_notice(void)
         if (snd_said[k] == code)
             continue;
         snd_said[k] = (uint8_t)code;
-        if (ui.msg_t)
-            str_cpy(ui.msg2, MSG_NO_SAMPLE, sizeof ui.msg2);
-        else
-            ui_message(MSG_NO_SAMPLE);
+        {
+#if FELUCCA_JUNO
+            const char *msg = code == 96u ? MSG_NO_TAPE : MSG_NO_SAMPLE;   /* (Yei 0.5: J-TAPE's tapes) */
+#else
+            const char *msg = MSG_NO_SAMPLE;
+#endif
+            if (ui.msg_t)
+                str_cpy(ui.msg2, msg, sizeof ui.msg2);
+            else
+                ui_message(msg);
+        }
         return;
     }
 }

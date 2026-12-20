@@ -98,7 +98,7 @@ static int settings_import(persist_t *p, int n)
 #endif
     if (p->panel.magic == PANEL_MAGIC) panel = p->panel;
 #if defined(YEI_VELO_H) && !FELUCCA_FM4
-    velo_import(p->favorites.factory[VELO_ROW]);        /* Yei 0.2: VELOCITY per synth (yei_velo.h; 0 = the defaults) */
+    velo_import((const uint8_t (*)[32])p->favorites.factory);        /* Yei 0.2: VELOCITY per synth (yei_velo.h; 0 = the defaults) */
 #endif
     return current ? 1 : 2;
 }
@@ -117,6 +117,6 @@ static void settings_export(persist_t *p)
     memcpy(&p->favorites, &favorites, sizeof favorites);
 #endif
 #if defined(YEI_VELO_H) && !FELUCCA_FM4
-    velo_export(p->favorites.factory[VELO_ROW]);        /* (0.3: the curve, MIN and MAX) */
+    velo_export(p->favorites.factory);        /* (0.3: the curve, MIN and MAX) */
 #endif
 }

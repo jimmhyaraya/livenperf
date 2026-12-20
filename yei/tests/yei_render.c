@@ -281,23 +281,25 @@ int main(int argc, char **argv)
     ysetup();
     yload(36u);                                          /* J-106 37 */
     {
-        static const uint32_t L[9] = {JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LCZ1, JR_LB3, JR_LBEAT, JR_L106, JR_LMINI};
+        static const uint32_t L[10] = {JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LCZ1, JR_LB3, JR_LBEAT, JR_LTAPE, JR_L106,
+                                       JR_LMINI};
         char seen[96] = "";
         int ok = 1;
         uint32_t lit;
-        for (i = 0; i < 8u; i++) {
+        for (i = 0; i < 9u; i++) {
             jr_pad(15);
             ok &= jr_synth_of(TSEL) == L[i] && !strcmp(ui.msg, JR_SYN_NAME[L[i]]);
             strcat(seen, ui.msg);
             strcat(seen, " ");
         }
-        ycheck(ok && jr_cur(TSEL) == 36u, "Yei 0.5: SYNTH x8 from J-106 37: J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 J-BEAT J-106 (USER empty), "
+        ycheck(ok && jr_cur(TSEL) == 36u, "Yei 0.5: SYNTH x9 from J-106 37: J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 J-BEAT J-TAPE J-106 (USER empty), "
                "J-106 on its 37 again");
         printf("yei:   SYNTH: %s\n", seen);
         ycheck(jr_cur(TSEL) == 36u && (jr_pad(15), jr_cur(TSEL) == YEI_GM * 64u),
                "Yei 0.3: SYNTH: J-MINI on its first (none played since power-on but the first)");
         jr_patch_step(1);
         jr_patch_step(1);                                /* J-MINI 3 */
+        jr_pad(15);
         jr_pad(15);
         jr_pad(15);
         jr_pad(15);
@@ -318,7 +320,7 @@ int main(int argc, char **argv)
         jr_synth_jump(-1);
         ycheck(jr_cur(TSEL) == YEI_GU * 64u + 5u && !strcmp(ui.msg, "USER"), "Yei 0.3: < held from J-106: USER (its 6)");
         jr_synth_jump(-1);
-        ycheck(jr_synth_of(TSEL) == JR_LBEAT, "Yei 0.5: < held from USER: J-BEAT");
+        ycheck(jr_synth_of(TSEL) == JR_LTAPE, "Yei 0.5: < held from USER: J-TAPE");
         up_put(5u, 0);                                   /* (USER empty again) */
     }
     /* (QA YEI-L-01) an unsaved edit: SYNTH and a PATCH pad ask for a second tap within 2 s */
@@ -371,11 +373,11 @@ int main(int argc, char **argv)
         ycheck(jr_synth_of(TSEL) == JR_LMINI && jr_dirty, "Yei 0.3: PATCH, armed on J-MINI, J-PRO's same page: asks again (L-04)");
         jr_plist = (uint8_t)JR_LMINI;
         jr_ppage = 0;
-        /* OCT+ past J-BEAT in PATCH: USER skipped while empty (QA 0.3) */
-        jr_plist = (uint8_t)JR_LBEAT;
+        /* OCT+ past J-TAPE in PATCH: USER skipped while empty (QA 0.3) */
+        jr_plist = (uint8_t)JR_LTAPE;
         jr_ppage = 0;
         jr_patch_window(1);
-        ycheck(jr_plist == JR_L106, "Yei 0.5: PATCH OCT+ from J-BEAT: J-106 (USER empty, skipped)");
+        ycheck(jr_plist == JR_L106, "Yei 0.5: PATCH OCT+ from J-TAPE: J-106 (USER empty, skipped)");
         jr_patch = 0;
         ycheck(!(layer_bits() & ly_bit(LAYER_EDIT)), "Yei 0.3: PARA held opens no [EDIT] SET (engine / INIT / CLEAN picker)");
         /* (0.3.1, JJ) on the PADS page, another synth: PADS stays; on a knob page: its first page */
@@ -460,7 +462,7 @@ int main(int argc, char **argv)
         jr_poll(&kb, &home, &pressed, &lr);
         pressed = 1u << panel.btn[B_OCTDN];
         jr_poll(&kb, &home, &pressed, &lr);
-        ycheck(jr_plist == JR_LBEAT && !strncmp(ui.msg, "J-BEAT", 6), "PATCH + OCT- past J-106 1: J-BEAT (USER empty, skipped; round)");
+        ycheck(jr_plist == JR_LTAPE && !strncmp(ui.msg, "J-TAPE", 6), "PATCH + OCT- past J-106 1: J-TAPE (USER empty, skipped; round)");
         printf("yei:   %s\n", ui.msg);
         jr_store(0u, 0);                                 /* (a USER sound: USER 1) */
         jr_patch = 1;
@@ -1534,11 +1536,39 @@ int main(int argc, char **argv)
             act += TSEL->v[i].active != 0;
         ycheck(act == 3u, "Yei 0.5: .. SNARE and HAT CL on top: three lanes ring together");
     }
+    {                                                   /* (0.5, Jim) J-TAPE: the tape keyboard, its tapes not loaded */
+        static const char *const SH[4] = {"jtape_tape", "jtape_play", "jtape_fx", "jtape_pads"};
+        uint32_t pg;
+        int bad = 0;
+        char b[17];
+        yload(YEI_GT * YEI_GSIZE);
+        bad |= eng_idx(TSEL->eng_req) != ENGI_TAPE || jr_pn() != &YEI_PTAPE || jr_cur(TSEL) != YEI_GT * YEI_GSIZE ||
+               jr_synth_of(TSEL) != JR_LTAPE;
+        ui.msg[0] = ui.msg2[0] = 0;
+        ui.msg_t = 0;
+        sample_notice();
+        ycheck(!bad && strstr(ui.msg, "NO TAPES - SEE EDITOR") && !strcmp(YEI_PTAPE.status(), "NO TAPES"),
+               "Yei 0.5: J-TAPE (T, TAPE): its panel, its list; no tapes: NO TAPES - SEE EDITOR, the status bar NO TAPES");
+        for (pg = 0; pg < 4u; pg++) {
+            jr_pads = pg == 3u;
+            jr_page = (uint8_t)(pg < 3u ? pg : 0u);
+            ydraw();
+            yshot(SH[pg]);
+        }
+        jr_pads = 0;
+        jr_page = 0;
+        yload(YEI_GT * YEI_GSIZE + 23u);
+        ycheck(jr_name_of(jr_cur(TSEL), b) && !strcmp(b, "Init"), "Yei 0.5: J-TAPE: 24 presets, INIT the 24th");
+        yload(YEI_GT * YEI_GSIZE);
+        jr_dirty = 0;
+        jr_pad(5);                                      /* OCT + */
+        ycheck(TSEL->p[P_E5] == 12 && jr_dirty, "Yei 0.5: J-TAPE pad 6 OCT +: TUNE +12, the preset edited");
+    }
     {   /* (0.5, QA UI5-01/02/03) every synth: SEQ and SEQ PLAY switches with their LEDs, no asterisk, off puts the
          * preset back; WRITE to USER and BT x2 with one on save the preset's own value, the switch stays on after */
-        static const uint8_t G[8] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR};
+        static const uint8_t G[9] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR, YEI_GT};
         uint32_t g, w, bad = 0;
-        for (g = 0; g < 8u; g++)
+        for (g = 0; g < 9u; g++)
             for (w = 0; w < 2u; w++) {
                 int16_t before[P_COUNT], on[P_COUNT];
                 uint32_t b = w ? B_PLAY : B_SEQ, i, diff = 0;
@@ -1576,11 +1606,11 @@ int main(int argc, char **argv)
                                                                   i >= P_E0)) {
                         bad++;
                         printf("yei: switch %s: USER 7 holds the switch's value (param %u: %d, preset %d)\n",
-                               JR_SYN_NAME[g == 7u ? JR_LBEAT : jr_synth_of(TSEL)], i, TSEL->p[i], before[i]);
+                               JR_SYN_NAME[g == 7u ? JR_LBEAT : g == 8u ? JR_LTAPE : jr_synth_of(TSEL)], i, TSEL->p[i], before[i]);
                     }
                 up_put(6u, 0);
             }
-        ycheck(!bad, "0.5 (QA UI5-01..03): SEQ / SEQ PLAY of the 8 synths: switches with LEDs, no asterisk; WRITE with one on "
+        ycheck(!bad, "0.5 (QA UI5-01..03): SEQ / SEQ PLAY of the 9 synths: switches with LEDs, no asterisk; WRITE with one on "
                "writes the preset's own value, the switch still on and SEQ turns it off");
         yload(0);                                       /* (back where the checks after this expect: the engine */
         yblocks(40);                                    /* running JUNO again, J-B3 INIT loaded) */
@@ -1594,11 +1624,11 @@ int main(int argc, char **argv)
     jr_patch = 0;
     {   /* Yei 0.3: the PADS page of each synth (after FX): the 16 pads as their LEDs, their labels; the labels fit (a
          * line's advance at most 32 px, two neighbours' lines 2 px apart at least by their advances) */
-        static const uint32_t G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
-        static const char *const N[5] = {"pads_j106", "pads_jmono", "pads_jfive", "pads_jcombo", "pads_j80"};
+        static const uint32_t G[6] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GT};
+        static const char *const N[6] = {"pads_j106", "pads_jmono", "pads_jfive", "pads_jcombo", "pads_j80", "pads_jtape"};
         uint32_t g, p, ln;
         int fit = 1, redraw = 1;
-        for (g = 0; g < 5u; g++) {
+        for (g = 0; g < 6u; g++) {
             const yei_panel_t *pn;
             int32_t w[16][2];
             yload(G[g] * YEI_GSIZE + (g == 0u ? 10u : 1u));

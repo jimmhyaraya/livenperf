@@ -9,6 +9,15 @@
   strike KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, three toms, BELL/CYM (the kit's own), KICK 2 and SNARE 2. Pages KIT
   (kit, tune, tone, decay, snap, accent, kick type, drive), MIX (each drum's level) and FX. SEQ = DRIVE, SEQ PLAY = LONG
   (longer decay). A drum struck again while it still rings fades its tail instead of clicking. SYNTH, < > held and PATCH now go J-106 ... J-B3, J-BEAT, USER; the web editor shows it.
+- **J-TAPE**, a tape-replay keyboard (indigo), after the classic 1960s instruments that played a recorded tape per key.
+  The firmware holds only the engine: **its sounds are tapes you load from the web editor** into the keyboard's user
+  sample area (J-TAPE's TAPES card), one set at a time (FLUTE, STRINGS or CHOIR, offered as a separate download with
+  their own licence; they are not part of the firmware). Without tapes it plays a plain tone and says NO TAPES - SEE
+  EDITOR; the status bar names the set loaded. 24 presets, INIT last, each a way of playing the tapes (clean, worn,
+  warped, dark, driven, short, octave up / down ..). Pages TAPE (WOW, FLUTTER, TONE, DRIVE, HISS, DRIFT, TUNE, LEVEL),
+  PLAY (envelope, vibrato, chorus, spread) and FX. Pads: OCT - / 0 / +, WOW, FLUTTER, HISS, DRIVE, DARK, MONO, GLIDE,
+  SWELL, LONG. SEQ = WARP (full wow while on), SEQ PLAY = VIBRATO. Its own velocity and bend in MENU > VELO.
+  Loading tapes replaces what the user sample area held (the stock firmware rebuilds its own on its return).
 
 **Playing**
 - **HOLD works only with the arpeggiator**: with the arpeggiator off, NOTE REPEAT says HOLD: ARP IS OFF; turning the

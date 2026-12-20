@@ -23,3 +23,10 @@ Engines (Yei Edition, 2026-12-18), from LIVEnPERF branch v20-sounds (GPL-3.0-onl
                                The file as a whole is therefore distributed here under GPL-3.0-only.
   firmware/engines/src/wt_combo.h    WT_COMBO, copied from LIVEnPERF firmware/src/wave_tables.h (generated there by
                                tools/gen_wavetables.py), GPL-3.0-only.
+  firmware/src/eng_tape.c      TAPE (J-TAPE, engine 18; Yei Edition 0.5, 2026-12-20): written for the Yei Edition,
+                               GPL-3.0-only, Copyright (C) 2026 Jimmhy Araya, after the design of mellodron by eduskii
+                               (https://github.com/eduskii/mellodron, GPL-3.0, commit d735089) and FMEL-1 by Antonio
+                               Altea; it plays the tapes in Felucca's user sample slots (eng_sample.c) with its own
+                               reader. tools/gen_tapes.py packs mellodron's tape tables into the editor's .yeitape
+                               files; the recordings (Bernie Kornowicz / Leisureland, freeware with credit, not GPL)
+                               are not in this tree.

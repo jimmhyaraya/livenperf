@@ -5,7 +5,7 @@
 // same header and cmd. A preset number is two 7-bit bytes, LSB first.
 
 export const HDR = [0x7d, 0x46, 0x4c];
-export const CMD = { INFO: 1, YEI_INFO: 82, ORDER_GET: 83, ORDER_SET: 84, LIST: 85, GET: 86, PUT: 87, RESET: 88, RESET_ALL: 89 };
+export const CMD = { INFO: 1, SMP_BEGIN: 11, SMP_WRITE: 12, SMP_END: 13, SMP_ERASE: 14, SMP_INFO: 15, YEI_INFO: 82, ORDER_GET: 83, ORDER_SET: 84, LIST: 85, GET: 86, PUT: 87, RESET: 88, RESET_ALL: 89 };
 export const RC_TEXT = ["ok", "invalid arguments", "flash error", "store full (128 edited presets)", "the transport did not stop"];
 export const ORDER_CHUNK = 96;
 
@@ -18,6 +18,42 @@ export function str(a, i) {
   return [s, i + 1];
 }
 export const rcText = (rc) => RC_TEXT[rc] || `error ${rc}`;
+
+/** pack7 (web/EDITOR_PROTOCOL.md): groups of a byte of high bits (bit j: byte j's bit 7), then up to 7 bytes' low 7 bits */
+export function pack7(bytes) {
+  const out = [];
+  for (let i = 0; i < bytes.length; i += 7) {
+    const g = bytes.slice(i, i + 7);
+    out.push(g.reduce((m, b, j) => m | ((b >> 7) << j), 0), ...g.map((b) => b & 127));
+  }
+  return out;
+}
+
+/** J-TAPE's tapes (0.5): a .yeitape file of tools/gen_tapes.py ("YEITAPE1", then per slot USR1, USR2: u32 header length,
+ *  the 480-byte FSMP header, u32 data length, the IMA ADPCM data) -> [{name, zones, hdr, data}, ..] (throws if not one) */
+export const TAPE_MAGIC = "YEITAPE1", SLOT_HDR = 480, SLOT_DATA_MAX = 0x14000 - 512;
+export function parseTapePack(buf) {
+  const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  const u32 = (i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
+  if (b.length < 8 || String.fromCharCode(...b.slice(0, 8)) !== TAPE_MAGIC) throw new Error("not a J-TAPE tape set (.yeitape)");
+  const slots = [];
+  let at = 8;
+  for (let k = 0; k < 2; k++) {
+    const hl = at + 4 <= b.length ? u32(at) : -1;
+    if (hl < SLOT_HDR || hl > 512 || at + 4 + hl + 4 > b.length) throw new Error("the tape set is cut short");
+    const hdr = b.slice(at + 4, at + 4 + SLOT_HDR);
+    at += 4 + hl;
+    const dl = u32(at);
+    if (dl > SLOT_DATA_MAX || at + 4 + dl > b.length) throw new Error("the tape set is cut short");
+    const data = b.slice(at + 4, at + 4 + dl);
+    at += 4 + dl;
+    const h32 = (i) => (hdr[i] | (hdr[i + 1] << 8) | (hdr[i + 2] << 16) | (hdr[i + 3] << 24)) >>> 0;
+    if (h32(0) !== 0x504d5346 || hdr[4] !== 1 || !hdr[6] || hdr[6] > 16 || h32(16) !== dl) throw new Error("a tape header is not valid");
+    const name = String.fromCharCode(...hdr.slice(8, 16)).replace(/\0.*$/, "");
+    slots.push({ name, zones: hdr[6], hdr, data });
+  }
+  return slots;
+}
 
 /** One request at a time; a reply is the next frame with the same header and cmd. */
 export class Link {
@@ -147,6 +183,46 @@ export class YeiDevice {
   }
   /** YEI_RESET (88): back to factory -> rc */
   async reset(p) { return (await this.link.request(CMD.RESET, b14(p), 3000))[2]; }
+  /** SMP_INFO (15): the user sample slots -> [{zones, name, kib}] (J-TAPE's tapes: USR1, USR2) */
+  async smpInfo() {
+    const r = await this.link.request(CMD.SMP_INFO, [], 2000);
+    const out = [];
+    let i = 2;
+    for (let k = 0; k < r[0] && i < r.length; k++) {
+      const zones = r[i];
+      const [name, j] = str(r, i + 1);
+      out.push({ zones, name, kib: r[j] });
+      i = j + 1;
+    }
+    return out;
+  }
+  /** SMP_BEGIN (11): slot k emptied (its header erased) -> rc */
+  async smpBegin(k) { return (await this.link.request(CMD.SMP_BEGIN, [k], 5000))[1]; }
+  /** load a tape set (parseTapePack) into USR1 + USR2: per slot BEGIN, the data in 256-byte pieces from offset 512
+   *  (each 4 KiB sector erased as reached), END with the header (the device checks the CRC). onProgress(done, total) */
+  async loadTapes(slots, onProgress = () => {}) {
+    const total = slots.reduce((n, s) => n + s.data.length, 0);
+    let done = 0;
+    for (let k = 0; k < slots.length; k++) {
+      let rc = await this.smpBegin(k);
+      if (rc) throw new Error(`USR${k + 1}: the slot could not be cleared (${rc})`);
+      const d = slots[k].data;
+      for (let o = 0; o < d.length; o += 256) {
+        const off = 512 + o;
+        const r = await this.link.request(CMD.SMP_WRITE, [k, off & 127, (off >> 7) & 127, (off >> 14) & 127, ...pack7(Array.from(d.slice(o, o + 256)))], 5000);
+        if (r[4]) throw new Error(`USR${k + 1}: writing at ${off}: ${["ok", "arguments", "erase", "write", "slot in use"][r[4]] || r[4]}`);
+        done += Math.min(256, d.length - o);
+        onProgress(done, total);
+      }
+      rc = (await this.link.request(CMD.SMP_END, [k, ...pack7(Array.from(slots[k].hdr))], 5000))[1];
+      if (rc) throw new Error(`USR${k + 1}: ${["ok", "size", "header", "data check (CRC)", "flash", "zones"][rc] || rc}`);
+    }
+  }
+  /** both tape slots emptied (J-TAPE back to its sine) -> rc of the first that failed, 0 */
+  async removeTapes() {
+    for (let k = 0; k < 2; k++) { const rc = await this.smpBegin(k); if (rc) return rc; }
+    return 0;
+  }
   /** YEI_RESET_ALL (89) -> rc */
   async resetAll() { return (await this.link.request(CMD.RESET_ALL, [], 5000))[0]; }
 }

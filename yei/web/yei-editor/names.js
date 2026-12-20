@@ -541,6 +541,37 @@ export const YEI_NAMES = {
     "Crunch Kit",
     "Init"
    ]
+  },
+  {
+   "letter": "T",
+   "synth": "J-TAPE",
+   "engine": 18,
+   "names": [
+    "Tape Classic",
+    "Clean Tape",
+    "Worn Tape",
+    "Warped",
+    "Dusty Shelf",
+    "Bright Tape",
+    "Dark Room",
+    "Hall Tape",
+    "Slow Swell",
+    "Soft Pad",
+    "Echo Tape",
+    "Space Echo",
+    "Chorus Tape",
+    "Driven Amp",
+    "Overdrive",
+    "Short Notes",
+    "Staccato",
+    "Lead Tape",
+    "Octave Up",
+    "Octave Down",
+    "Fifth Down",
+    "Lo-Fi Radio",
+    "Haunted",
+    "Init"
+   ]
   }
  ]
 };

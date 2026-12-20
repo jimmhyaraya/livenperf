@@ -45,7 +45,7 @@ uint8_t yei_store_gen;
 #define YS_NSLOT (YS_NSEC * YS_NSL)
 #define YS_NONE 0xFFu
 #define YS_OPC 96u                              /* presets an order chunk */
-#define YS_NOC ((YEI_PRESET_MAX + YS_OPC - 1u) / YS_OPC)   /* 6 */
+#define YS_NOC ((YEI_PRESET_MAX + YS_OPC - 1u) / YS_OPC)   /* 9 (0.5) */
 enum { YK_REC = 1, YK_DEL, YK_CLR, YK_ORD };
 #define YS_KEY(k, n) ((uint16_t)((uint32_t)(k) << 12 | (n)))
 _Static_assert(YS_NSL == 19u && YS_HDR + YS_NSL * YS_ESZ <= YS_SEC, "Yei store: sector layout");
