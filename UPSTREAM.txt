@@ -647,5 +647,7 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   FM1_NENC, not the FM-1's 14 / 7: the SMK-37's own map (buttons 14-17, knob 7) was refused, so a settings PUT (object 1:
   LIGHTS, LOWCUT, USB, a backup's settings) answered rc 2. The FM-1's constants are the same (.bin unchanged).
   tests/lnp_xplat_test.c (2.0 branch: GET + PUT of object 1 on FM-1, SMK-37, VIBE).
+(LIVEnPERF 2.3.2) docs/webapp/installer/index.html OUR_LOADER (the old SLOOP installer page): also ota-FM-1_567XYZ, the
+  FM-1 release loader's own name from 2.3.2 (The Firmware Hub), as web/fm1ota.js.
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

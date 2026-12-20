@@ -67,8 +67,9 @@ class FakeFM1:
     """a MIDI backend with one FM-1 on it"""
 
     def __init__(self, image, identity="FM-1_015", name="FM-1", unplug_after=None, after_write="FM-1_900",
-                 stall_after=None, bad_addr=None):
+                 stall_after=None, bad_addr=None, loader="ota-FM-1_900"):
         self.image, self.unplug_after, self.after_write = image, unplug_after, after_write
+        self.loader = loader           # (2.3.2: an FM-1 release's loader is ota-FM-1_567XYZ)
         self.stall_after, self.bad_addr = stall_after, bad_addr
         self.served = self.bad = self.upgrades = 0
         self.sent, self.links, self.gen, self.lock = [], [], 0, threading.Lock()
@@ -131,7 +132,7 @@ class FakeFM1:
             if self.stall_after and self.served >= self.stall_after:
                 return
             if addr == I.FINISH_CHECK:
-                threading.Timer(0.05, self.boot, ("ota-FM-1_900", "Felucca Update")).start()
+                threading.Timer(0.05, self.boot, (self.loader, "Felucca Update")).start()
             elif addr == I.FINISH_WRITE:
                 threading.Timer(0.05, self.boot, (self.after_write, "Felucca")).start()
             else:
@@ -228,6 +229,21 @@ def installs():
     dev = FakeFM1(image, identity="ota-FM-1_900", name="Felucca Update")
     rc, out, err = cli([p, "--yes"], dev)
     ok(rc == 0 and dev.bad == 0 and dev.upgrades == 1 and "update mode" in out, "install: device already in update mode -> finishes the write")
+    # 2.3.2 (The Firmware Hub): an FM-1 release's loader is ota-FM-1_567XYZ; 2.3.1's ota-FM-1_900 stays ours too
+    r232 = package("FM-1_567232")
+    p232 = pkgfile("v232.fwsc", r232)
+    dev = FakeFM1(I.logical_image(r232), identity="FM-1_567231", name="FM-1", after_write="FM-1_567232",
+                  loader="ota-FM-1_567232")
+    rc, out, err = cli([p232, "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and "done: the FM-1 runs FM-1_567232" in out,
+       "install: 2.3.1 -> 2.3.2, the new package's loader ota-FM-1_567232")
+    dev = FakeFM1(I.logical_image(r232), identity="ota-FM-1_567232", name="Felucca Update", after_write="FM-1_567232")
+    rc, out, err = cli([p232, "--yes"], dev)
+    ok(rc == 0 and dev.bad == 0 and dev.upgrades == 1 and "update mode" in out,
+       "install: left in 2.3.2's loader (ota-FM-1_567232) -> resumed, the write finished")
+    ok(I.OWN_LOADER_RE.fullmatch("ota-FM-1_900") and I.OWN_LOADER_RE.fullmatch("ota-FM-1_567232") and
+       not I.OWN_LOADER_RE.fullmatch("ota-FM-1_015") and not I.OWN_LOADER_RE.fullmatch("ota-FM-1_5672"),
+       "OWN_LOADER_RE: 900 and 567XYZ ours, the stock 015 not")
 
     # 1.1: LIVEnPERF's own identity (FM-1_567XYZ) over 1.0.1's (FM-1_910), and back
     r11 = package("FM-1_567110")

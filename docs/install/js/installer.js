@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=df0c2813";
-import { checkPackage, modelOf } from "./pkg.js?v=df0c2813";
-import * as EX from "./examples.js?v=df0c2813";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=df0c2813";
-import { FM6 } from "./fm6.js?v=df0c2813";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=aff48843";
+import { checkPackage, modelOf } from "./pkg.js?v=aff48843";
+import * as EX from "./examples.js?v=aff48843";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=aff48843";
+import { FM6 } from "./fm6.js?v=aff48843";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -635,7 +635,10 @@ $("ack").onchange = check;
 $("exOn").onchange = renderEx;
 
 (async () => {
-  try { manifest = await (await fetch("packages.json", { cache: "no-cache" })).json(); } catch (_) { manifest = null; }
+  // (2.3.2, QA M-3) manifest.json, not packages.json: a page still cached from 2.3.1 or before (GitHub Pages keeps
+  // index.html ~10 min) reads packages.json, where the FM-1 is off (publish.sh): its loader check does not know the
+  // FM-1 2.3.2 loader's name (ota-FM-1_567232) and would stop half way
+  try { manifest = await (await fetch("manifest.json", { cache: "no-cache" })).json(); } catch (_) { manifest = null; }
   try {                                                        // (no index yet: no example samples offered)
     exIndex = await EX.fetchIndex(EX_BASE);
     exWant = new Set(EX.forBoard(exIndex, 0).concat(EX.forBoard(exIndex, 1)).filter((x) => EX.DEFAULT_ON.includes(x.name)).map((x) => x.id));

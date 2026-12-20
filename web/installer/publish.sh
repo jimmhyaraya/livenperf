@@ -40,7 +40,17 @@ if [ "$FLAVOR" = yei ]; then
     -e 's|LIVEnPERF es un firmware nuevo\. Inst|la Yei Edition es un firmware nuevo. Inst|' -e 's|`Instalar LIVEnPERF \${v} en el|`Instalar la Yei Edition ${v} en el|' "$OUT/js/installer.js"
   sed -i -e 's|"\.\./samples/examples/"|"../../samples/examples/"|' -e 's|"\.\./fm6/examples/|"../../fm6/examples/|' "$OUT/js/installer.js"
 fi
-cp pick.svg "$OUT/"; cp $MANIFEST "$OUT/packages.json"
+cp pick.svg "$OUT/"; cp $MANIFEST "$OUT/manifest.json"
+# (2.3.2, QA M-3) the page reads manifest.json; packages.json stays for pages still cached from 2.3.1 or before, with the
+# FM-1 off ("with assistance only"): their loader check refuses the FM-1 2.3.2 loader (ota-FM-1_567232) half way.
+# Reloading the page gets the new one. The SMK-37 loaders keep their names: those stay on
+python3 - "$MANIFEST" "$OUT/packages.json" "$FLAVOR" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+if sys.argv[3] != "yei" and "fm1" in m["models"]:
+    m["models"]["fm1"]["enabled"] = False
+open(sys.argv[2], "w").write(json.dumps(m, indent=1, ensure_ascii=False) + "\n")
+PY
 [ -f "$OUT/../fm6/examples/livenperf-fm6.syx" ] || echo "  (no docs/fm6/examples/livenperf-fm6.syx next to it: no FM6 voices offered)"
 python3 - "$PKG_DIR" "$OUT" <<'PY'
 import hashlib, json, shutil, sys

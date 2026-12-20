@@ -1,0 +1,43 @@
+{
+ "version": "2.3.2",
+ "source": "release/v2.3.2 db66bf04, CI run 50683490465 (normal packages, never -test)",
+ "models": {
+  "fm1": {
+   "name": "FM-1",
+   "product": "FM-1_567232",
+   "board": "fm1",
+   "file": "livenperf-fm1-2.3.2.fwsc",
+   "src": "livenperf-fm1-2.3.2.fwsc",
+   "size": 610611,
+   "sha256": "46d96275b3f7532f3b7956909d4e4c92ad8370d41c7f1a6115755ffa4b697655",
+   "enabled": true
+  },
+  "pro": {
+   "name": "SMK-37 Pro",
+   "product": "SMK-37 Pro_567232",
+   "board": "smk",
+   "file": "livenperf-smk37-pro-2.3.2.fwsc",
+   "src": "livenperf-smk37-2.3.2.fwsc",
+   "size": 651972,
+   "sha256": "c55336cd285d000bff70066340ceb26348a3fe2967f5ff06128e7534890cc8b7",
+   "enabled": true,
+   "warn": "resume"
+  },
+  "elite": {
+   "name": "SMK-37 Elite",
+   "product": "SMK-37 Elite_567232",
+   "board": "smk",
+   "file": "livenperf-smk37-elite-2.3.2.fwsc",
+   "src": "livenperf-smk37-elite-2.3.2.fwsc",
+   "size": 651972,
+   "sha256": "eef8eddb4c7c29edc6af4e025f864dbc4c31c5979a8ffc3508ca3acfb992d98f",
+   "enabled": true,
+   "warn": "resume"
+  }
+ },
+ "beta": true,
+ "recovery": {
+  "en": "../manual/#recovery",
+  "es": "../manual/es/#recovery"
+ }
+}
