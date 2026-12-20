@@ -1,5 +1,11 @@
 # Changelog
 
+## Next (in progress, not released)
+
+- **GLOBE opens MIDI LEARN** from the panel: press GLOBE, turn a knob, send a CC from your controller; press GLOBE
+  again when done.
+- J-CZ1 presets renamed PD BRASS, PD STRINGS, PD E.PIANO, PD BASS and PD ORGAN.
+
 ## LIVEnPERF Yei Edition 0.4 (beta, test) — December 2026
 
 0.4 includes everything prepared for 0.3.1, which was not released on its own.

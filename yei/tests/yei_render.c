@@ -1630,6 +1630,23 @@ int main(int argc, char **argv)
         jr_page = 0;
         go_home();
     }
+    {   /* Yei 0.4.1: GLOBE turns MIDI LEARN on, a panel knob picks its parameter, GLOBE again done */
+        const yei_knob_t *kn;
+        uint32_t j, ok;
+        ml_off();
+        go_home();
+        jr_page = 0;
+        jr_pads = 0;
+        yui_button(B_GLO, 30);
+        ok = ui.ml.on;
+        for (j = 4u; j < 8u && !((kn = jr_knob(j)) && kn->param < P_COUNT); j++)
+            ;
+        jr_turn(j, 1);
+        ok &= ui.ml.pick && ui.ml.id == jr_knob(j)->param && ui.ml.trk == trk_index(TSEL);
+        yui_button(B_GLO, 30);
+        ok &= !ui.ml.on && ui.home;
+        ycheck(ok, "Yei 0.4.1: GLOBE: MIDI LEARN on, a knob picks its parameter, GLOBE: done");
+    }
     draw_splash();
     yshot("splash");
     /* ---- Auditor L-B1 / L-M3 / L-M4: the edition's name on screen, no trademark as the engine's name ---- */

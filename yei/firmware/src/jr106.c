@@ -496,6 +496,8 @@ static void jr_turn(uint32_t j, int32_t s)
         return;                                         /* (an empty knob) */
     jr_hot = (uint8_t)j;
     jr_view_t = 0;                                      /* (the bars again, at once) */
+    if (k->param < P_COUNT)
+        ml_knob(t, k->param);                           /* (MIDI LEARN: the knob's parameter picked) */
     switch (k->param) {
     case YEI_K_ENV: {                                   /* ENV: the amount; its sign is the ENV +/- pad */
         int32_t e = jr_target(t, P_ED_FLT), neg = e < 0, m = neg ? -e : e;
@@ -1428,6 +1430,9 @@ static void jr_legacy_btn(uint32_t *pressed, int ok)
     if (*pressed & fx) {
         jr_fx_page();
         ui_message("FX PAGE");
+    } else if (*pressed & 1u << panel.btn[B_GLO]) {
+        ml_toggle();                                    /* (0.4.1, Marketing: GLOBE was MIDI LEARN's only way in, the
+                                                         * D4 layer; now GLOBE itself: on, a knob, a CC; GLOBE: done) */
     } else {
         ui_message("ON THE PANEL");
     }
