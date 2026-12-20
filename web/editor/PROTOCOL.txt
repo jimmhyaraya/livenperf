@@ -94,8 +94,8 @@ web/editor/test/layout.mjs compares the editor's offsets with lnp_song.c on ever
      TUNE, DUCK (10 B). PUT: the marker, 1, n >= 3, the length 4 + 2n and each value in its range, else rc 2; only
      these three are set. A unit without it (2.2 and older): not listed, begin rc 5.
      2.3.1: CLICK is 0 (OFF) or 2 (ON), what GLO offers: 1 (SLOOP's REC, silent here) is rc 2, and GET sends a stored
-     1 as 0. The PUT writes the working project before it answers: rc 0 once stored (nothing written when it holds
-     these values already), rc 4 if the write failed (the values taken all the same, as 50 and 97); 2.3 answered rc 0
+     1 as 0. The PUT writes the working project before it answers: rc 0 once stored (nothing written when the working
+     project is already stored), rc 4 if the write failed (the values taken all the same, as 50 and 97); 2.3 answered rc 0
      at once and wrote with the autosave later. TUNE -50..50, DUCK 0..127 as before.
 
 9. Ports: long replies in pieces (2.0; the VIBE, the Orange Pi)

@@ -478,6 +478,11 @@ ui_studio.c   grid_key            audition_lane() (!LNP_SEQ_UI) (2.3, QA H-09) G
   values in the working project changed (lnp_seq.h LNP_GLO_SIG, lnp_glo_sv): written 1.5 s after the last touch (the
   check each second), without AUTOSAVE_GAP's 20 s or the background clock's 30 s; still stopped, out of the COUNT IN /
   WAIT 1 (and of SHOW: main.c's call).
+- (2.3.2, Jim; The Firmware Hub) loader/loader.c FELUCCA_ID (marked): an FM-1 release's update loader answers "ota-" +
+  the app's identity (ota-FM-1_567232; build.py -DFELUCCA_LDR_ID), not Felucca's ota-FM-1_900; the SMK-37's and a
+  development build's as before. fm1_install.py OWN_LOADER_RE and web/fm1ota.js OUR_LOADER take both.
+- (2.3.2, Auditor L3 of 2.3.1) project.c autosave_tick (marked): a write that failed marks GLO's values as tried, so
+  the next try is at the autosave's own pace (20 s), not each second.
 - (2.3.1, the Auditor) ui_menu.c menu_close (marked; SLOOP's menu, LNP_SEQ_UI builds only: LIVEnPERF's is a stub): the
   settings' write waits out the COUNT IN, PLAY's wait for the 1 and SHOW too (settings_later), as every other write.
 - (2.3, Jim 2026-12-19; Auditor B1) project.c settings_write / dsu_boot / settings_save (marked): the TUNE/DECAY of

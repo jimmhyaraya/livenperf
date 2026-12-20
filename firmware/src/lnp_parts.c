@@ -1506,8 +1506,20 @@ UI_SMALL static void lnp_say_saved(const char *a)        /* a save's result */
     ui_message(a);
     ui.msg_t = lnp_msg_dur(ui.msg);
 }
+static uint8_t lnp_sh_keep;                              /* (2.3.2, the coordinator, QA DISEÑO-2) SAVE held's message
+                                                          * stays while SAVE is down, its whole time from the release
+                                                          * (lnp_save_held sets it; lnp_mq_poll) */
 UI_SMALL static void lnp_mq_poll(void)                   /* (lnp_poll, every frame) */
 {
+    if (lnp_sh_keep) {
+        if (panel.btn[B_SAVE] >= FM1_NBTN || !((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u)) {
+            lnp_sh_keep = 0;
+        } else if (ui.msg_t) {
+            uint8_t d = lnp_msg_dur(ui.msg);
+            if (ui.msg_t < d)
+                ui.msg_t = d;
+        }
+    }
     if (!lnp_mq2[0] || ui.msg_t)
         return;
     if (str_eq(ui.msg, lnp_mq1)) {

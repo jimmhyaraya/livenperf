@@ -16,6 +16,11 @@
 #include "fm1_cc.h"                             /* BOARD_SMK37 */
 #if BOARD_SMK37
 #define FELUCCA_ID "ota-" SMK_MODEL "_900"
+#elif defined(FELUCCA_LDR_ID)
+#define FELUCCA_ID FELUCCA_LDR_ID               /* LIVEnPERF 2.3.2 (The Firmware Hub: a number of its own, the loader's
+                                                 * too): an FM-1 release's loader is "ota-" + the app's identity,
+                                                 * ota-FM-1_567232 (build.py), as the stock pair FM-1_015 / ota-FM-1_015;
+                                                 * Felucca's FM-1_900 is other firmwares' as well (UPSTREAM.txt) */
 #else
 #define FELUCCA_ID "ota-FM-1_900"
 #endif

@@ -798,6 +798,9 @@ UI_SMALL static void autosave_tick(void)                /* main loop */
         return;
     if (st_save(OBJ_AUTOSAVE, &autosave_buf, sizeof autosave_buf) == 0)
         autosave_hash = h, lnp_glo_sv = LNP_GLO_SIG();  /* (LIVEnPERF 2.3.1) */
+    else
+        lnp_glo_sv = LNP_GLO_SIG();                     /* (LIVEnPERF 2.3.2, Auditor L3: a write that failed tried again
+                                                         * at the autosave's own pace, not each second) */
     autosave_ms = fm1_ms;
 #endif
 }

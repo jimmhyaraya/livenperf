@@ -1027,7 +1027,7 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
         if (lnp_grv_edited()) {                          /* (2.3: the GRID edited goes with the bank, as SAVE held) */
             uint32_t u = 0;
             const char *gm = lnp_grv_keep(&u);
-            if (gm) {                                    /* (2.3.1, Auditor L: no USER free, not stored: said, still */
+            if (gm && lnp_grv_noroom(gm)) {              /* (2.3.1, Auditor L: no USER free, not stored: said, still */
                 ui_message(gm);                          /* asked, nothing lost; EDIT drops it, HOME stays) */
                 ui.force = 1;
                 return;
@@ -1462,6 +1462,7 @@ UI_SMALL static void lnp_save_held(void)
 {
     const char *gm = 0;
     uint32_t u = 0, g, o;
+    lnp_sh_keep = 1;                                     /* (2.3.2: its message kept while SAVE is down, lnp_mq_poll) */
     if (lnp_preset_save())
         return;
     g = lnp_drum_grv();

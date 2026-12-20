@@ -387,8 +387,10 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
             return 4;
         proj_capture(&autosave_buf);                     /* (project.c autosave_tick's write, now) */
         if (autosave_buf.sum != autosave_hash) {
-            if (lnp_st_save(OBJ_AUTOSAVE, &autosave_buf, sizeof autosave_buf))
+            if (lnp_st_save(OBJ_AUTOSAVE, &autosave_buf, sizeof autosave_buf)) {
+                lnp_glo_sv = LNP_GLO_SIG();              /* (2.3.2, Auditor L3: tried again at the autosave's pace) */
                 return 4;
+            }
             autosave_hash = autosave_buf.sum;
             autosave_ms = fm1_ms;
         }

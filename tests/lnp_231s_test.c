@@ -16,7 +16,9 @@
  *   S13 QA 2.3.1: BANK PRESETS, the edited preset marked: SAVE held stores it, then the bank (the coordinator); GLO:
  *       SAVE held says GLO SAVES ITSELF; BANK ORDER's LOAD on the bank loaded: BANK LOADED; NAME's ENTER reads DONE;
  *       a USER's number 2.5 s; SMK: CONTROL entered over an edit says PRESET NOT STORED
- *   S14 Auditor L1: the store question asked on one track, SAVE tapped on another: no yes, nothing stored */
+ *   S14 Auditor L1: the store question asked on one track, SAVE tapped on another: no yes, nothing stored
+ *   S15 2.3.2 (the coordinator, QA DISEÑO-2): SAVE held 3 s: its message stays while SAVE is down, its whole time
+ *       from the release; the second of two after it */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -314,6 +316,16 @@ int main(void)
          press(B_SAVE);
          CHECK(lnp_snd_edited(0) && !msg_is("PRESET U01 SAVED") && !msg_is("BANK SAVED"),
                "S14: another page: SAVE is that page's, no yes (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(stage(); bdown(B_SAVE); frames(150);             /* S15 */
+         CHECK(msg_is("BANK SAVED"), "S15: 3 s held: BANK SAVED still shown (%s)", ui.msg_t ? ui.msg : "");
+         bup(B_SAVE); frames(2);
+         CHECK(msg_is("BANK SAVED") && ui.msg_t + 3u >= UI_MSG_T, "S15: released: its whole 2 s from there (%u)", ui.msg_t);
+         frames(UI_MSG_T + 2u);
+         CHECK(!msg_is("BANK SAVED"), "S15: then gone"));
+    FORK(to_edit(); edit_e0(); stage(); bdown(B_SAVE); frames(150);
+         CHECK(msg_is("BANK SAVED"), "S15: the first of two kept while held (%s)", ui.msg_t ? ui.msg : "");
+         bup(B_SAVE); frames(UI_MSG_T + 3u);
+         CHECK(msg_is("PRESET NOT STORED"), "S15: the second after it (%s)", ui.msg_t ? ui.msg : ""));
     FORK(lnp_show = 1;                                     /* S12 */
          ui_message("SOMETHING");
          CHECK(ui.msg_t == LNP_MSG_SHOW && LNP_MSG_SHOW * UI_TICK_MS == 1500u && LNP_MSG_STAGE * UI_TICK_MS == 1800u &&
