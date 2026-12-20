@@ -103,6 +103,8 @@ static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
 };
 
 static uint8_t jr_page;                /* the knob page: 0 1 2 */
+static uint8_t jr_plv;                 /* (Yei 0.4, JJ) PARA: every parameter of the synth at once, its three pages in
+                                        * three columns (jr_center_list); the knobs still edit jr_page's */
 static uint8_t jr_pads;                /* (Yei 0.3) the PADS page shown, after the last knob page: the knobs still
                                         * edit jr_page's (the page shown before it) */
 static uint8_t jr_patch;               /* pads: 0 SWITCHES, 1 PATCH */
@@ -631,11 +633,13 @@ static void jr_page_next(void)
     const yei_panel_t *pn = jr_pn();
     if (!jr_pads && jr_page + 1u >= jr_npage(pn)) {
         jr_pads = 1;
+        jr_plv = 0;
         ui_message("KNOBS: PADS");
         return;
     }
     jr_page = (uint8_t)(jr_pads ? 0u : jr_page + 1u);
     jr_pads = 0;
+    jr_plv = 0;                                         /* (the list: KNOBS leaves it) */
     jr_hot = jr_first_knob();
     ui_say("KNOBS: ", pn->pg[jr_page].name);
 }
@@ -1390,6 +1394,20 @@ static void jr_hold_btn(uint32_t *pressed, int ok)
     ui.force = 1;
 }
 
+/* Yei 0.4 (JJ): PARA (B_EDIT) on the panel's screen: the list of every parameter on (jr_plv), again: off. Felucca's EDIT
+ * pages it opened were never a Yei synth's (ui_input.c: "ON THE PANEL"). ok 0: not ours */
+static void jr_para_btn(uint32_t *pressed, int ok)
+{
+    uint32_t bit = 1u << panel.btn[B_EDIT];
+    if (!ok || !(*pressed & bit))
+        return;
+    *pressed &= ~bit;
+    jr_plv = !jr_plv;
+    jr_pads = 0;
+    ui_message(jr_plv ? "PARA: ALL PARAMETERS" : "PARA: OFF");
+    ui.force = 1;
+}
+
 /* Yei: SEQ, SEQ PLAY and SEQ REC are never Felucca's sequencer, on any screen (ui_input, every pass, after jr_poll).
  * On the panel's screen they are the panel's (jr_poll ran them; on the host, here); on Felucca's pages of a Yei synth's
  * track (ARP, FX, the layers ..) they still do the synth's function (SEQ REC held: back to factory); in the menu, a
@@ -1403,6 +1421,7 @@ static int jr_seq_guard(uint32_t *pressed)
     jr_screen_check(on);
     jr_arp_btn(pressed, jr_track() && !ui.menu && !ui.confirm && !name_on() && !ui.ly);
     jr_hold_btn(pressed, jr_track() && !ui.menu && !ui.confirm && !name_on() && !ui.ly);
+    jr_para_btn(pressed, on && !jr_patch && !jr_write);
     if (on) {
         if (!jr_polled)
             jr_buttons(pressed);
@@ -1964,15 +1983,53 @@ static void jr_center_pads(const yei_panel_t *pn)
     }
 }
 
+/* (Yei 0.4, JJ) PARA's list: the three pages side by side, 8 rows each, a knob's label in its page's colour and its
+ * value; the page the knobs edit brighter, its touched knob white. The line above: as the bars' */
+#define JR_LV_ROW 12
+static void jr_center_list(const yei_panel_t *pn)
+{
+    uint32_t pg, k, keep = jr_page, np = jr_npage(pn);
+    char n[16], v[24];
+    if (!jr_cstrip) {
+        jr_center_knobs(pn);
+        return;
+    }
+    for (pg = 0; pg < np; pg++) {
+        int32_t x = (int32_t)pg * 80;
+        uint16_t pc = pn->pg[pg].col;
+        jr_page = (uint8_t)pg;
+        for (k = 0; k < 8u; k++) {
+            const yei_knob_t *kn = jr_knob(k);
+            int32_t y = JR_BAR_Y + 2 + (int32_t)k * JR_LV_ROW, cur = pg == keep, hot = cur && k == jr_hot;
+            if (!kn)
+                continue;
+            jr_kshow(k, n, v);
+            v[8] = 0;                                   /* (a long name: its first 8 letters) */
+            cv_text(x + 4, y, &AF_S, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
+            cv_text_r(x + 76, y, &AF_S, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
+        }
+        if (pg)
+            cv_rect(x, JR_BAR_Y + 2, 1, 8 * JR_LV_ROW - 2, JR_TRACK);
+    }
+    jr_page = (uint8_t)keep;
+}
+
 static void jr_draw_center(const yei_panel_t *pn)
 {
     static uint32_t last;
-    uint32_t v = jr_patch || jr_write ? 3u : jr_view_t && jr_view == 2u ? 2u : jr_pads ? 1u : 0u, h, k, l;
+    uint32_t v = jr_patch || jr_write ? 3u : jr_view_t && jr_view == 2u ? 2u : jr_plv ? 4u : jr_pads ? 1u : 0u, h, k, l;
     h = jr_h(jr_h(jr_h(jr_h(2166136261u, v), jr_page), jr_hot), (uint32_t)(uintptr_t)pn);
-    if (v <= 1u) {                                      /* the bars (PADS: its knob's line): what they show */
+    if (v <= 1u || v == 4u) {                           /* the bars (PADS: its knob's line): what they show */
         char n[16], s[24];
+        uint32_t keep = jr_page, pg;
         for (k = 0; k < 8u; k++)
             h = jr_hs(jr_h(h, (uint32_t)jr_kshow(k, n, s)), s);
+        for (pg = 0; v == 4u && pg < 3u; pg++) {         /* (the list: every page's) */
+            jr_page = (uint8_t)pg;
+            for (k = 0; k < 8u; k++)
+                h = jr_hs(jr_h(h, (uint32_t)jr_kshow(k, n, s)), s);
+        }
+        jr_page = (uint8_t)keep;
         for (k = 0; v && k < 16u; k++)                  /* PADS: what the LEDs show */
             h = jr_h(h, jr_pad_col(pn, k, &l));
     } else if (v == 3u) {
@@ -1997,6 +2054,8 @@ static void jr_draw_center(const yei_panel_t *pn)
             jr_center_patch();
         else if (v == 2u)
             jr_center_env();
+        else if (v == 4u)
+            jr_center_list(pn);
         else if (v == 1u)
             jr_center_pads(pn);
         else

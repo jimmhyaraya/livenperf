@@ -1345,6 +1345,35 @@ int main(int argc, char **argv)
     ydraw();
     yshot("j80_filter");
     jr_page = 0;
+    {                                                   /* (0.4, JJ) PARA: every parameter at once */
+        uint32_t pressed = 1u << panel.btn[B_EDIT], g;
+        static const uint32_t G[3] = {YEI_GA, YEI_GM, YEI_GH};
+        static const char *const SH[3] = {"para_j106", "para_jmini", "para_jb3"};
+        int ok = 1;
+        for (g = 0; g < 3u; g++) {
+            yload(G[g] * YEI_GSIZE);
+            jr_page = 1;
+            jr_hot = 2;
+            jr_plv = 0;                                 /* (it stays across loads: off for each) */
+            pressed = 1u << panel.btn[B_EDIT];
+            jr_para_btn(&pressed, 1);
+            ok &= jr_plv && !pressed && !strcmp(ui.msg, "PARA: ALL PARAMETERS");
+            ui.msg_t = 0;
+            ydraw();
+            yshot(SH[g]);
+        }
+        pressed = 1u << panel.btn[B_EDIT];
+        jr_para_btn(&pressed, 1);
+        ok &= !jr_plv;
+        pressed = 1u << panel.btn[B_EDIT];
+        jr_para_btn(&pressed, 1);
+        ok &= jr_plv;
+        jr_page_next();                                  /* KNOBS leaves it */
+        ok &= !jr_plv;
+        jr_page = 0;
+        jr_pads = 0;
+        ycheck(ok, "PARA (0.4, JJ): the list of every parameter, again: off; KNOBS leaves it");
+    }
     {                                                   /* (0.4) J-CZ1 and J-B3: their panels, their pages, their pads */
         static const struct { uint32_t g, e; const yei_panel_t *pn; const char *sh[4]; } N[2] = {
             {YEI_GZ, ENGI_PHASE, &YEI_PCZ, {"jcz1_dco", "jcz1_mod", "jcz1_fx", "jcz1_pads"}},
