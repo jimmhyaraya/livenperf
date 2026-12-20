@@ -18,8 +18,7 @@ What is in it
     "LNPI2S" (playback and capture, 48 kHz, I2S, the SoC the clock master, MCLK 256 fs for the ADC). The H616's I2S
     is not in mainline Linux (not even 7.4): the image carries Armbian's audio hub driver
     (board/opi-zero2w/patches/linux, GPL-2.0, taken from Armbian's sunxi-6.12 patches). [check] DMA DRQ 3 and the
-    card's name on the board. A later board with a TLV320AIC3204 (mic gain, phantom by GPIO) adds its codec to the
-    same card.
+    card's name on the board. The input is LINE IN only (PCM1808): no mic preamp, no phantom power.
   - DIN MIDI on UART2 (serial-midi, 31250 baud): an ALSA raw MIDI port that the sequencer sees like a USB one.
   - The 4" SPI display ST7796S through panel-mipi-dbi (/dev/fb0, RGB565). Its start-up commands are in
     /lib/firmware/livenperf,st7796s-480x320.bin, written by board/opi-zero2w/post-build.sh.
@@ -48,7 +47,7 @@ pin list before wiring)
                    GLO > MIDI OPTIONS > DIN OUT (F5): OUT, OUT+THRU (the IN merged by lnp-host), THRU. Without the
                    74HC157 (the module prototype) THRU is a copy by lnp-host. [check] line 268 on the board (gpioinfo).
   (2026-12-19: the backlight moved from 12 and the LED from 40 to free the I2S pins.) Still free GPIOs: 7 (PI13),
-  21 (PH8, SPI1 MISO, unused by the display), 26 (PH9), 27/28 (PI10/PI9: I2C2 or UART3), 32 (PI11: the phantom switch of a later board).
+  21 (PH8, SPI1 MISO, unused by the display), 26 (PH9), 27/28 (PI10/PI9: I2C2 or UART3), 32 (PI11).
 Pin numbers come from the Orange Pi Zero 2W header table
 (https://deepbluembedded.com/orange-pi-zero-2w-pinout-datasheet-schematic/), the functions from Linux's
 pinctrl-sun50i-h616.c.

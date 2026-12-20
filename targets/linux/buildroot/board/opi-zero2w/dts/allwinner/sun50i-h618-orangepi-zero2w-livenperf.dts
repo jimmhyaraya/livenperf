@@ -57,8 +57,8 @@
 	 * format, the SoC the clock master (BCLK 64 fs, MCLK 256 fs = 12.288 MHz for the ADC's SCKI). Neither chip needs
 	 * a control bus, so the card has no codec driver (the dummy codec): the ALSA card "LNPI2S", playback and capture.
 	 * Driver: Armbian's AHUB port (patches/linux), the same nodes as its HDMI card (ahub1, tdm 1, DMA port 4);
-	 * this one is tdm 0, APB port 0, DMA DRQ 3 [check on the board]. A later board with a TLV320AIC3204 (mic gain and
-	 * phantom power by GPIO) puts its codec in soundcard-mach,codec and keeps the rest.
+	 * this one is tdm 0, APB port 0, DMA DRQ 3 [check on the board]. The input is LINE IN only (PCM1808):
+	 * no mic preamp and no phantom power.
 	 */
 	lnp_ahub0_plat: lnp-ahub0-plat {
 		#sound-dai-cells = <0>;
