@@ -1595,6 +1595,16 @@ int main(int argc, char **argv)
     /* Yei 0.4 (QA R-02): MIDI IN is TRACK (MENU > MIDI CHANNEL decides), its row hidden. (R-01's autosave needs the
      * flash: this build has none, QA's harness checks it) */
     ycheck(song.g[G_ROUTE] == 5 && MI_TAB[MI_MIDIIN] == MTAB_COUNT, "Yei 0.4 (QA R-02): MIDI IN is TRACK, its row hidden");
+    {   /* (QA N-01) OMNI: every channel plays track 1, never the hidden 2..4 */
+        uint32_t c, ok = 1, keep = mch_get(0);
+        mch_set(0, MCH_OMNI);
+        for (c = 0; c < 16u; c++)
+            ok &= midi_slot(c) == 0;
+        mch_set(0, 0);
+        ok &= midi_slot(0) == 0 && midi_slot(1) < 0 && midi_slot(3) < 0;
+        mch_set(0, keep);
+        ycheck(ok, "Yei 0.4 (QA N-01): MIDI CHANNEL OMNI: all 16 channels play the synth; 1: only channel 1");
+    }
     {   /* Yei 0.4 (QA UI-01..03): of Felucca's pages only ARP's; from it BT, GLOBE, SCALE: the panel's screen (no SLOT
          * page writing the USER slots), FX: the panel's FX page; no flash written */
         uint32_t ok = 1, k;

@@ -2194,6 +2194,8 @@ static void jr_boot(void)
     rp_put(RP_CLICK, 0);                                /* (0.4, QA: a CLICK, a COUNT-IN or AUTO SELECT set on 0.3 */
     rp_put(RP_COUNTIN, 0);                              /* stays off: their rows are gone, only synths) */
     ui_rec_prefs &= (uint8_t)~(PREF_MIDI_FOLLOW >> 8);
+    if (mch_get(0) >= MCH_N - 1u)
+        mch_set(0, 0);                                  /* (0.4, QA: OFF is gone from MIDI CHANNEL: channel 1) */
     song.g[G_ROUTE] = 5;                                /* (0.4, QA R-02: MIDI IN TRACK, its row gone: MENU > MIDI
                                                          * CHANNEL is the channel track 1 listens to, OMNI or 1..16) */
     ui_prefs &= ~PREF_RESTORE_OFF;                      /* (0.4, QA UI-10: RESTORE LAST is gone from MENU: always on, the

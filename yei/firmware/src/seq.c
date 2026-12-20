@@ -1358,7 +1358,7 @@ static int32_t midi_slot(uint32_t ch)      /* the track channel ch plays, -1 non
     uint32_t i;
     if (b != -2)
         return b >= 0 && ch - (uint32_t)b < NPART ? (int32_t)(ch - (uint32_t)b) : -1;
-    for (i = 0; i < NPART; i++) {
+    for (i = 0; i < (YEI ? 1u : NPART); i++) {    /* (Yei 0.4, QA N-01: one synth, track 1 only; 2..4 are hidden) */
         uint32_t c = mch_get(i);
         if (c == ch)
             return (int32_t)i;
