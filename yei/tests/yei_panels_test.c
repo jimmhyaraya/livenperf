@@ -24,6 +24,7 @@ static void yei_put(track_t *t, uint32_t id, int32_t v)
 }
 static void yei_manual(void) { manual_n++; }
 static void yei_put_moment(track_t *t, uint32_t id, int32_t v) { t->p[id] = (int16_t)v; }   /* (jr106.c: no asterisk) */
+static uint8_t ypn_which;                              /* (jr106.c: SEQ 0 / SEQ PLAY 1) */
 static uint32_t jr_load_gen = 1;                       /* (jr106.c: the framework's loads) */
 static uint32_t jr_cur(const track_t *t) { (void)t; return 0; }   /* (jr106.c: the preset number; one here) */
 static char said[64];
@@ -104,7 +105,8 @@ int main(void)
                 if (strlen(K->lab) > 3u || strlen(K->name) > 12u || tm(K->name))
                     FAIL("%s %s K%u: label '%s' / name '%s'", P->logo, P->pg[g].name, k + 1u, K->lab, K->name);
                 if (g == 2u) {
-                    if (id != FXP.k[k].param || K->show != FXP.k[k].show)
+                    if ((id != FXP.k[k].param || K->show != FXP.k[k].show) &&
+                        !(k == 0u && id == P_LEVEL))    /* (0.5: J-C80's FX page has the preset's LEVEL first) */
                         FAIL("%s FX K%u: not J-106's", P->logo, k + 1u);
                     continue;
                 }
@@ -188,7 +190,8 @@ int main(void)
             if (!in_range(t, P->engi, "random presses"))
                 break;
         }
-        /* 3: SEQ, SEQ PLAY */
+        /* 3: SEQ, SEQ PLAY (Yei 0.5, JJ: a switch: pressed on, let go it stays; pressed again, what was there back; a
+         * load drops it) */
         if (P->seq_btn) {
             for (k = 0; k < 2u; k++) {
                 int16_t before[P_COUNT];
@@ -196,15 +199,30 @@ int main(void)
                 host_tracks_init();
                 load(t, P->engi, P0[y]);
                 memcpy(before, t->p, sizeof before);
+                ypn_which = (uint8_t)k;
                 P->seq_btn((int)k, 1);
                 for (i = 0; i < P_COUNT; i++)
                     changed += t->p[i] != before[i];
                 if (!changed)
-                    FAIL("%s: SEQ %s held did nothing", P->logo, k ? "PLAY" : "");
+                    FAIL("%s: SEQ %s pressed did nothing", P->logo, k ? "PLAY" : "");
                 in_range(t, P->engi, "SEQ");
                 P->seq_btn((int)k, 0);
-                if (k == 0u && memcmp(before, t->p, sizeof before))
-                    FAIL("%s: SEQ released left a change", P->logo);
+                if (k == 0u) {
+                    if (!memcmp(before, t->p, sizeof before))
+                        FAIL("%s: SEQ let go switched it off (a switch now)", P->logo);
+                    if (!ypn_seq_lit(0))
+                        FAIL("%s: SEQ on, its LED off", P->logo);
+                    P->seq_btn(0, 1);
+                    P->seq_btn(0, 0);
+                    if (memcmp(before, t->p, sizeof before))
+                        FAIL("%s: SEQ pressed again left a change", P->logo);
+                    if (ypn_seq_lit(0))
+                        FAIL("%s: SEQ off, its LED on", P->logo);
+                    P->seq_btn(0, 1);           /* on, then a load: off */
+                    ypn_drop();
+                    if (ypn_seq_lit(0))
+                        FAIL("%s: SEQ on across a load", P->logo);
+                }
             }
         }
         printf("yei panels: %-7s (%s, engine %u): 16 knobs + FX, 14 pads (3, 16 free) on %u presets, SEQ / SEQ PLAY: %s\n", P->logo,

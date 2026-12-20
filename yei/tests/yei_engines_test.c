@@ -14,6 +14,7 @@
  *      of its first 64 patches (hostsim.c tracks_cost: the fastest of four 2 s stretches, idle subtracted). The ratio
  *      is checked against YEI_CPU_MAX x JUNO, J-C80's against YEI_CPU_MAX80 (its eight voices) (CPU=0 skips this part).
  *   build/host/yei_engines_test      (tests/run_tests.sh builds and runs it) */
+#define JR_HOST 1                 /* (the Yei build: core.h YEI, fx.c the rotary stereo) */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -225,6 +226,44 @@ static void check_mix(uint32_t e, uint32_t pi, cres_t *res)
     res->db = 10.0 * log10(best / (32768.0 * 32768.0) + 1e-12) + 18.06;   /* (the master's -18 dB back) */
 }
 
+
+/* 5 (0.5, JJ): the rotary is stereo: J-FISA (WHEEL) and J-B3 (TONE) with ROTR on, a chord held: left and right differ
+ * (the rotors' pan), ROTR off: the same (mono as before); no FX so the difference is the rotary's alone */
+static void check_rot(uint32_t e, uint32_t pi, cres_t *res)
+{
+    static const uint8_t CH[3] = {60, 64, 67};
+    track_t *t = &trk[0];
+    uint32_t r, f, i;
+    double d[3];
+    for (r = 0; r < 3u; r++) {
+        double sd = 0, sl = 0;
+        host_tracks_init();
+        load(t, e, pi);
+        t->p[P_E7] = (int16_t)r;                        /* OFF, SLOW, FAST */
+        t->p[P_REV] = t->p[P_DLY] = 0;
+        t->p[P_CHOR] = 0;
+        for (i = 0; i < 3u; i++)
+            trk_note_on(t, CH[i], 100);
+        for (f = 0; f < 2u * FS; f += CTL) {
+            int32_t o[2 * CTL];
+            mix_block(o, CTL);
+            if (f < FS / 2u)
+                continue;
+            for (i = 0; i < CTL; i++) {
+                double l = o[2 * i], rr = o[2 * i + 1];
+                sd += (l - rr) * (l - rr);
+                sl += l * l + rr * rr;
+            }
+        }
+        d[r] = sl > 0 ? sqrt(sd / sl) : 0;
+    }
+    if (d[0] > 0.01)
+        FAIL("%s/%u: ROTR OFF, left and right differ (%.3f)", ENGINES[e]->name, pi, d[0]);
+    if (d[1] < 0.05 || d[2] < 0.05)
+        FAIL("%s/%u: ROTR on, mono (L-R / L+R %.3f slow, %.3f fast)", ENGINES[e]->name, pi, d[1], d[2]);
+    res->db = d[2];
+}
+
 /* 4: ns per sample per voice: 8 keys held on part 1 (the cap applies), less the idle mix */
 static double idle_ns;
 static double cpu_voice(uint32_t e, uint32_t pi, uint32_t *nv)
@@ -298,6 +337,20 @@ int main(void)
     }
     printf("yei: mix renders of every preset: no sample near full scale, not silent, voices free, loudness within 6 dB "
            "of JUNO's median (%.1f dB): %s\n", jmed, fails ? "FAIL" : "ok");
+    {
+        static const uint32_t RE[2] = {ENGI_WHEEL, ENGI_TONE}, RP[2] = {WHEEL_COMBO_P0, 0};
+        int f0 = fails;
+        double w = 0;
+        for (i = 0; i < 2u; i++) {
+            cres_t r = child(check_rot, RE[i], RP[i]);
+            fails += r.fails;
+            w = i ? r.db : w;
+            if (!i)
+                w = r.db;
+            printf("yei: rotary stereo, %s: ROTR FAST L-R / L+R %.3f\n", ENGINES[RE[i]]->name, r.db);
+        }
+        printf("yei: rotary (J-FISA, J-B3): stereo with ROTR on, mono off: %s\n", fails > f0 ? "FAIL" : "ok");
+    }
     if (!cpu)
         return fails != 0;
     {

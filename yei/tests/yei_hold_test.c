@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * LIVEnPERF Yei Edition 0.2: HOLD without the ARP (the Juno-106's HOLD) and < / > held = the next / previous synth, on
+ * LIVEnPERF Yei Edition 0.5: HOLD only with the ARP (HOLD-B); built with -DYEI_HOLD_SOLO=1, 0.2's HOLD without the ARP (the Juno-106's HOLD) and < / > held = the next / previous synth, on
  * the host with the real audio path (mix_block, events_block, seq.c, the voices) as tests/yei_arp_test.c builds it:
  *   HOLD-1  HOLD on (the pad), the ARP off: a chord let go sounds on; HOLD off ends it (every synth, J-MINI mono)
  *   HOLD-2  a new chord: played after every key was let go it replaces the held one; a key played while others are
@@ -660,14 +660,69 @@ static void t_synth_jump(void)
     yquiet(0, 0);
 }
 
+
+/* ---------------------------------------------------------------- HOLD-B (0.5) --- */
+/* Yei 0.5 (JJ, Jim's option B): HOLD only with the ARP. With the ARP off NOTE REPEAT says so and HOLD stays off (a chord
+ * let go ends); with the ARP on it latches the arpeggio; the ARP off takes HOLD with it */
+static void t_hold_arp_only(void)
+{
+    uint32_t s;
+    for (s = 0; s < 5u; s++) {
+        track_t *t;
+        ysetup();
+        yload(SYN[s].preset);
+        t = TSEL;
+        t->p[P_AMODE] = 0;
+        t->p[P_AHOLD] = 0;
+        ui.msg[0] = 0;
+        yhold_btn();
+        CK(!t->p[P_AHOLD] && strstr(ui.msg, "ARP IS OFF"), "HOLD-B", "%s: ARP off: NOTE REPEAT leaves HOLD off, says "
+           "'%s'", SYN[s].name, ui.msg);
+        ykey(0, 1);
+        ykey(4, 1);
+        ykey(7, 1);
+        yrun_ms(100);
+        ykey(0, 0);
+        ykey(4, 0);
+        ykey(7, 0);
+        yrun_ms(1500);
+        CK(!ygates() && !t->nheld, "HOLD-B", "%s: ARP off: a chord let go ends (gates %u, held %u)", SYN[s].name,
+           ygates(), t->nheld);
+        t->p[P_AMODE] = 1;
+        yrun_ms(50);
+        yhold_btn();
+        CK(t->p[P_AHOLD] == 1, "HOLD-B", "%s: ARP on: NOTE REPEAT turns HOLD on", SYN[s].name);
+        ykey(0, 1);
+        ykey(4, 1);
+        ykey(7, 1);
+        yrun_ms(100);
+        ykey(0, 0);
+        ykey(4, 0);
+        ykey(7, 0);
+        max_gate = 0;
+        yrun_ms(1500);
+        CK(max_gate > 0u && t->nheld == 3u, "HOLD-B", "%s: ARP + HOLD: the chord let go arpeggiates on (held %u)",
+           SYN[s].name, t->nheld);
+        t->p[P_AMODE] = 0;
+        yrun_ms(1500);
+        CK(!t->p[P_AHOLD] && !ygates() && !t->nheld, "HOLD-B", "%s: ARP off: HOLD off with it, nothing sounds "
+           "(gates %u, held %u)", SYN[s].name, ygates(), t->nheld);
+        yquiet("HOLD-B", SYN[s].name);
+    }
+}
+
 int main(void)
 {
     const char *f = getenv("FUZZ");
+#if YEI_HOLD_SOLO                                       /* (0.2's HOLD without the ARP: -DYEI_HOLD_SOLO=1) */
     t_hold_sustains();
     t_replace_add();
     t_arp_handover();
     t_load_midi_panic();
     t_hold_oct();
+#else
+    t_hold_arp_only();
+#endif
     t_synth_jump();
     t_fuzz(f ? (uint32_t)atoi(f) : 3000u);
     printf("yei hold: %s (%d FAIL)\n", nfail ? "FAILED" : "all ok", nfail);

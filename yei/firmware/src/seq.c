@@ -723,7 +723,7 @@ static void input_on(track_t *t, uint32_t note, uint32_t vel)
         rec_note(t, note, vel);
     if (t->p[P_AMODE])
         arp_add(t, note);
-    else if (YEI && t->p[P_AHOLD])
+    else if (YEI_HOLD_SOLO && t->p[P_AHOLD])
         hold_on(t, note, vel);                      /* Yei 0.2: HOLD without the ARP */
     else
         trk_note_on(t, note, vel);
@@ -743,7 +743,7 @@ static void input_off(track_t *t, uint32_t note)
     }
     rec_release(t, note);
     arp_remove(t, note);                            /* both: the note may have started in the */
-    if (YEI && t->p[P_AHOLD] && !t->p[P_AMODE] && hold_has(t, note))
+    if (YEI_HOLD_SOLO && t->p[P_AHOLD] && !t->p[P_AMODE] && hold_has(t, note))
         return;                                     /* (Yei 0.2: HOLD without the ARP keeps it sounding) */
     trk_note_off(t, note);                          /* other mode (ARP switched while held) */
 }
@@ -1630,7 +1630,7 @@ static void events_block(uint32_t n)
             trk_all_off(t);                           /* the ARP's chord stay (the arp's next step on the new sound, */
             arp_forget(t);                            /* in time), a key held without the ARP sounds on the new one */
             if (!t->p[P_AMODE] && !t->armp) {
-                if (YEI && t->p[P_AHOLD] && t->aholdp)
+                if (YEI_HOLD_SOLO && t->p[P_AHOLD] && t->aholdp)
                     hold_sound(t);                    /* Yei 0.2: HOLD's notes (the keys down among them) go on */
                 else
                     arp_keys(t, 0);
@@ -1650,6 +1650,8 @@ static void events_block(uint32_t n)
                 arp_silence(t);
             t->nheld = 0;                             /* (Yei 0.4, Jim: with HOLD on too, the latched chord goes; */
             t->arp_phys = 0;                          /* HOLD stays on and holds the next chord played) */
+            if (YEI && !YEI_HOLD_SOLO)
+                t->p[P_AHOLD] = 0;                    /* (0.5, JJ: HOLD only with the ARP: the ARP off, HOLD off) */
             arp_keys(t, 0);
         } else if (!t->armp && t->p[P_AMODE]) {
             if (YEI && t->p[P_AHOLD] && t->aholdp && t->nheld) {   /* Yei 0.2: HOLD's notes become the latched arp chord */
@@ -1660,7 +1662,7 @@ static void events_block(uint32_t n)
                 t->arp_idx = 0xFFFFFFFFu;
             } else
                 arp_keys(t, 1);                       /* YEI-A-07: ARP on with keys down: it plays them */
-        } else if (YEI && !t->aholdp && t->p[P_AHOLD] && !t->p[P_AMODE])
+        } else if (YEI_HOLD_SOLO && !t->aholdp && t->p[P_AHOLD] && !t->p[P_AMODE])
             arp_keys(t, 2);                           /* Yei 0.2: HOLD on, no ARP: the notes down now are held */
         else if (t->aholdp && !t->p[P_AHOLD] && t->p[P_AMODE]) {
             arp_keys(t, 2);                           /* HOLD released: the latched chord goes, the keys still down

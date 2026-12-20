@@ -23,8 +23,12 @@
  * screen renderer, tests/yei_render.c: JR_HOST) */
 #if (BOARD_SMK37 || defined(JR_HOST)) && FELUCCA_JUNO
 #define YEI 1
+#ifndef YEI_HOLD_SOLO
+#define YEI_HOLD_SOLO 0               /* (0.5, JJ) HOLD only with the ARP; 1: HOLD holds the notes without it (0.2-0.4) */
+#endif
 #else
 #define YEI 0
+#define YEI_HOLD_SOLO 0
 #endif
 #ifndef FELUCCA_SLICE
 #define FELUCCA_SLICE (!FELUCCA_JUNO)         /* the SLICE engine (eng_slice.c), engine 13; FELUCCA_SLICE=0 builds without it */

@@ -35,6 +35,13 @@
                       {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0},     \
                       {"DTM", "DLY TIME", YEI_K_DTIME, 0, 0}, {"DLY", "DLY LEVEL", P_DLY, 0, 0},     \
                       {"DRV", "DRIVE", P_DIST, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, 0}}, pad}
+/* (0.5, JJ: each preset's own level) the FX page with the preset's LEVEL first, for a panel whose pages have no LEVEL
+ * knob (J-C80); VOLUME, the overall one, stays on the FX faders */
+#define YEI_FX_PAGE_LVL(col, pad)                                                                      \
+    {"FX", col, {{"LVL", "LEVEL", P_LEVEL, 0, 0}, {"RTY", "REV TYPE", YEI_K_RTYPE, 1, 0},         \
+                      {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0},     \
+                      {"DTM", "DLY TIME", YEI_K_DTIME, 0, 0}, {"DLY", "DLY LEVEL", P_DLY, 0, 0},     \
+                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, 0}}, pad}
 
 /* the framework's (the panel framework that replaces jr106.c): a track parameter set as a knob or a pad sets it (jr106.c
  * jr_put: the value, motion_capture, the patch marked changed, the screen redrawn) */
@@ -133,26 +140,60 @@ static int ypn_lwave_lit(const track_t *t) { return t->p[P_LWAVE] == 1 ? 10 : 25
  * was pressed on (the same number, not loaded since: jr_load_gen) and only if nothing else changed it meanwhile (a
  * knob): a momentary never writes into another preset and never stays on */
 typedef struct { int16_t was, v; uint8_t on, id; uint16_t of; uint32_t gen; track_t *t; } ypn_hold_t;
+/* SEQ / SEQ PLAY functions. Yei 0.5 (JJ, item 17 A): a switch, a tap on, a tap off (was: on only while held), the
+ * button lit while on (ypn_seq_lit, ui_input.c). On: the value set without the asterisk (a performance switch); off,
+ * or another preset loaded: the value it had back (a load drops it). jr106.c sets ypn_which before each seq_btn call */
+static ypn_hold_t *ypn_cur[2];         /* the switch each button has on */
+static int ypn_live(const ypn_hold_t *h)
+{
+    return h && h->on && h->t && jr_cur(h->t) == h->of && jr_load_gen == h->gen && h->t->p[h->id] == h->v;
+}
+static int ypn_seq_lit(uint32_t w) { return ypn_live(ypn_cur[w & 1u]); }
+static void ypn_drop(void)             /* a preset loaded: the switches are off (their values went with the old one) */
+{
+    uint32_t w;
+    for (w = 0; w < 2u; w++)
+        if (ypn_cur[w] && ypn_cur[w]->on) {
+            ypn_cur[w]->on = 0;
+            if (ypn_cur[w]->t)
+                ypn_cur[w]->t->at = 0;          /* (J-C80 TOUCH's pressure with it) */
+        }
+}
+/* BT SAVE with a switch on: the preset's own value saved, the switch's back after (own 1: the preset's; 0: the switch's) */
+static uint8_t ypn_swapped;
+static void ypn_swap(int own)
+{
+    uint32_t w;
+    for (w = 0; w < 2u; w++) {
+        ypn_hold_t *h = ypn_cur[w];
+        if (own && ypn_live(h)) {
+            h->t->p[h->id] = h->was;
+            ypn_swapped |= (uint8_t)(1u << w);
+        } else if (!own && (ypn_swapped >> w & 1u) && h)
+            h->t->p[h->id] = h->v;
+    }
+    if (!own)
+        ypn_swapped = 0;
+}
 static void ypn_momentary(ypn_hold_t *h, track_t *t, uint32_t id, int32_t v, int held, const char *say)
 {
-    if (held > 0) {
-        h->on = 1;
-        h->id = (uint8_t)id;
-        h->t = t;
-        h->of = (uint16_t)jr_cur(t);
-        h->gen = jr_load_gen;
-        h->was = t->p[id];
-        h->v = (int16_t)v;
-        yei_put_moment(t, id, v);
-        h->v = t->p[id];
-        ui_say(say, "ON");
-    } else if (h->on) {
-        track_t *o = h->t ? h->t : t;
+    if (held <= 0)                                      /* (let go, or cancelled: the switch stays as it is) */
+        return;
+    if (ypn_live(h)) {                                  /* on: off, the value it had back */
         h->on = 0;
-        if (jr_cur(o) == h->of && jr_load_gen == h->gen && o->p[h->id] == h->v)
-            yei_put_moment(o, h->id, h->was);
-        if (held == 0)
-            ui_say(say, "OFF");
+        yei_put_moment(h->t, h->id, h->was);
+        ui_say(say, "OFF");
+        return;
     }
+    h->on = 1;
+    h->id = (uint8_t)id;
+    h->t = t;
+    h->of = (uint16_t)jr_cur(t);
+    h->gen = jr_load_gen;
+    h->was = t->p[id];
+    yei_put_moment(t, id, v);
+    h->v = t->p[id];
+    ypn_cur[ypn_which & 1u] = h;
+    ui_say(say, "ON");
 }
 #endif /* YEI_PANELS_COMMON_H */

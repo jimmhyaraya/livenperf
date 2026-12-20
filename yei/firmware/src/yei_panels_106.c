@@ -123,13 +123,7 @@ static void j6_seq(int which, int down)
         int32_t c = held ? 0 : (clamp(t->p[P_CHOR], 0, 3) + 1) % 4;
         yei_put(t, P_CHOR, c);
         ui_say("CHORUS ", N_JUNO_CHO[c]);
-    } else {
-        int32_t m = held ? 0 : t->p[P_AMODE] + 1, mx = track_desc(t, P_AMODE)->max;
-        if (!held && m > mx)
-            m = 1;
-        yei_put_moment(t, P_AMODE, m);
-        ui_say("ARP ", N_AMODE[m]);
-    }
+    }                                                   /* (SEQ PLAY: free since 0.5, the ARP type is SCALE's) */
 }
 
 static const char *j6_status(void)
@@ -157,5 +151,5 @@ const yei_panel_t YEI_P106 = {
      {"PWM", J6_PA}, {"ENV +/-", J6_PA}, {"VCA", J6_PA}, {"CHORUS OFF", J6_PL, "CHO OFF"},
      {"CHORUS I", J6_PL, "CHO I"}, {"CHORUS II", J6_PL, "CHO II"}, {"CHORUS I+II", J6_PL, "CHO I+II"},
      {"LFO TRIG", J6_PL}, {"GLIDE", J6_PA, "GLID"}, {"UNISON", J6_PA, "UNI"}, YEI_PAD_FREE},
-    j6_pad, j6_lit, j6_seq, j6_status, {"CHORUS", "ARP MODE"},
+    j6_pad, j6_lit, j6_seq, j6_status, {"CHORUS", 0},   /* (0.5, JJ: the ARP type moved to SCALE; SEQ PLAY free) */
 };

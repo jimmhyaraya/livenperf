@@ -149,6 +149,24 @@ static drw_trk_t drw_t[NPART];
 static drw_vc_t drw_v[NPART][NVOICE];
 
 static uint32_t drw_part(const track_t *t) { return (uint32_t)(t - trk) % NPART; }
+#if FELUCCA_JUNO
+/* Yei Edition 0.5 (JJ: "the rotary widens the stereo"): the rotors as a pan, the high rotor (the horn) most of it, the
+ * low one under it, so the sound turns between left and right as a Leslie's two mics hear it; its depth follows the
+ * rotary's amount (rwet: in and out with it). Q15 at this block's start (*p0, the last block's end) and end (*p1);
+ * 0 back: no rotary, mono as before (fx.c mix_part) */
+#define DRW_PAN_DEPTH 18000            /* +-55 %: L / R gains 1 +- p */
+static int32_t drw_pan_last[NPART];
+static int wheel_rot_pan(const track_t *t, int32_t *p0, int32_t *p1)
+{
+    const drw_trk_t *T = &drw_t[drw_part(t)];
+    int32_t s = (sine_i(T->rph[0]) * 3 + sine_i(T->rph[1] + 0x40000000u)) >> 2, p;
+    p = T->rwet > 64 ? mulq15(mulq15(s, DRW_PAN_DEPTH), T->rwet) : 0;
+    *p0 = drw_pan_last[drw_part(t)];
+    *p1 = p;
+    drw_pan_last[drw_part(t)] = p;
+    return T->rwet > 64 || *p0 != 0;                    /* (rwet eases out and stops under 32) */
+}
+#endif
 
 /* the bar level 0..8 of partial k: the registration plus SUB / BODY / TOP */
 static int32_t drw_level(const int16_t *p, uint32_t k)

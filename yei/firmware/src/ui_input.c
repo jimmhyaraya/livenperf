@@ -457,6 +457,8 @@ static void smk_leds(const uint8_t *nl, const uint8_t *nb, const uint8_t *nm, co
 #if FELUCCA_JUNO && (BOARD_SMK37 || defined(JR_HOST))
 static int jr_track(void);                              /* (jr106.c: the selected track plays a Yei synth) */
 static void jr_fx_page(void);                           /* (jr106.c, Yei 0.4: the panel's FX page) */
+static uint8_t jr_plv;                                  /* (jr106.c, Yei 0.4: PARA's list shown; 0.5 its LED) */
+static int ypn_seq_lit(uint32_t w);                     /* (yei_panels_common.h, 0.5: a SEQ / SEQ PLAY switch on) */
 #endif
 static void ui_leds(void)
 {
@@ -480,6 +482,12 @@ static void ui_leds(void)
         k = 1u;                                         /* (no note held: steady; playing: the beat, as ever) */
     if (jr_track())                                     /* .. NOTE REPEAT is HOLD (jr106.c jr_hold_btn): lit while on */
         led_put(nl, panel.btn[B_LFO], TSEL->p[P_AHOLD] != 0);
+    if (jr_track())                                     /* (0.5, JJ) PARA: lit while its list shows */
+        led_put(nl, panel.btn[B_EDIT], jr_plv != 0);
+    if (jr_track()) {                                   /* (0.5, JJ) SEQ / SEQ PLAY: lit while their switch is on */
+        led_put(nl, panel.btn[B_SEQ], ypn_seq_lit(0));
+        led_put(nl, panel.btn[B_PLAY], ypn_seq_lit(1));
+    }
 #endif
     if (k != 2u && (!ui.layer || layer_btn() != B_ARP))
         led_put(nl, panel.btn[B_ARP], FAM_BTN[fam] == B_ARP ? !k : (int)k);   /* (on ARP's page: dark flashes) */

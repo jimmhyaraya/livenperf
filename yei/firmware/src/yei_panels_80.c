@@ -100,11 +100,13 @@ static ypn_hold_t y80_vib;
 static void y80_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0) {                           /* TOUCH: pressure full while held (let go, cancelled: none, on the */
-        if (held > 0)                           /* track it was pressed on) */
-            t->at = 127;
-        else if (y80_vib.on)
-            (y80_vib.t ? y80_vib.t : t)->at = 0;
+    if (which == 0) {                           /* TOUCH: pressure full while on (0.5, a switch: a tap on, a tap */
+        if (held > 0) {                         /* off, on the track it was set on) */
+            if (ypn_live(&y80_vib))
+                y80_vib.t->at = 0;
+            else
+                t->at = 127;
+        }
         ypn_momentary(&y80_vib, t, P_LD_PIT, 2, held, "TOUCH ");
     } else if (held > 0) {                          /* the balance mirrored */
         yei_put(t, P_E3, 127 - t->p[P_E3]);
@@ -129,7 +131,7 @@ const yei_panel_t YEI_P80 = {
                                {"AL", "ATTACK LVL", P_ED_FLT, 2, 0}, {"RTE", "LFO RATE", P_LRATE, 0, Y80_COLLFO},
                                {"VIB", "LFO > PITCH", P_LD_PIT, 0, Y80_COLLFO},
                                {"MOD", "LFO > FILTER", P_LD_FLT, 0, Y80_COLLFO}}, Y80_PL},
-        YEI_FX_PAGE_C(Y80_COLFX, Y80_PC),
+        YEI_FX_PAGE_LVL(Y80_COLFX, Y80_PC),            /* (0.5: its LEVEL, no page had it) */
     },
     .pad = {
         {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"I SAW", Y80_PA, "1 SAW"},

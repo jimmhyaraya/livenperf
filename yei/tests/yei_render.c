@@ -591,11 +591,33 @@ int main(int argc, char **argv)
     ycheck(TSEL->p[P_CHOR] == 0, "SEQ x3 more: II, I+II, OFF");
     TSEL->p[P_AMODE] = 0;
     ybutton(B_PLAY, 100);
-    ycheck(TSEL->p[P_AMODE] == AM_UP, "SEQ PLAY tapped: ARP UP");
-    ybutton(B_PLAY, 100);
-    ycheck(TSEL->p[P_AMODE] == AM_DN, "SEQ PLAY tapped: ARP DN");
-    ybutton(B_PLAY, 900);
-    ycheck(TSEL->p[P_AMODE] == AM_OFF, "SEQ PLAY held: ARP OFF");
+    ycheck(TSEL->p[P_AMODE] == AM_OFF, "0.5 (JJ): J-106 SEQ PLAY tapped: nothing (the ARP's type is SCALE's now)");
+    yui_button(B_SCL, 100);
+    ycheck(TSEL->p[P_AMODE] == AM_UP && !strcmp(ui.msg, "ARP UP"), "0.5 (JJ): SCALE tapped, the ARP off: ARP UP");
+    yui_button(B_SCL, 100);
+    ycheck(TSEL->p[P_AMODE] == AM_DN, "0.5 (JJ): SCALE tapped again: ARP DN");
+    {
+        uint32_t k, mx = track_desc(TSEL, P_AMODE)->max, ok = 1;
+        for (k = 2; k < mx; k++)
+            yui_button(B_SCL, 100);
+        ok &= TSEL->p[P_AMODE] == (int16_t)mx;
+        yui_button(B_SCL, 100);
+        ok &= TSEL->p[P_AMODE] == AM_UP;            /* (round, never OFF: ARP turns it off) */
+        ycheck(ok, "0.5 (JJ): SCALE goes round every type back to UP (OFF is the ARP button's)");
+    }
+    {
+        static const uint8_t RT[6] = {0, 1, 4, 2, 5, 3};
+        uint32_t k, ok = 1;
+        TSEL->p[P_ARATE] = 0;
+        jr_dirty = 0;                               /* (the chorus above marked it) */
+        for (k = 1; k <= 6u; k++) {
+            yui_button(B_ENV, 100);
+            ok &= TSEL->p[P_ARATE] == RT[k % 6u];
+        }
+        ycheck(ok && !jr_dirty, "0.5 (JJ): CHORD steps the ARP's rate 1/8 1/8T 1/16 1/16T 1/32 1/4 (no asterisk)");
+    }
+    TSEL->p[P_AMODE] = AM_OFF;
+    go_home();
 
     /* J-106's pads as Jr-106's */
     ysetup();
@@ -684,8 +706,12 @@ int main(int argc, char **argv)
         yui_button(B_LFO, 100);
         ycheck(TSEL->p[P_AHOLD] == 0 && ui.home && !jr_dirty, "Yei 0.3: NOTE REPEAT tapped on the panel: HOLD off, not marked *");
         yui_button(B_LFO, 100);
+        ycheck(TSEL->p[P_AHOLD] == 0 && ui.home && !jr_dirty && !strcmp(ui.msg, "HOLD: ARP IS OFF"),
+               "0.5 (JJ): NOTE REPEAT tapped with the ARP off: HOLD stays off (HOLD: ARP IS OFF said)");
+        TSEL->p[P_AMODE] = AM_UP;
+        yui_button(B_LFO, 100);
         ycheck(TSEL->p[P_AHOLD] == 1 && ui.home && !jr_dirty && !strcmp(ui.msg, "HOLD ON"),
-               "Yei 0.3: NOTE REPEAT tapped again: HOLD on (HOLD ON said), the panel stays");
+               "Yei 0.3: NOTE REPEAT tapped with the ARP on: HOLD on (HOLD ON said), the panel stays");
         ydraw();
         yshot("j106_hold_btn");
         TSEL->p[P_AHOLD] = 0;
@@ -727,8 +753,8 @@ int main(int argc, char **argv)
     TSEL->p[P_AMODE] = 0;
     yui_button(B_PLAY, 50);
     yblocks(4);
-    ycheck(!song.playing && !transport_req && TSEL->p[P_AMODE] == AM_UP,
-           "A-01: SEQ PLAY on a Felucca page: no transport, the arp's mode (UP)");
+    ycheck(!song.playing && !transport_req,
+           "A-01: SEQ PLAY on a Felucca page: no transport");
     yui_button(B_REC, 100);
     yblocks(4);
     ycheck(!song.rec && !song.playing && !ui.ly && !ui.layer, "A-01: SEQ REC tapped there: no recording, no layer");
@@ -911,9 +937,12 @@ int main(int argc, char **argv)
         ycheck(jr_cur(t) == YEI_GM * YEI_GSIZE + 1u && t->p[P_LD_PIT] == p1 && !jr_dirty,
                "P-05: > while held: M12 keeps its own LFO > PITCH, not M11's, no asterisk");
         ybtn_down(B_PLAY);
-        ycheck(t->p[P_LD_PIT] == 3, "P-05: the next SEQ PLAY held works at once (not stuck)");
+        ycheck(t->p[P_LD_PIT] == 3, "P-05: the next SEQ PLAY works at once (not stuck)");
         ybtn_up(B_PLAY);
-        ycheck(t->p[P_LD_PIT] == p1, "P-05: .. and goes back on the release");
+        ycheck(t->p[P_LD_PIT] == 3, "0.5 (JJ): .. a switch: let go, it stays on");
+        ybtn_down(B_PLAY);
+        ybtn_up(B_PLAY);
+        ycheck(t->p[P_LD_PIT] == p1 && !jr_dirty, "0.5 (JJ): .. pressed again: off, M12's own value back, no asterisk");
         (void)p0;
         ybtn_down(B_SEQ);                               /* GLIDE the other way */
         yload(0);                                       /* another synth while held */
@@ -922,19 +951,23 @@ int main(int argc, char **argv)
         {
             int32_t g = t->p[P_GLIDE];
             ybtn_down(B_SEQ);
-            ycheck(t->p[P_GLIDE] != g, "P-05: J-MINI SEQ after a synth change while held: works at once");
+            ycheck(t->p[P_GLIDE] != g, "P-05: J-MINI SEQ after a synth change while on: works at once");
             ybtn_up(B_SEQ);
-            ycheck(t->p[P_GLIDE] == g, "P-05: .. back on the release");
-            ybtn_down(B_PLAY);                          /* another screen while held (ARP, FX, the menu) */
+            ybtn_down(B_SEQ);
+            ybtn_up(B_SEQ);
+            ycheck(t->p[P_GLIDE] == g, "0.5 (JJ): .. pressed again: off, its GLIDE back");
+            ybtn_down(B_PLAY);                          /* another screen while on (ARP, FX, the menu) */
+            ybtn_up(B_PLAY);
             ui.home = 0;
             {
                 uint32_t pr = 0;
                 jr_seq_guard(&pr);
             }
-            ycheck(t->p[P_LD_PIT] == p1, "P-05: another screen while SEQ PLAY held: the vibrato off");
+            ycheck(t->p[P_LD_PIT] == 3, "0.5 (JJ): another screen with SEQ PLAY on: the vibrato stays (a switch)");
             ui.home = 1;
+            ybtn_down(B_PLAY);
             ybtn_up(B_PLAY);
-            ycheck(t->p[P_LD_PIT] == p1, "P-05: .. and its release later: nothing");
+            ycheck(t->p[P_LD_PIT] == p1, "0.5 (JJ): .. back on the panel, SEQ PLAY again: off");
         }
         yload(YEI_GE * YEI_GSIZE);                      /* J-C80: TOUCH held, J-106 loaded, let go */
         ybtn_down(B_SEQ);
@@ -945,8 +978,15 @@ int main(int argc, char **argv)
         yload(YEI_GE * YEI_GSIZE);
         ybtn_down(B_SEQ);
         jr_patch_step(-1);
-        ycheck(t->at == 0, "P-05: J-C80 TOUCH held, < : the pressure off at once");
+        ycheck(t->at == 0, "P-05: J-C80 TOUCH on, < : the pressure off at once");
         ybtn_up(B_SEQ);
+        yload(YEI_GE * YEI_GSIZE);
+        ybtn_down(B_SEQ);
+        ybtn_up(B_SEQ);
+        ycheck(t->at == 127, "0.5 (JJ): J-C80 TOUCH a switch: let go, the pressure stays");
+        ybtn_down(B_SEQ);
+        ybtn_up(B_SEQ);
+        ycheck(t->at == 0, "0.5 (JJ): .. SEQ again: the pressure off");
     }
     /* YEI-A-05: BT with a SEQ function held saves the preset's value, not the momentary one */
     ysetup();
@@ -959,10 +999,11 @@ int main(int argc, char **argv)
         ybutton(B_SAVE, 50);
         ybutton(B_SAVE, 50);
         ybtn_up(B_SEQ);
+        ycheck(t->p[P_GLIDE] != g && ypn_seq_lit(0), "0.5 (JJ): .. saved with SEQ on: the switch stays on");
         yload(YEI_GM * YEI_GSIZE + 1u);
         yload(YEI_GM * YEI_GSIZE);
         ycheck(yei_store_edited(YEI_GM * YEI_GSIZE) && t->p[P_GLIDE] == g,
-               "A-05: BT tapped while held: M11 saved with its own GLIDE");
+               "A-05: BT tapped with SEQ on: M11 saved with its own GLIDE");
         yei_store_reset(YEI_GM * YEI_GSIZE);
     }
 
@@ -1317,7 +1358,7 @@ int main(int argc, char **argv)
     }
     {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-MINI / J-PRO TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
-        static const uint32_t NG[5] = {5, 5, 5, 4, 4};
+        static const uint32_t NG[5] = {5, 5, 5, 4, 3};   /* (0.5: J-C80's FX K1 LEVEL, the preset's) */
         uint32_t y, pg, k, n;
         int ok = 1;
         for (y = 0; y < 5u; y++) {
@@ -1389,11 +1430,14 @@ int main(int argc, char **argv)
         pressed = 1u << panel.btn[B_EDIT];
         jr_para_btn(&pressed, 1);
         ok &= jr_plv;
-        jr_page_next();                                  /* KNOBS leaves it */
+        jr_page_next();                                  /* (0.5, JJ) KNOBS keeps it */
+        ok &= jr_plv;
+        pressed = 1u << panel.btn[B_EDIT];
+        jr_para_btn(&pressed, 1);
         ok &= !jr_plv;
         jr_page = 0;
         jr_pads = 0;
-        ycheck(ok, "PARA (0.4, JJ): the list of every parameter, again: off; KNOBS leaves it");
+        ycheck(ok, "PARA (0.4, JJ): the list of every parameter, again: off; 0.5: KNOBS keeps it open");
     }
     {                                                   /* (0.4) J-CZ1 and J-B3: their panels, their pages, their pads */
         static const struct { uint32_t g, e; const yei_panel_t *pn; const char *sh[4]; } N[2] = {

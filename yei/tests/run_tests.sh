@@ -291,8 +291,9 @@ run "the same under ASan + UBSan (no -fwrapv: signed overflow is caught), J-106 
 # others are down joins, ARP on / off hands the chord over, preset loads, MIDI IN, All Notes / Sound Off, a fuzz: no
 # orphaned voice, nothing left sounding), 0.3: OCT- / OCT+ move HOLD's chord (with and without the ARP), and < / > held = the next / previous synth (A M P O E; a tap steps on release)
 $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_hold_test" tests/yei_hold_test.c -lm
-run "Yei Edition 0.2 HOLD without ARP (replace / add, ARP hand-over, loads, MIDI, panic, fuzz) and < / > held: next synth" \
-    "$OUT/yei_hold_test"
+run "Yei Edition 0.5 HOLD only with the ARP, < / > held: next synth, a fuzz" "$OUT/yei_hold_test"
+$CC -O1 -w -DYEI_HOLD_SOLO=1 -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_hold_solo" tests/yei_hold_test.c -lm
+run "0.2's HOLD without ARP (-DYEI_HOLD_SOLO=1: replace / add, ARP hand-over, loads, MIDI, panic, OCT)" "$OUT/yei_hold_solo"
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_hold_san" tests/yei_hold_test.c -lm
 run "the same under ASan + UBSan (no -fwrapv), a longer fuzz" env FUZZ=8000 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_hold_san"

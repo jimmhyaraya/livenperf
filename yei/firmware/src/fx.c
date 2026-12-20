@@ -1204,6 +1204,9 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
 {
     int32_t *b = SM(b);
     uint32_t i;
+#if YEI
+    int32_t rp0, rp1;                                   /* (0.5: the rotary's pan, wheel_rot_pan) */
+#endif
 #if FELUCCA_CPU2
     uint32_t nr;
 #endif
@@ -1276,6 +1279,30 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         }
         if (pk > t->peak)
             t->peak = pk;
+    } else
+#endif
+#if YEI
+    if (!T_SPREAD(t) && (t->engine == ENGI_WHEEL || t->engine == ENGI_TONE) && wheel_rot_pan(t, &rp0, &rp1)) {
+        /* Yei 0.5 (JJ): J-FISA / J-B3's rotary, stereo: the mono render turned between left and right sample by sample
+         * (wheel_rot_pan), then mixed as the J-106's stereo chorus (the sends from the mid) */
+        int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN], k, pm, dp;
+        int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
+        int32_t g[TR_N] = {lvl, gl, gr, t->p[P_CHOR] * 258, t->p[P_DLY] * 258, t->p[P_REV] * 258, 0, 0}, gd[TR_N];
+        static int32_t bl[CTL], br[CTL];                /* (one part at a time: no second core in the Yei) */
+        pm = rp0 << 8;
+        dp = n ? ((rp1 - rp0) << 8) / (int32_t)n : 0;
+        for (i = 0; i < n; i++) {
+            pm += dp;
+            k = pm >> 8;
+            bl[i] = b[i] + mulq15(b[i], k);
+            br[i] = b[i] - mulq15(b[i], k);
+        }
+        if (!tr_begin((uint32_t)(t - trk), g, gd, n))
+            for (i = 0; i < TR_N; i++) {
+                g[i] *= 256;
+                gd[i] = 0;
+            }
+        mix_stereo_ramp(t, bl, br, n, g, gd SM_ARG(sm));
     } else
 #endif
     if (!T_SPREAD(t)) {                                /* (the mix's values read after the calls: none is held over
