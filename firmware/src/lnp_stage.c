@@ -1041,12 +1041,17 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
             ui.force = 1;
             return;
         }
+        if (gm)                                          /* (2.3.2, Auditor L2 / QA M-2: an emptied GRID does not stop */
+            lnp_load_now(lnp_cur);                       /* the bank's save; SHOW plays and names what was saved, its
+                                                          * groove back on the GRID, said first and longer) */
         lnp_gen++;
         lnp_show_enter();
-        if (gm)                                          /* (2.3.2, Auditor L2 / QA M-2: an emptied GRID does not stop */
-            lnp_say2("SAVED - SHOW", gm);                /* the bank's save, as SAVE held; NO DRUM HITS said after it) */
-        else
+        if (gm) {
+            lnp_say2("EMPTY GRID NOT SAVED", "SAVED - SHOW");
+            ui.msg_t = UI_ARM_T;
+        } else {
             ui_message("SAVED - SHOW");
+        }
     } else if (pressed & (1u << panel.btn[B_EDIT])) {
         lnp_ask = 0;
         lnp_hdr_t0 = 0;                                  /* (SONG / NAME not kept either) */

@@ -20,7 +20,8 @@
  *   S15 2.3.2 (the coordinator, QA DISEÑO-2): SAVE held 3 s: its message stays while SAVE is down, its whole time
  *       from the release; the second of two after it
  *   S16 2.3.2 (QA M-1): NOT SAVED's GLO / SAVE, the GRID edited, the groove's write failed: GROOVE NOT SAVED, no SHOW
- *   S17 2.3.2 (QA M-2, Auditor L2): the same, the GRID emptied: the bank saved, SHOW, SAVED - SHOW then NO DRUM HITS
+ *   S17 2.3.2 (QA M-2, Auditor L2): the same, the GRID emptied: the bank saved, SHOW with the groove saved back on the
+ *       GRID (plays and names the same), EMPTY GRID NOT SAVED (2.5 s) then SAVED - SHOW
  */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -342,10 +343,12 @@ int main(void)
          lnp_ask = 1; ui.force = 1; frames(2);
          CHECK(lnp_grv_edited() && !steps_on(), "S17: the GRID emptied");
          press(B_GLO);
-         CHECK(lnp_show && msg_is("SAVED - SHOW") && memcmp(&was, lnp_song(lnp_cur), sizeof was),
-               "S17: the bank saved, SHOW (show %u, %s)", lnp_show, ui.msg_t ? ui.msg : "");
+         CHECK(lnp_show && msg_is("EMPTY GRID NOT SAVED") && ui.msg_t + 6u >= UI_ARM_T &&
+               memcmp(&was, lnp_song(lnp_cur), sizeof was), "S17: the bank saved, SHOW, said (show %u, %s, %u)", lnp_show,
+               ui.msg_t ? ui.msg : "", ui.msg_t);
+         CHECK(!lnp_grv_edited() && steps_on(), "S17: the saved groove back on the GRID (%u hits)", steps_on());
          msg_next();
-         CHECK(msg_is("NO DRUM HITS"), "S17: then NO DRUM HITS (%s)", ui.msg_t ? ui.msg : ""));
+         CHECK(msg_is("SAVED - SHOW"), "S17: then SAVED - SHOW (%s)", ui.msg_t ? ui.msg : ""));
     FORK(lnp_show = 1;                                     /* S12 */
          ui_message("SOMETHING");
          CHECK(ui.msg_t == LNP_MSG_SHOW && LNP_MSG_SHOW * UI_TICK_MS == 1500u && LNP_MSG_STAGE * UI_TICK_MS == 1800u &&
