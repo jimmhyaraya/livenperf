@@ -210,19 +210,21 @@ int main(void)
                 memcpy(before, t->p, sizeof before);
                 ypn_which = (uint8_t)k;
                 P->seq_btn((int)k, 1);
+                ypn_gl_land();                          /* (0.5: a glide's value at once) */
                 for (i = 0; i < P_COUNT; i++)
                     changed += t->p[i] != before[i];
-                if (!changed)
+                if (!changed && !ypn_seq_lit(k))        /* (0.5, QA A5-01: on adds; a preset already there: lit) */
                     FAIL("%s: SEQ %s pressed did nothing", P->logo, k ? "PLAY" : "");
                 in_range(t, P->engi, "SEQ");
                 P->seq_btn((int)k, 0);
                 if (k == 0u) {
-                    if (!memcmp(before, t->p, sizeof before))
+                    if (changed && !memcmp(before, t->p, sizeof before))
                         FAIL("%s: SEQ let go switched it off (a switch now)", P->logo);
                     if (!ypn_seq_lit(0))
                         FAIL("%s: SEQ on, its LED off", P->logo);
                     P->seq_btn(0, 1);
                     P->seq_btn(0, 0);
+                    ypn_gl_land();
                     if (memcmp(before, t->p, sizeof before))
                         FAIL("%s: SEQ pressed again left a change", P->logo);
                     if (ypn_seq_lit(0))

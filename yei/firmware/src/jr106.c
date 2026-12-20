@@ -107,6 +107,7 @@ static uint8_t jr_page;                /* the knob page: 0 1 2 */
 static uint8_t ypn_which;               /* (yei_panels_common.h, 0.5: the SEQ (0) / SEQ PLAY (1) a seq_btn call is for) */
 static void ypn_drop(void);
 static void ypn_swap(int own);
+static void ypn_poll(void);
 static uint8_t jr_plv;                 /* (Yei 0.4, JJ) PARA: every parameter of the synth at once, its three pages in
                                         * three columns (jr_center_list); the knobs still edit jr_page's */
 static uint8_t jr_pads;                /* (Yei 0.3) the PADS page shown, after the last knob page: the knobs still
@@ -1656,6 +1657,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         if (hits & 1u)
             jr_pad(p);
     jr_glide_run();                                     /* (the knobs' values on their way) */
+    ypn_poll();                                         /* (0.5: the switches: glide, let go when edited) */
     jr_knobs();
     return 1;
 }

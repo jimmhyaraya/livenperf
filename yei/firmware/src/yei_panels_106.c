@@ -105,16 +105,16 @@ static int j6_lit(int p)
 }
 
 /* (0.5, QA UI5-03: every SEQ / SEQ PLAY a switch with its LED, played, not saved) SEQ: VIBRATO (DCO LFO, on: a
- * vibrato's depth; the preset's back off); SEQ PLAY: CHORUS (a preset without chorus: II; with: none) */
+ * vibrato's depth; the preset's back off); SEQ PLAY: CHORUS (a preset without chorus: II; with: I+II, QA A5-06) */
 #define J6_VIB_ON 24
 static ypn_hold_t j6_sw[2];
 static void j6_seq(int which, int held)
 {
     track_t *t = TSEL;
     if (which == 0)
-        ypn_momentary(&j6_sw[0], t, P_LD_PIT, J6_VIB_ON, held, "VIBRATO ");
+        ypn_momentary(&j6_sw[0], t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], J6_VIB_ON), held, "VIBRATO ");
     else
-        ypn_momentary(&j6_sw[1], t, P_CHOR, t->p[P_CHOR] ? 0 : 2, held, "CHORUS SWITCH ");
+        ypn_momentary(&j6_sw[1], t, P_CHOR, t->p[P_CHOR] ? 3 : 2, held, "CHORUS SWITCH ");
 }
 
 static const char *j6_status(void)

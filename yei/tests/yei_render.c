@@ -142,6 +142,15 @@ static void yblocks(uint32_t n)
         host_ticks += CTL * 1000000u / FS;
     }
 }
+static void ysettle(void)              /* (0.5) 40 ms of jr_poll: a switch's glide lands */
+{
+    uint32_t kb = 0, home = BT_NONE, pressed = 0, i;
+    int32_t lr = 0;
+    for (i = 0; i < 40u; i++) {
+        fm1_ms += 1u;
+        jr_poll(&kb, &home, &pressed, &lr);
+    }
+}
 static uint32_t ygates(const track_t *t)
 {
     uint32_t i, g = 0;
@@ -588,6 +597,16 @@ int main(int argc, char **argv)
     ycheck(TSEL->p[P_CHOR] == 2 && ypn_seq_lit(1), "0.5: J-106 SEQ PLAY tapped: CHORUS switch on (II), its LED");
     ybutton(B_PLAY, 100);
     ycheck(TSEL->p[P_CHOR] == 0 && !ypn_seq_lit(1), "0.5: .. again: off, the preset's (none)");
+    ybutton(B_PLAY, 100);                               /* (QA R-01) on, then a pad moves it away and back */
+    jr_pad(8);                                          /* CHORUS OFF */
+    ysettle();
+    jr_pad(10);                                         /* CHORUS II: the switch's value again */
+    ysettle();
+    ycheck(TSEL->p[P_CHOR] == 2 && !ypn_seq_lit(1), "0.5 (QA R-01): a pad edits the switch's value: let go, it never comes back on");
+    ybutton(B_PLAY, 100);
+    ycheck(TSEL->p[P_CHOR] == 3 && ypn_seq_lit(1), "0.5 (QA A5-06): SEQ PLAY with chorus II: on is I+II (adds)");
+    ybutton(B_PLAY, 100);
+    TSEL->p[P_CHOR] = 0;
     TSEL->p[P_AMODE] = 0;
     ybutton(B_PLAY, 100);
     ybutton(B_PLAY, 100);
@@ -931,15 +950,16 @@ int main(int argc, char **argv)
         t->p[P_LD_PIT] = 20;                            /* (M11 edited) */
         p0 = 20;
         ybtn_down(B_PLAY);                              /* vibrato held */
-        ycheck(t->p[P_LD_PIT] == 3 && !jr_dirty, "P-05: J-MINI SEQ PLAY held: vibrato, no asterisk");
+        ycheck(t->p[P_LD_PIT] == 20 && ypn_seq_lit(1) && !jr_dirty,
+               "P-05: J-MINI SEQ PLAY held: vibrato (0.5: the preset's deeper one kept), no asterisk");
         jr_patch_step(1);                               /* > : M12 */
         ybtn_up(B_PLAY);
         ycheck(jr_cur(t) == YEI_GM * YEI_GSIZE + 1u && t->p[P_LD_PIT] == p1 && !jr_dirty,
                "P-05: > while held: M12 keeps its own LFO > PITCH, not M11's, no asterisk");
         ybtn_down(B_PLAY);
-        ycheck(t->p[P_LD_PIT] == 3, "P-05: the next SEQ PLAY works at once (not stuck)");
+        ycheck(t->p[P_LD_PIT] == (p1 > 3 ? p1 : 3) && ypn_seq_lit(1), "P-05: the next SEQ PLAY works at once (not stuck)");
         ybtn_up(B_PLAY);
-        ycheck(t->p[P_LD_PIT] == 3, "0.5 (JJ): .. a switch: let go, it stays on");
+        ycheck(t->p[P_LD_PIT] == (p1 > 3 ? p1 : 3) && ypn_seq_lit(1), "0.5 (JJ): .. a switch: let go, it stays on");
         ybtn_down(B_PLAY);
         ybtn_up(B_PLAY);
         ycheck(t->p[P_LD_PIT] == p1 && !jr_dirty, "0.5 (JJ): .. pressed again: off, M12's own value back, no asterisk");
@@ -951,7 +971,7 @@ int main(int argc, char **argv)
         {
             int32_t g = t->p[P_GLIDE];
             ybtn_down(B_SEQ);
-            ycheck(t->p[P_GLIDE] != g, "P-05: J-MINI SEQ after a synth change while on: works at once");
+            ycheck(ypn_seq_lit(0) && t->p[P_GLIDE] >= g, "P-05: J-MINI SEQ after a synth change while on: works at once");
             ybtn_up(B_SEQ);
             ybtn_down(B_SEQ);
             ybtn_up(B_SEQ);
@@ -1516,6 +1536,7 @@ int main(int argc, char **argv)
                 memcpy(before, TSEL->p, sizeof before);
                 ybtn_down(b);
                 ybtn_up(b);
+                ysettle();
                 memcpy(on, TSEL->p, sizeof on);
                 for (i = 0; i < P_COUNT; i++)
                     diff += on[i] != before[i];
@@ -1532,6 +1553,7 @@ int main(int argc, char **argv)
                 }
                 ybtn_down(b);
                 ybtn_up(b);
+                ysettle();
                 if (ypn_seq_lit(w) || memcmp(before, TSEL->p, sizeof before)) {
                     bad++;
                     printf("yei: switch %s %s: off after WRITE left it on / a change\n", JR_SYN_NAME[jr_synth_of(TSEL)],

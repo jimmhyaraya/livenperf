@@ -62,9 +62,9 @@ static void ybeat_seq(int which, int held)
 {
     track_t *t = TSEL;
     if (which == 0)
-        ypn_momentary(&yr_sw[0], t, P_E7, t->p[P_E7] ? 0 : 90, held, "DRIVE ");
+        ypn_momentary(&yr_sw[0], t, P_E7, ypn_more(t->p[P_E7], 90), held, "DRIVE ");
     else
-        ypn_momentary(&yr_sw[1], t, P_E3, t->p[P_E3] >= 100 ? 64 : t->p[P_E3] + 40, held, "LONG ");
+        ypn_momentary(&yr_sw[1], t, P_E3, t->p[P_E3] > 87 ? 127 : t->p[P_E3] + 40, held, "LONG ");
 }
 
 const yei_panel_t YEI_PBEAT = {

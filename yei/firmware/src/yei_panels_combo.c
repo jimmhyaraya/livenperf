@@ -100,7 +100,7 @@ static void ycombo_seq(int which, int held)
     if (which == 0) {
         ypn_momentary(&yc_seq, t, P_E7, t->p[P_E7] == 2 ? 1 : 2, held, "ROTARY SPEED ");   /* (0.5: the speed flipped) */
     } else {                                        /* (0.5, QA UI5-02/03) VIBRATO, a switch (not the rotary: SEQ's) */
-        ypn_momentary(&yc_seq2, t, P_LD_PIT, t->p[P_LD_PIT] ? 0 : YC_VIB_DEF, held, "VIBRATO ");
+        ypn_momentary(&yc_seq2, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], YC_VIB_DEF), held, "VIBRATO ");
     }
 }
 

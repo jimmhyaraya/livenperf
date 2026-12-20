@@ -59,7 +59,7 @@ typedef struct {
     uint8_t owner;               /* the voice playing the lane: index + 1, 0 = none */
     uint8_t role;                /* the drum struck (DVT_*) */
     int8_t st;                   /* its semitones from the designed pitch (the GM map) */
-    uint8_t pad;
+    uint8_t drv;                 /* Yei 0.5 (QA A5-02): the DRV the last block played (was a pad byte) */
     int32_t tail, fade;          /* Yei 0.5 (QA A-01): the lane's last output sample; a re-strike's fading step */
 } drum_lane_t;
 
@@ -268,8 +268,8 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     drum_lane_t *L = drum_lane_of(t, v);
     dv_param_t k;
     int32_t y[CTL], mb[CTL], acc = clamp(p[P_E5] * v->vel * 4, 0, 65536), drv = p[P_E7], g = 0, mk = 0;   /* acc Q16 */
-    int32_t lv = clamp(p[P_LN0 + ((uint32_t)v->s[0] & (DV_NLANE - 1u))], 0, 127), tail;
-    uint32_t i, r;
+    int32_t lv = clamp(p[P_LN0 + ((uint32_t)v->s[0] & (DV_NLANE - 1u))], 0, 127), tail, g0 = 0, mk0 = 0, x = 0;
+    uint32_t i, r, ring;
     vmod_t ml;                                           /* (only its amplitude ramp is read: voice_amp) */
     if (!L)
         return;
@@ -301,20 +301,35 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     if (L->v.trig)                                       /* a lane struck again while it rings: its last */
         L->fade = L->v.live ? L->fade + L->tail : 0;     /* sample fades out, not a step to 0 */
     tail = L->fade;
+    ring = L->v.live && !L->v.trig;                      /* (a fresh hit takes DRV as it is) */
     dv_run(&L->c, &L->v, mb, y, n);
     if ((drum_mute[(uint32_t)(t - trk) % NPART] >> ((uint32_t)v->s[0] & (DV_NLANE - 1u))) & 1u) {
         L->tail = L->fade = 0;
         return;                                          /* (a muted lane rings on unheard) */
     }
+    drv = clamp(drv, 0, 127);
     if (drv > 0) {                                       /* DRV: x1..x4 into the soft clip, the level kept (Q12) */
         g = 4096 + drv * 3 * 4096 / 127;
         mk = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * g) >> 12));
     }
+    if (ring && L->drv != drv && n) {                    /* Yei 0.5 (QA A5-02): DRV moved on a ringing drum: the */
+        x = 1;                                           /* old drive crossfades to the new over the block */
+        if (L->drv) {
+            g0 = 4096 + L->drv * 3 * 4096 / 127;
+            mk0 = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * g0) >> 12));
+        }
+    }
+    L->drv = (uint8_t)drv;
     for (i = 0; i < n; i++) {                            /* x1.25 and the knee below, in 32 bits */
         int32_t s = y[i];
-        if (g)
+        if (x) {
+            int32_t a = g0 ? (softclip((s * g0) >> 12) * mk0) >> 15 : s, b = g ? (softclip((s * g) >> 12) * mk) >> 15 : s;
+            s = a + (b - a) * (int32_t)(i + 1u) / (int32_t)n;
+        } else if (g) {
             s = (softclip((s * g) >> 12) * mk) >> 15;
+        }
         s = voice_amp(soft_knee(s + (s >> 2), 24000), m, i) * 2;
+        L->tail = s;                                     /* (QA A5-05: the voice's own sample, not the fade's) */
         if (tail) {                                      /* Yei 0.5 (QA A-01): ~1.5 ms (1/64 a sample) */
             s += tail;
             tail -= tail >> 6;
@@ -322,7 +337,6 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
                 tail = 0;
         }
         out[i] += s;
-        L->tail = s;
     }
     L->fade = tail;
 }
