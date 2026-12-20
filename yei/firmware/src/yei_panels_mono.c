@@ -85,7 +85,7 @@ static void ymono_seq(int which, int held)
     track_t *t = TSEL;
     if (which == 0)
         ypn_momentary(&ym_seq[0], t, P_GLIDE, t->p[P_GLIDE] ? 0 : ypn_kept(&ypn_glide_k, YPN_GLIDE_DEF), held,
-                      t->p[P_GLIDE] && held > 0 ? "GLIDE OFF: " : "GLIDE ");
+                      "GLIDE SWITCH ");     /* (QA: was "GLIDE OFF: OFF") */
     else
         ypn_momentary(&ym_seq[1], t, P_LD_PIT, 3, held, "VIBRATO ");
 }

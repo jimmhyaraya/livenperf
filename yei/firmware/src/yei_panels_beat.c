@@ -7,12 +7,14 @@
  *   K1..K8   KIT:   KIT (STD or a classic machine's pieces: 80 10 66 55 77, DEEP TIGHT PERC), TUNE (5.0 as designed, +-12 st),
  *                   TONE, DECAY, SNAP (each lane's extra: the snare's snappiness, the hats' noise ..), ACCENT (at full
  *                   velocity), KICK (PUNCH / ROUND), DRIVE
- *            MIX:   each lane's level: KICK SNARE CLAP HAT CL HAT OP TOM RIM BELL
+ *            MIX:   each lane's level: KICK SNARE CLAP HAT CL HAT OP TOM RIM BELL/CYM
  *            FX:    J-106's with the preset's LEVEL first (as J-C80's: no LEVEL on the other pages)
- *   PADS     KNOBS RANGE (TAP: the framework's) | 12 drums: KICK SNARE CLAP RIM HAT CL HAT OP TOM L TOM M TOM H CYMBAL
- *            BELL CONGA (a hit at velocity 110, through the synth's VELOCITY curve; the pad flashes) | (SYNTH)
- *   SEQ      ACCENT, a switch (ACCENT full while on)
- *   SEQ PLAY KICK PUNCH <-> ROUND */
+ *   PADS     KNOBS RANGE (TAP: the framework's) | 12 drums: KICK SNARE CLAP RIM HAT CL HAT OP TOM L TOM M TOM H
+ *            BELL/CYM (the kit's own: a cowbell or a cymbal) KICK 2 SNARE 2 (a hit at velocity 110, through the synth's
+ *            VELOCITY curve; the pad flashes) | (SYNTH). QA A-03: no two pads the same sound (CONGA was TOM M's,
+ *            CYMBAL BELL's on every machine kit: 8 lanes)
+ *   SEQ      DRIVE, a switch
+ *   SEQ PLAY LONG (DECAY +40), a switch */
 #include "yei_panels_common.h"
 
 /* one hue per synth (P2 LIVEnPERF, as the others): pink, each page a shade of it */
@@ -26,7 +28,7 @@
 #define YR_FLASH_MS 120u         /* .. its LED lit that long */
 
 /* pads 4..15 (3..14): the General MIDI notes they strike (eng_drum.c DRUM_GM) */
-static const uint8_t YR_NOTE[12] = {36, 38, 39, 37, 42, 46, 41, 45, 48, 49, 56, 63};
+static const uint8_t YR_NOTE[12] = {36, 38, 39, 37, 42, 46, 41, 45, 48, 56, 35, 40};   /* (QA A-03: 12 sounds) */
 static uint32_t yr_hit_ms[12];
 static uint16_t yr_hit_on;               /* (bit p: pad p struck since power-on) */
 
@@ -53,16 +55,16 @@ static int ybeat_lit(int p)
     return 0;
 }
 
-static ypn_hold_t yr_acc;
+/* (0.5, QA A-02/A-05: ACCENT and KICK were hardly heard) SEQ: DRIVE (a kit without: 90; with: none), SEQ PLAY:
+ * LONG (DECAY +40, the 808's long boom) */
+static ypn_hold_t yr_sw[2];
 static void ybeat_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0) {
-        ypn_momentary(&yr_acc, t, P_E5, 127, held, "ACCENT ");
-    } else if (held > 0) {
-        yei_put(t, P_E6, !t->p[P_E6]);
-        ui_say("KICK ", t->p[P_E6] ? "ROUND" : "PUNCH");
-    }
+    if (which == 0)
+        ypn_momentary(&yr_sw[0], t, P_E7, t->p[P_E7] ? 0 : 90, held, "DRIVE ");
+    else
+        ypn_momentary(&yr_sw[1], t, P_E3, t->p[P_E3] >= 100 ? 64 : t->p[P_E3] + 40, held, "LONG ");
 }
 
 const yei_panel_t YEI_PBEAT = {
@@ -80,17 +82,17 @@ const yei_panel_t YEI_PBEAT = {
         {"MIX", YR_COL1, {{"BD", "KICK LEVEL", P_LN0, 0, 0}, {"SD", "SNARE LEVEL", P_LN1, 0, 0},
                            {"CP", "CLAP LEVEL", P_LN2, 0, 0}, {"CH", "HAT CL LEVEL", P_LN3, 0, 0},
                            {"OH", "HAT OP LEVEL", P_LN4, 0, 0}, {"TM", "TOM LEVEL", P_LN5, 0, 0},
-                           {"RS", "RIM LEVEL", P_LN6, 0, 0}, {"CB", "BELL LEVEL", P_LN7, 0, 0}}, YR_PL},
+                           {"RS", "RIM LEVEL", P_LN6, 0, 0}, {"CB", "BELL/CYM LVL", P_LN7, 0, 0}}, YR_PL},
         YEI_FX_PAGE_LVL(YR_COLFX, YR_PC),
     },
     .pad = {
         {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"KICK", YR_PA, "KCK"},
         {"SNARE", YR_PA, "SNR"}, {"CLAP", YR_PA, "CLP"}, {"RIM", YR_PA}, {"HAT CL", YR_PL, "CH"}, {"HAT OP", YR_PL, "OH"},
-        {"TOM L", YR_PA, "LT"}, {"TOM M", YR_PA, "MT"}, {"TOM H", YR_PA, "HT"}, {"CYMBAL", YR_PL, "CYM"},
-        {"BELL", YR_PL, "BEL"}, {"CONGA", YR_PA, "CGA"}, YEI_PAD_FREE,
+        {"TOM L", YR_PA, "LT"}, {"TOM M", YR_PA, "MT"}, {"TOM H", YR_PA, "HT"}, {"BELL/CYM", YR_PL, "B/C"},
+        {"KICK 2", YR_PA, "BD2"}, {"SNARE 2", YR_PA, "SD2"}, YEI_PAD_FREE,
     },
     .pad_press = ybeat_press,
     .pad_lit = ybeat_lit,
     .seq_btn = ybeat_seq,
-    .seq_name = {"ACCENT", "KICK"},
+    .seq_name = {"DRIVE", "LONG"},
 };

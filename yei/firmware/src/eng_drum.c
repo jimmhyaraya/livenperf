@@ -60,6 +60,7 @@ typedef struct {
     uint8_t role;                /* the drum struck (DVT_*) */
     int8_t st;                   /* its semitones from the designed pitch (the GM map) */
     uint8_t pad;
+    int32_t tail, fade;          /* Yei 0.5 (QA A-01): the lane's last output sample; a re-strike's fading step */
 } drum_lane_t;
 
 ENG_MEM_FITS("DRUM", sizeof(drum_lane_t) * DV_NLANE);
@@ -92,6 +93,10 @@ static uint32_t drum_gm(const int16_t *p, uint32_t note, int32_t *st)
     uint32_t n = note >= 35u && note <= 81u ? note : 36u + (note + 120u - 36u) % 12u, t = (uint32_t)DRUM_GM[n - 35u][0];
     uint32_t kit = drum_kit_plays(p[P_E0]);           /* STD, the model kits */
     *st = DRUM_GM[n - 35u][1];
+#if FELUCCA_JUNO
+    if (n == 35u || n == 40u)                            /* Yei 0.5 (QA A-03): J-BEAT's KICK 2 / SNARE 2 pads, */
+        *st = n == 35u ? -5 : 4;                         /* clearly another drum (GM: -2 / +2) */
+#endif
     if (kit >= DK_80)
         return DV_KTYPE(kit - DK_80 + 1u, DV_TYPE_LANE[t]);
     return t == DVT_PUNCH && p[P_E6] > 0 ? DVT_ROUND : t;
@@ -263,7 +268,7 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     drum_lane_t *L = drum_lane_of(t, v);
     dv_param_t k;
     int32_t y[CTL], mb[CTL], acc = clamp(p[P_E5] * v->vel * 4, 0, 65536), drv = p[P_E7], g = 0, mk = 0;   /* acc Q16 */
-    int32_t lv = clamp(p[P_LN0 + ((uint32_t)v->s[0] & (DV_NLANE - 1u))], 0, 127);
+    int32_t lv = clamp(p[P_LN0 + ((uint32_t)v->s[0] & (DV_NLANE - 1u))], 0, 127), tail;
     uint32_t i, r;
     vmod_t ml;                                           /* (only its amplitude ramp is read: voice_amp) */
     if (!L)
@@ -293,9 +298,14 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     if (dv_uses_metal(L->c.type) && (L->v.live || L->v.trig))
         dv_metal_run(&L->mb, mb, n);
+    if (L->v.trig)                                       /* a lane struck again while it rings: its last */
+        L->fade = L->v.live ? L->fade + L->tail : 0;     /* sample fades out, not a step to 0 */
+    tail = L->fade;
     dv_run(&L->c, &L->v, mb, y, n);
-    if ((drum_mute[(uint32_t)(t - trk) % NPART] >> ((uint32_t)v->s[0] & (DV_NLANE - 1u))) & 1u)
+    if ((drum_mute[(uint32_t)(t - trk) % NPART] >> ((uint32_t)v->s[0] & (DV_NLANE - 1u))) & 1u) {
+        L->tail = L->fade = 0;
         return;                                          /* (a muted lane rings on unheard) */
+    }
     if (drv > 0) {                                       /* DRV: x1..x4 into the soft clip, the level kept (Q12) */
         g = 4096 + drv * 3 * 4096 / 127;
         mk = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * g) >> 12));
@@ -304,8 +314,17 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         int32_t s = y[i];
         if (g)
             s = (softclip((s * g) >> 12) * mk) >> 15;
-        out[i] += voice_amp(soft_knee(s + (s >> 2), 24000), m, i) << 1;
+        s = voice_amp(soft_knee(s + (s >> 2), 24000), m, i) * 2;
+        if (tail) {                                      /* Yei 0.5 (QA A-01): ~1.5 ms (1/64 a sample) */
+            s += tail;
+            tail -= tail >> 6;
+            if (tail > -64 && tail < 64)
+                tail = 0;
+        }
+        out[i] += s;
+        L->tail = s;
     }
+    L->fade = tail;
 }
 
 /* the GM drum map, the first C (key 7) is the kick (C2, 36) */

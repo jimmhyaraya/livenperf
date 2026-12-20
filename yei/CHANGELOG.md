@@ -6,20 +6,22 @@
 - **J-BEAT**, electronic drums (pink): every hit is synthesized, no samples, no patterns, no sequencer. 24 kits with
   INIT last, from the pieces of the classic drum machines (KIT 80, 10, 66, 55, 77, DEEP, TIGHT, PERC) to trap, house,
   techno, electro and lo-fi kits. The keys play the General MIDI drum map with the kick on the first C; pads 4 to 15
-  strike KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, three toms, CYMBAL, BELL and CONGA. Pages KIT (kit, tune, tone, decay,
-  snap, accent, kick type, drive), MIX (each drum's level) and FX. SEQ = ACCENT (a switch), SEQ PLAY = KICK PUNCH /
-  ROUND. SYNTH, < > held and PATCH now go J-106 ... J-B3, J-BEAT, USER; the web editor shows it.
+  strike KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, three toms, BELL/CYM (the kit's own), KICK 2 and SNARE 2. Pages KIT
+  (kit, tune, tone, decay, snap, accent, kick type, drive), MIX (each drum's level) and FX. SEQ = DRIVE, SEQ PLAY = LONG
+  (longer decay). A drum struck again while it still rings fades its tail instead of clicking. SYNTH, < > held and PATCH now go J-106 ... J-B3, J-BEAT, USER; the web editor shows it.
 
 **Playing**
 - **HOLD works only with the arpeggiator**: with the arpeggiator off, NOTE REPEAT says HOLD: ARP IS OFF; turning the
   arpeggiator off turns HOLD off too.
 - **SCALE changes the arpeggiator's type** (UP, DOWN, UP-DOWN ...; from off it starts it) and **CHORD its rate**
   (1/4, 1/8, 1/8T, 1/16, 1/16T, 1/32). J-106's SEQ PLAY no longer changes the arpeggiator.
-- **SEQ and SEQ PLAY are switches**: a tap turns the synth's function on and its LED lights; another tap turns it off.
-  Loading another preset turns them off. Saving while one is on saves the preset's own value.
+- **SEQ and SEQ PLAY are switches** on every synth: a tap turns the synth's function on and its LED lights; another
+  tap turns it off. Loading another preset turns them off. Saving while one is on saves the preset's own value.
+  J-106 VIBRATO / CHORUS, J-MINI GLIDE / VIBRATO, J-PRO VIBRATO / UNISON, J-FISA and J-B3 ROTARY SPEED / VIBRATO,
+  J-C80 TOUCH / LAYER SWAP, J-CZ1 DCW OPEN / VIBRATO, J-BEAT DRIVE / LONG.
 - **PARA lights its LED** and stays open while pad 1 changes the knob pages; PARA again or PATCH closes it.
-- **GLOBE opens MIDI LEARN** from the panel: press GLOBE, turn a knob, send a CC from your controller; press GLOBE
-  again when done.
+- **GLOBE opens MIDI LEARN** from the panel: press GLOBE (its LED lights and the screen shows LEARN), turn a knob,
+  send a CC from your controller; press GLOBE again or PATCH when done. Changing synth ends it too.
 - Moving the octave does not move notes already sounding (as on other keyboards).
 
 **Sound**

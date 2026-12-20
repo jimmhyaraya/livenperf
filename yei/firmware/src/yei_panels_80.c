@@ -96,7 +96,7 @@ static int y80_lit(int p)
     }
 }
 
-static ypn_hold_t y80_vib;
+static ypn_hold_t y80_vib, y80_lay;
 static void y80_seq(int which, int held)
 {
     track_t *t = TSEL;
@@ -108,9 +108,8 @@ static void y80_seq(int which, int held)
                 t->at = 127;
         }
         ypn_momentary(&y80_vib, t, P_LD_PIT, 2, held, "TOUCH ");
-    } else if (held > 0) {                          /* the balance mirrored */
-        yei_put(t, P_E3, 127 - t->p[P_E3]);
-        ui_say("LAYER ", y80_bal(t) == 0u ? "I" : y80_bal(t) == 1u ? "II" : "I+II");
+    } else {                                        /* (0.5, QA UI5-03) the balance mirrored, a switch */
+        ypn_momentary(&y80_lay, t, P_E3, 127 - t->p[P_E3], held, "LAYER SWAP ");
     }
 }
 
@@ -143,5 +142,5 @@ const yei_panel_t YEI_P80 = {
     .pad_press = y80_press,
     .pad_lit = y80_lit,
     .seq_btn = y80_seq,
-    .seq_name = {"TOUCH", "LAYER"},
+    .seq_name = {"TOUCH", "LAYER SWAP"},
 };

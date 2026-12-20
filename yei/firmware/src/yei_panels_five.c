@@ -107,13 +107,16 @@ static int yfive_lit(int p)
 }
 
 static ypn_hold_t yf_seq;
+static ypn_hold_t yf_seq2;
 static void yfive_seq(int which, int held)
 {
     track_t *t = TSEL;
     if (which == 0) {
         ypn_momentary(&yf_seq, t, P_LD_PIT, 3, held, "VIBRATO ");
-    } else if (held > 0) {                          /* UNISON: on the press */
-        ypn_unison(t);
+    } else {                                        /* (0.5, QA UI5-03) UNISON: a switch too */
+        int32_t mono = t->p[P_VOICE] == V_LEGATO || t->p[P_VOICE] == V_MONO;
+        ypn_momentary(&yf_seq2, t, P_VOICE, t->p[P_VOICE] == V_UNISON ? (mono ? V_LEGATO : V_POLY) : V_UNISON, held,
+                      "UNISON ");
     }
 }
 

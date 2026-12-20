@@ -86,14 +86,14 @@ static int yb3_lit(int p)
 }
 
 static ypn_hold_t yb_seq;
+static ypn_hold_t yb_seq2;
 static void yb3_seq(int which, int held)
 {
     track_t *t = TSEL;
     if (which == 0) {
-        ypn_momentary(&yb_seq, t, P_E7, 2, held, "ROTARY FAST ");
-    } else if (held > 0) {
-        yei_put(t, P_E7, t->p[P_E7] == 2 ? 1 : 2);
-        ui_say("ROTARY ", t->p[P_E7] == 2 ? "FAST" : "SLOW");
+        ypn_momentary(&yb_seq, t, P_E7, t->p[P_E7] == 2 ? 1 : 2, held, "ROTARY SPEED ");   /* (0.5: the speed flipped) */
+    } else {                                        /* (0.5, QA UI5-02/03) VIBRATO, a switch (not the rotary: SEQ's) */
+        ypn_momentary(&yb_seq2, t, P_LD_PIT, t->p[P_LD_PIT] ? 0 : YB_VIB_DEF, held, "VIBRATO ");
     }
 }
 
@@ -124,5 +124,5 @@ const yei_panel_t YEI_PB3 = {
     .pad_press = yb3_press,
     .pad_lit = yb3_lit,
     .seq_btn = yb3_seq,
-    .seq_name = {"ROTARY FAST", "ROTARY"},
+    .seq_name = {"ROTARY SPEED", "VIBRATO"},
 };

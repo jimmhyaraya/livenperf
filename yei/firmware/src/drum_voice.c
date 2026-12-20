@@ -854,7 +854,7 @@ static __attribute__((noinline)) void dv_bell_run(const dv_coef_t *c, dv_voice_t
         x = (int32_t)((p0 >> 31) + (p1 >> 31)) * 16384 - 16384;   /* two squares, +-16384 each */
         x = dv_bp(&c->f[0], x, v->s) + ((x * c->g[1]) >> 15);
         a += d;
-        y[i] = (x * (((a >> 5) + (((int32_t)(e >> 1) * c->g[0]) >> 15)) >> 2)) >> 13;
+        y[i] = (x * (((a >> 5) + (int32_t)(((int64_t)(e >> 1) * c->g[0]) >> 15)) >> 2)) >> 13;   /* Yei 0.5 (QA A-04): 32768 x 69224 */
         e = (e * c->k[0]) >> 15;
     }
     v->ph[0] = p0, v->ph[1] = p1, v->e[0] = e;

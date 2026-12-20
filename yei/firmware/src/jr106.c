@@ -899,6 +899,7 @@ static void jr_store(uint32_t k, const char *done)
     jr_glide_flush(t);                                  /* (the values as the screen shows them) */
     jr_name_of(jr_cur(t), n);
     n[12] = 0;                                          /* (a user slot's name: 12 characters) */
+    ypn_swap(1);                                        /* (QA UI5-01: a SEQ switch on: the preset's own value written) */
     rc = up_store(k, n);
     jr_write = 0;
     jr_label(YEI_GU * YEI_GSIZE + k, l);
@@ -917,6 +918,7 @@ static void jr_store(uint32_t k, const char *done)
     } else {
         ui_say("WRITE FAILED ", l);
     }
+    ypn_swap(0);                                        /* (.. and the switch on again, on the USER slot now) */
 }
 
 /* BT tapped: SAVE in place, the user's version of the preset the track plays (a U preset: its slot again).
@@ -1555,6 +1557,12 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
 {
     int on = jr_active();
     uint32_t hits, k, p;
+    static const yei_panel_t *ml_pn;                    /* (0.5, QA M-1) MIDI LEARN ends with another synth */
+    if (ui.ml.on && ml_pn && ml_pn != jr_pn()) {
+        ml_off();
+        ui_message("LEARN DONE");
+    }
+    ml_pn = ui.ml.on ? jr_pn() : 0;
     jr_screen_check(on);
     smk_k1_jr = (uint8_t)on;
     smk_pad_jr = (uint8_t)on;
@@ -1620,6 +1628,9 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         if (jr_write) {
             jr_write = 0;
             ui_message("WRITE CANCELLED");
+        } else if (ui.ml.on) {                          /* (0.5, QA M-1: PATCH ends MIDI LEARN, only that) */
+            ml_off();
+            ui_message("LEARN DONE");
         } else {
             jr_patch ^= 1u;
             jr_plv = 0;                                 /* (0.5, JJ: PATCH closes PARA's list; PATCH again: the bars) */
@@ -1834,10 +1845,23 @@ static void jr_draw_status(const yei_panel_t *pn)
      * A message (2.5 s at least) takes the whole line, amber, the synth's name left out while it shows (JJ) */
     jr_draw_batt(pct);
     jr_arp_txt[0] = 0;
-    if (ui.msg_t) {
-        const aafont_t *f = text_w(&AF_M, ui.msg) <= JR_BAT_X - 16 ? &AF_M : &AF_S;
+    if (ui.msg_t || ui.ml.on) {                         /* (0.5, QA M-1: MIDI LEARN on: its line stays, amber) */
+        char lb[24];
+        const char *m = ui.msg;
+        const aafont_t *f;
+        if (!ui.msg_t) {
+            if (ui.ml.pick) {
+                str_cpy(lb, "LEARN ", sizeof lb);
+                ml_name(lb + 6);
+                str_cpy(lb + str_len(lb), ": SEND CC", sizeof lb - str_len(lb));
+            } else {
+                str_cpy(lb, "LEARN: TURN A KNOB", sizeof lb);
+            }
+            m = lb;
+        }
+        f = text_w(&AF_M, m) <= JR_BAT_X - 16 ? &AF_M : &AF_S;
         cv_text_in(4, CAP_IN(S, JR_HEAD_H) + (f == &AF_M ? (int32_t)AF_S_CAP_Y - AF_M_CAP_Y - 1 : 0),
-                   JR_BAT_X - 8, f, ui.msg, JR_AMBER, JR_BLACK);
+                   JR_BAT_X - 8, f, m, JR_AMBER, JR_BLACK);
     } else {
         int32_t xr = JR_BAT_X - 8, xl, sw = st && st[0] ? text_w(&AF_S, st) + 8 : 0, k;
         int sig = 1;

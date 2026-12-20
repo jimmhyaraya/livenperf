@@ -104,26 +104,17 @@ static int j6_lit(int p)
     }
 }
 
-/* SEQ: the chorus, OFF -> I -> II -> I+II -> OFF (held 700 ms: OFF); SEQ PLAY: the arpeggio's mode, OFF -> UP -> ..
- * -> the last -> UP (held 700 ms: OFF). The framework calls on the press (1) and the release (0): it acts on the release */
-static uint32_t j6_t0[2];
-static void j6_seq(int which, int down)
+/* (0.5, QA UI5-03: every SEQ / SEQ PLAY a switch with its LED, played, not saved) SEQ: VIBRATO (DCO LFO, on: a
+ * vibrato's depth; the preset's back off); SEQ PLAY: CHORUS (a preset without chorus: II; with: none) */
+#define J6_VIB_ON 24
+static ypn_hold_t j6_sw[2];
+static void j6_seq(int which, int held)
 {
     track_t *t = TSEL;
-    int held;
-    if (down) {                                         /* (-1, cancelled: nothing done) */
-        j6_t0[which & 1] = down > 0 ? fm1_ms | 1u : 0u;
-        return;
-    }
-    if (!j6_t0[which & 1])
-        return;
-    held = fm1_ms - (j6_t0[which & 1] & ~1u) >= 700u;
-    j6_t0[which & 1] = 0;
-    if (which == 0) {
-        int32_t c = held ? 0 : (clamp(t->p[P_CHOR], 0, 3) + 1) % 4;
-        yei_put(t, P_CHOR, c);
-        ui_say("CHORUS ", N_JUNO_CHO[c]);
-    }                                                   /* (SEQ PLAY: free since 0.5, the ARP type is SCALE's) */
+    if (which == 0)
+        ypn_momentary(&j6_sw[0], t, P_LD_PIT, J6_VIB_ON, held, "VIBRATO ");
+    else
+        ypn_momentary(&j6_sw[1], t, P_CHOR, t->p[P_CHOR] ? 0 : 2, held, "CHORUS SWITCH ");
 }
 
 static const char *j6_status(void)
@@ -151,5 +142,5 @@ const yei_panel_t YEI_P106 = {
      {"PWM", J6_PA}, {"ENV +/-", J6_PA}, {"VCA", J6_PA}, {"CHORUS OFF", J6_PL, "CHO OFF"},
      {"CHORUS I", J6_PL, "CHO I"}, {"CHORUS II", J6_PL, "CHO II"}, {"CHORUS I+II", J6_PL, "CHO I+II"},
      {"LFO TRIG", J6_PL}, {"GLIDE", J6_PA, "GLID"}, {"UNISON", J6_PA, "UNI"}, YEI_PAD_FREE},
-    j6_pad, j6_lit, j6_seq, j6_status, {"CHORUS", 0},   /* (0.5, JJ: the ARP type moved to SCALE; SEQ PLAY free) */
+    j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO", "CHORUS"},   /* (0.5: switches; the ARP type moved to SCALE) */
 };

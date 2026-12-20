@@ -584,15 +584,14 @@ int main(int argc, char **argv)
     /* SEQ / SEQ PLAY (J-106): the chorus, the arpeggio's mode */
     ysetup();
     TSEL->p[P_CHOR] = 0;
-    ybutton(B_SEQ, 100);
-    ycheck(TSEL->p[P_CHOR] == 1, "SEQ tapped: CHORUS I");
-    ybutton(B_SEQ, 100);
-    ybutton(B_SEQ, 100);
-    ybutton(B_SEQ, 100);
-    ycheck(TSEL->p[P_CHOR] == 0, "SEQ x3 more: II, I+II, OFF");
+    ybutton(B_PLAY, 100);
+    ycheck(TSEL->p[P_CHOR] == 2 && ypn_seq_lit(1), "0.5: J-106 SEQ PLAY tapped: CHORUS switch on (II), its LED");
+    ybutton(B_PLAY, 100);
+    ycheck(TSEL->p[P_CHOR] == 0 && !ypn_seq_lit(1), "0.5: .. again: off, the preset's (none)");
     TSEL->p[P_AMODE] = 0;
     ybutton(B_PLAY, 100);
-    ycheck(TSEL->p[P_AMODE] == AM_OFF, "0.5 (JJ): J-106 SEQ PLAY tapped: nothing (the ARP's type is SCALE's now)");
+    ybutton(B_PLAY, 100);
+    ycheck(TSEL->p[P_AMODE] == AM_OFF, "0.5 (JJ): J-106 SEQ PLAY: not the ARP (its type is SCALE's now)");
     yui_button(B_SCL, 100);
     ycheck(TSEL->p[P_AMODE] == AM_UP && !strcmp(ui.msg, "ARP UP"), "0.5 (JJ): SCALE tapped, the ARP off: ARP UP");
     yui_button(B_SCL, 100);
@@ -762,8 +761,8 @@ int main(int argc, char **argv)
     yui_button(B_REC, 1500);
     ycheck(!song.rec && !ui.ly && !ui.layer, "A-01: SEQ REC held there: no REC layer");
     yui_button(B_SEQ, 100);
-    ycheck(cur_fam() != FAM_SEQ && !ui.ly && !ui.layer && TSEL->p[P_CHOR] != 0,
-           "A-01: SEQ tapped there: no SEQ page or layer, the chorus (J-106)");
+    ycheck(cur_fam() != FAM_SEQ && !ui.ly && !ui.layer,
+           "A-01: SEQ tapped there: no SEQ page or layer");
     yui_button(B_SEQ, 1500);
     ycheck(!ui.ly && !ui.layer, "A-01: SEQ held there: no SEQ TOOLS layer");
     ui.home = 1;
@@ -1503,6 +1502,53 @@ int main(int argc, char **argv)
         for (act = 0, i = 0; i < NVOICE; i++)
             act += TSEL->v[i].active != 0;
         ycheck(act == 3u, "Yei 0.5: .. SNARE and HAT CL on top: three lanes ring together");
+    }
+    {   /* (0.5, QA UI5-01/02/03) every synth: SEQ and SEQ PLAY switches with their LEDs, no asterisk, off puts the
+         * preset back; WRITE to USER and BT x2 with one on save the preset's own value, the switch stays on after */
+        static const uint8_t G[8] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR};
+        uint32_t g, w, bad = 0;
+        for (g = 0; g < 8u; g++)
+            for (w = 0; w < 2u; w++) {
+                int16_t before[P_COUNT], on[P_COUNT];
+                uint32_t b = w ? B_PLAY : B_SEQ, i, diff = 0;
+                yload(G[g] * YEI_GSIZE + 2u);
+                jr_dirty = 0;
+                memcpy(before, TSEL->p, sizeof before);
+                ybtn_down(b);
+                ybtn_up(b);
+                memcpy(on, TSEL->p, sizeof on);
+                for (i = 0; i < P_COUNT; i++)
+                    diff += on[i] != before[i];
+                if (!diff || !ypn_seq_lit(w) || jr_dirty) {
+                    bad++;
+                    printf("yei: switch %s %s: changed %u, LED %d, dirty %d\n", JR_SYN_NAME[jr_synth_of(TSEL)],
+                           w ? "SEQ PLAY" : "SEQ", diff, ypn_seq_lit(w), jr_dirty);
+                }
+                jr_store(6u, 0);                        /* WRITE to USER 7 with it on */
+                if (!ypn_seq_lit(w) || memcmp(on, TSEL->p, sizeof on)) {
+                    bad++;
+                    printf("yei: switch %s %s: after WRITE LED %d\n", JR_SYN_NAME[jr_synth_of(TSEL)], w ? "SEQ PLAY" : "SEQ",
+                           ypn_seq_lit(w));
+                }
+                ybtn_down(b);
+                ybtn_up(b);
+                if (ypn_seq_lit(w) || memcmp(before, TSEL->p, sizeof before)) {
+                    bad++;
+                    printf("yei: switch %s %s: off after WRITE left it on / a change\n", JR_SYN_NAME[jr_synth_of(TSEL)],
+                           w ? "SEQ PLAY" : "SEQ");
+                }
+                yload(YEI_GU * YEI_GSIZE + 6u);         /* USER 7 again: the preset's own values */
+                for (i = 0; i < P_COUNT; i++)
+                    if (i != P_LEVEL && TSEL->p[i] != before[i] && (i == P_LD_PIT || i == P_CHOR || i == P_VOICE ||
+                                                                  i >= P_E0)) {
+                        bad++;
+                        printf("yei: switch %s: USER 7 holds the switch's value (param %u: %d, preset %d)\n",
+                               JR_SYN_NAME[g == 7u ? JR_LBEAT : jr_synth_of(TSEL)], i, TSEL->p[i], before[i]);
+                    }
+                up_put(6u, 0);
+            }
+        ycheck(!bad, "0.5 (QA UI5-01..03): SEQ / SEQ PLAY of the 8 synths: switches with LEDs, no asterisk; WRITE with one on "
+               "writes the preset's own value, the switch still on and SEQ turns it off");
         yload(0);                                       /* (back where the checks after this expect: the engine */
         yblocks(40);                                    /* running JUNO again, J-B3 INIT loaded) */
         yload(YEI_GH * YEI_GSIZE + 23u);
@@ -1732,6 +1778,37 @@ int main(int argc, char **argv)
         yui_button(B_GLO, 30);
         ok &= !ui.ml.on && ui.home;
         ycheck(ok, "Yei 0.4.1: GLOBE: MIDI LEARN on, a knob picks its parameter, GLOBE: done");
+    }
+    {   /* Yei 0.5 (QA M-1): MIDI LEARN on: OCT+ still moves the octave, PATCH ends it, another synth ends it */
+        uint32_t kb = 0, home = BT_NONE, pressed = 0, ok;
+        int32_t lr = 0, o;
+        ml_off();
+        go_home();
+        jr_page = 0;
+        jr_pads = 0;
+        o = song.octave;
+        yui_button(B_GLO, 30);
+        ok = ui.ml.on;
+        yui_button(B_OCTUP, 30);
+        ok &= ui.ml.on && song.octave == o + 1;
+        yui_button(B_OCTDN, 30);
+        ok &= song.octave == o;
+        home = BT_TAP;
+        jr_poll(&kb, &home, &pressed, &lr);
+        ok &= !ui.ml.on && !strcmp(ui.msg, "LEARN DONE") && !jr_patch;
+        ycheck(ok, "Yei 0.5 (QA M-1): MIDI LEARN: OCT+/OCT- move the octave, PATCH ends it (LEARN DONE, no PATCH layer)");
+        jr_patch = 0;
+        go_home();
+        yui_button(B_GLO, 30);
+        ok = ui.ml.on;
+        yload(YEI_GR * 64u);
+        home = BT_NONE;
+        jr_poll(&kb, &home, &pressed, &lr);
+        ok &= !ui.ml.on;
+        ycheck(ok, "Yei 0.5 (QA M-1): MIDI LEARN ends when another synth loads");
+        ml_off();
+        yload(0);
+        go_home();
     }
     draw_splash();
     yshot("splash");

@@ -169,8 +169,11 @@ static void ypn_swap(int own)
         if (own && ypn_live(h)) {
             h->t->p[h->id] = h->was;
             ypn_swapped |= (uint8_t)(1u << w);
-        } else if (!own && (ypn_swapped >> w & 1u) && h)
+        } else if (!own && (ypn_swapped >> w & 1u) && h) {
             h->t->p[h->id] = h->v;
+            h->of = (uint16_t)jr_cur(h->t);             /* (QA UI5-01: WRITE moved the sound to a USER slot: the */
+            h->gen = jr_load_gen;                       /* switch follows it, its LED on, SEQ turns it off) */
+        }
     }
     if (!own)
         ypn_swapped = 0;

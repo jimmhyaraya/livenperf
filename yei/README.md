@@ -24,9 +24,9 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 
 Every synth has the same layout: eight knobs in three pages (pad 1 changes page), its parameters always on screen as
 bars, its switches on the lit pads (and on the PADS page), the faders as the envelope or the FX, the arpeggiator on the ARP
-button, and SEQ / SEQ PLAY as the synth's own functions. There is no sequencer, no drum machine and no samples
-(0.4: only synths). **PARA** (0.4) lists the eight knobs of all three pages with their values at once; a tap again,
-or another page, goes back to the bars.
+button, and SEQ / SEQ PLAY as the synth's own functions. There is no sequencer, no drum patterns and no samples
+(0.4: only synths). **PARA** (0.4) lists the eight knobs of all three pages with their values at once, its LED lit; it stays
+open while pad 1 changes the page (0.5); a tap again, or PATCH, goes back to the bars.
 
 ### The faders
 
@@ -69,8 +69,19 @@ type (from off it starts it) and **CHORD** its rate (1/4, 1/8, 1/8T, 1/16, 1/16T
 **HOLD** (the **NOTE REPEAT** button, next to ARP; 0.5: only with the arpeggiator) latches the arpeggio: a tap
 switches it, its LED is lit while it is on (played, not saved). With the ARP off it says HOLD: ARP IS OFF; switching
 the ARP off turns HOLD off too.
-**SEQ and SEQ PLAY** (0.5) are switches of each synth's own function (the table under each synth): a tap on, its LED
+**SEQ and SEQ PLAY** (0.5) are switches of each synth's own function (the table below): a tap on, its LED
 lit; a tap again off; another preset turns them off.
+
+| Synth | SEQ | SEQ PLAY |
+|---|---|---|
+| J-106 | VIBRATO | CHORUS |
+| J-MINI | GLIDE | VIBRATO |
+| J-PRO | VIBRATO | UNISON |
+| J-FISA | ROTARY SPEED | VIBRATO |
+| J-C80 | TOUCH | LAYER SWAP |
+| J-CZ1 | DCW OPEN | VIBRATO |
+| J-B3 | ROTARY SPEED | VIBRATO |
+| J-BEAT | DRIVE | LONG (longer decay) |
 
 #### J-106
 
@@ -100,7 +111,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 SAW, 5 TRI, 6 SQR, 7 PULSE (OSC 1's wave), 8 GL
 | MOD+FLT | CUTOFF | RESONANCE | FILTER ENV | POLY MOD | LFO > AMP | LFO RATE | LFO > PITCH | LFO > FILTER |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (UNISON: SEQ PLAY; UNI DETUNE sets its spread)
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (UNI DETUNE sets SEQ PLAY's UNISON spread)
 
 #### J-FISA
 
@@ -120,7 +131,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 VIB ON, 5 PERC, 6 ROTARY, 7 BASS, 8 SOLO, 9 GAR
 | FILTER | BRILLIANCE | RESONANCE | HPF | INITIAL LVL | ATTACK LVL | LFO RATE | LFO > PITCH | LFO > FILTER |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 UNISON, 11 CHORUS (on / off, K1's amount kept), 12 MONO (POLY <-> LEGATO), 13 LFO TRIG, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (the layers' balance: K4 and SEQ PLAY)
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 UNISON, 11 CHORUS (on / off, K1's amount kept), 12 MONO (POLY <-> LEGATO), 13 LFO TRIG, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (the layers' balance: K4)
 
 #### J-CZ1 (0.4)
 
@@ -130,7 +141,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULS
 | MOD | VIB DEPTH | LFO RATE | LFO DELAY | LFO > DCW | CHORUS | TREMOLO | TUNE (G) | SPREAD |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-11 WAVE 1 (SAW, SQUARE, PULSE, DOUBLE SINE, SAW-PULSE, RES SAW, RES TRI, RES TRAP), 12 RING, 13 UNISON, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (SEQ: DCW OPEN on / off; SEQ PLAY: vibrato on / off)
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-11 WAVE 1 (SAW, SQUARE, PULSE, DOUBLE SINE, SAW-PULSE, RES SAW, RES TRI, RES TRAP), 12 RING, 13 UNISON, 14 GLIDE, 15 LFO WAVE, 16 SYNTH
 
 #### J-B3 (0.4)
 
@@ -140,7 +151,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-11 WAVE 1 (SAW, SQUARE, PULSE, DOUBLE SINE, SAW
 | ROTARY | ROTARY | VIB DEPTH | VIB RATE | CHORUS | REVERB | TREMOLO | SPREAD | TUNE (G) |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 PERC, 5 ROTARY, 6 BASS, 7 VIB ON, 8-14 registrations (FULL, GOSPEL, BLUES, JAZZ, ROCK, SMOOTH, FLUTE), 15 CHORUS, 16 SYNTH (SEQ: ROTARY FAST on / off; SEQ PLAY: ROTARY SLOW / FAST)
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 PERC, 5 ROTARY, 6 BASS, 7 VIB ON, 8-14 registrations (FULL, GOSPEL, BLUES, JAZZ, ROCK, SMOOTH, FLUTE), 15 CHORUS, 16 SYNTH
 
 #### J-BEAT (0.5)
 
@@ -152,7 +163,7 @@ The keys play the General MIDI drum map, the kick on the first C. No patterns, n
 | MIX | KICK | SNARE | CLAP | HAT CL | HAT OP | TOM | RIM | BELL |
 | FX | LEVEL | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-15 KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, TOM L, TOM M, TOM H, CYMBAL, BELL, CONGA, 16 SYNTH (SEQ: ACCENT on / off; SEQ PLAY: KICK PUNCH / ROUND)
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-15 KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, TOM L, TOM M, TOM H, BELL/CYM (the kit's own: a cowbell or a cymbal), KICK 2, SNARE 2, 16 SYNTH
 
 J-FISA's 8 COMBO registrations are all on pads (0.3): SOLO GARAGE SKA SURF PSYCH BRIGHT DEEP MELLOW; the vibrato's
 speed is VIB RATE (K2 of VIBRATO). A pad that switches something off and on again (GLIDE, J-MINI OSC 3, J-FISA VIB ON
