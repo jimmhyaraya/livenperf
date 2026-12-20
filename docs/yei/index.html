@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LIVEnPERF Yei Edition · five synths for the SMK-37</title>
-<meta name="description" content="LIVEnPERF Yei Edition: five synths in one firmware for the M-VAVE SMK-37 Pro and Elite: an 80s six-voice poly, a three-oscillator mono, a five-voice poly-mod, an eight-voice dual-layer poly and a 60s combo organ, all played the same way, every parameter on screen. Beta.">
-<meta property="og:title" content="LIVEnPERF Yei Edition · five synths for the SMK-37">
-<meta property="og:description" content="J-106, J-MINI, J-PRO, J-C80 and J-FISA: five synths for the M-VAVE SMK-37 Pro and Elite, played the same way, every parameter on screen. Beta.">
+<title>LIVEnPERF Yei Edition · seven synths for the SMK-37</title>
+<meta name="description" content="LIVEnPERF Yei Edition: seven synths in one firmware for the M-VAVE SMK-37 Pro and Elite: an 80s six-voice poly, a three-oscillator mono, a five-voice poly-mod, an eight-voice dual-layer poly, a 60s combo organ, a phase-distortion synth and a tonewheel organ, all played the same way, every parameter on screen. Beta.">
+<meta property="og:title" content="LIVEnPERF Yei Edition · seven synths for the SMK-37">
+<meta property="og:description" content="J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1 and J-B3: seven synths for the M-VAVE SMK-37 Pro and Elite, played the same way, every parameter on screen. Beta.">
 <meta property="og:image" content="https://livenperf.jimmhy.band/yei/img/splash.png">
 <meta property="og:type" content="website">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=IBM+Plex+Sans:wght@400;500;600&family=VT323&display=swap" rel="stylesheet">
-<!-- DRAFT (Marketing, 18-dic): not published. The emulator (emu/) and the installer (install/) are built by the Yei Edition thread and Web Developer; publish only with Jim's OK. -->
+<!-- DRAFT 0.4 (Marketing, 20-dic): not published. Content checked against firmware 0.4 (1019a62): yei/CHANGELOG.md 0.4, yei/README.md, yei_panels_*.c (colours: each panel's seg), jr106.c. The emulator (emu/) and the installer (install/) are built by the Yei Edition thread and Web Developer; publish only with Jim's OK. -->
 <style>
-:root{color-scheme:dark;--bg:#0d0a08;--bg2:#1a120b;--ink:#f6ead8;--mute:#bfa78a;--amb:#ffb54a;--pale:#ffe2b0;--j106:#4fa3d9;--jmono:#6cbe8c;--jfive:#e3cf5c;--j80:#b77fc4;--jcombo:#e0664a}
+:root{color-scheme:dark;--bg:#0d0a08;--bg2:#1a120b;--ink:#f6ead8;--mute:#bfa78a;--amb:#ffb54a;--pale:#ffe2b0;--j106:#6e9be0;--jmono:#6cbe8c;--jfive:#e3cf5c;--j80:#b77fc4;--jcombo:#e0664a;--jcz1:#6cbebe;--jb3:#be926c}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
@@ -74,8 +74,8 @@ footer p{max-width:none}
       <div class="tag">SMK-37 PRO · ELITE</div>
       <h1><span class="brand">LIVEnPERF</span><br>Yei Edition</h1>
       <span class="beta"><span lang="en">Beta · test build</span><span lang="es">Beta · versión de prueba</span></span>
-      <p class="lede"><span lang="en">Five synths in one firmware for the M-VAVE SMK-37, each in the spirit of a classic of the 60s, 70s or 80s, and all five played the same way: eight knobs, the panel's switches on the pads, the envelope on the faders, and every parameter always on screen.</span><span lang="es">Cinco sintetizadores en un solo firmware para el M-VAVE SMK-37, cada uno con el espíritu de un clásico de los 60, 70 u 80, y los cinco se tocan igual: ocho perillas, los interruptores del panel en los pads, la envolvente en los faders y todos los parámetros siempre a la vista en la pantalla.</span></p>
-      <p class="mute"><span lang="en">Made for playing live: no menus to dig through, no sequencer, no oscilloscope. What you turn is what you see.</span><span lang="es">Pensado para tocar en vivo: sin menús que recorrer, sin secuenciador y sin osciloscopio. Lo que giras es lo que ves.</span></p>
+      <p class="lede"><span lang="en">Seven synths in one firmware for the M-VAVE SMK-37, each in the spirit of a classic of the 60s, 70s or 80s, and all seven played the same way: eight knobs, the panel's switches on the pads, the envelope on the faders, and every parameter always on screen.</span><span lang="es">Siete sintetizadores en un solo firmware para el M-VAVE SMK-37, cada uno con el espíritu de un clásico de los 60, 70 u 80, y los siete se tocan igual: ocho perillas, los interruptores del panel en los pads, la envolvente en los faders y todos los parámetros siempre a la vista en la pantalla.</span></p>
+      <p class="mute"><span lang="en">Made for playing live: no menus to dig through, no sequencer, no oscilloscope: only synths. What you turn is what you see.</span><span lang="es">Pensado para tocar en vivo: sin menús que recorrer, sin secuenciador y sin osciloscopio: solo sintetizadores. Lo que giras es lo que ves.</span></p>
       <div class="cta">
         <a class="main" href="emu/"><span lang="en">Play it in your browser</span><span lang="es">Tócalo en el navegador</span></a>
         <a href="install/"><span lang="en">Install</span><span lang="es">Instalar</span></a>
@@ -83,13 +83,13 @@ footer p{max-width:none}
         <a href="quick-start/" data-es="quick-start/es/"><span lang="en">Quick start</span><span lang="es">Guía rápida</span></a>
       </div>
     </div>
-    <!-- YEI-CHECK: the images in img/ are 0.3 renders (firmware 85179ed); check whether emu/ runs 0.3 -->
+    <!-- YEI-CHECK: the images in img/ are 0.4 renders (firmware 1019a62, captures v04-1019a62); check whether emu/ runs 0.4 -->
     <div class="screens">
-      <img src="img/jfive.png" alt="J-PRO screen: preset POLY BRASS, eight parameter bars, preset 2" width="480" height="480">
-      <img src="img/pads_j106.png" alt="J-106 screen, PADS page: the 16 pads and their state" width="480" height="480" loading="lazy">
-      <img src="img/jmono.png" alt="J-MINI screen" width="480" height="480" loading="lazy">
-      <img src="img/j80_layers.png" alt="J-C80 screen, layers page" width="480" height="480" loading="lazy">
-      <img src="img/jcombo.png" alt="J-FISA screen" width="480" height="480" loading="lazy">
+      <img src="img/jcz1_dco.png" alt="J-CZ1 screen: preset CZ BRASS, DCO page, eight parameter bars, preset 1" width="480" height="480">
+      <img src="img/pads_j106.png" alt="J-106 screen, PADS page: the 16 pads, their state and what SEQ and SEQ PLAY do" width="480" height="480" loading="lazy">
+      <img src="img/para_jmini.png" alt="J-MINI screen, PARA: every parameter of the three pages with its value" width="480" height="480" loading="lazy">
+      <img src="img/jb3_bars.png" alt="J-B3 screen: preset FULL ORGAN, BARS page" width="480" height="480" loading="lazy">
+      <img src="img/jfive.png" alt="J-PRO screen" width="480" height="480" loading="lazy">
     </div>
   </div>
 </section>
@@ -98,15 +98,15 @@ footer p{max-width:none}
   <div class="wrap">
     <h2><span lang="en">Why it exists</span><span lang="es">Por qué existe</span></h2>
     <p><span lang="en">The Yei Edition started with a request from a professional keyboard player. He liked how Jr-106 plays: every parameter as a bar on screen, the pads as the panel's switches, ready to play. He wanted the other synths he uses most to work the same way.</span><span lang="es">La Yei Edition nació del pedido de un tecladista profesional. Le gustaba cómo se toca Jr-106: cada parámetro como una barra en pantalla, los pads como los interruptores del panel, listo para tocar. Quería que los otros sintes que más usa funcionaran igual.</span></p>
-    <p><span lang="en">So that way of playing was extended to five of the most representative kinds of synth, a classic three-oscillator mono included, with the same in-line bars for every parameter and no oscilloscope, which added nothing for him. The idea is plug and play: switch it on and play, with no show to program beforehand.</span><span lang="es">Por eso esa forma de tocar se extendió a cinco de los tipos de sinte más representativos, incluido un mono clásico de tres osciladores, con las mismas barras en línea para cada parámetro y sin osciloscopio, que para él no aportaba nada. La idea es plug and play: lo enciendes y tocas, sin programar un show antes.</span></p>
+    <p><span lang="en">So that way of playing was extended to seven of the most representative kinds of synth and organ, a classic three-oscillator mono included, with the same in-line bars for every parameter and no oscilloscope, which added nothing for him. The idea is plug and play: switch it on and play, with no show to program beforehand.</span><span lang="es">Por eso esa forma de tocar se extendió a siete de los tipos de sinte y órgano más representativos, incluido un mono clásico de tres osciladores, con las mismas barras en línea para cada parámetro y sin osciloscopio, que para él no aportaba nada. La idea es plug and play: lo enciendes y tocas, sin programar un show antes.</span></p>
   </div>
 </section>
 
 <section class="band warm">
   <div class="wrap">
-    <h2><span lang="en">Five synths</span><span lang="es">Cinco sintetizadores</span></h2>
-    <p class="mute"><span lang="en">Each synth has its own list of presets, and your own sounds have theirs (USER 1–32). Pad 16 (SYNTH) goes to the next synth, back on the preset you played last there: the screen, the pads, the colours and the knobs change with it.</span><span lang="es">Cada sintetizador tiene su propia lista de presets, y tus propios sonidos tienen la suya (USER 1–32). El pad 16 (SYNTH) pasa al sinte siguiente, en el preset que tocaste al último ahí: con él cambian la pantalla, los pads, los colores y las perillas.</span></p>
-    <p class="mute"><span lang="en"><b>New in 0.3:</b> one list per synth with no groups or banks (J-106 1–256, the others 1–24), pad 16 to change synth and pad 3 MANUAL on all five, the PATCH browser on the pads by pages of eight, a fourth knob page that shows all 16 pads, HOLD on the NOTE REPEAT button and the arpeggiator on the ARP button, the faders as the envelope or the effects (FADER BANK), vibrato on the mod wheel on all five synths, velocity per synth with a curve, a minimum and a maximum, and a second tap that keeps an unsaved sound from a stray press.</span><span lang="es"><b>Nuevo en 0.3:</b> una lista por sinte, sin grupos ni bancos (J-106 1–256, los demás 1–24), el pad 16 para cambiar de sinte y el pad 3 MANUAL en los cinco, el navegador PATCH en los pads por páginas de ocho, una cuarta página de perillas que muestra los 16 pads, HOLD en el botón NOTE REPEAT y el arpegiador en el botón ARP, los faders como envolvente o como efectos (FADER BANK), vibrato en la rueda de modulación en los cinco sintes, velocity por sinte con curva, mínimo y máximo, y un segundo toque que protege un sonido sin guardar de un toque accidental.</span></p>
+    <h2><span lang="en">Seven synths</span><span lang="es">Siete sintetizadores</span></h2>
+    <p class="mute"><span lang="en">Each synth has its own list of presets, and your own sounds have theirs (USER 1–32). Pad 16 (SYNTH) goes to the next synth, back on the preset you played last there, and the keyboard starts on the last preset you played: the screen, the pads, the colours and the knobs change with it.</span><span lang="es">Cada sintetizador tiene su propia lista de presets, y tus propios sonidos tienen la suya (USER 1–32). El pad 16 (SYNTH) pasa al sinte siguiente, en el preset que tocaste al último ahí, y el teclado arranca en el último preset que tocaste: con él cambian la pantalla, los pads, los colores y las perillas.</span></p>
+    <p class="mute"><span lang="en"><b>New in 0.4:</b> two new synths, J-CZ1 (phase distortion) and J-B3 (tonewheel organ with rotary), seven in all; only synths, with no drum kits, grooves, patterns or samples; pad 3 TAP to set the tempo of the arpeggiator and the delay; PARA, a list of every parameter at once; pitch bend range per synth (MENU → VELO → BEND); EXTRA SOFT and EXTRA HARD velocity curves; a new screen with the battery and its percent, the preset's name on its band and a footer with the knob page, the preset's number and the faders' bank; the PADS page shows what SEQ and SEQ PLAY do; MIDI CHANNEL 1–16 or OMNI; a second tap of BT to save; and the keyboard starts on the last preset you played.</span><span lang="es"><b>Nuevo en 0.4:</b> dos sintes nuevos, J-CZ1 (distorsión de fase) y J-B3 (órgano de ruedas fónicas con rotary), siete en total; solo sintetizadores, sin kits de batería, grooves, patrones ni samples; el pad 3 TAP para fijar el tempo del arpegiador y del delay; PARA, una lista de todos los parámetros a la vez; rango de pitch bend por sinte (MENU → VELO → BEND); curvas de velocity EXTRA SOFT y EXTRA HARD; una pantalla nueva con la batería y su porcentaje, el nombre del preset en su franja y un pie con la página de perillas, el número del preset y el banco de los faders; la página PADS muestra lo que hacen SEQ y SEQ PLAY; MIDI CHANNEL 1–16 u OMNI; un segundo toque de BT para guardar; y el teclado arranca en el último preset que tocaste.</span></p>
     <div class="synths">
       <article class="synth" style="--c:var(--j106)">
         <h3>J-106</h3>
@@ -138,20 +138,32 @@ footer p{max-width:none}
         <img src="img/jcombo.png" alt="J-FISA screen" width="480" height="480" loading="lazy">
         <p><span lang="en">A 60s combo organ: all eight registrations on the pads (SOLO, GARAGE, SKA, SURF, PSYCH, BRIGHT, DEEP, MELLOW), vibrato, percussion, rotary and a bass manual, with ARP and HOLD. 24 presets.</span><span lang="es">Un órgano combo de los 60: los ocho registros en los pads (SOLO, GARAGE, SKA, SURF, PSYCH, BRIGHT, DEEP, MELLOW), vibrato, percusión, rotary y un manual de bajos, con ARP y HOLD. 24 presets.</span></p>
       </article>
+      <article class="synth" style="--c:var(--jcz1)">
+        <h3>J-CZ1</h3>
+        <p class="insp"><span lang="en">Phase distortion in the spirit of the 80s digital synths</span><span lang="es">Distorsión de fase con el espíritu de los sintes digitales de los 80</span></p>
+        <img src="img/jcz1_dco.png" alt="J-CZ1, DCO page" width="480" height="480" loading="lazy">
+        <p><span lang="en">Eight waves on the pads, from saw and square to the resonant ones; DCW bends the wave from dull to bright, with its own envelope. A second line, detuned and mixed or ring-modulated, a sub oscillator, a wavefolder and unison. 24 presets.</span><span lang="es">Ocho ondas en los pads, desde sierra y cuadrada hasta las resonantes; DCW dobla la onda de opaca a brillante, con su propia envolvente. Una segunda línea, desafinada y mezclada o modulada en anillo, un sub-oscilador, un plegador de onda y unísono. 24 presets.</span></p>
+      </article>
+      <article class="synth" style="--c:var(--jb3)">
+        <h3>J-B3</h3>
+        <p class="insp"><span lang="en">Tonewheel organ with rotary</span><span lang="es">Órgano de ruedas fónicas con rotary</span></p>
+        <img src="img/jb3_bars.png" alt="J-B3, BARS page" width="480" height="480" loading="lazy">
+        <p><span lang="en">Sixteen drawbar registrations, seven of them on the pads (FULL, GOSPEL, BLUES, JAZZ, ROCK, SMOOTH, FLUTE), three groups of bars to adjust them, percussion, key click, drive and a rotary speaker, slow or fast. 24 presets.</span><span lang="es">Dieciséis registros de drawbars, siete de ellos en los pads (FULL, GOSPEL, BLUES, JAZZ, ROCK, SMOOTH, FLUTE), tres grupos de barras para ajustarlos, percusión, key click, drive y un parlante rotatorio, lento o rápido. 24 presets.</span></p>
+      </article>
     </div>
   </div>
 </section>
 
 <section class="band">
   <div class="wrap">
-    <h2><span lang="en">Learn it once, play all five</span><span lang="es">Apréndelo una vez y toca los cinco</span></h2>
+    <h2><span lang="en">Learn it once, play all seven</span><span lang="es">Apréndelo una vez y toca los siete</span></h2>
     <div class="same">
-      <div><b><span lang="en">8 knobs, 3 pages</span><span lang="es">8 perillas, 3 páginas</span></b><span lang="en">Pad 1 or KNOB BANK changes the page. The bars stay on screen; a fourth page, PADS, shows all 16 pads.</span><span lang="es">El pad 1 o KNOB BANK cambia la página. Las barras quedan en pantalla; una cuarta página, PADS, muestra los 16 pads.</span></div>
-      <div><b><span lang="en">16 lit pads</span><span lang="es">16 pads con luz</span></b><span lang="en">The panel's switches: bright is on, dim is off. Pad 1 KNOBS, 2 RANGE, 3 MANUAL and 16 SYNTH are the same on all five.</span><span lang="es">Los interruptores del panel: brillante es encendido, tenue es apagado. El pad 1 KNOBS, el 2 RANGE, el 3 MANUAL y el 16 SYNTH son iguales en los cinco.</span></div>
+      <div><b><span lang="en">8 knobs, 3 pages</span><span lang="es">8 perillas, 3 páginas</span></b><span lang="en">Pad 1 or KNOB BANK changes the page. The bars stay on screen; a fourth page, PADS, shows all 16 pads, and PARA lists every parameter.</span><span lang="es">El pad 1 o KNOB BANK cambia la página. Las barras quedan en pantalla; una cuarta página, PADS, muestra los 16 pads, y PARA muestra todos los parámetros.</span></div>
+      <div><b><span lang="en">16 lit pads</span><span lang="es">16 pads con luz</span></b><span lang="en">The panel's switches: bright is on, dim is off. Pad 1 KNOBS, 2 RANGE, 3 TAP and 16 SYNTH are the same on all seven.</span><span lang="es">Los interruptores del panel: brillante es encendido, tenue es apagado. El pad 1 KNOBS, el 2 RANGE, el 3 TAP y el 16 SYNTH son iguales en los siete.</span></div>
       <div><b><span lang="en">4 faders</span><span lang="es">4 faders</span></b><span lang="en">Attack, decay, sustain and release, or the effects with FADER BANK. They pick up the current values, so nothing jumps.</span><span lang="es">Ataque, decaimiento, sostenido y relajación, o los efectos con FADER BANK. Toman los valores actuales, así que nada salta.</span></div>
       <div><b>PATCH</b><span lang="en">Top row: a page of eight. Bottom row: the preset. OCT− / OCT+: 64 more, then the next synth.</span><span lang="es">Fila de arriba: una página de ocho. Fila de abajo: el preset. OCT− / OCT+: 64 más, y luego el sinte siguiente.</span></div>
-      <div><b><span lang="en">Save in place</span><span lang="es">Guardar ahí mismo</span></b><span lang="en">Tap BT to keep your changes on that preset; hold SEQ REC 2 s to bring it back to factory.</span><span lang="es">Toca BT para guardar tus cambios en ese preset; mantén SEQ REC 2 s para volverlo a fábrica.</span></div>
-      <div><b><span lang="en">ARP and HOLD</span><span lang="es">ARP y HOLD</span></b><span lang="en">The arpeggiator in all five synths: tap ARP to switch it, hold it for its settings. HOLD is the NOTE REPEAT button.</span><span lang="es">El arpegiador en los cinco sintes: toca ARP para activarlo, mantenlo para sus ajustes. HOLD es el botón NOTE REPEAT.</span></div>
+      <div><b><span lang="en">Save in place</span><span lang="es">Guardar ahí mismo</span></b><span lang="en">Tap BT twice to keep your changes on that preset; hold SEQ REC 2 s to bring it back to factory.</span><span lang="es">Toca BT dos veces para guardar tus cambios en ese preset; mantén SEQ REC 2 s para volverlo a fábrica.</span></div>
+      <div><b><span lang="en">ARP and HOLD</span><span lang="es">ARP y HOLD</span></b><span lang="en">The arpeggiator in all seven synths, its tempo on pad 3 TAP: tap ARP to switch it, hold it for its settings. HOLD is the NOTE REPEAT button.</span><span lang="es">El arpegiador en los siete sintes, con su tempo en el pad 3 TAP: toca ARP para activarlo, mantenlo para sus ajustes. HOLD es el botón NOTE REPEAT.</span></div>
     </div>
   </div>
 </section>
@@ -161,18 +173,18 @@ footer p{max-width:none}
     <h2><span lang="en">Try it, then install it</span><span lang="es">Pruébalo y luego instálalo</span></h2>
     <img class="splash" src="img/splash.png" width="240" height="240" alt="LIVEnPERF Yei Edition start screen" loading="lazy">
     <ol class="steps">
-      <li><span lang="en"><b>Play it in your browser.</b> The <a href="emu/">emulator</a> runs the same firmware, with nothing to install.</span><!-- YEI-CHECK: check that emu/ runs the 0.3 build --><span lang="es"><b>Tócalo en el navegador.</b> El <a href="emu/">emulador</a> corre el mismo firmware, sin instalar nada.</span></li>
+      <li><span lang="en"><b>Play it in your browser.</b> The <a href="emu/">emulator</a> runs the same firmware, with nothing to install.</span><!-- YEI-CHECK: check that emu/ runs the 0.4 build --><span lang="es"><b>Tócalo en el navegador.</b> El <a href="emu/">emulador</a> corre el mismo firmware, sin instalar nada.</span></li>
       <li><span lang="en"><b>Back up your keyboard</b> and update it to M-VAVE's stock firmware V016. Keep that package: it is your way back.</span><span lang="es"><b>Respalda tu teclado</b> y actualízalo al firmware original de M-VAVE V016. Guarda ese paquete: es tu camino de vuelta.</span></li>
       <li><span lang="en"><b>Install</b> from the <a href="install/">web installer</a> (Chrome or Edge on a computer). Connect the USB cable directly and keep it connected until the keyboard restarts.</span><span lang="es"><b>Instala</b> desde el <a href="install/">instalador web</a> (Chrome o Edge en un computador). Conecta el cable USB directo al teclado y no lo desconectes hasta que se reinicie.</span></li>
-      <li><span lang="en"><b>Read the</b> <a href="manual/" data-es="manual/es/">manual</a>: the knobs and pads of each synth, saving, and going back to factory. Print the <a href="quick-start/">quick start</a> (three pages: the panel numbered, the five synths) and the <a href="cheat/">control sheets</a>, one page per synth.</span><span lang="es"><b>Lee el</b> <a href="manual/" data-es="manual/es/">manual</a>: las perillas y los pads de cada sinte, cómo guardar y cómo volver a fábrica. Imprime la <a href="quick-start/es/">guía rápida</a> (tres páginas: el panel numerado y los cinco sintes) y las <a href="cheat/">láminas de controles</a>, una página por sinte.</span></li>
+      <li><span lang="en"><b>Read the</b> <a href="manual/" data-es="manual/es/">manual</a>: the knobs and pads of each synth, saving, and going back to factory. Print the <a href="quick-start/">quick start</a> (four pages: the panel numbered, the seven synths) and the <a href="cheat/">control sheets</a>, one page per synth.</span><span lang="es"><b>Lee el</b> <a href="manual/" data-es="manual/es/">manual</a>: las perillas y los pads de cada sinte, cómo guardar y cómo volver a fábrica. Imprime la <a href="quick-start/es/">guía rápida</a> (cuatro páginas: el panel numerado y los siete sintes) y las <a href="cheat/">láminas de controles</a>, una página por sinte.</span></li>
     </ol>
-    <p class="mute" style="margin-top:20px"><!-- YEI-CHECK: 0.3 = firmware 85179ed; tried on an Elite, the Pro build untested -->
-    <span lang="en">Version 0.3, a beta, tried on a real SMK-37 Elite (the Pro build has not been tried on a Pro yet). Installing custom firmware is at your own risk; test your sounds before you play them live.</span><span lang="es">Versión 0.3, una beta, probada en un SMK-37 Elite real (la versión para el Pro todavía no se ha probado en un Pro). Instalar un firmware no oficial es bajo tu propio riesgo; prueba tus sonidos antes de tocarlos en vivo.</span></p>
+    <p class="mute" style="margin-top:20px"><!-- YEI-CHECK: 0.4 = firmware 1019a62 (CHANGELOG: beta, test); check that 0.4 was tried on an Elite and whether the Pro build was tried -->
+    <span lang="en">Version 0.4, a beta, tried on a real SMK-37 Elite (the Pro build has not been tried on a Pro yet). Installing custom firmware is at your own risk; test your sounds before you play them live.</span><span lang="es">Versión 0.4, una beta, probada en un SMK-37 Elite real (la versión para el Pro todavía no se ha probado en un Pro). Instalar un firmware no oficial es bajo tu propio riesgo; prueba tus sonidos antes de tocarlos en vivo.</span></p>
   </div>
 </section>
 
 <footer>
-  <p><span lang="en">LIVEnPERF Yei Edition is built on <a href="https://github.com/fabiolopesmusic/Jr-106">Jr-106</a> by FLM Firmware Lab (Fabio Lopes Music), on Felucca by Leo Kuroshita (Hügelton Instruments) and its SMK-37 port by M. Geisler (genkigenki), with the voice model of Ultramaster KR-106. The LADDER and POLYMOD engines come from <a href="../">LIVEnPERF</a>. Free software under GPL-3.0-only.</span><span lang="es">LIVEnPERF Yei Edition está hecho sobre <a href="https://github.com/fabiolopesmusic/Jr-106">Jr-106</a> de FLM Firmware Lab (Fabio Lopes Music), sobre Felucca de Leo Kuroshita (Hügelton Instruments) y su port al SMK-37 de M. Geisler (genkigenki), con el modelo de voz de Ultramaster KR-106. Los motores LADDER y POLYMOD vienen de <a href="../">LIVEnPERF</a>. Software libre bajo GPL-3.0-only.</span></p>
+  <p><span lang="en">LIVEnPERF Yei Edition is built on <a href="https://github.com/fabiolopesmusic/Jr-106">Jr-106</a> by FLM Firmware Lab (Fabio Lopes Music), on Felucca by Leo Kuroshita (Hügelton Instruments) and its SMK-37 port by M. Geisler (genkigenki), with the voice model of Ultramaster KR-106. J-CZ1's phase-distortion waves come from CrispyZebra, also by Leo Kuroshita. The LADDER and POLYMOD engines come from <a href="../">LIVEnPERF</a>. Free software under GPL-3.0-only.</span><span lang="es">LIVEnPERF Yei Edition está hecho sobre <a href="https://github.com/fabiolopesmusic/Jr-106">Jr-106</a> de FLM Firmware Lab (Fabio Lopes Music), sobre Felucca de Leo Kuroshita (Hügelton Instruments) y su port al SMK-37 de M. Geisler (genkigenki), con el modelo de voz de Ultramaster KR-106. Las ondas de distorsión de fase de J-CZ1 vienen de CrispyZebra, también de Leo Kuroshita. Los motores LADDER y POLYMOD vienen de <a href="../">LIVEnPERF</a>. Software libre bajo GPL-3.0-only.</span></p>
   <p><span lang="en">All trademarks belong to their owners. LIVEnPERF Yei Edition is an independent project, not affiliated with or endorsed by M-VAVE or any synthesizer maker.</span><span lang="es">Todas las marcas pertenecen a sus dueños. LIVEnPERF Yei Edition es un proyecto independiente, sin afiliación ni respaldo de M-VAVE ni de ningún fabricante de sintetizadores.</span></p>
 </footer>
 
