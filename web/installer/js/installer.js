@@ -635,7 +635,10 @@ $("ack").onchange = check;
 $("exOn").onchange = renderEx;
 
 (async () => {
-  try { manifest = await (await fetch("packages.json", { cache: "no-cache" })).json(); } catch (_) { manifest = null; }
+  // (2.3.2, QA M-3) manifest.json, not packages.json: a page still cached from 2.3.1 or before (GitHub Pages keeps
+  // index.html ~10 min) reads packages.json, where the FM-1 is off (publish.sh): its loader check does not know the
+  // FM-1 2.3.2 loader's name (ota-FM-1_567232) and would stop half way
+  try { manifest = await (await fetch("manifest.json", { cache: "no-cache" })).json(); } catch (_) { manifest = null; }
   try {                                                        // (no index yet: no example samples offered)
     exIndex = await EX.fetchIndex(EX_BASE);
     exWant = new Set(EX.forBoard(exIndex, 0).concat(EX.forBoard(exIndex, 1)).filter((x) => EX.DEFAULT_ON.includes(x.name)).map((x) => x.id));

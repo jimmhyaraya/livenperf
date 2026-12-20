@@ -27,7 +27,7 @@ function site(manifest, examples, fm6) {
   }
   if (fm6) { const d = path.join(dir, "fm6", "examples"); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, "livenperf-fm6.syx"), fm6); }
   fs.copyFileSync(path.join(HERE, "pick.svg"), path.join(dir, "pick.svg"));
-  fs.writeFileSync(path.join(dir, "packages.json"), JSON.stringify(manifest));
+  fs.writeFileSync(path.join(dir, "manifest.json"), JSON.stringify(manifest));   // (2.3.2: the page reads manifest.json)
   for (const p of Object.values(manifest.models)) fs.copyFileSync(path.join(PKG, p.src), path.join(dir, "firmware", p.file));
   return dir;
 }
