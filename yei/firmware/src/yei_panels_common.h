@@ -200,8 +200,10 @@ static void ypn_poll(void)
     }
     for (w = 0; w < 2u; w++) {
         ypn_hold_t *h = ypn_cur[w];
-        if (h && h->on && h->t && jr_cur(h->t) == h->of && jr_load_gen == h->gen && ypn_val(h) != h->v)
+        if (h && h->on && h->t && jr_cur(h->t) == h->of && jr_load_gen == h->gen && ypn_val(h) != h->v) {
             h->on = 0;
+            h->t->at = 0;                               /* (QA C-02: J-C80 TOUCH's pressure with it, as ypn_drop) */
+        }
     }
 }
 static int ypn_seq_lit(uint32_t w) { return ypn_live(ypn_cur[w & 1u]); }

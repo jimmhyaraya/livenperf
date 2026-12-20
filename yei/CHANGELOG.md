@@ -18,7 +18,7 @@
 - **SEQ and SEQ PLAY are switches** on every synth: a tap turns the synth's function on and its LED lights; another
   tap turns it off. Loading another preset turns them off. Saving while one is on saves the preset's own value.
   On always adds (a preset that already has more keeps its own); a knob or pad that moves the value lets the switch
-  go. J-CZ1's DCW OPEN and J-C80's LAYER SWAP sweep in ~25 ms, and J-BEAT's DRIVE crossfades, so none clicks.
+  go. J-CZ1's DCW OPEN and J-C80's LAYER SWAP sweep in the engine (~45 ms), and J-BEAT's DRIVE crossfades, so none clicks.
   J-106 VIBRATO / CHORUS, J-MINI GLIDE / VIBRATO, J-PRO VIBRATO / UNISON, J-FISA and J-B3 ROTARY SPEED / VIBRATO,
   J-C80 TOUCH / LAYER SWAP, J-CZ1 DCW OPEN / VIBRATO, J-BEAT DRIVE / LONG.
 - **PARA lights its LED** and stays open while pad 1 changes the knob pages; PARA again or PATCH closes it.

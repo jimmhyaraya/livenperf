@@ -109,7 +109,6 @@ static void y80_seq(int which, int held)
         }
         ypn_momentary(&y80_vib, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], 2), held, "TOUCH ");
     } else {                                        /* (0.5, QA UI5-03) the balance mirrored, a switch */
-        ypn_glide_next = 1;                             /* (a crossfade, no jump) */
         ypn_momentary(&y80_lay, t, P_E3, 127 - t->p[P_E3], held, "LAYER SWAP ");
     }
 }

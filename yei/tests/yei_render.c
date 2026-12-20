@@ -607,6 +607,17 @@ int main(int argc, char **argv)
     ycheck(TSEL->p[P_CHOR] == 3 && ypn_seq_lit(1), "0.5 (QA A5-06): SEQ PLAY with chorus II: on is I+II (adds)");
     ybutton(B_PLAY, 100);
     TSEL->p[P_CHOR] = 0;
+    {   /* (QA C-02) J-C80 TOUCH on, then a knob moves its LFO > PITCH: the switch let go, and its pressure */
+        yload(YEI_GE * YEI_GSIZE + 2u);
+        ybutton(B_SEQ, 100);
+        ycheck(ypn_seq_lit(0) && TSEL->at == 127, "0.5: J-C80 SEQ: TOUCH on, the pressure full");
+        TSEL->p[P_LD_PIT]++;
+        ysettle();
+        ycheck(!ypn_seq_lit(0) && TSEL->at == 0, "0.5 (QA C-02): a knob moves TOUCH's value: let go, the pressure back to 0");
+        yload(0);
+        yblocks(40);
+        ysetup();
+    }
     TSEL->p[P_AMODE] = 0;
     ybutton(B_PLAY, 100);
     ybutton(B_PLAY, 100);

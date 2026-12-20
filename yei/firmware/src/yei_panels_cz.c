@@ -70,7 +70,6 @@ static void ycz_seq(int which, int held)
 {
     track_t *t = TSEL;
     if (which == 0) {
-        ypn_glide_next = 1;                             /* (QA A5-03: a sweep, no click) */
         ypn_momentary(&ycz_seq_h[0], t, P_E2, 127, held, "DCW OPEN ");
     } else
         ypn_momentary(&ycz_seq_h[1], t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], 3), held, "VIBRATO ");

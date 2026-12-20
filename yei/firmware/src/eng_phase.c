@@ -137,6 +137,10 @@ static void phase_note_on(track_t *t, voice_t *v)
     v->s[5] = 0;                                   /* retrigger: .keep) */
     v->s[6] = 163;               /* FOLD's last gain (phase_xfade): FOLD 1's, PD_FOLD_G0, until a folded block */
     v->s[7] = 0;                 /* (Yei 0.4) the waves / lines last rendered (pd_sig): none yet */
+#if FELUCCA_JUNO
+    if (!v->env && !v->env_out)
+        v->s[2] = t->p[P_E2] << 8;   /* (Yei 0.5) DCW, Q8, gliding (a sounding voice's goes on from where it is) */
+#endif
 }
 
 /* FOLD's gain (Q8) for a block: 0.64x at FOLD 1 (sin(pi/2 x) then has a small-signal gain of 1: a soft saturation),
@@ -155,6 +159,7 @@ static inline uint32_t pd_fold_gain(uint32_t fold, uint32_t inc)
  * own copy: the loop without FOLD gains nothing) */
 /* the waves and lines a voice plays (WAVE, WAVE2, LINE 2 on, RING), 1 + ..: a change of it, a sounding voice's, is
  * crossfaded over a block (Yei 0.4, QA A-02 / A-04: the wave pads, RING and DETUNE crossing 0 clicked) */
+#define YEI_SWG 512                    /* (Yei 0.5) Q8 a block: a switched value's glide in the engine */
 static inline int32_t pd_sig(const int16_t *p)
 {
     return 1 + (p[P_E0] & 7) + ((p[P_E1] & 15) << 3) + ((p[P_E5] != 0) << 7) + ((p[P_E4] != 0 || p[P_E5]) << 8);
@@ -164,7 +169,11 @@ static inline __attribute__((always_inline)) void phase_loop_s(track_t *t, voice
 {
     const int16_t *p = t->p;
     uint32_t w1 = (uint32_t)p[P_E0] & 7u, w2 = (uint32_t)p[P_E1], i;
+#if FELUCCA_JUNO
+    int32_t depth = v->s[2] + m->cutoff + mulq15(m->envq15, p[P_E3] * 256);   /* (0.5: DCW glided, phase_render) */
+#else
     int32_t depth = (p[P_E2] << 8) + m->cutoff + mulq15(m->envq15, p[P_E3] * 256);
+#endif
     uint32_t dcw, inc = m->inc, inc2;
     int32_t det = p[P_E4], line2 = det != 0 || p[P_E5], ring = p[P_E5], sub = p[P_E6] * 200;
     if (sg) {                                                /* (another sig's waves and lines: the crossfade's old) */
@@ -306,6 +315,8 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
 {
 #if FELUCCA_JUNO
     int32_t sg = pd_sig(t->p), old = v->s[7];
+    v->s[2] = v->s[2] + clamp((t->p[P_E2] << 8) - v->s[2], -YEI_SWG, YEI_SWG);   /* (0.5, QA C-01: DCW OPEN, a CC:
+                                                     * 0 .. 127 in ~23 ms, a block at a time, not a jump) */
     v->s[7] = sg;
     if (old && old != sg && (t->p[P_E7] > 0) == (v->s[4] != PD_UNFOLDED)) {
         phase_wxfade(t, v, out, n, m, old);

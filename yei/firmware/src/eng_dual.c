@@ -34,6 +34,8 @@ static void dual_note_on(track_t *t, voice_t *v)
         v->ph[0] = 0;
         v->ph[1] = 0x40000000u;                        /* (a quarter turn apart: no cancelling at DET 0) */
         v->s[7] = t->p[P_E4] << 8;                     /* (Yei 0.2: BRI glides, eng_ladder.c yei_cut_glide) */
+        v->s[2] = t->p[P_E3] << 8;                     /* (Yei 0.5, QA C-01: the balance glides, LAYER SWAP) */
+        v->s[3] = t->at;                               /* (.. and TOUCH's pressure) */
     }
     v->s[0] = v->s[1] = v->s[4] = v->s[5] = 0;
     v->s[6] = 1 << 24;                                 /* the INITIAL LEVEL, from full (Q24) */
@@ -59,9 +61,10 @@ static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     uint32_t b1 = DUAL_WB(p[P_E0]), b2 = DUAL_WB(p[P_E1]), i;
     uint32_t pw = 0x80000000u + (uint32_t)((ladder_shape(t, m) - (64 << 8)) * 32768);
     uint32_t inc1 = m->inc, inc2, pa = v->ph[0], pb = v->ph[1];
-    int32_t bal = p[P_E3], g1, g2, il = v->s[6], cut, hpc = p[P_E6] << 8, at = t->at;
+    int32_t bal = (v->s[2] = v->s[2] + clamp((p[P_E3] << 8) - v->s[2], -YEI_SWG, YEI_SWG)) >> 8, g1, g2, il = v->s[6], cut, hpc = p[P_E6] << 8, at;
     int32_t l1 = v->s[0], l2 = v->s[1], h1 = v->s[4], h2 = v->s[5];
     tsvf_t lp, hp;
+    at = v->s[3] = v->s[3] + clamp((int32_t)t->at - v->s[3], -8, 8);   /* (0.5: TOUCH on / off, ~12 ms, no jump) */
     g1 = mulq15(clamp((127 - bal) * 520, 0, 32767), MIXG[b1]);
     g2 = mulq15(clamp(bal * 520, 0, 32767), MIXG[b2]);
     inc2 = cents_inc(m->pitch16, p[P_E2], m->fine);
