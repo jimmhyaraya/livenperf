@@ -237,6 +237,8 @@ int main(void)
 #define ENGI_LADDER 14u
 #define ENGI_POLYMOD 15u
 #define ENGI_DUAL 16u
+#define ENGI_TONE 17u
+#define ENGI_PHASE 3u                                   /* (2 in the firmware; FM6 here) */
 #define ENGI_DIGITAL 1u                                 /* (the retired DIGITAL's favourites migrate to FM6's) */
 #define ENGI_FM6 2u
 #define FM4_NPRESETS 8u

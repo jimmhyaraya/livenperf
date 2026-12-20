@@ -1148,6 +1148,7 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67
                                              550,   /* JUNO: an estimate (3.4x ANALOG on the host) */
                                              380, 380,  /* Yei Edition: LADDER, POLYMOD: ~0.7 x JUNO per voice (tests/yei_engines_test.c) */
                                              420,   /* Yei Edition: DUAL (J-C80): ~0.75 x JUNO per voice (the same test) */
+                                             143,   /* Yei Edition 0.4: TONE (J-B3), as WHEEL */
 #endif
 };
 #endif

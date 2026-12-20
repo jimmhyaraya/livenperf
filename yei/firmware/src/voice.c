@@ -703,7 +703,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     /* Yei 0.3: the mod wheel is vibrato on J-MINI, J-PRO, J-FISA and J-C80 too (J-106's comes from its LFO, below): a
      * sine of its own at 5.5 Hz, +-50 cents at 127, added to the bend (q8 semitones: the fine part goes through the
      * voices' fine factor, no 1/16 semitone steps). The wheel at 0: nothing, the sound as before */
-    if (t->mw && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL))) {
+    if (t->mw && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL | 1u << ENGI_TONE |
+                                                        1u << ENGI_PHASE))) {
         static uint32_t vib_ph[NTRK];
         vib_ph[ti] += (uint32_t)(5.5 * 4294967296.0 / FS) * n;
         bend += (osc_sine(vib_ph[ti]) * (int32_t)t->mw) >> 15;

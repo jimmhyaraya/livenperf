@@ -272,23 +272,25 @@ int main(int argc, char **argv)
     ysetup();
     yload(36u);                                          /* J-106 37 */
     {
-        static const uint32_t L[6] = {JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_L106, JR_LMINI};
+        static const uint32_t L[8] = {JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LCZ1, JR_LB3, JR_L106, JR_LMINI};
         char seen[96] = "";
         int ok = 1;
         uint32_t lit;
-        for (i = 0; i < 5u; i++) {
+        for (i = 0; i < 7u; i++) {
             jr_pad(15);
             ok &= jr_synth_of(TSEL) == L[i] && !strcmp(ui.msg, JR_SYN_NAME[L[i]]);
             strcat(seen, ui.msg);
             strcat(seen, " ");
         }
-        ycheck(ok && jr_cur(TSEL) == 36u, "Yei 0.3: SYNTH x5 from J-106 37: J-MINI J-PRO J-FISA J-C80 J-106 (USER empty), "
+        ycheck(ok && jr_cur(TSEL) == 36u, "Yei 0.4: SYNTH x7 from J-106 37: J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 J-106 (USER empty), "
                "J-106 on its 37 again");
         printf("yei:   SYNTH: %s\n", seen);
         ycheck(jr_cur(TSEL) == 36u && (jr_pad(15), jr_cur(TSEL) == YEI_GM * 64u),
                "Yei 0.3: SYNTH: J-MINI on its first (none played since power-on but the first)");
         jr_patch_step(1);
         jr_patch_step(1);                                /* J-MINI 3 */
+        jr_pad(15);
+        jr_pad(15);
         jr_pad(15);
         jr_pad(15);
         jr_pad(15);
@@ -306,7 +308,7 @@ int main(int argc, char **argv)
         jr_synth_jump(-1);
         ycheck(jr_cur(TSEL) == YEI_GU * 64u + 5u && !strcmp(ui.msg, "USER"), "Yei 0.3: < held from J-106: USER (its 6)");
         jr_synth_jump(-1);
-        ycheck(jr_synth_of(TSEL) == JR_LC80, "Yei 0.3: < held from USER: J-C80");
+        ycheck(jr_synth_of(TSEL) == JR_LB3, "Yei 0.4: < held from USER: J-B3");
         up_put(5u, 0);                                   /* (USER empty again) */
     }
     /* (QA YEI-L-01) an unsaved edit: SYNTH and a PATCH pad ask for a second tap within 2 s */
@@ -359,11 +361,11 @@ int main(int argc, char **argv)
         ycheck(jr_synth_of(TSEL) == JR_LMINI && jr_dirty, "Yei 0.3: PATCH, armed on J-MINI, J-PRO's same page: asks again (L-04)");
         jr_plist = (uint8_t)JR_LMINI;
         jr_ppage = 0;
-        /* OCT+ past J-C80 in PATCH: USER skipped while empty (QA 0.3) */
-        jr_plist = (uint8_t)JR_LC80;
+        /* OCT+ past J-B3 in PATCH: USER skipped while empty (QA 0.3) */
+        jr_plist = (uint8_t)JR_LB3;
         jr_ppage = 0;
         jr_patch_window(1);
-        ycheck(jr_plist == JR_L106, "Yei 0.3: PATCH OCT+ from J-C80: J-106 (USER empty, skipped)");
+        ycheck(jr_plist == JR_L106, "Yei 0.4: PATCH OCT+ from J-B3: J-106 (USER empty, skipped)");
         jr_patch = 0;
         ycheck(!(layer_bits() & ly_bit(LAYER_EDIT)), "Yei 0.3: PARA held opens no [EDIT] SET (engine / INIT / CLEAN picker)");
         /* (0.3.1, JJ) on the PADS page, another synth: PADS stays; on a knob page: its first page */
@@ -448,7 +450,7 @@ int main(int argc, char **argv)
         jr_poll(&kb, &home, &pressed, &lr);
         pressed = 1u << panel.btn[B_OCTDN];
         jr_poll(&kb, &home, &pressed, &lr);
-        ycheck(jr_plist == JR_LC80 && !strncmp(ui.msg, "J-C80", 5), "PATCH + OCT- past J-106 1: J-C80 (USER empty, skipped; round)");
+        ycheck(jr_plist == JR_LB3 && !strncmp(ui.msg, "J-B3", 4), "PATCH + OCT- past J-106 1: J-B3 (USER empty, skipped; round)");
         printf("yei:   %s\n", ui.msg);
         jr_store(0u, 0);                                 /* (a USER sound: USER 1) */
         jr_patch = 1;
@@ -1343,6 +1345,32 @@ int main(int argc, char **argv)
     ydraw();
     yshot("j80_filter");
     jr_page = 0;
+    {                                                   /* (0.4) J-CZ1 and J-B3: their panels, their pages, their pads */
+        static const struct { uint32_t g, e; const yei_panel_t *pn; const char *sh[4]; } N[2] = {
+            {YEI_GZ, ENGI_PHASE, &YEI_PCZ, {"jcz1_dco", "jcz1_mod", "jcz1_fx", "jcz1_pads"}},
+            {YEI_GH, ENGI_TONE, &YEI_PB3, {"jb3_bars", "jb3_rotary", "jb3_fx", "jb3_pads"}}};
+        uint32_t k, pg, bad = 0;
+        for (k = 0; k < 2u; k++) {
+            yload(N[k].g * YEI_GSIZE);
+            bad |= eng_idx(TSEL->eng_req) != N[k].e || jr_pn() != N[k].pn || jr_cur(TSEL) != N[k].g * YEI_GSIZE;
+            for (pg = 0; pg < 4u; pg++) {
+                jr_pads = pg == 3u;
+                jr_page = (uint8_t)(pg < 3u ? pg : 0u);
+                ydraw();
+                yshot(N[k].sh[pg]);
+            }
+            jr_pads = 0;
+            jr_page = 0;
+            jr_pad(4);                                  /* SQUARE / ROTARY */
+            bad |= !jr_dirty;
+            yload(N[k].g * YEI_GSIZE + 23u);
+            {
+                char b[17];
+                bad |= !jr_name_of(jr_cur(TSEL), b) || strcmp(b, "INIT");
+            }
+        }
+        ycheck(!bad, "Yei 0.4: J-CZ1 (Z, PHASE) and J-B3 (H, TONE): their panels, 24 presets each (INIT the 24th), a pad edits");
+    }
     jr_patch = 1;
     jr_plist = JR_LC80;
     jr_ppage = 1;

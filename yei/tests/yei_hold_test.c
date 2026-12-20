@@ -14,7 +14,7 @@
  *   HOLD-6  (0.3) OCT+ / OCT- with HOLD on move the held chord: without the ARP it sounds again an octave up / down (the
  *           old pitches ended), with the ARP the arpeggio plays the moved notes; a key still down when OCT moves it,
  *           let go, leaves the moved note held; HOLD off: nothing left (every synth)
- *   SYN-1   < / > held 0.6 s: J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-106 (and back), the first preset of each,
+ *   SYN-1   < / > held 0.6 s: J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-CZ1 -> J-B3 -> J-106 (and back), the first preset of each,
  *           the name shown; a tap steps one preset on its release, a hold steps none before its jump
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_hold_test tests/yei_hold_test.c -lm
  *   (build/gen as tests/yei_render.sh makes it) */
@@ -587,13 +587,13 @@ static void ybtn(uint32_t b, int down)
 static uint32_t ysynth(void) { return jr_synth_of(TSEL); }
 static void t_synth_jump(void)
 {
-    static const uint32_t ORDER[5] = {0, 1, 2, 3, 4};   /* A M P O E: J-106 J-MINI J-PRO J-FISA J-C80 */
+    static const uint32_t ORDER[7] = {0, 1, 2, 3, 4, 5, 6};   /* J-106 J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 (0.4) */
     uint32_t i, ok = 1, c0, c1, ms;
     char seen[96] = "";
     ysetup();
     yload(0);
-    for (i = 0; i < 5u; i++) {                          /* > held: forward, round */
-        uint32_t want = ORDER[(i + 1u) % 5u];
+    for (i = 0; i < 7u; i++) {                          /* > held: forward, round */
+        uint32_t want = ORDER[(i + 1u) % 7u];
         jr_synth_jump(1);
         ok &= ysynth() == want && jr_cur(TSEL) == jr_synth_first(want) && !strcmp(ui.msg, JR_SYN_NAME[want]);
         str_cpy(seen + str_len(seen), ui.msg, sizeof seen - str_len(seen));
@@ -602,8 +602,8 @@ static void t_synth_jump(void)
     CK(ok && ysynth() == 0u, "SYN-1", "> held from J-106: %s(the first preset of each, its name)", seen);
     ok = 1;
     seen[0] = 0;
-    for (i = 0; i < 5u; i++) {                          /* < held: back */
-        uint32_t want = ORDER[(5u - 1u - i) % 5u];
+    for (i = 0; i < 7u; i++) {                          /* < held: back */
+        uint32_t want = ORDER[(7u - 1u - i) % 7u];
         jr_synth_jump(-1);
         ok &= ysynth() == want && jr_cur(TSEL) == jr_synth_first(want);
         str_cpy(seen + str_len(seen), ui.msg, sizeof seen - str_len(seen));

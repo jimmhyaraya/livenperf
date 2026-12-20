@@ -17,7 +17,7 @@
  * at MAX). Factory, as LIVEnPERF's on the SMK-37 (tools/velocity_engines.py: the SMK's keys give low values): HARD with a
  * MIN per engine, MAX 127; J-106 OFF (the Juno-106's). MIN / MAX kept in favorites.factory[1][8..12] / [13..17], 0 = the
  * synth's default (every older setting; with a curve set in 0.2: MIN 1) */
-#define VELO_NSYN 5u
+#define VELO_NSYN 7u                                    /* (0.4: + J-CZ1, J-B3) */
 enum { VELO_OFF, VELO_SOFT, VELO_NORMAL, VELO_HARD, VELO_S, VELO_XSOFT, VELO_XHARD, VELO_N };   /* (the saved codes:
                                                          * append only; 0.4, JJ: EXTRA SOFT, EXTRA HARD) */
 #define VELO_ROW 1u                                     /* favorites.factory[VELO_ROW][VELO_AT + synth] */
@@ -25,8 +25,8 @@ enum { VELO_OFF, VELO_SOFT, VELO_NORMAL, VELO_HARD, VELO_S, VELO_XSOFT, VELO_XHA
 #define VELO_LO_AT 8u
 #define VELO_HI_AT 13u
 static uint8_t yei_velo[VELO_NSYN], yei_vlo[VELO_NSYN], yei_vhi[VELO_NSYN];   /* the settings' bytes, as saved */
-static const uint8_t VELO_ENG[VELO_NSYN] = {ENGI_JUNO, ENGI_LADDER, ENGI_POLYMOD, ENGI_WHEEL, ENGI_DUAL};
-static const uint8_t VELO_LO_DEF[VELO_NSYN] = {52u, 63u, 57u, 55u, 55u};   /* (lnp_vel.h: DCO LADDER POLYMOD WHEEL; DUAL as WHEEL) */
+static const uint8_t VELO_ENG[VELO_NSYN] = {ENGI_JUNO, ENGI_LADDER, ENGI_POLYMOD, ENGI_WHEEL, ENGI_DUAL, ENGI_PHASE, ENGI_TONE};
+static const uint8_t VELO_LO_DEF[VELO_NSYN] = {52u, 63u, 57u, 55u, 55u, 55u, 55u};   /* (0.4: J-CZ1, J-B3 as J-FISA) */   /* (lnp_vel.h: DCO LADDER POLYMOD WHEEL; DUAL as WHEEL) */
 static uint32_t velo_syn(uint32_t e)                    /* the engine's synth, VELO_NSYN: none */
 {
     uint32_t s = 0;
@@ -95,22 +95,27 @@ static uint32_t velo_apply(uint32_t e, uint32_t v)
     uint32_t s = velo_syn(e);
     return s < VELO_NSYN ? velo_map_r(velo_get(s), v, velo_lo(s), velo_hi(s)) : v;
 }
+/* where synth s's bytes are in the row: the first five as 0.3 (MIN 8.., MAX 13.., CURVE 24..); 0.4's two in bytes no
+ * one used (MIN 18 19, MAX 20 21, CURVE 29 30) */
+static uint32_t velo_at_lo(uint32_t s) { return s < 5u ? VELO_LO_AT + s : 18u + s - 5u; }
+static uint32_t velo_at_hi(uint32_t s) { return s < 5u ? VELO_HI_AT + s : 20u + s - 5u; }
+static uint32_t velo_at_crv(uint32_t s) { return s < 5u ? VELO_AT + s : 29u + s - 5u; }
 static void velo_import(const uint8_t *row)              /* (settings_import: p's row VELO_ROW) */
 {
     uint32_t s;
     for (s = 0; s < VELO_NSYN; s++) {
-        yei_velo[s] = row[VELO_AT + s] <= VELO_N ? row[VELO_AT + s] : 0u;
-        yei_vlo[s] = row[VELO_LO_AT + s] <= 127u ? row[VELO_LO_AT + s] : 0u;
-        yei_vhi[s] = row[VELO_HI_AT + s] <= 127u ? row[VELO_HI_AT + s] : 0u;
+        yei_velo[s] = row[velo_at_crv(s)] <= VELO_N ? row[velo_at_crv(s)] : 0u;
+        yei_vlo[s] = row[velo_at_lo(s)] <= 127u ? row[velo_at_lo(s)] : 0u;
+        yei_vhi[s] = row[velo_at_hi(s)] <= 127u ? row[velo_at_hi(s)] : 0u;
     }
 }
 static void velo_export(uint8_t *row)                    /* (the settings' bytes for the save) */
 {
     uint32_t s;
     for (s = 0; s < VELO_NSYN; s++) {
-        row[VELO_AT + s] = yei_velo[s];
-        row[VELO_LO_AT + s] = yei_vlo[s];
-        row[VELO_HI_AT + s] = yei_vhi[s];
+        row[velo_at_crv(s)] = yei_velo[s];
+        row[velo_at_lo(s)] = yei_vlo[s];
+        row[velo_at_hi(s)] = yei_vhi[s];
     }
 }
 #endif

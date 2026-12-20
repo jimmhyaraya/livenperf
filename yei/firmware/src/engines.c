@@ -98,12 +98,17 @@ YEI_GONE(ENG_NOISE);
 #include "eng_ladder.c"         /* Yei Edition: LADDER (J-MINI), from LIVEnPERF (GPL-3.0-only) */
 #include "eng_polymod.c"        /* Yei Edition: POLYMOD (J-PRO), from LIVEnPERF; uses eng_ladder.c's lad4 */
 #include "eng_dual.c"           /* Yei Edition: DUAL (J-C80); uses eng_ladder.c's ladder_shape */
+#include "eng_tone.c"           /* Yei Edition 0.4: TONE (J-B3), WHEEL's organ under its own number */
+#define ENG_TONE_P (&ENG_TONE)
 #endif
 
 #if YEI_LEAN
 YEI_GONE(ENG_SAMPLE_GONE);
 YEI_GONE(ENG_DRUM_GONE);
 YEI_GONE(ENG_FM6_GONE);
+#endif
+#ifndef ENG_TONE_P
+#define ENG_TONE_P ((const engine_t *)0)
 #endif
 /* the editor protocol, user presets and projects store these indices: append, never reorder */
 static const engine_t *const ENGINES[NENGINES] = {
@@ -143,6 +148,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_LADDER,                 /* 14 (Yei Edition: ENGI_LADDER, J-MINI) */
     &ENG_POLYMOD,                /* 15 (Yei Edition: ENGI_POLYMOD, J-PRO) */
     &ENG_DUAL,                   /* 16 (Yei Edition: ENGI_DUAL, J-C80) */
+    &ENG_TONE,                   /* 17 (Yei Edition 0.4: ENGI_TONE, J-B3) */
 #endif
 };
 
@@ -150,8 +156,16 @@ static const engine_t *const ENGINES[NENGINES] = {
 /* Yei Edition: the rest of factory preset pi of engine e (the YEI_PX tables of LADDER, POLYMOD, WHEEL's COMBO sounds),
  * after ui.c apply_preset_to has set the preset and every other sound value to its default; the values are in range
  * (tests/yei_engines_test.c checks them against TP) */
+/* (0.4) J-CZ1's and J-B3's level trims (P_LEVEL, LEVELS=1 tests/yei_engines_test.c: about as loud as JUNO's median) */
+static const uint8_t PHASE_LV[NELEM(PHASE_PRESETS)] = {83, 85, 83, 93, 104, 87, 76, 90, 82, 82, 88, 102, 96, 85, 81, 82, 93, 89, 89, 88, 93, 97, 111, 80};
+static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {97, 97, 95, 98, 97, 92, 91, 104, 92, 92, 94, 93, 97, 96, 94, 98, 93, 98, 91, 91, 97, 90, 96, 92};
 static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
 {
+    if (e == ENGI_PHASE || e == ENGI_TONE) {
+        if (e == ENGI_PHASE ? pi < NELEM(PHASE_LV) : pi < NELEM(TONE_LV))
+            p[P_LEVEL] = e == ENGI_PHASE ? PHASE_LV[pi] : TONE_LV[pi];
+        return;
+    }
     const yei_px_t *x = 0;
     uint32_t i;
     if (e == ENGI_LADDER && pi < NELEM(LADDER_X))
@@ -238,7 +252,8 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
  * stores and the protocol hold them); only this table orders them */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if FELUCCA_JUNO
-    13, 14, 15, 7, 16,           /* Yei Edition: J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80
+    13, 14, 15, 7, 16, 2, 17,    /* Yei Edition: J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80
+                                  * (DUAL), 0.4: J-CZ1 (PHASE), J-B3 (TONE)
                                   * (DUAL); the other engines stay in the code, nothing picks them */
 #else
     0,                           /* ANALOG */

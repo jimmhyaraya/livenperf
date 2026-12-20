@@ -1,0 +1,105 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* Yei Edition 0.4 (JJ, Jim 2026-12-19): J-CZ1's panel (a phase-distortion synth in the spirit of the mid-80s digital
+ * ones; PHASE, eng_phase.c, engine 2: Felucca's phase-distortion core, CrispyZebra's waves), on the panel framework
+ * (yei_panel.h).
+ *   K1..K8   DCO:  WAVE 2 (alternates with WAVE 1 every other cycle; "-": none), DCW (the bend: dull .. bright), DCW ENV
+ *                  (how far the ADSR opens DCW), DETUNE (a second line, in cents), SUB (a sine an octave down), FOLD,
+ *                  GLIDE, LEVEL
+ *            MOD:  VIB DEPTH (LFO > PITCH), LFO RATE, LFO DELAY, LFO > DCW, CHORUS (the send), TREMOLO (LFO > AMP),
+ *                  TUNE, SPREAD
+ *            FX:   J-106's
+ *   PADS     KNOBS RANGE (TAP: the framework's) | WAVE 1: SAW SQR PULSE DSINE SAW-PULSE RES-SAW RES-TRI RES-TRAP |
+ *            RING (the second line ring-modulates instead of mixing) | UNISON | GLIDE | LFO WAVE | (SYNTH: the framework's)
+ *   SEQ      held: DCW open (the bend to its brightest), back on the release
+ *   SEQ PLAY held: vibrato (LFO > PITCH 3 at the LFO's rate), off on the release */
+#include "yei_panels_common.h"
+
+/* one hue per synth (P2 LIVEnPERF, as the others): cyan, each page a shade of it */
+#define YZ_COL0 0x6DF7u   /* #6cbebe */
+#define YZ_COL1 0x8E79u   /* #8fcece */
+#define YZ_COLFX 0x4D55u   /* #4cabab */
+#define YZ_COLLFO 0xBF1Cu   /* #bae0e0 */
+#define YZ_PA 0x00D2D2u          /* the synth's pads full, the modulation light */
+#define YZ_PL 0x8CFFFFu
+#define YZ_PC 0x26FFFFu
+
+static void ycz_press(int p)
+{
+    track_t *t = TSEL;
+    static const char *const W[8] = {"SAW", "SQUARE", "PULSE", "DOUBLE SINE", "SAW-PULSE", "RES SAW", "RES TRI",
+                                      "RES TRAP"};
+    if (ypn_common_pad(t, p, -1))
+        return;
+    if (p >= 3 && p <= 10) {                    /* WAVE 1 */
+        yei_put(t, P_E0, p - 3);
+        ui_say("WAVE 1 ", W[p - 3]);
+    } else if (p == 11) {                       /* RING: line 2 ring-modulates (MIX: added) */
+        yei_put(t, P_E5, !t->p[P_E5]);
+        ui_say("RING ", t->p[P_E5] ? "ON" : "OFF");
+    } else if (p == 12) {
+        ypn_unison(t);
+    } else if (p == 13) {
+        ypn_glide(t);
+    } else if (p == 14) {
+        ypn_lwave(t);
+    }
+}
+
+static int ycz_lit(int p)
+{
+    const track_t *t = TSEL;
+    int c = ypn_common_lit(t, p, -1);
+    if (c >= 0)
+        return c;
+    if (p >= 3 && p <= 10)
+        return (t->p[P_E0] & 7) == p - 3;
+    if (p == 11)
+        return t->p[P_E5] != 0;
+    if (p == 12)
+        return t->p[P_VOICE] == V_UNISON;
+    if (p == 13)
+        return t->p[P_GLIDE] != 0;
+    if (p == 14)
+        return ypn_lwave_lit(t);
+    return 0;
+}
+
+static ypn_hold_t ycz_seq_h[2];
+static void ycz_seq(int which, int held)
+{
+    track_t *t = TSEL;
+    if (which == 0)
+        ypn_momentary(&ycz_seq_h[0], t, P_E2, 127, held, "DCW OPEN ");
+    else
+        ypn_momentary(&ycz_seq_h[1], t, P_LD_PIT, 3, held, "VIBRATO ");
+}
+
+const yei_panel_t YEI_PCZ = {
+    .engi = ENGI_PHASE,
+    .logo = "J-CZ1",
+    .model = "CZ1",
+    .band = 0x3C71u,   /* #3e8f8f */
+    .band2 = 0x08E3u,   /* #0e1f1f: the band at 22 % */
+    .seg = 0x6DF7u,   /* #6cbebe: the preset number, the bars' colour */
+    .pg = {
+        {"DCO", YZ_COL0, {{"W2", "WAVE 2", P_E1, 1, 0}, {"DCW", "DCW", P_E2, 0, 0},
+                           {"ENV", "DCW ENV", P_E3, 0, 0}, {"DTN", "DETUNE", P_E4, 1, 0},
+                           {"SUB", "SUB OSC", P_E6, 0, 0}, {"FLD", "FOLD", P_E7, 0, 0},
+                           {"GLI", "GLIDE", P_GLIDE, 0, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YZ_PA},
+        {"MOD", YZ_COL1, {{"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YZ_COLLFO},
+                           {"DLY", "LFO DELAY", P_LFADE, 0, YZ_COLLFO}, {"MOD", "LFO > DCW", P_LD_FLT, 0, 0},
+                           {"CHO", "CHORUS", P_CHOR, 0, 0}, {"TRM", "TREMOLO", P_LD_AMP, 0, 0},
+                           {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"SPR", "SPREAD", P_SPRD, 0, 0}}, YZ_PL},
+        YEI_FX_PAGE_C(YZ_COLFX, YZ_PC),
+    },
+    .pad = {
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"SAW", YZ_PA},
+        {"SQUARE", YZ_PA, "SQR"}, {"PULSE", YZ_PA, "PLS"}, {"DSINE", YZ_PA, "DSIN"}, {"SAW-PULSE", YZ_PA, "SPLS"},
+        {"RES SAW", YZ_PA, "RES SAW"}, {"RES TRI", YZ_PA, "RES TRI"}, {"RES TRAP", YZ_PA, "RES TRP"}, {"RING", YZ_PL},
+        {"UNISON", YZ_PL, "UNI"}, {"GLIDE", YZ_PL, "GLID"}, {"LFO WAVE", YZ_PL}, YEI_PAD_FREE,
+    },
+    .pad_press = ycz_press,
+    .pad_lit = ycz_lit,
+    .seq_btn = ycz_seq,
+};

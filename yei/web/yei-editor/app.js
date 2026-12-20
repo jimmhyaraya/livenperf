@@ -11,7 +11,7 @@ import { Link, YeiDevice, rcText } from "./yei-proto.js";
 const $ = (id) => document.getElementById(id);
 const GS = YEI_NAMES.gsize, GROUPS = YEI_NAMES.groups;
 const SYNTH_COLOR = { "J-106": "var(--g106)", "J-MINI": "var(--gmono)", "J-PRO": "var(--gfive)", "J-FISA": "var(--gcombo)",
-  "J-C80": "var(--g80)", USER: "var(--guser)" };
+  "J-C80": "var(--g80)", "J-CZ1": "var(--gcz1)", "J-B3": "var(--gb3)", USER: "var(--guser)" };
 const BACKUP_FORMAT = "livenperf-yei-backup";
 
 /* ---- the presets (the firmware's numbering) ---- */
@@ -27,7 +27,9 @@ const natAt = (k) => {
   return g * GS + (n === NAT_N - 1 ? i : n + 1);
 };
 const NATURAL = [];
-for (let k = 0; k < GROUPS.length * GS; k++) { const p = natAt(k); if (exists(p)) NATURAL.push(p); }
+// (0.4) the groups in the keyboard's list order: J-CZ1 (Z) and J-B3 (H) come after U in the numbers, USER stays last
+const GORDER = GROUPS.map((g, i) => i).sort((a, b) => (GROUPS[a].letter === "U") - (GROUPS[b].letter === "U"));
+for (const g of GORDER) for (let n = 0; n < GS; n++) { const p = natAt(g * GS + n); if (exists(p)) NATURAL.push(p); }
 const LIN = new Map();                            // preset -> its number in its synth's list, 1..N (USER: its slot)
 { const n = {}; for (const p of NATURAL) { const s = grp(p).synth; n[s] = (n[s] || 0) + 1; LIN.set(p, n[s]); } }
 const num = (p) => LIN.get(p);
@@ -211,6 +213,11 @@ async function readOrder() {
   deviceOrder = r.order;
   deviceCustom = r.custom;
   const seen = new Set();
+  if (!deviceCustom) {                            // (0.4) no order of the user's: the natural one, USER last
+    saved = NATURAL.slice();
+    order = saved.slice();
+    return;
+  }
   saved = deviceOrder.filter((p) => exists(p) && !seen.has(p) && seen.add(p));
   for (const p of NATURAL) if (!seen.has(p)) saved.push(p);   // (a short order: the rest after it, natural)
   order = saved.slice();

@@ -448,6 +448,68 @@ export const YEI_NAMES = {
     "",
     ""
    ]
+  },
+  {
+   "letter": "Z",
+   "synth": "J-CZ1",
+   "engine": 2,
+   "names": [
+    "CZ BRASS",
+    "CZ STRINGS",
+    "CZ E.PIANO",
+    "CZ BASS",
+    "RESO LEAD",
+    "GLASS BELL",
+    "CZ ORGAN",
+    "CLAVI",
+    "SOFT PAD",
+    "SAW PAD",
+    "SWEEP PAD",
+    "AIR PAD",
+    "WIRE PAD",
+    "RING PAD",
+    "DIGI HARP",
+    "BRIGHT KEYS",
+    "PD BASS",
+    "SQUARE BASS",
+    "FOLD LEAD",
+    "SQR LEAD",
+    "RESO SWEEP",
+    "METAL",
+    "PLUCK",
+    "INIT"
+   ]
+  },
+  {
+   "letter": "H",
+   "synth": "J-B3",
+   "engine": 17,
+   "names": [
+    "FULL ORGAN",
+    "JAZZ PERC",
+    "GOSPEL",
+    "SOFT FLUTE",
+    "ROCK DRIVE",
+    "BLUES",
+    "THREE BARS",
+    "CHAPEL",
+    "SMOOTH",
+    "HOLLOW",
+    "TOPS",
+    "CLARINET",
+    "REED",
+    "STRING BARS",
+    "BRIGHT",
+    "ORGAN BASS",
+    "SOFT PERC",
+    "SLOW PERC",
+    "BALLAD",
+    "ROTOR FAST",
+    "GRIT",
+    "WHISPER",
+    "CHURCH",
+    "INIT"
+   ]
   }
  ]
 };

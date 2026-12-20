@@ -260,6 +260,38 @@ static void phase_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     }
 }
 
+#if FELUCCA_JUNO
+/* Yei Edition 0.4 (JJ, Jim 2026-12-19): J-CZ1's sounds, group Z: a phase-distortion synth in the spirit of the mid-80s
+ * digital ones, three banks of 8 (classic, pads, bass / lead), INIT last as the other synths'. DCW follows the ADSR
+ * (ENV) as the DCW envelope; the level trims: PHASE_X (tests/yei_engines_test.c, about as loud as the others) */
+static const preset_t PHASE_PRESETS[] = {
+    /* name, {WAVE, WAVE2, DCW, ENV, DTN, LINE, SUB, FOLD}, {A D S R}, fenv, mono, FX(DIST, CHORUS, DELAY, REVERB) */
+    {"CZ BRASS", {0, 0, 20, 90, 0, 0, 0, 0}, {12, 80, 90, 40}, 0, 0, FX(0, 20, 10, 40)},
+    {"CZ STRINGS", {0, 4, 40, 30, 10, 0, 0, 0}, {50, 90, 100, 70}, 0, 0, FX(0, 60, 10, 60)},
+    {"CZ E.PIANO", {3, 0, 30, 70, 0, 0, 0, 0}, {0, 80, 40, 50}, 0, 0, FX(0, 40, 10, 40)},
+    {"CZ BASS", {0, 0, 10, 100, 0, 0, 40, 0}, {0, 60, 30, 20}, 0, 1, FX(0, 0, 0, 10)},
+    {"RESO LEAD", {5, 0, 50, 70, 0, 0, 0, 0}, {2, 70, 90, 30}, 0, 1, FX(0, 0, 30, 30)},
+    {"GLASS BELL", {6, 3, 70, 50, 24, 1, 0, 0}, {0, 100, 0, 90}, 0, 0, FX(0, 0, 30, 70)},
+    {"CZ ORGAN", {3, 1, 40, 0, 0, 0, 30, 0}, {0, 127, 127, 25}, 0, 0, FX(0, 30, 0, 30)},
+    {"CLAVI", {2, 0, 60, 90, 0, 0, 0, 0}, {0, 50, 20, 15}, 0, 0, FX(0, 0, 10, 15)},
+    {"SOFT PAD", {0, 3, 20, 20, 8, 0, 0, 0}, {70, 90, 110, 90}, 0, 0, FX(0, 60, 20, 70)},
+    {"SAW PAD", {0, 0, 50, 20, 12, 0, 0, 0}, {60, 90, 100, 80}, 0, 0, FX(0, 50, 20, 60)},
+    {"SWEEP PAD", {5, 4, 10, 100, 6, 0, 0, 0}, {60, 110, 80, 90}, 0, 0, FX(0, 40, 20, 70)},
+    {"AIR PAD", {6, 7, 30, 30, 7, 0, 0, 0}, {60, 90, 100, 70}, 0, 0, FX(0, 50, 10, 70)},
+    {"WIRE PAD", {4, 7, 70, 40, 7, 0, 0, 0}, {40, 80, 90, 70}, 0, 0, FX(15, 30, 20, 60)},
+    {"RING PAD", {3, 0, 40, 30, 20, 1, 0, 0}, {50, 90, 90, 80}, 0, 0, FX(0, 30, 20, 60)},
+    {"DIGI HARP", {2, 4, 60, 80, 0, 0, 0, 0}, {0, 90, 0, 60}, 0, 0, FX(0, 0, 30, 60)},
+    {"BRIGHT KEYS", {1, 0, 50, 80, 0, 0, 0, 0}, {0, 85, 30, 40}, 0, 0, FX(0, 30, 20, 40)},
+    {"PD BASS", {0, 0, 30, 110, 0, 0, 60, 0}, {0, 70, 10, 20}, 0, 1, FX(0, 0, 0, 5)},
+    {"SQUARE BASS", {1, 0, 20, 90, 0, 0, 50, 0}, {0, 60, 40, 15}, 0, 1, FX(0, 0, 0, 5)},
+    {"FOLD LEAD", {0, 0, 40, 60, 0, 0, 0, 60}, {2, 70, 100, 30}, 0, 1, FX(0, 0, 30, 30)},
+    {"SQR LEAD", {1, 0, 50, 40, 7, 0, 0, 0}, {2, 70, 100, 30}, 0, 1, FX(0, 0, 30, 30)},
+    {"RESO SWEEP", {7, 0, 20, 110, 0, 0, 0, 0}, {0, 100, 30, 60}, 0, 0, FX(0, 0, 20, 40)},
+    {"METAL", {6, 5, 80, 60, 40, 1, 0, 0}, {0, 80, 20, 60}, 0, 0, FX(0, 0, 20, 50)},
+    {"PLUCK", {5, 0, 40, 100, 0, 0, 0, 0}, {0, 55, 0, 30}, 0, 0, FX(0, 0, 20, 30)},
+    {"INIT", {0, 0, 60, 64, 0, 0, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 0, 0)},
+};
+#else
 static const preset_t PHASE_PRESETS[] = {
     /* name, {WAVE, WAVE2, DCW, ENV, DTN, LINE, SUB, FOLD}, {A D S R}, fenv, mono */
     {"BRASS", {0, 0, 30, 90, 0, 0, 0, 0}, {8, 70, 90, 40}, 0, 0, FX(0, 20, 20, 40), PAT(6)},
@@ -269,6 +301,7 @@ static const preset_t PHASE_PRESETS[] = {
     {"BELL", {6, 0, 80, 50, 0, 0, 0, 0}, {0, 95, 0, 90}, 0, 0, FX(0, 0, 30, 70), PAT(7)},
     {"WIRE", {4, 7, 70, 40, 7, 0, 0, 0}, {10, 80, 80, 60}, 0, 0, FX(15, 30, 30, 40), PAT(4)},
 };
+#endif
 
 static const engine_t ENG_PHASE = {
     .name = "PHASE",

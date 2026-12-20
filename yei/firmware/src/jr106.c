@@ -98,6 +98,8 @@ static const yei_group_t YEI_GROUPS[YEI_NGRP] = {
     {'O', &YEI_PCOMBO, ENGI_WHEEL, 5, 24, "FISA", 0xFF3000u},    /* WHEEL_PRESETS[5..28] (eng_wheel.c WHEEL_COMBO_P0) */
     {'E', &YEI_P80, YEI_E_80, 0, 0, "C80", 0xCF00FFu},
     {'U', 0, YEI_NOENG, 0, JR_NUSER, "USER", 0xC8C8C8},
+    {'Z', &YEI_PCZ, ENGI_PHASE, 0, 0, "CZ1", 0x00D2D2u},     /* (0.4) J-CZ1: PHASE_PRESETS (eng_phase.c, Yei's) */
+    {'H', &YEI_PB3, ENGI_TONE, 0, 0, "B3", 0xFF8C1Eu},      /* (0.4) J-B3: TONE_PRESETS (eng_tone.c) */
 };
 
 static uint8_t jr_page;                /* the knob page: 0 1 2 */
@@ -108,7 +110,7 @@ static uint8_t jr_write;               /* 1: WRITE (BT held) is choosing the U s
 static uint8_t jr_wr_arm;              /* WRITE: 1 + the occupied U slot tapped once (tapped again: replaced) */
 static uint8_t jr_plist, jr_ppage;     /* (Yei 0.3) PATCH / WRITE: the list browsed (JR_L*: a synth's, USER) and its
                                         * page of 8 (0: 1-8, 1: 9-16 ..; WRITE: USER's) */
-static uint16_t jr_last[6];            /* (Yei 0.3) each list's preset played last, + 1 (0: none yet; RAM only) */
+static uint16_t jr_last[8];            /* (Yei 0.3) each list's preset played last, + 1 (0: none yet; RAM only) */
 static uint8_t jr_dirty;               /* the patch was changed since it was loaded (the asterisk: the Juno's MANUAL) */
 static uint16_t jr_dirty_of;           /* .. the patch that held for (another load, by any path, clears it) */
 static int8_t jr_lr_d;                 /* < (-1) / > (1) down since jr_lr_ms (fm1_ms), 0 none; jr_lr_fired: its hold done */
@@ -134,9 +136,9 @@ static uint32_t jr_caught_gen;         /* .. jr_caught_of's load (another load o
 
 const yei_panel_t *yei_panel_for(uint8_t engi)
 {
-    static const yei_panel_t *const P[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
+    static const yei_panel_t *const P[7] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80, &YEI_PCZ, &YEI_PB3};
     uint32_t i;
-    for (i = 0; i < 5u; i++)
+    for (i = 0; i < 7u; i++)
         if (P[i]->engi == engi && engi != YEI_NOENG)
             return P[i];
     return 0;
@@ -182,8 +184,8 @@ static uint32_t jr_cur(const track_t *t)
     uint32_t g, e = eng_idx(t->eng_req);
     if (t->user && t->user <= JR_NUSER)
         return YEI_GU * YEI_GSIZE + t->user - 1u;
-    for (g = 0; g < YEI_GU; g++)
-        if (YEI_GROUPS[g].engi == e && t->preset >= YEI_GROUPS[g].first && t->preset - YEI_GROUPS[g].first < yg_count(g))
+    for (g = 0; g < YEI_NGRP; g++)
+        if (g != YEI_GU && YEI_GROUPS[g].engi == e && t->preset >= YEI_GROUPS[g].first && t->preset - YEI_GROUPS[g].first < yg_count(g))
             return g * YEI_GSIZE + t->preset - YEI_GROUPS[g].first;
     return YEI_NONE;
 }
@@ -204,23 +206,28 @@ static int jr_name_of(uint32_t idx, char *b)
  * Each synth's presets numbered 1..N in a row: J-106 its groups A B C D in that order (1..256), J-MINI M, J-PRO P,
  * J-FISA O, J-C80 E; the user's sounds (U) their own list, USER 1..32 (an empty slot skipped by < / >). Underneath the
  * preset numbers stay group * 64 + bank * 8 + n (the store's keys, the < / > order, the session): only what the
- * player sees and steps through changed. JR_LIST_G: list l holds the groups JR_LIST_G[l] .. JR_LIST_G[l + 1] - 1 */
-#define JR_NLIST 6u
-enum { JR_L106, JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LUSER };
-static const uint8_t JR_LIST_G[JR_NLIST + 1u] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GU, YEI_NGRP};
-static const char *const JR_SYN_NAME[JR_NLIST] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "USER"};
-static const uint32_t JR_LIST_COL[JR_NLIST] = {0xFF6E14u, 0x00FF64u, 0xFFD900u, 0xFF3000u, 0xCF00FFu, 0xC8C8C8u};
+ * player sees and steps through changed. (JR_LIST_G / JR_LIST_G1 below) */
+#define JR_NLIST 8u
+enum { JR_L106, JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LCZ1, JR_LB3, JR_LUSER };
+/* list l: the groups JR_LIST_G[l] .. JR_LIST_G1[l] - 1 (0.4: J-CZ1's Z and J-B3's H come after U in the numbers, before
+ * USER in the lists) */
+static const uint8_t JR_LIST_G[JR_NLIST] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GU};
+static const uint8_t JR_LIST_G1[JR_NLIST] = {YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GU, YEI_GH, YEI_NGRP, YEI_GZ};
+static const char *const JR_SYN_NAME[JR_NLIST] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "J-CZ1", "J-B3", "USER"};
+static const uint32_t JR_LIST_COL[JR_NLIST] = {0xFF6E14u, 0x00FF64u, 0xFFD900u, 0xFF3000u, 0xCF00FFu, 0x00D2D2u, 0xFF8C1Eu,
+                                               0xC8C8C8u};
 static uint32_t jr_list_of(uint32_t idx)               /* the list preset number idx is in */
 {
     uint32_t l, g = idx / YEI_GSIZE;
-    for (l = 0; l + 1u < JR_NLIST && g >= JR_LIST_G[l + 1u]; l++)
-        ;
-    return l;
+    for (l = 0; l < JR_NLIST; l++)
+        if (g >= JR_LIST_G[l] && g < JR_LIST_G1[l])
+            return l;
+    return JR_LUSER;
 }
 static uint32_t jr_list_len(uint32_t l)                /* its presets (USER: its 32 slots, empty or not) */
 {
     uint32_t g, n = 0;
-    for (g = JR_LIST_G[l % JR_NLIST]; g < JR_LIST_G[l % JR_NLIST + 1u]; g++)
+    for (g = JR_LIST_G[l % JR_NLIST]; g < JR_LIST_G1[l % JR_NLIST]; g++)
         n += yg_count(g);
     return n;
 }
@@ -234,7 +241,7 @@ static uint32_t jr_lin(uint32_t idx)                   /* its number in its list
 static uint32_t jr_list_at(uint32_t l, uint32_t n)     /* the n-th (from 0) of list l, YEI_NONE past its last */
 {
     uint32_t g;
-    for (g = JR_LIST_G[l % JR_NLIST]; g < JR_LIST_G[l % JR_NLIST + 1u]; g++) {
+    for (g = JR_LIST_G[l % JR_NLIST]; g < JR_LIST_G1[l % JR_NLIST]; g++) {
         if (n < yg_count(g))
             return yei_nat_at(g * YEI_GSIZE + n);
         n -= yg_count(g);
@@ -247,8 +254,8 @@ static uint32_t jr_list_cur(const track_t *t)
     uint32_t g, cur = jr_cur(t), e = eng_idx(t->eng_req);
     if (cur != YEI_NONE)
         return jr_list_of(cur);
-    for (g = 0; g < YEI_GU; g++)
-        if (YEI_GROUPS[g].engi == e && yg_count(g))
+    for (g = 0; g < YEI_NGRP; g++)
+        if (g != YEI_GU && YEI_GROUPS[g].engi == e && yg_count(g))
             return jr_list_of(g * YEI_GSIZE);
     return JR_L106;
 }
