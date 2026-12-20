@@ -1,23 +1,44 @@
 # Changelog
 
-## LIVEnPERF Yei Edition 0.3.1 (in progress)
+## LIVEnPERF Yei Edition 0.4 (beta, test) — December 2026
 
-- **KNOBS (pad 1) in the page's colour** again, as in 0.2: each knob page lights it in the colour of its bars on
-  screen (FX a stronger one), the PADS page white.
-- **The envelope view** (moving a fader on ENV) stays about 2 s (was 1.5 s).
-- **The PADS page stays** when you change synth (SYNTH, < > held, PATCH); from a knob page the new synth opens on its
-  first page, as before.
+0.4 includes everything prepared for 0.3.1, which was not released on its own.
+
+**Only synths**
+- **Two new synths**: **J-CZ1** (phase distortion, after the classic 1980s digital synths: 8 waves, DCW, ring,
+  unison; cyan) and **J-B3** (tonewheel organ: drawbars, percussion, rotary; amber), 24 presets each with INIT last.
+  SYNTH, < > held and PATCH go J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, USER. Each has its own pages, pads,
+  colour and velocity settings, and the web editor shows them.
+- **What a synth does not use is gone**: the inherited drum kits, grooves, patterns, samples and their menus
+  (SCALE LEDS, STEP PREVIEW, CHORD ENTRY, CLICK, COUNT-IN, tracks 2-4 channels, AUTO SELECT). The firmware is about
+  165 KB smaller.
+
+**Playing**
+- **Pad 3 TAP TEMPO** (it was MANUAL): tap it in time to set the tempo of the arpeggiator and the delay.
+- **PARA shows every parameter**: a tap lists the eight knobs of all three pages with their values; a tap again, or
+  another page, goes back to the bars.
+- **MENU > VELO > BEND** sets each synth's pitch bend range, 1 to 12 semitones (factory 2).
+- **Two more velocity curves**: EXTRA SOFT and EXTRA HARD.
+- **HOLD** works as in 0.2 (it sustains the chord also without the arpeggiator); turning the arpeggiator off now also
+  releases the notes it held, and HOLD stays on for the next chord.
+- **J-FISA VIBRATO page, knob 3 = ROTARY** (OFF, SLOW, FAST).
 - **SAVE asks first**: BT tapped once says SAVE? BT AGAIN; a second tap within 3 s saves (a load in between cancels).
-- **Messages stay 2.5 s** on screen at least (was 1.5 s); a new one still replaces them at once.
-- **MANUAL (pad 3) with FADERS on FX** does nothing and says MANUAL: FADERS ON ENV (it used to set the ADSR from the
-  FX faders' positions).
-- **Factory sounds closer to the originals**: J-MINI, J-PRO, J-FISA and J-C80 load with REVERB, DELAY and DRIVE at 0
-  (the originals had none); turn them up as you like. Presets you saved keep their own values.
-- **INIT moves to the end** of J-MINI's and J-PRO's lists (24): it sat 4th / 5th between real sounds. **The numbers
-  after it move one up** (J-MINI 5-24, J-PRO 6-24) and so does **Program Change** on those two synths; your saved
-  versions stay with their sounds. J-C80's INIT was already last. The web editor shows the same numbers.
-- **MENU > DISPLAY** without SCOPE and HOME (the Yei has no scope).
-- **The chorus is stereo** on J-MINI, J-PRO, J-FISA and J-C80 (the J-106 chorus already was).
+
+**Screen**
+- **New synth screen**: one black status line (synth, state, battery upright with its percent: green, amber under 30,
+  red under 15; messages take the whole line in amber for 2.5 s at least), the preset name a bit smaller, and a
+  footer with the knobs' page (KNOBS), the preset number with EDITED above it, and the faders' bank (FADERS ENV / FX)
+  big.
+- **KNOBS (pad 1) in the page's colour** again, as in 0.2; **the PADS page stays** when you change synth.
+- **The envelope view** (moving a fader on ENV) stays about 2 s.
+- **No DISPLAY tab** in MENU: the synth screen has fixed settings.
+
+**Sound**
+- **Factory sounds closer to the originals**: J-MINI, J-PRO, J-FISA and J-C80 load with REVERB, DELAY and DRIVE at 0;
+  turn them up as you like. Presets you saved keep their own values.
+- **The chorus is stereo** on all synths (the J-106 chorus already was).
+- **INIT moves to the end** of J-MINI's and J-PRO's lists (24). **The numbers after it move one up** (J-MINI 5-24,
+  J-PRO 6-24), and so does **Program Change** on those two synths; your saved versions stay with their sounds.
 
 ## LIVEnPERF Yei Edition 0.3 (beta, test) — December 2026
 
