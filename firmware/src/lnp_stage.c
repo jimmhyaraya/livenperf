@@ -94,7 +94,8 @@ UI_SMALL static int lnp_dirty(void)                      /* lnp_unsaved, measure
     static uint32_t t;
     if (fm1_ms - t >= 300u) {
         t = fm1_ms;
-        lnp_dirty_c = (uint8_t)(!lnp_show && lnp_unsaved());
+        lnp_dirty_c = (uint8_t)(!lnp_show && (lnp_unsaved() || lnp_any_snd_edited()));   /* (2.4, UX: a preset edited,
+                                                          * not stored, too: SHOW and a bank change lose it) */
     }
     return lnp_dirty_c;
 }
