@@ -761,7 +761,7 @@ static int midi_in_left;                             /* short messages this poll
 /* What is down in the firmware and whose it is: a keyboard unplugged, or a controller that stops being the one (channel
  * 16 changes hands), never lets go itself (Auditor, 21-dic). This flow only */
 static int in_c = -1, in_p = -1;                     /* the ALSA port of the message in hand (-1: a script's) */
-static struct { int16_t c, p; uint8_t dn; } hn[16][128], hs[16];   /* notes, sustain (CC 64) */
+static struct { int16_t c, p; uint8_t dn; } hn[16][128], hs[16], hb[16];   /* notes, sustain (CC 64), the pitch wheel off its centre */
 static uint8_t h16[128];                             /* channel 16's buttons (CC 23, 90-92, 102-115) */
 static void held_note(const uint8_t *m, int n)
 {
@@ -773,6 +773,8 @@ static void held_note(const uint8_t *m, int n)
         hn[ch][m[1]].c = (int16_t)in_c, hn[ch][m[1]].p = (int16_t)in_p, hn[ch][m[1]].dn = (uint8_t)on;
     else if (st == 0xB0 && m[1] == 64)
         hs[ch].c = (int16_t)in_c, hs[ch].p = (int16_t)in_p, hs[ch].dn = m[2] >= 64;
+    else if (st == 0xE0)
+        hb[ch].c = (int16_t)in_c, hb[ch].p = (int16_t)in_p, hb[ch].dn = m[1] || m[2] != 64;
     if (st == 0xB0 && ch == 15 && (m[1] == 23 || (m[1] >= 90 && m[1] <= 92) || (m[1] >= 102 && m[1] <= 115)))
         h16[m[1]] = (uint8_t)on;
 }
@@ -781,7 +783,7 @@ static void held_gone(int c, int p)                  /* the port is gone (p < 0:
 {
     int ch, k;
     for (ch = 0; ch < 16; ch++) {
-        uint8_t b[3] = { (uint8_t)(0xB0 | ch), 64, 0 };
+        uint8_t b[3] = { (uint8_t)(0xB0 | ch), 64, 0 }, e[3] = { (uint8_t)(0xE0 | ch), 0, 64 };
         for (k = 0; k < 128; k++)
             if (hn[ch][k].dn && hn[ch][k].c == c && (p < 0 || hn[ch][k].p == p)) {
                 uint8_t o[3] = { (uint8_t)(0x80 | ch), (uint8_t)k, 0 };
@@ -789,6 +791,8 @@ static void held_gone(int c, int p)                  /* the port is gone (p < 0:
             }
         if (hs[ch].dn && hs[ch].c == c && (p < 0 || hs[ch].p == p))
             midi_in_bytes(b, 3);
+        if (hb[ch].dn && hb[ch].c == c && (p < 0 || hb[ch].p == p))
+            midi_in_bytes(e, 3);
     }
 }
 static void held_16(void)                            /* channel 16 is another one's from now on */

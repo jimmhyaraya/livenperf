@@ -1020,9 +1020,9 @@ static void sc_launchkey(void)
           fs_plug_port("Launchkey MK4 37", 60, 0, 1); fs_plug_port("Launchkey MK4 37", 60, 1, 1); WAIT(300);
     AT(18) CHECK(cx_c == 44, "the second one waits"); fs_unplug(LK0); fs_unplug(LK1); WAIT(300);
     AT(19) CHECK(cx.p && cx_c == 60, "F3: the first one gone, the second is the controller");
-          dev_send_hex(KB2, "93 40 64 b3 40 7f"); WAIT(300);
-    AT(20) CHECK(hn[3][64].dn && hs[3].dn, "a key and the pedal held on a keyboard"); fs_unplug(KB2); WAIT(300);
-    AT(21) CHECK(!hn[3][64].dn && !hs[3].dn, "unplugged: they are let go"); DONE();
+          dev_send_hex(KB2, "93 40 64 b3 40 7f e3 00 7f"); WAIT(300);
+    AT(20) CHECK(hn[3][64].dn && hs[3].dn && hb[3].dn, "a key, the wheel and the pedal held on a keyboard"); fs_unplug(KB2); WAIT(300);
+    AT(21) CHECK(!hn[3][64].dn && !hs[3].dn && !hb[3].dn, "unplugged: they are let go"); DONE();
     }
 }
 
