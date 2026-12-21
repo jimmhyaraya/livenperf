@@ -619,8 +619,9 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
         int32_t y = m->line;
         cv_rect(0, y, 240, 240 - y, C_BLACK);
         cv_text(8, y, &FONT_S, "NOT SAVED", RGB(255, 60, 60));
-        cv_text(cv_text(cv_text(cv_text(8, y + 18, &FONT_S, lnp_bname(B_GLO), C_AMB), y + 18, &FONT_S, "/", C_AMB),
-                        y + 18, &FONT_S, lnp_bname(B_SAVE), C_AMB) + 8, y + 18, &FONT_S, "SAVE + SHOW", C_AMB);
+        cv_text(cv_text(cv_text(cv_text(8, y + 18, &FONT_S, lnp_bname(B_GLO), C_AMB), y + 18, &FONT_S, " OR ", C_AMB),
+                        y + 18, &FONT_S, lnp_bname(B_SAVE), C_AMB), y + 18, &FONT_S, ": KEEP + SHOW", C_AMB);   /* (2.4, UX
+                                                          * on fed7bd05: was "GLO/SAVE SAVE + SHOW") */
         cv_text(cv_text(8, y + 36, &FONT_S, lnp_bname(B_EDIT), C_AMB) + 8, y + 36, &FONT_S, "DISCARD + SHOW", C_AMB);
         cv_text(cv_text(8, y + 54, &FONT_S, lnp_bname(B_HOME), C_GRAY) + 8, y + 54, &FONT_S, "CANCEL", C_GRAY);
         lnp_foot_msg(LNP_SY_FOOT);

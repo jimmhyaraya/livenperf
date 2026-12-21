@@ -357,6 +357,11 @@ int main(void)
                ui.msg_t ? ui.msg : "");
          press(B_SAVE);
          CHECK(lnp_cur != c0 && lnp_set.n == n0, "A12: SAVE again: LOAD as ever"));
+    {   /* A14 (UX on fed7bd05) SHOW's question: "<GLO> OR <SAVE>: KEEP + SHOW" fits the line */
+        int32_t w = (int32_t)(text_w(&FONT_S, lnp_bname(B_GLO)) + text_w(&FONT_S, " OR ") + text_w(&FONT_S, lnp_bname(B_SAVE)) +
+                              text_w(&FONT_S, ": KEEP + SHOW"));
+        CHECK(8 + w <= 236, "A14: %s OR %s: KEEP + SHOW fits (%d px)", lnp_bname(B_GLO), lnp_bname(B_SAVE), (int)(8 + w));
+    }
     printf("lnp_24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;
 }
