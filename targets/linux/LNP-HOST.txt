@@ -57,6 +57,10 @@ Controls
                    Drum mode (pressure, the nearest of its palette's colours).
   --ctlr ID  --ctlr-log FILE   (tests) a virtual one: the script's "dev 0|1 <hex>" plays its keys' / controls' port, FILE has
                    what it is sent ("<ms> <port> <hex>"), and tests/launchkey_sim.py draws what it would show.
+  --latency N  --latency-live N  --latency-out F   how long a key takes to sound (lnp_latency.h): N notes of its own, or
+            played on a keyboard; from the kernel's stamp of the note to the sample leaving for the converter, and with a
+            cable from LINE OUT to LINE IN to the converter's other side. On the board: the command lnp-latency, or
+            LNP_TEST=latency in livenperf.conf (once, at the next start; latency.txt). Test: tests/latency.sh.
   --map F   optional: turns a controller's CC or notes into VIBE buttons and encoders. One line each:
               cc <channel 1-16> <cc> enc <E1|E2|E3|E4|A|B|DATA>     relative: 1..63 right, 65..127 left
               cc <channel> <cc> btn <NAME>                          >= 64 pressed

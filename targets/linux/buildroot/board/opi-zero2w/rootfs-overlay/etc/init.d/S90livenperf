@@ -6,6 +6,7 @@
 DATA=/data/livenperf
 LOG=/log    # FAT partition 3 (LNPLOG): read with the card in a Mac or PC
 PIDS=/run/livenperf.pids
+. /usr/lib/livenperf/cards.sh              # usb_card, find_card
 
 # The user's settings on LNPLOG (written on a Mac or PC: maybe CRLF, maybe broken). The file is NOT run: only the
 # last LNP_HOST_ARGS line is read, and only the options on this list pass.
@@ -58,27 +59,19 @@ logcopy() {
 	done
 }
 
-# The first USB card that can play. A MIDI keyboard is a "USB-Audio" card too, with no sound in it (no pcm*p).
-usb_card() {
-	for n in $(sed -n 's/^ *\([0-9]*\) \[\([^ ]*\) *\]: USB-Audio.*/\1/p' "${ASOUND:-/proc/asound}/cards" 2>/dev/null); do
-		for d in "${ASOUND:-/proc/asound}/card$n"/pcm*p; do
-			[ -e "$d" ] && { echo "$n"; return; }
-		done
-	done
-}
-
 run() {
 	mkdir -p "$DATA"
 	for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$g" 2>/dev/null; done
+	# LNP_TEST=latency in livenperf.conf: measured once, before playing starts; the line is then switched off
+	if tr -d '\r' < "$LOG/livenperf.conf" 2>/dev/null | grep -q '^[[:space:]]*LNP_TEST=latency'; then
+		sed 's/^[[:space:]]*LNP_TEST=/#(done) LNP_TEST=/' "$LOG/livenperf.conf" > "$LOG/livenperf.new" && \
+			mv "$LOG/livenperf.new" "$LOG/livenperf.conf"
+		sync
+		lnp-latency
+	fi
 	fails=0                                    # quick exits in a row: wait longer each time (1 s .. 30 s)
 	while :; do
-		card=""; waited=0                     # a USB interface first; after 5 s without one, the I2S module (LNPI2S)
-		while [ -z "$card" ]; do
-			card=$(usb_card)
-			[ -z "$card" ] && [ "$waited" -ge 5 ] && \
-				card=$(sed -n 's/^ *\([0-9]*\) \[LNPI2S *\]:.*/\1/p' /proc/asound/cards 2>/dev/null | head -1)
-			[ -z "$card" ] && { sleep 1; waited=$((waited + 1)); }
-		done
+		card=$(find_card)
 		touch_dev=""
 		for e in /sys/class/input/event*; do
 			grep -qi "ft5x06\|ft6236\|edt" "$e/device/name" 2>/dev/null && touch_dev="/dev/input/${e##*/}"

@@ -287,6 +287,18 @@ int snd_seq_port_info_get_port(const snd_seq_port_info_t *i) { return i->port; }
 unsigned int snd_seq_port_info_get_capability(const snd_seq_port_info_t *i) { return i->cap; }
 unsigned int snd_seq_port_info_get_type(const snd_seq_port_info_t *i) { return i->type; }
 const char *snd_seq_port_info_get_name(const snd_seq_port_info_t *i) { return i->name ? i->name : ""; }
+/* (--latency: no queues here, so no stamps; the host then says "note read") */
+int snd_seq_alloc_queue(snd_seq_t *s) { (void)s; return -ENOSYS; }
+int snd_seq_get_port_info(snd_seq_t *s, int p, snd_seq_port_info_t *i) { (void)s, (void)p, (void)i; return -ENOSYS; }
+int snd_seq_set_port_info(snd_seq_t *s, int p, snd_seq_port_info_t *i) { (void)s, (void)p, (void)i; return -ENOSYS; }
+void snd_seq_port_info_set_timestamping(snd_seq_port_info_t *i, int v) { (void)i, (void)v; }
+void snd_seq_port_info_set_timestamp_real(snd_seq_port_info_t *i, int v) { (void)i, (void)v; }
+void snd_seq_port_info_set_timestamp_queue(snd_seq_port_info_t *i, int q) { (void)i, (void)q; }
+int snd_seq_control_queue(snd_seq_t *s, int q, int t, int v, snd_seq_event_t *e) { (void)s, (void)q, (void)t, (void)v, (void)e; return -ENOSYS; }
+int snd_seq_drain_output(snd_seq_t *s) { (void)s; return 0; }
+size_t snd_seq_queue_status_sizeof(void) { return 16; }
+int snd_seq_get_queue_status(snd_seq_t *s, int q, snd_seq_queue_status_t *t) { (void)s, (void)q, (void)t; return -ENOSYS; }
+const snd_seq_real_time_t *snd_seq_queue_status_get_real_time(const snd_seq_queue_status_t *t) { static snd_seq_real_time_t z; (void)t; return &z; }
 int snd_seq_disconnect_to(snd_seq_t *s, int my, int c, int p)   /* (the DIN port in THRU: the host's MIDI off it) */
 {
     fs_dev *d;
@@ -450,6 +462,8 @@ int snd_pcm_recover(snd_pcm_t *p, int e, int s) { (void)p, (void)e, (void)s; ret
 int snd_pcm_drain(snd_pcm_t *p) { (void)p; return 0; }
 snd_pcm_sframes_t snd_pcm_readi(snd_pcm_t *p, void *b, snd_pcm_uframes_t n) { (void)p, (void)b, (void)n; return -ENODEV; }
 int snd_pcm_hw_params_set_rate(snd_pcm_t *p, snd_pcm_hw_params_t *h, unsigned int v, int d) { (void)p, (void)h, (void)v, (void)d; return -ENODEV; }
+int snd_pcm_delay(snd_pcm_t *p, snd_pcm_sframes_t *d) { (void)p; *d = 0; return 0; }
+snd_pcm_sframes_t snd_pcm_avail(snd_pcm_t *p) { (void)p; return 0; }
 int snd_pcm_link(snd_pcm_t *a, snd_pcm_t *b) { (void)a, (void)b; return -ENODEV; }
 int snd_pcm_unlink(snd_pcm_t *p) { (void)p; return 0; }
 int snd_pcm_prepare(snd_pcm_t *p) { (void)p; return -ENODEV; }

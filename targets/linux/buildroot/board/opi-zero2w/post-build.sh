@@ -20,12 +20,16 @@ This partition is written by the device and read on a Mac or PC.
   dmesg.txt       all kernel messages
   lnp-host.txt    a line every 5 s: blocks, worst block (ms), xruns (audio dropouts)
   temp.txt        every 10 s: seconds since start and the chip temperature (millidegrees)
+  latency.txt     how long a key takes to sound (LNP_TEST=latency in livenperf.conf)
   livenperf.conf  settings read at start (see the example inside)
 TXT
 cat > "$BINARIES_DIR/lnplog/livenperf.conf" <<'TXT'
 # LIVEnPERF OS settings, read at start. Remove the # in front of a line to use it.
 # Touch panel turned or mirrored: try combinations of --touch-swap --touch-inv-x --touch-inv-y
 #LNP_HOST_ARGS="--touch-swap --touch-inv-y"
+# How long a key takes to sound, measured once at the next start (about 2 minutes: 60 notes by itself, then play 20
+# notes, one a second, on the keyboard). The result: latency.txt, here.
+#LNP_TEST=latency
 TXT
 
 

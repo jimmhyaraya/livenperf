@@ -49,12 +49,13 @@ jobs:
           make -C /tmp/br -j$(nproc)
           make -C /tmp/br legal-info
           xz -T0 -k /tmp/br/images/sdcard.img
-          ls -la /tmp/br/images
+          cd /tmp/br/images && sha256sum sdcard.img sdcard.img.xz | tee SHA256SUMS.txt && ls -la
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
         with:
           name: livenperf-os-opi-zero2w
           path: |
             /tmp/br/images/sdcard.img.xz
+            /tmp/br/images/SHA256SUMS.txt
             /tmp/br/images/sun50i-h618-orangepi-zero2w-livenperf.dtb
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
         with:

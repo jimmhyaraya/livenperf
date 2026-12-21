@@ -66,7 +66,7 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 
 /* ---- options ---- */
 static struct {
-    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio, *ctlr, *ctlr_log;
+    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio, *ctlr, *ctlr_log, *latency_out;
     int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt;
 } opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
         .rt = 1, .cpu = -1 };
@@ -490,6 +490,8 @@ static void wav_header(void)
     fwrite("data", 1, 4, wav); fwrite(&data, 4, 1, wav);
     fseek(wav, 0, SEEK_END);
 }
+static ctlr cx;                                    /* the controller of another make (its section, below MIDI) */
+#include "lnp_latency.h"                          /* --latency */
 static int capture(float *in1, float *in2, int frames);
 static void render(int16_t *pcm, int frames)
 {
@@ -550,6 +552,7 @@ static void *audio_null(void *u)                     /* no device: real-time pac
             continue;
         }
         render(pcm, opt.period);
+        lat_block(pcm, opt.period, -1);
         if (!opt.fast) {
             double due = t0 + (double)BLOCKS() * per, w = due - now_s();
             if (w > 0) {
@@ -581,6 +584,8 @@ static int capture(float *in1, float *in2, int frames)
         }
         n = 0;
     }
+    if (lat.want && n > 0)
+        lat_input(b, (int)n, snd_pcm_avail(cap_h));
     if (!__atomic_load_n(&in_on, __ATOMIC_ACQUIRE))
         return 0;
     for (i = 0; i < frames; i++) {
@@ -671,6 +676,12 @@ static void *audio_alsa(void *u)
             continue;
         }
         render(pcm, opt.period);
+        if (lat.want) {
+            snd_pcm_sframes_t d = 0;
+            if (snd_pcm_delay(pcm_h, &d) < 0)
+                d = 0;
+            lat_block(pcm, opt.period, d);
+        }
         while (off < opt.period && !QUIT()) {
             w = snd_pcm_writei(pcm_h, pcm + 2 * off, (snd_pcm_uframes_t)(opt.period - off));
             if (w < 0) {
@@ -763,7 +774,6 @@ static void midi_in_bytes(const uint8_t *m, int n)   /* one complete message: a 
 }
 /* ---- a controller of another make (lnp_ctlr.h): its two ports here, the SMK's contract to the firmware. This flow only.
  * An SMK in CONTROL that says HELLO goes first: this one's buttons, knobs and pads then rest, its keys still play */
-static ctlr cx;
 static int cx_c = -1, cx_p[CTLR_NROLE];                /* its ALSA client and ports; cx_c -1: none, or --ctlr's virtual one */
 static FILE *cx_log;                                   /* --ctlr-log: each message to the device (tests) */
 static uint32_t cx_ms(void) { return (uint32_t)((double)BLOCKS() * opt.period * 1000.0 / opt.rate); }
@@ -782,12 +792,21 @@ static void cx_dev(void *u, int role, const uint8_t *b, int n)
     if (cx_c >= 0)
         cx_port_send(role, b, n);
 }
+static double lat_t_in;                                /* --latency: when the message in hand came (0: not said) */
 static void cx_fw(void *u, const uint8_t *b, int n)
 {
     (void)u;
+    lat_note_in(b, n, lat_t_in);
     if ((b[0] == 0xF0 || (b[0] & 15) == 15) && cx_smk())
         return;
     midi_in_bytes(b, n);
+}
+static void cx_in(int role, const uint8_t *b, int n)
+{
+    double t = lat.want ? now_s() : 0;
+    ctlr_dev_in(&cx, role, b, n);
+    if (lat.want)
+        lat_layer(now_s() - t, 0);
 }
 static void cx_open(const ctlr_profile *p)
 {
@@ -802,6 +821,14 @@ static void cx_close(int unplugged)
     hlog("controller: %s %s", cx.p->name, unplugged ? "gone" : "let go");
     ctlr_close(&cx, unplugged);
     cx_c = -1;
+}
+static void lat_direct(const uint8_t *b, int n)        /* --latency without a sequencer: straight in, as a keyboard's */
+{
+    lat_t_in = now_s();
+    if (cx.p)
+        cx_in(CTLR_KEYS, b, n);
+    else
+        lat_note_in(b, n, lat_t_in), midi_in_bytes(b, n);
 }
 #if LNP_ALSA
 static snd_seq_t *seq;
@@ -890,6 +917,7 @@ static void thru_copy(const snd_seq_event_t *in)  /* what came in on the DIN IN,
     snd_seq_ev_set_direct(&ev);
     snd_seq_event_output_direct(seq, &ev);
 }
+static void lat_open(void);
 static int midi_open(void)
 {
     if (snd_seq_open(&seq, "default", SND_SEQ_OPEN_DUPLEX, SND_SEQ_NONBLOCK) < 0) {
@@ -905,8 +933,68 @@ static int midi_open(void)
     snd_midi_event_new(4096, &seq_enc);
     snd_midi_event_no_status(seq_dec, 1);
     lnp_route_init(&seq_route);
+    lat_open();
     seq_connect_all();
     return 0;
+}
+/* --latency: ALSA stamps what comes in with a queue's time; the notes it plays itself come from a client of their own */
+static int lat_q = -1, lat_client = -1, lat_port;
+static snd_seq_t *lat_seq;
+static void lat_open(void)
+{
+    snd_seq_port_info_t *pi;
+    if (!lat.want || !seq)
+        return;
+    snd_seq_port_info_alloca(&pi);
+    if ((lat_q = snd_seq_alloc_queue(seq)) >= 0 && snd_seq_get_port_info(seq, seq_port, pi) >= 0) {
+        snd_seq_port_info_set_timestamping(pi, 1);
+        snd_seq_port_info_set_timestamp_real(pi, 1);
+        snd_seq_port_info_set_timestamp_queue(pi, lat_q);
+        if (snd_seq_set_port_info(seq, seq_port, pi) < 0)
+            lat_q = -1;
+        snd_seq_control_queue(seq, lat_q, SND_SEQ_EVENT_START, 0, 0);
+        snd_seq_drain_output(seq);
+    }
+    if (!lat.live && snd_seq_open(&lat_seq, "default", SND_SEQ_OPEN_OUTPUT, 0) >= 0) {
+        snd_seq_set_client_name(lat_seq, "LIVEnPERF latency");
+        lat_client = snd_seq_client_id(lat_seq);
+        lat_port = snd_seq_create_simple_port(lat_seq, "notes", SND_SEQ_PORT_CAP_READ, SND_SEQ_PORT_TYPE_APPLICATION);
+    }
+}
+static double lat_stamp(const snd_seq_event_t *ev)     /* when the kernel had it, in now_s()'s time (0: unknown) */
+{
+    snd_seq_queue_status_t *qs;
+    const snd_seq_real_time_t *t;
+    double age;
+    if (!lat.want || lat_q < 0 || ev->queue != lat_q || (ev->flags & SND_SEQ_TIME_STAMP_MASK) != SND_SEQ_TIME_STAMP_REAL) {
+        lat.nostamp = 1;
+        return 0;
+    }
+    snd_seq_queue_status_alloca(&qs);
+    if (snd_seq_get_queue_status(seq, lat_q, qs) < 0)
+        return 0;
+    t = snd_seq_queue_status_get_real_time(qs);
+    age = (double)t->tv_sec - ev->time.time.tv_sec + ((double)t->tv_nsec - ev->time.time.tv_nsec) * 1e-9;
+    return now_s() - (age > 0 ? age : 0);
+}
+static void lat_send(const uint8_t *b, int n)
+{
+    snd_seq_event_t ev;
+    (void)n;
+    if (!lat_seq) {
+        lat.nostamp = 1, lat_t_in = 0;
+        lat_direct(b, n);
+        return;
+    }
+    snd_seq_ev_clear(&ev);
+    if ((b[0] & 0xF0) == 0x90)
+        snd_seq_ev_set_noteon(&ev, 0, b[1], b[2]);
+    else
+        snd_seq_ev_set_noteoff(&ev, 0, b[1], b[2]);
+    snd_seq_ev_set_source(&ev, lat_port);
+    snd_seq_ev_set_dest(&ev, snd_seq_client_id(seq), seq_port);
+    snd_seq_ev_set_direct(&ev);
+    snd_seq_event_output_direct(lat_seq, &ev);
 }
 /* The firmware's MIDI queue (256 messages) is emptied by the audio, a block at a time, and drops what does not fit.
  * So a poll passes at most MIDI_PER_BLOCK short messages per audio block rendered since the last one; the rest waits
@@ -937,10 +1025,11 @@ static void midi_poll(void)
             lnp_route_gone(&seq_route, ev->data.addr.client, ev->type == SND_SEQ_EVENT_PORT_EXIT ? ev->data.addr.port : -1);
             continue;
         }
-        if (cx.p && ev->source.client == cx_c) {   /* the controller's: through its profile */
+        lat_t_in = lat_stamp(ev);
+        if (cx.p && (ev->source.client == cx_c || ev->source.client == lat_client)) {   /* the controller's: through its profile */
             long n = ev->type == SND_SEQ_EVENT_SYSEX ? 0 : snd_midi_event_decode(seq_dec, b, sizeof b, ev);
             if (n > 0)
-                ctlr_dev_in(&cx, cx_p[CTLR_CTL] == ev->source.port ? CTLR_CTL : CTLR_KEYS, b, (int)n);
+                cx_in(ev->source.client == cx_c && cx_p[CTLR_CTL] == ev->source.port ? CTLR_CTL : CTLR_KEYS, b, (int)n);
             continue;
         }
         if (ev->type == SND_SEQ_EVENT_SYSEX) {
@@ -986,7 +1075,7 @@ static void midi_poll(void)
                                          (uint32_t)(now_s() * 1000.0)) &&  /* (channel 16 while hosted: the SMK's port only) */
                 !(cx.p && !cx_smk() && b[0] >= 0x80 && b[0] < 0xF0 && (b[0] & 15) == 15) &&   /* (or the other controller's) */
                 !map_take(b, (int)n))
-                midi_in_bytes(b, (int)n);
+                lat_note_in(b, (int)n, lat_t_in), midi_in_bytes(b, (int)n);
         }
     }
 }
@@ -1017,6 +1106,7 @@ static void midi_send(const uint8_t *b, int n)
 static int cx_smk(void) { return 0; }
 static void cx_port_send(int role, const uint8_t *b, int n) { (void)role; (void)b; (void)n; }
 static void midi_send(const uint8_t *b, int n) { (void)b; (void)n; }
+static void lat_send(const uint8_t *b, int n) { lat.nostamp = 1; lat_direct(b, n); }
 static void thru_apply(void) {}
 #endif
 static uint64_t midi_out_count;
@@ -1311,7 +1401,7 @@ static void script_run(void)
             l += k;
             while (n < 300 && sscanf(l, "%x%n", &u, &k) == 1)
                 b[n++] = (uint8_t)u, l += k;
-            ctlr_dev_in(&cx, v != 0, b, n);
+            cx_in(v != 0, b, n);
         } else if (!strcmp(w, "midi") || !strcmp(w, "sysex")) {
             int n = 0;
             unsigned u;
@@ -1416,6 +1506,8 @@ static void usage(void)
           "  --ctlr off        no controller profiles (lnp_ctlr.h: a Launchkey MK4 as the SMK-37); by default on when connected\n"
           "  --ctlr ID  --ctlr-log FILE   a virtual one, played by --script's \"dev\"; what it is sent (tests)\n"
           "  --ctlr-opt 1      Launchkey: the pads in DAW mode (any colour) instead of Drum mode (pressure)\n"
+          "  --latency N       N notes of its own, from the note to the sound, then quits (lnp_latency.h)\n"
+          "  --latency-live N  the same with the notes played on a keyboard    --latency-out FILE   added to it\n"
           "  --no-rt  -v\n", stderr);
 }
 int main(int argc, char **argv)
@@ -1446,6 +1538,9 @@ int main(int argc, char **argv)
         else if (ARG("--ctlr")) opt.ctlr = v;
         else if (ARG("--ctlr-opt")) opt.ctlr_opt = atoi(v);
         else if (ARG("--ctlr-log")) opt.ctlr_log = v;
+        else if (ARG("--latency")) lat.want = atoi(v);
+        else if (ARG("--latency-live")) lat.want = atoi(v), lat.live = 1;
+        else if (ARG("--latency-out")) opt.latency_out = v;
         else if (!strcmp(a, "--fast")) opt.fast = 1;
         else if (!strcmp(a, "--window")) opt.window = 1;
         else if (!strcmp(a, "--no-rt")) opt.rt = 0;
@@ -1463,6 +1558,7 @@ int main(int argc, char **argv)
         usage();
         return 2;
     }
+    lat.want = lat.want < 0 || opt.fast ? 0 : lat.want > LAT_MAX ? LAT_MAX : lat.want;   /* (in real time only) */
     signal(SIGINT, on_sig);
     signal(SIGTERM, on_sig);
     if (opt.rt && mlockall(MCL_CURRENT | MCL_FUTURE) && opt.verbose)
@@ -1568,8 +1664,13 @@ int main(int argc, char **argv)
             script_run();
         midi_drain();
         t = now_s();
-        if (cx.p)
+        if (cx.p) {
+            double c = lat.want ? now_s() : 0;
             ctlr_tick(&cx, cx_ms());
+            if (lat.want)
+                lat_layer(now_s() - c, 1);
+        }
+        lat_pass(lat_send);
         if (t >= t_frame || opt.fast) {                /* a picture every 15 ms, as the FM-1's main loop wants it */
             const uint16_t *px = vibe_wasm_draw();
             show(px);
@@ -1611,10 +1712,14 @@ int main(int argc, char **argv)
         if (opt.seconds && (double)BLOCKS() * opt.period >= (double)opt.seconds * opt.rate)
             SET_QUIT();
     }
+    if (cx.p)
+        lat.profile = cx.p->name;
     cx_close(0);                                       /* (its own mode back, nothing left held) */
     if (cx_log)
         fclose(cx_log);
     pthread_join(at, 0);
+    if (lat.want)
+        lat_report(opt.latency_out);
     vibe_wasm_event(VIBE_EV_SAVE, 0, 0, 0.0f, 0);      /* (the firmware keeps its state, as before a VIBE switches off) */
     if (opt.shot)
         save_png_ppm(opt.shot, vibe_wasm_draw());
