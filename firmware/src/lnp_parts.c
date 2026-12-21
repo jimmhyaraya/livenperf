@@ -444,7 +444,9 @@ UI_SMALL static int lnp_snd_edited(uint32_t t)
     pat = lnp_snd_arp_pat(t);
     for (i = 0; i < P_COUNT; i++) {
         int32_t x = tr->p[i];
-        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)))
+        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)) || i == P_AHOLD ||
+            (i == P_AMODE && (x == AM_OFF || v[i] == AM_OFF)))   /* (2.4, UX, Auditor: KBD HOLD and the arp turned on
+                                                          * or off are playing, not an edit; its MODE, RATE.. are) */
             continue;
         for (j = 0; t < 3u && j < 3u; j++)
             if (((lnp_ovr >> (t + 3u * j)) & 1u) && LNP_OVR_P[j] == i)

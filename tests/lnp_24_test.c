@@ -362,6 +362,23 @@ int main(void)
                               text_w(&FONT_S, ": KEEP + SHOW"));
         CHECK(8 + w <= 236, "A14: %s OR %s: KEEP + SHOW fits (%d px)", lnp_bname(B_GLO), lnp_bname(B_SAVE), (int)(8 + w));
     }
+    FORK(track_t *t; int e0;                              /* A15 (UX on fed7bd05) KBD HOLD, the arp on or off: playing */
+         stage(); track_select(0); frames(3); t = TSEL;
+         e0 = lnp_snd_edited(0);
+         t->p[P_AHOLD] = 1; frames(3);
+         CHECK(lnp_snd_edited(0) == e0, "A15: KBD HOLD does not mark the sound (%d)", lnp_snd_edited(0));
+         t->p[P_AHOLD] = 0; t->p[P_AMODE] = 1; frames(3);
+         CHECK(lnp_snd_edited(0) == e0, "A15: the arp turned on does not mark (%d)", lnp_snd_edited(0));
+         t->p[P_AMODE] = 2; frames(3);
+         CHECK(lnp_snd_edited(0) == e0, "A15: another MODE from a sound saved with it off: still playing (%d)",
+               lnp_snd_edited(0));
+         t->p[P_AMODE] = 1; t->p[P_ARATE] = (int16_t)(t->p[P_ARATE] + 1); frames(3);
+         CHECK(lnp_snd_edited(0) != e0, "A15: its RATE marks (%d)", lnp_snd_edited(0)));
+    FORK(char en[8];                                      /* A16 (UX) GROOVE's footer: "DR" */
+         track_select(0); lnp_open_graph(GR_LGRV); frames(3);
+         CHECK(cur_page()->graph == GR_LGRV, "A16: on GROOVE");
+         (void)lnp_foot_badge(TSEL, en);
+         CHECK(str_eq(en, "DR"), "A16: the badge says DR (%s)", en));
     printf("lnp_24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;
 }

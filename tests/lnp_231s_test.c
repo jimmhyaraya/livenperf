@@ -246,7 +246,7 @@ int main(void)
                ui.msg_t ? ui.msg : ""));
     FORK(uint32_t c = lnp_cur;                            /* S11 */
          stage(); track_select(0); frames(2);
-         trk[0].p[P_AMODE] = (int16_t)(trk[0].p[P_AMODE] == AM_UP ? AM_DN : AM_UP); frames(2);
+         trk[0].p[P_ARATE] = (int16_t)(trk[0].p[P_ARATE] ? 0 : 1); frames(2);   /* (2.4: RATE; the arp on/off is playing) */
          fm1_ms += 600; knob_now(EN_PRESET, 1); frames(2);
          CHECK(lnp_cur == c && msg_is("NOT SAVED: AGAIN TO GO"), "S11: asked (%u, %s)", lnp_cur, ui.msg_t ? ui.msg : "");
          ui_message("SOMETHING ELSE"); frames(2);

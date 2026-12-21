@@ -222,7 +222,7 @@ static uint8_t lnp_asoff;                        /* (2.4) AUTOSAVE OFF: SONG / N
 #define LNP_PED_OK 0xA5u
 enum { LNP_PA_SONGD, LNP_PA_SONGU, LNP_PA_SCND, LNP_PA_SCNU, LNP_PA_TAP, LNP_PA_SCN, LNP_PA_SNDD, LNP_PA_SNDU,
        LNP_PA_LATCH, LNP_PA_MUTE, LNP_PA_PUNCH, LNP_PA_END, LNP_PA_DROP, LNP_PA_STOP, LNP_PA_MALL };
-static const char *const LNP_PAN[LNP_PA] = {"BANK-", "BANK+", "PART-", "PART+", "TAP", "PART#", "PRST-", "PRST+",
+static const char *const LNP_PAN[LNP_PA] = {"BANK-", "BANK+", "PART-", "PART+", "TAP", "BANK#", "PRST-", "PRST+",
                                             "LATCH", "DR MUTE", "PUNCH", "END", "DROP", "STOP", "ALL MUTE"};   /* (QA QF-57,
                                                           * the coordinator: DR MUTE, ALL MUTE; was DRUMS, MUTE; 2.1:
                                                           * BANK-, PRST-, were SONG-, SND-) */   /* (2.0 "sounds":

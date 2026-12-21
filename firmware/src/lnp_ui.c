@@ -405,17 +405,19 @@ UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
 {
     int g = lnp_glo_page();                        /* (GLO: "GLO", no track: its pages are the unit's) */
     uint32_t p = lnp_place;                        /* (the chosen sound, the one the keys play) */
+    int dr = is_drum(t) || (!ui.home && !lnp_stage && cur_page()->graph == GR_LGRV);   /* (2.4, UX: GROOVE 1/4 "DR" as
+                                                         * GRID, KIT, DRUM; was the sound's "1") */
     if (lnp_pv_place(t) < 16u)
         p = lnp_pv_place(t);                       /* (QA QF-E08: SOUNDS browsing, the one heard: as its name) */
     if (g)
         str_cpy(en, "GLO", 4);
-    else if (is_drum(t))
+    else if (dr)
         str_cpy(en, "DR", 4);
     else if (p < 16u)
         fmt_int(en, (int32_t)p + 1);
     else
         str_cpy(en, "--", 4);
-    lnp_rrect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : is_drum(t) ? TE_COL[TRK_DRUM] : C_AMB);
+    lnp_rrect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : dr ? TE_COL[TRK_DRUM] : C_AMB);
     return cv_text(4, 20, &FONT_S, en, C_BLACK) + 2;
 }
 /* the pick (Jim, UX Expert 2026-12-05): the navigation's mark, top left on every screen at (2, 1), 11 x 14: five bars,

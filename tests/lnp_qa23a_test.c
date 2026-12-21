@@ -152,9 +152,9 @@ int main(void)
 
     /* Q2 */
     FORK(stage(); track_select(0); frames(2);
-         trk[0].p[P_AMODE] = (int16_t)(trk[0].p[P_AMODE] == AM_UP ? AM_DN : AM_UP); frames(2);
+         trk[0].p[P_ARATE] = (int16_t)(trk[0].p[P_ARATE] ? 0 : 1); frames(2);   /* (2.4: RATE; the arp on/off is playing) */
          CHECK(lnp_snd_edited(0) && !strcmp(lnp_saved_msg(), "SAVED: PRESET UNSTORED"),
-               "Q2: ARP's MODE edited: the preset edited (%s)", lnp_saved_msg());
+               "Q2: ARP's RATE edited: the preset edited (%s)", lnp_saved_msg());
          fm1_ms += 600; knob_now(EN_PRESET, 1); frames(2);
          CHECK(lnp_cur == c && msg_is("NOT SAVED: AGAIN TO GO"), "Q2: a bank change asks NOT SAVED (%u, %s)", lnp_cur,
                msg()));
