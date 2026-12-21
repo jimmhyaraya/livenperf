@@ -69,7 +69,7 @@ export function parseTapePack(buf) {
     checkSlot(k, hdr, data);
     slots.push({ name, zones: hdr[6], hdr, data });
   }
-  if (at !== b.length) throw new Error("the file has more than one tape set");
+  if (at !== b.length) throw new Error("this is not a J-TAPE tape set (.yeitape) or it is damaged");
   const base = (s) => s.name.replace(/\d+$/, "");
   if (base(slots[0]) !== base(slots[1])) throw new Error(`the file mixes two tape sets (${base(slots[0])} + ${base(slots[1])})`);
   return slots;

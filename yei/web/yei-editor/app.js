@@ -236,7 +236,11 @@ async function readInfo() {
 /* (0.5) J-TAPE's tapes: what USR1 / USR2 hold */
 async function readTapes() {
   let s = [];
-  try { s = (await dev.smpInfo()).slice(0, 2); } catch { $("tapeNow").textContent = "(this firmware has no tape slots)"; tapesOn = false; return; }
+  try { s = (await dev.smpInfo()).slice(0, 2); } catch (e) {   // (QA ED-05) no answer (cut, unplugged): say so, keep Remove
+    $("tapeNow").textContent = /timeout/.test(e.message) ? "(the keyboard did not answer: reconnect it to see its tapes)" : "(this firmware has no tape slots)";
+    if (!/timeout/.test(e.message)) tapesOn = false;
+    return;
+  }
   const set = s.filter((x) => x.zones);
   tapesOn = set.length > 0;
   const name = (x) => x.name.replace(/\d+$/, "");
@@ -258,7 +262,7 @@ async function loadTapes(file) {
     } catch (e) {                                  // (QA ED-01 / ED-02) say what the keyboard has now
       p.hidden = true;
       try { await readTapes(); } catch { /* (disconnected: refreshed when it is back) */ }
-      throw new Error(`the ${nm} tapes did not finish loading (${e.message}). The keyboard now has only part of a tape set: reconnect if needed and load ${nm} again.`);
+      throw new Error(`the ${nm} tapes did not finish loading (${e.message}). The keyboard may now have part of a tape set, or none: reconnect if needed and load ${nm} again.`);
     }
     await readTapes();
     p.hidden = true;
