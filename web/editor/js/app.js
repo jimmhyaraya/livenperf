@@ -41,7 +41,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.33.2";
+export const EDITOR_VERSION = "0.34.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -107,12 +107,20 @@ const is22 = () => {
   const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");
   return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 2));
 };
+// (2.4, Core: PEDAL action 5 is BANK#) a unit that says 2.4 or later
+const is24 = () => {
+  if (typeof dev === "undefined" || !dev) return false;
+  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel >= 24;
+  if (dev.id && dev.id.version) return dev.id.version >= 567240;
+  const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");
+  return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 4));
+};
 const ORDER = {
   en: [[/\bBank list\b/g, "Bank order"], [/\bbank list\b/g, "bank order"], [/\bBANK LIST\b/g, "BANK ORDER"]],
   es: [[/\bde la lista de bancos\b/g, "del orden de bancos"], [/\bDe la lista de bancos\b/g, "Del orden de bancos"], [/\b([Ll])a lista de bancos\b/g, (m, c) => c + "a" === "La" ? "El orden de bancos" : "el orden de bancos"],
     [/\b([Uu])na lista de bancos\b/g, (m, c) => (c === "U" ? "Un" : "un") + " orden de bancos"], [/\b[Ll]ista de bancos\b/g, (m) => (m[0] === "L" ? "Orden de bancos" : "orden de bancos")], [/\bLISTA DE BANCOS\b/g, "ORDEN DE BANCOS"]],
 };
-const PED21 = { "SONG-": "BANK-", "SONG+": "BANK+", "SND-": "PRST-", "SND+": "PRST+" }, PADS21 = { SOUNDS: "PRESETS", "SONG+TRACKS": "BANKS" };
+const PED24 = { "PART#": "BANK#" }, PED21 = { "SONG-": "BANK-", "SONG+": "BANK+", "SND-": "PRST-", "SND+": "PRST+" }, PADS21 = { SOUNDS: "PRESETS", "SONG+TRACKS": "BANKS" };
 const PW = {
   en: [[/\bSounds\b/g, "Presets"], [/\bsounds\b/g, "presets"], [/\bSOUNDS\b/g, "PRESETS"], [/\bSound\b/g, "Preset"], [/\bsound\b/g, "preset"], [/\bSOUND\b/g, "PRESET"]],
   es: [[/\bSonidos\b/g, "Presets"], [/\bsonidos\b/g, "presets"], [/\bSONIDOS\b/g, "PRESETS"], [/\bSonido\b/g, "Preset"], [/\bsonido\b/g, "preset"], [/\bSONIDO\b/g, "PRESET"]],
@@ -283,6 +291,7 @@ async function connect(how) {
     users = null;
     smpN = null;
     dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: ["2.0", "2.1", "2.2"].includes(new URLSearchParams(location.search).get("fw")), engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.4") dev.id = { text: "FM-1_567240", model: "FM-1", version: 567240 };   // (2.4: BANK#)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.2") dev.id = { text: "FM-1_567220", model: "FM-1", version: 567220 };   // (2.2: BANK ORDER)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
@@ -2111,7 +2120,7 @@ function pedalsTab() {
   };
   const dup = new Set(so.ped.filter((c, i) => c !== LNP.PED_OFF && so.ped.indexOf(c) !== i));
   const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => is20() || i < 13);   // (a 1.x unit has 13 actions; 9 is its MUTE)
-  const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, is21() && PED21[a] || a), pHelp("ped.act." + a, is21() && PED21[a] || a)), h("td", {}, codeEditor(i)),
+  const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, is24() && PED24[a] || is21() && PED21[a] || a), pHelp("ped.act." + a, is24() && PED24[a] || is21() && PED21[a] || a)), h("td", {}, codeEditor(i)),
     h("td", { class: "h" }, dup.has(so.ped[i]) ? h("span", { class: "dupw" }, "⚠ " + T("pedDup")) : T("pedHelp")[a] || "")); });
   return [
     h("section", { class: "card" }, h("h2", {}, T("pedals"), pHelp("ped.card", T("pedals"))),
@@ -2289,7 +2298,7 @@ function groovesTab() {
   const stepTip = (i, v) => T("grStepTip", { s: i + 1, v: T("grV" + v), nx: T("grV" + cycle[(cycle.indexOf(v) + 1) % 4]) });   // (what the step is and what a click does)
   const LANES0 = [0, 2, 4, 5, 3, 7];                             // a new groove: KICK SNARE HAT OPEN HAT CLAP RIM
   const cards = st.setobj.ugr.map((g, gi) => {
-    const fresh = !g.len && g.row.every((x) => !x) && g.lane.every((x) => !x);   // (shown with LANES0, kept at the first step)
+    const fresh = !g.len && g.row.every((x) => !x) && (g.lane.every((x) => !x) || g.lane[0] === 0xA7);   // (2.4: len 0 with lane[0] 0xA7 = a USER groove named by its origin, lane[1] = the factory groove: kept as it came until a step is edited; shown with LANES0, kept at the first step)
     const lane = fresh ? LANES0 : g.lane;
     const len = g.len || 16;
     const rows = [0, 1, 2, 3, 4, 5].map((r) => h("tr", {},
