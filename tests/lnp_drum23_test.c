@@ -281,6 +281,31 @@ int main(void)
          grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);   /* its own USER again, not a new one) */
          CHECK(!lnp_grv_edited() && lnp_drum_grv() == LNP_NGROOVE + 1u && !lnp_ugr(1) && msg_is("AUTO SAVED: GRV USER 1"),
                "QA M-3: the bank's own USER 1 again (%u, U2 %d, %s)", lnp_drum_grv(), lnp_ugr(1) != 0, ui.msg_t ? ui.msg : ""));
+    FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* 2.4, QA G-3: autosaved, then kept by SAVE held: never */
+         fm1_ms += 5100; frames(3);                      /* taken again by the autosave */
+         CHECK(msg_is("AUTO SAVED: GRV USER 1"), "QA G-3: autosaved into USER 1 (%s)", ui.msg_t ? ui.msg : "");
+         hold(B_SAVE); frames(3);
+         drums_to(1u + 5u); press(B_SEQ); press(B_SEQ);
+         grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
+         CHECK(!lnp_grv_edited() && lnp_drum_grv() == LNP_NGROOVE + 2u && lnp_ugr(0) && lnp_ugr(1) &&
+               msg_is("AUTO SAVED: GRV USER 2"),
+               "QA G-3: kept by SAVE held: a new USER 2, USER 1 kept (%u, %s)", lnp_drum_grv(), ui.msg_t ? ui.msg : "");
+         press(B_SEQ); press(B_SEQ);                     /* (that USER 2 edited in place, then another factory groove: */
+         grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);   /* USER 2 again, the bank's own) */
+         drums_to(1u + 3u); press(B_SEQ); press(B_SEQ);
+         grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
+         CHECK(lnp_drum_grv() == LNP_NGROOVE + 2u && !lnp_ugr(2), "QA G-3: then the bank's own USER 2 again (%u)",
+               lnp_drum_grv()));
+    FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* 2.4, QA M-6: whose USER it is kept in the set: power off */
+         fm1_ms += 5100; frames(3); fm1_ms += 2000; frames(3);
+         CHECK(!lnp_set_dirty && lnp_ugw[0] == lnp_cur + 1u, "QA M-6: USER 1 the bank's, the set written (%u)",
+               (unsigned)lnp_ugw[0]);
+         lnp_ugw[0] = 0; lnp_setobj_find(); lnp_load_now(lnp_cur); frames(3);
+         CHECK(lnp_ugw[0] == lnp_cur + 1u, "QA M-6: read again from the set (%u)", (unsigned)lnp_ugw[0]);
+         drums_to(1u + 5u); press(B_SEQ); press(B_SEQ);
+         grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
+         CHECK(lnp_drum_grv() == LNP_NGROOVE + 1u && !lnp_ugr(1), "QA M-6: after power off: USER 1 again (%u)",
+               lnp_drum_grv()));
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* 2.4: playing: not written, at the stop */
          song.playing = 1;
          fm1_ms += 5100; frames(3); fm1_ms += 200; frames(3);

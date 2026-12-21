@@ -2901,34 +2901,30 @@ UI_SMALL static int lnp_grid_hits(void)                  /* the GRID has a hit (
     return 0;
 }
 UI_SMALL static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip);   /* (2.4, Auditor M4: below) */
-/* (2.4, QA M-3, the coordinator: the autosave of a factory groove takes the USER it gave this bank before (no bank
- * naming it now) instead of a new one each time: rehearsing grooves does not fill the 8 USER. RAM: s + 1 a bank, 0
- * none; a USER stored any other way is no bank's any more) */
-static uint8_t lnp_ga_own[LNP_SONGS], lnp_ga_reuse;
+static uint8_t lnp_ga_reuse;                            /* (2.4: lnp_grv_auto's, lnp_ugw: lnp_song.c) */
 UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
 {
-    uint32_t g = lnp_drum_grv(), s, k;
+    uint32_t g = lnp_drum_grv(), s;
     int rc;
     if (!lnp_grid_hits())                                /* (2.4, QA B-5: emptied, no USER needed; every USER full */
         return "NO DRUM HITS";                           /* said NO FREE USER GROOVE and stopped there) */
     if (g > LNP_NGROOVE) {
         s = g - LNP_NGROOVE - 1u;
-    } else if (lnp_ga_reuse && lnp_cur < LNP_SONGS && lnp_ga_own[lnp_cur] && lnp_ga_own[lnp_cur] <= LNP_UGR &&
-               !lnp_ugr_in(lnp_ga_own[lnp_cur] - 1u, lnp_cur)) {
-        s = lnp_ga_own[lnp_cur] - 1u;                    /* (the autosave: this bank's own USER again, no other bank on
-                                                          * it; this one on a factory groove now) */
     } else {
-        for (s = 0; s < LNP_UGR && (lnp_ugr(s) || lnp_ugr_in(s, LNP_NONE)); s++)
-            ;                                            /* (2.4, Auditor M4: a USER cleared that a bank still names: not free) */
+        for (s = 0; lnp_ga_reuse && lnp_cur < LNP_SONGS && s < LNP_UGR &&
+                    (lnp_ugw[s] != lnp_cur + 1u || lnp_ugr_in(s, lnp_cur)); s++)
+            ;                                            /* (the autosave: the USER this bank's autosave wrote, not kept
+                                                          * by a SAVE held since, no other bank on it) */
+        if (!lnp_ga_reuse || s >= LNP_UGR)
+            for (s = 0; s < LNP_UGR && (lnp_ugr(s) || lnp_ugr_in(s, LNP_NONE)); s++)
+                ;                                        /* (2.4, Auditor M4: a USER cleared that a bank still names: not free) */
         if (s >= LNP_UGR)
             return "NO FREE USER GROOVE";
     }
     rc = lnp_grv_store(s);
-    for (k = 0; k < LNP_SONGS; k++)                      /* (the USER now this bank's alone, or no bank's) */
-        if (lnp_ga_own[k] == s + 1u)
-            lnp_ga_own[k] = 0;
-    if (!rc && lnp_ga_reuse && lnp_cur < LNP_SONGS)
-        lnp_ga_own[lnp_cur] = (uint8_t)(s + 1u);
+    if (!rc && g <= LNP_NGROOVE)                         /* (a factory groove stored by the autosave: this bank's to take
+                                                          * again; any other way, or a USER edited in place: as it was) */
+        lnp_ugw[s] = (uint8_t)(lnp_ga_reuse && lnp_cur < LNP_SONGS ? lnp_cur + 1u : 0u);
     *u = s + 1u;
     return rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "GROOVE NOT SAVED" : 0;
 }

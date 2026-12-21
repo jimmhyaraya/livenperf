@@ -61,9 +61,9 @@ static int lnp_wheel_setup(void)                         /* 1: both taught */
         !lnp_wheel_step(0, "PITCH WHEEL", "FULL DOWN", 0, &dlo, &dhi) ||
         !lnp_wheel_step(0, "PITCH WHEEL", "FULL UP", 0, &lo, &hi))
         msg = "WHEELS NOT CHANGED";
-    else if ((hi - (rlo + rhi) / 2) * 4 < (rlo + rhi) / 2 - dlo || ((rlo + rhi) / 2 - dlo) * 4 < hi - (rlo + rhi) / 2)
-        msg = "PITCH: REST NOT CENTRED";                 /* (2.4, QA M-3: a rest taken with the wheel moved: one side under
-                                                          * a quarter of the other, the wheel would bend at rest) */
+    else if (hi > dlo && !smk_wcal_centred(rlo, rhi, dlo, hi))
+        msg = "PITCH: REST NOT CENTRED";                 /* (2.4, QA M-3, M-2: a rest taken with the wheel moved, its
+                                                          * middle off the travel's by over 15 %: it would bend at rest) */
     else if (!smk_wcal_pitch(&c, rlo, rhi, dlo, hi))
         msg = "PITCH: TOO LITTLE MOVE";                  /* (QA B-2: 23 letters at most) */
     if (!msg && (!lnp_wheel_step(1, "MOD WHEEL", "AT THE BOTTOM", 1, &rlo, &rhi) ||

@@ -18,7 +18,8 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
 /* at most 6 characters, and no wider than maxw */
 UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int32_t maxw)
 {
-    str_cpy(d, src, is_eng_name(src) ? 8 : 7);           /* engine names are kept whole (else 6: REMOVE, CHANGE) */
+    str_cpy(d, src, is_eng_name(src) || str_eq(src, "FACTORY") ? 8 : 7);   /* engine names are kept whole (else 6: REMOVE,
+                                                          * CHANGE; LIVEnPERF 2.4, QA M-1: FACTORY whole too) */
     while (d[0] && text_w(f, d) > maxw)
         d[str_len(d) - 1u] = 0;
     if (!str_eq(d, src))                                 /* (LIVEnPERF: host check, gfx.c LNP_CUT) */

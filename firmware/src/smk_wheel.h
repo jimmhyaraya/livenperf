@@ -55,6 +55,13 @@ static int32_t smk_wcal_dead(int32_t noise)          /* a dead band for the nois
     int32_t d = 2 * noise + 6;
     return d < 8 ? 8 : d > 24 ? 24 : d;
 }
+/* (LIVEnPERF 2.4, QA M-2 on 8e960e58) the rest taken with the wheel let go: its middle within 15 % of the travel of the
+ * travel's middle (a wheel held off centre at LET IT REST would bend at rest); 1: centred */
+static int smk_wcal_centred(int32_t rlo, int32_t rhi, int32_t down, int32_t up)
+{
+    int32_t d = rlo + rhi - down - up;                   /* (twice the rest's distance from the middle) */
+    return up > down && (d < 0 ? -d : d) * 10 <= 3 * (up - down);
+}
 /* the pitch wheel taught: the readings at rest (lowest, highest), the lowest at full down, the highest at full up;
  * 1: taken, 0: too little travel (c unchanged) */
 static int smk_wcal_pitch(smk_wcal_t *c, int32_t rlo, int32_t rhi, int32_t down, int32_t up)

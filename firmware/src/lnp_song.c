@@ -365,6 +365,10 @@ static const lnp_setobj_t *lnp_setobj_xip;      /* the setlist object in flash (
  * LNP_UGO_MK, lane[1] the origin; any unit reads len 0 as none there, the editor's backup carries it as it is */
 #define LNP_UGO_MK 0xA7u
 static uint8_t lnp_ugo[LNP_UGR];
+/* (2.4, the coordinator, QA M-3 / G-3 / M-6) USER i written by the autosave of bank lnp_ugw[i] - 1 and not kept by a
+ * SAVE held since (0: none): that bank's autosave takes it again for another factory groove instead of a new USER.
+ * Kept in the set with the origin (ugr[i].lane[2]) */
+static uint8_t lnp_ugw[LNP_UGR];
 static uint32_t lnp_setobj_len;                  /* its length: sizeof, or LNP_SETOBJ_V1 (no user grooves yet) */
 static lnp_scn_t lnp_scn[LNP_SCN];               /* the loaded song's scenes (or the defaults: no song) */
 /* (2.2, Auditor M1 of 2.1) a bank left while playing with the set not saved: its scenes, as edited, wait here for the set's
@@ -809,7 +813,11 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
             lnp_hdr_t0 = 0;
         }
         if (k == lnp_cur) {
+            uint32_t u;
             lnp_hdr_man = 0;
+            for (u = 0; u < LNP_UGR; u++)                /* (QA G-3: the bank saved: its autosaved USER kept, no more */
+                if (lnp_ugw[u] == k + 1u)                /* taken again by its autosave) */
+                    lnp_ugw[u] = 0, lnp_set_touch();
         }
     } else {
         memset(s, 0, sizeof *s);
@@ -872,8 +880,8 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     for (i = 0; i < LNP_UGR; i++)                       /* (2.4) the USER grooves' origins, where the bank has them */
         if (lnp_pbank_xip && lnp_pbank_xip->gh[i].ok) {
             memset(&o->ugr[i], 0, sizeof o->ugr[i]);
-            if (lnp_ugo[i])
-                o->ugr[i].lane[0] = LNP_UGO_MK, o->ugr[i].lane[1] = lnp_ugo[i];
+            if (lnp_ugo[i] || lnp_ugw[i])
+                o->ugr[i].lane[0] = LNP_UGO_MK, o->ugr[i].lane[1] = lnp_ugo[i], o->ugr[i].lane[2] = lnp_ugw[i];
         }
     return o;
 }

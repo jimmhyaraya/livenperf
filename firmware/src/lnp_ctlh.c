@@ -36,6 +36,7 @@ static uint16_t lnp_ctlh_due;                            /* what goes again: 1 P
 static char lnp_ctlh_msg5[21], lnp_ctlh_lastmsg[sizeof ui.msg];   /* TEXT 5, and the message last seen */
 static uint32_t lnp_ctlh_m5t, lnp_ctlh_m5s;               /* (when it was made from a message; sent) */
 static uint8_t lnp_ctlh_m5d;                             /* TEXT 5 to send (it shows ~2 s there, so only when touched) */
+static uint8_t lnp_ctlh_fr;                              /* (2.4, QA M1-R) STAGE's KNOB 1-4 whose message last went: id + 1 */
 static uint8_t lnp_ctlh_va[3u + 21u], lnp_ctlh_vn;      /* (2.4) VALUE to send: id, 0..127, flags, "NAME|TEXT"; its length */
 /* the control moved, its VALUE (lnp_ctl.c's ids: 0 MASTER, 1 + the encoder, EN_SELECT..EN_K4): v from lo..hi (bipolar
  * where it goes both ways), nm up to 12 letters, tx after it, 20 in all */
@@ -284,8 +285,12 @@ UI_SMALL static void lnp_ctlh_touched(void)              /* TEXT 5: what the con
             if (!stg)
                 return;
             fresh = 1;                                   /* (2.4, QA M1: STAGE's KNOB 1-4: VALUE with it, each step) */
+            lnp_ctlh_fr = (uint8_t)(r + 1u);
         }
     }
+    if (stg && !fresh && lnp_ctlh_fr == r + 1u && fm1_ms - lnp_ctlh_m5t < 1500u)
+        return;                                          /* (QA M1-R: its message's VALUE stands; a VALUE without words
+                                                          * after it showed "PUNCH 0%" over "PUNCH STUTTER") */
     if (!t || r < EN_K1 || r > EN_K1 + 3u || LNP_CH_AGO(t) > 1500u || (!fresh && fm1_ms - lnp_ctlh_m5t < 300u))
         return;                                          /* (KNOB 1-4: its parameter, while it turns) */
     str_cpy(b, lnp_ctlh_msg5, sizeof b);

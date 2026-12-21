@@ -183,6 +183,12 @@ int main(int argc, char **argv)
         CHECK(h[mch][0] != h[mch][3], "MIDI CHANNELS the same with MULTI");
     }
     api();
+    {                                                    /* (2.4, QA M-1 on 8e960e58: GLO > SETUP's KNOB 4 "FACTORY" whole,
+                                                          * fit cut it to 6 letters before measuring: "FACTOR") */
+        char d[16];
+        fit(d, "FACTORY", &FONT_S, 56);
+        CHECK(!strcmp(d, "FACTORY"), "GLO SETUP's FACTORY drawn as %s", d);
+    }
     if (fails)
         return 1;
     printf("lnp_gloh: ok (%u pages x %u states)\n", (unsigned)NG, NS);

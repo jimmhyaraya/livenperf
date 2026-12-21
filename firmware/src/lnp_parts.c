@@ -22,6 +22,7 @@ UI_SMALL static void lnp_setobj_find(void)
     for (len = 0; len < LNP_UGR; len++) {                /* (2.4) the USER grooves' origins ("U1 ROCK") */
         const lnp_ugr_t *u = lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V2 ? &lnp_setobj_xip->ugr[len] : 0;
         lnp_ugo[len] = u && !u->len && u->lane[0] == LNP_UGO_MK ? u->lane[1] : 0u;
+        lnp_ugw[len] = u && !u->len && u->lane[0] == LNP_UGO_MK && u->lane[2] <= LNP_SONGS ? u->lane[2] : 0u;
     }
 }
 /* phase 7.1: the drum grooves built in, a scene's choice (lnp_scn_t.drum bits 1..7: groove + 1, 0 none; bit 0: the drums

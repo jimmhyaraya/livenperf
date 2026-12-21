@@ -290,6 +290,29 @@ int main(void)
             um_byte(X[i]);
         CHECK(lnp_um_hello == t, "another SysEx on the jack: not a HELLO");
     }
+    {                                                    /* (2.4, QA M1-R) STAGE's KNOB 4, one step: its message's VALUE
+                                                          * with words, none after it without (it showed "0%") */
+        uint8_t st0 = lnp_stage;
+        int g;
+        lnp_stage = 1;
+        frames(3);
+        fm1_ms += 2000u;
+        hello();
+        frames(2);
+        clear();
+        cc(119u, 1u);
+        frames(3);
+        g = last(10u);
+        CHECK(g >= 0 && fr[g][5] == 7u && fr[g][8 + 5] == '|' && fr[g][8 + 6] && fr[g][8 + 6] != 0xF7u,
+              "STAGE KNOB 4: VALUE \"PUNCH|words\" (%d)", g);
+        f = count(10u);
+        for (i = 0; i < 20u; i++)
+            fm1_ms += 50u, frames(1);
+        hello();
+        CHECK(count(10u) == f, "STAGE KNOB 4: no VALUE without words after it (%d -> %d)", f, count(10u));
+        lnp_stage = st0;
+        frames(2);
+    }
     if (fails)
         return 1;
     printf("lnp_ctlh: ok (%s)\n", LNP_PADS ? "pads, faders" : "the white keys");
