@@ -214,6 +214,9 @@ Object.assign(T.en, {
   tapeWrite: (n, p) => `Loading the ${n} tapes… ${p}%`,
   tapeOk: (n) => `J-TAPE: the ${n} tapes are loaded. You can unplug the unit.`,
   tapeFail: (n, why) => `J-TAPE: the ${n} tapes were not loaded (${why}). The firmware is installed. Load them from the editor (J-TAPE's tapes).`,
+  tapeCutHalf: (n) => `J-TAPE: the ${n} tapes did not finish loading. The keyboard shows HALF SET: load them again from the editor (J-TAPE's tapes). The firmware is installed.`,
+  tapeCutNone: (n) => `J-TAPE: the ${n} tapes did not finish loading. The keyboard shows NO TAPES: load them again from the editor (J-TAPE's tapes). The firmware is installed.`,
+  tapeCut: (n) => `J-TAPE: the ${n} tapes did not finish loading. Reconnect the keyboard and load them again from the editor (J-TAPE's tapes). The firmware is installed.`,
   tapeNoUnit: "The unit did not answer after the update, so J-TAPE's tapes were not loaded. The firmware is installed. Load them from the editor (J-TAPE's tapes).",
 });
 Object.assign(T.es, {
@@ -226,6 +229,9 @@ Object.assign(T.es, {
   tapeWrite: (n, p) => `Cargando las cintas ${n}… ${p}%`,
   tapeOk: (n) => `J-TAPE: las cintas ${n} quedaron cargadas. Ya puedes desconectar el equipo.`,
   tapeFail: (n, why) => `J-TAPE: las cintas ${n} no se cargaron (${why}). El firmware quedó instalado. Cárgalas desde el editor (J-TAPE's tapes).`,
+  tapeCutHalf: (n) => `J-TAPE: las cintas ${n} no terminaron de cargarse. El teclado muestra HALF SET: vuelve a cargarlas desde el editor (J-TAPE's tapes). El firmware quedó instalado.`,
+  tapeCutNone: (n) => `J-TAPE: las cintas ${n} no terminaron de cargarse. El teclado muestra NO TAPES: vuelve a cargarlas desde el editor (J-TAPE's tapes). El firmware quedó instalado.`,
+  tapeCut: (n) => `J-TAPE: las cintas ${n} no terminaron de cargarse. Vuelve a conectar el teclado y cárgalas otra vez desde el editor (J-TAPE's tapes). El firmware quedó instalado.`,
   tapeNoUnit: "El equipo no respondió después de la actualización, así que no se cargaron las cintas de J-TAPE. El firmware quedó instalado. Cárgalas desde el editor (J-TAPE's tapes).",
 });
 
@@ -483,8 +489,8 @@ async function install() {
   if (installing || !check()) return;
   installing = true;
   $("go").disabled = true; $("connect").disabled = true;
-  renderModels();
-  try { await install1(); } finally { installing = false; $("connect").disabled = writing; render(); check(); }
+  renderModels(); renderTape();
+  try { await install1(); } finally { installing = false; $("connect").disabled = writing; render(); renderTape(); check(); }
 }
 async function install1() {
   const m = manifest.models[chosen];
@@ -530,7 +536,9 @@ async function install1() {
     renderFound(); renderModels();
     check();
     if (exSets.length || fm6) await exUpload(exSets, fm6);
-    if (tape) await tapeUpload(tape);
+    if (tape) {                                                // (QA M-3: the tapes' own outcome, never the firmware's)
+      try { await tapeUpload(tape); } catch (e) { showTape({ kind: "warn", line: ["tapeFail", tape, e.message || "?"] }); }
+    }
   } catch (e) {
     lock(false);
     setStatus(null);
@@ -670,7 +678,7 @@ function showTape(out) {                                       // out: [key, ...
 }
 function renderTape() {
   $("tapeList").hidden = !$("tapeOn").checked;
-  for (const el of document.querySelectorAll("#tapeBox input")) el.disabled = writing;
+  for (const el of document.querySelectorAll("#tapeBox input")) el.disabled = writing || installing;   // (QA M-2: fixed once Install is pressed)
 }
 async function tapeUpload(name) {
   let input = null;
@@ -699,8 +707,10 @@ async function tapeUpload(name) {
       await yd.loadTapes(slots, (dn, tt) => { const q = Math.min(99, Math.round(100 * dn / tt)); bar(q); setStatus("tapeWrite", name, q); });
       bar(100);
       showTape({ kind: "ok", line: ["tapeOk", name] });
-    } catch (e) {
-      showTape({ kind: "warn", line: ["tapeFail", name, e.message] });
+    } catch (e) {                                              // (QA M-1: what the keyboard has now, in plain words)
+      let st = "none";
+      try { const s = (await yd.smpInfo()).slice(0, 2).filter((x) => x.zones); st = s.length ? "half" : "none"; } catch (_) { st = "?"; }
+      showTape({ kind: "warn", line: [st === "half" ? "tapeCutHalf" : st === "none" ? "tapeCutNone" : "tapeCut", name] });
     }
   } finally {
     if (input) input.onmidimessage = null;
