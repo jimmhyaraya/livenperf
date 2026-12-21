@@ -120,7 +120,8 @@ int main(void)
 
     /* no receiver: NO HOST, the pads dim; then its frames (2.4: once the control's view, 2 s, is over) */
     fm1_ms += 2100, ui.force = 1, lnp_ctl_draw();
-    CHECK(!strcmp(screen[2], "NO HOST"), "NO HOST shown (%s)", screen[2]);
+    CHECK(!strcmp(screen[2], "CONTROL STATE") && !strcmp(screen[4], "MOVE ANY CONTROL"),
+          "no receiver: CONTROL STATE (2.4, Jim; was NO HOST) (%s / %s)", screen[2], screen[4]);
     CHECK(!strcmp(screen[6], "HOLD PATCH+PARA: SYNTH"), "NO HOST: the way out said (%s)", screen[6]);
     lnp_ctl_leds();
     CHECK(pad_rgb[8] != 0 && fm1_led[12] == 0, "dim pads, lights off");
@@ -143,7 +144,7 @@ int main(void)
     fm1_ms += 2100, ui.force = 1, lnp_ctl_draw();
     CHECK(strcmp(screen[2], "FILTER 64") != 0, "gone after 2 s");
     fm1_ms += 5100, ui.force = 1, lnp_ctl_draw();
-    CHECK(!strcmp(screen[2], "NO HOST"), "5 s quiet: NO HOST again");
+    CHECK(!strcmp(screen[2], "CONTROL STATE"), "5 s quiet: CONTROL STATE again");
     /* HELLO every 2 s; the receiver's HELLO answered at once */
     nout = 0, lnp_ctl_hello_t = fm1_ms - 2001u, lnp_ctl_poll();
     CHECK(SENT(0xF0, 0x7D, 0x4C, 0x50, 0x07), "HELLO again");

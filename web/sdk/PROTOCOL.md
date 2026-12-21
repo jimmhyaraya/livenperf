@@ -137,7 +137,7 @@ The screen identifies each continuous control by an id, used by VALUE and COLOR 
 
 All host messages are SysEx: `F0 7D 4C 50 cc data F7`. `7D` is the MIDI "non-commercial" ID;
 `4C 50` ("LP") marks LIVEnPERF. Every data byte is 0 to 127. Any of these frames tells the SMK
-that a host is present. After 5 seconds without one, the screen shows NO HOST and the pads show a dim fixed palette. A pad or button being pressed always lights.
+that a host is present. After 5 seconds without one, the screen shows CONTROL STATE (it waits for a control to move) and the pads show a dim fixed palette. A pad or button being pressed always lights.
 
 | cc | Name | Data |
 |---|---|---|
@@ -216,7 +216,7 @@ The SMK-37 has no LEDs on its knobs or faders, so the colour is shown on the scr
 - Answer the SMK's first HELLO with yours and a full refresh (PADS, BUTTONS, STATE, TEXT).
 - Then send changes only, at most about 30 messages per second, and everything again every 2
   seconds, so an SMK that is plugged in later catches up.
-- Send something at least every 5 seconds to keep the screen out of NO HOST.
+- Send something at least every 5 seconds so the SMK shows the host's screen and colours.
 - Every other MIDI message sent to the SMK is ignored, except a CC on channel 16 with a knob's
   number, which sets that knob's value (ABS, 3.4).
 

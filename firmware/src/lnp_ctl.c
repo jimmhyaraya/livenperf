@@ -553,8 +553,9 @@ UI_SMALL static void lnp_ctl_draw(void)
     if (cv) {
         lnp_ctl_cdraw(nm, vt, bar, ccl);
     } else if (!h) {
-        draw_text_box(0, 70, 240, &FONT_L, "NO HOST", C_WHITE, 1);
-        draw_text_box(0, 120, 240, &FONT_S, "CONNECT USB OR TRS", C_GRAY, 1);
+        draw_text_box(0, 70, 240, &FONT_L, "CONTROL STATE", C_WHITE, 1);   /* (2.4, Jim: this screen shows each
+                                                          * control moved; was NO HOST) */
+        draw_text_box(0, 120, 240, &FONT_S, "MOVE ANY CONTROL", C_GRAY, 1);
         draw_text_box(0, 150, 240, &FONT_S, "", C_GRAY, 1);
         draw_text_box(0, 180, 240, &FONT_S, LNP_CTL_EXIT, C_GRAY, 1);   /* (2.3, QA: the way out said) */
     } else if (t) {
