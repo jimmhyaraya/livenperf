@@ -553,8 +553,9 @@ UI_SMALL static void lnp_ctl_draw(void)
     if (cv) {
         lnp_ctl_cdraw(nm, vt, bar, ccl);
     } else if (!h) {
-        draw_text_box(0, 70, 240, &FONT_L, "NO HOST", C_WHITE, 1);
-        draw_text_box(0, 120, 240, &FONT_S, "CONNECT USB OR TRS", C_GRAY, 1);
+        draw_text_box(0, 70, 240, &FONT_L, lnp_ctl_abs ? "DAW MODE" : "NO HOST", C_WHITE, 1);   /* (2.4: KNOBS ABS, a
+                                                          * DAW that sends nothing back: not a fault) */
+        draw_text_box(0, 120, 240, &FONT_S, lnp_ctl_abs ? "NO HOST: CC ON CH 16" : "CONNECT USB OR TRS", C_GRAY, 1);
         draw_text_box(0, 150, 240, &FONT_S, "", C_GRAY, 1);
         draw_text_box(0, 180, 240, &FONT_S, LNP_CTL_EXIT, C_GRAY, 1);   /* (2.3, QA: the way out said) */
     } else if (t) {

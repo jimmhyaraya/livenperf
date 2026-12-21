@@ -198,7 +198,11 @@ int main(void)
     CHECK(lnp_ctl_kv[0] == 10u && lnp_ctl_kv[4] == 64u, "ABS: the DAW's value back, channel 16 only");
     nout = 0, enc_steps[0] = -63, lnp_ctl_input();
     CHECK(SENT(0xBF, 89, 0), "ABS: held at 0");
+    fm1_ms += 7100, ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[2], "DAW MODE") && !strcmp(screen[4], "NO HOST: CC ON CH 16"), "ABS, nothing back: DAW MODE (%s / %s)",
+          screen[2], screen[4]);
     lnp_ctl_abs = 0;
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1}, 5);
     /* a fader's VALUE (a DAW's volume, say): its text over the % */
     fm1_ms += 10, fm1_in.fader[0] = 64, lnp_ctl_poll();
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 10, 12, 100, 0, 'V', 'O', 'L', '|', '-', '6', ' ', 'D', 'B'}, 16);
