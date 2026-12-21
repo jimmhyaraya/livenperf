@@ -56,7 +56,7 @@ static int lnp_wheel_step(uint32_t ch, const char *wheel, const char *where, int
 }
 static int lnp_wheel_setup(void)                         /* 1: both taught */
 {
-    int32_t rlo, rhi, lo, hi, dlo, dhi, up;
+    int32_t rlo, rhi, lo, hi = 0, dlo, dhi, up;
     smk_wcal_t c = wcal;
     const char *msg = 0;
     if (!lnp_wheel_step(0, "PITCH WHEEL", "LET IT REST", 1, &rlo, &rhi) ||

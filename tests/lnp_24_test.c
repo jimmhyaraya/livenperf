@@ -382,6 +382,13 @@ int main(void)
          CHECK(lnp_snd_edited(0) == e0, "A15: KBD HOLD does not mark the sound (%d)", lnp_snd_edited(0));
          t->p[P_AHOLD] = 0; t->p[P_AMODE] = 1; frames(3);
          CHECK(lnp_snd_edited(0) != e0, "A15: the arp turned on marks the sound, BANK SAVED keeps it (%d)", lnp_snd_edited(0)));
+    FORK(track_t *t; int16_t v0;                          /* UX on b09082ad: a preset edited, not stored: the red mark */
+         stage(); track_select(0); frames(3); t = TSEL; fm1_ms += 400; frames(3);
+         CHECK(!lnp_dirty(), "UX: nothing edited: no mark");
+         v0 = t->p[P_DIST]; t->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9); fm1_ms += 400; frames(3);
+         CHECK(lnp_snd_edited(0) && lnp_dirty(), "UX: the preset edited: the mark (%d %d)", lnp_snd_edited(0), lnp_dirty());
+         t->p[P_DIST] = v0; fm1_ms += 400; frames(3);
+         CHECK(!lnp_dirty(), "UX: back as stored: no mark"));
     FORK(char en[8];                                      /* A16 (UX) GROOVE's footer: "DR" */
          track_select(0); lnp_open_graph(GR_LGRV); frames(3);
          CHECK(cur_page()->graph == GR_LGRV, "A16: on GROOVE");
