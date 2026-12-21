@@ -47,8 +47,8 @@ u.run(1.2); ok(code() === 'es' && writes === 1, 'at rest: written once (' + code
 u.png('language-es');
 l = u.btn(LEFT); ok(l.some((c) => c[7] !== c[8]) && !u.has(l, 'LANGUAGE'), '<PAGE: the page before, translated'); u.png('info-es');
 l = u.btn(LEFT); u.png('glo-es');
-l = u.btn(MENU); ok(u.has(l, 'REH', 'ENS'), 'STAGE in Spanish'); u.png('stage-es');
-u = unit(); l = u.run(0.1); if (!l.some((c) => c[7] === 'REH')) l = u.btn(HOME); ok(u.has(l, 'REH', 'ENS'), 'after a restart: Spanish still');
+l = u.btn(MENU); ok(u.has(l, 'REH', 'ENSAYO'), 'STAGE in Spanish'); u.png('stage-es');
+u = unit(); l = u.run(0.1); if (!l.some((c) => c[7] === 'REH')) l = u.btn(HOME); ok(u.has(l, 'REH', 'ENSAYO'), 'after a restart: Spanish still');
 toPage(u); l = u.touch(300, 90); ok(u.has(l, 'KO') || u.has(l, 'JA'), 'a touch chooses (second column)');
 u.btn(LEFT); ok(['ja', 'ko', 'it', 'pt'].includes(code()), 'leaving the page writes it: ' + code());
 u.btn(RIGHT); for (let i = 0; i < 12; i++) l = u.enc(0, -1);
