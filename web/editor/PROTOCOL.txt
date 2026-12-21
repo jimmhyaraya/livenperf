@@ -85,15 +85,18 @@ web/editor/test/layout.mjs compares the editor's offsets with lnp_song.c on ever
    - Object 1 (persist_t): LOWCUT u32 at 8, the lights word at 84 (bits 0-3 LIGHTS, 11 USB FULL; 12-13 SYNC, 14 OUT,
      15/21-25 IN: not touched). Written LIST, GET, change, PUT in a row (GET is the last LIST's snapshot); applied at once;
      the SMK's wheels after 88 are the unit's (settings_restore).
-     2.3: the drums' TUNE / DECAY of 16 kits appended (dtw_kit[16]: kit + 1, 0 free; dtw[16][16]: TUNE & 15 | DECAY << 4),
-     272 B after the SMK's wheels (after the lights' word's block on the FM-1). An older record without them is accepted
-     and the unit keeps its own table.
+     2.3: object 1 is the same as 2.2's. The drums' TUNE / DECAY of 16 kits is kept at the end of the unit's own
+     settings record, not in object 1: a backup does not carry it and a restore keeps the receiving unit's table.
    - Object 97 (2.0, Core 1, PR #39): GLO > VELO: 0x76, n, n x {CURVE 0-4, MIN 1-127, MAX 1-127} (the engines in order,
      the last the drums), a sum (s = 0x5A; s = (s * 31 + b) & 255 over every byte before it). rc 2 if anything is off;
      a unit without it: not listed, begin rc 5.
    - Object 98 (2.3): GLO's globals the working project carries: 'G', 1, n (3), 0, then n int16 little-endian: CLICK,
      TUNE, DUCK (10 B). PUT: the marker, 1, n >= 3, the length 4 + 2n and each value in its range, else rc 2; only
      these three are set. A unit without it (2.2 and older): not listed, begin rc 5.
+     2.3.1: CLICK is 0 (OFF) or 2 (ON), what GLO offers: 1 (SLOOP's REC, silent here) is rc 2, and GET sends a stored
+     1 as 0. The PUT writes the working project before it answers: rc 0 once stored (nothing written when the working
+     project is already stored), rc 4 if the write failed (the values taken all the same, as 50 and 97); 2.3 answered rc 0
+     at once and wrote with the autosave later. TUNE -50..50, DUCK 0..127 as before.
 
 9. Ports: long replies in pieces (2.0; the VIBE, the Orange Pi)
 --------------------------------------------------------------

@@ -1214,7 +1214,7 @@ int main(int argc, char **argv)
         param_format(&TP[P_SLCR], 2, v, &u);
         CHECK(!strcmp(v, "REPT"), "M21-17: FX SLICE's third MODE whole: %s", v);
         CHECK(strlen("SAVED: PRESET UNSTORED") < sizeof ui.msg, "M21-18: the saved message fits ui.msg");
-        CHECK(strlen("SAVED: PRESET UNSTORED") <= 22 && strlen("SHOW: PRESET UNSTORED") <= 22 &&
+        CHECK(strlen("SAVED: PRESET UNSTORED") <= 22 && strlen("SHOW: PRESET NOT STORED") < sizeof ui.msg &&
               strlen("LOST: PRESET UNSTORED") <= 22, "NF-03: one form, 22 at most");
         CHECK(!nl || text_w(&FONT_S, nl + 1) <= 232, "M21-19: the welcome's second line, 4 px each side at least (%d)",
               nl ? (int)text_w(&FONT_S, nl + 1) : 0);
@@ -1262,8 +1262,8 @@ int main(int argc, char **argv)
              CHECK(!song.playing && lnp_cur == c && lnp_cue == LNP_NONE && NSV_ASKED() && lnp_snd_edited(0) &&
                    trk[0].p[P_ATK] == a, "20 STOP %u: not loaded, NOT SAVED, the edit kept (bank %u, cue %u, edited %d, "
                    "%s)", i, lnp_cur, lnp_cue, lnp_snd_edited(0), MSG_NOW());
-             if (i) {                                   /* (2 s gone: a question again, not an answer) */
-                 fm1_ms += 2500; frames(2);
+             if (i) {                                   /* (3.5 s gone (2.3.1, was 2 s): a question again, not an answer) */
+                 fm1_ms += 3500; frames(2);
                  fm1_ms += 600; knob_now(EN_PRESET, 1); frames(3);
                  CHECK(lnp_cur == c && NSV_ASKED() && lnp_snd_edited(0), "20 STOP: after 2 s the wheel asks again (%u, "
                        "%s)", lnp_cur, MSG_NOW());

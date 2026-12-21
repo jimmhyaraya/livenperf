@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF 2.3 (Jim 2026-12-19: "if the kits are different, their sounds are different"): the drums' TUNE and DECAY
- * (drums.c drum_tune / drum_dec, DRUM 4/4) belong to the kit. 16 kits remembered with the settings (project.c
- * persist_t dtw_kit / dtw, the RAM copy lnp_dtw_kit / lnp_dtw_v): a byte a drum, TUNE (4 bits, -8..7) | DECAY (3 bits,
+ * (drums.c drum_tune / drum_dec, DRUM 4/4) belong to the kit. 16 kits remembered with the settings (project.c: the
+ * settings object's last part, after the MIDI part, only once a kit is tuned; the RAM copy lnp_dtw_kit / lnp_dtw_v): a byte a drum, TUNE (4 bits, -8..7) | DECAY (3 bits,
  * -4..3) << 4; the kit + 1 (0 free), the most recent first. drum_tune / drum_dec stay the kit playing's values, as
  * every reader has them: lnp_dtw_poll (each frame) gives a kit chosen its own (a bank's, a knob's) and keeps an edit
  * in its kit's row. A 17th kit is not tuned (Jim: a tuning is never dropped but by its user): its drums stay as the
@@ -80,11 +80,31 @@ UI_SMALL static void lnp_dtw_keep(uint32_t kit)         /* the drums' values int
     }
     settings_later = 1;                                  /* (project.c: written stopped and quiet) */
 }
+UI_SMALL static void lnp_dtw_sane(void)                 /* (Auditor L1) a stored table: a row of no kit, or a kit's
+                                                          * second row, dropped; the rows kept in order, the free last */
+{
+    uint32_t i, j, n = 0;
+    for (i = 0; i < LNP_DTW_N; i++) {
+        uint32_t k = lnp_dtw_kit[i], ok = k && k <= DRUM_KITS;
+        for (j = 0; ok && j < n; j++)
+            ok = lnp_dtw_kit[j] != k;
+        if (!ok)
+            continue;
+        if (n != i) {
+            lnp_dtw_kit[n] = (uint8_t)k;
+            memcpy(lnp_dtw_v[n], lnp_dtw_v[i], sizeof lnp_dtw_v[0]);
+        }
+        n++;
+    }
+    for (i = n; i < LNP_DTW_N; i++)
+        lnp_dtw_kit[i] = 0, memset(lnp_dtw_v[i], 0, sizeof lnp_dtw_v[0]);
+}
 UI_SMALL static void lnp_dtw_poll(void)                 /* each frame (lnp_poll) */
 {
     uint32_t k = drum_kit();
-    if (lnp_dtw_load) {                                  /* (a backup's settings taken: their values for this kit) */
+    if (lnp_dtw_load) {                                  /* (the settings' table read at power-on: this kit's values) */
         lnp_dtw_load = 0;
+        lnp_dtw_sane();
         lnp_dtw_last = (uint8_t)k;
         lnp_dtw_give(k);
         return;

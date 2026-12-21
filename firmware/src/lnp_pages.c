@@ -2605,8 +2605,9 @@ UI_SMALL static int lnp_act_knob(uint32_t slot, int32_t steps)
     if (!t)
         return 0;
     if (slot == 3u) {
-        lnp_act = (uint8_t)((((int32_t)lnp_act + steps) % (int32_t)t->n + (int32_t)t->n) % (int32_t)t->n);   /* (2.0, QA
-                                                          * VIBE D12, the coordinator: the list goes round) */
+        lnp_act = (uint8_t)clamp((int32_t)(lnp_act % t->n) + steps, 0, (int32_t)t->n - 1);   /* (2.3, QA MU-04: the list
+                                                          * stops at its ends, as the other knobs: a detent left of the first
+                                                          * is never ERASE / CLEAR; 2.0's VIBE D12 went round) */
         ui.arm = 0;
         lnp_lconf = 0;                                   /* (1.1: USER's TO asked, another action: not asked) */
         lnp_gen++;
@@ -2619,6 +2620,8 @@ UI_SMALL static const char *lnp_act_name(const lnp_acts_t *t)   /* KNOB 4's acti
     uint32_t a = t->a[lnp_act % t->n] >> 3;
     return t->g == GR_UNAME && a == LA_SAVE ? "DONE"     /* (QA NV-05: no action is called SAVE; LA_SAVE reads STORE, */
          : t->g == GR_LLIB && a == LA_ENTER ? "OPEN"     /* the name's DONE; 2.1, UX: BANKS' ENTER opens the bank) */
+         : t->g == GR_LNAME && a == LA_ENTER ? "DONE"    /* (2.3.1, QA L231-4: NAME's ENTER is done with it, the
+                                                          * letters turned on KNOB 2 and 3) */
          : LNP_AN[a];
 }
 UI_SMALL static uint32_t lnp_act_now(void)              /* (2.3) GROOVE's action: 0 none, 1 STORE, 2 CLEAR */
@@ -2808,7 +2811,7 @@ UI_SMALL static int lnp_drum_held(uint32_t role)
     lnp_dq_t = now;
     if (lnp_show || !lnp_grv_edited())
         return 0;
-    if (lnp_nsv && lnp_nsv_key == key && (int32_t)(now - lnp_nsv) <= 2000) {
+    if (lnp_nsv_shown() && lnp_nsv_key == key) {
         if (!rest)
             return 1;                                    /* (the turn that asked: not its answer) */
         lnp_nsv = 0, lnp_nsv_key = 0;
@@ -2879,6 +2882,10 @@ UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
     *u = s + 1u;
     return rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "GROOVE NOT SAVED" : 0;
 }
+UI_SMALL static int lnp_grv_noroom(const char *gm)    /* (2.3.1) lnp_grv_keep's no room: nothing saved with it */
+{
+    return str_eq(gm, "NO FREE USER GROOVE") || str_eq(gm, "GROOVES FULL: CLEAR ONE");
+}
 UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE: KNOB 1 the bank's drums (loaded), KNOB 2
                                                                   * the USER, STORE into it, CLEAR it (SAVE twice) */
 {
@@ -2897,6 +2904,12 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
     }
     if (steps <= 0)
         return;
+    if (lnp_audio_busy() || lnp_show) {              /* (2.3, Auditor B2: STORE, CLEAR write the flash: stopped only,
+                                                      * as any save; nothing done, nothing armed) */
+        ui.arm = 0;
+        ui_message(slot == 2u ? "STOP TO STORE" : "STOP TO CLEAR");
+        return;
+    }
     if (slot == 2u) {                                /* STORE: the drum steps into this USER (full: SAVE twice) */
         if (lnp_ugr(us) && !lnp_armed(0xDAu, "STORE"))   /* (the USER named after it: 23 letters) */
             return;
@@ -2935,7 +2948,8 @@ UI_SMALL static void lnp_knob_pat(uint32_t slot, int32_t steps) /* REC on / off,
         arp_plen[ti] = 0;
         ui_message("PAT CLEARED");
     } else if ((slot == 4u || slot == 5u) && steps > 0 && !arp_plen[ti]) {
-        ui_message(slot == 4u ? "NOTHING TO UNDO" : "PAT EMPTY");   /* (said, not silent: Jim J4) */
+        ui_message("PAT EMPTY");                     /* (said, not silent: Jim J4; 2.3.1, the coordinator: not "NOTHING
+                                                      * TO UNDO", SAVE's undo not named) */
     } else if (slot == 1u) {                         /* MODE: PAT / OFF (KNOB 2; KNOB 4 is ACTION) */
         TSEL->p[P_AMODE] = (int16_t)(steps > 0 ? AM_PAT : AM_OFF);
     } else if (slot == 2u) {                         /* (0.9, Jim) BANK: none (1.2.3; was OWN), P01.. the bank's, heard */
@@ -3434,9 +3448,21 @@ UI_SMALL static void lnp_pon_save(void)
  * that plays it changes): other banks play it too, so the question names it and the banks, "STORE U12: IN 3 BANKS"
  * (this one counted; ERASE's count, lnp_user_in). Only here: the question as it was. The sound asked about is the
  * track's own, the one heard given back first (as STORE does) */
+UI_SMALL static void lnp_store_qtxt(char *b, const char *l, uint32_t o)   /* "STORE U12: IN 3 BANKS": b holds 28 */
+{
+    char c[4];
+    fmt_int(c, (int32_t)o + 1);
+    str_cpy(b, "STORE ", 28);
+    str_cpy(b + str_len(b), l, 28 - str_len(b));
+    if (6u + str_len(l) + 5u + str_len(c) + 6u < sizeof ui.msg)   /* (the colon where it fits: "STORE U714 IN 27 BANKS") */
+        str_cpy(b + str_len(b), ":", 28 - str_len(b));
+    str_cpy(b + str_len(b), " IN ", 28 - str_len(b));
+    str_cpy(b + str_len(b), c, 28 - str_len(b));
+    str_cpy(b + str_len(b), " BANKS", 28 - str_len(b));
+}
 UI_SMALL static void lnp_store_q(uint32_t t)
 {
-    char b[28], l[5], c[4];
+    char b[28], l[5];
     uint32_t k, o;
     if (ui.arm != 0xD6u)
         return;
@@ -3444,14 +3470,7 @@ UI_SMALL static void lnp_store_q(uint32_t t)
     if (!lnp_snd_edited(t) || (k = user_of(TSEL)) >= UP_SLOTS || !(o = lnp_user_in(k, lnp_cur)))
         return;
     up_slot_label(l, k);
-    fmt_int(c, (int32_t)o + 1);
-    str_cpy(b, "STORE ", sizeof b);
-    str_cpy(b + str_len(b), l, sizeof b - str_len(b));
-    if (6u + str_len(l) + 5u + str_len(c) + 6u < sizeof ui.msg)   /* (the colon where it fits: "STORE U714 IN 27 BANKS") */
-        str_cpy(b + str_len(b), ":", sizeof b - str_len(b));
-    str_cpy(b + str_len(b), " IN ", sizeof b - str_len(b));
-    str_cpy(b + str_len(b), c, sizeof b - str_len(b));
-    str_cpy(b + str_len(b), " BANKS", sizeof b - str_len(b));
+    lnp_store_qtxt(b, l, o);
     ui_message(b);
 }
 /* (2.1, QA fuzz B) STORE put the player on place n: the bank's chosen place now, as PUT IN BANK records it (loaded
@@ -3467,6 +3486,205 @@ UI_SMALL static void lnp_store_chosen(uint32_t n, uint32_t t)
         lnp_set_touch();
     }
 }
+/* (2.3, QA MU-01 / smk-fm1 G1 on 2.2) BANK PRESETS' KNOB 1 (and the presets' wheel there, its steps: lnp_lists_wheel)
+ * heard row n over the preset its player holds, edited and not stored: as a bank change, "NOT SAVED: AGAIN TO GO" first
+ * (lnp_nsv_ask: any other control a no, lnp_nsv_touch); the turn that asked never answers it, a detent after
+ * LNP_DQ_REST within the 2 s does (as GROOVE's, lnp_drum_held). A row already heard over it (lnp_pv): asked before. 1:
+ * held */
+UI_SMALL static int lnp_pv_held(uint32_t n)
+{
+    static uint32_t t0;
+    const lnp_song_t *s = lnp_song(lnp_cur);
+    uint32_t now = fm1_ms, rest = now - t0 >= LNP_DQ_REST, key = LNP_NS_KNOB(EN_K1) << 16 | 0x3E00u, o, ti;
+    t0 = now;
+    if (lnp_show || n >= LNP_SNDS || lnp_snd_kind(s, n) != LNP_SND_PART)
+        return 0;                                    /* (an empty place heard nowhere; the drums: no preset's edit) */
+    o = lnp_pv_osel ? lnp_pv_osel - 1u : song.sel;
+    ti = o < NPART ? o : 0u;
+    if ((lnp_pv.on && lnp_pv.trk == ti) || !lnp_snd_edited(ti))
+        return 0;
+    if (lnp_nsv_shown() && lnp_nsv_key == key) {
+        if (!rest)
+            return 1;                                /* (the turn that asked: not its answer) */
+        lnp_nsv = 0, lnp_nsv_key = 0;
+        if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+            ui.msg_t = 0;
+        return 0;
+    }
+    lnp_nsv_ask(key);
+    return 1;
+}
+/* (2.3.1) STORE: track t's sound into place n (BANK PRESETS' KNOB 4 STORE; SAVE held on a preset's pages, UX's
+ * guardado-2.3.1 B): edited, into its own USER sound or, a factory preset, the first free one, which place n then
+ * plays; *ko the USER slot written (UP_SLOTS: none, the place only). The failures said here; USER FULL by the caller */
+enum { LNP_STO_OK, LNP_STO_NOPLACE, LNP_STO_FULL, LNP_STO_FAIL };
+UI_SMALL static int lnp_store_do(uint32_t n, uint32_t t, uint32_t *ko)
+{
+    char nm[16], b[24];
+    uint32_t k = UP_SLOTS, u0 = TSEL->user;
+    int mine = user_of(TSEL) < UP_SLOTS, own = 0;   /* its own USER sound; own: place n on it already (written
+                                                     * first) */
+    lnp_pv_end(1);                               /* (the track's own sound, not one heard) */
+    if (lnp_snd_edited(t)) {                     /* (2.1, the coordinator: a place is a preset or USER sound by
+                                                  * reference, an edit is kept in a USER sound: its own, or a new
+                                                  * one for a factory preset, which the place then plays; as the
+                                                  * VIBE's STORE, VB-01) */
+        k = mine ? user_of(TSEL) : lnp_ufree();
+        if (k >= UP_SLOTS)
+            return LNP_STO_FULL;
+        own = mine && lnp_su(&lnp_song(lnp_cur)->snd[n]) == k + 1u;
+        if (own && lnp_put_snd(n, t) != 0) {     /* (risks R1: its own USER sound on place n already: the place
+                                                  * first, as it plays it, so a write that fails leaves both as
+                                                  * they were; 2.2, Auditor L1 of 2.1: onto another place, the USER
+                                                  * sound first, that place's old sound is not lost to a USER write
+                                                  * that fails) */
+            ui_message("STORE FAILED");
+            lnp_gen++;
+            return LNP_STO_FAIL;
+        }
+        if (up_store(k, lnp_up_name(nm)) != 0 || !up_used(k)) {
+            if (own) {                           /* (the place written, on it as before; the edit still not
+                                                  * stored) */
+                lnp_snd_stored(n, t);
+                lnp_store_chosen(n, t);
+                str_cpy(b, "STORE FAILED: ", sizeof b), up_slot_label(b + 14, k);
+                ui_message(b);
+            } else {                             /* (nothing written) */
+                ui_message("STORE FAILED");
+            }
+            lnp_gen++;
+            return LNP_STO_FAIL;
+        }
+        TSEL->user = (uint16_t)(k + 1u);         /* (its values as stored: not edited, no NOT SAVED) */
+    }
+    if (own || lnp_put_snd(n, t) == 0) {
+        lnp_snd_stored(n, t);
+        lnp_store_chosen(n, t);
+        *ko = k;
+        return LNP_STO_OK;
+    } else if (k < UP_SLOTS && mine) {           /* (2.2, L1: its own USER sound, stored, place n as it was) */
+        *ko = k;
+        return LNP_STO_NOPLACE;
+    } else if (k < UP_SLOTS) {                   /* (risks R1: the new USER sound no place plays: gone again, the
+                                                  * player on its preset as before, the edit still there; 2.2, L1:
+                                                  * an erase that fails too leaves it, said, to be erased) */
+        TSEL->user = u0;
+        if (up_put(k, 0, 0) != 0) {
+            str_cpy(b, "STORE FAILED: ", sizeof b), up_slot_label(b + 14, k);
+            str_cpy(b + str_len(b), " LEFT", sizeof b - str_len(b));
+            ui_message(b);
+        } else {
+            ui_message("STORE FAILED");
+        }
+    } else {
+        ui_message("STORE FAILED");
+    }
+    return LNP_STO_FAIL;
+}
+/* (2.3.1, Jim; UX guardado-2.3.1 B) SAVE held on a preset's own pages (ENV, LFO, the track's FX, SEL, EDIT, ARP and
+ * ARP 2), its sound edited: STORE as BANK PRESETS' (a factory preset into the first free USER sound, the place on it;
+ * its own USER sound written over), then the bank. A USER sound other banks play: asked first ("STORE U01: IN 3
+ * BANKS"), SAVE again does it (0xC9). No USER free: said, nothing saved, the edit kept. 0: not this case (the bank's
+ * save as ever: another page, the drums, nothing edited) */
+#define LNP_ARM_PSAVE 0xC9u
+UI_SMALL static int lnp_on_preset_page(void)
+{
+    const page_t *pg = cur_page();
+    if (lnp_stage || ui.home || ui.menu || song.sel >= NPART || is_drum(TSEL))
+        return 0;
+    return pg->fam == FAM_ENV || pg->fam == FAM_LFO || (pg->fam == FAM_FX && pg->scope == SC_TRACK) ||
+           pg->fam == FAM_SCL || pg->fam == FAM_EDIT || (pg->fam == FAM_ARP && pg->graph == GR_NONE);
+}
+/* (2.3.1, Auditor L1) SAVE held's store question (LNP_ARM_PSAVE, lnp_stage.c's LNP_ARM_GSAVE) answered only where it
+ * was asked: the bank, the track, the page, the row; elsewhere SAVE is SAVE again, not a yes to another USER sound */
+static uint32_t lnp_sarm_at;
+UI_SMALL static uint32_t lnp_sarm_ctx(void)
+{
+    return (lnp_cur & 0xFFu) << 24 | (song.sel & 0xFu) << 20 | (uint32_t)ui.page << 12 | (lnp_snd_sel & 0x3Fu) << 4 |
+           (uint32_t)(lnp_stage != 0) << 2 | (uint32_t)(ui.home != 0) << 1 | (uint32_t)(ui.menu != 0);
+}
+UI_SMALL static void lnp_sarm(uint32_t id)              /* the question armed, here */
+{
+    ui.arm = (uint8_t)id, ui.arm_t = UI_ARM_T;
+    lnp_sarm_at = lnp_sarm_ctx();
+}
+UI_SMALL static int lnp_sarm_is(uint32_t id)            /* armed, and still where it was asked */
+{
+    return ui.arm == id && lnp_sarm_at == lnp_sarm_ctx();
+}
+UI_SMALL static int lnp_preset_save(void)
+{
+    uint32_t t = song.sel, n, k, o, ko = UP_SLOTS;
+    char b[28], l[5];
+    int mine, rc, lsnd = lnp_cur != LNP_NONE && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_LSND;
+    if (lnp_cur == LNP_NONE || (!lsnd && !lnp_on_preset_page()) || !lnp_snd_edited(t))
+        return 0;
+    if (lsnd && (t >= NPART || lnp_pv_osel || (lnp_pv.on && lnp_pv.trk == t) || lnp_tsnd[t % 3u] != lnp_snd_sel))
+        return 0;                                        /* (2.3.1, the coordinator: BANK PRESETS, the row marked the
+                                                          * edited preset the track plays, not one heard: it as well) */
+    n = lnp_tsnd[t % 3u];
+    if (n >= LNP_SNDS || lnp_snd_kind(lnp_song(lnp_cur), n) != LNP_SND_PART)
+        return 0;
+    k = user_of(TSEL);
+    mine = k < UP_SLOTS;
+    if (mine && (o = lnp_user_in(k, lnp_cur)) != 0u && !lnp_sarm_is(LNP_ARM_PSAVE)) {
+        up_slot_label(l, k);
+        lnp_store_qtxt(b, l, o);
+        lnp_sarm(LNP_ARM_PSAVE);
+        lnp_say_saved(b);
+        ui.msg_t = UI_ARM_T;
+        return 1;
+    }
+    ui.arm = 0, ui.arm_t = 0;
+    rc = lnp_store_do(n, t, &ko);
+    if (rc == LNP_STO_FULL) {
+        lnp_say2("NO FREE USER PRESET", "FREE ONE IN ALL PRESETS");
+        return 1;
+    }
+    if (rc == LNP_STO_FAIL)
+        return 1;
+    up_slot_label(l, ko < UP_SLOTS ? ko : k);
+    if (lnp_grv_edited()) {                              /* (the GRID edited too: with the bank, as SAVE held anywhere; */
+        uint32_t u = 0;                                  /* 2.3.1, the coordinator: no room for its groove, the bank */
+        const char *gm = lnp_grv_keep(&u);               /* not saved, the preset stored) */
+        if (gm && lnp_grv_noroom(gm)) {
+            str_cpy(b, "PRESET ", sizeof b);
+            str_cpy(b + 7, l, sizeof b - 7);
+            str_cpy(b + str_len(b), " SAVED", sizeof b - str_len(b));
+            lnp_say2(b, gm);
+            return 1;
+        }
+    }
+    if (lnp_put(lnp_cur, 1) != 0) {
+        ui_message("SAVE FAILED");
+        return 1;
+    }
+    lnp_set_save();
+    if (mine) {
+        str_cpy(b, "PRESET ", sizeof b);
+        str_cpy(b + 7, l, sizeof b - 7);
+        str_cpy(b + str_len(b), " SAVED", sizeof b - str_len(b));
+    } else {
+        str_cpy(b, "PRESET SAVED AS ", sizeof b);
+        str_cpy(b + 16, l, sizeof b - 16);
+    }
+    lnp_say2(b, "BANK SAVED");
+    return 1;
+}
+/* (2.3.1, UX guardado-2.3.1 C2) how many banks but skip play USER groove s (their stored parts' drums on it) */
+UI_SMALL static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip)
+{
+    uint32_t i, j, c = 0, g = LNP_NGROOVE + 1u + s;
+    for (i = 0; i < LNP_SONGS; i++) {
+        const lnp_scn_t *sc = i != skip && lnp_used(i) ? lnp_scn_of(i) : 0;
+        for (j = 0; sc && j < LNP_SCN; j++)
+            if (sc[j].used == LNP_SCN_USED && (sc[j].drum & 1u) && lnp_scn_groove(&sc[j]) == g) {
+                c++;
+                break;
+            }
+    }
+    return c;
+}
 UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
 {
     const lnp_song_t *s = lnp_song(lnp_cur);
@@ -3474,10 +3692,18 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
     if (lnp_cur == LNP_NONE)
         return;
     if (slot == 0u) {
-        lnp_snd_sel = (uint8_t)clamp((int32_t)lnp_snd_sel + steps, 0, LNP_SNDS - 1);
+        uint32_t to = (uint32_t)clamp((int32_t)lnp_snd_sel + steps, 0, LNP_SNDS - 1), h;
+        if (to == lnp_snd_sel || lnp_pv_held(to))    /* (2.3, QA MU-01: the end stop nothing; over an edit, asked) */
+            return;
+        lnp_snd_sel = (uint8_t)to;
         ui.arm = 0;
         lnp_pv_keys(lnp_snd_kind(s, lnp_snd_sel));   /* (the keys play the track that sounds) */
-        lnp_pv_hear(lnp_snd_sel);                    /* (heard as it is picked, given back on leaving) */
+        h = song.sel < NPART ? song.sel : 0u;
+        if (lnp_pv.on && lnp_pv.trk == h && lnp_pv.tsnd == to && lnp_snd_kind(s, to) == LNP_SND_PART)
+            lnp_pv_end(1);                           /* (2.3, QA MU-01: its own row again, its sound as it was there,
+                                                      * the edit with it) */
+        else
+            lnp_pv_hear(lnp_snd_sel);                /* (heard as it is picked, given back on leaving) */
     } else if (slot == 2u) {                         /* LEVEL: the sound's, on the track that plays it (MIX gone) */
         uint32_t h = lnp_snd_trk(n);
         if (h >= NTRK) {                             /* (2.0, QA VIBE D9, the coordinator: a sound on no player, its
@@ -3536,7 +3762,7 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
         } else {
             lnp_entm ^= (uint16_t)(1u << n);         /* (the song's: saved with it, lnp_capture) */
             ui_message(LNP_ENTRY(n) ? "ENTRY: ARP ON THE 1" : "ENTRY: NOW");   /* (1.2: the arp waits, not the sound) */
-            ui.msg_t = 90;                               /* (1.1.1: long enough to be read, Jim on the Elite) */
+            ui.msg_t = LNP_MSG_STAGE;                               /* (1.1.1: long enough to be read, Jim on the Elite) */
         }
     } else if (slot == 6u && lnp_snd_kind(s, n) != LNP_SND_PART) {   /* (2.1, QA F21-03: INIT is the row's, as STORE and
                                                       * CLEAR: no question on an empty place, nor on the drums) */
@@ -3559,70 +3785,21 @@ UI_SMALL static void lnp_knob_snd(uint32_t slot, int32_t steps)
     } else if (slot == 5u && !lnp_armed(0xD6u, "STORE")) {
         lnp_store_q(t);                              /* (2.1, risks R1: a USER sound other banks play too, named) */
     } else if (slot == 5u) {                         /* STORE: the selected track's sound into sound n */
-        char nm[16], b[24];
-        uint32_t k = UP_SLOTS, u0 = TSEL->user;
-        int mine = user_of(TSEL) < UP_SLOTS, own = 0;   /* its own USER sound; own: place n on it already (written
-                                                         * first) */
-        lnp_pv_end(1);                               /* (the track's own sound, not one heard) */
-        if (lnp_snd_edited(t)) {                     /* (2.1, the coordinator: a place is a preset or USER sound by
-                                                      * reference, an edit is kept in a USER sound: its own, or a new
-                                                      * one for a factory preset, which the place then plays; as the
-                                                      * VIBE's STORE, VB-01) */
-            k = mine ? user_of(TSEL) : lnp_ufree();
-            if (k >= UP_SLOTS) {
-                ui_message("USER FULL");
-                lnp_gen++;
-                return;
-            }
-            own = mine && lnp_su(&lnp_song(lnp_cur)->snd[n]) == k + 1u;
-            if (own && lnp_put_snd(n, t) != 0) {     /* (risks R1: its own USER sound on place n already: the place
-                                                      * first, as it plays it, so a write that fails leaves both as
-                                                      * they were; 2.2, Auditor L1 of 2.1: onto another place, the USER
-                                                      * sound first, that place's old sound is not lost to a USER write
-                                                      * that fails) */
-                ui_message("STORE FAILED");
-                lnp_gen++;
-                return;
-            }
-            if (up_store(k, lnp_up_name(nm)) != 0 || !up_used(k)) {
-                if (own) {                           /* (the place written, on it as before; the edit still not
-                                                      * stored) */
-                    lnp_snd_stored(n, t);
-                    lnp_store_chosen(n, t);
-                    str_cpy(b, "STORE FAILED: ", sizeof b), up_slot_label(b + 14, k);
-                    ui_message(b);
-                } else {                             /* (nothing written) */
-                    ui_message("STORE FAILED");
-                }
-                lnp_gen++;
-                return;
-            }
-            TSEL->user = (uint16_t)(k + 1u);         /* (its values as stored: not edited, no NOT SAVED) */
-        }
-        if (own || lnp_put_snd(n, t) == 0) {
-            lnp_snd_stored(n, t);
-            lnp_store_chosen(n, t);
+        char b[24];
+        uint32_t k = UP_SLOTS;
+        int rc = lnp_store_do(n, t, &k);
+        if (rc == LNP_STO_OK) {
             str_cpy(b, "PRESET STORED", sizeof b);
             if (k < UP_SLOTS)
                 str_cpy(b + 13, " IN ", sizeof b - 13), up_slot_label(b + 17, k);
-            ui_message(b);
-        } else if (k < UP_SLOTS && mine) {           /* (2.2, L1: its own USER sound, stored (the player on it, its
+            lnp_say_saved(b);                        /* (2.3.1, QA L231-1: a USER's number, 2.5 s) */
+        } else if (rc == LNP_STO_NOPLACE) {          /* (2.2, L1: its own USER sound, stored (the player on it, its
                                                       * place plays it), place n as it was: said) */
             up_slot_label(b, k), str_cpy(b + str_len(b), " STORED, NOT PLACED", sizeof b - str_len(b));
-            ui_message(b);
-        } else if (k < UP_SLOTS) {                   /* (risks R1: the new USER sound no place plays: gone again, the
-                                                      * player on its preset as before, the edit still there; 2.2, L1:
-                                                      * an erase that fails too leaves it, said, to be erased) */
-            TSEL->user = u0;
-            if (up_put(k, 0, 0) != 0) {
-                str_cpy(b, "STORE FAILED: ", sizeof b), up_slot_label(b + 14, k);
-                str_cpy(b + str_len(b), " LEFT", sizeof b - str_len(b));
-                ui_message(b);
-            } else {
-                ui_message("STORE FAILED");
-            }
-        } else {
-            ui_message("STORE FAILED");
+            lnp_say_saved(b);
+        } else if (rc == LNP_STO_FULL) {
+            ui_message("USER FULL");
+            lnp_gen++;
         }
     } else if (slot == 3u && lnp_snd_kind(s, n) != LNP_SND_EMPTY && lnp_armed(0xD7u, "CLEAR")) {
         uint32_t i, j;
@@ -3821,7 +3998,9 @@ UI_SMALL static void lnp_knob_lib(uint32_t slot, int32_t steps)
         return;
     if (slot == 1u && lnp_used(lnp_slot) && lnp_armed(0xD1u, "LOAD")) {
         lnp_go(lnp_slot);
-    } else if (slot == 2u && lnp_used(lnp_slot) && lnp_armed(0xD2u, "ERASE")) {
+    } else if (slot == 2u && lnp_used(lnp_slot) && lnp_armed(0xD2u, lnp_slot == lnp_cur ? "ERASE LOADED" : "ERASE")) {
+                                                     /* (2.3, QA M4 on 2.2: the bank loaded named so, "AGAIN: ERASE
+                                                      * LOADED B01", 23; playing: STOP TO SAVE, lnp_armed) */
         if (lnp_put(lnp_slot, 0) == 0) {
             if (lnp_cur == lnp_slot)
                 lnp_cur = LNP_NONE;

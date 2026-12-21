@@ -406,6 +406,13 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stage22_${b%%:*}" tests/lnp_stage22_test.c -lm &&
     run "LIVEnPERF 2.2 (${b%%:*}): STAGE at 1 m: the bank in its colour, the amber band, the knobs, the bank line, no bulb, SHOW" "$OUT/lnp_stage22_${b%%:*}"
 done
+# LIVEnPERF 2.3.1 (Jim; UX guardado-2.3.1): SAVE held saves what is on the screen (a preset's page: the preset, then
+# the bank), says what and where in two messages, asks over a USER sound other banks play; the messages' times
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_231s_${b%%:*}" tests/lnp_231s_test.c -lm &&
+    run "LIVEnPERF 2.3.1 (${b%%:*}): SAVE held: the preset on its pages (U01 new or its own, asked over other banks), else the bank; two messages; their times" "$OUT/lnp_231s_${b%%:*}"
+done
 # LIVEnPERF 2.3 (UX bateria-propuesta-2.3): the drums' branch, FM-1 and SMK-37, ASan + UBSan: GROOVE's KNOB 1 loads (OFF,
 # KEYS, the grooves), the GRID the bank's groove or what to do, EDITED and SAVE held into a USER, NOT SAVED before the
 # groove changes, KNOB 4 STORE / CLEAR, HOME back where the drums were opened (four ways), SEQ round the four pages
@@ -413,6 +420,31 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_drum23_${b%%:*}" tests/lnp_drum23_test.c -lm &&
     run "LIVEnPERF 2.3 (${b%%:*}): the drums: GROOVE loads, GRID, EDITED + SAVE held into a USER, NOT SAVED, STORE / CLEAR, HOME's origins, SEQ round" "$OUT/lnp_drum23_${b%%:*}"
+done
+# LIVEnPERF 2.3 (QA matriz v23, second pass): the bank's header saved once, not at every knob step (M2), ASan + UBSan
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_qa23b_${b%%:*}" tests/lnp_qa23b_test.c -lm &&
+    run "LIVEnPERF 2.3 (${b%%:*}): QA v23 b: the bank's header written once after a burst of knob steps" "$OUT/lnp_qa23b_${b%%:*}"
+done
+# LIVEnPERF 2.3 (QA on 2.2, matriz v23), FM-1 and SMK-37, ASan + UBSan: BANK PRESETS' KNOB 1 / presets' wheel over a
+# preset edited (NOT SAVED, the end stop nothing), ARP's edits the preset's, SAVE held on the GRID (a USER), a bank's
+# own drum level at power-on, ENGINE's RESET pad asked (SMK), ERASE LOADED named, NEW BANK's HOME keeps its name
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_qa23a_${b%%:*}" tests/lnp_qa23a_test.c -lm; then
+        run "LIVEnPERF 2.3 (${b%%:*}): QA 2.2's lost edits: BANK PRESETS asks NOT SAVED, ARP edited, GRID SAVE, drum level at power-on, RESET pad, ERASE LOADED, NEW BANK's HOME" "$OUT/lnp_qa23a_${b%%:*}"
+    fi
+done
+# LIVEnPERF 2.3.1 (the coordinator's list, the Auditor's notes on 2.3), FM-1 and SMK-37, ASan + UBSan: MIDI CC 120 turns
+# LATCH off and ends its arpeggio (123 keeps it), a channel's panic ends that channel's notes only and what its tracks
+# sent to MIDI OUT; GLO's CLICK / TUNE / DUCK written ~2 s after the touch (not playing); backup 98 answers once written,
+# CLICK 0 / 2 only; LNP_SEQ_UI=1: SLOOP's menu closed in the COUNT IN, WAIT 1 or SHOW writes nothing then
+for b in fm1: "smk:-DBOARD_SMK37=1" "seq:-DLNP_SEQ_UI=1"; do
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_231a_${b%%:*}" tests/lnp_231a_test.c -lm; then
+        run "LIVEnPERF 2.3.1 (${b%%:*}): CC 120 and LATCH, a channel's panic its own, GLO written in ~2 s, backup 98 once written, the menu's write" "$OUT/lnp_231a_${b%%:*}"
+    fi
 done
 # LIVEnPERF 2.0 (Jim 2026-12-17): FM6's algorithm drawn on the unit (the ALG cell, the knob's large view), ASan + UBSan
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \

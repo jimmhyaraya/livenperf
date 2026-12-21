@@ -295,7 +295,15 @@ UI_SMALL static void lnp_poll(void)
     }
     int lib = !ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LLIB;
     AUDIO_DUCK_TICK();                                   /* (1.4.2: the output back after a flash write, felucca.c) */
+    if (lnp_pan_lat) {                                   /* (2.3.1) a MIDI ALL SOUND OFF on LATCH's track (lnp_seq.c */
+        lnp_pan_lat = 0;                                 /* lnp_midi_panic): LATCH off, said */
+        if (lnp_latch) {
+            lnp_latch_off();
+            ui_message("LATCH OFF");
+        }
+    }
     lnp_dtw_poll();                                      /* (2.3: the drums' TUNE / DECAY, the kit's; lnp_dtw.c) */
+    lnp_mq_poll();                                       /* (2.3.1: a second message after the first, lnp_parts.c) */
     if (lib && !lib_was && lnp_cur != LNP_NONE && !lnp_lib_back)
         lnp_slot = lnp_cur, ui.force = 1;                /* (Jim N9: SONGS opens on the song loaded, as SETLIST; 2.1,
                                                           * QA N21-03: not back by HOME from a preset's page, its row) */
@@ -423,7 +431,10 @@ UI_SMALL static void lnp_poll(void)
         lnp_grid_sel = 0;
     }
     if (lnp_hdr_t0 && !lnp_audio_busy() && (!lnp_bg || (fm1_ms - ui_input_ms >= LNP_BG_IDLE && audio_quiet())) && !lnp_show &&
-        fm1_ms - lnp_hdr_t0 > 1500u && AUDIO_OUT_QUIET())   /* (1.2.3: the clock on, 30 s untouched, nothing sounding: Auditor R1; 1.4.2 silent;
-                                                          * 2.3: not under COUNT IN's clicks) */
+        (int32_t)(fm1_ms - lnp_hdr_t0) > 1500 && AUDIO_OUT_QUIET())   /* (1.2.3: the clock on, 30 s untouched, nothing sounding:
+                                                          * Auditor R1; 1.4.2 silent; 2.3: not under COUNT IN's clicks; 2.3, QA M2:
+                                                          * signed, t0 is (ms | 1): polled in the same even ms, unsigned gave
+                                                          * 0xFFFFFFFF, a save at every knob step) */
         lnp_put_hdr(lnp_cur);                            /* (SONG, NAME: by themselves, Jim O1 O2) */
+    lnp_nsv_gone();                                      /* (2.3.1: NOT SAVED's text gone, its question too) */
 }

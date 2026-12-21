@@ -59,7 +59,9 @@ PRODUCT = "FM-1_900"                # package identity; release builds are FM-1_
 BOARD = "fm1"                       # fm1 (default) or smk37: BOARD env or --board
 # identity of a release build: prefix + X + Y + Z. LIVEnPERF 1.1 (Jim 2026-12-11, The Firmware Hub): its own number,
 # 567 (L N P on a phone's keys) then the version, X.Y.Z one digit each (Z 0 when not given): FM-1_567110. Up to 1.0.1
-# it was Felucca's FM-1_9XY, which other firmwares use too. The update loader keeps "ota-FM-1_900" (Felucca's)
+# it was Felucca's FM-1_9XY, which other firmwares use too. The update loader kept "ota-FM-1_900" (Felucca's) up to
+# 2.3.1; from 2.3.2 an FM-1 release's is "ota-" + its identity, ota-FM-1_567232 (The Firmware Hub: Felucca's number is
+# other firmwares' too; build_loader). The SMK-37's and a development build's stay _900
 ID_OWN = "567"
 BOARD_PREFIX = {"fm1": "FM-1_" + ID_OWN, "smk37": "SMK-37 Pro_" + ID_OWN}
 BOARD_DEFS = {"fm1": [], "smk37": ["-DBOARD_SMK37=1"]}       # the FM-1 build gets no new flag (byte-identical)
@@ -170,6 +172,8 @@ def build_loader():
     LDR.mkdir(parents=True, exist_ok=True)
     src = FW / "loader"
     flags = [*CFLAGS, *BOARD_DEFS[BOARD], "-Ifirmware/hal", "-Ifirmware/src"]
+    if BOARD == "fm1" and PRODUCT.startswith(BOARD_PREFIX["fm1"]):   # (2.3.2) a release: the loader's own number
+        flags.append(f'-DFELUCCA_LDR_ID="ota-{PRODUCT}"')
     tc_all(("cc", "-c", src / "crt0_ldr.S", "-o", LDR / "crt0_ldr.o"),
            ("cc", *flags, "-c", src / "loader.c", "-o", LDR / "loader.o"))
     elf = LDR / "loader.elf"

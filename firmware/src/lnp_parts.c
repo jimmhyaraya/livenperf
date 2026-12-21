@@ -331,18 +331,31 @@ UI_SMALL static uint32_t lnp_scn_count(void)            /* scenes 1..n in use (s
  * them in the drum sound, as its track's P_LEVEL, P_REV and P_DLY (the GLO review, Jim 2026-12-04: a song's drums
  * their own level and sends). Linked both ways: what changed since the last look wins (KIT edits the G_ ones, FX (DR)
  * and a song's sound the track's); once a frame (lnp_poll) and around each capture and load */
+static const uint8_t LNP_DRL_G[3] = {G_DRLVL, G_DRREV, G_DRDLY}, LNP_DRL_P[3] = {P_LEVEL, P_REV, P_DLY};
+static int16_t lnp_drl_last[3] = {-1, -1, -1};
 UI_SMALL static void lnp_drlink(void)
 {
-    static const uint8_t G[3] = {G_DRLVL, G_DRREV, G_DRDLY}, P[3] = {P_LEVEL, P_REV, P_DLY};
-    static int16_t last[3] = {-1, -1, -1};
     uint32_t i;
     for (i = 0; i < 3u; i++) {
-        int16_t *g = &song.g[G[i]], *q = &trk[TRK_DRUM].p[P[i]];
-        if (*g != last[i] || *q == last[i])
+        int16_t *g = &song.g[LNP_DRL_G[i]], *q = &trk[TRK_DRUM].p[LNP_DRL_P[i]];
+        if (*g != lnp_drl_last[i] || *q == lnp_drl_last[i])
             *q = *g;
         else
             *g = (int16_t)clamp(*q, 0, 127);
-        last[i] = *g;
+        lnp_drl_last[i] = *g;
+    }
+}
+/* (2.3, QA C-04 on 2.2) a bank's drum sound just put on the drums (a bank loaded, the power-on's first too): its own
+ * level and sends win, whatever the settings hold (at the power-on the project's, the last bank's: lnp_drlink's "the
+ * last to change" had nothing seen yet and took them) */
+UI_SMALL static void lnp_drlink_own(void)
+{
+    uint32_t i;
+    for (i = 0; i < 3u; i++) {
+        int16_t *q = &trk[TRK_DRUM].p[LNP_DRL_P[i]];
+        *q = (int16_t)clamp(*q, 0, 127);
+        song.g[LNP_DRL_G[i]] = *q;
+        lnp_drl_last[i] = *q;
     }
 }
 /* (1.1, Jim 2026-12-11) what a song keeps of a sound of its own: the mix; the rest, the arpeggiator too (Jim
@@ -401,22 +414,37 @@ UI_SMALL static int lnp_snd_vals(uint32_t t, int16_t *v)   /* (2.1) track t's so
         v[P_ED_FLT] = pr->fenv;
         v[P_ED_FX] = preset_trim(tr->eng_req % NENGINES, tr->preset % e->npresets);
         v[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
-        for (i = 0; i < 4u; i++)
+        for (i = 0; i < 4u; i++) {
             v[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
+            v[P_AMODE + i] = (int16_t)(pr->arp[i] ? pr->arp[i] - 1 : TP[P_AMODE + i].def);   /* (2.3: its arp,
+                                                          * apply_preset_to's) */
+        }
         preset_extras(v, pr);
     }
     return 1;
+}
+/* (2.3, QA MU-02 / C-02 on 2.2) the arp is the sound's (lnp_sound_put: its own, lnp_arp_own): an edit of it is the
+ * sound's edit as ENV's (PRESET UNSTORED, NOT SAVED, its player kept); not on the bank's PAT (MODE PAT, the bank's
+ * arp: lnp_song_arp, lnp_unsaved), as stored or as it is now */
+UI_SMALL static int lnp_snd_arp_pat(uint32_t t)
+{
+    const lnp_song_t *s = lnp_cur != LNP_NONE ? lnp_song(lnp_cur) : 0;
+    return trk[t % NTRK].p[P_AMODE] == AM_PAT ||
+           (s && t < NPART && lnp_tsnd[t] < LNP_SNDS && s->snd[lnp_tsnd[t]].kind == LNP_SND_PART &&
+            LNP_SP(&s->snd[lnp_tsnd[t]], P_AMODE) == AM_PAT);
 }
 UI_SMALL static int lnp_snd_edited(uint32_t t)
 {
     const track_t *tr = &trk[t % NTRK];
     int16_t v[P_COUNT];
     uint32_t i, j;
+    int pat;
     if (!lnp_snd_vals(t, v))
         return 0;
+    pat = lnp_snd_arp_pat(t);
     for (i = 0; i < P_COUNT; i++) {
         int32_t x = tr->p[i];
-        if (param_kept(i) || lnp_song_prm(i) || arp_param(i))
+        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)))
             continue;
         for (j = 0; t < 3u && j < 3u; j++)
             if (((lnp_ovr >> (t + 3u * j)) & 1u) && LNP_OVR_P[j] == i)
@@ -432,8 +460,10 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
     track_t *tr = &trk[t % NTRK];
     int16_t v[P_COUNT];
     uint32_t i, u = user_of(tr);
+    int pat;
     if (!lnp_snd_vals(t, v))
         return;
+    pat = lnp_snd_arp_pat(t);
     if (u < UP_SLOTS && up_crec(u)->engine != tr->eng_req) {   /* (another engine: loaded, its notes cut, as ever) */
         up_load_to(tr, u);
         return;
@@ -442,7 +472,8 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
                                                           * panic, as lnp_bun_back: a note held through a bank change in
                                                           * Show is not cut for it; the ISR never sees half a sound) */
     for (i = 0; i < P_COUNT; i++)                        /* (what lnp_snd_edited compares: the pattern's, the song's, */
-        if (!param_kept(i) && !lnp_song_prm(i) && !arp_param(i))   /* the arp stay) */
+        if (!param_kept(i) && !lnp_song_prm(i) && !(pat && arp_param(i)))   /* the bank's PAT stay; 2.3: the arp
+                                                          * the sound's, back too) */
             tr->p[i] = v[i];
     fm1_irq_on();
     fm6_track_loaded(tr);
@@ -854,7 +885,7 @@ UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, i
             t->p[i] = v[i];
         fm1_irq_on();
         if (t == TDRUM)
-            lnp_drlink();
+            lnp_drlink_own();                            /* (2.3, QA C-04: the sound's own, was lnp_drlink) */
         return 0;
     }
     if (d->kind != LNP_SND_PART || d->engine >= NENGINES)
@@ -1452,10 +1483,69 @@ UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of
     lnp_cap_nobpm = 0;                                   /* edited not stored asks, V21-04) */
     return u;
 }
+/* (2.3.1, UX guardado-2.3.1: what was saved, then where) two messages one after the other: the first UI_MSG_T, the
+ * second LNP_MSG_SAVED once the first has gone by itself (another message over it: the second not shown) */
+static char lnp_mq1[24], lnp_mq2[24];
+UI_SMALL static uint8_t lnp_msg_dur(const char *s)    /* (2.3.1, the coordinator: a USER's number in it 2.5 s, */
+{                                                        /* BANK SAVED and the others 2 s) */
+    for (; *s; s++)
+        if (*s >= '0' && *s <= '9')
+            return LNP_MSG_SAVED;
+    return UI_MSG_T;
+}
+UI_SMALL static void lnp_say2(const char *a, const char *b)
+{
+    ui_message(a);
+    ui.msg_t = lnp_msg_dur(ui.msg);
+    str_cpy(lnp_mq1, ui.msg, sizeof lnp_mq1);
+    str_cpy(lnp_mq2, b, sizeof lnp_mq2);
+}
+UI_SMALL static void lnp_say_saved(const char *a)        /* a save's result */
+{
+    lnp_mq2[0] = 0;
+    ui_message(a);
+    ui.msg_t = lnp_msg_dur(ui.msg);
+}
+static uint8_t lnp_sh_keep;                              /* (2.3.2, the coordinator, QA DISEÑO-2) SAVE held's message
+                                                          * stays while SAVE is down, its whole time from the release
+                                                          * (lnp_save_held sets it; lnp_mq_poll) */
+UI_SMALL static void lnp_mq_poll(void)                   /* (lnp_poll, every frame) */
+{
+    if (lnp_sh_keep) {
+        if (panel.btn[B_SAVE] >= FM1_NBTN || !((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u)) {
+            lnp_sh_keep = 0;
+        } else if (ui.msg_t) {
+            uint8_t d = lnp_msg_dur(ui.msg);
+            if (ui.msg_t < d)
+                ui.msg_t = d;
+        }
+    }
+    if (!lnp_mq2[0] || ui.msg_t)
+        return;
+    if (str_eq(ui.msg, lnp_mq1)) {
+        ui_message(lnp_mq2);
+        ui.msg_t = lnp_msg_dur(ui.msg);
+    }
+    lnp_mq2[0] = 0;
+}
+/* (2.3.1, QA, the coordinator: a fault) NOT SAVED is answered only while its text is on the screen: its time, and
+ * the question gone with its text once a frame ends without it (lnp_nsv_gone: another message over it). Checked at
+ * the frame's end, not at the answer: a control that says something and then asks or answers in one go (a pedal on
+ * both BANK- and BANK+ at the list's end: FIRST BANK, then the question) keeps it */
+UI_SMALL static int lnp_nsv_shown(void)
+{
+    return lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= LNP_NSV_MS;
+}
+UI_SMALL static void lnp_nsv_gone(void)                  /* (lnp_poll, at its end) */
+{
+    if (lnp_nsv && !(ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO")))
+        lnp_nsv = 0, lnp_nsv_key = 0;
+}
 UI_SMALL static void lnp_nsv_ask(uint32_t key)          /* the question, asked by key */
 {
     lnp_nsv = fm1_ms | 1u, lnp_nsv_key = key;
     ui_message("NOT SAVED: AGAIN TO GO");
+    ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);       /* (2.3.1: shown as long as it can be answered) */
 }
 UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can ask for a bank (the cue held's answer) */
 {
@@ -1493,7 +1583,7 @@ UI_SMALL static int lnp_nsv_hold(uint32_t to)            /* to: where (the set's
                                                          * first, lost by no bank change) */
     if ((lnp_cue != LNP_NONE && lnp_cue_ok) || !lnp_nsv_lost())
         return 0;
-    if (lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000 &&
+    if (lnp_nsv_shown() &&
         (lnp_nsv_key == key || (lnp_nsv_key >> 16 == LNP_NS_CUE && (lnp_nsv_key & 0xFFFFu) == (key & 0xFFFFu)))) {
         lnp_nsv = 0, lnp_nsv_key = 0;                    /* (the same control, the same bank: the answer) */
         return 0;
@@ -1535,7 +1625,7 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
         return;
     }
     if (!lnp_show && n != (int32_t)lnp_scene && lnp_unsaved() &&   /* rehearsal, edits not saved: a new scene may */
-        !(lnp_nsv && (int32_t)(fm1_ms - lnp_nsv) <= 2000 && lnp_nsv_key == key)) {   /* load over them: asked; the same
+        !(lnp_nsv_shown() && lnp_nsv_key == key)) {   /* load over them: asked; the same
                                                          * control for the same part again within 2 s goes */
         lnp_nsv_ask(key);
         return;

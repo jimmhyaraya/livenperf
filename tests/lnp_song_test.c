@@ -522,7 +522,7 @@ int main(void)
                 frames(3);
                 CHECK(lnp_cur == c0 && lnp_cue == LNP_NONE && trk[0].p[P_LEVEL] == lv - 7 &&
                           !strcmp(ui.msg, "NOT SAVED: AGAIN TO GO"), "QF-04 (%u): asked, nothing loaded (%s)", k, ui.msg);
-                fm1_ms += 2100;                          /* (its 2 s over: asks again) */
+                fm1_ms += 3600;                          /* (its 3.5 s over, 2.3.1 (was 2 s): asks again) */
                 if (k == 0)
                     lnp_step(d);
                 else if (k == 1)
@@ -1125,7 +1125,7 @@ int main(void)
             CHECK(ui.arm && lnp_set.n == n0, "A1: SAVE: asks again, on that row");
             {
                 uint32_t t0 = fm1_ms;
-                while (ui.arm && fm1_ms - t0 < 5000u)
+                while (ui.arm && fm1_ms - t0 < 8000u)    /* (2.3.1: 3.5 s, was 2.5 s) */
                     fm1_ms += 20, frames(1);
             }
             CHECK(!ui.arm && !lnp_act && lnp_set.n == n0, "A2: not answered: gone, KNOB 4 on ENTER (%u)", (unsigned)lnp_act);
@@ -1140,9 +1140,16 @@ int main(void)
         press(B_HOME);
         CHECK(lnp_stage, "GLO, HOME: STAGE");
         lnp_stage = 0;
-        open_page(GR_LSONG);
-        hold_home(1500);
-        CHECK(!ui.menu && !lnp_show && cur_page()->graph == GR_LSONG, "HOME held 1.5 s: no menu (SHOW only, at 3 s)");
+        {
+            uint32_t g_tap;
+            open_page(GR_LSONG);
+            press(B_HOME);
+            g_tap = lnp_stage ? 0xFFFFu : cur_page()->graph;   /* (2.3, QA v23: HOME let go before SHOW's 3 s is a */
+            open_page(GR_LSONG);                         /* tap: a level up, as this one) */
+            hold_home(1500);
+            CHECK(!ui.menu && !lnp_show && (lnp_stage ? 0xFFFFu : cur_page()->graph) == g_tap && g_tap != GR_LSONG,
+                  "HOME held 1.5 s: no menu (SHOW only, at 3 s), a tap: a level up (%x)", g_tap);
+        }
         open_page(GR_LSETUP);                            /* (1.0, Jim 2026-12-09: no SLOOP menu; SAVE runs KNOB 4's
                                                           * CALIB, the calibration: not run here, it waits for the
                                                           * panel) */
@@ -1411,6 +1418,9 @@ int main(void)
             for (e = 0; e < NENGINES; e++)
                 for (k = 0; k < ENGINES[e]->npresets; k++) {
                     set_engine_of(t, e);
+                    t->engine = t->eng_req;              /* (2.3: the engine as the audio takes it before the next
+                                                          * action, as felucca_init does: arp_is_sounds reads it, the
+                                                          * arp now the sound's, lnp_snd_edited) */
                     apply_preset_to(t, k);
                     if (eng_live(e) == e && lnp_snd_edited(0))
                         bad++, printf("  edited as loaded: engine %u preset %u\n", (unsigned)e, (unsigned)k);
@@ -1435,7 +1445,9 @@ int main(void)
                 frames(1);
             hold_btn(B_SAVE, 0);
             frames(3);
-            CHECK(!strcmp(ui.msg, "SAVED: PRESET UNSTORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
+            CHECK(!strcmp(ui.msg, "BANK SAVED"), "1.4.3: SAVE held, a sound edited: BANK SAVED first (%s)", ui.msg);
+            ui.msg_t = 1, frames(2);                     /* (2.3.1, UX guardado-2.3.1 A: then what was left out) */
+            CHECK(!strcmp(ui.msg, "PRESET NOT STORED"), "1.4.3: SAVE held, a sound edited: said (%s)", ui.msg);   /* (2.1,
                                                           * QA M21-18: was SAVED:PRESET NOT STORED, no space; 2.2, NF-03:
                                                           * SAVED: EDIT NOT STORED, now PRESET as Show, LOST) */
             set_engine_of(t, ke);
@@ -3373,7 +3385,7 @@ int main(void)
         arp_plen[0] = 0;
         ui.msg[0] = 0;
         lnp_knob_pat(4, 1);
-        CHECK(strcmp(ui.msg, "NOTHING TO UNDO") == 0, "J4: PAT, UNDO with nothing: said (%s)", ui.msg);
+        CHECK(strcmp(ui.msg, "PAT EMPTY") == 0, "J4: PAT, UNDO with nothing: said (2.3.1: PAT EMPTY) (%s)", ui.msg);
         {   /* (Jim 2026-12-06) no song: the wheel says how to make one. (2.1: the wheel walks BANK LIST on STAGE, no
              * levels: none in the list, it says so; SAVE opens BANK LIST's picker on NEW SONG, as 2.0's wheel did) */
             uint32_t c0 = lnp_cur, n0 = lnp_set.n;

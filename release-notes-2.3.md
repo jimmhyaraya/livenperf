@@ -40,24 +40,42 @@ On the SMK-37 the buttons keep their printed names: SAVE is PARA, HOME is PATCH,
 - The COUNT IN now counts as playing everywhere: the editor's backup, a new bank's setup and the pad mode's save wait until you stop, as they already did while playing.
 - A fifth bank in one take now names the bank whose parts are lost: PARTS LOST: <name>.
 - PHYS keeps its modes' states through a POS or STRC glide.
+- BANK PRESETS: leaving a preset you edited without storing it now asks NOT SAVED first; it used to drop the edit without a word.
+- An edited drum grid is no longer lost when you change bank or enter SHOW: the unit asks first, and GLO stores it as a USER groove with the bank.
+- ARP changes count as an edit of the preset: they are marked and asked about like any other change.
+- At power-on the bank's own drum level, reverb and delay apply at once (they waited for the first change of bank).
+- The bank's tempo, key, swing, scale, signature and name are written once, after you stop turning the knob; they were written at every step.
+- HOME held between 0.7 and 3 s now goes up a level, as a tap does; it did nothing.
+- KNOB 4's action list stops at its first and last action instead of wrapping round onto ERASE or CLEAR.
+- GROOVE: STORE and CLEAR write only while stopped; playing, they say STOP TO STORE or STOP TO CLEAR and change nothing.
+- GRID: a hit written from a key or a pad is heard as it is written.
+- Erasing the bank that is loaded asks twice and names it (AGAIN: ERASE LOADED B01).
+- A new bank's NAME: leaving with HOME puts back the name it was created with and says NAME NOT SAVED.
+- SMK-37: on the drum pages the PRESETS pads choose the preset and stay on the page (PRESET <name>). In ENGINE pad mode the RESET pad asks for a second press (PAD 16 AGAIN: RESET).
 - Manual, MIDI chapter (QA M23-04): CC 29 is DR MUTE, which silences the drums only; ALL MUTE (silences everything, OFF from the factory) and STOP (CC 80) are listed; the names match the screen (BANK- / BANK+, PRST- / PRST+, and PRESET, BANK, ALGO on REMOTE MAP); the drums' channel always plays the drums.
 
 ## For editor and app developers
 - INFO's last byte is 23 for 2.3 (a development build: 123).
 - New backup object 98 (GLO): 'G', 1, n, 0, then n int16 little-endian values: CLICK, TUNE, DUCK, in this order. Its PUT checks each value against its range and takes only these three. The backup LIST counts one more object. A 2.2 unit does not list it. See `web/editor/PROTOCOL.txt`.
-- Restoring object 1 (settings) keeps the receiving unit's panel calibration. Object 1 grows by 272 B (the 16 kits' TUNE / DECAY); an older object 1 is still accepted.
+- Restoring object 1 (settings) keeps the receiving unit's panel calibration. Object 1 has the same size and layout as in 2.2. The kits' TUNE / DECAY is not part of the backup: a restore keeps the receiving unit's tuned kits.
 - GLO's footer title counts the pages shown (GLO 4/10 with MULTI OFF on the FM-1). Match GLO pages by their title, not by their number.
 
 ## Devices
 - M-VAVE FM-1: `livenperf-fm1-2.3.fwsc`.
 - M-VAVE SMK-37 Pro: `livenperf-smk37-2.3.fwsc`.
 - M-VAVE SMK-37 Elite: `livenperf-smk37-elite-2.3.fwsc`.
-- VIBE FM is in production and not on sale. LIVEnPERF runs on it today only in the Playground and as a DAW plugin (release vibe-v2.2).
+- VIBE FM is in production and not on sale. LIVEnPERF runs on it today only in the Playground and as a DAW plugin (release vibe-v2.3).
 
 ## Install or update
-- Same data as 2.0, 2.0.1 and 2.2: update directly, nothing to convert. Your banks, bank order, grooves, maps and settings are kept; the example banks are added only to a unit with nothing stored. Backing up first (Backup tab in the editor) is still a good habit. Coming from 1.x, read the 2.0 notes first.
+- Same data as 2.0, 2.0.1 and 2.2: update directly, nothing to convert. Your banks, bank order, grooves, maps, settings, synth drum kits and MIDI settings are kept; the example banks are added only to a unit with nothing stored. Backing up first (Backup tab in the editor) is still a good habit. Coming from 1.x, read the 2.0 notes first.
+- Going back from 2.3 to 2.2: if any kit has TUNE or DECAY set, 2.2 resets the synth drum kits and the MIDI settings (channels, LEARN, remote map) to factory. Back up before returning to 2.2.
 - Web installer: https://livenperf.jimmhy.band/install/. Keep the unit connected directly to the computer until the install ends.
 - Or download the package for your model from this release and check it against `SHA256SUMS.txt`. Use the package of your own model only.
+- After updating, the WELCOME screen may show again at the first power-on. This is expected: close it as on a new unit.
+
+## Good to know
+- After changing CLICK, TUNE or DUCK in GLO, wait about 20 s before switching the unit off, or the change may be lost.
+- An edited drum grid is kept only by holding SAVE (it becomes a USER groove). A grid not saved with SAVE held is lost at power-off.
 
 ## Known issues
 - CC 121 (Reset All Controllers) resets only the expression; pitch bend and sustain stay as they were.

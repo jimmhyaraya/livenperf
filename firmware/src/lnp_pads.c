@@ -630,6 +630,10 @@ UI_SMALL static void lnp_eg_say(const track_t *t, const param_desc_t *d, int32_t
     }
     ui_message(b);
 }
+/* (2.3, QA M3) RESET's question: ui.arm's (its 2.5 s, shown while armed), not a page's (0xD0.., lnp_arm_poll: the pad's
+ * own touch would end it); asked for that player (+ 1) */
+#define LNP_EG_ARM 0xCEu
+static uint8_t lnp_eg_ask;
 UI_SMALL static void lnp_eg_tap(uint32_t p)
 {
     track_t *t = lnp_eg_trk();
@@ -643,8 +647,22 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
         ui_message("NO ENGINE");
         return;
     }
+    if (ui.arm == LNP_EG_ARM && (p != LNP_EG_RESET || lnp_eg_ask != (uint8_t)(t - trk + 1)))
+        ui.arm = 0, ui.arm_t = 0;                        /* (another pad, another player: a no) */
     if (p == LNP_EG_RESET) {                             /* the 8 values as saved */
         if (lnp_eg_saved(t, v8)) {
+            for (i = 0; i < 8u && t->p[P_E0 + i] == v8[i]; i++)
+                ;
+            if (i < 8u && !lnp_show && ui.arm != LNP_EG_ARM) {   /* (2.3, QA M3 on 2.2: rehearsal, an edit to lose:
+                                                          * asked first, as SAVE twice; the same pad again resets,
+                                                          * anything else is a no. Show: at once, as ever, nothing there
+                                                          * is kept: lnp_eg_back) */
+                ui.arm = LNP_EG_ARM, ui.arm_t = UI_ARM_T;
+                lnp_eg_ask = (uint8_t)(t - trk + 1);
+                ui_message("PAD 16 AGAIN: RESET");
+                return;
+            }
+            ui.arm = 0, ui.arm_t = 0;
             lnp_eg_keep(t);
             for (i = 0; i < 8u; i++)
                 t->p[P_E0 + i] = v8[i];
@@ -675,12 +693,25 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
 
 UI_SMALL static void lnp_smk_sound(uint32_t p)
 {
+    uint32_t dr = !lnp_stage && !ui.menu && !ui.home && (on_drum_page() || cur_page()->graph == GR_LGRV);
+    char nm[16];
     if (lnp_cur == LNP_NONE)                             /* (0.9, Jim: what to do, said) */
         ui_message("NO BANK LOADED");
     else if (lnp_list_pos(p) == LNP_NONE)
         ui_message("EMPTY PLACE");
-    else
+    else {
         lnp_play_place(p);                               /* (2.0: the sound chosen, as SELECT) */
+        if (dr && on_drum_page()) {                      /* (2.3, QA H-10: GRID, KIT, DRUM kept, on the drums; the */
+            if (song.sel < NPART)                        /* chosen preset's player the keys get when the drums are */
+                lnp_grid_sel = (uint8_t)(song.sel + 1u); /* left, lnp_drums_back, lnp_poll) */
+            track_select(TRK_DRUM);
+        }
+        if (dr && !(ui.msg_t && str_eq(ui.msg, "LOST: PRESET UNSTORED"))) {   /* (and GROOVE's: said, nothing else
+                                                         * shows it; a lost edit said first) */
+            lnp_snd_label(nm, lnp_cur, p);
+            ui_say("PRESET ", nm);
+        }
+    }
     ui.force = 1;
 }
 
@@ -805,7 +836,7 @@ UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOU
 UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl)
 {
     uint8_t col[3];
-    uint32_t w;
+    uint32_t w, g = 0;
     lnp_smk_scol(col);
     lnp_pad_play = lnp_smk_play == 1u && layer_now() == LY_PLAY && !ui.menu;   /* (a layer held: its pads, as before) */
     if (lnp_pad_play) {
@@ -828,8 +859,14 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
         lnp_smk_stage_leds();
         return;
     }
+#if BOARD_SMK37
+    g = (uint32_t)grid_keys_on();                        /* (2.3.1, Jim: the GRID's steps in reading order, as STEPS: the
+                                                          * top row 1-8, the bottom 9-16; smk_input.h smk_pad_grid, the
+                                                          * pads and their lights alike) */
+    smk_pad_grid = (uint8_t)g;
+#endif
     for (w = 0; w < LNP_NPAD; w++) {
-        uint32_t id = LED_KEY(LNP_PAD_WHITE[w]), p = LNP_PP_DEG(w);
+        uint32_t id = LED_KEY(LNP_PAD_WHITE[w]), p = g ? w : LNP_PP_DEG(w);
         if (LNP_PAD_LIT(nl, id))
             lnp_pad_led(p, col[0], col[1], col[2]);
         else if (LNP_PAD_LIT(dl, id))

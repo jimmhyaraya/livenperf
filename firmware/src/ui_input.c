@@ -1174,7 +1174,8 @@ UI_SMALL static void remote_poll(void)
 UI_SMALL static void ui_input(void)
 {
     uint32_t pressed = fm1_input_edges(0), notes = fm1_input_note_edges(), now = fm1_ticks(), id, b, k;
-    uint32_t home = btn_hold(&ui.home_t0, B_HOME, now, 1);
+    uint32_t home = btn_hold(&ui.home_t0, B_HOME, now, LNP_SEQ_UI);   /* LIVEnPERF 2.3 (QA): no 0.7 s hold without
+                                                         * SLOOP's menu: let go before SHOW's 3 s, a tap (lnp_home_poll) */
     int32_t s;
     int layered;
     enc_hold = 0;                                       /* (panel.c: every knob readable again this pass) */

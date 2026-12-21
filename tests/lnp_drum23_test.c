@@ -5,7 +5,7 @@
  *       the steps, the drums' mute; GROOVE shows the bank's (Jim: OFF shown as OFF, not a stale ROCK)
  *   D2  the GRID shows the bank's groove, "GRV 1/30 ROCK"; OFF / KEYS: no grid, what to do, 240 px, its knobs nothing
  *   D3  the GRID edited: "ROCK  EDITED"; SAVE held: into the first free USER, the bank on it, "GRV USER 1 + BANK SAVED";
- *       a USER edited: itself; none free: "NO FREE USER GROOVE", the bank saved, the edit kept; not edited: as ever
+ *       a USER edited: itself; none free: "NO FREE USER GROOVE" (2.3.1: the bank not saved either), the edit kept; not edited: as ever
  *   D4  the groove changed with the GRID edited (GROOVE's KNOB 1, DRUMS 3/5's KNOB 2): NOT SAVED: AGAIN TO GO, the
  *       turn that asked never answers, a detent after a rest does
  *   D5  GROOVE's KNOB 4: none, STORE, CLEAR (no ENTER, no LOAD); none: SAVE says HOLD SAVE TO SAVE; STORE into KNOB 2's
@@ -199,7 +199,16 @@ int main(void)
          drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
          hold(B_SAVE);
          CHECK(msg_is("NO FREE USER GROOVE") && lnp_drum_grv() == 1u && lnp_grv_edited() && lnp_unsaved(),
-               "D3: no USER free: said, ROCK edited still (unsaved: 2.3, V23-01), the bank saved (%s)", ui.msg_t ? ui.msg : ""));
+               "D3: no USER free: said, ROCK edited still (unsaved: 2.3, V23-01; 2.3.1: the bank not saved) (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* (2.3, QA: SHOW entered, the GRID edited) */
+         press(B_HOME);
+         CHECK(lnp_stage, "V23-01 SHOW: STAGE");
+         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
+         CHECK(lnp_ask && !lnp_show && lnp_grv_edited(), "V23-01 SHOW: HOME held asks first, the edit kept (ask %u show %u)",
+               lnp_ask, lnp_show);
+         press(B_GLO);
+         CHECK(lnp_show && !lnp_grv_edited() && !lnp_unsaved(), "V23-01 SHOW: GLO saves it (a USER groove), then SHOW (%s)",
+               ui.msg_t ? ui.msg : ""));
     FORK(drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* (2.3, QA VIBE V23-01) */
          CHECK(lnp_grv_edited() && lnp_unsaved(), "V23-01: the GRID edited: the bank unsaved");
          press(B_HOME); { uint32_t b0 = lnp_cur; fm1_ms += 1000; knob_now(EN_PRESET, lnp_at(lnp_cur, lnp_spos) > 0 ? -1 : 1);
@@ -232,8 +241,8 @@ int main(void)
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          fm1_ms += 1000; knob_now(EN_K1, 1);
          CHECK(msg_is("NOT SAVED: AGAIN TO GO"), "D4: asked");
-         fm1_ms += 3000; knob_now(EN_K1, 1);
-         CHECK(lnp_drum_grv() == 1u && msg_is("NOT SAVED: AGAIN TO GO"), "D4: after the 2 s: asked again"));
+         fm1_ms += 4000; knob_now(EN_K1, 1);         /* (2.3.1: the question's window 3.5 s, was 2 s) */
+         CHECK(lnp_drum_grv() == 1u && msg_is("NOT SAVED: AGAIN TO GO"), "D4: after the 3.5 s: asked again"));
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit(); lnp_open_graph(GR_LSCN2); frames(2);
          fm1_ms += 1000; knob_now(EN_K2, 1);
          CHECK(msg_is("NOT SAVED: AGAIN TO GO") && lnp_drum_grv() == 1u, "D4: DRUMS 3/5's KNOB 2 asks too");
@@ -249,12 +258,13 @@ int main(void)
          CHECK(g_now() == GR_LGRV && msg_is(BOARD_SMK37 ? "HOLD PARA TO SAVE" : "HOLD SAVE TO SAVE"),
                "D5: SAVE tapped: %s", ui.msg_t ? ui.msg : "");
          {
+             static const int32_t ST[] = {1, 1, 1, -2, 1};   /* (2.3, QA MU-04: the list stops at CLEAR, no wrap) */
              char seen[64] = "";
-             for (i = 0; i < 4u; i++) {
-                 knob(EN_K4, 1);
+             for (i = 0; i < 5u; i++) {
+                 knob(EN_K4, ST[i]);
                  strcat(seen, col_val(3, 0)), strcat(seen, "|");
              }
-             CHECK(!strcmp(seen, "STORE|CLEAR||STORE|"), "D5: KNOB 4: %s", seen);
+             CHECK(!strcmp(seen, "STORE|CLEAR|CLEAR||STORE|"), "D5: KNOB 4: %s", seen);
          }
          CHECK(!strcmp(col_val(1, 1), "USER") && !strcmp(col_val(1, 0), "1"), "D5: STORE: USER 1 (%s %s)",
                col_val(1, 1), col_val(1, 0));
@@ -277,6 +287,22 @@ int main(void)
          CHECK(lnp_ugr(2) && ui.arm && strstr(ui.msg, "AGAIN: CLEAR USER 3"), "D5: CLEAR: asked first (%s)", ui.msg);
          press(B_SAVE);
          CHECK(!lnp_ugr(2) && !steps_on() && msg_is("GROOVE CLEARED"), "D5: CLEAR: SAVE again, gone, the bank's steps too"));
+    FORK(stage(); press(B_SEQ);                      /* (2.3, Auditor B2) STORE, CLEAR playing: not written, said */
+         knob(EN_K4, 1);
+         song.playing = 1;
+         press(B_SAVE);
+         CHECK(!lnp_ugr(0) && !ui.arm && msg_is("STOP TO STORE"), "B2: STORE playing: refused (%s)", ui.msg);
+         song.playing = 0;
+         knob(EN_K4, -2); knob(EN_K4, 1);                /* (an action chosen expires: chosen again) */
+         CHECK(!strcmp(col_val(3, 0), "STORE"), "B2: STORE again (%s)", col_val(3, 0));
+         press(B_SAVE);
+         CHECK(lnp_ugr(0) && msg_is("STORED IN USER 1"), "B2: STORE stopped: stored (%s)", ui.msg);
+         knob(EN_K4, -2); knob(EN_K4, 2);
+         CHECK(!strcmp(col_val(3, 0), "CLEAR"), "B2: CLEAR (%s)", col_val(3, 0));
+         song.playing = 1;
+         press(B_SAVE);
+         CHECK(lnp_ugr(0) && !ui.arm && msg_is("STOP TO CLEAR"), "B2: CLEAR playing: refused (%s)", ui.msg);
+         song.playing = 0);
     FORK(const lnp_acts_t *t; stage(); press(B_SEQ); t = lnp_acts();
          for (i = 0; t && i < t->n; i++)
              CHECK((t->a[i] >> 3) != LA_ENTER && (t->a[i] >> 3) != LA_LOAD, "D5: no ENTER, no LOAD (%u)", i));
