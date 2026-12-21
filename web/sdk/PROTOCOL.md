@@ -13,12 +13,13 @@ page that plays the host's part in the browser is in this folder (`index.html`).
 
 ## 1. Entering and leaving CONTROL mode
 
-- On the SMK: GLO > BUTTON MAP > MODE > CONTROL, then PARA (SAVE) to confirm. The choice is kept
-  with the setlist, so the SMK starts in CONTROL mode at every power-on until it is changed back.
+- On the SMK: GLO > BUTTON MAP > MODE > CONTROL, then PARA (SAVE) to confirm; while the SMK
+  plays it answers STOP FIRST. The choice is kept with the setlist, so the SMK starts in CONTROL mode at every power-on until it is changed back.
 - To go back to the synth: hold PATCH + PARA (HOME + SAVE) for 2 seconds. The synth comes back with
   all its banks, presets and settings; CONTROL mode only silences it.
 - The screen's title is "LIVEnPERF Controls". A host can put its own name there (SysEx 0C).
-- Going in, the SMK stops whatever was playing, sends its HELLO, and sends the wheels as they rest.
+- Going in, the SMK ends any note still sounding, sends its HELLO, and sends the position of each wheel
+  that differs from the last one it sent (after power-on, always the pitch wheel's).
 - Going out, it releases everything it held at the host: note-offs for held keys and pads, the pedal
   up, every held button up, pitch bend centred and CC 1 at 0.
 
@@ -110,8 +111,8 @@ Buttons outside the map:
 
 | Button | CC |
 |---|---|
-| < | 90 (127 / 0) |
-| > | 91 (127 / 0) |
+| <, if BUTTON MAP gives it no role | 90 (127 / 0) |
+| >, if BUTTON MAP gives it no role | 91 (127 / 0) |
 | KNOB BANK + FADER BANK | 92: 127 then 0 (the pads' mode on a LIVEnPERF host) |
 
 ### 3.7 Pedal (channel 16)
@@ -197,7 +198,7 @@ percentage by themselves. A host can say what the control actually does:
   one moved in the past 2 seconds, so automation for other controls does not take over the screen.
 - `value`: 0 to 127, the position in the parameter's own range, for the bar.
 - `flags`: bit 0 = bipolar (the bar fills from the centre, ends shown as −100% and +100%).
-- `NAME|TEXT`: up to 20 characters. The name (up to 12) replaces the control's; the text (up to 12)
+- `NAME|TEXT`: up to 20 characters. The name (up to 12) replaces the control's; the text (up to 11)
   replaces the percentage. `CUTOFF|1.2 KHZ` shows both; `CUTOFF` alone shows the name and the
   percentage; `|-6 DB` keeps the control's name.
 
@@ -238,3 +239,8 @@ The SMK-37 has no LEDs on its knobs or faders, so the colour is shown on the scr
 - A LIVEnPERF unit acting as host recognises the SMK by its HELLO and takes channel 16 as the
   controller's while it hears it, without changing its saved MIDI settings. After 5 seconds without
   HELLO it goes back to them.
+
+## 7. Testing
+
+`index.html` needs no server: open it in Chrome or Edge with the SMK connected. `test/e2e.cjs` runs that
+page against the SMK's own controller code (`firmware/src/lnp_ctl.c`), with no hardware.

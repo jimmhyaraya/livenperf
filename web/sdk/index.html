@@ -203,8 +203,17 @@ function sendScreen(quiet) {
   sx(5, [4, ...ascii($("tPlace").value)], quiet);
   sx(6, [bpm >> 7, bpm & 127, $("cShow").checked ? 1 : 0, 0, 0, fl, 0, 0], quiet);
 }
-function refresh() { sx(7, [1, 0]); sx(12, ascii($("tName").value.slice(0, 12))); sendPads(); sx(4, lights); sendScreen(); }
+function refresh() { sx(7, [1, 0]); sx(12, ascii($("tName").value.slice(0, 12))); sendPads(); sx(4, lights); sendScreen(); cols.forEach((c, id) => sx(11, [id, ...c])); }
+/* the colours sent, by control: again after a HELLO (the SMK keeps them until it is switched off) */
+const cols = new Map();
+function color(id, c) { if (id === 127) cols.clear(); cols.set(id, c); sx(11, [id, ...c]); }
 function value(id, v, bip, name, text) { sx(10, [id, v, bip ? 1 : 0, ...ascii(`${name}|${text}`)]); }
+/* the control moved: its last value only, 30 a second (the SMK shows the last one moved; one a message would pile up) */
+let vNext = null, vAt = 0, vT = 0;
+function valueSoon(...a) {
+  vNext = a;
+  if (!vT) vT = setTimeout(() => { vT = 0; vAt = performance.now(); value(...vNext); }, Math.max(0, vAt + 33 - performance.now()));
+}
 
 /* what the SMK sends */
 function onMidi(e) {
@@ -241,18 +250,18 @@ function onMidi(e) {
       kv[k] = $("cAbs").checked ? v : Math.max(0, Math.min(127, kv[k] + rel));
       show(kt[k], $("cAbs").checked ? `${v}` : `${kv[k]} (${rel > 0 ? "+" : ""}${rel})`, kv[k] / 127);
       log("in", `${KNOBS[k][1]} CC ${cc} ${v}`);
-      if ($("cVal").checked && out) {
+      if ($("cHost").checked && $("cVal").checked && out) {
         const bip = k === 4, pc = bip ? Math.round((kv[k] - 64) / 0.63) : Math.round(kv[k] / 1.27);
-        value(k, kv[k], bip, DEMO[k], `${bip && pc > 0 ? "+" : ""}${pc}%`);
+        valueSoon(k, kv[k], bip, DEMO[k], `${bip && pc > 0 ? "+" : ""}${pc}%`);
       }
     } else if (cc >= 41 && cc <= 48) {
       const f = cc - 41;
       fv[f] = v;
       show(ft[f], `${v}`, v / 127);
       log("in", `${IDS[8 + f]} CC ${cc} ${v}`);
-      if ($("cValF").checked && out) {
+      if ($("cHost").checked && $("cValF").checked && out) {
         const db = v ? (40 * Math.log10(v / 127)).toFixed(1) + " DB" : "-INF";
-        value(8 + f, v, false, `VOL ${f + 1}`, db);
+        valueSoon(8 + f, v, false, `VOL ${f + 1}`, db);
       }
     } else if (cc >= 102 && cc <= 115) {
       be[cc - 102].classList.toggle("down", v >= 64);
@@ -296,18 +305,19 @@ $("bConnect").onclick = async () => {
   ports();
   $("bConnect").textContent = "Connected";
   $("bConnect").disabled = true;
-  if (out) sx(7, [1, 0]);
+  if (out && $("cHost").checked) sx(7, [1, 0]);
 };
 $("sIn").onchange = use;
 $("sOut").onchange = use;
 $("bWheels").onclick = () => sx(9, []);
+$("cHost").onchange = () => { if ($("cHost").checked && smkSeen && Date.now() - smkSeen < 5000) refresh(); };
 $("cAbs").onchange = () => { if (!$("cAbs").checked) kv.fill(64); };
 $("bRain").onclick = () => { rgb = rgb.map((_, i) => { const h = i / 16 * 6, x = 1 - Math.abs(h % 2 - 1), s = [[1, x, 0], [x, 1, 0], [0, 1, x], [0, x, 1], [x, 0, 1], [1, 0, x]][Math.floor(h)]; return s.map(c => Math.round(c * 127)); }); paintPads(); sendPads(); };
 $("bRand").onclick = () => { rgb = rgb.map(() => [0, 0, 0].map(() => Math.random() * 128 | 0)); paintPads(); sendPads(); };
 $("bOff").onclick = () => { rgb = rgb.map(() => [0, 0, 0]); paintPads(); sendPads(); };
 $("bScreen").onclick = () => sendScreen(false);
-$("bCol").onclick = () => sx(11, [+$("sCol").value, ...hexRgb($("cCol").value)]);
-$("bColOff").onclick = () => sx(11, [+$("sCol").value, 0, 0, 0]);
+$("bCol").onclick = () => color(+$("sCol").value, hexRgb($("cCol").value));
+$("bColOff").onclick = () => color(+$("sCol").value, [0, 0, 0]);
 $("bVal").onclick = () => sx(10, [+$("sVid").value, +$("nVv").value, $("cBip").checked ? 1 : 0, ...ascii($("tVt").value)]);
 $("bName").onclick = () => sx(12, ascii($("tName").value.slice(0, 12)));
 $("bClear").onclick = () => $("log").textContent = "";
