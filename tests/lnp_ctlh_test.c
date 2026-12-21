@@ -4,7 +4,7 @@
  * (the FM-1 as it ships: the pads are its white keys). Channel 16 messages go in through usb.c (midi_in_event), its
  * SysEx through ed_service, what goes back is read from the SysEx ring frame by frame.
  *   1. no HELLO: channel 16 is not the controller's
- *   2. its HELLO: SMK CONTROLLER, ours back once (version 1, model 0), then PADS, BUTTONS, STATE, the five TEXT fields;
+ *   2. its HELLO: SMK CONTROLLER, ours back once (version 1, model 0), then PADS, BUTTONS, STATE, the TEXT fields;
  *      its HELLO again: not answered (no ping-pong)
  *   3. a button (PLAY) as the panel's: the transport, PLAY lit in BUTTONS, STATE's PLAY flag
  *   4. a knob: steps to the page's (SELECT: the page; KNOB 1 on HOME: TEXT 5 its parameter and value)
@@ -13,7 +13,11 @@
  *   7. the pads: PLAY's note (LNP_PADS) or the white key F3 (keyboard_block), let go; CC 92 the pads' mode
  *   8. the faders (LNP_FADERS): A1 seen, then caught; the pedal down and up
  *   9. 5 s without HELLO: SMK CONTROLLER GONE, channel 16 nobody's again, the white keys let go
- *  10. the TRS jack's HELLO (midi_uart.c): hosted, nothing answered there */
+ *  10. the TRS jack's HELLO (midi_uart.c): hosted, nothing answered there
+ *  11. (2.5, Port) another make (HELLO's model 3): CONTROLLER ON / GONE, by USB and by TRS
+ *  12. (2.5) STATE's bit 5 NOT SAVED; TEXT 6 the bank cued, empty for none; the pace with one TEXT more
+ *  13. (2.5, LNP_FADERS) CC 49..56: a level moved at once from where it is, its ends, VALUE; every step of MASTER and of a
+ *      short range moves; OFF nothing, a CC slot from the last sent; a real fader after it is caught again */
 #define LNP_ATUN 1
 #include "editor_host.c"
 
@@ -82,14 +86,216 @@ static int text(uint32_t f, const char *want)            /* a TEXT f back, as wa
 }
 static void m3(uint32_t st, uint32_t d1, uint32_t d2) { midi_in_event((st >> 4) | st << 8 | d1 << 16 | d2 << 24); }
 static uint32_t hello_t;
+static uint8_t hello_m = 1;                              /* (an SMK Pro's) */
 static void hello(void)
 {
     hello_t = fm1_ms;
-    static const uint8_t H[] = {0x7D, 0x4C, 0x50, 0x07, 0x01, 0x01};   /* (an SMK Pro's) */
+    uint8_t H[] = {0x7D, 0x4C, 0x50, 0x07, 0x01, hello_m};
     ed_inject(H, sizeof H);
     drain();
 }
 static void cc(uint32_t n, uint32_t v) { m3(0xBFu, n, v); }
+
+/* 11..13 (2.5, Port) */
+static void trs(uint32_t model)
+{
+    uint8_t T[] = {0xF0, 0x7D, 0x4C, 0x50, 0x07, 0x01, (uint8_t)model, 0xF7};
+    uint32_t i;
+    for (i = 0; i < sizeof T; i++)
+        um_byte(T[i]);
+}
+static void gone(void)
+{
+    uint32_t i;
+    for (i = 0; i < 400u && lnp_ctlh_on; i++)
+        frames(1);
+}
+static void stay(uint32_t n)                             /* n frames, the controller there */
+{
+    while (n--) {
+        if (fm1_ms - hello_t >= 1500u)
+            hello();
+        frames(1);
+    }
+}
+#if LNP_FADERS
+static int value(uint32_t id, uint32_t v, const char *t)   /* the last VALUE back */
+{
+    int f = last(10u);
+    return f >= 0 && fr[f][5] == id && fr[f][6] == v && fr[f][7] == 0u && frn[f] == 9u + strlen(t) &&
+           !memcmp(fr[f] + 8, t, strlen(t));
+}
+#endif
+static void port25(void)
+{
+    int f;
+    uint32_t i;
+    gone();
+    hello_m = 3;
+    hello();
+    frames(1);
+    CHECK(lnp_ctlh_on == 1u && !strcmp(ui.msg, "CONTROLLER ON"), "another make: CONTROLLER ON (%s)", ui.msg);
+    gone();
+    CHECK(!lnp_ctlh_on && !strcmp(ui.msg, "CONTROLLER GONE"), "another make: CONTROLLER GONE (%s)", ui.msg);
+    trs(2u);
+    frames(1);
+    CHECK(lnp_ctlh_on == 2u && !strcmp(ui.msg, "SMK CONTROLLER"), "TRS: an Elite: SMK CONTROLLER (%s)", ui.msg);
+    gone();
+    CHECK(!strcmp(ui.msg, "SMK CONTROLLER GONE"), "TRS: an Elite gone (%s)", ui.msg);
+    trs(3u);
+    frames(1);
+    CHECK(lnp_ctlh_on == 2u && !strcmp(ui.msg, "CONTROLLER ON"), "TRS: another make: CONTROLLER ON (%s)", ui.msg);
+    gone();
+    CHECK(!strcmp(ui.msg, "CONTROLLER GONE"), "TRS: another make gone (%s)", ui.msg);
+    /* 12 */
+    hello();
+    lnp_show = 0, lnp_stage = 1;
+    stay(80);
+    {
+        int16_t b0;
+        lnp_load_now(0);                                 /* (a bank as it is stored) */
+        stay(20);
+        b0 = trk[0].p[P_REV];
+        clear(), stay(60);
+        f = last(6u);
+        CHECK(f >= 0 && !lnp_dirty() && !(fr[f][10] & 0x60u), "STATE: saved, bit 5 off");
+        trk[0].p[P_REV] = (int16_t)(b0 ? b0 - 1 : 1);
+        clear(), stay(60);
+        f = last(6u);
+        CHECK(f >= 0 && lnp_dirty() && (fr[f][10] & 0x60u) == 0x20u, "STATE: NOT SAVED, bit 5 on");
+        lnp_show = 1;
+        clear(), stay(60);
+        f = last(6u);
+        CHECK(f >= 0 && !(fr[f][10] & 0x20u) && fr[f][7] == 1u, "STATE: SHOW, no mark, as the unit's header");
+        lnp_show = 0, trk[0].p[P_REV] = b0;
+    }
+    {
+        char nm[21];
+        uint32_t n;
+        song.playing = 1;                                /* (a bank waits for STOP) */
+        lnp_cue = 0, lnp_name(0, nm);
+        clear(), stay(60);
+        CHECK(nm[0] && text(6u, nm), "TEXT 6: the bank cued (%s)", nm);
+        lnp_cue = LNP_NONE;
+        clear(), stay(60);
+        CHECK(text(6u, ""), "TEXT 6: none cued any more, empty");
+        song.playing = 0;
+        stay(130);
+        clear();
+        frames(1), hello(), i = fm1_ms;                  /* (the refresh: ten kinds, 33 ms and a frame each) */
+        for (n = 0; n < 60u && !(count(2u) && count(4u) && count(6u) && count(5u) >= 6); n++)
+            frames(1);
+        CHECK(fm1_ms - i <= 10u * 48u + 16u, "a whole refresh in %u ms, TEXT 6 in it", fm1_ms - i);
+        printf("lnp_ctlh: a whole refresh %u ms\n", fm1_ms - i);
+    }
+    /* 13 */
+#if LNP_FADERS
+    {
+        track_t *t = &trk[song.sel % NTRK];
+        const param_desc_t *pd;
+        uint32_t k;
+        lnp_stage = 0, ui.home = 1;
+        for (i = 0; i < sizeof lnp_fad; i++)
+            lnp_fad[i] = 0;                              /* (from the factory: A1 PRST LEVEL) */
+        stay(100);
+        t->p[P_LEVEL] = 40;
+        clear();
+        cc(49u, 1u), stay(4);
+        CHECK(t->p[P_LEVEL] == 41, "CC 49 +1: PRST LEVEL 40 -> 41 at once (%d)", t->p[P_LEVEL]);
+        CHECK(value(8u, 41u, "PRST LEVEL|32%") && text(5u, "PRST LEVEL 32%") && count(10u) == 1 && last(10u) < last(5u),
+              "CC 49: VALUE, id 8, then TEXT 5, once (%d)", count(10u));
+        cc(49u, 126u), cc(49u, 125u), stay(4);
+        CHECK(t->p[P_LEVEL] == 36, "CC 49 -2 -3: 36 (%d)", t->p[P_LEVEL]);
+        t->p[P_LEVEL] = 90;                              /* (another preset, say) */
+        cc(49u, 5u), stay(4);
+        CHECK(t->p[P_LEVEL] == 95, "from where it is now: 90 + 5 (%d)", t->p[P_LEVEL]);
+        cc(49u, 63u), stay(4);
+        CHECK(t->p[P_LEVEL] == 127 && value(8u, 127u, "PRST LEVEL|100%"), "its top: 127 (%d)", t->p[P_LEVEL]);
+        clear(), cc(49u, 1u), stay(4);
+        CHECK(t->p[P_LEVEL] == 127 && value(8u, 127u, "PRST LEVEL|100%"), "at its top: stays, said");
+        cc(49u, 65u), cc(49u, 65u), cc(49u, 65u), stay(4);
+        CHECK(t->p[P_LEVEL] == 0, "its bottom: 0 (%d)", t->p[P_LEVEL]);
+        /* the real fader of that slot after it: where it was caught is not where the value is */
+        t->p[P_LEVEL] = 60;
+        cc(41u, 58u), stay(2), cc(41u, 60u), stay(2), cc(41u, 64u), stay(2);
+        CHECK(t->p[P_LEVEL] == 64, "CC 41 caught (%d)", t->p[P_LEVEL]);
+        cc(49u, 40u), stay(2);
+        CHECK(t->p[P_LEVEL] == 104, "CC 49 +40 (%d)", t->p[P_LEVEL]);
+        cc(41u, 70u), stay(2);
+        CHECK(t->p[P_LEVEL] == 104, "CC 41 after it: caught again first, no jump (%d)", t->p[P_LEVEL]);
+        cc(41u, 105u), stay(2);
+        CHECK(t->p[P_LEVEL] == 105, "CC 41 past it: caught (%d)", t->p[P_LEVEL]);
+        /* B1 FILTER */
+        song.g[G_FILT] = 0;
+        cc(53u, 127u), stay(4);
+        CHECK(song.g[G_FILT] == -1 && value(12u, 63u, "FILTER|49%"), "CC 53 -1: FILTER -1 (%d)", song.g[G_FILT]);
+        song.g[G_FILT] = 0;
+        /* MASTER: every step moves it, both ways */
+        lnp_fd_store(1, LNP_FD_MASTER, 0, 0);
+        ed_master = 1;
+        for (k = 0; k < 130u && ed_master < 127u; k++) {
+            i = ed_master, cc(50u, 1u), stay(1);
+            if (ed_master <= i)
+                break;
+        }
+        CHECK(ed_master == 127u, "MASTER up a step at a time: to its top (%u)", ed_master);
+        for (k = 0; k < 130u && ed_master > 1u; k++) {
+            i = ed_master, cc(50u, 127u), stay(1);
+            if (ed_master >= i)
+                break;
+        }
+        CHECK(ed_master == 1u, "MASTER down a step at a time: to its bottom (%u)", ed_master);
+        /* PARAM: each one a fader may drive, every step moves it, held in its range */
+        for (i = 0; i < P_COUNT; i++) {
+            int16_t v0;
+            if (!lnp_fd_pok_id(i))
+                continue;
+            lnp_fd_store(2, LNP_FD_PARAM, 0, i);
+            if (!(pd = lnp_fd_pdesc(2)))
+                continue;
+            v0 = t->p[i], t->p[i] = pd->min;
+            for (k = 0; k < 200u && t->p[i] < pd->max; k++) {
+                int16_t was = t->p[i];
+                if (lnp_fader_rel(2, 1) < 0 || t->p[i] <= was)
+                    break;
+            }
+            CHECK(t->p[i] == pd->max, "PARAM %u %s (%d..%d): up to its top (%d)", i, pd->label, pd->min, pd->max, t->p[i]);
+            for (k = 0; k < 200u && t->p[i] > pd->min; k++) {
+                int16_t was = t->p[i];
+                if (lnp_fader_rel(2, -1) < 0 || t->p[i] >= was)
+                    break;
+            }
+            CHECK(t->p[i] == pd->min, "PARAM %u %s: down to its bottom (%d)", i, pd->label, t->p[i]);
+            t->p[i] = v0;
+        }
+        /* OFF: nothing, nothing said; a CC slot: on from the last value sent */
+        lnp_fd_store(3, LNP_FD_OFF, 0, 0);
+        stay(130), clear();
+        cc(52u, 5u), stay(4);
+        CHECK(count(10u) == 0 && !text(5u, 0), "OFF: nothing");
+        lnp_fd_store(3, LNP_FD_CC, 0, 20), lnp_flast[3] = 50;
+        cc(52u, 5u), stay(4);
+        CHECK(lnp_flast[3] == 55u && value(11u, 55u, "CC 20|43%"), "a CC slot: 50 + 5 (%u)", lnp_flast[3]);
+        /* SHOW: what it moved goes back when SHOW ends, as a fader's */
+        lnp_show = 1, lnp_fsvn = 0, t->p[P_LEVEL] = 70;
+        cc(49u, 9u), stay(2);
+        CHECK(t->p[P_LEVEL] == 79, "SHOW: moved (%d)", t->p[P_LEVEL]);
+        if (lnp_cur != LNP_NONE) {
+            lnp_fsv_back();
+            CHECK(t->p[P_LEVEL] == 70, "SHOW ends: back (%d)", t->p[P_LEVEL]);
+        }
+        lnp_show = 0;
+        /* gone with steps on their way: not kept for the next controller */
+        gone();
+        CHECK(!lnp_ctlh_msg(0xB0u, 15u, 49u, 1u) && !lnp_ctlh_frl[0], "gone: CC 49 not taken");
+    }
+#else
+    i = (uint32_t)TSEL->p[P_LEVEL];
+    stay(130), clear();
+    cc(49u, 5u), stay(4);
+    CHECK((uint32_t)TSEL->p[P_LEVEL] == i && count(10u) == 0 && !text(5u, 0), "no faders here: CC 49 nothing");
+#endif
+}
 
 int main(void)
 {
@@ -109,14 +315,15 @@ int main(void)
     lnp_msrc = 0;
     frames(40);
     f = last(7u);
-    CHECK(f >= 0 && frn[f] == 9u && fr[f][5] == 1u && fr[f][6] == 0u && fr[f][7] == 1u,
-          "HELLO: ours back (version 1, model 0, 2.4 flags: relative knobs wanted, Auditor M-4)");
+    CHECK(f >= 0 && frn[f] == 9u && fr[f][5] == 1u && fr[f][6] == 0u && fr[f][7] == (LNP_FADERS ? 3u : 1u),
+          "HELLO: ours back (version 1, model 0, 2.4 flags: relative knobs wanted, Auditor M-4; 2.5: CC 49..56 taken)");
     CHECK(count(7u) == 1, "HELLO: once (%d)", count(7u));
     CHECK((f = last(2u)) >= 0 && frn[f] == 6u + 48u, "PADS: 16 colours back");
     CHECK((f = last(4u)) >= 0 && frn[f] == 6u + NB + 1u, "BUTTONS: 15 lights back");
     CHECK((f = last(6u)) >= 0 && frn[f] == 14u && ((uint32_t)fr[f][5] << 7 | fr[f][6]) == (uint32_t)song.g[G_BPM],
           "STATE: the BPM (%d)", song.g[G_BPM]);
     CHECK(text(2u, 0) && text(4u, 0) && text(1u, 0), "TEXT: the screen, the sound in the list (2.0), the sound");
+    CHECK(text(6u, ""), "(2.5) TEXT 6: no bank cued, empty, told");
     CHECK(!text(5u, 0), "TEXT 5: not before a control moves");
     for (i = 0; i < nfr; i++)
         CHECK(frn[i] <= 64u && fr[i][frn[i] - 1u] == 0xF7u, "a frame whole (%u bytes)", frn[i]);
@@ -313,6 +520,7 @@ int main(void)
         lnp_stage = st0;
         frames(2);
     }
+    port25();
     if (fails)
         return 1;
     printf("lnp_ctlh: ok (%s)\n", LNP_PADS ? "pads, faders" : "the white keys");

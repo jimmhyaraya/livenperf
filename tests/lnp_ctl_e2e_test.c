@@ -19,6 +19,7 @@
  *      no button stays held there, nothing stored (Auditor M2)
  *   9. CONTROL again, the remote on a channel, FX and a pad held, the cable pulled: after 5 s the receiver lets go of
  *      FX and the pad (Auditor M1); the cable back: hosted again
+ *  10. (2.5, Port) NOT SAVED at the receiver: the red mark on the controller; the bank cued, TEXT 6: no trouble there
  *   cc ... -o lnp_ctl_peer tests/lnp_ctl_peer.c; cc ... -o lnp_ctl_e2e_test tests/lnp_ctl_e2e_test.c; ./lnp_ctl_e2e_test ./lnp_ctl_peer */
 #define LNP_ATUN 1
 #include <stdarg.h>
@@ -71,7 +72,7 @@ static void peer_line(void)
 }
 static struct {                                          /* the controller's state (q) */
     unsigned ctl, hosted, bank;
-    int oct;
+    int oct, mark;
     char rgb[200], padled[200], lvl[32], led[32], st[32], txt[6][32], scr[8][32];
 } C;
 static void peer_q(void)
@@ -85,7 +86,10 @@ static void peer_q(void)
     FIELD("padled=", C.padled);
     FIELD("lvl=", C.lvl);
     FIELD(" led=", C.led);
-    FIELD("st=", C.st);
+    FIELD(" st=", C.st);
+    C.mark = -1;
+    if ((s = strstr(pl, " mark=")))
+        C.mark = atoi(s + 6);
     for (;;) {
         unsigned k;
         peer_line();
@@ -453,6 +457,28 @@ int main(int argc, char **argv)
     steps(200);
     peer_q();
     CHECK(lnp_ctlh_on && C.hosted, "the cable back: both connected again");
+    /* 10 */
+    lnp_stage = 1, lnp_show = 0, ui.home = 0;
+    lnp_load_now(0);                                     /* (a bank as it is stored) */
+    steps(130);
+    peer_q();
+    CHECK(!lnp_dirty() && C.mark < 0, "saved: no mark on the controller (%d)", C.mark);
+    trk[0].p[P_REV] ^= 1;
+    steps(130);
+    peer_q();
+    CHECK(lnp_dirty() && C.mark >= 120 && C.mark <= 230, "NOT SAVED: the mark on the controller (%d)", C.mark);
+    lnp_ctlh_text(0, b);
+    CHECK(!strcmp(C.scr[2], b), "its name in its place (%s / %s)", C.scr[2], b);
+    trk[0].p[P_REV] ^= 1;
+    steps(130);
+    peer_q();
+    CHECK(C.mark < 0, "as it was: the mark gone (%d)", C.mark);
+    song.playing = 1, lnp_cue = 0;
+    steps(130);
+    peer_q();
+    CHECK(!strcmp(lnp_ctlh_s_txt[6], (lnp_name(0, b), b)) && C.hosted && !strcmp(C.scr[2], C.txt[0]),
+          "the bank cued: told (%s), the controller's screen the same (%s)", lnp_ctlh_s_txt[6], C.scr[2]);
+    lnp_cue = LNP_NONE, song.playing = 0;
     (void)is_digit_str;
     fclose(to_peer);
     waitpid(peer_pid, 0, 0);

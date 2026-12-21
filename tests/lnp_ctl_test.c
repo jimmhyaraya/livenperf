@@ -314,6 +314,41 @@ int main(void)
     CHECK(lnp_ctl_hosted() && SENT(0xBF, 116, 1), "L-B: after the calibration: the host there, relative");
     lnp_ctl_abs = 0;
 
+    /* (2.5, Port) NOT SAVED: STATE's flags bit 5, a red mark at the end of the bank's name; the rest as it was */
+    {
+        static const uint8_t S0[] = {0x7D, 0x4C, 0x50, 6, 0, 120, 0, 0, 0, 1 | 16, 0, 0}, S1[] = {0x7D, 0x4C, 0x50, 6, 0, 120, 0, 0, 0, 1 | 16 | 32, 0, 0};
+        char s5[32], s6[32], tx[sizeof lnp_ctl_txt];
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 0, 'S', 'O', 'N', 'G', ' ', '1'}, 11);
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 5}, 5);
+        fm1_ms += 2200, frame(S0, sizeof S0), ui.force = 0, lnp_ctl_draw();   /* (a host before 2.5: the bit never set) */
+        CHECK(mark_x() < 0 && !strcmp(screen[2], "SONG 1"), "saved, or an older host: no mark (%d)", mark_x());
+        strcpy(s5, screen[5]), strcpy(s6, screen[6]);
+        frame(S1, sizeof S1), ui.force = 0, lnp_ctl_draw();
+        CHECK(mark_x() == 120 + 6 * 16 / 2, "NOT SAVED: the mark after the name's end (%d)", mark_x());
+        CHECK(!strcmp(screen[2], "SONG 1") && !strcmp(screen[5], s5) && !strcmp(screen[6], s6) && !strcmp(s6, "PLAY LAT"),
+              "NOT SAVED: the lines as before (%s / %s / %s)", screen[2], screen[5], screen[6]);
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 0, 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P'}, 21);
+        ui.force = 0, lnp_ctl_draw();
+        CHECK(mark_x() == 230, "a wide name: the mark still on the screen (%d)", mark_x());
+        ui.force = 0, frame(S0, sizeof S0), ui.force = 0, lnp_ctl_draw();
+        CHECK(mark_x() < 0, "saved: gone (%d)", mark_x());
+        frame(S1, sizeof S1), lnp_ctl_draw();
+        enc_steps[4] = 1, lnp_ctl_input(), ui.force = 0, lnp_ctl_draw();
+        CHECK(mark_x() < 0, "a control moved: its own view, no mark (%d)", mark_x());
+        fm1_ms += 2100, ui.force = 0, lnp_ctl_draw();
+        CHECK(mark_x() == 230, "then back (%d)", mark_x());
+        fm1_ms += 5100, ui.force = 0, lnp_ctl_draw();
+        CHECK(mark_x() < 0 && !strcmp(screen[2], "CONTROL STATE"), "no host: no mark (%d)", mark_x());
+        /* a 2.5 host's TEXT 6 (the bank cued): not a field here, nothing changed */
+        memcpy(tx, lnp_ctl_txt, sizeof tx);
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 6, 'N', 'E', 'X', 'T'}, 9);
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 6}, 5);
+        CHECK(!memcmp(tx, lnp_ctl_txt, sizeof tx), "TEXT 6: ignored");
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1, 0, 3}, 7);   /* (its HELLO: bit 1, CC 49..56 taken) */
+        lnp_ctl_abs = 1, nout = 0, enc_steps[4] = 1, lnp_ctl_input(), lnp_ctl_abs = 0;
+        CHECK(SENT(0xBF, 116, 1), "HELLO flags 3: relative knobs, as 1");
+    }
+
     /* HOME + SAVE 2 s: SYNTH, kept; what it held let go at the receiver (Auditor M2) */
     fm1_in.key_vel[SMK_KEY_F3] = 90, fm1_in.notes = 1, lnp_ctl_keys();
     extq[extw++] = (int32_t)(SMK_EXT_DAW + 8u) << 8 | 100;

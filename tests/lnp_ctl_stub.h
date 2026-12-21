@@ -67,7 +67,21 @@ static void fm1_irq_off(void)
     irq_depth++;
 }
 static void fm1_irq_on(void) { irq_depth--; }
-static void lcd_fill(int x, int y, int w, int h, int c) { (void)x, (void)y, (void)w, (void)h, (void)c; }
+static uint16_t mark[240];                              /* (2.5) the row over the bank's name (y 64): NOT SAVED's mark */
+static void lcd_fill(int x, int y, int w, int h, int c)
+{
+    int i;
+    for (i = x; y <= 64 && 64 < y + h && i < x + w && i < 240; i++)
+        mark[i] = (uint16_t)c;
+}
+static int mark_x(void)                                  /* its x, -1 none */
+{
+    int i;
+    for (i = 0; i < 240 && mark[i] != RGB(255, 60, 60); i++)
+        ;
+    return i < 240 ? i : -1;
+}
+static int32_t text_w(const felucca_font_t *f, const char *s) { return (int32_t)strlen(s) * f->h / 2; }
 static void lnp_set_touch(void) { touched++; }
 static void ui_message(const char *s) { (void)s, said++; }
 static void lnp_smk_ppoll(void) {}

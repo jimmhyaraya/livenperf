@@ -13,13 +13,16 @@
  *   CC 90 / 91           < >: on STAGE and in Show the previous / next song, elsewhere a page (as the SMK's own)
  *   CC 92                the pads' mode (STAGE -> PLAY -> SOUNDS -> SONG+TRACKS; LNP_PADS)
  *   CC 41..48            the faders, A1..B4: GLO > FADERS (LNP_FADERS), picked up where the value is
+ *   CC 49..56            (2.5, Port) the same slots, relative: an endless knob of another make, from the level as it is
  *   CC 23                the pedal: REH a press the next part; SHOW let go before 1 s the next part, held 1 s the next song
  * Channel 1 (the keys, the wheels) is the PLAY channel's as any keyboard's. Back to the SMK (USB only, ed_service's
  * time, as STATE's pushes: lnp_ctlh_out), changes only, at most 30 messages a second, all again at its HELLO and every
  * 2 s: 02 PADS (the colours, 0..127), 04 BUTTONS (15 levels: the B_* order, then PLAY's red), 06 STATE, 05 TEXT (0 song,
  * 1 sound, 2 the screen, 3 the message, 4 the sound's place in the list "3/9" (2.0; was the track), 5 the control
- * touched); 07 HELLO once, when it is first heard; (2.4) 0A VALUE, the control moved (MASTER, KNOB 1-4): its id there,
- * 0..127 in its range, bipolar, "NAME|TEXT", before TEXT 5 (which an SMK before 2.4 shows) */
+ * touched, (2.5) 6 the bank cued, empty for none); 07 HELLO once, when it is first heard; (2.4) 0A VALUE, the control
+ * moved (MASTER, KNOB 1-4): its id there, 0..127 in its range, bipolar, "NAME|TEXT", before TEXT 5 (which an SMK before 2.4 shows);
+ * (2.5) CC 49..56's too. (2.5) STATE's flags bit 5: NOT SAVED. HELLO's model: 1, 2 an SMK-37; another number, another
+ * make translated to this contract (lnp-host): the messages do not say SMK */
 #define LNP_CH_HOST 5000u
 #define LNP_CH_NL (NB + 1u)
 static const uint8_t LNP_CH_PAL[NTRK][3] = {{40, 124, 255}, {30, 204, 112}, {255, 198, 24}, {255, 98, 26}};
@@ -30,9 +33,10 @@ static uint32_t lnp_ctlh_pt, lnp_ctlh_ot, lnp_ctlh_rt;
 static uint8_t lnp_ctlh_lvl[LNP_CH_NL];                  /* the buttons' lights now (lnp_ctlh_leds) */
 static uint8_t lnp_ctlh_rgb[16][3];                      /* the pads' colours now, by pad number (without LNP_PADS) */
 static uint8_t lnp_ctlh_s_rgb[16][3], lnp_ctlh_s_lvl[LNP_CH_NL], lnp_ctlh_s_st[8];   /* as sent */
-static char lnp_ctlh_s_txt[6][21];
+static char lnp_ctlh_s_txt[7][21];
 static uint16_t lnp_ctlh_due;                            /* what goes again: 1 PADS, 2 BUTTONS, 4 STATE, 8 << n TEXT n
-                                                          * (0..4; 5 only when touched: lnp_ctlh_m5d) */
+                                                          * (0..4, 6; 5 only when touched: lnp_ctlh_m5d) */
+static uint8_t lnp_ctlh_mdl = 1u;                        /* (2.5, Port) the model of its last HELLO by USB (1, 2: an SMK) */
 static char lnp_ctlh_msg5[21], lnp_ctlh_lastmsg[sizeof ui.msg];   /* TEXT 5, and the message last seen */
 static uint32_t lnp_ctlh_m5t, lnp_ctlh_m5s;               /* (when it was made from a message; sent) */
 static uint8_t lnp_ctlh_m5d;                             /* TEXT 5 to send (it shows ~2 s there, so only when touched) */
@@ -84,10 +88,10 @@ static int lnp_ctlh_frame(const uint8_t *p, uint32_t n)
 {
     if (n < 4u || p[0] != 0x7Du || p[1] != 0x4Cu || p[2] != 0x50u)
         return 0;
-    if (p[3] == 7u && n >= 6u && p[5] >= 1u && !LNP_CTL_ON()) {   /* an SMK's HELLO (model 1, 2): all again */
+    if (p[3] == 7u && n >= 6u && p[5] >= 1u && !LNP_CTL_ON()) {   /* a HELLO (model 1, 2 an SMK's): all again */
         if (!lnp_ctlh_hosted())
             lnp_ctlh_hi = 1;                             /* (ours back once: its reply is not answered, no ping-pong) */
-        lnp_ctlh_t = fm1_ms | 1u;
+        lnp_ctlh_t = fm1_ms | 1u, lnp_ctlh_mdl = p[5];
         lnp_ctlh_due = 0xFFFFu;
     }
     return 1;
@@ -111,11 +115,16 @@ UI_SMALL static void lnp_ctlh_input(void)
     uint32_t h = (uint32_t)lnp_ctlh_hosted(), ev, f, i;
     int32_t m;
     if (h != lnp_ctlh_on) {
+        uint32_t md = lnp_ctlh_mdl;                      /* (2.5, Port: the model of the one that comes, or that went) */
+#ifdef LNP_UM_HELLO
+        if ((h ? h : lnp_ctlh_on) == 2u)
+            md = lnp_um_hm;
+#endif
         lnp_ctlh_on = (uint8_t)h;
         f = irq_save();
         lnp_ctlh_ev = 0, lnp_ctlh_mst = 0, lnp_ctlh_kb = 0, lnp_ctlh_touch = 0;   /* (gone: the white keys it held let go) */
         for (i = 0; i < 8u; i++)
-            lnp_ctlh_fad[i] = 0;
+            lnp_ctlh_fad[i] = 0, lnp_ctlh_frl[i] = 0;
         for (i = 0; i < NB; i++)                         /* (Auditor M1: its buttons and pads let go too, their own */
             if ((lnp_ctlh_bt >> i) & 1u)                 /* release lost with it: a held FX / HOME, a PLAY pad's note) */
                 lnp_rmt_btn(i, 0);
@@ -130,7 +139,10 @@ UI_SMALL static void lnp_ctlh_input(void)
 #if LNP_FADERS
         lnp_fsig = ~0u;                                  /* (its faders caught again) */
 #endif
-        ui_message(h ? "SMK CONTROLLER" : "SMK CONTROLLER GONE");
+        if (md == 1u || md == 2u)
+            ui_message(h ? "SMK CONTROLLER" : "SMK CONTROLLER GONE");
+        else                                             /* (2.5, Port) another make */
+            ui_message(h ? "CONTROLLER ON" : "CONTROLLER GONE");
         ui.force = 1;
     }
     if (!h)
@@ -200,6 +212,27 @@ UI_SMALL static void lnp_ctlh_input(void)
         lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFEu << 24;
 #endif
     }
+#if LNP_FADERS
+    for (i = 0; i < 8u; i++) {                           /* (2.5, Port) the levels by an endless knob: its slot moved from */
+        char b[24];                                      /* where it is; back, TEXT 5 as a fader's and its VALUE */
+        uint32_t k, sp = 0;
+        int32_t v;
+        if (!lnp_ctlh_frl[i])
+            continue;
+        f = irq_save();                                  /* (no step of the audio side's lost between the two) */
+        m = lnp_ctlh_frl[i], lnp_ctlh_frl[i] = 0;
+        irq_restore(f);
+        if ((v = lnp_fader_rel(i, m)) < 0)
+            continue;                                    /* (OFF, or a KNOB n with no parameter on this page) */
+        str_cpy(b, ui.msg, sizeof b);                    /* ("PRST LEVEL 62%": the name, the value) */
+        for (k = 0; b[k]; k++)
+            if (b[k] == ' ')
+                sp = k;
+        b[sp] = 0;
+        lnp_ctlh_val(8u + i, v, 0, 127, b, b + sp + 1u);
+        lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFEu << 24;
+    }
+#endif
 }
 
 /* ui_leds (lnp_stage.c lnp_on_leds' last): the buttons' lights by the FM-1 button, three levels; the pads without
@@ -265,6 +298,10 @@ static void lnp_ctlh_text(uint32_t f, char *b)           /* TEXT field f now, b 
             str_cpy(b + str_len(b), "/", 2);
             fmt_int(b + str_len(b), (int32_t)lnp_nsounds());
         }
+        break;
+    case 6:                                              /* (2.5, Port) the bank cued, SHOW's NEXT line; none: empty */
+        if (lnp_cue < LNP_SONGS)
+            lnp_name(lnp_cue, b);
         break;
     default: str_cpy(b, lnp_ctlh_msg5, 21); break;
     }
@@ -393,7 +430,8 @@ UI_SMALL static int lnp_ctlh_one(uint32_t w)
         a[0] = (uint8_t)((uint32_t)song.g[G_BPM] >> 7), a[1] = (uint8_t)((uint32_t)song.g[G_BPM] & 127u);
         a[2] = (uint8_t)(lnp_show != 0), a[3] = (uint8_t)(lnp_place < 16u ? lnp_place : 127u), a[4] = s[18];
         a[5] = (uint8_t)((song.playing != 0) | (SONG_REC != 0u) << 1 | (lnp_pon != 0) << 2 | (lnp_drop != 0) << 3 |
-                         (lnp_latch != 0) << 4);
+                         (lnp_latch != 0) << 4 | (lnp_dirty() != 0) << 5);   /* (2.5, Port: NOT SAVED, the header's red
+                                                          * mark; a peer before 2.5 looks at bits 0..4 only) */
         a[6] = s[8], a[7] = (uint8_t)(song.playing ? s[10] / 4u : 0u);   /* (the bar, the beat in it) */
         if ((!(lnp_ctlh_due & 4u) && !memcmp(a, lnp_ctlh_s_st, 8)) || !lnp_ctlh_send(6u, a, 8u))
             return 0;
@@ -429,8 +467,9 @@ UI_SMALL static void lnp_ctlh_out(void)
     if (fm1_ms - lnp_ctlh_rt >= 2000u)                   /* (every 2 s all again: the SMK may have come back) */
         lnp_ctlh_rt = fm1_ms, lnp_ctlh_due = 0xFFFFu;
     if (lnp_ctlh_hi) {
-        uint8_t a[3] = {1, 0, 1};                        /* (HELLO: version 1, model 0: a unit; 2.4 flags: bit 0 its
-                                                          * knobs relative, an SMK in ABS sends them so: Auditor M-4) */
+        uint8_t a[3] = {1, 0, 1u | (LNP_FADERS ? 2u : 0u)};   /* (HELLO: version 1, model 0: a unit; 2.4 flags: bit 0 its
+                                                          * knobs relative, an SMK in ABS sends them so: Auditor M-4;
+                                                          * 2.5 bit 1: CC 49..56 taken; an SMK reads bit 0) */
         if (lnp_ctlh_send(7u, a, 3u))
             lnp_ctlh_hi = 0, lnp_ctlh_ot = fm1_ms;
         return;
@@ -445,9 +484,9 @@ UI_SMALL static void lnp_ctlh_out(void)
         lnp_ctlh_ot = fm1_ms;
         return;
     }
-    for (j = 0; j < 9u; j++) {                           /* (by turns from the one after the last sent: a light that
+    for (j = 0; j < 10u; j++) {                          /* (by turns from the one after the last sent: a light that
                                                           * blinks never holds the rest back) */
-        uint32_t w = (lnp_ctlh_rr + 1u + j) % 9u;
+        uint32_t w = (lnp_ctlh_rr + 1u + j) % 10u;
         if (lnp_ctlh_one(w)) {
             lnp_ctlh_rr = (uint8_t)w, lnp_ctlh_ot = fm1_ms;
             return;
