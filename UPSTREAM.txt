@@ -779,6 +779,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   measuring (QA M-1 on 8e960e58: cut to 6 first, "FACTOR").
 - (2.5, Auditor L4 of 2.3) project.c settings_restore (marked): a backup's panel map is not checked any more (it is
   never used, 2.3), so a bad one does not refuse the palette, the lights and the rest; panel_valid, its only user, out.
+- (2.5) project.c settings_write, settings_save, dsu_boot (marked): the user's 16 drum kits (lnp_ukt.h), the settings
+  object's last part, only while there is one; dsu_boot reads an object longer than it knows, the rest left.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

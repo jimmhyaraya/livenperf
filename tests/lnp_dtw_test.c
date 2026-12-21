@@ -131,6 +131,39 @@ int main(void)
         CHECK(!memcmp(lnp_dtw_kit, kk, sizeof kk) && !memcmp(lnp_dtw_v, vv, sizeof vv) && lnp_dtw_load, "2.4's object: the table back");
         frames(2);
         CHECK(drum_tune[7] == 1 || lnp_dtw_row, "power-on: the loaded bank's tuning given");
+        /* 3b. a later version's: 2.4's parts, then 968 B more, or 16: all of 2.4's read, the rest left; a table with other
+         * letters: only the table not taken */
+        {
+            static uint8_t t25[MIDI_PART + LNP_DTW_BLK + 968u];
+            uint32_t x;
+            midi_part_fill(mp0);
+            for (x = 0; x < 3u; x++) {
+                uint32_t tn = MIDI_PART + LNP_DTW_BLK + (x == 1u ? 16u : 968u);
+                CHECK(st_current(OBJ_SETTINGS, &h) >= 0, "x");
+                memset(t25, 0xA7, sizeof t25);
+                memcpy(t25, mp0, MIDI_PART);
+                m = x == 2u ? 0x39575444u : LNP_DTW_MAGIC, memcpy(t25 + MIDI_PART, &m, 4u);
+                memcpy(t25 + MIDI_PART + 4u, kk, sizeof kk);
+                memcpy(lnp_dtw_kit, kk, sizeof kk), memcpy(lnp_dtw_v, vv, sizeof vv);
+                for (i = 0; i < LNP_DTW_N; i++)
+                    lnp_dtw_pk(t25 + MIDI_PART + 4u + LNP_DTW_N + i * LNP_DTW_PK, i, 1);
+                persist_fill(&p);
+                p.palette = pal;
+                CHECK(st_save3(OBJ_SETTINGS, &p, sizeof p, &dsu, sizeof dsu, t25, tn) == 0, "a longer object written (%u B)",
+                      (unsigned)(sizeof p + sizeof dsu + tn));
+                memset(lnp_dtw_kit, 0, sizeof kk), memset(lnp_dtw_v, 0, sizeof vv), lnp_dtw_load = 0;
+                memset(&dsu, 0, sizeof dsu), ml_tab[0] = 0, settings.palette = (uint8_t)(pal ^ 1u);
+                persist_boot();
+                midi_part_fill(mp1);
+                CHECK(settings.palette == pal && !memcmp(&dsu, &d0, sizeof dsu) && ml_tab[0] == 0x1234u &&
+                          !memcmp(mp0, mp1, sizeof mp0), "%u: longer: the palette, the SYN kits, the MIDI part", x);
+                CHECK(x == 2u ? !lnp_dtw_load && !lnp_dtw_kit[0] :
+                      lnp_dtw_load && !memcmp(lnp_dtw_kit, kk, sizeof kk) && !memcmp(lnp_dtw_v, vv, sizeof vv),
+                      "%u: longer: the tunings %s", x, x == 2u ? "of other letters left" : "back");
+            }
+            memcpy(lnp_dtw_kit, kk, sizeof kk), memcpy(lnp_dtw_v, vv, sizeof vv);
+            frames(2);
+        }
         /* 4. no row: the object 2.2's */
         memset(lnp_dtw_kit, 0, sizeof kk), memset(lnp_dtw_v, 0, sizeof vv);
         persist_fill(&p);
@@ -146,6 +179,87 @@ int main(void)
         memcpy(kk, lnp_dtw_kit, sizeof kk), memcpy(vv, lnp_dtw_v, sizeof vv);
         CHECK(settings_restore(&p, sizeof p) == 0u && !memcmp(lnp_dtw_kit, kk, sizeof kk) && !memcmp(lnp_dtw_v, vv, sizeof vv),
               "PUT 1: the unit's table kept");
+        /* 7. 2.5: the user's kits, the last part */
+        {
+            static uint8_t o24[ST_PAYLOAD_MAX], o25[ST_PAYLOAD_MAX], u[LNP_UKT_N][LNP_UKT_SZ];
+            uint32_t n24 = (uint32_t)(sizeof p + sizeof dsu + MIDI_PART + LNP_DTW_BLK), k, bad;
+            persist_fill(&p);
+            CHECK(!lnp_ukt_any() && settings_write(&p) == 0 && st_current(OBJ_SETTINGS, &h) >= 0 && h.len == n24, "no kit: 2.4's length (%u)", h.len);
+            memcpy(o24, st_buf, n24);
+            for (k = 0; k < LNP_UKT_N; k++) {            /* all 16, every value in range */
+                uint8_t *q = lnp_ukt[k];
+                q[0] = LNP_UKT_USED, q[1] = (uint8_t)(31u - k), q[2] = LNP_UKT_VER, memcpy(q + 4, "KIT A", 6), q[8] = (uint8_t)('A' + k);
+                for (i = 0; i < 16u; i++)
+                    q[12 + 3 * i] = (uint8_t)((k * 5u + i) & 31u), q[13 + 3 * i] = (uint8_t)((k * 16u + i * 7u) & 127u),
+                    q[14 + 3 * i] = (uint8_t)(int8_t)((int)((k + i) % 19u) - 12);
+            }
+            memcpy(u, lnp_ukt, sizeof u);
+            settings_save();
+            CHECK(st_current(OBJ_SETTINGS, &h) >= 0 && h.len == n24 + 968u && h.len == (BOARD_SMK37 ? 3060u : 3044u),
+                  "with kits: %u B", h.len);
+            memcpy(o25, st_buf, h.len);
+            CHECK(!memcmp(o24, o25, n24) && !memcmp(o25 + n24, "UKT1\x10\x3c\0\0", 8) && !memcmp(o25 + n24 + 8, u, sizeof u),
+                  "with kits: 2.4's object, then the part");
+            {   uint32_t e0 = fl_erases;
+                settings_save();
+                CHECK(fl_erases == e0, "nothing changed: not written");
+                lnp_ukt[3][14] ^= 1u, settings_save();
+                CHECK(fl_erases != e0, "a kit changed: written");
+                lnp_ukt[3][14] ^= 1u, settings_save(); }
+            memset(lnp_ukt, 0, sizeof lnp_ukt), memset(&dsu, 0, sizeof dsu), ml_tab[0] = 0, memset(lnp_dtw_kit, 0, sizeof kk);
+            persist_boot();
+            CHECK(!memcmp(lnp_ukt, u, sizeof u) && !memcmp(&dsu, &d0, sizeof dsu) && ml_tab[0] == 0x1234u &&
+                      !memcmp(lnp_dtw_kit, o24 + sizeof p + sizeof dsu + MIDI_PART + 4, sizeof kk), "power-on: all back");
+            frames(2);
+            /* a damaged part: only the kits lost; 16 B more after it: read */
+            for (k = 0; k < 4u; k++) {
+                static const uint8_t AT[4] = {0, 4, 5, 0};
+                static uint8_t t[MIDI_PART + LNP_DTW_BLK + LNP_UKT_BLK + 16u];
+                memcpy(t, o25 + sizeof p + sizeof dsu, sizeof t - 16u), memset(t + sizeof t - 16u, 0x4C, 16);
+                if (k < 3u)
+                    t[MIDI_PART + LNP_DTW_BLK + AT[k]] ^= 1u;
+                CHECK(st_save3(OBJ_SETTINGS, &p, sizeof p, &d0, sizeof d0, t, sizeof t) == 0, "written");
+                memset(lnp_dtw_kit, 0, sizeof kk), ml_tab[0] = 0, memset(lnp_ukt, 7, sizeof lnp_ukt);
+                persist_boot();
+                CHECK(ml_tab[0] == 0x1234u && !memcmp(lnp_dtw_kit, o24 + sizeof p + sizeof dsu + MIDI_PART + 4, sizeof kk) &&
+                          (k < 3u ? !lnp_ukt_any() : !memcmp(lnp_ukt, u, sizeof u)), "part %u damaged / longer: the rest read", k);
+                frames(2);
+            }
+            /* one kit, no tuning, the MIDI part the factory's: every part at its place */
+            memset(lnp_dtw_kit, 0, sizeof kk), memset(lnp_dtw_v, 0, sizeof vv), lnp_dtw_row = 0;
+            memset(lnp_ukt[0], 0, sizeof lnp_ukt - 60u);
+            persist_fill(&p);
+            CHECK(settings_write(&p) == 0 && st_current(OBJ_SETTINGS, &h) >= 0 && h.len == n24 + 968u &&
+                      !memcmp(st_buf + n24 - LNP_DTW_BLK, "DTW2", 4) && !memcmp(st_buf + n24, "UKT1", 4), "one kit, no tuning: %u B", h.len);
+            persist_boot();
+            CHECK(lnp_ukt_any() == 1u && !memcmp(lnp_ukt[15], u[15], 60), "one kit back");
+            /* out of range: mended or freed; any bytes: never out of range after */
+            memcpy(lnp_ukt[0], u[0], 60);
+            lnp_ukt[0][12] = 32, lnp_ukt[0][13] = 0x85, lnp_ukt[0][14] = 7, lnp_ukt[0][17] = 0xF3, lnp_ukt[0][3] = 9;
+            lnp_ukt_fix(lnp_ukt[0]);
+            CHECK(lnp_ukt[0][12] == u[0][1] && !lnp_ukt[0][13] && !lnp_ukt[0][14] && !lnp_ukt[0][17] && !lnp_ukt[0][3] &&
+                      lnp_ukt[0][0] == LNP_UKT_USED, "out of range: mended");
+            lnp_ukt[0][1] = 32, lnp_ukt_fix(lnp_ukt[0]);
+            CHECK(!lnp_ukt[0][0], "no origin: free");
+            {
+                static uint8_t b[LNP_UKT_BLK];
+                uint32_t rnd = 1, n, x;
+                for (n = 0, bad = 0; n < 2000u; n++) {
+                    lnp_ukt_put(b);
+                    for (x = 8; x < sizeof b; x++)
+                        rnd = rnd * 1664525u + 1013904223u, b[x] = (uint8_t)(rnd >> 24);
+                    for (k = 0; k < 16u; k++)
+                        b[8 + 60 * k] = LNP_UKT_USED, b[10 + 60 * k] = 1, b[9 + 60 * k] &= 63u;
+                    lnp_ukt_take(b);
+                    for (k = 0; k < 16u; k++)
+                        for (i = 0; i < 16u && lnp_ukt[k][0]; i++) {
+                            const uint8_t *q = lnp_ukt[k] + 12 + 3 * i;
+                            bad += lnp_ukt[k][1] > 31u || q[0] > 31u || q[1] > 127u || (int8_t)q[2] < -12 || (int8_t)q[2] > 6;
+                        }
+                }
+                CHECK(!bad, "2000 parts at random: %u out of range", bad);
+            }
+        }
     }
     printf("lnp_dtw: %s (%d failed)\n", fails ? "FAILED" : "ok", fails);
     return fails != 0;
