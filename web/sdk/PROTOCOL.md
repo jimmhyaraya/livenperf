@@ -242,5 +242,5 @@ The SMK-37 has no LEDs on its knobs or faders, so the colour is shown on the scr
 
 ## 7. Testing
 
-`index.html` needs no server: open it in Chrome or Edge with the SMK connected. `test/e2e.cjs` runs that
-page against the SMK's own controller code (`firmware/src/lnp_ctl.c`), with no hardware.
+Serve this folder on localhost (`python3 -m http.server`) and open it in Chrome or Edge with the SMK
+connected: Web MIDI needs https or localhost. `test/e2e.cjs` runs the page against the SMK's own controller code (`firmware/src/lnp_ctl.c`), with no hardware.
