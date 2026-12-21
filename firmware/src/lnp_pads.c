@@ -351,7 +351,7 @@ UI_SMALL static void lnp_smk_st_leds(void)
 }
 UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
 {
-    uint32_t p, dr = hits && !lnp_stage && !ui.menu && !ui.home && on_drum_page(), b0 = lnp_cur;
+    uint32_t p, dr = hits && !lnp_stage && !ui.menu && !ui.home && on_drum_page();
     for (p = 0; p < LNP_NPAD; p++) {
         uint32_t i = p - 8u;
         if (LNP_SMK_TOP(p)) {
@@ -380,7 +380,6 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
         track_select(TRK_DRUM);
         ui.force = 1;
     }
-    (void)b0;
 }
 /* (2.0.1, Jim 2026-12-18) ENGINE (KNOB BANK + FADER BANK, after SONGS; the Product Owner's
  * modo-engine-pads-especificacion-es.txt): the 16 pads the chosen sound's engine, its telling settings as Jr-106's

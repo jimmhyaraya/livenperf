@@ -419,7 +419,11 @@ UI_SMALL static int lnp_ctlh_one(uint32_t w)
 UI_SMALL static void lnp_ctlh_out(void)
 {
     uint32_t j;
-    if (lnp_ctlh_on != 1u || !usb.config || fm1_ms - lnp_ctlh_ot < 33u)   /* (by TRS: one way, nothing back) */
+    if (lnp_ctlh_on != 1u || !usb.config) {              /* (by TRS: one way, nothing back; Auditor L-7: no VALUE left */
+        lnp_ctlh_vn = 0;                                 /* for later, it would be old by then) */
+        return;
+    }
+    if (fm1_ms - lnp_ctlh_ot < 33u)
         return;
     lnp_ctlh_touched();
     if (fm1_ms - lnp_ctlh_rt >= 2000u)                   /* (every 2 s all again: the SMK may have come back) */
