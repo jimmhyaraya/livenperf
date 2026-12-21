@@ -467,8 +467,10 @@ static void lnp_on_cc_mix(const track_t *t, const int16_t *slot)
 static int lnp_on_show_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
 {
     uint32_t code, v;
-    if (LNP_CTL_ON())                                    /* (2.0) the SMK-37 as a controller: nothing played, nothing done */
+    if (LNP_CTL_ON()) {                                  /* (2.0) the SMK-37 as a controller: nothing played, nothing done; */
+        LNP_CTL_MIDI(st, ch, d1, d2);                    /* (2.4) a knob's CC back on channel 16: its value there (ABS) */
         return 1;
+    }
     if (lnp_ctlh_msg(st, ch, d1, d2))                    /* (2.0) an SMK-37 controller's channel 16 (lnp_ctlh.c) */
         return 1;
     if (!lnp_mch || ch != lnp_mch - 1u || lnp_rlrn == 1u)   /* (the remote's LEARN waiting: it, first; QA C10-2) */

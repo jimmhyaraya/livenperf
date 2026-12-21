@@ -27,6 +27,7 @@ enum { B_FX, B_SCL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B
 #define C_GRAY 1
 #define C_WHITE 2
 #define C_HI 3
+#define RGB(r, g, b) ((uint16_t)(((r) & 0xF8u) << 8 | ((g) & 0xFCu) << 3 | (b) >> 3))
 
 static struct {
     uint32_t notes, buttons;
@@ -48,6 +49,7 @@ static char screen[8][32];
 static int touched, said;
 
 static volatile uint8_t lnp_ctl, lnp_ctl_want;
+static uint8_t lnp_ctl_abs;                                  /* (2.4: BUTTON MAP > KNOBS ABS) */
 static volatile int8_t lnp_ctl_oct;
 
 static int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v > hi ? hi : v; }

@@ -68,6 +68,7 @@ int main(void)
     /* their pressure: a change of 2 or more, 10 ms apart */
     nout = 0, lnp_pp_v[8] = 40, fm1_ms += 20, lnp_ctl_poll();
     CHECK(SENT(0xAF, 36, 40), "pressure");
+    CHECK(lnp_ctl_tk == 0xFFu, "(2.4) the wheels' first send, going in: not a move (%u)", lnp_ctl_tk);
     nout = 0, lnp_pp_v[8] = 60, fm1_ms += 2, lnp_ctl_poll();
     CHECK(!SENT(0xAF, 36, 60), "within 10 ms: not yet");
     fm1_ms += 10, lnp_ctl_poll();
@@ -109,13 +110,16 @@ int main(void)
     /* the wheels */
     nout = 0, perf_bend = 2 * 4096, perf_modw = 50, fm1_ms += 10, lnp_ctl_poll();
     CHECK(SENT(0xE0, 0x7F, 0x7F) && SENT(0xB0, 1, 50), "bend full up, mod");
+    ui.force = 1, lnp_ctl_draw();                          /* (2.4) the control moved, shown ~2 s */
+    CHECK(!strcmp(screen[1], "MOD") && !strcmp(screen[2], "39%") && !strcmp(screen[6], "CC 1  CH 1"),
+          "the mod wheel shown (%s / %s / %s)", screen[1], screen[2], screen[6]);
     /* the pedal: settled, then down past the threshold */
     fm1_in.pedal = 100, lnp_ctl_poll(), fm1_ms += 30, lnp_ctl_poll();
     nout = 0, fm1_in.pedal = 900, lnp_ctl_poll(), fm1_ms += 30, lnp_ctl_poll();
     CHECK(SENT(0xBF, 23, 127), "pedal = PART+");
 
-    /* no receiver: NO HOST, the pads dim; then its frames */
-    ui.force = 1, lnp_ctl_draw();
+    /* no receiver: NO HOST, the pads dim; then its frames (2.4: once the control's view, 2 s, is over) */
+    fm1_ms += 2100, ui.force = 1, lnp_ctl_draw();
     CHECK(!strcmp(screen[2], "NO HOST"), "NO HOST shown (%s)", screen[2]);
     CHECK(!strcmp(screen[6], "HOLD PATCH+PARA: SYNTH"), "NO HOST: the way out said (%s)", screen[6]);
     lnp_ctl_leds();
@@ -152,6 +156,62 @@ int main(void)
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 9, 'X'}, 6);
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 1, 'A', 1, 'B'}, 8);
     CHECK(!strcmp(lnp_ctl_txt[1], "A"), "text stops at a control byte");
+
+    /* (2.4, Jim 2026-12-21) the control moved, ~2 s: its name, its value, the bar's ends, its CC */
+    fm1_ms += 2100, nout = 0, fm1_in.fader[2] = 127, lnp_ctl_poll();
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[1], "FADER B3") && !strcmp(screen[2], "100%") && !strcmp(screen[4], "100%") &&
+          !strcmp(screen[6], "CC 47  CH 16"), "fader B3 shown (%s / %s / %s / %s)", screen[1], screen[2], screen[4], screen[6]);
+    fm1_ms += 10, perf_bend = -2 * 4096, lnp_ctl_poll();
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[1], "PITCH") && !strcmp(screen[2], "-100%") && !strcmp(screen[4], "+100%") &&
+          !strcmp(screen[6], "PITCH BEND  CH 1"), "the pitch wheel, both ways (%s / %s / %s)", screen[1], screen[2], screen[6]);
+    perf_bend = 2 * 4096, fm1_ms += 10, lnp_ctl_poll();   /* (up again: SYNTH sends it back, below) */
+    /* a knob, REL: no value of its own; the receiver's VALUE (2.4, 0A) gives it a name, a text and a range */
+    nout = 0, enc_steps[4] = 1, lnp_ctl_input();
+    CHECK(SENT(0xBF, 116, 1), "KNOB 1 +1");
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[1], "KNOB 1") && !strcmp(screen[2], "REL") && !strcmp(screen[6], "CC 116  CH 16"),
+          "KNOB 1, REL (%s / %s / %s)", screen[1], screen[2], screen[6]);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 10, 4, 96, 1, 'C', 'U', 'T', 'O', 'F', 'F', '|', '1', '.', '2', ' ', 'K', 'H', 'Z'}, 21);
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[1], "CUTOFF") && !strcmp(screen[2], "1.2 KHZ") && !strcmp(screen[4], "+100%"),
+          "the receiver's VALUE (%s / %s / %s)", screen[1], screen[2], screen[4]);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 10, 4, 127, 0, 'D', 'R', 'I', 'V', 'E'}, 12);
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[1], "DRIVE") && !strcmp(screen[2], "100%") && !strcmp(screen[4], "100%"),
+          "VALUE, a name alone: its % (%s / %s)", screen[1], screen[2]);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 10, 3, 0, 0, 'X'}, 8);
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[1], "DRIVE") && lnp_ctl_vid == 4u, "VALUE of a control not moved: not taken (%s)", screen[1]);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 10, 40, 0, 0}, 7);
+    CHECK(lnp_ctl_vid == 4u, "VALUE: an id past the controls not taken");
+    fm1_ms += 2100, ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[2], "SONG 1"), "2 s after: the receiver's view again (%s)", screen[2]);
+    /* ABS (BUTTON MAP > KNOBS, for a DAW): the knob's own value from the middle, the DAW's back on channel 16 */
+    lnp_ctl_abs = 1, nout = 0, enc_steps[0] = 5, lnp_ctl_input();
+    CHECK(SENT(0xBF, 89, 69), "ABS: K1 64 + 5");
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[1], "MASTER") && !strcmp(screen[2], "54%") && !strcmp(screen[6], "CC 89  CH 16  ABS"),
+          "ABS: K1 shown (%s / %s / %s)", screen[1], screen[2], screen[6]);
+    lnp_ctl_midi(0xB0, 15, 89, 10), lnp_ctl_midi(0xB0, 0, 116, 99);
+    CHECK(lnp_ctl_kv[0] == 10u && lnp_ctl_kv[4] == 64u, "ABS: the DAW's value back, channel 16 only");
+    nout = 0, enc_steps[0] = -63, lnp_ctl_input();
+    CHECK(SENT(0xBF, 89, 0), "ABS: held at 0");
+    lnp_ctl_abs = 0;
+    /* a fader's VALUE (a DAW's volume, say): its text over the % */
+    fm1_ms += 10, fm1_in.fader[0] = 64, lnp_ctl_poll();
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 10, 12, 100, 0, 'V', 'O', 'L', '|', '-', '6', ' ', 'D', 'B'}, 16);
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[1], "VOL") && !strcmp(screen[2], "-6 DB") && !strcmp(screen[6], "CC 45  CH 16"),
+          "a fader's VALUE (%s / %s / %s)", screen[1], screen[2], screen[6]);
+    /* COLOR (2.4, 0B): one control, or all (127); 0 0 0 = the kind's */
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 11, 127, 127, 0, 0}, 8);
+    CHECK(lnp_ctl_col[0] == RGB(254, 0, 0) && lnp_ctl_col[17] == RGB(254, 0, 0), "COLOR: all red");
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 11, 9, 0, 0, 0}, 8);
+    CHECK(lnp_ctl_col[9] == 0 && lnp_ctl_col[8] == RGB(254, 0, 0), "COLOR: fader A2 back to its kind's");
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 11, 30, 0, 127, 0}, 8);
+    CHECK(lnp_ctl_col[8] == RGB(254, 0, 0), "COLOR: an id past the controls not taken");
 
     /* HOME + SAVE 2 s: SYNTH, kept; what it held let go at the receiver (Auditor M2) */
     fm1_in.key_vel[SMK_KEY_F3] = 90, fm1_in.notes = 1, lnp_ctl_keys();

@@ -1675,7 +1675,9 @@ UI_SMALL static void lnp_columns(uint32_t g)
             static const char *const LR[4] = {"AUTO", "BANKS", "PAGES", "OFF"};
             draw_column(0, "< >", LR[LNP_R0_LR(lnp_set.rsv[0])], "", VAL(0u), -1, ICON_NONE);
             draw_column(1, "MODE", lnp_ctl_want ? "CONTROL" : "SYNTH", "", VAL(1u), -1, ICON_NONE);   /* (2.0, lnp_ctl.c) */
-            done |= 3u;
+            draw_column(2, "KNOBS", lnp_ctl_abs ? "ABS" : "REL", "", VAL(2u), -1, ICON_NONE);   /* (2.4: CONTROL's knobs, REL
+                                                          * for a LIVEnPERF, ABS for a DAW: lnp_ctl.c) */
+            done |= 7u;
         }
 #endif
         if (g == GR_LINFO) {                             /* (the GLO review: the CPU; no USB host: its state. 1.0: here,
@@ -4088,6 +4090,9 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             } else if (lnp_armed(0xDDu, "")) {
                 lnp_ctl_want = 1, lnp_set_touch();
             }
+        } else if (slot == 2u && (steps > 0) != (lnp_ctl_abs != 0u)) {   /* (2.4) KNOBS: REL (a LIVEnPERF) / ABS (a DAW) */
+            lnp_ctl_abs = steps > 0;
+            lnp_set_touch();
         }
         lnp_knob_map(slot);
         break;

@@ -331,11 +331,17 @@ static void lnp_ctl_poll(void);
 static void lnp_ctl_leds(void);
 static int lnp_ctl_keys(void);
 static int lnp_ctl_frame(const uint8_t *p, uint32_t n);
+static uint8_t lnp_ctl_abs;                           /* (2.4: the setlist's rmt[54] bit 4, BUTTON MAP > KNOBS ABS) */
+static void lnp_ctl_midi(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);   /* (2.4) the receiver's CC back */
 #define LNP_CTL_ON() (lnp_ctl != 0u)
 #define LNP_CTL_WANT (lnp_ctl_want != 0u)
+#define LNP_CTL_ABS (lnp_ctl_abs != 0u)
+#define LNP_CTL_MIDI lnp_ctl_midi
 #define LNP_CTL_FRAME lnp_ctl_frame                   /* (the SMK's own first: CONTROL's lights; SYNTH, lnp_ctlh_frame) */
 #else
 #define LNP_CTL_FRAME lnp_ctlh_frame
 #define LNP_CTL_ON() 0
 #define LNP_CTL_WANT 0u
+#define LNP_CTL_ABS 0u
+#define LNP_CTL_MIDI(st, ch, d1, d2) ((void)0)
 #endif

@@ -20,7 +20,12 @@
  * BUTTON, 04 BUTTONS (15 lights: the FM-1's buttons in the remote's order, as BUTTON MAP puts them here, then PLAY's
  * red; 0 off, 1 glow, 2 mid, 3 lit, 4 blink), 05
  * TEXT (field 0 song, 1 sound, 2 level/page, 3 message, 4 the sound in the list, 5 the control touched), 06 STATE, 07 HELLO,
- * (2.4) 09 the wheels' calibration (their rest, ends; OCTAVE+ takes each step). Every other
+ * (2.4) 09 the wheels' calibration (their rest, ends; OCTAVE+ takes each step), 0A VALUE (a control's value for the
+ * screen: id, 0..127, flags bit 0 from the middle, then "NAME|TEXT"), 0B COLOR (id, r g b 0..127; id 127 every one).
+ * The controls by id: 0 K1, 1..7 K2..K8 by role (PAGES, ALGORITHM, LEVELS, KNOB 1-4), 8..15 the faders A1..B4, 16 the
+ * pitch wheel, 17 the mod wheel. (2.4, Jim) Each control moved: its name, value (%) and a bar on the screen ~2 s, the
+ * faders and wheels from here, the knobs from the receiver's VALUE or, BUTTON MAP > KNOBS ABS (a DAW), each knob's own
+ * 0..127 sent absolute, a CC back on channel 16 setting it. Every other
  * MIDI message is ignored. Without the receiver (nothing from it in 5 s): NO HOST, the pads a dim fixed palette; a pad or
  * a button down is lit whatever. HOME + SAVE (PATCH + PARA) held 2 s: back to SYNTH */
 #define LNP_CTL_CH 15u
@@ -46,6 +51,37 @@ static uint8_t lnp_ctl_fad[4], lnp_ctl_bank, lnp_ctl_fb, lnp_ctl_kbt, lnp_ctl_pe
 static uint16_t lnp_ctl_ped0, lnp_ctl_pb;
 static uint32_t lnp_ctl_ped_t, lnp_ctl_pb_t;
 static uint8_t lnp_ctl_at[SMK_NPAD], lnp_ctl_wc;
+#define LNP_CTL_NC 18u                                   /* (2.4) the controls the screen shows, by id (the header) */
+#define LNP_CTL_PB 16u
+#define LNP_CTL_MW 17u
+static const uint8_t LNP_CTL_RCC[7] = {86, 88, 87, 116, 117, 118, 119};   /* K2..K8 by role: SELECT (PAGES), ALGORITHM,
+                                                                           * PRESETS (LEVELS), KNOB 1-4 */
+static const char *const LNP_CTL_KN[8] = {"MASTER", "PAGES", "ALGORITHM", "LEVELS", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"};
+static volatile uint8_t lnp_ctl_kv[8];                   /* (ABS) each knob's value: 0 K1, 1 + its role */
+static uint8_t lnp_ctl_tk = 0xFFu;                       /* the control last moved, and when (ms, bit 0 set) */
+static uint32_t lnp_ctl_tt;
+static uint16_t lnp_ctl_col[LNP_CTL_NC];                 /* the receiver's colours (0: the kind's) */
+static uint8_t lnp_ctl_vid = 0xFFu, lnp_ctl_vv, lnp_ctl_vf;   /* the receiver's VALUE: id, 0..127, flags, its text, when */
+static char lnp_ctl_vtx[21];
+static uint32_t lnp_ctl_vt;
+static uint8_t lnp_ctl_cvp;                              /* (the control's view drawn last) */
+static uint8_t lnp_ctl_w0;                               /* (the wheels' first send, going in: not a move) */
+UI_SMALL static void lnp_ctl_touch(uint32_t id) { lnp_ctl_tk = (uint8_t)id, lnp_ctl_tt = fm1_ms | 1u; }
+UI_SMALL static uint32_t lnp_ctl_ccof(uint32_t id)      /* a knob's CC (id 0..7) */
+{
+    return id ? LNP_CTL_RCC[(id - 1u) % 7u] : 89u;
+}
+/* the audio side (lnp_seq.c lnp_on_show_msg, CONTROL): a CC on channel 16 of a knob's number sets its value (ABS: a
+ * DAW's own value back, its automation; nothing sent back) */
+static void lnp_ctl_midi(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
+{
+    uint32_t id;
+    if (st != 0xB0u || ch != LNP_CTL_CH)
+        return;
+    for (id = 0; id < 8u; id++)
+        if (lnp_ctl_ccof(id) == d1)
+            lnp_ctl_kv[id] = (uint8_t)d2;
+}
 static uint32_t lnp_ctl_at_t[SMK_NPAD];
 
 /* the audio side, keyboard_block's first: the keys and the pads (the outer-key queue, smk_pad_daw) as notes */
@@ -148,6 +184,10 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
         memset(lnp_ctl_at, 0, sizeof lnp_ctl_at);
     }
     lnp_ctl_btn = fm1_in.buttons, lnp_ctl_combo_t = 0, lnp_ctl_host_t = 0, lnp_ctl_new = 1;
+    lnp_ctl_tk = 0xFFu, lnp_ctl_vid = 0xFFu, lnp_ctl_w0 = 1;   /* (2.4: nothing moved yet) */
+    if (lnp_ctl_kv[0] == 0u && on)                       /* (ABS: the knobs from the middle, once; a DAW's own back) */
+        for (i = 0; i < 8u; i++)
+            lnp_ctl_kv[i] = 64u;
     for (i = 0; i < 4u; i++)
         lnp_ctl_fad[i] = fm1_in.fader[i];
     for (i = 0; i < FM1_NENC; i++)
@@ -196,6 +236,18 @@ static int lnp_ctl_frame(const uint8_t *p, uint32_t n)
         lnp_ctl_hello();                                 /* (the receiver's: ours back, and it sends everything) */
     } else if (c == 9u) {
         lnp_ctl_wc = 1;                                  /* (2.4) the wheels' calibration, from lnp_ctl_poll */
+    } else if (c == 10u && n >= 3u && p[0] < LNP_CTL_NC && p[0] == lnp_ctl_tk) {   /* (2.4) VALUE: id, 0..127, flags,
+                                                          * "NAME|TEXT"; the control moved only (a DAW's automation:
+                                                          * not the screen's) */
+        lnp_ctl_vid = p[0], lnp_ctl_vv = p[1] & 127u, lnp_ctl_vf = p[2], lnp_ctl_vt = fm1_ms | 1u;
+        for (i = 0; i < 20u && i + 3u < n && p[i + 3u] >= 0x20u && p[i + 3u] <= 0x7Eu; i++)
+            lnp_ctl_vtx[i] = (char)p[i + 3u];
+        lnp_ctl_vtx[i] = 0;
+    } else if (c == 11u && n >= 4u && (p[0] < LNP_CTL_NC || p[0] == 127u)) {   /* (2.4) COLOR: id (127 all), r g b */
+        uint16_t col = (p[1] | p[2] | p[3]) ? RGB((p[1] & 127u) * 2u, (p[2] & 127u) * 2u, (p[3] & 127u) * 2u) : 0u;
+        for (i = 0; i < LNP_CTL_NC; i++)
+            if (p[0] == 127u || p[0] == i)
+                lnp_ctl_col[i] = col;
     }
     ui.force = 1;
     return 1;
@@ -204,7 +256,6 @@ static int lnp_ctl_frame(const uint8_t *p, uint32_t n)
 /* the UI side, every pass of ui_input: the buttons and the knobs */
 UI_SMALL static void lnp_ctl_input(void)
 {
-    static const uint8_t ROLE_CC[7] = {86, 88, 87, 116, 117, 118, 119};   /* SELECT (PAGES), ALGORITHM, PRESETS (LEVELS), KNOB 1-4 */
     uint32_t cur = fm1_in.buttons & ((1u << FM1_NBTN) - 1u), ch = cur ^ lnp_ctl_btn, id, k, e, r;
     uint32_t hs = 1u << panel.btn[B_HOME] | 1u << panel.btn[B_SAVE];
     int32_t s;
@@ -257,17 +308,24 @@ UI_SMALL static void lnp_ctl_input(void)
             continue;
         if (e == smk_master_enc % FM1_NENC) {
             s *= smk_master_dir;
-            k = 89u;
+            r = 0;
         } else {
             for (r = 0; r < 7u && panel.enc[r] != e; r++)
                 ;
             if (r == 7u)
                 continue;
             s *= panel.dir[r];
-            k = ROLE_CC[r];
+            r++;
         }
+        k = lnp_ctl_ccof(r);
         s = clamp(s, -63, 63);
-        lnp_ctl_cc(k, s < 0 ? (uint32_t)(128 + s) : (uint32_t)s);
+        if (lnp_ctl_abs) {                               /* (2.4, a DAW) its own value, absolute */
+            lnp_ctl_kv[r] = (uint8_t)clamp((int32_t)lnp_ctl_kv[r] + s, 0, 127);
+            lnp_ctl_cc(k, lnp_ctl_kv[r]);
+        } else {
+            lnp_ctl_cc(k, s < 0 ? (uint32_t)(128 + s) : (uint32_t)s);
+        }
+        lnp_ctl_touch(r);
     }
 }
 
@@ -287,6 +345,7 @@ UI_SMALL static void lnp_ctl_poll(void)
         if ((v = fm1_in.fader[f]) != lnp_ctl_fad[f]) {
             lnp_ctl_fad[f] = (uint8_t)v;
             lnp_ctl_cc(41u + 4u * lnp_ctl_bank + f, v);
+            lnp_ctl_touch(8u + 4u * lnp_ctl_bank + f);
         }
     lnp_smk_ppoll();                                     /* (lnp_pp_v: each pad's pressure, without the hit) */
     for (p = 0; p < SMK_NPAD; p++) {
@@ -303,11 +362,17 @@ UI_SMALL static void lnp_ctl_poll(void)
         if (pb != lnp_ctl_pb && fm1_ms - lnp_ctl_pb_t >= 5u) {
             lnp_ctl_pb = (uint16_t)pb, lnp_ctl_pb_t = fm1_ms;
             lnp_ui_midi(0x0Eu | 0xE0u << 8 | (pb & 127u) << 16 | (pb >> 7) << 24);
+            if (!lnp_ctl_w0)
+                lnp_ctl_touch(LNP_CTL_PB);
         }
         if ((v = (uint32_t)clamp(perf_modw, 0, 127)) != lnp_ctl_mw) {
             lnp_ctl_mw = (uint8_t)v;
             lnp_ui_midi(0x0Bu | 0xB0u << 8 | 1u << 16 | v << 24);
+            if (!lnp_ctl_w0)
+                lnp_ctl_touch(LNP_CTL_MW);
         }
+        if (fm1_ms - lnp_ctl_pb_t >= 5u)
+            lnp_ctl_w0 = 0;                              /* (what they read going in, sent) */
     }
     v = fm1_in.pedal;                                    /* the pedal (as lnp_smk_pedal) */
     if (!lnp_ctl_ped_ok) {
@@ -361,12 +426,118 @@ UI_SMALL static void lnp_ctl_leds(void)
     }
 }
 
-/* the screen (lnp_on_draw's first): what the receiver says, big; the control touched for ~2 s; NO HOST */
+/* (2.4, Jim 2026-12-21) the control moved: its name, its value big (% here, the receiver's text where it gave one), a
+ * bar with its range's ends, its CC; ~2 s. The faders and wheels from here; the knobs from the receiver's VALUE, ABS's
+ * own value, else the receiver's TEXT 5 (an older one) or REL */
+#define LNP_CTL_SHOW 2000u
+UI_SMALL static uint32_t lnp_ctl_cview(char *nm, char *vt, int32_t *bar, uint32_t *ccl)   /* 1: a control to show */
+{
+    uint32_t id = lnp_ctl_tk, v = 0, bip = 0, ok = 1, hv = 0;
+    const char *bar_sep;
+    if (id >= LNP_CTL_NC || !lnp_ctl_tt || fm1_ms - (lnp_ctl_tt & ~1u) >= LNP_CTL_SHOW)
+        return 0;
+    nm[0] = vt[0] = 0;
+    if (id < 8u) {
+        str_cpy(nm, LNP_CTL_KN[id], 13);
+        *ccl = lnp_ctl_ccof(id);
+        if (lnp_ctl_abs) {
+            v = lnp_ctl_kv[id];
+        } else if (lnp_ctl_touch_t && fm1_ms - (lnp_ctl_touch_t & ~1u) < LNP_CTL_SHOW && lnp_ctl_txt[5][0]) {
+            str_cpy(vt, lnp_ctl_txt[5], 12), ok = 0;     /* (an older receiver: its text, no range) */
+        } else {
+            str_cpy(vt, "REL", 4), ok = 0;
+        }
+    } else if (id < LNP_CTL_PB) {
+        str_cpy(nm, "FADER A1", 9);
+        nm[6] = (char)('A' + (id - 8u) / 4u), nm[7] = (char)('1' + (id - 8u) % 4u);
+        v = lnp_ctl_fad[(id - 8u) % 4u], *ccl = 41u + (id - 8u);
+    } else if (id == LNP_CTL_PB) {
+        str_cpy(nm, "PITCH", 6);
+        v = lnp_ctl_pb >> 7, bip = 1, *ccl = 0x100u;     /* (14 bits: the bar by its top 7) */
+    } else {
+        str_cpy(nm, "MOD", 4);
+        v = lnp_ctl_mw, *ccl = 0x101u;
+    }
+    if (lnp_ctl_vid == id && lnp_ctl_vt && fm1_ms - (lnp_ctl_vt & ~1u) < LNP_CTL_SHOW) {   /* the receiver's VALUE: its
+                                                          * range, its name and text where it gave them */
+        v = lnp_ctl_vv, bip = lnp_ctl_vf & 1u, ok = 1, hv = 1, vt[0] = 0;
+        for (bar_sep = lnp_ctl_vtx; *bar_sep && *bar_sep != '|'; bar_sep++)
+            ;
+        if (bar_sep != lnp_ctl_vtx) {
+            uint32_t k = (uint32_t)(bar_sep - lnp_ctl_vtx);
+            str_cpy(nm, lnp_ctl_vtx, k + 1u < 13u ? k + 1u : 13u);
+        }
+        if (*bar_sep)
+            str_cpy(vt, bar_sep + 1, 12);
+    }
+    if (!ok) {
+        *bar = -1;
+        return 1;
+    }
+    if (!vt[0]) {                                        /* its % */
+        int32_t pc = bip ? (id == LNP_CTL_PB && !hv ? ((int32_t)lnp_ctl_pb - 8192) * 100 / 8191 : ((int32_t)v - 64) * 100 / 63)
+                         : (int32_t)v * 100 / 127;
+        pc = clamp(pc, -100, 100);
+        if (bip && pc > 0)
+            str_cpy(vt, "+", 2);
+        fmt_int(vt + str_len(vt), pc);
+        str_cpy(vt + str_len(vt), "%", 2);
+    }
+    *bar = (int32_t)(v | bip << 8);
+    return 1;
+}
+UI_SMALL static void lnp_ctl_cdraw(const char *nm, const char *vt, int32_t bar, uint32_t ccl)
+{
+    uint32_t id = lnp_ctl_tk, v = (uint32_t)bar & 127u, bip = ((uint32_t)bar >> 8) & 1u, x;
+    uint16_t c = lnp_ctl_col[id] ? lnp_ctl_col[id] : id < 8u ? C_HI : id < LNP_CTL_PB ? RGB(80, 200, 255)
+                                                                                      : RGB(200, 120, 255);   /* (knobs,
+                                                          * faders, wheels) */
+    char b[24];
+    draw_text_box(0, 40, 240, &FONT_S, nm, C_GRAY, 1);
+    draw_text_box(0, 66, 240, &FONT_L, vt, C_WHITE, 1);
+    lcd_fill(20, 118, 200, 14, RGB(40, 40, 40));
+    if (bar >= 0) {
+        x = v * 200u / 127u;
+        if (bip) {
+            if (x >= 100u)
+                lcd_fill(120, 118, x - 100u, 14, c);
+            else
+                lcd_fill(20 + x, 118, 100u - x, 14, c);
+            lcd_fill(119, 114, 2, 22, C_GRAY);           /* (its middle) */
+        } else {
+            lcd_fill(20, 118, x, 14, c);
+            lcd_fill(119, 114, 2, 22, C_BLACK);
+        }
+        draw_text_box(20, 140, 100, &FONT_S, bip ? "-100%" : "0%", C_GRAY, 0);
+        draw_text_box(120, 140, 100, &FONT_S, bip ? "+100%" : "100%", C_GRAY, 2);
+    } else {
+        lcd_fill(119, 114, 2, 22, C_BLACK);
+        draw_text_box(20, 140, 200, &FONT_S, "", C_GRAY, 0);
+    }
+    if (ccl == 0x100u)
+        str_cpy(b, "PITCH BEND  CH 1", sizeof b);
+    else {
+        str_cpy(b, "CC ", sizeof b);
+        fmt_int(b + 3, (int32_t)(ccl & 127u));
+        str_cpy(b + str_len(b), ccl == 0x101u ? "  CH 1" : lnp_ctl_abs && id < 8u ? "  CH 16  ABS" : "  CH 16", 13);
+    }
+    draw_text_box(0, 180, 240, &FONT_S, b, C_GRAY, 1);
+}
+/* the screen (lnp_on_draw's first): what the receiver says, big; the control moved for ~2 s (2.4); NO HOST */
 UI_SMALL static void lnp_ctl_draw(void)
 {
-    char b[24];
+    char b[24], nm[13], vt[13];
+    int32_t bar = -1;
+    uint32_t ccl = 0, cv = lnp_ctl_cview(nm, vt, &bar, &ccl);
     uint32_t h = lnp_ctl_hosted(), sig, i, t = lnp_ctl_touch_t && fm1_ms - (lnp_ctl_touch_t & ~1u) < 2000u;
-    sig = h | t << 1 | (uint32_t)lnp_ctl_bank << 2 | (uint32_t)(lnp_ctl_oct + 3) << 3;
+    sig = h | t << 1 | (uint32_t)lnp_ctl_bank << 2 | (uint32_t)(lnp_ctl_oct + 3) << 3 | cv << 7;
+    if (cv) {
+        sig = (sig ^ (uint32_t)bar * 2654435761u ^ ccl << 20 ^ (uint32_t)lnp_ctl_tk << 12) * 16777619u;
+        for (i = 0; nm[i]; i++)
+            sig = (sig ^ (uint8_t)nm[i]) * 16777619u;
+        for (i = 0; vt[i]; i++)
+            sig = (sig ^ (uint8_t)vt[i]) * 16777619u;
+    }
     for (i = 0; i < sizeof lnp_ctl_txt; i++)
         sig = (sig ^ (uint8_t)((const char *)lnp_ctl_txt)[i]) * 16777619u;
     for (i = 0; i < sizeof lnp_ctl_st; i++)
@@ -374,8 +545,12 @@ UI_SMALL static void lnp_ctl_draw(void)
     if (sig == lnp_ctl_sig >> 1 && !ui.force && !lnp_ctl_new)
         return;
     lnp_ctl_sig = sig << 1 | (lnp_ctl_sig & 1u), lnp_ctl_new = 0;
+    if (cv != lnp_ctl_cvp)                               /* (2.4: one view to the other, the middle cleared) */
+        lcd_fill(0, 30, 240, 180, C_BLACK), lnp_ctl_cvp = (uint8_t)cv;
     draw_text_box(0, 4, 240, &FONT_S, "CONTROLLER", C_GRAY, 1);
-    if (!h) {
+    if (cv) {
+        lnp_ctl_cdraw(nm, vt, bar, ccl);
+    } else if (!h) {
         draw_text_box(0, 70, 240, &FONT_L, "NO HOST", C_WHITE, 1);
         draw_text_box(0, 120, 240, &FONT_S, "CONNECT USB OR TRS", C_GRAY, 1);
         draw_text_box(0, 150, 240, &FONT_S, "", C_GRAY, 1);

@@ -11,6 +11,8 @@
  *      page's title, which stays; the places are drawn over the list)
  *   A7 SMK: GLO > MIDI 2 > BEND (1..12) is the pitch wheel's range too (was 2 fixed)
  *   A8 SMK: GLO > SETUP's WHEELS (the wheels alone); in CONTROL the receiver's SysEx 09 runs it
+ *   A9 SMK: BUTTON MAP > KNOBS REL/ABS (the controller's knobs, a DAW's), kept with the setlist (rmt[54] bit 4); a backup
+ *      with bits 3 (2.0.1 STOP > NOTE) and 4 taken
  */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -267,6 +269,21 @@ int main(void)
          frames(2);
          CHECK(!lnp_ctl_wc, "A8: then run (its screens; none here)");
          lnp_ctl_want = 0; frames(3));
+    FORK(const lnp_setobj_t *o;                           /* A9 */
+         lnp_open_graph(GR_LMAP); frames(2);
+         CHECK(!lnp_ctl_abs && !strcmp(col_val(2, 1), "KNOBS") && !strcmp(col_val(2, 0), "REL"),
+               "A9: BUTTON MAP > KNOBS: REL by default (%s %s)", col_val(2, 1), col_val(2, 0));
+         knob(EN_K3, 1);
+         CHECK(lnp_ctl_abs == 1u && !strcmp(col_val(2, 0), "ABS"), "A9: KNOBS: ABS (%u %s)", lnp_ctl_abs, col_val(2, 0));
+         lnp_ped[LNP_PA_STOP] = 0xC5u;                    /* (a STOP > NOTE 69: bit 3 too) */
+         o = lnp_set_stage();
+         CHECK((o->rmt[54] & (LNP_RMT_CABS | LNP_RMT_STOPHI)) == (LNP_RMT_CABS | LNP_RMT_STOPHI),
+               "A9: kept with the setlist, bit 4 (%02x)", o->rmt[54]);
+         CHECK(lnp_bk_set_ok(o, sizeof *o), "A9: a backup with bits 3 and 4 taken (2.3 refused bit 3)");
+         lnp_ctl_abs = 0, lnp_rmt_get(o->rmt);
+         CHECK(lnp_ctl_abs == 1u, "A9: read back");
+         knob(EN_K3, -1);
+         CHECK(!lnp_ctl_abs, "A9: REL again"));
 #endif
     printf("lnp_24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;
