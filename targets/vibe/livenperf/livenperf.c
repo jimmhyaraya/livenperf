@@ -71,7 +71,7 @@ static uint32_t v_mt_depth;
 #include "vibe.h"
 #include "vibe_gfx.h"
 #include "vibe_splash.h"
-#include "../../i18n/lnp_i18n.c"                   /* (TRAWUN) the screen's languages: LNP_LANG, 1 on Linux only */
+#include "../../i18n/lnp_i18n.c"                   /* (TRAWUN) the screen's languages: LNP_LANG 2, all of them */
 
 static int vg_event(const vibe_event *e);   /* (v_glo.c) */
 

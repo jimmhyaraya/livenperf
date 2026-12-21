@@ -1,4 +1,4 @@
-THE SCREEN'S LANGUAGES (TRAWUN; the VIBE when built with them)
+THE SCREEN'S LANGUAGES (TRAWUN and the VIBE)
 
 English, German, Spanish, French, Italian, Japanese, Korean, Portuguese (Brazil), Russian, Chinese (simplified).
 Chosen in GLO > LANGUAGE, the last page. First drafts made by AI: the lines a native musician should check end in "?"
@@ -11,8 +11,8 @@ Names of presets, banks, kits and grooves are never translated (VR() marks them)
 The choice is in its own file, lang.cfg, never in the flash image.
 
 BUILD
-LNP_LANG 0: none (the VIBE's public .wasm). 1: the Latin and Cyrillic alphabets. 2: all (the default on Linux).
-VIBE:  VIBE_CFLAGS=-DLNP_LANG=2 sh tools/build_vibe.sh
+LNP_LANG 2: all (the default, on Linux and on the VIBE). 1: the Latin and Cyrillic alphabets. 0: none.
+VIBE without them:  VIBE_CFLAGS=-DLNP_LANG=0 sh tools/build_vibe.sh
 
 CHANGE A TEXT
 1. lang/catalog.tsv: the English text exactly as drawn, the room it has (font:pixels), where it is.

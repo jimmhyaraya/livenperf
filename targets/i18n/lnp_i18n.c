@@ -8,14 +8,10 @@
  * a hash, and a cache for the patterns.
  *   VR(name)       a preset's, bank's, kit's name: the person's own word, never translated (lnp_name does it itself)
  *   LGC(ctx, s)    s in a context, for an English word with two meanings (key "s@ctx" in the catalogue)
- * LNP_LANG 0 (the VIBE's public .wasm): all of this is nothing, the code compiles as before. 1: the languages in the
- * Latin and Cyrillic alphabets; 2 (Linux): Chinese, Japanese and Korean too. */
+ * LNP_LANG 2 (the default, TRAWUN and the VIBE: Jim): every language. 1: only those in the Latin and Cyrillic
+ * alphabets. 0: all of this is nothing, the code compiles as before. */
 #ifndef LNP_LANG
-#ifdef __linux__
 #define LNP_LANG 2
-#else
-#define LNP_LANG 0
-#endif
 #endif
 
 #if !LNP_LANG

@@ -9,7 +9,7 @@ name: vibe
 on:
   push:
     branches-ignore: ['release/v*', 'release-check']   # (2.0-A A6: there release.yml calls this file, one run)
-    paths: ['targets/vibe/**', 'tests/lnp_mt_test.c', 'tests/editor_host.c', 'assets/**', 'tools/gen_*.py', 'firmware/hal/**', 'tools/build_vibe.sh', 'web/emu/livenperf_web.c', 'targets/host/**', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml', '.github/requirements-vibe.txt']
+    paths: ['targets/vibe/**', 'targets/i18n/**', 'tests/lnp_mt_test.c', 'tests/editor_host.c', 'assets/**', 'tools/gen_*.py', 'firmware/hal/**', 'tools/build_vibe.sh', 'web/emu/livenperf_web.c', 'targets/host/**', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml', '.github/requirements-vibe.txt']
     tags: ['vibe-v*']
   workflow_dispatch:
   workflow_call:                 # (2.0-A A6) release.yml: the VIBE in the same run as the FM-1, Pro and Elite
