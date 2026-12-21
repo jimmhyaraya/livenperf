@@ -604,6 +604,15 @@ UI_SMALL static void lnp_ctl_draw(void)
     str_cpy(b, lnp_ctl_name, 13);
     str_cpy(b + str_len(b), " Controls", 10);
     draw_text_box(0, 4, 240, &FONT_S, b, C_GRAY, 1);     /* (2.4, Jim: "LIVEnPERF Controls"; was CONTROLLER) */
+    if (!cv) {                                           /* (2.5, Port) NOT SAVED at the host (STATE's flags bit 5): its
+                                                          * header's red mark, over the end of the bank's name; the row
+                                                          * in three pieces, so it does not blink as the beat goes by */
+        int32_t x = 120 + text_w(&FONT_L, lnp_ctl_txt[0]) / 2;
+        x = x > 230 ? 230 : x;
+        lcd_fill(0, 62, (uint32_t)x, 6, C_BLACK);
+        lcd_fill((uint32_t)x, 62, 6, 6, h && !t && (lnp_ctl_st[5] & 32u) ? RGB(255, 60, 60) : C_BLACK);
+        lcd_fill((uint32_t)x + 6u, 62, 234u - (uint32_t)x, 6, C_BLACK);
+    }
     if (cv) {
         lnp_ctl_cdraw(nm, vt, bar, ccl);
     } else if (!h) {

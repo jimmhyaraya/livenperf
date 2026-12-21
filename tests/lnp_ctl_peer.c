@@ -45,6 +45,7 @@ static void state(void)
     printf(" st=");
     for (i = 0; i < 8u; i++)
         printf("%02x", lnp_ctl_st[i]);
+    printf(" mark=%d", mark_x());                        /* (2.5: NOT SAVED's mark on its screen, -1 none) */
     for (i = 0; i < 6u; i++)                             /* (the texts and the screen's lines last: they hold spaces) */
         printf("\ntxt%u=%s", i, lnp_ctl_txt[i]);
     for (i = 0; i < 8u; i++)

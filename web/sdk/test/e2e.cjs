@@ -163,6 +163,10 @@ const fake = () => {
   // the screen: TEXT, STATE, NAME
   await p.fill("#tSong", "NEW SONG"); await p.fill("#nBpm", "200"); await p.check("#cShow"); await p.check("#fPlay"); await p.check("#fLat"); await p.click("#bScreen");
   ok(await until(async () => { const q = await state(); return q.scr2 === "NEW SONG" && /200 BPM\s+SHOW/.test(q.scr5) && q.scr6 === "PLAY LAT"; }, 4000), "TEXT, STATE: NEW SONG, 200 BPM SHOW, PLAY LAT", JSON.stringify(await state()));
+  // NOT SAVED (2.5): the mark, and gone with it
+  ok((await state()).mark === "-1", "no NOT SAVED: no mark");
+  await p.check("#fNsv"); await p.click("#bScreen"); ok(await until(async () => { const q = await state(); return +q.mark >= 120 && q.scr2 === "NEW SONG" && q.scr6 === "PLAY LAT"; }, 4000), "NOT SAVED: the mark by the name");
+  await p.uncheck("#fNsv"); await p.click("#bScreen"); ok(await until(async () => (await state()).mark === "-1", 4000), "saved: the mark gone");
   await p.fill("#tName", "TRAWUN"); await p.click("#bName"); ok(await scr("scr0", "TRAWUN Controls"), "NAME: TRAWUN Controls");
   // the colours: kept by the page, sent again to an SMK that comes back
   await p.selectOption("#sCol", "4"); await p.fill("#cCol", "#0040ff"); await p.click("#bCol");

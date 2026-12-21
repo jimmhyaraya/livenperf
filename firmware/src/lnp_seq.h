@@ -306,6 +306,7 @@ static volatile uint8_t lnp_ctlh_ev;                  /* the audio side's for th
                                                        * 8 the pedal down, 16 up */
 static volatile int16_t lnp_ctlh_mst;                 /* MASTER's steps */
 static volatile uint8_t lnp_ctlh_fad[8];              /* a fader's value | 0x80: new */
+static volatile int16_t lnp_ctlh_frl[8];              /* (2.5, Port) a fader slot's relative steps (CC 49..56) */
 static volatile uint32_t lnp_ctlh_touch;              /* a knob, MASTER or a fader moved: fm1_ms's low 24 bits | 1, its
                                                        * role << 24 (panel.c EN_*; 0xFF MASTER, 0xFE a fader) */
 #if defined(LNP_PADS) && LNP_PADS

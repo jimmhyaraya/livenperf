@@ -23,7 +23,8 @@
  *   lnp_pads_leds(nl, dl, bl) ui_leds' picture -> the pads' colours
  *   lnp_pads_rgb(c)           the colours by pad number, 0..255
  *   lnp_fader_in(slot, v)     a fader at v 0..127, slot 0..7 (bank A 0-3, B 4-7; the main loop): GLO > FADERS' table,
- *                             with pickup and a dead band */
+ *                             with pickup and a dead band
+ *   lnp_fader_rel(slot, s)    (2.5) the same slot s steps from the value it has: an endless knob, nothing to catch */
 #if LNP_PADS
 #define LNP_NPAD 16u
 #if BOARD_SMK37
@@ -1230,6 +1231,38 @@ UI_SMALL static void lnp_fader_in(uint32_t i, uint32_t v)
     lnp_on_touch(0, 1);                                  /* (QA NV-15: a fader that acts, a no to a question armed) */
     lnp_flast[i] = (uint8_t)v;
     lnp_fd_set(i, v);
+}
+
+/* (2.5, Port) slot i's value moved s steps of 127 from where it is now: an endless knob on another make of controller
+ * (lnp_ctlh.c, CC 49..56), no pickup, no dead band. A CC slot has no value here to read: from the last one it sent. The
+ * value it is left at, 0..127; -1 nothing there (OFF, a KNOB n without its page) */
+static int lnp_fd_same(uint32_t i, int32_t v)            /* lnp_fd_set(i, v) would leave the value as it is */
+{
+    const param_desc_t *pd;
+    int16_t *vp;
+    if (lnp_fd_dest(i) == LNP_FD_MASTER)
+        return ed_master == (uint8_t)(1 + v * 126 / 127);
+    return lnp_fd_dest(i) >= LNP_FD_K1 && lnp_fd_dest(i) <= LNP_FD_PARAM && (vp = lnp_fd_ptr(i, &pd)) &&
+           *vp == pd->min + v * (pd->max - pd->min) / 127;
+}
+UI_SMALL static int32_t lnp_fader_rel(uint32_t i, int32_t s)
+{
+    int32_t v;
+    if (i >= 8u || !s)
+        return -1;
+    v = lnp_fd_dest(i) == LNP_FD_CC ? (int32_t)lnp_flast[i] : lnp_fd_get(i);
+    if (v < 0)
+        return -1;
+    for (v = clamp(v + s, 0, 127); v > 0 && v < 127 && lnp_fd_same(i, v); )
+        v += s < 0 ? -1 : 1;                             /* (a range that is not 128 values: on to its next one, else a
+                                                          * step at a time would stay where it was) */
+    if (!ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LFAD && lnp_fsel != i)
+        lnp_fsel = (uint8_t)i, ui.force = 1;             /* (on GLO > FADERS it picks its slot, as a fader) */
+    lnp_on_touch(0, 1);                                  /* (as a fader that acts: a no to a question armed) */
+    lnp_fcaught &= (uint8_t)~(1u << i);                  /* (a real fader on this slot catches it again: no jump back) */
+    lnp_flast[i] = (uint8_t)v;
+    lnp_fd_set(i, (uint32_t)v);
+    return v;
 }
 
 /* GLO > FADERS: the 8 slots, KNOB 1 the slot, 2 the destination, 3 the track (or the CC), 4 the parameter */
