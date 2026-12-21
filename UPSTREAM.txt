@@ -777,6 +777,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   refresh arrives as several SysEx at once; one a loop lost the last ones). ui_draw.c draw_column (marked): the value
   "FACTORY" fitted to 56 px as an engine name (GLO > SETUP's KNOB 4); fit (marked) keeps its 7 letters before
   measuring (QA M-1 on 8e960e58: cut to 6 first, "FACTOR").
+- (2.4) project.c dsu_boot (marked): a settings object longer than this version's is read (its SYN kits, MIDI part and
+  tunings), the rest left: going back from a later version keeps them.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
