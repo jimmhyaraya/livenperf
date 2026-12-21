@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Controller test</title>
-<!-- SPDX-License-Identifier: GPL-3.0-only. LIVEnPERF Controller: a test host for the SMK-37 in CONTROL mode
+<!-- SPDX-License-Identifier: GPL-3.0-only
+     Copyright (C) 2026 ARAMAR SpA
+     LIVEnPERF Controller: a test host for the SMK-37 in CONTROL mode
      (web/sdk/PROTOCOL.md), in the browser with Web MIDI. One file, no libraries. -->
 <style>
 :root{--bg:#f6f7f9;--panel:#fff;--ink:#16181d;--mute:#5d6470;--line:#d9dde3;--acc:#ff7a1a;--acc2:#2a7fff;--ok:#1d9a5b;--warn:#c4472b;--chip:#eef0f3}
@@ -60,6 +62,7 @@ a{color:var(--acc2)}
   <label><input type="checkbox" id="cHost" checked> Act as host</label>
 </header>
 <p id="noMidi" class="note" style="padding:0 16px" hidden>This page needs Web MIDI with SysEx (Chrome or Edge, on https or localhost).</p>
+<p id="noSysex" class="note" style="padding:0 16px" role="alert" hidden>The browser gave MIDI access without SysEx, so this page sends nothing. Allow MIDI with SysEx for this site, then connect again.</p>
 <main>
   <section>
     <h2>Knobs</h2>
@@ -140,6 +143,7 @@ function log(dir, text) {
   if (l.textContent.length > 40000) l.textContent = l.textContent.slice(-30000);
   l.scrollTop = l.scrollHeight;
 }
+const clamp7 = v => Math.trunc(Math.max(0, Math.min(127, +v || 0)));   /* (an empty field: 0) */
 const hex = a => Array.from(a, b => b.toString(16).padStart(2, "0")).join(" ");
 // (2.4, QA M2) one SysEx every 10 ms: the SMK holds only a few that arrive together
 let sxAt = 0;
@@ -210,12 +214,13 @@ function value(id, v, bip, name, text) { sx(10, [id, v, bip ? 1 : 0, ...ascii(`$
 function onMidi(e) {
   const d = e.data, st = d[0] & 0xF0, ch = (d[0] & 15) + 1;
   if (d[0] === 0xF0) {
-    if (d[1] === 0x7D && d[2] === 0x4C && d[3] === 0x50 && d[4] === 7) {
+    const lp = d[1] === 0x7D && d[2] === 0x4C && d[3] === 0x50;
+    if (lp && d[4] === 7 && d.length >= 8) {           /* (F0 7D 4C 50 07 version model F7) */
       const first = !smkSeen || Date.now() - smkSeen > 5000;
       smkSeen = Date.now(), smkModel = d[6];
       log("in", `HELLO v${d[5]} ${smkModel === 2 ? "SMK-37 Elite" : smkModel === 1 ? "SMK-37 Pro" : "model " + smkModel}`);
       if (first && $("cHost").checked) refresh();
-    } else log("in", "SysEx " + hex(d));
+    } else log("in", (lp && d[4] === 7 ? "short HELLO, ignored: " : "SysEx ") + hex(d));
     status();
     return;
   }
@@ -264,20 +269,22 @@ function onMidi(e) {
 }
 function status() {
   const on = smkSeen && Date.now() - smkSeen < 5000, s = $("stSmk");
-  s.textContent = on ? (smkModel === 2 ? "SMK-37 Elite" : "SMK-37 Pro") + " in CONTROL" : out ? "No SMK heard" : "Not connected";
-  s.className = "pill " + (on ? "ok" : out ? "warn" : "");
+  s.textContent = on ? (smkModel === 2 ? "SMK-37 Elite" : "SMK-37 Pro") + " in CONTROL" : out ? "No SMK heard" : access ? "Choose an output" : "Not connected";
+  s.className = "pill " + (on ? "ok" : access ? "warn" : "");
 }
 
 /* MIDI */
 function ports() {
-  const fill = (sel, list, cur) => {
+  const fill = (sel, list, cur, ask) => {
     sel.innerHTML = "";
+    if (ask) { sel.add(new Option(ask, "")); sel.options[0].disabled = true; }
     for (const p of list.values()) sel.add(new Option(p.name, p.id));
     const pick = [...list.values()].find(p => /smk|felucca|livenperf/i.test(p.name));
     sel.value = cur && list.has(cur) ? cur : pick ? pick.id : sel.options[0] ? sel.options[0].value : "";
   };
   fill($("sIn"), access.inputs, inp && inp.id);
-  fill($("sOut"), access.outputs, out && out.id);
+  /* no output with the SMK's name: nothing is sent until the person picks one (it may be any other synth) */
+  fill($("sOut"), access.outputs, out && out.id, "Choose an output");
   use();
 }
 function use() {
@@ -289,9 +296,13 @@ function use() {
 }
 $("bConnect").onclick = async () => {
   if (!navigator.requestMIDIAccess) { $("noMidi").hidden = false; return; }
+  let a;
+  $("noMidi").hidden = $("noSysex").hidden = true;
   try {
-    access = await navigator.requestMIDIAccess({sysex: true});
+    a = await navigator.requestMIDIAccess({sysex: true});
   } catch (err) { $("noMidi").hidden = false; log("out", "MIDI refused: " + err.message); return; }
+  if (!a.sysexEnabled) { $("noSysex").hidden = false; return; }
+  access = a;
   access.onstatechange = ports;
   ports();
   $("bConnect").textContent = "Connected";
@@ -299,8 +310,14 @@ $("bConnect").onclick = async () => {
   if (out) sx(7, [1, 0]);
 };
 $("sIn").onchange = use;
-$("sOut").onchange = use;
-$("bWheels").onclick = () => sx(9, []);
+$("sOut").onchange = () => {
+  use();
+  if (smkSeen && Date.now() - smkSeen < 5000 && $("cHost").checked) refresh();   /* (its first HELLO came before the pick) */
+  else sx(7, [1, 0]);
+};
+$("bWheels").onclick = () => {
+  if (out && confirm("Calibrate the wheels? The unit stops working as a controller until its wheels are taught: OCTAVE+ steps through its screens, any other button cancels, and so do 30 seconds untouched.")) sx(9, []);
+};
 $("cAbs").onchange = () => { if (!$("cAbs").checked) kv.fill(64); };
 $("bRain").onclick = () => { rgb = rgb.map((_, i) => { const h = i / 16 * 6, x = 1 - Math.abs(h % 2 - 1), s = [[1, x, 0], [x, 1, 0], [0, 1, x], [0, x, 1], [x, 0, 1], [1, 0, x]][Math.floor(h)]; return s.map(c => Math.round(c * 127)); }); paintPads(); sendPads(); };
 $("bRand").onclick = () => { rgb = rgb.map(() => [0, 0, 0].map(() => Math.random() * 128 | 0)); paintPads(); sendPads(); };
@@ -308,7 +325,7 @@ $("bOff").onclick = () => { rgb = rgb.map(() => [0, 0, 0]); paintPads(); sendPad
 $("bScreen").onclick = () => sendScreen(false);
 $("bCol").onclick = () => sx(11, [+$("sCol").value, ...hexRgb($("cCol").value)]);
 $("bColOff").onclick = () => sx(11, [+$("sCol").value, 0, 0, 0]);
-$("bVal").onclick = () => sx(10, [+$("sVid").value, +$("nVv").value, $("cBip").checked ? 1 : 0, ...ascii($("tVt").value)]);
+$("bVal").onclick = () => sx(10, [+$("sVid").value, clamp7($("nVv").value), $("cBip").checked ? 1 : 0, ...ascii($("tVt").value)]);
 $("bName").onclick = () => sx(12, ascii($("tName").value.slice(0, 12)));
 $("bClear").onclick = () => $("log").textContent = "";
 setInterval(() => {                                  /* the host's part: everything again every 2 s */
