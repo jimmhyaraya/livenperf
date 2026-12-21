@@ -74,21 +74,21 @@ jobs:
         python3 tools/lnp_stack.py build/felucca.dis --sample fm1_alnk0_irq || true
         # the hardware tests' build (LNP_TEST=1, cmd 98) has to fit the app slot too: its sizes as lnp_size_test lines
         # (Auditor 2026-12-06), then the branch's own build again, so build/ is what it was
-        ls -l build/felucca.bin | awk '{print "lnp_size: app " $5 " B of 581564"}'
+        ls -l build/felucca.bin | awk '{print "lnp_size: app " $5 " B of 548796"}'
         if LNP_TEST=1 sh ./build.sh > /tmp/fmt.log 2>&1; then
           ls -l build/felucca.bin | awk '{print "lnp_size_test: app " $5 " B"}'
           "$JIELI_TOOLCHAIN/common/bin/objdump" -t build/felucca.elf | python3 tools/lnp_size.py | sed 's/^lnp_size:/lnp_size_test:/' || true
           sh ./build.sh > /dev/null 2>&1 || true
         else echo "lnp_size_test: the LNP_TEST=1 build failed"; grep -iE "overflow|exceeds" /tmp/fmt.log | head -3 | sed 's/^/lnp_size_test: /'; fi
-        # the SMK-37 Pro (BOARD=smk37): its release and test builds, their app sizes (its app slot: 0x97400 = 619,520 B)
+        # the SMK-37 Pro (BOARD=smk37): its release and test builds, their app sizes (its app slot: 0x8F400 = 586,752 B)
         for t in 0 1; do
           if LNP_TEST=$t BOARD=smk37 sh ./build.sh > /tmp/smk$t.log 2>&1; then
-            ls -l build/felucca.bin | awk -v t=$t '{print "lnp_size_smk" (t == "1" ? "_test" : "") ": app " $5 " B of 619520"}'
+            ls -l build/felucca.bin | awk -v t=$t '{print "lnp_size_smk" (t == "1" ? "_test" : "") ": app " $5 " B of 586752"}'
           else echo "lnp_size_smk: the BOARD=smk37 LNP_TEST=$t build failed"; tail -30 /tmp/smk$t.log; fi
         done
         # the SMK-37 Elite (MODEL=elite): its package and identity (the app as the Pro's, only the name differs)
         if BOARD=smk37 MODEL=elite sh ./build.sh > /tmp/smke.log 2>&1; then
-          ls -l build/felucca.bin | awk '{print "lnp_size_smk_elite: app " $5 " B of 619520"}'
+          ls -l build/felucca.bin | awk '{print "lnp_size_smk_elite: app " $5 " B of 586752"}'
           python3 -c "import sys; sys.path.insert(0, 'tools'); import fm1_install as I; print('lnp_size_smk_elite: identity', I.product_of(open('build/livenperf-smk37-elite.fwsc', 'rb').read()))" || true
         else echo "lnp_size_smk_elite: the MODEL=elite build failed"; tail -30 /tmp/smke.log; fi
         sh ./build.sh > /dev/null 2>&1 || true

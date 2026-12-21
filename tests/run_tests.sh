@@ -289,7 +289,11 @@ run "M-UPGRADE entry" "$OUT/ota_test" build/felucca.fwsc
 head -c 200000 build/felucca.bin > "$OUT/old_app.bin"
 python3 tools/fm1pkg_make.py "$OUT/old_app.bin" build/loader/ota.bin "$OUT/old.fwsc" >/dev/null
 $CC -o "$OUT/ldr_test" tests/ldr_test.c
-run "update loader: other app -> this build" "$OUT/ldr_test" "$OUT/old.fwsc" build/felucca.fwsc
+# (LIVEnPERF 2.5: a package as before it, the app area used to its end)
+python3 -c "import sys; sys.path.insert(0, 'tools'); import fm1pkg_make as m; m.LNG_SIZE = 0; m.BOARDS['fm1'] = (0x93000, 0x8DFBC, 'FM-1_900'); m.main()" \
+    "$OUT/old_app.bin" build/loader/ota.bin "$OUT/full.fwsc" >/dev/null
+run "update loader: other app -> this build; (2.5) a language pack kept, never half another firmware" \
+    "$OUT/ldr_test" "$OUT/old.fwsc" build/felucca.fwsc "$OUT/full.fwsc"
 
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -o "$OUT/hostsim" tests/hostsim.c -lm
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -o "$OUT/scale_test" tests/scale_test.c -lm
