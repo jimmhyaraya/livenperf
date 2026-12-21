@@ -9,13 +9,13 @@ const box = document.getElementById("viewer");
 const msg = box.querySelector(".msg");
 const say = (en, es) => { msg.innerHTML = `<span lang="en">${en}</span><span lang="es">${es}</span>`; msg.hidden = false; };
 
-// material names in the model = the colour they were exported with
-const MAT = { caseExt: "#e4dfd2", trim: "#3a3d42", accent: "#e5602a", wood: "#c9a271", screen: "#10202e" };
+// colour roles of the printed parts (model/roles.json, from the design model's parts list)
+const DEFAULT = { exterior: "#e9e2cf", detalles: "#4a4d50", interior: "#4a4d50", perillas: "#4a4d50", "teclas-negras": "#e5602a", gomas: "#e5602a" };
 const CASES = [
-  { en: "Winter white", es: "Blanco invierno", c: "#e4dfd2", t: "#3a3d42" },
+  { en: "Natural white", es: "Blanco natural", c: "#e9e2cf", t: "#4a4d50" },
   { en: "Mint", es: "Menta", c: "#19d3b5", t: "#3a3d42" },
-  { en: "Graphite", es: "Grafito", c: "#3a3d42", t: "#e4dfd2" },
-  { en: "Black", es: "Negro", c: "#1c1c1e", t: "#f2f2f2" },
+  { en: "Graphite", es: "Grafito", c: "#4a4d50", t: "#e9e2cf" },
+  { en: "Black", es: "Negro", c: "#1c1c1e", t: "#e9e2cf" },
   { en: "Mustard", es: "Mostaza", c: "#e0a526", t: "#3a3d42" },
   { en: "Sky blue", es: "Celeste", c: "#7fb4d9", t: "#23262b" },
 ];
@@ -53,7 +53,7 @@ if (renderer) {
   key.shadow.mapSize.set(2048, 2048);
   key.shadow.bias = -0.0004;
   scene.add(key, key.target);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xd8d2c4, 0.25));
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x2a434b, 0.25));
 
   const mats = {};
   const groups = {};
@@ -94,26 +94,32 @@ if (renderer) {
     });
   };
 
-  new GLTFLoader().load("model/trawun.glb", (gltf) => {
+  const start = (gltf, roles) => {
     const model = gltf.scene;
     model.traverse((o) => {
       if (o.name && !groups[o.name]) groups[o.name] = o;
       if (!o.isMesh) return;
       o.castShadow = true;
       o.receiveShadow = true;
-      const list = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of list) {
-        for (const k in MAT) if (m.name === MAT[k]) mats[k] = m;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
         // the model stores its sRGB colours as linear values: read the colour from the material name
         if (/^#[0-9a-f]{3,6}$/i.test(m.name)) m.color.set(m.name);
-        m.roughness = 0.62;
+        m.roughness = m.name === "#10202e" ? 0.15 : m.name === "#c8a06a" ? 0.8 : 0.62;
         m.metalness = 0;
         m.flatShading = true;
         m.envMapIntensity = 0.7;
       }
     });
-    if (mats.wood) mats.wood.roughness = 0.8;
-    if (mats.screen) { mats.screen.roughness = 0.15; }
+    for (const id in roles) {
+      const node = model.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(id)) || groups[id];
+      if (!node) continue;
+      node.traverse((o) => {
+        if (!o.isMesh || Array.isArray(o.material)) return;
+        const r = roles[id];
+        if (!mats[r]) { mats[r] = o.material.clone(); if (DEFAULT[r]) mats[r].color.set(DEFAULT[r]); }
+        o.material = mats[r];
+      });
+    }
     for (const g of ["futura", "cables"]) if (groups[g]) groups[g].visible = false;
 
     const bb = new THREE.Box3().setFromObject(model);
@@ -121,7 +127,7 @@ if (renderer) {
     centre = bb.getCenter(new THREE.Vector3());
     scene.add(model);
 
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(size * 6, size * 6), new THREE.ShadowMaterial({ opacity: 0.22 }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(size * 6, size * 6), new THREE.ShadowMaterial({ opacity: 0.35 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(centre.x, bb.min.y - size * 0.001, centre.z);
     floor.receiveShadow = true;
@@ -136,8 +142,8 @@ if (renderer) {
     camera.near = size / 200; camera.far = size * 20;
     controls.minDistance = size * 0.5; controls.maxDistance = size * 3.5;
 
-    buttons(document.getElementById("pick-case"), CASES, (o) => { paint("caseExt", o.c); paint("trim", o.t); });
-    buttons(document.getElementById("pick-acc"), ACCENTS, (o) => paint("accent", o.c));
+    buttons(document.getElementById("pick-case"), CASES, (o) => { paint("exterior", o.c); for (const r of ["detalles", "interior", "perillas"]) paint(r, o.t); });
+    buttons(document.getElementById("pick-acc"), ACCENTS, (o) => { paint("teclas-negras", o.c); paint("gomas", o.c); });
     document.querySelectorAll("#pick-view button").forEach((b) => b.addEventListener("click", () => view(b.dataset.view)));
 
     box.querySelector("img.fallback")?.remove();
@@ -146,9 +152,13 @@ if (renderer) {
     resize();
     view("front");
     new ResizeObserver(resize).observe(box);
-    window.__trawunReady = true;
+    window.__trawun = { view, camera, controls, centre, size };
     renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
-  }, undefined, () => {
-    say("The 3D model could not be loaded. The pictures below show the same model.", "No se pudo cargar el modelo 3D. Las imágenes de abajo muestran el mismo modelo.");
-  });
+  };
+
+  const failed = () => say("The 3D model could not be loaded. The pictures below show the same model.", "No se pudo cargar el modelo 3D. Las imágenes de abajo muestran el mismo modelo.");
+  Promise.all([
+    new GLTFLoader().loadAsync("model/trawun.glb"),
+    fetch("model/roles.json").then((r) => r.json()),
+  ]).then(([gltf, roles]) => start(gltf, roles)).catch(failed);
 }
