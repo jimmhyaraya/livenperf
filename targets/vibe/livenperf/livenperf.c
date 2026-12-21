@@ -508,6 +508,61 @@ static const char *const V_QUICK[] = {
 #endif
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
+/* The left knobs of a controller that a host translates (lnp-host --ctlr: a Launchkey; targets/linux/lnp_ctlr.h), its
+ * second to fourth: channel 16's CC 93, 94, 95, 1..63 up, 127..65 down. What each is depends on the screen (Jim,
+ * 2026-12-21; UX's map, ux/trawun-controladores): on STAGE and in SHOW the preset, its volume, the drums' volume; with
+ * SHOW's list open, on the lists, the pages and the drums the second and third as A and B, the fourth the tempo; in GLO
+ * as A, B and DATA (they only walk). Never by GLO > FADERS: these two are the volumes, whatever the faders are.
+ * 1: taken. An SMK-37 sends 86-89 as ever */
+static void v_event(const vibe_event *e);
+static int vk_on(void);                           /* (v_name.c: a name under edit) */
+static int v_left(const uint8_t *m)
+{
+    static const uint8_t AS[3] = { VE_A, VE_B, VE_DATA };
+    uint32_t k = m[1] - 93u;
+    int32_t n = m[2] < 64u ? m[2] : (int32_t)m[2] - 128;
+    int perf = (lnp_stage || lnp_show) && !vw_list_on() && !ui.menu;
+    char b[24];
+    if (m[0] != 0xBFu || k > 2u || !lnp_ctlh_on)
+        return 0;
+    if (!n || v_help)
+        return 1;
+    if (k && perf) {
+        track_t *t = k == 2u ? TDRUM : TSEL;
+        int16_t *p;
+        if (k == 1u && is_drum(t)) {              /* (the drums in the keys: the preset is the chosen one's) */
+            uint32_t i = lnp_place_trk(lnp_place);
+            if (i == LNP_NONE)
+                return 1;
+            t = &trk[i];
+        }
+        p = &t->p[P_LEVEL];
+        lnp_on_touch(0, 1);                       /* (a no to a question, as a fader) */
+        lnp_fsv_keep(p);                          /* (SHOW: given back at its end) */
+        *p = (int16_t)clamp(*p + accel(k == 2u ? EN_ALGO : EN_SELECT, n, 64), 0, 127);
+        str_cpy(b, k == 2u ? "DRUMS VOL " : "PRESET VOL ", sizeof b);
+        fmt_int(b + str_len(b), *p * 100 / 127);
+        str_cpy(b + str_len(b), "%", 2);
+    } else if (k == 2u && !lnp_in_glo() && !ui.menu) {
+        if (vk_on())
+            return 1;
+        lnp_on_touch(0, 1);
+        lnp_tempo_step(accel(EN_ALGO, n, 200));
+        str_cpy(b, "BPM ", sizeof b);
+        fmt_int(b + 4, song.g[G_BPM]);
+    } else {
+        vibe_event e;
+        memset(&e, 0, sizeof e);
+        e.type = VIBE_EV_ENCODER, e.id = perf ? VE_B : AS[k], e.value = (float)n;
+        v_event(&e);
+        return 1;
+    }
+    ui_message(b);
+    ui.msg_t = UI_MSG_T * 4 / 3;                  /* (2 s, as on the controller's screen) */
+    ui.force = 1;
+    lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFEu << 24;   /* (said on the controller's screen too) */
+    return 1;
+}
 static void v_event(const vibe_event *e)
 {
     if (v_help == 2 && e->type == VIBE_EV_SYSEX)
@@ -629,7 +684,8 @@ static void v_event(const vibe_event *e)
             lnp_fader_in((uint32_t)e->id, (uint32_t)(v < 0.0f ? 0.0f : v > 127.0f ? 127.0f : v));
         }
     } else if (e->type == VIBE_EV_MIDI) {
-        vq_put(VQ_MIDI, 0, 0, e->midi);
+        if (!v_left(e->midi))
+            vq_put(VQ_MIDI, 0, 0, e->midi);
     } else if (e->type == VIBE_EV_TOUCH) {
         v_touch(e);
     } else if (e->type == VIBE_EV_SAVE) {

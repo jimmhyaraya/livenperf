@@ -90,7 +90,7 @@ int main(void)
         for (k = 0; k < p->nin; k++) {
             b |= p->in[k].kind == CI_BTN ? 1u << p->in[k].arg : 0;
             pd |= p->in[k].kind == CI_PAD ? 1u << p->in[k].arg : 0;
-            kn += p->in[k].kind == CI_REL64 || p->in[k].kind == CI_VOL;
+            kn += p->in[k].kind == CI_REL64;
         }
         for (k = 0; k < p->nled; k++)
             led |= p->led[k].lvl < CB_N ? 1u << p->led[k].lvl : 0;
@@ -121,7 +121,7 @@ int main(void)
     in(1, 0xAF, 36, 50), in(1, 0x99, 36, 80), in(1, 0xA9, 36, 50), in(1, 0x89, 36, 0), in(1, 0x99, 51, 1), in(1, 0x99, 51, 0);
     FW(" 9f 24 50| af 24 32| 8f 24 00| 9f 33 01| 8f 33 00|");
     in(1, 0xBF, 0x55, 65), in(1, 0xBF, 0x55, 61), in(1, 0xBF, 0x56, 67), in(1, 0xBF, 0x59, 63), in(1, 0xBF, 0x5C, 0), in(1, 0xBF, 0x5C, 64);
-    FW(" bf 59 01| bf 59 7d| bf 57 03| bf 74 7f| bf 77 41|");
+    FW(" bf 59 01| bf 59 7d| bf 5d 03| bf 74 7f| bf 77 41|");
     in(1, 0xB0, 0x67, 127), in(1, 0xB0, 0x67, 0), in(1, 0xB0, 0x69, 127), in(1, 0xB0, 0x69, 0), in(1, 0xBF, 5, 90), in(1, 0xB0, 0x7F, 9);
     FW(" bf 5a 7f| bf 5a 00| bf 5c 7f| bf 5c 00| bf 29 5a|");
     in(1, 0xB0, 0x6A, 127), in(1, 0xB0, 0x67, 127), in(1, 0xB0, 0x6A, 0), in(1, 0xB0, 0x67, 0);   /* EDIT + <, EDIT let go first */
@@ -144,7 +144,8 @@ int main(void)
     fw[0] = 0;
 
     /* the screen: the control touched 2 s, a message, SHOW, a page */
-    text(5, "FILTER 64"), ctlr_lines(&c, l), CHECK(!strcmp(l[0], "FILTER") && !strcmp(l[1], "64"));
+    text(5, "FILTER 64"), ctlr_lines(&c, l), CHECK(!strcmp(l[0], "FILTER") && !strcmp(l[1], "64") && !l[2][0]);
+    text(5, "PRESET VOL 50%"), ctlr_lines(&c, l), CHECK(!strcmp(l[0], "PRESET VOL") && !strcmp(l[1], "50%") && !strcmp(l[2], "========--------"));
     run(1500), frame(4, lvl, 15), run(600), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "DIGI PIANO"));
     text(3, "PADS: PRESETS"), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "PADS: PRESETS"));
     text(3, "ONE LONGER MESSAGE 1"), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "ONE LONGER") && !strcmp(l[2], "MESSAGE 1"));
@@ -170,20 +171,6 @@ int main(void)
     CHECK(HAS(" f0 00 20 29 02 14 01 43 70 7f 00 00 f7|") && HAS(" 01 43 60 00 00 7f f7|"));
     in(1, 0x90, 112, 90), in(1, 0x90, 112, 0), FW(" 9f 24 5a| 8f 24 00|");
     ctlr_close(&c, 0);
-
-    /* a volume on an endless knob, on STAGE only: the firmware says where a value is, the knob goes on from there */
-    {
-        static const ctlr_in vi[] = { { CTLR_CTL, 0xB0, 15, 1, CI_VOL, 1, CL_STAGE }, { CTLR_CTL, 0xB0, 15, 1, CI_REL64, CC_PAGES, CL_ANY } };
-        static const ctlr_profile vp = { .id = "vol", .name = "vol", .client = "-", .ctl_port = "x", .in = vi, .nin = 2 };
-        ctlr_open(&c, &vp, T), text(2, "STAGE"), fw[0] = 0;
-        in(1, 0xBF, 1, 65), FW(" bf 2a 02|");
-        text(3, "A2: UP TO 62%"), in(1, 0xBF, 1, 65), FW(" bf 2a 51|");   /* 62 % = 79, and 2 more */
-        text(3, "A2: UP TO 200%"), text(3, "A9: UP TO 3%"), text(3, "A2: TO "), CHECK(c.lv[1] == 81);
-        in(1, 0xBF, 1, 0), in(1, 0xBF, 1, 0), in(1, 0xBF, 1, 0), FW(" bf 2a 00| bf 2a 02| bf 2a 00|");   /* (at its end) */
-        in(1, 0xBF, 1, 127), in(1, 0xBF, 1, 127), in(1, 0xBF, 1, 127), FW(" bf 2a 7e| bf 2a 7f| bf 2a 7d|");
-        text(2, "FX"), in(1, 0xBF, 1, 65), FW(" bf 56 01|");
-        ctlr_close(&c, 0);
-    }
 
     /* the Mini: its own header; four pads are buttons, on GRID they are steps */
     start("launchkey-mini-mk4", 0), CHECK(HAS(" f0 00 20 29 02 13 04 20 02 f7|"));

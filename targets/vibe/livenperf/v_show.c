@@ -145,7 +145,7 @@ static void vw_list_draw(void)
         else if (nx)
             vg_text("NEXT", 468, y + 11, VG_BOLD, ((v_sn_ms / 400u) & 1u) ? VS_GR : VS_DIM, VG_RIGHT);
     }
-    vs_knobs();
+    vs_knobs(VW_LY + VW_LROWS * VW_LH + 4);        /* (under the rows: STAGE's own place is over the third one) */
     vs_keys();
     vn_msg();
     vw_ring();

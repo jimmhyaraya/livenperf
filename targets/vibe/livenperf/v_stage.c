@@ -690,7 +690,7 @@ static void vs_snd_touch(int x, int y)             /* a DOWN in the cards or the
 }
 #endif
 
-static void vs_knobs(void)                         /* the STAGE knobs: FILTER from the middle, SPACE, DUST, PUNCH */
+static void vs_knobs(int ky)                       /* the STAGE knobs: FILTER from the middle, SPACE, DUST, PUNCH */
 {
     static const char *const KN[4] = {"FILTER", "SPACE", "DUST", "PUNCH"};
     char b[16];
@@ -703,24 +703,24 @@ static void vs_knobs(void)                         /* the STAGE knobs: FILTER fr
     for (c = 0; c < 4; c++) {
         int x = VS_CX[c];
         uint32_t col = VS_TCOL[c];
-        vg_text(KN[c], x + 4, VS_KY, VG_BOLD, c == 3 && lnp_pon ? VS_RE : col, VG_LEFT);
+        vg_text(KN[c], x + 4, ky, VG_BOLD, c == 3 && lnp_pon ? VS_RE : col, VG_LEFT);
         if (c < 3) {
             fmt_int(b, v[c]);
-            vg_text(b, x + 4, VS_KY + 14, VG_BIG, VS_HI, VG_LEFT);
-            vg_rect(x + 62, VS_KY + 26, 46, 5, VS_SEP);
+            vg_text(b, x + 4, ky + 14, VG_BIG, VS_HI, VG_LEFT);
+            vg_rect(x + 62, ky + 26, 46, 5, VS_SEP);
             if (c == 0) {
                 int w = (int)(v[0] * 23 / 64);
-                vg_rect(w < 0 ? x + 85 + w : x + 85, VS_KY + 26, w < 0 ? -w : w, 5, col);
-                vg_rect(x + 85, VS_KY + 24, 1, 9, VS_DIM);
+                vg_rect(w < 0 ? x + 85 + w : x + 85, ky + 26, w < 0 ? -w : w, 5, col);
+                vg_rect(x + 85, ky + 24, 1, 9, VS_DIM);
             } else {
-                vg_rect(x + 62, VS_KY + 26, (int)(v[c] * 46 / 127), 5, col);
+                vg_rect(x + 62, ky + 26, (int)(v[c] * 46 / 127), 5, col);
             }
         } else {
             str_cpy(b, PUNCH_NAME[lnp_pfx % PUNCH_NFX], sizeof b);
-            vg_text(b, x + 4, VS_KY + 14, VG_BIG, lnp_pon ? VS_RE : VS_HI, VG_LEFT);
+            vg_text(b, x + 4, ky + 14, VG_BIG, lnp_pon ? VS_RE : VS_HI, VG_LEFT);
         }
         if (c < 3)
-            vg_rect(x + 114, VS_KY, LNP_V22 ? 1 : 1, LNP_V22 ? 38 : 52, VS_SEP);
+            vg_rect(x + 114, ky, LNP_V22 ? 1 : 1, LNP_V22 ? 38 : 52, VS_SEP);
     }
 }
 
@@ -835,6 +835,25 @@ static void vs_help_line(void)                     /* (2.2) the band's hint, sma
         vg_text("ENTER: BANK PRESETS", 240, 260, VG_SMALL, VS_DIM, VG_CENTER);
 }
 #endif
+static int vs_vol_msg(void)                        /* "PRESET VOL 80%", "DRUMS VOL 77%" (livenperf.c v_left): 1 drawn */
+{
+    char b[12];
+    uint32_t n = str_len(ui.msg);
+    int v = 0, dr = !memcmp(ui.msg, "DRUMS VOL ", 10);
+    const char *q;
+    if ((!dr && memcmp(ui.msg, "PRESET VOL ", 11)) || ui.msg[n - 1u] != '%')
+        return 0;
+    for (q = ui.msg + (dr ? 10 : 11); *q >= '0' && *q <= '9'; q++)
+        v = v * 10 + *q - '0';
+    fmt_int(b, v);
+    str_cpy(b + str_len(b), "%", 2);
+    vg_rect(0, 214, 480, 64, 0xFFFFFF);
+    vg_text(dr ? "DRUMS VOL" : "PRESET VOL", 12, 226, VG_BIG, 0x000000, VG_LEFT);
+    vg_text(b, 468, 215, VG_BIG | VG_X2, 0x000000, VG_RIGHT);
+    vg_rect(12, 264, 456, 10, 0xC0C0C0);
+    vg_rect(12, 264, v * 456 / 100, 10, 0x000000);
+    return 1;
+}
 static void vs_draw(void)
 {
     char nm[24];
@@ -873,9 +892,11 @@ static void vs_draw(void)
     vs_name(nm);
     vs_tracks();
 #endif
-    vs_knobs();
+    vs_knobs(VS_KY);
     vs_keys();
-    if (ui.msg_t && vs_msg_ok()) {                 /* a message: the white bar (zones: the momentary's place) */
+    if (ui.msg_t && vs_vol_msg()) {
+        ;                                          /* (a volume by a controller's knob: large, its bar under it) */
+    } else if (ui.msg_t && vs_msg_ok()) {          /* a message: the white bar (zones: the momentary's place) */
         vg_rect(0, LNP_V22 ? 257 : 263, 480, LNP_V22 ? 21 : 17, 0xFFFFFF);
         vg_text(ui.msg, 240, LNP_V22 ? 259 : 263, VG_BOLD, 0x000000, VG_CENTER);
     }

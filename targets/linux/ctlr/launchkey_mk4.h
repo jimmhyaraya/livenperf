@@ -139,7 +139,7 @@ static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
 #define LK_P(p, drum, daw) { CTLR_CTL, 0x90, CH_ANY, drum, CI_PAD, p, CL_ANY }, { CTLR_CTL, 0xA0, CH_ANY, drum, CI_PADAT, p, CL_ANY }, \
                            { CTLR_CTL, 0x90, 0, daw, CI_PAD, p, CL_ANY }, { CTLR_CTL, 0xA0, 0, daw, CI_PADAT, p, CL_ANY }
 #define LK_COMMON \
-    LK_K(0, CC_MASTER), LK_K(1, CC_LEVELS), LK_K(2, CC_PAGES), LK_K(3, CC_ALGO),   /* the SMK's order, K1 to K8 */ \
+    LK_K(0, CC_MASTER), LK_K(1, CC_LEFT2), LK_K(2, CC_LEFT3), LK_K(3, CC_LEFT4), \
     LK_K(4, CC_KNOB1), LK_K(5, CC_KNOB2), LK_K(6, CC_KNOB3), LK_K(7, CC_KNOB4),   /* never anything else (Jim, 21-dic) */ \
     LK_P(0, 36, 112), LK_P(1, 37, 113), LK_P(2, 38, 114), LK_P(3, 39, 115), LK_P(4, 44, 116), LK_P(5, 45, 117), \
     LK_P(6, 46, 118), LK_P(7, 47, 119), LK_P(8, 40, 96), LK_P(9, 41, 97), LK_P(10, 42, 98), LK_P(11, 43, 99), \

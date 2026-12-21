@@ -24,6 +24,7 @@ enum { CB_FX, CB_SEL, CB_ENV, CB_LFO, CB_EDIT, CB_GLO, CB_HOME, CB_SAVE, CB_ARP,
        CB_N, CTLR_PLAY_RED = CB_N, CTLR_NLVL, CTLR_GLOW };
 /* the contract's codes on channel 16 */
 enum { CC_PAGES = 86, CC_LEVELS = 87, CC_ALGO = 88, CC_MASTER = 89, CC_PREV = 90, CC_NEXT = 91, CC_PADMODE = 92,
+       CC_LEFT2 = 93, CC_LEFT3, CC_LEFT4,                 /* the knobs left of KNOB 1-4: by the screen (livenperf.c v_left) */
        CC_KNOB1 = 116, CC_KNOB2, CC_KNOB3, CC_KNOB4, CC_FADER1 = 41, CC_PEDAL = 23, CC_BTN0 = 102, CTLR_PAD0 = 36 };
 enum { CTLR_KEYS = 0, CTLR_CTL = 1, CTLR_NROLE };         /* a device's MIDI ports: the keys', and the lights' and controls' */
 
@@ -35,7 +36,6 @@ enum { CI_BTN = 1,      /* arg CB_*: held as it is */
        CI_REL2C,        /* arg a contract CC: 1..63 up, 127..65 down */
        CI_REL64,        /* arg a contract CC: 64 still, 65.. up, 63.. down */
        CI_FADER,        /* arg 0..7: absolute */
-       CI_VOL,          /* arg 0..3: a fader of bank A by an endless knob (as CI_REL64): it goes on from where the value is */
        CI_SHIFT,        /* the device's Shift: CL_SHIFT's rules while held */
        CI_DROP };       /* known and not used */
 #define CH_ANY 0xFF
@@ -44,9 +44,7 @@ enum { CL_BASE,         /* the device's Shift up */
        CL_SHIFT,        /* ... held */
        CL_ANY,
        CL_NOGRID,       /* not on the drums' GRID, where the 16 pads are the steps */
-       CL_EDIT,         /* the EDIT button held */
-       CL_STAGE };      /* on STAGE and in SHOW */
-#define CTLR_LV_STEP 2                                    /* a detent, of 127 (the firmware catches within 3) */
+       CL_EDIT };       /* the EDIT button held */
 #define CTLR_CHORD_MS 120u                                /* two buttons this close are the pair, not each its own */
 #define CTLR_REL_MS 30u                                   /* the shortest press the firmware is given */
 typedef struct { uint8_t role, st, ch, num, kind, arg, layer; } ctlr_in;   /* st 0x90 (note on and off), 0xA0, 0xB0 */
@@ -90,7 +88,6 @@ struct ctlr {
     uint32_t btn_dn;                                      /* the contract's buttons down */
     struct { uint8_t num, on; uint32_t t; } wait[4];      /* a pair's button: on 1 pressed, not told yet; 2 eaten by the
                                                            * pair till let go; 3 told, its release at t */
-    uint8_t lv[4];                                        /* the faders of bank A as this side has them (CI_VOL) */
     char padmode[21];                                     /* "PADS: STAGE", the last the firmware said */
     uint16_t pads_dn;                                     /* the contract's pads down */
     uint8_t rgb[16][3], lvl[CTLR_NLVL], st[8];            /* as the firmware said */
@@ -126,11 +123,11 @@ static inline void ctlr_hello(ctlr *c)
 static inline int ctlr_layer(const ctlr *c, int l)
 {
     return l == CL_ANY || (l == CL_NOGRID ? strcmp(c->txt[2], "GRID") != 0 : l == CL_EDIT ? (int)(c->btn_dn >> CB_EDIT & 1u)
-                             : l == CL_STAGE ? c->st[2] || !strcmp(c->txt[2], "STAGE") : l == c->shift);
+                                                                                         : l == c->shift);
 }
 static inline int ctlr_cont(int kind)                     /* a value, not a press */
 {
-    return kind == CI_REL2C || kind == CI_REL64 || kind == CI_VOL || kind == CI_FADER || kind == CI_PADAT;
+    return kind == CI_REL2C || kind == CI_REL64 || kind == CI_FADER || kind == CI_PADAT;
 }
 static inline void ctlr_rule(ctlr *c, int i, int st, int v)
 {
@@ -150,17 +147,6 @@ static inline void ctlr_rule(ctlr *c, int i, int st, int v)
     case CI_REL2C:
         if (v && v != 64)
             ctlr_cc(c, r->arg, v);
-        break;
-    case CI_VOL:
-        if (v != 64) {
-            int was = c->lv[r->arg & 3];
-            i = was + (v - 64) * CTLR_LV_STEP;
-            i = i < 0 ? 0 : i > 127 ? 127 : i;
-            if (i == was)                                 /* at its end: inwards and back, within the firmware's dead band. */
-                i += i ? -CTLR_LV_STEP : CTLR_LV_STEP;    /* A value that is elsewhere (another preset) is said by that */
-            c->lv[r->arg & 3] = (uint8_t)i;
-            ctlr_cc(c, CC_FADER1 + (r->arg & 3), c->lv[r->arg & 3]);
-        }
         break;
     case CI_REL64:
         if (v != 64) {
@@ -313,15 +299,6 @@ static inline int ctlr_fw_in(ctlr *c, const uint8_t *b, int n)
             c->t_touch = c->ms | 1u;
         if (b[0] == 3 && !strncmp(t, "PADS: ", 6))
             memcpy(c->padmode, t, 21);
-        /* "A1: DOWN TO 62%": a fader not caught, the value is elsewhere. A knob has no place of its own: it goes there */
-        if ((b[0] == 3 || b[0] == 5) && t[0] == 'A' && t[1] >= '1' && t[1] <= '4' && t[2] == ':' && strstr(t, "TO ")) {
-            int pc = 0;
-            const char *q = strstr(t, "TO ") + 3;
-            while (*q >= '0' && *q <= '9' && pc <= 100)
-                pc = pc * 10 + *q++ - '0';
-            if (*q == '%' && pc <= 100)
-                c->lv[t[1] - '1'] = (uint8_t)((pc * 127 + 99) / 100);
-        }
     } else if (b[-1] == 6 && n >= 8)
         memcpy(c->st, b, 8);
     return 1;
@@ -359,9 +336,13 @@ static inline void ctlr_lines(const ctlr *c, char l[3][21])
     if (!c->hosted) {
         strcpy(l[0], "LIVEnPERF");
         strcpy(l[1], "CONNECTING");
-    } else if (c->t_touch && c->ms - (c->t_touch & ~1u) < 2000u && c->txt[5][0])
-        ctlr_split(l[0], l[1], c->txt[5], cols);          /* the control touched, 2 s: its name, its value */
-    else if (c->txt[3][0]) {                              /* a message of the firmware's */
+    } else if (c->t_touch && c->ms - (c->t_touch & ~1u) < 2000u && c->txt[5][0]) {
+        int pc = 0, k;
+        ctlr_split(l[0], l[1], c->txt[5], cols);          /* the control touched, 2 s: its name, its value, a bar of a % */
+        if (sscanf(l[1], "%3d%1[%]", &pc, b) == 2 && pc >= 0 && pc <= 100)
+            for (k = 0; k < cols; k++)
+                l[2][k] = k * 100 < pc * cols ? '=' : '-';
+    } else if (c->txt[3][0]) {                              /* a message of the firmware's */
         memcpy(l[0], c->txt[2], 21);
         memcpy(l[1], c->txt[3], 21);
         if ((int)strlen(l[1]) > cols)

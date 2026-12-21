@@ -22,6 +22,17 @@
 12700 dev 1 bf 59 3f
 12800 dev 1 bf 59 3f
 12900 dev 1 bf 59 3f
+# the left knobs: STAGE K3 the preset's volume, K4 the drums'; in a list K3 is the row and K4 the tempo: no volume moves
+13000 dev 1 bf 57 3e
+13400 shot @OUT@/vol.ppm
+13500 dev 1 bf 58 3e
+14000 dev 1 b0 34 7f
+14100 dev 1 b0 34 00
+15200 dev 1 bf 57 41
+15700 dev 1 bf 58 42
+16100 dev 1 b0 33 7f
+16200 dev 1 b0 33 00
+16500 dev 1 bf 58 43
 # a page (EDIT) and back, HOME held 3 s: SHOW
 17000 dev 1 b0 6a 7f
 17200 dev 1 b0 6a 00

@@ -994,8 +994,9 @@ static void sc_launchkey(void)
           CHECK(!cx.st[5], "stopped"); dev_send_hex(LK1, "b0 73 7f"); WAIT(60);
     AT(3) dev_send_hex(LK1, "b0 73 00"); WAIT(500);
     AT(4) CHECK(cx.st[5] & 1, "its Play plays");
+          dev_send_hex(LK1, "bf 56 41 bf 56 3f bf 57 3e bf 57 42 bf 58 3e");   /* (the left knobs while it plays) */
           dev_send_hex(KB2, "bf 6c 7f"); WAIT(200);
-    AT(5) dev_send_hex(KB2, "bf 6c 00"); dev_send_hex(KB2, "bf 70 7f"); WAIT(100);   /* (PLAY: it would stop) */
+    AT(5) CHECK(!strncmp(cx.txt[5], "DRUMS VOL ", 10), "knob 4 on STAGE: the drums' volume"); dev_send_hex(KB2, "bf 6c 00"); dev_send_hex(KB2, "bf 70 7f"); WAIT(100);   /* (PLAY: it would stop) */
     AT(6) dev_send_hex(KB2, "bf 70 00"); WAIT(500);
     AT(7) CHECK(cx.st[5] & 1, "another keyboard's channel 16 is not a controller's PLAY");
           dev_send_hex(LK1, "b0 73 7f b0 73 00"); WAIT(300);
