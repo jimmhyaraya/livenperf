@@ -187,14 +187,30 @@ int main(void)
          CHECK(msg_is("GRV USER 1 + BANK SAVED"), "D3: SAVE held: %s", ui.msg_t ? ui.msg : "");
          CHECK(lnp_ugr(0) && lnp_drum_grv() == LNP_NGROOVE + 1u && !lnp_grv_edited() && !lnp_unsaved() && on_drum_page(),
                "D3: into USER 1, the bank on it, nothing edited, the GRID still (%u)", lnp_drum_grv());
-         CHECK(!strcmp(grid_title(), "GRV 23/30 USER 1"), "D3: %s", grid_title());
+         CHECK(!strcmp(grid_title(), "GRV 23/30 U1 ROCK"), "D3: %s", grid_title());   /* (2.4, UX: its origin; was "USER 1") */
          lnp_set_save(); lnp_load_now(lnp_cur); frames(3);
          CHECK(lnp_drum_grv() == LNP_NGROOVE + 1u && !lnp_grv_edited() && steps_on(), "D3: the bank again: on USER 1");
          stage(); press(B_SEQ); press(B_SEQ); grid_edit();
-         CHECK(!strcmp(grid_title(), "USER 1  EDITED"), "D3: %s", grid_title());
+         CHECK(!strcmp(grid_title(), "U1 ROCK  EDITED"), "D3: %s", grid_title());   /* (2.4; was "USER 1  EDITED") */
          hold(B_SAVE);
          CHECK(msg_is("GRV USER 1 + BANK SAVED") && !lnp_ugr(1) && lnp_drum_grv() == LNP_NGROOVE + 1u && !lnp_grv_edited(),
-               "D3: a USER edited: itself (%s)", ui.msg_t ? ui.msg : ""));
+               "D3: a USER edited: itself (%s)", ui.msg_t ? ui.msg : "");
+         {   /* (2.4, UX "U1 ROCK") its origin kept, in the setlist object, read again at power-on; none after CLEAR */
+             char b[12];
+             CHECK(lnp_ugo[0] == 1u, "D3: USER 1 from ROCK (%u)", lnp_ugo[0]);
+             lnp_set_save(); lnp_ugo[0] = 0; lnp_setobj_find();
+             lnp_groove_long(LNP_NGROOVE + 1u, b, 9u);
+             CHECK(lnp_ugo[0] == 1u && !strcmp(b, "U1 ROCK"), "D3: read again: %s", b);
+             CHECK(lnp_bk_set_ok(lnp_setobj_xip, lnp_setobj_len), "D3: the setlist object a backup takes");
+             lnp_groove_long(LNP_NGROOVE + 1u, b, 7u);
+             lnp_ugo[0] = 4u;                          /* (BALAD: cut to 7 letters, the U1 kept) */
+             lnp_groove_long(LNP_NGROOVE + 1u, b, 7u);
+             CHECK(!strcmp(b, "U1 BALA"), "D3: cut: %s", b);
+             lnp_ugo[0] = 1u;
+             CHECK(lnp_ugr_save(0, 1) == 0 && lnp_ugo[0] == 0u, "D3: CLEAR: no origin (%u)", lnp_ugo[0]);
+             lnp_groove_long(LNP_NGROOVE + 1u, b, 9u);
+             CHECK(!strcmp(b, "USER 1"), "D3: cleared: %s", b);
+         });
     FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* D3: none free */
          drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
          hold(B_SAVE);

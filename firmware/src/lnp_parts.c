@@ -19,6 +19,10 @@ UI_SMALL static void lnp_setobj_find(void)
                            len == LNP_SETOBJ_V1) ?
                      (const lnp_setobj_t *)p : 0;
     lnp_setobj_len = lnp_setobj_xip ? len : 0u;
+    for (len = 0; len < LNP_UGR; len++) {                /* (2.4) the USER grooves' origins ("U1 ROCK") */
+        const lnp_ugr_t *u = lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V2 ? &lnp_setobj_xip->ugr[len] : 0;
+        lnp_ugo[len] = u && !u->len && u->lane[0] == LNP_UGO_MK ? u->lane[1] : 0u;
+    }
 }
 /* phase 7.1: the drum grooves built in, a scene's choice (lnp_scn_t.drum bits 1..7: groove + 1, 0 none; bit 0: the drums
  * on). Written into the drum track's steps when a scene asks for another one: the sequencer plays them with PLAY, at the
@@ -118,6 +122,17 @@ UI_SMALL static void lnp_groove_name(uint32_t g, char *b)   /* groove g (1..LNP_
         b[6] = 0;
     }
 }
+/* (2.4, UX) groove g as the titles say it: a USER made from a factory groove "U1 ROCK", n letters in all (n >= 4: the
+ * name cut, never the "U1"; b holds n + 1); else as lnp_groove_name ("ROCK", "USER 3") */
+UI_SMALL static void lnp_groove_long(uint32_t g, char *b, uint32_t n)
+{
+    uint32_t u = g - LNP_NGROOVE - 1u;
+    lnp_groove_name(g, b);
+    if (g <= LNP_NGROOVE || u >= LNP_UGR || !lnp_ugo[u] || lnp_ugo[u] > LNP_NGROOVE || n < 4u)
+        return;
+    b[0] = 'U', b[1] = (char)('1' + u), b[2] = ' ';
+    str_cpy(b + 3, LNP_GROOVE[lnp_ugo[u] - 1u].name, n - 2u);
+}
 /* groove g as cells: 2 bits a step for each lane, 16 steps a word (cell[lane][step / 16]), its steps and DIV; 0:
  * nothing there */
 #define LNP_CELL(c, l, i) (((c)[l][(i) >> 4] >> 2u * ((i) & 15u)) & 3u)
@@ -206,6 +221,7 @@ UI_SMALL static void lnp_groove_put(uint32_t g)  /* the drum steps <- groove g (
 /* (0.9) user groove slot <- the drum steps, all of them (up to 64) and every sound that has a hit (clear: emptied),
  * into the bank (lnp_song.c lnp_lgrh_t: the grooves' rows packed again). 0 ok, 1 no hits, 2 the flash failed, 3 none,
  * 4 no room left for its rows */
+static uint32_t lnp_drum_grv(void);
 UI_SMALL static int lnp_ugr_save(uint32_t slot, int clear)
 {
     static const uint8_t V_OF[4] = {1, 2, 2, 3};          /* LV_NORM GHOST SOFT HARD -> 1 2 2 3 */
@@ -259,6 +275,13 @@ UI_SMALL static int lnp_ugr_save(uint32_t slot, int clear)
     if (flash_ok)
         rc = lnp_st_save(OBJ_PATS, bk, sizeof *bk) ? 2 : 0;
 #endif
+    if (!rc) {                                           /* (2.4, UX "U1 ROCK") its origin: the factory groove it was made
+                                                          * from, or the one of the USER it came from; cleared: none */
+        uint32_t g = clear ? 0u : lnp_drum_grv(),
+                 o = g >= 1u && g <= LNP_NGROOVE ? g : g > LNP_NGROOVE && g <= LNP_NGALL ? lnp_ugo[g - LNP_NGROOVE - 1u] : 0u;
+        if (lnp_ugo[slot] != o)
+            lnp_ugo[slot] = (uint8_t)o, lnp_set_touch();
+    }
     lnp_pbank_find();
     if (lnp_groove_now == LNP_NGROOVE + 1u + slot)
         lnp_groove_now = 0xFEu, lnp_grv_ld = (uint8_t)(LNP_NGROOVE + 1u + slot);   /* (the scenes write it again, as it is now) */

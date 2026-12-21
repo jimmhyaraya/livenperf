@@ -1236,7 +1236,7 @@ UI_SMALL static uint16_t lnp_trk_label(uint32_t i, char *b, char *e)
         return 0;
     if (i == TRK_DRUM) {
         if ((gq = lnp_scn_groove(&lnp_scn[lnp_scene])) != 0)
-            lnp_groove_name(gq, e);
+            lnp_groove_long(gq, e, 9u);              /* (2.4, UX: "u1 rock") */
         else
             str_cpy(e, (lnp_scn[lnp_scene].drum & 1u) ? "keys" : "off", 16);
         te_lower(e, e, 16);

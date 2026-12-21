@@ -430,7 +430,7 @@ UI_SMALL static void lnp_lrow(int32_t y, const char *tag, const char *nm, int se
 /* (2.3) a groove's name as GROOVE and the GRID say it: "BALAD", "BALAD  EDITED" (the steps changed, not stored) */
 UI_SMALL static void lnp_grv_label(char *b, uint32_t g)
 {
-    lnp_groove_name(g, b);
+    lnp_groove_long(g, b, 9u);                         /* (2.4, UX: "U1 ROCK") */
     if (lnp_grv_edited())
         str_cpy(b + str_len(b), "  EDITED", 9);
 }
@@ -1296,7 +1296,7 @@ UI_SMALL static void lnp_grid_title(char *b)              /* the GRID's top line
     str_cpy(b + str_len(b), "/", 2);
     fmt_int(b + str_len(b), (int32_t)LNP_NGALL);
     str_cpy(b + str_len(b), " ", 2);
-    lnp_groove_name(g, b + str_len(b));
+    lnp_groove_long(g, b + str_len(b), 9u);
 }
 static uint32_t lnp_act_now(void);
 UI_SMALL static void lnp_cols_grv(void)    /* (2.3) KNOB 1 the bank's drums (OFF, KEYS, the grooves: loaded at once),

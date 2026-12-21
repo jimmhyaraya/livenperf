@@ -297,7 +297,7 @@ UI_SMALL static void lnp_drum_what(char *b)
 {
     uint32_t gq = lnp_scene < LNP_SCN ? lnp_scn_groove(&lnp_scn[lnp_scene]) : 0u;
     if (gq)
-        lnp_groove_name(gq, b);
+        lnp_groove_long(gq, b, 7u);                  /* (2.4, UX: "U1 ROCK", the name cut to 7 letters) */
     else
         str_cpy(b, lnp_scene < LNP_SCN && (lnp_scn[lnp_scene].drum & 1u) ? "KEYS" : "OFF", 8);
 }

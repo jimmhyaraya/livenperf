@@ -357,6 +357,11 @@ _Static_assert(LNP_PCH == LNP_NPAT && LNP_NPAT <= 32u && __builtin_offsetof(lnp_
                "the bank's NEXT: byte 10 of each 80 (the editor's)");
 static const lnp_pbank_t *lnp_pbank_xip;
 static const lnp_setobj_t *lnp_setobj_xip;      /* the setlist object in flash (with the scenes), 0: none / old */
+/* (2.4, UX: "U1 ROCK") each USER groove's origin, the factory groove it was made from (1..LNP_NGROOVE; 0 none, "USER 1").
+ * Kept in the setlist object's 7.2 ugr[i] once the bank holds USER i (its 7.2 one no more read): len 0, lane[0]
+ * LNP_UGO_MK, lane[1] the origin; any unit reads len 0 as none there, the editor's backup carries it as it is */
+#define LNP_UGO_MK 0xA7u
+static uint8_t lnp_ugo[LNP_UGR];
 static uint32_t lnp_setobj_len;                  /* its length: sizeof, or LNP_SETOBJ_V1 (no user grooves yet) */
 static lnp_scn_t lnp_scn[LNP_SCN];               /* the loaded song's scenes (or the defaults: no song) */
 /* (2.2, Auditor M1 of 2.1) a bank left while playing with the set not saved: its scenes, as edited, wait here for the set's
@@ -826,6 +831,7 @@ UI_SMALL static void lnp_set_clean(void)                 /* only songs that exis
 UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object as it is now, staged (up_stage) */
 {
     lnp_setobj_t *o = (lnp_setobj_t *)lnp_stage_buf();
+    uint32_t i;
     lnp_set.magic = LNP_SET_MAGIC;
     memset(o, 0, sizeof *o);
     if (lnp_setobj_xip)
@@ -852,6 +858,12 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
     if (o->ext[7] >= 0xC0u && o->ext[7] == lnp_ped[LNP_PA_STOP])
         o->rmt[54] |= LNP_RMT_STOPHI;                   /* (2.0.1: this ext[7] is STOP >'s NOTE, not 0.9's mark) */
     memcpy(o->fad, lnp_fad, sizeof lnp_fad);
+    for (i = 0; i < LNP_UGR; i++)                       /* (2.4) the USER grooves' origins, where the bank has them */
+        if (lnp_pbank_xip && lnp_pbank_xip->gh[i].ok) {
+            memset(&o->ugr[i], 0, sizeof o->ugr[i]);
+            if (lnp_ugo[i])
+                o->ugr[i].lane[0] = LNP_UGO_MK, o->ugr[i].lane[1] = lnp_ugo[i];
+        }
     return o;
 }
 UI_SMALL static void lnp_set_save(void)
