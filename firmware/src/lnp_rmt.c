@@ -40,6 +40,7 @@ UI_SMALL static void lnp_rmt_sync(void)                  /* the codes in use (th
         lnp_pch = (uint8_t)p, lnp_cch = (uint8_t)c, lnp_mch = (uint8_t)d;
         fm1_irq_on();
     }
+    lnp_ped_sync();                                      /* (2.5: lnp_pa_yield may have changed) */
 }
 /* the graph's signature (lnp_pages.c lnp_sig): REMOTE's and MIDI 4's lists redrawn when what they show changes (Jim
  * 2026-12-05: KNOB 1 picked a control and the list stayed) */
@@ -119,6 +120,21 @@ UI_SMALL static uint32_t lnp_rmt_std(uint32_t c)         /* 0 free, 1 a standard
 /* a code taken (the CODE knob skips it, QA C10-1): by another remote control on the same channel, or the pedal map's
  * on the PEDAL channel when it is the same; the pedal's: another action's, or a remote control's on its channel */
 static uint32_t lnp_rc_ch(uint32_t i) { return lnp_rch[i] ? lnp_rch[i] : lnp_cch; }
+/* (2.5, QA B-2) PART- / PART+ hidden (the parts off) keep their CC 22 / 23, stepping the banks, but no one sees them to
+ * free it: their code can be given to another action or, on the PEDAL channel, a remote control, which has it then */
+UI_SMALL static int lnp_pa_yield(uint32_t a)
+{
+    uint32_t i;
+    if (!LNP_PA_HID(a))
+        return 0;
+    for (i = 0; i < LNP_PA; i++)
+        if (!LNP_PA_HID(i) && lnp_ped[i] == lnp_ped[a])
+            return 1;
+    for (i = 0; i < LNP_RC; i++)
+        if (lnp_rc[i] == lnp_ped[a] && lnp_rc_ch(i) == lnp_mch)
+            return 1;
+    return 0;
+}
 UI_SMALL static int lnp_rc_busy(uint32_t c)
 {
     uint32_t i, ch = lnp_rc_ch(lnp_rsel);
@@ -128,7 +144,7 @@ UI_SMALL static int lnp_rc_busy(uint32_t c)
         if (i != lnp_rsel && lnp_rc[i] == c && lnp_rc_ch(i) == ch)
             return 1;
     for (i = 0; i < LNP_PA; i++)
-        if (lnp_ped[i] == c && lnp_mch == ch)
+        if (lnp_ped[i] == c && lnp_mch == ch && !LNP_PA_HID(i))
             return 1;
     return 0;
 }
@@ -136,7 +152,7 @@ UI_SMALL static int lnp_ped_busy(uint32_t c)
 {
     uint32_t i;
     for (i = 0; i < LNP_PA; i++)
-        if (i != lnp_pact && lnp_ped[i] == c)
+        if (i != lnp_pact && lnp_ped[i] == c && !LNP_PA_HID(i))
             return 1;
     for (i = 0; i < LNP_RC; i++)
         if (lnp_rc[i] == c && lnp_rc_ch(i) == lnp_mch)
@@ -155,9 +171,9 @@ UI_SMALL static void lnp_rmt_take(uint32_t e, int sure)  /* LEARN: e = 0x8000 | 
             return;
         }
     for (i = 0; i < LNP_PA; i++)
-        if (lnp_mch == ch && lnp_ped[i] == c) {         /* (QA C10-2: which pedal action) */
+        if (lnp_mch == ch && lnp_ped[i] == c && !LNP_PA_HID(i)) {   /* (QA C10-2: which pedal action) */
             str_cpy(b, "USED BY PEDAL ", sizeof b);
-            str_cpy(b + 14, LNP_PAN[LNP_PA_HID(i) ? i - 2u : i], sizeof b - 14);   /* (2.4: a hidden PART-/+ steps banks) */
+            str_cpy(b + 14, LNP_PAN[i], sizeof b - 14);
             ui_message(b);
             return;
         }
@@ -412,7 +428,7 @@ UI_SMALL static void lnp_min_what(char *b)
         str_cpy(b + str_len(b), "/", 2), fmt_int(b + str_len(b), (int32_t)ch);
     }
     for (i = 0; ch == lnp_mch && code < 256u && i < LNP_PA; i++)
-        if (lnp_ped[i] == code)
+        if (lnp_ped[i] == code && !lnp_pa_yield(i))
             w = LNP_PAN[LNP_PA_HID(i) ? i - 2u : i];     /* (2.4: a hidden PART- / PART+ steps the banks: said so) */
     if (ch == lnp_mch && s == 12u && !lnp_mpc_off)
         w = "BANK";

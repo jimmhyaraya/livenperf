@@ -1207,15 +1207,16 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     if (!lnp_used(k))
         return;
     lnp_entm = (uint16_t)(s->rsv0[0] | s->rsv0[1] << 8);
-    lnp_dtw_row = s->rsv1[0] >= 1u && s->rsv1[0] <= LNP_DTW_N && s->rsv1[1] == lnp_dtw_sig(s->rsv1[0] - 1u) ? s->rsv1[0]
-                                                                                                           : 0u;
-    lnp_dtw_new = 1;                                     /* (2.4: the bank's tuning, its row as saved, lnp_dtw.c) */
     if (lnp_hdr_t0) {                                    /* (SONG / NAME changed less than 1.5 s ago: kept first; the same
                                                          * song too, at another place of the set: Auditor P1) */
         if (!lnp_audio_busy() && !lnp_show)              /* (QA QF-44: Show never writes the flash; 2.3: nor COUNT IN) */
             lnp_put_hdr(lnp_cur);
         lnp_hdr_t0 = 0;
     }
+    lnp_dtw_row = s->rsv1[0] >= 1u && s->rsv1[0] <= LNP_DTW_N && s->rsv1[1] == lnp_dtw_sig(s->rsv1[0] - 1u) ? s->rsv1[0]
+                                                                                                           : 0u;
+    lnp_dtw_new = 1;                                     /* (2.4: the bank's tuning, its row as saved, lnp_dtw.c; 2.5,
+                                                          * Auditor L-3: after the bank before's header, on its own row) */
     if (lnp_hdr_man)                                     /* (2.4, QA G-2: MANUAL, a SONG / NAME change not saved: asked */
         lnp_hdr_man = 0, lnp_nm_for = LNP_NONE;          /* before, gone; the name read again as stored) */
     lnp_latch_off();                                     /* (8: the pedal's LATCH let go with the song) */
@@ -1626,7 +1627,8 @@ UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can as
 #endif
     if (k == 3u)                                         /* (2.2, QA S21-15: a pedal mapped to BANK- / BANK+, or PART- / */
         return c != LNP_PED_OFF && (c == lnp_ped[LNP_PA_SONGD] || c == lnp_ped[LNP_PA_SONGU] ||   /* PART+ (the parts */
-               (!lnp_parts_on && (c == lnp_ped[LNP_PA_SCND] || c == lnp_ped[LNP_PA_SCNU])));   /* hidden: a bank); TAP,
+               (!lnp_parts_on && ((c == lnp_ped[LNP_PA_SCND] && !lnp_pa_yield(LNP_PA_SCND)) ||   /* hidden: a bank); TAP, */
+                                  (c == lnp_ped[LNP_PA_SCNU] && !lnp_pa_yield(LNP_PA_SCNU)))));   /*
                                                          * LATCH, PUNCH, a MUTE are a no) */
     return id == LNP_NS_KNOB(EN_PRESET) || id == LNP_NS_PC || k == 5u || k == 6u;   /* (a bank's pad: LNP_NS_PAD, the
                                                          * others LNP_NS_PADX, lnp_tch_bnk; the controller's < >, pedals) */
@@ -1712,7 +1714,7 @@ UI_SMALL static void lnp_ped_sync(void)
     uint32_t m[8], a, c, k;
     memset(m, 0, sizeof m);
     for (a = 0; a < LNP_PA; a++)
-        if ((c = lnp_ped[a]) != LNP_PED_OFF)
+        if ((c = lnp_ped[a]) != LNP_PED_OFF && !lnp_pa_yield(a))
             for (k = 0; k < (a == LNP_PA_SCN && c > 0x80u ? 8u : 1u) && c + k < 256u; k++)
                 m[(c + k) >> 5] |= 1u << ((c + k) & 31u);
     fm1_irq_off();

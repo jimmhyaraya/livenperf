@@ -242,6 +242,7 @@ static uint32_t lnp_ped_t[LNP_PA];               /* each action's last press (ms
 static uint8_t lnp_pfx = PX_STUT, lnp_pon;       /* STAGE KNOB 4: the punch-in effect the pedal's PUNCH holds; held */
 static uint16_t lnp_latch;                       /* the latched key, as seq.c lnp_lreq has it (0: none) */
 static void lnp_ped_sync(void);
+static int lnp_pa_yield(uint32_t a);              /* (2.5) lnp_rmt.c: a hidden PART- / PART+ whose code another has */
 static void lnp_rmt_put(uint8_t *r);
 static void lnp_rmt_get(const uint8_t *r);
 static void lnp_rmt_poll(void);

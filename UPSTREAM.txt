@@ -105,7 +105,7 @@ editor.c      ed_bk_obj           lnp_on_bk_obj()               40..49: read whe
 editor.c      ed_backup (LIST)    lnp_on_bk_list()              what waits to be saved, first (stopped, no Show)
 editor.c      ed_backup (GET)     lnp_on_bk_get()               the snapshot of 0 kept while the editor reads (3 s)
 project.c     persist_boot        lnp_flash_id                  the flash's JEDEC id kept (STATS, the installer; DevOps P1)
-project.c     persist_boot, settings_restore  panel_up()    a map from before (SMK-37 1.0, FM-1 1.4.2): SELECT / PRESETS swapped
+project.c     persist_boot        panel_up()                    a map from before (SMK-37 1.0, FM-1 1.4.2): SELECT / PRESETS swapped
 felucca.c     st_erase, st_prog   FL_ERR_LATE_READY -> 0        a slow part's late end counts as done (read back after)
 recovery.c    recovery_main       "LIVEnPERF USB RESCUE"        the rescue screen's title (text only; DevOps P3)
 editor.c      ed_service          lnp_state_poll()              STATE's pushes (cmd 100, the Companion app)
@@ -777,6 +777,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   refresh arrives as several SysEx at once; one a loop lost the last ones). ui_draw.c draw_column (marked): the value
   "FACTORY" fitted to 56 px as an engine name (GLO > SETUP's KNOB 4); fit (marked) keeps its 7 letters before
   measuring (QA M-1 on 8e960e58: cut to 6 first, "FACTOR").
+- (2.5, Auditor L4 of 2.3) project.c settings_restore (marked): a backup's panel map is not checked any more (it is
+  never used, 2.3), so a bad one does not refuse the palette, the lights and the rest; panel_valid, its only user, out.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

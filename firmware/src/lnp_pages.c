@@ -1020,9 +1020,10 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
         str_cpy(b, LNP_PAN[row], sizeof b);
         cv_text(x, y, &FONT_S, b, sel ? C_BLACK : C_HI);
         lnp_code_lbl(b, m);
-        cv_text(x + (x < 124 ? 58 : 72), y, &FONT_S, b, sel ? C_BLACK : m == LNP_PED_OFF ? C_DIM : C_HI);   /* (QF-57:
+        cv_text(x + (x < 124 ? 64 : 72), y, &FONT_S, b, sel ? C_BLACK : m == LNP_PED_OFF ? C_DIM : C_HI);   /* (QF-57:
                                                           * DR MUTE, ALL MUTE: the right list's codes a little further;
-                                                          * 2.1, QA M21-16: a letter's space after ALL MUTE) */
+                                                          * 2.1, QA M21-16: a letter's space after ALL MUTE; 2.5,
+                                                          * UX: after DR MUTE too) */
     }
     return;
 }
@@ -1776,12 +1777,13 @@ UI_SMALL static void lnp_disarm(void)
     if (ui.arm)
         ui.arm = 0, ui.arm_t = 0, ui.msg_t = 0;
 }
+static uint32_t lnp_arm_out_t;                          /* (2.4, QA 12) when a KNOB 4 question ran out ((ms | 1), 0: none) */
 UI_SMALL static void lnp_on_page(void)
 {
     lnp_act_pg = 0xFFu;
+    lnp_arm_out_t = 0;                                   /* (2.5, Auditor L-5: that page's question, not this one's) */
     lnp_disarm();
 }
-static uint32_t lnp_arm_out_t;                          /* (2.4, QA 12) when a KNOB 4 question ran out ((ms | 1), 0: none) */
 UI_SMALL static void lnp_on_arm_out(uint32_t id)         /* (ui_draw.c ui_timers) the question not answered in time */
 {
     if ((id & 0xF0u) == 0xD0u)                           /* (A2: KNOB 4 on the page's first action again, as after */

@@ -109,7 +109,7 @@ UI_SMALL static void lnp_midi_poll(void)
             continue;
         }
         for (a = 0; a < LNP_PA; a++) {
-            if ((m = lnp_ped[a]) == LNP_PED_OFF)         /* (2.4: PART- / PART+ hidden, but a pedal set on them still steps
+            if ((m = lnp_ped[a]) == LNP_PED_OFF || lnp_pa_yield(a))       /* (2.4: PART- / PART+ hidden, but a pedal set on them still steps
                                                           * the banks, as in 2.3.2: QA M-2 on 28abc69f) */
                 continue;
             if (a == LNP_PA_SCN) {                       /* a CC by its value, NOTE n..n + 7 */
@@ -436,8 +436,15 @@ UI_SMALL static void lnp_poll(void)
                                                           * Auditor R1; 1.4.2 silent; 2.3: not under COUNT IN's clicks; 2.3, QA M2:
                                                           * signed, t0 is (ms | 1): polled in the same even ms, unsigned gave
                                                           * 0xFFFFFFFF, a save at every knob step) */
-        if (lnp_put_hdr(lnp_cur) == 0 && !ui.arm)       /* (SONG, NAME: by themselves, Jim O1 O2; 2.4, Jim: said) */
-            ui_message("AUTO SAVED");
+    {
+        if (lnp_put_hdr(lnp_cur) == 0) {                 /* (SONG, NAME: by themselves, Jim O1 O2; 2.4, Jim: said) */
+            if (!ui.arm)
+                ui_message("AUTO SAVED");
+        } else if (lnp_cur != LNP_NONE && lnp_used(lnp_cur)) {
+            lnp_hdr_man = 1;                             /* (2.5, Auditor L-1: the write failed: said, NOT SAVED, SAVE */
+            ui_message("AUTO SAVE FAILED");              /* held writes it) */
+        }
+    }
     lnp_grv_auto();                                      /* (2.4, Jim: the GRID too, one rule) */
     lnp_nsv_gone();                                      /* (2.3.1: NOT SAVED's text gone, its question too) */
 }

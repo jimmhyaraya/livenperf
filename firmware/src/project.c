@@ -1195,24 +1195,6 @@ _Static_assert(sizeof(project_t) <= ST_PAYLOAD_MAX, "project does not fit one fl
 
 /* ---- backup restore (editor.c BK_PUT): each object checked as a load checks it, then written through the
  * same A/B commit as a save. rc: 0 ok, 2 not a valid object, 3 stop the song first, 4 flash */
-UI_SMALL static int panel_valid(const panel_t *q)           /* a permutation of the buttons and of the knobs */
-{
-    uint32_t i, b = 0, e = 0;
-    if (q->magic != PANEL_MAGIC)
-        return 0;
-    for (i = 0; i < NB; i++) {
-        if (q->btn[i] >= FM1_NBTN || (b >> q->btn[i]) & 1u)   /* (LIVEnPERF 1.4.3: the board's, the SMK-37's 18) */
-            return 0;
-        b |= 1u << q->btn[i];
-    }
-    for (i = 0; i < NE; i++) {
-        if (q->enc[i] >= FM1_NENC || (e >> q->enc[i]) & 1u || (q->dir[i] != 1 && q->dir[i] != -1))
-            return 0;
-        e |= 1u << q->enc[i];
-    }
-    return 1;
-}
-
 UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
 {
     persist_t p;
@@ -1221,7 +1203,8 @@ UI_SMALL static uint32_t settings_restore(const void *raw, uint32_t n)
         return 2;
     memset(&p, 0, sizeof p);
     memcpy(&p, raw, n < sizeof p ? n : sizeof p);
-    if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 1u || (panel_up(&p.panel), !panel_valid(&p.panel)))   /* (LIVEnPERF 1.0) */
+    if (p.magic != PERSIST_MAGIC || p.palette >= NPALETTES || p.lowcut > 1u || p.zoom > 1u)   /* (LIVEnPERF 2.5, Auditor L4: its
+                                                    * panel, not used below, no reason to refuse the rest) */
         return 2;
 #if FELUCCA_ARRANGER
     if (!arr_valid(&p.arrangement, 15u))

@@ -943,6 +943,8 @@ UI_SMALL static int lnp_home_poll(void)
     }
     return 0;
 }
+#define LNP_SH_Q_MS 8000u                                /* (the message, then a second hold of 3 s) */
+static uint32_t lnp_sh_q;                                /* (2.5) when HOME said PRESET NOT SAVED ((ms | 1), 0: not) */
 UI_SMALL static void lnp_home_mode(void)                 /* HOME held 3 s: the other mode */
 {
     if (!lnp_show && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_BROWSE)
@@ -956,7 +958,12 @@ UI_SMALL static void lnp_home_mode(void)                 /* HOME held 3 s: the o
         ui.menu = 0;
         ui.msg_t = 0;
         ui.force = 1;
+    } else if (!lnp_ask && lnp_any_snd_edited() && !(lnp_sh_q && fm1_ms - lnp_sh_q < LNP_SH_Q_MS)) {
+        lnp_sh_q = fm1_ms | 1u;                          /* (2.5, UX) only a preset edited, not stored: Show plays the */
+        ui_message("PRESET NOT SAVED: AGAIN");           /* bank's; said, HOME held again goes in */
+        ui.msg_t = UI_ARM_T;
     } else if (!lnp_ask) {
+        lnp_sh_q = 0;
         lnp_show_enter();
     }
 }
@@ -1555,7 +1562,8 @@ UI_SMALL static void lnp_grv_auto(void)
 {
     uint32_t g, h, u = 0;
     const char *gm;
-    if (lnp_asoff || lnp_cur == LNP_NONE || lnp_show || lnp_ask || lnp_cue != LNP_NONE || ui.arm || fm1_ms - lnp_ga_c < 100u)
+    if (lnp_asoff || lnp_cur == LNP_NONE || lnp_show || lnp_ask || lnp_cue != LNP_NONE || ui.arm || fm1_ms - lnp_ga_c < 100u ||
+        LNP_ED_STAGING())                                /* (2.5, Auditor L-2: the editor's transfer first, not cut) */
         return;
     lnp_ga_c = fm1_ms;
     if (!lnp_grv_edited()) {
