@@ -19,11 +19,9 @@
 #include <string.h>
 
 /* the FM-1's buttons in the contract's order (panel.c B_*), CC 102 + n; CTLR_PLAY_RED: PLAY's second light (recording);
- * CTLR_GLOW: no light in the contract (< >, the pads' mode, the pedal): dim while the firmware is there; CTLR_LEVELS:
- * the levels' button, lit while on */
+ * CTLR_GLOW: no light in the contract (< >, the pads' mode, the pedal): dim while the firmware is there */
 enum { CB_FX, CB_SEL, CB_ENV, CB_LFO, CB_EDIT, CB_GLO, CB_HOME, CB_SAVE, CB_ARP, CB_SEQ, CB_PLAY, CB_REC, CB_OCTDN, CB_OCTUP,
-       CB_N, CTLR_PLAY_RED = CB_N, CTLR_NLVL, CTLR_GLOW,
-       CTLR_LEVELS };
+       CB_N, CTLR_PLAY_RED = CB_N, CTLR_NLVL, CTLR_GLOW };
 /* the contract's codes on channel 16 */
 enum { CC_PAGES = 86, CC_LEVELS = 87, CC_ALGO = 88, CC_MASTER = 89, CC_PREV = 90, CC_NEXT = 91, CC_PADMODE = 92,
        CC_KNOB1 = 116, CC_KNOB2, CC_KNOB3, CC_KNOB4, CC_FADER1 = 41, CC_PEDAL = 23, CC_BTN0 = 102, CTLR_PAD0 = 36 };
@@ -37,8 +35,7 @@ enum { CI_BTN = 1,      /* arg CB_*: held as it is */
        CI_REL2C,        /* arg a contract CC: 1..63 up, 127..65 down */
        CI_REL64,        /* arg a contract CC: 64 still, 65.. up, 63.. down */
        CI_FADER,        /* arg 0..7: absolute */
-       CI_KNOB,         /* arg 0..3: KNOB 1-4 (as CI_REL64), or with LEVELS on the faders A1-A4 (CTLR_LV_FADER) */
-       CI_LEVELS,       /* LEVELS on / off */
+       CI_VOL,          /* arg 0..3: a fader of bank A by an endless knob (as CI_REL64): it goes on from where the value is */
        CI_SHIFT,        /* the device's Shift: CL_SHIFT's rules while held */
        CI_DROP };       /* known and not used */
 #define CH_ANY 0xFF
@@ -47,20 +44,17 @@ enum { CL_BASE,         /* the device's Shift up */
        CL_SHIFT,        /* ... held */
        CL_ANY,
        CL_NOGRID,       /* not on the drums' GRID, where the 16 pads are the steps */
-       CL_EDIT };       /* the EDIT button held */
-/* LEVELS (UX, a working assumption till Jim says: change it here): knobs 5-8 are the faders of bank A, as GLO > FADERS
- * has them (from the factory the preset's level, the drums' level, the preset's reverb and delay) */
-#define CTLR_LV_NAME "PRST DR REV DLY"
-#define CTLR_LV_FADER(k) (CC_FADER1 + (k))
+       CL_EDIT,         /* the EDIT button held */
+       CL_STAGE };      /* on STAGE and in SHOW */
 #define CTLR_LV_STEP 2                                    /* a detent, of 127 (the firmware catches within 3) */
 #define CTLR_CHORD_MS 120u                                /* two buttons this close are the pair, not each its own */
 #define CTLR_REL_MS 30u                                   /* the shortest press the firmware is given */
 typedef struct { uint8_t role, st, ch, num, kind, arg, layer; } ctlr_in;   /* st 0x90 (note on and off), 0xA0, 0xB0 */
-typedef struct { uint8_t lvl, id, layer; } ctlr_led;      /* the light of a contract button (CB_*, CTLR_GLOW, CTLR_LEVELS):
+typedef struct { uint8_t lvl, id, layer; } ctlr_led;      /* the light of a contract button (CB_*, CTLR_GLOW):
                                                            * the CC of the device's button (0..127; its light's too), or
                                                            * CTLR_LPAD + a pad that is that button; and its layer */
 #define CTLR_LPAD 128
-typedef struct { uint8_t a, b, kind, arg; } ctlr_pair;    /* two buttons (their CC) together: CI_TAP or CI_LEVELS */
+typedef struct { uint8_t a, b, arg; } ctlr_pair;    /* two buttons (their CC) together: a tap of the contract CC arg */
 #define CTLR_RED 0x10                                     /* with a level: PLAY while recording */
 typedef struct ctlr ctlr;
 typedef struct {
@@ -96,7 +90,7 @@ struct ctlr {
     uint32_t btn_dn;                                      /* the contract's buttons down */
     struct { uint8_t num, on; uint32_t t; } wait[4];      /* a pair's button: on 1 pressed, not told yet; 2 eaten by the
                                                            * pair till let go; 3 told, its release at t */
-    uint8_t levels, lv[4];                                /* LEVELS on; the faders as this side has them */
+    uint8_t lv[4];                                        /* the faders of bank A as this side has them (CI_VOL) */
     char padmode[21];                                     /* "PADS: STAGE", the last the firmware said */
     uint16_t pads_dn;                                     /* the contract's pads down */
     uint8_t rgb[16][3], lvl[CTLR_NLVL], st[8];            /* as the firmware said */
@@ -132,13 +126,12 @@ static inline void ctlr_hello(ctlr *c)
 static inline int ctlr_layer(const ctlr *c, int l)
 {
     return l == CL_ANY || (l == CL_NOGRID ? strcmp(c->txt[2], "GRID") != 0 : l == CL_EDIT ? (int)(c->btn_dn >> CB_EDIT & 1u)
-                                                                                         : l == c->shift);
+                             : l == CL_STAGE ? c->st[2] || !strcmp(c->txt[2], "STAGE") : l == c->shift);
 }
 static inline int ctlr_cont(int kind)                     /* a value, not a press */
 {
-    return kind == CI_REL2C || kind == CI_REL64 || kind == CI_KNOB || kind == CI_FADER || kind == CI_PADAT;
+    return kind == CI_REL2C || kind == CI_REL64 || kind == CI_VOL || kind == CI_FADER || kind == CI_PADAT;
 }
-static inline void ctlr_levels(ctlr *c) { c->levels = !c->levels, c->t_touch = 0; }
 static inline void ctlr_rule(ctlr *c, int i, int st, int v)
 {
     const ctlr_in *r = &c->p->in[i];
@@ -151,10 +144,6 @@ static inline void ctlr_rule(ctlr *c, int i, int st, int v)
         c->btn_dn = dn ? c->btn_dn | 1u << r->arg : c->btn_dn & ~(1u << r->arg);
         ctlr_cc(c, CC_BTN0 + r->arg, dn ? 127 : 0);
         break;
-    case CI_LEVELS:
-        if (dn)
-            ctlr_levels(c);
-        break;
     case CI_TAP: ctlr_cc(c, r->arg, dn ? 127 : 0); break;
     case CI_SHIFT: c->shift = (uint8_t)dn; break;
     case CI_FADER: ctlr_cc(c, CC_FADER1 + r->arg, v); break;
@@ -162,19 +151,22 @@ static inline void ctlr_rule(ctlr *c, int i, int st, int v)
         if (v && v != 64)
             ctlr_cc(c, r->arg, v);
         break;
-    case CI_REL64: case CI_KNOB:
-        if (r->kind == CI_KNOB && c->levels && v != 64) {
+    case CI_VOL:
+        if (v != 64) {
             int was = c->lv[r->arg & 3];
             i = was + (v - 64) * CTLR_LV_STEP;
             i = i < 0 ? 0 : i > 127 ? 127 : i;
             if (i == was)                                 /* at its end: inwards and back, within the firmware's dead band. */
                 i += i ? -CTLR_LV_STEP : CTLR_LV_STEP;    /* A value that is elsewhere (another preset) is said by that */
             c->lv[r->arg & 3] = (uint8_t)i;
-            ctlr_cc(c, CTLR_LV_FADER(r->arg & 3), c->lv[r->arg & 3]);
-        } else if (v != 64) {
+            ctlr_cc(c, CC_FADER1 + (r->arg & 3), c->lv[r->arg & 3]);
+        }
+        break;
+    case CI_REL64:
+        if (v != 64) {
             v -= 64;
             v = v < -63 ? -63 : v;
-            ctlr_cc(c, r->kind == CI_KNOB ? CC_KNOB1 + (r->arg & 3) : r->arg, v < 0 ? 128 + v : v);
+            ctlr_cc(c, r->arg, v < 0 ? 128 + v : v);
         }
         break;
     case CI_PAD:
@@ -262,10 +254,7 @@ static inline int ctlr_wait(ctlr *c, int num, int dn)
             if (c->wait[k].on == 1 && c->wait[k].num == o && fr >= 0) {
                 c->wait[k].on = 2;
                 c->wait[fr].on = 2, c->wait[fr].num = (uint8_t)num;
-                if (q->kind == CI_LEVELS)
-                    ctlr_levels(c);
-                else
-                    ctlr_cc(c, q->arg, 127), ctlr_cc(c, q->arg, 0);
+                ctlr_cc(c, q->arg, 127), ctlr_cc(c, q->arg, 0);
                 return 1;
             }
     }
@@ -377,10 +366,6 @@ static inline void ctlr_lines(const ctlr *c, char l[3][21])
         memcpy(l[1], c->txt[3], 21);
         if ((int)strlen(l[1]) > cols)
             ctlr_split(l[1], l[2], c->txt[3], cols);
-    } else if (c->levels) {
-        strcpy(l[0], "LEVELS");
-        strcpy(l[1], CTLR_LV_NAME);
-        memcpy(l[2], c->txt[1], 21);
     } else if (c->st[2]) {
         snprintf(b, sizeof b, "SHOW %u", (unsigned)c->st[0] << 7 | c->st[1]);
         memcpy(l[0], b, 20);
@@ -402,7 +387,7 @@ static inline void ctlr_lines(const ctlr *c, char l[3][21])
 }
 static inline int ctlr_lvl(const ctlr *c, const ctlr_led *d, int blink)   /* a light's level now, 0..3 */
 {
-    int v = d->lvl == CTLR_LEVELS ? (c->levels ? 3 : c->hosted) : d->lvl == CTLR_GLOW ? c->hosted : c->lvl[d->lvl];
+    int v = d->lvl == CTLR_GLOW ? c->hosted : c->lvl[d->lvl];
     return v == 4 ? (blink ? 3 : 0) : v;
 }
 static inline void ctlr_tick(ctlr *c, uint32_t ms)        /* the main loop's, about every 15 ms (all is a comparison) */

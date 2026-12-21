@@ -136,12 +136,11 @@ static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
 #define LK_T(num, arg, layer) { CTLR_CTL, 0xB0, 0, num, CI_TAP, arg, layer }
 #define LK_K(i, cc) { CTLR_CTL, 0xB0, 15, 0x55 + (i), CI_REL64, cc, CL_ANY }
 #define LK_F(i) { CTLR_CTL, 0xB0, 15, 5 + (i), CI_FADER, i, CL_ANY }
-#define LK_N4(i) { CTLR_CTL, 0xB0, 15, 0x55 + (i), CI_KNOB, (i) - 4, CL_ANY }   /* knobs 5-8: KNOB 1-4, or LEVELS */
 #define LK_P(p, drum, daw) { CTLR_CTL, 0x90, CH_ANY, drum, CI_PAD, p, CL_ANY }, { CTLR_CTL, 0xA0, CH_ANY, drum, CI_PADAT, p, CL_ANY }, \
                            { CTLR_CTL, 0x90, 0, daw, CI_PAD, p, CL_ANY }, { CTLR_CTL, 0xA0, 0, daw, CI_PADAT, p, CL_ANY }
 #define LK_COMMON \
     LK_K(0, CC_MASTER), LK_K(1, CC_LEVELS), LK_K(2, CC_PAGES), LK_K(3, CC_ALGO),   /* the SMK's order, K1 to K8 */ \
-    LK_N4(4), LK_N4(5), LK_N4(6), LK_N4(7), \
+    LK_K(4, CC_KNOB1), LK_K(5, CC_KNOB2), LK_K(6, CC_KNOB3), LK_K(7, CC_KNOB4),   /* never anything else (Jim, 21-dic) */ \
     LK_P(0, 36, 112), LK_P(1, 37, 113), LK_P(2, 38, 114), LK_P(3, 39, 115), LK_P(4, 44, 116), LK_P(5, 45, 117), \
     LK_P(6, 46, 118), LK_P(7, 47, 119), LK_P(8, 40, 96), LK_P(9, 41, 97), LK_P(10, 42, 98), LK_P(11, 43, 99), \
     LK_P(12, 48, 100), LK_P(13, 49, 101), LK_P(14, 50, 102), LK_P(15, 51, 103), \
@@ -161,17 +160,17 @@ static const ctlr_in lk37_in[] = {
     LK_B(0x67, CB_OCTDN, CL_EDIT),
     LK_T(0x67, CC_PREV, CL_ANY), LK_T(0x66, CC_NEXT, CL_ANY),   /* Track < > */
     LK_T(0x69, CC_PADMODE, CL_ANY),                             /* Function */
-    { CTLR_CTL, 0xB0, 0, 0x74, CI_LEVELS, 0, CL_ANY },          /* Stop */
+                                                                /* (Stop, 74: free) */
     LK_COMMON,
     LK_F(0), LK_F(1), LK_F(2), LK_F(3), LK_F(4), LK_F(5), LK_F(6), LK_F(7) };
 static const ctlr_led lk37_led[] = {
     { CB_HOME, 0x33, CL_ANY }, { CB_SAVE, 0x34, CL_ANY }, { CB_PLAY, 0x73, CL_ANY }, { CB_REC, 0x75, CL_ANY },
     { CB_EDIT, 0x6A, CL_ANY }, { CB_GLO, 0x6B, CL_ANY }, { CB_SEQ, 0x76, CL_ANY }, { CB_ARP, 0x68, CL_ANY },
     { CB_FX, 0x4A, CL_ANY }, { CB_SEL, 0x4D, CL_ANY }, { CB_ENV, 0x4B, CL_ANY }, { CB_LFO, 0x4C, CL_ANY },
-    { CTLR_GLOW, 0x67, CL_ANY }, { CTLR_GLOW, 0x66, CL_ANY }, { CTLR_GLOW, 0x69, CL_ANY }, { CTLR_LEVELS, 0x74, CL_ANY } };
+    { CTLR_GLOW, 0x67, CL_ANY }, { CTLR_GLOW, 0x66, CL_ANY }, { CTLR_GLOW, 0x69, CL_ANY } };
 
-/* the Mini: 8 buttons [M]; FX SEL ENV LFO are the four pads on the right (on GRID they are steps), the pads' mode and
- * LEVELS two buttons together, < > knobs 2 and 3 */
+/* the Mini: 8 buttons [M]; FX SEL ENV LFO are the four pads on the right (on GRID they are steps), the pads' mode
+ * two buttons together, < > knobs 2 and 3 */
 #define LK_PB(drum, daw, cb) LK_NB(drum, CH_ANY, cb), LK_NB(daw, 0, cb)
 #define LK_NB(note, ch, cb) { CTLR_CTL, 0x90, ch, note, CI_BTN, cb, CL_NOGRID }
 static const ctlr_in lkmini_in[] = {
@@ -186,7 +185,7 @@ static const ctlr_led lkmini_led[] = {
     { CB_EDIT, 0x6A, CL_ANY }, { CB_GLO, 0x6B, CL_ANY }, { CB_SEQ, 0x69, CL_ANY }, { CB_ARP, 0x68, CL_ANY },
     { CB_FX, CTLR_LPAD + 14, CL_NOGRID }, { CB_SEL, CTLR_LPAD + 15, CL_NOGRID },
     { CB_ENV, CTLR_LPAD + 6, CL_NOGRID }, { CB_LFO, CTLR_LPAD + 7, CL_NOGRID } };
-static const ctlr_pair lkmini_pair[] = { { 0x6A, 0x6B, CI_TAP, CC_PADMODE }, { 0x68, 0x69, CI_LEVELS, 0 } };
+static const ctlr_pair lkmini_pair[] = { { 0x6A, 0x6B, CC_PADMODE } };
 
 _Static_assert(sizeof lk37_in / sizeof lk37_in[0] <= 256 && sizeof lkmini_in / sizeof lkmini_in[0] <= 256, "ctlr.held[256]");
 #define LK_N(a) a, (int)(sizeof a / sizeof a[0])

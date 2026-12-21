@@ -15,13 +15,13 @@
 8900 dev 0 80 3c 00
 # the pads' mode
 @9000 PADS
-# LEVELS, and knob 5: the preset's level, two turns up
-@12000 LEVELS
+# Stop (free on the 37), and knob 5: still FILTER
+12000 dev 1 b0 74 7f
+12200 dev 1 b0 74 00
 12600 dev 1 bf 59 3f
 12700 dev 1 bf 59 3f
 12800 dev 1 bf 59 3f
 12900 dev 1 bf 59 3f
-@16500 LEVELS
 # a page (EDIT) and back, HOME held 3 s: SHOW
 17000 dev 1 b0 6a 7f
 17200 dev 1 b0 6a 00

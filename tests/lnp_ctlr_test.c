@@ -90,7 +90,7 @@ int main(void)
         for (k = 0; k < p->nin; k++) {
             b |= p->in[k].kind == CI_BTN ? 1u << p->in[k].arg : 0;
             pd |= p->in[k].kind == CI_PAD ? 1u << p->in[k].arg : 0;
-            kn += p->in[k].kind == CI_REL64 || p->in[k].kind == CI_KNOB;
+            kn += p->in[k].kind == CI_REL64 || p->in[k].kind == CI_VOL;
         }
         for (k = 0; k < p->nled; k++)
             led |= p->led[k].lvl < CB_N ? 1u << p->led[k].lvl : 0;
@@ -143,7 +143,7 @@ int main(void)
     in(1, 0x99, 37, 100), run(30), CHECK(HAS(" 99 25 03|")), in(1, 0x89, 37, 0), run(30), CHECK(HAS(" 99 25 00|"));
     fw[0] = 0;
 
-    /* the screen: the control touched 2 s, a message, LEVELS, SHOW, a page */
+    /* the screen: the control touched 2 s, a message, SHOW, a page */
     text(5, "FILTER 64"), ctlr_lines(&c, l), CHECK(!strcmp(l[0], "FILTER") && !strcmp(l[1], "64"));
     run(1500), frame(4, lvl, 15), run(600), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "DIGI PIANO"));
     text(3, "PADS: PRESETS"), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "PADS: PRESETS"));
@@ -153,15 +153,6 @@ int main(void)
     text(2, "FX"), ctlr_lines(&c, l), CHECK(!strcmp(l[0], "FX") && !strcmp(l[2], "3/9"));
     st[2] = 1, frame(6, st, 8), ctlr_lines(&c, l), CHECK(!strcmp(l[0], "SHOW 120") && !strcmp(l[1], "MY VERY LONG BANK"));
 
-    /* LEVELS: knobs 5-8 are the faders A1-A4; the firmware says where a value is, the knob goes on from there */
-    in(1, 0xB0, 0x74, 127), in(1, 0xB0, 0x74, 0), ctlr_lines(&c, l), CHECK(c.levels && !strcmp(l[0], "LEVELS"));
-    in(1, 0xBF, 0x5A, 65), FW(" bf 2a 02|");
-    text(3, "A2: UP TO 62%"), in(1, 0xBF, 0x5A, 65), FW(" bf 2a 51|");   /* 62 % = 79, and 2 more */
-    text(3, "A2: UP TO 200%"), text(3, "A9: UP TO 3%"), text(3, "A2: TO "), CHECK(c.lv[1] == 81);
-    in(1, 0xBF, 0x5A, 0), in(1, 0xBF, 0x5A, 0), in(1, 0xBF, 0x5A, 0), FW(" bf 2a 00| bf 2a 02| bf 2a 00|");   /* (at its end) */
-    in(1, 0xBF, 0x5A, 127), in(1, 0xBF, 0x5A, 127), in(1, 0xBF, 0x5A, 127), FW(" bf 2a 7e| bf 2a 7f| bf 2a 7d|");
-    in(1, 0xB0, 0x74, 127), in(1, 0xB0, 0x74, 0), in(1, 0xBF, 0x5A, 65), FW(" bf 75 01|");
-    text(3, "");
 
     /* someone changes the pads' or the knobs' mode on the keyboard: put back, everything lit again */
     run(300), dv[0] = 0, in(1, 0xB6, 0x1E, 1), run(15), CHECK(HAS(" b6 1e 02|") && HAS(" b6 45 7f|")), run(15), CHECK(HAS(" 99 24 05|") && HAS(" b0 33 01|"));
@@ -180,6 +171,20 @@ int main(void)
     in(1, 0x90, 112, 90), in(1, 0x90, 112, 0), FW(" 9f 24 5a| 8f 24 00|");
     ctlr_close(&c, 0);
 
+    /* a volume on an endless knob, on STAGE only: the firmware says where a value is, the knob goes on from there */
+    {
+        static const ctlr_in vi[] = { { CTLR_CTL, 0xB0, 15, 1, CI_VOL, 1, CL_STAGE }, { CTLR_CTL, 0xB0, 15, 1, CI_REL64, CC_PAGES, CL_ANY } };
+        static const ctlr_profile vp = { .id = "vol", .name = "vol", .client = "-", .ctl_port = "x", .in = vi, .nin = 2 };
+        ctlr_open(&c, &vp, T), text(2, "STAGE"), fw[0] = 0;
+        in(1, 0xBF, 1, 65), FW(" bf 2a 02|");
+        text(3, "A2: UP TO 62%"), in(1, 0xBF, 1, 65), FW(" bf 2a 51|");   /* 62 % = 79, and 2 more */
+        text(3, "A2: UP TO 200%"), text(3, "A9: UP TO 3%"), text(3, "A2: TO "), CHECK(c.lv[1] == 81);
+        in(1, 0xBF, 1, 0), in(1, 0xBF, 1, 0), in(1, 0xBF, 1, 0), FW(" bf 2a 00| bf 2a 02| bf 2a 00|");   /* (at its end) */
+        in(1, 0xBF, 1, 127), in(1, 0xBF, 1, 127), in(1, 0xBF, 1, 127), FW(" bf 2a 7e| bf 2a 7f| bf 2a 7d|");
+        text(2, "FX"), in(1, 0xBF, 1, 65), FW(" bf 56 01|");
+        ctlr_close(&c, 0);
+    }
+
     /* the Mini: its own header; four pads are buttons, on GRID they are steps */
     start("launchkey-mini-mk4", 0), CHECK(HAS(" f0 00 20 29 02 13 04 20 02 f7|"));
     memset(lvl, 0, sizeof lvl), lvl[CB_FX] = 2, frame(4, lvl, 15), frame(2, rgb, 48), text(2, "STAGE"), dv[0] = 0, run(30);
@@ -191,19 +196,18 @@ int main(void)
     /* two buttons together are the pair; one alone is told after 120 ms, or when let go */
     in(1, 0xB0, 0x6A, 127), run(45), in(1, 0xB0, 0x6B, 127), FW(" bf 5c 7f| bf 5c 00|");
     run(300), in(1, 0xB0, 0x6A, 0), in(1, 0xB0, 0x6B, 0), run(60), FW("");
-    in(1, 0xB0, 0x68, 127), in(1, 0xB0, 0x69, 127), in(1, 0xB0, 0x69, 0), in(1, 0xB0, 0x68, 0), CHECK(c.levels), FW("");
     in(1, 0xB0, 0x6A, 127), FW(""), run(150), FW(" bf 6a 7f|"), run(3000), in(1, 0xB0, 0x6A, 0), FW(" bf 6a 00|");
     in(1, 0xB0, 0x6A, 127), run(45), in(1, 0xB0, 0x6A, 0), FW(" bf 6a 7f|"), run(60), FW(" bf 6a 00|");
     in(1, 0xB0, 0x6A, 127), in(1, 0xB0, 0x6A, 0), in(1, 0xB0, 0x6A, 127), in(1, 0xB0, 0x6A, 0), run(60);   /* twice, quickly */
     FW(" bf 6a 7f| bf 6a 00| bf 6a 7f| bf 6a 00|");
     in(1, 0xB0, 0x6A, 127), run(150), in(1, 0xB0, 0x33, 127), in(1, 0xB0, 0x33, 0), in(1, 0xB0, 0x6A, 0);   /* EDIT + HOME */
     FW(" bf 6a 7f| bf 72 7f| bf 72 00| bf 6a 00|");
-    /* quicker than the wait (Auditor F4): EDIT still goes first; and a pad after GLO, another pair's button */
+    /* quicker than the wait (Auditor F4): EDIT still goes first; and a pad after GLO */
     in(1, 0xB0, 0x6A, 127), run(45), in(1, 0xB0, 0x33, 127), in(1, 0xB0, 0x33, 0), in(1, 0xB0, 0x6A, 0);
     FW(" bf 6a 7f| bf 72 7f| bf 72 00| bf 6a 00|");
     in(1, 0xB0, 0x6B, 127), run(15), in(1, 0x99, 36, 9), in(1, 0x89, 36, 0), in(1, 0xB0, 0x6B, 0);
     FW(" bf 6b 7f| 9f 24 09| 8f 24 00| bf 6b 00|");
-    in(1, 0xB0, 0x6A, 127), run(15), in(1, 0xB0, 0x68, 127), FW(" bf 6a 7f|"), run(150), FW(" bf 6e 7f|");
+    in(1, 0xB0, 0x6A, 127), run(15), in(1, 0xB0, 0x68, 127), FW(" bf 6a 7f| bf 6e 7f|");
     in(1, 0xB0, 0x68, 0), in(1, 0xB0, 0x6A, 0), FW(" bf 6e 00| bf 6a 00|");
     /* a device that keeps reporting another mode is answered twice a second, not each time */
     n = (int)c.n_dev;

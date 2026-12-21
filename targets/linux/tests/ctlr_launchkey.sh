@@ -10,8 +10,8 @@ for m in launchkey-mk4 launchkey-mini-mk4 launchkey-mk4:2; do
     python3 - "$D/ctlr_launchkey.script" "$OUT" $m > "$OUT/s.txt" <<'PY'
 import sys
 mini = 'mini' in sys.argv[3]
-# the pads' mode and LEVELS: a button on the 37, two together on the Mini
-K = {'PADS': [0x6A, 0x6B] if mini else [0x69], 'LEVELS': [0x68, 0x69] if mini else [0x74]}
+# the pads' mode: a button on the 37, two together on the Mini
+K = {'PADS': [0x6A, 0x6B] if mini else [0x69]}
 for l in open(sys.argv[1]):
     if l[0] == '@':
         t, k = l[1:].split()
@@ -44,19 +44,16 @@ play(out + '/dev.txt', mini, 4800, lambda ms, d: ms > 3200 and seen.add(d.leds.g
 ok(len(seen) >= 2, 'PLAY blinks while playing: %s' % seen)
 # the names are read by their lights: never dark, SAVE in SHOW apart
 dark = set()
-play(out + '/dev.txt', mini, 24000, lambda ms, d: ms > 2900 and dark.update(k for k in (MINI if mini else BUTTONS) if not d.leds.get(k)))
+play(out + '/dev.txt', mini, 24000, lambda ms, d: ms > 2900 and dark.update(k for k in (MINI if mini else BUTTONS) if k != 0x74 and not d.leds.get(k)))
 ok(not dark, 'dark buttons: %s' % ['%02x' % k for k in dark])
 s = at(6500).screen()
 ok(s[0] == 'FILTER' and s[1].lstrip('-').isdigit(), 'knob 5: FILTER and its value: %s' % s)
 s = at(9900).screen()
 ok(s[1].startswith('PADS: '), "the pads' mode said: %s" % s)
-d = at(12500)
-ok(d.screen()[0] == 'LEVELS', 'LEVELS on the screen: %s' % d.screen())
-ok(mini or d.leds.get(0x74) == 3, 'LEVELS lit')
 s = at(13900).screen()
-ok(s[0].startswith('PRST LEVEL') and s[1].endswith('%'), "LEVELS, knob 5: the preset's level: %s" % s)
+ok(s[0] == 'FILTER', 'knob 5 is FILTER whatever was pressed: %s' % s)
 d = at(18900)
-ok(d.screen()[0] not in ('LEVELS', stage[0]), 'a page after EDIT: %s' % d.screen())
+ok(d.screen()[0] != stage[0], 'a page after EDIT: %s' % d.screen())
 s = at(26900).screen()
 ok(s[0].startswith('SHOW '), 'SHOW after HOME held and SAVE: %s' % s)
 l = at(26900).leds
