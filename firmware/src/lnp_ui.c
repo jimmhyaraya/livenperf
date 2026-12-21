@@ -686,7 +686,7 @@ UI_SMALL static void drum_std_pads(void)
         te_text_c(x + 28, y + 2, LANE_SHORT[i], pad_lit[i] || sel ? C_BLACK : TE_G3);
     }
     if (drum_page == 2u)                                /* (2.3, Jim: a kit's, in every bank; lnp_dtw.c) */
-        cv_text(12, 106, &FONT_S, "TUNE, DECAY: THIS KIT", C_DIM);
+        cv_text(12, 106, &FONT_S, "TUNE, DECAY: THIS BANK", C_DIM);
     cv_blit(0, Y_GRAPH);
 }
 

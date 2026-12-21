@@ -851,10 +851,15 @@ typedef struct {
 /* LIVEnPERF 2.3 (Jim 2026-12-19; Auditor B1): the drums' TUNE / DECAY of 16 kits (lnp_dtw.c), the settings object's
  * last part, after the SYN kits and the MIDI part (written whole then): persist_t keeps 2.2's size, so 2.2's object
  * reads as before. A row: its kit + 1 (0 free), most recent first; a byte a drum, TUNE (4 bits) | DECAY (3) << 4 */
-#define LNP_DTW_MAGIC 0x31575444u                  /* "DTW1" */
-#define LNP_DTW_BLK (4u + 16u + 256u)
-static uint8_t lnp_dtw_kit[16], lnp_dtw_v[16][16], lnp_dtw_load;   /* (load: a stored table taken, lnp_dtw_poll) */
-static uint8_t lnp_dtw_skit[16], lnp_dtw_sv[16][16];   /* (as written last: settings_save's "unchanged") */
+#define LNP_DTW_BLK1 (4u + 16u + 256u)              /* (2.3's "DTW1", a row a kit: its length still read, not the table) */
+/* LIVEnPERF 2.4 (Jim 2026-12-21): the tunings a bank's, LNP_DTW_N rows named by the banks (lnp_dtw.c), "DTW2" */
+#define LNP_DTW_N 32u
+#define LNP_DTW_MAGIC 0x32575444u                  /* "DTW2" */
+#define LNP_DTW_BLK (4u + LNP_DTW_N + LNP_DTW_N * 16u)
+static uint8_t lnp_dtw_kit[LNP_DTW_N], lnp_dtw_v[LNP_DTW_N][16], lnp_dtw_load;   /* (load: a stored table taken) */
+static uint8_t lnp_dtw_skit[LNP_DTW_N], lnp_dtw_sv[LNP_DTW_N][16];   /* (as written last: settings_save's "unchanged") */
+static uint8_t lnp_dtw_row;                        /* the loaded bank's row + 1 (0 none), as a save writes it */
+static uint8_t lnp_dtw_new;                        /* a bank loaded: its row's values to the drums (lnp_dtw_poll) */
 _Static_assert(sizeof(side_rec_t) == 88u + VEL2_LEN && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites, (LIVEnPERF 1.1) VELO, NAMES, (1.2) VELO per engine");
 static side_rec_t side_out;
 #define PERSIST_SIZE_V22 __builtin_offsetof(persist_t, lights)   /* the settings as 2.2 wrote them (no lights) */
@@ -1064,22 +1069,22 @@ UI_SMALL static int settings_write(const persist_t *p)
     side_fill(&side_out);
     st_side = &side_out;
     st_side_len = sizeof side_out;
-    for (k = 0; k < 16u; k++)
+    for (k = 0; k < LNP_DTW_N; k++)
         any |= lnp_dtw_kit[k];
     memcpy(tail, mp, sizeof mp);
     tn = midi_part_default(mp) ? 0u : sizeof mp;
     if (any) {                                     /* (LIVEnPERF 2.3: a kit tuned; none: the object as 2.2 wrote it) */
         uint32_t m = LNP_DTW_MAGIC;
         memcpy(tail + MIDI_PART, &m, 4u);
-        memcpy(tail + MIDI_PART + 4u, lnp_dtw_kit, 16u);
-        memcpy(tail + MIDI_PART + 20u, lnp_dtw_v, 256u);
+        memcpy(tail + MIDI_PART + 4u, lnp_dtw_kit, sizeof lnp_dtw_kit);
+        memcpy(tail + MIDI_PART + 4u + LNP_DTW_N, lnp_dtw_v, sizeof lnp_dtw_v);
         tn = MIDI_PART + LNP_DTW_BLK;
     }
     rc = st_save3(OBJ_SETTINGS, p, sizeof *p, &dsu, sizeof dsu, tail, tn);
     st_side = 0;
     if (rc)
         return -1;
-    memcpy(lnp_dtw_skit, lnp_dtw_kit, 16u), memcpy(lnp_dtw_sv, lnp_dtw_v, 256u);   /* (LIVEnPERF 2.3) */
+    memcpy(lnp_dtw_skit, lnp_dtw_kit, sizeof lnp_dtw_kit), memcpy(lnp_dtw_sv, lnp_dtw_v, sizeof lnp_dtw_v);   /* (LIVEnPERF 2.3) */
     dsu_dirty = 0;
     fav_dirty = 0;
     memcpy(midi_saved, mp, sizeof midi_saved);
@@ -1094,7 +1099,8 @@ static void dsu_boot(void)                          /* the SYN kits (and the MID
         ml_tab[k] = 0;
     if (st_current(OBJ_SETTINGS, &h) >= 0 &&
         (h.len == len || h.len == len + 2u * ML_N || h.len == len + 2u * ML_N + 4u || h.len == len + MIDI_PART ||
-         h.len == len + MIDI_PART + LNP_DTW_BLK) &&     /* (LIVEnPERF 2.3: the kits' table after the MIDI part) */
+         h.len == len + MIDI_PART + LNP_DTW_BLK1 || h.len == len + MIDI_PART + LNP_DTW_BLK) &&   /* (LIVEnPERF 2.3, 2.4:
+                                                       * the tunings after the MIDI part) */
         dsu_valid((const dsu_bank_t *)(st_buf + sizeof(persist_t)))) {
         uint32_t m;
         memcpy(&dsu, st_buf + sizeof(persist_t), sizeof dsu);
@@ -1103,9 +1109,9 @@ static void dsu_boot(void)                          /* the SYN kits (and the MID
         if (h.len > len)
             midi_part_read(st_buf + len, h.len > len + MIDI_PART ? MIDI_PART : h.len - len);
         if (h.len == len + MIDI_PART + LNP_DTW_BLK && (memcpy(&m, st_buf + len + MIDI_PART, 4u), m == LNP_DTW_MAGIC)) {
-            memcpy(lnp_dtw_kit, st_buf + len + MIDI_PART + 4u, 16u);   /* (LIVEnPERF 2.3: checked in lnp_dtw_poll) */
-            memcpy(lnp_dtw_v, st_buf + len + MIDI_PART + 20u, 256u);
-            memcpy(lnp_dtw_skit, lnp_dtw_kit, 16u), memcpy(lnp_dtw_sv, lnp_dtw_v, 256u);
+            memcpy(lnp_dtw_kit, st_buf + len + MIDI_PART + 4u, sizeof lnp_dtw_kit);   /* (LIVEnPERF: checked in lnp_dtw_poll) */
+            memcpy(lnp_dtw_v, st_buf + len + MIDI_PART + 4u + LNP_DTW_N, sizeof lnp_dtw_v);
+            memcpy(lnp_dtw_skit, lnp_dtw_kit, sizeof lnp_dtw_kit), memcpy(lnp_dtw_sv, lnp_dtw_v, sizeof lnp_dtw_v);
             lnp_dtw_load = 1;
         }
         drch_seed = h.len == len;
@@ -1143,7 +1149,7 @@ UI_SMALL static void settings_save(void)
         uint8_t mp[MIDI_PART];
         midi_part_fill(mp);
         if (!memcmp(&p, &persist_saved, sizeof p) && !memcmp(mp, midi_saved, sizeof mp) && !fav_dirty &&
-            !memcmp(lnp_dtw_kit, lnp_dtw_skit, 16u) && !memcmp(lnp_dtw_v, lnp_dtw_sv, 256u))   /* (LIVEnPERF 2.3) */
+            !memcmp(lnp_dtw_kit, lnp_dtw_skit, sizeof lnp_dtw_kit) && !memcmp(lnp_dtw_v, lnp_dtw_sv, sizeof lnp_dtw_v))   /* (LIVEnPERF 2.3) */
             return;                                /* unchanged: no erase cycle */
     }
     if (settings_write(&p) == 0)

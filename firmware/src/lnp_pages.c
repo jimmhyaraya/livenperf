@@ -1004,16 +1004,21 @@ UI_SMALL static void lnp_graph_ped(void) /* 8: the pedal's map, every action */
         lnp_glo_draw(GR_LPED);
         return;
     }
+    int32_t vi = 0;
     for (row = 0; row < (int)LNP_PA; row++) {            /* (the lists' rule: the picked one a bar) */
         char b[16];
         uint32_t m = lnp_ped[row];
-        int32_t x = row < 8 ? 14 : 124, y = 3 + (row % 8) * 15, sel = row == lnp_pact;   /* (2.0: 15, 8 rows) */
+        int32_t x, y, sel = row == lnp_pact;
+        if (LNP_PA_HID(row))                             /* (2.4: PART- / PART+ gone, the list closes up) */
+            continue;
+        x = vi < 8 ? 14 : 124, y = 3 + (vi % 8) * 15;    /* (2.0: 15, 8 rows) */
+        vi++;
         if (sel)
             lnp_rrect(x - 12, y - 1, 116, 15, C_AMB);
         str_cpy(b, LNP_PAN[row], sizeof b);
         cv_text(x, y, &FONT_S, b, sel ? C_BLACK : C_HI);
         lnp_code_lbl(b, m);
-        cv_text(x + (row < 8 ? 58 : 72), y, &FONT_S, b, sel ? C_BLACK : m == LNP_PED_OFF ? C_DIM : C_HI);   /* (QF-57:
+        cv_text(x + (x < 124 ? 58 : 72), y, &FONT_S, b, sel ? C_BLACK : m == LNP_PED_OFF ? C_DIM : C_HI);   /* (QF-57:
                                                           * DR MUTE, ALL MUTE: the right list's codes a little further;
                                                           * 2.1, QA M21-16: a letter's space after ALL MUTE) */
     }
@@ -3965,7 +3970,16 @@ UI_SMALL static void lnp_knob_scn(uint32_t g, uint32_t slot, int32_t steps)
 UI_SMALL static void lnp_knob_ped(uint32_t slot, int32_t steps) /* 8: ACTION, TYPE, NUMBER, LEARN (kept with the setlist) */
 {
     if (slot == 0u) {
-        lnp_pact = (uint8_t)clamp((int32_t)lnp_pact + steps, 0, LNP_PA - 1);
+        int32_t a = lnp_pact, d = steps > 0 ? 1 : -1, n = steps > 0 ? steps : -steps;
+        while (n--) {                                    /* (2.4: PART- / PART+ hidden: stepped over) */
+            int32_t b = a + d;
+            while (b >= 0 && b < (int32_t)LNP_PA && LNP_PA_HID(b))
+                b += d;
+            if (b < 0 || b >= (int32_t)LNP_PA)
+                break;
+            a = b;
+        }
+        lnp_pact = (uint8_t)a;
         if (lnp_plearn)
             ui_message("LEARN OFF");                     /* (2.3, UX's GLO review 5.7: "PRESS A PEDAL" stayed) */
         lnp_plearn = 0, lnp_ppend = 0;

@@ -55,7 +55,7 @@ done
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_dtw_${b%%:*}" tests/lnp_dtw_test.c -lm; then
-        run "LIVEnPERF 2.3 (${b%%:*}): TUNE/DECAY per kit (16 kits kept in the settings, a 17th refused until a RESET, the backup)" "$OUT/lnp_dtw_${b%%:*}"
+        run "LIVEnPERF 2.4 (${b%%:*}): TUNE/DECAY per bank (rows kept in the settings, named by the banks, drafts, 27 banks, the backup)" "$OUT/lnp_dtw_${b%%:*}"
     fi
 done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests/lnp_bk_test.c -lm

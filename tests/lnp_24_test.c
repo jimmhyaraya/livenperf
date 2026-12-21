@@ -379,6 +379,13 @@ int main(void)
          CHECK(cur_page()->graph == GR_LGRV, "A16: on GROOVE");
          (void)lnp_foot_badge(TSEL, en);
          CHECK(str_eq(en, "DR"), "A16: the badge says DR (%s)", en));
+    FORK(lnp_pact = LNP_PA_SONGU;                         /* A17 (Jim 2026-12-21) PEDAL: PART- / PART+ gone */
+         lnp_knob_ped(0, 1);
+         CHECK(lnp_pact == LNP_PA_TAP, "A17: after BANK+ comes TAP (%u)", lnp_pact);
+         lnp_knob_ped(0, -1);
+         CHECK(lnp_pact == LNP_PA_SONGU, "A17: back: BANK+ (%u)", lnp_pact);
+         CHECK(LNP_PA_HID(LNP_PA_SCND) && LNP_PA_HID(LNP_PA_SCNU) && !LNP_PA_HID(LNP_PA_SONGD) && !LNP_PA_HID(LNP_PA_SONGU),
+               "A17: PART- / PART+ hidden, BANK- / BANK+ there"));
     printf("lnp_24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;
 }

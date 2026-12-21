@@ -222,6 +222,9 @@ static uint8_t lnp_asoff;                        /* (2.4) AUTOSAVE OFF: SONG / N
 #define LNP_PED_OK 0xA5u
 enum { LNP_PA_SONGD, LNP_PA_SONGU, LNP_PA_SCND, LNP_PA_SCNU, LNP_PA_TAP, LNP_PA_SCN, LNP_PA_SNDD, LNP_PA_SNDU,
        LNP_PA_LATCH, LNP_PA_MUTE, LNP_PA_PUNCH, LNP_PA_END, LNP_PA_DROP, LNP_PA_STOP, LNP_PA_MALL };
+/* (2.4, Jim 2026-12-21: "the parts no longer exist") PART- / PART+ out of the pedal's map while the parts are hidden: not
+ * listed, not picked, not answered (BANK- / BANK+ step the banks) */
+#define LNP_PA_HID(a) (!lnp_parts_on && ((a) == LNP_PA_SCND || (a) == LNP_PA_SCNU))
 static const char *const LNP_PAN[LNP_PA] = {"BANK-", "BANK+", "PART-", "PART+", "TAP", "BANK#", "PRST-", "PRST+",
                                             "LATCH", "DR MUTE", "PUNCH", "END", "DROP", "STOP", "ALL MUTE"};   /* (QA QF-57,
                                                           * the coordinator: DR MUTE, ALL MUTE; was DRUMS, MUTE; 2.1:
@@ -1040,8 +1043,10 @@ UI_SMALL static void lnp_boot(void)
             smk_trim_pad[b][0] = LNP_PAD_P0;
 #endif
     if ((BOARD_SMK37 || LNP_GD_FM1) &&                   /* (the host tests: no FM-1 GUIDE, tests/hostsim.c) */
-        (!lnp_setobj_xip || (lnp_set.rsv[0] & (LNP_R0_MK | LNP_R0_GDONE)) == LNP_R0_MK)) {   /* (1.0) the GUIDE: a unit as
-                                                          * new, or one that left it with HOME (1.2.3: the FM-1 too) */
+        !lnp_setobj_xip) {                               /* (1.0) the GUIDE: a unit as new (1.2.3: the FM-1 too). 2.4 (Jim
+                                                          * 2026-12-21): only then; was also one that left it with HOME,
+                                                          * shown again after an update. The SMK's GLO > INFO GUIDE
+                                                          * opens it any time */
         lnp_set.rsv[0] |= LNP_R0_MK;                     /* (the factory set keeps it: again at the next power-on) */
         lnp_gd = 1;
     }

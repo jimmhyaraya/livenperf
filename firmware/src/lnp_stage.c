@@ -2161,7 +2161,8 @@ UI_SMALL static void lnp_gd_draw(void)                   /* (1.2.3, Jim) the FM-
     cv_blit(0, 0);
     cv_begin(240, 120, C_BLACK);
     lnp_gd_lines(LNP_GD_SMALL[0], 0, &FONT_S, 18, C_GRAY);
-    cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: GOT IT   HOME: LATER") / 2, 84, &FONT_S, "SAVE: GOT IT   HOME: LATER", C_AMB);
+    cv_text(120 - (int32_t)text_w(&FONT_S, "SAVE: GOT IT   HOME: CLOSE") / 2, 84, &FONT_S, "SAVE: GOT IT   HOME: CLOSE", C_AMB);   /* (2.4:
+                                                          * was LATER, the guide not shown again but on a new unit) */
     cv_blit(0, 120);
 }
 #endif

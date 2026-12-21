@@ -155,7 +155,7 @@ UI_SMALL static void lnp_rmt_take(uint32_t e, int sure)  /* LEARN: e = 0x8000 | 
             return;
         }
     for (i = 0; i < LNP_PA; i++)
-        if (lnp_mch == ch && lnp_ped[i] == c) {          /* (QA C10-2: which pedal action) */
+        if (lnp_mch == ch && lnp_ped[i] == c && !LNP_PA_HID(i)) {   /* (QA C10-2: which pedal action) */
             str_cpy(b, "USED BY PEDAL ", sizeof b);
             str_cpy(b + 14, LNP_PAN[i], sizeof b - 14);
             ui_message(b);
@@ -412,7 +412,7 @@ UI_SMALL static void lnp_min_what(char *b)
         str_cpy(b + str_len(b), "/", 2), fmt_int(b + str_len(b), (int32_t)ch);
     }
     for (i = 0; ch == lnp_mch && code < 256u && i < LNP_PA; i++)
-        if (lnp_ped[i] == code)
+        if (lnp_ped[i] == code && !LNP_PA_HID(i))
             w = LNP_PAN[i];
     if (ch == lnp_mch && s == 12u && !lnp_mpc_off)
         w = "BANK";

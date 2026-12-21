@@ -768,6 +768,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - LIVEnPERF 2.4 (the Auditor's 2.3.1 note, Jim's list): seq.c events_block, CC 120 / 123 on the drums' own channel
   under IN = CH n is a channel the unit plays (LNP_DR_IN): the drums' voices cut; CC 121 calls lnp_midi_rac (lnp_seq.c:
   the bend, the sustain, the pressure back) before the rest, midi_cc still sets EXPRESSION full.
+- (2.4, Jim 2026-12-21: the drums' tuning a bank's) project.c settings_write / dsu_boot / settings_save (marked): the
+  tunings' table now LNP_DTW_N 32 rows, "DTW2" (4 + 32 + 512 B) after the MIDI part; 2.3's "DTW1" length still read,
+  its table not taken. lnp_dtw_row / lnp_dtw_new declared there (lnp_dtw.c, lnp_parts.c use them).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

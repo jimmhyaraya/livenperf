@@ -491,7 +491,7 @@ int main(void)
          press(B_SEQ); drum_lane = 0; ui.force = 1; frames(2);
          lnp_lane_up(t, 0); snprintf(t + strlen(t), sizeof t - strlen(t), " - %s", DRUM_KIT_NAMES[drum_kit()]);
          CHECK(drum_page == 2u && ink_at(t, 12, Y_GRAPH + 1, C_HI), "K2: DRUM's title \"%s\"", t);
-         CHECK(ink_at("TUNE, DECAY: THIS KIT", 12, Y_GRAPH + 106, C_DIM), "K3 B: DRUM says TUNE, DECAY are the kit's"));
+         CHECK(ink_at("TUNE, DECAY: THIS BANK", 12, Y_GRAPH + 106, C_DIM), "K3 B: DRUM says TUNE, DECAY are the bank's"));   /* (2.4; was THIS KIT) */
     {   /* K1 / K2: every kit's and drum's title fits */
         char t[32];
         uint32_t k, l, w = 0;
@@ -525,16 +525,34 @@ int main(void)
          CHECK(lnp_unsaved(), "K5: KIT's KNOB %u: the bank NOT SAVED", c + 1u);
          press(B_HOME); CHECK(lnp_stage, "K5: HOME: STAGE"); { uint32_t b0 = lnp_cur; fm1_ms += 1000; knob_now(EN_PRESET, lnp_at(lnp_cur, lnp_spos) > 0 ? -1 : 1);
          CHECK(lnp_cur == b0 && ui.msg_t && strstr(ui.msg, "NOT SAVED"), "K5: KNOB %u, the next bank: asked (%s)", c + 1u, ui.msg); }));
-    FORK(uint32_t b0 = lnp_cur, i2, k0, k1; frames(2); k0 = drum_kit();   /* (2.3, Jim: TUNE / DECAY a kit's) */
-         drum_tune[3] = 4; drum_dec[3] = -1; frames(2);
-         CHECK(lnp_dtw_tuned(k0), "TUNE moved: the kit %u kept", k0);
+    FORK(uint32_t b0 = lnp_cur, b1, i2, k0; frames(2); k0 = drum_kit();   /* (2.4, Jim: TUNE / DECAY the bank's; 2.3 the kit's) */
          for (i2 = 0; i2 < lnp_set.n && lnp_set.slot[i2] == b0; i2++)
              ;
-         lnp_load_now(i2 < lnp_set.n ? lnp_set.slot[i2] : b0); frames(3); k1 = drum_kit();
-         CHECK(k1 == k0 ? drum_tune[3] == 4 && drum_dec[3] == -1 : !drum_tune[3] && !drum_dec[3] && lnp_dtw_tuned(k0),
-               "a bank loaded (kit %u, was %u): its kit's TUNE, DECAY (%d %d)", k1, k0, drum_tune[3], drum_dec[3]);
+         b1 = i2 < lnp_set.n ? lnp_set.slot[i2] : b0;
+         CHECK(b1 != b0 && !lnp_unsaved(), "T: two banks, the first saved");
+         drum_tune[3] = 4; drum_dec[3] = -1; frames(2);
+         CHECK(lnp_dtw_tuned(k0) && lnp_unsaved(), "T: TUNE moved: the bank's, NOT SAVED (%d)", lnp_unsaved());
+         stage(); hold(B_SAVE); frames(2);
+         CHECK(!lnp_unsaved() && lnp_dtw_row, "T: SAVE held: kept with the bank (row %u)", lnp_dtw_row);
+         lnp_load_now(b1); frames(3);
+         CHECK(!drum_tune[3] && !drum_dec[3], "T: another bank: none of the first's (%d %d)", drum_tune[3], drum_dec[3]);
+         TDRUM->p[P_E0] = (int16_t)k0; frames(2);      /* (the same kit, tuned another way) */
+         drum_tune[3] = -2; frames(2);
+         stage(); hold(B_SAVE); frames(2);
+         CHECK(!lnp_unsaved() && drum_tune[3] == -2, "T: the second bank, same kit, its own -2 saved");
          lnp_load_now(b0); frames(3);
-         CHECK(drum_tune[3] == 4 && drum_dec[3] == -1, "the first bank again: its kit's TUNE, DECAY back"));
+         CHECK(drum_kit() == k0 && drum_tune[3] == 4 && drum_dec[3] == -1, "T: the first bank again: its 4 / -1 (%d %d)",
+               drum_tune[3], drum_dec[3]);
+         drum_tune[3] = 6; frames(2);                  /* (an edit not saved: gone with the bank, the stored one back) */
+         CHECK(lnp_unsaved(), "T: edited again: NOT SAVED");
+         lnp_load_now(b1); frames(3);
+         CHECK(drum_tune[3] == -2, "T: the second: -2 (%d)", drum_tune[3]);
+         lnp_load_now(b0); frames(3);
+         CHECK(drum_tune[3] == 4, "T: the first, its edit not saved: 4 as stored (%d)", drum_tune[3]);
+         TDRUM->p[P_E0] = (int16_t)(k0 + 1u); frames(2);
+         CHECK(!drum_tune[3] && !lnp_dtw_tuned(k0 + 1u), "T: another kit in the bank: its drums as the kit has them");
+         TDRUM->p[P_E0] = (int16_t)k0; frames(2);
+         CHECK(drum_tune[3] == 4, "T: its kit again: 4"));
 
     printf("lnp_drum23: %s (D1-D8, HOME's origins, SEQ round, %s)\n", fails ? "FAILED" : "ok",
            BOARD_SMK37 ? "SMK-37" : "FM-1");

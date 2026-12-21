@@ -109,7 +109,7 @@ UI_SMALL static void lnp_midi_poll(void)
             continue;
         }
         for (a = 0; a < LNP_PA; a++) {
-            if ((m = lnp_ped[a]) == LNP_PED_OFF)
+            if ((m = lnp_ped[a]) == LNP_PED_OFF || LNP_PA_HID(a))   /* (2.4: PART- / PART+ gone) */
                 continue;
             if (a == LNP_PA_SCN) {                       /* a CC by its value, NOTE n..n + 7 */
                 uint32_t sc = m < 128u ? (c == m ? v : 0xFFu) : c >= m && c < m + 8u && v ? c - m : 0xFFu;
