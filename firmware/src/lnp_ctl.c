@@ -245,9 +245,12 @@ static int lnp_ctl_frame(const uint8_t *p, uint32_t n)
         memcpy(lnp_ctl_st, p, 8);
     } else if (c == 7u) {
         lnp_ctl_hrel = (uint8_t)(n >= 3u && (p[2] & 1u));   /* (2.4: flags, bit 0 relative knobs wanted) */
-        lnp_ctl_hello();                                 /* (the receiver's: ours back, and it sends everything) */
+        if (fm1_ms - lnp_ctl_hello_t >= 1000u)          /* (the receiver's: ours back, and it sends everything; QA M3: */
+            lnp_ctl_hello();                             /* not within 1 s of ours: a host answering each one, no loop) */
     } else if (c == 9u) {
-        if (!song.playing && !transport_req && !ci_on && !lnp_show &&   /* (2.4) the wheels' calibration, from lnp_ctl_poll; */
+        if (!song.playing && !transport_req && !ci_on && !lnp_show && !lnp_ctl_st[2] && !(lnp_ctl_st[5] & 3u) &&   /* (2.4)
+                                                          * the wheels' calibration, from lnp_ctl_poll; QA M4: the host
+                                                          * stopped and out of SHOW as its STATE says; */
             (!lnp_ctl_w9t || fm1_ms - (lnp_ctl_w9t & ~1u) >= 10000u))   /* (Auditor M-2: stopped, once in 10 s) */
             lnp_ctl_wc = 1, lnp_ctl_w9t = fm1_ms | 1u;
     } else if (c == 10u && n >= 3u && p[0] < LNP_CTL_NC && p[0] == lnp_ctl_tk) {   /* (2.4) VALUE: id, 0..127, flags,
@@ -359,6 +362,7 @@ UI_SMALL static void lnp_ctl_poll(void)
 #ifndef LNP_NO_CALIB
         lnp_wheels_only();
 #endif
+        lnp_ctl_w9t = fm1_ms | 1u;                       /* (QA M4: the next 09 10 s after this one ended) */
         lnp_ctl_new = 1;
         lnp_ctl_btn = fm1_in.buttons & ((1u << FM1_NBTN) - 1u);   /* (Auditor M-1: its last OCTAVE+ not a press here) */
         for (f = 0; f < FM1_NENC; f++)

@@ -773,6 +773,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   part; 2.3's "DTW1" length still read, its table not taken. lnp_dtw_row / lnp_dtw_new / lnp_dtw_sig (a row's
   signature, kept in the bank, Auditor M1) declared there; settings_write calls lnp_dtw_tidy first (rows no bank
   names not written, Auditor M3).
+- (2.4, QA on 28abc69f) editor.c ed_service (marked): every controller frame waiting is taken in one pass (a host's
+  refresh arrives as several SysEx at once; one a loop lost the last ones). ui_draw.c draw_column (marked): the value
+  "FACTORY" fitted to 56 px as an engine name (GLO > SETUP's KNOB 4).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

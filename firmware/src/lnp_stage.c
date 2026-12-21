@@ -1005,6 +1005,8 @@ UI_SMALL static int lnp_unsaved(void)
     uint32_t c = lnp_cap_crc();
     if (lnp_pats_unsaved())                              /* (2.0, the coordinator: another sound chosen is not an edit) */
         return 1;
+    if (lnp_hdr_man && lnp_cur != LNP_NONE)              /* (2.4, QA G-2: MANUAL, SONG / NAME changed: NOT SAVED) */
+        return 1;
     if (lnp_grv_edited())                                /* (2.3, QA VIBE V23-01: the GRID edited, not stored: a bank */
         return 1;                                        /* change asks NOT SAVED, the mark red; SAVE held stores it, D3) */                                        /* (0.9: a long PAT, the bank's, edited) */                                        /* (0.7: the parts hidden, a track on another of its sounds) */
     if (lnp_load_crc == LNP_CRC_LATER && !LNP_ED_STAGING())
@@ -1550,7 +1552,8 @@ static uint32_t lnp_ga_h, lnp_ga_t, lnp_ga_c, lnp_ga_x;
                                                           * every 1.5 s pause: fewer erase cycles of OBJ_PATS) */
 UI_SMALL static void lnp_grv_auto(void)
 {
-    uint32_t g, h, s, u = 0;
+    uint32_t g, h, u = 0;
+    const char *gm;
     if (lnp_asoff || lnp_cur == LNP_NONE || lnp_show || lnp_ask || lnp_cue != LNP_NONE || ui.arm || fm1_ms - lnp_ga_c < 100u)
         return;
     lnp_ga_c = fm1_ms;
@@ -1569,24 +1572,28 @@ UI_SMALL static void lnp_grv_auto(void)
         (lnp_bg && (fm1_ms - ui_input_ms < LNP_BG_IDLE || !audio_quiet())) || !lnp_grid_hits())
         return;
     g = lnp_drum_grv();
-    if (g > LNP_NGROOVE) {
-        if (lnp_ugr_in(g - LNP_NGROOVE - 1u, lnp_cur))
-            return;
-    } else {
-        for (s = 0; s < LNP_UGR && (lnp_ugr(s) || lnp_ugr_in(s, LNP_NONE)); s++)
-            ;                                            /* (2.4, Auditor M4: a USER cleared that a bank still names: not free) */
-        if (s >= LNP_UGR)
-            return;
-    }
-    if (lnp_grv_keep(&u)) {
-        lnp_ga_x = h;
+    if (g > LNP_NGROOVE && lnp_ugr_in(g - LNP_NGROOVE - 1u, lnp_cur)) {
+        lnp_ga_x = h;                                    /* (QA M-3: what keeps it NOT SAVED said once) */
+        ui_message("NOT SAVED: SHARED USER");
         return;
     }
+    lnp_ga_reuse = 1;
+    gm = lnp_grv_keep(&u);
+    lnp_ga_reuse = 0;
+    if (gm) {
+        lnp_ga_x = h;                                    /* (no USER free, a failed write: said once, NOT SAVED) */
+        if (!str_eq(gm, "NO DRUM HITS"))
+            ui_message(gm);
+        return;
+    }
+    lnp_set_save();                                      /* (QA G-1: the bank naming its USER written with it, before
+                                                          * AUTO SAVED is said, as SAVE held) */
     {                                                    /* (2.4, Jim: each one said; its USER, a factory one's too) */
         char m[24];
         str_cpy(m, "AUTO SAVED: GRV USER 1", sizeof m);
         m[21] = (char)('0' + u % 10u);
         ui_message(m);
+        ui.msg_t = lnp_msg_dur(ui.msg);                  /* (QA B-1: a USER's number, 2.5 s) */
     }
 }
 UI_SMALL static int lnp_save_tap(void)

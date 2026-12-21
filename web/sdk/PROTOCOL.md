@@ -149,8 +149,8 @@ that a host is present. After 5 seconds without one, the screen shows CONTROL ST
 | 04 | BUTTONS | up to 15 levels, light index 0 first |
 | 05 | TEXT | `field` then up to 20 ASCII characters (0x20 to 0x7E) |
 | 06 | STATE | 8 bytes, below |
-| 07 | HELLO | `01 00 [ff]`: version 1, model 0 (a host), optional flags: bit 0 set, the host reads the knobs as relative only (a LIVEnPERF unit sends `01`), so the SMK sends them relative even with KNOBS ABS. The SMK answers with its own HELLO |
-| 09 | WHEELS | no data: the SMK shows its wheel calibration screens and sends nothing until they end (up to a few minutes); taken at most once every 10 seconds (2.4) |
+| 07 | HELLO | `01 00 [ff]`: version 1, model 0 (a host), optional flags: bit 0 set, the host reads the knobs as relative only (a LIVEnPERF unit sends `01`), so the SMK sends them relative even with KNOBS ABS. The SMK answers with its own HELLO, at most once a second. Never answer the SMK's periodic HELLO with a HELLO |
+| 09 | WHEELS | no data: the SMK shows its wheel calibration screens and sends nothing until they end (OCTAVE+ steps through them, any other button cancels, 30 seconds untouched also cancels). Taken only when the host's last STATE says stopped, not recording and not in SHOW, and not within 10 seconds of the last one ending (2.4) |
 | 0A | VALUE | `id value flags` then up to 20 ASCII characters `NAME|TEXT` (2.4) |
 | 0B | COLOR | `id r g b`: the bar colour of control id, or of every control with id 127 (2.4) |
 | 0C | NAME | 1 to 12 ASCII characters: the name in the screen's title, "NAME Controls" (2.4) |
@@ -222,7 +222,9 @@ The SMK-37 has no LEDs on its knobs or faders, so the colour is shown on the scr
 
 ## 5. Timing for hosts
 
-- Answer the SMK's first HELLO with yours and a full refresh (PADS, BUTTONS, STATE, TEXT).
+- Answer the SMK's first HELLO with yours and a full refresh (PADS, BUTTONS, STATE, TEXT). Do not
+  answer its later HELLOs (one every 2 seconds) with a HELLO.
+- Leave at least 10 ms between SysEx messages: the SMK holds only a few that arrive together.
 - Then send changes only, at most about 30 messages per second, and everything again every 2
   seconds, so an SMK that is plugged in later catches up.
 - Send something at least every 5 seconds so the SMK shows the host's screen and colours.

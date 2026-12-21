@@ -732,6 +732,8 @@ static uint8_t lnp_nm_for = LNP_NONE, lnp_nm_pos;
 static uint8_t lnp_grid_sel;                     /* the track selected before SEQ opened the GRID (+ 1), 0: none */
 #define LNP_CRC_LATER 2u                         /* (lnp_load_crc: taken at the next look; a CRC taken is odd) */
 static uint32_t lnp_load_crc;                     /* (lnp_unsaved) the song as loaded, a save's CRC of it; 0: as stored */
+static uint8_t lnp_hdr_man;                      /* (2.4, QA G-2: SAVE MANUAL: SONG / NAME changed, not saved: NOT
+                                                    * SAVED as any bank edit; SAVE held or BANK SAVED writes it) */
 static uint32_t lnp_hdr_t0;                      /* SONG / NAME: (fm1_ms | 1) of the last change not saved yet, 0: none */
 static void lnp_nm_to(lnp_song_t *s);
 static int lnp_put_hdr(uint32_t k);
@@ -805,6 +807,9 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
         if (k == lnp_cur && lnp_nm_for == k) {           /* (the name under edit, not saved yet, with it) */
             lnp_nm_to(s);
             lnp_hdr_t0 = 0;
+        }
+        if (k == lnp_cur) {
+            lnp_hdr_man = 0;
         }
     } else {
         memset(s, 0, sizeof *s);

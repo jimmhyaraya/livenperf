@@ -273,6 +273,14 @@ int main(void)
          press(B_SEQ); press(B_SEQ);
          grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
          CHECK(!lnp_grv_edited() && !lnp_ugr(1) && lnp_drum_grv() == LNP_NGROOVE + 1u, "2.4: its own USER: itself"));
+    FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* 2.4, QA G-1: the set written with the USER, before AUTO SAVED */
+         fm1_ms += 5100; frames(3);
+         CHECK(msg_is("AUTO SAVED: GRV USER 1") && !lnp_set_dirty && ui.msg_t > UI_MSG_T,
+               "QA G-1: AUTO SAVED said with the set already written, 2.5 s (%d %u)", lnp_set_dirty, (unsigned)ui.msg_t);
+         drums_to(1u + 5u); press(B_SEQ); press(B_SEQ);   /* (QA M-3, the coordinator: another factory groove tried: */
+         grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);   /* its own USER again, not a new one) */
+         CHECK(!lnp_grv_edited() && lnp_drum_grv() == LNP_NGROOVE + 1u && !lnp_ugr(1) && msg_is("AUTO SAVED: GRV USER 1"),
+               "QA M-3: the bank's own USER 1 again (%u, U2 %d, %s)", lnp_drum_grv(), lnp_ugr(1) != 0, ui.msg_t ? ui.msg : ""));
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* 2.4: playing: not written, at the stop */
          song.playing = 1;
          fm1_ms += 5100; frames(3); fm1_ms += 200; frames(3);
@@ -283,7 +291,8 @@ int main(void)
     FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* 2.4: no USER free: NOT SAVED as ever */
          drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
          fm1_ms += 5100; frames(3); fm1_ms += 200; frames(3);
-         CHECK(lnp_grv_edited() && lnp_unsaved() && lnp_drum_grv() == 1u, "2.4: no USER free: left NOT SAVED"));
+         CHECK(lnp_grv_edited() && lnp_unsaved() && lnp_drum_grv() == 1u && msg_is("NO FREE USER GROOVE"),
+               "2.4: no USER free: left NOT SAVED, said (QA M-3)"));
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* 2.4: SHOW never writes */
          lnp_show = 1; fm1_ms += 5100; frames(3); fm1_ms += 200; frames(3);
          CHECK(lnp_grv_edited() && !lnp_ugr(0), "2.4: SHOW: not saved"); lnp_show = 0);
@@ -298,6 +307,7 @@ int main(void)
          song.g[G_BPM] += 7; lnp_hdr_touch();
          fm1_ms += 3000; frames(3); fm1_ms += 200; frames(3);
          CHECK(!lnp_hdr_t0 && lnp_unsaved() && lnp_song(lnp_cur)->bpm != song.g[G_BPM], "2.4 OFF: BPM NOT SAVED, not written");
+         CHECK(lnp_nsv_lost(), "2.4 OFF: a bank change asks for the BPM (QA G-2)");
          hold(B_SAVE);
          CHECK(!lnp_unsaved() && lnp_song(lnp_cur)->bpm == song.g[G_BPM], "2.4 OFF: SAVE held writes the BPM"));
     FORK(stage(); song.g[G_BPM] += 7; lnp_hdr_touch();   /* 2.4 ON: the BPM saved by itself, AUTO SAVED */

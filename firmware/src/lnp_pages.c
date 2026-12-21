@@ -43,13 +43,15 @@ UI_SMALL static void lnp_nm_to(lnp_song_t *s)
 }
 /* SONG and NAME save by themselves (Jim O1, O2): 1.5 s after the last change, stopped, as the parts do. Song k's
  * header (BPM, swing, key, scale, time signature) and name <- now; its sounds untouched. 0 ok */
-UI_SMALL static void lnp_hdr_touch(void) { lnp_hdr_t0 = lnp_asoff ? 0u : fm1_ms | 1u; }   /* (2.4, AUTOSAVE OFF: NOT SAVED,
+UI_SMALL static void lnp_hdr_touch(void) { lnp_hdr_t0 = lnp_asoff ? 0u : fm1_ms | 1u; lnp_hdr_man = lnp_asoff; }   /* (2.4, AUTOSAVE OFF: NOT SAVED,
                                                           * SAVE held writes it with the bank) */
 UI_SMALL static int lnp_put_hdr(uint32_t k)
 {
     lnp_song_t *s;
     int rc, same = 0;
     lnp_hdr_t0 = 0;
+    if (k == lnp_cur)
+        lnp_hdr_man = 0;
     if (k >= LNP_SONGS || !lnp_used(k))
         return 1;
     if (k == lnp_cur && lnp_load_crc != LNP_CRC_LATER && !LNP_ED_STAGING()) {   /* (2.0, QA QW-V20-E10: a song loaded */
@@ -1647,8 +1649,8 @@ UI_SMALL static void lnp_columns(uint32_t g)
     case GR_LSETUP: {
         static const char *const MD[3] = {"ABS", "REL64", "REL2C"};
         draw_column(0, "KNOBS", MD[lnp_rmode % 3u], "", VAL(0u), -1, ICON_AUTO);   /* (the remote's, UX Expert) */
-        draw_column(1, "SAVE", lnp_asoff ? "MANUAL" : "AUTO", "", VAL(1u), -1, ICON_AUTO);   /* (2.4, Jim; 1.1-2.0: NAMES) */
-        lnp_act_cols(3);                                 /* (KNOB 4: SETUP, RESET) */
+        draw_column(1, "SAVING", lnp_asoff ? "MANUAL" : "AUTO", "", VAL(1u), -1, ICON_AUTO);   /* (2.4, Jim; 1.1-2.0: NAMES) */
+        lnp_act_cols(3);                                 /* (KNOB 4: CALIB, WHEELS, FACTORY) */
         draw_column(2, "TIPS", lnp_tips ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);   /* (1.0: STAGE's tips) */
     }
         break;
@@ -2899,14 +2901,22 @@ UI_SMALL static int lnp_grid_hits(void)                  /* the GRID has a hit (
     return 0;
 }
 UI_SMALL static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip);   /* (2.4, Auditor M4: below) */
+/* (2.4, QA M-3, the coordinator: the autosave of a factory groove takes the USER it gave this bank before (no bank
+ * naming it now) instead of a new one each time: rehearsing grooves does not fill the 8 USER. RAM: s + 1 a bank, 0
+ * none; a USER stored any other way is no bank's any more) */
+static uint8_t lnp_ga_own[LNP_SONGS], lnp_ga_reuse;
 UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
 {
-    uint32_t g = lnp_drum_grv(), s;
+    uint32_t g = lnp_drum_grv(), s, k;
     int rc;
     if (!lnp_grid_hits())                                /* (2.4, QA B-5: emptied, no USER needed; every USER full */
         return "NO DRUM HITS";                           /* said NO FREE USER GROOVE and stopped there) */
     if (g > LNP_NGROOVE) {
         s = g - LNP_NGROOVE - 1u;
+    } else if (lnp_ga_reuse && lnp_cur < LNP_SONGS && lnp_ga_own[lnp_cur] && lnp_ga_own[lnp_cur] <= LNP_UGR &&
+               !lnp_ugr_in(lnp_ga_own[lnp_cur] - 1u, lnp_cur)) {
+        s = lnp_ga_own[lnp_cur] - 1u;                    /* (the autosave: this bank's own USER again, no other bank on
+                                                          * it; this one on a factory groove now) */
     } else {
         for (s = 0; s < LNP_UGR && (lnp_ugr(s) || lnp_ugr_in(s, LNP_NONE)); s++)
             ;                                            /* (2.4, Auditor M4: a USER cleared that a bank still names: not free) */
@@ -2914,6 +2924,11 @@ UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
             return "NO FREE USER GROOVE";
     }
     rc = lnp_grv_store(s);
+    for (k = 0; k < LNP_SONGS; k++)                      /* (the USER now this bank's alone, or no bank's) */
+        if (lnp_ga_own[k] == s + 1u)
+            lnp_ga_own[k] = 0;
+    if (!rc && lnp_ga_reuse && lnp_cur < LNP_SONGS)
+        lnp_ga_own[lnp_cur] = (uint8_t)(s + 1u);
     *u = s + 1u;
     return rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "GROOVE NOT SAVED" : 0;
 }
@@ -4163,7 +4178,10 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             lnp_set_touch();
         } else if (slot == 1u && !lnp_act_run) {        /* KNOB 2: AUTOSAVE (2.4, Jim: the bank's SONG / NAME and GRID by */
             lnp_asoff = steps < 0;                       /* themselves, "AUTO SAVED"; OFF: only SAVE held, NOT SAVED) */
-            lnp_hdr_t0 = 0;                              /* (a change waiting: as the new rule has it, NOT SAVED when OFF) */
+            if (lnp_asoff && lnp_hdr_t0)                 /* (a change waiting: as the new rule has it, NOT SAVED when */
+                lnp_hdr_man = 1, lnp_hdr_t0 = 0;         /* MANUAL, saved by itself when AUTO; QA G-2) */
+            else if (!lnp_asoff && lnp_hdr_man)
+                lnp_hdr_man = 0, lnp_hdr_t0 = fm1_ms | 1u;
             lnp_set_touch();
         } else if (slot == 2u && !lnp_act_run) {        /* KNOB 3: TIPS (1.0) */
             lnp_tips = steps > 0;

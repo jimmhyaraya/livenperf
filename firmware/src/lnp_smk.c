@@ -19,20 +19,23 @@
  * Kept in the settings (project.c persist_t wcal); 30 s idle or too little travel: the wheels as they were */
 static int lnp_wheel_step(uint32_t ch, const char *wheel, const char *where, int rest, int32_t *lo, int32_t *hi)
 {
-    uint32_t t0 = fm1_ms, shown = 0, ok = 1u << panel.btn[B_OCTUP];
+    uint32_t t0 = fm1_ms, shown = 0, ok = 1u << panel.btn[B_OCTUP], e;
     char b[8];
     lcd_fill(0, 60, 240, 130, C_BLACK);
     draw_text_box(0, 70, 240, &FONT_S, wheel, C_GRAY, 1);
     draw_text_box(0, 92, 240, &FONT_L, where, C_WHITE, 1);
     draw_text_box(0, 160, 240, &FONT_S, "THEN PRESS OCTAVE+", C_GRAY, 1);
+    draw_text_box(0, 182, 240, &FONT_S, "ANY OTHER: CANCEL", C_GRAY, 1);
     *lo = 1023, *hi = 0;
     fm1_input_edges(0);
     for (;;) {
         int32_t v = fm1_in.wheel[ch];
         fm1_wdt_feed();
         *lo = v < *lo ? v : *lo, *hi = v > *hi ? v : *hi;
-        if (fm1_input_edges(0) & ok)
+        if ((e = fm1_input_edges(0)) & ok)
             break;
+        if (e & ((1u << FM1_NBTN) - 1u))                 /* (2.4, QA B-2 / M4: another button: let go, as they were) */
+            return 0;
         if (fm1_ms - t0 > SETUP_IDLE_MS)
             return 0;
         if (fm1_ms - shown >= 100u) {                    /* (the reading, ten times a second) */
@@ -58,13 +61,16 @@ static int lnp_wheel_setup(void)                         /* 1: both taught */
         !lnp_wheel_step(0, "PITCH WHEEL", "FULL DOWN", 0, &dlo, &dhi) ||
         !lnp_wheel_step(0, "PITCH WHEEL", "FULL UP", 0, &lo, &hi))
         msg = "WHEELS NOT CHANGED";
+    else if ((hi - (rlo + rhi) / 2) * 4 < (rlo + rhi) / 2 - dlo || ((rlo + rhi) / 2 - dlo) * 4 < hi - (rlo + rhi) / 2)
+        msg = "PITCH: REST NOT CENTRED";                 /* (2.4, QA M-3: a rest taken with the wheel moved: one side under
+                                                          * a quarter of the other, the wheel would bend at rest) */
     else if (!smk_wcal_pitch(&c, rlo, rhi, dlo, hi))
-        msg = "PITCH: TOO LITTLE TRAVEL";
+        msg = "PITCH: TOO LITTLE MOVE";                  /* (QA B-2: 23 letters at most) */
     if (!msg && (!lnp_wheel_step(1, "MOD WHEEL", "AT THE BOTTOM", 1, &rlo, &rhi) ||
                  !lnp_wheel_step(1, "MOD WHEEL", "FULL UP", 0, &lo, &hi)))
         msg = "MOD WHEEL NOT CHANGED";
     else if (!msg && !smk_wcal_mod(&c, rlo, rhi, lo))
-        msg = "MOD: TOO LITTLE TRAVEL";
+        msg = "MOD: TOO LITTLE MOVE";
     wcal = c;                                            /* (what was taught: the pitch wheel even if the mod was not) */
     wcal_gen++;
     if (msg)

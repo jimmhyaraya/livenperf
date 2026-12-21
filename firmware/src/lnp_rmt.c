@@ -155,9 +155,9 @@ UI_SMALL static void lnp_rmt_take(uint32_t e, int sure)  /* LEARN: e = 0x8000 | 
             return;
         }
     for (i = 0; i < LNP_PA; i++)
-        if (lnp_mch == ch && lnp_ped[i] == c && !LNP_PA_HID(i)) {   /* (QA C10-2: which pedal action) */
+        if (lnp_mch == ch && lnp_ped[i] == c) {         /* (QA C10-2: which pedal action) */
             str_cpy(b, "USED BY PEDAL ", sizeof b);
-            str_cpy(b + 14, LNP_PAN[i], sizeof b - 14);
+            str_cpy(b + 14, LNP_PAN[LNP_PA_HID(i) ? i - 2u : i], sizeof b - 14);   /* (2.4: a hidden PART-/+ steps banks) */
             ui_message(b);
             return;
         }
@@ -412,8 +412,8 @@ UI_SMALL static void lnp_min_what(char *b)
         str_cpy(b + str_len(b), "/", 2), fmt_int(b + str_len(b), (int32_t)ch);
     }
     for (i = 0; ch == lnp_mch && code < 256u && i < LNP_PA; i++)
-        if (lnp_ped[i] == code && !LNP_PA_HID(i))
-            w = LNP_PAN[i];
+        if (lnp_ped[i] == code)
+            w = LNP_PAN[LNP_PA_HID(i) ? i - 2u : i];     /* (2.4: a hidden PART- / PART+ steps the banks: said so) */
     if (ch == lnp_mch && s == 12u && !lnp_mpc_off)
         w = "BANK";
     for (i = 0; w[0] == 'I' && code < 256u && i < LNP_RC; i++)
@@ -583,12 +583,12 @@ static const lnp_ghl_t LNP_GH_INFO[] = {{"BY JIMMHY ARAYA", 14, 40, 4, 0xFF},   
                                         {"THANKS TO FELUCCA, SLOOP", 14, 62, 2, 0xFF},
                                         {"AND SNOOP37", 14, 80, 2, 0xFF},
                                         {0, 14, 98, 2, 0xFF}};
-static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, RESET", 14, 4, 4 | LNP_GH_BW, 3},
+static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, FACTORY", 14, 4, 4 | LNP_GH_BW, 3},
                                          {"CALIB: TEACH THE CONTROLS", 14, 26, 2, 3},
                                          {"LIGHTS, AUDIO: NEXT PAGE", 14, 44, 2, 0xFF},
                                          {"KNOBS: REMOTE ABS OR REL", 14, 62, 1, 0},   /* (1.4.3, QA E5) */
-                                         {"TIPS: STAGE  RESET: FACTORY", 14, 80, 1, 2},
-                                         {"SAVE: AUTO OR SAVE HELD", 14, 98, 1, 1}};   /* (2.4, Jim) */   /* (1.1: VELO its own page; 2.1:
+                                         {"TIPS: STAGE'S HINTS", 14, 80, 1, 2},
+                                         {"SAVING: GRID, BPM, NAME", 14, 98, 1, 1}};   /* (2.4, Jim) */   /* (1.1: VELO its own page; 2.1:
                                                           * no NAMES) */
 static const lnp_ghl_t LNP_GH_SET2[] = {{"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 0},
                                         {"OUTPUT: STEREO OR MONO", 14, 22, 2, 1},

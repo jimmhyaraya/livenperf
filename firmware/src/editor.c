@@ -1291,11 +1291,12 @@ UI_SMALL static int ed_service(void)
     ed_sync();                                             /* v2 pushes (while watched) */
     lnp_state_poll();                                      /* LIVEnPERF: STATE's pushes (lnp_state.c, the app) */
     lnp_ctlh_out();                                        /* LIVEnPERF 2.0: an SMK-37 controller's lights and text */
-    if (!ota_frame_get(&p, &n))
-        return 0;
-    if (LNP_CTL_FRAME(p, n)) {                             /* LIVEnPERF 2.0: the controller's SysEx (lnp_ctl.c, */
-        ota_frame_done();                                  /* lnp_ctlh.c) */
-        return 0;
+    for (;;) {                                             /* LIVEnPERF 2.4 (QA M2): every controller frame waiting, */
+        if (!ota_frame_get(&p, &n))                        /* not one a loop: a host's refresh is several at once */
+            return 0;
+        if (!LNP_CTL_FRAME(p, n))                          /* LIVEnPERF 2.0: the controller's SysEx (lnp_ctl.c, */
+            break;                                         /* lnp_ctlh.c) */
+        ota_frame_done();
     }
     if (n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
         return 1;

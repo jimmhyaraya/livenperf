@@ -467,9 +467,9 @@ UI_SMALL static int lnp_snd_edited(uint32_t t)
     pat = lnp_snd_arp_pat(t);
     for (i = 0; i < P_COUNT; i++) {
         int32_t x = tr->p[i];
-        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)) || i == P_AHOLD ||
-            (i == P_AMODE && (x == AM_OFF || v[i] == AM_OFF)))   /* (2.4, UX, Auditor: KBD HOLD and the arp turned on
-                                                          * or off are playing, not an edit; its MODE, RATE.. are) */
+        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)) || i == P_AHOLD)   /* (2.4, UX, Auditor: KBD HOLD
+                                                          * is playing, not an edit; the arp on or off is, QA M-1: kept
+                                                          * with the sound as in 2.3.2, BANK SAVED keeps it) */
             continue;
         for (j = 0; t < 3u && j < 3u; j++)
             if (((lnp_ovr >> (t + 3u * j)) & 1u) && LNP_OVR_P[j] == i)
@@ -1190,6 +1190,8 @@ UI_SMALL static void lnp_load_now(uint32_t k)
             lnp_put_hdr(lnp_cur);
         lnp_hdr_t0 = 0;
     }
+    if (lnp_hdr_man)                                     /* (2.4, QA G-2: MANUAL, a SONG / NAME change not saved: asked */
+        lnp_hdr_man = 0, lnp_nm_for = LNP_NONE;          /* before, gone; the name read again as stored) */
     lnp_latch_off();                                     /* (8: the pedal's LATCH let go with the song) */
     lnp_lay_k = 0, lnp_lay_cp = LNP_NONE;               /* (2.0, E7: a LAYER not saved: gone, as the levels) */
     lnp_mix_k = 0;                                       /* (2.0, E30: the levels kept, gone with the song) */

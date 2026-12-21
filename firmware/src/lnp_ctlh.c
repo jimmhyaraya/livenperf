@@ -274,27 +274,45 @@ UI_SMALL static void lnp_ctlh_touched(void)              /* TEXT 5: what the con
     int16_t *vp = 0;
     char v[8];
     const char *u = "";
-    char b[21];
+    char b[21], tm[13];
+    int fresh = 0, stg = (lnp_stage || lnp_show) && r >= EN_K1 && r <= EN_K1 + 3u;
     if (ui.msg_t && memcmp(ui.msg, lnp_ctlh_lastmsg, sizeof ui.msg)) {
         memcpy(lnp_ctlh_lastmsg, ui.msg, sizeof ui.msg);
         if (t && LNP_CH_AGO(t) < 300u) {               /* (a message it made: MASTER's, a fader's) */
             str_cpy(lnp_ctlh_msg5, ui.msg, sizeof lnp_ctlh_msg5);
             lnp_ctlh_m5t = fm1_ms, lnp_ctlh_m5d = 1;
-            return;
+            if (!stg)
+                return;
+            fresh = 1;                                   /* (2.4, QA M1: STAGE's KNOB 1-4: VALUE with it, each step) */
         }
     }
-    if (!t || r < EN_K1 || r > EN_K1 + 3u || LNP_CH_AGO(t) > 1500u || fm1_ms - lnp_ctlh_m5t < 300u)
+    if (!t || r < EN_K1 || r > EN_K1 + 3u || LNP_CH_AGO(t) > 1500u || (!fresh && fm1_ms - lnp_ctlh_m5t < 300u))
         return;                                          /* (KNOB 1-4: its parameter, while it turns) */
     str_cpy(b, lnp_ctlh_msg5, sizeof b);
     if (lnp_stage || lnp_show) {
         uint8_t s[LNP_SV_N];
+        const char *m = ui.msg, *n = SK[r - EN_K1];
         lnp_sv_fill(s);
-        str_cpy(lnp_ctlh_msg5, SK[r - EN_K1], sizeof lnp_ctlh_msg5);
-        str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), " ", 2);
-        fmt_int(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), s[14u + r - EN_K1]);
-        v[0] = 0;                                        /* (2.4: FILTER -64..63 from its middle, the rest 0..127) */
+        tm[0] = 0;
+        if (fresh) {                                     /* (the message's words, its knob's name off: "HP 2%", "LOOP 16") */
+            while (*n && *m == *n)
+                m++, n++;
+            if (!*n)
+                while (*m == ' ' || *m == ':')
+                    m++;
+            else
+                m = ui.msg;
+            str_cpy(tm, m, sizeof tm);
+        } else {
+            str_cpy(lnp_ctlh_msg5, SK[r - EN_K1], sizeof lnp_ctlh_msg5);
+            str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), " ", 2);
+            fmt_int(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), s[14u + r - EN_K1]);
+        }
+        (void)v;                                         /* (2.4: FILTER -64..63 from its middle, the rest 0..127) */
         lnp_ctlh_val(r + 1u, r == EN_K1 ? (int32_t)s[14] - 64 : s[14u + r - EN_K1], r == EN_K1 ? -64 : 0,
-                     r == EN_K1 ? 63 : 127, SK[r - EN_K1], v);
+                     r == EN_K1 ? 63 : 127, SK[r - EN_K1], tm);
+        if (fresh)
+            return;                                      /* (TEXT 5 already marked to go, VALUE with it) */
     } else {
         if (ui.menu)
             return;

@@ -147,7 +147,8 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     if (FELUCCA_ICONS && text_w(&FONT_S, label) > 54 - LABEL_X)
         icon = ICON_NONE;                               /* (LIVEnPERF 0.9: a 6-letter label whole, without its icon) */
     fit(l, label, &FONT_S, icon == ICON_NONE ? 54 : 54 - LABEL_X);
-    fit(v, val, &FONT_S, is_eng_name(val) ? 56 : unit[0] ? 40 : 48);   /* engine names whole; no unit: 6 letters */
+    fit(v, val, &FONT_S, is_eng_name(val) || str_eq(val, "FACTORY") ? 56 : unit[0] ? 40 : 48);   /* engine names whole; no unit:
+                                                          * 6 letters (LIVEnPERF 2.4, QA M-1: GLO SETUP's FACTORY whole) */
     fit(u, unit, &FONT_S, 54 - text_w(&FONT_S, v) - 3);
     str_cpy(key, l, 8);                                 /* cache key: texts + colour + gauge */
     str_cpy(key + str_len(key), "|", 2);

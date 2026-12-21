@@ -150,6 +150,8 @@ int main(void)
     nout = 0, lnp_ctl_hello_t = fm1_ms - 2001u, lnp_ctl_poll();
     CHECK(SENT(0xF0, 0x7D, 0x4C, 0x50, 0x07), "HELLO again");
     nout = 0, frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1}, 5);
+    CHECK(!SENT(0xF0, 0x7D, 0x4C, 0x50, 0x07), "HELLO within 1 s of ours: not answered (2.4, QA M3: no HELLO loop)");
+    fm1_ms += 1000, nout = 0, frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1}, 5);
     CHECK(SENT(0xF0, 0x7D, 0x4C, 0x50, 0x07), "HELLO answered");
     /* bad frames: nothing broken */
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 1, 40, 1, 1, 1}, 8);
@@ -211,6 +213,13 @@ int main(void)
     {   /* (2.4) SysEx 09, the wheels' calibration: stopped only, once in 10 s (Auditor M-2); after it, input (M-1) */
         uint32_t w = wheels_only;
         transport_req = 0;                               /* (CONTROL's stop taken by the sequencer) */
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 6, 0, 120, 1, 0, 0, 0, 0, 0}, 12);
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 9}, 4), fm1_ms += 10, lnp_ctl_poll();
+        CHECK(wheels_only == w, "09 with the host in SHOW: not taken (QA M4)");
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 6, 0, 120, 0, 0, 0, 1, 0, 0}, 12);
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 9}, 4), fm1_ms += 10, lnp_ctl_poll();
+        CHECK(wheels_only == w, "09 with the host playing: not taken (QA M4)");
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 6, 0, 120, 0, 0, 0, 0, 0, 0}, 12);   /* (stopped, REH) */
         song.playing = 1, frame((const uint8_t[]){0x7D, 0x4C, 0x50, 9}, 4), fm1_ms += 10, lnp_ctl_poll();
         CHECK(wheels_only == w, "09 while playing: not taken");
         song.playing = 0, lnp_show = 1, frame((const uint8_t[]){0x7D, 0x4C, 0x50, 9}, 4), fm1_ms += 10, lnp_ctl_poll();

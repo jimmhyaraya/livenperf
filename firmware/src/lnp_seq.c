@@ -895,6 +895,8 @@ static void lnp_midi_rac(uint32_t ch)
     if (!t)
         return;
     midi_pedal(ch, t, 0);
+    sus_set(t, 0);                                       /* (QA M-1 on 28abc69f: the pedal's notes let go too, not only
+                                                          * the channel's pedal forgotten: no note left hanging) */
 #if LNP_AT
     if (!is_drum(t))
         LNP_AT_SET(trk_index(t) % NTRK, 0u);

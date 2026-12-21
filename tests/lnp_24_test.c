@@ -338,6 +338,7 @@ int main(void)
 #endif
          MIDI3(0xB0u, ch, 121u, 0u);
          CHECK(t->bend == 0 && ch_sus[ch] == 0u && !ch_bend[ch], "A11: CC 121: no bend, no sustain (%d %u)", t->bend, ch_sus[ch]);
+         CHECK(!sus_on[trk_index(t) % NTRK], "A11: CC 121: the track's pedal let go too, no note hanging (QA M-1 on 28abc69f)");
 #if LNP_PADS
          CHECK(lnp_at_ext[0] == 0u, "A11: CC 121: no pressure (%u)", lnp_at_ext[0]);
 #else
@@ -362,18 +363,14 @@ int main(void)
                               text_w(&FONT_S, ": KEEP + SHOW"));
         CHECK(8 + w <= 236, "A14: %s OR %s: KEEP + SHOW fits (%d px)", lnp_bname(B_GLO), lnp_bname(B_SAVE), (int)(8 + w));
     }
-    FORK(track_t *t; int e0;                              /* A15 (UX on fed7bd05) KBD HOLD, the arp on or off: playing */
+    FORK(track_t *t; int e0;                              /* A15 (UX on fed7bd05) KBD HOLD: playing; the arp on: an edit
+                                                           * again (QA M-1 on 28abc69f: kept with the sound, as 2.3.2) */
          stage(); track_select(0); frames(3); t = TSEL;
          e0 = lnp_snd_edited(0);
          t->p[P_AHOLD] = 1; frames(3);
          CHECK(lnp_snd_edited(0) == e0, "A15: KBD HOLD does not mark the sound (%d)", lnp_snd_edited(0));
          t->p[P_AHOLD] = 0; t->p[P_AMODE] = 1; frames(3);
-         CHECK(lnp_snd_edited(0) == e0, "A15: the arp turned on does not mark (%d)", lnp_snd_edited(0));
-         t->p[P_AMODE] = 2; frames(3);
-         CHECK(lnp_snd_edited(0) == e0, "A15: another MODE from a sound saved with it off: still playing (%d)",
-               lnp_snd_edited(0));
-         t->p[P_AMODE] = 1; t->p[P_ARATE] = (int16_t)(t->p[P_ARATE] + 1); frames(3);
-         CHECK(lnp_snd_edited(0) != e0, "A15: its RATE marks (%d)", lnp_snd_edited(0)));
+         CHECK(lnp_snd_edited(0) != e0, "A15: the arp turned on marks the sound, BANK SAVED keeps it (%d)", lnp_snd_edited(0)));
     FORK(char en[8];                                      /* A16 (UX) GROOVE's footer: "DR" */
          track_select(0); lnp_open_graph(GR_LGRV); frames(3);
          CHECK(cur_page()->graph == GR_LGRV, "A16: on GROOVE");

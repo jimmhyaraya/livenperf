@@ -141,10 +141,15 @@ function log(dir, text) {
   l.scrollTop = l.scrollHeight;
 }
 const hex = a => Array.from(a, b => b.toString(16).padStart(2, "0")).join(" ");
+// (2.4, QA M2) one SysEx every 10 ms: the SMK holds only a few that arrive together
+let sxAt = 0;
 function sx(cmd, data, quiet) {
   if (!out) return;
   const m = [0xF0, 0x7D, 0x4C, 0x50, cmd, ...data.map(b => b & 127), 0xF7];
-  out.send(m);
+  const now = performance.now();
+  sxAt = Math.max(sxAt, now);
+  out.send(m, sxAt);
+  sxAt += 10;
   if (!quiet) log("out", hex(m));
 }
 const ascii = s => Array.from(s.slice(0, 20), c => { const n = c.charCodeAt(0); return n >= 32 && n <= 126 ? n : 63; });
