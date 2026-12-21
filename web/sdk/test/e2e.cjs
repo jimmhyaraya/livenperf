@@ -51,7 +51,31 @@ const fake = () => {
     await p.addInitScript(() => Object.defineProperty(navigator, "requestMIDIAccess", { value: undefined }));
     await p.goto(url); await p.click("#bConnect");
     ok(await p.isVisible("#noMidi"), "no Web MIDI: said");
-    for (const id of ["bRain", "bRand", "bOff", "bScreen", "bCol", "bColOff", "bVal", "bName", "bWheels", "bClear"]) await p.click("#" + id);
+    for (const id of ["bRain", "bRand", "bOff", "bScreen", "bCol", "bColOff", "bVal", "bName", "bClear"]) await p.click("#" + id);
+    ok(await p.isDisabled("#bWheels"), "no SMK: no wheel calibration");
+    await p.close();
+  }
+  // the ports: only a lone SMK is taken by itself; nothing sent to any other before the person chooses it
+  {
+    const p = await b.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+    await p.addInitScript(() => {
+      window.sent = []; const m = { inputs: new Map(), outputs: new Map(), sysexEnabled: true, onstatechange: null };
+      window.plug = (...names) => { m.inputs.clear(); m.outputs.clear();
+        for (const n of names) { m.inputs.set(n, { id: n, name: n }); m.outputs.set(n, { id: n, name: n, send: (d) => window.sent.push([n, ...d]) }); }
+        if (m.onstatechange) m.onstatechange(); };
+      navigator.requestMIDIAccess = async () => m;
+    });
+    await p.goto(url); await p.evaluate(() => window.plug("Piano", "LIVEnPERF FM-1")); await p.click("#bConnect");
+    const to = () => p.evaluate(() => [document.getElementById("sOut").value, window.sent.map((x) => x[0]).join()].join("|"));
+    await p.click("#bRand"); await sleep(2100);
+    ok(await to() === "|" && /Choose/.test(await p.textContent("#stSmk")), "no SMK there: no port taken, nothing sent", await to());
+    await p.evaluate(() => window.plug("SMK-37 Pro", "SMK-37 Elite")); ok(await to() === "|", "two SMKs: none taken", await to());
+    await p.selectOption("#sOut", "SMK-37 Elite"); ok(await to() === "SMK-37 Elite|", "only the output chosen: no HELLO yet", await to());
+    await p.selectOption("#sIn", "SMK-37 Elite"); ok(await to() === "SMK-37 Elite|SMK-37 Elite", "both chosen: one HELLO, to it", await to());
+    await p.evaluate(() => window.plug("Piano")); await p.click("#bRand");
+    ok(await to() === "|SMK-37 Elite", "it unplugged: not the next port", await to());
+    await p.evaluate(() => window.plug("Piano", "LIVEnPERF SMK-37 Pro"));
+    ok(await to() === "LIVEnPERF SMK-37 Pro|SMK-37 Elite,LIVEnPERF SMK-37 Pro", "one SMK plugged: taken, one HELLO", await to());
     await p.close();
   }
   const p = await b.newPage(); p.on("pageerror", (e) => errs.push(e.message));
@@ -89,6 +113,13 @@ const fake = () => {
   // VALUE by hand: the text's 11 letters, as PROTOCOL.md 4.3 says
   await p.selectOption("#sVid", "0"); await p.fill("#tVt", "GAIN|12345678901"); await p.click("#bVal");
   ok(await until(async () => { const q = await state(); return q.scr1 === "GAIN" && q.scr2 === "12345678901"; }), "VALUE by hand, a text of 11 letters");
+  // the number boxes: held to their limits, not wrapped
+  { for (const [v, w] of [["200", 127], ["-5", 0], ["", 64], ["63.6", 64]]) {
+      const n = sent.length; await p.fill("#nVv", v); await p.click("#bVal");
+      const m = await until(() => sent.slice(n).find((x) => x.d[4] === 10)); ok(m && m.d[6] === w && await p.inputValue("#nVv") === String(w), `VALUE "${v}": ${w}`, m && m.d.join(" "));
+    }
+    await p.fill("#nBpm", "900"); await p.click("#bScreen"); ok(await until(async () => /300 BPM/.test((await state()).scr5), 4000), "BPM 900: 300");
+    await p.fill("#nBpm", "120"); await p.click("#bScreen"); await until(async () => /120 BPM/.test((await state()).scr5), 4000); }
   // one VALUE at a time while a knob runs
   { const n0 = sent.length, at = Date.now(); for (let i = 0; i < 40; i++) { cmd("e 4 1"); await sleep(16); }
     const n = sent.slice(n0).filter((x) => x.d[4] === 10).length, sec = (Date.now() - at) / 1000;
@@ -104,6 +135,12 @@ const fake = () => {
   cmd("w 8192 100");
   ok(await until(async () => await text("#faders .ctl:nth-child(9) span") === "100%" && await text("#faders .ctl:nth-child(10) span") === "79%"), "wheels: bend full up, mod 79%");
   cmd("w 0 0"); ok(await until(() => gone(0xE0, 0, 64) && gone(0xB0, 1, 0)), "wheels back");
+  // their calibration: asked first
+  { const n9 = () => sent.filter((x) => x.d[4] === 9).length;
+    ok(!await p.isVisible("#wAsk"), "calibrate: no question before the button");
+    await p.click("#bWheels"); ok(await p.isVisible("#wAsk") && n9() === 0, "calibrate: asked, not sent");
+    await p.click("#bWheelsNo"); ok(!await p.isVisible("#wAsk") && n9() === 0, "Cancel: not sent");
+    await p.click("#bWheels"); await p.click("#bWheelsGo"); ok(await until(() => n9() === 1) && !await p.isVisible("#wAsk"), "Calibrate: sent once"); }
   // the pads: 8 = bottom left (hardware), notes, pressure, colours
   cmd("p 8 100"); ok(await until(async () => await p.locator(".pad.down small").textContent({ timeout: 100 }).catch(() => "") === "1"), "pad 1 down");
   cmd("r 8 50"); ok(await until(async () => /pad 1 pressure 50/.test(await text("#log"))), "its pressure");
