@@ -52,6 +52,7 @@ jobs:
           sh targets/linux/tests/rec_input.sh build/linux/lnp-host
           sh targets/linux/tests/din_thru.sh build/linux/lnp-host
           sh targets/linux/tests/ctlr_launchkey.sh build/linux/lnp-host
+          python3 targets/linux/tests/ctlr_knobs.py build/linux/lnp-host
           sh targets/linux/tests/latency.sh build/linux/lnp-host
           sh targets/linux/tests/ctlr_launchkey.sh build/linux-a64/lnp-host qemu-aarch64
           sh targets/linux/tests/ctl_e2e.sh build/linux-a64/lnp-host qemu-aarch64

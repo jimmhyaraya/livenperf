@@ -52,7 +52,7 @@ static void vu_band(const char *t)                 /* the line under the header:
 static void vu_msg(const char *ask)             /* (UX Expert: one place for a message in the whole VIBE, 263 over the
                                                 * F row; one at a time, the question of the screen first) */
 {
-    const char *m = ask && *ask ? ask : ui.msg_t && vs_msg_ok() ? ui.msg : 0;
+    const char *m = ask && *ask ? ask : ui.msg_t && !vs_vol && vs_msg_ok() ? ui.msg : 0;
     if (!m)
         return;
     vg_rect(0, 263, 480, 17, 0xFFFFFF);

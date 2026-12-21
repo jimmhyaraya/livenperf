@@ -122,7 +122,10 @@ static void vp_head(void)
         x += tw + 6u;
     }
     (void)e;
-    vg_text(vp_famkey(), 470, 46, VG_SMALL, VS_MID, VG_RIGHT);
+    if (v_left_on())                               /* (its pages go by the button again and by < >: which one of how many) */
+        v_nth(vp_cur, vp_n);
+    else
+        vg_text(vp_famkey(), 470, 46, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
 static void vp_rows(void)                          /* every page of the family: its name, its four values */
@@ -508,7 +511,7 @@ static void vp_draw(void)
     else
         vp_knobs();
     vp_keys();
-    if (ui.msg_t && vs_msg_ok()) {
+    if (ui.msg_t && !vs_vol && vs_msg_ok()) {
         vg_rect(0, 263, 480, 17, 0xFFFFFF);
         vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
     }

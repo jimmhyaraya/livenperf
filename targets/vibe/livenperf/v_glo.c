@@ -195,6 +195,11 @@ static void vg_knobs(void)                         /* the four values as the cor
             for (i = 0; vd_on() && v[i]; i++)
                 v[i] = (char)(v[i] >= 'a' && v[i] <= 'z' ? v[i] - 32 : v[i]);
         }
+        if (c == 2 && vr_on() && v_left_on()) {   /* (GROOVE: a translated controller's KNOB 3 is the tempo) */
+            fmt_int(v, song.g[G_BPM]);
+            vn_knob4(VS_CX[c], "BPM", v, VS_TCOL[c], 1, 0);
+            continue;
+        }
         vn_knob4(VS_CX[c], hid ? "" : vg_col[c].lb, hid ? "" : v, VS_TCOL[c], vg_col[c].ok && !hid, c == 3);
     }
 }

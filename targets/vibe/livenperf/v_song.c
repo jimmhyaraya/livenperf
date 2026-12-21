@@ -119,6 +119,8 @@ static void vl_tabbar(void)                        /* the level's pages as tabs 
         vg_text(t, (int)x + tw / 2, 46, VG_BOLD, i == vl_ct ? 0x000000 : VS_MID, VG_CENTER);
         x += (uint32_t)tw + 6u;
     }
+    if (v_left_on() && x < 430u)
+        v_nth(vl_ct, vl_nt);
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
 static int vl_tab_at(int x)                        /* the tab under x, -1 none (as vl_head lays them) */

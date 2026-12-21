@@ -82,6 +82,9 @@ void abort(void) { __builtin_trap(); }   /* (the harness's assert paths: never t
 typedef struct { uint8_t kind, id; int16_t v; uint8_t m[3]; } vq_ev;
 enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM, VQ_PAD };
 static int vo_on(void);                            /* (v_sounds.c: PUT ON) */
+static int vk_on(void);                            /* (v_name.c: a name under edit) */
+static uint8_t v_trl;                              /* the controller heard is one that a host translates (HELLO's model 3) */
+static int v_left_on(void);                        /* ... now: its knobs are v_left's */
 static int vw_list_on(void);                       /* (v_show.c: SHOW's SETLIST) */
 static int16_t vw_lscroll;   /* VQ_TAP: press, released v ms later */
 #define VQ_N 4096u                                 /* (QA L1) a DAW's panic sends up to 2048 note-offs at once */
@@ -509,54 +512,53 @@ static const char *const V_QUICK[] = {
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
 /* The left knobs of a controller that a host translates (lnp-host --ctlr: a Launchkey; targets/linux/lnp_ctlr.h), its
- * second to fourth: channel 16's CC 93, 94, 95, 1..63 up, 127..65 down. What each is depends on the screen (Jim,
- * 2026-12-21; UX's map, ux/trawun-controladores): on STAGE and in SHOW the preset, its volume, the drums' volume; with
- * SHOW's list open, on the lists, the pages and the drums the second and third as A and B, the fourth the tempo; in GLO
- * as A, B and DATA (they only walk). Never by GLO > FADERS: these two are the volumes, whatever the faders are.
- * 1: taken. An SMK-37 sends 86-89 as ever */
+ * second to fourth: channel 16's CC 93, 94, 95, 1..63 up, 127..65 down. One use each, whatever the screen (Jim,
+ * 2026-12-21: a knob that changes its use confuses; the pages are the buttons'): the second chooses (the preset on STAGE
+ * and in SHOW, the row on the lists, SHOW's open list looked along; nothing elsewhere), the third is the volume of the
+ * preset that sounds, the fourth the drums'. Never by GLO > FADERS. CC 96: its seventh, KNOB 3, and on GROOVE, where
+ * KNOB 3 is nobody's, the tempo. 1: taken. An SMK-37 sends 86-89 as ever */
+static int v_left_on(void) { return v_trl && lnp_ctlh_on; }
 static void v_event(const vibe_event *e);
-static int vk_on(void);                           /* (v_name.c: a name under edit) */
-static int v_left(const uint8_t *m)
+static int v_left(uint8_t *m)
 {
-    static const uint8_t AS[3] = { VE_A, VE_B, VE_DATA };
     uint32_t k = m[1] - 93u;
     int32_t n = m[2] < 64u ? m[2] : (int32_t)m[2] - 128;
-    int perf = (lnp_stage || lnp_show) && !vw_list_on() && !ui.menu;
+    track_t *t = k == 2u ? TDRUM : TSEL;
     char b[24];
-    if (m[0] != 0xBFu || k > 2u || !lnp_ctlh_on)
+    if (m[0] != 0xBFu || k > 3u || !lnp_ctlh_on)
         return 0;
+    if (k == 3u && !vr_on())
+        return m[1] = 118u, 0;
     if (!n || v_help)
         return 1;
-    if (k && perf) {
-        track_t *t = k == 2u ? TDRUM : TSEL;
-        int16_t *p;
-        if (k == 1u && is_drum(t)) {              /* (the drums in the keys: the preset is the chosen one's) */
-            uint32_t i = lnp_place_trk(lnp_place);
-            if (i == LNP_NONE)
-                return 1;
-            t = &trk[i];
-        }
-        p = &t->p[P_LEVEL];
-        lnp_on_touch(0, 1);                       /* (a no to a question, as a fader) */
-        lnp_fsv_keep(p);                          /* (SHOW: given back at its end) */
-        *p = (int16_t)clamp(*p + accel(k == 2u ? EN_ALGO : EN_SELECT, n, 64), 0, 127);
-        str_cpy(b, k == 2u ? "DRUMS VOL " : "PRESET VOL ", sizeof b);
-        fmt_int(b + str_len(b), *p * 100 / 127);
-        str_cpy(b + str_len(b), "%", 2);
-    } else if (k == 2u && !lnp_in_glo() && !ui.menu) {
-        if (vk_on())
-            return 1;
-        lnp_on_touch(0, 1);
-        lnp_tempo_step(accel(EN_ALGO, n, 200));
-        str_cpy(b, "BPM ", sizeof b);
-        fmt_int(b + 4, song.g[G_BPM]);
-    } else {
+    if (!k) {
         vibe_event e;
         memset(&e, 0, sizeof e);
-        e.type = VIBE_EV_ENCODER, e.id = perf ? VE_B : AS[k], e.value = (float)n;
-        v_event(&e);
+        e.type = VIBE_EV_ENCODER, e.id = VE_B, e.value = (float)n;
+        if (vw_list_on() || (!ui.menu && (lnp_stage || lnp_show || (v_in_lists() && !vk_on() && !vo_on()))))
+            v_event(&e);
         return 1;
     }
+    if (k == 3u) {
+        lnp_on_touch(0, 1);
+        lnp_tempo_step(accel(EN_K3, n, 200));
+        str_cpy(b, "BPM ", sizeof b);
+        fmt_int(b + 4, song.g[G_BPM]);
+        goto say;
+    }
+    if (k == 1u && is_drum(t)) {                  /* (the drums in the keys: the preset is the chosen one's) */
+        uint32_t i = lnp_place_trk(lnp_place);
+        if (i == LNP_NONE)
+            return 1;
+        t = &trk[i];
+    }
+    lnp_on_touch(0, 1);                           /* (a no to a question, as a fader) */
+    lnp_fsv_keep(&t->p[P_LEVEL]);                 /* (SHOW: given back at its end) */
+    t->p[P_LEVEL] = (int16_t)clamp(t->p[P_LEVEL] + accel(k == 2u ? EN_ALGO : EN_SELECT, n, 64), 0, 127);
+    str_cpy(b, k == 2u ? "DRUMS VOL " : "PRESET VOL ", sizeof b);
+    fmt_int(b + str_len(b), t->p[P_LEVEL] * 100 / 127);
+    str_cpy(b + str_len(b), "%", 2);
+say:
     ui_message(b);
     ui.msg_t = UI_MSG_T * 4 / 3;                  /* (2 s, as on the controller's screen) */
     ui.force = 1;
@@ -602,6 +604,8 @@ static void v_event(const vibe_event *e)
         const uint8_t *b = vibe_sysex_in();
         uint32_t n = (uint32_t)e->value;
         if (b && n >= 3u && n <= 1024u) {
+            if (n >= 8u && b[0] == 0xF0u && b[1] == 0x7Du && b[2] == 0x4Cu && b[3] == 0x50u && b[4] == 7u)
+                v_trl = b[6] == 3u;               /* (a controller's HELLO: a translated one or an SMK) */
             memcpy(web_sysex_buf(), b, n);
             v_sx_send(web_sysex(n));
         }
@@ -684,8 +688,9 @@ static void v_event(const vibe_event *e)
             lnp_fader_in((uint32_t)e->id, (uint32_t)(v < 0.0f ? 0.0f : v > 127.0f ? 127.0f : v));
         }
     } else if (e->type == VIBE_EV_MIDI) {
-        if (!v_left(e->midi))
-            vq_put(VQ_MIDI, 0, 0, e->midi);
+        uint8_t m[3] = { e->midi[0], e->midi[1], e->midi[2] };
+        if (!v_left(m))
+            vq_put(VQ_MIDI, 0, 0, m);
     } else if (e->type == VIBE_EV_TOUCH) {
         v_touch(e);
     } else if (e->type == VIBE_EV_SAVE) {
@@ -1119,6 +1124,7 @@ void vibe_on_draw(uint16_t *fb)
     /* (M5, CI TSan) the native pages draw UNDER the lock: they read the core (song, parts, seq) while the audio writes
      * it. Measured: median 0.29 ms, max 0.57 ms a frame (x86), well under a 2.67 ms block; the audio waits at most
      * that once a frame. To check on the Orange Pi (ARM): if a frame gets near a block, snapshot instead */
+    vs_vol = vs_vol_msg(0, 0);
     if (vs_on()) {
         vs_draw(), v_view = 1;                    /* (2.0-B) the native STAGE / SHOW */
     } else if (vs_brw_on()) {
@@ -1145,6 +1151,8 @@ void vibe_on_draw(uint16_t *fb)
         v_blit_scaled(fb), v_view = 0;
         v_column();
     }
+    if (vs_vol)                                   /* a volume by a controller's knob: large, clear of the four values */
+        vs_vol_msg(1, v_view == 1 ? 214 : 156);
 #if LNP_V21
     v_list_msg();                                 /* (the view just drawn: a message of the last one goes) */
 #endif

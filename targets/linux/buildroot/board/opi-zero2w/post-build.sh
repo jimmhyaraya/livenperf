@@ -29,6 +29,8 @@ cat > "$BINARIES_DIR/lnplog/livenperf.conf" <<'TXT'
 #LNP_HOST_ARGS="--touch-swap --touch-inv-y"
 # Launchkey MK4: 1 the pads in DAW mode, 2 the buttons' lights by brightness, 3 both (one LNP_HOST_ARGS line only)
 #LNP_HOST_ARGS="--ctlr-opt 2"
+# Launchkey MK4: its lights at most this bright, 1-100 % (less current; the keyboard keeps it, 100 puts it back)
+#LNP_HOST_ARGS="--ctlr-light 40"
 # How long a key takes to sound, measured once at the next start (about 2 minutes: 60 notes by itself, then play 20
 # notes, one a second, on the keyboard). The result: latency.txt, here.
 #LNP_TEST=latency

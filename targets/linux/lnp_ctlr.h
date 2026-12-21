@@ -24,7 +24,8 @@ enum { CB_FX, CB_SEL, CB_ENV, CB_LFO, CB_EDIT, CB_GLO, CB_HOME, CB_SAVE, CB_ARP,
        CB_N, CTLR_PLAY_RED = CB_N, CTLR_NLVL, CTLR_GLOW };
 /* the contract's codes on channel 16 */
 enum { CC_PAGES = 86, CC_LEVELS = 87, CC_ALGO = 88, CC_MASTER = 89, CC_PREV = 90, CC_NEXT = 91, CC_PADMODE = 92,
-       CC_LEFT2 = 93, CC_LEFT3, CC_LEFT4,                 /* the knobs left of KNOB 1-4: by the screen (livenperf.c v_left) */
+       CC_LEFT2 = 93, CC_LEFT3, CC_LEFT4, CC_LEFT7,   /* a translated one's second, third, fourth and seventh knob
+                                                            * (livenperf.c v_left: choose, the two volumes, KNOB 3 or the tempo) */
        CC_KNOB1 = 116, CC_KNOB2, CC_KNOB3, CC_KNOB4, CC_FADER1 = 41, CC_PEDAL = 23, CC_BTN0 = 102, CTLR_PAD0 = 36 };
 enum { CTLR_KEYS = 0, CTLR_CTL = 1, CTLR_NROLE };         /* a device's MIDI ports: the keys', and the lights' and controls' */
 
@@ -84,6 +85,7 @@ struct ctlr {
     uint8_t shift, hosted, all, paint;                    /* all: just opened; paint: every light and text again */
     uint8_t remode;                                       /* the device left its modes: put back, twice a second at most */
     int opt;                                              /* the profile's variant (lnp-host --ctlr-opt; kept by ctlr_open) */
+    int light;                                            /* its lights at most this bright, 1-100 % (--ctlr-light; kept too; 0: as it is) */
     uint8_t held[256];                                    /* by rule: down */
     uint32_t btn_dn;                                      /* the contract's buttons down */
     struct { uint8_t num, on; uint32_t t; } wait[4];      /* a pair's button: on 1 pressed, not told yet; 2 eaten by the
@@ -438,9 +440,9 @@ static inline void ctlr_open(ctlr *c, const ctlr_profile *p, uint32_t ms)
     void (*dev)(void *, int, const uint8_t *, int) = c->dev;
     void (*fw)(void *, const uint8_t *, int) = c->fw;
     void *u = c->u;
-    int opt = c->opt;
+    int opt = c->opt, light = c->light;
     memset(c, 0, sizeof *c);
-    c->p = p, c->dev = dev, c->fw = fw, c->u = u, c->opt = opt, c->ms = ms, c->all = 1;
+    c->p = p, c->dev = dev, c->fw = fw, c->u = u, c->opt = opt, c->light = light, c->ms = ms, c->all = 1;
     if (!p->native && p->open)
         p->open(c);
 }

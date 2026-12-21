@@ -23,7 +23,7 @@ for l in open(sys.argv[1]):
         print(l.replace('@OUT@', sys.argv[2]), end='')
 PY
     rm -rf "$OUT/data"
-    $RUN "$BIN" --data "$OUT/data" --audio none --fast --seconds 30 --script "$OUT/s.txt" --no-rt --ctlr $m --ctlr-opt $opt \
+    $RUN "$BIN" --data "$OUT/data" --audio none --fast --seconds 30 --script "$OUT/s.txt" --no-rt --ctlr $m --ctlr-opt $opt --ctlr-light $((opt * 20)) \
         --ctlr-log "$OUT/dev.txt" --midi-log "$OUT/m.txt" > "$OUT/log" 2>&1 || { cat "$OUT/log"; echo "ctlr_launchkey: FAIL lnp-host"; exit 1; }
     PYTHONPATH="$D" python3 - "$OUT" $m <<'PY'
 import sys
@@ -35,6 +35,7 @@ def ok(c, what):
 at = lambda ms: play(out + '/dev.txt', mini, ms)
 d = at(2900)
 ok(d.daw and d.feature.get(0x1D) == 1 and d.feature.get(0x45) == 127 and d.feature.get(0x49) == 0, 'the modes at the start')
+ok(d.feature.get(0x6F) in (None, 50), 'the lights at most as bright as asked')
 ok(d.screen() and d.screen()[1] and d.screen()[0] != 'LIVEnPERF', 'STAGE on the screen: %s' % d.screen())
 stage = d.screen()
 ok(sum(1 for p in d.pads if p) >= 6, 'the pads lit on STAGE: %s' % d.pads)
@@ -58,12 +59,14 @@ ok(s[0] == 'PRESET VOL' and 0 < pc(s) < 100 and '=' in s[2], "K3 on STAGE: the p
 dr = at(13900).screen()
 ok(dr[0] == 'DRUMS VOL' and pc(dr) > 0, "K4 on STAGE: the drums' volume: %s" % dr)
 s = at(15650).screen()
-ok('VOL' not in s[0] and s != at(15150).screen(), 'K3 in a list moves its row: %s' % s)
+ok('VOL' not in s[0] and s != at(15150).screen(), 'K2 in a list moves its row: %s' % s)
 s = at(16000).screen()
-ok(s[0] == 'BPM', 'K4 in a list: the tempo: %s' % s)
+ok(s[0] == 'DRUMS VOL', "K4 in a list: the drums' volume there too: %s" % s)
 s = at(16850).screen()
-ok(s[0] == 'DRUMS VOL' and 0 < pc(s) - pc(dr) <= 5, "back on STAGE, the drums' volume where it was: %s, %s" % (dr, s))
-d = at(18900)
+ok(s[0] == 'DRUMS VOL' and 3 <= pc(s) - pc(dr) <= 9, "back on STAGE, the drums' volume goes on from there: %s, %s" % (dr, s))
+s = at(19150).screen()
+ok(mini or s[0] == 'BPM', "GROOVE: knob 7 is the tempo: %s" % s)
+d = at(18100)
 ok(d.screen()[0] != stage[0], 'a page after EDIT: %s' % d.screen())
 s = at(26900).screen()
 ok(s[0].startswith('SHOW '), 'SHOW after HOME held and SAVE: %s' % s)

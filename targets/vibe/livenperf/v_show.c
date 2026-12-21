@@ -79,7 +79,7 @@ static void vw_pick_draw(void)
             vw_tag(x + VW_PW - 26, y + 3, h, off);
     }
     vs_keys();
-    if (ui.msg_t && vs_msg_ok()) {                 /* (QA VB-25) over the title, not over the cells' fourth row */
+    if (ui.msg_t && !vs_vol && vs_msg_ok()) {                 /* (QA VB-25) over the title, not over the cells' fourth row */
         vg_rect(0, 42, 440, 24, 0xFFFFFF);
         vg_text(ui.msg, 220, 46, VG_BOLD, 0x000000, VG_CENTER);
     }

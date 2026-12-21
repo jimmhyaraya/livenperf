@@ -56,6 +56,8 @@ Controls
   --ctlr-opt 2     Launchkey: the one-colour lights by brightness (channel 4), if the palette does not dim them; 3 both.
   --ctlr-opt 1     Launchkey: the pads in DAW mode (any colour; the factory firmware sends no pressure there) and not in
                    Drum mode (pressure, the nearest of its palette's colours).
+  --ctlr-light N   Launchkey: its pads' and buttons' lights at most this bright, 1-100 % (less current from a battery). The
+                   unit keeps it: without the option it is left as it is, 100 puts it back to the most.
   --ctlr ID  --ctlr-log FILE   (tests) a virtual one: the script's "dev 0|1 <hex>" plays its keys' / controls' port, FILE has
                    what it is sent ("<ms> <port> <hex>"), and tests/launchkey_sim.py draws what it would show.
   --latency N  --latency-live N  --latency-out F   how long a key takes to sound (lnp_latency.h): N notes of its own, or

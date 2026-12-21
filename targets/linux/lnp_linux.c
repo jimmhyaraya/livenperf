@@ -67,7 +67,7 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 /* ---- options ---- */
 static struct {
     const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio, *ctlr, *ctlr_log, *latency_out;
-    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt;
+    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt, ctlr_light;
 } opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
         .rt = 1, .cpu = -1 };
 
@@ -869,7 +869,7 @@ static int cx_err;                                     /* a message did not reac
 static uint32_t cx_err_t;
 static void cx_open(const ctlr_profile *p)
 {
-    cx.dev = cx_dev, cx.fw = cx_fw, cx.opt = opt.ctlr_opt;
+    cx.dev = cx_dev, cx.fw = cx_fw, cx.opt = opt.ctlr_opt, cx.light = opt.ctlr_light;
     ctlr_open(&cx, p, cx_ms());
     hlog("controller: %s", p->name);
 }
@@ -1575,6 +1575,7 @@ static void usage(void)
           "  --ctlr off        no controller profiles (lnp_ctlr.h: a Launchkey MK4 as the SMK-37); by default on when connected\n"
           "  --ctlr ID  --ctlr-log FILE   a virtual one, played by --script's \"dev\"; what it is sent (tests)\n"
           "  --ctlr-opt N      Launchkey: 1 the pads in DAW mode (any colour), not Drum (pressure); 2 the lights by brightness; 3 both\n"
+          "  --ctlr-light N    Launchkey: its lights at most this bright, 1-100 % (less current from a battery; the unit keeps it)\n"
           "  --latency N       N notes of its own, from the note to the sound, then quits (lnp_latency.h)\n"
           "  --latency-live N  the same with the notes played on a keyboard    --latency-out FILE   added to it\n"
           "  --no-rt  -v\n", stderr);
@@ -1606,6 +1607,7 @@ int main(int argc, char **argv)
         else if (ARG("--midi-log")) opt.midi_log = v;
         else if (ARG("--ctlr")) opt.ctlr = v;
         else if (ARG("--ctlr-opt")) opt.ctlr_opt = atoi(v);
+        else if (ARG("--ctlr-light")) opt.ctlr_light = atoi(v);
         else if (ARG("--ctlr-log")) opt.ctlr_log = v;
         else if (ARG("--latency")) lat.want = atoi(v);
         else if (ARG("--latency-live")) lat.want = atoi(v), lat.live = 1;

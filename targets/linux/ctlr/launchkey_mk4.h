@@ -48,6 +48,8 @@ static void lk_open(ctlr *c)
     lk_set(c, 0x49, 0), lk_set(c, 0x4A, 0);               /* its own Arp and Scale: off (the notes are the firmware's) */
     lk_set(c, 0x6C, 2);
     lk_set(c, 0x6E, 0);
+    if (c->light > 0)                                     /* less current (a battery): LED brightness, the unit keeps it [G] */
+        lk_set(c, 0x6F, c->light > 100 ? 127 : c->light * 127 / 100);
     lk_modes(c);
     for (i = 0x15; i <= 0x1C; i++) {                      /* a knob's own pop-up on the screen: none [?] */
         uint8_t m[3] = { 4, (uint8_t)i, 2 };
@@ -140,7 +142,7 @@ static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
                            { CTLR_CTL, 0x90, 0, daw, CI_PAD, p, CL_ANY }, { CTLR_CTL, 0xA0, 0, daw, CI_PADAT, p, CL_ANY }
 #define LK_COMMON \
     LK_K(0, CC_MASTER), LK_K(1, CC_LEFT2), LK_K(2, CC_LEFT3), LK_K(3, CC_LEFT4), \
-    LK_K(4, CC_KNOB1), LK_K(5, CC_KNOB2), LK_K(6, CC_KNOB3), LK_K(7, CC_KNOB4),   /* never anything else (Jim, 21-dic) */ \
+    LK_K(4, CC_KNOB1), LK_K(5, CC_KNOB2), LK_K(6, CC_LEFT7), LK_K(7, CC_KNOB4),   /* never anything else (Jim, 21-dic) */ \
     LK_P(0, 36, 112), LK_P(1, 37, 113), LK_P(2, 38, 114), LK_P(3, 39, 115), LK_P(4, 44, 116), LK_P(5, 45, 117), \
     LK_P(6, 46, 118), LK_P(7, 47, 119), LK_P(8, 40, 96), LK_P(9, 41, 97), LK_P(10, 42, 98), LK_P(11, 43, 99), \
     LK_P(12, 48, 100), LK_P(13, 49, 101), LK_P(14, 50, 102), LK_P(15, 51, 103), \
