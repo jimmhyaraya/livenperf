@@ -132,7 +132,7 @@ int main(void)
     rgb[0] = 127, rgb[8 * 3 + 2] = 127;
     text(2, "STAGE"), text(0, "MY VERY LONG BANK"), text(1, "DIGI PIANO"), text(4, "3/9"), frame(4, lvl, 15), frame(2, rgb, 48), frame(6, st, 8);
     dv[0] = 0, run(600);
-    CHECK(HAS(" b0 33 01|") && HAS(" b0 4a 03|") && HAS(" b0 73 15|") && HAS(" b0 73 00|") && HAS(" 99 24 05|") && HAS(" 99 28 2d|"));
+    CHECK(HAS(" b0 33 01|") && HAS(" b0 4a 03|") && HAS(" b0 73 15|") && HAS(" b0 73 17|") && HAS(" 99 24 05|") && HAS(" 99 28 2d|"));
     CHECK(HAS(" b0 67 01|"));                             /* (< >: glow, the firmware is there) */
     ctlr_lines(&c, l);
     CHECK(!strcmp(l[0], "MY VERY LONG 3/9") && !strcmp(l[1], "DIGI PIANO") && !l[2][0]);

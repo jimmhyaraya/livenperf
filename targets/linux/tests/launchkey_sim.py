@@ -55,6 +55,9 @@ class Launchkey:
         if st == 0xB0 and ch == 0:
             assert b[1] in (MINI if self.mini else BUTTONS), 'no such button'
             self.leds[b[1]] = b[2]
+        elif st == 0xB0 and ch == 3:                          # one-colour lights by brightness: drawn as 1, 2, 3
+            assert b[1] in (MINI if self.mini else BUTTONS), 'no such button'
+            self.leds[b[1]] = 0 if not b[2] else 1 if b[2] < 32 else 2 if b[2] < 96 else 3
         elif st == 0x90 and ch == 9:
             assert self.feature.get(0x1D) == 1 and self.feature.get(0x54), 'the pads are not in the Drum mode of the DAW'
             assert b[1] in DRUM, 'no such pad'

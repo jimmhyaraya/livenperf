@@ -445,7 +445,11 @@ static inline void ctlr_tick(ctlr *c, uint32_t ms)        /* the main loop's, ab
         int v;
         if (d->id >= CTLR_LPAD || !ctlr_layer(c, d->layer))
             continue;
+        /* its name is a label lit from behind (UX, coordinator, 21-dic): never dark while it has something to do, between
+         * the beats or with LIGHTS OFF either; SAVE does nothing in SHOW */
         v = ctlr_lvl(c, d, blink);
+        if (c->hosted && v <= 1)
+            v = !(d->lvl == CB_SAVE && c->st[2]);
         for (k = 0; k < p->nin; k++)                      /* a button down: lit */
             if (c->held[k] && p->in[k].st == 0xB0 && p->in[k].num == d->id)
                 v = 3;

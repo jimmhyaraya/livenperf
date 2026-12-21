@@ -1570,7 +1570,7 @@ static void usage(void)
           "  --thru-gpio /dev/gpiochipN:LINE   the DIN MIDI hardware THRU's select (1 = IN to OUT), as GLO > MIDI asks\n"
           "  --ctlr off        no controller profiles (lnp_ctlr.h: a Launchkey MK4 as the SMK-37); by default on when connected\n"
           "  --ctlr ID  --ctlr-log FILE   a virtual one, played by --script's \"dev\"; what it is sent (tests)\n"
-          "  --ctlr-opt 1      Launchkey: the pads in DAW mode (any colour) instead of Drum mode (pressure)\n"
+          "  --ctlr-opt N      Launchkey: 1 the pads in DAW mode (any colour), not Drum (pressure); 2 the lights by brightness; 3 both\n"
           "  --latency N       N notes of its own, from the note to the sound, then quits (lnp_latency.h)\n"
           "  --latency-live N  the same with the notes played on a keyboard    --latency-out FILE   added to it\n"
           "  --no-rt  -v\n", stderr);

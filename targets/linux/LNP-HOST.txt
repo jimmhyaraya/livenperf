@@ -53,6 +53,7 @@ Controls
             translated), launchkey-mk4 (Novation Launchkey 25/37/49/61/88 MK4), launchkey-mini-mk4. The Launchkey ones are
             DRAFTS: written from Novation's guide and open source extensions, no unit has run them.
   --ctlr off       no profiles: every keyboard a plain MIDI one.
+  --ctlr-opt 2     Launchkey: the one-colour lights by brightness (channel 4), if the palette does not dim them; 3 both.
   --ctlr-opt 1     Launchkey: the pads in DAW mode (any colour; the factory firmware sends no pressure there) and not in
                    Drum mode (pressure, the nearest of its palette's colours).
   --ctlr ID  --ctlr-log FILE   (tests) a virtual one: the script's "dev 0|1 <hex>" plays its keys' / controls' port, FILE has

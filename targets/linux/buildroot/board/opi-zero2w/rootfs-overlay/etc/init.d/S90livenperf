@@ -17,7 +17,7 @@ conf_args() {
 	set -f                                     # (no wildcards from the file)
 	for w in $line; do
 		case "$w" in
-		--touch-swap|--touch-inv-x|--touch-inv-y) out="$out $w" ;;
+		--touch-swap|--touch-inv-x|--touch-inv-y|--ctlr-opt|[0-3]) out="$out $w" ;;
 		*) echo "livenperf.conf: ignored option '$w'" >> /tmp/lnp-host.log ;;
 		esac
 	done

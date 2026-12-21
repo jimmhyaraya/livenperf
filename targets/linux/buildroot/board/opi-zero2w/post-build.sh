@@ -27,6 +27,8 @@ cat > "$BINARIES_DIR/lnplog/livenperf.conf" <<'TXT'
 # LIVEnPERF OS settings, read at start. Remove the # in front of a line to use it.
 # Touch panel turned or mirrored: try combinations of --touch-swap --touch-inv-x --touch-inv-y
 #LNP_HOST_ARGS="--touch-swap --touch-inv-y"
+# Launchkey MK4: 1 the pads in DAW mode, 2 the buttons' lights by brightness, 3 both (one LNP_HOST_ARGS line only)
+#LNP_HOST_ARGS="--ctlr-opt 2"
 # How long a key takes to sound, measured once at the next start (about 2 minutes: 60 notes by itself, then play 20
 # notes, one a second, on the keyboard). The result: latency.txt, here.
 #LNP_TEST=latency

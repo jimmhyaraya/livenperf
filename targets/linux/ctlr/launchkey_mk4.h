@@ -15,10 +15,11 @@
  *   the pads, Drum mode   notes 36-51, channel 10, with pressure [G]; lit by 99 note colour (the palette) [G][B]
  *   the pads, DAW mode    notes 96-103 above, 112-119 below, channel 1; any colour by SysEx 01 43 [G]; the factory
  *                         firmware sends NO pressure in it, whatever 6C says [M]: so Drum is ours (the pads' pressure
- *                         matters more than the exact colour). ctlr.opt = 1 asks for DAW mode, to compare on day 1
+ *                         matters more than the exact colour). ctlr.opt bit 0 asks for DAW mode, to compare on day 1
  *   the knobs             CC 85-92, channel 16, 64 + steps [M][A]; nothing while Shift is held [M]
  *   the buttons           CC, channel 1, 127 / 0 [B][A]; Shift CC 63, channel 7 [G]
- *   their lights          B0 cc colour (1, 2, 3 on the one-colour ones) [B][A]
+ *   their lights          B0 cc colour (1, 2, 3 on the one-colour ones) [B][A]; the guide also has B3 cc brightness 0-127
+ *                         for the one-colour ones [G], which its text does not name: ctlr.opt bit 1 asks for that, day 1
  *   the faders (49, 61)   CC 5-12, channel 16 [B]
  *   the screen            04 target config (2: three lines; 7F: show; 0: gone), 06 target field text; 20h the fixed one [G]
  * Not ours: Octave -/+, Settings, Arp, Scale, Chord Map, Fixed Chord: the keyboard's own, nothing comes [G][M]. */
@@ -35,7 +36,7 @@ static void lk_sx(ctlr *c, const uint8_t *b, int n)
 static void lk_set(ctlr *c, int cc, int v) { ctlr_send3(c, CTLR_CTL, 0xB6, cc, v); }
 static void lk_modes(ctlr *c)                             /* the pads and the knobs as this profile reads them */
 {
-    lk_set(c, 0x1D, c->opt ? 2 : 1);
+    lk_set(c, 0x1D, c->opt & 1 ? 2 : 1);
     lk_set(c, 0x54, 1);
     lk_set(c, 0x1E, 2);
     lk_set(c, 0x45, 127);                                 /* (last: a new knobs' mode forgets it, [B]) */
@@ -90,7 +91,7 @@ static const uint8_t LK_DRUM[16] = { 36, 37, 38, 39, 44, 45, 46, 47, 40, 41, 42,
 static const uint8_t LK_DAW[16] = { 112, 113, 114, 115, 116, 117, 118, 119, 96, 97, 98, 99, 100, 101, 102, 103 };
 static void lk_pad(ctlr *c, int pad, int r, int g, int b)
 {
-    if (c->opt) {
+    if (c->opt & 1) {
         uint8_t m[6] = { 0x01, 0x43, LK_DAW[pad], (uint8_t)r, (uint8_t)g, (uint8_t)b };
         lk_sx(c, m, 6);
     } else
@@ -100,7 +101,11 @@ static void lk_button(ctlr *c, int id, int lvl)
 {
     static const uint8_t W[4] = { 0, 1, 2, 3 }, G[4] = { 0, 23, 22, 21 }, R[4] = { 0, 7, 6, 5 };
     const uint8_t *t = id == 0x75 || (lvl & CTLR_RED) ? R : id == 0x73 ? G : W;   /* Record red; Play green, red recording */
-    ctlr_send3(c, CTLR_CTL, 0xB0, id, lvl & CTLR_RED ? R[3] : t[lvl & 3]);
+    if (c->opt & 2 && t == W) {
+        static const uint8_t V[4] = { 0, 12, 50, 127 };   /* [?] the glow: read in the dark, not taken for lit */
+        ctlr_send3(c, CTLR_CTL, 0xB3, id, V[lvl & 3]);
+    } else
+        ctlr_send3(c, CTLR_CTL, 0xB0, id, lvl & CTLR_RED ? R[3] : t[lvl & 3]);
 }
 static void lk_text(ctlr *c, const char l[3][21])
 {
@@ -122,7 +127,7 @@ static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
 {
     if (role != CTLR_CTL || n < 3 || b[0] != 0xB6 || (b[1] != 0x1D && b[1] != 0x1E))
         return 0;
-    if (b[2] != (b[1] == 0x1E ? 2 : c->opt ? 2 : 1))
+    if (b[2] != (b[1] == 0x1E ? 2 : c->opt & 1 ? 2 : 1))
         c->remode = 1;
     return 1;
 }

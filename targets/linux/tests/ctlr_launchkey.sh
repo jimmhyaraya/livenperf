@@ -5,7 +5,8 @@
 set -e
 BIN="${1:-build/linux/lnp-host}"; RUN="$2"; D="$(dirname "$0")"
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
-for m in launchkey-mk4 launchkey-mini-mk4; do
+for m in launchkey-mk4 launchkey-mini-mk4 launchkey-mk4:2; do
+    opt="${m#*:}"; [ "$opt" = "$m" ] && opt=0; m="${m%:*}"        # (2: the lights by brightness)
     python3 - "$D/ctlr_launchkey.script" "$OUT" $m > "$OUT/s.txt" <<'PY'
 import sys
 mini = 'mini' in sys.argv[3]
@@ -22,11 +23,11 @@ for l in open(sys.argv[1]):
         print(l.replace('@OUT@', sys.argv[2]), end='')
 PY
     rm -rf "$OUT/data"
-    $RUN "$BIN" --data "$OUT/data" --audio none --fast --seconds 30 --script "$OUT/s.txt" --no-rt --ctlr $m \
+    $RUN "$BIN" --data "$OUT/data" --audio none --fast --seconds 30 --script "$OUT/s.txt" --no-rt --ctlr $m --ctlr-opt $opt \
         --ctlr-log "$OUT/dev.txt" --midi-log "$OUT/m.txt" > "$OUT/log" 2>&1 || { cat "$OUT/log"; echo "ctlr_launchkey: FAIL lnp-host"; exit 1; }
     PYTHONPATH="$D" python3 - "$OUT" $m <<'PY'
 import sys
-from launchkey_sim import play
+from launchkey_sim import play, BUTTONS, MINI
 out, mini = sys.argv[1], 'mini' in sys.argv[2]
 fail = []
 def ok(c, what):
@@ -41,6 +42,10 @@ ok(d.leds.get(0x33) and d.leds.get(0x34), 'HOME and SAVE lit: %s' % d.leds)
 seen = set()
 play(out + '/dev.txt', mini, 4800, lambda ms, d: ms > 3200 and seen.add(d.leds.get(0x73)))
 ok(len(seen) >= 2, 'PLAY blinks while playing: %s' % seen)
+# the names are read by their lights: never dark, SAVE in SHOW apart
+dark = set()
+play(out + '/dev.txt', mini, 24000, lambda ms, d: ms > 2900 and dark.update(k for k in (MINI if mini else BUTTONS) if not d.leds.get(k)))
+ok(not dark, 'dark buttons: %s' % ['%02x' % k for k in dark])
 s = at(6500).screen()
 ok(s[0] == 'FILTER' and s[1].lstrip('-').isdigit(), 'knob 5: FILTER and its value: %s' % s)
 s = at(9900).screen()
@@ -54,6 +59,8 @@ d = at(18900)
 ok(d.screen()[0] not in ('LEVELS', stage[0]), 'a page after EDIT: %s' % d.screen())
 s = at(26900).screen()
 ok(s[0].startswith('SHOW '), 'SHOW after HOME held and SAVE: %s' % s)
+l = at(26900).leds
+ok(not l.get(0x34) and l.get(0x33) and l.get(0x73), 'SHOW: SAVE dark, the others lit: %s' % l)
 d = at(29000)
 ok(d.feature.get(0x1E) == 2 and d.feature.get(0x45) == 127, "the knobs' mode put back")
 d = play(out + '/dev.txt', mini)
