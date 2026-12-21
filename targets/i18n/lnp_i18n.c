@@ -330,9 +330,29 @@ static void lg_round(int x, int y, int w, int h, int r, uint32_t c) { lg_log_box
 static void lg_frame(int x, int y, int w, int h, int t, uint32_t c) { lg_log_box("F\t", x, y, w, h, c), vg_frame(x, y, w, h, t, c); }
 __attribute__((export_name("lg_log_ptr"))) uint32_t lg_log_ptr(void) { return (uint32_t)(uintptr_t)lg_log; }
 __attribute__((export_name("lg_log_take"))) uint32_t lg_log_take(void) { uint32_t n = lg_logn; lg_logn = 0; return n; }
+__attribute__((export_name("lg_test_ctl"))) void lg_test_ctl(uint32_t on) { extern uint8_t lnp_i18n_ctl; lnp_i18n_ctl = (uint8_t)on; }
 __attribute__((export_name("lg_test_lang"))) uint32_t lg_test_lang(uint32_t l) { lg_lang = (uint8_t)(l < LG_NLANG ? l : 0); memset(lg_cache, 0, sizeof lg_cache); ui.force = 1; return LG_NLANG; }
 #endif
 
+/* (UX) a controller plays the panel (Launchkey, SMK-37): its KNOB 1-4 are K5-K8. The host says so (lnp_linux.c). */
+uint8_t lnp_i18n_ctl;
+static const char *lg_say(const char *s)           /* s as the screen says it: the language's, the controller's knobs */
+{
+    static char o[LG_OUT];
+    const char *t = lg_text(s);
+    uint32_t i, n = 0, hit = 0;
+    if (!lnp_i18n_ctl || lg_is_name(s))
+        return t;
+    for (i = 0; t[i] && n + 2u < sizeof o; i++) {
+        if (t[i] == 'K' && t[i + 1u] == 'N' && t[i + 2u] == 'O' && t[i + 3u] == 'B' && t[i + 4u] == ' ' &&
+            t[i + 5u] >= '1' && t[i + 5u] <= '4' && !lg_num(t[i + 6u]))
+            o[n++] = 'K', o[n++] = (char)(t[i + 5u] + 4), i += 5u, hit = 1;
+        else
+            o[n++] = t[i];
+    }
+    o[n] = 0;
+    return hit && !t[i] ? o : t;
+}
 static int lg_draw(const char *s, int x, int y, int font, uint32_t c, int align)
 {
     const char *t;
@@ -340,20 +360,20 @@ static int lg_draw(const char *s, int x, int y, int font, uint32_t c, int align)
 #ifdef LG_LOG
     int raw = lg_is_name(s);
 #endif
-    t = lg_text(s);
+    t = lg_say(s);
     w = lg_raw_text(t, x, y, font, c, align);
 #ifdef LG_LOG
     lg_log_text(s, t, x, y, font, c, align, w, raw);
 #endif
     return w;
 }
-static int lg_width(const char *s, int font) { return lg_raw_width(lg_text(s), font); }
+static int lg_width(const char *s, int font) { return lg_raw_width(lg_say(s), font); }
 
 /* a help line (v_glo.c): h becomes the language's text, cut at a whole letter with ".." where it is too long */
 #define LG_HELP 192
 static void lg_fit(char *h, int room)
 {
-    const char *t = lg_text(h);
+    const char *t = lg_say(h);
     uint32_t i, n;
     if (t == h || lg_eq(t, h))
         return;

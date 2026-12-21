@@ -42,6 +42,7 @@ u.png('language-en');
 l = u.enc(0, 1); l = u.enc(0, 1);
 ok(u.has(l, 'ES') && u.has(l, 'KNOB 1 LEFT: ENGLISH') && u.has(l, 'REH', 'REH') && u.has(l, 'EXIT', 'EXIT'), 'KNOB 1 twice: ES, and the page stays in English');
 ok(writes === 0, 'the knob on its way writes nothing');
+u.e.lg_test_ctl(1); l = u.run(0.1); ok(u.has(l, 'KNOB 1 LEFT: ENGLISH', 'K5 LEFT: ENGLISH'), 'with a controller: KNOB 1 is K5'); u.e.lg_test_ctl(0);
 u.run(1.2); ok(code() === 'es' && writes === 1, 'at rest: written once (' + code() + ', ' + writes + ')');
 u.png('language-es');
 l = u.btn(LEFT); ok(l.some((c) => c[7] !== c[8]) && !u.has(l, 'LANGUAGE'), '<PAGE: the page before, translated'); u.png('info-es');
