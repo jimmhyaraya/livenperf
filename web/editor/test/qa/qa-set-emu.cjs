@@ -31,7 +31,7 @@ async function waitIdle(p, ms = 30000) { const t0 = Date.now(); while (Date.now(
   const b = await L.launch();
   const { p, ctx, errs, dlg } = await L.editor(b, "/editor/", { wait: 500 });
   let { emu, eerrs } = await L.withEmu(p, ctx, { emuPath: EMU });
-  check(/^Read: \d+ songs?, \d+ in the set\./.test(await L.msg(p)), `${T} connected and read`, await L.msg(p));
+  check(/^Read: \d+ (?:song|bank)s?, \d+ in the set\./.test(await L.msg(p)), `${T} connected and read`, await L.msg(p));
   check(/^Connected: FM-1/.test(await p.textContent("#status")), `${T} status names the unit`, await p.textContent("#status"));
   check(!/Emulator 0\.9/.test(await p.textContent("#status")), `${T} QW-S8 the status does not give an old version (0.9) for the emulator`, await p.textContent("#status"));
   const used0 = (await L.libRows(p)).filter((x) => !x.empty).length;

@@ -15,7 +15,7 @@ static const juno_x_t JUNO_X[2] = {
     {60, 20, 8, 40, 12, 0, 90, -12, 0},
     {30, 0, 0, 0, 0, 0, 80, 0, 0},
 };`;
-const counters = async (p) => { const t = await p.textContent("#uSum p.note"); const m = /(\d+) USER sound\(s\) on the unit, (\d+) place/.exec(t); return m ? [+m[1], +m[2]] : t; };
+const counters = async (p) => { const t = await p.textContent("#uSum p.note"); const m = /(\d+) USER (?:sound|preset)\(s\) on the unit, (\d+) place/.exec(t); return m ? [+m[1], +m[2]] : t; };
 const urow = (p, n) => p.locator("#sb tbody tr", { hasText: n }).first();
 (async () => {
   fs.writeFileSync("/tmp/qa-juno.h", JUNO);
@@ -36,7 +36,7 @@ const urow = (p, n) => p.locator("#sb tbody tr", { hasText: n }).first();
   if (await p.locator("#juno button", { hasText: "Discard" }).count()) { await p.locator("#juno button", { hasText: "Discard" }).click(); await p.waitForTimeout(300); }
   await p.locator("section:has-text('Juno patches') input[type=file]").last().setInputFiles("/tmp/qa-juno.h"); await p.waitForTimeout(800);
   for (const n of ["Test Brass", "Test Pad"]) await p.locator("#juno tr", { hasText: n }).locator("input[type=checkbox]").check();
-  await p.locator("#juno button", { hasText: "Make 2 USER sounds" }).click(); await p.waitForTimeout(12000);
+  await p.locator("#juno button", { hasText: /Make 2 USER (sounds|presets)/ }).click(); await p.waitForTimeout(12000);
   check(/2 Juno patch/.test(await U.msg(p)), "Juno: 2 USER sounds made", await U.msg(p));
   const c1 = await counters(p);
   check(c1[0] === c0[0] + 2 && c1[1] === c0[1] - 2, "counters +2 / -2", [c0, c1]);
@@ -92,7 +92,7 @@ const urow = (p, n) => p.locator("#sb tbody tr", { hasText: n }).first();
   await urow(p, "OUT OF RANGE").locator("button.danger").click(); await p.waitForTimeout(6000);
   check(await p.locator("#sb tbody tr").count() === nBefore - 1 && await urow(p, shown).count() === 1, "delete: exactly one less", await p.locator("#sb tbody tr").count());
   // To song S01 place 10, Send, Read
-  await urow(p, shown).locator("button", { hasText: "To song" }).click(); await p.waitForTimeout(300);
+  await urow(p, shown).locator("button", { hasText: /To (song|bank)/ }).click(); await p.waitForTimeout(300);
   await p.selectOption(".uto select >> nth=1", "9"); await p.locator(".uto button", { hasText: "Put it here" }).click(); await p.waitForTimeout(800);
   await p.click("#bSend"); await p.waitForTimeout(5000);
   check(/^Sent/.test(await U.msg(p)), "Send: sent", await U.msg(p));
