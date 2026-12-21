@@ -109,9 +109,8 @@ static void lat_report(const char *path)
             (unsigned long long)XRUNS(), worst_block_s * 1e3, 1000.0 * opt.period / opt.rate);
     lat_line(f, lat.nostamp ? "note read -> to the firmware" : "note in the kernel -> to the firmware", 0, 0);
     lat_line(f, "to the firmware -> its sound computed", 1, 0);
-    if (card)
-        lat_line(f, "computed -> out to the converter", 2, 0);
-    lat_line(f, card ? "NOTE IN -> SOUND OUT" : "NOTE IN -> SOUND COMPUTED (no card)", 3, 0);
+    lat_line(f, card ? "computed -> out to the converter" : "computed -> its place in the block", 2, 0);
+    lat_line(f, card ? "NOTE IN -> SOUND OUT" : "NOTE IN -> SOUND (no card: its queue is missing)", 3, 0);
     if (adc)
         lat_line(f, "note in -> heard on LINE IN (the cable)", 4, 1);
     else if (card)
