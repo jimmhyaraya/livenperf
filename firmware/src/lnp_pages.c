@@ -2233,6 +2233,8 @@ UI_SMALL static void lnp_arm_poll(void)                  /* (lnp_poll) a questio
     static uint32_t asked;                               /* (2.0, QA NV-11) the question's text while it is armed */
     uint32_t turned = lnp_turned;
     lnp_turned = 0;
+    if (turned)                                          /* (2.4, QA 12: a knob turned after a question ran out: a */
+        lnp_arm_out_t = 0;                               /* choice made again, its SAVE runs) */
     if (!ui.arm) {                                       /* (not armed now, no answer said: a knob, a button made it a */
         if (asked && ui.msg_t && str_hash(2166136261u, ui.msg) == asked)   /* no; "SAVE AGAIN: ..." off the screen) */
             ui.msg_t = 0, ui.force = 1;

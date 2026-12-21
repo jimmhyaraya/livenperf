@@ -13,6 +13,7 @@
  *   A8 SMK: GLO > SETUP's WHEELS (the wheels alone); in CONTROL the receiver's SysEx 09 runs it
  *   A10 CC 120 on the drums' own channel (OTHER, IN = CH n): their ringing hits cut (Jim's list for 2.4)
  *   A11 CC 121 RESET ALL CONTROLLERS on PLAY's channel: the bend, the sustain, the pressure back
+ *   A13 SMK: BANKS' pads on GRID / KIT / DRUM keep the page (QA M-1 on fed7bd05)
  *   A12 QA 12: a KNOB 4 question that ran out: a SAVE within 2 s does not run the first action (LOAD)
  *   A9 SMK: BUTTON MAP > KNOBS REL/ABS (the controller's knobs, a DAW's), kept with the setlist (rmt[54] bit 4); a backup
  *      with bits 3 (2.0.1 STOP > NOTE) and 4 taken
@@ -257,6 +258,21 @@ int main(void)
              ui.force = 1; frames(2);
              CHECK(ink_at(hd, 120 - (int32_t)text_w(&FONT_S, hd) / 2, Y_GRAPH + 4, C_WHITE), "A6 smk: \"%s\" on the screen", hd);
          });
+    FORK(uint32_t b0, g0;                                 /* A13 (QA M-1 on fed7bd05): BANKS' pads on GRID */
+         stage(); press(B_SEQ); press(B_SEQ); frames(3);
+         g0 = cur_page()->graph;
+         CHECK(on_drum_page(), "A13: on the drums (graph %u)", g0);
+         b0 = lnp_cur; ui.msg_t = 0;
+         lnp_smk_st_poll(1u << 1);                         /* (the top row's 2nd: the set's place 2) */
+         frames(5);
+         printf("A13: cur %u -> %u graph %u -> %u msg %s\n", b0, lnp_cur, g0, cur_page()->graph, ui.msg_t ? ui.msg : "");
+         CHECK(lnp_cur != b0 && on_drum_page() && cur_page()->graph == g0, "A13: another bank, the GRID kept (graph %u)",
+               cur_page()->graph);
+         CHECK(ui.msg_t && !strncmp(ui.msg, "BANK ", 5), "A13: said (%s)", ui.msg_t ? ui.msg : "");
+         ui.msg_t = 0;
+         lnp_smk_st_poll(1u << 8);                         /* (the bottom row's 1st: a preset) */
+         frames(5);
+         CHECK(on_drum_page() && cur_page()->graph == g0, "A13: a preset, the GRID kept (graph %u)", cur_page()->graph));
     FORK(uint32_t st;                                     /* A7: main.c smk_wheels' call, with lnp_smk_poll's range */
          for (st = 1; st <= 12u; st += 11u) {
              smk_pw_t pw = {0};

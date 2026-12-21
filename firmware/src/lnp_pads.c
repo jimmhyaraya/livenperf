@@ -351,7 +351,7 @@ UI_SMALL static void lnp_smk_st_leds(void)
 }
 UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
 {
-    uint32_t p;
+    uint32_t p, dr = hits && !lnp_stage && !ui.menu && !ui.home && on_drum_page(), b0 = lnp_cur;
     for (p = 0; p < LNP_NPAD; p++) {
         uint32_t i = p - 8u;
         if (LNP_SMK_TOP(p)) {
@@ -374,6 +374,13 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
                 lnp_nsv_src = LNP_NS_PAD(p), lnp_song_dir(p == 14u ? -1 : 1);   /* (1.1.2: as EDIT / GLO) */
         }
     }
+    if (dr && song.sel != TRK_DRUM) {                    /* (2.4, QA M-1 on fed7bd05, H-10's BANKS half: GRID, KIT, DRUM */
+        if (song.sel < NPART)                            /* kept after a bank or a preset, as GROOVE and PRESETS' pads */
+            lnp_grid_sel = (uint8_t)(song.sel + 1u);     /* do; the keys get that player when the drums are left) */
+        track_select(TRK_DRUM);
+        ui.force = 1;
+    }
+    (void)b0;
 }
 /* (2.0.1, Jim 2026-12-18) ENGINE (KNOB BANK + FADER BANK, after SONGS; the Product Owner's
  * modo-engine-pads-especificacion-es.txt): the 16 pads the chosen sound's engine, its telling settings as Jr-106's
