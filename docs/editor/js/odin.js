@@ -3,8 +3,8 @@
 // LIVEnPERF editor: an Odin 2 preset (.odin: a JUCE ValueTree in binary) as a LIVEnPERF sound (js/synthmap.js), for
 // Community's library (Odin 2's factory presets are GPL-3.0, as the synth). Odin's values (its source): times in
 // seconds, filter frequency in Hz, filter envelope -1..1 = +-64 semitones, oscillator volume in dB.
-import { buildSound } from "./synthmap.js?v=f87f724a";
-import { helmName } from "./helm.js?v=f87f724a";
+import { buildSound } from "./synthmap.js?v=a035cb83";
+import { helmName } from "./helm.js?v=a035cb83";
 
 // JUCE ValueTree::writeToStream: name, properties (name, var), children; ints "compressed" (a byte count, then bytes)
 export function parseValueTree(b) {

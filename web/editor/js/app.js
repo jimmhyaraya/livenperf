@@ -41,7 +41,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.34.0";
+export const EDITOR_VERSION = "0.34.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -2119,7 +2119,7 @@ function pedalsTab() {
       kind === "off" ? null : h("input", { type: "number", min: kind === "cc" ? 0 : 1, max: 127, value: val, onchange: (e) => set(kind, +e.target.value) }));
   };
   const dup = new Set(so.ped.filter((c, i) => c !== LNP.PED_OFF && so.ped.indexOf(c) !== i));
-  const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => is20() || i < 13);   // (a 1.x unit has 13 actions; 9 is its MUTE)
+  const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => (is20() || i < 13) && !(is24() && (i === 2 || i === 3)));   // (2.4: PART- / PART+ are not shown nor answered: the parts are hidden; the map's indexes stay)   // (a 1.x unit has 13 actions; 9 is its MUTE)
   const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, is24() && PED24[a] || is21() && PED21[a] || a), pHelp("ped.act." + a, is24() && PED24[a] || is21() && PED21[a] || a)), h("td", {}, codeEditor(i)),
     h("td", { class: "h" }, dup.has(so.ped[i]) ? h("span", { class: "dupw" }, "⚠ " + T("pedDup")) : T("pedHelp")[a] || "")); });
   return [

@@ -28,3 +28,15 @@ const dest = decodeSetobj(raw), src = decodeSetobj(raw); dest.raw[R + 54] = 0b10
 keepUnitMaps(src, dest);
 assert.equal(src.raw[R + 54], 0b100000, "keepUnitMaps keeps the destination's rmt[54] bit 5");
 console.log("ugr24: OK");
+// 2.4: a v5 song record's rsv[0] (offset 199) = the drums' tuning row + 1: kept through decode + encode5
+import { SONG_LAY, decodeBank, encode5 } from "../js/format.js";
+{
+  const L = SONG_LAY[5], bank = new Uint8Array(L.bank), r = bank.subarray(0, L.size);
+  r[0] = LNP.USED; r[1] = 5; r[2] = 7; r[8] = 120; for (let i = 0; i < 4; i++) r[12 + i] = "TEST".charCodeAt(i); r[16] = 32;
+  r[24] = 1; r[25] = 0; r[26] = 0; r[27] = 104; r[199] = 3;
+  const sg = decodeBank(bank, 0, L)[0];
+  assert.ok(sg.used && sg.rec5, "the v5 song is read");
+  assert.equal(encode5(sg)[199], 3, "rsv[0] (the drums' tuning row + 1) kept");
+  sg.name = "RENAMED"; assert.equal(encode5(sg)[199], 3, "kept after an edit");
+}
+console.log("tune row: OK");
