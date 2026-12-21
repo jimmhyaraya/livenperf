@@ -1,48 +1,48 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=65ce05a0";
-import { Store } from "./store.js?v=65ce05a0";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=65ce05a0";
+import { STR } from "./i18n.js?v=f5586280";
+import { Store } from "./store.js?v=f5586280";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=f5586280";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=65ce05a0";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=65ce05a0";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=65ce05a0";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=65ce05a0";
-import * as PT from "./transport.js?v=65ce05a0";
-import { playPanel } from "./play.js?v=65ce05a0";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=f5586280";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=f5586280";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=f5586280";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=f5586280";
+import * as PT from "./transport.js?v=f5586280";
+import { playPanel } from "./play.js?v=f5586280";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=65ce05a0";
-import * as BK from "./backup.js?v=65ce05a0";
-import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js?v=65ce05a0";
-import { USER_KINDS } from "./soundfile.js?v=65ce05a0";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=65ce05a0";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=65ce05a0";
-import * as EX from "./examples.js?v=65ce05a0";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=65ce05a0";
-import { FM6 } from "./fm6.js?v=65ce05a0";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=65ce05a0";
+import * as PG from "./patgrid.js?v=f5586280";
+import * as BK from "./backup.js?v=f5586280";
+import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js?v=f5586280";
+import { USER_KINDS } from "./soundfile.js?v=f5586280";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=f5586280";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=f5586280";
+import * as EX from "./examples.js?v=f5586280";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=f5586280";
+import { FM6 } from "./fm6.js?v=f5586280";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=f5586280";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=65ce05a0";
-import * as VZ from "./viz.js?v=65ce05a0";
-import { libWrap } from "./libpanel.js?v=65ce05a0";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=65ce05a0";
-import { KINDS, kindOfPreset } from "./kinds.js?v=65ce05a0";
-import { Community, NOTES_MAX } from "./community.js?v=65ce05a0";
-import { COMMUNITY } from "./community-config.js?v=65ce05a0";
-import * as GL from "./glo.js?v=65ce05a0";
-import { helpIcon, helpClose } from "./help.js?v=65ce05a0";
-import { DEV_STR } from "./i18n-device.js?v=65ce05a0";
+import { SoundEditor, groupsFor } from "./sound.js?v=f5586280";
+import * as VZ from "./viz.js?v=f5586280";
+import { libWrap } from "./libpanel.js?v=f5586280";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=f5586280";
+import { KINDS, kindOfPreset } from "./kinds.js?v=f5586280";
+import { Community, NOTES_MAX } from "./community.js?v=f5586280";
+import { COMMUNITY } from "./community-config.js?v=f5586280";
+import * as GL from "./glo.js?v=f5586280";
+import { helpIcon, helpClose } from "./help.js?v=f5586280";
+import { DEV_STR } from "./i18n-device.js?v=f5586280";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=65ce05a0";
+import { PED_STR } from "./i18n-pedals.js?v=f5586280";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=65ce05a0";
+import { SETLIB_STR } from "./i18n-setlib.js?v=f5586280";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=65ce05a0";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=65ce05a0";
+import { SND_STR } from "./i18n-sounds.js?v=f5586280";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=f5586280";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.35.0";
+export const EDITOR_VERSION = "0.35.1";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -216,12 +216,13 @@ const slotLabel = (k) => SP() + String(k + 1).padStart(2, "0");
 let said = null;                                       // (the last message, said again in the other language)
 let sayTimer = 0;
 // (Jim 2026-12-18) the notices float (css #msg: fixed, bottom centre) and never push the page: a click on one closes it; ok and info fade after 7 s, errors and warnings stay
+let oldErr = false;                                      // (QW-24-4) the error on screen is from before the person's last action: what that one says takes its place
 let heldOk = null;                                       // (QW-31-T04) an ok / info notice that came while an error or warning was still showing: said when that one is closed
 function say(text, kind = "", again) {
   const m = $("msg");
-  const showing = !m.hidden && /\b(err|warn)\b/.test(m.className) && !/\bwait\b/.test(m.className);   // ("warn wait": something under way; what comes of it takes its place, QW-24-1)
+  const showing = !oldErr && !m.hidden && /\b(err|warn)\b/.test(m.className) && !/\bwait\b/.test(m.className);   // ("warn wait": something under way; what comes of it takes its place, QW-24-1)
   if (showing && text && (kind === "ok" || kind === "")) { heldOk = [text, kind, again]; return; }   // (the error stays until it is read or closed)
-  heldOk = null;
+  heldOk = null; oldErr = false;
   said = again || null; m.textContent = text; m.className = "banner toast " + kind; m.hidden = !text;
   m.setAttribute("role", /^(err|warn)/.test(kind) ? "alert" : "status");
   clearTimeout(sayTimer); const close = () => { m.hidden = true; const k = heldOk; heldOk = null; if (k) say(...k); };
@@ -230,6 +231,17 @@ function say(text, kind = "", again) {
   m.onmouseleave = () => { if (text && (kind === "ok" || kind === "") && !m.hidden) { clearTimeout(sayTimer); sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 3000); } };   // (QW-312-N2)
   if (text && (kind === "ok" || kind === "")) sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 7000);
 }
+// (QW-24-4) an action begun by the person: any button but the tabs, the language and the "?"; a file chosen. Those that may end with
+// nothing to say (the top bar, a file) close the old error at once; an error nobody answered with an action stays, as before
+const topActs = new Set(["bUsb", "bEmu", "bDemo", "bRead", "bSend", "bSave"]);
+function acted(e) {
+  const t = e.target.closest && e.target.closest("button, input[type=file]"), m = $("msg");
+  if (!t || t.id === "bLang" || t.closest("#tabs, #lnp-help, .hlp") || (e.type === "change") !== (t.type === "file")) return;
+  if (m.hidden || !/\b(err|warn)\b/.test(m.className) || /\bwait\b/.test(m.className)) return;
+  oldErr = true; heldOk = null;
+  if (t.type === "file" || topActs.has(t.id)) say("");
+}
+document.addEventListener("click", acted, true); document.addEventListener("change", acted, true);
 // (QW-31-T02) an error / warning stays until it is closed: the page gets room under it (scroll up to reach what it covers)
 new MutationObserver(() => { const m = $("msg"), on = !m.hidden && /\b(err|warn)\b/.test(m.className); document.documentElement.style.setProperty("--toast-h", on ? m.offsetHeight + 28 + "px" : "0px"); })
   .observe($("msg"), { attributes: true, attributeFilter: ["hidden", "class"], childList: true, characterData: true, subtree: true });
@@ -2121,13 +2133,17 @@ function fadersCard(so) {
     h("table", { class: "ped fad" }, h("thead", {}, h("tr", {}, th("fadPos", "fad.thPos"), th("fadDest", "fad.thDest"), th("fadTrack", "fad.thTrack"), th("fadArg", "fad.thArg"), h("th", {}, ""))),
       h("tbody", {}, rows)));
 }
+const partGone = new WeakMap();                          // (QW-24-5) setobj -> {2 / 3: {by: the action whose code took PART- / PART+'s, code}}
 function pedalsTab() {
   const so = st.setobj;
   const codeEditor = (i) => {
     const OFF = i >= 13 ? 0 : LNP.PED_OFF;                  // (STOP and ALL MUTE: 0 is OFF, and they take a CC only)
     const c = so.ped[i], kind = c === OFF ? "off" : c < 128 ? "cc" : "note", val = c === OFF ? 0 : c & 127;
     const set = (k, v) => { so.ped[i] = k === "off" ? OFF : k === "cc" ? Math.max(0, Math.min(127, v)) : 0x80 + Math.max(1, Math.min(127, v));
-      if (is24() && so.ped[i] !== OFF) for (const k2 of [2, 3]) if (k2 !== i && so.ped[k2] === so.ped[i]) so.ped[k2] = LNP.PED_OFF;   // (2.4: PART- / PART+ not shown but still answered: a code given to another action is let go there, as LEARN does)
+      const gone = partGone.get(so) || {}; partGone.set(so, gone);
+      // (QW-24-5: a code only passed through, stepping with the arrows, is given back)
+      for (const k2 of [2, 3]) { const g = gone[k2]; if (g && g.by === i && so.ped[i] !== g.code) { delete gone[k2]; if (so.ped[k2] === LNP.PED_OFF && !so.ped.includes(g.code)) so.ped[k2] = g.code; } }
+      if (is24() && so.ped[i] !== OFF) for (const k2 of [2, 3]) if (k2 !== i && so.ped[k2] === so.ped[i]) { gone[k2] = { by: i, code: so.ped[k2] }; so.ped[k2] = LNP.PED_OFF; }   // (2.4: PART- / PART+ not shown but still answered: a code given to another action is let go there, as LEARN does)
       render(); };
     return h("div", { class: "code" },
       h("select", { onchange: (e) => set(e.target.value, e.target.value === "note" ? 60 : 20 + i) },
