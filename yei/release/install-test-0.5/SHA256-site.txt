@@ -1,0 +1,6 @@
+42a0ee299542d230eee9bb969f7c16cd0cee3859cf08332030098c3e048f7c0e  firmware/livenperf-yei-smk37-elite-0.5-test.fwsc
+b72deee7434eb719bd782b8f4c5fd3cb3de48724ff631bed1612957f36c79560  firmware/livenperf-yei-smk37-pro-0.5-test.fwsc
+866afb14517434a498046069511debdf9cf6f379001288b02f91eac4152ce06e  tapes/CHOIR.yeitape
+e21b463045d8e6fb4ea191e4f2b9913dbb031aae55e8d9f031cfe8c96605a20f  tapes/FLUTE.yeitape
+b80c8818e3d0ed0ba8af3cfa2bbeaeb40b593a4935113aa8cd9c5d2cb4242a90  tapes/STRINGS.yeitape
+67dfc78db6e878eb49e74361d28f26b32ad0e97af664144fd5e8be2c7c744bc0  tapes/TAPES-LICENSE.txt
