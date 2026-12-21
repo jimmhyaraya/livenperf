@@ -49,7 +49,7 @@ static int lnp_wheel_step(uint32_t ch, const char *wheel, const char *where, int
         }
     return 1;
 }
-static void lnp_wheel_setup(void)
+static int lnp_wheel_setup(void)                         /* 1: both taught */
 {
     int32_t rlo, rhi, lo, hi, dlo, dhi;
     smk_wcal_t c = wcal;
@@ -69,6 +69,20 @@ static void lnp_wheel_setup(void)
     wcal_gen++;
     if (msg)
         ui_message(msg);
+    return !msg;
+}
+/* (2.4, Jim 2026-12-21) the wheels alone, their ends and rest (GLO > SETUP's WHEELS; in CONTROL, the receiver's SysEx
+ * 09): not the buttons and knobs again; kept with the settings when quiet */
+UI_SMALL static void lnp_wheels_only(void)
+{
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    draw_text_box(0, 10, 240, &FONT_S, "WHEEL CALIBRATION", C_WHITE, 1);
+    draw_text_box(0, 30, 240, &FONT_S, "MIN, REST AND MAX", C_GRAY, 1);
+    if (lnp_wheel_setup())
+        ui_message("WHEELS CALIBRATED");
+    settings_later = 1;
+    lcd_fill(0, 0, 240, 240, C_BLACK);
+    ui.force = 1;
 }
 /* the pads' pressure as the sounds take it (lnp_pads.c lnp_pp_v: over the pad's rest, nothing in the hit's first 40 ms,
  * then rising to it in ~120 ms at most, falling at once) */
@@ -272,6 +286,9 @@ UI_SMALL static void lnp_knob_at(uint32_t slot, int32_t steps)
 /* the main loop, every frame: the pedal, the faders, the pads' pressure, then the pads (lnp_pads.c) */
 UI_SMALL static void lnp_smk_poll(void)
 {
+    bend_up = bend_dn = (uint8_t)clamp(song.g[G_BEND], 1, 12);   /* (2.4, Jim: GLO > MIDI 2 > BEND is the pitch wheel's
+                                                          * range too, main.c smk_wheels; was 2 fixed, SLOOP's HOME menu
+                                                          * not here) */
     if (lnp_ctl_want != lnp_ctl && !lnp_show)
         lnp_ctl_set(lnp_ctl_want);                       /* (2.0: BUTTON MAP > MODE, the setlist at power-on) */
     if (lnp_ctl) {

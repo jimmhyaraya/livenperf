@@ -93,6 +93,8 @@ static volatile uint8_t transport_req;
 static int latch_offs;
 static void trk_all_off(track_t *t) { t->sounding = 0; }
 static void lnp_latch_off(void) { latch_offs++; }
+static uint32_t wheels_only;
+static void lnp_wheels_only(void) { wheels_only++; }   /* (2.4: SysEx 09) */
 static int lnp_any_snd_edited(void) { return 0; }   /* (2.3.1: CONTROL entered over an edit says so; lnp_231s) */
 static int lnp_unsaved(void) { return 0; }
 #include "lnp_ctl.c"

@@ -56,7 +56,8 @@ static void lnp_knob_fad(uint32_t slot, int32_t steps);
 #if BOARD_SMK37
 static void lnp_smk_leds(const uint8_t *nl, const uint8_t *dl, const uint8_t *bl);   /* LIVEnPERF, lnp_smk.c: the SMK-37's */
 static void lnp_smk_poll(void);                                 /* button LEDs and pads; its faders and pedal (main loop) */
-static void lnp_wheel_setup(void);                             /* (1.0) HARDWARE CALIBRATION's wheels (lnp_smk.c) */
+static int lnp_wheel_setup(void);                              /* (1.0) HARDWARE CALIBRATION's wheels (lnp_smk.c) */
+static void lnp_wheels_only(void);                              /* (2.4) the wheels alone (lnp_smk.c) */
 static void lnp_graph_at(void);                                 /* EDIT > PRESSURE, the sound's AFTERTOUCH (lnp_smk.c) */
 static void lnp_cols_at(void);
 static void lnp_knob_at(uint32_t slot, int32_t steps);

@@ -1782,10 +1782,11 @@ UI_SMALL static void lnp_on_arm_out(uint32_t id)         /* (ui_draw.c ui_timers
  * (ENTER first where there is a level below) and SAVE runs it; then ACTION is the first again. What erases or
  * overwrites asks for SAVE twice (lnp_armed). Each action: its name << 3 | the knob code that does it (0: ENTER) */
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
-       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME, LA_ENTRY, LA_SEND, LA_USE, LA_FAV, LA_PUT, LA_NONE };
+       LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME, LA_ENTRY, LA_SEND, LA_USE, LA_FAV, LA_PUT, LA_WHEELS,
+       LA_NONE };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "STORE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
                                      "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "FACTORY", "GUIDE", "EDIT",
-                                     "NAME", "ENTRY", "SEND", "PUT IN", "FAV", "PUT", ""};   /* (2.1, UX: PRESETS' USE is
+                                     "NAME", "ENTRY", "SEND", "PUT IN", "FAV", "PUT", "WHEELS", ""};   /* (2.1, UX: PRESETS' USE is
                                                          * PUT IN, it opens PUT IN BANK) */
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
 #define GR_TOOLS 0xFEu                                   /* (SLOOP's TOOLS has no graph of its own) */
@@ -1823,7 +1824,11 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_USEND, 0, 1, {LA(LA_SEND, 0)}},
     {GR_PON, 0, 1, {LA(LA_PUT, 0)}},
     {GR_UNEW, 0, 1, {LA(LA_NEW, 0)}},
+#if BOARD_SMK37
+    {GR_LSETUP, 0, 3, {LA(LA_CALIB, 4), LA(LA_WHEELS, 6), LA(LA_FACTORY, 5)}},   /* (2.4, Jim: the wheels alone) */
+#else
     {GR_LSETUP, 0, 2, {LA(LA_CALIB, 4), LA(LA_FACTORY, 5)}},
+#endif
 #if BOARD_SMK37
     {GR_LMAP, 0, 2, {LA(LA_LEARN, 4), LA(LA_INIT, 5)}},
     {GR_LINFO, 0, 1, {LA(LA_GUIDE, 4)}},
@@ -2694,6 +2699,7 @@ UI_SMALL static void lnp_knob_map(uint32_t slot)
     } else if (slot == 4u && lnp_armed(0xD4u, "CALIB")) {   /* (2.3, UX's GLO review 5.2: SAVE twice, as DEVICE
                                                           * SETUP's CALIB; was at the first SAVE) */
         panel_setup();                                   /* (the screens it draws, then this page again) */
+        settings_later = 1;                              /* (2.4: kept when quiet) */
     } else if (slot == 5u && lnp_armed(0xD7u, "FACTORY MAP")) {   /* (2.3, UX 5.5: one word for the maps' reset, as
                                                           * REMOTE MAP's; was INIT MAP) */
         panel = PANEL_DEFAULT;
@@ -4136,8 +4142,22 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             else
                 ui_message("NOT IN EMULATOR");           /* (the web emulator: its loop would wait on keys forever) */
 #else
-            else if (lnp_armed(0xD4u, "CALIB"))          /* (SAVE twice, QA C20-1: one SAVE on the page is not enough) */
+            else if (lnp_armed(0xD4u, "CALIB")) {        /* (SAVE twice, QA C20-1: one SAVE on the page is not enough) */
                 panel_setup();                           /* (its screens, then this page again) */
+                settings_later = 1;                      /* (2.4: kept when quiet; was in RAM until another setting) */
+            }
+#endif
+#if BOARD_SMK37
+        } else if (slot == 6u && lnp_act_run) {          /* WHEELS (2.4, Jim): their ends and rest alone, SAVE once */
+            if (song.playing || transport_req || lnp_show)
+                ui_message("STOP FIRST");
+#ifdef LNP_NO_CALIB
+            else
+                ui_message("NOT IN EMULATOR");
+#else
+            else
+                lnp_wheels_only();
+#endif
 #endif
         } else if (slot == 5u && lnp_act_run) {          /* FACTORY (SAVE twice): stopped, out of Show */
             if (song.playing || transport_req || lnp_show)

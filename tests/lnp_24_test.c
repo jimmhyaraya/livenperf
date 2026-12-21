@@ -7,7 +7,10 @@
  *   A3 QA B-2: another message said while SAVE is down (a knob): not kept, its own time
  *   A4 QA B-3: a STAGE knob turned during EMPTY GRID NOT SAVED: the notice stays, the knob turned
  *   A5 QA B-5: every USER groove full, the GRID emptied: SAVE held saves the bank (NO DRUM HITS), GLO / SAVE enters SHOW
- *   A6 the SMK's PARA (SAVE) on ALL PRESETS' row, KNOB 4 PUT IN: PUT IN BANK's places open
+ *   A6 the SMK's PARA (SAVE) on ALL PRESETS' row, KNOB 4 PUT IN: PUT IN BANK's places open (QA L231-5: seen by the
+ *      page's title, which stays; the places are drawn over the list)
+ *   A7 SMK: GLO > MIDI 2 > BEND (1..12) is the pitch wheel's range too (was 2 fixed)
+ *   A8 SMK: GLO > SETUP's WHEELS (the wheels alone); in CONTROL the receiver's SysEx 09 runs it
  */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -240,6 +243,30 @@ int main(void)
              ui.force = 1; frames(2);
              CHECK(ink_at(hd, 120 - (int32_t)text_w(&FONT_S, hd) / 2, Y_GRAPH + 4, C_WHITE), "A6 smk: \"%s\" on the screen", hd);
          });
+    FORK(uint32_t st;                                     /* A7: main.c smk_wheels' call, with lnp_smk_poll's range */
+         for (st = 1; st <= 12u; st += 11u) {
+             smk_pw_t pw = {0};
+             song.g[G_BEND] = (int16_t)st;
+             frames(2);
+             CHECK(bend_up == st && bend_dn == st, "A7: BEND %u: the wheel's range (%u %u)", st, bend_up, bend_dn);
+             (void)smk_pw_bend(&pw, &wcal, 500, fm1_ms, bend_up, bend_dn);
+             CHECK(smk_pw_bend(&pw, &wcal, 700, fm1_ms, bend_up, bend_dn) == (int32_t)st * 4096, "A7: BEND %u: full up", st);
+             CHECK(smk_pw_bend(&pw, &wcal, 300, fm1_ms, bend_up, bend_dn) == -(int32_t)st * 4096, "A7: BEND %u: full down", st);
+         });
+    FORK(uint32_t i, w = 0;                               /* A8 */
+         for (i = 0; i < sizeof LNP_ACTS / sizeof LNP_ACTS[0]; i++)
+             if (LNP_ACTS[i].g == GR_LSETUP && LNP_ACTS[i].n == 3u && (LNP_ACTS[i].a[1] >> 3) == LA_WHEELS &&
+                 (LNP_ACTS[i].a[1] & 7u) == 6u)
+                 w = 1;
+         CHECK(w, "A8: GLO > SETUP: WHEELS after CALIB");
+         lnp_ctl_want = 1; frames(3);
+         {
+             static const uint8_t F[] = {0x7D, 0x4C, 0x50, 0x09};
+             CHECK(lnp_ctl_frame(F, sizeof F) == 1 && lnp_ctl_wc == 1u, "A8: CONTROL: SysEx 09 taken");
+         }
+         frames(2);
+         CHECK(!lnp_ctl_wc, "A8: then run (its screens; none here)");
+         lnp_ctl_want = 0; frames(3));
 #endif
     printf("lnp_24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;

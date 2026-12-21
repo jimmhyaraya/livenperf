@@ -19,7 +19,8 @@
  * and takes F0 7D 4C 50 <cmd> ... F7 (editor.c ed_service): 01 PAD, 02 PADS (pad 0 bottom left, r g b 0..127), 03
  * BUTTON, 04 BUTTONS (15 lights: the FM-1's buttons in the remote's order, as BUTTON MAP puts them here, then PLAY's
  * red; 0 off, 1 glow, 2 mid, 3 lit, 4 blink), 05
- * TEXT (field 0 song, 1 sound, 2 level/page, 3 message, 4 the sound in the list, 5 the control touched), 06 STATE, 07 HELLO. Every other
+ * TEXT (field 0 song, 1 sound, 2 level/page, 3 message, 4 the sound in the list, 5 the control touched), 06 STATE, 07 HELLO,
+ * (2.4) 09 the wheels' calibration (their rest, ends; OCTAVE+ takes each step). Every other
  * MIDI message is ignored. Without the receiver (nothing from it in 5 s): NO HOST, the pads a dim fixed palette; a pad or
  * a button down is lit whatever. HOME + SAVE (PATCH + PARA) held 2 s: back to SYNTH */
 #define LNP_CTL_CH 15u
@@ -44,7 +45,7 @@ static uint32_t lnp_ctl_btn;                             /* the buttons as last 
 static uint8_t lnp_ctl_fad[4], lnp_ctl_bank, lnp_ctl_fb, lnp_ctl_kbt, lnp_ctl_ped, lnp_ctl_ped_ok, lnp_ctl_mw, lnp_ctl_new;
 static uint16_t lnp_ctl_ped0, lnp_ctl_pb;
 static uint32_t lnp_ctl_ped_t, lnp_ctl_pb_t;
-static uint8_t lnp_ctl_at[SMK_NPAD];
+static uint8_t lnp_ctl_at[SMK_NPAD], lnp_ctl_wc;
 static uint32_t lnp_ctl_at_t[SMK_NPAD];
 
 /* the audio side, keyboard_block's first: the keys and the pads (the outer-key queue, smk_pad_daw) as notes */
@@ -193,6 +194,8 @@ static int lnp_ctl_frame(const uint8_t *p, uint32_t n)
         memcpy(lnp_ctl_st, p, 8);
     } else if (c == 7u) {
         lnp_ctl_hello();                                 /* (the receiver's: ours back, and it sends everything) */
+    } else if (c == 9u) {
+        lnp_ctl_wc = 1;                                  /* (2.4) the wheels' calibration, from lnp_ctl_poll */
     }
     ui.force = 1;
     return 1;
@@ -272,6 +275,14 @@ UI_SMALL static void lnp_ctl_input(void)
 UI_SMALL static void lnp_ctl_poll(void)
 {
     uint32_t f, p, v, d;
+    if (lnp_ctl_wc) {                                    /* (2.4, SysEx 09: the wheels taught here, its screens; the
+                                                          * wheels sent as they rest after) */
+        lnp_ctl_wc = 0;
+#ifndef LNP_NO_CALIB
+        lnp_wheels_only();
+#endif
+        lnp_ctl_new = 1;
+    }
     for (f = 0; f < 4u; f++)
         if ((v = fm1_in.fader[f]) != lnp_ctl_fad[f]) {
             lnp_ctl_fad[f] = (uint8_t)v;
