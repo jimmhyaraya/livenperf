@@ -143,6 +143,7 @@ static void vp_rows(void)                          /* every page of the family: 
             int x = 88 + (int)c * 97;
             if (!vp_val(pg, c, lb, val, &r))
                 continue;
+            (void)VR(lb), (void)VR(val);           /* (TRAWUN, UX: a sound's parameters are in English everywhere) */
             x += vg_text(lb, x, y + 2, VG_SMALL, cur ? VS_TCOL[c] : VS_DIM, VG_LEFT) + 5;
             vg_text(val, x, y + 2, VG_BOLD, cur ? VS_HI : VS_MID, VG_LEFT);
         }
@@ -365,6 +366,8 @@ static void vp_knobs(void)
     for (c = 0; c < 4u; c++) {
         int x = VS_CX[c];
         if (vp_val(cur_page(), c, lb, val, &r)) {
+            if (cur_page()->graph != GR_LPAT && cur_page()->graph != GR_LPBK)
+                (void)VR(lb), (void)VR(val);       /* (as the rows; the patterns' pages: words) */
             vg_text(lb, x + 4, 224, VG_BOLD, VS_TCOL[c], VG_LEFT);
             vg_text(val, x + 4, 238, VG_BIG, c == ui.hot_col && ui.hot_t ? 0xFFFFFF : VS_HI, VG_LEFT);
             vg_rect(x + 4, 266, 100, 4, VS_SEP);

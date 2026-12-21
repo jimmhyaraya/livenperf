@@ -199,7 +199,7 @@ static void vn_knobs(void)                         /* as lnp_cols_snd: SOUND n/1
     vn_knob4(VS_CX[0], lnp_snd_sel >= LNP_SND && !LNP_VIEW_SOUNDS ? "PRESET" : VT("SOUND", "PRESET"), v, VS_TCOL[0], 1, 0);   /* (QA VBF-SCR-9) */
     vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);
     vg_rect(VS_CX[0] + 4, 266, (int)((lnp_snd_sel + 1u) * 100u / LNP_SNDS), 3, VS_TCOL[0]);
-    vn_knob4(VS_CX[1], "ON", VN_ON, VS_TCOL[1], h < NTRK, 0);
+    vn_knob4(VS_CX[1], LGC("KEYS", "ON"), VN_ON, VS_TCOL[1], h < NTRK, 0);
     vn_knob4(VS_CX[2], "LEVEL", lv, VS_TCOL[2], h < NTRK, 0);
     if (h < NTRK) {
         uint32_t l = (uint32_t)(h == TRK_DRUM ? song.g[G_DRLVL] : trk[h].p[P_LEVEL]);

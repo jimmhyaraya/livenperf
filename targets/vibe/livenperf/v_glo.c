@@ -206,6 +206,8 @@ static void vg_knobs(void)                         /* the four values as the cor
             for (i = 0; vd_on() && v[i]; i++)
                 v[i] = (char)(v[i] >= 'a' && v[i] <= 'z' ? v[i] - 32 : v[i]);
         }
+        if (vd_on() && !vr_on())
+            (void)VR(vg_col[c].lb), (void)VR(v);   /* (TRAWUN, UX: the drums' parameters, their names: English everywhere) */
         vn_knob4(VS_CX[c], hid ? "" : vg_col[c].lb, hid ? "" : v, VS_TCOL[c], vg_col[c].ok && !hid, c == 3);
     }
 }

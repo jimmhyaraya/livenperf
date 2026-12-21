@@ -99,7 +99,7 @@ static void vd_grid(void)
             str_cpy(nm, vg_text_width(LANE_NAME[l], VG_SMALL) > 50 ? LANE_SHORT[l] : LANE_NAME[l], sizeof nm);
             for (i = 0; nm[i]; i++)
                 nm[i] = (char)(nm[i] >= 'a' && nm[i] <= 'z' ? nm[i] - 32 : nm[i]);
-            vg_text(nm, 8, y + 3, VG_SMALL, pad_lit[l] ? 0xFFFFFF : l == drum_lane ? VS_HI : VS_MID, VG_LEFT);
+            vg_text(VR(nm), 8, y + 3, VG_SMALL, pad_lit[l] ? 0xFFFFFF : l == drum_lane ? VS_HI : VS_MID, VG_LEFT);
         }
         for (j = 0; j < 16u; j++) {
             uint32_t p = bar * 16u + j;
@@ -186,7 +186,7 @@ static void vd_cells(void)
         fmt_int(b, (int32_t)i + 1);
         vg_text(b, x + 8, y + 8, VG_SMALL, pad_lit[i] ? 0x000000 : VS_DIM, VG_LEFT);
         str_cpy(b, LANE_NAME[i], sizeof b);
-        vg_text(b, x + 30, y + 8, VG_SMALL, pad_lit[i] ? 0x000000 : sel ? VS_HI : VS_MID, VG_LEFT);
+        vg_text(VR(b), x + 30, y + 8, VG_SMALL, pad_lit[i] ? 0x000000 : sel ? VS_HI : VS_MID, VG_LEFT);
 #if LNP_V23
         if (drum_tune[i] || drum_dec[i])           /* (UX 2.3: tuned or its decay moved, kept whichever is chosen) */
             vg_rect(x + 96, y + (VD_CP - 4) / 2 - 5, 10, 10, pad_lit[i] ? 0x000000 : VS_AM);
@@ -233,7 +233,7 @@ static void vr_cells_draw(uint32_t cell[DRUM_LANES][4], uint32_t len, int x0, in
             str_cpy(nm, LANE_SHORT[l], sizeof nm);
             for (k = 0; nm[k]; k++)
                 nm[k] = (char)(nm[k] >= 'a' && nm[k] <= 'z' ? nm[k] - 32 : nm[k]);
-            vg_text(nm, x0 + 4, y + (int)rh / 2 - 8, VG_SMALL, VS_MID, VG_LEFT);
+            vg_text(VR(nm), x0 + 4, y + (int)rh / 2 - 8, VG_SMALL, VS_MID, VG_LEFT);
         }
         for (i = 0; i < len; i++) {
             uint32_t v = LNP_CELL(cell, l, i);

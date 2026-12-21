@@ -246,7 +246,7 @@ EMPTY	VACÍO
 FREE	LIBRE	
 %s  EDITED	%s  EDITADO | %s  EDIT	
 EDITED	EDITADO	
-BANK %d/%d	BANCO %d/%d | BCO %d/%d	
+BANK %d/%d	BANCO %d/%d	
 PRESET %d	PRESET %d	
 PART %d	PARTE %d	
 > END	> FIN	
@@ -254,7 +254,7 @@ PART %d	PARTE %d
 + LAYER	+ CAPA	
 ▶ RINGING	▶ SONANDO	
 DRUMS OFF	BATERÍA APAGADA	
-DRUMS  DR	BATERÍA  DR	
+DRUMS  DR	BATERÍA	
 KEYS: NO GROOVE PLAYS	TECLAS: NO SUENA GROOVE	
 EMPTY: SEQ OPENS GRID,	VACÍO: {SEQ} ABRE GRID,	
 EDIT IT, HOLD DATA PUSH	EDITAR, MANTENER {DATA PUSH}	
@@ -312,7 +312,7 @@ MORE>	MÁS>
 BANK >	BANCO >	
 OTHER	OTRO	
 SEND TO	ENVIAR A	
-STORE	GUARDAR | GUARD	
+STORE	GUARDAR	
 NAME	NOMBRE	
 NEW	NUEVO	
 DEL	BORRAR	
@@ -325,9 +325,9 @@ REPLACE	REEMPLAZAR | REEMPLAZ | CAMBIAR
 CLEAR	VACIAR	
 UNDO	DESHACER | DESHAC	
 LAYER	CAPA	
-DRUMS	BATERÍA | BATER	
-DRUM	TAMBOR	?
-LAST	ÚLTIMO | ÚLT	
+DRUMS	BATERÍA	
+DRUM	DRUM	
+LAST	LAST	
 NOW	AHORA | YA	
 SOUNDS	SONIDOS	
 HEAR	OÍR	
@@ -374,7 +374,7 @@ OUT	SALIDA
 OUTPUT	SALIDA	
 OPEN	ABRIR	
 ADD	AGREGAR | AGREG	
-ENTER	ENTRAR	
+ENTER	{ENTER}	
 LOAD	CARGAR	
 ERASE	BORRAR	
 EDIT	EDITAR	
@@ -424,14 +424,14 @@ LIGHTS	LUCES
 STOP	STOP	
 END	FIN	
 ALL MUTE	SILENC TODO | SIL TODO	
-DR MUTE	SILENC BATER | SIL BATER | SIL BAT	?
+DR MUTE	DR MUTE	
 BANK-	BANCO-	
 BANK+	BANCO+	
 BANK#	BANCO#	
 PART-	PARTE-	
 PART+	PARTE+	
 IGNORED	IGNORADO	
-REH	ENS	
+REH	ENSAYO	
 MUTE	MUTE	
 NXT	SIG	
 CLICK + SYNC	CLICK + SYNC	
@@ -498,10 +498,10 @@ the preset · lists: rows · else pages	el preset · listas: filas · si no: pá
 on STAGE: bank presets, banks, all presets	en STAGE: presets del banco, bancos, todos los presets | en STAGE: presets del banco, bancos, todos	
 STAGE: bank presets · else down (held: store)	STAGE: presets del banco · si no: entrar (mantener: guardar) | STAGE: presets banco · si no: entrar (mantener: guardar) | STAGE: presets banco · si no: entrar (mant: guardar)	
 the bank · in lists: the tabs	el banco · en listas: las pestañas	
-back (held 3 s: SHOW / REH)	volver (mantener 3 s: SHOW / ENS)	
+back (held 3 s: SHOW / REH)	volver (mantener 3 s: SHOW / ENSAYO)	
 tempo on STAGE · elsewhere: KNOB 1	tempo en STAGE · fuera: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: editar el preset · {SEQ}: batería | {SEL} {ENV} {LFO} {ARP} {FX}: editar preset · {SEQ}: batería	
-the bank plays	suena el banco	
+the bank plays	toca el banco	
 store the bank	guardar el banco	
 the row on screen	la fila de botones en pantalla	
 the row on screen, rows and tabs	la fila de la pantalla, filas y pestañas	
@@ -609,3 +609,8 @@ TO B%d	A B%d
 B%d NOW: %s	B%d AHORA: %s | B%d: %s	
 USED BY	USADA EN	
 %d PRESET	%d PRESET	
+<PAGE	<	
+PAGE>	>	
+ON@KEYS	EN	
+PRESET VOL	VOLUMEN DEL PRESET	
+DRUMS VOL	VOLUMEN DE BATERÍA	

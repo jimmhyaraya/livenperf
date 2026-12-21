@@ -246,7 +246,7 @@ EMPTY	ПУСТО
 FREE	СВОБОДНО | ПУСТО	
 %s  EDITED	%s  ИЗМЕНЁН | %s  ИЗМЕН | %s  ИЗМ	
 EDITED	ИЗМЕНЁН	
-BANK %d/%d	БАНК %d/%d | БНК %d/%d	?
+BANK %d/%d	БАНК %d/%d	?
 PRESET %d	ПРЕСЕТ %d	
 PART %d	ЧАСТЬ %d	
 > END	> КОНЕЦ	
@@ -254,7 +254,7 @@ PART %d	ЧАСТЬ %d
 + LAYER	+ СЛОЙ	
 ▶ RINGING	▶ ЗВУЧИТ	
 DRUMS OFF	УДАРНЫЕ ВЫКЛ	
-DRUMS  DR	УДАРНЫЕ  DR	
+DRUMS  DR	УДАРНЫЕ	
 KEYS: NO GROOVE PLAYS	КЛАВИШИ: ГРУВ НЕ ИГРАЕТ	
 EMPTY: SEQ OPENS GRID,	ПУСТО: {SEQ} ОТКРОЕТ GRID,	
 EDIT IT, HOLD DATA PUSH	ИЗМЕНИТЕ, УДЕРЖИВАЙТЕ {DATA PUSH} | ИЗМЕНИТЬ, ДЕРЖАТЬ {DATA PUSH}	
@@ -312,12 +312,12 @@ MORE>	ЕЩЁ>
 BANK >	БАНК >	
 OTHER	ДРУГОЕ	
 SEND TO	ОТПРАВИТЬ В | ОТПРАВИТЬ | КУДА	
-STORE	СОХРАНИТЬ | СОХРАН	
+STORE	СОХР.	
 NAME	ИМЯ	
 NEW	НОВЫЙ	
 DEL	УДАЛИТЬ	
 EXIT	ВЫЙТИ	
-SAVE	СОХРАНИТЬ | СОХРАН	
+SAVE	СОХРАНИТЬ | СОХР.	
 DISCARD	НЕ СОХРАНЯТЬ | СБРОСИТЬ	
 CANCEL	ОТМЕНА	
 CHOOSE	ВЫБРАТЬ	
@@ -326,8 +326,8 @@ CLEAR	ОЧИСТИТЬ
 UNDO	ОТМЕНИТЬ	
 LAYER	СЛОЙ	
 DRUMS	УДАРНЫЕ	
-DRUM	УДАРНЫЙ | БАРАБАН	
-LAST	ПОСЛЕДНЯЯ | ПОСЛЕДН | ПОСЛЕД	?
+DRUM	DRUM	
+LAST	LAST	
 NOW	СЕЙЧАС | СРАЗУ | УЖЕ	
 SOUNDS	ЗВУКИ	
 HEAR	СЛУШАТЬ | СЛУШ	
@@ -374,7 +374,7 @@ OUT	ВЫХОД
 OUTPUT	ВЫХОД	
 OPEN	ОТКРЫТЬ	
 ADD	ДОБАВИТЬ	
-ENTER	ВОЙТИ	
+ENTER	{ENTER}	
 LOAD	ЗАГРУЗИТЬ | ЗАГРУЗКА | ЗАГРУЗ	
 ERASE	СТЕРЕТЬ	
 EDIT	ИЗМЕНИТЬ | ПРАВКА	
@@ -424,14 +424,14 @@ LIGHTS	ПОДСВЕТКА
 STOP	СТОП	
 END	КОНЕЦ	
 ALL MUTE	МЬЮТ ВСЕГО | МЬЮТ ВСЁ	
-DR MUTE	МЬЮТ УДАРНЫХ | МЬЮТ УДАРН | МЬЮТ DR	
+DR MUTE	DR MUTE	
 BANK-	БАНК-	
 BANK+	БАНК+	
 BANK#	БАНК#	
 PART-	ЧАСТЬ-	
 PART+	ЧАСТЬ+	
 IGNORED	НЕ ПРИНЯТО | ИГНОР	?
-REH	REH	?
+REH	РЕПЕТ.	?
 MUTE	MUTE	
 NXT	СЛЕД	
 CLICK + SYNC	КЛИК + СИНХРОНИЗАЦИЯ | КЛИК + СИНХР	
@@ -498,7 +498,7 @@ the preset · lists: rows · else pages	пресет · списки: строк
 on STAGE: bank presets, banks, all presets	на STAGE: пресеты банка, банки, все пресеты	
 STAGE: bank presets · else down (held: store)	STAGE: пресеты банка · иначе вглубь (долго: сохранить) | STAGE: пресеты банка · вглубь (долго: сохранить) | STAGE: пресеты · вглубь (долго: сохранить)	
 the bank · in lists: the tabs	банк · в списках: вкладки	
-back (held 3 s: SHOW / REH)	назад (удерживать 3 с: SHOW / REH)	
+back (held 3 s: SHOW / REH)	назад (удерживать 3 с: SHOW / РЕПЕТ.)	
 tempo on STAGE · elsewhere: KNOB 1	темп на STAGE · в других местах: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: правка пресета · {SEQ}: ударные	
 the bank plays	банк играет	
@@ -609,3 +609,8 @@ TO B%d	В B%d
 B%d NOW: %s	B%d СЕЙЧАС: %s | B%d: %s	
 USED BY	ГДЕ ЗАНЯТ	
 %d PRESET	ПРЕСЕТЫ: %d	
+<PAGE	<	
+PAGE>	>	
+ON@KEYS	ON	
+PRESET VOL	ГРОМКОСТЬ ПРЕСЕТА	
+DRUMS VOL	ГРОМКОСТЬ УДАРНЫХ	

@@ -254,7 +254,7 @@ PART %d	파트 %d
 + LAYER	+ 레이어	
 ▶ RINGING	▶ 울리는 중	
 DRUMS OFF	드럼 꺼짐	
-DRUMS  DR	드럼  DR	
+DRUMS  DR	드럼	
 KEYS: NO GROOVE PLAYS	건반: 그루브 재생 안 함	?
 EMPTY: SEQ OPENS GRID,	비어 있음: {SEQ}로 GRID 열고	
 EDIT IT, HOLD DATA PUSH	편집 후 {DATA PUSH} 길게 누르기	
@@ -326,8 +326,8 @@ CLEAR	비우기
 UNDO	실행 취소	
 LAYER	레이어	
 DRUMS	드럼	
-DRUM	드럼	
-LAST	마지막	?
+DRUM	DRUM	
+LAST	LAST	
 NOW	지금	
 SOUNDS	사운드	
 HEAR	듣기	
@@ -424,15 +424,15 @@ LIGHTS	조명
 STOP	정지	
 END	엔딩	?
 ALL MUTE	전체 뮤트	
-DR MUTE	드럼 뮤트	
+DR MUTE	DR MUTE	
 BANK-	뱅크-	
 BANK+	뱅크+	
 BANK#	뱅크#	
 PART-	파트-	
 PART+	파트+	
 IGNORED	무시됨	
-REH	REH	?
-MUTE	뮤트	
+REH	리허설	?
+MUTE	MUTE	
 NXT	다음	
 CLICK + SYNC	클릭 + 싱크	
 LIVE TIMING	라이브 타이밍	
@@ -498,7 +498,7 @@ the preset · lists: rows · else pages	프리셋 · 목록: 항목 · 그 외: 
 on STAGE: bank presets, banks, all presets	STAGE에서: 뱅크 프리셋, 뱅크, 전체 프리셋	
 STAGE: bank presets · else down (held: store)	STAGE: 뱅크 프리셋 · 그 외: 들어가기 (길게: 저장)	
 the bank · in lists: the tabs	뱅크 · 목록에서는 탭	
-back (held 3 s: SHOW / REH)	뒤로 (3초 누르기: SHOW / REH)	
+back (held 3 s: SHOW / REH)	뒤로 (3초 누르기: SHOW / 리허설)	
 tempo on STAGE · elsewhere: KNOB 1	STAGE에서는 템포 · 그 외: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: 프리셋 편집 · {SEQ}: 드럼	
 the bank plays	뱅크 재생	
@@ -609,3 +609,8 @@ TO B%d	B%d에
 B%d NOW: %s	현재 B%d: %s | B%d: %s	
 USED BY	사용처	
 %d PRESET	프리셋 %d개	
+<PAGE	<	
+PAGE>	>	
+ON@KEYS	ON	
+PRESET VOL	프리셋 볼륨	
+DRUMS VOL	드럼 볼륨	

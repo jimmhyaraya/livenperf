@@ -1,5 +1,5 @@
 # zh: 简体中文 (Simplified Chinese)
-SAVE AGAIN: STORE %s	再按 {SAVE}: 存储 %s	
+SAVE AGAIN: STORE %s	再按 {SAVE}: 保存 %s	
 SAVE AGAIN: NEW %s	再按 {SAVE}: 新建 %s	
 SAVE AGAIN: LOAD %s	再按 {SAVE}: 载入 %s	
 SAVE AGAIN: ERASE %s	再按 {SAVE}: 擦除 %s	
@@ -8,7 +8,7 @@ SAVE AGAIN: CLEAR %s	再按 {SAVE}: 清除 %s
 SAVE AGAIN: REMOVE %s	再按 {SAVE}: 移除 %s	
 SAVE AGAIN: REPLACE %s	再按 {SAVE}: 替换 %s	
 SAVE AGAIN: PLACE %d	再按 {SAVE}: 位置 %d	
-SAVE AGAIN: STORE PLACE %d	再按 {SAVE}: 存储到位置 %d	
+SAVE AGAIN: STORE PLACE %d	再按 {SAVE}: 保存到位置 %d	
 SAVE AGAIN: CLEAR PLACE %d	再按 {SAVE}: 清除位置 %d	
 SAVE AGAIN: INIT PRESET %d	再按 {SAVE}: 初始化预设 %d	
 SAVE AGAIN: FACTORY MAP	再按 {SAVE}: 恢复出厂映射	
@@ -16,10 +16,10 @@ SAVE AGAIN: CALIB	再按 {SAVE}: 校准
 SAVE AGAIN: CLEAR PAT	再按 {SAVE}: 清除 PAT	
 SAVE AGAIN: ERASE PART %d	再按 {SAVE}: 擦除段落 %d	
 AGAIN: NEW %s PRESET %d	再按一次: 新建 %s 预设 %d	
-AGAIN: STORE PLACE %d	再按一次: 存储到位置 %d	
+AGAIN: STORE PLACE %d	再按一次: 保存到位置 %d	
 AGAIN: CLEAR PLACE %d	再按一次: 清除位置 %d	
 AGAIN: INIT PRESET %d	再按一次: 初始化预设 %d	
-AGAIN: STORE USER %d	再按一次: 存储到用户 %d	
+AGAIN: STORE USER %d	再按一次: 保存到用户 %d	
 AGAIN: CLEAR USER %d	再按一次: 清除用户 %d	
 AGAIN: CLEAR PAT PRESET %d	再按一次: 清除预设 %d 的 PAT	
 BANK SAVED	音色组已保存	
@@ -27,34 +27,34 @@ GRV USER %d + BANK SAVED	用户律动 %d + 音色组已保存
 AUTO SAVED: GRV USER %d	已自动保存: 用户律动 %d	
 AUTO SAVED	已自动保存	
 NOT SAVED: AGAIN TO GO	未保存: 再按一次离开	
-SAVED: PRESET UNSTORED	已保存: 预设未存储	
-SHOW: PRESET NOT STORED	SHOW: 预设未存储	
-LOST: PRESET UNSTORED	已丢失: 预设未存储	
+SAVED: PRESET UNSTORED	音色组已保存: 预设未保存	
+SHOW: PRESET NOT STORED	SHOW: 预设未保存	
+LOST: PRESET UNSTORED	已丢失: 预设未保存	
 NOT SAVED: SHARED USER	未保存: 用户预设被共用	?
 SAVED %s	已保存 %s	
 SAVED AS %s	已另存为 %s	
-STORED IN %s	已存储到 %s	
-STORED IN USER %d	已存储到用户 %d	
+STORED IN %s	已保存到 %s	
+STORED IN USER %d	已保存到用户 %d	
 PRESET SAVED AS %s	预设已另存为 %s	
 %s SAVED	%s 已保存	
-%s STORED, NOT PLACED	%s 已存储, 未放入位置	
+%s STORED, NOT PLACED	%s 已保存, 未放入位置	
 REPLACED %s	已替换 %s	
 LOADED %s	已载入 %s	
 ERASED %s	已擦除 %s	
 %s DELETED	%s 已删除	
-STORE FAILED	存储失败	
-STORE FAILED: %s	存储失败: %s	
+STORE FAILED	保存失败	
+STORE FAILED: %s	保存失败: %s	
 SAVE FAILED	保存失败	
 SAVE ERROR	保存出错	
 ERASE FAILED	擦除失败	
 DELETE FAILED	删除失败	
 CLEAR FAILED	清除失败	
-PRESET STORED	预设已存储	
-PRESET NOT STORED	预设未存储	
+PRESET STORED	预设已保存	
+PRESET NOT STORED	预设未保存	
 STORED AS ITS PRESET	已存为所属预设	?
 PRESET AS SAVED	预设已恢复到保存状态	
 PRESET INIT	预设已初始化	
-NOT STORED	未存储	
+NOT STORED	未保存	
 NOT SAVED YET	尚未保存	
 NOTHING TO SAVE	没有可保存的内容	
 NAME SAVED	名称已保存	
@@ -98,7 +98,7 @@ NO BANKS	没有音色组
 NEW PRESET %s	新预设 %s	
 STOP FIRST	请先停止播放	
 STOP TO SAVE	停止后才能保存	
-STOP TO STORE	停止后才能存储	
+STOP TO STORE	停止后才能保存	
 STOP TO CLEAR	停止后才能清除	
 STOPPED	已停止	
 RESUMED	已继续	
@@ -254,7 +254,7 @@ PART %d	段落 %d
 + LAYER	+ 叠加	
 ▶ RINGING	▶ 发声中	
 DRUMS OFF	鼓关闭	
-DRUMS  DR	鼓  DR	
+DRUMS  DR	鼓	
 KEYS: NO GROOVE PLAYS	键盘: 不播放律动	
 EMPTY: SEQ OPENS GRID,	空: {SEQ} 打开 GRID,	
 EDIT IT, HOLD DATA PUSH	编辑后按住 {DATA PUSH}	
@@ -312,7 +312,7 @@ MORE>	更多>
 BANK >	音色组 >	
 OTHER	其他	
 SEND TO	发送到	
-STORE	存储	
+STORE	保存	
 NAME	名称	
 NEW	新建	
 DEL	删除	
@@ -326,8 +326,8 @@ CLEAR	清除
 UNDO	撤销	
 LAYER	叠加	
 DRUMS	鼓	
-DRUM	鼓件	?
-LAST	最后	?
+DRUM	DRUM	
+LAST	LAST	
 NOW	现在	?
 SOUNDS	音色	
 HEAR	试听	
@@ -424,7 +424,7 @@ LIGHTS	灯光
 STOP	停止	
 END	结束	
 ALL MUTE	全部静音	
-DR MUTE	鼓静音	
+DR MUTE	DR MUTE	
 BANK-	音色组-	
 BANK+	音色组+	
 BANK#	音色组#	
@@ -432,7 +432,7 @@ PART-	段落-
 PART+	段落+	
 IGNORED	已忽略	
 REH	排练	
-MUTE	静音	
+MUTE	MUTE	
 NXT	下个	
 CLICK + SYNC	节拍器 + 同步	
 LIVE TIMING	现场时序	?
@@ -496,7 +496,7 @@ TESTERS: %s	测试人员: %s
 the preset · in lists: the rows	预设 · 列表中: 选择行	
 the preset · lists: rows · else pages	预设 · 列表: 选择行 · 其他: 翻页	
 on STAGE: bank presets, banks, all presets	在 STAGE: 音色组预设, 音色组, 全部预设	
-STAGE: bank presets · else down (held: store)	STAGE: 音色组预设 · 其他: 向下 (按住: 存储)	
+STAGE: bank presets · else down (held: store)	STAGE: 音色组预设 · 其他: 向下 (按住: 保存)	
 the bank · in lists: the tabs	音色组 · 列表中: 切换标签页	
 back (held 3 s: SHOW / REH)	返回 (按住 3 秒: SHOW / 排练)	
 tempo on STAGE · elsewhere: KNOB 1	STAGE 中调速度 · 其他页面: {KNOB 1}	
@@ -609,3 +609,8 @@ TO B%d	到 B%d
 B%d NOW: %s	B%d 现为: %s | B%d: %s	
 USED BY	使用者	
 %d PRESET	%d 个预设	
+<PAGE	<	
+PAGE>	>	
+ON@KEYS	ON	
+PRESET VOL	预设音量	
+DRUMS VOL	鼓音量	

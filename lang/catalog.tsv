@@ -246,7 +246,7 @@ EMPTY	0:158,2:416	lists and STAGE: a line or caption
 FREE	1:61,3:111	lists and STAGE: a line or caption
 %s  EDITED	0:150,3:233	lists and STAGE: a line or caption
 EDITED	0:220	lists and STAGE: a line or caption
-BANK %d/%d	0:80	lists and STAGE: a line or caption
+BANK %d/%d	0:86	lists and STAGE: a line or caption
 PRESET %d	1:228	lists and STAGE: a line or caption
 PART %d	0:220	lists and STAGE: a line or caption
 > END	0:220	lists and STAGE: a line or caption
@@ -431,7 +431,7 @@ BANK#	1:100	knob label or its value (value big, right-aligned)
 PART-	1:100	knob label or its value (value big, right-aligned)
 PART+	1:100	knob label or its value (value big, right-aligned)
 IGNORED	1:100	knob label or its value (value big, right-aligned)
-REH	1:32	header: mode, short
+REH	1:48	header: mode, short
 MUTE	0:34	header: mode, short
 NXT	1:34	header: mode, short
 CLICK + SYNC	1:340,2:195	GLO: page title, centred or in the index
@@ -609,3 +609,8 @@ TO B%d	1:100	FILES: knob label or value, tab, row
 B%d NOW: %s	0:290	FILES: knob label or value, tab, row
 USED BY	1:100	FILES: knob label or value, tab, row
 %d PRESET	1:100	FILES: knob label or value, tab, row
+<PAGE	1:74	on-screen key: the page before
+PAGE>	1:74	on-screen key: the page after
+ON@KEYS	1:100	BANK PRESETS: what the preset sounds on (KEYS, DR), not a switch
+PRESET VOL	3:300	STAGE: the big notice of a turned volume
+DRUMS VOL	3:300	STAGE: the big notice of a turned volume

@@ -1,5 +1,5 @@
 # Japanese (日本語)
-SAVE AGAIN: STORE %s	{SAVE}をもう一度: %sをストア	
+SAVE AGAIN: STORE %s	{SAVE}をもう一度: %sを保存	
 SAVE AGAIN: NEW %s	{SAVE}をもう一度: 新規%s	?
 SAVE AGAIN: LOAD %s	{SAVE}をもう一度: %sをロード	
 SAVE AGAIN: ERASE %s	{SAVE}をもう一度: %sを消去	
@@ -8,7 +8,7 @@ SAVE AGAIN: CLEAR %s	{SAVE}をもう一度: %sをクリア
 SAVE AGAIN: REMOVE %s	{SAVE}をもう一度: %sを除外	
 SAVE AGAIN: REPLACE %s	{SAVE}をもう一度: %sを上書き	
 SAVE AGAIN: PLACE %d	{SAVE}をもう一度: 位置%d	?
-SAVE AGAIN: STORE PLACE %d	{SAVE}をもう一度: 位置%dにストア	
+SAVE AGAIN: STORE PLACE %d	{SAVE}をもう一度: 位置%dに保存	
 SAVE AGAIN: CLEAR PLACE %d	{SAVE}をもう一度: 位置%dをクリア	
 SAVE AGAIN: INIT PRESET %d	{SAVE}をもう一度: プリセット%dを初期化	
 SAVE AGAIN: FACTORY MAP	{SAVE}をもう一度: 初期マップに戻す	
@@ -16,10 +16,10 @@ SAVE AGAIN: CALIB	{SAVE}をもう一度: キャリブレーション
 SAVE AGAIN: CLEAR PAT	{SAVE}をもう一度: PATをクリア	
 SAVE AGAIN: ERASE PART %d	{SAVE}をもう一度: パート%dを消去	
 AGAIN: NEW %s PRESET %d	もう一度: 新規%s プリセット%d	?
-AGAIN: STORE PLACE %d	もう一度: 位置%dにストア	
+AGAIN: STORE PLACE %d	もう一度: 位置%dに保存	
 AGAIN: CLEAR PLACE %d	もう一度: 位置%dをクリア	
 AGAIN: INIT PRESET %d	もう一度: プリセット%dを初期化	
-AGAIN: STORE USER %d	もう一度: ユーザー%dにストア	
+AGAIN: STORE USER %d	もう一度: ユーザー%dに保存	
 AGAIN: CLEAR USER %d	もう一度: ユーザー%dをクリア	
 AGAIN: CLEAR PAT PRESET %d	もう一度: プリセット%dのPATをクリア	
 BANK SAVED	バンク保存完了	
@@ -27,34 +27,34 @@ GRV USER %d + BANK SAVED	グルーヴ ユーザー%d + バンク保存完了
 AUTO SAVED: GRV USER %d	自動保存: グルーヴ ユーザー%d	
 AUTO SAVED	自動保存完了	
 NOT SAVED: AGAIN TO GO	未保存: もう一度押すと移動	?
-SAVED: PRESET UNSTORED	バンク保存完了: プリセットは未ストア	
-SHOW: PRESET NOT STORED	SHOW: プリセット未ストア	
-LOST: PRESET UNSTORED	編集内容を消失: プリセット未ストア	
+SAVED: PRESET UNSTORED	バンク保存完了: プリセットは未保存	
+SHOW: PRESET NOT STORED	SHOW: プリセット未保存	
+LOST: PRESET UNSTORED	編集内容を消失: プリセット未保存	
 NOT SAVED: SHARED USER	未保存: 共有中のユーザープリセット	?
 SAVED %s	保存完了: %s	
 SAVED AS %s	%sとして保存完了	
-STORED IN %s	%sにストア完了	
-STORED IN USER %d	ユーザー%dにストア完了	
+STORED IN %s	%sに保存完了	
+STORED IN USER %d	ユーザー%dに保存完了	
 PRESET SAVED AS %s	プリセットを%sとして保存完了	
 %s SAVED	%s 保存完了 | %s 保存	
-%s STORED, NOT PLACED	%s ストア完了、未配置	
+%s STORED, NOT PLACED	%s 保存完了、未配置	
 REPLACED %s	%s 上書き完了	
 LOADED %s	%s ロード完了	
 ERASED %s	%s 消去完了	
 %s DELETED	%s 削除完了	
-STORE FAILED	ストア失敗	
-STORE FAILED: %s	ストア失敗: %s	
+STORE FAILED	保存失敗	
+STORE FAILED: %s	保存失敗: %s	
 SAVE FAILED	保存失敗	
 SAVE ERROR	保存エラー	
 ERASE FAILED	消去失敗	
 DELETE FAILED	削除失敗	
 CLEAR FAILED	クリア失敗	
-PRESET STORED	プリセット ストア完了	
-PRESET NOT STORED	プリセット未ストア	
-STORED AS ITS PRESET	元のプリセットにストア完了	?
+PRESET STORED	プリセット 保存完了	
+PRESET NOT STORED	プリセット未保存	
+STORED AS ITS PRESET	元のプリセットに保存完了	?
 PRESET AS SAVED	プリセットを保存時の状態に戻しました	
 PRESET INIT	プリセット初期化完了	
-NOT STORED	未ストア	
+NOT STORED	未保存	
 NOT SAVED YET	まだ保存されていません	
 NOTHING TO SAVE	保存する内容なし	
 NAME SAVED	名前 保存完了	
@@ -98,7 +98,7 @@ NO BANKS	バンクなし
 NEW PRESET %s	新規プリセット %s	
 STOP FIRST	先に停止してください	
 STOP TO SAVE	停止すると保存できます	
-STOP TO STORE	停止するとストアできます	
+STOP TO STORE	停止すると保存できます	
 STOP TO CLEAR	停止するとクリアできます	
 STOPPED	停止しました	
 RESUMED	再開しました	
@@ -254,7 +254,7 @@ PART %d	パート%d
 + LAYER	+ レイヤー	
 ▶ RINGING	▶ 発音中	
 DRUMS OFF	ドラム オフ	
-DRUMS  DR	ドラム  DR	
+DRUMS  DR	ドラム	
 KEYS: NO GROOVE PLAYS	鍵盤: グルーヴ演奏なし	?
 EMPTY: SEQ OPENS GRID,	空: {SEQ}でGRIDを開き、	
 EDIT IT, HOLD DATA PUSH	編集して{DATA PUSH}長押し	
@@ -312,7 +312,7 @@ MORE>	次へ>
 BANK >	バンク > | バンク>	
 OTHER	その他	
 SEND TO	送り先	
-STORE	ストア	
+STORE	保存	
 NAME	名前	
 NEW	新規	
 DEL	削除	
@@ -326,8 +326,8 @@ CLEAR	クリア
 UNDO	取り消し	
 LAYER	レイヤー	
 DRUMS	ドラム	
-DRUM	ドラム	
-LAST	ラスト	?
+DRUM	DRUM	
+LAST	LAST	
 NOW	今	?
 SOUNDS	音色	
 HEAR	試聴	
@@ -374,7 +374,7 @@ OUT	出力
 OUTPUT	出力	
 OPEN	開く	
 ADD	追加	
-ENTER	決定	
+ENTER	{ENTER}	
 LOAD	ロード	
 ERASE	消去	
 EDIT	編集	
@@ -424,7 +424,7 @@ LIGHTS	ライト
 STOP	停止	
 END	終了	
 ALL MUTE	全ミュート	
-DR MUTE	DRミュート	
+DR MUTE	DR MUTE	
 BANK-	バンク-	
 BANK+	バンク+	
 BANK#	バンク#	
@@ -496,9 +496,9 @@ TESTERS: %s	テスター: %s
 the preset · in lists: the rows	プリセット · リスト: 行	
 the preset · lists: rows · else pages	プリセット · リスト: 行 · 他: ページ	
 on STAGE: bank presets, banks, all presets	STAGE: バンクプリセット、バンク、全プリセット	
-STAGE: bank presets · else down (held: store)	STAGE: バンクプリセット · 他: 下へ(長押し: ストア)	
+STAGE: bank presets · else down (held: store)	STAGE: バンクプリセット · 他: 下へ(長押し: 保存)	
 the bank · in lists: the tabs	バンク · リスト: タブ	
-back (held 3 s: SHOW / REH)	戻る(3秒長押し: SHOW / REH)	
+back (held 3 s: SHOW / REH)	戻る(3秒長押し: SHOW / リハ)	
 tempo on STAGE · elsewhere: KNOB 1	STAGE: テンポ · 他: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: プリセット編集 · {SEQ}: ドラム	
 the bank plays	バンクを演奏	
@@ -609,3 +609,8 @@ TO B%d	B%dへ
 B%d NOW: %s	B%d: %s	?
 USED BY	使用先	
 %d PRESET	%d プリセット	
+<PAGE	<	
+PAGE>	>	
+ON@KEYS	ON	
+PRESET VOL	プリセット音量	
+DRUMS VOL	ドラム音量	
