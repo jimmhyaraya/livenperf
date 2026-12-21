@@ -10,6 +10,7 @@ import { checkPackage, modelOf } from "./pkg.js?v=ce2a3263";
 import * as EX from "./examples.js?v=ce2a3263";
 import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ce2a3263";
 import { FM6 } from "./fm6.js?v=ce2a3263";
+import { Link as YLink, YeiDevice, parseTapePack } from "../editor/yei-proto.js?v=37a8bca2";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -201,6 +202,41 @@ const T = {
   },
 };
 
+// (Yei 0.5, Jim 2026-12-21) J-TAPE's tapes in the same install: one set into USR1 + USR2 after the firmware, by the
+// Yei editor's own code (yei-proto.js loadTapes: checked before sending, both slots cleared first, the unit checks the CRC)
+Object.assign(T.en, {
+  tapeOn: "Also load J-TAPE's tapes (its sounds)",
+  tapeNote: "J-TAPE plays recorded tapes: one set at a time, written after the firmware into the keyboard's user sample area (it replaces what is there). You can change the set later in the editor. Recordings by Bernie Kornowicz (Taijiguy), Leisureland: free with credit, not for sale.",
+  tapeLic: "licence",
+  doneTape: (id) => `Done: the unit runs ${id}. Now J-TAPE's tapes: keep it connected.`,
+  busyTape: "Loading J-TAPE's tapes. Do not unplug the unit or close this tab.",
+  tapeFind: "Waiting for the unit to be back…",
+  tapeWrite: (n, p) => `Loading the ${n} tapes… ${p}%`,
+  tapeOk: (n) => `J-TAPE: the ${n} tapes are loaded. You can unplug the unit.`,
+  tapeFail: (n, why) => `J-TAPE: the ${n} tapes were not loaded (${why}). The firmware is installed. Load them from the editor (J-TAPE's tapes).`,
+  tapeCutHalf: (n) => `J-TAPE: the ${n} tapes did not finish loading. The keyboard shows HALF SET: load them again from the editor (J-TAPE's tapes). The firmware is installed.`,
+  tapeCutNone: (n) => `J-TAPE: the ${n} tapes did not finish loading. The keyboard shows NO TAPES: load them again from the editor (J-TAPE's tapes). The firmware is installed.`,
+  tapeCutOther: (n, w) => `J-TAPE: the ${n} tapes were not loaded; the keyboard keeps the whole ${w} set. Load ${n} from the editor (J-TAPE's tapes) if you want it. The firmware is installed.`,
+  tapeCut: (n) => `J-TAPE: the ${n} tapes did not finish loading. Reconnect the keyboard and load them again from the editor (J-TAPE's tapes). The firmware is installed.`,
+  tapeNoUnit: "The unit did not answer after the update, so J-TAPE's tapes were not loaded. The firmware is installed. Load them from the editor (J-TAPE's tapes).",
+});
+Object.assign(T.es, {
+  tapeOn: "Cargar también las cintas de J-TAPE (sus sonidos)",
+  tapeNote: "J-TAPE toca cintas grabadas: un set a la vez, que se escribe después del firmware en el área de samples de usuario del teclado (reemplaza lo que haya). Puedes cambiar de set después en el editor. Grabaciones de Bernie Kornowicz (Taijiguy), Leisureland: gratis con crédito, no se venden.",
+  tapeLic: "licencia",
+  doneTape: (id) => `Listo: el equipo tiene ${id}. Ahora las cintas de J-TAPE: mantenlo conectado.`,
+  busyTape: "Cargando las cintas de J-TAPE. No desconectes el equipo ni cierres esta pestaña.",
+  tapeFind: "Esperando que el equipo vuelva…",
+  tapeWrite: (n, p) => `Cargando las cintas ${n}… ${p}%`,
+  tapeOk: (n) => `J-TAPE: las cintas ${n} quedaron cargadas. Ya puedes desconectar el equipo.`,
+  tapeFail: (n, why) => `J-TAPE: las cintas ${n} no se cargaron (${why}). El firmware quedó instalado. Cárgalas desde el editor (J-TAPE's tapes).`,
+  tapeCutHalf: (n) => `J-TAPE: las cintas ${n} no terminaron de cargarse. El teclado muestra HALF SET: vuelve a cargarlas desde el editor (J-TAPE's tapes). El firmware quedó instalado.`,
+  tapeCutNone: (n) => `J-TAPE: las cintas ${n} no terminaron de cargarse. El teclado muestra NO TAPES: vuelve a cargarlas desde el editor (J-TAPE's tapes). El firmware quedó instalado.`,
+  tapeCutOther: (n, w) => `J-TAPE: las cintas ${n} no se cargaron; el teclado conserva el set ${w} completo. Carga ${n} desde el editor (J-TAPE's tapes) si lo quieres. El firmware quedó instalado.`,
+  tapeCut: (n) => `J-TAPE: las cintas ${n} no terminaron de cargarse. Vuelve a conectar el teclado y cárgalas otra vez desde el editor (J-TAPE's tapes). El firmware quedó instalado.`,
+  tapeNoUnit: "El equipo no respondió después de la actualización, así que no se cargaron las cintas de J-TAPE. El firmware quedó instalado. Cárgalas desde el editor (J-TAPE's tapes).",
+});
+
 let lang = new URLSearchParams(location.search).get("lang") === "es" ? "es" : (localStorage.getItem("lnp-inst-lang") || "en");
 const t = (k, ...a) => { const v = T[lang][k] ?? T.en[k]; return typeof v === "function" ? v(...a) : v; };
 
@@ -223,11 +259,12 @@ function render() {
   if (lastResult) showResult(...lastResult);
   $("busy").textContent = t($("busy").dataset.t);
   showEx(lastEx);
+  if (lastTape) showTape(lastTape);
 }
 
 // while the unit restarts (loader, reboot, before the example samples) a Mac may hold it behind "Allow the
 // accessory to connect?" (a new USB name, as 1.1's): after a few seconds the status adds how to answer it
-const MAC_WAIT = new Set(["loader", "reboot", "exFind"]);
+const MAC_WAIT = new Set(["loader", "reboot", "exFind", "tapeFind"]);
 const BACK_MS = 180000;                                        // (instead of 60 s: the person may take a while to see the window)
 let macTimer = 0, macShown = false;
 function showStatus() { $("status").textContent = lastStatus ? t(...lastStatus) + (macShown ? " " + t("mac") : "") : ""; }
@@ -433,6 +470,7 @@ function lock(on, busy = "busy") {
   $("connect").disabled = on || installing;
   if (on) wake(); else { try { wakeLock?.release(); } catch (_) {} wakeLock = null; }
   renderModels();
+  if ($("tapeOn")) renderTape();
 }
 window.addEventListener("beforeunload", onLeave);
 document.addEventListener("visibilitychange", () => { if (writing && document.visibilityState === "visible") wake(); });
@@ -453,14 +491,14 @@ async function install() {
   if (installing || !check()) return;
   installing = true;
   $("go").disabled = true; $("connect").disabled = true;
-  renderModels();
-  try { await install1(); } finally { installing = false; $("connect").disabled = writing; render(); check(); }
+  renderModels(); renderTape();
+  try { await install1(); } finally { installing = false; $("connect").disabled = writing; render(); renderTape(); check(); }
 }
 async function install1() {
   const m = manifest.models[chosen];
   const resume = devKind() === "loader";
-  const exSets = exPicked(), fm6 = fm6Picked();
-  showResult(null); showEx(null); bar(0);
+  const exSets = exPicked(), fm6 = fm6Picked(), tape = tapePicked();
+  showResult(null); showEx(null); showTape(null); bar(0);
   let wrote = false;
   try {
     setStatus("fetch");
@@ -493,13 +531,16 @@ async function install1() {
     bar(100);
     setStatus(null);
     lock(false);
-    showResult("ok", exSets.length || fm6 ? "doneEx" : "done", got);
-    finished = !(exSets.length || fm6);
+    showResult("ok", exSets.length || fm6 ? "doneEx" : tape ? "doneTape" : "done", got);
+    finished = !(exSets.length || fm6 || tape);
     dev = { text: got, model: modelOf(got), loader: false };
     { const k = keyOf(modelOf(got)); if (k) chosen = k; }   // (QW-I3: the other models are not offered for a unit that now runs this one)
     renderFound(); renderModels();
     check();
     if (exSets.length || fm6) await exUpload(exSets, fm6);
+    if (tape) {                                                // (QA M-3: the tapes' own outcome, never the firmware's)
+      try { await tapeUpload(tape); } catch (e) { showTape({ kind: "warn", line: ["tapeFail", tape, e.message || "?"] }); }
+    }
   } catch (e) {
     lock(false);
     setStatus(null);
@@ -626,6 +667,69 @@ async function exUpload(sets, fm6 = false) {
   }
 }
 
+/* ----------------------------------------------------------- J-TAPE's tapes --- */
+const tapePicked = () => ($("tapeOn") && $("tapeOn").checked ? (document.querySelector('input[name="tapeSet"]:checked') || {}).value || "FLUTE" : null);
+let lastTape = null;
+function showTape(out) {                                       // out: [key, ...args] with a kind, or null
+  lastTape = out;
+  const r = $("tapeResult");
+  r.hidden = !out;
+  if (!out) return;
+  r.className = "msg " + out.kind;
+  r.textContent = t(...out.line);
+}
+function renderTape() {
+  $("tapeList").hidden = !$("tapeOn").checked;
+  for (const el of document.querySelectorAll("#tapeBox input")) el.disabled = writing || installing;   // (QA M-2: fixed once Install is pressed)
+}
+async function tapeUpload(name) {
+  let input = null;
+  lock(true, "busyTape"); bar(0); setStatus("tapeFind");
+  try {
+    let slots;
+    try {
+      const res = await fetch("tapes/" + name + ".yeitape", { cache: "no-cache" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      slots = parseTapePack(new Uint8Array(await res.arrayBuffer()));
+    } catch (e) { showTape({ kind: "warn", line: ["tapeFail", name, e.message] }); return; }
+    const d = await up.waitFor((id) => !IS_OTA(id), BACK_MS);
+    if (!d) { showTape({ kind: "warn", line: ["tapeNoUnit"] }); return; }
+    d.link.close();                                            // (the handshake's callback; the ports stay open)
+    input = d.link.input;
+    const output = d.link.output, link = new YLink((b) => output.send(b));
+    input.onmidimessage = (e) => link.receive(e.data);
+    const yd = new YeiDevice(link);
+    let ok = false;                                            // (just booted: the editor side may need a moment)
+    for (const end = Date.now() + 15000; !ok && Date.now() < end;) {
+      try { await yd.smpInfo(); ok = true; } catch (_) { await sleep(500); }
+    }
+    if (!ok) { showTape({ kind: "warn", line: ["tapeNoUnit"] }); return; }
+    setStatus("tapeWrite", name, 0);
+    try {
+      await yd.loadTapes(slots, (dn, tt) => { const q = Math.min(99, Math.round(100 * dn / tt)); bar(q); setStatus("tapeWrite", name, q); });
+      bar(100);
+      showTape({ kind: "ok", line: ["tapeOk", name] });
+    } catch (e) {                                              // (QA M-1: what the keyboard has now, in plain words)
+      let st = "?", whole = "";                                // (QA M-1b: the firmware's own rule, eng_tape.c tape_half)
+      try {
+        const s = (await yd.smpInfo()).slice(0, 2).filter((x) => x.zones), base = (x) => x.name.replace(/\d+$/, "");
+        st = !s.length ? "none" : s.length === 2 && base(s[0]) === base(s[1]) ? "full" : "half";
+        if (st === "full") whole = base(s[0]);
+      } catch (_) { st = "?"; }
+      showTape({ kind: st === "full" && whole === name ? "ok" : "warn",
+        line: st === "full" ? (whole === name ? ["tapeOk", name] : ["tapeCutOther", name, whole]) :
+          [st === "half" ? "tapeCutHalf" : st === "none" ? "tapeCutNone" : "tapeCut", name] });
+    }
+  } finally {
+    if (input) input.onmidimessage = null;
+    setStatus(null);
+    lock(false);
+    showResult("ok", "done", dev.text);
+    finished = true;
+    check();
+  }
+}
+
 /* ------------------------------------------------------------------- start --- */
 $("lang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.setItem("lnp-inst-lang", lang); render(); };
 $("connect").onclick = connect;
@@ -633,6 +737,7 @@ $("go").onclick = install;
 $("other").onchange = check;
 $("ack").onchange = check;
 $("exOn").onchange = renderEx;
+$("tapeOn").onchange = renderTape;
 
 (async () => {
   try { manifest = await (await fetch("packages.json", { cache: "no-cache" })).json(); } catch (_) { manifest = null; }

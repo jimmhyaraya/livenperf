@@ -83,17 +83,27 @@ body.writing main { padding-top: 70px; }
       <p class="small" data-t="exNote"></p>
       <p class="small warn" id="exOff" data-t="exOff" hidden></p>
     </div>
+    <div id="tapeBox">
+      <label class="check"><input type="checkbox" id="tapeOn" checked><span data-t="tapeOn"></span></label>
+      <div id="tapeList" class="exlist">
+        <label><input type="radio" name="tapeSet" value="FLUTE" checked>FLUTE<small>110 KB</small></label>
+        <label><input type="radio" name="tapeSet" value="STRINGS">STRINGS<small>127 KB</small></label>
+        <label><input type="radio" name="tapeSet" value="CHOIR">CHOIR<small>89 KB</small></label>
+      </div>
+      <p class="small"><span data-t="tapeNote"></span> <a href="tapes/TAPES-LICENSE.txt" data-t="tapeLic"></a></p>
+    </div>
     <button class="primary" id="go" disabled></button>
     <div class="prog"><i id="bar"></i></div>
     <div id="status" class="small"></div>
     <div id="result" class="msg" hidden></div>
     <div id="exResult" class="msg" hidden></div>
+    <div id="tapeResult" class="msg" hidden></div>
   </section>
 
   <p class="small"><a href="editor/">Editor (test, with J-TAPE's tapes)</a> · <a href="tapes/">J-TAPE tapes</a> · <a href="../manual/" data-t="manual"></a></p>
   <p class="small" data-t="beta"></p>
   <p class="small" data-t="credits"></p>
 </main>
-<script type="module" src="js/installer.js?v=ce2a3263"></script>
+<script type="module" src="js/installer.js?v=37a8bca2t"></script>
 </body>
 </html>
