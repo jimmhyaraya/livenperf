@@ -10,7 +10,8 @@
  *      the pads' colours and the buttons' lights as sent
  *   2. a key: the receiver plays it on its track and lets it go; OCT+ moves the controller's keys an octave, once
  *   3. PLAY: the receiver plays, the controller's STATE and PLAY light say so; PLAY again stops
- *   4. KNOB 1 on HOME: the receiver's parameter; the controller shows it big (TEXT 5); MASTER from K1
+ *   4. KNOB 1 on HOME: the receiver's parameter; the controller shows it (2.4: VALUE, its name over its value; TEXT 5
+ *      before); MASTER from K1, its % shown
  *   5. the pads: PLAY's note and pressure (LNP_PADS) or the white key; KNOB BANK + FADER BANK the pads' mode
  *   6. a fader (LNP_FADERS) seen; the pedal down and up
  *   7. at most 30 frames a second back while nothing moves; all of it again every 2 s
@@ -298,11 +299,19 @@ int main(int argc, char **argv)
     P("e 4 3");                                          /* (KNOB 1 +3) */
     steps(8);
     peer_q();
-    CHECK(C.txt[5][0] && !strcmp(C.scr[2], C.txt[5]), "KNOB 1: shown big on the controller (%s / %s)", C.txt[5], C.scr[2]);
+    {                                                    /* (2.4: VALUE, its name over its value; TEXT 5 still sent,
+                                                          * for an SMK before 2.4: it was shown whole, big) */
+        char nv[48];
+        snprintf(nv, sizeof nv, "%s %s", C.scr[1], C.scr[2]);
+        CHECK(C.txt[5][0] && !strcmp(nv, C.txt[5]), "KNOB 1: its name and value on the controller (%s / %s)", C.txt[5], nv);
+    }
     ed_master = 0;
     P("e 0 -2");                                         /* (K1: MASTER -2) */
     steps(4);
     CHECK(ed_master != 0u && !strncmp(ui.msg, "MASTER ", 7), "K1: the receiver's MASTER (%u, %s)", ed_master, ui.msg);
+    peer_q();
+    CHECK(!strcmp(C.scr[1], "MASTER") && !strcmp(C.scr[2], ui.msg + 7), "K1: MASTER and its %% on the controller (%s %s)",
+          C.scr[1], C.scr[2]);
     ui.home = 0;
     steps(150);                                          /* (TEXT 5 gone) */
 

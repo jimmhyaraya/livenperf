@@ -18,7 +18,8 @@
  * time, as STATE's pushes: lnp_ctlh_out), changes only, at most 30 messages a second, all again at its HELLO and every
  * 2 s: 02 PADS (the colours, 0..127), 04 BUTTONS (15 levels: the B_* order, then PLAY's red), 06 STATE, 05 TEXT (0 song,
  * 1 sound, 2 the screen, 3 the message, 4 the sound's place in the list "3/9" (2.0; was the track), 5 the control
- * touched); 07 HELLO once, when it is first heard */
+ * touched); 07 HELLO once, when it is first heard; (2.4) 0A VALUE, the control moved (MASTER, KNOB 1-4): its id there,
+ * 0..127 in its range, bipolar, "NAME|TEXT", before TEXT 5 (which an SMK before 2.4 shows) */
 #define LNP_CH_HOST 5000u
 #define LNP_CH_NL (NB + 1u)
 static const uint8_t LNP_CH_PAL[NTRK][3] = {{40, 124, 255}, {30, 204, 112}, {255, 198, 24}, {255, 98, 26}};
@@ -35,6 +36,24 @@ static uint16_t lnp_ctlh_due;                            /* what goes again: 1 P
 static char lnp_ctlh_msg5[21], lnp_ctlh_lastmsg[sizeof ui.msg];   /* TEXT 5, and the message last seen */
 static uint32_t lnp_ctlh_m5t, lnp_ctlh_m5s;               /* (when it was made from a message; sent) */
 static uint8_t lnp_ctlh_m5d;                             /* TEXT 5 to send (it shows ~2 s there, so only when touched) */
+static uint8_t lnp_ctlh_va[3u + 21u], lnp_ctlh_vn;      /* (2.4) VALUE to send: id, 0..127, flags, "NAME|TEXT"; its length */
+/* the control moved, its VALUE (lnp_ctl.c's ids: 0 MASTER, 1 + the encoder, EN_SELECT..EN_K4): v from lo..hi (bipolar
+ * where it goes both ways), nm up to 12 letters, tx after it, 20 in all */
+UI_SMALL static void lnp_ctlh_val(uint32_t id, int32_t v, int32_t lo, int32_t hi, const char *nm, const char *tx)
+{
+    char *t = (char *)lnp_ctlh_va + 3;
+    uint32_t k;
+    if (hi <= lo)
+        hi = lo + 1;
+    lnp_ctlh_va[0] = (uint8_t)id;
+    lnp_ctlh_va[1] = (uint8_t)((clamp(v, lo, hi) - lo) * 127 / (hi - lo));
+    lnp_ctlh_va[2] = (uint8_t)(lo < 0 && hi > 0);
+    str_cpy(t, nm, 13);
+    k = str_len(t);
+    t[k++] = '|';
+    str_cpy(t + k, tx, 21u - k);
+    lnp_ctlh_vn = (uint8_t)(3u + str_len(t));
+}
 
 static uint32_t lnp_ctlh_trs;                            /* the TRS jack's last HELLO (fm1_ms | 1; one way: nothing goes back) */
 /* hosted: 0 no, 1 by USB, 2 by the TRS jack (QA, coordinator 16-dic: channel 16 is the controller's only from the
@@ -165,6 +184,7 @@ UI_SMALL static void lnp_ctlh_input(void)
         fmt_int(b, v * 100 / 127);
         str_cpy(b + str_len(b), "%", 2);
         ui_say("MASTER ", b);
+        lnp_ctlh_val(0, v, 0, 127, "MASTER", b);       /* (2.4) */
         lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFFu << 24;
     }
     for (i = 0; i < 8u; i++) {
@@ -272,6 +292,9 @@ UI_SMALL static void lnp_ctlh_touched(void)              /* TEXT 5: what the con
         str_cpy(lnp_ctlh_msg5, SK[r - EN_K1], sizeof lnp_ctlh_msg5);
         str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), " ", 2);
         fmt_int(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), s[14u + r - EN_K1]);
+        v[0] = 0;                                        /* (2.4: FILTER -64..63 from its middle, the rest 0..127) */
+        lnp_ctlh_val(r + 1u, r == EN_K1 ? (int32_t)s[14] - 64 : s[14u + r - EN_K1], r == EN_K1 ? -64 : 0,
+                     r == EN_K1 ? 63 : 127, SK[r - EN_K1], v);
     } else {
         if (ui.menu)
             return;
@@ -286,9 +309,17 @@ UI_SMALL static void lnp_ctlh_touched(void)              /* TEXT 5: what the con
         str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), " ", 2);
         str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), v, sizeof lnp_ctlh_msg5 - str_len(lnp_ctlh_msg5));
         str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), u, sizeof lnp_ctlh_msg5 - str_len(lnp_ctlh_msg5));
+        {
+            char tv[21];                                 /* (2.4) its value and unit, in its range */
+            str_cpy(tv, v, sizeof tv);
+            str_cpy(tv + str_len(tv), u, sizeof tv - str_len(tv));
+            lnp_ctlh_val(r + 1u, *vp, d->min, d->max, d->label, tv);
+        }
     }
     if (!str_eq(b, lnp_ctlh_msg5) || fm1_ms - lnp_ctlh_m5s > 1500u)   /* (a new value; or the same, touched again) */
         lnp_ctlh_m5d = 1;
+    else
+        lnp_ctlh_vn = 0;                                 /* (2.4: VALUE with it, only) */
 }
 static int lnp_ctlh_send(uint32_t cmd, const uint8_t *a, uint32_t na)   /* F0 7D 4C 50 cmd a F7, whole or not at all */
 {
@@ -364,6 +395,12 @@ UI_SMALL static void lnp_ctlh_out(void)
         if (lnp_ctlh_send(7u, a, 2u))
             lnp_ctlh_hi = 0, lnp_ctlh_ot = fm1_ms;
         return;
+    }
+    if (lnp_ctlh_vn && lnp_ctlh_send(10u, lnp_ctlh_va, lnp_ctlh_vn)) {   /* (2.4) VALUE first, TEXT 5 with it (an SMK
+                                                          * before 2.4's): two messages, a control moving only */
+        lnp_ctlh_vn = 0, lnp_ctlh_ot = fm1_ms;
+        if (!lnp_ctlh_m5d)
+            return;
     }
     if (lnp_ctlh_m5d && lnp_ctlh_one(8u)) {              /* (the control touched first: it is shown while it turns) */
         lnp_ctlh_ot = fm1_ms;

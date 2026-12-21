@@ -8,7 +8,7 @@
  *      its HELLO again: not answered (no ping-pong)
  *   3. a button (PLAY) as the panel's: the transport, PLAY lit in BUTTONS, STATE's PLAY flag
  *   4. a knob: steps to the page's (SELECT: the page; KNOB 1 on HOME: TEXT 5 its parameter and value)
- *   5. MASTER relative: ed_master, the message, TEXT 5
+ *   5. MASTER relative: ed_master, the message, TEXT 5 (2.4: VALUE before it, KNOB 1's too)
  *   6. < >: away from STAGE a page (SELECT -1)
  *   7. the pads: PLAY's note (LNP_PADS) or the white key F3 (keyboard_block), let go; CC 92 the pads' mode
  *   8. the faders (LNP_FADERS): A1 seen, then caught; the pedal down and up
@@ -180,6 +180,17 @@ int main(void)
     cc(116u, 3u);                                        /* (KNOB 1 +3) */
     frames(4);
     CHECK(text(5u, 0), "KNOB 1 on HOME: TEXT 5 its parameter");
+    {                                                    /* (2.4) VALUE before it: KNOB 1 = id 4, its label, in range */
+        int16_t *vp = 0;
+        const param_desc_t *d = home_param(0, &vp);
+        f = last(10u);
+        CHECK(f >= 0 && fr[f][5] == 4u && d && d->label && !strncmp((const char *)fr[f] + 8, d->label, strlen(d->label)) &&
+              fr[f][8 + strlen(d->label)] == '|' && last(10u) < last(5u),
+              "KNOB 1: VALUE, id 4, \"%s|...\", before TEXT 5", d && d->label ? d->label : "?");
+        CHECK(f >= 0 && vp && fr[f][6] == (uint8_t)((*vp - d->min) * 127 / (d->max - d->min)) && fr[f][7] == (d->min < 0 && d->max > 0),
+              "KNOB 1: VALUE in its range (%u)", f >= 0 ? fr[f][6] : 0);
+        CHECK(count(10u) == 1, "VALUE once for one turn (%d)", count(10u));
+    }
     ui.home = 0;
     frames(2);
     p0 = ui.page;
@@ -194,6 +205,9 @@ int main(void)
     CHECK(ed_master != 0u && !strncmp(ui.msg, "MASTER ", 7), "MASTER: the level the controller's (%u, %s)", ed_master,
           ui.msg);
     CHECK(text(5u, 0), "MASTER: TEXT 5");
+    f = last(10u);
+    CHECK(f >= 0 && fr[f][5] == 0u && fr[f][7] == 0u && !strncmp((const char *)fr[f] + 8, "MASTER|", 7) &&
+          !strncmp((const char *)fr[f] + 15, ui.msg + 7, strlen(ui.msg + 7)), "MASTER: VALUE, id 0, \"MASTER|n%%\"");
     /* 6 */
     p0 = ui.page;
     cc(90u, 127u), cc(90u, 0u);

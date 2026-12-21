@@ -529,7 +529,9 @@ UI_SMALL static void lnp_ctl_draw(void)
     char b[24], nm[13], vt[13];
     int32_t bar = -1;
     uint32_t ccl = 0, cv = lnp_ctl_cview(nm, vt, &bar, &ccl);
-    uint32_t h = lnp_ctl_hosted(), sig, i, t = lnp_ctl_touch_t && fm1_ms - (lnp_ctl_touch_t & ~1u) < 2000u;
+    uint32_t h = lnp_ctl_hosted(), sig, i, t = lnp_ctl_touch_t && fm1_ms - (lnp_ctl_touch_t & ~1u) < 2000u &&
+                                               !(lnp_ctl_vt && fm1_ms - (lnp_ctl_vt & ~1u) < 2100u);   /* (2.4: a
+                                                          * receiver with VALUE: its TEXT 5 not shown after) */
     sig = h | t << 1 | (uint32_t)lnp_ctl_bank << 2 | (uint32_t)(lnp_ctl_oct + 3) << 3 | cv << 7;
     if (cv) {
         sig = (sig ^ (uint32_t)bar * 2654435761u ^ ccl << 20 ^ (uint32_t)lnp_ctl_tk << 12) * 16777619u;
