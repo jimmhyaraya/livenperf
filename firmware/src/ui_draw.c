@@ -18,6 +18,11 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
 /* at most 6 characters, and no wider than maxw */
 UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int32_t maxw)
 {
+    if (lng_ref(d, src)) {                                /* (LIVEnPERF 2.5) the loaded language's: made to fit (tools/lang_pack.py) */
+        if (text_w(f, d) <= maxw)
+            return;
+        LNP_CUT("fit", src, maxw, text_w(f, d));         /* (else the English one) */
+    }
     str_cpy(d, src, is_eng_name(src) || str_eq(src, "FACTORY") ? 8 : 7);   /* engine names are kept whole (else 6: REMOVE,
                                                           * CHANGE; LIVEnPERF 2.4, QA M-1: FACTORY whole too) */
     while (d[0] && text_w(f, d) > maxw)

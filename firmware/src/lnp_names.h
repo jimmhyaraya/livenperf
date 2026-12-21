@@ -5,9 +5,10 @@
  * one place every text drawn goes through (gfx.c cv_text, text_w), as it is: the QA's probe (tests/qa show_test.c,
  * v20/nav_stage_test.c, run_smk.sh). The settings' side record (ui.c side_rec_t) and the editor's backup object 96
  * keep NAMES' 4 bytes: written as BANKS (the editor then says it the unit's way), an older record's read and left */
-static const char *lnp_names(const char *s)
+#include "lnp_lang.h"
+static const char *lnp_names(const char *s)            /* (2.5) the loaded language's, where there is one (lnp_lang.h) */
 {
-    return s;
+    return lng_on ? lng_tr(s) : s;
 }
 #define LNX_MK 0x4Eu
 static void lnx_put(uint8_t *b) { b[0] = LNX_MK, b[1] = 1u, b[2] = b[3] = 0; }

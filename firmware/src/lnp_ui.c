@@ -208,7 +208,8 @@ UI_SMALL static void lnp_on_say(char *m)
 {
     lnp_say_n++;                                         /* (2.1: a notice said now, lnp_msg_poll) */
 #if BOARD_SMK37
-    lnp_smk_words(m, sizeof ui.msg);
+    if (!lng_has(m))                                     /* (2.5: a translation names the buttons as it is drawn) */
+        lnp_smk_words(m, sizeof ui.msg);
 #else
     (void)m;
 #endif
@@ -221,12 +222,21 @@ UI_SMALL static const char *lnp_bname(uint32_t b)      /* button b's name: the F
     return B_NAME[b];
 #endif
 }
+static const char *lng_bname(uint32_t b) { return b < NB ? lnp_bname(b) : ""; }   /* (2.5, lnp_lang.h) */
+static const char *lng_kname(uint32_t k)
+{
+    static const char K[4][7] = {"KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"}, S[4][3] = {"K5", "K6", "K7", "K8"};
+    return BOARD_SMK37 ? S[k & 3u] : K[k & 3u];
+}
 UI_SMALL static const char *lnp_bw(const char *s)
 {
 #if BOARD_SMK37
     static char b[2][48];
     static uint32_t r;
-    char *o = b[r++ & 1u];
+    char *o;
+    if (lng_has(s))
+        return s;
+    o = b[r++ & 1u];
     str_cpy(o, s, sizeof b[0]);
     lnp_smk_words(o, sizeof b[0]);
     return o;
