@@ -1,6 +1,7 @@
 Staging for https://livenperf.jimmhy.band/yei/install-test/ (branch livenperf, docs/yei/install-test/): Yei 0.5-test
 37a8bca2 + test editor + J-TAPE tapes page. Copy over the live folder:
   index.html, packages.json                      -> docs/yei/install-test/
+  js/installer.js (2026-12-21: J-TAPE tapes loaded in the same install, after the firmware) -> docs/yei/install-test/js/
   firmware: CI run 50695481111 artifact "packages" yei/build/yei-smk37-{pro,elite}-0.5-test.fwsc
             -> docs/yei/install-test/firmware/livenperf-yei-smk37-{pro,elite}-0.5-test.fwsc
   editor:   yei/web/yei-editor/{app.js,index.html,names.js,yei-proto.js} at 1644ab0b -> docs/yei/install-test/editor/
