@@ -34,9 +34,11 @@
 #define SMK_LED_PLAY_RED 18u
 #define LNP_CTL_HOLD 2000u
 #define LNP_CTL_HOST 5000u
+#define LNP_CTL_SHOW 2000u                               /* (2.4) the control moved, on the screen */
 #define LNP_CTL_EXIT ""                                 /* (2.3, QA: the way out said; 2.4, Jim: not shown, PATCH + PARA
                                                           * held 2 s still does it) */
-static char lnp_ctl_name[13] = "LIVEnPERF";             /* (2.4, Jim) the title: NAME Controls; SysEx 0C, its firmware's */
+#define LNP_CTL_NAME0 "LIVEnPERF"
+static char lnp_ctl_name[13] = LNP_CTL_NAME0;           /* (2.4, Jim) the title: NAME Controls; SysEx 0C, its firmware's */
 #if LNP_ELITE
 #define LNP_CTL_MODEL 2u                                 /* (HELLO: 1 Pro, 2 Elite) */
 #else
@@ -54,7 +56,8 @@ static uint16_t lnp_ctl_ped0, lnp_ctl_pb;
 static uint32_t lnp_ctl_ped_t, lnp_ctl_pb_t;
 static uint8_t lnp_ctl_at[SMK_NPAD], lnp_ctl_wc;
 static uint8_t lnp_ctl_hrel;                              /* (2.4, Auditor M-4) the host's HELLO asked for relative knobs
-                                                          * (a LIVEnPERF unit: 07 01 00 01): ABS not used */
+                                                          * (a LIVEnPERF unit: 07 01 00 01): ABS not used while
+                                                          * it is there (lnp_ctl_isabs) */
 static uint32_t lnp_ctl_w9t;                              /* (2.4, Auditor M-2) the last 09 taken (fm1_ms | 1) */
 #define LNP_CTL_NC 18u                                   /* (2.4) the controls the screen shows, by id (the header) */
 #define LNP_CTL_PB 16u
@@ -63,6 +66,7 @@ static const uint8_t LNP_CTL_RCC[7] = {86, 88, 87, 116, 117, 118, 119};   /* K2.
                                                                            * PRESETS (LEVELS), KNOB 1-4 */
 static const char *const LNP_CTL_KN[8] = {"MASTER", "PAGES", "ALGORITHM", "LEVELS", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"};
 static volatile uint8_t lnp_ctl_kv[8];                   /* (ABS) each knob's value: 0 K1, 1 + its role */
+static uint8_t lnp_ctl_kvi;                              /* (Auditor L-3) they were put at the middle, once */
 static uint8_t lnp_ctl_tk = 0xFFu;                       /* the control last moved, and when (ms, bit 0 set) */
 static uint32_t lnp_ctl_tt;
 static uint16_t lnp_ctl_col[LNP_CTL_NC];                 /* the receiver's colours (0: the kind's) */
@@ -85,7 +89,7 @@ static void lnp_ctl_midi(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
         return;
     for (id = 0; id < 8u; id++)
         if (lnp_ctl_ccof(id) == d1)
-            lnp_ctl_kv[id] = (uint8_t)d2;
+            lnp_ctl_kv[id] = (uint8_t)(d2 & 127u);
 }
 static uint32_t lnp_ctl_at_t[SMK_NPAD];
 
@@ -147,6 +151,8 @@ UI_SMALL static void lnp_ctl_hello(void)                 /* F0 7D 4C 50 07 01 mo
     lnp_ctl_hello_t = fm1_ms;
 }
 UI_SMALL static int lnp_ctl_hosted(void) { return lnp_ctl_host_t && fm1_ms - (lnp_ctl_host_t & ~1u) < LNP_CTL_HOST; }
+/* the knobs absolute (KNOBS ABS): not while a host that asked for them relative is there (Auditor M-4, L-B) */
+UI_SMALL static int lnp_ctl_isabs(void) { return lnp_ctl_abs && !(lnp_ctl_hrel && lnp_ctl_hosted()); }
 
 /* SYNTH <-> CONTROL, from lnp_smk_poll when lnp_ctl_want changed (BUTTON MAP's MODE, HOME + SAVE held, the setlist read
  * at power-on) */
@@ -196,8 +202,8 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
     lnp_ctl_btn = fm1_in.buttons, lnp_ctl_combo_t = 0, lnp_ctl_host_t = 0, lnp_ctl_new = 1;
     lnp_ctl_wc = 0, lnp_ctl_hrel = 0;                    /* (Auditor M-2: a 09 heard before: not run at the next CONTROL) */
     lnp_ctl_tk = 0xFFu, lnp_ctl_vid = 0xFFu, lnp_ctl_w0 = 1;   /* (2.4: nothing moved yet) */
-    if (lnp_ctl_kv[0] == 0u && on)                       /* (ABS: the knobs from the middle, once; a DAW's own back) */
-        for (i = 0; i < 8u; i++)
+    if (!lnp_ctl_kvi && on)                              /* (ABS: the knobs from the middle, once; a DAW's own back; */
+        for (lnp_ctl_kvi = 1, i = 0; i < 8u; i++)        /* Auditor L-3: MASTER at 0 is a value, not a first time) */
             lnp_ctl_kv[i] = 64u;
     for (i = 0; i < 4u; i++)
         lnp_ctl_fad[i] = fm1_in.fader[i];
@@ -253,21 +259,26 @@ static int lnp_ctl_frame(const uint8_t *p, uint32_t n)
                                                           * stopped and out of SHOW as its STATE says; */
             (!lnp_ctl_w9t || fm1_ms - (lnp_ctl_w9t & ~1u) >= 10000u))   /* (Auditor M-2: stopped, once in 10 s) */
             lnp_ctl_wc = 1, lnp_ctl_w9t = fm1_ms | 1u;
-    } else if (c == 10u && n >= 3u && p[0] < LNP_CTL_NC && p[0] == lnp_ctl_tk) {   /* (2.4) VALUE: id, 0..127, flags,
-                                                          * "NAME|TEXT"; the control moved only (a DAW's automation:
-                                                          * not the screen's) */
+    } else if (c == 10u && n >= 3u && p[0] < LNP_CTL_NC && p[0] == lnp_ctl_tk && lnp_ctl_tt &&
+               fm1_ms - (lnp_ctl_tt & ~1u) < LNP_CTL_SHOW) {   /* (2.4) VALUE: id, 0..127, flags, "NAME|TEXT"; the
+                                                          * control moved only, while it is shown (a DAW's automation:
+                                                          * not the screen's; Auditor L-2: nor kept for its next move) */
         lnp_ctl_vid = p[0], lnp_ctl_vv = p[1] & 127u, lnp_ctl_vf = p[2], lnp_ctl_vt = fm1_ms | 1u;
         for (i = 0; i < 20u && i + 3u < n && p[i + 3u] >= 0x20u && p[i + 3u] <= 0x7Eu; i++)
             lnp_ctl_vtx[i] = (char)p[i + 3u];
         lnp_ctl_vtx[i] = 0;
-    } else if (c == 12u && n >= 1u) {                    /* (2.4) NAME: the title's name, 1..12 letters (RAM: sent with
-                                                          * HELLO's refresh; none: LIVEnPERF) */
+    } else if (c == 12u) {                               /* (2.4) NAME: the title's name, 1..12 letters (RAM: sent with
+                                                          * HELLO's refresh; Auditor L-6: no data, LIVEnPERF again) */
         for (i = 0; i < 12u && i < n && p[i] >= 0x20u && p[i] <= 0x7Eu; i++)
             lnp_ctl_name[i] = (char)p[i];
         if (i)
             lnp_ctl_name[i] = 0;
+        else if (!n)
+            str_cpy(lnp_ctl_name, LNP_CTL_NAME0, sizeof lnp_ctl_name);
     } else if (c == 11u && n >= 4u && (p[0] < LNP_CTL_NC || p[0] == 127u)) {   /* (2.4) COLOR: id (127 all), r g b */
         uint16_t col = (p[1] | p[2] | p[3]) ? RGB((p[1] & 127u) * 2u, (p[2] & 127u) * 2u, (p[3] & 127u) * 2u) : 0u;
+        if (!col && (p[1] | p[2] | p[3]))                /* (Auditor L-5: too dark for the screen's 5-6-5 bits: the */
+            col = 1u;                                    /* darkest blue, not 0, the kind's own) */
         for (i = 0; i < LNP_CTL_NC; i++)
             if (p[0] == 127u || p[0] == i)
                 lnp_ctl_col[i] = col;
@@ -342,9 +353,12 @@ UI_SMALL static void lnp_ctl_input(void)
         }
         k = lnp_ctl_ccof(r);
         s = clamp(s, -63, 63);
-        if (lnp_ctl_abs && !lnp_ctl_hrel) {                               /* (2.4, a DAW) its own value, absolute */
-            lnp_ctl_kv[r] = (uint8_t)clamp((int32_t)lnp_ctl_kv[r] + s, 0, 127);
-            lnp_ctl_cc(k, lnp_ctl_kv[r]);
+        if (lnp_ctl_isabs()) {                           /* (2.4, a DAW) its own value, absolute */
+            fm1_irq_off();                               /* (Auditor L-4: the DAW's CC back, lnp_ctl_midi, never lost */
+            s = clamp((int32_t)lnp_ctl_kv[r] + s, 0, 127);   /* between the read and the write) */
+            lnp_ctl_kv[r] = (uint8_t)s;
+            fm1_irq_on();
+            lnp_ctl_cc(k, (uint32_t)s);
         } else {
             lnp_ctl_cc(k, s < 0 ? (uint32_t)(128 + s) : (uint32_t)s);
         }
@@ -358,11 +372,14 @@ UI_SMALL static void lnp_ctl_poll(void)
     uint32_t f, p, v, d;
     if (lnp_ctl_wc) {                                    /* (2.4, SysEx 09: the wheels taught here, its screens; the
                                                           * wheels sent as they rest after) */
+        v = lnp_ctl_hosted();
         lnp_ctl_wc = 0;
 #ifndef LNP_NO_CALIB
         lnp_wheels_only();
 #endif
         lnp_ctl_w9t = fm1_ms | 1u;                       /* (QA M4: the next 09 10 s after this one ended) */
+        if (v)                                           /* (Auditor L-B: its frames not read meanwhile: the host is */
+            lnp_ctl_host_t = fm1_ms | 1u;                /* not gone for that, it has its 5 s again) */
         lnp_ctl_new = 1;
         lnp_ctl_btn = fm1_in.buttons & ((1u << FM1_NBTN) - 1u);   /* (Auditor M-1: its last OCTAVE+ not a press here) */
         for (f = 0; f < FM1_NENC; f++)
@@ -423,6 +440,9 @@ UI_SMALL static void lnp_ctl_poll(void)
     if (fm1_ms - lnp_ctl_hello_t >= 2000u)
         lnp_ctl_hello();
     v = lnp_ctl_hosted();
+    if (!v && fm1_ms - (lnp_ctl_host_t & ~1u) >= 2u * LNP_CTL_HOST)   /* (Auditor L-B: gone: what it asked is dropped, */
+        lnp_ctl_hrel = 0;                                /* the next host's own. Not at 5 s, only not used: a unit held
+                                                          * up for that long goes on without a new HELLO) */
     if (v != (lnp_ctl_sig & 1u))
         lnp_ctl_sig ^= 1u, ui.force = 1;                 /* (NO HOST shown or gone) */
 }
@@ -462,7 +482,6 @@ UI_SMALL static void lnp_ctl_leds(void)
 /* (2.4, Jim 2026-12-21) the control moved: its name, its value big (% here, the receiver's text where it gave one), a
  * bar with its range's ends, its CC; ~2 s. The faders and wheels from here; the knobs from the receiver's VALUE, ABS's
  * own value, else the receiver's TEXT 5 (an older one) or REL */
-#define LNP_CTL_SHOW 2000u
 UI_SMALL static uint32_t lnp_ctl_cview(char *nm, char *vt, int32_t *bar, uint32_t *ccl)   /* 1: a control to show */
 {
     uint32_t id = lnp_ctl_tk, v = 0, bip = 0, ok = 1, hv = 0;
@@ -473,7 +492,7 @@ UI_SMALL static uint32_t lnp_ctl_cview(char *nm, char *vt, int32_t *bar, uint32_
     if (id < 8u) {
         str_cpy(nm, LNP_CTL_KN[id], 13);
         *ccl = lnp_ctl_ccof(id);
-        if (lnp_ctl_abs && !lnp_ctl_hrel) {
+        if (lnp_ctl_isabs()) {
             v = lnp_ctl_kv[id];
         } else if (lnp_ctl_touch_t && fm1_ms - (lnp_ctl_touch_t & ~1u) < LNP_CTL_SHOW && lnp_ctl_txt[5][0]) {
             str_cpy(vt, lnp_ctl_txt[5], 12), ok = 0;     /* (an older receiver: its text, no range) */
@@ -501,7 +520,7 @@ UI_SMALL static uint32_t lnp_ctl_cview(char *nm, char *vt, int32_t *bar, uint32_
             str_cpy(nm, lnp_ctl_vtx, k + 1u < 13u ? k + 1u : 13u);
         }
         if (*bar_sep)
-            str_cpy(vt, bar_sep + 1, 12);
+            str_cpy(vt, bar_sep + 1, 13);                /* (Auditor L-1: 12 letters, as PROTOCOL.md 4.3) */
     }
     if (!ok) {
         *bar = -1;
@@ -552,7 +571,7 @@ UI_SMALL static void lnp_ctl_cdraw(const char *nm, const char *vt, int32_t bar, 
     else {
         str_cpy(b, "CC ", sizeof b);
         fmt_int(b + 3, (int32_t)(ccl & 127u));
-        str_cpy(b + str_len(b), ccl == 0x101u ? "  CH 1" : lnp_ctl_abs && id < 8u ? "  CH 16  ABS" : "  CH 16", 13);
+        str_cpy(b + str_len(b), ccl == 0x101u ? "  CH 1" : id < 8u && lnp_ctl_isabs() ? "  CH 16  ABS" : "  CH 16", 13);
     }
     draw_text_box(0, 180, 240, &FONT_S, b, C_GRAY, 1);
 }

@@ -56,8 +56,17 @@ static int32_t clamp(int32_t v, int32_t lo, int32_t hi) { return v < lo ? lo : v
 static void str_cpy(char *d, const char *s, unsigned max) { snprintf(d, max, "%s", s); }
 static uint32_t str_len(const char *s) { return (uint32_t)strlen(s); }
 static void fmt_int(char *b, int32_t v) { sprintf(b, "%d", (int)v); }
-static void fm1_irq_off(void) {}
-static void fm1_irq_on(void) {}
+static void (*irq_hook)(void);                         /* (Auditor L-4: what the audio side does just before the UI masks it) */
+static int irq_depth;
+static void fm1_irq_off(void)
+{
+    void (*h)(void) = irq_hook;
+    irq_hook = 0;
+    if (h)
+        h();
+    irq_depth++;
+}
+static void fm1_irq_on(void) { irq_depth--; }
 static void lcd_fill(int x, int y, int w, int h, int c) { (void)x, (void)y, (void)w, (void)h, (void)c; }
 static void lnp_set_touch(void) { touched++; }
 static void ui_message(const char *s) { (void)s, said++; }
@@ -97,7 +106,8 @@ static int latch_offs;
 static void trk_all_off(track_t *t) { t->sounding = 0; }
 static void lnp_latch_off(void) { latch_offs++; }
 static uint32_t wheels_only;
-static void lnp_wheels_only(void) { wheels_only++; }   /* (2.4: SysEx 09) */
+static uint32_t wheels_ms;                             /* (how long its screens take) */
+static void lnp_wheels_only(void) { wheels_only++, fm1_ms += wheels_ms; }   /* (2.4: SysEx 09) */
 static int lnp_any_snd_edited(void) { return 0; }   /* (2.3.1: CONTROL entered over an edit says so; lnp_231s) */
 static int lnp_unsaved(void) { return 0; }
 #include "lnp_ctl.c"

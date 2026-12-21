@@ -17,6 +17,7 @@ static int sent(const uint8_t *m, uint32_t n)                 /* m went out sinc
     return 0;
 }
 #define SENT(...) sent((const uint8_t[]){__VA_ARGS__}, sizeof((const uint8_t[]){__VA_ARGS__}))
+static void daw_k1(void) { lnp_ctl_midi(0xB0, 15, 89, 100); }   /* (a DAW's CC back, from the audio side: Auditor L-4) */
 static void frame(const uint8_t *f, uint32_t n) { CHECK(lnp_ctl_frame(f, n) == 1, "frame not taken"); }
 
 int main(void)
@@ -250,6 +251,69 @@ int main(void)
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 11, 30, 0, 127, 0}, 8);
     CHECK(lnp_ctl_col[8] == RGB(254, 0, 0), "COLOR: an id past the controls not taken");
 
+    /* the Auditor's minor findings of 2.4 */
+    /* L-1: VALUE's text, up to 12 letters (PROTOCOL.md 4.3) */
+    enc_steps[4] = 1, lnp_ctl_input();
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 10, 4, 64, 0, 'C', '|', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C'}, 21);
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[2], "123456789ABC"), "L-1: VALUE's text, 12 letters (%s)", screen[2]);
+    /* L-2: VALUE for the control moved last, over 2 s ago: not kept for its next move */
+    fm1_ms += 2100;
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 10, 4, 10, 0, 'O', 'L', 'D'}, 10);
+    fm1_ms += 100, enc_steps[4] = 1, lnp_ctl_input();
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[1], "KNOB 1") && !strcmp(screen[2], "REL"), "L-2: a VALUE of before its move (%s / %s)", screen[1], screen[2]);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 10, 4, 10, 0, 'N', 'E', 'W'}, 10);
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[1], "NEW"), "L-2: VALUE while it is shown: taken (%s)", screen[1]);
+    /* L-4: the DAW's CC back as the knob turns: the turn goes on from it; a data byte is 7 bits */
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1}, 5);
+    lnp_ctl_abs = 1, lnp_ctl_kv[0] = 10, irq_hook = daw_k1;
+    nout = 0, enc_steps[0] = 1, lnp_ctl_input();
+    CHECK(SENT(0xBF, 89, 101) && lnp_ctl_kv[0] == 101u && !irq_hook, "L-4: the DAW's 100, then +1 (%u)", lnp_ctl_kv[0]);
+    CHECK(irq_depth == 0, "L-4: the interrupts back on (%d)", irq_depth);
+    irq_hook = 0, lnp_ctl_midi(0xB0, 15, 89, 0x85);
+    CHECK(lnp_ctl_kv[0] == 5u, "L-4: 7 bits (%u)", lnp_ctl_kv[0]);
+    /* L-5: a COLOR too dark for 5-6-5 bits is not the kind's own; 0 0 0 is */
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 11, 8, 1, 0, 1}, 8);
+    CHECK(lnp_ctl_col[8] != 0 && lnp_ctl_col[8] <= RGB(0, 0, 8), "L-5: nearly black (%04x)", lnp_ctl_col[8]);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 11, 8, 0, 0, 0}, 8);
+    CHECK(lnp_ctl_col[8] == 0, "L-5: 0 0 0, the kind's");
+    /* L-6: NAME without data: LIVEnPERF again; one that is not letters: nothing */
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 12, 'T', 'R', 'A', 'W', 'U', 'N'}, 10);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 12, 1}, 5);
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[0], "TRAWUN Controls"), "L-6: NAME of no letters: not taken (%s)", screen[0]);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 12}, 4);
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[0], "LIVEnPERF Controls"), "L-6: NAME without data: the default (%s)", screen[0]);
+    /* L-B: a host that asked for relative knobs: while it is there, whatever it sends; gone 5 s, ABS again */
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1, 0, 1}, 7);
+    for (i = 0; i < 8u; i++)                             /* (24 s of its refresh, no HELLO in it) */
+        fm1_ms += 3000, frame((const uint8_t[]){0x7D, 0x4C, 0x50, 3, 0, 0}, 6), lnp_ctl_poll();
+    nout = 0, enc_steps[4] = 1, lnp_ctl_input();
+    CHECK(SENT(0xBF, 116, 1), "L-B: the host still there: relative");
+    lnp_ctl_kv[4] = 64, fm1_ms += 5100, lnp_ctl_poll();
+    nout = 0, enc_steps[4] = 1, lnp_ctl_input();
+    CHECK(SENT(0xBF, 116, 65), "L-B: the host gone: ABS");
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[2], "51%") && !strcmp(screen[6], "CC 116  CH 16  ABS"), "L-B: shown as ABS (%s / %s)", screen[2], screen[6]);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 3, 0, 0}, 6), lnp_ctl_poll();
+    nout = 0, enc_steps[4] = 1, lnp_ctl_input();
+    CHECK(SENT(0xBF, 116, 1), "L-B: the same host after 5 s held up, no new HELLO: relative");
+    ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[6], "CC 116  CH 16"), "L-B: not shown as ABS then (%s)", screen[6]);
+    fm1_ms += 10100, lnp_ctl_poll();
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 3, 0, 0}, 6), lnp_ctl_poll();
+    lnp_ctl_kv[4] = 64, nout = 0, enc_steps[4] = 1, lnp_ctl_input();
+    CHECK(SENT(0xBF, 116, 65), "L-B: another host, 10 s after: the first one's wish dropped");
+    /* L-B: the wheels' calibration, long: the host is not gone for it */
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1, 0, 1}, 7);
+    wheels_ms = 20000, lnp_ctl_wc = 1, lnp_ctl_poll(), wheels_ms = 0;
+    nout = 0, enc_steps[4] = 1, lnp_ctl_input();
+    CHECK(lnp_ctl_hosted() && SENT(0xBF, 116, 1), "L-B: after the calibration: the host there, relative");
+    lnp_ctl_abs = 0;
+
     /* HOME + SAVE 2 s: SYNTH, kept; what it held let go at the receiver (Auditor M2) */
     fm1_in.key_vel[SMK_KEY_F3] = 90, fm1_in.notes = 1, lnp_ctl_keys();
     extq[extw++] = (int32_t)(SMK_EXT_DAW + 8u) << 8 | 100;
@@ -267,6 +331,11 @@ int main(void)
     CHECK(SENT(0xBF, 102 + B_HOME, 0) && SENT(0xBF, 102 + B_SAVE, 0), "SYNTH: HOME and SAVE up at the receiver");
     CHECK(SENT(0xE0, 0x00, 0x40) && SENT(0xB0, 1, 0), "SYNTH: the wheels back");
     CHECK(lnp_ctl_keys() == 0, "keys back to the synth");
+    /* L-3: CONTROL again with MASTER at 0: the knobs' values kept */
+    lnp_ctl_kv[0] = 0, lnp_ctl_kv[4] = 99;
+    lnp_ctl_set(1);
+    CHECK(lnp_ctl_kv[0] == 0u && lnp_ctl_kv[4] == 99u, "L-3: MASTER at 0, CONTROL again: kept (%u %u)", lnp_ctl_kv[0], lnp_ctl_kv[4]);
+    lnp_ctl_set(0);
 
     printf(fails ? "lnp_ctl: %d failures\n" : "lnp_ctl: ok\n", fails);
     return fails != 0;
