@@ -864,15 +864,24 @@ static uint8_t lnp_dtw_kit[LNP_DTW_N], lnp_dtw_v[LNP_DTW_N][16], lnp_dtw_load;  
 static uint8_t lnp_dtw_skit[LNP_DTW_N], lnp_dtw_sv[LNP_DTW_N][16];   /* (as written last: settings_save's "unchanged") */
 static uint8_t lnp_dtw_row;                        /* the loaded bank's row + 1 (0 none), as a save writes it */
 static uint8_t lnp_dtw_new;                        /* a bank loaded: its row's values to the drums (lnp_dtw_poll) */
-static void lnp_dtw_tidy(void);
-static uint8_t lnp_dtw_sig(uint32_t r)             /* row r's signature (1..255), kept with the bank naming it */
+static void lnp_dtw_tidy(void);                    /* (lnp_dtw.c: the rows no bank names freed, before a write) */
+static uint8_t lnp_dtw_sigk(uint32_t r, uint32_t kp)   /* row r's signature (1..255) as kit kp - 1's */
 {
-    uint32_t l, h = 0x5Au + lnp_dtw_kit[r % LNP_DTW_N] * 31u;
+    uint32_t l, h = 0x5Au + kp * 31u;
     for (l = 0; l < 16u; l++)
         h = h * 33u + lnp_dtw_v[r % LNP_DTW_N][l];
     h ^= h >> 16, h ^= h >> 8;
     return (uint8_t)((h & 0xFFu) ? h : 1u);
-}                    /* (lnp_dtw.c: the rows no bank names freed, before a write) */
+}
+static uint8_t lnp_dtw_sig(uint32_t r) { return lnp_dtw_sigk(r, lnp_dtw_kit[r % LNP_DTW_N]); }   /* kept with the bank
+                                                    * naming the row */
+/* (2.5) a bank's name of a row, n (its row + 1) and sg, its own kit kp - 1: the row, as named by 2.4 (the row's kit) or
+ * by the bank's (its kit deleted, the power cut before the rows: lnp_load_now mends it) */
+static int lnp_dtw_is(uint32_t n, uint32_t sg, uint32_t kp)
+{
+    return n >= 1u && n <= LNP_DTW_N && lnp_dtw_kit[n - 1u] &&
+           (sg == lnp_dtw_sig(n - 1u) || sg == lnp_dtw_sigk(n - 1u, kp));
+}
 static void lnp_dtw_pk(uint8_t *o, uint32_t r, int put)   /* row r <-> 14 B, 7 bits a drum */
 {
     uint32_t l, b;
@@ -889,7 +898,29 @@ static void lnp_dtw_pk(uint8_t *o, uint32_t r, int put)   /* row r <-> 14 B, 7 b
                 lnp_dtw_v[r][l] |= (uint8_t)(((o[at >> 3] >> (at & 7u)) & 1u) << b);
         }
 }
-#include "lnp_ukt.h"                                /* LIVEnPERF 2.5: the user's 16 drum kits, the part after them */
+/* LIVEnPERF 2.5: the user's 16 drum kits (lnp_ukt.h, by drums.c), the part after them */
+static uint32_t lnp_ukt_crc;                       /* the kits as written last (settings_save's "unchanged") */
+static uint32_t lnp_ukt_sum(void) { return st_crc32(lnp_ukt, sizeof lnp_ukt); }
+UI_SMALL static const uint8_t *lnp_dtw_put(uint8_t *o)   /* -> the tunings' part, LNP_DTW_BLK (and the backup's 99) */
+{
+    uint32_t m = LNP_DTW_MAGIC, k;
+    memcpy(o, &m, 4u);
+    memcpy(o + 4u, lnp_dtw_kit, sizeof lnp_dtw_kit);
+    for (k = 0; k < LNP_DTW_N; k++)
+        lnp_dtw_pk(o + 4u + LNP_DTW_N + k * LNP_DTW_PK, k, 1);
+    return o;
+}
+UI_SMALL static int lnp_dtw_take(const uint8_t *b)   /* <- the part; 0: not one (nothing taken) */
+{
+    uint32_t m, k;
+    memcpy(&m, b, 4u);
+    if (m != LNP_DTW_MAGIC)
+        return 0;
+    memcpy(lnp_dtw_kit, b + 4u, sizeof lnp_dtw_kit);
+    for (k = 0; k < LNP_DTW_N; k++)
+        lnp_dtw_pk((uint8_t *)b + 4u + LNP_DTW_N + k * LNP_DTW_PK, k, 0);
+    return 1;
+}
 _Static_assert(sizeof(side_rec_t) == 88u + VEL2_LEN && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites, (LIVEnPERF 1.1) VELO, NAMES, (1.2) VELO per engine");
 static side_rec_t side_out;
 #define PERSIST_SIZE_V22 __builtin_offsetof(persist_t, lights)   /* the settings as 2.2 wrote them (no lights) */
@@ -1086,11 +1117,11 @@ UI_SMALL static void midi_part_read(const uint8_t *b, uint32_t n)
     }
     fm1_irq_on();
 }
+/* (LIVEnPERF 2.3: the MIDI part whole, then the kits' table; 2.5: then the user's kits; the backup's 99 built here too) */
+static uint8_t lnp_set_tail[MIDI_PART + LNP_DTW_BLK + LNP_UKT_BLK];
 UI_SMALL static int settings_write(const persist_t *p)
 {
-    uint8_t mp[MIDI_PART];
-    static uint8_t tail[MIDI_PART + LNP_DTW_BLK + LNP_UKT_BLK];   /* (LIVEnPERF 2.3: the MIDI part whole, then the kits'
-                                                    * table; 2.5: then the user's kits) */
+    uint8_t mp[MIDI_PART], *tail = lnp_set_tail;
     uint32_t tn, k, any = 0, uk = lnp_ukt_any();
     int rc;
     if (!dsu_valid(&dsu))
@@ -1107,15 +1138,10 @@ UI_SMALL static int settings_write(const persist_t *p)
     memcpy(tail, mp, sizeof mp);
     tn = midi_part_default(mp) ? 0u : sizeof mp;
     if (any || uk) {                               /* (LIVEnPERF 2.3: a kit tuned; none: the object as 2.2 wrote it) */
-        uint32_t m = LNP_DTW_MAGIC;
-        memcpy(tail + MIDI_PART, &m, 4u);
-        memset(tail + MIDI_PART + 4u, 0, LNP_DTW_BLK - 4u);
-        memcpy(tail + MIDI_PART + 4u, lnp_dtw_kit, sizeof lnp_dtw_kit);
-        for (k = 0; k < LNP_DTW_N; k++)
-            lnp_dtw_pk(tail + MIDI_PART + 4u + LNP_DTW_N + k * LNP_DTW_PK, k, 1);
+        lnp_dtw_put(tail + MIDI_PART);
         tn = MIDI_PART + LNP_DTW_BLK;
         if (uk)                                    /* (LIVEnPERF 2.5: none, the object as 2.4 writes it) */
-            lnp_ukt_put(tail + tn), tn += LNP_UKT_BLK;
+            memcpy(tail + tn, lnp_ukt_part(), LNP_UKT_BLK), tn += LNP_UKT_BLK;
     }
     rc = st_save3(OBJ_SETTINGS, p, sizeof *p, &dsu, sizeof dsu, tail, tn);
     st_side = 0;
@@ -1149,9 +1175,7 @@ static void dsu_boot(void)                          /* the SYN kits (and the MID
         if (h.len > len)
             midi_part_read(st_buf + len, h.len > len + MIDI_PART ? MIDI_PART : h.len - len);
         if (h.len >= len + MIDI_PART + LNP_DTW_BLK && (memcpy(&m, st_buf + len + MIDI_PART, 4u), m == LNP_DTW_MAGIC)) {
-            memcpy(lnp_dtw_kit, st_buf + len + MIDI_PART + 4u, sizeof lnp_dtw_kit);   /* (LIVEnPERF: checked in lnp_dtw_poll) */
-            for (k = 0; k < LNP_DTW_N; k++)
-                lnp_dtw_pk(st_buf + len + MIDI_PART + 4u + LNP_DTW_N + k * LNP_DTW_PK, k, 0);
+            (void)lnp_dtw_take(st_buf + len + MIDI_PART);   /* (LIVEnPERF: checked in lnp_dtw_poll) */
             memcpy(lnp_dtw_skit, lnp_dtw_kit, sizeof lnp_dtw_kit), memcpy(lnp_dtw_sv, lnp_dtw_v, sizeof lnp_dtw_v);
             lnp_dtw_load = 1;
         }

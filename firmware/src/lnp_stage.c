@@ -471,8 +471,8 @@ UI_SMALL static void lnp_stage_drums(int32_t y)          /* DRUMS (red, muted), 
     lnp_drum_what(g);
     g[7] = 0;
     x = cv_text(68, y + 2, &FONT_S, g, m ? C_DIM : C_HI) + 10;
-    str_cpy(k, "KIT ", sizeof k);
-    str_cpy(k + 4, DRUM_KIT_NAMES[drum_kit() % DRUM_KITS], sizeof k - 4u);
+    str_cpy(k, drum_kit() >= DRUM_UKT ? "" : "KIT ", sizeof k);   /* (2.5: "K3 909MIX") */
+    str_cpy(k + str_len(k), lnp_kit_nm(drum_kit()), sizeof k - str_len(k));
     lnp_fitn(k, 12);
     cv_text(x, y + 2, &FONT_S, k, m ? C_DIM : C_AMB);
     if (song.playing && !m && (lnp_scn[lnp_scene % LNP_SCN].drum & 1u))

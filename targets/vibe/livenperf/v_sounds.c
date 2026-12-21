@@ -91,7 +91,7 @@ static const char *vn_eng(uint32_t n, char *b)     /* sound n's engine, as store
         return "";
     if ((p->kind & LNP_PL_KIND) == LNP_SND_DRUM) {
         str_cpy(b, "KIT ", 12);
-        str_cpy(b + 4, DRUM_KIT_NAMES[clamp(p->preset, 0, DRUM_KITS - 1)], 8);
+        str_cpy(b + 4, lnp_kit_nm((uint32_t)clamp(p->preset, 0, DRUM_KITS - 1)), 8);
         return b;
     }
     u = p->ulo + 256u * p->uhi;

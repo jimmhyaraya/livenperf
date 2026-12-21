@@ -40,7 +40,7 @@ UI_SMALL static void lnp_rmt_sync(void)                  /* the codes in use (th
         lnp_pch = (uint8_t)p, lnp_cch = (uint8_t)c, lnp_mch = (uint8_t)d;
         fm1_irq_on();
     }
-    lnp_ped_sync();                                      /* (2.5: lnp_pa_yield may have changed) */
+    lnp_ped_codes();                                     /* (2.5: lnp_pa_yield may have changed; a pedal held stays so) */
 }
 /* the graph's signature (lnp_pages.c lnp_sig): REMOTE's and MIDI 4's lists redrawn when what they show changes (Jim
  * 2026-12-05: KNOB 1 picked a control and the list stayed) */

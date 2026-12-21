@@ -499,6 +499,72 @@ UI_SMALL static void lnp_lane_up(char *b, uint32_t l)    /* a drum's name as the
     for (i = 0; b[i]; i++)
         b[i] = (char)(b[i] >= 'a' && b[i] <= 'z' ? b[i] - 32 : b[i]);
 }
+/* (2.5) the kits' list: the 16 factory ones shown (LNP_KIT_SHOWN), K1..K16 in use, USR1..USR3, a SYN someone edited; and
+ * the stored bank's own kit, whatever it is, until another is saved */
+UI_SMALL static uint32_t lnp_kit_real(int32_t k)         /* a GM kit (1.1: out): the kit it plays, drums.c */
+{
+    k = clamp(k, 0, DRUM_KITS - 1);
+    return k < (int32_t)DRUM_SAMPLED ? DRUM_SAMPLED + LNP_GM_DS[k] : (uint32_t)k;
+}
+UI_SMALL static int lnp_kit_shown(uint32_t k)            /* in the list whatever the bank */
+{
+    if (k >= DRUM_UKT)
+        return lnp_ukt_at(k - DRUM_UKT) != 0;
+    if (k >= DRUM_SYN)
+        return lnp_syn_mod(k - DRUM_SYN);
+    if (k >= DRUM_USR || k < DRUM_SAMPLED)
+        return !LNP_KIT_OFF(k);
+    return (int)((LNP_KIT_SHOWN >> (k - DRUM_SAMPLED)) & 1u);
+}
+UI_SMALL static uint32_t lnp_kit_at(uint32_t o)          /* the list's order: factory, K1..K16, USR, SYN */
+{
+    return o < DRUM_USR ? o : o < DRUM_USR + LNP_UKT_N ? o - DRUM_USR + DRUM_UKT : o - LNP_UKT_N;
+}
+UI_SMALL static uint32_t lnp_kit_place(uint32_t kit, uint32_t *n)   /* kit's place in the list, 1.. (0: hidden); n: of how many */
+{
+    uint32_t o, p = 0;
+    for (o = 0, *n = 0; o < DRUM_KITS; o++) {
+        uint32_t k = lnp_kit_at(o);
+        if (lnp_kit_shown(k) && (++*n, k == kit))
+            p = *n;
+    }
+    return p;
+}
+static int16_t lnp_kit_step(int32_t k0, int32_t s)       /* kit k moved s kits along the list */
+{
+    uint32_t k = lnp_kit_real(k0), own = lnp_kit_bank(), o, q;
+    int32_t d = s > 0 ? 1 : -1, n = s > 0 ? s : -s, j;
+    for (o = 0; o < DRUM_KITS - 1u && lnp_kit_at(o) != k; o++)
+        ;
+    while (n-- > 0) {
+        for (j = (int32_t)o + d; j >= 0 && j < (int32_t)DRUM_KITS; j += d) {
+            q = lnp_kit_at((uint32_t)j);
+            if (lnp_kit_shown(q) || q == own)
+                break;
+        }
+        if (j < 0 || j >= (int32_t)DRUM_KITS)
+            break;
+        o = (uint32_t)j;
+    }
+    k = lnp_kit_at(o);
+    return (int16_t)(LNP_KIT_OFF(k) ? DRUM_USR + 2u : k);   /* (USR4, USR3+4 of an older set, the last of the list: USR3) */
+}
+/* (UX, kits-usuario-pantallas) KIT's title, its right side: a K with no kit here, a kit out of the list, the bank's own
+ * out of it (still a detent away), its drums tuned */
+UI_SMALL static const char *lnp_kit_tag(char *b, uint32_t sz)
+{
+    uint32_t k = drum_kit(), own = lnp_kit_bank();
+    if (k >= DRUM_UKT && !lnp_ukt_at(k - DRUM_UKT))
+        return "PLAYS 808";
+    if (drum_page == 1u && !lnp_kit_shown(k))
+        return "NOT IN LIST";
+    if (drum_page == 1u && own < DRUM_KITS && own != k && !lnp_kit_shown(own)) {
+        str_cpy(b, "WAS ", sz);
+        str_cpy(b + 4, lnp_kit_nm(own), sz - 4u);
+        return b;
+    }
+    return lnp_dtw_tuned(k) ? "TUNED" : "";
+}
 UI_SMALL static void lnp_drum_title(char *b)
 {
     uint32_t kit = drum_kit();
@@ -506,11 +572,9 @@ UI_SMALL static void lnp_drum_title(char *b)
         lnp_lane_up(b, drum_lane);
         str_cpy(b + str_len(b), " - ", 4);
     } else {
-        str_cpy(b, "KIT ", 5);
-        fmt_int(b + 4, (int32_t)kit + 1);
-        str_cpy(b + str_len(b), "  ", 3);
+        str_cpy(b, kit >= DRUM_UKT ? "" : "KIT ", 5);    /* (2.5: its place in KNOB 1's column, not its number) */
     }
-    str_cpy(b + str_len(b), DRUM_KIT_NAMES[kit % DRUM_KITS], 12);
+    str_cpy(b + str_len(b), lnp_kit_nm(kit), LNP_KNM);
 }
 /* (2.3, UX K4) DRUM 4/4's KNOB 4: none, RESET (the drum's TUNE, DECAY back to the kit's), RESET ALL (the 16); SAVE
  * twice. 1: SAVE tapped was its (lnp_stage.c lnp_save_tap) */
@@ -567,8 +631,14 @@ UI_SMALL static void drum_std_cols(void)               /* (2.1, QA M21-10 / M21-
                     ICON_AUTO);                          /* (2.3, UX K4: an action, RESET; LEVEL is KIT's, MIX's) */
         return;
     }
-    fmt_int(v, (int32_t)kit + 1);
-    draw_column(0, "KIT", v, "", VAL(0u), (int32_t)kit * 1000 / (int32_t)(DRUM_KITS - 1u), ICON_AUTO);
+    {
+        uint32_t n, p = lnp_kit_place(kit, &n);          /* (2.5: its place, 2/19; one out of the list: --) */
+        fmt_int(v, (int32_t)p);
+        str_cpy(v + str_len(v), "/", 2);
+        fmt_int(v + str_len(v), (int32_t)n);
+        draw_column(0, "KIT", p ? v : "--", "", VAL(0u), p ? ((int32_t)p - 1) * 1000 / (int32_t)(n > 1u ? n - 1u : 1u) : -1,
+                    ICON_AUTO);
+    }
     lnp_pct1(v, song.g[G_DRLVL]);   /* (a decimal: every step seen, Jim J1) */
     draw_column(1, "LEVEL", v, "%", VAL(1u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
     lnp_pct1(v, song.g[G_DRREV]);
@@ -663,20 +733,22 @@ UI_SMALL static void drum_std_pads(void)
         drum_std_grid();
         return;
     }
-    char tt[32];
+    char tt[32], tb[4 + LNP_KNM];
+    const char *tg = lnp_kit_tag(tb, sizeof tb);
     for (i = 0; i < DRUM_LANES; i++)
         sig = sig * 5u + (uint32_t)(drum_tune[i] + 8) * 9u + (uint32_t)(drum_dec[i] + 4) + (pad_lit[i] != 0) * 3u;
     lnp_drum_title(tt);
     for (i = 0; tt[i]; i++)
         sig = sig * 31u + (uint8_t)tt[i];
-    sig = sig * 3u + (uint32_t)lnp_dtw_tuned(drum_kit());
+    for (i = 0; tg[i]; i++)
+        sig = sig * 31u + (uint8_t)tg[i];
     if (!ui.force && sig == psig)
         return;
     psig = sig;
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_text(12, 1, &FONT_S, tt, C_HI);                  /* (2.3, UX K1 / K2: the kit by its name, whole) */
-    if (lnp_dtw_tuned(drum_kit()))                      /* (2.3, Jim: this kit's TUNE / DECAY kept, lnp_dtw.c) */
-        cv_text(236 - (int32_t)text_w(&FONT_S, "TUNED"), 1, &FONT_S, "TUNED", TE_COL[3]);
+    if (tg[0])                                          /* (2.3, Jim: TUNED, this kit's TUNE / DECAY kept, lnp_dtw.c) */
+        cv_text(236 - (int32_t)text_w(&FONT_S, tg), 1, &FONT_S, tg, tg[1] == 'U' ? TE_COL[3] : C_AMB);
     for (i = 0; i < DRUM_LANES; i++) {                  /* (2.3: below the title, 22 px a row; 2.2: 27 from 6) */
         int32_t x = 2 + (int32_t)(i % 4u) * 60, y = 18 + (int32_t)(i / 4u) * 22;
         int sel = drum_page == 2u && i == drum_lane;
@@ -792,7 +864,7 @@ UI_SMALL static void lnp_on_tracks_vals(const track_t *t, char (*v)[8], int32_t 
         return;
     str_cpy(v[2], v[0], 8);
     if (is_drum(t))
-        str_cpy(v[0], DRUM_KIT_NAMES[drum_kit()], 8);
+        str_cpy(v[0], lnp_kit_nm(drum_kit()), 8);
     else if (!lnp_trk_label(song.sel, v[0], e))
         trk_short_name(song.sel, v[0]);
     lnp_fitn(v[0], 6);
@@ -1166,19 +1238,4 @@ UI_SMALL static int lnp_on_knob(uint32_t k, int32_t s)   /* on STAGE, the perfor
 }
 
 /* ----------------------------------------------------------------- drums --- */
-static int16_t lnp_kit_step(int32_t k, int32_t s)       /* kit k moved s kits, the ones out skipped */
-{
-    int32_t d = s > 0 ? 1 : -1, n = s > 0 ? s : -s, j;
-    k = clamp(k, 0, DRUM_KITS - 1);
-    if (k < (int32_t)DRUM_SAMPLED)                       /* (1.1: a GM kit, out: from the kit it plays, drums.c) */
-        k = (int32_t)(DRUM_SAMPLED + LNP_GM_DS[k]);
-    while (n-- > 0) {
-        for (j = k + d; j >= 0 && j < (int32_t)DRUM_KITS && LNP_KIT_OFF((uint32_t)j); j += d)
-            ;
-        if (j < 0 || j >= (int32_t)DRUM_KITS)
-            break;
-        k = j;
-    }
-    return (int16_t)k;
-}
 

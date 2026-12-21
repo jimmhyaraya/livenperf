@@ -245,7 +245,7 @@ int main(void)
                 static uint8_t b[LNP_UKT_BLK];
                 uint32_t rnd = 1, n, x;
                 for (n = 0, bad = 0; n < 2000u; n++) {
-                    lnp_ukt_put(b);
+                    memcpy(b, lnp_ukt_part(), LNP_UKT_BLK);
                     for (x = 8; x < sizeof b; x++)
                         rnd = rnd * 1664525u + 1013904223u, b[x] = (uint8_t)(rnd >> 24);
                     for (k = 0; k < 16u; k++)
@@ -260,6 +260,39 @@ int main(void)
                 CHECK(!bad, "2000 parts at random: %u out of range", bad);
             }
         }
+    }
+    {   /* 2.5: the signature with the bank's kit: a bank moved to another kit, the power cut before its row: kept, mended */
+        uint8_t v[16];
+        uint32_t r, k = lnp_cur, kt;
+        memset(lnp_dtw_kit, 0, sizeof lnp_dtw_kit), memset(lnp_dtw_v, 0, sizeof lnp_dtw_v);
+        lnp_dtw_v[0][3] = 0x72;
+        CHECK(lnp_dtw_sigk(0, 6) == 240u && lnp_dtw_sigk(0, 47) == 178u, "the specification's example: 240, 178 (%u, %u)",
+              lnp_dtw_sigk(0, 6), lnp_dtw_sigk(0, 47));
+        lnp_dtw_v[0][3] = 0, lnp_dtw_row = 0, lnp_load_now(k), frames(2);
+        drum_tune[3] = 2, drum_dec[3] = -1, frames(2);
+        CHECK(!lnp_save_now(k) && lnp_dtw_row, "tuned, saved");
+        r = lnp_dtw_row - 1u, kt = lnp_dtw_kit[r];
+        memcpy(v, lnp_dtw_v[r], 16);
+        lnp_dtw_kit[r] = DRUM_UKT + 1u, lnp_dtw_row = 0;     /* (the row still the deleted kit's, no bank loaded) */
+        CHECK(lnp_dtw_named() >> r & 1u, "its bank names it still");
+        lnp_dtw_tidy();
+        CHECK(lnp_dtw_kit[r] == DRUM_UKT + 1u && !memcmp(v, lnp_dtw_v[r], 16), "not freed");
+        lnp_load_now(k), frames(2);
+        CHECK(lnp_dtw_row == r + 1u && lnp_dtw_kit[r] == kt && drum_tune[3] == 2 && drum_dec[3] == -1 && !lnp_unsaved(),
+              "loaded: tuned, the row its kit's, the bank as saved");
+        {   /* (criterion 26) tuned on one kit, saved on another: the row stays the first's, back with it */
+            uint32_t k2 = kt == DRUM_SAMPLED + 1u ? DRUM_SAMPLED + 2u : DRUM_SAMPLED + 1u;
+            kit(k2), frames(2);
+            CHECK(!drum_tune[3] && !lnp_save_now(k), "another kit: not tuned, saved");
+            settings_save(), lnp_dtw_tidy(), lnp_load_now(k), frames(2);
+            CHECK(lnp_dtw_kit[r] == kt && !drum_tune[3], "26: the row still the first kit's");
+            kit(kt - 1u), frames(2);
+            CHECK(drum_tune[3] == 2 && drum_dec[3] == -1, "26: turned back: its tuning");
+            CHECK(!lnp_save_now(k), "saved");
+        }
+        lnp_dtw_v[r][5] ^= 1u, lnp_dtw_row = 0;
+        CHECK(!(lnp_dtw_named() >> r & 1u), "another row's values: not named");
+        lnp_dtw_v[r][5] ^= 1u;
     }
     printf("lnp_dtw: %s (%d failed)\n", fails ? "FAILED" : "ok", fails);
     return fails != 0;

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 ARAMAR SpA */
-/* LIVEnPERF 2.5: the user's 16 drum kits, K1..K16, as kept (included by project.c; Product Owner's specification,
+/* LIVEnPERF 2.5: the user's 16 drum kits, K1..K16, as kept (included by drums.c; Product Owner's specification,
  * especificacion-kits-y-respaldo-2.5, 2 and 3). The settings object's last part, "UKT1", written only while there is a
  * kit; then the parts before it (the MIDI part, the tunings) are written whole, each at its place.
  *   the part  0 "UKT1" | 4 kits, 16 | 5 bytes a kit, 60 | 6 0, 0 | 8 the kits
@@ -17,10 +17,10 @@
 #define LNP_UKT_DR 12u
 #define LNP_UKT_FROM 32u                               /* (the factory kits: DS_KITS' places) */
 _Static_assert(LNP_UKT_DR + 16u * 3u == LNP_UKT_SZ, "a kit: its head, 16 drums");
-static uint8_t lnp_ukt[LNP_UKT_N][LNP_UKT_SZ];
-static uint32_t lnp_ukt_crc;                           /* the kits as written last (settings_save's "unchanged") */
-static uint32_t lnp_ukt_sum(void) { return st_crc32(lnp_ukt, sizeof lnp_ukt); }
-UI_SMALL static uint32_t lnp_ukt_any(void)
+static struct { uint8_t h[8], k[LNP_UKT_N][LNP_UKT_SZ]; } lnp_uktb;   /* (as the part: the backup reads it in place) */
+#define lnp_ukt lnp_uktb.k
+_Static_assert(sizeof lnp_uktb == LNP_UKT_BLK, "the part, byte by byte");
+static uint32_t lnp_ukt_any(void)
 {
     uint32_t k, n = 0;
     for (k = 0; k < LNP_UKT_N; k++)
@@ -29,7 +29,7 @@ UI_SMALL static uint32_t lnp_ukt_any(void)
 }
 /* a kit as read: free unless it says used, version 1 and a factory kit it came from; what is out of range mended (a drum
  * of no kit: the origin's; TUNE, DECAY, LEVEL: 0) */
-UI_SMALL static void lnp_ukt_fix(uint8_t *u)
+static void lnp_ukt_fix(uint8_t *u)
 {
     uint32_t i;
     if (u[0] != LNP_UKT_USED || u[1] >= LNP_UKT_FROM || u[2] != LNP_UKT_VER) {
@@ -51,20 +51,20 @@ UI_SMALL static void lnp_ukt_fix(uint8_t *u)
             d[2] = 0;
     }
 }
-UI_SMALL static void lnp_ukt_put(uint8_t *o)           /* -> the part, LNP_UKT_BLK */
+static const uint8_t *lnp_ukt_part(void)      /* the part, LNP_UKT_BLK bytes */
 {
     uint32_t m = LNP_UKT_MAGIC;
-    memcpy(o, &m, 4u);
-    o[4] = LNP_UKT_N, o[5] = LNP_UKT_SZ, o[6] = o[7] = 0;
-    memcpy(o + 8, lnp_ukt, sizeof lnp_ukt);
+    memcpy(lnp_uktb.h, &m, 4u);
+    lnp_uktb.h[4] = LNP_UKT_N, lnp_uktb.h[5] = LNP_UKT_SZ, lnp_uktb.h[6] = lnp_uktb.h[7] = 0;
+    return lnp_uktb.h;
 }
-UI_SMALL static int lnp_ukt_ok(const uint8_t *b)       /* a part this version reads */
+static int lnp_ukt_ok(const uint8_t *b)       /* a part this version reads */
 {
     uint32_t m;
     memcpy(&m, b, 4u);
     return m == LNP_UKT_MAGIC && b[4] == LNP_UKT_N && b[5] == LNP_UKT_SZ;
 }
-UI_SMALL static void lnp_ukt_take(const uint8_t *b)    /* <- the part (0, or not one it reads: no kits) */
+static void lnp_ukt_take(const uint8_t *b)    /* <- the part (0, or not one it reads: no kits) */
 {
     uint32_t k;
     memset(lnp_ukt, 0, sizeof lnp_ukt);
@@ -73,4 +73,9 @@ UI_SMALL static void lnp_ukt_take(const uint8_t *b)    /* <- the part (0, or not
         for (k = 0; k < LNP_UKT_N; k++)
             lnp_ukt_fix(lnp_ukt[k]);
     }
+}
+/* kit K(k + 1) as it plays, 0: none there (its banks play the 808) */
+static const uint8_t *lnp_ukt_at(uint32_t k)
+{
+    return k < LNP_UKT_N && lnp_ukt[k][0] == LNP_UKT_USED ? lnp_ukt[k] : 0;
 }

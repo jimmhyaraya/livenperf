@@ -1214,8 +1214,12 @@ UI_SMALL static void lnp_load_now(uint32_t k)
             lnp_put_hdr(lnp_cur);
         lnp_hdr_t0 = 0;
     }
-    lnp_dtw_row = s->rsv1[0] >= 1u && s->rsv1[0] <= LNP_DTW_N && s->rsv1[1] == lnp_dtw_sig(s->rsv1[0] - 1u) ? s->rsv1[0]
-                                                                                                           : 0u;
+    {
+        uint32_t kp = s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM ? lnp_kit_real(LNP_SP(&s->snd[LNP_PL_DRUM], P_E0)) + 1u : 0u;
+        lnp_dtw_row = lnp_dtw_is(s->rsv1[0], s->rsv1[1], kp) ? s->rsv1[0] : 0u;
+        if (lnp_dtw_row && s->rsv1[1] != lnp_dtw_sig(lnp_dtw_row - 1u))
+            lnp_dtw_kit[lnp_dtw_row - 1u] = (uint8_t)kp, settings_later = 1;   /* (2.5: the row its bank's kit's) */
+    }
     lnp_dtw_new = 1;                                     /* (2.4: the bank's tuning, its row as saved, lnp_dtw.c; 2.5,
                                                           * Auditor L-3: after the bank before's header, on its own row) */
     if (lnp_hdr_man)                                     /* (2.4, QA G-2: MANUAL, a SONG / NAME change not saved: asked */
@@ -1717,7 +1721,7 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
 /* main loop, once a frame: a cued song at STOP; the setlist into flash 1.5 s after its last change, stopped */
 static void tap_tempo(void);
 /* phase 8: the pedal's map -> seq.c (what it takes from the Show channel; the TAP's code, resynced there) */
-UI_SMALL static void lnp_ped_sync(void)
+UI_SMALL static void lnp_ped_codes(void)
 {
     uint32_t m[8], a, c, k;
     memset(m, 0, sizeof m);
@@ -1730,6 +1734,10 @@ UI_SMALL static void lnp_ped_sync(void)
         lnp_pmap[a] = m[a];
     lnp_ptap = lnp_ped[LNP_PA_TAP] == LNP_PED_OFF ? 0xFFFFu : lnp_ped[LNP_PA_TAP];
     fm1_irq_on();
+}
+UI_SMALL static void lnp_ped_sync(void)
+{
+    lnp_ped_codes();
     lnp_ped_hi = 0;                                      /* (a new map: no pedal is down on it yet) */
 }
 static void lnp_snd_label(char *b, uint32_t k, uint32_t n);

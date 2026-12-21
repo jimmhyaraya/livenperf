@@ -548,7 +548,7 @@ int main(void)
     /* K1-K5 (UX's annex, the coordinator): KIT 3/4 and DRUM 4/4 */
     FORK(char t[32]; stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          CHECK(on_drum_page() && drum_page == 1u, "K1: KIT");
-         snprintf(t, sizeof t, "KIT %u  %s", drum_kit() + 1u, DRUM_KIT_NAMES[drum_kit()]);
+         snprintf(t, sizeof t, "KIT %s", DRUM_KIT_NAMES[drum_kit()]);
          ui.force = 1; frames(2);
          CHECK(ink_at(t, 12, Y_GRAPH + 1, C_HI) && 12 + text_w(&FONT_S, t) <= 238, "K1: KIT's title \"%s\"", t);
          press(B_SEQ); drum_lane = 0; ui.force = 1; frames(2);
@@ -560,7 +560,7 @@ int main(void)
         uint32_t k, l, w = 0;
         for (k = 0; k < DRUM_KITS; k++)
             for (l = 0; l < DRUM_LANES; l++) {
-                snprintf(t, sizeof t, "KIT %u  %s", k + 1u, DRUM_KIT_NAMES[k]);
+                snprintf(t, sizeof t, k < DRUM_UKT ? "KIT %s" : "%s WWWWWWWW", DRUM_KIT_NAMES[k]);
                 w = text_w(&FONT_S, t) > w ? text_w(&FONT_S, t) : w;
                 lnp_lane_up(t, l); snprintf(t + strlen(t), sizeof t - strlen(t), " - %s", DRUM_KIT_NAMES[k]);
                 w = text_w(&FONT_S, t) > w ? text_w(&FONT_S, t) : w;
