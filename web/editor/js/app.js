@@ -41,7 +41,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.33.3";
+export const EDITOR_VERSION = "0.33.4";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -207,12 +207,13 @@ const slotLabel = (k) => SP() + String(k + 1).padStart(2, "0");
 let said = null;                                       // (the last message, said again in the other language)
 let sayTimer = 0;
 // (Jim 2026-12-18) the notices float (css #msg: fixed, bottom centre) and never push the page: a click on one closes it; ok and info fade after 7 s, errors and warnings stay
+let oldErr = false;                                      // (QW-24-4) the error on screen is from before the person's last action: what that one says takes its place
 let heldOk = null;                                       // (QW-31-T04) an ok / info notice that came while an error or warning was still showing: said when that one is closed
 function say(text, kind = "", again) {
   const m = $("msg");
-  const showing = !m.hidden && /\b(err|warn)\b/.test(m.className) && !/\bwait\b/.test(m.className);   // ("warn wait": something under way; what comes of it takes its place, QW-24-1)
+  const showing = !oldErr && !m.hidden && /\b(err|warn)\b/.test(m.className) && !/\bwait\b/.test(m.className);   // ("warn wait": something under way; what comes of it takes its place, QW-24-1)
   if (showing && text && (kind === "ok" || kind === "")) { heldOk = [text, kind, again]; return; }   // (the error stays until it is read or closed)
-  heldOk = null;
+  heldOk = null; oldErr = false;
   said = again || null; m.textContent = text; m.className = "banner toast " + kind; m.hidden = !text;
   m.setAttribute("role", /^(err|warn)/.test(kind) ? "alert" : "status");
   clearTimeout(sayTimer); const close = () => { m.hidden = true; const k = heldOk; heldOk = null; if (k) say(...k); };
@@ -221,6 +222,17 @@ function say(text, kind = "", again) {
   m.onmouseleave = () => { if (text && (kind === "ok" || kind === "") && !m.hidden) { clearTimeout(sayTimer); sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 3000); } };   // (QW-312-N2)
   if (text && (kind === "ok" || kind === "")) sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 7000);
 }
+// (QW-24-4) an action begun by the person: any button but the tabs, the language and the "?"; a file chosen. Those that may end with
+// nothing to say (the top bar, a file) close the old error at once; an error nobody answered with an action stays, as before
+const topActs = new Set(["bUsb", "bEmu", "bDemo", "bRead", "bSend", "bSave"]);
+function acted(e) {
+  const t = e.target.closest && e.target.closest("button, input[type=file]"), m = $("msg");
+  if (!t || t.id === "bLang" || t.closest("#tabs, #lnp-help, .hlp") || (e.type === "change") !== (t.type === "file")) return;
+  if (m.hidden || !/\b(err|warn)\b/.test(m.className) || /\bwait\b/.test(m.className)) return;
+  oldErr = true; heldOk = null;
+  if (t.type === "file" || topActs.has(t.id)) say("");
+}
+document.addEventListener("click", acted, true); document.addEventListener("change", acted, true);
 // (QW-31-T02) an error / warning stays until it is closed: the page gets room under it (scroll up to reach what it covers)
 new MutationObserver(() => { const m = $("msg"), on = !m.hidden && /\b(err|warn)\b/.test(m.className); document.documentElement.style.setProperty("--toast-h", on ? m.offsetHeight + 28 + "px" : "0px"); })
   .observe($("msg"), { attributes: true, attributeFilter: ["hidden", "class"], childList: true, characterData: true, subtree: true });

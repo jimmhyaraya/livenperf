@@ -8,7 +8,7 @@
 //   the sound     the output wave itself, the firmware's loop run here (four TPT stages, the saturating fed back input)
 // The note played is C4 + the track's TRN (the bass presets play two octaves down), the key tracking fixed as the C.
 import { P, FS, clamp, lerp, frac, saw, tri, pulse, sampleWave, cutoffHz, svfG, fmtHz, NOTE16_C4, noteHz, ladder, flat,
-  sumDb, RESP_N, F_HI, freqX, dbY, waveLines, responseLines } from "./gr-core.js?v=1842dffe";
+  sumDb, RESP_N, F_HI, freqX, dbY, waveLines, responseLines } from "./gr-core.js?v=0d6cfa43";
 
 const W = ["SAW", "TRI", "SQR", "PLS"], IV = [0, 7, 12, -12, 19, 24];
 const IVR = { 0: [1, 1], 7: [3, 2], 12: [2, 1], [-12]: [1, 2], 19: [3, 1], 24: [4, 1] };   // the just ratio it sits near
