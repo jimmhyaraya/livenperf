@@ -201,7 +201,9 @@ for (const v of [0, 8, 16, 32, 40, 47]) {                        // rmt[54] alon
   let u = await unit("2.4"); const r = await restore(u.rq, m, ["gSongs"]); const x = (await objs(u)).get(40)[R54]; u = await u.reboot(); const y = (await objs(u)).get(40)[R54];
   say(!r.failed.length && x === v && y === v, `rmt[54] = ${v}`, `${x}, rebooted ${y}`);
 }
-{ const m = new Map([[40, Uint8Array.from(A.get(40))]]); m.get(40)[R54] = 64; const u = await unit("2.4"); const r = await restore(u.rq, m, ["gSongs"]); say(r.failed.some((f) => f.id === 40), "rmt[54] = 64 is refused", res(r)); }
+{ const m = new Map([[40, Uint8Array.from(A.get(40))]]); m.get(40)[R54] = 64; const u = await unit("2.4"); let e = null; try { await bkWrite(u.rq, 40, m.get(40)); } catch (er) { e = er; }
+  say(e && e.key === "invalid", "rmt[54] = 64 (2.5's language) is refused by the unit", e && e.key);
+  const r = await restore(u.rq, m, ["gSongs"]), x = (await objs(u)).get(40)[R54]; say(!r.failed.length && x === 0 && r.setTrimmed === "lang", "and restored without it, said", res(r)); }
 
 console.log("\n== a2) the tuning bytes (song record 199, 200) on a unit without that row");
 {
@@ -297,5 +299,19 @@ for (const v of ["2.4", "2.3.2", "2.2"]) {
   say(g[R54] === (v === "2.4" ? 63 : 7) && g[S.ped + 1] === 44 && t.setTrimmed === (v !== "2.4") && !t.changed().length, `${v}: sent, ${v === "2.4" ? "whole" : "without the bits it refuses, said"}, nothing left to send`, `rmt[54] = ${g[R54]}, trimmed ${t.setTrimmed}, left ${t.changed()}`);
 }
 { const x = await unit("2.2"); let e = null; try { await bkWrite(x.rq, 98, Uint8Array.from([0x47, 1, 3, 0, 0, 0, 0, 0, 0, 0])); } catch (er) { e = er; } say(e && e.key === "objectUnknown", "2.2: object 98 refused at its begin (rc 1) is said as unknown to that firmware", e && e.key); }
+// ------------------------------------------------------------------ f ---
+console.log("\n== f) what a 2.5 would save (user kits 100, tunings 99, the language bit) onto the units of today");
+for (const v of ["2.4", "2.3.2"]) {
+  const K = await imp("kits.js"), m = new Map([...A].map(([id, d]) => [id, Uint8Array.from(d)])), kit = new Uint8Array(60);
+  kit.set([0xA5, 9, 1]); txt(kit, 4, 8, "MIO"); const tune = TUNE, b = m.get(41);
+  b[208] = 48; b[199] = 1; b[200] = K.tuneSig(48, tune); m.get(40)[R54] = 64 + 36;
+  m.set(100, K.kitBytes(Array.from({ length: 16 }, (_, i) => (i === 2 ? kit : null)))); m.set(99, K.tuneBytes([{ kit: 48, v: tune }]));
+  let u = await unit(v); const r = await restore(u.rq, m, ALL, () => {}, { slots: 3, songVer: 5 });
+  say(!r.failed.length && r.kitsDown.length === 1 && r.kitsGone === 1 && r.untuned && r.setTrimmed === (v === "2.4" ? "lang" : true), `${v}: all taken, said`, `${res(r)}; down ${r.kitsDown}; trimmed ${r.setTrimmed}`);
+  for (const w of ["read back", "rebooted"]) {
+    const g = await objs(u); say(g.get(41)[208] === 14 && !g.get(41)[199] && g.get(40)[R54] === (v === "2.4" ? 36 : 4), `${v}: ${w}: the bank on the kit its own came from, the language off`, `kit ${g.get(41)[208]}, rmt[54] ${g.get(40)[R54]}`);
+    if (w === "read back") u = await u.reboot();
+  }
+}
 console.log(bad ? `\nbackup24: ${bad} FAIL` : "\nbackup24: OK");
 process.exit(bad ? 1 : 0);

@@ -89,7 +89,7 @@ export function carryDrums(refs, from, to) {
       }
     }
     if (!f.row) continue;
-    if (!out.rows) { out.untuned.push(f.name); continue; }          // (the unit looks for the row itself: the reference stays)
+    if (!out.rows) continue;                                        // (before 2.5 the unit looks for the row itself: the reference stays; store.js send says it)
     if (!v) { n.row = n.sig = 0; out.untuned.push(f.name); continue; }
     const is = (x) => x && x.kit === n.kit && eq(x.v, v);
     let r = f.row - 1;

@@ -302,7 +302,7 @@ export function makeMockDevice(opts = {}) {
     b[SONG5.dkit] = KITS.K0 + 2; b[TUNES.ROW] = 1; b[TUNES.SIG] = tuneSig(KITS.K0 + 2, v); b[L + SONG5.dkit] = KITS.K0;
     objs.set(TUNES.OBJ, tuneBytes([{ kit: KITS.K0 + 2, v }]));
   }
-  const dev = { objs, playing: false, writes: 0, order: [], onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
+  const dev = { objs, set54: opts.set54 ?? 127, playing: false, writes: 0, order: [], onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
   const sound = soundSide(dev);
   dev.send = (bytes) => {
@@ -387,7 +387,7 @@ export function makeMockDevice(opts = {}) {
           if (dev.show) { ok(6); return; }
           dev.put = null;
           if (p.pos !== p.len || crc32(p.buf) !== p.crc) { ok(2); return; }
-          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > (opts.set54 ?? 127) ? "rmt[54]" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
+          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > dev.set54 ? "rmt[54]" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
           if (why) { dev.lastRefusal = why; ok(2); return; }
           let buf = p.buf;
           // (contract v2: the 2.0 unit converts nothing at power-on; a v4 bank sent stays v4, a song becomes v5 when saved on the unit)

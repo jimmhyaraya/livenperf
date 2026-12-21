@@ -116,8 +116,8 @@ await t("no free place: said, and nothing changes (opened on the unit, or the un
 });
 await t("a set file on a 2.4: the kits they came from, said", async () => {
   const b = old24(), st = new Store(); await st.read(b.rq); st.fromFile(await setFile());
-  assert.deepEqual(st.carried.down, ["CONVERSION", "PARABIEN"]); assert.deepEqual(st.carried.untuned, ["HUIR DE HORA"]);
-  await st.send(b.rq); assert.equal(ref(b.dev, 0).kit, 6);
+  assert.deepEqual(st.carried.down, ["CONVERSION", "PARABIEN"]); assert.deepEqual(st.carried.untuned, []);
+  await st.send(b.rq); assert.equal(st.untuned, true); assert.equal(ref(b.dev, 0).kit, 6);
 });
 await t("a kit made on the unit while the file waited: kept, both there; the same place changed on both: asked", async () => {
   const b = unit(), st = new Store(); await st.read(b.rq); st.fromFile(await setFile());

@@ -4,7 +4,7 @@
 // Receives a context from app.js; every drop goes through app.js's own paths (pickTake5, dropSound5).
 let slot = null;                                       // the song shown (null: the selected one)
 
-import { KCOL } from "./labels.js?v=d25e8bc9";
+import { KCOL } from "./labels.js?v=f8257e52";
 const songs5 = (c) => c.st.songs.filter((s) => s && s.used && c.v5on(s));
 
 export function libPanel(c) {
@@ -28,7 +28,7 @@ export function libPanel(c) {
       h("span", { class: "n" }, n + 1), h("i", { class: "kdot", style: "background:" + kc, title: c.kindOfPlace ? c.kindOfPlace(x) || "" : "" }), h("span", { class: "nm" }, inf.name),
       x.layer ? h("span", { class: "tag" }, "+") : null, x.mute ? h("span", { class: "tag" }, "M") : null);
   });
-  const kn = c.kitNames && c.kitNames(), kit = (kn && kn[s.v5.dkit]) || `${T("v5Kit")} ${s.v5.dkit + 1}`;
+  const kn = c.kitNames && c.kitNames(), kit = (c.userKit && c.userKit(s.v5.dkit)) || (kn && kn[s.v5.dkit]) || `${T("v5Kit")} ${s.v5.dkit + 1}`;
   // the title IS the song selector: one control, in the big LNP letter (a name with accents falls back to the system font)
   const sel = hp(h("select", { class: "lpname" + (/[^\x20-\x7e]/.test(slotName(s)) ? " nolnp" : ""), title: T("lpSong"), "aria-label": T("lpSong") + ": " + T("lpTitle"), onchange: (e) => { slot = +e.target.value; c.render(); } },
     ss.map((x) => h("option", { value: x.slot, selected: x.slot === s.slot }, slotName(x)))), "snd.lp.song");

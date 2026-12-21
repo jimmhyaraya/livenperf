@@ -3,11 +3,12 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=d25e8bc9";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=d25e8bc9";
-import { encodeVel, decodeVel } from "./glo.js?v=d25e8bc9";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=d25e8bc9";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=d25e8bc9";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=f8257e52";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=f8257e52";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningOf } from "./kits.js?v=f8257e52";
+import { encodeVel, decodeVel } from "./glo.js?v=f8257e52";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=f8257e52";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=f8257e52";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
@@ -195,6 +196,8 @@ export function validObject(id, d, s3 = false) {
     for (let g = 0; g < LNP.UGR; g++) { const p = S.ugr + g * LNP.UGR_SIZE; if (d[p] >= 1 && d[p] <= 16 && d[p + 1] >= SDIV.length) return "groove div"; }
     return null;
   }
+  if (id === KITS.OBJ) return !d.length || (d.length === KITS.SIZE && String.fromCharCode(...d.subarray(0, 4)) === "UKT1" && d[4] === KITS.N && d[5] === KITS.REC) ? null : "user kits";   // (2.5 spec, point 7)
+  if (id === TUNES.OBJ) return d.length === TUNES.SIZE && String.fromCharCode(...d.subarray(0, 4)) === "DTW2" ? null : "tunings";
   if (id === 50) return d.length === 32 ? null : "favourites length";
   if ((id === 6 || id === 7) && d.length && (d.length !== 3080 || v.getUint32(0, true) !== 0x31425055 || v.getUint16(4, true) !== 192 || v.getUint16(6, true) !== 16)) return "user bank";   // (editor.c: up_bank_t)
   if (s3 && id >= 52 && id < (s3 >= 4 ? 69 : 64)) {           // (1.4: "UPB3" + 42 records of 90 B)
@@ -282,7 +285,24 @@ export function makeMockDevice(opts = {}) {
   ENGS = opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
   if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || (opts.engines === "all" ? NENGF : 27)) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
-  const dev = { objs, playing: false, writes: 0, onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
+  if (opts.kits) { if (!objs.has(KITS.OBJ)) objs.set(KITS.OBJ, new Uint8Array(0)); if (!objs.has(TUNES.OBJ)) objs.set(TUNES.OBJ, tuneBytes([])); }   // (2.5)
+  // (2.5, lnp_dtw_tidy) every write of the settings frees the rows no stored bank names
+  const tidy = () => {
+    const rows = tuneRows(objs.get(TUNES.OBJ)), L = SONG_LAY[5], named = new Set();
+    for (const id of [41, 42]) for (let o = 0, d = objs.get(id); d && o + L.size <= d.length; o += L.size) {
+      const f = { kit: d[o + SONG5.dkit], row: d[o + TUNES.ROW], sig: d[o + TUNES.SIG] };
+      if (d[o] === LNP.USED && d[o + 1] === 5 && tuningOf(f, rows)) named.add(f.row - 1);
+    }
+    objs.set(TUNES.OBJ, tuneBytes(rows.map((x, r) => (named.has(r) ? x : null))));
+  };
+  if (opts.kits === "demo") {                                  // (?demo&fw=2.5: two user kits, song 1 on K3 with a tuning of its own, song 2 on K1)
+    const kit = (name, from) => { const r = new Uint8Array(KITS.REC); r.set([KITS.USED, from, 1]); for (let i = 0; i < name.length; i++) r[4 + i] = name.charCodeAt(i); for (let i = 0; i < 16; i++) r[12 + i * 3] = from; return r; };
+    objs.set(KITS.OBJ, kitBytes(Array.from({ length: KITS.N }, (_, i) => (i === 0 ? kit("BOOMY", 6) : i === 2 ? kit("909MIX", 1) : null))));
+    const b = objs.get(41), L = SONG_LAY[5].size, v = new Array(16).fill(0); v[0] = 3;
+    b[SONG5.dkit] = KITS.K0 + 2; b[TUNES.ROW] = 1; b[TUNES.SIG] = tuneSig(KITS.K0 + 2, v); b[L + SONG5.dkit] = KITS.K0;
+    objs.set(TUNES.OBJ, tuneBytes([{ kit: KITS.K0 + 2, v }]));
+  }
+  const dev = { objs, set54: opts.set54 ?? 127, playing: false, writes: 0, order: [], onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
   const sound = soundSide(dev);
   dev.send = (bytes) => {
@@ -348,7 +368,7 @@ export function makeMockDevice(opts = {}) {
       case CMD.BK_PUT: {
         const op = r.b(), id = r.b(), ok = (rc) => reply(CMD.BK_PUT, [op, id, rc]);
         if (op === 0) {
-          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + (opts.s3 >= 4 ? 2 : opts.s3 ? 7 : LNP.BANKS)) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.s3 >= 4 && id === 96) || (opts.vel && id === 97) || (opts.u2 && id >= 52 && id < (opts.s3 >= 4 ? (opts.board === 1 ? 69 : 65) : opts.s3 ? 64 : 62))) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
+          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + (opts.s3 >= 4 ? 2 : opts.s3 ? 7 : LNP.BANKS)) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.s3 >= 4 && id === 96) || (opts.vel && id === 97) || (opts.kits && (id === KITS.OBJ || id === TUNES.OBJ)) || (opts.u2 && id >= 52 && id < (opts.s3 >= 4 ? (opts.board === 1 ? 69 : 65) : opts.s3 ? 64 : 62))) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
           if (dev.show) { ok(6); return; }
           if (id >= 52 && id < 64 && !objs.has(id)) { ok(5); return; }
           const len = u35dec(r), crc = u35dec(r);
@@ -367,11 +387,11 @@ export function makeMockDevice(opts = {}) {
           if (dev.show) { ok(6); return; }
           dev.put = null;
           if (p.pos !== p.len || crc32(p.buf) !== p.crc) { ok(2); return; }
-          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
+          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > dev.set54 ? "rmt[54]" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
           if (why) { dev.lastRefusal = why; ok(2); return; }
           let buf = p.buf;
           // (contract v2: the 2.0 unit converts nothing at power-on; a v4 bank sent stays v4, a song becomes v5 when saved on the unit)
-          objs.set(id, buf); dev.writes++; ok(0); return;
+          objs.set(id, buf); dev.writes++; dev.order.push(id); if (opts.kits && [1, 9, 10, KITS.OBJ, TUNES.OBJ].includes(id)) tidy(); ok(0); return;
         }
         dev.put = null; ok(0); return;
       }

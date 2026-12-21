@@ -2,13 +2,14 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5 } from "./format.js?v=d25e8bc9";
-import { userLayout } from "./soundfile.js?v=d25e8bc9";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, crc32, DeviceError } from "./proto.js?v=d25e8bc9";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5 } from "./format.js?v=f8257e52";
+import { userLayout } from "./soundfile.js?v=f8257e52";
+import { KITS, TUNES, kitSlots, kitBytes, tuneRows, tuneBytes, tuningOf, carryDrums } from "./kits.js?v=f8257e52";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, crc32, DeviceError } from "./proto.js?v=f8257e52";
 
 const PATS = 51;                        // (0.9) the pattern bank: read and sent with the songs (before them) when the unit has it
 // the objects of a layout's unit (1.4: songs in 41..47; before, 41..49)
-const idsOf = (L) => [PATS, ...songIds(L), LNP.OBJ_SETLIST];
+const idsOf = (L) => [KITS.OBJ, PATS, ...songIds(L), TUNES.OBJ, LNP.OBJ_SETLIST];   // (2.5: the user drum kits first, the banks' tunings after them all: backup.js)
 const ANY_IDS = idsOf(SONG_LAY[2]);     // (every id either layout may have)
 const eq = (a, b) => a && b && a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -21,9 +22,17 @@ function merge3(old, mine, theirs) {
   for (let i = 0; i < out.length; i++) { const m = old[i] ^ mine[i]; if (m) out[i] = (theirs[i] & ~m) | (mine[i] & m); }
   return out;
 }
+// the drums of the working songs as kits.js takes them, and back into the songs (byte 199 / 200 of their v5 record)
+const drumsOf = (songs) => songs.filter((s) => s && s.used && s.v5).map((s) => ({ s, name: s.name, kit: s.v5.dkit, row: s.rec5 ? s.rec5[TUNES.ROW] : 0, sig: s.rec5 ? s.rec5[TUNES.SIG] : 0 }));
+function drumsBack(refs) {
+  for (const f of refs) {
+    f.s.v5.dkit = f.kit;
+    if (f.s.rec5 && (f.s.rec5[TUNES.ROW] !== f.row || f.s.rec5[TUNES.SIG] !== f.sig)) { f.s.rec5 = Uint8Array.from(f.s.rec5); f.s.rec5[TUNES.ROW] = f.row; f.s.rec5[TUNES.SIG] = f.sig; }
+  }
+}
 function shown(id, d, L) {
   const strip = (o) => JSON.stringify(o, (k, v) => (k === "raw" || k === "len" || k === "rsv" ? undefined : v));
-  if (id === PATS) return d ? d.join(",") : "";
+  if (id === PATS || id === KITS.OBJ) return d ? d.join(",") : "";
   return id === LNP.OBJ_SETLIST ? strip(decodeSetobj(d)) : strip(decodeBank(d, id - LNP.OBJ_SONG0, L));
 }
 // a v4 song shown as v5: its part 1's LINKed tracks (dry bits 3..5) are LAYER partners (the first two, a pair; contract v2 HOW).
@@ -49,6 +58,9 @@ export class Store {
     this.setobj = decodeSetobj(null);
     this.pbank = null;                  // the pattern bank's bytes (null: none yet), pbankOn: the unit has object 51
     this.pbankOn = false;
+    this.kits = null;                   // (2.5) the user kits' and the drum tunings' bytes (null: the unit or file has no such object)
+    this.tunes = null;
+    this.carried = null;                // what became of the drums of a file opened on a unit: {down, empty, untuned: names}
     this.base = new Map();              // id -> the bytes as last read from / sent to the device (or loaded from a file)
     this.source = null;                 // "device" | "file" | null
     this.devCrc = new Map();
@@ -60,13 +72,22 @@ export class Store {
   // a song's bank and its place there, as this unit keeps them
   songAt(k) { return { id: LNP.OBJ_SONG0 + Math.floor(k / this.lay.perBank), i: k % this.lay.perBank, size: this.lay.size }; }
   bankBytes(b) { return encodeBank(this.songs.slice(b * this.lay.perBank, (b + 1) * this.lay.perBank), this.lay); }
-  objectBytes(id) { return id === PATS ? this.pbank : id === LNP.OBJ_SETLIST ? encodeSetobj(this.setobj) : this.bankBytes(id - LNP.OBJ_SONG0); }
+  objectBytes(id) { return id === PATS ? this.pbank : id === KITS.OBJ ? this.kits : id === TUNES.OBJ ? this.tunesOver(this.base.get(id)) : id === LNP.OBJ_SETLIST ? encodeSetobj(this.setobj) : this.bankBytes(id - LNP.OBJ_SONG0); }
+  // a tuning table with the rows the working songs name in it (the others as they are: the unit frees them itself)
+  tunesOver(d) {
+    if (!this.tunes) return null;
+    const mine = tuneRows(this.tunes), rows = tuneRows(d);
+    for (const f of drumsOf(this.songs)) if (tuningOf(f, mine)) rows[f.row - 1] = mine[f.row - 1];
+    return tuneBytes(rows);
+  }
   // the objects whose bytes differ from what the device has
-  changed() { return this.ids.filter((id) => !this.bad.has(id) && (id !== PATS || (this.pbankOn && this.pbank)) && !eq(this.objectBytes(id), this.base.get(id))); }
+  changed() { return this.ids.filter((id) => !this.bad.has(id) && (id !== PATS || (this.pbankOn && this.pbank)) && (id !== KITS.OBJ && id !== TUNES.OBJ || (this.objectBytes(id) || []).length + (this.base.get(id) || []).length > 0) && !eq(this.objectBytes(id), this.base.get(id))); }
   // a length the firmware stores: a bank 0 or 3,840; the setlist 0, one of its older sizes, or the current one
   static knownLength(id, len, L = SONG_LAY[2]) {
     const S = LNP.SETOBJ;
     if (id === PATS) return len === 0 || len === PBANK.SIZE;
+    if (id === KITS.OBJ) return len === 0 || len === KITS.SIZE;
+    if (id === TUNES.OBJ) return len === TUNES.SIZE;
     return len === 0 || (id === LNP.OBJ_SETLIST ? [S.ugr, S.ped, S.ext, S.size, S.sizeRmt, S.sizeFad].includes(len) : len === L.bank);
   }
   get dirty() { return !!this.source && this.changed().length > 0; }   // (nothing read or opened yet: nothing to lose)
@@ -88,6 +109,7 @@ export class Store {
     for (let g = 0; g < LNP.UGR; g++) if (diff(S.ugr + g * 32, S.ugr + (g + 1) * 32)) n++;      // a groove
     if (diff(5, 8) || diff(S.ped, cur.length)) n++;                               // pedals and play
     if (this.pbankOn && this.pbank && !eq(this.pbank, this.base.get(PATS))) n++;   // the pattern bank
+    if (this.kits) { const b = kitSlots(this.base.get(KITS.OBJ)); kitSlots(this.kits).forEach((k, i) => { if (!(k ? eq(k, b[i]) : !b[i])) n++; }); }   // a user kit
     return n;
   }
   setObjects(objs, L = this.lay) {      // Map id -> bytes (missing: empty), its song banks in layout L
@@ -101,6 +123,8 @@ export class Store {
     link4to5(this.songs, this.setobj);
     const pb = objs.get(PATS);
     this.pbank = pb && pb.length === PBANK.SIZE ? Uint8Array.from(pb) : null;
+    this.kits = objs.has(KITS.OBJ) ? Uint8Array.from(objs.get(KITS.OBJ)) : null;
+    this.tunes = objs.has(TUNES.OBJ) ? Uint8Array.from(objs.get(TUNES.OBJ)) : null;
     this.base = new Map(idsOf(L).map((id) => [id, objs.get(id) && objs.get(id).length ? objs.get(id) : null]));
   }
   // keep: the working copy stays (changes not sent yet); only what the device has is read, to compare with
@@ -117,6 +141,10 @@ export class Store {
     let done = 0;
     const objs = new Map();
     for (const it of items) if (it.len && !bad.has(it.id)) objs.set(it.id, await bkRead(rq, it, (n) => progress((done += n) / total)));
+    // (2.5) nobody's empty kit object is a unit without one
+    for (const it of items) if (it.id === KITS.OBJ && !it.len) objs.set(it.id, new Uint8Array(0));
+    // the working copy's drums for this unit (its kits full: said, nothing changes)
+    const refs = keep ? drumsOf(this.songs) : [], car = keep ? this.carry(refs, objs.get(KITS.OBJ), objs.get(TUNES.OBJ)) : null;
     this.info = info;
     this.lay = L;
     this.bad = bad;
@@ -129,31 +157,55 @@ export class Store {
     // the base is what the device has, as the editor writes it (its own load fills in the same defaults: a song's
     // parts never stored read as part 1), so only what the person changes counts and is sent
     for (const id of this.ids) this.base.set(id, this.objectBytes(id));
-    if (work) Object.assign(this, work);
+    this.carried = null;
+    if (work) { Object.assign(this, work); this.take(refs, car); }
     for (const id of bad) if (isSongId(id)) for (let i = 0; i < L.perBank; i++) { const s = this.songs[(id - LNP.OBJ_SONG0) * L.perBank + i]; if (s) s.bad = true; }
     return info;
+  }
+  // the working songs' drums from the working kits and tunings to a unit's (its objects 100 and 99, undefined: it has none)
+  carry(refs, kits, tunes) {
+    return carryDrums(refs, { kits: this.kits && kitSlots(this.kits), rows: this.tunes && tuneRows(this.tunes) }, { kits: kits ? kitSlots(kits) : null, rows: tunes ? tuneRows(tunes) : null });
+  }
+  take(refs, car) {
+    drumsBack(refs);
+    this.kits = car.kits && kitBytes(car.kits); this.tunes = car.rows && tuneBytes(car.rows);
+    this.carried = car.down.length || car.empty.length || car.untuned.length ? { down: car.down, empty: car.empty, untuned: car.untuned } : null;
   }
   // banks first, the setlist last; a slot in the set that points to an empty song is dropped (the device does it too)
   // force: write even when the device changed since it was read (W-B1: otherwise error "changedOnDevice").
   // A failure in the middle tells what was written (error.done): banks go before the set, so that state is valid
   async send(rq, progress = () => {}, force = false) {
     this.setobj.set.slot = this.setobj.set.slot.filter((k) => this.songs[k] && this.songs[k].used);
-    const ord = (id) => (id === PATS ? -1 : id === LNP.OBJ_SETLIST ? 1 : 0);   // (the patterns before the songs that name them)
+    const ord = (id) => (id === KITS.OBJ ? -2 : id === PATS ? -1 : id === TUNES.OBJ ? 0.5 : id === LNP.OBJ_SETLIST ? 1 : 0);   // (the patterns before the songs that name them)
     this.setTrimmed = false;
+    // (2.4) a song sent whose drum tuning (its row and signature, bytes 199 / 200 of its record) this unit's banks do not name: the
+    // table is not in the file it came from, so its drums may play untuned here
+    const tune = (r) => (r && r[0] === LNP.USED && r[1] === 5 && r[199] ? r[199] + "." + r[200] : null), L5 = this.lay, known = new Set();
+    const recs = (d) => (d && L5.v === 5 ? Array.from({ length: L5.perBank }, (_, i) => d.subarray(i * L5.size, (i + 1) * L5.size)) : []);
+    for (const id of this.songIds) for (const r of recs(this.base.get(id))) known.add(tune(r));
+    this.untuned = false;
     const ids = this.changed().sort((a, b) => ord(a) - ord(b));
     if (!ids.length) return ids;
+    this.untuned = this.source === "device" && !this.tunes && ids.filter(isSongId).some((id) => recs(this.objectBytes(id)).some((r) => tune(r) && !known.has(tune(r))));
     if (this.source === "device" && !force) {
       const now = new Map((await bkList(rq)).map((it) => [it.id, it.crc]));
       let moved = ids.filter((id) => (now.get(id) ?? 0) !== (this.devCrc.get(id) ?? 0));
       // what changed there may be only what the editor does not show (the FM-1 keeps its SHOW state, the PUNCH effect,
       // its own marks in the setlist): taken in silently, the person's edits on top; anything the editor shows: asked
       const quiet = [];
+      moved = moved.filter((id) => id !== TUNES.OBJ);            // (the unit frees and fills rows itself; it is read again when its turn comes)
       for (const id of moved) {
         const it = { id, len: (await bkList(rq)).find((x) => x.id === id)?.len ?? 0, crc: now.get(id) };
         if (!Store.knownLength(id, it.len, this.lay)) continue;
         let d = null;
         try { d = it.len ? await bkRead(rq, it) : null; }
         catch (e) { if (e.key === "stale") e.key = "staleSend"; throw e; }   // (QA: it changed while sending, not reading)
+        if (id === KITS.OBJ) {                                    // (place by place: what the person changed over what the unit has now; the same one changed on both: asked)
+          const was = kitSlots(this.base.get(id)), mine = kitSlots(this.kits), now = kitSlots(d), is = (a, b) => (a ? eq(a, b) : !b);
+          if (now.some((k, i) => !is(k, was[i]) && !is(mine[i], was[i]) && !is(k, mine[i]))) continue;
+          this.kits = kitBytes(now.map((k, i) => (is(mine[i], was[i]) ? k : mine[i])));
+          this.devRaw.set(id, d); this.devCrc.set(id, it.crc); this.base.set(id, d); quiet.push(id); continue;
+        }
         if (shown(id, d, this.lay) !== shown(id, this.devRaw.get(id) || null, this.lay)) continue;
         if (id === PATS) { this.devRaw.set(id, d); this.devCrc.set(id, it.crc); quiet.push(id); continue; }   // (the same bytes)
         // (QA Web QW-D1) a 3-way merge, bit by bit: what the person changed since the read (mine vs. as read) stays theirs,
@@ -178,13 +230,18 @@ export class Store {
     const total = blobs.reduce((s, [, d]) => s + d.length, 0) || 1;
     let done = 0;
     const written = [];
-    for (const [id, d] of blobs) {
+    for (const [id, d0] of blobs) {
+      let d = d0;
+      if (id === TUNES.OBJ && this.source === "device") {        // (over the table as it is now: the banks just written freed and kept rows of their own)
+        try { const it = (await bkList(rq)).find((x) => x.id === id); if (it && it.len) d = this.tunesOver(await bkRead(rq, it)); }
+        catch (e) { e.done = written; e.left = ids.filter((x) => !written.includes(x)); throw e; }
+      }
       let on = d;                                            // (what the unit has now)
       try {
         if (id === LNP.OBJ_SETLIST) on = await bkWriteSet(rq, d, (n) => progress((done += n) / total));
         else await bkWrite(rq, id, d, (n) => progress((done += n) / total));
       } catch (e) { e.done = written; e.left = ids.filter((x) => !written.includes(x)); throw e; }
-      if (on !== d) { this.setobj = decodeSetobj(on); this.setTrimmed = true; }   // (a unit before 2.4: what it does not take left out, said)
+      if (on !== d) { this.setobj = decodeSetobj(on); this.setTrimmed = setLeftOut(d, on); }   // (a unit before 2.4: what it does not take left out, said)
       this.base.set(id, on);
       this.devCrc.set(id, crc32(on)); this.devRaw.set(id, on);
       written.push(id);
@@ -218,10 +275,17 @@ export class Store {
     // (1.4.1) songs as references go to no older unit (their sounds are only named there): update the unit first
     // (2.0) likewise v5 (the drums with the song) to a unit with v4 or older; a v4 file onto a v5 unit is converted (v4 -> v5)
     if (this.source === "device" && F.v >= 4 && this.lay.v < F.v) throw Object.assign(new Error("songsNewer"), { key: "fileSongsNewer", fw: F.v >= 5 ? "2.0" : "1.4.1" });
+    const was = { ...this };
     const conv = this.source === "device" && F.v !== this.lay.v && this.lay.v === 5 ? convertSongs(objs, this.lay) : objs;
     if (this.source !== "device") this.lay = F;
     this.setObjects(conv, this.source === "device" && conv !== objs ? this.lay : F);
-    if (this.source === "device") this.base = base;
+    this.carried = null;
+    if (this.source === "device") {
+      const refs = drumsOf(this.songs);
+      try { this.take(refs, this.carry(refs, was.kits, was.tunes)); }
+      catch (e) { Object.assign(this, was); throw e; }           // (16 kits, all taken: nothing changes)
+      this.base = base;
+    }
     else this.source = "file";
     // a file without the faders (or older) on a unit that has them: the unit's stay (a file never resets what it lacks)
     if (devSet && prev.fad && !this.setobj.fad) {

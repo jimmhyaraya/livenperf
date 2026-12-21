@@ -178,8 +178,15 @@ export class Store {
     this.setobj.set.slot = this.setobj.set.slot.filter((k) => this.songs[k] && this.songs[k].used);
     const ord = (id) => (id === KITS.OBJ ? -2 : id === PATS ? -1 : id === TUNES.OBJ ? 0.5 : id === LNP.OBJ_SETLIST ? 1 : 0);   // (the patterns before the songs that name them)
     this.setTrimmed = false;
+    // (2.4) a song sent whose drum tuning (its row and signature, bytes 199 / 200 of its record) this unit's banks do not name: the
+    // table is not in the file it came from, so its drums may play untuned here
+    const tune = (r) => (r && r[0] === LNP.USED && r[1] === 5 && r[199] ? r[199] + "." + r[200] : null), L5 = this.lay, known = new Set();
+    const recs = (d) => (d && L5.v === 5 ? Array.from({ length: L5.perBank }, (_, i) => d.subarray(i * L5.size, (i + 1) * L5.size)) : []);
+    for (const id of this.songIds) for (const r of recs(this.base.get(id))) known.add(tune(r));
+    this.untuned = false;
     const ids = this.changed().sort((a, b) => ord(a) - ord(b));
     if (!ids.length) return ids;
+    this.untuned = this.source === "device" && !this.tunes && ids.filter(isSongId).some((id) => recs(this.objectBytes(id)).some((r) => tune(r) && !known.has(tune(r))));
     if (this.source === "device" && !force) {
       const now = new Map((await bkList(rq)).map((it) => [it.id, it.crc]));
       let moved = ids.filter((id) => (now.get(id) ?? 0) !== (this.devCrc.get(id) ?? 0));
