@@ -1,0 +1,595 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* OBX (LIVEnPERF Yei Edition, 2026-12-21): J-OBX's engine, engine 19 (core.h ENGI_OBX), written for the Yei Edition,
+ * from scratch, in fixed point. Inspired by a classic 1980 eight-voice American polysynth: two oscillators a voice
+ * (saw, pulse, both, or a triangle with neither; the second synced to the first, its pitch swept by the filter
+ * envelope), noise, a 2-pole (12 dB) state-variable low-pass, its signature, or a 4-pole (24 dB) one, a filter
+ * envelope of its own beside the amplitude's, one LFO (sine, square, S&H) to the pitch, the pulse width and the
+ * filter, UNISON, and the voices never quite alike: each a little off in pitch and cutoff, and wandering (DRIFT).
+ *   WAV1  oscillator 1: TRI, SAW, PLS, S+P (bit 0 the saw, bit 1 the pulse, as the panel's two switches; neither: a
+ *         triangle). The pulse's width: PW (P_ED_FX, as J-MINI / J-PRO / J-C80) and the track's SHP (LFO > SHP: PWM)
+ *   WAV2  oscillator 2, the same
+ *   FRQ2  oscillator 2 above oscillator 1, in semitones (-24 .. +36)
+ *   DET   .. and in cents (0 .. 60): the two saws' slow beat
+ *   CUT   the filter's cutoff; RES its resonance (neither mode self-oscillates, as the original)
+ *   MIX   the oscillators' balance: 0 oscillator 1 alone, 64 both at full level, 127 oscillator 2 alone
+ *   FENV  the filter envelope's amount to the cutoff, signed (full: 94 steps, 6.7 octaves)
+ * The rest of the sound is in track parameters the Yei's other synths leave alone (their ids are the retired
+ * DIGITAL's operator values, 0..127 each, kept by every store: core.h P_FM1_ATK ..; and ANALOG's filter TYPE):
+ *   OBX_FATK FDEC FSUS FREL   the filter envelope: an ADSR, the attack an RC's curve (towards 1.3, cut at 1), times
+ *                             as the amplitude envelope's (ENV_EXP)
+ *   OBX_TRK    the cutoff's keyboard tracking, 0 .. 127: none .. 1 : 1 (by the key: RANGE does not move the filter)
+ *   OBX_SYNC   oscillator 2 hard-synced to oscillator 1 (0 / 1)
+ *   OBX_NOISE  white noise into the filter, its level
+ *   OBX_PENV   F-ENV: the filter envelope to oscillator 2's pitch, 2/7 semitone a step (42 an octave, 126 three):
+ *              the sync sweep
+ *   OBX_LDST   the oscillators the LFO's vibrato and PWM reach: 0 both, 1 oscillator 1, 2 oscillator 2
+ *   OBX_DRIFT  the voices' differences: a fixed offset per voice of each oscillator's pitch (full: +-8 cents) and of
+ *              the cutoff (+-5 steps), and a slow wander of the pitch (+-4 cents, 0.07 .. 0.27 Hz, each its own)
+ *   OBX_POLE   (P_FTYPE) 0: the 2-pole filter, 1: the 4-pole
+ * The amplitude envelope, the LFO, glide, UNISON with its detune, SPREAD (the voices left and right of PAN: the
+ * original's pan trimmers) are the track's. The track's ENV > FLT plays no part here (FENV is the filter's own
+ * envelope) and a hard key does not open the filter (voice.c's accent is taken out: no velocity on the original).
+ * The vibrato is the engine's own sum: voice.c's LFO > PIT part (1/16 semitone steps, 63 = 12 semitones) is taken
+ * out again and put back squared and fine (1/256 semitone): 63 still an octave, 8 a fifth of a semitone, 4 five
+ * cents, so the knob's low end is a string player's vibrato. The MOD wheel adds a 5.5 Hz vibrato, +-50 cents at 127,
+ * as on the Yei's other synths, made here too (voice.c's list of engines for it must not name OBX: twice the depth).
+ *
+ * The DSP:
+ *   oscillators  band-limited saws (dsp.c's polyBLEP), the pulse two of them (1.5x: a little over the saw, as the
+ *                chip's), the triangle plain. SYNC: oscillator 2 restarts where oscillator 1 wrapped, inside the
+ *                sample (a divide a cycle), and the step that makes is band-limited too: its polyBLEP before the
+ *                step goes into the sample before (the mix runs one sample late for it)
+ *   mixer        each oscillator at half scale, MIX's gains ramped over the block; another wave on a sounding
+ *                voice: the old one down to 0 in a block, the new one up in the next (no click)
+ *   drive        tanh of half the mix: the two saws' peaks a little rounder, one oscillator all but clean
+ *   12 dB        the trapezoidal (zero-delay) state-variable filter, its low-pass output: v1 = a1 (ic1 + g v3),
+ *                v2 = ic2 + g v1 (Simper). Coefficients Q16 on signals << 7 (mulq16): a slow sweep at a low cutoff
+ *                neither steps nor sticks. Damping 1.8 .. 0.12 (Q 0.55 .. 8), exponential in RES
+ *   24 dB        four one-pole stages (TPT), the feedback solved with no delay (u = (x - k S) / (1 + k G^4)): the
+ *                resonance stays in tune and stable up to the top; k 0 .. 3.6, half of the low end it takes given
+ *                back
+ *   cutoff       tan(pi fc / FS) by the pitch table (30 Hz .. 16 kHz) and tan's series (obx_g); when it moves, four
+ *                times a block (every 8 samples), in between the blocks' values
+ * Voice state: ph[0] ph[1] the oscillators; s[0..3] the filter (12 dB: s[0] s[1]; kept over a retrigger: .keep, and
+ * s[2] s[3] left alone by note_on), s[4] the filter envelope (Q24) and two flags, s[5] the last block's cutoff + 1
+ * (0: none), s[6] the mix's last sample. The part's state (the gains' ramps, the knobs' glides, the LFO as voice.c
+ * used it, the drift's clock, the noise) in its engine memory (engines.c eng_mem: no RAM of its own). */
+
+#define OBX_FATK P_FM1_ATK
+#define OBX_FDEC P_FM1_DEC
+#define OBX_FSUS P_FM1_SUS
+#define OBX_FREL P_FM1_REL
+#define OBX_TRK P_FM1_LEVEL
+#define OBX_SYNC P_FM2_ATK
+#define OBX_NOISE P_FM2_DEC
+#define OBX_PENV P_FM2_REL
+#define OBX_LDST P_FM3_ATK
+#define OBX_DRIFT P_FM3_DEC
+#define OBX_POLE P_FTYPE
+
+static const char *const N_OBX_W[] = {"TRI", "SAW", "PLS", "S+P"};
+
+#define OBX_FE_VAL 0x1FFFFFF           /* s[4]: the filter envelope, Q24 (up to 1 << 24) */
+#define OBX_FE_ATK (1 << 25)           /* .. in its attack */
+#define OBX_FE_P4 (1 << 26)            /* .. the filter the states are the 4-pole's */
+#define OBX_FE_TOP 21810381            /* the attack's target: 1.3 (Q24) */
+#define OBX_CGL 256                    /* CUT's glide, q8 a block (eng_ladder.c YEI_CGL: a CC's jump takes ~90 ms) */
+#define OBX_RGL 512                    /* RES's (as eng_phase.c YEI_SWG: ~45 ms) */
+#define OBX_FGL 170                    /* FENV's: the cutoff under it no faster than under CUT (x 1.5) */
+#define OBX_GST 4096                   /* a gain's (MIX): Q15 a block, 6 ms the whole way */
+#define OBX_VIB 17140913u              /* the MOD wheel's vibrato: 5.5 Hz (a turn = 2^32, a block = CTL samples) */
+
+/* the part's state (its engine memory: zeroed when another engine's was there) */
+typedef struct {
+    uint8_t on, w[2];                  /* set up; the waves sounding (WAV1 / WAV2 once the old one faded) */
+    int32_t ga[2], gb[2];              /* the oscillators' gains at the block's start and end (Q15) */
+    int32_t cutg, resg, feg;           /* CUT, RES and FENV where they glide (q8) */
+    int32_t lfo, lfo_used;             /* the LFO as voice.c takes it next block, and as it did this one (Q15) */
+    uint32_t tick;                     /* blocks: the drift's clock */
+    uint32_t vib;                      /* the MOD wheel's vibrato: its sine's phase */
+    int32_t mwq;                       /* .. its depth now (1/256 semitone) */
+    int32_t nz;                        /* the noise */
+} obx_part_t;
+ENG_MEM_FITS("OBX", sizeof(obx_part_t));
+static inline obx_part_t *obx_part(const track_t *t)
+{
+    return (obx_part_t *)ENG_MEM(t >= &trk[0] && t < &trk[NPART] ? t - trk : 0);
+}
+
+/* the voices' differences (OBX_DRIFT), by the voice's number: oscillator 1's and 2's pitch, the cutoff (+-64), the
+ * wander's rate (a turn's part a block) and where oscillator 2 starts against oscillator 1 (0.10 .. 0.40 of a turn:
+ * never together, never opposite, each voice its own, so UNISON's voices differ too) */
+static const int8_t OBX_DP1[NVOICE] = {-23, 41, 7, -52, 30, -11, 58, -37};
+static const int8_t OBX_DP2[NVOICE] = {35, -18, -49, 22, -60, 47, -5, 12};
+static const int8_t OBX_DC[NVOICE] = {18, -44, 55, -9, -30, 39, -62, 25};
+static const uint32_t OBX_WR[NVOICE] = {218162u, 380225u, 289844u, 529822u, 455024u, 641917u, 835249u, 719935u};
+static const uint32_t OBX_PH2[NVOICE] = {0x40000000u, 0x2147AE14u, 0x5EB851EBu, 0x30A3D70Au,
+                                         0x4F5C28F5u, 0x1999999Au, 0x66666666u, 0x3851EB85u};
+
+static void obx_note_on(track_t *t, voice_t *v)
+{
+    uint32_t i, any = 0;
+    if (!v->env && !v->env_out) {                     /* a fresh note */
+        v->ph[0] = 0;
+        v->ph[1] = OBX_PH2[(uint32_t)(v - t->v) % NVOICE];
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = 0;
+        v->s[4] = t->p[OBX_POLE] ? OBX_FE_P4 : 0;
+        v->s[5] = v->s[6] = 0;
+        for (i = 0; i < NVOICE; i++)
+            any |= &t->v[i] != v && t->v[i].active;
+        if (!any)
+            obx_part(t)->on = 0;                      /* the first of a phrase: the glides from the knobs (obx_block) */
+    }
+    v->s[4] |= OBX_FE_ATK;                            /* the filter envelope: its attack, from where it is */
+    obx_part(t)->lfo = mulq15(t->lfo_val, t->lfo_fade);   /* (a phrase's first note set the LFO's DELAY off again) */
+}
+
+/* the wave w at phase ph, plain: the step SYNC makes is measured on it */
+static inline int32_t obx_naive(uint32_t w, uint32_t ph, uint32_t pw)
+{
+    int32_t s = (int32_t)(ph >> 16) - 32768, q;
+    if (!w)
+        return osc_tri(ph);
+    if (w == 1u)
+        return s;
+    q = (s - ((int32_t)((ph + pw) >> 16) - 32768)) >> 1;
+    q += q >> 1;
+    return w == 2u ? q : s + q;
+}
+/* .. band-limited: the saw, the pulse (two saws, 1.5x), both, or the triangle */
+static inline int32_t obx_osc(uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw)
+{
+    int32_t s, q;
+    if (!w)
+        return osc_tri(ph);
+    s = osc_saw(ph, inc);
+    if (w == 1u)
+        return s;
+    q = (s - osc_saw(ph + pw, inc)) >> 1;
+    q += q >> 1;
+    return w == 2u ? q : s + q;
+}
+/* the pulse's width of a shape (0..127 << 8, 64 << 8 the square): 4 % .. 96 % */
+static inline uint32_t obx_pw(int32_t sh)
+{
+    return 0x80000000u + (uint32_t)(clamp(sh - (64 << 8), -15000, 15000) * 131072);
+}
+
+/* g = tan(pi fc / FS), Q24, of a cutoff 0..127 << 8 (30 Hz .. 16 kHz, as CUTOFF_HZ): the cutoff as a pitch (30 Hz is
+ * 360.1 sixteenths of a semitone, a step 13.695 of them) through the pitch table, the fraction of a sixteenth too,
+ * then tan's series x + x^3 / 3 + 2 x^5 / 15 + 17 x^7 / 315; past x = 0.5 (7 kHz) by the half angle, 2 t / (1 - t^2)
+ * (a divide). Within 0.03 % all the way, never falling */
+static int32_t obx_g(int32_t cut)
+{
+    uint32_t q = (uint32_t)clamp(cut, 0, 127 << 8) * 3506u + 6554u, p = 360u + (q >> 16), inc;
+    int32_t x, x2, t, half = 0;
+    inc = p > 2047u ? pitch_inc(p - 192u) << 1 : pitch_inc(p);
+    inc += (uint32_t)mulq16(mulq16((int32_t)inc, q & 0xFFFFu), 237);   /* (2^(1/192) - 1 = 237 / 65536) */
+    x = mulq16((int32_t)inc, 804) + (int32_t)(inc >> 18);              /* pi inc / 2^32, Q24 */
+    if (x > 1 << 23)
+        half = 1, x >>= 1;
+    x2 = ((x >> 9) * (x >> 9)) >> 14;                 /* x^2, Q16 (x < 0.58) */
+    t = mulq16(x, (uint32_t)x2);                      /* x^3 */
+    x += t / 3;
+    t = mulq16(t, (uint32_t)x2);                      /* x^5 */
+    x += t * 2 / 15;
+    x += mulq16(t, (uint32_t)x2) * 17 / 315;          /* x^7 */
+    if (half) {
+        t = ((x >> 9) * (x >> 9)) >> 6;               /* t^2, Q24 */
+        x = (int32_t)((((uint32_t)x << 8) / (uint32_t)(((1 << 24) - t) >> 9)) << 8);
+    }
+    return x;
+}
+
+/* the 12 dB filter's damping (Q12) of RES 0..127 << 8: 1.8 .. 0.12, a factor 2 every quarter of the way */
+static inline int32_t obx_k2(int32_t res)
+{
+    static const int16_t K[5] = {7400, 3700, 1850, 925, 480};
+    int32_t i = clamp(res, 0, (127 << 8) - 1) * 4 / (127 << 8), f = res * 4 - i * (127 << 8);   /* f: 0 .. 127 << 8 */
+    return K[i] + (K[i + 1] - K[i]) * (f >> 5) / 1016;
+}
+
+/* once a block, before the part's voices: the oscillators' gains (MIX, and a change of wave: the old one down, then
+ * the new one up), the knobs' glides, the LFO's value voice.c made this block's pitch and shape with */
+static void obx_block(track_t *t)
+{
+    static const int16_t WG[4] = {32767, 32767, 32767, 21000};   /* (S+P: the two at 0.64) */
+    obx_part_t *ps = obx_part(t);
+    const int16_t *p = t->p;
+    int32_t bal = clamp(p[P_E6], 0, 127);
+    uint32_t k;
+    for (k = 0; k < 2u; k++) {
+        uint32_t r = (uint32_t)p[P_E0 + k] & 3u;
+        int32_t tgt = mulq15(clamp((k ? bal : 127 - bal) * 520, 0, 32767), WG[r]), st = OBX_GST;
+        if (!ps->on) {
+            ps->w[k] = (uint8_t)r;
+            ps->gb[k] = tgt;
+        }
+        ps->ga[k] = ps->gb[k];
+        if (ps->w[k] != r) {
+            if (ps->ga[k])
+                tgt = 0;
+            else
+                ps->w[k] = (uint8_t)r;
+            st = 32767;
+        }
+        ps->gb[k] = ps->ga[k] + clamp(tgt - ps->ga[k], -st, st);
+    }
+    if (!ps->on) {
+        ps->cutg = p[P_E4] << 8;
+        ps->resg = p[P_E5] << 8;
+        ps->feg = p[P_E7] << 8;
+        ps->on = 1;
+    }
+    ps->feg += clamp((p[P_E7] << 8) - ps->feg, -OBX_FGL, OBX_FGL);
+    ps->cutg += clamp((p[P_E4] << 8) - ps->cutg, -OBX_CGL, OBX_CGL);
+    ps->resg += clamp((p[P_E5] << 8) - ps->resg, -OBX_RGL, OBX_RGL);
+    ps->tick++;
+    ps->lfo_used = ps->lfo;
+    ps->lfo = mulq15(t->lfo_val, t->lfo_fade);
+    ps->vib += OBX_VIB;
+    ps->mwq = (sine_i(ps->vib) * (int32_t)t->mw) >> 15;
+}
+
+static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    const int16_t *p = t->p;
+    obx_part_t *ps = obx_part(t);
+    uint32_t vi = (uint32_t)(v - t->v) % NVOICE, i = 0, sb, nsb;
+    uint32_t w1 = ps->w[0] & 3u, w2 = ps->w[1] & 3u, sync = p[OBX_SYNC] != 0, pole4 = p[OBX_POLE] != 0;
+    int32_t drift = clamp(p[OBX_DRIFT], 0, 127), dst = p[OBX_LDST], gn = clamp(p[OBX_NOISE], 0, 127) * 258;
+    int32_t fe = v->s[4], fv = fe & OBX_FE_VAL, fq, c0 = v->s[5] - 1, c1, prev = v->s[6], nst = ps->nz;
+    int32_t s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3];
+    int32_t lp = (ps->lfo_used * p[P_LD_PIT] * 3) >> 15, ls = (ps->lfo_used * p[P_LD_SHP]) >> 7, sh, pe, lq, f1, f2, wd;
+    int32_t g1 = ps->ga[0] << 8, g2 = ps->ga[1] << 8, dg1, dg2, res = clamp(ps->resg, 0, 127 << 8);
+    uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc1, inc2, pw1, pw2;
+
+    /* the filter envelope, a block on */
+    if (!v->gate) {
+        fe &= ~OBX_FE_ATK;
+        fv -= mulq16(fv, ENV_EXP[p[OBX_FREL] & 127]);
+    } else if (fe & OBX_FE_ATK) {
+        fv = p[OBX_FATK] > 0 ? fv + mulq16(OBX_FE_TOP - fv, 1u + ((ENV_EXP[p[OBX_FATK] & 127] * 21u) >> 6)) : 1 << 24;
+        if (fv >= 1 << 24) {
+            fv = 1 << 24;
+            fe &= ~OBX_FE_ATK;
+        }
+    } else {
+        fv += mulq16((clamp(p[OBX_FSUS], 0, 127) * 132104) - fv, ENV_EXP[p[OBX_FDEC] & 127]);   /* (127: 1.0) */
+    }
+    fv = clamp(fv, 0, 1 << 24);
+    fq = fv >> 9;                                                                              /* Q15 */
+
+    /* the pitches (1/256 semitone over voice.c's, less its own LFO part: 1/16 semitone steps there): the LFO's vibrato
+     * (lq: LFO > PITCH squared, 63 an octave, 8 a fifth of a semitone) on the oscillators it reaches, the MOD wheel's on
+     * both, oscillator 2's interval, detune and the filter envelope's sweep; the voice's own offsets and wander */
+    wd = (int32_t)(ps->tick * OBX_WR[vi]);
+    f1 = ((OBX_DP1[vi] * drift * 19) >> 13) + ((((sine_i((uint32_t)wd) * drift) >> 7) * 9) >> 15);
+    f2 = ((OBX_DP2[vi] * drift * 19) >> 13) + ((((sine_i((uint32_t)wd + 0x50000000u) * drift) >> 7) * 9) >> 15);
+    lq = (ps->lfo_used * ((p[P_LD_PIT] * (p[P_LD_PIT] < 0 ? -p[P_LD_PIT] : p[P_LD_PIT]) * 793) >> 10)) >> 15;
+    pe = ps->mwq + (dst == 2 ? 0 : lq);
+    inc1 = cents_inc(m->pitch16 - lp + (pe >> 4), 0, m->fine + f1 + (((pe & 15) * 15) >> 4));
+    pe = ps->mwq + (dst == 1 ? 0 : lq) + ((((fq * clamp(p[OBX_PENV], 0, 127)) >> 7) * 9362) >> 15);
+    inc2 = cents_inc(m->pitch16 - lp + p[P_E2] * 16 + (pe >> 4), clamp(p[P_E3], 0, 60),
+                     m->fine + f2 + (((pe & 15) * 15) >> 4));
+    sh = m->shape + p[P_ED_FX] * 256;
+    pw1 = obx_pw(dst == 2 ? sh - ls : sh);
+    pw2 = obx_pw(dst == 1 ? sh - ls : sh);
+
+    /* the cutoff (q8): the knob, the track's LFO > FLT (less its accent), the filter envelope, the key, the voice */
+    c1 = ps->cutg + m->cutoff - (v->vel > 110 ? (m->envq15 * 24) >> 7 : 0) + ((fq * ps->feg * 3) >> 16) +
+         (((v->pitch_cur - p[P_TRANS] * 16 - 60 * 16) * clamp(p[OBX_TRK], 0, 127) * 151) >> 10) +
+         ((OBX_DC[vi] * drift * 1280) >> 13);
+    c1 = clamp(c1, 0, 127 << 8);
+    if (c0 < 0)
+        c0 = c1;
+    nsb = (c1 - c0 > 48 || c0 - c1 > 48) && !(n & 3u) ? 4u : 1u;
+
+    /* the other filter's states as this one's: the output stays where it was */
+    if (!(fe & OBX_FE_P4) != !pole4) {
+        if (pole4)
+            s1 = s3 = s4 = s2;
+        else
+            s2 = s4, s1 = 0;
+        fe ^= OBX_FE_P4;
+    }
+    dg1 = ((ps->gb[0] << 8) - g1) / (int32_t)n;
+    dg2 = ((ps->gb[1] << 8) - g2) / (int32_t)n;
+
+    for (sb = 0; sb < nsb; sb++) {
+        uint32_t end = n * (sb + 1u) / nsb, gq, gm, a1, k14 = 0, comp = 4096;
+        int32_t g = obx_g(c0 + (c1 - c0) * (int32_t)(sb + 1u) / (int32_t)nsb);
+        if (pole4) {                                    /* G = g / (1 + g), 1 / (1 + k G^4), Q16 */
+            uint32_t G2;
+            gq = ((uint32_t)g << 6) / (((1u << 24) + (uint32_t)g) >> 10);
+            G2 = (gq * gq) >> 16;
+            k14 = (uint32_t)res * 58982u / (127u << 8);
+            a1 = 0xFFFFFFFFu / (65536u + ((k14 * ((G2 * G2) >> 16)) >> 14));
+            comp = 4096u + (k14 >> 3);
+            gm = 1;
+        } else {                                        /* a1 = 1 / (1 + g (g + k)), Q16; g Q16, or Q14 x 4 from 1 up */
+            uint32_t gk = (uint32_t)(g >> 10) + ((uint32_t)obx_k2(res) << 2);
+            a1 = 0xFFFFFFFFu / (uint32_t)(((1 << 24) + mulq16(g, gk > 65535u ? 65535u : gk) * 4) >> 8);
+            gm = g < (1 << 24) ? 1u : 4u;
+            gq = (uint32_t)g >> (gm == 1u ? 8 : 10);
+        }
+        if (a1 > 65535u)
+            a1 = 65535u;
+        for (; i < end; i++) {
+            int32_t o1 = obx_osc(w1, ph0, inc1, pw1), o2, x, y;
+            if (sync && ph0 < inc1) {                   /* oscillator 1 wrapped since the last sample: 2 restarts there */
+                uint32_t d = inc1 >> 15, tq = d ? ph0 / d : 0u, i2 = inc2 >> 15, pre, u;
+                int32_t h;
+                tq = tq > 32767u ? 32767u : tq;         /* how long ago, Q15 of a sample */
+                pre = ph1 - tq * i2;                    /* where 2 was then */
+                h = obx_naive(w2, 0, pw2) - obx_naive(w2, pre, pw2);   /* the step */
+                if (ph1 >= inc2)                        /* (2 about to wrap by itself: its own BLEP is in already) */
+                    prev += mulq15((int32_t)(((h >> 2) * (int32_t)((tq * tq) >> 15)) >> 14), g2 >> 8) >> 1;
+                ph1 = tq * i2;
+                u = 32767u - tq;
+                o2 = obx_naive(w2, ph1, pw2) - (int32_t)(((h >> 2) * (int32_t)((u * u) >> 15)) >> 14);
+            } else {
+                o2 = obx_osc(w2, ph1, inc2, pw2);
+            }
+            ph0 += inc1;
+            ph1 += inc2;
+            x = (mulq15(o1, g1 >> 8) >> 1) + (mulq15(o2, g2 >> 8) >> 1);
+            g1 += dg1;
+            g2 += dg2;
+            if (gn)
+                x += (((int32_t)(noise32(&nst) >> 17) - 16384) * gn) >> 15;
+            y = prev;                                   /* (a sample late: SYNC's BLEP reaches back into it) */
+            prev = x;
+            x = softclip(y >> 1);                       /* the drive: tanh of half the mix */
+            if (pole4) {
+                int32_t S, u, vv;
+                x = ((x * (int32_t)comp) >> 12) * 128;
+                S = s4 + mulq16(s3 + mulq16(s2 + mulq16(s1, gq), gq), gq);
+                S -= mulq16(S, gq);
+                u = mulq16(x - mulq16(S, k14) * 4, a1);
+                vv = mulq16(u - s1, gq);
+                u = vv + s1;
+                s1 = u + vv;
+                vv = mulq16(u - s2, gq);
+                u = vv + s2;
+                s2 = u + vv;
+                vv = mulq16(u - s3, gq);
+                u = vv + s3;
+                s3 = u + vv;
+                vv = mulq16(u - s4, gq);
+                y = vv + s4;
+                s4 = y + vv;
+            } else {
+                int32_t v1;
+                x *= 128;
+                v1 = mulq16(s1 + mulq16(x - s2, gq) * (int32_t)gm, a1);
+                y = s2 + mulq16(v1, gq) * (int32_t)gm;
+                s1 = clamp(2 * v1 - s1, -(1 << 28), 1 << 28);
+                s2 = clamp(2 * y - s2, -(1 << 28), 1 << 28);
+            }
+            y = clamp(y >> 6, -65000, 65000);
+            out[i] += mulq15(mulq15(y, amp_at(m, i)), VOICE_FS) * 2;
+        }
+    }
+    v->ph[0] = ph0;
+    v->ph[1] = ph1;
+    v->s[0] = s1;
+    v->s[1] = s2;
+    v->s[2] = s3;
+    v->s[3] = s4;
+    v->s[4] = fv | (fe & ~OBX_FE_VAL);
+    v->s[5] = c1 + 1;
+    v->s[6] = prev;
+    ps->nz = nst ? nst : 0x2468ACE;
+}
+
+/* the rest of a factory preset (engines.c yei_preset_x -> obx_preset_x, after ui.c apply_preset_to set the preset and
+ * every other sound value to its default) */
+typedef struct {
+    uint8_t fa, fd, fs, fr;            /* the filter envelope */
+    uint8_t sw;                        /* OBX_X_* */
+    uint8_t noise, penv, drift;
+    int8_t pw;                         /* P_ED_FX */
+    uint8_t lrate, lwave, lfade;       /* the LFO: RATE, WAVE (0 sine, 3 square, 4 S&H), its DELAY */
+    int8_t ldpit, ldflt, ldshp;        /* .. to the pitch, the filter, the pulse width */
+    uint8_t level;                     /* P_LEVEL (tests/yei_obx_test.c LEVELS=1: about as loud as J-106's median) */
+    int8_t trans;                      /* RANGE: -24 32', -12 16', 0 8', 12 4' */
+    uint8_t glide, detune, spread;     /* GLIDE, UNISON's detune, SPREAD */
+} obx_x_t;
+#define OBX_X_P4 1u                    /* the 4-pole filter */
+#define OBX_X_SYNC 2u
+#define OBX_X_TRK 4u                   /* the filter follows the keyboard */
+#define OBX_X_UNI 8u                   /* UNISON */
+#define OBX_X_LO1 16u                  /* the LFO to oscillator 1 alone */
+#define OBX_X_LO2 32u                  /* .. to oscillator 2 alone */
+#define OBX_X_FREE 64u                 /* the LFO runs on (LFO TRIG FREE), as the original's */
+#define OBX_X_RTG 128u                 /* a mono preset: every key again (MONO; else LEGATO) */
+
+#define P4 OBX_X_P4
+#define SY OBX_X_SYNC
+#define TK OBX_X_TRK
+#define UN OBX_X_UNI
+#define L1 OBX_X_LO1
+#define L2 OBX_X_LO2
+#define FR OBX_X_FREE
+#define RT OBX_X_RTG
+static const preset_t OBX_PRESETS[] = {
+    /* name, {WAV1, WAV2, FRQ2, DET, CUT, RES, MIX, FENV}, the amplitude's {A D S R}, 0 (ENV > FLT: unused), mono, the
+     * sends FX(drive, chorus, delay, reverb) (the panel plays them dry: jr106.c jr_apply) */
+    /* bank 1: brass */
+    {"Arena Brass", {1, 1, 0, 8, 62, 12, 64, 32}, {0, 80, 118, 60}, 0, 0, FX(0, 0, 0, 20)},
+    {"Poly Brass", {1, 1, 0, 7, 44, 16, 64, 40}, {8, 80, 112, 56}, 0, 0, FX(0, 0, 0, 24)},
+    {"Fat Brass", {1, 3, 0, 14, 40, 16, 64, 42}, {6, 84, 110, 58}, 0, 0, FX(0, 0, 0, 24)},
+    {"Soft Horns", {1, 0, 0, 5, 40, 8, 52, 30}, {44, 84, 108, 62}, 0, 0, FX(0, 0, 0, 30)},
+    {"Brass Swell", {1, 1, 0, 10, 34, 20, 64, 48}, {70, 90, 116, 72}, 0, 0, FX(0, 0, 0, 36)},
+    {"Power Stab", {1, 1, 0, 8, 50, 40, 64, 46}, {0, 80, 80, 54}, 0, 0, FX(0, 0, 10, 20)},
+    {"Oct Brass", {1, 1, 12, 5, 46, 14, 54, 38}, {4, 80, 112, 56}, 0, 0, FX(0, 0, 0, 24)},
+    {"Fifth Brass", {1, 1, 7, 4, 46, 14, 58, 38}, {4, 80, 112, 56}, 0, 0, FX(0, 0, 0, 24)},
+    /* bank 2: pads */
+    {"Warm Pad", {1, 1, 0, 12, 50, 10, 64, 16}, {84, 90, 116, 96}, 0, 0, FX(0, 0, 14, 50)},
+    {"Slow Sweep", {3, 1, 0, 10, 26, 76, 64, 52}, {70, 100, 120, 100}, 0, 0, FX(0, 0, 20, 50)},
+    {"PWM Pad", {2, 2, 0, 8, 62, 6, 64, 10}, {76, 90, 118, 92}, 0, 0, FX(0, 0, 12, 48)},
+    {"Glass Pad", {2, 1, 12, 6, 68, 62, 60, 8}, {60, 96, 108, 100}, 0, 0, FX(0, 0, 24, 56)},
+    {"Dark Pad", {1, 1, 0, 16, 56, 20, 64, 14}, {90, 100, 120, 100}, 0, 0, FX(0, 0, 10, 50)},
+    {"Wide Pad", {3, 3, 0, 18, 52, 12, 64, 16}, {80, 96, 118, 98}, 0, 0, FX(0, 0, 14, 52)},
+    {"Fifth Pad", {1, 1, 7, 8, 50, 14, 60, 16}, {82, 96, 116, 96}, 0, 0, FX(0, 0, 16, 52)},
+    {"Breath Pad", {0, 1, 0, 6, 54, 44, 50, 12}, {78, 96, 112, 96}, 0, 0, FX(0, 0, 16, 56)},
+    /* bank 3: strings */
+    {"Poly Strings", {1, 1, 0, 14, 76, 4, 64, 8}, {70, 80, 118, 84}, 0, 0, FX(0, 0, 8, 44)},
+    {"PWM Strings", {2, 2, 0, 10, 76, 4, 64, 6}, {68, 80, 118, 82}, 0, 0, FX(0, 0, 8, 44)},
+    {"Solo Strings", {1, 1, 0, 6, 70, 8, 40, 10}, {56, 80, 116, 74}, 0, 0, FX(0, 0, 10, 40)},
+    {"Oct Strings", {1, 1, 12, 9, 74, 4, 54, 8}, {70, 80, 118, 84}, 0, 0, FX(0, 0, 8, 46)},
+    {"Soft Strings", {1, 0, 0, 8, 70, 6, 56, 8}, {80, 86, 118, 90}, 0, 0, FX(0, 0, 8, 48)},
+    {"Phase Strngs", {1, 1, 0, 4, 72, 6, 64, 6}, {72, 80, 118, 86}, 0, 0, FX(0, 0, 8, 46)},
+    {"Ensemble", {3, 1, 0, 16, 68, 4, 64, 8}, {72, 80, 118, 86}, 0, 0, FX(0, 0, 8, 46)},
+    {"Low Strings", {1, 1, 0, 10, 60, 6, 64, 10}, {74, 84, 118, 88}, 0, 0, FX(0, 0, 8, 46)},
+    /* bank 4: leads, sync */
+    {"Sync Lead", {1, 1, 19, 0, 104, 8, 112, 0}, {0, 80, 120, 46}, 0, 1, FX(0, 0, 26, 24)},
+    {"Sync Sweep", {1, 1, 12, 0, 100, 10, 116, 0}, {4, 90, 120, 60}, 0, 1, FX(0, 0, 28, 30)},
+    {"Uni Lead", {1, 1, 0, 10, 62, 20, 64, 26}, {0, 80, 116, 46}, 0, 1, FX(0, 0, 24, 24)},
+    {"Square Lead", {2, 2, -12, 4, 70, 22, 44, 16}, {2, 80, 118, 46}, 0, 1, FX(0, 0, 26, 24)},
+    {"Soft Lead", {0, 2, 0, 5, 58, 14, 46, 14}, {8, 80, 118, 50}, 0, 1, FX(0, 0, 28, 30)},
+    {"Sync Brass", {1, 1, 7, 0, 60, 12, 100, 24}, {4, 80, 112, 54}, 0, 0, FX(0, 0, 0, 24)},
+    {"Screamer", {1, 2, 24, 0, 84, 60, 118, 14}, {0, 80, 118, 44}, 0, 1, FX(0, 0, 30, 24)},
+    {"Glide Lead", {1, 1, 12, 6, 64, 24, 50, 28}, {2, 80, 116, 48}, 0, 1, FX(0, 0, 26, 26)},
+    /* bank 5: bass */
+    {"Fat Bass", {1, 1, 0, 10, 32, 26, 64, 40}, {0, 72, 104, 40}, 0, 1, FX(0, 0, 0, 0)},
+    {"Uni Bass", {1, 1, 0, 6, 36, 18, 64, 36}, {0, 72, 104, 40}, 0, 1, FX(0, 0, 0, 0)},
+    {"Pulse Bass", {2, 1, -12, 4, 34, 30, 50, 38}, {0, 70, 100, 38}, 0, 1, FX(0, 0, 0, 0)},
+    {"Rubber Bass", {1, 2, 0, 5, 30, 84, 60, 50}, {0, 70, 80, 40}, 0, 1, FX(0, 0, 0, 0)},
+    {"Sub Bass", {0, 1, -12, 0, 34, 8, 40, 24}, {0, 80, 112, 40}, 0, 1, FX(0, 0, 0, 0)},
+    {"Sync Bass", {1, 1, 12, 0, 50, 20, 104, 30}, {0, 72, 100, 40}, 0, 1, FX(0, 0, 0, 0)},
+    {"Pluck Bass", {1, 1, 0, 7, 36, 30, 64, 48}, {0, 80, 0, 50}, 0, 1, FX(0, 0, 0, 4)},
+    {"Oct Bass", {1, 2, 12, 5, 34, 22, 46, 40}, {0, 72, 100, 40}, 0, 1, FX(0, 0, 0, 0)},
+    /* bank 6: keys, bells, the rest */
+    {"Clav Keys", {2, 1, 0, 4, 56, 46, 34, 40}, {0, 92, 0, 50}, 0, 0, FX(0, 0, 8, 16)},
+    {"Soft Keys", {0, 2, 12, 4, 52, 10, 40, 26}, {0, 96, 40, 64}, 0, 0, FX(0, 0, 12, 34)},
+    {"Bell Tones", {0, 0, 19, 0, 88, 30, 56, 20}, {0, 104, 0, 98}, 0, 0, FX(0, 0, 26, 50)},
+    {"Glass Bells", {2, 0, 31, 0, 92, 70, 76, 10}, {0, 102, 0, 96}, 0, 0, FX(0, 0, 28, 54)},
+    {"Pluck Harp", {1, 0, 12, 4, 46, 16, 48, 44}, {0, 96, 0, 86}, 0, 0, FX(0, 0, 20, 46)},
+    {"Organ Tone", {2, 0, 12, 0, 80, 6, 52, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 0, 28)},
+    {"Sample Hold", {1, 2, 0, 6, 54, 66, 64, 10}, {0, 80, 116, 56}, 0, 0, FX(0, 0, 30, 30)},
+    {"Init", {1, 1, 0, 6, 70, 20, 64, 30}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 0, 0)},
+};
+/* {filter A D S R, switches, NOISE, F-ENV, DRIFT, PW, LFO RATE, WAVE, DELAY, > PITCH, > FILTER, > PW, LEVEL, RANGE,
+ *  GLIDE, UNISON's detune, SPREAD} */
+static const obx_x_t OBX_X[NELEM(OBX_PRESETS)] = {
+    {0, 74, 88, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 97, 0, 0, 40, 60},                         /* Arena Brass */
+    {50, 80, 70, 58, TK, 0, 0, 44, 0, 80, 0, 0, 0, 0, 0, 99, 0, 0, 40, 64},                        /* Poly Brass */
+    {40, 78, 66, 58, TK, 0, 0, 60, 30, 80, 0, 0, 0, 0, 0, 97, 0, 0, 40, 70},                       /* Fat Brass */
+    {62, 84, 60, 62, TK, 0, 0, 40, 0, 89, 0, 80, 5, 0, 0, 101, 0, 0, 40, 60},                      /* Soft Horns */
+    {90, 96, 100, 76, TK, 0, 0, 50, 0, 88, 0, 90, 5, 0, 0, 97, 0, 0, 40, 70},                      /* Brass Swell */
+    {0, 76, 40, 54, P4 | TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 107, 0, 0, 40, 50},                   /* Power Stab */
+    {30, 76, 70, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 101, 0, 0, 40, 60},                       /* Oct Brass */
+    {30, 76, 70, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 101, 0, 0, 40, 60},                       /* Fifth Brass */
+    {90, 100, 90, 96, TK | FR, 0, 0, 50, 0, 50, 0, 0, 0, 0, 0, 103, 0, 0, 40, 90},                 /* Warm Pad */
+    {108, 112, 40, 100, P4 | FR, 0, 0, 50, 20, 50, 0, 0, 0, 0, 0, 107, 0, 0, 40, 90},              /* Slow Sweep */
+    {80, 100, 100, 92, TK | FR, 0, 0, 40, 0, 54, 0, 0, 0, 0, 44, 97, 0, 0, 40, 100},               /* PWM Pad */
+    {70, 100, 80, 100, TK | FR, 0, 0, 50, 40, 46, 0, 0, 0, 4, 0, 98, 0, 0, 40, 100},               /* Glass Pad */
+    {96, 104, 90, 100, P4 | TK | FR, 0, 0, 60, 0, 50, 0, 0, 0, 0, 0, 115, 0, 0, 40, 90},           /* Dark Pad */
+    {88, 100, 96, 98, TK | FR, 0, 0, 80, 24, 44, 0, 0, 0, 6, 20, 97, 0, 0, 40, 127},               /* Wide Pad */
+    {88, 100, 90, 96, TK | FR, 0, 0, 50, 0, 50, 0, 0, 0, 0, 0, 107, 0, 0, 40, 90},                 /* Fifth Pad */
+    {84, 100, 90, 96, TK | FR, 46, 0, 50, 0, 40, 0, 0, 0, 8, 0, 103, 0, 0, 40, 100},               /* Breath Pad */
+    {70, 90, 110, 84, TK | FR, 0, 0, 60, 0, 90, 0, 90, 5, 0, 0, 94, 0, 0, 40, 100},                /* Poly Strings */
+    {70, 90, 110, 84, TK | FR | L1, 0, 0, 50, 0, 62, 0, 0, 0, 0, 50, 92, 0, 0, 40, 100},           /* PWM Strings */
+    {60, 90, 110, 76, TK | FR, 0, 0, 40, 0, 91, 0, 84, 6, 0, 0, 100, 0, 0, 40, 50},                /* Solo Strings */
+    {70, 90, 110, 84, TK | FR, 0, 0, 60, 0, 90, 0, 90, 5, 0, 0, 98, 0, 0, 40, 100},                /* Oct Strings */
+    {80, 90, 110, 90, P4 | TK | FR, 0, 0, 50, 0, 88, 0, 90, 5, 0, 0, 103, 0, 0, 40, 90},           /* Soft Strings */
+    {72, 90, 110, 86, TK | FR | L2, 0, 0, 40, 0, 40, 0, 0, 5, 0, 0, 94, 0, 0, 40, 110},            /* Phase Strngs */
+    {72, 90, 110, 86, TK | FR, 0, 0, 90, 10, 58, 0, 0, 0, 0, 30, 91, 0, 0, 40, 127},               /* Ensemble */
+    {74, 90, 110, 88, TK | FR, 0, 0, 60, 0, 88, 0, 90, 5, 0, 0, 95, -12, 0, 40, 90},               /* Low Strings */
+    {0, 84, 36, 50, SY | TK, 0, 70, 20, 0, 90, 0, 80, 7, 0, 0, 107, 0, 30, 40, 0},                 /* Sync Lead */
+    {96, 104, 60, 70, SY | TK, 0, 96, 20, 0, 90, 0, 80, 7, 0, 0, 104, 0, 0, 40, 0},                /* Sync Sweep */
+    {0, 76, 70, 46, TK | UN, 0, 0, 60, 0, 90, 0, 80, 6, 0, 0, 97, 0, 46, 50, 80},                  /* Uni Lead */
+    {0, 76, 70, 46, TK, 0, 0, 30, 0, 90, 0, 84, 7, 0, 0, 95, 0, 30, 40, 0},                        /* Square Lead */
+    {20, 80, 80, 50, TK, 0, 0, 30, 10, 89, 0, 86, 7, 0, 0, 95, 0, 36, 40, 0},                      /* Soft Lead */
+    {30, 78, 66, 54, SY | TK, 0, 40, 40, 0, 80, 0, 0, 0, 0, 0, 104, 0, 0, 40, 60},                 /* Sync Brass */
+    {0, 90, 50, 44, P4 | SY | TK, 0, 104, 20, 30, 90, 0, 76, 8, 0, 0, 106, 0, 24, 40, 0},          /* Screamer */
+    {0, 78, 70, 48, TK, 0, 0, 40, 0, 90, 0, 84, 7, 0, 0, 102, 0, 70, 40, 0},                       /* Glide Lead */
+    {0, 64, 20, 40, P4 | TK | RT, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 105, -12, 0, 40, 0},             /* Fat Bass */
+    {0, 66, 24, 40, P4 | TK | UN, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 99, -12, 0, 36, 60},             /* Uni Bass */
+    {0, 62, 20, 38, P4 | TK | RT, 0, 0, 30, 30, 80, 0, 0, 0, 0, 0, 106, -12, 0, 40, 0},            /* Pulse Bass */
+    {0, 62, 20, 40, P4 | TK | RT, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 105, -12, 0, 40, 0},             /* Rubber Bass */
+    {0, 70, 40, 40, P4 | TK, 0, 0, 20, 0, 80, 0, 0, 0, 0, 0, 105, -12, 20, 40, 0},                 /* Sub Bass */
+    {0, 60, 0, 40, P4 | SY | TK | RT, 0, 50, 20, 0, 80, 0, 0, 0, 0, 0, 109, -12, 0, 40, 0},        /* Sync Bass */
+    {0, 60, 0, 46, TK | RT, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 105, -12, 0, 40, 0},                   /* Pluck Bass */
+    {0, 64, 24, 40, P4 | TK | RT, 0, 0, 30, 20, 80, 0, 0, 0, 0, 0, 109, -12, 0, 40, 0},            /* Oct Bass */
+    {0, 60, 10, 44, TK, 0, 0, 30, 44, 80, 0, 0, 0, 0, 0, 102, 0, 0, 40, 30},                       /* Clav Keys */
+    {0, 76, 30, 60, TK, 0, 0, 30, 0, 86, 0, 0, 0, 0, 0, 102, 0, 0, 40, 50},                        /* Soft Keys */
+    {0, 84, 0, 90, TK, 0, 0, 20, 0, 80, 0, 0, 0, 0, 0, 104, 0, 0, 40, 70},                         /* Bell Tones */
+    {0, 88, 0, 90, TK, 0, 0, 20, 50, 80, 0, 0, 0, 0, 0, 106, 0, 0, 40, 80},                        /* Glass Bells */
+    {0, 72, 0, 80, TK, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 102, 0, 0, 40, 60},                         /* Pluck Harp */
+    {0, 0, 127, 0, TK, 0, 0, 20, 0, 92, 0, 0, 0, 0, 0, 96, 0, 0, 40, 40},                          /* Organ Tone */
+    {0, 70, 60, 50, FR, 0, 0, 30, 20, 98, 4, 0, 0, 30, 0, 89, 0, 0, 40, 60},                       /* Sample Hold */
+    {0, 64, 64, 30, TK, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 89, 0, 0, 40, 0},                          /* Init */
+};
+#undef P4
+#undef SY
+#undef TK
+#undef UN
+#undef L1
+#undef L2
+#undef FR
+#undef RT
+
+static void obx_preset_x(int16_t *p, uint32_t pi)
+{
+    const obx_x_t *x;
+    if (pi >= NELEM(OBX_X))
+        return;
+    x = &OBX_X[pi];
+    p[OBX_FATK] = x->fa;
+    p[OBX_FDEC] = x->fd;
+    p[OBX_FSUS] = x->fs;
+    p[OBX_FREL] = x->fr;
+    p[OBX_POLE] = (x->sw & OBX_X_P4) != 0;
+    p[OBX_SYNC] = (x->sw & OBX_X_SYNC) != 0;
+    p[OBX_TRK] = x->sw & OBX_X_TRK ? 127 : 0;
+    p[OBX_LDST] = x->sw & OBX_X_LO1 ? 1 : x->sw & OBX_X_LO2 ? 2 : 0;
+    p[OBX_NOISE] = x->noise;
+    p[OBX_PENV] = x->penv;
+    p[OBX_DRIFT] = x->drift;
+    p[P_ED_FX] = x->pw;
+    p[P_LRATE] = x->lrate;
+    p[P_LWAVE] = x->lwave;
+    p[P_LFADE] = x->lfade;
+    p[P_LTRIG] = (x->sw & OBX_X_FREE) != 0;
+    p[P_LD_PIT] = x->ldpit;
+    p[P_LD_FLT] = x->ldflt;
+    p[P_LD_SHP] = x->ldshp;
+    p[P_LEVEL] = x->level;
+    p[P_TRANS] = x->trans;
+    p[P_GLIDE] = x->glide;
+    p[P_DETUNE] = x->detune;
+    p[P_SPRD] = x->spread;
+    if (x->sw & OBX_X_UNI)
+        p[P_VOICE] = V_UNISON;
+    else if (x->sw & OBX_X_RTG)
+        p[P_VOICE] = V_MONO;
+}
+
+static const engine_t ENG_OBX = {
+    .name = "OBX",
+    .page_title = {"OSC", "FILTER"},
+    .edit = {
+        {"WAV1", F_ENUM, 0, 3, 1, N_OBX_W, 0},
+        {"WAV2", F_ENUM, 0, 3, 1, N_OBX_W, 0},
+        {"FRQ2", F_INT, -24, 36, 0, 0, "st"},
+        {"DET", F_INT, 0, 60, 6, 0, "ct"},
+        {"CUT", F_CUTOFF, 0, 127, 70, 0, 0},
+        {"RES", F_PCT, 0, 127, 20, 0, 0},
+        {"MIX", F_PCT, 0, 127, 64, 0, 0},
+        {"FENV", F_BIPCT, -64, 63, 30, 0, 0},
+    },
+    .presets = OBX_PRESETS,
+    .npresets = NELEM(OBX_PRESETS),
+    .knob = {P_E4, P_E5, P_E7, P_E3},
+    .poly = 8,                     /* eight voices, as the largest of the original */
+    .keep = 0x63u,                 /* the 12 dB filter's two states, the last cutoff, the mix's last sample (s[2] s[3]:
+                                    * obx_note_on leaves them; s[4]: it restarts the envelope from where it is) */
+    .note_on = obx_note_on,
+    .render = obx_render,
+    .block = obx_block,
+    .mem = sizeof(obx_part_t),
+};
