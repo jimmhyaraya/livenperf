@@ -2,10 +2,10 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5 } from "./format.js?v=f8257e52";
-import { userLayout } from "./soundfile.js?v=f8257e52";
-import { KITS, TUNES, kitSlots, kitBytes, tuneRows, tuneBytes, tuningOf, carryDrums } from "./kits.js?v=f8257e52";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, crc32, DeviceError } from "./proto.js?v=f8257e52";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5 } from "./format.js?v=65ce05a0";
+import { userLayout } from "./soundfile.js?v=65ce05a0";
+import { KITS, TUNES, kitSlots, kitBytes, tuneRows, tuneBytes, tuningAt, carryDrums } from "./kits.js?v=65ce05a0";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, crc32, DeviceError } from "./proto.js?v=65ce05a0";
 
 const PATS = 51;                        // (0.9) the pattern bank: read and sent with the songs (before them) when the unit has it
 // the objects of a layout's unit (1.4: songs in 41..47; before, 41..49)
@@ -60,6 +60,7 @@ export class Store {
     this.pbankOn = false;
     this.kits = null;                   // (2.5) the user kits' and the drum tunings' bytes (null: the unit or file has no such object)
     this.tunes = null;
+    this.resting = [];                  // the tunings at rest of a file, on a unit without a table (carryDrums)
     this.carried = null;                // what became of the drums of a file opened on a unit: {down, empty, untuned: names}
     this.base = new Map();              // id -> the bytes as last read from / sent to the device (or loaded from a file)
     this.source = null;                 // "device" | "file" | null
@@ -77,7 +78,7 @@ export class Store {
   tunesOver(d) {
     if (!this.tunes) return null;
     const mine = tuneRows(this.tunes), rows = tuneRows(d);
-    for (const f of drumsOf(this.songs)) if (tuningOf(f, mine)) rows[f.row - 1] = mine[f.row - 1];
+    for (const f of drumsOf(this.songs)) if (tuningAt(f, mine)) rows[f.row - 1] = mine[f.row - 1];
     return tuneBytes(rows);
   }
   // the objects whose bytes differ from what the device has
@@ -167,7 +168,7 @@ export class Store {
     return carryDrums(refs, { kits: this.kits && kitSlots(this.kits), rows: this.tunes && tuneRows(this.tunes) }, { kits: kits ? kitSlots(kits) : null, rows: tunes ? tuneRows(tunes) : null });
   }
   take(refs, car) {
-    drumsBack(refs);
+    drumsBack(refs); this.resting = car.resting;
     this.kits = car.kits && kitBytes(car.kits); this.tunes = car.rows && tuneBytes(car.rows);
     this.carried = car.down.length || car.empty.length || car.untuned.length ? { down: car.down, empty: car.empty, untuned: car.untuned } : null;
   }
@@ -180,7 +181,7 @@ export class Store {
     this.setTrimmed = false;
     // (2.4) a song sent whose drum tuning (its row and signature, bytes 199 / 200 of its record) this unit's banks do not name: the
     // table is not in the file it came from, so its drums may play untuned here
-    const tune = (r) => (r && r[0] === LNP.USED && r[1] === 5 && r[199] ? r[199] + "." + r[200] : null), L5 = this.lay, known = new Set();
+    const tune = (r) => (r && r[0] === LNP.USED && r[1] === 5 && r[199] ? r[199] + "." + r[200] : null), L5 = this.lay, known = new Set(this.resting);   // (one at rest did not sound where it came from either)
     const recs = (d) => (d && L5.v === 5 ? Array.from({ length: L5.perBank }, (_, i) => d.subarray(i * L5.size, (i + 1) * L5.size)) : []);
     for (const id of this.songIds) for (const r of recs(this.base.get(id))) known.add(tune(r));
     this.untuned = false;

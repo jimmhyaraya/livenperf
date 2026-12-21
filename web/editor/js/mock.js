@@ -5,7 +5,7 @@
 // check is the emulator (docs/emu), which runs the firmware itself.
 import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js";
 import { UP3, encodeUpBank3 } from "./soundfile.js";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningOf } from "./kits.js";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js";
 import { encodeVel, decodeVel } from "./glo.js";
 import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js";
 import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js";
@@ -291,7 +291,7 @@ export function makeMockDevice(opts = {}) {
     const rows = tuneRows(objs.get(TUNES.OBJ)), L = SONG_LAY[5], named = new Set();
     for (const id of [41, 42]) for (let o = 0, d = objs.get(id); d && o + L.size <= d.length; o += L.size) {
       const f = { kit: d[o + SONG5.dkit], row: d[o + TUNES.ROW], sig: d[o + TUNES.SIG] };
-      if (d[o] === LNP.USED && d[o + 1] === 5 && tuningOf(f, rows)) named.add(f.row - 1);
+      if (d[o] === LNP.USED && d[o + 1] === 5 && tuningAt(f, rows)) named.add(f.row - 1);
     }
     objs.set(TUNES.OBJ, tuneBytes(rows.map((x, r) => (named.has(r) ? x : null))));
   };

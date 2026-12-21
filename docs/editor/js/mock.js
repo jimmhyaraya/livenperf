@@ -3,12 +3,12 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=f8257e52";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=f8257e52";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningOf } from "./kits.js?v=f8257e52";
-import { encodeVel, decodeVel } from "./glo.js?v=f8257e52";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=f8257e52";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=f8257e52";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=65ce05a0";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=65ce05a0";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=65ce05a0";
+import { encodeVel, decodeVel } from "./glo.js?v=65ce05a0";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=65ce05a0";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=65ce05a0";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
@@ -291,7 +291,7 @@ export function makeMockDevice(opts = {}) {
     const rows = tuneRows(objs.get(TUNES.OBJ)), L = SONG_LAY[5], named = new Set();
     for (const id of [41, 42]) for (let o = 0, d = objs.get(id); d && o + L.size <= d.length; o += L.size) {
       const f = { kit: d[o + SONG5.dkit], row: d[o + TUNES.ROW], sig: d[o + TUNES.SIG] };
-      if (d[o] === LNP.USED && d[o + 1] === 5 && tuningOf(f, rows)) named.add(f.row - 1);
+      if (d[o] === LNP.USED && d[o + 1] === 5 && tuningAt(f, rows)) named.add(f.row - 1);
     }
     objs.set(TUNES.OBJ, tuneBytes(rows.map((x, r) => (named.has(r) ? x : null))));
   };

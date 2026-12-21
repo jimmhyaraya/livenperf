@@ -14,10 +14,10 @@
 //   99 (2.5) the banks' drum tunings and 100 the user drum kits (kits.js), with the songs. The order matters: 100 before the banks;
 //   99 after them all (every write of the settings frees the rows no stored bank names) and before anything else of the settings
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=f8257e52";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=f8257e52";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=f8257e52";
-import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit } from "./kits.js?v=f8257e52";
+import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=65ce05a0";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=65ce05a0";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=65ce05a0";
+import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=65ce05a0";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
 export const songsNewer = (m, songVer) => { const F = songLayOf(m); return F.v >= 4 && (songVer || 0) < F.v; };
@@ -122,7 +122,8 @@ async function drumsFor(rq, want, drums) {
   if (!banks.length) { want.delete(KITS.OBJ); want.delete(TUNES.OBJ); return false; }
   const items = await bkList(rq), on = (id) => items.find((it) => it.id === id);
   let refs = banks.flatMap((id) => drumRefs(want.get(id), id));
-  const tuned = refs.some(([, f]) => f.row), src = want.has(KITS.OBJ) ? kitSlots(want.get(KITS.OBJ)) : null;
+  const table = want.has(TUNES.OBJ) && want.get(TUNES.OBJ).length ? tuneRows(want.get(TUNES.OBJ)) : null, rests = (f) => { const x = table && tuningAt(f, table); return !!x && x.rest; };
+  const tuned = refs.some(([, f]) => f.row && !rests(f)), src = want.has(KITS.OBJ) ? kitSlots(want.get(KITS.OBJ)) : null;
   if (!on(KITS.OBJ)) {
     if (refs.some(([, f]) => isUserKit(f.kit))) {
       for (const id of banks) want.set(id, Uint8Array.from(want.get(id)));   // (copies: the file's own stay as they are)
