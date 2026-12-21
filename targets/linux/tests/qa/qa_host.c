@@ -442,7 +442,12 @@ static void sc_songs(void)
           peer_cmd("e 4 3"); WAIT(150);                        /* KNOB 1 (role 3 on encoder 4) */
     AT(8) peer_q();
           CHECK(H.txt[5][0] && strncmp(H.txt[5], "MASTER", 6), "KNOB 1: TEXT 5 names what it moved ('%s')", H.txt[5]);
-          CHECK(!strcmp(P.scr[2], H.txt[5]), "the SMK shows KNOB 1's value ('%s' / '%s')", P.scr[2], H.txt[5]);
+          {   /* (2.4, QA M1 on 28abc69f, changed expectation: on STAGE the host sends VALUE with each step too, the SMK
+               * shows "FILTER" over "HP5%"; was the whole TEXT 5 big, stuck at its first value) */
+              char nv[140];
+              snprintf(nv, sizeof nv, "%s %s", P.scr[1], P.scr[2]);
+              CHECK(!strcmp(nv, H.txt[5]), "the SMK shows KNOB 1's name and value ('%s' / '%s')", nv, H.txt[5]);
+          }
           shot("knob1");
           DONE();
     }
