@@ -14,6 +14,7 @@ case "$(basename "$EMU")" in *"$SHA"*) ;; *) echo "prepare: the emulator folder 
 if [ -f "$PKG/LEEME.txt" ] && ! grep -q "$SHA" "$PKG/LEEME.txt"; then echo "prepare: the packages' LEEME.txt does not name $SHA"; exit 1; fi
 if ! grep -qF "<small>v$VER · build" "$EMU/index.html"; then   # (Core's folders of a candidate say v2.3.2-RC4: not for the site)
   echo "prepare: the emulator says $(grep -o '<small>v[^<]*' "$EMU/index.html" | cut -c8-), not v$VER"; exit 1; fi
+node web/installer/test/emurel.mjs "$EMU/livenperf.wasm" "$VER"
 python3 web/installer/bump.py "$VER" "$PKG" "$SOURCE" ${NOTE:+"$NOTE"}
 sh web/installer/publish.sh "$PKG"
 for f in index.html worklet.js livenperf.wasm; do cp "$EMU/$f" docs/emu/$f; cmp "$EMU/$f" docs/emu/$f; done
