@@ -1,0 +1,68 @@
+#!/bin/sh
+# A Launchkey MK4 as the controller (lnp_ctlr.h, ctlr/launchkey_mk4.h) with the real firmware and no hardware: a script
+# plays its two ports, launchkey_sim.py takes what lnp-host sends it back and says what the unit would show.
+#   sh targets/linux/tests/ctlr_launchkey.sh [build/linux/lnp-host] [runner, e.g. qemu-aarch64]
+set -e
+BIN="${1:-build/linux/lnp-host}"; RUN="$2"; D="$(dirname "$0")"
+OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
+for m in launchkey-mk4 launchkey-mini-mk4; do
+    python3 - "$D/ctlr_launchkey.script" "$OUT" $m > "$OUT/s.txt" <<'PY'
+import sys
+mini = 'mini' in sys.argv[3]
+# the pads' mode and LEVELS: a button on the 37, two together on the Mini
+K = {'PADS': [0x6A, 0x6B] if mini else [0x69], 'LEVELS': [0x68, 0x69] if mini else [0x74]}
+for l in open(sys.argv[1]):
+    if l[0] == '@':
+        t, k = l[1:].split()
+        for i, cc in enumerate(K[k]):
+            print(int(t) + 30 * i, 'dev 1 b0 %02x 7f' % cc)
+        for i, cc in enumerate(K[k]):
+            print(int(t) + 200 + 30 * i, 'dev 1 b0 %02x 00' % cc)
+    else:
+        print(l.replace('@OUT@', sys.argv[2]), end='')
+PY
+    rm -rf "$OUT/data"
+    $RUN "$BIN" --data "$OUT/data" --audio none --fast --seconds 30 --script "$OUT/s.txt" --no-rt --ctlr $m \
+        --ctlr-log "$OUT/dev.txt" --midi-log "$OUT/m.txt" > "$OUT/log" 2>&1 || { cat "$OUT/log"; echo "ctlr_launchkey: FAIL lnp-host"; exit 1; }
+    PYTHONPATH="$D" python3 - "$OUT" $m <<'PY'
+import sys
+from launchkey_sim import play
+out, mini = sys.argv[1], 'mini' in sys.argv[2]
+fail = []
+def ok(c, what):
+    if not c: fail.append(what)
+at = lambda ms: play(out + '/dev.txt', mini, ms)
+d = at(2900)
+ok(d.daw and d.feature.get(0x1D) == 1 and d.feature.get(0x45) == 127 and d.feature.get(0x49) == 0, 'the modes at the start')
+ok(d.screen() and d.screen()[1] and d.screen()[0] != 'LIVEnPERF', 'STAGE on the screen: %s' % d.screen())
+stage = d.screen()
+ok(sum(1 for p in d.pads if p) >= 6, 'the pads lit on STAGE: %s' % d.pads)
+ok(d.leds.get(0x33) and d.leds.get(0x34), 'HOME and SAVE lit: %s' % d.leds)
+seen = set()
+play(out + '/dev.txt', mini, 4800, lambda ms, d: ms > 3200 and seen.add(d.leds.get(0x73)))
+ok(len(seen) >= 2, 'PLAY blinks while playing: %s' % seen)
+s = at(6500).screen()
+ok(s[0] == 'FILTER' and s[1].lstrip('-').isdigit(), 'knob 5: FILTER and its value: %s' % s)
+s = at(9900).screen()
+ok(s[1].startswith('PADS: '), "the pads' mode said: %s" % s)
+d = at(12500)
+ok(d.screen()[0] == 'LEVELS', 'LEVELS on the screen: %s' % d.screen())
+ok(mini or d.leds.get(0x74) == 3, 'LEVELS lit')
+s = at(13900).screen()
+ok(s[0].startswith('PRST LEVEL') and s[1].endswith('%'), "LEVELS, knob 5: the preset's level: %s" % s)
+d = at(18900)
+ok(d.screen()[0] not in ('LEVELS', stage[0]), 'a page after EDIT: %s' % d.screen())
+s = at(26900).screen()
+ok(s[0].startswith('SHOW '), 'SHOW after HOME held and SAVE: %s' % s)
+d = at(29000)
+ok(d.feature.get(0x1E) == 2 and d.feature.get(0x45) == 127, "the knobs' mode put back")
+d = play(out + '/dev.txt', mini)
+ok(not d.daw, 'let go at the end')
+for e in d.errors[:5]: fail.append('the unit would not take ' + e)
+ok(d.n < 4000, '%d messages in 30 s' % d.n)
+for f in fail: print('ctlr_launchkey: FAIL %s: %s' % (sys.argv[2], f))
+print('ctlr_launchkey: %s, %d messages to the unit in 30 s' % (sys.argv[2], d.n))
+sys.exit(1 if fail else 0)
+PY
+done
+echo "ctlr_launchkey: PASSED"

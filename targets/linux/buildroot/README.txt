@@ -19,6 +19,8 @@ What is in it
     is not in mainline Linux (not even 7.4): the image carries Armbian's audio hub driver
     (board/opi-zero2w/patches/linux, GPL-2.0, taken from Armbian's sunxi-6.12 patches). [check] DMA DRQ 3 and the
     card's name on the board. The input is LINE IN only (PCM1808): no mic preamp, no phantom power.
+  - A backport to 6.12.3 of the ALSA fix for two USB MIDI ports with the same name (Novation Launchkey MK4: MIDI and DAW;
+    patches/linux/0002, in stable since 6.12.31). Names only; lnp-host does not depend on it.
   - DIN MIDI on UART2 (serial-midi, 31250 baud): an ALSA raw MIDI port that the sequencer sees like a USB one.
   - The 4" SPI display ST7796S through panel-mipi-dbi (/dev/fb0, RGB565). Its start-up commands are in
     /lib/firmware/livenperf,st7796s-480x320.bin, written by board/opi-zero2w/post-build.sh.

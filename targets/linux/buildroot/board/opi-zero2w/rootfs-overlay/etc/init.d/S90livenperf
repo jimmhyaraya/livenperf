@@ -58,6 +58,15 @@ logcopy() {
 	done
 }
 
+# The first USB card that can play. A MIDI keyboard is a "USB-Audio" card too, with no sound in it (no pcm*p).
+usb_card() {
+	for n in $(sed -n 's/^ *\([0-9]*\) \[\([^ ]*\) *\]: USB-Audio.*/\1/p' "${ASOUND:-/proc/asound}/cards" 2>/dev/null); do
+		for d in "${ASOUND:-/proc/asound}/card$n"/pcm*p; do
+			[ -e "$d" ] && { echo "$n"; return; }
+		done
+	done
+}
+
 run() {
 	mkdir -p "$DATA"
 	for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$g" 2>/dev/null; done
@@ -65,7 +74,7 @@ run() {
 	while :; do
 		card=""; waited=0                     # a USB interface first; after 5 s without one, the I2S module (LNPI2S)
 		while [ -z "$card" ]; do
-			card=$(sed -n 's/^ *\([0-9]*\) \[\([^ ]*\) *\]: USB-Audio.*/\1/p' /proc/asound/cards 2>/dev/null | head -1)
+			card=$(usb_card)
 			[ -z "$card" ] && [ "$waited" -ge 5 ] && \
 				card=$(sed -n 's/^ *\([0-9]*\) \[LNPI2S *\]:.*/\1/p' /proc/asound/cards 2>/dev/null | head -1)
 			[ -z "$card" ] && { sleep 1; waited=$((waited + 1)); }

@@ -45,6 +45,18 @@ Controls
             an SMK playing the controller never gets the editor's replies.
             While a controller is hosted (a HELLO within 5 s), channel 16 is taken from its own port only; another
             port's channel 16 is dropped. A long SysEx that ALSA hands over in pieces is joined first.
+  Controllers of other makes (lnp_ctlr.h): a keyboard with a profile (targets/linux/ctlr) is the firmware's controller as
+            the SMK-37 is, with no change in the firmware: its buttons, knobs and pads become the SMK's contract
+            (channel 16, HELLO), and the pads' colours, the buttons' lights and the screen come back as its own messages.
+            Found by its ALSA client's name when plugged in; none of the firmware's notes or clock go to it; let go on
+            exit. An SMK-37 in CONTROL goes first (the other one's keys still play). Profiles: smk37 (native: nothing is
+            translated), launchkey-mk4 (Novation Launchkey 25/37/49/61/88 MK4), launchkey-mini-mk4. The Launchkey ones are
+            DRAFTS: written from Novation's guide and open source extensions, no unit has run them.
+  --ctlr off       no profiles: every keyboard a plain MIDI one.
+  --ctlr-opt 1     Launchkey: the pads in DAW mode (any colour; the factory firmware sends no pressure there) and not in
+                   Drum mode (pressure, the nearest of its palette's colours).
+  --ctlr ID  --ctlr-log FILE   (tests) a virtual one: the script's "dev 0|1 <hex>" plays its keys' / controls' port, FILE has
+                   what it is sent ("<ms> <port> <hex>"), and tests/launchkey_sim.py draws what it would show.
   --map F   optional: turns a controller's CC or notes into VIBE buttons and encoders. One line each:
               cc <channel 1-16> <cc> enc <E1|E2|E3|E4|A|B|DATA>     relative: 1..63 right, 65..127 left
               cc <channel> <cc> btn <NAME>                          >= 64 pressed
@@ -89,6 +101,8 @@ Run
   Controller:  sh targets/linux/tests/ctl_e2e.sh [binary] [runner]: the SMK-37 as the controller (HELLO, channel 16,
                the frames back, the editor at the same time), read from --midi-log FILE (each message out, before
                the routing, one line: "<ms> f0 7d ..")
+  Launchkey:   sh targets/linux/tests/ctlr_launchkey.sh [binary] [runner]: a virtual one (37 and Mini) with the real
+               firmware; tests/lnp_ctlr_test.c the layer alone; QA's scenario "launchkey" its two ports, plugged in and out
 
 Tested (16-dic-2026, no hardware)
   x86-64 with gcc: smoke PASSED. ARM64 (zig cc, aarch64-linux-musl, static) under qemu-aarch64: smoke PASSED, and

@@ -1,0 +1,195 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* Novation Launchkey MK4 (37 and its sisters) and Launchkey Mini MK4: one family of messages, two profiles.
+ * DRAFT: written from published sources, no unit of ours has run it. Where each fact comes from:
+ *   [G] Novation, "Launchkey MK4 Programmer's Reference Guide" v2        [B] Bitwig's controller extension (MIT)
+ *   [A] Ardour, libs/surfaces/launchkey_4 (GPL-2+)                      [M] measured by a third party on a Mini 25 MK4
+ *       (github.com/chchatham, launchkey-fm1 and neptune-groovebox docs: AGPL, facts read, no code taken)
+ *   [?] ours, to be checked on the unit (vibe/controladores/pruebas-dia-1-launchkey-es.txt)
+ *
+ * Two USB MIDI ports: the first the keys and wheels, the second "DAW" the pads, knobs, buttons, lights and screen [G].
+ *   DAW mode on / off     9F 0C 7F / 00 [G][A]             SysEx header F0 00 20 29 02 14 (Mini: 13) [G][B]
+ *   the settings, channel 7 (B6): 1D the pads' mode, 1E the knobs', 45 the knobs relative, 49 Arp, 4A Scale, 54 the Drum
+ *                         pads lit by the host, 6C the pads' pressure (2 polyphonic [M]), 6E its own clock out (on from
+ *                         the factory [M]: dropped here in any case)
+ *   the pads, Drum mode   notes 36-51, channel 10, with pressure [G]; lit by 99 note colour (the palette) [G][B]
+ *   the pads, DAW mode    notes 96-103 above, 112-119 below, channel 1; any colour by SysEx 01 43 [G]; the factory
+ *                         firmware sends NO pressure in it, whatever 6C says [M]: so Drum is ours (the pads' pressure
+ *                         matters more than the exact colour). ctlr.opt = 1 asks for DAW mode, to compare on day 1
+ *   the knobs             CC 85-92, channel 16, 64 + steps [M][A]; nothing while Shift is held [M]
+ *   the buttons           CC, channel 1, 127 / 0 [B][A]; Shift CC 63, channel 7 [G]
+ *   their lights          B0 cc colour (1, 2, 3 on the one-colour ones) [B][A]
+ *   the faders (49, 61)   CC 5-12, channel 16 [B]
+ *   the screen            04 target config (2: three lines; 7F: show; 0: gone), 06 target field text; 20h the fixed one [G]
+ * Not ours: Octave -/+, Settings, Arp, Scale, Chord Map, Fixed Chord: the keyboard's own, nothing comes [G][M]. */
+#ifndef LAUNCHKEY_MK4_H
+#define LAUNCHKEY_MK4_H
+
+static void lk_sx(ctlr *c, const uint8_t *b, int n)
+{
+    uint8_t m[48] = { 0xF0, 0x00, 0x20, 0x29, 0x02, (uint8_t)c->p->model };
+    memcpy(m + 6, b, (size_t)n);
+    m[6 + n] = 0xF7;
+    ctlr_send(c, CTLR_CTL, m, n + 7);
+}
+static void lk_set(ctlr *c, int cc, int v) { ctlr_send3(c, CTLR_CTL, 0xB6, cc, v); }
+static void lk_modes(ctlr *c)                             /* the pads and the knobs as this profile reads them */
+{
+    lk_set(c, 0x1D, c->opt ? 2 : 1);
+    lk_set(c, 0x54, 1);
+    lk_set(c, 0x1E, 2);
+    lk_set(c, 0x45, 127);                                 /* (last: a new knobs' mode forgets it, [B]) */
+}
+static void lk_open(ctlr *c)
+{
+    int i;
+    ctlr_send3(c, CTLR_CTL, 0x9F, 0x0C, 127);
+    lk_set(c, 0x49, 0), lk_set(c, 0x4A, 0);               /* its own Arp and Scale: off (the notes are the firmware's) */
+    lk_set(c, 0x6C, 2);
+    lk_set(c, 0x6E, 0);
+    lk_modes(c);
+    for (i = 0x15; i <= 0x1C; i++) {                      /* a knob's own pop-up on the screen: none [?] */
+        uint8_t m[3] = { 4, (uint8_t)i, 2 };
+        lk_sx(c, m, 3);
+    }
+    {
+        static const uint8_t m[3] = { 4, 0x20, 2 };
+        lk_sx(c, m, 3);
+    }
+}
+static void lk_close(ctlr *c)                             /* the keyboard as it was: alone */
+{
+    lk_set(c, 0x54, 0);
+    ctlr_send3(c, CTLR_CTL, 0x9F, 0x0C, 0);
+}
+/* the palette's hues: every fourth entry from 5 the full colour, + 1 its middle, + 2 its dim one; 1, 2, 3 the greys */
+static int lk_colour(int r, int g, int b)
+{
+    static const struct { short deg; uint8_t ix; } H[] = {   /* (their degrees: from the guide's chart, by eye) */
+        { 0, 5 }, { 30, 9 }, { 60, 13 }, { 82, 17 }, { 120, 21 }, { 136, 25 }, { 161, 29 }, { 172, 33 }, { 187, 37 },
+        { 201, 41 }, { 240, 45 }, { 264, 49 }, { 300, 53 }, { 323, 57 }, { 360, 5 } };
+    int mx = r > g ? r : g, mn = r < g ? r : g, h, i, d, best = 999, ix = 5, lv;
+    mx = b > mx ? b : mx, mn = b < mn ? b : mn;
+    if (!mx)
+        return 0;
+    lv = mx > 70 ? 0 : mx > 20 ? 1 : 2;
+    if ((mx - mn) * 4 <= mx)
+        return 3 - lv;
+    d = mx - mn;
+    h = mx == r ? 60 * (g - b) / d : mx == g ? 120 + 60 * (b - r) / d : 240 + 60 * (r - g) / d;
+    h = h < 0 ? h + 360 : h;
+    for (i = 0; i < (int)(sizeof H / sizeof H[0]); i++) {
+        d = h > H[i].deg ? h - H[i].deg : H[i].deg - h;
+        if (d < best)
+            best = d, ix = H[i].ix;
+    }
+    return ix + lv;
+}
+/* the contract's pad 0 is the bottom left one, 0-7 the bottom row */
+static const uint8_t LK_DRUM[16] = { 36, 37, 38, 39, 44, 45, 46, 47, 40, 41, 42, 43, 48, 49, 50, 51 };
+static const uint8_t LK_DAW[16] = { 112, 113, 114, 115, 116, 117, 118, 119, 96, 97, 98, 99, 100, 101, 102, 103 };
+static void lk_pad(ctlr *c, int pad, int r, int g, int b)
+{
+    if (c->opt) {
+        uint8_t m[6] = { 0x01, 0x43, LK_DAW[pad], (uint8_t)r, (uint8_t)g, (uint8_t)b };
+        lk_sx(c, m, 6);
+    } else
+        ctlr_send3(c, CTLR_CTL, 0x99, LK_DRUM[pad], lk_colour(r, g, b));
+}
+static void lk_button(ctlr *c, int id, int lvl)
+{
+    static const uint8_t W[4] = { 0, 1, 2, 3 }, G[4] = { 0, 23, 22, 21 }, R[4] = { 0, 7, 6, 5 };
+    const uint8_t *t = id == 0x75 || (lvl & CTLR_RED) ? R : id == 0x73 ? G : W;   /* Record red; Play green, red recording */
+    ctlr_send3(c, CTLR_CTL, 0xB0, id, lvl & CTLR_RED ? R[3] : t[lvl & 3]);
+}
+static void lk_text(ctlr *c, const char l[3][21])
+{
+    uint8_t m[3 + 20];
+    int i, n;
+    for (i = 0; i < 3; i++) {
+        n = (int)strlen(l[i]);
+        n = n > c->p->cols ? c->p->cols : n;
+        m[0] = 6, m[1] = 0x20, m[2] = (uint8_t)i;
+        memcpy(m + 3, l[i], (size_t)n);
+        lk_sx(c, m, 3 + n);
+    }
+    m[0] = 4, m[1] = 0x20, m[2] = 0x7F;
+    lk_sx(c, m, 3);
+}
+/* Shift and a pad, or Arp, change the pads' or the knobs' mode on the unit itself, and it says so [G]: put back, and all
+ * the lights again (the new mode came with its own) */
+static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
+{
+    if (role != CTLR_CTL || n < 3 || b[0] != 0xB6 || (b[1] != 0x1D && b[1] != 0x1E))
+        return 0;
+    if (b[2] != (b[1] == 0x1E ? 2 : c->opt ? 2 : 1))
+        lk_modes(c), c->paint = 1;
+    return 1;
+}
+
+#define LK_B(num, arg, layer) { CTLR_CTL, 0xB0, 0, num, CI_BTN, arg, layer }
+#define LK_T(num, arg, layer) { CTLR_CTL, 0xB0, 0, num, CI_TAP, arg, layer }
+#define LK_K(i, cc) { CTLR_CTL, 0xB0, 15, 0x55 + (i), CI_REL64, cc, CL_ANY }
+#define LK_F(i) { CTLR_CTL, 0xB0, 15, 5 + (i), CI_FADER, i, CL_ANY }
+#define LK_N4(i) { CTLR_CTL, 0xB0, 15, 0x55 + (i), CI_KNOB, (i) - 4, CL_ANY }   /* knobs 5-8: KNOB 1-4, or LEVELS */
+#define LK_P(p, drum, daw) { CTLR_CTL, 0x90, CH_ANY, drum, CI_PAD, p, CL_ANY }, { CTLR_CTL, 0xA0, CH_ANY, drum, CI_PADAT, p, CL_ANY }, \
+                           { CTLR_CTL, 0x90, 0, daw, CI_PAD, p, CL_ANY }, { CTLR_CTL, 0xA0, 0, daw, CI_PADAT, p, CL_ANY }
+#define LK_COMMON \
+    LK_K(0, CC_MASTER), LK_K(1, CC_LEVELS), LK_K(2, CC_PAGES), LK_K(3, CC_ALGO),   /* the SMK's order, K1 to K8 */ \
+    LK_N4(4), LK_N4(5), LK_N4(6), LK_N4(7), \
+    LK_P(0, 36, 112), LK_P(1, 37, 113), LK_P(2, 38, 114), LK_P(3, 39, 115), LK_P(4, 44, 116), LK_P(5, 45, 117), \
+    LK_P(6, 46, 118), LK_P(7, 47, 119), LK_P(8, 40, 96), LK_P(9, 41, 97), LK_P(10, 42, 98), LK_P(11, 43, 99), \
+    LK_P(12, 48, 100), LK_P(13, 49, 101), LK_P(14, 50, 102), LK_P(15, 51, 103), \
+    { CTLR_CTL, 0xB0, 6, 0x3F, CI_SHIFT, 0, CL_ANY }
+
+/* What each button is: UX's map (ux/trawun-controladores/reparto-funciones-launchkey-es.xlsx, 21-dic). The words printed on
+ * the keyboard are others: labels. EDIT and < (the Mini: EDIT and HOME) is EDIT + OCT-, back to the saved preset (the
+ * octave buttons never reach the host): UX's proposal.
+ * The 37 (25, 49, 61, 88 alike): 16 buttons, all of them a light [B] */
+static const ctlr_in lk37_in[] = {
+    LK_B(0x33, CB_HOME, CL_ANY), LK_B(0x34, CB_SAVE, CL_ANY),   /* up, down beside the knobs */
+    LK_B(0x73, CB_PLAY, CL_ANY), LK_B(0x75, CB_REC, CL_ANY),    /* Play, Record */
+    LK_B(0x6A, CB_EDIT, CL_ANY), LK_B(0x6B, CB_GLO, CL_ANY),    /* up, down beside the pads */
+    LK_B(0x76, CB_SEQ, CL_ANY), LK_B(0x68, CB_ARP, CL_ANY),     /* Loop; > beside the pads */
+    LK_B(0x4A, CB_FX, CL_ANY), LK_B(0x4D, CB_SEL, CL_ANY),      /* Capture, Undo */
+    LK_B(0x4B, CB_ENV, CL_ANY), LK_B(0x4C, CB_LFO, CL_ANY),     /* Quantise, Metronome */
+    LK_B(0x67, CB_OCTDN, CL_EDIT),
+    LK_T(0x67, CC_PREV, CL_ANY), LK_T(0x66, CC_NEXT, CL_ANY),   /* Track < > */
+    LK_T(0x69, CC_PADMODE, CL_ANY),                             /* Function */
+    { CTLR_CTL, 0xB0, 0, 0x74, CI_LEVELS, 0, CL_ANY },          /* Stop */
+    LK_COMMON,
+    LK_F(0), LK_F(1), LK_F(2), LK_F(3), LK_F(4), LK_F(5), LK_F(6), LK_F(7) };
+static const ctlr_led lk37_led[] = {
+    { CB_HOME, 0x33, CL_ANY }, { CB_SAVE, 0x34, CL_ANY }, { CB_PLAY, 0x73, CL_ANY }, { CB_REC, 0x75, CL_ANY },
+    { CB_EDIT, 0x6A, CL_ANY }, { CB_GLO, 0x6B, CL_ANY }, { CB_SEQ, 0x76, CL_ANY }, { CB_ARP, 0x68, CL_ANY },
+    { CB_FX, 0x4A, CL_ANY }, { CB_SEL, 0x4D, CL_ANY }, { CB_ENV, 0x4B, CL_ANY }, { CB_LFO, 0x4C, CL_ANY },
+    { CTLR_GLOW, 0x67, CL_ANY }, { CTLR_GLOW, 0x66, CL_ANY }, { CTLR_GLOW, 0x69, CL_ANY }, { CTLR_LEVELS, 0x74, CL_ANY } };
+
+/* the Mini: 8 buttons [M]; FX SEL ENV LFO are the four pads on the right (on GRID they are steps), the pads' mode and
+ * LEVELS two buttons together, < > knobs 2 and 3 */
+#define LK_PB(drum, daw, cb) LK_NB(drum, CH_ANY, cb), LK_NB(daw, 0, cb)
+#define LK_NB(note, ch, cb) { CTLR_CTL, 0x90, ch, note, CI_BTN, cb, CL_NOGRID }
+static const ctlr_in lkmini_in[] = {
+    LK_B(0x33, CB_OCTDN, CL_EDIT),
+    LK_B(0x33, CB_HOME, CL_ANY), LK_B(0x34, CB_SAVE, CL_ANY), LK_B(0x73, CB_PLAY, CL_ANY), LK_B(0x75, CB_REC, CL_ANY),
+    LK_B(0x6A, CB_EDIT, CL_ANY), LK_B(0x6B, CB_GLO, CL_ANY), LK_B(0x69, CB_SEQ, CL_ANY), LK_B(0x68, CB_ARP, CL_ANY),
+    LK_T(0x67, CC_PREV, CL_ANY), LK_T(0x66, CC_NEXT, CL_ANY),   /* (Shift and up / down [M]: < > too) */
+    LK_PB(50, 102, CB_FX), LK_PB(51, 103, CB_SEL), LK_PB(46, 118, CB_ENV), LK_PB(47, 119, CB_LFO),
+    LK_COMMON };
+static const ctlr_led lkmini_led[] = {
+    { CB_HOME, 0x33, CL_ANY }, { CB_SAVE, 0x34, CL_ANY }, { CB_PLAY, 0x73, CL_ANY }, { CB_REC, 0x75, CL_ANY },
+    { CB_EDIT, 0x6A, CL_ANY }, { CB_GLO, 0x6B, CL_ANY }, { CB_SEQ, 0x69, CL_ANY }, { CB_ARP, 0x68, CL_ANY },
+    { CB_FX, CTLR_LPAD + 14, CL_NOGRID }, { CB_SEL, CTLR_LPAD + 15, CL_NOGRID },
+    { CB_ENV, CTLR_LPAD + 6, CL_NOGRID }, { CB_LFO, CTLR_LPAD + 7, CL_NOGRID } };
+static const ctlr_pair lkmini_pair[] = { { 0x6A, 0x6B, CI_TAP, CC_PADMODE }, { 0x68, 0x69, CI_LEVELS, 0 } };
+
+#define LK_N(a) a, (int)(sizeof a / sizeof a[0])
+static const ctlr_profile ctlr_launchkey_mk4 = {
+    .id = "launchkey-mk4", .name = "Novation Launchkey MK4", .client = "Launchkey MK4", .ctl_port = "DAW", .model = 0x14,
+    .npad = 16, .cols = 16, .in = LK_N(lk37_in), .led = LK_N(lk37_led), .open = lk_open, .close = lk_close,
+    .pad = lk_pad, .button = lk_button, .text = lk_text, .raw = lk_raw };
+static const ctlr_profile ctlr_launchkey_mini_mk4 = {
+    .id = "launchkey-mini-mk4", .name = "Novation Launchkey Mini MK4", .client = "Launchkey Mini MK4", .ctl_port = "DAW",
+    .model = 0x13, .npad = 16, .cols = 16, .in = LK_N(lkmini_in), .led = LK_N(lkmini_led), .pair = LK_N(lkmini_pair), .open = lk_open,
+    .close = lk_close, .pad = lk_pad, .button = lk_button, .text = lk_text, .raw = lk_raw };
+#endif

@@ -39,6 +39,7 @@
 #include <linux/input.h>
 #include <linux/gpio.h>
 #include "vibe.h"
+#include "lnp_ctlr.h"                               /* a controller of another make, spoken to as the SMK-37 */
 #include "lnp_route.h"                              /* the controller's and the editor's SysEx: back to their port */
 #if LNP_ALSA
 #include <alsa/asoundlib.h>
@@ -65,8 +66,8 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 
 /* ---- options ---- */
 static struct {
-    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio;
-    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input;
+    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio, *ctlr, *ctlr_log;
+    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt;
 } opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
         .rt = 1, .cpu = -1 };
 
@@ -760,11 +761,70 @@ static void midi_in_bytes(const uint8_t *m, int n)   /* one complete message: a 
         vibe_wasm_event(VIBE_EV_MIDI, 0, 0, 0.0f, m[0] | (n > 1 ? m[1] << 8 : 0) | (n > 2 ? m[2] << 16 : 0)),
             midi_in_left--;
 }
+/* ---- a controller of another make (lnp_ctlr.h): its two ports here, the SMK's contract to the firmware. This flow only.
+ * An SMK in CONTROL that says HELLO goes first: this one's buttons, knobs and pads then rest, its keys still play */
+static ctlr cx;
+static int cx_c = -1, cx_p[CTLR_NROLE];                /* its ALSA client and ports; cx_c -1: none, or --ctlr's virtual one */
+static FILE *cx_log;                                   /* --ctlr-log: each message to the device (tests) */
+static uint32_t cx_ms(void) { return (uint32_t)((double)BLOCKS() * opt.period * 1000.0 / opt.rate); }
+static int cx_smk(void);                               /* an SMK is the controller now */
+static void cx_port_send(int role, const uint8_t *b, int n);
+static void cx_dev(void *u, int role, const uint8_t *b, int n)
+{
+    int i;
+    (void)u;
+    if (cx_log) {
+        fprintf(cx_log, "%u %d", (unsigned)cx_ms(), role);
+        for (i = 0; i < n; i++)
+            fprintf(cx_log, " %02x", b[i]);
+        fputc('\n', cx_log);
+    }
+    if (cx_c >= 0)
+        cx_port_send(role, b, n);
+}
+static void cx_fw(void *u, const uint8_t *b, int n)
+{
+    (void)u;
+    if ((b[0] == 0xF0 || (b[0] & 15) == 15) && cx_smk())
+        return;
+    midi_in_bytes(b, n);
+}
+static void cx_open(const ctlr_profile *p)
+{
+    cx.dev = cx_dev, cx.fw = cx_fw, cx.opt = opt.ctlr_opt;
+    ctlr_open(&cx, p, cx_ms());
+    hlog("controller: %s", p->name);
+}
+static void cx_close(int unplugged)
+{
+    if (!cx.p)
+        return;
+    hlog("controller: %s %s", cx.p->name, unplugged ? "gone" : "let go");
+    ctlr_close(&cx, unplugged);
+    cx_c = -1;
+}
 #if LNP_ALSA
 static snd_seq_t *seq;
 static int seq_port;
 static snd_midi_event_t *seq_dec, *seq_enc;
 static lnp_route seq_route;                           /* (main flow only: midi_poll, midi_send) */
+static int cx_smk(void)
+{
+    return seq_route.ctl.c >= 0 && (uint32_t)(now_s() * 1000.0) - seq_route.ctl_ms < 5000u;
+}
+static void cx_port_send(int role, const uint8_t *b, int n)
+{
+    snd_seq_event_t ev;
+    snd_seq_ev_clear(&ev);
+    if (b[0] == 0xF0)
+        snd_seq_ev_set_sysex(&ev, (unsigned)n, (void *)b);
+    else if (snd_midi_event_encode(seq_enc, b, n, &ev) <= 0 || ev.type == SND_SEQ_EVENT_NONE)
+        return;
+    snd_seq_ev_set_source(&ev, seq_port);
+    snd_seq_ev_set_dest(&ev, (unsigned char)cx_c, (unsigned char)cx_p[role]);
+    snd_seq_ev_set_direct(&ev);
+    snd_seq_event_output_direct(seq, &ev);
+}
 static void seq_connect_all(void)                     /* every hardware MIDI port, both ways (new ones too: hotplug) */
 {
     snd_seq_client_info_t *ci;
@@ -776,6 +836,8 @@ static void seq_connect_all(void)                     /* every hardware MIDI por
         int c = snd_seq_client_info_get_client(ci);
         if (c == snd_seq_client_id(seq) || c == SND_SEQ_CLIENT_SYSTEM)
             continue;
+        const ctlr_profile *cp = opt.ctlr ? 0 : ctlr_find(snd_seq_client_info_get_name(ci));
+        int cq[CTLR_NROLE] = { -1, -1 }, by_name = 0, np = 0;
         snd_seq_port_info_set_client(pi, c);
         snd_seq_port_info_set_port(pi, -1);
         while (snd_seq_query_next_port(seq, pi) >= 0) {
@@ -785,11 +847,25 @@ static void seq_connect_all(void)                     /* every hardware MIDI por
                 continue;                          /* (hardware only: no loops through software ports) */
             if ((cap & SND_SEQ_PORT_CAP_READ) && (cap & SND_SEQ_PORT_CAP_SUBS_READ))
                 snd_seq_connect_from(seq, seq_port, c, p);
+            if (cp) {                                  /* (heard, but not one of the firmware's MIDI outs: its lights' */
+                if (cp->ctl_port && strstr(snd_seq_port_info_get_name(pi), cp->ctl_port))   /* port would play them) */
+                    cq[CTLR_CTL] = p, by_name = 1;
+                else if (np == 1 && !by_name && cp->ctl_port)
+                    cq[CTLR_CTL] = p;
+                if (np++ == 0)
+                    cq[CTLR_KEYS] = p;
+                continue;
+            }
             if (din_c < 0 && !strncmp(snd_seq_port_info_get_name(pi), "Serial MIDI", 11))
                 din_c = c, din_p = p, hlog("DIN MIDI: port %d:%d (%s)", c, p, snd_seq_port_info_get_name(pi));
             if ((cap & SND_SEQ_PORT_CAP_WRITE) && (cap & SND_SEQ_PORT_CAP_SUBS_WRITE) &&
                 !(c == din_c && p == din_p && thru_mode == 2))
                 snd_seq_connect_to(seq, seq_port, c, p);   /* (DIN in THRU: the firmware's MIDI not on it) */
+        }
+        if (cp && !cx.p && cq[CTLR_KEYS] >= 0 && (cq[CTLR_CTL] >= 0 || !cp->ctl_port)) {
+            cx_c = c, cx_p[CTLR_KEYS] = cq[CTLR_KEYS], cx_p[CTLR_CTL] = cp->ctl_port ? cq[CTLR_CTL] : cq[CTLR_KEYS];
+            hlog("controller: client %d, keys port %d, lights port %d", c, cx_p[CTLR_KEYS], cx_p[CTLR_CTL]);
+            cx_open(cp);
         }
     }
 }
@@ -844,6 +920,7 @@ static int midi_in_budget(void)                       /* 1: this poll may read; 
         midi_blk = b, midi_in_left = MIDI_PER_BLOCK;
     return midi_in_left > 0;
 }
+static int map_take(const uint8_t *m, int n);          /* --map (below) */
 static void midi_poll(void)
 {
     snd_seq_event_t *ev;
@@ -855,7 +932,15 @@ static void midi_poll(void)
         }
         thru_copy(ev);
         if (ev->type == SND_SEQ_EVENT_PORT_EXIT || ev->type == SND_SEQ_EVENT_CLIENT_EXIT) {
+            if (cx.p && ev->data.addr.client == cx_c)
+                cx_close(1);
             lnp_route_gone(&seq_route, ev->data.addr.client, ev->type == SND_SEQ_EVENT_PORT_EXIT ? ev->data.addr.port : -1);
+            continue;
+        }
+        if (cx.p && ev->source.client == cx_c) {   /* the controller's: through its profile */
+            long n = ev->type == SND_SEQ_EVENT_SYSEX ? 0 : snd_midi_event_decode(seq_dec, b, sizeof b, ev);
+            if (n > 0)
+                ctlr_dev_in(&cx, cx_p[CTLR_CTL] == ev->source.port ? CTLR_CTL : CTLR_KEYS, b, (int)n);
             continue;
         }
         if (ev->type == SND_SEQ_EVENT_SYSEX) {
@@ -898,7 +983,9 @@ static void midi_poll(void)
         {
             long n = snd_midi_event_decode(seq_dec, b, sizeof b, ev);
             if (n > 0 && lnp_route_ch_ok(&seq_route, b, (int)n, ev->source.client, ev->source.port,
-                                         (uint32_t)(now_s() * 1000.0)))   /* (channel 16 while hosted: the SMK's port only) */
+                                         (uint32_t)(now_s() * 1000.0)) &&  /* (channel 16 while hosted: the SMK's port only) */
+                !(cx.p && !cx_smk() && b[0] >= 0x80 && b[0] < 0xF0 && (b[0] & 15) == 15) &&   /* (or the other controller's) */
+                !map_take(b, (int)n))
                 midi_in_bytes(b, (int)n);
         }
     }
@@ -927,6 +1014,8 @@ static void midi_send(const uint8_t *b, int n)
     snd_seq_event_output_direct(seq, &ev);
 }
 #else
+static int cx_smk(void) { return 0; }
+static void cx_port_send(int role, const uint8_t *b, int n) { (void)role; (void)b; (void)n; }
 static void midi_send(const uint8_t *b, int n) { (void)b; (void)n; }
 static void thru_apply(void) {}
 #endif
@@ -949,7 +1038,8 @@ static void midi_drain(void)                           /* the firmware's MIDI ou
         if (m->st == 0xF0 && m->len == 0) {
             if (midi_log)
                 midi_log_line(q->sysex, (int)q->sysex_len);
-            midi_send(q->sysex, (int)q->sysex_len);
+            if (cx_smk() || !ctlr_fw_in(&cx, q->sysex, (int)q->sysex_len))
+                midi_send(q->sysex, (int)q->sysex_len);
             __atomic_store_n(&q->sysex_len, 0u, __ATOMIC_RELEASE);
         } else {
             uint8_t b[3] = { m->st, m->d1, m->d2 };
@@ -1171,7 +1261,7 @@ static int map_take(const uint8_t *m, int n)           /* 1 = it was a mapped co
 
 /* ================================================================ scripted events (tests) ======================= */
 /* --script: lines "<ms> <what> ...": "midi 90 3c 64", "btn <NAME> 1|0", "enc <NAME> <detents>", "touch <x> <y>",
- * "sysex f0 .. f7", "shot <file.ppm>", "save", "quit". Times are milliseconds of audio (blocks rendered). */
+ * "sysex f0 .. f7", "shot <file.ppm>", "save", "quit", "dev 0|1 b0 73 7f" (--ctlr: from its keys' or controls' port). Times are milliseconds of audio (blocks rendered). */
 typedef struct { double ms; char line[600]; } sc_line;
 static sc_line *sc;
 static int nsc, sc_at;
@@ -1215,7 +1305,14 @@ static void script_run(void)
         if (sscanf(l, "%15s %n", w, &k) < 1)
             continue;
         l += k;
-        if (!strcmp(w, "midi") || !strcmp(w, "sysex")) {
+        if (!strcmp(w, "dev") && sscanf(l, "%d%n", &v, &k) == 1) {   /* (--ctlr: from the device's port, 0 keys, 1 controls) */
+            int n = 0;
+            unsigned u;
+            l += k;
+            while (n < 300 && sscanf(l, "%x%n", &u, &k) == 1)
+                b[n++] = (uint8_t)u, l += k;
+            ctlr_dev_in(&cx, v != 0, b, n);
+        } else if (!strcmp(w, "midi") || !strcmp(w, "sysex")) {
             int n = 0;
             unsigned u;
             while (n < 300 && sscanf(l, "%x%n", &u, &k) == 1)
@@ -1316,6 +1413,9 @@ static void usage(void)
           "  --power-key /dev/input/eventN   KEY_POWER held 2 s: save, exit 76 (the service switches off)\n"
           "  --cpu N           audio and control on core N (as on the FM-1: the audio interrupts, never runs beside)\n"
           "  --thru-gpio /dev/gpiochipN:LINE   the DIN MIDI hardware THRU's select (1 = IN to OUT), as GLO > MIDI asks\n"
+          "  --ctlr off        no controller profiles (lnp_ctlr.h: a Launchkey MK4 as the SMK-37); by default on when connected\n"
+          "  --ctlr ID  --ctlr-log FILE   a virtual one, played by --script's \"dev\"; what it is sent (tests)\n"
+          "  --ctlr-opt 1      Launchkey: the pads in DAW mode (any colour) instead of Drum mode (pressure)\n"
           "  --no-rt  -v\n", stderr);
 }
 int main(int argc, char **argv)
@@ -1343,6 +1443,9 @@ int main(int argc, char **argv)
         else if (ARG("--script")) opt.script = v;
         else if (ARG("--shot")) opt.shot = v;
         else if (ARG("--midi-log")) opt.midi_log = v;
+        else if (ARG("--ctlr")) opt.ctlr = v;
+        else if (ARG("--ctlr-opt")) opt.ctlr_opt = atoi(v);
+        else if (ARG("--ctlr-log")) opt.ctlr_log = v;
         else if (!strcmp(a, "--fast")) opt.fast = 1;
         else if (!strcmp(a, "--window")) opt.window = 1;
         else if (!strcmp(a, "--no-rt")) opt.rt = 0;
@@ -1382,6 +1485,18 @@ int main(int argc, char **argv)
     if (opt.midi_log && !(midi_log = fopen(opt.midi_log, "w"))) {
         hlog("midi-log: cannot write %s", opt.midi_log);
         return 2;
+    }
+    if (opt.ctlr_log && !(cx_log = fopen(opt.ctlr_log, "w"))) {
+        hlog("ctlr-log: cannot write %s", opt.ctlr_log);
+        return 2;
+    }
+    if (opt.ctlr && strcmp(opt.ctlr, "off")) {
+        const ctlr_profile *p = ctlr_by_id(opt.ctlr);
+        if (!p) {
+            hlog("ctlr: no profile %s", opt.ctlr);
+            return 2;
+        }
+        cx_open(p);
     }
 #if LNP_ALSA
     use_alsa = strcmp(opt.audio_dev, "none") != 0;
@@ -1453,6 +1568,8 @@ int main(int argc, char **argv)
             script_run();
         midi_drain();
         t = now_s();
+        if (cx.p)
+            ctlr_tick(&cx, cx_ms());
         if (t >= t_frame || opt.fast) {                /* a picture every 15 ms, as the FM-1's main loop wants it */
             const uint16_t *px = vibe_wasm_draw();
             show(px);
@@ -1494,6 +1611,9 @@ int main(int argc, char **argv)
         if (opt.seconds && (double)BLOCKS() * opt.period >= (double)opt.seconds * opt.rate)
             SET_QUIT();
     }
+    cx_close(0);                                       /* (its own mode back, nothing left held) */
+    if (cx_log)
+        fclose(cx_log);
     pthread_join(at, 0);
     vibe_wasm_event(VIBE_EV_SAVE, 0, 0, 0.0f, 0);      /* (the firmware keeps its state, as before a VIBE switches off) */
     if (opt.shot)

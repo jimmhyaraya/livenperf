@@ -958,11 +958,65 @@ static void sc_din(void)
     }
 }
 
+/* 22. a Launchkey MK4 as the controller (lnp_ctlr.h), two ports with the same name as Linux before 6.12.31 shows them: the
+ * second is the lights'; heard through its profile, never one of the firmware's MIDI outs; an SMK in CONTROL goes first;
+ * unplugged and back */
+static fs_dev *LK0, *LK1;
+static int lk_n(const fs_dev *d, int from, const char *hex)   /* how many times these bytes are in what reached it */
+{
+    uint8_t b[32];
+    int i, n = 0, k = 0;
+    unsigned u;
+    for (; sscanf(hex, "%x%n", &u, &i) == 1; hex += i)
+        b[n++] = (uint8_t)u;
+    for (i = from; i + n <= d->nlog; i++)
+        k += !memcmp(d->log + i, b, (size_t)n);
+    return k;
+}
+static void lk_plug(void)
+{
+    LK0 = fs_plug_port("Launchkey MK4 37", 44, 0, 1);
+    LK1 = fs_plug_port("Launchkey MK4 37", 44, 1, 1);
+}
+static void sc_launchkey(void)
+{
+    static int at;
+    switch (step) {
+    AT(0) fs_unplug(SMK); lk_plug(); WAIT(6000);
+    AT(1) CHECK(cx.p && cx_c == 44 && cx_p[0] == 0 && cx_p[1] == 1, "found by its client's name, the second port the lights'");
+          CHECK(LK0->sub_in && LK1->sub_in && !LK0->sub_out && !LK1->sub_out, "heard on both, no MIDI out to either");
+          CHECK(lk_n(LK1, 0, "9f 0c 7f") == 1 && LK0->nlog == 0, "DAW mode asked for once, on its port only");
+          CHECK(cx.hosted, "the firmware hears a controller and answers it");
+          CHECK(lk_n(LK1, 0, "f0 00 20 29 02 14 06 20 01") > 0, "the screen has its text");
+          at = LK1->nlog; dev_send_hex(LK0, "90 3c 64"); WAIT(300);
+    AT(2) CHECK(lk_n(LK1, at, "90 3c") == 0 && lk_n(LK0, 0, "90 3c") == 0, "its own key does not come back to it");
+          dev_send_hex(LK0, "80 3c 00");
+          CHECK(!cx.st[5], "stopped"); dev_send_hex(LK1, "b0 73 7f"); WAIT(60);
+    AT(3) dev_send_hex(LK1, "b0 73 00"); WAIT(500);
+    AT(4) CHECK(cx.st[5] & 1, "its Play plays");
+          dev_send_hex(KB2, "bf 6c 7f"); WAIT(200);
+    AT(5) dev_send_hex(KB2, "bf 6c 00"); dev_send_hex(KB2, "bf 70 7f"); WAIT(100);   /* (PLAY: it would stop) */
+    AT(6) dev_send_hex(KB2, "bf 70 00"); WAIT(500);
+    AT(7) CHECK(cx.st[5] & 1, "another keyboard's channel 16 is not a controller's PLAY");
+          dev_send_hex(LK1, "b0 73 7f b0 73 00"); WAIT(300);
+    AT(8) peer_cmd("m 1"); smk_client = 48; smk_read = 0; SMK = fs_plug("SMK", smk_client, 1); WAIT(4000);
+    AT(9) CHECK(cx_smk(), "an SMK in CONTROL is heard");
+          dev_send_hex(LK1, "b0 73 7f"); WAIT(200);
+    AT(10) CHECK(!(H.st[5] & 1), "and goes first: the other one's Play rests");
+          dev_send_hex(LK1, "b0 73 00"); fs_unplug(SMK); WAIT(6500);
+    AT(11) CHECK(cx.hosted, "the SMK gone, the Launchkey is the controller again");
+          fs_unplug(LK1); fs_unplug(LK0); WAIT(300);
+    AT(12) CHECK(!cx.p, "unplugged: let go"); lk_plug(); WAIT(3000);
+    AT(13) CHECK(cx.p && cx.hosted && lk_n(LK1, 0, "9f 0c 7f") == 1, "back: DAW mode again, everything lit again"); DONE();
+    }
+}
+
 static const struct { const char *name; scen_fn f; double secs; } SCEN[] = {
     {"handshake", sc_handshake, 6}, {"keys", sc_keys, 17}, {"buttons", sc_buttons, 10}, {"songs", sc_songs, 8},
     {"pads", sc_pads, 40}, {"unplug", sc_unplug, 20}, {"editor", sc_editor, 12}, {"editor2", sc_editor2, 5}, {"two-smk", sc_two_smk, 12},
     {"burst", sc_burst, 12}, {"burst2", sc_burst2, 8}, {"mode", sc_mode, 14}, {"idle-flash", sc_idle_flash, 14}, {"save-held", sc_save_held, 10}, {"garbage", sc_garbage, 12}, {"silent", sc_silent, 16},
-    {"storm", sc_storm, 14}, {"rate", sc_rate, 10}, {"sxpieces", sc_sxpieces, 8}, {"latency", sc_latency, 30}, {"din", sc_din, 6}};
+    {"storm", sc_storm, 14}, {"rate", sc_rate, 10}, {"sxpieces", sc_sxpieces, 8}, {"latency", sc_latency, 30}, {"din", sc_din, 6},
+    {"launchkey", sc_launchkey, 26}};
 
 static int pre_done;
 static double peer_ms = -100;

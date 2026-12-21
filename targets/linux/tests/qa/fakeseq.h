@@ -45,6 +45,14 @@ static fs_dev *fs_find(int c)
             return &fs_devs[i];
     return 0;
 }
+static fs_dev *fs_findp(int c, int p)                 /* a client may have more than one port (fs_plug_port) */
+{
+    int i;
+    for (i = 0; i < FS_MAXDEV; i++)
+        if (fs_devs[i].used && fs_devs[i].client == c && fs_devs[i].port == p)
+            return &fs_devs[i];
+    return 0;
+}
 static int fs_pipe[2] = {-1, -1};                 /* readable while the queue holds something: poll() wakes, as ALSA's */
 static void fs_push(const snd_seq_event_t *e, const uint8_t *x, int n)
 {
@@ -80,7 +88,7 @@ static void fs_announce_ev(int type, int c, int p)
     fs_push(&e, 0, 0);
 }
 /* the test's side */
-static fs_dev *fs_plug(const char *name, int client, int hardware)
+static fs_dev *fs_plug_port(const char *name, int client, int port, int hardware)   /* port 0 first */
 {
     int i;
     for (i = 0; i < FS_MAXDEV && fs_devs[i].used; i++)
@@ -88,21 +96,24 @@ static fs_dev *fs_plug(const char *name, int client, int hardware)
     if (i == FS_MAXDEV)
         return 0;
     memset(&fs_devs[i], 0, sizeof fs_devs[i]);
-    fs_devs[i].used = 1, fs_devs[i].client = client, fs_devs[i].port = 0, fs_devs[i].hardware = hardware;
+    fs_devs[i].used = 1, fs_devs[i].client = client, fs_devs[i].port = port, fs_devs[i].hardware = hardware;
     fs_devs[i].readable = fs_devs[i].writable = 1;
     snprintf(fs_devs[i].name, sizeof fs_devs[i].name, "%s", name);
     fs_devs[i].log = calloc(1, FS_LOG);
-    fs_announce_ev(SND_SEQ_EVENT_CLIENT_START, client, 0);
-    fs_announce_ev(SND_SEQ_EVENT_PORT_START, client, 0);
+    if (port == 0)
+        fs_announce_ev(SND_SEQ_EVENT_CLIENT_START, client, 0);
+    fs_announce_ev(SND_SEQ_EVENT_PORT_START, client, port);
     return &fs_devs[i];
 }
+static fs_dev *fs_plug(const char *name, int client, int hardware) { return fs_plug_port(name, client, 0, hardware); }
 static void fs_unplug(fs_dev *d)
 {
-    int c = d->client;
+    int c = d->client, p = d->port;
     free(d->log);
     memset(d, 0, sizeof *d);
-    fs_announce_ev(SND_SEQ_EVENT_PORT_EXIT, c, 0);
-    fs_announce_ev(SND_SEQ_EVENT_CLIENT_EXIT, c, -1);
+    fs_announce_ev(SND_SEQ_EVENT_PORT_EXIT, c, p);
+    if (!fs_find(c))
+        fs_announce_ev(SND_SEQ_EVENT_CLIENT_EXIT, c, -1);
 }
 static long fs_in_sent, fs_in_unsubscribed;
 /* a device sends one SysEx as ALSA's rawmidi bridge hands a long one over: in events of up to `piece` bytes each, the
@@ -221,7 +232,7 @@ int snd_seq_connect_from(snd_seq_t *s, int my, int c, int p)
         fs_announce = 1;
         return 0;
     }
-    if (!(d = fs_find(c)) || d->port != p)
+    if (!(d = fs_findp(c, p)))
         return -ENOENT;
     if (d->sub_in) {
         fs_dup_subs++;
@@ -234,7 +245,7 @@ int snd_seq_connect_to(snd_seq_t *s, int my, int c, int p)
 {
     fs_dev *d;
     (void)s, (void)my;
-    if (!(d = fs_find(c)) || d->port != p)
+    if (!(d = fs_findp(c, p)))
         return -ENOENT;
     if (d->sub_out) {
         fs_dup_subs++;
@@ -249,6 +260,11 @@ size_t snd_seq_client_info_sizeof(void) { return sizeof(struct _snd_seq_client_i
 size_t snd_seq_port_info_sizeof(void) { return sizeof(struct _snd_seq_port_info); }
 void snd_seq_client_info_set_client(snd_seq_client_info_t *i, int c) { i->client = c; }
 int snd_seq_client_info_get_client(const snd_seq_client_info_t *i) { return i->client; }
+const char *snd_seq_client_info_get_name(snd_seq_client_info_t *i)   /* (its first port's: these devices have one name) */
+{
+    fs_dev *d = fs_find(i->client);
+    return d ? d->name : "";
+}
 int snd_seq_query_next_client(snd_seq_t *s, snd_seq_client_info_t *i)
 {
     int k, best = 1 << 30;
@@ -275,16 +291,20 @@ int snd_seq_disconnect_to(snd_seq_t *s, int my, int c, int p)   /* (the DIN port
 {
     fs_dev *d;
     (void)s, (void)my;
-    if (!(d = fs_find(c)) || d->port != p || !d->sub_out)
+    if (!(d = fs_findp(c, p)) || !d->sub_out)
         return -ENOENT;
     d->sub_out = 0;
     return 0;
 }
 int snd_seq_query_next_port(snd_seq_t *s, snd_seq_port_info_t *i)
 {
-    fs_dev *d = fs_find(i->client);
+    fs_dev *d = 0;
+    int k;
     (void)s;
-    if (!d || i->port >= d->port)
+    for (k = 0; k < FS_MAXDEV; k++)
+        if (fs_devs[k].used && fs_devs[k].client == i->client && fs_devs[k].port > i->port && (!d || fs_devs[k].port < d->port))
+            d = &fs_devs[k];
+    if (!d)
         return -ENOENT;
     i->port = d->port;
     i->name = d->name;
@@ -364,8 +384,8 @@ int snd_seq_event_output_direct(snd_seq_t *s, snd_seq_event_t *ev)
         return n;
     }
     {
-        fs_dev *d = fs_find(ev->dest.client);
-        if (!d || d->port != ev->dest.port) {
+        fs_dev *d = fs_findp(ev->dest.client, ev->dest.port);
+        if (!d) {
             fs_out_to_gone++;
             return -ENOENT;
         }
