@@ -619,12 +619,15 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
     if (lnp_ask) {                                       /* RF-11: the question over the bank line and below */
         int32_t y = m->line;
         cv_rect(0, y, 240, 240 - y, C_BLACK);
-        cv_text(8, y, &FONT_S, "NOT SAVED", RGB(255, 60, 60));
-        cv_text(cv_text(cv_text(cv_text(8, y + 18, &FONT_S, lnp_bname(B_GLO), C_AMB), y + 18, &FONT_S, " OR ", C_AMB),
-                        y + 18, &FONT_S, lnp_bname(B_SAVE), C_AMB), y + 18, &FONT_S, ": KEEP + SHOW", C_AMB);   /* (2.4, UX
+        int32_t d = lnp_any_snd_edited() ? 16 : 18;      /* (2.5, UX: a preset edited too: said, a fifth line) */
+        cv_text(8, y, &FONT_S, d == 16 ? "NOT SAVED: BANK + PRESET" : "NOT SAVED", RGB(255, 60, 60));
+        cv_text(cv_text(cv_text(cv_text(8, y + d, &FONT_S, lnp_bname(B_GLO), C_AMB), y + d, &FONT_S, " OR ", C_AMB),
+                        y + d, &FONT_S, lnp_bname(B_SAVE), C_AMB), y + d, &FONT_S, ": KEEP + SHOW", C_AMB);   /* (2.4, UX
                                                           * on fed7bd05: was "GLO/SAVE SAVE + SHOW") */
-        cv_text(cv_text(8, y + 36, &FONT_S, lnp_bname(B_EDIT), C_AMB) + 8, y + 36, &FONT_S, "DISCARD + SHOW", C_AMB);
-        cv_text(cv_text(8, y + 54, &FONT_S, lnp_bname(B_HOME), C_GRAY) + 8, y + 54, &FONT_S, "CANCEL", C_GRAY);
+        cv_text(cv_text(8, y + 2 * d, &FONT_S, lnp_bname(B_EDIT), C_AMB) + 8, y + 2 * d, &FONT_S, "DISCARD + SHOW", C_AMB);
+        cv_text(cv_text(8, y + 3 * d, &FONT_S, lnp_bname(B_HOME), C_GRAY) + 8, y + 3 * d, &FONT_S, "CANCEL", C_GRAY);
+        if (d == 16)
+            cv_text(8, y + 4 * d, &FONT_S, "KEEP SAVES THE BANK ONLY", C_GRAY);
         lnp_foot_msg(LNP_SY_FOOT);
         return;
     }
@@ -853,7 +856,8 @@ UI_SMALL static void lnp_show_enter(void)
     if (lnp_cur == LNP_NONE && lnp_set.n)
         lnp_go(lnp_set.slot[0]);
     ui.force = 1;
-    ui_message(str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET NOT STORED");   /* (2.0, QA NV-16, the
+    if (!str_eq(ui.msg, LNP_PNK_TXT) || !ui.msg_t)        /* (2.5: no bank loaded, the first one's load said it) */
+        ui_message(str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET NOT STORED");   /* (2.0, QA NV-16, the
                                                          * coordinator: a sound edited, not STOREd, said as SAVE held says it) */
 }
 #if LNP_FADERS
@@ -898,6 +902,18 @@ UI_SMALL static void lnp_show_exit(void)
 /* every pass of ui_input: HOME held 3 s switches the mode (both ways). 1: it just did */
 static int lnp_unsaved(void);
 static void lnp_home_mode(void);
+/* (2.5, UX show-preset-sin-guardar) HOME held 3 s with only a preset edited, not stored: LNP_SH_TXT, and Show at the
+ * next hold, begun within LNP_NSV_MS of the release; any other control, a shorter HOME or another message is a no */
+#define LNP_SH_TXT "PRESET NOT SAVED: AGAIN"
+static uint32_t lnp_sh_q;                                /* 0 not asked, 1 asked and HOME still down, else since when */
+static uint8_t lnp_sh_ok;                                /* HOME's hold now is the answer */
+static int lnp_sh_txt_on(void) { return ui.msg_t && str_eq(ui.msg, LNP_SH_TXT); }
+UI_SMALL static void lnp_sh_off(void)
+{
+    if (lnp_sh_txt_on())
+        ui.msg_t = 0, ui.force = 1;
+    lnp_sh_q = 0, lnp_sh_ok = 0;
+}
 UI_SMALL static int lnp_home_poll(void)
 {
     uint32_t down = (fm1_in.buttons >> panel.btn[B_HOME]) & 1u, rm = lnp_home_rm;
@@ -916,10 +932,19 @@ UI_SMALL static int lnp_home_poll(void)
         lnp_home_t0 = 0;
         lnp_home_rm = 0;
         lnp_home_hint = 0;
+        if (lnp_sh_ok && held < (int32_t)LNP_HOLD_MS)
+            lnp_sh_off();                                /* (2.5: the question's second hold let go early: a no) */
+        if (lnp_sh_q == 1u && !rm) {                     /* (2.5: the question's time from HOME's release) */
+            lnp_sh_q = fm1_ms | 2u;
+            if (lnp_sh_txt_on())
+                ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);
+        }
         if (rm && !lnp_home_fired && held >= (int32_t)LNP_HOLD_MS && held < 5000) {
             lnp_home_fired = 1;
             lnp_home_mode();
             lnp_home_fired = 0;
+            if (lnp_sh_q == 1u)
+                lnp_sh_q = fm1_ms | 2u;                  /* (2.5: over MIDI said at the release) */
             return 1;
         }
         if (lnp_home_fired || (rm && held >= (int32_t)LNP_HOLD_MS)) {
@@ -928,8 +953,12 @@ UI_SMALL static int lnp_home_poll(void)
         }
         return 0;
     }
-    if (!lnp_home_t0)
+    if (!lnp_home_t0) {
         lnp_home_t0 = fm1_ms | 1u;
+        lnp_sh_ok = (uint8_t)(lnp_sh_q > 1u && lnp_sh_txt_on() && (int32_t)(fm1_ms - lnp_sh_q) <= LNP_NSV_MS);
+    }
+    if ((lnp_sh_ok || lnp_sh_q == 1u) && lnp_sh_txt_on())   /* (2.5: the question stays while HOME is down) */
+        ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);
     if (lnp_home_rm && !lnp_home_hint && (int32_t)(fm1_ms - lnp_home_t0) >= (int32_t)LNP_HOLD_MS) {
         lnp_home_hint = 1;                               /* over MIDI the mode changes at the let-go: say so at 3 s (QA C16-1,
                                                          * Jim 2026-12-08) */
@@ -943,8 +972,6 @@ UI_SMALL static int lnp_home_poll(void)
     }
     return 0;
 }
-#define LNP_SH_Q_MS 8000u                                /* (the message, then a second hold of 3 s) */
-static uint32_t lnp_sh_q;                                /* (2.5) when HOME said PRESET NOT SAVED ((ms | 1), 0: not) */
 UI_SMALL static void lnp_home_mode(void)                 /* HOME held 3 s: the other mode */
 {
     if (!lnp_show && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_BROWSE)
@@ -958,12 +985,12 @@ UI_SMALL static void lnp_home_mode(void)                 /* HOME held 3 s: the o
         ui.menu = 0;
         ui.msg_t = 0;
         ui.force = 1;
-    } else if (!lnp_ask && lnp_any_snd_edited() && !(lnp_sh_q && fm1_ms - lnp_sh_q < LNP_SH_Q_MS)) {
-        lnp_sh_q = fm1_ms | 1u;                          /* (2.5, UX) only a preset edited, not stored: Show plays the */
-        ui_message("PRESET NOT SAVED: AGAIN");           /* bank's; said, HOME held again goes in */
-        ui.msg_t = UI_ARM_T;
+    } else if (!lnp_ask && lnp_any_snd_edited() && !lnp_sh_ok) {
+        lnp_sh_q = 1u;                                   /* (2.5, UX) only a preset edited, not stored: lost at Show's */
+        ui_message(LNP_SH_TXT);                          /* next bank; said, HOME held again goes in */
+        ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);
     } else if (!lnp_ask) {
-        lnp_sh_q = 0;
+        lnp_sh_q = 0, lnp_sh_ok = 0;
         lnp_show_enter();
     }
 }
@@ -1061,6 +1088,8 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
         if (gm) {
             lnp_say2("EMPTY GRID NOT SAVED", "SAVED - SHOW");
             ui.msg_t = UI_ARM_T;
+        } else if (lnp_any_snd_edited()) {
+            lnp_say2("SAVED - SHOW", "PRESET NOT STORED");   /* (2.5, UX: the first hid it) */
         } else {
             ui_message("SAVED - SHOW");
         }
