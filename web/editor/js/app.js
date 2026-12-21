@@ -41,7 +41,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.34.1";
+export const EDITOR_VERSION = "0.34.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -94,7 +94,7 @@ async function namesWrite() {
 // A unit of 2.1 or later (its identity, FM-1_5672nn with nn >= 10) is always in the bank words and in the preset words
 const is21 = () => {
   if (typeof dev === "undefined" || !dev) return false;
-  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel >= 21;   // (INFO's last byte: the firmware's own word)
+  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel % 100 >= 21;   // (INFO's last byte: the firmware's own word; 100 + it on a development build)
   if (dev.id && dev.id.version) return dev.id.version >= 567210;
   const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");   // (the emulator and a dev build: INFO's version)
   return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 1));
@@ -102,7 +102,7 @@ const is21 = () => {
 // (2.2, Core: the page BANK LIST is BANK ORDER; BANK PRESETS, BANKS and ALL PRESETS are the other lists) a unit that says 2.2 or later
 const is22 = () => {
   if (typeof dev === "undefined" || !dev) return false;
-  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel >= 22;
+  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel % 100 >= 22;
   if (dev.id && dev.id.version) return dev.id.version >= 567220;
   const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");
   return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 2));
@@ -110,7 +110,7 @@ const is22 = () => {
 // (2.4, Core: PEDAL action 5 is BANK#) a unit that says 2.4 or later
 const is24 = () => {
   if (typeof dev === "undefined" || !dev) return false;
-  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel >= 24;
+  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel % 100 >= 24;
   if (dev.id && dev.id.version) return dev.id.version >= 567240;
   const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");
   return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 4));
@@ -340,7 +340,7 @@ async function send() {
       if (!confirm(T("changedOnDevice"))) { busy = false; await read(true); return; }   // (cancel: read again)
       ids = await st.send(dev.rq, progress, true);
     }
-    ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
+    st.setTrimmed ? say(() => T("sendOk", { n }) + " " + T("setTrimmed"), "ok") : ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
   } catch (e) {
     if (e.done && e.done.length) sayK("partial", { done: e.done.map(objName).join(", "), left: e.left.map(objName).join(", "), why: /^no answer to command (\d+)/.test(e.message || "") ? noAns(/(\d+)/.exec(e.message)[1]) : T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message }) }, "err");
     else sayErr(e);
@@ -2112,14 +2112,16 @@ function pedalsTab() {
   const codeEditor = (i) => {
     const OFF = i >= 13 ? 0 : LNP.PED_OFF;                  // (STOP and ALL MUTE: 0 is OFF, and they take a CC only)
     const c = so.ped[i], kind = c === OFF ? "off" : c < 128 ? "cc" : "note", val = c === OFF ? 0 : c & 127;
-    const set = (k, v) => { so.ped[i] = k === "off" ? OFF : k === "cc" ? Math.max(0, Math.min(127, v)) : 0x80 + Math.max(1, Math.min(127, v)); render(); };
+    const set = (k, v) => { so.ped[i] = k === "off" ? OFF : k === "cc" ? Math.max(0, Math.min(127, v)) : 0x80 + Math.max(1, Math.min(127, v));
+      if (is24() && so.ped[i] !== OFF) for (const k2 of [2, 3]) if (k2 !== i && so.ped[k2] === so.ped[i]) so.ped[k2] = LNP.PED_OFF;   // (2.4: PART- / PART+ not shown but still answered: a code given to another action is let go there, as LEARN does)
+      render(); };
     return h("div", { class: "code" },
       h("select", { onchange: (e) => set(e.target.value, e.target.value === "note" ? 60 : 20 + i) },
         opt("off", T("off"), kind), opt("cc", "CC", kind), i < 13 ? opt("note", "NOTE", kind) : null),
       kind === "off" ? null : h("input", { type: "number", min: kind === "cc" ? 0 : 1, max: 127, value: val, onchange: (e) => set(kind, +e.target.value) }));
   };
   const dup = new Set(so.ped.filter((c, i) => c !== LNP.PED_OFF && so.ped.indexOf(c) !== i));
-  const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => (is20() || i < 13) && !(is24() && (i === 2 || i === 3)));   // (2.4: PART- / PART+ are not shown nor answered: the parts are hidden; the map's indexes stay)   // (a 1.x unit has 13 actions; 9 is its MUTE)
+  const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => (is20() || i < 13) && !(is24() && (i === 2 || i === 3)));   // (2.4: PART- / PART+ are not listed, as on the unit; a pedal already on them still steps the banks; the map's indexes stay)   // (a 1.x unit has 13 actions; 9 is its MUTE)
   const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, is24() && PED24[a] || is21() && PED21[a] || a), pHelp("ped.act." + a, is24() && PED24[a] || is21() && PED21[a] || a)), h("td", {}, codeEditor(i)),
     h("td", { class: "h" }, dup.has(so.ped[i]) ? h("span", { class: "dupw" }, "⚠ " + T("pedDup")) : T("pedHelp")[a] || "")); });
   return [
@@ -3418,6 +3420,8 @@ async function restoreNow() {
       const ns = r.skipped.filter((x) => x.why === "noSlot" && rs.m.get(x.id).length);
       if (ns.length) parts.push(T("rsNoSlot", { list: names(ns) }));
       if (r.failed.length) parts.push(T("rsFailed", { list: names(r.failed) }));
+      if (r.setTrimmed) parts.push(T("setTrimmed"));
+      if (r.written.some((id) => BK.tunedBank(rs.m.get(id), id))) parts.push(T("rsTuning"));
       if (r.skipped.some((x) => x.why === "songsFailed")) parts.push(T("rsSetSkipped"));
       if (r.skipped.some((x) => x.why === "songsNewer")) parts.push(T("rsSongsNewer", { fw: songFw(rs.m) }));
       if (r.skipped.some((x) => x.why === "badSongs")) parts.push(T("rsBadSongs"));
@@ -3475,6 +3479,7 @@ async function moveSend() {
     text = () => [T("mvOk", { to: unitName, list: names(r.written) || T("rsNothing") }),
       r.skipped.some((x) => x.why === "notHere") ? T("rsSkipped", { list: names(r.skipped.filter((x) => x.why === "notHere")) }) : "",
       r.skipped.some((x) => x.why === "noSlot") ? T("rsNoSlot", { list: names(r.skipped.filter((x) => x.why === "noSlot")) }) : "",
+      r.setTrimmed ? T("setTrimmed") : "", r.written.some((id) => BK.tunedBank(plan.m.get(id), id)) ? T("rsTuning") : "",
       r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", r.skipped.some((x) => x.why === "songsNewer") ? T("rsSongsNewer", { fw: songFw(plan.m) }) : "", r.skipped.some((x) => x.why === "badSongs") ? T("rsBadSongs") : "", r.skipped.some((x) => x.why === "settingsNewer") ? T("rsSettingsNewer") : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");
     kind = r.failed.length ? "err" : "ok";
   } catch (e) {

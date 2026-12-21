@@ -4,7 +4,7 @@
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
 import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5 } from "./format.js";
 import { userLayout } from "./soundfile.js";
-import { readInfo, bkList, bkRead, bkWrite, crc32, DeviceError } from "./proto.js";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, crc32, DeviceError } from "./proto.js";
 
 const PATS = 51;                        // (0.9) the pattern bank: read and sent with the songs (before them) when the unit has it
 // the objects of a layout's unit (1.4: songs in 41..47; before, 41..49)
@@ -139,6 +139,7 @@ export class Store {
   async send(rq, progress = () => {}, force = false) {
     this.setobj.set.slot = this.setobj.set.slot.filter((k) => this.songs[k] && this.songs[k].used);
     const ord = (id) => (id === PATS ? -1 : id === LNP.OBJ_SETLIST ? 1 : 0);   // (the patterns before the songs that name them)
+    this.setTrimmed = false;
     const ids = this.changed().sort((a, b) => ord(a) - ord(b));
     if (!ids.length) return ids;
     if (this.source === "device" && !force) {
@@ -178,10 +179,14 @@ export class Store {
     let done = 0;
     const written = [];
     for (const [id, d] of blobs) {
-      try { await bkWrite(rq, id, d, (n) => progress((done += n) / total)); }
-      catch (e) { e.done = written; e.left = ids.filter((x) => !written.includes(x)); throw e; }
-      this.base.set(id, d);
-      this.devCrc.set(id, crc32(d)); this.devRaw.set(id, d);
+      let on = d;                                            // (what the unit has now)
+      try {
+        if (id === LNP.OBJ_SETLIST) on = await bkWriteSet(rq, d, (n) => progress((done += n) / total));
+        else await bkWrite(rq, id, d, (n) => progress((done += n) / total));
+      } catch (e) { e.done = written; e.left = ids.filter((x) => !written.includes(x)); throw e; }
+      if (on !== d) { this.setobj = decodeSetobj(on); this.setTrimmed = true; }   // (a unit before 2.4: what it does not take left out, said)
+      this.base.set(id, on);
+      this.devCrc.set(id, crc32(on)); this.devRaw.set(id, on);
       written.push(id);
     }
     return ids;
