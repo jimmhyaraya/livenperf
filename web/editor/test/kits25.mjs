@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// 2.5: the user drum kits (object 100) and the drum tunings (object 99) in backup, restore, move and a set file, against the simulated
+// unit (js/mock.js, kits: true: it frees the tuning rows no bank names at every write of its settings, as the firmware does).
+import assert from "node:assert/strict";
+import { Link, readInfo, bkWrite } from "../js/proto.js";
+import { makeMockDevice } from "../js/mock.js";
+import { Store } from "../js/store.js";
+import { SONG_LAY, SONG5, LNP } from "../js/format.js";
+import { capture, objectsOf, restore, moveObjects, kitsReplaced, summary } from "../js/backup.js";
+import { KITS, TUNES, kitSlots, kitBytes, kitName, tuneRows, tuneBytes, tuneSig, tuningOf, carryDrums } from "../js/kits.js";
+let n = 0;
+const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
+const unit = (o = {}) => { const dev = makeMockDevice({ s3: 5, u2: true, kits: true, ...o }), link = new Link((d) => dev.send(d), { timeout: 200 }); dev.onmessage = (d) => link.receive(d); return { dev, rq: (r, x) => link.request(r, x) }; };
+const old24 = () => unit({ kits: false, set54: 63 });
+const SZ = SONG_LAY[5].size, val = (f) => Array.from({ length: 16 }, (_, i) => f(i) & 127);
+const kit = (name, origin, f = 0) => { const r = new Uint8Array(60); r[0] = 0xA5; r[1] = origin; r[2] = 1; [...name].forEach((c, i) => { r[4 + i] = c.charCodeAt(0); }); for (let i = 0; i < 16; i++) { r[12 + i * 3] = origin; r[13 + i * 3] = (i + f) & 127; r[14 + i * 3] = 256 - i; } return r; };
+const slots = (o) => Array.from({ length: 16 }, (_, i) => o[i] || null);
+const V1 = val((i) => i * 5 + 1), V2 = val((i) => i * 11 + 3);
+// song k of the unit: its kit and (v) its tuning at row r
+function drums(dev, k, kitNo, r = 0, v = null) {
+  const d = dev.objs.get(41), o = k * SZ;
+  d[o + SONG5.dkit] = kitNo;
+  if (!v) return;
+  const rows = tuneRows(dev.objs.get(99)); rows[r] = { kit: kitNo, v }; dev.objs.set(99, tuneBytes(rows));
+  d[o + 199] = r + 1; d[o + 200] = tuneSig(kitNo, v);
+}
+const ref = (dev, k) => { const d = dev.objs.get(41), o = k * SZ; return { kit: d[o + SONG5.dkit], row: d[o + 199], sig: d[o + 200] }; };
+const plays = (dev, k) => { const f = ref(dev, k); return { kit: f.kit >= 46 ? kitName(kitSlots(dev.objs.get(100))[f.kit - 46] || new Uint8Array(60)) : f.kit, v: tuningOf(f, tuneRows(dev.objs.get(99))) }; };
+const full = () => { const a = unit(); a.dev.objs.set(100, kitBytes(slots({ 2: kit("909MIX", 1), 4: kit("TRAPPY", 5) }))); drums(a.dev, 0, 48, 7, V1); drums(a.dev, 1, 5, 9, V2); drums(a.dev, 2, 50); return a; };
+const take = async (u) => objectsOf(JSON.parse(JSON.stringify(await capture(u.rq, await readInfo(u.rq)))));
+const opt54 = (m, v) => { const d = new Uint8Array(LNP.SETOBJ.sizeFad); d.set(m.get(40)); d[3826] = v; m.set(40, d); };   // (the setlist with rmt[54] = v)
+const O = { songVer: 5, slots: 3 }, G = ["gSounds", "gSongs", "gGlobal"];
+
+await t("the signature's two examples; the 14 B rows and the 60 B kits both ways", () => {
+  const v = new Array(16).fill(0); v[3] = 0x72;                     // (drum 3 counted from 0)
+  assert.equal(tuneSig(5, v), 240); assert.equal(tuneSig(46, v), 178);
+  const rows = new Array(32).fill(null); rows[0] = { kit: 5, v: V1 }; rows[31] = { kit: 61, v: V2 };
+  assert.deepEqual(tuneRows(tuneBytes(rows)), rows); assert.equal(tuneBytes(rows).length, 484);
+  const k = slots({ 0: kit("A", 0), 15: kit("ABCDEFGH", 31) }); assert.deepEqual(kitSlots(kitBytes(k)), k); assert.equal(kitBytes(k).length, 968);
+  assert.equal(kitName(k[15]), "ABCDEFGH"); assert.equal(kitBytes(slots({})).length, 0);
+  const bad = kitBytes(k); bad[8] = 1; assert.equal(kitSlots(bad)[0], null); bad[4] = 15; assert.deepEqual(kitSlots(bad), slots({}));
+});
+await t("a full backup onto an empty 2.5: kits, banks and tunings the same; 100 before the banks, 99 after them", async () => {
+  const a = full(), b = unit(), m = await take(a);
+  assert.ok(m.has(99) && m.has(100)); assert.ok(summary(m).find((g) => g.key === "gSongs").ids.includes(100));
+  const r = await restore(b.rq, m, G, () => {}, O);
+  assert.deepEqual([r.failed, r.skipped, r.kitsDown, r.kitsEmpty, r.untuned], [[], [], [], [], false]);
+  for (const id of [40, 41, 42, 99, 100]) assert.deepEqual(b.dev.objs.get(id), m.get(id), "object " + id);
+  const w = b.dev.order; assert.ok(w.indexOf(100) < w.indexOf(41) && w.indexOf(42) < w.indexOf(99) && w.indexOf(99) < w.indexOf(40));
+  assert.ok(![1, 9, 10].some((id) => w.indexOf(id) > w.indexOf(41) && w.indexOf(id) < w.indexOf(99)), "no settings write between: " + w);
+});
+await t("the same with 99 before the banks loses the tunings (the order is needed)", async () => {
+  const a = full(), b = unit(), m = await take(a);
+  for (const id of [100, 99, 41, 42]) await bkWrite(b.rq, id, m.get(id));
+  assert.equal(plays(b.dev, 0).v, null);
+});
+await t("onto a 2.4: the user kits go to the kit they came from, the language bit off, said", async () => {
+  const a = full(), b = old24(), m = await take(a), was = Uint8Array.from(m.get(41));
+  opt54(m, 0b1100100);
+  const r = await restore(b.rq, m, G, () => {}, O);
+  assert.deepEqual(r.failed, []); assert.deepEqual(r.kitsDown, ["CONVERSION", "PARABIEN"]); assert.equal(r.kitsGone, 2); assert.equal(r.untuned, true);
+  assert.equal(ref(b.dev, 0).kit, 6); assert.equal(ref(b.dev, 2).kit, 10); assert.equal(ref(b.dev, 0).row, 0);
+  assert.deepEqual(ref(b.dev, 1), ref(a.dev, 1)); assert.ok(!r.written.includes(99) && !r.written.includes(100));
+  assert.equal(b.dev.objs.get(40)[3826], 0b100100); assert.equal(r.setTrimmed, "lang"); assert.deepEqual(m.get(41), was, "the file's own bytes as they were");
+});
+await t("onto a 2.3 with the language and SAVE MANUAL: both out", async () => {
+  const b = unit({ kits: false, set54: 7 }), m = await take(full()); opt54(m, 0b1100100);
+  const r = await restore(b.rq, m, ["gSongs"], () => {}, O); assert.deepEqual(r.failed, []); assert.equal(b.dev.objs.get(40)[3826], 4); assert.equal(r.setTrimmed, true);
+});
+await t("a 2.4 backup onto a 2.5: the unit's kits stay; tuned songs without their table said", async () => {
+  const a = old24(), b = full(); a.dev.objs.get(41)[199] = 3; a.dev.objs.get(41)[200] = 9;
+  const m = await take(a), r = await restore(b.rq, m, G, () => {}, O);
+  assert.deepEqual(r.failed, []); assert.equal(r.untuned, true); assert.equal(kitSlots(b.dev.objs.get(100)).filter(Boolean).length, 2); assert.deepEqual(r.kitsEmpty, []);
+});
+await t("a file without 100, its songs on user kits: which play an empty place", async () => {
+  const b = unit(), m = await take(full()); m.delete(100);
+  b.dev.objs.set(100, kitBytes(slots({ 2: kit("MINE", 3) })));
+  const r = await restore(b.rq, m, ["gSongs"], () => {}, O); assert.deepEqual(r.kitsEmpty, ["PARABIEN"]);
+});
+await t("songs a 1.4.1 unit does not take: 99 and 100 stay out too", async () => {
+  const b = unit({ s3: 4, kits: false }), r = await restore(b.rq, await take(full()), ["gSongs"], () => {}, { slots: 3 });
+  assert.deepEqual([r.written, r.failed, r.untuned], [[], [], false]);
+});
+await t("move: 99 and 100 go too; with no user kits there, this unit's stay; what is replaced is known before", async () => {
+  const a = full(), b = unit(); b.dev.objs.set(100, kitBytes(slots({ 0: kit("OWN", 3), 2: kit("909MIX", 1) })));
+  let p = moveObjects(await take(a), b.dev.objs.get(40), {}); assert.deepEqual(await kitsReplaced(b.rq, p.m), ["K1 OWN"]);
+  const r = await restore(b.rq, p.m, p.keys, () => {}, O); assert.deepEqual(r.failed, []); assert.deepEqual([plays(b.dev, 0), plays(b.dev, 1)], [plays(a.dev, 0), plays(a.dev, 1)]);
+  const c = full(); p = moveObjects(await take(unit()), c.dev.objs.get(40), {}); assert.ok(!p.m.has(100)); assert.deepEqual(await kitsReplaced(c.rq, p.m), []);
+});
+await t("Store: read and nothing to send; an edit on the unit's kits and tunings leaves them alone", async () => {
+  const a = full(), st = new Store(); await st.read(a.rq); assert.deepEqual(st.changed(), []);
+  st.songs[1].bpm = 99; assert.deepEqual(await st.send(a.rq), [41]); assert.deepEqual(plays(a.dev, 1), { kit: 5, v: V2 }); assert.deepEqual(plays(a.dev, 0), { kit: "909MIX", v: V1 });
+});
+const setFile = async () => { const st = new Store(); await st.read(full().rq); return JSON.parse(JSON.stringify(st.toFile())); };
+await t("a set file on a unit with kits of its own: they stay, the file's find a place, the tunings follow", async () => {
+  const b = unit(), f = await setFile(), st = new Store();
+  b.dev.objs.set(100, kitBytes(slots({ 2: kit("OWN", 3), 7: kit("TRAPPY", 5) })));
+  drums(b.dev, 5, 9, 7, V2);
+  await st.read(b.rq); st.fromFile(f); assert.equal(st.carried, null); assert.ok(st.changeCount() > 0);
+  const ids = await st.send(b.rq); assert.ok(ids.indexOf(100) < ids.indexOf(41) && ids.indexOf(41) < ids.indexOf(99));
+  assert.deepEqual([0, 1, 2].map((k) => plays(b.dev, k)), [{ kit: "909MIX", v: V1 }, { kit: 5, v: V2 }, { kit: "TRAPPY", v: null }]);
+  assert.deepEqual([0, 2].map((k) => ref(b.dev, k).kit), [46, 53]); assert.equal(kitName(kitSlots(b.dev.objs.get(100))[2]), "OWN");
+  assert.deepEqual(st.changed(), []); const again = new Store(); await again.read(b.rq); assert.deepEqual(again.changed(), []);
+});
+await t("a set file opened with no unit, then a unit connected (changes kept): the same", async () => {
+  const st = new Store(), b = unit(); st.fromFile(await setFile()); assert.ok(st.kits.length);
+  b.dev.objs.set(100, kitBytes(slots({ 2: kit("OWN", 3) })));
+  await st.read(b.rq, () => {}, true); await st.send(b.rq);
+  assert.deepEqual(plays(b.dev, 0), { kit: "909MIX", v: V1 }); assert.equal(kitName(kitSlots(b.dev.objs.get(100))[2]), "OWN");
+});
+await t("no free place: said, and nothing changes (opened on the unit, or the unit connected after)", async () => {
+  const b = unit(), f = await setFile(); b.dev.objs.set(100, kitBytes(Array.from({ length: 16 }, (_, i) => kit("X" + i, i))));
+  const st = new Store(); await st.read(b.rq); const was = st.objectBytes(41);
+  assert.throws(() => st.fromFile(f), (e) => e.key === "kitsFull"); assert.deepEqual(st.objectBytes(41), was); assert.deepEqual(st.changed(), []);
+  const lone = new Store(); lone.fromFile(f); await assert.rejects(lone.read(b.rq, () => {}, true), (e) => e.key === "kitsFull"); assert.equal(lone.source, "file");
+});
+await t("a set file on a 2.4: the kits they came from, said", async () => {
+  const b = old24(), st = new Store(); await st.read(b.rq); st.fromFile(await setFile());
+  assert.deepEqual(st.carried.down, ["CONVERSION", "PARABIEN"]); assert.deepEqual(st.carried.untuned, ["HUIR DE HORA"]);
+  await st.send(b.rq); assert.equal(ref(b.dev, 0).kit, 6);
+});
+await t("a kit made on the unit while the file waited: kept, both there; the same place changed on both: asked", async () => {
+  const b = unit(), st = new Store(); await st.read(b.rq); st.fromFile(await setFile());
+  b.dev.objs.set(100, kitBytes(slots({ 9: kit("LATE", 2) }))); await st.send(b.rq);
+  assert.deepEqual(kitSlots(b.dev.objs.get(100)).map((k) => k && kitName(k)).filter(Boolean), ["909MIX", "TRAPPY", "LATE"]);
+  const c = unit(), s2 = new Store(); await s2.read(c.rq); s2.fromFile(await setFile());
+  c.dev.objs.set(100, kitBytes(slots({ 2: kit("LATE", 2) }))); await assert.rejects(s2.send(c.rq), (e) => e.key === "changedOnDevice"); assert.equal(c.dev.writes, 0);
+});
+await t("27 songs, each its own tuning and rows in any order: every one keeps it", () => {
+  const rows = new Array(32).fill(null), refs = Array.from({ length: 27 }, (_, k) => { const v = val((i) => i * k + k), r = (k * 7 + 3) % 32; rows[r] = { kit: k, v }; return { name: "" + k, kit: k, row: r + 1, sig: tuneSig(k, v), v }; });
+  const c = carryDrums(refs, { kits: null, rows }, { kits: slots({}), rows: new Array(32).fill(null) });
+  assert.ok(refs.every((f) => tuningOf(f, c.rows).join() === f.v.join())); assert.deepEqual(c.untuned, []);
+});
+await t("99 and 100 short, long or with other letters: refused, nothing changes", async () => {
+  const a = full(), w = a.dev.writes;
+  for (const [id, d] of [[99, new Uint8Array(484)], [99, a.dev.objs.get(99).slice(1)], [100, new Uint8Array(967)], [100, new Uint8Array(968)]]) await assert.rejects(bkWrite(a.rq, id, d));
+  assert.equal(a.dev.writes, w);
+});
+console.log(`kits25: ${n} tests OK`);
