@@ -1784,7 +1784,7 @@ UI_SMALL static void lnp_on_arm_out(uint32_t id)         /* (ui_draw.c ui_timers
 enum { LA_ENTER, LA_GO, LA_REMOVE, LA_LOAD, LA_SAVE, LA_ERASE, LA_TO, LA_STORE, LA_CLEAR, LA_UNDO, LA_LEARN, LA_INIT,
        LA_CLRPAT, LA_NEW, LA_DEL, LA_CHANGE, LA_CALIB, LA_FACTORY, LA_GUIDE, LA_EDIT, LA_NAME, LA_ENTRY, LA_SEND, LA_USE, LA_FAV, LA_PUT, LA_NONE };
 static const char *const LNP_AN[] = {"ENTER", "GO", "REMOVE", "LOAD", "STORE", "ERASE", "TO", "STORE", "CLEAR", "UNDO",
-                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "RESET", "GUIDE", "EDIT",
+                                     "LEARN", "INIT", "CLR PAT", "NEW", "DEL", "CHANGE", "CALIB", "FACTORY", "GUIDE", "EDIT",
                                      "NAME", "ENTRY", "SEND", "PUT IN", "FAV", "PUT", ""};   /* (2.1, UX: PRESETS' USE is
                                                          * PUT IN, it opens PUT IN BANK) */
 #define LA(n, s) ((uint8_t)((n) << 3 | (s)))
