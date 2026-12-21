@@ -1,0 +1,611 @@
+# key: the English text as the screen draws it (%d a number, %s a name, %t another text)	px: the room on the TRAWUN, font:px (0 small, 1 bold, 2 medium, 3 big; +256 double)	where
+SAVE AGAIN: STORE %s	1:466	white message bar, one line, centred
+SAVE AGAIN: NEW %s	1:466	white message bar, one line, centred
+SAVE AGAIN: LOAD %s	1:466	white message bar, one line, centred
+SAVE AGAIN: ERASE %s	1:466	white message bar, one line, centred
+SAVE AGAIN: DELETE %s	1:466	white message bar, one line, centred
+SAVE AGAIN: CLEAR %s	1:466	white message bar, one line, centred
+SAVE AGAIN: REMOVE %s	1:466	white message bar, one line, centred
+SAVE AGAIN: REPLACE %s	1:466	white message bar, one line, centred
+SAVE AGAIN: PLACE %d	1:466	white message bar, one line, centred
+SAVE AGAIN: STORE PLACE %d	1:466	white message bar, one line, centred
+SAVE AGAIN: CLEAR PLACE %d	1:466	white message bar, one line, centred
+SAVE AGAIN: INIT PRESET %d	1:466	white message bar, one line, centred
+SAVE AGAIN: FACTORY MAP	1:466	white message bar, one line, centred
+SAVE AGAIN: CALIB	1:466	white message bar, one line, centred
+SAVE AGAIN: CLEAR PAT	1:466	white message bar, one line, centred
+SAVE AGAIN: ERASE PART %d	1:466	white message bar, one line, centred
+AGAIN: NEW %s PRESET %d	1:466	white message bar, one line, centred
+AGAIN: STORE PLACE %d	1:466	white message bar, one line, centred
+AGAIN: CLEAR PLACE %d	1:466	white message bar, one line, centred
+AGAIN: INIT PRESET %d	1:466	white message bar, one line, centred
+AGAIN: STORE USER %d	1:466	white message bar, one line, centred
+AGAIN: CLEAR USER %d	1:466	white message bar, one line, centred
+AGAIN: CLEAR PAT PRESET %d	1:466	white message bar, one line, centred
+BANK SAVED	1:466	white message bar, one line, centred
+GRV USER %d + BANK SAVED	1:466	white message bar, one line, centred
+AUTO SAVED: GRV USER %d	1:466	white message bar, one line, centred
+AUTO SAVED	1:466	white message bar, one line, centred
+NOT SAVED: AGAIN TO GO	1:466	white message bar, one line, centred
+SAVED: PRESET UNSTORED	1:466	white message bar, one line, centred
+SHOW: PRESET NOT STORED	1:466	white message bar, one line, centred
+LOST: PRESET UNSTORED	1:466	white message bar, one line, centred
+NOT SAVED: SHARED USER	1:466	white message bar, one line, centred
+SAVED %s	1:466	white message bar, one line, centred
+SAVED AS %s	1:466	white message bar, one line, centred
+STORED IN %s	1:466	white message bar, one line, centred
+STORED IN USER %d	1:466	white message bar, one line, centred
+PRESET SAVED AS %s	1:466	white message bar, one line, centred
+%s SAVED	1:466,259:466	white message bar, one line, centred
+%s STORED, NOT PLACED	1:466	white message bar, one line, centred
+REPLACED %s	1:466	white message bar, one line, centred
+LOADED %s	1:466	white message bar, one line, centred
+ERASED %s	1:466	white message bar, one line, centred
+%s DELETED	1:466	white message bar, one line, centred
+STORE FAILED	1:466	white message bar, one line, centred
+STORE FAILED: %s	1:466	white message bar, one line, centred
+SAVE FAILED	1:466	white message bar, one line, centred
+SAVE ERROR	1:466	white message bar, one line, centred
+ERASE FAILED	1:466	white message bar, one line, centred
+DELETE FAILED	1:466	white message bar, one line, centred
+CLEAR FAILED	1:466	white message bar, one line, centred
+PRESET STORED	1:466	white message bar, one line, centred
+PRESET NOT STORED	1:466	white message bar, one line, centred
+STORED AS ITS PRESET	1:466	white message bar, one line, centred
+PRESET AS SAVED	1:466	white message bar, one line, centred
+PRESET INIT	1:466	white message bar, one line, centred
+NOT STORED	1:466	white message bar, one line, centred
+NOT SAVED YET	1:466	white message bar, one line, centred
+NOTHING TO SAVE	1:466	white message bar, one line, centred
+NAME SAVED	1:466	white message bar, one line, centred
+NAME NOT SAVED	1:466	white message bar, one line, centred
+NAME IS EMPTY	1:466	white message bar, one line, centred
+NAME: SAVED AT STOP	1:466	white message bar, one line, centred
+NEW BANK: NAME IT	1:466	white message bar, one line, centred
+ENTER LOADS IT, THEN NAME	1:466	white message bar, one line, centred
+ADDED TO THE LIST	1:466	white message bar, one line, centred
+REMOVED FROM THE LIST	1:466	white message bar, one line, centred
+LIST FULL	1:466	white message bar, one line, centred
+THE LIST IS EMPTY	1:466	white message bar, one line, centred
+BANK LOADED	1:466	white message bar, one line, centred
+BANK ERASED	1:466	white message bar, one line, centred
+NO BANK HERE	1:466	white message bar, one line, centred
+NO BANK LOADED	1:466	white message bar, one line, centred
+NO BANK: BANKS > SAVE	1:466	white message bar, one line, centred
+NO SUCH BANK	1:466	white message bar, one line, centred
+NO SUCH PRESET	1:466	white message bar, one line, centred
+NO SUCH PART	1:466	white message bar, one line, centred
+NO OTHER PRESET	1:466	white message bar, one line, centred
+NO OTHER DRUM SOUND	1:466	white message bar, one line, centred
+NO FREE SLOT	1:466	white message bar, one line, centred
+NO FREE USER PRESET	1:466	white message bar, one line, centred
+FREE ONE IN ALL PRESETS	1:466	white message bar, one line, centred
+NO FREE USER GROOVE	1:466	white message bar, one line, centred
+USER FULL	1:466	white message bar, one line, centred
+EMPTY SLOT	1:466	white message bar, one line, centred
+EMPTY PLACE	1:466	white message bar, one line, centred
+THE SAME SLOT	1:466	white message bar, one line, centred
+PLACE CLEARED	1:466	white message bar, one line, centred
+IN USE: PLAYING NOW	1:466	white message bar, one line, centred
+NOT PUT IN BANK	1:466	white message bar, one line, centred
+NOT SENT	1:466	white message bar, one line, centred
+NO NEW PRESET	1:466	white message bar, one line, centred
+NO PLACE	1:466	white message bar, one line, centred
+NO DRUMS IN 8-16	1:466	white message bar, one line, centred
+NO ENGINE	1:466	white message bar, one line, centred
+NO PRESETS YET	1:466	white message bar, one line, centred
+NO BANKS	1:466	white message bar, one line, centred
+NEW PRESET %s	1:466	white message bar, one line, centred
+STOP FIRST	1:466	white message bar, one line, centred
+STOP TO SAVE	1:466	white message bar, one line, centred
+STOP TO STORE	1:466	white message bar, one line, centred
+STOP TO CLEAR	1:466	white message bar, one line, centred
+STOPPED	1:466	white message bar, one line, centred
+RESUMED	1:466	white message bar, one line, centred
+CANCELLED	1:466	white message bar, one line, centred
+NOTHING TO UNDO	1:466	white message bar, one line, centred
+NOTHING TO REDO	1:466	white message bar, one line, centred
+NOTHING RINGING	1:466	white message bar, one line, centred
+FIRST BANK	1:194	white message bar, one line, centred
+LAST BANK	1:194	white message bar, one line, centred
+FIRST PRESET	1:194	white message bar, one line, centred
+LAST PRESET	1:466	white message bar, one line, centred
+FIRST PART	1:466	white message bar, one line, centred
+LAST PART	1:466	white message bar, one line, centred
+BANK %s	1:194	white message bar, one line, centred
+CUED: %s	1:466	white message bar, one line, centred
+NEXT: %s	1:466	white message bar, one line, centred
+END: NOT PLAYING	1:466	white message bar, one line, centred
+END CANCELLED	1:466	white message bar, one line, centred
+END ON THE NEXT ONE	1:466	white message bar, one line, centred
+WAIT 1	1:466	white message bar, one line, centred
+CLOCK OFF	1:466	white message bar, one line, centred
+EXT CLOCK	1:466	white message bar, one line, centred
+SHOW LOCK	1:194	white message bar, one line, centred
+LET GO: SHOW	1:466	white message bar, one line, centred
+LET GO: REHEARSAL	1:466	white message bar, one line, centred
+HOLD RETURN 3 S: SHOW	1:466	white message bar, one line, centred
+HOLD DATA PUSH: SAVE	1:466	white message bar, one line, centred
+NOT IN SHOW	1:466	white message bar, one line, centred
+GLO SAVES ITSELF	1:466	white message bar, one line, centred
+DRUMS MUTED	1:194	white message bar, one line, centred
+DRUMS ON	1:194	white message bar, one line, centred
+ALL MUTED	1:466	white message bar, one line, centred
+SOUND ON	1:466	white message bar, one line, centred
+MUTED	1:157	white message bar, one line, centred
+LATCH ON	1:194	white message bar, one line, centred
+LATCH OFF	1:194	white message bar, one line, centred
+PADS: STAGE	1:194	white message bar, one line, centred
+PADS: PLAY	1:466	white message bar, one line, centred
+PADS: PRESETS	1:466	white message bar, one line, centred
+PADS: BANKS	1:194	white message bar, one line, centred
+PADS: ENGINE	1:194	white message bar, one line, centred
+PAD 16 AGAIN: RESET	1:466	white message bar, one line, centred
+FILTER OPEN	1:194	white message bar, one line, centred
+FADER %s: UP TO %s	1:466	white message bar, one line, centred
+FADER %s: DOWN TO %s	1:466	white message bar, one line, centred
+LEFT DARK, RIGHT THIN	1:466	white message bar, one line, centred
+CUTS THE SOUND IN TIME	1:466	white message bar, one line, centred
+SHARED BY ALL PRESETS	1:466	white message bar, one line, centred
+NOT ON DRUMS	1:466	white message bar, one line, centred
+DRUMS: NO PRESET	1:466	white message bar, one line, centred
+DRUM SOUND: DATA TO DR	1:466	white message bar, one line, centred
+DATA: T1, T2 OR T3	1:466	white message bar, one line, centred
+THE DRUMS: KIT PAGE	1:466	white message bar, one line, centred
+THE DRUMS: LAST	1:466	white message bar, one line, centred
+SAMPLES NOT INSTALLED	1:466	white message bar, one line, centred
+%s NOT INSTALLED	1:466	white message bar, one line, centred
+EMPTY GROOVE	1:466	white message bar, one line, centred
+EMPTY GRID NOT SAVED	1:466	white message bar, one line, centred
+NO GROOVE	1:466	white message bar, one line, centred
+NO DRUM HITS	1:466	white message bar, one line, centred
+GROOVES FULL: CLEAR ONE	1:466	white message bar, one line, centred
+GROOVE NOT SAVED	1:466	white message bar, one line, centred
+GROOVE CLEARED	1:466	white message bar, one line, centred
+TUNINGS FULL: RESET ONE	1:466	white message bar, one line, centred
+ALL DRUMS RESET	1:466	white message bar, one line, centred
+REC ON: PRESS PLAY	1:466	white message bar, one line, centred
+REC: PLAY THE KIT	1:466	white message bar, one line, centred
+REC OFF	1:466	white message bar, one line, centred
+RECORDING	1:466	white message bar, one line, centred
+LEN %d PAGES	1:466	white message bar, one line, centred
+LEN %d PAGE	1:466	white message bar, one line, centred
+NO HIT	1:466	white message bar, one line, centred
+HIT DELETED	1:466	white message bar, one line, centred
+PAT EMPTY	1:466	white message bar, one line, centred
+PAT CLEARED	1:466	white message bar, one line, centred
+PAT FULL: UNDO / CLEAR	1:466	white message bar, one line, centred
+PATTERN NOT SAVED	1:466	white message bar, one line, centred
+PATTERNS FULL: NOT KEPT	1:466	white message bar, one line, centred
+PATTERN %s	0:392	white message bar, one line, centred
+SHARED: NEW %s	1:466	white message bar, one line, centred
+ENTRY: ARP ON THE 1	1:466	white message bar, one line, centred
+ENTRY: NOW	1:466	white message bar, one line, centred
+CHOOSE A PRESET	1:466	white message bar, one line, centred
+TIMED OUT: PICK AGAIN	1:466	white message bar, one line, centred
+LEARN OFF	1:466	white message bar, one line, centred
+LEARNED	1:466	white message bar, one line, centred
+MOVE OR PRESS IT	1:466	white message bar, one line, centred
+PRESS A PEDAL	1:466	white message bar, one line, centred
+USED BY %s	1:466	white message bar, one line, centred
+USED BY PEDAL %d	1:466	white message bar, one line, centred
+RESERVED: NOT ALLOWED	1:466	white message bar, one line, centred
+FACTORY MAP	1:466	white message bar, one line, centred
+PEDAL CH OFF	1:466	white message bar, one line, centred
+REMOTE OFF	1:466	white message bar, one line, centred
+CTRL CH OFF: %s	1:466	white message bar, one line, centred
+PEDAL CH: %s	1:466	white message bar, one line, centred
+CTRL CHANNEL: %s	1:466	white message bar, one line, centred
+SET IT IN %s	1:466	white message bar, one line, centred
+MIDI BURST IGNORED	1:466	white message bar, one line, centred
+UNKNOWN FLASH: NO SAVES	1:466	white message bar, one line, centred
+ERASING: KEEP POWER ON	1:466	white message bar, one line, centred
+HOLD SAVE 3S: ERASE ALL	1:466	white message bar, one line, centred
+SMK CONTROLLER	1:466	white message bar, one line, centred
+SMK CONTROLLER GONE	1:466	white message bar, one line, centred
+RETURN: OUT  DATA: SAVE	1:466	white message bar, one line, centred
+SAVE: BANK PRESETS	1:466	white message bar, one line, centred
+PARTS SHOWN	1:466	white message bar, one line, centred
+PARTS HIDDEN	1:466	white message bar, one line, centred
+%s IS FOR T1, T2 AND T3	1:466	white message bar, one line, centred
+FAV ADDED	1:466	white message bar, one line, centred
+FAV REMOVED	1:466	white message bar, one line, centred
+FAV: ALREADY	1:466	white message bar, one line, centred
+FAVS FULL (16)	1:466	white message bar, one line, centred
++ NEW PRESET	1:466	lists and STAGE: a line or caption
++ NEW PRESET, EDITED	0:220	lists and STAGE: a line or caption
+NO FAVOURITES YET	0:220	lists and STAGE: a line or caption
+NO PRESETS OF THESE	0:220	lists and STAGE: a line or caption
+NO PRESETS IN THIS BANK: ENTER, PRESETS	0:452	lists and STAGE: a line or caption
+NO PATTERNS YET	2:466	lists and STAGE: a line or caption
+%d OF %d	0:377	lists and STAGE: a line or caption
+%d OF %d PATTERNS	0:220	lists and STAGE: a line or caption
+%d-%d OF %d: MORE UP, DOWN	0:220	lists and STAGE: a line or caption
+%d-%d OF %d: MORE UP	0:220	lists and STAGE: a line or caption
+%d-%d OF %d: MORE DOWN	0:190	lists and STAGE: a line or caption
+1 BANK IN THE LIST	0:220	lists and STAGE: a line or caption
+%d BANKS IN THE LIST	0:304	lists and STAGE: a line or caption
+THE ORDER OF BANKS FOR A SHOW	0:220	lists and STAGE: a line or caption
+THE BANK ORDER IS EMPTY	0:220	lists and STAGE: a line or caption
+RETURN: BANK ORDER	0:175	lists and STAGE: a line or caption
+ENTER: BANK PRESETS	0:466	lists and STAGE: a line or caption
+ENTER: PUT IT HERE	1:466	lists and STAGE: a line or caption
+ENTER: SEND TO	0:220	lists and STAGE: a line or caption
+ENTER: REPLACE WHAT IT HOLDS	0:220	lists and STAGE: a line or caption
+ALREADY HERE	1:466	lists and STAGE: a line or caption
+BANK ORDER	1:96	lists and STAGE: a line or caption
+BANK PRESETS	1:116	lists and STAGE: a line or caption
+ALL PRESETS	1:98	lists and STAGE: a line or caption
+ADD BANK	3:410	lists and STAGE: a line or caption
+NEW BANK	0:220	lists and STAGE: a line or caption
+IN LIST	0:120	lists and STAGE: a line or caption
+IN BANK %d	0:149	lists and STAGE: a line or caption
+LOADED	0:125	lists and STAGE: a line or caption
+FACTORY	0:143	lists and STAGE: a line or caption
+EMPTY	0:158,2:416	lists and STAGE: a line or caption
+FREE	1:61,3:111	lists and STAGE: a line or caption
+%s  EDITED	0:150,3:233	lists and STAGE: a line or caption
+EDITED	0:220	lists and STAGE: a line or caption
+BANK %d/%d	0:80	lists and STAGE: a line or caption
+PRESET %d	1:228	lists and STAGE: a line or caption
+PART %d	0:220	lists and STAGE: a line or caption
+> END	0:220	lists and STAGE: a line or caption
++ LAYER %s	0:220	lists and STAGE: a line or caption
++ LAYER	0:220	lists and STAGE: a line or caption
+▶ RINGING	0:220	lists and STAGE: a line or caption
+DRUMS OFF	0:236	lists and STAGE: a line or caption
+DRUMS  DR	0:304	lists and STAGE: a line or caption
+KEYS: NO GROOVE PLAYS	0:236,1:466	lists and STAGE: a line or caption
+EMPTY: SEQ OPENS GRID,	0:236	lists and STAGE: a line or caption
+EDIT IT, HOLD DATA PUSH	0:220	lists and STAGE: a line or caption
+KNOB 1: PICK A GROOVE	0:236	lists and STAGE: a line or caption
+GROOVE'S KNOB 1: PICK ONE	0:466	lists and STAGE: a line or caption
+TUNE, DECAY: THIS KIT	0:274	lists and STAGE: a line or caption
+KIT %d  %s	0:154	lists and STAGE: a line or caption
+%d PRESETS	0:96	lists and STAGE: a line or caption
+%d PAGES	0:178	lists and STAGE: a line or caption
+1 PRESET	0:220	lists and STAGE: a line or caption
+PUT %s IN BANK	1:350	lists and STAGE: a line or caption
+PICK A PRESET FOR	0:220	lists and STAGE: a line or caption
+NEW PRESET IN %s	0:220	lists and STAGE: a line or caption
+NEW PRESET IN %s: PICK AN ENGINE	0:320	lists and STAGE: a line or caption
+SEND %s TO	0:220	lists and STAGE: a line or caption
+ENTER AGAIN: REPLACE %s IN %s %d	1:466	lists and STAGE: a line or caption
+ENTER AGAIN: REPLACE %s IN %s	1:466	lists and STAGE: a line or caption
+PRESET NAME	0:220	lists and STAGE: a line or caption
+NAME OF	0:220	lists and STAGE: a line or caption
+%d/64 EVENTS   %d/128 STEPS   %s BARS	0:403	lists and STAGE: a line or caption
+%d EV	0:220	lists and STAGE: a line or caption
+%d ST	0:220	lists and STAGE: a line or caption
+USED %d	0:220	lists and STAGE: a line or caption
+PATTERN EDITOR	0:392	lists and STAGE: a line or caption
+PATTERN BANK	0:392	lists and STAGE: a line or caption
+OCT- REST  OCT+ TIE	0:220	lists and STAGE: a line or caption
+CHOOSE %s: KEYS PLAY BOTH	0:220	lists and STAGE: a line or caption
+KNOB 2: ADD A PRESET	0:220	lists and STAGE: a line or caption
+TO PLAY WITH IT	0:220	lists and STAGE: a line or caption
+REC ON (KNOB 1), PLAY NOTES	0:220	lists and STAGE: a line or caption
+SAVED WITH THE BANK	0:220	lists and STAGE: a line or caption
+LOAD OR SAVE A BANK	0:220	lists and STAGE: a line or caption
+FOR ITS PRESETS	0:220	lists and STAGE: a line or caption
+GOING TO SHOW	1:466	SHOW with unsaved changes: full-width question
+NOT SAVED	259:466	SHOW with unsaved changes: full-width question
+%s HAS CHANGES	1:466	SHOW with unsaved changes: full-width question
+THE BANK HAS CHANGES	1:300	SHOW with unsaved changes: full-width question
+SHOW NEVER SAVES. CHOOSE FIRST:	1:466	SHOW with unsaved changes: full-width question
+THEN SHOW	1:168	SHOW with unsaved changes: full-width question
+STAY HERE	1:172	SHOW with unsaved changes: full-width question
+RESTARTING...	0:466	restart notice, centred
+ERASED	0:466	restart notice, centred
+(IF IT STAYS HERE: LOAD LIVENPERF AGAIN)	0:466	restart notice, centred
+BANK	1:54	on-screen key (72 px) or tab, or knob value; short
+BANKS	0:74,1:62	on-screen key (72 px) or tab, or knob value; short
+BANK...	1:74	on-screen key (72 px) or tab, or knob value; short
+USER...	1:74	on-screen key (72 px) or tab, or knob value; short
+<BANK	1:74	on-screen key (72 px) or tab, or knob value; short
+BANK>	1:74	on-screen key (72 px) or tab, or knob value; short
+<BAR	1:74	on-screen key (72 px) or tab, or knob value; short
+BAR>	1:74	on-screen key (72 px) or tab, or knob value; short
+<MORE	1:70	on-screen key (72 px) or tab, or knob value; short
+MORE>	1:70	on-screen key (72 px) or tab, or knob value; short
+< BANK	1:70	on-screen key (72 px) or tab, or knob value; short
+BANK >	1:70	on-screen key (72 px) or tab, or knob value; short
+OTHER	0:74	on-screen key (72 px) or tab, or knob value; short
+SEND TO	0:74	on-screen key (72 px) or tab, or knob value; short
+STORE	1:74,3:121	on-screen key (72 px) or tab, or knob value; short
+NAME	0:99,1:74	on-screen key (72 px) or tab, or knob value; short
+NEW	1:74,3:111	on-screen key (72 px) or tab, or knob value; short
+DEL	1:74,3:121	on-screen key (72 px) or tab, or knob value; short
+EXIT	0:74	on-screen key (72 px) or tab, or knob value; short
+SAVE	1:74,3:168	on-screen key (72 px) or tab, or knob value; short
+DISCARD	1:74,3:228	on-screen key (72 px) or tab, or knob value; short
+CANCEL	1:74,3:172	on-screen key (72 px) or tab, or knob value; short
+CHOOSE	1:74	on-screen key (72 px) or tab, or knob value; short
+REPLACE	1:70	on-screen key (72 px) or tab, or knob value; short
+CLEAR	3:121	on-screen key (72 px) or tab, or knob value; short
+UNDO	3:121	on-screen key (72 px) or tab, or knob value; short
+LAYER	1:90	on-screen key (72 px) or tab, or knob value; short
+DRUMS	1:64,2:134	on-screen key (72 px) or tab, or knob value; short
+DRUM	1:78	on-screen key (72 px) or tab, or knob value; short
+LAST	1:62,3:121	on-screen key (72 px) or tab, or knob value; short
+NOW	1:41,3:111	on-screen key (72 px) or tab, or knob value; short
+SOUNDS	1:70	on-screen key (72 px) or tab, or knob value; short
+HEAR	1:70	on-screen key (72 px) or tab, or knob value; short
+TOUCH	0:134	on-screen key (72 px) or tab, or knob value; short
+REMOVE	1:70	on-screen key (72 px) or tab, or knob value; short
+NEXT	1:70	on-screen key (72 px) or tab, or knob value; short
+SPACE@KEY	1:70	on-screen key (72 px) or tab, or knob value; short
+BANK@KEY1	1:70	on-screen key (72 px) or tab, or knob value; short
+PRESETS@KEY2	0:72	on-screen key (72 px) or tab, or knob value; short
+PRESET	0:74,1:111	knob label or its value (value big, right-aligned)
+PRESETS	0:74	knob label or its value (value big, right-aligned)
+ENGINE	0:74,1:111	knob label or its value (value big, right-aligned)
+TYPE	0:30,1:111	knob label or its value (value big, right-aligned)
+LEVEL	0:37,1:111	knob label or its value (value big, right-aligned)
+KEY	1:111	knob label or its value (value big, right-aligned)
+SCALE	1:121	knob label or its value (value big, right-aligned)
+SIG	1:111	knob label or its value (value big, right-aligned)
+CHAR	1:111	knob label or its value (value big, right-aligned)
+POS	1:111	knob label or its value (value big, right-aligned)
+MOVE	1:111	knob label or its value (value big, right-aligned)
+PLACE	1:100	knob label or its value (value big, right-aligned)
+TO	3:121	knob label or its value (value big, right-aligned)
+WHERE	1:100	knob label or its value (value big, right-aligned)
+USED	1:111	knob label or its value (value big, right-aligned)
+EVENTS	1:111	knob label or its value (value big, right-aligned)
+SOUND	1:100	knob label or its value (value big, right-aligned)
+STEP	0:30,1:111	knob label or its value (value big, right-aligned)
+HIT	1:111	knob label or its value (value big, right-aligned)
+MODE	0:35,1:111	knob label or its value (value big, right-aligned)
+COLOR	1:111	knob label or its value (value big, right-aligned)
+CURVE	1:111	knob label or its value (value big, right-aligned)
+MIN	1:111,3:111	knob label or its value (value big, right-aligned)
+MAX	1:111	knob label or its value (value big, right-aligned)
+VALUE	1:100	knob label or its value (value big, right-aligned)
+COUNT	1:111	knob label or its value (value big, right-aligned)
+QUANT	1:111	knob label or its value (value big, right-aligned)
+CLOCK	1:121	knob label or its value (value big, right-aligned)
+CLICK	0:36,1:111,3:168	knob label or its value (value big, right-aligned)
+TUNE	1:111	knob label or its value (value big, right-aligned)
+TUNED	0:59	knob label or its value (value big, right-aligned)
+ACT	1:100	knob label or its value (value big, right-aligned)
+CODE	1:100	knob label or its value (value big, right-aligned)
+OUT	3:121	knob label or its value (value big, right-aligned)
+OUTPUT	1:100	knob label or its value (value big, right-aligned)
+OPEN	0:222,1:350,3:121	knob label or its value (value big, right-aligned)
+ADD	3:121	knob label or its value (value big, right-aligned)
+ENTER	1:121,3:121	knob label or its value (value big, right-aligned)
+LOAD	3:121	knob label or its value (value big, right-aligned)
+ERASE	1:100	knob label or its value (value big, right-aligned)
+EDIT	3:121	knob label or its value (value big, right-aligned)
+SEND	1:100	knob label or its value (value big, right-aligned)
+PUT	1:100	knob label or its value (value big, right-aligned)
+RESET	3:121	knob label or its value (value big, right-aligned)
+LEARN	1:100	knob label or its value (value big, right-aligned)
+CHANGE	1:100	knob label or its value (value big, right-aligned)
+DONE	1:100	knob label or its value (value big, right-aligned)
+USE IT	3:121	knob label or its value (value big, right-aligned)
+SAME	3:111	knob label or its value (value big, right-aligned)
+ALL	3:111	knob label or its value (value big, right-aligned)
+USER	0:306,1:111,3:111	knob label or its value (value big, right-aligned)
+KEYS	0:40,1:156,2:222,3:111	knob label or its value (value big, right-aligned)
+YES	1:100	knob label or its value (value big, right-aligned)
+DRY	1:100	knob label or its value (value big, right-aligned)
+LOW	1:100	knob label or its value (value big, right-aligned)
+MID	1:100	knob label or its value (value big, right-aligned)
+HIGH	1:100	knob label or its value (value big, right-aligned)
+SOFT	3:111	knob label or its value (value big, right-aligned)
+HARD	3:121	knob label or its value (value big, right-aligned)
+FIXED	1:100	knob label or its value (value big, right-aligned)
+LINEAR	3:111	knob label or its value (value big, right-aligned)
+FAST	1:65	knob label or its value (value big, right-aligned)
+SLOW	1:100	knob label or its value (value big, right-aligned)
+BLUE	3:111	knob label or its value (value big, right-aligned)
+GREEN	1:100	knob label or its value (value big, right-aligned)
+YELLW	1:100	knob label or its value (value big, right-aligned)
+ORANG	1:100	knob label or its value (value big, right-aligned)
+RED	1:100	knob label or its value (value big, right-aligned)
+PINK	1:100	knob label or its value (value big, right-aligned)
+CYAN	1:100	knob label or its value (value big, right-aligned)
+WHITE	3:111	knob label or its value (value big, right-aligned)
+BEAT	1:100	knob label or its value (value big, right-aligned)
+1 BAR	3:111	knob label or its value (value big, right-aligned)
+2 BARS	3:111	knob label or its value (value big, right-aligned)
+4 BARS	1:100	knob label or its value (value big, right-aligned)
+%d FREE	3:111	knob label or its value (value big, right-aligned)
+%d FULL	3:111	knob label or its value (value big, right-aligned)
+KNOBS	1:100	knob label or its value (value big, right-aligned)
+PEDALS	1:100	knob label or its value (value big, right-aligned)
+PARTS	1:100	knob label or its value (value big, right-aligned)
+PART	1:100	knob label or its value (value big, right-aligned)
+PRESSURE	1:100	knob label or its value (value big, right-aligned)
+TIPS	1:100	knob label or its value (value big, right-aligned)
+LIGHTS	1:100	knob label or its value (value big, right-aligned)
+STOP	1:100	knob label or its value (value big, right-aligned)
+END	1:100	knob label or its value (value big, right-aligned)
+ALL MUTE	1:100	knob label or its value (value big, right-aligned)
+DR MUTE	1:100	knob label or its value (value big, right-aligned)
+BANK-	1:100	knob label or its value (value big, right-aligned)
+BANK+	1:100	knob label or its value (value big, right-aligned)
+BANK#	1:100	knob label or its value (value big, right-aligned)
+PART-	1:100	knob label or its value (value big, right-aligned)
+PART+	1:100	knob label or its value (value big, right-aligned)
+IGNORED	1:100	knob label or its value (value big, right-aligned)
+REH	1:32	header: mode, short
+MUTE	0:34	header: mode, short
+NXT	1:34	header: mode, short
+CLICK + SYNC	1:340,2:195	GLO: page title, centred or in the index
+LIVE TIMING	1:340,2:219	GLO: page title, centred or in the index
+KEY VELOCITY	1:340,2:219	GLO: page title, centred or in the index
+MIDI CHANNELS	1:340,2:212	GLO: page title, centred or in the index
+MIDI OPTIONS	2:212	GLO: page title, centred or in the index
+PLAYER CH	2:195	GLO: page title, centred or in the index
+PEDAL MAP	2:212	GLO: page title, centred or in the index
+REMOTE MAP	2:202	GLO: page title, centred or in the index
+FADERS	2:202	GLO: page title, centred or in the index
+DEVICE SETUP	2:202	GLO: page title, centred or in the index
+LIGHTS + AUDIO	2:195	GLO: page title, centred or in the index
+INFO	2:202	GLO: page title, centred or in the index
+FILES	2:202	GLO: page title, centred or in the index
+AUDIO	2:202	GLO: page title, centred or in the index
+A BANK ASKED FOR COMES ON THE BAR	0:385	GLO: help line under a knob's label
+A BAR OF CLICKS BEFORE PLAY	0:397	GLO: help line under a knob's label
+KICK DIPS THE SYNTHS	0:408	GLO: help line under a knob's label
+METRONOME	0:417	GLO: help line under a knob's label
+WHOLE UNIT, IN CENTS	0:439	GLO: help line under a knob's label
+INTERNAL OR MIDI CLOCK	0:413	GLO: help line under a knob's label
+SENDS THE MIDI CLOCK	0:412	GLO: help line under a knob's label
+SOFT, HARD, S, FIXED	0:384	GLO: help line under a knob's label
+THE SOFTEST NOTE GIVEN	0:439	GLO: help line under a knob's label
+THE HARDEST NOTE GIVEN	0:417	GLO: help line under a knob's label
+EACH HAS ITS CURVE	0:371	GLO: help line under a knob's label
+KEYS PLAY THE PRESET IN USE	0:439	GLO: help line under a knob's label
+REMOTE KNOBS, BUTTONS	0:397	GLO: help line under a knob's label
+FOOT SWITCHES AND PC	0:397	GLO: help line under a knob's label
+PC n ON PEDAL CH: BANK n+1	0:350	GLO: help line under a knob's label
+THE KEYS, OR SEQ TOO	0:350	GLO: help line under a knob's label
+PITCH BEND RANGE	0:350	GLO: help line under a knob's label
+THE DRUMS' NOTES	0:350	GLO: help line under a knob's label
+THE 3 PRESET PLAYERS	0:350	GLO: help line under a knob's label
+EACH PLAYER'S CH	0:350	GLO: help line under a knob's label
+TEACH THE CONTROLS	0:350	GLO: help line under a knob's label
+NEXT PAGE	0:350	GLO: help line under a knob's label
+REMOTE ABS OR REL	0:350	GLO: help line under a knob's label
+STAGE'S HINTS	0:350	GLO: help line under a knob's label
+GRID, BPM, NAME	0:350	GLO: help line under a knob's label
+THE BUTTONS' LEDS	0:350	GLO: help line under a knob's label
+STEREO OR MONO	0:350	GLO: help line under a knob's label
+LESS LOW END	0:350	GLO: help line under a knob's label
+THE MIX OR EACH PLAYER (FULL)	0:350	GLO: help line under a knob's label
+THE MIX OR	0:350	GLO: help line under a knob's label
+EACH PLAYER (FULL)	0:350	GLO: help line under a knob's label
+PLAYER CH, %s	0:350	GLO: help line under a knob's label
+ALL OTHER CHANNELS: IGNORED	0:350	GLO: help line under a knob's label
+CH %d DRUMS, OTHERS IGNORED	0:417	GLO: help line under a knob's label
+MULTI ON: EACH PLAYER ALSO	0:350	GLO: help line under a knob's label
+MULTI OFF: KEYS ON PLAY ONLY	0:350	GLO: help line under a knob's label
+PLAYS FROM ITS CHANNEL	0:350	GLO: help line under a knob's label
+CH %d = PLAY CH: NO OWN INPUT	0:350	GLO: help line under a knob's label
+CH %d = CTRL CH: NO OWN INPUT	0:350	GLO: help line under a knob's label
+CH %d = PEDAL CH: NO OWN INPUT	0:350	GLO: help line under a knob's label
+LAST IN: %s	0:350	GLO: help line under a knob's label
+BY JIMMHY ARAYA	0:350	GLO: help line under a knob's label
+THANKS TO FELUCCA, SLOOP	0:350	GLO: help line under a knob's label
+AND SNOOP37	0:350	GLO: help line under a knob's label
+TESTERS: %s	0:350	GLO: help line under a knob's label
+the preset · in lists: the rows	1:334	quick start / help page: sentence, lower case
+the preset · lists: rows · else pages	1:325	quick start / help page: sentence, lower case
+on STAGE: bank presets, banks, all presets	1:334	quick start / help page: sentence, lower case
+STAGE: bank presets · else down (held: store)	1:325	quick start / help page: sentence, lower case
+the bank · in lists: the tabs	1:325	quick start / help page: sentence, lower case
+back (held 3 s: SHOW / REH)	1:325	quick start / help page: sentence, lower case
+tempo on STAGE · elsewhere: KNOB 1	1:325	quick start / help page: sentence, lower case
+SEL ENV LFO ARP FX: edit the preset · SEQ: drums	1:325	quick start / help page: sentence, lower case
+the bank plays	1:334	quick start / help page: sentence, lower case
+store the bank	1:334	quick start / help page: sentence, lower case
+the row on screen	1:325	quick start / help page: sentence, lower case
+the row on screen, rows and tabs	1:334	quick start / help page: sentence, lower case
+the page's knobs 1-4	1:325	quick start / help page: sentence, lower case
+FOCUS: DATA walks, ENTER presses	1:325	quick start / help page: sentence, lower case
+transport; REC: TAP; OCT: octave	1:325	quick start / help page: sentence, lower case
+rows, tabs, tracks; pick: up; ENTER value: ENTER	1:325	quick start / help page: sentence, lower case
+every control, any time	1:334	quick start / help page: sentence, lower case
+ANY BUTTON OR KNOB: START	1:334	quick start / help page: sentence, lower case
+CONTROLS	2:75	quick start / help page: title or key column
+LIVEnPERF QUICK START	0:288	quick start / help page: title or key column
+HOME / ↩ back	0:235	quick start / help page: title or key column
+DATA PUSH held	0:125	quick start / help page: title or key column
+ENTER held	0:134	quick start / help page: title or key column
+F1-F6 / TOUCH	0:125	quick start / help page: title or key column
+ENCODERS 1-4	0:134	quick start / help page: title or key column
+NO MEDIA HERE	1:460	FILES: message bar or centred line
+NOWHERE TO WRITE	1:460	FILES: message bar or centred line
+FILE OR STICK GONE	1:460	FILES: message bar or centred line
+NOT A VALID FILE	1:460	FILES: message bar or centred line
+STOP THE BANK FIRST	1:460	FILES: message bar or centred line
+LEAVE SHOW FIRST	1:460	FILES: message bar or centred line
+REFUSED: OTHER VERSION	1:460	FILES: message bar or centred line
+FLASH ERROR	1:460	FILES: message bar or centred line
+NO SUCH SLOT	1:460	FILES: message bar or centred line
+NO AUDIO	1:460	FILES: message bar or centred line
+CHANGED WHILE READING	1:460	FILES: message bar or centred line
+BUSY	1:460	FILES: message bar or centred line
+NOT READY	1:460	FILES: message bar or centred line
+BACKUP DAMAGED: NOTHING WRITTEN	1:460	FILES: message bar or centred line
+STOP THE MUSIC FIRST	1:460	FILES: message bar or centred line
+NO CARD OR DRIVE FOUND	1:460	FILES: message bar or centred line
+NO ROOM ON THE CARD	1:460	FILES: message bar or centred line
+WRITE FAILED: CARD FULL OR GONE	1:460	FILES: message bar or centred line
+DRIVE REMOVED: NOTHING CHANGED	1:460	FILES: message bar or centred line
+NEWER BACKUP: USE THE WEB EDITOR	1:460	FILES: message bar or centred line
+REFUSED BY THE UNIT	1:460	FILES: message bar or centred line
+NOT A WAV OR AIFF FILE	1:460	FILES: message bar or centred line
+NOT A DX7 FILE	1:460	FILES: message bar or centred line
+NOT A LIVENPERF BACKUP	1:460	FILES: message bar or centred line
+NO PRESET IN THIS FILE	1:460	FILES: message bar or centred line
+NOTHING TO LOAD HERE	1:460	FILES: message bar or centred line
+NOTHING TO RESTORE	1:460	FILES: message bar or centred line
+STOPPED: NOTHING CHANGED	1:460	FILES: message bar or centred line
+DRIVE REMOVED AT %t: AUTO BACKUP KEPT	1:460	FILES: message bar or centred line
+STOPPED AT %t: AUTO BACKUP KEPT	1:460	FILES: message bar or centred line
+%s LOADED: %s	1:460	FILES: message bar or centred line
+%s LOADED: %s, THE END CUT	1:460	FILES: message bar or centred line
+%d VOICES LOADED	1:460	FILES: message bar or centred line
+%d VOICES LOADED, %d USER	1:460	FILES: message bar or centred line
+SAVED: %s	1:460	FILES: message bar or centred line
+RESTORE DONE	1:460	FILES: message bar or centred line
+RESTORE DONE, SKIPPED %d	1:460	FILES: message bar or centred line
+RESTORE DONE, REFUSED %d	1:460	FILES: message bar or centred line
+RESTORE DONE, SKIPPED %d, REFUSED %d	1:460	FILES: message bar or centred line
+RESTORE DONE; SOME NEED THE WEB EDITOR	1:460	FILES: message bar or centred line
+RESTORE DONE; SOME NEED THE WEB EDITOR, REFUSED %d	1:460	FILES: message bar or centred line
+ENTER AGAIN: REPLACE %s	1:460	FILES: message bar or centred line
+ENTER AGAIN: REPLACE %s (USED BY %d PRESET)	1:460	FILES: message bar or centred line
+ENTER AGAIN: REPLACE %s (USED BY %d PRESETS)	1:460	FILES: message bar or centred line
+ENTER AGAIN: RESTORE (A BACKUP OF THIS VIBE COMES FIRST)	1:460	FILES: message bar or centred line
+THE END IS CUT: %s OF %s S FIT	1:460	FILES: message bar or centred line
+IT ALL FITS: %s S	1:460	FILES: message bar or centred line
+ALL: THE FIRST 27 VOICES TO B1-B27	1:460	FILES: message bar or centred line
+KEEP THE DRIVE IN.  BACK: STOP AFTER THIS ONE	1:460	FILES: message bar or centred line
+KEEP THE DRIVE IN.	1:460	FILES: message bar or centred line
+BACKUP TO FILE	1:226	FILES: task name (bold line; also the header)
+RESTORE FROM FILE	1:226	FILES: task name (bold line; also the header)
+LOAD SAMPLE	1:226	FILES: task name (bold line; also the header)
+LOAD DX7 BANK	1:226	FILES: task name (bold line; also the header)
+EVERYTHING ON THIS VIBE, IN ONE FILE	0:395	FILES: what the task does, or what a group holds
+BANKS, PRESETS OR SAMPLES FROM A BACKUP	0:395	FILES: what the task does, or what a group holds
+A WAV OR AIFF INTO USR1, USR2 OR USR3	0:395	FILES: what the task does, or what a group holds
+VOICES FROM A .SYX BANK INTO FM6	0:395	FILES: what the task does, or what a group holds
+BANKS, BANK LIST AND PATTERNS	0:395	FILES: what the task does, or what a group holds
+USER PRESETS, FM6 VOICES, KITS	0:395	FILES: what the task does, or what a group holds
+MIDI, PEDAL AND REMOTE MAPS OF THAT UNIT	0:395	FILES: what the task does, or what a group holds
+NOT IN THIS FILE	0:395	FILES: what the task does, or what a group holds
+BACKUP	3:330	FILES: progress, big
+BACKUP FIRST	3:330	FILES: progress, big
+READING	3:330	FILES: progress, big
+CHECKING	3:330	FILES: progress, big
+WRITING	3:330	FILES: progress, big
+WRITING %s	3:330	FILES: progress, big
+WRITING FM6 BANK	3:330	FILES: progress, big
+WORKING	3:330	FILES: progress, big
+DO	1:100	FILES: knob label or value, tab, row
+CARD	1:100	FILES: knob label or value, tab, row
+FILE	1:100	FILES: knob label or value, tab, row
+FROM	1:100	FILES: knob label or value, tab, row
+USE	1:100	FILES: knob label or value, tab, row
+ROOT	1:111	FILES: knob label or value, tab, row
+SLOT	1:100	FILES: knob label or value, tab, row
+ONCE	1:100	FILES: knob label or value, tab, row
+ONE	1:100	FILES: knob label or value, tab, row
+GROUP	1:100	FILES: knob label or value, tab, row
+TAKE	1:100	FILES: knob label or value, tab, row
+RESTORE	1:100	FILES: knob label or value, tab, row
+SAMPLES	1:100	FILES: knob label or value, tab, row
+SETTINGS	1:100	FILES: knob label or value, tab, row
+BACK	1:100	FILES: knob label or value, tab, row
+BACK TO USB	1:100	FILES: knob label or value, tab, row
+%d VOICES	1:100	FILES: knob label or value, tab, row
+TO B%d	1:100	FILES: knob label or value, tab, row
+B%d NOW: %s	0:290	FILES: knob label or value, tab, row
+USED BY	1:100	FILES: knob label or value, tab, row
+%d PRESET	1:100	FILES: knob label or value, tab, row

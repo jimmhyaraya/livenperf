@@ -128,7 +128,10 @@ static void vk_draw(void)
     vn_knob4(VS_CX[3], "SAVE", t ? LNP_AN[t->a[0] >> 3] : "", VS_TCOL[3], t != 0, 1);
     {
         const char *sub[6] = {0, 0, 0, 0, 0, 0};
-        vn_keys_draw(VK_K, sub, 0u);
+        vs_key kk[6];
+        memcpy(kk, VK_K, sizeof kk);
+        kk[3].cap = LGC("KEY", "SPACE");           /* (TRAWUN: the space bar, not the SPACE macro) */
+        vn_keys_draw(kk, sub, 0u);
     }
     vn_msg();
 }

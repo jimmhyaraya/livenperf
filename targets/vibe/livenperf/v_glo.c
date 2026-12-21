@@ -18,6 +18,7 @@ static void v_col_hook(unsigned int c, const char *lb, const char *val, const ch
     vg_col[c].ok = 1;
 }
 static uint8_t vg_isel;                  /* the INDEX open; its row */
+#include "../../i18n/lnp_i18n_page.c"             /* (TRAWUN) the LANGUAGE page: lgp_* (nothing with LNP_LANG 0) */
 #if __has_include("v_media.c")                     /* (Port C) FILES: a page of GLO's own, before INFO (v_media.c) */
 #define VG_FILES 1
 static int vm_files_here(void), vm_files_on(void), vm_files_sub(void);
@@ -34,8 +35,12 @@ static const vs_key *vm_files_keys(void);
 static int vg_on(void)
 {
     const page_t *pg = cur_page();
-    if (!vg_col[0].ok || !(!lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && pg->fam == FAM_GLO))
+    if (!vg_col[0].ok || !(!lnp_stage && !(lnp_gd && !lnp_show) && !ui.home && !ui.menu && pg->fam == FAM_GLO)) {
+#if LNP_LANG
+        lgp_open(0);
+#endif
         return vg_index = 0, 0;
+    }
     return 1;
 }
 static const vs_key VG_K[6] = {{"GLO", "EXIT", VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
@@ -54,6 +59,11 @@ static const vs_key *vg_keys(void)
 #define VG_MAXP 14u
 static uint8_t vg_pg[VG_MAXP];
 static uint32_t vg_np, vg_cp, vg_fp = VG_MAXP;      /* vg_fp: where FILES is (VG_MAXP: none) */
+#if LNP_LANG
+static uint32_t vg_lp = VG_MAXP;                    /* where LANGUAGE is, after all of them (TRAWUN) */
+#else
+#define vg_lp VG_MAXP
+#endif
 static void vg_pages(void)                         /* GLO's pages, as SELECT walks them */
 {
     uint32_t i;
@@ -85,13 +95,23 @@ static void vg_pages(void)                         /* GLO's pages, as SELECT wal
         }
     }
 #endif
+#if LNP_LANG
+    vg_lp = VG_MAXP;
+    if (vg_np && vg_np < VG_MAXP) {                /* the last; the core stays on the page before it */
+        vg_pg[vg_np] = (uint8_t)VG_FP, vg_lp = vg_np++;
+        if (lgp_on)
+            vg_cp = vg_lp;
+    }
+#endif
 }
-static uint32_t vg_core(uint32_t k) { return k > vg_fp ? k - 1u : k; }   /* list position -> the core's walk */
+static uint32_t vg_core(uint32_t k) { k = k == vg_lp ? k - 1u : k; return k > vg_fp ? k - 1u : k; }   /* list position -> the core's walk */
 static const char *vg_title(uint32_t k)            /* page k's (0..) title, as the footer names it */
 {
     const char *t;
     if (k == vg_fp)
         return "FILES";
+    if (k == vg_lp)
+        return "LANGUAGE";
 #if LNP_V23
     {                                              /* (2.3) by the page's place among all of GLO's, not by the walk's:
                                                     * PLAYER CH hidden with MULTI OFF (QA V23-02, LNP_TCH_HIDE) */
@@ -111,6 +131,7 @@ static void vg_go(uint32_t k)
 #if VG_FILES
     vm_files_open(k == vg_fp);                     /* (FILES: the core on the page before it) */
 #endif
+    lgp_open(k == vg_lp);
     if (t != c)
         lnp_page_walk((int32_t)t - (int32_t)c);
     ui.force = 1;
@@ -297,10 +318,11 @@ static void vg_rows(void)
         if (str_eq(vg_col[c].lb, "COLOR") && !str_eq(vg_col[c].val, "--"))   /* (the colour it names, UX) */
             vg_rect(470 - vg_text_width(v, VG_BIG) - 22, y + 8, 14, 20, vs_565(vg_col[c].vc));
         {
-            char h[96];
+            char h[LG_HELP];
             int vw = vg_text(v, 470, y + 2, VG_BIG, str_eq(vg_col[c].lb, "COLOR") && !str_eq(vg_col[c].val, "--") ? vs_565(vg_col[c].vc) : VS_HI, VG_RIGHT);
             if (vg_help(cur_page()->graph, (uint32_t)c, h, sizeof h)) {
                 int room = 470 - vw - 16 - 16;
+                lg_fit(h, room);                   /* (TRAWUN: in the language, then cut; else as it was) */
                 while (str_len(h) > 3u && vg_text_width(h, VG_SMALL) > room)   /* (too long: cut, with "..") */
                     h[str_len(h) - 3u] = '.', h[str_len(h) - 2u] = '.', h[str_len(h) - 1u] = 0;
                 vg_text(vg_col[c].lb, 16, y + 2, VG_BOLD, VS_TCOL[c], VG_LEFT);
@@ -364,6 +386,9 @@ static void vg_draw(void)
 {
     const char *sub[6] = {0, 0, 0, 0, 0, 0};
     uint32_t g = cur_page()->graph;
+#if LNP_LANG
+    lg_off = lgp_on && !vg_index;                  /* (LANGUAGE itself stays in English) */
+#endif
 #if VG_FILES
     if (vm_files_on()) {                           /* (FILES: the strip GLO's on its first screen, then its own) */
         if (!vm_files_sub())
@@ -375,6 +400,8 @@ static void vg_draw(void)
     vg_head();
     if (vg_index) {
         vg_idx_draw();
+    } else if (lgp_on) {
+        lgp_draw();
     } else {
         if (g == GR_LPED || g == GR_LRMT || g == GR_LFAD)
             vg_list(g);
@@ -422,6 +449,8 @@ static void vg_key(int i)                          /* (the control flow) */
 }
 static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 walks, DATA opens, Back closes (1: taken) */
 {
+    if (vg_on() && lgp_event(e))
+        return 1;
     if (vg_on() && e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
         if (e->down && e->id == VB_MENU)          /* (QA VB-09/VB-10) in GLO: MENU out, < > GLO's pages with FILES */
             vg_exit();
@@ -472,6 +501,8 @@ static void vg_touch(int x, int y)
         ui.force = 1;
     } else if (y >= 282) {
         vg_key(x / 80);
+    } else if (lgp_on && !vg_index) {
+        lgp_touch(x, y);
     } else if (vg_index && y >= 220 && y < 280 && x >= VS_CX[3]) {
         vg_open(vg_isel);                          /* (QA GDS-8) SAVE's value, OPEN: as DATA */
     } else if (vg_index && y >= 72 && y < 72 + (int)vg_ir() * vg_ih()) {

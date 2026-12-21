@@ -494,6 +494,7 @@ static void vs_nm12(uint32_t place, char *nm)      /* (2.0.1) the big view's nam
     if (!lnp_place_info(place, nm, eng))
         nm[0] = 0;
     lnp_lbl_n = 8;
+    (void)VR(nm);
 }
 static int vs_big(void) { return vs_v.sel != 0xFFu && vs_v.sel < vs_v.n && !lnp_snd_listing(); }
 static void vs_sounds(void)
@@ -752,7 +753,10 @@ static void vs_keys(void)
         if (!on)
             vg_frame(a + 2, 284, 76, 34, 1, red ? VS_RE : k[i].act == VA_SAVE ? VS_HI : VS_MID);
         if (sub) {
-            vg_text(k[i].cap, a + 40, 285, VG_BOLD, on ? 0x000000 : red ? VS_RE : VS_HI, VG_CENTER);
+            const char *cap = k[i].cap;
+            if (k[i].act == VA_SNDS)               /* (TRAWUN: two lines that read as one, in the language's order) */
+                cap = LGC("KEY1", "BANK"), sub = LGC("KEY2", "PRESETS");
+            vg_text(cap, a + 40, 285, VG_BOLD, on ? 0x000000 : red ? VS_RE : VS_HI, VG_CENTER);
             vg_text(sub, a + 40, 301, VG_SMALL, on ? 0x000000 : k[i].act == VA_SNDS ? VS_HI : VS_DIM, VG_CENTER);   /* (UX V21-02: ALL / PRESETS, both lit) */
         } else {
             vg_text(k[i].cap, a + 40, 293, VG_BOLD, on ? 0x000000 : VS_HI, VG_CENTER);

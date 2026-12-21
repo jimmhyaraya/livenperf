@@ -1,0 +1,611 @@
+# Korean (한국어)
+SAVE AGAIN: STORE %s	{SAVE} 한 번 더: %s 저장	
+SAVE AGAIN: NEW %s	{SAVE} 한 번 더: 새로 만들기 %s	
+SAVE AGAIN: LOAD %s	{SAVE} 한 번 더: %s 불러오기	
+SAVE AGAIN: ERASE %s	{SAVE} 한 번 더: %s 삭제	
+SAVE AGAIN: DELETE %s	{SAVE} 한 번 더: %s 삭제	
+SAVE AGAIN: CLEAR %s	{SAVE} 한 번 더: %s 비우기	
+SAVE AGAIN: REMOVE %s	{SAVE} 한 번 더: %s 제거	
+SAVE AGAIN: REPLACE %s	{SAVE} 한 번 더: %s 교체	
+SAVE AGAIN: PLACE %d	{SAVE} 한 번 더: 자리 %d	
+SAVE AGAIN: STORE PLACE %d	{SAVE} 한 번 더: 자리 %d에 저장	
+SAVE AGAIN: CLEAR PLACE %d	{SAVE} 한 번 더: 자리 %d 비우기	
+SAVE AGAIN: INIT PRESET %d	{SAVE} 한 번 더: 프리셋 %d 초기화	
+SAVE AGAIN: FACTORY MAP	{SAVE} 한 번 더: 팩토리 맵 복원	
+SAVE AGAIN: CALIB	{SAVE} 한 번 더: 캘리브레이션	
+SAVE AGAIN: CLEAR PAT	{SAVE} 한 번 더: PAT 비우기	
+SAVE AGAIN: ERASE PART %d	{SAVE} 한 번 더: 파트 %d 삭제	
+AGAIN: NEW %s PRESET %d	한 번 더: 새 %s 프리셋 %d	
+AGAIN: STORE PLACE %d	한 번 더: 자리 %d에 저장	
+AGAIN: CLEAR PLACE %d	한 번 더: 자리 %d 비우기	
+AGAIN: INIT PRESET %d	한 번 더: 프리셋 %d 초기화	
+AGAIN: STORE USER %d	한 번 더: 유저 %d에 저장	
+AGAIN: CLEAR USER %d	한 번 더: 유저 %d 비우기	
+AGAIN: CLEAR PAT PRESET %d	한 번 더: 프리셋 %d의 PAT 비우기	
+BANK SAVED	뱅크 저장됨	
+GRV USER %d + BANK SAVED	유저 그루브 %d + 뱅크 저장됨	
+AUTO SAVED: GRV USER %d	자동 저장됨: 유저 그루브 %d	
+AUTO SAVED	자동 저장됨	
+NOT SAVED: AGAIN TO GO	저장 안 됨: 한 번 더 누르면 진행	
+SAVED: PRESET UNSTORED	뱅크 저장됨: 프리셋은 저장 안 됨	
+SHOW: PRESET NOT STORED	SHOW: 프리셋 저장 안 됨	
+LOST: PRESET UNSTORED	변경 내용 사라짐: 프리셋 저장 안 됨	
+NOT SAVED: SHARED USER	저장 안 됨: 공유 중인 유저 그루브	?
+SAVED %s	%s 저장됨	
+SAVED AS %s	저장된 이름: %s	
+STORED IN %s	%s에 저장됨	
+STORED IN USER %d	유저 %d에 저장됨	
+PRESET SAVED AS %s	프리셋 저장된 이름: %s	
+%s SAVED	%s 저장됨	
+%s STORED, NOT PLACED	%s 저장됨, 뱅크에는 넣지 않음	
+REPLACED %s	%s 교체됨	
+LOADED %s	%s 불러옴	
+ERASED %s	%s 삭제됨	
+%s DELETED	%s 삭제됨	
+STORE FAILED	프리셋 저장 실패	
+STORE FAILED: %s	프리셋 저장 실패: %s	
+SAVE FAILED	저장 실패	
+SAVE ERROR	저장 오류	
+ERASE FAILED	삭제 실패	
+DELETE FAILED	삭제 실패	
+CLEAR FAILED	비우기 실패	
+PRESET STORED	프리셋 저장됨	
+PRESET NOT STORED	프리셋 저장 안 됨	
+STORED AS ITS PRESET	편집 내용 빼고 원본 프리셋으로 저장됨	?
+PRESET AS SAVED	프리셋을 저장된 상태로 되돌림	
+PRESET INIT	프리셋 초기화됨	
+NOT STORED	저장 안 됨	
+NOT SAVED YET	아직 저장 안 됨	
+NOTHING TO SAVE	저장할 내용 없음	
+NAME SAVED	이름 저장됨	
+NAME NOT SAVED	이름 저장 안 됨	
+NAME IS EMPTY	이름이 비어 있음	
+NAME: SAVED AT STOP	이름: 정지하면 저장됨	
+NEW BANK: NAME IT	새 뱅크: 이름 입력	
+ENTER LOADS IT, THEN NAME	{ENTER}: 먼저 불러온 뒤 이름 변경	
+ADDED TO THE LIST	목록에 추가됨	
+REMOVED FROM THE LIST	목록에서 제거됨	
+LIST FULL	목록 가득 참	
+THE LIST IS EMPTY	목록이 비어 있음	
+BANK LOADED	뱅크 불러옴	
+BANK ERASED	뱅크 삭제됨	
+NO BANK HERE	여기에 뱅크 없음	
+NO BANK LOADED	불러온 뱅크 없음	
+NO BANK: BANKS > SAVE	뱅크 없음: 뱅크 > 저장	
+NO SUCH BANK	해당 뱅크 없음	
+NO SUCH PRESET	해당 프리셋 없음	
+NO SUCH PART	해당 파트 없음	
+NO OTHER PRESET	다른 프리셋 없음	
+NO OTHER DRUM SOUND	다른 드럼 사운드 없음	
+NO FREE SLOT	빈 슬롯 없음	
+NO FREE USER PRESET	빈 유저 프리셋 없음	
+FREE ONE IN ALL PRESETS	전체 프리셋에서 하나 비우기	
+NO FREE USER GROOVE	빈 유저 그루브 없음	
+USER FULL	유저 메모리 가득 참	
+EMPTY SLOT	빈 슬롯	
+EMPTY PLACE	빈 자리	
+THE SAME SLOT	같은 슬롯임	
+PLACE CLEARED	자리 비움	
+IN USE: PLAYING NOW	사용 중: 지금 연주되고 있음	
+NOT PUT IN BANK	뱅크에 넣지 않음	
+NOT SENT	보내지 않음	
+NO NEW PRESET	새 프리셋 만들지 않음	
+NO PLACE	자리 없음	
+NO DRUMS IN 8-16	8-16에는 드럼 저장 불가	
+NO ENGINE	엔진 없음	
+NO PRESETS YET	아직 프리셋 없음	
+NO BANKS	뱅크 없음	
+NEW PRESET %s	새 프리셋 %s	
+STOP FIRST	먼저 정지	
+STOP TO SAVE	저장하려면 정지	
+STOP TO STORE	프리셋을 저장하려면 정지	
+STOP TO CLEAR	비우려면 정지	
+STOPPED	정지됨	
+RESUMED	다시 시작됨	
+CANCELLED	취소됨	
+NOTHING TO UNDO	실행 취소할 내용 없음	
+NOTHING TO REDO	다시 실행할 내용 없음	
+NOTHING RINGING	울리는 소리 없음	
+FIRST BANK	첫 뱅크	
+LAST BANK	마지막 뱅크	
+FIRST PRESET	첫 프리셋	
+LAST PRESET	마지막 프리셋	
+FIRST PART	첫 파트	
+LAST PART	마지막 파트	
+BANK %s	뱅크 %s | %s	?
+CUED: %s	대기 중: %s	
+NEXT: %s	다음: %s	
+END: NOT PLAYING	엔딩: 재생 중 아님	?
+END CANCELLED	엔딩 취소됨	
+END ON THE NEXT ONE	다음 마디 첫 박에 끝남	
+WAIT 1	첫 박 대기	?
+CLOCK OFF	클럭 꺼짐	
+EXT CLOCK	외부 클럭	
+SHOW LOCK	SHOW 잠금	
+LET GO: SHOW	손을 떼면: SHOW	
+LET GO: REHEARSAL	손을 떼면: 리허설	
+HOLD RETURN 3 S: SHOW	{RETURN} 3초 누르기: SHOW	
+HOLD DATA PUSH: SAVE	{DATA PUSH} 길게 누르기: 저장	
+NOT IN SHOW	SHOW에서는 사용 불가	
+GLO SAVES ITSELF	GLO는 자동으로 저장됨	
+DRUMS MUTED	드럼 뮤트됨	
+DRUMS ON	드럼 켜짐	
+ALL MUTED	전체 뮤트됨	
+SOUND ON	뮤트 해제됨	
+MUTED	뮤트됨	
+LATCH ON	LATCH 켜짐	
+LATCH OFF	LATCH 꺼짐	
+PADS: STAGE	패드: STAGE	
+PADS: PLAY	패드: 연주	
+PADS: PRESETS	패드: 프리셋	
+PADS: BANKS	패드: 뱅크	
+PADS: ENGINE	패드: 엔진	
+PAD 16 AGAIN: RESET	패드 16 한 번 더: 리셋	
+FILTER OPEN	필터 열림	
+FADER %s: UP TO %s	페이더 %s: %s까지 올리기	
+FADER %s: DOWN TO %s	페이더 %s: %s까지 내리기	
+LEFT DARK, RIGHT THIN	왼쪽은 어둡게, 오른쪽은 얇게	
+CUTS THE SOUND IN TIME	소리를 박자에 맞춰 자름	
+SHARED BY ALL PRESETS	모든 프리셋이 공유	
+NOT ON DRUMS	드럼에는 사용 불가	
+DRUMS: NO PRESET	드럼: 프리셋 없음	
+DRUM SOUND: DATA TO DR	드럼 사운드: {DATA}로 DR 선택	
+DATA: T1, T2 OR T3	{DATA}: T1, T2, T3 중 선택	
+THE DRUMS: KIT PAGE	드럼: 킷 페이지에서	
+THE DRUMS: LAST	드럼: 마지막 항목	?
+SAMPLES NOT INSTALLED	샘플이 설치되지 않음	
+%s NOT INSTALLED	%s 설치되지 않음	
+EMPTY GROOVE	빈 그루브	
+EMPTY GRID NOT SAVED	빈 GRID: 저장 안 됨	
+NO GROOVE	그루브 없음	
+NO DRUM HITS	드럼 히트 없음	
+GROOVES FULL: CLEAR ONE	그루브 가득 참: 하나 비우기	
+GROOVE NOT SAVED	그루브 저장 안 됨	
+GROOVE CLEARED	그루브 비움	
+TUNINGS FULL: RESET ONE	튜닝 가득 참: 하나 리셋	
+ALL DRUMS RESET	드럼 전체 리셋됨	
+REC ON: PRESS PLAY	녹음 켜짐: {PLAY} 누르기	
+REC: PLAY THE KIT	녹음: 킷 연주하기	
+REC OFF	녹음 꺼짐	
+RECORDING	녹음 중	
+LEN %d PAGES	길이: %d페이지	
+LEN %d PAGE	길이: %d페이지	
+NO HIT	히트 없음	
+HIT DELETED	히트 삭제됨	
+PAT EMPTY	PAT 비어 있음	
+PAT CLEARED	PAT 비움	
+PAT FULL: UNDO / CLEAR	PAT 가득 참: 실행 취소 / 비우기	
+PATTERN NOT SAVED	패턴 저장 안 됨	
+PATTERNS FULL: NOT KEPT	패턴 가득 참: 보관 안 됨	
+PATTERN %s	패턴 %s	
+SHARED: NEW %s	공유 중인 패턴: 새로 만듦 %s	?
+ENTRY: ARP ON THE 1	진입: ARP는 첫 박에	?
+ENTRY: NOW	진입: 즉시	?
+CHOOSE A PRESET	프리셋 선택	
+TIMED OUT: PICK AGAIN	시간 초과: 다시 선택	
+LEARN OFF	학습 꺼짐	
+LEARNED	학습됨	
+MOVE OR PRESS IT	해당 컨트롤을 움직이거나 누르기	
+PRESS A PEDAL	페달 밟기	
+USED BY %s	%s에서 사용 중	
+USED BY PEDAL %d	페달 %d에서 사용 중	
+RESERVED: NOT ALLOWED	예약된 번호: 사용 불가	
+FACTORY MAP	팩토리 맵 복원됨	
+PEDAL CH OFF	페달 CH 꺼짐	
+REMOTE OFF	리모트 꺼짐	
+CTRL CH OFF: %s	컨트롤 CH 꺼짐: %s	
+PEDAL CH: %s	페달 CH: %s	
+CTRL CHANNEL: %s	컨트롤 CH: %s	
+SET IT IN %s	%s에서 설정	
+MIDI BURST IGNORED	한꺼번에 몰린 MIDI 무시됨	
+UNKNOWN FLASH: NO SAVES	알 수 없는 플래시: 저장 불가	
+ERASING: KEEP POWER ON	삭제 중: 전원을 끄지 말 것	
+HOLD SAVE 3S: ERASE ALL	{SAVE} 3초 누르기: 전체 삭제	
+SMK CONTROLLER	SMK 컨트롤러 연결됨	
+SMK CONTROLLER GONE	SMK 컨트롤러 연결 끊김	
+RETURN: OUT  DATA: SAVE	{RETURN}: 나가기  {DATA}: 저장	
+SAVE: BANK PRESETS	{SAVE}: 뱅크 프리셋	
+PARTS SHOWN	파트 표시됨	
+PARTS HIDDEN	파트 숨김	
+%s IS FOR T1, T2 AND T3	%s: T1, T2, T3 전용	
+FAV ADDED	즐겨찾기 추가됨	
+FAV REMOVED	즐겨찾기 제거됨	
+FAV: ALREADY	이미 즐겨찾기에 있음	
+FAVS FULL (16)	즐겨찾기 가득 참 (16)	
++ NEW PRESET	+ 새 프리셋	
++ NEW PRESET, EDITED	+ 새 프리셋, 편집됨	
+NO FAVOURITES YET	아직 즐겨찾기 없음	
+NO PRESETS OF THESE	이 종류의 프리셋 없음	
+NO PRESETS IN THIS BANK: ENTER, PRESETS	이 뱅크에 프리셋 없음: {ENTER}, 프리셋	
+NO PATTERNS YET	아직 패턴 없음	
+%d OF %d	%d / %d	
+%d OF %d PATTERNS	패턴 %d / %d	
+%d-%d OF %d: MORE UP, DOWN	%d-%d / %d: 위아래로 더 있음	
+%d-%d OF %d: MORE UP	%d-%d / %d: 위로 더 있음	
+%d-%d OF %d: MORE DOWN	%d-%d / %d: 아래로 더 있음	
+1 BANK IN THE LIST	목록에 뱅크 1개	
+%d BANKS IN THE LIST	목록에 뱅크 %d개	
+THE ORDER OF BANKS FOR A SHOW	공연에서 쓸 뱅크 순서	
+THE BANK ORDER IS EMPTY	뱅크 순서가 비어 있음	
+RETURN: BANK ORDER	{RETURN}: 뱅크 순서	
+ENTER: BANK PRESETS	{ENTER}: 뱅크 프리셋	
+ENTER: PUT IT HERE	{ENTER}: 여기에 넣기	
+ENTER: SEND TO	{ENTER}: 여기로 보내기	
+ENTER: REPLACE WHAT IT HOLDS	{ENTER}: 들어 있는 내용 교체	
+ALREADY HERE	이미 여기에 있음	
+BANK ORDER	뱅크 순서	
+BANK PRESETS	뱅크 프리셋	
+ALL PRESETS	전체 프리셋	
+ADD BANK	뱅크 추가	
+NEW BANK	새 뱅크	
+IN LIST	목록에 있음	
+IN BANK %d	뱅크 %d에 있음	
+LOADED	불러옴	
+FACTORY	팩토리	
+EMPTY	비어 있음	
+FREE	비어 있음	
+%s  EDITED	%s  편집됨	
+EDITED	편집됨	
+BANK %d/%d	뱅크 %d/%d	
+PRESET %d	프리셋 %d	
+PART %d	파트 %d	
+> END	> 끝	
++ LAYER %s	+ 레이어 %s	
++ LAYER	+ 레이어	
+▶ RINGING	▶ 울리는 중	
+DRUMS OFF	드럼 꺼짐	
+DRUMS  DR	드럼  DR	
+KEYS: NO GROOVE PLAYS	건반: 그루브 재생 안 함	?
+EMPTY: SEQ OPENS GRID,	비어 있음: {SEQ}로 GRID 열고	
+EDIT IT, HOLD DATA PUSH	편집 후 {DATA PUSH} 길게 누르기	
+KNOB 1: PICK A GROOVE	{KNOB 1}: 그루브 선택	
+GROOVE'S KNOB 1: PICK ONE	그루브의 {KNOB 1}: 하나 선택	
+TUNE, DECAY: THIS KIT	튜닝, 디케이: 이 킷에 적용	
+KIT %d  %s	킷 %d  %s	
+%d PRESETS	프리셋 %d개	
+%d PAGES	%d페이지	
+1 PRESET	프리셋 1개	
+PUT %s IN BANK	%s 뱅크에 넣기	
+PICK A PRESET FOR	프리셋 선택:	
+NEW PRESET IN %s	%s에 새 프리셋	
+NEW PRESET IN %s: PICK AN ENGINE	%s에 새 프리셋: 엔진 선택	
+SEND %s TO	%s 보낼 곳	
+ENTER AGAIN: REPLACE %s IN %s %d	{ENTER} 한 번 더: %s 교체 (%s %d) | {ENTER}: %s 교체 (%s %d) | %s 교체? (%s %d)	?
+ENTER AGAIN: REPLACE %s IN %s	{ENTER} 한 번 더: %s 교체 (%s) | {ENTER}: %s 교체 (%s) | %s 교체? (%s)	?
+PRESET NAME	프리셋 이름	
+NAME OF	이름 지정:	
+%d/64 EVENTS   %d/128 STEPS   %s BARS	이벤트 %d/64   스텝 %d/128   %s마디	
+%d EV	이벤트 %d	
+%d ST	스텝 %d	
+USED %d	사용 %d	
+PATTERN EDITOR	패턴 에디터	
+PATTERN BANK	패턴 뱅크	
+OCT- REST  OCT+ TIE	{OCT-} 쉼표  {OCT+} 타이	
+CHOOSE %s: KEYS PLAY BOTH	%s 선택: 건반으로 둘 다 연주	
+KNOB 2: ADD A PRESET	{KNOB 2}: 프리셋을 추가해	
+TO PLAY WITH IT	함께 연주	
+REC ON (KNOB 1), PLAY NOTES	녹음 켜고 ({KNOB 1}) 음 연주	
+SAVED WITH THE BANK	뱅크와 함께 저장됨	
+LOAD OR SAVE A BANK	뱅크를 불러오거나 저장하면	
+FOR ITS PRESETS	프리셋이 표시됨	
+GOING TO SHOW	SHOW로 전환	
+NOT SAVED	저장 안 됨	
+%s HAS CHANGES	%s: 변경 내용 있음	
+THE BANK HAS CHANGES	뱅크에 변경 내용 있음	
+SHOW NEVER SAVES. CHOOSE FIRST:	SHOW에서는 저장되지 않음. 먼저 선택:	
+THEN SHOW	그다음 SHOW	
+STAY HERE	그대로 있기	
+RESTARTING...	다시 시작하는 중...	
+ERASED	삭제됨	
+(IF IT STAYS HERE: LOAD LIVENPERF AGAIN)	(화면이 멈춰 있으면: LIVEnPERF 다시 불러오기)	
+BANK	뱅크	
+BANKS	뱅크	
+BANK...	뱅크...	
+USER...	유저...	
+<BANK	<뱅크	
+BANK>	뱅크>	
+<BAR	<마디	
+BAR>	마디>	
+<MORE	<더 보기	
+MORE>	더 보기>	
+< BANK	< 뱅크	
+BANK >	뱅크 >	
+OTHER	다른 뱅크	
+SEND TO	보낼 곳	
+STORE	저장	
+NAME	이름	
+NEW	새로	
+DEL	삭제	
+EXIT	나가기	
+SAVE	저장	
+DISCARD	버리기	
+CANCEL	취소	
+CHOOSE	선택	
+REPLACE	교체	
+CLEAR	비우기	
+UNDO	실행 취소	
+LAYER	레이어	
+DRUMS	드럼	
+DRUM	드럼	
+LAST	마지막	?
+NOW	지금	
+SOUNDS	사운드	
+HEAR	듣기	
+TOUCH	터치	
+REMOVE	제거	
+NEXT	다음	
+SPACE@KEY	스페이스	
+BANK@KEY1	뱅크	
+PRESETS@KEY2	프리셋	
+PRESET	프리셋	
+PRESETS	프리셋	
+ENGINE	엔진	
+TYPE	종류	
+LEVEL	레벨	
+KEY	키	
+SCALE	스케일	
+SIG	박자	
+CHAR	글자	
+POS	위치	
+MOVE	이동	
+PLACE	자리	
+TO	대상	
+WHERE	위치	
+USED	사용	
+EVENTS	이벤트	
+SOUND	사운드	
+STEP	스텝	
+HIT	히트	
+MODE	모드	
+COLOR	색상	
+CURVE	커브	
+MIN	최소	
+MAX	최대	
+VALUE	값	
+COUNT	카운트인	
+QUANT	퀀타이즈	
+CLOCK	클럭	
+CLICK	클릭	
+TUNE	튜닝	
+TUNED	튜닝됨	
+ACT	동작	
+CODE	번호	?
+OUT	출력	
+OUTPUT	출력	
+OPEN	열기	?
+ADD	추가	
+ENTER	{ENTER}	
+LOAD	불러오기	
+ERASE	삭제	
+EDIT	편집	
+SEND	보내기	
+PUT	넣기	
+RESET	리셋	
+LEARN	학습	?
+CHANGE	변경	
+DONE	완료	
+USE IT	사용하기	
+SAME	동일	
+ALL	전체	
+USER	유저	
+KEYS	건반	
+YES	예	
+DRY	드라이	
+LOW	낮음	
+MID	중간	
+HIGH	높음	
+SOFT	약하게	?
+HARD	강하게	?
+FIXED	고정	
+LINEAR	리니어	
+FAST	빠름	
+SLOW	느림	
+BLUE	파랑	
+GREEN	초록	
+YELLW	노랑	
+ORANG	주황	
+RED	빨강	
+PINK	분홍	
+CYAN	청록	
+WHITE	흰색	
+BEAT	1박	
+1 BAR	1마디	
+2 BARS	2마디	
+4 BARS	4마디	
+%d FREE	%d 비어 있음 | %d 비었음	?
+%d FULL	%d 사용 중	?
+KNOBS	노브	
+PEDALS	페달	
+PARTS	파트	
+PART	파트	
+PRESSURE	프레셔	
+TIPS	도움말	
+LIGHTS	조명	
+STOP	정지	
+END	엔딩	?
+ALL MUTE	전체 뮤트	
+DR MUTE	드럼 뮤트	
+BANK-	뱅크-	
+BANK+	뱅크+	
+BANK#	뱅크#	
+PART-	파트-	
+PART+	파트+	
+IGNORED	무시됨	
+REH	REH	?
+MUTE	뮤트	
+NXT	다음	
+CLICK + SYNC	클릭 + 싱크	
+LIVE TIMING	라이브 타이밍	
+KEY VELOCITY	건반 벨로시티	
+MIDI CHANNELS	MIDI 채널	
+MIDI OPTIONS	MIDI 옵션	
+PLAYER CH	플레이어 CH	
+PEDAL MAP	페달 맵	
+REMOTE MAP	리모트 맵	
+FADERS	페이더	
+DEVICE SETUP	기기 설정	
+LIGHTS + AUDIO	조명 + 오디오	
+INFO	정보	
+FILES	파일	
+AUDIO	오디오	
+A BANK ASKED FOR COMES ON THE BAR	선택한 뱅크가 마디에 맞춰 바뀜	
+A BAR OF CLICKS BEFORE PLAY	재생 전 한 마디 클릭	
+KICK DIPS THE SYNTHS	킥이 울릴 때 신스 음량을 낮춤	
+METRONOME	메트로놈	
+WHOLE UNIT, IN CENTS	악기 전체, 센트 단위	
+INTERNAL OR MIDI CLOCK	내부 또는 MIDI 클럭	
+SENDS THE MIDI CLOCK	MIDI 클럭 보내기	
+SOFT, HARD, S, FIXED	약하게, 강하게, S, 고정	
+THE SOFTEST NOTE GIVEN	가장 여린 음의 벨로시티	
+THE HARDEST NOTE GIVEN	가장 센 음의 벨로시티	
+EACH HAS ITS CURVE	엔진마다 커브가 따로 있음	
+KEYS PLAY THE PRESET IN USE	건반으로 현재 프리셋 연주	
+REMOTE KNOBS, BUTTONS	리모트 노브, 버튼	
+FOOT SWITCHES AND PC	풋스위치와 PC	
+PC n ON PEDAL CH: BANK n+1	페달 CH의 PC n: 뱅크 n+1	
+THE KEYS, OR SEQ TOO	건반만, 또는 SEQ도	
+PITCH BEND RANGE	피치 벤드 범위	
+THE DRUMS' NOTES	드럼의 노트	
+THE 3 PRESET PLAYERS	프리셋 플레이어 3개	
+EACH PLAYER'S CH	플레이어별 CH	
+TEACH THE CONTROLS	컨트롤 학습시키기	
+NEXT PAGE	다음 페이지	
+REMOTE ABS OR REL	리모트 절댓값 또는 상대값	
+STAGE'S HINTS	STAGE의 도움말	
+GRID, BPM, NAME	GRID, BPM, 이름	
+THE BUTTONS' LEDS	버튼 LED	
+STEREO OR MONO	스테레오 또는 모노	
+LESS LOW END	저음 줄이기	
+THE MIX OR EACH PLAYER (FULL)	믹스 또는 플레이어별 (FULL)	
+THE MIX OR	믹스 또는	
+EACH PLAYER (FULL)	플레이어별 (FULL)	
+PLAYER CH, %s	플레이어 CH, %s	
+ALL OTHER CHANNELS: IGNORED	다른 채널은 모두 무시됨	
+CH %d DRUMS, OTHERS IGNORED	CH %d 드럼, 나머지는 무시됨	
+MULTI ON: EACH PLAYER ALSO	MULTI 켜짐: 각 플레이어가	
+MULTI OFF: KEYS ON PLAY ONLY	MULTI 꺼짐: 건반은 PLAY CH만	?
+PLAYS FROM ITS CHANNEL	자기 채널로도 연주됨	
+CH %d = PLAY CH: NO OWN INPUT	CH %d = PLAY CH: 전용 입력 없음	
+CH %d = CTRL CH: NO OWN INPUT	CH %d = 컨트롤 CH: 전용 입력 없음	
+CH %d = PEDAL CH: NO OWN INPUT	CH %d = 페달 CH: 전용 입력 없음	
+LAST IN: %s	최근 입력: %s	
+BY JIMMHY ARAYA	제작: JIMMHY ARAYA	
+THANKS TO FELUCCA, SLOOP	감사: FELUCCA, SLOOP,	
+AND SNOOP37	SNOOP37	
+TESTERS: %s	테스터: %s	
+the preset · in lists: the rows	프리셋 · 목록에서는 항목	
+the preset · lists: rows · else pages	프리셋 · 목록: 항목 · 그 외: 페이지	
+on STAGE: bank presets, banks, all presets	STAGE에서: 뱅크 프리셋, 뱅크, 전체 프리셋	
+STAGE: bank presets · else down (held: store)	STAGE: 뱅크 프리셋 · 그 외: 들어가기 (길게: 저장)	
+the bank · in lists: the tabs	뱅크 · 목록에서는 탭	
+back (held 3 s: SHOW / REH)	뒤로 (3초 누르기: SHOW / REH)	
+tempo on STAGE · elsewhere: KNOB 1	STAGE에서는 템포 · 그 외: {KNOB 1}	
+SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: 프리셋 편집 · {SEQ}: 드럼	
+the bank plays	뱅크 재생	
+store the bank	뱅크 저장	
+the row on screen	화면의 버튼 줄	
+the row on screen, rows and tabs	화면의 버튼 줄, 항목과 탭	
+the page's knobs 1-4	페이지의 노브 1-4	
+FOCUS: DATA walks, ENTER presses	FOCUS: {DATA}로 이동, {ENTER}로 누르기	
+transport; REC: TAP; OCT: octave	재생/정지/녹음; {REC}: TAP; {OCT}: 옥타브	
+rows, tabs, tracks; pick: up; ENTER value: ENTER	항목, 탭, 트랙; 손 떼면 선택; {ENTER} 값: {ENTER}	?
+every control, any time	언제든 모든 컨트롤 보기	
+ANY BUTTON OR KNOB: START	아무 버튼이나 노브: 시작	
+CONTROLS	컨트롤	
+LIVEnPERF QUICK START	LIVEnPERF 빠른 시작	
+HOME / ↩ back	{HOME} / ↩ 뒤로	
+DATA PUSH held	{DATA PUSH} 길게	
+ENTER held	{ENTER} 길게	
+F1-F6 / TOUCH	{F1-F6} / 터치	
+ENCODERS 1-4	엔코더 1-4	
+NO MEDIA HERE	여기에 카드나 드라이브 없음	
+NOWHERE TO WRITE	저장할 카드나 드라이브 없음	
+FILE OR STICK GONE	파일 또는 USB 드라이브 없어짐	
+NOT A VALID FILE	올바른 파일이 아님	
+STOP THE BANK FIRST	먼저 뱅크 정지	
+LEAVE SHOW FIRST	먼저 SHOW에서 나가기	
+REFUSED: OTHER VERSION	거부됨: 다른 버전	
+FLASH ERROR	플래시 오류	
+NO SUCH SLOT	해당 슬롯 없음	
+NO AUDIO	오디오 없음	
+CHANGED WHILE READING	읽는 동안 파일이 변경됨	
+BUSY	작업 중	
+NOT READY	준비되지 않음	
+BACKUP DAMAGED: NOTHING WRITTEN	백업 손상됨: 아무것도 쓰지 않음	
+STOP THE MUSIC FIRST	먼저 연주 정지	
+NO CARD OR DRIVE FOUND	카드나 드라이브를 찾을 수 없음	
+NO ROOM ON THE CARD	카드 공간 부족	
+WRITE FAILED: CARD FULL OR GONE	쓰기 실패: 카드가 가득 찼거나 빠짐	
+DRIVE REMOVED: NOTHING CHANGED	드라이브 분리됨: 변경된 내용 없음	
+NEWER BACKUP: USE THE WEB EDITOR	더 최신 버전의 백업: 웹 에디터 사용	
+REFUSED BY THE UNIT	기기에서 거부됨	
+NOT A WAV OR AIFF FILE	WAV 또는 AIFF 파일이 아님	
+NOT A DX7 FILE	DX7 파일이 아님	
+NOT A LIVENPERF BACKUP	LIVEnPERF 백업이 아님	
+NO PRESET IN THIS FILE	이 파일에 프리셋 없음	
+NOTHING TO LOAD HERE	여기에 불러올 내용 없음	
+NOTHING TO RESTORE	복원할 내용 없음	
+STOPPED: NOTHING CHANGED	중단됨: 변경된 내용 없음	
+DRIVE REMOVED AT %t: AUTO BACKUP KEPT	드라이브 분리됨 (%t): 자동 백업은 남아 있음	
+STOPPED AT %t: AUTO BACKUP KEPT	중단됨 (%t): 자동 백업은 남아 있음	
+%s LOADED: %s	%s 불러옴: %s	
+%s LOADED: %s, THE END CUT	%s 불러옴: %s, 끝부분 잘림	
+%d VOICES LOADED	보이스 %d개 불러옴	
+%d VOICES LOADED, %d USER	보이스 %d개 불러옴, 유저 %d개	?
+SAVED: %s	저장됨: %s	
+RESTORE DONE	복원 완료	
+RESTORE DONE, SKIPPED %d	복원 완료, 건너뜀 %d개	
+RESTORE DONE, REFUSED %d	복원 완료, 거부됨 %d개	
+RESTORE DONE, SKIPPED %d, REFUSED %d	복원 완료, 건너뜀 %d개, 거부됨 %d개	
+RESTORE DONE; SOME NEED THE WEB EDITOR	복원 완료; 일부는 웹 에디터 필요	
+RESTORE DONE; SOME NEED THE WEB EDITOR, REFUSED %d	복원 완료; 일부는 웹 에디터 필요, 거부됨 %d개	
+ENTER AGAIN: REPLACE %s	{ENTER} 한 번 더: %s 교체	
+ENTER AGAIN: REPLACE %s (USED BY %d PRESET)	{ENTER} 한 번 더: %s 교체 (프리셋 %d개에서 사용 중)	
+ENTER AGAIN: REPLACE %s (USED BY %d PRESETS)	{ENTER} 한 번 더: %s 교체 (프리셋 %d개에서 사용 중)	
+ENTER AGAIN: RESTORE (A BACKUP OF THIS VIBE COMES FIRST)	{ENTER} 한 번 더: 복원 (이 VIBE를 먼저 백업함)	
+THE END IS CUT: %s OF %s S FIT	끝부분 잘림: %2초 중 %1초만 들어감	
+IT ALL FITS: %s S	전부 들어감: %s초	
+ALL: THE FIRST 27 VOICES TO B1-B27	전체: 처음 27개 보이스를 B1-B27에	
+KEEP THE DRIVE IN.  BACK: STOP AFTER THIS ONE	드라이브를 빼지 말 것.  뒤로: 이 항목까지만 하고 중단	
+KEEP THE DRIVE IN.	드라이브를 빼지 말 것.	
+BACKUP TO FILE	파일로 백업	
+RESTORE FROM FILE	파일에서 복원	
+LOAD SAMPLE	샘플 불러오기	
+LOAD DX7 BANK	DX7 뱅크 불러오기	
+EVERYTHING ON THIS VIBE, IN ONE FILE	이 VIBE의 모든 내용을 파일 하나로	
+BANKS, PRESETS OR SAMPLES FROM A BACKUP	백업에서 뱅크, 프리셋 또는 샘플	
+A WAV OR AIFF INTO USR1, USR2 OR USR3	WAV 또는 AIFF를 USR1, USR2, USR3에	
+VOICES FROM A .SYX BANK INTO FM6	.SYX 뱅크의 보이스를 FM6에	
+BANKS, BANK LIST AND PATTERNS	뱅크, 뱅크 목록, 패턴	
+USER PRESETS, FM6 VOICES, KITS	유저 프리셋, FM6 보이스, 킷	
+MIDI, PEDAL AND REMOTE MAPS OF THAT UNIT	백업한 기기의 MIDI, 페달, 리모트 맵	
+NOT IN THIS FILE	이 파일에 없음	
+BACKUP	백업 중	
+BACKUP FIRST	먼저 백업 중	
+READING	읽는 중	
+CHECKING	확인 중	
+WRITING	쓰는 중	
+WRITING %s	쓰는 중: %s	
+WRITING FM6 BANK	FM6 뱅크 쓰는 중	
+WORKING	작업 중	
+DO	작업	
+CARD	카드	
+FILE	파일	
+FROM	가져올 곳	
+USE	사용	
+ROOT	루트	
+SLOT	슬롯	
+ONCE	원샷	
+ONE	하나만	
+GROUP	그룹	
+TAKE	포함	
+RESTORE	복원	
+SAMPLES	샘플	
+SETTINGS	설정	
+BACK	뒤로	
+BACK TO USB	USB로 돌아가기	
+%d VOICES	보이스 %d개	
+TO B%d	B%d에	
+B%d NOW: %s	현재 B%d: %s | B%d: %s	
+USED BY	사용처	
+%d PRESET	프리셋 %d개	

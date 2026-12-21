@@ -71,6 +71,7 @@ static uint32_t v_mt_depth;
 #include "vibe.h"
 #include "vibe_gfx.h"
 #include "vibe_splash.h"
+#include "../../i18n/lnp_i18n.c"                   /* (TRAWUN) the screen's languages: LNP_LANG, 1 on Linux only */
 
 static int vg_event(const vibe_event *e);   /* (v_glo.c) */
 
@@ -439,6 +440,7 @@ void vibe_on_init(float sample_rate)
 {
     int n;
     v_sr = sample_rate > 8000.0f ? sample_rate : 48000.0f;
+    LG_BOOT();
     v_step = (float)FS / v_sr;
     n = vibe_store_read("flash.bin", nor, (int)sizeof nor);
     if (n != (int)sizeof nor)
@@ -979,6 +981,7 @@ __attribute__((export_name("lnp_vibe_view"))) uint32_t lnp_vibe_view(void) { ret
 void vibe_on_draw(uint16_t *fb)
 {
     uint32_t w;
+    LG_FRAME(fb);
     V_MT_ENTER();                                /* (lnp_mt.h) the FM-1's main loop: one step under the lock */
     v_loop_step();
     V_MT_LEAVE();
@@ -1045,6 +1048,10 @@ void vibe_on_draw(uint16_t *fb)
     /* (M5, CI TSan) the native pages draw UNDER the lock: they read the core (song, parts, seq) while the audio writes
      * it. Measured: median 0.29 ms, max 0.57 ms a frame (x86), well under a 2.67 ms block; the audio waits at most
      * that once a frame. To check on the Orange Pi (ARM): if a frame gets near a block, snapshot instead */
+#if LNP_LANG
+    if (lgp_on)
+        (void)vg_on();                            /* (out of GLO by any way: LANGUAGE closes, the choice is written) */
+#endif
     if (vs_on()) {
         vs_draw(), v_view = 1;                    /* (2.0-B) the native STAGE / SHOW */
     } else if (vs_brw_on()) {
