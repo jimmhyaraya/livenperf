@@ -11,6 +11,8 @@
  *      page's title, which stays; the places are drawn over the list)
  *   A7 SMK: GLO > MIDI 2 > BEND (1..12) is the pitch wheel's range too (was 2 fixed)
  *   A8 SMK: GLO > SETUP's WHEELS (the wheels alone); in CONTROL the receiver's SysEx 09 runs it
+ *   A10 CC 120 on the drums' own channel (OTHER, IN = CH n): their ringing hits cut (Jim's list for 2.4)
+ *   A11 CC 121 RESET ALL CONTROLLERS on PLAY's channel: the bend, the sustain, the pressure back
  *   A9 SMK: BUTTON MAP > KNOBS REL/ABS (the controller's knobs, a DAW's), kept with the setlist (rmt[54] bit 4); a backup
  *      with bits 3 (2.0.1 STOP > NOTE) and 4 taken
  */
@@ -98,6 +100,15 @@ static void grid_edit(void)                          /* on the GRID: the hit und
 static char tt[32];
 static const char *grid_title(void) { lnp_grid_title(tt); return tt; }
 static int msg_is(const char *m) { return ui.msg_t && !strcmp(ui.msg, m); }
+#define MIDI3(st, ch, a, b) (midi_in_q[mi_w % MQ] = ((st) >> 4) | ((st) | (ch)) << 8 | (uint32_t)(a) << 16 | \
+                             (uint32_t)(b) << 24, mi_w++, frames(1))
+static uint32_t drums_ringing(void)
+{
+    uint32_t i, n = 0;
+    for (i = 0; i < NDRUM; i++)
+        n += drums.v[i].active != 0;
+    return n;
+}
 static void users_clear(void)
 {
     uint32_t s;
@@ -285,6 +296,37 @@ int main(void)
          knob(EN_K3, -1);
          CHECK(!lnp_ctl_abs, "A9: REL again"));
 #endif
+    FORK(uint32_t r;                                      /* A10 */
+         for (r = 0; r < 2u; r++) {
+             song.g[G_ROUTE] = (int16_t)(r ? 2 + 0 : 0);  /* (OTHER, then IN = CH 1) */
+             song.g[G_DRCH] = 10;
+             frames(2);
+             MIDI3(0x90u, 9u, 36u, 120u);
+             CHECK(drums_ringing(), "A10 (route %u): a kick on the drums' channel rings", r);
+             MIDI3(0xB0u, 9u, 120u, 0u);
+             CHECK(!drums_ringing(), "A10 (route %u): CC 120 on the drums' channel: cut (%u)", r, drums_ringing());
+         });
+    FORK(uint32_t ch = lnp_pch - 1u;                      /* A11 */
+         track_t *t;
+         track_select(0); frames(2);
+         t = TSEL;
+         MIDI3(0xE0u, ch, 0u, 100u);
+         MIDI3(0xB0u, ch, 64u, 127u);
+         MIDI3(0xD0u, ch, 90u, 0u);
+         CHECK(t->bend != 0 && ch_sus[ch] != 0u, "A11: bent, sustained (%d %u)", t->bend, ch_sus[ch]);
+#if LNP_PADS
+         CHECK(lnp_at_ext[0] == 90u, "A11: pressure (%u)", lnp_at_ext[0]);
+#else
+         CHECK(perf_at[0] == 90u, "A11: pressure (%u)", perf_at[0]);
+#endif
+         MIDI3(0xB0u, ch, 121u, 0u);
+         CHECK(t->bend == 0 && ch_sus[ch] == 0u && !ch_bend[ch], "A11: CC 121: no bend, no sustain (%d %u)", t->bend, ch_sus[ch]);
+#if LNP_PADS
+         CHECK(lnp_at_ext[0] == 0u, "A11: CC 121: no pressure (%u)", lnp_at_ext[0]);
+#else
+         CHECK(perf_at[0] == 0u, "A11: CC 121: no pressure (%u)", perf_at[0]);
+#endif
+         );
     printf("lnp_24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;
 }

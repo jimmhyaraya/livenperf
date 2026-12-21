@@ -745,7 +745,8 @@ static void lnp_ui_midi(uint32_t pkt)                    /* the UI side: whole o
  * MIDI, the drums' CH), else the selected one (OTHER = SEL, IN = CH n), and each track one of its notes went to (seq.c
  * midi_sel_on). The notes it holds end (123: the sustain keeps them, MIDI 1.0; an own channel's: not one another
  * channel holds there). 120 also: the sustain let go, KBD HOLD and the arpeggio ended (HOLD's chord too: it played
- * again a step later), the voices cut (a 1.5 ms fade: no click), what those tracks sent to MIDI OUT ended; LATCH on one
+ * again a step later), the voices cut (a 1.5 ms fade: no click; 2.4: the drums' ringing hits too, their channel's or
+ * PLAY's when the drums are the track it plays), what those tracks sent to MIDI OUT ended; LATCH on one
  * of them, or PLAY's channel, off, its LAYER's partner with it (lnp_pan_lat: the main loop's LATCH, lnp_midi.c). The
  * sequencer plays on */
 static void lnp_midi_panic(uint32_t ch, uint32_t cc)
@@ -806,6 +807,10 @@ static void lnp_midi_panic(uint32_t ch, uint32_t cc)
                 voice_kill(&t->v[v]);
         seq_out_track_off(t);
     }
+    if ((m >> TRK_DRUM) & 1u)                            /* (2.4, Jim's list) the drums' hits ringing: cut, their last */
+        for (v = 0; v < NDRUM; v++)                      /* value faded (drums.c's choke, the tail) */
+            if (drums.v[v].active)
+                drums.v[v].active = 0, drums.tail += drums.v[v].s[7];
 }
 /* what the UI asked of the audio side (phase 8), before the tracks tick: TAP's (the clock's pulse or bar), the pedal's
  * latch (a key held or let go) */
@@ -873,3 +878,25 @@ static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
     return 1;
 }
 #endif
+/* (2.4) CC 121 RESET ALL CONTROLLERS on a channel the unit plays, as MIDI 1.0 asks: the track it plays (the one its
+ * notes and wheels go to) back to no bend, the sustain let go, no pressure; seq.c midi_cc then EXPRESSION full. Its
+ * notes keep sounding; the sustain let go ends the ones it held only */
+static void lnp_midi_rac(uint32_t ch)
+{
+    track_t *t;
+    uint32_t b;
+    ch &= 15u;
+    if (song.g[G_ROUTE] >= 2)
+        t = ch == (uint32_t)song.g[G_ROUTE] - 2u ? TSEL : 0;
+    else
+        t = song.g[G_ROUTE] ? 0 : midi_track(ch);
+    if ((b = ch_bend[ch]) != 0u)                         /* (the track its wheel bent last: that one) */
+        trk[(b - 1u) % NTRK].bend = 0, ch_bend[ch] = 0;
+    if (!t)
+        return;
+    midi_pedal(ch, t, 0);
+#if LNP_AT
+    if (!is_drum(t))
+        LNP_AT_SET(trk_index(t) % NTRK, 0u);
+#endif
+}

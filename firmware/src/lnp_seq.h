@@ -136,6 +136,7 @@ static volatile uint8_t lnp_lat_lnk, lnp_lat_relm;
  * unit plays (seq.c events_block, lnp_seq.c lnp_midi_panic); lnp_pan_lat: 120 reached LATCH's track, the main loop
  * turns LATCH off (lnp_midi.c lnp_poll) */
 static void lnp_midi_panic(uint32_t ch, uint32_t cc);
+static void lnp_midi_rac(uint32_t ch);                   /* (2.4) CC 121 */
 static volatile uint8_t lnp_pan_lat;
 /* (1.0.1, Jim 2026-12-10) TAP and the background clock (lnp_seq.c, lnp_ui.c lnp_tap): lnp_bg the clock runs stopped
  * too; lnp_w1 PLAY waits for the next 1; the song's bar in eighths and the tap's figure in sixteenths (lnp_poll); the

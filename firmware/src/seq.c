@@ -3583,12 +3583,17 @@ static void events_block(uint32_t n)
         lnp_msrc = (uint8_t)(((pkt >> 4) & 15u) != 0u);   /* (LIVEnPERF: cable 1 TRS, for lnp_on_show_msg / rmt_msg) */
         LNP_MIN_REC(st, ch, d1, d2);                  /* (LIVEnPERF 2.0: GLO 4's LAST IN) */
         if (st == 0xB0u && (d1 == 120u || d1 == 123u) &&
-            (song.g[G_ROUTE] >= 2 ? ch == (uint32_t)song.g[G_ROUTE] - 2u : !song.g[G_ROUTE] && midi_track(ch) != 0)) {
+            (song.g[G_ROUTE] >= 2 ? ch == (uint32_t)song.g[G_ROUTE] - 2u || LNP_DR_IN(0x90u, ch)   /* (LIVEnPERF 2.4: the
+                                                       * drums' own channel too, IN = CH n) */
+                                  : !song.g[G_ROUTE] && midi_track(ch) != 0)) {
             lnp_midi_panic(ch, d1);                   /* LIVEnPERF 2.3 (QA M23-01): ALL SOUND OFF / ALL NOTES OFF, a
                                                        * DAW's panic, on a channel the unit plays (2.3.1: what that
                                                        * channel plays only, LATCH off with 120; lnp_seq.c) */
             continue;
         }
+        if (st == 0xB0u && d1 == 121u)
+            lnp_midi_rac(ch);                         /* LIVEnPERF 2.4: RESET ALL CONTROLLERS, the bend, the sustain, the
+                                                       * pressure back (midi_cc: EXPRESSION); lnp_seq.c */
         if (lnp_on_show_msg(st, ch, d1, d2))
             continue;                                 /* (LIVEnPERF: the Show channel, for the UI; lnp_seq.c) */
         if (lnp_on_rmt_msg(st, ch, d1, d2))
