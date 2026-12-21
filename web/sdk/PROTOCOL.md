@@ -70,7 +70,8 @@ Two modes, GLO > BUTTON MAP > KNOBS:
 
 - **REL** (default): relative steps, two's complement. 1 to 63 is that many steps
   up, 65 to 127 is 128 minus the value steps down.
-- **ABS**: each knob keeps its own value, 0 to 127, starting at 64, and sends it. When the host sends
+- **ABS**: each knob keeps its own value, 0 to 127, and sends it. The values start at 64 at power-on
+  and are kept when CONTROL mode is left and entered again. When the host sends
   the same CC back on channel 16 (its own value of that parameter), the knob takes that
   value, so the next turn continues from it.
 
@@ -149,11 +150,11 @@ that a host is present. After 5 seconds without one, the screen shows CONTROL ST
 | 04 | BUTTONS | up to 15 levels, light index 0 first |
 | 05 | TEXT | `field` then up to 20 ASCII characters (0x20 to 0x7E) |
 | 06 | STATE | 8 bytes, below |
-| 07 | HELLO | `01 00 [ff]`: version 1, model 0 (a host), optional flags: bit 0 set, the host reads the knobs as relative only (a LIVEnPERF unit sends `01`), so the SMK sends them relative even with KNOBS ABS. The SMK answers with its own HELLO, at most once a second. Never answer the SMK's periodic HELLO with a HELLO |
+| 07 | HELLO | `01 00 [ff]`: version 1, model 0 (a host), optional flags: bit 0 set, the host reads the knobs as relative only (a LIVEnPERF unit sends `01`), so the SMK sends them relative even with KNOBS ABS, for as long as that host is present: after 5 seconds without a message from it the knobs are ABS again, and a host that comes back after a longer silence sends HELLO again. The SMK answers with its own HELLO, at most once a second. Never answer the SMK's periodic HELLO with a HELLO |
 | 09 | WHEELS | no data: the SMK shows its wheel calibration screens and sends nothing until they end (OCTAVE+ steps through them, any other button cancels, 30 seconds untouched also cancels). Taken only when the host's last STATE says stopped, not recording and not in SHOW, and not within 10 seconds of the last one ending (2.4) |
 | 0A | VALUE | `id value flags` then up to 20 ASCII characters `NAME|TEXT` (2.4) |
 | 0B | COLOR | `id r g b`: the bar colour of control id, or of every control with id 127 (2.4) |
-| 0C | NAME | 1 to 12 ASCII characters: the name in the screen's title, "NAME Controls" (2.4) |
+| 0C | NAME | 1 to 12 ASCII characters: the name in the screen's title, "NAME Controls"; no data: "LIVEnPERF" again (2.4) |
 
 Light levels: 0 off, 1 glow, 2 medium, 3 on, 4 blinking (the SMK blinks it).
 
@@ -210,12 +211,15 @@ A LIVEnPERF host sends VALUE for MASTER and KNOB 1 to 4, with the parameter's na
 
 `F0 7D 4C 50 0C name F7`, for example `F0 7D 4C 50 0C 54 52 41 57 55 4E F7` shows "TRAWUN Controls".
 The name is kept until the SMK is switched off; a host sends it with its refresh after each HELLO.
-Until a host sends one, the title is "LIVEnPERF Controls".
+Until a host sends one, the title is "LIVEnPERF Controls". `F0 7D 4C 50 0C F7`, with no name, puts that
+title back. The name is also kept when CONTROL mode is left and entered again, or another host is
+connected: a host with no name of its own can send the empty NAME.
 
 ### 4.5 COLOR (2.4)
 
 `F0 7D 4C 50 0B id r g b F7`, colour 0 to 127 per channel, id 127 for every control. `0 0 0` goes
-back to the default (knobs in the highlight colour, faders cyan, wheels violet). Colours are kept
+back to the default (knobs in the highlight colour, faders cyan, wheels violet); any other colour is
+shown, one too dark for the screen as nearly black (`0 0 1` for a black bar). Colours are kept
 until the SMK is switched off; a host sends them again after a HELLO.
 
 The SMK-37 has no LEDs on its knobs or faders, so the colour is shown on the screen only.
@@ -226,10 +230,13 @@ The SMK-37 has no LEDs on its knobs or faders, so the colour is shown on the scr
   answer its later HELLOs (one every 2 seconds) with a HELLO.
 - Leave at least 10 ms between SysEx messages: the SMK holds only a few that arrive together.
 - Then send changes only, at most about 30 messages per second, and everything again every 2
-  seconds, so an SMK that is plugged in later catches up.
+  seconds, so an SMK that is plugged in later catches up. A control that moves may take VALUE and
+  TEXT field 5 together in one of those slots, as a LIVEnPERF host does: two messages, one slot.
 - Send something at least every 5 seconds so the SMK shows the host's screen and colours.
-- Every other MIDI message sent to the SMK is ignored, except a CC on channel 16 with a knob's
-  number, which sets that knob's value (ABS, 3.4).
+- A CC on channel 16 with a knob's number sets that knob's value (ABS, 3.4). No other MIDI message
+  is part of this protocol. The SMK's own synth still takes a few: CC 120, 121 and 123 (all sound
+  off, reset controllers, all notes off) on the channels it plays, and clock, start and stop when its
+  SYNC is set to that input.
 
 ## 6. Compatibility
 
