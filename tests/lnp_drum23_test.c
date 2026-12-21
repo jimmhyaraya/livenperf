@@ -203,13 +203,23 @@ int main(void)
     FORK(drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* (2.3, QA: SHOW entered, the GRID edited) */
          press(B_HOME);
          CHECK(lnp_stage, "V23-01 SHOW: STAGE");
-         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
+         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);   /* (2.4: not saved by itself while a button is held) */
          CHECK(lnp_ask && !lnp_show && lnp_grv_edited(), "V23-01 SHOW: HOME held asks first, the edit kept (ask %u show %u)",
                lnp_ask, lnp_show);
          press(B_GLO);
          CHECK(lnp_show && !lnp_grv_edited() && !lnp_unsaved(), "V23-01 SHOW: GLO saves it (a USER groove), then SHOW (%s)",
                ui.msg_t ? ui.msg : ""));
-    FORK(drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* (2.3, QA VIBE V23-01) */
+    FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* (V23-01 SHOW: no USER free, the GRID not saved by itself) */
+         drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         press(B_HOME);
+         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
+         CHECK(lnp_ask && !lnp_show && lnp_grv_edited(), "V23-01 SHOW: HOME held asks first, the edit kept (ask %u show %u)",
+               lnp_ask, lnp_show);
+         press(B_EDIT);
+         CHECK(lnp_show && !lnp_grv_edited(), "V23-01 SHOW: EDIT puts the saved one back, then SHOW (%s)",
+               ui.msg_t ? ui.msg : ""));
+    FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* (2.4: no USER free, else saved by itself in 1.5 s) */
+         drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* (2.3, QA VIBE V23-01) */
          CHECK(lnp_grv_edited() && lnp_unsaved(), "V23-01: the GRID edited: the bank unsaved");
          press(B_HOME); { uint32_t b0 = lnp_cur; fm1_ms += 1000; knob_now(EN_PRESET, lnp_at(lnp_cur, lnp_spos) > 0 ? -1 : 1);
          CHECK(lnp_cur == b0 && ui.msg_t && strstr(ui.msg, "NOT SAVED") && lnp_grv_edited(),
@@ -228,8 +238,67 @@ int main(void)
          knob(EN_K1, -1);
          CHECK(lnp_drum_grv() == LNP_NGROOVE && !msg_is("NOT SAVED: AGAIN TO GO"), "D3: stored: KNOB 1 goes at once"));
 
+    /* 2.4 (Jim: one rule, the GRID saved by itself as SONG / NAME): stopped, 1.5 s untouched */
+    FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         fm1_ms += 700; frames(2);
+         CHECK(lnp_grv_edited() && !lnp_ugr(0), "2.4: 1.2 s after the edit: not yet");
+         drum_cursor = (uint8_t)((drum_cursor + 1u) % 16u); grid_edit(); fm1_ms += 700; frames(2);
+         CHECK(lnp_grv_edited() && !lnp_ugr(0), "2.4: edited again: 1.5 s again");
+         fm1_ms += 1000; frames(3);
+         CHECK(!lnp_grv_edited() && lnp_ugr(0) && lnp_drum_grv() == LNP_NGROOVE + 1u && msg_is("AUTO SAVED: GRV USER 1"),
+               "2.4: saved by itself into USER 1 (%s)", ui.msg_t ? ui.msg : "");
+         fm1_ms += 2000; frames(3);
+         CHECK(!lnp_set_dirty && !lnp_unsaved(), "2.4: the set saved by itself, the bank saved");
+         lnp_load_now(lnp_cur); frames(3);
+         CHECK(lnp_drum_grv() == LNP_NGROOVE + 1u && !lnp_grv_edited() && steps_on(), "2.4: loaded again: on USER 1 (%u)",
+               lnp_drum_grv());
+         press(B_SEQ); press(B_SEQ);
+         grid_edit(); fm1_ms += 1600; frames(3); fm1_ms += 100; frames(3);
+         CHECK(!lnp_grv_edited() && !lnp_ugr(1) && lnp_drum_grv() == LNP_NGROOVE + 1u, "2.4: its own USER: itself"));
+    FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* 2.4: playing: not written, at the stop */
+         song.playing = 1;
+         fm1_ms += 3000; frames(3); fm1_ms += 200; frames(3);
+         CHECK(lnp_grv_edited() && !lnp_ugr(0), "2.4: playing: not saved");
+         song.playing = 0;
+         fm1_ms += 200; frames(3);
+         CHECK(!lnp_grv_edited() && lnp_ugr(0), "2.4: stopped: saved"));
+    FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* 2.4: no USER free: NOT SAVED as ever */
+         drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         fm1_ms += 3000; frames(3); fm1_ms += 200; frames(3);
+         CHECK(lnp_grv_edited() && lnp_unsaved() && lnp_drum_grv() == 1u, "2.4: no USER free: left NOT SAVED"));
+    FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* 2.4: SHOW never writes */
+         lnp_show = 1; fm1_ms += 3000; frames(3); fm1_ms += 200; frames(3);
+         CHECK(lnp_grv_edited() && !lnp_ugr(0), "2.4: SHOW: not saved"); lnp_show = 0);
+
+    FORK(lnp_asoff = 1;                                 /* 2.4, Jim: GLO > SETUP AUTOSAVE OFF: SAVE held only, NOT SAVED */
+         stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         fm1_ms += 3000; frames(3); fm1_ms += 200; frames(3);
+         CHECK(lnp_grv_edited() && lnp_unsaved() && !lnp_ugr(0), "2.4 OFF: the GRID not saved by itself");
+         hold(B_SAVE);
+         CHECK(msg_is("GRV USER 1 + BANK SAVED") && !lnp_grv_edited() && !lnp_unsaved(), "2.4 OFF: SAVE held (%s)",
+               ui.msg_t ? ui.msg : "");
+         song.g[G_BPM] += 7; lnp_hdr_touch();
+         fm1_ms += 3000; frames(3); fm1_ms += 200; frames(3);
+         CHECK(!lnp_hdr_t0 && lnp_unsaved() && lnp_song(lnp_cur)->bpm != song.g[G_BPM], "2.4 OFF: BPM NOT SAVED, not written");
+         hold(B_SAVE);
+         CHECK(!lnp_unsaved() && lnp_song(lnp_cur)->bpm == song.g[G_BPM], "2.4 OFF: SAVE held writes the BPM"));
+    FORK(stage(); song.g[G_BPM] += 7; lnp_hdr_touch();   /* 2.4 ON: the BPM saved by itself, AUTO SAVED */
+         fm1_ms += 1600; frames(3);
+         CHECK(msg_is("AUTO SAVED") && !lnp_unsaved() && lnp_song(lnp_cur)->bpm == song.g[G_BPM], "2.4 ON: AUTO SAVED (%s)",
+               ui.msg_t ? ui.msg : ""));
+    {   /* GLO > SETUP: AUTOSAVE, KNOB 2, kept with the set (rmt[54] bit 5) */
+        uint8_t r[56];
+        lnp_asoff = 1; lnp_rmt_put(r);
+        CHECK((r[54] & LNP_RMT_NOAS) != 0, "2.4: AUTOSAVE OFF kept in rmt[54] bit 5");
+        lnp_asoff = 0; lnp_rmt_put(r);
+        CHECK(!(r[54] & LNP_RMT_NOAS), "2.4: AUTOSAVE ON: bit 5 clear");
+        CHECK(text_w(&FONT_S, "AUTO SAVED: GRV USER 1") <= 236 && strlen("AUTO SAVED: GRV USER 1") < sizeof ui.msg,
+              "2.4: the message fits its bar");
+    }
+
     /* D4 */
-    FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
+    FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* (2.4: no USER free: D4 asks) */
+         stage(); press(B_SEQ); press(B_SEQ); grid_edit(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          CHECK(g_now() == GR_LGRV, "D4: GROOVE");
          fm1_ms += 1000; knob_now(EN_K1, 1);
          CHECK(msg_is("NOT SAVED: AGAIN TO GO") && lnp_drum_grv() == 1u && lnp_grv_edited(), "D4: asked, ROCK kept");
@@ -238,12 +307,14 @@ int main(void)
          fm1_ms += 600; knob_now(EN_K1, 1); frames(2);
          CHECK(lnp_drum_grv() == 2u && !lnp_grv_edited() && !msg_is("NOT SAVED: AGAIN TO GO"), "D4: again: ROCK 2 (%u)",
                lnp_drum_grv()));
-    FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
+    FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* (2.4: no USER free: D4 asks) */
+         stage(); press(B_SEQ); press(B_SEQ); grid_edit(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          fm1_ms += 1000; knob_now(EN_K1, 1);
          CHECK(msg_is("NOT SAVED: AGAIN TO GO"), "D4: asked");
          fm1_ms += 4000; knob_now(EN_K1, 1);         /* (2.3.1: the question's window 3.5 s, was 2 s) */
          CHECK(lnp_drum_grv() == 1u && msg_is("NOT SAVED: AGAIN TO GO"), "D4: after the 3.5 s: asked again"));
-    FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit(); lnp_open_graph(GR_LSCN2); frames(2);
+    FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* (2.4: no USER free: D4 asks) */
+         stage(); press(B_SEQ); press(B_SEQ); grid_edit(); lnp_open_graph(GR_LSCN2); frames(2);
          fm1_ms += 1000; knob_now(EN_K2, 1);
          CHECK(msg_is("NOT SAVED: AGAIN TO GO") && lnp_drum_grv() == 1u, "D4: DRUMS 3/5's KNOB 2 asks too");
          fm1_ms += 600; knob_now(EN_K2, 1); frames(2);

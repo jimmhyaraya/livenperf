@@ -43,7 +43,8 @@ UI_SMALL static void lnp_nm_to(lnp_song_t *s)
 }
 /* SONG and NAME save by themselves (Jim O1, O2): 1.5 s after the last change, stopped, as the parts do. Song k's
  * header (BPM, swing, key, scale, time signature) and name <- now; its sounds untouched. 0 ok */
-UI_SMALL static void lnp_hdr_touch(void) { lnp_hdr_t0 = fm1_ms | 1u; }
+UI_SMALL static void lnp_hdr_touch(void) { lnp_hdr_t0 = lnp_asoff ? 0u : fm1_ms | 1u; }   /* (2.4, AUTOSAVE OFF: NOT SAVED,
+                                                          * SAVE held writes it with the bank) */
 UI_SMALL static int lnp_put_hdr(uint32_t k)
 {
     lnp_song_t *s;
@@ -1641,7 +1642,7 @@ UI_SMALL static void lnp_columns(uint32_t g)
     case GR_LSETUP: {
         static const char *const MD[3] = {"ABS", "REL64", "REL2C"};
         draw_column(0, "KNOBS", MD[lnp_rmode % 3u], "", VAL(0u), -1, ICON_AUTO);   /* (the remote's, UX Expert) */
-        draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);   /* (1.1-2.0 NAMES, SONGS or BANKS: 2.1 says BANK, lnp_names.h) */
+        draw_column(1, "SAVE", lnp_asoff ? "MANUAL" : "AUTO", "", VAL(1u), -1, ICON_AUTO);   /* (2.4, Jim; 1.1-2.0: NAMES) */
         lnp_act_cols(3);                                 /* (KNOB 4: SETUP, RESET) */
         draw_column(2, "TIPS", lnp_tips ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);   /* (1.0: STAGE's tips) */
     }
@@ -4135,6 +4136,10 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     case GR_LSETUP:                                      /* KNOB 1: the remote's knobs (ABS, REL 64, REL 2C) */
         if (slot == 0u) {
             lnp_rmode = (uint8_t)clamp((int32_t)lnp_rmode + steps, 0, 2);
+            lnp_set_touch();
+        } else if (slot == 1u && !lnp_act_run) {        /* KNOB 2: AUTOSAVE (2.4, Jim: the bank's SONG / NAME and GRID by */
+            lnp_asoff = steps < 0;                       /* themselves, "AUTO SAVED"; OFF: only SAVE held, NOT SAVED) */
+            lnp_hdr_t0 = 0;                              /* (a change waiting: as the new rule has it, NOT SAVED when OFF) */
             lnp_set_touch();
         } else if (slot == 2u && !lnp_act_run) {        /* KNOB 3: TIPS (1.0) */
             lnp_tips = steps > 0;

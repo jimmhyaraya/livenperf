@@ -1539,6 +1539,53 @@ UI_SMALL static void lnp_save_held(void)
         lnp_say_saved("BANK SAVED");
     }
 }
+/* (2.4, Jim: one rule, the bank's things saved by themselves, as SONG / NAME) the GRID edited, stopped, 1.5 s
+ * untouched: its groove stored as SAVE held stores it (its own USER, or a factory one's first free USER), the set
+ * then saved by itself (lnp_grv_store: lnp_set_touch). Left NOT SAVED, SAVE held asking or saying as before: a USER
+ * other banks play, no USER free, no hit; a failed write not tried again until the GRID changes. 1.5 s after any
+ * control, none held */
+static uint32_t lnp_ga_h, lnp_ga_t, lnp_ga_c, lnp_ga_x;
+UI_SMALL static void lnp_grv_auto(void)
+{
+    uint32_t g, h, s, u = 0;
+    if (lnp_asoff || lnp_cur == LNP_NONE || lnp_show || lnp_ask || lnp_cue != LNP_NONE || ui.arm || fm1_ms - lnp_ga_c < 100u)
+        return;
+    lnp_ga_c = fm1_ms;
+    if (!lnp_grv_edited()) {
+        lnp_ga_h = 0;
+        return;
+    }
+    h = lnp_drum_hash();
+    if (h != lnp_ga_h) {                                 /* (each edit: 1.5 s again) */
+        lnp_ga_h = h, lnp_ga_t = fm1_ms;
+        return;
+    }
+    if (h == lnp_ga_x || fm1_ms - lnp_ga_t <= 1500u || fm1_ms - ui_input_ms <= 1500u ||
+        (fm1_in.buttons & ((1u << FM1_NBTN) - 1u)) || lnp_audio_busy() || !AUDIO_OUT_QUIET() ||   /* (no control touched,
+                                                          * none held: SAVE held says its own) */
+        (lnp_bg && (fm1_ms - ui_input_ms < LNP_BG_IDLE || !audio_quiet())) || !lnp_grid_hits())
+        return;
+    g = lnp_drum_grv();
+    if (g > LNP_NGROOVE) {
+        if (lnp_ugr_in(g - LNP_NGROOVE - 1u, lnp_cur))
+            return;
+    } else {
+        for (s = 0; s < LNP_UGR && lnp_ugr(s); s++)
+            ;
+        if (s >= LNP_UGR)
+            return;
+    }
+    if (lnp_grv_keep(&u)) {
+        lnp_ga_x = h;
+        return;
+    }
+    {                                                    /* (2.4, Jim: each one said; its USER, a factory one's too) */
+        char m[24];
+        str_cpy(m, "AUTO SAVED: GRV USER 1", sizeof m);
+        m[21] = (char)('0' + u % 10u);
+        ui_message(m);
+    }
+}
 UI_SMALL static int lnp_save_tap(void)
 {
     if ((ui.arm == LNP_ARM_PSAVE || ui.arm == LNP_ARM_GSAVE) && lnp_cur != LNP_NONE &&

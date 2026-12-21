@@ -73,6 +73,7 @@ UI_SMALL static void lnp_rmt_get(const uint8_t *r)       /* the map from the set
     lnp_play = ok && r[53] >= 1u && r[53] <= 17u ? r[53] : 2u;   /* (PLAY channel 1 by default; a map of before the */
     lnp_multi = ok && (r[54] & 1u);                      /* two channels: CONTROL ANY is SAME, the Show channel the */
     lnp_pedset = ok && r[55] >= 1u && r[55] <= 18u ? r[55] - 1u : lnp_mch ? lnp_mch + 1u : 1u;   /* PEDAL's) */
+    lnp_asoff = (uint8_t)(ok && (r[54] & LNP_RMT_NOAS));   /* (2.4, Jim: bit 5, AUTOSAVE OFF; on by default) */
     lnp_mpc_off = !(ok && (r[54] & 2u));                 /* (PC: bit 1 of 54, OFF by default; rsv[2] bit 7 is AMBER's) */
 #if BOARD_SMK37
     lnp_ctl_want = (uint8_t)(ok && (r[54] & 4u));        /* (2.0: bit 2, the SMK-37 as a controller; lnp_ctl.c) */
@@ -85,7 +86,8 @@ UI_SMALL static void lnp_rmt_put(uint8_t *r)
     uint32_t i;
     memset(r, 0, sizeof((lnp_setobj_t *)0)->rmt);
     r[0] = LNP_RMT_OK, r[1] = lnp_rctl, r[2] = lnp_rmode;
-    r[53] = lnp_play, r[54] = (uint8_t)(lnp_multi | !lnp_mpc_off << 1 | LNP_CTL_WANT << 2 | (LNP_CTL_ABS ? LNP_RMT_CABS : 0u)),
+    r[53] = lnp_play, r[54] = (uint8_t)(lnp_multi | !lnp_mpc_off << 1 | LNP_CTL_WANT << 2 | (LNP_CTL_ABS ? LNP_RMT_CABS : 0u) |
+                                 (lnp_asoff ? LNP_RMT_NOAS : 0u)),
     r[55] = (uint8_t)(lnp_pedset + 1u);                  /* (0 in 53, 55: a map of before) */
     for (i = 0; i < LNP_RC; i++)
         r[3u + i] = lnp_rc[i], r[3u + LNP_RC + i] = lnp_rch[i];
@@ -585,7 +587,8 @@ static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, RESET", 14, 4, 4
                                          {"CALIB: TEACH THE CONTROLS", 14, 26, 2, 3},
                                          {"LIGHTS, AUDIO: NEXT PAGE", 14, 44, 2, 0xFF},
                                          {"KNOBS: REMOTE ABS OR REL", 14, 62, 1, 0},   /* (1.4.3, QA E5) */
-                                         {"TIPS: STAGE  RESET: FACTORY", 14, 80, 1, 2}};   /* (1.1: VELO its own page; 2.1:
+                                         {"TIPS: STAGE  RESET: FACTORY", 14, 80, 1, 2},
+                                         {"SAVE: AUTO OR SAVE HELD", 14, 98, 1, 1}};   /* (2.4, Jim) */   /* (1.1: VELO its own page; 2.1:
                                                           * no NAMES) */
 static const lnp_ghl_t LNP_GH_SET2[] = {{"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 0},
                                         {"OUTPUT: STEREO OR MONO", 14, 22, 2, 1},

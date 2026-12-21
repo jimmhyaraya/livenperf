@@ -435,6 +435,8 @@ UI_SMALL static void lnp_poll(void)
                                                           * Auditor R1; 1.4.2 silent; 2.3: not under COUNT IN's clicks; 2.3, QA M2:
                                                           * signed, t0 is (ms | 1): polled in the same even ms, unsigned gave
                                                           * 0xFFFFFFFF, a save at every knob step) */
-        lnp_put_hdr(lnp_cur);                            /* (SONG, NAME: by themselves, Jim O1 O2) */
+        if (lnp_put_hdr(lnp_cur) == 0 && !ui.arm)       /* (SONG, NAME: by themselves, Jim O1 O2; 2.4, Jim: said) */
+            ui_message("AUTO SAVED");
+    lnp_grv_auto();                                      /* (2.4, Jim: the GRID too, one rule) */
     lnp_nsv_gone();                                      /* (2.3.1: NOT SAVED's text gone, its question too) */
 }

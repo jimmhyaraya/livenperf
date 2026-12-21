@@ -208,6 +208,8 @@ _Static_assert(P_COUNT <= 128u, "a fader's SOUND PARAM: a 7-bit argument");
 #define LNP_RMT_OK 0x7Eu
 #define LNP_RMT_STOPHI 8u                        /* (2.0.1, QA MAN-2) rmt[54] bit 3: ext[7] 0xC0.. is STOP >'s NOTE 64..127 */
 #define LNP_RMT_CABS 16u                         /* (2.4) rmt[54] bit 4: the SMK-37 controller's knobs absolute (lnp_ctl.c) */
+#define LNP_RMT_NOAS 32u                         /* (2.4, Jim) rmt[54] bit 5: GLO > SETUP AUTOSAVE OFF (the bank only with SAVE held) */
+static uint8_t lnp_asoff;                        /* (2.4) AUTOSAVE OFF: SONG / NAME and the GRID wait for SAVE held, NOT SAVED */
 /* phase 8: what each CC or NOTE of the Show channel does (GLO > MIDI 5). A byte an action: 0..127 that CC, 0x81..0xFF
  * NOTE 1..127 (the same code seq.c lnp_pmap uses), 0x80 OFF. SCN 1-8: a CC by its value (0..7), a NOTE n by n..n + 7 */
 #define LNP_PA0 11u                               /* (PUNCH, the 11th: an object with 10, its OK at [10], read) */
@@ -725,6 +727,7 @@ static uint32_t lnp_load_crc;                     /* (lnp_unsaved) the song as l
 static uint32_t lnp_hdr_t0;                      /* SONG / NAME: (fm1_ms | 1) of the last change not saved yet, 0: none */
 static void lnp_nm_to(lnp_song_t *s);
 static int lnp_put_hdr(uint32_t k);
+static void lnp_grv_auto(void);                 /* (2.4) the GRID edited: saved by itself (lnp_stage.c) */
 static uint8_t lnp_cap_nohdr;                    /* (2.0, QA QW-V20-E10) lnp_cap_crc: the header as stored (BPM, swing,
                                                   * key, scale, time, name): what SONG / NAME save by themselves aside */
 static uint32_t lnp_cap_crc(void);
