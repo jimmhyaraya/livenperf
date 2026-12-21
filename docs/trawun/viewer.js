@@ -142,7 +142,9 @@ if (renderer) {
     camera.near = size / 200; camera.far = size * 20;
     controls.minDistance = size * 0.5; controls.maxDistance = size * 3.5;
 
-    buttons(document.getElementById("pick-case"), CASES, (o) => { paint("exterior", o.c); for (const r of ["detalles", "interior", "perillas"]) paint(r, o.t); });
+    // same rule as the colour configurator: light case on dark petrol, dark case on a light background
+    const backdrop = (hex) => { const h = {}; new THREE.Color(hex).getHSL(h, THREE.SRGBColorSpace); box.classList.toggle("light", h.l <= 0.42); };
+    buttons(document.getElementById("pick-case"), CASES, (o) => { backdrop(o.c); paint("exterior", o.c); for (const r of ["detalles", "interior", "perillas"]) paint(r, o.t); });
     buttons(document.getElementById("pick-acc"), ACCENTS, (o) => { paint("teclas-negras", o.c); paint("gomas", o.c); });
     document.querySelectorAll("#pick-view button").forEach((b) => b.addEventListener("click", () => view(b.dataset.view)));
 
