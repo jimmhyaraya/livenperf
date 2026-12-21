@@ -216,6 +216,7 @@ Object.assign(T.en, {
   tapeFail: (n, why) => `J-TAPE: the ${n} tapes were not loaded (${why}). The firmware is installed. Load them from the editor (J-TAPE's tapes).`,
   tapeCutHalf: (n) => `J-TAPE: the ${n} tapes did not finish loading. The keyboard shows HALF SET: load them again from the editor (J-TAPE's tapes). The firmware is installed.`,
   tapeCutNone: (n) => `J-TAPE: the ${n} tapes did not finish loading. The keyboard shows NO TAPES: load them again from the editor (J-TAPE's tapes). The firmware is installed.`,
+  tapeCutOther: (n, w) => `J-TAPE: the ${n} tapes were not loaded; the keyboard keeps the whole ${w} set. Load ${n} from the editor (J-TAPE's tapes) if you want it. The firmware is installed.`,
   tapeCut: (n) => `J-TAPE: the ${n} tapes did not finish loading. Reconnect the keyboard and load them again from the editor (J-TAPE's tapes). The firmware is installed.`,
   tapeNoUnit: "The unit did not answer after the update, so J-TAPE's tapes were not loaded. The firmware is installed. Load them from the editor (J-TAPE's tapes).",
 });
@@ -231,6 +232,7 @@ Object.assign(T.es, {
   tapeFail: (n, why) => `J-TAPE: las cintas ${n} no se cargaron (${why}). El firmware quedó instalado. Cárgalas desde el editor (J-TAPE's tapes).`,
   tapeCutHalf: (n) => `J-TAPE: las cintas ${n} no terminaron de cargarse. El teclado muestra HALF SET: vuelve a cargarlas desde el editor (J-TAPE's tapes). El firmware quedó instalado.`,
   tapeCutNone: (n) => `J-TAPE: las cintas ${n} no terminaron de cargarse. El teclado muestra NO TAPES: vuelve a cargarlas desde el editor (J-TAPE's tapes). El firmware quedó instalado.`,
+  tapeCutOther: (n, w) => `J-TAPE: las cintas ${n} no se cargaron; el teclado conserva el set ${w} completo. Carga ${n} desde el editor (J-TAPE's tapes) si lo quieres. El firmware quedó instalado.`,
   tapeCut: (n) => `J-TAPE: las cintas ${n} no terminaron de cargarse. Vuelve a conectar el teclado y cárgalas otra vez desde el editor (J-TAPE's tapes). El firmware quedó instalado.`,
   tapeNoUnit: "El equipo no respondió después de la actualización, así que no se cargaron las cintas de J-TAPE. El firmware quedó instalado. Cárgalas desde el editor (J-TAPE's tapes).",
 });
@@ -708,9 +710,15 @@ async function tapeUpload(name) {
       bar(100);
       showTape({ kind: "ok", line: ["tapeOk", name] });
     } catch (e) {                                              // (QA M-1: what the keyboard has now, in plain words)
-      let st = "none";
-      try { const s = (await yd.smpInfo()).slice(0, 2).filter((x) => x.zones); st = s.length ? "half" : "none"; } catch (_) { st = "?"; }
-      showTape({ kind: "warn", line: [st === "half" ? "tapeCutHalf" : st === "none" ? "tapeCutNone" : "tapeCut", name] });
+      let st = "?", whole = "";                                // (QA M-1b: the firmware's own rule, eng_tape.c tape_half)
+      try {
+        const s = (await yd.smpInfo()).slice(0, 2).filter((x) => x.zones), base = (x) => x.name.replace(/\d+$/, "");
+        st = !s.length ? "none" : s.length === 2 && base(s[0]) === base(s[1]) ? "full" : "half";
+        if (st === "full") whole = base(s[0]);
+      } catch (_) { st = "?"; }
+      showTape({ kind: st === "full" && whole === name ? "ok" : "warn",
+        line: st === "full" ? (whole === name ? ["tapeOk", name] : ["tapeCutOther", name, whole]) :
+          [st === "half" ? "tapeCutHalf" : st === "none" ? "tapeCutNone" : "tapeCut", name] });
     }
   } finally {
     if (input) input.onmidimessage = null;
