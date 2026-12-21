@@ -238,10 +238,9 @@ int main(void)
 #define ENGI_POLYMOD 15u
 #define ENGI_DUAL 16u
 #define ENGI_TONE 17u
-#define ENGI_TAPE 18u
 #define ENGI_PHASE 3u                                   /* (2 in the firmware; FM6 here) */
 #define ENGI_DIGITAL 1u                                 /* (the retired DIGITAL's favourites migrate to FM6's) */
-#define ENGI_FM6 12u                                    /* (as eng_fm6.c: the row J-TAPE shares) */
+#define ENGI_FM6 12u                                    /* (as eng_fm6.c: row VELO_ROW2) */
 #define FM4_NPRESETS 8u
 static const uint8_t FM4_TO_FM6[8] = {0, 1, 2, 3, 4, 5, 6, 7};
 static uint8_t fx_lowcut;
@@ -306,8 +305,6 @@ int main(void)
     assert(settings_import(&q, sizeof q) == 1);
     CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_NORMAL && velo_get(2) == VELO_HARD && velo_get(3) == VELO_S, "an unknown byte reads as the synth's default, the others kept");
     CHK(!favorites.factory[VELO_ROW][0] || !FAV_NENG, "DIGITAL's own favourites byte still cleared (FM4 off)");
-    CHK(velo_get(8) == (8u + 1u) % VELO_N && yei_vlo[8] == q.favorites.factory[VELO_ROW2][8],
-        "(0.5) J-TAPE's bytes (FM6's row 8..11) untouched by DIGITAL's stars moving into FM6's byte 0");
     q.magic = 0x50455233u;                              /* PER3: no favourites at all */
     assert(settings_import(&q, sizeof q - sizeof q.favorites) == 2);
     CHK(velo_get(0) == VELO_OFF && velo_get(1) == VELO_HARD && velo_get(2) == VELO_HARD && velo_lo(2) == 57u, "PER3 record: the defaults");

@@ -99,7 +99,6 @@ YEI_GONE(ENG_NOISE);
 #include "eng_polymod.c"        /* Yei Edition: POLYMOD (J-PRO), from LIVEnPERF; uses eng_ladder.c's lad4 */
 #include "eng_dual.c"           /* Yei Edition: DUAL (J-C80); uses eng_ladder.c's ladder_shape */
 #include "eng_tone.c"           /* Yei Edition 0.4: TONE (J-B3), WHEEL's organ under its own number */
-#include "eng_tape.c"           /* Yei Edition 0.5: TAPE (J-TAPE), the user's tapes (eng_sample.c's slots and decoder) */
 #define ENG_TONE_P (&ENG_TONE)
 #endif
 
@@ -150,7 +149,6 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_POLYMOD,                /* 15 (Yei Edition: ENGI_POLYMOD, J-PRO) */
     &ENG_DUAL,                   /* 16 (Yei Edition: ENGI_DUAL, J-C80) */
     &ENG_TONE,                   /* 17 (Yei Edition 0.4: ENGI_TONE, J-B3) */
-    &ENG_TAPE,                   /* 18 (Yei Edition 0.5: ENGI_TAPE, J-TAPE) */
 #endif
 };
 
@@ -163,15 +161,8 @@ static const uint8_t PHASE_LV[NELEM(PHASE_PRESETS)] = {83, 85, 83, 93, 104, 87, 
 static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {97, 97, 95, 98, 97, 92, 91, 104, 92, 92, 94, 93, 97, 96, 94, 98, 93, 98, 91, 91, 97, 90, 96, 92};
 /* (0.5) J-BEAT's kits: as loud as the others' (a hit's loudest 100 ms), 1 dB over (a kick reads quieter than it measures) */
 static const uint8_t DRUM_LV[NELEM(DRUM_PRESETS)] = {88, 86, 94, 88, 94, 90, 92, 92, 86, 88, 95, 92, 89, 92, 93, 90, 88, 88, 89, 92, 92, 91, 88, 92};
-/* (0.5) J-TAPE's: the three sets' mean (each set's own level in its slot header: tools/gen_tapes.py LEVEL) */
-static const uint8_t TAPE_LV[NELEM(TAPE_PRESETS)] = {102, 104, 98, 97, 100, 100, 102, 101, 103, 103, 100, 97, 101, 91, 96, 116, 118, 107, 102, 99, 100, 100, 97, 104};
 static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
 {
-    if (e == ENGI_TAPE) {
-        if (pi < NELEM(TAPE_LV))
-            p[P_LEVEL] = TAPE_LV[pi];
-        return;
-    }
     if (e == ENGI_DRUM) {
         if (pi < NELEM(DRUM_LV))
             p[P_LEVEL] = DRUM_LV[pi];
@@ -257,12 +248,6 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
         return slc_get(si) ? 0 : N_SLC_SRC[si];
     }
 #endif
-#if FELUCCA_JUNO
-    if (e == &ENG_TAPE) {                        /* (Yei 0.5: J-TAPE without tapes: "NO TAPES", ui_input.c) */
-        *code = tape_half() ? 97u : 96u;           /* (0.5 QA ED-01: 97 half a set, "HALF SET") */
-        return tape_missing() || tape_half() ? TAPE_NAMES[0] : 0;
-    }
-#endif
     if (e != &ENG_SAMPLE && e != &ENG_GRAIN)
         return 0;
     *code = (e == &ENG_GRAIN ? 32u : 1u) + si % 32u;
@@ -274,8 +259,8 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
  * stores and the protocol hold them); only this table orders them */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if FELUCCA_JUNO
-    13, 14, 15, 7, 16, 2, 17, 10, 18,   /* Yei Edition: J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80
-                                  * (DUAL), 0.4: J-CZ1 (PHASE), J-B3 (TONE), 0.5: J-BEAT (DRUM), J-TAPE (TAPE)
+    13, 14, 15, 7, 16, 2, 17, 10,   /* Yei Edition: J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80
+                                  * (DUAL), 0.4: J-CZ1 (PHASE), J-B3 (TONE), 0.5: J-BEAT (DRUM) (0.5's J-TAPE, 18, left in 0.6)
                                   * (DUAL); the other engines stay in the code, nothing picks them */
 #else
     0,                           /* ANALOG */

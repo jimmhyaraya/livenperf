@@ -60,7 +60,7 @@ await viaDirect(async (d) => {
   for (const [p, e, n] of SEED) ok((await d.put(p, rec(e, n))) === 0, `seed: YEI_PUT ${p} "${n}" (engine ${e})`);
   ok((await d.put(257, rec(13, "WRONG"))) === 1, "seed: a J-106 sound refused on a J-MONO preset (rc 1: the real ys_fits)");
   const inf = await d.info();
-  ok(inf.presets === 832 && inf.edited === 4 && !inf.custom, `mock: YEI_INFO presets ${inf.presets}, edited ${inf.edited}, natural order`);
+  ok(inf.presets === 832 && inf.edited === 4 && !inf.custom, `mock: YEI_INFO presets ${inf.presets}, edited ${inf.edited}, natural order (0.6: T, 0.5's J-TAPE, empty but kept)`);
 });
 
 const browser = await pw.chromium.launch({ executablePath: chrome, headless: true });
@@ -103,10 +103,10 @@ try {
 
   /* the list */
   let r = await rows();
-  ok(r.length === 256 + 8 * 24 + 32, `list: every preset (${r.length}: A-D 256, M P O E Z H R T 24 each, U 32)`);
+  ok(r.length === 256 + 7 * 24 + 32, `list: every preset (${r.length}: A-D 256, M P O E Z H R 24 each, U 32)`);
   ok(r[0].lbl === "J-106 1" && r[63].lbl === "J-106 64" && r[64].lbl === "J-106 65" && r[255].lbl === "J-106 256" &&
-     r[256].lbl === "J-MINI 1" && r[256 + 48].lbl === "J-FISA 1" && r[r.length - 1].lbl === "USER 32" && r[r.length - 32].lbl === "USER 1",
-     "list (Yei 0.3): each synth numbered 1..N in a row (J-106 1..256), USER 1..32, in the natural order");
+     r[256].lbl === "J-MINI 1" && r[256 + 48].lbl === "J-FISA 1" && r[r.length - 1].lbl === "J-FAV 32" && r[r.length - 32].lbl === "J-FAV 1",
+     "list (Yei 0.3): each synth numbered 1..N in a row (J-106 1..256), J-FAV 1..32 (0.6: USER before), in the natural order");
   ok(r[1].text === "Brass Swell" && r.find((x) => x.lbl === "J-MINI 2").text === "Mini Lead" && r.find((x) => x.lbl === "J-FISA 1").text === "Garage Org",
      "list: factory names from the firmware (names.js)");
   ok(r.filter((x) => x.edited).map((x) => x.lbl).join() === "J-106 1,J-MINI 1,J-FISA 3,J-C80 1" && /MY BRASS.*EDITED.*factory: Brass/.test(r[0].text),
@@ -190,58 +190,6 @@ try {
   mkdirSync(dirname(shot), { recursive: true });
   await page.screenshot({ path: shot });
   console.log(`yei editor: screenshot ${shot}`);
-
-  /* (0.5) J-TAPE's tapes: a set (synthetic, two slots) loaded, shown, removed; a file that is not one refused */
-  {
-    const crcT = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
-    const crc32 = (b) => { let c = 0xffffffff; for (const x of b) c = crcT[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
-    const le = (v, n) => Array.from({ length: n }, (_, i) => (v >>> (8 * i)) & 255);
-    const slot = (name, root) => {
-      const data = Array.from({ length: 3000 }, (_, i) => (i * 37) & 255);
-      const hdr = [...le(0x504d5346, 4), 1, 0, 1, 64, ...[...name.padEnd(8, "\0")].map((c) => c.charCodeAt(0)), ...le(data.length, 4),
-        ...le(crc32(data), 4), ...le(0, 8),
-        ...le(0, 4), ...le(6000, 4), ...le(1000, 4), ...le(5999, 4), ...le(16384, 4), ...le(root * 16, 2), ...le(0, 2), 0, 0, 127, 1];
-      while (hdr.length < 480) hdr.push(0);
-      return [...le(480, 4), ...hdr, ...le(data.length, 4), ...data];
-    };
-    const pack = join(YEI_ROOT, "build", "host", "TEST.yeitape");
-    (await import("node:fs")).writeFileSync(pack, Buffer.from([..."YEITAPE1"].map((c) => c.charCodeAt(0)).concat(slot("TEST1", 48), slot("TEST2", 72))));
-    ok(/none/.test(await page.textContent("#tapeNow")) && await page.$eval("#tapeRemove", (b) => b.disabled), "tapes: none on the device at first, Remove disabled");
-    await page.setInputFiles("#tapeFile", pack);
-    await confirmDlg();
-    await waitStatus(/TEST tapes loaded/);
-    const now = await page.textContent("#tapeNow");
-    const inf = await viaDirect((d) => d.smpInfo());
-    ok(/^TEST \(2 tapes, \d+ KiB\)$/.test(now) && inf[0].zones === 1 && inf[1].zones === 1 && inf[0].name === "TEST1",
-      `tapes: a set loaded into USR1 + USR2 through SMP_BEGIN / WRITE / END, the CRC checked by the device (${now})`);
-    await page.click("#tapeRemove");
-    await confirmDlg();
-    await waitStatus(/Tapes removed/);
-    ok(/none/.test(await page.textContent("#tapeNow")) && !(await viaDirect((d) => d.smpInfo()))[0].zones, "tapes: removed (both slots empty)");
-    const notPack = join(YEI_ROOT, "build", "host", "not.yeitape");
-    (await import("node:fs")).writeFileSync(notPack, "hello");
-    await page.setInputFiles("#tapeFile", notPack);
-    await waitStatus(/not a J-TAPE tape set/);
-    ok(true, "tapes: a file that is not a tape set refused before anything is sent");
-    /* (QA ED-01 / ED-03) a damaged file (one data byte changed) and a mixed one refused before anything is sent: the
-       set on the device stays */
-    await page.setInputFiles("#tapeFile", pack);
-    await confirmDlg();
-    await waitStatus(/TEST tapes loaded/);
-    const fs = await import("node:fs");
-    const good = fs.readFileSync(pack), dmg = Buffer.from(good);
-    dmg[8 + 4 + 480 + 4 + 100] ^= 1;
-    const dmgPath = join(YEI_ROOT, "build", "host", "damaged.yeitape");
-    fs.writeFileSync(dmgPath, dmg);
-    await page.setInputFiles("#tapeFile", dmgPath);
-    await waitStatus(/damaged/);
-    ok((await viaDirect((d) => d.smpInfo()))[0].zones === 1, "tapes: a damaged file refused before anything is sent (the set kept)");
-    const mixPath = join(YEI_ROOT, "build", "host", "mixed.yeitape");
-    fs.writeFileSync(mixPath, Buffer.from([..."YEITAPE1"].map((c) => c.charCodeAt(0)).concat(slot("TEST1", 48), slot("OTHER2", 72))));
-    await page.setInputFiles("#tapeFile", mixPath);
-    await waitStatus(/mixes two tape sets/);
-    ok((await viaDirect((d) => d.smpInfo()))[1].name === "TEST2", "tapes: a file mixing two sets refused (the set kept)");
-  }
 
   /* a bad file */
   const bad = join(YEI_ROOT, "build", "host", "yei-editor-bad.json");

@@ -21,11 +21,11 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 | J-CZ1 | the 1980s phase-distortion digital synths | PHASE |
 | J-B3 | a classic tonewheel organ with a rotary speaker | TONE (WHEEL, tonewheel registrations) |
 | J-BEAT | electronic drums after the classic drum machines, every hit synthesized | DRUM (Felucca) |
-| J-TAPE | the 1960s tape-replay keyboards: one recorded tape per key, loaded from the editor (0.5) | TAPE |
+| J-FAV | your favourites (0.6): up to 32 sounds of any synth, saved by you, each playing on its own synth's panel | - |
 
 Every synth has the same layout: eight knobs in three pages (pad 1 changes page), its parameters always on screen as
 bars, its switches on the lit pads (and on the PADS page), the faders as the envelope or the FX, the arpeggiator on the ARP
-button, and SEQ / SEQ PLAY as the synth's own functions. There is no sequencer, no drum patterns and no samples
+button, SEQ as the synth's own function and SEQ PLAY / SEQ REC to change synth (0.6). There is no sequencer, no drum patterns and no samples
 (0.4: only synths). **PARA** (0.4) lists the eight knobs of all three pages with their values at once, its LED lit; it stays
 open while pad 1 changes the page (0.5); a tap again, or PATCH, goes back to the bars.
 
@@ -70,20 +70,20 @@ type (from off it starts it) and **CHORD** its rate (1/4, 1/8, 1/8T, 1/16, 1/16T
 **HOLD** (the **NOTE REPEAT** button, next to ARP; 0.5: only with the arpeggiator) latches the arpeggio: a tap
 switches it, its LED is lit while it is on (played, not saved). With the ARP off it says HOLD: ARP IS OFF; switching
 the ARP off turns HOLD off too.
-**SEQ and SEQ PLAY** (0.5) are switches of each synth's own function (the table below): a tap on, its LED
-lit; a tap again off; another preset turns them off.
+**SEQ** (0.5) is a switch of each synth's own function (the table below): a tap on, its LED lit; a tap again off;
+another preset turns it off. (0.6) **SEQ PLAY** goes to the synth before, **SEQ REC** to the next (see Presets); both
+together go straight to J-FAV.
 
-| Synth | SEQ | SEQ PLAY |
-|---|---|---|
-| J-106 | VIBRATO | CHORUS |
-| J-MINI | GLIDE | VIBRATO |
-| J-PRO | VIBRATO | UNISON |
-| J-FISA | ROTARY SPEED | VIBRATO |
-| J-C80 | TOUCH | LAYER SWAP |
-| J-CZ1 | DCW OPEN | VIBRATO |
-| J-B3 | ROTARY SPEED | VIBRATO |
-| J-BEAT | DRIVE | LONG (longer decay) |
-| J-TAPE | WARP | VIBRATO |
+| Synth | SEQ |
+|---|---|
+| J-106 | VIBRATO |
+| J-MINI | GLIDE |
+| J-PRO | VIBRATO |
+| J-FISA | ROTARY SPEED |
+| J-C80 | TOUCH |
+| J-CZ1 | DCW OPEN |
+| J-B3 | ROTARY SPEED |
+| J-BEAT | DRIVE |
 
 #### J-106
 
@@ -113,7 +113,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 SAW, 5 TRI, 6 SQR, 7 PULSE (OSC 1's wave), 8 GL
 | MOD+FLT | CUTOFF | RESONANCE | FILTER ENV | POLY MOD | LFO > AMP | LFO RATE | LFO > PITCH | LFO > FILTER |
 | FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (UNI DETUNE sets SEQ PLAY's UNISON spread)
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (UNI DETUNE: the unison spread; 0.6: UNISON's switch left SEQ PLAY, its place to be chosen)
 
 #### J-FISA
 
@@ -167,22 +167,6 @@ The keys play the General MIDI drum map, the kick on the first C. No patterns, n
 
 Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-15 KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, TOM L, TOM M, TOM H, BELL/CYM (the kit's own: a cowbell or a cymbal), KICK 2, SNARE 2, 16 SYNTH
 
-#### J-TAPE (0.5)
-
-The firmware holds only J-TAPE's engine; its sounds are **tapes** loaded from the web editor (card **J-TAPE's
-tapes**) into the keyboard's user sample area, one set at a time: FLUTE, STRINGS or CHOIR, a separate download with
-its own licence (not in the firmware or this repository). Without tapes J-TAPE plays a plain tone and shows NO TAPES -
-SEE EDITOR. Each key plays the nearest recorded note, looped while held; WOW, FLUTTER and DRIFT give the tape's pitch
-movement. Loading tapes replaces what the user sample area held (the stock firmware rebuilds its own when it returns).
-
-| Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
-|---|---|---|---|---|---|---|---|---|
-| TAPE | WOW | FLUTTER | TONE | DRIVE | HISS | DRIFT | TUNE (±12 st) | LEVEL |
-| PLAY | ATTACK | DECAY | SUSTAIN | RELEASE | VIB DEPTH | LFO RATE | CHORUS | SPREAD |
-| FX | LEVEL | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
-
-Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-6 OCT - / 0 / +, 7 WOW, 8 FLUTTER, 9 HISS, 10 DRIVE, 11 DARK, 12 MONO, 13 GLIDE, 14 SWELL, 15 LONG, 16 SYNTH
-
 J-FISA's 8 COMBO registrations are all on pads (0.3): SOLO GARAGE SKA SURF PSYCH BRIGHT DEEP MELLOW; the vibrato's
 speed is VIB RATE (K2 of VIBRATO). A pad that switches something off and on again (GLIDE, J-MINI OSC 3, J-FISA VIB ON
 and PERC, J-C80 CHORUS, J-PRO B LO FREQ) puts back the value the preset had; after another preset is loaded, its
@@ -195,7 +179,7 @@ Each synth has its own velocity setting, a keyboard setting (not part of the pre
 opens); **CURVE** its curve: **LINEAR**, **SOFT** (up fast, then slow: a light touch plays louder), **HARD** (slow,
 then up: loud takes a harder touch), **EXTRA SOFT** and **EXTRA HARD** (0.4: the same, stronger), **S** (soft at both ends), **OFF** (every note at MAX, as the Juno-106);
 **MIN** and **MAX** the range the curve gives (1-127): raise MIN so the softest touch still sounds, lower MAX to tame
-the hardest. Factory: J-106 OFF; J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT and J-TAPE HARD with MIN 63 / 57 / 55 / 55 / 55 / 55 / 40 / 55 and MAX 127 (the
+the hardest. Factory: J-106 OFF; J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3 and J-BEAT HARD with MIN 63 / 57 / 55 / 55 / 55 / 55 / 40 and MAX 127 (the
 values LIVEnPERF measured on the SMK-37's keys). Keys, MIDI IN, the steps and the arpeggiator all go through it; it
 reaches what velocity already does on each engine (the level, and the filter's accent over 110). Kept with the
 settings (`firmware/src/yei_velo.h`). **BEND** (0.4) sets each synth's pitch bend range, 1-12 semitones (factory 2).
@@ -203,29 +187,31 @@ settings (`firmware/src/yei_velo.h`). **BEND** (0.4) sets each synth's pitch ben
 ## Presets
 
 There are no groups or banks (0.3). Each synth has its presets numbered 1, 2, 3 .. in a row: J-106 1-256 (the
-Juno-106's and the Juno-60's sounds, 106 or 60 under its name), J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT and J-TAPE 1-24 each. The sounds you
-save as your own are their own list, **USER** 1-32. The status line shows the synth (USER: the synth its sound plays);
-the footer (0.4) the number, with EDITED above it when it is your version (or USER, 106 / 60).
+Juno-106's and the Juno-60's sounds, 106 or 60 under its name), J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3 and J-BEAT 1-24 each. Your favourites are their own list,
+**J-FAV** 1-32 (0.6; USER before): empty as shipped, any synth's sound saved there with BT held 2 s (a copy: editing
+the original later does not change it). The status line shows the synth (J-FAV: the synth its sound plays); the
+footer (0.4) the number, with EDITED above it when it is your version (or J-FAV, 106 / 60).
 
 - **< / >** step to the previous / next preset of the synth you are playing (on the button's release), round inside
-  it: after J-MINI's last comes J-MINI 1. On USER they step through your saved sounds (the empty slots skipped). They
+  it: after J-MINI's last comes J-MINI 1. On J-FAV they step through your favourites (the empty slots skipped). They
   follow the order the web editor sets, kept to that synth.
-- **Pad 16 SYNTH** goes to the next synth, J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-CZ1 -> J-B3 -> J-BEAT -> J-TAPE -> USER -> J-106 (USER only once
-  you have saved a sound there), each on the preset you played last there since power-on, else its first; the screen
-  shows its name. **< / > held 0.6 s** does the same forwards / backwards.
+- **SEQ REC** (0.6) and **pad 16 SYNTH** go to the next synth, J-106 -> J-MINI -> J-PRO -> J-FISA -> J-C80 -> J-CZ1 -> J-B3 -> J-BEAT -> J-FAV -> J-106,
+  **SEQ PLAY** (0.6) to the one before, each on the preset you played last there since power-on, else its first; the
+  screen shows its name. While J-FAV is empty it is a stop that says J-FAV EMPTY: HOLD BT (the sound does not change).
+  **SEQ PLAY and SEQ REC together** go straight to J-FAV. **< / > held 0.6 s** does the same as SEQ REC / SEQ PLAY.
 - **PATCH** (tap) turns the pads into the preset browser of the synth you are playing: the top row the pages of 8 (pad 1
   presets 1-8, pad 2 9-16 .. pad 8 57-64), the bottom row the 8 presets of the page (tap one to load it); the screen
   lists the page, its numbers and names. **OCT- / OCT+** show the 64 before / after (J-106: 1-64, 65-128, 129-192,
-  193-256), and past the first / last the synth before / after (USER only once it holds a sound), so every preset is reachable without leaving PATCH.
+  193-256), and past the first / last the synth before / after (J-FAV only once it holds a sound), so every preset is reachable without leaving PATCH.
   PATCH again: the pads are the switches.
 - **An unsaved edit** (the asterisk) is never lost to a stray tap: SYNTH or a PATCH pad first shows NOT SAVED: AGAIN
   TO GO, and a second tap of the same pad within 2 s loads (< > and Program Change load at once).
-- **MIDI Program Change** n loads preset n + 1 of the synth you are playing (PC 0 = 1; J-106 129-256: Bank Select CC 0 = 1 first, then PC 0-127; CC 0 = 0 for 1-128; USER: its slot
+- **MIDI Program Change** n loads preset n + 1 of the synth you are playing (PC 0 = 1; J-106 129-256: Bank Select CC 0 = 1 first, then PC 0-127; CC 0 = 0 for 1-128; J-FAV: its slot
   n + 1, an empty one ignored); a number past the synth's last is ignored.
 - **BT** (tap) saves over the preset you are playing, with no question: your version is kept apart from the factory
-  one and marked EDITED. **SEQ REC held 2 s** puts it back to factory; **MENU > RESTORE ALL** does it for every
+  one and marked EDITED. **SEQ REC held 2 s** puts it back to factory (a tap: the next synth); **MENU > RESTORE ALL** does it for every
   preset.
-- **BT held 2 s** saves as a USER sound: the top pads choose the page (1-8 .. 25-32), the bottom pads the slot; an
+- **BT held 2 s** saves the sound into J-FAV: the top pads choose the page (1-8 .. 25-32), the bottom pads the slot; an
   occupied slot asks for a second tap.
 - The web editor can set the order the presets come in (SysEx commands 82-89, see `web/EDITOR_PROTOCOL.md`); it shows
   each preset with its synth and number. Inside, the presets keep their numbers of 0.2 (group * 64 + bank * 8 + n): your

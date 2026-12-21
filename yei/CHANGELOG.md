@@ -1,5 +1,23 @@
 # Changelog
 
+## LIVEnPERF Yei Edition 0.6 (beta, test) — December 2026
+
+**Favourites**
+- **J-FAV** (USER before): the last stop of the synth list, up to 32 of your sounds from any synth, empty as shipped.
+  BT held 2 s saves the sound you are playing into it (a copy: editing the original later does not change it); a
+  favourite plays on its own synth's panel. While empty it is a stop that says J-FAV EMPTY: HOLD BT.
+- **SEQ PLAY** goes to the synth before, **SEQ REC** to the next (held 2 s it still goes back to factory);
+  **both together** go straight to J-FAV from any synth. SEQ PLAY no longer switches a function of each synth
+  (J-PRO's UNISON switch left it; the others stay on their knobs and pads). SEQ is unchanged.
+
+**Removed**
+- **J-TAPE** is out of the Yei: its presets sounded alike, its tapes could not be part of the firmware and only one
+  set fit at a time. Its engine, presets, editor card and tapes are gone; tapes already loaded stay unused in the
+  user sample area. The preset numbers J-TAPE used stay reserved, so stored edits and orders read as before.
+
+**Fixed**
+- With USB power the battery's bolt is drawn inside the battery, no longer cut at the screen's right edge.
+
 ## LIVEnPERF Yei Edition 0.5 (beta, test) — December 2026
 
 **A new synth**

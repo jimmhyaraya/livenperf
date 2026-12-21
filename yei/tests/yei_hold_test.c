@@ -588,7 +588,7 @@ static uint32_t ysynth(void) { return jr_synth_of(TSEL); }
 static void t_synth_jump(void)
 {
     static const uint32_t ORDER[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};   /* J-106 J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 (0.4) J-BEAT
-                                                         * J-TAPE (0.5) */
+                                                         * (0.5), J-FAV (0.6: empty, a stop: the sound kept, it says so) */
     uint32_t i, ok = 1, c0, c1, ms;
     char seen[96] = "";
     ysetup();
@@ -596,7 +596,10 @@ static void t_synth_jump(void)
     for (i = 0; i < 9u; i++) {                          /* > held: forward, round */
         uint32_t want = ORDER[(i + 1u) % 9u];
         jr_synth_jump(1);
-        ok &= ysynth() == want && jr_cur(TSEL) == jr_synth_first(want) && !strcmp(ui.msg, JR_SYN_NAME[want]);
+        if (want == JR_LUSER)
+            ok &= ysynth() == ORDER[i] && !strcmp(ui.msg, "J-FAV EMPTY: HOLD BT");
+        else
+            ok &= ysynth() == want && jr_cur(TSEL) == jr_synth_first(want) && !strcmp(ui.msg, JR_SYN_NAME[want]);
         str_cpy(seen + str_len(seen), ui.msg, sizeof seen - str_len(seen));
         str_cpy(seen + str_len(seen), " ", sizeof seen - str_len(seen));
     }
@@ -606,7 +609,10 @@ static void t_synth_jump(void)
     for (i = 0; i < 9u; i++) {                          /* < held: back */
         uint32_t want = ORDER[(9u - 1u - i) % 9u];
         jr_synth_jump(-1);
-        ok &= ysynth() == want && jr_cur(TSEL) == jr_synth_first(want);
+        if (want == JR_LUSER)
+            ok &= ysynth() == 0u && !strcmp(ui.msg, "J-FAV EMPTY: HOLD BT");
+        else
+            ok &= ysynth() == want && jr_cur(TSEL) == jr_synth_first(want);
         str_cpy(seen + str_len(seen), ui.msg, sizeof seen - str_len(seen));
         str_cpy(seen + str_len(seen), " ", sizeof seen - str_len(seen));
     }

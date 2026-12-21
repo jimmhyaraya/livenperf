@@ -17,7 +17,7 @@
  * at MAX). Factory, as LIVEnPERF's on the SMK-37 (tools/velocity_engines.py: the SMK's keys give low values): HARD with a
  * MIN per engine, MAX 127; J-106 OFF (the Juno-106's). MIN / MAX kept in favorites.factory[1][8..12] / [13..17], 0 = the
  * synth's default (every older setting; with a curve set in 0.2: MIN 1) */
-#define VELO_NSYN 9u                                    /* (0.4: + J-CZ1, J-B3; 0.5: + J-BEAT, J-TAPE) */
+#define VELO_NSYN 8u                                    /* (0.4: + J-CZ1, J-B3; 0.5: + J-BEAT; 0.5's J-TAPE left in 0.6) */
 enum { VELO_OFF, VELO_SOFT, VELO_NORMAL, VELO_HARD, VELO_S, VELO_XSOFT, VELO_XHARD, VELO_N };   /* (the saved codes:
                                                          * append only; 0.4, JJ: EXTRA SOFT, EXTRA HARD) */
 #define VELO_ROW 1u                                     /* favorites.factory[VELO_ROW][VELO_AT + synth] */
@@ -25,8 +25,8 @@ enum { VELO_OFF, VELO_SOFT, VELO_NORMAL, VELO_HARD, VELO_S, VELO_XSOFT, VELO_XHA
 #define VELO_LO_AT 8u
 #define VELO_HI_AT 13u
 static uint8_t yei_velo[VELO_NSYN], yei_vlo[VELO_NSYN], yei_vhi[VELO_NSYN];   /* the settings' bytes, as saved */
-static const uint8_t VELO_ENG[VELO_NSYN] = {ENGI_JUNO, ENGI_LADDER, ENGI_POLYMOD, ENGI_WHEEL, ENGI_DUAL, ENGI_PHASE, ENGI_TONE, ENGI_DRUM, ENGI_TAPE};
-static const uint8_t VELO_LO_DEF[VELO_NSYN] = {52u, 63u, 57u, 55u, 55u, 55u, 55u, 40u, 55u};   /* (0.5: J-BEAT 40, the hits' dynamics; J-TAPE as J-FISA) */   /* (0.4: J-CZ1, J-B3 as J-FISA) */   /* (lnp_vel.h: DCO LADDER POLYMOD WHEEL; DUAL as WHEEL) */
+static const uint8_t VELO_ENG[VELO_NSYN] = {ENGI_JUNO, ENGI_LADDER, ENGI_POLYMOD, ENGI_WHEEL, ENGI_DUAL, ENGI_PHASE, ENGI_TONE, ENGI_DRUM};
+static const uint8_t VELO_LO_DEF[VELO_NSYN] = {52u, 63u, 57u, 55u, 55u, 55u, 55u, 40u};   /* (0.5: J-BEAT 40, the hits' dynamics) */   /* (0.4: J-CZ1, J-B3 as J-FISA) */   /* (lnp_vel.h: DCO LADDER POLYMOD WHEEL; DUAL as WHEEL) */
 static uint32_t velo_syn(uint32_t e)                    /* the engine's synth, VELO_NSYN: none */
 {
     uint32_t s = 0;
@@ -98,8 +98,9 @@ static uint32_t velo_apply(uint32_t e, uint32_t v)
 /* where synth s's bytes are, as an index into rows VELO_ROW (0..31) and VELO_ROW2 (32..63): the first five as 0.3
  * (MIN 8.., MAX 13.., CURVE 24..); 0.4's two in bytes no one used (MIN 18 19, MAX 20 21, CURVE 29 30) */
 /* (0.5) J-BEAT (synth 7) in the last three free bytes: MIN 22, MAX 23, CURVE 31; its BEND has no byte (the drums
- * take no bend: voice.c), BEND_DEF always. (0.5) J-TAPE (synth 8): row VELO_ROW2's bytes 8..11, MIN MAX CURVE BEND
- * (FM6's favourites: no FM6 in the Yei; bytes 0.. take the retired DIGITAL's stars at each import: settings_persist.c) */
+ * take no bend: voice.c), BEND_DEF always. Row VELO_ROW2's bytes 8..11 held 0.5's J-TAPE (synth 8, left in 0.6):
+ * free again, a synth 8 to come takes them (FM6's favourites: no FM6 in the Yei; bytes 0.. take the retired
+ * DIGITAL's stars at each import: settings_persist.c) */
 #define VELO_ROW2 12u                                   /* (ENGI_FM6's row) */
 static uint32_t velo_at_lo(uint32_t s) { return s < 5u ? VELO_LO_AT + s : s < 7u ? 18u + s - 5u : s == 7u ? 22u : 40u; }
 static uint32_t velo_at_hi(uint32_t s) { return s < 5u ? VELO_HI_AT + s : s < 7u ? 20u + s - 5u : s == 7u ? 23u : 41u; }

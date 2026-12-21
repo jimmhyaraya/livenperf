@@ -102,100 +102,6 @@ static int ed_flash_stop(void) { return transport_busy(); }
 static int32_t ed_rv(const uint8_t *p) { return (int32_t)(p[0] | p[1] << 7) - 8192; }
 #include "../firmware/src/editor_yei.c"
 
-/* (0.5) J-TAPE's tapes: the user sample slot commands 11..15 as editor.c handles them (BEGIN erases the header sector,
- * WRITE erases a 4 KiB sector when it reaches its start, END checks the header and the data's CRC and writes the
- * header last, then the slot is scanned), on host_slots as a NOR flash. Only USR1 / USR2 have flash (the SMK). */
-static uint32_t mk_unpack7(const uint8_t *a, uint32_t na, uint8_t *out, uint32_t max)
-{
-    uint32_t n = 0;
-    while (na && n < max) {
-        uint32_t m = *a++, j, k;
-        na--;
-        k = na > 7u ? 7u : na;
-        if (!k || n + k > max || (m >> k))
-            return 0;
-        for (j = 0; j < k; j++, na--)
-            out[n++] = (uint8_t)(*a++ | ((m >> j) & 1u) << 7);
-    }
-    return na ? 0u : n;
-}
-static int mock_smp(uint32_t cmd, const uint8_t *a, uint32_t na)
-{
-    uint8_t *fl = (uint8_t *)host_slots, buf[512];
-    uint32_t k = na ? a[0] : 99u, i;
-    if (cmd < 11u || cmd > 15u)
-        return 0;
-    if (cmd == 15u) {                                  /* SMP_INFO */
-        ed_b(SMP_USER_SLOTS);
-        ed_b(SMP_USER_SIZE / 1024u);
-        for (i = 0; i < SMP_USER_SLOTS; i++) {
-            const smp_user_hdr_t *h = (const smp_user_hdr_t *)smp_user_xip(i);
-            char nm[9] = {0};
-            uint32_t j;
-            ed_b(usr_nz[i]);
-            for (j = 0; usr_nz[i] && j < 8u; j++)
-                nm[j] = h->name[j] >= 32 && h->name[j] < 127 ? h->name[j] : 0;
-            ed_str(nm, 8);
-            ed_b(usr_nz[i] ? (h->data_len + 1023u) / 1024u : 0u);
-        }
-        return 1;
-    }
-    if (k >= SMP_USER_SLOTS)
-        return 0;
-    if (cmd == 11u || cmd == 14u) {                    /* SMP_BEGIN / SMP_ERASE */
-        ed_b(k);
-        if (k >= 2u) {
-            ed_b(1);
-            return 1;
-        }
-        usr_nz[k] = 0;
-        memset(fl + k * SMP_USER_SIZE, 0xFF, cmd == 14u ? SMP_USER_SIZE : 0x1000u);
-        smp_user_scan(k);
-        ed_b(0);
-        return 1;
-    }
-    if (cmd == 12u) {                                  /* SMP_WRITE */
-        uint32_t off = na >= 5u ? (uint32_t)a[1] | (uint32_t)a[2] << 7 | (uint32_t)a[3] << 14 : 0u, rc = 0;
-        uint32_t len = na >= 5u ? mk_unpack7(a + 4, na - 4u, buf, 256u) : 0u;
-        if (off < SMP_USER_DATA || (off & 0xFFu) || !len || off + len > SMP_USER_SIZE)
-            rc = 1;
-        else if (usr_nz[k] || k >= 2u)
-            rc = 4;
-        else {
-            if (!(off & 0xFFFu))
-                memset(fl + k * SMP_USER_SIZE + off, 0xFF, 0x1000u);
-            for (i = 0; i < len; i++)
-                fl[k * SMP_USER_SIZE + off + i] &= buf[i];
-        }
-        ed_b(k), ed_b(off), ed_b(off >> 7), ed_b(off >> 14), ed_b(rc);
-        return 1;
-    }
-    {                                                  /* SMP_END */
-        const smp_user_hdr_t *h = (const smp_user_hdr_t *)buf;
-        uint32_t rc = 0;
-        ed_b(k);
-        if (k >= 2u)
-            rc = 4;
-        else if (na < 2u || mk_unpack7(a + 1, na - 1u, buf, sizeof(smp_user_hdr_t)) != sizeof(smp_user_hdr_t))
-            rc = 1;
-        else if (h->magic != SMP_USER_MAGIC || h->version != 1 || !h->nz || h->nz > 16u ||
-                 h->data_len > SMP_USER_SIZE - SMP_USER_DATA)
-            rc = 2;
-        else if (usr_nz[k])
-            rc = memcmp(h, smp_user_xip(k), sizeof *h) ? 2u : 0u;
-        else if (st_crc32(smp_user_xip(k) + SMP_USER_DATA, h->data_len) != h->crc)
-            rc = 3;
-        else {
-            for (i = 0; i < sizeof(smp_user_hdr_t); i++)
-                fl[k * SMP_USER_SIZE + i] &= buf[i];
-            smp_user_scan(k);
-            rc = usr_nz[k] ? 0u : 5u;
-        }
-        ed_b(rc);
-        return 1;
-    }
-}
-
 static void reply(uint32_t cmd)
 {
     static const uint8_t h[5] = {0xF0, 0x7D, 0x46, 0x4C, 0};
@@ -214,7 +120,6 @@ int main(int argc, char **argv)
     int ch, in = 0;
     (void)argc; (void)argv;
     memset(nor, 0xFF, sizeof nor);
-    memset(host_slots, 0xFF, sizeof host_slots);
     song.sel = 0;
     set_engine_of(TSEL, ENGI_JUNO);
     yei_store_init();
@@ -235,7 +140,7 @@ int main(int argc, char **argv)
         if (f[3] == 1 && n == 4) {                     /* INFO: the version string only (the mock) */
             ed_str("FELUCCA " FELUCCA_VERSION, 24);
             reply(1);
-        } else if (mock_smp(f[3], f + 4, n - 4) || ed_yei_handle(f[3], f + 4, n - 4))
+        } else if (ed_yei_handle(f[3], f + 4, n - 4))
             reply(f[3]);
     }
     return 0;

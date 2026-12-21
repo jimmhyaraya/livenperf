@@ -15,7 +15,7 @@
  * and the few knobs that are more than one parameter). show: 0 the value as 0.0 .. 10.0 over [max(0, min), max] (a
  * depth that is signed underneath turns one way only, as Jr-106's), 1 the engine's enum names (desc; an F_ENUM
  * parameter always shows its names), 2 signed (-10.0 .. +10.0 over [min, max], the bar from its centre). (0.5) 3 signed, its value
- * in the engine's own words (J-TAPE's TUNE: -7 ST).
+ * in the engine's own words (a TUNE in semitones: -7 ST).
  * lab "" (or 0): an empty knob (no bar, the knob does nothing).
  * pad_lit: 0 off (dim: a tenth of the colour), 1 on (the colour), 2..100 that percentage (J-106's RANGE: 33 / 66 / 1) */
 #pragma once
@@ -52,7 +52,7 @@ typedef struct yei_panel {
     const char *(*status)(void);
     const char *seq_name[2];        /* (Yei 0.4, QA UI-05) what SEQ (held) and SEQ PLAY do, on the PADS page */
 } yei_panel_t;
-extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PTAPE;   /* yei_panels_*.c */
+extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
 
 /* yei_knob_t.param past the track's parameters (P_COUNT < 128): the knobs that are not one track parameter */
@@ -82,7 +82,8 @@ static const uint8_t JR_CRG[8] = {20, 18, 19, 22, 17, 23, 21, 16};   /* eng_whee
 #define YEI_GSIZE 64u
 enum { YEI_GA, YEI_GB, YEI_GC, YEI_GD, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GU, YEI_GZ, YEI_GH, YEI_GR, YEI_GT, YEI_NGRP };
 /* (0.4: J-CZ1 Z and J-B3 H after U, so no number before them moves: U stays 512..575; Z 576.., H 640..) */
-/* (0.5: J-BEAT's R after H: 704..767; J-TAPE's T after R: 768..831) */
+/* (0.5: J-BEAT's R after H: 704..767; J-TAPE's T after R: 768..831, its synth left in 0.6 (Jim): T stays, empty,
+ * so the store's keys and order chunks stay as 0.5 wrote them) */
 #define YEI_NPRESET (YEI_NGRP * YEI_GSIZE)          /* 832 numbers, 0..831 */
 #define YEI_NONE 0xFFFFu                             /* no preset number (a sound from elsewhere) */
 #define YEI_NOENG 0xFFu                              /* a group without an engine (U; one not in this build) */

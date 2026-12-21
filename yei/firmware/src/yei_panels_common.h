@@ -239,7 +239,7 @@ static void ypn_swap(int own)
         ypn_swapped = 0;
 }
 /* (0.5, QA JT-01) a pad about to switch the parameter a SEQ switch has on: the switch off first, the preset's own
- * value back (so the pad's off / on keeps that one, not the switch's: J-TAPE WARP then pad WOW) */
+ * value back (so the pad's off / on keeps that one, not the switch's) */
 static void ypn_release(track_t *t, uint32_t id)
 {
     uint32_t w;
