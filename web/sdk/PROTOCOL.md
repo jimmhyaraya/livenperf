@@ -6,8 +6,9 @@ In CONTROL mode the SMK-37 running LIVEnPERF makes no sound. It sends what its k
 faders, wheels, buttons and pedal do as MIDI, and it shows what a host sends back: pad colours,
 button lights, text, transport state, and the name and value of the control being moved.
 
-The host can be another LIVEnPERF unit (an FM-1, another SMK-37, the VIBE), which understands all
-of this without any setup, or any software that speaks MIDI: a DAW, a script, a web page. A test
+The host is the firmware the SMK-37 controls: another LIVEnPERF unit (an FM-1, another SMK-37,
+the VIBE), which understands all of this without any setup, or a firmware written for the TRAWÜN
+box or other hardware that speaks MIDI. A test
 page that plays the host's part in the browser is in this folder (`index.html`).
 
 ## 1. Entering and leaving CONTROL mode
@@ -65,10 +66,10 @@ The CC follows the knob's role, so it stays the same if the SMK's knob layout ch
 
 Two modes, GLO > BUTTON MAP > KNOBS:
 
-- **REL** (default, for a LIVEnPERF host): relative steps, two's complement. 1 to 63 is that many steps
+- **REL** (default): relative steps, two's complement. 1 to 63 is that many steps
   up, 65 to 127 is 128 minus the value steps down.
-- **ABS** (for a DAW): each knob keeps its own value, 0 to 127, starting at 64, and sends it. When the
-  host sends the same CC back on channel 16 (a DAW's feedback or automation), the knob takes that
+- **ABS**: each knob keeps its own value, 0 to 127, starting at 64, and sends it. When the host sends
+  the same CC back on channel 16 (its own value of that parameter), the knob takes that
   value, so the next turn continues from it.
 
 ### 3.5 Faders (channel 16)
@@ -136,8 +137,7 @@ The screen identifies each continuous control by an id, used by VALUE and COLOR 
 
 All host messages are SysEx: `F0 7D 4C 50 cc data F7`. `7D` is the MIDI "non-commercial" ID;
 `4C 50` ("LP") marks LIVEnPERF. Every data byte is 0 to 127. Any of these frames tells the SMK
-that a host is present. After 5 seconds without one, the screen shows NO HOST (DAW MODE when the
-knobs are ABS) and the pads show a dim fixed palette. A pad or button being pressed always lights.
+that a host is present. After 5 seconds without one, the screen shows NO HOST and the pads show a dim fixed palette. A pad or button being pressed always lights.
 
 | cc | Name | Data |
 |---|---|---|
