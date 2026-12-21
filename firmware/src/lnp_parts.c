@@ -1508,16 +1508,28 @@ UI_SMALL static void lnp_say_saved(const char *a)        /* a save's result */
 }
 static uint8_t lnp_sh_keep;                              /* (2.3.2, the coordinator, QA DISEÑO-2) SAVE held's message
                                                           * stays while SAVE is down, its whole time from the release
-                                                          * (lnp_save_held sets it; lnp_mq_poll) */
+                                                          * (lnp_save_held and SAVE held's other answers set it 1;
+                                                          * lnp_mq_poll) */
+static uint8_t lnp_sh_t, lnp_sh_at, lnp_sh_arm;          /* (2.4, QA B-1, B-2) its time and its question's, as said */
+static char lnp_sh_txt[sizeof ui.msg];                   /* its text: another message over it ends the keep */
 UI_SMALL static void lnp_mq_poll(void)                   /* (lnp_poll, every frame) */
 {
     if (lnp_sh_keep) {
-        if (panel.btn[B_SAVE] >= FM1_NBTN || !((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u)) {
-            lnp_sh_keep = 0;
-        } else if (ui.msg_t) {
-            uint8_t d = lnp_msg_dur(ui.msg);
-            if (ui.msg_t < d)
-                ui.msg_t = d;
+        if (panel.btn[B_SAVE] >= FM1_NBTN || !((fm1_in.buttons >> panel.btn[B_SAVE]) & 1u) || !ui.msg_t ||
+            (lnp_sh_keep == 2u && !str_eq(ui.msg, lnp_sh_txt))) {
+            lnp_sh_keep = 0;                             /* (released; or another message said: not kept, QA B-2) */
+        } else {
+            if (lnp_sh_keep == 1u) {                     /* (the frame it was said: what it is, how long) */
+                uint8_t d = lnp_msg_dur(ui.msg);
+                str_cpy(lnp_sh_txt, ui.msg, sizeof lnp_sh_txt);
+                lnp_sh_t = ui.msg_t > d ? ui.msg_t : d;
+                lnp_sh_arm = ui.arm, lnp_sh_at = ui.arm_t, lnp_sh_keep = 2u;
+            }
+            if (ui.msg_t < lnp_sh_t)
+                ui.msg_t = lnp_sh_t;
+            if (lnp_sh_arm && ui.arm == lnp_sh_arm && ui.arm_t < lnp_sh_at)
+                ui.arm_t = lnp_sh_at;                    /* (its question, STORE ... IN n BANKS: still a question at
+                                                          * the release, its whole time; QA B-1) */
         }
     }
     if (!lnp_mq2[0] || ui.msg_t)

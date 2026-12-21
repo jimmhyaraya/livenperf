@@ -413,6 +413,14 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_231s_${b%%:*}" tests/lnp_231s_test.c -lm &&
     run "LIVEnPERF 2.3.1 (${b%%:*}): SAVE held: the preset on its pages (U01 new or its own, asked over other banks), else the bank; two messages; their times" "$OUT/lnp_231s_${b%%:*}"
 done
+# LIVEnPERF 2.4 (Jim 2026-12-21: one 2.4): SAVE held's answers kept while SAVE is down (GLO, STOP TO SAVE, the store
+# question with its yes), not another message; a knob under a notice of what was not kept; every USER groove full and
+# the GRID emptied; the SMK's PARA on ALL PRESETS opens PUT IN BANK
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_24_${b%%:*}" tests/lnp_24_test.c -lm &&
+    run "LIVEnPERF 2.4 (${b%%:*}): SAVE held's answers kept, a knob under a notice, USER grooves full + GRID emptied, PUT IN" "$OUT/lnp_24_${b%%:*}"
+done
 # LIVEnPERF 2.3 (UX bateria-propuesta-2.3): the drums' branch, FM-1 and SMK-37, ASan + UBSan: GROOVE's KNOB 1 loads (OFF,
 # KEYS, the grooves), the GRID the bank's groove or what to do, EDITED and SAVE held into a USER, NOT SAVED before the
 # groove changes, KNOB 4 STORE / CLEAR, HOME back where the drums were opened (four ways), SEQ round the four pages

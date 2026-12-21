@@ -1,0 +1,246 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* LIVEnPERF 2.4 (Jim 2026-12-21: one 2.4, the list), FM-1 and SMK-37, ASan + UBSan.
+ *   A1 QA B-1: SAVE held's other answers (GLO SAVES ITSELF, STOP TO SAVE) kept while SAVE is down, their whole time
+ *      from the release
+ *   A2 QA B-1: STORE USER 1 IN 2 BANKS kept while held: still a question at the release, its whole time; SAVE tapped
+ *      then stores
+ *   A3 QA B-2: another message said while SAVE is down (a knob): not kept, its own time
+ *   A4 QA B-3: a STAGE knob turned during EMPTY GRID NOT SAVED: the notice stays, the knob turned
+ *   A5 QA B-5: every USER groove full, the GRID emptied: SAVE held saves the bank (NO DRUM HITS), GLO / SAVE enters SHOW
+ *   A6 the SMK's PARA (SAVE) on ALL PRESETS' row, KNOB 4 PUT IN: PUT IN BANK's places open
+ */
+#define LNP_ATUN 1
+#define LNP_VIEW 1
+#define LNP_NO_CALIB 1
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/wait.h>
+#include "editor_host.c"
+
+#if BOARD_SMK37
+static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_smk_poll(); lnp_poll(); } }
+static void bdown(uint32_t b) { fm1_in.buttons |= 1u << panel.btn[b]; fm1_in.pressed |= 1u << panel.btn[b]; fm1_press_ms = fm1_ms; }
+static void bup(uint32_t b) { fm1_in.buttons &= ~(1u << panel.btn[b]); fm1_in.released |= 1u << panel.btn[b]; }
+#define ENC_ADD(e, s) (fm1_in.enc_steps[panel.enc[e]] = (int16_t)(fm1_in.enc_steps[panel.enc[e]] + (s)))
+#else
+static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_poll(); } }
+static void bdown(uint32_t b) { fm1_in.buttons |= 1u << panel.btn[b]; edges_btn |= 1u << panel.btn[b]; }
+static void bup(uint32_t b) { fm1_in.buttons &= ~(1u << panel.btn[b]); }
+#define ENC_ADD(e, s) (encs[panel.enc[e]] += (s))
+#endif
+static void press(uint32_t b) { bdown(b); frames(3); bup(b); frames(3); }
+static void hold(uint32_t b) { bdown(b); frames(90); bup(b); frames(3); }   /* (1.4 s: SAVE held) */
+static void knob(uint32_t e, int32_t s) { ENC_ADD(e, s); frames(3); fm1_ms += 500; frames(2); }
+static void knob_now(uint32_t e, int32_t s) { ENC_ADD(e, s); frames(1); }   /* (a turn: no rest after) */
+static uint32_t page_of(uint32_t graph)
+{
+    uint32_t i;
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].graph == graph)
+            return i;
+    return 0xFFu;
+}
+static uint32_t g_now(void) { return lnp_stage ? 0xFFFFu : ui.home ? 0xFFFEu : cur_page()->graph; }
+static void stage(void) { lnp_stage = 1; ui.home = 0; ui.force = 1; frames(4); ui.msg_t = 0; }
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { printf("FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); \
+                           fails++; } } while (0)
+#define FORK(...) do { int st_; fflush(stdout); pid_t p_ = fork(); if (!p_) { fails = 0; __VA_ARGS__; fflush(stdout); \
+                       _exit(fails ? 1 : 0); } waitpid(p_, &st_, 0); if (!WIFEXITED(st_) || WEXITSTATUS(st_)) fails++; } while (0)
+static const char *col_val(uint32_t c, int lb)      /* KNOB c's column as drawn now: its label or value */
+{
+    ui.force = 1, frames(1);
+    return !lnp_view_cols_now() ? "?" : lb == 2 ? lnp_view.col[c].un : lb ? lnp_view.col[c].lb : lnp_view.col[c].val;
+}
+static int foot_is(const char *t, uint32_t k, uint32_t n)
+{
+    ui.force = 1, frames(1);
+    return lnp_view_foot_now() && !strcmp(lnp_view.title, t) && lnp_view.k == k && lnp_view.n == n;
+}
+static int ink_at(const char *s, int32_t x0, int32_t y0, uint16_t c)   /* this text's ink on the screen there */
+{
+    int32_t x, y, ok = 1, ink = 0;
+    cv_begin(240, 18, C_BLACK);
+    cv_text(x0, 0, &FONT_S, s, c);
+    for (y = 0; y < 18 && y0 + y < 240; y++)
+        for (x = 0; x < 240; x++) {
+            uint16_t a = cv_px[y * 240 + x], b = screen[(y0 + y) * 240 + x];
+            if (a != C_BLACK)
+                ink++, ok &= a == b || a == swap16(b);
+        }
+    return ok && ink > 10;
+}
+static void drums_to(uint32_t ix)                    /* the bank's drums: 0 OFF, 1 KEYS, 1 + g (as loaded, cut) */
+{
+    lnp_scn[0].drum = (uint8_t)(ix ? (ix - 1u) << 1 | 1u : 0u);
+    lnp_scene_apply(0, 1);
+    frames(2);
+}
+static uint32_t steps_on(void)                       /* the drum steps' hits */
+{
+    uint32_t i, l, n = 0;
+    for (i = 0; i < NSTEP; i++)
+        for (l = 0; l < DRUM_LANES; l++)
+            n += dstep_has(&TDRUM->dstep[i], l) != 0;
+    return n;
+}
+static void grid_edit(void)                          /* on the GRID: the hit under the cursor turned over (KNOB 3) */
+{
+    knob(EN_K3, dstep_has(&TDRUM->dstep[drum_cursor], drum_lane) ? -1 : 1);
+}
+static char tt[32];
+static const char *grid_title(void) { lnp_grid_title(tt); return tt; }
+static int msg_is(const char *m) { return ui.msg_t && !strcmp(ui.msg, m); }
+static void users_clear(void)
+{
+    uint32_t s;
+    for (s = 0; s < LNP_UGR; s++)
+        if (lnp_ugr(s))
+            lnp_ugr_save(s, 1);
+}
+
+static void to_edit(void)                            /* the selected track's EDIT 1 (a preset's own page) */
+{
+    lnp_stage = 0, ui.home = 0, ui.menu = 0;
+    track_select(0);
+    open_family(FAM_EDIT);
+    frames(3);
+    ui.msg_t = 0;
+}
+static void edit_e0(void) { static int d = 5; knob(EN_K1, d); d = -d; }   /* (back and forth: never at its end) */
+static uint32_t place0(void) { return lnp_tsnd[0]; }
+static void msg_next(void) { ui.msg_t = 1; frames(2); }   /* (the first message gone by itself: the second) */
+
+int main(void)
+{
+    harness_init();
+    frames(10);
+#if BOARD_SMK37
+    frames(30);
+    if (lnp_gd) {                                         /* (the SMK's first power-on guide: closed) */
+        bdown(B_HOME); frames(1); bdown(B_SAVE); frames(2); bup(B_SAVE); bup(B_HOME); frames(4);
+    }
+#endif
+    CHECK(lnp_cur != LNP_NONE, "a bank loaded");
+
+    FORK(uint32_t f;                                      /* A1 GLO */
+         stage(); press(B_GLO); frames(3); ui.msg_t = 0;
+         CHECK(lnp_in_glo(), "A1: GLO open");
+         bdown(B_SAVE); frames(300);                      /* (6 s held) */
+         CHECK(msg_is("GLO SAVES ITSELF"), "A1: 6 s held: GLO SAVES ITSELF still shown (%s)", ui.msg_t ? ui.msg : "");
+         bup(B_SAVE); frames(2);
+         CHECK(msg_is("GLO SAVES ITSELF") && ui.msg_t + 3u >= UI_MSG_T, "A1: released: its whole time (%u)", ui.msg_t);
+         for (f = 0; f < UI_MSG_T + 3u; f++) frames(1);
+         CHECK(!msg_is("GLO SAVES ITSELF"), "A1: then gone"));
+    FORK(stage(); song.playing = 1;                       /* A1 playing */
+         bdown(B_SAVE); frames(200);
+         CHECK(msg_is("STOP TO SAVE"), "A1: playing, 4 s held: STOP TO SAVE still shown (%s)", ui.msg_t ? ui.msg : "");
+         bup(B_SAVE); frames(2);
+         CHECK(msg_is("STOP TO SAVE") && ui.msg_t + 3u >= UI_MSG_T, "A1: released: its whole time (%u)", ui.msg_t);
+         song.playing = 0);
+
+    FORK(uint32_t a = lnp_cur, b = LNP_SONGS, k;          /* A2 */
+         users_clear();
+         for (k = 0; k < LNP_SONGS; k++)
+             if (k != a && lnp_used(k)) {
+                 b = k;
+                 break;
+             }
+         stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         hold(B_SAVE);
+         lnp_load_now(b); frames(3);
+         drums_to(LNP_NGROOVE + 2u);
+         stage(); hold(B_SAVE);
+         lnp_load_now(a); frames(3);
+         stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         bdown(B_SAVE); frames(300);                      /* (6 s held: longer than the question's 3.5 s) */
+         CHECK(msg_is("STORE USER 1 IN 2 BANKS") && ui.arm, "A2: 6 s held: still asked (%s, arm %u)",
+               ui.msg_t ? ui.msg : "", ui.arm);
+         bup(B_SAVE); frames(2);
+         CHECK(msg_is("STORE USER 1 IN 2 BANKS") && ui.arm && ui.arm_t + 3u >= UI_ARM_T && ui.msg_t + 3u >= UI_ARM_T,
+               "A2: released: the question's whole time (%u %u)", ui.msg_t, ui.arm_t);
+         frames(UI_ARM_T / 2u);
+         press(B_SAVE);
+         CHECK(!lnp_grv_edited() && msg_is("GRV USER 1 + BANK SAVED"), "A2: SAVE tapped: stored (%s)",
+               ui.msg_t ? ui.msg : ""));
+
+    FORK(stage(); bdown(B_SAVE); frames(100);             /* A3 */
+         CHECK(msg_is("BANK SAVED"), "A3: BANK SAVED (%s)", ui.msg_t ? ui.msg : "");
+         knob(EN_K2, 3);
+         CHECK(ui.msg_t && !msg_is("BANK SAVED"), "A3: the knob's value said (%s)", ui.msg_t ? ui.msg : "");
+         frames(150);
+         CHECK(!ui.msg_t || ui.msg_t <= UI_MSG_T, "A3: its own time, not held (%u)", ui.msg_t);
+         bup(B_SAVE); frames(2));
+
+    FORK(int16_t f0;                                      /* A4 */
+         stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         memset(TDRUM->dstep, 0, sizeof TDRUM->dstep); frames(2);
+         stage(); lnp_ask = 1; ui.force = 1; frames(2);
+         press(B_GLO);
+         CHECK(lnp_show && msg_is("EMPTY GRID NOT SAVED"), "A4: SHOW, said (%s)", ui.msg_t ? ui.msg : "");
+         f0 = song.g[G_FILT];
+         knob_now(EN_K1, 5); frames(2);
+         CHECK(msg_is("EMPTY GRID NOT SAVED") && song.g[G_FILT] != f0, "A4: the notice stays, FILTER turned (%s, %d)",
+               ui.msg_t ? ui.msg : "", song.g[G_FILT]);
+         lnp_show = 0; song.playing = 0);
+    FORK(stage(); knob_now(EN_K1, 5); frames(2);          /* A4's control: a knob's value said */
+         CHECK(ui.msg_t && !strncmp(ui.msg, "FILTER", 6), "A4: control: FILTER said (%s)", ui.msg_t ? ui.msg : ""));
+
+    FORK(uint32_t i; lnp_song_t was;                      /* A5 */
+         for (i = 0; i < LNP_UGR; i++)
+             lnp_ugr_save(i, 0);
+         drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         memset(TDRUM->dstep, 0, sizeof TDRUM->dstep); frames(2);
+         stage(); song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 7);
+         memcpy(&was, lnp_song(lnp_cur), sizeof was);
+         hold(B_SAVE);
+         CHECK(msg_is("NO DRUM HITS") && memcmp(&was, lnp_song(lnp_cur), sizeof was), "A5: SAVE held: the bank saved (%s)",
+               ui.msg_t ? ui.msg : ""));
+    FORK(uint32_t i;                                      /* A5 SHOW */
+         for (i = 0; i < LNP_UGR; i++)
+             lnp_ugr_save(i, 0);
+         drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         memset(TDRUM->dstep, 0, sizeof TDRUM->dstep); frames(2);
+         stage(); lnp_ask = 1; ui.force = 1; frames(2);
+         press(B_GLO);
+         CHECK(lnp_show && msg_is("EMPTY GRID NOT SAVED"), "A5: SHOW entered (show %u, %s)", lnp_show, ui.msg_t ? ui.msg : "");
+         lnp_show = 0; song.playing = 0);
+
+    FORK(uint32_t i;                                      /* A6 */
+         stage(); track_select(0); frames(2);
+         lnp_open_graph(GR_BROWSE);
+         lnp_stage = 0, ui.home = 0, ui.menu = 0, ui.msg_t = 0;
+         lnp_bsel = lnp_bnext(0, 1); lnp_act = 0; ui.force = 1; frames(3);
+         printf("A6: graph %u act %u acts g %u\n", cur_page()->graph, lnp_act, lnp_brw_g());
+         press(B_SAVE);
+         i = lnp_pon_on();
+         CHECK(i, "A6: PUT IN BANK's places open (graph %u, usub %u, msg %s)", cur_page()->graph, lnp_usub,
+               ui.msg_t ? ui.msg : ""));
+
+#if BOARD_SMK37
+    FORK(uint32_t r;                                      /* A6, as QA: STAGE, PARA, > >, PARA */
+         stage(); press(B_SAVE); frames(10);
+         for (r = 0; r < 2u; r++) {
+             fm1_in.buttons |= 1u << SMK_BTN_RIGHT; fm1_in.pressed |= 1u << SMK_BTN_RIGHT; fm1_press_ms = fm1_ms; frames(3);
+             fm1_in.buttons &= ~(1u << SMK_BTN_RIGHT); fm1_in.released |= 1u << SMK_BTN_RIGHT; frames(10);
+         }
+         printf("A6 smk: graph %u bsel %u act %u g %u\n", cur_page()->graph, lnp_bsel, lnp_act, lnp_brw_g());
+         ui.msg_t = 0;
+         press(B_SAVE); frames(5);
+         CHECK(lnp_pon_on(), "A6 smk: PUT IN BANK's places open (graph %u, usub %u, msg %s)", cur_page()->graph, lnp_usub,
+               ui.msg_t ? ui.msg : "");
+         {
+             char nm[16], hd[28];
+             lnp_up_name(nm);
+             str_cpy(hd, "PUT ", sizeof hd);
+             str_cpy(hd + 4, nm, 13);
+             str_cpy(hd + str_len(hd), " IN BANK", sizeof hd - str_len(hd));
+             ui.force = 1; frames(2);
+             CHECK(ink_at(hd, 120 - (int32_t)text_w(&FONT_S, hd) / 2, Y_GRAPH + 4, C_WHITE), "A6 smk: \"%s\" on the screen", hd);
+         });
+#endif
+    printf("lnp_24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
+    return fails != 0;
+}

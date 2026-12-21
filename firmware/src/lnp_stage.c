@@ -1069,6 +1069,25 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
 /* the STAGE's knobs, in rehearsal and Show (Jim, 2026-12-04): 1 FILTER (the DJ filter, G_FILT: left low-pass, right
  * high-pass), 2 SPACE (both THROWs held that far, fx_space), 3 DUST (G_DUST), 4 PUNCH (the punch-in effect the
  * pedal's PUNCH holds). A song loaded starts them clean (lnp_load_now); the value shows as a message */
+UI_SMALL static int lnp_msg_has(const char *w)          /* the message shown says w */
+{
+    uint32_t i, j;
+    if (!ui.msg_t)
+        return 0;
+    for (i = 0; ui.msg[i]; i++) {
+        for (j = 0; w[j] && ui.msg[i + j] == w[j]; j++)
+            ;
+        if (!w[j])
+            return 1;
+    }
+    return 0;
+}
+/* (2.4, QA B-3) a notice of what was not kept (EMPTY GRID NOT SAVED, PRESET NOT STORED, ...) is not covered by a
+ * STAGE knob's value: the value is turned, its bar shows it; a question (AGAIN) is not held */
+UI_SMALL static int lnp_msg_loss(void)
+{
+    return (lnp_msg_has("NOT SAVED") || lnp_msg_has("NOT STORED")) && !lnp_msg_has("AGAIN");
+}
 UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
 {
     char b[24];
@@ -1099,7 +1118,8 @@ UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
         str_cpy(b + 6, PUNCH_NAME[lnp_pfx], sizeof b - 6);
     }
     str_cpy(b + str_len(b), u, 3);
-    ui_message(b);
+    if (!lnp_msg_loss())
+        ui_message(b);
     ui.force = 1;
 }
 
@@ -1860,6 +1880,7 @@ UI_SMALL static void lnp_hold(uint32_t l, uint32_t d, uint32_t dt, uint8_t *used
     }
     if (l == LY_SONG && d && dt >= 1000u && !*used) {     /* SAVE held 1 s: the loaded song saved, its scenes too */
         *used = 1;
+        lnp_sh_keep = 1;                                 /* (2.4, QA B-1: every answer kept while SAVE is down) */
         if (lnp_in_glo())
             ui_message("GLO SAVES ITSELF");              /* (2.3, UX's GLO review 5.3 A: not in GLO, a page that does not
                                                           * show the bank; was BANK SAVED there. Its tap not run either;

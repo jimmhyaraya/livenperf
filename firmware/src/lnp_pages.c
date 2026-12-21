@@ -2866,10 +2866,21 @@ UI_SMALL static int lnp_grv_store(uint32_t slot)
 /* (2.3, UX D3) SAVE held, the GRID edited: the groove into a USER first (a factory one: the first free USER; a USER:
  * itself), the bank on it, then the bank saved as ever (lnp_stage.c). 0: stored, *u its number; else what to say,
  * the groove not stored (the steps as they are, nothing lost) */
+UI_SMALL static int lnp_grid_hits(void)                  /* the GRID has a hit (2.4) */
+{
+    uint32_t l, i, len = trk_len(TDRUM);
+    for (l = 0; l < DRUM_LANES; l++)
+        for (i = 0; i < len && i < NSTEP; i++)
+            if (dstep_has(&TDRUM->dstep[i], l))
+                return 1;
+    return 0;
+}
 UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
 {
     uint32_t g = lnp_drum_grv(), s;
     int rc;
+    if (!lnp_grid_hits())                                /* (2.4, QA B-5: emptied, no USER needed; every USER full */
+        return "NO DRUM HITS";                           /* said NO FREE USER GROOVE and stopped there) */
     if (g > LNP_NGROOVE) {
         s = g - LNP_NGROOVE - 1u;
     } else {
