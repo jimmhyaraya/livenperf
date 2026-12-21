@@ -108,6 +108,9 @@ a{color:var(--acc2)}
     <div class="row"><label>Id <select id="sVid"></select></label><label>Value <input type="number" id="nVv" min="0" max="127" value="64" style="width:70px"></label>
       <label><input type="checkbox" id="cBip"> bipolar</label></div>
     <div class="row"><label>Name|Text <input type="text" id="tVt" maxlength="20" value="CUTOFF|1.2 KHZ"></label><button id="bVal">Send (0A)</button></div>
+    <h2 style="margin-top:14px">Title</h2>
+    <div class="row"><label>Name <input type="text" id="tName" maxlength="12" value="LIVEnPERF"></label><button id="bName">Send (0C)</button></div>
+    <p class="note">The SMK shows "Name Controls" at the top. Sent with every refresh.</p>
     <p class="note">Taken only for the control the SMK shows: move it, then send within 2 s.</p>
   </section>
   <section class="wide">
@@ -195,7 +198,7 @@ function sendScreen(quiet) {
   sx(5, [4, ...ascii($("tPlace").value)], quiet);
   sx(6, [bpm >> 7, bpm & 127, $("cShow").checked ? 1 : 0, 0, 0, fl, 0, 0], quiet);
 }
-function refresh() { sx(7, [1, 0]); sendPads(); sx(4, lights); sendScreen(); }
+function refresh() { sx(7, [1, 0]); sx(12, ascii($("tName").value.slice(0, 12))); sendPads(); sx(4, lights); sendScreen(); }
 function value(id, v, bip, name, text) { sx(10, [id, v, bip ? 1 : 0, ...ascii(`${name}|${text}`)]); }
 
 /* what the SMK sends */
@@ -301,6 +304,7 @@ $("bScreen").onclick = () => sendScreen(false);
 $("bCol").onclick = () => sx(11, [+$("sCol").value, ...hexRgb($("cCol").value)]);
 $("bColOff").onclick = () => sx(11, [+$("sCol").value, 0, 0, 0]);
 $("bVal").onclick = () => sx(10, [+$("sVid").value, +$("nVv").value, $("cBip").checked ? 1 : 0, ...ascii($("tVt").value)]);
+$("bName").onclick = () => sx(12, ascii($("tName").value.slice(0, 12)));
 $("bClear").onclick = () => $("log").textContent = "";
 setInterval(() => {                                  /* the host's part: everything again every 2 s */
   status();

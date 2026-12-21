@@ -122,7 +122,8 @@ int main(void)
     fm1_ms += 2100, ui.force = 1, lnp_ctl_draw();
     CHECK(!strcmp(screen[2], "CONTROL STATE") && !strcmp(screen[4], "MOVE ANY CONTROL"),
           "no receiver: CONTROL STATE (2.4, Jim; was NO HOST) (%s / %s)", screen[2], screen[4]);
-    CHECK(!strcmp(screen[6], "HOLD PATCH+PARA: SYNTH"), "NO HOST: the way out said (%s)", screen[6]);
+    CHECK(!screen[6][0] && !strcmp(screen[0], "LIVEnPERF Controls"), "the title; the way out not shown (2.4, Jim) (%s / %s)",
+          screen[0], screen[6]);
     lnp_ctl_leds();
     CHECK(pad_rgb[8] != 0 && fm1_led[12] == 0, "dim pads, lights off");
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 1, 0, 127, 0, 0}, 8);
@@ -140,7 +141,7 @@ int main(void)
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 5, 5, 'F', 'I', 'L', 'T', 'E', 'R', ' ', '6', '4'}, 14);
     ui.force = 1, lnp_ctl_draw();
     CHECK(!strcmp(screen[2], "FILTER 64"), "the control touched (%s)", screen[2]);
-    CHECK(!strcmp(screen[6], "HOLD PATCH+PARA: SYNTH"), "touched: the way out said (%s)", screen[6]);
+    CHECK(!screen[6][0], "touched: the way out not shown (2.4) (%s)", screen[6]);
     fm1_ms += 2100, ui.force = 1, lnp_ctl_draw();
     CHECK(strcmp(screen[2], "FILTER 64") != 0, "gone after 2 s");
     fm1_ms += 5100, ui.force = 1, lnp_ctl_draw();
@@ -207,6 +208,11 @@ int main(void)
     ui.force = 1, lnp_ctl_draw();
     CHECK(!strcmp(screen[1], "VOL") && !strcmp(screen[2], "-6 DB") && !strcmp(screen[6], "CC 45  CH 16"),
           "a fader's VALUE (%s / %s / %s)", screen[1], screen[2], screen[6]);
+    /* NAME (2.4, 0C): another firmware's title */
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 12, 'T', 'R', 'A', 'W', 'U', 'N'}, 10);
+    fm1_ms += 2100, ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[0], "TRAWUN Controls"), "NAME: the title (%s)", screen[0]);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 12, 'L', 'I', 'V', 'E', 'n', 'P', 'E', 'R', 'F'}, 13);
     /* COLOR (2.4, 0B): one control, or all (127); 0 0 0 = the kind's */
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 11, 127, 127, 0, 0}, 8);
     CHECK(lnp_ctl_col[0] == RGB(254, 0, 0) && lnp_ctl_col[17] == RGB(254, 0, 0), "COLOR: all red");

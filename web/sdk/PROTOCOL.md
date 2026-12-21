@@ -14,8 +14,10 @@ page that plays the host's part in the browser is in this folder (`index.html`).
 ## 1. Entering and leaving CONTROL mode
 
 - On the SMK: GLO > BUTTON MAP > MODE > CONTROL, then PARA (SAVE) to confirm. The choice is kept
-  with the setlist, so the SMK starts in CONTROL mode at the next power-on.
-- To go back to the synth: hold PATCH + PARA (HOME + SAVE) for 2 seconds. The screen always says so.
+  with the setlist, so the SMK starts in CONTROL mode at every power-on until it is changed back.
+- To go back to the synth: hold PATCH + PARA (HOME + SAVE) for 2 seconds. The synth comes back with
+  all its banks, presets and settings; CONTROL mode only silences it.
+- The screen's title is "LIVEnPERF Controls". A host can put its own name there (SysEx 0C).
 - Going in, the SMK stops whatever was playing, sends its HELLO, and sends the wheels as they rest.
 - Going out, it releases everything it held at the host: note-offs for held keys and pads, the pedal
   up, every held button up, pitch bend centred and CC 1 at 0.
@@ -151,6 +153,7 @@ that a host is present. After 5 seconds without one, the screen shows CONTROL ST
 | 09 | WHEELS | no data: the SMK runs its wheel calibration screens (2.4) |
 | 0A | VALUE | `id value flags` then up to 20 ASCII characters `NAME|TEXT` (2.4) |
 | 0B | COLOR | `id r g b`: the bar colour of control id, or of every control with id 127 (2.4) |
+| 0C | NAME | 1 to 12 ASCII characters: the name in the screen's title, "NAME Controls" (2.4) |
 
 Light levels: 0 off, 1 glow, 2 medium, 3 on, 4 blinking (the SMK blinks it).
 
@@ -203,7 +206,13 @@ Example, KNOB 1 at the middle of a bipolar filter: `F0 7D 4C 50 0A 04 40 01 46 4
 
 A LIVEnPERF host sends VALUE for MASTER and KNOB 1 to 4, with the parameter's name, value and unit.
 
-### 4.4 COLOR (2.4)
+### 4.4 NAME (2.4)
+
+`F0 7D 4C 50 0C name F7`, for example `F0 7D 4C 50 0C 54 52 41 57 55 4E F7` shows "TRAWUN Controls".
+The name is kept until the SMK is switched off; a host sends it with its refresh after each HELLO.
+Until a host sends one, the title is "LIVEnPERF Controls".
+
+### 4.5 COLOR (2.4)
 
 `F0 7D 4C 50 0B id r g b F7`, colour 0 to 127 per channel, id 127 for every control. `0 0 0` goes
 back to the default (knobs in the highlight colour, faders cyan, wheels violet). Colours are kept
@@ -222,7 +231,7 @@ The SMK-37 has no LEDs on its knobs or faders, so the colour is shown on the scr
 
 ## 6. Compatibility
 
-- Firmware 2.0 to 2.3 speak this protocol without 09, 0A, 0B and without ABS knobs; they ignore
+- Firmware 2.0 to 2.3 speak this protocol without 09, 0A, 0B, 0C and without ABS knobs; they ignore
   those messages. A host for both sends VALUE and TEXT field 5.
 - A LIVEnPERF unit acting as host recognises the SMK by its HELLO and takes channel 16 as the
   controller's while it hears it, without changing its saved MIDI settings. After 5 seconds without

@@ -34,7 +34,9 @@
 #define SMK_LED_PLAY_RED 18u
 #define LNP_CTL_HOLD 2000u
 #define LNP_CTL_HOST 5000u
-#define LNP_CTL_EXIT "HOLD PATCH+PARA: SYNTH"          /* (2.3, QA mal-uso: CONTROL's only way out, said; 22 letters) */
+#define LNP_CTL_EXIT ""                                 /* (2.3, QA: the way out said; 2.4, Jim: not shown, PATCH + PARA
+                                                          * held 2 s still does it) */
+static char lnp_ctl_name[13] = "LIVEnPERF";             /* (2.4, Jim) the title: NAME Controls; SysEx 0C, its firmware's */
 #if LNP_ELITE
 #define LNP_CTL_MODEL 2u                                 /* (HELLO: 1 Pro, 2 Elite) */
 #else
@@ -243,6 +245,12 @@ static int lnp_ctl_frame(const uint8_t *p, uint32_t n)
         for (i = 0; i < 20u && i + 3u < n && p[i + 3u] >= 0x20u && p[i + 3u] <= 0x7Eu; i++)
             lnp_ctl_vtx[i] = (char)p[i + 3u];
         lnp_ctl_vtx[i] = 0;
+    } else if (c == 12u && n >= 1u) {                    /* (2.4) NAME: the title's name, 1..12 letters (RAM: sent with
+                                                          * HELLO's refresh; none: LIVEnPERF) */
+        for (i = 0; i < 12u && i < n && p[i] >= 0x20u && p[i] <= 0x7Eu; i++)
+            lnp_ctl_name[i] = (char)p[i];
+        if (i)
+            lnp_ctl_name[i] = 0;
     } else if (c == 11u && n >= 4u && (p[0] < LNP_CTL_NC || p[0] == 127u)) {   /* (2.4) COLOR: id (127 all), r g b */
         uint16_t col = (p[1] | p[2] | p[3]) ? RGB((p[1] & 127u) * 2u, (p[2] & 127u) * 2u, (p[3] & 127u) * 2u) : 0u;
         for (i = 0; i < LNP_CTL_NC; i++)
@@ -549,7 +557,9 @@ UI_SMALL static void lnp_ctl_draw(void)
     lnp_ctl_sig = sig << 1 | (lnp_ctl_sig & 1u), lnp_ctl_new = 0;
     if (cv != lnp_ctl_cvp)                               /* (2.4: one view to the other, the middle cleared) */
         lcd_fill(0, 30, 240, 180, C_BLACK), lnp_ctl_cvp = (uint8_t)cv;
-    draw_text_box(0, 4, 240, &FONT_S, "CONTROLLER", C_GRAY, 1);
+    str_cpy(b, lnp_ctl_name, 13);
+    str_cpy(b + str_len(b), " Controls", 10);
+    draw_text_box(0, 4, 240, &FONT_S, b, C_GRAY, 1);     /* (2.4, Jim: "LIVEnPERF Controls"; was CONTROLLER) */
     if (cv) {
         lnp_ctl_cdraw(nm, vt, bar, ccl);
     } else if (!h) {
