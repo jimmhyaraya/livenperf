@@ -430,7 +430,12 @@ static void sc_songs(void)
           peer_cmd("e 0 -6"); WAIT(150);                       /* K1 = MASTER (the peer's encoder 0) */
     AT(6) peer_q();
           CHECK(!strncmp(H.txt[5], "MASTER ", 7), "K1: the host's MASTER, sent back as TEXT 5 ('%s')", H.txt[5]);
-          CHECK(!strcmp(P.scr[2], H.txt[5]), "the SMK shows it big ('%s' / '%s')", P.scr[2], H.txt[5]);
+          {   /* (2.4, changed expectation: the host's VALUE before TEXT 5, the SMK shows its name and value apart,
+               * "MASTER" over "62%"; was the whole TEXT 5 big) */
+              char nv[140];
+              snprintf(nv, sizeof nv, "%s %s", P.scr[1], P.scr[2]);
+              CHECK(!strcmp(nv, H.txt[5]), "the SMK shows its name and value ('%s' / '%s')", nv, H.txt[5]);
+          }
           WAIT(2600);
     AT(7) peer_q();
           CHECK(!strcmp(P.scr[2], H.txt[0]), "2 s later the SMK shows the song again ('%s')", P.scr[2]);
