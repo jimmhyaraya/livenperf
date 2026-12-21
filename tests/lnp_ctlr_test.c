@@ -164,7 +164,7 @@ int main(void)
     text(3, "");
 
     /* someone changes the pads' or the knobs' mode on the keyboard: put back, everything lit again */
-    run(300), dv[0] = 0, in(1, 0xB6, 0x1E, 1), CHECK(HAS(" b6 1e 02|") && HAS(" b6 45 7f|")), run(15), CHECK(HAS(" 99 24 05|") && HAS(" b0 33 01|"));
+    run(300), dv[0] = 0, in(1, 0xB6, 0x1E, 1), run(15), CHECK(HAS(" b6 1e 02|") && HAS(" b6 45 7f|")), run(15), CHECK(HAS(" 99 24 05|") && HAS(" b0 33 01|"));
     dv[0] = 0, in(1, 0xB6, 0x1E, 2), in(1, 0xB6, 0x1D, 1), CHECK(!dv[0]);
     fw[0] = 0;
 
@@ -198,6 +198,18 @@ int main(void)
     FW(" bf 6a 7f| bf 6a 00| bf 6a 7f| bf 6a 00|");
     in(1, 0xB0, 0x6A, 127), run(150), in(1, 0xB0, 0x33, 127), in(1, 0xB0, 0x33, 0), in(1, 0xB0, 0x6A, 0);   /* EDIT + HOME */
     FW(" bf 6a 7f| bf 72 7f| bf 72 00| bf 6a 00|");
+    /* quicker than the wait (Auditor F4): EDIT still goes first; and a pad after GLO, another pair's button */
+    in(1, 0xB0, 0x6A, 127), run(45), in(1, 0xB0, 0x33, 127), in(1, 0xB0, 0x33, 0), in(1, 0xB0, 0x6A, 0);
+    FW(" bf 6a 7f| bf 72 7f| bf 72 00| bf 6a 00|");
+    in(1, 0xB0, 0x6B, 127), run(15), in(1, 0x99, 36, 9), in(1, 0x89, 36, 0), in(1, 0xB0, 0x6B, 0);
+    FW(" bf 6b 7f| 9f 24 09| 8f 24 00| bf 6b 00|");
+    in(1, 0xB0, 0x6A, 127), run(15), in(1, 0xB0, 0x68, 127), FW(" bf 6a 7f|"), run(150), FW(" bf 6e 7f|");
+    in(1, 0xB0, 0x68, 0), in(1, 0xB0, 0x6A, 0), FW(" bf 6e 00| bf 6a 00|");
+    /* a device that keeps reporting another mode is answered twice a second, not each time */
+    n = (int)c.n_dev;
+    for (i = 0; i < 100; i++)
+        in(1, 0xB6, 0x1D, 5), run(15);
+    CHECK((int)c.n_dev - n < 4 * (6 + 16 + 12 + 5));
     ctlr_close(&c, 1);
 
     /* anything at all from the device or the firmware: no crash (ASan, UBSan) */

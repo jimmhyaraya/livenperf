@@ -117,13 +117,13 @@ static void lk_text(ctlr *c, const char l[3][21])
     lk_sx(c, m, 3);
 }
 /* Shift and a pad, or Arp, change the pads' or the knobs' mode on the unit itself, and it says so [G]: put back, and all
- * the lights again (the new mode came with its own) */
+ * the lights again (the new mode came with its own), at ctlr_tick */
 static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
 {
     if (role != CTLR_CTL || n < 3 || b[0] != 0xB6 || (b[1] != 0x1D && b[1] != 0x1E))
         return 0;
     if (b[2] != (b[1] == 0x1E ? 2 : c->opt ? 2 : 1))
-        lk_modes(c), c->paint = 1;
+        c->remode = 1;
     return 1;
 }
 
@@ -183,13 +183,14 @@ static const ctlr_led lkmini_led[] = {
     { CB_ENV, CTLR_LPAD + 6, CL_NOGRID }, { CB_LFO, CTLR_LPAD + 7, CL_NOGRID } };
 static const ctlr_pair lkmini_pair[] = { { 0x6A, 0x6B, CI_TAP, CC_PADMODE }, { 0x68, 0x69, CI_LEVELS, 0 } };
 
+_Static_assert(sizeof lk37_in / sizeof lk37_in[0] <= 256 && sizeof lkmini_in / sizeof lkmini_in[0] <= 256, "ctlr.held[256]");
 #define LK_N(a) a, (int)(sizeof a / sizeof a[0])
 static const ctlr_profile ctlr_launchkey_mk4 = {
     .id = "launchkey-mk4", .name = "Novation Launchkey MK4", .client = "Launchkey MK4", .ctl_port = "DAW", .model = 0x14,
     .npad = 16, .cols = 16, .in = LK_N(lk37_in), .led = LK_N(lk37_led), .open = lk_open, .close = lk_close,
-    .pad = lk_pad, .button = lk_button, .text = lk_text, .raw = lk_raw };
+    .pad = lk_pad, .button = lk_button, .text = lk_text, .modes = lk_modes, .raw = lk_raw };
 static const ctlr_profile ctlr_launchkey_mini_mk4 = {
     .id = "launchkey-mini-mk4", .name = "Novation Launchkey Mini MK4", .client = "Launchkey Mini MK4", .ctl_port = "DAW",
     .model = 0x13, .npad = 16, .cols = 16, .in = LK_N(lkmini_in), .led = LK_N(lkmini_led), .pair = LK_N(lkmini_pair), .open = lk_open,
-    .close = lk_close, .pad = lk_pad, .button = lk_button, .text = lk_text, .raw = lk_raw };
+    .close = lk_close, .pad = lk_pad, .button = lk_button, .text = lk_text, .modes = lk_modes, .raw = lk_raw };
 #endif

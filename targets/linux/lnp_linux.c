@@ -758,6 +758,50 @@ static void thru_set(int m)
 /* ================================================================ MIDI ========================================== */
 static void midi_drain(void);
 static int midi_in_left;                             /* short messages this poll may still pass (see midi_poll) */
+/* What is down in the firmware and whose it is: a keyboard unplugged, or a controller that stops being the one (channel
+ * 16 changes hands), never lets go itself (Auditor, 21-dic). This flow only */
+static int in_c = -1, in_p = -1;                     /* the ALSA port of the message in hand (-1: a script's) */
+static struct { int16_t c, p; uint8_t dn; } hn[16][128], hs[16];   /* notes, sustain (CC 64) */
+static uint8_t h16[128];                             /* channel 16's buttons (CC 23, 90-92, 102-115) */
+static void held_note(const uint8_t *m, int n)
+{
+    int st = m[0] & 0xF0, ch = m[0] & 15, on;
+    if (n < 3 || m[0] < 0x80 || m[1] > 127)
+        return;
+    on = m[2] > 0 && st != 0x80;
+    if (st == 0x90 || st == 0x80)
+        hn[ch][m[1]].c = (int16_t)in_c, hn[ch][m[1]].p = (int16_t)in_p, hn[ch][m[1]].dn = (uint8_t)on;
+    else if (st == 0xB0 && m[1] == 64)
+        hs[ch].c = (int16_t)in_c, hs[ch].p = (int16_t)in_p, hs[ch].dn = m[2] >= 64;
+    if (st == 0xB0 && ch == 15 && (m[1] == 23 || (m[1] >= 90 && m[1] <= 92) || (m[1] >= 102 && m[1] <= 115)))
+        h16[m[1]] = (uint8_t)on;
+}
+static void midi_in_bytes(const uint8_t *m, int n);
+static void held_gone(int c, int p)                  /* the port is gone (p < 0: its client) */
+{
+    int ch, k;
+    for (ch = 0; ch < 16; ch++) {
+        uint8_t b[3] = { (uint8_t)(0xB0 | ch), 64, 0 };
+        for (k = 0; k < 128; k++)
+            if (hn[ch][k].dn && hn[ch][k].c == c && (p < 0 || hn[ch][k].p == p)) {
+                uint8_t o[3] = { (uint8_t)(0x80 | ch), (uint8_t)k, 0 };
+                midi_in_bytes(o, 3);
+            }
+        if (hs[ch].dn && hs[ch].c == c && (p < 0 || hs[ch].p == p))
+            midi_in_bytes(b, 3);
+    }
+}
+static void held_16(void)                            /* channel 16 is another one's from now on */
+{
+    int k;
+    for (k = 0; k < 128; k++) {
+        uint8_t o[3] = { 0x8F, (uint8_t)k, 0 }, b[3] = { 0xBF, (uint8_t)k, 0 };
+        if (hn[15][k].dn)
+            midi_in_bytes(o, 3);
+        if (h16[k])
+            midi_in_bytes(b, 3);
+    }
+}
 static void midi_in_bytes(const uint8_t *m, int n)   /* one complete message: a SysEx or a short one */
 {
     if (n >= 2 && m[0] == 0xF0) {
@@ -768,6 +812,7 @@ static void midi_in_bytes(const uint8_t *m, int n)   /* one complete message: a 
         }
         return;
     }
+    held_note(m, n);
     if (n >= 1 && m[0] >= 0x80)
         vibe_wasm_event(VIBE_EV_MIDI, 0, 0, 0.0f, m[0] | (n > 1 ? m[1] << 8 : 0) | (n > 2 ? m[2] << 16 : 0)),
             midi_in_left--;
@@ -808,6 +853,16 @@ static void cx_in(int role, const uint8_t *b, int n)
     if (lat.want)
         lat_layer(now_s() - t, 0);
 }
+static int cx_who(void);                               /* whose channel 16 is: changes when another one takes it */
+static void cx_hand(void)                              /* before each message, and each pass (a HELLO that stops) */
+{
+    static int was = -1;
+    int w = cx_who();
+    if (w != was)
+        was = w, held_16();
+}
+static int cx_err;                                     /* a message did not reach the device: all of it again, soon */
+static uint32_t cx_err_t;
 static void cx_open(const ctlr_profile *p)
 {
     cx.dev = cx_dev, cx.fw = cx_fw, cx.opt = opt.ctlr_opt;
@@ -839,6 +894,7 @@ static int cx_smk(void)
 {
     return seq_route.ctl.c >= 0 && (uint32_t)(now_s() * 1000.0) - seq_route.ctl_ms < 5000u;
 }
+static int cx_who(void) { return cx_smk() ? seq_route.ctl.c << 8 | seq_route.ctl.p : cx.p ? -2 : -1; }
 static void cx_port_send(int role, const uint8_t *b, int n)
 {
     snd_seq_event_t ev;
@@ -850,7 +906,8 @@ static void cx_port_send(int role, const uint8_t *b, int n)
     snd_seq_ev_set_source(&ev, seq_port);
     snd_seq_ev_set_dest(&ev, (unsigned char)cx_c, (unsigned char)cx_p[role]);
     snd_seq_ev_set_direct(&ev);
-    snd_seq_event_output_direct(seq, &ev);
+    if (snd_seq_event_output_direct(seq, &ev) < 0 && !cx_err)
+        cx_err = 1, cx_err_t = cx_ms();
 }
 static void seq_connect_all(void)                     /* every hardware MIDI port, both ways (new ones too: hotplug) */
 {
@@ -889,7 +946,7 @@ static void seq_connect_all(void)                     /* every hardware MIDI por
                 !(c == din_c && p == din_p && thru_mode == 2))
                 snd_seq_connect_to(seq, seq_port, c, p);   /* (DIN in THRU: the firmware's MIDI not on it) */
         }
-        if (cp && !cx.p && cq[CTLR_KEYS] >= 0 && (cq[CTLR_CTL] >= 0 || !cp->ctl_port)) {
+        if (cp && !cx.p && cq[CTLR_KEYS] >= 0 && cq[CTLR_KEYS] != cq[CTLR_CTL] && (cq[CTLR_CTL] >= 0 || !cp->ctl_port)) {
             cx_c = c, cx_p[CTLR_KEYS] = cq[CTLR_KEYS], cx_p[CTLR_CTL] = cp->ctl_port ? cq[CTLR_CTL] : cq[CTLR_KEYS];
             hlog("controller: client %d, keys port %d, lights port %d", c, cx_p[CTLR_KEYS], cx_p[CTLR_CTL]);
             cx_open(cp);
@@ -1020,12 +1077,19 @@ static void midi_poll(void)
         }
         thru_copy(ev);
         if (ev->type == SND_SEQ_EVENT_PORT_EXIT || ev->type == SND_SEQ_EVENT_CLIENT_EXIT) {
-            if (cx.p && ev->data.addr.client == cx_c)
+            int gc = ev->data.addr.client, gp = ev->type == SND_SEQ_EVENT_PORT_EXIT ? ev->data.addr.port : -1;
+            if (cx.p && gc == cx_c)
                 cx_close(1);
+            held_gone(gc, gp);
             lnp_route_gone(&seq_route, ev->data.addr.client, ev->type == SND_SEQ_EVENT_PORT_EXIT ? ev->data.addr.port : -1);
+            cx_hand();
+            if (gp < 0 && !cx.p)
+                seq_connect_all();                     /* (another one of its kind, plugged in all along) */
             continue;
         }
         lat_t_in = lat_stamp(ev);
+        in_c = ev->source.client, in_p = ev->source.port;
+        cx_hand();
         if (cx.p && (ev->source.client == cx_c || ev->source.client == lat_client)) {   /* the controller's: through its profile */
             long n = ev->type == SND_SEQ_EVENT_SYSEX ? 0 : snd_midi_event_decode(seq_dec, b, sizeof b, ev);
             if (n > 0)
@@ -1045,7 +1109,7 @@ static void midi_poll(void)
                 if (n <= (int)sizeof b) {         /* (a whole one from another sender, e.g. the SMK's HELLO, passes */
                     memcpy(b, d, (size_t)n);      /*  without breaking the one being joined) */
                     lnp_route_in(&seq_route, b, n, ev->source.client, ev->source.port, (uint32_t)(now_s() * 1000.0));
-                    midi_in_bytes(b, n);
+                    cx_hand(), midi_in_bytes(b, n);
                 }
                 continue;
             }
@@ -1064,7 +1128,7 @@ static void midi_poll(void)
             if (sx[sx_n - 1] == 0xF7) {
                 memcpy(b, sx, (size_t)sx_n);
                 lnp_route_in(&seq_route, b, sx_n, ev->source.client, ev->source.port, (uint32_t)(now_s() * 1000.0));
-                midi_in_bytes(b, sx_n);
+                cx_hand(), midi_in_bytes(b, sx_n);
                 sx_n = 0;
             }
             continue;
@@ -1104,6 +1168,7 @@ static void midi_send(const uint8_t *b, int n)
 }
 #else
 static int cx_smk(void) { return 0; }
+static int cx_who(void) { return cx.p ? -2 : -1; }
 static void cx_port_send(int role, const uint8_t *b, int n) { (void)role; (void)b; (void)n; }
 static void midi_send(const uint8_t *b, int n) { (void)b; (void)n; }
 static void lat_send(const uint8_t *b, int n) { lat.nostamp = 1; lat_direct(b, n); }
@@ -1664,6 +1729,10 @@ int main(int argc, char **argv)
             script_run();
         midi_drain();
         t = now_s();
+        in_c = in_p = -1;
+        cx_hand();
+        if (cx_err && cx_ms() - cx_err_t >= 500u)
+            cx_err = 0, cx.paint = 1;
         if (cx.p) {
             double c = lat.want ? now_s() : 0;
             ctlr_tick(&cx, cx_ms());

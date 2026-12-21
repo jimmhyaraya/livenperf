@@ -79,6 +79,7 @@ typedef struct {
     void (*pad)(ctlr *, int pad, int r, int g, int b);    /* 0..127 each; pad 0..npad-1 */
     void (*button)(ctlr *, int id, int lvl);              /* 0 off, 1 glow, 2 mid, 3 lit (blinking comes as 0 and 3); + CTLR_RED */
     void (*text)(ctlr *, const char line[3][21]);         /* what to show now, plain ASCII, any may be "" */
+    void (*modes)(ctlr *);                                /* the device's modes as this profile reads them (c->remode) */
     int (*raw)(ctlr *, int role, const uint8_t *b, int n);   /* 1: taken (for what a rule cannot say); may be 0 */
 } ctlr_profile;
 
@@ -87,8 +88,9 @@ struct ctlr {
     void (*dev)(void *, int role, const uint8_t *b, int n);   /* a message to the device */
     void (*fw)(void *, const uint8_t *b, int n);          /* a message to the firmware (the contract) */
     void *u;
-    uint32_t ms, t_hello, t_touch, t_msg, t_host;
+    uint32_t ms, t_hello, t_touch, t_host, t_mode;
     uint8_t shift, hosted, all, paint;                    /* all: just opened; paint: every light and text again */
+    uint8_t remode;                                       /* the device left its modes: put back, twice a second at most */
     int opt;                                              /* the profile's variant (lnp-host --ctlr-opt; kept by ctlr_open) */
     uint8_t held[256];                                    /* by rule: down */
     uint32_t btn_dn;                                      /* the contract's buttons down */
@@ -213,6 +215,20 @@ static inline int ctlr_short(ctlr *c, int role, int st, int ch, int num, int v) 
     }
     return hit;
 }
+static inline void ctlr_told(ctlr *c)                     /* another control: what waits goes first, in the order pressed */
+{
+    int k, j;
+    for (j = 0; j < 4; j++) {
+        int o = -1;
+        for (k = 0; k < 4; k++)
+            if (c->wait[k].on == 1 && (o < 0 || (int32_t)(c->wait[k].t - c->wait[o].t) < 0))
+                o = k;
+        if (o < 0)
+            return;
+        c->wait[o].on = 0;
+        ctlr_short(c, CTLR_CTL, 0xB0, 0, c->wait[o].num, 127);
+    }
+}
 /* a button that is half of a pair waits CTLR_CHORD_MS for the other one: then the pair, else its own press (1: taken) */
 static inline int ctlr_wait(ctlr *c, int num, int dn)
 {
@@ -253,6 +269,7 @@ static inline int ctlr_wait(ctlr *c, int num, int dn)
                 return 1;
             }
     }
+    ctlr_told(c);                                         /* (another pair's) */
     if (fr < 0)
         return 0;
     c->wait[fr].on = 1, c->wait[fr].num = (uint8_t)num, c->wait[fr].t = c->ms;
@@ -271,6 +288,8 @@ static inline void ctlr_dev_in(ctlr *c, int role, const uint8_t *b, int n)
         return;
     if (role == CTLR_CTL && st == 0xB0 && ch == 0 && ctlr_wait(c, b[1], v > 0))
         return;
+    if (role == CTLR_CTL && v > 0 && (st == 0xB0 || st == 0x90))
+        ctlr_told(c);
     if (ctlr_short(c, role, st, ch, b[1], v) || role != CTLR_KEYS)
         return;                                           /* (a control with no use here; the lights' port plays no notes) */
     m[0] = (uint8_t)st, m[1] = b[1], m[2] = (uint8_t)v;   /* the keys, wheels, aftertouch, sustain: channel 1 */
@@ -286,9 +305,11 @@ static inline int ctlr_fw_in(ctlr *c, const uint8_t *b, int n)
     c->hosted = 1, c->t_host = c->ms;
     b += 5, n -= 6;                                       /* (cmd = b[-1]; F7 off) */
     if (b[-1] == 2 && n >= 48)
-        memcpy(c->rgb, b, 48);
+        for (i = 0; i < 48; i++)
+            c->rgb[i / 3][i % 3] = b[i] & 127;
     else if (b[-1] == 1 && n >= 4 && b[0] < 16)
-        memcpy(c->rgb[b[0]], b + 1, 3);
+        for (i = 0; i < 3; i++)
+            c->rgb[b[0]][i] = b[1 + i] & 127;
     else if (b[-1] == 4)
         for (i = 0; i < CTLR_NLVL && i < n; i++)
             c->lvl[i] = b[i] <= 4 ? b[i] : 0;
@@ -343,7 +364,7 @@ static inline void ctlr_split(char *a, char *b, const char *s, int cols)   /* at
 }
 static inline void ctlr_lines(const ctlr *c, char l[3][21])
 {
-    char b[24];
+    char b[24] = { 0 };
     int cols = c->p && c->p->cols ? c->p->cols : 20;
     memset(l, 0, 3 * 21);
     if (!c->hosted) {
@@ -402,6 +423,8 @@ static inline void ctlr_tick(ctlr *c, uint32_t ms)        /* the main loop's, ab
         else if (c->wait[i].on == 3 && (int32_t)(ms - c->wait[i].t) >= 0)
             c->wait[i].on = 0, ctlr_short(c, CTLR_CTL, 0xB0, 0, c->wait[i].num, 0);
     }
+    if (c->remode && p->modes && (!c->t_mode || ms - c->t_mode >= 500u))
+        c->remode = 0, c->t_mode = ms | 1u, p->modes(c), c->paint = 1;
     if (c->all || ms - c->t_hello >= 2000u)
         ctlr_hello(c);
     if (c->all)

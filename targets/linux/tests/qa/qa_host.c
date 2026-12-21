@@ -1007,7 +1007,22 @@ static void sc_launchkey(void)
     AT(11) CHECK(cx.hosted, "the SMK gone, the Launchkey is the controller again");
           fs_unplug(LK1); fs_unplug(LK0); WAIT(300);
     AT(12) CHECK(!cx.p, "unplugged: let go"); lk_plug(); WAIT(3000);
-    AT(13) CHECK(cx.p && cx.hosted && lk_n(LK1, 0, "9f 0c 7f") == 1, "back: DAW mode again, everything lit again"); DONE();
+    AT(13) CHECK(cx.p && cx.hosted && lk_n(LK1, 0, "9f 0c 7f") == 1, "back: DAW mode again, everything lit again");
+          /* (Auditor, 21-dic) what is held when channel 16 changes hands is let go: FX and a pad, an SMK comes ... */
+          dev_send_hex(LK1, "b0 4a 7f 99 24 64"); WAIT(500);
+    AT(14) CHECK(h16[102] && hn[15][36].dn, "FX and a pad held on the Launchkey");
+          peer_cmd("m 1"); smk_client = 52; smk_read = 0; SMK = fs_plug("SMK", smk_client, 1); WAIT(4000);
+    AT(15) CHECK(cx_smk() && !h16[102] && !hn[15][36].dn, "F1: an SMK takes over, they are let go");
+          dev_send_hex(LK1, "b0 4a 00 89 24 00"); dev_send_hex(SMK, "bf 66 7f"); WAIT(300);
+    AT(16) CHECK(h16[102], "FX held on the SMK"); fs_unplug(SMK); WAIT(200);
+    AT(17) CHECK(!h16[102], "F2: its cable cut, FX is let go");
+          /* ... a second Launchkey, the first one gone; a key held on a keyboard unplugged */
+          fs_plug_port("Launchkey MK4 37", 60, 0, 1); fs_plug_port("Launchkey MK4 37", 60, 1, 1); WAIT(300);
+    AT(18) CHECK(cx_c == 44, "the second one waits"); fs_unplug(LK0); fs_unplug(LK1); WAIT(300);
+    AT(19) CHECK(cx.p && cx_c == 60, "F3: the first one gone, the second is the controller");
+          dev_send_hex(KB2, "93 40 64 b3 40 7f"); WAIT(300);
+    AT(20) CHECK(hn[3][64].dn && hs[3].dn, "a key and the pedal held on a keyboard"); fs_unplug(KB2); WAIT(300);
+    AT(21) CHECK(!hn[3][64].dn && !hs[3].dn, "unplugged: they are let go"); DONE();
     }
 }
 
@@ -1016,7 +1031,7 @@ static const struct { const char *name; scen_fn f; double secs; } SCEN[] = {
     {"pads", sc_pads, 40}, {"unplug", sc_unplug, 20}, {"editor", sc_editor, 12}, {"editor2", sc_editor2, 5}, {"two-smk", sc_two_smk, 12},
     {"burst", sc_burst, 12}, {"burst2", sc_burst2, 8}, {"mode", sc_mode, 14}, {"idle-flash", sc_idle_flash, 14}, {"save-held", sc_save_held, 10}, {"garbage", sc_garbage, 12}, {"silent", sc_silent, 16},
     {"storm", sc_storm, 14}, {"rate", sc_rate, 10}, {"sxpieces", sc_sxpieces, 8}, {"latency", sc_latency, 30}, {"din", sc_din, 6},
-    {"launchkey", sc_launchkey, 26}};
+    {"launchkey", sc_launchkey, 36}};
 
 static int pre_done;
 static double peer_ms = -100;
