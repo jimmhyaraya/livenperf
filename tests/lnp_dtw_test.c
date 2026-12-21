@@ -61,6 +61,29 @@ int main(void)
             CHECK(!ui.msg_t || strcmp(ui.msg, "NO ROOM FOR TUNING"), "bank %u edited: a row found", i);
         }
     CHECK(settings_later || song_dirty, "kept with the settings, written stopped (settings_later)");
+    {   /* Auditor M3: the rows no stored bank names (drafts left by edits not saved) freed, the bank's draft kept */
+        uint32_t n = 0, u = 0, r = lnp_dtw_row;
+        lnp_dtw_tidy();
+        for (i = 0; i < LNP_DTW_N; i++)
+            n += lnp_dtw_kit[i] != 0u;
+        for (i = 0; i < LNP_SONGS; i++)
+            u += lnp_used(i);
+        CHECK(r && lnp_dtw_kit[r - 1u] && n <= u + 1u, "tidy: %u rows for %u banks and a draft", n, u);
+    }
+    {   /* Auditor M1: a bank whose row is not the one it was saved with (a backup, another unit): untuned */
+        uint32_t r, v;
+        lnp_load_now(b0), frames(2);
+        r = lnp_dtw_row;
+        CHECK(r && drum_dec[5] == (int8_t)(1 + (int)(b0 % 3u)), "bank %u: its row (%u)", b0, r);
+        v = lnp_dtw_v[r - 1u][5], lnp_dtw_v[r - 1u][5] = (uint8_t)(v ^ 0x10u);
+        CHECK(!row_named(r - 1u), "the row changed: the bank's signature no longer its");
+        lnp_load_now(b0), frames(2);
+        CHECK(!lnp_dtw_row && !drum_dec[5] && !drum_tune[6], "signature not the row's: the drums untuned (%d %d)",
+              drum_dec[5], drum_tune[6]);
+        lnp_dtw_v[r - 1u][5] = (uint8_t)v;
+        lnp_load_now(b0), frames(2);
+        CHECK(lnp_dtw_row == r && drum_dec[5] == (int8_t)(1 + (int)(b0 % 3u)), "the row as saved: tuned again");
+    }
     /* the settings object: persist_t as 2.2's, the SYN kits, the MIDI part, then the tunings ("DTW2") */
     {
         persist_t p;
@@ -98,6 +121,10 @@ int main(void)
         CHECK(settings_write(&p) == 0 && st_current(OBJ_SETTINGS, &h) >= 0 &&
                   h.len == sizeof p + sizeof dsu + MIDI_PART + LNP_DTW_BLK, "2.4's object: the tunings last (%u B)", h.len);
         CHECK(h.len <= ST_PAYLOAD_MAX, "fits its sector (%u of %u)", h.len, (unsigned)ST_PAYLOAD_MAX);
+        memcpy(kk, lnp_dtw_kit, sizeof kk), memcpy(vv, lnp_dtw_v, sizeof vv);   /* (as written: tidy ran) */
+        for (i = 0; i < LNP_DTW_N && !kk[i]; i++)
+            ;
+        CHECK(i < LNP_DTW_N, "rows written");
         memset(lnp_dtw_kit, 0, sizeof kk), memset(lnp_dtw_v, 0, sizeof vv);
         memset(&dsu, 0, sizeof dsu), ml_tab[0] = 0, settings.palette = (uint8_t)(pal ^ 1u);
         persist_boot();
@@ -115,8 +142,10 @@ int main(void)
         CHECK(!lnp_dtw_kit[1], "a row of kit 200: freed");
         /* 6. the settings' backup (object 1) never touches the table */
         persist_fill(&p);
-        lnp_dtw_kit[0] = 0x33u;
-        CHECK(settings_restore(&p, sizeof p) == 0u && lnp_dtw_kit[0] == 0x33u, "PUT 1: the unit's table kept");
+        lnp_dtw_tidy();                                  /* (settings_write tidies: the table as it would be written) */
+        memcpy(kk, lnp_dtw_kit, sizeof kk), memcpy(vv, lnp_dtw_v, sizeof vv);
+        CHECK(settings_restore(&p, sizeof p) == 0u && !memcmp(lnp_dtw_kit, kk, sizeof kk) && !memcmp(lnp_dtw_v, vv, sizeof vv),
+              "PUT 1: the unit's table kept");
     }
     printf("lnp_dtw: %s (%d failed)\n", fails ? "FAILED" : "ok", fails);
     return fails != 0;

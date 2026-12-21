@@ -152,7 +152,7 @@ static void lnp_c5_w(lnp_song_t *w, const lnp_c5song_t *c)
         d->athi = c->dathi;
         d->p[P_E0] = (int8_t)c->dkit;
     }
-    w->rsv1[0] = c->rsv[0];                              /* (2.4) the drums' tuning, its row + 1 (lnp_dtw.c) */
+    w->rsv1[0] = c->rsv[0], w->rsv1[1] = c->rsv[1];      /* (2.4) the drums' tuning, its row + 1, its signature (lnp_dtw.c) */
 }
 /* w -> c (v5; a song not whole: c empty) */
 static void lnp_w_c5(lnp_c5song_t *c, const lnp_song_t *w)
@@ -163,7 +163,7 @@ static void lnp_w_c5(lnp_c5song_t *c, const lnp_song_t *w)
         return;
     memcpy(c, w, __builtin_offsetof(lnp_c5song_t, pl));
     c->ver = LNP_VER5;
-    c->rsv[0] = w->rsv1[0];                              /* (2.4) the drums' tuning, its row + 1 (lnp_dtw.c) */
+    c->rsv[0] = w->rsv1[0], c->rsv[1] = w->rsv1[1];      /* (2.4) the drums' tuning, its row + 1, its signature (lnp_dtw.c) */
     for (n = 0; n < LNP_SNDS; n++) {
         const lnp_snd_t *s = &w->snd[n];
         lnp_pl5_t *p = &c->pl[n];

@@ -391,8 +391,9 @@ UI_SMALL static void lnp_ctlh_out(void)
     if (fm1_ms - lnp_ctlh_rt >= 2000u)                   /* (every 2 s all again: the SMK may have come back) */
         lnp_ctlh_rt = fm1_ms, lnp_ctlh_due = 0xFFFFu;
     if (lnp_ctlh_hi) {
-        uint8_t a[2] = {1, 0};                           /* (HELLO: version 1, model 0: a unit) */
-        if (lnp_ctlh_send(7u, a, 2u))
+        uint8_t a[3] = {1, 0, 1};                        /* (HELLO: version 1, model 0: a unit; 2.4 flags: bit 0 its
+                                                          * knobs relative, an SMK in ABS sends them so: Auditor M-4) */
+        if (lnp_ctlh_send(7u, a, 3u))
             lnp_ctlh_hi = 0, lnp_ctlh_ot = fm1_ms;
         return;
     }

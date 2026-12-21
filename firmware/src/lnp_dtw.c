@@ -9,7 +9,8 @@
  * (a draft: the first edit takes a free one, the next ones write it): the bank then names another row, NOT SAVED
  * as any edit of the bank; saved, it is that bank's; not saved, the stored bank keeps its old one and the draft is
  * free again. A bank copied names the same row: an edit of either makes it its own. Back to 0 everywhere (DRUM's
- * RESET): the bank names none. 27 banks + a draft: LNP_DTW_N 32 rows never run out. 2.3's table (a row a kit,
+ * RESET): the bank names none. LNP_DTW_N 32 rows: 27 banks and a draft never run out. The bank keeps the row's signature too (rsv1[1], lnp_dtw_sig; Auditor M1): a bank from a backup or another
+ * unit whose row is not the one it was saved with plays its drums untuned. 2.3's table (a row a kit,
  * "DTW1") is not read (Jim: the tunings made before do not matter) */
 static uint8_t lnp_dtw_last = 0xFFu;                     /* the kit the drums hold the values of (0xFF: none yet) */
 UI_SMALL static uint32_t lnp_dtw_pack(uint32_t l)
@@ -37,7 +38,8 @@ UI_SMALL static uint32_t lnp_dtw_named(void)            /* the rows the stored b
     uint32_t k, m = 0;
     for (k = 0; k < LNP_SONGS; k++) {
         const lnp_c5song_t *c = (const lnp_c5song_t *)lnp_csong(k);
-        if (c && c->used == LNP_USED && c->ver == LNP_VER5 && c->rsv[0] >= 1u && c->rsv[0] <= LNP_DTW_N)
+        if (c && c->used == LNP_USED && c->ver == LNP_VER5 && c->rsv[0] >= 1u && c->rsv[0] <= LNP_DTW_N &&
+            c->rsv[1] == lnp_dtw_sig(c->rsv[0] - 1u))
             m |= 1u << (c->rsv[0] - 1u);
     }
     return m;
@@ -66,7 +68,7 @@ UI_SMALL static void lnp_dtw_keep(uint32_t kit)         /* the drums' values int
             ;
         if (i == (int)LNP_DTW_N) {                       /* (none: cannot be, 27 banks; the change undone, said) */
             lnp_dtw_give(kit);
-            ui_message("NO ROOM FOR TUNING");
+            ui_message("TUNINGS FULL: RESET ONE");   /* (cannot be: 32 rows, 27 banks) */
             ui.force = 1;
             return;
         }
@@ -76,6 +78,14 @@ UI_SMALL static void lnp_dtw_keep(uint32_t kit)         /* the drums' values int
     for (l = 0; l < DRUM_LANES; l++)
         lnp_dtw_v[i][l] = (uint8_t)lnp_dtw_pack(l);
     settings_later = 1;                                  /* (project.c: written stopped and quiet) */
+}
+static void lnp_dtw_tidy(void)                          /* (Auditor M3) the rows no stored bank names, but the loaded
+                                                          * bank's: freed (a RESET, a draft not saved) */
+{
+    uint32_t i, m = lnp_dtw_named();
+    for (i = 0; i < LNP_DTW_N; i++)
+        if (lnp_dtw_kit[i] && !((m >> i) & 1u) && i + 1u != lnp_dtw_row)
+            lnp_dtw_kit[i] = 0, memset(lnp_dtw_v[i], 0, sizeof lnp_dtw_v[0]);
 }
 UI_SMALL static void lnp_dtw_sane(void)                 /* a stored table: a row of no kit freed */
 {

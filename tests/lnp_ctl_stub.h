@@ -91,7 +91,8 @@ static int lnp_ctlh_frame(const uint8_t *p, uint32_t n) { (void)p; (void)n; retu
 typedef struct { int sounding; } track_t;
 static track_t trk[NTRK];
 static struct { uint8_t playing; } song;
-static volatile uint8_t transport_req;
+static volatile uint8_t transport_req, ci_on, lnp_show;   /* (2.4: SysEx 09 only stopped, Auditor M-2) */
+static uint32_t ui_input_ms;                            /* (2.4: playing the controller is input, Auditor M-1/M-3) */
 static int latch_offs;
 static void trk_all_off(track_t *t) { t->sounding = 0; }
 static void lnp_latch_off(void) { latch_offs++; }

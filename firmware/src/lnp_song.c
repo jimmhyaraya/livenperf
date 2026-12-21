@@ -780,6 +780,9 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
     lnp_song_t *s;
     if (k >= LNP_SONGS)
         return 1;
+    if (cap && k == lnp_cur && lnp_dtw_row &&           /* (2.4, Auditor M2: the bank's tuning row written first: a power */
+        (memcmp(lnp_dtw_kit, lnp_dtw_skit, sizeof lnp_dtw_kit) || memcmp(lnp_dtw_v, lnp_dtw_sv, sizeof lnp_dtw_v)))
+        settings_save();                                 /* cut between leaves no bank naming a row never written) */
     if (cap)
         lnp_pats_commit(k);                              /* (0.9: the long PATs into the bank first: the same buffer) */
     s = lnp_wget(k);

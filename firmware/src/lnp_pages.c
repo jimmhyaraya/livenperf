@@ -2898,6 +2898,7 @@ UI_SMALL static int lnp_grid_hits(void)                  /* the GRID has a hit (
                 return 1;
     return 0;
 }
+UI_SMALL static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip);   /* (2.4, Auditor M4: below) */
 UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
 {
     uint32_t g = lnp_drum_grv(), s;
@@ -2907,8 +2908,8 @@ UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
     if (g > LNP_NGROOVE) {
         s = g - LNP_NGROOVE - 1u;
     } else {
-        for (s = 0; s < LNP_UGR && lnp_ugr(s); s++)
-            ;
+        for (s = 0; s < LNP_UGR && (lnp_ugr(s) || lnp_ugr_in(s, LNP_NONE)); s++)
+            ;                                            /* (2.4, Auditor M4: a USER cleared that a bank still names: not free) */
         if (s >= LNP_UGR)
             return "NO FREE USER GROOVE";
     }
@@ -4169,7 +4170,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
             lnp_set.rsv[0] = (uint8_t)((LNP_R0_UP(lnp_set.rsv[0]) & ~LNP_R0_TIPOFF) | (lnp_tips ? 0u : LNP_R0_TIPOFF));
             lnp_set_touch();
         } else if (slot == 4u && lnp_act_run) {          /* CALIB (1.0): HARDWARE CALIBRATION, stopped, out of Show */
-            if (song.playing || transport_req || lnp_show)
+            if (song.playing || transport_req || ci_on || lnp_show)   /* (2.4, Auditor M11: COUNT IN too) */
                 ui_message("STOP FIRST");
 #ifdef LNP_NO_CALIB
             else
@@ -4182,7 +4183,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
 #endif
 #if BOARD_SMK37
         } else if (slot == 6u && lnp_act_run) {          /* WHEELS (2.4, Jim): their ends and rest alone, SAVE once */
-            if (song.playing || transport_req || lnp_show)
+            if (song.playing || transport_req || ci_on || lnp_show)   /* (2.4, Auditor M11: COUNT IN too) */
                 ui_message("STOP FIRST");
 #ifdef LNP_NO_CALIB
             else
@@ -4193,7 +4194,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
 #endif
 #endif
         } else if (slot == 5u && lnp_act_run) {          /* FACTORY (SAVE twice): stopped, out of Show */
-            if (song.playing || transport_req || lnp_show)
+            if (song.playing || transport_req || ci_on || lnp_show)   /* (2.4, Auditor M11: COUNT IN too) */
                 ui_message("STOP FIRST");
 #if FELUCCA_FLASH
             else if (!flash_ok)

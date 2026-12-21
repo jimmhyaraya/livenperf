@@ -109,7 +109,8 @@ int main(void)
     lnp_msrc = 0;
     frames(40);
     f = last(7u);
-    CHECK(f >= 0 && frn[f] == 8u && fr[f][5] == 1u && fr[f][6] == 0u, "HELLO: ours back (version 1, model 0)");
+    CHECK(f >= 0 && frn[f] == 9u && fr[f][5] == 1u && fr[f][6] == 0u && fr[f][7] == 1u,
+          "HELLO: ours back (version 1, model 0, 2.4 flags: relative knobs wanted, Auditor M-4)");
     CHECK(count(7u) == 1, "HELLO: once (%d)", count(7u));
     CHECK((f = last(2u)) >= 0 && frn[f] == 6u + 48u, "PADS: 16 colours back");
     CHECK((f = last(4u)) >= 0 && frn[f] == 6u + NB + 1u, "BUTTONS: 15 lights back");

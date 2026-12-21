@@ -200,8 +200,28 @@ int main(void)
     CHECK(lnp_ctl_kv[0] == 10u && lnp_ctl_kv[4] == 64u, "ABS: the DAW's value back, channel 16 only");
     nout = 0, enc_steps[0] = -63, lnp_ctl_input();
     CHECK(SENT(0xBF, 89, 0), "ABS: held at 0");
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1, 0, 1}, 7);   /* (2.4, Auditor M-4: a receiver that wants them relative) */
+    nout = 0, enc_steps[4] = 1, lnp_ctl_input();
+    CHECK(SENT(0xBF, 116, 1), "ABS on, HELLO asks relative: KNOB 1 +1 (M-4)");
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1}, 5);
+    nout = 0, enc_steps[4] = 1, lnp_ctl_input();
+    CHECK(SENT(0xBF, 116, 65), "ABS on, HELLO without flags: KNOB 1 64 + 1");
     lnp_ctl_abs = 0;
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 7, 1}, 5);
+    {   /* (2.4) SysEx 09, the wheels' calibration: stopped only, once in 10 s (Auditor M-2); after it, input (M-1) */
+        uint32_t w = wheels_only;
+        transport_req = 0;                               /* (CONTROL's stop taken by the sequencer) */
+        song.playing = 1, frame((const uint8_t[]){0x7D, 0x4C, 0x50, 9}, 4), fm1_ms += 10, lnp_ctl_poll();
+        CHECK(wheels_only == w, "09 while playing: not taken");
+        song.playing = 0, lnp_show = 1, frame((const uint8_t[]){0x7D, 0x4C, 0x50, 9}, 4), fm1_ms += 10, lnp_ctl_poll();
+        CHECK(wheels_only == w, "09 in SHOW: not taken");
+        lnp_show = 0, ui_input_ms = 0, frame((const uint8_t[]){0x7D, 0x4C, 0x50, 9}, 4), fm1_ms += 10, lnp_ctl_poll();
+        CHECK(wheels_only == w + 1u && ui_input_ms == fm1_ms, "09 stopped: the calibration, then input (M-1)");
+        frame((const uint8_t[]){0x7D, 0x4C, 0x50, 9}, 4), fm1_ms += 10, lnp_ctl_poll();
+        CHECK(wheels_only == w + 1u, "09 again within 10 s: not taken");
+        fm1_ms += 10000, frame((const uint8_t[]){0x7D, 0x4C, 0x50, 9}, 4), fm1_ms += 10, lnp_ctl_poll();
+        CHECK(wheels_only == w + 2u, "09 10 s later: taken");
+    }
     /* a fader's VALUE (a DAW's volume, say): its text over the % */
     fm1_ms += 10, fm1_in.fader[0] = 64, lnp_ctl_poll();
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 10, 12, 100, 0, 'V', 'O', 'L', '|', '-', '6', ' ', 'D', 'B'}, 16);

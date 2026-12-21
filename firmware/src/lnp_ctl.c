@@ -53,6 +53,9 @@ static uint8_t lnp_ctl_fad[4], lnp_ctl_bank, lnp_ctl_fb, lnp_ctl_kbt, lnp_ctl_pe
 static uint16_t lnp_ctl_ped0, lnp_ctl_pb;
 static uint32_t lnp_ctl_ped_t, lnp_ctl_pb_t;
 static uint8_t lnp_ctl_at[SMK_NPAD], lnp_ctl_wc;
+static uint8_t lnp_ctl_hrel;                              /* (2.4, Auditor M-4) the host's HELLO asked for relative knobs
+                                                          * (a LIVEnPERF unit: 07 01 00 01): ABS not used */
+static uint32_t lnp_ctl_w9t;                              /* (2.4, Auditor M-2) the last 09 taken (fm1_ms | 1) */
 #define LNP_CTL_NC 18u                                   /* (2.4) the controls the screen shows, by id (the header) */
 #define LNP_CTL_PB 16u
 #define LNP_CTL_MW 17u
@@ -130,7 +133,12 @@ static int lnp_ctl_keys(void)
     return 1;
 }
 
-UI_SMALL static void lnp_ctl_cc(uint32_t cc, uint32_t v) { lnp_ui_midi(0x0Bu | (0xB0u | LNP_CTL_CH) << 8 | (cc & 127u) << 16 | (v & 127u) << 24); }
+UI_SMALL static void lnp_ctl_cc(uint32_t cc, uint32_t v)   /* (2.4, Auditor M-3: playing the controller is input: no
+                                                            * flash write lands in it, sections_flush, the autosaves) */
+{
+    lnp_ui_midi(0x0Bu | (0xB0u | LNP_CTL_CH) << 8 | (cc & 127u) << 16 | (v & 127u) << 24);
+    ui_input_ms = fm1_ms;
+}
 UI_SMALL static void lnp_ctl_hello(void)                 /* F0 7D 4C 50 07 01 model F7: three packets */
 {
     lnp_ui_midi(0x04u | 0xF0u << 8 | 0x7Du << 16 | 0x4Cu << 24);
@@ -186,6 +194,7 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
         memset(lnp_ctl_at, 0, sizeof lnp_ctl_at);
     }
     lnp_ctl_btn = fm1_in.buttons, lnp_ctl_combo_t = 0, lnp_ctl_host_t = 0, lnp_ctl_new = 1;
+    lnp_ctl_wc = 0, lnp_ctl_hrel = 0;                    /* (Auditor M-2: a 09 heard before: not run at the next CONTROL) */
     lnp_ctl_tk = 0xFFu, lnp_ctl_vid = 0xFFu, lnp_ctl_w0 = 1;   /* (2.4: nothing moved yet) */
     if (lnp_ctl_kv[0] == 0u && on)                       /* (ABS: the knobs from the middle, once; a DAW's own back) */
         for (i = 0; i < 8u; i++)
@@ -235,9 +244,12 @@ static int lnp_ctl_frame(const uint8_t *p, uint32_t n)
     } else if (c == 6u && n >= 8u) {
         memcpy(lnp_ctl_st, p, 8);
     } else if (c == 7u) {
+        lnp_ctl_hrel = (uint8_t)(n >= 3u && (p[2] & 1u));   /* (2.4: flags, bit 0 relative knobs wanted) */
         lnp_ctl_hello();                                 /* (the receiver's: ours back, and it sends everything) */
     } else if (c == 9u) {
-        lnp_ctl_wc = 1;                                  /* (2.4) the wheels' calibration, from lnp_ctl_poll */
+        if (!song.playing && !transport_req && !ci_on && !lnp_show &&   /* (2.4) the wheels' calibration, from lnp_ctl_poll; */
+            (!lnp_ctl_w9t || fm1_ms - (lnp_ctl_w9t & ~1u) >= 10000u))   /* (Auditor M-2: stopped, once in 10 s) */
+            lnp_ctl_wc = 1, lnp_ctl_w9t = fm1_ms | 1u;
     } else if (c == 10u && n >= 3u && p[0] < LNP_CTL_NC && p[0] == lnp_ctl_tk) {   /* (2.4) VALUE: id, 0..127, flags,
                                                           * "NAME|TEXT"; the control moved only (a DAW's automation:
                                                           * not the screen's) */
@@ -327,7 +339,7 @@ UI_SMALL static void lnp_ctl_input(void)
         }
         k = lnp_ctl_ccof(r);
         s = clamp(s, -63, 63);
-        if (lnp_ctl_abs) {                               /* (2.4, a DAW) its own value, absolute */
+        if (lnp_ctl_abs && !lnp_ctl_hrel) {                               /* (2.4, a DAW) its own value, absolute */
             lnp_ctl_kv[r] = (uint8_t)clamp((int32_t)lnp_ctl_kv[r] + s, 0, 127);
             lnp_ctl_cc(k, lnp_ctl_kv[r]);
         } else {
@@ -348,7 +360,16 @@ UI_SMALL static void lnp_ctl_poll(void)
         lnp_wheels_only();
 #endif
         lnp_ctl_new = 1;
+        lnp_ctl_btn = fm1_in.buttons & ((1u << FM1_NBTN) - 1u);   /* (Auditor M-1: its last OCTAVE+ not a press here) */
+        for (f = 0; f < FM1_NENC; f++)
+            (void)fm1_enc_take(f);
+        ui_input_ms = fm1_ms;
     }
+    for (f = 0; f < FM1_NKEY; f++)                       /* (Auditor M-3: keys or pads held: playing) */
+        if (lnp_ctl_kn[f])
+            break;
+    if (f < FM1_NKEY || lnp_ctl_pdn)
+        ui_input_ms = fm1_ms;
     for (f = 0; f < 4u; f++)
         if ((v = fm1_in.fader[f]) != lnp_ctl_fad[f]) {
             lnp_ctl_fad[f] = (uint8_t)v;
@@ -448,7 +469,7 @@ UI_SMALL static uint32_t lnp_ctl_cview(char *nm, char *vt, int32_t *bar, uint32_
     if (id < 8u) {
         str_cpy(nm, LNP_CTL_KN[id], 13);
         *ccl = lnp_ctl_ccof(id);
-        if (lnp_ctl_abs) {
+        if (lnp_ctl_abs && !lnp_ctl_hrel) {
             v = lnp_ctl_kv[id];
         } else if (lnp_ctl_touch_t && fm1_ms - (lnp_ctl_touch_t & ~1u) < LNP_CTL_SHOW && lnp_ctl_txt[5][0]) {
             str_cpy(vt, lnp_ctl_txt[5], 12), ok = 0;     /* (an older receiver: its text, no range) */

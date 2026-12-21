@@ -856,6 +856,7 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     s->sig = lnp_sig_now < LNP_NSIG ? lnp_sig_now : 0u;
     s->rsv0[0] = (uint8_t)lnp_entm, s->rsv0[1] = (uint8_t)(lnp_entm >> 8);   /* (1.1: ENTRY) */
     s->rsv1[0] = lnp_dtw_row;                            /* (2.4, Jim: the drums' tuning the bank's, lnp_dtw.c) */
+    s->rsv1[1] = lnp_dtw_row ? lnp_dtw_sig(lnp_dtw_row - 1u) : 0u;   /* (its signature, Auditor M1) */
     s->bpm = song.g[G_BPM];
     s->swing = song.g[G_SWING];
     lnp_lay_apply(s, k);                                 /* (2.0, E7: a LAYER made on the unit) */
@@ -1180,7 +1181,9 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     if (!lnp_used(k))
         return;
     lnp_entm = (uint16_t)(s->rsv0[0] | s->rsv0[1] << 8);
-    lnp_dtw_row = s->rsv1[0] <= LNP_DTW_N ? s->rsv1[0] : 0u, lnp_dtw_new = 1;   /* (2.4: the bank's tuning, lnp_dtw.c) */
+    lnp_dtw_row = s->rsv1[0] >= 1u && s->rsv1[0] <= LNP_DTW_N && s->rsv1[1] == lnp_dtw_sig(s->rsv1[0] - 1u) ? s->rsv1[0]
+                                                                                                           : 0u;
+    lnp_dtw_new = 1;                                     /* (2.4: the bank's tuning, its row as saved, lnp_dtw.c) */
     if (lnp_hdr_t0) {                                    /* (SONG / NAME changed less than 1.5 s ago: kept first; the same
                                                          * song too, at another place of the set: Auditor P1) */
         if (!lnp_audio_busy() && !lnp_show)              /* (QA QF-44: Show never writes the flash; 2.3: nor COUNT IN) */

@@ -852,14 +852,43 @@ typedef struct {
  * last part, after the SYN kits and the MIDI part (written whole then): persist_t keeps 2.2's size, so 2.2's object
  * reads as before. A row: its kit + 1 (0 free), most recent first; a byte a drum, TUNE (4 bits) | DECAY (3) << 4 */
 #define LNP_DTW_BLK1 (4u + 16u + 256u)              /* (2.3's "DTW1", a row a kit: its length still read, not the table) */
-/* LIVEnPERF 2.4 (Jim 2026-12-21): the tunings a bank's, LNP_DTW_N rows named by the banks (lnp_dtw.c), "DTW2" */
+/* LIVEnPERF 2.4 (Jim 2026-12-21): the tunings a bank's, LNP_DTW_N rows named by the banks (lnp_dtw.c), "DTW2": the
+ * magic, the rows' kits, each row's 16 values at 7 bits (14 B). (Auditor B1: 2.3.x reads a settings object only at its
+ * exact lengths: this longer one, taken back to 2.3.x, loses the SYN kits and the MIDI part; Jim 2026-12-21: every
+ * bank tunable, said in the notes) */
 #define LNP_DTW_N 32u
 #define LNP_DTW_MAGIC 0x32575444u                  /* "DTW2" */
-#define LNP_DTW_BLK (4u + LNP_DTW_N + LNP_DTW_N * 16u)
+#define LNP_DTW_PK 14u
+#define LNP_DTW_BLK (4u + LNP_DTW_N + LNP_DTW_N * LNP_DTW_PK)
 static uint8_t lnp_dtw_kit[LNP_DTW_N], lnp_dtw_v[LNP_DTW_N][16], lnp_dtw_load;   /* (load: a stored table taken) */
 static uint8_t lnp_dtw_skit[LNP_DTW_N], lnp_dtw_sv[LNP_DTW_N][16];   /* (as written last: settings_save's "unchanged") */
 static uint8_t lnp_dtw_row;                        /* the loaded bank's row + 1 (0 none), as a save writes it */
 static uint8_t lnp_dtw_new;                        /* a bank loaded: its row's values to the drums (lnp_dtw_poll) */
+static void lnp_dtw_tidy(void);
+static uint8_t lnp_dtw_sig(uint32_t r)             /* row r's signature (1..255), kept with the bank naming it */
+{
+    uint32_t l, h = 0x5Au + lnp_dtw_kit[r % LNP_DTW_N] * 31u;
+    for (l = 0; l < 16u; l++)
+        h = h * 33u + lnp_dtw_v[r % LNP_DTW_N][l];
+    h ^= h >> 16, h ^= h >> 8;
+    return (uint8_t)((h & 0xFFu) ? h : 1u);
+}                    /* (lnp_dtw.c: the rows no bank names freed, before a write) */
+static void lnp_dtw_pk(uint8_t *o, uint32_t r, int put)   /* row r <-> 14 B, 7 bits a drum */
+{
+    uint32_t l, b;
+    if (put)
+        memset(o, 0, LNP_DTW_PK);
+    for (l = 0; l < 16u; l++)
+        for (b = 0; b < 7u; b++) {
+            uint32_t at = l * 7u + b;
+            if (put)
+                o[at >> 3] |= (uint8_t)(((lnp_dtw_v[r][l] >> b) & 1u) << (at & 7u));
+            else if (!b)
+                lnp_dtw_v[r][l] = (uint8_t)((o[at >> 3] >> (at & 7u)) & 1u);
+            else
+                lnp_dtw_v[r][l] |= (uint8_t)(((o[at >> 3] >> (at & 7u)) & 1u) << b);
+        }
+}
 _Static_assert(sizeof(side_rec_t) == 88u + VEL2_LEN && sizeof(side_rec_t) <= ST_SIDE_MAX, "the side record: theme, favourites, (LIVEnPERF 1.1) VELO, NAMES, (1.2) VELO per engine");
 static side_rec_t side_out;
 #define PERSIST_SIZE_V22 __builtin_offsetof(persist_t, lights)   /* the settings as 2.2 wrote them (no lights) */
@@ -1069,6 +1098,7 @@ UI_SMALL static int settings_write(const persist_t *p)
     side_fill(&side_out);
     st_side = &side_out;
     st_side_len = sizeof side_out;
+    lnp_dtw_tidy();                                /* (2.4, Auditor M3: a row no bank names not written) */
     for (k = 0; k < LNP_DTW_N; k++)
         any |= lnp_dtw_kit[k];
     memcpy(tail, mp, sizeof mp);
@@ -1076,8 +1106,10 @@ UI_SMALL static int settings_write(const persist_t *p)
     if (any) {                                     /* (LIVEnPERF 2.3: a kit tuned; none: the object as 2.2 wrote it) */
         uint32_t m = LNP_DTW_MAGIC;
         memcpy(tail + MIDI_PART, &m, 4u);
+        memset(tail + MIDI_PART + 4u, 0, LNP_DTW_BLK - 4u);
         memcpy(tail + MIDI_PART + 4u, lnp_dtw_kit, sizeof lnp_dtw_kit);
-        memcpy(tail + MIDI_PART + 4u + LNP_DTW_N, lnp_dtw_v, sizeof lnp_dtw_v);
+        for (k = 0; k < LNP_DTW_N; k++)
+            lnp_dtw_pk(tail + MIDI_PART + 4u + LNP_DTW_N + k * LNP_DTW_PK, k, 1);
         tn = MIDI_PART + LNP_DTW_BLK;
     }
     rc = st_save3(OBJ_SETTINGS, p, sizeof *p, &dsu, sizeof dsu, tail, tn);
@@ -1110,7 +1142,8 @@ static void dsu_boot(void)                          /* the SYN kits (and the MID
             midi_part_read(st_buf + len, h.len > len + MIDI_PART ? MIDI_PART : h.len - len);
         if (h.len == len + MIDI_PART + LNP_DTW_BLK && (memcpy(&m, st_buf + len + MIDI_PART, 4u), m == LNP_DTW_MAGIC)) {
             memcpy(lnp_dtw_kit, st_buf + len + MIDI_PART + 4u, sizeof lnp_dtw_kit);   /* (LIVEnPERF: checked in lnp_dtw_poll) */
-            memcpy(lnp_dtw_v, st_buf + len + MIDI_PART + 4u + LNP_DTW_N, sizeof lnp_dtw_v);
+            for (k = 0; k < LNP_DTW_N; k++)
+                lnp_dtw_pk(st_buf + len + MIDI_PART + 4u + LNP_DTW_N + k * LNP_DTW_PK, k, 0);
             memcpy(lnp_dtw_skit, lnp_dtw_kit, sizeof lnp_dtw_kit), memcpy(lnp_dtw_sv, lnp_dtw_v, sizeof lnp_dtw_v);
             lnp_dtw_load = 1;
         }

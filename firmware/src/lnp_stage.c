@@ -1546,6 +1546,8 @@ UI_SMALL static void lnp_save_held(void)
  * other banks play, no USER free, no hit; a failed write not tried again until the GRID changes. 1.5 s after any
  * control, none held */
 static uint32_t lnp_ga_h, lnp_ga_t, lnp_ga_c, lnp_ga_x;
+#define LNP_GA_WAIT 5000u                                /* (Auditor M5: the grid written 5 s after its last edit, not at
+                                                          * every 1.5 s pause: fewer erase cycles of OBJ_PATS) */
 UI_SMALL static void lnp_grv_auto(void)
 {
     uint32_t g, h, s, u = 0;
@@ -1557,11 +1559,11 @@ UI_SMALL static void lnp_grv_auto(void)
         return;
     }
     h = lnp_drum_hash();
-    if (h != lnp_ga_h) {                                 /* (each edit: 1.5 s again) */
+    if (h != lnp_ga_h) {                                 /* (each edit: LNP_GA_WAIT again) */
         lnp_ga_h = h, lnp_ga_t = fm1_ms;
         return;
     }
-    if (h == lnp_ga_x || fm1_ms - lnp_ga_t <= 1500u || fm1_ms - ui_input_ms <= 1500u ||
+    if (h == lnp_ga_x || fm1_ms - lnp_ga_t <= LNP_GA_WAIT || fm1_ms - ui_input_ms <= 1500u ||
         (fm1_in.buttons & ((1u << FM1_NBTN) - 1u)) || lnp_audio_busy() || !AUDIO_OUT_QUIET() ||   /* (no control touched,
                                                           * none held: SAVE held says its own) */
         (lnp_bg && (fm1_ms - ui_input_ms < LNP_BG_IDLE || !audio_quiet())) || !lnp_grid_hits())
@@ -1571,8 +1573,8 @@ UI_SMALL static void lnp_grv_auto(void)
         if (lnp_ugr_in(g - LNP_NGROOVE - 1u, lnp_cur))
             return;
     } else {
-        for (s = 0; s < LNP_UGR && lnp_ugr(s); s++)
-            ;
+        for (s = 0; s < LNP_UGR && (lnp_ugr(s) || lnp_ugr_in(s, LNP_NONE)); s++)
+            ;                                            /* (2.4, Auditor M4: a USER cleared that a bank still names: not free) */
         if (s >= LNP_UGR)
             return;
     }
