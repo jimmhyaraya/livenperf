@@ -1774,10 +1774,11 @@ UI_SMALL static void lnp_on_page(void)
     lnp_act_pg = 0xFFu;
     lnp_disarm();
 }
+static uint32_t lnp_arm_out_t;                          /* (2.4, QA 12) when a KNOB 4 question ran out ((ms | 1), 0: none) */
 UI_SMALL static void lnp_on_arm_out(uint32_t id)         /* (ui_draw.c ui_timers) the question not answered in time */
 {
     if ((id & 0xF0u) == 0xD0u)                           /* (A2: KNOB 4 on the page's first action again, as after */
-        lnp_act = 0, ui.force = 1;                       /* leaving; not SLOOP's knob arms, 0xE0..) */
+        lnp_act = 0, ui.force = 1, lnp_arm_out_t = fm1_ms | 1u;   /* leaving; not SLOOP's knob arms, 0xE0..) */
     lnp_fac_hold = 0;
 }
 
@@ -2721,6 +2722,12 @@ UI_SMALL static int lnp_act_do(void)
     uint32_t a, k;
     if (!t)
         return 0;
+    if (lnp_arm_out_t && fm1_ms - lnp_arm_out_t < 2000u) {   /* (2.4, QA 12: REMOVE's question ran out, KNOB 4 on LOAD */
+        lnp_arm_out_t = 0;                               /* again: a late second SAVE does nothing, it says so) */
+        ui_message("TIMED OUT: PICK AGAIN");
+        return 1;
+    }
+    lnp_arm_out_t = 0;
     a = t->a[lnp_act % t->n];
     k = a & 7u;
     if ((a >> 3) == LA_NONE) {                           /* (2.3, UX D5: GROOVE with no action, as GRID, KIT, DRUM) */

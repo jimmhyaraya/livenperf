@@ -13,6 +13,7 @@
  *   A8 SMK: GLO > SETUP's WHEELS (the wheels alone); in CONTROL the receiver's SysEx 09 runs it
  *   A10 CC 120 on the drums' own channel (OTHER, IN = CH n): their ringing hits cut (Jim's list for 2.4)
  *   A11 CC 121 RESET ALL CONTROLLERS on PLAY's channel: the bend, the sustain, the pressure back
+ *   A12 QA 12: a KNOB 4 question that ran out: a SAVE within 2 s does not run the first action (LOAD)
  *   A9 SMK: BUTTON MAP > KNOBS REL/ABS (the controller's knobs, a DAW's), kept with the setlist (rmt[54] bit 4); a backup
  *      with bits 3 (2.0.1 STOP > NOTE) and 4 taken
  */
@@ -327,6 +328,19 @@ int main(void)
          CHECK(perf_at[0] == 0u, "A11: CC 121: no pressure (%u)", perf_at[0]);
 #endif
          );
+    FORK(uint32_t c0, n0 = lnp_set.n, i;                  /* A12 (QA 12) */
+         lnp_open_graph(GR_LSET); frames(3);
+         lnp_pos = 1; lnp_act = 1; ui.force = 1; frames(2);
+         c0 = lnp_cur;
+         press(B_SAVE);
+         CHECK(ui.arm == 0xDCu, "A12: REMOVE asks (%02x)", ui.arm);
+         for (i = 0; i < 180u; i++) { fm1_ms += 20; frames(1); }   /* (a tick a frame here: UI_ARM_T) */
+         CHECK(!ui.arm && lnp_act == 0, "A12: ran out, KNOB 4 back on LOAD (%02x %u act %u)", ui.arm, ui.arm_t, lnp_act);
+         press(B_SAVE);
+         CHECK(msg_is("TIMED OUT: PICK AGAIN") && lnp_cur == c0 && lnp_set.n == n0, "A12: a late SAVE: nothing (%s)",
+               ui.msg_t ? ui.msg : "");
+         press(B_SAVE);
+         CHECK(lnp_cur != c0 && lnp_set.n == n0, "A12: SAVE again: LOAD as ever"));
     printf("lnp_24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;
 }
