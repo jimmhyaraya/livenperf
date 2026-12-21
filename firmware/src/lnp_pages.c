@@ -2921,7 +2921,7 @@ UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
         s = g - LNP_NGROOVE - 1u;
     } else {
         for (s = 0; lnp_ga_reuse && lnp_cur < LNP_SONGS && s < LNP_UGR &&
-                    (lnp_ugw[s] != lnp_cur + 1u || lnp_ugr_in(s, lnp_cur) || lnp_ugr_part(s)); s++)
+                    (lnp_ugw[s] != lnp_cur + 1u || lnp_ugr_hash(s) != lnp_ugh[s] || lnp_ugr_in(s, lnp_cur) || lnp_ugr_part(s)); s++)
             ;                                            /* (the autosave: the USER this bank's autosave wrote, not kept
                                                           * by a SAVE held since, no other bank on it, no other part of
                                                           * this one: Auditor B-P, PARTS ON) */
@@ -2932,9 +2932,12 @@ UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
             return "NO FREE USER GROOVE";
     }
     rc = lnp_grv_store(s);
-    if (!rc && g <= LNP_NGROOVE)                         /* (a factory groove stored by the autosave: this bank's to take
-                                                          * again; any other way, or a USER edited in place: as it was) */
-        lnp_ugw[s] = (uint8_t)(lnp_ga_reuse && lnp_cur < LNP_SONGS ? lnp_cur + 1u : 0u);
+    if (!rc && g <= LNP_NGROOVE && lnp_ga_reuse && lnp_cur < LNP_SONGS) {
+        lnp_ugw[s] = (uint8_t)(lnp_cur + 1u);            /* (a factory groove's first autosave: a draft this bank may take
+                                                          * again; written any other way: the player's, lnp_ugr_save) */
+        lnp_ugh[s] = lnp_ugr_hash(s);
+        lnp_set_touch();
+    }
     *u = s + 1u;
     return rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "GROOVE NOT SAVED" : 0;
 }

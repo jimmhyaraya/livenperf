@@ -13,6 +13,7 @@
  * (2.0) The pads' modes and the faders' table are any board's now (lnp_pads.c); here what the SMK's hardware gives them:
  * its pads' pressure, the buttons' and pads' lights, the faders read, FADER BANK, < >, the pedal, the wheels. */
 
+static int32_t lnp_wh_plo, lnp_wh_phi;                 /* (2.4, QA M-2R) the pitch wheel, let go, while MOD rests */
 /* (1.0, Jim 2026-12-09) HARDWARE CALIBRATION's wheels, after the buttons and knobs (ui_input.c panel_setup), as
  * Snoop37's wheel_setup: one step a screen, the reading shown, OCTAVE+ (as just taught) takes it. A step at an end
  * counts the furthest reading of the whole step; a step at rest samples 0.3 s after OCTAVE+ (its noise: the dead band).
@@ -45,8 +46,9 @@ static int lnp_wheel_step(uint32_t ch, const char *wheel, const char *where, int
         }
     }
     if (rest)                                            /* (at rest: the readings after OCTAVE+) */
-        for (*lo = 1023, *hi = 0, t0 = fm1_ms; fm1_ms - t0 < 300u;) {
-            int32_t v = fm1_in.wheel[ch];
+        for (*lo = lnp_wh_plo = 1023, *hi = lnp_wh_phi = 0, t0 = fm1_ms; fm1_ms - t0 < 300u;) {
+            int32_t v = fm1_in.wheel[ch], p = fm1_in.wheel[0];
+            lnp_wh_plo = p < lnp_wh_plo ? p : lnp_wh_plo, lnp_wh_phi = p > lnp_wh_phi ? p : lnp_wh_phi;
             fm1_wdt_feed();
             *lo = v < *lo ? v : *lo, *hi = v > *hi ? v : *hi;
         }
@@ -54,7 +56,7 @@ static int lnp_wheel_step(uint32_t ch, const char *wheel, const char *where, int
 }
 static int lnp_wheel_setup(void)                         /* 1: both taught */
 {
-    int32_t rlo, rhi, lo, hi, dlo, dhi;
+    int32_t rlo, rhi, lo, hi, dlo, dhi, up;
     smk_wcal_t c = wcal;
     const char *msg = 0;
     if (!lnp_wheel_step(0, "PITCH WHEEL", "LET IT REST", 1, &rlo, &rhi) ||
@@ -66,13 +68,18 @@ static int lnp_wheel_setup(void)                         /* 1: both taught */
                                                           * middle off the travel's by over 15 %: it would bend at rest) */
     else if (!smk_wcal_pitch(&c, rlo, rhi, dlo, hi))
         msg = "PITCH: TOO LITTLE MOVE";                  /* (QA B-2: 23 letters at most) */
+    up = hi;
     if (!msg && (!lnp_wheel_step(1, "MOD WHEEL", "AT THE BOTTOM", 1, &rlo, &rhi) ||
                  !lnp_wheel_step(1, "MOD WHEEL", "FULL UP", 0, &lo, &hi)))
         msg = "MOD WHEEL NOT CHANGED";
     else if (!msg && !smk_wcal_mod(&c, rlo, rhi, lo))
         msg = "MOD: TOO LITTLE MOVE";
-    wcal = c;                                            /* (what was taught: the pitch wheel even if the mod was not) */
-    wcal_gen++;
+    if (!msg)
+        smk_wcal_rest(&c, lnp_wh_plo, lnp_wh_phi, dlo, up);   /* (QA M-2R: its rest where the spring leaves it) */
+    if (memcmp(&wcal, &c, sizeof c)) {                   /* (what was taught: the pitch wheel even if the mod was not; */
+        wcal = c;                                        /* QA M-9: nothing taught, not started over: the wheel held now */
+        wcal_gen++;                                      /* was taken as its centre) */
+    }
     if (msg)
         ui_message(msg);
     return !msg;

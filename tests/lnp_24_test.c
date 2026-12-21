@@ -241,6 +241,14 @@ int main(void)
     CHECK(smk_wcal_centred(500, 520, 100, 920) && smk_wcal_centred(386, 392, 100, 920) &&   /* QA M-2: the rest centred */
           !smk_wcal_centred(267, 270, 100, 920) && !smk_wcal_centred(750, 756, 100, 920) &&  /* within 15 % of the */
           !smk_wcal_centred(500, 500, 600, 600), "QA M-2: WHEELS' rest window");             /* travel, no travel no */
+    {                                                    /* QA M-2R: the rest read again with the wheel let go */
+        smk_wcal_t c;
+        memset(&c, 0, sizeof c);
+        CHECK(smk_wcal_pitch(&c, 630, 634, 100, 920) && smk_wcal_rest(&c, 510, 514, 100, 920) && c.pc == 512,
+              "QA M-2R: the spring's rest (%d)", c.pc);
+        CHECK(!smk_wcal_rest(&c, 918, 920, 100, 920) && !smk_wcal_rest(&c, 480, 540, 100, 920) && c.pc == 512,
+              "QA M-2R: held or moving: as taught (%d)", c.pc);
+    }
     FORK(uint32_t r;                                      /* A6, as QA: STAGE, PARA, > >, PARA */
          stage(); press(B_SAVE); frames(10);
          for (r = 0; r < 2u; r++) {

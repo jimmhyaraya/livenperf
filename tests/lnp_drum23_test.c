@@ -301,17 +301,32 @@ int main(void)
          CHECK(!lnp_grv_edited() && lnp_drum_grv() == LNP_NGROOVE + 2u && lnp_ugr(0) && lnp_ugr(1) &&
                msg_is("AUTO SAVED: GRV USER 2"),
                "QA G-3: kept by SAVE held: a new USER 2, USER 1 kept (%u, %s)", lnp_drum_grv(), ui.msg_t ? ui.msg : "");
-         press(B_SEQ); press(B_SEQ);                     /* (that USER 2 edited in place, then another factory groove: */
-         grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);   /* USER 2 again, the bank's own) */
-         drums_to(1u + 3u); press(B_SEQ); press(B_SEQ);
+         drums_to(1u + 3u); press(B_SEQ); press(B_SEQ);  /* (another factory groove: the draft USER 2 again) */
          grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
-         CHECK(lnp_drum_grv() == LNP_NGROOVE + 2u && !lnp_ugr(2), "QA G-3: then the bank's own USER 2 again (%u)",
-               lnp_drum_grv()));
+         CHECK(lnp_drum_grv() == LNP_NGROOVE + 2u && !lnp_ugr(2), "QA G-3: the bank's own USER 2 again (%u)", lnp_drum_grv());
+                                                         /* (QA M-7: USER 2 edited in place: the player's) */
+         drum_cursor = (uint8_t)((drum_cursor + 3u) % 16u); grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
+         CHECK(lnp_drum_grv() == LNP_NGROOVE + 2u && !lnp_ugw[1], "QA M-7: edited in place, no draft (%u)", lnp_ugw[1]);
+         drums_to(1u + 4u); press(B_SEQ); press(B_SEQ);
+         grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
+         CHECK(lnp_drum_grv() == LNP_NGROOVE + 3u, "QA M-7: then a new USER 3 (%u)", lnp_drum_grv()));
+#define DRAFT stage(); press(B_SEQ); press(B_SEQ); grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 2000; frames(3); \
+        CHECK(lnp_ugw[0] == lnp_cur + 1u && lnp_ugh[0] == lnp_ugr_hash(0), "QA G-4: the draft (%u)", lnp_ugw[0])
+#define NEXT(w) drums_to(1u + 5u); press(B_SEQ); press(B_SEQ); grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; \
+        frames(3); CHECK(lnp_drum_grv() == LNP_NGROOVE + 2u && lnp_ugr(0), w ": USER 1 kept, USER 2 (%u)", lnp_drum_grv())
+    FORK(DRAFT; CHECK(!lnp_grv_store(0), "stored"); NEXT("QA G-4a: STORE by hand"));
+    FORK(DRAFT; CHECK(!lnp_ugr_save(0, 1) && !lnp_ugw[0], "cleared"); CHECK(!lnp_ugr_save(0, 0), "stored");
+         NEXT("QA G-4b: CLEAR, STORE"));
+    FORK(DRAFT; lnp_ugh[0] ^= 1u; NEXT("QA G-4d: changed by an older version"));
+    FORK(DRAFT; lnp_ugw[0] = 20u; CHECK(!lnp_put(lnp_cur, 1) && !lnp_ugw[0], "QA G-4c: another bank's draft, this bank "
+         "saved on it: kept"));
+    FORK(DRAFT; lnp_ugw[0] = 20u; CHECK(!lnp_put(19u, 0) && !lnp_ugw[0], "QA M-8: its bank erased: no draft"));
+    FORK(DRAFT; lnp_ugw[0] = 20u; drums_to(1u + 5u); CHECK(!lnp_put(19u, 1) && !lnp_ugw[0], "QA M-8: stored over"));
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* 2.4, QA M-6: whose USER it is kept in the set: power off */
          fm1_ms += 5100; frames(3); fm1_ms += 2000; frames(3);
          CHECK(!lnp_set_dirty && lnp_ugw[0] == lnp_cur + 1u, "QA M-6: USER 1 the bank's, the set written (%u)",
                (unsigned)lnp_ugw[0]);
-         lnp_ugw[0] = 0; lnp_setobj_find(); lnp_load_now(lnp_cur); frames(3);
+         lnp_ugw[0] = 0, lnp_ugh[0] = 0; lnp_setobj_find(); lnp_load_now(lnp_cur); frames(3);
          CHECK(lnp_ugw[0] == lnp_cur + 1u, "QA M-6: read again from the set (%u)", (unsigned)lnp_ugw[0]);
          drums_to(1u + 5u); press(B_SEQ); press(B_SEQ);
          grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);

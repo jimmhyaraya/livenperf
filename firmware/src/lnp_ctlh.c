@@ -37,6 +37,8 @@ static char lnp_ctlh_msg5[21], lnp_ctlh_lastmsg[sizeof ui.msg];   /* TEXT 5, and
 static uint32_t lnp_ctlh_m5t, lnp_ctlh_m5s;               /* (when it was made from a message; sent) */
 static uint8_t lnp_ctlh_m5d;                             /* TEXT 5 to send (it shows ~2 s there, so only when touched) */
 static uint8_t lnp_ctlh_fr;                              /* (2.4, QA M1-R) STAGE's KNOB 1-4 whose message last went: id + 1 */
+static char lnp_ctlh_ftm[13];                            /* (QA B-11) its words, its value then */
+static uint8_t lnp_ctlh_fv;
 static uint8_t lnp_ctlh_va[3u + 21u], lnp_ctlh_vn;      /* (2.4) VALUE to send: id, 0..127, flags, "NAME|TEXT"; its length */
 /* the control moved, its VALUE (lnp_ctl.c's ids: 0 MASTER, 1 + the encoder, EN_SELECT..EN_K4): v from lo..hi (bipolar
  * where it goes both ways), nm up to 12 letters, tx after it, 20 in all */
@@ -308,6 +310,15 @@ UI_SMALL static void lnp_ctlh_touched(void)              /* TEXT 5: what the con
             else
                 m = ui.msg;
             str_cpy(tm, m, sizeof tm);
+            str_cpy(lnp_ctlh_ftm, tm, sizeof lnp_ctlh_ftm);
+            lnp_ctlh_fv = s[14u + r - EN_K1];
+        } else if (r == EN_K1 || r == EN_K1 + 3u) {      /* (QA B-11: FILTER, PUNCH never without words: the same value, */
+            if (lnp_ctlh_fr != r + 1u || s[14u + r - EN_K1] != lnp_ctlh_fv)   /* its words again (FILTER at its end); */
+                return;                                  /* another, its message comes a frame later) */
+            str_cpy(tm, lnp_ctlh_ftm, sizeof tm);
+            str_cpy(lnp_ctlh_msg5, n, sizeof lnp_ctlh_msg5);
+            str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), " ", 2);
+            str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), tm, sizeof lnp_ctlh_msg5 - str_len(lnp_ctlh_msg5));
         } else {
             str_cpy(lnp_ctlh_msg5, SK[r - EN_K1], sizeof lnp_ctlh_msg5);
             str_cpy(lnp_ctlh_msg5 + str_len(lnp_ctlh_msg5), " ", 2);

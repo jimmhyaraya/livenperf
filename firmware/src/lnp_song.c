@@ -369,6 +369,12 @@ static uint8_t lnp_ugo[LNP_UGR];
  * SAVE held since (0: none): that bank's autosave takes it again for another factory groove instead of a new USER.
  * Kept in the set with the origin (ugr[i].lane[2]) */
 static uint8_t lnp_ugw[LNP_UGR];
+/* (QA G-4) that draft as the autosave wrote it (lnp_ugr_hash, 24 bits; ugr[i].lane[3..5]): a USER changed since, by any
+ * way (an older version too), is the player's and never taken again */
+static uint32_t lnp_ugh[LNP_UGR];
+UI_SMALL static uint32_t lnp_scn_groove(const lnp_scn_t *sc);
+/* (QA G-4, M-8) bank k stored (cap) or erased: no draft of the bank that was there, nor the USERs the stored one plays */
+UI_SMALL static void lnp_ugw_drop(uint32_t k, int cap);
 static uint32_t lnp_setobj_len;                  /* its length: sizeof, or LNP_SETOBJ_V1 (no user grooves yet) */
 static lnp_scn_t lnp_scn[LNP_SCN];               /* the loaded song's scenes (or the defaults: no song) */
 /* (2.2, Auditor M1 of 2.1) a bank left while playing with the set not saved: its scenes, as edited, wait here for the set's
@@ -813,17 +819,15 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
             lnp_hdr_t0 = 0;
         }
         if (k == lnp_cur) {
-            uint32_t u;
             lnp_hdr_man = 0;
-            for (u = 0; u < LNP_UGR; u++)                /* (QA G-3: the bank saved: its autosaved USER kept, no more */
-                if (lnp_ugw[u] == k + 1u)                /* taken again by its autosave) */
-                    lnp_ugw[u] = 0, lnp_set_touch();
         }
     } else {
         memset(s, 0, sizeof *s);
     }
     {
         int rc = lnp_wput(k);
+        if (!rc)
+            lnp_ugw_drop(k, cap);                        /* (QA G-3, G-4, M-8) */
         if (k == lnp_cur)
             lnp_load_crc = 0;                            /* (stored as it is now) */
         if (!rc && cap && lnp_lay_k == k + 1u)
@@ -881,7 +885,9 @@ UI_SMALL static lnp_setobj_t *lnp_set_stage(void)        /* the setlist object a
         if (lnp_pbank_xip && lnp_pbank_xip->gh[i].ok) {
             memset(&o->ugr[i], 0, sizeof o->ugr[i]);
             if (lnp_ugo[i] || lnp_ugw[i])
-                o->ugr[i].lane[0] = LNP_UGO_MK, o->ugr[i].lane[1] = lnp_ugo[i], o->ugr[i].lane[2] = lnp_ugw[i];
+                o->ugr[i].lane[0] = LNP_UGO_MK, o->ugr[i].lane[1] = lnp_ugo[i], o->ugr[i].lane[2] = lnp_ugw[i],
+                o->ugr[i].lane[3] = (uint8_t)lnp_ugh[i], o->ugr[i].lane[4] = (uint8_t)(lnp_ugh[i] >> 8),
+                o->ugr[i].lane[5] = (uint8_t)(lnp_ugh[i] >> 16);
         }
     return o;
 }

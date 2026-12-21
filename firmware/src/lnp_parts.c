@@ -23,6 +23,7 @@ UI_SMALL static void lnp_setobj_find(void)
         const lnp_ugr_t *u = lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V2 ? &lnp_setobj_xip->ugr[len] : 0;
         lnp_ugo[len] = u && !u->len && u->lane[0] == LNP_UGO_MK ? u->lane[1] : 0u;
         lnp_ugw[len] = u && !u->len && u->lane[0] == LNP_UGO_MK && u->lane[2] <= LNP_SONGS ? u->lane[2] : 0u;
+        lnp_ugh[len] = lnp_ugw[len] ? u->lane[3] | (uint32_t)u->lane[4] << 8 | (uint32_t)u->lane[5] << 16 : 0u;
     }
 }
 /* phase 7.1: the drum grooves built in, a scene's choice (lnp_scn_t.drum bits 1..7: groove + 1, 0 none; bit 0: the drums
@@ -167,6 +168,28 @@ UI_SMALL static uint32_t lnp_groove_cells(uint32_t g, uint32_t (*cell)[4], uint3
     }
     return len;
 }
+UI_SMALL static uint32_t lnp_ugr_hash(uint32_t s)       /* (2.4, QA G-4) USER s's steps, length and DIV: 24 bits */
+{
+    uint32_t cell[DRUM_LANES][4], div = 0, h = 2166136261u, l, i;
+    h = (h ^ lnp_groove_cells(LNP_NGROOVE + 1u + s, cell, &div)) * 16777619u;
+    h = (h ^ div) * 16777619u;
+    for (l = 0; l < DRUM_LANES; l++)
+        for (i = 0; i < 16u; i++)
+            h = (h ^ ((cell[l][i / 4u] >> 8u * (i % 4u)) & 255u)) * 16777619u;
+    return (h ^ h >> 24) & 0xFFFFFFu;
+}
+UI_SMALL static void lnp_ugw_drop(uint32_t k, int cap)
+{
+    uint32_t u, j;
+    for (u = 0; u < LNP_UGR; u++) {
+        int d = lnp_ugw[u] == k + 1u;
+        for (j = 0; cap && j < LNP_SCN; j++)
+            d |= lnp_scn[j].used == LNP_SCN_USED && (lnp_scn[j].drum & 1u) &&
+                 lnp_scn_groove(&lnp_scn[j]) == LNP_NGROOVE + 1u + u;
+        if (lnp_ugw[u] && d)
+            lnp_ugw[u] = 0, lnp_set_touch();
+    }
+}
 static uint8_t lnp_groove_now;                   /* the groove in the drum steps (+ 1), 0: none written */
 static uint8_t lnp_grv_ld;                       /* 0xFE above: the USER groove stored from the steps (lnp_ugr_save) */
 UI_SMALL static uint32_t lnp_scn_groove(const lnp_scn_t *sc)   /* a scene's groove + 1, 0: none */
@@ -282,6 +305,8 @@ UI_SMALL static int lnp_ugr_save(uint32_t slot, int clear)
                  o = g >= 1u && g <= LNP_NGROOVE ? g : g > LNP_NGROOVE && g <= LNP_NGALL ? lnp_ugo[g - LNP_NGROOVE - 1u] : 0u;
         if (lnp_ugo[slot] != o)
             lnp_ugo[slot] = (uint8_t)o, lnp_set_touch();
+        if (lnp_ugw[slot])                               /* (QA G-4, M-7: STORE, CLEAR, edited in place: the player's; */
+            lnp_ugw[slot] = 0, lnp_set_touch();          /* lnp_grv_keep marks its own draft after) */
     }
     lnp_pbank_find();
     if (lnp_groove_now == LNP_NGROOVE + 1u + slot)

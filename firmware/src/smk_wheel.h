@@ -77,6 +77,12 @@ static int smk_wcal_pitch(smk_wcal_t *c, int32_t rlo, int32_t rhi, int32_t down,
     *c = n;
     return 1;
 }
+/* (LIVEnPERF 2.4, QA M-2R) the pitch wheel's rest again, read while the MOD wheel is taught (nobody on it: where its
+ * spring leaves it); still and centred: it is the rest, else (held) the one taught stays */
+static int smk_wcal_rest(smk_wcal_t *c, int32_t rlo, int32_t rhi, int32_t down, int32_t up)
+{
+    return rhi - rlo <= 24 && smk_wcal_centred(rlo, rhi, down, up) && smk_wcal_pitch(c, rlo, rhi, down, up);
+}
 /* the mod wheel taught: the readings at the bottom (lowest, highest), the lowest at full up */
 static int smk_wcal_mod(smk_wcal_t *c, int32_t rlo, int32_t rhi, int32_t up)
 {
