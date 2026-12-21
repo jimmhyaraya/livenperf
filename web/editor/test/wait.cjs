@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The result of a restore or a move is on screen by itself (QA Web QW-24-1; Playwright, the demo).   BASE=<.../editor/> node wait.cjs
+const { chromium } = require("playwright"), assert = require("node:assert/strict");
+(async () => {
+  const b = await chromium.launch(), p = await b.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("dialog", (d) => d.accept());
+  await p.goto((process.env.BASE || "http://localhost:8766/editor/") + "?demo&fw=2.2"); await p.waitForTimeout(1500); await p.click('#tabs button[data-tab="backup"]');
+  const [d] = await Promise.all([p.waitForEvent("download"), p.click('main button:has-text("Back up")')]);
+  await p.locator("main input[type=file]").last().setInputFiles(await d.path()); await p.waitForTimeout(500);
+  await p.click('main button.primary:text-is("Restore")'); await p.waitForTimeout(3500);
+  assert.ok(await p.isVisible("#msg")); assert.match(await p.textContent("#msg"), /^Restored/);
+  await p.click('button:has-text("Take everything")'); await p.waitForTimeout(1500); await p.click('button:has-text("Send to this")'); await p.waitForTimeout(3500);
+  assert.ok(await p.isVisible("#msg")); assert.match(await p.textContent("#msg"), /^Done/);
+  assert.deepEqual(errs, []); console.log("wait: OK"); await b.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });

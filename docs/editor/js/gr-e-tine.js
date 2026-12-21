@@ -6,7 +6,7 @@
 // swing on the pickup's curve, off-centre by PICK, driven by BARK and the velocity, and the harmonics TONE lets out) and
 // the TREMOLO on the note (TREM, RATE). No filter: tine_render reads neither m.cutoff nor m.shape, so no ENV ghost.
 // The common ENV (the body's decay) and LFO (vibrato, amp) stay: they sound.
-import { P, FS, clamp, timeMs, noteHz, NOTE16_C4, fmtHz } from "./gr-core.js?v=dc79bd64";
+import { P, FS, clamp, timeMs, noteHz, NOTE16_C4, fmtHz } from "./gr-core.js?v=1842dffe";
 
 const TAU = 2 * Math.PI, F0 = noteHz(NOTE16_C4), PER = FS / F0;            // C4, the pictures' note
 const sc = (x) => Math.tanh(clamp(x, -2, 2));                              // dsp.c softclip (TANH_Q15, 2 at most)
