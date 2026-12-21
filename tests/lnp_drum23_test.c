@@ -281,6 +281,17 @@ int main(void)
          grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);   /* its own USER again, not a new one) */
          CHECK(!lnp_grv_edited() && lnp_drum_grv() == LNP_NGROOVE + 1u && !lnp_ugr(1) && msg_is("AUTO SAVED: GRV USER 1"),
                "QA M-3: the bank's own USER 1 again (%u, U2 %d, %s)", lnp_drum_grv(), lnp_ugr(1) != 0, ui.msg_t ? ui.msg : ""));
+    FORK(stage(); lnp_parts_on = 1;                     /* 2.4, Auditor B-P: PARTS ON, part 2's autosave never takes */
+         lnp_scn[1] = lnp_scn[0]; lnp_scn[1].used = LNP_SCN_USED; lnp_scene = 0; drums_to(1u + 3u);   /* part 1's USER */
+         press(B_SEQ); press(B_SEQ); grid_edit(); fm1_ms += 5100; frames(3); fm1_ms += 2000; frames(3);
+         uint32_t h1 = lnp_drum_hash();
+         press(B_HOME); frames(3); stage();
+         lnp_scn[1].drum = (uint8_t)(5u << 1 | 1u); lnp_scene = 1; lnp_scene_apply(1, 1); frames(2);
+         press(B_SEQ); press(B_SEQ); grid_edit();
+         fm1_ms += 5100; frames(3); fm1_ms += 2000; frames(3);
+         lnp_scene = 0; lnp_scene_apply(0, 1); frames(2);
+         CHECK(lnp_scn_groove(&lnp_scn[1]) != lnp_scn_groove(&lnp_scn[0]) || lnp_drum_hash() == h1,
+               "Auditor B-P: part 1 keeps its groove (%u %u)", lnp_scn_groove(&lnp_scn[0]), lnp_scn_groove(&lnp_scn[1])));
     FORK(stage(); press(B_SEQ); press(B_SEQ); grid_edit();   /* 2.4, QA G-3: autosaved, then kept by SAVE held: never */
          fm1_ms += 5100; frames(3);                      /* taken again by the autosave */
          CHECK(msg_is("AUTO SAVED: GRV USER 1"), "QA G-3: autosaved into USER 1 (%s)", ui.msg_t ? ui.msg : "");

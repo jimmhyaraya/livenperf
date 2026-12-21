@@ -2902,6 +2902,15 @@ UI_SMALL static int lnp_grid_hits(void)                  /* the GRID has a hit (
 }
 UI_SMALL static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip);   /* (2.4, Auditor M4: below) */
 static uint8_t lnp_ga_reuse;                            /* (2.4: lnp_grv_auto's, lnp_ugw: lnp_song.c) */
+UI_SMALL static int lnp_ugr_part(uint32_t s)            /* (2.4, Auditor B-P) another part of the loaded bank on USER s */
+{
+    uint32_t j;
+    for (j = 0; j < LNP_SCN; j++)
+        if (j != lnp_dscn() && lnp_scn[j].used == LNP_SCN_USED && (lnp_scn[j].drum & 1u) &&
+            lnp_scn_groove(&lnp_scn[j]) == LNP_NGROOVE + 1u + s)
+            return 1;
+    return 0;
+}
 UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
 {
     uint32_t g = lnp_drum_grv(), s;
@@ -2912,9 +2921,10 @@ UI_SMALL static const char *lnp_grv_keep(uint32_t *u)
         s = g - LNP_NGROOVE - 1u;
     } else {
         for (s = 0; lnp_ga_reuse && lnp_cur < LNP_SONGS && s < LNP_UGR &&
-                    (lnp_ugw[s] != lnp_cur + 1u || lnp_ugr_in(s, lnp_cur)); s++)
+                    (lnp_ugw[s] != lnp_cur + 1u || lnp_ugr_in(s, lnp_cur) || lnp_ugr_part(s)); s++)
             ;                                            /* (the autosave: the USER this bank's autosave wrote, not kept
-                                                          * by a SAVE held since, no other bank on it) */
+                                                          * by a SAVE held since, no other bank on it, no other part of
+                                                          * this one: Auditor B-P, PARTS ON) */
         if (!lnp_ga_reuse || s >= LNP_UGR)
             for (s = 0; s < LNP_UGR && (lnp_ugr(s) || lnp_ugr_in(s, LNP_NONE)); s++)
                 ;                                        /* (2.4, Auditor M4: a USER cleared that a bank still names: not free) */
