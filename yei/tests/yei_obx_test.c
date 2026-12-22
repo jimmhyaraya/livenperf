@@ -12,6 +12,8 @@
  *      oscillator 1's period), the LFO's routing (to one oscillator: the other plays as with no LFO, sample for
  *      sample; the pulse width the same), the vibrato's fine steps, DRIFT (voices apart, within +-15 cents), UNISON
  *      and SPREAD (several voices a key, left and right differ), eight voices;
+ *      By the service manual (OBX_HW, 0.6.4; the sounds of before: tests/yei_keep_test.c): the filter envelope's and
+ *      the volume's curves, the 2-pole's peaks and the 4-pole's low end by RES, the one-sided square LFO, pink noise;
  *   5. no clicks (tests/yei_click_test.c's measure, through mix_block): a held note and CUT, RES, MIX, FENV, the waves,
  *      4 POLE, SYNC, NOISE, TRACK, PW jumped between two blocks, a retrigger, another preset: the largest sample step
  *      after it within 1.5x the sound's own;
@@ -340,7 +342,7 @@ static void check_filter(uint32_t u, cres_t *res)
         "the slopes two to three octaves over the cutoff: 2-pole %.1f dB / octave, 4-pole %.1f (+2: the top's warp)", s12, s24);
     CHK(lo12 < -20.0 && lo12 > -28.0 && lo24 < -40.0 && lo24 > -54.0,
         "two octaves over the cutoff: 2-pole %.1f dB (-24 a plain 12 dB filter's), 4-pole %.1f (-48)", lo12, lo24);
-    CHK(p12 > 10.0 && p12 < 22.0 && p24 > 10.0 && p24 < 28.0 && pk12 < LIM_RAW && pk24 < LIM_RAW,
+    CHK(p12 > 22.0 && p12 < 34.0 && p24 > 10.0 && p24 < 28.0 && pk12 < LIM_RAW && pk24 < LIM_RAW,
         "RES full: the peak at the cutoff: 2-pole %+.1f dB, 4-pole %+.1f dB; bounded (peaks %.0f, %.0f)", p12, p24, pk12,
         pk24);
     {   /* no self-oscillation: RES full, the note ended, the filter rings out (the amplifier left open by hand) */
@@ -381,6 +383,144 @@ static void check_filter(uint32_t u, cres_t *res)
         }
         CHK(e0 < -60.0 && e1 < -60.0, "no self-oscillation: RES full, 1.4 s after the oscillators stop: 2-pole %.0f dB, 4-pole %.0f dB",
             e0, e1);
+    }
+}
+
+/* ---- 4b: the laws of the service manual (OBX_HW; plain() is Init, which has them) ---- */
+static voice_t *sounding(track_t *t)
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE; i++)
+        if (t->v[i].active)
+            return &t->v[i];
+    return 0;
+}
+/* noise alone, nb blocks of it after 200, into buf (the oscillators' gains to 0 by hand) */
+static void noise_take(track_t *t, uint32_t nb)
+{
+    int32_t ob[CTL];
+    vmod_t m;
+    uint32_t b, i;
+    memset(&m, 0, sizeof m);
+    memset(&t->v[0], 0, sizeof t->v[0]);
+    obx_note_on(t, &t->v[0]);
+    t->v[0].gate = 1, t->v[0].vel = 100, t->v[0].pitch_cur = 60 * 16;
+    m.pitch16 = 60 * 16, m.inc = pitch_inc(60 * 16), m.amp0 = m.amp1 = 32767, m.shape = 64 << 8;
+    for (b = 0; b < nb + 200u; b++) {
+        memset(ob, 0, sizeof ob);
+        obx_block(t);
+        obx_part(t)->ga[0] = obx_part(t)->ga[1] = obx_part(t)->gb[0] = obx_part(t)->gb[1] = 0;
+        obx_render(t, &t->v[0], ob, CTL, &m);
+        for (i = 0; i < CTL && b >= 200u; i++)
+            buf[(b - 200u) * CTL + i] = ob[i];
+    }
+}
+static void check_manual(uint32_t u, cres_t *res)
+{
+    track_t *t;
+    int32_t o[CTL];
+    double c[4], v[4], pk[5], lo[4], a, l0 = 0, ref = 0;
+    uint32_t i, k, b, h;
+    (void)u, (void)res;
+    for (k = 0, i = 1; i < ENG_OBX.npresets; i++) {
+        track_t *q = &trk[0];
+        load(q, i);
+        k += q->p[OBX_HW] != 1;
+    }
+    CHK(!k && !TP[OBX_HW].def, "every preset has the manual's laws; a sound without the mark has 0.6.3's");
+    /* the filter envelope: tanh(2 e) / tanh(2), read off the voice's cutoff at the sustain */
+    for (k = 0; k < 4u; k++) {
+        static const uint8_t S[4] = {32, 64, 95, 127};
+        t = plain();
+        t->p[P_E4] = 20, t->p[P_E7] = 60, t->p[OBX_FATK] = t->p[OBX_FDEC] = 0, t->p[OBX_FSUS] = S[k];
+        trk_note_on(t, 60, 100);
+        render(t, buf, FS / 5u);
+        c[k] = (sounding(t)->s[5] - 1 - (20 << 8)) / (60.0 * 1.5 * 256.0) * 100.0;
+    }
+    CHK(fabs(c[0] - 48.0) < 1.5 && fabs(c[1] - 79.0) < 1.5 && fabs(c[2] - 94.0) < 1.5 && fabs(c[3] - 100.0) < 0.5,
+        "the filter envelope at 25 50 75 100 %%: open %.0f %.0f %.0f %.0f %% (the original's 48 79 94 100)", c[0], c[1], c[2], c[3]);
+    /* the volume: REL 60, dB at 1.1 1.6 2.1 time constants; the voice free soon after */
+    t = plain();
+    t->p[P_REL] = 60;
+    trk_note_on(t, 60, 127);
+    render(t, buf, FS / 5u);
+    trk_note_off(t, 60);
+    a = 65536.0 / ENV_EXP[60];                          /* a time constant, in blocks */
+    a = -1.0 / log(1.0 - 1.0 / a);
+    l0 = sounding(t)->env_out;
+    for (b = 1, k = 0; b < 40000u && sounding(t); b++) {
+        static const double T[3] = {1.1, 1.6, 2.1};
+        engine_block(t);
+        track_render(t, o, CTL);
+        if (k < 3u && b + 0.5 >= T[k] * a)
+            v[k++] = 20.0 * log10((sounding(t) ? sounding(t)->env_out : 0) / l0 + 1e-6);
+    }
+    CHK(k == 3u && fabs(v[0] + 12.0) < 1.5 && fabs(v[1] + 20.0) < 2.0 && fabs(v[2] + 33.0) < 4.0 && b / a < 3.0,
+        "the volume's fall at 1.1 1.6 2.1 time constants: %.1f %.1f %.1f dB (the original's -12 -20 -33), free at %.1f", v[0], v[1],
+        v[2], b / a);
+    /* RES, a saw at C1, CUT 72 (1 kHz): the 2-pole's peak, the 4-pole's low end against the 2-pole's at RES 0 */
+    for (k = 0; k < 9u; k++) {
+        static const uint8_t R[5] = {0, 32, 64, 95, 127};
+        double p = -1e9;
+        t = plain();
+        t->p[P_E4] = 72, t->p[P_E5] = R[k < 5u ? k : k - 5u], t->p[OBX_POLE] = k >= 5u;
+        if (k == 8u)
+            t->p[P_E5] = 127;
+        trk_note_on(t, 24, 127);
+        render(t, buf, FS / 2u);
+        render(t, buf, FS);
+        if (!k)
+            ref = harm(buf, 1);
+        for (h = 1; h <= 48u && k < 5u; h++)
+            p = harm(buf, h) - ref > p ? harm(buf, h) - ref : p;
+        if (k < 5u)
+            pk[k] = p;
+        else
+            lo[k - 5u] = harm(buf, 1) - ref;
+    }
+    CHK(fabs(pk[0]) < 0.5 && fabs(pk[1]) < 0.5 && fabs(pk[2] - 1.0) < 0.7 && fabs(pk[3] - 7.0) < 1.0 && pk[4] > 23.0 && pk[4] < 34.0,
+        "the 2-pole's peak at RES 0 25 50 75 100 %%: %.1f %.1f %.1f %.1f %.1f dB (the original's 0 0 1 7 34)", pk[0], pk[1], pk[2],
+        pk[3], pk[4]);
+    CHK(fabs(lo[0] - 3.7) < 1.0 && fabs(lo[1] + 1.0) < 1.0 && fabs(lo[2] + 4.0) < 1.0 && fabs(lo[3] + 7.0) < 1.0,
+        "the 4-pole's low end at RES 0 25 50 100 %%: %.1f %.1f %.1f %.1f dB of the 2-pole's (the original's 3.7 -1 -4 -7)", lo[0],
+        lo[1], lo[2], lo[3]);
+    {   /* the square LFO: the filter from the knob up, oscillator 1 from the note down (LFO > PITCH 32: 3.1 semitones) */
+        int32_t cl = 1 << 30, ch = -1;
+        double pl = 1e9, ph = -1e9;
+        t = plain();
+        t->p[P_E4] = 60, t->p[P_LD_FLT] = 20, t->p[P_LD_PIT] = 32, t->p[P_LWAVE] = 3, t->p[P_LRATE] = 90;
+        trk_note_on(t, 69, 100);
+        for (b = 0; b < 3000u; b++) {
+            voice_t *q = sounding(t);
+            uint32_t p0 = q->ph[0];
+            double f;
+            engine_block(t);
+            track_render(t, o, CTL);
+            f = cents((double)(uint32_t)(q->ph[0] - p0) / CTL / 4294967296.0 * FS, 440.0);
+            pl = f < pl ? f : pl, ph = f > ph ? f : ph;
+            cl = q->s[5] - 1 < cl ? q->s[5] - 1 : cl, ch = q->s[5] - 1 > ch ? q->s[5] - 1 : ch;
+        }
+        CHK(cl == 60 << 8 && ch > 78 << 8 && ph > -2.0 && ph < 2.0 && pl < -290.0 && pl > -330.0,
+            "LFO SQUARE: the cutoff between CUT %.1f and %.1f (set 60), the pitch between %+.0f and %+.0f cents: one side", cl / 256.0,
+            ch / 256.0, pl, ph);
+    }
+    {   /* the noise: thirds of an octave, 100 Hz .. 6.4 kHz, against -3 dB an octave (equal power in each) */
+        double q[7], mean = 0, dev = 0;
+        t = plain();
+        t->p[OBX_NOISE] = 100;
+        noise_take(t, NBUF / CTL - 200u);
+        for (k = 0; k < 7u; k++) {
+            double s = 0, f0 = 100.0 * (1u << k), f;
+            for (h = 0; h < 48u; h++) {
+                f = f0 * pow(2.0, (h / 48.0 - 0.5) / 3.0);
+                s += pow(10.0, level(buf, 65536u, f) / 10.0);
+            }
+            q[k] = 10.0 * log10(s) + 3.01 * k;
+            mean += q[k] / 7.0;
+        }
+        for (k = 0; k < 7u; k++)
+            dev = fabs(q[k] - mean) > dev ? fabs(q[k] - mean) : dev;
+        CHK(dev < 3.0, "NOISE pink: 100 Hz .. 6.4 kHz within %.1f dB of -3 dB an octave (white: 9)", dev);
     }
 }
 
@@ -1012,6 +1152,7 @@ int main(void)
     check_g();
     fails += child(check_tune, 0).fails;
     fails += child(check_filter, 0).fails;
+    fails += child(check_manual, 0).fails;
     fails += child(check_track, 0).fails;
     fails += child(check_fenv, 0).fails;
     fails += child(check_sync, 0).fails;

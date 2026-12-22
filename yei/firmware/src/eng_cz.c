@@ -31,6 +31,9 @@
  *                   output is AC-coupled, so a voice is too here (a one-pole blocker, ~14 Hz, whose tail the voice
  *                   waits for before it ends). A voice the host cuts (taken for another note, killed) cannot wait: its
  *                   lines hold their level and the fade goes after the blocker, down to nothing
+ *   the output's treble (0.6.4, by the service manual's circuits: the 40 kHz hold and the line stage's 17.1 kHz)
+ *                   -2.2 dB at 10 kHz, -4.6 at 15 kHz: an average of two samples, 21/32 and 11/32. The factory
+ *                   sounds'; one saved before (P_FM4_DEC 0) keeps its flat top
  * Not the instrument's: SUB and FOLD (Felucca's PHASE had them; a stored sound keeps them: they are rendered at the
  * voice's level, without the 13-bit volume), velocity, the LFO's and the matrix's modulation of DCW.
  *
@@ -43,7 +46,7 @@
  *   P_FM2_LEVEL line 2's share of DCW (127: all of it)          P_FM3_ATK    DCA key follow 0..9
  *   P_FM3_DEC   the pitch envelope's time                       P_FM3_REL    its height (0: none)
  *   P_FM3_SUS   line 2's own fade (127: none)                   P_FM3_LEVEL  line 1's level (127)
- *   P_FM4_LEVEL line 1's share of DCW (127: all of it)
+ *   P_FM4_LEVEL line 1's share of DCW (127: all of it)          P_FM4_DEC    1: the output's treble (below)
  *
  * A voice's state: ph[0], ph[1] the lines' phases (a cycle is 2^31: bit 31 is the WAVE / WAVE 2 turn), ph[2] SUB's;
  * s[0] the DCA's level (65536 an octave, CZ_LMAX full), s[1] the DCW envelope (Q24), s[2] the DCW knob gliding (Q8),
@@ -76,6 +79,7 @@ static const char *const N_CZ_L2W[] = {"SAME", "SAW", "SQR", "PLS", "DSIN", "SPL
 #define CZ_L1D P_FM4_LEVEL
 #define CZ_KFW P_FM2_REL         /* key follow: DCW, DCA */
 #define CZ_KFA P_FM3_ATK
+#define CZ_HW P_FM4_DEC          /* the output's treble, the instrument's (cz_render) */
 #define CZ_PT P_FM3_DEC          /* the pitch envelope: time, height */
 #define CZ_PA P_FM3_REL
 
@@ -424,6 +428,7 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     int32_t sg = cz_sig(p), old = v->s[7], fold = clamp(p[P_E7], 0, 127), sub = clamp(p[P_E6], 0, 127) * 200;
     int32_t legacy = fold > 0 || sub > 0, age = v->s[3] & CZ_AGE, depth, dq1, pe = 0, fine = m->fine, p16, det;
     int32_t a1[2], d1[2], cut = !legacy && (v->stage == 4u || !v->active);
+    int32_t ka = p[CZ_HW] ? 11 : 0, yo;                      /* the output's treble: y - (y - y') ka / 32 */
     uint32_t inc, inc2, i;
     if (n > CTL)
         n = CTL;
@@ -521,13 +526,15 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
             gd = ((z->lv > 0 ? clamp((m->amp1 << 15) / z->lv, 0, 32768) : v->active ? 32768 : 0) - g) >> CTL_LOG2;
         }
         for (i = 0; i < n; i++) {
-            y += ((buf[i] - x1) << 8) - (y >> 9);            /* (|x| <= 98304: Q8 fits) */
+            yo = y;
+            y += ((buf[i] - x1) << 8) - (y >> 9);            /* (|x| <= 98304: Q8 fits, its difference x 11 too) */
+            yo = y - (((y - yo) * ka) >> 5);
             x1 = buf[i];
             if (cut) {
                 g += gd;
-                out[i] += ((y >> 10) * g) >> 13;             /* (|y >> 8| under 2 x 98304: fits) */
+                out[i] += ((yo >> 10) * g) >> 13;            /* (|y >> 8| under 2 x 98304: fits) */
             } else {
-                out[i] += y >> 8;
+                out[i] += yo >> 8;
             }
         }
         v->s[4] = x1;
@@ -545,9 +552,10 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
                 f = sine_i((uint32_t)(s * (int32_t)fg) << 7);
                 f = s + (((f - s) * mix) >> 3);
             }
+            yo = y;
             y += ((f - x1) << 8) - (y >> 9);
             x1 = f;
-            s = y >> 8;
+            s = (y - (((y - yo) * ka) >> 5)) >> 8;
             if (sub) {
                 ph2 += inc >> 1;
                 s += mulq15(osc_sine(ph2), sub);

@@ -27,6 +27,18 @@
  *   OBX_DRIFT  the voices' differences: a fixed offset per voice of each oscillator's pitch (full: +-8 cents) and of
  *              the cutoff (+-5 steps), and a slow wander of the pitch (+-4 cents, 0.07 .. 0.27 Hz, each its own)
  *   OBX_POLE   (P_FTYPE) 0: the 2-pole filter, 1: the 4-pole
+ *   OBX_HW     1: the laws of the original's service manual (3rd ed., June 1982), every factory preset's from 0.6.4 on;
+ *              0: 0.6.3's, for what was saved before (no store and no knob of 0.6.3 reaches this value: P_FM4_DEC)
+ * By the service manual (OBX_HW):
+ *   filter envelope   its amplifier (a 3080, 104 mV at its input) flattens the top: tanh(2 e) / tanh(2). Half way
+ *                     down the filter is still 79 % open, then it shuts fast. F-ENV to oscillator 2 the same
+ *   volume            the envelope drives a transistor through 24K: nothing under its 0.6 V, 12 % of the envelope; a
+ *                     tail is at -40 dB in 2.3 time constants, not 4.6, and the voice is free there (obx_amp)
+ *   2-pole RES        the damping falls almost in a line (1.74 1.45 1.04 0.44 .. 0.05, the trimmer's "just below
+ *                     oscillation"); two diodes hold it back only past ~1.9 times one saw's top
+ *   4-pole            nothing gives back the low end RES takes; its input is 2.15 times the 2-pole's; k 0.41 .. 3.9
+ *   LFO SQUARE        a diode cuts its negative half: the filter and the pulse width go up and back, the pitch down
+ *   NOISE             pink
  * The amplitude envelope, the LFO, glide, UNISON with its detune, SPREAD (the voices left and right of PAN: the
  * original's pan trimmers) are the track's. The track's ENV > FLT plays no part here (FENV is the filter's own
  * envelope) and a hard key does not open the filter (voice.c gives it no accent: no velocity on the original).
@@ -35,7 +47,7 @@
  * cents, so the knob's low end is a string player's vibrato. The MOD wheel adds a 5.5 Hz vibrato, +-50 cents at 127,
  * as on the Yei's other synths, made here too (voice.c's list of engines for it must not name OBX: twice the depth).
  *
- * The DSP:
+ * The DSP (the damping, the 4-pole's gains and the noise: 0.6.3's; OBX_HW's above):
  *   oscillators  band-limited saws (dsp.c's polyBLEP), the pulse two of them (1.5x: a little over the saw, as the
  *                chip's), the triangle plain. SYNC: oscillator 2 restarts where oscillator 1 wrapped, inside the
  *                sample (a divide a cycle), and the step that makes is band-limited too: its polyBLEP before the
@@ -55,7 +67,7 @@
  *   cutoff       tan(pi fc / FS) by the pitch table (30 Hz .. 16 kHz) and tan's series (obx_g); when it moves, four
  *                times a block (every 8 samples), in between the blocks' values
  * Voice state: ph[0] ph[1] the oscillators; s[0..3] the filter (12 dB: s[0] s[1]; kept over a retrigger: .keep, and
- * s[2] s[3] left alone by note_on), s[4] the filter envelope (Q24) and two flags, s[5] the last block's cutoff + 1
+ * s[2] s[3] left alone by note_on), s[7] the pink noise's low-pass, s[4] the filter envelope (Q24) and two flags, s[5] the last block's cutoff + 1
  * (0: none), s[6] the mix's last sample. The part's state (the gains' ramps, the knobs' glides, the LFO as voice.c
  * used it, the drift's clock, the noise) in its engine memory (engines.c eng_mem: no RAM of its own). */
 
@@ -70,6 +82,7 @@
 #define OBX_LDST P_FM3_ATK
 #define OBX_DRIFT P_FM3_DEC
 #define OBX_POLE P_FTYPE
+#define OBX_HW P_FM4_DEC
 
 static const char *const N_OBX_W[] = {"TRI", "SAW", "PLS", "S+P"};
 
@@ -81,6 +94,7 @@ static const char *const N_OBX_W[] = {"TRI", "SAW", "PLS", "S+P"};
 #define OBX_RGL 512                    /* RES's (as eng_phase.c YEI_SWG: ~45 ms) */
 #define OBX_FGL 170                    /* FENV's: the cutoff under it no faster than under CUT (x 1.5) */
 #define OBX_GST 4096                   /* a gain's (MIX): Q15 a block, 6 ms the whole way */
+#define OBX_DIO 1911000                /* where the 2-pole filter's diodes start (its states: << 7) */
 #define OBX_VIB 17140913u              /* the MOD wheel's vibrato: 5.5 Hz (a turn = 2^32, a block = CTL samples) */
 
 /* the part's state (its engine memory: zeroed when another engine's was there) */
@@ -197,12 +211,29 @@ static int32_t obx_g(int32_t cut)
     return x;
 }
 
-/* the 12 dB filter's damping (Q12) of RES 0..127 << 8: 1.8 .. 0.12, a factor 2 every quarter of the way */
-static inline int32_t obx_k2(int32_t res)
+/* the 12 dB filter's damping (Q12) of RES 0..127 << 8: 1.8 .. 0.12, a factor 2 every quarter of the way; hw: the
+ * manual's 1.74 1.45 1.04 0.44, and 0.05 (the original: ~0) */
+static inline int32_t obx_k2(int32_t res, uint32_t hw)
 {
-    static const int16_t K[5] = {7400, 3700, 1850, 925, 480};
+    static const int16_t K2[2][5] = {{7400, 3700, 1850, 925, 480}, {7127, 5939, 4260, 1802, 205}};
+    const int16_t *K = K2[hw];
     int32_t i = clamp(res, 0, (127 << 8) - 1) * 4 / (127 << 8), f = res * 4 - i * (127 << 8);   /* f: 0 .. 127 << 8 */
     return K[i] + (K[i + 1] - K[i]) * (f >> 5) / 1016;
+}
+
+/* the voice's level from its envelope (the .amp hook, Q15): OBX_HW the transistor's, 1.12 e - 0.12 with a parabola for
+ * its corner (within 1.5 dB of the circuit's down to -45, nothing from 7 % on). A released voice at nothing is free */
+static int32_t obx_amp(track_t *t, voice_t *v, int32_t adsr)
+{
+    int32_t x;
+    if (!t->p[OBX_HW])
+        return adsr;
+    x = ((adsr * 9175) >> 13) - 3932;
+    if (x < 1280)
+        x = x <= -1280 ? 0 : (x + 1280) * (x + 1280) / 5120;
+    if (!x && v->stage == 3u)
+        v->env = v->stage = v->active = 0;              /* (voice.c voice_soft: the last step down is a block's ramp) */
+    return x > 32767 ? 32767 : x;
 }
 
 /* once a block, before the part's voices: the oscillators' gains (MIX, and a change of wave: the old one down, then
@@ -252,11 +283,12 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     const int16_t *p = t->p;
     obx_part_t *ps = obx_part(t);
     uint32_t vi = (uint32_t)(v - t->v) % NVOICE, i = 0, sb, nsb;
-    uint32_t w1 = ps->w[0] & 3u, w2 = ps->w[1] & 3u, sync = p[OBX_SYNC] != 0, pole4 = p[OBX_POLE] != 0;
+    uint32_t w1 = ps->w[0] & 3u, w2 = ps->w[1] & 3u, sync = p[OBX_SYNC] != 0, pole4 = p[OBX_POLE] != 0, hw = p[OBX_HW] != 0;
     int32_t drift = clamp(p[OBX_DRIFT], 0, 127), dst = p[OBX_LDST], gn = clamp(p[OBX_NOISE], 0, 127) * 258;
-    int32_t fe = v->s[4], fv = fe & OBX_FE_VAL, fq, c0 = v->s[5] - 1, c1, prev = v->s[6], nst = ps->nz;
+    int32_t fe = v->s[4], fv = fe & OBX_FE_VAL, fq, c0 = v->s[5] - 1, c1, prev = v->s[6], nst = ps->nz, nf = v->s[7];
     int32_t s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3];
-    int32_t lp = (ps->lfo_used * p[P_LD_PIT] * 3) >> 15, ls = (ps->lfo_used * p[P_LD_SHP]) >> 7, sh, pe, lq, f1, f2, wd;
+    int32_t lv = ps->lfo_used, sq = hw && p[P_LWAVE] == 3 && !p[P_LPOL] ? (lv < 0 ? lv : 0) : 0;   /* (SQUARE: its lower half) */
+    int32_t lp = (lv * p[P_LD_PIT] * 3) >> 15, ls = ((lv - sq) * p[P_LD_SHP]) >> 7, sh, pe, lq, f1, f2, wd;
     int32_t g1 = ps->ga[0] << 8, g2 = ps->ga[1] << 8, dg1, dg2, res = clamp(ps->resg, 0, 127 << 8);
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc1, inc2, pw1, pw2;
 
@@ -279,6 +311,8 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     }
     fv = clamp(fv, 0, 1 << 24);
     fq = fv >> 9;                                                                              /* Q15 */
+    if (hw)
+        fq = clamp((softclip(2 * fq) * 531) >> 9, 0, 32767);                                   /* tanh(2 e) / tanh(2) */
 
     /* the pitches (1/256 semitone over voice.c's, less its own LFO part: 1/16 semitone steps there): the LFO's vibrato
      * (lq: LFO > PITCH squared, 63 an octave, 8 a fifth of a semitone) on the oscillators it reaches, the MOD wheel's on
@@ -286,18 +320,20 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     wd = (int32_t)(ps->tick * OBX_WR[vi]);
     f1 = ((OBX_DP1[vi] * drift * 19) >> 13) + ((((sine_i((uint32_t)wd) * drift) >> 7) * 9) >> 15);
     f2 = ((OBX_DP2[vi] * drift * 19) >> 13) + ((((sine_i((uint32_t)wd + 0x50000000u) * drift) >> 7) * 9) >> 15);
-    lq = (ps->lfo_used * ((p[P_LD_PIT] * (p[P_LD_PIT] < 0 ? -p[P_LD_PIT] : p[P_LD_PIT]) * 793) >> 10)) >> 15;
+    if (hw && p[P_LWAVE] == 3 && !p[P_LPOL])
+        lv = sq - lv;                                   /* (0 or down) */
+    lq = (lv * ((p[P_LD_PIT] * (p[P_LD_PIT] < 0 ? -p[P_LD_PIT] : p[P_LD_PIT]) * 793) >> 10)) >> 15;
     pe = ps->mwq + (dst == 2 ? 0 : lq);
     inc1 = cents_inc(m->pitch16 - lp + (pe >> 4), 0, m->fine + f1 + (((pe & 15) * 15) >> 4));
     pe = ps->mwq + (dst == 1 ? 0 : lq) + ((((fq * clamp(p[OBX_PENV], 0, 127)) >> 7) * 9362) >> 15);
     inc2 = cents_inc(m->pitch16 - lp + p[P_E2] * 16 + (pe >> 4), clamp(p[P_E3], 0, 60),
                      m->fine + f2 + (((pe & 15) * 15) >> 4));
-    sh = m->shape + p[P_ED_FX] * 256;
+    sh = m->shape + p[P_ED_FX] * 256 - ((sq * p[P_LD_SHP]) >> 7);
     pw1 = obx_pw(dst == 2 ? sh - ls : sh);
     pw2 = obx_pw(dst == 1 ? sh - ls : sh);
 
     /* the cutoff (q8): the knob, the track's LFO > FLT, the filter envelope, the key, the voice */
-    c1 = ps->cutg + m->cutoff + ((fq * ps->feg * 3) >> 16) +
+    c1 = ps->cutg + m->cutoff - ((sq * p[P_LD_FLT]) >> 7) + ((fq * ps->feg * 3) >> 16) +
          (((v->pitch_cur - p[P_TRANS] * 16 - 60 * 16) * clamp(p[OBX_TRK], 0, 127) * 151) >> 10) +
          ((OBX_DC[vi] * drift * 1280) >> 13);
     c1 = clamp(c1, 0, 127 << 8);
@@ -317,22 +353,23 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     dg2 = ((ps->gb[1] << 8) - g2) / (int32_t)n;
 
     for (sb = 0; sb < nsb; sb++) {
-        uint32_t end = n * (sb + 1u) / nsb, gq, gm, a1, k14 = 0, comp = 4096, nl = 0;
+        uint32_t end = n * (sb + 1u) / nsb, gq, gm, a1, k14 = 0, comp = 4096, nl = 0, nd = 0;
         int32_t g = obx_g(c0 + (c1 - c0) * (int32_t)(sb + 1u) / (int32_t)nsb);
         if (pole4) {                                    /* G = g / (1 + g), 1 / (1 + k G^4), Q16 */
             uint32_t G2;
             gq = ((uint32_t)g << 6) / (((1u << 24) + (uint32_t)g) >> 10);
             G2 = (gq * gq) >> 16;
-            k14 = (uint32_t)res * 58982u / (127u << 8);
+            k14 = hw ? 6717u + (uint32_t)res * 57181u / (127u << 8) : (uint32_t)res * 58982u / (127u << 8);
             a1 = 0xFFFFFFFFu / (65536u + ((k14 * ((G2 * G2) >> 16)) >> 14));
-            comp = 4096u + (k14 >> 3);
+            comp = hw ? 8806u : 4096u + (k14 >> 3);
             gm = 1;
         } else {                                        /* a1 = 1 / (1 + g (g + k)), Q16; g Q16, or Q14 x 4 from 1 up */
-            uint32_t gk = (uint32_t)(g >> 10) + ((uint32_t)obx_k2(res) << 2);
+            uint32_t gk = (uint32_t)(g >> 10) + ((uint32_t)obx_k2(res, hw) << 2);
             a1 = 0xFFFFFFFFu / (uint32_t)(((1 << 24) + mulq16(g, gk > 65535u ? 65535u : gk) * 4) >> 8);
             gm = g < (1 << 24) ? 1u : 4u;
             gq = (uint32_t)g >> (gm == 1u ? 8 : 10);
             nl = (uint32_t)g >> 8 > 65535u ? 65535u : (uint32_t)g >> 8;
+            nd = (nl * 22151u) >> 16;
         }
         if (a1 > 65535u)
             a1 = 65535u;
@@ -357,8 +394,14 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
             x = (mulq15(o1, g1 >> 8) >> 1) + (mulq15(o2, g2 >> 8) >> 1);
             g1 += dg1;
             g2 += dg2;
-            if (gn)
-                x += (((int32_t)(noise32(&nst) >> 17) - 16384) * gn) >> 15;
+            if (gn) {
+                int32_t w = (int32_t)(noise32(&nst) >> 17) - 16384;
+                if (hw) {                               /* pink within 1.5 dB, 80 Hz .. 7 kHz: a low-pass at 280 Hz and */
+                    nf += mulq16(w * 1178 - nf, 2560);  /* some of it as it is; the white's power */
+                    w = (nf >> 8) + ((w * 157) >> 8);
+                }
+                x += (w * (gn >> 1)) >> 14;
+            }
             y = prev;                                   /* (a sample late: SYNC's BLEP reaches back into it) */
             prev = x;
             x = softclip(y >> 1);                       /* the drive: tanh of half the mix */
@@ -386,9 +429,14 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
                 v1 = mulq16(s1 + mulq16(x - s2, gq) * (int32_t)gm, a1);
                 y = s2 + mulq16(v1, gq) * (int32_t)gm;
                 s1 = clamp(2 * v1 - s1, -(1 << 28), 1 << 28);
-                v1 = clamp(s1 >> 10, -23170, 23170);    /* the band-pass (the drive's full scale 4096): the extra */
-                v1 = (int32_t)mulq16((v1 * v1) >> 9, nl);       /* damping, g (s1 / full)^2, Q15 .. */
-                s1 -= mulq16(s1, (uint32_t)(v1 > 24576 ? 24576 : v1) << 1);   /* .. at most 3/4: always inwards */
+                if (hw) {                               /* the diodes: nothing up to 1.9 times a saw, then a line */
+                    if (s1 > OBX_DIO || s1 < -OBX_DIO)
+                        s1 -= mulq16(s1 > 0 ? s1 - OBX_DIO : s1 + OBX_DIO, nd);
+                } else {
+                    v1 = clamp(s1 >> 10, -23170, 23170);    /* the band-pass (the drive's full scale 4096): the extra */
+                    v1 = (int32_t)mulq16((v1 * v1) >> 9, nl);       /* damping, g (s1 / full)^2, Q15 .. */
+                    s1 -= mulq16(s1, (uint32_t)(v1 > 24576 ? 24576 : v1) << 1);   /* .. at most 3/4: always inwards */
+                }
                 s2 = clamp(2 * y - s2, -(1 << 28), 1 << 28);
             }
             y = clamp(y >> 6, -65000, 65000);
@@ -404,6 +452,7 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     v->s[4] = fv | (fe & ~OBX_FE_VAL);
     v->s[5] = c1 + 1;
     v->s[6] = prev;
+    v->s[7] = nf;
     ps->nz = nst ? nst : 0x2468ACE;
 }
 
@@ -440,116 +489,120 @@ typedef struct {
 #define RT OBX_X_RTG
 /* (0.6.3, JJ: "it does not sound that much like it".) CUT, and the basses' filter sustain, are higher than 0.6's: its
  * basses had 20 .. 30 dB less between 250 and 1000 Hz than J-PRO's and J-MINI's (the cutoff follows the key, down there
- * by two octaves), and the brass, strings and pads too little above 1 kHz for a 12 dB filter's synth */
+ * by two octaves), and the brass, strings and pads too little above 1 kHz for a 12 dB filter's synth.
+ * (0.6.4, for OBX_HW's laws.) F-SUSTAIN, SUS and RES say what 0.6.3's said, on the new curves (the filter as open, the
+ * note as loud, the same damping while the key is held); DEC and REL 5 longer, for the volume's shorter tail; the slow
+ * attacks 3 shorter. The brass, basses and stabs open wider at the start (FENV x 1.2 .. 1.5) down to the same sustain,
+ * their volume's sustain 1 .. 1.5 dB under 0.6.3's */
 static const preset_t OBX_PRESETS[] = {
     /* name, {WAV1, WAV2, FRQ2, DET, CUT, RES, MIX, FENV}, the amplitude's {A D S R}, 0 (ENV > FLT: unused), mono, the
      * sends FX(drive, chorus, delay, reverb) (the panel plays them dry: jr106.c jr_apply) */
     /* bank 1: brass */
-    {"Arena Brass", {1, 1, 0, 8, 70, 12, 64, 32}, {0, 80, 118, 60}, 0, 0, FX(0, 0, 0, 20)},
-    {"Poly Brass", {1, 1, 0, 7, 58, 16, 64, 40}, {8, 80, 112, 56}, 0, 0, FX(0, 0, 0, 24)},
-    {"Fat Brass", {1, 3, 0, 14, 60, 16, 64, 42}, {6, 84, 110, 58}, 0, 0, FX(0, 0, 0, 24)},
-    {"Soft Horns", {1, 0, 0, 5, 60, 8, 52, 30}, {44, 84, 108, 62}, 0, 0, FX(0, 0, 0, 30)},
-    {"Brass Swell", {1, 1, 0, 10, 40, 20, 64, 48}, {70, 90, 116, 72}, 0, 0, FX(0, 0, 0, 36)},
-    {"Power Stab", {1, 1, 0, 8, 62, 40, 64, 46}, {0, 80, 80, 54}, 0, 0, FX(0, 0, 10, 20)},
-    {"Oct Brass", {1, 1, 12, 5, 66, 14, 54, 38}, {4, 80, 112, 56}, 0, 0, FX(0, 0, 0, 24)},
-    {"Fifth Brass", {1, 1, 7, 4, 66, 14, 58, 38}, {4, 80, 112, 56}, 0, 0, FX(0, 0, 0, 24)},
+    {"Arena Brass", {1, 1, 0, 8, 70, 30, 64, 43}, {0, 80, 107, 65}, 0, 0, FX(0, 0, 0, 20)},
+    {"Poly Brass", {1, 1, 0, 7, 58, 39, 64, 54}, {8, 80, 104, 61}, 0, 0, FX(0, 0, 0, 24)},
+    {"Fat Brass", {1, 3, 0, 14, 60, 39, 64, 57}, {6, 84, 102, 63}, 0, 0, FX(0, 0, 0, 24)},
+    {"Soft Horns", {1, 0, 0, 5, 60, 18, 52, 36}, {41, 84, 108, 67}, 0, 0, FX(0, 0, 0, 30)},
+    {"Brass Swell", {1, 1, 0, 10, 40, 48, 64, 55}, {67, 90, 117, 77}, 0, 0, FX(0, 0, 0, 36)},
+    {"Power Stab", {1, 1, 0, 8, 62, 26, 64, 62}, {0, 80, 78, 59}, 0, 0, FX(0, 0, 10, 20)},
+    {"Oct Brass", {1, 1, 12, 5, 66, 35, 54, 51}, {4, 80, 104, 61}, 0, 0, FX(0, 0, 0, 24)},
+    {"Fifth Brass", {1, 1, 7, 4, 66, 35, 58, 51}, {4, 80, 104, 61}, 0, 0, FX(0, 0, 0, 24)},
     /* bank 2: pads */
-    {"Warm Pad", {1, 1, 0, 12, 60, 10, 64, 16}, {84, 90, 116, 96}, 0, 0, FX(0, 0, 14, 50)},
-    {"Slow Sweep", {3, 1, 0, 10, 26, 76, 64, 52}, {70, 100, 120, 100}, 0, 0, FX(0, 0, 20, 50)},
-    {"PWM Pad", {2, 2, 0, 8, 76, 6, 64, 10}, {76, 90, 118, 92}, 0, 0, FX(0, 0, 12, 48)},
-    {"Glass Pad", {2, 1, 12, 6, 72, 62, 60, 8}, {60, 96, 108, 100}, 0, 0, FX(0, 0, 24, 56)},
-    {"Dark Pad", {1, 1, 0, 16, 58, 20, 64, 14}, {90, 100, 120, 100}, 0, 0, FX(0, 0, 10, 50)},
-    {"Wide Pad", {3, 3, 0, 18, 66, 12, 64, 16}, {80, 96, 118, 98}, 0, 0, FX(0, 0, 14, 52)},
-    {"Fifth Pad", {1, 1, 7, 8, 64, 14, 60, 16}, {82, 96, 116, 96}, 0, 0, FX(0, 0, 16, 52)},
-    {"Breath Pad", {0, 1, 0, 6, 54, 44, 50, 12}, {78, 96, 112, 96}, 0, 0, FX(0, 0, 16, 56)},
+    {"Warm Pad", {1, 1, 0, 12, 60, 24, 64, 16}, {81, 90, 117, 101}, 0, 0, FX(0, 0, 14, 50)},
+    {"Slow Sweep", {3, 1, 0, 10, 26, 76, 64, 52}, {67, 100, 121, 105}, 0, 0, FX(0, 0, 20, 50)},
+    {"PWM Pad", {2, 2, 0, 8, 76, 11, 64, 10}, {73, 90, 119, 97}, 0, 0, FX(0, 0, 12, 48)},
+    {"Glass Pad", {2, 1, 12, 6, 72, 94, 60, 8}, {57, 96, 110, 105}, 0, 0, FX(0, 0, 24, 56)},
+    {"Dark Pad", {1, 1, 0, 16, 58, 6, 64, 14}, {87, 100, 121, 105}, 0, 0, FX(0, 0, 10, 50)},
+    {"Wide Pad", {3, 3, 0, 18, 66, 30, 64, 16}, {77, 96, 119, 103}, 0, 0, FX(0, 0, 14, 52)},
+    {"Fifth Pad", {1, 1, 7, 8, 64, 35, 60, 16}, {79, 96, 117, 101}, 0, 0, FX(0, 0, 16, 52)},
+    {"Breath Pad", {0, 1, 0, 6, 54, 80, 50, 12}, {75, 96, 114, 101}, 0, 0, FX(0, 0, 16, 56)},
     /* bank 3: strings */
-    {"Poly Strings", {1, 1, 0, 14, 92, 4, 64, 8}, {70, 80, 118, 84}, 0, 0, FX(0, 0, 8, 44)},
-    {"PWM Strings", {2, 2, 0, 10, 92, 4, 64, 6}, {68, 80, 118, 82}, 0, 0, FX(0, 0, 8, 44)},
-    {"Solo Strings", {1, 1, 0, 6, 80, 8, 40, 10}, {56, 80, 116, 74}, 0, 0, FX(0, 0, 10, 40)},
-    {"Oct Strings", {1, 1, 12, 9, 90, 4, 54, 8}, {70, 80, 118, 84}, 0, 0, FX(0, 0, 8, 46)},
-    {"Soft Strings", {1, 0, 0, 8, 84, 6, 56, 8}, {80, 86, 118, 90}, 0, 0, FX(0, 0, 8, 48)},
-    {"Phase Strngs", {1, 1, 0, 4, 88, 6, 64, 6}, {72, 80, 118, 86}, 0, 0, FX(0, 0, 8, 46)},
-    {"Ensemble", {3, 1, 0, 16, 84, 4, 64, 8}, {72, 80, 118, 86}, 0, 0, FX(0, 0, 8, 46)},
-    {"Low Strings", {1, 1, 0, 10, 76, 6, 64, 10}, {74, 84, 118, 88}, 0, 0, FX(0, 0, 8, 46)},
+    {"Poly Strings", {1, 1, 0, 14, 92, 5, 64, 8}, {67, 80, 119, 89}, 0, 0, FX(0, 0, 8, 44)},
+    {"PWM Strings", {2, 2, 0, 10, 92, 5, 64, 6}, {65, 80, 119, 87}, 0, 0, FX(0, 0, 8, 44)},
+    {"Solo Strings", {1, 1, 0, 6, 80, 18, 40, 10}, {53, 80, 117, 79}, 0, 0, FX(0, 0, 10, 40)},
+    {"Oct Strings", {1, 1, 12, 9, 90, 5, 54, 8}, {67, 80, 119, 89}, 0, 0, FX(0, 0, 8, 46)},
+    {"Soft Strings", {1, 0, 0, 8, 84, 0, 56, 8}, {77, 86, 119, 95}, 0, 0, FX(0, 0, 8, 48)},
+    {"Phase Strngs", {1, 1, 0, 4, 88, 11, 64, 6}, {69, 80, 119, 91}, 0, 0, FX(0, 0, 8, 46)},
+    {"Ensemble", {3, 1, 0, 16, 84, 5, 64, 8}, {69, 80, 119, 91}, 0, 0, FX(0, 0, 8, 46)},
+    {"Low Strings", {1, 1, 0, 10, 76, 11, 64, 10}, {71, 84, 119, 93}, 0, 0, FX(0, 0, 8, 46)},
     /* bank 4: leads, sync */
-    {"Sync Lead", {1, 1, 19, 0, 104, 8, 112, 0}, {0, 80, 120, 46}, 0, 1, FX(0, 0, 26, 24)},
-    {"Sync Sweep", {1, 1, 12, 0, 100, 10, 116, 0}, {4, 90, 120, 60}, 0, 1, FX(0, 0, 28, 30)},
-    {"Uni Lead", {1, 1, 0, 10, 82, 20, 64, 26}, {0, 80, 116, 46}, 0, 1, FX(0, 0, 24, 24)},
-    {"Square Lead", {2, 2, -12, 4, 88, 22, 44, 16}, {2, 80, 118, 46}, 0, 1, FX(0, 0, 26, 24)},
-    {"Soft Lead", {0, 2, 0, 5, 74, 14, 46, 14}, {8, 80, 118, 50}, 0, 1, FX(0, 0, 28, 30)},
-    {"Sync Brass", {1, 1, 7, 0, 80, 12, 100, 24}, {4, 80, 112, 54}, 0, 0, FX(0, 0, 0, 24)},
-    {"Screamer", {1, 2, 24, 0, 84, 60, 118, 14}, {0, 80, 118, 44}, 0, 1, FX(0, 0, 30, 24)},
-    {"Glide Lead", {1, 1, 12, 6, 72, 24, 50, 28}, {2, 80, 116, 48}, 0, 1, FX(0, 0, 26, 26)},
+    {"Sync Lead", {1, 1, 19, 0, 104, 18, 112, 0}, {0, 80, 121, 51}, 0, 1, FX(0, 0, 26, 24)},
+    {"Sync Sweep", {1, 1, 12, 0, 100, 24, 116, 0}, {4, 90, 121, 65}, 0, 1, FX(0, 0, 28, 30)},
+    {"Uni Lead", {1, 1, 0, 10, 82, 48, 64, 26}, {0, 80, 117, 51}, 0, 1, FX(0, 0, 24, 24)},
+    {"Square Lead", {2, 2, -12, 4, 88, 53, 44, 16}, {2, 80, 119, 51}, 0, 1, FX(0, 0, 26, 24)},
+    {"Soft Lead", {0, 2, 0, 5, 74, 35, 46, 14}, {8, 80, 119, 55}, 0, 1, FX(0, 0, 28, 30)},
+    {"Sync Brass", {1, 1, 7, 0, 80, 30, 100, 36}, {4, 80, 104, 59}, 0, 0, FX(0, 0, 0, 24)},
+    {"Screamer", {1, 2, 24, 0, 84, 60, 118, 14}, {0, 80, 119, 49}, 0, 1, FX(0, 0, 30, 24)},
+    {"Glide Lead", {1, 1, 12, 6, 72, 57, 50, 28}, {2, 80, 117, 53}, 0, 1, FX(0, 0, 26, 26)},
     /* bank 5: bass */
-    {"Fat Bass", {1, 1, 0, 10, 60, 26, 64, 40}, {0, 72, 104, 40}, 0, 1, FX(0, 0, 0, 0)},
-    {"Uni Bass", {1, 1, 0, 6, 64, 18, 64, 36}, {0, 72, 104, 40}, 0, 1, FX(0, 0, 0, 0)},
-    {"Pulse Bass", {2, 1, -12, 4, 54, 30, 50, 38}, {0, 70, 100, 38}, 0, 1, FX(0, 0, 0, 0)},
-    {"Rubber Bass", {1, 2, 0, 5, 54, 84, 60, 50}, {0, 70, 80, 40}, 0, 1, FX(0, 0, 0, 0)},
-    {"Sub Bass", {0, 1, -12, 0, 58, 8, 40, 24}, {0, 80, 112, 40}, 0, 1, FX(0, 0, 0, 0)},
-    {"Sync Bass", {1, 1, 12, 0, 62, 20, 104, 30}, {0, 72, 100, 40}, 0, 1, FX(0, 0, 0, 0)},
-    {"Pluck Bass", {1, 1, 0, 7, 66, 30, 64, 48}, {0, 80, 0, 50}, 0, 1, FX(0, 0, 0, 4)},
-    {"Oct Bass", {1, 2, 12, 5, 62, 22, 46, 40}, {0, 72, 100, 40}, 0, 1, FX(0, 0, 0, 0)},
+    {"Fat Bass", {1, 1, 0, 10, 60, 12, 64, 58}, {0, 72, 93, 45}, 0, 1, FX(0, 0, 0, 0)},
+    {"Uni Bass", {1, 1, 0, 6, 64, 4, 64, 52}, {0, 72, 95, 45}, 0, 1, FX(0, 0, 0, 0)},
+    {"Pulse Bass", {2, 1, -12, 4, 54, 16, 50, 55}, {0, 70, 89, 43}, 0, 1, FX(0, 0, 0, 0)},
+    {"Rubber Bass", {1, 2, 0, 5, 56, 84, 60, 63}, {0, 70, 80, 45}, 0, 1, FX(0, 0, 0, 0)},
+    {"Sub Bass", {0, 1, -12, 0, 58, 0, 40, 34}, {0, 80, 102, 45}, 0, 1, FX(0, 0, 0, 0)},
+    {"Sync Bass", {1, 1, 12, 0, 62, 6, 104, 44}, {0, 72, 91, 45}, 0, 1, FX(0, 0, 0, 0)},
+    {"Pluck Bass", {1, 1, 0, 7, 66, 68, 64, 62}, {0, 85, 0, 55}, 0, 1, FX(0, 0, 0, 4)},
+    {"Oct Bass", {1, 2, 12, 5, 62, 8, 46, 58}, {0, 72, 89, 45}, 0, 1, FX(0, 0, 0, 0)},
     /* bank 6: keys, bells, the rest */
-    {"Clav Keys", {2, 1, 0, 4, 76, 46, 34, 40}, {0, 92, 0, 50}, 0, 0, FX(0, 0, 8, 16)},
-    {"Soft Keys", {0, 2, 12, 4, 68, 10, 40, 26}, {0, 96, 40, 64}, 0, 0, FX(0, 0, 12, 34)},
-    {"Bell Tones", {0, 0, 19, 0, 88, 30, 56, 20}, {0, 104, 0, 98}, 0, 0, FX(0, 0, 26, 50)},
-    {"Glass Bells", {2, 0, 31, 0, 92, 70, 76, 10}, {0, 102, 0, 96}, 0, 0, FX(0, 0, 28, 54)},
-    {"Pluck Harp", {1, 0, 12, 4, 66, 16, 48, 44}, {0, 96, 0, 86}, 0, 0, FX(0, 0, 20, 46)},
-    {"Organ Tone", {2, 0, 12, 0, 80, 6, 52, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 0, 28)},
-    {"Sample Hold", {1, 2, 0, 6, 54, 66, 64, 10}, {0, 80, 116, 56}, 0, 0, FX(0, 0, 30, 30)},
-    {"Init", {1, 1, 0, 6, 70, 20, 64, 30}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 0, 0)},
+    {"Clav Keys", {2, 1, 0, 4, 76, 81, 34, 54}, {0, 97, 0, 55}, 0, 0, FX(0, 0, 8, 16)},
+    {"Soft Keys", {0, 2, 12, 4, 68, 24, 40, 26}, {0, 101, 51, 69}, 0, 0, FX(0, 0, 12, 34)},
+    {"Bell Tones", {0, 0, 19, 0, 88, 68, 56, 20}, {0, 109, 0, 103}, 0, 0, FX(0, 0, 26, 50)},
+    {"Glass Bells", {2, 0, 31, 0, 92, 98, 76, 10}, {0, 107, 0, 101}, 0, 0, FX(0, 0, 28, 54)},
+    {"Pluck Harp", {1, 0, 12, 4, 66, 39, 48, 44}, {0, 101, 0, 91}, 0, 0, FX(0, 0, 20, 46)},
+    {"Organ Tone", {2, 0, 12, 0, 80, 11, 52, 0}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 0, 28)},
+    {"Sample Hold", {1, 2, 0, 6, 54, 96, 64, 10}, {0, 80, 117, 61}, 0, 0, FX(0, 0, 30, 30)},
+    {"Init", {1, 1, 0, 6, 70, 48, 64, 30}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 0, 0)},
 };
 /* {filter A D S R, switches, NOISE, F-ENV, DRIFT, PW, LFO RATE, WAVE, DELAY, > PITCH, > FILTER, > PW, LEVEL, RANGE,
  *  GLIDE, UNISON's detune, SPREAD (0.6.4, JJ: half of 0.6's, which was too wide; 0.6.3's quarter too narrow)} */
 static const obx_x_t OBX_X[NELEM(OBX_PRESETS)] = {
-    {0, 74, 88, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 70, 0, 0, 40, 30},                         /* Arena Brass */
-    {50, 80, 70, 58, TK, 0, 0, 44, 0, 80, 0, 0, 0, 0, 0, 72, 0, 0, 40, 32},                        /* Poly Brass */
-    {40, 78, 66, 58, TK, 0, 0, 60, 30, 80, 0, 0, 0, 0, 0, 70, 0, 0, 40, 36},                       /* Fat Brass */
-    {62, 84, 60, 62, TK, 0, 0, 40, 0, 89, 0, 80, 5, 0, 0, 74, 0, 0, 40, 30},                      /* Soft Horns */
-    {90, 96, 100, 76, TK, 0, 0, 50, 0, 88, 0, 90, 5, 0, 0, 70, 0, 0, 40, 36},                      /* Brass Swell */
-    {0, 76, 40, 54, P4 | TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 80, 0, 0, 40, 26},                   /* Power Stab */
-    {30, 76, 70, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 74, 0, 0, 40, 30},                       /* Oct Brass */
-    {30, 76, 70, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 74, 0, 0, 40, 30},                       /* Fifth Brass */
-    {90, 100, 90, 96, TK | FR, 0, 0, 50, 0, 50, 0, 0, 0, 0, 0, 76, 0, 0, 40, 46},                 /* Warm Pad */
-    {108, 112, 40, 100, P4 | FR, 0, 0, 24, 20, 50, 0, 0, 0, 0, 0, 71, 0, 0, 40, 46},              /* Slow Sweep */
-    {80, 100, 100, 92, TK | FR, 0, 0, 40, 0, 54, 0, 0, 0, 0, 44, 70, 0, 0, 40, 50},               /* PWM Pad */
-    {70, 100, 80, 100, TK | FR, 0, 0, 50, 40, 46, 0, 0, 0, 4, 0, 71, 0, 0, 40, 50},               /* Glass Pad */
-    {96, 104, 90, 100, P4 | TK | FR, 0, 0, 60, 0, 50, 0, 0, 0, 0, 0, 79, 0, 0, 40, 46},           /* Dark Pad */
-    {88, 100, 96, 98, TK | FR, 0, 0, 80, 24, 44, 0, 0, 0, 6, 20, 70, 0, 0, 40, 64},               /* Wide Pad */
-    {88, 100, 90, 96, TK | FR, 0, 0, 50, 0, 50, 0, 0, 0, 0, 0, 77, 0, 0, 40, 46},                 /* Fifth Pad */
-    {84, 100, 90, 96, TK | FR, 46, 0, 50, 0, 40, 0, 0, 0, 8, 0, 75, 0, 0, 40, 50},               /* Breath Pad */
-    {70, 90, 110, 84, TK | FR, 0, 0, 60, 0, 90, 0, 90, 5, 0, 0, 69, 0, 0, 40, 50},                /* Poly Strings */
-    {70, 90, 110, 84, TK | FR | L1, 0, 0, 50, 0, 62, 0, 0, 0, 0, 50, 66, 0, 0, 40, 50},           /* PWM Strings */
-    {60, 90, 110, 76, TK | FR, 0, 0, 40, 0, 91, 0, 84, 6, 0, 0, 73, 0, 0, 40, 26},                /* Solo Strings */
-    {70, 90, 110, 84, TK | FR, 0, 0, 60, 0, 90, 0, 90, 5, 0, 0, 71, 0, 0, 40, 50},                /* Oct Strings */
-    {80, 90, 110, 90, P4 | TK | FR, 0, 0, 50, 0, 88, 0, 90, 5, 0, 0, 76, 0, 0, 40, 46},           /* Soft Strings */
-    {72, 90, 110, 86, TK | FR | L2, 0, 0, 40, 0, 40, 0, 0, 5, 0, 0, 68, 0, 0, 40, 56},            /* Phase Strngs */
-    {72, 90, 110, 86, TK | FR, 0, 0, 90, 10, 58, 0, 0, 0, 0, 30, 67, 0, 0, 40, 64},               /* Ensemble */
-    {74, 90, 110, 88, TK | FR, 0, 0, 60, 0, 88, 0, 90, 5, 0, 0, 68, -12, 0, 40, 46},               /* Low Strings */
-    {0, 84, 36, 50, SY | TK, 0, 70, 20, 0, 90, 0, 80, 7, 0, 0, 77, 0, 36, 40, 0},                 /* Sync Lead */
-    {96, 104, 60, 70, SY | TK, 0, 96, 20, 0, 90, 0, 80, 7, 0, 0, 77, 0, 0, 40, 0},                /* Sync Sweep */
-    {0, 76, 70, 46, TK | UN, 0, 0, 60, 0, 90, 0, 80, 6, 0, 0, 70, 0, 47, 50, 40},                  /* Uni Lead */
-    {0, 76, 70, 46, TK, 0, 0, 30, 0, 90, 0, 84, 7, 0, 0, 68, 0, 36, 40, 0},                        /* Square Lead */
-    {20, 80, 80, 50, TK, 0, 0, 30, 10, 89, 0, 86, 7, 0, 0, 68, 0, 41, 40, 0},                      /* Soft Lead */
-    {30, 78, 66, 54, SY | TK, 0, 40, 40, 0, 80, 0, 0, 0, 0, 0, 77, 0, 0, 40, 30},                 /* Sync Brass */
-    {0, 90, 50, 44, P4 | SY | TK, 0, 104, 20, 30, 90, 0, 76, 8, 0, 0, 73, 0, 32, 40, 0},          /* Screamer */
-    {0, 78, 70, 48, TK, 0, 0, 40, 0, 90, 0, 84, 7, 0, 0, 75, 0, 74, 40, 0},                       /* Glide Lead */
-    {0, 64, 38, 40, P4 | TK | RT, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 78, -12, 0, 40, 0},             /* Fat Bass */
-    {0, 66, 24, 40, P4 | TK | UN, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 74, -12, 0, 36, 30},             /* Uni Bass */
-    {0, 62, 44, 38, P4 | TK | RT, 0, 0, 30, 30, 80, 0, 0, 0, 0, 0, 79, -12, 0, 40, 0},            /* Pulse Bass */
-    {0, 62, 26, 40, P4 | TK | RT, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 78, -12, 0, 40, 0},             /* Rubber Bass */
-    {0, 70, 64, 40, P4 | TK, 0, 0, 20, 0, 80, 0, 0, 0, 0, 0, 78, -12, 20, 40, 0},                 /* Sub Bass */
-    {0, 60, 24, 40, P4 | SY | TK | RT, 0, 50, 20, 0, 80, 0, 0, 0, 0, 0, 82, -12, 0, 40, 0},        /* Sync Bass */
-    {0, 60, 0, 46, TK | RT, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 90, -12, 0, 40, 0},                   /* Pluck Bass */
-    {0, 64, 48, 40, P4 | TK | RT, 0, 0, 30, 20, 80, 0, 0, 0, 0, 0, 82, -12, 0, 40, 0},            /* Oct Bass */
-    {0, 60, 10, 44, TK, 0, 0, 30, 44, 80, 0, 0, 0, 0, 0, 73, 0, 0, 40, 16},                       /* Clav Keys */
-    {0, 76, 30, 60, TK, 0, 0, 30, 0, 86, 0, 0, 0, 0, 0, 77, 0, 0, 40, 26},                        /* Soft Keys */
+    {0, 76, 36, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 70, 0, 0, 40, 30},                         /* Arena Brass */
+    {50, 82, 28, 58, TK, 0, 0, 44, 0, 80, 0, 0, 0, 0, 0, 72, 0, 0, 40, 32},                        /* Poly Brass */
+    {40, 80, 26, 58, TK, 0, 0, 60, 30, 80, 0, 0, 0, 0, 0, 70, 0, 0, 40, 36},                       /* Fat Brass */
+    {62, 84, 26, 62, TK, 0, 0, 40, 0, 89, 0, 80, 5, 0, 0, 74, 0, 0, 40, 30},                      /* Soft Horns */
+    {93, 96, 51, 76, TK, 0, 0, 50, 0, 88, 0, 90, 5, 0, 0, 70, 0, 0, 40, 36},                       /* Brass Swell */
+    {0, 80, 18, 54, P4 | TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 76, 0, 0, 40, 26},                   /* Power Stab */
+    {30, 78, 28, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 74, 0, 0, 40, 30},                       /* Oct Brass */
+    {30, 78, 28, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 74, 0, 0, 40, 30},                       /* Fifth Brass */
+    {90, 100, 53, 96, TK | FR, 0, 0, 50, 0, 50, 0, 0, 0, 0, 0, 76, 0, 0, 40, 46},                 /* Warm Pad */
+    {113, 112, 20, 100, P4 | FR, 0, 0, 24, 20, 50, 0, 0, 0, 0, 0, 71, 0, 0, 40, 46},              /* Slow Sweep */
+    {80, 100, 63, 92, TK | FR, 0, 0, 40, 0, 54, 0, 0, 0, 0, 44, 70, 0, 0, 40, 50},                /* PWM Pad */
+    {70, 100, 45, 100, TK | FR, 0, 0, 50, 40, 46, 0, 0, 0, 4, 0, 69, 0, 0, 40, 50},               /* Glass Pad */
+    {96, 104, 53, 100, P4 | TK | FR, 0, 0, 60, 0, 50, 0, 0, 0, 0, 0, 71, 0, 0, 40, 46},           /* Dark Pad */
+    {88, 100, 59, 98, TK | FR, 0, 0, 80, 24, 44, 0, 0, 0, 6, 20, 70, 0, 0, 40, 64},               /* Wide Pad */
+    {88, 100, 53, 96, TK | FR, 0, 0, 50, 0, 50, 0, 0, 0, 0, 0, 77, 0, 0, 40, 46},                 /* Fifth Pad */
+    {84, 100, 53, 96, TK | FR, 46, 0, 50, 0, 40, 0, 0, 0, 8, 0, 75, 0, 0, 40, 50},               /* Breath Pad */
+    {70, 90, 76, 84, TK | FR, 0, 0, 60, 0, 90, 0, 90, 5, 0, 0, 69, 0, 0, 40, 50},                 /* Poly Strings */
+    {70, 90, 76, 84, TK | FR | L1, 0, 0, 50, 0, 62, 0, 0, 0, 0, 50, 66, 0, 0, 40, 50},            /* PWM Strings */
+    {60, 90, 76, 76, TK | FR, 0, 0, 40, 0, 91, 0, 84, 6, 0, 0, 73, 0, 0, 40, 26},                 /* Solo Strings */
+    {70, 90, 76, 84, TK | FR, 0, 0, 60, 0, 90, 0, 90, 5, 0, 0, 71, 0, 0, 40, 50},                 /* Oct Strings */
+    {80, 90, 76, 90, P4 | TK | FR, 0, 0, 50, 0, 88, 0, 90, 5, 0, 0, 69, 0, 0, 40, 46},            /* Soft Strings */
+    {72, 90, 76, 86, TK | FR | L2, 0, 0, 40, 0, 40, 0, 0, 5, 0, 0, 68, 0, 0, 40, 56},             /* Phase Strngs */
+    {72, 90, 76, 86, TK | FR, 0, 0, 90, 10, 58, 0, 0, 0, 0, 30, 67, 0, 0, 40, 64},                /* Ensemble */
+    {74, 90, 76, 88, TK | FR, 0, 0, 60, 0, 88, 0, 90, 5, 0, 0, 68, -12, 0, 40, 46},                /* Low Strings */
+    {0, 84, 18, 50, SY | TK, 0, 70, 20, 0, 90, 0, 80, 7, 0, 0, 77, 0, 36, 40, 0},                 /* Sync Lead */
+    {99, 104, 31, 70, SY | TK, 0, 96, 20, 0, 90, 0, 80, 7, 0, 0, 77, 0, 0, 40, 0},                /* Sync Sweep */
+    {0, 76, 38, 46, TK | UN, 0, 0, 60, 0, 90, 0, 80, 6, 0, 0, 70, 0, 47, 50, 40},                  /* Uni Lead */
+    {0, 76, 38, 46, TK, 0, 0, 30, 0, 90, 0, 84, 7, 0, 0, 68, 0, 36, 40, 0},                        /* Square Lead */
+    {20, 80, 45, 50, TK, 0, 0, 30, 10, 89, 0, 86, 7, 0, 0, 68, 0, 41, 40, 0},                      /* Soft Lead */
+    {30, 80, 23, 54, SY | TK, 0, 40, 40, 0, 80, 0, 0, 0, 0, 0, 77, 0, 0, 40, 30},                 /* Sync Brass */
+    {0, 90, 25, 44, P4 | SY | TK, 0, 104, 20, 30, 90, 0, 76, 8, 0, 0, 72, 0, 32, 40, 0},          /* Screamer */
+    {0, 78, 38, 48, TK, 0, 0, 40, 0, 90, 0, 84, 7, 0, 0, 75, 0, 74, 40, 0},                       /* Glide Lead */
+    {0, 67, 14, 40, P4 | TK | RT, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 76, -12, 0, 40, 0},             /* Fat Bass */
+    {0, 69, 9, 40, P4 | TK | UN, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 74, -12, 0, 36, 30},              /* Uni Bass */
+    {0, 65, 17, 38, P4 | TK | RT, 0, 0, 30, 30, 80, 0, 0, 0, 0, 0, 79, -12, 0, 40, 0},            /* Pulse Bass */
+    {0, 65, 10, 40, P4 | TK | RT, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 78, -12, 0, 40, 0},             /* Rubber Bass */
+    {0, 72, 24, 40, P4 | TK, 0, 0, 20, 0, 80, 0, 0, 0, 0, 0, 74, -12, 20, 40, 0},                 /* Sub Bass */
+    {0, 63, 11, 40, P4 | SY | TK | RT, 0, 50, 20, 0, 80, 0, 0, 0, 0, 0, 80, -12, 0, 40, 0},        /* Sync Bass */
+    {0, 63, 0, 46, TK | RT, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 90, -12, 0, 40, 0},                   /* Pluck Bass */
+    {0, 67, 18, 40, P4 | TK | RT, 0, 0, 30, 20, 80, 0, 0, 0, 0, 0, 77, -12, 0, 40, 0},            /* Oct Bass */
+    {0, 64, 4, 44, TK, 0, 0, 30, 44, 80, 0, 0, 0, 0, 0, 73, 0, 0, 40, 16},                        /* Clav Keys */
+    {0, 76, 15, 60, TK, 0, 0, 30, 0, 86, 0, 0, 0, 0, 0, 77, 0, 0, 40, 26},                        /* Soft Keys */
     {0, 84, 0, 90, TK, 0, 0, 20, 0, 80, 0, 0, 0, 0, 0, 77, 0, 0, 40, 36},                         /* Bell Tones */
     {0, 88, 0, 90, TK, 0, 0, 20, 50, 80, 0, 0, 0, 0, 0, 75, 0, 0, 40, 40},                        /* Glass Bells */
     {0, 72, 0, 80, TK, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 77, 0, 0, 40, 30},                         /* Pluck Harp */
     {0, 0, 127, 0, TK, 0, 0, 20, 0, 92, 0, 0, 0, 0, 0, 69, 0, 0, 40, 20},                          /* Organ Tone */
-    {0, 70, 60, 50, FR, 0, 0, 30, 20, 98, 4, 0, 0, 30, 0, 62, 0, 0, 40, 30},                       /* Sample Hold */
-    {0, 64, 64, 30, TK, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 63, 0, 0, 40, 0},                          /* Init */
+    {0, 70, 31, 50, FR, 0, 0, 30, 20, 98, 4, 0, 0, 30, 0, 62, 0, 0, 40, 30},                       /* Sample Hold */
+    {0, 64, 34, 30, TK, 0, 0, 30, 0, 80, 0, 0, 0, 0, 0, 63, 0, 0, 40, 0},                          /* Init */
 };
 #undef P4
 #undef SY
@@ -590,6 +643,7 @@ static void obx_preset_x(int16_t *p, uint32_t pi)
     p[P_GLIDE] = x->glide;
     p[P_DETUNE] = x->detune;
     p[P_SPRD] = x->spread;
+    p[OBX_HW] = 1;
     if (x->sw & OBX_X_UNI)
         p[P_VOICE] = V_UNISON;
     else if (x->sw & OBX_X_RTG)
@@ -615,6 +669,7 @@ static const engine_t ENG_OBX = {
     .poly = 8,                     /* eight voices, as the largest of the original */
     .keep = 0x63u,                 /* the 12 dB filter's two states, the last cutoff, the mix's last sample (s[2] s[3]:
                                     * obx_note_on leaves them; s[4]: it restarts the envelope from where it is) */
+    .amp = obx_amp,
     .note_on = obx_note_on,
     .render = obx_render,
     .block = obx_block,
