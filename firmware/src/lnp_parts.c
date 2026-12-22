@@ -449,6 +449,11 @@ UI_SMALL static int lnp_snd_vals(uint32_t t, int16_t *v)   /* (2.1) track t's so
         if (!up_used(u))
             return 0;
         up_cvalues(up_crec(u), v);
+        if (up_crec(u)->engine == ENGI_TRIO && tr->eng_req == ENGI_CHIP) {   /* (2.6: TRIO's as the player has them, */
+            int16_t m = v[P_E4];                         /* lnp_retired: not an edit) */
+            v[P_E4] = v[P_E3], v[P_E3] = v[P_E2], v[P_E2] = v[P_E1], v[P_E1] = v[P_E0];
+            v[P_E0] = (int16_t)(CHIP_SID + (m & 3));
+        }
     } else {
         const engine_t *e = ENGINES[tr->eng_req % NENGINES];
         const preset_t *pr;
@@ -543,6 +548,29 @@ UI_SMALL static const char *lnp_saved_msg(void)          /* "BANK SAVED", or tha
             return "SAVED: PRESET UNSTORED";
     return "BANK SAVED";
 }
+static int lnp_fac_live(uint32_t *e, uint32_t *p);
+/* (2.6, Jim on the Pro: SYNC LEAD chosen, the red mark with nothing edited) the bank's sound d on player tr as
+ * lnp_sound_put and lnp_retired leave it: a retired engine's (TRIO, DIGITAL, GRAIN) the one it is now, a USER sound or
+ * preset gone its engine's INIT. Chosen, not edited: the bank keeps its reference as stored */
+UI_SMALL static int lnp_snd_same(const lnp_snd_t *d, const track_t *tr)
+{
+    uint32_t e = d->engine, pi = d->preset, su = lnp_su(d);
+    if (e >= NENGINES)
+        return 0;
+    if (su && su <= UP_SLOTS && up_used(su - 1u)) {
+        e = up_crec(su - 1u)->engine % NENGINES;
+        if (!ENG_HIDDEN(e) || e == ENGI_TRIO)
+            return su == tr->user;
+        return !tr->user && tr->eng_req == eng_live(e) && !tr->preset;
+    }
+    if (!su)
+        lnp_fac_live(&e, &pi);
+    if (su || pi >= ENGINES[e % NENGINES]->npresets) {
+        pi = eng_init_pi(e);
+        lnp_fac_live(&e, &pi);
+    }
+    return !tr->user && tr->eng_req == e && tr->preset == pi;
+}
 /* track t's sound -> d (the mute is the scene's: d keeps its own, 0 when d was empty) */
 UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
 {
@@ -575,10 +603,11 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
         if ((lnp_ovr >> (t + 3u * j)) & 1u)
             lnp_sp_set(d, LNP_OVR_P[j], lnp_keep[t][j]);
     lnp_sp_set(d, P_MUTE, mute);
-    if (o.kind == LNP_SND_PART && d->kind == LNP_SND_PART && o.engine == d->engine && o.preset == d->preset &&
-        o.user == d->user) {                             /* (1.1, Jim 2026-12-11: a song's sound is its preset or USER
+    if (o.kind == LNP_SND_PART && d->kind == LNP_SND_PART && ((o.engine == d->engine && o.preset == d->preset &&
+        o.user == d->user) || lnp_snd_same(&o, tr))) {                             /* (1.1, Jim 2026-12-11: a song's sound is its preset or USER
                                                           * sound; an edit of it not kept, nor "unsaved": the values */
         int pat = LNP_SP(d, P_AMODE) == AM_PAT;          /* stored stay, but the song's own: lnp_song_prm, its PAT) */
+        d->engine = o.engine, d->preset = o.preset, d->user = o.user;   /* (2.6: as stored) */
         for (j = 0; j < P_COUNT; j++)
             if (!lnp_song_prm(j) && !(pat && arp_param(j)))
                 d->p[j] = o.p[j], d->athi = j == P_AT ? o.athi : d->athi;
@@ -917,7 +946,6 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
 
 /* a song's sound into track t: engine, every value (its pattern parameters stay the track's: the sequencer is not
  * the song's), as up_load_to does it (the old sound fades, the ISR never sees half a sound) */
-static int lnp_fac_live(uint32_t *e, uint32_t *p);
 UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, int cut)   /* (1.1: 1, a synth sound put) */
 {
     int16_t v[P_COUNT];

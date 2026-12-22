@@ -141,12 +141,46 @@ int main(void)
         off_on(), lnp_boot();
         CHECK(lnp_cur == b && !lnp_show, "off and on: the last bank (%u of %u)", lnp_cur, b);
         CHECK(NEAR(smk_master, 900), ".. the volume with it (%d)", (int)smk_master);
+        {   /* (2.6, Jim on the Pro) and its preset: 4 s on it, written once, back at a power-on; one gone: the first */
+            lnp_song_t *w;
+            uint32_t p0 = lnp_place, p1;
+            w = lnp_wget(b);
+            for (k = 0; k < 6u; k++)
+                w->snd[k] = w->snd[p0], w->snd[k].user = 0, w->snd[k].engine = 0, w->snd[k].preset = (uint8_t)k;
+            CHECK(lnp_wput(b) == 0, "six presets in the bank"); lnp_sc_gone();
+            off_on(), lnp_boot(), live(20000), g = gen();
+            p0 = lnp_place;
+            lnp_sound_step(1), live(2000), lnp_sound_step(-1), live(20000);
+            CHECK(gen() == g && lnp_place == p0, "a preset passed through: nothing written");
+            lnp_play_place(4), p1 = lnp_place, live(20000);
+            CHECK(p1 == 4u && gen() == g + 1u, "another preset: written once (%u)", gen() - g);
+            live(60000);
+            CHECK(gen() == g + 1u, "and not again (%u)", gen() - g);
+            off_on(), lnp_boot();
+            CHECK(lnp_cur == b && lnp_place == 4u && !lnp_unsaved_said(), "off and on: the last preset (%u), no red mark", lnp_place);
+            live(20000);
+            CHECK(gen() == g + 1u, "a power-on there: nothing written (%u)", gen() - g);
+            w = lnp_wget(b), w->snd[4].kind = LNP_SND_EMPTY;
+            CHECK(lnp_wput(b) == 0, "preset 5 taken out"); lnp_sc_gone();
+            off_on(), lnp_boot();
+            CHECK(lnp_cur == b && lnp_place == p0, "the preset gone: the bank's first (%u)", lnp_place);
+            {   /* 2.5's bytes: the bank, no preset; then nothing written by itself */
+                uint8_t r[3] = {900u >> 2, (uint8_t)(0xA0u | (b + 1u)), 0};
+                r[2] = (uint8_t)~(r[0] + r[1]);
+                bank_last = 0, place_kept = 3, vol_take(r, 1);
+                CHECK(bank_last == b + 1u && place_kept == 0xFFu && NEAR(smk_master, 900), "2.5's record: read (%u)", bank_last);
+                lnp_boot(), g = gen(), live(20000);
+                CHECK(lnp_cur == b && lnp_place == p0 && gen() == g, "2.5's record: its bank, the first preset, nothing written");
+            }
+        }
         g = gen();
         lnp_show = 1, lnp_load_now(a), live(60000);
         CHECK(gen() == g && bank_last == b + 1u, "SHOW: nothing taken, nothing written");
         lnp_show = 0, lnp_load_now(b);
         lnp_set.rsv[0] |= LNP_R0_SHOW, lnp_set_save();
         off_on(), lnp_boot();
+        g = gen();
+        CHECK(place_last == place_kept, "in SHOW: the last bank's preset as it was");
         CHECK(lnp_show && lnp_cur == lnp_set.slot[0], "switched off in SHOW: SHOW, the set's first bank (%u)", lnp_cur);
         lnp_set.rsv[0] &= (uint8_t)~LNP_R0_SHOW, lnp_set_save();
         off_on(), bank_last = LNP_SONGS + 3u, lnp_boot();

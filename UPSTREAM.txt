@@ -866,6 +866,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.5, QA S24-R1) hal/lnp_flash_usb.h (new): the USB audio stream goes on while the flash erases or programs, from the wait
   loop (felucca.c FL_WAIT_IDLE, fl_usb_begin / fl_usb_end); hal/fm1_flash.h fl_write (marked): FL_BEGIN / FL_END around a
   page. tests/lnp_flusb25_test.c.
+- (2.6, Jim on the Pro) project.c lnp_run_mute, sections_flush (marked): running with the drums muted, what waits for the
+  stop is written when quiet; ui.c vol_put, vol_take, vol_poll: the last preset's place with the last bank (the side
+  record's last byte: its high half; 2.5's three bytes still read). tests/lnp_red26_test.c, lnp_vol25_test.c.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

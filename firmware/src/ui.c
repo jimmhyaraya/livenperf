@@ -1036,11 +1036,15 @@ typedef struct {
  * rests on its way leaves no whisper either.
  * The bank (Jim 2026-12-22): a power-on in rehearsal comes back to the bank played last, not the set's first (lnp_song.c
  * lnp_boot; taken 4 s after it is loaded, lnp_midi.c). SHOW writes nothing: it starts on the set's first, as before */
-#define VOL_MK 0xA0u
+#define VOL_MK 0xA0u                                     /* (2.5's: no place, its check the whole third byte) */
+#define VOL_MK2 0xC0u                                    /* (2.6, Jim 2026-12-22: the preset too: its place in the bank, */
+#define VOL_CK(b) (((b)[0] + (b)[1] + ((b)[0] >> 4) + ((b)[1] >> 4) + 3u * ((b)[2] >> 4) + 5u) & 15u)   /* the third's
+                                                          * high half; the check its low one) */
 #define VOL_MIN 102
 #define VOL_LOW 256
 static int16_t vol_kept = 724;                           /* as the flash has it (to 4) */
 static uint8_t bank_last, bank_kept;                     /* the last bank + 1; as the flash has it */
+static uint8_t place_last, place_kept = 0xFFu;           /* the preset's place there, 0..15; as the flash has it (0xFF: none) */
 #if BOARD_SMK37
 #define VOL_NOW smk_master
 #else
@@ -1049,14 +1053,16 @@ static uint8_t bank_last, bank_kept;                     /* the last bank + 1; a
 UI_SMALL static void vol_put(uint8_t *b, int32_t v)
 {
     v = v < VOL_MIN ? vol_kept : v < VOL_LOW ? VOL_LOW : v;
-    b[0] = (uint8_t)(v >> 2), b[1] = (uint8_t)(VOL_MK | (bank_last & 31u)), b[2] = (uint8_t)~(b[0] + b[1]);
+    b[0] = (uint8_t)(v >> 2), b[1] = (uint8_t)(VOL_MK2 | (bank_last & 31u)), b[2] = (uint8_t)(place_last << 4);
+    b[2] |= (uint8_t)VOL_CK(b);
 }
 UI_SMALL static void vol_take(const uint8_t *b, uint32_t boot)   /* boot: read back at power-on; else just written */
 {
     int32_t v = b[0] << 2 | b[0] >> 6;
-    if ((b[1] & 0xE0u) != VOL_MK || b[2] != (uint8_t)~(b[0] + b[1]) || v < VOL_LOW)
+    int old = (b[1] & 0xE0u) == VOL_MK && b[2] == (uint8_t)~(b[0] + b[1]);
+    if ((!old && ((b[1] & 0xE0u) != VOL_MK2 || (b[2] & 15u) != VOL_CK(b))) || v < VOL_LOW)
         return;
-    vol_kept = (int16_t)v, bank_kept = b[1] & 31u;
+    vol_kept = (int16_t)v, bank_kept = b[1] & 31u, place_kept = old ? 0xFFu : b[2] >> 4;
     if (!boot)
         return;
     bank_last = bank_kept;
@@ -1076,7 +1082,7 @@ UI_SMALL static uint32_t vol_poll(void)
     if (at >= VOL_MIN && (at < VOL_LOW ? VOL_LOW : at) >> 2 != vol_kept >> 2 && fm1_ms - t0 >= 1500u)
         return 1;
 #endif
-    return bank_last != bank_kept;
+    return bank_last != bank_kept || (bank_last && place_last != place_kept);
 }
 UI_SMALL static void side_fill(side_rec_t *r)                /* what the settings' side record holds now */
 {

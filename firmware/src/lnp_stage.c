@@ -89,6 +89,10 @@ UI_SMALL static void lnp_set_go(uint32_t n)
 #define LNP_HEAD_R 205u                                  /* (the text's room ends here on STAGE: the mark, the battery) */
 static int lnp_unsaved(void);
 static uint8_t lnp_dirty_c;
+UI_SMALL static int lnp_on_groove(void)                  /* the drums' GROOVE page on the screen */
+{
+    return !lnp_stage && !lnp_show && !ui.menu && !ui.home && !on_drum_page() && cur_page()->graph == GR_LGRV;
+}
 /* (2.4, Auditor) stopped, what saves by itself (SONG, NAME, BPM, PUNCH, the set) held back over 10 s by a sound that never
  * ends (a drone, LATCH: audio.c audio_out_quiet waits for the last voice): the header's mark says it is not saved yet */
 UI_SMALL static int lnp_as_late(void)
@@ -1052,6 +1056,10 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
     memcpy(s, o, sizeof *s);
     lnp_capture(s, lnp_cur);
     lnp_ccm_back(s, o, lnp_cur);                         /* (2.0, QA Web M2: CC 7 / 10 over MIDI, as the tempo below) */
+    lnp_sp_set(&s->snd[LNP_PL_DRUM], P_MUTE, o->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM &&
+                                                 LNP_SP(&o->snd[LNP_PL_DRUM], P_MUTE));
+                                                         /* (2.6, Jim on the Pro: DRUMS tapped, the red mark for good:
+                                                          * playing, not an edit; lnp_drums_mute) */
     if (lnp_cap_nobpm || (lnp_bpm_mom >= 0 && song.g[G_BPM] == lnp_bpm_mom))
         s->bpm = o->bpm;                                 /* (1.4.4, the coordinator: a tempo tapped is not asked for;
                                                           * 2.0, E28: ALGORITHM's or TAP's, while it stands, is not
@@ -1654,6 +1662,8 @@ UI_SMALL static void lnp_save_bank(void)
         str_cpy(m, "GRV USER 1 + BANK SAVED", sizeof m);
         m[9] = (char)('0' + u % 10u);
         lnp_say_saved(m);
+    } else if (lnp_mu_said) {                            /* (2.6, UX: GROOVE: its mute with it) */
+        lnp_say2("BANK SAVED", lnp_mu_said == 2u ? "IT STARTS DRUMS MUTED" : "IT STARTS DRUMS ON");
     } else {
         lnp_say_saved("BANK SAVED");
     }
