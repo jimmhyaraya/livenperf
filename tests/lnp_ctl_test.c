@@ -370,6 +370,21 @@ int main(void)
     lnp_ctl_kv[0] = 0, lnp_ctl_kv[4] = 99;
     lnp_ctl_set(1);
     CHECK(lnp_ctl_kv[0] == 0u && lnp_ctl_kv[4] == 99u, "L-3: MASTER at 0, CONTROL again: kept (%u %u)", lnp_ctl_kv[0], lnp_ctl_kv[4]);
+    /* 2.5: the pitch wheel all the way down (0 sent): SYNTH sends the centre too (Web); the cable back: the receiver lets
+     * go of all, the wheels said again as they stand (QA M-10) */
+    fm1_in.notes = 0, fm1_in.buttons = 0, perf_modw = 0;
+    for (perf_bend = -65536; lnp_ctl_pb; perf_bend *= 2)
+        fm1_ms += 10, lnp_ctl_poll();
+    nout = 0, lnp_ctl_set(0);
+    CHECK(SENT(0xE0, 0x00, 0x40), "2.5: the wheel at its lowest: SYNTH sends the centre");
+    perf_bend = 0, lnp_ctl_set(1), fm1_ms += 10, lnp_ctl_poll();
+    fm1_ms += 10, nout = 0, lnp_ctl_poll();
+    CHECK(!SENT(0xB0, 123, 0), "2.5: nothing by itself");
+    usb.config = 0, fm1_ms += 10, lnp_ctl_poll();
+    perf_modw = 30, usb.config = 1, usb.resets++, fm1_ms += 10, nout = 0, lnp_ctl_poll();
+    CHECK(SENT(0xB0, 123, 0) && SENT(0xB0, 121, 0) && SENT(0xE0, 0x00, 0x40) && SENT(0xB0, 1, 30), "2.5: the cable back: all let go, the wheels again");
+    usb.resets++, fm1_ms += 10, nout = 0, lnp_ctl_poll();
+    CHECK(SENT(0xB0, 123, 0), "2.5: a reset seen only by its count too");
     lnp_ctl_set(0);
 
     printf(fails ? "lnp_ctl: %d failures\n" : "lnp_ctl: ok\n", fails);

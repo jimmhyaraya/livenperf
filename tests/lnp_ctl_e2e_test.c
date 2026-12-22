@@ -223,9 +223,17 @@ static int lnp_pad_xdn_any(void)
 }
 static int is_digit_str(const char *s) { return *s && strspn(s, "0123456789") == strlen(s); }
 
+static int live_any(void)                                /* a key held on a part (MIDI in) */
+{
+    uint32_t i, j, a = 0;
+    for (i = 0; i < NPART; i++)
+        for (j = 0; j < NVOICE; j++)
+            a |= trk[i].v[j].gate;
+    return a != 0;
+}
 int main(int argc, char **argv)
 {
-    uint32_t i, n0, f0, p0, progs;
+    uint32_t i, n0, f0, p0, progs, bent;
     char b[24];
     signal(SIGPIPE, SIG_IGN);
     peer_start(argc > 1 ? argv[1] : "./lnp_ctl_peer");
@@ -438,14 +446,24 @@ int main(int argc, char **argv)
 #endif
     P("b %x", 1u << HB(B_FX));
     P("p %u 100", hw_pad(0));
+    P("k 1");
+    P("w %d 60", -65536);
     steps(5);
     CHECK((fm1_remote_btn >> panel.btn[B_FX]) & 1u, "FX held from the controller");
+    for (i = 0, bent = 0; i < NPART; i++)
+        bent |= trk[i].bend != 0;
+    CHECK(bent && live_any(), "a key and the pitch wheel held from it");
     unplugged = 1;
     for (i = 0; i < 400u && lnp_ctlh_on; i++)
         step();
     steps(5);
     CHECK(!lnp_ctlh_on, "the cable out: gone (%u frames)", i);
     CHECK(!((fm1_remote_btn >> panel.btn[B_FX]) & 1u), "gone: FX let go at the receiver (Auditor M1)");
+    for (i = 0, bent = 0; i < NPART; i++)
+        bent |= trk[i].bend != 0;
+    CHECK(!bent && !live_any(), "gone: its key and its wheel let go too (2.5, QA M-10)");
+    P("k 0");
+    P("w 0 0");
 #if LNP_PADS
     CHECK(lnp_pp_note[8] == 0u && !lnp_pad_xdn_any(), "gone: the PLAY pad's note let go (Auditor M1)");
 #else

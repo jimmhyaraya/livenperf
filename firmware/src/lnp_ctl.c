@@ -52,7 +52,8 @@ static uint8_t lnp_ctl_st[8];                            /* STATE as sent */
 static uint32_t lnp_ctl_host_t, lnp_ctl_hello_t, lnp_ctl_touch_t, lnp_ctl_sig, lnp_ctl_combo_t;
 static uint32_t lnp_ctl_btn;                             /* the buttons as last sent */
 static uint8_t lnp_ctl_fad[4], lnp_ctl_bank, lnp_ctl_fb, lnp_ctl_kbt, lnp_ctl_ped, lnp_ctl_ped_ok, lnp_ctl_mw, lnp_ctl_new;
-static uint16_t lnp_ctl_ped0, lnp_ctl_pb;
+#define LNP_CTL_PBNO 0xFFFFu                             /* (Web: the pitch wheel never sent; 0 is its lowest) */
+static uint16_t lnp_ctl_ped0, lnp_ctl_pb = LNP_CTL_PBNO;
 static uint32_t lnp_ctl_ped_t, lnp_ctl_pb_t;
 static uint8_t lnp_ctl_at[SMK_NPAD], lnp_ctl_wc;
 static uint8_t lnp_ctl_hrel;                              /* (2.4, Auditor M-4) the host's HELLO asked for relative knobs
@@ -195,7 +196,7 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
         for (i = 0; i < NB; i++)
             if (panel.btn[i] < FM1_NBTN && ((lnp_ctl_btn >> panel.btn[i]) & 1u))
                 lnp_ctl_cc(102u + i, 0u);
-        if (lnp_ctl_pb != 8192u && lnp_ctl_pb)
+        if (lnp_ctl_pb != 8192u && lnp_ctl_pb != LNP_CTL_PBNO)
             lnp_ui_midi(0x0Eu | 0xE0u << 8 | 64u << 24), lnp_ctl_pb = 8192u;
         if (lnp_ctl_mw)
             lnp_ui_midi(0x0Bu | 0xB0u << 8 | 1u << 16), lnp_ctl_mw = 0;
@@ -387,6 +388,17 @@ UI_SMALL static void lnp_ctl_poll(void)
         for (f = 0; f < FM1_NENC; f++)
             (void)fm1_enc_take(f);
         ui_input_ms = fm1_ms;
+    }
+    {                                                    /* (2.5, QA M-10) the cable back: what was let go meanwhile */
+        static uint32_t rs;                              /* never went: the receiver lets go of the keys, */
+        static uint8_t up;                               /* its wheels at rest; then ours as they stand */
+        uint8_t u = (uint8_t)(usb.config != 0);
+        if (u && (!up || usb.resets != rs)) {
+            lnp_ui_midi(0x0Bu | 0xB0u << 8 | 123u << 16);
+            lnp_ui_midi(0x0Bu | 0xB0u << 8 | 121u << 16);
+            lnp_ctl_pb = LNP_CTL_PBNO, lnp_ctl_mw = 0xFFu, lnp_ctl_w0 = 1;
+        }
+        up = u, rs = usb.resets;
     }
     for (f = 0; f < FM1_NKEY; f++)                       /* (Auditor M-3: keys or pads held: playing) */
         if (lnp_ctl_kn[f])

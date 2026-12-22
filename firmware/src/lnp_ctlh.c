@@ -134,6 +134,8 @@ UI_SMALL static void lnp_ctlh_input(void)
                 lnp_pad_in(i, 0);
 #endif
         lnp_ctlh_bt = 0, lnp_ctlh_pd = 0;
+        if (!h)                                          /* (2.5, QA M-10) its keys and wheels, channel 1: a cable out */
+            lnp_midi_panic(0, 123u), lnp_midi_rac(0);    /* with one held left the note on, or the unit out of tune */
         irq_restore(f);
         lnp_ctlh_pdn = 0, lnp_ctlh_due = 0xFFFFu;
 #if LNP_FADERS

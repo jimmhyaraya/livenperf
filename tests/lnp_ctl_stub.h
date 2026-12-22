@@ -42,6 +42,7 @@ static uint32_t fm1_ms = 1000, kb_prev, lnp_fsig;
 static volatile uint8_t smk_pad_daw, smk_master_hold, smk_glow, smk_mid, lights_lvl, lnp_smk_stage, lnp_gd_eat;
 static volatile uint16_t smk_pad_pick, smk_pick_hits, lnp_smk_held, lnp_pad_pick;
 static uint8_t smk_master_enc = 0, bend_up = 2, bend_dn = 2, lnp_pp_v[SMK_NPAD], fm1_led[SMK_NLED];
+static struct { uint8_t config; uint32_t resets; } usb = {1, 0};   /* (2.5: the cable, lnp_ctl_poll) */
 static int8_t smk_master_dir = 1;
 static int32_t perf_bend, perf_modw, enc_steps[FM1_NENC];
 static uint32_t pad_rgb[SMK_NPAD];
