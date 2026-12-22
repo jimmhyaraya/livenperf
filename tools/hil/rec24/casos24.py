@@ -11,7 +11,7 @@ G = {"BPM": 0, "SWING": 1, "TUNE": 3, "TIME": 4, "REPEAT": 5, "TONE": 6, "LEVEL"
      "DEPTH": 11, "SYNC": 13, "IN": 14, "CH4": 24, "LVL": 25, "REV": 26, "DUST": 27, "DUCK": 28, "FILT": 29, "DLY": 32,
      "CH1": 33, "CH2": 34, "CH3": 35}
 BASE_G = {"BPM": 120, "SWING": 0, "TUNE": 0, "TIME": 1, "REPEAT": 60, "TONE": 70, "LEVEL": 90, "SIZE": 90, "DARK": 60,
-          "SPEED": 40, "DEPTH": 60, "SYNC": 0, "IN": 0, "CH4": 10, "LVL": 100, "REV": 16, "DUST": 0, "DUCK": 0, "FILT": 0,
+          "SPEED": 40, "DEPTH": 60, "SYNC": 0, "CH4": 10, "LVL": 100, "REV": 16, "DUST": 0, "DUCK": 0, "FILT": 0,
           "DLY": 0, "CH1": 1, "CH2": 2, "CH3": 3}
 PUNCH = ["LOOP 4", "LOOP 8", "LOOP 16", "LOOP 32", "STUTTER", "REVERSE", "STOP", "HALF", "LOW", "HIGH", "PHONE", "CRUSH",
          "ALIAS", "GATE", "ECHO", "WOBBLE", "KILL LOW", "KILL MID", "KILL HIGH", "REWIND", "OCT UP", "FLANGER", "AUTO-PAN",
