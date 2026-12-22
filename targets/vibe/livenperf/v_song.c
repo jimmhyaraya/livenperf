@@ -337,7 +337,9 @@ static void vl_song_draw(void)
         uint32_t f, k;
         int32_t pn;
         char pb[8];
+        int off = !lnp_drum_ix(), quiet;               /* (2.5: the drums OFF say so, never MUTED) */
         lnp_view_sounds(&sv);
+        quiet = off || sv.muted;
         f = sv.sel != 0xFFu && sv.n > 3u ? (uint32_t)clamp((int32_t)sv.sel - 1, 0, (int32_t)sv.n - 3) : 0u;
         for (k = 0; k < 4u; k++) {
             int y = 134 + (int)k * 21, dr = k == 3u;
@@ -347,7 +349,7 @@ static void vl_song_draw(void)
             p = dr ? LNP_PL_DRUM : sv.s[r].place;
             sel = !dr && r == sv.sel;
             lv = lnp_mix_val(p, &pn);
-            c = dr ? (sv.muted ? VS_SEP : VS_RE) : sel ? VS_AM : VS_MID;
+            c = dr ? (quiet ? VS_SEP : VS_RE) : sel ? VS_AM : VS_MID;
             if (dr)
                 str_cpy(b, "DR", sizeof b);
             else
@@ -361,16 +363,16 @@ static void vl_song_draw(void)
                 if (!(sel && vl_bigf(n12, 134) == VG_BIG))
                     while (!dr && str_len(n12) > 1u && vg_text_width(n12, VG_MED) > 134)
                         n12[str_len(n12) - 1u] = 0;
-                vl_name(dr ? "DRUMS" : n12, 38, y + 1, 134, (int)sel, sel ? VS_AM : dr && sv.muted ? VS_DIM : VS_HI);
+                vl_name(dr ? off ? "DRUMS OFF" : "DRUMS" : n12, 38, y + 1, 134, (int)sel, sel ? VS_AM : dr && quiet ? VS_DIM : VS_HI);
             }
             vg_text(dr ? sv.kitnm : sv.s[r].kind == 2u ? "USER" : sv.s[r].eng, 176, y + 2, VG_SMALL, VS_DIM, VG_LEFT);
             vg_rect(290, y + 8, 120, 3, VS_SEP);
             vg_rect(290, y + 8, (int)(lv * 120u / 127u), 3, c);
-            if (dr && sv.muted)
+            if (dr && sv.muted && !off)
                 str_cpy(pb, "MUTED", sizeof pb);
             else
                 pb[0] = pn < 0 ? 'L' : pn > 0 ? 'R' : 'C', pb[1] = 0, pn ? fmt_int(pb + 1, pn < 0 ? -pn : pn) : (void)0;
-            vg_text(pb, 470, y + 2, VG_SMALL, dr && sv.muted ? VS_RE : VS_MID, VG_RIGHT);
+            vg_text(pb, 470, y + 2, VG_SMALL, dr && sv.muted && !off ? VS_RE : VS_MID, VG_RIGHT);
         }
         if (sv.n > 3u) {                           /* (coordinator D7: which of how many, and more above / below) */
             char t[40];
@@ -435,25 +437,26 @@ static void vl_mix_draw(void)
     uint32_t n, cur, first, r;
     char nm[16], eng[10], b[8];
     int32_t pn;
+    int off = !lnp_drum_ix(), quiet = off || lnp_drums_muted();   /* (2.5: the drums OFF say so, never MUTED) */
     vl_mix_rows(&n, &cur, &first);
     for (r = first; r <= n && r < first + VL_MX_ROWS; r++) {
         int y = 72 + (int)(r - first) * 24, dr = r == n, on = r == cur;
         uint32_t p = dr ? LNP_PL_DRUM : lnp_place_of(r), lv = lnp_mix_val(p, &pn), c;
         if (dr)
-            str_cpy(nm, "DRUMS", sizeof nm), str_cpy(b, "DR", sizeof b), eng[0] = 0;
+            str_cpy(nm, off ? "DRUMS OFF" : "DRUMS", sizeof nm), str_cpy(b, "DR", sizeof b), eng[0] = 0;
         else {
             lnp_lbl_n = 10;
             lnp_place_info(p, nm, eng);
             lnp_lbl_n = 8;
             fmt_int(b, (int32_t)p + 1);
         }
-        c = dr ? (lnp_drums_muted() ? VS_SEP : VS_RE) : on ? VS_AM : VS_MID;
+        c = dr ? (quiet ? VS_SEP : VS_RE) : on ? VS_AM : VS_MID;
         if (on)
             vg_frame(4, y, 472, 23, 1, VS_AM);
         vg_rect(10, y + 3, 24, 17, c);
         vg_text(b, 22, y + 3, VG_BOLD, 0x000000, VG_CENTER);
-        vl_name(nm, 42, y + 3, 150, on, on ? VS_AM : dr && lnp_drums_muted() ? VS_DIM : VS_HI);   /* (to the engine at 196) */
-        if (dr && lnp_drums_muted())
+        vl_name(nm, 42, y + 3, 150, on, on ? VS_AM : dr && quiet ? VS_DIM : VS_HI);   /* (to the engine at 196) */
+        if (dr && lnp_drums_muted() && !off)
             str_cpy(eng, "MUTED", sizeof eng);
         vg_text(eng, 196, y + 4, VG_SMALL, dr ? VS_RE : VS_DIM, VG_LEFT);
         vg_rect(290, y + 10, 130, 3, VS_SEP);

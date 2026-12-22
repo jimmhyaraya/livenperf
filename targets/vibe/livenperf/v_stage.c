@@ -691,18 +691,21 @@ static void vs_sounds(void)
     vg_text(b, 470, 72, VG_BIG, VS_HI, VG_RIGHT);
 #endif
     {                                              /* the drums: their own strip, never a sound of the list */
-        uint32_t dc = vs_v.muted ? VS_DIM : VS_RE;
-        vg_rect(10, VS_DY, 460, VS_DH, vg_mix(0x000000, dc, vs_v.muted ? 0.06f : 0.16f));
+        int off = !lnp_drum_ix(), dim = off || vs_v.muted;   /* (2.5: OFF says so, and never MUTED too) */
+        uint32_t dc = dim ? VS_DIM : VS_RE;
+        vg_rect(10, VS_DY, 460, VS_DH, vg_mix(0x000000, dc, dim ? 0.06f : 0.16f));
         vg_frame(10, VS_DY, 460, VS_DH, 1, dc);
-        vg_text("DRUMS", 18, VS_DY + VS_DH / 2 - 8, VG_BOLD, dc, VG_LEFT);
-        str_cpy(b, !vs_v.groove[0] || str_eq(vs_v.groove, "OFF") ? "NO GROOVE" : vs_v.groove, sizeof b);
-        vg_text(b, 90, VS_DY + VS_DH / 2 - 8, VG_BOLD, vs_v.muted ? VS_DIM : VS_HI, VG_LEFT);
+        vg_text(off ? "DRUMS OFF" : "DRUMS", 18, VS_DY + VS_DH / 2 - 8, VG_BOLD, dc, VG_LEFT);
+        if (!off) {
+            str_cpy(b, !vs_v.groove[0] ? "NO GROOVE" : vs_v.groove, sizeof b);
+            vg_text(b, 90, VS_DY + VS_DH / 2 - 8, VG_BOLD, vs_v.muted ? VS_DIM : VS_HI, VG_LEFT);
+        }
         vg_text(vs_v.kitnm, 250, VS_DY + VS_DH / 2 - 7, VG_SMALL, VS_MID, VG_LEFT);
-        if (vs_v.muted)
+        if (vs_v.muted && !off)
             vg_text("MUTED", 462, VS_DY + VS_DH / 2 - 8, VG_BOLD, VS_RE, VG_RIGHT);
         else {
             vg_rect(392, VS_DY + VS_DH / 2 - 3, 70, 6, VS_SEP);
-            vg_rect(392, VS_DY + VS_DH / 2 - 3, (int)((uint32_t)vs_v.level * 70u / 127u), 6, VS_RE);
+            vg_rect(392, VS_DY + VS_DH / 2 - 3, (int)((uint32_t)vs_v.level * 70u / 127u), 6, dc);
         }
     }
 }

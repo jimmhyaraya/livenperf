@@ -255,7 +255,7 @@ PART %d	0:220	lists and STAGE: a line or caption
 + LAYER %s	0:220	lists and STAGE: a line or caption
 + LAYER	0:220	lists and STAGE: a line or caption
 ▶ RINGING	0:220	lists and STAGE: a line or caption
-DRUMS OFF	0:236	lists and STAGE: a line or caption
+DRUMS OFF	0:236,1:222,2:134	lists and STAGE: a line or caption
 KEYS: NO GROOVE PLAYS	0:236,1:466	lists and STAGE: a line or caption
 EMPTY: SEQ OPENS GRID,	0:236	lists and STAGE: a line or caption
 EDIT IT, HOLD DATA PUSH	0:220	lists and STAGE: a line or caption
