@@ -4,7 +4,7 @@
 #   sh targets/linux/tests/power.sh [build/linux/lnp-host]     (SH="busybox sh": the image's shell)
 set -e
 BIN="${1:-build/linux/lnp-host}"; O="$(mktemp -d)"; P=""
-trap 'kill $P 2>/dev/null; rm -rf "$O"' EXIT
+trap 'kill $P 2>/dev/null || :; rm -rf "$O"' EXIT
 S="$(dirname "$0")/../buildroot/board/opi-zero2w/rootfs-overlay/usr/bin/lnp-power"
 "$BIN" --data "$O/d" --audio none --fast --no-rt --seconds 20 --load --ctlr launchkey-mk4 --ctlr-log "$O/dev" --wav "$O/w.wav" > "$O/log" 2>&1
 python3 - "$O/w.wav" "$O/dev" <<'P'
