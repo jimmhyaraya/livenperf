@@ -83,6 +83,23 @@ int main(void)
     CHECK(s < 0.05, "HOUSE ORGN after GOSPEL: mono (%.2f dB)", s);
     start(2), swing(4, 0), T0->p[P_E7] = 0, swing(0.1, 0), T0->p[P_E1] = 3, s = swing(0.4, 0);
     CHECK(s > 1.5, "SUB turned in the brake: it goes on (%.1f dB)", s);
+    {   /* another engine under the same FILTER as it sounds: the side goes to 0 over a block, not at once (Auditor L1: 549, now 44) */
+        int32_t o[2 * CTL];
+        uint32_t b, i, k;
+        double worst = 0, step, l0;
+        for (k = 0; k < 12u; k++) {
+            start(2), T0->p[P_TFLT] = -30, swing(2 + k * 0.013, 0);
+            mix_block(o, CTL), l0 = o[2 * CTL - 2] - o[2 * CTL - 1];
+            host_preset(T0, ENGI_FM6, 0), T0->p[P_TFLT] = -30, T0->p[P_REV] = T0->p[P_DLY] = T0->p[P_CHOR] = 0;
+            for (b = 0; b < 3u; b++) {
+                mix_block(o, CTL);
+                for (i = 0; i < CTL; i++)
+                    step = fabs((o[2 * i] - o[2 * i + 1]) - l0), worst = step > worst ? step : worst, l0 = o[2 * i] - o[2 * i + 1];
+            }
+        }
+        printf("lnp_rotary25: WHEEL to FM6, FILTER on: the side's largest step %.0f\n", worst);
+        CHECK(worst < 80, "WHEEL to FM6: the side's step %.0f", worst);
+    }
     CHECK(sizeof(drw_part_t) <= sizeof(eng_arena_t) && sizeof(drw_part_t) < sizeof(bbd_t), "the arena as it was (%u)", (unsigned)sizeof(drw_part_t));
     printf("lnp_rotary25: %s\n", fails ? "FAIL" : "ok");
     return fails != 0;

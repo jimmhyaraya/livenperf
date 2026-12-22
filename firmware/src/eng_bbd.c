@@ -116,13 +116,16 @@ static __attribute__((noinline)) void bbd_juno_move(bbd_t *b, int32_t *out, uint
 /* (2.5, Jim 2026-12-22) WHEEL's rotary in stereo: the part's sound after its DIST, INSERT, SLICER and FILTER (as an organ's
  * amplifier feeds its speaker), split at ~800 Hz, each rotor's half swung left and right by its turn, a quarter turn from
  * its loudest (+-3.5 dB the high one, +-1.6 the low): added to one side, taken from the other, so a mono sum is as it was */
+static int32_t drw_last[BBD_NSIDE];                  /* its last sample: another engine takes it to 0 over a block (lnp_side_of) */
 static const int32_t *drw_side(const track_t *t, const int32_t *b)
 {
     drw_trk_t *T = &drw_of(t)->t;
     int32_t *sd = bbd_side[(uint32_t)(t - trk) % BBD_NSIDE], lp = T->xlp, h = T->pan0[0], l = T->pan0[1], i;
     int32_t dh = T->pan[0] - h, dl = T->pan[1] - l;
-    if (!(h | l | T->pan[0] | T->pan[1]))
+    if (!(h | l | T->pan[0] | T->pan[1])) {
+        drw_last[(uint32_t)(t - trk) % BBD_NSIDE] = 0;
         return 0;
+    }
     T->pan0[0] = T->pan[0], T->pan0[1] = T->pan[1];
     for (i = 0; i < (int32_t)CTL; i++) {
         int32_t x = b[i], ph = h + ((dh * i) >> CTL_LOG2), pl = l + ((dl * i) >> CTL_LOG2);
@@ -130,18 +133,17 @@ static const int32_t *drw_side(const track_t *t, const int32_t *b)
         sd[i] = (((x - lp) >> 4) * ph + (lp >> 4) * pl) >> 8;
     }
     T->xlp = lp;
+    drw_last[(uint32_t)(t - trk) % BBD_NSIDE] = sd[CTL - 1u];
     return sd;
 }
 /* fx.c mix_part_run: the part's side channel for this block, or 0 (none written, or the part runs it through what is
  * mono: DIST, the INSERT, the SLICER, its FILTER, which would leave the side unprocessed: then the mono chorus) */
 static uint8_t bbd_side_mono[BBD_NSIDE];              /* LIVEnPERF 2.2: the last side written went mono (2), not (1) */
-static const int32_t *lnp_side_of(const track_t *t, const int32_t *b)   /* b: the part's block, to its LEVEL */
+static const int32_t *bbd_side_of(const track_t *t)
 {
     uint32_t ti = (uint32_t)(t - trk) % BBD_NSIDE, i, mono;
     const int16_t *p = t->p;
     int32_t *sd = bbd_side[ti];
-    if (t->engine == ENGI_DRAWBAR)
-        return drw_side(t, b);
     if (!bbd_side_on[ti])
         return 0;
     bbd_side_on[ti] = 0;
@@ -156,6 +158,23 @@ static const int32_t *lnp_side_of(const track_t *t, const int32_t *b)   /* b: th
     }
     bbd_side_mono[ti] = (uint8_t)(mono + 1u);
     return mono ? 0 : sd;
+}
+static const int32_t *lnp_side_of(const track_t *t, const int32_t *b)   /* b: the part's block, to its LEVEL */
+{
+    uint32_t ti = (uint32_t)(t - trk) % BBD_NSIDE, i;
+    int32_t *sd = bbd_side[ti], w = drw_last[ti];
+    const int32_t *s;
+    if (!t->mix_on)
+        drw_last[ti] = w = 0;                            /* (the part was silent) */
+    if (t->engine == ENGI_DRAWBAR)
+        return drw_side(t, b);
+    s = bbd_side_of(t);
+    if (!w)
+        return s;
+    drw_last[ti] = 0;                                    /* (2.5, Auditor L1: from WHEEL to another engine as it sounds) */
+    for (i = 0; i < CTL; i++)
+        sd[i] = (s ? sd[i] : 0) + ((w * (int32_t)(CTL - 1u - i)) >> CTL_LOG2);
+    return sd;
 }
 /* one sample of it, as the part's: the LEVEL lv (Q12), the MUTE / duck g (Q12 once under 32767), the PAN's gl / gr */
 static inline void lnp_side_mix(int32_t *l, int32_t *r, int32_t s, int32_t lv, int32_t g, int32_t gl, int32_t gr)
