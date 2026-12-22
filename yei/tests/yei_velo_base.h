@@ -4,4 +4,4 @@
     {{5024, 0x8F5D964Bu}, {9811, 0xCF549657u}, {18694, 0xE71A8CCDu}},   /* J-PRO (0.6: its first sound is synced: the
                                                                          * DC out, eng_polymod.c; 5030 9825 18701 before) */
     {{5256, 0xC0E20507u}, {10242, 0xCB31FBE7u}, {17255, 0x738A3C13u}},   /* J-FISA */
-    {{2197, 0x09E04AC3u}, {4375, 0x28FD1BEBu}, {10013, 0x16DE4F6Du}},   /* J-C80 */
+    {{1791, 0x6E7F5965u}, {4214, 0x436E9D65u}, {9741, 0x8BA368B3u}},   /* J-C80 (0.6.4: by the service manual; 2197 4375 10013 before) */

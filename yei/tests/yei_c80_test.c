@@ -303,6 +303,40 @@ static void ring(void)
 }
 #endif
 
+#ifndef C80_BASE
+/* any values of the sound, eight loud keys: inside the voice's headroom (build it with -fsanitize=signed-integer-overflow
+ * -fsanitize=integer-divide-by-zero too) */
+static void stress(void)
+{
+    static const uint8_t ID[] = {C80_FA, C80_FD, C80_FR, C80_HR, C80_SIN, C80_VB, C80_RM, C80_RS, C80_RD, C80_RA, C80_RE,
+                                 P_ED_FLT, P_LD_FLT, P_LD_SHP, P_LD_PIT, P_ED_FX, P_LRATE, P_LWAVE, P_SPRD, P_VOICE};
+    uint32_t r, i, b, s = 1;
+    int32_t o[CTL], pk = 0;
+#define RND(lo, hi) ((lo) + (int32_t)((s = s * 1103515245u + 12345u) >> 8) % ((hi) - (lo) + 1))
+    for (r = 0; r < 400u; r++) {
+        init();
+        for (i = 0; i < NELEM(ID); i++)
+            T->p[ID[i]] = (int16_t)(RND(0, 2) ? RND(TP[ID[i]].min, TP[ID[i]].max) : RND(0, 1) ? TP[ID[i]].min : TP[ID[i]].max);
+        for (i = 0; i < 8u; i++)
+            T->p[P_E0 + i] = (int16_t)(RND(0, 2) ? RND(ENG_DUAL.edit[i].min, ENG_DUAL.edit[i].max) : ENG_DUAL.edit[i].max);
+        T->at = (uint8_t)RND(0, 127);
+        for (i = 0; i < 8u; i++)
+            trk_note_on(T, 24 + RND(0, 80), 127);
+        for (b = 0; b < 500u; b++) {
+            if (b == 300u)
+                trk_all_off(T);
+            if (b == 150u)
+                T->p[P_E4] = (int16_t)RND(0, 127), T->p[P_E6] = (int16_t)RND(0, 127);
+            engine_block(T);
+            track_render(T, o, CTL);
+            for (i = 0; i < CTL; i++)
+                pk = abs(o[i]) > pk ? abs(o[i]) : pk;
+        }
+    }
+    CHK(pk < 8 * 8 * 32768, "SAFE 400 sounds at random, eight loud keys: the voices' sum %d at most (%d fits the mix)", pk, 8 * 8 * 32768);
+}
+#endif
+
 int main(void)
 {
     host_tracks_init();
@@ -312,6 +346,7 @@ int main(void)
     mods();
 #ifndef C80_BASE
     ring();
+    stress();
 #endif
     printf("yei c80: %s (%d FAIL)\n", fails ? "FAILED" : "all ok", fails);
     return fails != 0;

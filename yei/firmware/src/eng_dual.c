@@ -244,13 +244,14 @@ static int32_t dual_k(int32_t r)
     int32_t i = r / 4064, f = r - i * 4064;
     return i >= 8 ? K[8] : K[i] + (K[i + 1] - K[i]) * f / 4064;
 }
-typedef struct { uint32_t a1, a2, a3; } dual_f_t;      /* Q16 */
+typedef struct { uint32_t a1, a2, g, sh; } dual_f_t;   /* Q16; g / 4 with sh 2 from g = 1 up */
 static inline void dual_coef(dual_f_t *c, int32_t cut, int32_t k)
 {
     uint32_t g = (uint32_t)obx_g(cut) >> 8, den = 65536u + (((g >> 2) * ((g + 2u * (uint32_t)k) >> 2)) >> 12);
     c->a1 = 0xFFFFFFFFu / den;
     c->a2 = (c->a1 * g) >> 16;
-    c->a3 = (c->a2 * g) >> 16;
+    c->sh = g > 65535u ? 2u : 0u;
+    c->g = g >> c->sh;
 }
 
 static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -294,11 +295,11 @@ static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         inc2 += (uint32_t)((int32_t)(inc2 >> 15) * d);
     }
     /* what moves both: the LFO and the matrix (m->cutoff, less voice.c's envelope and accent), the key, the velocity
-     * (from 100, the middle of the keys' range; UNISON's is a share of it) and the touch */
+     * (from 84, the middle of what the keys give; UNISON's is a share of it) and the touch */
     mv = m->cutoff - ((m->envq15 * p[P_ED_FLT]) >> 7) - (vel > 100 ? (m->envq15 * ((vel - 100) * 8) / 9) >> 7 : 0);
     if (p[P_VOICE] == V_UNISON)
         vel = clamp(vel * 100 / 36, 1, 127);
-    mv += key + (((vel - 100) * p[C80_VB] * 115) >> 6) + ((at * 5) >> 5);
+    mv += key + (((vel - 84) * p[C80_VB] * 115) >> 6) + ((at * 5) >> 5);
     cl = clamp(yei_cut_glide(&v->s[7], p[P_E4]) + mv + (fe >> 8), 0, 127 << 8);
     ch = clamp(ps->hpf + ((mv * 83) >> 8) + (((fe >> 8) * 120) >> 8), 0, 127 << 8);
     if (cl0 < 0)
@@ -320,13 +321,13 @@ static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             s <<= 6;                                   /* (half of it, << 7) */
             v3 = s - h2;                               /* the high-pass: the input less the band and the low */
             v1 = mulq16(h1, hp.a1) + mulq16(v3, hp.a2);
-            v2 = h2 + mulq16(h1, hp.a2) + mulq16(v3, hp.a3);
+            v2 = h2 + mulq16(v1 * (1 << hp.sh), hp.g);
             h1 = 2 * v1 - h1;
             h2 = 2 * v2 - h2;
             s -= 2 * mulq16(v1, (uint32_t)kh) + v2;
             v3 = s - l2;
             v1 = mulq16(l1, lp.a1) + mulq16(v3, lp.a2);
-            v2 = l2 + mulq16(l1, lp.a2) + mulq16(v3, lp.a3);
+            v2 = l2 + mulq16(v1 * (1 << lp.sh), lp.g);
             l1 = 2 * v1 - l1;
             l2 = 2 * v2 - l2;
             s = v2 >> 7;
@@ -351,9 +352,9 @@ static const preset_t DUAL_PRESETS[] = {
     /* name, {WAV1, WAV2, DET, BAL, BRI, RES, HPF, INITIAL LEVEL}, {A D S R} of the volume, ATTACK LEVEL, mono, FX
      * (0.6.4: set again for the original's filters and envelope, the rest of each in DUAL_Y)
      * bank 1: brass, leads, bass */
-    {"Dual Brass", {0, 0, 7, 64, 70, 26, 6, -30}, {30, 84, 112, 56}, 22, 0, FX(0, 20, 16, 48)},
-    {"Brass Swell", {0, 2, 9, 64, 64, 30, 8, -40}, {50, 100, 116, 72}, 26, 0, FX(0, 24, 20, 60)},
-    {"Soft Horns", {0, 4, 5, 60, 58, 14, 10, -26}, {34, 90, 110, 60}, 16, 0, FX(0, 20, 16, 56)},
+    {"Dual Brass", {0, 0, 7, 64, 70, 26, 6, -30}, {30, 84, 112, 64}, 22, 0, FX(0, 20, 16, 48)},
+    {"Brass Swell", {0, 2, 9, 64, 64, 30, 8, -40}, {50, 100, 116, 82}, 26, 0, FX(0, 24, 20, 60)},
+    {"Soft Horns", {0, 4, 5, 60, 58, 14, 10, -26}, {34, 90, 110, 66}, 16, 0, FX(0, 20, 16, 56)},
     {"Bright Stab", {0, 2, 11, 64, 62, 34, 14, -10}, {0, 66, 60, 40}, 40, 0, FX(0, 10, 20, 40)},
     {"Touch Lead", {0, 1, 6, 64, 66, 36, 4, -16}, {4, 80, 116, 44}, 18, 1, FX(0, 10, 30, 40)},
     {"Sine Lead", {3, 4, 4, 48, 54, 14, 0, 0}, {6, 80, 120, 40}, 8, 1, FX(0, 20, 34, 44)},
@@ -370,10 +371,10 @@ static const preset_t DUAL_PRESETS[] = {
     {"PWM Ens.", {1, 1, 8, 64, 64, 14, 20, -12}, {50, 90, 120, 80}, 5, 0, FX(0, 36, 16, 62)},
     /* bank 3: bells, keys, plucks, bass, init */
     {"Tine Bells", {3, 4, 50, 64, 84, 16, 30, 0}, {0, 96, 0, 92}, 20, 0, FX(0, 20, 30, 64)},
-    {"Chime Keys", {5, 3, 31, 56, 70, 26, 20, 0}, {0, 88, 20, 70}, 40, 0, FX(0, 20, 24, 56)},
-    {"Dual Piano", {4, 3, 8, 50, 58, 14, 12, 0}, {0, 90, 30, 60}, 48, 0, FX(0, 30, 16, 44)},
+    {"Chime Keys", {5, 3, 31, 56, 70, 26, 20, 0}, {0, 88, 20, 70}, 32, 0, FX(0, 20, 24, 56)},
+    {"Dual Piano", {4, 3, 8, 50, 58, 14, 12, 0}, {0, 90, 30, 60}, 38, 0, FX(0, 30, 16, 44)},
     {"Touch Clav", {1, 0, 4, 64, 68, 40, 40, 0}, {0, 70, 30, 24}, 50, 0, FX(0, 10, 10, 30)},
-    {"Pluck Harp", {0, 3, 7, 60, 52, 28, 12, 0}, {0, 84, 0, 80}, 60, 0, FX(0, 20, 24, 60)},
+    {"Pluck Harp", {0, 3, 7, 60, 52, 28, 12, 0}, {0, 84, 0, 80}, 48, 0, FX(0, 20, 24, 60)},
     {"Deep Bass", {0, 3, 6, 56, 36, 26, 0, 0}, {0, 70, 100, 28}, 42, 1, FX(0, 0, 0, 6)},
     {"Wah Bass", {1, 0, 10, 64, 36, 86, 0, -20}, {0, 72, 90, 28}, 56, 1, FX(0, 0, 0, 6)},
     {"Init", {0, 0, 7, 64, 70, 10, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
@@ -423,30 +424,30 @@ static void dual_preset_y(int16_t *p, uint32_t pi)     /* engines.c yei_preset_x
 #define DUAL_VIB(d, r) P_LD_PIT + 1, (d), P_LRATE + 1, (r)
 /* the rest of each preset (engines.c yei_preset_x): up to four (track parameter id + 1, value) pairs */
 static const yei_px_t DUAL_X[NELEM(DUAL_PRESETS)] = {
-    {{DUAL_LV(-32)}},                                             /* DUAL BRASS */
-    {{DUAL_VIB(1, 80), DUAL_LV(-35)}},                            /* BRASS SWELL */
-    {{DUAL_LV(-25)}},                                             /* SOFT HORNS */
+    {{DUAL_LV(-34)}},                                             /* DUAL BRASS */
+    {{DUAL_VIB(1, 80), DUAL_LV(-37)}},                            /* BRASS SWELL */
+    {{DUAL_LV(-27)}},                                             /* SOFT HORNS */
     {{DUAL_LV(-30)}},                                             /* BRIGHT STAB */
-    {{DUAL_GL(40), DUAL_LV(-26)}},                                /* TOUCH LEAD */
-    {{DUAL_VIB(2, 84), DUAL_GL(36), DUAL_LV(-28)}},               /* SINE LEAD */
-    {{DUAL_GL(72), DUAL_LV(-28)}},                                /* GLIDE LEAD */
-    {{P_TRANS + 1, -12, DUAL_LV(-19)}},                           /* FAT BASS */
-    {{P_LD_SHP + 1, 20, DUAL_LV(-32)}},                           /* DUAL STRING */
-    {{P_LD_SHP + 1, 24, DUAL_VIB(1, 76), DUAL_LV(-32)}},          /* SLOW STRING */
-    {{DUAL_LV(-26)}},                                             /* WARM PAD */
+    {{DUAL_GL(40), DUAL_LV(-30)}},                                /* TOUCH LEAD */
+    {{DUAL_VIB(2, 84), DUAL_GL(36), DUAL_LV(-30)}},               /* SINE LEAD */
+    {{DUAL_GL(72), DUAL_LV(-30)}},                                /* GLIDE LEAD */
+    {{P_TRANS + 1, -12, DUAL_LV(-21)}},                           /* FAT BASS */
+    {{P_LD_SHP + 1, 20, DUAL_LV(-34)}},                           /* DUAL STRING */
+    {{P_LD_SHP + 1, 24, DUAL_VIB(1, 76), DUAL_LV(-34)}},          /* SLOW STRING */
+    {{DUAL_LV(-29)}},                                             /* WARM PAD */
     {{DUAL_LV(-37)}},                                             /* GLASS PAD */
-    {{DUAL_VIB(1, 70), DUAL_LV(-29)}},                            /* AIR CHOIR */
-    {{P_LD_FLT + 1, 10, P_LRATE + 1, 30, DUAL_LV(-36)}},          /* DARK SWEEP */
-    {{DUAL_LV(-33)}},                                             /* RISING TIDE */
-    {{P_LD_SHP + 1, 40, P_LRATE + 1, 60, DUAL_LV(-30)}},          /* PWM ENSEMBLE */
-    {{DUAL_LV(-25)}},                                             /* TINE BELLS */
-    {{DUAL_LV(-22)}},                                             /* CHIME KEYS */
-    {{DUAL_LV(-25)}},                                             /* DUAL PIANO */
-    {{DUAL_LV(-20)}},                                             /* TOUCH CLAV */
-    {{DUAL_LV(-31)}},                                             /* PLUCK HARP */
-    {{P_TRANS + 1, -24, DUAL_LV(-20)}},                           /* DEEP BASS */
-    {{P_TRANS + 1, -24, P_LWAVE + 1, 4, DUAL_LV(-20)}},           /* WAH BASS */
-    {{DUAL_LV(-33)}},                                             /* INIT */
+    {{DUAL_VIB(1, 70), DUAL_LV(-33)}},                            /* AIR CHOIR */
+    {{P_LD_FLT + 1, 10, P_LRATE + 1, 30, DUAL_LV(-42)}},          /* DARK SWEEP */
+    {{DUAL_LV(-42)}},                                             /* RISING TIDE */
+    {{P_LD_SHP + 1, 40, P_LRATE + 1, 60, DUAL_LV(-32)}},          /* PWM ENSEMBLE */
+    {{DUAL_LV(-24)}},                                             /* TINE BELLS */
+    {{DUAL_LV(-21)}},                                             /* CHIME KEYS */
+    {{DUAL_LV(-21)}},                                             /* DUAL PIANO */
+    {{DUAL_LV(-21)}},                                             /* TOUCH CLAV */
+    {{DUAL_LV(-25)}},                                             /* PLUCK HARP */
+    {{P_TRANS + 1, -24, DUAL_LV(-22)}},                           /* DEEP BASS */
+    {{P_TRANS + 1, -24, P_LWAVE + 1, 4, DUAL_LV(-24)}},           /* WAH BASS */
+    {{DUAL_LV(-35)}},                                             /* INIT */
 };
 #undef DUAL_LV
 #undef DUAL_GL
