@@ -139,7 +139,7 @@ BAJADOS = (("LA", "DREAM BELL"), ("SLICE", "STUTTER"), ("BLADE", "SWELL BRSS"), 
 
 
 def corta(presets, kits):
-    """lo que cambio de da0e144d a 0637d4ec: los 12 ACID a velocidad 60, 100 y 127, y los 10 presets con menos nivel"""
+    """lo que cambio de da0e144d a 0637d4ec: los 12 ACID a velocidad 60, 100 y 127, y los 10 presets con menos nivel; y dos casos de QA"""
     L = Lista(presets, kits)
     seco = [(0, "REVERB", 0), (0, "DELAY", 0), (0, "CHORUS", 0), (0, "TRN", 0)]
     for i, n in enumerate(presets["ACID"]):
@@ -154,4 +154,14 @@ def corta(presets, kits):
         for k in range(5):
             e += nota(48, 3000 + 170 * k, 3150 + 170 * k)
         L.caso("P", m + " " + n, "volumen, distorsion del acorde", [(0, m, n)], e, 5200)
+    # QA, 22-dic: los dos que faltaba oir en un teclado
+    e = acorde(ACORDE, 300, 6200)
+    for k, paso in enumerate((4, 8, 16)):                   # DRIVE de 127 a 7 o menos, nunca 0: cada vez mas rapido
+        t = 1000 + 1700 * k
+        e += [(t - 300, "param", [0, "DRIVE", 127])]
+        e += [(t + 10 * j, "param", [0, "DRIVE", v]) for j, v in enumerate(range(127, 0, -paso))]
+    L.caso("Q1", "TINE EP DRIVE", "chasquidos al bajar DRIVE con el acorde sonando", [(0, "FM6", "TINE EP")], e, 7400, params=seco)
+    e = nota(36, 300, 900) + [(5000, "preset", ["ACID", L.idx("ACID", "ACID HARD")])] + nota(48, 5400, 6200) + nota(48, 6600, 7400)
+    L.caso("Q2", "ACID DEEP a HARD", "golpe en la primera nota tras cambiar de preset en silencio", [(0, "ACID", "ACID DEEP")], e, 8600,
+           params=seco)
     return L.casos
