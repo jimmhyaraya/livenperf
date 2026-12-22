@@ -119,10 +119,10 @@ static uint32_t lnp_level(const page_t *p);                     /* a SAVE page's
 /* USR4 and USR3+4 out of the kits the knobs and Program Change reach (USR4's flash holds the songs) */
 #define LNP_KIT_OFF(k) ((k) < DRUM_SAMPLED || (k) == DRUM_USR + 3u || (k) == DRUM_PAIR)   /* (1.1: the GM kits too) */
 /* LIVEnPERF 2.5: the factory kits in KNOB 1's list, a bit each (kit - DRUM_SAMPLED); the others hidden: a bank with one
- * plays and shows it, Program Change reaches it. Jim picks the 16; until then: 808 909 606 80S VINTAGE TRAP BOOMBAP
- * LO-FI HOUSE TECHNO DISCO JUNGLE LATIN CHIP INDUSTR JAZZ */
+ * plays and shows it, Program Change reaches it. Jim's 18 (2026-12-22): 808 909 606 80S VINTAGE TRAP BOOMBAP
+ * LO-FI HOUSE TECHNO DISCO JUNGLE LATIN CHIP INDUSTR JAZZ ARCADE GLITCH */
 #ifndef LNP_KIT_SHOWN
-#define LNP_KIT_SHOWN 0x924295BFu
+#define LNP_KIT_SHOWN 0x9E4295BFu
 #endif
 static uint32_t lnp_kit_bank(void);                     /* the loaded bank's kit as stored (lnp_dtw.c) */
 static uint32_t lnp_kit_real(int32_t k);

@@ -511,7 +511,7 @@ UI_SMALL static void lnp_lane_up(char *b, uint32_t l)    /* a drum's name as the
     for (i = 0; b[i]; i++)
         b[i] = (char)(b[i] >= 'a' && b[i] <= 'z' ? b[i] - 32 : b[i]);
 }
-/* (2.5) the kits' list: the 16 factory ones shown (LNP_KIT_SHOWN), K1..K16 in use, USR1..USR3, a SYN someone edited; and
+/* (2.5) the kits' list: the 18 factory ones shown (LNP_KIT_SHOWN), K1..K16 in use, USR1..USR3, a SYN someone edited; and
  * the stored bank's own kit, whatever it is, until another is saved */
 UI_SMALL static uint32_t lnp_kit_real(int32_t k)         /* a GM kit (1.1: out): the kit it plays, drums.c */
 {
