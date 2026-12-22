@@ -17,15 +17,15 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
 header h1{font-size:16px;margin:0 12px 0 0}
-main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
 section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 10px}
 button,select,input{font:inherit;color:inherit}
 button{background:var(--chip);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer}
 button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
 button:disabled{opacity:.5;cursor:default}
-select,input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px;max-width:100%}
-label{display:inline-flex;gap:6px;align-items:center;margin:2px 10px 2px 0}
+select,input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px;min-width:0;max-width:100%}
+label{max-width:100%;display:inline-flex;gap:6px;align-items:center;margin:2px 10px 2px 0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 .pill{padding:3px 9px;border-radius:99px;background:var(--chip);color:var(--mute);font-size:12px}
 .pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
@@ -114,10 +114,10 @@ a{color:var(--acc2)}
     <div class="row"><label>Id <select id="sVid"></select></label><label>Value <input type="number" id="nVv" min="0" max="127" value="64" style="width:70px"></label>
       <label><input type="checkbox" id="cBip"> bipolar</label></div>
     <div class="row"><label>Name|Text <input type="text" id="tVt" maxlength="20" value="CUTOFF|1.2 KHZ"></label><button id="bVal">Send (0A)</button></div>
+    <p class="note">Taken only for the control the SMK shows: move it, then send within 2 s.</p>
     <h2 style="margin-top:14px">Title</h2>
     <div class="row"><label>Name <input type="text" id="tName" maxlength="12" value="LIVEnPERF"></label><button id="bName">Send (0C)</button></div>
     <p class="note">The SMK shows "Name Controls" at the top. Sent with every refresh.</p>
-    <p class="note">Taken only for the control the SMK shows: move it, then send within 2 s.</p>
   </section>
   <section class="wide">
     <h2>Log</h2>
