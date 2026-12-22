@@ -529,8 +529,10 @@ static int v_left(uint8_t *m)
         return 0;
     if (k == 3u && !vr_on())
         return m[1] = 118u, 0;
-    if (!n || v_help)
+    if (!n || v_help) {
+        v_help = n && v_help == 2 ? 0 : v_help;
         return 1;
+    }
     if (!k) {
         vibe_event e;
         memset(&e, 0, sizeof e);
@@ -565,9 +567,17 @@ say:
     lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFEu << 24;   /* (said on the controller's screen too) */
     return 1;
 }
+static int v_ctl(const uint8_t *m);               /* (below: it goes in as the VIBE's own controls) */
 static void v_event(const vibe_event *e)
 {
-    if (v_help == 2 && e->type == VIBE_EV_SYSEX)
+#if V_UI_FLOW
+    if (e->type == VIBE_EV_SYSEX) {               /* a controller's HELLO: a translated one (3) or an SMK */
+        const uint8_t *b = vibe_sysex_in();
+        if (b && e->value >= 8.0f && b[0] == 0xF0u && b[1] == 0x7Du && b[2] == 0x4Cu && b[3] == 0x50u && b[4] == 7u)
+            v_trl = b[6] == 3u;
+    }
+#endif
+    if (v_help == 2 && e->type == VIBE_EV_SYSEX && !v_trl)
         v_help = 0;                               /* (a controller or the editor speaks: its own guide; the event goes on) */
     if (v_help == 2 && (e->type == VIBE_EV_BUTTON || e->type == VIBE_EV_ENCODER || e->type == VIBE_EV_TOUCH ||
                         e->type == VIBE_EV_STAGE || e->type == VIBE_EV_AREA || e->type == VIBE_EV_PAD)) {
@@ -604,8 +614,6 @@ static void v_event(const vibe_event *e)
         const uint8_t *b = vibe_sysex_in();
         uint32_t n = (uint32_t)e->value;
         if (b && n >= 3u && n <= 1024u) {
-            if (n >= 8u && b[0] == 0xF0u && b[1] == 0x7Du && b[2] == 0x4Cu && b[3] == 0x50u && b[4] == 7u)
-                v_trl = b[6] == 3u;               /* (a controller's HELLO: a translated one or an SMK) */
             memcpy(web_sysex_buf(), b, n);
             v_sx_send(web_sysex(n));
         }
@@ -689,7 +697,7 @@ static void v_event(const vibe_event *e)
         }
     } else if (e->type == VIBE_EV_MIDI) {
         uint8_t m[3] = { e->midi[0], e->midi[1], e->midi[2] };
-        if (!v_left(m))
+        if (!v_left(m) && !v_ctl(m))
             vq_put(VQ_MIDI, 0, 0, m);
     } else if (e->type == VIBE_EV_TOUCH) {
         v_touch(e);
@@ -912,6 +920,61 @@ static void v_snap(void)                          /* (under the lock) */
 #define V_HAS_MEDIA 1
 #include "v_media.c"                              /* (Port C) the VIBE's media: v_media_poll() each frame, v_media_event(e) */
 #endif
+/* The VIBE's own screens (the help, GLO's INDEX, FILES) are drawn over the core's page and take the VIBE's controls: a
+ * controller's channel 16 goes to them as those (else its KNOB 1 changed the value of the page under the INDEX, its HOME
+ * left GLO and the help could not be closed). A button pressed there has its release there too. 1: taken */
+static int v_ctl_over(void)
+{
+    return v_help || (vg_on() && (vg_index || vm_files_on()));
+}
+static int v_ctl(const uint8_t *m)
+{
+    static const uint8_t BT[14] = { VB_K5, VB_K1, VB_K2, VB_K3, VB_COUNT, VB_F1, VB_RETURN, VB_DATA_PUSH, VB_K4, VB_K6, VB_PLAY, VB_REC,
+                                    VB_OCT_DOWN, VB_OCT_UP };   /* the contract's FX SEL ENV LFO EDIT GLO HOME SAVE ARP SEQ PLAY REC OCT */
+    static uint16_t held;
+    static const uint8_t KN[4] = { VE_1, VE_2, VE_3, VE_4 };
+    uint32_t c = m[1], over = (uint32_t)v_ctl_over();
+    vibe_event e;
+    if (m[0] != 0xBFu || !lnp_ctlh_on)
+        return 0;
+    memset(&e, 0, sizeof e);
+    if (c >= 102u && c < 116u) {
+        uint16_t b = (uint16_t)(1u << (c - 102u));
+        if (m[2] < 64u ? !(held & b) : !over)
+            return 0;
+        if (c == 106u && !v_help) {               /* (EDIT: the preset's pages, the core's; the INDEX left) */
+            vg_index = 0;
+            return 0;
+        }
+        held = (uint16_t)(m[2] < 64u ? held & ~b : held | b);
+        if (v_help == 2) {                        /* (the quick start: any button closes it and does nothing else) */
+            v_help = m[2] < 64u ? v_help : 0;
+            return 1;
+        }
+        e.type = VIBE_EV_BUTTON, e.id = BT[c - 102u], e.down = m[2] >= 64u;
+        if (e.id < VB_COUNT)
+            vibe_on_event(&e);
+        return 1;
+    }
+    if ((c == 90u || c == 91u) && vg_on())         /* (GLO: the VIBE's pages, FILES among them) */
+        over = 1;
+    if (!over || ((c < 86u || c > 91u) && (c < 116u || c > 119u)))
+        return 0;
+    if (v_help) {
+        v_help = v_help == 2 && m[2] ? 0 : v_help;
+        return 1;
+    }
+    if (c == 89u)                                 /* (MASTER: always) */
+        return 0;
+    if (c >= 116u)
+        e.type = VIBE_EV_ENCODER, e.id = KN[c - 116u], e.value = (float)(m[2] < 64u ? m[2] : (int32_t)m[2] - 128);
+    else if (c >= 90u && m[2])
+        e.type = VIBE_EV_BUTTON, e.id = c == 90u ? VB_LEFT : VB_RIGHT, e.down = 1;
+    else
+        return c >= 90u;
+    vibe_on_event(&e);
+    return 1;
+}
 static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts that take mouse clicks send DOWN only at
                                                    * the release, so nothing here waits for a finger held */
 {

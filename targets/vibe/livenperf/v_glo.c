@@ -346,29 +346,30 @@ static void vg_info(void)
 }
 
 /* the INDEX (two columns; 7 rows a little closer with FILES's 13th page) */
-static uint32_t vg_ir(void) { return vg_np > 12u ? (vg_np + 1u) / 2u : 6u; }
+static uint32_t vg_in(void) { return vg_np + (v_left_on() && !lnp_show); }   /* (its last: HELP, where the controller's HOME is Back; UX) */
+static uint32_t vg_ir(void) { return vg_in() > 12u ? (vg_in() + 1u) / 2u : 6u; }
 static int vg_ih(void) { return vg_ir() > 6u ? 21 : 24; }
 static void vg_idx_draw(void)
 {
     uint32_t k, r = vg_ir();
-    for (k = 0; k < vg_np; k++) {
+    for (k = 0; k < vg_in(); k++) {
         int x = k < r ? 6 : 246, y = 72 + (int)(k % r) * vg_ih(), on = k == vg_isel;
         char b[4];
         if (on)
             vg_rect(x, y, 228, vg_ih() - 1, VS_AM);
         fmt_int(b, (int32_t)k + 1);
         vg_text(b, x + 22, y + 4, VG_BOLD, on ? 0x000000 : VS_MID, VG_RIGHT);
-        vg_text(vg_title(k), x + 32, y + 4, VG_MED, on ? 0x000000 : k == vg_cp ? VS_AM : VS_HI, VG_LEFT);
+        vg_text(k < vg_np ? vg_title(k) : "HELP", x + 32, y + 4, VG_MED, on ? 0x000000 : k == vg_cp ? VS_AM : VS_HI, VG_LEFT);
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
     {
         char v[8];
         fmt_int(v, (int32_t)vg_isel + 1);
         str_cpy(v + str_len(v), "/", 2);
-        fmt_int(v + str_len(v), (int32_t)vg_np);
+        fmt_int(v + str_len(v), (int32_t)vg_in());
         vn_knob4(VS_CX[0], "PAGE", v, VS_TCOL[0], 1, 0);
         vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);
-        vg_rect(VS_CX[0] + 4, 266, (int)((vg_isel + 1u) * 100u / (vg_np ? vg_np : 1u)), 3, VS_TCOL[0]);
+        vg_rect(VS_CX[0] + 4, 266, (int)((vg_isel + 1u) * 100u / (vg_in() ? vg_in() : 1u)), 3, VS_TCOL[0]);
         vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);
         vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
         vn_knob4(VS_CX[3], "SAVE", "OPEN", VS_TCOL[3], 1, 1);
@@ -412,8 +413,12 @@ static void vg_draw(void)
 }
 static void vg_open(uint32_t k)                    /* the INDEX: page k */
 {
-    vg_index = 0;
     vg_pages();
+    if (k >= vg_np && k < vg_in()) {              /* HELP: over the INDEX, there again when it closes */
+        v_help = 1;
+        return;
+    }
+    vg_index = 0;
     vg_go(k);
 }
 static void vg_key(int i)                          /* (the control flow) */
@@ -458,7 +463,7 @@ static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 wa
         n = (int)acc;
         acc -= (float)n;
         vg_pages();
-        vg_isel = (uint8_t)clamp((int32_t)vg_isel + n, 0, (int32_t)vg_np - 1);
+        vg_isel = (uint8_t)clamp((int32_t)vg_isel + n, 0, (int32_t)vg_in() - 1);
         return 1;
     }
     if (e->type == VIBE_EV_ENCODER)
@@ -493,7 +498,7 @@ static void vg_touch(int x, int y)
         vg_open(vg_isel);                          /* (QA GDS-8) SAVE's value, OPEN: as DATA */
     } else if (vg_index && y >= 72 && y < 72 + (int)vg_ir() * vg_ih()) {
         uint32_t k = (x >= 240 ? vg_ir() : 0u) + (uint32_t)(y - 72) / (uint32_t)vg_ih();
-        if (k < vg_np)
+        if (k < vg_in())
             vg_open(k);
     } else if ((g == GR_LPED || g == GR_LRMT || g == GR_LFAD) && y >= 72 && y < 72 + 6 * 24) {
         uint32_t i = vg_first + (uint32_t)(y - 72) / 24u;

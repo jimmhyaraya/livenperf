@@ -1,4 +1,7 @@
 # a Launchkey MK4 (--ctlr) played against the real firmware (tests/ctlr_launchkey.sh). dev 0: its keys' port, 1: its DAW port
+# the quick start of a first run closed
+2500 dev 1 b0 33 7f
+2600 dev 1 b0 33 00
 3000 dev 1 b0 73 7f
 3100 dev 1 b0 73 00
 4900 dev 1 b0 73 7f
