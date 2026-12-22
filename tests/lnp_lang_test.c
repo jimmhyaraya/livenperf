@@ -118,7 +118,7 @@ int main(int argc, char **argv)
 {
     FILE *f = argc > 2 ? fopen(argv[1], "rb") : 0;
     uint32_t i, k, was, n = 0;
-    char ln[512], got[512];
+    char ln[512], got[512], said[32];
     if (!f)
         return printf("usage: lnp_lang_test ES.lnplang EXP.tsv [SHOTS_DIR]\n"), 2;
     pkn = (uint32_t)fread(pk, 1, sizeof pk, f);
@@ -148,15 +148,16 @@ int main(int argc, char **argv)
     song.playing = 0;
     CHECK(wr(pk, 512, 256) == 5u, "and BEGIN again");
     /* sent whole */
+    snprintf(said, sizeof said, "LANGUAGE LOADED: %c%c", pk[24] - 32, pk[25] - 32);
     was = lnp_unsaved();
     k = send(pk, pkn, 0);
     CHECK(k == 0u, "sent (rc %u)", k);
-    CHECK(lng_p && lng_on && lng_want && !strcmp(ui.msg, "LANGUAGE LOADED: ES"), "chosen, said (%s)", ui.msg);
+    CHECK(lng_p && lng_on && lng_want && !strcmp(ui.msg, said), "chosen, said (%s)", ui.msg);
     CHECK(only_lng() && !fl_bad, "only its own flash written");
     CHECK(!memcmp(nor + FL_LNG_LO, pk, pkn), "as it was sent");
     CHECK(lnp_unsaved() == was, "no bank edited");
     cmd(0, 0, 0);
-    CHECK(rx_last[6] == 1 && rx_last[7] == 1 && rx_last[8] == 32 && !strcmp((char *)rx_last + 14, "es"), "INFO");
+    CHECK(rx_last[6] == 1 && rx_last[7] == 1 && rx_last[8] == 32 && !strcmp((char *)rx_last + 14, (char *)pk + 24), "INFO");
     lang_page();
     shot("es");
     frames(200);

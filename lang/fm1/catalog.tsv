@@ -418,7 +418,7 @@ fade %d	72	both	punch layer's header, right
 hold + key	144	both	punch layer's header
 key: %s	144	both	scale layer's header
 LOCK	48	both	layer locked open, badge
-key	72	both	the scale layer's name (16 px letters)
+key	56	both	the scale layer's name (16 px letters; its line beside it)
 NEW PRESET %s	184	both	notice (s=8)
 ENGINE %s	184	both	notice (s=8)
 P%d DELETED	184	both	notice
