@@ -229,11 +229,11 @@ static void dual_ring(track_t *t, int32_t *out, int32_t *side, uint32_t n)
         return;
     for (i = 0; i < n; i++) {
         int32_t w = ps->rm + (((ps->rm1 - ps->rm) * (int32_t)i) >> CTL_LOG2);
-        int32_t c = mulq15(sine_i(ps->rph) - 32767, w);        /* x + w (x sin - x) */
+        int32_t c = mulq15(sine_i(ps->rph) - 32767, w);        /* x + w (x sin - x), to the last bit (QA Y64-04) */
         ps->rph += ps->rinc;
-        out[i] += ((out[i] >> 7) * c) >> 8;
+        out[i] += (int32_t)(((int64_t)out[i] * c) >> 15);
         if (side)
-            side[i] += ((side[i] >> 7) * c) >> 8;
+            side[i] += (int32_t)(((int64_t)side[i] * c) >> 15);
     }
 }
 

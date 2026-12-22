@@ -206,7 +206,7 @@ BASS plays an octave down, one note at a time.
 
 Pads: 1 RING MOD (OFF -> SLOW, a tremolo -> FAST, metallic), 2 RANGE, 3 LAYER (I alone -> II alone -> I+II, the sound's own BALANCE), 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 VIBRATO (LFO > PITCH on / off, its depth kept), 11 CHORUS (on / off; its amount: fader 4 of the FX bank), 12 VOICE (POLY -> MONO -> UNISON), 13 LFO TRIG, 14 GLIDE, 15 LFO WAVE, 16 TAP (the layers' balance: K4)
 
-Since 0.6.4 its presets play by the original's service manual: the sines go past the filters, at their own SINE LEVEL; the
+Since 0.6.4 its presets play by the original's service manual: the sines go past the filters, at their own SINE LEVEL (it does nothing in a sound with no sine: pads 6 and 9); the
 filters have their own envelope (from INITIAL LVL up to ATTACK LVL in F-ATTACK, down to BRILLIANCE in F-DECAY; the faders
 stay the volume's); both filters resonate; a harder key and the touch are brighter. A sound saved before sounds as it did
 (there F-ATTACK does nothing, F-DECAY is INITIAL LVL's time).
