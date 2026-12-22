@@ -19,6 +19,11 @@ export function langCard(c) {
     if (of === d) { asking = false; render(); }
     if (info && !list) loadList();
   }
+  // the tab opened again: another language, or English, may have been chosen on the unit meanwhile (QW-25-11). The card stays as it is till then
+  async function again() {
+    const d = c.dev(); if (!d || of !== d || !info || asking || going) return;
+    try { const i = await langInfo(d.rq); if (i && of === d && !going && JSON.stringify(i) !== JSON.stringify(info)) { info = i; render(); } } catch (e) { console.warn("LANG", e); }
+  }
   async function loadList() {
     if (listing) return;
     listing = true; listBad = false;
@@ -91,5 +96,5 @@ export function langCard(c) {
       h("p", { class: "acts2" }, h("button", { class: "primary", disabled: going || !x && !own, onclick: send }, T("lgSend")), h("button", { onclick: () => inp.click() }, T("lgOpen")), inp,
         info.state ? h("button", { class: "danger", onclick: remove }, info.state === 1 ? T("lgRemove", { l }) : T("lgRemoveBad")) : null));
   }
-  return { view, busy: () => going, forget: () => { of = null; } };
+  return { view, again, busy: () => going, forget: () => { of = null; } };
 }

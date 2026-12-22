@@ -28,6 +28,9 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/", SHOTS = proces
     assert.doesNotMatch(await p.textContent("#bSend"), /change/i);
     await p.click("#bLang"); await has(/IDIOMA/i); await has(/Se muestra Español/i); if (SHOTS) await card.screenshot({ path: path.join(SHOTS, "lang-3-es.png") });
     await card.locator("button.danger").click(); await d.locator("button.kill").click(); await said(p, "Quitado"); await has(/solo inglés/i);
+    // (QW-25-11) English chosen on the unit meanwhile: seen when the tab is opened again
+    const g = await open("?demo&fw=2.5"), gc = g.locator("#langcard"); await gc.locator("button.primary").click(); await said(g, "is on the unit"); assert.match(await gc.innerText(), /It shows (?!English)/i);
+    await g.evaluate(() => { window.__lnpDemo.lang.on = false; }); await g.click('#tabs button[data-tab="kits"]'); await g.click('#tabs button[data-tab="device"]'); await g.waitForFunction(() => /It shows English/i.test(document.querySelector("#langcard").innerText), null, { timeout: 8000 }); assert.match(await gc.locator("button.danger").innerText(), /Remove/i); await g.close();
     // (QW-25-6, -7) the unit slow to answer: said and the button off at once; closing the page meanwhile asks
     const w = await open("?demo&fw=2.5"); await w.evaluate(() => { const f = window.__lnpDemo, s = f.send; f.send = (d) => setTimeout(() => s.call(f, d), 60); }); w.click("#bRead").catch(() => {}); await w.waitForTimeout(50);
     const leave = () => w.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }))), wc = w.locator("#langcard"); await w.waitForFunction(() => { const x = document.querySelector("#langcard button.primary"); return x && !x.disabled && !document.querySelector("#bRead").disabled; }, null, { timeout: 60000 }); assert.equal(await leave(), false);

@@ -1,53 +1,53 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=28365d46";
-import { Store } from "./store.js?v=28365d46";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=28365d46";
+import { STR } from "./i18n.js?v=fe29a0de";
+import { Store } from "./store.js?v=fe29a0de";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=fe29a0de";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=28365d46";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=28365d46";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=28365d46";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=28365d46";
-import * as PT from "./transport.js?v=28365d46";
-import { playPanel } from "./play.js?v=28365d46";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=fe29a0de";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=fe29a0de";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=fe29a0de";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=fe29a0de";
+import * as PT from "./transport.js?v=fe29a0de";
+import { playPanel } from "./play.js?v=fe29a0de";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=28365d46";
-import * as BK from "./backup.js?v=28365d46";
-import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js?v=28365d46";
-import { USER_KINDS } from "./soundfile.js?v=28365d46";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=28365d46";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=28365d46";
-import * as EX from "./examples.js?v=28365d46";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=28365d46";
-import { FM6 } from "./fm6.js?v=28365d46";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=28365d46";
+import * as PG from "./patgrid.js?v=fe29a0de";
+import * as BK from "./backup.js?v=fe29a0de";
+import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js?v=fe29a0de";
+import { USER_KINDS } from "./soundfile.js?v=fe29a0de";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=fe29a0de";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=fe29a0de";
+import * as EX from "./examples.js?v=fe29a0de";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=fe29a0de";
+import { FM6 } from "./fm6.js?v=fe29a0de";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=fe29a0de";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=28365d46";
-import * as VZ from "./viz.js?v=28365d46";
-import { libWrap } from "./libpanel.js?v=28365d46";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=28365d46";
-import { KINDS, kindOfPreset } from "./kinds.js?v=28365d46";
-import { Community, NOTES_MAX } from "./community.js?v=28365d46";
-import { COMMUNITY } from "./community-config.js?v=28365d46";
-import * as GL from "./glo.js?v=28365d46";
-import { helpIcon, helpClose } from "./help.js?v=28365d46";
-import { DEV_STR } from "./i18n-device.js?v=28365d46";
+import { SoundEditor, groupsFor } from "./sound.js?v=fe29a0de";
+import * as VZ from "./viz.js?v=fe29a0de";
+import { libWrap } from "./libpanel.js?v=fe29a0de";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=fe29a0de";
+import { KINDS, kindOfPreset } from "./kinds.js?v=fe29a0de";
+import { Community, NOTES_MAX } from "./community.js?v=fe29a0de";
+import { COMMUNITY } from "./community-config.js?v=fe29a0de";
+import * as GL from "./glo.js?v=fe29a0de";
+import { helpIcon, helpClose } from "./help.js?v=fe29a0de";
+import { DEV_STR } from "./i18n-device.js?v=fe29a0de";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=28365d46";
+import { PED_STR } from "./i18n-pedals.js?v=fe29a0de";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=28365d46";
+import { SETLIB_STR } from "./i18n-setlib.js?v=fe29a0de";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=28365d46";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=28365d46";
+import { SND_STR } from "./i18n-sounds.js?v=fe29a0de";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=fe29a0de";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
-import { KIT_STR } from "./i18n-kits.js?v=28365d46";
-import { kitsPage } from "./kitspage.js?v=28365d46";
-import { LANG_STR } from "./i18n-lang.js?v=28365d46";
-import { langCard } from "./langcard.js?v=28365d46";
+import { KIT_STR } from "./i18n-kits.js?v=fe29a0de";
+import { kitsPage } from "./kitspage.js?v=fe29a0de";
+import { LANG_STR } from "./i18n-lang.js?v=fe29a0de";
+import { langCard } from "./langcard.js?v=fe29a0de";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.37.2";
+export const EDITOR_VERSION = "0.37.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -3936,7 +3936,7 @@ $("bSave").onclick = saveFile;
 $("fOpen").onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; };
 $("sNames").onchange = (e) => { names = e.target.value === "banks" ? "banks" : "songs"; localStorage.setItem("lnp-ed-names", names); namesWrite(); if (said) said(); render(); };
 $("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.setItem("lnp-ed-lang", lang); if (said) said(); render(); };
-$("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { if (undo && undo.where === "drop") undo = null; tab = t; render(); } };
+$("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { if (undo && undo.where === "drop") undo = null; tab = t; render(); if (t === "device" && langC && !busy) langC.again(); } };
 window.addEventListener("beforeunload", (e) => { if (dev && (st.dirty || langC && langC.busy())) { e.preventDefault(); e.returnValue = T("unsaved"); } });
 if (new URLSearchParams(location.search).has("demo")) connect("demo");
 if (com.takeHash(location.hash)) { history.replaceState(null, "", location.pathname + location.search); tab = "community"; }   // (back from Google)
