@@ -37,6 +37,10 @@ LISTAS = {"todo": C.construye, "corta": C.corta}
 ACID_MAX = {"todo": 99, "corta": 127}               # (corta: con el ACCENT, donde esta el pitido)
 
 
+class Toco(Exception):
+    """una perilla o tecla de verdad solto el modo TEST"""
+
+
 class Alto(Exception):
     pass
 
@@ -289,7 +293,7 @@ def tope0(t, abrir=False):
             raise Alto("esta version no es -test (TEST no responde): asi podria guardar. No se graba")
     r = t.test(9, L.u35(0))
     if not r or r[0]:
-        raise Alto("el equipo solto el modo TEST (%s): se toco una tecla o una perilla" % (r and L.TEST_RC.get(r[0], r[0])))
+        raise Toco("el equipo solto el modo TEST (%s): se toco una tecla o una perilla" % (r and L.TEST_RC.get(r[0], r[0])))
     if L.r35(r[1]):
         raise Alto("el equipo escribio %d veces: detener y avisar" % L.r35(r[1]))
 
@@ -360,24 +364,41 @@ def elige(casos, solo):
     return [c for c in casos if int(c["id"]) in ok]
 
 
+def toma(e, c, cada):
+    cada()
+    e.prepara(c)
+    callado = e.silencio()
+    cada()
+    if c["stats"]:
+        e.t.stats(clear=True)
+    x, reales = e.graba(c)
+    r = {"id": c["id"], "nombre": c["nombre"], "callado_antes": callado, "reales_ms": reales}
+    if e.real:
+        r["cortes_captura"] = e.fallas
+        s = e.t.stats()
+        r["stats"] = {k: s.get(k) for k in ("cpu_pct", "audio_max_us", "late", "shed", "given_up", "c1_state", "c1_timeouts",
+                                            "c1_gave_up", "c1_busy_q8", "flash_writes", "erases")}
+        cada()
+    return x, r
+
+
 def pasada(e, casos, cada, guarda):
     reg = []
     e.a_stage()
+    toques = 0
     for n, c in enumerate(casos):
-        cada()
-        e.prepara(c)
-        callado = e.silencio()
-        cada()
-        if c["stats"]:
-            e.t.stats(clear=True)
-        x, reales = e.graba(c)
-        r = {"id": c["id"], "nombre": c["nombre"], "callado_antes": callado, "reales_ms": reales}
-        if e.real:
-            r["cortes_captura"] = e.fallas
-            s = e.t.stats()
-            r["stats"] = {k: s.get(k) for k in ("cpu_pct", "audio_max_us", "late", "shed", "given_up", "c1_state", "c1_timeouts",
-                                                "c1_gave_up", "c1_busy_q8", "flash_writes", "erases")}
-            cada()
+        while True:
+            try:
+                x, r = toma(e, c, cada)
+                break
+            except Toco as q:                               # se repite el caso, hasta 5 veces por corrida
+                toques += 1
+                print("caso %s: %s" % (c["id"], q), flush=True)
+                if toques > 5:
+                    raise
+                e.t.wait(3000)
+                tope0(e.t, abrir=True)
+                e.a_stage()
         guarda(c, x)
         reg.append(r)
         if n % 10 == 9 or n + 1 == len(casos):
