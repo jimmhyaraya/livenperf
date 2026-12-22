@@ -7,6 +7,7 @@ DATA=/data/livenperf
 LOG=/log    # FAT partition 3 (LNPLOG): read with the card in a Mac or PC
 PIDS=/run/livenperf.pids
 . /usr/lib/livenperf/cards.sh              # usb_card, find_card
+. /usr/lib/livenperf/firmware.sh           # fw_install, fw_next, fw_ended: another firmware in LIVEnPERF's place
 
 # The user's settings on LNPLOG (written on a Mac or PC: maybe CRLF, maybe broken). The file is NOT run: only the
 # last LNP_HOST_ARGS line is read, and only the options on this list pass.
@@ -76,6 +77,10 @@ run() {
 		lnp-power run &
 		echo $! >> "$PIDS"
 	fi
+	fw_install "$LOG/firmwares" >> /tmp/lnp-host.log 2>&1
+	# LNP_FW=<id> in livenperf.conf: that one first at each start (tests), LIVEnPERF when it ends
+	fw=$(tr -d '\r' < "$LOG/livenperf.conf" 2>/dev/null | sed -n 's/^[[:space:]]*LNP_FW=//p' | tail -1 | tr -d "\"' ")
+	[ -n "$fw" ] && fw_id "$fw" > "$FW_RUN"
 	fails=0                                    # quick exits in a row: wait longer each time (1 s .. 30 s)
 	while :; do
 		card=$(find_card)
@@ -91,6 +96,17 @@ run() {
 		[ "$fails" = 0 ] || [ "$fails" = 5 ] && report   # (the FAT is rewritten at start and on the 5th failure only)
 		args="$LNP_HOST_ARGS $(conf_args)"
 		[ "$fails" -ge 5 ] && { args=""; echo "safe mode: livenperf.conf not used" >> /tmp/lnp-host.log; }
+		if id=$(fw_next); then                    # (of the user's options, only how the touch panel is turned)
+			echo "firmware: $id" >> /tmp/lnp-host.log
+			turn=$(for w in $args; do case "$w" in --touch-*) echo "$w" ;; esac; done)
+			"$FW_HOST" --fw "$FW_DIR/$id.wasm" --data "$FW_DATA" --audio "plughw:$card" $fb ${touch_dev:+--touch $touch_dev} \
+				${key_dev:+--power-key $key_dev} $turn -v >> /tmp/lnp-host.log 2>&1
+			rc=$?
+			echo "firmware: $id exited $rc" >> /tmp/lnp-host.log
+			sync
+			fw_ended "$id" "$rc" >> /tmp/lnp-host.log && { poweroff; exit 0; }
+			continue
+		fi
 		started=$(cut -d. -f1 /proc/uptime)
 		lnp-host --data "$DATA" --audio "plughw:$card" $fb ${touch_dev:+--touch $touch_dev} \
 			${key_dev:+--power-key $key_dev} --thru-gpio /dev/gpiochip0:268 --cpu 3 -v $load $args >> /tmp/lnp-host.log 2>&1
@@ -123,9 +139,9 @@ start)
 stop)
 	[ -f "$PIDS" ] && kill $(cat "$PIDS") 2>/dev/null
 	rm -f "$PIDS"
-	killall lnp-host 2>/dev/null
+	killall lnp-host fw-host 2>/dev/null
 	n=0                                        # (it ends what it is saving: 60 s at most)
-	while sleep 1; killall -0 lnp-host 2>/dev/null && [ $n -lt 60 ]; do n=$((n + 1)); done
+	while sleep 1; killall -0 lnp-host fw-host 2>/dev/null && [ $n -lt 60 ]; do n=$((n + 1)); done
 	sync
 	;;
 *)

@@ -32,6 +32,7 @@
 #include <poll.h>
 #include <pthread.h>
 #include <sched.h>
+#include <limits.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/ioctl.h>
@@ -40,6 +41,10 @@
 #include <linux/gpio.h>
 #include "vibe.h"
 #include "lnp_ctlr.h"                               /* a controller of another make, spoken to as the SMK-37 */
+#if LNP_WASM
+#include <sys/statvfs.h>
+#include "lnp_wasm.h"                               /* fw-host: another firmware's .wasm in place of LIVEnPERF's C */
+#endif
 #include "lnp_route.h"                              /* the controller's and the editor's SysEx: back to their port */
 #if LNP_ALSA
 #include <alsa/asoundlib.h>
@@ -68,8 +73,16 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 static struct {
     const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio, *ctlr, *ctlr_log, *latency_out;
     int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt, ctlr_light, load, card_test;
+#if LNP_WASM
+    const char *fw;
+    int jobs;
+#endif
 } opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
-        .rt = 1, .cpu = -1 };
+        .rt = 1, .cpu = -1,
+#if LNP_WASM
+        .jobs = 2,
+#endif
+};
 
 static int thru_mode, din_c = -1, din_p = -1, thru_fd = -1;   /* DIN MIDI THRU (its section, below MIDI) */
 static void thru_set(int m);
@@ -374,7 +387,20 @@ static int media_resolve(const char *path, int len, char *out, size_t max)   /* 
         return -1;
     if (strstr(p, "/../") || strstr(p, "/./") || strstr(p, "\\") || (i < len && (!strcmp(p + len - 3, "/..") || !strcmp(p + len - 2, "/."))))
         return -1;
-    return snprintf(out, max, "%s%s", msrcs[k].root, p + i) < (int)max ? 0 : -1;
+    if (snprintf(out, max, "%s%s", msrcs[k].root, p + i) >= (int)max)
+        return -1;
+#if LNP_WASM
+    {                                              /* (a link on a stick may lead anywhere: only what is really in the source) */
+        char real[PATH_MAX], root[PATH_MAX];
+        size_t l;
+        if (!realpath(out, real) || !realpath(msrcs[k].root, root))
+            return -1;
+        l = strlen(root);
+        if (strncmp(real, root, l) || (real[l] && real[l] != '/'))
+            return -1;
+    }
+#endif
+    return 0;
 }
 static int cmp_ent(const void *a, const void *b)
 {
@@ -730,9 +756,64 @@ void vibe_host_request(int what)
     } else if (what == 3) {                          /* VIBE_REQ_RESTART: exit 75, the service starts us again */
         hlog("firmware asked for a restart");
         exit_code = 75; SET_QUIT();
+#if LNP_WASM
+    } else if (what == VIBE_REQ_FIRMWARE_MENU) {     /* HOME held 1 s */
+        hlog("another firmware is wanted");
+        if (!exit_code)
+            exit_code = FW_EXIT_MENU;
+        SET_QUIT();
+#endif
     } else if (opt.verbose)
         hlog("request %d (not on this host)", what);
 }
+
+#if LNP_WASM
+#define FW_SHARE (64L << 20)                      /* a firmware's own files, all together */
+#define FW_FREE  (64L << 20)                      /* left on the card for LIVEnPERF, always */
+void fw_host_stop(int code) { exit_code = code; SET_QUIT(); }
+void fw_host_flush(void)
+{
+    double till = now_s() + 10;
+    int left = 1;
+    while (left && now_s() < till) {
+        pthread_mutex_lock(&w_mu);
+        left = w_q || w_now;
+        pthread_mutex_unlock(&w_mu);
+        usleep(5000);
+    }
+}
+static long dir_size(const char *dir, int deep)
+{
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    struct stat st;
+    char p[1200];
+    long sum = 0;
+    while (d && (e = readdir(d)))
+        if (e->d_name[0] != '.' && snprintf(p, sizeof p, "%s/%s", dir, e->d_name) < (int)sizeof p && !lstat(p, &st))
+            sum += S_ISDIR(st.st_mode) ? (deep < 6 ? dir_size(p, deep + 1) : 0) : (long)st.st_size + 4096;
+    if (d)
+        closedir(d);
+    return sum;
+}
+int fw_host_room(int more)
+{
+    static long taken;
+    struct statvfs v;
+    if (statvfs(opt.data, &v) || (double)v.f_bavail * (double)v.f_frsize < (double)FW_FREE + more)
+        return 0;
+    if (!more)
+        return 1;
+    if (!taken || taken + more > FW_SHARE) {           /* (counted up between the looks: a write waits in its thread) */
+        store_wait(0);
+        taken = dir_size(store_dir, 0) + 1;
+    }
+    if (taken + more > FW_SHARE)
+        return 0;
+    taken += more + 4096;
+    return 1;
+}
+#endif
 
 /* ================================================================ audio ========================================= */
 static volatile uint64_t blocks, xruns, allow;   /* allow: --fast, the blocks the control flow lets the audio run */
@@ -1916,7 +1997,13 @@ static void usage(void)
           "  --latency-live N  the same with the notes played on a keyboard    --latency-out FILE   added to it\n"
           "  --card-test N     how long the card takes to keep 1 MiB, N times (what is saved: flash.bin)\n"
           "  --load            the most current it takes: chords without end, every light on (LNP_TEST=power)\n"
-          "  --no-rt  -v\n", stderr);
+          "  --no-rt  -v\n"
+#if LNP_WASM
+          "fw-host: another firmware, untrusted, in place of LIVEnPERF (its files: store/<its name>)\n"
+          "  --fw FILE.wasm    ends with 77 when HOME is held 1 s, 70 when the firmware fails\n"
+          "  --jobs N          cores its worker jobs may take beside the audio, 0-3 (2)\n"
+#endif
+          , stderr);
 }
 int main(int argc, char **argv)
 {
@@ -1928,6 +2015,10 @@ int main(int argc, char **argv)
 #define ARG(s) (!strcmp(a, s) && v && ++i)
         if (ARG("--data")) opt.data = v;
         else if (ARG("--id")) opt.id = v;
+#if LNP_WASM
+        else if (ARG("--fw")) opt.fw = v;
+        else if (ARG("--jobs")) opt.jobs = atoi(v);
+#endif
         else if (ARG("--audio")) opt.audio_dev = v;
         else if (ARG("--rate")) opt.rate = atoi(v);
         else if (ARG("--period")) opt.period = atoi(v);
@@ -1969,6 +2060,22 @@ int main(int argc, char **argv)
         usage();
         return 2;
     }
+#if LNP_WASM
+    {                                                  /* its id: the file's name (the SDK: a-z 0-9 _ -, 1-31) */
+        static char id[32];
+        const char *b = opt.fw ? strrchr(opt.fw, '/') : 0;
+        size_t l;
+        b = b ? b + 1 : opt.fw ? opt.fw : "";
+        l = strspn(b, "abcdefghijklmnopqrstuvwxyz0123456789_-");
+        if (l < 1 || l > 31 || strcmp(b + l, ".wasm")) {
+            hlog("--fw: a file <id>.wasm, its name a-z 0-9 _ -, 31 at most");
+            return 2;
+        }
+        memcpy(id, b, l);
+        opt.id = id;
+        opt.ctlr = "off";                              /* (the SMK's contract is LIVEnPERF's: another firmware does not know it) */
+    }
+#endif
     lat.want = lat.want < 0 || opt.fast ? 0 : lat.want > LAT_MAX ? LAT_MAX : lat.want;   /* (in real time only) */
     signal(SIGINT, on_sig);
     signal(SIGTERM, on_sig);
@@ -2029,6 +2136,17 @@ int main(int argc, char **argv)
         return 1;
 #endif
     pin_cpu();
+#if LNP_WASM
+    {
+        char cache[1100];
+        snprintf(cache, sizeof cache, "%s/fw-cache", opt.data);
+        mkdirs(cache, 1);
+        if (fw_open(opt.fw, cache, opt.jobs)) {
+            hlog("%s does not run here: %s", opt.id, fw_why());
+            return FW_EXIT_BROKEN;
+        }
+    }
+#endif
     hlog("SDK protocol %d, %d flow(s), %d Hz, block %d, data %s", vibe_sdk_version(), vibe_wasm_flows(), opt.rate, opt.period, opt.data);
     thru_gpio_open();                                  /* DIN OUT: the mode the firmware left (it reads it too) */
     {
@@ -2166,6 +2284,9 @@ int main(int argc, char **argv)
         if (k == 5)
             hlog("NOT SAVED: the disk takes no flash.bin");
     }
+#if LNP_WASM
+    fw_close();
+#endif
     if (opt.shot)
         save_png_ppm(opt.shot, vibe_wasm_draw());
     if (wav) {

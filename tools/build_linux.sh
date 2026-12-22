@@ -26,5 +26,11 @@ $CC $CF -c -o "$T/vibe_sdk.o" "$SDK/sdk/src/vibe_sdk.c"
 $CC $CF -c -o "$T/vibe_font.o" "$SDK/sdk/src/vibe_font.c"
 $CC $CF -Wall $HF -c -o "$T/lnp_linux.o" targets/linux/lnp_linux.c
 $CC -o "$OUT/lnp-host" "$T"/*.o $LIBS
+# fw-host: other firmwares, their .wasm run by Wasmtime (its C API: WASMTIME=<folder with include/ and lib/>); without it: not built
+if [ -n "$WASMTIME" ]; then
+  $CC $CF -Wall $HF -DLNP_WASM=1 -c -o "$T/fw_linux.o" targets/linux/lnp_linux.c
+  $CC $CF -Wall -Wextra -Wno-missing-field-initializers -I"$WASMTIME/include" -c -o "$T/fw_wasm.o" targets/linux/lnp_wasm.c
+  $CC -o "$OUT/fw-host" "$T/fw_linux.o" "$T/fw_wasm.o" $LIBS -L"$WASMTIME/lib" -lwasmtime -Wl,-rpath,"${WASMTIME_RPATH:-$WASMTIME/lib}"
+fi
 $CC $CF -Wall $HF -o "$OUT/lnp-ping" targets/linux/lnp_ping.c $LIBS
 echo "linux: $OUT/lnp-host (version $VER, ALSA=$ALSA SDL=$SDL $CC)"

@@ -54,13 +54,16 @@ jobs:
           sh targets/linux/tests/store.sh build/linux/lnp-host
           sh targets/linux/tests/din_thru.sh build/linux/lnp-host
           sh targets/linux/tests/pedal.sh build/linux/lnp-host
+          sh targets/linux/tests/master.sh build/linux/lnp-host
           sh targets/linux/tests/stick.sh
+          sh targets/linux/tests/fw_service.sh
           sh targets/linux/tests/ctlr_launchkey.sh build/linux/lnp-host
           python3 targets/linux/tests/ctlr_knobs.py build/linux/lnp-host
           sh targets/linux/tests/latency.sh build/linux/lnp-host
           sh targets/linux/tests/power.sh build/linux/lnp-host
           mkdir -p /tmp/bb && for a in $(busybox --list); do ln -sf "$(command -v busybox)" /tmp/bb/$a; done
           PATH=/tmp/bb:$PATH SH=/bin/sh sh targets/linux/tests/stick.sh       # (busybox's own shell would not see the stand-ins)
+          PATH=/tmp/bb:$PATH SH=/tmp/bb/sh sh targets/linux/tests/fw_service.sh
           PATH=/tmp/bb:$PATH SH=/tmp/bb/sh sh targets/linux/tests/power.sh build/linux/lnp-host    # (the image's shell and tools)
           sh targets/linux/tests/ctlr_launchkey.sh build/linux-a64/lnp-host qemu-aarch64
           sh targets/linux/tests/ctl_e2e.sh build/linux-a64/lnp-host qemu-aarch64
