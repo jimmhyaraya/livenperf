@@ -122,10 +122,10 @@ def construye(presets, kits):
     # el barrido: cada preset con nota, acorde y nota repetida mientras suena
     for m, ps in presets.items():
         for i, n in enumerate(ps):
-            e = nota(48, 300, 1000) + acorde(ACORDE, 1500, 2400)
+            e = nota(48, 300, 1000) + acorde(ACORDE, 1500, 2400, 127)   # (la nota a 100, para el nivel; el acorde a fondo)
             for k in range(5):
                 e += nota(48, 3000 + 170 * k, 3150 + 170 * k)
-            L.caso("P", "%s %02d %s" % (m, i + 1, n), "clic, corte, DC, nota colgada", [(0, m, i)], e, 5200)
+            L.caso("P", "%s %02d %s" % (m, i + 1, n), "clic, corte, DC, nota colgada, volumen, distorsion del acorde", [(0, m, i)], e, 5200)
     for i, n in enumerate(kits):
         e = []
         for k, g in enumerate((36, 38, 42, 46, 39, 45, 49, 51, 36, 36, 38, 38, 42, 46, 42, 36)):

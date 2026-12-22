@@ -52,7 +52,7 @@ class Equipo:
 
     def __init__(self, t):
         self.t, self.real = t, not t.sim_time
-        self.guia = t.sim_time                          # (el simulador sin datos parte en la bienvenida)
+        self.guia = True                                # (la bienvenida o la guia de un equipo sin datos; HOME en STAGE: nada)
 
     def pide(self, cmd, args=b"", intentos=3):
         if cmd in ECO:                                  # (SET, PRESET, PARAM: la respuesta es igual al pedido, y el equipo
