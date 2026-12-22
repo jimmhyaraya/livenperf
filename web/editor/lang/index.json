@@ -1,8 +1,8 @@
 [
- {"file": "es.lnplang", "code": "es", "name": "Español", "texts": "22745F98", "checked": true},
- {"file": "pt.lnplang", "code": "pt", "name": "Português", "texts": "22745F98", "checked": false},
- {"file": "it.lnplang", "code": "it", "name": "Italiano", "texts": "22745F98", "checked": false},
- {"file": "fr.lnplang", "code": "fr", "name": "Français", "texts": "22745F98", "checked": false},
- {"file": "de.lnplang", "code": "de", "name": "Deutsch", "texts": "22745F98", "checked": false},
- {"file": "ru.lnplang", "code": "ru", "name": "Русский", "texts": "22745F98", "checked": false}
+ {"file": "es.lnplang", "code": "es", "name": "Español", "texts": "B25E848C", "checked": true},
+ {"file": "pt.lnplang", "code": "pt", "name": "Português", "texts": "B25E848C", "checked": false},
+ {"file": "it.lnplang", "code": "it", "name": "Italiano", "texts": "B25E848C", "checked": false},
+ {"file": "fr.lnplang", "code": "fr", "name": "Français", "texts": "B25E848C", "checked": false},
+ {"file": "de.lnplang", "code": "de", "name": "Deutsch", "texts": "B25E848C", "checked": false},
+ {"file": "ru.lnplang", "code": "ru", "name": "Русский", "texts": "B25E848C", "checked": false}
 ]

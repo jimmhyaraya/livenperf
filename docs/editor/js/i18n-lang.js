@@ -2,7 +2,7 @@
 // The words of the Device tab's Language card (js/langcard.js), EN and ES.
 export const LANG_STR = {
   en: {
-    lgTitle: "Language", lgIntro: "The unit has English and room for one more language. Choose between the two in GLO > LANGUAGE.",
+    lgTitle: "Language", lgIntro: "The unit has English and room for one more language. Choose between the two on its LANGUAGE page: press GLO and turn SELECT (K2 on the SMK-37) to the end.",
     lgNone: "On the unit: English only.", lgOn: "On the unit: English and {l}. It shows {l}.", lgOff: "On the unit: English and {l}. It shows English.", lgBad: "The language on the unit is damaged. It shows English: send one again, or remove it.",
     lgOther: "It was made for another firmware version: some texts stay in English. Send it again to update it.", lgOtherNone: "It was made for another firmware version: some texts stay in English.",
     lgPick: "Language to send", lgDraft: "draft", lgDraftNote: "Draft: no native speaker has checked this translation yet.", lgOwn: "From a file: {f}", lgOpen: "Open a language file",
@@ -16,7 +16,7 @@ export const LANG_STR = {
     "help.glo.lang": "The language of the unit's screens. English is always there; one more fits, and a new one takes the place of the one before. The names of knobs and modes stay in English in every language. It is not part of a backup.",
   },
   es: {
-    lgTitle: "Idioma", lgIntro: "El equipo trae inglés y tiene espacio para un idioma más. Se elige entre los dos en GLO > LANGUAGE.",
+    lgTitle: "Idioma", lgIntro: "El equipo trae inglés y tiene espacio para un idioma más. Se elige entre los dos en su página LANGUAGE: presiona GLO y gira SELECT (K2 en el SMK-37) hasta el final.",
     lgNone: "En el equipo: solo inglés.", lgOn: "En el equipo: inglés y {l}. Se muestra {l}.", lgOff: "En el equipo: inglés y {l}. Se muestra inglés.", lgBad: "El idioma del equipo está dañado. Se muestra inglés: envía uno de nuevo o quítalo.",
     lgOther: "Se hizo para otra versión del firmware: algunos textos quedan en inglés. Envíalo de nuevo para actualizarlo.", lgOtherNone: "Se hizo para otra versión del firmware: algunos textos quedan en inglés.",
     lgPick: "Idioma para enviar", lgDraft: "borrador", lgDraftNote: "Borrador: ningún hablante nativo ha revisado esta traducción todavía.", lgOwn: "De un archivo: {f}", lgOpen: "Abrir un archivo de idioma",

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The Device tab's Language card (2.5, Jim: the user loads a language here and chooses it on the unit). The files are in lang/,
 // index.json says which; one of the person's own can be opened too. Written at once, not with Send.
-import { langInfo, langSend, langErase, langHeader } from "./lang.js?v=9df2bc50";
-import { helpIcon } from "./help.js?v=9df2bc50";
+import { langInfo, langSend, langErase, langHeader } from "./lang.js?v=6712db22";
+import { helpIcon } from "./help.js?v=6712db22";
 
 // c: {h, T, render, say, sayK, dev, run(f): f with the editor busy, progress}
 export function langCard(c) {
