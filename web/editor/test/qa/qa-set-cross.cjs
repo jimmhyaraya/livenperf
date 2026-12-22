@@ -12,7 +12,9 @@ const sec = (n) => `main section:nth-of-type(${n})`;
 async function waitIdle(p, ms = 120000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (!(await p.$eval("#bRead", (x) => x.disabled))) return true; await p.waitForTimeout(250); } return false; }
 async function waitMsg(p, re, ms = 120000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (re.test(await L.msg(p))) return true; await p.waitForTimeout(250); } return false; }
 async function libAdd(p, k) { const li = p.locator(`#lists section:nth-child(2) ul.list li:nth-child(${k + 1})`); await li.hover(); await li.locator("button").click(); await p.waitForTimeout(100); }
-const pedView = (p) => p.$$eval("main section:first-of-type table.ped tbody tr", (rs) => rs.map((r) => r.querySelector("select").value + (r.querySelector("input") ? ":" + r.querySelector("input").value : "")).join(" "));
+// (2.4 does not list PART- / PART+: the other actions, in their order; some are renamed between versions)
+const pedView = (p) => p.$$eval("main section:first-of-type table.ped tbody tr", (rs) => rs.filter((r) => !/^PART[-+]/.test(r.textContent.trim()))
+  .map((r) => r.querySelector("select").value + (r.querySelector("input") ? ":" + r.querySelector("input").value : "")).join(" "));
 async function screen(p) {
   await L.tab(p, "set");
   const t = (a) => a.map((x) => ({ ...x, nm: x.nm.trimEnd() }));

@@ -146,14 +146,15 @@ async function infoVersion(e) {   // the firmware's own version over the bridge 
       const e = await L.boot(b, path);
       await e.tap("SAVE"); await e.wait(200);
       await e.p.evaluate(() => localStorage.setItem("livenperf-emu-flash", JSON.stringify({ x: "AA==" })));
-      await e.p.click("#info"); await e.p.click("#wipe");
-      check((await e.p.locator("#wipe").textContent()) === "Click again to erase", `${tag} erase: the first click asks again`);
+      await e.p.click("#info"); const wipe = e.p.locator("#wipe, .wipe").last();   // (2.4: also on the page and its start; the last is the text's)
+      await wipe.click();
+      check((await wipe.textContent()) === "Click again to erase", `${tag} erase: the first click asks again`);
       await e.wait(4500);
-      const label = await e.p.locator("#wipe").textContent();
+      const label = await wipe.textContent();
       check(label !== "Click again to erase", `${tag} QW-E9 erase: 4.5 s later the button no longer says "Click again" (a click there only asks again)`, label);
-      await e.p.click("#wipe");
+      await wipe.click();
       check(await e.p.evaluate(() => localStorage.getItem("livenperf-emu-flash") !== null), `${tag} erase: a click after 4 s does not erase`);
-      await Promise.all([e.p.waitForEvent("load", { timeout: 8000 }).catch(() => null), e.p.click("#wipe")]);
+      await Promise.all([e.p.waitForEvent("load", { timeout: 8000 }).catch(() => null), wipe.click()]);
       await e.wait(800);
       check(await e.p.evaluate(() => localStorage.getItem("livenperf-emu-flash") === null && !!document.getElementById("go")), `${tag} erase: twice -> erased, the page starts again`);
       await e.close();

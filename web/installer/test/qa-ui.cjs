@@ -184,7 +184,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       ok((await text(page, "h1")) === "Instalar LIVEnPERF" && (await page.getAttribute("html", "lang")) === "es", "?lang=es: Spanish, <html lang=es>");
       await connect(page); await page.check("input[value=pro]");
       const w = await text(page, "#warnT"), href = await page.getAttribute("#warnLink", "href"), go = await text(page, "#go");
-      ok(/apaga y enciende el teclado/.test(w) && /XIAO/.test(w) && (!base.models.pro.note || /1\.4\.1 guarda las canciones/.test(w)) && href === "../manual/es/#recovery" && go === `Instalar LIVEnPERF ${base.version} en el SMK-37 Pro`, `ES: warning, recovery link ${href}, button '${go}'`);
+      ok(/apaga y enciende el teclado/.test(w) && /XIAO/.test(w) && (!base.models.pro.note || w.includes(Q.noteText(base.models.pro.note, true))) && href === "../manual/es/#recovery" && go === `Instalar LIVEnPERF ${base.version} en el SMK-37 Pro`, `ES: warning, recovery link ${href}, button '${go}'`);
       await Q.shot(page, "inst-390-es-pro-aviso.png");
       await page.click("#lang");
       ok((await page.getAttribute("#warnLink", "href")) === "../manual/#recovery" && /switch the keyboard off and on/.test(await text(page, "#warnT")), "switched to EN: recovery link ../manual/#recovery, warning in EN");

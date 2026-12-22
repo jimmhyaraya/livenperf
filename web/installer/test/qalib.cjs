@@ -207,4 +207,6 @@ const widths = (tr) => tr.map((x) => parseFloat(x.w)).filter((x) => !isNaN(x));
 const SHOTS = "/mnt/project-files/livenperf/qa/editor-web/capturas/";
 async function shot(page, name, full = true) { try { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, name), fullPage: full }); } catch (e) { console.log("screenshot " + name + ": " + e.message); } }
 
-module.exports = { info, HERE, ROOT, PKG, base, clone, site, serve, fakeMidi, unitFor, openPage, connect, text, finish, units, trace, widths, ok, result, shot, log };
+// the version note a manifest's model names, as js/installer.js says it: English first, then Spanish
+const noteText = (key, es = false) => JSON.parse(fs.readFileSync(path.join(HERE, "js/installer.js"), "utf8").match(new RegExp(`\\b${key}: ("(?:[^"\\\\]|\\\\.)*")`, "g"))[es ? 1 : 0].replace(/^\w+: /, ""));
+module.exports = { noteText, info, HERE, ROOT, PKG, base, clone, site, serve, fakeMidi, unitFor, openPage, connect, text, finish, units, trace, widths, ok, result, shot, log };
