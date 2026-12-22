@@ -268,9 +268,10 @@ UI_SMALL static void lnp_rmt_poll(void)
             u = "";
             if (f != lnp_pfx) {
                 lnp_pfx = (uint8_t)f;
-                lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & 0x83u) | f << 2);
-                if (!lnp_show)
+                if (!lnp_show) {                         /* (2.5, QA Web S-7: Show's, not kept: lnp_show_exit) */
+                    lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & 0x83u) | f << 2);
                     lnp_set_touch();
+                }
                 if (lnp_pon)
                     punch.req = (int8_t)lnp_pfx;
             }

@@ -1906,9 +1906,9 @@ UI_SMALL static void lnp_new_step(int32_t s)            /* (1.1) NEW SOUND's eng
 }
 UI_SMALL static void lnp_u_new(uint32_t k, uint32_t e)  /* (1.1) NEW SOUND in slot k: engine e's INIT, then EDIT */
 {
+    lnp_bun_tried();
     set_engine_of(TSEL, e);
     apply_preset_to(TSEL, eng_init_pi(e));
-    lnp_bun_tried();
     lnp_uedit = (uint16_t)(k + 1u), open_family(FAM_EDIT);
     ui_say("NEW PRESET ", ENGINES[e]->name);
 }
@@ -2176,6 +2176,7 @@ static struct {
     uint8_t on, t, eng, preset;
     uint8_t cur;                                         /* (2.1, QA fuzz) the bank it was taken in */
     uint8_t tried;                                       /* (2.4, QA Web G-1) a row loaded over it since */
+    uint8_t dirty;                                       /* (2.5, QA Web S-8) the bank's sounds were unsaved then */
     uint16_t user;
     int8_t fav;
     int16_t p[P_COUNT];
@@ -2226,7 +2227,24 @@ UI_SMALL static void lnp_bun_brw_back(void)
     lnp_bun_back();
     lnp_bun_take();
 }
-static void lnp_bun_tried(void) { lnp_bun.tried = 1; }
+static void lnp_bun_tried(void)                          /* (before the row is loaded: the bank's own sounds still there) */
+{
+    if (!lnp_bun.tried) {                                /* (QA S25-03: the first since the bank was opened or stored) */
+        lnp_cap_nohdr = lnp_load_crc != LNP_CRC_LATER;   /* (SONG / NAME, saved by themselves: lnp_unsaved_said) */
+        lnp_bun.dirty = (uint8_t)(lnp_unsaved_snd() || lnp_any_snd_edited());
+        lnp_cap_nohdr = 0;
+    }
+    lnp_bun.tried = 1;
+}
+/* (2.5, QA Web S-8, UX: listening is not editing) a preset only heard on ALL PRESETS: the bank's sounds count as they were
+ * before it. What is not saved, as the header's red mark and CONTROL's notice say it */
+UI_SMALL static int lnp_unsaved_said(void)
+{
+    if (lnp_bun.on && lnp_bun.tried && lnp_bun.cur == lnp_cur && !lnp_show && !lnp_stage && !ui.home && !ui.menu &&
+        cur_page()->graph == GR_BROWSE)
+        return lnp_bun.dirty || lnp_hdr_t0 || lnp_unsaved_own();
+    return lnp_unsaved() || lnp_any_snd_edited();
+}
 /* (2.4, QA Web G-1: SAVE held on ALL PRESETS stored the preset only heard there, over the bank's and its edit) the bank
  * about to be stored: the preset tried given back first, the list on the bank's own row again. 1: it was another one */
 UI_SMALL static int lnp_bun_save(void)
@@ -3057,6 +3075,11 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
             return;
         }
         rc = lnp_grv_store(us);
+        if (!rc && lnp_cur < LNP_SONGS) {                /* (2.5, QA Web S-5: the bank on it too, before it is said: cut */
+            lnp_set_save();                              /* right after, the bank came back on its old groove) */
+            if (!lnp_setobj_xip || lnp_setobj_xip->scn[lnp_cur][lnp_dscn()].drum != lnp_scn[lnp_dscn()].drum)
+                rc = 2, lnp_set_touch();                 /* (not written: said, tried again by itself) */
+        }
         str_cpy(m, "STORED IN USER ", sizeof m);
         m[15] = (char)('1' + us), m[16] = 0;
         ui_message(rc == 1 ? "NO DRUM HITS" : rc == 4 ? "GROOVES FULL: CLEAR ONE" : rc ? "SAVE FAILED" : m);

@@ -933,6 +933,11 @@ static uint32_t lnp_rst_sum(void)
              ((uint32_t)lnp_rst.tries << 24));
 }
 static int lnp_rst_ok(void) { return lnp_rst.magic == LNP_RST_MAGIC && lnp_rst.chk == lnp_rst_sum(); }
+static void lnp_pfx_set(void)                            /* PUNCH's effect as the set keeps it: rehearsal's */
+{
+    uint32_t f = (lnp_set.rsv[2] >> 2) & 31u;
+    lnp_pfx = (uint8_t)(f < PUNCH_NFX ? f : PX_STUT);
+}
 static void lnp_rst_put(uint32_t tries)
 {
     if (lnp_rst.magic == LNP_FAC_MAGIC)
@@ -1033,7 +1038,7 @@ UI_SMALL static void lnp_set_read(void)
         /* (1.2) 0.9's KEY VELOCITY (ext[7]) no longer read: the factory curves per engine (lnp_vel.h); still written */
 #endif
     }
-    lnp_pfx = (uint8_t)(((lnp_set.rsv[2] >> 2) & 31u) < PUNCH_NFX ? (lnp_set.rsv[2] >> 2) & 31u : PX_STUT);
+    lnp_pfx_set();
     lnp_rmt_get(lnp_setobj_xip && lnp_setobj_len >= LNP_SETOBJ_V5 ? lnp_setobj_xip->rmt : 0);
     if (lnp_setobj_xip && lnp_setobj_len == sizeof(lnp_setobj_t))
         memcpy(lnp_fad, lnp_setobj_xip->fad, sizeof lnp_fad);
