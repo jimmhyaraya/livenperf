@@ -39,6 +39,9 @@ static volatile uint8_t audio_duck, audio_ducked;   /* main: 1 = fade out and ho
  * AUDIO_QUIET_WAIT goes anyway, faded out and back by audio_duck (the sound pauses ~50 ms, no click). A wait not asked
  * about for 3 s is over (nothing pending any more) */
 #define AUDIO_QUIET_WAIT 10000u
+/* (2.4, DevOps on the Elite: notes by MIDI touch no control, and a write in a rest took 230 ms of the next one) nor before
+ * no voice has sounded for so long, however silent the output is */
+#define AUDIO_REST 3000u
 static uint32_t audio_qw0, audio_qw_last;
 static uint32_t audio_voice_ms;                 /* a voice last seen sounding (audio_voice_look) */
 static int audio_quiet(void);                   /* project.c: no voice sounding, the drums' too */
@@ -53,7 +56,7 @@ static int audio_out_quiet(void)
     uint32_t now = fm1_ms;
     if (audio_halves - audio_loud_half >= AUDIO_QUIET_HALVES) {
         audio_qw0 = 0;
-        return 1;
+        return now - audio_voice_ms >= AUDIO_REST;
     }
     if (!audio_qw0 || now - audio_qw_last > 3000u)
         audio_qw0 = now | 1u;
