@@ -94,7 +94,7 @@ typedef struct {
     lnp_vsnd_t s[16];
     char groove[8];                                     /* the groove's name, "KEYS" or "OFF" (lnp_drum_what) */
     uint8_t kit, muted, level;                          /* kit: GROOVE KIT's number; level: the drum track's LEVEL */
-    char kitnm[10];
+    char kitnm[13];                          /* (2.5: a user kit's, "K16 " + 8) */
 } lnp_vsounds_t;
 static void lnp_view_sounds(lnp_vsounds_t *v);
 #define LNP_VIEW_COL(c, lb, val, un, vc, r) lnp_view_col((c), (lb), (val), (un), (vc), (r))

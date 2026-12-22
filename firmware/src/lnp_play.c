@@ -420,7 +420,9 @@ UI_SMALL static int lnp_on_tracks_draw(void)     /* 1: MIX drawn (a song loaded)
                     lnp_fitn(nm, 10);
                     fmt_int(num, (int32_t)p + 1);
                     cv_text(6, 4, &FONT_S, num, on ? C_BLACK : C_DIM);
+                    lng_nm = nm;
                     cv_text(30, 4, &FONT_S, nm, tc);
+                    lng_nm = 0;
                 } else {
                     x = cv_text(30, 4, &FONT_S, "DRUMS", on ? C_BLACK : RGB(255, 60, 60));
                     if (lnp_drums_muted())
@@ -553,7 +555,9 @@ UI_SMALL static void lnp_graph_layer(void)
             lnp_place_info(p, nm, eng);
             lnp_lbl_n = 8;
             lnp_fitn(nm, 12);
+            lng_nm = nm;
             cv_text(108, y, &FONT_S, nm, C_HI);
+            lng_nm = 0;
         } else {
             cv_text(84, y, &FONT_S, r ? "OFF" : "--", C_DIM);
         }

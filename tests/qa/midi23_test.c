@@ -541,8 +541,11 @@ static void sec_PM(void)
     lnp_pedset = 17;
     lnp_rmt_sync();
     glo_page(6);
+    /* (QA 2.4) ACT found by its name, not by a count of steps: 2.4 leaves PART- / PART+ out of the list (release notes 2.4,
+     * Changed: "PEDAL: PART- and PART+ are no longer listed"), so LNP_PA_LATCH steps from the left landed on PUNCH */
     knob(EN_K1, -20);
-    knob(EN_K1, (int32_t)LNP_PA_LATCH);
+    { uint32_t i; for (i = 0; i < 20u && lnp_pact != LNP_PA_LATCH; i++) knob(EN_K1, 1); }
+    EXPECT("act-latch", lnp_pact == LNP_PA_LATCH, "PEDAL MAP, ACT llega a LATCH (%u)", lnp_pact);
     tap(B_SAVE);
     frames(4);
     info("PEDAL MAP, PEDAL 16, LEARN de %s: '%s'", LNP_PAN[lnp_pact], msg_now());

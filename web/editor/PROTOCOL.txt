@@ -121,3 +121,30 @@ a version that renames a screen: match them by text, never by position, and keep
        NAME, DRUMS, LAYER, MIX (BANK PRESETS is no longer a level 2 screen). INFO's rel tells them apart (21 / 22,
        122 a 2.2 development build). The same names are in the TEST state (tools/hil, cmd 98) and the VIBE's
        lnp_view screen.
+
+11. The loaded language (2.5: cmd 102, firmware/src/editor_lang.c; GLO > LANGUAGE)
+---------------------------------------------------------------------------------
+One language besides English, in the unit's flash; another one sent takes its place. The file (.lnplang, magic "LLNG")
+is made by tools/lang_pack.py CODE -o FILE from lang/fm1/CODE.tsv, at most 32 KiB, and is sent as it is. It is the same
+for the FM-1 and the SMK-37 (Pro, Elite). It is not in the backup (a file anyone can load again); whether it is chosen
+is (the setlist, object 40, rmt[54] bit 6: a 2.4 refuses that backup).
+Requests: F0 7D 46 4C 66 op ... F7. The reply starts with the same op. 3 x 7, 5 x 7: 7 bits a byte, the low ones first.
+  0 INFO    -> state (0 none, 1 good, 2 damaged), chosen (0 / 1), room in KiB, texts id (5 x 7); only with state 1:
+               its code (ASCII, 0-terminated), its length (3 x 7), its CRC (5 x 7), the texts id it was made for (5 x 7)
+  1 BEGIN   -> rc. The language that was there is gone from here on, the unit shows English
+  2 WRITE   off (3 x 7), pack7 data -> off (3 x 7), rc. The file from byte 256 on, 256 bytes a time (the last piece
+               what is left), in order, each after the reply to the one before
+  3 END     pack7 of the file's first 256 bytes -> rc. The unit checks the CRC of what its flash holds, writes these last
+               and shows the language at once ("LANGUAGE LOADED: ES")
+  4 ERASE   -> rc. No language
+rc: 0 done, 1 not a request, 2 the erase failed, 3 playing, 4 the write failed, 5 no BEGIN or out of order, 6 SHOW, 7 the
+CRC, 8 not a language file this firmware reads. After any rc but 0 in WRITE or END: BEGIN again. A cable out or the power
+off before END's rc 0 leaves English, never half a language. No reply within 1 s: the request again; a WRITE sent twice
+answers 5 when the first one was taken, so start over at BEGIN (the whole file takes a few seconds).
+The file's header (little-endian): u32 "LLNG", u16 1, u16 64, u32 length, u32 CRC-32 of the bytes from 64 on, u16 texts,
+u16 letters, u16 large letters, u16 cell, char code[4], char name[16] (as drawn: bytes over 0x7F are the pack's own
+letters, not UTF-8: keep the names to show in the editor), ... u32 texts id at 60. The texts id differs between versions
+of the firmware when a screen text is added or changed: a language made for another id works, the texts it lacks stay in
+English (LANGUAGE says SOME TEXT STAYS ENGLISH): offer the file made for the unit's id (INFO) when there is one.
+A unit without it (2.4 and older, the ports): no reply to cmd 102, as to any unknown command. Ask INFO only when INFO's
+rel is 25 or more (125 a development build).

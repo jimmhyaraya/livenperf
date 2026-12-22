@@ -588,6 +588,10 @@ static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
                 lnp_ctlh_ev |= (uint8_t)(1u << (d1 - 90u));
         } else if (d1 >= 41u && d1 < 49u) {
             lnp_ctlh_fad[d1 - 41u] = (uint8_t)(0x80u | d2);
+#if LNP_FADERS
+        } else if (d1 >= 49u && d1 < 57u) {              /* (2.5, Port) the same slots, relative: an endless knob */
+            lnp_ctlh_frl[d1 - 49u] = (int16_t)clamp(lnp_ctlh_frl[d1 - 49u] + LNP_CH_REL(d2), -512, 512);
+#endif
         } else if (d1 == 23u) {
             lnp_ctlh_ev |= (uint8_t)(d2 >= 64u ? 8u : 16u);
         }

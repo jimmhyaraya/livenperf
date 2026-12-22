@@ -64,7 +64,7 @@ DELAY = {"open": 0.3, "start": 2.0, "reply": 0.01, "loader": 3.0, "reboot": 3.0,
          "wait_loader": 30.0, "wait_reboot": 40.0}
 
 EXIT = {"usage": 2, "badpkg": 2, "notfound": 3, "model": 6, "lost": 4, "stopped": 4, "badreq": 4,
-        "noloader": 5, "noreturn": 5, "mismatch": 6, "foreign": 6,
+        "noloader": 5, "noreturn": 5, "mismatch": 6, "foreign": 6, "finish": 6,
         "fm1pkg": 6, "board": 6, "fm1confirm": 6, "nomodel": 2, "pkgmodel": 6}
 
 
@@ -493,6 +493,10 @@ class Updater:
             dev.link.close()           # another firmware's loader: its image layout may differ
             raise InstallError("foreign", f"the FM-1 is in the update mode of another firmware ({dev.id.text}): "
                                           "finish that update with its own updater (M-UPGRADE), then install again")
+        if dev.id.loader and is_stock(image):
+            dev.link.close()           # LIVEnPERF 2.5: the stock app covers the language's place, and no keyboard has
+            raise InstallError("finish", FINISH_FIRST_MSG)   # shown a cut 2.5 finished with it; by any loader of ours
+                                       # (an SMK-37's says _900 in every version: it does not tell a 2.5)
         ota = dev if dev.id.loader else self.check(dev, image, step)
         if self.write(ota, image, step, cut) == "cut":
             return None
@@ -673,6 +677,11 @@ def not_found(up):
                         f"\n  MIDI inputs: {', '.join(names) if names else '(none)'}")
 
 
+FINISH_FIRST_MSG = ("this update was interrupted. Finish it with a LIVEnPERF package first "
+                    "(https://github.com/jimmhyaraya/livenperf/releases). Once the keyboard starts, "
+                    "you can go back to the factory firmware. Nothing was sent.")
+
+
 class _Cut(Exception):
     """LIVEnPERF --cut-at: the reads stop here"""
     def __init__(self, pct):
@@ -780,7 +789,7 @@ def run(a, backend, out, ask):
         finally:
             prog.end()
         print("UBOOT: back up the whole flash now (jl-uboot-tool). Then power-cycle: the device starts in update "
-              "mode; run this install again (without --uboot) to finish, or install the stock package", file=out)
+              "mode; run this install again (without --uboot) to finish", file=out)
         return 0
     if a.stop_at_loader:
         if not a.yes and not ask("Start the update loader and stop there (nothing is written to the app)? [y/N] "):

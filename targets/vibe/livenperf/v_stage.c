@@ -454,7 +454,7 @@ static void vs_tracks(void)
         str_cpy(nm, i == TRK_DRUM ? "KIT" : e->name, sizeof nm);
         vg_text(nm, x + 30, 132, VG_SMALL, VS_DIM, VG_LEFT);
         if (i == TRK_DRUM)                         /* (the drums: the kit's name, drums.c) */
-            str_cpy(nm, DRUM_KIT_NAMES[clamp(t->p[P_E0], 0, DRUM_KITS - 1)], sizeof nm);
+            str_cpy(nm, lnp_kit_nm((uint32_t)clamp(t->p[P_E0], 0, DRUM_KITS - 1)), sizeof nm);
         else
             trk_short_name(i, nm);
         while (str_len(nm) > 1u && vg_text_width(nm, VG_MED) > 100)

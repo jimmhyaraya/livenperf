@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-BOARDS = [("fm1", {}, 581564), ("smk37", {"BOARD": "smk37"}, 619520)]   # (name, env, the app slot's size)
+BOARDS = [("fm1", {}, 548796), ("smk37", {"BOARD": "smk37"}, 586752)]   # (name, env, the app slot's size)
 BASE_DIR = Path(os.environ.get("RUNNER_TEMP", "/tmp")) / "lnp_board_base"
 
 

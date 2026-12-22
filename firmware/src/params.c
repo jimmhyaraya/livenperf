@@ -398,11 +398,18 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
 }
 
 /* ------------------------------------------------------------ pages --- */
+#ifndef LNP_LNGP                                         /* GLO > LANGUAGE and the editor's cmd 102: the FM-1, the SMK-37; */
+#if LNP_GH_ALL                                           /* a port (LNP_GH_ALL, lnp_rmt.c) draws its own screens */
+#define LNP_LNGP 0
+#else
+#define LNP_LNGP 1
+#endif
+#endif
 enum { FAM_HOME, FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_EDIT, FAM_GLO, FAM_SAVE, FAM_ARP, FAM_SEQ, FAM_TRK,
        FAM_COUNT };
 enum { SC_TRACK, SC_GLOBAL, SC_ENGINE, SC_STEP, SC_TRK, SC_SONG, SC_DRUM };
 enum { GR_NONE, GR_ADSR, GR_LFO, GR_STEPS, GR_ARP, GR_SCALE, GR_FX, GR_ROLL, GR_BROWSE, GR_SLOTS, GR_USER, GR_TRK,
-       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT, GR_LMAP, GR_LINFO, GR_LPBK, GR_LSET2, GR_LVEL };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
+       GR_SLCR, GR_INS, GR_LSET, GR_LSONG, GR_LLIB, GR_LNAME, GR_LSND, GR_LSCN, GR_LSCN2, GR_LSCNF, GR_LSCN3, GR_LSCNL, GR_LSCNN, GR_LGRV, GR_LPAT, GR_LPED, GR_LMIDI, GR_LPLAY, GR_LRMT, GR_LMCH, GR_LTCH, GR_LSETUP, GR_LFAD, GR_LAT, GR_LMAP, GR_LINFO, GR_LPBK, GR_LSET2, GR_LVEL, GR_LLANG };   /* LIVEnPERF: SETLIST, SONG, SONGS, NAME (lnp_song.c) */
 
 typedef struct {
     const char *title;
@@ -479,6 +486,10 @@ static const page_t PAGES[] = {
     {"BUTTONS", FAM_GLO, SC_GLOBAL, GR_LMAP, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: the SMK-37's button map (lnp_pages.c) */
 #endif
     {"INFO", FAM_GLO, SC_GLOBAL, GR_LINFO, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 0.6: the version, the model, the credits */
+#if LNP_LNGP
+    {"LANGUAGE", FAM_GLO, SC_GLOBAL, GR_LLANG, {0xFF, 0xFF, 0xFF, 0xFF}},   /* LIVEnPERF 2.5: English or the loaded one;
+                                                          * the last, the PRESETS knob to its end (lnp_lng.c) */
+#endif
 #endif
     /* LIVEnPERF: the SAVE pages by level (lnp_ui.c lnp_level). 2.1 (Jim 2026-12-18, the presets first): 1 the lists
      * PRESETS, BANKS, BANK LIST in this order; 2 the bank's pages PLACES, BANK, NAME, DRUMS, LAYER (MIX after them);

@@ -151,7 +151,7 @@ int main(void)
     CHECK(bk_list() > 0 && list_has[40] && fl_erases + fl_progs == w && lnp_set_dirty, "LIST in Show: nothing written");
     lnp_show = 0;
     /* LIST: the set saved first, then 40..49 as stored */
-    CHECK(bk_list() == 22 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 40, 41, 42, 50, 51 + the USER banks (1.0) + NAMES (1.4.1) + VELO (2.0) + GLO (2.3), the set saved first");
+    CHECK(bk_list() == 24 + (int)UP_NBANK && lnp_set_dirty == 0, "LIST: SLOOP 14 (no MIDI LEARN, no theme) + 40, 41, 42, 50, 51 + the USER banks (1.0) + NAMES (1.4.1) + VELO (2.0) + GLO (2.3) + the tunings, the user's kits (2.5), the set saved first");
     CHECK(list_has[40] && list_len[40] == sizeof(lnp_setobj_t) && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so),
           "LIST: 40 the setlist object, its CRC");
     CHECK(list_has[41] && list_len[41] == sizeof bank && list_crc[41] == st_crc32(lnp_bank_xip[0], sizeof bank) &&
@@ -169,7 +169,7 @@ int main(void)
         fm1_ms += 3000;                                  /* the editor quiet 3 s: the check takes the buffer, */
         ui_400ms();
         CHECK(bk_get(0, p0, 256) == 0 && rx_last[6] == 5u, "GET 0, 3 s after: rc 5 (LIST again), not other bytes");
-        CHECK(bk_list() == 22 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
+        CHECK(bk_list() == 24 + (int)UP_NBANK && bk_get(0, p0, list_len[0]) == list_len[0] && st_crc32(p0, list_len[0]) == list_crc[0],
               "LIST again: GET 0 is what it listed");
     }
 
@@ -328,7 +328,7 @@ int main(void)
         CHECK(rx_n >= 9 && rx_last[7] == 5u, "PUT begin 70: rc 5 (no such object)");
     }
     crc = st_crc32(lnp_bank_xip[0], sizeof bank);
-    CHECK(bk_list() == 22 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
+    CHECK(bk_list() == 24 + (int)UP_NBANK && list_crc[41] == crc && list_crc[40] == st_crc32(lnp_setobj_xip, sizeof so), "LIST again");
     for (i = 0; i < LNP_BANKS - 1u; i++)
         CHECK(list_len[42 + i] == sizeof bank, "LIST: bank %u", (unsigned)(i + 2));
 
@@ -894,6 +894,80 @@ int main(void)
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 6u, "PUT 50 in SHOW: rc 6");
         lnp_show = 0;
         CHECK(bk_put(50, (const uint8_t *)f0, sizeof f0) == 0u && !memcmp(fav, f0, sizeof f0), "PUT 50: back as they were");
+    }
+    {                                                    /* (2.5) 99, the banks' tunings; 100, the user's kits */
+        static uint8_t t0[LNP_DTW_BLK], t1[LNP_DTW_BLK + 1], u0[LNP_UKT_BLK], u1[LNP_UKT_BLK + 1], bkb[LNP_BANK_LEN];
+        uint32_t i, k, b0 = lnp_cur, r, kt = drum_kit(), id = LNP_BK_SET + 1u + b0 / LNP_PER_BANK, rnd = 7;
+        CHECK(b0 != LNP_NONE && bk_list() && list_has[99] && list_len[99] == 484u && list_has[100] && !list_len[100],
+              "LIST: 99, 484 B; 100 there with 0 B: no kit");
+        /* a kit, a bank tuned and saved */
+        memset(lnp_ukt[2], 0, LNP_UKT_SZ);
+        lnp_ukt[2][0] = LNP_UKT_USED, lnp_ukt[2][1] = 1, lnp_ukt[2][2] = LNP_UKT_VER, memcpy(lnp_ukt[2] + LNP_UKT_NAME, "909MIX", 6);
+        for (i = 0; i < 16u; i++)
+            lnp_ukt[2][LNP_UKT_DR + 3u * i] = (uint8_t)i, lnp_ukt[2][LNP_UKT_DR + 3u * i + 2u] = (uint8_t)(-(int)i % 12);
+        TDRUM->p[P_E0] = (int16_t)(DRUM_UKT + 2u), frames(2);
+        drum_tune[3] = 2, drum_dec[3] = -1, frames(2);
+        CHECK(!lnp_put(b0, 1), "the bank saved");
+        settings_save();
+        lnp_load_now(b0), frames(2);
+        r = lnp_dtw_row;
+        CHECK(r && drum_tune[3] == 2 && bk_list() && list_len[100] == 968u, "LIST: 100, 968 B (row %u)", r);
+        CHECK(bk_get(99, t0, 484) == 484u && !memcmp(t0, "DTW2", 4) && t0[4 + r - 1u] == DRUM_UKT + 3u, "GET 99: DTW2, the bank's row its kit's");
+        CHECK(bk_get(100, u0, 968) == 968u && !memcmp(u0, "UKT1\x10\x3c\0", 8) && !memcmp(u0 + 8 + 120, lnp_ukt[2], 60), "GET 100: UKT1, 16, 60");
+        CHECK(bk_get(id, bkb, LNP_BANK_LEN) == LNP_BANK_LEN, "GET the banks");
+        /* another unit: neither. 100, the banks, 99: all as it was */
+        memset(lnp_ukt, 0, sizeof lnp_ukt), memset(lnp_dtw_kit, 0, sizeof lnp_dtw_kit), memset(lnp_dtw_v, 0, sizeof lnp_dtw_v);
+        lnp_dtw_row = 0;
+        CHECK(!bk_put(100, u0, 968) && !memcmp(lnp_ukt[2], u0 + 128, 60), "PUT 100: the kits back");
+        CHECK(!bk_put(id, bkb, LNP_BANK_LEN), "PUT the banks");
+        frames(2);
+        CHECK(!lnp_dtw_row && !drum_tune[3], "the banks before 99: not tuned yet");
+        CHECK(!bk_put(99, t0, 484), "PUT 99");
+        frames(2);
+        CHECK(lnp_dtw_row == r && drum_kit() == DRUM_UKT + 2u && drum_tune[3] == 2 && drum_dec[3] == -1, "PUT 99: the bank as tuned, loaded again");
+        /* (criterion 20) 99 before the banks: the next write of the settings frees its rows: the order is the editor's */
+        memset(lnp_ukt, 0, sizeof lnp_ukt);
+        dsu_boot(), lnp_dtw_sane();                      /* (from flash) */
+        CHECK(!memcmp(lnp_ukt[2], u0 + 128, 60) && lnp_dtw_kit[r - 1u] == DRUM_UKT + 3u && lnp_dtw_v[r - 1u][3] == (2u | 7u << 4), "both in flash");
+        /* wrong: rc 2, nothing taken */
+        memcpy(t1, t0, 484), memcpy(u1, u0, 968);
+        t1[4 + 5] = 9, u1[8 + 60] = LNP_UKT_USED, u1[8 + 62] = 1;
+        t1[3] = '1', u1[4] = 15;
+        CHECK(bk_put(99, t1, 484) == 2u && bk_put(100, u1, 968) == 2u, "99 not DTW2, 100 of 15 kits: rc 2");
+        t1[3] = '2', u1[4] = 16;
+        CHECK(bk_put(99, t1, 483) == 2u && bk_put(99, t1, 485) == 2u && bk_put(99, t1, 0) == 2u && bk_put(100, u1, 967) == 2u &&
+                  bk_put(100, u1, 969) == 2u, "a length more, less: rc 2");
+        CHECK(bk_get(99, t1, 484) == 0u, "(GET after a PUT: LIST first)");
+        CHECK(bk_list() && bk_get(99, t1, 484) == 484u && !memcmp(t1, t0, 484) && bk_get(100, u1, 968) == 968u && !memcmp(u1, u0, 968),
+              "nothing taken");
+        lnp_show = 1;
+        CHECK(bk_put(99, t0, 484) == 6u && bk_put(100, u0, 968) == 6u, "in SHOW: rc 6");
+        lnp_show = 0, song.playing = 1;
+        CHECK(bk_put(99, t0, 484) == 3u && bk_put(100, u0, 968) == 3u, "playing: rc 3");
+        song.playing = 0;
+        /* a row of a kit past K16: freed; a kit's values out of range: mended */
+        memcpy(t1, t0, 484), t1[4 + (r - 1u)] = 63;
+        CHECK(!bk_put(99, t1, 484) && !lnp_dtw_kit[r - 1u] && !lnp_dtw_row, "a row of kit 63: free");
+        memcpy(u1, u0, 968), u1[8 + 120 + 12] = 77;
+        CHECK(!bk_put(100, u1, 968) && lnp_ukt[2][12] == 1u, "FROM 77: the origin's");
+        for (k = 0; k < 60u; k++) {                      /* any bytes */
+            for (i = 4; i < 484u; i++)
+                rnd = rnd * 1664525u + 1013904223u, t1[i] = (uint8_t)(rnd >> 24);
+            for (i = 8; i < 968u; i++)
+                rnd = rnd * 1664525u + 1013904223u, u1[i] = (uint8_t)(rnd >> 24);
+            for (i = 0; i < 16u; i++)
+                u1[8 + 60 * i] = LNP_UKT_USED, u1[9 + 60 * i] &= 63u, u1[10 + 60 * i] = 1;
+            CHECK(!bk_put(99, t1, 484) && !bk_put(100, u1, 968), "any bytes: taken, mended");
+            for (i = 0; i < 32u; i++)
+                CHECK(lnp_dtw_kit[i] <= DRUM_KITS, "a row's kit in range");
+            drum_on(35u + k % 47u, 100), frames(1);
+        }
+        CHECK(!bk_put(100, u1, 0) && !lnp_ukt_any() && drum_kit() == DRUM_UKT + 2u, "PUT 100, 0 B: no kits; the bank keeps its K");
+        CHECK(bk_list() && !list_len[100], "LIST: 100, 0 B again");
+        TDRUM->p[P_E0] = (int16_t)kt, memset(drum_tune, 0, sizeof drum_tune), memset(drum_dec, 0, sizeof drum_dec), frames(2);
+        CHECK(!lnp_put(b0, 1), "(the bank as it was)");
+        settings_save();
+        lnp_load_now(b0), frames(2);
     }
     {                                                    /* (2.3, QA GLO-M2) 98: GLO's settings in song.g: CLICK TUNE DUCK */
         uint8_t got[10], w[10], panel0[sizeof panel];

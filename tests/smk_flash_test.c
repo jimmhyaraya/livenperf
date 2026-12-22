@@ -69,14 +69,18 @@ int main(void)
           !LDR_RANGE_OK(0x3000u, 0x2000u) && FL_PROTECTED(0xBF000u, 0x2000u) && FL_PROTECTED(0x3F00u, 0x200u));
     check("wrapping ranges refused (off + n past 4 GiB)",
           !FL_GUARD(0xBB000u, 0xFFFFF000u) && !LDR_RANGE_OK(0x9D000u, 0xFFFFFF00u) && FL_PROTECTED(0xBB000u, 0xFFFFF000u));
-    check("app windows: FL_DATA 0x9D000-0xBAFFF, FL_OTA -0xBFFFF, FL_LNP 0xC2000-0xD5FFF, FL_SMP -0xE9FFF, the marker, "
+    check("(2.5) the language pack FL_LNG = 0x95000-0x9CFFF, the app area's last 32 KiB, exactly; the app below it never",
+          FL_LNG_LO == 0x95000u && FL_LNG_HI == 0x9D000u && FL_GUARD(0x95000u, 0x8000u) && FL_GUARD(0x9C000u, 0x1000u) &&
+          !FL_GUARD(0x94000u, 0x1000u) && !FL_GUARD(0x94F00u, 0x200u) && !FL_GUARD(0x94F00u, 256u) &&
+          !FL_GUARD(0x9C000u, 0x2000u) && !FL_STORE_OK(0x95000u, 0x1000u));
+    check("app windows: (2.5) FL_LNG, FL_DATA 0x9D000-0xBAFFF, FL_OTA -0xBFFFF, FL_LNP 0xC2000-0xD5FFF, FL_SMP -0xE9FFF, the marker, "
           "(1.4) FL_SMP2 0xEB000-0xFDFFF",
           FL_GUARD(0x9D000u, 0x1000u) && FL_GUARD(0xBA000u, 0x1000u) && FL_GUARD(0xBF000u, 0x1000u) &&
           FL_GUARD(0xC2000u, 0x1000u) && FL_GUARD(0xD5000u, 0x1000u) && FL_GUARD(0xD6000u, 0x1000u) &&
           FL_GUARD(0xE9000u, 0x1000u) && FL_GUARD(0xEA000u, 0x1000u) && FL_GUARD(0xEB000u, 0x1000u) &&
           FL_GUARD(0xFD000u, 0x1000u) && !FL_GUARD(0xFE000u, 0x1000u) && !FL_GUARD(0xFF000u, 0x1000u) &&
-          !FL_GUARD(0x9C000u, 0x1000u) && !FL_GUARD(0xC0000u, 0x1000u) && !FL_GUARD(0xC1000u, 0x1000u) &&
-          allowed == (0xC0000u - 0x9D000u + 0xFE000u - 0xC2000u) / 0x1000u);
+          !FL_GUARD(0x94000u, 0x1000u) && !FL_GUARD(0xC0000u, 0x1000u) && !FL_GUARD(0xC1000u, 0x1000u) &&
+          allowed == (0xC0000u - 0x95000u + 0xFE000u - 0xC2000u) / 0x1000u);
     check("the stock marker sector 0xEA000: the whole sector only (its erase), never a page or a range into it",
           FL_STOCKTAG_OK(0xEA000u, 0x1000u) && !FL_GUARD(0xEA000u, 256u) && !FL_GUARD(0xEAF00u, 256u) &&
           !FL_GUARD(0xEAFF8u, 8u) && !FL_GUARD(0xE9000u, 0x2000u) && !FL_GUARD(0xEA000u, 0x2000u) &&
@@ -126,7 +130,7 @@ int main(void)
           FL_GUARD(0xFDF00u, 256u) && !FL_GUARD(0xFDF00u, 0x200u) && !FL_GUARD(FL_SMP2_LO, SMP_USER_SIZE) &&
           !FL_GUARD(0xFE000u, 256u) && !FL_GUARD(0xEA000u, SMP_USER_SIZE) && !FL_STORE_OK(0xEAF00u, 0x200u));
     check("ota.c staging 0xBB000-0xBFFFF inside FL_OTA, below BTIF", FL_GUARD(0xBB000u, 0x5000u) && 0xBB000u + 0x5000u <= FL_CAL_LO);
-    check("FL_PLAIN_LO = the VM start 0x9D000", FL_PLAIN_LO == 0x9D000u);
+    check("FL_PLAIN_LO = the language pack's start 0x95000 (2.5; was the VM's, 0x9D000)", FL_PLAIN_LO == 0x95000u);
     check("FL_JEDEC_OK: 0xEB6014, 0x856014 (Puya) and 0xB36014 (UC25HQ80) on both SMK models, nothing else",
           FL_JEDEC_OK(0xEB6014u) && FL_JEDEC_OK(0x856014u) && FL_JEDEC_OK(0xB36014u) && !FL_JEDEC_OK(0u) &&
           !FL_JEDEC_OK(0xEF4014u) &&

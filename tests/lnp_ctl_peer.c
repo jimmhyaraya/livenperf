@@ -45,6 +45,7 @@ static void state(void)
     printf(" st=");
     for (i = 0; i < 8u; i++)
         printf("%02x", lnp_ctl_st[i]);
+    printf(" mark=%d", mark_x());                        /* (2.5: NOT SAVED's mark on its screen, -1 none) */
     for (i = 0; i < 6u; i++)                             /* (the texts and the screen's lines last: they hold spaces) */
         printf("\ntxt%u=%s", i, lnp_ctl_txt[i]);
     for (i = 0; i < 8u; i++)
@@ -61,7 +62,7 @@ int main(void)
     panel.btn[B_OCTDN] = FM1_BTN_OCT_DOWN, panel.btn[B_OCTUP] = FM1_BTN_OCT_UP;
     for (i = 0; i < 7u; i++)
         panel.enc[i] = (uint8_t)(i + 1u), panel.dir[i] = 1;
-    panel.enc[0] = 2, panel.enc[2] = 1;                  /* (the SMK's: K2 LEVELS = PRESETS' role, K3 PAGES) */
+    panel.enc[0] = 2, panel.enc[1] = 3, panel.enc[2] = 1;                  /* (the SMK's: K2 LEVELS = PRESETS' role, K3 PAGES) */
     setvbuf(stdout, NULL, _IOFBF, 1 << 16);
     while (fgets(line, sizeof line, stdin)) {
         unsigned a = 0, b = 0;

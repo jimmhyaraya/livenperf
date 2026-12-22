@@ -57,17 +57,20 @@ static int lnp_wheel_step(uint32_t ch, const char *wheel, const char *where, int
 static int lnp_wheel_setup(void)                         /* 1: both taught */
 {
     int32_t rlo, rhi, lo, hi = 0, dlo, dhi, up;
-    smk_wcal_t c = wcal;
+    smk_wcal_t c = wcal, t;
     const char *msg = 0;
     if (!lnp_wheel_step(0, "PITCH WHEEL", "LET IT REST", 1, &rlo, &rhi) ||
         !lnp_wheel_step(0, "PITCH WHEEL", "FULL DOWN", 0, &dlo, &dhi) ||
         !lnp_wheel_step(0, "PITCH WHEEL", "FULL UP", 0, &lo, &hi))
         msg = "WHEELS NOT CHANGED";
-    else if (hi > dlo && !smk_wcal_centred(rlo, rhi, dlo, hi))
+    else if (t = c, !smk_wcal_pitch(&t, (dlo + hi) / 2, (dlo + hi) / 2, dlo, hi))
+        msg = "PITCH: TOO LITTLE MOVE";                  /* (QA B-2: 23 letters at most; 2.5, QA B-1: the travel first, a
+                                                          * short one's rest looks off its middle) */
+    else if (!smk_wcal_centred(rlo, rhi, dlo, hi))
         msg = "PITCH: REST NOT CENTRED";                 /* (2.4, QA M-3, M-2: a rest taken with the wheel moved, its
                                                           * middle off the travel's by over 15 %: it would bend at rest) */
     else if (!smk_wcal_pitch(&c, rlo, rhi, dlo, hi))
-        msg = "PITCH: TOO LITTLE MOVE";                  /* (QA B-2: 23 letters at most) */
+        msg = "PITCH: TOO LITTLE MOVE";
     up = hi;
     if (!msg && (!lnp_wheel_step(1, "MOD WHEEL", "AT THE BOTTOM", 1, &rlo, &rhi) ||
                  !lnp_wheel_step(1, "MOD WHEEL", "FULL UP", 0, &lo, &hi)))

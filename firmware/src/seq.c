@@ -3152,7 +3152,9 @@ static void midi_cc_set(track_t *t, uint32_t id, uint32_t value)
 {
     const param_desc_t *d = is_drum(t) && id == P_E0 ? &DRUM_KIT_DESC
                             : id >= P_E0 ? &ENGINES[t->eng_req % NENGINES]->edit[(id - P_E0) & 7u] : &TP[id % P_COUNT];
-    if (d->max > d->min)
+    if (d == &DRUM_KIT_DESC)                        /* (LIVEnPERF 2.5: a learned CC's kits where they were; K1..K16: PC) */
+        t->p[id] = (int16_t)(((int32_t)(value & 127u) * (int32_t)(DRUM_UKT - 1u) + 63) / 127);
+    else if (d->max > d->min)
         t->p[id % P_COUNT] = (int16_t)(d->min + ((int32_t)(value & 127u) * (d->max - d->min) + 63) / 127);
 }
 /* 1: cc is learned (set here) or taken by MIDI LEARN waiting for one */

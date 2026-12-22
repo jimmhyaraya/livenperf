@@ -57,7 +57,23 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_dtw_${b%%:*}" tests/lnp_dtw_test.c -lm; then
         run "LIVEnPERF 2.4 (${b%%:*}): TUNE/DECAY per bank (rows kept in the settings, named by the banks, drafts, 27 banks, the backup)" "$OUT/lnp_dtw_${b%%:*}"
     fi
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ukit_${b%%:*}" tests/lnp_ukit_test.c -lm; then
+        run "LIVEnPERF 2.5 (${b%%:*}): the user's drum kits (each drum FROM a kit, TUNE, DECAY, LEVEL; the kits' list, names, Program Change)" "$OUT/lnp_ukit_${b%%:*}"
+    fi
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ukui_${b%%:*}" tests/lnp_ukui_test.c -lm; then
+        run "LIVEnPERF 2.5 (${b%%:*}): the user's kits on the screen (copy, edit, drop, save, name, delete; the power cut at each write of a delete; the questions)" "$OUT/lnp_ukui_${b%%:*}"
+    fi
 done
+for b in fm1: smk:-DBOARD_SMK37=1; do
+    if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rest25_${b%%:*}" tests/lnp_rest25_test.c -lm; then
+        run "LIVEnPERF 2.5 (${b%%:*}): a whole backup restored: 27 banks, 16 user kits, the tunings; its order; cut after each object" "$OUT/lnp_rest25_${b%%:*}"
+    else run "LIVEnPERF 2.5 (${b%%:*}): a whole backup restored, build" false; fi
+done
+run "LIVEnPERF 2.5: the FM-1's backup into an SMK-37 and back: every bank sounds the same" \
+    sh -c "'$OUT/lnp_rest25_fm1' make '$OUT/r25f' && '$OUT/lnp_rest25_smk' take '$OUT/r25f' && '$OUT/lnp_rest25_smk' make '$OUT/r25s' && '$OUT/lnp_rest25_fm1' take '$OUT/r25s'"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests/lnp_bk_test.c -lm
 run "LIVEnPERF: the setlist and the songs through the editor's backup (40..51, 52.. USER, 96 NAMES)" "$OUT/lnp_bk_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rmt_test" tests/lnp_rmt_test.c -lm
@@ -297,7 +313,11 @@ run "M-UPGRADE entry" "$OUT/ota_test" build/felucca.fwsc
 head -c 200000 build/felucca.bin > "$OUT/old_app.bin"
 python3 tools/fm1pkg_make.py "$OUT/old_app.bin" build/loader/ota.bin "$OUT/old.fwsc" >/dev/null
 $CC -o "$OUT/ldr_test" tests/ldr_test.c
-run "update loader: other app -> this build" "$OUT/ldr_test" "$OUT/old.fwsc" build/felucca.fwsc
+# (LIVEnPERF 2.5: a package as before it, the app area used to its end)
+python3 -c "import sys; sys.path.insert(0, 'tools'); import fm1pkg_make as m; m.LNG_SIZE = 0; m.BOARDS['fm1'] = (0x93000, 0x8DFBC, 'FM-1_900'); m.main()" \
+    "$OUT/old_app.bin" build/loader/ota.bin "$OUT/full.fwsc" >/dev/null
+run "update loader: other app -> this build; (2.5) a language pack kept, never half another firmware" \
+    "$OUT/ldr_test" "$OUT/old.fwsc" build/felucca.fwsc "$OUT/full.fwsc"
 
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -o "$OUT/hostsim" tests/hostsim.c -lm
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -o "$OUT/scale_test" tests/scale_test.c -lm
@@ -407,6 +427,15 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_glo23_${b%%:*}" tests/lnp_glo23_test.c -lm &&
     run "LIVEnPERF 2.3 (${b%%:*}): GLO: SELECT, PRESETS, ALGORITHM walk its pages and edit nothing; SAVE held nothing; PLAYER CH only with MULTI, GLO k/n; CLICK OFF/ON; the SMK: MODE CONTROL asked, < > and the pads nothing" "$OUT/lnp_glo23_${b%%:*}"
+done
+# LIVEnPERF 2.5 (Jim 2026-12-21): a language loaded with the web editor, FM-1 and SMK-37, ASan + UBSan
+run "LIVEnPERF 2.5: the languages' tables (keys, widths, letters, the pack's size, LNG_CAT)" python3 tools/lang_pack.py --check
+for l in es pt it fr de ru; do python3 tools/lang_pack.py $l -o "$OUT/$l.lnplang" --expect "$OUT/$l.exp" > /dev/null || fail=1; done
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lang_${b%%:*}" tests/lnp_lang_test.c -lm &&
+    run "LIVEnPERF 2.5 (${b%%:*}): GLO > LANGUAGE, the editor's cmd 102 (cut, damaged, out of order, PLAY, SHOW: refused, only its own flash written), every text, names as they are; es pt it fr de ru" \
+        sh -c 'for l in es pt it fr de ru; do "$0" "$1/$l.lnplang" "$1/$l.exp" || exit 1; done' "$OUT/lnp_lang_${b%%:*}" "$OUT"
 done
 # LIVEnPERF 2.2 (ux/lectura-1m, Jim 2026-12-18): STAGE read at 1 m, FM-1 and SMK-37, ASan + UBSan, nothing cut
 for b in fm1: "smk:-DBOARD_SMK37=1"; do

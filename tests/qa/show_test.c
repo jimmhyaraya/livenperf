@@ -400,7 +400,7 @@ static void inv_screen(void)
     }
     /* C: what is shown = the state */
     if (list) {
-        snprintf(want, sizeof want, "BANK LIST %d/%u", at >= 0 ? at + 1 : 0, lnp_set.n);   /* (2.1: was SETLIST) */
+        snprintf(want, sizeof want, "BANK ORDER %d/%u", at >= 0 ? at + 1 : 0, lnp_set.n);   /* (2.1: was SETLIST; 2.3: BANK LIST) */
         if (!tx_has(want, -1))
             viol("C_LIST_POS", "SHOW SETLIST's footer is not '%s'", want);
         if (lnp_cue != LNP_NONE) {

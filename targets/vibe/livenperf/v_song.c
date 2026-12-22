@@ -397,7 +397,7 @@ static void vl_song_draw(void)
         vg_rect(8, y + 1, 20, 17, c);
         vg_text(tg, 18, y + 1, VG_BOLD, 0x000000, VG_CENTER);
         if (i == TRK_DRUM)
-            str_cpy(nm, DRUM_KIT_NAMES[clamp(t->p[P_E0], 0, DRUM_KITS - 1)], 14);
+            str_cpy(nm, lnp_kit_nm((uint32_t)clamp(t->p[P_E0], 0, DRUM_KITS - 1)), 14);
         else
             trk_short_name(i, nm);
         vg_text(nm, 36, y + 1, VG_MED, mute ? VS_DIM : VS_HI, VG_LEFT);

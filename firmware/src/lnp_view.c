@@ -203,7 +203,7 @@ UI_SMALL static void lnp_view_sounds(lnp_vsounds_t *v)
     lnp_drum_what(v->groove);
     v->groove[sizeof v->groove - 1] = 0;
     v->kit = (uint8_t)clamp(TDRUM->p[P_E0], 0, DRUM_KITS - 1);
-    str_cpy(v->kitnm, DRUM_KIT_NAMES[drum_kit()], sizeof v->kitnm);
+    str_cpy(v->kitnm, lnp_kit_nm(drum_kit()), sizeof v->kitnm);
     v->muted = (uint8_t)(lnp_drums_muted() != 0);
     v->level = (uint8_t)clamp(TDRUM->p[P_LEVEL], 0, 127);
 }

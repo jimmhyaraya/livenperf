@@ -19,6 +19,7 @@
  *      no button stays held there, nothing stored (Auditor M2)
  *   9. CONTROL again, the remote on a channel, FX and a pad held, the cable pulled: after 5 s the receiver lets go of
  *      FX and the pad (Auditor M1); the cable back: hosted again
+ *  10. (2.5, Port) NOT SAVED at the receiver: the red mark on the controller; the bank cued, TEXT 6: no trouble there
  *   cc ... -o lnp_ctl_peer tests/lnp_ctl_peer.c; cc ... -o lnp_ctl_e2e_test tests/lnp_ctl_e2e_test.c; ./lnp_ctl_e2e_test ./lnp_ctl_peer */
 #define LNP_ATUN 1
 #include <stdarg.h>
@@ -71,7 +72,7 @@ static void peer_line(void)
 }
 static struct {                                          /* the controller's state (q) */
     unsigned ctl, hosted, bank;
-    int oct;
+    int oct, mark;
     char rgb[200], padled[200], lvl[32], led[32], st[32], txt[6][32], scr[8][32];
 } C;
 static void peer_q(void)
@@ -85,7 +86,10 @@ static void peer_q(void)
     FIELD("padled=", C.padled);
     FIELD("lvl=", C.lvl);
     FIELD(" led=", C.led);
-    FIELD("st=", C.st);
+    FIELD(" st=", C.st);
+    C.mark = -1;
+    if ((s = strstr(pl, " mark=")))
+        C.mark = atoi(s + 6);
     for (;;) {
         unsigned k;
         peer_line();
@@ -219,9 +223,17 @@ static int lnp_pad_xdn_any(void)
 }
 static int is_digit_str(const char *s) { return *s && strspn(s, "0123456789") == strlen(s); }
 
+static int live_any(void)                                /* a key held on a part (MIDI in) */
+{
+    uint32_t i, j, a = 0;
+    for (i = 0; i < NPART; i++)
+        for (j = 0; j < NVOICE; j++)
+            a |= trk[i].v[j].gate;
+    return a != 0;
+}
 int main(int argc, char **argv)
 {
-    uint32_t i, n0, f0, p0, progs;
+    uint32_t i, n0, f0, p0, progs, bent;
     char b[24];
     signal(SIGPIPE, SIG_IGN);
     peer_start(argc > 1 ? argv[1] : "./lnp_ctl_peer");
@@ -434,14 +446,24 @@ int main(int argc, char **argv)
 #endif
     P("b %x", 1u << HB(B_FX));
     P("p %u 100", hw_pad(0));
+    P("k 1");
+    P("w %d 60", -65536);
     steps(5);
     CHECK((fm1_remote_btn >> panel.btn[B_FX]) & 1u, "FX held from the controller");
+    for (i = 0, bent = 0; i < NPART; i++)
+        bent |= trk[i].bend != 0;
+    CHECK(bent && live_any(), "a key and the pitch wheel held from it");
     unplugged = 1;
     for (i = 0; i < 400u && lnp_ctlh_on; i++)
         step();
     steps(5);
     CHECK(!lnp_ctlh_on, "the cable out: gone (%u frames)", i);
     CHECK(!((fm1_remote_btn >> panel.btn[B_FX]) & 1u), "gone: FX let go at the receiver (Auditor M1)");
+    for (i = 0, bent = 0; i < NPART; i++)
+        bent |= trk[i].bend != 0;
+    CHECK(!bent && !live_any(), "gone: its key and its wheel let go too (2.5, QA M-10)");
+    P("k 0");
+    P("w 0 0");
 #if LNP_PADS
     CHECK(lnp_pp_note[8] == 0u && !lnp_pad_xdn_any(), "gone: the PLAY pad's note let go (Auditor M1)");
 #else
@@ -453,6 +475,28 @@ int main(int argc, char **argv)
     steps(200);
     peer_q();
     CHECK(lnp_ctlh_on && C.hosted, "the cable back: both connected again");
+    /* 10 */
+    lnp_stage = 1, lnp_show = 0, ui.home = 0;
+    lnp_load_now(0);                                     /* (a bank as it is stored) */
+    steps(130);
+    peer_q();
+    CHECK(!lnp_dirty() && C.mark < 0, "saved: no mark on the controller (%d)", C.mark);
+    trk[0].p[P_REV] ^= 1;
+    steps(130);
+    peer_q();
+    CHECK(lnp_dirty() && C.mark >= 120 && C.mark <= 230, "NOT SAVED: the mark on the controller (%d)", C.mark);
+    lnp_ctlh_text(0, b);
+    CHECK(!strcmp(C.scr[2], b), "its name in its place (%s / %s)", C.scr[2], b);
+    trk[0].p[P_REV] ^= 1;
+    steps(130);
+    peer_q();
+    CHECK(C.mark < 0, "as it was: the mark gone (%d)", C.mark);
+    song.playing = 1, lnp_cue = 0;
+    steps(130);
+    peer_q();
+    CHECK(!strcmp(lnp_ctlh_s_txt[6], (lnp_name(0, b), b)) && C.hosted && !strcmp(C.scr[2], C.txt[0]),
+          "the bank cued: told (%s), the controller's screen the same (%s)", lnp_ctlh_s_txt[6], C.scr[2]);
+    lnp_cue = LNP_NONE, song.playing = 0;
     (void)is_digit_str;
     fclose(to_peer);
     waitpid(peer_pid, 0, 0);
