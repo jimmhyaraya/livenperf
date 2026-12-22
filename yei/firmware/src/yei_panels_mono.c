@@ -6,7 +6,7 @@
  *                    LFO DELAY (0.3: OSC 2's interval is pads 9..11's), PULSE WIDTH, DETUNE, OSC 2 LEVEL, OSC 3 LEVEL,
  *                    GLIDE, DRIVE
  *            FILTER: CUTOFF, EMPHASIS, CONTOUR (the filter envelope, signed), LFO > FILTER, LFO RATE, LFO > PITCH, TUNE,
- *                    LEVEL
+ *                    INSERT (0.6: LEVEL is the FX page's last knob)
  *            FX:     J-106's
  *   Changed from the design, to what the engine has: K3 (the design's INTERVAL) is PULSE WIDTH (P_ED_FX,
  *   eng_ladder.c ladder_shape: the PULSE wave's width, 5.0 = square).
@@ -105,7 +105,7 @@ const yei_panel_t YEI_PMONO = {
         {"FILTER", YM_COL1, {{"CUT", "CUTOFF", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
                               {"ENV", "CONTOUR", P_ED_FLT, 2, 0}, {"MOD", "LFO > FILTER", P_LD_FLT, 0, 0},
                               {"RTE", "LFO RATE", P_LRATE, 0, YM_COLLFO}, {"VIB", "LFO > PITCH", P_LD_PIT, 0, YM_COLLFO},
-                              {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YM_PL},
+                              {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"INS", "INSERT", P_ITYPE, 1, YM_COLFX}}, YM_PL},
         YEI_FX_PAGE_C(YM_COLFX, YM_PC),
     },
     .pad = {

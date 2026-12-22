@@ -27,21 +27,19 @@
 
 #define YEI_C_FX 0x4D1Fu          /* #4aa3ff: the FX page */
 #define YEI_C_LFO 0xFE89u         /* #ffd34d: the LFO knobs */
-/* the FX page, J-106's (jr106.c JR_NF and jr_turn's FX case) */
+/* the FX page, J-106's (jr106.c JR_NF and jr_turn's FX case): (0.6, JJ) the preset's LEVEL is its last knob on every
+ * synth, and on no other page */
 #define YEI_FX_PAGE YEI_FX_PAGE_C(YEI_C_FX, 0)
 /* .. in the synth's own colour (Yei 0.1.1: each synth one hue, its FX page a darker shade of it) and its KNOBS pad's */
-#define YEI_FX_PAGE_C(col, pad)                                                                        \
-    {"FX", col, {{"VOL", "VOLUME", YEI_K_VOLUME, 0, 0}, {"RTY", "REV TYPE", YEI_K_RTYPE, 1, 0}, \
+#define YEI_FX_PAGE_C(col, pad) YEI_FX_PAGE_K1(col, pad, "VOL", "VOLUME", YEI_K_VOLUME, 0)
+/* .. with INSERT first, for a panel with no knob free for it on its other pages (LEVEL's place up to 0.5; VOLUME, the
+ * overall one, stays on the FX faders); the panels with VOLUME first have INSERT where their LEVEL was */
+#define YEI_FX_PAGE_INS(col, pad) YEI_FX_PAGE_K1(col, pad, "INS", "INSERT", P_ITYPE, 1)
+#define YEI_FX_PAGE_K1(col, pad, lab, name, id, show)                                                  \
+    {"FX", col, {{lab, name, id, show, 0}, {"RTY", "REV TYPE", YEI_K_RTYPE, 1, 0},                \
                       {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0},     \
                       {"DTM", "DLY TIME", YEI_K_DTIME, 0, 0}, {"DLY", "DLY LEVEL", P_DLY, 0, 0},     \
-                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, 0}}, pad}
-/* (0.5, JJ: each preset's own level) the FX page with the preset's LEVEL first, for a panel whose pages have no LEVEL
- * knob (J-C80); VOLUME, the overall one, stays on the FX faders */
-#define YEI_FX_PAGE_LVL(col, pad)                                                                      \
-    {"FX", col, {{"LVL", "LEVEL", P_LEVEL, 0, 0}, {"RTY", "REV TYPE", YEI_K_RTYPE, 1, 0},         \
-                      {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0},     \
-                      {"DTM", "DLY TIME", YEI_K_DTIME, 0, 0}, {"DLY", "DLY LEVEL", P_DLY, 0, 0},     \
-                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, 0}}, pad}
+                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"LVL", "LEVEL", P_LEVEL, 0, 0}}, pad}
 
 /* the framework's (the panel framework that replaces jr106.c): a track parameter set as a knob or a pad sets it (jr106.c
  * jr_put: the value, motion_capture, the patch marked changed, the screen redrawn) */

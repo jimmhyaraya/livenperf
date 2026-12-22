@@ -11,8 +11,7 @@
  *      extremes (the resonance, the cross modulation, the sync and both filters wide open or shut, the lowest and
  *      highest keys): the same headroom, nothing stuck;
  *   3. the whole mix (mix_block): a phrase (four notes, a chord, the release, the tail): no sample near full scale, not
- *      silent, every voice free after the last note-off; the loudness against JUNO's median (+-6 dB; LEVELS=1 prints
- *      each preset's and the LEVEL that would bring it there: tools/gen_j8_presets.py LEVELS);
+ *      silent, every voice free after the last note-off (how loud each preset is: tests/yei_level_test.c);
  *   4. the panel: every knob a real parameter, none twice, labels short, no trademark; every pad pressed on every
  *      preset changes a parameter within its range and its LED follows; SEQ / SEQ PLAY switch on and off again;
  *   5. ENV-2's attack (ju8_amp: the RC's curve over the track's straight line) rises without a step, also retriggered;
@@ -668,9 +667,9 @@ static double cost(uint32_t e, uint32_t pi, uint32_t keys, int extras, uint32_t 
 int main(void)
 {
     const engine_t *en = ENGINES[E];
-    int levels = getenv("LEVELS") != 0, cpu = !getenv("CPU") || atoi(getenv("CPU")) != 0, verbose = getenv("VERBOSE") != 0;
-    double juno_db[64], jmed, lo = 1e9, hi = -1e9;
-    uint32_t pi, nj = 0, i, j, f0;
+    int cpu = !getenv("CPU") || atoi(getenv("CPU")) != 0, verbose = getenv("VERBOSE") != 0;
+    double lo = 1e9, hi = -1e9;
+    uint32_t pi, f0;
     cres_t r;
 
     if (en != &ENG_JU8 || en->npresets != 64u || en->poly < 1u || en->poly > 8u || strcmp(en->name, "J-8"))
@@ -693,41 +692,16 @@ int main(void)
     printf("j8: the extremes and 32 rounds of any value in every slot, 8 keys: headroom, the voices end: %s\n",
            fails > f0 ? "FAIL" : "ok");
 
-    /* the loudness reference: JUNO's patches (every eighth: yei_engines_test.c's), their median */
-    for (pi = 0; pi < 256u; pi += 8u) {
-        child_quiet = 1;
-        r = child(check_mix, ENGI_JUNO, pi);
-        child_quiet = 0;
-        juno_db[nj++] = r.db;
-    }
-    for (i = 0; i < nj; i++)
-        for (j = i + 1u; j < nj; j++)
-            if (juno_db[j] < juno_db[i]) {
-                double d = juno_db[i];
-                juno_db[i] = juno_db[j];
-                juno_db[j] = d;
-            }
-    jmed = juno_db[nj / 2u];
+    /* the mix (the loudness itself, against the other synths': tests/yei_level_test.c) */
     f0 = fails;
     for (pi = 0; pi < en->npresets; pi++) {
-        double db;
         r = child(check_mix, E, pi);
-        db = r.db;
         fails += r.fails;
-        lo = db < lo ? db : lo;
-        hi = db > hi ? db : hi;
-        if (levels) {
-            track_t *t = &trk[1];
-            host_tracks_init();
-            load(t, E, pi);
-            printf("level %2u %-12s %6.1f dB (JUNO median %6.1f): LEVEL %3d -> %3d\n", pi, en->presets[pi].name, db, jmed,
-                   t->p[P_LEVEL], t->p[P_LEVEL] + (int)lround(2.0 * (jmed - db)));
-        }
-        if (db < jmed - 6.0 || db > jmed + 6.0)
-            FAIL("%s/%u %s: %.1f dB, JUNO's median %.1f (+-6)", en->name, pi, en->presets[pi].name, db, jmed);
+        lo = r.db < lo ? r.db : lo;
+        hi = r.db > hi ? r.db : hi;
     }
-    printf("j8: mix renders of every preset: no sample near full scale, not silent, voices free, loudness %.1f .. %.1f dB, "
-           "JUNO's median %.1f (+-6): %s\n", lo, hi, jmed, fails > f0 ? "FAIL" : "ok");
+    printf("j8: mix renders of every preset: no sample near full scale, not silent, voices free (the phrase %.1f .. %.1f "
+           "dB): %s\n", lo, hi, fails > f0 ? "FAIL" : "ok");
 
     f0 = fails;
     r = child(check_panel, E, 0);

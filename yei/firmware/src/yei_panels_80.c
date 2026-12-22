@@ -130,7 +130,7 @@ const yei_panel_t YEI_P80 = {
                                {"AL", "ATTACK LVL", P_ED_FLT, 2, 0}, {"RTE", "LFO RATE", P_LRATE, 0, Y80_COLLFO},
                                {"VIB", "LFO > PITCH", P_LD_PIT, 0, Y80_COLLFO},
                                {"MOD", "LFO > FILTER", P_LD_FLT, 0, Y80_COLLFO}}, Y80_PL},
-        YEI_FX_PAGE_LVL(Y80_COLFX, Y80_PC),            /* (0.5: its LEVEL, no page had it) */
+        YEI_FX_PAGE_INS(Y80_COLFX, Y80_PC),            /* (0.6: LEVEL last, INSERT first) */
     },
     .pad = {
         {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"I SAW", Y80_PA, "1 SAW"},

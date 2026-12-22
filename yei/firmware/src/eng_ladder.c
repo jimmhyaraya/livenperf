@@ -141,8 +141,8 @@ static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 static const preset_t LADDER_PRESETS[] = {
     /* name, {WAVE, WAV2, DTN, OSC2, OSC3, CUT, EMPH, DRV}, {A D S R}, fenv, mono (LIVEnPERF's 0..11, as they were;
      * their glide and transpose: LADDER_X). Yei Edition: J-MINI is a mono synth, every preset mono (LEGATO; the stabs
-     * and the bell plain MONO, LADDER_X; the eight that were POLY have their LEVEL trims measured again, mono, as
-     * tests/yei_engines_test.c LEVELS=1 gives them); LIVEnPERF had FAT BRASS, INIT, SWEEP PAD, FAT STAB in POLY */
+     * and the bell plain MONO, LADDER_X; the eight that were POLY have their LEVEL trims measured again, mono);
+     * LIVEnPERF had FAT BRASS, INIT, SWEEP PAD, FAT STAB in POLY */
     {"Mini Bass", {0, 0, 6, 100, 90, 40, 50, 40}, {0, 64, 70, 20}, 50, 1, FX(0, 0, 0, 4)},                 /* M11 */
     {"Mini Lead", {0, 2, 8, 110, 0, 62, 70, 50}, {2, 70, 110, 30}, 40, 1, FX(0, 0, 26, 20)},
     {"Fat Brass", {0, 0, 12, 127, 60, 46, 30, 30}, {14, 80, 100, 34}, 44, 1, FX(0, 20, 14, 26)},
@@ -173,33 +173,32 @@ static const preset_t LADDER_PRESETS[] = {
 #define LADDER_GL(g) P_GLIDE + 1, (g) + 23   /* LIVEnPERF's GLIDE g, the same time here (the header above) */
 #define LADDER_LV(trim) P_LEVEL + 1, 104 + (trim)   /* LEVEL's default + the trim, 1/2 dB */
 /* (Yei Edition) the rest of each preset (LIVEnPERF's preset_t.x): (track parameter id + 1, value) pairs, set after the
- * load by engines.c yei_preset_x. The trims of 0..11 are LIVEnPERF's (preset_trim.h); 12..23 measured the same way
- * (tests/yei_engines_test.c LEVELS=1) */
+ * load by engines.c yei_preset_x. The LEVEL trims (0.6: every synth's) are written by tools/yei_levels.py */
 static const yei_px_t LADDER_X[NELEM(LADDER_PRESETS)] = {
-    {{LADDER_GL(20), P_TRANS + 1, -24, LADDER_LV(10)}},          /* MINI BASS */
-    {{LADDER_GL(36), LADDER_LV(-3)}},                            /* MINI LEAD */
-    {{LADDER_LV(-5)}},                                           /* FAT BRASS (mono: trim measured again) */
-    {{LADDER_LV(-4)}},                                           /* INIT */
-    {{LADDER_GL(10), P_TRANS + 1, -24, LADDER_LV(1)}},           /* PEDAL BASS */
-    {{LADDER_GL(24), P_TRANS + 1, -24, LADDER_LV(18)}},          /* RUBBER BAS */
-    {{P_TRANS + 1, -24, LADDER_LV(14)}},                         /* BOUNCE BAS */
-    {{LADDER_GL(40), LADDER_LV(-5)}},                            /* PROG LEAD */
-    {{LADDER_GL(30), LADDER_LV(2)}},                             /* TRI LEAD */
-    {{LADDER_GL(20), LADDER_LV(2)}},                             /* SOFT LEAD */
-    {{LADDER_LV(-3)}},                                           /* SWEEP PAD */
-    {{P_VOICE + 1, V_MONO, LADDER_LV(5)}},                       /* FAT STAB (MONO: each note again) */
-    {{P_TRANS + 1, -24, LADDER_LV(13)}},                         /* FUNK BASS */
-    {{P_TRANS + 1, -12, LADDER_LV(1)}},                          /* SUB BASS */
-    {{LADDER_GL(30), P_TRANS + 1, -12, LADDER_LV(19)}},           /* ACID LADR */
-    {{LADDER_GL(46), P_LD_PIT + 1, 1, P_LRATE + 1, 88, LADDER_LV(-7)}},   /* LUCKY LEAD */
-    {{LADDER_GL(30), LADDER_LV(-3)}},                            /* FIFTH LEAD */
-    {{LADDER_GL(30), LADDER_LV(-2)}},                            /* OCTAVE LD */
-    {{LADDER_GL(36), P_LD_PIT + 1, 1, P_LRATE + 1, 90, LADDER_LV(7)}},   /* WHISTLE LD */
-    {{LADDER_LV(-4)}},                                           /* SOFT BRASS */
-    {{P_VOICE + 1, V_MONO, LADDER_LV(4)}},                       /* BRASS STAB */
-    {{P_LD_FLT + 1, 6, P_LRATE + 1, 50, LADDER_LV(-6)}},         /* HOLLOW PAD */
-    {{P_VOICE + 1, V_MONO, LADDER_LV(19)}},                      /* TINE BELL */
-    {{P_TRANS + 1, -12, P_ED_PIT + 1, 40, LADDER_LV(14)}},       /* ZAP BASS */
+    {{LADDER_GL(20), P_TRANS + 1, -24, LADDER_LV(-15)}},          /* MINI BASS */
+    {{LADDER_GL(36), LADDER_LV(-26)}},                            /* MINI LEAD */
+    {{LADDER_LV(-28)}},                                           /* FAT BRASS (mono: trim measured again) */
+    {{LADDER_LV(-27)}},                                           /* INIT */
+    {{LADDER_GL(10), P_TRANS + 1, -24, LADDER_LV(-22)}},           /* PEDAL BASS */
+    {{LADDER_GL(24), P_TRANS + 1, -24, LADDER_LV(-7)}},          /* RUBBER BAS */
+    {{P_TRANS + 1, -24, LADDER_LV(-10)}},                         /* BOUNCE BAS */
+    {{LADDER_GL(40), LADDER_LV(-28)}},                            /* PROG LEAD */
+    {{LADDER_GL(30), LADDER_LV(-21)}},                             /* TRI LEAD */
+    {{LADDER_GL(20), LADDER_LV(-22)}},                             /* SOFT LEAD */
+    {{LADDER_LV(-26)}},                                           /* SWEEP PAD */
+    {{P_VOICE + 1, V_MONO, LADDER_LV(-17)}},                       /* FAT STAB (MONO: each note again) */
+    {{P_TRANS + 1, -24, LADDER_LV(-10)}},                         /* FUNK BASS */
+    {{P_TRANS + 1, -12, LADDER_LV(-22)}},                          /* SUB BASS */
+    {{LADDER_GL(30), P_TRANS + 1, -12, LADDER_LV(-11)}},           /* ACID LADR */
+    {{LADDER_GL(46), P_LD_PIT + 1, 1, P_LRATE + 1, 88, LADDER_LV(-30)}},   /* LUCKY LEAD */
+    {{LADDER_GL(30), LADDER_LV(-26)}},                            /* FIFTH LEAD */
+    {{LADDER_GL(30), LADDER_LV(-25)}},                            /* OCTAVE LD */
+    {{LADDER_GL(36), P_LD_PIT + 1, 1, P_LRATE + 1, 90, LADDER_LV(-16)}},   /* WHISTLE LD */
+    {{LADDER_LV(-27)}},                                           /* SOFT BRASS */
+    {{P_VOICE + 1, V_MONO, LADDER_LV(-19)}},                       /* BRASS STAB */
+    {{P_LD_FLT + 1, 6, P_LRATE + 1, 50, LADDER_LV(-29)}},         /* HOLLOW PAD */
+    {{P_VOICE + 1, V_MONO, LADDER_LV(-1)}},                      /* TINE BELL */
+    {{P_TRANS + 1, -12, P_ED_PIT + 1, 40, LADDER_LV(-9)}},       /* ZAP BASS */
 };
 #undef LADDER_GL
 #undef LADDER_LV

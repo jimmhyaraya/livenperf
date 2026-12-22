@@ -530,7 +530,7 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
 /* what a J-CZ1 preset sets past Felucca's preset_t (engines.c yei_preset_x -> cz_preset_x): its level, the DCW
  * envelope, line 2, the key follows, the pitch envelope and the vibrato */
 typedef struct {
-    uint8_t lv;                  /* LEVEL: about as loud as J-106's median (tests/yei_engines_test.c LEVELS=1) */
+    uint8_t lv;                  /* LEVEL (tools/yei_levels.py writes it) */
     int8_t tr;                   /* RANGE (P_TRANS): -12 = 16' */
     uint8_t own, da, dd, ds, dr; /* the DCW envelope: own = 1 its A D S R, 0 the faders' */
     uint8_t l1d;                 /* line 1's share of DCW */

@@ -18,8 +18,8 @@ What changes its form:
   LFO DELAY            his 4 x^2 s as Felucca's FADE (the index of that time)
   LFO WAVE             SINE SAW SQUARE RANDOM -> SIN SAW SQR S&H
   VCA LFO              0..3 (0, 30, 60, 100 %) -> LFO > AMP 0 38 76 127
-  VCA LEVEL            not converted: each preset's LEVEL is measured against J-106's median loudness (LEVELS below,
-                       tests/yei_j8_test.c with LEVELS=1 prints them)
+  VCA LEVEL            not converted: each preset's LEVEL is measured (LEVELS below, written by tools/yei_levels.py
+                       as every synth's)
   ASSIGN               SOLO -> MONO, UNISON -> UNISON (DETUNE 16), POLY 1 -> POLY
   the effects          his chorus / delay / reverb switches and sends -> the Yei's sends (chorus on: 48, the delay's
                        send / 2, the reverb's send as it is; the overdrive of one patch: DRIVE 40); his other effect
@@ -33,16 +33,16 @@ NAMES = ("LFO_RATE LFO_DELAY LFO_WAVE VM_LFO VM_ENV VM_DEST VM_PW VM_PWMODE V1_X
          "V2_LOW V2_TUNE V2_WAVE MIX HPF VCF_CUT VCF_RES VCF_SLOPE VCF_ENV VCF_ENVSEL VCF_LFO VCF_KEY VCA_LEVEL VCA_LFO "
          "E1_A E1_D E1_S E1_R E1_KEY E1_POL E2_A E2_D E2_S E2_R E2_KEY ASSIGN").split()
 RENAME = {"JUPITER PAD": "Grand Pad", "PWM PAD": "PWM Pad", "80S STRINGS": "80s Strings", "E-PIANO": "E-Piano"}
-# each preset's LEVEL (112 = 0 dB, 0.5 dB a step): measured, tests/yei_j8_test.c LEVELS=1
+# each preset's LEVEL (112 = 0 dB, 0.5 dB a step): measured, written by tools/yei_levels.py
 LEVELS = [
-    112, 111, 99, 103, 112, 122, 106, 111,
-    106, 96, 121, 108, 93, 124, 112, 102,
-    104, 102, 101, 101, 106, 114, 97, 103,
-    108, 112, 98, 111, 104, 108, 103, 105,
-    108, 107, 95, 106, 111, 110, 110, 112,
-    105, 113, 97, 108, 107, 111, 103, 98,
-    101, 100, 99, 114, 109, 105, 110, 112,
-    92, 124, 121, 99, 97, 103, 99, 119,
+    89, 88, 76, 80, 89, 103, 84, 88,
+    83, 73, 86, 85, 70, 86, 83, 79,
+    81, 79, 78, 78, 82, 94, 74, 80,
+    85, 89, 75, 88, 81, 85, 80, 84,
+    86, 87, 72, 89, 90, 91, 89, 93,
+    81, 85, 74, 83, 84, 83, 80, 75,
+    83, 81, 76, 88, 92, 88, 92, 90,
+    71, 94, 89, 76, 74, 82, 76, 91,
 ]
 V_POLY, V_MONO, V_UNISON = 0, 1, 3
 

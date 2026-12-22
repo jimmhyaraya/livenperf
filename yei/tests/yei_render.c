@@ -1399,7 +1399,7 @@ int main(int argc, char **argv)
     }
     {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-MINI / J-PRO TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
-        static const uint32_t NG[5] = {5, 5, 5, 4, 3};   /* (0.5: J-C80's FX K1 LEVEL, the preset's) */
+        static const uint32_t NG[5] = {5, 5, 5, 4, 3};   /* (J-C80's FX K1 INSERT, the preset's) */
         uint32_t y, pg, k, n;
         int ok = 1;
         for (y = 0; y < 5u; y++) {
@@ -1418,6 +1418,36 @@ int main(int argc, char **argv)
                 ok = 0, printf("yei: P-14 %s: %u global knobs\n", PN[y]->logo, n);
         }
         ycheck(ok, "YEI-P-14: every global knob (VOLUME, REV TYPE, DLY TYPE, DLY TIME, TUNE) is drawn as one, no other");
+    }
+    {   /* (0.6, JJ) the preset's LEVEL is the last knob of the FX page on the eleven synths, LEVEL / LVL, and on no
+         * other knob; INSERT, which was there, is on one knob */
+        uint32_t y, pg, k, w;
+        int ok = VELO_NSYN == 11u, one = 1;
+        for (y = 0; y < VELO_NSYN; y++) {
+            const yei_panel_t *pn = yei_panel_for(VELO_ENG[y]);
+            uint32_t nl = 0, ni = 0;
+            const yei_knob_t *fx;
+            if (!pn) {
+                ok = 0, printf("yei: LEVEL: engine %u has no panel\n", VELO_ENG[y]);
+                continue;
+            }
+            for (w = 0; w < y; w++)
+                ok &= yei_panel_for(VELO_ENG[w]) != pn;
+            for (pg = 0; pg < 3u; pg++)
+                for (k = 0; k < 8u; k++) {
+                    const yei_knob_t *kn = &pn->pg[pg].k[k];
+                    if (kn->lab && kn->lab[0])
+                        nl += kn->param == P_LEVEL, ni += kn->param == P_ITYPE;
+                }
+            fx = &pn->pg[2].k[7];
+            if (nl != 1u || fx->param != P_LEVEL || strcmp(fx->name, "LEVEL") || strcmp(fx->lab, "LVL") || fx->show ||
+                strcmp(pn->pg[2].name, "FX"))
+                ok = 0, printf("yei: %s: FX K8 is %s, LEVEL on %u knobs\n", pn->logo, fx->name, nl);
+            if (ni != 1u)
+                one = 0, printf("yei: %s: INSERT on %u knobs\n", pn->logo, ni);
+        }
+        ycheck(ok, "(0.6) LEVEL (LVL) is the FX page's K8 on the eleven synths, and on no other knob");
+        ycheck(one, "(0.6) INSERT is on one knob of each synth");
     }
     {   /* YEI-G-10: the first boot after another firmware's data was cleared says so, once */
         jr_old_cleared = 1;

@@ -15,8 +15,8 @@
  *   5. no clicks (tests/yei_click_test.c's measure, through mix_block): a held note and CUT, RES, MIX, FENV, the waves,
  *      4 POLE, SYNC, NOISE, TRACK, PW jumped between two blocks, a retrigger, another preset: the largest sample step
  *      after it within 1.5x the sound's own;
- *   6. the whole mix: a phrase per preset: nothing near full scale, every voice free after the note-offs, as loud as
- *      J-106's median within OBX_DB_TOL dB (LEVELS=1 prints each preset's loudness and the LEVEL that would even it);
+ *   6. the whole mix: a phrase per preset: nothing near full scale, every voice free after the note-offs (how loud each
+ *      preset is: tests/yei_level_test.c);
  *   6b. any sound: random values of every sound parameter, changed while sounding: bounded (FUZZ=n: n of them);
  *   7. CPU: ns per sample per voice, 8 keys held, every preset (loaded whole, the extras too), against JUNO's heaviest
  *      of its first 64 patches (as yei_engines_test.c): at most OBX_CPU_MAX (CPU=0 skips this part).
@@ -37,7 +37,6 @@ int main(void)
 #include <stdarg.h>
 
 #define OBX_CPU_MAX 1.6           /* a J-OBX voice: at most this many JUNO voices (the brief's target) */
-#define OBX_DB_TOL 2.5            /* a preset's loudness: within this of J-106's median */
 #define LIM_RAW (8 * 32768)       /* one voice into track_render (yei_engines_test.c) */
 #define LIM_NEAR 30000
 #define LIM_QUIET 250
@@ -860,29 +859,19 @@ static void check_clicks(uint32_t u, cres_t *res)
 }
 
 /* ---- 6: the mix; res->db: the loudness of the phrase, the loudest 100 ms (RMS, dB, full scale 0), measured again
- * with the master 18 dB down (the limiter out of the way): yei_engines_test.c check_mix. e: the engine (JUNO: the
- * reference) ---- */
-static uint32_t mix_e = ENGI_OBX;
+ * with the master 18 dB down (the limiter out of the way) ---- */
 static void check_mix(uint32_t pi, cres_t *res)
 {
     static const uint8_t MEL[4] = {60, 63, 67, 70}, CH[3] = {60, 64, 67};
-    const engine_t *en = ENGINES[mix_e];
+    const engine_t *en = &ENG_OBX;
     track_t *t = &trk[0];
     uint32_t f, end = 0, i, near = 0, frames = 0, freed = 0, pass;
     int32_t pk = 0;
     double ss = 0, best = 0;
     for (pass = 0; pass < 2u; pass++) {
         host_tracks_init();
-        if (mix_e == ENGI_OBX) {
-            load(t, pi);
-            t->p[P_REV] = t->p[P_DLY] = t->p[P_DIST] = 0;   /* (as the panel loads it: jr106.c jr_apply, dry) */
-        } else {
-            for (i = 0; i < P_E0; i++)
-                if (!kept(i) || i == P_LEVEL)
-                    t->p[i] = TP[i].def;
-            host_preset(t, mix_e, pi);
-            yei_preset_x(t->p, mix_e, pi);
-        }
+        load(t, pi);
+        t->p[P_REV] = t->p[P_DLY] = t->p[P_DIST] = 0;   /* (as the panel loads it: jr106.c jr_apply, dry) */
         if (pass)
             song.master_q12 = 512;
         end = freed = frames = 0;
@@ -1001,9 +990,9 @@ static double obx_cost(uint32_t pi, uint32_t *busy)
 int main(void)
 {
     const uint32_t np = ENG_OBX.npresets;
-    int levels = getenv("LEVELS") != 0, cpu = !getenv("CPU") || atoi(getenv("CPU")) != 0;
-    double juno_db[256], jmed, lo = 1e9, hi = -1e9;
-    uint32_t pi, nj = 0, i, j, f0;
+    int cpu = !getenv("CPU") || atoi(getenv("CPU")) != 0;
+    double lo = 1e9, hi = -1e9;
+    uint32_t pi, i, f0;
     cres_t r;
 
     /* 1, 3 */
@@ -1030,37 +1019,14 @@ int main(void)
     fails += child(check_voices, 0).fails;
     fails += child(check_clicks, 0).fails;
     fails += child(check_fuzz, 0).fails;
-    /* 6: the loudness reference: JUNO's 256 patches, their median (every eighth: yei_engines_test.c) */
-    mix_e = ENGI_JUNO;
-    for (pi = 0; pi < 256u; pi += 8u) {
-        child_quiet = 1;
-        r = child(check_mix, pi);
-        child_quiet = 0;
-        juno_db[nj++] = r.db;
-    }
-    mix_e = ENGI_OBX;
-    for (i = 0; i < nj; i++)
-        for (j = i + 1u; j < nj; j++)
-            if (juno_db[j] < juno_db[i]) {
-                double d = juno_db[i];
-                juno_db[i] = juno_db[j];
-                juno_db[j] = d;
-            }
-    jmed = juno_db[nj / 2u];
+    /* 6: the mix (the loudness itself, against the other synths': tests/yei_level_test.c) */
     f0 = fails;
     for (pi = 0; pi < np; pi++) {
         r = child(check_mix, pi);
         fails += r.fails;
         lo = r.db < lo ? r.db : lo, hi = r.db > hi ? r.db : hi;
-        if (levels) {
-            int32_t lv = OBX_X[pi].level - (int32_t)floor((r.db - jmed) * 2.0 + 0.5);
-            printf("  %2u %-12s %6.1f dB (J-106's median %+5.1f)  LEVEL %3d -> %3d\n", pi, ENG_OBX.presets[pi].name, r.db,
-                   r.db - jmed, OBX_X[pi].level, lv);
-        }
-        if (fabs(r.db - jmed) > OBX_DB_TOL)
-            FAIL("%u %s: %.1f dB, J-106's median %.1f dB: over %.1f dB apart", pi, ENG_OBX.presets[pi].name, r.db, jmed, OBX_DB_TOL);
     }
-    CHK(fails == (int)f0, "the mix: no preset near full scale, voices free; loudness %.1f .. %.1f dB, J-106's median %.1f dB", lo, hi, jmed);
+    CHK(fails == (int)f0, "the mix: no preset near full scale, voices free (the phrase %.1f .. %.1f dB)", lo, hi);
     /* 7 */
     if (cpu) {
         uint8_t parts[NPART][3] = {{0}};

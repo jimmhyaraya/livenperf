@@ -9,7 +9,7 @@
  *                  MAN the width itself, 50 % .. 5 %), LFO RATE
  *            VCF:  CUTOFF, RESONANCE, VCF ENV (how far the envelope VCF ENV picks opens it), HPF (the high-pass's
  *                  cutoff), ENV-1 ATTACK DECAY SUSTAIN RELEASE
- *            FX:   LEVEL (the preset's) and the Yei's effects, as the other synths'
+ *            FX:   INSERT, the Yei's effects and LEVEL (the preset's), as the other synths'
  *            the four faders: ENV-2 (the VCA's; the VCF's too with VCF ENV on ENV-2)
  *   PADS     KNOBS RANGE (VCO-1's: 16' 8' 4' 2'; MANUAL: the framework's) | V1 WAVE (TRI SAW PULSE SQUARE), V2 WAVE (SINE SAW
  *            PULSE NOISE), V2 MODE (NORMAL, SYNC: VCO-2 restarts with VCO-1, LOW FREQ: VCO-2 slow, apart from the keys,
@@ -198,7 +198,7 @@ const yei_panel_t YEI_PJ8 = {
                            {"ENV", "VCF ENV", J8_FENV, 0, 0}, {"HPF", "HPF", J8_HPF, 0, 0},
                            {"A1", "ENV-1 ATTACK", J8_E1A, 0, 0}, {"D1", "ENV-1 DECAY", J8_E1D, 0, 0},
                            {"S1", "ENV-1 SUSTAIN", J8_E1S, 0, 0}, {"R1", "ENV-1 RELEASE", J8_E1R, 0, 0}}, YJ8_PL},
-        YEI_FX_PAGE_LVL(YJ8_COLFX, YJ8_PC),
+        YEI_FX_PAGE_INS(YJ8_COLFX, YJ8_PC),
     },
     .pad = {
         {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"V1 WAVE", YJ8_PA, "V1 WAV"},
