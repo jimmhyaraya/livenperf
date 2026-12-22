@@ -816,13 +816,13 @@ static void t_last(void)
                 continue;
             n++;
             run(100);
-            chord(1);                            /* played at once, and switched off with the keys down */
-            run(500);
+            chord(1);                            /* played at once, the keys never up, switched off 10.4 s after */
+            run(10300);
             reboot();
             if (at() != p)
                 bad_g++, printf("  preset %u: came back as %u\n", (unsigned)p, (unsigned)at());
         }
-    CK(n > 20u && !bad_g, "a preset chosen, a chord at once, the power off 0.6 s later, keys down: %u presets of every synth, %u not back", n, bad_g);
+    CK(n > 20u && !bad_g, "a preset chosen, a chord at once, the power off 10.4 s later, keys down: %u presets of every synth, %u not back", n, bad_g);
 
     power_on();                                  /* a J-FAV one, and one the user has saved over */
     up_rec_from(&rr, TSEL);
@@ -834,6 +834,20 @@ static void t_last(void)
     reboot();
     CK(ok && at() == YEI_GU * YEI_GSIZE + 4u && trk[0].user == 5u, "a J-FAV sound comes back (%u)", (unsigned)at());
 
+    power_on();                                  /* a note played as soon as chosen: nothing written on it */
+    jr_load_q(70, 1);
+    x = n_prog;
+    run(200);
+    chord(1);
+    run(2000);
+    ok = n_prog == x;
+    chord(0);
+    for (t = fm1_ms; n_prog == x && fm1_ms - t < 30000u;)
+        pass();
+    n = n_prog - x;
+    ok &= n == 4u && snd_quiet();
+    CK(ok, "a chord 0.2 s after the choice: nothing written while it sounds; at the first silence, %u ms after the keys", (unsigned)(fm1_ms - t));
+
     power_on();                                  /* the sound: no step from the write, no erase */
     chord(1);
     run(1500);
@@ -842,7 +856,7 @@ static void t_last(void)
     x = n_prog;
     t = frames();
     TSEL->preset++;                              /* (the number alone: the sound stays) */
-    run(600);
+    run(10500);
     r = rough(t, frames());
     CK(n_prog == x + 4u && n_erase == e && smooth(r, own), "written over a held chord: 4 bytes, no erase; the largest step %d (own %d)", r, own);
 

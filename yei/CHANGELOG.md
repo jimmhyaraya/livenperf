@@ -7,7 +7,7 @@
   original hardware (the KR-106 project): it gains 3 dB on average. Switching OFF, I, II and I+II over held
   notes no longer steps. J-106's presets were levelled again, so they are as loud as the other synths'.
 - **The keyboard comes back on the sound you were playing.** The preset was only kept after 10 s of silence; it is now
-  written 0.4 s after you choose it, also while you play. Changes to a sound still need a SAVE.
+  written at the first short silence after you choose it, or after 10 s if you play on without one. Changes to a sound still need a SAVE.
 - **J-8's presets come dry**: no reverb, delay or drive send, as the other synths'.
 - Your own versions of J-106 presets that use the chorus, saved before, play about 6 dB louder than the factory ones: lower
   LEVEL and save again. Your own versions of J-8 presets keep the reverb they were saved with.
