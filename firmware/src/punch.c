@@ -77,6 +77,9 @@ static void punch_start(int32_t fx)
     if (len < 64u)
         len = 64u;
     punch.len = len;
+    if (fx == PX_ECHO)                                  /* LIVEnPERF 2.5 (Auditor): ECHO's time, held as it was keyed (it
+                                                         * followed the BPM: the read point jumped, a click a step) */
+        punch.len = beat * 3u / 4u > PUNCH_N - 64u ? PUNCH_N - 64u : beat * 3u / 4u;
     punch.pre = 0;
     punch.live = 0;
     punch.start = punch.w;
@@ -255,7 +258,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
 {
     uint32_t i;
     int32_t want = punch.req, pstep;
-    uint32_t beat, step, echo_d, binc, fdec;
+    uint32_t beat, step, binc, fdec;
     static int32_t kl[CTL], kr[CTL];                    /* (static: the ISR stack is small) */
     tsvf_t c1, c2;
     if (punch.cur != PX_FREEZE) {                       /* (2.6) the mix's level, for FREEZE (every 4th sample) */
@@ -287,8 +290,6 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
         punch_start(want);
     beat = beat_samples();                              /* per block: no divide per sample */
     step = beat / 4u ? beat / 4u : 1u;
-    echo_d = beat * 3u / 4u;
-    if (echo_d > PUNCH_N - 64u) echo_d = PUNCH_N - 64u;
     binc = 0xFFFFFFFFu / beat;                          /* a turn a beat */
     fdec = (32767u << 8) / (2u * beat);                 /* FADE OUT: to nothing in two beats */
     if (punch.cur == PX_GATE)
@@ -448,7 +449,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             break;
         }
         case PX_ECHO: {
-            uint32_t d = echo_d;
+            uint32_t d = punch.len;
             int32_t e;
             e = (ring_raw(punch.w - d) * 18000) >> 12;  /* (x 8 after: no overflow on a hot mix) */
             if (punch.t < 512u)                         /* (LIVEnPERF 2.4: the feedback in over 512 samples, as FLANGER's:
