@@ -856,6 +856,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   in whole numbers stuck 31 off, as SLOOP's); its tables and thresholds 31 lower. hal/smk_input.h (marked): the pads as
   function buttons by smk__pad_fn, one press = one hit (the notes' detector as it was); smk_master kept in the settings'
   side record, its last three bytes (ui.c vol_put, project.c sections_flush, settings_write).
+- (2.5, QA S24-R1) hal/lnp_flash_usb.h (new): the USB audio stream goes on while the flash erases or programs, from the wait
+  loop (felucca.c FL_WAIT_IDLE, fl_usb_begin / fl_usb_end); hal/fm1_flash.h fl_write (marked): FL_BEGIN / FL_END around a
+  page. tests/lnp_flusb25_test.c.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
