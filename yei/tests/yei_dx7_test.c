@@ -861,10 +861,11 @@ static void check_panel(void)
                        !P->pad[k].name || strlen(P->pad[k].name) > 9u || !P->pad[k].col || P->pad[k].col > 0xFFFFFFu ||
                        (P->pad[k].lab && strlen(P->pad[k].lab) > 9u))
             FAIL("pad %u: name / label / colour (pad 16: free)", k + 1u);
-    CHECK(P->pad[0].col == YEI_PAD_PERF && P->pad[1].col == YEI_PAD_PERF, "KNOBS / RANGE not white");
+    for (k = 1; k < 15u; k++)                 /* (0.6: no white pads, one colour; yei_lights_test.c: the LEDs) */
+        CHECK(P->pad[k].col == P->pad[0].col, "pad %u: not the synth's colour", k + 1u);
     /* each pad on each preset: it does something, in range, its LED follows; pressed again: as before */
     for (pi = 0; pi < NP; pi++)
-        for (k = 1; k < 16u; k++) {
+        for (k = 0; k < 16u; k++) {
             int16_t before[P_COUNT];
             uint32_t n0;
             int l0, l1;
@@ -886,26 +887,40 @@ static void check_panel(void)
                 FAIL("%s pad %u (%s): its LED stays %d", ENG_FM6.presets[pi].name, k + 1u, P->pad[k].name, l0);
             if (k >= 2u && k <= 12u && k != 11u) { /* the switches: again, as before (GLIDE: its kept time) */
                 P->pad_press((int)k);
-                if (memcmp(before, t->p, sizeof before) && k != 12u && k != 9u && k != 10u)
+                if (memcmp(before, t->p, sizeof before) && k != 12u && k != 9u)
                     FAIL("%s pad %u (%s): pressed twice, not as before", ENG_FM6.presets[pi].name, k + 1u, P->pad[k].name);
                 if (P->pad_lit((int)k) != l0 && !(k == 9u || k == 10u))
                     FAIL("%s pad %u (%s): pressed twice, its LED differs", ENG_FM6.presets[pi].name, k + 1u, P->pad[k].name);
             }
         }
-    /* OP 1..6: pad n + 3 is P_ED_FX's bit n; bright a carrier, half a modulator, dark off (Tine Piano: algorithm 5) */
+    /* OP 1..6: pad n + 3 is P_ED_FX's bit n; lit on, carrier or modulator (0.6: on / off; what it is, the message says),
+     * dark off (Tine Piano: algorithm 5) */
     host_tracks_init();
     load(t, E, preset_of("Tine Piano"));
     for (k = 0; k < 6u; k++) {
-        int want = k % 2u ? 45 : 1;             /* OP 1 3 5 carry, 2 4 6 modulate */
-        CHECK(P->pad_lit((int)k + 3) == want, "OP %u's pad on algorithm 5: lit %d (%d)", k + 1u, P->pad_lit((int)k + 3), want);
+        CHECK(P->pad_lit((int)k + 3) == 1, "OP %u's pad: lit %d", k + 1u, P->pad_lit((int)k + 3));
         P->pad_press((int)k + 3);
         CHECK(t->p[P_ED_FX] == (1 << k) && !P->pad_lit((int)k + 3), "OP %u off: P_ED_FX %d, lit %d", k + 1u, t->p[P_ED_FX],
               P->pad_lit((int)k + 3));
         P->pad_press((int)k + 3);
+        CHECK(strstr(said, k % 2u ? "MODULATOR" : "CARRIER"), "OP %u on: it says '%s'", k + 1u, said);   /* (1 3 5 carry) */
     }
-    t->p[P_E0] = 32;
-    for (k = 0; k < 6u; k++)
-        CHECK(P->pad_lit((int)k + 3) == 1, "algorithm 32: OP %u's pad not a carrier's", k + 1u);
+    /* pad 1, MOD TIME (0.6): NORMAL (the preset's) -> LONG -> SHORT -> NORMAL again, its light with it */
+    for (pi = 0; pi < NP; pi++) {
+        int32_t was;
+        static const int WANT[4] = {39, 1, 10, 39};
+        host_tracks_init();
+        load(t, E, pi);
+        jr_load_gen++;
+        was = t->p[P_E4];
+        if (was <= -32 || was >= 32)
+            continue;
+        for (k = 0; k < 4u; k++) {
+            CHECK(P->pad_lit(0) == WANT[k] && t->p[P_E4] == (k == 1u ? 63 : k == 2u ? -64 : was),
+                  "%s: MOD TIME press %u: %d, lit %d", ENG_FM6.presets[pi].name, k, t->p[P_E4], P->pad_lit(0));
+            P->pad_press(0);
+        }
+    }
     /* 2000 random presses over random presets leave every parameter in range */
     {
         uint32_t s = 12345u, n;
@@ -917,7 +932,7 @@ static void check_panel(void)
                 jr_load_gen++;
             }
             k = (s >> 16) % 16u;
-            if (k && k != 15u)
+            if (k != 15u)
                 P->pad_press((int)k);
             if (!in_range(t, "random presses"))
                 break;

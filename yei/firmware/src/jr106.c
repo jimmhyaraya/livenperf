@@ -5,7 +5,7 @@
  * J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80 (DUAL). The selected track's engine picks the panel
  * (yei_panel_for); active while that track plays a Yei synth and the screen is on HOME with no menu, layer or dialog
  * open (jr_active). Anything else is Felucca as ever.
- *   K1..K8      three pages of the panel's (yei_page_t), PAD 1 (KNOBS) or KNOB BANK cycles them, each in its colour,
+ *   K1..K8      three pages of the panel's (yei_page_t), KNOB BANK cycles them (0.6: pad 1 no more), each in its colour,
  *               then (Yei 0.3) the PADS page: the 16 pads drawn as their LEDs show them, each with its name
  *               (jr_center_pads); the knobs there still edit the page shown before it (FX), its knob's line on top.
  *               Continuous values read 0.0 .. 10.0, as the Juno's panel (the 128 steps underneath); the Jr-106's own
@@ -17,7 +17,7 @@
  *               envelope view, for a moment: the patch's in grey, the faders' in colour, an arrow on each fader still
  *               to move); FADER BANK: ENV <-> FX, VOLUME REV-LEVEL DLY-LEVEL CHORUS (0.6; DRIVE before, and on J-BEAT:
  *               jr_ffx, main.c); (Yei 0.3) the footer always says which: FADERS ENV / FX (jr_draw_fbank)
- *   PADS        SWITCHES layer: pad 1 KNOBS and (0.6) pad 16 TAP the framework's, whatever the panel's table holds
+ *   PADS        SWITCHES layer: (0.6) pad 16, TAP, the framework's, whatever the panel's table holds
  *               there (jr_pad_def), the others the synth's (pad_press / pad_lit; a pad with no name is free: dark,
  *               nothing). PATCH layer (PATCH tapped): the list being played, top row = its pages
  *               of 8 (1-8 9-16 .. 57-64), bottom row = the 8 presets of the page, OCT- / OCT+ = the 64 before / after
@@ -51,6 +51,8 @@
 static int32_t smk_master = 724;
 static volatile uint8_t smk_pad_jr, smk_k1_jr;
 static volatile uint16_t smk_pad_hits, smk_pad_fn;
+static volatile uint8_t smk_pad_tap, smk_tap_n;
+static volatile uint32_t smk_tap_ms[4];
 static int16_t jr_host_fader[4];
 static uint8_t smk_fbank;                             /* (ui_input.c's on the SMK: FADER BANK 0 ENV, 1 FX) */
 #define SMK_ENC_MASTER 0u
@@ -248,9 +250,6 @@ static const uint8_t JR_LIST_G1[JR_NLIST] = {YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI
                                              * R .. the end: T, 0.5's J-TAPE, empty) */
 static const char *const JR_SYN_NAME[JR_NLIST] = {"J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80", "J-CZ1", "J-B3", "J-BEAT",
                                                   "J-8", "J-DX7", "J-OBX", "J-FAV"};
-static const uint32_t JR_LIST_COL[JR_NLIST] = {0x2860FFu,   /* (0.5, JJ: J-106 blue, its theme; was Jr-106's orange) */
-                                                0x00FF64u, 0xFFD900u, 0xFF3000u, 0xCF00FFu, 0x00D2D2u, 0xFF8C1Eu,
-                                               0xFF2D8Cu, 0xFF5050u, 0x50FFB4u, 0x9696FFu, 0xC8C8C8u};   /* (0.5: J-BEAT pink) */
 static uint32_t jr_list_of(uint32_t idx)               /* the list preset number idx is in */
 {
     uint32_t l, g = idx / YEI_GSIZE;
@@ -673,12 +672,12 @@ static uint8_t jr_first_knob(void)
         ;
     return (uint8_t)(j & 7u);
 }
-/* KNOBS / KNOB BANK: 1 -> 2 -> FX -> PADS -> 1. The PADS page keeps the page before it and its knob (the knobs edit
+/* KNOB BANK: 1 -> 2 -> FX -> PADS -> 1. The PADS page keeps the page before it and its knob (the knobs edit
  * it) */
 static void jr_page_next(void)
 {
     const yei_panel_t *pn = jr_pn();
-    if (jr_plv) {                                       /* (0.5, JJ) PARA's list stays: KNOBS picks the page the knobs
+    if (jr_plv) {                                       /* (0.5, JJ) PARA's list stays: KNOB BANK picks the page the knobs
                                                          * edit, highlighted in it, 1 -> 2 -> FX -> 1 (no PADS); PARA,
                                                          * PATCH or SYNTH close it */
         jr_page = (uint8_t)((jr_page + 1u) % jr_npage(pn));
@@ -695,7 +694,7 @@ static void jr_page_next(void)
     }
     jr_page = (uint8_t)(jr_pads ? 0u : jr_page + 1u);
     jr_pads = 0;
-    jr_plv = 0;                                         /* (the list: KNOBS leaves it) */
+    jr_plv = 0;                                         /* (the list: KNOB BANK leaves it) */
     jr_hot = jr_first_knob();
     ui_say("KNOBS: ", pn->pg[jr_page].name);
 }
@@ -1093,8 +1092,9 @@ static void yei_manual(void)
     jr_caught_gen = jr_load_gen;
 }
 
-/* the pads the framework keeps on every synth, whatever the panel's table holds there (yei_panel.h): pad 1 KNOBS, pad
- * 16 TAP (0.4: TAP TEMPO; pad 3 up to 0.6, which is now the synth's own; SYNTH, 16 before, is SEQ PLAY / SEQ REC) */
+/* the pad the framework keeps on every synth, whatever the panel's table holds there (yei_panel.h): 16, TAP (0.4: TAP
+ * TEMPO; pad 3 up to 0.6). (0.6, JJ) Pads 1 (KNOBS before: KNOB BANK's alone now) and 3 are the synth's own; SYNTH, 16
+ * before, is SEQ PLAY / SEQ REC */
 /* (Yei 0.3, QA YEI-L-01) a pad that would load another preset (or the same again) over an unsaved edit (the asterisk):
  * the first tap only warns, a second tap of the same pad within 2 s goes (an edit is never lost to a stray tap on the
  * pad row; < > and Program Change load at once, as before). 1: go */
@@ -1119,8 +1119,9 @@ static int jr_pad_go(uint32_t p)
 #define JR_MSG_MS 2500u                       /* (0.3.1, JJ: 1.5 s was short) */
 #define JR_PAD_TAP 15u                          /* (0.6: pad 16; pad 3 before) */
 /* TAP: from the third tap the tempo of the taps (the last 4; 2 s without one starts over), as LIVEnPERF's GLO TAP
- * (ui_layer.c glo_tap); the arpeggio and the delay follow G_BPM. An external MIDI clock leads: said so */
-static void jr_tap(void)
+ * (ui_layer.c glo_tap); the arpeggio and the delay follow G_BPM. An external MIDI clock leads: said so. (0.6) now: when
+ * the finger came down (smk_input.h SMK_TAP_*), not when the screen's loop got to it: the tempo was off by its frames */
+static void jr_tap(uint32_t now)
 {
     static uint32_t tap[4];
     static uint8_t ntap;
@@ -1130,18 +1131,18 @@ static void jr_tap(void)
         ui_message("TAP: CLK IS EXT");
         return;
     }
-    if (n && fm1_ms - tap[n - 1u] > 2000u)
+    if (n && now - tap[n - 1u] > 2000u)
         n = 0;
     if (n == 4u) {
         for (i = 0; i < 3u; i++)
             tap[i] = tap[i + 1u];
         n = 3;
     }
-    tap[n++] = fm1_ms;
+    tap[n++] = now;
     ntap = (uint8_t)n;
     if (n >= 3u && tap[n - 1u] != tap[0]) {
-        song.g[G_BPM] = (int16_t)clamp((int32_t)(60000u * (n - 1u) / (tap[n - 1u] - tap[0])), GP[G_BPM].min,
-                                       GP[G_BPM].max);
+        uint32_t d = tap[n - 1u] - tap[0];              /* (to the nearest BPM; it cut the fraction off: 119 for 120) */
+        song.g[G_BPM] = (int16_t)clamp((int32_t)((60000u * (n - 1u) + d / 2u) / d), GP[G_BPM].min, GP[G_BPM].max);
         fmt_int(b, song.g[G_BPM]);
         str_cpy(b + str_len(b), " BPM", 5);
         ui_say("TAP ", b);
@@ -1149,7 +1150,7 @@ static void jr_tap(void)
         ui_message(n == 1u ? "TAP ." : "TAP . .");
     }
 }
-static const yei_pad_t JR_PAD_FW = {"TAP", YEI_PAD_PERF, "TAP"};
+static const yei_pad_t JR_PAD_FW = {"TAP", YEI_PAD_RED, "TAP"};
 static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
 {
     return p == JR_PAD_TAP ? &JR_PAD_FW : &pn->pad[p & 15u];
@@ -1250,11 +1251,8 @@ static void jr_pad(uint32_t p)
         }
         return;
     }
-    if (p == 0u)                                        /* KNOBS: the knob page */
-        jr_page_next();
-    else if (p == JR_PAD_TAP) {                         /* (0.4, JJ) TAP TEMPO: the arpeggio's tempo from the taps */
-        jr_tap();
-    }
+    if (p == JR_PAD_TAP)                                /* (0.4, JJ) TAP TEMPO: the arpeggio's tempo from the taps (from */
+        jr_tap(fm1_ms);                                 /* the pad itself: jr_poll, with the time of each) */
     else if (!pn->pad[p & 15u].name)                    /* a free pad: nothing */
         return;
     else if (pn->pad_press)
@@ -1659,7 +1657,7 @@ static int jr_seq_guard(uint32_t *pressed)
 static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
 {
     int on = jr_active();
-    uint32_t hits, k, p;
+    uint32_t hits, k, p, nt, tt[4];
     static const yei_panel_t *ml_pn;                    /* (0.5, QA M-1) MIDI LEARN ends with another synth */
     if (ui.ml.on && ml_pn && ml_pn != jr_pn()) {
         ml_off();
@@ -1670,9 +1668,14 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     smk_k1_jr = (uint8_t)on;
     smk_pad_fn = jr_pad_fns();
     smk_pad_jr = (uint8_t)on;
+    smk_pad_tap = on && !jr_patch && !jr_write ? JR_PAD_TAP + 1u : 0u;
     k = fm1__lock();
     hits = smk_pad_hits;
     smk_pad_hits = 0;
+    nt = smk_tap_n;
+    smk_tap_n = 0;
+    for (p = 0; p < nt; p++)
+        tt[p] = smk_tap_ms[p];
     fm1__unlock(k);
     if (!on) {
         if (jr_was)
@@ -1702,7 +1705,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     }
     jr_buttons(pressed);
     jr_polled = 1;
-    if (*kb) {                                          /* KNOB BANK: the same as pad 1 */
+    if (*kb) {                                          /* KNOB BANK: the knobs' next page */
         jr_page_next();
         *kb = 0;
     }
@@ -1757,8 +1760,12 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
         *pressed &= ~(1u << panel.btn[B_OCTUP]);
     }
     for (p = 0; hits; p++, hits >>= 1)
-        if (hits & 1u)
+        if ((hits & 1u) && !(p == JR_PAD_TAP && nt))
             jr_pad(p);
+    for (p = 0; p < nt; p++) {                          /* TAP: each press with its time */
+        jr_tap(tt[p]);
+        ui.force = 1;
+    }
     jr_glide_run();                                     /* (the knobs' values on their way) */
     ypn_poll();                                         /* (0.5: the switches: glide, let go when edited) */
     jr_knobs();
@@ -1772,14 +1779,10 @@ static void jr_rgb(uint32_t c, uint32_t pct, uint8_t *q)   /* 0xRRGGBB at pct % 
     q[2] = (uint8_t)((c & 255u) * pct / 100u);
 }
 
-static uint32_t jr_888(uint16_t c)                      /* RGB565 -> 0xRRGGBB */
-{
-    uint32_t r = c >> 11, g = (c >> 5) & 63u, b = c & 31u;
-    return (r << 3 | r >> 2) << 16 | (g << 2 | g >> 4) << 8 | (b << 3 | b >> 2);
-}
-
-/* pad p's LED (0xRRGGBB, as lit): each switch in its section's colour, full when on, a tenth when off (a free pad
- * dark); the PATCH / WRITE layers' too. The PADS page draws the same (jr_center_pads) */
+/* pad p's LED (0xRRGGBB, as sent; *lit its light, 0 dark .. 100): the synth's colour at the light its pad_lit gives
+ * (yei_panel.h: the rule), TAP red, always full; (0.6, JJ) dark is dark (it was a tenth: the least of two options looked
+ * like an off), a free pad too. The PATCH / WRITE layers': the chosen full, what there is to choose a tenth. The PADS page
+ * draws the same (jr_center_pads) */
 static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
 {
     static const uint32_t PURPLE = 0x9646FF, RED = 0xFF0000;
@@ -1803,20 +1806,14 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
         }
         if (k >= n)
             c = 0, pct = 0;
-    } else if (p == 0u) {                               /* KNOBS (0.3.1, JJ: back to 0.2's): the page's colour, as its */
-        const yei_page_t *pg = &pn->pg[jr_page % 3u];   /* bars on screen (FX its own stronger one), PADS the synth's */
-        c = jr_pads || pn->engi == ENGI_JUNO ? JR_LIST_COL[jr_list_cur(TSEL)] : pg->padcol ? pg->padcol : jr_888(pg->col);   /* (JJ, 0.4: PADS
-                                                         * in the synth's colour; 0.5, JJ: the J-106's always its blue) */
-        pct = 1;
-    } else if (p == JR_PAD_TAP) {                       /* (0.4) TAP: white, dim (a function, not a switch) */
-        c = YEI_PAD_PERF;
-        pct = 0;
     } else {
-        c = pn->pad[p].col;
-        pct = pn->pad_lit ? (uint32_t)pn->pad_lit((int)p) : 0u;
+        c = jr_pad_def(pn, p)->col;
+        pct = p == JR_PAD_TAP ? 1u : pn->pad_lit ? (uint32_t)pn->pad_lit((int)p) : 0u;
+        if (!pct)
+            c = 0;
     }
-    jr_rgb(c, pct == 0u ? 10u : pct == 1u ? 100u : pct > 100u ? 100u : pct, q);
-    *lit = pct != 0u;
+    *lit = pct == 1u || pct > 100u ? 100u : pct;
+    jr_rgb(c, *lit ? *lit : 10u, q);
     return (uint32_t)q[0] << 16 | (uint32_t)q[1] << 8 | q[2];
 }
 /* the pad LEDs (ui_input.c smk_leds) */
@@ -2303,7 +2300,7 @@ static void jr_center_patch(void)
 }
 
 /* (Yei 0.3) the PADS page: the 16 pads as two rows of 8 (as on the keyboard), each a square in the colour its LED
- * shows now (jr_pad_col; ux-pads-0.3 section 4): lit (a brightness too: RANGE, KNOBS, LFO WAVE) filled, off its 1 px
+ * shows now (jr_pad_col): lit filled (a step of several, RANGE, LFO WAVE ..: the light the LED gives), off its 1 px
  * outline in the pad's colour; a free pad a gray outline. Its label under it (yei_pad_t.lab, else its name; two words:
  * a line each) in light gray, whatever the state. The line on top: the knob of the page the knobs edit (the one shown
  * before PADS), as on the other pages */
@@ -2319,10 +2316,13 @@ static void jr_center_pads(const yei_panel_t *pn)
         const char *s = pd->lab ? pd->lab : pd->name;
         int32_t x = (int32_t)(p % 8u) * 30, y = 24 + (int32_t)(p / 8u) * 43, sp = -1, i;
         char b[12];
-        c = jr_pad_col(pn, p, &lit);
-        if (!lit)
-            c = pd->col ? pd->col : 0x404046u;          /* (off: the outline in its colour; free: gray) */
-        cv_rrect(x + 6, y, 18, 18, 4, RGB(c >> 16 & 255u, c >> 8 & 255u, c & 255u), JR_BLACK);
+        uint8_t q[3];
+        (void)jr_pad_col(pn, p, &lit);
+        c = pd->col ? pd->col : 0x404046u;              /* (off: the outline in its colour; free: gray) */
+        for (i = 0; i * i < (lit ? (int32_t)lit : 100) * 100; i++)   /* (the LED's light in the screen's codes, gamma 2) */
+            ;
+        jr_rgb(c, (uint32_t)i, q);
+        cv_rrect(x + 6, y, 18, 18, 4, RGB(q[0], q[1], q[2]), JR_BLACK);
         if (!lit)                                       /* (0.4, QA R-03: 18 px, two label lines fit both rows) */
             cv_rrect(x + 7, y + 1, 16, 16, 3, JR_BLACK, JR_BLACK);
         if (!s)

@@ -9,8 +9,9 @@
  * LEVEL, DCO K5 up to 0.5; 0.6: the last FX knob as on every synth, P_ITYPE, INSERT, in its old place) and the
  * globals G_RTYPE (with its size and damping fixed per type), G_JDTYPE, G_JDTIME (fx.c jr_delay).
  * No sequencer (Yei): SEQ is VIBRATO, a switch (0.5); the arpeggio is the ARP and SCALE buttons', the chorus pads
- * 9..12's (and the FX faders'). Pad 14 GLIDE (on / off, the time on DCO K6 PORTA), 15 UNISON (POLY <-> UNISON), (0.6) 3
- * TOUCH (the keys' velocity on / off); pad 16 is the framework's (TAP), HOLD the NOTE REPEAT button's. */
+ * 9..12's (and the FX faders'). Pad 14 GLIDE (on / off, the time on DCO K6 PORTA), 15 UNISON (POLY <-> UNISON), (0.6) 1
+ * HPF (the 106's four positions, VCF K6's), 3 TOUCH (the keys' velocity on / off); pad 16 is the framework's (TAP), HOLD
+ * the NOTE REPEAT button's. */
 #include "yei_panels_common.h"
 /* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
  * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
@@ -18,9 +19,7 @@
 #define J6_COL1 RGB(152, 184, 233)   /* #98b8e9 */
 #define J6_COLFX RGB(68, 126, 215)   /* #447ed7 */
 #define J6_COLLFO RGB(202, 219, 244)   /* #cadbf4 */
-#define J6_PA 0x0065FFu                 /* Yei 0.3 (ux-pads-0.3 section 4): the synth's pads full, the chorus and the */
-#define J6_PL 0x8CBAFFu                 /* LFO light; KNOBS RANGE (and the framework's) white, YEI_PAD_PERF */
-#define J6_PC 0x263BFFu                 /* (the FX page's KNOBS colour, as before) */
+#define J6_PA 0x0065FFu                 /* (0.6: every pad of a synth is its one colour) */
 
 /* WAVE (E0: 0 SAW, 1 PLS, 2 S+P, 3 OFF) from the PULSE and SAW switches */
 static void j6_wave(int saw, int pls) { yei_put(TSEL, P_E0, saw && pls ? 2 : saw ? 0 : pls ? 1 : 3); }
@@ -47,6 +46,10 @@ static void j6_pad(int p)
     int32_t w = t->p[P_E0];
     int saw = w == 0 || w == 2, pls = w == 1 || w == 2;
     switch (p) {
+    case 0:                                             /* HPF: 0 (the bass boost) -> 1 (flat) -> 2 -> 3 */
+        yei_put(t, P_E6, (t->p[P_E6] + 1) & 3);
+        ui_say("HPF ", N_JUNO_HPF[t->p[P_E6] & 3]);
+        break;
     case 1: {                                           /* RANGE: 16' -> 8' -> 4' -> 16' */
         int32_t r = (j6_range(t) + 1) % 3;
         yei_put(t, P_TRANS, r == 0 ? -12 : r == 1 ? 0 : 12);
@@ -74,10 +77,12 @@ static void j6_pad(int p)
         ui_say("PWM ", lfo ? "MAN" : "LFO");
         break;
     }
-    case 6:
-        yei_put(t, P_ED_FLT, clamp(-t->p[P_ED_FLT], -64, 63));
+    case 6: {                                           /* (0.6) the amount at 0 (61 presets): + <-> the least -, so the */
+        int32_t e = t->p[P_ED_FLT];                     /* pad does something: the light, the knob's way (it did nothing) */
+        yei_put(t, P_ED_FLT, e == 0 ? -1 : e == -1 ? 0 : clamp(-e, -64, 63));
         ui_say("ENV ", t->p[P_ED_FLT] < 0 ? "-" : "+");
         break;
+    }
     case 7:
         yei_put(t, P_FTYPE, !t->p[P_FTYPE]);
         ui_say("VCA ", t->p[P_FTYPE] ? "GATE" : "ENV");
@@ -105,18 +110,16 @@ static int j6_lit(int p)
     const track_t *t = TSEL;
     int32_t w = t->p[P_E0];
     switch (p) {
-    case 1: {                                           /* RANGE: 16' dim, 8' half, 4' full */
-        int32_t r = j6_range(t);
-        return r == 0 ? 33 : r == 1 ? 67 : 1;
-    }
+    case 0: return ypn_step((uint32_t)t->p[P_E6] & 3u, 4);
+    case 1: return ypn_step((uint32_t)j6_range(t), 3);  /* 16' 8' 4' */
     case 2: return velo_get(0) != VELO_OFF;
     case 3: return w == 1 || w == 2;
     case 4: return w == 0 || w == 2;
-    case 5: return jr_pwm_lfo(t);
-    case 6: return t->p[P_ED_FLT] >= 0;
-    case 7: return !t->p[P_FTYPE];
+    case 5: return ypn_step(jr_pwm_lfo(t) != 0, 2);     /* MAN, LFO: two options, none an off: the least, full */
+    case 6: return ypn_step(t->p[P_ED_FLT] >= 0, 2);    /* -, + */
+    case 7: return ypn_step(!t->p[P_FTYPE], 2);         /* GATE, ENV */
     case 8: case 9: case 10: case 11: return t->p[P_CHOR] == (int32_t)(p - 8);
-    case 12: return t->p[P_LTRIG] != 0;
+    case 12: return ypn_common_lit(t, 12, 12);
     case 13: return t->p[P_GLIDE] != 0;
     case 14: return t->p[P_VOICE] == V_UNISON;
     default: return 0;
@@ -146,18 +149,16 @@ const yei_panel_t YEI_P106 = {
         {"VCF", J6_COL0,
          {{"FRQ", "FREQ", P_E4, 0, 0}, {"RES", "RES", P_E5, 0, 0}, {"ENV", "ENV", YEI_K_ENV, 0, 0},
           {"KYB", "KYBD", P_E7, 0, 0}, {"LFO", "VCF LFO", P_LD_FLT, 0, 0}, {"HPF", "HPF", P_E6, 1, 0},
-          {"RTE", "LFO RATE", P_LRATE, 0, J6_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, J6_COLLFO}},
-         J6_PA},
+          {"RTE", "LFO RATE", P_LRATE, 0, J6_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, J6_COLLFO}}},
         {"DCO", J6_COL1,
          {{"LFO", "DCO LFO", P_LD_PIT, 0, 0}, {"PWM", "PWM", YEI_K_PWM, 0, 0}, {"SUB", "SUB", P_E2, 0, 0},
           {"NOI", "NOISE", P_E3, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, J6_COLFX}, {"POR", "PORTA", P_GLIDE, 0, 0},
-          {"TUN", "TUNE", YEI_K_TUNE, 0, 0}, {"", "", 0, 0, 0}},
-         J6_PL},
-        {"FX", J6_COLFX, YEI_FX_KNOBS, J6_PC},
+          {"TUN", "TUNE", YEI_K_TUNE, 0, 0}, {"", "", 0, 0, 0}}},
+        {"FX", J6_COLFX, YEI_FX_KNOBS},
     },
-    {{"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"TOUCH", YEI_PAD_PERF, "TCH"}, {"PULSE", J6_PA, "PULS"}, {"SAW", J6_PA},
-     {"PWM", J6_PA}, {"ENV +/-", J6_PA}, {"VCA", J6_PA}, {"CHORUS OFF", J6_PL, "CHO OFF"},
-     {"CHORUS I", J6_PL, "CHO I"}, {"CHORUS II", J6_PL, "CHO II"}, {"CHORUS I+II", J6_PL, "CHO I+II"},
-     {"LFO TRIG", J6_PL}, {"GLIDE", J6_PA, "GLID"}, {"UNISON", J6_PA, "UNI"}, YEI_PAD_FREE},
+    {{"HPF", J6_PA}, {"RANGE", J6_PA, "RNG"}, {"TOUCH", J6_PA, "TCH"}, {"PULSE", J6_PA, "PULS"}, {"SAW", J6_PA},
+     {"PWM", J6_PA}, {"ENV +/-", J6_PA}, {"VCA", J6_PA}, {"CHORUS OFF", J6_PA, "CHO OFF"},
+     {"CHORUS I", J6_PA, "CHO I"}, {"CHORUS II", J6_PA, "CHO II"}, {"CHORUS I+II", J6_PA, "CHO I+II"},
+     {"LFO TRIG", J6_PA}, {"GLIDE", J6_PA, "GLID"}, {"UNISON", J6_PA, "UNI"}, YEI_PAD_FREE},
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
 };

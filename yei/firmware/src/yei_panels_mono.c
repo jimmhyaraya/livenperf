@@ -10,7 +10,7 @@
  *            FX:     J-106's
  *   Changed from the design, to what the engine has: K3 (the design's INTERVAL) is PULSE WIDTH (P_ED_FX,
  *   eng_ladder.c ladder_shape: the PULSE wave's width, 5.0 = square).
- *   PADS     KNOBS RANGE VIBRATO (0.6: LFO > PITCH on / off, the depth kept) | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
+ *   PADS     DRIVE (0.6: the mixer's, OSC K8, on / off, the amount kept) RANGE VIBRATO (0.6: LFO > PITCH on / off, the depth kept) | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
  *            OSC 2 +7 +12 -12 (its interval; the lit one again: unison) | LEGATO (on: MONO legato, off: MONO, each
  *            note retriggered; J-MINI is never POLY: every preset of group M loads MONO or LEGATO, eng_ladder.c) |
  *            LFO TRIG | OSC 3 (on / off, its level on K6 kept) | LFO WAVE (SINE SAW SQUARE S&H) | (TAP: the framework's)
@@ -23,13 +23,13 @@
 #define YM_COL1 0x8E75u   /* #8fcea8 */
 #define YM_COLFX 0x4D4Eu   /* #4cab71 */
 #define YM_COLLFO 0xBF19u   /* #bae0c9 */
-#define YM_PA 0x00FF64u          /* Yei 0.3 (ux-pads-0.3 section 4): the synth's pads full, OSC 2 and the LFO light */
-#define YM_PL 0x8CFFB9u
-#define YM_PC 0x26FF3Au          /* (the FX page's KNOBS colour, as before) */
+#define YM_PA 0x00FF64u          /* the synth's pads */
 
 static ypn_keep_t ym_o3;                         /* the level OSC 3 (pad 14) puts back (this load's, YEI-P-13) */
 static ypn_keep_t ym_vib;                        /* .. the depth VIBRATO (pad 3) does */
 #define YM_VIB_DEF 3                             /* .. with none kept */
+static ypn_keep_t ym_drv;                        /* .. the amount DRIVE (pad 1) does */
+#define YM_DRV_DEF 64
 
 static void ymono_press(int p)
 {
@@ -39,7 +39,9 @@ static void ymono_press(int p)
     static const char *const IVN[3] = {"+7", "+12", "-12"};
     if (ypn_common_pad(t, p, 12))
         return;
-    if (p == 2) {
+    if (p == 0) {
+        ypn_switch(t, P_E7, &ym_drv, YM_DRV_DEF, "DRIVE ");
+    } else if (p == 2) {
         ypn_switch(t, P_LD_PIT, &ym_vib, YM_VIB_DEF, "VIBRATO ");
     } else if (p >= 3 && p <= 6) {              /* OSC 1's wave */
         yei_put(t, P_E0, p - 3);
@@ -66,6 +68,8 @@ static int ymono_lit(int p)
     int c = ypn_common_lit(t, p, 12);
     if (c >= 0)
         return c;
+    if (p == 0)
+        return t->p[P_E7] != 0;
     if (p == 2)
         return t->p[P_LD_PIT] != 0;
     if (p >= 3 && p <= 6)
@@ -103,18 +107,18 @@ const yei_panel_t YEI_PMONO = {
         {"OSC", YM_COL0, {{"W2", "OSC 2 WAVE", YEI_K_W2, 1, 0}, {"DLY", "LFO DELAY", P_LFADE, 0, YM_COLLFO},
                            {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"DTN", "DETUNE", P_E2, 0, 0},
                            {"O2", "OSC 2 LEVEL", P_E3, 0, 0}, {"O3", "OSC 3 LEVEL", P_E4, 0, 0},
-                           {"GLI", "GLIDE", P_GLIDE, 0, 0}, {"DRV", "MIXER DRIVE", P_E7, 0, 0}}, YM_PA},
+                           {"GLI", "GLIDE", P_GLIDE, 0, 0}, {"DRV", "MIXER DRIVE", P_E7, 0, 0}}},
         {"FILTER", YM_COL1, {{"CUT", "CUTOFF", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
                               {"ENV", "CONTOUR", P_ED_FLT, 2, 0}, {"MOD", "LFO > FILTER", P_LD_FLT, 0, 0},
                               {"RTE", "LFO RATE", P_LRATE, 0, YM_COLLFO}, {"VIB", "LFO > PITCH", P_LD_PIT, 0, YM_COLLFO},
-                              {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"INS", "INSERT", P_ITYPE, 1, YM_COLFX}}, YM_PL},
-        YEI_FX_PAGE_C(YM_COLFX, YM_PC),
+                              {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"INS", "INSERT", P_ITYPE, 1, YM_COLFX}}},
+        YEI_FX_PAGE_C(YM_COLFX),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"VIBRATO", YM_PL, "VIB"}, {"SAW", YM_PA}, {"TRI", YM_PA},
-        {"SQR", YM_PA}, {"PULSE", YM_PA, "PULS"}, {"GLIDE", YM_PA, "GLID"}, {"OSC 2 +7", YM_PL, "OSC 2+7"},
-        {"OSC 2 +12", YM_PL, "OSC 2+12"}, {"OSC 2 -12", YM_PL, "OSC 2-12"}, {"LEGATO", YM_PA, "LEG"},
-        {"LFO TRIG", YM_PL}, {"OSC 3", YM_PA}, {"LFO WAVE", YM_PL}, YEI_PAD_FREE,
+        {"DRIVE", YM_PA, "DRV"}, {"RANGE", YM_PA, "RNG"}, {"VIBRATO", YM_PA, "VIB"}, {"SAW", YM_PA}, {"TRI", YM_PA},
+        {"SQR", YM_PA}, {"PULSE", YM_PA, "PULS"}, {"GLIDE", YM_PA, "GLID"}, {"OSC 2 +7", YM_PA, "OSC 2+7"},
+        {"OSC 2 +12", YM_PA, "OSC 2+12"}, {"OSC 2 -12", YM_PA, "OSC 2-12"}, {"LEGATO", YM_PA, "LEG"},
+        {"LFO TRIG", YM_PA}, {"OSC 3", YM_PA}, {"LFO WAVE", YM_PA}, YEI_PAD_FREE,
     },
     .pad_press = ymono_press,
     .pad_lit = ymono_lit,

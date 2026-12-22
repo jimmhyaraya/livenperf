@@ -48,7 +48,20 @@
   are on pad 3 (below) or on their knobs and pads. SEQ is unchanged.
 
 **Pads, faders, screen**
-- **TAP is pad 16** on every synth (pad 3 before). The SYNTH pad is gone: SEQ PLAY / SEQ REC change synth.
+- **TAP is pad 16** on every synth (pad 3 before), red and always lit, and works as a button: a soft tap and a hard one
+  count alike, from the moment the finger comes down (before, it was taken up to some 25 ms later, as the screen got to
+  it, and the tempo's fraction was cut off: 119 for 120). The SYNTH pad is gone: SEQ PLAY / SEQ REC change synth.
+- **Pad 1 is a function of each synth** (KNOBS before: the page of knobs is the KNOB BANK button's): J-106 HPF (its four
+  positions), J-MINI DRIVE, J-PRO MONO, J-FISA, J-C80 and J-B3 TREMOLO, J-CZ1 and J-8 CHORUS, J-BEAT SNAP, J-DX7 MOD TIME
+  (SHORT, NORMAL, LONG), J-OBX GLIDE.
+- **The pads' light says the state**, the same way on every synth: off is dark and on is full; two options, least and
+  full; three, least, middle and full; more, even steps; an OFF among them is dark. J-CZ1's DCW ENV, J-8's 24 DB, J-OBX's
+  4 POLE, LFO TRIG and J-106's PWM, ENV +/- and VCA have two options and no off, so they are never dark now. J-DX7's
+  operators are full when on (a modulator was dimmer than a carrier: the message says which). J-BEAT's drums are always lit.
+- **No white pads**: all of a synth's pads are its one colour. J-DX7's, J-OBX's and J-FISA's are deeper on the LEDs, where
+  they looked white (J-FISA's: TAP's red).
+- J-106's **ENV +/-** does something when the filter's ENV is at 0 (61 of its presets): it was dead there.
+- The **UNISON** pad, off again, brings a MONO sound back to MONO (it left it in POLY).
 - **Pad 3 is a function of each synth**, one that no other pad or button has: J-106 TOUCH (the keys' velocity off, as
   the Juno-106, or on with the curve of MENU > VELO; the keyboard's setting, not the sound's), J-MINI, J-CZ1 and J-DX7
   VIBRATO, J-PRO UNISON (it had lost its switch), J-FISA and J-OBX CHORUS, J-C80 LAYER (I alone, II alone, both), J-B3

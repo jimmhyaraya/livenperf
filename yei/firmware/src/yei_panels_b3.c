@@ -7,7 +7,7 @@
  *            ROTARY:  ROTARY (OFF SLOW FAST), VIB DEPTH (LFO > PITCH), VIB RATE, CHORUS (the send), REVERB (the send),
  *                     TREMOLO (LFO > AMP), SPREAD, TUNE
  *            FX:      J-106's
- *   PADS     KNOBS RANGE DRIVE (0.6: the amplifier's, BARS K7, on / off, the amount kept) | PERC (on / off, the kind kept: 2ND first) | ROTARY (OFF -> SLOW ->
+ *   PADS     TREMOLO (0.6: LFO > AMP on / off, its depth, ROTARY K6, kept) RANGE DRIVE (0.6: the amplifier's, BARS K7, on / off, the amount kept) | PERC (on / off, the kind kept: 2ND first) | ROTARY (OFF -> SLOW ->
  *            FAST) | BASS (an octave down, MONO legato; again: back, POLY) | VIB ON | 7 registrations: FULL GOSPEL BLUES
  *            JAZZ (3BAR) ROCK SMOOTH FLUTE (each puts SUB / BODY / TOP back to 0) | CHORUS ON | (TAP: the framework's)
  *   SEQ      ROTARY SPEED, a switch: SLOW <-> FAST (from OFF: FAST) */
@@ -18,17 +18,14 @@
 #define YB_COL1 0xCD71u   /* #ceac8f */
 #define YB_COLFX 0xABC9u   /* #ab784c */
 #define YB_COLLFO 0xE677u   /* #e0ccba */
-#define YB_PA 0xFF8C1Eu          /* the synth's pads full, the registrations light */
-#define YB_PL 0xFFC88Cu
-#define YB_PC 0xFF7A26u
+#define YB_PA 0xFF8C1Eu          /* the synth's pads */
 #define YB_VIB_DEF 2             /* VIB ON with no depth kept */
-#define YB_CHO_DEF 64            /* CHORUS ON with no amount kept */
 #define YB_DRV_DEF 80            /* DRIVE on with no amount kept */
 
 /* pads 8..14 (7..13): the registrations (DRW_REG): FULL GOSPEL BLUES JAZZ ROCK SMOOTH FLUTE */
 static const uint8_t YB_REG[7] = {15, 6, 5, 4, 7, 3, 0};
 static const char *const YB_REGN[7] = {"FULL", "GOSPEL", "BLUES", "JAZZ", "ROCK", "SMOOTH", "FLUTE"};
-static ypn_keep_t yb_vib, yb_perc, yb_cho, yb_drv;
+static ypn_keep_t yb_vib, yb_perc, yb_drv;
 
 static void yb3_press(int p)
 {
@@ -37,6 +34,9 @@ static void yb3_press(int p)
     if (ypn_common_pad(t, p, -1))
         return;
     switch (p) {
+    case 0:
+        ypn_tremolo(t);
+        break;
     case 2:
         ypn_switch(t, P_E6, &yb_drv, YB_DRV_DEF, "DRIVE ");
         break;
@@ -58,7 +58,7 @@ static void yb3_press(int p)
         ypn_switch(t, P_LD_PIT, &yb_vib, YB_VIB_DEF, "VIBRATO ");
         break;
     case 14:                                    /* CHORUS ON */
-        ypn_switch(t, P_CHOR, &yb_cho, YB_CHO_DEF, "CHORUS ");
+        ypn_chorus(t);
         break;
     default:
         if (p >= 7 && p <= 13) {
@@ -79,9 +79,10 @@ static int yb3_lit(int p)
     if (c >= 0)
         return c;
     switch (p) {
+    case 0: return t->p[P_LD_AMP] != 0;
     case 2: return t->p[P_E6] != 0;
     case 3: return t->p[P_E4] != 0;
-    case 4: return t->p[P_E7] == 2 ? 1 : t->p[P_E7] ? 50 : 0;
+    case 4: return ypn_off_step((uint32_t)clamp(t->p[P_E7], 0, 2), 3);   /* OFF, SLOW, FAST */
     case 5: return t->p[P_TRANS] < 0 && t->p[P_VOICE] == V_LEGATO;
     case 6: return t->p[P_LD_PIT] != 0;
     case 14: return t->p[P_CHOR] != 0;
@@ -108,17 +109,17 @@ const yei_panel_t YEI_PB3 = {
         {"BARS", YB_COL0, {{"REG", "REGISTRATION", P_E0, 1, 0}, {"SUB", "SUB 16' 5'", P_E1, 2, 0},
                             {"BDY", "BODY 8' 4'", P_E2, 2, 0}, {"TOP", "TOP", P_E3, 2, 0},
                             {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
-                            {"DRV", "DRIVE", P_E6, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, YB_COLFX}}, YB_PA},
+                            {"DRV", "DRIVE", P_E6, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, YB_COLFX}}},
         {"ROTARY", YB_COL1, {{"ROT", "ROTARY", P_E7, 1, 0}, {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0},
                               {"RTE", "VIB RATE", P_LRATE, 0, YB_COLLFO}, {"CHO", "CHORUS", P_CHOR, 0, 0},
                               {"REV", "REVERB", P_REV, 0, YB_COLFX}, {"TRM", "TREMOLO", P_LD_AMP, 0, 0},
-                              {"SPR", "SPREAD", P_SPRD, 0, 0}, {"TUN", "TUNE", YEI_K_TUNE, 2, 0}}, YB_PL},
-        YEI_FX_PAGE_C(YB_COLFX, YB_PC),
+                              {"SPR", "SPREAD", P_SPRD, 0, 0}, {"TUN", "TUNE", YEI_K_TUNE, 2, 0}}},
+        YEI_FX_PAGE_C(YB_COLFX),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"DRIVE", YB_PA, "DRV"}, {"PERC", YB_PA},
-        {"ROTARY", YB_PA, "ROT"}, {"BASS", YB_PA, "BAS"}, {"VIB ON", YB_PA, "VIB"}, {"FULL", YB_PL}, {"GOSPEL", YB_PL, "GOS"},
-        {"BLUES", YB_PL, "BLU"}, {"JAZZ", YB_PL, "JAZ"}, {"ROCK", YB_PL, "RCK"}, {"SMOOTH", YB_PL, "SMO"}, {"FLUTE", YB_PL, "FLU"},
+        {"TREMOLO", YB_PA, "TRM"}, {"RANGE", YB_PA, "RNG"}, {"DRIVE", YB_PA, "DRV"}, {"PERC", YB_PA},
+        {"ROTARY", YB_PA, "ROT"}, {"BASS", YB_PA, "BAS"}, {"VIB ON", YB_PA, "VIB"}, {"FULL", YB_PA}, {"GOSPEL", YB_PA, "GOS"},
+        {"BLUES", YB_PA, "BLU"}, {"JAZZ", YB_PA, "JAZ"}, {"ROCK", YB_PA, "RCK"}, {"SMOOTH", YB_PA, "SMO"}, {"FLUTE", YB_PA, "FLU"},
         {"CHORUS", YB_PA, "CHO"}, YEI_PAD_FREE,
     },
     .pad_press = yb3_press,

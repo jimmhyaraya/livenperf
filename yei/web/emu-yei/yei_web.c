@@ -77,6 +77,8 @@ enum { SMK_BTN_KNOB_BANK = 0, SMK_BTN_FADER_BANK = 1, SMK_BTN_LEFT = 2, SMK_BTN_
 static const uint8_t SMK_WHITE_NOTE[SMK_NPAD] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 static volatile uint8_t smk_pad_jr, smk_k1_jr, smk_pad_grid, smk_pad_piano;
 static volatile uint16_t smk_pad_hits, smk_pad_fn;
+static volatile uint8_t smk_pad_tap, smk_tap_n;
+static volatile uint32_t smk_tap_ms[4];
 #define SMK_PAD_OF_WHITE(w) (smk_pad_grid ? (w) : (w) < 8u ? (w) + 8u : (w) - 8u)
 #define SMK_WHITE_OF_PAD(p) (smk_pad_grid ? (p) : (p) < 8u ? (p) + 8u : (p) - 8u)
 static const int8_t SMK_PIANO_NOTE[SMK_NPAD] = {7, 9, 11, 12, 14, 16, 18, 19, 8, 10, -1, 13, 15, 17, -1, 20};
@@ -130,6 +132,8 @@ static void smk__padq(uint32_t pad, uint32_t vel)        /* (smk_input.h's) a pa
     uint32_t n, bit;
     if (vel && smk_pad_jr) {
         smk_pad_hits |= (uint16_t)(1u << pad);
+        if (pad + 1u == smk_pad_tap && smk_tap_n < 4u)
+            smk_tap_ms[smk_tap_n++] = fm1_ms;
         return;
     }
     if (vel) {
@@ -607,8 +611,6 @@ EXPORT(web_pad_name) const char *web_pad_name(uint32_t p)
         return p < 8u ? (p < JR_NUSER / 8u ? "PAGE" : "") : "NUMBER";
     if (jr_patch)
         return p < 8u ? "PAGE" : "PRESET";
-    if (p == 0u)
-        return "KNOBS";
     return jr_pad_def(pn, p)->name ? jr_pad_def(pn, p)->name : "";   /* (16 TAP: the framework's) */
 }
 EXPORT(web_knob_name) const char *web_knob_name(uint32_t j)
