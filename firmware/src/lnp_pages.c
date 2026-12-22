@@ -1893,6 +1893,7 @@ UI_SMALL static const char *lnp_u_kind(uint32_t kind)          /* a kind's tag: 
     return kind && kind <= 8u ? BANK_KIND[kind - 1u] : "----";
 }
 static void lnp_u_new(uint32_t k, uint32_t e);
+static void lnp_bun_tried(void);
 UI_SMALL static int lnp_ldst_txt(char *v);
 UI_SMALL static void lnp_new_step(int32_t s)            /* (1.1) NEW SOUND's engine (1.4: KNOB 1 on its screen) */
 {
@@ -1907,6 +1908,7 @@ UI_SMALL static void lnp_u_new(uint32_t k, uint32_t e)  /* (1.1) NEW SOUND in sl
 {
     set_engine_of(TSEL, e);
     apply_preset_to(TSEL, eng_init_pi(e));
+    lnp_bun_tried();
     lnp_uedit = (uint16_t)(k + 1u), open_family(FAM_EDIT);
     ui_say("NEW PRESET ", ENGINES[e]->name);
 }
@@ -2110,6 +2112,7 @@ UI_SMALL static void lnp_bgo(uint32_t v, int load)       /* row v selected; hear
                                                          * the old row; a SAMPLE row without its set: said again,
                                                          * lnp_smp_fb) */
     if (load && v && v < LNP_BN && !is_drum(TSEL) && lnp_btsid() != lnp_bsid(v)) {
+        lnp_bun_tried();
         if (v < LNP_BO) {
             lnp_bgo_quiet(v - 1u);
         } else if (v < LNP_BF) {
@@ -2172,6 +2175,7 @@ UI_SMALL static void lnp_bfix(int first)                 /* the row selected no 
 static struct {
     uint8_t on, t, eng, preset;
     uint8_t cur;                                         /* (2.1, QA fuzz) the bank it was taken in */
+    uint8_t tried;                                       /* (2.4, QA Web G-1) a row loaded over it since */
     uint16_t user;
     int8_t fav;
     int16_t p[P_COUNT];
@@ -2179,7 +2183,7 @@ static struct {
 UI_SMALL static void lnp_bun_take(void)
 {
     const track_t *t = TSEL;
-    lnp_bun.on = (uint8_t)!is_drum(t);
+    lnp_bun.on = (uint8_t)!is_drum(t), lnp_bun.tried = 0;
     lnp_bun.t = (uint8_t)song.sel, lnp_bun.eng = t->eng_req, lnp_bun.preset = t->preset, lnp_bun.user = t->user;
     lnp_bun.fav = fav_at;
     lnp_bun.cur = lnp_cur;
@@ -2221,6 +2225,38 @@ UI_SMALL static void lnp_bun_brw_back(void)
         return;
     lnp_bun_back();
     lnp_bun_take();
+}
+static void lnp_bun_tried(void) { lnp_bun.tried = 1; }
+/* (2.4, QA Web G-1: SAVE held on ALL PRESETS stored the preset only heard there, over the bank's and its edit) the bank
+ * about to be stored: the preset tried given back first, the list on the bank's own row again. 1: it was another one */
+UI_SMALL static int lnp_bun_save(void)
+{
+    uint32_t v;
+    if (!lnp_bun.on || !lnp_bun.tried || lnp_bun.cur != lnp_cur || lnp_show || lnp_stage || ui.home || ui.menu ||
+        cur_page()->graph != GR_BROWSE)
+        return 0;
+    lnp_pon_src = 0, lnp_usub = 0, lnp_act = 0;          /* (PUT IN BANK's places, SEND: closed with it) */
+    lnp_bun_brw_back();
+    if ((v = lnp_btv()) >= LNP_BN)
+        lnp_btype = 0, lnp_lib_eng = 0, v = lnp_btv();   /* (its row not shown by the filters: every preset) */
+    if (v < LNP_BN)
+        lnp_bgo(v, 0);
+    return 1;
+}
+UI_SMALL static int lnp_bun_new(void)
+{
+    return lnp_bun.on && lnp_bnew && !lnp_bsel && !lnp_show && !lnp_stage && !ui.home && !ui.menu &&
+           cur_page()->graph == GR_BROWSE;
+}
+/* the track lent to a USER preset opened with EDIT, or a NEW one, from ALL PRESETS (lnp_uedit), not the bank's: that bank
+ * place is stored as it was (lnp_capture), SAVE held on its pages stores the USER preset alone. NTRK: none */
+UI_SMALL static uint32_t lnp_bun_lent(void)
+{
+    uint32_t t = lnp_bun.t % NTRK, u;
+    if (!lnp_uedit || !lnp_bun.on || !lnp_bun.tried || lnp_bun.cur != lnp_cur || lnp_bun.user == lnp_uedit)
+        return NTRK;
+    u = user_of(&trk[t]);
+    return u + 1u == lnp_uedit || (u >= UP_SLOTS && !up_used(lnp_uedit - 1u)) ? t : NTRK;
 }
 static uint32_t lnp_arm_where(void)                      /* the page, the mode: STAGE, Show, HOME, the menu */
 {
@@ -3731,7 +3767,7 @@ UI_SMALL static int lnp_preset_save(void)
         return 0;                                        /* (2.3.1, the coordinator: BANK PRESETS, the row marked the
                                                           * edited preset the track plays, not one heard: it as well) */
     n = lnp_tsnd[t % 3u];
-    if (n >= LNP_SNDS || lnp_snd_kind(lnp_song(lnp_cur), n) != LNP_SND_PART)
+    if (lnp_bun_lent() != t && (n >= LNP_SNDS || lnp_snd_kind(lnp_song(lnp_cur), n) != LNP_SND_PART))
         return 0;
     k = user_of(TSEL);
     mine = k < UP_SLOTS;
@@ -3744,6 +3780,21 @@ UI_SMALL static int lnp_preset_save(void)
         return 1;
     }
     ui.arm = 0, ui.arm_t = 0;
+    if (lnp_bun_lent() == t) {                           /* (2.4, QA Web G-1: opened from ALL PRESETS: it alone) */
+        char nm[16];
+        k = lnp_uedit - 1u;
+        up_slot_label(l, k);
+        str_cpy(b, "PRESET ", sizeof b);
+        str_cpy(b + 7, l, sizeof b - 7);
+        str_cpy(b + str_len(b), " SAVED", sizeof b - str_len(b));
+        if (up_store(k, lnp_up_name(nm)) != 0 || !up_used(k))
+            str_cpy(b, "STORE FAILED", sizeof b);
+        else
+            TSEL->user = (uint16_t)(k + 1u);
+        lnp_say_saved(b);
+        lnp_gen++;
+        return 1;
+    }
     rc = lnp_store_do(n, t, &ko);
     if (rc == LNP_STO_FULL) {
         lnp_say2("NO FREE USER PRESET", "FREE ONE IN ALL PRESETS");

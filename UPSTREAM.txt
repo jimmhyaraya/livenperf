@@ -804,6 +804,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.4) ui_layers.c layer_title (marked): a message too long beside the layer's name is drawn in its place.
 - (2.4) fx.c fx_buses (marked): the reverb's four lines: the difference to their low-pass clamped to 17 bits before its
   gain (all four full: past 32 bits its sign turned; tests/lnp_ovf24_test.c).
+- (2.4, QA) fx.c track_dist (marked): DRIVE's ramp taken once a sample, out of MULQ12R (which takes its gain twice); mix_part_run
+  (marked): LEVEL and PAN start at the sound's own after silence, as the sends. audio.c audio_voice_look (new, main.c calls it each
+  turn): an automatic write's 10 s counted from the last voice seen.
 - (2.5, Auditor L4 of 2.3) project.c settings_restore (marked): a backup's panel map is not checked any more (it is
   never used, 2.3), so a bad one does not refuse the palette, the lights and the rest; panel_valid, its only user, out.
 - (2.5) project.c settings_write, settings_save, dsu_boot (marked): the user's 16 drum kits (lnp_ukt.h), the settings

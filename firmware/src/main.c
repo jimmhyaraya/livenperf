@@ -421,6 +421,7 @@ UI_SMALL static void fm1_main(void)
 #endif
         ui_draw();
         felucca_dbg.stage = 8;
+        audio_voice_look();                             /* LIVEnPERF 2.4 (audio.c): someone plays: no automatic write */
         if (!lnp_show) {                                /* LIVEnPERF: Show writes nothing to flash */
             autosave_tick();                            /* the working project into flash, when quiet */
 #if FELUCCA_ARRANGER
