@@ -11,8 +11,13 @@
 #include "../../lib/stagedsp/stagedsp.h"
 static volatile uint8_t lnp_hq;                         /* 0 the original, 1 HQ (each block's bit below) */
 static volatile uint8_t lnp_hq_mask = 0xFF;             /* the blocks HQ uses (tests, listening pages) */
+static uint8_t hq_now;                                  /* the audio's own: what this block uses, read once (HQ_BLOCK) */
 enum { HQB_LADDER = 1, HQB_REVERB = 2, HQB_AMP = 4 };
 #define HQ_XF_LOG2 4u
 #define HQ_XF (1u << HQ_XF_LOG2)                        /* blocks: 11.6 ms */
-static inline int hq_want(uint32_t b) { return lnp_hq && (lnp_hq_mask & b); }
+static inline int hq_want(uint32_t b) { return hq_now & b; }
+#define HQ_BLOCK() (hq_now = __atomic_load_n(&lnp_hq, __ATOMIC_RELAXED) ? lnp_hq_mask : 0u)
+#define HQ_SET(v) __atomic_store_n(&lnp_hq, (uint8_t)(v), __ATOMIC_RELAXED)
+#else
+#define HQ_BLOCK() ((void)0)
 #endif

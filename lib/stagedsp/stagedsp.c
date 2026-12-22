@@ -212,6 +212,8 @@ static const float SDS_REV_OUT[2][SDS_REV_LINES] = {
 #define SDS_REV_MOD 14.0f                               /* samples either way */
 #define SDS_REV_LMAX 3500u
 
+#define SDS_REV_FLOOR 3e-7f                              /* -130 dB: a line's sample below it is silence */
+
 void sds_reverb_reset(sds_reverb *r)
 {
     unsigned char *f = (unsigned char *)r;
@@ -227,6 +229,8 @@ void sds_reverb_reset(sds_reverb *r)
 void sds_reverb_scale(sds_reverb *r, float g)
 {
     uint32_t i, j, k;
+    if (r->quiet >= SDS_REV_LMAX)                       /* (empty) */
+        return;
     for (j = 0; j < SDS_REV_LINES; j++) {
         r->lp[j] *= g;
         for (i = 0; i < SDS_REV_LEN; i++)
@@ -341,7 +345,7 @@ void sds_reverb_run(sds_reverb *r, const sds_reverb_par *p, const float *in, flo
             }
         for (j = 0; j < SDS_REV_LINES; j++) {
             float x = v[j] * 0.25f + (s[0][i] * SDS_REV_IN[0][j] + s[1][i] * SDS_REV_IN[1][j]) * 0.70710678f, t = x < 0.0f ? -x : x;
-            x = t < 1e-9f ? 0.0f : x;                   /* (-180 dB: down to silence, no denormals) */
+            x = t < SDS_REV_FLOOR ? 0.0f : x;           /* (down to silence, no denormals) */
             pk = t > pk ? t : pk;
             v[j] = x;
         }
@@ -353,7 +357,7 @@ void sds_reverb_run(sds_reverb *r, const sds_reverb_par *p, const float *in, flo
         for (j = 0; j < SDS_REV_LINES; j++)
             r->g[j] = r->gt[j], r->q[j] = r->qt[j];
     r->w = w + n;
-    r->quiet = pk >= 1e-9f ? 0u : r->quiet >= SDS_REV_LMAX ? SDS_REV_LMAX : r->quiet + n;
+    r->quiet = pk >= SDS_REV_FLOOR ? 0u : r->quiet >= SDS_REV_LMAX ? SDS_REV_LMAX : r->quiet + n;
 }
 
 /* ---- amplifier ----

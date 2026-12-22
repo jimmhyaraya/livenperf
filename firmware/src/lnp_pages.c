@@ -4317,7 +4317,7 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
     case GR_LSET2:                                       /* (1.0) kept with the settings, saved when quiet (project.c) */
         if (slot == 0u)
 #if LNP_HQ
-            lnp_hq = steps > 0;                          /* (lnp_hq.h: at once, notes held on) */
+            HQ_SET(steps > 0);                           /* (lnp_hq.h: at once, notes held on) */
 #else
             lights_lvl = (uint8_t)clamp((int32_t)lights_lvl + (steps > 0 ? 1 : -1), 0, LIGHTS_N - 1);
 #endif

@@ -193,7 +193,7 @@ UI_SMALL static void lights_from_word(uint32_t w)
     knob_accel_off = (uint8_t)((w >> 27) & 1u);  /* menu KNOB ACCEL (2.7): an older word reads ON */
     usb_rate = (uint8_t)(((w >> 28) & 3u) % 3u); /* menu USB RATE (2.7 beta): an older word reads AUTO */
 #if LNP_HQ
-    lnp_hq = (uint8_t)(((w >> 28) & 3u) == 3u);  /* SOUND: an older word, or an FM-1's, reads ORIGINAL */
+    HQ_SET(((w >> 28) & 3u) == 3u);              /* SOUND: an older word, or an FM-1's, reads ORIGINAL */
 #endif
     theme_on = (uint8_t)((w >> 30) & 1u);
     rec_quant_off = (uint8_t)((w >> 31) & 1u);  /* REC screen QUANT (2.7): an older word reads ON */        /* menu COLOR on your theme (2.7, gfx.c): shown once it is there */

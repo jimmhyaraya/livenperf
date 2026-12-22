@@ -821,6 +821,7 @@ static void track_insert(track_t *t, int32_t *b, uint32_t n)
 /* the INSERT at rest at once (mix_part: TYPE turned OFF while the part was silent, its fade never ran) */
 static __attribute__((noinline)) void ins_rest(track_t *t)
 {
+    HQ_AMP_REST(t);                                     /* (HQ: its amplifier too, nothing kept from before) */
     memset(&ins[(uint32_t)(t - trk) % NPART], 0, sizeof(ins_t));
     t->ins_run = 0;
 }
@@ -1450,6 +1451,7 @@ static void mix_block(int32_t *out, uint32_t n)
     int32_t m0, m1, u0, u1, *mix_l = acc[0].l, *mix_r = acc[0].r;
     uint8_t mute;                                       /* (LIVEnPERF 2.2) lnp_mute, read once */
     static int16_t mute_g = 4096;                       /* LIVEnPERF 2.5: the MUTE's gain at the block's end */
+    HQ_BLOCK();                                         /* (the HQ switch, read once: lnp_hq.h) */
     for (i = 0; i < n; i++)
         acc[0].l[i] = acc[0].r[i] = acc[0].sc[i] = acc[0].sd[i] = acc[0].sr[i] = 0;
     {   /* REV / ECHO THROW (2.6): the sends glide to full and back over ~12 ms (17 blocks); set before the hand-off:

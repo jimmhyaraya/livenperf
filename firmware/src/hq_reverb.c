@@ -28,9 +28,9 @@ static const int32_t *hq_rev_in(const int32_t *in, float *hq, uint32_t n)
         return in;
     }
     for (i = 0; i < n; i++) {
-        float x = (float)clamp(in[i], -165000, 165000);
+        float x = (float)clamp(in[i], -165000, 165000);   /* (hq: +-1 a full mix, as stagedsp has it) */
         hq[i] = to == hq_rev_w ? (to ? x : 0.0f) : x * (float)(to ? i + 1u : n - 1u - i) / (float)n;
-        part[i] = (int32_t)(x - hq[i]);
+        part[i] = (int32_t)(x - hq[i]), hq[i] *= 1.0f / 32768.0f;
     }
     i = to == hq_rev_w;
     hq_rev_w = (uint8_t)to;
@@ -79,7 +79,7 @@ static void hq_rev_out(const float *hq, int32_t *wl, int32_t *wr, uint32_t n)
         sds_reverb_run(&hq_rev, &p, hq, l, r, n);
     }
     for (i = 0; i < n; i++) {
-        int32_t a = (int32_t)(l[i] * HQ_REV_LVL), b = (int32_t)(r[i] * HQ_REV_LVL);
+        int32_t a = (int32_t)(l[i] * (32768.0f * HQ_REV_LVL)), b = (int32_t)(r[i] * (32768.0f * HQ_REV_LVL));
         wl[i] += a, wr[i] += b;
         rev_l[i] += a, rev_r[i] += b;                   /* (FREEZE plays these) */
     }

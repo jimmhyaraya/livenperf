@@ -29,7 +29,7 @@ static void hq_amp_pre(const track_t *t, const int32_t *b, uint32_t n)
 {
     uint32_t k = (uint32_t)(t - trk) % NPART, i;
     hq_amp_w0[k] = ins[k].w;
-    if (hq_amp[k].w || hq_amp_on(t))
+    if (hq_amp[k].w || (hq_want(HQB_AMP) && t->p[P_ITYPE] == IT_SOFT))   /* (another TYPE's fade may end in this block) */
         for (i = 0; i < n; i++)
             hq_amp_in[k][i] = (float)b[i] / 32768.0f;
 }
@@ -80,9 +80,11 @@ static void hq_amp_post(const track_t *t, int32_t *b, uint32_t n)
         b[i] = (int32_t)(y + (y < 0.0f ? -0.5f : 0.5f));
     }
 }
+#define HQ_AMP_REST(t) (hq_amp[(uint32_t)((t) - trk) % NPART].w = 0, hq_amp[(uint32_t)((t) - trk) % NPART].up = 0)
 #define HQ_AMP_PRE(t, b, n) hq_amp_pre((t), (b), (n))
 #define HQ_AMP_POST(t, b, n) hq_amp_post((t), (b), (n))
 #else
+#define HQ_AMP_REST(t) ((void)0)
 #define HQ_AMP_PRE(t, b, n) ((void)0)
 #define HQ_AMP_POST(t, b, n) ((void)0)
 #endif
