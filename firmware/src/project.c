@@ -1153,6 +1153,9 @@ UI_SMALL static int settings_write(const persist_t *p)
     lnp_ukt_crc = lnp_ukt_sum();                   /* (LIVEnPERF 2.5) */
     dsu_dirty = 0;
     fav_dirty = 0;
+#if BOARD_SMK37
+    vol_kept = (int16_t)((side_out.vel2[VEL2_VOL] & 3u) << 8 | side_out.vel2[VEL2_VOL + 1u]);   /* (LIVEnPERF 2.5) */
+#endif
     memcpy(midi_saved, mp, sizeof midi_saved);
     return 0;
 }
@@ -1398,6 +1401,10 @@ UI_SMALL static void sections_flush(void)                        /* main loop */
             settings_later = 1;
         }
     }
+#if BOARD_SMK37
+    if (vol_poll())                                     /* (LIVEnPERF 2.5: the volume turned) */
+        fav_dirty = 1, settings_later = 1;              /* (in the side record, as the favourites) */
+#endif
     if (settings_later) {                               /* the menu closed while playing */
         settings_later = 0;
         song_dirty = 1;                                 /* (settings_save when quiet, with the song) */

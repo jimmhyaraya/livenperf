@@ -176,8 +176,8 @@ int main(void)
             for (j = 0; j < at * CTL; j++)
                 h = (h ^ (uint32_t)y[j]) * 16777619u;
         }
-        snprintf(m, sizeof m, "ENV 0, a bend that stands still: the eleven presets as at 2ea1cc9d (%08x)", h);
-        check(h == 0xFA1C53BDu, m);
+        snprintf(m, sizeof m, "ENV 0, a bend that stands still: the eleven presets as they were (%08x)", h);
+        check(h == 0x9AF105FDu, m);                     /* (2.4.1: FOLD BASS / LEAD REL 46; 0xFA1C53BD with the RELs before) */
     }
     {   /* a note on a free voice: nothing of the voice's last bend */
         static int32_t z[40u * CTL];

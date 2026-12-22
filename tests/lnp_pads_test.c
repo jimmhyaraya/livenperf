@@ -26,7 +26,7 @@ static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("lnp_pads: FAIL " __VA_ARGS__); printf("\n"); fails++; } } while (0)
 
 static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_pads_poll(); lnp_poll(); } }
-static void tap(uint32_t n) { lnp_pad_in(n, 100); frames(1); lnp_pad_in(n, 0); frames(1); }
+static void tap(uint32_t n) { lnp_pad_in(n, 100); frames(1); lnp_pad_in(n, 0); frames(6); }   /* (2.5: 112 ms, a finger's) */
 static void taps(uint32_t pad, uint32_t n, uint32_t f)   /* (2.1) n taps on a pad, f frames apart (16 ms each, the
                                                           * audio in them) */
 {
@@ -764,6 +764,18 @@ int main(void)
         }
 #undef EG_TAP
         lnp_smk_play = 0;
+    }
+    {   /* (2.5) a function pad that bounces, on landing or as it is let go: one hit; two taps 130 ms apart: two; a pad that
+         * plays: each its note, as it was */
+        uint32_t n = 0;
+        frames(20);
+        lnp_pad_pick = 0xFFFFu, lnp_pad_xhit = 0;
+#define HIT(v, ms) (lnp_pad_in(6, v), n += lnp_pad_xhit != 0, lnp_pad_xhit = 0, fm1_ms += (ms))
+        HIT(100, 6), HIT(0, 8), HIT(100, 200), HIT(0, 12), HIT(40, 10), HIT(0, 300);
+        CHECK(n == 1u, "a press that bounces twice: %u hits", n);
+        n = 0, HIT(100, 60), HIT(0, 70), HIT(100, 60), HIT(0, 300);
+        CHECK(n == 2u, "two taps 130 ms apart: %u hits", n);
+#undef HIT
     }
     printf(fails ? "lnp_pads: FAILED\n" : "lnp_pads: ok\n");
     return fails ? 1 : 0;

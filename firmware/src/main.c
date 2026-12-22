@@ -289,6 +289,10 @@ UI_SMALL static void fm1_main(void)
         fm1_delay_ms(900);                              /* (the logo stays a moment; not after a reset in a show) */
     lcd_fill(0, 0, 240, 240, C_BLACK);
 
+#if BOARD_SMK37
+    knob = smk_master * 16;                             /* (LIVEnPERF 2.5: the volume kept, from the first note) */
+    song.master_q12 = ((uint32_t)smk_master * (uint32_t)smk_master) >> 8;
+#endif
     healthy_since = fm1_ms;
     for (;;) {
         uint32_t m = fm1_ms;
@@ -300,7 +304,7 @@ UI_SMALL static void fm1_main(void)
         {
             int32_t b = fm1_adc_read(FM1_ADC_BATT);     /* battery: slow IIR */
             if (b > 0)
-                song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
+                song.batt_raw = lnp_bt_filt(b);             /* (LIVEnPERF 2.5: lnp_batt.c; b / 32 stuck 31 off) */
         }
         {
             int32_t a = fm1_adc_read(FM1_ADC_MASTER);

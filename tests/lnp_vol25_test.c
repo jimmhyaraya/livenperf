@@ -1,0 +1,106 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* LIVEnPERF 2.5 (on the Yei Edition player's report): the SMK-37's volume, an endless knob that started at 724 of 1023 at
+ * every power-on, kept with the settings (the side record's last three bytes, ui.c vol_put): written once, when the knob
+ * is still and the unit quiet, never in SHOW; a volume turned to nothing is not kept; the other settings as they were;
+ * a record of 2.4's: 724. -DBOARD_SMK37=1, ASan + UBSan */
+#define LNP_NO_CALIB 1
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+#include <math.h>
+#include "editor_host.c"
+
+static int fails;
+#define CHECK(c, ...) do { if (!(c)) { printf("lnp_vol25: FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); \
+                           printf("\n"); fails++; } } while (0)
+static uint32_t gen(void) { st_hdr_t h; memset(&h, 0, sizeof h); return st_current(OBJ_SETTINGS, &h) < 0 ? 0u : h.seq; }
+static void turn(int32_t d)
+{
+    fm1_in.enc_steps[smk_master_enc] = (int16_t)(d * smk_master_dir);
+    fm1_adc_read(FM1_ADC_MASTER);
+}
+static void idle(uint32_t ms)                      /* the main loop's part, as main.c: nothing written in SHOW */
+{
+    for (; ms >= 20u; ms -= 20u) {
+        fm1_ms += 20u;
+        if (!lnp_show)
+            sections_flush();
+    }
+}
+static void off_on(void) { smk_master = 724, vol_kept = 724; persist_boot(); }
+
+int main(void)
+{
+    uint32_t g, i;
+    int32_t v;
+    uint8_t fc;
+    harness_init();
+    lnp_gd = 0;
+    song.playing = 0;
+    idle(20000);
+    CHECK(smk_master == 724, "a new unit: 724 (%d)", (int)smk_master);
+    vel_c[2] = VC_N - 1u, vel_lo[2] = 9, vel_hi[2] = 99, fc = vel_c[2];
+    g = gen();
+    for (i = 0; i < 10; i++)
+        turn(-1), idle(200);
+    v = smk_master;
+    CHECK(v == 724 - 240 && gen() == g, "turning: nothing written yet (%d)", (int)v);
+    idle(15000);
+    CHECK(gen() == g + 1u, "still and quiet: written once (%u)", gen() - g);
+    idle(60000);
+    CHECK(gen() == g + 1u, "and not again (%u)", gen() - g);
+    vel_c[2] = 0, vel_lo[2] = 1, vel_hi[2] = 127;
+    off_on();
+    CHECK(smk_master == v, "off and on: %d, was %d", (int)smk_master, (int)v);
+    CHECK(vel_c[2] == fc && vel_lo[2] == 9 && vel_hi[2] == 99, "the record's VELO curves as they were");
+    idle(20000);
+    CHECK(gen() == g + 1u, "a power-on writes nothing");
+    turn(100), idle(15000), off_on();
+    CHECK(smk_master == 1023, "the highest: %d", (int)smk_master);
+    g = gen();
+    turn(-100), idle(30000);
+    CHECK(smk_master == 0 && gen() == g, "turned to nothing: not kept");
+    settings.palette ^= 1u, settings_save();
+    CHECK(gen() == g + 1u, "another setting written meanwhile");
+    off_on();
+    CHECK(smk_master == 1023, ".. the last volume that sounds: %d", (int)smk_master);
+    {   /* turned to nothing slowly, with rests (QA on the Yei Edition: it came back almost mute) */
+        uint32_t r, k;
+        for (r = 100; r <= 6000; r *= 2u) {
+            smk_master = 820, idle(15000);
+            for (k = 0; k < 40; k++)
+                turn(-1), idle(r);
+            settings.palette ^= 1u, settings_save();
+            idle(15000), off_on();
+            CHECK(smk_master >= 256, "down to nothing, a rest of %u ms a step: back at %d", r, (int)smk_master);
+        }
+        smk_master = 200, idle(15000), off_on();
+        CHECK(smk_master == 256, "20 %%: kept as 25 %% (%d)", (int)smk_master);
+        smk_master = 1023, idle(15000), off_on();
+    }
+    g = gen();
+    lnp_show = 1, turn(-5), idle(60000);
+    CHECK(gen() == g, "SHOW writes nothing");
+    v = smk_master;
+    lnp_show = 0, idle(15000);
+    CHECK(gen() == g + 1u, "SHOW left: written");
+    off_on();
+    CHECK(smk_master == v, ".. %d", (int)smk_master);
+    song.playing = 1, g = gen(), turn(-5), idle(60000);
+    CHECK(gen() == g, "not while playing");
+    song.playing = 0;
+    {   /* 2.4's record (zeros there), garbage, a sum that does not match */
+        side_rec_t r;
+        side_fill(&r);
+        smk_master = 724, vol_kept = 724;
+        memset(r.vel2 + VEL2_LEN - 3u, 0, 3), side_take(&r);
+        CHECK(smk_master == 724, "2.4's record: 724");
+        memset(r.vel2 + VEL2_LEN - 3u, 0xFF, 3), side_take(&r);
+        CHECK(smk_master == 724, "an erased one: 724");
+        vol_put(r.vel2 + VEL2_LEN - 3u, 300), r.vel2[VEL2_LEN - 2u] ^= 4u, side_take(&r);
+        CHECK(smk_master == 724, "a damaged one: 724");
+        CHECK(vel_c[2] == fc, "the curves read whatever is there");
+    }
+    printf("lnp_vol25: %s\n", fails ? "FAIL" : "ok");
+    return fails != 0;
+}

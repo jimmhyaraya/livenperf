@@ -34,13 +34,13 @@ static uint32_t lnp_new_eng(void);                             /* (1.1) USER's N
 static uint8_t lnp_new_e;
 static void lnp_show_input(uint32_t pressed, uint32_t home);
 #if BOARD_SMK37   /* (1.0) the header's battery: the SMK-37's thresholds from its measured discharge (Jim's Pro, 2026-12-10: */
-#define LNP_BT_L3 618   /* 3 bars over ~63 %, 2 over ~32 %, 1 over ~16 % (1 h 30 left), none under it); the FM-1's the same */
-#define LNP_BT_L2 581   /* from its own (1.0.1, Jim's FM-1 2026-12-11: 668 min; lnp_batt.c) */
-#define LNP_BT_L1 566
+#define LNP_BT_L3 587   /* 3 bars over ~63 %, 2 over ~32 %, 1 over ~16 % (1 h 30 left), none under it); the FM-1's the same */
+#define LNP_BT_L2 550   /* from its own (1.0.1, Jim's FM-1 2026-12-11: 668 min; lnp_batt.c) */
+#define LNP_BT_L1 535
 #else
-#define LNP_BT_L3 595
-#define LNP_BT_L2 571
-#define LNP_BT_L1 558
+#define LNP_BT_L3 564
+#define LNP_BT_L2 540
+#define LNP_BT_L1 527
 #endif
 static uint8_t lnp_ask;                                         /* LIVEnPERF: RF-11 asked (unsaved changes before Show) */
 static void lnp_ask_input(uint32_t pressed, uint32_t home);

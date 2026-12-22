@@ -369,6 +369,12 @@ $CC -O2 -o "$OUT/lnp_batt_test" tests/lnp_batt_test.c
 run "SMK-37: the time left on the battery (its measured discharge), USB, the warnings once each" "$OUT/lnp_batt_test"
 $CC -O2 -DBOARD_SMK37=0 -o "$OUT/lnp_batt_fm1" tests/lnp_batt_test.c
 run "FM-1: the time left on the battery (its measured discharge, 1.0.1), USB, the warnings once each" "$OUT/lnp_batt_fm1"
+# LIVEnPERF 2.5 (from the Yei Edition's player's reports): the SMK-37's function pads, one press = one hit; its volume kept
+$CC -O1 -w -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_padfn_test" tests/lnp_padfn_test.c -lm
+run "LIVEnPERF 2.5 (smk): a function pad: one press, one hit (tremble, bounce, spring back; soft to hard); the notes as they were; TAP's time" "$OUT/lnp_padfn_test"
+$CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w -DBOARD_SMK37=1 \
+    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_vol25_test" tests/lnp_vol25_test.c -lm
+run "LIVEnPERF 2.5 (smk): the volume kept over a power-off: written once, still and quiet, never in SHOW nor at nothing" "$OUT/lnp_vol25_test"
 $CC -O2 -DBOARD_SMK37=1 -Ifirmware/hal -Ifirmware/src -o "$OUT/ldr_mirror_test" tests/ldr_mirror_test.c
 run "SMK update loader: an older app's update record copied to the stock 016 place (0xBEF00)" "$OUT/ldr_mirror_test"
 $CC -O2 -w -DLNP_VEL_SMK=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/vel_curve" tests/vel_curve.c -lm
@@ -387,7 +393,9 @@ run "regression with SLOOP's sequencer (LNP_SEQ_UI=1): the same golden file, its
 python3 tools/gen_waves.py build/genwav >/dev/null &&   # (a test input only: since 1.3 no package has its sounds)
     python3 tests/slice_loop.py "$OUT/slice_loop" >/dev/null &&
     python3 tools/fm1_sample_upload.py build LOOP "$OUT/slice_loop" "$OUT/slice_loop.wav" >/dev/null || fail=1
-$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/slice_test" tests/slice_test.c -lm
+# (2.4.1) LNP_SEQ_UI=1: the demos are SLOOP's sequences. Without its sequencer no slice played and their peak was only the
+# reverb's tail of the test before, gone with the presets' REVERB
+$CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/slice_test" tests/slice_test.c -lm
 mkdir -p build/slice_demo
 run "SLICE: BREAK's table, AUTO onsets, REV, keys, ONE / GATE / LOOP, demos" "$OUT/slice_test" "$OUT/slice_loop" build/slice_demo
 # (after 1.3, Jim 2026-12-13) nothing of the Hügelton Sample Pack (gen_waves.py) in a package

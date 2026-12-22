@@ -51,7 +51,7 @@ int main(void)
     t("BANK SAVED", "BANK SAVED", 24);
     t("PRESET STORED", "PRESET STORED", 24);
     t("PADS: PRESETS", "PADS: PRESETS", 24);              /* (2.1: PRESETS a word, not the knob, with no ":") */
-    t("NO BANK: BANKS > SAVE", "NO BANK: BANKS > SAVE", 24);
+    t("NO BANK: BANKS > SAVE", "NO BANK: BANKS > PARA", 24);   /* (2.5, UX: the button's name) */
     t("SELECT T1, T2 OR T3", "SELECT T1, T2 OR T3", 24);
     t("HOLD 3 S: SHOW", "HOLD 3 S: SHOW", 24);
     t("REC ON (KNOB 1), PLAY NOTES", "REC ON (K5), PLAY NOTES", 48);   /* (1.0, Jim: K1 is MASTER on the SMK-37) */

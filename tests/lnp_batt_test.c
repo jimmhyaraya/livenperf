@@ -27,25 +27,31 @@ static void t(int32_t raw, const char *want, int32_t pc)
     printf("batt %3d: %-6s %3d %%  %s\n", (int)raw, b, (int)p, strcmp(b, want) || p != pc ? "FAIL" : "ok");
     bad += strcmp(b, want) || p != pc;
 }
+static void ok(const char *what, int is)
+{
+    printf("batt: %s: %s\n", what, is ? "ok" : "FAIL");
+    bad += !is;
+}
 int main(void)
 {
 #if BOARD_SMK37
     t(700, "~9H30", 100);                                 /* (over full: full) */
     t(651, "~9H30", 100);
-    t(618, "~6H", 63);
-    t(589, "~4H", 42);
-    t(570, "~2H", 19);                                    /* (between 578 and 566: 152..91) */
-    t(566, "~1H30", 15);
-    t(560, "~1H", 11);                                    /* (64 min: an hour, its last flat one below) */
-    t(559, "<1H", 10);
+    t(620, "~9H", 91);                                    /* (2.5: the battery's own readings, 31 under 2.4's) */
+    t(587, "~6H", 63);
+    t(558, "~4H", 42);
+    t(539, "~2H", 19);                                    /* (between 547 and 535: 152..91) */
+    t(535, "~1H30", 15);
+    t(529, "~1H", 11);                                    /* (64 min: an hour, its last flat one below) */
+    t(528, "<1H", 10);
     t(500, "<1H", 10);
     usb.config = 1;
     t(600, "USB", -1);
     usb.suspended = 1;                                     /* (the cable out: config stays, suspended says so) */
-    t(600, "~5H", 50);
+    t(569, "~5H", 50);
     usb.config = usb.suspended = 0;
     {                                                      /* the warnings: once each, again after a charge */
-        static const int32_t R[] = {640, 580, 566, 566, 562, 559, 559, 556, 620, 565};
+        static const int32_t R[] = {640, 549, 535, 535, 531, 528, 528, 525, 589, 534};
         static const char *const W[] = {"", "", "BATTERY: ~1H30 LEFT", "", "", "BATTERY LOW: <1H", "", "", "", "BATTERY: ~1H30 LEFT"};
         uint32_t i;
         for (i = 0; i < sizeof R / sizeof R[0]; i++) {
@@ -57,24 +63,25 @@ int main(void)
         }
     }
 #else
-    t(700, "~9H30", 100);                                 /* (full reads 633 for 1 h 45: the time left at its end) */
-    t(633, "~9H30", 100);
-    t(618, "~8H", 87);
-    t(603, "~6H30", 68);
-    t(595, "~6H", 62);                                    /* (between 603 and 587: 387..316) */
-    t(571, "~3H", 31);
-    t(566, "~2H30", 25);
-    t(560, "~1H30", 18);
-    t(558, "~1H30", 16);
-    t(555, "<1H", 12);                                    /* (its last 70 min read flat) */
-    t(500, "<1H", 12);
+    t(700, "~11H", 100);                                  /* (2.5: the battery's own readings, 31 under 2.4's, that read */
+    t(633, "~11H", 100);                                  /* full for its first 1 h 45: of 668 min, not of 563) */
+    t(602, "~9H30", 84);
+    t(587, "~8H", 73);
+    t(572, "~6H30", 57);
+    t(564, "~6H", 52);                                    /* (between 572 and 556: 387..316) */
+    t(540, "~3H", 26);
+    t(535, "~2H30", 21);
+    t(529, "~1H30", 15);
+    t(527, "~1H30", 13);
+    t(524, "<1H", 10);                                    /* (its last 70 min read flat) */
+    t(500, "<1H", 10);
     usb.config = 1;
     t(600, "USB", -1);
     usb.suspended = 1;
-    t(600, "~6H", 66);
+    t(569, "~6H", 55);
     usb.config = usb.suspended = 0;
     {
-        static const int32_t R[] = {630, 580, 558, 558, 557, 555, 555, 553, 620, 558};
+        static const int32_t R[] = {630, 549, 527, 527, 526, 524, 524, 522, 589, 527};
         static const char *const W[] = {"", "", "BATTERY: ~1H30 LEFT", "", "", "BATTERY LOW: <1H", "", "", "", "BATTERY: ~1H30 LEFT"};
         uint32_t i;
         for (i = 0; i < sizeof R / sizeof R[0]; i++) {
@@ -86,6 +93,28 @@ int main(void)
         }
     }
 #endif
+    {   /* (2.5) the reading (lnp_bt_filt): the battery itself, on the way down, on charge, and as a power-on now reads it */
+        int32_t i, k, r0, hi, lo, worst = 0;
+        song.batt_raw = 0;
+        song.batt_raw = lnp_bt_filt(560);
+        ok("the first reading, at once", song.batt_raw == 560);
+        for (k = 560; k >= 520; k--) {                     /* a point each ~2 minutes */
+            for (i = 0; i < 8000; i++)
+                song.batt_raw = lnp_bt_filt(k + (i * 7 % 13 - 6));
+            worst = song.batt_raw - k > worst ? song.batt_raw - k : worst;
+        }
+        ok("a discharge of 40, under the old filter's 32 too: never more than 2 over the battery", worst <= 2);
+        r0 = song.batt_raw;
+        for (k = 521; k <= 545; k++)
+            for (i = 0; i < 8000; i++)
+                song.batt_raw = lnp_bt_filt(k + (i * 7 % 13 - 6));
+        ok("a charge of 25 shows (it stayed at 74 %)", r0 <= 522 && song.batt_raw >= 543);
+        for (hi = 0, lo = 9999, i = 0; i < 200000; i++) {
+            song.batt_raw = lnp_bt_filt(545 + (i * 7 % 13 - 6));
+            hi = song.batt_raw > hi ? song.batt_raw : hi, lo = song.batt_raw < lo ? song.batt_raw : lo;
+        }
+        ok("a still battery with +-6 of noise: the reading does not move", hi == lo);
+    }
     printf("%s\n", bad ? "lnp_batt: FAIL" : "lnp_batt: ok");
     return bad != 0;
 }
