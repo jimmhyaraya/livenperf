@@ -203,6 +203,8 @@ ERASING: KEEP POWER ON	삭제 중: 전원을 끄지 말 것
 HOLD SAVE 3S: ERASE ALL	{SAVE} 3초 누르기: 전체 삭제	
 SMK CONTROLLER	SMK 컨트롤러 연결됨	
 SMK CONTROLLER GONE	SMK 컨트롤러 연결 끊김	
+CONTROLLER ON	컨트롤러 연결됨	
+CONTROLLER GONE	컨트롤러 연결 끊김	
 RETURN: OUT  DATA: SAVE	{RETURN}: 나가기  {DATA}: 저장	
 SAVE: BANK PRESETS	{SAVE}: 뱅크 프리셋	
 PARTS SHOWN	파트 표시됨	
