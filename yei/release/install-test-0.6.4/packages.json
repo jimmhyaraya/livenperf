@@ -1,0 +1,33 @@
+{
+ "version": "0.6.4-test",
+ "source": "Yei Edition 0.6.4 test build for beta testers (942913bd, CI run 51187258401); not a release; identity family 568",
+ "models": {
+  "pro": {
+   "name": "SMK-37 Pro",
+   "product": "SMK-37 Pro_568064",
+   "board": "smk",
+   "file": "livenperf-yei-smk37-pro-0.6.4-test.fwsc",
+   "src": "livenperf-yei-smk37-pro-0.6.4-test.fwsc",
+   "size": 651566,
+   "sha256": "6c204727e3f0e47a55728956cf82ff5583ff6394797ded5387a38f7481b311fb",
+   "enabled": true,
+   "warn": "xiao"
+  },
+  "elite": {
+   "name": "SMK-37 Elite",
+   "product": "SMK-37 Elite_568064",
+   "board": "smk",
+   "file": "livenperf-yei-smk37-elite-0.6.4-test.fwsc",
+   "src": "livenperf-yei-smk37-elite-0.6.4-test.fwsc",
+   "size": 651570,
+   "sha256": "1e2daad58b42b794a0a6cd38353b30f763ce84f4b8fd4d8abc029e6895808743",
+   "enabled": true,
+   "warn": "xiao"
+  }
+ },
+ "beta": true,
+ "recovery": {
+  "en": "../../manual/#recovery",
+  "es": "../../manual/es/#recovery"
+ }
+}

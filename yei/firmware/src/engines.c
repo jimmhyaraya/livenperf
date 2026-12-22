@@ -22,7 +22,7 @@ static uint8_t eng_mem_owner[NPART];       /* engine index + 1 whose state is in
 #define ENG_MEM_FITS(name, size) _Static_assert((size) <= ENG_MEM_PART, name " state over ENG_MEM_PART")
 
 #if FELUCCA_JUNO
-/* Yei Edition: the rest of a factory preset of LADDER, POLYMOD and WHEEL's COMBO sounds (LIVEnPERF's preset_t.x, which
+/* Yei Edition: the rest of a factory preset of POLYMOD, DUAL and WHEEL's COMBO sounds (LIVEnPERF's preset_t.x, which
  * Felucca's preset_t has not): up to four (track parameter id + 1, value) pairs, 0 = none; yei_preset_x sets them */
 #define YEI_PX 1
 typedef struct { int8_t x[8]; } yei_px_t;
@@ -160,7 +160,7 @@ static const engine_t *const ENGINES[NENGINES] = {
 };
 
 #if FELUCCA_JUNO
-/* Yei Edition: the rest of factory preset pi of engine e (the YEI_PX tables of LADDER, POLYMOD, WHEEL's COMBO sounds),
+/* Yei Edition: the rest of factory preset pi of engine e (the YEI_PX tables of POLYMOD, DUAL, WHEEL's COMBO sounds),
  * after ui.c apply_preset_to has set the preset and every other sound value to its default; the values are in range
  * (tests/yei_engines_test.c checks them against TP) */
 /* (0.4) J-CZ1's and J-B3's levels (P_LEVEL; 0.6: tools/yei_levels.py writes them, as every synth's) */
@@ -194,12 +194,15 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
     }
     const yei_px_t *x = 0;
     uint32_t i;
-    if (e == ENGI_LADDER && pi < NELEM(LADDER_X))
-        x = &LADDER_X[pi];
-    else if (e == ENGI_POLYMOD && pi < NELEM(POLYMOD_X))
-        x = &POLYMOD_X[pi];
+    if (e == ENGI_LADDER) {                     /* J-MINI (0.6.4): the filter's contour and the rest (eng_ladder.c LADDER_X) */
+        if (pi < NELEM(LADDER_X))
+            ladder_preset_x(p, pi);
+        return;
+    }
+    if (e == ENGI_POLYMOD && pi < NELEM(POLYMOD_X))
+        x = &POLYMOD_X[pi], polymod_preset_x(p, pi);
     else if (e == ENGI_DUAL && pi < NELEM(DUAL_X))
-        x = &DUAL_X[pi];
+        x = &DUAL_X[pi], dual_preset_y(p, pi);
     else if (e == ENGI_WHEEL && pi < NELEM(WHEEL_X))
         x = &WHEEL_X[pi];
     if (!x)

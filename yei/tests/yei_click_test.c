@@ -170,6 +170,7 @@ static void retrig(const char *what, uint32_t e, const char *pre, int atk)
 {
     res_t r;
     int32_t a;
+    uint32_t w;
     fresh(e, pre);
     trk[0].p[P_VOICE] = V_MONO;
     if (atk >= 0)
@@ -177,15 +178,18 @@ static void retrig(const char *what, uint32_t e, const char *pre, int atk)
     trk_note_on(&trk[0], 40, 110);
     r = measure(c_retrig, 100);
     /* the sound's own: also note 52's attack from silence (an envelope's peak is louder and brighter than its
-     * sustain) */
-    fresh(e, pre);
-    trk[0].p[P_VOICE] = V_MONO;
-    if (atk >= 0)
-        trk[0].p[P_ATK] = (int16_t)atk;
-    run(10);
-    trk_note_on(&trk[0], 52, 110);
-    a = run(30);
-    r.own = a > r.own ? a : r.own;
+     * sustain), 8 times: the free-running LFO and oscillators (0.6.4) stand elsewhere each time, an edge up to 3 x as
+     * steep; 260 blocks: the Juno-106's ATK 20 is 170 ms */
+    for (w = 0; w < 8u; w++) {
+        fresh(e, pre);
+        trk[0].p[P_VOICE] = V_MONO;
+        if (atk >= 0)
+            trk[0].p[P_ATK] = (int16_t)atk;
+        run(10 + 7 * w);
+        trk_note_on(&trk[0], 52, 110);
+        a = run(260);
+        r.own = a > r.own ? a : r.own;
+    }
     report(what, r, atk == 0);
 }
 static void steal(const char *what, uint32_t e, const char *pre)
@@ -293,6 +297,11 @@ int main(void)
     pjump("J-PRO MONO on, a note held", ENGI_POLYMOD, "Init", 40, P_VOICE, V_POLY, V_LEGATO, 0);
     pjump("J-FISA TREMOLO off -> on", ENGI_WHEEL, "Garage Org", 52, P_LD_AMP, 0, 64, 0);
     pjump("J-FISA TREMOLO on -> off", ENGI_WHEEL, "Garage Org", 52, P_LD_AMP, 64, 0, 0);
+    pjump("J-C80 RING MOD off -> on", ENGI_DUAL, "Sine Lead", 40, C80_RM, 0, 100, 0);   /* (0.6.4: at its slowest) */
+    pjump("J-C80 RING MOD on -> off", ENGI_DUAL, "Sine Lead", 40, C80_RM, 100, 0, 0);
+    pjump("J-C80 SINE LEVEL 0 -> 127", ENGI_DUAL, "Sine Lead", 40, C80_SIN, 0, 127, 0);
+    pjump("J-C80 HPF 0 -> 90", ENGI_DUAL, "Dual Brass", 40, P_E6, 0, 90, 0);
+    pjump("J-C80 HPF 90 -> 0, RES high", ENGI_DUAL, "Wah Bass", 40, P_E6, 90, 0, 0);
     pjump("J-C80 TREMOLO off -> on", ENGI_DUAL, "Sine Lead", 40, P_LD_AMP, 0, 64, 0);
     pjump("J-C80 TREMOLO on -> off", ENGI_DUAL, "Sine Lead", 40, P_LD_AMP, 64, 0, 0);
     pjump("J-B3 TREMOLO off -> on", ENGI_TONE, "", 52, P_LD_AMP, 0, 64, 0);
@@ -340,9 +349,9 @@ int main(void)
                     if (m == 0)
                         jch_feed(c, in, CTL);
                     else if (m == 1)
-                        juno_chorus(c, 1, in, l, r, CTL);           /* steady I */
+                        juno_chorus(c, 1, 1, in, l, r, CTL);           /* steady I */
                     else
-                        juno_chorus(c, i & 1u ? 1u : 2u, in, l, r, CTL);   /* switching every block */
+                        juno_chorus(c, i & 1u ? 1u : 2u, 1, in, l, r, CTL);   /* switching every block */
                 t0 = ((double)now_ns() - t0) / nb;
                 best[m] = t0 < best[m] ? t0 : best[m];
             }

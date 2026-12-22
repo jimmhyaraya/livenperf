@@ -27,13 +27,16 @@ int main(){
     auto s=[&](int i){return v[i]/127.f;};
     const char*nm=kFactoryPresets[j].name; if(strlen(nm)>4&&nm[3]==' ') nm+=4;
     int wave = (v[23]&&v[24])?2: v[24]?0: v[23]?1:3;
-    int pwmode=v[33], pwm=0, ldshp=0, edshp=0;
-    if(pwmode==1) pwm=v[6]; else if(pwmode==0) ldshp=(v[6]+1)/2; else edshp=(v[6]+1)/2;
+    /* the 106's PWM slider ends at byte ~105 (R5 1K, R6 4.7K across it: service manual, p. 11): 95 % there (as the KR-106) */
+    int pwmode=v[33], pwm=0, ldshp=0, edshp=0, pb=j6?v[6]:std::min(127,(v[6]*127+52)/105);
+    if(pwmode==1) pwm=pb; else if(pwmode==0) ldshp=(pb+1)/2; else edshp=(pb+1)/2;
     int sub = v[25]? (j6?M6S[v[7]]:v[7]):0, noise=j6?M6N[v[8]]:v[8], res=v[11], kbd=v[14];
     int cut, hpf, env, ldflt;
     float dco = s(5); if(!j6) dco = Voice<float>::dcoLfoDepth106_inverseTaper(dco);
     float dst = ParamValue::dcoLfoSemitones(dco,j6);
-    int ldpit = cl((int)lrintf(dst*16.f/3.f),0,63);
+    int ldpit = 0;                                     /* half the byte the 106's curve (juno_env.h juno_vib) needs */
+    if(!j6) ldpit = cl((v[5]+1)/2,0,63);
+    else { float be=1e9; for(int a=0;a<64;a++){ int i=2*a, c=i<3?0:i<64?i-2:i<96?2*i-66:std::min(255,4*i-256); float e=fabsf(c*4.f/255.f-dst); if(e<be){be=e;ldpit=a;} } }
     if(!j6){
       cut=v[10]; hpf=cl(v[9],0,3); env=(v[12]+1)/2; ldflt=(v[13]+1)/2;
     } else {
@@ -57,13 +60,13 @@ int main(){
       pwm=0; ldshp=0; edshp=0; sub=100; noise=0; cut=95; res=0; hpf=1; kbd=127; env=0; ldflt=0; ldpit=0;
       a=1.f; d=1.f; r=60.f; sus=127;
     }
-    int lrate=lidx(ParamValue::lfoRateHz(s(3),j6));
-    float dl=ParamValue::lfoDelayMs(s(4)); int lfade = dl<1.f?0:std::max(1,tidx(dl));
+    int lrate=j6?lidx(ParamValue::lfoRateHz(s(3),j6)):v[3];   /* (A/B: the sliders' bytes, juno_env.h) */
+    float dl=ParamValue::lfoDelayMs(s(4)); int lfade = !j6?v[4]:dl<1.f?0:std::max(1,tidx(dl));
     int level = cl((j6?78: 78+(int)lrintf(2.f*ParamValue::vcaLevelDb(s(15))))+LFIX[k],1,127);   /* 78: -9 dB (6 voices fit) */
     int trans=(cl(v[29],0,2)-1)*12;
     int chor = v[26]?0: (v[27]&&v[28])?3: v[27]?1: v[28]?2:0;
     printf("    {\"%s\", {%d, %d, %d, %d, %d, %d, %d, %d}, {%d, %d, %d, %d}, %d, 0, FX(0, %d, 0, 0)},\n",
-      nm, wave,pwm,sub,noise,cut,res,hpf,kbd, tidx(a),tidx(2*d),sus,tidx(2*r), env, chor);
+      nm, wave,pwm,sub,noise,cut,res,hpf,kbd, j6?tidx(a):v[16],j6?tidx(2*d):v[17],sus,j6?tidx(2*r):v[19], env, chor);
     X[k][0]=lrate;X[k][1]=lfade;X[k][2]=ldpit;X[k][3]=ldflt;X[k][4]=ldshp;X[k][5]=edshp;X[k][6]=level;X[k][7]=trans;X[k][8]=v[35];
   }
   printf("};\n\n/* the rest of the patch: LFO RATE, DELAY (FADE), DCO LFO (P_LD_PIT), VCF LFO (P_LD_FLT, half the slider), PWM LFO\n"

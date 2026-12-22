@@ -17,6 +17,8 @@
  *   CZ-7  line 2, RING, NOISE, SUB, FOLD, the pitch envelope: each sounds, changes the sound, stays in the headroom
  *   CZ-8  the output has no DC (a narrow pulse rests at its floor in the chip: AC-coupled here as the instrument's
  *         output); a fast release of it ends without a step (the blocker's tail rings out before the voice ends)
+ *   CZ-9  the output's treble (0.6.4, CZ_HW): every factory sound's, 10 and 15 kHz against the instrument's circuits
+ *         (a 40 kHz hold and a 17.1 kHz pole); a sound stored before has none of it
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_cz_test tests/yei_cz_test.c -lm */
 #define JR_HOST 1
 #define main hostsim_main
@@ -361,6 +363,44 @@ int main(void)
         CK(fabs(dc / 8820.0) < 60.0 && m > 4u && m < 300u && tail <= own && abs(big[FS + m * CTL - 1]) < 80,
            "CZ-8 a narrow pulse: DC %.1f of 49152; REL 0: %u blocks to the end, its last sample %d, no step (%d, the sound's %d)",
            dc / 8820.0, m, big[FS + m * CTL - 1], tail, own);
+    }
+    {   /* CZ-9: a saw at A2 (110 Hz), harmonics 1 .. 160, with the treble's law and without */
+        const int8_t e[8] = {0, 0, 127, 0, 0, 0, 0, 0};
+        static double l[2][161];
+        double e10 = 0, e15 = 0, w10 = 0, w1 = 0;
+        int h, all = 1;
+        for (k = 0; k < 2; k++) {
+            init(e, 0, 0, 127, 0);
+            T0->p[CZ_HW] = (int16_t)k;
+            trk_note_on(T0, 45, 100);
+            render(100);
+            n = render(1300);
+            for (h = 1; h <= 160; h++) {
+                double re = 0, im = 0, a = 2.0 * M_PI * 110.0 * h / FS;
+                for (i = 0; i < n; i++) {
+                    double wd = 0.5 - 0.5 * cos(2.0 * M_PI * i / n);
+                    re += big[i] * wd * cos(a * i), im += big[i] * wd * sin(a * i);
+                }
+                l[k][h] = 10.0 * log10(re * re + im * im + 1.0);
+            }
+        }
+        for (h = 1; h <= 145; h++) {                    /* .. to 16 kHz: the difference against the circuits' */
+            double fq = 110.0 * h, x = M_PI * fq / 40000.0;
+            double ref = 20.0 * log10(sin(x) / x) - 10.0 * log10(1.0 + (fq / 17100.0) * (fq / 17100.0));
+            double d = l[1][h] - l[0][h];
+            if (h == 1) w1 = d;
+            if (h == 91) e10 = d;
+            if (h == 136) e15 = d;
+            if (fabs(d - ref) > w10) w10 = fabs(d - ref);
+        }
+        for (k = 0; k < (int)NELEM(CZ_X); k++) {
+            int16_t q[P_COUNT] = {0};
+            cz_preset_x(q, (uint32_t)k);
+            all &= q[CZ_HW] == 1;
+        }
+        CK(fabs(w1) < 0.05 && fabs(e10 + 2.2) < 0.3 && fabs(e15 + 4.6) < 0.8 && w10 < 1.0 && all && !TP[CZ_HW].def,
+           "CZ-9 the treble: %.2f dB at 110 Hz, %.1f at 10 kHz (the circuits' -2.2), %.1f at 15 kHz (-4.6), within %.1f dB to 16 kHz; every preset", w1,
+           e10, e15, w10);
     }
     printf("yei cz: %s (%d FAIL)\n", fails ? "FAIL" : "all ok", fails);
     return fails != 0;

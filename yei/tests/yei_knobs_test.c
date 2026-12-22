@@ -35,6 +35,7 @@ static void yrender(uint32_t e, uint32_t pi, const pset_t *ps, float *l, float *
     mg_q8 = -1;
     memset(drw_t, 0, sizeof drw_t), memset(drw_v, 0, sizeof drw_v);   /* (WHEEL's free-running wheels: the same start) */
     rng_state = 0x1234567u;
+    vage = 0;                                           /* (J-MINI's free-running phases go by it) */
     memset(t->v, 0, sizeof t->v);
     t->rr = 0;                                          /* (the same voices each time) */
     memset(gl_p, 0, sizeof gl_p);                       /* (GLIDE: no note before, as after a load) */
@@ -115,24 +116,34 @@ static const struct {
     uint8_t how;                                        /* 0 the renders differ, 1 the stereo side grows, 2 it beats */
 } CASE[] = {
     /* the knobs (D1) */
-    {"J-MINI  OSC K2  LFO DELAY", ENGI_LADDER, "INIT", {{P_LD_PIT, 40}, END}, P_LFADE, 0, 100},
-    {"J-PRO   OSC K1  LFO DELAY", ENGI_POLYMOD, "INIT", {{P_LD_PIT, 40}, END}, P_LFADE, 0, 100},
-    {"J-PRO   OSC K2  UNISON DETUNE", ENGI_POLYMOD, "INIT", {{P_VOICE, V_UNISON}, END}, P_DETUNE, 0, 100, 2},
-    {"J-PRO   MOD K5  LFO > AMP", ENGI_POLYMOD, "INIT", {END}, P_LD_AMP, 0, 64},
+    {"J-MINI  FLT K5  F-ATTACK", ENGI_LADDER, "INIT", {{P_ED_FLT, 30}, {P_E5, 40}, END}, MINI_FATK, 0, 100},
+    {"J-MINI  FLT K6  F-DECAY", ENGI_LADDER, "INIT", {{P_ED_FLT, 30}, {P_E5, 40}, END}, MINI_FDEC, 60, 100},
+    {"J-MINI  FLT K7  F-SUSTAIN", ENGI_LADDER, "INIT", {{P_ED_FLT, 30}, {P_E5, 40}, END}, MINI_FSUS, 0, 100},
+    {"J-PRO   OSC K5  UNISON DETUNE", ENGI_POLYMOD, "Init", {{P_VOICE, V_UNISON}, END}, P_DETUNE, 0, 100, 2},
+    {"J-PRO   MOD K5  F-ATTACK", ENGI_POLYMOD, "Init", {{P_ED_FLT, 30}, END}, PM_FATK, 0, 90},
+    {"J-PRO   MOD K6  F-DECAY", ENGI_POLYMOD, "Init", {{P_ED_FLT, 30}, END}, PM_FDEC, 60, 110},
+    {"J-PRO   MOD K7  F-SUSTAIN", ENGI_POLYMOD, "Init", {{P_ED_FLT, 30}, END}, PM_FSUS, 0, 120},
+    {"J-PRO   MOD K8  F-RELEASE", ENGI_POLYMOD, "Init", {{P_ED_FLT, 30}, {P_REL, 100}, END}, PM_FREL, 0, 110},
+    {"J-PRO   pad 5   KEY TRACK", ENGI_POLYMOD, "Init", {{P_E6, 50}, END}, PM_TRK, 1, 2},
     {"J-FISA  VOI K1  SPREAD", ENGI_WHEEL, "", {END}, P_SPRD, 0, 100, 1},
-    {"J-C80   LAY K1  UNISON DETUNE", ENGI_DUAL, "", {{P_VOICE, V_UNISON}, END}, P_DETUNE, 0, 100, 2},
-    {"J-C80   LAY K2  LFO DELAY", ENGI_DUAL, "", {{P_LD_PIT, 40}, END}, P_LFADE, 0, 100},
+    {"J-C80   LAY K1  SINE LEVEL", ENGI_DUAL, "Soft Horns", {END}, C80_SIN, 20, 100},
+    {"J-C80   FLT K6  F-ATTACK", ENGI_DUAL, "", {END}, C80_FA, 20, 100},
+    {"J-C80   FLT K7  F-DECAY", ENGI_DUAL, "", {END}, C80_FD, 20, 100},
+    {"J-C80   pad 1   RING MOD", ENGI_DUAL, "", {{C80_RS, 100}, END}, C80_RM, 0, 100},
     /* the pads */
     {"J-106   pad 15  UNISON", ENGI_JUNO, "", {END}, P_VOICE, V_POLY, V_UNISON},
     {"J-106   pad 14  GLIDE", ENGI_JUNO, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
     {"J-MINI  pad 15  LFO WAVE", ENGI_LADDER, "INIT", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
-    {"J-MINI  pad 14  OSC 3", ENGI_LADDER, "INIT", {{P_E4, 100}, END}, P_E4, 100, 0},
-    {"J-PRO   pad 15  LFO WAVE", ENGI_POLYMOD, "INIT", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
-    {"J-PRO   pad 14  GLIDE", ENGI_POLYMOD, "INIT", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
+    {"J-MINI  OSC K6  OSC 3 LEVEL", ENGI_LADDER, "INIT", {{P_E4, 100}, END}, P_E4, 100, 0},
+    {"J-MINI  pad 10  OSC 3 INT", ENGI_LADDER, "INIT", {{P_E4, 100}, END}, MINI_O3, 1, 9},
+    {"J-MINI  pad 11  OSC3 WAVE", ENGI_LADDER, "INIT", {{P_E4, 100}, END}, MINI_O3, 1, 3},
+    {"J-MINI  pad 14  TRACK", ENGI_LADDER, "INIT", {END}, MINI_TRK, 1, 4},
+    {"J-PRO   pad 15  LFO WAVE", ENGI_POLYMOD, "Init", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
+    {"J-PRO   pad 14  GLIDE", ENGI_POLYMOD, "Init", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
     {"J-C80   pad 12  VOICE UNISON", ENGI_DUAL, "", {END}, P_VOICE, V_POLY, V_UNISON},
     {"J-C80   pad 12  VOICE MONO", ENGI_DUAL, "", {END}, P_VOICE, V_POLY, V_LEGATO},
     {"J-C80   pad 10  VIBRATO", ENGI_DUAL, "", {{P_LRATE, 60}, END}, P_LD_PIT, 0, 3},
-    {"J-PRO   pad 1   POLY MOD", ENGI_POLYMOD, "INIT", {END}, P_E4, 0, 40},
+    {"J-PRO   pad 1   POLY MOD", ENGI_POLYMOD, "Init", {END}, P_E4, 0, 40},
     {"J-CZ1   DCO K8  GLIDE", ENGI_PHASE, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
     {"J-DX7   LFO K1  TREMOLO", ENGI_FM6, "", {END}, P_LD_AMP, 0, 64},
     {"J-DX7   LFO K2  UNISON DETUNE", ENGI_FM6, "", {{P_VOICE, V_UNISON}, END}, P_DETUNE, 0, 100, 2},

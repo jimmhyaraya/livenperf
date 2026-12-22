@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-only
 # LIVEnPERF Yei Edition for the VIBE FM SDK: targets/vibe/livenperf-yei -> build/vibe/livenperf-yei.{wasm,json,png,zip}
-#   VIBE_SDK=/path/to/vibe-fm-sdk  ZIG="zig" (0.13.0)  [YEI_VERSION=0.6.3]  sh targets/vibe/build.sh
+#   VIBE_SDK=/path/to/vibe-fm-sdk  ZIG="zig" (0.13.0)  [YEI_VERSION=0.6.4]  sh targets/vibe/build.sh
 # Run ./build.sh or tests/yei_render.sh once first (the generators: build/gen).
 set -e
 cd "$(dirname "$0")/../.."
