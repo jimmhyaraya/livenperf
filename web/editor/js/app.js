@@ -27,7 +27,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import * as VZ from "./viz.js";
 import { libWrap } from "./libpanel.js";
 import { fullLabel, tabLabel, KCOL } from "./labels.js";
-import { KINDS, kindOfPreset } from "./kinds.js";
+import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 import * as GL from "./glo.js";
@@ -42,7 +42,7 @@ import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.35.1";
+export const EDITOR_VERSION = "0.35.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -60,9 +60,8 @@ function unitWords(s) {
 // bank, the setlist the bank list, S01 B01 (the firmware's lnp_names.h: whole words, where drawn). Chosen in the header
 let names = localStorage.getItem("lnp-ed-names") === "banks" ? "banks" : "songs";
 const BW = {
-  en: [[/\bSetlist\b/g, "Bank list"], [/\bsetlist\b/g, "bank list"], [/\bSETLIST\b/g, "BANK LIST"], [/\bSet list\b/g, "Bank list"], [/\bset list\b/g, "bank list"],
-    [/\bSongs\b/g, "Banks"], [/\bsongs\b/g, "banks"], [/\bSONGS\b/g, "BANKS"], [/\bSong\b/g, "Bank"], [/\bsong\b/g, "bank"], [/\bSONG\b/g, "BANK"],
-    [/\bSet & songs\b/g, "Banks"]],
+  en: [[/\bSet & songs\b/g, "Banks"], [/\bSetlist\b/g, "Bank list"], [/\bsetlist\b/g, "bank list"], [/\bSETLIST\b/g, "BANK LIST"], [/\bSet list\b/g, "Bank list"], [/\bset list\b/g, "bank list"],
+    [/\bSongs\b/g, "Banks"], [/\bsongs\b/g, "banks"], [/\bSONGS\b/g, "BANKS"], [/\bSong\b/g, "Bank"], [/\bsong\b/g, "bank"], [/\bSONG\b/g, "BANK"]],
   es: [[/\b[Ll]a canción\b/g, (m) => (m[0] === "L" ? "El banco" : "el banco")], [/\b[Ll]as canciones\b/g, (m) => (m[0] === "L" ? "Los bancos" : "los bancos")],
     [/\b[Uu]na canción\b/g, (m) => (m[0] === "U" ? "Un banco" : "un banco")], [/\b[Ee]sta canción\b/g, (m) => (m[0] === "E" ? "Este banco" : "este banco")],
     [/\bninguna canción\b/g, "ningún banco"], [/\bcanción nueva\b/g, "banco nuevo"], [/\bnueva canción\b/g, "nuevo banco"], [/\b[Dd]e la canción\b/g, (m) => (m[0] === "D" ? "Del banco" : "del banco")],
@@ -73,6 +72,8 @@ const BW = {
 };
 // (1.4.1, Core 23b2467) the unit says it: BK object 96, 4 B [0x4E, 0 SONGS / 1 BANKS, 0, 0], live. Read with the songs; the
 // header's choice written back to it (an older unit has none: the choice stays this browser's)
+const DEMO_PRESETS = {};                                // the demo's factory presets by engine: six real names of each (js/kinds.js)
+for (const k of Object.keys(PRESET_KIND)) { const [e, n] = [k.slice(0, k.indexOf(":")), k.slice(k.indexOf(":") + 1)], l = (DEMO_PRESETS[e] ??= []); if (l.length < 6 && n !== "INIT") l.push(n); }
 const NAMES_ID = 96;
 let namesOnUnit = false;
 async function namesRead() {
@@ -93,34 +94,54 @@ async function namesWrite() {
 }
 // (2.1, Jim 2026-12-18: "the presets first") the unit says PRESET (before: sound), BANK (song), BANK LIST (setlist): one word, no SETUP NAMES.
 // A unit of 2.1 or later (its identity, FM-1_5672nn with nn >= 10) is always in the bank words and in the preset words
-const is21 = () => {
-  if (typeof dev === "undefined" || !dev) return false;
-  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel % 100 >= 21;   // (INFO's last byte: the firmware's own word; 100 + it on a development build)
-  if (dev.id && dev.id.version) return dev.id.version >= 567210;
-  const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");   // (the emulator and a dev build: INFO's version)
-  return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 1));
+// (2.4, Jim) with no unit connected (the first visit, a file opened) the words are those of the published firmware, never 1.x's: a unit
+// that says it is older keeps its own while it is connected and after (lastRel). major * 10 + minor
+const PUBLISHED = 24;
+let lastRel = PUBLISHED;
+const relOf = () => {
+  if (typeof dev === "undefined" || !dev) return lastRel;
+  const info = typeof st !== "undefined" && st && st.info;
+  if (info && info.rel) return (lastRel = info.rel % 100);   // (INFO's last byte: the firmware's own word; 100 + it on a development build)
+  if (dev.id && dev.id.version) return (lastRel = dev.id.version >= 567000 ? Math.floor((dev.id.version % 1000) / 10) : 10);   // (its identity, FM-1_567nnn; _9xx: 1.0 or before)
+  if (!info) return lastRel;                                 // (connected, not read yet)
+  const m = /^(\d+)\.(\d+)/.exec(info.version || "");   // (the emulator and a dev build: INFO's version)
+  return (lastRel = m ? +m[1] * 10 + +m[2] : 10);
 };
+const is21 = () => relOf() >= 21;
 // (2.2, Core: the page BANK LIST is BANK ORDER; BANK PRESETS, BANKS and ALL PRESETS are the other lists) a unit that says 2.2 or later
-const is22 = () => {
-  if (typeof dev === "undefined" || !dev) return false;
-  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel % 100 >= 22;
-  if (dev.id && dev.id.version) return dev.id.version >= 567220;
-  const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");
-  return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 2));
-};
+const is22 = () => relOf() >= 22;
 // (2.4, Core: PEDAL action 5 is BANK#) a unit that says 2.4 or later
-const is24 = () => {
-  if (typeof dev === "undefined" || !dev) return false;
-  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel % 100 >= 24;
-  if (dev.id && dev.id.version) return dev.id.version >= 567240;
-  const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");
-  return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 4));
-};
+const is24 = () => relOf() >= 24;
 const ORDER = {
-  en: [[/\bBank list\b/g, "Bank order"], [/\bbank list\b/g, "bank order"], [/\bBANK LIST\b/g, "BANK ORDER"]],
+  en: [[/\bBank list\b/g, "Bank order"], [/\bbank list\b/g, "bank order"], [/\bBANK LIST\b/g, "BANK ORDER"],
+    [/\b(reads|keeps) the set\b/g, "$1 the bank order"], [/\bthen the set\b/g, "then the bank order"], [/\bbanks and set\b/g, "banks and bank order"], [/\bset file\b/g, "banks file"], [/^set place\b/, "bank order place"], [/\(Set tab >/g, "(Banks tab >"], [/\bGoes back to the set\b/g, "Goes back to the banks"],
+    [/\bbanks, parts and grooves\b/g, "banks and grooves"], [/\(parts, grooves/g, "(grooves"], [/, (S01|B01)\.\.\. or B01\.\.\. in Banks mode/g, ", from B01"], [/\bbank, (sound|preset) or bank\b/g, "bank or preset"], [/ "\(copy\)" \(units before 1\.1 only\).*$/, ""]],
   es: [[/\bde la lista de bancos\b/g, "del orden de bancos"], [/\bDe la lista de bancos\b/g, "Del orden de bancos"], [/\b([Ll])a lista de bancos\b/g, (m, c) => c + "a" === "La" ? "El orden de bancos" : "el orden de bancos"],
-    [/\b([Uu])na lista de bancos\b/g, (m, c) => (c === "U" ? "Un" : "un") + " orden de bancos"], [/\b[Ll]ista de bancos\b/g, (m) => (m[0] === "L" ? "Orden de bancos" : "orden de bancos")], [/\bLISTA DE BANCOS\b/g, "ORDEN DE BANCOS"]],
+    [/\b([Uu])na lista de bancos\b/g, (m, c) => (c === "U" ? "Un" : "un") + " orden de bancos"], [/\b[Ll]ista de bancos\b/g, (m) => (m[0] === "L" ? "Orden de bancos" : "orden de bancos")], [/\bLISTA DE BANCOS\b/g, "ORDEN DE BANCOS"],
+    [/\blee el set\b/g, "lee el orden de bancos"], [/\bdespués el set\b/g, "después el orden de bancos"], [/\bGuardar set en archivo deja el set\b/g, "Guardar archivo deja el orden de bancos"], [/\bbancos y su set\b/g, "bancos y su orden"], [/\barchivo de set\b/g, "archivo de bancos"], [/^lugar del set\b/, "lugar del orden de bancos"], [/\(pestaña Set >/g, "(pestaña Bancos >"], [/\bVuelve al set\b/g, "Vuelve a los bancos"], [/ "\(copia\)" \(solo equipos anteriores a 1\.1\).*$/, ""]],
 };
+// (2.2 on) the texts that called the bank order "the set": as the unit says it. By key, whole: "set" is also a verb and a set of samples
+const ORDER_STR = {
+  en: { tagline: "Set up your show on the computer, then send it to the FM-1.", saveFile: "Save banks file", openFile: "Open banks file", demoNote: "Demo: a simulated FM-1 with sample banks. Nothing leaves this page.",
+    setObj: "the bank order (order, grooves, pedals, settings)", readOk: "Read: {songs} banks, {set} in the bank order.", tabSet: "Banks", setEmpty: "The bank order is empty. Add banks from the library.",
+    add: "Add to bank order", remove: "Remove from bank order", eraseQ: "Erase bank {name}? It leaves the bank order too.",
+    rsSetOnly: "This file has the banks and their order only (made with Save banks file). To bring them to the unit: Open banks file, then Send. A full backup is made with the button above.",
+    uToNoSong: "There are no banks yet: make one in the Banks tab.", setRemoved: "{name} left the bank order.",
+    tipTabSet: "Your banks, the order you play them in (bank order), and each bank's presets and drums.", tipSave: "Save the banks and the bank order you see here in a .json file on this computer, to keep working later or to share them. Presets, samples and settings are not in it: for everything, use Backup." },
+  es: { tagline: "Arma tu show en el computador y envíalo al FM-1.", demoNote: "Demo: un FM-1 simulado con bancos de ejemplo. Nada sale de esta página.",
+    setObj: "el orden de bancos (orden, grooves, pedalera, ajustes)", readOk: "Leído: {songs} bancos, {set} en el orden.", tabSet: "Bancos", setEmpty: "El orden de bancos está vacío. Agrega bancos desde la biblioteca.",
+    add: "Agregar al orden de bancos", remove: "Quitar del orden de bancos", eraseQ: "¿Borrar el banco {name}? También sale del orden de bancos.",
+    rsSetOnly: "Este archivo tiene solo los bancos y su orden (hecho con Guardar archivo). Para llevarlos al equipo: Abrir archivo y después Enviar. El respaldo completo se hace con el botón de arriba.",
+    uToNoSong: "Aún no hay bancos: crea uno en la pestaña Bancos.", setRemoved: "{name} salió del orden de bancos.",
+    tipTabSet: "Tus bancos, el orden en que los tocas (orden de bancos) y los presets y la batería de cada uno.", tipSave: "Guarda los bancos y el orden de bancos que ves aquí en un archivo .json en este computador, para seguir después o compartirlos. No lleva presets, samples ni ajustes: para todo, usa Respaldo." },
+};
+// (2.2 on, es) what agreed with "canción" and is not beside the word: by phrase, after the words are changed
+const AGREE_ES = [["Banco nueva", "Banco nuevo"], ["banco pedida", "banco pedido"], ["en que las tocas", "en que los tocas"], ["de cada una", "de cada uno"], ["todas los bancos", "todos los bancos"], ["Las otros bancos", "Los otros bancos"],
+  ["las otros bancos", "los otros bancos"], ["Esa banco", "Ese banco"], ["esa banco", "ese banco"], ["guardada por un LIVEnPERF", "guardado por un LIVEnPERF"], ["y la saca del", "y lo saca del"], ["X la saca", "X lo saca"], ["la trae de vuelta", "lo trae de vuelta"], ["una versión de ella", "una versión de él"],
+  ["diferenciarlas", "diferenciarlos"], ["(0 = la primera)", "(0 = el primero)"], ["para editarla", "para editarlo"], ["Arrástrala", "Arrástralo"], ["marca las que están en", "marca los que están en"], ["crea una ahí", "crea uno ahí"], ["y la abre", "y lo abre"], ["tenías elegida", "tenías elegido"], ["batería de la que", "batería del que"],
+  ["El equipo la recibe", "El equipo lo recibe"], ["a otras. 1)", "a otros. 1)"], ["todas las demás con contenido", "todos los demás con contenido"], ["bancos marcadas", "bancos marcados"], ["una puede usar un kit de rock y la siguiente", "uno puede usar un kit de rock y el siguiente"],
+  ["después de la siguiente", "después del siguiente"], ["Deshacer la devuelve", "Deshacer lo devuelve"], ["Elige otra para soltar presets en ella", "Elige otro para soltar presets en él"], ["(su preset o preset USER)", "(de fábrica o USER)"], ["este preset o preset USER", "este preset"], ["otro preset o preset USER", "otro preset"],
+  ["(hasta 27, B01... o B01... en modo Bancos)", "(hasta 27, desde B01)"], ["los bancos, partes y grooves", "los bancos y grooves"], ["(partes, grooves", "(grooves"], ["banco, preset o banco", "banco o preset"]];
 const PED24 = { "PART#": "BANK#" }, PED21 = { "SONG-": "BANK-", "SONG+": "BANK+", "SND-": "PRST-", "SND+": "PRST+" }, PADS21 = { SOUNDS: "PRESETS", "SONG+TRACKS": "BANKS" };
 const PW = {
   en: [[/\bSounds\b/g, "Presets"], [/\bsounds\b/g, "presets"], [/\bSOUNDS\b/g, "PRESETS"], [/\bSound\b/g, "Preset"], [/\bsound\b/g, "preset"], [/\bSOUND\b/g, "PRESET"]],
@@ -134,7 +155,9 @@ function presetWords(s) {
   if (Array.isArray(s)) return s.map(presetWords);
   if (s && typeof s === "object") return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, presetWords(v)]));   // (pedHelp: {action: text})
   if (typeof s !== "string") return s;
-  return s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
+  s = s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
+  if (lang === "es" && is22()) for (const [a, b] of AGREE_ES) s = s.replaceAll(a, b);
+  return s;
 }
 function bankWords(s) {
   if (names !== "banks" && !is21()) return presetWords(s);
@@ -165,7 +188,7 @@ function bankWords1(s) {
 // (2.0) a key's "$20" variant is what a unit with sounds in places shows (no tracks, no T1..T3): the 1.x wording stays for 1.x units
 const is20 = () => !!(typeof st !== "undefined" && st && st.lay && st.lay.v === 5);
 function sy(t) { return String(t).split(/([●▶◉→–])/).filter((x) => x !== "").map((x) => (/^[●▶◉→–]$/.test(x) ? h("span", { class: "nolnp" }, x) : x)); }   // (RD-9) ● ▶ ◉ → – are not in the LNP fonts: system font
-const T = (k, vars) => { const k20 = k + "$20"; if (is20() && (STR[lang][k20] ?? STR.en[k20]) != null) k = k20; let s = unitWords(STR[lang][k] ?? STR.en[k] ?? k); if (!/^(names|tipNames)/.test(k)) s = bankWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
+const T = (k, vars) => { const k20 = k + "$20"; if (is20() && (STR[lang][k20] ?? STR.en[k20]) != null) k = k20; let s = unitWords((is22() && (ORDER_STR[lang] || ORDER_STR.en)[k]) || (STR[lang][k] ?? STR.en[k] ?? k)); if (!/^(names|tipNames)/.test(k)) s = bankWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 // (help, js/help.js) hp(el, "snd.edit"): the text "help.snd.edit" on any control (hover, focus; {corner: true}: a "?" in a value cell); hq: a "?" button
 const hp = (el, id, o) => hOn(el, id, { T, ...o });
 const hq = (id, name, side) => hIcon(id, { h, T, name, side });
@@ -198,6 +221,7 @@ const opt = (v, label, sel) => h("option", { value: v, selected: v === sel }, la
 const sel = (vals, cur, onchange, attrs = {}) => h("select", { onchange: (e) => onchange(+e.target.value), ...attrs }, vals.map(([v, l]) => opt(v, l, cur)));
 
 const st = new Store();
+st.lay = SONG_LAY[5]; st.setObjects(new Map(), st.lay);                  // (nothing read yet: the banks as 2.x has them)
 let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown (slot)
 const unitBusy = () => busy;                           // (a Read / Send runs; the sound page has its own "busy")
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
@@ -303,13 +327,15 @@ async function connect(how) {
     const onLost = () => { dev = null; glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn wait"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2", "2.4", "2.5"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5, "2.4": 5, "2.5": 5 }[new URLSearchParams(location.search).get("fw")] || 0, kits: new URLSearchParams(location.search).get("fw") === "2.5" && "demo", vel: ["2.0", "2.1", "2.2", "2.4", "2.5"].includes(new URLSearchParams(location.search).get("fw")), engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
-    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.5") dev.id = { text: "FM-1_567250", model: "FM-1", version: 567250 };   // (2.5: the user drum kits, no firmware yet)
-    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.4") dev.id = { text: "FM-1_567240", model: "FM-1", version: 567240 };   // (2.4: BANK#)
-    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.2") dev.id = { text: "FM-1_567220", model: "FM-1", version: 567220 };   // (2.2: BANK ORDER)
-    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
-    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
-    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
+    const demoFw = new URLSearchParams(location.search).get("fw") || "2.4";   // (the demo is the published firmware; ?demo&fw=0.9 and on: an older one)
+    const demo2 = parseFloat(demoFw) >= 2.4;                  // (its engines and preset names are the firmware's)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn wait"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2", "2.4", "2.5"].includes(demoFw), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5, "2.4": 5, "2.5": 5 }[demoFw] || 0, kits: demoFw === "2.5" && "demo", vel: ["2.0", "2.1", "2.2", "2.4", "2.5"].includes(demoFw), engines: new URLSearchParams(location.search).get("engines") || (demo2 ? "all" : null), presets: demo2 ? DEMO_PRESETS : null });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    if (how === "demo" && demoFw === "2.5") dev.id = { text: "FM-1_567250", model: "FM-1", version: 567250 };   // (2.5: the user drum kits, no firmware yet)
+    if (how === "demo" && demoFw === "2.4") { const m = new URLSearchParams(location.search).get("board") === "1" ? "SMK-37" : "FM-1"; dev.id = { text: m + "_567240", model: m, version: 567240 }; }   // (2.4: BANK#)
+    if (how === "demo" && demoFw === "2.2") dev.id = { text: "FM-1_567220", model: "FM-1", version: 567220 };   // (2.2: BANK ORDER)
+    if (how === "demo" && demoFw === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
+    if (how === "demo" && demoFw === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
+    if (how === "demo" && demoFw === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
     // (the Yei Edition has its own editor: identity _568XYZ, or "Yei" in the port name)
     if (dev.id && ((dev.id.version >= 568000 && dev.id.version <= 568999) || /yei/i.test(dev.id.text || ""))) { const d0 = dev; dev = null; try { d0.close(); } catch {} busy = false; say(T("yeiUnit"), "err"); header(); return; }
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
@@ -2080,7 +2106,7 @@ function partsCard(k) {
 // tracks' own channels. Kept in the remote's map: a setlist object without it (an older FM-1) shows them as set there
 function midiChannels(so) {
   const m = so.midi, ch = (from) => Array.from({ length: 16 }, (_, i) => [from + i, "CH " + (i + 1)]);
-  if (!m || !m.ok) return [h("p", { class: "note" }, T("chOnDevice"))];
+  if (!m || !m.ok) return [h("p", { class: "note" }, T(dev ? "chOnDevice" : "chNoDev"))];
   const f = (label, input, hid) => pField(label, input, hid);
   return [
     f(T("chPlay"), sel([[1, T("off")], ...ch(2)], m.play, (v) => { m.play = v; render(); }), "ped.chPlay"),
