@@ -101,13 +101,14 @@ static void lk_pad(ctlr *c, int pad, int r, int g, int b)
 }
 static void lk_button(ctlr *c, int id, int lvl)
 {
-    static const uint8_t W[4] = { 0, 1, 2, 3 }, G[4] = { 0, 23, 22, 21 }, R[4] = { 0, 7, 6, 5 };
-    const uint8_t *t = id == 0x75 || (lvl & CTLR_RED) ? R : id == 0x73 ? G : W;   /* Record red; Play green, red recording */
-    if (c->opt & 2 && t == W) {
+    /* white only, Play and Record too: the labels' ink gives the colour, and a coloured light behind another colour looks
+     * black (UX, 22-dic). Recording (CTLR_RED) is the brightest white */
+    lvl = lvl & CTLR_RED ? 3 : lvl & 3;
+    if (c->opt & 2) {
         static const uint8_t V[4] = { 0, 12, 50, 127 };   /* [?] the glow: read in the dark, not taken for lit */
-        ctlr_send3(c, CTLR_CTL, 0xB3, id, V[lvl & 3]);
+        ctlr_send3(c, CTLR_CTL, 0xB3, id, V[lvl]);
     } else
-        ctlr_send3(c, CTLR_CTL, 0xB0, id, lvl & CTLR_RED ? R[3] : t[lvl & 3]);
+        ctlr_send3(c, CTLR_CTL, 0xB0, id, lvl);
 }
 static void lk_text(ctlr *c, const char l[3][21])
 {

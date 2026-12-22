@@ -127,12 +127,12 @@ int main(void)
     in(1, 0xB0, 0x6A, 127), in(1, 0xB0, 0x67, 127), in(1, 0xB0, 0x6A, 0), in(1, 0xB0, 0x67, 0);   /* EDIT + <, EDIT let go first */
     FW(" bf 6a 7f| bf 72 7f| bf 6a 00| bf 72 00|");
 
-    /* the lights: only what changes; blinking; PLAY red while recording; a pad down is white */
+    /* the lights: only what changes; blinking; PLAY white (UX), lit while recording; a pad down is white */
     lvl[CB_HOME] = 1, lvl[CB_FX] = 3, lvl[CB_PLAY] = 4;
     rgb[0] = 127, rgb[8 * 3 + 2] = 127;
     text(2, "STAGE"), text(0, "MY VERY LONG BANK"), text(1, "DIGI PIANO"), text(4, "3/9"), frame(4, lvl, 15), frame(2, rgb, 48), frame(6, st, 8);
     dv[0] = 0, run(600);
-    CHECK(HAS(" b0 33 01|") && HAS(" b0 4a 03|") && HAS(" b0 73 15|") && HAS(" b0 73 17|") && HAS(" 99 24 05|") && HAS(" 99 28 2d|"));
+    CHECK(HAS(" b0 33 01|") && HAS(" b0 4a 03|") && HAS(" b0 73 03|") && HAS(" b0 73 01|") && !HAS(" b0 73 15|") && HAS(" 99 24 05|") && HAS(" 99 28 2d|"));
     CHECK(HAS(" b0 67 01|"));                             /* (< >: glow, the firmware is there) */
     ctlr_lines(&c, l);
     CHECK(!strcmp(l[0], "MY VERY LONG 3/9") && !strcmp(l[1], "DIGI PIANO") && !l[2][0]);
