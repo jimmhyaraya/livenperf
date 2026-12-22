@@ -586,7 +586,7 @@ UI_SMALL static void lnp_graph_pat(void)
     if (play >= w0 && play < w0 + LNP_PRW)               /* the step playing */
         cv_rect(14 + (int32_t)(play - w0) * 7 + 3, y0 - 2, 1, (int32_t)H + 4, C_WHITE);
     if (arp_prec)
-        cv_text(14, 92, &FONT_S, "OCT- REST  OCT+ TIE", C_DIM);
+        cv_text(14, 92, &FONT_S, lnp_bw("OCT- REST  OCT+ TIE"), C_DIM);
     else if (TSEL->p[P_AMODE] != AM_PAT)
         cv_text(14, 92, &FONT_S, lnp_bw("MODE PAT (KNOB 2) PLAYS THEM"), C_DIM);
     else if (!n)
@@ -1142,7 +1142,7 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
             break;                                   /* (0.7: the parts hidden, no NEW) */
         if (sc == n) {
             cv_text(8, y, &FONT_S, "+", C_GRAY);
-            cv_text(20, y, &FONT_S, sel ? "NEW (SAVE)" : "NEW", sel ? C_WHITE : C_DIM);
+            cv_text(20, y, &FONT_S, sel ? lnp_bw("NEW (SAVE)") : "NEW", sel ? C_WHITE : C_DIM);
             break;
         }
         if (!lnp_parts_on)
@@ -2778,7 +2778,7 @@ UI_SMALL static void lnp_knob_map(uint32_t slot)
         return;
     if (song.playing || transport_req || lnp_show) {
         ui_message("STOP FIRST");
-    } else if (slot == 4u && lnp_armed(0xD4u, "CALIB")) {   /* (2.3, UX's GLO review 5.2: SAVE twice, as DEVICE
+    } else if (slot == 4u && lnp_armed(0xD4u, "LEARN")) {   /* (2.5, UX S5: as K8 says it; 2.3, UX's GLO review 5.2: SAVE twice, as DEVICE
                                                           * SETUP's CALIB; was at the first SAVE) */
         panel_setup();                                   /* (the screens it draws, then this page again) */
         settings_later = 1;                              /* (2.4: kept when quiet) */
@@ -3508,29 +3508,30 @@ UI_SMALL static void lnp_pon_cols(void)
     draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
     draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
 }
-UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the page's graph (5 seen, the cursor's) */
+UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the page's graph (4 seen, the cursor's) */
 {
     static uint32_t last;
-    char nm[16], b[16], hd[28];
+    char nm[16], b[16];
     uint32_t r, n = lnp_pon_rows(), h, f;
     const char *ask;
     lnp_up_name(nm);
     ask = lnp_bw(lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO  HOME: BACK"
                  : lnp_pon_row == lnp_pon_same() ? "ALREADY HERE   HOME: BACK"
                  : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE  HOME: BACK" : "SAVE: PUT HERE  HOME: BACK");
-    str_cpy(hd, "PUT ", sizeof hd);                      /* (2.1, Jim: "PUT IN BANK", was PUT .. ON) */
-    str_cpy(hd + 4, nm, 13);
-    str_cpy(hd + str_len(hd), " IN BANK", sizeof hd - str_len(hd));
-    h = str_hash(str_hash(2166136261u, hd), ask) ^ (lnp_pon_row << 8) ^ n ^ (uint32_t)lnp_gen << 12;
+    h = str_hash(str_hash(2166136261u, nm), ask) ^ (lnp_pon_row << 8) ^ n ^ (uint32_t)lnp_gen << 12;
     if (!ui.force && h == last)
         return 1;
     last = h;
-    f = (uint32_t)clamp((int32_t)lnp_pon_row - 2, 0, (int32_t)n - 5);
+    f = (uint32_t)clamp((int32_t)lnp_pon_row - 1, 0, (int32_t)n - 4);
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_oy = 0;
-    cv_text(120 - (int32_t)text_w(&FONT_S, hd) / 2, 4, &FONT_S, hd, C_WHITE);
-    for (r = f; r < n && r < f + 5u; r++) {
-        int32_t y = 22 + (int32_t)(r - f) * 17;
+    cv_text(120 - (int32_t)text_w(&FONT_S, "PUT IN BANK?") / 2, 4, &FONT_S, "PUT IN BANK?", C_WHITE);   /* (2.1, Jim; 2.5, UX
+                                                          * I3: the preset under it, a title every language has) */
+    lng_nm = nm;
+    cv_text(120 - (int32_t)text_w(&FONT_S, nm) / 2, 20, &FONT_S, nm, C_HI);
+    lng_nm = 0;
+    for (r = f; r < n && r < f + 4u; r++) {
+        int32_t y = 39 + (int32_t)(r - f) * 17;
         lnp_pon_label(b, r);
         lng_nm = r < LNP_PON_NPL && lnp_snd_kind(lnp_song(lnp_cur), r) != LNP_SND_EMPTY ? b : 0;
         lnp_row(y, r < LNP_PON_NPL ? lnp_pon_tag(r) : "", r < LNP_PON_NPL ? b : lnp_pon_tag(r), r == lnp_pon_row,

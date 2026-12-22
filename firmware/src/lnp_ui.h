@@ -142,6 +142,7 @@ static void lnp_kit_poll(void);
 static int lnp_kit_home(void);
 static int lnp_kit_save_tap(void);
 static int lnp_kit_store(char *m, uint32_t sz);
+static int lnp_kit_name_done(void);
 static int lnp_kit_leaves(uint32_t go);
 static void lnp_kit_input(void);
 static int lnp_kit_page(int32_t s);

@@ -38,6 +38,10 @@
 #define LNP_CTL_EXIT ""                                 /* (2.3, QA: the way out said; 2.4, Jim: not shown, PATCH + PARA
                                                           * held 2 s still does it) */
 #define LNP_CTL_NAME0 "LIVEnPERF"
+static uint32_t lnp_ctl_x0;                              /* (2.5) CONTROL at power-on, when: its way out said 5 s */
+#define LNP_CTL_CHORD 100u                               /* (2.5, UX S7) HOME, SAVE sent this late: both pressed within it */
+static uint32_t lnp_ctl_hst[2];                          /* are the way out (or nothing), never the receiver's. Pressed, */
+static uint8_t lnp_ctl_hsw;                              /* when (ms | 1), 0 sent or up; both, until both are up */
 static char lnp_ctl_name[13] = LNP_CTL_NAME0;           /* (2.4, Jim) the title: NAME Controls; SysEx 0C, its firmware's */
 #if LNP_ELITE
 #define LNP_CTL_MODEL 2u                                 /* (HELLO: 1 Pro, 2 Elite) */
@@ -184,6 +188,7 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
             ui_message("PRESET NOT STORED");             /* RAM for SYNTH) */
         else if (lnp_unsaved())
             ui_message("BANK NOT SAVED");
+        ui.msg_t = ui.msg_t ? (uint8_t)(LNP_CTL_SHOW / UI_TICK_MS) : 0u;   /* (UX S2: 2 s) */
     } else {                                             /* SYNTH: the receiver lets go of the keys, pads, pedal, buttons */
         for (i = 0; i < FM1_NKEY; i++)
             if (kn[i])
@@ -194,7 +199,8 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
         if (lnp_ctl_ped)
             lnp_ctl_cc(23u, 0u), lnp_ctl_ped = 0;
         for (i = 0; i < NB; i++)
-            if (panel.btn[i] < FM1_NBTN && ((lnp_ctl_btn >> panel.btn[i]) & 1u))
+            if (panel.btn[i] < FM1_NBTN && ((lnp_ctl_btn >> panel.btn[i]) & 1u) &&
+                !(i == B_HOME && lnp_ctl_hst[0]) && !(i == B_SAVE && lnp_ctl_hst[1]))
                 lnp_ctl_cc(102u + i, 0u);
         if (lnp_ctl_pb != 8192u && lnp_ctl_pb != LNP_CTL_PBNO)
             lnp_ui_midi(0x0Eu | 0xE0u << 8 | 64u << 24), lnp_ctl_pb = 8192u;
@@ -203,6 +209,8 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
         memset(lnp_ctl_at, 0, sizeof lnp_ctl_at);
     }
     lnp_ctl_btn = fm1_in.buttons, lnp_ctl_combo_t = 0, lnp_ctl_host_t = 0, lnp_ctl_new = 1;
+    lnp_ctl_hst[0] = lnp_ctl_hst[1] = 0, lnp_ctl_hsw = 0;
+    lnp_ctl_x0 = on && fm1_ms < 5000u ? fm1_ms | 1u : 0u;
     lnp_ctl_wc = 0, lnp_ctl_hrel = 0;                    /* (Auditor M-2: a 09 heard before: not run at the next CONTROL) */
     lnp_ctl_tk = 0xFFu, lnp_ctl_vid = 0xFFu, lnp_ctl_w0 = 1;   /* (2.4: nothing moved yet) */
     if (!lnp_ctl_kvi && on)                              /* (ABS: the knobs from the middle, once; a DAW's own back; */
@@ -310,13 +318,31 @@ UI_SMALL static void lnp_ctl_input(void)
     } else {
         lnp_ctl_combo_t = 0;
     }
+    for (k = 0; k < 2u; k++) {                           /* (2.5, UX S7: HOME, SAVE) */
+        uint32_t b = k ? B_SAVE : B_HOME, m = panel.btn[b] < FM1_NBTN ? 1u << panel.btn[b] : 0u;
+        if (ch & cur & m)
+            lnp_ctl_hst[k] = fm1_ms | 1u;
+    }
+    if (lnp_ctl_hst[0] && lnp_ctl_hst[1])
+        lnp_ctl_hsw = 1;
+    for (k = 0; k < 2u; k++) {
+        uint32_t b = k ? B_SAVE : B_HOME, dn = panel.btn[b] < FM1_NBTN && ((cur >> panel.btn[b]) & 1u);
+        if (lnp_ctl_hst[k] && !lnp_ctl_hsw && (!dn || fm1_ms - (lnp_ctl_hst[k] & ~1u) >= LNP_CTL_CHORD))
+            lnp_ctl_cc(102u + b, 127u), lnp_ctl_hst[k] = 0;   /* (let go before: down, then up, below) */
+    }
     for (id = 0; ch && id < FM1_NBTN; id++) {
         uint32_t dn = (cur >> id) & 1u;
         if (!((ch >> id) & 1u))
             continue;
         for (k = 0; k < NB && panel.btn[k] != id; k++)
             ;
-        if (k < NB) {                                    /* an FM-1 button: the remote's CC */
+        if (k == B_HOME || k == B_SAVE) {                /* (sent above; up: only what went down) */
+            uint32_t j = k == B_SAVE;
+            if (!dn && !lnp_ctl_hst[j])
+                lnp_ctl_cc(102u + k, 0u);
+            else if (!dn)
+                lnp_ctl_hst[j] = 0;
+        } else if (k < NB) {                             /* an FM-1 button: the remote's CC */
             lnp_ctl_cc(102u + k, dn ? 127u : 0u);
             if (dn && (k == B_OCTDN || k == B_OCTUP))
                 lnp_ctl_oct = (int8_t)clamp(lnp_ctl_oct + (k == B_OCTUP ? 1 : -1), -3, 3);
@@ -340,6 +366,8 @@ UI_SMALL static void lnp_ctl_input(void)
         ui.force = 1;
     }
     lnp_ctl_btn = cur;
+    if (!(cur & hs))
+        lnp_ctl_hsw = 0;
     for (e = 0; e < FM1_NENC; e++) {
         if (!(s = fm1_enc_take(e)))
             continue;
@@ -397,6 +425,17 @@ UI_SMALL static void lnp_ctl_poll(void)
             lnp_ui_midi(0x0Bu | 0xB0u << 8 | 123u << 16);
             lnp_ui_midi(0x0Bu | 0xB0u << 8 | 121u << 16);
             lnp_ctl_pb = LNP_CTL_PBNO, lnp_ctl_mw = 0xFFu, lnp_ctl_w0 = 1;
+            for (f = 0; f < SMK_NPAD; f++)               /* (2.5, UX S1) channel 16 too: each pad, button and the pedal */
+                if (!((lnp_ctl_pdn >> f) & 1u))          /* not down now (PUNCH, DROP, a pad or the pedal stayed) */
+                    lnp_ui_midi(0x08u | (0x80u | LNP_CTL_CH) << 8 | (LNP_CTL_PAD0 + LNP_PP_DEG(f)) << 16);
+            for (f = 0; f < NB; f++)
+                if (panel.btn[f] >= FM1_NBTN || !((lnp_ctl_btn >> panel.btn[f]) & 1u))
+                    lnp_ctl_cc(102u + f, 0u);
+            for (f = 0; f < 2u; f++)
+                if (!((lnp_ctl_btn >> (SMK_BTN_LEFT + f)) & 1u))
+                    lnp_ctl_cc(90u + f, 0u);
+            if (!lnp_ctl_ped)
+                lnp_ctl_cc(23u, 0u);
         }
         up = u, rs = usb.resets;
     }
@@ -592,13 +631,21 @@ UI_SMALL static void lnp_ctl_cdraw(const char *nm, const char *vt, int32_t bar, 
 /* the screen (lnp_on_draw's first): what the receiver says, big; the control moved for ~2 s (2.4); NO HOST */
 UI_SMALL static void lnp_ctl_draw(void)
 {
-    char b[24], nm[13], vt[13];
+    char b[24], nm[13], vt[13], xb[40];
+    const char *ex = lnp_ctl_x0 && fm1_ms - (lnp_ctl_x0 & ~1u) < 5000u ? xb : LNP_CTL_EXIT;   /* (2.5: at
+                                                          * power-on only) */
+    uint32_t us = (uint32_t)lnp_dirty(), ms = ui.msg_t != 0;   /* (2.5, UX S2: something not saved here; a message) */
     int32_t bar = -1;
     uint32_t ccl = 0, cv = lnp_ctl_cview(nm, vt, &bar, &ccl);
     uint32_t h = lnp_ctl_hosted(), sig, i, t = lnp_ctl_touch_t && fm1_ms - (lnp_ctl_touch_t & ~1u) < 2000u &&
                                                !(lnp_ctl_vt && fm1_ms - (lnp_ctl_vt & ~1u) < 2100u);   /* (2.4: a
                                                           * receiver with VALUE: its TEXT 5 not shown after) */
-    sig = h | t << 1 | (uint32_t)lnp_ctl_bank << 2 | (uint32_t)(lnp_ctl_oct + 3) << 3 | cv << 7;
+    str_cpy(xb, lnp_bname(B_HOME), sizeof xb);           /* ("PATCH + PARA: SYNTH", as printed) */
+    str_cpy(xb + str_len(xb), " + ", 4);
+    str_cpy(xb + str_len(xb), lnp_bname(B_SAVE), 12);
+    str_cpy(xb + str_len(xb), ": SYNTH", 8);
+    sig = us << 30 | ms << 29 | (uint32_t)(ex[0] != 0) << 28 | h | t << 1 | (uint32_t)lnp_ctl_bank << 2 |
+          (uint32_t)(lnp_ctl_oct + 3) << 3 | cv << 7;
     if (cv) {
         sig = (sig ^ (uint32_t)bar * 2654435761u ^ ccl << 20 ^ (uint32_t)lnp_ctl_tk << 12) * 16777619u;
         for (i = 0; nm[i]; i++)
@@ -610,6 +657,9 @@ UI_SMALL static void lnp_ctl_draw(void)
         sig = (sig ^ (uint8_t)((const char *)lnp_ctl_txt)[i]) * 16777619u;
     for (i = 0; i < sizeof lnp_ctl_st; i++)
         sig = (sig ^ lnp_ctl_st[i]) * 16777619u;
+    for (i = 0; ms && ui.msg[i]; i++)
+        sig = (sig ^ (uint8_t)ui.msg[i]) * 16777619u;
+    sig &= 0x7FFFFFFFu;                                  /* (2.5: bit 0 of lnp_ctl_sig is the host's: 31 bits kept) */
     if (sig == lnp_ctl_sig >> 1 && !ui.force && !lnp_ctl_new)
         return;
     lnp_ctl_sig = sig << 1 | (lnp_ctl_sig & 1u), lnp_ctl_new = 0;
@@ -618,6 +668,7 @@ UI_SMALL static void lnp_ctl_draw(void)
     str_cpy(b, lnp_ctl_name, 13);
     str_cpy(b + str_len(b), " Controls", 10);
     draw_text_box(0, 4, 240, &FONT_S, b, C_GRAY, 1);     /* (2.4, Jim: "LIVEnPERF Controls"; was CONTROLLER) */
+    lcd_fill(229, 9, 6, 6, us ? RGB(255, 60, 60) : C_BLACK);
     if (!cv) {                                           /* (2.5, Port) NOT SAVED at the host (STATE's flags bit 5): its
                                                           * header's red mark, over the end of the bank's name; the row
                                                           * in three pieces, so it does not blink as the beat goes by */
@@ -634,12 +685,12 @@ UI_SMALL static void lnp_ctl_draw(void)
                                                           * control moved; was NO HOST) */
         draw_text_box(0, 120, 240, &FONT_S, "MOVE ANY CONTROL", C_GRAY, 1);
         draw_text_box(0, 150, 240, &FONT_S, "", C_GRAY, 1);
-        draw_text_box(0, 180, 240, &FONT_S, LNP_CTL_EXIT, C_GRAY, 1);   /* (2.3, QA: the way out said) */
+        draw_text_box(0, 180, 240, &FONT_S, ex, C_GRAY, 1);   /* (2.3, QA: the way out said) */
     } else if (t) {
         draw_text_box(0, 70, 240, &FONT_L, lnp_ctl_txt[5], C_WHITE, 1);
         draw_text_box(0, 120, 240, &FONT_S, "", C_GRAY, 1);
         draw_text_box(0, 150, 240, &FONT_S, "", C_GRAY, 1);
-        draw_text_box(0, 180, 240, &FONT_S, LNP_CTL_EXIT, C_GRAY, 1);
+        draw_text_box(0, 180, 240, &FONT_S, ex, C_GRAY, 1);
     } else {
         uint32_t bpm = (uint32_t)lnp_ctl_st[0] << 7 | lnp_ctl_st[1], fl = lnp_ctl_st[5];
         draw_text_box(0, 70, 240, &FONT_L, lnp_ctl_txt[0][0] ? lnp_ctl_txt[0] : "-", C_WHITE, 1);
@@ -655,8 +706,12 @@ UI_SMALL static void lnp_ctl_draw(void)
         str_cpy(b + str_len(b), fl & 4u ? "PCH " : "", 5);
         str_cpy(b + str_len(b), fl & 8u ? "DRP " : "", 5);
         str_cpy(b + str_len(b), fl & 16u ? "LAT" : "", 4);
-        draw_text_box(0, 180, 240, &FONT_S, b[0] ? b : LNP_CTL_EXIT, b[0] ? C_HI : C_GRAY, 1);   /* (nothing on: the
+        draw_text_box(0, 180, 240, &FONT_S, b[0] ? b : ex, b[0] ? C_HI : C_GRAY, 1);   /* (nothing on: the
                                                           * way out) */
+    }
+    if (ms) {                                            /* (its 2 s, over the last line) */
+        draw_text_box(0, 214, 240, &FONT_S, ui.msg, C_AMB, 1);
+        return;
     }
     str_cpy(b, lnp_ctl_bank ? "FADERS B  OCT " : "FADERS A  OCT ", sizeof b);
     if (lnp_ctl_oct > 0)

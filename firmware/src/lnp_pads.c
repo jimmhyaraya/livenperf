@@ -836,6 +836,8 @@ UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOU
                                                           * "PADS: SONGS", no tracks in 2.0) -> ENGINE (2.0.1) */
 {
     static const char *const M[LNP_PADS_N] = {"PADS: STAGE", "PADS: PLAY", "PADS: PRESETS", "PADS: BANKS", "PADS: ENGINE"};
+    if (lnp_kin())
+        return;                                          /* (2.5, UX S6: in a kit the pads are its drums) */
     lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % LNP_PADS_N);   /* (1.1: SONG + TRACKS; 2.0.1: ENGINE) */
     ui_message(M[lnp_smk_play]);
     lnp_set_touch();                                     /* (0.7: remembered, the setlist's ext[6]) */

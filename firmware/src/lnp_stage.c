@@ -132,7 +132,7 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
     if (LNP_SMK_PLAY && !stage)                          /* (the SMK-37: its pads play / load sounds, KNOB BANK +
                                                          * FADER BANK; 2.2: on STAGE its own line, lnp_stage_padsln) */
     {
-        const char *w = LNP_SMK_PLAY == 2u ? "PRST" : LNP_SMK_PLAY == 3u ? "BANK" : LNP_SMK_PLAY == 4u ? "ENG" : "PADS";
+        const char *w = lnp_kin() ? "KIT" : LNP_SMK_PLAY == 2u ? "PRST" : LNP_SMK_PLAY == 3u ? "BANK" : LNP_SMK_PLAY == 4u ? "ENG" : "PADS";
         int32_t n = text_w(&FONT_S, w) + 2;
         mx -= n > 38 ? n : 38, cv_text(mx, stage ? 2 : 1, &FONT_S, w, C_AMB);   /* (2.5: BANCO is wider) */
     }                                                    /* (2.0, QA QF-21: PADS in PLAY only; 2.0.1,
@@ -687,9 +687,13 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
     if (nx >= 0) {                                       /* a bank cued: said on the last line */
         str_cpy(b, "NEXT: ", sizeof b);
         lnp_name((uint32_t)nx, b + 6);
-        if (BOARD_SMK37 && lnp_show)                     /* (2.2, Auditor M1: left as the help, the pads' mode right of
+        if (BOARD_SMK37 && lnp_show) {                   /* (2.2, Auditor M1: left as the help, the pads' mode right of
                                                           * it; "NEXT: " + 10 letters 128 px, PRESETS' word from 166) */
+            if (text_w(&FONT_S, b) > 158u)               /* (2.5, UX I1: too long, a language's word: "> NAME") */
+                b[0] = '>', b[1] = ' ', lnp_name((uint32_t)nx, b + 2), lng_nm = b;
             cv_text(4, hy, &FONT_S, b, C_HI);
+            lng_nm = 0;
+        }
         else
             cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, hy, &FONT_S, b, C_HI);
     } else if (tip && x == 4u && !listed) {              /* (2.2: the tips in the footer, rehearsal at rest; a wide one
@@ -832,7 +836,7 @@ static uint8_t lnp_home_fired, lnp_last_dir, lnp_home_hint;   /* hint: "LET GO" 
 UI_SMALL static void lnp_song_dir(int32_t d)
 {
     uint8_t dir = d > 0 ? 2u : 1u;
-    if (lnp_ask)                                         /* (2.4, UX K1: nothing under a question) */
+    if (lnp_ask || lnp_kq)                               /* (2.4, UX K1: nothing under a question; 2.5: a kit's) */
         return;
     if (lnp_cue != LNP_NONE && lnp_last_dir == dir) {
         if (!lnp_cue_held())                             /* (2.1, QA fuzz: rehearsal, edited since it was cued) */
@@ -1565,6 +1569,8 @@ UI_SMALL static void lnp_save_held(void)                /* (2.5: a kit edited wi
 {
     char kt[24], m[24];
     int r;
+    if (lnp_kin() && lnp_kpg == LNP_KP_NAME && !lnp_kit_name_done())
+        return;                                          /* (UX K2: the name written taken first; empty: said) */
     if (!((ui.arm == LNP_ARM_PSAVE || ui.arm == LNP_ARM_GSAVE) && lnp_sarm_is(ui.arm)) && lnp_kit_leaves(1))
         return;                                          /* (STORE's yes: LEAVES? was answered before it) */
     lnp_save_bank();

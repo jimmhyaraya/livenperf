@@ -19,6 +19,7 @@
  *      no button stays held there, nothing stored (Auditor M2)
  *   9. CONTROL again, the remote on a channel, FX and a pad held, the cable pulled: after 5 s the receiver lets go of
  *      FX and the pad (Auditor M1); the cable back: hosted again
+ *  11. (2.5, UX S1) the receiver in SHOW, the cable out 0.6 s, FX and a pad let go meanwhile: let go once back
  *  10. (2.5, Port) NOT SAVED at the receiver: the red mark on the controller; the bank cued, TEXT 6: no trouble there
  *   cc ... -o lnp_ctl_peer tests/lnp_ctl_peer.c; cc ... -o lnp_ctl_e2e_test tests/lnp_ctl_e2e_test.c; ./lnp_ctl_e2e_test ./lnp_ctl_peer */
 #define LNP_ATUN 1
@@ -475,6 +476,26 @@ int main(int argc, char **argv)
     steps(200);
     peer_q();
     CHECK(lnp_ctlh_on && C.hosted, "the cable back: both connected again");
+    /* 11 */
+    lnp_stage = 1, lnp_show = 1, ui.home = 0;
+    steps(20);
+    P("b %x", 1u << HB(B_FX));
+    P("p %u 100", hw_pad(0));
+    steps(5);
+    CHECK((fm1_remote_btn >> panel.btn[B_FX]) & 1u, "SHOW: FX held from the controller");
+    unplugged = 1;
+    P("u 0");
+    steps(20);
+    P("b 0");
+    P("p %u 0", hw_pad(0));
+    steps(20);
+    unplugged = 0;
+    P("u 1");
+    steps(10);
+    CHECK(lnp_ctlh_on && !((fm1_remote_btn >> panel.btn[B_FX]) & 1u), "SHOW, the cable out 0.6 s, FX let go meanwhile: let go (UX S1)");
+    CHECK(!lnp_ctlh_kb && !lnp_pad_xdn_any(), "the pad too");
+    lnp_show = 0;
+    steps(5);
     /* 10 */
     lnp_stage = 1, lnp_show = 0, ui.home = 0;
     lnp_load_now(0);                                     /* (a bank as it is stored) */

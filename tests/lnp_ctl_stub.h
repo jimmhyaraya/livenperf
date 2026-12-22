@@ -27,6 +27,8 @@ enum { B_FX, B_SCL, B_ENV, B_LFO, B_EDIT, B_GLO, B_HOME, B_SAVE, B_ARP, B_SEQ, B
 #define C_GRAY 1
 #define C_WHITE 2
 #define C_HI 3
+#define C_AMB 4
+#define UI_TICK_MS 16u
 #define RGB(r, g, b) ((uint16_t)(((r) & 0xF8u) << 8 | ((g) & 0xFCu) << 3 | (b) >> 3))
 
 static struct {
@@ -35,10 +37,10 @@ static struct {
     uint16_t pedal;
 } fm1_in;
 static struct { uint8_t btn[NB], enc[7]; int8_t dir[7]; } panel;
-static struct { int force; } ui;
+static struct { int force; uint8_t msg_t; char msg[24]; } ui;
 typedef struct { int h; } felucca_font_t;
 static const felucca_font_t FONT_S = {16}, FONT_L = {32};
-static uint32_t fm1_ms = 1000, kb_prev, lnp_fsig;
+static uint32_t fm1_ms = 10000, kb_prev, lnp_fsig;
 static volatile uint8_t smk_pad_daw, smk_master_hold, smk_glow, smk_mid, lights_lvl, lnp_smk_stage, lnp_gd_eat;
 static volatile uint16_t smk_pad_pick, smk_pick_hits, lnp_smk_held, lnp_pad_pick;
 static uint8_t smk_master_enc = 0, bend_up = 2, bend_dn = 2, lnp_pp_v[SMK_NPAD], fm1_led[SMK_NLED];
@@ -68,10 +70,13 @@ static void fm1_irq_off(void)
     irq_depth++;
 }
 static void fm1_irq_on(void) { irq_depth--; }
+static int dot;                                          /* (2.5, UX S2) the title's red dot: not saved here */
 static uint16_t mark[240];                              /* (2.5) the row over the bank's name (y 64): NOT SAVED's mark */
 static void lcd_fill(int x, int y, int w, int h, int c)
 {
     int i;
+    if (x == 229 && y == 9)
+        dot = c == RGB(255, 60, 60);
     for (i = x; y <= 64 && 64 < y + h && i < x + w && i < 240; i++)
         mark[i] = (uint16_t)c;
 }
@@ -84,7 +89,8 @@ static int mark_x(void)                                  /* its x, -1 none */
 }
 static int32_t text_w(const felucca_font_t *f, const char *s) { return (int32_t)strlen(s) * f->h / 2; }
 static void lnp_set_touch(void) { touched++; }
-static void ui_message(const char *s) { (void)s, said++; }
+static void ui_message(const char *s) { str_cpy(ui.msg, s, sizeof ui.msg), ui.msg_t = 60, said++; }
+static const char *lnp_bname(uint32_t b) { return b == B_HOME ? "PATCH" : "PARA"; }
 static void lnp_smk_ppoll(void) {}
 static void padled_set(uint32_t p, uint8_t r, uint8_t g, uint8_t b) { pad_rgb[p] = (uint32_t)r << 16 | (uint32_t)g << 8 | b; }
 static void draw_text_box(uint32_t x, uint32_t y, uint32_t w, const felucca_font_t *f, const char *s, uint16_t c, int a)
@@ -123,7 +129,9 @@ static void lnp_latch_off(void) { latch_offs++; }
 static uint32_t wheels_only;
 static uint32_t wheels_ms;                             /* (how long its screens take) */
 static void lnp_wheels_only(void) { wheels_only++, fm1_ms += wheels_ms; }   /* (2.4: SysEx 09) */
-static int lnp_kit_dirty(void) { return 0; }        /* (2.5: a kit edited, lnp_kit.c) */
+static int kit_edited;
+static int lnp_dirty(void) { return kit_edited; }
+static int lnp_kit_dirty(void) { return kit_edited; }  /* (2.5: a kit edited, lnp_kit.c) */
 static int lnp_any_snd_edited(void) { return 0; }   /* (2.3.1: CONTROL entered over an edit says so; lnp_231s) */
 static int lnp_unsaved(void) { return 0; }
 #include "lnp_ctl.c"

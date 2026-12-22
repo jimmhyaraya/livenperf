@@ -115,6 +115,20 @@ static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n)   /* every st_
         lnp_t_wr++;
     return rc;
 }
+static int lnp_t_st_save3(uint32_t obj, const void *a, uint32_t n, const void *b, uint32_t m, const void *c, uint32_t k)
+{                                                        /* (2.5, DevOps: the settings with their parts, project.c) */
+    int rc;
+    if (lnp_t_on && lnp_t_wr >= lnp_t_cap) {
+        lnp_t_full = 1;
+        return -9;
+    }
+    lnp_t_mark(5u, obj);
+    rc = (st_save3)(obj, a, n, b, m, c, k);
+    lnp_t_mark(6u, obj);
+    if (lnp_t_on)
+        lnp_t_wr++;
+    return rc;
+}
 #endif
 static void lnp_t_apply(void)                            /* what is held: the asked, and the pressed not yet seen down */
 {
