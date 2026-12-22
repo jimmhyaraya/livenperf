@@ -273,10 +273,18 @@ export async function bkWrite(rq, id, d, progress = () => {}) {
 }
 // the setlist (object 40) on a unit older than 2.4: it takes rmt[54] up to 7 and refuses the whole object above that (STOP on
 // NOTE 64..127, KNOBS ABS, SAVING MANUAL). Refused so, it is written again without them. -> the bytes the unit has now
+// what was left out of it: "lang" (only 2.5's language, on a 2.4), true (2.4's options, on an older unit)
+export const setLeftOut = (d, on) => (d === on ? false : (d[3826] & 63) === on[3826] ? "lang" : true);
 export async function bkWriteSet(rq, d, progress = () => {}) {
   try { await bkWrite(rq, 40, d, progress); return d; }
   catch (e) {
-    const s = e.key === "invalid" ? setForOld(d) : null;
+    if (e.key !== "invalid") throw e;
+    let s = d;
+    if (d.length > 3826 && d[3826] & 64) {              // (2.5: bit 6, the language; a 2.4 takes up to 63)
+      s = Uint8Array.from(d); s[3826] &= 63;
+      try { await bkWrite(rq, 40, s); return s; } catch (e2) { if (e2.key !== "invalid") throw e2; }
+    }
+    s = setForOld(s);
     if (!s) throw e;
     await bkWrite(rq, 40, s);
     return s;

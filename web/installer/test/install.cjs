@@ -19,7 +19,7 @@ function site(manifest, examples, fm6) {
   fs.writeFileSync(path.join(dir, "index.html"), fs.readFileSync(path.join(HERE, "index.html"), "utf8").replace(/@BUILD@/g, "t"));
   for (const f of ["installer.js", "pkg.js"]) fs.copyFileSync(path.join(HERE, "js", f), path.join(dir, "js", f));
   fs.copyFileSync(path.join(HERE, "..", "fm1ota.js"), path.join(dir, "js", "fm1ota.js"));
-  for (const f of ["examples.js", "proto.js", "mock.js", "format.js", "fm6.js", "soundfile.js", "glo.js", "gr-labels.js"]) fs.copyFileSync(path.join(HERE, "..", "editor", "js", f), path.join(dir, "js", f));
+  for (const f of ["examples.js", "proto.js", "mock.js", "format.js", "fm6.js", "soundfile.js", "glo.js", "gr-labels.js", "kits.js"]) fs.copyFileSync(path.join(HERE, "..", "editor", "js", f), path.join(dir, "js", f));
   if (examples) {
     const ex = path.join(dir, "samples", "examples"); fs.mkdirSync(ex, { recursive: true });
     fs.writeFileSync(path.join(ex, "index.json"), JSON.stringify(examples.index));
@@ -306,6 +306,19 @@ async function exampleFiles() {
     await finish(page);
     const u = await page.evaluate(() => window.__units[0]);
     ok(NEW("fm1").test(await text(page, "#result")) && u.bad === 0 && u.writes === 1, "resumed: written and back with the new FM-1 identity");
+    await ctx.close();
+  }
+  for (const [u, loader, stock] of [[FM1, "ota-FM-1_567232", "FM-1_015"], [PRO, "ota-SMK-37 Pro_900", "SMK-37 Pro_016"], [ELITE, "ota-SMK-37 Elite_900", "SMK-37 Elite_016"]]) {
+    /* 2.5: a cut update of ours is never finished with the factory firmware, whatever the loader's version; with ours it is */
+    const { page, ctx } = await open("base", [{ ...u, identity: loader, name: "USB MIDI Device" }]);
+    const got = await page.evaluate(async (stock) => {
+      const { Updater } = await import("/js/fm1ota.js"), up = new Updater(await navigator.requestMIDIAccess({ sysex: true }));
+      let code = null; try { await up.resume(new Uint8Array(4096), null, { product: stock }); } catch (e) { code = e.code; }
+      const m = window.__units[0]; return [code, m.upgrades || 0, m.writes || 0];
+    }, stock);
+    ok(got.join() === "finish,0,0", `${loader} waiting: ${stock} refused, nothing sent`, got.join());
+    await connect(page);
+    ok(/Finish it with LIVEnPERF first/.test(await text(page, "#found")) && !(await page.isDisabled("#go")), `${loader}: said, and LIVEnPERF offered`);
     await ctx.close();
   }
   {   /* another firmware's loader: never written */

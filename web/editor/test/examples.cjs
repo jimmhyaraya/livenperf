@@ -26,6 +26,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   index.push({ id: "big", name: "BIG", bytes: 92000, zones: 1, sha256: "00", boards: ["fm1", "smk"] });
   index.unshift(index.splice(2, 1)[0]);                // (VIBES first in the file: the editor still puts PIANO first)
   await ctx.route("**/samples/examples/**", (r) => {
+    if (r.request().url().endsWith("?real")) return r.continue();
     const f = r.request().url().split("/").pop().split("?")[0];
     if (f === "index.json") return r.fulfill({ contentType: "application/json", body: JSON.stringify(index) });
     const d = files[f.replace(/\.bin$/, "")];
@@ -66,6 +67,11 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   t(!/BASS/.test(c2) && /PIANO/.test(c2), "SMK: sets for the SMK only");
   t(!/USR2/.test(c2), "SMK: only USR1 offered");
   // no examples published: said plainly
+  // the site's own index on an SMK-37 (Elite, 2026-12-22): USR2 is a place too, where the unit has it (1.4 on)
+  const pl = await p.evaluate(async () => { const { plan, forBoard } = await import("./js/examples.js"), ix = forBoard(await (await fetch("../samples/examples/index.json?real")).json(), 1), all = new Set(ix.map((x) => x.id));
+    const one = (slots) => plan(ix, slots, new Set(["piano"])).map((o) => [o.k, o.why]).join();
+    return [ix.every((x) => x.slots.join() === "0,1") && all.size, one([{ k: 0, name: "MINE", cap: 81920 }, { k: 1, name: null, cap: 77824 }]), one([{ k: 0, name: "MINE", cap: 81920 }])]; });
+  t(pl.join("/") === "7/1,ok/,noSlot", "SMK-37, USR1 taken: PIANO to USR2 where there is one: " + pl.join("/"));
   const p3 = await b.newPage(); await p3.route("**/samples/examples/**", (r) => r.fulfill({ status: 404, body: "" }));
   await p3.goto("http://localhost:8766/editor/?demo&fw=0.9"); await p3.waitForTimeout(1200);
   await p3.click('button[data-tab="users"]'); await p3.waitForTimeout(1500);
