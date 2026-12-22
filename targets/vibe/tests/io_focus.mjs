@@ -104,7 +104,7 @@ tap(VB.F1 + 1); step(0.4); tap(VB.RETURN); step(0.4);
 ok(view() === 1, `SOUNDS from STAGE: RETURN back to STAGE (view ${view()})`);
 // NAME (SONG > NAME): its touch keyboard with FOCUS, a letter written by DATA + ENTER
 tap(VB.F1 + 1); step(0.4); turn(VE.A, 1); step(0.4); tap(VB.ENTER); step(0.4);   // (2.1) PRESETS, BANKS by A, ENTER opens the bank
-for (let i = 0; i < 3 && view() !== 7; i++) { turn(VE.B, 1); step(0.3); }
+for (let i = 0; i < 3 && view() !== 7; i++) { turn(VE.A, 1); step(0.3); }   // (2.5: the pages by A everywhere)
 ok(view() === 7, `NAME (view ${view()})`);
 const nameArea = () => { const p = px(), a = []; for (let y = 36; y < 66; y++) for (let x = 112; x < 376; x++) a.push(p[y * 480 + x]); return a.join(','); };
 const before = nameArea();

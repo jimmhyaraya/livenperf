@@ -262,7 +262,7 @@ static void vn_touch(int x, int y)                 /* a DOWN on SOUNDS */
     }
 #endif
     if (y >= 40 && y < 68 && x >= 102 && x < 188) {   /* the BROWSE tab: the page after SOUNDS, as SELECT */
-        lnp_page_walk(1);
+        lnp_page_step(1);
         ui.force = 1;
     } else if (y >= 72 && y < 72 + (int)VN_ROWS * 24) {
         vn_sel(vn_first + (uint32_t)(y - 72) / 24u);
