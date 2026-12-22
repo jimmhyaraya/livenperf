@@ -11,12 +11,6 @@
  * Its envelope, the accent and the pile live in the voice (s[5], s[6], s[7]); the cutoff once a block. */
 static const char *const N_ACID_W[] = {"SAW", "SQR"};
 
-/* the feedback (Q12) lad4 bears before it sings: its loop is a sample late, so less and less as the cutoff opens (gk in
- * steps of 1/16; 4.0 closed, 1.0 open), 5 % under */
-static const int16_t ACID_KM[17] = {
-    15565, 13775, 12296, 11051, 9961, 9028, 8249, 7549, 6926,
-    6382, 5876, 5448, 5097, 4747, 4436, 4164, 3891};
-
 static void acid_note_on(track_t *t, voice_t *v)
 {
     (void)t;
@@ -50,11 +44,8 @@ static void acid_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
           (int32_t)(((int64_t)(fe >> 15) * acc) >> 9) + (int32_t)(((int64_t)(pile >> 15) * acc) >> 9);
     gk = lad_gk(cut);
     k = p[P_E2] * 15800 / 127 + acc * 8;
-    {   /* (2.4, Auditor) an accent opens the cutoff and adds feedback: past ACID_KM the filter sang by itself, 2..11 kHz,
-         * the same on every key and louder than the note */
-        int32_t a = gk >> 12, km = ACID_KM[a] + (((ACID_KM[a + 1] - ACID_KM[a]) * (gk & 4095)) >> 12);
-        k = k < km ? k : km;
-    }
+    k = lad_k(k, gk);                                            /* (2.4, Auditor) an accent opens the cutoff and adds feedback: the
+                                                                  * filter sang by itself, 2..11 kHz, louder than the note */
     g = 32767 + acc * 120;                                      /* the accent: up to ~+3 dB */
     pe_rmp(&rd, 4096 + pe_was(t, P_E6) * 96, drv);
     for (i = 0; i < n; i++) {

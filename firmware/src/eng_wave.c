@@ -61,7 +61,7 @@ static void wave_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t pos = (p[P_E1] << 8) + (m->shape - (64 << 8)) + ((m->envq15 * p[P_E2]) >> 6);
     int32_t vx = p[P_E4] << 8, st[5], y;
     int32_t cut = (p[P_E6] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4), gk = lad_gk(cut);
-    int32_t k = p[P_E7] * 16300 / 127;
+    int32_t k = lad_k(p[P_E7] * 16300 / 127, gk);
     wt_rd_t a, b;
     if (p[P_E5]) {                              /* the vector's motion: a circle round (POS, VECT) */
         uint32_t r = (uint32_t)p[P_E5];

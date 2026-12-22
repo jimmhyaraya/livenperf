@@ -839,6 +839,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.5, the Auditor's sound pass) punch.c (marked): ECHO's time held as it was keyed (punch.len); WOBBLE, FLANGER and
   OCT UP after a loop held past the ring wait, dry, for the ring's past (punch.gap, punch_past).
 - (2.5, DevOps) felucca.c: st_save3 wrapped too in the TEST build (lnp_test.c lnp_t_st_save3): the settings' writes capped.
+- (2.5, QA) eng_ladder.c (own) lad_k, LAD_KM (from eng_acid.c): the resonance held under what the ladder bears, in LADDER,
+  POLYMOD, WAVE, SUPERSAW and LA too (a whistle at 11 kHz with CUT near the top); tests/lnp_lad25_test.c.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
