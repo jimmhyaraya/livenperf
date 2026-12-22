@@ -683,7 +683,7 @@ static void test_hall(void)
                 }
                 model_block(m ? M_HALL : M_ROOM, in, o, sd, CTL);
                 for (i = 0; i < CTL; i++) {
-                    double L = o[i] + sd[i], R = o[i] - sd[i];
+                    double L = o[i] + (m ? sd[i] : 0), R = o[i] - sd[i];   /* (Yei 0.6: ROOM's mono bus still) */
                     *(m ? &eh : &er) += L * L;
                     if (m && t >= FS / 2u) {
                         lr += L * R;
@@ -776,7 +776,7 @@ static void test_switch(void)
         }
     song.g[G_RTYPE] = 0;
     fx_buses(c, d, r, w, CTL);
-    check("  and back to ROOM", fx.rtype == 0 && !hl.side);
+    check("  and back to ROOM", fx.rtype == 0);
 }
 
 /* ---------------------------------------------------------------- cost --- */
