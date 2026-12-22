@@ -347,6 +347,8 @@ def revisa(t, modelo):
     # (una compilacion de rama se llama "0.0" y no da la version: vale con el OK de Jim a ese paquete, verificado por su sha256)
     if not i or (i["rel"] not in REL and i["text"] not in ("FELUCCA 0.0-TEST", "FELUCCA 0.0")):
         raise Alto("no es LIVEnPERF 2.4 ni 2.5: %s" % (i and (i["text"], i["rel"])))
+    if i["text"].startswith("FELUCCA 0.0") and i["raw"][-1] == 0:   # (su ultimo byte es la version, 0, y lnp_proto la toma por la placa)
+        i["rel"], i["board"] = 0, i["raw"][-2]
     if modelo and (i["board"] == 0) != (modelo == "fm1"):
         raise Alto("la placa no es la de %s" % modelo)
     s = t.stats()
