@@ -494,11 +494,10 @@ BY JIMMHY ARAYA	DI JIMMHY ARAYA
 THANKS TO FELUCCA, SLOOP	GRAZIE A FELUCCA, SLOOP	
 AND SNOOP37	E SNOOP37	
 TESTERS: %s	TESTER: %s	
-the preset · in lists: the rows	il preset · nelle liste: le righe	
-the preset · lists: rows · else pages	il preset · liste: righe · altrove pagine	
+the preset · lists: the rows	il preset · liste: le righe	
 on STAGE: bank presets, banks, all presets	su STAGE: preset del banco, banchi, tutti i preset	
 STAGE: bank presets · else down (held: store)	STAGE: preset banco · altrove giù (tenuto: salva)	
-the bank · in lists: the tabs	il banco · nelle liste: le schede	
+the bank · elsewhere: the pages	il banco · altrove: le pagine	
 back (held 3 s: SHOW / REH)	indietro (tenuto 3 s: SHOW / PROVE)	
 tempo on STAGE · elsewhere: KNOB 1	tempo su STAGE · altrove: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: modifica preset · {SEQ}: batteria	

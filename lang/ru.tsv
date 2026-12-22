@@ -494,11 +494,10 @@ BY JIMMHY ARAYA	АВТОР: JIMMHY ARAYA
 THANKS TO FELUCCA, SLOOP	СПАСИБО FELUCCA, SLOOP	
 AND SNOOP37	И SNOOP37	
 TESTERS: %s	ТЕСТИРОВАЛИ: %s	
-the preset · in lists: the rows	пресет · в списках: строки	
-the preset · lists: rows · else pages	пресет · списки: строки · иначе страницы	
+the preset · lists: the rows	пресет · списки: строки	
 on STAGE: bank presets, banks, all presets	на STAGE: пресеты банка, банки, все пресеты	
 STAGE: bank presets · else down (held: store)	STAGE: пресеты банка · иначе вглубь (долго: сохранить) | STAGE: пресеты банка · вглубь (долго: сохранить) | STAGE: пресеты · вглубь (долго: сохранить)	
-the bank · in lists: the tabs	банк · в списках: вкладки	
+the bank · elsewhere: the pages	банк · в других местах: страницы	
 back (held 3 s: SHOW / REH)	назад (удерживать 3 с: SHOW / РЕПЕТ.)	
 tempo on STAGE · elsewhere: KNOB 1	темп на STAGE · в других местах: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: правка пресета · {SEQ}: ударные	

@@ -603,8 +603,8 @@ void vibe_on_init(float sample_rate)
 static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
 #if LNP_V21                                        /* (2.1, UX: the quick start's words; ENTER, not the FM-1's SAVE) */
-    "ENCODERS 1-4", "the page's knobs 1-4", "A", "the bank \xC2\xB7 in lists: the tabs",
-    "B", "the preset \xC2\xB7 lists: rows \xC2\xB7 else pages", "DATA", "tempo on STAGE \xC2\xB7 elsewhere: KNOB 1",
+    "ENCODERS 1-4", "the page's knobs 1-4", "A", "the bank \xC2\xB7 elsewhere: the pages",
+    "B", "the preset \xC2\xB7 lists: the rows", "DATA", "tempo on STAGE \xC2\xB7 elsewhere: KNOB 1",
     "K1-K6", "SEL ENV LFO ARP FX: edit the preset \xC2\xB7 SEQ: drums", "RETURN", "back (held 3 s: SHOW / REH)",
     "DATA PUSH / ENTER", "STAGE: bank presets \xC2\xB7 else down (held: store)", "ENTER held", "FOCUS: DATA walks, ENTER presses",
     "PLAY  STOP  REC  OCT", "transport; REC: TAP; OCT: octave", "F1-F6", "the row on screen",
@@ -622,8 +622,8 @@ static const char *const V_HELP[] = {
  * control closes it (that press does nothing else); the HOME help above has it all again */
 static const char *const V_QUICK[] = {
 #if LNP_V21                                        /* (2.1, UX: the most used first; what ENTER gives, not "down") */
-    "B", "the preset \xC2\xB7 in lists: the rows", "DATA PUSH / ENTER", "on STAGE: bank presets, banks, all presets",
-    "A", "the bank \xC2\xB7 in lists: the tabs", "RETURN", "back (held 3 s: SHOW / REH)",
+    "B", "the preset \xC2\xB7 lists: the rows", "DATA PUSH / ENTER", "on STAGE: bank presets, banks, all presets",
+    "A", "the bank \xC2\xB7 elsewhere: the pages", "RETURN", "back (held 3 s: SHOW / REH)",
     "DATA", "tempo on STAGE \xC2\xB7 elsewhere: KNOB 1", "K1-K6", "SEL ENV LFO ARP FX: edit the preset \xC2\xB7 SEQ: drums",
     "PLAY", "the bank plays", "DATA PUSH held", "store the bank",
     "F1-F6 / TOUCH", "the row on screen, rows and tabs", "HOME", "every control, any time",

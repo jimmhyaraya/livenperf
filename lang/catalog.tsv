@@ -494,11 +494,10 @@ BY JIMMHY ARAYA	0:350	GLO: help line under a knob's label
 THANKS TO FELUCCA, SLOOP	0:350	GLO: help line under a knob's label
 AND SNOOP37	0:350	GLO: help line under a knob's label
 TESTERS: %s	0:350	GLO: help line under a knob's label
-the preset · in lists: the rows	1:334	quick start / help page: sentence, lower case
-the preset · lists: rows · else pages	1:325	quick start / help page: sentence, lower case
+the preset · lists: the rows	1:325	quick start / help page: sentence, lower case
 on STAGE: bank presets, banks, all presets	1:334	quick start / help page: sentence, lower case
 STAGE: bank presets · else down (held: store)	1:325	quick start / help page: sentence, lower case
-the bank · in lists: the tabs	1:325	quick start / help page: sentence, lower case
+the bank · elsewhere: the pages	1:325	quick start / help page: sentence, lower case
 back (held 3 s: SHOW / REH)	1:325	quick start / help page: sentence, lower case
 tempo on STAGE · elsewhere: KNOB 1	1:325	quick start / help page: sentence, lower case
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	1:325	quick start / help page: sentence, lower case

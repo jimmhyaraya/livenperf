@@ -494,11 +494,10 @@ BY JIMMHY ARAYA	制作: JIMMHY ARAYA
 THANKS TO FELUCCA, SLOOP	感謝: FELUCCA、SLOOP、	
 AND SNOOP37	SNOOP37	
 TESTERS: %s	テスター: %s	
-the preset · in lists: the rows	プリセット · リスト: 行	
-the preset · lists: rows · else pages	プリセット · リスト: 行 · 他: ページ	
+the preset · lists: the rows	プリセット · リスト: 行	
 on STAGE: bank presets, banks, all presets	STAGE: バンクプリセット、バンク、全プリセット	
 STAGE: bank presets · else down (held: store)	STAGE: バンクプリセット · 他: 下へ(長押し: 保存)	
-the bank · in lists: the tabs	バンク · リスト: タブ	
+the bank · elsewhere: the pages	バンク · 他: ページ	
 back (held 3 s: SHOW / REH)	戻る(3秒長押し: SHOW / リハ)	
 tempo on STAGE · elsewhere: KNOB 1	STAGE: テンポ · 他: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: プリセット編集 · {SEQ}: ドラム	

@@ -435,7 +435,7 @@ static void lg_fit(char *h, int room)
 static void lg_controls(const char *title, const char *const *rows, int n)
 {
     static const char *const LG_GUIDE[] = {        /* (UX) a Launchkey's quick start.. */
-        "SELECT", "the preset \xC2\xB7 in lists: the rows", "SAVE", "on STAGE: bank presets, banks, all presets",
+        "SELECT", "the preset \xC2\xB7 lists: the rows", "SAVE", "on STAGE: bank presets, banks, all presets",
         "<  >", "the bank \xC2\xB7 in lists: the tabs \xC2\xB7 else: the pages", "HOME", "back (held 3 s: SHOW / REH)",
         "K5-K8", "the four values on screen", "K3  K4", "the preset's volume \xC2\xB7 the drums' volume",
         "EDIT", "the preset, as SEL ENV LFO ARP FX \xC2\xB7 again: next page", "SEQ", "the drums \xC2\xB7 again: next page",
