@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF 2.5: the small faults of the Auditor's sound pass inside the engines, each kept out: OPS4's INDEX falling in
- * whole steps (a buzz at the block's rate), POLYMOD's DC (a synced wave), WHEEL's key-release click in a voice given up.
- * Each case fork()ed; the part alone (track_render), in 2.4's numbers and
+ * whole steps (a buzz at the block's rate), POLYMOD's DC (a synced wave), WHEEL's key-release click in a voice given up,
+ * VOICE's pop when TALK goes to 0 or VOWL jumps. Each case fork()ed; the part alone (track_render), in 2.4's numbers and
  * 2.5's beside each. Exit status: failed checks */
 #include "editor_host.c"                               /* (hostsim.c and the rest: the SMK-37 links with it) */
 #include <math.h>
@@ -80,6 +80,19 @@ static void c_end(track_t *t, uint32_t note, int a)     /* a: 0 nothing, 1 the v
         trk_note_off(t, note);
     run(100);
 }
+static void c_set(track_t *t, uint32_t note, int a)     /* the parameter a >> 8 to a & 255, a chord held */
+{
+    static const uint8_t C[4] = {0, 7, 12, 16};
+    uint32_t i, k = (uint32_t)a >> 8;
+    t->p[P_VOICE] = V_POLY;
+    if (k == P_E2)
+        t->p[k] = 1;                                    /* (TALK: its last step, 1 -> 0) */
+    for (i = 0; i < 4u; i++)
+        trk_note_on(t, note + C[i], 100);
+    run(E - 4u);
+    t->p[k] = (int16_t)(a & 255);
+    run(300);
+}
 int main(void)
 {
     static const char *const OP[] = {"FM BASS", "FM MARIMBA", "INIT"}, *const PM[] = {"GROWL BASS", "SWEEP LEAD", "SYNC BRASS"};
@@ -120,6 +133,23 @@ int main(void)
         go(&ENG_DRAWBAR, WH[i], 48, c_end, 2), c = d2(E, E + 8u);
         snprintf(m, sizeof m, "WHEEL %s given up: step %d, held %d, the key let go %d (its click)", WH[i], a, b, c);
         check(a < 3 * b && c > 5 * b, m);
+    }
+    {   /* five chords, the worst: a formant's energy let go at once (2.4: 12 to 17 times its own) */
+        static const struct { const char *n; int a; } V[] = {{"TALKBOX", P_E2 << 8}, {"CHOIR AAH", P_E0 << 8 | 50},
+                                                             {"SOUL OOH", P_E0 << 8 | 40}, {"INIT", P_E0 << 8 | 50}};
+        for (i = 0; i < 4u; i++) {
+            double w = 0;
+            for (j = 43; j < 63u; j += 4u) {
+                int32_t a, b, c;
+                go(&ENG_FORMANT, V[i].n, j, c_set, V[i].a);
+                a = d2(E, E + 60u), b = d2(E - 137u, E), c = d2(E + 60u, E + 200u);
+                b = c > b ? c : b;
+                w = (double)a / (b + 1) > w ? (double)a / (b + 1) : w;
+            }
+            snprintf(m, sizeof m, "VOICE %s, %s to %d under a chord: step %.1f times its own", V[i].n,
+                     V[i].a >> 8 == P_E2 ? "TALK" : "VOWL", V[i].a & 255, w);
+            check(w < 2, m);
+        }
     }
     printf("voz25: %d failed\n", fails);
     return fails;
