@@ -931,6 +931,8 @@ static struct { uint32_t magic, cur : 8, scene : 8, show : 1, tries : 1, vol : 1
 #define LNP_RST_VOL 0u
 #endif
 static uint8_t lnp_warm, lnp_resumed;
+static uint8_t lnp_cur0;                                 /* (2.5) the power-on's bank: nothing to write till another */
+_Static_assert(LNP_SONGS < 32u, "ui.c vol_put: the last bank + 1 in 5 bits");
 static uint32_t lnp_scn_count(void);
 static uint32_t lnp_rst_sum(void)
 {
@@ -1103,13 +1105,15 @@ UI_SMALL static void lnp_boot(void)
         lnp_show = 1;
         lnp_stage = 1;
         lnp_load_now(lnp_set.slot[0]);
-    } else {                                             /* rehearsal: STAGE too, on the set's first song (none: the first
+    } else {                                             /* rehearsal: STAGE too, on the last bank, else the set's first song (none: the first
                                                           * song stored), not on SLOOP's screen */
         lnp_show = 0;
         lnp_stage = 1;
         for (b = 0; !lnp_set.n && b < LNP_SONGS && !lnp_used(b); b++)
             ;
-        if (lnp_set.n)
+        if (bank_last && bank_last <= LNP_SONGS && lnp_used(bank_last - 1u))
+            lnp_load_now(bank_last - 1u);                /* (2.5, Jim 2026-12-22: the bank played last) */
+        else if (lnp_set.n)
             lnp_load_now(lnp_set.slot[0]);
         else if (b < LNP_SONGS)
             lnp_load_now(b);
@@ -1136,6 +1140,7 @@ UI_SMALL static void lnp_boot(void)
         lnp_resumed = 1;
         ui_say("RESUMED", "");
     }
+    lnp_cur0 = lnp_cur;
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
     if (!lnp_show && !lnp_resumed) {                     /* (0.7: the way to the sounds, 2 s at power-on (QA, 16-dic: it hid the foot); never in Show) */
         ui_message(LNP_HINT_ALLP);

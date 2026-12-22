@@ -26,6 +26,7 @@
  * ~1 s, the low one in ~4 s); each gives its partials an amplitude and a pitch (Doppler)
  * modulation whose depth follows its speed. All of it is folded into the per-block partial
  * gains and increments: no delay line, no per-sample cost. OFF fades it out and stops them.
+ * (LIVEnPERF 2.5, Jim 2026-12-22) In stereo: each rotor swings left and right as it turns (eng_bbd.c drw_side).
  *
  * COMBO (LIVEnPERF after 1.2.3, Jim 2026-12-13): REG 16..23 are the transistor combo organ's registrations (the
  * 60s' portable organs: garage, ska, surf, psych). The same nine footages, each a soft square of 7 harmonics
@@ -121,6 +122,8 @@ typedef struct {                 /* per part, once per block (drawbar_block) */
     int32_t rwet;                /* rotary amount, Q15 (ramps on / off) */
     int32_t am[2];               /* this block's amplitude, Q15, per rotor */
     int32_t fm[2];               /* this block's pitch offset, Q16 of the increment, per rotor */
+    int32_t pan[2], pan0[2];     /* (LIVEnPERF 2.5) each rotor's left / right swing, Q12: this block's, the last's */
+    int32_t xlp;                 /* the two rotors' split on the part's sound (eng_bbd.c drw_side) */
 } drw_trk_t;
 
 typedef struct {                 /* per voice */
@@ -194,6 +197,7 @@ static void drawbar_block(track_t *t)
     for (k = 0; k < 2u; k++) {
         T->am[k] = 32767 - mulq15(T->rwet, 32767 - T->am[k]);
         T->fm[k] = mulq15(T->fm[k], T->rwet);
+        T->pan[k] = mulq15(mulq15(k ? 740 : 1640, sine_i(T->rph[k])), T->rwet);   /* (LIVEnPERF 2.5: eng_bbd.c drw_side) */
     }
 }
 

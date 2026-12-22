@@ -1028,36 +1028,56 @@ typedef struct {
     uint8_t lnx[4];                                  /* (LIVEnPERF 1.1) GLO > SETUP NAMES (lnp_names.h lnx_put) */
     uint8_t vel2[VEL2_LEN];                          /* (LIVEnPERF 1.2) VELO's curve per engine (lnp_vel.h vel_put2) */
 } side_rec_t;
-#if BOARD_SMK37
-/* (LIVEnPERF 2.5, the player's report) the volume, kept: the SMK-37's knob is endless, it started at 724 of 1023 at every
- * power-on. Never a unit that starts mute: under 10 % it is not kept (turned down before the power-off), and under 25 %
- * (-24 dB) it is kept as 25 %, so a slow turn down that rests on its way leaves no whisper either. 2.4 and before do not
- * read these bytes, and write zeros there: 724 again */
-#define VOL_MK 0xA0u                                     /* | the two high bits, the low eight, their sum's complement */
+/* (LIVEnPERF 2.5, the player's report) the side record's last three bytes (lnp_vel.h VEL2_VOL): the SMK-37's volume / 4,
+ * 0xA0 | the last bank + 1 (0 none), their sum's complement. 2.4 and before do not read them, and write zeros there: the
+ * volume at 724, the set's first bank, as they start.
+ * The volume: the knob is endless, it started at 724 of 1023 at every power-on. Never a unit that starts mute: under 10 %
+ * it is not kept (turned down before the power-off), and under 25 % (-24 dB) it is kept as 25 %, so a slow turn down that
+ * rests on its way leaves no whisper either.
+ * The bank (Jim 2026-12-22): a power-on in rehearsal comes back to the bank played last, not the set's first (lnp_song.c
+ * lnp_boot; taken 4 s after it is loaded, lnp_midi.c). SHOW writes nothing: it starts on the set's first, as before */
+#define VOL_MK 0xA0u
 #define VOL_MIN 102
 #define VOL_LOW 256
-static int16_t vol_kept = 724;                           /* as the flash has it */
+static int16_t vol_kept = 724;                           /* as the flash has it (to 4) */
+static uint8_t bank_last, bank_kept;                     /* the last bank + 1; as the flash has it */
+#if BOARD_SMK37
+#define VOL_NOW smk_master
+#else
+#define VOL_NOW 724
+#endif
 UI_SMALL static void vol_put(uint8_t *b, int32_t v)
 {
     v = v < VOL_MIN ? vol_kept : v < VOL_LOW ? VOL_LOW : v;
-    b[0] = (uint8_t)(VOL_MK | (uint32_t)v >> 8), b[1] = (uint8_t)v, b[2] = (uint8_t)~(b[0] + b[1]);
+    b[0] = (uint8_t)(v >> 2), b[1] = (uint8_t)(VOL_MK | (bank_last & 31u)), b[2] = (uint8_t)~(b[0] + b[1]);
 }
-UI_SMALL static void vol_take(const uint8_t *b)
+UI_SMALL static void vol_take(const uint8_t *b, uint32_t boot)   /* boot: read back at power-on; else just written */
 {
-    int32_t v = (int32_t)((b[0] & 3u) << 8 | b[1]);
-    if ((b[0] & 0xFCu) == VOL_MK && b[2] == (uint8_t)~(b[0] + b[1]) && v >= VOL_LOW)
-        smk_master = v, vol_kept = (int16_t)v;
+    int32_t v = b[0] << 2 | b[0] >> 6;
+    if ((b[1] & 0xE0u) != VOL_MK || b[2] != (uint8_t)~(b[0] + b[1]) || v < VOL_LOW)
+        return;
+    vol_kept = (int16_t)v, bank_kept = b[1] & 31u;
+    if (!boot)
+        return;
+    bank_last = bank_kept;
+#if BOARD_SMK37
+    smk_master = v;
+#endif
 }
-/* turned, and still for 1.5 s: written with the settings when quiet (project.c sections_flush) */
+/* the volume turned, and still for 1.5 s, or another bank: written with the settings when quiet (project.c
+ * sections_flush) */
 UI_SMALL static uint32_t vol_poll(void)
 {
+#if BOARD_SMK37
     static int32_t at = -1;
     static uint32_t t0;
     if (smk_master != at)
         at = smk_master, t0 = fm1_ms;
-    return at >= VOL_MIN && (at < VOL_LOW ? VOL_LOW : at) != vol_kept && fm1_ms - t0 >= 1500u;
-}
+    if (at >= VOL_MIN && (at < VOL_LOW ? VOL_LOW : at) >> 2 != vol_kept >> 2 && fm1_ms - t0 >= 1500u)
+        return 1;
 #endif
+    return bank_last != bank_kept;
+}
 UI_SMALL static void side_fill(side_rec_t *r)                /* what the settings' side record holds now */
 {
     memset(r, 0, sizeof *r);
@@ -1069,9 +1089,7 @@ UI_SMALL static void side_fill(side_rec_t *r)                /* what the setting
     vel_put(r->vel);
     lnx_put(r->lnx);
     vel_put2(r->vel2);
-#if BOARD_SMK37
-    vol_put(r->vel2 + VEL2_VOL, smk_master);         /* (LIVEnPERF 2.5) */
-#endif
+    vol_put(r->vel2 + VEL2_VOL, VOL_NOW);            /* (LIVEnPERF 2.5: with the last bank) */
 }
 UI_SMALL static void side_take(side_rec_t *r)                /* a side record read back: what checks out (theme, favourites) */
 {
@@ -1084,9 +1102,7 @@ UI_SMALL static void side_take(side_rec_t *r)                /* a side record re
     (void)vel_take(r->vel);                          /* (LIVEnPERF 1.1: an older record has none) */
     lnx_take(r->lnx);
     (void)vel_take2(r->vel2);                        /* (LIVEnPERF 1.2: the curves per engine, over 1.1's one) */
-#if BOARD_SMK37
-    vol_take(r->vel2 + VEL2_VOL);                    /* (LIVEnPERF 2.5) */
-#endif
+    vol_take(r->vel2 + VEL2_VOL, 1);                 /* (LIVEnPERF 2.5) */
 }
 /* the PRESETS list: the favourites, then every factory sound by kind, then the user presets */
 UI_SMALL static uint32_t preset_pos(uint32_t *total)

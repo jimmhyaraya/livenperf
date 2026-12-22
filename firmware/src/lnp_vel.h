@@ -102,7 +102,7 @@ static void vel_put(uint8_t *b) { b[0] = VEL_MK, b[1] = vel_c[0], b[2] = vel_lo[
  * older: whatever the flash held there) leaves vel_take's */
 #define VEL2_MK 0x76u
 #define VEL2_LEN 104u                               /* (1.2: 68; after 1.2.3: 104, room for 32 engines; the side record 192 B) */
-#define VEL2_VOL (VEL2_LEN - 3u)                    /* (2.5) its last 3: the SMK-37's volume (vol_put); 32 engines end before */
+#define VEL2_VOL (VEL2_LEN - 3u)                    /* (2.5) its last 3: the SMK-37's volume, the last bank (vol_put); 32 engines end before */
 _Static_assert(3u * VEL_NE + 3u <= VEL2_VOL, "lnp_vel.h: the curves per engine fit the side record");
 static uint8_t vel_sum(const uint8_t *b, uint32_t n)
 {
