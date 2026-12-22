@@ -64,6 +64,20 @@ int main(void)
     CHECK(gen() == g + 1u, "another setting written meanwhile");
     off_on();
     CHECK(smk_master == 1023, ".. the last volume that sounds: %d", (int)smk_master);
+    {   /* turned to nothing slowly, with rests (QA on the Yei Edition: it came back almost mute) */
+        uint32_t r, k;
+        for (r = 100; r <= 6000; r *= 2u) {
+            smk_master = 820, idle(15000);
+            for (k = 0; k < 40; k++)
+                turn(-1), idle(r);
+            settings.palette ^= 1u, settings_save();
+            idle(15000), off_on();
+            CHECK(smk_master >= 256, "down to nothing, a rest of %u ms a step: back at %d", r, (int)smk_master);
+        }
+        smk_master = 200, idle(15000), off_on();
+        CHECK(smk_master == 256, "20 %%: kept as 25 %% (%d)", (int)smk_master);
+        smk_master = 1023, idle(15000), off_on();
+    }
     g = gen();
     lnp_show = 1, turn(-5), idle(60000);
     CHECK(gen() == g, "SHOW writes nothing");

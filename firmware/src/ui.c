@@ -1030,21 +1030,22 @@ typedef struct {
 } side_rec_t;
 #if BOARD_SMK37
 /* (LIVEnPERF 2.5, the player's report) the volume, kept: the SMK-37's knob is endless, it started at 724 of 1023 at every
- * power-on. Under 10 % it is not kept (turned down before the power-off: not a silent unit at the next). 2.4 and before
- * do not read these bytes, and write zeros there: 724 again */
+ * power-on. Never a unit that starts mute: under 10 % it is not kept (turned down before the power-off), and under 25 %
+ * (-24 dB) it is kept as 25 %, so a slow turn down that rests on its way leaves no whisper either. 2.4 and before do not
+ * read these bytes, and write zeros there: 724 again */
 #define VOL_MK 0xA0u                                     /* | the two high bits, the low eight, their sum's complement */
 #define VOL_MIN 102
+#define VOL_LOW 256
 static int16_t vol_kept = 724;                           /* as the flash has it */
 UI_SMALL static void vol_put(uint8_t *b, int32_t v)
 {
-    if (v < VOL_MIN)
-        v = vol_kept;
+    v = v < VOL_MIN ? vol_kept : v < VOL_LOW ? VOL_LOW : v;
     b[0] = (uint8_t)(VOL_MK | (uint32_t)v >> 8), b[1] = (uint8_t)v, b[2] = (uint8_t)~(b[0] + b[1]);
 }
 UI_SMALL static void vol_take(const uint8_t *b)
 {
     int32_t v = (int32_t)((b[0] & 3u) << 8 | b[1]);
-    if ((b[0] & 0xFCu) == VOL_MK && b[2] == (uint8_t)~(b[0] + b[1]) && v >= VOL_MIN)
+    if ((b[0] & 0xFCu) == VOL_MK && b[2] == (uint8_t)~(b[0] + b[1]) && v >= VOL_LOW)
         smk_master = v, vol_kept = (int16_t)v;
 }
 /* turned, and still for 1.5 s: written with the settings when quiet (project.c sections_flush) */
@@ -1054,7 +1055,7 @@ UI_SMALL static uint32_t vol_poll(void)
     static uint32_t t0;
     if (smk_master != at)
         at = smk_master, t0 = fm1_ms;
-    return at != vol_kept && at >= VOL_MIN && fm1_ms - t0 >= 1500u;
+    return at >= VOL_MIN && (at < VOL_LOW ? VOL_LOW : at) != vol_kept && fm1_ms - t0 >= 1500u;
 }
 #endif
 UI_SMALL static void side_fill(side_rec_t *r)                /* what the settings' side record holds now */
