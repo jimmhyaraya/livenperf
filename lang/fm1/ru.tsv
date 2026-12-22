@@ -91,6 +91,8 @@ HARD	ЖЁСТК
 MID	СРЕДН
 HIGH	ВЫСОК
 PAGES	СТРАН
+PAGES: SELECT	СТРАНИЦЫ: SELECT
+PAGES: K%d	СТРАНИЦЫ: K%1
 WAIT	ЖДЁТ
 NOTE	НОТА
 TRIAD	ТРИАДА
@@ -156,8 +158,8 @@ DISCARD + SHOW	НЕ СОХРАНЯТЬ + SHOW
 CHOOSE %d: KEYS PLAY BOTH	ВЫБЕРИТЕ %1: ЗВУЧАТ ОБА
 DRUM TRACK	ТРЕК УДАРНЫХ
 DRUMS: PRESS SEQ	УДАРНЫЕ: НАЖМИТЕ {SEQ}
-SENDS: KIT  PRESETS >	ПОСЫЛЫ: KIT  PRESETS >
-SENDS: KIT  SELECT >	ПОСЫЛЫ: KIT  K3 >
+SENDS: KIT  PRESETS >	ПОСЫЛЫ: KIT  K2 >
+SENDS: KIT  SELECT >	ПОСЫЛЫ: KIT  SELECT >
 SEQ: THE DRUMS	{SEQ}: УДАРНЫЕ
 HOME = BACK, SAVE = ENTER	{HOME}: НАЗАД, {SAVE}: ВОЙТИ
 HOLD SAVE 1 S: SAVE BANK	{SAVE} 1 С: СОХРАНИТЬ БАНК
@@ -169,11 +171,13 @@ ARP IN SHOW: LATCH	{ARP} В SHOW: LATCH
 SHOW NEVER WRITES MEMORY	SHOW НИЧЕГО НЕ СОХРАНЯЕТ
 PRESETS=PRESET SELECT=BANK	PRESETS=ПРЕСЕТ SELECT=БАНК
 SELECT: THE NEXT BANK	SELECT: СЛЕДУЮЩИЙ БАНК
+SELECT: THE PAGES	SELECT: СТРАНИЦЫ
 ALGO: BPM	=
 TAP REC TWICE: TAP TEMPO	{REC} 2 РАЗА: ТАП-ТЕМПО
 KNOBS: FILTER SPACE DUST PUNCH	=
 K%d: PRESET  K%d: BANK	K%1: ПРЕСЕТ  K%2: БАНК
 K%d: THE NEXT BANK	K%1: СЛЕДУЮЩИЙ БАНК
+K%d: THE PAGES	K%1: СТРАНИЦЫ
 K%d: BPM	=
 REC TWICE: TAP TEMPO	{REC} 2 РАЗА: ТАП-ТЕМПО
 K%d FILTER, K%d SPACE	=

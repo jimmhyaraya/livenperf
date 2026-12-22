@@ -905,7 +905,7 @@ int main(void)
         open_page(GR_LSONG);
         bpm = song.g[G_BPM];
         for (k1 = 0; k1 < 12u; k1++) {
-            encs[panel.enc[EN_SELECT]] += 1;
+            encs[panel.enc[EN_PRESET]] += 1;
             frames(2);
             CHECK((!ui.home && lnp_level(cur_page()) == 2u) || cur_page()->scope == SC_TRK || ui.home,
                   "SONG: SELECT stays on the song's pages, MIX the last (2.0, QA QF-51; 1.x: no MIX) (%u)",
@@ -913,10 +913,10 @@ int main(void)
         }
         CHECK((cur_page()->scope == SC_TRK || ui.home) && song.g[G_BPM] == bpm,
               "SONG: SELECT ends on MIX, the tempo untouched (2.0, QA QF-51; 1.x: on NAME)");
-        encs[panel.enc[EN_SELECT]] -= 1;
+        encs[panel.enc[EN_PRESET]] -= 1;
         frames(2);
         CHECK(cur_page()->graph == GR_LNAME && !ui.home, "MIX, SELECT back: NAME (%u)", (unsigned)cur_page()->graph);
-        encs[panel.enc[EN_SELECT]] -= 1;
+        encs[panel.enc[EN_PRESET]] -= 1;
         frames(2);
         CHECK(cur_page()->graph == GR_LSONG, "NAME, SELECT back: SONG (%u)", (unsigned)cur_page()->graph);
         {                                                /* SONG KNOB 2: the song's SWING; NAME KNOB 1: its SIG */
@@ -1160,7 +1160,7 @@ int main(void)
         press(B_SAVE);                                   /* (QA C20-1: one SAVE only arms it; the second is not pressed) */
         CHECK(!ui.menu && cur_page()->graph == GR_LSETUP && strstr(ui.msg, "CALIB"), "SETUP, SAVE once: asks again (%s)", ui.msg);
         ui.arm = 0;
-        encs[panel.enc[EN_SELECT]] += 1;
+        encs[panel.enc[EN_PRESET]] += 1;
         frames(2);
         CHECK(cur_page()->graph == GR_LSET2, "SETUP, SELECT: SETUP 2 (LIGHTS, OUTPUT, LOWCUT, USB)");
         {
@@ -1498,7 +1498,8 @@ int main(void)
         }
         {   /* (2.1, spec-nav-2.1, replaces 1.x's levels walked by the wheel) the levels' wheel (EN_PRESET): on STAGE the
              * next / previous bank in BANK LIST's order, STAGE stays; in the three lists their pages (2.1, the wheels
-             * swapped there: the rows on the presets' wheel, EN_SELECT, as KNOB 1); anywhere else nothing */
+             * swapped there: the rows on the presets' wheel, EN_SELECT, as KNOB 1); anywhere else (2.5, Jim) the
+             * pages, the presets' wheel nothing: tests/lnp_select_test.c has every screen */
             uint32_t w = fl_erases + fl_progs, k;
             uint8_t c0, p0;
             go_home();
@@ -1539,17 +1540,17 @@ int main(void)
             k = ui.page;
             wheel(1);
             wheel(-1);
-            CHECK(ui.page == k && !lnp_stage, "wheel: PLACES, nothing (2.1: no levels walked)");
+            CHECK(ui.page == k && !lnp_stage, "wheel: BANK PRESETS, a page on and back");
             open_page(GR_LGRV);
             wheel(-1);
-            CHECK(cur_page()->graph == GR_LGRV, "wheel: GROOVES, up: nothing (2.1; 2.0 went up to PARTS)");
+            CHECK(cur_page()->graph == GR_LGRV, "wheel: GROOVES, up: nothing, the first");
             wheel(1);
-            CHECK(cur_page()->graph == GR_LGRV && !on_drum_page(), "wheel: GROOVE, down: nothing (2.0: GRID its sibling)");
+            CHECK(on_drum_page() && !drum_page, "wheel: GROOVE, down: GRID (2.5; 2.1 nothing)");
             lnp_drums_open(1);
             wheel(1);
-            CHECK(on_drum_page() && !drum_page, "wheel: the GRID, down: nothing");
+            CHECK(on_drum_page() && drum_page == 1u, "wheel: the GRID, down: KIT (2.5; 2.1 nothing)");
             wheel(-1);
-            CHECK(on_drum_page() && !drum_page, "wheel: the GRID, up: nothing (2.1; 2.0 went up to PARTS)");
+            CHECK(on_drum_page() && !drum_page, "wheel: KIT, up: the GRID (2.5)");
             open_family(FAM_GLO);
             k = ui.page;
             wheel(1);
@@ -1623,7 +1624,7 @@ int main(void)
         press(B_EDIT);
         CHECK(on_drum_page() && drum_page == 1u, "drum track, EDIT: KIT again (%u)", drum_page);
         for (k1 = 0; k1 < 10u; k1++) {
-            encs[panel.enc[EN_SELECT]] -= 1;
+            encs[panel.enc[EN_PRESET]] -= 1;
             frames(2);
         }
         CHECK(!on_drum_page() && cur_page()->graph == GR_LGRV, "SELECT back from KIT: GRID, then GROOVE (2.0: siblings)");
@@ -1632,17 +1633,17 @@ int main(void)
             uint32_t kk, nn;
             lnp_foot_title(cur_page(), ti, &kk, &nn);
             CHECK(!strcmp(ti, "GROOVE") && kk == 1u && nn == 4u, "GROOVE 1/4 (%s %u/%u)", ti, kk, nn);
-            encs[panel.enc[EN_SELECT]] += 1;
+            encs[panel.enc[EN_PRESET]] += 1;
             frames(2);
             lnp_foot_title(cur_page(), ti, &kk, &nn);
             CHECK(on_drum_page() && !drum_page && !strcmp(ti, "GRID") && kk == 2u, "GROOVE, SELECT: GRID 2/4 (%s %u)", ti, kk);
-            encs[panel.enc[EN_SELECT]] += 1;
+            encs[panel.enc[EN_PRESET]] += 1;
             frames(2);
-            encs[panel.enc[EN_SELECT]] += 1;
+            encs[panel.enc[EN_PRESET]] += 1;
             frames(2);
             lnp_foot_title(cur_page(), ti, &kk, &nn);
             CHECK(on_drum_page() && drum_page == 2u && !strcmp(ti, "DRUM") && kk == 4u, "then KIT, DRUM 4/4 (%s %u)", ti, kk);
-            encs[panel.enc[EN_SELECT]] += 1;
+            encs[panel.enc[EN_PRESET]] += 1;
             frames(2);
             CHECK(drum_page == 2u, "DRUM, SELECT on: nothing after it");
         }
@@ -1664,7 +1665,7 @@ int main(void)
         track_select(0);
         press(B_ENV);
         CHECK(!lnp_stage && cur_page()->fam == FAM_ENV, "STAGE, ENV: the sound's ENV page (%s stage %u fam %u home %u sel %u)", cur_page()->title, (unsigned)lnp_stage, (unsigned)cur_page()->fam, (unsigned)ui.home, (unsigned)song.sel);
-        encs[panel.enc[EN_SELECT]] += 1;
+        encs[panel.enc[EN_PRESET]] += 1;
         frames(2);
         press(B_HOME);
         CHECK(lnp_stage, "ENV from STAGE, SELECT, HOME: STAGE (Jim O4)");
@@ -1684,11 +1685,13 @@ int main(void)
             uint32_t i;
             for (i = 0; i < 4u; i++)
                 wheel(1);
+            CHECK(on_drum_page() && drum_page == 2u && TDRUM->p[P_E0] == kit, "K2 on KIT: DRUM, the last (2.5)");
+            wheel(-1);
             enc_hold = 0;
             lnp_lvl_wheel();
             encs[panel.enc[EN_PRESET]] += 1;             /* (the scan's ISR, between the two reads) */
             drum_screen_input(0, 0, 0);
-            CHECK(TDRUM->p[P_E0] == kit && on_drum_page() && drum_page == 1u, "K2 on DRUM KIT, the bottom: the kit as it "
+            CHECK(TDRUM->p[P_E0] == kit && on_drum_page() && drum_page == 1u, "K2 back on DRUM KIT: the kit as it "
                   "was (%d -> %d), still KIT", kit, TDRUM->p[P_E0]);
             enc_hold = 0;
             encs[panel.enc[EN_PRESET]] = 0;
@@ -1834,7 +1837,7 @@ int main(void)
             lnp_stage = 0;
             press(B_FX);
             pf = ui.page;
-            encs[panel.enc[EN_SELECT]] += 1;
+            encs[panel.enc[EN_PRESET]] += 1;
             frames(2);
             CHECK(ui.page != pf && cur_page()->fam == FAM_FX, "N6: SELECT, the next FX page");
             go_home();
@@ -3430,10 +3433,10 @@ int main(void)
         encs[panel.enc[EN_K1]] += 1;
         frames(2);
         CHECK(lnp_fk == 0u && lnp_wave_k(ui.big_v[0]) != 0u, "knob view: KNOB 1, the wave (%s, a shape)", ui.big_v[0]);
-        encs[panel.enc[EN_SELECT]] += 1;
+        encs[panel.enc[EN_PRESET]] += 1;
         frames(2);
         CHECK(lnp_fk == 0xFFu, "knob view: another page, the 2 x 2 again");
-        encs[panel.enc[EN_SELECT]] -= 1;
+        encs[panel.enc[EN_PRESET]] -= 1;
         frames(2);
         trk[0].eng_req = e0;
         go_home();
@@ -3674,7 +3677,7 @@ int main(void)
         CHECK(a && lnp_tip() == a, "tips: one shown, for 8 s (%s)", a ? a : "-");
         fm1_ms += 1500;
         b2 = lnp_tip();
-        CHECK(b2 && b2 != a && b2 == LNP_TIPS[(lnp_tip_i) % LNP_NTIP] && LNP_NTIP == 14u, "tips: then the next, of the FM-1's 14 (2.0: SELECT: SOUND first; 2.1: A BANK CAN BE A SONG; ALGO: BPM, SEQ: THE DRUMS) (%s)",
+        CHECK(b2 && b2 != a && b2 == LNP_TIPS[(lnp_tip_i) % LNP_NTIP] && LNP_NTIP == 15u, "tips: then the next, of the FM-1's 15 (2.5: SELECT: THE PAGES; 2.0: SELECT: SOUND first; 2.1: A BANK CAN BE A SONG; ALGO: BPM, SEQ: THE DRUMS) (%s)",
               b2 ? b2 : "-");
         song.playing = 1;
         CHECK(lnp_tip() == 0, "tips: none while playing");

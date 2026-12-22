@@ -2496,7 +2496,9 @@ static void ext_keys_block(void)
 
 static void keyboard_block(void)
 {
-    uint32_t cur = fm1_in.notes | lnp_ctlh_kb, ch = cur ^ kb_prev, k, r;   /* (LIVEnPERF 2.0: | an SMK-37 controller's pads) */
+    uint32_t cur = fm1_in.notes | lnp_ctlh_kb, ch = cur ^ kb_prev, hit = lnp_ctlh_hit, k, r;   /* (LIVEnPERF 2.0: | an SMK-37
+                                                       * controller's pads; 2.5.1: hit, those pressed since the last block) */
+    lnp_ctlh_hit = 0;
     LNP_T_BLK();                                      /* (LIVEnPERF, the hardware tests' build: KEY / SOUND marks) */
 #if BOARD_SMK37
     if (lnp_ctl_keys())                               /* (LIVEnPERF 2.0: the SMK-37 as a controller, lnp_ctl.c) */
@@ -2512,9 +2514,17 @@ static void keyboard_block(void)
         for (r = 0; r < NROLL; r++)
             if (roll[r].on && roll[r].key < 27u)        /* (2.7: not the LIVE page's, key 0x80 + note: its pad ends them) */
                 roll_end(r);
-    if (!ch)
+    if (!(ch | hit))
         return;
     for (k = 0; k < 27u; k++) {
+        if ((hit >> k) & 1u) {                        /* (LIVEnPERF 2.5.1, QA: let go and pressed inside a block, or pressed */
+            if ((kb_prev >> k) & 1u)                  /* and let go: the level alone lost the hit) */
+                key_up(k), kb_prev ^= 1u << k;
+            key_down(k), kb_prev ^= 1u << k;
+            if (!((cur >> k) & 1u))
+                key_up(k), kb_prev ^= 1u << k;
+            continue;
+        }
         if (!((ch >> k) & 1u))
             continue;
         if ((cur >> k) & 1u)

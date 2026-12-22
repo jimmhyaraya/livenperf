@@ -41,7 +41,7 @@
  * from a list = STAGE, from the bank's pages = the lists, from a sound's or the drums' pages = where their button
  * opened them (lnp_ret: HOMEPATH tells those ways apart as it does fs / fx); the PRESETS knob (EN_PRESET) walks no
  * levels: STAGE stays (the bank), a list stays a list (its pages, the wheels swapped there: QA_LIST_ROWS below; its
- * rows before), anywhere else nothing. Built with
+ * rows before), anywhere else (2.5, Jim) it turns the pages, SELPAGE, and the presets' wheel none, PRSPAGE. Built with
  * -DQA_V21_CONTRACT=1 (run_nav_fm1.sh: when firmware/src has lnp_lists_pg) */
 #ifndef QA_V21_CONTRACT
 #define QA_V21_CONTRACT 0
@@ -355,7 +355,7 @@ static void check_knob_ends(void)
         pid_t p = fork();
         if (p == 0) {
             int dir, i;
-            uint32_t ee = k < 4u ? EN_K1 + k : EN_SELECT;
+            uint32_t ee = k < 4u ? EN_K1 + k : QA_LIST_PAGES;
             char nm[16];
             snprintf(nm, sizeof nm, "%s", k < 4u ? ENAME[3 + k] : "SELECT");
             alarm(60);
@@ -443,6 +443,15 @@ static void flash_who(char *b, size_t n)
 }
 #if QA_V20_CONTRACT
 static uint8_t qa_kpg0;                                    /* a kit's own page (KIT SOUND / MORE) before the action */
+static uint32_t qa_pk0, qa_pn0;                            /* (2.5) the footer's k/n before the action */
+static uint32_t qa_foot_k(uint32_t *n)
+{
+    char ti[20];
+    uint32_t k = page_pos(n);
+    strncpy(ti, cur_page()->title, 9), ti[9] = 0;
+    lnp_foot_title(cur_page(), ti, &k, n);
+    return k;
+}
 static uint32_t qa_place0;                                 /* lnp_place before the action (2.0's SELECT check) */
 #endif
 static int knob_act(uint32_t a)                            /* KNOB 1..4, and ALGORITHM: KNOB 1's off STAGE (2.0.1, Jim
@@ -557,8 +566,20 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
         if (stage0 ? !lnp_stage
                    : lv0 == 1u ? lv1 != 1u || (QA_LIST_ROWS == EN_PRESET && strncmp(k0, k1, t0 + 1u))
                    : glo0 ? lnp_stage || cur_page()->fam != FAM_GLO   /* (2.3: GLO's pages, as SELECT; never out of GLO) */
-                          : strcmp(k0, k1) != 0)
-            viol("PRESLV", sg, "PRESETS (2.1) on %s: %s", stage0 ? "STAGE" : lv0 == 1u ? "a list" : "a page", k1);
+                          : QA_LIST_PAGES == EN_PRESET ? lnp_stage || lv1 != lv0   /* (2.5: the pages, one level) */
+                                                       : strcmp(k0, k1) != 0)
+            viol("PRESLV", sg, "SELECT (2.5) on %s: %s", stage0 ? "STAGE" : lv0 == 1u ? "a list" : "a page", k1);
+        if (QA_LIST_PAGES == EN_PRESET && !stage0 && !ask0 && !lnp_ask) {   /* (2.5, Jim) every page: the next one, no wrap */
+            uint32_t n, k9 = qa_foot_k(&n);
+            int d = EDET[(a - A_ENC0) % 4u], to = (int)qa_pk0 + d;
+            to = to < 1 ? 1 : to > (int)qa_pn0 ? (int)qa_pn0 : to;
+            if (qa_pn0 && (int)k9 != to)
+                viol("SELPAGE", sg, "SELECT %+d on %u/%u: %u/%u", d, qa_pk0, qa_pn0, k9, n);
+        }
+    } else if (QA_LIST_PAGES == EN_PRESET && a >= A_ENC0 && (a - A_ENC0) / 4u == EN_SELECT && !sub0 && !stage0 && !glo0 &&
+               lv0 != 1u) {                                /* (2.5) PRESETS turns no page */
+        if (strcmp(k0, k1))
+            viol("PRSPAGE", sg, "PRESETS (2.5) on a page: %s", k1);
     } else
 #endif
     if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_PRESET && !sub0) {
@@ -696,7 +717,7 @@ static void expand(uint32_t ni)
             alarm(20);
             snap(&s0);
 #if QA_V20_CONTRACT
-            qa_place0 = lnp_place, qa_kpg0 = lnp_kpg;
+            qa_place0 = lnp_place, qa_kpg0 = lnp_kpg, qa_pk0 = qa_foot_k(&qa_pn0);
 #endif
             memcpy(nor0, nor, sizeof nor);
             skey(k0, sizeof k0);

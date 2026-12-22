@@ -168,7 +168,10 @@ ui_studio.c   studio_tracks_draw  lnp_on_tracks_draw(),         TRACKS: (2.0) MI
                                   lnp_on_tracks_head(),         song loaded); else the part's name and colour,
                                   lnp_trk_label(),              the sounds, KNOB 1 sound / 3 swing
                                   lnp_on_tracks_vals()
-ui_studio.c   drum_screen_input   lnp_drum_sib()                (2.0) SELECT: GROOVE|GRID|KIT|DRUM siblings
+ui_studio.c   drum_screen_input   lnp_prst_wheel()              (2.5) PRESETS there: nothing but its notice; SELECT
+                                                                walks GROOVE|GRID|KIT|DRUM (lnp_lvl_wheel, before)
+ui_input.c    ui_input            lnp_prst_wheel()              (2.5) PRESETS off STAGE: a list's rows, GLO's pages;
+                                                                SELECT turns every screen's (lnp_lvl_wheel, before)
 ui_draw.c     draw_graph          (string)                      (2.0) the drums' unused page: "DRUMS: PRESS SEQ"
 ui_studio.c   drum_screen_input   lnp_on_drum_input(),          HOME a level up; leaving goes to the track's
                                   lnp_drum_leave(),             sound; the kits skip USR4; SELECT stays in the
@@ -571,7 +574,7 @@ ui_studio.c   grid_key            audition_lane() (!LNP_SEQ_UI) (2.3, QA H-09) G
   preprocessed source).
 - (2.0, contract vibe/contrato-smk-controlador-core-es.txt: an SMK-37 controller heard by any board, lnp_ctlh.c)
   seq.c keyboard_block: cur = fm1_in.notes | lnp_ctlh_kb (its pads as the white keys where the board has no pads'
-  modes); editor.c ed_service: lnp_ctlh_out (the lights, text and state back) after STATE's pushes, and the frames
+  modes; 2.5.1: lnp_ctlh_hit, a pad let go and pressed inside one block); editor.c ed_service: lnp_ctlh_out (the lights, text and state back) after STATE's pushes, and the frames
   F0 7D 4C 50 to LNP_CTL_FRAME on every board (lnp_ctl_frame on the SMK, lnp_ctlh_frame elsewhere; was SMK only);
   midi_uart.c um_byte: one SysEx counted, the controller's HELLO F0 7D 4C 50 07 01 .. F7 (lnp_um_hello; every other
   SysEx still dropped), so a unit fed only by TRS hears it; ui_input.c remote_poll's LNP_RMT_ON() (lnp_seq.h) is on

@@ -43,7 +43,7 @@ SONGS AND SETLIST
 -----------------
 All the screens form one tree, with the STAGE screen at the top. SAVE (tap) goes one level
 down, into what is on the screen; HOME (tap) goes one level up, always to the same screen
-whatever the way in; SELECT steps through the pages of a level (on STAGE: the tempo); a button
+whatever the way in; SELECT steps through the pages of a level (on STAGE: the banks); a button
 always opens on its first page.
 SAVE does, the knobs pick: a knob never runs anything. Where a page has actions, the KNOB 4
 column is titled SAVE and shows what SAVE runs: ENTER (one level down) first, then the page's
@@ -94,8 +94,8 @@ The MIX (TRACKS) screen is gone: each sound's level is on SOUNDS (KNOB 3), the p
 the song's swing on SONG (KNOB 2), the time signature on NAME (KNOB 1).
 GLO > SETUP > AUDIO > OUTPUT: STEREO / MONO (left + right summed at the very end, no track changed;
 kept with the setlist). FILTER RESO moved to GLO > SETUP's MORE section.
-PRESETS on the STAGE screen and on SONG, the part pages and SOUNDS steps through the song's
-sounds on the selected track (elsewhere, SLOOP's presets).
+PRESETS on the STAGE screen steps through the bank's presets, on a list through its rows; in GLO it
+turns the pages, elsewhere it changes nothing and says which knob does (PAGES: SELECT).
   SETLIST  KNOB 1 position, KNOB 2 picks another song for it (S03?), KNOB 3 move, KNOB 4 (SAVE):
            ENTER, GO (load it here; playing: cue it), REMOVE (SAVE twice; the song stays in SONGS),
            CHANGE (the picked song at that position, SAVE twice).
@@ -264,8 +264,8 @@ Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, 
   In SHOW only EDIT / GLO (songs; the same button again while a song is cued loads it at once),
   ENV / LFO (parts), SEQ (STAGE layer), PLAY, REC (tap tempo), OCT- / OCT+, MASTER and the
   keyboard work.
-  KNOB 1-4 are the stage knobs (FILTER, SPACE, DUST, PUNCH), SELECT the tempo (not saved),
-  ALGORITHM the track and PRESETS the song's sounds on it (not saved). SAVE, FX, SEL and ARP
+  KNOB 1-4 are the stage knobs (FILTER, SPACE, DUST, PUNCH), ALGORITHM the tempo (not saved),
+  SELECT and PRESETS the bank's presets (not saved). SAVE, FX, SEL and ARP
   are locked ("SHOW LOCK"). HOME (tap) shows the setlist
   (footer SETLIST k/n).
   Nothing is written to flash memory during the Show, and nothing done in it stays: back in

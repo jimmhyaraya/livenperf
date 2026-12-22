@@ -122,7 +122,7 @@ UI_SMALL static void lnp_ctlh_input(void)
 #endif
         lnp_ctlh_on = (uint8_t)h;
         f = irq_save();
-        lnp_ctlh_ev = 0, lnp_ctlh_mst = 0, lnp_ctlh_kb = 0, lnp_ctlh_touch = 0;   /* (gone: the white keys it held let go) */
+        lnp_ctlh_ev = 0, lnp_ctlh_mst = 0, lnp_ctlh_kb = 0, lnp_ctlh_hit = 0, lnp_ctlh_touch = 0;   /* (gone: the white keys it held let go) */
         for (i = 0; i < 8u; i++)
             lnp_ctlh_fad[i] = 0, lnp_ctlh_frl[i] = 0;
         for (i = 0; i < NB; i++)                         /* (Auditor M1: its buttons and pads let go too, their own */

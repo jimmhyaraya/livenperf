@@ -21,6 +21,7 @@ static const char *const LNP_TIPS[] = {
                                                          * the two wheels, the presets' and the banks') */
     BOARD_SMK37 ? "K2: THE NEXT BANK" : "SELECT: THE NEXT BANK",   /* (2.1, Jim: the levels' knob on STAGE; 0.7's
                                                          * "HOLD EDIT FOR SOUNDS": SAVE, the line under the tips) */
+    BOARD_SMK37 ? "K2: THE PAGES" : "SELECT: THE PAGES",   /* (2.5, Jim: on every screen off STAGE) */
     BOARD_SMK37 ? "K4: BPM" : "ALGO: BPM", "SEQ: THE DRUMS",   /* (2.1, UX: the tempo and the drums, tips of their own) */
     "HOME = BACK, SAVE = ENTER", "HOLD SAVE 1 S: SAVE BANK", "A BANK CAN BE A SONG",   /* (2.1, Jim: BANK, once said;
                                                          * UX: SAVE BANK, was SAVE THE BANK, the SMK's 28 letters) */

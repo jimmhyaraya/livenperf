@@ -204,31 +204,20 @@ static void v_rel_poll(void)
         web_buttons(v_labels);
 }
 
-/* (2.5, QA) the pads as the GRID's steps: a bounce of the pad's is no second change (the function pads' rule, lnp_pads.c
- * lnp_pad_in); a hit in the very block of the last one's release is one more (keyboard_block compares levels, once a
- * block: v_again, below, lets the key go first). src: 0 the VIBE's own (the control flow), 1 a controller's (the audio
- * flow); n: as its key is found; k: that key; v: 0 let go. 0: a bounce, not to be played */
+/* (2.5, QA) the VIBE's own pads as the GRID's steps, as lnp_seq.c lnp_ctlh_pad has a controller's: a bounce is no second
+ * change (lnp_bounce), and a hit in the very block of the last one's release is one more (keyboard_block compares levels,
+ * once a block: v_again, below, lets the key go first; the core's lnp_ctlh_hit is the audio flow's, this one the control
+ * flow's). k: the key of pad n, v: 0 let go. 0: a bounce, not to be played */
 static volatile uint32_t v_again_keys;
-static int v_grid_hit(uint32_t src, uint32_t n, uint32_t k, uint32_t v)
+static int v_grid_hit(uint32_t n, uint32_t k, uint32_t v)
 {
-    static uint32_t on[2][16], off[2][16];
-    static uint8_t hv[2][16];
-    uint32_t *o = &on[src][n], *f = &off[src][n];
-    if (!v) {
-        *f = fm1_ms | 1u;
-        return 1;
-    }
-    if (kb_grid && !lnp_pad_play && !lnp_pad_pick) {
-        if (*o && fm1_ms - (*o & ~1u) < LNP_PAD_LOCK)
-            return 0;
-        if (*f && v * 2u < hv[src][n] && fm1_ms - (*f & ~1u) < LNP_PAD_GAP) {
-            hv[src][n] = (uint8_t)(hv[src][n] * 3u / 4u);
-            return 0;
-        }
-        if (k < 27u)                               /* (before the key goes down: a block in between finds it up) */
-            __atomic_fetch_or(&v_again_keys, 1u << k, __ATOMIC_RELEASE);
-    }
-    *o = fm1_ms | 1u, hv[src][n] = (uint8_t)(v > 127u ? 127u : v);
+    static lnp_bnc_t bn[16];
+    if (!v)
+        bn[n].off = fm1_ms | 1u;
+    else if (kb_grid && lnp_bounce(&bn[n], v))
+        return 0;
+    else if (kb_grid)                              /* (before the key goes down: a block in between finds it up) */
+        __atomic_fetch_or(&v_again_keys, 1u << k, __ATOMIC_RELEASE);
     return 1;
 }
 static void v_again(void)                          /* the audio flow, before its blocks: a step key hit again, let go first */
@@ -266,20 +255,16 @@ static void v_apply(vq_ev e)
             if (e.v) {                             /* the same, whatever the page is by then */
                 if (!lnp_pad_in(e.id, (uint32_t)e.v)) {
                     uint32_t k = LNP_PAD_WHITE[(kb_grid ? n ^ 8u : n) & 15u];
-                    if (k < 27u && v_grid_hit(0, n, k, (uint32_t)e.v))
+                    if (k < 27u && v_grid_hit(n, k, (uint32_t)e.v))
                         fm1_in.notes |= 1u << k, pk[n] = (uint8_t)(k + 1u);
                 }
             } else {
                 (void)lnp_pad_in(e.id, 0);
-                (void)v_grid_hit(0, n, 0, 0);
+                (void)v_grid_hit(n, 0, 0);
                 if (pk[n])
                     fm1_in.notes &= ~(1u << (pk[n] - 1u)), pk[n] = 0;
             }
         } else if (e.kind == VQ_MIDI) {
-            uint32_t n = e.m[1] - 36u, on = (e.m[0] & 0x10u) && e.m[2];
-            if ((e.m[0] & 0xEFu) == 0x8Fu && n < 16u && lnp_ctlh_on &&   /* (a controller's pad: channel 16) */
-                !v_grid_hit(1, n, LNP_CH_WHITE[(kb_grid ? n ^ 8u : n) & 15u], on ? e.m[2] : 0u))
-                return;
             web_midi(e.m[0], e.m[1], e.m[2]);
         } else if (e.kind == VQ_TAP) {
             v_labels |= 1u << e.id;
@@ -1381,6 +1366,11 @@ void vibe_on_draw(uint16_t *fb)
         for (i = 0; i < (v_left_on() ? 1u : NELEM(FROM)); i++)
             if (str_eq(ui.msg, FROM[i]))
                 str_cpy(ui.msg, i ? TO[i] : show, sizeof ui.msg), ui.force = 1;
+        if (str_eq(ui.msg, "PAGES: SELECT")) {     /* (2.5: A here, an SMK's K2; a Launchkey's are its buttons) */
+            str_cpy(ui.msg, lnp_ctlh_on ? "PAGES: K2" : "PAGES: A", sizeof ui.msg), ui.force = 1;
+            if (v_left_on())
+                ui.msg_t = 0;
+        }
     }
     if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
         ui.msg_t = 0, ui.force = 1;

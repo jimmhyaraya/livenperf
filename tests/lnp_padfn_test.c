@@ -205,6 +205,35 @@ int main(void)
         snprintf(b, sizeof b, "the pads as notes (velocity, release): %u events as before, %u differ", ev, diff);
         check(b, ev > n && !diff && !smk_pick_hits);
     }
+    for (k = 0; k < T_NKIND; k++) {                /* (2.5.1, QA S25-07) DRUMS > GRID: a step as a function's */
+        uint32_t want = k >= T_DOUBLE ? 2u : 1u, wrong = 0, was;
+        pk_hi = k == T_DOUBLESOFT ? 130 : 900;
+        pk_lo = k == T_DOUBLESOFT ? 80 : k == T_SLOW ? 120 : k >= T_DOUBLE ? 130 : 90;
+        rs = 77u + k;
+        for (i = 0; i < n; i++) {
+            uint32_t h = 0;
+            if (i % 50u == 0) {
+                fresh(0), smk_pad_grid = 1, idle_lv = fr(4, 40);
+                for (tr[0] = j = 0; j < 200; j++) smk__pad(p, sample(0));
+            }
+            trace((int)k);
+            was = fm1_in.pnotes;
+            for (j = 0; j < tn; j++)
+                smk__pad(p, sample(j)), h += (fm1_in.pnotes & ~was) != 0, was = fm1_in.pnotes;
+            wrong += h != want || was;
+        }
+        snprintf(b, sizeof b, "GRID, %s: %u, %u wrong", KIND[k], n, wrong);
+        check(b, !wrong);
+    }
+    pk_hi = 900;
+    fresh(0), smk_pad_grid = 1;                    /* a step held as the page goes, the finger light by then: its key up */
+    for (i = 0; i < 60; i++) smk__pad(p, 10);
+    for (i = 0; i < 20; i++) smk__pad(p, 600);
+    j = fm1_in.pnotes != 0;
+    for (i = 0; i < 4; i++) smk__pad(p, 105);
+    smk_pad_grid = 0;
+    for (i = 0; i < 40; i++) smk__pad(p, 10);
+    check("a step let go as the GRID goes: its key up", j && !fm1_in.pnotes);
     {   /* the hit's time, TAP's */
         static const double PK[3][2] = {{90, 160}, {300, 500}, {800, 1000}};
         double mean[3], hi = -99, lo = 99;

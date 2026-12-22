@@ -541,8 +541,27 @@ static void lnp_rmt_steps(uint32_t r, int32_t n)
 }
 /* (2.0) an SMK-37 controller's channel 16 (lnp_ctlh.c, its header), the audio side (events_block, lnp_on_show_msg's
  * first): 1 the controller's */
+/* (2.5, as the SMK's own, smk_input.h smk__pad_fn) one press of a function pad = one hit: a second one of the same pad
+ * within LNP_PAD_LOCK of the last, or LNP_PAD_GAP of its release, is a bounce of the board's or the controller's: 1.
+ * 2.5.1 (QA S25-07): the GRID's steps too, on every board */
+#define LNP_PAD_LOCK 91u
+#define LNP_PAD_GAP 30u
+typedef struct { uint32_t on, off; uint8_t hv; } lnp_bnc_t;   /* hv: the last hit's velocity: a bounce as it is let go is much
+                                                              * softer; notes end to end (a DAW's, QA S25-04) are not */
+static int lnp_bounce(lnp_bnc_t *b, uint32_t v)
+{
+    if (b->on && fm1_ms - (b->on & ~1u) < LNP_PAD_LOCK)
+        return 1;
+    if (b->off && v * 2u < b->hv && fm1_ms - (b->off & ~1u) < LNP_PAD_GAP) {
+        b->hv = (uint8_t)(b->hv * 3u / 4u);              /* (soft notes after a loud one: soon heard) */
+        return 1;
+    }
+    b->on = fm1_ms | 1u, b->hv = (uint8_t)(v > 127u ? 127u : v);
+    return 0;
+}
 static void lnp_ctlh_pad(uint32_t n, uint32_t v)
 {
+    static lnp_bnc_t bn[16];
     static uint8_t dn[16];                               /* (2.5) the key each pad pressed: let go the same, */
                                                          /* whatever the page is by then */
     uint32_t k = v ? LNP_CH_WHITE[(kb_grid ? n ^ 8u : n) & 15u] : dn[n & 15u];   /* (2.5, Port: the GRID's steps in */
@@ -552,12 +571,16 @@ static void lnp_ctlh_pad(uint32_t n, uint32_t v)
     if (lnp_pad_in(n, v))
         return;
 #endif
+    if (!v)
+        bn[n & 15u].off = fm1_ms | 1u;
+    else if (kb_grid && lnp_bounce(&bn[n & 15u], v))
+        return;                                          /* (its release: its key is up already) */
     if (v) {
 #if BOARD_SMK37
         fm1_in.key_vel[SMK_KEY_F3 + k] = (uint8_t)v;     /* (seq.c key_vel: its velocity) */
 #endif
         dn[n & 15u] = (uint8_t)k;
-        lnp_ctlh_kb |= 1u << k;
+        lnp_ctlh_kb |= 1u << k, lnp_ctlh_hit |= 1u << k;
     } else {
         lnp_ctlh_kb &= ~(1u << k);
     }

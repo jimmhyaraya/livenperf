@@ -285,8 +285,9 @@ UI_SMALL static int lnp_on_columns_top(void)
 /* a page the drum track has no use for, its second line (C1-5: FX, the drums' sends are on KIT) */
 UI_SMALL static const char *lnp_drum_hint(const page_t *pg, const char *l1)
 {
-    return !LNP_SEQ_UI && pg->graph == GR_FX ? (BOARD_SMK37 ? "SENDS: KIT  SELECT >" : "SENDS: KIT  PRESETS >") : l1;   /* (1.4.2: the
-                                                         * FM-1's knob printed PRESETS turns the pages; the SMK's K3 by lnp_bw) */
+    return !LNP_SEQ_UI && pg->graph == GR_FX ? (BOARD_SMK37 ? "SENDS: KIT  PRESETS >" : "SENDS: KIT  SELECT >") : l1;   /* (2.5: the
+                                                         * FM-1's knob printed SELECT turns the pages; the SMK's K2 by lnp_bw,
+                                                         * which goes by the role: PRESETS) */
 }
 UI_SMALL static void lnp_on_graph(uint32_t g)       /* its pages' graph (lnp_pages.c), from the top */
 {

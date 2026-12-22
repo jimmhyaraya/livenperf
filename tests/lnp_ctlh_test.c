@@ -402,9 +402,12 @@ int main(void)
     ui.home = 0;
     frames(2);
     p0 = ui.page;
-    cc(86u, 1u);                                         /* (PAGES +1: SELECT) */
+    cc(86u, 1u);                                         /* (PRESET +1: nothing away from STAGE, 2.5) */
     frames(3);
-    CHECK(ui.page != p0, "PAGES +1: another page (%u)", ui.page);
+    CHECK(ui.page == p0, "PRESET +1: the same page (%u)", ui.page);
+    cc(87u, 1u);                                         /* (BANK +1: the pages there, as the SMK's K2) */
+    frames(3);
+    CHECK(ui.page != p0, "BANK +1: another page (%u)", ui.page);
     /* 5 */
     ed_master = 0;
     clear();
@@ -496,6 +499,26 @@ int main(void)
         frames(1);
         CHECK((lnp_ctlh_kb ^ b) == 1u << LNP_CH_WHITE[8], "GRID: the bottom left pad is step 9 (%x)", lnp_ctlh_kb ^ b);
         m3(0x8Fu, 36u, 0u);
+        frames(2);
+        {   /* (2.5.1, QA S25-07) a pad that bounces: its step once; let go and pressed inside one audio block: twice */
+            uint32_t d, k;
+            static const struct { uint8_t v, ms; } BNC[2][6] = {{{100, 8}, {0, 6}, {90, 40}, {0, 10}, {30, 8}, {0, 100}},
+                                                               {{100, 120}, {0, 0}, {100, 100}, {0, 100}, {0, 0}, {0, 0}}};
+            for (d = 0; d < 2u; d++) {
+                uint32_t st = 0, w = 1u + d;
+                fm1_ms += 200;
+                for (k = 0; k < 6u; k++) {
+                    uint32_t h = lk_w;
+                    lnp_ctlh_pad(0, BNC[d][k].v);
+                    if (BNC[d][k].ms)
+                        keyboard_block(), fm1_ms += BNC[d][k].ms;
+                    for (; h != lk_w; h++)
+                        st += (lk_q[h % LKQ] >> 7) & 1u;
+                }
+                CHECK(st == w, "GRID, %s: the step %u times (%u)", d ? "end to end" : "a bouncing pad", w, st);
+            }
+            CHECK(lnp_ctlh_kb == b && !lnp_ctlh_hit, "GRID: all up");
+        }
         frames(2);
         song.sel = (uint8_t)t0, ui.home = (uint8_t)home0, ui.page = (uint8_t)pg0;
         frames(3);

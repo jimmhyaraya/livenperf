@@ -203,6 +203,7 @@ ERASING: KEEP POWER ON	1:466	white message bar, one line, centred
 HOLD SAVE 3S: ERASE ALL	1:466	white message bar, one line, centred
 SMK CONTROLLER	1:466	white message bar, one line, centred
 SMK CONTROLLER GONE	1:466	white message bar, one line, centred
+PAGES: %s	1:466	white message bar, one line, centred: the knob that turns the pages
 CONTROLLER ON	1:466	white message bar, one line, centred
 CONTROLLER GONE	1:466	white message bar, one line, centred
 RETURN: OUT  DATA: SAVE	1:466	white message bar, one line, centred

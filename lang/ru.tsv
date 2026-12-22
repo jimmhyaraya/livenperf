@@ -203,6 +203,7 @@ ERASING: KEEP POWER ON	СТИРАНИЕ: НЕ ВЫКЛЮЧАЙТЕ ПИТАНИ�
 HOLD SAVE 3S: ERASE ALL	УДЕРЖИВАТЬ {SAVE} 3 С: СТЕРЕТЬ ВСЁ	
 SMK CONTROLLER	КОНТРОЛЛЕР SMK	
 SMK CONTROLLER GONE	КОНТРОЛЛЕР SMK ОТКЛЮЧЁН	
+PAGES: %s	СТРАНИЦЫ: %s	
 CONTROLLER ON	КОНТРОЛЛЕР ПОДКЛЮЧЁН	
 CONTROLLER GONE	КОНТРОЛЛЕР ОТКЛЮЧЁН	
 RETURN: OUT  DATA: SAVE	{RETURN}: ВЫЙТИ  {DATA}: СОХРАНИТЬ	

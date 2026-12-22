@@ -157,7 +157,7 @@ kbd { font: 600 11px ui-monospace, Menlo, monospace; border: 1px solid var(--rul
 import { midiKnob, KNOB_MODES } from "./worklet.js?v=@BUILD@";   // (?v=: each publish its own URL, no stale cache)
 const NS = "http://www.w3.org/2000/svg";
 // panel.c's labels (bit = label) and encoder roles, by the knob printed: (1.4.2, Jim) the knob printed SELECT has the
-// role PRESETS (the levels) and the one printed PRESETS the role SELECT (the pages), as the FM-1 now (panel.c)
+// role PRESETS (the bank on STAGE, elsewhere the pages) and the one printed PRESETS the role SELECT (the preset, a list's rows), as the FM-1 now (panel.c)
 const B = { FX: 0, SEL: 1, ENV: 2, LFO: 3, EDIT: 4, GLO: 5, HOME: 6, SAVE: 7, ARP: 8, SEQ: 9, PLAY: 10, REC: 11, "OCT-": 12, "OCT+": 13 };
 const EN = { SELECT: 2, ALGORITHM: 1, PRESETS: 0, "KNOB 1": 3, "KNOB 2": 4, "KNOB 3": 5, "KNOB 4": 6 };
 const PLAY_GREEN = 14;

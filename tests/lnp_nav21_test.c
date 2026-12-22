@@ -199,14 +199,14 @@ int main(int argc, char **argv)
         knob(EN_PRESET, 1), shot(d, "05-banklist");
         press(B_SAVE), shot(d, "06-banklist-loaded");
         knob(EN_PRESET, -1), press(B_SAVE), shot(d, "07-places");
-        knob(EN_SELECT, 1), shot(d, "08-bank");
+        knob(EN_PRESET, 1), shot(d, "08-bank");
         press(B_HOME), shot(d, "09-banks-again");
         press(B_HOME), shot(d, "10-stage-again");
         knob(EN_PRESET, 1), shot(d, "11-stage-nextbank");
         for (i = 0; i < 5u; i++) {                       /* (the bank's pages: PLACES 1/6 .. MIX 6/6) */
             static const char *const NM[5] = {"13-bank-2", "14-name-3", "15-drums-4", "16-layer-5", "17-mix-6"};
             stage(); press(B_SAVE); knob(EN_PRESET, -2); knob(EN_PRESET, 1); press(B_SAVE);   /* (BANKS > SAVE: PLACES) */
-            knob(EN_SELECT, (int32_t)i + 1), shot(d, NM[i]);
+            knob(EN_PRESET, (int32_t)i + 1), shot(d, NM[i]);
             press(B_HOME), press(B_HOME);
         }
         stage(); lnp_tips = 1; ui_input_ms = fm1_ms; fm1_ms += 21000; frames(2);
@@ -340,15 +340,15 @@ int main(int argc, char **argv)
          press(B_SAVE);
          CHECK(lnp_cur == k && g_now() == GR_LSONG, "BANKS > SAVE: bank %u loaded (%u), BANK (%x)", k, lnp_cur, g_now());
          CHECK(foot_is("BANK", 1u, 5u), "BANK 1/5 (2.2; %s %u/%u)", lnp_view.title, lnp_view.k, lnp_view.n);
-         knob(EN_SELECT, 1);
+         knob(EN_PRESET, 1);
          CHECK(g_now() == GR_LNAME, "BANK > the pages' knob +1: NAME (%x)", g_now());
-         knob(EN_SELECT, -1);
+         knob(EN_PRESET, -1);
          CHECK(g_now() == GR_LSONG, "the pages' knob -1: BANK, no BANK PRESETS before it (%x)", g_now());
-         knob(EN_SELECT, -1);
+         knob(EN_PRESET, -1);
          CHECK(g_now() == GR_LSONG, "no wrap before BANK (%x)", g_now());
          press(B_HOME);
          CHECK(g_now() == GR_LLIB && lnp_slot == k, "BANK > HOME: BANKS, on the bank (%x)", g_now());
-         press(B_SAVE); knob(EN_SELECT, 2); press(B_HOME);
+         press(B_SAVE); knob(EN_PRESET, 2); press(B_HOME);
          CHECK(g_now() == GR_LLIB, "DRUMS > HOME: BANKS (%x)", g_now());
          press(B_HOME);
          CHECK(lnp_stage, "BANKS > HOME: STAGE"));
@@ -394,7 +394,8 @@ int main(int argc, char **argv)
          knob(EN_SELECT, 1);
          CHECK(lnp_cur == c && lnp_place != p0 && lnp_stage, "STAGE, the pages' knob: the next sound, the bank kept"));
 
-    /* 8. the levels' knob elsewhere: nothing */
+    /* 8. the presets' knob elsewhere: nothing (2.5, Jim: SELECT turns the pages there, tests/lnp_select_test.c; 2.1 to 2.4
+     * the other way round) */
     FORK(static const uint32_t G[3] = {GR_LNAME, GR_LSONG, GR_LSCNL};   /* (2.2: BANK PRESETS a list; 2.3: GLO's
                                                          * SETUP out, the levels' knob walks GLO's pages there:
                                                          * tests/lnp_glo23_test.c) */
@@ -404,14 +405,14 @@ int main(int argc, char **argv)
              if (G[i] == GR_LSND)
                  lnp_snd_sel = 0, frames(1);
              pl = lnp_snd_sel;
-             knob(EN_PRESET, 1); knob(EN_PRESET, -2);
+             knob(EN_SELECT, 1); knob(EN_SELECT, -2);
              CHECK(ui.page == pg && !lnp_stage && lnp_cur == c && lnp_snd_sel == pl && !lnp_unsaved(),
-                   "%s: the levels' knob does nothing (page %u, was %u)", PAGES[pg].title, ui.page, pg);
+                   "%s: the presets' knob does nothing (page %u, was %u)", PAGES[pg].title, ui.page, pg);
          }
          open_family(FAM_EDIT); frames(2);
          n = ui.page;
-         knob(EN_PRESET, 1);
-         CHECK(ui.page == n && !lnp_stage, "EDIT: the levels' knob does nothing"));
+         knob(EN_SELECT, 1);
+         CHECK(ui.page == n && !lnp_stage, "EDIT: the presets' knob does nothing"));
 
     /* 9. HOME from a preset's or the drums' pages: back where their button opened them */
     FORK(lnp_open_graph(GR_LSND); frames(2); press(B_EDIT);
@@ -445,7 +446,7 @@ int main(int argc, char **argv)
          CHECK(ui.home || (!lnp_stage && cur_page()->scope == SC_TRK), "LFO, HOME: MIX"));
     FORK(press(B_SAVE); knob(EN_PRESET, 1); press(B_SEQ);
          CHECK(g_now() == GR_LGRV, "BANKS > SEQ: GROOVE (%x)", g_now());
-         knob(EN_SELECT, 2);
+         knob(EN_PRESET, 2);
          CHECK(on_drum_page(), "the pages' knob: the drums' KIT");
          press(B_HOME);
          CHECK(g_now() == GR_LLIB, "KIT, HOME: BANKS (%x)", g_now()));
@@ -498,7 +499,7 @@ int main(int argc, char **argv)
              static const char *const T[5] = {"BANK", "NAME", "DRUMS", "LAYER", "MIX"};
              for (i = 0; i < 5u; i++) {
                  if (i)
-                     knob(EN_SELECT, 1);
+                     knob(EN_PRESET, 1);
                  CHECK(foot_is(T[i], i + 1u, 5u), "the bank's page %u: %s %u/5 (%s %u/%u)", i + 1u, T[i], i + 1u,
                        lnp_view.title, lnp_view.k, lnp_view.n);
                  CHECK(!strcmp(lnp_sv_screen(), T[i]), "the bank's page %u: STATE's SCREEN %s, as its title (%s)",
@@ -520,7 +521,7 @@ int main(int argc, char **argv)
             old += strstr(LNP_TIPS[i], "FOR SOUNDS") || strstr(LNP_TIPS[i], "ALGO: BPM ") ||
                    strstr(LNP_TIPS[i], "PRESET  ALGO") || strstr(LNP_TIPS[i], "PRESET  K4");
         }
-        CHECK(knobs == 1 && algo == 1 && seq == 1 && song == 1 && !old && LNP_NTIP == (BOARD_SMK37 ? 25u : 14u),   /* (2.1, UX: the SMK's
+        CHECK(knobs == 1 && algo == 1 && seq == 1 && song == 1 && !old && LNP_NTIP == (BOARD_SMK37 ? 26u : 15u),   /* (2.5: THE PAGES; 2.1, UX: the SMK's
               * K5-K8 tip two, K5 FILTER, K6 SPACE / K7 DUST, K8 PUNCH: 24 before) */
               "the tips: the wheels, ALGO: BPM, SEQ: THE DRUMS, A BANK CAN BE A SONG once each, nothing old (%u tips)",
               (unsigned)LNP_NTIP);
