@@ -63,6 +63,13 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"Karl LaRocca, David Mansfield / GPL-3.0", MC_TEXT},
     {"https://github.com/kayrockscreenprinting/ultramaster_kr106", MC_URL},
     {"", MC_TEXT},
+#if YEI
+    {"MAME UPD933", MC_TITLE},                /* (Yei Edition 0.7) J-CZ1's engine (eng_cz.c) follows the sound chip's
+                                               * arithmetic as MAME's upd933.cpp documents it */
+    {"Devin Acker / BSD-3-Clause: the arithmetic of J-CZ1's oscillator", MC_TEXT},
+    {"https://github.com/mamedev/mame", MC_URL},
+    {"", MC_TEXT},
+#endif
     {"RAJDHANI + UNBOUNDED", MC_TITLE},
     {"Indian Type Foundry; The Unbounded Project Authors", MC_TEXT},
     {"SIL Open Font License 1.1", MC_TEXT},

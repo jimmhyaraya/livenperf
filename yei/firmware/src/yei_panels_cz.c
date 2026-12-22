@@ -1,16 +1,20 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition 0.4 (JJ, Jim 2026-12-19): J-CZ1's panel (a phase-distortion synth in the spirit of the mid-80s digital
- * ones; PHASE, eng_phase.c, engine 2: Felucca's phase-distortion core, CrispyZebra's waves), on the panel framework
- * (yei_panel.h).
+ * ones; PHASE, engine 2), on the panel framework (yei_panel.h). 0.7: the engine is eng_cz.c (the instrument's own
+ * arithmetic) and the panel follows it: line 2 and the DCW envelope have their knobs; SUB, FOLD (not the instrument's;
+ * a stored sound keeps them), GLIDE's time (the GLIDE pad: its default), LFO > DCW, TREMOLO, TUNE and SPREAD gave
+ * theirs up, LEVEL is FX's first (as J-C80's).
  *   K1..K8   DCO:  WAVE 2 (alternates with WAVE 1 every other cycle; "-": none), DCW (the bend: dull .. bright), DCW ENV
- *                  (how far the ADSR opens DCW), DETUNE (a second line, in cents), SUB (a sine an octave down), FOLD,
- *                  GLIDE, LEVEL
- *            MOD:  VIB DEPTH (LFO > PITCH), LFO RATE, LFO DELAY, LFO > DCW, CHORUS (the send), TREMOLO (LFO > AMP),
- *                  TUNE, SPREAD
- *            FX:   J-106's
+ *                  (how far the DCW envelope opens DCW), DETUNE (line 2, in cents), LINE 2 WAVE (SAME: line 1's),
+ *                  LINE 2 PITCH (semitones above line 1), LINE 2 LEVEL, CHORUS (the send)
+ *            ENV:  DCW ATTACK, DECAY, SUSTAIN, RELEASE (the DCW envelope's own; the four faders are the amp's), DCW KEY
+ *                  FOLLOW (0..9: duller up the keyboard), VIB DEPTH (LFO > PITCH), LFO RATE, LFO DELAY
+ *            FX:   LEVEL (the preset's), then J-106's
  *   PADS     KNOBS RANGE (TAP: the framework's) | WAVE 1: SAW SQR PULSE DSINE SAW-PULSE RES-SAW RES-TRI RES-TRAP |
- *            RING (the second line ring-modulates instead of mixing) | UNISON | GLIDE | LFO WAVE | (SYNTH: the framework's)
+ *            RING/NOISE (line 2 mixed -> ring-modulated by line 1 -> its pitch noise-modulated) | UNISON | GLIDE |
+ *            DCW ENV (lit: the DCW envelope is its own, the ENV page's knobs; dark: it is the amp's, the faders'; the
+ *            first time on, its knobs start from the faders' values) | (SYNTH: the framework's)
  *   SEQ      held: DCW open (the bend to its brightest), back on the release
  *   SEQ PLAY held: vibrato (LFO > PITCH 3 at the LFO's rate), off on the release */
 #include "yei_panels_common.h"
@@ -34,15 +38,24 @@ static void ycz_press(int p)
     if (p >= 3 && p <= 10) {                    /* WAVE 1 */
         yei_put(t, P_E0, p - 3);
         ui_say("WAVE 1 ", W[p - 3]);
-    } else if (p == 11) {                       /* RING: line 2 ring-modulates (MIX: added) */
-        yei_put(t, P_E5, !t->p[P_E5]);
-        ui_say("RING ", t->p[P_E5] ? "ON" : "OFF");
+    } else if (p == 11) {                       /* line 2: mixed -> RING (x line 1) -> NOISE (its pitch) -> mixed */
+        int32_t m = (clamp(t->p[P_E5], 0, 2) + 1) % 3;
+        yei_put(t, P_E5, m);
+        ui_say("LINE 2 ", m == 1 ? "RING" : m == 2 ? "NOISE" : "MIX");
     } else if (p == 12) {
         ypn_unison(t);
     } else if (p == 13) {
         ypn_glide(t);
-    } else if (p == 14) {
-        ypn_lwave(t);
+    } else if (p == 14) {                       /* the DCW envelope: its own A D S R, or the amp's (the faders) */
+        int own = t->p[CZ_DLINK] >= 64;         /* (what it turns to) */
+        if (own && !t->p[CZ_DA] && !t->p[CZ_DD] && t->p[CZ_DS] == 127 && !t->p[CZ_DR]) {
+            yei_put(t, CZ_DA, t->p[P_ATK]);     /* never set: from where the faders have it, the sound as it is */
+            yei_put(t, CZ_DD, t->p[P_DEC]);
+            yei_put(t, CZ_DS, t->p[P_SUS]);
+            yei_put(t, CZ_DR, t->p[P_REL]);
+        }
+        yei_put(t, CZ_DLINK, own ? 0 : 127);
+        ui_say("DCW ENV ", own ? "OWN" : "AMP");
     }
 }
 
@@ -55,13 +68,13 @@ static int ycz_lit(int p)
     if (p >= 3 && p <= 10)
         return (t->p[P_E0] & 7) == p - 3;
     if (p == 11)
-        return t->p[P_E5] != 0;
+        return t->p[P_E5] == 1 ? 1 : t->p[P_E5] == 2 ? 40 : 0;   /* RING full, NOISE 40 % */
     if (p == 12)
         return t->p[P_VOICE] == V_UNISON;
     if (p == 13)
         return t->p[P_GLIDE] != 0;
     if (p == 14)
-        return ypn_lwave_lit(t);
+        return t->p[CZ_DLINK] < 64;
     return 0;
 }
 
@@ -85,19 +98,20 @@ const yei_panel_t YEI_PCZ = {
     .pg = {
         {"DCO", YZ_COL0, {{"W2", "WAVE 2", P_E1, 1, 0}, {"DCW", "DCW", P_E2, 0, 0},
                            {"ENV", "DCW ENV", P_E3, 0, 0}, {"DTN", "DETUNE", P_E4, 1, 0},
-                           {"SUB", "SUB OSC", P_E6, 0, 0}, {"FLD", "FOLD", P_E7, 0, 0},
-                           {"GLI", "GLIDE", P_GLIDE, 0, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YZ_PA},
-        {"MOD", YZ_COL1, {{"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YZ_COLLFO},
-                           {"DLY", "LFO DELAY", P_LFADE, 0, YZ_COLLFO}, {"MOD", "LFO > DCW", P_LD_FLT, 0, 0},
-                           {"CHO", "CHORUS", P_CHOR, 0, 0}, {"TRM", "TREMOLO", P_LD_AMP, 0, 0},
-                           {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"SPR", "SPREAD", P_SPRD, 0, 0}}, YZ_PL},
-        YEI_FX_PAGE_C(YZ_COLFX, YZ_PC),
+                           {"L2W", "LINE 2 WAVE", CZ_L2W, 1, 0}, {"L2P", "LINE 2 PITCH", CZ_L2P, 1, 0},
+                           {"L2L", "LINE 2 LEVEL", CZ_L2L, 0, 0}, {"CHO", "CHORUS", P_CHOR, 0, 0}}, YZ_PA},
+        {"ENV", YZ_COL1, {{"DA", "DCW ATTACK", CZ_DA, 0, 0}, {"DD", "DCW DECAY", CZ_DD, 0, 0},
+                           {"DS", "DCW SUSTAIN", CZ_DS, 0, 0}, {"DR", "DCW RELEASE", CZ_DR, 0, 0},
+                           {"KF", "DCW KEY FLW", CZ_KFW, 1, 0}, {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0},
+                           {"RTE", "LFO RATE", P_LRATE, 0, YZ_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, YZ_COLLFO}}, YZ_PL},
+        YEI_FX_PAGE_LVL(YZ_COLFX, YZ_PC),
     },
     .pad = {
         {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"SAW", YZ_PA},
         {"SQUARE", YZ_PA, "SQR"}, {"PULSE", YZ_PA, "PLS"}, {"DSINE", YZ_PA, "DSIN"}, {"SAW-PULSE", YZ_PA, "SPLS"},
-        {"RES SAW", YZ_PA, "RES SAW"}, {"RES TRI", YZ_PA, "RES TRI"}, {"RES TRAP", YZ_PA, "RES TRP"}, {"RING", YZ_PL},
-        {"UNISON", YZ_PL, "UNI"}, {"GLIDE", YZ_PL, "GLID"}, {"LFO WAVE", YZ_PL}, YEI_PAD_FREE,
+        {"RES SAW", YZ_PA, "RES SAW"}, {"RES TRI", YZ_PA, "RES TRI"}, {"RES TRAP", YZ_PA, "RES TRP"},
+        {"RING/NOISE", YZ_PL, "RING NOIS"}, {"UNISON", YZ_PL, "UNI"}, {"GLIDE", YZ_PL, "GLID"}, {"DCW ENV", YZ_PL},
+        YEI_PAD_FREE,
     },
     .pad_press = ycz_press,
     .pad_lit = ycz_lit,

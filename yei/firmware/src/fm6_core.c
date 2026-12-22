@@ -27,7 +27,9 @@
  *   - the sine is Felucca's 1024-point SINE (Q15), linearly interpolated, scaled by the Q24 gain to msfa's
  *     Q24 operator output;
  *   - a block is CTL (32) samples (msfa: 64);
- *   - no portamento, no operator switches, no controllers (mod wheel, breath, ...): Felucca's matrix does that.
+ *   - no portamento, no controllers (mod wheel, breath, ...): Felucca's matrix does that; the operator switches are
+ *     fm6_note_compute's off (LIVEnPERF Yei Edition's OP pads, 2026); the modulated phase is summed unsigned (it
+ *     wraps as the accumulator does: no signed overflow, 2026).
  * The patch is the 155-byte single-voice layout (FP_* below), operator 0 = the sixth operator, as msfa. */
 
 #define FM6_N CTL
@@ -337,10 +339,10 @@ static __attribute__((noinline)) void fm6_op_run(int32_t *out, const int32_t *in
 {
     int32_t dg = (g2 - g1 + (FM6_N >> 1)) >> FM6_LG_N, g = g1;
     uint32_t i;
-    if (in && add)
-        FM6_OP_LOOP(phase + in[i], +=)
+    if (in && add)                               /* (the phase wraps: unsigned sums, as the accumulator's) */
+        FM6_OP_LOOP((int32_t)((uint32_t)phase + (uint32_t)in[i]), +=)
     else if (in)
-        FM6_OP_LOOP(phase + in[i], =)
+        FM6_OP_LOOP((int32_t)((uint32_t)phase + (uint32_t)in[i]), =)
     else if (add)
         FM6_OP_LOOP(phase, +=)
     else
@@ -357,7 +359,7 @@ static __attribute__((noinline)) void fm6_op_fb(int32_t *out, int32_t phase, int
         int32_t s = (y0 + y) >> (shift + 1);
         g += dg;
         y0 = y;
-        y = (int32_t)(((int64_t)fm6_sin(phase + s) * g) >> 15);
+        y = (int32_t)(((int64_t)fm6_sin((int32_t)((uint32_t)phase + (uint32_t)s)) * g) >> 15);
         out[i] = add ? out[i] + y : y;
         phase = (int32_t)((uint32_t)phase + (uint32_t)freq);
     }
@@ -514,10 +516,10 @@ static int32_t fm6_note_logfreq(int32_t pitch16, int32_t fine)
 
 /* one block (msfa note compute): the LFO's value and delay (Q24), the note's log2 frequency, the patch's
  * algorithm and feedback (already through the macros), dt[k]: a pitch offset per operator (Q24),
- * modlvl: a level offset of the operators that are not carriers (Q24 log2). Writes out (Q24); 0 = silent
- * (out untouched) */
+ * modlvl: a level offset of the operators that are not carriers (Q24 log2), off: bit k: operator k switched off (its
+ * envelope runs on, its level 0: back at once when it is switched on). Writes out (Q24); 0 = silent (out untouched) */
 static int fm6_note_compute(fm6_note_t *n, const uint8_t *p, int32_t *out, int32_t lfo_val, int32_t lfo_delay,
-                             int32_t logfreq, uint32_t alg, int32_t fb, const int32_t *dt, int32_t modlvl)
+                             int32_t logfreq, uint32_t alg, int32_t fb, const int32_t *dt, int32_t modlvl, uint32_t off)
 {
     uint32_t pmd = (uint32_t)((p[FP_LPMD] % 100u) * 165u >> 6) * (uint32_t)lfo_delay;   /* Q32 */
     int32_t senslfo = FM6_PMS[p[FP_LPMS] & 7u] * (lfo_val - (1 << 23));
@@ -540,6 +542,8 @@ static int fm6_note_compute(fm6_note_t *n, const uint8_t *p, int32_t *out, int32
         }
         if (!((car >> k) & 1u))
             level += modlvl;
+        if ((off >> k) & 1u)
+            level = 0;
         n->op[k].level_in = level < 0 ? 0 : level > (17 << 24) ? 17 << 24 : level;
     }
     return fm6_core_render(out, n->op, alg, n->fb, fb ? 8 - fb : 16);
