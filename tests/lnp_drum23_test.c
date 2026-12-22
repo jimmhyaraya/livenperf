@@ -434,6 +434,14 @@ int main(void)
              drums_to(0); stage(); stage();
              CHECK(ink_at("DRUMS", 31 - text_w(&FONT_S, "DRUMS") / 2, y, C_GRAY) && ink_at("OFF", 68, y, C_DIM),
                    "S-9: show %d: no groove: DRUMS OFF, gray", sh);
+             if (!sh) continue;                         /* (UX: SEQ in Show turns them on: played on the keys, not kept) */
+             lnp_drums_mute_toggle(); stage(); stage();
+             CHECK(ink_at("DRUMS", 31 - text_w(&FONT_S, "DRUMS") / 2, y, RGB(255, 60, 60)) && ink_at("KEYS", 68, y, C_HI) &&
+                       !(lnp_scn[0].drum & 1u), "S-9: Show, turned on: DRUMS KEYS, red");
+             lnp_drums_mute_toggle(); stage(); stage();
+             CHECK(ink_at("OFF", 68, y, C_DIM), "S-9: Show, off again: DRUMS OFF");
+             lnp_drums_mute_toggle(); lnp_show_exit(); frames(3); stage(); stage();
+             CHECK(ink_at("OFF", 68, LNP_SYM->drum + 2, C_DIM), "S-9: out of Show: OFF");
          });
     FORK(uint32_t us, h;                                /* 2.5, QA Web S-5: STORE: the bank on its USER in the flash */
          stage(); press(B_SEQ); knob(EN_K2, 2); knob(EN_K4, 1);

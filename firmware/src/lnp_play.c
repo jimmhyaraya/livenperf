@@ -299,7 +299,8 @@ UI_SMALL static void lnp_drum_what(char *b)
     if (gq)
         lnp_groove_long(gq, b, 7u);                  /* (2.4, UX: "U1 ROCK", the name cut to 7 letters) */
     else
-        str_cpy(b, lnp_scene < LNP_SCN && (lnp_scn[lnp_scene].drum & 1u) ? "KEYS" : "OFF", 8);
+        str_cpy(b, lnp_scene < LNP_SCN && ((lnp_scn[lnp_scene].drum & 1u) || !lnp_drums_muted()) ? "KEYS" : "OFF", 8);
+                                                     /* (2.5, UX: no groove, turned on in Show by SEQ: KEYS, it sounds) */
 }
 
 /* (2.0, UX Expert: MIX a row per sound + DRUMS) the song's level's MIX page (SLOOP's TRACKS, ui_studio.c): the song's

@@ -480,7 +480,7 @@ UI_SMALL static void lnp_stage_drums(int32_t y)          /* DRUMS (red, muted), 
                                                           * (2.2, UX: nothing when they do not: MUTED says the silence) */
 {
     char g[10], k[16];
-    int off = !(lnp_scn[lnp_scene % LNP_SCN].drum & 1u), m = off || lnp_drums_muted();
+    int m = lnp_drums_muted(), off = m && !(lnp_scn[lnp_scene % LNP_SCN].drum & 1u);
     const char *w = m && !off ? "MUTED" : "DRUMS";       /* (2.5, QA Web S-9: no groove: DRUMS OFF, as GROOVE and GRID; */
     int32_t x;                                           /* MUTED: the player's) */
     uint16_t rc = m ? C_GRAY : RGB(255, 60, 60);         /* (UX: muted, a box in a middle tone, never filled red: that
