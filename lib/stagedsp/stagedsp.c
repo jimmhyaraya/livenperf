@@ -224,6 +224,20 @@ void sds_reverb_reset(sds_reverb *r)
     r->quiet = SDS_REV_LMAX;
 }
 
+void sds_reverb_scale(sds_reverb *r, float g)
+{
+    uint32_t i, j, k;
+    for (j = 0; j < SDS_REV_LINES; j++) {
+        r->lp[j] *= g;
+        for (i = 0; i < SDS_REV_LEN; i++)
+            r->line[j][i] *= g;
+    }
+    for (k = 0; k < 2u; k++)
+        for (j = 0; j < SDS_REV_AP; j++)
+            for (i = 0; i < SDS_REV_APLEN; i++)
+                r->ap[k][j][i] *= g;
+}
+
 static void sds_reverb_coef(sds_reverb *r, const sds_reverb_par *p)
 {
     float w = p->f_hi / p->fs, c = sds_sin((uint32_t)(int32_t)((0.25f - (w > 0.5f ? 0.5f : w)) * 4294967296.0f));

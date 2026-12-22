@@ -68,6 +68,8 @@ static void hq_rev_out(const float *hq, int32_t *wl, int32_t *wr, uint32_t n)
             p.t_lo = -9.96578428f * HQ_REV_LREF / (float)FS / sds_log2(g);
             p.t_hi = -2.0f * 9.96578428f * HQ_REV_LREF / (float)FS / sds_log2(m) * HQ_REV_DARK;
         }
+        if (rev_frz && !p.hold)                         /* (punch_freeze_feed: the lines at half, the mix has the rest) */
+            sds_reverb_scale(&hq_rev, 0.5f);
         p.hold = rev_frz;
         sds_reverb_run(&hq_rev, &p, hq, l, r, n);
     }

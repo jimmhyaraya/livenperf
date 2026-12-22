@@ -69,6 +69,7 @@ typedef struct {
     uint32_t hold;                      /* 1: what is in stays, no loss (a freeze) */
 } sds_reverb_par;
 void sds_reverb_reset(sds_reverb *r);
+void sds_reverb_scale(sds_reverb *r, float g);         /* everything still sounding in it, times g */
 /* n (<= SDS_REV_BLOCK) samples; l, r: written */
 void sds_reverb_run(sds_reverb *r, const sds_reverb_par *p, const float *in, float *l, float *rr, uint32_t n);
 
