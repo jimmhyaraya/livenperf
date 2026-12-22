@@ -7,7 +7,11 @@
   stay LEGATO. Fat Stab, Brass Stab and Tine Bell are a little quieter, so a 4-note chord stays clean.
 - **J-MINI pad 12 is VOICE** (was LEGATO): POLY, MONO (each note starts again), LEGATO, in three steps of light, on any
   preset. A sound saved in POLY loads in POLY.
-- Your own saved versions of those 8 presets stay mono: press VOICE to POLY and save, or go BACK TO FACTORY.
+- Your own saved versions of those 8 presets, also in J-FAV, stay mono and at their old LEVEL: go BACK TO FACTORY to get
+  the new ones. A bass or lead switched to POLY can reach the limiter with a loud chord (LIM): lower its LEVEL.
+- **The overall VOLUME is back where you left it** when you switch on (it was always 7.1). It is kept at the first short
+  silence after you move it, or after 10 s if you play on; a volume under 1.0 is not kept, so the keyboard never comes back
+  mute.
 
 ## LIVEnPERF Yei Edition 0.6.1 (beta, test) — December 2026
 

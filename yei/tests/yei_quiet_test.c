@@ -249,6 +249,7 @@ static void reboot(void)                         /* the RAM gone, the flash as i
     up_boot();
     yei_store_init();
     memset(&last, 0, sizeof last);
+    smk_master = 724;
     jr_last_on = (uint16_t)last_boot();
     jr_boot();
     jr_force = 0;
@@ -865,8 +866,8 @@ static void t_last(void)
     e = n_erase;
     for (i = 0, ok = 1; i < 2400u; i++) {
         jr_load_q(i * 7u % 64u, 1);
-        last.t = fm1_ms - LAST_MS;
-        last.seen = (uint16_t)at();
+        last.t[0] = fm1_ms - LAST_MS;
+        last.seen[0] = (uint16_t)at();
         last_poll();
         snd_ms = 0;
         if (i % 97u == 0u || (last.pos < 3u)) {
@@ -890,9 +891,11 @@ static void t_last(void)
             }
             jr_load_q(70, 1);
             snd_ms = 0;
-            last.seen = 70, last.t = fm1_ms - LAST_MS;
+            last.seen[0] = 70, last.t[0] = fm1_ms - LAST_MS;
             cut_at = (long)i;
             last_poll();
+            if (!dead)
+                last_poll();                     /* (the other sector's second record: the preset or VOLUME) */
             a = dead;
             cut_at = -1;
             reboot();
@@ -953,6 +956,81 @@ static void t_last(void)
             run(5000);
         }
         CK(ok && n_erase <= x + 1u, "a preset, %u s, a global value: written within 12 s; 40 presets after it: %u erases", (unsigned)(WAIT[i] / 1000u), (unsigned)(n_erase - x));
+    }
+
+    /* 0.6.2 (Jaime): VOLUME comes back too */
+    power_on();
+    for (i = 0, ok = 1; i < 1024u; i += 31u) {
+        int32_t was = smk_master;
+        smk_master = (int32_t)i;
+        run(600);
+        reboot();
+        ok &= smk_master == (i < LAST_VMIN ? was : (int32_t)i);
+    }
+    CK(ok, "VOLUME 0 to 10 in 34 steps, the power off 0.6 s after each: back where it was; under 1.0 the level before it");
+    power_on();
+    chord(1);
+    run(1500);
+    own = rough(frames() - FS / 2, frames());
+    x = n_prog;
+    e = n_erase;
+    smk_master = 500;                            /* (this test's sound does not follow it: the write alone) */
+    t = frames();
+    run(9000);
+    ok = n_prog == x;
+    run(3000);
+    r = rough(t, frames());
+    ok &= own > 0 && n_prog == x + 4u && n_erase == e && smooth(r, own);
+    reboot();
+    CK(ok && smk_master == 500 && at() == 0u, "VOLUME moved over a held chord: 4 bytes 10 s later, no erase, the largest step %d (own %d); it and the preset back", r, own);
+    power_on();                                  /* the sound playing, the knob going on: nothing written while it moves */
+    run(4000);
+    x = n_prog;
+    for (i = 0; i < 100u; i++)
+        smk_master = 300 + (int32_t)i, run(100);
+    ok = n_prog == x;
+    run(600);
+    CK(ok && n_prog == x + 4u, "VOLUME turned for 10 s: one record, when it stops");
+    for (x = 0, ok = 1; x < 2u; x++)             /* the power cut after every byte, also while the other sector takes over */
+        for (i = 0; i < 300u; i++) {
+            uint32_t a, b;
+            power_on();
+            jr_load_q(9, 1);
+            smk_master = 400;
+            run(600);
+            if (x) {
+                for (b = last.pos; b < LAST_NEXT; b++)
+                    st_prog(last_off(last.sec) + 8u + b * 4u, &(uint32_t){9u | (~9u & 0xFFFFu) << 16}, 4u);
+                last.pos = LAST_NEXT;
+            }
+            smk_master = 900;
+            snd_ms = 0;
+            last.seen[1] = LAST_VOL + 900u, last.t[1] = fm1_ms - LAST_MS;
+            cut_at = (long)i;
+            last_poll();
+            if (!dead)
+                last_poll();
+            a = dead;
+            cut_at = -1;
+            reboot();
+            ok &= at() == 9u && (smk_master == 900 || smk_master == 400);
+            if (!a) {
+                ok &= smk_master == 900;
+                break;
+            }
+        }
+    CK(ok, "a power cut after every byte of VOLUME's record: the new level or the one before, the preset kept");
+    power_on();                                  /* a log of 0.6.1's: the preset, VOLUME as it was then */
+    jr_load_q(9, 1);
+    run(600);
+    reboot();
+    {
+        uint16_t lr[2] = {YEI_NONE, YEI_NONE};
+        uint32_t b, q = last_scan(last.sec, lr), w;
+        for (b = ok = 0; b < q; b++)
+            if (!st_read(last_off(last.sec) + 8u + b * 4u, &w, 4u))
+                ok += (w & 0xFFFFu) >= YEI_NPRESET;
+        CK(lr[0] == 9u && ok >= 1u, "0.6.1 reading this log takes VOLUME's records (%u) for bad ones, and finds the preset", (unsigned)ok);
     }
 
     power_on();                                  /* why it was lost before */
