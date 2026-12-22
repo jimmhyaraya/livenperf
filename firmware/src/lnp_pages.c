@@ -2988,10 +2988,9 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
                 lnp_ga_x = 0;                            /* (QA N-1: an autosave that found no USER: tried again) */
             ui_message(rc ? "CLEAR FAILED" : "GROOVE CLEARED");
         } else if (ui.arm == 0xDBu && lnp_ugr_in(us, lnp_cur)) {
-            char q[24];                                  /* (QA N-2: other banks play it: how many in all, close to
-                                                          * STORE's on SAVE held; the same second SAVE) */
-            str_cpy(q, "CLEAR USER 1: ", sizeof q);
-            q[11] = (char)('1' + us);
+            char q[24];                                  /* (QA N-2: other banks play it: how many in all; the same
+                                                          * second SAVE; UX: "AGAIN: CLEAR, 2 BANKS") */
+            str_cpy(q, "AGAIN: CLEAR, ", sizeof q);
             rc = (int)lnp_ugr_in(us, LNP_NONE);
             fmt_int(q + 14, rc);
             str_cpy(q + str_len(q), rc == 1 ? " BANK" : " BANKS", sizeof q - str_len(q));

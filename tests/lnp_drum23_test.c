@@ -418,11 +418,11 @@ int main(void)
          CHECK(lnp_ugr_in(2, a) == 1u, "QA N-2: another bank on USER 3 (%u)", lnp_ugr_in(2, a));
          lnp_load_now(a); frames(3);
          stage(); press(B_SEQ); knob(EN_K2, 2); knob(EN_K4, 2); press(B_SAVE);
-         CHECK(lnp_ugr(2) && ui.arm && msg_is("CLEAR USER 3: 1 BANK"), "QA N-2: asked, the bank said (%s)", ui.msg);
+         CHECK(lnp_ugr(2) && ui.arm && msg_is("AGAIN: CLEAR, 1 BANK"), "QA N-2: asked, the bank said (%s)", ui.msg);
          knob(EN_K2, -1); knob(EN_K2, 1);               /* (another control: a no) */
          CHECK(lnp_ugr(2) && !ui.arm, "QA N-2: a knob: no");
          press(B_SAVE);
-         CHECK(lnp_ugr(2) && msg_is("CLEAR USER 3: 1 BANK"), "QA N-2: asked again (%s)", ui.msg);
+         CHECK(lnp_ugr(2) && msg_is("AGAIN: CLEAR, 1 BANK"), "QA N-2: asked again (%s)", ui.msg);
          press(B_SAVE);
          CHECK(!lnp_ugr(2) && msg_is("GROOVE CLEARED"), "QA N-2: SAVE again: cleared (%s)", ui.msg));
 
