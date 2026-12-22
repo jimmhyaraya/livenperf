@@ -1287,7 +1287,7 @@ static void settings_poll(void)
 #if FELUCCA_SLICE
     slc_store_poll();                              /* SLICE's slices edited on the SLICES page */
 #endif
-    if (!persist_pending || !flash_ok || transport_busy() || !snd_quiet() ||    /* (0.6: silence, quiet.c; until then */
+    if (!persist_pending || !flash_ok || transport_busy() || !snd_rest() ||     /* (0.6: silence, quiet.c; until then */
         (persist_pending == 2u && (uint32_t)(fm1_ms - persist_retry_ms) < 1000u))   /* the values stay in RAM) */
         return;
     st_soft = 1;
@@ -1332,16 +1332,18 @@ static void settings_save(void)
  * that was playing then could be what crashed. Checked every AS_POLL_MS; the main loop only (never the audio ISR) */
 #define AS_POLL_MS 250u
 #define AS_IDLE_MS 10000u
+#if YEI
+#define AS_GAP_MS 600000u                      /* (0.6.1: the preset has its own record, yei_last.c: this one is for the
+                                                * global values only, and it erases) */
+#else
 #define AS_GAP_MS 60000u
+#endif
 #define AS_RETRY_MS 30000u
 static struct {
     uint32_t saved, seen;                        /* the signature written last (or loaded at power-on), seen last */
     uint32_t t, last, poll;                      /* fm1_ms: seen changed / busy, the last write, the last check */
     uint32_t writes;                             /* (written since power-on: the host tests count them) */
     uint8_t wrote, err;                          /* a write since power-on (last is valid); the last one failed */
-#if YEI
-    uint32_t pid;                                /* the preset (track 1's engine, number, U slot) written last */
-#endif
 } as __attribute__((section(".pool")));
 
 static uint32_t as_mix(uint32_t h, const void *p, uint32_t n)   /* FNV-1a, continued */
@@ -1382,15 +1384,6 @@ static uint32_t autosave_sig(void)
     return as_mix(h, proj_name, sizeof proj_name);
 }
 
-#if YEI
-/* Yei 0.4 (QA R-01): the preset itself, so a preset change is kept after AS_IDLE_MS even inside AS_GAP_MS (power-on
- * goes back to the preset last played); each still waits the 10 s idle, so browsing presets writes at most once
- * per preset left alone that long */
-static uint32_t as_pid(void) { return trk[0].eng_req | (uint32_t)trk[0].preset << 8 | (uint32_t)trk[0].user << 16; }
-#define AS_NEW_PRESET (!as.err && as_pid() != as.pid)
-#else
-#define AS_NEW_PRESET 0
-#endif
 
 /* nothing going on that an erase (the audio stopped ~40 ms) would be heard in (0.6: the effects' tails and the pauses of
  * an arpeggio too, quiet.c), or would race */
@@ -1405,7 +1398,7 @@ static void yei_idle_poll(void)
     static uint32_t busy_ms;
     if (!autosave_quiet())
         busy_ms = fm1_ms;
-    else if (fm1_ms - busy_ms >= 1000u)
+    else if (fm1_ms - busy_ms >= 1000u && snd_rest())
         yei_store_idle();
 }
 
@@ -1427,7 +1420,7 @@ static void autosave_poll(void)
         return;
     }
     if (sig == as.saved || (ui_prefs & PREF_RESTORE_OFF) || fm1_ms - as.t < AS_IDLE_MS ||
-        (as.wrote && fm1_ms - as.last < (as.err ? AS_RETRY_MS : AS_GAP_MS) && !AS_NEW_PRESET))
+        (as.wrote && fm1_ms - as.last < (as.err ? AS_RETRY_MS : AS_GAP_MS)))
         return;
     as.last = fm1_ms;
     project_capture(&proj_scratch);
@@ -1447,9 +1440,6 @@ static void autosave_poll(void)
     if (!as.err) {
         as.saved = sig;
         as.writes++;
-#if YEI
-        as.pid = as_pid();
-#endif
     }
 #endif
 }
@@ -1477,9 +1467,6 @@ static int autosave_boot(int allowed)
     (void)allowed;
 #endif
     as.saved = as.seen = autosave_sig();
-#if YEI
-    as.pid = as_pid();
-#endif
     as.t = fm1_ms;
     return rc;
 }

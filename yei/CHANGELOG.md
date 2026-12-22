@@ -8,8 +8,11 @@
   notes no longer steps. J-106's presets were levelled again, so they are as loud as the other synths'.
 - **The keyboard comes back on the sound you were playing.** The preset was only kept after 10 s of silence; it is now
   written at the first short silence after you choose it, or after 10 s if you play on without one. Changes to a sound still need a SAVE.
+- **Notes after a pause start on time**: the memory's own writes that stop the sound for a moment now wait for 3 s of
+  silence (some came after 0.3 s, where a note could be late), and the session's autosave is written at most every 10 minutes.
 - **J-8's presets come dry**: no reverb, delay or drive send, as the other synths'.
-- Your own versions of J-106 presets that use the chorus, saved before, play about 6 dB louder than the factory ones: lower
+- Your own versions of J-106 presets that use the chorus, saved before, play about 6 dB louder than the factory ones and loud
+  chords can pump: lower
   LEVEL and save again. Your own versions of J-8 presets keep the reverb they were saved with.
 
 ## LIVEnPERF Yei Edition 0.6 (beta, test) — December 2026

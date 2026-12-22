@@ -64,3 +64,7 @@ static int snd_since(uint32_t ms)               /* no voice, and the output unde
     return !snd_voices(0) && (!s || fm1_ms - s >= ms);
 }
 static int snd_quiet(void) { return snd_since(SND_QUIET_MS); }
+/* (0.6.1) an erase nobody asked for: 3 s. A note that comes in while a sector is erased is late or cut (measured on the
+ * SMK-37 Elite with LIVEnPERF 2.4, up to 0.3 s over USB; none in rests of up to 2.7 s) */
+#define SND_REST_MS 3000u
+static int snd_rest(void) { return snd_since(SND_REST_MS); }

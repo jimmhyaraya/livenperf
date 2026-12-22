@@ -255,7 +255,6 @@ static void reboot(void)                         /* the RAM gone, the flash as i
     jr_patch = jr_write = 0;
     ui.home = 1;
     as.saved = as.seen = autosave_sig();
-    as.pid = as_pid();
     as.t = fm1_ms;
     forget();
 }
@@ -903,6 +902,39 @@ static void t_last(void)
             }
         }
     CK(ok, "a power cut after every byte: the new preset or the one before, never another");
+
+    power_on();                                  /* a project 4 restored from the editor over the log */
+    jr_load_q(9, 1);
+    run(1000);
+    project_capture(&proj_scratch);
+    proj_pack(&proj_wire, &proj_scratch);
+    ok = !st_save(OBJ_PROJECT0 + 3u, &proj_wire, sizeof proj_wire);
+    ok &= !st_save(OBJ_PROJECT0 + 3u, &proj_wire, sizeof proj_wire);
+    jr_load_q(70, 1);
+    run(6000);
+    reboot();
+    CK(ok && at() == 70u, "project 4 restored from the editor, both sectors: the preset chosen after it still comes back");
+
+    power_on();                                  /* an erase nobody asked for: 3 s after the last sound */
+    for (i = 0; i < 3u; i++) {
+        power_on();
+        TSEL->p[P_REL] = 0;
+        if (!i)
+            last.pos = LAST_NEXT;
+        chord(1);
+        run(500);
+        if (i == 1u)
+            persist_pending = 1;
+        if (i == 2u)
+            nor[ys_sec(5) + 100u] = 0, ys.idle_todo = 1;
+        chord(0);
+        e = n_erase;
+        run(2900);
+        ok = n_erase == e;
+        for (t = fm1_ms; n_erase == e && fm1_ms - t < 5000u;)
+            pass();
+        CK(ok && n_erase > e, "%s: no erase within 3 s of the last sound, then %u ms later", i == 0 ? "the preset's other sector" : i == 1u ? "the settings" : "the store's erase ahead", (unsigned)(fm1_ms - t));
+    }
 
     power_on();                                  /* why it was lost before */
     no_last = 1;

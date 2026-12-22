@@ -3,12 +3,12 @@
 /* Yei 0.6.1 (JJ: switched off, the keyboard did not come back on the same sound): the preset playing, kept as soon as it
  * is chosen. The autosave (project.c) erases a sector, which stops the audio ~40 ms, so it waits for 10 s of silence: who
  * chose a sound, played and switched off lost it. Here a preset is 4 bytes written into a sector already erased (no
- * erase: the interrupts off for a page program, well under 1 ms as a rule, 3 ms at the very most), at the first silence
- * LAST_MS after it was chosen, so not on a note. Who plays on without one gets it after LAST_PLAY_MS, right after a half
+ * erase: the interrupts off for a page program, 2 ms as a rule, 3 ms at most), at the first silence
+ * LAST_MS after it was chosen, so not on a sounding note. Who plays on without one gets it after LAST_PLAY_MS, right after a half
  * of the audio was rendered: the 2.9 ms to the next are the program's.
  * A sector: magic and sequence number (8 B, the magic last), then 1022 records: the preset's number and its complement (a
  * record cut short by the power is skipped); the last good one of the newer sector is the preset. From LAST_NEXT records
- * on the other sector is erased and takes over, in silence only: one erase per ~770 presets. The two sectors are
+ * on the other sector is erased and takes over, after 3 s of silence (snd_rest): one erase per ~770 presets. The two sectors are
  * Felucca's project 4 (OBJ_PROJECT0 + 3), which this edition never writes; something else there is not taken for a log.
  * main.c calls last_poll, last_boot before jr106.c jr_boot. */
 #if YEI && FELUCCA_FLASH
@@ -21,7 +21,7 @@
 static struct {
     uint32_t t, seq;
     uint16_t saved, seen, pos;                 /* the preset in flash, on the panel; the next free record */
-    uint8_t sec, on;                           /* the sector in use; on: there is one */
+    uint8_t sec, on, bad;                      /* the sector in use; on: there is one; failed changes of sector */
 } last;
 static uint8_t last_skip;                      /* main.c: this start follows a crash or a hang: the first preset, not the one
                                                 * that was playing (it could be what crashed) */
@@ -102,6 +102,11 @@ static void last_poll(void)
     uint32_t c = jr_cur(&trk[0]), w;
     if (!flash_ok || c >= YEI_NPRESET)
         return;
+    if (st_p4) {                                /* (a project 4 restored from the editor: what is left of the log) */
+        st_p4 = 0;
+        (void)last_boot();
+        return;
+    }
     if (c != last.seen) {
         last.seen = (uint16_t)c;
         last.t = fm1_ms;
@@ -109,7 +114,8 @@ static void last_poll(void)
     }
     if ((int32_t)(fm1_ms - last.t) < (int32_t)LAST_MS)
         return;
-    if ((!last.on || last.pos >= LAST_NEXT) && autosave_quiet() && last_next()) {
+    if ((!last.on || last.pos >= LAST_NEXT) && last.bad < 3u && autosave_quiet() && snd_rest() && last_next()) {
+        last.bad++;                             /* (a flash that fails: three times, then not again) */
         last.t = fm1_ms + LAST_RETRY_MS;
         return;
     }
