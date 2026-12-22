@@ -15,6 +15,7 @@ inst = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(wasmFile)
     if (op === 1) { files.set(name, Buffer.from(new Uint8Array(inst.exports.memory.buffer, dp, len).slice())); return 0; }
     if (op === 2) return f ? f.length : -1; if (op === 3) { files.delete(name); return 0; } if (op === 4) return 0; return -1; } } });
 const e = inst.exports, sr = 48000, block = 128, dec = new TextDecoder();
+if (process.env.CAPS) files.set('lnp-host.caps', Buffer.from(process.env.CAPS));   // CAPS=din,ped,fw: the box's keys (DIN OUT, PEDAL, FIRMWARE)
 e.vibe_wasm_init(sr);
 let fb = 0, t = 0;
 const texts = new Map(), NL = process.env.LANGS ? process.env.LANGS.split(',').map(Number) : [...Array(e.lg_test_lang(0)).keys()];

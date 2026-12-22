@@ -96,7 +96,7 @@ NO ENGINE	1:466	white message bar, one line, centred
 NO PRESETS YET	1:466	white message bar, one line, centred
 NO BANKS	1:466	white message bar, one line, centred
 NEW PRESET %s	1:466	white message bar, one line, centred
-STOP FIRST	1:466	white message bar, one line, centred
+STOP FIRST	1:466,0:74	white message bar, one line, centred
 STOP TO SAVE	1:466	white message bar, one line, centred
 STOP TO STORE	1:466	white message bar, one line, centred
 STOP TO CLEAR	1:466	white message bar, one line, centred
@@ -730,3 +730,5 @@ PREVIEW NOT IN THE BANK	1:466	white message bar, one line, centred
 EDITS GO TO THE COPY	1:460	the user's kits (2.5)
 AGAIN: STORE, %d BANKS	1:466	white message bar, one line, centred
 AGAIN: STORE, %d BANK	1:466	white message bar, one line, centred
+FIRMWARE	1:74	on-screen key (72 px): GLO > INFO on the box, the other firmwares
+OTHERS	0:74	under FIRMWARE, same key: the other firmwares

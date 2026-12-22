@@ -96,7 +96,7 @@ NO ENGINE	没有引擎
 NO PRESETS YET	还没有预设	
 NO BANKS	没有音色组	
 NEW PRESET %s	新预设 %s	
-STOP FIRST	请先停止播放	
+STOP FIRST	请先停止播放 | 请先停止	
 STOP TO SAVE	停止后才能保存	
 STOP TO STORE	停止后才能保存	
 STOP TO CLEAR	停止后才能清除	
@@ -730,3 +730,5 @@ PREVIEW NOT IN THE BANK	试听的预设未存入音色组	?
 EDITS GO TO THE COPY	更改将转到副本	?
 AGAIN: STORE, %d BANKS	再按一次: 保存 (%1个音色组)	?
 AGAIN: STORE, %d BANK	再按一次: 保存 (%1个音色组)	?
+FIRMWARE	固件	
+OTHERS	其他固件	

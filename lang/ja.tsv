@@ -96,7 +96,7 @@ NO ENGINE	エンジンなし
 NO PRESETS YET	プリセットはまだありません	
 NO BANKS	バンクなし	
 NEW PRESET %s	新規プリセット %s	
-STOP FIRST	先に停止してください	
+STOP FIRST	先に停止してください | 先に停止	
 STOP TO SAVE	停止すると保存できます	
 STOP TO STORE	停止すると保存できます	
 STOP TO CLEAR	停止するとクリアできます	
@@ -730,3 +730,5 @@ PREVIEW NOT IN THE BANK	試聴中のプリセットは未保存	?
 EDITS GO TO THE COPY	変更はコピーに移ります	?
 AGAIN: STORE, %d BANKS	もう一度: 保存 (%1バンク)	?
 AGAIN: STORE, %d BANK	もう一度: 保存 (%1バンク)	?
+FIRMWARE	FIRMWARE	
+OTHERS	その他	

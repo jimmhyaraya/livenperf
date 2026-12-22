@@ -96,7 +96,7 @@ NO ENGINE	НЕТ ДВИЖКА
 NO PRESETS YET	ПРЕСЕТОВ ПОКА НЕТ	
 NO BANKS	НЕТ БАНКОВ	
 NEW PRESET %s	НОВЫЙ ПРЕСЕТ %s	
-STOP FIRST	СНАЧАЛА ОСТАНОВИТЕ	
+STOP FIRST	СНАЧАЛА ОСТАНОВИТЕ | НА СТОПЕ	?
 STOP TO SAVE	ОСТАНОВИТЕ, ЧТОБЫ СОХРАНИТЬ	
 STOP TO STORE	ОСТАНОВИТЕ, ЧТОБЫ СОХРАНИТЬ ПРЕСЕТ	
 STOP TO CLEAR	ОСТАНОВИТЕ, ЧТОБЫ ОЧИСТИТЬ	
@@ -730,3 +730,5 @@ PREVIEW NOT IN THE BANK	ПРОСЛУШАННОЕ НЕ В БАНКЕ	?
 EDITS GO TO THE COPY	ИЗМЕНЕНИЯ УЙДУТ В КОПИЮ	?
 AGAIN: STORE, %d BANKS	ЕЩЁ РАЗ: СОХРАНИТЬ (БАНКОВ: %1)	?
 AGAIN: STORE, %d BANK	ЕЩЁ РАЗ: СОХРАНИТЬ (БАНКОВ: %1)	?
+FIRMWARE	ПРОШИВКА	
+OTHERS	ДРУГИЕ	
