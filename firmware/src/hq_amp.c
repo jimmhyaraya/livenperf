@@ -67,7 +67,7 @@ static void hq_amp_post(const track_t *t, int32_t *b, uint32_t n)
     lv = (float)LEVEL_Q12[p[P_IC] & 127] / 4096.0f * HQ_AMP_LVL(g) * 32768.0f;
     if (h->lv < 0.0f)
         h->lv = lv;
-    lv = (lv - h->lv) / (float)n;
+    lv = (lv - h->lv) * (1.0f / 8.0f) / (float)n;       /* (an eighth of the way a block: a knob thrown is no step) */
     for (i = 0; i < n; i++) {
         float y = x[i], v, d = h->dry[h->dp];
         h->dry[h->dp] = hq_amp_in[k][i];
@@ -83,8 +83,11 @@ static void hq_amp_post(const track_t *t, int32_t *b, uint32_t n)
 #define HQ_AMP_REST(t) (hq_amp[(uint32_t)((t) - trk) % NPART].w = 0, hq_amp[(uint32_t)((t) - trk) % NPART].up = 0)
 #define HQ_AMP_PRE(t, b, n) hq_amp_pre((t), (b), (n))
 #define HQ_AMP_POST(t, b, n) hq_amp_post((t), (b), (n))
+/* TYPE turned OFF: its fade is longer than MIX's, so the INSERT is called on until it has ended (QA: a click) */
+#define HQ_AMP_KEEP(t) ((t)->ins_run |= hq_amp[(uint32_t)((t) - trk) % NPART].w != 0)
 #else
 #define HQ_AMP_REST(t) ((void)0)
 #define HQ_AMP_PRE(t, b, n) ((void)0)
 #define HQ_AMP_POST(t, b, n) ((void)0)
+#define HQ_AMP_KEEP(t) ((void)0)
 #endif

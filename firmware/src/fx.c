@@ -817,6 +817,7 @@ static void track_insert(track_t *t, int32_t *b, uint32_t n)
     HQ_AMP_PRE(t, b, n);
     t->ins_run = (uint8_t)ins_run(&ins[(uint32_t)(t - trk) % NPART], t->p, b, n);
     HQ_AMP_POST(t, b, n);
+    HQ_AMP_KEEP(t);
 }
 /* the INSERT at rest at once (mix_part: TYPE turned OFF while the part was silent, its fade never ran) */
 static __attribute__((noinline)) void ins_rest(track_t *t)

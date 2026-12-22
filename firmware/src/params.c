@@ -253,7 +253,7 @@ static const param_desc_t ITYPE_HQ_DESC = PE("TYPE", N_ITYPE_HQ, 0);
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
 #if LNP_HQ
-    if (id == P_ITYPE && lnp_hq)
+    if (id == P_ITYPE && lnp_hq && !is_drum(t))   /* (the drum track's INSERT is SOFT in both: drum_insert) */
         return &ITYPE_HQ_DESC;
 #endif
     if(is_drum(t) && id==P_E0) return &DRUM_KIT_DESC;
