@@ -84,6 +84,29 @@ for x in d e; do
 done
 r=0; cmp -s "$O/d/store/livenperf/flash.bin" "$O/e/store/livenperf/flash.bin" || r=1; if same d e; then r=1; fi
 say $r "edited in SHOW and ended there: not written"
+# into SHOW before it was written, and ended there: kept, playing or a note held or not; what is touched in SHOW is not
+SH="$(echo 14500 btn RETURN 1; echo 17800 btn RETURN 0)"
+for w in "" "$(b 3000 PLAY)" "3500 midi 90 3c 64"; do
+    for x in d e f; do                                 # d: edited, then SHOW; e: the same and edited there; f: never edited
+        rm -rf "$O/$x"; cp -r "$O/base" "$O/$x"
+        { [ -z "$w" ] || echo "$w"; [ $x = f ] || { echo "4000 enc E4 1"; echo "14000 enc E4 1"; }; echo "$SH"; [ $x != e ] || echo "19000 enc E4 1"; } | sort -n > "$O/s"
+        host $x 20 --fast
+        echo "6000 shot $O/s$x.ppm" > "$O/s"; host $x 7 --fast
+    done
+    r=0; same sd se || r=1; same sd sf && r=1; say $r "edited, into SHOW 0.5 s later${w:+ (${w%%
+*})}, ended there: kept; edited in SHOW: not"
+done
+# the same with GLO's TUNE, another object of the flash (looked at out of SHOW again)
+for w in "" "3500 midi 90 3c 64"; do
+    for x in d e f; do
+        rm -rf "$O/$x"; cp -r "$O/base" "$O/$x"
+        { b 3800 F1; [ -z "$w" ] || echo "$w"; [ $x = f ] || { echo "4000 enc E2 1"; echo "10000 enc E2 2"; }; b 10100 F1
+          echo "10300 btn RETURN 1"; echo "13500 btn RETURN 0"; [ $x != e ] || { b 14000 F1; echo "14300 enc E2 1"; }; } | sort -n > "$O/s"
+        host $x 15 --fast
+        { echo "3000 btn RETURN 1"; echo "6300 btn RETURN 0"; b 9000 F1; echo "12500 shot $O/g$x.ppm"; } > "$O/s"; host $x 13 --fast
+    done
+    r=0; same gd ge || r=1; same gd gf && r=1; say $r "GLO's TUNE, into SHOW${w:+ (a note held)}, ended there: kept; edited in SHOW: not"
+done
 # the disk fails once: SAVE ERROR, and again by itself, before the end
 rm -rf "$O/d" "$O/w"; cp -r "$O/base" "$O/d"
 { echo "4000 enc E4 1"; for t in 8000 8500 9000 9500 10000 10500; do echo "$t shot $O/err$t.ppm"; done; } > "$O/s"
