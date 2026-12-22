@@ -423,6 +423,7 @@ typedef struct {                 /* a sounding note (msfa's note): 244 bytes */
     uint8_t fixed;               /* bit k: operator k has a fixed frequency */
     uint8_t live, down, rsv;
     int32_t dc;                  /* (eng_fm6.c) the output's DC blocker */
+    int32_t k, kt;               /* (eng_fm6.c) its level, UNISON's or a key's own, as it was struck; where it goes */
 } fm6_note_t;
 
 static const int32_t FM6_COARSE[32] = {

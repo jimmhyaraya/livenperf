@@ -102,15 +102,16 @@ static void render(const ev_t *ev, uint32_t nev, uint32_t ms, meas_t *m)
 }
 
 /* ---- a preset ---- */
-#define NCH 9u                                       /* the chords; then four single notes (a mono preset) */
+#define NCH 11u                                      /* the chords; then four single notes (a mono preset) */
 #define NVC (NCH + 4u)
 typedef struct { uint16_t idx, pi; int16_t level; uint8_t list, num, mono, ok, eng; char name[17];
                  double lufs, m[4], peak, gr, dist, pv[NVC]; } row_t;
 static const uint8_t CH[NCH][4] = {{36, 43, 48, 52}, {48, 52, 55, 60}, {48, 60, 67, 76}, {60, 64, 67, 72}, {72, 76, 79, 84},
-    {36, 40, 43, 48}, {84, 88, 91, 96}, {36, 43, 48, 52}, {36, 40, 43, 48}};   /* (the last two one key after the other: CHL) */
-#define CHL 7u
+    {36, 40, 43, 48}, {84, 88, 91, 96}, {36, 43, 48, 52}, {36, 40, 43, 48}, {36, 40, 43, 48}, {84, 88, 91, 96}};
+#define CHL 7u                                        /* (from here one key after the other) */
+#define CHA 9u                                        /* (and from here played again over its tail) */
 static const uint8_t HIT[3][4] = {{36, 38, 42, 49}, {36, 39, 46, 45}, {36, 38, 41, 56}};
-static const char *const VC[NVC] = {"C2", "C3", "C3o", "C4", "C5", "C2c", "C6", "C2l", "C2cl", "1C2", "1C3", "1C4", "1C5"};
+static const char *const VC[NVC] = {"C2", "C3", "C3o", "C4", "C5", "C2c", "C6", "C2l", "C2cl", "C2a", "C6a", "1C2", "1C3", "1C4", "1C5"};
 #define HOLD 4000u
 #define NEV 64u
 static meas_t in_child(const ev_t *ev, uint32_t nev, uint32_t ms)   /* from the state just loaded, nothing left over */
@@ -148,6 +149,18 @@ static meas_t rolled(const uint8_t *n, uint32_t vel)     /* (as fingers do: 0, 7
     e[4].ms = HOLD, e[4].nn = 4;
     memcpy(e[4].n, n, 4);
     return in_child(e, 5, HOLD + 500u);
+}
+static meas_t again(const uint8_t *n, uint32_t vel)      /* held 1 s, again half a second later, and 4 s later */
+{
+    static const uint16_t AT[3] = {0, 1500, 6500};
+    ev_t e[6];
+    uint32_t i;
+    memset(e, 0, sizeof e);
+    for (i = 0; i < 6u; i++) {
+        e[i].ms = (uint16_t)(AT[i / 2u] + (i & 1u) * 1000u), e[i].on = !(i & 1u), e[i].vel = (uint8_t)vel, e[i].nn = 4;
+        memcpy(e[i].n, n, 4);
+    }
+    return in_child(e, 6, 8000u);
 }
 static meas_t beat(void)                                /* a bar and a half at 120: kick, snare, hats */
 {
@@ -199,7 +212,7 @@ static void measure(row_t *r)
     }
     for (i = 0; i < n; i++) {
         uint8_t k = (uint8_t)(36u + 12u * (i - NCH));
-        meas_t m = r->eng == ENGI_DRUM ? held(HIT[i], 4, 127) : i < CHL ? held(CH[i], 4, 127) : i < NCH ? rolled(CH[i], 127) : held(&k, 1, 127);
+        meas_t m = r->eng == ENGI_DRUM ? held(HIT[i], 4, 127) : i < CHL ? held(CH[i], 4, 127) : i < CHA ? rolled(CH[i], 127) : i < NCH ? again(CH[i], 127) : held(&k, 1, 127);
         r->pv[i] = m.peak;
         if (m.peak > r->peak)
             r->peak = m.peak;

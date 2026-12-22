@@ -91,6 +91,8 @@
   from the last one played, joined or not, in every mode; the pad's time is about 0.18 s an octave and the knob goes up to
   3 s. The sounds with GLIDE have their times set again; **one you saved glides more slowly than in 0.5**.
 - J-106's HPF changes on a held note without a click.
+- J-106's sounds with the filter's ENV inverted (NOISE SWEEP, HELICOPTER, FX SWEEP, THUD WAH) no longer thump when a note
+  or a chord is played again. J-DX7's UNISON pad and J-B3's DRIVE pad switch without a click over a held note.
 - J-PRO's SYNC sounds have no DC offset; the rotary speaker of J-FISA and J-B3 no longer breaks up on loud chords; the
   delay takes a loud chord without clipping.
 
@@ -99,6 +101,9 @@
   for silence. BT with something sounding says **SAVE: WHEN QUIET**: the sound is already kept, and it says SAVED once
   written, at the first silence, or after 5 s with the output faded down for a moment if you go on playing. The
   settings and the autosave only ever write in silence (SETTINGS: WHEN QUIET, if an arpeggio left in HOLD keeps them waiting). The web editor's writes wait up to 0.6 s.
+- **Going back to 0.5**: back up in the web editor first. If 0.5 then saves a sound, coming back to 0.6 can lose your versions
+  of J-8, J-DX7 and J-OBX presets, and versions you had deleted can return. The editor's backup does not carry a J-DX7
+  voice sent to the keyboard and saved over a preset.
 
 **Removed**
 - **J-TAPE** is out of the Yei: its presets sounded alike, its tapes could not be part of the firmware and only one

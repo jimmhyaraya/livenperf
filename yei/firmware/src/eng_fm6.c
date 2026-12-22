@@ -464,6 +464,9 @@ static void fm6_note_on(track_t *t, voice_t *v)
         return;
     fm6_sync(t);
     p = fm6_eff[tr].p;
+    n->kt = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 7 / 20 : VOICE_FS;   /* (eight voices in unison ~ one). The note's */
+    if (!v->env_out || !n->k)                           /* own while it lasts: UNISON switched on it steps nothing (QA */
+        n->k = n->kt;                                   /* Y06-02); struck again while it sounds: there in ~7 ms */
 #if YEI_LEAN
     {   /* the voice's velocity (through the synth's curve); UNISON's share of it (voice.c mono_play) taken back.
          * OSC KEY SYNC (the patch's, as the instrument's): every key starts the six phases again, so a key played
@@ -537,7 +540,7 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
     fm6_note_t *n = fm6_note_of(t, v);
     uint32_t tr = (uint32_t)(t - trk), i;
     const uint8_t *p;
-    int32_t bus[FM6_N], lf, fb, lvl, k, a, da;
+    int32_t bus[FM6_N], lf, fb, lvl, k, k1, a, da;
     if (!n || !n->live || len != FM6_N)
         return;
     p = fm6_eff[tr].p;
@@ -561,15 +564,16 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
                           fm6_off[tr]))
         for (i = 0; i < FM6_N; i++)                     /* every carrier below the threshold: the DC blocker rings out */
             bus[i] = 0;
-    k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 7 / 20 : VOICE_FS;   /* (eight voices in unison ~ one) */
+    k = n->k;
+    k1 = n->k = k + clamp(n->kt - k, -(VOICE_FS / 16), VOICE_FS / 16);
 #else
     if (!fm6_note_compute(n, p, bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt, lvl << 16, 0))
         return;                                         /* every carrier below the threshold */
     /* the voice's amplitude ramp x VOICE_FS (one carrier at full: VOICE_FS / 2), six voices in unison ~ one */
-    k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 2 / 5 : VOICE_FS;
+    k = k1 = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 2 / 5 : VOICE_FS;
 #endif
     a = mulq15(m->amp0, k);
-    da = (mulq15(m->amp1, k) - a) >> FM6_LG_N;
+    da = (mulq15(m->amp1, k1) - a) >> FM6_LG_N;
     for (i = 0; i < FM6_N; i++) {
         int32_t x = bus[i] - n->dc;
         n->dc += x >> 10;                                 /* a one-pole high-pass, ~7 Hz: FM puts sidebands at 0 Hz */

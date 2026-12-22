@@ -407,6 +407,10 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         if (keep & 0x80u)
             v->s[7] = s7;
     }
+#if YEI
+    if (t->engine == ENGI_JUNO && juno_drain(t, v))     /* (QA Y06-03) */
+        vdc_of(v)->re = (uint8_t)sounding;
+#endif
 }
 
 /* MONO / LEGATO / UNISON: one note on one voice (eight for UNISON, or the
@@ -718,6 +722,8 @@ static void engine_block(track_t *t)
             v->active = v->gate = 0;
             v->stage = 0;
             v->env = v->env_out = 0;
+            vdc[k][i].next = 0;                         /* (QA Y06-01: a second waiting key took the old sound's step) */
+            vdc[k][i].re = 0;
         }
         t->nmono = 0;
         t->mono_note = 0;

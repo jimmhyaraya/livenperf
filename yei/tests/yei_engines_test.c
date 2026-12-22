@@ -359,7 +359,7 @@ int main(void)
                 FAIL("%s/%u %s: %.1f LUFS, over %.0f more than J-106's median %.1f", en->name, pi, en->presets[pi].name, r.db,
                      LV_OVER, jmed);
         }
-        med = median(q, n);
+        med = median(q, n) + (YE[y].e == ENGI_DRUM ? 3.0 : 0.0);   /* (J-BEAT: 3 LU less by rule, yei_level_test.c) */
         if (fabs(med - jmed) > LV_MED)
             FAIL("%s: median %.1f LUFS, J-106's %.1f (+-%.0f)", YE[y].panel, med, jmed, LV_MED);
     }

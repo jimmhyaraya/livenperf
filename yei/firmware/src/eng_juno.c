@@ -64,6 +64,24 @@ static void juno_note_on(track_t *t, voice_t *v)
         v->s[2] = 0x2468ACE + (int32_t)v->age;        /* noise */
 }
 
+#if YEI
+/* (QA Y06-03) an inverted ENV opens the filter while a note dies: the next one closes it at once on what it holds, which
+ * then falls slowly, a thump much louder than the note (NOISE SWEEP again: 17 dB of limiter). Under such an ENV a new
+ * note takes the filter's charge down to what was heard of it (the VCA's level: nothing from silence), voice.c smooths
+ * the step. Not a self-oscillating one: it sings from what it holds. 1: done */
+static int juno_drain(track_t *t, voice_t *v)
+{
+    static const uint8_t S[5] = {0, 1, 4, 5, 6};
+    int32_t a = clamp(v->env_out, 0, 32767);
+    uint32_t i;
+    if (t->p[P_ED_FLT] >= 0 || (t->p[P_ED_FX] ? JUNO_K60 : JUNO_K106)[clamp(t->p[P_E5], 0, 127)] > 16384)
+        return 0;
+    for (i = 0; i < 5u; i++)
+        v->s[S[i]] = (int32_t)(((int64_t)v->s[S[i]] * a) >> 15);
+    return 1;
+}
+#endif
+
 /* n / d in Q24 (n < d < 2^24) by 32-bit long division, 8 bits a step: the firmware has no 64-bit division */
 static inline int64_t juno_div24(uint32_t n, uint32_t d)
 {
@@ -118,7 +136,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t s0 = v->s[0], s1 = v->s[1], s2 = v->s[4], s3 = v->s[5], hl = v->s[6], he = v->s[3] & 32767, nst = v->s[2];
     /* the HPF's switch moved on a sounding note: the low band's gain (Q10: + 1.88 x, 0, - 1) goes there in ~12 ms, 1/16 a
      * block, no step (a click of up to the note's own level) */
-    int32_t hg = v->s[3] >> 16 ? (v->s[3] >> 16) - 2048 : 9999, ht = hpf == 0u ? 1925 : hpf == 1u ? 0 : -1024;
+    int32_t hg = v->s[3] >> 16 ? (v->s[3] >> 16) - 2048 : 9999, hq, hd, ht = hpf == 0u ? 1925 : hpf == 1u ? 0 : -1024;
     int on_saw = wave == 0u || wave == 2u, on_pls = wave == 1u || wave == 2u;
 
     /* the block's coefficients, as the KR-106's UpdateCoeffs: g = tan(pi fc / FS) x the peak-pull compensation */
@@ -146,8 +164,10 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     ikfb = (int32_t)((1u << 24) / (uint32_t)kfb);      /* 1 / kFbScale, Q12 */
     if (!hg && ht)
         hl = 0;                                        /* (from flat: what it held is old) */
-    hg = hg == 9999 ? ht : hg + clamp(ht - hg, -64, 64);
-    ha = !hg && !ht ? 0 : hpf == 3u ? 3337 : hpf == 0u ? 275 : 1085;   /* HPF / shelf, Q15 */
+    hd = hg == 9999 ? 0 : clamp(ht - hg, -64, 64);     /* .. sample by sample (QA Y06-05), from hq / 32 */
+    hg = hg == 9999 ? ht : hg + hd;
+    hq = (hg - hd) * 32;
+    ha = !hg && !hd ? 0 : hpf == 3u ? 3337 : hpf == 0u ? 275 : 1085;   /* HPF / shelf, Q15 */
     {   /* the filter's own noise (the OTAs' bias currents, as the KR-106): 0.01 when the filter is quiet, so a patch with
          * no oscillator and the resonance up starts to sing on its own; it fades as the signal grows (energy: the
          * states and, when an oscillator plays, its level), Q18 */
@@ -195,7 +215,8 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             int32_t e = (int32_t)((uint32_t)(y - hl) * (uint32_t)ha + (uint32_t)he);
             hl += e >> 15;
             he = e & 32767;
-            y += (int32_t)((uint32_t)hl * (uint32_t)hg) >> 10;   /* 0: + 1.88 x the bass (+9 dB); 2, 3: - it */
+            hq += hd;                                  /* (n = 32) */
+            y += (int32_t)((uint32_t)hl * (uint32_t)(hq >> 5)) >> 10;   /* 0: + 1.88 x the bass (+9 dB); 2, 3: - it */
         }
         y = clamp(y, -65535, 65535);
         out[i] += voice_amp(y, m, i) * 2;          /* (YEI-A-10: not a shift of a negative) */

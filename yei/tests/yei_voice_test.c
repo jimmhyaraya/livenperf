@@ -178,7 +178,7 @@ static void verdict(uint32_t k, const char *what, double lim)
 }
 
 static const uint8_t CH[4] = {48, 55, 60, 64}, C8[10] = {40, 47, 52, 56, 59, 64, 68, 71, 76, 80};
-enum { K_PRE, K_SYN, K_AGAIN, K_STEAL, K_UNI, K_END, K_CUT };
+enum { K_PRE, K_SYN, K_WAIT, K_AGAIN, K_STEAL, K_UNI, K_END, K_CUT };
 
 static void t_load(uint32_t idx, uint32_t idx2, uint32_t kind)
 {
@@ -204,6 +204,42 @@ static void t_load(uint32_t idx, uint32_t idx2, uint32_t kind)
     run(MS(20));
     add(kind, idx, hf((int)e - 32, (int)nx), h, 40, 2);
     add(kind, idx, d2((int)e - 3, (int)nx), d, 100, 2);
+}
+
+/* (QA Y06-01) keys pressed during the fade: they enter together when it ends, two on one voice in a mono or UNISON
+ * preset; nothing of the old sound with them: as those keys after the new one alone, from silence */
+static void t_wait(uint32_t idx, uint32_t idx2)
+{
+    uint32_t i, k;
+    double d[2], h[2];
+    for (k = 0; k < 2u; k++) {
+        quiet();
+        sound(k ? idx : idx2);
+        run(MS(30));
+        if (k) {
+            for (i = 0; i < 4u; i++)
+                on(CH[i]);
+            run(MS(150));
+            rec();
+            run(MS(80));
+            h[1] = hf(200, (int)nx), d[1] = d2(200, (int)nx);
+            sound(idx2);
+            for (i = 0; i < 4u; i++)
+                off(CH[i]);
+        } else
+            rec();
+        run(1);
+        for (i = 0; i < 4u; i++)
+            on(CH[i] + 1u);
+        i = k ? nx : 0;
+        run(MS(20));
+        if (!k)
+            h[0] = hf(0, (int)nx), d[0] = d2(0, (int)nx);
+        else {
+            add(K_WAIT, idx, hf((int)i, (int)nx), h[0] > h[1] ? h[0] : h[1], 40, 2.5);
+            add(K_WAIT, idx, d2((int)i, (int)nx), d[0] > d[1] ? d[0] : d[1], 120, 2.5);
+        }
+    }
 }
 
 /* the second difference right at a join, the smaller of two tries a block apart: a wave's own edge may fall on one of
@@ -574,12 +610,14 @@ int main(void)
         n++;
         t_load(i, next_preset(i), K_PRE);
         t_load(i, other_synth(i), K_SYN);
+        t_wait(i, next_preset(i));
         t_again(i);
         t_end(i);
     }
     printf("yei voice: %u presets\n", (unsigned)n);
     verdict(K_PRE, "LOAD: the next preset over four notes", 2);
     verdict(K_SYN, "LOAD: another synth over four notes", 2);
+    verdict(K_WAIT, "LOAD: four other notes during the fade, as those alone", 2.5);
     verdict(K_AGAIN, "AGAIN: the same note 20 ms after its key, and while held", 2);
     verdict(K_STEAL, "AGAIN: a ninth and a tenth note", 2);
     verdict(K_UNI, "AGAIN: UNISON, staccato", 2);

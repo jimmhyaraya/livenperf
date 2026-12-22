@@ -260,8 +260,22 @@ int main(void)
     pjump("J-C80 LAYER I+II -> I", ENGI_DUAL, "Dual Brass", 40, P_E3, 64, 0, 0);
     pjump("J-C80 LAYER II -> I+II", ENGI_DUAL, "Dual Brass", 40, P_E3, 127, 64, 0);
     pjump("J-C80 SINE LEAD: LAYER I -> II", ENGI_DUAL, "Sine Lead", 40, P_E3, 0, 127, 0);
-    pjump("J-B3 DRIVE off -> on", ENGI_TONE, "", 52, P_E6, 0, 80, 0);
-    pjump("J-B3 DRIVE on -> off", ENGI_TONE, "", 52, P_E6, 80, 0, 0);
+    {                                                   /* (QA Y06-02, 04: every preset) */
+        static char w[2][64];
+        uint32_t i;
+        for (i = 0; i < ENGINES[ENGI_TONE]->npresets; i++) {
+            const char *n = ENGINES[ENGI_TONE]->presets[i].name;
+            snprintf(w[0], 64, "J-B3 DRIVE off -> on, %s", n), snprintf(w[1], 64, "J-B3 DRIVE on -> off, %s", n);
+            pjump(w[0], ENGI_TONE, n, 52, P_E6, 0, 80, 0);
+            pjump(w[1], ENGI_TONE, n, 52, P_E6, 80, 0, 0);
+        }
+        for (i = 0; i < ENGINES[ENGI_FM6]->npresets; i++) {
+            const char *n = ENGINES[ENGI_FM6]->presets[i].name;
+            snprintf(w[0], 64, "J-DX7 UNISON off -> on, %s", n), snprintf(w[1], 64, "J-DX7 UNISON on -> off, %s", n);
+            pjump(w[0], ENGI_FM6, n, 52, P_VOICE, V_POLY, V_UNISON, 0);
+            pjump(w[1], ENGI_FM6, n, 52, P_VOICE, V_UNISON, V_POLY, 0);
+        }
+    }
     pjump("J-8 KEY FOLLOW 120 % -> OFF, a high key", ENGI_JU8, "", 84, J8_FKEY, 127, 0, 0);
     pjump("J-8 KEY FOLLOW OFF -> 33 %, a high key", ENGI_JU8, "", 84, J8_FKEY, 0, 35, 0);
     pjump("J-FISA CHORUS off -> on", ENGI_WHEEL, "Garage Org", 52, P_CHOR, 0, 64, 0);

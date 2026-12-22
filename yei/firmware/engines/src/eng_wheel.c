@@ -128,6 +128,7 @@ typedef struct {                 /* per part, once per block (wheel_block) */
     uint32_t pdec;               /* its decay per block, Q16 */
     int32_t clk;                 /* click level Q15 */
     int32_t dg, dcomp;           /* drive gain, Q8; output compensation, Q8 (0 = no drive) */
+    int32_t dw, ddw;             /* (Yei 0.6, QA Y06-04) the drive's share, 0 .. 256, at this block's start; its step */
     uint32_t rph[2];             /* rotor phases (0 high, 1 low) */
     int32_t rsp[2];              /* rotor speeds (phase increment per block) */
     int32_t rwet;                /* rotary amount, Q15 (ramps on / off) */
@@ -203,9 +204,12 @@ static void wheel_block(track_t *t)
     if (p[P_E6]) {                                      /* y = 6 / (2 + g) tanh(g x / 2) */
         T->dg = 256 + p[P_E6] * 6;                      /* 1 .. 4 */
         T->dcomp = (6 * 256 * 256) / (512 + T->dg);
-    } else {
-        T->dg = 0;
     }
+    T->dw = clamp(T->dw + T->ddw, 0, 256);              /* switched on a sounding note: in or out in ~6 ms */
+    T->ddw = clamp((p[P_E6] ? 256 : 0) - T->dw, -32, 32);
+    for (k = 0; k < NVOICE && !(t->v[k].active && t->v[k].env_out); k++) {}
+    if (k == NVOICE)                                    /* (nothing sounds: at once) */
+        T->dw = p[P_E6] ? 256 : 0, T->ddw = 0;
     /* rotors: each speed eases to its target (high rotor tau ~0.37 s, low ~1.5 s) */
     for (k = 0; k < 2u; k++) {
         int32_t sp, c, sn, dep;
@@ -314,7 +318,14 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         V->hp = hp;
     }
     V->gate = V->gate != 0;
-    if (T->dg) {                                        /* overdrive */
+    if (T->ddw) {                                       /* overdrive, coming in or going out */
+        int32_t dg = T->dg, dcomp = T->dcomp, w = T->dw * 32;
+        for (i = 0; i < n; i++) {
+            int32_t y = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
+            w += T->ddw;                                /* (n = 32) */
+            acc[i] += (int32_t)(((int64_t)(y - acc[i]) * w) >> 13);
+        }
+    } else if (T->dw) {                                 /* overdrive */
         int32_t dg = T->dg, dcomp = T->dcomp;
         for (i = 0; i < n; i++)
             acc[i] = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
