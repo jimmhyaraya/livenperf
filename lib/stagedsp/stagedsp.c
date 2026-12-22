@@ -1,5 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* stagedsp: see stagedsp.h.
- * Copyright (C) 2026 ARAMAR SpA. Licence: pending (not released yet).
+ * Copyright (C) 2026 ARAMAR SpA. Licensed under the Apache License, Version 2.0 (LICENSE).
  * Build it as its own object: -O3 -ffp-contract=off, no -ffast-math. */
 #include "stagedsp.h"
 

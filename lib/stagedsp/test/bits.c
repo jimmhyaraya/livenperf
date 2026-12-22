@@ -1,3 +1,5 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Copyright (C) 2026 ARAMAR SpA */
 /* stagedsp: every block driven by a fixed sequence, one hash of its output bits (bits.sh compares the compilers) */
 #include "../stagedsp.h"
 #ifdef __wasm__

@@ -6,7 +6,7 @@ name: linux
 on:
   push:
     branches: ['**']           # (2.0.1) not on tags (paths are ignored on a tag push; the branch already ran)
-    paths: ['targets/linux/**', 'tests/lnp_ctl_peer.c', 'tests/lnp_ctl_stub.h', 'targets/vibe/**', 'targets/host/**', 'firmware/src/**', 'firmware/hal/**', 'assets/**', 'tools/gen_*.py', 'tools/build_linux.sh', '.github/workflows/linux.yml']
+    paths: ['targets/linux/**', 'tests/lnp_ctl_peer.c', 'tests/lnp_ctl_stub.h', 'targets/vibe/**', 'targets/host/**', 'firmware/src/**', 'firmware/hal/**', 'lib/**', 'assets/**', 'tools/gen_*.py', 'tools/build_linux.sh', '.github/workflows/linux.yml']
   workflow_dispatch:
 permissions:                    # (Auditor 3) nothing here writes to the repository
   contents: read
@@ -42,6 +42,10 @@ jobs:
         run: |
           VIBE_SDK=/tmp/vibe-sdk sh tools/build_linux.sh
           CC=/tmp/cc-a64 ALSA=0 SDL=0 OUT=build/linux-a64 CFLAGS_EXTRA=-static VIBE_SDK=/tmp/vibe-sdk sh tools/build_linux.sh
+      - name: stagedsp, the same bits (x86-64, ARM64 under qemu, WebAssembly)
+        run: |
+          printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' > /tmp/zig && chmod +x /tmp/zig
+          ZIG=/tmp/zig CC_A64=/tmp/cc-a64 sh lib/stagedsp/test/bits.sh
       - name: Smoke (x86-64, ARM64 under qemu)
         run: |
           gcc -Wall -Wextra -Werror -fsanitize=address,undefined -o /tmp/lnp_route_test tests/lnp_route_test.c && /tmp/lnp_route_test

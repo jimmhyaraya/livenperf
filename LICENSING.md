@@ -66,6 +66,12 @@ Copyright (C) 2026 ARAMAR SpA and licensed under GPL-3.0-only, like the rest of 
 | DaisySP (Electrosmith, Emilie Gillet) and Rings' sympathetic strings (Emilie Gillet): the PHYS engine's models (SLOOP 2.5, from Felucca 1.0, ported to fixed point by Leo Kuroshita) | MIT | `firmware/src/phys_dsp.c`, `firmware/src/phys_symp.c` (the notice is in each file) |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
 
+## stagedsp
+
+`lib/stagedsp` is Copyright (C) 2026 ARAMAR SpA and licensed under Apache-2.0 on its own (`lib/stagedsp/LICENSE`).
+It is compiled into the VIBE and Linux builds only; a program built with it here is GPL-3.0-only as a whole. The files
+that connect it to the firmware (`firmware/src/lnp_hq.h`, `hq_*.c`) are GPL-3.0-only.
+
 ## Contributions
 
 Contributions are welcome under GPL-3.0-only. By submitting one, you agree that it may be

@@ -1,5 +1,6 @@
+/* SPDX-License-Identifier: Apache-2.0 */
 /* stagedsp: high quality building blocks for software synthesizers on small computers.
- * Copyright (C) 2026 ARAMAR SpA. Licence: pending (not released yet).
+ * Copyright (C) 2026 ARAMAR SpA. Licensed under the Apache License, Version 2.0 (LICENSE).
  *
  * C99, single precision, no allocation, no libm, no globals: every state is the caller's. The same input gives the same
  * bits on x86-64, AArch64 and WebAssembly when stagedsp.c is compiled without -ffast-math and with -ffp-contract=off

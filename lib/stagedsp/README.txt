@@ -3,7 +3,8 @@ stagedsp
 High quality building blocks for software synthesizers on small computers: a ladder filter voice, a reverb and an
 amplifier with a loudspeaker. C99, single precision, no allocation, no globals; every state belongs to the caller.
 
-Status: in development, not released. Copyright (C) 2026 ARAMAR SpA. The licence is still to be decided.
+Status: in development; names and functions may still change.
+Copyright (C) 2026 ARAMAR SpA. Licensed under the Apache License, Version 2.0 (LICENSE).
 
   sds_ladder_*   three oscillators, a mixer that saturates and a 4-pole ladder, at 8 times the rate
   sds_dec_*      back down to the rate (once for all the voices of a part)
@@ -14,7 +15,7 @@ Build
 -----
 As its own object, without -ffast-math:
   cc -O3 -fno-math-errno -ffp-contract=off -c stagedsp.c
-Then x86-64 (gcc, clang) and WebAssembly give the same bits (test/bits.sh). AArch64 has not been run yet.
+Then x86-64 (gcc, clang) and WebAssembly give the same bits (test/bits.sh); AArch64 is checked with CC_A64 and qemu.
 
 Test
 ----
