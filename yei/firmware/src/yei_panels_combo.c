@@ -4,7 +4,7 @@
  * as the approved design has it (edicion-especial/fuente/build.py SYN: J-FISA), on the panel framework (yei_panel.h).
  *   K1..K8   VOICES:  SPREAD (the voices across the stereo; Yei 0.3: the registrations are the pads'), SUB 16',
  *                     BODY 8' 4', TOP
- *                     (-8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, LEVEL
+ *                     (-8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, INSERT
  *            VIBRATO: VIB DEPTH (LFO > PITCH), VIB RATE (the LFO's), ROTARY (0.4, JJ: OFF SLOW FAST, as the pad), VIB DELAY (the
  *                     LFO's fade-in),
  *                     CHORUS (the send), REVERB (the send), TREMOLO (LFO > AMP), GLIDE
@@ -115,7 +115,7 @@ const yei_panel_t YEI_PCOMBO = {
         {"VOICES", YC_COL0, {{"SPR", "SPREAD", P_SPRD, 0, 0}, {"SUB", "SUB 16'", P_E1, 2, 0},
                               {"BDY", "BODY 8' 4'", P_E2, 2, 0}, {"TOP", "TOP", P_E3, 2, 0},
                               {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
-                              {"DRV", "DRIVE", P_E6, 0, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YC_PA},
+                              {"DRV", "DRIVE", P_E6, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, YC_COLFX}}, YC_PA},
         {"VIBRATO", YC_COL1, {{"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "VIB RATE", P_LRATE, 0, 0},
                                {"ROT", "ROTARY", P_E7, 1, 0}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
                                {"CHO", "CHORUS", P_CHOR, 0, 0}, {"REV", "REVERB", P_REV, 0, YC_COLFX},

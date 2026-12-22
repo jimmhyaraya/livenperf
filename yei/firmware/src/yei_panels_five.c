@@ -3,7 +3,7 @@
 /* Yei Edition: J-PRO's panel (the five-voice polysynth with POLY MOD; POLYMOD, eng_polymod.c, engine 15), as the approved
  * design has it (edicion-especial/fuente/build.py SYN: J-PRO), on the panel framework (yei_panel.h).
  *   K1..K8   OSC:     LFO DELAY, UNISON DETUNE (Yei 0.3: the waves are the pads'), OSC B TUNE (semitones above A; LO FREQ: its rate), OSC B LEVEL,
- *                     PULSE WIDTH (P_ED_FX: the pulses' width, 5.0 = square), GLIDE, TUNE, LEVEL
+ *                     PULSE WIDTH (P_ED_FX: the pulses' width, 5.0 = square), GLIDE, TUNE, INSERT
  *            MOD+FLT: CUTOFF, RESONANCE, FILTER ENV (signed), POLY MOD (amount), LFO > AMP (0.3: the route is the PM
  *                     pads'), LFO RATE, LFO > PITCH, LFO > FILTER
  *            FX:      J-106's
@@ -131,7 +131,7 @@ const yei_panel_t YEI_PFIVE = {
         {"OSC", YF_COL0, {{"DLY", "LFO DELAY", P_LFADE, 0, YF_COLLFO}, {"UNI", "UNI DETUNE", P_DETUNE, 0, 0},
                            {"TNB", "OSC B TUNE", P_E2, 1, 0}, {"MXB", "OSC B LEVEL", P_E3, 0, 0},
                            {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0},
-                           {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YF_PA},
+                           {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"INS", "INSERT", P_ITYPE, 1, YF_COLFX}}, YF_PA},
         {"MOD+FLT", YF_COL1, {{"CUT", "CUTOFF", P_E6, 0, 0}, {"RES", "RESONANCE", P_E7, 0, 0},
                                {"ENV", "FILTER ENV", P_ED_FLT, 2, 0}, {"PM", "POLY MOD", P_E4, 0, 0},
                                {"TRM", "LFO > AMP", P_LD_AMP, 0, YF_COLLFO}, {"RTE", "LFO RATE", P_LRATE, 0, YF_COLLFO},

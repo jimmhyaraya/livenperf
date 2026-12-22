@@ -11,14 +11,12 @@
  *      sound, no sample past the voice's headroom, DC bounded; the touch: a harder key is never softer; a key played
  *      again over its own tail sounds as the first time (OSC KEY SYNC, the percussive patches);
  *   3. the whole mix (mix_block): a phrase (four notes, a chord, the release, the tail): no sample near full scale, not
- *      silent, every voice free 12 s after the last note-off; the loudness against JUNO's median (LEVELS=1 prints what
- *      each preset's LEVEL should be: tools/yei_dx7_sounds.py level=); mono presets a little under (one voice against
- *      the phrase's chord);
+ *      silent, every voice free 12 s after the last note-off (how loud each preset is: tests/yei_level_test.c);
  *   4. the macros: ALGORITHM (all 32 sound and stay in the headroom), FEEDBACK, TIMBRE, MOD RATIO, MOD TIME, VEL SENS,
  *      DETUNE; the faders ATTACK DECAY SUSTAIN RELEASE on the carriers; the operator switches (P_ED_FX, each bit its
  *      operator); the mod wheel's vibrato (+-50 cents, 5.5 Hz) and the LFO's (LFO > SHP: in cents, smooth, the feedback
  *      untouched); velocity (the patch's sensitivity, UNISON's share undone); eight voices and no more;
- *   5. the panel: every knob a real parameter shown as its format allows, the FX page J-106's with LEVEL first, the
+ *   5. the panel: every knob a real parameter shown as its format allows, the FX page J-106's with INSERT first, the
  *      pads (OP 1..6 switch their operator and show carrier / modulator / off, MONO UNISON GLIDE CHORUS LFO WAVE TREMOLO
  *      do something and stay in range), SEQ / SEQ PLAY on and off again;
  *   6. CPU: ns per sample per voice of each preset with 8 keys held, against JUNO's heaviest of its first 64 patches
@@ -50,9 +48,6 @@ static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "
 #define LIM_RAW (8 * 32768)       /* one voice into track_render (yei_engines_test.c) */
 #define LIM_NEAR 30000
 #define LIM_QUIET 250
-#define DB_POLY 3.0               /* a preset's loudness: JUNO's median +- this */
-#define DB_MONO_LO 6.0            /* a mono preset's (one voice against the phrase's three): from this under .. */
-#define DB_MONO_HI 1.0            /* .. to this over */
 #define E ENGI_FM6
 #define NP (ENG_FM6.npresets)
 
@@ -841,8 +836,8 @@ static void check_panel(void)
                 continue;
             }
             if (g == 2u) {
-                if ((id != FXP.k[k].param || K->show != FXP.k[k].show) && !(k == 0u && id == P_LEVEL))
-                    FAIL("FX K%u: not J-106's (LEVEL first)", k + 1u);
+                if ((id != FXP.k[k].param || K->show != FXP.k[k].show) && !(k == 0u && id == P_ITYPE))
+                    FAIL("FX K%u: not J-106's (INSERT first)", k + 1u);
                 continue;
             }
             if (id >= P_COUNT) {
@@ -972,10 +967,10 @@ static double cpu_voice(uint32_t e, uint32_t pi, uint32_t *nv)
 
 int main(void)
 {
-    int levels = getenv("LEVELS") != 0, cpu = !getenv("CPU") || atoi(getenv("CPU")) != 0, f0;
-    double juno_db[256], jmed, juno_v = 0, juno_sum = 0, worst = 0, sum = 0;
+    int cpu = !getenv("CPU") || atoi(getenv("CPU")) != 0, f0;
+    double lo = 1e9, hi = -1e9, juno_v = 0, juno_sum = 0, worst = 0, sum = 0;
     const char *juno_worst = "", *wn = "";
-    uint32_t nj = 0, i, j, pi, nv, k;
+    uint32_t i, pi, nv, k;
 
     /* 1 */
     if (NENGINES <= E || ENGINES[E] != &ENG_FM6) {
@@ -1012,38 +1007,15 @@ int main(void)
     }
     printf("yei dx7: the engine alone, 7 pitches and a chord per preset: sound, headroom, DC; a harder key never softer, "
            "a key again as the first time: %s\n", fails > f0 ? "FAIL" : "ok");
-    /* 3: the loudness reference: JUNO's 256 patches, their median (every 8th; LEVELS=1: all) */
+    /* 3: the mix (the loudness itself, against the other synths': tests/yei_level_test.c) */
     f0 = fails;
-    for (pi = 0; pi < 256u; pi += levels ? 1u : 8u) {
-        cres_t r;
-        child_quiet = 1;
-        r = child(check_mix, ENGI_JUNO, pi);
-        child_quiet = 0;
-        juno_db[nj++] = r.db;
-    }
-    for (i = 0; i < nj; i++)
-        for (j = i + 1u; j < nj; j++)
-            if (juno_db[j] < juno_db[i]) {
-                double d = juno_db[i];
-                juno_db[i] = juno_db[j];
-                juno_db[j] = d;
-            }
-    jmed = juno_db[nj / 2u];
     for (pi = 0; pi < NP; pi++) {
         cres_t r = child(check_mix, E, pi);
-        int mono = ENG_FM6.presets[pi].mono != 0;
-        double want = jmed - (mono ? (DB_MONO_LO - DB_MONO_HI) / 2.0 : 0.0);
         fails += r.fails;
-        if (levels)
-            printf("level %2u %-12s %6.1f dB (JUNO median %6.1f%s): level=%d -> %d\n", pi + 1u, ENG_FM6.presets[pi].name, r.db,
-                   jmed, mono ? ", mono" : "", DX7_LV[pi], DX7_LV[pi] + (int)lround(2.0 * (want - r.db)));
-        if (mono ? r.db < jmed - DB_MONO_LO || r.db > jmed + DB_MONO_HI : fabs(r.db - jmed) > DB_POLY)
-            FAIL("%u %s: %.1f dB, JUNO's median %.1f (%s)", pi + 1u, ENG_FM6.presets[pi].name, r.db, jmed,
-                 mono ? "mono: -6 .. +1" : "+-3");
+        lo = r.db < lo ? r.db : lo, hi = r.db > hi ? r.db : hi;
     }
-    printf("yei dx7: mix renders of every preset: no sample near full scale, not silent, voices free, loudness within %.0f dB "
-           "of JUNO's median (%.1f dB; mono presets -%.0f .. +%.0f): %s\n", DB_POLY, jmed, DB_MONO_LO, DB_MONO_HI,
-           fails > f0 ? "FAIL" : "ok");
+    printf("yei dx7: mix renders of every preset: no sample near full scale, not silent, voices free (the phrase %.1f .. "
+           "%.1f dB): %s\n", lo, hi, fails > f0 ? "FAIL" : "ok");
     /* 4, 5 */
     check_macros();
     check_panel();

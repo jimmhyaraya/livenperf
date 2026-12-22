@@ -7,7 +7,7 @@
  *                     GLIDE
  *            FILTER:  CUTOFF, RESONANCE, FILTER ENV (the filter envelope's amount, signed), LFO > FILTER, and the
  *                     filter envelope: F-ATTACK, F-DECAY, F-SUSTAIN, F-RELEASE (the faders stay the amplitude's ADSR)
- *            FX:      J-106's, LEVEL in K1
+ *            FX:      J-106's, INSERT in K1
  *   PADS     KNOBS RANGE (TAP: the framework's) | 1 SAW, 1 PULSE: oscillator 1's two waves, each on / off (neither: a
  *            triangle, both: the two mixed, as the original's switches) | 2 SAW, 2 PULSE: oscillator 2's | SYNC
  *            (oscillator 2 restarts with oscillator 1) | F-ENV: the filter envelope to oscillator 2's pitch, OFF ->
@@ -153,7 +153,7 @@ const yei_panel_t YEI_POBX = {
                               {"ENV", "FILTER ENV", P_E7, 2, 0}, {"MOD", "LFO > FILTER", P_LD_FLT, 0, YX_COLLFO},
                               {"F-A", "F-ATTACK", OBX_FATK, 0, 0}, {"F-D", "F-DECAY", OBX_FDEC, 0, 0},
                               {"F-S", "F-SUSTAIN", OBX_FSUS, 0, 0}, {"F-R", "F-RELEASE", OBX_FREL, 0, 0}}, YX_PL},
-        YEI_FX_PAGE_LVL(YX_COLFX, YX_PC),
+        YEI_FX_PAGE_INS(YX_COLFX, YX_PC),
     },
     .pad = {
         {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"1 SAW", YX_PA, "1 SAW"},

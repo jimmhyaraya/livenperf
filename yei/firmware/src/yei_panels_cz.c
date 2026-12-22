@@ -4,13 +4,13 @@
  * ones; PHASE, engine 2), on the panel framework (yei_panel.h). 0.6: the engine is eng_cz.c (the instrument's own
  * arithmetic) and the panel follows it: line 2 and the DCW envelope have their knobs; SUB, FOLD (not the instrument's;
  * a stored sound keeps them), GLIDE's time (the GLIDE pad: its default), LFO > DCW, TREMOLO, TUNE and SPREAD gave
- * theirs up, LEVEL is FX's first (as J-C80's).
+ * theirs up, INSERT is FX's first (as J-C80's).
  *   K1..K8   DCO:  WAVE 2 (alternates with WAVE 1 every other cycle; "-": none), DCW (the bend: dull .. bright), DCW ENV
  *                  (how far the DCW envelope opens DCW), DETUNE (line 2, in cents), LINE 2 WAVE (SAME: line 1's),
  *                  LINE 2 PITCH (semitones above line 1), LINE 2 LEVEL, CHORUS (the send)
  *            ENV:  DCW ATTACK, DECAY, SUSTAIN, RELEASE (the DCW envelope's own; the four faders are the amp's), DCW KEY
  *                  FOLLOW (0..9: duller up the keyboard), VIB DEPTH (LFO > PITCH), LFO RATE, LFO DELAY
- *            FX:   LEVEL (the preset's), then J-106's
+ *            FX:   INSERT, then J-106's (0.6: LEVEL, the preset's, last)
  *   PADS     KNOBS RANGE (TAP: the framework's) | WAVE 1: SAW SQR PULSE DSINE SAW-PULSE RES-SAW RES-TRI RES-TRAP |
  *            RING/NOISE (line 2 mixed -> ring-modulated by line 1 -> its pitch noise-modulated) | UNISON | GLIDE |
  *            DCW ENV (lit: the DCW envelope is its own, the ENV page's knobs; dark: it is the amp's, the faders'; the
@@ -104,7 +104,7 @@ const yei_panel_t YEI_PCZ = {
                            {"DS", "DCW SUSTAIN", CZ_DS, 0, 0}, {"DR", "DCW RELEASE", CZ_DR, 0, 0},
                            {"KF", "DCW KEY FLW", CZ_KFW, 1, 0}, {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0},
                            {"RTE", "LFO RATE", P_LRATE, 0, YZ_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, YZ_COLLFO}}, YZ_PL},
-        YEI_FX_PAGE_LVL(YZ_COLFX, YZ_PC),
+        YEI_FX_PAGE_INS(YZ_COLFX, YZ_PC),
     },
     .pad = {
         {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"SAW", YZ_PA},

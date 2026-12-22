@@ -4,8 +4,9 @@
  * framework): the same pages, knobs, pads and colours.
  * Where each control lives: E0 WAVE, E1 PWM (manual), E2 SUB, E3 NOIS, E4 CUT, E5 RES, E6 HPF, E7 KYBD; P_ED_FLT the
  * ENV amount (signed), P_LD_PIT / P_LD_FLT / P_LD_SHP the LFO depths (DCO, VCF, PWM in LFO mode), P_LRATE, P_LFADE
- * (the DELAY), P_LEVEL, P_GLIDE, P_TRANS (RANGE), P_CHOR (the chorus, eng_juno.c JUNO_CHO), P_FTYPE (VCA: 0 ENV,
- * 1 GATE, eng_juno.c juno_amp), P_LTRIG, P_AHOLD, P_AMODE; the FX page: P_REV, P_DLY, P_DIST, P_ITYPE and the
+ * (the DELAY), P_GLIDE, P_TRANS (RANGE), P_CHOR (the chorus, eng_juno.c JUNO_CHO), P_FTYPE (VCA: 0 ENV,
+ * 1 GATE, eng_juno.c juno_amp), P_LTRIG, P_AHOLD, P_AMODE; the FX page: P_REV, P_DLY, P_DIST, P_LEVEL (the 106's VCA
+ * LEVEL, DCO K5 up to 0.5; 0.6: the last FX knob as on every synth, P_ITYPE, INSERT, in its old place) and the
  * globals G_RTYPE (with its size and damping fixed per type), G_JDTYPE, G_JDTIME (fx.c jr_delay).
  * No sequencer (Yei): SEQ steps the chorus (OFF -> I -> II -> I+II -> OFF; held: OFF), SEQ PLAY the arpeggio's mode
  * (OFF -> UP -> DN -> .. -> CHORD -> UP; held: OFF), pads 9..12 and the ARP button (on / off) still set them directly.
@@ -133,7 +134,7 @@ const yei_panel_t YEI_P106 = {
          J6_PA},
         {"DCO", J6_COL1,
          {{"LFO", "DCO LFO", P_LD_PIT, 0, 0}, {"PWM", "PWM", YEI_K_PWM, 0, 0}, {"SUB", "SUB", P_E2, 0, 0},
-          {"NOI", "NOISE", P_E3, 0, 0}, {"LVL", "VCA LEVEL", P_LEVEL, 0, 0}, {"POR", "PORTA", P_GLIDE, 0, 0},
+          {"NOI", "NOISE", P_E3, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, J6_COLFX}, {"POR", "PORTA", P_GLIDE, 0, 0},
           {"TUN", "TUNE", YEI_K_TUNE, 0, 0}, {"", "", 0, 0, 0}},
          J6_PL},
         {"FX", J6_COLFX, YEI_FX_KNOBS, J6_PC},

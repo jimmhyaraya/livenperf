@@ -98,7 +98,8 @@ typedef struct {
 } yei_group_t;
 
 /* the FX page every synth can share (J-106's): VOLUME, the reverb's type and level, the delay's type, time and level,
- * DRIVE and the INSERT effect. In a table: {"FX", YEI_FX_COL, YEI_FX_KNOBS, YEI_FX_PAD} */
+ * DRIVE and (0.6) the preset's LEVEL, the last knob on every synth. In a table: {"FX", YEI_FX_COL, YEI_FX_KNOBS,
+ * YEI_FX_PAD} */
 #define YEI_FX_COL RGB(86, 150, 255)
 #define YEI_FX_PAD 0x0046FFu
 /* Yei 0.1.1: the general pads on every synth (performance, not the sound; 0.3, ux-pads-0.3 section 4: KNOBS RANGE
@@ -107,7 +108,7 @@ typedef struct {
 #define YEI_FX_KNOBS {{"VOL", "VOLUME", YEI_K_VOLUME, 0, 0}, {"RTY", "REV TYPE", YEI_K_REVTYPE, 1, 0},          \
                       {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DLYTYPE, 1, 0},              \
                       {"TIM", "DLY TIME", YEI_K_DLYTIME, 0, 0}, {"DLY", "DLY LEVEL", P_DLY, 0, 0},              \
-                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, 0}}
+                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"LVL", "LEVEL", P_LEVEL, 0, 0}}
 
 /* what the panels' functions may call (jr106.c, the framework; the panels are included after it):
  *   yei_put(P_xxx, v)   a track parameter of the selected track set (motion recorded, the patch marked changed *)

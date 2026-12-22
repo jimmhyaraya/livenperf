@@ -5,6 +5,7 @@
  * write; yei_manual; ui_say):
  *   1. every knob of the OSC / FILTER .. pages is a real parameter (a track parameter or the engine's E0..E7, or one of
  *      the global codes of yei_panels_common.h), shown in a way its format allows, none twice; the FX page is J-106's;
+ *      (0.6) its last knob the preset's LEVEL, on no other page, INSERT on one knob;
  *      labels of 3 characters at most, names of 12; logos, models and pad names free of trademarks;
  *      Yei 0.3: an empty knob (lab "": J-FISA VIBRATO K3) is skipped; J-MINI's YEI_K_W2 is OSC 2's wave (P_E1);
  *   2. every pad (2, 4..15; pads 3 and 16 are free in the tables since Yei 0.3, the framework's MANUAL and SYNTH: no
@@ -117,8 +118,9 @@ int main(void)
                 if (strlen(K->lab) > 3u || strlen(K->name) > 12u || tm(K->name))
                     FAIL("%s %s K%u: label '%s' / name '%s'", P->logo, P->pg[g].name, k + 1u, K->lab, K->name);
                 if (g == 2u) {
-                    if ((id != FXP.k[k].param || K->show != FXP.k[k].show) &&
-                        !(k == 0u && id == P_LEVEL))    /* (0.5: J-C80's FX page has the preset's LEVEL first) */
+                    if (id == P_ITYPE && k == 0u)       /* (0.6: INSERT first where no other page has it, J-C80) */
+                        seen[id]++;
+                    else if (id != FXP.k[k].param || K->show != FXP.k[k].show)
                         FAIL("%s FX K%u: not J-106's", P->logo, k + 1u);
                     continue;
                 }
@@ -144,6 +146,8 @@ int main(void)
                 if (seen[id]++)
                     FAIL("%s %s K%u (%s): parameter %u on two knobs", P->logo, P->pg[g].name, k + 1u, K->name, id);
             }
+        if (seen[P_LEVEL] || seen[P_ITYPE] != 1u || P->pg[2].k[7].param != P_LEVEL)
+            FAIL("%s: LEVEL is the FX page's K8 only, INSERT on one knob (0.6)", P->logo);
         for (k = 0; k < 16u; k++)
             if (k == 2u || k == 15u ? P->pad[k].name || P->pad[k].col || P->pad[k].lab :
                            tm(P->pad[k].name) || strlen(P->pad[k].name) > 9u || P->pad[k].col > 0xFFFFFFu ||

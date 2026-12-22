@@ -3,7 +3,7 @@
 /* Yei Edition 0.4 (JJ, Jim 2026-12-19): J-B3's panel (the tonewheel organ with its rotary speaker; TONE, eng_tone.c,
  * engine 17: Felucca-Engines' WHEEL with the 16 drawbar registrations), on the panel framework (yei_panel.h).
  *   K1..K8   BARS:    REGISTRATION (the 16 drawbar settings, eng_wheel.c DRW_REG 0..15), SUB 16' 5 1/3', BODY 8' 4',
- *                     TOP (2 2/3' .. 1'; -8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, LEVEL
+ *                     TOP (2 2/3' .. 1'; -8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, INSERT
  *            ROTARY:  ROTARY (OFF SLOW FAST), VIB DEPTH (LFO > PITCH), VIB RATE, CHORUS (the send), REVERB (the send),
  *                     TREMOLO (LFO > AMP), SPREAD, TUNE
  *            FX:      J-106's
@@ -108,7 +108,7 @@ const yei_panel_t YEI_PB3 = {
         {"BARS", YB_COL0, {{"REG", "REGISTRATION", P_E0, 1, 0}, {"SUB", "SUB 16' 5'", P_E1, 2, 0},
                             {"BDY", "BODY 8' 4'", P_E2, 2, 0}, {"TOP", "TOP", P_E3, 2, 0},
                             {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
-                            {"DRV", "DRIVE", P_E6, 0, 0}, {"VOL", "LEVEL", P_LEVEL, 0, 0}}, YB_PA},
+                            {"DRV", "DRIVE", P_E6, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, YB_COLFX}}, YB_PA},
         {"ROTARY", YB_COL1, {{"ROT", "ROTARY", P_E7, 1, 0}, {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0},
                               {"RTE", "VIB RATE", P_LRATE, 0, YB_COLLFO}, {"CHO", "CHORUS", P_CHOR, 0, 0},
                               {"REV", "REVERB", P_REV, 0, YB_COLFX}, {"TRM", "TREMOLO", P_LD_AMP, 0, 0},

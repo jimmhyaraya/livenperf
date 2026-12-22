@@ -8,7 +8,7 @@
  *                   TONE, DECAY, SNAP (each lane's extra: the snare's snappiness, the hats' noise ..), ACCENT (at full
  *                   velocity), KICK (PUNCH / ROUND), DRIVE
  *            MIX:   each lane's level: KICK SNARE CLAP HAT CL HAT OP TOM RIM BELL/CYM
- *            FX:    J-106's with the preset's LEVEL first (as J-C80's: no LEVEL on the other pages)
+ *            FX:    J-106's with INSERT first (as J-C80's)
  *   PADS     KNOBS RANGE (TAP: the framework's) | 12 drums: KICK SNARE CLAP RIM HAT CL HAT OP TOM L TOM M TOM H
  *            BELL/CYM (the kit's own: a cowbell or a cymbal) KICK 2 SNARE 2 (a hit at velocity 110, through the synth's
  *            VELOCITY curve; the pad flashes) | (SYNTH). QA A-03: no two pads the same sound (CONGA was TOM M's,
@@ -83,7 +83,7 @@ const yei_panel_t YEI_PBEAT = {
                            {"CP", "CLAP LEVEL", P_LN2, 0, 0}, {"CH", "HAT CL LEVEL", P_LN3, 0, 0},
                            {"OH", "HAT OP LEVEL", P_LN4, 0, 0}, {"TM", "TOM LEVEL", P_LN5, 0, 0},
                            {"RS", "RIM LEVEL", P_LN6, 0, 0}, {"CB", "BELL/CYM LVL", P_LN7, 0, 0}}, YR_PL},
-        YEI_FX_PAGE_LVL(YR_COLFX, YR_PC),
+        YEI_FX_PAGE_INS(YR_COLFX, YR_PC),
     },
     .pad = {
         {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"KICK", YR_PA, "KCK"},

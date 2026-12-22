@@ -13,7 +13,7 @@
  *                  slower; DECAY and RELEASE 5.0 = the patch's, below shorter, above longer; the four faders are the
  *                  same ATTACK DECAY SUSTAIN RELEASE), VIBRATO (the LFO to the pitch, in cents: LFO > SHP, eng_fm6.c),
  *                  LFO RATE, LFO DELAY, LFO > TIMBRE (a wah of the brightness), CHORUS (the send)
- *            FX:   J-106's, the preset's LEVEL first
+ *            FX:   J-106's with INSERT first
  *   PADS     KNOBS RANGE (MANUAL: the framework's) | OP 1 .. OP 6: each operator on / off (bright: a carrier of the
  *            algorithm, half: a modulator, dark: off; P_ED_FX's bits) | MONO (POLY <-> LEGATO) | UNISON | GLIDE (on /
  *            off, the time on FM K8 kept) | CHORUS (on / off, the amount on ENV K8 kept) | LFO WAVE | TREMOLO (LFO >
@@ -124,7 +124,7 @@ const yei_panel_t YEI_PDX7 = {
                            {"REL", "RELEASE", P_REL, 0, 0}, {"VIB", "VIBRATO", P_LD_SHP, 0, YDX_COLLFO},
                            {"RTE", "LFO RATE", P_LRATE, 0, YDX_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, YDX_COLLFO},
                            {"MOD", "LFO > TIMBRE", P_LD_FLT, 0, YDX_COLLFO}, {"CHO", "CHORUS", P_CHOR, 0, 0}}, YDX_PL},
-        YEI_FX_PAGE_LVL(YDX_COLFX, YDX_PC),
+        YEI_FX_PAGE_INS(YDX_COLFX, YDX_PC),
     },
     .pad = {
         {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"OP 1", YDX_PA, "OP1"},
