@@ -322,8 +322,8 @@ static void cz_lines(const cz_blk_t *b, voice_t *v, int32_t *buf, uint32_t n)
                 r ^= r << 13;
                 r ^= r >> 17;
                 r ^= r << 5;
-                inc1 = r & 0x10000u ? b->inc_n : c.inc;
-                lim1 = r & 0x10000u ? b->lim_n : c.lim;
+                inc1 = r & 65536u ? b->inc_n : c.inc;
+                lim1 = r & 65536u ? b->lim_n : c.lim;
             }
             s2 = cz_osc(&c, ph1, c.dq, lim1, c.aq);
             if (ring)
