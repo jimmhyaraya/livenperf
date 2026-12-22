@@ -785,7 +785,8 @@ void vibe_host_request(int what)
 #if LNP_WASM
 #define FW_SHARE (64L << 20)                      /* a firmware's own files, all together */
 #define FW_FREE  (64L << 20)                      /* left on the card for LIVEnPERF, always */
-void fw_host_stop(int code) { exit_code = code; SET_QUIT(); }
+void fw_host_stop(int code) { exit_code = code == FW_EXIT_BROKEN ? fw_host_code(code) : code; SET_QUIT(); }   /* (asked to end, and it breaks: as asked) */
+int fw_host_code(int code) { return exit_code ? exit_code : code; }
 void fw_host_flush(void)
 {
     double till = now_s() + 10;
@@ -815,9 +816,10 @@ int fw_host_room(int more)
 {
     static long taken;
     struct statvfs v;
-    if (statvfs(opt.data, &v) || (double)v.f_bavail * (double)v.f_frsize < (double)FW_FREE + more)
+    if (statvfs(opt.data, &v) || (double)v.f_bavail * (double)v.f_frsize < (double)FW_FREE + (more > 0 ? more : 0) ||
+        (v.f_files && v.f_favail < 4096))              /* (LIVEnPERF's files need a place too: empty files take it) */
         return 0;
-    if (!more)
+    if (more < 0)
         return 1;
     if (!taken || taken + more > FW_SHARE) {           /* (counted up between the looks: a write waits in its thread) */
         store_wait(0);
@@ -1833,6 +1835,9 @@ static void key_poll(void)
         exit_code = 76; SET_QUIT(); key_down_at = 0.0;
     }
 }
+#if LNP_WASM
+int fw_host_asked(void) { key_poll(); return QUIT(); }
+#endif
 
 /* ================================================================ the controller map ============================ */
 /* A plain text file (--map): one line per control, "cc <ch 1-16> <num> enc|btn <name>" or "note <ch> <num> btn <name>".
@@ -2388,7 +2393,11 @@ int main(int argc, char **argv)
             hlog("NOT SAVED: the disk takes no flash.bin");
     }
 #if LNP_WASM
-    fw_close();
+    if (fw_close()) {
+        hlog("a worker of the firmware does not come back: ended without it");
+        fw_host_flush();
+        _exit(exit_code);
+    }
 #endif
     if (opt.shot)
         save_png_ppm(opt.shot, vibe_wasm_draw());

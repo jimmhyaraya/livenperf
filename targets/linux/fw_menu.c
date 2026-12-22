@@ -209,7 +209,7 @@ void *vibe_wasm_leds(void), *vibe_wasm_labels(void), *vibe_wasm_link(void);
 int fw_open(const char *path, const char *cache, int workers) { (void)path, (void)cache, (void)workers; return 0; }
 const char *fw_why(void) { return ""; }
 int fw_flows(void) { return 1; }
-void fw_close(void) {}
+int fw_close(void) { return 0; }
 void fw_look(vc_look *k)
 {
     memcpy(k, vibe_wasm_leds(), offsetof(vc_look, label));
