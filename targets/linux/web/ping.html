@@ -23,18 +23,19 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.4em .7e
 const $=i=>document.getElementById(i),wait=ms=>new Promise(r=>setTimeout(r,ms)),err=t=>{$('err').textContent=t};
 /* the limits: LIVEnPERF's busiest second is 121 messages (measured with lnp-host --ctlr-log, 22-dic-2026) */
 const PEAK=121,STEPS=[150,300,600,1200,2400,4800],LOAD=600;
-const LIM={med:['En reposo, lo normal (mediana)',3,8,' ms'],p99:['En reposo, 99 de cada 100 (99 %)',10,25,' ms'],lost:['Preguntas sin respuesta',0,0,''],up:['Atraso extra con luces y pantalla cambiando',2,10,' ms'],rate:['Mensajes de luces y pantalla por segundo sin atrasarse',5*PEAK-5,2*PEAK+58,'']};
+const LIM={med:['En reposo, lo normal (mediana)',3,8,' ms'],p99:['En reposo, 99 de cada 100 (99 %)',10,25,' ms'],p99b:['Con luces y pantalla cambiando, 99 de cada 100 (99 %)',10,25,' ms'],lost:['Preguntas sin respuesta',0,1,''],up:['Atraso extra con luces y pantalla cambiando',2,10,' ms'],rate:['Mensajes de luces y pantalla por segundo sin atrasarse',5*PEAK-5,2*PEAK+58,'']};
 const mark=(k,v)=>k==='rate'?(v>=LIM.rate[1]?'b':v>=LIM.rate[2]?'r':'m'):v<=LIM[k][1]?'b':v<=LIM[k][2]?'r':'m',W={b:'BUENO',r:'REGULAR',m:'MALO'};
 const row=(t,c,cls)=>{const r=document.createElement('tr');c.forEach((x,i)=>{const d=document.createElement(t);d.textContent=x;if(cls&&i===c.length-1)d.className=cls;r.append(d)});return r};
 const n1=x=>x.toFixed(1).replace('.',','),n0=x=>String(Math.round(x));
-$('lim').append(row('th',['Medida','Bueno','Malo']),...['med','p99','up'].map(k=>row('td',[LIM[k][0],'hasta '+LIM[k][1]+' ms','más de '+LIM[k][2]+' ms'])),row('td',[LIM.lost[0],'ninguna','una o más']),row('td',[LIM.rate[0]+' (LIVEnPERF usa '+PEAK+' en su peor segundo)','600 o más','menos de 300']));
+$('lim').append(row('th',['Medida','Bueno','Malo']),...['med','p99','up','p99b'].map(k=>row('td',[LIM[k][0],'hasta '+LIM[k][1]+' ms','más de '+LIM[k][2]+' ms'])),row('td',[LIM.lost[0],'ninguna','dos o más']),row('td',[LIM.rate[0]+' (LIVEnPERF usa '+PEAK+' en su peor segundo)','600 o más','menos de 300']));
 let midi=null,P=null,busy=false,got=null,stop='';
 const send=b=>{if(!stop)try{P.o.send(b)}catch(e){stop='No se pudo enviar al teclado: '+e.message}};
 const sx=(...b)=>send([0xF0,0,0x20,0x29,2,0x14,...b,0xF7]);
 /* the questions that Novation documents an answer for: a setting asked on channel 8 (answered on 7), and MIDI's identity */
 const ASK=[['ajuste del modo de los pads (B7 1D)',[0xB7,0x1D,0],b=>b[0]===0xB6&&b[1]===0x1D],['identidad MIDI',[0xF0,0x7E,0x7F,6,1,0xF7],b=>b[0]===0xF0&&b[1]===0x7E&&b[3]===6&&b[4]===2]];
 let Q=null;
-const ping=(ms=500)=>new Promise(r=>{const t0=performance.now(),k=setTimeout(()=>{got=null;r(-1)},ms);got=(b,t)=>{if(!Q[2](b))return;clearTimeout(k);got=null;r(Math.max(0,t-t0))};send(Q[1])});
+const ping=(ms=500)=>new Promise(r=>{const t0=performance.now(),k=setTimeout(()=>{got=null;r(-1)},ms);got=(b,t)=>{if(!Q[2](b)||t<t0-.2)return;clearTimeout(k);got=null;r(Math.max(0,t-t0))}   /* (an older one's answer, or one said twice: not this one's; Chrome rounds to 0.1 ms) */
+  ;send(Q[1])});
 async function settle(){await wait(300);for(let i=0,ok=0;i<60&&ok<5&&!stop;i++){const t=await ping(1000);ok=t>=0&&t<20?ok+1:0;await wait(20)}}   /* (what was on its way: out) */
 const stat=a=>{const g=a.filter(x=>x>=0).sort((x,y)=>x-y),q=p=>g.length?g[Math.min(g.length-1,Math.floor(p*g.length))]:NaN;return{n:a.length,lost:a.length-g.length,med:q(.5),p99:q(.99),max:g.length?g[g.length-1]:NaN}};
 /* the load: what LIVEnPERF sends, in its proportion (16 pads, 15 buttons, three lines and "show"), dim and not blinking */
@@ -56,13 +57,16 @@ async function measure(){
   R.bv=Math.min(LOAD,R.rate||STEPS[0]);end=load(R.bv);await wait(300);const b=await series(R.rate?500:60,'Con luces y pantalla cambiando:',60,92,!R.rate);R.br=end();R.b=stat(b);if(stop)return R;await settle();
   show('Un dibujo completo en la pantalla',94);R.d=await picture();
   return R}
-function report(R){const up=Math.max(0,R.b.med-R.a.med),lost=R.a.lost+R.b.lost,V=[['med',R.a.med,n1],['p99',R.a.p99,n1],['lost',lost,n0],['up',up,n1],['rate',R.rate,n0]],m=V.map(([k,v])=>mark(k,v)),worst=m.includes('m')?'m':m.includes('r')?'r':'b',last=R.s[R.s.length-1],top=R.rate===STEPS[STEPS.length-1];
+function report(R){const up=Math.max(0,R.b.med-R.a.med),lost=R.a.lost+R.b.lost,V=[['med',R.a.med,n1],['p99',R.a.p99,n1],['lost',lost,n0],['up',up,n1],['p99b',R.b.p99,n1],['rate',R.rate,n0]],m=V.map(([k,v])=>mark(k,v)),worst=m.includes('m')?'m':m.includes('r')?'r':'b',last=R.s[R.s.length-1],top=R.rate===STEPS[STEPS.length-1];
   const val=([k,v,f])=>(k==='rate'&&top?'más de ':'')+f(v)+LIM[k][3];
   $('tb').replaceChildren(row('th',['Medida','Resultado','']),...V.map((v,i)=>row('td',[LIM[v[0]][0],val(v),W[m[i]]],m[i])));
-  $('all').textContent=worst==='b'?'BUENO: la comunicación con el teclado no es un problema.':worst==='r'?'REGULAR: sirve, pero hay que mirarlo. Repite la medición una vez.':'MALO: repite la medición con otro cable. Si sale igual, se compara en la Orange Pi antes de decidir.';$('all').className=worst;
+  $('all').textContent=worst==='b'?'BUENO: la comunicación con el teclado no es un problema.':worst==='r'?'REGULAR: sirve, pero hay que mirarlo. Repite la medición una vez.':'MALO: repite la medición con otro cable. No es una falla para reclamar por sí sola: si sale igual, se compara en la Orange Pi.';$('all').className=worst;
   const cut=last.ok?'':last.x.lost||last.v===STEPS[0]?'Con '+last.v+' por segundo dejó preguntas sin contestar o se atrasó.':last.slow?'El Mac no alcanzó a mandar '+last.v+' por segundo: el límite es de Chrome, no necesariamente del teclado.':'Con '+last.v+' por segundo empezó a atrasarse.';$('why').textContent=cut;
   const s=(t,x)=>t+': '+x.n+' preguntas, mediana '+n1(x.med)+', 99 % '+n1(x.p99)+', máximo '+n1(x.max)+' ms, sin respuesta '+x.lost;
   $('out').value=['IDA Y VUELTA CON EL LAUNCHKEY, '+new Date().toLocaleString('es-CL'),'Teclado: '+P.i.name+' | pregunta: '+R.q,'Resultado: '+W[worst],'',...V.map((v,i)=>W[m[i]].padEnd(8)+LIM[v[0]][0]+': '+val(v)),'',s('Reposo',R.a),s('Con '+n0(R.br)+' mensajes por segundo',R.b),...R.s.map(x=>s('  a '+x.v+' por segundo (salieron '+n0(x.real)+')',x.x)+', al final '+n1(x.h.med)+' ms: '+(x.ok?'bien':x.slow?'el Mac no alcanzó':'se atrasa')),...(cut?[cut]:[]),R.d?s('Un dibujo completo de pantalla (dato para más adelante, sin nota)',R.d):'Un dibujo completo de pantalla: el teclado no confirmó que lo recibió (dato, no es falla)','Incluye Chrome y el Mac. No mide la lectura de las teclas. '+navigator.userAgent].join('\n');$('res').hidden=false}
+/* the keyboard as it was: at the end, and when the page is closed halfway */
+const home=()=>{for(const n of DRUM)send([0x99,n,0]);for(const c of BT)send([0xB0,c,0]);sx(4,0x20,0);send([0xB6,0x54,0]);send([0x9F,0x0C,0])};
+addEventListener('pagehide',()=>{if(busy&&P){stop='';home();stop='La página se cerró.'}});
 $('go').onclick=async()=>{if(busy)return;busy=true;stop='';err('');$('go').disabled=true;$('res').hidden=true;let R=null;
   try{if(!navigator.requestMIDIAccess)throw new Error('Este navegador no permite MIDI. Abre la página en Google Chrome.');
     try{midi=midi||await navigator.requestMIDIAccess({sysex:true})}catch(e){throw new Error('Chrome no dio permiso para usar el teclado. Acéptalo en el candado de la barra de direcciones y repite.')}
@@ -71,7 +75,7 @@ $('go').onclick=async()=>{if(busy)return;busy=true;stop='';err('');$('go').disab
     P={i,o};i.onmidimessage=e=>{if(got)got(e.data,e.timeStamp||performance.now())};midi.onstatechange=e=>{if(e.port.state==='disconnected'&&(e.port.id===i.id||e.port.id===o.id))stop='El teclado se desconectó durante la medición.'};
     const hid=()=>{if(document.hidden&&busy)stop='La página quedó al fondo y Chrome la frenó. Déjala al frente.'};document.addEventListener('visibilitychange',hid);
     $('run').hidden=false;send([0x9F,0x0C,127]);send([0xB6,0x1D,1]);send([0xB6,0x54,1]);sx(4,0x20,2);await wait(300);R=await measure();document.removeEventListener('visibilitychange',hid);
-    const why=stop;stop='';for(const n of DRUM)send([0x99,n,0]);for(const c of BT)send([0xB0,c,0]);send([0xB6,0x54,0]);send([0x9F,0x0C,0]);if(why)throw new Error(why+' No hay resultado: repite la medición.');report(R)
+    const why=stop;stop='';home();if(why)throw new Error(why+' No hay resultado: repite la medición.');report(R)
   }catch(e){err(e.message)}if(P)P.i.onmidimessage=null;got=null;show('',0);$('run').hidden=true;$('go').disabled=false;$('go').textContent='Medir otra vez';busy=false};
 $('copy').onclick=async()=>{const o=$('out'),b=$('copy');try{await navigator.clipboard.writeText(o.value)}catch(e){o.select();document.execCommand('copy')}b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar el resultado',1500)};
 </script></body></html>

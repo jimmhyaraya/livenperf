@@ -312,8 +312,9 @@ int main(int argc, char **argv)
     fprintf(f, "Launchkey round trip%s (targets/linux/lnp_ping.c; not the key scanning):\n", sim_per >= 0 ? ", SIMULATED" : "");
     fprintf(f, "  %sat rest, median               %.2f ms   (good to 3, bad over 8)\n", mark(r.med, 3, 8), r.med);
     fprintf(f, "  %sat rest, 99%%                  %.2f ms   (good to 10, bad over 25)\n", mark(r.p99, 10, 25), r.p99);
-    fprintf(f, "  %squestions without an answer   %d of %d\n", mark(r.lost + b.lost, 0, 0), r.lost + b.lost, r.n + b.n);
+    fprintf(f, "  %squestions without an answer   %d of %d\n", mark(r.lost + b.lost, 0, 1), r.lost + b.lost, r.n + b.n);
     fprintf(f, "  %slater with lights and texts   %.2f ms   (good to 2, bad over 10)\n", mark(up, 2, 10), up);
+    fprintf(f, "  %swith lights and texts, 99%%    %.2f ms   (good to 10, bad over 25)\n", mark(b.p99, 10, 25), b.p99);
     fprintf(f, "  %slights and texts a second     %s%d   (good from 600, bad under 300; LIVEnPERF's busiest second: 121)\n",
             mark(-best, -600, -300), best == STEPS[NSTEP - 1] ? "over " : "", best);
     say(f, "    at rest", r), fprintf(f, "\n    with %.0f a second", br), say(f, "", b), fputc('\n', f);
