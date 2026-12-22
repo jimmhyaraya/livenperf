@@ -91,6 +91,10 @@ SHIM_FAIL=1 SHIM_LOG="$O/w" host d 25 --fast; r=0; [ "$(tr '\n' ' ' < "$O/w")" =
 say $r "a write that fails: tried again, once ($(tr '\n' ' ' < "$O/w"))"
 rm -rf "$O/d" "$O/w"; cp -r "$O/base" "$O/d"; echo "4000 enc E4 1" > "$O/s"
 SHIM_FAIL=1 SHIM_LOG="$O/w" host d 5 --fast; r=0; [ "$(tail -1 "$O/w")" = ok ] || r=1; say $r "one that fails at the end: again before it ends"
+# a disk that hangs and gives no error: it ends all the same, and says so
+rm -rf "$O/d"; cp -r "$O/base" "$O/d"; echo "4000 enc E4 1" > "$O/s"
+r=0; SHIM_MS=20000 LNP_TEST_STUCK=2 timeout 12 env LD_PRELOAD="$O/f.so" "$BIN" --data "$O/d" --audio none --no-rt --seconds 5 --fast --script "$O/s" > "$O/log" 2>&1 || r=$?
+grep -q "NOT SAVED: the disk does not answer" "$O/log" || r=1; say $r "a disk that hangs: it ends, and says NOT SAVED"
 # a slow disk (0.6 s a write) while someone plays: every note on its time (in real time: 14 s)
 rm -rf "$O/d" "$O/w"; cp -r "$O/base" "$O/d"
 { echo "2000 enc E4 1"; t=6000; while [ $t -lt 13000 ]; do echo "$t midi 90 3c 7f"; echo "$((t + 60)) midi 80 3c 00"; t=$((t + 250)); done; } > "$O/s"

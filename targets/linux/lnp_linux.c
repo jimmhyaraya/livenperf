@@ -194,6 +194,20 @@ static void store_wait(const char *path)                 /* till path is written
     }
     pthread_mutex_unlock(&w_mu);
 }
+static int store_end(void)                               /* the last wait, with an end: a card that hangs and gives no error */
+{                                                        /* does not keep the box on. 0 all written */
+    const char *e = getenv("LNP_TEST_STUCK");            /* (tests: seconds) */
+    double till = now_s() + (e ? atof(e) : 60.0);
+    int left;
+    for (;;) {
+        pthread_mutex_lock(&w_mu);
+        left = w_q || w_now;
+        pthread_mutex_unlock(&w_mu);
+        if (!left || now_s() >= till)
+            return left;
+        usleep(5000);
+    }
+}
 static int store_put(const char *path, const void *d, int n)   /* 0 taken */
 {
     wjob *j = malloc(sizeof *j + (size_t)n), **p;
@@ -2142,7 +2156,10 @@ int main(int argc, char **argv)
                 lnp_power_off();
             else
                 vibe_wasm_event(VIBE_EV_SAVE, 0, 0, 0.0f, 0);
-            store_wait(0);
+            if (store_end()) {
+                hlog("NOT SAVED: the disk does not answer");
+                break;
+            }
             if (!__atomic_load_n(&w_fail, __ATOMIC_ACQUIRE))
                 break;
         }
