@@ -677,7 +677,8 @@ def not_found(up):
                         f"\n  MIDI inputs: {', '.join(names) if names else '(none)'}")
 
 
-FINISH_FIRST_MSG = ("this update was interrupted. Finish it with a LIVEnPERF package first. Once the keyboard starts, "
+FINISH_FIRST_MSG = ("this update was interrupted. Finish it with a LIVEnPERF package first "
+                    "(https://github.com/jimmhyaraya/livenperf/releases). Once the keyboard starts, "
                     "you can go back to the factory firmware. Nothing was sent.")
 
 
