@@ -2,32 +2,13 @@
 // The user kits (100) and the drum tunings (99) against the 2.5 firmware itself (the emulator's wasm), not the simulated unit: what the
 // KITS page sends, read back, after a reboot, and cut at every write.   node kits25emu.mjs livenperf.wasm
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { Link, splitFrames, bkList, bkRead, bkWrite, readInfo } from "../js/proto.js";
+import { bkWrite, readInfo } from "../js/proto.js";
+import { makeUnits } from "./emu-unit.mjs";
 import { Store } from "../js/store.js";
 import { SONG_LAY, SONG5, LNP } from "../js/format.js";
 import { KITS, TUNES, kitSlots, kitName, kitDrum, kitWithDrum, kitWithName, newKit, tuneRows, tuneBytes, tuneSig, tuningAt } from "../js/kits.js";
 if (!process.argv[2]) { console.error("kits25emu: livenperf.wasm of a 2.5 is needed"); process.exit(2); }
-const mod = await WebAssembly.compile(readFileSync(process.argv[2])), SZ = SONG_LAY[5].size;
-async function unit(nor = null) {
-  const imports = {}; for (const i of WebAssembly.Module.imports(mod)) if (i.kind === "function") (imports[i.module] ??= {})[i.name] = () => 0;
-  const ex = (await WebAssembly.instantiate(mod, imports)).exports; ex._initialize();
-  const flash = () => new Uint8Array(ex.memory.buffer, ex.web_nor(), ex.web_nor_size());
-  if (nor) flash().set(nor); else ex.web_nor_erase();
-  ex.web_master(700); ex.web_boot();
-  const run = (ms) => { for (let k = 0; k < ms * 44.1; k += 512) ex.web_render(512); };
-  run(3000);
-  const u = { puts: [], run };
-  const link = new Link((d) => {
-    new Uint8Array(ex.memory.buffer, ex.web_sysex_buf(), d.length).set(d);
-    const n = ex.web_sysex(d.length), out = n ? Uint8Array.from(new Uint8Array(ex.memory.buffer, ex.web_sysex_out(), n)) : [];
-    setTimeout(() => { for (const f of splitFrames(out)) link.receive(f); run(20); }, 0);
-  }, { timeout: 3000 });
-  u.rq = (r, o) => { if (r[0] === 36 && r[1][0] === 0) u.puts.push(r[1][1]); return link.request(r, { ...o, timeout: 3000 }); };   // (BK_PUT begin: id)
-  u.get = async (id) => { const it = (await bkList(u.rq)).find((x) => x.id === id); return it && it.len ? bkRead(u.rq, it) : new Uint8Array(0); };
-  u.reboot = () => { run(4000); return unit(Uint8Array.from(flash())); };
-  return u;
-}
+const unit = await makeUnits(process.argv[2]), SZ = SONG_LAY[5].size;
 const state = async (u) => {
   const b = await u.get(41), kits = kitSlots(await u.get(KITS.OBJ)), rows = tuneRows(await u.get(TUNES.OBJ));
   return { kits, banks: Array.from({ length: Math.floor(b.length / SZ) }, (_, k) => { const o = k * SZ, f = { kit: b[o + SONG5.dkit], row: b[o + TUNES.ROW], sig: b[o + TUNES.SIG] }; return b[o] === LNP.USED ? { kit: f.kit, v: tuningAt(f, rows)?.v ?? null } : null; }) };

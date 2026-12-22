@@ -204,8 +204,9 @@ for (const v of [0, 8, 16, 32, 40, 47]) {                        // rmt[54] alon
   say(!r.failed.length && x === v && y === v, `rmt[54] = ${v}`, `${x}, rebooted ${y}`);
 }
 { const m = new Map([[40, Uint8Array.from(A.get(40))]]); m.get(40)[R54] = 64; const u = await unit("2.4"); let e = null; try { await bkWrite(u.rq, 40, m.get(40)); } catch (er) { e = er; }
-  say(e && e.key === "invalid", "rmt[54] = 64 (2.5's language) is refused by the unit", e && e.key);
-  const r = await restore(u.rq, m, ["gSongs"]), x = (await objs(u)).get(40)[R54]; say(!r.failed.length && x === 0 && r.setTrimmed === "lang", "and restored without it, said", res(r)); }
+  const takes = !e, r = await restore(u.rq, m, ["gSongs"]), x = (await objs(u)).get(40)[R54];      // (a 2.5 with languages takes the bit)
+  if (takes) say((await objs(u)).has(99) && !r.failed.length && x === 64 && !r.setTrimmed, "rmt[54] = 64 (the language) is taken by a 2.5, and restored", `${x}; ${res(r)}`);
+  else { say(e.key === "invalid", "rmt[54] = 64 (2.5's language) is refused by the unit", e.key); say(!r.failed.length && x === 0 && r.setTrimmed === "lang", "and restored without it, said", res(r)); } }
 
 console.log("\n== a2) the tuning bytes (song record 199, 200) on a unit without that row");
 {
