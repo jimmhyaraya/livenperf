@@ -275,8 +275,8 @@ Holding HOME for 3 seconds on the STAGE screen switches between REHEARSAL (REH, 
   After a reset that is not a power-off (the watchdog or a fault), it comes back at once on the song
   and part it was playing, in the same mode, stopped, and shows RESUMED (once: a second reset
   within 10 s gives the usual start).
-  At power-on in REHEARSAL the STAGE screen opens with the setlist's first song (empty setlist:
-  the first stored song). Changes not saved into a song are not brought back.
+  At power-on in REHEARSAL the STAGE screen opens with the bank played last (after about 4 s on it,
+  stopped; if it is gone, the setlist's first bank, or the first stored one). Changes not saved into a song are not brought back.
   Holding HOME for 3 seconds goes back to REHEARSAL, on the STAGE screen.
   If the loaded song has unsaved changes when asking for SHOW, "NOT SAVED" appears:
   GLO saves and enters SHOW, EDIT discards (the saved song comes back) and enters, HOME cancels.
