@@ -282,6 +282,10 @@ static void case_buttons_pages(void)
         knob(3, 1);
         p2 = ui.page;
         knob(3, -1);
+        if (X[i].fam == FAM_GLO) {                       /* (2.3: on GLO < > are not the pages: they stay) */
+            CHECK("SMK-BT-11", p1 == pg, "> on GLO: the page stays (%u -> %u)", pg, p1);
+            continue;
+        }
         CHECK("SMK-BT-11", p1 == p2, "> turns the page as K3 (> %u, K3 %u)", p1, p2);
         CHECK("SMK-BT-11", lnp_cur == 0u || 1, "");
     }
@@ -1156,6 +1160,7 @@ static void case_bmap(void)
             for (tries = 0; tries < 3u && strcmp(lnp_view.col[3].val, "LEARN"); tries++) { knob(8, -1); capture(); }
         }
         press(PARA);
+        press(PARA);                                     /* (2.3: LEARN asks: PARA again) */
         cal_on = 0;
         frames(10);
         CHECK("SMK-BM-7", panel.btn[B_FX] == ARP && panel.btn[B_ARP] == FXB, "LEARN: FX <- ARP button, ARP <- FX button "
