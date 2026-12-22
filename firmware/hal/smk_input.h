@@ -511,11 +511,8 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
             smk__extq(SMK_EXT_DAW + pad, vel);
             return;
         }
-        if ((smk_pad_pick >> pad) & 1u) {
-            smk_pick_hits |= (uint16_t)(1u << pad);
-            smk_pick_ms = fm1_ms;                     /* (LIVEnPERF 2.1: the hit's ms, the TAP pad's: lnp_pads.c) */
-            return;
-        }
+        if ((smk_pad_pick >> pad) & 1u)
+            return;                                   /* (LIVEnPERF 2.5: smk__pad_fn's, below) */
         if ((smk_pad_drums || smk_pad_steps) && !smk_pad_piano && !smk_pad_grid) {   /* DRUM KIT / STEPS: no note key */
             n = smk_pad_steps ? SMK_EXT_STEP + pad : SMK_EXT_PAD + SMK_WHITE_OF_PAD(pad);
             smk_pad_note[pad] = (uint8_t)n;
@@ -548,6 +545,51 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
     fm1_in.notes = fm1_in.knotes | fm1_in.pnotes | SMK_TKEYS;
 }
 
+/* LIVEnPERF 2.5 (from the Yei Edition's 0.6, on a player's report): a pad as a function button (smk_pad_pick) switched two
+ * or three times for one press, the finger's tremble round SMK_PAD_OFF. One press = one hit: down over base + SMK_FN_ON
+ * (SMK_FN_SPR for 150 ms after a release: the rubber springs back) for 3 samples, up under base + SMK_FN_OFF for 29 ms in
+ * a row, no second hit within 91 ms (two taps 120 ms apart are two). smk_pick_ms: when the finger touched (over
+ * SMK_FN_AT), soft or hard, for TAP; a finger that rested on the pad longer than SMK_FN_AGO: the threshold's. Every pad,
+ * always: one held while its job changes gives nothing till it is let go. The pads' notes: smk__pad's, as they were */
+#define SMK_FN_ON 64u
+#define SMK_FN_SPR 96u
+#define SMK_FN_OFF 40u
+#define SMK_FN_AT 24u
+#define SMK_FN_DN 3u              /* samples, 2.4 ms apart */
+#define SMK_FN_UP 12u
+#define SMK_FN_LOCK 38u
+#define SMK_FN_AGO 28u
+#define SMK_FN_GAP 8u             /* at rest that end a touch (a landing's bounce: fewer) */
+#define SMK_FN_SPRN 62u
+static struct { uint8_t st, lock, age, gap, spr; } smk_fn[SMK_NPAD];   /* st: 0x80 down | samples towards the other */
+static void smk__pick(uint32_t p, uint32_t ago)
+{
+    if (!((smk_pad_pick >> p) & 1u) || smk_pad_daw)
+        return;
+    smk_pick_hits |= (uint16_t)(1u << p);
+    smk_pick_ms = fm1_ms - ago;                       /* (LIVEnPERF 2.1: the hit's ms, the TAP pad's: lnp_pads.c) */
+}
+static void smk__pad_fn(uint32_t p, uint32_t raw, uint32_t base)
+{
+    uint32_t st = smk_fn[p].st, down = st & 0x80u, gap = smk_fn[p].gap, age = smk_fn[p].age, spr = smk_fn[p].spr;
+    if (smk_fn[p].lock)
+        smk_fn[p].lock--;
+    gap = raw > base + SMK_FN_AT ? 0u : gap < 255u ? gap + 1u : 255u;
+    age = gap >= SMK_FN_GAP || (!age && gap) ? 0u : age < 255u ? age + 1u : 255u;
+    spr = down ? SMK_FN_SPRN : spr ? spr - 1u : 0u;
+    smk_fn[p].gap = (uint8_t)gap, smk_fn[p].age = (uint8_t)age, smk_fn[p].spr = (uint8_t)spr;
+    if (down ? raw >= base + SMK_FN_OFF : raw <= base + (spr ? SMK_FN_SPR : SMK_FN_ON)) {
+        st = down;
+    } else if ((++st & 0x7Fu) >= (down ? SMK_FN_UP : SMK_FN_DN)) {
+        st = down ^ 0x80u;
+        if (st && !smk_fn[p].lock) {
+            smk_fn[p].lock = SMK_FN_LOCK;
+            smk__pick(p, (age > SMK_FN_AGO ? SMK_FN_DN : age) * 12u / 5u);
+        }
+    }
+    smk_fn[p].st = (uint8_t)st;
+}
+
 static void smk__pad(uint32_t p, uint32_t raw)
 {
     uint32_t base = fm1_in.pad_base[p], st = fm1_in.pad_st[p];
@@ -558,6 +600,7 @@ static void smk__pad(uint32_t p, uint32_t raw)
                 smk_t_pon = (uint16_t)(smk_t_pon | 1u << p);
                 smk_t_pstart[p] = fm1_ticks();
                 fm1_in.pad_st[p] = 0x80;
+                smk__pick(p, 0);
                 smk__padq(p, smk_t_pvel);
             }
             fm1_in.pad_press[p] = smk_t_ppress;
@@ -571,6 +614,7 @@ static void smk__pad(uint32_t p, uint32_t raw)
     }
 #endif
     fm1_in.pad_raw[p] = (uint16_t)raw;
+    smk__pad_fn(p, raw, base);                              /* (LIVEnPERF 2.5) */
     if (st == 0u) {
         if (raw > base + SMK_PAD_ON) {
 #if defined(LNP_TEST) && LNP_TEST
@@ -772,7 +816,7 @@ static void fm1_led_key(uint32_t id, int on)
 }
 
 /* fm1_adc.h stand-ins for main.c: the battery comes from mux C; the FM-1's MASTER pot is a knob here, as a
- * virtual pot (0..1023, 24 a detent; starts at 724: SLOOP's master_q12 2048, as before) */
+ * virtual pot (0..1023, 24 a detent; starts at 724: SLOOP's master_q12 2048, as before; LIVEnPERF 2.5: kept, ui.c vol_put) */
 enum { FM1_ADC_BATT = 3, FM1_ADC_MASTER = 4 };
 #define SMK_ENC_MASTER 0u          /* K1 (LIVEnPERF: where the FM-1's MASTER is, Jim 2026-12-08) */
 static int32_t smk_master = 724;

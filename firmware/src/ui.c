@@ -1028,6 +1028,35 @@ typedef struct {
     uint8_t lnx[4];                                  /* (LIVEnPERF 1.1) GLO > SETUP NAMES (lnp_names.h lnx_put) */
     uint8_t vel2[VEL2_LEN];                          /* (LIVEnPERF 1.2) VELO's curve per engine (lnp_vel.h vel_put2) */
 } side_rec_t;
+#if BOARD_SMK37
+/* (LIVEnPERF 2.5, the player's report) the volume, kept: the SMK-37's knob is endless, it started at 724 of 1023 at every
+ * power-on. Under 10 % it is not kept (turned down before the power-off: not a silent unit at the next). 2.4 and before
+ * do not read these bytes, and write zeros there: 724 again */
+#define VOL_MK 0xA0u                                     /* | the two high bits, the low eight, their sum's complement */
+#define VOL_MIN 102
+static int16_t vol_kept = 724;                           /* as the flash has it */
+UI_SMALL static void vol_put(uint8_t *b, int32_t v)
+{
+    if (v < VOL_MIN)
+        v = vol_kept;
+    b[0] = (uint8_t)(VOL_MK | (uint32_t)v >> 8), b[1] = (uint8_t)v, b[2] = (uint8_t)~(b[0] + b[1]);
+}
+UI_SMALL static void vol_take(const uint8_t *b)
+{
+    int32_t v = (int32_t)((b[0] & 3u) << 8 | b[1]);
+    if ((b[0] & 0xFCu) == VOL_MK && b[2] == (uint8_t)~(b[0] + b[1]) && v >= VOL_MIN)
+        smk_master = v, vol_kept = (int16_t)v;
+}
+/* turned, and still for 1.5 s: written with the settings when quiet (project.c sections_flush) */
+UI_SMALL static uint32_t vol_poll(void)
+{
+    static int32_t at = -1;
+    static uint32_t t0;
+    if (smk_master != at)
+        at = smk_master, t0 = fm1_ms;
+    return at != vol_kept && at >= VOL_MIN && fm1_ms - t0 >= 1500u;
+}
+#endif
 UI_SMALL static void side_fill(side_rec_t *r)                /* what the settings' side record holds now */
 {
     memset(r, 0, sizeof *r);
@@ -1039,6 +1068,9 @@ UI_SMALL static void side_fill(side_rec_t *r)                /* what the setting
     vel_put(r->vel);
     lnx_put(r->lnx);
     vel_put2(r->vel2);
+#if BOARD_SMK37
+    vol_put(r->vel2 + VEL2_VOL, smk_master);         /* (LIVEnPERF 2.5) */
+#endif
 }
 UI_SMALL static void side_take(side_rec_t *r)                /* a side record read back: what checks out (theme, favourites) */
 {
@@ -1051,6 +1083,9 @@ UI_SMALL static void side_take(side_rec_t *r)                /* a side record re
     (void)vel_take(r->vel);                          /* (LIVEnPERF 1.1: an older record has none) */
     lnx_take(r->lnx);
     (void)vel_take2(r->vel2);                        /* (LIVEnPERF 1.2: the curves per engine, over 1.1's one) */
+#if BOARD_SMK37
+    vol_take(r->vel2 + VEL2_VOL);                    /* (LIVEnPERF 2.5) */
+#endif
 }
 /* the PRESETS list: the favourites, then every factory sound by kind, then the user presets */
 UI_SMALL static uint32_t preset_pos(uint32_t *total)
