@@ -1025,13 +1025,45 @@ static void dust_process(int32_t *l, int32_t *r, uint32_t n)
     }
 }
 
+/* LIVEnPERF 2.5 (Auditor): with the FILTER on, a mix past +-140000 (layers, the drums over them) was clipped here; the
+ * limiter alone brings it down clean. Now such a block runs scaled down by 1 << djf_sh (its states too), up to
+ * +-1120000, back up once they fit twice over. Not always at half as tflt_run: 6 dB more noise, up to 18 dB on a quiet
+ * high-passed mix. A mix within the room: the same samples */
+#define DJF_ROOM 140000
+static uint8_t djf_sh;
 static void djf_process(int32_t *l, int32_t *r, uint32_t n)
 {
     tsvf_t c;
-    if (!djf_block(&djf, song.g[G_FILT], &c, 40))
+    uint32_t i, sh = djf_sh;
+    int32_t pk = 0, zk = 0, a;
+    if (!djf_block(&djf, song.g[G_FILT], &c, 40)) {
+        djf_sh = 0;
         return;
+    }
+    for (i = 0; i < n; i++) {
+        a = l[i] < 0 ? -l[i] : l[i], pk = a > pk ? a : pk;
+        a = r[i] < 0 ? -r[i] : r[i], pk = a > pk ? a : pk;
+    }
+    for (i = 0; i < 4u; i++)
+        a = djf.z[i >> 1][i & 1u], a = a < 0 ? -a : a, zk = a > zk ? a : zk;
+    while (sh < 3u && (pk >> sh) > DJF_ROOM)
+        sh++;
+    if (sh == djf_sh && sh && (pk >> sh) < DJF_ROOM / 4 && zk < DJF_ROOM / 4)
+        sh--;
+    if (sh != djf_sh)                                   /* (the states with it) */
+        for (i = 0; i < 4u; i++) {
+            int32_t *z = &djf.z[i >> 1][i & 1u];
+            *z = sh < djf_sh ? *z * 2 : *z >> (sh - djf_sh);
+        }
+    djf_sh = (uint8_t)sh;
+    if (sh)
+        for (i = 0; i < n; i++)
+            l[i] >>= sh, r[i] >>= sh;
     djf_run(&djf, &c, l, n, 0);
     djf_run(&djf, &c, r, n, 1);
+    if (sh)
+        for (i = 0; i < n; i++)
+            l[i] *= 1 << sh, r[i] *= 1 << sh;
 }
 
 #include "punch.c"            /* PUNCH-IN FX on the whole mix (FX held + a white key) */
