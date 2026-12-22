@@ -1,53 +1,53 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=6712db22";
-import { Store } from "./store.js?v=6712db22";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=6712db22";
+import { STR } from "./i18n.js?v=464e4de9";
+import { Store } from "./store.js?v=464e4de9";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=464e4de9";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=6712db22";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=6712db22";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=6712db22";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=6712db22";
-import * as PT from "./transport.js?v=6712db22";
-import { playPanel } from "./play.js?v=6712db22";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=464e4de9";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=464e4de9";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=464e4de9";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=464e4de9";
+import * as PT from "./transport.js?v=464e4de9";
+import { playPanel } from "./play.js?v=464e4de9";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=6712db22";
-import * as BK from "./backup.js?v=6712db22";
-import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js?v=6712db22";
-import { USER_KINDS } from "./soundfile.js?v=6712db22";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=6712db22";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=6712db22";
-import * as EX from "./examples.js?v=6712db22";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=6712db22";
-import { FM6 } from "./fm6.js?v=6712db22";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=6712db22";
+import * as PG from "./patgrid.js?v=464e4de9";
+import * as BK from "./backup.js?v=464e4de9";
+import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js?v=464e4de9";
+import { USER_KINDS } from "./soundfile.js?v=464e4de9";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=464e4de9";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=464e4de9";
+import * as EX from "./examples.js?v=464e4de9";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=464e4de9";
+import { FM6 } from "./fm6.js?v=464e4de9";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=464e4de9";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=6712db22";
-import * as VZ from "./viz.js?v=6712db22";
-import { libWrap } from "./libpanel.js?v=6712db22";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=6712db22";
-import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=6712db22";
-import { Community, NOTES_MAX } from "./community.js?v=6712db22";
-import { COMMUNITY } from "./community-config.js?v=6712db22";
-import * as GL from "./glo.js?v=6712db22";
-import { helpIcon, helpClose } from "./help.js?v=6712db22";
-import { DEV_STR } from "./i18n-device.js?v=6712db22";
+import { SoundEditor, groupsFor } from "./sound.js?v=464e4de9";
+import * as VZ from "./viz.js?v=464e4de9";
+import { libWrap } from "./libpanel.js?v=464e4de9";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=464e4de9";
+import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=464e4de9";
+import { Community, NOTES_MAX } from "./community.js?v=464e4de9";
+import { COMMUNITY } from "./community-config.js?v=464e4de9";
+import * as GL from "./glo.js?v=464e4de9";
+import { helpIcon, helpClose } from "./help.js?v=464e4de9";
+import { DEV_STR } from "./i18n-device.js?v=464e4de9";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=6712db22";
+import { PED_STR } from "./i18n-pedals.js?v=464e4de9";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=6712db22";
+import { SETLIB_STR } from "./i18n-setlib.js?v=464e4de9";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=6712db22";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=6712db22";
+import { SND_STR } from "./i18n-sounds.js?v=464e4de9";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=464e4de9";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
-import { KIT_STR } from "./i18n-kits.js?v=6712db22";
-import { kitsPage } from "./kitspage.js?v=6712db22";
-import { LANG_STR } from "./i18n-lang.js?v=6712db22";
-import { langCard } from "./langcard.js?v=6712db22";
+import { KIT_STR } from "./i18n-kits.js?v=464e4de9";
+import { kitsPage } from "./kitspage.js?v=464e4de9";
+import { LANG_STR } from "./i18n-lang.js?v=464e4de9";
+import { langCard } from "./langcard.js?v=464e4de9";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.37.11";
+export const EDITOR_VERSION = "0.37.12";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -101,7 +101,7 @@ async function namesWrite() {
 // A unit of 2.1 or later (its identity, FM-1_5672nn with nn >= 10) is always in the bank words and in the preset words
 // (2.4, Jim) with no unit connected (the first visit, a file opened) the words are those of the published firmware, never 1.x's: a unit
 // that says it is older keeps its own while it is connected and after (lastRel). major * 10 + minor
-const PUBLISHED = 24;
+const PUBLISHED = 25;
 let lastRel = PUBLISHED;
 const relOf = () => {
   if (typeof dev === "undefined" || !dev) return lastRel;
@@ -338,11 +338,10 @@ async function connect(how) {
     const onLost = () => { dev = null; glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
-    const demoFw = new URLSearchParams(location.search).get("fw") || "2.4";   // (the demo is the published firmware; ?demo&fw=0.9 and on: an older one)
+    const demoFw = new URLSearchParams(location.search).get("fw") || "2.5";   // (the demo is the published firmware; ?demo&fw=0.9 and on: an older one)
     const demo2 = parseFloat(demoFw) >= 2.4;                  // (its engines and preset names are the firmware's)
     dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn wait"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2", "2.4", "2.5"].includes(demoFw), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5, "2.4": 5, "2.5": 5 }[demoFw] || 0, kits: demoFw === "2.5" && "demo", vel: ["2.0", "2.1", "2.2", "2.4", "2.5"].includes(demoFw), engines: new URLSearchParams(location.search).get("engines") || (demo2 ? "all" : null), presets: demo2 ? DEMO_PRESETS : null });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
-    if (how === "demo" && demoFw === "2.5") dev.id = { text: "FM-1_567250", model: "FM-1", version: 567250 };   // (2.5: the user drum kits, no firmware yet)
-    if (how === "demo" && demoFw === "2.4") { const m = new URLSearchParams(location.search).get("board") === "1" ? "SMK-37" : "FM-1"; dev.id = { text: m + "_567240", model: m, version: 567240 }; }   // (2.4: BANK#)
+    if (how === "demo" && (demoFw === "2.5" || demoFw === "2.4")) { const m = new URLSearchParams(location.search).get("board") === "1" ? "SMK-37" : "FM-1", v = demoFw === "2.5" ? 567250 : 567240; dev.id = { text: m + "_" + v, model: m, version: v }; }   // (2.4: BANK#; 2.5: the user drum kits)
     if (how === "demo" && demoFw === "2.2") dev.id = { text: "FM-1_567220", model: "FM-1", version: 567220 };   // (2.2: BANK ORDER)
     if (how === "demo" && demoFw === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
     if (how === "demo" && demoFw === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
