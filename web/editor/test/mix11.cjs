@@ -12,7 +12,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
     const p = await b.newPage(); p.on("pageerror", (e) => errs.push(e.message));
     p.answers = []; p.dialogs = [];
     p.on("dialog", (d) => { p.dialogs.push(d.message()); const a = p.answers.shift(); if (a === false) d.dismiss(); else d.accept(a === undefined || a === true ? undefined : a); });
-    await p.goto("http://localhost:8766/editor/?demo" + q); await p.waitForTimeout(1500);
+    await p.goto("http://localhost:8766/editor/?demo&fw=0.9" + q); await p.waitForTimeout(1500);
     await p.click('button[data-tab="set"]'); await p.waitForTimeout(500);
     return p;
   };
