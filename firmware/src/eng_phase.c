@@ -134,6 +134,10 @@ static inline __attribute__((always_inline)) int32_t pd_glide(const pd_t *a, con
     uint32_t w = b->w, pd = 65535u, x, pk;
     if (w > 4u) {                                            /* RESONANCE */
         pd_t c;
+        if (b->rez - a->rez + 2340u > 4680u) {               /* (QA S25-01) over a quarter turn of the core in a block: */
+            int32_t s = pd_wave(a, ph);                      /* swept, a chirp (a note repeated); faded instead */
+            return s + (((pd_wave(b, ph) - s) * i) >> CTL_LOG2);
+        }
         c.w = w, c.x = 0, c.rez = pd_lerp(a->rez, b->rez, i);
         return pd_wave(&c, ph);
     }
