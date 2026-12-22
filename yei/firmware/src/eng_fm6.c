@@ -32,12 +32,42 @@
  *
  * State: per voice an fm6_note_t (in the part's engine memory as PHYS's slots, engines.c eng_mem; fm6_note_of:
  * voice_t.s[] is too small), per part the patch, the patch through the macros (fm6_eff, rebuilt in the audio ISR when either
- * changes) and the LFO (once a block). */
+ * changes) and the LFO (once a block).
+ *
+ * LIVEnPERF Yei Edition (YEI_LEAN, engines.c): J-DX7, the panel yei_panels_dx7.c. The same core and the same patch
+ * format, with the Yei's own factory patches and presets (yei_dx7_patches.h, tools/gen_yei_dx7.py: none of Felucca's
+ * F1..F8 is in the Yei build) and the macros a panel of knobs, faders and pads wants:
+ *   ALG   1..32, the algorithm itself (a preset holds its patch's)
+ *   FB    0..7, the feedback itself (a preset holds its patch's)
+ *   MLVL MRAT MEG DTUN  as above (TIMBRE, MOD RATIO, MOD TIME, DETUNE on the panel)
+ *   VMOD  added to the velocity sensitivity of every operator (carriers: the level, modulators: the brightness)
+ *   SLOT  the preset's patch, F1..F64 (the panel never shows it); OWN and B1..B32 as above
+ *   ATK DEC SUS REL (the faders, the ENV page's knobs)  the carriers' envelopes, from the patch's own: ATK 0 = the
+ *         patch's attack, up to slower; DEC and REL 64 = the patch's, below faster, above slower; SUS 64 = the patch's
+ *         sustain level, below towards silence, above towards a held note (fm6_yei_eg)
+ *   P_ED_FX  (unused by Felucca, as J-MINI's PW) the operators switched off, bit n - 1 = operator n (the OP pads)
+ *   LFO > SHP (P_LD_SHP, the panel's VIBRATO)  the track LFO as vibrato, smooth and in cents (fm6_render); the
+ *         feedback no longer moves with SHP
+ *   the mod wheel: vibrato, a sine of its own (5.5 Hz, +-50 cents at 127, as voice.c gives the Yei's other synths)
+ *   velocity: the voice's (v->vel: through the synth's VELOCITY curve, yei_velo.h), not the key's
+ *   OSC KEY SYNC (the patch's FP_OKS, which Felucca's FM6 does not read): on, every key starts the six phases
+ *         again, also a key played over its own tail (the same voice, voice.c voice_alloc), so a repeated note of a
+ *         patch with detuned carriers sounds each time as the first; off, a voice still sounding keeps its phases (no
+ *         cut: the slow attacks, the free-running leads) (fm6_note_on)
+ *   a voice the editor sends to a track, or a SLOT turned: ALG and FB take that patch's (fm6_yei_own)
+ * Eight voices (NVOICE); the level of each preset and the rest of its sound (LFO, glide ..: DX7_LV, DX7_X) are set
+ * with its patch (fm6_track_loaded). */
 #include "fm6_core.c"
-#include "felucca_fm6.h"         /* tools/gen_fm6_patches.py: FM6_INIT, FM6_FACTORY[] */
-
 #define ENGI_FM6 12u             /* engines.c ENGINES[] (append-only) */
+#if YEI_LEAN
+#include "yei_dx7_patches.h"     /* tools/gen_yei_dx7.py: FM6_INIT, FM6_FACTORY[], DX7_PRESETS[], DX7_LV[], DX7_X[] */
+#define FM6_POLY 8               /* engine_t.poly: every voice of the part */
+#define FM6_NK 11u               /* what fm6_sync makes the patch from: E0..E6, ATK DEC SUS REL */
+#else
+#include "felucca_fm6.h"         /* tools/gen_fm6_patches.py: FM6_INIT, FM6_FACTORY[] */
 #define FM6_POLY 6               /* engine_t.poly */
+#define FM6_NK 7u                /* E0..E6 */
+#endif
 #define FM6_OWN FM6_NFACTORY     /* SLOT: the track's own patch (F1..F8 before it) */
 #define FM6_NBANK 32u            /* SLOT: B1..B32 after OWN, the voice bank (fm6_vbank.c) */
 #define FM6_PACKED 128u
@@ -50,11 +80,17 @@ static uint8_t fm6_own_ok;                       /* bit tr: fm6_own[tr] holds it
 static struct {                                  /* the patch through the macros: the audio ISR's copy */
     uint8_t p[FP_SIZE + 1u];
     uint8_t gen, alg, fb, ok;
-    int16_t e[7];                                /* P_E0..P_E6 it was made with */
+    int16_t e[FM6_NK];                           /* P_E0..P_E6 (Yei: and ATK DEC SUS REL) it was made with */
     int32_t dt[6];                               /* DTUN: per operator, Q24 log2 */
 } fm6_eff[NTRK];
 static fm6_lfo_t fm6_lfo[NTRK];
 static int32_t fm6_lfo_v[NTRK], fm6_lfo_d[NTRK]; /* this block's LFO value and delay (Q24) */
+#if YEI_LEAN
+static uint32_t fm6_vib_ph[NTRK];                /* the mod wheel's vibrato: its phase, this block's pitch (Q24 log2) */
+static int32_t fm6_vib[NTRK];
+static uint8_t fm6_off[NTRK];                    /* this block's operators off, bit k as the patch counts (the sixth first) */
+static uint8_t fm6_off_t[NTRK];                  /* blocks since they changed, counted down from 2 (fm6_done) */
+#endif
 ENG_MEM_FITS("FM6", sizeof(fm6_note_t) * FM6_POLY);
 /* the voice bank (fm6_vbank.c; in the pool, zeroed at boot: no bank without the store) */
 static uint32_t fm6_bank_used __attribute__((section(".pool")));   /* bit k: B k+1 holds a voice */
@@ -216,18 +252,47 @@ static void fm6_adopt(uint32_t tr)
     fm6_slot[tr] = (uint8_t)s;
 }
 
-/* a factory sound load put a SLOT value in (a preset, an engine change): its patch (OWN: the patch stays) */
+/* a factory sound load put a SLOT value in (a preset, an engine change): its patch (OWN: the patch stays).
+ * Yei Edition: and the rest of that preset's sound, which preset_t has no room for: its level (DX7_LV, as loud as
+ * J-106's median: tests/yei_dx7_test.c) and up to four more track parameters (DX7_X: the LFO, glide, spread ..), as
+ * engines.c yei_preset_x does for the other synths (ui.c apply_preset_rec calls this just before it, after the preset's
+ * own values and the defaults of every other one; a user's version or a J-FAV slot is loaded over it) */
 static void fm6_track_loaded(const track_t *t)
 {
     uint32_t tr = (uint32_t)(t - trk);
     if (tr < NTRK && t->eng_req == ENGI_FM6) {
         fm6_own_ok &= (uint8_t)~(1u << tr);
-        if (t->p[P_E7] >= 0 && t->p[P_E7] < (int32_t)FM6_NFACTORY)
+        if (t->p[P_E7] >= 0 && t->p[P_E7] < (int32_t)FM6_NFACTORY) {
             fm6_load_slot(tr, (uint32_t)t->p[P_E7]);
-        else
+#if YEI_LEAN
+            {
+                const yei_px_t *x = &DX7_X[t->p[P_E7]];
+                int16_t *p = trk[tr].p;
+                uint32_t i;
+                p[P_LEVEL] = DX7_LV[t->p[P_E7]];
+                for (i = 0; i + 1u < 8u; i += 2u) {
+                    int32_t id = x->x[i] - 1;
+                    if (id >= 0 && id < P_E0)
+                        p[id] = x->x[i + 1u];
+                }
+            }
+#endif
+        } else {
             fm6_adopt(tr);
+        }
     }
 }
+
+#if YEI_LEAN
+/* Yei Edition: ALG and FB are the values themselves, so a patch put into a track from outside a preset (SLOT turned by
+ * the editor or MIDI, a voice sent by the editor: editor_fm6.c) brings its own */
+static void fm6_yei_own(uint32_t tr)
+{
+    tr %= NTRK;
+    trk[tr].p[P_E0] = (int16_t)((fm6_patch[tr][FP_ALG] & 31u) + 1u);
+    trk[tr].p[P_E1] = (int16_t)(fm6_patch[tr][FP_FB] & 7u);
+}
+#endif
 
 /* power-on: every track the init voice (what a project stores for the tracks that never played FM6) */
 static void fm6_init(void)
@@ -270,33 +335,70 @@ static void fm6_poll(void)
         }
         if (fm6_load_slot(tr, (uint32_t)s))                  /* a bank slot without a voice: SLOT back */
             trk[tr].p[P_E7] = (int16_t)(fm6_slot[tr] <= FM6_OWN + FM6_NBANK ? fm6_slot[tr] : FM6_OWN);
+#if YEI_LEAN
+        else
+            fm6_yei_own(tr);
+#endif
     }
 }
 
 /* -------------------------------------------------------------- macros --- */
+#if YEI_LEAN
+/* Yei Edition: a carrier's envelope through the faders, a = ATK DEC SUS REL (0..127; 0 64 64 64 leave op as the patch
+ * has it). ATK: R1 down to 72 steps slower (never under 16, a few seconds); DEC: R2 and R3 up to 40 steps faster or
+ * slower; SUS: L3 from the patch's down (0.75 dB a step of the level, 42 dB over the fader's lower half, silence at
+ * the bottom) or up to 99, L2 never under it (at the top the note holds at full level); REL: R4 up to 40 steps faster
+ * or slower (never under 28, about ten seconds to silence: a voice must end) */
+static void fm6_yei_eg(uint8_t *op, const int16_t *a)
+{
+    int32_t atk = clamp(a[0], 0, 127) * 72 / 127, dec = (clamp(a[1], 0, 127) - 64) * 40 / 64,
+            sus = clamp(a[2], 0, 127) - 64, rel = (clamp(a[3], 0, 127) - 64) * 40 / 64, l3 = op[FP_L1 + 2];
+    if (atk && op[FP_R1] > 16)
+        op[FP_R1] = (uint8_t)clamp(op[FP_R1] - atk, 16, 99);
+    op[FP_R1 + 1] = (uint8_t)clamp(op[FP_R1 + 1] - dec, 0, 99);
+    op[FP_R1 + 2] = (uint8_t)clamp(op[FP_R1 + 2] - dec, 0, 99);
+    if (rel < 0 || op[FP_R1 + 3] > 28)
+        op[FP_R1 + 3] = (uint8_t)clamp(op[FP_R1 + 3] - rel, rel < 0 ? 0 : 28, 99);
+    l3 = sus >= 0 ? l3 + (99 - l3) * sus / 63 : sus <= -64 ? 0 : clamp(l3 + sus * 56 / 64, 0, 99);
+    op[FP_L1 + 2] = (uint8_t)l3;
+    if (sus > 0 && op[FP_L1 + 1] < l3)                      /* (raised over the decay's first level: that one too) */
+        op[FP_L1 + 1] = (uint8_t)l3;
+}
+#endif
+
 /* the patch through E0..E6 (audio ISR; cheap when nothing changed) */
 static void fm6_sync(const track_t *t)
 {
     uint32_t tr = (uint32_t)(t - trk), k, j, car, n = 0;
-    const int16_t *e = &t->p[P_E0];
+    int16_t e[FM6_NK];
     int32_t meg, step;
     if (tr >= NTRK)
         return;
+    for (k = 0; k < 7u; k++)
+        e[k] = t->p[P_E0 + k];
+#if YEI_LEAN
+    for (k = 0; k < 4u; k++)
+        e[7u + k] = t->p[P_ATK + k];
+#endif
     if (fm6_eff[tr].ok && fm6_eff[tr].gen == fm6_pgen[tr]) {
-        for (k = 0; k < 7u && fm6_eff[tr].e[k] == e[k]; k++)
+        for (k = 0; k < FM6_NK && fm6_eff[tr].e[k] == e[k]; k++)
             ;
-        if (k == 7u)
+        if (k == FM6_NK)
             return;
     }
     fm6_eff[tr].gen = fm6_pgen[tr];
     memcpy(fm6_eff[tr].p, fm6_patch[tr], FP_SIZE);
-    for (k = 0; k < 7u; k++)
+    for (k = 0; k < FM6_NK; k++)
         fm6_eff[tr].e[k] = e[k];
     {
         uint8_t *p = fm6_eff[tr].p;
         uint32_t alg = e[0] >= 1 && e[0] <= 32 ? (uint32_t)e[0] - 1u : p[FP_ALG] & 31u;
         fm6_eff[tr].alg = (uint8_t)alg;
+#if YEI_LEAN
+        fm6_eff[tr].fb = (uint8_t)clamp(e[1], 0, 7);
+#else
         fm6_eff[tr].fb = (uint8_t)clamp(p[FP_FB] + e[1], 0, 7);
+#endif
         car = fm6_carriers(alg);
         meg = clamp(e[4], -64, 63) * 40 / 64;               /* MEG: rate steps (+ slower) */
         step = clamp(e[6], 0, 127) * (12 * 13981) / 127;    /* DTUN: up to 12 cents a step (1 cent = 13981) */
@@ -304,16 +406,24 @@ static void fm6_sync(const track_t *t)
             uint8_t *op = p + (5u - k) * FP_OP;              /* OP1 first: carriers in their order */
             uint32_t ki = 5u - k;
             fm6_eff[tr].dt[ki] = 0;
+#if YEI_LEAN
+            op[FP_KVS] = (uint8_t)clamp(op[FP_KVS] + e[5], 0, 7);   /* VMOD: every operator */
+#endif
             if ((car >> ki) & 1u) {                          /* carriers 0, +1, -1, +2, -2, +3 steps apart */
                 static const int8_t SPREAD[6] = {0, 1, -1, 2, -2, 3};
                 fm6_eff[tr].dt[ki] = SPREAD[n++] * step;
+#if YEI_LEAN
+                fm6_yei_eg(op, &e[7]);
+#endif
                 continue;
             }
             if (!op[FP_MODE])
                 op[FP_FC] = (uint8_t)clamp(op[FP_FC] + e[3], 0, 31);
             for (j = 0; j < 4u; j++)
                 op[FP_R1 + j] = (uint8_t)clamp(op[FP_R1 + j] - meg, 0, 99);
+#if !YEI_LEAN
             op[FP_KVS] = (uint8_t)clamp(op[FP_KVS] + e[5], 0, 7);
+#endif
         }
         fm6_lfo_reset(&fm6_lfo[tr], p);
     }
@@ -339,8 +449,21 @@ static void fm6_note_on(track_t *t, voice_t *v)
         return;
     fm6_sync(t);
     p = fm6_eff[tr].p;
+#if YEI_LEAN
+    {   /* the voice's velocity (through the synth's curve); UNISON's share of it (voice.c mono_play) taken back.
+         * OSC KEY SYNC (the patch's, as the instrument's): every key starts the six phases again, so a key played
+         * again over its own tail sounds as the first time (the percussive patches: their carriers start together
+         * and drift apart by their detune); off: a voice still sounding keeps them (no cut: the slow attacks) */
+        uint32_t vel = v->vel;
+        if (t->p[P_VOICE] == V_UNISON)
+            vel = FM6_POLY >= NVOICE ? (vel * 100u + 35u) / 36u : vel * 2u;
+        fm6_note_init(n, p, (int32_t)v->note + p[FP_TRNSP] - 24, (int32_t)(vel > 127u ? 127u : vel),
+                      (!v->env && !v->env_out) || !n->live || p[FP_OKS]);
+    }
+#else
     fm6_note_init(n, p, (int32_t)v->note + p[FP_TRNSP] - 24, v->mvel ? v->mvel : v->vel,
                   (!v->env && !v->env_out) || !n->live);    /* from silence: phases and gains from 0 */
+#endif
     fm6_lfo_key(&fm6_lfo[tr]);
 }
 
@@ -352,6 +475,23 @@ static void fm6_block(track_t *t)       /* once a block and part: the macros, th
     fm6_sync(t);
     fm6_lfo_v[tr] = fm6_lfo_sample(&fm6_lfo[tr]);
     fm6_lfo_d[tr] = fm6_lfo_delay(&fm6_lfo[tr]);
+#if YEI_LEAN
+    {
+        uint32_t off = (uint32_t)t->p[P_ED_FX] & 63u, k, r = 0;
+        for (k = 0; k < 6u; k++)                        /* operator k + 1 is the patch's 5 - k */
+            r |= ((off >> k) & 1u) << (5u - k);
+        if (r != fm6_off[tr])
+            fm6_off_t[tr] = 2;
+        else if (fm6_off_t[tr])
+            fm6_off_t[tr]--;
+        fm6_off[tr] = (uint8_t)r;
+        fm6_vib[tr] = 0;
+        if (t->mw) {                                    /* 1 / 256 semitone steps, as the bend the others get */
+            fm6_vib_ph[tr] += (uint32_t)(5.5 * 4294967296.0 / FS) * CTL;
+            fm6_vib[tr] = ((osc_sine(fm6_vib_ph[tr]) * (int32_t)t->mw) >> 15) * ((1 << 24) / (12 * 256));
+        }
+    }
+#endif
 }
 
 /* every carrier has gone silent for good: the voice ends (voice.c, engine_t.done) */
@@ -361,6 +501,11 @@ static int fm6_done(track_t *t, voice_t *v)
     uint32_t tr = (uint32_t)(t - trk);
     if (!n || !n->live)
         return 1;
+#if YEI_LEAN    /* (a carrier switched off under a held key is silent, not over: its pad brings it back, and the
+                 * block after it has its gain again) */
+    if (v->gate && ((fm6_off[tr] & fm6_carriers(fm6_eff[tr].alg)) || fm6_off_t[tr]))
+        return 0;
+#endif
     if (!fm6_note_done(n, fm6_eff[tr].p, fm6_eff[tr].alg))
         return 0;
     n->live = 0;
@@ -379,12 +524,29 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
     if (!v->gate && n->down)
         fm6_note_key(n, p, 0);
     lf = fm6_note_logfreq(m->pitch16 + (p[FP_TRNSP] - 24) * 16, m->fine);
+#if YEI_LEAN
+    {   /* Yei: the track LFO's SHP is the vibrato (voice.c's own LFO > PIT moves in 1 / 16 semitone steps, three of
+         * them at its first value). m->shape - 64 is the LFO x P_LD_SHP x 256, through its DELAY: v of P_LD_SHP is
+         * +-(v * v / 4 + v) cents (1: 1.25, 6: 15, 12: 48, 63: an octave less a tone) */
+        int32_t v = t->p[P_LD_SHP];
+        fb = fm6_eff[tr].fb;
+        lf += fm6_vib[tr] + (int32_t)(((int64_t)(m->shape - (64 << 8)) * ((v < 0 ? -v : v) + 4) * 13981) >> 10);
+    }
+#else
     fb = clamp(fm6_eff[tr].fb + ((m->shape - (64 << 8)) >> 11), 0, 7);
+#endif
     lvl = clamp(t->p[P_E2], -64, 63) * 24 + clamp(m->cutoff >> 8, -150, 150) * 16;   /* microsteps */
-    if (!fm6_note_compute(n, p, bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt, lvl << 16))
+#if YEI_LEAN
+    if (!fm6_note_compute(n, p, bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt, lvl << 16,
+                          fm6_off[tr]))
+        return;
+    k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 7 / 20 : VOICE_FS;   /* (eight voices in unison ~ one) */
+#else
+    if (!fm6_note_compute(n, p, bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt, lvl << 16, 0))
         return;                                         /* every carrier below the threshold */
     /* the voice's amplitude ramp x VOICE_FS (one carrier at full: VOICE_FS / 2), six voices in unison ~ one */
     k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 2 / 5 : VOICE_FS;
+#endif
     a = mulq15(m->amp0, k);
     da = (mulq15(m->amp1, k) - a) >> FM6_LG_N;
     for (i = 0; i < FM6_N; i++) {
@@ -396,6 +558,11 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
 }
 
 /* --------------------------------------------------------- the engine --- */
+#if YEI_LEAN
+/* (Yei: the panel names the values; SLOT, which it never shows, reads PATCH on any page of Felucca's. params.c knows
+ * SLOT by this table) */
+static const char *const N_FM6_PATCH[] = {"PATCH", 0};
+#else
 static const char *const N_FM6_ALG[] = {"PAT", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13",
                                         "14", "15", "16", "17", "18", "19", "20", "21", "22", "23", "24", "25",
                                         "26", "27", "28", "29", "30", "31", "32", 0};
@@ -416,13 +583,19 @@ static const preset_t FM6_PRESETS[] = {
     {"ORGAN", {0, 0, 0, 0, 0, 0, 0, 6}, {0, 0, 127, 0}, 0, 0, FX(10, 40, 0, 30), PAT(6)},
     {"PLUCK", {0, 0, 0, 0, 0, 0, 0, 7}, {0, 0, 127, 0}, 0, 0, FX(0, 20, 35, 30), PAT(13)},
 };
+#endif
 
 static const engine_t ENG_FM6 = {
     .name = "FM6",
     .page_title = {"OPS", "PATCH"},
     .edit = {
+#if YEI_LEAN
+        {"ALG", F_INT, 1, 32, 1, 0, 0},
+        {"FB", F_INT, 0, 7, 0, 0, 0},
+#else
         {"ALG", F_INT, 0, 32, 0, N_FM6_ALG, 0},
         {"FB", F_INT, -7, 7, 0, 0, 0},
+#endif
         {"MLVL", F_BIPCT, -64, 63, 0, 0, 0},
         {"MRAT", F_INT, -16, 16, 0, 0, 0},
         {"MEG", F_BIPCT, -64, 63, 0, 0, 0},
@@ -430,8 +603,13 @@ static const engine_t ENG_FM6 = {
         {"DTUN", F_PCT, 0, 127, 0, 0, 0},
         {"SLOT", F_INT, 0, FM6_OWN + FM6_NBANK, 0, N_FM6_PATCH, 0},
     },
+#if YEI_LEAN
+    .presets = DX7_PRESETS,
+    .npresets = NELEM(DX7_PRESETS),
+#else
     .presets = FM6_PRESETS,
     .npresets = NELEM(FM6_PRESETS),
+#endif
     .note_on = fm6_note_on,
     .render = fm6_render,
     .knob = {P_E2, P_E3, P_E4, P_E7},

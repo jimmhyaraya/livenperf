@@ -431,14 +431,20 @@ static void macros(void)
         trk[0].p[P_E7] = 4;
         fm6_poll();
         check("SLOT F5 loads the fifth factory patch (main loop)", fm6_slot[0] == 4u &&
-              !memcmp(fm6_patch[0] + FP_NAME, "SOFT PAD  ", 10));
+              !memcmp(fm6_patch[0] + FP_NAME, FM6_FACTORY[4] + 118, 10));   /* (Felucca: SOFT PAD; the Yei: J-DX7's) */
         trk[0].p[P_E7] = FM6_OWN;
         fm6_poll();
         check("SLOT back to OWN: the own patch again", fm6_slot[0] == FM6_OWN && !memcmp(fm6_patch[0], own, FP_SIZE));
+#if YEI_LEAN    /* (the Yei: J-DX7's panel never shows SLOT; one name for every value: eng_fm6.c N_FM6_PATCH) */
+        check("SLOT: the factory patches, OWN, then B1..B32 (the voice bank), nothing past it",
+              ENG_FM6.edit[7].max == FM6_OWN + FM6_NBANK && FM6_OWN == FM6_NFACTORY && FM6_NBANK == 32u &&
+              ENG_FM6.edit[7].names[0] && !ENG_FM6.edit[7].names[1]);
+#else
         check("SLOT: F1..F8, OWN, then B1..B32 (1.4.1, the voice bank), nothing past it",
               ENG_FM6.edit[7].max == FM6_OWN + FM6_NBANK && FM6_OWN == FM6_NFACTORY && FM6_NBANK == 32u &&
               !strcmp(ENG_FM6.edit[7].names[FM6_OWN], "OWN") && !strcmp(ENG_FM6.edit[7].names[FM6_OWN + 1], "B1") &&
               !strcmp(ENG_FM6.edit[7].names[FM6_OWN + FM6_NBANK], "B32") && !ENG_FM6.edit[7].names[FM6_OWN + FM6_NBANK + 1]);
+#endif
         trk[0].p[P_E7] = FM6_OWN + 3;                /* B3 without a bank (no store here): refused, SLOT back */
         fm6_poll();
         check("SLOT B3 with no bank: refused (SLOT back to OWN), the patch unchanged", fm6_slot[0] == FM6_OWN &&

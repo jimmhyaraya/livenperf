@@ -55,6 +55,9 @@ static int ed_fm6_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
             fm6_set_patch(a[1], v);
             fm6_adopt(a[1]);                               /* the track's own patch now: SLOT OWN (F n if it is that
                                                             * factory patch unchanged); fm6_poll keeps it */
+#if YEI_LEAN
+            fm6_yei_own(a[1]);                             /* (Yei: its algorithm and feedback are the knobs' values) */
+#endif
             ui.force = 1;
         } else if (!rc && a[0] == ED_FM6_BANK) {
             rc = ED_FM6_NOBANK;
@@ -71,10 +74,18 @@ static int ed_fm6_handle(uint32_t cmd, const uint8_t *a, uint32_t n)
         ed_b(n ? a[0] : 127u); ed_b(n > 1u ? a[1] : 127u); ed_b(rc);
         return 1;
     case ED_FM6_LIST:                                      /* -> factory count, bank count (0), then per slot: used, name */
+#if YEI_LEAN    /* (J-DX7's 64 names do not all fit ed_out: the reply holds the slots that fit whole, from [first]
+                 * (none: 0) on; the editor asks again from where it ended) */
+        if (n > 1u || (n && a[0] >= FM6_NFACTORY))
+            return 0;
+        ed_b(FM6_NFACTORY); ed_b(0);
+        for (i = n ? a[0] : 0u; i < FM6_NFACTORY && ed_n + 13u < sizeof ed_out; i++) {
+#else
         if (n)
             return 0;
         ed_b(FM6_NFACTORY); ed_b(0);
         for (i = 0; i < FM6_NFACTORY; i++) {
+#endif
             ed_b(1);
             ed_fm6_name(FM6_FACTORY[i]);
         }
