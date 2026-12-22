@@ -203,6 +203,8 @@ ERASING: KEEP POWER ON	1:466	white message bar, one line, centred
 HOLD SAVE 3S: ERASE ALL	1:466	white message bar, one line, centred
 SMK CONTROLLER	1:466	white message bar, one line, centred
 SMK CONTROLLER GONE	1:466	white message bar, one line, centred
+CONTROLLER ON	1:466	white message bar, one line, centred
+CONTROLLER GONE	1:466	white message bar, one line, centred
 RETURN: OUT  DATA: SAVE	1:466	white message bar, one line, centred
 SAVE: BANK PRESETS	1:466	white message bar, one line, centred
 PARTS SHOWN	1:466	white message bar, one line, centred
