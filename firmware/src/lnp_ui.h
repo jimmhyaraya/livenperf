@@ -306,6 +306,7 @@ static uint32_t lnp_on_rec_tap(uint32_t pressed);
 static int lnp_on_home_tap(void);
 static int lnp_on_oct(uint32_t b);
 static void lnp_lvl_wheel(void);
+static void lnp_prst_wheel(int32_t s);              /* (2.5) the presets' wheel off STAGE (lnp_stage.c) */
 static int lnp_on_knob(uint32_t k, int32_t s);
 static int lnp_on_algo(int32_t s);                             /* (2.0) ALGORITHM: tempo on STAGE, else the sounds */
 static uint8_t lnp_tips = 1, lnp_gd;                            /* (1.0) TIPS on STAGE (GLO > SETUP); the SMK-37's GUIDE:

@@ -691,8 +691,10 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
         }
     }
     k = LNP_SEQ_UI ? !LNP_DGRID : 1u;                  /* (LIVEnPERF QA C11-1: the GRID a level of its own, 1/1: */
-    if ((s = panel_enc(EN_SELECT)) && !lnp_drum_sib(s) && (LNP_SEQ_UI || drum_page) &&   /* SELECT neither leaves it nor
-                                                        * comes back to it; LIVEnPERF 2.0: GROOVE|GRID|KIT|DRUM, lnp_ui.c) */
+    if ((s = panel_enc(EN_SELECT)) && !LNP_SEQ_UI)
+        lnp_prst_wheel(s);                             /* (LIVEnPERF 2.5: the pages by the other knob, said) */
+    else if (s && LNP_SEQ_UI &&                        /* SELECT neither leaves it nor comes back to it; LIVEnPERF 2.0:
+                                                        * GROOVE|GRID|KIT|DRUM, 2.5 by lnp_stage.c lnp_lvl_wheel) */
         (uint32_t)clamp((int32_t)drum_page + s, (int32_t)k, 2) != drum_page) {   /* SELECT: grid <-
                                                                      * kit -> sound (2.7), its pages */
         drum_page = (uint8_t)clamp((int32_t)drum_page + s, (int32_t)k, 2);   /* (LIVEnPERF: kit <-> sound) */

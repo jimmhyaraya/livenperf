@@ -126,6 +126,7 @@ static int lnp_save_tap(void) { return 0; }
 static void lnp_home_tap(void) {}
 static void lnp_snd_step(int32_t d) { (void)d; }
 static void lnp_lvl_wheel(void) {}
+static void lnp_prst_wheel(int32_t s) { (void)s; }               /* (2.5: lnp_stage.c, the presets' wheel off STAGE) */
 static void lnp_bun_back(void) {}                /* (2.1: PRESETS left by the pages knob: the audition undone) */
 static int lnp_lists_wheel(uint32_t role, int32_t s) { (void)role; (void)s; return 0; }   /* (2.1: lnp_stage.c, the lists' wheels swapped) */
 static void lnp_nsv_touch(uint32_t id) { (void)id; }                      /* (2.1, S21-10: lnp_parts.c, NOT SAVED answered by the one that asked) */

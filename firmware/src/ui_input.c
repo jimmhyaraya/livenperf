@@ -1371,7 +1371,8 @@ UI_SMALL static void ui_input(void)
             panel_enc(EN_K1 + k);
     }
     if ((s = panel_enc(EN_SELECT)) != 0 && !LNP_SEQ_UI && !lnp_stage) {
-        page_walk(s);                                   /* (LIVEnPERF, Jim N1: the pages only; the tempo on STAGE) */
+        lnp_prst_wheel(s);                              /* (LIVEnPERF 2.5, Jim: a list's rows, GLO's pages; the pages by
+                                                         * the other one, lnp_stage.c lnp_lvl_wheel) */
     } else if (s && !LNP_SEQ_UI && lnp_stage) {
         lnp_sound_knob(s);                              /* (LIVEnPERF 2.0, Jim: on STAGE the song's sounds, one a
                                                          * detent, each counted; the tempo on ALGORITHM, lnp_on_algo;

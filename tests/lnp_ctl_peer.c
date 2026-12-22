@@ -62,7 +62,7 @@ int main(void)
     panel.btn[B_OCTDN] = FM1_BTN_OCT_DOWN, panel.btn[B_OCTUP] = FM1_BTN_OCT_UP;
     for (i = 0; i < 7u; i++)
         panel.enc[i] = (uint8_t)(i + 1u), panel.dir[i] = 1;
-    panel.enc[0] = 2, panel.enc[1] = 3, panel.enc[2] = 1;                  /* (the SMK's: K2 LEVELS = PRESETS' role, K3 PAGES) */
+    panel.enc[0] = 2, panel.enc[1] = 3, panel.enc[2] = 1;                  /* (the SMK's: K2 BANK = PRESETS' role, K3 PRESET) */
     setvbuf(stdout, NULL, _IOFBF, 1 << 16);
     while (fgets(line, sizeof line, stdin)) {
         unsigned a = 0, b = 0;

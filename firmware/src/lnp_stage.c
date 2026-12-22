@@ -1884,8 +1884,9 @@ UI_SMALL static void lnp_home_tap(void)
  *                next detent from the one waiting). Edits not saved: NOT SAVED asks (lnp_nsv_hold); the answer is a
  *                detent after the knob rested (LNP_BW_REST), so the turn that asked never answers it
  *   the lists    PRESETS, BANKS, BANK LIST: the pages (the wheels swapped there, lnp_lists_wheel below)
- *   elsewhere    nothing (2.0.1: a knob turned by mistake changes nothing under the page)
- * GLO (2.3): its pages, as the pages' wheel and ALGORITHM. A layer held: nothing. Show: lnp_show_input (unchanged) */
+ *   elsewhere    the pages (2.5, Jim 2026-12-22: SELECT turns the pages on every screen that has more than one: a preset's,
+ *                a bank's, the drums', a kit's, GLO's; 2.1 to 2.4 only on the lists, PRESETS on the others)
+ * GLO (2.3): PRESETS and ALGORITHM too. A layer held: nothing. Show: lnp_show_input (unchanged) */
 /* (2.1, the coordinator 2026-12-18, final) THE LISTS' WHEELS, the one place they are decided. On the lists (2.2: four,
  * BANK PRESETS 1/4, BANKS 2/4, ALL PRESETS 3/4, BANK ORDER 4/4; not on STAGE, HOME or the menu):
  *   the presets' wheel (role EN_SELECT: the FM-1's printed PRESETS, the SMK-37's K3)  the ROWS, KNOB 1's steps
@@ -1893,8 +1894,7 @@ UI_SMALL static void lnp_home_tap(void)
  *   the banks' wheel (role EN_PRESET: the FM-1's printed SELECT, the SMK-37's K2), and the SMK's < >   the PAGES
  *                PRESETS / BANKS / BANK LIST (lnp_page_step: out of PRESETS the preset given back, no wrap)
  * LNP_LISTS_SWAP 0 puts them back as 2.1 had them first (the pages' wheel the pages, the levels' wheel the rows).
- * Everywhere else the roles are as they were: the pages' wheel walks a level's pages (lnp_page_step), the levels'
- * wheel nothing (STAGE: the bank) */
+ * Everywhere else (2.5, Jim) the banks' wheel walks the pages too, the presets' wheel nothing (STAGE: the preset) */
 #ifndef LNP_LISTS_SWAP
 #define LNP_LISTS_SWAP 1
 #endif
@@ -1905,7 +1905,7 @@ UI_SMALL static int lnp_on_lists(void)                  /* 1: one of the lists i
 }
 UI_SMALL static uint32_t lnp_lists_pages_role(void)     /* the role whose steps walk the pages here (the SMK's < >) */
 {
-    return LNP_LISTS_SWAP && lnp_on_lists() ? EN_PRESET : EN_SELECT;
+    return LNP_LISTS_SWAP ? EN_PRESET : EN_SELECT;
 }
 UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s on a list: 1 done here */
 {
@@ -1974,10 +1974,34 @@ UI_SMALL static void lnp_lvl_wheel(void)
         return;
     if (lnp_stage) {
         lnp_bank_wheel(s);
-    } else if (!lnp_lists_wheel(EN_PRESET, s) && lnp_in_glo()) {   /* (the lists: the pages, LNP_LISTS_SWAP) */
-        lnp_page_step(s);                                /* (2.3, UX's GLO review 5.1 A: GLO's pages, as PRESETS and
-                                                          * ALGORITHM there; elsewhere nothing) */
+    } else if (!lnp_lists_wheel(EN_PRESET, s) && !lnp_drum_sib(s)) {   /* (the lists: the pages, LNP_LISTS_SWAP) */
+        lnp_page_step(s);                                /* (2.5, Jim: every page's; 2.3: GLO's) */
     }
+}
+/* (2.5, Jim, UX's table ruedas-pantalla-por-pantalla) PRESETS (role EN_SELECT) off STAGE: the lists' rows; GLO's pages
+ * as before; elsewhere nothing changes under it, and where the page has siblings it says once a turn which knob turns
+ * them (2.1 to 2.4 it was this one) */
+UI_SMALL static uint32_t lnp_pages_n(void)              /* how many pages the footer counts here (0: a kit's NAME) */
+{
+    char ti[20];
+    uint32_t n, k = page_pos(&n);
+    ti[0] = 0;
+    lnp_foot_title(cur_page(), ti, &k, &n);
+    return n;
+}
+UI_SMALL static void lnp_prst_wheel(int32_t s)
+{
+    static uint32_t t0;
+    uint32_t rest = fm1_ms - t0 >= LNP_BW_REST;
+    if (lnp_lists_wheel(EN_SELECT, s))
+        return;
+    if (lnp_in_glo()) {
+        lnp_page_step(s);
+        return;
+    }
+    t0 = fm1_ms;
+    if (rest && !ui.menu && lnp_pages_n() > 1u)
+        ui_message(BOARD_SMK37 ? "PAGES: K2" : "PAGES: SELECT");
 }
 /* SEQ tapped: the drums' GROOVE; on the drums' pages the next one, round (2.3, UX D7: GROOVE, GRID, KIT, DRUM,
  * GROOVE, as FX, ENV, LFO walk theirs), where HOME goes back kept (D6). From a preset's page HOME comes back to it,

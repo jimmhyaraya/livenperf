@@ -130,7 +130,7 @@ a{color:var(--acc2)}
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
-const KNOBS = [[89, "MASTER"], [86, "PAGES"], [88, "ALGORITHM"], [87, "LEVELS"], [116, "KNOB 1"], [117, "KNOB 2"], [118, "KNOB 3"], [119, "KNOB 4"]];
+const KNOBS = [[89, "MASTER"], [86, "PRESET"], [88, "ALGORITHM"], [87, "BANK"], [116, "KNOB 1"], [117, "KNOB 2"], [118, "KNOB 3"], [119, "KNOB 4"]];
 const ROLES = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+", "PLAY RED"];
 const EXTRA = {90: "<", 91: ">", 92: "PADS MODE", 23: "PEDAL"};
 const IDS = KNOBS.map(k => k[1]).concat(["FADER A1", "FADER A2", "FADER A3", "FADER A4", "FADER B1", "FADER B2", "FADER B3", "FADER B4", "PITCH", "MOD"]);

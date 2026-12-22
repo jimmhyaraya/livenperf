@@ -28,7 +28,7 @@ int main(void)
     panel.btn[B_OCTDN] = FM1_BTN_OCT_DOWN, panel.btn[B_OCTUP] = FM1_BTN_OCT_UP;
     for (i = 0; i < 7u; i++)
         panel.enc[i] = (uint8_t)(i + 1u), panel.dir[i] = 1;
-    panel.enc[0] = 2, panel.enc[2] = 1;                    /* (the SMK's: K2 LEVELS = PRESETS' role, K3 PAGES) */
+    panel.enc[0] = 2, panel.enc[2] = 1;                    /* (the SMK's: K2 BANK = PRESETS' role, K3 PRESET) */
 
     /* SYNTH: nothing taken, but our SysEx is still ours */
     CHECK(lnp_ctl_keys() == 0, "keys taken in SYNTH");
@@ -82,13 +82,13 @@ int main(void)
     nout = 0, fm1_ms += 20, lnp_ctl_poll();
     CHECK(SENT(0xAF, 36, 0), "its pressure back to 0");
 
-    /* the knobs: K1 = CC 89, by role the remote's (the PRESETS role, K2: LEVELS 87; SELECT, K3: PAGES 86), rel 2C */
+    /* the knobs: K1 = CC 89, by role the remote's (the PRESETS role, K2: BANK 87; SELECT, K3: PRESET 86), rel 2C */
     nout = 0;
     enc_steps[0] = 3, enc_steps[1] = -2, enc_steps[2] = 1, enc_steps[4] = 100;
     lnp_ctl_input();
     CHECK(SENT(0xBF, 89, 3), "K1 +3");
     CHECK(SENT(0xBF, 87, 126), "K2 -2 (LEVELS)");
-    CHECK(SENT(0xBF, 86, 1), "K3 +1 (PAGES)");
+    CHECK(SENT(0xBF, 86, 1), "K3 +1 (PRESET)");
     CHECK(SENT(0xBF, 116, 63), "KNOB 1, held at 63");
     /* the buttons by BUTTON MAP: HOME = CC 108; < = 90; KNOB BANK + FADER BANK = 92; FADER BANK alone: bank B */
     nout = 0;

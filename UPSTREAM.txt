@@ -168,7 +168,10 @@ ui_studio.c   studio_tracks_draw  lnp_on_tracks_draw(),         TRACKS: (2.0) MI
                                   lnp_on_tracks_head(),         song loaded); else the part's name and colour,
                                   lnp_trk_label(),              the sounds, KNOB 1 sound / 3 swing
                                   lnp_on_tracks_vals()
-ui_studio.c   drum_screen_input   lnp_drum_sib()                (2.0) SELECT: GROOVE|GRID|KIT|DRUM siblings
+ui_studio.c   drum_screen_input   lnp_prst_wheel()              (2.5) PRESETS there: nothing but its notice; SELECT
+                                                                walks GROOVE|GRID|KIT|DRUM (lnp_lvl_wheel, before)
+ui_input.c    ui_input            lnp_prst_wheel()              (2.5) PRESETS off STAGE: a list's rows, GLO's pages;
+                                                                SELECT turns every screen's (lnp_lvl_wheel, before)
 ui_draw.c     draw_graph          (string)                      (2.0) the drums' unused page: "DRUMS: PRESS SEQ"
 ui_studio.c   drum_screen_input   lnp_on_drum_input(),          HOME a level up; leaving goes to the track's
                                   lnp_drum_leave(),             sound; the kits skip USR4; SELECT stays in the

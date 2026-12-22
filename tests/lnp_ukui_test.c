@@ -148,13 +148,13 @@ int main(int argc, char **argv)
         CHECK(lnp_kit_dirty() && !memcmp(u0, lnp_ukt[0], sizeof u0) && lnp_ukw[LNP_UKT_DR + 9u] != 1u &&
                   lnp_ukt_at(0) == lnp_ukw, "edited in RAM, the one that sounds; the stored one as it was");
         CHECK(!lnp_unsaved() && (frames(20), lnp_dirty()), "the kit's edit is not the bank's; the red mark on");
-        knob(EN_SELECT, 1);
+        knob(EN_PRESET, 1);
         shot("more");
         CHECK(lnp_kin() == LNP_KP_MORE, "SELECT: MORE");
         knob(EN_K2, -4);
         CHECK((int8_t)lnp_ukw[LNP_UKT_DR + 11u] == -4, "LEVEL -4 (%d)", (int8_t)lnp_ukw[LNP_UKT_DR + 11u]);
         shot("level");
-        knob(EN_SELECT, -1);
+        knob(EN_PRESET, -1);
         shot("edited");
         press(B_HOME);
         CHECK(lnp_kin() && msg_is("KIT NOT SAVED: AGAIN"), "HOME asks (%s)", ui.msg);
@@ -210,7 +210,7 @@ int main(int argc, char **argv)
         CHECK(lnp_kq == LNP_KQ_FULL && lnp_ukt_sum() == c && drum_kit() == n, "SAVE: nothing");
         press(B_HOME);
         CHECK(!lnp_kq && on_drum_page(), "HOME: back");
-        setkit(DRUM_UKT + 15u), press(B_SAVE), knob(EN_SELECT, 1), knob(EN_K4, 1), press(B_SAVE);
+        setkit(DRUM_UKT + 15u), press(B_SAVE), knob(EN_PRESET, 1), knob(EN_K4, 1), press(B_SAVE);
         CHECK(lnp_kq == LNP_KQ_FULL, "MORE's COPY too"));
 
     FORK(   /* 28 the first K no stored bank names */
@@ -224,7 +224,7 @@ int main(int argc, char **argv)
 
     FORK(   /* 5 NAME: POS, CHAR, DONE; HOME leaves it; empty: said; COPY in MORE takes what sounds */
         copy_of(n);
-        knob(EN_SELECT, 1), press(B_SAVE);
+        knob(EN_PRESET, 1), press(B_SAVE);
         CHECK(lnp_kin() == LNP_KP_NAME, "NAME");
         knob(EN_K2, 3), knob(EN_K3, 1);
         CHECK(lnp_kpos == 3u && lnp_knb[3] == 'A', "the 4th letter: %c", lnp_knb[3]);
@@ -239,7 +239,7 @@ int main(int argc, char **argv)
         press(B_SAVE);
         CHECK(drum_kit() == DRUM_UKT + 1u && !strcmp(lnp_kit_nm(DRUM_UKT + 1u), "K2 909B") && (int8_t)dr(1, drum_lane)[2] == 2 &&
                   !dr(0, drum_lane)[2] && !strcmp(lnp_kit_nm(DRUM_UKT), "K1 909"), "K2 what sounded, K1 as saved (%s)", lnp_kit_nm(DRUM_UKT));
-        knob(EN_SELECT, 1), press(B_SAVE), memset(lnp_knb, ' ', 8), press(B_SAVE);
+        knob(EN_PRESET, 1), press(B_SAVE), memset(lnp_knb, ' ', 8), press(B_SAVE);
         CHECK(lnp_kin() == LNP_KP_NAME && msg_is("NAME IS EMPTY"), "an empty name (%s)", ui.msg));
 
     FORK(   /* 9 a copy in a tuned bank keeps the tuning */
@@ -256,7 +256,7 @@ int main(int argc, char **argv)
         copy_of(n), hold(B_SAVE), out();
         c = lnp_cur;
         mkbank(4, DRUM_UKT, 1), mkbank(11, DRUM_UKT, 1), mkbank(12, DRUM_UKT, 0), mkbank(13, n, 1);
-        lnp_load_now(11), kit34(), press(B_SAVE), knob(EN_SELECT, 1), knob(EN_K4, 2), press(B_SAVE);
+        lnp_load_now(11), kit34(), press(B_SAVE), knob(EN_PRESET, 1), knob(EN_K4, 2), press(B_SAVE);
         CHECK(lnp_kq == LNP_KQ_DEL, "asked");
         shot("delete");
         press(B_HOME);
@@ -351,7 +351,7 @@ int main(int argc, char **argv)
         song.playing = 1;
         kit34(), setkit(n), press(B_SAVE);
         CHECK(!lnp_kq && msg_is("STOP TO COPY"), "%s", ui.msg);
-        setkit(DRUM_UKT), press(B_SAVE), knob(EN_SELECT, 1), knob(EN_K4, 2), press(B_SAVE);
+        setkit(DRUM_UKT), press(B_SAVE), knob(EN_PRESET, 1), knob(EN_K4, 2), press(B_SAVE);
         CHECK(!lnp_kq && msg_is("STOP TO DELETE"), "%s", ui.msg);
         knob(EN_K2, 1), hold(B_SAVE);
         CHECK(msg_is("STOP TO SAVE") && lnp_kit_dirty() && fl_progs == c, "%s", ui.msg);
@@ -386,7 +386,7 @@ int main(int argc, char **argv)
         CHECK(lnp_kin() == LNP_KP_MORE, "UX: SEQ: MORE (%u)", lnp_kin());
         press(B_SEQ);
         CHECK(lnp_kin() == LNP_KP_SOUND, "UX: SEQ: SOUND (%u)", lnp_kin());
-        knob(EN_SELECT, 1), press(B_SAVE);
+        knob(EN_PRESET, 1), press(B_SAVE);
         {
             char ti[20] = "";
             uint32_t tk = 1, tn = 1;
@@ -501,7 +501,7 @@ int main(int argc, char **argv)
     FORK(   /* UX K2: the name written: SAVE held takes it and saves it; any other way out says it was not */
         static const uint8_t W[7] = {B_EDIT, B_FX, B_SCL, B_ENV, B_LFO, B_ARP, B_GLO};
         copy_of(n), hold(B_SAVE), clean();
-        ENC_ADD(EN_SELECT, 1), frames(3), press(B_SAVE);
+        ENC_ADD(EN_PRESET, 1), frames(3), press(B_SAVE);
         CHECK(lnp_kin() == LNP_KP_NAME, "NAME");
         press(B_HOME);
         CHECK(lnp_kin() == LNP_KP_MORE && !msg_is("NAME NOT SAVED"), "nothing written: HOME says nothing (%s)", ui.msg);
@@ -514,7 +514,7 @@ int main(int argc, char **argv)
                   !memcmp(ui.msg, "KIT SAVED: K1 ", 14) && strcmp(ui.msg, "KIT SAVED: K1 909"), "SAVE held: the name written (%s)", ui.msg);
         for (i = 0; i < NELEM(W); i++) {
             uint32_t q, ok = 0;
-            out(), kit34(), setkit(DRUM_UKT), press(B_SAVE), ENC_ADD(EN_SELECT, 1), frames(3), clean(), press(B_SAVE), knob(EN_K3, 2);
+            out(), kit34(), setkit(DRUM_UKT), press(B_SAVE), ENC_ADD(EN_PRESET, 1), frames(3), clean(), press(B_SAVE), knob(EN_K3, 2);
             CHECK(lnp_kin() == LNP_KP_NAME && lnp_kit_nm_dirty(), "NAME again (%u)", lnp_kin());
             press(W[i]);
             for (q = 0; q < 260u && !ok; q++)
@@ -523,7 +523,7 @@ int main(int argc, char **argv)
         }
         {
             uint32_t q, ok = 0;
-            out(), kit34(), setkit(DRUM_UKT), press(B_SAVE), ENC_ADD(EN_SELECT, 1), frames(3), clean(), press(B_SAVE), knob(EN_K3, 2);
+            out(), kit34(), setkit(DRUM_UKT), press(B_SAVE), ENC_ADD(EN_PRESET, 1), frames(3), clean(), press(B_SAVE), knob(EN_K3, 2);
             bdown(B_HOME), frames(200), bup(B_HOME), frames(3);
             CHECK(lnp_show, "HOME 3 s: SHOW");
             for (q = 0; q < 400u && !ok; q++)
@@ -546,7 +546,7 @@ int main(int argc, char **argv)
     FORK(   /* UX K4: a K copied with edits: they go with it, said; K1 as stored */
         uint8_t u0[LNP_UKT_SZ];
         copy_of(n), hold(B_SAVE), clean(), memcpy(u0, lnp_ukt[0], sizeof u0), knob(EN_K3, 2);
-        ENC_ADD(EN_SELECT, 1), frames(3), knob(EN_K4, 1), press(B_SAVE), shot("copy-edited");
+        ENC_ADD(EN_PRESET, 1), frames(3), knob(EN_K4, 1), press(B_SAVE), shot("copy-edited");
         CHECK(lnp_kq == LNP_KQ_COPY, "asked");
         press(B_SAVE);
         CHECK(!memcmp(u0, lnp_ukt[0], sizeof u0) && memcmp(u0 + LNP_UKT_DR, lnp_ukt[1] + LNP_UKT_DR, 48) && lnp_uke == 2u, "K1 as stored, K2 edited"));

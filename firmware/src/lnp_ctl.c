@@ -10,7 +10,7 @@
  *   the pads              notes 36..51 on channel 16, pad 1 bottom left; their pressure as poly aftertouch (a change of
  *                         2 or more, 10 ms apart at most a pad)
  *   K1                    CC 89 (MASTER), relative (two's complement: 1..63 up, 65..127 down), channel 16
- *   K2..K8 by their role  the MIDI remote's factory CCs: PAGES 86, ALGORITHM 88, LEVELS 87, KNOB 1-4 116-119, relative
+ *   K2..K8 by their role  the MIDI remote's factory CCs: PRESET 86, ALGORITHM 88, BANK 87, KNOB 1-4 116-119, relative
  *   the faders            CC 41..44 (bank A), 45..48 (bank B), 0..127, channel 16; FADER BANK changes the bank here
  *   the buttons           the FM-1 button BUTTON MAP gives each: the remote's CC 102..115 (127 down, 0 up); < > not
  *                         taught: CC 90, 91; KNOB BANK + FADER BANK (the pads' mode): CC 92
@@ -22,7 +22,7 @@
  * TEXT (field 0 song, 1 sound, 2 level/page, 3 message, 4 the sound in the list, 5 the control touched), 06 STATE, 07 HELLO,
  * (2.4) 09 the wheels' calibration (their rest, ends; OCTAVE+ takes each step), 0A VALUE (a control's value for the
  * screen: id, 0..127, flags bit 0 from the middle, then "NAME|TEXT"), 0B COLOR (id, r g b 0..127; id 127 every one).
- * The controls by id: 0 K1, 1..7 K2..K8 by role (PAGES, ALGORITHM, LEVELS, KNOB 1-4), 8..15 the faders A1..B4, 16 the
+ * The controls by id: 0 K1, 1..7 K2..K8 by role (PRESET, ALGORITHM, BANK, KNOB 1-4), 8..15 the faders A1..B4, 16 the
  * pitch wheel, 17 the mod wheel. (2.4, Jim) Each control moved: its name, value (%) and a bar on the screen ~2 s, the
  * faders and wheels from here, the knobs from the receiver's VALUE or, BUTTON MAP > KNOBS ABS (a DAW), each knob's own
  * 0..127 sent absolute, a CC back on channel 16 setting it. Every other
@@ -67,9 +67,10 @@ static uint32_t lnp_ctl_w9t;                              /* (2.4, Auditor M-2) 
 #define LNP_CTL_NC 18u                                   /* (2.4) the controls the screen shows, by id (the header) */
 #define LNP_CTL_PB 16u
 #define LNP_CTL_MW 17u
-static const uint8_t LNP_CTL_RCC[7] = {86, 88, 87, 116, 117, 118, 119};   /* K2..K8 by role: SELECT (PAGES), ALGORITHM,
-                                                                           * PRESETS (LEVELS), KNOB 1-4 */
-static const char *const LNP_CTL_KN[8] = {"MASTER", "PAGES", "ALGORITHM", "LEVELS", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"};
+static const uint8_t LNP_CTL_RCC[7] = {86, 88, 87, 116, 117, 118, 119};   /* K2..K8 by role: SELECT (PRESET), ALGORITHM,
+                                                                           * PRESETS (BANK), KNOB 1-4 (2.5, UX: by what they turn
+                                                                           * on STAGE, as REMOTE MAP; PAGES, LEVELS before) */
+static const char *const LNP_CTL_KN[8] = {"MASTER", "PRESET", "ALGORITHM", "BANK", "KNOB 1", "KNOB 2", "KNOB 3", "KNOB 4"};
 static volatile uint8_t lnp_ctl_kv[8];                   /* (ABS) each knob's value: 0 K1, 1 + its role */
 static uint8_t lnp_ctl_kvi;                              /* (Auditor L-3) they were put at the middle, once */
 static uint8_t lnp_ctl_tk = 0xFFu;                       /* the control last moved, and when (ms, bit 0 set) */

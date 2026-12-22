@@ -62,9 +62,9 @@ right, the top row pads 8 to 15 (note 51 top right). Pressure goes out as polyph
 | Knob on the SMK | Role | CC | Control id |
 |---|---|---|---|
 | K1 | MASTER | 89 | 0 |
-| K3 | PAGES | 86 | 1 |
+| K3 | PRESET | 86 | 1 |
 | K4 | ALGORITHM | 88 | 2 |
-| K2 | LEVELS | 87 | 3 |
+| K2 | BANK | 87 | 3 |
 | K5 | KNOB 1 | 116 | 4 |
 | K6 | KNOB 2 | 117 | 5 |
 | K7 | KNOB 3 | 118 | 6 |
@@ -149,7 +149,7 @@ The screen identifies each continuous control by an id, used by VALUE and COLOR 
 | Id | Control |
 |---|---|
 | 0 | K1, MASTER |
-| 1 to 7 | PAGES, ALGORITHM, LEVELS, KNOB 1 to 4 (by role) |
+| 1 to 7 | PRESET, ALGORITHM, BANK, KNOB 1 to 4 (by role) |
 | 8 to 15 | Faders A1 to A4, B1 to B4 |
 | 16 | Pitch wheel |
 | 17 | Mod wheel |

@@ -402,9 +402,12 @@ int main(void)
     ui.home = 0;
     frames(2);
     p0 = ui.page;
-    cc(86u, 1u);                                         /* (PAGES +1: SELECT) */
+    cc(86u, 1u);                                         /* (PRESET +1: nothing away from STAGE, 2.5) */
     frames(3);
-    CHECK(ui.page != p0, "PAGES +1: another page (%u)", ui.page);
+    CHECK(ui.page == p0, "PRESET +1: the same page (%u)", ui.page);
+    cc(87u, 1u);                                         /* (BANK +1: the pages there, as the SMK's K2) */
+    frames(3);
+    CHECK(ui.page != p0, "BANK +1: another page (%u)", ui.page);
     /* 5 */
     ed_master = 0;
     clear();

@@ -249,8 +249,8 @@ KNOB 2: ADD A PRESET	224	both	LAYER page, help lines
 TO PLAY WITH IT	224	both	LAYER page, help lines
 DRUM TRACK	224	both	a preset's page while the drums are chosen
 DRUMS: PRESS SEQ	224	both	a preset's page while the drums are chosen
-SENDS: KIT  PRESETS >	224	fm1	FX pages while the drums are chosen
-SENDS: KIT  SELECT >	224	smk	FX pages while the drums are chosen
+SENDS: KIT  PRESETS >	224	smk	FX pages while the drums are chosen
+SENDS: KIT  SELECT >	224	fm1	FX pages while the drums are chosen
 SEQ: THE DRUMS	208	both	STAGE's tip (26 letters on the SMK)
 HOME = BACK, SAVE = ENTER	208	both	STAGE's tip (26 letters on the SMK)
 HOLD SAVE 1 S: SAVE BANK	208	both	STAGE's tip (26 letters on the SMK)
@@ -262,11 +262,13 @@ ARP IN SHOW: LATCH	208	both	STAGE's tip (26 letters on the SMK)
 SHOW NEVER WRITES MEMORY	208	both	STAGE's tip (26 letters on the SMK)
 PRESETS=PRESET SELECT=BANK	224	fm1	STAGE's tip
 SELECT: THE NEXT BANK	224	fm1	STAGE's tip
+SELECT: THE PAGES	224	fm1	STAGE's tip
 ALGO: BPM	224	fm1	STAGE's tip
 TAP REC TWICE: TAP TEMPO	224	fm1	STAGE's tip
 KNOBS: FILTER SPACE DUST PUNCH	224	fm1	STAGE's tip
 K%d: PRESET  K%d: BANK	208	smk	STAGE's tip (26 letters)
 K%d: THE NEXT BANK	208	smk	STAGE's tip (26 letters)
+K%d: THE PAGES	208	smk	STAGE's tip (26 letters)
 K%d: BPM	208	smk	STAGE's tip (26 letters)
 REC TWICE: TAP TEMPO	208	smk	STAGE's tip (26 letters)
 K%d FILTER, K%d SPACE	208	smk	STAGE's tip (26 letters)
@@ -516,6 +518,8 @@ GRV USER %d + BANK SAVED	184	both	notice (n=1)
 NOT SAVED: SHARED USER	184	both	notice
 AUTO SAVED: GRV USER %d	184	both	notice (n=1)
 GLO SAVES ITSELF	184	both	notice
+PAGES: SELECT	184	fm1	notice
+PAGES: K%d	184	smk	notice
 NAME NOT SAVED	184	both	notice
 NOT PUT IN BANK	184	both	notice
 NOT SENT	184	both	notice
