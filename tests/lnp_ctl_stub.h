@@ -133,5 +133,5 @@ static int kit_edited;
 static int lnp_dirty(void) { return kit_edited; }
 static int lnp_kit_dirty(void) { return kit_edited; }  /* (2.5: a kit edited, lnp_kit.c) */
 static int lnp_any_snd_edited(void) { return 0; }   /* (2.3.1: CONTROL entered over an edit says so; lnp_231s) */
-static int lnp_unsaved(void) { return 0; }
+static int lnp_unsaved_said(void) { return 0; }
 #include "lnp_ctl.c"

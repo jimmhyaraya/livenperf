@@ -101,7 +101,7 @@ UI_SMALL static int lnp_dirty(void)                      /* lnp_unsaved, measure
     static uint32_t t;
     if (fm1_ms - t >= 300u) {
         t = fm1_ms;
-        lnp_dirty_c = (uint8_t)(!lnp_show && (lnp_unsaved() || lnp_any_snd_edited() || lnp_as_late() || lnp_kit_dirty()));
+        lnp_dirty_c = (uint8_t)(!lnp_show && (lnp_unsaved_said() || lnp_as_late() || lnp_kit_dirty()));
                                                          /* (2.4, UX: a preset edited, not stored, too: SHOW and a bank
                                                           * change lose it; 2.5: a kit's edit) */
     }
@@ -480,14 +480,15 @@ UI_SMALL static void lnp_stage_drums(int32_t y)          /* DRUMS (red, muted), 
                                                           * (2.2, UX: nothing when they do not: MUTED says the silence) */
 {
     char g[10], k[16];
-    int m = lnp_drums_muted();
-    int32_t x;
+    int m = lnp_drums_muted(), off = m && !(lnp_scn[lnp_scene % LNP_SCN].drum & 1u);
+    const char *w = m && !off ? "MUTED" : "DRUMS";       /* (2.5, QA Web S-9: no groove: DRUMS OFF, as GROOVE and GRID; */
+    int32_t x;                                           /* MUTED: the player's) */
     uint16_t rc = m ? C_GRAY : RGB(255, 60, 60);         /* (UX: muted, a box in a middle tone, never filled red: that
                                                           * reads as on, recording, and competes with SHOW) */
     if (lnp_cur == LNP_NONE)
         return;
     lnp_rframe(2, y, 58, 19, rc);
-    cv_text(31 - text_w(&FONT_S, m ? "MUTED" : "DRUMS") / 2, y + 2, &FONT_S, m ? "MUTED" : "DRUMS", rc);
+    cv_text(31 - text_w(&FONT_S, w) / 2, y + 2, &FONT_S, w, rc);
     lnp_drum_what(g);
     g[7] = 0;
     x = cv_text(68, y + 2, &FONT_S, g, m ? C_DIM : C_HI) + 10;
@@ -924,6 +925,9 @@ UI_SMALL static void lnp_show_exit(void)
         lnp_load_crc = LNP_ED_STAGING() ? LNP_CRC_LATER : lnp_cap_crc();   /* (the song as saved, on the part Show
                                                          * left: not "unsaved", QA C11-2) */
     }
+    lnp_pfx_set();                                       /* (2.5, QA Web S-7: PUNCH's effect too, rehearsal's) */
+    if (lnp_pon)
+        punch.req = (int8_t)lnp_pfx;                     /* (held by a pedal: at once) */
     lnp_mode_save();
     ui.force = 1;
     ui_message("REHEARSAL");
@@ -1066,19 +1070,24 @@ UI_SMALL static uint32_t lnp_cap_crc(void)
 /* changed since it was stored or loaded: a song loaded as stored can still differ from what a save writes (QA D1:
  * one written by the web editor, a value clamped on the load); what the load gave counts as saved (loaded while the
  * editor was sending: taken at the first look after) */
-UI_SMALL static int lnp_unsaved(void)
+UI_SMALL static int lnp_unsaved_own(void)                /* what is not in the sounds: PAT, SONG / NAME, the GRID */
 {
-    uint32_t c = lnp_cap_crc();
     if (lnp_pats_unsaved())                              /* (2.0, the coordinator: another sound chosen is not an edit) */
         return 1;
     if (lnp_hdr_man && lnp_cur != LNP_NONE)              /* (2.4, QA G-2: MANUAL, SONG / NAME changed: NOT SAVED) */
         return 1;
     if (lnp_grv_edited())                                /* (2.3, QA VIBE V23-01: the GRID edited, not stored: a bank */
-        return 1;                                        /* change asks NOT SAVED, the mark red; SAVE held stores it, D3) */                                        /* (0.9: a long PAT, the bank's, edited) */                                        /* (0.7: the parts hidden, a track on another of its sounds) */
+        return 1;                                        /* change asks NOT SAVED, the mark red; SAVE held stores it, D3) */
+    return 0;
+}
+UI_SMALL static int lnp_unsaved_snd(void)                /* the bank's record, its sounds' values */
+{
+    uint32_t c = lnp_cap_crc();
     if (lnp_load_crc == LNP_CRC_LATER && !LNP_ED_STAGING())
         lnp_load_crc = c;
     return c && c != lnp_load_crc;
 }
+UI_SMALL static int lnp_unsaved(void) { return lnp_unsaved_own() || lnp_unsaved_snd(); }
 /* RF-11 asked: GLO saves the song and goes on to Show, EDIT puts the saved song back and goes on, HOME cancels.
  * Every knob dropped; PLAY still plays */
 UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
@@ -1184,9 +1193,10 @@ UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
         u = "%";
     } else {
         lnp_pfx = (uint8_t)(((int32_t)lnp_pfx + (st > 0 ? 1 : -1) + (int32_t)PUNCH_NFX) % (int32_t)PUNCH_NFX);
-        lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & 0x83u) | (uint32_t)lnp_pfx << 2);
-        if (!lnp_show)
-            lnp_set_touch();                             /* (kept with the set; in Show, nothing written) */
+        if (!lnp_show) {                                 /* (kept with the set; in Show, nothing written; 2.5, QA Web */
+            lnp_set.rsv[2] = (uint8_t)((lnp_set.rsv[2] & 0x83u) | (uint32_t)lnp_pfx << 2);   /* S-7: nor kept, */
+            lnp_set_touch();                             /* lnp_show_exit) */
+        }
         if (lnp_pon)
             punch.req = (int8_t)lnp_pfx;                 /* (held: the new one at once) */
         str_cpy(b, "PUNCH ", sizeof b);

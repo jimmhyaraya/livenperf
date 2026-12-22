@@ -187,7 +187,7 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
             ui_message("KIT NOT SAVED");
         else if (lnp_any_snd_edited())                   /* (2.3.1, QA L231-6: what is not kept, said going in; kept in */
             ui_message("PRESET NOT STORED");             /* RAM for SYNTH) */
-        else if (lnp_unsaved())
+        else if (lnp_unsaved_said())                     /* (2.5, S-8: a preset only heard is not an edit) */
             ui_message("BANK NOT SAVED");
         ui.msg_t = ui.msg_t ? (uint8_t)(LNP_CTL_SHOW / UI_TICK_MS) : 0u;   /* (UX S2: 2 s) */
     } else {                                             /* SYNTH: the receiver lets go of the keys, pads, pedal, buttons */
