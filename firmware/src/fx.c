@@ -331,10 +331,11 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
             s0 = o0 + o1, d0 = o0 - o1, s1 = o2 + o3, d1 = o2 - o3;   /* Hadamard / 2: each feeds all four */
             if (!frnd) {
                 lpk = kq >> CTL_LOG2, g = gq >> CTL_LOG2;   /* (LIVEnPERF 2.2: SIZE and DAMP ramped) */
-                fx.line_lp[0] += mulq15(((s0 + s1) >> 1) - fx.line_lp[0], lpk);
-                fx.line_lp[1] += mulq15(((d0 + d1) >> 1) - fx.line_lp[1], lpk);
-                fx.line_lp[2] += mulq15(((s0 - s1) >> 1) - fx.line_lp[2], lpk);
-                fx.line_lp[3] += mulq15(((d0 - d1) >> 1) - fx.line_lp[3], lpk);
+                                                        /* (LIVEnPERF 2.4: clamped, 32 bits: full lines turned the sign) */
+                fx.line_lp[0] += mulq15(clamp(((s0 + s1) >> 1) - fx.line_lp[0], -65535, 65535), lpk);
+                fx.line_lp[1] += mulq15(clamp(((d0 + d1) >> 1) - fx.line_lp[1], -65535, 65535), lpk);
+                fx.line_lp[2] += mulq15(clamp(((s0 - s1) >> 1) - fx.line_lp[2], -65535, 65535), lpk);
+                fx.line_lp[3] += mulq15(clamp(((d0 - d1) >> 1) - fx.line_lp[3], -65535, 65535), lpk);
                 c[fx.line_i[0]] = (int16_t)clamp(mulq15(fx.line_lp[0], g) + a, -32768, 32767);
                 c[B1 + fx.line_i[1]] = (int16_t)clamp(mulq15(fx.line_lp[1], g) - a, -32768, 32767);
                 c[B2 + fx.line_i[2]] = (int16_t)clamp(mulq15(fx.line_lp[2], g) + a, -32768, 32767);
