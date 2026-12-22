@@ -127,7 +127,7 @@ LET GO: REHEARSAL	손을 떼면: 리허설
 HOLD RETURN 3 S: SHOW	{RETURN} 3초 누르기: SHOW	
 HOLD DATA PUSH: SAVE	{DATA PUSH} 길게 누르기: 저장	
 NOT IN SHOW	SHOW에서는 사용 불가	
-GLO SAVES ITSELF	GLO는 자동으로 저장됨	
+GLO SAVES ITSELF	{GLO}는 자동으로 저장됨	
 DRUMS MUTED	드럼 뮤트됨	
 DRUMS ON	드럼 켜짐	
 ALL MUTED	전체 뮤트됨	
@@ -165,7 +165,7 @@ GROOVE CLEARED	그루브 비움
 TUNINGS FULL: RESET ONE	튜닝 가득 참: 하나 리셋	
 ALL DRUMS RESET	드럼 전체 리셋됨	
 REC ON: PRESS PLAY	녹음 켜짐: {PLAY} 누르기	
-REC: PLAY THE KIT	녹음: 킷 연주하기	
+REC: PLAY THE KIT	{REC}: 킷 연주하기	
 REC OFF	녹음 꺼짐	
 RECORDING	녹음 중	
 LEN %d PAGES	길이: %d페이지	

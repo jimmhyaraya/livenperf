@@ -387,7 +387,6 @@ RESET RIDE DONE	СБРОС RIDE: ГОТОВО
 RESET SHAKE DONE	СБРОС SHAKE: ГОТОВО
 RESET CONGA DONE	СБРОС CONGA: ГОТОВО
 RESET BELL DONE	СБРОС BELL: ГОТОВО
-REC: PLAY THE KIT	{REC}: ИГРАЙТЕ НА KIT
 REC ON: PRESS PLAY	REC: НАЖМИТЕ {PLAY}
 MIDI BURST IGNORED	ПОТОК MIDI НЕ ПРИНЯТ
 END ON THE NEXT ONE	КОНЕЦ НА СЛЕД. ДОЛЕ 1
@@ -481,3 +480,4 @@ LEAD	=
 PAD	=
 PLCK	=
 STAB	=
+REC: PLAY THE KIT	{REC}: ИГРАТЬ УДАРНЫЕ
