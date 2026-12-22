@@ -160,7 +160,7 @@ static void vg_go(uint32_t k)
 #endif
     lgp_open(k == vg_lp);
     if (t != c)
-        lnp_page_walk((int32_t)t - (int32_t)c);
+        lnp_page_step((int32_t)t - (int32_t)c);
     ui.force = 1;
 }
 /* (QA VB-09, VB-10) GLO EXIT, MENU in GLO: out of GLO, as the unit's HOME there (the top: STAGE). GLO itself, tapped

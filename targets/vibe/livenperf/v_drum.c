@@ -439,7 +439,7 @@ static void vd_key(int i)                          /* (the control flow) */
     else if ((a == VA_PGP || a == VA_PGN) && !drum_page)
         vd_bar(a == VA_PGN ? 1 : -1);
     else if (a == VA_PGP || a == VA_PGN)
-        vq_put(VQ_ENC, EN_SELECT, (int16_t)(a == VA_PGN ? 256 : -256), 0);
+        vq_put(VQ_ENC, lnp_lists_pages_role(), (int16_t)(a == VA_PGN ? 256 : -256), 0);
 }
 static void vd_touch(int x, int y)
 {
