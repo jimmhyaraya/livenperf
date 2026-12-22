@@ -110,6 +110,9 @@ def graba(a):
             dif_reloj = float(np.median([E[0].st.time - time.perf_counter() for _ in range(21)]))
             cosas += [q for s, _ in v for q in ((s, "nota", 1), (s + 0.2, "nota", 0))]
         cosas += [(s + 1.2, "lee", 0) for s, q in v if q == "P"] + [(v[-1][0] + 3, "lee", 0)]
+        # (el ultimo cambio tiene que alcanzar a guardarse antes del reinicio: 3 s sin voces y 5 s desde la anterior. Elite, 22-dic: CH3
+        # quedo en 5)
+        cosas += [(v[-1][0] + 9, "lee", 0)]
         for s, k, x in sorted(cosas):
             time.sleep(max(0, t0 + s - time.perf_counter()))
             if k == "cambio":
