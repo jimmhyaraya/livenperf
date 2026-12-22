@@ -355,6 +355,8 @@ static void v_soft(uint32_t f)
             v_ask = v_page == V_MENU ? VA_ALL : 0;
         else if (f == 1u)
             v_page = v_page == V_MENU ? V_CRED : V_MENU, v_cscr = 0;
+        else if (f == 2u && v_trawun)
+            v_help = 1;
         else if (f == 5u)
             v_go(v_from);
         return;
@@ -413,6 +415,10 @@ static void v_touch(const vibe_event *e)
             v_drag_y = (int16_t)(v_drag_y - i * 5);
             v_turn((uint32_t)v_drag, i);
         }
+        return;
+    }
+    if (y >= 282 && v_trawun && !v_help) {         /* (a Launchkey has no F keys: the row is touched) */
+        v_soft((uint32_t)clamp(x / 80, 0, 5));
         return;
     }
     if (v_help || v_ask || y >= 282) {
@@ -582,7 +588,9 @@ static void v_button(uint32_t b, int dn)
     case VB_STOP: v_stop(); break;
     case VB_REC: jr_tap(fm1_ms); break;
     case VB_RETURN:
-        if (v_page == V_CRED)
+        if (v_sh_on)
+            v_sh_on = 0;
+        else if (v_page == V_CRED)
             v_page = V_MENU;
         else if (v_page != V_P0 || v_row)
             v_go(V_P0), v_row = 0, jr_hot = 0;
@@ -632,6 +640,11 @@ static void v_par_in(uint32_t i, float v)
 static void v_event(const vibe_event *e)
 {
     int id;
+    vibe_event own;
+    if (v_trawun && e->type == VIBE_EV_BUTTON && (e->id == VB_HOME || e->id == VB_RETURN)) {
+        own = *e, e = &own;                        /* LIVEnPERF's keys there: HOME goes back, GLO is the menu (its HELP: the controls) */
+        own.id = own.id == VB_HOME ? VB_RETURN : VB_MENU;
+    }
     if (v_focus && !(e->type == VIBE_EV_BUTTON && (e->id == VB_DATA_PUSH || e->id == VB_ENTER)) && vf_event(e, &id) != VF_NO)
         return;                                    /* (those two may be a hold: v_tap) */
     if (v_focus && e->type == VIBE_EV_BUTTON && e->id == VB_RETURN) {
@@ -732,7 +745,7 @@ static void v_splash(uint16_t *fb)                 /* the picture, 4/3 to 320 x 
 /* a message of the keyboard's that names one of its buttons, in this device's words */
 static const char *v_words(const char *m)
 {
-    return str_eq(m, "J-FAV EMPTY: HOLD BT") ? "J-FAV EMPTY: SHIFT, THEN F2" : m;
+    return str_eq(m, "J-FAV EMPTY: HOLD BT") ? (v_trawun ? "J-FAV EMPTY: EDIT, J-FAV" : "J-FAV EMPTY: SHIFT, J-FAV") : m;
 }
 static void v_header(uint16_t *fb, const yei_panel_t *pn)
 {
@@ -1031,9 +1044,9 @@ static void v_draw_ask(void)
         jr_name_of(i, n), str_cpy(b + str_len(b), n, 20);
         vg_text(b, 240, 110, VG_BIG, VC_AMBER, VG_CENTER);
     }
-    v_wrap(W[v_ask], 156, VG_MED, VC_TEXT, 0, 282);
-    vg_text(v_ask == VA_SAVE ? (v_trawun ? "SAVE or F1: YES     GLO or F6: NO" : "DATA pushed or F1: YES     RETURN or F6: NO")
-                             : v_trawun ? "F4: YES     GLO or F6: NO" : "F4: YES     RETURN or F6: NO", 240, 240, VG_BOLD, VC_DIM, VG_CENTER);
+    v_wrap(v_trawun && v_ask == VA_SAVE ? "Your version takes the place of this preset. EDIT, then FACTORY undoes it." : W[v_ask], 156, VG_MED, VC_TEXT, 0, 282);
+    vg_text(v_ask == VA_SAVE ? (v_trawun ? "SAVE: YES     HOME: NO" : "DATA pushed or F1: YES     RETURN or F6: NO")
+                             : v_trawun ? "TOUCH YES     HOME: NO" : "F4: YES     RETURN or F6: NO", 240, 240, VG_BOLD, VC_DIM, VG_CENTER);
 }
 static void v_softkeys(const yei_panel_t *pn)
 {
@@ -1050,7 +1063,7 @@ static void v_softkeys(const yei_panel_t *pn)
         else if (v_sh_on)
             s = SH[f], c = 0x000000;
         else if (v_page == V_MENU || v_page == V_CRED)
-            s = f == 0u && v_page == V_MENU ? "RESTORE" : f == 1u ? "CREDITS" : f == 5u ? "BACK" : "", on = f == 1u && v_page == V_CRED;
+            s = f == 0u && v_page == V_MENU ? "RESTORE" : f == 1u ? "CREDITS" : f == 2u && v_trawun ? "HELP" : f == 5u ? "BACK" : "", on = f == 1u && v_page == V_CRED;
         else if (v_favw)
             s = f == 0u ? "SAVE" : f == 5u ? "CANCEL" : "";
         else if (f == 0u)
@@ -1083,8 +1096,8 @@ static const char *const V_HELP[] = {
     "REC", "tap tempo",                   "\xE2\x97\x80 \xE2\x96\xB6", "synth",
     "SAME PAGE AGAIN", "other 4 knobs",   "SHIFT TAPPED", "save, menu ..",
     "RETURN", "first page",               "ENTER HELD", "one-knob use"};
-static const char *const V_HELP_T[] = {
-    "KEYS", "play",                       "PADS", "synth switches",
+static const char *const V_HELP_T[] = {            /* (22 lines at most) */
+    "PADS", "synth switches",
     "K1", "volume",                       "K2", "preset, lists",
     "K3", "sound level",           "K5-K8", "the lit row",
     "< >", "synth",                       "SEL", "pads page",
@@ -1092,7 +1105,9 @@ static const char *const V_HELP_T[] = {
     "ARP", "arpeggio page",               "FX", "effects",
     "SEQ", "HOLD",                        "PLAY", "arpeggio on",
     "REC", "tap tempo",                   "SAVE HELD", "save sound",
-    "SAVE", "presets",                    "SAME PAGE AGAIN", "other 4 knobs"};
+    "SAVE", "presets",                    "SAME PAGE AGAIN", "other 4 knobs",
+    "HOME", "back",                       "GLO", "menu, this help",
+    "EDIT", "save, J-FAV .."};
 
 static void v_lights(const yei_panel_t *pn)
 {
