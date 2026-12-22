@@ -201,6 +201,8 @@ UI_SMALL static int lnp_kit_move(uint32_t kit, uint32_t to)
             c->dkit = (uint8_t)to, any = 1;
             if (r && lnp_dtw_is(r, c->rsv[1], kit + 1u) && lnp_dtw_kit[r - 1u] == kit + 1u)
                 c->rsv[1] = lnp_dtw_sigk(r - 1u, to + 1u);   /* (a row of another kit: at rest, as it is) */
+            else if (r && r <= LNP_DTW_N && lnp_dtw_kit[r - 1u] == to + 1u)
+                c->rsv[0] = c->rsv[1] = 0;               /* (at rest, but `to`'s own: it would sound again; Auditor K-1) */
         }
         if (!any)
             continue;
@@ -232,8 +234,11 @@ UI_SMALL static void lnp_kit_del(void)
         return;
     }
     f = irq_save();
-    if (drum_kit() == kit)
+    if (drum_kit() == kit) {
         TDRUM->p[P_E0] = (int16_t)to;                    /* (the bank loaded: as loaded again, its other edits kept) */
+        if (lnp_dtw_mine(to) >= 0)
+            lnp_dtw_row = 0;                             /* (as lnp_kit_move: `to`'s row at rest stays out) */
+    }
     lnp_uke = 0;
     memset(lnp_ukt[k], 0, LNP_UKT_SZ);
     irq_restore(f);

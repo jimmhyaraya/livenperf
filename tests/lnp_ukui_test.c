@@ -275,6 +275,27 @@ int main(int argc, char **argv)
         for (i = 0; i < 16u; i++)
             CHECK(!drum_tune[i] && !drum_dec[i], "27: none of the old tuning (%u)", i));
 
+    FORK(   /* Auditor K-1: 909 tuned, stored; then K1 (from 909) chosen, stored: the 909's row at rest. K1 deleted: the
+             * bank plays as it did, loaded or not, no NOT SAVED; a row of a third kit stays at rest */
+        copy_of(n), hold(B_SAVE), out();
+        for (i = 0; i < 3u; i++) {
+            static const uint8_t B[3] = {4, 5, 12};
+            mkbank(B[i], i == 2u ? n + 1u : n, 1);
+            CHECK(((const lnp_c5song_t *)lnp_csong(B[i]))->rsv[0], "K-1: bank %u tuned", B[i]);
+            setkit(DRUM_UKT);
+            CHECK(!lnp_put(B[i], 1) && !drum_tune[B[i]], "K-1: on K1, not tuned");
+        }
+        lnp_load_now(5), frames(3), kit34(), press(B_SAVE), lnp_kit_del(), frames(5);
+        CHECK(drum_kit() == n && !drum_tune[5] && !drum_dec[2] && !lnp_unsaved(), "K-1: the bank loaded: as it sounded, saved");
+        for (i = 0; i < 2u; i++) {
+            lnp_load_now(4u + i), frames(3);
+            CHECK(drum_kit() == n && !drum_tune[4u + i] && !drum_dec[2] && !lnp_unsaved(), "K-1: bank %u loaded again: untuned", 4u + i);
+        }
+        lnp_load_now(12), frames(3);
+        CHECK(drum_kit() == n && !drum_tune[12] && ((const lnp_c5song_t *)lnp_csong(12))->rsv[0], "K-1: another kit's row at rest");
+        setkit(n + 1u);
+        CHECK(drum_tune[12] == 3, "K-1: and it wakes with its kit"));
+
     FORK(   /* 17 the power cut at each write of a delete: no bank on an empty K, none untuned; again: done */
         uint32_t w;
         uint32_t bad = 0;
