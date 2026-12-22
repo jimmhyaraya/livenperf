@@ -218,6 +218,34 @@ int main(void)
                     if (t->p[P_VOICE] != (int32_t)i)
                         FAIL("%s %u: UNISON on and off: voice mode %u -> %d", pn->logo, k + 1u, i, t->p[P_VOICE]);
                 }
+            if (!k)                                          /* (QA Y63-01) SEQ's switch over a pad's amount (J-C80 TOUCH and
+                                                              * VIBRATO, J-MINI GLIDE): never kept as the musician's */
+                for (p = 0; p < 15u; p++) {
+                    static const struct { const char *n; uint16_t id; } SW[2] = {{"VIBRATO", P_LD_PIT}, {"GLIDE", P_GLIDE}};
+                    uint32_t c, q, z;
+                    for (c = 0; c < 2u; c++) {
+                        if (strcmp(pn->pad[p].name, SW[c].n) || pn->engi == ENGI_FM6 || pn->engi == ENGI_JU8)   /* (another parameter; steps) */
+                            continue;
+                        for (q = 0; q < 256u; q++) {         /* every sequence of 8: 0 the pad, 1 SEQ; then both off, on */
+                            load(l, k);
+                            t->p[SW[c].id] = 40;
+                            for (z = 0; z < 8u; z++)
+                                if (q >> z & 1u)
+                                    ypn_which = 0, pn->seq_btn(0, 1), ypn_gl_land();
+                                else
+                                    jr_pad(p);
+                            if (ypn_seq_lit(0))
+                                ypn_which = 0, pn->seq_btn(0, 1), ypn_gl_land();
+                            if (!t->p[SW[c].id])
+                                jr_pad(p);
+                            if (t->p[SW[c].id] != 40 || t->at) {
+                                FAIL("%s: %s and SEQ, sequence %u: 40 came back as %d, pressure %d", pn->logo, SW[c].n, q,
+                                     t->p[SW[c].id], t->at);
+                                break;
+                            }
+                        }
+                    }
+                }
             for (p = 2; p < 15u; p++)                        /* VOICE three times round: the voice mode as before (0.6.3) */
                 if (!strcmp(pn->pad[p].name, "VOICE")) {
                     load(l, k);

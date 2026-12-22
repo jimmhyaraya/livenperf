@@ -114,8 +114,10 @@ static int ypn_common_lit(const track_t *t, int p, int trig)
 
 /* Yei 0.3: a switch over an amount on a knob (GLIDE, OSC 3, VIB ON, PERC, CHORUS): off keeps the amount (this load's,
  * YEI-P-13), on puts it back (or def); lit while not 0 */
+static void ypn_release(track_t *t, uint32_t id);
 static void ypn_switch(track_t *t, uint32_t id, ypn_keep_t *k, int16_t def, const char *say)
 {
+    ypn_release(t, id);                                 /* (QA Y63-01: SEQ's switch on it: off first, its value never kept) */
     if (t->p[id]) {
         ypn_keep(k, t->p[id]);
         yei_put(t, id, 0);
@@ -295,6 +297,8 @@ static void ypn_release(track_t *t, uint32_t id)
         if (ypn_live(h) && h->t == t && h->id == id) {
             ypn_gl_land();
             h->on = 0;
+            if (!w)
+                t->at = 0;                              /* (J-C80 TOUCH's pressure with it) */
             yei_put_moment(t, id, h->was);
         }
     }

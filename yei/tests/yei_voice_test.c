@@ -229,7 +229,8 @@ static void t_wait(uint32_t idx, uint32_t idx2)
         } else
             rec();
         run(1);
-        for (i = 0; i < 4u; i++)
+        trk[0].lfo_ph = 0;                              /* (QA Y63-02) a free LFO from the same place both times: an S&H */
+        for (i = 0; i < 4u; i++)                        /* step in one window alone read as a click */
             on(CH[i] + 1u);
         i = k ? nx : 0;
         run(MS(20));

@@ -14,6 +14,8 @@
   TREMOLO, UNI DETUNE, TUNE and SPREAD; on J-FISA ROTARY, CHORUS and REVERB are LFO WAVE, TUNE and INSERT MIX; on J-B3 the
   same three are LFO WAVE, VIB DELAY and GLIDE; CHORUS is UNI DETUNE on J-C80 and GLIDE on J-CZ1. The chorus's amount is
   fader 4 of the FX bank, the reverb's fader 2, the rotary is its pad.
+- A pad that shares its amount with SEQ (J-C80 VIBRATO with TOUCH, J-MINI GLIDE) no longer comes back with SEQ's value
+  instead of yours.
 - Your own saved J-OBX sounds keep their old width and filter: go BACK TO FACTORY for the new ones.
 
 ## LIVEnPERF Yei Edition 0.6.2 (beta, test) — December 2026
