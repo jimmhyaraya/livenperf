@@ -4,7 +4,8 @@
  *   W1 a factory preset edited in its place, W2 a USER preset, W3 nothing tried: as before,
  *   W4 a USER preset opened with EDIT from ALL PRESETS: SAVE held stores it alone, the bank as it was,
  *   W5 PUT IN BANK still puts in the one heard, W6 the filters hide the bank's row: every preset shown again, W7 a NEW preset: it alone, W8
- *   PUT IN BANK's places open: closed */
+ *   PUT IN BANK's places open: closed,
+ *   W9 NOT SAVED asked before SHOW: < >, a pedal change no bank under it (UX K1) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -95,7 +96,7 @@ int main(void)
          all_presets(); try_rows(2);
          CHECK(user_of(TSEL) != k, "W2: another heard");
          hold(B_SAVE);
-         CHECK(msg_is("BANK SAVED") && str_eq(lnp_mq2, "HEARD PRESET NOT PUT IN"), "W2: said (%s, %s)", ui.msg_t ? ui.msg : "", lnp_mq2);
+         CHECK(msg_is("BANK SAVED") && str_eq(lnp_mq2, "PREVIEW NOT IN THE BANK"), "W2: said (%s, %s)", ui.msg_t ? ui.msg : "", lnp_mq2);
          same_place(&was, "W2");
          CHECK(user_of(TSEL) == k && !lnp_unsaved(), "W2: the USER preset plays, nothing unsaved"));
     FORK(lnp_song_t was; uint32_t v; int16_t l;           /* W3 */
@@ -153,6 +154,24 @@ int main(void)
     FORK(lnp_song_t was; stage(); track_select(0); frames(3); was = *lnp_song(lnp_cur);   /* W8 over PUT IN BANK's places */
          all_presets(); try_rows(2); lnp_act = 0; press(B_SAVE); CHECK(lnp_pon_on(), "W8: PUT IN BANK");
          hold(B_SAVE); same_place(&was, "W8"); CHECK(!lnp_pon_on(), "W8: its places closed"));
+    FORK(uint32_t c = lnp_cur, i, e;                      /* W9 (UX K1) NOT SAVED asked: no bank change under it */
+         stage(); track_select(0); frames(3); e = TSEL->eng_req;
+         song.g[G_SWING] = (int16_t)(song.g[G_SWING] == 60 ? 55 : 60); TSEL->p[P_LEVEL] = (int16_t)(TSEL->p[P_LEVEL] - 9); fm1_ms += 400; frames(3);
+         lnp_home_mode(); frames(2);
+         CHECK(lnp_ask, "W9: NOT SAVED asked");
+         for (i = 0; i < 3u; i++) {
+#if BOARD_SMK37
+             fm1_in.buttons |= 1u << SMK_BTN_RIGHT; frames(3); fm1_in.buttons &= ~(1u << SMK_BTN_RIGHT); frames(6);
+#else
+             lnp_song_dir(1); frames(9);
+#endif
+         }
+         for (i = 0; i < 3u; i++) { lnp_step(1); frames(4); }   /* (a pedal's BANK+) */
+         CHECK(lnp_ask && lnp_cur == c && lnp_cue == LNP_NONE && TSEL->eng_req == e, "W9: < > and the pedal: still asked, the bank kept (%u, %u)", lnp_cur, c);
+         press(B_HOME); frames(3);
+         CHECK(!lnp_ask && lnp_cur == c && lnp_unsaved(), "W9: cancelled, the edit there");
+         lnp_step(1); frames(4); CHECK(lnp_cur == c, "W9: then asked as ever"); lnp_step(1); frames(6);
+         CHECK(lnp_cur != c, "W9: again: goes"));
     printf("lnp_save24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;
 }
