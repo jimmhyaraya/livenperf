@@ -182,8 +182,14 @@ static void vw_ask_draw(void)
         str_cpy(nm, VT("THE SONG", "THE BANK"), sizeof nm);
     str_cpy(b, nm, sizeof b);
     str_cpy(b + str_len(b), " HAS CHANGES", sizeof b - str_len(b));
-    vg_text(b, 240, 140, VG_BOLD, VS_HI, VG_CENTER);
-    vg_text("SHOW NEVER SAVES. CHOOSE FIRST:", 240, 160, VG_BOLD, VS_AM, VG_CENTER);
+    if (lnp_any_snd_edited() || lnp_kit_dirty()) { /* (2.5, UX) a preset, a kit edited too: SAVE is the bank's */
+        int pe = lnp_any_snd_edited(), ke = lnp_kit_dirty();
+        vg_text(pe && ke ? "NOT SAVED: BANK+PRESET+KIT" : ke ? "NOT SAVED: BANK + KIT" : "NOT SAVED: BANK + PRESET", 240, 140, VG_BOLD, VS_HI, VG_CENTER);
+        vg_text("SAVE KEEPS THE BANK ONLY", 240, 160, VG_BOLD, VS_AM, VG_CENTER);
+    } else {
+        vg_text(b, 240, 140, VG_BOLD, VS_HI, VG_CENTER);
+        vg_text("SHOW NEVER SAVES. CHOOSE FIRST:", 240, 160, VG_BOLD, VS_AM, VG_CENTER);
+    }
     for (i = 0; i < 3; i++) {
         int x = 10 + i * 155;
         vg_frame(x, VW_AY, 149, VW_AH, 1, C[i]);

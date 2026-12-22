@@ -1214,7 +1214,9 @@ void vibe_on_draw(uint16_t *fb)
         (void)vg_on();                            /* (out of GLO by any way: LANGUAGE closes, the choice is written) */
 #endif
     vs_vol = vs_vol_msg(0, 0);
-    if (vs_on()) {
+    if (vt_q_on()) {
+        vt_q_draw(), v_view = 12;                 /* (2.5) a user's kit's question */
+    } else if (vs_on()) {
         vs_draw(), v_view = 1;                    /* (2.0-B) the native STAGE / SHOW */
     } else if (vs_brw_on()) {
         vs_brw_draw(), v_view = 2;                /* (2.0-B) the native BROWSE */

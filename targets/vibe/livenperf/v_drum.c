@@ -12,7 +12,7 @@ static int vd_base(void)
 }
 static int vd_on(void)                              /* GRID, KIT, SOUND */
 {
-    return vd_base() && on_drum_page() && song.sel == TRK_DRUM;
+    return vd_base() && on_drum_page() && song.sel == TRK_DRUM && lnp_kin() != LNP_KP_NAME;   /* (2.5: a kit's NAME, v_name.c) */
 }
 static int vr_on(void)                              /* GROOVES */
 {
@@ -24,7 +24,8 @@ static const vs_key VD_KK[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key VR_K[6] = {{"GLO", 0, VA_GLO}, {"GRID", 0, VA_SNDS}, {0, 0, VA_NONE},
                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
-static const vs_key *vd_keys(void) { return vr_on() ? VR_K : drum_page ? VD_KK : VD_GK; }
+static const vs_key *vt_keys(void);                /* (2.5, v_kit.c) KIT's, a user's kit's */
+static const vs_key *vd_keys(void) { return vr_on() ? VR_K : drum_page == 1u ? vt_keys() : drum_page ? VD_KK : VD_GK; }
 
 static void vd_top(const char *what, uint32_t lv)  /* the header: pick, transport, REH, what, BPM */
 {
@@ -71,6 +72,7 @@ static void vd_tabs(const char *right)
     vg_text(right, 470, 46, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
+#include "v_kit.c"                                /* (2.5) the user's kits */
 static uint32_t vd_lvcol(uint32_t lv)              /* a hit by its level: a low one dimmer (UX Expert) */
 {
     return lv == LV_HARD ? 0xFFE2B0 : lv == LV_SOFT ? 0xB07020 : lv == LV_GHOST ? 0x6A4A1C : VS_AM;
@@ -154,7 +156,7 @@ static void vd_bar(int d)                          /* <BAR BAR>: the bar of 16 s
 
 /* ---- KIT, SOUND: the 16 sounds as the pads ---- */
 #if LNP_V23
-#define VD_CP 33                                   /* (KIT, DRUM: a line under the pads, TUNED, "TUNE, DECAY: THIS KIT") */
+#define VD_CP 33                                   /* (a line under the pads, v_kit.c vt_line) */
 #else
 #define VD_CP 36
 #endif
@@ -162,34 +164,27 @@ static void vd_cells(void)
 {
     uint32_t i;
 #if LNP_V23
-    {                                              /* (Jim) this kit's TUNE / DECAY kept, in every bank; (UX) TUNED on
-                                                    * the line under the pads, with air */
-        int t = lnp_dtw_tuned(drum_kit()), w = t ? vg_text_width("TUNED", VG_SMALL) : 0,
-            w2 = drum_page == 2u ? vg_text_width("TUNE, DECAY: THIS KIT", VG_SMALL) : 0, x = 240 - (w + w2 + (t && w2 ? 24 : 0)) / 2;
-        if (t)
-            vg_text("TUNED", x, 204, VG_SMALL, VS_AM, VG_LEFT), x += w + 24;
-        if (w2)
-            vg_text("TUNE, DECAY: THIS KIT", x, 204, VG_SMALL, VS_DIM, VG_LEFT);
-    }
+    int kin = lnp_kin();                           /* (2.5) in a user's kit: its drums, its marks */
+    vt_line();
 #endif
     for (i = 0; i < DRUM_LANES; i++) {
         int x = 6 + (int)(i % 4u) * 118, y = 72 + (int)(i < 8u ? 2u + i / 4u : (i - 8u) / 4u) * VD_CP;
         /* (QA VB-11) as the VIBE's pads (livenperf.c, VIBE_EV_PAD): 9-12 and 13-16 above, 1-4 and 5-8 below */
 #if LNP_V23
-        int sel = drum_page == 2u && i == drum_lane;   /* (UX 2.3: KIT picks no drum, no frame there) */
+        int sel = (drum_page == 2u || kin) && i == drum_lane;   /* (UX 2.3: KIT picks no drum, no frame there) */
 #else
         int sel = i == drum_lane;
 #endif
         char b[20];
         vg_rect(x, y, 112, VD_CP - 4, pad_lit[i] ? VS_AM : sel ? 0x2A1A10 : 0x141414);
-        vg_frame(x, y, 112, VD_CP - 4, sel ? 2 : 1, sel ? VS_RE : VS_SEP);
+        vg_frame(x, y, 112, VD_CP - 4, sel ? 2 : 1, sel ? (lnp_kin() ? VT_VIO : VS_RE) : VS_SEP);
         fmt_int(b, (int32_t)i + 1);
         vg_text(b, x + 8, y + 8, VG_SMALL, pad_lit[i] ? 0x000000 : VS_DIM, VG_LEFT);
         str_cpy(b, LANE_NAME[i], sizeof b);
         vg_text(VR(b), x + 30, y + 8, VG_SMALL, pad_lit[i] ? 0x000000 : sel ? VS_HI : VS_MID, VG_LEFT);
 #if LNP_V23
-        if (drum_tune[i] || drum_dec[i])           /* (UX 2.3: tuned or its decay moved, kept whichever is chosen) */
-            vg_rect(x + 96, y + (VD_CP - 4) / 2 - 5, 10, 10, pad_lit[i] ? 0x000000 : VS_AM);
+        if (kin ? vt_differs(i) : drum_tune[i] || drum_dec[i])   /* (UX 2.3: tuned or its decay moved, kept whichever is chosen) */
+            vg_rect(x + 96, y + (VD_CP - 4) / 2 - 5, 10, 10, pad_lit[i] ? 0x000000 : kin ? VT_VIO : VS_AM);
 #else
         if (drum_page == 2u && (drum_tune[i] || drum_dec[i]))
             vg_rect(x + 102, y + 4, 6, 6, VS_AM);  /* (tuned or shortened / lengthened) */
@@ -391,7 +386,9 @@ static void vd_draw(void)
         vr_draw_mid();
     } else {
         uint32_t kit = drum_kit();
-        vd_top("DRUMS  DR", lnp_pick_lv());
+        if (lnp_kin())
+            vt_mine(b, sizeof b);
+        vd_top(lnp_kin() ? b : "DRUMS  DR", lnp_pick_lv());
         if (!drum_page) {
             uint32_t len = vd_len();
             lnp_grid_title(b);
@@ -414,9 +411,13 @@ static void vd_draw(void)
         } else {
 #if LNP_V23
             (void)kit;
-            lnp_drum_title(b);                     /* (UX K1 / K2) "KIT 9  80S", "KICK - 80S": the kit whole */
-            vd_tabs("");
-            vg_text(b, 474, 46, VG_SMALL, VS_HI, VG_RIGHT);
+            if (lnp_kin()) {
+                vt_tabs();
+            } else {
+                lnp_drum_title(b);                 /* (UX K1 / K2) "KIT 80S", "KICK - 80S", "K3 909MIX": the kit whole */
+                vd_tabs("");
+                vg_text(kit >= DRUM_UKT && !lnp_ukt_at(kit - DRUM_UKT) && drum_page == 1u ? b : VR(b), 474, 46, VG_SMALL, VS_HI, VG_RIGHT);
+            }
 #else
             str_cpy(b, "KIT ", sizeof b);
             fmt_int(b + 4, (int32_t)kit + 1);
@@ -434,6 +435,8 @@ static void vd_key(int i)                          /* (the control flow) */
     uint32_t a = vd_keys()[i % 6].act;
     if (a == VA_GLO)
         vs_act(VA_GLO);
+    else if (vt_key(a))                            /* (2.5: KIT's COPY / EDIT; the kit's NAME, COPY, DELETE) */
+        ;
     else if (a == VA_SNDS)                         /* GROOVES: SEQ again, the GRID */
         vq_put(VQ_TAP, B_SEQ, 80, 0);
     else if ((a == VA_PGP || a == VA_PGN) && !drum_page)
@@ -449,6 +452,10 @@ static void vd_touch(int x, int y)
     } else if (y >= 40 && y < 68) {                /* a tab: GROOVE, GRID, KIT, DRUM (as SEQ / SELECT walk them; HOME
                                                     * still back where the drums were opened: lnp_drum_go) */
         uint32_t k;
+        if (lnp_kin()) {
+            vt_tab_touch(x);
+            return;
+        }
         for (k = 0; k < VD_NT; k++)
             if (x >= vd_tab_x(k) && x < vd_tab_x(k) + VD_TW && k != vd_at())
                 lnp_drum_go(vd_at(), k);

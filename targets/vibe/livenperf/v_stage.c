@@ -180,6 +180,10 @@ static uint8_t vg_index;                  /* (v_glo.c: the INDEX of GLO's pages 
 static const vs_key *vg_keys(void);
 static void vg_key(int i), vg_touch(int x, int y);
 static int vd_on(void), vr_on(void);
+static int vt_q_on(void);                 /* (2.5, v_kit.c) a user's kit's question, over any page */
+static const vs_key *vt_q_keys(void);
+static void vt_q_do(int i), vt_q_touch(int x, int y);
+static int vt_tap(void);
 static int vw_on(void), vw_pick_on(void), vw_list_on(void), vw_ask_on(void), vu_on(void), vu_drum_on(void);   /* (Port A) */
 static const vs_key *vw_keys(void), *vu_keys(void);
 static void vw_key(int i), vw_touch(int x, int y), vu_key(int i), vu_touch(int x, int y);
@@ -205,6 +209,12 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
         vq_put(VQ_BTN, (uint8_t)(vs_fheld[i] - 1u), 0, 0);
         vs_fheld[i] = 0;
         vs_down = -1;
+        return 1;
+    }
+    if (i >= 0 && i <= 5 && vt_q_on()) {           /* (2.5) a kit's question */
+        vs_down = e->down ? (int8_t)i : (int8_t)-1;
+        if (e->down)
+            vt_q_do(i);
         return 1;
     }
     if (i >= 0 && i <= 5 && vp_on()) {
@@ -244,11 +254,13 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
 }
 static int vs_mode(void)                           /* which row of keys: 0 none (the FM-1's picture) */
 {
-    return vw_on() ? 20 + 2 * vw_ask_on() + (vw_list_on() != 0) + 4 * (lnp_show != 0) : vu_on() ? 30 + vu_drum_on() : vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : vk_on() ? 7 : vl_on() ? 8 + (cur_page()->graph == GR_LSONG) : vg_on() ? 10 + vg_index : vr_on() ? 14 : vd_on() ? 12 + (drum_page != 0) : 0;
+    return vt_q_on() ? 40 + lnp_kq : vw_on() ? 20 + 2 * vw_ask_on() + (vw_list_on() != 0) + 4 * (lnp_show != 0) : vu_on() ? 30 + vu_drum_on() : vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : vk_on() ? 7 : vl_on() ? 8 + (cur_page()->graph == GR_LSONG) : vg_on() ? 10 + vg_index : vr_on() ? 14 : vd_on() ? drum_page == 1u ? 15 + (lnp_kin() ? 3 + (lnp_kin() == LNP_KP_MORE) : vt_tap()) : 12 + (drum_page != 0) : 0;
 }
 static const vs_key *vs_row(void)                  /* F1-F6 now: the 6 keys of the open page, NULL = none (v_io.c reads it) */
 {
     int m = vs_mode();
+    if (m >= 40)
+        return vt_q_keys();
     if (m >= 20)                                   /* (Port A) */
         return m < 30 ? vw_keys() : vu_keys();
     return !m ? 0 : m >= 12 ? vd_keys() : m >= 10 ? vg_keys() : m >= 8 ? vl_keys() : m == 7 ? VK_K : m == 6 ? VO_K : m == 5 ? VN_K : m == 4 ? VP_K : m == 3 ? VS_BRW_K : m == 2 ? VS_SHOW_K : VS_REH_K;
@@ -289,6 +301,12 @@ static void vs_snd_touch(int x, int y);
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
     int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e), i;
+    if (vt_q_on()) {                               /* (2.5) a kit's question: nothing else answers */
+        vs_down = -1;
+        if (e->id == VIBE_TOUCH_DOWN)
+            vt_q_touch(x, y);
+        return 1;
+    }
     if (vw_on() || vu_on()) {                      /* (Port A) PICK / SETLIST: SHOW's keys below (vs_on's) */
         if (e->id == VIBE_TOUCH_UP)
             vs_down = -1;
@@ -304,7 +322,7 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
             vq_put(VQ_TAP, B_HOME, 80, 0);
             return 1;
         }
-        if (!vp_on() && !vd_on() && !vo_on() && !(vl_on() && (cur_page()->graph == GR_LSONG || cur_page()->graph == GR_TRK)) && !(vg_index && vg_on()) && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
+        if (!vp_on() && (!vd_on() || lnp_kin() == LNP_KP_MORE) && !vo_on() && !(vl_on() && (cur_page()->graph == GR_LSONG || cur_page()->graph == GR_TRK)) && !(vg_index && vg_on()) && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
             vs_act(VA_SAVE);
             return 1;
         }

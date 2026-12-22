@@ -222,7 +222,7 @@ static void vg_knobs(void)                         /* the four values as the cor
             for (i = 0; vd_on() && v[i]; i++)
                 v[i] = (char)(v[i] >= 'a' && v[i] <= 'z' ? v[i] - 32 : v[i]);
         }
-        if (vd_on() && !vr_on())
+        if (vd_on() && !vr_on() && !(c == 3 && lnp_kin() == LNP_KP_MORE))   /* (2.5: NAME, COPY, DELETE are words) */
             (void)VR(vg_col[c].lb), (void)VR(v);   /* (TRAWUN, UX: the drums' parameters, their names: English everywhere) */
         if (c == 2 && vr_on() && v_left_on()) {   /* (GROOVE: a translated controller's KNOB 3 is the tempo) */
             fmt_int(v, song.g[G_BPM]);
