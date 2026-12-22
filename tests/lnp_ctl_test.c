@@ -238,9 +238,9 @@ int main(void)
     CHECK(!strcmp(screen[1], "VOL") && !strcmp(screen[2], "-6 DB") && !strcmp(screen[6], "CC 45  CH 16"),
           "a fader's VALUE (%s / %s / %s)", screen[1], screen[2], screen[6]);
     /* NAME (2.4, 0C): another firmware's title */
-    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 12, 'T', 'R', 'A', 'W', 'U', 'N'}, 10);
+    frame((const uint8_t[]){0x7D, 0x4C, 0x50, 12, 'M', 'Y', ' ', 'B', 'O', 'X'}, 10);
     fm1_ms += 2100, ui.force = 1, lnp_ctl_draw();
-    CHECK(!strcmp(screen[0], "TRAWUN Controls"), "NAME: the title (%s)", screen[0]);
+    CHECK(!strcmp(screen[0], "MY BOX Controls"), "NAME: the title (%s)", screen[0]);
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 12, 'L', 'I', 'V', 'E', 'n', 'P', 'E', 'R', 'F'}, 13);
     /* COLOR (2.4, 0B): one control, or all (127); 0 0 0 = the kind's */
     frame((const uint8_t[]){0x7D, 0x4C, 0x50, 11, 127, 127, 0, 0}, 8);
