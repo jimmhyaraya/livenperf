@@ -27,6 +27,8 @@
  *   - the sine is Felucca's 1024-point SINE (Q15), linearly interpolated, scaled by the Q24 gain to msfa's
  *     Q24 operator output;
  *   - a block is CTL (32) samples (msfa: 64);
+ *   - an operator's amplitude modulation reads the Q30 mantissa down to msfa's scale (before 2026-12-22 up: it wrapped
+ *     and muted the operator), and a note's end looks at the envelope, not at the tremolo's trough;
  *   - no portamento, no controllers (mod wheel, breath, ...): Felucca's matrix does that; the operator switches are
  *     fm6_note_compute's off (LIVEnPERF Yei Edition's OP pads, 2026); the modulated phase is summed unsigned (it
  *     wraps as the accumulator does: no signed overflow, 2026).
@@ -540,7 +542,7 @@ static int fm6_note_compute(fm6_note_t *n, const uint8_t *p, int32_t *out, int32
         if (ams) {                                 /* msfa: pt = exp(sensamp / 262144 * 0.07 + 12.2) */
             uint32_t sensamp = (uint32_t)(((uint64_t)amod * ams) >> 24);
             int32_t lg = FM6_AMS_C0 + (int32_t)(((uint64_t)sensamp * FM6_AMS_K) >> 10);
-            uint32_t pt = fm6_mant(lg) << ((lg >> 24) - 16);   /* (2^17.6 .. 2^24.1: shift 1..8) */
+            uint32_t pt = fm6_mant(lg) >> (30 - (lg >> 24));   /* (2^17.6 .. 2^24.1 from the Q30 mantissa) */
             level -= (int32_t)(((uint64_t)(uint32_t)level * ((uint64_t)pt << 4)) >> 28);
         }
         if (!((car >> k) & 1u))
@@ -553,8 +555,9 @@ static int fm6_note_compute(fm6_note_t *n, const uint8_t *p, int32_t *out, int32
 }
 
 /* the note can be dropped: every carrier silent for good (released and done, or held at a silent
- * sustain whose release can only fall) */
-static int fm6_note_done(const fm6_note_t *n, const uint8_t *p, uint32_t alg)
+ * sustain whose release can only fall). One with AMS is judged by its envelope: the tremolo's trough is not the end
+ * (off: fm6_note_compute's, a carrier switched off has no level to come back to) */
+static int fm6_note_done(const fm6_note_t *n, const uint8_t *p, uint32_t alg, uint32_t off)
 {
     uint32_t car = fm6_carriers(alg), k;
     for (k = 0; k < 6u; k++) {
@@ -562,6 +565,8 @@ static int fm6_note_done(const fm6_note_t *n, const uint8_t *p, uint32_t alg)
         if (!((car >> k) & 1u))
             continue;
         if (n->op[k].gain_out >= FM6_THRESH)
+            return 0;
+        if (p[k * FP_OP + FP_AMS] && !((off >> k) & 1u) && fm6_exp2(e->level - (14 << 24)) >= FM6_THRESH)
             return 0;
         if (e->ix < 3u)
             return 0;

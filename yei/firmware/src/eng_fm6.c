@@ -90,6 +90,13 @@ static uint32_t fm6_vib_ph[NTRK];                /* the mod wheel's vibrato: its
 static int32_t fm6_vib[NTRK];
 static uint8_t fm6_off[NTRK];                    /* this block's operators off, bit k as the patch counts (the sixth first) */
 static uint8_t fm6_off_t[NTRK];                  /* blocks since they changed, counted down from 2 (fm6_done) */
+static uint8_t fm6_alg_new[NTRK];                /* another ALGORITHM: what sounds jumps (voice.c track_render smooths it) */
+#define FM6_DC_END 16384                         /* a silent voice ends once its DC blocker holds less: -60 dB (Q24) */
+#endif
+#if YEI_LEAN
+#define FM6_OFF(tr) fm6_off[tr]
+#else
+#define FM6_OFF(tr) 0u
 #endif
 ENG_MEM_FITS("FM6", sizeof(fm6_note_t) * FM6_POLY);
 /* the voice bank (fm6_vbank.c; in the pool, zeroed at boot: no bank without the store) */
@@ -348,13 +355,18 @@ static void fm6_poll(void)
  * has it). ATK: R1 down to 72 steps slower (never under 16, a few seconds); DEC: R2 and R3 up to 40 steps faster or
  * slower; SUS: L3 from the patch's down (0.75 dB a step of the level, 42 dB over the fader's lower half, silence at
  * the bottom) or up to 99, L2 never under it (at the top the note holds at full level); REL: R4 up to 40 steps faster
- * or slower (never under 28, about ten seconds to silence: a voice must end) */
+ * or slower (never under 28, about ten seconds to silence: a voice must end). For the same reason a patch's own R4 under
+ * 28 counts as 28 and its L4 as 0 (a voice from the editor may hold them; no factory patch does): on the instrument
+ * such a note sounds on for good once its key is up, here it would keep the voice, past ALL NOTES OFF too */
 static void fm6_yei_eg(uint8_t *op, const int16_t *a)
 {
     int32_t atk = clamp(a[0], 0, 127) * 72 / 127, dec = (clamp(a[1], 0, 127) - 64) * 40 / 64,
             sus = clamp(a[2], 0, 127) - 64, rel = (clamp(a[3], 0, 127) - 64) * 40 / 64, l3 = op[FP_L1 + 2];
     if (atk && op[FP_R1] > 16)
         op[FP_R1] = (uint8_t)clamp(op[FP_R1] - atk, 16, 99);
+    op[FP_L1 + 3] = 0;
+    if (op[FP_R1 + 3] < 28)
+        op[FP_R1 + 3] = 28;
     op[FP_R1 + 1] = (uint8_t)clamp(op[FP_R1 + 1] - dec, 0, 99);
     op[FP_R1 + 2] = (uint8_t)clamp(op[FP_R1 + 2] - dec, 0, 99);
     if (rel < 0 || op[FP_R1 + 3] > 28)
@@ -393,6 +405,9 @@ static void fm6_sync(const track_t *t)
     {
         uint8_t *p = fm6_eff[tr].p;
         uint32_t alg = e[0] >= 1 && e[0] <= 32 ? (uint32_t)e[0] - 1u : p[FP_ALG] & 31u;
+#if YEI_LEAN
+        fm6_alg_new[tr] |= fm6_eff[tr].ok && alg != fm6_eff[tr].alg;
+#endif
         fm6_eff[tr].alg = (uint8_t)alg;
 #if YEI_LEAN
         fm6_eff[tr].fb = (uint8_t)clamp(e[1], 0, 7);
@@ -507,8 +522,12 @@ static int fm6_done(track_t *t, voice_t *v)
     if (v->gate && ((fm6_off[tr] & fm6_carriers(fm6_eff[tr].alg)) || fm6_off_t[tr]))
         return 0;
 #endif
-    if (!fm6_note_done(n, fm6_eff[tr].p, fm6_eff[tr].alg))
+    if (!fm6_note_done(n, fm6_eff[tr].p, fm6_eff[tr].alg, FM6_OFF(tr)))
         return 0;
+#if YEI_LEAN
+    if (n->dc > FM6_DC_END || n->dc < -FM6_DC_END)      /* (~80 ms at most: cut there, it was a step) */
+        return 0;
+#endif
     n->live = 0;
     return 1;
 }
@@ -540,7 +559,8 @@ static void fm6_render(track_t *t, voice_t *v, int32_t *out, uint32_t len, const
 #if YEI_LEAN
     if (!fm6_note_compute(n, p, bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt, lvl << 16,
                           fm6_off[tr]))
-        return;
+        for (i = 0; i < FM6_N; i++)                     /* every carrier below the threshold: the DC blocker rings out */
+            bus[i] = 0;
     k = t->p[P_VOICE] == V_UNISON ? VOICE_FS * 7 / 20 : VOICE_FS;   /* (eight voices in unison ~ one) */
 #else
     if (!fm6_note_compute(n, p, bus, fm6_lfo_v[tr], fm6_lfo_d[tr], lf, fm6_eff[tr].alg, fb, fm6_eff[tr].dt, lvl << 16, 0))

@@ -235,6 +235,7 @@ static const uint8_t MIDI_CC_ENG[NENGINES] = {
     0x67, 0x78,                                       /* Yei Edition: LADDER CUT EMPH, POLYMOD CUT RES */
     0x56,                                             /* Yei Edition: DUAL BRI RES */
     0x00,                                             /* Yei Edition 0.4: TONE - */
+    0x00, 0x56, 0x56,                                 /* Yei Edition 0.6: 18 (nothing), OBX CUT RES, JU8 CUT RES */
 #endif
 };
 #if YEI

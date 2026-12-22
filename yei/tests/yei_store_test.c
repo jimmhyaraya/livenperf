@@ -6,6 +6,7 @@
  * model (with reboots), compaction (the most dead first, deletions that still hide something kept, wear), a power cut after every programmed byte and in every erase
  * of many operations (each leaves the state before or after it, and the store goes on working), a sector of another
  * version, a record of another P_COUNT / version, CRC damage, the transport running, the editor's commands 82..89,
+ * J-DX7's versions with a voice of their own (PCH entries: saved, loaded, renamed, dropped, full, cut anywhere),
  * and that nothing is ever written outside 0xB1000..0xBAFFF (no page wraps). Prints the cost: erases and bytes a save
  * at most, and the RAM the store keeps. */
 #define main hostsim_main
@@ -159,6 +160,7 @@ static void wipe(void)
 typedef struct {
     uint8_t has[YEI_PRESET_MAX];
     up_rec_t r[YEI_PRESET_MAX];
+    uint8_t pk[YS_PN], pv[YS_PN][UPF_PK];         /* J-DX7's: a voice with it */
     uint16_t ord[YEI_PRESET_MAX], nord;
 } model_t;
 static model_t M, M2;                             /* the state now; the state after an operation */
@@ -180,17 +182,23 @@ static void rand_rec(up_rec_t *r, uint32_t tag)
 }
 static int same_as(const model_t *m)              /* the store (RAM index and flash) = m */
 {
-    uint32_t p, n = 0;
+    uint32_t p, n = 0, nv = 0;
     up_rec_t r;
     for (p = 0; p < YEI_PRESET_MAX; p++) {
-        if (yei_store_edited((uint16_t)p) != m->has[p])
+        uint32_t q = p - YS_PBASE;
+        uint8_t pk[UPF_PK];
+        int v = q < YS_PN && m->has[p] && m->pk[q];
+        if (yei_store_edited((uint16_t)p) != m->has[p] || ys_get_pk(p, pk) != v || (v && memcmp(pk, m->pv[q], UPF_PK)))
             return 0;
+        nv += (uint32_t)v;
         if (m->has[p]) {
             n++;
             if (!ys_get_rec(p, &r) || memcmp(&r, &m->r[p], sizeof r))
                 return 0;
         }
     }
+    if (nv != ys.npch)
+        return 0;
     if (n != yei_store_count() || yei_order_custom() != (m->nord != 0))
         return 0;
     for (p = 0; p < m->nord; p++)
@@ -217,12 +225,16 @@ static int op_kind, op_p, op_rc;
 static up_rec_t op_r;
 static uint16_t op_ord[YEI_PRESET_MAX], op_nord;
 static uint32_t op_resets;                        /* 1: many resets and reset alls */
+static uint32_t op_voices;                        /* 1: half the presets J-DX7's, two saves in three of those with a voice */
+static uint8_t op_v, op_pk[UPF_PK];
 static void op_pick(uint32_t full_bias)
 {
     uint32_t x = rnd() % 1000u, i;
     op_kind = op_resets ? (x < 450u ? 0 : x < 550u ? 4 : x < 940u ? 1 : x < 970u ? 2 : 3)
                         : (x < 600u ? 0 : x < 800u ? 4 : x < 960u ? 1 : x < 965u ? 2 : 3);
     op_p = (int)(rnd() % (full_bias ? 140u : YEI_PRESET_MAX));
+    if (op_voices && (op_p & 1))
+        op_p = (int)(YS_PBASE + ((uint32_t)op_p >> 1) % YS_PN);
     if (op_kind == 4 || op_kind == 1) {          /* an edited one, if any */
         for (i = 0; i < YEI_PRESET_MAX; i++)
             if (M.has[(op_p + i) % YEI_PRESET_MAX]) {
@@ -233,6 +245,9 @@ static void op_pick(uint32_t full_bias)
             op_kind = 0;
     }
     rand_rec(&op_r, (uint32_t)op_p);
+    op_v = op_voices && (uint32_t)op_p - YS_PBASE < YS_PN && rnd() % 3u;
+    for (i = 0; op_v && i < UPF_PK; i++)
+        op_pk[i] = (uint8_t)rnd();
     if (op_kind == 3) {
         op_nord = (uint16_t)(rnd() % 5u == 0u ? 0u : 1u + rnd() % YEI_NPRESETS);
         for (i = 0; i < YEI_NPRESETS; i++)
@@ -249,6 +264,10 @@ static void op_model(model_t *m)                  /* the state after a successfu
     if (op_kind == 0 && op_rc == 0) {
         m->has[op_p] = 1;
         m->r[op_p] = op_r;
+        if ((uint32_t)op_p - YS_PBASE < YS_PN) {
+            m->pk[(uint32_t)op_p - YS_PBASE] = op_v;
+            memcpy(m->pv[(uint32_t)op_p - YS_PBASE], op_pk, UPF_PK);
+        }
     } else if (op_kind == 1) {
         m->has[op_p] = 0;
     } else if (op_kind == 2) {
@@ -262,7 +281,7 @@ static void op_model(model_t *m)                  /* the state after a successfu
 static int op_run(void)
 {
     if (op_kind == 0)
-        return op_rc = ys_put_rec((uint32_t)op_p, &op_r);
+        return op_rc = ys_put((uint32_t)op_p, &op_r, op_v ? op_pk : 0);
     if (op_kind == 1)
         return op_rc = yei_store_reset((uint16_t)op_p);
     if (op_kind == 2)
@@ -273,8 +292,13 @@ static uint32_t model_count(const model_t *m)
 {
     uint32_t p, n = 0;
     for (p = 0; p < YEI_PRESET_MAX; p++)
-        n += m->has[p];
+        n += m->has[p] + (p - YS_PBASE < YS_PN && m->has[p] && m->pk[p - YS_PBASE]);
     return n;
+}
+static int op_full(const model_t *m)              /* the save picked does not fit (128 versions and voices) */
+{
+    uint32_t q = (uint32_t)op_p - YS_PBASE;
+    return op_kind == 0 && model_count(m) - m->has[op_p] - (q < YS_PN && m->has[op_p] && m->pk[q]) + 1u + op_v > YEI_STORE_MAX;
 }
 
 static uint8_t snap[AREA_HI - AREA_LO], snap2[AREA_HI - AREA_LO];
@@ -477,10 +501,11 @@ int main(void)
         printf("yei store: (filling 128 and 400 saves: %llu erases)\n", (unsigned long long)(erases_n - e0));
     }
 
-    /* ---- churn against the model, reboots, cost ---- */
-    {
+    /* ---- churn against the model, reboots, cost (twice: the second with J-DX7's voices) ---- */
+    for (op_voices = 0; op_voices < 2u; op_voices++) {
         uint32_t max_er = 0, max_by = 0, nop = 0, copies = 0, ok = 1, ord_ok = 1;
-        uint32_t wmin = ~0u, wmax = 0;
+        uint32_t wmin = ~0u, wmax = 0, fulls = 0;
+        uint64_t era0 = erases_n;
         wipe();
         memset(erases_at, 0, sizeof erases_at);
         memset(&M, 0, sizeof M);
@@ -490,8 +515,10 @@ int main(void)
             memcpy(seq0, ys.sseq, sizeof seq0);
             op_pick(i > 10000u);
             op_run();
-            if (op_rc == YEI_EFULL && model_count(&M) >= YEI_STORE_MAX && !M.has[op_p])
-                ;                                    /* (full: right) */
+            if ((op_rc == YEI_EFULL) != op_full(&M))
+                ok = 0;
+            else if (op_rc == YEI_EFULL)
+                fulls++;                             /* (full: right) */
             else if (op_rc < 0)
                 ok = 0;
             else
@@ -517,17 +544,21 @@ int main(void)
             wmin = erases_at[i] < wmin ? erases_at[i] : wmin;
             wmax = erases_at[i] > wmax ? erases_at[i] : wmax;
         }
-        check("20000 random saves / resets / reset alls / orders (half of them on a full store), a reboot every 97: "
-              "always the model", ok && nop == 20000u);
+        check(op_voices ? "the same with J-DX7's voices (half the presets J-DX7's): always the model, full at 128 versions "
+                          "and voices together"
+                        : "20000 random saves / resets / reset alls / orders (half of them on a full store), a reboot every "
+                          "97: always the model", ok && nop == 20000u && fulls);
         check("... the order always every preset once (at / pos agree)", ord_ok && order_whole());
         check("... compaction: sectors copied and retired", copies > 0);
         check("... at most 2 erases in one operation (a user preset save: 1 every time)", max_er <= 2u);
         printf("yei store: churn: %u ops, %llu erases (%.3f an op), %u sectors retired; at most %u erases and "
-               "%u bytes programmed in one op\n", nop, (unsigned long long)erases_n, (double)erases_n / nop, copies,
+               "%u bytes programmed in one op\n", nop, (unsigned long long)(erases_n - era0),
+               (double)(erases_n - era0) / nop, copies,
                max_er, max_by);
         printf("yei store: churn wear: %u .. %u erases a sector\n", wmin, wmax);
         check("... wear spread over the ten sectors (the most worn at most twice the least + 4)", wmax <= 2u * wmin + 4u);
     }
+    op_voices = 0;
 
     /* ---- cold presets and one hot one: the sectors with dead entries compacted, not the oldest (all live) ---- */
     {
@@ -563,9 +594,11 @@ int main(void)
     }
 
     /* ---- a power cut after every programmed byte / in every erase ---- */
-    for (op_resets = 0; op_resets < 2u; op_resets++) {
+    for (uint32_t run = 0; run < 3u; run++) {
         uint32_t ops = 0, cuts = 0, okc = 1, okafter = 1, exhaustive = 0, n_er = 0, heavy_ops = 0, longruns = 0,
                  longrun_bad = 0;
+        op_resets = run == 1u;
+        op_voices = run == 2u;
         wipe();
         memset(&M, 0, sizeof M);
         for (i = 0; i < 1400u; i++) {            /* a store near full first, its sectors in all states */
@@ -575,9 +608,10 @@ int main(void)
                 op_model(&M);
         }
         reboot();
-        check(op_resets ? "power cut set-up (many resets / reset alls): the store as the model"
+        check(op_voices ? "power cut set-up (with J-DX7's voices): the store as the model"
+                        : op_resets ? "power cut set-up (many resets / reset alls): the store as the model"
                         : "power cut set-up (saves mostly): the store as the model", same_as(&M));
-        for (i = 0; i < 400u; i++) {
+        for (i = 0; i < (op_voices ? 150u : 400u); i++) {
             uint64_t p0, e0;
             uint32_t nb, ne, step, k;
             int heavy;
@@ -628,13 +662,15 @@ int main(void)
                     int kk = op_kind, kp = op_p;
                     uint16_t kn = op_nord;
                     up_rec_t kr = op_r;
+                    uint8_t kv = op_v, kpk[UPF_PK];
+                    memcpy(kpk, op_pk, UPF_PK);
                     memcpy(ko, op_ord, sizeof ko);
                     Mk = M2;
                     { model_t keep = M; M = Mk;
                       for (j = 0; j < 150u && okj; j++) {
                           op_pick(1);
                           op_run();
-                          if (op_rc == YEI_EFULL && model_count(&M) >= YEI_STORE_MAX)
+                          if (op_rc == YEI_EFULL && op_full(&M))
                               continue;
                           if (op_rc < 0)
                               okj = 0;
@@ -648,7 +684,8 @@ int main(void)
                       reboot();
                       okj &= same_as(&M);
                       M = keep; }
-                    op_kind = kk; op_p = kp; op_nord = kn; op_r = kr;
+                    op_kind = kk; op_p = kp; op_nord = kn; op_r = kr; op_v = kv;
+                    memcpy(op_pk, kpk, UPF_PK);
                     memcpy(op_ord, ko, sizeof ko);
                     if (!okj)
                         longrun_bad++, printf("cut %u of op %u: the store fails later (rc %d)\n", k, i, op_rc);
@@ -661,7 +698,7 @@ int main(void)
             okafter &= same_as(&M);
             ops++;
         }
-        check("power cut in every write of 400 operations (16 with a sector erase or a compaction: after every byte; the "
+        check("power cut in every write of 400 operations (150 with voices; 16 with a sector erase or a compaction: after every byte; the "
               "others after every byte up to 64, else at 48 points; in every erase): the state before or after", okc);
         check("... and the operation done again gives the state after it; the store goes on as the model", okafter);
         check("... from some of the cut states (every 7th of those with an erase or a compaction): 150 more operations, "
@@ -669,7 +706,104 @@ int main(void)
         printf("yei store: power cuts: %u operations (%u with an erase or a compaction), %u cuts (%u of them in an erase), "
                "%u runs on\n", ops, heavy_ops, cuts, n_er, longruns);
     }
-    op_resets = 0;
+    op_resets = op_voices = 0;
+
+    /* ---- J-DX7: a version of a preset with a voice of its own ---- */
+    {
+        const uint16_t Q = YS_PBASE + 3u;
+        uint8_t v[FP_SIZE + 1u], w[UPF_PK], z[UPF_PK];
+        up_rec_t r;
+        uint32_t k, s, seen;
+        int ok;
+        wipe();
+        t->preset = 3;
+        set_engine_of(t, ENGI_FM6);
+        apply_preset_to(t, 3);
+        rc = yei_store_save(Q);
+        check("J-DX7: a factory preset saved: one entry, no voice", rc == 0 && yei_store_count() == 1 && ys.npch == 0 &&
+              !ys_get_pk(Q, w));
+        memcpy(v, fm6_patch[0], FP_SIZE);
+        v[5 * FP_OP + FP_FC] = 7;
+        v[FP_ALG] = 20;
+        fm6_set_patch(0, v);                         /* as editor_fm6.c's PUT to a track */
+        fm6_adopt(0);
+        t->p[P_E0] = 21;
+        memcpy(v, fm6_patch[0], FP_SIZE);
+        rc = yei_store_save(Q);
+        reboot();
+        apply_preset_to(t, 9);
+        fm6_poll();
+        ok = memcmp(v, fm6_patch[0], FP_SIZE) != 0 && ys.npch == 1;
+        apply_preset_to(t, 3);                       /* (jr106.c jr_apply) */
+        ok &= yei_store_apply(Q) == 0;
+        fm6_poll();
+        check("J-DX7: a voice sent over it, saved, a power-on, another preset, back: that voice, SLOT OWN, its algorithm",
+              rc == 0 && ok && !memcmp(v, fm6_patch[0], FP_SIZE) && t->p[P_E7] == FM6_OWN && t->p[P_E0] == 21);
+        ys_get_rec(Q, &r);
+        ys_get_pk(Q, w);
+        memcpy(r.name, "RENAMED\0\0\0\0", 12);
+        ok = ys_put_rec(Q, &r) == 0;                 /* (87 YEI_PUT) */
+        reboot();
+        check("J-DX7: the editor renames it (YEI_PUT, only the name changed): the voice stays", ok && ys_get_pk(Q, z) &&
+              !memcmp(w, z, UPF_PK) && ys.npch == 1);
+        up_set_value(&r, P_ATK, 77);
+        ok = ys_put_rec(Q, &r) == 0;
+        reboot();
+        check("J-DX7: .. another sound from the editor: no voice with it (its frame has none)", ok && !ys_get_pk(Q, z) &&
+              ys.npch == 0 && yei_store_count() == 1);
+        ok = ys_put(Q, &r, w) == 0 && ys_put(Q + 1u, &r, w) == 0 && yei_store_reset(Q) == 0;
+        reboot();
+        ok &= ys.npch == 1 && !ys_get_pk(Q, z) && ys_get_pk(Q + 1u, z);
+        ok &= yei_store_reset_all() == 0;
+        reboot();
+        check("J-DX7: BACK TO FACTORY and RESTORE ALL drop the voices with their versions", ok && ys.npch == 0 &&
+              yei_store_count() == 0 && !ys_get_pk(Q + 1u, z));
+        ys_put(Q, &r, w);                            /* an older firmware's save over it: gen 0 */
+        {
+            ys_ent_t e;
+            memset(&e, 0, sizeof e);
+            e.key = YS_KEY(YK_REC, Q);
+            memcpy(e.d, &r, sizeof e.d);
+            ok = ys_append(&e) >= 0;
+        }
+        reboot();
+        check("J-DX7: a version saved by an older firmware over one with a voice: none with it, the rest loads", ok &&
+              yei_store_edited(Q) && !ys_get_pk(Q, z) && ys.npch == 0 && yei_store_apply(Q) == 0);
+        wipe();
+        for (k = 0, ok = 1; k < 3u; k++) {           /* saved over a sound: they wait in RAM (yq), then the flash */
+            w[1] = (uint8_t)k;
+            ok &= yq_add(Q + k, &r, k == 1u ? 0 : w) == YEI_LATER;
+        }
+        w[1] = 9;
+        ok &= yq_add(Q, &r, w) == YEI_LATER && ys_get_pk(Q, z) && z[1] == 9 && !ys_get_pk(Q + 1u, z) &&
+              ys_get_pk(Q + 2u, z) && z[1] == 2 && ys_others(Q) == 3u && ys.npch == 0 && yq_flush() == 0;
+        reboot();
+        check("J-DX7: versions that wait for silence: their voices read back at once, and from the flash after it", ok &&
+              ys_get_pk(Q, z) && z[1] == 9 && !ys_get_pk(Q + 1u, z) && ys_get_pk(Q + 2u, z) && z[1] == 2 && ys.npch == 2);
+        wipe();
+        for (k = 0, ok = 1; k < 60u; k++)            /* 60 with voices: 120, 8 more: 128 */
+            ok &= ys_put(YS_PBASE + k, &r, w) == 0;
+        for (k = 0; k < 8u; k++)
+            ok &= ys_put(k, &r, 0) == 0;
+        ok &= ys_put(9, &r, 0) == YEI_EFULL && ys_put(YS_PBASE + 61u, &r, w) == YEI_EFULL && ys_put(YS_PBASE, &r, w) == 0 &&
+              ys_put(YS_PBASE, &r, 0) == 0 && ys_put(9, &r, 0) == 0 && ys_put(YS_PBASE, &r, w) == YEI_EFULL &&
+              ys_get_rec(YS_PBASE, &r) && !ys_get_pk(YS_PBASE, z);
+        reboot();
+        check("J-DX7: full at 128 versions and voices together; what does not fit leaves the version before", ok &&
+              yei_store_count() == 69 && ys.npch == 59);
+        for (k = 0, ok = 1; k < 2000u && ok; k++) {  /* the same voice again and again on the full store */
+            w[0] = (uint8_t)k;
+            ok = ys_put(YS_PBASE + 5u, &r, w) == 0;
+        }
+        reboot();
+        for (s = seen = 0; s < YS_PN; s++)
+            seen += (uint32_t)ys_get_pk(YS_PBASE + s, z);
+        check("J-DX7: .. 2000 saves of one with its voice on the full store: every voice there after a power-on", ok &&
+              ys_get_pk(YS_PBASE + 5u, z) && !memcmp(w, z, UPF_PK) && seen == 59 && yei_store_count() == 69);
+        wipe();
+        t->preset = 0;
+        set_engine_of(t, ENGI_JUNO);
+    }
 
     /* ---- version mismatch, CRC damage ---- */
     {

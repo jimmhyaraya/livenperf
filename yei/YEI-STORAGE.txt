@@ -51,11 +51,19 @@ LAYOUT (format 1)
                                       2 DEL n = preset (back to factory)
                                       3 CLR (every preset back to factory; the order stays)
                                       4 ORD n = chunk 0..10 of the order (96 preset numbers, u16 LE)
+                                      5 PCH n = preset 960..1023 (since 2026-12-22): the voice of J-DX7's version n,
+                                        the 128-byte packed voice as 112 bytes (7 bits each, as up_fm6.c), then FF
     2   u16 aux (ORD: the order's length 0..1024)
-    4   u32 gen (ORD: the order's generation, > 0)
+    4   u32 gen (ORD: the order's generation, > 0; PCH: a number never used before, > 0; REC: its PCH's, 0 = no voice)
     8   u32 0
     12  u32 CRC-32 of bytes 0..11 and the payload
     16  192 B payload
+  A J-DX7 preset saved while the track plays a voice that is none of the factory's (sent by the editor, a bank's) is two
+  entries: PCH, then REC with the same gen. Only the REC in use finds its voice, so a cut between the two leaves the
+  version before, with its own voice. The format number stays 1: an older firmware reads the REC as it always did (it
+  never looked at gen) and skips the PCH as it skips a cut entry (it loses the voices, a compaction at a time, never a
+  version); a REC of an older firmware has gen 0 and loads as it did. The editor's YEI_GET / YEI_PUT have no room for the
+  voice: a PUT that changes only the name keeps it, any other leaves the version without one (up_fm6.c's rule for U).
   A sector header or entry that fails its CRC, a sector of another magic / format, a retired sector: not read.
   An entry slot is free only when all its 208 bytes are 0xFF.
 
@@ -70,7 +78,7 @@ HOW
   Space: a new sector is opened (erased unless it reads erased) while two or more sectors are free, so one always
   stays spare. With one free: compaction of the sector with the most dead entries (the oldest on a tie): its live
   entries are copied into the spare, the spare's header (with the next, highest sequence) is written LAST, then the
-  old sector is retired (one word). Live = a REC the index points to, the order's chunks (and those of an order being
+  old sector is retired (one word). Live = a REC the index points to, its PCH, the order's chunks (and those of an order being
   written), a DEL that still hides an older REC (no newer DEL / CLR does). A CLR that still hides something is never
   moved or dropped: its sector is compacted only once it is the oldest. Then deletions die with nothing left to hide.
   Power cut: at any point the store is the state before or after the operation. A cut entry fails its CRC; a cut
@@ -78,12 +86,14 @@ HOW
   opened) or both sectors valid with the same live data (the copies newer; the old sector, nothing live left in it,
   is retired by the next compaction even with no free sector). An order of several chunks is in use only when all
   are written.
-  Capacity: 128 user's versions (YEI_STORE_MAX; YEI_EFULL past it) + the order (<= 11 chunks) + an order being
-  written (<= 11 more: 150 in all), in 9 sectors x 19 = 171 slots (one sector spare): there is always a sector with dead entries to compact.
+  Capacity: 128 user's versions and J-DX7 voices together (YEI_STORE_MAX; YEI_EFULL past it) + the order (<= 11 chunks) +
+  an order being written (<= 11 more: 150 in all; 156 while a queue and a voice are on their way), in 9 sectors x 19 =
+  171 slots (one sector spare): there is always a sector with dead entries to compact.
 
 COST
 
-  RAM: index 1024 B + three bitmaps 384 B (.pool) + state 108 B (.bss) = 1516 B. No records mirrored. Stack: about
+  RAM: index 1024 B + voices 64 B + three bitmaps 384 B (.pool) + state 112 B (.bss) = 1584 B. No records mirrored (but
+  the queue's 4, below: 192 B each and 112 B of voice). Stack: about
   0.8 KiB in a compaction, as up_load's in a load.
   Flash time: a save = one 208-byte entry (no erase) most of the time; at most one sector erase in one save (tests:
   20000 random operations, 1 erase every ~15 operations; one preset saved 3000 times over 127 others: 1 erase every

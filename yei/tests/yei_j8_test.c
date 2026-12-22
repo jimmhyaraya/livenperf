@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition: host tests of J-8 (JU8, engine 18: firmware/src/eng_ju8.c, the voice of Mini-Ju08 by Stephane Schmitz;
+/* Yei Edition: host tests of J-8 (JU8, engine 20: firmware/src/eng_ju8.c, the voice of Mini-Ju08 by Stephane Schmitz;
  * its panel, firmware/src/yei_panels_j8.c), with the same sources as the firmware (through hostsim.c, as
  * yei_engines_test.c):
  *   1. every factory preset loads as ui.c apply_preset_to loads it (the defaults, the preset, engines.c yei_preset_x:

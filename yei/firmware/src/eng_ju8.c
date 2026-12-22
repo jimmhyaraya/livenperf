@@ -42,7 +42,9 @@
  * A value from anywhere (a default, a CC) is read safely: the switches by their low bits or modulo.
  *
  * State: the part's engine memory (engines.c eng_mem, engine_t.mem: ju8_part_t, under 1 KB of the 12.9 KB a part
- * has): the voices' oscillators run free, as analog ones, and the filter keeps its states over a retrigger. */
+ * has): the voices' oscillators run free, as analog ones, and the filter keeps its states over a retrigger. A note from
+ * silence sets VCO-2 against VCO-1 (ju8_phases): two nearly equal waves left to chance add up one time and cancel the
+ * next (Square Lead: the same key up to 28 dB apart). */
 #include "ju8_tables.h"
 
 #define J8_WAV1 P_E0
@@ -96,6 +98,7 @@ typedef struct {                                    /* a part */
     ju8_voice_t v[NVOICE];
     int32_t cut, hpf, mix, xm, pw;                  /* the knobs, smoothed: Q16 (cut, hpf: the value << 16) */
     int32_t res;                                    /* Q24 */
+    int32_t flfo, fenv;                             /* the VCF's LFO MOD and ENV MOD, Q16 */
     int32_t lfo;                                    /* the track's LFO this block, Q15 */
     int32_t wheel;                                  /* the mod wheel's vibrato, octaves Q16 */
     uint32_t wph;
@@ -107,6 +110,12 @@ ENG_MEM_FITS("JU8", sizeof(ju8_part_t));
 static const char *const N_JU8_W1[] = {"TRI", "SAW", "PLS", "SQR"};
 static const char *const N_JU8_W2[] = {"SIN", "SAW", "PLS", "NOIS"};
 enum { J8W_TRI, J8W_SAW, J8W_PULSE, J8W_SINE, J8W_NOISE };
+static const uint8_t JU8_W1[4] = {J8W_TRI, J8W_SAW, J8W_PULSE, J8W_PULSE}, JU8_W2[4] = {J8W_SINE, J8W_SAW, J8W_PULSE, J8W_NOISE};
+#define JU8_C(x) ((int32_t)((x) * 65536.0))
+/* the voices' tolerances (cents, Q16): VCO-1, VCO-2, the cutoff */
+static const int32_t JU8_TP1[8] = {JU8_C(0.6), JU8_C(-1.1), JU8_C(0.3), JU8_C(1.4), JU8_C(-0.5), JU8_C(0.9), JU8_C(-1.3), JU8_C(0.2)};
+static const int32_t JU8_TP2[8] = {JU8_C(-0.8), JU8_C(0.5), JU8_C(1.2), JU8_C(-0.2), JU8_C(1.0), JU8_C(-1.4), JU8_C(0.4), JU8_C(-0.6)};
+static const int32_t JU8_TC[8] = {JU8_C(4), JU8_C(-7), JU8_C(2), JU8_C(9), JU8_C(-5), JU8_C(6), JU8_C(-9), JU8_C(1)};
 
 /* ------------------------------------------------------------------ maths */
 static inline int32_t ju8_mulq(int32_t a, int32_t b, int sh) { return (int32_t)(((int64_t)a * b) >> sh); }
@@ -251,11 +260,38 @@ static ju8_voice_t *ju8_voice(track_t *t, const voice_t *v)
     return s;
 }
 
+/* how far wave w's fundamental runs ahead of the triangle's (a turn = 2^32); pw: PW, for the pulse (its middle) */
+static uint32_t ju8_lead(int w, int32_t pw)
+{
+    return w == J8W_SAW ? 1u << 30 : w == J8W_PULSE ? (uint32_t)(pw * 7608500) - (1u << 30) : 0u;
+}
+/* the oscillators of a note from silence: VCO-2's fundamental 1/8 .. 1/5 of a turn from VCO-1's, each voice its own
+ * (never opposite, nor together), on the side its detune comes from: they pass each other first and cancel late. In
+ * UNISON VCO-1 by the voice too, i^2 / 16 of a turn: the eight's sum stays level while DETUNE turns them. (LOW FREQ:
+ * VCO-2 is an LFO, it runs on) */
+static void ju8_phases(const track_t *t, ju8_voice_t *s, uint32_t vi)
+{
+    const int16_t *p = t->p;
+    const uint32_t w1 = (uint32_t)p[J8_WAV1] & 3u, w2 = (uint32_t)p[J8_WAV2] & 3u, d = (1u << 29) + vi * 50000000u;
+    const int32_t pw = clamp(p[J8_PW], 0, 127);
+    if (p[P_VOICE] == V_UNISON)
+        s->ph1 = (vi * vi & 15u) << 28;
+    if ((uint32_t)p[J8_V2MD] % 3u != 2u)
+        s->ph2 = s->ph1 + ju8_lead(JU8_W1[w1], w1 == 3u ? 0 : pw) - ju8_lead(JU8_W2[w2], pw) +
+                 (p[J8_FINE] * 65536 + JU8_TP2[vi] > JU8_TP1[vi] ? 0u - d : d);
+}
+
 static void ju8_note_on(track_t *t, voice_t *v)
 {
     ju8_voice_t *s = ju8_voice(t, v);
     s->st1 = 0;                                     /* ENV-1: its attack, from where it is */
     if (!v->env && !v->env_out) {                   /* a voice starting from silence */
+        uint32_t i, any = 0;
+        for (i = 0; i < NVOICE; i++)
+            any |= &t->v[i] != v && t->v[i].active;
+        if (!any)
+            JU8_PART(t)->init = 0;                  /* the first of a phrase: the knobs as they are (ju8_block) */
+        ju8_phases(t, s, (uint32_t)(v - t->v) & 7u);
         s->env1 = 0;
         s->z[0] = s->z[1] = s->z[2] = s->z[3] = s->hpz = 0;
         s->nxt2 = 0;
@@ -329,12 +365,14 @@ static void ju8_block(track_t *t)
     int32_t res = r * (178011 + 2603 * r);          /* k = 3.85 x (0.35 + 0.65 x), Q24 */
     int32_t mix = mx >= 127 ? 65536 : mx * 516, xm = (x * x * 3641) >> 8;   /* 3.5 x^2 octaves, Q16 */
     int32_t pw = clamp(p[J8_PW], 0, 127) * 516;
+    int32_t flfo = clamp(p[J8_FLFO], 0, 127) << 16, fenv = clamp(p[J8_FENV], 0, 127) << 16;
     P->lfo = mulq15(t->lfo_val, t->lfo_fade);
     P->wph += (uint32_t)(5.5 * 4294967296.0 / FS) * CTL;
     P->wheel = t->mw ? (osc_sine(P->wph) * (int32_t)t->mw * 43) >> 16 : 0;   /* +-50 cents at 127 */
     if (!P->init) {
         P->init = 1;
         P->cut = cut, P->hpf = hpf, P->mix = mix, P->xm = xm, P->pw = pw, P->res = res;
+        P->flfo = flfo, P->fenv = fenv;
         return;
     }
     JU8_SMOOTH(P->cut, cut);
@@ -343,17 +381,13 @@ static void ju8_block(track_t *t)
     JU8_SMOOTH(P->xm, xm);
     JU8_SMOOTH(P->pw, pw);
     JU8_SMOOTH(P->res, res);
+    JU8_SMOOTH(P->flfo, flfo);
+    JU8_SMOOTH(P->fenv, fenv);
 }
 
-#define JU8_C(x) ((int32_t)((x) * 65536.0))
 #define JU8_CENTS_OCT(cq) ((int32_t)(((int64_t)(cq) * 3495) >> 22))   /* cents Q16 -> octaves Q16 */
 static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    /* the voices' tolerances (cents): VCO-1, VCO-2, the cutoff */
-    static const int32_t TP1[8] = {JU8_C(0.6), JU8_C(-1.1), JU8_C(0.3), JU8_C(1.4), JU8_C(-0.5), JU8_C(0.9), JU8_C(-1.3), JU8_C(0.2)};
-    static const int32_t TP2[8] = {JU8_C(-0.8), JU8_C(0.5), JU8_C(1.2), JU8_C(-0.2), JU8_C(1.0), JU8_C(-1.4), JU8_C(0.4), JU8_C(-0.6)};
-    static const int32_t TC[8] = {JU8_C(4), JU8_C(-7), JU8_C(2), JU8_C(9), JU8_C(-5), JU8_C(6), JU8_C(-9), JU8_C(1)};
-    static const uint8_t W1[4] = {J8W_TRI, J8W_SAW, J8W_PULSE, J8W_PULSE}, W2[4] = {J8W_SINE, J8W_SAW, J8W_PULSE, J8W_NOISE};
     const int16_t *p = t->p;
     ju8_part_t *P = JU8_PART(t);
     ju8_voice_t *s = ju8_voice(t, v);
@@ -383,13 +417,13 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     }
     m1 = dest == 2u ? 0 : lfoO + envO;
     m2 = dest == 1u ? 0 : lfoO + envO;
-    o1 = base + m1 + JU8_CENTS_OCT(TP1[vi] + s->drift1);
+    o1 = base + m1 + JU8_CENTS_OCT(JU8_TP1[vi] + s->drift1);
     {
         int32_t semi = clamp(p[J8_TUN2], -24, 24), fine = (clamp(p[J8_FINE], -50, 50) * 3495) >> 6;
         if (v2md == 2u)                             /* LOW FREQ: a fixed rate, whatever the key */
             o2 = JU8_C(-10.7814) + (semi + 24) * 10923 + fine * 4 + m2;
         else
-            o2 = base + (semi * 65536) / 12 + fine + m2 + JU8_CENTS_OCT(TP2[vi] + s->drift2);
+            o2 = base + (semi * 65536) / 12 + fine + m2 + JU8_CENTS_OCT(JU8_TP2[vi] + s->drift2);
     }
     inc1 = ju8_inc(o1);
     inc2 = ju8_inc(o2);
@@ -397,12 +431,12 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     /* the VCF's cutoff: log2(fc) = 4 + 10.2877 CUT / 127 + the modulation (Q16 octaves) */
     {
         int32_t env4f = fsel & 1u ? e1 : m->envq15;
-        int32_t de = clamp(p[J8_FENV], 0, 127) * 4644, dl = clamp(p[J8_FLFO], 0, 127);   /* 9 x octaves; 4 x^2 */
-        lg = (4 << 16) + ju8_mulq(P->cut, 5309, 16) + ((env4f * (de >> 5)) >> 10) + ((lfo * ((dl * dl * 4161) >> 11)) >> 12) +
+        int32_t de = ju8_mulq(P->fenv, 4644, 16), dl = P->flfo >> 8;                     /* 9 x octaves; 4 x^2 */
+        lg = (4 << 16) + ju8_mulq(P->cut, 5309, 16) + ((env4f * (de >> 5)) >> 10) + ((lfo * ju8_mulq(dl * dl, 4161, 27)) >> 12) +
              /* KEY FOLLOW, 1.2 KEY / 127 octaves an octave from C4: by the key (RANGE, P_TRANS, moves the VCOs alone) */
              ju8_mulq(((v->pitch16 - p[P_TRANS] * 16 - 60 * 16) * 21845) >> 6, clamp(p[J8_FKEY], 0, 127) * 619, 16) +
              ((m->cutoff * 5309) >> 8) +            /* the host's: ENV > FLT, LFO > FLT, the accent, the matrix */
-             JU8_CENTS_OCT(TC[vi] + s->driftc);
+             JU8_CENTS_OCT(JU8_TC[vi] + s->driftc);
     }
     g30 = ju8_g_of(lg);
     gNew = g30 << 1;                                /* Q31 (under 0.89) */
@@ -445,7 +479,7 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     /* the SLOPE switch on a sounding voice: the two taps cross over four blocks (3 ms), not in one sample (a click) */
     tapNew = s->tap + clamp(tapTo - s->tap, -(1 << 28), 1 << 28);
     {
-        const int w1 = W1[(uint32_t)p[J8_WAV1] & 3u], w2 = W2[(uint32_t)p[J8_WAV2] & 3u];
+        const int w1 = JU8_W1[(uint32_t)p[J8_WAV1] & 3u], w2 = JU8_W2[(uint32_t)p[J8_WAV2] & 3u];
         const int sq1 = ((uint32_t)p[J8_WAV1] & 3u) == 3u, sync = v2md == 1u && w2 != J8W_NOISE;
         const int32_t xm = P->xm, mix2 = clamp(P->mix, 0, 65536) << 14, mix1 = (1 << 30) - mix2;   /* Q30 */
         /* the output's tap: 0 the fourth stage, 1 the second, 2 on the way (kept in the voice, off the loop's

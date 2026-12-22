@@ -73,6 +73,8 @@ static void fl_plain_window_init(void) {}
 
 static uint8_t rep[1024];                         /* the editor's reply */
 static uint32_t rep_n;
+static uint8_t ed_out[664];                       /* (editor.c's own, which the Yei's name list measures: always room here) */
+static uint32_t ed_n;
 static void ed_b(uint32_t v) { if (rep_n < sizeof rep) rep[rep_n++] = (uint8_t)(v & 127u); }
 static void ed_str(const char *s, uint32_t max)
 {
@@ -396,8 +398,8 @@ static int slot_test(void)
     const param_desc_t *d = &ENG_FM6.edit[7];
     uint32_t k;
     reset();
-    ok = param_turn(d, FM6_OWN, 1) == FM6_OWN && param_turn(d, FM6_OWN, -1) == 7 && param_turn(d, 7, 1) == FM6_OWN &&
-         param_turn(d, 7, 5) == FM6_OWN;
+    ok = param_turn(d, FM6_OWN, 1) == FM6_OWN && param_turn(d, FM6_OWN, -1) == (int32_t)FM6_OWN - 1 &&
+         param_turn(d, FM6_OWN - 1, 1) == FM6_OWN && param_turn(d, FM6_OWN - 1, 5) == FM6_OWN;
     slot_to(0, FM6_OWN + 3);
     ok &= trk[0].p[P_E7] == FM6_OWN && fm6_slot[0] == FM6_OWN;
     bad += check("no bank: the knob stops at OWN (B1..B32 skipped); a B value from elsewhere is refused (SLOT back)", ok);
@@ -413,11 +415,11 @@ static int slot_test(void)
         char val[8];
         const char *u;
         param_format(d, FM6_OWN + 12, val, &u);
-        ok = !strcmp(val, "B12");
+        ok = !strcmp(val, YEI_LEAN ? "PATCH" : "B12");     /* (J-DX7's panel never shows SLOT: every value reads PATCH) */
         param_format(d, FM6_OWN + 32, val, &u);
-        ok &= !strcmp(val, "B32");
+        ok &= !strcmp(val, YEI_LEAN ? "PATCH" : "B32");
     }
-    bad += check("  .. the card shows B12, B32", ok);
+    bad += check("  .. the card shows B12, B32 (Yei: PATCH)", ok);
     /* from OWN the own patch is kept aside, back to OWN brings it back (as for F n) */
     {
         uint8_t own[FM6_PACKED];

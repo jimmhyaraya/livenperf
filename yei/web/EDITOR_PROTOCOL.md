@@ -1289,7 +1289,7 @@ was saved on the device's panel and still waits for silence is read back here as
 rc: 0 ok, 1 arguments (a preset ≥ 1024, a malformed record or frame, for `YEI_PUT` also a number with no preset or an
 engine that is not the number's group's (the table above), an order chunk out of turn, a duplicate or a preset
 ≥ presets in the order), 2 flash (a write failed or the build has no store; nothing changed), 3 full (128 user's
-versions already: `YEI_PUT` of a preset without one), 4 the transport runs and does not stop in 100 ms (the device
+versions, and J-DX7 voices with them, already: `YEI_PUT` of a preset without one), 4 the transport runs and does not stop in 100 ms (the device
 stops it first, as for `UP_PUT`).
 
 **The order.** The order is a list of distinct preset numbers; < / > on the device walks it, and presets missing from
@@ -1307,6 +1307,11 @@ write (allow 100 ms; a chunk that needs a sector erased: about 200 ms). 256 numb
 store (a few ms); now and then one also compacts a sector (one 4 KiB erase and up to 19 entries copied: about the cost of
 `UP_PUT`). The device does not reload the track: a `YEI_PUT` or `YEI_RESET` of the preset the device plays takes effect
 the next time it is opened (the EDITED tag follows at once).
+
+**J-DX7's voices.** A J-DX7 preset saved on the device while its track plays a voice that is not a factory one (sent with
+`FM6_PUT`, a bank's) keeps that voice in the store, and it counts for the 128. `YEI_GET` and `YEI_PUT` do not carry it: a
+`YEI_PUT` that changes only the name keeps it, any other leaves the version without one (SLOT OWN then plays the voice
+of the preset's factory patch).
 
 **The velocity settings** (MENU > VELO: CURVE, MIN, MAX, BEND of each synth) are not in these records and have no command
 of their own: they are bytes of the settings object (backup id 1), in rows 1 and 12 of its factory favourites

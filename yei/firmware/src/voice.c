@@ -916,6 +916,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
     if (e->block)                                       /* the engine's per-part work (WHEEL: bars, rotor) */
         e->block(t);
+#if YEI
+    if (t->engine == ENGI_FM6 && fm6_alg_new[ti % NTRK]) {   /* (J-DX7, ALGORITHM turned: other operators sound) */
+        fm6_alg_new[ti % NTRK] = 0;
+        for (i = 0; i < NVOICE; i++)
+            if (t->v[i].env_out)
+                vdc[ti % NTRK][i].re = 1;
+    }
+#endif
     for (i = 0; i < NVOICE; i++) {
         voice_t *v = &t->v[i];
         vdc_t *d = &vdc[ti % NTRK][i];
@@ -983,8 +991,15 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (v->fine + tune_fine + bend_fine)             /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * (v->fine + tune_fine + bend_fine));
         m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
+#if YEI
+        /* the accent: a hard key opens the filter with the envelope, a line from velocity 100 to 127 (Felucca's step past
+         * 110 made one key up to 12 dB louder than the next), up to the same 24 steps; J-OBX has none, as the original */
+        if (v->vel > 100u && t->engine != ENGI_OBX)
+            m.cutoff += (m.envq15 * (((int32_t)v->vel - 100) * 8) / 9) >> 7;
+#else
         if (v->vel > 110)                               /* accent opens the filter with the env */
             m.cutoff += (m.envq15 * 24) >> 7;
+#endif
 #if FELUCCA_JUNO
         if (t->engine == ENGI_JUNO)                     /* Jr-106: as the 106, in slider steps (q8): ENV up to 2 x P_ED_FLT */
             m.cutoff = ((m.envq15 * p[P_ED_FLT]) >> 6) + ((lfo * p[P_LD_FLT]) >> 9);   /* steps, the LFO up to P_LD_FLT / 2 */

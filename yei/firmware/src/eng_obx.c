@@ -29,7 +29,7 @@
  *   OBX_POLE   (P_FTYPE) 0: the 2-pole filter, 1: the 4-pole
  * The amplitude envelope, the LFO, glide, UNISON with its detune, SPREAD (the voices left and right of PAN: the
  * original's pan trimmers) are the track's. The track's ENV > FLT plays no part here (FENV is the filter's own
- * envelope) and a hard key does not open the filter (voice.c's accent is taken out: no velocity on the original).
+ * envelope) and a hard key does not open the filter (voice.c gives it no accent: no velocity on the original).
  * The vibrato is the engine's own sum: voice.c's LFO > PIT part (1/16 semitone steps, 63 = 12 semitones) is taken
  * out again and put back squared and fine (1/256 semitone): 63 still an octave, 8 a fifth of a semitone, 4 five
  * cents, so the knob's low end is a string player's vibrato. The MOD wheel adds a 5.5 Hz vibrato, +-50 cents at 127,
@@ -97,22 +97,34 @@ static inline obx_part_t *obx_part(const track_t *t)
     return (obx_part_t *)ENG_MEM(t >= &trk[0] && t < &trk[NPART] ? t - trk : 0);
 }
 
-/* the voices' differences (OBX_DRIFT), by the voice's number: oscillator 1's and 2's pitch, the cutoff (+-64), the
- * wander's rate (a turn's part a block) and where oscillator 2 starts against oscillator 1 (0.10 .. 0.40 of a turn:
- * never together, never opposite, each voice its own, so UNISON's voices differ too) */
+/* the voices' differences (OBX_DRIFT), by the voice's number: oscillator 1's and 2's pitch, the cutoff (+-64) and the
+ * wander's rate (a turn's part a block) */
 static const int8_t OBX_DP1[NVOICE] = {-23, 41, 7, -52, 30, -11, 58, -37};
 static const int8_t OBX_DP2[NVOICE] = {35, -18, -49, 22, -60, 47, -5, 12};
 static const int8_t OBX_DC[NVOICE] = {18, -44, 55, -9, -30, 39, -62, 25};
 static const uint32_t OBX_WR[NVOICE] = {218162u, 380225u, 289844u, 529822u, 455024u, 641917u, 835249u, 719935u};
-static const uint32_t OBX_PH2[NVOICE] = {0x40000000u, 0x2147AE14u, 0x5EB851EBu, 0x30A3D70Au,
-                                         0x4F5C28F5u, 0x1999999Au, 0x66666666u, 0x3851EB85u};
+
+/* how far wave w's fundamental runs ahead of its phase (a turn = 2^32); pw: PW, for the pulse (its middle) */
+static uint32_t obx_lead(uint32_t w, int32_t pw)
+{
+    return !w ? 1u << 31 : w == 2u ? (1u << 30) + (uint32_t)(clamp(pw, -58, 58) * 16777216) : 1u << 30;
+}
+/* where a note from silence starts oscillator 2 against 1: its fundamental 1/8 .. 1/5 of a turn away, each voice its
+ * own (never opposite: the same key gave up to 10 dB of difference), on the side its detune comes from, so they pass
+ * each other first and cancel late */
+static uint32_t obx_ph2(const int16_t *p, uint32_t vi)
+{
+    uint32_t d = (1u << 29) + vi * 50000000u;
+    int32_t f = p[P_E3] * 127 * 64 + (OBX_DP2[vi] - OBX_DP1[vi]) * clamp(p[OBX_DRIFT], 0, 127) * 8;
+    return obx_lead((uint32_t)p[P_E0] & 3u, p[P_ED_FX]) - obx_lead((uint32_t)p[P_E1] & 3u, p[P_ED_FX]) + (f > 0 ? 0u - d : d);
+}
 
 static void obx_note_on(track_t *t, voice_t *v)
 {
     uint32_t i, any = 0;
     if (!v->env && !v->env_out) {                     /* a fresh note */
         v->ph[0] = 0;
-        v->ph[1] = OBX_PH2[(uint32_t)(v - t->v) % NVOICE];
+        v->ph[1] = obx_ph2(t->p, (uint32_t)(v - t->v) % NVOICE);
         v->s[0] = v->s[1] = v->s[2] = v->s[3] = 0;
         v->s[4] = t->p[OBX_POLE] ? OBX_FE_P4 : 0;
         v->s[5] = v->s[6] = 0;
@@ -245,6 +257,10 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     int32_t g1 = ps->ga[0] << 8, g2 = ps->ga[1] << 8, dg1, dg2, res = clamp(ps->resg, 0, 127 << 8);
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc1, inc2, pw1, pw2;
 
+    if (c0 < 0 && p[P_VOICE] == V_UNISON) {             /* UNISON from silence: not voice.c's phases by chance (one time */
+        ph0 = (vi * vi & 15u) << 28;                    /* they add up, the next they cancel) but i^2 / 16 of a turn: */
+        ph1 = ph0 + obx_ph2(p, vi);                     /* the eight's sum stays level while the detune turns them */
+    }
     /* the filter envelope, a block on */
     if (!v->gate) {
         fe &= ~OBX_FE_ATK;
@@ -277,8 +293,8 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     pw1 = obx_pw(dst == 2 ? sh - ls : sh);
     pw2 = obx_pw(dst == 1 ? sh - ls : sh);
 
-    /* the cutoff (q8): the knob, the track's LFO > FLT (less its accent), the filter envelope, the key, the voice */
-    c1 = ps->cutg + m->cutoff - (v->vel > 110 ? (m->envq15 * 24) >> 7 : 0) + ((fq * ps->feg * 3) >> 16) +
+    /* the cutoff (q8): the knob, the track's LFO > FLT, the filter envelope, the key, the voice */
+    c1 = ps->cutg + m->cutoff + ((fq * ps->feg * 3) >> 16) +
          (((v->pitch_cur - p[P_TRANS] * 16 - 60 * 16) * clamp(p[OBX_TRK], 0, 127) * 151) >> 10) +
          ((OBX_DC[vi] * drift * 1280) >> 13);
     c1 = clamp(c1, 0, 127 << 8);
@@ -484,7 +500,7 @@ static const obx_x_t OBX_X[NELEM(OBX_PRESETS)] = {
     {30, 76, 70, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 77, 0, 0, 40, 60},                       /* Oct Brass */
     {30, 76, 70, 56, TK, 0, 0, 40, 0, 80, 0, 0, 0, 0, 0, 77, 0, 0, 40, 60},                       /* Fifth Brass */
     {90, 100, 90, 96, TK | FR, 0, 0, 50, 0, 50, 0, 0, 0, 0, 0, 79, 0, 0, 40, 90},                 /* Warm Pad */
-    {108, 112, 40, 100, P4 | FR, 0, 0, 50, 20, 50, 0, 0, 0, 0, 0, 75, 0, 0, 40, 90},              /* Slow Sweep */
+    {108, 112, 40, 100, P4 | FR, 0, 0, 24, 20, 50, 0, 0, 0, 0, 0, 75, 0, 0, 40, 90},              /* Slow Sweep */
     {80, 100, 100, 92, TK | FR, 0, 0, 40, 0, 54, 0, 0, 0, 0, 44, 73, 0, 0, 40, 100},               /* PWM Pad */
     {70, 100, 80, 100, TK | FR, 0, 0, 50, 40, 46, 0, 0, 0, 4, 0, 74, 0, 0, 40, 100},               /* Glass Pad */
     {96, 104, 90, 100, P4 | TK | FR, 0, 0, 60, 0, 50, 0, 0, 0, 0, 0, 83, 0, 0, 40, 90},           /* Dark Pad */

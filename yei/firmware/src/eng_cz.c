@@ -29,7 +29,8 @@
  *                   the note).
  *   the output      the chip's wave has a DC part that follows the level (a pulse rests at its floor); the instrument's
  *                   output is AC-coupled, so a voice is too here (a one-pole blocker, ~14 Hz, whose tail the voice
- *                   waits for before it ends)
+ *                   waits for before it ends). A voice the host cuts (taken for another note, killed) cannot wait: its
+ *                   lines hold their level and the fade goes after the blocker, down to nothing
  * Not the instrument's: SUB and FOLD (Felucca's PHASE had them; a stored sound keeps them: they are rendered at the
  * voice's level, without the 13-bit volume), velocity, the LFO's and the matrix's modulation of DCW.
  *
@@ -47,8 +48,16 @@
  * A voice's state: ph[0], ph[1] the lines' phases (a cycle is 2^31: bit 31 is the WAVE / WAVE 2 turn), ph[2] SUB's;
  * s[0] the DCA's level (65536 an octave, CZ_LMAX full), s[1] the DCW envelope (Q24), s[2] the DCW knob gliding (Q8),
  * s[3] the blocks since the note-on and the flags, s[4] s[5] the DC blocker (the last input, the output in Q8), s[6]
- * the last block's DCW (-1: none yet), s[7] the waves / lines last rendered (a change is crossfaded over a block). */
+ * the last block's DCW (-1: none yet), s[7] the waves / lines last rendered (a change is crossfaded over a block).
+ * In the part's engine memory: where each line's level and DCW ended the last block (cz_vst_t), so that a repeated note
+ * (line 2's fade starting over) or a turned level goes on from there. */
 #include "cz_tables.h"
+
+typedef struct {
+    int32_t a[2], d[2];          /* the lines' level (Q15 << 5) and DCW ((0..1016) << 16) at the last block's end */
+    int32_t lv;                  /* the voice's own level there (Q15); a cut voice's lines hold it */
+} cz_vst_t;
+ENG_MEM_FITS("CZ", sizeof(cz_vst_t) * NVOICE);
 
 static const char *const N_CZ_LINE[] = {"MIX", "RING", "NOISE"};
 static const char *const N_CZ_L2W[] = {"SAME", "SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"};
@@ -394,15 +403,27 @@ static inline uint32_t cz_lim(uint32_t inc)
     return pm >= 0x400u ? 0u : 0x400u - pm;
 }
 
+/* the two lines' levels (Q15 << 5) in a voice at level e, its note's age in blocks */
+static void cz_levels(const int16_t *p, int32_t e, int32_t age, int32_t *a)
+{
+    int32_t l1 = clamp(p[CZ_L1L], 0, 127), l2 = clamp(p[CZ_L2L], 0, 127);
+    a[0] = ((e * (l1 + (l1 >> 6))) >> 7) << 5;
+    if (p[CZ_L2T] < 127) {                                   /* line 2's own fade: 40 dB in its time, from the note-on */
+        int32_t st = (int32_t)(((uint32_t)ENV_EXP[p[CZ_L2T] & 127] * 23637u) >> 14) + 1;
+        e = mulq15(e, cz_exp(age >= CZ_LMAX / st + 1 ? 0 : CZ_LMAX - age * st));
+    }
+    a[1] = ((e * (l2 + (l2 >> 6))) >> 7) << 5;
+}
+
 static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    cz_vst_t *z = (cz_vst_t *)ENG_MEM((uint32_t)(t - trk) % NPART) + (uint32_t)(v - t->v) % NVOICE;
     const int16_t *p = t->p;
     cz_blk_t b;
     int32_t buf[CTL];
     int32_t sg = cz_sig(p), old = v->s[7], fold = clamp(p[P_E7], 0, 127), sub = clamp(p[P_E6], 0, 127) * 200;
-    int32_t legacy = fold > 0 || sub > 0, age = v->s[3] & CZ_AGE, depth, dq1, dq0, pe = 0, fine = m->fine, p16, det;
-    int32_t l1 = clamp(p[CZ_L1L], 0, 127), l2 = clamp(p[CZ_L2L], 0, 127), l2d = clamp(p[CZ_L2D], 0, 127), e0, e1;
-    int32_t l1d = clamp(p[CZ_L1D], 0, 127);
+    int32_t legacy = fold > 0 || sub > 0, age = v->s[3] & CZ_AGE, depth, dq1, pe = 0, fine = m->fine, p16, det;
+    int32_t a1[2], d1[2], cut = !legacy && (v->stage == 4u || !v->active);
     uint32_t inc, inc2, i;
     if (n > CTL)
         n = CTL;
@@ -445,29 +466,33 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     if (p[CZ_KFW] > 0)
         depth -= (depth * ((CZ_KFW_AMT[clamp(p[CZ_KFW], 0, 9)] * clamp(m->pitch16 - 36 * 16, 0, 1024)) >> 10)) >> 8;
     dq1 = depth << 11;                                       /* 127 << 8 -> 1016 << 16 */
-    dq0 = v->s[6] < 0 ? dq1 : v->s[6];
-    v->s[6] = dq1;
-    l1d += l1d >> 6;                                         /* 127: all of it */
-    l2d += l2d >> 6;
-    b.l[0].dq = (dq0 >> 7) * l1d;
-    b.l[0].dd = (((dq1 >> 7) - (dq0 >> 7)) * l1d) >> CTL_LOG2;
-    b.l[1].dq = (dq0 >> 7) * l2d;
-    b.l[1].dd = (((dq1 >> 7) - (dq0 >> 7)) * l2d) >> CTL_LOG2;
-    /* the levels: the voice's ramp (the 13-bit volume), or full for FOLD / SUB's path, which applies it after */
-    l1 += l1 >> 6;
-    l2 += l2 >> 6;
-    e0 = legacy ? 32767 : m->amp0;
-    e1 = legacy ? 32767 : m->amp1;
-    b.l[0].aq = ((e0 * l1) >> 7) << 5;
-    b.l[0].ad = ((e1 * l1) >> 7) - ((e0 * l1) >> 7);
-    if (p[CZ_L2T] < 127) {                                   /* line 2's own fade: 40 dB in its time, from the note-on */
-        int32_t st = (int32_t)(((uint32_t)ENV_EXP[p[CZ_L2T] & 127] * 23637u) >> 14) + 1;
-        int32_t d1 = age >= CZ_LMAX / st + 1 ? CZ_LMAX : age * st, d0 = d1 > st ? d1 - st : 0;
-        e0 = mulq15(e0, cz_exp(CZ_LMAX - d0));
-        e1 = mulq15(e1, cz_exp(CZ_LMAX - d1));
+    d1[0] = clamp(p[CZ_L1D], 0, 127);                        /* each line's share of it (127: all) */
+    d1[1] = clamp(p[CZ_L2D], 0, 127);
+    d1[0] = (dq1 >> 7) * (d1[0] + (d1[0] >> 6));
+    d1[1] = (dq1 >> 7) * (d1[1] + (d1[1] >> 6));
+    /* the levels: the voice's (the 13-bit volume), or full for FOLD / SUB's path, which applies it after. A cut voice's
+     * lines stay at the last one: the fade is the output's, below. Both go on from the last block's end, from the
+     * voice's own start in a new note or after the other path */
+    if (v->s[6] < 0 || (v->s[3] & CZ_F_LEG) != (legacy ? CZ_F_LEG : 0)) {
+        cz_levels(p, legacy ? 32767 : m->amp0, age > 0 ? age - 1 : 0, z->a);
+        z->lv = m->amp0;
+        if (v->s[6] < 0) {
+            z->d[0] = d1[0];
+            z->d[1] = d1[1];
+        }
     }
-    b.l[1].aq = ((e0 * l2) >> 7) << 5;
-    b.l[1].ad = ((e1 * l2) >> 7) - ((e0 * l2) >> 7);
+    v->s[6] = dq1;
+    if (!cut)
+        z->lv = m->amp1;
+    cz_levels(p, legacy ? 32767 : z->lv, age, a1);
+    for (i = 0; i < 2u; i++) {
+        b.l[i].dq = z->d[i];
+        b.l[i].dd = (d1[i] - z->d[i]) >> CTL_LOG2;
+        b.l[i].aq = z->a[i];
+        b.l[i].ad = (a1[i] - z->a[i]) >> CTL_LOG2;
+        z->d[i] = d1[i];
+        z->a[i] = a1[i];
+    }
     v->s[7] = sg;
     if (old && old != sg) {                                  /* other waves / lines: both from the same phases */
         int32_t xa[CTL];
@@ -490,10 +515,20 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     }
     if (!legacy) {                                           /* the output's AC coupling: y += x - x' - y / 512 */
         int32_t x1 = v->s[4], y = v->s[5];
+        int32_t g = 32768, gd = 0;                           /* a cut voice: the host's fade, of the level held (Q15) */
+        if (cut) {
+            g = z->lv > 0 ? clamp((m->amp0 << 15) / z->lv, 0, 32768) : 32768;
+            gd = ((z->lv > 0 ? clamp((m->amp1 << 15) / z->lv, 0, 32768) : v->active ? 32768 : 0) - g) >> CTL_LOG2;
+        }
         for (i = 0; i < n; i++) {
             y += ((buf[i] - x1) << 8) - (y >> 9);            /* (|x| <= 98304: Q8 fits) */
             x1 = buf[i];
-            out[i] += y >> 8;
+            if (cut) {
+                g += gd;
+                out[i] += ((y >> 10) * g) >> 13;             /* (|y >> 8| under 2 x 98304: fits) */
+            } else {
+                out[i] += y >> 8;
+            }
         }
         v->s[4] = x1;
         v->s[5] = y;

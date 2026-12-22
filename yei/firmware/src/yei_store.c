@@ -11,7 +11,12 @@
  *   entry (208 B): u16 key (kind << 12 | n), u16 aux, u32 gen, u32 0, u32 CRC of the rest, 192 B payload.
  *           REC n = preset, payload = upreset.c's up_rec_t; DEL n = preset (back to factory); CLR (every preset back
  *           to factory); ORD n = chunk 0..5 of the order (aux its length, gen the order's generation; 96 presets a
- *           chunk, u16 LE). The order of a generation is in use when all its chunks are there.
+ *           chunk, u16 LE). The order of a generation is in use when all its chunks are there. PCH n = preset, a J-DX7
+ *           one (since 2026-12-22): the voice its version plays when that is none of the factory's (sent by the editor,
+ *           a bank's), packed as up_fm6.c packs a user preset's, the rest FF. It is written BEFORE its REC and both hold
+ *           the same gen (never used before): only the REC in use finds its voice. A cut between the two leaves the
+ *           version before, with its own. A REC of older firmware has gen 0: none, it loads as it did. Older firmware
+ *           reads the REC (it never looked at gen) and takes the PCH for a cut entry.
  * Entries are only appended: a save is one entry (208 B, one or two page programs) in the newest sector. The log is
  * read in sector-sequence then slot order: the last entry of a preset wins. Each write is CRC checked and read back;
  * a cut write is an entry that fails its CRC (skipped); an entry slot is free only when all its bytes are 0xFF.
@@ -19,7 +24,7 @@
  * compacted: the one with the most dead entries (the oldest on a tie). Its live entries are written into the spare,
  * the spare's header (a new, highest sequence) LAST, then the old sector is retired (its retired word programmed). A
  * cut anywhere leaves either the old sector in charge (the half written spare is not valid: erased when it is next
- * opened) or both (the copies are newer and the same). What lives: a REC the index points to, the order's chunks, a
+ * opened) or both (the copies are newer and the same). What lives: a REC the index points to, its PCH, the order's chunks, a
  * DEL that still hides a REC in an older sector (no newer DEL / CLR does); a CLR that still hides something is never
  * dropped: such a sector is compacted only once it is the oldest. So a save programs one entry and, now and then,
  * erases one sector (as a user preset save, upreset.c up_put, erases one every time).
@@ -44,15 +49,22 @@ uint8_t yei_store_gen;
 #define YS_NSL ((YS_SEC - YS_HDR) / YS_ESZ)     /* 19 entries a sector */
 #define YS_NSLOT (YS_NSEC * YS_NSL)
 #define YS_NONE 0xFFu
+#define YQ_N 4u                                 /* the queue: saves that wait for silence (yq, below) */
 #define YS_OPC 96u                              /* presets an order chunk */
 #define YS_NOC ((YEI_PRESET_MAX + YS_OPC - 1u) / YS_OPC)   /* 9 (0.5) */
-enum { YK_REC = 1, YK_DEL, YK_CLR, YK_ORD };
+enum { YK_REC = 1, YK_DEL, YK_CLR, YK_ORD, YK_PCH };
+#define YS_PBASE 960u                           /* PCH: J-DX7's preset numbers (yei_panel.h group Q) */
+#define YS_PN 64u
 #define YS_KEY(k, n) ((uint16_t)((uint32_t)(k) << 12 | (n)))
 _Static_assert(YS_NSL == 19u && YS_HDR + YS_NSL * YS_ESZ <= YS_SEC, "Yei store: sector layout");
 _Static_assert(YS_NSLOT < YS_NONE, "Yei store: a slot in a byte");
 _Static_assert(sizeof(up_rec_t) == YS_ESZ - 16u && YS_OPC * 2u == YS_ESZ - 16u, "Yei store: entry payload");
-_Static_assert(YS_NSEC >= 4u && (YS_NSEC - 1u) * YS_NSL >= YEI_STORE_MAX + 2u * YS_NOC + 1u,
-               "Yei store: room for 128 records, the order twice and one more, a sector spare");
+_Static_assert(YS_NSEC >= 4u && (YS_NSEC - 1u) * YS_NSL >= YEI_STORE_MAX + YQ_N + 2u * YS_NOC + 2u,
+               "Yei store: room for 128 records and voices (4 more on the way), the order twice, one of each more, a sector spare");
+_Static_assert(YS_PBASE + YS_PN <= YEI_PRESET_MAX && UPF_PK <= YS_ESZ - 16u, "Yei store: J-DX7's voices");
+#ifdef YEI_GSIZE
+_Static_assert(YEI_GQ * YEI_GSIZE == YS_PBASE && YEI_GSIZE == YS_PN, "Yei store: J-DX7's preset numbers");
+#endif
 _Static_assert(YEI_NPRESETS <= YEI_PRESET_MAX && YEI_PRESET_MAX <= 0x1000u, "Yei store: preset numbers");
 #if BOARD_SMK37
 _Static_assert(FL_YEI_LO >= ST_SMK_VBANK + ST_SECTOR && FL_YEI_HI <= FL_DATA_HI, "Yei store: after the FM6 bank");
@@ -66,6 +78,7 @@ typedef struct {
 _Static_assert(sizeof(ys_ent_t) == YS_ESZ, "Yei store: entry");
 
 static uint8_t ys_idx[YEI_PRESET_MAX] __attribute__((section(".pool")));   /* preset -> slot (YS_NONE: factory) */
+static uint8_t ys_pix[YS_PN] __attribute__((section(".pool")));   /* J-DX7's: the slot of its version's voice (YS_NONE: none) */
 static uint8_t ys_obm[YEI_PRESET_MAX / 8u] __attribute__((section(".pool")));   /* presets in the stored order */
 static uint8_t ys_pbm[YEI_PRESET_MAX / 8u] __attribute__((section(".pool")));   /* .. in the one being written */
 static uint8_t ys_ubm[YEI_PRESET_MAX / 8u] __attribute__((section(".pool")));   /* presets whose indexed record this
@@ -74,14 +87,15 @@ static struct {
     uint32_t sseq[YS_NSEC];                     /* a sector's sequence, 0: not in use (free, retired, foreign) */
     uint8_t sfill[YS_NSEC];                     /* its next free slot */
     uint32_t seq_max;                           /* the newest sequence seen */
-    uint32_t gen_max;                           /* the newest order generation seen */
+    uint32_t gen_max;                           /* the newest generation seen (an order's, a voice's) */
     uint32_t ord_gen;                           /* the order in use (0: none) */
     uint16_t ord_n;                             /* its length (0: the natural order) */
     uint8_t ord_slot[YS_NOC];
     uint32_t pend_gen;                          /* an order being written (0: none) */
     uint16_t pend_n, pend_next;
     uint8_t pend_slot[YS_NOC];
-    uint16_t nrec;
+    uint16_t nrec, npch;                        /* the versions and their voices in use: YEI_STORE_MAX at most, together */
+    uint8_t pch_new;                            /* a voice written, its REC not yet (YS_NONE: none) */
     uint8_t ready, ok;
     uint8_t idle_todo;                          /* YEI-G-05: a free sector may need an erase (yei_store_idle) */
     uint16_t erases;                            /* (tests: erases so far) */
@@ -89,11 +103,11 @@ static struct {
 
 /* Yei 0.6: the panel's saves and BACK TO FACTORYs that wait for silence (upreset.c sv): each preset once, over what the
  * index says; clr: RESTORE ALL first */
-#define YQ_N 4u
 static up_rec_t yq_rec[YQ_N] __attribute__((section(".pool")));
+static uint8_t yq_pk[YQ_N][UPF_PK] __attribute__((section(".pool")));   /* .. their voices */
 static struct {
     uint16_t p[YQ_N];
-    uint8_t del[YQ_N], n, clr;
+    uint8_t del[YQ_N], pk[YQ_N], n, clr;        /* pk: it has a voice (yq_pk) */
 } yq;
 
 static uint32_t ys_addr(uint32_t s) { return YS_BASE + (s / YS_NSL) * YS_SEC + YS_HDR + (s % YS_NSL) * YS_ESZ; }
@@ -156,6 +170,7 @@ static int ys_ent_ok(const ys_ent_t *e)
     case YK_REC: case YK_DEL: return n < YEI_PRESET_MAX;
     case YK_CLR: return n == 0u;
     case YK_ORD: return n < YS_NOC && e->aux <= YEI_PRESET_MAX && n * YS_OPC < (e->aux ? e->aux : 1u) && e->gen;
+    case YK_PCH: return n - YS_PBASE < YS_PN && e->gen;
     default: return 0;
     }
 }
@@ -247,6 +262,22 @@ static void ys_scan_order(const uint32_t *order, uint32_t n)
         bound = gen;                            /* incomplete (an upload cut short): the next older one */
     }
 }
+/* the versions' voices after a scan: a PCH counts when its preset's REC in use holds its gen (the last copy lives) */
+static void ys_scan_pch(const uint32_t *order, uint32_t n)
+{
+    uint32_t j, k;
+    ys_ent_t e;
+    for (j = 0; j < n; j++)
+        for (k = 0; k < ys.sfill[order[j]]; k++) {
+            uint32_t s = order[j] * YS_NSL + k, p, gen;
+            if (st_read(ys_addr(s), &e, 16u) || e.key >> 12 != YK_PCH || (p = e.key & 0xFFFu) - YS_PBASE >= YS_PN ||
+                ys_idx[p] == YS_NONE || st_read(ys_addr(ys_idx[p]) + 4u, &gen, 4u) || gen != e.gen ||
+                st_read(ys_addr(s), &e, sizeof e) || !ys_ent_ok(&e))
+                continue;
+            ys.npch += ys_pix[p - YS_PBASE] == YS_NONE;
+            ys_pix[p - YS_PBASE] = (uint8_t)s;
+        }
+}
 /* the whole area -> the index (boot; tests after a simulated power cut) */
 static void ys_scan(void)
 {
@@ -254,6 +285,8 @@ static void ys_scan(void)
     ys_ent_t e;
     memset(&ys, 0, sizeof ys);
     memset(ys_idx, YS_NONE, sizeof ys_idx);
+    memset(ys_pix, YS_NONE, sizeof ys_pix);
+    ys.pch_new = YS_NONE;
     memset(ys_obm, 0, sizeof ys_obm);
     for (i = 0; i < YS_NSEC; i++) {
         ys.sseq[i] = ys_head_seq(i);
@@ -285,6 +318,8 @@ static void ys_scan(void)
                 continue;                       /* a cut or damaged entry: skipped */
             kind = e.key >> 12;
             p = e.key & 0xFFFu;
+            if (e.gen > ys.gen_max)             /* (the order and the voices are found after: ys_scan_order, _pch) */
+                ys.gen_max = e.gen;
             if (kind == YK_REC) {
                 up_rec_t r;
                 memcpy(&r, e.d, sizeof r);
@@ -298,13 +333,12 @@ static void ys_scan(void)
                 ys_idx[p] = YS_NONE;
             } else if (kind == YK_CLR) {
                 memset(ys_idx, YS_NONE, sizeof ys_idx);
-            } else if (e.gen > ys.gen_max) {    /* YK_ORD: the order is found after (ys_scan_order) */
-                ys.gen_max = e.gen;
             }
         }
     }
     for (i = 0; i < YEI_PRESET_MAX; i++)
         ys.nrec += ys_idx[i] != YS_NONE;
+    ys_scan_pch(order, n);
     ys_scan_order(order, n);
     ys.ok = 1;
     ys.ready = 1;
@@ -404,6 +438,10 @@ static void ys_context(uint32_t v, ys_ctx_t *c)   /* (headers only: a cut entry 
         }
     }
 }
+static int ys_pch_live(uint32_t s, uint32_t p)  /* slot s, a PCH of preset p: the voice of its version, or of one being saved */
+{
+    return ys.pch_new == s || (p - YS_PBASE < YS_PN && ys_pix[p - YS_PBASE] == s);
+}
 /* 0 dead, 1 live (to be copied), 2 a CLR still needed (cannot be moved: v is not compacted) */
 static int ys_live(uint32_t s, const ys_ent_t *e, const ys_ctx_t *c)
 {
@@ -415,6 +453,8 @@ static int ys_live(uint32_t s, const ys_ent_t *e, const ys_ctx_t *c)
                ys_bit(c->older_rec, n);
     if (kind == YK_CLR)
         return c->any_older && !c->newer_clr ? 2 : 0;
+    if (kind == YK_PCH)
+        return ys_pch_live(s, n);
     if (kind != YK_ORD)
         return 0;
     for (k = 0; k < YS_NOC; k++)
@@ -463,6 +503,8 @@ static int ys_dead_est(uint32_t v, int oldest)
         else if (kind == YK_CLR) {
             if (!oldest)
                 return -1;
+        } else if (kind == YK_PCH) {
+            live = (uint32_t)ys_pch_live(s, p);
         } else if (kind == YK_ORD) {
             for (k = 0; k < YS_NOC; k++)
                 live |= (ys.ord_gen && k < ys_nch(ys.ord_n) && ys.ord_slot[k] == s) ||
@@ -478,6 +520,11 @@ static void ys_moved(uint32_t from, uint32_t to)   /* the index follows a copy *
     for (i = 0; i < YEI_PRESET_MAX; i++)
         if (ys_idx[i] == from)
             ys_idx[i] = (uint8_t)to;
+    for (i = 0; i < YS_PN; i++)
+        if (ys_pix[i] == from)
+            ys_pix[i] = (uint8_t)to;
+    if (ys.pch_new == from)
+        ys.pch_new = (uint8_t)to;
     for (i = 0; i < YS_NOC; i++) {
         if (ys.ord_slot[i] == from)
             ys.ord_slot[i] = (uint8_t)to;
@@ -615,22 +662,48 @@ static int ys_append(ys_ent_t *e)
     return s;
 }
 
-/* record r as the user's version of p (r valid, upreset.c up_valid): 0 or YEI_E* */
-static int ys_rec_now(uint32_t p, const up_rec_t *r)
+static void ys_pch_of(uint32_t p, uint32_t s)   /* preset p's version has its voice in slot s (YS_NONE: none) */
+{
+    if (p - YS_PBASE >= YS_PN)
+        return;
+    ys.npch = (uint16_t)(ys.npch + (s != YS_NONE) - (ys_pix[p - YS_PBASE] != YS_NONE));
+    ys_pix[p - YS_PBASE] = (uint8_t)s;
+}
+/* record r as the user's version of p (r valid, upreset.c up_valid), pk its voice (J-DX7's: UPF_PK bytes, up_fm6.c; 0:
+ * none), written first: 0 or YEI_E* */
+static int ys_rec_now(uint32_t p, const up_rec_t *r, const uint8_t *pk)
 {
     ys_ent_t e;
     int s;
+    uint32_t q = p - YS_PBASE, more;
     if (p >= YEI_PRESET_MAX || !up_valid(r))
         return YEI_EARG;
     if (!ys.ok)
         return YEI_EFLASH;
-    if (ys_idx[p] == YS_NONE && ys.nrec >= YEI_STORE_MAX)
+    if (q >= YS_PN)
+        pk = 0;
+    /* (ys_put counts what the whole queue leaves: on the way there may be up to YQ_N more) */
+    more = (uint32_t)(ys_idx[p] == YS_NONE) + (pk && ys_pix[q] == YS_NONE);
+    if (more && ys.nrec + ys.npch + more > YEI_STORE_MAX + YQ_N)
         return YEI_EFULL;
-    e.key = YS_KEY(YK_REC, p);
     e.aux = 0;
     e.gen = 0;
+    if (pk) {
+        memset(e.d, 0xFF, sizeof e.d);
+        memcpy(e.d, pk, UPF_PK);
+        e.key = YS_KEY(YK_PCH, p);
+        e.gen = ++ys.gen_max;
+        if ((s = ys_append(&e)) < 0)
+            return s;
+        ys.pch_new = (uint8_t)s;                /* (it lives through a compaction that makes room for the REC) */
+    }
+    e.key = YS_KEY(YK_REC, p);
     memcpy(e.d, r, sizeof e.d);
-    if ((s = ys_append(&e)) < 0)
+    s = ys_append(&e);
+    if (s >= 0)
+        ys_pch_of(p, ys.pch_new);
+    ys.pch_new = YS_NONE;
+    if (s < 0)
         return s;
     ys.nrec += ys_idx[p] == YS_NONE;
     ys_idx[p] = (uint8_t)s;
@@ -649,6 +722,16 @@ static int ys_get_rec(uint32_t p, up_rec_t *r)  /* 1 = the user's version of p, 
     if (!ys.ready || yq.clr || p >= YEI_PRESET_MAX || ys_idx[p] == YS_NONE || st_read(ys_addr(ys_idx[p]) + 16u, r, sizeof *r))
         return 0;
     return up_valid(r);
+}
+static int ys_get_pk(uint32_t p, uint8_t *pk)   /* 1 = its voice (UPF_PK bytes) in *pk */
+{
+    int q = yq_find(p);
+    if (q >= 0) {
+        memcpy(pk, yq_pk[q], UPF_PK);
+        return !yq.del[q] && yq.pk[q];
+    }
+    p -= YS_PBASE;
+    return ys.ready && !yq.clr && p < YS_PN && ys_pix[p] != YS_NONE && !st_read(ys_addr(ys_pix[p]) + 16u, pk, UPF_PK);
 }
 static int ys_mark(uint32_t kind, uint32_t p)   /* a DEL / CLR entry */
 {
@@ -781,6 +864,7 @@ static int ys_del_now(uint32_t p)
     if (rc)
         return rc;
     ys_idx[p] = YS_NONE;
+    ys_pch_of(p, YS_NONE);
     ys_ubm[p >> 3] &= (uint8_t)~(1u << (p & 7u));
     ys.nrec--;
     return 0;
@@ -791,8 +875,9 @@ static int ys_clr_now(void)
     if (rc)
         return rc;
     memset(ys_idx, YS_NONE, sizeof ys_idx);
+    memset(ys_pix, YS_NONE, sizeof ys_pix);
     memset(ys_ubm, 0, sizeof ys_ubm);
-    ys.nrec = 0;
+    ys.nrec = ys.npch = 0;
     return 0;
 }
 
@@ -812,7 +897,9 @@ static void yq_out(uint32_t i)
     for (yq.n--; i < yq.n; i++) {
         yq.p[i] = yq.p[i + 1u];
         yq.del[i] = yq.del[i + 1u];
+        yq.pk[i] = yq.pk[i + 1u];
         yq_rec[i] = yq_rec[i + 1u];
+        memcpy(yq_pk[i], yq_pk[i + 1u], UPF_PK);
     }
 }
 static int yq_write(void)                       /* the next one to flash: 0 ok, else it stays */
@@ -830,7 +917,7 @@ static int yq_write(void)                       /* the next one to flash: 0 ok, 
         ;
     if (!yq.del[i])
         i = 0;
-    if (!(rc = yq.del[i] ? ys_del_now(yq.p[i]) : ys_rec_now(yq.p[i], &yq_rec[i])))
+    if (!(rc = yq.del[i] ? ys_del_now(yq.p[i]) : ys_rec_now(yq.p[i], &yq_rec[i], yq.pk[i] ? yq_pk[i] : 0)))
         yq_out(i);
     return rc;
 }
@@ -846,7 +933,7 @@ static void yq_drop(void)
     yq.n = yq.clr = 0;
     yei_store_gen++;
 }
-static int yq_add(uint32_t p, const up_rec_t *r)   /* p's version r, 0: back to factory */
+static int yq_add(uint32_t p, const up_rec_t *r, const uint8_t *pk)   /* p's version r (its voice pk), 0: back to factory */
 {
     int i = yq_find(p), rc;
     if (i >= 0)
@@ -856,30 +943,43 @@ static int yq_add(uint32_t p, const up_rec_t *r)   /* p's version r, 0: back to 
             return rc;
         yq.p[yq.n] = (uint16_t)p;
         yq.del[yq.n] = !r;
+        yq.pk[yq.n] = pk != 0;
         if (r)
             yq_rec[yq.n] = *r;
+        if (pk)
+            memcpy(yq_pk[yq.n], pk, UPF_PK);
         yq.n++;
     }
     yei_store_gen++;
     return yq_pending() ? YEI_LATER : 0;
 }
 
-/* record r as the user's version of p: 0, YEI_LATER (st_defer, upreset.c sv: in RAM, written once it is quiet) or
- * YEI_E* */
-static int ys_put_rec(uint32_t p, const up_rec_t *r)
+/* the entries preset p's version takes in the flash (it, its voice), and those of all the others once the queue is written */
+static uint32_t ys_ents(uint32_t p) { return !ys_stored(p) ? 0u : 1u + (p - YS_PBASE < YS_PN && ys_pix[p - YS_PBASE] != YS_NONE); }
+static uint32_t ys_others(uint32_t p)
+{
+    uint32_t i, n = (yq.clr ? 0u : ys.nrec + ys.npch) - ys_ents(p);
+    for (i = 0; i < yq.n; i++)
+        if (yq.p[i] != p)
+            n += (yq.del[i] ? 0u : 1u + yq.pk[i]) - ys_ents(yq.p[i]);
+    return n;
+}
+/* record r as the user's version of p, pk its voice (UPF_PK bytes, 0: none): 0, YEI_LATER (st_defer, upreset.c sv: in
+ * RAM, written once it is quiet) or YEI_E* */
+static int ys_put(uint32_t p, const up_rec_t *r, const uint8_t *pk)
 {
     int rc;
     if (p >= YEI_PRESET_MAX || !up_valid(r))
         return YEI_EARG;
     if (!ys.ok)
         return YEI_EFLASH;
-    if (!ys_in(p) && yei_store_count() >= YEI_STORE_MAX)
+    if (ys_others(p) + 1u + (pk != 0) > YEI_STORE_MAX && (!ys_in(p) || pk))
         return YEI_EFULL;
     if (sv_later())
-        return yq_add(p, r);
+        return yq_add(p, r, pk);
     if ((rc = yq_flush()) != 0)
         return rc;
-    return ys_rec_now(p, r);
+    return ys_rec_now(p, r, pk);
 }
 int yei_store_reset(uint16_t preset)
 {
@@ -891,7 +991,7 @@ int yei_store_reset(uint16_t preset)
     if (transport_busy())
         return YEI_EBUSY;
     if (sv_later())
-        return yq_add(preset, 0);
+        return yq_add(preset, 0, 0);
     if ((rc = yq_flush()) != 0)
         return rc;
     return ys_del_now(preset);
@@ -970,11 +1070,13 @@ int yei_order_set(const uint16_t *list, uint16_t n)
 
 #elif defined(YEI_STORE_RAM) /* (host tests of the panel, tests/yei_render.c: the store in RAM, the natural order) */
 static up_rec_t ys_ram[YEI_PRESET_MAX];
-static uint8_t ys_has[YEI_PRESET_MAX];
-static int ys_put_rec(uint32_t p, const up_rec_t *r)
+static uint8_t ys_has[YEI_PRESET_MAX], ys_rpk[YEI_PRESET_MAX][UPF_PK];   /* (ys_has 2: with a voice) */
+static int ys_put(uint32_t p, const up_rec_t *r, const uint8_t *pk)
 {
     ys_ram[p] = *r;
-    ys_has[p] = 1;
+    ys_has[p] = pk ? 2 : 1;
+    if (pk)
+        memcpy(ys_rpk[p], pk, UPF_PK);
     yei_store_gen++;
     return 0;
 }
@@ -985,6 +1087,13 @@ static int ys_get_rec(uint32_t p, up_rec_t *r)
     *r = ys_ram[p];
     return 1;
 }
+static int ys_get_pk(uint32_t p, uint8_t *pk)
+{
+    if (p >= YEI_PRESET_MAX || ys_has[p] != 2u)
+        return 0;
+    memcpy(pk, ys_rpk[p], UPF_PK);
+    return 1;
+}
 static int yq_pending(void) { return 0; }
 static int yq_has(uint32_t p) { (void)p; return 0; }
 static int yq_write(void) { return 0; }
@@ -993,13 +1102,13 @@ static int ys_ord_begin(uint32_t n) { (void)n; return YEI_EFLASH; }
 static int ys_ord_chunk(uint32_t c, const uint16_t *v, uint32_t cnt) { (void)c; (void)v; (void)cnt; return YEI_EFLASH; }
 void yei_store_init(void) {}
 int yei_store_idle(void) { return 0; }
-int yei_store_edited(uint16_t preset) { return preset < YEI_PRESET_MAX && ys_has[preset]; }
+int yei_store_edited(uint16_t preset) { return preset < YEI_PRESET_MAX && ys_has[preset] != 0; }
 static int ys_in(uint32_t preset) { return yei_store_edited((uint16_t)preset); }
 uint16_t yei_store_count(void)
 {
     uint16_t n = 0;
     for (uint32_t i = 0; i < YEI_PRESET_MAX; i++)
-        n += ys_has[i];
+        n += ys_has[i] != 0;
     return n;
 }
 static uint16_t ys_rord[YEI_NPRESETS];          /* (Yei 0.3: an order in RAM too, for the < / > tests) */
@@ -1052,8 +1161,9 @@ int yei_order_set(const uint16_t *list, uint16_t n)   /* (as the flash one: the 
 }
 
 #else /* no store on this build (the FM-1, or no flash): every preset is factory, the natural order */
-static int ys_put_rec(uint32_t p, const up_rec_t *r) { (void)p; (void)r; return YEI_EFLASH; }
+static int ys_put(uint32_t p, const up_rec_t *r, const uint8_t *pk) { (void)p; (void)r; (void)pk; return YEI_EFLASH; }
 static int ys_get_rec(uint32_t p, up_rec_t *r) { (void)p; (void)r; return 0; }
+static int ys_get_pk(uint32_t p, uint8_t *pk) { (void)p; (void)pk; return 0; }
 static int yq_pending(void) { return 0; }
 static int yq_has(uint32_t p) { (void)p; return 0; }
 static int yq_write(void) { return 0; }
@@ -1074,6 +1184,15 @@ int yei_order_set(const uint16_t *list, uint16_t n) { (void)list; return n > YEI
 #endif
 
 uint16_t yei_order_count(void) { return YEI_NPRESETS; }
+
+/* a record without a voice of its own (the editor's YEI_PUT, whose frame has none): p's version keeps the one it has
+ * when only its name changes (up_fm6.c's rule for a user preset) */
+static int ys_put_rec(uint32_t p, const up_rec_t *r)
+{
+    up_rec_t old;
+    uint8_t pk[UPF_PK];
+    return ys_put(p, r, ys_get_rec(p, &old) && upf_tag(&old) == upf_tag(r) && ys_get_pk(p, pk) ? pk : 0);
+}
 
 /* YEI-G-06: a user's version must be a sound of the preset's own synth, for a preset the panel has (not a U number:
  * those are the user slots, cmds 16..21; not past a group's presets): else opening it would move the panel to another
@@ -1113,10 +1232,31 @@ static void ys_default_name(char *b, uint32_t p)
     b[9] = (char)('0' + p % 10u);
     b[10] = 0;
 }
+/* the voice the selected J-DX7 track plays, when it is not the factory patch its SLOT says -> pk (UPF_PK bytes), 1 */
+static int ys_own_pk(uint8_t *pk)
+{
+    uint8_t v[FM6_PACKED > FP_SIZE + 1u ? FM6_PACKED : FP_SIZE + 1u];
+    const uint8_t *own = fm6_patch[(uint32_t)(TSEL - trk) % NTRK];
+    int32_t s;
+    if (TSEL->eng_req != ENGI_FM6)
+        return 0;
+    fm6_poll();                                         /* (a SLOT turned in this pass: its patch) */
+    s = TSEL->p[P_E7];
+    if (s >= 0 && s < (int32_t)FM6_NFACTORY) {
+        fm6_unpack(FM6_FACTORY[s], v);
+        if (!memcmp(v, own, FP_SIZE))
+            return 0;
+    }
+    fm6_pack(own, v);
+    upf_pk_put(v, pk);
+    return 1;
+}
 int yei_store_save_named(uint16_t preset, const char *name)
 {
     up_rec_t r, old;
     char b[16];
+    uint8_t pk[UPF_PK];
+    int own;
     uint32_t i, n;
     if (preset >= YEI_PRESET_MAX)
         return YEI_EARG;
@@ -1136,11 +1276,12 @@ int yei_store_save_named(uint16_t preset, const char *name)
         }
         name = b;
     }
+    own = ys_own_pk(pk);
     up_rec_from(&r, TSEL);
     memset(r.name, 0, sizeof r.name);
     for (i = 0; i < 12u && name[i]; i++)
         r.name[i] = name[i];
-    return ys_put_rec(preset, &r);
+    return ys_put(preset, &r, own ? pk : 0);
 }
 int yei_store_save(uint16_t preset) { return yei_store_save_named(preset, 0); }
 
@@ -1177,6 +1318,7 @@ int yei_store_load(uint16_t preset, preset_t *out, char name[16])
 int yei_store_apply(uint16_t preset)
 {
     up_rec_t r;
+    uint8_t pk[UPF_PK];
     int16_t v[P_COUNT];
     uint32_t i;
     track_t *t = TSEL;
@@ -1200,6 +1342,14 @@ int yei_store_apply(uint16_t preset)
             if (!param_kept(i))
                 t->p[i] = v[i];
         fm1_irq_on();
+        if (r.engine == ENGI_FM6 && ys_get_pk(preset, pk)) {   /* J-DX7: the version's own voice (SLOT says so) */
+            uint8_t c[FM6_PACKED], w[FP_SIZE + 1u];
+            uint32_t tr = (uint32_t)(t - trk);
+            upf_pk_get(pk, c);
+            fm6_unpack(c, w);
+            fm6_set_patch(tr, w);
+            fm6_adopt(tr);
+        }
     }
     t->user = 0;
     load_end(t);

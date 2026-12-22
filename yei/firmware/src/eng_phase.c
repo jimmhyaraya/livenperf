@@ -125,6 +125,7 @@ static const engine_t ENG_PHASE = {
     .note_on = cz_note_on,
     .render = cz_render,
     .amp = cz_amp,
+    .mem = sizeof(cz_vst_t) * NVOICE,
     .keep = 0xF3,                /* a retrigger goes on from the envelopes' levels, FOLD's blocker, the last DCW and
                                   * waves (s[2], s[3]: cz_note_on) */
     .knob = {P_E2, P_E3, P_E4, P_REL},
