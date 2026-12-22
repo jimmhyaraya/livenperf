@@ -13,7 +13,7 @@
 // The factory sets' data: from docs/samples/examples/*.bin (the zones as the firmware reads them, the C4 zone decoded
 // from its ADPCM: 96-point peak envelope and two cycles at 30 %, both sqrt / linear as "0-9A-Za-z_-"); PERC (the GM
 // kit, tools/gen_samples.py GM_KIT, assets/samples-cc0/KIT as gm_kit_entry trims it). USR1..3: ctx.data.samples.
-import { P, FS, FREQS, RESP_N, NOTE16_C4, clamp, lerp, dbY, freqX, fmtHz } from "./gr-core.js?v=464e4de9";
+import { P, FS, FREQS, RESP_N, NOTE16_C4, clamp, lerp, dbY, freqX, fmtHz } from "./gr-core.js?v=01d03973";
 
 const B64 = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-";
 const un = (s) => Array.from(s, (c) => B64.indexOf(c) / 63);                  // 0..1
