@@ -19,6 +19,9 @@ static uint8_t lnp_pdr, lnp_pdr_r[2];                   /* (2.3, QA VIBE V23-04)
 static uint8_t lnp_ret;                                         /* (2.1) a preset's or the drums' pages opened from another one:
                                                                  * HOME goes back there; 1 + its page, LNP_RET_MIX (lnp_ui.c) */
 #define LNP_RET_MIX 0xFFu
+static int lnp_bun_save(void);                                  /* (2.4) the same before the bank is stored */
+static int lnp_bun_new(void);                                   /* (2.4) on its NEW row, edited, not saved */
+static uint32_t lnp_bun_lent(void);                             /* (2.4) its track lent to a USER preset's EDIT */
 static void lnp_bun_back(void);                                 /* (1.4.3) BROWSE's sound tried, given back (lnp_pages.c) */
 static uint8_t lnp_newnm;                                       /* (1.2.3, Jim) NAME opened for a song just made: ENTER saves, back on the set */
 static uint8_t lnp_fx_back;                                     /* (1.2.2, Jim) FX opened from a sound's page: 1 + that page, HOME goes back there */

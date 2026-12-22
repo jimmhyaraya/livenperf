@@ -889,7 +889,7 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
     lnp_mix_apply(s, k);                                 /* (2.0, E30: the levels of the sounds off the players) */
     lnp_smp_cap = 1;
     for (i = 0; i < NPART; i++)                          /* each track into the sound it came from (phase 3: the */
-        if (lnp_tsnd[i] < LNP_SNDS && !(lnp_pv.on && lnp_pv.trk == i)) {   /* others, and the silent tracks, stay as
+        if (lnp_tsnd[i] < LNP_SNDS && !(lnp_pv.on && lnp_pv.trk == i) && lnp_bun_lent() != i) {   /* others, and the silent tracks, stay as
                                                          * stored; QA QW-V20-E22: one SOUNDS lends to KNOB 1's browsing too) */
             lnp_snd_t *d = &s->snd[lnp_tsnd[i]];
             int32_t ol = LNP_SP(d, P_LEVEL), op = LNP_SP(d, P_PAN);

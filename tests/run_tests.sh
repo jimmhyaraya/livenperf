@@ -213,7 +213,7 @@ run "LIVEnPERF 1.4.3: the delay's time changed (the BPM 131 -> 141, TIME): faded
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ramp_test" tests/lnp_ramp_test.c -lm
 run "LIVEnPERF 2.2: no click when a control moves (levels, sends, SPACE, MASTER, MUTE, DUST, FILTER, PUNCH, a scene / bank change)" "$OUT/lnp_ramp_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_snd24_test" tests/lnp_snd24_test.c -lm
-run "LIVEnPERF 2.4: no click in a note repeated, a preset's tails, INSERT CHOR, PUNCH's LOOP, REWIND, ECHO, FREEZE" "$OUT/lnp_snd24_test"
+run "LIVEnPERF 2.4: no click in a note repeated, a preset's tails, INSERT CHOR, PUNCH's LOOP, REWIND, ECHO, FREEZE, DRIVE turned, a preset's first note" "$OUT/lnp_snd24_test"
 $CC -O1 -w -fsanitize=signed-integer-overflow -fno-sanitize-recover=all -Ibuild/gen -Ifirmware/src -Ifirmware/hal \
     -o "$OUT/lnp_ovf24_test" tests/lnp_ovf24_test.c -lm
 for s in 0 1 2 3; do "$OUT/lnp_ovf24_test" $s 4 > "$OUT/lnp_ovf24_$s.log" 2>&1 & done; wait
@@ -428,6 +428,12 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_24_${b%%:*}" tests/lnp_24_test.c -lm &&
     run "LIVEnPERF 2.4 (${b%%:*}): SAVE held's answers kept, a knob under a notice, USER grooves full + GRID emptied, PUT IN" "$OUT/lnp_24_${b%%:*}"
+done
+# LIVEnPERF 2.4 (QA Web G-1): SAVE held while ALL PRESETS lets a preset be heard: the bank as it was, never the one heard
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_save24_${b%%:*}" tests/lnp_save24_test.c -lm &&
+    run "LIVEnPERF 2.4 (${b%%:*}): SAVE held on ALL PRESETS stores the bank, not the preset heard; a USER's EDIT from there it alone" "$OUT/lnp_save24_${b%%:*}"
 done
 # LIVEnPERF 2.3 (UX bateria-propuesta-2.3): the drums' branch, FM-1 and SMK-37, ASan + UBSan: GROOVE's KNOB 1 loads (OFF,
 # KEYS, the grooves), the GRID the bank's groove or what to do, EDITED and SAVE held into a USER, NOT SAVED before the
