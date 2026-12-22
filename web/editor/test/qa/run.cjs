@@ -17,7 +17,8 @@ const JOBS = [
   { f: E + "qa-set-emu.cjs", name: "qa-set-emu (2.0)", env: { QA_EMU: "/emu-2.0/" } },
   ...["browser", "song", "library", "userfull", "faders", "pat", "i18n", "emu"].map((n) => ({ f: E + `qa-snd-${n}.cjs` })),
   ...["static", "flows", "cut", "ui"].map((n) => ({ f: I + `qa-${n}.cjs`, args: [PKG] })),
-  ...["page", "screens", "smk"].map((n) => ({ f: T + `qa-emu-${n}.cjs` })),
+  ...["page", "tree23", "smk"].map((n) => ({ f: T + `qa-emu-${n}.cjs` })),
+  { f: T + "qa-emu-screens.cjs", env: { EMU_PATHS: "emu-2.0" } },   // (2.0's tree of five levels; /emu/ has 2.3's: tree23)
 ].filter((j) => !ONLY || ONLY.test(j.name || j.f));
 const known = fs.readFileSync(path.join(__dirname, "known.txt"), "utf8").split("\n")
   .map((l) => l.trim()).filter((l) => l && !l.startsWith("#"))

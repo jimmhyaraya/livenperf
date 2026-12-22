@@ -120,10 +120,10 @@ const BODY = [0, 14, 240, 175], MSG = [0, 165, 240, 240];   // (2.0 image D: the
     await e3.p.evaluate((h) => window.__smk.push(h), HELLO); await e3.wait(1200);
     const asked = await e3.p.evaluate(() => window.__smk.asked.map((o) => !!(o && o.sysex)));
     // (2026-12-17: /emu/ is the published 2.0, the SMK's receiver included: it asks with SysEx and answers the HELLO)
-    const is20 = /\bv2\.0\b|"2\.0", midi: true/.test(await e3.p.evaluate(() => document.documentElement.innerHTML));
+    const is20 = /\bv2\.\d|"2\.0", midi: true/.test(await e3.p.evaluate(() => document.documentElement.innerHTML));
     if (is20) {
-      check(asked.includes(true), "[emu] (2.0) asks Web MIDI with SysEx (once an SMK-37 input is there)", asked.join());
-      check((await e3.p.evaluate(() => window.__smk.out.sent.length)) > 0, "[emu] (2.0) an SMK HELLO is answered (the receiver)");
+      check(asked.includes(true), "[emu] (2.x) asks Web MIDI with SysEx (once an SMK-37 input is there)", asked.join());
+      check((await e3.p.evaluate(() => window.__smk.out.sent.length)) > 0, "[emu] (2.x) an SMK HELLO is answered (the receiver)");
     } else {
       check(asked.join() === "false", "[emu] 1.4.2 asks Web MIDI without SysEx", asked.join());
       check((await e3.p.evaluate(() => window.__smk.out.sent.length)) === 0, "[emu] 1.4.2: an SMK HELLO gets nothing (no receiver: intended)");
@@ -133,7 +133,7 @@ const BODY = [0, 14, 240, 175], MSG = [0, 165, 240, 240];   // (2.0 image D: the
   }
   // 10. the repo's tests/emu_smk_ctl.cjs points to /emu/: the SMK path exists only in /emu-2.0/
   const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "../emu_smk_ctl.cjs"), "utf8");
-  const emu20 = /\bv2\.0\b|"2\.0", midi: true/.test(require("node:fs").readFileSync(require("node:path").join(__dirname, "../../docs/emu/index.html"), "utf8"));
+  const emu20 = /\bv2\.\d|"2\.0", midi: true/.test(require("node:fs").readFileSync(require("node:path").join(__dirname, "../../docs/emu/index.html"), "utf8"));
   check(/8766\/emu-2\.0\//.test(src) || (emu20 && /8766\/emu\//.test(src)), "QW-E8 tests/emu_smk_ctl.cjs targets an emulator with the SMK receiver (/emu-2.0/, or /emu/ since it is 2.0)");
   await b.close();
   L.done("qa-emu-smk");

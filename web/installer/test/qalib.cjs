@@ -29,6 +29,7 @@ function site(manifest, opts = {}) {
   for (const f of ["examples.js", "proto.js", "fm6.js", "mock.js", "format.js", "soundfile.js"]) fs.copyFileSync(path.join(HERE, "..", "editor", "js", f), path.join(ins, "js", f));
   fs.copyFileSync(path.join(HERE, "pick.svg"), path.join(ins, "pick.svg"));
   fs.writeFileSync(path.join(ins, "packages.json"), JSON.stringify(manifest));
+  fs.writeFileSync(path.join(ins, "manifest.json"), JSON.stringify(manifest));   // (2.3.2: the page reads this one)
   for (const [k, p] of Object.entries(manifest.models)) {
     const o = (opts.files || {})[k];
     const dst = path.join(ins, "firmware", p.file);

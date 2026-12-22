@@ -16,8 +16,11 @@ const sha = (b) => crypto.createHash("sha256").update(b).digest("hex");
 (async () => {
   const P = await import(pathToFileURL(path.join(HERE, "js", "pkg.js")).href);
   const man = JSON.parse(fs.readFileSync(path.join(HERE, "packages.json"), "utf8"));
-  const pub = JSON.parse(fs.readFileSync(path.join(DOCS, "install", "packages.json"), "utf8"));
-  ok(JSON.stringify(man) === JSON.stringify(pub), "docs/install/packages.json = web/installer/packages.json");
+  const pub = JSON.parse(fs.readFileSync(path.join(DOCS, "install", "manifest.json"), "utf8"));
+  ok(JSON.stringify(man) === JSON.stringify(pub), "docs/install/manifest.json = web/installer/packages.json");
+  // (2.3.2, M-3) packages.json is for pages cached from 2.3.1 or before: the same, with the FM-1 off
+  const old = JSON.parse(fs.readFileSync(path.join(DOCS, "install", "packages.json"), "utf8")), offFm1 = JSON.parse(JSON.stringify(man)); offFm1.models.fm1.enabled = false;
+  ok(JSON.stringify(old) === JSON.stringify(offFm1), "docs/install/packages.json = the same with the FM-1 off");
   const rel = path.join(PKG, `packages-installer-${man.version}.json`);
   if (fs.existsSync(rel)) ok(JSON.stringify(JSON.parse(fs.readFileSync(rel))) === JSON.stringify(man), `PKG_DIR ${path.basename(rel)} = packages.json`);
   const sums = fs.existsSync(path.join(PKG, "SHA256SUMS.txt")) ? Object.fromEntries(fs.readFileSync(path.join(PKG, "SHA256SUMS.txt"), "utf8").trim().split("\n").map((l) => l.trim().split(/\s+\*?/)).map(([h, f]) => [f, h])) : {};

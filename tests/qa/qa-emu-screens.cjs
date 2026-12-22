@@ -10,7 +10,7 @@
 const { chromium } = require("playwright");
 const L = require("./qa-emu-lib.cjs");
 const { check } = L;
-const PATHS = (process.env.EMU_PATHS || "emu").split(",");   // (2026-12-17: /emu/ is the published 2.0; /emu-2.0/ is the older preview, e08990a)
+const PATHS = (process.env.EMU_PATHS || "emu-2.0").split(",");   // (/emu/ is 2.3 since 2026-12-20, another tree: qa-emu-tree23.cjs)
 const BODY = [0, 14, 240, 175];        // the screen without the header's right end, the tips band, hints and messages
 const UNSAVED = [196, 0, 220, 14];     // the red square left of the battery
 const MSG = [0, 220, 240, 240];        // the white message bar over the bottom line
@@ -142,9 +142,10 @@ async function fresh(b, path) {
     check(await e.hash(BODY) === stage && !(await unsaved(e)), `${tag} back on STAGE after the grooves: T1 selected again, nothing unsaved`);
     }
     // ---- 9. SHOW: HOME held 3 s; SAVE locked; HOME held 3 s back
+    const MODE = [24, 0, 60, 14], reh = await e.hash(MODE);   // (REH / SHOW: the 2.0 preview changes nothing else)
     await e.hold("HOME", 3600); await e.wait(400);
     const show = await e.hash(BODY);
-    check(show !== stage && await e.micLevel() === 0, `${tag} HOME held 3 s: SHOW`);
+    check(await e.hash(MODE) !== reh && await e.micLevel() === 0, `${tag} HOME held 3 s: SHOW`);
     await e.tap("SAVE"); await e.wait(200);
     const lockBar = FINAL20 ? await e.p.evaluate(() => { const d = document.getElementById("screen").getContext("2d").getImageData(0, 170, 240, 30).data;
       let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 230 && d[i + 1] > 230 && d[i + 2] > 230) n++; return n; }) : await whiteBar(e);   // (2.0 image D: the bar over the knobs' line)
