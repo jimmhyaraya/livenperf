@@ -128,7 +128,7 @@ a restart; 76 the power button; 77 back to LIVEnPERF: HOME held 1 s, SHIFT + HOM
 or its own request for the library.
 On the board: a folder "firmwares" with .wasm files or the .zip their authors give, on the card's LNPLOG partition or on a USB
 stick, is copied to /data/firmwares when the list opens: each whole or not at all, 64 MB in all (the card's own then go to its
-"firmwares/copied"). The list: GLO > INFO, F6 FIRMWARE, only stopped, and with something edited it asks first (NOT SAVED: AGAIN
+"firmwares/copied"; one that is no firmware, too big or with a name not taken to "firmwares/not-copied": said once). The list: GLO > INFO, F6 FIRMWARE, only stopped, and with something edited it asks first (NOT SAVED: AGAIN
 TO GO). fw_menu.c, the program fw-menu: RUN, READ USB, and DELETE twice (its own saved files stay). The one chosen runs once in
 LIVEnPERF's place, and LIVEnPERF comes back; if it failed, the list first, which says so. What a stick gave is said there too.
 Switched on, the unit always starts LIVEnPERF. LNP_FW=<id> in livenperf.conf: that one first, for tests.

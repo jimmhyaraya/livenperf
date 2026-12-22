@@ -17,7 +17,7 @@
 #include "vibe_gfx.h"
 #include "lnp_wasm.h"
 
-#define MAX 64
+#define MAX 1024                                       /* (64 MB of them at most: firmware.sh) */
 #define ROWS 6
 static struct { char id[32]; int kb; } fw[MAX];       /* [0]: LIVEnPERF */
 static int n = 1, sel, top, over;                     /* over: 1 chosen, its last picture still to come; 2 that one drawn */
