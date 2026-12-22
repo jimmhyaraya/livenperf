@@ -262,7 +262,7 @@ EMPTY: SEQ OPENS GRID,	空: {SEQ}でGRIDを開き、
 EDIT IT, HOLD DATA PUSH	編集して{DATA PUSH}長押し	
 KNOB 1: PICK A GROOVE	{KNOB 1}: グルーヴを選択	
 GROOVE'S KNOB 1: PICK ONE	グルーヴの{KNOB 1}で選択	
-TUNE, DECAY: THIS KIT	チューン、ディケイ: このキット	
+TUNE, DECAY: THIS BANK	TUNE、DECAY: このバンク	
 KIT %d  %s	キット%d  %s	
 %d PRESETS	%d プリセット	
 %d PAGES	%d ページ	

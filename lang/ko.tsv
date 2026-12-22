@@ -262,7 +262,7 @@ EMPTY: SEQ OPENS GRID,	비어 있음: {SEQ}로 GRID 열고
 EDIT IT, HOLD DATA PUSH	편집 후 {DATA PUSH} 길게 누르기	
 KNOB 1: PICK A GROOVE	{KNOB 1}: 그루브 선택	
 GROOVE'S KNOB 1: PICK ONE	그루브의 {KNOB 1}: 하나 선택	
-TUNE, DECAY: THIS KIT	튜닝, 디케이: 이 킷에 적용	
+TUNE, DECAY: THIS BANK	TUNE, DECAY: 이 뱅크에 적용	
 KIT %d  %s	킷 %d  %s	
 %d PRESETS	프리셋 %d개	
 %d PAGES	%d페이지	
