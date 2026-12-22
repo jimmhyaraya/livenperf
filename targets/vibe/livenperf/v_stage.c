@@ -129,11 +129,23 @@ static int v_lk(void)
 #endif
 }
 /* 1: key k is a button of the Launchkey there: GLO, and < > where they are a page's or a bank's (the GRID's bars, a name's
- * letters are the screen's alone). Asked at each picture and each touch: unplugged, the keys are back */
+ * letters are the screen's alone); of STAGE's and SHOW's rows all of them, but PUNCH, DROP and LATCH are drawn while they
+ * are on (a state is always seen; the pads' mode: vs_padm). Asked at each picture and each touch: unplugged, the keys are
+ * back */
 static int vs_dup(const vs_key *k)
 {
-    return v_lk() && k->cap && (k->act == VA_GLO || k->act == VA_PREV || k->act == VA_NEXT ||
-           (k->act == VA_PGP && k->cap[1] == 'P') || (k->act == VA_PGN && k->cap[0] == 'P'));
+    if (!v_lk() || !k->cap)
+        return 0;
+    if ((k >= VS_REH_K && k < VS_REH_K + 6) || (k >= VS_SHOW_K && k < VS_SHOW_K + 6))
+        return !(k->act == VA_PUNCH ? lnp_pon != 0 : k->act == VA_DROP ? lnp_drop != 0 : k->act == VA_LATCH && lnp_latch != 0);
+    return k->act == VA_GLO || k->act == VA_PREV || k->act == VA_NEXT ||
+           (k->act == VA_PGP && k->cap[1] == 'P') || (k->act == VA_PGN && k->cap[0] == 'P');
+}
+static void vs_padm(int y)                         /* (2.5, UX) a Launchkey: what a pad does, said; its button changes it */
+{
+    static const char *const M[LNP_PADS_N] = {"PADS: STAGE", "PADS: PLAY", "PADS: PRESETS", "PADS: BANKS", "PADS: ENGINE"};
+    if (v_lk())
+        vg_text(M[lnp_smk_play % LNP_PADS_N], 470, y, VG_SMALL, VS_HI, VG_RIGHT);
 }
 static int8_t vs_down = -1;                        /* the key under the finger */
 
@@ -901,13 +913,18 @@ static void vs_banks(void)                         /* (2.2, UX lectura-1m 15) th
 static void vs_help_line(void)                     /* (2.2) the band's hint, small over the keys; what waits, blinking */
 {
     char b[24];
+    if (ui.msg_t && !vs_vol && vs_msg_ok())        /* (a message's white bar is over it) */
+        return;
+    vs_padm(260);
     if (lnp_cue != LNP_NONE) {
         str_cpy(b, "> ", sizeof b), lnp_name(lnp_cue, b + 2);
         if ((v_sn_ms / 400u) & 1u)
             vg_text(b, 240, 260, VG_BOLD, VS_AM, VG_CENTER);
         return;
     }
-    if (lnp_show)
+    if (v_lk())                                    /* (the pads' mode at its right) */
+        vg_text(vs_way(), 10, 260, VG_SMALL, VS_DIM, VG_LEFT);
+    else if (lnp_show)
         vg_text(vs_way(), 470, 260, VG_SMALL, VS_DIM, VG_RIGHT);
     else
         vg_text(vs_way(), 240, 260, VG_SMALL, VS_DIM, VG_CENTER);

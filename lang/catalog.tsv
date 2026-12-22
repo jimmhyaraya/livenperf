@@ -135,11 +135,11 @@ SOUND ON	1:466	white message bar, one line, centred
 MUTED	1:157	white message bar, one line, centred
 LATCH ON	1:194	white message bar, one line, centred
 LATCH OFF	1:194	white message bar, one line, centred
-PADS: STAGE	1:194	white message bar, one line, centred
-PADS: PLAY	1:466	white message bar, one line, centred
-PADS: PRESETS	1:466	white message bar, one line, centred
-PADS: BANKS	1:194	white message bar, one line, centred
-PADS: ENGINE	1:194	white message bar, one line, centred
+PADS: STAGE	1:194,0:150	white message bar, one line, centred
+PADS: PLAY	1:466,0:150	white message bar, one line, centred
+PADS: PRESETS	1:466,0:150	white message bar, one line, centred
+PADS: BANKS	1:194,0:150	white message bar, one line, centred
+PADS: ENGINE	1:194,0:150	white message bar, one line, centred
 PAD 16 AGAIN: RESET	1:466	white message bar, one line, centred
 FILTER OPEN	1:194	white message bar, one line, centred
 FADER %s: UP TO %s	1:466	white message bar, one line, centred
@@ -206,7 +206,7 @@ SMK CONTROLLER GONE	1:466	white message bar, one line, centred
 CONTROLLER ON	1:466	white message bar, one line, centred
 CONTROLLER GONE	1:466	white message bar, one line, centred
 RETURN: OUT  DATA: SAVE	1:466	white message bar, one line, centred
-SAVE: BANK PRESETS	1:466	white message bar, one line, centred
+SAVE: BANK PRESETS	1:466,0:300	white message bar, one line, centred
 PARTS SHOWN	1:466	white message bar, one line, centred
 PARTS HIDDEN	1:466	white message bar, one line, centred
 %s IS FOR T1, T2 AND T3	1:466	white message bar, one line, centred
