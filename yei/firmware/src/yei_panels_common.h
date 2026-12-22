@@ -299,6 +299,18 @@ static void ypn_release(track_t *t, uint32_t id)
         }
     }
 }
+#ifdef YEI_HOST_LOOP
+static int ypn_own(const track_t *t, uint32_t id, int32_t *v)   /* a switch has this parameter: the preset's own value */
+{
+    uint32_t w;
+    for (w = 0; w < YPN_NSW; w++)
+        if (ypn_live(ypn_cur[w]) && ypn_cur[w]->t == t && ypn_cur[w]->id == id) {
+            *v = ypn_cur[w]->was;
+            return 1;
+        }
+    return 0;
+}
+#endif
 /* (0.5, QA A5-01 / A5-06) a switch that adds: the preset's own value when already at least that */
 static int32_t ypn_more(int32_t p, int32_t v) { return p > v ? p : v; }
 static void ypn_momentary(ypn_hold_t *h, track_t *t, uint32_t id, int32_t v, int held, const char *say)

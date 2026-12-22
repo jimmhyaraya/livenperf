@@ -423,9 +423,18 @@ static struct { uint8_t on, id; int16_t to; } jr_gl[4];
 static uint16_t jr_gl_of = 0xFFFF;
 static uint32_t jr_gl_ms;
 static int32_t jr_gl_acc;
+#ifdef YEI_HOST_LOOP                   /* (targets/vibe: a SEQ switch on, the screen says the preset's own value: what SAVE keeps) */
+static uint8_t jr_own;
+static int ypn_own(const track_t *t, uint32_t id, int32_t *v);
+#endif
 static int32_t jr_target(const track_t *t, uint32_t id)
 {
     uint32_t k;
+#ifdef YEI_HOST_LOOP
+    int32_t own;
+    if (jr_own && ypn_own(t, id, &own))
+        return own;
+#endif
     for (k = 0; k < 4u; k++)
         if (jr_gl[k].on && jr_gl[k].id == id && jr_gl_of == jr_cur(t))
             return jr_gl[k].to;

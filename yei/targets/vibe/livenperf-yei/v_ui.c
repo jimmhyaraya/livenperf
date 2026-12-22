@@ -57,9 +57,7 @@ static void v_load_end(void)
     v_row = 0;
     if (v_ld_of == YEI_NONE)
         return;
-    str_cpy(b, JR_SYN_NAME[jr_list_of(v_ld_of)], sizeof b);
-    str_cpy(b + str_len(b), " ", 2);
-    fmt_int(b + str_len(b), (int32_t)jr_lin(v_ld_of) + 1);
+    jr_name_of(v_ld_of, b);
     ui_say("NOT SAVED: ", b);
 }
 static void v_preset(int32_t d)
@@ -75,8 +73,13 @@ static void v_synth(int32_t d)
     jr_synth_jump(d);
     v_load_end();
 }
+static int v_drum(void) { return jr_pn() && jr_pn()->engi == ENGI_DRUM; }   /* J-BEAT: its drums have no envelope */
 static void v_go(uint32_t p)                       /* a page; again: its other row */
 {
+    if (p == V_ENV && v_drum()) {
+        ui_message("NO ADSR IN J-BEAT");
+        return;
+    }
     if (p == V_P1 && jr_npage(jr_pn()) < 3u)       /* (a synth with one page of its own) */
         p = V_P0;
     v_favw = 0, v_ask = 0, v_help = 0;
@@ -154,6 +157,8 @@ static void v_asked(uint32_t what)
     }
     v_ask = (uint8_t)what, v_help = 0;
 }
+/* what cannot be undone: YES on F4, away from the keys that ask for it, and never by DATA or ENTER pushed twice */
+static uint32_t v_yes_key(void) { return v_ask == VA_SAVE ? 0u : 3u; }
 static void v_yes(void)
 {
     uint32_t w = v_ask, c = jr_cur(TSEL);
@@ -228,7 +233,10 @@ static int32_t v_knob(uint32_t j, char *n, char *v, int *bi)
         if (!kn)
             return -1;
         *bi = kn->show >= 2u && kn->param < P_COUNT && track_desc(t, kn->param)->min < 0;
-        return jr_kshow(j, n, v);
+        jr_own = 1;
+        x = jr_kshow(j, n, v);
+        jr_own = 0;
+        return x;
     }
     if (j >= 4u)
         return -1;
@@ -272,7 +280,11 @@ static void v_turn(uint32_t j, int32_t s)
     track_t *t = TSEL;
     int32_t k;
     if (v_page <= V_FX) {
+        const yei_knob_t *kn;
         jr_page = v_page;
+        kn = jr_knob(j);
+        if (kn && kn->param < P_COUNT)
+            ypn_release(t, kn->param);             /* (SEQ's switch has it: off, and the turn starts from what is shown) */
         jr_turn(j, s);
         return;
     }
@@ -307,9 +319,10 @@ static void v_pad_go(uint32_t p)                   /* a pad's function from the 
 }
 static void v_push(void)                           /* DATA pushed, ENTER */
 {
-    if (v_ask)
-        v_yes();
-    else if (v_page == V_PADS)
+    if (v_ask) {
+        if (v_ask == VA_SAVE)
+            v_yes();
+    } else if (v_page == V_PADS)
         v_pad_go(v_pcur);
     else if (v_page == V_LIST)
         v_list_go();
@@ -319,7 +332,7 @@ static void v_push(void)                           /* DATA pushed, ENTER */
 static void v_soft(uint32_t f)
 {
     if (v_ask) {
-        if (f == 0u)
+        if (f == v_yes_key())
             v_yes();
         else if (f == 5u)
             v_ask = 0;
@@ -577,10 +590,10 @@ static void v_button(uint32_t b, int dn)
     case VB_HOME: v_help ^= 1u; break;
     case VB_MENU: v_toggle(V_MENU); break;
     case VB_LEFT: case VB_RIGHT:
-        if (v_trawun)
-            v_synth(b == VB_LEFT ? -1 : 1);
+        if (v_page == V_LIST)
+            v_list_turn(b == VB_LEFT ? -1 : 1);
         else
-            v_preset(b == VB_LEFT ? -1 : 1);
+            v_synth(b == VB_LEFT ? -1 : 1);
         break;
     default: break;
     }
@@ -769,7 +782,7 @@ static void v_tabs(const yei_panel_t *pn)
         int x = 8 + i * V_TAB_W, on = i == v_page;
         const char *s = i == V_ENV ? "ADSR" : i == V_ARP ? "ARP" : (uint32_t)i < jr_npage(pn) ? pn->pg[i].name : "";
         uint32_t c = i == V_ENV ? VC_ENV : i == V_ARP ? VC_ARP : v_c(pn->pg[i].col);
-        if (!s || !s[0])
+        if (!s || !s[0] || (i == V_ENV && v_drum()))
             continue;
         vg_round(x, V_TAB_Y, V_TAB_W - 4, V_TAB_H, 5, on ? c : VC_CELL);
         vg_text(s, x + (V_TAB_W - 4) / 2, V_TAB_Y + 5, VG_MED, on ? 0x000000 : VC_DIM, VG_CENTER);
@@ -876,7 +889,7 @@ static void v_draw_pads(const yei_panel_t *pn)
         vg_text(s, x + w / 2, y + h / 2 - 8, vg_text_width(s, VG_MED) > w - 10 ? VG_SMALL : VG_MED,
                 !lit ? 0xD8D8DE : dark ? 0xFFFFFF : 0x000000, VG_CENTER);
         fmt_int(b, (int32_t)p + 1);
-        vg_text(b, x + 8, y + 5, VG_SMALL, !lit || dark ? VC_DIM : 0x202020, VG_LEFT);
+        vg_text(b, x + 8, y + 5, VG_SMALL, !lit ? VC_DIM : dark ? 0xFFFFFF : 0x000000, VG_LEFT);
         if (p == v_pcur)
             vg_frame(x, y, w, h, 3, 0xFFFFFF);
     }
@@ -905,7 +918,7 @@ static void v_draw_list(const yei_panel_t *pn)
         vg_text(b, x + 34, y + 3, VG_SMALL, on ? 0x404048 : VC_DIM, VG_RIGHT);
         vg_text(has ? c : "empty", x + 44, y + 3, VG_MED, on ? 0x000000 : play ? VC_AMBER : has ? VC_TEXT : 0x606068, VG_LEFT);
         if (play)
-            vg_text("ON", x + 224, y + 3, VG_BOLD, on ? 0x904800 : VC_AMBER, VG_RIGHT);
+            vg_text("ON", x + 224, y + 3, VG_BOLD, on ? 0x000000 : VC_AMBER, VG_RIGHT);
     }
 }
 static void v_draw_all(const yei_panel_t *pn)
@@ -921,7 +934,9 @@ static void v_draw_all(const yei_panel_t *pn)
         for (k = 0; k < 8u; k++) {
             if (!jr_knob(k))
                 continue;
+            jr_own = 1;
             jr_kshow(k, n, v);
+            jr_own = 0;
             v[9] = 0;
             vg_text(n, x + 2, 97 + (int)k * 23, VG_SMALL, c, VG_LEFT);
             vg_text(v, x + 150, 97 + (int)k * 23, VG_BOLD, VC_TEXT, VG_RIGHT);
@@ -978,7 +993,7 @@ static void v_draw_credits(void)
 static void v_draw_ask(void)
 {
     static const char *const Q[5] = {"", "SAVE THIS SOUND?", "BACK TO FACTORY?", "REPLACE THIS FAVOURITE?", "RESTORE ALL PRESETS?"};
-    static const char *const W[5] = {"", "Your version takes the place of this preset. BACK TO FACTORY undoes it.",
+    static const char *const W[5] = {"", "Your version takes the place of this preset. SHIFT, then FACTORY undoes it.",
                                      "Your changes to this preset are deleted, the saved ones too. This cannot be undone.",
                                      "The sound kept in this place is lost. This cannot be undone.",
                                      "Every preset you changed goes back to its factory sound. J-FAV stays. This cannot be undone."};
@@ -995,7 +1010,7 @@ static void v_draw_ask(void)
         vg_text(b, 240, 110, VG_BIG, VC_AMBER, VG_CENTER);
     }
     v_wrap(W[v_ask], 156, VG_MED, VC_TEXT, 0, 282);
-    vg_text("DATA pushed or F1: YES     RETURN or F6: NO", 240, 240, VG_BOLD, VC_DIM, VG_CENTER);
+    vg_text(v_ask == VA_SAVE ? "DATA pushed or F1: YES     RETURN or F6: NO" : "F4: YES     RETURN or F6: NO", 240, 240, VG_BOLD, VC_DIM, VG_CENTER);
 }
 static void v_softkeys(const yei_panel_t *pn)
 {
@@ -1008,7 +1023,7 @@ static void v_softkeys(const yei_panel_t *pn)
         uint32_t c = VC_DIM;
         char l[8];
         if (v_ask)
-            s = f == 0u ? "YES" : f == 5u ? "NO" : "", c = f ? 0xFFFFFF : 0x60E090;
+            s = f == v_yes_key() ? "YES" : f == 5u ? "NO" : "", c = f == 5u ? 0xFFFFFF : 0x60E090;
         else if (v_sh_on)
             s = SH[f], c = 0x000000;
         else if (v_page == V_MENU || v_page == V_CRED)
@@ -1042,7 +1057,7 @@ static const char *const V_HELP[] = {
     "K3", "SEQ switch",           "K4", "arpeggio page",
     "K5", "effects",                      "K6", "HOLD",
     "PLAY", "arpeggio on",          "STOP", "silence",
-    "REC", "tap tempo",                   "\xE2\x97\x80 \xE2\x96\xB6", "preset",
+    "REC", "tap tempo",                   "\xE2\x97\x80 \xE2\x96\xB6", "synth",
     "SAME PAGE AGAIN", "other 4 knobs",   "SHIFT TAPPED", "save, menu ..",
     "RETURN", "first page",               "ENTER HELD", "one-knob use"};
 static const char *const V_HELP_T[] = {
@@ -1068,7 +1083,7 @@ static void v_lights(const yei_panel_t *pn)
         vibe_led_button(VB_F1 + (int)i, v_sh_on ? VC_AMBER : 0xFFFFFF, 0.3f);
     vibe_led_button(VB_SHIFT, VC_AMBER, v_sh_on ? 1.0f : 0.2f);
     vibe_led_button(VB_K1, v_c(pn->pg[0].col), v_page == (v_trawun ? V_PADS : V_P0) ? 1.0f : 0.3f);
-    vibe_led_button(VB_K2, VC_ENV, v_page == V_ENV ? 1.0f : 0.3f);
+    vibe_led_button(VB_K2, VC_ENV, v_drum() ? 0.0f : v_page == V_ENV ? 1.0f : 0.3f);
     vibe_led_button(VB_K3, 0x5FD0C8, fm1_led[panel.btn[B_SEQ]] ? 1.0f : 0.3f);
     vibe_led_button(VB_K4, VC_ARP, v_page == V_ARP ? 1.0f : 0.3f);
     vibe_led_button(VB_K5, 0x5696FF, v_page == V_FX ? 1.0f : 0.3f);
@@ -1122,7 +1137,7 @@ void vibe_on_draw(uint16_t *fb)
     }
     if (v_page <= V_FX)
         jr_page = v_page;
-    if (v_page == V_P1 && jr_npage(pn) < 3u)
+    if ((v_page == V_P1 && jr_npage(pn) < 3u) || (v_page == V_ENV && v_drum()))
         v_page = V_P0;
     v_lights(pn);
     if (v_help) {
