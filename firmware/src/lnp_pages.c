@@ -2901,6 +2901,7 @@ UI_SMALL static int lnp_grid_hits(void)                  /* the GRID has a hit (
     return 0;
 }
 UI_SMALL static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip);   /* (2.4, Auditor M4: below) */
+static uint32_t lnp_ga_x;                               /* (2.4: lnp_grv_auto's: the GRID it could not save) */
 static uint8_t lnp_ga_reuse;                            /* (2.4: lnp_grv_auto's, lnp_ugw: lnp_song.c) */
 UI_SMALL static int lnp_ugr_part(uint32_t s)            /* (2.4, Auditor B-P) another part of the loaded bank on USER s */
 {
@@ -2983,7 +2984,19 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
             rc = lnp_ugr_save(us, 1);
             if (!rc && lnp_drum_grv() == LNP_NGROOVE + 1u + us)
                 lnp_groove_put(LNP_NGROOVE + 1u + us);   /* (the bank's: what is heard and shown, emptied too) */
+            if (!rc)
+                lnp_ga_x = 0;                            /* (QA N-1: an autosave that found no USER: tried again) */
             ui_message(rc ? "CLEAR FAILED" : "GROOVE CLEARED");
+        } else if (ui.arm == 0xDBu && lnp_ugr_in(us, lnp_cur)) {
+            char q[24];                                  /* (QA N-2: other banks play it: how many in all, close to
+                                                          * STORE's on SAVE held; the same second SAVE) */
+            str_cpy(q, "CLEAR USER 1: ", sizeof q);
+            q[11] = (char)('1' + us);
+            rc = (int)lnp_ugr_in(us, LNP_NONE);
+            fmt_int(q + 14, rc);
+            str_cpy(q + str_len(q), rc == 1 ? " BANK" : " BANKS", sizeof q - str_len(q));
+            ui_message(q);
+            ui.msg_t = UI_ARM_T;
         }
     }
     return;

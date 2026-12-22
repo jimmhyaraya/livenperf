@@ -1555,7 +1555,7 @@ UI_SMALL static void lnp_save_held(void)
  * then saved by itself (lnp_grv_store: lnp_set_touch). Left NOT SAVED, SAVE held asking or saying as before: a USER
  * other banks play, no USER free, no hit; a failed write not tried again until the GRID changes. 1.5 s after any
  * control, none held */
-static uint32_t lnp_ga_h, lnp_ga_t, lnp_ga_c, lnp_ga_x;
+static uint32_t lnp_ga_h, lnp_ga_t, lnp_ga_c;            /* (lnp_ga_x: lnp_pages.c) */
 #define LNP_GA_WAIT 5000u                                /* (Auditor M5: the grid written 5 s after its last edit, not at
                                                           * every 1.5 s pause: fewer erase cycles of OBJ_PATS) */
 UI_SMALL static void lnp_grv_auto(void)
