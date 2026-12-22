@@ -27,7 +27,7 @@
   high notes duller, as on the instrument; the presets also use an amp key follow (high notes shorter) and a pitch
   envelope (the brass's scoop).
 - **Panel**: DCO = WAVE 2, DCW, DCW ENV, DETUNE, LINE 2 WAVE, LINE 2 PITCH, LINE 2 LEVEL, CHORUS; ENV (MOD before) =
-  DCW ATTACK, DECAY, SUSTAIN, RELEASE, DCW KEY FLW, VIB DEPTH, LFO RATE, LFO DELAY; FX starts with LEVEL. Pad 12 is
+  DCW ATTACK, DECAY, SUSTAIN, RELEASE, DCW KEY FLW, VIB DEPTH, LFO RATE, LFO DELAY; LEVEL is K8 of FX, as on every synth. Pad 12 is
   RING/NOISE (MIX, RING, NOISE), pad 15 DCW ENV (LFO WAVE before). SUB OSC, FOLD, GLIDE's time, LFO > DCW, TREMOLO,
   TUNE and SPREAD left the knobs (GLIDE keeps its pad).
 - **The 24 presets are voiced again** as the sounds those synths are known for, dry (the chorus send only): PD Brass,

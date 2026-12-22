@@ -24,10 +24,19 @@ WHERE (SMK-37, BOARD_SMK37; hal/fm1_flash_map.h FL_YEI_LO / FL_YEI_HI)
 
 LAYOUT (format 1)
 
-  The key space is 576 preset numbers (YEI_PRESET_MAX; 512 before J-C80's group E). The layout did not change:
-  a key holds n < 4096, an order still fits 6 chunks of 96. A firmware with the old 512 reads a store written with
-  576 as it always did, minus the records of 512..575 and an order longer than 512 (refused as malformed: the
-  natural order then).
+  The key space is 1024 preset numbers (YEI_PRESET_MAX) since 0.6; it grew with the synths (512, 576 with J-C80's
+  group E, 832 in 0.5). A number is group x 64 + position:
+
+    A-D    0..255  J-106        Z 576..639  J-CZ1         T 768..831  nothing (0.5's J-TAPE: reserved, empty)
+    M    256..319  J-MINI       H 640..703  J-B3          J 832..895  J-8    (64)
+    P    320..383  J-PRO        R 704..767  J-BEAT        X 896..959  J-OBX  (48 used)
+    O    384..447  J-FISA       U 512..575  J-FAV         Q 960..1023 J-DX7  (64)
+    E    448..511  J-C80
+
+  J-FAV (U) keeps its sounds as Felucca's user presets (storage.c), not here: a U number is only a place in the order.
+  The layout did not change: a key holds n < 4096, and an order is up to 11 chunks of 96. An older firmware reads the
+  store as it always did, minus the records past its own key space and an order longer than it (refused as malformed:
+  the natural order then).
 
   sector (4096 B):
     0   u32 magic "YEIS" (0x53494559)
@@ -38,11 +47,11 @@ LAYOUT (format 1)
     24  8 bytes 0xFF
     32  19 entries x 208 B (to 3984), then 112 B unused
   entry (208 B):
-    0   u16 key = kind << 12 | n      1 REC n = preset 0..575 (payload: upreset.c up_rec_t, 192 B: any engine)
+    0   u16 key = kind << 12 | n      1 REC n = preset 0..1023 (payload: upreset.c up_rec_t, 192 B: any engine)
                                       2 DEL n = preset (back to factory)
                                       3 CLR (every preset back to factory; the order stays)
-                                      4 ORD n = chunk 0..5 of the order (96 preset numbers, u16 LE)
-    2   u16 aux (ORD: the order's length 0..576)
+                                      4 ORD n = chunk 0..10 of the order (96 preset numbers, u16 LE)
+    2   u16 aux (ORD: the order's length 0..1024)
     4   u32 gen (ORD: the order's generation, > 0)
     8   u32 0
     12  u32 CRC-32 of bytes 0..11 and the payload
@@ -56,7 +65,7 @@ HOW
   is the newest generation whose chunks are all there (copies count); uploads cut short (a refused chunk, a power
   cut, the last chunk never sent) leave newer incomplete generations, any number of them, which never hide it (one
   pass over the log per generation tried, newest first: 2nd audit Y-M2). RAM keeps only the index preset -> slot (one
-  byte each) and the order's bitmap; a load reads the record from flash (st_read, 256-byte IRQ-off windows).
+  byte each) and three bitmaps (the order, the order being written, the unreadable records); a load reads the record from flash (st_read, 256-byte IRQ-off windows).
   Write: one entry appended to the newest sector (1 or 2 page programs, never across a page), read back.
   Space: a new sector is opened (erased unless it reads erased) while two or more sectors are free, so one always
   stays spare. With one free: compaction of the sector with the most dead entries (the oldest on a tie): its live
@@ -69,12 +78,12 @@ HOW
   opened) or both sectors valid with the same live data (the copies newer; the old sector, nothing live left in it,
   is retired by the next compaction even with no free sector). An order of several chunks is in use only when all
   are written.
-  Capacity: 128 user's versions (YEI_STORE_MAX; YEI_EFULL past it) + the order (<= 6 chunks) + an order being
-  written, in 9 sectors x 19 = 171 slots (one sector spare): there is always a sector with dead entries to compact.
+  Capacity: 128 user's versions (YEI_STORE_MAX; YEI_EFULL past it) + the order (<= 11 chunks) + an order being
+  written (<= 11 more: 150 in all), in 9 sectors x 19 = 171 slots (one sector spare): there is always a sector with dead entries to compact.
 
 COST
 
-  RAM: index 576 B + two order bitmaps 144 B (.pool) + state 92 B (.bss) = 812 B. No records mirrored. Stack: about
+  RAM: index 1024 B + three bitmaps 384 B (.pool) + state 108 B (.bss) = 1516 B. No records mirrored. Stack: about
   0.8 KiB in a compaction, as up_load's in a load.
   Flash time: a save = one 208-byte entry (no erase) most of the time; at most one sector erase in one save (tests:
   20000 random operations, 1 erase every ~15 operations; one preset saved 3000 times over 127 others: 1 erase every
@@ -103,3 +112,20 @@ API (yei_store.h; the panel calls it)
   yei_order_count(), yei_order_at(pos), yei_order_pos(p), yei_order_set(list, n), yei_order_custom()
   yei_store_count(), yei_store_gen (+1 on every change)
   YEI_NPRESETS (default 256): define it before including yei_store.h to the number of preset numbers the panel uses.
+
+THE VELOCITY AND BEND SETTINGS (firmware/src/yei_velo.h; not in this store)
+
+  MENU > VELO's values (SYNTH, CURVE, MIN, MAX, BEND) are the player's, one set a synth, never a preset's. They live in the
+  settings record, in bytes of its factory favourites (favorites.factory[row][byte]) that no preset of the row's
+  engine reaches. A byte at 0 is the default; CURVE is stored as its code + 1 (codes: 0 OFF, 1 SOFT, 2 LINEAR, 3 HARD,
+  4 S, 5 EXTRA SOFT, 6 EXTRA HARD); MIN and MAX are 1..127, BEND 1..12 semitones.
+
+  row 1:   1..7    BEND of J-106 J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3
+           8..12   MIN of J-106 J-MINI J-PRO J-FISA J-C80            13..17  MAX of the same
+           18 19   MIN of J-CZ1 J-B3                                 20 21   MAX of the same
+           22 23   MIN, MAX of J-BEAT (it has no BEND byte: drums do not bend)
+           24..28  CURVE of J-106 J-MINI J-PRO J-FISA J-C80          29..31  CURVE of J-CZ1 J-B3 J-BEAT
+  row 12:  0..7    J-DX7's favourites (64 presets)                   8..11   0.5's J-TAPE: left alone
+           12..15  J-8's MIN, MAX, CURVE, BEND    16..19  J-DX7's    20..23  J-OBX's
+
+  They travel with the settings backup (web/EDITOR_PROTOCOL.md, object id 1); no command reads or writes one alone.

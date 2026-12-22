@@ -3,16 +3,23 @@
 ## LIVEnPERF Yei Edition
 
 The **LIVEnPERF Yei Edition** is by Jimmhy Araya (LIVEnPERF, <https://livenperf.jimmhy.band>, source:
-<https://github.com/jimmhyaraya/livenperf>, folder `yei/`), (C) 2026 Jimmhy Araya, GPL-3.0-only: five synths for the
-M-VAVE SMK-37 Pro and Elite (J-106, J-MINI, J-PRO, J-FISA, J-C80), the panel framework, transparent preset editing
-and the preset store, the Yei editor and the browser emulator. The J-MINI and J-PRO voices (LADDER, POLYMOD) and the
-COMBO organ tone come from LIVEnPERF; J-C80 (DUAL) was written for the edition.
+<https://github.com/jimmhyaraya/livenperf>, folder `yei/`), (C) 2026 Jimmhy Araya, GPL-3.0-only: eleven synths for
+the M-VAVE SMK-37 Pro and Elite (J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7, J-OBX), the
+panel framework, transparent preset editing and the preset store, the Yei editor and the browser emulator. The J-MINI
+and J-PRO voices (LADDER, POLYMOD) and J-FISA's COMBO organ tone come from LIVEnPERF; J-C80 (DUAL) and J-OBX (OBX,
+0.6: `firmware/src/eng_obx.c`) were written for the edition. J-FISA and J-B3 play Felucca-Engines' WHEEL and J-BEAT
+Felucca's DRUM, with the edition's sounds.
 
 **J-8**'s voice is a port of the voice engine of **[Mini-Ju08](https://github.com/eldontyrellcorp/Mini-Ju08)** by
-Stephane Schmitz (GPL-3.0-only; his fixed-point port of his jupiter8_esp32): the two VCOs with sync and cross
-modulation, the high-pass and the 12 / 24 dB low-pass filter, the curves and his 64 patches (renamed and converted
-to the Yei's parameters). Thank you.
-J-CZ1's engine (0.6, `firmware/src/eng_cz.c`) was written for the edition after the phase-distortion sound chip's
+Stephane Schmitz (GPL-3.0-only; a fixed-point port of the same author's jupiter8_esp32): the two VCOs with sync and cross
+modulation, the high-pass and the 12 / 24 dB low-pass filter, the curves and the 64 patches (converted to the Yei's
+parameters, four renamed). Thank you.
+
+**J-DX7** plays **msfa** by Google Inc. and Pascal Gauthier, from **[Dexed](https://github.com/asb2m10/dexed)**
+([Apache-2.0](LICENSES/Apache-2.0-msfa.txt)), in Felucca's FM6 engine. Its 64 patches were written for the edition: no
+voice of any ROM, cartridge or third-party bank. Thank you.
+
+**J-CZ1**'s engine (0.6, `firmware/src/eng_cz.c`) was written for the edition after the phase-distortion sound chip's
 arithmetic as [MAME](https://github.com/mamedev/mame)'s emulation documents it (`src/devices/sound/upd933.cpp` by
 **Devin Acker**, [BSD-3-Clause](LICENSES/BSD-3-Clause-MAME-upd933.txt)): the eight waves' transfer functions, the
 resonance windows, the volume law, ring and noise modulation. Thank you. (Felucca's own PHASE engine, credited below,
