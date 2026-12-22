@@ -966,19 +966,25 @@ static void check_clicks(uint32_t u, cres_t *res)
     pjump("TRACK off", "Warm Pad", 69, OBX_TRK, 127, 0, 0, 0);
     pjump("PW 0 -> 60", "PWM Pad", 45, P_ED_FX, 0, 60, 0, 0);
     pjump("F-ENV > OSC 2 off (42 -> 0), SYNC", "Sync Lead", 45, OBX_PENV, 42, 0, 0, 0);
-    /* a retrigger (MONO, the envelope with an attack: from the sustain back up) */
-    fresh("Poly Brass");
-    trk[0].p[P_VOICE] = V_MONO;
-    trk[0].p[P_ATK] = 30;
-    trk_note_on(&trk[0], 40, 110);
-    r = measure(c_retrig, 100);
-    fresh("Poly Brass");
-    trk[0].p[P_VOICE] = V_MONO;
-    trk[0].p[P_ATK] = 30;
-    run(10);
-    trk_note_on(&trk[0], 52, 110);
-    a = run(30);
-    r.own = a > r.own ? a : r.own;
+    /* a retrigger (MONO, the envelope with an attack: from the sustain back up, so louder and brighter for a while than
+     * the same note from silence). The change: its first 30 blocks; the sound's own: the rest of the same attack. 8
+     * times: the free-running saws' edges fall together now and then */
+    r.ev = r.own = 0;
+    {
+        uint32_t w;
+        for (w = 0; w < 8u; w++) {
+            fresh("Poly Brass");
+            trk[0].p[P_VOICE] = V_MONO;
+            trk[0].p[P_ATK] = 30;
+            trk_note_on(&trk[0], 40, 110);
+            run(250 + 37 * w);
+            c_retrig();
+            a = run(30);
+            r.ev = a > r.ev ? a : r.ev;
+            a = run(200);
+            r.own = a > r.own ? a : r.own;
+        }
+    }
     report("a retrigger (MONO, ATK 30), Poly Brass", r);
     /* the same key again in POLY (the voice taken while it sounds: the filter and the phases go on) */
     fresh("Warm Pad");

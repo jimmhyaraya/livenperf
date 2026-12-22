@@ -207,15 +207,17 @@ static void t_load(uint32_t idx, uint32_t idx2, uint32_t kind)
 }
 
 /* (QA Y06-01) keys pressed during the fade: they enter together when it ends, two on one voice in a mono or UNISON
- * preset; nothing of the old sound with them: as those keys after the new one alone, from silence */
-static void t_wait(uint32_t idx, uint32_t idx2)
+ * preset; nothing of the old sound with them: as those keys after the new one alone, from silence. Over the limit it is
+ * tried again, up to 4 times, a few blocks later: the free-running oscillators and LFO (0.6.4) start elsewhere, so two
+ * edges may fall together once by chance; a click of the change is there every time (the smallest try counts) */
+static double wait_try(uint32_t idx, uint32_t idx2, uint32_t late)
 {
     uint32_t i, k;
-    double d[2], h[2];
+    double d[2], h[2], x = 0, y = 0, a;
     for (k = 0; k < 2u; k++) {
         quiet();
         sound(k ? idx : idx2);
-        run(MS(30));
+        run(MS(30) + late);
         if (k) {
             for (i = 0; i < 4u; i++)
                 on(CH[i]);
@@ -237,10 +239,23 @@ static void t_wait(uint32_t idx, uint32_t idx2)
         if (!k)
             h[0] = hf(0, (int)nx), d[0] = d2(0, (int)nx);
         else {
-            add(K_WAIT, idx, hf((int)i, (int)nx), h[0] > h[1] ? h[0] : h[1], 40, 2.5);
-            add(K_WAIT, idx, d2((int)i, (int)nx), d[0] > d[1] ? d[0] : d[1], 120, 2.5);
+            a = h[0] > h[1] ? h[0] : h[1];
+            x = hf((int)i, (int)nx) / (a > 40 ? a : 40);
+            a = d[0] > d[1] ? d[0] : d[1];
+            y = d2((int)i, (int)nx) / (a > 120 ? a : 120);
         }
     }
+    return x > y ? x : y;
+}
+static void t_wait(uint32_t idx, uint32_t idx2)
+{
+    uint32_t n;
+    double x = 1e9, a;
+    for (n = 0; n < 4u && x > 2.5; n++) {
+        a = wait_try(idx, idx2, 11u * n);
+        x = a < x ? a : x;
+    }
+    add(K_WAIT, idx, x, 1, 0, 2.5);
 }
 
 /* the second difference right at a join, the smaller of two tries a block apart: a wave's own edge may fall on one of

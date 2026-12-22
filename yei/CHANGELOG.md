@@ -1,6 +1,31 @@
 # Changelog
 
-## LIVEnPERF Yei Edition 0.6.3 (in progress) — December 2026
+## LIVEnPERF Yei Edition 0.6.4 (in progress) — December 2026
+
+Six synths closer to the instruments they are inspired by, from the originals' service manuals. Their factory presets are
+set again and sound different; **the sounds you saved play exactly as before** (go BACK TO FACTORY for the new version).
+
+- **J-106**: the envelope, the LFO and its DELAY run as the original's own program does, step by step; the filter's CUT
+  curve is the measured one and its resonance is in tune; the LFO moves the filter twice as far; the pulse width covers its
+  whole range; the noise has the original's filter. CHORUS II is as deep as I, the chorus adds to a dry sound that stays,
+  and what it adds is softer above 9 kHz.
+- **J-OBX**: set by a recording of the real instrument. The oscillators stand about 20 cents apart, not 8; the notes open
+  to both sides (0.6.3 had them too close to the middle). The filter stays open longer, then shuts fast; notes end clean;
+  the resonance is gentle until the top, then sings; the square LFO goes one way only and the noise is pink.
+- **J-MINI**: the filter has its own contour (F-ATTACK, F-DECAY, F-SUSTAIN), up to 8 octaves. EMPHASIS stays in tune over
+  the whole CUTOFF range, and with TRACK on FULL you can play the whistle. Square and pulse are as loud as the saw, the
+  pulse gets as narrow as the original's. Oscillator 3 has its own interval and wave.
+- **J-PRO**: the filter has its own envelope (F-ATTACK to F-RELEASE), which also drives POLY MOD; the faders are the
+  volume's. Clean SYNC, sweeps up to four octaves, deeper POLY MOD, resonance in tune at any cutoff, very narrow to very
+  wide pulses, drier note endings. KEY TRACK pad: OFF, 20 %, FULL.
+- **J-C80**: the sine goes straight to the output with its own SINE LEVEL, both filters resonate, and the filter has its
+  own envelope (F-ATTACK, F-DECAY). A harder touch is brighter for the whole note; pressure adds brightness and level
+  smoothly. Pad 1 is RING MOD: OFF, SLOW, FAST.
+- **J-CZ1**: the top treble is a little softer, like the original's output.
+- Off the panel to make room: LFO DELAY and TUNE on J-MINI and J-PRO (TUNE is in MENU), LFO > AMP on J-PRO, UNI DETUNE, LFO
+  DELAY and TREMOLO on J-C80. INSERT is knob 1 of the FX page on J-MINI and J-PRO.
+
+## LIVEnPERF Yei Edition 0.6.3 (beta, test) — December 2026
 
 - **The rotary slows down to a stop** on J-B3 and J-FISA when you switch it OFF, as a real one does: from FAST the high
   rotor takes about 2 s and the low one about 6. It was cut at once. Another preset still comes in without it.
