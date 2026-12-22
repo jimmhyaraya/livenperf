@@ -83,6 +83,9 @@ void abort(void) { __builtin_trap(); }   /* (the harness's assert paths: never t
 typedef struct { uint8_t kind, id; int16_t v; uint8_t m[3]; } vq_ev;
 enum { VQ_BTN, VQ_ENC, VQ_KEY, VQ_MIDI, VQ_TAP, VQ_PARAM, VQ_PAD };
 static int vo_on(void);                            /* (v_sounds.c: PUT ON) */
+static int vk_on(void);                            /* (v_name.c: a name under edit) */
+static uint8_t v_trl;                              /* the controller heard is one that a host translates (HELLO's model 3) */
+static int v_left_on(void);                        /* ... now: its knobs are v_left's */
 static int vw_list_on(void);                       /* (v_show.c: SHOW's SETLIST) */
 static int16_t vw_lscroll;   /* VQ_TAP: press, released v ms later */
 #define VQ_N 4096u                                 /* (QA L1) a DAW's panic sends up to 2048 note-offs at once */
@@ -436,9 +439,39 @@ static void v_par_sync(void)                       /* the panel's own changes go
 }
 
 static volatile int v_help;                        /* HOME (the VIBE's): what every control does; 2: the first start's quick start */
+/* DIN MIDI OUT (Jim 2026-12-19, the Orange Pi box): OUT, OUT+THRU (MIDI IN on top) or THRU (MIDI IN alone). The host
+ * does it, port by port: lnp-host has a DIN port (it answers "din" for lnp-host.caps) and reads midi-thru.cfg, which
+ * this writes. The SDK's hosts have no DIN and no thru: there the key is not shown. GLO > MIDI pages, F5 (v_glo.c). */
+static uint8_t v_din, v_thru;
+static uint8_t v_ped, v_pedal;                     /* a Launchkey's pedal: 0 the next bank (as the SMK's), 1 the sustain (pedal.cfg) */
+static const char *const V_PEDAL_N[2] = {"NEXT BANK", "SUSTAIN"};
+static void v_pedal_set(uint32_t m)
+{
+    v_pedal = (uint8_t)(m & 1u);
+    vibe_store_write("pedal.cfg", &v_pedal, 1);
+}
+static const char *const V_THRU_N[3] = {"OUT", "OUT+THRU", "THRU"};
+static void v_thru_set(uint32_t m)
+{
+    v_thru = (uint8_t)(m % 3u);
+    vibe_store_write("midi-thru.cfg", &v_thru, 1);
+}
 void vibe_on_init(float sample_rate)
 {
     int n;
+    {
+        char c[8] = {0};
+        int i;
+        n = vibe_store_read("lnp-host.caps", c, (int)sizeof c - 1);      /* "din,ped", "-,ped", "-" */
+        v_din = n >= 3 && c[0] == 'd' && c[1] == 'i' && c[2] == 'n';
+        for (i = 0; i + 2 < n; i++)
+            if (c[i] == 'p' && c[i + 1] == 'e' && c[i + 2] == 'd')
+                v_ped = 1;
+        if (vibe_store_read("pedal.cfg", &v_pedal, 1) != 1 || v_pedal > 1u)
+            v_pedal = 0;
+        if (vibe_store_read("midi-thru.cfg", &v_thru, 1) != 1 || v_thru > 2u)
+            v_thru = 0;
+    }
     v_sr = sample_rate > 8000.0f ? sample_rate : 48000.0f;
     LG_BOOT();
     v_step = (float)FS / v_sr;
@@ -494,9 +527,73 @@ static const char *const V_QUICK[] = {
 #endif
 static int vs_fkey(const vibe_event *e);          /* (v_stage.c) */
 static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
+/* The left knobs of a controller that a host translates (lnp-host --ctlr: a Launchkey; targets/linux/lnp_ctlr.h), its
+ * second to fourth: channel 16's CC 93, 94, 95, 1..63 up, 127..65 down. One use each, whatever the screen (Jim,
+ * 2026-12-21: a knob that changes its use confuses; the pages are the buttons'): the second chooses (the preset on STAGE
+ * and in SHOW, the row on the lists, SHOW's open list looked along; nothing elsewhere), the third is the volume of the
+ * preset that sounds, the fourth the drums'. Never by GLO > FADERS. CC 96: its seventh, KNOB 3, and on GROOVE, where
+ * KNOB 3 is nobody's, the tempo. 1: taken. An SMK-37 sends 86-89 as ever */
+static int v_left_on(void) { return v_trl && lnp_ctlh_on; }
+static void v_event(const vibe_event *e);
+static int v_left(uint8_t *m)
+{
+    uint32_t k = m[1] - 93u;
+    int32_t n = m[2] < 64u ? m[2] : (int32_t)m[2] - 128;
+    track_t *t = k == 2u ? TDRUM : TSEL;
+    char b[24];
+    if (m[0] != 0xBFu || k > 3u || !lnp_ctlh_on)
+        return 0;
+    if (k == 3u && !vr_on())
+        return m[1] = 118u, 0;
+    if (!n || v_help) {
+        v_help = n && v_help == 2 ? 0 : v_help;
+        return 1;
+    }
+    if (!k) {
+        vibe_event e;
+        memset(&e, 0, sizeof e);
+        e.type = VIBE_EV_ENCODER, e.id = VE_B, e.value = (float)n;
+        if (vw_list_on() || (!ui.menu && (lnp_stage || lnp_show || (v_in_lists() && !vk_on() && !vo_on()))))
+            v_event(&e);
+        return 1;
+    }
+    if (k == 3u) {
+        lnp_on_touch(0, 1);
+        lnp_tempo_step(accel(EN_K3, n, 200));
+        str_cpy(b, "BPM ", sizeof b);
+        fmt_int(b + 4, song.g[G_BPM]);
+        goto say;
+    }
+    if (k == 1u && is_drum(t)) {                  /* (the drums in the keys: the preset is the chosen one's) */
+        uint32_t i = lnp_place_trk(lnp_place);
+        if (i == LNP_NONE)
+            return 1;
+        t = &trk[i];
+    }
+    lnp_on_touch(0, 1);                           /* (a no to a question, as a fader) */
+    lnp_fsv_keep(&t->p[P_LEVEL]);                 /* (SHOW: given back at its end) */
+    t->p[P_LEVEL] = (int16_t)clamp(t->p[P_LEVEL] + accel(k == 2u ? EN_ALGO : EN_SELECT, n, 64), 0, 127);
+    str_cpy(b, k == 2u ? "DRUMS VOL " : "PRESET VOL ", sizeof b);
+    fmt_int(b + str_len(b), t->p[P_LEVEL] * 100 / 127);
+    str_cpy(b + str_len(b), "%", 2);
+say:
+    ui_message(b);
+    ui.msg_t = UI_MSG_T * 4 / 3;                  /* (2 s, as on the controller's screen) */
+    ui.force = 1;
+    lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFEu << 24;   /* (said on the controller's screen too) */
+    return 1;
+}
+static int v_ctl(const uint8_t *m);               /* (below: it goes in as the VIBE's own controls) */
 static void v_event(const vibe_event *e)
 {
-    if (v_help == 2 && e->type == VIBE_EV_SYSEX)
+#if V_UI_FLOW
+    if (e->type == VIBE_EV_SYSEX) {               /* a controller's HELLO: a translated one (3) or an SMK */
+        const uint8_t *b = vibe_sysex_in();
+        if (b && e->value >= 8.0f && b[0] == 0xF0u && b[1] == 0x7Du && b[2] == 0x4Cu && b[3] == 0x50u && b[4] == 7u)
+            v_trl = b[6] == 3u;
+    }
+#endif
+    if (v_help == 2 && e->type == VIBE_EV_SYSEX && !v_trl)
         v_help = 0;                               /* (a controller or the editor speaks: its own guide; the event goes on) */
     if (v_help == 2 && (e->type == VIBE_EV_BUTTON || e->type == VIBE_EV_ENCODER || e->type == VIBE_EV_TOUCH ||
                         e->type == VIBE_EV_STAGE || e->type == VIBE_EV_AREA || e->type == VIBE_EV_PAD)) {
@@ -615,7 +712,9 @@ static void v_event(const vibe_event *e)
             lnp_fader_in((uint32_t)e->id, (uint32_t)(v < 0.0f ? 0.0f : v > 127.0f ? 127.0f : v));
         }
     } else if (e->type == VIBE_EV_MIDI) {
-        vq_put(VQ_MIDI, 0, 0, e->midi);
+        uint8_t m[3] = { e->midi[0], e->midi[1], e->midi[2] };
+        if (!v_left(m) && !v_ctl(m))
+            vq_put(VQ_MIDI, 0, 0, m);
     } else if (e->type == VIBE_EV_TOUCH) {
         v_touch(e);
     } else if (e->type == VIBE_EV_SAVE) {
@@ -697,6 +796,7 @@ static void v_audio(const float *in, float *ol, float *or_, int frames)
 #if __has_include("v_media.c")
 static void v_media_audio(float *l, float *r, int n);   /* (Port C, v_media.c: HEAR, added to the output) */
 static volatile uint32_t vh_on;                         /* (v_media.c: HEAR playing) */
+static void v_rec_audio(float *l, float *r, int frames);   /* (v_media.c: RECORD SAMPLE, the input into RAM; MON) */
 #endif
 void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
 {
@@ -704,6 +804,7 @@ void vibe_on_audio(const float *in, float *ol, float *or_, int frames)
     v_audio(in, ol, or_, frames);
     LNP_MT_UNLOCK();
 #if __has_include("v_media.c")
+    v_rec_audio(ol, or_, frames);                 /* (off: returns at once) */
     if (__atomic_load_n(&vh_on, __ATOMIC_ACQUIRE)) {   /* (HEAR on top of the mix: kept within -1..+1, rule 4) */
         int i;
         v_media_audio(ol, or_, frames);
@@ -835,6 +936,61 @@ static void v_snap(void)                          /* (under the lock) */
 #define V_HAS_MEDIA 1
 #include "v_media.c"                              /* (Port C) the VIBE's media: v_media_poll() each frame, v_media_event(e) */
 #endif
+/* The VIBE's own screens (the help, GLO's INDEX, FILES) are drawn over the core's page and take the VIBE's controls: a
+ * controller's channel 16 goes to them as those (else its KNOB 1 changed the value of the page under the INDEX, its HOME
+ * left GLO and the help could not be closed). A button pressed there has its release there too. 1: taken */
+static int v_ctl_over(void)
+{
+    return v_help || (vg_on() && (vg_index || vm_files_on()));
+}
+static int v_ctl(const uint8_t *m)
+{
+    static const uint8_t BT[14] = { VB_K5, VB_K1, VB_K2, VB_K3, VB_COUNT, VB_F1, VB_RETURN, VB_DATA_PUSH, VB_K4, VB_K6, VB_PLAY, VB_REC,
+                                    VB_OCT_DOWN, VB_OCT_UP };   /* the contract's FX SEL ENV LFO EDIT GLO HOME SAVE ARP SEQ PLAY REC OCT */
+    static uint16_t held;
+    static const uint8_t KN[4] = { VE_1, VE_2, VE_3, VE_4 };
+    uint32_t c = m[1], over = (uint32_t)v_ctl_over();
+    vibe_event e;
+    if (m[0] != 0xBFu || !lnp_ctlh_on)
+        return 0;
+    memset(&e, 0, sizeof e);
+    if (c >= 102u && c < 116u) {
+        uint16_t b = (uint16_t)(1u << (c - 102u));
+        if (m[2] < 64u ? !(held & b) : !over)
+            return 0;
+        if (c == 106u && !v_help) {               /* (EDIT: the preset's pages, the core's; the INDEX left) */
+            vg_index = 0;
+            return 0;
+        }
+        held = (uint16_t)(m[2] < 64u ? held & ~b : held | b);
+        if (v_help == 2) {                        /* (the quick start: any button closes it and does nothing else) */
+            v_help = m[2] < 64u ? v_help : 0;
+            return 1;
+        }
+        e.type = VIBE_EV_BUTTON, e.id = BT[c - 102u], e.down = m[2] >= 64u;
+        if (e.id < VB_COUNT)
+            vibe_on_event(&e);
+        return 1;
+    }
+    if ((c == 90u || c == 91u) && vg_on())         /* (GLO: the VIBE's pages, FILES among them) */
+        over = 1;
+    if (!over || ((c < 86u || c > 91u) && (c < 116u || c > 119u)))
+        return 0;
+    if (v_help) {
+        v_help = v_help == 2 && m[2] ? 0 : v_help;
+        return 1;
+    }
+    if (c == 89u)                                 /* (MASTER: always) */
+        return 0;
+    if (c >= 116u)
+        e.type = VIBE_EV_ENCODER, e.id = KN[c - 116u], e.value = (float)(m[2] < 64u ? m[2] : (int32_t)m[2] - 128);
+    else if (c >= 90u && m[2])
+        e.type = VIBE_EV_BUTTON, e.id = c == 90u ? VB_LEFT : VB_RIGHT, e.down = 1;
+    else
+        return c >= 90u;
+    vibe_on_event(&e);
+    return 1;
+}
 static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts that take mouse clicks send DOWN only at
                                                    * the release, so nothing here waits for a finger held */
 {
@@ -998,6 +1154,9 @@ void vibe_on_draw(uint16_t *fb)
         return;
     }
     vg_clear(V_BG);
+#if LNP_LANG && !defined LG_LOG                   /* (the census says which one by itself) */
+    lnp_i18n_ctl = !lnp_ctlh_on ? 0u : v_left_on() ? 2u : 1u;   /* (TRAWUN: the controller's names in what is drawn) */
+#endif
     if (v_help) {
         v_media_poll();                           /* (QA VBF-FILES-14: a job goes on under the guide) */
         if (v_help == 2)
@@ -1036,12 +1195,14 @@ void vibe_on_draw(uint16_t *fb)
                                            "SELECT T1, T2 OR T3"};
         static const char *const TO[] = {"HOLD RETURN 3 S: SHOW", "HOLD DATA PUSH: SAVE", "DRUM SOUND: DATA TO DR",
                                          "DATA: T1, T2 OR T3"};
+        /* (a controller with HOME and SAVE of its own, the Launchkey: the core's words are right, but for the first) */
+        const char *const show = v_left_on() ? "HOLD HOME 3 S: SHOW" : TO[0];
         uint32_t i, n = str_len(ui.msg);
         if (n > 13u && !memcmp(ui.msg, "BATT ", 5) && str_eq(ui.msg + n - 13u, " HOLD 3S:SHOW"))
-            str_cpy(ui.msg, TO[0], sizeof ui.msg), ui.force = 1;   /* (no battery on a VIBE) */
-        for (i = 0; i < NELEM(FROM); i++)
+            str_cpy(ui.msg, show, sizeof ui.msg), ui.force = 1;   /* (no battery on a VIBE) */
+        for (i = 0; i < (v_left_on() ? 1u : NELEM(FROM)); i++)
             if (str_eq(ui.msg, FROM[i]))
-                str_cpy(ui.msg, TO[i], sizeof ui.msg), ui.force = 1;
+                str_cpy(ui.msg, i ? TO[i] : show, sizeof ui.msg), ui.force = 1;
     }
     if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
         ui.msg_t = 0, ui.force = 1;
@@ -1052,6 +1213,7 @@ void vibe_on_draw(uint16_t *fb)
     if (lgp_on)
         (void)vg_on();                            /* (out of GLO by any way: LANGUAGE closes, the choice is written) */
 #endif
+    vs_vol = vs_vol_msg(0, 0);
     if (vs_on()) {
         vs_draw(), v_view = 1;                    /* (2.0-B) the native STAGE / SHOW */
     } else if (vs_brw_on()) {
@@ -1078,6 +1240,8 @@ void vibe_on_draw(uint16_t *fb)
         v_blit_scaled(fb), v_view = 0;
         v_column();
     }
+    if (vs_vol)                                   /* a volume by a controller's knob: large, clear of the four values */
+        vs_vol_msg(1, v_view == 1 ? 214 : 156);
 #if LNP_V21
     v_list_msg();                                 /* (the view just drawn: a message of the last one goes) */
 #endif

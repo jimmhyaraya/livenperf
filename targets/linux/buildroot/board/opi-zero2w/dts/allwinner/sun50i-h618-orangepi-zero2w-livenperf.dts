@@ -4,10 +4,19 @@
  * button and a status LED on the 40-pin header. The pins are a PROPOSAL (targets/linux/buildroot/README.txt):
  * check them against the panel's own pin list before wiring, and change them here if the box needs other ones.
  *
- *   display ST7796S (SPI1)  pin 23 PH6 SCK, 19 PH7 MOSI, 24 PH5 CS0, 18 PH4 DC, 16 PI14 RESET, 12 PI1 backlight
+ *   display ST7796S (SPI1)  pin 23 PH6 SCK, 19 PH7 MOSI, 24 PH5 CS0, 18 PH4 DC, 16 PI14 RESET, 31 PI15 backlight
  *   touch FT6336U (I2C1)    pin 5 PI7 SCL, 3 PI8 SDA, 11 PH2 INT, 13 PH3 RESET
- *   power button            pin 37 PI16 to GND (internal pull-up)      status LED  pin 40 PI3 (+ 330 ohm to GND)
+ *   power button            pin 37 PI16 to GND (internal pull-up)      status LED  pin 36 PC12 (+ 330 ohm to GND)
  *   serial console          pin 8 PH0 TX, 10 PH1 RX, 6 GND (115200 8N1)
+ *   audio I2S0 (audio hub)  pin 29 PI0 MCLK, 12 PI1 BCLK, 35 PI2 LRCK, 40 PI3 DOUT (to the DAC), 38 PI4 DIN (from the ADC)
+ *                           the Raspberry Pi's I2S pins (12 / 35 / 38 / 40), plus MCLK on 29 for the ADC
+ *   DIN MIDI (UART2)        pin 15 PI5 TX (MIDI OUT), 22 PI6 RX (MIDI IN, through the 6N138 optocoupler), 31250 baud
+ *   DIN THRU select         pin 33 PI12 (gpiochip0 line 268): the 74HC157 of the board's hardware THRU, 1 = MIDI IN to
+ *                           the OUT, 0 = the UART; driven by lnp-host (--thru-gpio) from GLO > MIDI OPTIONS > DIN OUT.
+ *                           RESERVED: nothing else on this pin (left free here, so user space can take it).
+ *   5 V hold                pin 32 PI11: high from the kernel's start, low at the very end of a power off: an electronic
+ *                           switch in the box (on while the POWER switch is ON or this is high) then cuts the 5 V
+ * (2026-12-19: the backlight moved from pin 12 and the LED from pin 40 to free the I2S pins.)
  */
 #include "sun50i-h618-orangepi-zero2w.dts"
 #include <dt-bindings/input/input.h>
@@ -18,7 +27,7 @@
 
 	lnp_backlight: backlight {
 		compatible = "gpio-backlight";
-		gpios = <&pio 8 1 GPIO_ACTIVE_HIGH>;		/* PI1, pin 12 */
+		gpios = <&pio 8 15 GPIO_ACTIVE_HIGH>;	/* PI15, pin 31 */
 		default-on;
 	};
 
@@ -35,14 +44,91 @@
 		};
 	};
 
+	/*
+	 * After everything is saved and stopped: PI11 low for good (the box's 5 V go off with it). Before PSCI's own
+	 * (the default, lower); a board with nothing on the pin goes on to that one after the 4 s.
+	 */
+	lnp-5v-hold {
+		compatible = "gpio-poweroff";
+		gpios = <&pio 8 11 GPIO_ACTIVE_LOW>;	/* PI11, pin 32 */
+		priority = <200>;
+		active-delay-ms = <3000>;
+		inactive-delay-ms = <0>;
+		timeout-ms = <1000>;
+	};
+
 	leds-livenperf {
 		compatible = "gpio-leds";
 
 		status-led {
 			label = "livenperf:status";
-			gpios = <&pio 8 3 GPIO_ACTIVE_HIGH>;	/* PI3, pin 40 */
+			gpios = <&pio 2 12 GPIO_ACTIVE_HIGH>;	/* PC12, pin 36 */
 			linux,default-trigger = "heartbeat";
 		};
+	};
+
+	/*
+	 * The I2S audio module: DAC PCM5102A (out) and ADC PCM1808 (in) on I2S0 of the H616's audio hub, 48 kHz, I2S
+	 * format, the SoC the clock master (BCLK 64 fs, MCLK 256 fs = 12.288 MHz for the ADC's SCKI). Neither chip needs
+	 * a control bus, so the card has no codec driver (the dummy codec): the ALSA card "LNPI2S", playback and capture.
+	 * Driver: Armbian's AHUB port (patches/linux), the same nodes as its HDMI card (ahub1, tdm 1, DMA port 4);
+	 * this one is tdm 0, APB port 0, DMA DRQ 3 [check on the board]. The input is LINE IN only (PCM1808):
+	 * no mic preamp and no phantom power.
+	 */
+	lnp_ahub0_plat: lnp-ahub0-plat {
+		#sound-dai-cells = <0>;
+		compatible = "allwinner,sunxi-snd-plat-ahub";
+		pinctrl-names = "default", "sleep";
+		pinctrl-0 = <&lnp_i2s0_clk_pins>, <&lnp_i2s0_dout_pin>, <&lnp_i2s0_din_pin>;
+		pinctrl-1 = <&lnp_i2s0_sleep_pins>;
+		pinctrl_used;
+		apb_num = <0>;
+		dmas = <&dma 3>, <&dma 3>;
+		dma-names = "tx", "rx";
+		playback_cma = <128>;
+		capture_cma = <128>;
+		tx_fifo_size = <128>;
+		rx_fifo_size = <128>;
+		tdm_num = <0>;
+		tx_pin = <0>;
+		rx_pin = <0>;
+		status = "okay";
+	};
+
+	lnp-i2s-card {
+		compatible = "allwinner,sunxi-snd-mach";
+		soundcard-mach,name = "LNPI2S";
+		soundcard-mach,format = "i2s";
+		soundcard-mach,frame-master = <&lnp_ahub0_cpu>;
+		soundcard-mach,bitclock-master = <&lnp_ahub0_cpu>;
+		soundcard-mach,slot-num = <2>;
+		soundcard-mach,slot-width = <32>;
+		status = "okay";
+
+		lnp_ahub0_cpu: soundcard-mach,cpu {
+			sound-dai = <&lnp_ahub0_plat>;
+			soundcard-mach,pll-fs = <4>;
+			soundcard-mach,mclk-fs = <256>;
+		};
+
+		soundcard-mach,codec {
+		};
+	};
+};
+
+/* the audio hub's shared registers (the I2S cards take them from here) */
+&ahub_dam_plat {
+	status = "okay";
+};
+
+&uart2 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&lnp_uart2_pi_pins>;
+	status = "okay";
+
+	midi {
+		compatible = "serial-midi";
+		current-speed = <31250>;	/* 24 MHz / 16 / 48 exactly [check on the board] */
 	};
 };
 
@@ -51,6 +137,31 @@
 		pins = "PI16";
 		function = "gpio_in";
 		bias-pull-up;
+	};
+
+	lnp_i2s0_clk_pins: lnp-i2s0-clk-pins {
+		pins = "PI0", "PI1", "PI2";		/* MCLK, BCLK, LRCK */
+		function = "i2s0";
+	};
+
+	lnp_i2s0_dout_pin: lnp-i2s0-dout-pin {
+		pins = "PI3";
+		function = "i2s0_dout0";
+	};
+
+	lnp_i2s0_din_pin: lnp-i2s0-din-pin {
+		pins = "PI4";
+		function = "i2s0_din0";
+	};
+
+	lnp_i2s0_sleep_pins: lnp-i2s0-sleep-pins {
+		pins = "PI0", "PI1", "PI2", "PI3", "PI4";
+		function = "gpio_in";
+	};
+
+	lnp_uart2_pi_pins: lnp-uart2-pi-pins {
+		pins = "PI5", "PI6";
+		function = "uart2";
 	};
 
 	lnp_i2c1_pi_pins: lnp-i2c1-pi-pins {

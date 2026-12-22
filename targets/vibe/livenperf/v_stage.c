@@ -91,10 +91,17 @@ static void vs_pick(int x, int y, uint32_t level, int k)
     }
 }
 
+static const char *vs_way(void)                    /* the way to the lists, by the name of the key that is there: the VIBE's, */
+{                                                  /* or a controller's that a host translates (HOME and SAVE of its own) */
+    if (v_left_on())
+        return lnp_show ? "HOME: BANK ORDER" : "SAVE: BANK PRESETS";
+    return lnp_show ? "RETURN: BANK ORDER" : "ENTER: BANK PRESETS";
+}
+
 /* the touch row: six keys, 80 px each */
 typedef struct { const char *cap, *sub; uint8_t act; } vs_key;
 enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA_DROP, VA_LATCH,
-       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME, VA_PADS, VA_NEW };   /* (the rows below are tables: a key's place is its index,
+       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME, VA_PADS, VA_NEW, VA_THRU, VA_PEDAL };   /* (the rows below are tables: a key's place is its index,
                                                                   * F1..F6; UX Expert / Jim may move them) */
 /* (Jim 2026-12-16, via UX Expert: the screen does not repeat the VIBE's own keys. HOME is Back (RETURN), held 3 s
  * rehearsal / SHOW; SAVE is DATA pressed; PLAY STOP REC the transport; the house key the host's) */
@@ -402,7 +409,7 @@ static void vs_band(void)                          /* the band: the part, or the
             lnp_name(lnp_set.slot[at + 1], nm + 6);
         } else {
 #if LNP_V21   /* (2.1, coordinator on QA V21-01: no NEXT, the way to the lists instead) */
-            str_cpy(nm, lnp_show ? "RETURN: BANK ORDER" : "ENTER: BANK PRESETS", sizeof nm);
+            str_cpy(nm, vs_way(), sizeof nm);
 #else
             str_cpy(nm, at >= 0 ? "END OF THE SET" : "", sizeof nm);
 #endif   /* (QA VB-27: the state; LAST SONG is the
@@ -691,7 +698,7 @@ static void vs_snd_touch(int x, int y)             /* a DOWN in the cards or the
 }
 #endif
 
-static void vs_knobs(void)                         /* the STAGE knobs: FILTER from the middle, SPACE, DUST, PUNCH */
+static void vs_knobs(int ky)                       /* the STAGE knobs: FILTER from the middle, SPACE, DUST, PUNCH */
 {
     static const char *const KN[4] = {"FILTER", "SPACE", "DUST", "PUNCH"};
     char b[16];
@@ -704,24 +711,24 @@ static void vs_knobs(void)                         /* the STAGE knobs: FILTER fr
     for (c = 0; c < 4; c++) {
         int x = VS_CX[c];
         uint32_t col = VS_TCOL[c];
-        vg_text(KN[c], x + 4, VS_KY, VG_BOLD, c == 3 && lnp_pon ? VS_RE : col, VG_LEFT);
+        vg_text(KN[c], x + 4, ky, VG_BOLD, c == 3 && lnp_pon ? VS_RE : col, VG_LEFT);
         if (c < 3) {
             fmt_int(b, v[c]);
-            vg_text(b, x + 4, VS_KY + 14, VG_BIG, VS_HI, VG_LEFT);
-            vg_rect(x + 62, VS_KY + 26, 46, 5, VS_SEP);
+            vg_text(b, x + 4, ky + 14, VG_BIG, VS_HI, VG_LEFT);
+            vg_rect(x + 62, ky + 26, 46, 5, VS_SEP);
             if (c == 0) {
                 int w = (int)(v[0] * 23 / 64);
-                vg_rect(w < 0 ? x + 85 + w : x + 85, VS_KY + 26, w < 0 ? -w : w, 5, col);
-                vg_rect(x + 85, VS_KY + 24, 1, 9, VS_DIM);
+                vg_rect(w < 0 ? x + 85 + w : x + 85, ky + 26, w < 0 ? -w : w, 5, col);
+                vg_rect(x + 85, ky + 24, 1, 9, VS_DIM);
             } else {
-                vg_rect(x + 62, VS_KY + 26, (int)(v[c] * 46 / 127), 5, col);
+                vg_rect(x + 62, ky + 26, (int)(v[c] * 46 / 127), 5, col);
             }
         } else {
             str_cpy(b, PUNCH_NAME[lnp_pfx % PUNCH_NFX], sizeof b);
-            vg_text(b, x + 4, VS_KY + 14, VG_BIG, lnp_pon ? VS_RE : VS_HI, VG_LEFT);
+            vg_text(b, x + 4, ky + 14, VG_BIG, lnp_pon ? VS_RE : VS_HI, VG_LEFT);
         }
         if (c < 3)
-            vg_rect(x + 114, VS_KY, LNP_V22 ? 1 : 1, LNP_V22 ? 38 : 52, VS_SEP);
+            vg_rect(x + 114, ky, LNP_V22 ? 1 : 1, LNP_V22 ? 38 : 52, VS_SEP);
     }
 }
 
@@ -796,6 +803,38 @@ static int vs_msg_ok(void)                         /* (UX Expert c) no FM-1 hint
             return 0;
     return 1;
 }
+static void v_nth(uint32_t k, uint32_t n)          /* "2/4" right of the tabs */
+{
+    char b[8];
+    if (n < 2u)
+        return;
+    fmt_int(b, (int32_t)k + 1);
+    str_cpy(b + str_len(b), "/", 2);
+    fmt_int(b + str_len(b), (int32_t)n);
+    vg_text(b, 470, 46, VG_BOLD, VS_MID, VG_RIGHT);
+}
+static uint8_t vs_vol;                             /* the message is one of these: no white bar for it */
+static int vs_vol_msg(int draw, int y)             /* "PRESET VOL 80%", "DRUMS VOL 77%" (livenperf.c v_left), large at y */
+{
+    char b[12];
+    uint32_t n = str_len(ui.msg);
+    int v = 0, dr = !memcmp(ui.msg, "DRUMS VOL ", 10);
+    const char *q;
+    if (!ui.msg_t || (!dr && memcmp(ui.msg, "PRESET VOL ", 11)) || ui.msg[n - 1u] != '%')
+        return 0;
+    if (!draw)
+        return 1;
+    for (q = ui.msg + (dr ? 10 : 11); *q >= '0' && *q <= '9'; q++)
+        v = v * 10 + *q - '0';
+    fmt_int(b, v);
+    str_cpy(b + str_len(b), "%", 2);
+    vg_rect(0, y, 480, 64, 0xFFFFFF);
+    vg_text(dr ? "DRUMS VOL" : "PRESET VOL", 12, y + 12, VG_BIG, 0x000000, VG_LEFT);
+    vg_text(b, 468, y + 1, VG_BIG | VG_X2, 0x000000, VG_RIGHT);
+    vg_rect(12, y + 50, 456, 10, 0xC0C0C0);
+    vg_rect(12, y + 50, v * 456 / 100, 10, 0x000000);
+    return 1;
+}
 #if LNP_V22
 static void vs_banks(void)                         /* (2.2, UX lectura-1m 15) the bank before / after in their colours */
 {
@@ -834,9 +873,9 @@ static void vs_help_line(void)                     /* (2.2) the band's hint, sma
         return;
     }
     if (lnp_show)
-        vg_text("RETURN: BANK ORDER", 470, 260, VG_SMALL, VS_DIM, VG_RIGHT);
+        vg_text(vs_way(), 470, 260, VG_SMALL, VS_DIM, VG_RIGHT);
     else
-        vg_text("ENTER: BANK PRESETS", 240, 260, VG_SMALL, VS_DIM, VG_CENTER);
+        vg_text(vs_way(), 240, 260, VG_SMALL, VS_DIM, VG_CENTER);
 }
 #endif
 static void vs_draw(void)
@@ -877,9 +916,9 @@ static void vs_draw(void)
     vs_name(nm);
     vs_tracks();
 #endif
-    vs_knobs();
+    vs_knobs(VS_KY);
     vs_keys();
-    if (ui.msg_t && vs_msg_ok()) {                 /* a message: the white bar (zones: the momentary's place) */
+    if (ui.msg_t && !vs_vol && vs_msg_ok()) {          /* a message: the white bar (zones: the momentary's place) */
         vg_rect(0, LNP_V22 ? 257 : 263, 480, LNP_V22 ? 21 : 17, 0xFFFFFF);
         vg_text(ui.msg, 240, LNP_V22 ? 259 : 263, VG_BOLD, 0x000000, VG_CENTER);
     }
@@ -1184,7 +1223,7 @@ static void vs_brw_draw(void)
     vs_brw_rows();
     vs_brw_knobs();
     vs_brw_keys();
-    if (ui.msg_t && vs_msg_ok()) {
+    if (ui.msg_t && !vs_vol && vs_msg_ok()) {
         vg_rect(0, 263, 480, 17, 0xFFFFFF);
         vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
     }

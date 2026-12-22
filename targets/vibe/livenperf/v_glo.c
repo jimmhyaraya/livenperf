@@ -47,12 +47,28 @@ static const vs_key VG_K[6] = {{"GLO", "EXIT", VA_GLO}, {"<PAGE", 0, VA_PGP}, {"
                                {"INDEX", 0, VA_NAME}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key VG_IK[6] = {{"GLO", "EXIT", VA_GLO}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
+static vs_key VG_MK[6] = {{"GLO", "EXIT", VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
+                          {"INDEX", 0, VA_NAME}, {"DIN OUT", 0, VA_THRU}, {"PEDAL", 0, VA_PEDAL}};
+static int vg_midi_pg(void)                        /* MIDI OPTIONS (beside the core's OUT), where the host has a DIN port, or a controller's pedal */
+{
+    return (v_din || v_ped) && cur_page()->graph == GR_LMIDI;
+}
 static const vs_key *vg_keys(void)
 {
 #if VG_FILES
     if (vm_files_on())
         return vm_files_keys();
 #endif
+    if (!vg_index && vg_midi_pg()) {
+        static const vs_key din = {"DIN OUT", 0, VA_THRU}, ped = {"PEDAL", 0, VA_PEDAL}, no = {0, 0, VA_NONE};
+        VG_MK[4] = v_din ? din : no, VG_MK[5] = v_ped ? ped : no;
+        if (v_din)
+            VG_MK[4].sub = V_THRU_N[v_thru % 3u];
+        if (v_ped)
+            VG_MK[5].cap = LGC("KEY", "PEDAL"),    /* (TRAWUN: the foot's, not the hi-hat's drum) */
+            VG_MK[5].sub = v_pedal & 1u ? LGC("KEY", "SUSTAIN") : V_PEDAL_N[0];
+        return VG_MK;
+    }
     return vg_index ? VG_IK : VG_K;
 }
 
@@ -208,6 +224,11 @@ static void vg_knobs(void)                         /* the four values as the cor
         }
         if (vd_on() && !vr_on())
             (void)VR(vg_col[c].lb), (void)VR(v);   /* (TRAWUN, UX: the drums' parameters, their names: English everywhere) */
+        if (c == 2 && vr_on() && v_left_on()) {   /* (GROOVE: a translated controller's KNOB 3 is the tempo) */
+            fmt_int(v, song.g[G_BPM]);
+            vn_knob4(VS_CX[c], "BPM", v, VS_TCOL[c], 1, 0);
+            continue;
+        }
         vn_knob4(VS_CX[c], hid ? "" : vg_col[c].lb, hid ? "" : v, VS_TCOL[c], vg_col[c].ok && !hid, c == 3);
     }
 }
@@ -355,29 +376,30 @@ static void vg_info(void)
 }
 
 /* the INDEX (two columns; 7 rows a little closer with FILES's 13th page) */
-static uint32_t vg_ir(void) { return vg_np > 12u ? (vg_np + 1u) / 2u : 6u; }
+static uint32_t vg_in(void) { return vg_np + (v_left_on() && !lnp_show); }   /* (its last: HELP, where the controller's HOME is Back; UX) */
+static uint32_t vg_ir(void) { return vg_in() > 12u ? (vg_in() + 1u) / 2u : 6u; }
 static int vg_ih(void) { return vg_ir() > 6u ? 21 : 24; }
 static void vg_idx_draw(void)
 {
     uint32_t k, r = vg_ir();
-    for (k = 0; k < vg_np; k++) {
+    for (k = 0; k < vg_in(); k++) {
         int x = k < r ? 6 : 246, y = 72 + (int)(k % r) * vg_ih(), on = k == vg_isel;
         char b[4];
         if (on)
             vg_rect(x, y, 228, vg_ih() - 1, VS_AM);
         fmt_int(b, (int32_t)k + 1);
         vg_text(b, x + 22, y + 4, VG_BOLD, on ? 0x000000 : VS_MID, VG_RIGHT);
-        vg_text(vg_title(k), x + 32, y + 4, VG_MED, on ? 0x000000 : k == vg_cp ? VS_AM : VS_HI, VG_LEFT);
+        vg_text(k < vg_np ? vg_title(k) : "HELP", x + 32, y + 4, VG_MED, on ? 0x000000 : k == vg_cp ? VS_AM : VS_HI, VG_LEFT);
     }
     vg_rect(0, 220, 480, 1, VS_SEP);
     {
         char v[8];
         fmt_int(v, (int32_t)vg_isel + 1);
         str_cpy(v + str_len(v), "/", 2);
-        fmt_int(v + str_len(v), (int32_t)vg_np);
+        fmt_int(v + str_len(v), (int32_t)vg_in());
         vn_knob4(VS_CX[0], "PAGE", v, VS_TCOL[0], 1, 0);
         vg_rect(VS_CX[0] + 4, 266, 100, 3, VS_SEP);
-        vg_rect(VS_CX[0] + 4, 266, (int)((vg_isel + 1u) * 100u / (vg_np ? vg_np : 1u)), 3, VS_TCOL[0]);
+        vg_rect(VS_CX[0] + 4, 266, (int)((vg_isel + 1u) * 100u / (vg_in() ? vg_in() : 1u)), 3, VS_TCOL[0]);
         vn_knob4(VS_CX[1], "", "", VS_TCOL[1], 0, 0);
         vn_knob4(VS_CX[2], "", "", VS_TCOL[2], 0, 0);
         vn_knob4(VS_CX[3], "SAVE", "OPEN", VS_TCOL[3], 1, 1);
@@ -426,8 +448,12 @@ static void vg_draw(void)
 }
 static void vg_open(uint32_t k)                    /* the INDEX: page k */
 {
-    vg_index = 0;
     vg_pages();
+    if (k >= vg_np && k < vg_in()) {              /* HELP: over the INDEX, there again when it closes */
+        v_help = 1;
+        return;
+    }
+    vg_index = 0;
     vg_go(k);
 }
 static void vg_key(int i)                          /* (the control flow) */
@@ -448,6 +474,10 @@ static void vg_key(int i)                          /* (the control flow) */
         vg_go(vg_cp + 1u);
     else if (a == VA_NAME)
         vg_index = 1, vg_isel = (uint8_t)vg_cp, ui.force = 1;
+    else if (a == VA_THRU)
+        v_thru_set(v_thru + 1u), ui.force = 1;     /* OUT, OUT+THRU, THRU */
+    else if (a == VA_PEDAL)
+        v_pedal_set(v_pedal + 1u), ui.force = 1;   /* NEXT BANK, SUSTAIN */
 }
 static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 walks, DATA opens, Back closes (1: taken) */
 {
@@ -472,7 +502,7 @@ static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 wa
         n = (int)acc;
         acc -= (float)n;
         vg_pages();
-        vg_isel = (uint8_t)clamp((int32_t)vg_isel + n, 0, (int32_t)vg_np - 1);
+        vg_isel = (uint8_t)clamp((int32_t)vg_isel + n, 0, (int32_t)vg_in() - 1);
         return 1;
     }
     if (e->type == VIBE_EV_ENCODER)
@@ -509,7 +539,7 @@ static void vg_touch(int x, int y)
         vg_open(vg_isel);                          /* (QA GDS-8) SAVE's value, OPEN: as DATA */
     } else if (vg_index && y >= 72 && y < 72 + (int)vg_ir() * vg_ih()) {
         uint32_t k = (x >= 240 ? vg_ir() : 0u) + (uint32_t)(y - 72) / (uint32_t)vg_ih();
-        if (k < vg_np)
+        if (k < vg_in())
             vg_open(k);
     } else if ((g == GR_LPED || g == GR_LRMT || g == GR_LFAD) && y >= 72 && y < 72 + 6 * 24) {
         uint32_t i = vg_first + (uint32_t)(y - 72) / 24u;

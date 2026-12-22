@@ -1,0 +1,38 @@
+#!/bin/sh
+# lnp-host audio input (RECORD SAMPLE), no hardware: ALSA's null output and a capture side that reads a 440 Hz sine
+# from a file (asym + file plugin), in step with --fast. GLO > FILES > RECORD SAMPLE, REC 1.6 s, REC.
+# Checks: the firmware asked for the input, and the take's WAV on the drive is the sine (peak ~0.3, ~440 Hz).
+#   sh targets/linux/tests/rec_input.sh [build/linux/lnp-host]   (needs a build with ALSA=1)
+set -e
+BIN="${1:-build/linux/lnp-host}"
+OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
+python3 - "$OUT" <<'PY'
+import math, struct, sys
+o = sys.argv[1]
+with open(o + '/sine.raw', 'wb') as f:
+    f.write(b''.join(struct.pack('<hh', v, v) for v in
+            (int(0.3 * 32767 * math.sin(2 * math.pi * 440 * i / 48000)) for i in range(48000 * 15))))
+open(o + '/.asoundrc', 'w').write('pcm.lnptest { type asym playback.pcm { type null } capture.pcm { type file '
+    'slave.pcm { type null } file "/dev/null" infile "%s/sine.raw" format "raw" } }\n' % o)
+lines = ['3700 btn HOME 1', '3760 btn HOME 0', '4000 btn F1 1', '4060 btn F1 0']
+lines += ['%d enc B 1' % (4300 + 100 * i) for i in range(10)]
+lines += ['5400 enc E1 3', '5600 btn DATA_PUSH 1', '5660 btn DATA_PUSH 0', '6200 btn REC 1', '6260 btn REC 0',
+          '7900 btn REC 1', '7960 btn REC 0']
+open(o + '/s.txt', 'w').write('\n'.join(lines) + '\n')
+PY
+# a USB stick (a folder of another file system stands in for it): what is saved is copied there too
+ST="$(mktemp -d /dev/shm/lnpstick.XXXX)"; trap 'rm -rf "$OUT" "$ST"' EXIT; mkdir "$OUT/m"; ln -s "$ST" "$OUT/m/GIG"
+LNP_TEST_MEDIA="$OUT/m" HOME="$OUT" "$BIN" --data "$OUT/data" --audio lnptest --fast --seconds 12 --script "$OUT/s.txt" --no-rt -v > "$OUT/log" 2>&1 || true
+grep -v XDG_RUNTIME "$OUT/log" | grep -iE "input|xruns" || true
+grep -q "audio input on (the card's capture)" "$OUT/log" || { echo "rec_input: FAIL the firmware never asked for the input"; exit 1; }
+W="$OUT/data/media/VIBE FM/livenperf/rec 1.wav"
+[ -s "$W" ] || { echo "rec_input: FAIL no take on the drive"; exit 1; }
+python3 - "$W" <<'PY'
+import struct, sys
+b = open(sys.argv[1], 'rb').read(); n = (len(b) - 44) // 2; s = struct.unpack('<%dh' % n, b[44:])
+pk = max(abs(x) for x in s) / 32767; hz = sum(1 for i in range(1, n) if s[i - 1] < 0 <= s[i]) / (n / 48000)
+print('rec_input: take %.2f s, peak %.3f, %.1f Hz' % (n / 48000, pk, hz))
+sys.exit(0 if 0.25 < pk < 0.35 and 430 < hz < 450 and n > 48000 else 1)
+PY
+cmp "$W" "$ST/VIBE FM/livenperf/rec 1.wav" || { grep stick "$OUT/log"; echo "rec_input: FAIL no copy on the USB stick"; exit 1; }
+echo "rec_input: PASSED"

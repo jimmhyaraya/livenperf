@@ -1,0 +1,31 @@
+ALSA: usb-audio: Fix duplicated name in MIDI substream names
+
+Backport to 6.12.3 of upstream 0759e77a6d9bd34a874da73721ce4a7dc6665023 (Takashi Iwai, April 2025; in stable from
+6.12.31). Without it a device whose jacks carry its own name (Novation Launchkey MK4) shows two MIDI ports with the same
+name cut at 32 letters: "MIDI" and "DAW" cannot be told apart by name. Names only: the MIDI itself is the same.
+
+--- a/sound/usb/midi.c
++++ b/sound/usb/midi.c
+@@ -1817,10 +1817,18 @@
+ 	}
+ 
+ 	port_info = find_port_info(umidi, number);
+-	name_format = port_info ? port_info->name :
+-		(jack_name != default_jack_name  ? "%s %s" : "%s %s %d");
+-	snprintf(substream->name, sizeof(substream->name),
+-		 name_format, umidi->card->shortname, jack_name, number + 1);
++	if (port_info || jack_name == default_jack_name ||
++	    strncmp(umidi->card->shortname, jack_name, strlen(umidi->card->shortname)) != 0) {
++		name_format = port_info ? port_info->name :
++			(jack_name != default_jack_name  ? "%s %s" : "%s %s %d");
++		snprintf(substream->name, sizeof(substream->name),
++			 name_format, umidi->card->shortname, jack_name, number + 1);
++	} else {
++		/* The manufacturer included the iProduct name in the jack
++		 * name, do not use both
++		 */
++		strscpy(substream->name, jack_name);
++	}
+ 
+ 	*rsubstream = substream;
+ }

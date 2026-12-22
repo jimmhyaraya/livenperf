@@ -1,0 +1,91 @@
+#!/bin/sh
+# LIVEnPERF OS: the power test (LNP_TEST=power in livenperf.conf). S90livenperf plays with lnp-host --load and runs this
+# beside it: cores 0-2 busy (core 3 is the audio's), and power.txt on the LNPLOG partition with only what went wrong:
+#   LOST POWER    the last run ended without the power button (battery, cable, or a crash: the board can't tell which)
+#   audio cut     xruns counted by lnp-host, or the sound card gone
+#   USB drop      a USB device disconnected, reset or refused by itself
+#   slowed        the chip lowered its speed (heat)
+# The board has no meter on its 5 V input: volts and amperes need a USB meter in the cable.
+# The state is kept on /data (journaled) every 2 s and copied to LNPLOG, so a cut loses 2 s at most.
+#   lnp-power run     until killed          lnp-power end     the power button: this run ended well
+D=${LNP_POWER_DATA:-/data/power}
+OUT=${LNP_POWER_OUT:-/log/power.txt}
+HOST=${LNP_POWER_HOST:-/tmp/lnp-host.log}
+SYS=${LNP_POWER_SYS:-/sys}
+UP=${LNP_POWER_UP:-/proc/uptime}
+KMSG=${LNP_POWER_KMSG:-dmesg}
+STEP=${LNP_POWER_STEP:-2}
+BAD='USB disconnect|over-current|reset [a-z-]*speed USB|device descriptor read|not accepting address|unable to enumerate|[uU]nder-?voltage|I/O error'
+
+mmss() { printf '%02d:%02d' $(($1 / 60)) $(($1 % 60)); }
+line() { echo "RUN $1  $2  lasted $(mmss "$3")  audio cuts $4  USB drops $5  slowed $6  hottest $(($7 / 1000)) C"; }
+note() { echo "   $(mmss "$t")  $*" >> "$D/events"; new=1; }
+show() {                                   # $1 how the run stands now
+	{
+		echo "LIVEnPERF OS power test. Times are minutes:seconds since the start. Good: no LOST POWER, all counts 0."
+		cat "$D/runs" 2>/dev/null
+		line "$n" "$1" "$t" "$cuts" "$drops" "$slow" "$hot"
+		[ -s "$D/events" ] && { echo "WHAT HAPPENED IN RUN $n"; tail -n 200 "$D/events"; }
+	} > "$OUT.t" 2>/dev/null
+	mv "$OUT.t" "$OUT"
+}
+keep() { echo "$n $t $cuts $drops $slow $hot" > "$D/now.t" && mv "$D/now.t" "$D/now"; }
+close_run() {                              # $1 how it ended: from what was kept
+	read -r n t cuts drops slow hot < "$D/now" || return
+	line "$n" "$1" "$t" "$cuts" "$drops" "$slow" "$hot" >> "$D/runs"
+	[ -s "$D/events" ] && cat "$D/events" >> "$D/runs"
+	rm -f "$D/now" "$D/events"
+}
+
+mkdir -p "$D"
+if [ "$1" = end ]; then
+	[ -s "$D/now" ] || exit 0
+	close_run "SWITCHED OFF"
+	{ echo "LIVEnPERF OS power test. Good: no LOST POWER, all counts 0."; cat "$D/runs"; } > "$OUT" 2>/dev/null
+	sync
+	exit 0
+fi
+
+[ -s "$D/now" ] && close_run "LOST POWER  "
+n=$(($(grep -c '^RUN' "$D/runs" 2>/dev/null) + 1))
+rm -f "$D/events"; : > "$D/events"
+t=0; cuts=0; drops=0; slow=0; hot=0; new=1
+x0=0; lost0=0; k0=0; was=0; shown=0
+burn=""
+if [ -z "$LNP_POWER_NOBURN" ]; then
+	for c in 0 1 2; do nice -n 19 dd if=/dev/zero of=/dev/null bs=1M 2>/dev/null & burn="$burn $!"; done
+fi
+trap 'kill $burn 2>/dev/null; exit 0' TERM INT
+k0=$($KMSG | sed -n 's/^\[ *\([0-9]*\)\.\([0-9]*\)\].*/\1\2/p' | tail -1); k0=${k0:-0}      # (from here on, in microseconds)
+while :; do
+	t=$(cut -d. -f1 "$UP")
+	# audio: lnp-host's own count (from 0 again when it starts again) and the times it lost the card
+	x=$(sed -n 's/.*xruns \([0-9]*\).*/\1/p' "$HOST" 2>/dev/null | tail -1); x=${x:-0}
+	[ "$x" -lt "$x0" ] && x0=0
+	[ "$x" -gt "$x0" ] && { note "audio cut: $((x - x0))"; cuts=$((cuts + x - x0)); }
+	x0=$x
+	l=$(grep -c 'lost the device\|lnp-host exited' "$HOST" 2>/dev/null); l=${l:-0}
+	[ "$l" -gt "$lost0" ] && { note "audio cut: the sound card was gone, or lnp-host stopped"; cuts=$((cuts + 1)); }
+	lost0=$l
+	# USB and the card: the kernel's words since the last look
+	$KMSG | awk -v k="$k0" -v re="$BAD" -v out="$D/k" '{ s = $0; if (sub(/^\[ */, "", s) == 0) next; split(s, a, /[].]/); u = a[1] a[2]
+		if (u + 0 > k + 0) { last = u; if ($0 ~ re) { sub(/^\[[^]]*\] */, ""); print } } }
+		END { print (last == "" ? k : last) > out }' > "$D/bad"
+	k0=$(cat "$D/k")
+	b=$(grep -c . "$D/bad")
+	[ "$b" -gt 0 ] && { drops=$((drops + b)); while read -r w; do note "USB drop: $w"; done < "$D/bad"; }
+	# heat
+	h=$(cat "$SYS/class/thermal/thermal_zone0/temp" 2>/dev/null); h=${h:-0}
+	[ "$h" -gt "$hot" ] && hot=$h
+	f=$(cat "$SYS/devices/system/cpu/cpu0/cpufreq/scaling_max_freq" 2>/dev/null)
+	m=$(cat "$SYS/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq" 2>/dev/null)
+	if [ "${f:-0}" -lt "${m:-0}" ]; then
+		[ "$was" = 0 ] && { slow=$((slow + 1)); note "slowed: $((f / 1000)) MHz of $((m / 1000)) at $((h / 1000)) C"; }
+		was=1
+	else
+		was=0
+	fi
+	keep; sync
+	[ "$new" = 1 ] || [ $((t - shown)) -ge 30 ] && { show "running     "; shown=$t; new=0; sync; }
+	sleep "$STEP" & wait $!
+done

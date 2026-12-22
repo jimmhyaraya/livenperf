@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-only. Copyright (C) 2026 Jimmhy Araya. LIVEnPERF in Chrome with a Launchkey 37 MK4 -->
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>LIVEnPERF con el Launchkey 37</title>
+<style>
+:root{--bg:#f3f1ed;--fg:#1d1d1f;--mut:#6b675f;--card:#fff;--line:#d9d4ca;--btn:#e8e4dc;--ac:#c2410c;--ok:#1a7f37;--bad:#b42318}
+@media(prefers-color-scheme:dark){:root{--bg:#161513;--fg:#f0ede6;--mut:#a39d92;--card:#211f1c;--line:#3b3731;--btn:#33302b;--ac:#ea580c;--ok:#4ac26b;--bad:#ff7b6b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:20px}
+h1{font-size:1.5rem;margin:0 0 .3rem}h2{font-size:1.1rem;margin:0 0 .5rem}p{margin:.4rem 0}.mut{color:var(--mut)}section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}
+button,select{font:inherit;color:inherit;background:var(--btn);border:1px solid var(--line);border-radius:8px;padding:.5em .9em;margin:3px 6px 3px 0;cursor:pointer}button.main{background:var(--ac);color:#fff;border-color:var(--ac)}button.on{outline:3px solid var(--ac)}
+canvas{display:block;width:100%;max-width:960px;background:#000;border-radius:8px;touch-action:none;cursor:pointer}#err{color:var(--bad);font-weight:600}#st{font-weight:600}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.35em .6em .35em 0;border-bottom:1px solid var(--line);vertical-align:top}#chk td:last-child{white-space:nowrap}
+textarea{width:100%;height:11em;font:13px/1.4 ui-monospace,monospace;background:var(--btn);color:inherit;border:1px solid var(--line);border-radius:8px;padding:8px}[hidden]{display:none!important}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 30px;align-items:start}
+</style></head><body><main>
+<h1>LIVEnPERF con el Launchkey 37</h1>
+<p class="mut">El mismo programa de la caja, corriendo en Chrome con el sonido del Mac. Pasa antes la prueba de fallas y cierra esa página: las dos usan el teclado.</p>
+<section id="start"><p>Conecta el Launchkey directo al Mac, cierra Ableton y Novation Components, y usa audífonos.</p>
+<button class="main" id="go">Conectar y empezar</button><button id="alone">Abrir sin teclado</button><p class="mut">Chrome pide permiso para usar el teclado MIDI: acepta.</p></section>
+<p id="err" role="alert"></p>
+<div id="run" hidden>
+<section><p id="st" role="status"></p><p id="au" hidden><b>Chrome detuvo el sonido.</b> <button class="main" id="wake">Reanudar el sonido</button></p><canvas id="cv" width="480" height="320" aria-label="Pantalla de LIVEnPERF"></canvas><p class="mut">Es la pantalla de la caja: también responde al clic, como si la tocaras. Si parte con una guía, aprieta cualquier botón: esa guía nombra otros controles y cambia con los idiomas. <span id="last"></span></p></section>
+<section><h2>Qué hace cada control</h2><p>Los pads parten en PADS: PRESETS: no suenan, eligen el preset. Para tocarlos, aprieta Function hasta que la pantalla del teclado diga PADS: PLAY.</p><div class="two">
+<table><tr><th>Perilla</th><th>Hace</th></tr><tr><td>1</td><td>Volumen general</td></tr><tr><td>2</td><td>Elegir en STAGE, SHOW y listas</td></tr><tr><td>3</td><td>Volumen del preset</td></tr><tr><td>4</td><td>Volumen de la batería</td></tr><tr><td>5 a 8</td><td>KNOB 1 a KNOB 4</td></tr></table>
+<table><tr><th>Botón del teclado</th><th>Función</th><th>En SHOW</th></tr>
+<tr><td>▲ junto a las perillas</td><td>HOME. Mantener 3 s: SHOW</td><td>Orden de los bancos. 3 s: salir</td></tr>
+<tr><td>▼ junto a las perillas</td><td>SAVE</td><td>SHOW LOCK: no guarda</td></tr>
+<tr><td>▲ junto a los pads</td><td>EDIT</td><td>Cambia de banco</td></tr>
+<tr><td>▼ junto a los pads</td><td>GLO</td><td>Cambia de banco</td></tr>
+<tr><td>&gt; junto a los pads</td><td>ARP</td><td>LATCH</td></tr>
+<tr><td>Function</td><td>Modo de los pads</td><td>Modo de los pads</td></tr>
+<tr><td>◄ ► de Track</td><td>Anterior, siguiente</td><td>Anterior, siguiente</td></tr>
+<tr><td>Capture</td><td>FX</td><td>PUNCH</td></tr>
+<tr><td>Undo</td><td>SEL</td><td>DROP</td></tr>
+<tr><td>Quantise, Metronome</td><td>ENV, LFO</td><td>Cambian de banco</td></tr>
+<tr><td>Loop</td><td>SEQ</td><td>Silencia la batería</td></tr>
+<tr><td>Play</td><td>PLAY</td><td>PLAY</td></tr>
+<tr><td>Record</td><td>TAP: toques seguidos marcan el tempo. En GRID (Loop dos veces), graba la batería</td><td>TAP</td></tr>
+<tr><td>Stop</td><td>Nada: queda apagado</td><td>Nada</td></tr></table></div></section>
+<section><h2>Qué mirar</h2><table id="chk"></table>
+<p>Si los pads no toman color o los botones no cambian de brillo, prueba el otro método:</p>
+<p>Pads <button data-o="1" data-v="0" class="on">A, con presión</button><button data-o="1" data-v="1">B, color exacto</button></p>
+<p>Luz de los botones <button data-o="2" data-v="0" class="on">A</button><button data-o="2" data-v="2">B</button></p></section>
+<section><h2>Resultado</h2><button class="main" id="copy">Copiar el resultado</button><button id="wipe">Borrar todo y partir de cero</button><p class="mut">Pégalo en el hilo Port Developer. Lo que guardes queda en este navegador.</p><textarea id="out" readonly aria-label="Resultado"></textarea></section>
+</div></main>
+<script>
+'use strict';
+const WASM='@@WASM@@',CTLR='@@CTLR@@',WORKLET=@@WORKLET@@,BUILD='@@BUILD@@';
+const $=i=>document.getElementById(i),hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' '),err=t=>{$('err').textContent=t};
+const CHECKS=[['luces','Los pads toman color y los botones se encienden en blanco, salvo Stop'],['pantalla','La pantalla del teclado muestra el banco y el preset'],['valor','Al girar una perilla, la pantalla del teclado muestra su nombre y su valor (la 2, el preset elegido)'],['teclas','Las teclas suenan bien y sin demora'],['pads','Los pads responden: en PADS: PRESETS eligen el preset, en PADS: PLAY suenan'],['perillas','Cada perilla cambia lo que dice la tabla'],['botones','Cada botón hace lo que dice la tabla, también en SHOW'],['pegada','Ninguna nota queda sonando sola']];
+const ans={},seen=new Map(),errs=[];let ctx=null,node=null,cw=null,mem=null,opt=0,midi=null,P=null,on=false,started=false,crashed='',nDev=0;
+const un=async s=>new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(s),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+/* what is saved: this browser's */
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('livenperf-launchkey',1);r.onupgradeneeded=()=>r.result.createObjectStore('f');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+let D=null;const tx=f=>new Promise((ok,no)=>{const t=D.transaction('f','readwrite'),q=f(t.objectStore('f'));t.oncomplete=()=>ok(q);t.onerror=()=>no(t.error)});
+async function load(){try{D=await db();const out=[];await tx(s=>{const c=s.openCursor();c.onsuccess=()=>{const k=c.result;if(k){out.push([k.key,k.value]);k.continue()}}});return out}catch(e){D=null;errs.push('guardar: '+e.message);return[]}}
+const keep=(k,v)=>{if(D)tx(s=>v?s.put(v,k):s.delete(k)).catch(e=>errs.push('guardar: '+e.message))};
+/* the layer (ctlr_wasm.c) between the keyboard and the firmware */
+const put=b=>new Uint8Array(mem.buffer,cw.cw_buf(),b.length).set(b),get=(p,n)=>new Uint8Array(mem.buffer,p,n).slice(),now=()=>performance.now()>>>0;
+async function layer(){const no=()=>0,m=await WebAssembly.compile(await un(CTLR)),imp={env:{dev:(r,p,n)=>{if(!P)return;nDev++;try{(r?P.od:P.ok).send(get(p,n))}catch(e){if(errs.length<20)errs.push('enviar: '+e.message)}},fw:(p,n)=>node.port.postMessage({t:'midi',b:get(p,n)})}};
+  for(const i of WebAssembly.Module.imports(m))if(i.module!=='env')(imp[i.module]=imp[i.module]||{})[i.name]=no;
+  const x=(await WebAssembly.instantiate(m,imp)).exports;mem=x.memory;if(x._initialize)x._initialize();cw=x}
+async function audio(){ctx=new AudioContext({sampleRate:48000,latencyHint:'interactive'});await ctx.audioWorklet.addModule('data:text/javascript;charset=utf-8,'+encodeURIComponent(WORKLET));   /* (a blob: is refused on file://) */
+  node=new AudioWorkletNode(ctx,'lnp',{numberOfInputs:0,outputChannelCount:[2],processorOptions:{wasm:await un(WASM),store:await load()}});node.connect(ctx.destination);
+  node.onprocessorerror=()=>dead('el audio se detuvo');const c=$('cv').getContext('2d'),im=c.createImageData(480,320),px=new Uint32Array(im.data.buffer);
+  node.port.onmessage=({data:d})=>{
+    if(d.t==='fb'){for(let i=0;i<px.length;i++){const v=d.fb[i];px[i]=0xFF000000|(v&31)<<19|(v>>5&63)<<10|(v>>11)<<3}c.putImageData(im,0,0);wait=0}
+    else if(d.t==='sx'){for(const b of d.out){put(b);cw.cw_fw(b.length)}}
+    else if(d.t==='store')keep(d.k,d.v);else if(d.t==='log'){if(errs.length<20&&/error|fail/i.test(d.s))errs.push(d.s)}
+    else if(d.t==='request'){if(d.r===3)setTimeout(()=>location.reload(),800)}else if(d.t==='crash')dead(d.s)};
+  await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,3000))]);let last=-1;const look=()=>{if(!ctx||crashed)return;const t=ctx.currentTime,bad=ctx.state!=='running'||t===last;last=t;if(bad&&$('au').hidden){errs.push('el sonido se detuvo '+new Date().toLocaleTimeString('es-CL'));report()}$('au').hidden=!bad};
+  ctx.onstatechange=()=>{last=-1;look()};setInterval(look,2000)}
+$('wake').onclick=async()=>{try{await ctx.resume()}catch(e){err('Recarga la página: '+e.message)}};
+let wait=0;const dead=s=>{crashed=s;err('LIVEnPERF se detuvo: '+s+'. Copia el resultado y recarga la página.');report()};
+/* the keyboard */
+const L=x=>/launchkey/i.test(x.name||'')&&x.state==='connected',W=x=>/daw/i.test(x.name);
+function find(){const I=[...midi.inputs.values()].filter(L),O=[...midi.outputs.values()].filter(L),id=I.find(W),ik=I.find(x=>!W(x)),od=O.find(W),ok=O.find(x=>!W(x))||od;return id&&ik&&od?{id,ik,od,ok}:null}
+function heard(role,e){const b=e.data;if(!b.length||b[0]>=0xF8)return;   /* (its clock) */
+  const s=b[0]&0xF0,k=role?'DAW '+hex(s===0xD0||s===0xE0||b[0]===0xF0?b.slice(0,1):b.slice(0,2)):'TECLAS '+hex(b.slice(0,1));seen.set(k,(seen.get(k)||0)+1);if(s===0xB0||s===0x90)$('last').textContent='Último mensaje: '+(role?'DAW ':'teclas ')+hex(b);
+  if(!role)hold(b);if(b.length<=4096){put(b);cw.cw_dev(role,b.length)}}
+/* what is down on the keys: a keyboard unplugged never lets go itself (lnp-host's held_gone) */
+const held=new Map(),hold=b=>{const s=b[0]&0xF0,c=b[0]&15;if(s===0x90&&b[2])held.set(b[0]+','+b[1],[0x80|c,b[1],0]);else if(s===0x90||s===0x80)held.delete((0x90|c)+','+b[1]);else if(s===0xB0&&b[1]===64)b[2]>=64?held.set('s'+c,[b[0],64,0]):held.delete('s'+c);else if(s===0xE0)b[1]||b[2]!==64?held.set('b'+c,[b[0],0,64]):held.delete('b'+c)};
+function plug(){if(P||!midi||!cw)return;const p=find();if(!p)return say();P=p;p.id.onmidimessage=e=>heard(1,e);p.ik.onmidimessage=e=>heard(0,e);cw.cw_open(opt,0,now());say()}
+function unplug(gone){if(!P)return;P.id.onmidimessage=P.ik.onmidimessage=null;for(const b of held.values()){put(b);cw.cw_dev(0,b.length)}held.clear();cw.cw_close(gone?1:0);P=null}
+const say=()=>{$('st').textContent=!midi?'Sin teclado: solo la pantalla.':P?'Conectado: '+P.id.name:'No se ve el Launchkey. Conéctalo directo al Mac: se engancha solo.'};
+async function begin(kbd){if(started)return;err('');
+  if(!window.AudioWorkletNode||!window.DecompressionStream||kbd&&!navigator.requestMIDIAccess)return err('Este navegador no sirve para esta prueba. Abre la página en Google Chrome.');
+  started=true;$('go').disabled=$('alone').disabled=true;
+  try{if(kbd){try{midi=await navigator.requestMIDIAccess({sysex:true})}catch(e){throw new Error('Chrome no dio permiso para usar el teclado. Acéptalo en el candado de la barra de direcciones y vuelve a intentar.')}}
+    await layer();await audio()}catch(e){started=false;$('go').disabled=$('alone').disabled=false;if(ctx)ctx.close();ctx=node=cw=null;return err(e.message)}
+  $('start').hidden=true;$('run').hidden=false;
+  if(midi)midi.onstatechange=e=>{const p=e.port;if(p.state==='disconnected'&&P&&[P.id,P.ik,P.od,P.ok].some(x=>x.id===p.id)){errs.push('desconectado '+new Date().toLocaleTimeString('es-CL'));unplug(1)}setTimeout(plug,300);say()};
+  plug();say();setInterval(()=>{if(P)cw.cw_tick(now())},15);const fr=()=>{if(!crashed&&(!wait||performance.now()-wait>500)){wait=performance.now();node.port.postMessage({t:'draw'})}setTimeout(()=>requestAnimationFrame(fr),25)};fr();report()}
+$('go').onclick=()=>begin(true);$('alone').onclick=()=>begin(false);
+addEventListener('pagehide',()=>unplug(0));
+/* the box's touch screen */
+{const c=$('cv');let dn=0;const t=(e,id)=>{const r=c.getBoundingClientRect(),q=(v,m)=>Math.max(0,Math.min(m-1,Math.floor(v))),x=q((e.clientX-r.left)*480/r.width,480),y=q((e.clientY-r.top)*320/r.height,320);if(node)node.port.postMessage({t:'touch',id,down:id===2?0:1,v:y*512+x})};
+c.onpointerdown=e=>{if(dn)return;dn=1;c.setPointerCapture(e.pointerId);t(e,0)};c.onpointermove=e=>{if(dn)t(e,1)};c.onpointerup=c.onpointercancel=e=>{if(dn)dn=0,t(e,2)}}
+document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{opt=opt&~+b.dataset.o|+b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(P){cw.cw_close(0);cw.cw_open(opt,0,now())}report()});
+/* what Jim answers, and the text to paste */
+$('chk').append(...CHECKS.map(([k,t])=>{const r=document.createElement('tr'),a=document.createElement('td'),b=document.createElement('td');a.textContent=t;for(const v of['Bien','Falla']){const x=document.createElement('button');x.textContent=v;x.setAttribute('aria-pressed','false');x.onclick=()=>{ans[k]=v;for(const y of b.children){y.classList.toggle('on',y===x);y.setAttribute('aria-pressed',y===x)}report()};b.append(x)}r.append(a,b);return r}));
+function report(){const l=['LIVEnPERF CON EL LAUNCHKEY, '+new Date().toLocaleString('es-CL'),'Compilación: '+BUILD,'Teclado: '+(P?[P.id.name,P.ik.name].join(' | '):'no conectado'),'Pads: '+(opt&1?'B':'A')+', luz de los botones: '+(opt&2?'B':'A')];
+  if(ctx)l.push('Audio: '+ctx.sampleRate+' Hz, demora de salida '+Math.round(((ctx.baseLatency||0)+(ctx.outputLatency||0))*1000)+' ms');l.push('LIVEnPERF y el teclado se hablan: '+(cw&&P&&cw.cw_hosted()?'sí':'no')+', '+nDev+' mensajes al teclado','');
+  for(const[k,t]of CHECKS)l.push((ans[k]||'SIN PROBAR').toUpperCase().padEnd(11)+t);l.push('','Problemas: '+(crashed?'se detuvo ('+crashed+'); ':'')+(errs.join('; ')||'ninguno'),'Mensajes recibidos: '+([...seen].sort().map(([k,n])=>k+' x'+n).join(', ')||'ninguno'));$('out').value=l.join('\n')}
+$('copy').onclick=async()=>{report();const o=$('out'),b=$('copy');try{await navigator.clipboard.writeText(o.value)}catch(e){o.select();document.execCommand('copy')}b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar el resultado',1500)};
+let sure=0;$('wipe').onclick=()=>{const b=$('wipe');if(Date.now()-sure>4000){sure=Date.now();b.textContent='Toca otra vez para borrar';setTimeout(()=>b.textContent='Borrar todo y partir de cero',4000);return}unplug(0);if(ctx)ctx.close();if(D)D.close();const r=indexedDB.deleteDatabase('livenperf-launchkey');r.onsuccess=r.onerror=r.onblocked=()=>location.reload()};
+</script></body></html>

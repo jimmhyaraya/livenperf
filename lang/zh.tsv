@@ -656,3 +656,6 @@ HOME: OUT  SAVE: STORE	{HOME}: 退出  {SAVE}: 保存	?
 HOLD SAVE TO SAVE	按住 {SAVE}: 保存	
 DRUM SOUND: SELECT DR	鼓音色: 请选择 DR	?
 SELECT T1, T2 OR T3	请选择 T1, T2 或 T3	?
+PEDAL@KEY	踏板	?
+SUSTAIN@KEY	延音	?
+NEXT BANK	下一音色组	?

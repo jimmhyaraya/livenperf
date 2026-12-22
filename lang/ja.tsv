@@ -656,3 +656,6 @@ HOME: OUT  SAVE: STORE	{HOME}: 戻る  {SAVE}: 保存	?
 HOLD SAVE TO SAVE	{SAVE}長押し: 保存	
 DRUM SOUND: SELECT DR	ドラム音色: DRを選択	?
 SELECT T1, T2 OR T3	T1/T2/T3を選択	?
+PEDAL@KEY	ペダル	?
+SUSTAIN@KEY	サステイン	?
+NEXT BANK	次のバンク	?

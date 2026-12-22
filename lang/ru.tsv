@@ -656,3 +656,6 @@ HOME: OUT  SAVE: STORE	{HOME}: ВЫЙТИ  {SAVE}: СОХРАНИТЬ	?
 HOLD SAVE TO SAVE	УДЕРЖИВАТЬ {SAVE}: СОХРАНИТЬ	
 DRUM SOUND: SELECT DR	ЗВУК УДАРНЫХ: ВЫБЕРИТЕ DR	?
 SELECT T1, T2 OR T3	ВЫБЕРИТЕ T1, T2 ИЛИ T3	?
+PEDAL@KEY	ПЕДАЛЬ	?
+SUSTAIN@KEY	SUSTAIN	?
+NEXT BANK	СЛЕДУЮЩИЙ БАНК | СЛЕД. БАНК	?

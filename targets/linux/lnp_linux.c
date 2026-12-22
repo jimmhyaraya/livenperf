@@ -37,7 +37,9 @@
 #include <sys/ioctl.h>
 #include <linux/fb.h>
 #include <linux/input.h>
+#include <linux/gpio.h>
 #include "vibe.h"
+#include "lnp_ctlr.h"                               /* a controller of another make, spoken to as the SMK-37 */
 #include "lnp_route.h"                              /* the controller's and the editor's SysEx: back to their port */
 #if LNP_ALSA
 #include <alsa/asoundlib.h>
@@ -64,11 +66,14 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 
 /* ---- options ---- */
 static struct {
-    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log;
-    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu;
+    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio, *ctlr, *ctlr_log, *latency_out;
+    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt, ctlr_light, load;
 } opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
         .rt = 1, .cpu = -1 };
 
+static int thru_mode, din_c = -1, din_p = -1, thru_fd = -1;   /* DIN MIDI THRU (its section, below MIDI) */
+static void thru_set(int m);
+static void pedal_set(int m);
 static volatile sig_atomic_t quit;
 static int exit_code;
 #define QUIT() __atomic_load_n(&quit, __ATOMIC_ACQUIRE)          /* control and signals write, audio reads */
@@ -199,7 +204,7 @@ static int nmsrc, media_asked;
 static uint32_t media_sig;
 static uint32_t scan_sources(msrc *s, int *n)
 {
-    static const char *roots[] = { "/media", "/run/media" };
+    const char *roots[] = { getenv("LNP_TEST_MEDIA") ? getenv("LNP_TEST_MEDIA") : "/media", "/run/media" };   /* (tests) */
     uint32_t sig = 2166136261u;
     unsigned i;
     *n = 0;
@@ -318,6 +323,69 @@ static int media_list(const char *dir, int skip, char *out, int max)
 }
 #define MH_MAX 8
 static struct { int fd; char tmp[1200], fin[1200]; } mh[MH_MAX + 1];
+/* What is saved goes to the card; with a USB stick in, a copy goes there too, "VIBE FM/<id>/<name>" (the box's card is the
+ * system's and stays inside). By itself, beside the sound: a slow stick holds nothing up. Never over a file there */
+typedef struct { char from[1200], dir[1200], name[300]; } stick_job;
+static void *stick_run(void *u)
+{
+    stick_job *j = u;
+    char fin[1600], tmp[1700], b[16384];
+    const char *dot = strrchr(j->name, '.');
+    int in = open(j->from, O_RDONLY | O_CLOEXEC), out = -1, k, n = 0, ok = 0;
+    if (in >= 0 && !mkdirs(j->dir, 1)) {
+        for (k = 1; k < 1000; k++) {
+            if (k == 1)
+                snprintf(fin, sizeof fin, "%s/%s", j->dir, j->name);
+            else
+                snprintf(fin, sizeof fin, "%s/%.*s (%d)%s", j->dir, dot ? (int)(dot - j->name) : (int)strlen(j->name), j->name,
+                         k, dot ? dot : "");
+            if (access(fin, F_OK))
+                break;
+        }
+        snprintf(tmp, sizeof tmp, "%s.part~", fin);
+        out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+        while (out >= 0 && (n = (int)read(in, b, sizeof b)) > 0)
+            if (write(out, b, (size_t)n) != n) {
+                n = -1;
+                break;
+            }
+        if (out >= 0) {
+            ok = n == 0 && fsync(out) == 0;
+            ok = close(out) == 0 && ok;
+            if (!ok || rename(tmp, fin))
+                unlink(tmp), ok = 0;
+            else if ((out = open(j->dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) >= 0)
+                fsync(out), close(out);
+        }
+    }
+    if (in >= 0)
+        close(in);
+    hlog("USB stick: %s %s", ok ? "copied" : "NOT copied:", ok ? fin : j->name);
+    free(j);
+    return 0;
+}
+static void stick_copy(const char *fin)
+{
+    int k;
+    for (k = 1; k < nmsrc; k++)
+        if (msrcs[k].flags[0] == 'u') {
+            stick_job *j = calloc(1, sizeof *j);
+            const char *sl = strrchr(fin, '/');
+            pthread_attr_t at;
+            pthread_t th;
+            if (!j)
+                return;
+            snprintf(j->from, sizeof j->from, "%s", fin);
+            snprintf(j->dir, sizeof j->dir, "%s/VIBE FM/%s", msrcs[k].root, opt.id);
+            snprintf(j->name, sizeof j->name, "%s", sl ? sl + 1 : fin);
+            pthread_attr_init(&at);
+            pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+            if (pthread_create(&th, &at, stick_run, j))
+                free(j);
+            pthread_attr_destroy(&at);
+            return;                                /* (the first stick only) */
+        }
+}
 static volatile int media_written[MH_MAX + 1];           /* 1 kept, -1 failed: VIBE_EV_MEDIA from the control flow */
 
 int vibe_host_store(int op, const char *name, int len, void *data, int n)
@@ -326,12 +394,22 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
     long sz;
     switch (op) {
     case 0:                                          /* read */
+        if (len == 13 && !memcmp(name, "lnp-host.caps", 13)) {   /* (what this host has: the firmware asks) */
+            const char *caps = din_c >= 0 || thru_fd >= 0 || getenv("LNP_TEST_DIN") ? "din,ped" : "-,ped";   /* (tests: LNP_TEST_DIN) */
+            int l = (int)strlen(caps) < n ? (int)strlen(caps) : n;
+            memcpy(data, caps, (size_t)l);
+            return l;
+        }
         if (store_path(p, sizeof p, name, len) || (sz = file_size(p)) < 0)
             return -1;
         return read_at(p, 0, data, n < sz ? n : (int)sz);
     case 1:                                          /* write */
         if (store_path(p, sizeof p, name, len) || mkdirs(p, 0) || write_atomic(p, data, n))
             return -1;
+        if (len == 13 && !memcmp(name, "midi-thru.cfg", 13) && n >= 1)
+            thru_set(((const uint8_t *)data)[0]);
+        if (len == 9 && !memcmp(name, "pedal.cfg", 9) && n >= 1)
+            pedal_set(((const uint8_t *)data)[0]);
         return 0;
     case 2:                                          /* size */
         return store_path(p, sizeof p, name, len) ? -1 : (int)file_size(p);
@@ -430,7 +508,7 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
         close(mh[len].fd);
         mh[len].fd = 0;
         if (n && ok && !rename(mh[len].tmp, mh[len].fin))
-            media_written[len] = 1;
+            media_written[len] = 1, stick_copy(mh[len].fin);
         else {
             unlink(mh[len].tmp);
             media_written[len] = n ? -1 : 0;
@@ -443,10 +521,14 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
         return -1;
     }
 }
+static int in_on, in_ok;                         /* the firmware asked for the input; the card has a capture side */
 void vibe_host_log(const char *s, int n) { fprintf(stderr, "[fw] %.*s\n", n, s); }
 void vibe_host_request(int what)
 {
-    if (what == 3) {                                 /* VIBE_REQ_RESTART: exit 75, the service starts us again */
+    if (what == 2) {                                 /* VIBE_REQ_AUDIO_INPUT: IN 1 / IN 2 from the card's capture */
+        if (!__atomic_exchange_n(&in_on, 1, __ATOMIC_RELEASE))
+            hlog("audio input on (%s)", in_ok ? "the card's capture" : "this card has none: the firmware says NO INPUT");
+    } else if (what == 3) {                          /* VIBE_REQ_RESTART: exit 75, the service starts us again */
         hlog("firmware asked for a restart");
         exit_code = 75; SET_QUIT();
     } else if (opt.verbose)
@@ -474,12 +556,15 @@ static void wav_header(void)
     fwrite("data", 1, 4, wav); fwrite(&data, 4, 1, wav);
     fseek(wav, 0, SEEK_END);
 }
+static ctlr cx;                                    /* the controller of another make (its section, below MIDI) */
+#include "lnp_latency.h"                          /* --latency */
+static int capture(float *in1, float *in2, int frames);
 static void render(int16_t *pcm, int frames)
 {
     float *io = vibe_wasm_io(), *l = io + VIBE_MAX_BLOCK, *r = io + 2 * VIBE_MAX_BLOCK;
     double t = now_s();
-    int i;
-    vibe_wasm_audio(frames, 0);
+    int i, has_in = capture(io, io + 3 * VIBE_MAX_BLOCK, frames);   /* (the SDK's io: IN 1, L, R, IN 2) */
+    vibe_wasm_audio(frames, has_in);
     t = now_s() - t;
     sum_block_s += t;
     if (t > worst_block_s)
@@ -533,6 +618,7 @@ static void *audio_null(void *u)                     /* no device: real-time pac
             continue;
         }
         render(pcm, opt.period);
+        lat_block(pcm, opt.period, -1);
         if (!opt.fast) {
             double due = t0 + (double)BLOCKS() * per, w = due - now_s();
             if (w > 0) {
@@ -544,7 +630,68 @@ static void *audio_null(void *u)                     /* no device: real-time pac
     return 0;
 }
 #if LNP_ALSA
-static snd_pcm_t *pcm_h;
+static snd_pcm_t *pcm_h, *cap_h;
+/* The input: the same card's capture side, opened with the output and started with it (snd_pcm_link: one clock, a
+ * fixed delay), read without waiting before each block. Always read, so it never overruns; handed to the firmware
+ * only once it asked (VIBE_REQ_AUDIO_INPUT). A short read (the first blocks, an xrun) is filled with silence. */
+static int capture(float *in1, float *in2, int frames)
+{
+    int16_t b[2 * VIBE_MAX_BLOCK];
+    snd_pcm_sframes_t n;
+    int i;
+    if (!cap_h)
+        return 0;
+    n = snd_pcm_readi(cap_h, b, (snd_pcm_uframes_t)frames);
+    if (n < 0) {
+        if (n != -EAGAIN) {
+            __atomic_fetch_add(&xruns, 1, __ATOMIC_RELAXED);
+            if (snd_pcm_recover(cap_h, (int)n, 1) >= 0)
+                snd_pcm_start(cap_h);
+        }
+        n = 0;
+    }
+    if (lat.want && n > 0)
+        lat_input(b, (int)n, snd_pcm_avail(cap_h));
+    if (!__atomic_load_n(&in_on, __ATOMIC_ACQUIRE))
+        return 0;
+    for (i = 0; i < frames; i++) {
+        in1[i] = i < n ? (float)b[2 * i] * (1.0f / 32768.0f) : 0.0f;
+        in2[i] = i < n ? (float)b[2 * i + 1] * (1.0f / 32768.0f) : 0.0f;
+    }
+    return 3;
+}
+static void capture_open(snd_pcm_uframes_t per)
+{
+    snd_pcm_hw_params_t *hw;
+    snd_pcm_uframes_t buf = per * 8u;
+    unsigned rate = (unsigned)opt.rate;
+    int e;
+    if ((e = snd_pcm_open(&cap_h, opt.audio_dev, SND_PCM_STREAM_CAPTURE, SND_PCM_NONBLOCK)) < 0) {
+        hlog("audio: no input on %s (%s)", opt.audio_dev, snd_strerror(e));
+        cap_h = 0;
+        return;
+    }
+    snd_pcm_hw_params_alloca(&hw);
+    snd_pcm_hw_params_any(cap_h, hw);
+    snd_pcm_hw_params_set_access(cap_h, hw, SND_PCM_ACCESS_RW_INTERLEAVED);
+    snd_pcm_hw_params_set_format(cap_h, hw, SND_PCM_FORMAT_S16_LE);
+    snd_pcm_hw_params_set_channels(cap_h, hw, 2);
+    snd_pcm_hw_params_set_rate(cap_h, hw, rate, 0);
+    snd_pcm_hw_params_set_period_size_near(cap_h, hw, &per, 0);
+    snd_pcm_hw_params_set_buffer_size_near(cap_h, hw, &buf);
+    if ((e = snd_pcm_hw_params(cap_h, hw)) < 0) {
+        hlog("audio: the input of %s refuses 16-bit stereo at %u Hz: %s", opt.audio_dev, rate, snd_strerror(e));
+        snd_pcm_close(cap_h);
+        cap_h = 0;
+        return;
+    }
+    if (snd_pcm_link(pcm_h, cap_h) < 0) {          /* (not linkable: it starts now, a few ms ahead) */
+        snd_pcm_prepare(cap_h);
+        snd_pcm_start(cap_h);
+    }
+    in_ok = 1;
+    hlog("audio: input on %s, 2 channels (IN 1 / IN 2)", opt.audio_dev);
+}
 static int alsa_open(void)
 {
     snd_pcm_hw_params_t *hw;
@@ -577,6 +724,8 @@ static int alsa_open(void)
     snd_pcm_sw_params_set_start_threshold(pcm_h, sw, buf);
     snd_pcm_sw_params(pcm_h, sw);
     ((h_time *)vibe_wasm_time())->latency_out = (uint32_t)buf;
+    if (!opt.no_input)
+        capture_open((snd_pcm_uframes_t)opt.period);
     hlog("audio: %s, %u Hz, period %d, buffer %lu (%.1f ms)", opt.audio_dev, rate, opt.period, (unsigned long)buf, 1000.0 * (double)buf / rate);
     return 0;
 }
@@ -588,7 +737,17 @@ static void *audio_alsa(void *u)
     while (!QUIT()) {
         snd_pcm_sframes_t w;
         int off = 0;
+        if (opt.fast && BLOCKS() >= __atomic_load_n(&allow, __ATOMIC_ACQUIRE)) {
+            sched_yield();                         /* (tests with a device that does not wait, ALSA's null: in step) */
+            continue;
+        }
         render(pcm, opt.period);
+        if (lat.want) {
+            snd_pcm_sframes_t d = 0;
+            if (snd_pcm_delay(pcm_h, &d) < 0)
+                d = 0;
+            lat_block(pcm, opt.period, d);
+        }
         while (off < opt.period && !QUIT()) {
             w = snd_pcm_writei(pcm_h, pcm + 2 * off, (snd_pcm_uframes_t)(opt.period - off));
             if (w < 0) {
@@ -605,13 +764,114 @@ static void *audio_alsa(void *u)
             fclose(wav), wav = 0;                    /* (a recording stops by itself after 10 minutes) */
     }
     snd_pcm_drain(pcm_h);
+    if (cap_h)
+        snd_pcm_unlink(cap_h), snd_pcm_close(cap_h);
     return 0;
 }
+#else
+static int capture(float *in1, float *in2, int frames) { (void)in1, (void)in2, (void)frames; return 0; }
 #endif
+
+/* ================================================================ DIN MIDI THRU ================================= */
+/* The DIN port (the board's UART, serial-midi: "Serial MIDI ..."): its OUT is OUT (the firmware), OUT+THRU (the firmware
+ * and what comes in on its IN, merged here) or THRU (its IN alone). The firmware's GLO > MIDI key writes the mode to
+ * midi-thru.cfg in the store (v_glo.c); this answers "din" for lnp-host.caps so it shows the key. On a board with the
+ * hardware THRU (a 74HC157 that hands the IN straight to the OUT, Layout Engineer), --thru-gpio /dev/gpiochipN:LINE
+ * drives its select: 1 = the IN (THRU), 0 = the UART; then THRU needs no copy here. */
+static void thru_gpio_open(void)
+{
+    struct gpio_v2_line_request rq;
+    char dev[256];
+    const char *c = opt.thru_gpio ? strrchr(opt.thru_gpio, ':') : 0;
+    int fd;
+    if (!c || c == opt.thru_gpio || (size_t)(c - opt.thru_gpio) >= sizeof dev)
+        return;
+    snprintf(dev, sizeof dev, "%.*s", (int)(c - opt.thru_gpio), opt.thru_gpio);
+    if ((fd = open(dev, O_RDWR | O_CLOEXEC)) < 0) {
+        hlog("thru: cannot open %s: %s", dev, strerror(errno));
+        return;
+    }
+    memset(&rq, 0, sizeof rq);
+    rq.offsets[0] = (uint32_t)atoi(c + 1);
+    rq.num_lines = 1;
+    rq.config.flags = GPIO_V2_LINE_FLAG_OUTPUT;
+    snprintf(rq.consumer, sizeof rq.consumer, "lnp-midi-thru");
+    if (ioctl(fd, GPIO_V2_GET_LINE_IOCTL, &rq) < 0) {
+        hlog("thru: cannot take line %s: %s", c + 1, strerror(errno));
+        close(fd);
+        return;
+    }
+    close(fd);
+    thru_fd = rq.fd;
+}
+static void thru_gpio_set(int v)
+{
+    struct gpio_v2_line_values lv = { (uint64_t)(v != 0), 1 };
+    if (thru_fd >= 0 && ioctl(thru_fd, GPIO_V2_LINE_SET_VALUES_IOCTL, &lv) < 0)
+        hlog("thru: cannot set the line: %s", strerror(errno));
+}
+static void thru_apply(void);
+static void thru_set(int m)
+{
+    m = m < 0 || m > 2 ? 0 : m;
+    if (m != thru_mode)
+        hlog("DIN OUT: %s", m == 2 ? "THRU" : m == 1 ? "OUT+THRU" : "OUT");
+    thru_mode = m;
+    thru_gpio_set(m == 2);
+    thru_apply();
+}
 
 /* ================================================================ MIDI ========================================== */
 static void midi_drain(void);
 static int midi_in_left;                             /* short messages this poll may still pass (see midi_poll) */
+/* What is down in the firmware and whose it is: a keyboard unplugged, or a controller that stops being the one (channel
+ * 16 changes hands), never lets go itself (Auditor, 21-dic). This flow only */
+static int in_c = -1, in_p = -1;                     /* the ALSA port of the message in hand (-1: a script's) */
+static struct { int16_t c, p; uint8_t dn; } hn[16][128], hs[16], hb[16];   /* notes, sustain (CC 64), the pitch wheel off its centre */
+static uint8_t h16[128];                             /* channel 16's buttons (CC 23, 90-92, 102-115) */
+static void held_note(const uint8_t *m, int n)
+{
+    int st = m[0] & 0xF0, ch = m[0] & 15, on;
+    if (n < 3 || m[0] < 0x80 || m[1] > 127)
+        return;
+    on = m[2] > 0 && st != 0x80;
+    if (st == 0x90 || st == 0x80)
+        hn[ch][m[1]].c = (int16_t)in_c, hn[ch][m[1]].p = (int16_t)in_p, hn[ch][m[1]].dn = (uint8_t)on;
+    else if (st == 0xB0 && m[1] == 64)
+        hs[ch].c = (int16_t)in_c, hs[ch].p = (int16_t)in_p, hs[ch].dn = m[2] >= 64;
+    else if (st == 0xE0)
+        hb[ch].c = (int16_t)in_c, hb[ch].p = (int16_t)in_p, hb[ch].dn = m[1] || m[2] != 64;
+    if (st == 0xB0 && ch == 15 && (m[1] == 23 || (m[1] >= 90 && m[1] <= 92) || (m[1] >= 102 && m[1] <= 115)))
+        h16[m[1]] = (uint8_t)on;
+}
+static void midi_in_bytes(const uint8_t *m, int n);
+static void held_gone(int c, int p)                  /* the port is gone (p < 0: its client) */
+{
+    int ch, k;
+    for (ch = 0; ch < 16; ch++) {
+        uint8_t b[3] = { (uint8_t)(0xB0 | ch), 64, 0 }, e[3] = { (uint8_t)(0xE0 | ch), 0, 64 };
+        for (k = 0; k < 128; k++)
+            if (hn[ch][k].dn && hn[ch][k].c == c && (p < 0 || hn[ch][k].p == p)) {
+                uint8_t o[3] = { (uint8_t)(0x80 | ch), (uint8_t)k, 0 };
+                midi_in_bytes(o, 3);
+            }
+        if (hs[ch].dn && hs[ch].c == c && (p < 0 || hs[ch].p == p))
+            midi_in_bytes(b, 3);
+        if (hb[ch].dn && hb[ch].c == c && (p < 0 || hb[ch].p == p))
+            midi_in_bytes(e, 3);
+    }
+}
+static void held_16(void)                            /* channel 16 is another one's from now on */
+{
+    int k;
+    for (k = 0; k < 128; k++) {
+        uint8_t o[3] = { 0x8F, (uint8_t)k, 0 }, b[3] = { 0xBF, (uint8_t)k, 0 };
+        if (hn[15][k].dn)
+            midi_in_bytes(o, 3);
+        if (h16[k])
+            midi_in_bytes(b, 3);
+    }
+}
 static void midi_in_bytes(const uint8_t *m, int n)   /* one complete message: a SysEx or a short one */
 {
     if (n >= 2 && m[0] == 0xF0) {
@@ -622,15 +882,110 @@ static void midi_in_bytes(const uint8_t *m, int n)   /* one complete message: a 
         }
         return;
     }
+    held_note(m, n);
     if (n >= 1 && m[0] >= 0x80)
         vibe_wasm_event(VIBE_EV_MIDI, 0, 0, 0.0f, m[0] | (n > 1 ? m[1] << 8 : 0) | (n > 2 ? m[2] << 16 : 0)),
             midi_in_left--;
+}
+/* ---- a controller of another make (lnp_ctlr.h): its two ports here, the SMK's contract to the firmware. This flow only.
+ * An SMK in CONTROL that says HELLO goes first: this one's buttons, knobs and pads then rest, its keys still play */
+static int cx_c = -1, cx_p[CTLR_NROLE];                /* its ALSA client and ports; cx_c -1: none, or --ctlr's virtual one */
+static FILE *cx_log;                                   /* --ctlr-log: each message to the device (tests) */
+static uint32_t cx_ms(void) { return (uint32_t)((double)BLOCKS() * opt.period * 1000.0 / opt.rate); }
+static int cx_smk(void);                               /* an SMK is the controller now */
+static void cx_port_send(int role, const uint8_t *b, int n);
+static void cx_dev(void *u, int role, const uint8_t *b, int n)
+{
+    int i;
+    (void)u;
+    if (cx_log) {
+        fprintf(cx_log, "%u %d", (unsigned)cx_ms(), role);
+        for (i = 0; i < n; i++)
+            fprintf(cx_log, " %02x", b[i]);
+        fputc('\n', cx_log);
+    }
+    if (cx_c >= 0)
+        cx_port_send(role, b, n);
+}
+static void pedal_set(int m)                           /* a controller's pedal: GLO > MIDI OPTIONS (v_glo.c), pedal.cfg */
+{
+    m = m == 1;
+    if (m != cx.ped)
+        hlog("PEDAL: %s", m ? "SUSTAIN" : "NEXT BANK");
+    cx.ped = (uint8_t)m;
+}
+static double lat_t_in;                                /* --latency: when the message in hand came (0: not said) */
+static void cx_fw(void *u, const uint8_t *b, int n)
+{
+    (void)u;
+    lat_note_in(b, n, lat_t_in);
+    if ((b[0] == 0xF0 || (b[0] & 15) == 15) && cx_smk())
+        return;
+    midi_in_bytes(b, n);
+}
+static void cx_in(int role, const uint8_t *b, int n)
+{
+    double t = lat.want ? now_s() : 0;
+    ctlr_dev_in(&cx, role, b, n);
+    if (lat.want)
+        lat_layer(now_s() - t, 0);
+}
+static int cx_who(void);                               /* whose channel 16 is: changes when another one takes it */
+static void cx_hand(void)                              /* before each message, and each pass (a HELLO that stops) */
+{
+    static int was = -1;
+    int w = cx_who();
+    if (w != was)
+        was = w, held_16();
+}
+static int cx_err;                                     /* a message did not reach the device: all of it again, soon */
+static uint32_t cx_err_t;
+static void cx_open(const ctlr_profile *p)
+{
+    cx.dev = cx_dev, cx.fw = cx_fw, cx.opt = opt.ctlr_opt, cx.light = opt.ctlr_light;
+    ctlr_open(&cx, p, cx_ms());
+    hlog("controller: %s", p->name);
+}
+static void cx_close(int unplugged)
+{
+    if (!cx.p)
+        return;
+    hlog("controller: %s %s", cx.p->name, unplugged ? "gone" : "let go");
+    ctlr_close(&cx, unplugged);
+    cx_c = -1;
+}
+static void lat_direct(const uint8_t *b, int n)        /* --latency without a sequencer: straight in, as a keyboard's */
+{
+    lat_t_in = now_s();
+    if (cx.p)
+        cx_in(CTLR_KEYS, b, n);
+    else
+        lat_note_in(b, n, lat_t_in), midi_in_bytes(b, n);
 }
 #if LNP_ALSA
 static snd_seq_t *seq;
 static int seq_port;
 static snd_midi_event_t *seq_dec, *seq_enc;
 static lnp_route seq_route;                           /* (main flow only: midi_poll, midi_send) */
+static int cx_smk(void)
+{
+    return seq_route.ctl.c >= 0 && (uint32_t)(now_s() * 1000.0) - seq_route.ctl_ms < 5000u;
+}
+static int cx_who(void) { return cx_smk() ? seq_route.ctl.c << 8 | seq_route.ctl.p : cx.p ? -2 : -1; }
+static void cx_port_send(int role, const uint8_t *b, int n)
+{
+    snd_seq_event_t ev;
+    snd_seq_ev_clear(&ev);
+    if (b[0] == 0xF0)
+        snd_seq_ev_set_sysex(&ev, (unsigned)n, (void *)b);
+    else if (snd_midi_event_encode(seq_enc, b, n, &ev) <= 0 || ev.type == SND_SEQ_EVENT_NONE)
+        return;
+    snd_seq_ev_set_source(&ev, seq_port);
+    snd_seq_ev_set_dest(&ev, (unsigned char)cx_c, (unsigned char)cx_p[role]);
+    snd_seq_ev_set_direct(&ev);
+    if (snd_seq_event_output_direct(seq, &ev) < 0 && !cx_err)
+        cx_err = 1, cx_err_t = cx_ms();
+}
 static void seq_connect_all(void)                     /* every hardware MIDI port, both ways (new ones too: hotplug) */
 {
     snd_seq_client_info_t *ci;
@@ -642,6 +997,8 @@ static void seq_connect_all(void)                     /* every hardware MIDI por
         int c = snd_seq_client_info_get_client(ci);
         if (c == snd_seq_client_id(seq) || c == SND_SEQ_CLIENT_SYSTEM)
             continue;
+        const ctlr_profile *cp = opt.ctlr ? 0 : ctlr_find(snd_seq_client_info_get_name(ci));
+        int cq[CTLR_NROLE] = { -1, -1 }, by_name = 0, np = 0;
         snd_seq_port_info_set_client(pi, c);
         snd_seq_port_info_set_port(pi, -1);
         while (snd_seq_query_next_port(seq, pi) >= 0) {
@@ -651,11 +1008,50 @@ static void seq_connect_all(void)                     /* every hardware MIDI por
                 continue;                          /* (hardware only: no loops through software ports) */
             if ((cap & SND_SEQ_PORT_CAP_READ) && (cap & SND_SEQ_PORT_CAP_SUBS_READ))
                 snd_seq_connect_from(seq, seq_port, c, p);
-            if ((cap & SND_SEQ_PORT_CAP_WRITE) && (cap & SND_SEQ_PORT_CAP_SUBS_WRITE))
-                snd_seq_connect_to(seq, seq_port, c, p);
+            if (cp) {                                  /* (heard, but not one of the firmware's MIDI outs: its lights' */
+                if (cp->ctl_port && strstr(snd_seq_port_info_get_name(pi), cp->ctl_port))   /* port would play them) */
+                    cq[CTLR_CTL] = p, by_name = 1;
+                else if (np == 1 && !by_name && cp->ctl_port)
+                    cq[CTLR_CTL] = p;
+                if (np++ == 0)
+                    cq[CTLR_KEYS] = p;
+                continue;
+            }
+            if (din_c < 0 && !strncmp(snd_seq_port_info_get_name(pi), "Serial MIDI", 11))
+                din_c = c, din_p = p, hlog("DIN MIDI: port %d:%d (%s)", c, p, snd_seq_port_info_get_name(pi));
+            if ((cap & SND_SEQ_PORT_CAP_WRITE) && (cap & SND_SEQ_PORT_CAP_SUBS_WRITE) &&
+                !(c == din_c && p == din_p && thru_mode == 2))
+                snd_seq_connect_to(seq, seq_port, c, p);   /* (DIN in THRU: the firmware's MIDI not on it) */
+        }
+        if (cp && !cx.p && cq[CTLR_KEYS] >= 0 && cq[CTLR_KEYS] != cq[CTLR_CTL] && (cq[CTLR_CTL] >= 0 || !cp->ctl_port)) {
+            cx_c = c, cx_p[CTLR_KEYS] = cq[CTLR_KEYS], cx_p[CTLR_CTL] = cp->ctl_port ? cq[CTLR_CTL] : cq[CTLR_KEYS];
+            hlog("controller: client %d, keys port %d, lights port %d", c, cx_p[CTLR_KEYS], cx_p[CTLR_CTL]);
+            cx_open(cp);
         }
     }
 }
+static void thru_apply(void)
+{
+    if (!seq || din_c < 0)
+        return;
+    if (thru_mode == 2)
+        snd_seq_disconnect_to(seq, seq_port, din_c, din_p);
+    else
+        snd_seq_connect_to(seq, seq_port, din_c, din_p);
+}
+static void thru_copy(const snd_seq_event_t *in)  /* what came in on the DIN IN, out on the DIN OUT (not the hardware's) */
+{
+    snd_seq_event_t ev;
+    if (din_c < 0 || in->source.client != din_c || in->source.port != din_p ||
+        !(thru_mode == 1 || (thru_mode == 2 && thru_fd < 0)))
+        return;
+    ev = *in;
+    snd_seq_ev_set_source(&ev, seq_port);
+    snd_seq_ev_set_dest(&ev, (unsigned char)din_c, (unsigned char)din_p);
+    snd_seq_ev_set_direct(&ev);
+    snd_seq_event_output_direct(seq, &ev);
+}
+static void lat_open(void);
 static int midi_open(void)
 {
     if (snd_seq_open(&seq, "default", SND_SEQ_OPEN_DUPLEX, SND_SEQ_NONBLOCK) < 0) {
@@ -671,8 +1067,68 @@ static int midi_open(void)
     snd_midi_event_new(4096, &seq_enc);
     snd_midi_event_no_status(seq_dec, 1);
     lnp_route_init(&seq_route);
+    lat_open();
     seq_connect_all();
     return 0;
+}
+/* --latency: ALSA stamps what comes in with a queue's time; the notes it plays itself come from a client of their own */
+static int lat_q = -1, lat_client = -1, lat_port;
+static snd_seq_t *lat_seq;
+static void lat_open(void)
+{
+    snd_seq_port_info_t *pi;
+    if (!lat.want || !seq)
+        return;
+    snd_seq_port_info_alloca(&pi);
+    if ((lat_q = snd_seq_alloc_queue(seq)) >= 0 && snd_seq_get_port_info(seq, seq_port, pi) >= 0) {
+        snd_seq_port_info_set_timestamping(pi, 1);
+        snd_seq_port_info_set_timestamp_real(pi, 1);
+        snd_seq_port_info_set_timestamp_queue(pi, lat_q);
+        if (snd_seq_set_port_info(seq, seq_port, pi) < 0)
+            lat_q = -1;
+        snd_seq_control_queue(seq, lat_q, SND_SEQ_EVENT_START, 0, 0);
+        snd_seq_drain_output(seq);
+    }
+    if (!lat.live && snd_seq_open(&lat_seq, "default", SND_SEQ_OPEN_OUTPUT, 0) >= 0) {
+        snd_seq_set_client_name(lat_seq, "LIVEnPERF latency");
+        lat_client = snd_seq_client_id(lat_seq);
+        lat_port = snd_seq_create_simple_port(lat_seq, "notes", SND_SEQ_PORT_CAP_READ, SND_SEQ_PORT_TYPE_APPLICATION);
+    }
+}
+static double lat_stamp(const snd_seq_event_t *ev)     /* when the kernel had it, in now_s()'s time (0: unknown) */
+{
+    snd_seq_queue_status_t *qs;
+    const snd_seq_real_time_t *t;
+    double age;
+    if (!lat.want || lat_q < 0 || ev->queue != lat_q || (ev->flags & SND_SEQ_TIME_STAMP_MASK) != SND_SEQ_TIME_STAMP_REAL) {
+        lat.nostamp = 1;
+        return 0;
+    }
+    snd_seq_queue_status_alloca(&qs);
+    if (snd_seq_get_queue_status(seq, lat_q, qs) < 0)
+        return 0;
+    t = snd_seq_queue_status_get_real_time(qs);
+    age = (double)t->tv_sec - ev->time.time.tv_sec + ((double)t->tv_nsec - ev->time.time.tv_nsec) * 1e-9;
+    return now_s() - (age > 0 ? age : 0);
+}
+static void lat_send(const uint8_t *b, int n)
+{
+    snd_seq_event_t ev;
+    (void)n;
+    if (!lat_seq) {
+        lat.nostamp = 1, lat_t_in = 0;
+        lat_direct(b, n);
+        return;
+    }
+    snd_seq_ev_clear(&ev);
+    if ((b[0] & 0xF0) == 0x90)
+        snd_seq_ev_set_noteon(&ev, 0, b[1], b[2]);
+    else
+        snd_seq_ev_set_noteoff(&ev, 0, b[1], b[2]);
+    snd_seq_ev_set_source(&ev, lat_port);
+    snd_seq_ev_set_dest(&ev, snd_seq_client_id(seq), seq_port);
+    snd_seq_ev_set_direct(&ev);
+    snd_seq_event_output_direct(lat_seq, &ev);
 }
 /* The firmware's MIDI queue (256 messages) is emptied by the audio, a block at a time, and drops what does not fit.
  * So a poll passes at most MIDI_PER_BLOCK short messages per audio block rendered since the last one; the rest waits
@@ -686,6 +1142,7 @@ static int midi_in_budget(void)                       /* 1: this poll may read; 
         midi_blk = b, midi_in_left = MIDI_PER_BLOCK;
     return midi_in_left > 0;
 }
+static int map_take(const uint8_t *m, int n);          /* --map (below) */
 static void midi_poll(void)
 {
     snd_seq_event_t *ev;
@@ -695,8 +1152,25 @@ static void midi_poll(void)
             seq_connect_all();
             continue;
         }
+        thru_copy(ev);
         if (ev->type == SND_SEQ_EVENT_PORT_EXIT || ev->type == SND_SEQ_EVENT_CLIENT_EXIT) {
+            int gc = ev->data.addr.client, gp = ev->type == SND_SEQ_EVENT_PORT_EXIT ? ev->data.addr.port : -1;
+            if (cx.p && gc == cx_c)
+                cx_close(1);
+            held_gone(gc, gp);
             lnp_route_gone(&seq_route, ev->data.addr.client, ev->type == SND_SEQ_EVENT_PORT_EXIT ? ev->data.addr.port : -1);
+            cx_hand();
+            if (gp < 0 && !cx.p)
+                seq_connect_all();                     /* (another one of its kind, plugged in all along) */
+            continue;
+        }
+        lat_t_in = lat_stamp(ev);
+        in_c = ev->source.client, in_p = ev->source.port;
+        cx_hand();
+        if (cx.p && (ev->source.client == cx_c || ev->source.client == lat_client)) {   /* the controller's: through its profile */
+            long n = ev->type == SND_SEQ_EVENT_SYSEX ? 0 : snd_midi_event_decode(seq_dec, b, sizeof b, ev);
+            if (n > 0)
+                cx_in(ev->source.client == cx_c && cx_p[CTLR_CTL] == ev->source.port ? CTLR_CTL : CTLR_KEYS, b, (int)n);
             continue;
         }
         if (ev->type == SND_SEQ_EVENT_SYSEX) {
@@ -712,7 +1186,7 @@ static void midi_poll(void)
                 if (n <= (int)sizeof b) {         /* (a whole one from another sender, e.g. the SMK's HELLO, passes */
                     memcpy(b, d, (size_t)n);      /*  without breaking the one being joined) */
                     lnp_route_in(&seq_route, b, n, ev->source.client, ev->source.port, (uint32_t)(now_s() * 1000.0));
-                    midi_in_bytes(b, n);
+                    cx_hand(), midi_in_bytes(b, n);
                 }
                 continue;
             }
@@ -731,7 +1205,7 @@ static void midi_poll(void)
             if (sx[sx_n - 1] == 0xF7) {
                 memcpy(b, sx, (size_t)sx_n);
                 lnp_route_in(&seq_route, b, sx_n, ev->source.client, ev->source.port, (uint32_t)(now_s() * 1000.0));
-                midi_in_bytes(b, sx_n);
+                cx_hand(), midi_in_bytes(b, sx_n);
                 sx_n = 0;
             }
             continue;
@@ -739,8 +1213,10 @@ static void midi_poll(void)
         {
             long n = snd_midi_event_decode(seq_dec, b, sizeof b, ev);
             if (n > 0 && lnp_route_ch_ok(&seq_route, b, (int)n, ev->source.client, ev->source.port,
-                                         (uint32_t)(now_s() * 1000.0)))   /* (channel 16 while hosted: the SMK's port only) */
-                midi_in_bytes(b, (int)n);
+                                         (uint32_t)(now_s() * 1000.0)) &&  /* (channel 16 while hosted: the SMK's port only) */
+                !(cx.p && !cx_smk() && b[0] >= 0x80 && b[0] < 0xF0 && (b[0] & 15) == 15) &&   /* (or the other controller's) */
+                !map_take(b, (int)n))
+                lat_note_in(b, (int)n, lat_t_in), midi_in_bytes(b, (int)n);
         }
     }
 }
@@ -768,7 +1244,12 @@ static void midi_send(const uint8_t *b, int n)
     snd_seq_event_output_direct(seq, &ev);
 }
 #else
+static int cx_smk(void) { return 0; }
+static int cx_who(void) { return cx.p ? -2 : -1; }
+static void cx_port_send(int role, const uint8_t *b, int n) { (void)role; (void)b; (void)n; }
 static void midi_send(const uint8_t *b, int n) { (void)b; (void)n; }
+static void lat_send(const uint8_t *b, int n) { lat.nostamp = 1; lat_direct(b, n); }
+static void thru_apply(void) {}
 #endif
 static uint64_t midi_out_count;
 static FILE *midi_log;                                 /* --midi-log: each message out, before routing (tests) */
@@ -789,7 +1270,8 @@ static void midi_drain(void)                           /* the firmware's MIDI ou
         if (m->st == 0xF0 && m->len == 0) {
             if (midi_log)
                 midi_log_line(q->sysex, (int)q->sysex_len);
-            midi_send(q->sysex, (int)q->sysex_len);
+            if (cx_smk() || !ctlr_fw_in(&cx, q->sysex, (int)q->sysex_len))
+                midi_send(q->sysex, (int)q->sysex_len);
             __atomic_store_n(&q->sysex_len, 0u, __ATOMIC_RELEASE);
         } else {
             uint8_t b[3] = { m->st, m->d1, m->d2 };
@@ -1011,7 +1493,7 @@ static int map_take(const uint8_t *m, int n)           /* 1 = it was a mapped co
 
 /* ================================================================ scripted events (tests) ======================= */
 /* --script: lines "<ms> <what> ...": "midi 90 3c 64", "btn <NAME> 1|0", "enc <NAME> <detents>", "touch <x> <y>",
- * "sysex f0 .. f7", "shot <file.ppm>", "save", "quit". Times are milliseconds of audio (blocks rendered). */
+ * "sysex f0 .. f7", "shot <file.ppm>", "save", "quit", "dev 0|1 b0 73 7f" (--ctlr: from its keys' or controls' port). Times are milliseconds of audio (blocks rendered). */
 typedef struct { double ms; char line[600]; } sc_line;
 static sc_line *sc;
 static int nsc, sc_at;
@@ -1055,7 +1537,14 @@ static void script_run(void)
         if (sscanf(l, "%15s %n", w, &k) < 1)
             continue;
         l += k;
-        if (!strcmp(w, "midi") || !strcmp(w, "sysex")) {
+        if (!strcmp(w, "dev") && sscanf(l, "%d%n", &v, &k) == 1) {   /* (--ctlr: from the device's port, 0 keys, 1 controls) */
+            int n = 0;
+            unsigned u;
+            l += k;
+            while (n < 300 && sscanf(l, "%x%n", &u, &k) == 1)
+                b[n++] = (uint8_t)u, l += k;
+            cx_in(v != 0, b, n);
+        } else if (!strcmp(w, "midi") || !strcmp(w, "sysex")) {
             int n = 0;
             unsigned u;
             while (n < 300 && sscanf(l, "%x%n", &u, &k) == 1)
@@ -1142,18 +1631,56 @@ static void sdl_show(const uint16_t *px)
 }
 #endif
 
+/* --load: what the battery must stand. Two chords of eight notes by turns, one always sounding (a cut is heard), and on a
+ * controller every pad and button full (again each second: the firmware paints its own over them) */
+static void load_run(double t)                         /* (t: seconds of audio) */
+{
+    static const uint8_t N[2][8] = { { 36, 48, 55, 60, 64, 67, 72, 76 }, { 41, 53, 57, 62, 65, 69, 74, 77 } };
+    static double next;
+    static int turn;
+    int i;
+    if (t < next)
+        return;
+    next = t + 1.0;
+    for (i = 0; i < 8; i++) {                          /* (the new one first: the sound never stops) */
+        uint8_t on[3] = { 0x90, N[turn][i], 100 };
+        midi_in_bytes(on, 3);
+    }
+    for (i = 0; i < 8; i++) {
+        uint8_t off[3] = { 0x80, N[!turn][i], 0 };
+        midi_in_bytes(off, 3);
+    }
+    turn = !turn;
+    if (!cx.p)
+        return;
+    for (i = 0; i < cx.p->npad; i++)
+        cx.p->pad(&cx, i, 255, 255, 255);
+    for (i = 0; i < cx.p->nled; i++)
+        if (cx.p->led[i].id < CTLR_LPAD)
+            cx.p->button(&cx, cx.p->led[i].id, 3);
+}
+
 /* ================================================================ main ========================================== */
 static void usage(void)
 {
     fputs("lnp-host: LIVEnPERF without Sven's host (built with the VIBE FM SDK)\n"
           "  --data DIR        files (store/, media/), default ./lnp-data\n"
           "  --audio DEV       ALSA device (default, hw:1, plughw:UGREEN...), or none (no device)\n"
+          "  --no-input        do not open the card's capture side (IN 1 / IN 2 for RECORD SAMPLE; on by default)\n"
           "  --rate HZ --period N --periods N   48000 / 128 / 2\n"
           "  --fb /dev/fbN     the SPI display (RGB565)      --touch /dev/input/eventN [--touch-swap --touch-inv-x --touch-inv-y]\n"
           "  --window          a window on a PC (SDL)        --map FILE   controller map\n"
           "  --seconds N  --fast  --wav FILE  --script FILE  --shot FILE.ppm  --midi-log FILE   (tests)\n"
           "  --power-key /dev/input/eventN   KEY_POWER held 2 s: save, exit 76 (the service switches off)\n"
           "  --cpu N           audio and control on core N (as on the FM-1: the audio interrupts, never runs beside)\n"
+          "  --thru-gpio /dev/gpiochipN:LINE   the DIN MIDI hardware THRU's select (1 = IN to OUT), as GLO > MIDI asks\n"
+          "  --ctlr off        no controller profiles (lnp_ctlr.h: a Launchkey MK4 as the SMK-37); by default on when connected\n"
+          "  --ctlr ID  --ctlr-log FILE   a virtual one, played by --script's \"dev\"; what it is sent (tests)\n"
+          "  --ctlr-opt N      Launchkey: 1 the pads in DAW mode (any colour), not Drum (pressure); 2 the lights by brightness; 3 both\n"
+          "  --ctlr-light N    Launchkey: its lights at most this bright, 1-100 % (less current from a battery; the unit keeps it)\n"
+          "  --latency N       N notes of its own, from the note to the sound, then quits (lnp_latency.h)\n"
+          "  --latency-live N  the same with the notes played on a keyboard    --latency-out FILE   added to it\n"
+          "  --load            the most current it takes: chords without end, every light on (LNP_TEST=power)\n"
           "  --no-rt  -v\n", stderr);
 }
 int main(int argc, char **argv)
@@ -1174,15 +1701,25 @@ int main(int argc, char **argv)
         else if (ARG("--touch")) opt.touch_dev = v;
         else if (ARG("--map")) opt.map = v;
         else if (ARG("--cpu")) opt.cpu = atoi(v);
+        else if (ARG("--thru-gpio")) opt.thru_gpio = v;
         else if (ARG("--power-key")) opt.key_dev = v;
         else if (ARG("--seconds")) opt.seconds = atoi(v);
         else if (ARG("--wav")) opt.wav = v;
         else if (ARG("--script")) opt.script = v;
         else if (ARG("--shot")) opt.shot = v;
         else if (ARG("--midi-log")) opt.midi_log = v;
+        else if (ARG("--ctlr")) opt.ctlr = v;
+        else if (ARG("--ctlr-opt")) opt.ctlr_opt = atoi(v);
+        else if (ARG("--ctlr-light")) opt.ctlr_light = atoi(v);
+        else if (ARG("--ctlr-log")) opt.ctlr_log = v;
+        else if (ARG("--latency")) lat.want = atoi(v);
+        else if (ARG("--latency-live")) lat.want = atoi(v), lat.live = 1;
+        else if (ARG("--latency-out")) opt.latency_out = v;
         else if (!strcmp(a, "--fast")) opt.fast = 1;
+        else if (!strcmp(a, "--load")) opt.load = 1, opt.ctlr_light = 100;
         else if (!strcmp(a, "--window")) opt.window = 1;
         else if (!strcmp(a, "--no-rt")) opt.rt = 0;
+        else if (!strcmp(a, "--no-input")) opt.no_input = 1;
         else if (!strcmp(a, "--touch-swap")) opt.touch_swap = 1;
         else if (!strcmp(a, "--touch-inv-x")) opt.touch_inv_x = 1;
         else if (!strcmp(a, "--touch-inv-y")) opt.touch_inv_y = 1;
@@ -1196,6 +1733,7 @@ int main(int argc, char **argv)
         usage();
         return 2;
     }
+    lat.want = lat.want < 0 || opt.fast ? 0 : lat.want > LAT_MAX ? LAT_MAX : lat.want;   /* (in real time only) */
     signal(SIGINT, on_sig);
     signal(SIGTERM, on_sig);
     if (opt.rt && mlockall(MCL_CURRENT | MCL_FUTURE) && opt.verbose)
@@ -1219,6 +1757,18 @@ int main(int argc, char **argv)
         hlog("midi-log: cannot write %s", opt.midi_log);
         return 2;
     }
+    if (opt.ctlr_log && !(cx_log = fopen(opt.ctlr_log, "w"))) {
+        hlog("ctlr-log: cannot write %s", opt.ctlr_log);
+        return 2;
+    }
+    if (opt.ctlr && strcmp(opt.ctlr, "off")) {
+        const ctlr_profile *p = ctlr_by_id(opt.ctlr);
+        if (!p) {
+            hlog("ctlr: no profile %s", opt.ctlr);
+            return 2;
+        }
+        cx_open(p);
+    }
 #if LNP_ALSA
     use_alsa = strcmp(opt.audio_dev, "none") != 0;
     if (use_alsa && alsa_open())
@@ -1241,6 +1791,16 @@ int main(int argc, char **argv)
 #endif
     pin_cpu();
     hlog("SDK protocol %d, %d flow(s), %d Hz, block %d, data %s", vibe_sdk_version(), vibe_wasm_flows(), opt.rate, opt.period, opt.data);
+    thru_gpio_open();                                  /* DIN OUT: the mode the firmware left (it reads it too) */
+    {
+        uint8_t m = 0;
+        if (vibe_host_store(0, "midi-thru.cfg", 13, &m, 1) == 1)
+            thru_set(m);
+        else
+            thru_gpio_set(0);
+        if (vibe_host_store(0, "pedal.cfg", 9, &m, 1) == 1)
+            pedal_set(m);
+    }
     vibe_wasm_init((float)opt.rate);
 #if LNP_ALSA
     if (use_alsa)
@@ -1281,6 +1841,19 @@ int main(int argc, char **argv)
             script_run();
         midi_drain();
         t = now_s();
+        in_c = in_p = -1;
+        cx_hand();
+        if (cx_err && cx_ms() - cx_err_t >= 500u)
+            cx_err = 0, cx.paint = 1;
+        if (cx.p) {
+            double c = lat.want ? now_s() : 0;
+            ctlr_tick(&cx, cx_ms());
+            if (lat.want)
+                lat_layer(now_s() - c, 1);
+        }
+        lat_pass(lat_send);
+        if (opt.load)
+            load_run((double)BLOCKS() * opt.period / opt.rate);
         if (t >= t_frame || opt.fast) {                /* a picture every 15 ms, as the FM-1's main loop wants it */
             const uint16_t *px = vibe_wasm_draw();
             show(px);
@@ -1322,7 +1895,14 @@ int main(int argc, char **argv)
         if (opt.seconds && (double)BLOCKS() * opt.period >= (double)opt.seconds * opt.rate)
             SET_QUIT();
     }
+    if (cx.p)
+        lat.profile = cx.p->name;
+    cx_close(0);                                       /* (its own mode back, nothing left held) */
+    if (cx_log)
+        fclose(cx_log);
     pthread_join(at, 0);
+    if (lat.want)
+        lat_report(opt.latency_out);
     vibe_wasm_event(VIBE_EV_SAVE, 0, 0, 0.0f, 0);      /* (the firmware keeps its state, as before a VIBE switches off) */
     if (opt.shot)
         save_png_ppm(opt.shot, vibe_wasm_draw());

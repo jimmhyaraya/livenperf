@@ -26,3 +26,5 @@ tsan-known.supp fails the run; each line there names its owner (the VIBE SDK, Po
 Known failures (QA_KNOWN in run.sh): none. Take one in only while its owner fixes it, and say so here.
 Fixed: burst2 (L1, more than ~250 MIDI messages in one pass left notes sounding): vq 4096 in livenperf.c (PR 36).
 Fixed: editor (L2, 200 requests in one pass) and sxpieces (a SysEx in pieces): lnp_linux.c in PR 29.
+Scenario "launchkey" (21-dic-2026): a Novation Launchkey MK4 as the controller (targets/linux/lnp_ctlr.h), two ports with the
+same name, plugged in and out, with a second keyboard and with an SMK in CONTROL, which goes first.

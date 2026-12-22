@@ -52,7 +52,7 @@ static void vu_band(const char *t)                 /* the line under the header:
 static void vu_msg(const char *ask)             /* (UX Expert: one place for a message in the whole VIBE, 263 over the
                                                 * F row; one at a time, the question of the screen first) */
 {
-    const char *m = ask && *ask ? ask : ui.msg_t && vs_msg_ok() ? ui.msg : 0;
+    const char *m = ask && *ask ? ask : ui.msg_t && !vs_vol && vs_msg_ok() ? ui.msg : 0;
     if (!m)
         return;
     vg_rect(0, 263, 480, 17, 0xFFFFFF);
@@ -393,7 +393,7 @@ static int vu_event(const vibe_event *e)           /* SEND TO's KNOB 2 (WHERE), 
                                         e->id == VB_RIGHT)) ||
          (e->type == VIBE_EV_ENCODER && (e->id == VE_A || e->id == VE_B)))) {
         if (e->type == VIBE_EV_BUTTON && e->down)  /* (QA VB-17) a USER name open: nothing else closes it unsaid */
-            ui_message("RETURN: OUT  DATA: SAVE");
+            ui_message(v_left_on() ? "HOME: OUT  SAVE: STORE" : "RETURN: OUT  DATA: SAVE");
         return 1;
     }
     /* (QA VB-15 was here: DATA, the track, blocked in PUT ON / SEND TO. Core 2.0.1 2d51d0f: DATA off STAGE is KNOB 1,

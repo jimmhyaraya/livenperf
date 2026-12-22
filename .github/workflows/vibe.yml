@@ -9,7 +9,7 @@ name: vibe
 on:
   push:
     branches-ignore: ['release/v*', 'release-check']   # (2.0-A A6: there release.yml calls this file, one run)
-    paths: ['targets/vibe/**', 'targets/i18n/**', 'tests/lnp_mt_test.c', 'tests/editor_host.c', 'assets/**', 'tools/gen_*.py', 'firmware/hal/**', 'tools/build_vibe.sh', 'web/emu/livenperf_web.c', 'targets/host/**', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml', '.github/requirements-vibe.txt']
+    paths: ['targets/vibe/**', 'targets/i18n/**', 'tests/lnp_mt_test.c', 'tests/editor_host.c', 'assets/**', 'tools/gen_*.py', 'firmware/hal/**', 'tools/build_vibe.sh', 'tools/build_ctlr_page.sh', 'targets/linux/web/**', 'targets/linux/lnp_ctlr.h', 'targets/linux/ctlr/**', 'web/emu/livenperf_web.c', 'targets/host/**', 'firmware/src/**', 'tests/hostsim.c', '.github/workflows/vibe.yml', '.github/requirements-vibe.txt']
     tags: ['vibe-v*']
   workflow_dispatch:
   workflow_call:                 # (2.0-A A6) release.yml: the VIBE in the same run as the FM-1, Pro and Elite
@@ -57,6 +57,8 @@ jobs:
           node targets/vibe/tests/io_focus.mjs build/vibe/livenperf.wasm
           VIBE_SDK=/tmp/vibe-sdk node targets/vibe/tests/ctlh_bridge.mjs build/vibe/livenperf.wasm
           node targets/vibe/tests/midi_burst.mjs build/vibe/livenperf.wasm
+      - name: The page with a Launchkey in Chrome (it builds; targets/linux/web/test.cjs needs a browser)
+        run: ZIG=/tmp/zig sh tools/build_ctlr_page.sh
       - name: The core on two threads under ThreadSanitizer (lnp_mt.h, as the VIBE host and lnp-host run it)
         run: |
           for v in "" -DLNP_MT_SPIN; do   # Linux's mutex with priority inheritance, then the spin lock (the VIBE host)

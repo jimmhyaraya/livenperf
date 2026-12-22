@@ -656,3 +656,6 @@ HOME: OUT  SAVE: STORE	1:466	a controller with its own HOME and SAVE (Port)
 HOLD SAVE TO SAVE	1:466	a controller with its own HOME and SAVE (Port)
 DRUM SOUND: SELECT DR	1:466	a controller with its own HOME and SAVE (Port)
 SELECT T1, T2 OR T3	1:466	a controller with its own HOME and SAVE (Port)
+PEDAL@KEY	1:70	GLO > MIDI OPTIONS: the key of a controller's pedal
+SUSTAIN@KEY	0:74	GLO > MIDI OPTIONS: the key of a controller's pedal
+NEXT BANK	0:74	GLO > MIDI OPTIONS: the key of a controller's pedal

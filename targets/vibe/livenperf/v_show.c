@@ -79,7 +79,7 @@ static void vw_pick_draw(void)
             vw_tag(x + VW_PW - 26, y + 3, h, off);
     }
     vs_keys();
-    if (ui.msg_t && vs_msg_ok()) {                 /* (QA VB-25) over the title, not over the cells' fourth row */
+    if (ui.msg_t && !vs_vol && vs_msg_ok()) {                 /* (QA VB-25) over the title, not over the cells' fourth row */
         vg_rect(0, 42, 440, 24, 0xFFFFFF);
         vg_text(ui.msg, 220, 46, VG_BOLD, 0x000000, VG_CENTER);
     }
@@ -145,7 +145,7 @@ static void vw_list_draw(void)
         else if (nx)
             vg_text("NEXT", 468, y + 11, VG_BOLD, ((v_sn_ms / 400u) & 1u) ? VS_GR : VS_DIM, VG_RIGHT);
     }
-    vs_knobs();
+    vs_knobs(VW_LY + VW_LROWS * VW_LH + 4);        /* (under the rows: STAGE's own place is over the third one) */
     vs_keys();
     vn_msg();
     vw_ring();

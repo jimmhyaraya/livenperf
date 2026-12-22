@@ -45,7 +45,7 @@ static void vn_keys_draw(const vs_key *K, const char *const sub[6], uint32_t dea
 }
 static void vn_msg(void)
 {
-    if (ui.msg_t && vs_msg_ok()) {
+    if (ui.msg_t && !vs_vol && vs_msg_ok()) {
         vg_rect(0, 263, 480, 17, 0xFFFFFF);
         vg_text(ui.msg, 240, 263, VG_BOLD, 0x000000, VG_CENTER);
     }

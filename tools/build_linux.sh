@@ -23,4 +23,5 @@ $CC $CF -c -o "$T/vibe_sdk.o" "$SDK/sdk/src/vibe_sdk.c"
 $CC $CF -c -o "$T/vibe_font.o" "$SDK/sdk/src/vibe_font.c"
 $CC $CF -Wall $HF -c -o "$T/lnp_linux.o" targets/linux/lnp_linux.c
 $CC -o "$OUT/lnp-host" "$T"/*.o $LIBS
+$CC $CF -Wall $HF -o "$OUT/lnp-ping" targets/linux/lnp_ping.c $LIBS
 echo "linux: $OUT/lnp-host (ALSA=$ALSA SDL=$SDL $CC)"
