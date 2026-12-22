@@ -4,7 +4,7 @@ Protocol version 1, LIVEnPERF firmware 2.4 and later, M-VAVE SMK-37 Pro and Elit
 
 <!-- SPDX-License-Identifier: GPL-3.0-only OR MIT -->
 Copyright (c) 2026 ARAMAR SpA. This document and the test page in this folder may be used under the GPL-3.0 or the
-MIT license, at your choice ([text](https://github.com/jimmhyaraya/livenperf/blob/livenperf/LICENSING-APP.txt)). The
+MIT license, at your choice ([license text](https://github.com/jimmhyaraya/livenperf/blob/livenperf/LICENSING-APP.txt)). The
 LIVEnPERF firmware is GPL-3.0 only.
 
 In CONTROL mode the SMK-37 running LIVEnPERF makes no sound. It sends what its keys, pads, knobs,
@@ -202,7 +202,7 @@ percentage by themselves. A host can say what the control actually does:
   one moved in the past 2 seconds, so automation for other controls does not take over the screen.
 - `value`: 0 to 127, the position in the parameter's own range, for the bar.
 - `flags`: bit 0 = bipolar (the bar fills from the centre, ends shown as −100% and +100%).
-- `NAME|TEXT`: up to 20 characters. The name (up to 12) replaces the control's; the text (up to 12)
+- `NAME|TEXT`: up to 20 characters. The name (up to 12) replaces the control's; the text (up to 11)
   replaces the percentage. `CUTOFF|1.2 KHZ` shows both; `CUTOFF` alone shows the name and the
   percentage; `|-6 DB` keeps the control's name.
 

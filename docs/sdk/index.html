@@ -4,26 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Controller test</title>
-<!-- SPDX-License-Identifier: GPL-3.0-only OR MIT (LICENSING-APP.txt). LIVEnPERF Controller: a test host for the SMK-37 in CONTROL mode
-     (web/sdk/PROTOCOL.md), in the browser with Web MIDI. One file, no libraries.
-     Copyright (C) 2026 ARAMAR SpA -->
+<!-- SPDX-License-Identifier: GPL-3.0-only OR MIT (LICENSING-APP.txt)
+     Copyright (C) 2026 ARAMAR SpA
+     LIVEnPERF Controller: a test host for the SMK-37 in CONTROL mode
+     (web/sdk/PROTOCOL.md), in the browser with Web MIDI. One file, no libraries. -->
 <style>
 :root{--bg:#f6f7f9;--panel:#fff;--ink:#16181d;--mute:#5d6470;--line:#d9dde3;--acc:#ff7a1a;--acc2:#2a7fff;--ok:#1d9a5b;--warn:#c4472b;--chip:#eef0f3}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111317;--panel:#1a1d23;--ink:#eceef2;--mute:#9aa2ae;--line:#2c3139;--acc:#ff8a33;--acc2:#5c9dff;--ok:#3cc07c;--warn:#ff7a5c;--chip:#242830}}
 :root[data-theme="dark"]{--bg:#111317;--panel:#1a1d23;--ink:#eceef2;--mute:#9aa2ae;--line:#2c3139;--acc:#ff8a33;--acc2:#5c9dff;--ok:#3cc07c;--warn:#ff7a5c;--chip:#242830}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
 header h1{font-size:16px;margin:0 12px 0 0}
-main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
 section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 10px}
 button,select,input{font:inherit;color:inherit}
 button{background:var(--chip);border:1px solid var(--line);border-radius:7px;padding:6px 10px;cursor:pointer}
 button.primary{background:var(--acc);border-color:var(--acc);color:#fff}
 button:disabled{opacity:.5;cursor:default}
-select,input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px;max-width:100%}
-label{display:inline-flex;gap:6px;align-items:center;margin:2px 10px 2px 0}
+select,input[type=text],input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px;min-width:0;max-width:100%}
+label{max-width:100%;display:inline-flex;gap:6px;align-items:center;margin:2px 10px 2px 0}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 .pill{padding:3px 9px;border-radius:99px;background:var(--chip);color:var(--mute);font-size:12px}
 .pill.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
@@ -74,7 +76,9 @@ a{color:var(--acc2)}
   <section>
     <h2>Faders and wheels</h2>
     <div class="grid8" id="faders"></div>
-    <div class="row"><button id="bWheels">Calibrate wheels (09)</button></div>
+    <div class="row"><button id="bWheels" disabled>Calibrate wheels (09)</button></div>
+    <div class="row" id="wAsk" hidden><span>The SMK leaves its CONTROL screen, sends nothing until the steps end, and its wheel calibration is replaced.</span>
+      <button id="bWheelsGo" class="primary">Calibrate</button><button id="bWheelsNo">Cancel</button></div>
   </section>
   <section>
     <h2>Pads</h2>
@@ -109,10 +113,10 @@ a{color:var(--acc2)}
     <div class="row"><label>Id <select id="sVid"></select></label><label>Value <input type="number" id="nVv" min="0" max="127" value="64" style="width:70px"></label>
       <label><input type="checkbox" id="cBip"> bipolar</label></div>
     <div class="row"><label>Name|Text <input type="text" id="tVt" maxlength="20" value="CUTOFF|1.2 KHZ"></label><button id="bVal">Send (0A)</button></div>
+    <p class="note">Taken only for the control the SMK shows: move it, then send within 2 s.</p>
     <h2 style="margin-top:14px">Title</h2>
     <div class="row"><label>Name <input type="text" id="tName" maxlength="12" value="LIVEnPERF"></label><button id="bName">Send (0C)</button></div>
     <p class="note">The SMK shows "Name Controls" at the top. Sent with every refresh.</p>
-    <p class="note">Taken only for the control the SMK shows: move it, then send within 2 s.</p>
   </section>
   <section class="wide">
     <h2>Log</h2>
@@ -152,6 +156,11 @@ function sx(cmd, data, quiet) {
   out.send(m, sxAt);
   sxAt += 10;
   if (!quiet) log("out", hex(m));
+}
+/* a number box, held to its own limits (empty or not a number: the default); the box shows what is sent */
+function num(id, def) {
+  const e = $(id), v = e.value.trim() === "" || !Number.isFinite(+e.value) ? def : Math.round(+e.value);
+  return +(e.value = Math.max(+e.min, Math.min(+e.max, v)));
 }
 const ascii = s => Array.from(s.slice(0, 20), c => { const n = c.charCodeAt(0); return n >= 32 && n <= 126 ? n : 63; });
 
@@ -197,21 +206,30 @@ function hexRgb(h) { const v = parseInt(h.slice(1), 16); return [v >> 16 & 255, 
 function paintPads() { rgb.forEach((c, i) => pe[i].style.background = `rgb(${c[0] * 2},${c[1] * 2},${c[2] * 2})`); }
 const sendPads = quiet => sx(2, rgb.flat(), quiet);
 function sendScreen(quiet) {
-  const bpm = Math.max(20, Math.min(300, +$("nBpm").value || 120));
+  const bpm = num("nBpm", 120);
   const fl = ($("fPlay").checked ? 1 : 0) | ($("fRec").checked ? 2 : 0) | ($("fPch").checked ? 4 : 0) | ($("fDrp").checked ? 8 : 0) | ($("fLat").checked ? 16 : 0);
   sx(5, [0, ...ascii($("tSong").value)], quiet);
   sx(5, [1, ...ascii($("tSound").value)], quiet);
   sx(5, [4, ...ascii($("tPlace").value)], quiet);
   sx(6, [bpm >> 7, bpm & 127, $("cShow").checked ? 1 : 0, 0, 0, fl, 0, 0], quiet);
 }
-function refresh() { sx(7, [1, 0]); sx(12, ascii($("tName").value.slice(0, 12))); sendPads(); sx(4, lights); sendScreen(); }
+function refresh() { sx(7, [1, 0]); sx(12, ascii($("tName").value.slice(0, 12))); sendPads(); sx(4, lights); sendScreen(); cols.forEach((c, id) => sx(11, [id, ...c])); }
+/* the colours sent, by control: again after a HELLO (the SMK keeps them until it is switched off) */
+const cols = new Map();
+function color(id, c) { if (id === 127) cols.clear(); cols.set(id, c); sx(11, [id, ...c]); }
 function value(id, v, bip, name, text) { sx(10, [id, v, bip ? 1 : 0, ...ascii(`${name}|${text}`)]); }
+/* the control moved: its last value only, 30 a second (the SMK shows the last one moved; one a message would pile up) */
+let vNext = null, vAt = 0, vT = 0;
+function valueSoon(...a) {
+  vNext = a;
+  if (!vT) vT = setTimeout(() => { vT = 0; vAt = performance.now(); value(...vNext); }, Math.max(0, vAt + 33 - performance.now()));
+}
 
 /* what the SMK sends */
 function onMidi(e) {
   const d = e.data, st = d[0] & 0xF0, ch = (d[0] & 15) + 1;
   if (d[0] === 0xF0) {
-    if (d[1] === 0x7D && d[2] === 0x4C && d[3] === 0x50 && d[4] === 7) {
+    if (d[1] === 0x7D && d[2] === 0x4C && d[3] === 0x50 && d[4] === 7 && d.length >= 8) {   /* (a short one is no HELLO) */
       const first = !smkSeen || Date.now() - smkSeen > 5000;
       smkSeen = Date.now(), smkModel = d[6];
       log("in", `HELLO v${d[5]} ${smkModel === 2 ? "SMK-37 Elite" : smkModel === 1 ? "SMK-37 Pro" : "model " + smkModel}`);
@@ -242,18 +260,18 @@ function onMidi(e) {
       kv[k] = $("cAbs").checked ? v : Math.max(0, Math.min(127, kv[k] + rel));
       show(kt[k], $("cAbs").checked ? `${v}` : `${kv[k]} (${rel > 0 ? "+" : ""}${rel})`, kv[k] / 127);
       log("in", `${KNOBS[k][1]} CC ${cc} ${v}`);
-      if ($("cVal").checked && out) {
+      if ($("cHost").checked && $("cVal").checked && out) {
         const bip = k === 4, pc = bip ? Math.round((kv[k] - 64) / 0.63) : Math.round(kv[k] / 1.27);
-        value(k, kv[k], bip, DEMO[k], `${bip && pc > 0 ? "+" : ""}${pc}%`);
+        valueSoon(k, kv[k], bip, DEMO[k], `${bip && pc > 0 ? "+" : ""}${pc}%`);
       }
     } else if (cc >= 41 && cc <= 48) {
       const f = cc - 41;
       fv[f] = v;
       show(ft[f], `${v}`, v / 127);
       log("in", `${IDS[8 + f]} CC ${cc} ${v}`);
-      if ($("cValF").checked && out) {
+      if ($("cHost").checked && $("cValF").checked && out) {
         const db = v ? (40 * Math.log10(v / 127)).toFixed(1) + " DB" : "-INF";
-        value(8 + f, v, false, `VOL ${f + 1}`, db);
+        valueSoon(8 + f, v, false, `VOL ${f + 1}`, db);
       }
     } else if (cc >= 102 && cc <= 115) {
       be[cc - 102].classList.toggle("down", v >= 64);
@@ -265,51 +283,64 @@ function onMidi(e) {
 }
 function status() {
   const on = smkSeen && Date.now() - smkSeen < 5000, s = $("stSmk");
-  s.textContent = on ? (smkModel === 2 ? "SMK-37 Elite" : "SMK-37 Pro") + " in CONTROL" : out ? "No SMK heard" : "Not connected";
+  s.textContent = on ? (smkModel === 2 ? "SMK-37 Elite" : "SMK-37 Pro") + " in CONTROL" : !access ? "Not connected" : inp && out ? "No SMK heard" : "Choose the SMK's ports";
   s.className = "pill " + (on ? "ok" : out ? "warn" : "");
+  $("bWheels").disabled = !(on && out);
+  if (!(on && out)) $("wAsk").hidden = true;
 }
 
-/* MIDI */
+/* MIDI. A port is taken by itself only when it is the one SMK there; anything else, the person chooses: nothing is
+   sent to a port before that. */
+const isSmk = n => /smk|felucca|livenperf/i.test(n || "") && !/fm-?1/i.test(n);
 function ports() {
   const fill = (sel, list, cur) => {
+    const smk = [...list.values()].filter(p => isSmk(p.name));
     sel.innerHTML = "";
+    sel.add(new Option("Choose\u2026", ""));
     for (const p of list.values()) sel.add(new Option(p.name, p.id));
-    const pick = [...list.values()].find(p => /smk|felucca|livenperf/i.test(p.name));
-    sel.value = cur && list.has(cur) ? cur : pick ? pick.id : sel.options[0] ? sel.options[0].value : "";
+    sel.value = cur && list.has(cur) ? cur : smk.length === 1 ? smk[0].id : "";
   };
   fill($("sIn"), access.inputs, inp && inp.id);
   fill($("sOut"), access.outputs, out && out.id);
   use();
 }
 function use() {
+  const was = [inp && inp.id, out && out.id].join();
   if (inp) inp.onmidimessage = null;
   inp = access.inputs.get($("sIn").value) || null;
   out = access.outputs.get($("sOut").value) || null;
   if (inp) inp.onmidimessage = onMidi;
+  if ([inp && inp.id, out && out.id].join() !== was) {   /* (another port: not heard there yet) */
+    smkSeen = 0;
+    if (inp && out && $("cHost").checked) sx(7, [1, 0]);
+  }
   status();
 }
 $("bConnect").onclick = async () => {
   if (!navigator.requestMIDIAccess) { $("noMidi").hidden = false; return; }
   try {
     access = await navigator.requestMIDIAccess({sysex: true});
+    if (access.sysexEnabled === false) { access = null; throw new Error("no SysEx"); }
   } catch (err) { $("noMidi").hidden = false; log("out", "MIDI refused: " + err.message); return; }
   access.onstatechange = ports;
   ports();
   $("bConnect").textContent = "Connected";
   $("bConnect").disabled = true;
-  if (out) sx(7, [1, 0]);
 };
 $("sIn").onchange = use;
 $("sOut").onchange = use;
-$("bWheels").onclick = () => sx(9, []);
+$("bWheels").onclick = () => { $("wAsk").hidden = false; $("bWheelsNo").focus(); };   /* (not confirm(): it would stop the host's part) */
+$("bWheelsNo").onclick = () => { $("wAsk").hidden = true; };
+$("bWheelsGo").onclick = () => { $("wAsk").hidden = true; sx(9, []); };
+$("cHost").onchange = () => { if ($("cHost").checked && smkSeen && Date.now() - smkSeen < 5000) refresh(); };
 $("cAbs").onchange = () => { if (!$("cAbs").checked) kv.fill(64); };
 $("bRain").onclick = () => { rgb = rgb.map((_, i) => { const h = i / 16 * 6, x = 1 - Math.abs(h % 2 - 1), s = [[1, x, 0], [x, 1, 0], [0, 1, x], [0, x, 1], [x, 0, 1], [1, 0, x]][Math.floor(h)]; return s.map(c => Math.round(c * 127)); }); paintPads(); sendPads(); };
 $("bRand").onclick = () => { rgb = rgb.map(() => [0, 0, 0].map(() => Math.random() * 128 | 0)); paintPads(); sendPads(); };
 $("bOff").onclick = () => { rgb = rgb.map(() => [0, 0, 0]); paintPads(); sendPads(); };
 $("bScreen").onclick = () => sendScreen(false);
-$("bCol").onclick = () => sx(11, [+$("sCol").value, ...hexRgb($("cCol").value)]);
-$("bColOff").onclick = () => sx(11, [+$("sCol").value, 0, 0, 0]);
-$("bVal").onclick = () => sx(10, [+$("sVid").value, +$("nVv").value, $("cBip").checked ? 1 : 0, ...ascii($("tVt").value)]);
+$("bCol").onclick = () => color(+$("sCol").value, hexRgb($("cCol").value));
+$("bColOff").onclick = () => color(+$("sCol").value, [0, 0, 0]);
+$("bVal").onclick = () => sx(10, [+$("sVid").value, num("nVv", 64), $("cBip").checked ? 1 : 0, ...ascii($("tVt").value)]);
 $("bName").onclick = () => sx(12, ascii($("tName").value.slice(0, 12)));
 $("bClear").onclick = () => $("log").textContent = "";
 setInterval(() => {                                  /* the host's part: everything again every 2 s */

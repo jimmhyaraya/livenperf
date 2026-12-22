@@ -1,6 +1,6 @@
 {
  "version": "2.4",
- "source": "release/v2.4 dcd89800, CI run 50970213371 (normal packages, never -test)",
+ "source": "release/v2.4 3925d0b2, CI run 51020684741 (normal packages, never -test)",
  "models": {
   "fm1": {
    "name": "FM-1",
@@ -9,7 +9,7 @@
    "file": "livenperf-fm1-2.4.fwsc",
    "src": "livenperf-fm1-2.4.fwsc",
    "size": 610611,
-   "sha256": "20d225b1cb2e7986b31e672cdd5dcc8a7508ca99e740dae7dbf3ac71b13b5f2c",
+   "sha256": "b260def2247d159136abd51f941f7ac4fd578cba2b985cbcd33c8675bcc6c4ed",
    "enabled": true,
    "note": "v24Note"
   },
@@ -20,7 +20,7 @@
    "file": "livenperf-smk37-pro-2.4.fwsc",
    "src": "livenperf-smk37-2.4.fwsc",
    "size": 651972,
-   "sha256": "70eb77f9b6e57078ba6068801bbb239364ec8f1ff10b572c872f2e8a21b3708c",
+   "sha256": "fc9cad63b62c8b2231ebee5de216759ef25a2c2b8257482eca9a5734d800d035",
    "enabled": true,
    "warn": "resume",
    "note": "v24Note"
@@ -32,7 +32,7 @@
    "file": "livenperf-smk37-elite-2.4.fwsc",
    "src": "livenperf-smk37-elite-2.4.fwsc",
    "size": 651972,
-   "sha256": "3ae38ee1a87bdca2a30d0a7bd965e26acac4402b35e059222ec979662f8a4670",
+   "sha256": "2747fc8b718fc05e750aa78717b9c1f081616cc490fde55f9923e6d41f850c06",
    "enabled": true,
    "warn": "resume",
    "note": "v24Note"
