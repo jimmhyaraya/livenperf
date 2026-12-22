@@ -3,15 +3,16 @@
 // LIVEnPERF Yei Edition: the preset editor page (index.html). Web MIDI SysEx with the Yei commands 82..89
 // (yei-proto.js). Preset number (the device's key) = group * 64 + bank * 8 + n; groups A B C D M P O E U (names.js,
 // generated from the firmware sources by tools/gen_yei_names.py). Yei 0.3: the player sees no groups or banks: each
-// synth's presets numbered 1..N in a row (J-106: A B C D, 1..256), the user's slots USER 1..32, as the keyboard shows them
+// synth's presets numbered 1..N in a row (J-106: A B C D, 1..256), the favourites J-FAV 1..32 (0.6; USER before), as the keyboard shows them
 // (jr106.c jr_lin); the list shows the synth and that number.
 import { YEI_NAMES } from "./names.js";
-import { Link, YeiDevice, rcText, parseTapePack } from "./yei-proto.js";
+import { Link, YeiDevice, rcText } from "./yei-proto.js";
 
 const $ = (id) => document.getElementById(id);
 const GS = YEI_NAMES.gsize, GROUPS = YEI_NAMES.groups;
 const SYNTH_COLOR = { "J-106": "var(--g106)", "J-MINI": "var(--gmono)", "J-PRO": "var(--gfive)", "J-FISA": "var(--gcombo)",
-  "J-C80": "var(--g80)", "J-CZ1": "var(--gcz1)", "J-B3": "var(--gb3)", "J-BEAT": "var(--gbeat)", "J-TAPE": "var(--gtape)", USER: "var(--guser)" };
+  "J-C80": "var(--g80)", "J-CZ1": "var(--gcz1)", "J-B3": "var(--gb3)", "J-BEAT": "var(--gbeat)", "J-8": "var(--gj8)",
+  "J-DX7": "var(--gdx7)", "J-OBX": "var(--gobx)", "J-FAV": "var(--guser)" };   // (0.6: USER is J-FAV, the favourites)
 const BACKUP_FORMAT = "livenperf-yei-backup";
 
 /* ---- the presets (the firmware's numbering) ---- */
@@ -34,7 +35,7 @@ for (const g of GORDER) for (let n = 0; n < GS; n++) { const p = natAt(g * GS + 
 const LIN = new Map();                            // preset -> its number in its synth's list, 1..N (USER: its slot)
 { const n = {}; for (const p of NATURAL) { const s = grp(p).synth; n[s] = (n[s] || 0) + 1; LIN.set(p, n[s]); } }
 const num = (p) => LIN.get(p);
-const label = (p) => `${grp(p).synth} ${num(p)}`;  // "J-106 12", "J-MINI 3", "USER 14"
+const label = (p) => `${grp(p).synth} ${num(p)}`;  // "J-106 12", "J-MINI 3", "J-FAV 14"
 
 /* ---- state ---- */
 let access = null, dev = null, link = null, port = null;
@@ -43,7 +44,6 @@ let deviceOrder = [], deviceCustom = false;     // the device's whole order (its
 let order = [], saved = [];                       // what the list shows / what the device has (existing presets only)
 const edited = new Map();                         // preset -> {engine, name}
 let busy = false;
-let tapesOn = false;                              // J-TAPE's tapes in USR1 / USR2 (SMP_INFO)
 const synthOff = new Set();
 
 /* ---- small UI helpers ---- */
@@ -65,8 +65,7 @@ const dirty = () => !same(order, saved);
 
 function updateButtons() {
   const on = !!dev && !busy;
-  for (const id of ["resetAll", "backup", "restore", "tapeLoad"]) $(id).disabled = !on;
-  $("tapeRemove").disabled = !on || !tapesOn;
+  for (const id of ["resetAll", "backup", "restore"]) $(id).disabled = !on;
   $("resetAll").disabled = !on || edited.size === 0;
   $("writeOrder").disabled = !on || !dirty();
   $("revert").disabled = !on || !dirty();
@@ -117,7 +116,7 @@ function rowFor(p, i) {
     if (factoryName(p)) nm.append(Object.assign(document.createElement("span"), { className: "fac", textContent: "factory: " + factoryName(p) }));
   } else if (g.letter === "U") {
     nm.classList.add("empty");
-    nm.textContent = "User slot " + num(p);
+    nm.textContent = "Favourite slot " + num(p) + " (save one on the keyboard: BT held 2 s)";
   } else nm.textContent = factoryName(p);
   const acts = document.createElement("span");
   acts.className = "acts";
@@ -233,54 +232,8 @@ async function readInfo() {
   $("iEdited").textContent = `${info.edited} of ${info.capacity}`;
   $("iOrder").textContent = info.custom ? "custom" : "natural (factory)";
 }
-/* (0.5) J-TAPE's tapes: what USR1 / USR2 hold */
-async function readTapes() {
-  let s = [];
-  try { s = (await dev.smpInfo()).slice(0, 2); } catch (e) {   // (QA ED-05) no answer (cut, unplugged): say so, keep Remove
-    $("tapeNow").textContent = /timeout/.test(e.message) ? "(the keyboard did not answer: reconnect it to see its tapes)" : "(this firmware has no tape slots)";
-    if (!/timeout/.test(e.message)) tapesOn = false;
-    return;
-  }
-  const set = s.filter((x) => x.zones);
-  tapesOn = set.length > 0;
-  const name = (x) => x.name.replace(/\d+$/, "");
-  $("tapeNow").textContent = !set.length ? "none: J-TAPE plays a sine" :
-    `${[...new Set(set.map(name))].join(" + ")} (${set.reduce((n, x) => n + x.zones, 0)} tapes, ${set.reduce((n, x) => n + x.kib, 0)} KiB)` +
-    (set.length < 2 || new Set(set.map(name)).size > 1 ? ": half a set (the keyboard says HALF SET), load a whole set again" : "");
-}
-async function loadTapes(file) {
-  let slots;
-  try { slots = parseTapePack(new Uint8Array(await file.arrayBuffer())); } catch (e) { status(`Tapes: ${e.message}`, "err"); return; }
-  const nm = slots[0].name.replace(/\d+$/, "");
-  if (!(await ask(`Load the ${nm} tapes from “${file.name}” (${Math.round(slots.reduce((n, s) => n + s.data.length, 0) / 1024)} KiB) into the keyboard? They replace the tapes it has (and anything else in its user sample area; the stock firmware rebuilds its own if you go back to it). Keep it connected until it finishes.`, "Load tapes"))) return;
-  await guarded("Load tapes", async () => {
-    const p = $("tapeProg");
-    p.hidden = false;
-    p.value = 0;
-    try {
-      await dev.loadTapes(slots, (d, t) => { p.max = t; p.value = d; status(`Loading the ${nm} tapes… ${Math.round(100 * d / t)} %`); });
-    } catch (e) {                                  // (QA ED-01 / ED-02) say what the keyboard has now
-      p.hidden = true;
-      try { await readTapes(); } catch { /* (disconnected: refreshed when it is back) */ }
-      throw new Error(`the ${nm} tapes did not finish loading (${e.message}). The keyboard may now have part of a tape set, or none: reconnect if needed and load ${nm} again.`);
-    }
-    await readTapes();
-    p.hidden = true;
-    status(`${nm} tapes loaded: J-TAPE plays them.`, "ok");
-  });
-}
-async function removeTapes() {
-  if (!(await ask("Remove J-TAPE's tapes from the keyboard? J-TAPE then plays a sine until you load them again.", "Remove"))) return;
-  await guarded("Remove tapes", async () => {
-    const rc = await dev.removeTapes();
-    await readTapes();
-    if (rc) throw new Error(`a slot could not be cleared (${rc})`);
-    status("Tapes removed.", "ok");
-  });
-}
 async function refresh(keepOrder = false) {
   await readInfo();
-  await readTapes();
   await readEdited();
   if (!keepOrder) await readOrder();
   render();
@@ -318,8 +271,6 @@ function disconnect() {
   if (link) link.close();
   dev = link = port = null;
   info = null;
-  tapesOn = false;
-  $("tapeNow").textContent = "-";
   edited.clear();
   saved = NATURAL.slice();
   order = NATURAL.slice();
@@ -480,9 +431,6 @@ $("backup").onclick = backup;
 $("restore").onclick = () => $("restoreFile").click();
 $("restoreFile").onchange = () => { const f = $("restoreFile").files[0]; $("restoreFile").value = ""; if (f) restore(f); };
 $("filter").oninput = applyFilter;
-$("tapeLoad").onclick = () => $("tapeFile").click();
-$("tapeFile").onchange = () => { const f = $("tapeFile").files[0]; $("tapeFile").value = ""; if (f) loadTapes(f); };
-$("tapeRemove").onclick = removeTapes;
 window.addEventListener("beforeunload", (e) => { if (dev && dirty()) { e.preventDefault(); e.returnValue = ""; } });
 setupList();
 legend();
