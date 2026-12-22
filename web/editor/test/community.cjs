@@ -89,7 +89,7 @@ function fakeSupabase() {
   sb.db.profiles.push({ id: "j", name: "jimmhy" });
   sb.db.sounds.push({ id: 99, owner: "j", name: "WARM PAD", engine: "ANALOG", notes: "verse of CONVERSION", board: 0, firmware: "", data: { format: "livenperf-sound", version: 1, sounds: [{ name: "WARM PAD", kind: 1, cat: "PAD", engine: "ANALOG", np: 72, p: new Array(72).fill(0) }] }, hidden: false, reports: 0, created_at: "2026-12-11T10:00:00Z" });
   sb.db.sounds.push({ id: 98, owner: "j", name: "SUPER LEAD", engine: "SUPERSAW", notes: "", board: 0, firmware: "", data: { format: "livenperf-sound", version: 1, sounds: [{ name: "SUPER LEAD", kind: 1, cat: "LEAD", engine: "SUPERSAW", np: 72, p: new Array(72).fill(0), credit: "Matt Tytel - Helm factory preset 'Supersaw' - adapted", license: "CC-BY-4.0" }] }, hidden: false, reports: 0, created_at: "2026-12-10T10:00:00Z" });
-  await p.goto("http://localhost:8766/editor/?demo"); await p.waitForTimeout(1200);
+  await p.goto("http://localhost:8766/editor/?demo&fw=0.9"); await p.waitForTimeout(1200);
   await p.click('button[data-tab="community"]'); await p.waitForTimeout(800);
   const tab = await p.textContent("#main");
   t(/WARM PAD/.test(tab) && /by jimmhy/.test(tab) && /verse of CONVERSION/.test(tab) && /ANALOG/.test(tab), "signed out: anyone sees the sounds (name, engine, user, notes)");
@@ -121,7 +121,7 @@ function fakeSupabase() {
   await p.click("text=Sign in with Google to share it"); await p.waitForTimeout(800);
   t(/authorize/.test(p.url()), "the sign-in goes to Google (through Supabase)");
   // back from Google as Ana: the same sound and notes; the community name asked in the same form; one button
-  await p.goto("http://localhost:8766/editor/?demo&r=1#access_token=tokA&refresh_token=r&expires_in=3600"); await p.waitForTimeout(1500);
+  await p.goto("http://localhost:8766/editor/?demo&fw=0.9&r=1#access_token=tokA&refresh_token=r&expires_in=3600"); await p.waitForTimeout(1500);
   t(!(await p.evaluate(() => location.hash)) && /Community sounds/.test(await p.textContent("#main")), "the tokens leave the address; the Community tab opens");
   t(/Share "/.test(await p.textContent("#cmShare")) && (await p.inputValue("textarea")) === "Bass for the chorus" && await p.isVisible("input.cmName"), "after signing in: the sound and the notes kept, the name asked in the form");
   await p.fill("textarea", "x".repeat(320));
@@ -167,7 +167,7 @@ function fakeSupabase() {
   t(!sb.db.sounds.some((s) => s.owner === "a"), "the owner deletes their sound");
   // Jim (admin): hide, show, ban
   await p.click("text=Sign out"); await p.waitForTimeout(500);
-  await p.goto("http://localhost:8766/editor/?demo&r=2#access_token=tokJ&refresh_token=r&expires_in=3600"); await p.waitForTimeout(1500);
+  await p.goto("http://localhost:8766/editor/?demo&fw=0.9&r=2#access_token=tokJ&refresh_token=r&expires_in=3600"); await p.waitForTimeout(1500);
   t(/· admin/.test(await p.textContent("#main")), "an admin is said");
   await p.locator(".cmRow", { hasText: "WARM PAD" }).locator("button", { hasText: "Hide" }).click(); await p.waitForTimeout(800);
   t(sb.db.sounds.find((s) => s.id === 99).hidden, "admin hides");
@@ -197,7 +197,7 @@ function fakeSupabase() {
   // not configured: "coming soon"
   const p2 = await b.newPage();
   await p2.route("**/js/community-config.js*", (r) => r.fulfill({ contentType: "text/javascript", body: 'export const COMMUNITY = { url: "", key: "" };' }));
-  await p2.goto("http://localhost:8766/editor/?demo"); await p2.waitForTimeout(1000);
+  await p2.goto("http://localhost:8766/editor/?demo&fw=0.9"); await p2.waitForTimeout(1000);
   await p2.click('button[data-tab="community"]'); await p2.waitForTimeout(500);
   t(/Coming soon/.test(await p2.textContent("#main")) && !(await p2.locator('text=Share').count() && false), "not set up yet: Coming soon");
   await b.close();
