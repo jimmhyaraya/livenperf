@@ -9,16 +9,15 @@
  *                     LFO's fade-in),
  *                     CHORUS (the send), REVERB (the send), TREMOLO (LFO > AMP), GLIDE
  *            FX:      J-106's
- *   Changed from the design, to what the engine has: ROT SPEED is ROTARY's SLOW / FAST (SEQ PLAY); BRIGHT is TOP
+ *   Changed from the design, to what the engine has: ROT SPEED is ROTARY's SLOW / FAST (SEQ); BRIGHT is TOP
  *   (K4 of VOICES); K4 / K5 / K8 of VIBRATO are VIB DELAY, CHORUS and GLIDE.
- *   PADS     (Yei 0.3, ux-pads-0.3 D2) KNOBS RANGE (TAP: the framework's) | VIB ON (LFO > PITCH on / off, the
+ *   PADS     (Yei 0.3, ux-pads-0.3 D2) KNOBS RANGE CHORUS (0.6: the send on / off, its amount, VIBRATO K5, kept) | VIB ON (LFO > PITCH on / off, the
  *            depth kept) | PERC (on / off, the kind on K5 kept: 2ND first) | ROTARY (OFF -> SLOW -> FAST) | BASS (the
  *            bass manual: an octave down, MONO legato; again: back, POLY) | the 8 COMBO registrations (eng_wheel.c
  *            DRW_REG 16..23): SOLO (C-FLT), GARAGE (C-FUL), SKA (C-STR), SURF (C-RED), PSYCH (C-MIX), BRIGHT (C-248),
- *            DEEP (C-BAS: 16' and 8'), MELLOW (C-SFT); each puts SUB / BODY / TOP back to 0 | (SYNTH: the framework's).
+ *            DEEP (C-BAS: 16' and 8'), MELLOW (C-SFT); each puts SUB / BODY / TOP back to 0 | (TAP: the framework's).
  *            The vibrato's rate (VIB FAST before 0.3) is VIBRATO K2's
- *   SEQ      held: ROTARY FAST (the speed switch held), as before on the release
- *   SEQ PLAY ROTARY SLOW <-> FAST (from OFF: FAST) */
+ *   SEQ      ROTARY SPEED, a switch: SLOW <-> FAST (from OFF: FAST) */
 #include "yei_panels_common.h"
 
 /* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
@@ -31,6 +30,7 @@
 #define YC_PL 0xFFA28Cu
 #define YC_PC 0xFF263Fu          /* (the FX page's KNOBS colour, as before) */
 #define YC_VIB_DEF 2             /* VIB ON with no depth kept: LIVEnPERF's COMBO presets' */
+#define YC_CHO_DEF 64            /* CHORUS on with no amount kept (as J-B3's, J-C80's) */
 
 /* pads 8..15 (7..14): the registrations, yei_panel.h JR_CRG / JR_CRN's SOLO GARAGE SKA SURF PSYCH BRIGHT DEEP MELLOW */
 static int yc_reg_of(int p)
@@ -39,6 +39,7 @@ static int yc_reg_of(int p)
     return p >= 7 && p <= 14 ? R[p - 7] : -1;
 }
 static ypn_keep_t yc_vib;                        /* the depth VIB ON puts back (this load's, YEI-P-13) */
+static ypn_keep_t yc_cho;                        /* the amount CHORUS puts back */
 static ypn_keep_t yc_perc;                       /* the PERC kind PERC puts back (default 2ND) */
 
 static void ycombo_press(int p)
@@ -48,6 +49,9 @@ static void ycombo_press(int p)
     if (ypn_common_pad(t, p, -1))              /* (RANGE: no LFO TRIG pad) */
         return;
     switch (p) {
+    case 2:
+        ypn_switch(t, P_CHOR, &yc_cho, YC_CHO_DEF, "CHORUS ");
+        break;
     case 3:                                     /* VIB ON */
         ypn_switch(t, P_LD_PIT, &yc_vib, YC_VIB_DEF, "VIBRATO ");
         break;
@@ -84,6 +88,7 @@ static int ycombo_lit(int p)
     if (c >= 0)
         return c;
     switch (p) {
+    case 2: return t->p[P_CHOR] != 0;
     case 3: return t->p[P_LD_PIT] != 0;
     case 4: return t->p[P_E4] != 0;
     case 5: return t->p[P_E7] != 0;
@@ -93,15 +98,11 @@ static int ycombo_lit(int p)
 }
 
 static ypn_hold_t yc_seq;
-static ypn_hold_t yc_seq2;
 static void ycombo_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0) {
-        ypn_momentary(&yc_seq, t, P_E7, t->p[P_E7] == 2 ? 1 : 2, held, "ROTARY SPEED ");   /* (0.5: the speed flipped) */
-    } else {                                        /* (0.5, QA UI5-02/03) VIBRATO, a switch (not the rotary: SEQ's) */
-        ypn_momentary(&yc_seq2, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], YC_VIB_DEF), held, "VIBRATO ");
-    }
+    (void)which;
+    ypn_momentary(&yc_seq, t, P_E7, t->p[P_E7] == 2 ? 1 : 2, held, "ROTARY SPEED ");   /* (0.5: the speed flipped) */
 }
 
 const yei_panel_t YEI_PCOMBO = {
@@ -123,7 +124,7 @@ const yei_panel_t YEI_PCOMBO = {
         YEI_FX_PAGE_C(YC_COLFX, YC_PC),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"VIB ON", YC_PA, "VIB"},
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"CHORUS", YC_PA, "CHO"}, {"VIB ON", YC_PA, "VIB"},
         {"PERC", YC_PA}, {"ROTARY", YC_PA, "ROT"}, {"BASS", YC_PA, "BAS"}, {"SOLO", YC_PL}, {"GARAGE", YC_PL, "GAR"},
         {"SKA", YC_PL}, {"SURF", YC_PL}, {"PSYCH", YC_PL, "PSY"}, {"BRIGHT", YC_PL, "BRT"}, {"DEEP", YC_PL},
         {"MELLOW", YC_PL, "MEL"}, YEI_PAD_FREE,
@@ -131,5 +132,5 @@ const yei_panel_t YEI_PCOMBO = {
     .pad_press = ycombo_press,
     .pad_lit = ycombo_lit,
     .seq_btn = ycombo_seq,
-    .seq_name = {"ROTARY SPEED", "VIBRATO"},
+    .seq_name = {"ROTARY SPEED"},
 };

@@ -11,12 +11,11 @@
  *            ENV:  DCW ATTACK, DECAY, SUSTAIN, RELEASE (the DCW envelope's own; the four faders are the amp's), DCW KEY
  *                  FOLLOW (0..9: duller up the keyboard), VIB DEPTH (LFO > PITCH), LFO RATE, LFO DELAY
  *            FX:   INSERT, then J-106's (0.6: LEVEL, the preset's, last)
- *   PADS     KNOBS RANGE (TAP: the framework's) | WAVE 1: SAW SQR PULSE DSINE SAW-PULSE RES-SAW RES-TRI RES-TRAP |
+ *   PADS     KNOBS RANGE VIBRATO (0.6: ENV K6's VIB DEPTH on / off, the depth kept) | WAVE 1: SAW SQR PULSE DSINE SAW-PULSE RES-SAW RES-TRI RES-TRAP |
  *            RING/NOISE (line 2 mixed -> ring-modulated by line 1 -> its pitch noise-modulated) | UNISON | GLIDE |
  *            DCW ENV (lit: the DCW envelope is its own, the ENV page's knobs; dark: it is the amp's, the faders'; the
- *            first time on, its knobs start from the faders' values) | (SYNTH: the framework's)
- *   SEQ      held: DCW open (the bend to its brightest), back on the release
- *   SEQ PLAY held: vibrato (LFO > PITCH 3 at the LFO's rate), off on the release */
+ *            first time on, its knobs start from the faders' values) | (TAP: the framework's)
+ *   SEQ      DCW OPEN, a switch: the bend to its brightest */
 #include "yei_panels_common.h"
 
 /* one hue per synth (P2 LIVEnPERF, as the others): cyan, each page a shade of it */
@@ -28,6 +27,9 @@
 #define YZ_PL 0x8CFFFFu
 #define YZ_PC 0x26FFFFu
 
+static ypn_keep_t ycz_vib;               /* the depth VIBRATO (pad 3) puts back (this load's, YEI-P-13) */
+#define YZ_VIB_DEF 3                     /* .. with none kept */
+
 static void ycz_press(int p)
 {
     track_t *t = TSEL;
@@ -35,7 +37,9 @@ static void ycz_press(int p)
                                       "RES TRAP"};
     if (ypn_common_pad(t, p, -1))
         return;
-    if (p >= 3 && p <= 10) {                    /* WAVE 1 */
+    if (p == 2) {
+        ypn_switch(t, P_LD_PIT, &ycz_vib, YZ_VIB_DEF, "VIBRATO ");
+    } else if (p >= 3 && p <= 10) {             /* WAVE 1 */
         yei_put(t, P_E0, p - 3);
         ui_say("WAVE 1 ", W[p - 3]);
     } else if (p == 11) {                       /* line 2: mixed -> RING (x line 1) -> NOISE (its pitch) -> mixed */
@@ -65,6 +69,8 @@ static int ycz_lit(int p)
     int c = ypn_common_lit(t, p, -1);
     if (c >= 0)
         return c;
+    if (p == 2)
+        return t->p[P_LD_PIT] != 0;
     if (p >= 3 && p <= 10)
         return (t->p[P_E0] & 7) == p - 3;
     if (p == 11)
@@ -78,14 +84,11 @@ static int ycz_lit(int p)
     return 0;
 }
 
-static ypn_hold_t ycz_seq_h[2];
+static ypn_hold_t ycz_seq_h;
 static void ycz_seq(int which, int held)
 {
-    track_t *t = TSEL;
-    if (which == 0) {
-        ypn_momentary(&ycz_seq_h[0], t, P_E2, 127, held, "DCW OPEN ");
-    } else
-        ypn_momentary(&ycz_seq_h[1], t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], 3), held, "VIBRATO ");
+    (void)which;
+    ypn_momentary(&ycz_seq_h, TSEL, P_E2, 127, held, "DCW OPEN ");
 }
 
 const yei_panel_t YEI_PCZ = {
@@ -107,7 +110,7 @@ const yei_panel_t YEI_PCZ = {
         YEI_FX_PAGE_INS(YZ_COLFX, YZ_PC),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"SAW", YZ_PA},
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"VIBRATO", YZ_PL, "VIB"}, {"SAW", YZ_PA},
         {"SQUARE", YZ_PA, "SQR"}, {"PULSE", YZ_PA, "PLS"}, {"DSINE", YZ_PA, "DSIN"}, {"SAW-PULSE", YZ_PA, "SPLS"},
         {"RES SAW", YZ_PA, "RES SAW"}, {"RES TRI", YZ_PA, "RES TRI"}, {"RES TRAP", YZ_PA, "RES TRP"},
         {"RING/NOISE", YZ_PL, "RING NOIS"}, {"UNISON", YZ_PL, "UNI"}, {"GLIDE", YZ_PL, "GLID"}, {"DCW ENV", YZ_PL},
@@ -116,5 +119,5 @@ const yei_panel_t YEI_PCZ = {
     .pad_press = ycz_press,
     .pad_lit = ycz_lit,
     .seq_btn = ycz_seq,
-    .seq_name = {"DCW OPEN", "VIBRATO"},
+    .seq_name = {"DCW OPEN"},
 };

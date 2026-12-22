@@ -4,12 +4,11 @@
  * yei_panels_*.c). The selected track's engine picks the panel (yei_panel_for); 0 = Felucca as ever.
  *
  * A panel: 3 pages of 8 knobs (pad 1 / KNOB BANK cycle them, then the PADS page: the 16 pads drawn, jr106.c
- * jr_center_pads), 16 pads (pad 1 KNOBS, and since Yei 0.3 pad 3 MANUAL and pad 16 SYNTH, belong to the framework:
- * jr106.c handles them before the table and draws its own name and LED, so a table leaves pads[2] and pads[15]
- * YEI_PAD_FREE and its pad_press / pad_lit never see 2 or 15; the others are the synth's switches: pad_press /
- * pad_lit; a pad with no name is free: dark, no function, YEI_PAD_FREE), the colours of the screen's
- * bands, its logo (drawn striped, tools/gen_jr_logo.py: J-106, J-MINI, J-PRO, J-FISA, J-C80) and what SEQ / SEQ PLAY
- * do (seq_btn).
+ * jr_center_pads), 16 pads (pad 1 KNOBS and, since 0.6, pad 16 TAP belong to the framework: jr106.c handles them
+ * before the table and draws TAP's own name and LED, so a table leaves pads[15] YEI_PAD_FREE and its pad_press /
+ * pad_lit never see 0 or 15; the others are the synth's switches: pad_press / pad_lit; pad 3 (0.6) a function of the
+ * synth's that no other pad or button has; a pad with no name is free: dark, no function, YEI_PAD_FREE), the colours
+ * of the screen's bands, its logo and what SEQ does (seq_btn).
  *
  * yei_knob_t.param: a track parameter P_xxx (P_E0..P_E7 or a common one), or one of the YEI_K_* below (the globals
  * and the few knobs that are more than one parameter). show: 0 the value as 0.0 .. 10.0 over [max(0, min), max] (a
@@ -33,7 +32,7 @@ typedef struct { const char *name; uint32_t col;                  /* pad LED col
                  const char *lab;   /* (added) its label on the PADS page, 0 = name: a word up to ~30 px of AF_S
                                      * ("CHO"), or two ("LFO TRIG": a line each, split at the last space) */
 } yei_pad_t;
-/* a free pad (Yei 0.3: pads 3 and 16 in the tables, the framework's): no name, dark, pad_press never called */
+/* a free pad (pad 16 in the tables: the framework's TAP): no name, dark, pad_press never called */
 #define YEI_PAD_FREE {0, 0, 0}
 typedef struct yei_panel {
     uint8_t engi;                   /* ENGI_xxx this panel drives */
@@ -42,15 +41,15 @@ typedef struct yei_panel {
     uint16_t band, band2, seg;      /* RGB565: preset band, bottom band, 7-segment digits */
     yei_page_t pg[3];
     yei_pad_t pad[16];
-    void (*pad_press)(int i);       /* pads 1..16 as 0..15 in the SWITCHES layer (0 KNOBS, 2 MANUAL and 15 SYNTH are
-                                     * handled by the framework, never passed) */
+    void (*pad_press)(int i);       /* pads 1..16 as 0..15 in the SWITCHES layer (0 KNOBS and 15 TAP are handled by
+                                     * the framework, never passed) */
     int  (*pad_lit)(int i);         /* 1 = on (bright), 0 = off (dim) */
-    void (*seq_btn)(int which, int held); /* 0 SEQ, 1 SEQ PLAY: synth functions (may be 0). held: 1 pressed, 0 let go,
+    void (*seq_btn)(int which, int held); /* which 0: SEQ, the synth's function (may be 0; 0.6: SEQ PLAY, 1, steps the synths). held: 1 pressed, 0 let go,
                                      * -1 cancelled (a load, a save, another synth, patch or screen while held: back as
                                      * before, nothing done; the release that follows is not passed) */
     /* (added) optional, 0 = none: a short state on the status bar left of the page name (J-106: the chorus) */
     const char *(*status)(void);
-    const char *seq_name[2];        /* (Yei 0.4, QA UI-05) what SEQ (held) and SEQ PLAY do, on the PADS page */
+    const char *seq_name[2];        /* (Yei 0.4, QA UI-05) what SEQ does, on the PADS page ([1]: SEQ PLAY's up to 0.5, none) */
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */

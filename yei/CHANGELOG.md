@@ -44,8 +44,43 @@
   BT held 2 s saves the sound you are playing into it (a copy: editing the original later does not change it); a
   favourite plays on its own synth's panel. While empty it is a stop that says J-FAV EMPTY: HOLD BT.
 - **SEQ PLAY** goes to the synth before, **SEQ REC** to the next (held 2 s it still goes back to factory);
-  **both together** go straight to J-FAV from any synth. SEQ PLAY no longer switches a function of each synth
-  (J-PRO's UNISON switch left it; the others stay on their knobs and pads). SEQ is unchanged.
+  **both together** go straight to J-FAV from any synth. SEQ PLAY no longer switches a function of each synth: those
+  are on pad 3 (below) or on their knobs and pads. SEQ is unchanged.
+
+**Pads, faders, screen**
+- **TAP is pad 16** on every synth (pad 3 before). The SYNTH pad is gone: SEQ PLAY / SEQ REC change synth.
+- **Pad 3 is a function of each synth**, one that no other pad or button has: J-106 TOUCH (the keys' velocity off, as
+  the Juno-106, or on with the curve of MENU > VELO; the keyboard's setting, not the sound's), J-MINI, J-CZ1 and J-DX7
+  VIBRATO, J-PRO UNISON (it had lost its switch), J-FISA and J-OBX CHORUS, J-C80 LAYER (I alone, II alone, both), J-B3
+  DRIVE, J-BEAT LONG, J-8 KEY FOLLOW (it had no control).
+- **Fader 4 of the FX bank is CHORUS** (DRIVE before; DRIVE keeps its knob on the FX page): the synth's chorus, also on
+  the synths with no knob for it. On J-106 four zones: OFF, I, II, I+II. On J-BEAT it stays DRIVE. The knob on the
+  screen lights up on whichever page has it, and FADER BANK says what the four faders are.
+- **LIM**, beside KNOBS at the bottom of the screen: how many dB the output limiter takes off right now, the peak held
+  a second. Green 0: nothing; yellow: up to 3 dB; red: more.
+- **LEVEL** (the sound's own) is the last knob of the FX page on every synth and on no other. **INSERT**, one more
+  effect, which was there, takes LEVEL's old places: J-106 DCO K5, J-MINI FILTER K8, J-PRO OSC K8, J-FISA VOICES K8,
+  J-B3 BARS K8, and FX K1 on J-C80, J-CZ1, J-BEAT, J-8, J-DX7 and J-OBX (their VOLUME is fader 1 of the FX bank).
+- **Function pads: one press, one action**: a pad that bounced or was held hard could count twice. J-BEAT's drums and the
+  keys play as before.
+- MENU > VELO: BEND shows "-" on J-BEAT, whose drums do not bend (the row did nothing).
+
+**Sound**
+- **All the factory sounds are as loud as each other**, from one synth to the next too (J-BEAT 3 dB lower), and four
+  notes played as hard as possible with VOLUME at 10 no longer reach the limiter (it took up to 18.7 dB off). Only the
+  sounds' LEVEL changed. **Sounds you saved before keep their LEVEL**: they play about 7 to 12 dB louder than the new
+  factory ones; turn their LEVEL (FX K8) down and save them again to match.
+- **No more clicks** when you change preset or synth with notes sounding (the old sound fades out in 4 ms and the new one
+  starts, no note lost), when a note is struck again, when there are more notes than voices, at the end of a gated note, in
+  UNISON, and when REV TYPE, DLY TYPE, DRIVE or INSERT change. The effects' tails are no longer cut after the last note.
+- J-PRO's SYNC sounds have no DC offset; the rotary speaker of J-FISA and J-B3 no longer breaks up on loud chords; the
+  delay takes a loud chord without clipping.
+
+**Saving**
+- **Saving no longer cuts the sound.** Writing the memory stops the audio for some 20 to 45 ms, so everything now waits
+  for silence. BT with something sounding says **SAVE: WHEN QUIET**: the sound is already kept, and it says SAVED once
+  written, at the first silence, or after 5 s with the output faded down for a moment if you go on playing. The
+  settings and the autosave only ever write in silence. The web editor's writes wait up to 0.6 s.
 
 **Removed**
 - **J-TAPE** is out of the Yei: its presets sounded alike, its tapes could not be part of the firmware and only one
@@ -53,6 +88,7 @@
   user sample area. The preset numbers J-TAPE used stay reserved, so stored edits and orders read as before.
 
 **Fixed**
+- The web editor connects again when J-DX7's preset 64 has a saved version.
 - With USB power the battery's bolt is drawn inside the battery, no longer cut at the screen's right edge.
 
 ## LIVEnPERF Yei Edition 0.5 (beta, test) — December 2026

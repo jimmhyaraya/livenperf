@@ -18,10 +18,10 @@ device with Web MIDI SysEx (Chrome, Edge or Opera; the browser asks for the SysE
   back to factory the presets edited on the device that are not in the file, writes each version (YEI_PUT) and the
   order (YEI_ORDER_SET), with a progress bar and a summary.
 
-Note: YEI_GET replies "kind [, 16 x hi], category" but YEI_PUT takes the category only after "kind, 16 x hi"
-(`upreset.c` up_parse). `yei-proto.js` `toPut` adds the 16 hi bytes (0) to a kind 0 record; P_COUNT is read from the
-YEI_GET of the key space's last number at connect. Since 0.6 that is 1023, J-DX7's 64th preset, which can hold a user's
-version: with one saved there, connecting fails (`pcount` in `yei-proto.js`).
+Note: YEI_PUT takes a record exactly as YEI_GET sends it (`toPut` in `yei-proto.js` only checks its length). P_COUNT is
+read at connect (`pcount`) from the YEI_GET of 575, a number of J-FAV's group past its 32 slots, where no version of the
+firmware ever keeps a user's version. (Up to 0.6's first builds it was the key space's last number: 1023, J-DX7's 64th
+preset, and with one saved there connecting failed.)
 
 `names.js` is generated from the firmware sources: `python3 tools/gen_yei_names.py` (run it again when a preset name
 changes).

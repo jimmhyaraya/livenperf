@@ -253,6 +253,7 @@ int main(void)
 #define ENGI_DUAL 16u
 #define ENGI_TONE 17u
 #define ENGI_JU8 18u                                    /* (J-8: synth 8 of yei_velo.h) */
+#define ENGI_OBX 19u                                    /* (J-OBX) */
 #define ENGI_PHASE 3u                                   /* (2 in the firmware; FM6 here) */
 #define ENGI_DIGITAL 1u                                 /* (the retired DIGITAL's favourites migrate to FM6's) */
 #define ENGI_FM6 12u                                    /* (as eng_fm6.c: row VELO_ROW2) */

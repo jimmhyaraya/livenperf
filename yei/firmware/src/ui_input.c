@@ -489,10 +489,8 @@ static void ui_leds(void)
         led_put(nl, panel.btn[B_EDIT], jr_plv != 0);
     if (jr_track())                                     /* (0.5, QA M-1) GLOBE: lit while MIDI LEARN is on */
         led_put(nl, panel.btn[B_GLO], ui.ml.on != 0);
-    if (jr_track()) {                                   /* (0.5, JJ) SEQ / SEQ PLAY: lit while their switch is on */
-        led_put(nl, panel.btn[B_SEQ], ypn_seq_lit(0));
-        led_put(nl, panel.btn[B_PLAY], ypn_seq_lit(1));
-    }
+    if (jr_track())                                     /* (0.5, JJ) SEQ: lit while its switch is on ((0.6) not SEQ PLAY, */
+        led_put(nl, panel.btn[B_SEQ], ypn_seq_lit(0));  /* which steps the synths: its old switch may be pad 3's) */
 #endif
     if (k != 2u && (!ui.layer || layer_btn() != B_ARP))
         led_put(nl, panel.btn[B_ARP], FAM_BTN[fam] == B_ARP ? !k : (int)k);   /* (on ARP's page: dark flashes) */
@@ -1633,14 +1631,14 @@ static void ui_input(void)
                      ((pressed >> SMK_BTN_LEFT) & 1u) && smk_btn_free(SMK_BTN_LEFT) ? -1 : 0;
     if (pressed & 1u << SMK_BTN_FADER_BANK) {           /* SMK-37 Pro FADER BANK: what the four faders set */
 #if FELUCCA_JUNO
-        static const char *const FB[2] = {"ENV  A D S R", "FX"};   /* Yei: ENV <-> FX (VOLUME REV DLY DRIVE) */
-        smk_fbank ^= 1u;                                /* (main.c smk_faders, jr106.c jr_fader / jr_ffx) */
+        smk_fbank ^= 1u;                                /* Yei: ENV <-> FX (main.c smk_faders, jr106.c jr_ffx) */
+        jr_fbank_say();
 #else
         static const char *const FB[4] = {"A  LEVEL", "B  PAN", "C  REV", "D  DLY"};
         smk_fbank = (uint8_t)((smk_fbank + 1u) % 4u);
+        ui_say("FADER BANK ", FB[smk_fbank]);
 #endif
         smk_fbank_new = 1;
-        ui_say("FADER BANK ", FB[smk_fbank]);
     }
 #endif
     fm6_poll();                                         /* FM6: PTCH turned -> its patch */

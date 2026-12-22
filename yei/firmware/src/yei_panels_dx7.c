@@ -14,13 +14,11 @@
  *                  same ATTACK DECAY SUSTAIN RELEASE), VIBRATO (the LFO to the pitch, in cents: LFO > SHP, eng_fm6.c),
  *                  LFO RATE, LFO DELAY, LFO > TIMBRE (a wah of the brightness), CHORUS (the send)
  *            FX:   J-106's with INSERT first
- *   PADS     KNOBS RANGE (MANUAL: the framework's) | OP 1 .. OP 6: each operator on / off (bright: a carrier of the
+ *   PADS     KNOBS RANGE VIBRATO (0.6; SEQ PLAY up to 0.5: LFO > SHP on / off, ENV K4's depth kept) | OP 1 .. OP 6: each operator on / off (bright: a carrier of the
  *            algorithm, half: a modulator, dark: off; P_ED_FX's bits) | MONO (POLY <-> LEGATO) | UNISON | GLIDE (on /
  *            off, the time on FM K8 kept) | CHORUS (on / off, the amount on ENV K8 kept) | LFO WAVE | TREMOLO (LFO >
- *            AMP on / off) | (SYNTH: the framework's)
+ *            AMP on / off) | (TAP: the framework's)
  *   SEQ      BRIGHT: TIMBRE up (the modulators about 8 dB louder), a switch
- *   SEQ PLAY VIBRATO: the LFO to the pitch (24 cents, or the preset's if it has more), a switch (0.6: SEQ PLAY changes
- *            the synth and no longer calls a panel's switch; kept as the other panels keep theirs)
  *   the mod wheel: vibrato (eng_fm6.c); velocity: the synth's VELOCITY curve (yei_velo.h) into the patch's own
  *   sensitivities (level and brightness) */
 #include "yei_panels_common.h"
@@ -37,9 +35,9 @@
 #define YDX_CHO_DEF 40
 #define YDX_TRM_DEF 40
 #define YDX_BRIGHT 14             /* SEQ: TIMBRE + 14 (about 8 dB of modulator level) */
-#define YDX_VIB 8                 /* SEQ PLAY: LFO > SHP 8 = 24 cents */
+#define YDX_VIB 8                 /* VIBRATO with no depth kept: LFO > SHP 8 = 24 cents */
 
-static ypn_keep_t ydx_cho, ydx_trm;
+static ypn_keep_t ydx_cho, ydx_trm, ydx_vib;
 
 /* operator n (1..6) of the selected track: 0 off, 1 a carrier of its algorithm, 2 a modulator */
 static int ydx_op(const track_t *t, int n)
@@ -63,6 +61,7 @@ static void ydx_press(int p)
         return;
     }
     switch (p) {
+    case 2: ypn_switch(t, P_LD_SHP, &ydx_vib, YDX_VIB, "VIBRATO "); break;
     case 9:                                     /* MONO: POLY (or UNISON) <-> LEGATO */
         yei_put(t, P_VOICE, t->p[P_VOICE] == V_LEGATO ? V_POLY : V_LEGATO);
         ui_say("MONO ", t->p[P_VOICE] == V_LEGATO ? "ON" : "OFF");
@@ -87,6 +86,7 @@ static int ydx_lit(int p)
         return L[ydx_op(t, p - 2)];
     }
     switch (p) {
+    case 2: return t->p[P_LD_SHP] != 0;
     case 9: return t->p[P_VOICE] == V_LEGATO;
     case 10: return t->p[P_VOICE] == V_UNISON;
     case 11: return t->p[P_GLIDE] != 0;
@@ -97,15 +97,13 @@ static int ydx_lit(int p)
     }
 }
 
-static ypn_hold_t ydx_seq_h[2];
+static ypn_hold_t ydx_seq_h;
 static void ydx_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0) {
-        ypn_glide_next = 1;                     /* (a continuous value: there in ~25 ms, no jump on a sounding note) */
-        ypn_momentary(&ydx_seq_h[0], t, P_E2, clamp(t->p[P_E2] + YDX_BRIGHT, -64, 63), held, "BRIGHT ");
-    } else
-        ypn_momentary(&ydx_seq_h[1], t, P_LD_SHP, ypn_more(t->p[P_LD_SHP], YDX_VIB), held, "VIBRATO ");
+    (void)which;
+    ypn_glide_next = 1;                         /* (a continuous value: there in ~25 ms, no jump on a sounding note) */
+    ypn_momentary(&ydx_seq_h, t, P_E2, clamp(t->p[P_E2] + YDX_BRIGHT, -64, 63), held, "BRIGHT ");
 }
 
 const yei_panel_t YEI_PDX7 = {
@@ -127,13 +125,13 @@ const yei_panel_t YEI_PDX7 = {
         YEI_FX_PAGE_INS(YDX_COLFX, YDX_PC),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"OP 1", YDX_PA, "OP1"},
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"VIBRATO", YDX_PL, "VIB"}, {"OP 1", YDX_PA, "OP1"},
         {"OP 2", YDX_PA, "OP2"}, {"OP 3", YDX_PA, "OP3"}, {"OP 4", YDX_PA, "OP4"}, {"OP 5", YDX_PA, "OP5"},
-        {"OP 6", YDX_PA, "OP6"}, {"MONO", YDX_PL}, {"UNISON", YDX_PL, "UNI"}, {"GLIDE", YDX_PL, "GLID"},
+        {"OP 6", YDX_PA, "OP6"}, {"MONO", YDX_PL, "MON"}, {"UNISON", YDX_PL, "UNI"}, {"GLIDE", YDX_PL, "GLID"},
         {"CHORUS", YDX_PL, "CHO"}, {"LFO WAVE", YDX_PL}, {"TREMOLO", YDX_PL, "TREM"}, YEI_PAD_FREE,
     },
     .pad_press = ydx_press,
     .pad_lit = ydx_lit,
     .seq_btn = ydx_seq,
-    .seq_name = {"BRIGHT", "VIBRATO"},
+    .seq_name = {"BRIGHT"},
 };

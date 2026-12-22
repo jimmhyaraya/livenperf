@@ -521,7 +521,14 @@ static void t_auto(void)
 /* ---- 3. several saves waiting ---- */
 #ifdef SND_QUIET_MS
 static up_rec_t rr;
-static void later(void) { chord(1); run(30); }   /* (sound: what follows waits) */
+static void later(void)                 /* sound: what follows waits. A load just asked for is taken by the audio first (a */
+{                                       /* pass): it drops the keys down before it (seq.c), and the chord would be silent */
+    run(20);
+    chord(1);
+    run(30);
+    if (snd_quiet())
+        CK(0, "a chord to wait for: nothing sounds");
+}
 static void settle(void) { uint32_t n; chord(0); panic_req = (1u << NTRK) - 1u; for (n = 0; n < 20000u && sv_pending(); n++) pass(); }
 static int put(uint32_t p, int32_t v)
 {

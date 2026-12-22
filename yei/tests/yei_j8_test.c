@@ -396,10 +396,10 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
     if (strcmp(pn->pg[2].name, "FX") || pn->pg[2].k[2].param != P_REV || pn->pg[2].k[5].param != P_DLY ||
         pn->pg[2].k[6].param != P_DIST)
         FAIL("panel: page 3 is not the FX page (REV K3, DLY K6, DRV K7: jr106.c's FX faders)");
-    if (pn->pad[2].name || pn->pad[15].name || strcmp(pn->pad[0].name, "KNOBS") || strcmp(pn->pad[1].name, "RANGE"))
-        FAIL("panel: pads 1 2 3 16 (KNOBS, RANGE, the framework's two)");
-    for (p = 3; p < 15; p++)
-        if (!pn->pad[p].name || strlen(pn->pad[p].name) > 9u || tm(pn->pad[p].name) || !pn->pad[p].col)
+    if (pn->pad[15].name || strcmp(pn->pad[0].name, "KNOBS") || strcmp(pn->pad[1].name, "RANGE"))
+        FAIL("panel: pads 1 2 16 (KNOBS, RANGE, the framework's)");
+    for (p = 2; p < 15; p++)
+        if (!pn->pad[p].name || strlen(pn->pad[p].name) > 10u || tm(pn->pad[p].name) || !pn->pad[p].col)
             FAIL("panel: pad %d: name / colour", p + 1);
     host_tracks_init();
     host_preset(t, E, 0);
@@ -408,8 +408,6 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
         for (p = 1; p < 15; p++) {
             int16_t was[P_COUNT];
             int lit0, lit1, c, changed = 0, rounds = 0;
-            if (p == 2)
-                continue;
             load(t, E, pi);
             jr_load_gen++;
             memcpy(was, t->p, sizeof was);
@@ -440,14 +438,14 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
             } while (c && rounds < 8);
             if (!changed)
                 FAIL("panel: pad %d (%s) on %s changes nothing", p + 1, pn->pad[p].name, en->presets[pi].name);
-            if (rounds >= 8 && p != 10 && p != 12 && p != 14)   /* (the stepped ones start off their steps) */
+            if (rounds >= 8 && p != 2 && p != 10 && p != 12 && p != 14)   /* (the stepped ones start off their steps) */
                 FAIL("panel: pad %d (%s) on %s never comes back round", p + 1, pn->pad[p].name, en->presets[pi].name);
             (void)lit0;
             trk_note_off(t, 48);
             trk_note_off(t, 67);
         }
-    /* SEQ (vibrato) and SEQ PLAY (unison): on, then off again: as before */
-    for (n = 0; n < 2u; n++) {
+    /* SEQ (vibrato): on, then off again: as before (0.6: SEQ PLAY steps the synths; UNISON is ASSIGN's) */
+    for (n = 0; n < 1u; n++) {
         int16_t was[P_COUNT];
         load(t, E, 8);
         jr_load_gen++;

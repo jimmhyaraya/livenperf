@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition: J-8's panel (the eight-voice polysynth with two VCOs, cross modulation and sync, a high-pass and a
- * 12 / 24 dB low-pass filter, two envelopes; JU8, eng_ju8.c, engine 18: the voice of Mini-Ju08 by Stephane Schmitz), on
+ * 12 / 24 dB low-pass filter, two envelopes; JU8, eng_ju8.c, engine 20: the voice of Mini-Ju08 by Stephane Schmitz), on
  * the panel framework (yei_panel.h).
  *   K1..K8   VCO:  VCO MOD LFO, VCO MOD ENV-1 (the pitch: the LFO's and ENV-1's depth, to the VCOs MOD DEST picks),
  *                  CROSS MOD (VCO-2 bends VCO-1's pitch), VCO-2 TUNE (semitones against VCO-1; LOW FREQ: its rate),
@@ -11,17 +11,15 @@
  *                  cutoff), ENV-1 ATTACK DECAY SUSTAIN RELEASE
  *            FX:   INSERT, the Yei's effects and LEVEL (the preset's), as the other synths'
  *            the four faders: ENV-2 (the VCA's; the VCF's too with VCF ENV on ENV-2)
- *   PADS     KNOBS RANGE (VCO-1's: 16' 8' 4' 2'; MANUAL: the framework's) | V1 WAVE (TRI SAW PULSE SQUARE), V2 WAVE (SINE SAW
+ *   PADS     KNOBS RANGE (VCO-1's: 16' 8' 4' 2') KEY FOLLOW (0.6: the VCF's, OFF 33 67 100 120 %) | V1 WAVE (TRI SAW PULSE SQUARE), V2 WAVE (SINE SAW
  *            PULSE NOISE), V2 MODE (NORMAL, SYNC: VCO-2 restarts with VCO-1, LOW FREQ: VCO-2 slow, apart from the keys,
  *            a second LFO for CROSS MOD) | MOD DEST (VCO MOD to both VCOs, VCO-1, VCO-2), PW MODE (the pulse width by
  *            hand, by the LFO, by ENV-1), 24 DB (the VCF's slope: 24 dB lit, 12 dB dark), VCF ENV (the VCF's envelope:
  *            ENV-2, ENV-1, ENV-1 inverted, ENV-2 with ENV-1 inverted for VCO MOD) | VCF LFO (the LFO to the cutoff:
  *            OFF and four depths), LFO WAVE (SINE SAW SQUARE S&H), LFO DLY (OFF 0.25 s 1 s 2.5 s) | ASSIGN (the
  *            keys' mode: POLY, UNISON: the eight voices on one note, detuned, SOLO: one voice), GLIDE (OFF FAST MID
- *            SLOW) | (SYNTH: the framework's)
- *   SEQ      VIBRATO on / off (VCO MOD LFO at least 12: about a third of a semitone)
- *   SEQ PLAY (the framework's since 0.6; the panel's, were it asked: UNISON on / off)
- * Not on the panel (a preset's value, kept): the VCF's KEY FOLLOW (J8_FKEY). */
+ *            SLOW) | (TAP: the framework's)
+ *   SEQ      VIBRATO on / off (VCO MOD LFO at least 12: about a third of a semitone) */
 #include "yei_panels_common.h"
 #ifdef ENGI_JU8
 
@@ -56,7 +54,7 @@ static uint32_t yj8_range(const track_t *t)
     return r < -6 ? 0u : r < 6 ? 1u : r < 18 ? 2u : 3u;
 }
 static const uint8_t YJ8_FLFO[5] = {0, 24, 48, 80, 127}, YJ8_DLY[4] = {0, 76, 95, 108}, YJ8_GLI[4] = {0, 40, 60, 80},
-                     YJ8_FSEL[4] = {0, 1, 3, 2};
+                     YJ8_FSEL[4] = {0, 1, 3, 2}, YJ8_KEY[5] = {0, 35, 71, 106, 127};   /* (J8_FKEY: 106 an octave an octave) */
 
 static void yj8_press(int p)
 {
@@ -65,7 +63,7 @@ static void yj8_press(int p)
     static const char *const MD[3] = {"NORMAL", "SYNC", "LOW FREQ"}, *const DS[3] = {"VCO 1+2", "VCO-1", "VCO-2"};
     static const char *const PM[3] = {"LFO", "MANUAL", "ENV-1"};
     static const char *const VE[4] = {"ENV-2", "ENV-1", "ENV-2, E1 INV", "ENV-1 INV"};
-    static const char *const FL[5] = {"OFF", "1", "2", "3", "4"};
+    static const char *const FL[5] = {"OFF", "1", "2", "3", "4"}, *const KF[5] = {"OFF", "33 %", "67 %", "100 %", "120 %"};
     static const char *const DL[4] = {"OFF", "0.25 S", "1 S", "2.5 S"}, *const GL[4] = {"OFF", "FAST", "MID", "SLOW"};
     static const char *const RG[4] = {"16'", "8'", "4'", "2'"};
     int32_t v;
@@ -75,6 +73,13 @@ static void yj8_press(int p)
         i = (yj8_range(t) + 1u) & 3u;
         yei_put(t, P_TRANS, (int32_t)i * 12 - 12);
         ui_say("RANGE ", RG[i]);
+        break;
+    case 2:                                         /* KEY FOLLOW: how far the VCF's cutoff goes up with the keys */
+        v = yj8_next(t->p[J8_FKEY], YJ8_KEY, 5);
+        yei_put(t, J8_FKEY, v);
+        for (i = 0; i < 4u && YJ8_KEY[i] != v; i++)
+            ;
+        ui_say("KEY FOLLOW ", KF[i]);
         break;
     case 3:
         v = ((t->p[J8_WAV1] & 3) + 1) & 3;
@@ -153,6 +158,7 @@ static int yj8_lit(int p)
     const track_t *t = TSEL;
     switch (p) {
     case 1: return Q[yj8_range(t)];
+    case 2: return yj8_pct(t->p[J8_FKEY], 127);
     case 3: return Q[t->p[J8_WAV1] & 3];
     case 4: return Q[t->p[J8_WAV2] & 3];
     case 5: return T3[(uint32_t)t->p[J8_V2MD] % 3u];
@@ -169,17 +175,12 @@ static int yj8_lit(int p)
     }
 }
 
-static ypn_hold_t yj8_seq1, yj8_seq2;
+static ypn_hold_t yj8_seq1;
 static void yj8_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0) {
-        ypn_momentary(&yj8_seq1, t, J8_VLFO, ypn_more(t->p[J8_VLFO], 12), held, "VIBRATO ");
-    } else {
-        int32_t mono = t->p[P_VOICE] == V_LEGATO || t->p[P_VOICE] == V_MONO;
-        ypn_momentary(&yj8_seq2, t, P_VOICE, t->p[P_VOICE] == V_UNISON ? (mono ? V_LEGATO : V_POLY) : V_UNISON, held,
-                      "UNISON ");
-    }
+    (void)which;
+    ypn_momentary(&yj8_seq1, t, J8_VLFO, ypn_more(t->p[J8_VLFO], 12), held, "VIBRATO ");
 }
 
 const yei_panel_t YEI_PJ8 = {
@@ -201,15 +202,15 @@ const yei_panel_t YEI_PJ8 = {
         YEI_FX_PAGE_INS(YJ8_COLFX, YJ8_PC),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"V1 WAVE", YJ8_PA, "V1 WAV"},
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"KEY FOLLOW", YJ8_PA, "KEY FLW"}, {"V1 WAVE", YJ8_PA, "V1 WAV"},
         {"V2 WAVE", YJ8_PA, "V2 WAV"}, {"V2 MODE", YJ8_PA, "V2 MD"}, {"MOD DEST", YJ8_PL, "MOD DST"}, {"PW MODE", YJ8_PL, "PW MD"},
         {"24 DB", YJ8_PA},
-        {"VCF ENV", YJ8_PA}, {"VCF LFO", YJ8_PL}, {"LFO WAVE", YJ8_PL}, {"LFO DLY", YJ8_PL}, {"ASSIGN", YJ8_PA, "ASGN"},
+        {"VCF ENV", YJ8_PA}, {"VCF LFO", YJ8_PL}, {"LFO WAVE", YJ8_PL}, {"LFO DLY", YJ8_PL}, {"ASSIGN", YJ8_PA, "ASG"},
         {"GLIDE", YJ8_PA, "GLID"}, YEI_PAD_FREE,
     },
     .pad_press = yj8_press,
     .pad_lit = yj8_lit,
     .seq_btn = yj8_seq,
-    .seq_name = {"VIBRATO", "UNISON"},
+    .seq_name = {"VIBRATO"},
 };
 #endif /* ENGI_JU8 */

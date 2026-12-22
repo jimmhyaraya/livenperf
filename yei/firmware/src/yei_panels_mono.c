@@ -10,13 +10,11 @@
  *            FX:     J-106's
  *   Changed from the design, to what the engine has: K3 (the design's INTERVAL) is PULSE WIDTH (P_ED_FX,
  *   eng_ladder.c ladder_shape: the PULSE wave's width, 5.0 = square).
- *   PADS     KNOBS RANGE (TAP: the framework's) | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
+ *   PADS     KNOBS RANGE VIBRATO (0.6: LFO > PITCH on / off, the depth kept) | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
  *            OSC 2 +7 +12 -12 (its interval; the lit one again: unison) | LEGATO (on: MONO legato, off: MONO, each
  *            note retriggered; J-MINI is never POLY: every preset of group M loads MONO or LEGATO, eng_ladder.c) |
- *            LFO TRIG | OSC 3 (on / off, its level on K6 kept) | LFO WAVE (SINE SAW SQUARE S&H) | (SYNTH: the
- *            framework's)
- *   SEQ      held: GLIDE the other way (a portamento pedal: on with the time GLIDE keeps, or off), back on the release
- *   SEQ PLAY held: vibrato (LFO > PITCH 3 at the LFO's rate), off on the release */
+ *            LFO TRIG | OSC 3 (on / off, its level on K6 kept) | LFO WAVE (SINE SAW SQUARE S&H) | (TAP: the framework's)
+ *   SEQ      GLIDE, a switch (on with the time GLIDE keeps, or the preset's when longer) */
 #include "yei_panels_common.h"
 
 /* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
@@ -30,6 +28,8 @@
 #define YM_PC 0x26FF3Au          /* (the FX page's KNOBS colour, as before) */
 
 static ypn_keep_t ym_o3;                         /* the level OSC 3 (pad 14) puts back (this load's, YEI-P-13) */
+static ypn_keep_t ym_vib;                        /* .. the depth VIBRATO (pad 3) does */
+#define YM_VIB_DEF 3                             /* .. with none kept */
 
 static void ymono_press(int p)
 {
@@ -39,7 +39,9 @@ static void ymono_press(int p)
     static const char *const IVN[3] = {"+7", "+12", "-12"};
     if (ypn_common_pad(t, p, 12))
         return;
-    if (p >= 3 && p <= 6) {                     /* OSC 1's wave */
+    if (p == 2) {
+        ypn_switch(t, P_LD_PIT, &ym_vib, YM_VIB_DEF, "VIBRATO ");
+    } else if (p >= 3 && p <= 6) {              /* OSC 1's wave */
         yei_put(t, P_E0, p - 3);
         ui_say("OSC 1 ", W[p - 3]);
     } else if (p == 7) {                        /* GLIDE: off keeps its time for on */
@@ -64,6 +66,8 @@ static int ymono_lit(int p)
     int c = ypn_common_lit(t, p, 12);
     if (c >= 0)
         return c;
+    if (p == 2)
+        return t->p[P_LD_PIT] != 0;
     if (p >= 3 && p <= 6)
         return (t->p[P_E0] & 3) == p - 3;
     if (p == 7)
@@ -79,15 +83,13 @@ static int ymono_lit(int p)
     return 0;
 }
 
-static ypn_hold_t ym_seq[2];
+static ypn_hold_t ym_seq;
 static void ymono_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0)
-        ypn_momentary(&ym_seq[0], t, P_GLIDE, ypn_more(t->p[P_GLIDE], ypn_kept(&ypn_glide_k, YPN_GLIDE_DEF)), held,
-                      "GLIDE SWITCH ");     /* (QA: was "GLIDE OFF: OFF") */
-    else
-        ypn_momentary(&ym_seq[1], t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], 3), held, "VIBRATO ");
+    (void)which;
+    ypn_momentary(&ym_seq, t, P_GLIDE, ypn_more(t->p[P_GLIDE], ypn_kept(&ypn_glide_k, YPN_GLIDE_DEF)), held,
+                  "GLIDE SWITCH ");         /* (QA: was "GLIDE OFF: OFF") */
 }
 
 const yei_panel_t YEI_PMONO = {
@@ -109,7 +111,7 @@ const yei_panel_t YEI_PMONO = {
         YEI_FX_PAGE_C(YM_COLFX, YM_PC),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"SAW", YM_PA}, {"TRI", YM_PA},
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"VIBRATO", YM_PL, "VIB"}, {"SAW", YM_PA}, {"TRI", YM_PA},
         {"SQR", YM_PA}, {"PULSE", YM_PA, "PULS"}, {"GLIDE", YM_PA, "GLID"}, {"OSC 2 +7", YM_PL, "OSC 2+7"},
         {"OSC 2 +12", YM_PL, "OSC 2+12"}, {"OSC 2 -12", YM_PL, "OSC 2-12"}, {"LEGATO", YM_PA, "LEG"},
         {"LFO TRIG", YM_PL}, {"OSC 3", YM_PA}, {"LFO WAVE", YM_PL}, YEI_PAD_FREE,
@@ -117,5 +119,5 @@ const yei_panel_t YEI_PMONO = {
     .pad_press = ymono_press,
     .pad_lit = ymono_lit,
     .seq_btn = ymono_seq,
-    .seq_name = {"GLIDE", "VIBRATO"},
+    .seq_name = {"GLIDE"},
 };
