@@ -41,6 +41,10 @@ const look = (st, want) => { btn(B.RETURN); btn(B.RETURN); run(3);
 boot(); run(2.5); look('on', 'DRUMS'); e.lg_test_mute(1); look('muted', 'DRUMS+MUTED'); e.lg_test_mute(0);
 btn(B.SEQ); btn(B.SEQ); run(0.5); touch(40, 54); enc(0, -60); ok(has('KNOB 1: PICK A GROOVE'), 'GROOVE: OFF'); look('off', 'DRUMS OFF');
 e.lg_test_mute(1); look('off-muted', 'DRUMS OFF');
+// (UX on S-9) in Show, SEQ turns them on: they sound from the keys, so not OFF any more; OFF again out of Show
+btn(B.RETURN, 3.3); run(3); ok(has('DRUMS OFF'), 'Show, OFF: DRUMS OFF'); pic('show-off');
+btn(B.SEQ); run(1); ok(!has('DRUMS OFF') && has('DRUMS') && has('KEYS'), 'Show, turned on by SEQ: DRUMS KEYS'); pic('show-keys');
+btn(B.RETURN, 3.3); run(3); ok(has('DRUMS OFF'), 'out of Show: DRUMS OFF again');
 if (e.lg_test_lang) for (const l of [2, 6]) { e.lg_test_lang(l); e.lg_test_page(1); run(3); enc(0, 20); run(1); pic(`lang${l}-LEVELS`); e.lg_test_page(0); run(1); pic(`lang${l}-BANK`); btn(B.RETURN); btn(B.RETURN); btn(B.RETURN); run(3); pic(`lang${l}-stage`); }
 console.log(fails ? `drums_off: ${fails} FAILED` : 'drums_off: PASSED');
 process.exit(fails ? 1 : 0);

@@ -691,7 +691,8 @@ static void vs_sounds(void)
     vg_text(b, 470, 72, VG_BIG, VS_HI, VG_RIGHT);
 #endif
     {                                              /* the drums: their own strip, never a sound of the list */
-        int off = !lnp_drum_ix(), dim = off || vs_v.muted;   /* (2.5: OFF says so, and never MUTED too) */
+        int off = !lnp_drum_ix() && vs_v.muted, dim = vs_v.muted;   /* (2.5: OFF says so, and never MUTED too; turned on in
+                                                    * Show by SEQ they sound: KEYS, the core's name) */
         uint32_t dc = dim ? VS_DIM : VS_RE;
         vg_rect(10, VS_DY, 460, VS_DH, vg_mix(0x000000, dc, dim ? 0.06f : 0.16f));
         vg_frame(10, VS_DY, 460, VS_DH, 1, dc);

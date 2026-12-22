@@ -337,9 +337,9 @@ static void vl_song_draw(void)
         uint32_t f, k;
         int32_t pn;
         char pb[8];
-        int off = !lnp_drum_ix(), quiet;               /* (2.5: the drums OFF say so, never MUTED) */
+        int off, quiet;                                /* (2.5: the drums OFF say so, never MUTED) */
         lnp_view_sounds(&sv);
-        quiet = off || sv.muted;
+        quiet = sv.muted, off = quiet && !lnp_drum_ix();
         f = sv.sel != 0xFFu && sv.n > 3u ? (uint32_t)clamp((int32_t)sv.sel - 1, 0, (int32_t)sv.n - 3) : 0u;
         for (k = 0; k < 4u; k++) {
             int y = 134 + (int)k * 21, dr = k == 3u;
@@ -437,7 +437,7 @@ static void vl_mix_draw(void)
     uint32_t n, cur, first, r;
     char nm[16], eng[10], b[8];
     int32_t pn;
-    int off = !lnp_drum_ix(), quiet = off || lnp_drums_muted();   /* (2.5: the drums OFF say so, never MUTED) */
+    int quiet = lnp_drums_muted(), off = quiet && !lnp_drum_ix();   /* (2.5: the drums OFF say so, never MUTED) */
     vl_mix_rows(&n, &cur, &first);
     for (r = first; r <= n && r < first + VL_MX_ROWS; r++) {
         int y = 72 + (int)(r - first) * 24, dr = r == n, on = r == cur;
