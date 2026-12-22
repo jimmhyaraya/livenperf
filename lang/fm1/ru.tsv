@@ -149,7 +149,6 @@ PART NAME %d/%d	ИМЯ ЧАСТИ %1/%2
 > PART %d	> ЧАСТЬ %1
 SAVE: NEW BANK	{SAVE}: НОВЫЙ БАНК
 HOME: BANK ORDER	{HOME}: ПОРЯДОК
-MUTED	MUTE
 PADS %t	ПЭДЫ %1
 OR	ИЛИ
 : KEEP + SHOW	: СОХР. + SHOW
@@ -562,8 +561,7 @@ NOT SAVED: BANK + KIT	НЕ СОХР.: БАНК + KIT
 NOT SAVED: BANK + PRESET	НЕ СОХР.: БАНК + ПРЕСЕТ
 KEEP SAVES THE BANK ONLY	СОХР.: ТОЛЬКО БАНК
 CALIB ALL, OR WHEELS ONLY	КАЛИБР: ВСЁ ИЛИ КОЛЁСА
-# the second reading (22-dic): lang/ru.tsv has another word; out of here once it has this one
-FREE	СВОБ
+# shorter than lang/ru.tsv's, or the word these units' own titles and columns have
 NOW	СРАЗУ
 LOW	НИЗК
-DRUMS MUTED	УДАРНЫЕ: MUTE
+MUTED	MUTE

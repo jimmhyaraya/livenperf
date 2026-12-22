@@ -541,6 +541,5 @@ NOT SAVED: BANK + KIT	UNGESICHERT: BANK + KIT
 NOT SAVED: BANK + PRESET	UNGESICHERT: BANK + PRESET
 KEEP SAVES THE BANK ONLY	SICHERN: NUR DIE BANK
 CALIB ALL, OR WHEELS ONLY	ALLES ODER NUR RÄDER KALIBR. | ALLES ODER NUR DIE RÄDER
-# the second reading (22-dic): lang/de.tsv has another word; out of here once it has this one
+# shorter than lang/de.tsv's, or the word these units' own titles and columns have
 REMOVE	ENTFRN
-THE DRUMS: LAST	DRUMS: GANZ AM ENDE

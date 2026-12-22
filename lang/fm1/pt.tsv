@@ -14,7 +14,7 @@ LAYER %d/%d	=
 PARTS %d/%d	PARTES %1/%2
 PRESETS %d/%d	=
 GROOVE %d/%d	=
-DRUM %d/%d	PEÇA %1/%2
+DRUM %d/%d	=
 FX SENDS %d/%d	ENVIO FX %1/%2
 FX SLICE %d/%d	=
 FX TONE %d/%d	FX TIMBR %1/%2
@@ -539,14 +539,8 @@ NOT SAVED: BANK + KIT	NÃO SALVO: BANCO + KIT
 NOT SAVED: BANK + PRESET	NÃO SALVO: BANCO + PRESET
 KEEP SAVES THE BANK ONLY	SALVAR: SÓ O BANCO
 CALIB ALL, OR WHEELS ONLY	CALIBRAR TUDO OU SÓ RODAS
-# the second reading (22-dic): lang/pt.tsv has another word; out of here once it has this one
-HIT	NOTA
-NO DRUM HITS	SEM NOTAS DE BATERIA
-DRUM	PEÇA
-STEP	PASSO
-ALL	TODOS
+# shorter than lang/pt.tsv's, or the word these units' own titles and columns have
 LOAD	CARREG
-USER FULL	MEMÓRIA USUÁRIO CHEIA
 DELETE FAILED	FALHA AO APAGAR
 EMPTY PLACE	LUGAR VAZIO
 PLACE CLEARED	LUGAR LIMPO

@@ -656,3 +656,8 @@ HOME: OUT  SAVE: STORE	{HOME}: 나가기  {SAVE}: 저장	?
 HOLD SAVE TO SAVE	{SAVE} 길게 누르기: 저장	
 DRUM SOUND: SELECT DR	드럼 사운드: DR 선택	?
 SELECT T1, T2 OR T3	T1, T2, T3 중 선택	?
+PEDAL@KEY	페달	?
+SUSTAIN@KEY	서스테인	?
+NEXT BANK	다음 뱅크	?
+COPIED TO USB	USB에 복사됨	?
+USB COPY FAILED, CARD OK	USB 복사 실패, 카드는 정상	?

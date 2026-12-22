@@ -128,11 +128,11 @@ HOLD RETURN 3 S: SHOW	УДЕРЖИВАТЬ {RETURN} 3 С: SHOW
 HOLD DATA PUSH: SAVE	УДЕРЖИВАТЬ {DATA PUSH}: СОХРАНИТЬ	
 NOT IN SHOW	НЕДОСТУПНО В SHOW	
 GLO SAVES ITSELF	{GLO} СОХРАНЯЕТСЯ САМ	
-DRUMS MUTED	УДАРНЫЕ: МЬЮТ	
+DRUMS MUTED	УДАРНЫЕ: MUTE	?
 DRUMS ON	УДАРНЫЕ ВКЛ	
-ALL MUTED	ВСЁ: МЬЮТ	
+ALL MUTED	ВСЁ: MUTE	?
 SOUND ON	ЗВУК ВКЛ	
-MUTED	МЬЮТ ВКЛ	
+MUTED	MUTE ВКЛ	?
 LATCH ON	LATCH ВКЛ	
 LATCH OFF	LATCH ВЫКЛ	
 PADS: STAGE	ПЭДЫ: STAGE	
@@ -243,7 +243,7 @@ IN BANK %d	В БАНКЕ %d
 LOADED	ЗАГРУЖЕН	
 FACTORY	ЗАВОДСКОЙ	
 EMPTY	ПУСТО	
-FREE	СВОБОДНО | ПУСТО	
+FREE	СВОБОДНО | СВОБ.	?
 %s  EDITED	%s  ИЗМЕНЁН | %s  ИЗМЕН | %s  ИЗМ	
 EDITED	ИЗМЕНЁН	
 BANK %d/%d	БАНК %d/%d	?
@@ -656,3 +656,8 @@ HOME: OUT  SAVE: STORE	{HOME}: ВЫЙТИ  {SAVE}: СОХРАНИТЬ	?
 HOLD SAVE TO SAVE	УДЕРЖИВАТЬ {SAVE}: СОХРАНИТЬ	
 DRUM SOUND: SELECT DR	ЗВУК УДАРНЫХ: ВЫБЕРИТЕ DR	?
 SELECT T1, T2 OR T3	ВЫБЕРИТЕ T1, T2 ИЛИ T3	?
+PEDAL@KEY	ПЕДАЛЬ	?
+SUSTAIN@KEY	SUSTAIN	?
+NEXT BANK	СЛЕДУЮЩИЙ БАНК | СЛЕД. БАНК	?
+COPIED TO USB	СКОПИРОВАНО НА USB	?
+USB COPY FAILED, CARD OK	ОШИБКА КОПИИ НА USB, КАРТА OK	?

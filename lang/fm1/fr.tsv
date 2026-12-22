@@ -555,6 +555,5 @@ NOT SAVED: BANK + KIT	NON SAUVÉ: BANQUE + KIT
 NOT SAVED: BANK + PRESET	NON SAUVÉ: BANQUE + PRESET
 KEEP SAVES THE BANK ONLY	SAUVER: LA BANQUE SEULE
 CALIB ALL, OR WHEELS ONLY	CALIBRER TOUT OU MOLETTES
-# the second reading (22-dic): lang/fr.tsv has another word; out of here once it has this one
+# shorter than lang/fr.tsv's, or the word these units' own titles and columns have
 REMOTE OFF	REMOTE OFF
-FAV: ALREADY	DÉJÀ DANS LES FAVORIS
