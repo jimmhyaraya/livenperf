@@ -251,7 +251,7 @@ int main(void)
          CHECK(!lnp_ctl_want && gnow() != GR_LMAP && !ui.arm, "the page left: not asked (%u, %x)", lnp_ctl_want, ui.arm));
     FORK(lnp_open_graph(GR_LMAP); frames(2);
          press(B_SAVE);
-         CHECK(ui.arm == 0xD4u && ui.msg_t && strstr(ui.msg, "CALIB"), "LEARN: the first PARA asks (%x, %s)", ui.arm, ui.msg);
+         CHECK(ui.arm == 0xD4u && ui.msg_t && strstr(ui.msg, "AGAIN: LEARN"), "LEARN: the first PARA asks (%x, %s)", ui.arm, ui.msg);
          knob(EN_K4, 1);
          press(B_SAVE);
          CHECK(ui.arm == 0xD7u && ui.msg_t && strstr(ui.msg, "FACTORY MAP"), "INIT: FACTORY MAP asked (%x, %s)", ui.arm,
