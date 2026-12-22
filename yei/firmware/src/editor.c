@@ -85,7 +85,7 @@ static void ed_smp_inval(uint32_t k)
 }
 static int ed_smp_erase(uint32_t k, uint32_t all)  /* header sector, or the whole slot */
 {
-    uint32_t i, took;
+    uint32_t i, took, h;
     int rc = 0;
 #if BOARD_SMK37
     if (!SMP_USER_HAS(k))
@@ -95,11 +95,13 @@ static int ed_smp_erase(uint32_t k, uint32_t all)  /* header sector, or the whol
     usr_nz[k] = 0;
     for (i = 0; i < 16u; i++)
         usr_zone[k][i].n = 0;                     /* a sounding voice ends instead of reading 0xFF */
+    h = ST_HUSH();
     for (i = 0; i < (all ? SMP_USER_SIZE / 0x1000u : 1u) && !rc; i++) {
         audio_silence();
         rc = fl_erase4k(ed_smp_slot(k) + i * 0x1000u, &took);
         fm1_wdt_feed();
     }
+    ST_UNHUSH(h);
     ed_smp_inval(k);
     return rc;
 }
@@ -632,6 +634,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
         else if (ed_flash_stop())
             rc = 1;
         else {
+            uint32_t h = ST_HUSH();
             if (!(off & 0xFFFu)) {                         /* first write into a sector: erase it */
                 audio_silence();
 #if BOARD_SMK37
@@ -641,6 +644,7 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
             }
             if (!rc && fl_write(ed_smp_slot(a[0]) + off, ed_smp_buf, len))
                 rc = 3;
+            ST_UNHUSH(h);
         }
         ed_b(a[0]);
         ed_b(off);
@@ -921,12 +925,53 @@ static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes between F0
 }
 
 /* main loop: editor frames first; anything else stays for ota_service() */
+/* Yei 0.6 (quiet.c): a command that writes the flash waits here for silence, ED_QUIET_MS at most (the editors give these
+ * 1 s and more), its frame kept; then it is written, under a duck if it still sounds, and answered: rc 0 still says that
+ * it is in the flash. One wait for a run of them */
+#define ED_QUIET_MS 600u
+static uint8_t ed_held;                                    /* the frame waits (main.c: not ota_service's) */
+static int ed_writes(uint32_t cmd, uint32_t op)            /* (op: its first argument) */
+{
+    switch (cmd) {
+    case ED_PROJECT:
+        return op == 1u;
+    case ED_BACKUP_PUT:
+        return op == 2u;
+    case ED_FM6_PUT: case ED_FM6_ERASE:
+        return op == ED_FM6_USER;
+    case ED_SMP_BEGIN: case ED_SMP_WRITE: case ED_SMP_END: case ED_SMP_ERASE:
+    case ED_UP_PUT: case ED_UP_STORE: case ED_UP_ERASE:
+    case ED_FM6B_BEGIN: case ED_FM6B_WRITE: case ED_FM6B_END:
+    case ED_YEI_ORDER_SET: case ED_YEI_PUT: case ED_YEI_RESET: case ED_YEI_RESET_ALL:
+        return 1;
+    default:
+        return 0;
+    }
+}
+static int ed_wait(uint32_t cmd, uint32_t op)              /* 1 = not yet */
+{
+    static uint32_t t0, ran;
+    if (!ed_writes(cmd, op) || snd_quiet())
+        ed_held = 0;
+    else if (!ed_held && (!ran || fm1_ms - ran > 1000u)) {
+        ed_held = 1;
+        t0 = fm1_ms;
+    } else if (!ed_held || fm1_ms - t0 >= ED_QUIET_MS) {
+        ed_held = 0;
+        ran = fm1_ms;
+    }
+    return ed_held;
+}
 static void ed_service(void)
 {
     const uint8_t *p;
     uint32_t n;
     ed_sync();                                             /* v2 pushes (while watched) */
-    if (!ota_frame_get(&p, &n) || n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2)
+    if (!ota_frame_get(&p, &n) || n < 4u || p[0] != ED_HDR0 || p[1] != ED_HDR1 || p[2] != ED_HDR2) {
+        ed_held = 0;
+        return;
+    }
+    if (ed_wait(p[3], n > 4u ? p[4] : 0u))
         return;
     ed_w.last_ms = fm1_ms;                                 /* any request keeps WATCH alive */
     if (p[3] >= ED_SMP_BEGIN) {                            /* large frames: handled in place, then freed */

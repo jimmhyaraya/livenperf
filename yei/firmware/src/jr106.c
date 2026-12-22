@@ -50,7 +50,7 @@
 #if defined(JR_HOST) && !BOARD_SMK37                /* tests/yei_render.c: the screen alone, on the host */
 static int32_t smk_master = 724;
 static volatile uint8_t smk_pad_jr, smk_k1_jr;
-static volatile uint16_t smk_pad_hits;
+static volatile uint16_t smk_pad_hits, smk_pad_fn;
 static int16_t jr_host_fader[4];
 static uint8_t smk_fbank;                             /* (ui_input.c's on the SMK: FADER BANK 0 ENV, 1 FX) */
 #define SMK_ENC_MASTER 0u
@@ -67,6 +67,7 @@ static uint8_t smk_fbank;                             /* (ui_input.c's on the SM
 #include "yei_store.h"
 #include "yei_logos.h"                               /* tools/gen_jr_logo.py: the "Yei" signature (YEI_SIG_*) */
 static int up_store(uint32_t k, const char *name);  /* (upreset.c) */
+static void sv_say(const char *wait, const char *done, const char *arg);   /* (.., 0.6: a save that waits for silence) */
 static int jr_user_info(uint32_t k, char *name);    /* (upreset.c: 1 = slot k holds a Yei synth's sound, its name) */
 static void apply_preset_rec(track_t *t, uint32_t pi, const preset_t *over);   /* (ui.c) */
 
@@ -942,10 +943,12 @@ static void jr_store(uint32_t k, const char *done)
     jr_name_of(jr_cur(t), n);
     n[12] = 0;                                          /* (a user slot's name: 12 characters) */
     ypn_swap(1);                                        /* (QA UI5-01: a SEQ switch on: the preset's own value written) */
+    st_defer = 1;                                       /* (0.6: over a sound it is written once that is over) */
     rc = up_store(k, n);
+    st_defer = 0;
     jr_write = 0;
     jr_label(YEI_GU * YEI_GSIZE + k, l);
-    if (rc == 0 || rc == 3) {
+    if (rc == 0 || rc == 3 || rc == UP_LATER) {
         t->user = (uint8_t)(k + 1u);
         jr_caught_of = (uint16_t)jr_cur(t);             /* (the same sound, now a U slot: the faders stay on it) */
         jr_caught_gen = jr_load_gen;
@@ -953,7 +956,9 @@ static void jr_store(uint32_t k, const char *done)
         jr_plist = JR_LUSER;
         jr_ppage = (uint8_t)(k / 8u);
         jr_last[JR_LUSER] = (uint16_t)(YEI_GU * YEI_GSIZE + k + 1u);
-        if (done)
+        if (rc == UP_LATER)
+            sv_say(done ? "SAVE: WHEN QUIET" : "WRITE: WHEN QUIET", done ? done : "WRITTEN ", done ? "" : l);
+        else if (done)
             ui_message(done);
         else
             ui_say("WRITTEN ", l);
@@ -990,11 +995,16 @@ static void jr_save_here(void)
     {
         int rc;
         ypn_swap(1);                                    /* (0.5: a SEQ switch on: the preset's own value saved) */
-        rc = yei_store_save((uint16_t)cur);             /* 0 ok, < 0 YEI_E* */
+        st_defer = 1;
+        rc = yei_store_save((uint16_t)cur);             /* 0 ok, YEI_LATER, < 0 YEI_E* */
+        st_defer = 0;
         ypn_swap(0);
-        if (rc == YEI_OK) {
+        if (rc >= YEI_OK) {
             jr_dirty = 0;
-            ui_message("SAVED");
+            if (rc)
+                sv_say("SAVE: WHEN QUIET", "SAVED", "");
+            else
+                ui_message("SAVED");
         } else {
             ui_message(rc == YEI_EBUSY ? "SAVE: STOP FIRST" : rc == YEI_EFULL ? "SAVE: 128 EDITED: FULL"
                                                                                   : "SAVE FAILED");
@@ -1028,16 +1038,22 @@ static void jr_factory(void)
         ui_message(cur == YEI_NONE ? "NO PRESET" : "FAV: NO FACTORY SOUND");
         return;
     }
+    int rc;
     {
-        int rc = yei_store_reset((uint16_t)cur);       /* 0 ok (or nothing to delete), < 0 YEI_E*: kept as it was */
-        if (rc != YEI_OK) {
+        st_defer = 1;
+        rc = yei_store_reset((uint16_t)cur);           /* 0 ok (or nothing to delete), YEI_LATER, < 0 YEI_E*: kept as it was */
+        st_defer = 0;
+        if (rc < YEI_OK) {
             ui_message(rc == YEI_EBUSY ? "RESET: STOP FIRST" : "FACTORY FAILED");
             ui.force = 1;
             return;
         }
     }
     jr_load_q(cur, 1);
-    ui_message("BACK TO FACTORY");
+    if (rc)
+        sv_say("FACTORY: WHEN QUIET", "BACK TO FACTORY", "");
+    else
+        ui_message("BACK TO FACTORY");
 }
 
 /* MENU > RESTORE ALL, after its dialog: every preset back to factory, the one playing loaded again as it came */
@@ -1047,13 +1063,19 @@ static void jr_restore_all(void)
     uint32_t cur = jr_cur(TSEL);
     int rc;
     jr_seq_cancel_all();
-    if ((rc = yei_store_reset_all()) != YEI_OK) {
+    st_defer = 1;
+    rc = yei_store_reset_all();
+    st_defer = 0;
+    if (rc < YEI_OK) {
         ui_message(rc == YEI_EBUSY ? "RESTORE: STOP FIRST" : "RESTORE FAILED");
         return;
     }
     if (cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU)
         jr_load_q(cur, 1);
-    ui_message("ALL PRESETS: FACTORY");
+    if (rc)
+        sv_say("RESTORE: WHEN QUIET", "ALL PRESETS: FACTORY", "");
+    else
+        ui_message("ALL PRESETS: FACTORY");
 }
 
 /* (the panels' MANUAL pad) the ADSR where the faders stand, all four taken over */
@@ -1166,6 +1188,11 @@ static void jr_patch_window(int32_t d)
     jr_say_window(l, w);
 }
 
+/* (0.6) the pads that are function buttons, one press = one action (smk_input.h smk__pad_fn): all but J-BEAT's drums */
+static uint16_t jr_pad_fns(void)
+{
+    return jr_pn() == &YEI_PBEAT && !jr_patch && !jr_write ? 0x8007u : 0xFFFFu;
+}
 static void jr_pad(uint32_t p)
 {
     const yei_panel_t *pn = jr_pn();
@@ -1616,6 +1643,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     ml_pn = ui.ml.on ? jr_pn() : 0;
     jr_screen_check(on);
     smk_k1_jr = (uint8_t)on;
+    smk_pad_fn = jr_pad_fns();
     smk_pad_jr = (uint8_t)on;
     k = fm1__lock();
     hits = smk_pad_hits;

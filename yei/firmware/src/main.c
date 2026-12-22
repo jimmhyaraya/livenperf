@@ -378,6 +378,7 @@ static void fm1_main(void)
                     ui.force = 1;
                 }
             } else if (fm1_ms - t0 > 5000u) {
+                flash_settle();                         /* (0.6: saves that wait for silence, now) */
                 fm1_audio_stop();
                 scr_wake_now();
                 lcd_fill(0, 0, 240, 240, T_BG);
@@ -390,11 +391,13 @@ static void fm1_main(void)
         }
 #if FELUCCA_OTA
         ed_service();                                   /* web editor SysEx */
-        ota_service();                                  /* M-UPGRADE handshake */
+        if (!ed_held)                                   /* (its write waits for silence: the frame is its own) */
+            ota_service();                              /* M-UPGRADE handshake */
         if (usb.ota_req) {                              /* M-UPGRADE upgrade command */
             usb.ota_req = 0;
             panic_req = (1u << NTRK) - 1u;               /* every track (bit per track) */
             scr_wake_now();                             /* (its progress on the screen) */
+            flash_settle();
             if (flash_ok)
                 ota_session();                          /* returns only if nothing was committed */
             lcd_fill(0, 0, 240, 240, T_BG);
@@ -402,6 +405,7 @@ static void fm1_main(void)
         }
 #endif
         if (usb.uboot_req) {                            /* SysEx F0 22 24 35 7D F7 from the host */
+            flash_settle();
             fm1_audio_stop();
             scr_wake_now();
             lcd_fill(0, 0, 240, 240, T_BG);
@@ -420,16 +424,9 @@ static void fm1_main(void)
         felucca_dbg.home = ui.home;
         felucca_dbg.stage = 1;
         ui_input();
-        settings_poll();                              /* queued settings save: only while stopped */
+        settings_poll();                              /* queued saves: once it is quiet (quiet.c) */
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
-        {                                             /* Yei Edition (YEI-G-05): a store sector erased ahead of
-                                                       * the saves, after 1 s with nothing sounding, stopped */
-            static uint32_t ys_busy_ms;
-            if (!autosave_quiet())
-                ys_busy_ms = fm1_ms;
-            else if (fm1_ms - ys_busy_ms >= 1000u)
-                yei_store_idle();
-        }
+        yei_idle_poll();                              /* (YEI-G-05) a store sector erased ahead: project.c */
         felucca_dbg.stage = 2;
 #if BOARD_SMK37
         smk_grid();

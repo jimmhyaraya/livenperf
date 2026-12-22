@@ -416,6 +416,18 @@ int main(int argc, char **argv)
         ycheck(ok, "Yei 0.4: TAP (pad 3) on the five synths: 120 then 128 BPM, no asterisk; its LED dim");
     }
 
+    /* Yei 0.6: which pads are function buttons (smk_input.h smk__pad_fn: one press = one action): all but J-BEAT's drums */
+    ysetup();
+    ui.home = 1;
+    ysettle();
+    ycheck(smk_pad_jr && smk_pad_fn == 0xFFFFu, "0.6 pads: J-106's 16 are function buttons");
+    yload(YEI_GR * 64u);
+    ysettle();
+    ycheck(jr_pn() == &YEI_PBEAT && smk_pad_fn == 0x8007u, ".. J-BEAT: KNOBS, RANGE, TAP, SYNTH; 4..15 drums as before");
+    jr_patch = 1;
+    ysettle();
+    ycheck(smk_pad_fn == 0xFFFFu, ".. J-BEAT's PATCH layer: all 16");
+    jr_patch = 0;
     /* PATCH layer (Yei 0.3): the top row the pages of 8, the bottom row their presets, OCT+ / OCT- the 64 after /
      * before, then the next / previous synth */
     ysetup();

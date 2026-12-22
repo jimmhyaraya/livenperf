@@ -87,6 +87,15 @@ static struct {
     uint16_t erases;                            /* (tests: erases so far) */
 } ys;
 
+/* Yei 0.6: the panel's saves and BACK TO FACTORYs that wait for silence (upreset.c sv): each preset once, over what the
+ * index says; clr: RESTORE ALL first */
+#define YQ_N 4u
+static up_rec_t yq_rec[YQ_N] __attribute__((section(".pool")));
+static struct {
+    uint16_t p[YQ_N];
+    uint8_t del[YQ_N], n, clr;
+} yq;
+
 static uint32_t ys_addr(uint32_t s) { return YS_BASE + (s / YS_NSL) * YS_SEC + YS_HDR + (s % YS_NSL) * YS_ESZ; }
 static uint32_t ys_sec(uint32_t sec) { return YS_BASE + sec * YS_SEC; }
 
@@ -566,14 +575,14 @@ static int ys_room(void)
 }
 
 /* e appended (its CRC set here) -> its slot, or < 0 */
-static int ys_append(ys_ent_t *e)
+static int ys_append_do(ys_ent_t *e)
 {
     int h, rc;
     uint32_t s;
     if (!ys.ok)
         return YEI_EFLASH;
     if ((rc = ys_room()) != 0)
-        return rc == YEI_EFULL ? rc : YEI_EFLASH;
+        return rc == YEI_EFULL || rc == ST_ELATER ? rc : YEI_EFLASH;
     h = ys_head();
     s = (uint32_t)h * YS_NSL + ys.sfill[h];
     e->rsv = 0;
@@ -598,8 +607,16 @@ static int ys_append(ys_ent_t *e)
     return (int)s;
 }
 
+static int ys_append(ys_ent_t *e)
+{
+    uint32_t h = ST_HUSH();                     /* (storage_hw.c: ducked when something sounds) */
+    int s = ys_append_do(e);
+    ST_UNHUSH(h);
+    return s;
+}
+
 /* record r as the user's version of p (r valid, upreset.c up_valid): 0 or YEI_E* */
-static int ys_put_rec(uint32_t p, const up_rec_t *r)
+static int ys_rec_now(uint32_t p, const up_rec_t *r)
 {
     ys_ent_t e;
     int s;
@@ -621,9 +638,15 @@ static int ys_put_rec(uint32_t p, const up_rec_t *r)
     yei_store_gen++;
     return 0;
 }
+static int yq_find(uint32_t p);
 static int ys_get_rec(uint32_t p, up_rec_t *r)  /* 1 = the user's version of p, valid, in *r */
 {
-    if (!ys.ready || p >= YEI_PRESET_MAX || ys_idx[p] == YS_NONE || st_read(ys_addr(ys_idx[p]) + 16u, r, sizeof *r))
+    int q = yq_find(p);
+    if (q >= 0) {                               /* (one that waits for silence) */
+        *r = yq_rec[q];
+        return !yq.del[q];
+    }
+    if (!ys.ready || yq.clr || p >= YEI_PRESET_MAX || ys_idx[p] == YS_NONE || st_read(ys_addr(ys_idx[p]) + 16u, r, sizeof *r))
         return 0;
     return up_valid(r);
 }
@@ -716,8 +739,14 @@ int yei_store_idle(void)
         return 0;
     for (i = 0; i < YS_NSEC; i++)
         if (!ys.sseq[i] && !ys_blank(ys_sec(i), YS_SEC)) {
+            int rc;
+            st_soft = 1;
+            rc = st_erase(ys_sec(i));
+            st_soft = 0;
+            if (rc == ST_ELATER)                /* (a note came in: another time) */
+                return 0;
             ys.erases++;
-            if (st_erase(ys_sec(i)) || !ys_blank(ys_sec(i), YS_SEC))
+            if (rc || !ys_blank(ys_sec(i), YS_SEC))
                 ys.idle_todo = 0;               /* (a flash error: left to ys_prepare, not retried every pass) */
             return 1;
         }
@@ -725,13 +754,133 @@ int yei_store_idle(void)
     return 0;
 }
 /* (before yei_store_init, or without the flash: ys.ready 0, the .pool index not read: every preset factory) */
-static int ys_in(uint32_t preset) { return ys.ready && preset < YEI_PRESET_MAX && ys_idx[preset] != YS_NONE; }
+static int ys_stored(uint32_t p) { return ys.ready && !yq.clr && ys_idx[p] != YS_NONE; }
+static int ys_in(uint32_t preset)
+{
+    int q = yq_find(preset);
+    return preset < YEI_PRESET_MAX && (q >= 0 ? !yq.del[q] : ys_stored(preset));
+}
 /* EDITED: a record this firmware reads (YEI-G-08: one it cannot, a newer version's, is kept and listed for the editor,
  * counts for the 128, but the preset plays and shows factory; BACK TO FACTORY or a save replaces it) */
-int yei_store_edited(uint16_t preset) { return ys_in(preset) && !ys_bit(ys_ubm, preset); }
-uint16_t yei_store_count(void) { return ys.nrec; }
+int yei_store_edited(uint16_t preset)
+{
+    return ys_in(preset) && (yq_find(preset) >= 0 || !ys_bit(ys_ubm, preset));
+}
+uint16_t yei_store_count(void)
+{
+    uint32_t i, n = yq.clr ? 0u : ys.nrec;
+    for (i = 0; i < yq.n; i++)
+        n += (uint32_t)!yq.del[i] - (uint32_t)ys_stored(yq.p[i]);
+    return (uint16_t)n;
+}
 int yei_order_custom(void) { return ys.ord_n != 0; }
 
+static int ys_del_now(uint32_t p)
+{
+    int rc = ys_mark(YK_DEL, p);
+    if (rc)
+        return rc;
+    ys_idx[p] = YS_NONE;
+    ys_ubm[p >> 3] &= (uint8_t)~(1u << (p & 7u));
+    ys.nrec--;
+    return 0;
+}
+static int ys_clr_now(void)
+{
+    int rc = ys_mark(YK_CLR, 0);
+    if (rc)
+        return rc;
+    memset(ys_idx, YS_NONE, sizeof ys_idx);
+    memset(ys_ubm, 0, sizeof ys_ubm);
+    ys.nrec = 0;
+    return 0;
+}
+
+/* ---- the queue (yq): RESTORE ALL, then the deletions, then the records (never over the 128 on the way) ---- */
+static int yq_pending(void) { return yq.n || yq.clr; }
+static int yq_find(uint32_t p)
+{
+    uint32_t i;
+    for (i = 0; i < yq.n; i++)
+        if (yq.p[i] == p)
+            return (int)i;
+    return -1;
+}
+static int yq_has(uint32_t p) { return yq.clr || yq_find(p) >= 0; }
+static void yq_out(uint32_t i)
+{
+    for (yq.n--; i < yq.n; i++) {
+        yq.p[i] = yq.p[i + 1u];
+        yq.del[i] = yq.del[i + 1u];
+        yq_rec[i] = yq_rec[i + 1u];
+    }
+}
+static int yq_write(void)                       /* the next one to flash: 0 ok, else it stays */
+{
+    uint32_t i;
+    int rc;
+    if (yq.clr) {
+        if (!(rc = ys.nrec ? ys_clr_now() : 0))
+            yq.clr = 0;
+        return rc;
+    }
+    if (!yq.n)
+        return 0;
+    for (i = 0; i + 1u < yq.n && !yq.del[i]; i++)
+        ;
+    if (!yq.del[i])
+        i = 0;
+    if (!(rc = yq.del[i] ? ys_del_now(yq.p[i]) : ys_rec_now(yq.p[i], &yq_rec[i])))
+        yq_out(i);
+    return rc;
+}
+static int yq_flush(void)                       /* all of it (a write that does not wait comes after it) */
+{
+    int rc = 0;
+    while (yq_pending() && !rc)
+        rc = yq_write();
+    return rc;
+}
+static void yq_drop(void)
+{
+    yq.n = yq.clr = 0;
+    yei_store_gen++;
+}
+static int yq_add(uint32_t p, const up_rec_t *r)   /* p's version r, 0: back to factory */
+{
+    int i = yq_find(p), rc;
+    if (i >= 0)
+        yq_out((uint32_t)i);                    /* (the older one: never written) */
+    if (r || ys_stored(p)) {                    /* (a deletion of one never written: nothing left to do) */
+        if (yq.n == YQ_N && (rc = yq_flush()) != 0)
+            return rc;
+        yq.p[yq.n] = (uint16_t)p;
+        yq.del[yq.n] = !r;
+        if (r)
+            yq_rec[yq.n] = *r;
+        yq.n++;
+    }
+    yei_store_gen++;
+    return yq_pending() ? YEI_LATER : 0;
+}
+
+/* record r as the user's version of p: 0, YEI_LATER (st_defer, upreset.c sv: in RAM, written once it is quiet) or
+ * YEI_E* */
+static int ys_put_rec(uint32_t p, const up_rec_t *r)
+{
+    int rc;
+    if (p >= YEI_PRESET_MAX || !up_valid(r))
+        return YEI_EARG;
+    if (!ys.ok)
+        return YEI_EFLASH;
+    if (!ys_in(p) && yei_store_count() >= YEI_STORE_MAX)
+        return YEI_EFULL;
+    if (sv_later())
+        return yq_add(p, r);
+    if ((rc = yq_flush()) != 0)
+        return rc;
+    return ys_rec_now(p, r);
+}
 int yei_store_reset(uint16_t preset)
 {
     int rc;
@@ -741,26 +890,28 @@ int yei_store_reset(uint16_t preset)
         return 0;
     if (transport_busy())
         return YEI_EBUSY;
-    if ((rc = ys_mark(YK_DEL, preset)) != 0)
+    if (sv_later())
+        return yq_add(preset, 0);
+    if ((rc = yq_flush()) != 0)
         return rc;
-    ys_idx[preset] = YS_NONE;
-    ys_ubm[preset >> 3] &= (uint8_t)~(1u << (preset & 7u));
-    ys.nrec--;
-    return 0;
+    return ys_del_now(preset);
 }
 int yei_store_reset_all(void)
 {
     int rc;
-    if (!ys.nrec)
+    if (!yei_store_count() && !yq.n)
         return 0;
     if (transport_busy())
         return YEI_EBUSY;
-    if ((rc = ys_mark(YK_CLR, 0)) != 0)
-        return rc;
-    memset(ys_idx, YS_NONE, sizeof ys_idx);
-    memset(ys_ubm, 0, sizeof ys_ubm);
-    ys.nrec = 0;
-    return 0;
+    if (sv_later()) {
+        yq.n = 0;
+        yq.clr = 1;
+        yei_store_gen++;
+        return YEI_LATER;
+    }
+    if ((rc = ys.nrec ? ys_clr_now() : 0) == 0)
+        yq.n = yq.clr = 0;                      /* (what waited goes with the rest) */
+    return rc;
 }
 
 uint16_t yei_order_at(uint16_t pos)
@@ -834,6 +985,10 @@ static int ys_get_rec(uint32_t p, up_rec_t *r)
     *r = ys_ram[p];
     return 1;
 }
+static int yq_pending(void) { return 0; }
+static int yq_has(uint32_t p) { (void)p; return 0; }
+static int yq_write(void) { return 0; }
+static void yq_drop(void) {}
 static int ys_ord_begin(uint32_t n) { (void)n; return YEI_EFLASH; }
 static int ys_ord_chunk(uint32_t c, const uint16_t *v, uint32_t cnt) { (void)c; (void)v; (void)cnt; return YEI_EFLASH; }
 void yei_store_init(void) {}
@@ -899,6 +1054,10 @@ int yei_order_set(const uint16_t *list, uint16_t n)   /* (as the flash one: the 
 #else /* no store on this build (the FM-1, or no flash): every preset is factory, the natural order */
 static int ys_put_rec(uint32_t p, const up_rec_t *r) { (void)p; (void)r; return YEI_EFLASH; }
 static int ys_get_rec(uint32_t p, up_rec_t *r) { (void)p; (void)r; return 0; }
+static int yq_pending(void) { return 0; }
+static int yq_has(uint32_t p) { (void)p; return 0; }
+static int yq_write(void) { return 0; }
+static void yq_drop(void) {}
 static int ys_ord_begin(uint32_t n) { (void)n; return YEI_EFLASH; }
 static int ys_ord_chunk(uint32_t c, const uint16_t *v, uint32_t cnt) { (void)c; (void)v; (void)cnt; return YEI_EFLASH; }
 void yei_store_init(void) {}

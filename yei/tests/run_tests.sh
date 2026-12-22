@@ -306,6 +306,16 @@ $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recove
     -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_hold_san" tests/yei_hold_test.c -lm
 run "the same under ASan + UBSan (no -fwrapv), a longer fuzz" env FUZZ=8000 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_hold_san"
 
+# Yei 0.6 (tests/yei_quiet_test.c): the flash writes wait for silence (quiet.c), the real audio ISR on a simulated DMA whose
+# erases keep the interrupts off for 40 ms; TAILS=1: every preset's tail. (tests/yei_pads_test.c): the pads as function buttons
+$CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_quiet_test" tests/yei_quiet_test.c -lm
+run "Yei Edition 0.6: no flash write cuts the sound (saves, settings, autosave, erases ahead, the editor), several waiting, power cuts, a flash that fails" "$OUT/yei_quiet_test"
+$CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w \
+    -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_quiet_san" tests/yei_quiet_test.c -lm
+run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_quiet_san"
+$CC -O1 -w -Ifirmware/hal -o "$OUT/yei_pads_test" tests/yei_pads_test.c -lm
+run "Yei Edition 0.6: SMK-37 pads as function buttons: one press = one action on noisy pressure traces, double taps, notes and drums as before" "$OUT/yei_pads_test"
+
 # LIVEnPERF Yei Edition (0.1.1): install-cut protection from LIVEnPERF 0.8: the SMK loader copies an older app's
 # record (0xBFF00) to 0xBEF00 before it blanks the app start (the cut tests themselves are in ldr_test, below)
 $CC -DBOARD_SMK37=1 -o "$OUT/ldr_mirror_test" tests/ldr_mirror_test.c

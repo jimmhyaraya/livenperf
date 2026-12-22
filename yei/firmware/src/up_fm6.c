@@ -139,18 +139,33 @@ static void upf_set(uint32_t k, const uint8_t *pk)
     upf.used |= 1u << k;
 }
 
-/* the object to flash: 0 ok, 2 flash error, 3 no flash (kept in RAM). Its first write keeps the retired bank's
- * newest copy (see the top) */
+#if FELUCCA_FLASH
+/* the object to flash (st_save's result). Its first write keeps the retired bank's newest copy (see the top) */
+static int upf_write(void)
+{
+    st_hdr_t h;
+    int to = -1;
+    if (st_current(OBJ_UPFM6, &h) < 0)
+        to = st_current(OBJ_FM6BANK, &h) == 0 ? 1 : 0;
+    return st_save_to(OBJ_UPFM6, &upf, sizeof upf, to);
+}
+#endif
+/* .. now: 0 ok, 2 flash error, 3 no flash (kept in RAM); UP_LATER: once it is quiet, as its record (upreset.c sv) */
 static int upf_save(void)
 {
 #if FELUCCA_FLASH
-    st_hdr_t h;
-    int to = -1;
     if (!flash_ok)
         return 3;
-    if (st_current(OBJ_UPFM6, &h) < 0)
-        to = st_current(OBJ_FM6BANK, &h) == 0 ? 1 : 0;
-    return st_save_to(OBJ_UPFM6, &upf, sizeof upf, to) ? 2 : 0;
+    if (st_defer && (sv.bank || sv_later())) {
+        sv.upf = 1;
+        return UP_LATER;
+    }
+    while (sv.bank && !sv_write())                   /* (the records first, those that waited too) */
+        ;
+    if (upf_write())
+        return 2;
+    sv.upf = 0;
+    return 0;
 #else
     return 3;
 #endif

@@ -1756,3 +1756,4 @@ static void events_block(uint32_t n)
     if (song.playing)
         song.tick++;
 }
+#include "quiet.c"                /* Yei 0.6: is anything heard? (the flash writes wait for silence) */
