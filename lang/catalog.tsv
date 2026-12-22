@@ -663,3 +663,4 @@ SUSTAIN@KEY	0:74	GLO > MIDI OPTIONS: the key of a controller's pedal
 NEXT BANK	0:74	GLO > MIDI OPTIONS: the key of a controller's pedal
 COPIED TO USB	1:466	white message bar, one line, centred
 USB COPY FAILED, CARD OK	1:466	white message bar, one line, centred
+PREVIEW NOT IN THE BANK	1:466	white message bar, one line, centred
