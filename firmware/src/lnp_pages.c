@@ -1906,9 +1906,9 @@ UI_SMALL static void lnp_new_step(int32_t s)            /* (1.1) NEW SOUND's eng
 }
 UI_SMALL static void lnp_u_new(uint32_t k, uint32_t e)  /* (1.1) NEW SOUND in slot k: engine e's INIT, then EDIT */
 {
+    lnp_bun_tried();
     set_engine_of(TSEL, e);
     apply_preset_to(TSEL, eng_init_pi(e));
-    lnp_bun_tried();
     lnp_uedit = (uint16_t)(k + 1u), open_family(FAM_EDIT);
     ui_say("NEW PRESET ", ENGINES[e]->name);
 }
@@ -2189,7 +2189,6 @@ UI_SMALL static void lnp_bun_take(void)
     lnp_bun.fav = fav_at;
     lnp_bun.cur = lnp_cur;
     memcpy(lnp_bun.p, t->p, sizeof lnp_bun.p);
-    lnp_bun.dirty = (uint8_t)(lnp_unsaved_snd() || lnp_any_snd_edited());
 }
 UI_SMALL static void lnp_bun_back(void)
 {
@@ -2228,14 +2227,22 @@ UI_SMALL static void lnp_bun_brw_back(void)
     lnp_bun_back();
     lnp_bun_take();
 }
-static void lnp_bun_tried(void) { lnp_bun.tried = 1; }
+static void lnp_bun_tried(void)                          /* (before the row is loaded: the bank's own sounds still there) */
+{
+    if (!lnp_bun.tried) {                                /* (QA S25-03: the first since the bank was opened or stored) */
+        lnp_cap_nohdr = lnp_load_crc != LNP_CRC_LATER;   /* (SONG / NAME, saved by themselves: lnp_unsaved_said) */
+        lnp_bun.dirty = (uint8_t)(lnp_unsaved_snd() || lnp_any_snd_edited());
+        lnp_cap_nohdr = 0;
+    }
+    lnp_bun.tried = 1;
+}
 /* (2.5, QA Web S-8, UX: listening is not editing) a preset only heard on ALL PRESETS: the bank's sounds count as they were
  * before it. What is not saved, as the header's red mark and CONTROL's notice say it */
 UI_SMALL static int lnp_unsaved_said(void)
 {
     if (lnp_bun.on && lnp_bun.tried && lnp_bun.cur == lnp_cur && !lnp_show && !lnp_stage && !ui.home && !ui.menu &&
         cur_page()->graph == GR_BROWSE)
-        return lnp_bun.dirty || lnp_unsaved_own();
+        return lnp_bun.dirty || lnp_hdr_t0 || lnp_unsaved_own();
     return lnp_unsaved() || lnp_any_snd_edited();
 }
 /* (2.4, QA Web G-1: SAVE held on ALL PRESETS stored the preset only heard there, over the bank's and its edit) the bank

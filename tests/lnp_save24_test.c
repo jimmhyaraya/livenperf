@@ -213,8 +213,21 @@ int main(void)
          all_presets(); CHECK(mark(), "S-8: ALL PRESETS: still");
          try_rows(2); CHECK(mark(), "S-8: another heard: still");
          press(B_HOME); CHECK(mark() && TSEL->p[P_DIST] == d, "S-8: back, the edit there: the mark"));
+    FORK(stage(); track_select(0); frames(3); all_presets();   /* QA S25-03 */
+         TSEL->p[P_LEVEL] = (int16_t)(TSEL->p[P_LEVEL] - 9); frames(3); try_rows(2);
+         CHECK(mark(), "S25-03: a level moved, another preset heard: the mark");
+         hold(B_SAVE); CHECK(msg_is("BANK SAVED") && !mark(), "S25-03: SAVE held: none");
+         try_rows(3); CHECK(!mark(), "S25-03: another heard: none");
+         press(B_HOME); CHECK(!mark(), "S25-03: out: none"));
+    FORK(stage(); track_select(0); frames(3);             /* (BPM saved by itself while a preset is heard: the mark goes) */
+         song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 3); lnp_hdr_touch();
+         all_presets(); try_rows(2);
+         CHECK(lnp_hdr_t0 && lnp_unsaved_said(), "S25-03: BPM moved: the mark");
+         fm1_ms += 2000; frames(6);
+         CHECK(!lnp_hdr_t0 && !mark(), "S25-03: BPM, saved by itself: no mark"));
     FORK(stage(); track_select(0); frames(3); all_presets(); try_rows(2);   /* (put in the bank: an edit) */
          CHECK(!mark(), "S-8: heard: no mark");
+         hold(B_SAVE); try_rows(3); CHECK(!mark(), "S-8: stored, another heard: no mark");
          lnp_bun_take(); CHECK(mark(), "S-8: kept in the bank: the mark"));
     printf("lnp_save24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;
