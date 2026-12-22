@@ -472,6 +472,8 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
     case 13:                                             /* LED: group, index, value (PAD: r g b); nothing else changes */
         rc = lnp_t_led(a + 1, na - 1u);
         break;
+    case 14:                                             /* FLASH: the chip's status, read only */
+        break;
     case 10:                                             /* WATCH: the marks while the person plays */
         lnp_t_watch = 1;
         lnp_t_btn = lnp_t_bpend = lnp_t_key = lnp_t_kpend = 0;
@@ -505,6 +507,14 @@ static int lnp_t_cmd(const uint8_t *a, uint32_t na)      /* lnp_on_ed_cmd: cmd 9
         lnp_t_wdt = (fm1_ms + 100u) | 1u;
     } else if (sub == 9u) {
         lnp_bk_u35(lnp_t_wr);
+    } else if (sub == 14u) {                             /* (2.5: are the language's sectors protected? SR1 | SR2 << 8) */
+#if LNP_HW
+        lnp_bk_u35(FL_FAR(fl_status_ram)());
+        lnp_bk_u35(lnp_flash_id);
+#else
+        lnp_bk_u35(0xFFFFFFFFu);
+        lnp_bk_u35(0);
+#endif
     }
     return 1;
 }

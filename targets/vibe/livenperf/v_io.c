@@ -170,7 +170,7 @@ static void vio_controls(void)
                 vio_add_btn(VIO_KEY + i, kx, ky, kw, kh);
         }
         for (c = 0; c < 4; c++)
-            if (v_view == 1 || vio_col_has((uint32_t)c))
+            if (v_view != 12 && (v_view == 1 || vio_col_has((uint32_t)c)))   /* (12: a question) */
                 vio_add_enc(VE_1 + c, VS_CX[c], 222, 111, 56);
         {
             const vs_key *k = vs_row();

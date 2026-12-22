@@ -29,7 +29,8 @@ static struct {
  * lnp_ctlh.c (the rest of SysEx still dropped) */
 #define LNP_UM_HELLO 1
 static volatile uint8_t lnp_um_hello;
-static uint8_t lnp_um_hx;                          /* its bytes matched so far; 6: another SysEx */
+static volatile uint8_t lnp_um_hm = 1u;            /* (LIVEnPERF 2.5) its model byte: 1, 2 an SMK-37, else another make */
+static uint8_t lnp_um_hx;                          /* its bytes matched so far; 6: another SysEx; 7: the model read */
 static const uint8_t LNP_UM_H[5] = {0x7Du, 0x4Cu, 0x50u, 0x07u, 0x01u};
 
 static void uart_midi_init(void)                   /* before timer5_start(): PORTH RMW */
@@ -56,7 +57,7 @@ static void um_byte(uint32_t b)
         return;
     }
     if (b & 0x80u) {
-        if (b == 0xF7u && um.sysex && lnp_um_hx == 5u)
+        if (b == 0xF7u && um.sysex && (lnp_um_hx == 5u || lnp_um_hx == 7u))
             lnp_um_hello++;                        /* (LIVEnPERF 2.0: the SMK-37 controller's HELLO) */
         lnp_um_hx = 0;
         um.sysex = b == 0xF0u;
@@ -66,6 +67,10 @@ static void um_byte(uint32_t b)
         return;
     }
     if (um.sysex) {
+        if (lnp_um_hx == 5u) {                     /* (LIVEnPERF 2.5) */
+            lnp_um_hm = (uint8_t)b, lnp_um_hx = 7u;
+            return;
+        }
         lnp_um_hx = (uint8_t)(lnp_um_hx < 5u ? (b == LNP_UM_H[lnp_um_hx] ? lnp_um_hx + 1u : 6u) : lnp_um_hx);   /* (LIVEnPERF) */
         return;
     }

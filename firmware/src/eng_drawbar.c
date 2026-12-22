@@ -265,7 +265,8 @@ static void drawbar_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     /* key click: high-passed noise, at the key contact and (half) at the release */
     if (V->gate && !v->gate) {
         V->gate = 0;
-        V->clk = 16384;
+        if (v->stage != 4u)                             /* (LIVEnPERF 2.5, Auditor: not a voice given up: no key let go) */
+            V->clk = 16384;
     }
     clk0 = mulq15(V->clk, T->clk);
     if (clk0 > 16) {

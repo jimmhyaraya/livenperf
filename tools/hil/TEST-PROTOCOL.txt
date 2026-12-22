@@ -140,6 +140,8 @@ firmware side exists.
                  Bytes: F0 7D 46 4C 62 0D 00 11 01 F7 (LED 17 SEQ REC lit) -> F0 7D 46 4C 62 0D 00 F7;
                         F0 7D 46 4C 62 0D 01 03 01 7F 00 00 F7 (pad 3 red); F0 7D 46 4C 62 0D 7F 01 00 F7 (ALL dark);
                         F0 7D 46 4C 62 0D 7F 00 00 F7 (ALL let go).
+   sub 14 FLASH  (2.5) no args -> rc, u35 SR1 | SR2 << 8, u35 the chip's JEDEC id. Read only: the block protection
+                 bits of the flash chip (SR1 bits 2-6, SR2 bit 6 CMP on the P25Q80). 0xFFFFFFFF: not read.
    STATE on the SMK-37 Pro ends with 'S' and 25 bytes: play, fader bank, PUNCH DEPTH, its wet now, the
                  selected sound's AFTERTOUCH (P_AT, 7 bits and 7 bits: SENS | DEST << 4 | AMOUNT << 7, signed), the selected track, LEVEL T1 T2 T3 DR, the stage
                  FILTER + 64, the faders caught (4 bits), PLAY's pressure now, the cued part, the tracks muted by the

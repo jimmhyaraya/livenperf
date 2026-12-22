@@ -425,6 +425,21 @@ int main(void)
          CHECK(lnp_ugr(2) && msg_is("AGAIN: CLEAR, 1 BANK"), "QA N-2: asked again (%s)", ui.msg);
          press(B_SAVE);
          CHECK(!lnp_ugr(2) && msg_is("GROOVE CLEARED"), "QA N-2: SAVE again: cleared (%s)", ui.msg));
+    FORK(uint32_t a = lnp_cur, b, k, h;                  /* 2.5, QA Web S-1, S-2: STORE into a USER other banks play, or
+                                                          * one cleared they still name: asked, how many; a no writes nothing */
+         for (b = 0; b < LNP_SONGS && (b == a || !lnp_used(b)); b++) ;
+         lnp_ugr_save(2, 0);
+         lnp_load_now(b); frames(3); drums_to(1u + LNP_NGROOVE + 3u); stage(); hold(B_SAVE);
+         lnp_load_now(a); frames(3);
+         for (k = 0; k < 2u; k++) {
+             if (k) lnp_ugr_save(2, 1);
+             CHECK((lnp_ugr(2) != 0) == !k, "S-%u: USER 3", k + 1u);
+             h = lnp_ugr_hash(2);
+             stage(); press(B_SEQ); knob(EN_K2, -7); knob(EN_K2, 2); knob(EN_K4, -2); knob(EN_K4, 1); press(B_SAVE);
+             CHECK(ui.arm && msg_is(k ? "AGAIN: STORE, 2 BANKS" : "AGAIN: STORE, 1 BANK") && lnp_ugr_hash(2) == h, "S-%u: asked, the bank said (%s)", k + 1u, ui.msg);
+             press(B_SAVE);
+             CHECK(lnp_ugr(2) && msg_is("STORED IN USER 3"), "S-%u: SAVE again: stored (%s)", k + 1u, ui.msg);
+         });
 
     /* D5 */
     FORK(stage(); press(B_SEQ);
@@ -573,7 +588,7 @@ int main(void)
     /* K1-K5 (UX's annex, the coordinator): KIT 3/4 and DRUM 4/4 */
     FORK(char t[32]; stage(); press(B_SEQ); press(B_SEQ); press(B_SEQ);
          CHECK(on_drum_page() && drum_page == 1u, "K1: KIT");
-         snprintf(t, sizeof t, "KIT %u  %s", drum_kit() + 1u, DRUM_KIT_NAMES[drum_kit()]);
+         snprintf(t, sizeof t, "KIT %s", DRUM_KIT_NAMES[drum_kit()]);
          ui.force = 1; frames(2);
          CHECK(ink_at(t, 12, Y_GRAPH + 1, C_HI) && 12 + text_w(&FONT_S, t) <= 238, "K1: KIT's title \"%s\"", t);
          press(B_SEQ); drum_lane = 0; ui.force = 1; frames(2);
@@ -585,7 +600,7 @@ int main(void)
         uint32_t k, l, w = 0;
         for (k = 0; k < DRUM_KITS; k++)
             for (l = 0; l < DRUM_LANES; l++) {
-                snprintf(t, sizeof t, "KIT %u  %s", k + 1u, DRUM_KIT_NAMES[k]);
+                snprintf(t, sizeof t, k < DRUM_UKT ? "KIT %s" : "%s WWWWWWWW", DRUM_KIT_NAMES[k]);
                 w = text_w(&FONT_S, t) > w ? text_w(&FONT_S, t) : w;
                 lnp_lane_up(t, l); snprintf(t + strlen(t), sizeof t - strlen(t), " - %s", DRUM_KIT_NAMES[k]);
                 w = text_w(&FONT_S, t) > w ? text_w(&FONT_S, t) : w;

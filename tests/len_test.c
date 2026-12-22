@@ -105,6 +105,16 @@ static int lnp_stage_tap(uint32_t layer) { (void)layer; lnp_stage = 0; return 0;
 static void lnp_stage_knob(uint32_t k, int32_t st) { (void)k; (void)st; }
 static void lnp_grid_title(char *b) { b[0] = 0; }
 static uint32_t lnp_drum_ix(void) { return 2; }             /* (2.3: lnp_parts.c, the bank's drums: ROCK) */
+/* (2.5: lnp_dtw.c, lnp_kit.c, the user's kits: none here) */
+static uint32_t lnp_kit_bank(void) { return DRUM_KITS; }
+static int lnp_kin(void) { return 0; }
+static int lnp_kit_page(int32_t s) { (void)s; return 0; }
+static void lnp_kit_input(void) {}
+static void lnp_kit_cols(void) {}
+static void lnp_kit_graph(void) {}
+static const char *lnp_kit_hint(char *b, uint32_t sz) { (void)b; (void)sz; return ""; }
+static void lnp_kq_draw(void) {}
+static void lnp_kq_input(uint32_t pressed, uint32_t home) { (void)pressed; (void)home; }
 static int lnp_dtw_tuned(uint32_t kit) { (void)kit; return 0; }   /* (2.3: lnp_dtw.c) */
 static uint32_t lnp_drum_grv(void) { return 1; }
 static void lnp_grv_none(int32_t x, int32_t y, uint32_t ix) { (void)x; (void)y; (void)ix; }

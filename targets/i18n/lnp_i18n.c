@@ -326,7 +326,8 @@ static void lg_round(int x, int y, int w, int h, int r, uint32_t c) { lg_log_box
 static void lg_frame(int x, int y, int w, int h, int t, uint32_t c) { lg_log_box("F\t", x, y, w, h, c), vg_frame(x, y, w, h, t, c); }
 __attribute__((export_name("lg_log_ptr"))) uint32_t lg_log_ptr(void) { return (uint32_t)(uintptr_t)lg_log; }
 __attribute__((export_name("lg_log_take"))) uint32_t lg_log_take(void) { uint32_t n = lg_logn; lg_logn = 0; return n; }
-__attribute__((export_name("lg_test_ctl"))) void lg_test_ctl(uint32_t on) { extern uint8_t lnp_i18n_ctl; lnp_i18n_ctl = (uint8_t)on; ui.force = 1; }
+static uint8_t lg_ctl_auto;
+__attribute__((export_name("lg_test_ctl"))) void lg_test_ctl(uint32_t on) { extern uint8_t lnp_i18n_ctl; lg_ctl_auto = on == 255u; lnp_i18n_ctl = (uint8_t)(on == 255u ? 0u : on); ui.force = 1; }
 __attribute__((export_name("lg_test_lang"))) uint32_t lg_test_lang(uint32_t l) { lg_lang = (uint8_t)(l < LG_NLANG ? l : 0); memset(lg_cache, 0, sizeof lg_cache); ui.force = 1; return LG_NLANG; }
 #endif
 

@@ -209,6 +209,7 @@ _Static_assert(P_COUNT <= 128u, "a fader's SOUND PARAM: a 7-bit argument");
 #define LNP_RMT_STOPHI 8u                        /* (2.0.1, QA MAN-2) rmt[54] bit 3: ext[7] 0xC0.. is STOP >'s NOTE 64..127 */
 #define LNP_RMT_CABS 16u                         /* (2.4) rmt[54] bit 4: the SMK-37 controller's knobs absolute (lnp_ctl.c) */
 #define LNP_RMT_NOAS 32u                         /* (2.4, Jim) rmt[54] bit 5: GLO > SETUP AUTOSAVE OFF (the bank only with SAVE held) */
+#define LNP_RMT_LANG 64u                         /* (2.5) rmt[54] bit 6: the loaded language shown, not English (lnp_lang.h) */
 static uint8_t lnp_asoff;                        /* (2.4) AUTOSAVE OFF: SONG / NAME and the GRID wait for SAVE held, NOT SAVED */
 /* phase 8: what each CC or NOTE of the Show channel does (GLO > MIDI 5). A byte an action: 0..127 that CC, 0x81..0xFF
  * NOTE 1..127 (the same code seq.c lnp_pmap uses), 0x80 OFF. SCN 1-8: a CC by its value (0..7), a NOTE n by n..n + 7 */
@@ -242,6 +243,8 @@ static uint32_t lnp_ped_t[LNP_PA];               /* each action's last press (ms
 static uint8_t lnp_pfx = PX_STUT, lnp_pon;       /* STAGE KNOB 4: the punch-in effect the pedal's PUNCH holds; held */
 static uint16_t lnp_latch;                       /* the latched key, as seq.c lnp_lreq has it (0: none) */
 static void lnp_ped_sync(void);
+static void lnp_ped_codes(void);
+static int lnp_pa_yield(uint32_t a);              /* (2.5) lnp_rmt.c: a hidden PART- / PART+ whose code another has */
 static void lnp_rmt_put(uint8_t *r);
 static void lnp_rmt_get(const uint8_t *r);
 static void lnp_rmt_poll(void);

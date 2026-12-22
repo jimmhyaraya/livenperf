@@ -944,13 +944,21 @@ static void sec_J(void)
 }
 
 /* ------------------------------------------------------------------ K: LEARN */
-static void glo_page(uint32_t k)                          /* GLO page k (0-based) */
-{
+static void glo_page(uint32_t k)                          /* GLO page k (0-based, as the table has them, 2.2's places) */
+{                                                         /* (QA 2.3, 0b10cba7: by the page's graph, not its place now:
+                                                           * GLO > PLAYER CH is hidden while MULTI is OFF, the places move) */
+    uint32_t i, a = 0, g = GR_NONE;
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].fam == FAM_GLO) {
+            if (a == k) { g = PAGES[i].graph; break; }
+            a++;
+        }
     to_stage();
     tap(B_GLO);
     frames(6);
     knob(EN_SELECT, -20);
-    knob(EN_SELECT, (int32_t)k);
+    for (i = 0; i < 16u && cur_page()->graph != g; i++)
+        knob(EN_SELECT, 1);
     frames(6);
 }
 static void sec_K(void)

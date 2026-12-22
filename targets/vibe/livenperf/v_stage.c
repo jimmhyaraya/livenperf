@@ -118,6 +118,35 @@ static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"NEW", 0, VA_NEW}, {0, 0
 static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"FAV", 0, VA_FAV}, {"PUT ON", 0, VA_PUTON},
                                    {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 #endif
+/* (2.5, UX) a Launchkey plays the panel: its own GLO, < and > (and SAVE, EDIT, HOME), not on the screen again */
+static int v_lk(void)
+{
+#if LNP_LANG
+    extern uint8_t lnp_i18n_ctl;
+    return lnp_i18n_ctl == 2u;
+#else
+    return v_left_on();
+#endif
+}
+/* 1: key k is a button of the Launchkey there: GLO, and < > where they are a page's or a bank's (the GRID's bars, a name's
+ * letters are the screen's alone); of STAGE's and SHOW's rows all of them, but PUNCH, DROP and LATCH are drawn while they
+ * are on (a state is always seen; the pads' mode: vs_padm). Asked at each picture and each touch: unplugged, the keys are
+ * back */
+static int vs_dup(const vs_key *k)
+{
+    if (!v_lk() || !k->cap)
+        return 0;
+    if ((k >= VS_REH_K && k < VS_REH_K + 6) || (k >= VS_SHOW_K && k < VS_SHOW_K + 6))
+        return !(k->act == VA_PUNCH ? lnp_pon != 0 : k->act == VA_DROP ? lnp_drop != 0 : k->act == VA_LATCH && lnp_latch != 0);
+    return k->act == VA_GLO || k->act == VA_PREV || k->act == VA_NEXT ||
+           (k->act == VA_PGP && k->cap[1] == 'P') || (k->act == VA_PGN && k->cap[0] == 'P');
+}
+static void vs_padm(int y)                         /* (2.5, UX) a Launchkey: what a pad does, said; its button changes it */
+{
+    static const char *const M[LNP_PADS_N] = {"PADS: STAGE", "PADS: PLAY", "PADS: PRESETS", "PADS: BANKS", "PADS: ENGINE"};
+    if (v_lk())
+        vg_text(M[lnp_smk_play % LNP_PADS_N], 470, y, VG_SMALL, VS_HI, VG_RIGHT);
+}
 static int8_t vs_down = -1;                        /* the key under the finger */
 
 static void vs_act(uint32_t a)                     /* (the control flow: the main loop's side) */
@@ -180,6 +209,9 @@ static uint8_t vg_index;                  /* (v_glo.c: the INDEX of GLO's pages 
 static const vs_key *vg_keys(void);
 static void vg_key(int i), vg_touch(int x, int y);
 static int vd_on(void), vr_on(void);
+static int vt_q_on(void);                 /* (2.5, v_kit.c) a user's kit's question, over any page */
+static const vs_key *vt_q_keys(void);
+static void vt_q_touch(int x, int y);
 static int vw_on(void), vw_pick_on(void), vw_list_on(void), vw_ask_on(void), vu_on(void), vu_drum_on(void);   /* (Port A) */
 static const vs_key *vw_keys(void), *vu_keys(void);
 static void vw_key(int i), vw_touch(int x, int y), vu_key(int i), vu_touch(int x, int y);
@@ -206,6 +238,9 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
         vs_fheld[i] = 0;
         vs_down = -1;
         return 1;
+    }
+    if (i >= 0 && i <= 5 && vt_q_on()) {           /* (2.5) a kit's question */
+        return 1;                                  /* (no keys there: a controller's GLO comes as F1) */
     }
     if (i >= 0 && i <= 5 && vp_on()) {
         vp_key(i, e->down != 0);
@@ -244,11 +279,13 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
 }
 static int vs_mode(void)                           /* which row of keys: 0 none (the FM-1's picture) */
 {
-    return vw_on() ? 20 + 2 * vw_ask_on() + (vw_list_on() != 0) + 4 * (lnp_show != 0) : vu_on() ? 30 + vu_drum_on() : vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : vk_on() ? 7 : vl_on() ? 8 + (cur_page()->graph == GR_LSONG) : vg_on() ? 10 + vg_index : vr_on() ? 14 : vd_on() ? 12 + (drum_page != 0) : 0;
+    return vt_q_on() ? 40 + lnp_kq : vw_on() ? 20 + 2 * vw_ask_on() + (vw_list_on() != 0) + 4 * (lnp_show != 0) : vu_on() ? 30 + vu_drum_on() : vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : vk_on() ? 7 : vl_on() ? 8 + (cur_page()->graph == GR_LSONG) : vg_on() ? 10 + vg_index : vr_on() ? 14 : vd_on() ? drum_page == 1u ? 15 + (lnp_kin() ? 1 + (lnp_kin() == LNP_KP_MORE) : 0) : 12 + (drum_page != 0) : 0;
 }
 static const vs_key *vs_row(void)                  /* F1-F6 now: the 6 keys of the open page, NULL = none (v_io.c reads it) */
 {
     int m = vs_mode();
+    if (m >= 40)
+        return vt_q_keys();
     if (m >= 20)                                   /* (Port A) */
         return m < 30 ? vw_keys() : vu_keys();
     return !m ? 0 : m >= 12 ? vd_keys() : m >= 10 ? vg_keys() : m >= 8 ? vl_keys() : m == 7 ? VK_K : m == 6 ? VO_K : m == 5 ? VN_K : m == 4 ? VP_K : m == 3 ? VS_BRW_K : m == 2 ? VS_SHOW_K : VS_REH_K;
@@ -289,6 +326,16 @@ static void vs_snd_touch(int x, int y);
 static int vs_touch(const vibe_event *e)           /* 1: taken by the native stage */
 {
     int x = VIBE_TOUCH_X(e), y = VIBE_TOUCH_Y(e), i;
+    if (vt_q_on()) {                               /* (2.5) a kit's question: nothing else answers */
+        vs_down = -1;
+        if (e->id == VIBE_TOUCH_DOWN)
+            vt_q_touch(x, y);
+        return 1;
+    }
+    if (y >= 282 && x >= 0 && x < 480 && vs_mode() && vs_dup(&vs_row()[x / 80])) {   /* (2.5: a key not drawn) */
+        vs_down = -1;
+        return 1;
+    }
     if (vw_on() || vu_on()) {                      /* (Port A) PICK / SETLIST: SHOW's keys below (vs_on's) */
         if (e->id == VIBE_TOUCH_UP)
             vs_down = -1;
@@ -304,7 +351,7 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
             vq_put(VQ_TAP, B_HOME, 80, 0);
             return 1;
         }
-        if (!vp_on() && !vd_on() && !vo_on() && !(vl_on() && (cur_page()->graph == GR_LSONG || cur_page()->graph == GR_TRK)) && !(vg_index && vg_on()) && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
+        if (!vp_on() && (!vd_on() || lnp_kin() == LNP_KP_MORE) && !vo_on() && !(vl_on() && (cur_page()->graph == GR_LSONG || cur_page()->graph == GR_TRK)) && !(vg_index && vg_on()) && x >= VS_CX[3] && y >= 220 && y < 280) {   /* (the value that says what SAVE does: SAVE) */
             vs_act(VA_SAVE);
             return 1;
         }
@@ -454,7 +501,7 @@ static void vs_tracks(void)
         str_cpy(nm, i == TRK_DRUM ? "KIT" : e->name, sizeof nm);
         vg_text(nm, x + 30, 132, VG_SMALL, VS_DIM, VG_LEFT);
         if (i == TRK_DRUM)                         /* (the drums: the kit's name, drums.c) */
-            str_cpy(nm, DRUM_KIT_NAMES[clamp(t->p[P_E0], 0, DRUM_KITS - 1)], sizeof nm);
+            str_cpy(nm, lnp_kit_nm((uint32_t)clamp(t->p[P_E0], 0, DRUM_KITS - 1)), sizeof nm);
         else
             trk_short_name(i, nm);
         while (str_len(nm) > 1u && vg_text_width(nm, VG_MED) > 100)
@@ -644,18 +691,21 @@ static void vs_sounds(void)
     vg_text(b, 470, 72, VG_BIG, VS_HI, VG_RIGHT);
 #endif
     {                                              /* the drums: their own strip, never a sound of the list */
-        uint32_t dc = vs_v.muted ? VS_DIM : VS_RE;
-        vg_rect(10, VS_DY, 460, VS_DH, vg_mix(0x000000, dc, vs_v.muted ? 0.06f : 0.16f));
+        int off = !lnp_drum_ix(), dim = off || vs_v.muted;   /* (2.5: OFF says so, and never MUTED too) */
+        uint32_t dc = dim ? VS_DIM : VS_RE;
+        vg_rect(10, VS_DY, 460, VS_DH, vg_mix(0x000000, dc, dim ? 0.06f : 0.16f));
         vg_frame(10, VS_DY, 460, VS_DH, 1, dc);
-        vg_text("DRUMS", 18, VS_DY + VS_DH / 2 - 8, VG_BOLD, dc, VG_LEFT);
-        str_cpy(b, !vs_v.groove[0] || str_eq(vs_v.groove, "OFF") ? "NO GROOVE" : vs_v.groove, sizeof b);
-        vg_text(b, 90, VS_DY + VS_DH / 2 - 8, VG_BOLD, vs_v.muted ? VS_DIM : VS_HI, VG_LEFT);
+        vg_text(off ? "DRUMS OFF" : "DRUMS", 18, VS_DY + VS_DH / 2 - 8, VG_BOLD, dc, VG_LEFT);
+        if (!off) {
+            str_cpy(b, !vs_v.groove[0] ? "NO GROOVE" : vs_v.groove, sizeof b);
+            vg_text(b, 90, VS_DY + VS_DH / 2 - 8, VG_BOLD, vs_v.muted ? VS_DIM : VS_HI, VG_LEFT);
+        }
         vg_text(vs_v.kitnm, 250, VS_DY + VS_DH / 2 - 7, VG_SMALL, VS_MID, VG_LEFT);
-        if (vs_v.muted)
+        if (vs_v.muted && !off)
             vg_text("MUTED", 462, VS_DY + VS_DH / 2 - 8, VG_BOLD, VS_RE, VG_RIGHT);
         else {
             vg_rect(392, VS_DY + VS_DH / 2 - 3, 70, 6, VS_SEP);
-            vg_rect(392, VS_DY + VS_DH / 2 - 3, (int)((uint32_t)vs_v.level * 70u / 127u), 6, VS_RE);
+            vg_rect(392, VS_DY + VS_DH / 2 - 3, (int)((uint32_t)vs_v.level * 70u / 127u), 6, dc);
         }
     }
 }
@@ -740,7 +790,7 @@ static void vs_keys(void)
     for (i = 0; i < 6; i++) {
         int a = i * 80, on = vs_down == i, red = 0;
         const char *sub = k[i].sub;
-        if (!k[i].cap)
+        if (!k[i].cap || vs_dup(&k[i]))
             continue;
         switch (k[i].act) {
         case VA_PUNCH: on |= lnp_pon != 0; red = on; break;
@@ -866,13 +916,18 @@ static void vs_banks(void)                         /* (2.2, UX lectura-1m 15) th
 static void vs_help_line(void)                     /* (2.2) the band's hint, small over the keys; what waits, blinking */
 {
     char b[24];
+    if (ui.msg_t && !vs_vol && vs_msg_ok())        /* (a message's white bar is over it) */
+        return;
+    vs_padm(260);
     if (lnp_cue != LNP_NONE) {
         str_cpy(b, "> ", sizeof b), lnp_name(lnp_cue, b + 2);
         if ((v_sn_ms / 400u) & 1u)
             vg_text(b, 240, 260, VG_BOLD, VS_AM, VG_CENTER);
         return;
     }
-    if (lnp_show)
+    if (v_lk())                                    /* (the pads' mode at its right) */
+        vg_text(vs_way(), 10, 260, VG_SMALL, VS_DIM, VG_LEFT);
+    else if (lnp_show)
         vg_text(vs_way(), 470, 260, VG_SMALL, VS_DIM, VG_RIGHT);
     else
         vg_text(vs_way(), 240, 260, VG_SMALL, VS_DIM, VG_CENTER);
@@ -1201,7 +1256,7 @@ static void vs_brw_keys(void)
         uint32_t ac = VS_BRW_K[i].act;
         int a = i * 80, on = vs_down == i, dead = (ac == VA_FAV || ac == VA_PUTON) && !vs_brw_row();
         const char *sub = ac == VA_PUTON ? tn : ac == VA_SAVE ? (t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : "") : VS_BRW_K[i].sub;
-        if (!VS_BRW_K[i].cap)
+        if (!VS_BRW_K[i].cap || vs_dup(&VS_BRW_K[i]))
             continue;
         vg_rect(a + 2, 284, 76, 34, on ? VS_AM : VS_BG2);
         if (!on)

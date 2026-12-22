@@ -506,7 +506,8 @@ static void v_media_cancel(void)
 
 /* ===================================================================== (1) the backup ===================== */
 /* backup.js GROUPS: what a full backup holds (everything BK_LIST names among these), and the restore's groups */
-static const uint8_t VM_G_SONGS[] = { 51, 41, 42, 43, 44, 45, 46, 47, 48, 49, 40 };
+static const uint8_t VM_G_SONGS[] = { 100, 51, 41, 42, 43, 44, 45, 46, 47, 48, 49, 99, 40 };   /* (2.5: the user's kits
+                                                    * first; the tunings after the banks that name them) */
 static const uint8_t VM_G_SOUNDS[] = { 6, 7, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 8, 9, 50 };
 static const uint8_t VM_G_SAMPLES[] = { 32, 33, 34 };
 static const uint8_t VM_G_GLOBAL[] = { 11, 10, 1, 96, 97 };   /* (97: GLO > VELO, Core PR #39; listed only where known) */
@@ -970,6 +971,13 @@ static int vm_obj_ok(uint32_t id, uint32_t n)       /* 1: the unit would take it
             if (r->used && (!up_cvalid(r) || !lnp_bk_txt(r->name, sizeof r->name)))
                 return 0;
         return 1;
+    }
+    if (id == 100u)                                /* (2.5) the user's kits, the banks' tunings: lnp_bk.c's own rule */
+        return n == LNP_UKT_BLK && lnp_ukt_ok(vm_vbuf);
+    if (id == 99u) {
+        uint32_t mg;
+        memcpy(&mg, vm_vbuf, 4);
+        return n == LNP_DTW_BLK && mg == LNP_DTW_MAGIC;
     }
     if (id == 8u)                                  /* (editor.c ed_bk_commit: another length refused too) */
         return n == sizeof(fm6_bank_t) && fm6_bank_valid((const fm6_bank_t *)(const void *)vm_vbuf);
@@ -3869,6 +3877,18 @@ static void vx_poll(void)                          /* each frame (and on READY):
  * B1.., backup B, restore A, backup C (C = A: the restore put everything back). Logs "media: ..." lines. */
 static uint32_t vm_t_step, vm_t_wait;
 static char vm_t_src[64], vm_t_a[VIBE_MEDIA_PATH];
+static void vm_t_kit(const char *nm, uint32_t from)   /* (2.5) K1 */
+{
+    uint32_t i;
+    memset(lnp_ukt[0], 0, LNP_UKT_SZ);
+    lnp_ukt[0][0] = LNP_UKT_USED, lnp_ukt[0][1] = (uint8_t)from, lnp_ukt[0][2] = LNP_UKT_VER;
+    for (i = 0; i < 8u && nm[i]; i++)
+        lnp_ukt[0][LNP_UKT_NAME + i] = (uint8_t)nm[i];
+    for (i = 0; i < DRUM_LANES; i++)
+        lnp_ukt[0][LNP_UKT_DR + 3u * i] = (uint8_t)from;
+    lnp_ukt_fix(lnp_ukt[0]);
+    settings_save();
+}
 static void vm_selftest(void)
 {
     char buf[512], p[VIBE_MEDIA_PATH];
@@ -3917,6 +3937,7 @@ static void vm_selftest(void)
         vm_t_step = 3;
         break;
     case 3:                                        /* backup A */
+        vm_t_kit("KITA", 3);
         v_media_backup();
         vm_t_step = 4;
         break;
@@ -3934,6 +3955,7 @@ static void vm_selftest(void)
         vm_t_step = 6;
         break;
     case 6:                                        /* backup B, restore A, backup C (= A) */
+        vm_t_kit("KITB", 5);
         v_media_backup();
         vm_t_step = 7;
         break;

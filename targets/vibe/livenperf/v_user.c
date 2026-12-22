@@ -302,7 +302,7 @@ static void vu_drum_draw(void)
         vg_frame(cx, VU_CY, 111, VU_CH, 1, dr ? c : VS_MID);
         vw_tag(cx + 6, VU_CY + 6, i, 0);
         if (dr)
-            str_cpy(nm, DRUM_KIT_NAMES[clamp(trk[i].p[P_E0], 0, DRUM_KITS - 1)], sizeof nm);
+            str_cpy(nm, lnp_kit_nm((uint32_t)clamp(trk[i].p[P_E0], 0, DRUM_KITS - 1)), sizeof nm);
         else
             trk_short_name(i, nm);
         while (str_len(nm) > 1u && vg_text_width(nm, VG_MED) > 100)

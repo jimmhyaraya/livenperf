@@ -33,6 +33,7 @@ static inline uint32_t op4_ratio_inc(uint32_t inc, uint32_t r)
 }
 
 static inline uint32_t ops4_mod(int32_t x, int32_t idx) { return (uint32_t)(x * idx) * 2065u; }
+static inline uint32_t ops4_modq(int32_t x, int32_t idx) { return ops4_mod(x * idx >> 8, 1); }   /* (LIVEnPERF 2.5: Q8) */
 
 static void ops4_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
@@ -47,22 +48,23 @@ static void ops4_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     /* modulator envelope: decays (MODDEC) towards 25 %, per block */
     v->s[4] += mulq16((1 << 22) - v->s[4], ENV_EXP[p[P_E5] & 127]);
     me = v->s[4] >> 9;                                         /* Q15 */
-    idx = (p[P_E4] * me) >> 15;                                 /* 0..127 */
+    /* 0..127, Q8 (LIVEnPERF 2.5, Auditor: whole, it fell in steps); less its fraction at the envelope's 25 %: held, the
+     * same sound as ever */
+    idx = ((p[P_E4] * me) >> 7) - ((p[P_E4] & 3) << 6);
     {   /* (LIVEnPERF after 1.2.3) the played velocity: UNISON's eight voices hold 36 % of it each (voice.c mono_play,
          * for their sum's level), and so the INDEX of a played 100 sounded as a 36's: darker, and louder than POLY
          * (FM EP +8 dB, tests/unison_level_test.c) */
         int32_t pv = v->vel;
         if (p[P_VOICE] == V_UNISON)
             pv = pv * 100 / 36 > 127 ? 127 : pv * 100 / 36;
-        idx = clamp(idx + ((m->cutoff + m->shape - (64 << 8)) >> 8) + (pv - 96) / 4, 0, 127);
+        idx = clamp(idx + m->cutoff + m->shape - (64 << 8) + (pv - 96) / 4 * 256, 0, 127 << 8);
     }
-    {   /* LIVEnPERF 2.2: INDEX, MDEC, FDBK or an ENV / LFO amount on FLT or SHP moved: from the last block's to this
-         * one's over the block (a step of the index was up to 6 times the wave's slope, tests/lnp_ramp_test.c); at
-         * rest as it was */
-        int32_t mv = pe_moved(t, P_E4) | pe_moved(t, P_E5) | (m->cut0 != m->cutoff) | (m->shp0 != m->shape);
+    {   /* LIVEnPERF 2.2: the INDEX and FDBK from the last block's to this one's over the block (a step of the index was
+         * up to 6 times the wave's slope, tests/lnp_ramp_test.c); at rest as they were. 2.5 (Auditor): the INDEX always,
+         * not only with a knob moved: its envelope too (FM BASS: a buzz at the block's rate, tests/lnp_voz25_test.c) */
         if (v->s[0] < -1)                                        /* (2.4: a note into the sounding voice) */
-            mv = 1, v->s[0] = -2 - v->s[0];
-        pe_rmp(&ri, mv && v->s[0] >= 0 ? v->s[0] : idx, idx);
+            v->s[0] = -2 - v->s[0];
+        pe_rmp(&ri, v->s[0] >= 0 ? v->s[0] : idx, idx);
         pe_rmp(&rf, pe_was(t, P_E6), fb);
         v->s[0] = idx;
     }
@@ -80,39 +82,39 @@ static void ops4_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         fb1 = o4;
         switch (alg) {
         case 0:
-            o3 = sine_i((ph2 + ops4_mod(o4, idx)));
-            o2 = sine_i((ph1 + ops4_mod(o3, idx)));
-            s = sine_i((ph0 + ops4_mod(o2, idx)));
+            o3 = sine_i((ph2 + ops4_modq(o4, idx)));
+            o2 = sine_i((ph1 + ops4_modq(o3, idx)));
+            s = sine_i((ph0 + ops4_modq(o2, idx)));
             break;
         case 1:
             o3 = sine_i(ph2);
-            o2 = sine_i((ph1 + ops4_mod((o3 + o4) >> 1, idx)));
-            s = sine_i((ph0 + ops4_mod(o2, idx)));
+            o2 = sine_i((ph1 + ops4_modq((o3 + o4) >> 1, idx)));
+            s = sine_i((ph0 + ops4_modq(o2, idx)));
             break;
         case 2:
             o3 = sine_i(ph2);
-            o2 = sine_i((ph1 + ops4_mod(o3, idx)));
-            s = sine_i((ph0 + ops4_mod((o2 + o4) >> 1, idx)));
+            o2 = sine_i((ph1 + ops4_modq(o3, idx)));
+            s = sine_i((ph0 + ops4_modq((o2 + o4) >> 1, idx)));
             break;
         case 3:
-            o3 = sine_i((ph2 + ops4_mod(o4, idx)));
+            o3 = sine_i((ph2 + ops4_modq(o4, idx)));
             o2 = sine_i(ph1);
-            s = sine_i((ph0 + ops4_mod((o2 + o3) >> 1, idx)));
+            s = sine_i((ph0 + ops4_modq((o2 + o3) >> 1, idx)));
             break;
         case 4:
-            o3 = sine_i((ph2 + ops4_mod(o4, idx)));
+            o3 = sine_i((ph2 + ops4_modq(o4, idx)));
             o2 = sine_i(ph1);
-            o1 = sine_i((ph0 + ops4_mod(o2, idx)));
+            o1 = sine_i((ph0 + ops4_modq(o2, idx)));
             s = (o1 + o3) >> 1;
             break;
         case 5:
-            o3 = sine_i((ph2 + ops4_mod(o4, idx)));
-            o2 = sine_i((ph1 + ops4_mod(o4, idx)));
-            o1 = sine_i((ph0 + ops4_mod(o4, idx)));
+            o3 = sine_i((ph2 + ops4_modq(o4, idx)));
+            o2 = sine_i((ph1 + ops4_modq(o4, idx)));
+            o1 = sine_i((ph0 + ops4_modq(o4, idx)));
             s = mulq15(o1 + o2 + o3, 10923);           /* / 3 without a divide */
             break;
         case 6:
-            o3 = sine_i((ph2 + ops4_mod(o4, idx)));
+            o3 = sine_i((ph2 + ops4_modq(o4, idx)));
             o2 = sine_i(ph1);
             o1 = sine_i(ph0);
             s = mulq15(o1 + o2 + o3, 10923);           /* / 3 without a divide */

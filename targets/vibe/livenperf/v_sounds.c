@@ -30,7 +30,7 @@ static void vn_keys_draw(const vs_key *K, const char *const sub[6], uint32_t dea
     for (i = 0; i < 6; i++) {
         int a = i * 80, on = vs_down == i, dd = (int)(dead >> i) & 1;
         const char *sb = sub[i] ? sub[i] : K[i].sub;
-        if (!K[i].cap)
+        if (!K[i].cap || vs_dup(&K[i]))
             continue;
         vg_rect(a + 2, 284, 76, 34, on ? VS_AM : VS_BG2);
         if (!on)
@@ -91,7 +91,7 @@ static const char *vn_eng(uint32_t n, char *b)     /* sound n's engine, as store
         return "";
     if ((p->kind & LNP_PL_KIND) == LNP_SND_DRUM) {
         str_cpy(b, "KIT ", 12);
-        str_cpy(b + 4, DRUM_KIT_NAMES[clamp(p->preset, 0, DRUM_KITS - 1)], 8);
+        str_cpy(b + 4, lnp_kit_nm((uint32_t)clamp(p->preset, 0, DRUM_KITS - 1)), 8);
         return b;
     }
     u = p->ulo + 256u * p->uhi;

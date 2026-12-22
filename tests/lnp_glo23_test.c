@@ -111,11 +111,11 @@ int main(void)
                  for (i = 0; i < 20u; i++)
                      knob(W[k], 1);
                  p1 = pos_now(&nn);
-                 CHECK(gnow() == GR_LINFO && p1 == nn && nn == glo_n(0), "%s to the end: INFO %u/%u", WN[k], p1, nn);
+                 CHECK(gnow() == GR_LLANG && p1 == nn && nn == glo_n(0), "%s to the end: LANGUAGE %u/%u", WN[k], p1, nn);
                  knob(W[k], 1);
-                 CHECK(gnow() == GR_LINFO, "%s +1 on INFO: still INFO, no wrap (%x)", WN[k], gnow());
+                 CHECK(gnow() == GR_LLANG, "%s +1 on LANGUAGE: still LANGUAGE, no wrap (%x)", WN[k], gnow());
                  press(B_GLO);
-                 CHECK(gnow() == GR_NONE, "GLO tapped on INFO: page 1, round (%x)", gnow()));
+                 CHECK(gnow() == GR_NONE, "GLO tapped on LANGUAGE: page 1, round (%x)", gnow()));
     }
 
     /* 2. on every page, the left wheels change no setting */
@@ -133,7 +133,7 @@ int main(void)
                  break;
              knob(EN_SELECT, 1);
          }
-         CHECK(!bad && gnow() == GR_LINFO, "every GLO page: ALGORITHM and SELECT back and forth change nothing (%u)", bad);
+         CHECK(!bad && gnow() == GR_LLANG, "every GLO page: ALGORITHM and SELECT back and forth change nothing (%u)", bad);
          lnp_open_graph(GR_LMCH); frames(2);
          n = lnp_play;
          knob(EN_ALGO, -2);
@@ -251,7 +251,7 @@ int main(void)
          CHECK(!lnp_ctl_want && gnow() != GR_LMAP && !ui.arm, "the page left: not asked (%u, %x)", lnp_ctl_want, ui.arm));
     FORK(lnp_open_graph(GR_LMAP); frames(2);
          press(B_SAVE);
-         CHECK(ui.arm == 0xD4u && ui.msg_t && strstr(ui.msg, "CALIB"), "LEARN: the first PARA asks (%x, %s)", ui.arm, ui.msg);
+         CHECK(ui.arm == 0xD4u && ui.msg_t && strstr(ui.msg, "AGAIN: LEARN"), "LEARN: the first PARA asks (%x, %s)", ui.arm, ui.msg);
          knob(EN_K4, 1);
          press(B_SAVE);
          CHECK(ui.arm == 0xD7u && ui.msg_t && strstr(ui.msg, "FACTORY MAP"), "INIT: FACTORY MAP asked (%x, %s)", ui.arm,

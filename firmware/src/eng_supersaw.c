@@ -51,7 +51,7 @@ static void supersaw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, co
     uint32_t k1 = SSW_SET[(uint32_t)p[P_E2] % 3u][1], ik[SSW_N];
     int32_t d = p[P_E0] * 258, xm = p[P_E1] * 258, c, sd, lsub = p[P_E3] * 200, hp = V->hp, st[5], hk;
     int32_t cut = (p[P_E5] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4), gk = lad_gk(cut);
-    int32_t rk = p[P_E6] * 16300 / 127, drv = 256 + p[P_E7] * 6;
+    int32_t rk = lad_k(p[P_E6] * 16300 / 127, gk), drv = 256 + p[P_E7] * 6;
     d = mulq15(d, 8192 + mulq15(24576, mulq15(d, d)));                 /* the detune's curve, Q15 */
     c = 32698 - mulq15(18142, xm);                                      /* centre: 0.998 - 0.554 x */
     sd = 1467 + mulq15(42078, xm) - mulq15(24171, mulq15(xm, xm));       /* sides: 0.045 + 1.284 x - 0.738 x^2 */

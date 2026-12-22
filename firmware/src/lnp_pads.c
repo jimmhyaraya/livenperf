@@ -23,7 +23,8 @@
  *   lnp_pads_leds(nl, dl, bl) ui_leds' picture -> the pads' colours
  *   lnp_pads_rgb(c)           the colours by pad number, 0..255
  *   lnp_fader_in(slot, v)     a fader at v 0..127, slot 0..7 (bank A 0-3, B 4-7; the main loop): GLO > FADERS' table,
- *                             with pickup and a dead band */
+ *                             with pickup and a dead band
+ *   lnp_fader_rel(slot, s)    (2.5) the same slot s steps from the value it has: an endless knob, nothing to catch */
 #if LNP_PADS
 #define LNP_NPAD 16u
 #if BOARD_SMK37
@@ -237,7 +238,7 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
         lnp_pp_note[p] = (uint8_t)(d + 1u), lnp_pp_drum |= (uint16_t)(1u << p);
         drum_input(d, lvl, 0, 1);
         midi_out_note(trk_midi_ch(TRK_DRUM), (uint32_t)LANE_NOTE[d], lvl_vel(lvl, 100));
-        if (lnp_grid_shown() && drum_lane != d)          /* (0.9) the GRID: the pad's sound under KNOB 1 too */
+        if ((lnp_grid_shown() || lnp_kin()) && drum_lane != d)   /* (0.9) the GRID: the pad's sound under KNOB 1 too */
             drum_lane = (uint8_t)d, ui.force = 1;
         return;
     }
@@ -290,7 +291,11 @@ UI_SMALL static void lnp_smk_play_leds(void)         /* the song's colour (2.0):
     for (p = 0; p < LNP_NPAD; p++) {
         if (LNP_PAD_DN(p))
             lnp_pad_led(p, 200, 200, 200);
-        else if (is_drum(t))
+        else if (is_drum(t) && lnp_kin()) {              /* (2.5, UX: a user's kit: the drum chosen full, one from */
+            static const uint8_t AMB[3] = {255, 160, 0}, VIO[3] = {176, 80, 255};   /* another kit violet) */
+            uint32_t d = LNP_PP_DEG(p), o = lnp_ukw[LNP_UKT_DR + 3u * d] != lnp_ukw[1];
+            lnp_smk_dim(p, o && d != drum_lane ? VIO : AMB, d == drum_lane ? 0u : o ? 1u : 3u);
+        } else if (is_drum(t))
             lnp_smk_dim(p, col, 2u);
         else
             lnp_smk_dim(p, col, scale_up(t, lnp_pp_root(t), LNP_PP_DEG(p)) % 12u == r ? 0u : 3u);
@@ -351,7 +356,7 @@ UI_SMALL static void lnp_smk_st_leds(void)
 }
 UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
 {
-    uint32_t p, dr = hits && !lnp_stage && !ui.menu && !ui.home && on_drum_page(), b0 = lnp_cur;
+    uint32_t p, dr = hits && !lnp_stage && !ui.menu && !ui.home && on_drum_page();
     for (p = 0; p < LNP_NPAD; p++) {
         uint32_t i = p - 8u;
         if (LNP_SMK_TOP(p)) {
@@ -380,7 +385,6 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
         track_select(TRK_DRUM);
         ui.force = 1;
     }
-    (void)b0;
 }
 /* (2.0.1, Jim 2026-12-18) ENGINE (KNOB BANK + FADER BANK, after SONGS; the Product Owner's
  * modo-engine-pads-especificacion-es.txt): the 16 pads the chosen sound's engine, its telling settings as Jr-106's
@@ -832,6 +836,8 @@ UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOU
                                                           * "PADS: SONGS", no tracks in 2.0) -> ENGINE (2.0.1) */
 {
     static const char *const M[LNP_PADS_N] = {"PADS: STAGE", "PADS: PLAY", "PADS: PRESETS", "PADS: BANKS", "PADS: ENGINE"};
+    if (lnp_kin())
+        return;                                          /* (2.5, UX S6: in a kit the pads are its drums) */
     lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % LNP_PADS_N);   /* (1.1: SONG + TRACKS; 2.0.1: ENGINE) */
     ui_message(M[lnp_smk_play]);
     lnp_set_touch();                                     /* (0.7: remembered, the setlist's ext[6]) */
@@ -845,7 +851,7 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
     uint8_t col[3];
     uint32_t w, g = 0;
     lnp_smk_scol(col);
-    lnp_pad_play = lnp_smk_play == 1u && layer_now() == LY_PLAY && !ui.menu;   /* (a layer held: its pads, as before) */
+    lnp_pad_play = (lnp_smk_play == 1u || lnp_kin()) && layer_now() == LY_PLAY && !ui.menu;   /* (a layer held: its pads, as before) */
     if (lnp_pad_play) {
         lnp_smk_play_leds();
         return;
@@ -866,10 +872,11 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
         lnp_smk_stage_leds();
         return;
     }
-#if BOARD_SMK37
     g = (uint32_t)grid_keys_on();                        /* (2.3.1, Jim: the GRID's steps in reading order, as STEPS: the
                                                           * top row 1-8, the bottom 9-16; smk_input.h smk_pad_grid, the
-                                                          * pads and their lights alike) */
+                                                          * pads and their lights alike; 2.5, Port: on every board, a controller's
+                                                          * pads as lnp_seq.c lnp_ctlh_pad reads them) */
+#if BOARD_SMK37
     smk_pad_grid = (uint8_t)g;
 #endif
     for (w = 0; w < LNP_NPAD; w++) {
@@ -893,6 +900,8 @@ UI_SMALL static void lnp_pads_poll(void)
     if (lnp_smk_play >= 2u && !ui.menu && layer_now() == LY_PLAY)
         st = lnp_smk_play;                               /* SOUNDS, 1.1 SONG + TRACKS, 2.0.1 ENGINE (a layer held, the
                                                           * menu: their pads, as before) */
+    if (lnp_kin())
+        st = 0;                                          /* (2.5: a user's kit: the pads its 16 drums, any mode) */
     lnp_eg_poll();
     lnp_smk_pwet();
     lnp_smk_pressure();
@@ -1231,6 +1240,38 @@ UI_SMALL static void lnp_fader_in(uint32_t i, uint32_t v)
     lnp_on_touch(0, 1);                                  /* (QA NV-15: a fader that acts, a no to a question armed) */
     lnp_flast[i] = (uint8_t)v;
     lnp_fd_set(i, v);
+}
+
+/* (2.5, Port) slot i's value moved s steps of 127 from where it is now: an endless knob on another make of controller
+ * (lnp_ctlh.c, CC 49..56), no pickup, no dead band. A CC slot has no value here to read: from the last one it sent. The
+ * value it is left at, 0..127; -1 nothing there (OFF, a KNOB n without its page) */
+static int lnp_fd_same(uint32_t i, int32_t v)            /* lnp_fd_set(i, v) would leave the value as it is */
+{
+    const param_desc_t *pd;
+    int16_t *vp;
+    if (lnp_fd_dest(i) == LNP_FD_MASTER)
+        return ed_master == (uint8_t)(1 + v * 126 / 127);
+    return lnp_fd_dest(i) >= LNP_FD_K1 && lnp_fd_dest(i) <= LNP_FD_PARAM && (vp = lnp_fd_ptr(i, &pd)) &&
+           *vp == pd->min + v * (pd->max - pd->min) / 127;
+}
+UI_SMALL static int32_t lnp_fader_rel(uint32_t i, int32_t s)
+{
+    int32_t v;
+    if (i >= 8u || !s)
+        return -1;
+    v = lnp_fd_dest(i) == LNP_FD_CC ? (int32_t)lnp_flast[i] : lnp_fd_get(i);
+    if (v < 0)
+        return -1;
+    for (v = clamp(v + s, 0, 127); v > 0 && v < 127 && lnp_fd_same(i, v); )
+        v += s < 0 ? -1 : 1;                             /* (a range that is not 128 values: on to its next one, else a
+                                                          * step at a time would stay where it was) */
+    if (!ui.home && !lnp_stage && !ui.menu && cur_page()->graph == GR_LFAD && lnp_fsel != i)
+        lnp_fsel = (uint8_t)i, ui.force = 1;             /* (on GLO > FADERS it picks its slot, as a fader) */
+    lnp_on_touch(0, 1);                                  /* (as a fader that acts: a no to a question armed) */
+    lnp_fcaught &= (uint8_t)~(1u << i);                  /* (a real fader on this slot catches it again: no jump back) */
+    lnp_flast[i] = (uint8_t)v;
+    lnp_fd_set(i, (uint32_t)v);
+    return v;
 }
 
 /* GLO > FADERS: the 8 slots, KNOB 1 the slot, 2 the destination, 3 the track (or the CC), 4 the parameter */

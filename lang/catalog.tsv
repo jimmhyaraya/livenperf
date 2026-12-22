@@ -135,11 +135,11 @@ SOUND ON	1:466	white message bar, one line, centred
 MUTED	1:157	white message bar, one line, centred
 LATCH ON	1:194	white message bar, one line, centred
 LATCH OFF	1:194	white message bar, one line, centred
-PADS: STAGE	1:194	white message bar, one line, centred
-PADS: PLAY	1:466	white message bar, one line, centred
-PADS: PRESETS	1:466	white message bar, one line, centred
-PADS: BANKS	1:194	white message bar, one line, centred
-PADS: ENGINE	1:194	white message bar, one line, centred
+PADS: STAGE	1:194,0:150	white message bar, one line, centred
+PADS: PLAY	1:466,0:150	white message bar, one line, centred
+PADS: PRESETS	1:466,0:150	white message bar, one line, centred
+PADS: BANKS	1:194,0:150	white message bar, one line, centred
+PADS: ENGINE	1:194,0:150	white message bar, one line, centred
 PAD 16 AGAIN: RESET	1:466	white message bar, one line, centred
 FILTER OPEN	1:194	white message bar, one line, centred
 FADER %s: UP TO %s	1:466	white message bar, one line, centred
@@ -206,7 +206,7 @@ SMK CONTROLLER GONE	1:466	white message bar, one line, centred
 CONTROLLER ON	1:466	white message bar, one line, centred
 CONTROLLER GONE	1:466	white message bar, one line, centred
 RETURN: OUT  DATA: SAVE	1:466	white message bar, one line, centred
-SAVE: BANK PRESETS	1:466	white message bar, one line, centred
+SAVE: BANK PRESETS	1:466,0:300	white message bar, one line, centred
 PARTS SHOWN	1:466	white message bar, one line, centred
 PARTS HIDDEN	1:466	white message bar, one line, centred
 %s IS FOR T1, T2 AND T3	1:466	white message bar, one line, centred
@@ -255,8 +255,7 @@ PART %d	0:220	lists and STAGE: a line or caption
 + LAYER %s	0:220	lists and STAGE: a line or caption
 + LAYER	0:220	lists and STAGE: a line or caption
 ▶ RINGING	0:220	lists and STAGE: a line or caption
-DRUMS OFF	0:236	lists and STAGE: a line or caption
-DRUMS  DR	0:304	lists and STAGE: a line or caption
+DRUMS OFF	0:236,1:222,2:134	lists and STAGE: a line or caption
 KEYS: NO GROOVE PLAYS	0:236,1:466	lists and STAGE: a line or caption
 EMPTY: SEQ OPENS GRID,	0:236	lists and STAGE: a line or caption
 EDIT IT, HOLD DATA PUSH	0:220	lists and STAGE: a line or caption
@@ -663,4 +662,71 @@ SUSTAIN@KEY	0:74	GLO > MIDI OPTIONS: the key of a controller's pedal
 NEXT BANK	0:74	GLO > MIDI OPTIONS: the key of a controller's pedal
 COPIED TO USB	1:466	white message bar, one line, centred
 USB COPY FAILED, CARD OK	1:466	white message bar, one line, centred
+MY KIT %s	1:200	the user's kits (2.5)
+SOUND@KIT	1:78	the user's kits (2.5)
+MORE	1:78	the user's kits (2.5)
+COPY	1:74,3:121	the user's kits (2.5)
+DELETE	1:74,3:121	the user's kits (2.5)
+USED IN %d BANKS	0:140,1:460	the user's kits (2.5)
+USED IN %d BANK	0:140,1:460	the user's kits (2.5)
+K%d EMPTY	0:120	the user's kits (2.5)
+THIS BANK ADDS TUNE %s	0:460	the user's kits (2.5)
+THIS BANK ADDS DECAY %s	0:460	the user's kits (2.5)
+THE KIT ITSELF: ALL ITS BANKS	0:460	the user's kits (2.5)
+TURN BACK FOR %s	0:300	the user's kits (2.5)
+ENTER: EDIT THIS KIT	0:300	the user's kits (2.5)
+ENTER: COPY TO EDIT	0:300	the user's kits (2.5)
+ENTER: COPY TO KEEP IT	0:300	the user's kits (2.5)
+NOT IN LIST	0:130	the user's kits (2.5)
+WAS %s	0:130	the user's kits (2.5)
+PLAYS %s	0:130	the user's kits (2.5)
+KIT NAME	0:99	the user's kits (2.5)
+K%d ALWAYS SHOWS WITH IT	0:180	the user's kits (2.5)
+COPY KIT %s?	3:464	the user's kits (2.5)
+COPY %s?	3:464	the user's kits (2.5)
+DELETE %s?	259:464	the user's kits (2.5)
+%s LEAVES?	3:464	the user's kits (2.5)
+16 KITS FULL	3:464	the user's kits (2.5)
+%s STAYS AS IT IS	1:460	the user's kits (2.5)
+THIS BANK USES THE COPY	1:460	the user's kits (2.5)
+%d OF 16 FREE	1:460	the user's kits (2.5)
+COPY AND EDIT	3:210	the user's kits (2.5)
+DELETE ONE FIRST:	1:460	the user's kits (2.5)
+IN ITS PAGE, MORE	1:460	the user's kits (2.5)
+NO BANK USES IT	1:460	the user's kits (2.5)
+AND %d MORE	1:460	the user's kits (2.5)
+IT WILL PLAY %s	1:460	the user's kits (2.5)
+THEY WILL PLAY %s	1:460	the user's kits (2.5)
+SOUND WILL CHANGE	1:460	the user's kits (2.5)
+THE BANK WILL PLAY %s	1:460	the user's kits (2.5)
+%s IS NOT IN THE LIST	1:460	the user's kits (2.5)
+SAVE THE BANK	3:210	the user's kits (2.5)
+BANK+PRESET+KIT	1:460	the user's kits (2.5)
+BANK + KIT	1:460	the user's kits (2.5)
+BANK + PRESET	1:460	the user's kits (2.5)
+SAVE KEEPS THE BANK ONLY	1:460	the user's kits (2.5)
+KIT NOT SAVED: AGAIN	1:466	the user's kits (2.5)
+PRESET NOT SAVED: AGAIN	1:466	the user's kits (2.5)
+KIT EDIT NOT KEPT	1:466	the user's kits (2.5)
+PRESET EDIT NOT KEPT	1:466	the user's kits (2.5)
+KIT SAVE FAILED	1:466	the user's kits (2.5)
+KIT NOT SAVED	1:466	the user's kits (2.5)
+SHOW: KIT NOT SAVED	1:466	the user's kits (2.5)
+KIT + GROOVE SAVED	1:466	the user's kits (2.5)
+KIT SAVED: %s	1:466	the user's kits (2.5)
+STOP TO COPY	1:466	the user's kits (2.5)
+STOP TO DELETE	1:466	the user's kits (2.5)
+COPY FAILED	1:466	the user's kits (2.5)
+KIT DELETED	1:466	the user's kits (2.5)
+NO KIT HERE	1:466	the user's kits (2.5)
+SYN: NO COPY	1:466	the user's kits (2.5)
+SAMPLES: NOT YET	1:466	the user's kits (2.5)
+BANK PLAYS %s	1:466	the user's kits (2.5)
+BANKS PLAY %s	1:466	the user's kits (2.5)
+AGAIN: CLEAR, %d BANKS	1:466	the user's kits (2.5)
+AGAIN: CLEAR, %d BANK	1:466	the user's kits (2.5)
+AUTO SAVE FAILED	1:466	the user's kits (2.5)
 PREVIEW NOT IN THE BANK	1:466	white message bar, one line, centred
+EDITS GO TO THE COPY	1:460	the user's kits (2.5)
+AGAIN: STORE, %d BANKS	1:466	white message bar, one line, centred
+AGAIN: STORE, %d BANK	1:466	white message bar, one line, centred

@@ -17,6 +17,11 @@
  *   A12 QA 12: a KNOB 4 question that ran out: a SAVE within 2 s does not run the first action (LOAD)
  *   A9 SMK: BUTTON MAP > KNOBS REL/ABS (the controller's knobs, a DAW's), kept with the setlist (rmt[54] bit 4); a backup
  *      with bits 3 (2.0.1 STOP > NOTE) and 4 taken
+ *   2.5 (backlog-despues-2.4): B5 SHOW with only a preset edited: said once, HOME held again enters; B6 the tempo's
+ *      autosave failed: said, NOT SAVED; B7 the GRID's autosave waits for the editor's transfer; B8 TIMED OUT not on
+ *      another page; B9 CC 22 / 23 (hidden PART- / PART+) free for another action or a remote control; B10 SMK: a short
+ *      travel says so, not its rest; B20 a settings backup with a bad panel map taken; B22 leaving a bank, its header
+ *      saved on its own tuning
  */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
@@ -261,13 +266,12 @@ int main(void)
          CHECK(lnp_pon_on(), "A6 smk: PUT IN BANK's places open (graph %u, usub %u, msg %s)", cur_page()->graph, lnp_usub,
                ui.msg_t ? ui.msg : "");
          {
-             char nm[16], hd[28];
+             char nm[16];                                /* (2.5, UX I3: the title, the preset under it) */
              lnp_up_name(nm);
-             str_cpy(hd, "PUT ", sizeof hd);
-             str_cpy(hd + 4, nm, 13);
-             str_cpy(hd + str_len(hd), " IN BANK", sizeof hd - str_len(hd));
              ui.force = 1; frames(2);
-             CHECK(ink_at(hd, 120 - (int32_t)text_w(&FONT_S, hd) / 2, Y_GRAPH + 4, C_WHITE), "A6 smk: \"%s\" on the screen", hd);
+             CHECK(ink_at("PUT IN BANK?", 120 - (int32_t)text_w(&FONT_S, "PUT IN BANK?") / 2, Y_GRAPH + 4, C_WHITE),
+                   "A6 smk: PUT IN BANK? on the screen");
+             CHECK(ink_at(nm, 120 - (int32_t)text_w(&FONT_S, nm) / 2, Y_GRAPH + 20, C_HI), "A6 smk: \"%s\" under it", nm);
          });
     FORK(uint32_t b0, g0;                                 /* A13 (QA M-1 on fed7bd05): BANKS' pads on GRID */
          stage(); press(B_SEQ); press(B_SEQ); frames(3);
@@ -407,6 +411,105 @@ int main(void)
          CHECK(lnp_pact == LNP_PA_SONGU, "A17: back: BANK+ (%u)", lnp_pact);
          CHECK(LNP_PA_HID(LNP_PA_SCND) && LNP_PA_HID(LNP_PA_SCNU) && !LNP_PA_HID(LNP_PA_SONGD) && !LNP_PA_HID(LNP_PA_SONGU),
                "A17: PART- / PART+ hidden, BANK- / BANK+ there"));
+    FORK(track_t *t; int16_t v0;                          /* B5 */
+         stage(); track_select(0); frames(3); t = TSEL;
+         v0 = t->p[P_DIST]; t->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9); frames(3);
+         CHECK(lnp_any_snd_edited() && !lnp_unsaved(), "B5: only the preset edited (%d %d)", lnp_any_snd_edited(), lnp_unsaved());
+         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
+         CHECK(!lnp_show && !lnp_ask && msg_is("PRESET NOT SAVED: AGAIN") && lnp_any_snd_edited(), "B5: said, not in (show %u, %s)",
+               lnp_show, ui.msg_t ? ui.msg : "");
+         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
+         CHECK(lnp_show && msg_is("SHOW: PRESET NOT STORED") && lnp_any_snd_edited(), "B5: held again: SHOW (%s)", ui.msg_t ? ui.msg : "");
+         lnp_song_dir(1); frames(3);
+         CHECK(msg_is("PRESET EDIT NOT KEPT") && !lnp_any_snd_edited(), "B5: SHOW, the next bank: said (%s)", ui.msg_t ? ui.msg : "");
+         fm1_ms += 3000; frames(9); lnp_song_dir(1); frames(3);
+         CHECK(!msg_is("PRESET EDIT NOT KEPT"), "B5: once (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(track_t *t; int16_t v0;                          /* B5: too late, asked again; nothing edited: at once */
+         stage(); track_select(0); frames(3); t = TSEL;
+         v0 = t->p[P_DIST]; t->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9); frames(3);
+         bdown(B_HOME); frames(200); bup(B_HOME); frames(3); fm1_ms += 9000; frames(3);
+         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
+         CHECK(!lnp_show && msg_is("PRESET NOT SAVED: AGAIN"), "B5: 9 s later: asked again (show %u)", lnp_show);
+         t->p[P_DIST] = v0; frames(3); fm1_ms += 9000; frames(3);
+         bdown(B_HOME); frames(200); bup(B_HOME); frames(3);
+         CHECK(lnp_show, "B5: nothing edited: SHOW at once"));
+#define B5_ASK() stage(); track_select(0); frames(3); t = TSEL; v0 = t->p[P_DIST]; \
+         t->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9); frames(3); HOLD_HOME()
+#define HOLD_HOME() bdown(B_HOME); frames(200); bup(B_HOME); frames(3)
+    FORK(track_t *t; int16_t v0; uint32_t i;              /* B5: its time from the release, the second hold begun in it */
+         stage(); track_select(0); frames(3); t = TSEL; v0 = t->p[P_DIST];
+         t->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9); frames(3);
+         bdown(B_HOME); frames(200);
+         for (i = 0; i < 300u; i++) { fm1_ms += 20; frames(1); }
+         CHECK(!lnp_show && msg_is("PRESET NOT SAVED: AGAIN"), "B5: HOME kept down: still said (%s)", ui.msg_t ? ui.msg : "");
+         bup(B_HOME); frames(1);
+         for (i = 0; i < 80u; i++) { fm1_ms += 20; frames(1); }   /* (~3 s) */
+         CHECK(msg_is("PRESET NOT SAVED: AGAIN"), "B5: 3 s after the release: still said");
+         HOLD_HOME();
+         CHECK(lnp_show, "B5: begun in time: SHOW"));
+    FORK(track_t *t; int16_t v0;                          /* B5: another control, a short HOME: no */
+         B5_ASK(); CHECK(msg_is("PRESET NOT SAVED: AGAIN"), "B5: asked");
+         press(B_OCTUP);
+         CHECK(!msg_is("PRESET NOT SAVED: AGAIN"), "B5: OCT+: gone (%s)", ui.msg_t ? ui.msg : "");
+         HOLD_HOME(); CHECK(!lnp_show && msg_is("PRESET NOT SAVED: AGAIN"), "B5: then asked again");
+         bdown(B_HOME); frames(20); bup(B_HOME); frames(3);
+         CHECK(!msg_is("PRESET NOT SAVED: AGAIN"), "B5: HOME let go early: gone");
+         HOLD_HOME(); CHECK(!lnp_show, "B5: asked again"));
+    FORK(track_t *t; int16_t v0; uint32_t i;              /* B5: the bank too: one question, today's */
+         song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 3); lnp_hdr_man = 1;
+         B5_ASK(); CHECK(lnp_ask && !lnp_show && !msg_is("PRESET NOT SAVED: AGAIN"), "B5: the bank too: the question");
+         press(B_GLO); CHECK(lnp_show && msg_is("SAVED - SHOW"), "B5: KEEP (%s)", ui.msg_t ? ui.msg : "");
+         for (i = 0; i < 90u && !msg_is("PRESET NOT STORED"); i++) { fm1_ms += 20; frames(1); }
+         CHECK(msg_is("PRESET NOT STORED"), "B5: then the preset's (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(song.g[G_BPM] = (int16_t)(song.g[G_BPM] + 3);    /* B6 */
+         lnp_hdr_touch(); fl_fail_from = 1; fm1_ms += 2000; frames(3); fl_fail_from = -1;
+         CHECK(msg_is("AUTO SAVE FAILED") && lnp_unsaved(), "B6: said, NOT SAVED (%s, %d)", ui.msg_t ? ui.msg : "", lnp_unsaved());
+         stage(); hold(B_SAVE);
+         CHECK(!lnp_unsaved() && lnp_song(lnp_cur)->bpm == song.g[G_BPM], "B6: SAVE held writes it (%d)", lnp_unsaved()));
+    FORK(uint32_t i;                                      /* B7 */
+         drums_to(2); stage(); press(B_SEQ); press(B_SEQ); grid_edit();
+         for (i = 0; i < 90u; i++) { ed_bk_put = 1; fm1_ms += 100; frames(1); }
+         CHECK(ed_bk_put && lnp_grv_edited(), "B7: 9 s, the editor sending: not written (put %u, edited %d)", (unsigned)ed_bk_put, lnp_grv_edited());
+         ed_bk_put = 0;
+         for (i = 0; i < 90u; i++) { fm1_ms += 100; frames(1); }
+         CHECK(!lnp_grv_edited(), "B7: the transfer over: saved by itself"));
+    FORK(uint32_t i;                                      /* B8 */
+         lnp_open_graph(GR_LSET); frames(3);
+         lnp_pos = 1; lnp_act = 1; ui.force = 1; frames(2);
+         press(B_SAVE);
+         for (i = 0; i < 180u; i++) { fm1_ms += 20; frames(1); }
+         CHECK(!ui.arm && lnp_arm_out_t, "B8: ran out");
+         lnp_open_graph(GR_LPED); frames(3); press(B_SAVE);
+         CHECK(!msg_is("TIMED OUT: PICK AGAIN"), "B8: another page: its own SAVE (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(uint32_t was;                                    /* B9 */
+         lnp_play = 2, lnp_rctl = 1, lnp_pedset = 1; lnp_rmt_sync(); lnp_ped_sync();
+         CHECK(!lnp_pa_yield(LNP_PA_SCND) && (lnp_pmap[22 >> 5] >> 22 & 1u), "B9: CC 22 steps the banks as before");
+         lnp_pact = LNP_PA_SONGU; was = lnp_ped[LNP_PA_SONGU];
+         CHECK(was == 21u && !lnp_ped_busy(22u) && lnp_ped_busy(24u), "B9: 22 free to pick, TAP's 24 not");
+         lnp_ped[LNP_PA_SONGU] = 22u; lnp_ped_sync();
+         CHECK(lnp_pa_yield(LNP_PA_SCND) && !lnp_pa_yield(LNP_PA_SCNU), "B9: given to BANK+, PART- yields, PART+ not");
+         lnp_ped[LNP_PA_SONGU] = was; lnp_ped_sync();
+         CHECK(!lnp_pa_yield(LNP_PA_SCND), "B9: back: CC 22 as it was");
+         lnp_rsel = 0;
+         CHECK(!lnp_rc_busy(22u) && lnp_rc_busy(24u), "B9: a remote control may take it");
+         lnp_rmt_take(0x8000u | (lnp_cch - 1u) << 8 | 22u, 1);
+         CHECK(msg_is("LEARNED") && lnp_rc[0] == 22u && !(lnp_pmap[0] >> 22 & 1u) && (lnp_rmap[0] >> 22 & 1u),
+               "B9: LEARN: the remote's, not the pedal's (%s)", ui.msg_t ? ui.msg : "");
+         lnp_parts_on = 1; lnp_ped_sync();
+         CHECK(!lnp_pa_yield(LNP_PA_SCND), "B9: the parts shown: the map says it, no yielding"));
+#if BOARD_SMK37
+    {   /* B10: a short travel, its rest off the middle: what lnp_wheel_setup asks first, before the rest */
+        smk_wcal_t w = {0};
+        CHECK(!smk_wcal_pitch(&w, 520, 520, 490, 550) && !smk_wcal_centred(500, 504, 490, 550) &&
+              smk_wcal_pitch(&w, 512, 512, 0, 1023), "B10: too little travel, whatever the rest");
+    }
+#endif
+    FORK(persist_t p; uint32_t rc;                        /* B20 */
+         persist_fill(&p); p.palette = 1; memset(&p.panel, 0xFF, sizeof p.panel);
+         { panel_t was = panel;
+           rc = settings_restore(&p, sizeof p);
+           CHECK(!rc && settings.palette == 1u && !memcmp(&was, &panel, sizeof was),
+                 "B20: a bad panel map: the rest taken, this unit's kept (rc %u)", rc); });
     printf("lnp_24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;
 }

@@ -105,11 +105,17 @@ static uint32_t scope_w;
 #define FL_FM6_HI 0x000E7000u
 #define FL_USR4_LO 0x000E7000u
 #define FL_USR4_HI 0x000FB000u
+#define FL_LNG_LO 0x0008B000u                           /* (2.5) the language pack, as the FM-1's */
+#define FL_LNG_HI 0x00093000u
+#ifndef LNG_XIP
+#define LNG_XIP() (nor + FL_LNG_LO)
+#endif
 #define FL_IN(off, n, lo, hi) ((uint32_t)(off) >= (lo) && (uint32_t)(off) <= (hi) && (uint32_t)(n) <= (hi) - (uint32_t)(off))
 #define FL_STORE_OK(off, n) (FL_IN(off, n, FL_DATA_LO, FL_DATA_HI) || FL_IN(off, n, FL_GLOB_LO, FL_GLOB_HI) || \
                              FL_IN(off, n, FL_FM6_LO, FL_FM6_HI) || FL_IN(off, n, FL_USR4_LO, FL_USR4_HI) || \
                              FL_IN(off, n, 0x000FB000u, 0x000FC000u))   /* (0.9: the pattern bank's copy A) */
-#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI))
+#define FL_RANGE_OK(off, n) (FL_STORE_OK(off, n) || FL_IN(off, n, FL_OTA_LO, FL_OTA_HI) || \
+                             FL_IN(off, n, FL_LNG_LO, FL_LNG_HI))
 #define FL_FAR(fn) fn
 static uint32_t fl_erases, fl_progs, fl_bad;          /* counters; fl_bad: a refused (out of range) access */
 static int fl_fail_at = -1;                           /* > 0: the n-th program from now fails (a torn write) */

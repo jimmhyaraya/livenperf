@@ -102,6 +102,7 @@ static void la_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         pe_rmp(&rs, sw, sw);
     cut = (p[P_E6] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
     gk = lad_gk(cut);
+    rk = lad_k(rk, gk);
     for (i = 0; i < 5u; i++)
         st[i] = v->s[i];
     for (i = 0; i < n; i++) {

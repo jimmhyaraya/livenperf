@@ -24,7 +24,12 @@ _Static_assert(LNP_BK_UB0 + UP_NBANK == (BOARD_SMK37 ? 69u : 65u), "the user pre
 #define LNP_BK_GLO 98u                                   /* (2.3, QA GLO-M2, Web Developer) GLO's settings that live in the
                                                           * working project (song.g): 'G', 1, n, 0, then n int16 LE: CLICK
                                                           * (G_CLOCK), TUNE, DUCK. 10 B. Its PUT takes only these */
-#define LNP_BK_IDS 40, 41, 42, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS, LNP_BK_NAMES, LNP_BK_VELO, LNP_BK_GLO   /* (which its backup leaves
+#define LNP_BK_DTW 99u                                   /* (2.5, Product Owner) the banks' tunings, the settings' "DTW2" part,
+                                                          * 484 B. Restored after the banks: a write of the settings frees
+                                                          * the rows no stored bank names (order: 100, 51, 41.., 99, 40) */
+#define LNP_BK_UKT 100u                                  /* (2.5) the user's kits, the "UKT1" part, 968 B; none: 0 B, listed
+                                                          * too (the editor knows by it this unit takes them) */
+#define LNP_BK_IDS 40, 41, 42, LNP_BK_FAV, LNP_BK_PATS LNP_BK_UBS, LNP_BK_NAMES, LNP_BK_VELO, LNP_BK_GLO, LNP_BK_DTW, LNP_BK_UKT   /* (which its backup leaves
                                                           * out: QA RB-1) */
 #define LNP_PROTO 2u                                     /* INFO's LIVEnPERF bytes: this contract's version (2.0: 2, the songs v5:
                                                           * an older editor refuses the unit, never re-encodes a v5 bank), */
@@ -141,8 +146,8 @@ UI_SMALL static int lnp_bk_set_ok(const lnp_setobj_t *o, uint32_t n)
     if (n >= LNP_SETOBJ_V5) {                            /* (0.5: the MIDI remote's map; 54: bit 0 MULTI, 1 PC, 2 (2.0) the
                                                           * SMK-37 as a controller, read on the SMK only: lnp_rmt.c; 3 (2.0.1)
                                                           * STOP >'s NOTE 64..127, refused here until 2.4; 4 (2.4) the
-                                                          * controller's knobs absolute) */
-        if (o->rmt[0] != LNP_RMT_OK || o->rmt[1] > 17u || o->rmt[2] > 2u || o->rmt[53] > 17u || o->rmt[54] > 63u ||
+                                                          * controller's knobs absolute; 6 (2.5) the language) */
+        if (o->rmt[0] != LNP_RMT_OK || o->rmt[1] > 17u || o->rmt[2] > 2u || o->rmt[53] > 17u || o->rmt[54] > 127u ||
             o->rmt[55] > 18u)
             return 0;
         for (i = 0; i < LNP_RC; i++)
@@ -172,7 +177,8 @@ UI_SMALL static void lnp_on_bk_get(void) { lnp_bk_rd = fm1_ms; }   /* BK_GET: th
 UI_SMALL static int lnp_on_bk_id(uint32_t id)
 {
     return (id >= LNP_BK_SET && id <= LNP_BK_SET + LNP_BANKS) || id == LNP_BK_FAV || id == LNP_BK_PATS ||
-           (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK) || id == LNP_BK_NAMES || id == LNP_BK_VELO || id == LNP_BK_GLO;
+           (id >= LNP_BK_UB0 && id < LNP_BK_UB0 + UP_NBANK) || id == LNP_BK_NAMES || id == LNP_BK_VELO || id == LNP_BK_GLO ||
+           id == LNP_BK_DTW || id == LNP_BK_UKT;
 }
 static const uint8_t LNP_BK_GLO_G[3] = {G_CLOCK, G_TUNE, G_DUCK};   /* (98: CLICK, TUNE, DUCK, in this order) */
 UI_SMALL static int lnp_bk_pats_ok(const lnp_pbank_t *b, uint32_t n)   /* (0.9) each pattern empty or well formed */
@@ -235,6 +241,14 @@ UI_SMALL static const uint8_t *lnp_on_bk_obj(uint32_t id, uint32_t *len)   /* 0:
         }
         *len = sizeof gb;
         return gb;
+    }
+    if (id == LNP_BK_DTW) {                              /* (2.5) 99 */
+        *len = LNP_DTW_BLK;
+        return lnp_dtw_put(lnp_set_tail);
+    }
+    if (id == LNP_BK_UKT) {                              /* (2.5) 100 */
+        *len = lnp_ukt_any() ? LNP_UKT_BLK : 0u;
+        return lnp_ukt_part();
     }
     if (id == LNP_BK_VELO) {                             /* (2.0) 97: VELO, this unit's engines and the drums */
         static uint8_t v[VEL2_LEN];
@@ -341,7 +355,7 @@ UI_SMALL static void lnp_bk_gone_say(void)
 }
 UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint32_t n)
 {
-    uint32_t set = id == LNP_BK_SET, sn;
+    uint32_t set = id == LNP_BK_SET, sn, k0;
     if (!lnp_on_bk_id(id))
         return 1;
     if (lnp_flash_busy())
@@ -400,6 +414,24 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
 #endif
         return 0;
     }
+#if FELUCCA_FLASH
+    if (id == LNP_BK_DTW || id == LNP_BK_UKT) {          /* (2.5) the tunings, the user's kits: the whole table, its values
+                                                          * mended, written with the settings; the bank loaded again */
+        persist_t p;
+        if (id == LNP_BK_DTW ? n != LNP_DTW_BLK || !lnp_dtw_take(raw) : n && (n != LNP_UKT_BLK || !lnp_ukt_ok(raw)))
+            return 2;
+        if (id == LNP_BK_DTW)
+            lnp_dtw_sane(), lnp_dtw_row = 0;
+        else
+            (void)lnp_kit_drop(), lnp_ukt_take(n ? raw : 0);
+        persist_fill(&p);
+        k0 = !flash_ok || settings_write(&p);
+        if (!k0)
+            persist_saved = p;
+        lnp_bk_reload();
+        return k0 ? 4u : 0u;
+    }
+#endif
     if (id == LNP_BK_VELO) {                             /* (2.0) VELO: checked as at power-on (vel_take2: the marker, the
                                                           * sum, each CURVE < 5 and MIN / MAX 1..127), taken at once (the
                                                           * next note plays it), kept with the settings. Another unit's

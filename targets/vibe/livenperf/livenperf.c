@@ -225,12 +225,19 @@ static void v_apply(vq_ev e)
                 fm1_in.notes |= 1u << e.id;
             else
                 fm1_in.notes &= ~(1u << e.id);
-        } else if (e.kind == VQ_PAD) {             /* (2.0) a pad: its mode's, else the white key it stands for */
-            if (!lnp_pad_in(e.id, (uint32_t)e.v) && LNP_PAD_WHITE[e.id % LNP_NPAD] < 27u) {
-                if (e.v)
-                    fm1_in.notes |= 1u << LNP_PAD_WHITE[e.id % LNP_NPAD];
-                else
-                    fm1_in.notes &= ~(1u << LNP_PAD_WHITE[e.id % LNP_NPAD]);
+        } else if (e.kind == VQ_PAD) {             /* (2.0) a pad: its mode's, else the white key it stands for (2.5: */
+            static uint8_t pk[16];                 /* on the GRID in reading order, the top row steps 1-8, as its lights */
+            uint32_t n = e.id & 15u;               /* and lnp_seq.c lnp_ctlh_pad); pk: the key it pressed + 1, let go */
+            if (e.v) {                             /* the same, whatever the page is by then */
+                if (!lnp_pad_in(e.id, (uint32_t)e.v)) {
+                    uint32_t k = LNP_PAD_WHITE[(kb_grid ? n ^ 8u : n) & 15u];
+                    if (k < 27u)
+                        fm1_in.notes |= 1u << k, pk[n] = (uint8_t)(k + 1u);
+                }
+            } else {
+                (void)lnp_pad_in(e.id, 0);
+                if (pk[n])
+                    fm1_in.notes &= ~(1u << (pk[n] - 1u)), pk[n] = 0;
             }
         } else if (e.kind == VQ_MIDI) {
             web_midi(e.m[0], e.m[1], e.m[2]);
@@ -1242,7 +1249,10 @@ void vibe_on_draw(uint16_t *fb)
         return;
     }
     vg_clear(V_BG);
-#if LNP_LANG && !defined LG_LOG                   /* (the census says which one by itself) */
+#if LNP_LANG
+#ifdef LG_LOG                                      /* (the census says which one by itself: lg_test_ctl, 255 this one) */
+    if (lg_ctl_auto)
+#endif
     lnp_i18n_ctl = !lnp_ctlh_on ? 0u : v_left_on() ? 2u : 1u;   /* (TRAWUN: the controller's names in what is drawn) */
 #endif
     if (v_help) {
@@ -1304,7 +1314,9 @@ void vibe_on_draw(uint16_t *fb)
         (void)vg_on();                            /* (out of GLO by any way: LANGUAGE closes, the choice is written) */
 #endif
     vs_vol = vs_vol_msg(0, 0);
-    if (vs_on()) {
+    if (vt_q_on()) {
+        vt_q_draw(), v_view = 12;                 /* (2.5) a user's kit's question */
+    } else if (vs_on()) {
         vs_draw(), v_view = 1;                    /* (2.0-B) the native STAGE / SHOW */
     } else if (vs_brw_on()) {
         vs_brw_draw(), v_view = 2;                /* (2.0-B) the native BROWSE */

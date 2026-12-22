@@ -753,6 +753,9 @@ int main(void)
     hold_home(1500);
     CHECK(!lnp_show, "HOME held 1.5 s: still rehearsal");
     hold_home(3200);
+    CHECK(!lnp_show && !strcmp(ui.msg, LNP_SH_TXT), "(2.5) a preset edited, not stored (up_put behind PRESETS): asked first (%s)",
+          ui.msg);
+    hold_home(3200);
     CHECK(lnp_show && lnp_stage, "HOME held 3 s: Show");
     {
         uint32_t w = fl_erases + fl_progs, k1, bpm;
@@ -3017,8 +3020,11 @@ int main(void)
                 seen4 = 1;
         }
         CHECK(!seen4, "the kit knobs never reach USR4 nor USR3+4");
+        CHECK(lnp_kit_step(DRUM_USR + 2, 1) == (int16_t)(DRUM_USR + 2), "(2.5) no SYN edited: USR3 the last");
+        (void)dsu_kit(0), dsu.k[0].crush ^= 1u;
         CHECK(lnp_kit_step(DRUM_USR + 2, 1) == (int16_t)DRUM_SYN && lnp_kit_step(DRUM_SYN, -1) == (int16_t)(DRUM_USR + 2),
-              "USR3 <-> SYN1, one detent");
+              "SYN1 edited: USR3 <-> SYN1, one detent");
+        dsu.k[0].crush ^= 1u;
         CHECK(strcmp(SMP_ALL_NAMES[ENG_SAMPLE.edit[0].max], "USR3") == 0, "SAMPLE > SET ends at USR3 (%s)",
               SMP_ALL_NAMES[ENG_SAMPLE.edit[0].max]);
     }

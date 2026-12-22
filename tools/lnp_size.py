@@ -8,7 +8,7 @@ engines' (eng_*.c with their helpers) first as lnp_size_eng lines"""
 import re
 import sys
 
-XIP_LO, XIP_HI = 0x02000120, 0x02000120 + 0x8DFBC
+XIP_LO, XIP_HI = 0x02000120, 0x02000120 + 0x85FBC
 rows = []
 for ln in sys.stdin:
     p = ln.split()

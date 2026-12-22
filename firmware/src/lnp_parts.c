@@ -1199,23 +1199,30 @@ UI_SMALL static uint32_t lnp_scn_keep(uint32_t k)       /* the bank dropped + 1 
     lnp_scn_pk[lnp_scn_pn++] = (uint8_t)lnp_cur;
     return lost;
 }
+#define LNP_PNK_TXT "PRESET EDIT NOT KEPT"
 UI_SMALL static void lnp_load_now(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
-    uint32_t i, lost = 0;
+    uint32_t i, lost = 0, pnk = 0, knk;
     char nm[13];
     if (!lnp_used(k))
         return;
+    knk = (uint32_t)lnp_kit_drop();                      /* (2.5: a kit edited, not saved: gone with its bank) */
     lnp_entm = (uint16_t)(s->rsv0[0] | s->rsv0[1] << 8);
-    lnp_dtw_row = s->rsv1[0] >= 1u && s->rsv1[0] <= LNP_DTW_N && s->rsv1[1] == lnp_dtw_sig(s->rsv1[0] - 1u) ? s->rsv1[0]
-                                                                                                           : 0u;
-    lnp_dtw_new = 1;                                     /* (2.4: the bank's tuning, its row as saved, lnp_dtw.c) */
     if (lnp_hdr_t0) {                                    /* (SONG / NAME changed less than 1.5 s ago: kept first; the same
                                                          * song too, at another place of the set: Auditor P1) */
         if (!lnp_audio_busy() && !lnp_show)              /* (QA QF-44: Show never writes the flash; 2.3: nor COUNT IN) */
             lnp_put_hdr(lnp_cur);
         lnp_hdr_t0 = 0;
     }
+    {
+        uint32_t kp = s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM ? lnp_kit_real(LNP_SP(&s->snd[LNP_PL_DRUM], P_E0)) + 1u : 0u;
+        lnp_dtw_row = lnp_dtw_is(s->rsv1[0], s->rsv1[1], kp) ? s->rsv1[0] : 0u;
+        if (lnp_dtw_row && s->rsv1[1] != lnp_dtw_sig(lnp_dtw_row - 1u))
+            lnp_dtw_kit[lnp_dtw_row - 1u] = (uint8_t)kp, settings_later = 1;   /* (2.5: the row its bank's kit's) */
+    }
+    lnp_dtw_new = 1;                                     /* (2.4: the bank's tuning, its row as saved, lnp_dtw.c; 2.5,
+                                                          * Auditor L-3: after the bank before's header, on its own row) */
     if (lnp_hdr_man)                                     /* (2.4, QA G-2: MANUAL, a SONG / NAME change not saved: asked */
         lnp_hdr_man = 0, lnp_nm_for = LNP_NONE;          /* before, gone; the name read again as stored) */
     lnp_latch_off();                                     /* (8: the pedal's LATCH let go with the song) */
@@ -1250,7 +1257,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_ovr = 0;                                         /* (every sound loaded again: its own values) */
     for (i = 0; i < NPART; i++)                          /* (2.1, QA V21-05: a preset edited, not STOREd, is lost with */
         if (lnp_snd_edited(i))                           /* the bank (asked, or Show): its stored values back, its */
-            lnp_snd_forget(i);                           /* player free; no NOT SAVED for it in the next bank) */
+            pnk = 1, lnp_snd_forget(i);                           /* player free; no NOT SAVED for it in the next bank) */
     lnp_scene_apply(0, 1);
     for (i = 0; i < NPART; i++) {
         trk[i].p[P_ROOT] = (int16_t)(s->root % 12u);
@@ -1273,6 +1280,10 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     if (lost)                                            /* (2.2, M-1: a waiting bank's edits dropped: said, not the name;
                                                           * 2.3, Auditor L3: which one, lost: 23 characters at most) */
         ui_say(str_len(nm) < 12u ? "PARTS LOST: " : "PARTS LOST ", nm);
+    else if (knk)                                        /* (2.5, UX: in rehearsal too, the question answered) */
+        ui_message("KIT EDIT NOT KEPT");
+    else if (pnk && lnp_show)
+        ui_message(LNP_PNK_TXT);                         /* (2.5, UX: Show never asks; the bank's name is on STAGE) */
     else
         ui_say("BANK ", nm);
 }
@@ -1516,6 +1527,9 @@ static uint32_t lnp_nsv;                                 /* the scene change hel
  * pad, a fader, a knob, a pedal, a PC), the next bank change asks again. Who: lnp_nsv_src, set by each control just
  * before it asks for a bank (0: not said; LNP_NS_*, lnp_seq.h). Where: the set's place, or 0x8000 | the bank (BANKS) */
 static uint32_t lnp_nsv_key, lnp_nsv_src;
+static uint32_t lnp_sh_q;                                /* (2.5) lnp_stage.c: PRESET NOT SAVED: AGAIN, asked by HOME */
+static uint8_t lnp_sh_ok;
+static void lnp_sh_off(void);
 /* (1.4.4, QA QF-04, the coordinator) a song picked without a question (the pedal's SONG- / SONG+ and PART#, a Program
  * Change, the SMK-37's < > and pads), in rehearsal with edits not saved: the first asks, as a part does; the same
  * again within 2 s goes. Show never asks (nothing there is kept). (2.1, QA fuzz) A bank waiting asked for over what was
@@ -1533,11 +1547,12 @@ UI_SMALL static int lnp_any_snd_edited(void)
             return 1;
     return 0;
 }
-UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of rehearsal would lose */
+UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of rehearsal would lose (2: a kit's edit,
+                                                          * nothing else) */
 {
     int u;
     lnp_cap_nobpm = 1;                                   /* (the coordinator: a tempo tapped, the usual in rehearsal, */
-    u = lnp_unsaved() || lnp_any_snd_edited();           /* does not ask; it goes as any change does; 2.1: a preset */
+    u = lnp_unsaved() || lnp_any_snd_edited() ? 1 : lnp_kit_dirty() ? 2 : 0;   /* does not ask; it goes as any change does; 2.1: a preset */
     lnp_cap_nobpm = 0;                                   /* edited not stored asks, V21-04) */
     return u;
 }
@@ -1598,6 +1613,11 @@ UI_SMALL static void lnp_mq_poll(void)                   /* (lnp_poll, every fra
     }
     lnp_mq2[0] = 0;
 }
+#define LNP_KIT_TXT "KIT NOT SAVED: AGAIN"               /* (2.5: only a kit edited, not saved; lnp_kit.c's, lnp_stage.c's too) */
+UI_SMALL static int lnp_nsv_said(void)                   /* the question's text on the screen */
+{
+    return ui.msg_t && (str_eq(ui.msg, "NOT SAVED: AGAIN TO GO") || (lnp_nsv && str_eq(ui.msg, LNP_KIT_TXT)));
+}
 /* (2.3.1, QA, the coordinator: a fault) NOT SAVED is answered only while its text is on the screen: its time, and
  * the question gone with its text once a frame ends without it (lnp_nsv_gone: another message over it). Checked at
  * the frame's end, not at the answer: a control that says something and then asks or answers in one go (a pedal on
@@ -1608,7 +1628,7 @@ UI_SMALL static int lnp_nsv_shown(void)
 }
 UI_SMALL static void lnp_nsv_gone(void)                  /* (lnp_poll, at its end) */
 {
-    if (lnp_nsv && !(ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO")))
+    if (lnp_nsv && !lnp_nsv_said())
         lnp_nsv = 0, lnp_nsv_key = 0;
 }
 UI_SMALL static void lnp_nsv_ask(uint32_t key)          /* the question, asked by key */
@@ -1616,6 +1636,11 @@ UI_SMALL static void lnp_nsv_ask(uint32_t key)          /* the question, asked b
     lnp_nsv = fm1_ms | 1u, lnp_nsv_key = key;
     ui_message("NOT SAVED: AGAIN TO GO");
     ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);       /* (2.3.1: shown as long as it can be answered) */
+}
+UI_SMALL static void lnp_nsv_kit(void)                  /* (2.5, UX) only a kit's edit would go with the bank: named */
+{
+    if (lnp_nsv_lost() == 2)
+        str_cpy(ui.msg, LNP_KIT_TXT, sizeof ui.msg);
 }
 UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can ask for a bank (the cue held's answer) */
 {
@@ -1626,7 +1651,8 @@ UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can as
 #endif
     if (k == 3u)                                         /* (2.2, QA S21-15: a pedal mapped to BANK- / BANK+, or PART- / */
         return c != LNP_PED_OFF && (c == lnp_ped[LNP_PA_SONGD] || c == lnp_ped[LNP_PA_SONGU] ||   /* PART+ (the parts */
-               (!lnp_parts_on && (c == lnp_ped[LNP_PA_SCND] || c == lnp_ped[LNP_PA_SCNU])));   /* hidden: a bank); TAP,
+               (!lnp_parts_on && ((c == lnp_ped[LNP_PA_SCND] && !lnp_pa_yield(LNP_PA_SCND)) ||   /* hidden: a bank); TAP, */
+                                  (c == lnp_ped[LNP_PA_SCNU] && !lnp_pa_yield(LNP_PA_SCNU)))));   /*
                                                          * LATCH, PUNCH, a MUTE are a no) */
     return id == LNP_NS_KNOB(EN_PRESET) || id == LNP_NS_PC || k == 5u || k == 6u;   /* (a bank's pad: LNP_NS_PAD, the
                                                          * others LNP_NS_PADX, lnp_tch_bnk; the controller's < >, pedals) */
@@ -1636,10 +1662,13 @@ UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can as
 UI_SMALL static void lnp_nsv_touch(uint32_t id)
 {
     uint32_t w = lnp_nsv_key >> 16;
+    lnp_kit_touch(id);                                   /* (2.5: KIT NOT SAVED: AGAIN, the same rule) */
+    if ((lnp_sh_q || lnp_sh_ok) && id != LNP_NS_BTN(panel.btn[B_HOME]))
+        lnp_sh_off();                                    /* (2.5: HOME's question before Show, the same rule) */
     if (!lnp_nsv || w == id || (w == LNP_NS_CUE && lnp_ns_bank(id)))
         return;
     lnp_nsv = 0, lnp_nsv_key = 0;
-    if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+    if (lnp_nsv_said())
         ui.msg_t = 0, ui.force = 1;
 }
 static void lnp_bun_brw_back(void);
@@ -1649,7 +1678,7 @@ UI_SMALL static int lnp_nsv_hold(uint32_t to)            /* to: where (the set's
     lnp_nsv_src = 0;
     if (lnp_show)
         return 0;
-    if (lnp_ask)                                         /* (2.4, UX K1) NOT SAVED asked over the screen (SHOW): it first. */
+    if (lnp_ask || lnp_kq)                               /* (2.4, UX K1) NOT SAVED asked over the screen (SHOW): it first. */
         return 1;                                        /* The SMK's < >, a pedal, a PC twice left the bank and its edits */
     lnp_bun_brw_back();                                  /* (2.1, QA fuzz: a row only tried on PRESETS: given back
                                                          * first, lost by no bank change) */
@@ -1661,6 +1690,7 @@ UI_SMALL static int lnp_nsv_hold(uint32_t to)            /* to: where (the set's
         return 0;
     }
     lnp_nsv_ask(key);                                    /* (another control or bank: its own question) */
+    lnp_nsv_kit();
     return 1;
 }
 /* (2.1, QA fuzz, the coordinator) the bank waiting, at the moment it would load (its STOP, its bar, the same side
@@ -1674,6 +1704,7 @@ UI_SMALL static int lnp_cue_held(void)
         return 0;
     at = lnp_at(lnp_cue, lnp_qpos);
     lnp_nsv_ask(LNP_NS_CUE << 16 | (at >= 0 ? (uint32_t)at : 0x8000u | lnp_cue));
+    lnp_nsv_kit();
     lnp_cue = LNP_NONE, lnp_qsong = 0, lnp_qpos = LNP_NONE;
     lnp_gen++;
     return 1;
@@ -1709,12 +1740,12 @@ UI_SMALL static void lnp_scene_step(int32_t d)           /* the previous / next 
 /* main loop, once a frame: a cued song at STOP; the setlist into flash 1.5 s after its last change, stopped */
 static void tap_tempo(void);
 /* phase 8: the pedal's map -> seq.c (what it takes from the Show channel; the TAP's code, resynced there) */
-UI_SMALL static void lnp_ped_sync(void)
+UI_SMALL static void lnp_ped_codes(void)
 {
     uint32_t m[8], a, c, k;
     memset(m, 0, sizeof m);
     for (a = 0; a < LNP_PA; a++)
-        if ((c = lnp_ped[a]) != LNP_PED_OFF)
+        if ((c = lnp_ped[a]) != LNP_PED_OFF && !lnp_pa_yield(a))
             for (k = 0; k < (a == LNP_PA_SCN && c > 0x80u ? 8u : 1u) && c + k < 256u; k++)
                 m[(c + k) >> 5] |= 1u << ((c + k) & 31u);
     fm1_irq_off();
@@ -1722,6 +1753,10 @@ UI_SMALL static void lnp_ped_sync(void)
         lnp_pmap[a] = m[a];
     lnp_ptap = lnp_ped[LNP_PA_TAP] == LNP_PED_OFF ? 0xFFFFu : lnp_ped[LNP_PA_TAP];
     fm1_irq_on();
+}
+UI_SMALL static void lnp_ped_sync(void)
+{
+    lnp_ped_codes();
     lnp_ped_hi = 0;                                      /* (a new map: no pedal is down on it yet) */
 }
 static void lnp_snd_label(char *b, uint32_t k, uint32_t n);

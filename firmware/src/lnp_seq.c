@@ -543,7 +543,10 @@ static void lnp_rmt_steps(uint32_t r, int32_t n)
  * first): 1 the controller's */
 static void lnp_ctlh_pad(uint32_t n, uint32_t v)
 {
-    uint32_t k = LNP_CH_WHITE[n & 15u];
+    static uint8_t dn[16];                               /* (2.5) the key each pad pressed: let go the same, */
+                                                         /* whatever the page is by then */
+    uint32_t k = v ? LNP_CH_WHITE[(kb_grid ? n ^ 8u : n) & 15u] : dn[n & 15u];   /* (2.5, Port: the GRID's steps in */
+                                                         /* reading order, the top row 1-8, as an SMK's own pads) */
     lnp_ctlh_pd = (uint16_t)(v ? lnp_ctlh_pd | 1u << (n & 15u) : lnp_ctlh_pd & ~(1u << (n & 15u)));
 #if LNP_PADS
     if (lnp_pad_in(n, v))
@@ -553,6 +556,7 @@ static void lnp_ctlh_pad(uint32_t n, uint32_t v)
 #if BOARD_SMK37
         fm1_in.key_vel[SMK_KEY_F3 + k] = (uint8_t)v;     /* (seq.c key_vel: its velocity) */
 #endif
+        dn[n & 15u] = (uint8_t)k;
         lnp_ctlh_kb |= 1u << k;
     } else {
         lnp_ctlh_kb &= ~(1u << k);
@@ -588,6 +592,10 @@ static int lnp_ctlh_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2)
                 lnp_ctlh_ev |= (uint8_t)(1u << (d1 - 90u));
         } else if (d1 >= 41u && d1 < 49u) {
             lnp_ctlh_fad[d1 - 41u] = (uint8_t)(0x80u | d2);
+#if LNP_FADERS
+        } else if (d1 >= 49u && d1 < 57u) {              /* (2.5, Port) the same slots, relative: an endless knob */
+            lnp_ctlh_frl[d1 - 49u] = (int16_t)clamp(lnp_ctlh_frl[d1 - 49u] + LNP_CH_REL(d2), -512, 512);
+#endif
         } else if (d1 == 23u) {
             lnp_ctlh_ev |= (uint8_t)(d2 >= 64u ? 8u : 16u);
         }

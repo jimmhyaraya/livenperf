@@ -211,9 +211,10 @@ static void vg_knobs(void)                         /* the four values as the cor
     vg_rect(0, 220, 480, 1, VS_SEP);
     for (c = 0; c < 4; c++) {
         char v[20];
-        int hid = vg_hidden((uint32_t)c);
+        int hid = vg_hidden((uint32_t)c) ||        /* (UX 2.5: DRUM's SAVE, nothing until KNOB 4 picks RESET) */
+                  (c == 3 && vd_on() && !vr_on() && drum_page == 2u && !vg_col[c].val[0]);
         str_cpy(v, str_eq(vg_col[c].val, "CALIB") ? "---" : vg_col[c].val, sizeof v);   /* (CALIB: not a VIBE's) */
-        if (vg_col[c].un[0] >= 'A' && vg_col[c].un[0] <= 'Z' && v[0] && str_len(v) + 1u < sizeof v)
+        if (((vg_col[c].un[0] >= 'A' && vg_col[c].un[0] <= 'Z') || (vd_on() && str_eq(vg_col[c].un, "dB"))) && v[0] && str_len(v) + 1u < sizeof v)
             str_cpy(v + str_len(v), " ", 2);       /* (UX 2.3: a word, "USER 3 EMPTY"; a unit stays on: "80%") */
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
@@ -222,8 +223,8 @@ static void vg_knobs(void)                         /* the four values as the cor
             for (i = 0; vd_on() && v[i]; i++)
                 v[i] = (char)(v[i] >= 'a' && v[i] <= 'z' ? v[i] - 32 : v[i]);
         }
-        if (vd_on() && !vr_on())
-            (void)VR(vg_col[c].lb), (void)VR(v);   /* (TRAWUN, UX: the drums' parameters, their names: English everywhere) */
+        if (vd_on() && !vr_on() && !(c == 3 && lnp_kin() == LNP_KP_MORE))   /* (2.5: NAME, COPY, DELETE are words) */
+            (void)(str_eq(vg_col[c].lb, "LEVEL") ? 0 : VR(vg_col[c].lb)), (void)VR(v);   /* (TRAWUN, UX: the drums' parameters, their names: English everywhere) */
         if (c == 2 && vr_on() && v_left_on()) {   /* (GROOVE: a translated controller's KNOB 3 is the tempo) */
             fmt_int(v, song.g[G_BPM]);
             vn_knob4(VS_CX[c], "BPM", v, VS_TCOL[c], 1, 0);
@@ -438,7 +439,7 @@ static void vg_draw(void)
     vg_pages();
     vn_keys_draw(vg_keys(), sub, (vg_cp ? 0u : 2u) | (vg_cp + 1u < vg_np ? 0u : 4u));   /* (QA D4: <PAGE PAGE> dim at the ends) */
     }
-    if (vs_down != 0) {                            /* GLO lit: the state it names is on (UX Expert, as LATCH ON) */
+    if (vs_down != 0 && !v_lk()) {                            /* GLO lit: the state it names is on (UX Expert, as LATCH ON) */
         vg_rect(2, 284, 76, 34, VS_AM);
         vg_text("GLO", 40, 285, VG_BOLD, 0x000000, VG_CENTER);
         vg_text("EXIT", 40, 301, VG_SMALL, 0x000000, VG_CENTER);

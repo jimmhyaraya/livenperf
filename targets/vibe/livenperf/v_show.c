@@ -79,6 +79,7 @@ static void vw_pick_draw(void)
             vw_tag(x + VW_PW - 26, y + 3, h, off);
     }
     vs_keys();
+    vs_padm(293);
     if (ui.msg_t && !vs_vol && vs_msg_ok()) {                 /* (QA VB-25) over the title, not over the cells' fourth row */
         vg_rect(0, 42, 440, 24, 0xFFFFFF);
         vg_text(ui.msg, 220, 46, VG_BOLD, 0x000000, VG_CENTER);
@@ -147,6 +148,7 @@ static void vw_list_draw(void)
     }
     vs_knobs(VW_LY + VW_LROWS * VW_LH + 4);        /* (under the rows: STAGE's own place is over the third one) */
     vs_keys();
+    vs_padm(293);
     vn_msg();
     vw_ring();
 }
@@ -167,7 +169,9 @@ static void vw_list_touch(int x, int y)           /* a song: cued, as a STAGE pa
 #define VW_AH 80
 static void vw_ask_draw(void)
 {
-    static const char *const T[3] = {"SAVE", "DISCARD", "CANCEL"}, *const S[3] = {"THEN SHOW", "THEN SHOW", "STAY HERE"};
+    static const char *const T[3] = {"SAVE", "DISCARD", "CANCEL"}, *const S[3] = {"THEN SHOW", "THEN SHOW", "STAY HERE"},
+                             *const B[3] = {"SAVE", "EDIT", "HOME"};   /* (2.5, UX) a Launchkey: its buttons. No keys below:
+                                                    * the boxes are touched; the VIBE's F1 F2 F3 answer all the same */
     const uint32_t C[3] = {VS_GR, VS_RE, VS_AM};
     char nm[16], b[32];
     int i;
@@ -182,15 +186,20 @@ static void vw_ask_draw(void)
         str_cpy(nm, VT("THE SONG", "THE BANK"), sizeof nm);
     str_cpy(b, nm, sizeof b);
     str_cpy(b + str_len(b), " HAS CHANGES", sizeof b - str_len(b));
-    vg_text(b, 240, 140, VG_BOLD, VS_HI, VG_CENTER);
-    vg_text("SHOW NEVER SAVES. CHOOSE FIRST:", 240, 160, VG_BOLD, VS_AM, VG_CENTER);
+    if (lnp_any_snd_edited() || lnp_kit_dirty()) { /* (2.5, UX) a preset, a kit edited too: SAVE is the bank's */
+        int pe = lnp_any_snd_edited(), ke = lnp_kit_dirty();
+        vg_text(pe && ke ? "BANK+PRESET+KIT" : ke ? "BANK + KIT" : "BANK + PRESET", 240, 140, VG_BOLD, VS_HI, VG_CENTER);
+        vg_text("SAVE KEEPS THE BANK ONLY", 240, 160, VG_BOLD, VS_AM, VG_CENTER);
+    } else {
+        vg_text(b, 240, 140, VG_BOLD, VS_HI, VG_CENTER);
+        vg_text("SHOW NEVER SAVES. CHOOSE FIRST:", 240, 160, VG_BOLD, VS_AM, VG_CENTER);
+    }
     for (i = 0; i < 3; i++) {
         int x = 10 + i * 155;
         vg_frame(x, VW_AY, 149, VW_AH, 1, C[i]);
         vg_text(T[i], x + 74, VW_AY + 14, VG_BIG, C[i], VG_CENTER);
-        vg_text(S[i], x + 74, VW_AY + 50, VG_BOLD, VS_DIM, VG_CENTER);
+        vg_text(v_lk() ? VR(B[i]) : S[i], x + 74, VW_AY + 50, VG_BOLD, VS_DIM, VG_CENTER);
     }
-    vn_keys_draw(VW_ASK_K, (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
     vn_msg();
 }
 static void vw_ask_do(int i)                       /* SAVE then SHOW / DISCARD then SHOW / CANCEL: GLO / EDIT / HOME tapped */
@@ -223,8 +232,6 @@ static void vw_touch(int x, int y)                 /* a DOWN */
     if (vw_ask_on()) {
         if (y >= VW_AY && y < VW_AY + VW_AH && x >= 10 && x < 10 + 3 * 155 && (x - 10) % 155 < 149)
             vw_ask_do((x - 10) / 155);
-        else if (y >= 282)
-            vw_key(x / 80);
     } else if (vw_list_on()) {
         vw_list_touch(x, y);
     } else if (vw_pick_on()) {

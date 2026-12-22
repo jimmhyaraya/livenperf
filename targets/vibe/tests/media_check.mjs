@@ -29,6 +29,11 @@ const bankA = FM6.bankObj(Array.from({ length: 27 }, (_, k) => v[k]));
 ok(eq(A.get(8), bankA), `A: object 8 = the editor's bank of voices 1..27 (${diff(A.get(8), bankA)})`);
 const bankB = FM6.bankObj(Array.from({ length: 27 }, (_, k) => (k >= 3 && k < 7 ? v[k + 2] : v[k])));
 ok(eq(B.get(8), bankB), `B: object 8 = A's with voices 6..9 in B4..B7 (${diff(B.get(8), bankB)})`);
+// (2.5: read as they are in the file: an editor before 2.5's does not know them)
+const raw = (id) => files.map((f) => Buffer.from(JSON.parse(fs.readFileSync(`${dir}/${f}`, "utf8")).objects.find((o) => o.id === id)?.data || "", "base64"));
+const K = raw(100), D = raw(99), kit = (o) => (o.toString("latin1").match(/KIT[AB]/) || ["none"])[0];
+ok(K.map(kit).join() === "KITA,KITB,KITA" && K[0].equals(K[2]), `the user's kits (object 100), restored: ${K.map(kit).join(", ")}`);
+ok(D[0].length === 484 && D[0].equals(D[2]), "the banks' tunings (object 99), restored");
 const ids = [...new Set([...A.keys(), ...C.keys()])].sort((x, y) => x - y);
 const differ = ids.filter((id) => !eq(A.get(id), C.get(id)));
 ok(!differ.length, `C = A after the restore (${ids.length} objects${differ.length ? "; differ: " + differ.join(" ") : ""})`);

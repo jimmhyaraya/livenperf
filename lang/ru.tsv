@@ -256,7 +256,6 @@ PART %d	ЧАСТЬ %d
 + LAYER	+ СЛОЙ	
 ▶ RINGING	▶ ЗВУЧИТ	
 DRUMS OFF	УДАРНЫЕ ВЫКЛ	
-DRUMS  DR	УДАРНЫЕ	
 KEYS: NO GROOVE PLAYS	КЛАВИШИ: ГРУВ НЕ ИГРАЕТ	
 EMPTY: SEQ OPENS GRID,	ПУСТО: {SEQ} ОТКРОЕТ GRID,	
 EDIT IT, HOLD DATA PUSH	ИЗМЕНИТЕ, УДЕРЖИВАЙТЕ {DATA PUSH} | ИЗМЕНИТЬ, ДЕРЖАТЬ {DATA PUSH}	
@@ -663,4 +662,71 @@ SUSTAIN@KEY	SUSTAIN	?
 NEXT BANK	СЛЕДУЮЩИЙ БАНК | СЛЕД. БАНК	?
 COPIED TO USB	СКОПИРОВАНО НА USB	?
 USB COPY FAILED, CARD OK	ОШИБКА КОПИИ НА USB, КАРТА OK	?
+MY KIT %s	МОЙ KIT %1	?
+SOUND@KIT	ЗВУК	?
+MORE	ЕЩЁ	?
+COPY	КОПИЯ	?
+DELETE	УДАЛИТЬ	?
+USED IN %d BANKS	БАНКОВ: %1	?
+USED IN %d BANK	БАНКОВ: %1	?
+K%d EMPTY	K%1 ПУСТО	?
+THIS BANK ADDS TUNE %s	ЭТОТ БАНК: TUNE %1	?
+THIS BANK ADDS DECAY %s	ЭТОТ БАНК: DECAY %1	?
+THE KIT ITSELF: ALL ITS BANKS	САМ KIT: ВО ВСЕХ БАНКАХ	?
+TURN BACK FOR %s	ПОВЕРНИТЕ НАЗАД: %1	?
+ENTER: EDIT THIS KIT	{ENTER}: ИЗМЕНИТЬ ЭТОТ KIT	?
+ENTER: COPY TO EDIT	{ENTER}: КОПИЯ ДЛЯ ПРАВКИ	?
+ENTER: COPY TO KEEP IT	{ENTER}: КОПИЯ, ЧТОБЫ ОСТАЛСЯ	?
+NOT IN LIST	НЕ В СПИСКЕ	?
+WAS %s	БЫЛ %1	?
+PLAYS %s	ЗВУК %1	?
+KIT NAME	ИМЯ KIT	?
+K%d ALWAYS SHOWS WITH IT	K%1 ВИДНО ВСЕГДА	?
+COPY KIT %s?	КОПИЯ KIT %1?	?
+COPY %s?	КОПИЯ %1?	?
+DELETE %s?	УДАЛИТЬ %1?	?
+%s LEAVES?	%1 УБРАТЬ?	?
+16 KITS FULL	ЗАНЯТО 16 KIT	?
+%s STAYS AS IT IS	%1 НЕ МЕНЯЕТСЯ	?
+THIS BANK USES THE COPY	ЭТОТ БАНК ВОЗЬМЁТ КОПИЮ	?
+%d OF 16 FREE	СВОБОДНО %1 ИЗ 16	?
+COPY AND EDIT	КОПИРОВАТЬ И ИЗМЕНИТЬ | КОПИЯ И ПРАВКА	?
+DELETE ONE FIRST:	СНАЧАЛА УДАЛИТЕ ОДИН:	?
+IN ITS PAGE, MORE	НА ЕГО СТРАНИЦЕ, ЕЩЁ	?
+NO BANK USES IT	НЕТ БАНКОВ С НИМ	?
+AND %d MORE	И ЕЩЁ %1	?
+IT WILL PLAY %s	ОН БУДЕТ ИГРАТЬ %1	?
+THEY WILL PLAY %s	ОНИ БУДУТ ИГРАТЬ %1	?
+SOUND WILL CHANGE	ЗВУК ИЗМЕНИТСЯ	?
+THE BANK WILL PLAY %s	БАНК БУДЕТ ИГРАТЬ %1	?
+%s IS NOT IN THE LIST	%1 НЕТ В СПИСКЕ	?
+SAVE THE BANK	СОХРАНИТЬ БАНК	?
+BANK+PRESET+KIT	БАНК+ПРЕСЕТ+KIT	?
+BANK + KIT	БАНК + KIT	?
+BANK + PRESET	БАНК + ПРЕСЕТ	?
+SAVE KEEPS THE BANK ONLY	СОХРАНИТЬ: ТОЛЬКО БАНК	?
+KIT NOT SAVED: AGAIN	KIT НЕ СОХРАНЁН: ЕЩЁ РАЗ	?
+PRESET NOT SAVED: AGAIN	ПРЕСЕТ НЕ СОХРАНЁН: ЕЩЁ РАЗ	?
+KIT EDIT NOT KEPT	ПРАВКА KIT ПОТЕРЯНА	?
+PRESET EDIT NOT KEPT	ПРАВКА ПРЕСЕТА ПОТЕРЯНА	?
+KIT SAVE FAILED	НЕ УДАЛОСЬ СОХРАНИТЬ KIT	?
+KIT NOT SAVED	KIT НЕ СОХРАНЁН	?
+SHOW: KIT NOT SAVED	SHOW: KIT НЕ СОХРАНЁН	?
+KIT + GROOVE SAVED	KIT + ГРУВ СОХРАНЕНЫ	?
+KIT SAVED: %s	KIT СОХРАНЁН: %1	?
+STOP TO COPY	СТОП, ЧТОБЫ КОПИРОВАТЬ	?
+STOP TO DELETE	СТОП, ЧТОБЫ УДАЛИТЬ	?
+COPY FAILED	НЕ УДАЛОСЬ СКОПИРОВАТЬ	?
+KIT DELETED	KIT УДАЛЁН	?
+NO KIT HERE	ЗДЕСЬ НЕТ KIT	?
+SYN: NO COPY	SYN: БЕЗ КОПИИ	?
+SAMPLES: NOT YET	СЭМПЛЫ: ПОКА НЕТ	?
+BANK PLAYS %s	БАНК ИГРАЕТ %1	?
+BANKS PLAY %s	БАНКИ ИГРАЮТ %1	?
+AGAIN: CLEAR, %d BANKS	ЕЩЁ РАЗ: ОЧИСТИТЬ (БАНКОВ: %1)	?
+AGAIN: CLEAR, %d BANK	ЕЩЁ РАЗ: ОЧИСТИТЬ (БАНКОВ: %1)	?
+AUTO SAVE FAILED	ОШИБКА АВТОСОХРАНЕНИЯ	?
 PREVIEW NOT IN THE BANK	ПРОСЛУШАННОЕ НЕ В БАНКЕ	?
+EDITS GO TO THE COPY	ИЗМЕНЕНИЯ УЙДУТ В КОПИЮ	?
+AGAIN: STORE, %d BANKS	ЕЩЁ РАЗ: СОХРАНИТЬ (БАНКОВ: %1)	?
+AGAIN: STORE, %d BANK	ЕЩЁ РАЗ: СОХРАНИТЬ (БАНКОВ: %1)	?

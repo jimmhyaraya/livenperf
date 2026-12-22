@@ -15,10 +15,29 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
     return 0;
 }
 
+/* (LIVEnPERF 2.4, QA M-1; 2.5, QA's walk) values of 7 letters drawn whole: GLO SETUP's FACTORY, DRUM's RST ALL */
+UI_SMALL static int lnp_val7(const char *s)
+{
+    uint32_t k;
+    for (k = 0; k < DS_NKITS; k++)                       /* (2.5, QA Web QW-25-14: a kit's FROM, VINTAGE; its own string) */
+        if (s == DRUM_KIT_NAMES[DRUM_SAMPLED + k])
+            return 1;
+    return str_eq(s, "FACTORY") || str_eq(s, "RST ALL");
+}
 /* at most 6 characters, and no wider than maxw */
 UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int32_t maxw)
 {
-    str_cpy(d, src, is_eng_name(src) || str_eq(src, "FACTORY") ? 8 : 7);   /* engine names are kept whole (else 6: REMOVE,
+    if (lng_ref(d, src)) {                                /* (LIVEnPERF 2.5) the loaded language's: made to fit (tools/lang_pack.py) */
+        if (text_w(f, d) <= maxw)
+            return;
+        LNP_CUT("fit", src, maxw, text_w(f, d));         /* (else the English one, marked: not looked up again) */
+        d[0] = LNG_ASIS;
+        str_cpy(d + 1, src, 7);
+        while (d[1] && text_w(f, d) > maxw)
+            d[str_len(d) - 1u] = 0;
+        return;
+    }
+    str_cpy(d, src, is_eng_name(src) || lnp_val7(src) ? 8 : 7);   /* engine names are kept whole (else 6: REMOVE,
                                                           * CHANGE; LIVEnPERF 2.4, QA M-1: FACTORY whole too) */
     while (d[0] && text_w(f, d) > maxw)
         d[str_len(d) - 1u] = 0;
@@ -148,7 +167,7 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     if (FELUCCA_ICONS && text_w(&FONT_S, label) > 54 - LABEL_X)
         icon = ICON_NONE;                               /* (LIVEnPERF 0.9: a 6-letter label whole, without its icon) */
     fit(l, label, &FONT_S, icon == ICON_NONE ? 54 : 54 - LABEL_X);
-    fit(v, val, &FONT_S, is_eng_name(val) || str_eq(val, "FACTORY") ? 56 : unit[0] ? 40 : 48);   /* engine names whole; no unit:
+    fit(v, val, &FONT_S, is_eng_name(val) || lnp_val7(val) ? 56 : unit[0] ? 40 : 48);   /* engine names whole; no unit:
                                                           * 6 letters (LIVEnPERF 2.4, QA M-1: GLO SETUP's FACTORY whole) */
     fit(u, unit, &FONT_S, 54 - text_w(&FONT_S, v) - 3);
     str_cpy(key, l, 8);                                 /* cache key: texts + colour + gauge */
@@ -186,9 +205,10 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
     if (ratio >= 0) {                                   /* gauge: track, fill, 1 px end line */
         int32_t gy = Y_GAUGE - Y_LABEL;
+        int32_t zx = lnp_col_z * gw / 1000;             /* (LIVEnPERF 2.5: filled from here, 0: the left end) */
         fx = ratio * gw / 1000;
         cv_rect(0, gy + 1, gw, 1, C_LINE);
-        cv_rect(0, gy, fx, 3, vc == C_DIM ? C_DIM : LNP_SEQ_UI ? TE_DIM[c & 3u] : TE_COL[c & 3u]);
+        cv_rect(fx < zx ? fx : zx, gy, fx < zx ? zx - fx : fx - zx, 3, vc == C_DIM ? C_DIM : LNP_SEQ_UI ? TE_DIM[c & 3u] : TE_COL[c & 3u]);
         cv_rect(fx, gy - 1, 1, 5, vc == C_DIM ? C_HI : vc);
     }
     cv_blit(c * 60u + 4u, Y_LABEL);
@@ -902,7 +922,7 @@ UI_SMALL static void draw_foot(void)
     if (!LNP_SEQ_UI && lnp_foot_name(song.sel, pn))
         ;                                              /* (a song's sound: its name in the song) */
     else if (is_drum(t))
-        str_cpy(pn, DRUM_KIT_NAMES[drum_kit()], sizeof pn);
+        str_cpy(pn, lnp_kit_nm(drum_kit()), sizeof pn);
     else if (user_of(t) < UP_SLOTS)
         up_name(user_of(t), pn);                       /* a user preset */
     else if (e->npresets)
@@ -915,7 +935,7 @@ UI_SMALL static void draw_foot(void)
         str_cpy(ti, pt ? pt : pg->title, 10);
         if (!LNP_SEQ_UI)
             lnp_foot_title(pg, ti, &k, &n);            /* LIVEnPERF: the level's (or button's) name, not the page's */
-        if (n > 1 || !LNP_SEQ_UI) {                    /* (LIVEnPERF: always, 1/1 too: where am I, how many) */
+        if (n > 1 || (!LNP_SEQ_UI && n)) {             /* (LIVEnPERF: always, 1/1 too: where am I, how many; 0: a kit's NAME, no number) */
             str_cpy(ti + str_len(ti), " ", 4);
             fmt_int(ti + str_len(ti), (int32_t)k);
             str_cpy(ti + str_len(ti), "/", 4);

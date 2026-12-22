@@ -101,8 +101,9 @@ UI_SMALL static int lnp_dirty(void)                      /* lnp_unsaved, measure
     static uint32_t t;
     if (fm1_ms - t >= 300u) {
         t = fm1_ms;
-        lnp_dirty_c = (uint8_t)(!lnp_show && (lnp_unsaved() || lnp_any_snd_edited() || lnp_as_late()));   /* (2.4, UX: a
-                                                          * preset edited, not stored, too: SHOW and a bank change lose it) */
+        lnp_dirty_c = (uint8_t)(!lnp_show && (lnp_unsaved() || lnp_any_snd_edited() || lnp_as_late() || lnp_kit_dirty()));
+                                                         /* (2.4, UX: a preset edited, not stored, too: SHOW and a bank
+                                                          * change lose it; 2.5: a kit's edit) */
     }
     return lnp_dirty_c;
 }
@@ -128,10 +129,14 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
     mx = (!stage && usb.config && !usb.suspended ? bx - 28 : bx) - 9;
     if (lnp_dirty())
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
-    if (LNP_SMK_PLAY && !stage)                          /* (the SMK-37: its pads play / load sounds, KNOB BANK +
+    if ((LNP_SMK_PLAY || (LNP_PADS && lnp_kin())) && !stage)   /* (2.5, UX K5: a kit takes them in STAGE too) */
+                                                  /* (the SMK-37: its pads play / load sounds, KNOB BANK +
                                                          * FADER BANK; 2.2: on STAGE its own line, lnp_stage_padsln) */
-        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "PRST" : LNP_SMK_PLAY == 3u ? "BANK" :
-                          LNP_SMK_PLAY == 4u ? "ENG" : "PADS", C_AMB);   /* (2.0, QA QF-21: PADS in PLAY only; 2.0.1,
+    {
+        const char *w = lnp_kin() ? "KIT" : LNP_SMK_PLAY == 2u ? "PRST" : LNP_SMK_PLAY == 3u ? "BANK" : LNP_SMK_PLAY == 4u ? "ENG" : "PADS";
+        int32_t n = text_w(&FONT_S, w) + 2;
+        mx -= n > 38 ? n : 38, cv_text(mx, stage ? 2 : 1, &FONT_S, w, C_AMB);   /* (2.5: BANCO is wider) */
+    }                                                    /* (2.0, QA QF-21: PADS in PLAY only; 2.0.1,
                                                          * QA P201-H-01: PADS: SONGS says SONG; ENGINE ENG; 2.1: PADS:
                                                          * PRESETS PRST, PADS: BANKS BANK) */
 #if LNP_TEST
@@ -195,7 +200,9 @@ UI_SMALL static void lnp_stage_knobs(int32_t y)
         int32_t xc = c * 60 + 4, yb = y + 16;
         cv_text(xc, y - 2, &FONT_S, KN[c], TE_COL[c]);
         if (c == 3) {
+            lng_nm = pn;                                 /* (2.5: LOW, HIGH: the effects' names) */
             cv_text(xc, y + 12, &FONT_S, pn, lnp_pon ? RGB(255, 60, 60) : C_HI);
+            lng_nm = 0;
             continue;
         }
         cv_rect(xc, yb, 52, 6, RGB(48, 32, 8));
@@ -378,8 +385,10 @@ UI_SMALL static int lnp_stage_sounds(void)
             lnp_fitn(nm, 12);
             if (LNP_VIS(LNP_SY_BAND, LNP_SY_BAND + 48)) {
                 lnp_rrect(0, LNP_SY_BAND, 240, 48, C_AMB);
+                lng_nm = nm;
                 k = lnp_kfit(nm, 232, 3);                /* (3x wide to 9 letters, 2x to 14: never cut) */
                 lnp_textk(120 - text_w(&FONT_S, nm) * (int32_t)k / 2, LNP_SY_BAND + 4, nm, C_BLACK, k ? k : 1u, 4);
+                lng_nm = 0;
             }
             eng[9] = 0;
             if (LNP_VIS(LNP_SY_ENG - 2, LNP_SY_ENG + 14))
@@ -411,18 +420,22 @@ UI_SMALL static int lnp_stage_sounds(void)
             lnp_rrect(0, 85, 240, 29, C_AMB);
             x = lnp_textk(6, y, num, C_BLACK, 2, 2) + 8;
             x = x > 30 ? x : 30;
+            lng_nm = nm;
             {                                            /* (2.2.1, QA V22-SMK-01: its own, k is the loop's end) */
                 uint32_t kf = lnp_kfit(nm, 236 - text_w(&FONT_S, "KEYS") - 6 - x, 2);   /* (narrower, then smaller:
                                                          * never cut) */
                 lnp_textk(x, kf ? y : y + 5, nm, C_BLACK, kf ? kf : 1u, kf ? 2u : 1u);
             }
+            lng_nm = 0;
             cv_text(236 - text_w(&FONT_S, "KEYS"), 92, &FONT_S, "KEYS", C_BLACK);
             continue;
         }
         if (r == 2u)
             y = 103;
         cv_text(6, y - 2, &FONT_S, num, C_DIM);
+        lng_nm = nm;
         cv_text(30, y - 2, &FONT_S, nm, C_HI);
+        lng_nm = 0;
         if (p == lay)
             cv_text(228 - text_w(&FONT_S, "+ LAYER"), y - 2, &FONT_S, "+ LAYER", RGB(190, 120, 255));
         else if (lnp_place_ringing(p))
@@ -478,8 +491,8 @@ UI_SMALL static void lnp_stage_drums(int32_t y)          /* DRUMS (red, muted), 
     lnp_drum_what(g);
     g[7] = 0;
     x = cv_text(68, y + 2, &FONT_S, g, m ? C_DIM : C_HI) + 10;
-    str_cpy(k, "KIT ", sizeof k);
-    str_cpy(k + 4, DRUM_KIT_NAMES[drum_kit() % DRUM_KITS], sizeof k - 4u);
+    str_cpy(k, drum_kit() >= DRUM_UKT ? "" : "KIT ", sizeof k);   /* (2.5: "K3 909MIX") */
+    str_cpy(k + str_len(k), lnp_kit_nm(drum_kit()), sizeof k - str_len(k));
     lnp_fitn(k, 12);
     cv_text(x, y + 2, &FONT_S, k, m ? C_DIM : C_AMB);
     if (song.playing && !m && (lnp_scn[lnp_scene % LNP_SCN].drum & 1u))
@@ -602,12 +615,13 @@ UI_SMALL static void lnp_stage_head(int32_t at)
     }
     if (lnp_cur != LNP_NONE)                             /* the bank's name, 30 px: 3x wide to 5 letters, 2x to 8 (Show:
                                                           * 2x), then narrow; never cut */
-        lnp_name(lnp_cur, nm);
+        lnp_name(lnp_cur, nm), lng_nm = nm;
     else
         str_cpy(nm, "NO BANK", sizeof nm);
     while (!(k = lnp_kfit(nm, 236 - rw - 8 - 6, lnp_show ? 2u : 3u)) && str_len(nm) > 1u)
         LNP_CUTN(nm, str_len(nm) - 1u);
     lnp_textk(6, 19, nm, bc, k ? k : 1u, 3);
+    lng_nm = 0;
 }
 /* one part of STAGE: what lies in the canvas begun (cv_oy: its top's screen row) drawn, the rest left out (h: unused
  * since 2.2, each part drawn where its rows fall) */
@@ -626,12 +640,17 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
     if (lnp_ask) {                                       /* RF-11: the question over the bank line and below */
         int32_t y = m->line;
         cv_rect(0, y, 240, 240 - y, C_BLACK);
-        cv_text(8, y, &FONT_S, "NOT SAVED", RGB(255, 60, 60));
-        cv_text(cv_text(cv_text(cv_text(8, y + 18, &FONT_S, lnp_bname(B_GLO), C_AMB), y + 18, &FONT_S, " OR ", C_AMB),
-                        y + 18, &FONT_S, lnp_bname(B_SAVE), C_AMB), y + 18, &FONT_S, ": KEEP + SHOW", C_AMB);   /* (2.4, UX
+        int pe = lnp_any_snd_edited(), ke = lnp_kit_dirty();   /* (2.5, UX: a preset, a kit edited too: said, a */
+        int32_t d = pe || ke ? 16 : 18;                  /* fifth line) */
+        cv_text(8, y, &FONT_S, pe && ke ? "NOT SAVED: BANK+PRESET+KIT" : ke ? "NOT SAVED: BANK + KIT" :
+                               pe ? "NOT SAVED: BANK + PRESET" : "NOT SAVED", RGB(255, 60, 60));
+        cv_text(cv_text(cv_text(cv_text(8, y + d, &FONT_S, lnp_bname(B_GLO), C_AMB), y + d, &FONT_S, " OR ", C_AMB),
+                        y + d, &FONT_S, lnp_bname(B_SAVE), C_AMB), y + d, &FONT_S, ": KEEP + SHOW", C_AMB);   /* (2.4, UX
                                                           * on fed7bd05: was "GLO/SAVE SAVE + SHOW") */
-        cv_text(cv_text(8, y + 36, &FONT_S, lnp_bname(B_EDIT), C_AMB) + 8, y + 36, &FONT_S, "DISCARD + SHOW", C_AMB);
-        cv_text(cv_text(8, y + 54, &FONT_S, lnp_bname(B_HOME), C_GRAY) + 8, y + 54, &FONT_S, "CANCEL", C_GRAY);
+        cv_text(cv_text(8, y + 2 * d, &FONT_S, lnp_bname(B_EDIT), C_AMB) + 8, y + 2 * d, &FONT_S, "DISCARD + SHOW", C_AMB);
+        cv_text(cv_text(8, y + 3 * d, &FONT_S, lnp_bname(B_HOME), C_GRAY) + 8, y + 3 * d, &FONT_S, "CANCEL", C_GRAY);
+        if (d == 16)
+            cv_text(8, y + 4 * d, &FONT_S, "KEEP SAVES THE BANK ONLY", C_GRAY);
         lnp_foot_msg(LNP_SY_FOOT);
         return;
     }
@@ -669,9 +688,13 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
     if (nx >= 0) {                                       /* a bank cued: said on the last line */
         str_cpy(b, "NEXT: ", sizeof b);
         lnp_name((uint32_t)nx, b + 6);
-        if (BOARD_SMK37 && lnp_show)                     /* (2.2, Auditor M1: left as the help, the pads' mode right of
+        if (BOARD_SMK37 && lnp_show) {                   /* (2.2, Auditor M1: left as the help, the pads' mode right of
                                                           * it; "NEXT: " + 10 letters 128 px, PRESETS' word from 166) */
+            if (text_w(&FONT_S, b) > 158u)               /* (2.5, UX I1: too long, a language's word: "> NAME") */
+                b[0] = '>', b[1] = ' ', lnp_name((uint32_t)nx, b + 2), lng_nm = b;
             cv_text(4, hy, &FONT_S, b, C_HI);
+            lng_nm = 0;
+        }
         else
             cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, b)) / 2, hy, &FONT_S, b, C_HI);
     } else if (tip && x == 4u && !listed) {              /* (2.2: the tips in the footer, rehearsal at rest; a wide one
@@ -814,7 +837,7 @@ static uint8_t lnp_home_fired, lnp_last_dir, lnp_home_hint;   /* hint: "LET GO" 
 UI_SMALL static void lnp_song_dir(int32_t d)
 {
     uint8_t dir = d > 0 ? 2u : 1u;
-    if (lnp_ask)                                         /* (2.4, UX K1: nothing under a question) */
+    if (lnp_ask || lnp_kq)                               /* (2.4, UX K1: nothing under a question; 2.5: a kit's) */
         return;
     if (lnp_cue != LNP_NONE && lnp_last_dir == dir) {
         if (!lnp_cue_held())                             /* (2.1, QA fuzz: rehearsal, edited since it was cued) */
@@ -862,7 +885,8 @@ UI_SMALL static void lnp_show_enter(void)
     if (lnp_cur == LNP_NONE && lnp_set.n)
         lnp_go(lnp_set.slot[0]);
     ui.force = 1;
-    ui_message(str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET NOT STORED");   /* (2.0, QA NV-16, the
+    if (!str_eq(ui.msg, LNP_PNK_TXT) || !ui.msg_t)        /* (2.5: no bank loaded, the first one's load said it) */
+        ui_message(lnp_kit_dirty() ? "SHOW: KIT NOT SAVED" : str_eq(lnp_saved_msg(), "BANK SAVED") ? "SHOW" : "SHOW: PRESET NOT STORED");   /* (2.0, QA NV-16, the
                                                          * coordinator: a sound edited, not STOREd, said as SAVE held says it) */
 }
 #if LNP_FADERS
@@ -907,6 +931,18 @@ UI_SMALL static void lnp_show_exit(void)
 /* every pass of ui_input: HOME held 3 s switches the mode (both ways). 1: it just did */
 static int lnp_unsaved(void);
 static void lnp_home_mode(void);
+/* (2.5, UX show-preset-sin-guardar) HOME held 3 s with only a preset edited, not stored: LNP_SH_TXT, and Show at the
+ * next hold, begun within LNP_NSV_MS of the release; any other control, a shorter HOME or another message is a no */
+#define LNP_SH_TXT "PRESET NOT SAVED: AGAIN"
+static uint32_t lnp_sh_q;                                /* 0 not asked, 1 asked and HOME still down, else since when */
+static uint8_t lnp_sh_ok;                                /* HOME's hold now is the answer */
+static int lnp_sh_txt_on(void) { return ui.msg_t && (str_eq(ui.msg, LNP_SH_TXT) || str_eq(ui.msg, LNP_KIT_TXT)); }
+UI_SMALL static void lnp_sh_off(void)
+{
+    if (lnp_sh_txt_on())
+        ui.msg_t = 0, ui.force = 1;
+    lnp_sh_q = 0, lnp_sh_ok = 0;
+}
 UI_SMALL static int lnp_home_poll(void)
 {
     uint32_t down = (fm1_in.buttons >> panel.btn[B_HOME]) & 1u, rm = lnp_home_rm;
@@ -925,10 +961,19 @@ UI_SMALL static int lnp_home_poll(void)
         lnp_home_t0 = 0;
         lnp_home_rm = 0;
         lnp_home_hint = 0;
+        if (lnp_sh_ok && held < (int32_t)LNP_HOLD_MS)
+            lnp_sh_off();                                /* (2.5: the question's second hold let go early: a no) */
+        if (lnp_sh_q == 1u && !rm) {                     /* (2.5: the question's time from HOME's release) */
+            lnp_sh_q = fm1_ms | 2u;
+            if (lnp_sh_txt_on())
+                ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);
+        }
         if (rm && !lnp_home_fired && held >= (int32_t)LNP_HOLD_MS && held < 5000) {
             lnp_home_fired = 1;
             lnp_home_mode();
             lnp_home_fired = 0;
+            if (lnp_sh_q == 1u)
+                lnp_sh_q = fm1_ms | 2u;                  /* (2.5: over MIDI said at the release) */
             return 1;
         }
         if (lnp_home_fired || (rm && held >= (int32_t)LNP_HOLD_MS)) {
@@ -937,8 +982,12 @@ UI_SMALL static int lnp_home_poll(void)
         }
         return 0;
     }
-    if (!lnp_home_t0)
+    if (!lnp_home_t0) {
         lnp_home_t0 = fm1_ms | 1u;
+        lnp_sh_ok = (uint8_t)(lnp_sh_q > 1u && lnp_sh_txt_on() && (int32_t)(fm1_ms - lnp_sh_q) <= LNP_NSV_MS);
+    }
+    if ((lnp_sh_ok || lnp_sh_q == 1u) && lnp_sh_txt_on())   /* (2.5: the question stays while HOME is down) */
+        ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);
     if (lnp_home_rm && !lnp_home_hint && (int32_t)(fm1_ms - lnp_home_t0) >= (int32_t)LNP_HOLD_MS) {
         lnp_home_hint = 1;                               /* over MIDI the mode changes at the let-go: say so at 3 s (QA C16-1,
                                                          * Jim 2026-12-08) */
@@ -954,6 +1003,8 @@ UI_SMALL static int lnp_home_poll(void)
 }
 UI_SMALL static void lnp_home_mode(void)                 /* HOME held 3 s: the other mode */
 {
+    if (!lnp_ask)
+        lnp_kq = 0;                                      /* (2.5: a kit's question: HOME, a no) */
     if (!lnp_show && !lnp_stage && !ui.home && !ui.menu && cur_page()->graph == GR_BROWSE)
         lnp_bun_back();                                  /* (2.1, QA N21-06: PRESETS left, the preset tried given back
                                                          * first, as HOME tapped: not asked for as unsaved) */
@@ -965,7 +1016,12 @@ UI_SMALL static void lnp_home_mode(void)                 /* HOME held 3 s: the o
         ui.menu = 0;
         ui.msg_t = 0;
         ui.force = 1;
+    } else if (!lnp_ask && (lnp_any_snd_edited() || lnp_kit_dirty()) && !lnp_sh_ok) {
+        lnp_sh_q = 1u;                                   /* (2.5, UX) only a preset edited, not stored: lost at Show's */
+        ui_message(lnp_kit_dirty() ? LNP_KIT_TXT : LNP_SH_TXT);                          /* next bank; said, HOME held again goes in */
+        ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);
     } else if (!lnp_ask) {
+        lnp_sh_q = 0, lnp_sh_ok = 0;
         lnp_show_enter();
     }
 }
@@ -1038,6 +1094,8 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
             ui_message("STOP TO SAVE");
             return;
         }
+        if (lnp_kit_leaves(2))                           /* (2.5: its kit out of the list, another on it: asked) */
+            return;
         gm = 0;
         if (lnp_grv_edited()) {                          /* (2.3: the GRID edited goes with the bank, as SAVE held) */
             uint32_t u = 0;
@@ -1063,6 +1121,10 @@ UI_SMALL static void lnp_ask_input(uint32_t pressed, uint32_t home)
         if (gm) {
             lnp_say2("EMPTY GRID NOT SAVED", "SAVED - SHOW");
             ui.msg_t = UI_ARM_T;
+        } else if (lnp_kit_dirty()) {
+            lnp_say2("SAVED - SHOW", "KIT NOT SAVED");
+        } else if (lnp_any_snd_edited()) {
+            lnp_say2("SAVED - SHOW", "PRESET NOT STORED");   /* (2.5, UX: the first hid it) */
         } else {
             ui_message("SAVED - SHOW");
         }
@@ -1502,7 +1564,34 @@ UI_SMALL static void lnp_level_down(uint32_t g)
  * GRID edited with it (its groove into a USER first, 2.3 UX D3; a USER groove other banks play: asked first, 0xCA);
  * a preset edited left out: said after BANK SAVED. Also SAVE tapped over its question (lnp_save_tap) */
 #define LNP_ARM_GSAVE 0xCAu
-UI_SMALL static void lnp_save_held(void)
+static void lnp_save_bank(void);
+UI_SMALL static void lnp_save_held(void)                /* (2.5: a kit edited with it. The bank first: its questions
+                                                          * before anything is written, UX; said the kit first) */
+{
+    char kt[24], m[24];
+    int r;
+    if (lnp_kin() && lnp_kpg == LNP_KP_NAME && !lnp_kit_name_done())
+        return;                                          /* (UX K2: the name written taken first; empty: said) */
+    if (!((ui.arm == LNP_ARM_PSAVE || ui.arm == LNP_ARM_GSAVE) && lnp_sarm_is(ui.arm)) && lnp_kit_leaves(1))
+        return;                                          /* (STORE's yes: LEAVES? was answered before it) */
+    lnp_save_bank();
+    if (ui.arm)                                          /* (STORE ... IN n BANKS: the kit with its yes) */
+        return;
+    r = lnp_kit_store(kt, sizeof kt);
+    if (!r)
+        return;
+    if (r < 0)
+        str_cpy(kt, "KIT SAVE FAILED", sizeof kt);
+    if (r > 0 && !memcmp(ui.msg, "GRV USER ", 9)) {      /* (GRV USER 1 + BANK SAVED) */
+        lnp_say2("KIT + GROOVE SAVED", "BANK SAVED");
+        return;
+    }
+    if (lnp_mq2[0] && !str_eq(ui.msg, "BANK SAVED") && r > 0)
+        return;                                          /* (the bank says two things of its own: they stay) */
+    str_cpy(m, lnp_mq2[0] && r > 0 ? lnp_mq2 : ui.msg, sizeof m);
+    lnp_say2(kt, m);
+}
+UI_SMALL static void lnp_save_bank(void)
 {
     const char *gm = 0;
     uint32_t u = 0, g, o, hd;
@@ -1571,7 +1660,8 @@ UI_SMALL static void lnp_grv_auto(void)
 {
     uint32_t g, h, u = 0;
     const char *gm;
-    if (lnp_asoff || lnp_cur == LNP_NONE || lnp_show || lnp_ask || lnp_cue != LNP_NONE || ui.arm || fm1_ms - lnp_ga_c < 100u)
+    if (lnp_asoff || lnp_cur == LNP_NONE || lnp_show || lnp_ask || lnp_kq || lnp_cue != LNP_NONE || ui.arm || fm1_ms - lnp_ga_c < 100u ||
+        LNP_ED_STAGING())                                /* (2.5, Auditor L-2: the editor's transfer first, not cut) */
         return;
     lnp_ga_c = fm1_ms;
     if (!lnp_grv_edited()) {
@@ -1636,6 +1726,7 @@ UI_SMALL static int lnp_save_tap(void)
         lnp_open_lists();                                /* (2.2, Jim: "SAVE: BANK PRESETS", always) */
     } else if (ui.home || cur_page()->scope == SC_TRK) {
         lnp_level_down(GR_LSONG);                        /* (2.1: PLACES; 2.2: BANK PRESETS) */
+    } else if (lnp_kit_save_tap()) {                    /* (2.5: KIT 3/4, a user's kit) */
     } else if (lnp_drum_rst()) {                        /* (2.3, UX K4: DRUM 4/4's RESET) */
     } else if (lnp_act_do()) {                          /* a page with actions: KNOB 4's (ENTER: a level down) */
     } else if (cur_page()->fam == FAM_SAVE) {
@@ -1656,6 +1747,8 @@ UI_SMALL static void lnp_home_tap(void)
     uint32_t lv = ui.home || lnp_stage ? 0u : lnp_level(cur_page()), n, fs = lnp_from_stg, ue = lnp_uedit, fb = lnp_fx_back,
              rt = lnp_ret, sub = !lnp_stage && lnp_ret_sub() && cur_fam() != FAM_GLO, dp = lnp_dpre,
              dr = !lnp_stage && !ui.menu && (on_drum_page() || (!ui.home && cur_page()->graph == GR_LGRV));
+    if (lnp_kit_home())                                  /* (2.5: in a user's kit) */
+        return;
     ui.force = 1;
     lnp_disarm();                                        /* (1.4.3, QA QW-E2: HOME is no to a question armed) */
     lnp_uedit = 0;
@@ -1882,6 +1975,10 @@ UI_SMALL static void lnp_lvl_wheel(void)
 UI_SMALL static void lnp_seq_tap(void)
 {
     uint8_t r, fs;
+    if (lnp_kin()) {                                     /* (2.5, UX: in a user's kit, SOUND <-> MORE; HOME leaves) */
+        (void)lnp_kit_page(lnp_kpg == LNP_KP_SOUND ? 1 : -1);
+        return;
+    }
     if (!ui.home && !lnp_stage && !ui.menu && (on_drum_page() || cur_page()->graph == GR_LGRV)) {
         uint32_t i = lnp_drum_sib_at(), j = (i + 1u) % 4u;
         if (!LNP_DGRID && j == 1u)
@@ -2068,7 +2165,9 @@ UI_SMALL static void lnp_show_list_draw(void)
             tag[2] = 0;
             lnp_name(sl, nm);
             cv_text(10, y, &FONT_S, tag, C_GRAY);
+            lng_nm = nm;
             cv_text(40, y, &FONT_S, nm, (int32_t)i == at ? C_WHITE : (int32_t)i == cq ? C_AMB : C_HI);
+            lng_nm = 0;
             if ((int32_t)i == at)                        /* (by place: a song can be there twice) */
                 cv_text(214, y, &FONT_S, "<", C_WHITE);
             if ((int32_t)i == cq)

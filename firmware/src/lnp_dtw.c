@@ -12,6 +12,11 @@
  * RESET): the bank names none. LNP_DTW_N 32 rows: 27 banks and a draft never run out. The bank keeps the row's signature too (rsv1[1], lnp_dtw_sig; Auditor M1): a bank from a backup or another
  * unit whose row is not the one it was saved with plays its drums untuned. 2.3's table (a row a kit,
  * "DTW1") is not read (Jim: the tunings made before do not matter) */
+UI_SMALL static uint32_t lnp_kit_bank(void)              /* the loaded bank's kit as stored; none: DRUM_KITS */
+{
+    const lnp_song_t *s = lnp_cur < LNP_SONGS ? lnp_song(lnp_cur) : 0;
+    return s && s->snd[LNP_PL_DRUM].kind == LNP_SND_DRUM ? lnp_kit_real(LNP_SP(&s->snd[LNP_PL_DRUM], P_E0)) : DRUM_KITS;
+}
 static uint8_t lnp_dtw_last = 0xFFu;                     /* the kit the drums hold the values of (0xFF: none yet) */
 UI_SMALL static uint32_t lnp_dtw_pack(uint32_t l)
 {
@@ -38,8 +43,7 @@ UI_SMALL static uint32_t lnp_dtw_named(void)            /* the rows the stored b
     uint32_t k, m = 0;
     for (k = 0; k < LNP_SONGS; k++) {
         const lnp_c5song_t *c = (const lnp_c5song_t *)lnp_csong(k);
-        if (c && c->used == LNP_USED && c->ver == LNP_VER5 && c->rsv[0] >= 1u && c->rsv[0] <= LNP_DTW_N &&
-            c->rsv[1] == lnp_dtw_sig(c->rsv[0] - 1u))
+        if (c && c->used == LNP_USED && c->ver == LNP_VER5 && lnp_dtw_is(c->rsv[0], c->rsv[1], lnp_kit_real(c->dkit) + 1u))
             m |= 1u << (c->rsv[0] - 1u);
     }
     return m;

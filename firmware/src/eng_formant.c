@@ -98,6 +98,23 @@ static void formant_note_on(track_t *t, voice_t *v)
     }
 }
 
+/* LIVEnPERF 2.5 (Auditor: a pop): TALK to 0 took a held vowel from VOWL2 back to VOWL in a block, a big VOWL jump the
+ * same, while the resonators still rang at the old ones. Per part, once a block: the vowels go at most 2 steps a block
+ * (~15 ms for 40; a knob's own steps as ever), TALK's share in or out over ~15 ms; no voice sounding: as set */
+static struct { int16_t v0, v1; int32_t w; } fmt_gl[NTRK];   /* VOWL, VOWL2 << 8; TALK's share, Q15 */
+static void formant_block(track_t *t)
+{
+    int32_t i, sv = 127 << 8, sw = 32768, x0, x1;
+    uint32_t k = (uint32_t)(t - trk) % NTRK;
+    for (i = 0; i < (int32_t)NVOICE; i++)
+        if (t->v[i].active && t->v[i].env_out)
+            sv = 2 << 8, sw = 1560;
+    x0 = fmt_gl[k].v0, x1 = fmt_gl[k].v1;
+    fmt_gl[k].v0 = (int16_t)(x0 + clamp((t->p[P_E0] << 8) - x0, -sv, sv));
+    fmt_gl[k].v1 = (int16_t)(x1 + clamp((t->p[P_E1] << 8) - x1, -sv, sv));
+    fmt_gl[k].w += clamp((t->p[P_E2] ? 32768 : 0) - fmt_gl[k].w, -sw, sw);
+}
+
 static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -108,18 +125,20 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t ph = v->ph[0];
     int32_t y1 = v->s[0], y2 = v->s[1], y3 = v->s[2], y4 = v->s[3], y5 = v->s[4], y6 = v->s[5];
     int32_t y7 = (int32_t)v->ph[1], y8 = (int32_t)v->ph[2], lp = v->s[6], nst = formant_nz;
+    uint32_t gl = (uint32_t)(t - trk) % NTRK;           /* (2.5: fmt_gl) */
 
     /* vowel: VOWEL -> VOWL2 over TALK after note-on; ENV / LFO -> FLT move both */
     k = 0;
-    if (p[P_E2]) {
-        uint32_t g = ((uint32_t)v->s[7] & FMT_TALK_MASK) + ENV_LIN[p[P_E2] & 127];
+    if (p[P_E2] || fmt_gl[gl].w) {
+        uint32_t g = ((uint32_t)v->s[7] & FMT_TALK_MASK) + (p[P_E2] ? ENV_LIN[p[P_E2] & 127] : 0u);
         g = g > (1u << 24) ? 1u << 24 : g;
         v->s[7] = (int32_t)(((uint32_t)v->s[7] & ~(uint32_t)FMT_TALK_MASK) | g);
         k = (int32_t)(g >> 9);                          /* Q15 */
         k = (k * (65536 - k)) >> 15;                    /* ease out: the mouth opens fast, then settles */
+        k = (k * fmt_gl[gl].w) >> 15;
     }
     {   /* RAND: both vowels move towards this note's random vowel (0 = off, 127 = fully random) */
-        int32_t rv = (int32_t)(((uint32_t)v->s[7] >> 25) << 8), v0 = p[P_E0] << 8, v1 = p[P_E1] << 8;
+        int32_t rv = (int32_t)(((uint32_t)v->s[7] >> 25) << 8), v0 = fmt_gl[gl].v0, v1 = fmt_gl[gl].v1;
         v0 += ((rv - v0) * p[P_E7] * 258) >> 15;
         v1 += ((rv - v1) * p[P_E7] * 258) >> 15;
         vowel_at(v0 + m->cutoff, fa, ba);
@@ -251,5 +270,5 @@ static const engine_t ENG_FORMANT = {
         {"RAND", F_PCT, 0, 127, 0, 0, 0},
     },
     FORMANT_PRESETS, sizeof(FORMANT_PRESETS) / sizeof(FORMANT_PRESETS[0]), 0, formant_note_on, formant_render,
-    0xF81F, {P_E0, P_E4, P_E5, P_E2}, 4,
+    0xF81F, {P_E0, P_E4, P_E5, P_E2}, 4, 0, 0, formant_block,
 };

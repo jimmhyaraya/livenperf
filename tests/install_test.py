@@ -327,6 +327,12 @@ def errors():
     dev = FakeFM1(I.logical_image(package(marker=False)))
     rc, out, err = cli([plain, "--yes", "--force"], dev)   # (--model fm1: the FM-1 confirmed, as --fm1)
     ok(rc == 0 and dev.bad == 0, "... installs with --force")
+    # 2.5: a cut install is finished with LIVEnPERF, never with the stock firmware (it covers the language's place)
+    for left in ("ota-FM-1_900", "ota-FM-1_567250"):
+        dev = FakeFM1(I.logical_image(package(marker=False)), identity=left, name="Felucca Update", loader=left)
+        rc, out, err = cli([plain, "--yes", "--force"], dev)
+        ok(rc == 6 and dev.upgrades == 0 and dev.served == 0 and "Finish it with a LIVEnPERF package" in err,
+           f"left in {left}, a stock package --force -> exit 6, nothing sent")
     dev = FakeFM1(image)
     rc, out, err = cli([pkgfile("damaged.fwsc", package(damage=True)), "--yes"], dev)
     ok(rc == 2 and "damaged package" in err and dev.sent == [], "damaged package (a file's CRC) -> exit 2, no MIDI")
