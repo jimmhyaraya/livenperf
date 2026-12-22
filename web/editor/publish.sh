@@ -11,6 +11,8 @@ node test/viz.mjs
 node test/graphs.mjs
 node test/rmt54.mjs
 node test/ugr24.mjs
+node test/kits25.mjs
+node test/lang.mjs
 OUT=${OUT:-../../docs/editor}
 VERSION=$(sed -n 's/^export const EDITOR_VERSION = "\([^"]*\)".*/\1/p' js/app.js)
 BUILD=$(cat index.html css/*.css js/*.js pick.svg fonts/*.ttf | sha256sum | cut -c1-8)
@@ -20,5 +22,6 @@ sed -e "s/@VERSION@/$VERSION/g" -e "s/@BUILD@/$BUILD/g" index.html > "$OUT/index
 for f in css/*.css; do sed -e "s/@BUILD@/$BUILD/g" "$f" > "$OUT/$f"; done   # (the fonts are fetched with ?v=BUILD too: theme2.css)
 for f in js/*.js; do sed -e "s/\(from \"\.\/[a-z0-9-]*\.js\)\"/\1?v=$BUILD\"/g" "$f" > "$OUT/$f"; done
 mkdir -p "$OUT/fonts" && cp fonts/* "$OUT/fonts/"; cp pick.svg privacy.html "$OUT/"
+mkdir -p "$OUT/lang" && cp lang/* "$OUT/lang/"
 if [ -d packs ]; then mkdir -p "$OUT/packs" && cp packs/*.json "$OUT/packs/"; fi
 echo "editor: $OUT (version $VERSION, build $BUILD)"
