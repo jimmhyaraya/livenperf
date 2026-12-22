@@ -23,7 +23,7 @@
 static const char *const KIND[] = {
     "43TTT222RRRR2TTA",   /* J-106 */
     "T4TRRRRTQQQ32T4A",   /* J-MINI */
-    "T43RRTRRRLPPPT4A",   /* J-PRO */
+    "T432bTRRRLPPPT4A",   /* J-PRO */
     "T4TTTbTRRRRRRRRA",   /* J-FISA */
     "T43SSSSSSTT32T4A",   /* J-C80 */
     "T4TRRRRRRRRbTT2A",   /* J-CZ1 */

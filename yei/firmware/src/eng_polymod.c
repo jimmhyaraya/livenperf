@@ -370,26 +370,26 @@ static const preset_t POLYMOD_PRESETS[] = {
     {"Sync Sweep", {2, 0, 7, 0, 70, 0, 84, 24}, {0, 96, 94, 36}, 10, 1, FX(0, 10, 24, 24)},                  /* P11 */
     {"Poly Brass", {0, 0, 7, 70, 0, 0, 52, 20}, {18, 86, 103, 46}, 22, 0, FX(0, 20, 12, 30)},
     {"Bell Mod", {1, 1, 19, 60, 44, 3, 80, 16}, {0, 78, 64, 68}, 6, 0, FX(0, 20, 30, 50)},
-    {"Warm Poly", {0, 3, 12, 0, 18, 3, 60, 14}, {60, 94, 112, 87}, 8, 0, FX(0, 40, 20, 60)},
+    {"Warm Poly", {0, 3, 12, 0, 18, 3, 60, 14}, {56, 94, 112, 87}, 8, 0, FX(0, 40, 20, 60)},
     {"Init", {0, 0, 7, 60, 0, 0, 70, 16}, {0, 64, 127, 20}, 0, 0, FX(0, 0, 0, 0)},
     /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: more factory sounds; after INIT, so the stored numbers stay) */
-    {"Poly Pad", {0, 0, 12, 50, 0, 0, 56, 8}, {70, 94, 116, 87}, 10, 0, FX(0, 40, 20, 60)},
-    {"PWM String", {1, 3, 0, 0, 26, 3, 64, 8}, {50, 94, 121, 77}, 5, 0, FX(0, 30, 16, 50)},
-    {"Bell Pad", {0, 1, 19, 40, 24, 4, 66, 16}, {40, 94, 103, 96}, 5, 0, FX(0, 30, 30, 60)},
+    {"Poly Pad", {0, 0, 12, 50, 0, 0, 56, 8}, {66, 94, 116, 87}, 10, 0, FX(0, 40, 20, 60)},
+    {"PWM String", {1, 3, 0, 0, 26, 3, 64, 8}, {47, 94, 121, 77}, 5, 0, FX(0, 30, 16, 50)},
+    {"Bell Pad", {0, 1, 19, 40, 24, 4, 66, 16}, {37, 94, 103, 96}, 5, 0, FX(0, 30, 30, 60)},
     {"Sync Brass", {2, 0, 5, 0, 36, 0, 60, 16}, {10, 86, 103, 46}, 18, 0, FX(0, 20, 12, 30)},                /* P21 */
-    {"Growl Bass", {2, 0, 7, 40, 70, 1, 76, 32}, {0, 76, 94, 24}, 25, 1, FX(0, 0, 0, 6)},
+    {"Growl Bass", {2, 0, 7, 40, 76, 1, 78, 32}, {0, 76, 94, 24}, 25, 1, FX(0, 0, 0, 6)},
     {"Metal Keys", {1, 1, 24, 40, 50, 3, 70, 16}, {0, 78, 50, 58}, 10, 0, FX(0, 20, 24, 40)},
     {"Sweep Lead", {2, 2, 12, 0, 84, 0, 70, 24}, {2, 86, 112, 40}, 15, 1, FX(0, 0, 30, 26)},
     /* (Yei Edition: J-PRO's group P, banks 2 and 3) */
     {"Oct Brass", {0, 0, 12, 60, 0, 0, 50, 16}, {20, 86, 103, 46}, 23, 0, FX(0, 20, 12, 30)},
     {"Scream Syn", {2, 0, 0, 0, 110, 0, 84, 36}, {0, 86, 103, 36}, 15, 1, FX(0, 0, 26, 24)},
     {"80s Sync", {2, 2, 0, 40, 64, 0, 80, 16}, {2, 78, 94, 36}, 10, 1, FX(0, 10, 24, 24)},
-    {"Strings 5", {1, 3, 0, 0, 20, 3, 70, 8}, {60, 94, 121, 87}, 4, 0, FX(0, 40, 16, 56)},
+    {"Strings 5", {1, 3, 0, 0, 20, 3, 70, 8}, {56, 94, 121, 87}, 4, 0, FX(0, 40, 16, 56)},
     {"Glass Bell", {1, 1, 24, 30, 110, 1, 95, 8}, {0, 86, 0, 90}, 0, 0, FX(0, 20, 30, 56)},                 /* P31 */
-    {"Clav 5", {1, 0, 12, 40, 0, 0, 80, 24}, {0, 82, 0, 24}, 25, 0, FX(0, 0, 10, 16)},
-    {"Choir Pad", {0, 3, 20, 0, 15, 4, 58, 34}, {60, 94, 112, 87}, 10, 0, FX(0, 40, 20, 60)},
-    {"Fifth Stab", {0, 0, 7, 60, 0, 0, 56, 24}, {0, 70, 50, 26}, 28, 0, FX(0, 10, 16, 24)},
-    {"Pluck 5", {1, 1, 12, 40, 0, 0, 82, 8}, {0, 84, 0, 70}, 15, 0, FX(0, 20, 24, 40)},
+    {"Clav 5", {1, 0, 12, 40, 0, 0, 80, 24}, {0, 94, 0, 24}, 25, 0, FX(0, 0, 10, 16)},
+    {"Choir Pad", {0, 3, 20, 0, 15, 4, 58, 34}, {56, 94, 112, 87}, 10, 0, FX(0, 40, 20, 60)},
+    {"Fifth Stab", {0, 0, 7, 60, 0, 0, 56, 24}, {0, 78, 62, 26}, 28, 0, FX(0, 10, 16, 24)},
+    {"Pluck 5", {1, 1, 12, 40, 0, 0, 82, 8}, {0, 88, 0, 70}, 15, 0, FX(0, 20, 24, 40)},
     {"Wow Bass", {0, 0, 12, 60, 0, 0, 30, 50}, {0, 70, 77, 24}, 30, 1, FX(0, 0, 0, 6)},
     {"Pulse Bass", {1, 2, 12, 50, 0, 0, 40, 24}, {0, 70, 86, 20}, 20, 1, FX(0, 0, 0, 6)},
     {"Wah Chord", {0, 3, 30, 0, 30, 4, 60, 40}, {0, 64, 127, 36}, 0, 0, FX(0, 20, 16, 30)},
@@ -398,30 +398,30 @@ static const preset_t POLYMOD_PRESETS[] = {
 #define POLYMOD_LV(trim) P_LEVEL + 1, 104 + (trim)
 /* (Yei Edition) the rest of each preset, as LADDER_X (eng_ladder.c) */
 static const yei_px_t POLYMOD_X[NELEM(POLYMOD_PRESETS)] = {
-    {{POLYMOD_GL(30), POLYMOD_LV(-9)}},                         /* SYNC SWEEP */
-    {{POLYMOD_LV(-22)}},                                         /* POLY BRASS */
-    {{POLYMOD_LV(-9)}},                                         /* BELL MOD */
-    {{POLYMOD_LV(-17)}},                                          /* WARM POLY */
-    {{POLYMOD_LV(-24)}},                                         /* INIT */
-    {{POLYMOD_LV(-25)}},                                         /* POLY PAD */
-    {{POLYMOD_LV(-23)}},                                         /* PWM STRING */
-    {{POLYMOD_LV(-20)}},                                         /* BELL PAD */
-    {{POLYMOD_LV(-18)}},                                          /* SYNC BRASS */
-    {{P_TRANS + 1, -24, POLYMOD_LV(-6)}},                       /* GROWL BASS */
-    {{POLYMOD_LV(-7)}},                                         /* METAL KEYS */
-    {{POLYMOD_GL(38), POLYMOD_LV(-8)}},                         /* SWEEP LEAD */
-    {{POLYMOD_LV(-22)}},                                         /* OCT BRASS */
-    {{POLYMOD_GL(35), POLYMOD_LV(-8)}},                          /* SCREAM SYN */
-    {{POLYMOD_GL(30), POLYMOD_LV(-9)}},                          /* 80S SYNC */
-    {{P_LD_PIT + 1, 1, P_LRATE + 1, 84, POLYMOD_LV(-23)}},       /* STRINGS 5 */
-    {{POLYMOD_LV(-9)}},                                         /* GLASS BELL */
-    {{P_ED_FX + 1, 44, POLYMOD_LV(-12)}},                                          /* CLAV 5 */
-    {{POLYMOD_LV(-17)}},                                         /* CHOIR PAD */
-    {{POLYMOD_LV(-19)}},                                          /* FIFTH STAB */
-    {{POLYMOD_LV(-12)}},                                          /* PLUCK 5 */
-    {{P_TRANS + 1, -24, POLYMOD_LV(-3)}},                       /* WOW BASS */
-    {{P_TRANS + 1, -24, P_ED_FX + 1, 20, POLYMOD_LV(-2)}},                       /* PULSE BASS */
-    {{POLYMOD_LV(-17)}},                                          /* WAH CHORD */
+    {{POLYMOD_GL(30), POLYMOD_LV(-11)}},   /* SYNC SWEEP */
+    {{POLYMOD_LV(-22)}},   /* POLY BRASS */
+    {{POLYMOD_LV(-16)}},   /* BELL MOD */
+    {{POLYMOD_LV(-17)}},   /* WARM POLY */
+    {{POLYMOD_LV(-24)}},   /* INIT */
+    {{POLYMOD_LV(-25)}},   /* POLY PAD */
+    {{POLYMOD_LV(-26)}},   /* PWM STRING */
+    {{POLYMOD_LV(-20)}},   /* BELL PAD */
+    {{POLYMOD_LV(-18)}},   /* SYNC BRASS */
+    {{P_TRANS + 1, -24, POLYMOD_LV(-7)}},   /* GROWL BASS */
+    {{POLYMOD_LV(-15)}},   /* METAL KEYS */
+    {{POLYMOD_GL(38), POLYMOD_LV(-11)}},   /* SWEEP LEAD */
+    {{POLYMOD_LV(-22)}},   /* OCT BRASS */
+    {{POLYMOD_GL(35), POLYMOD_LV(-11)}},   /* SCREAM SYN */
+    {{POLYMOD_GL(30), POLYMOD_LV(-13)}},   /* 80S SYNC */
+    {{P_LD_PIT + 1, 1, P_LRATE + 1, 84, POLYMOD_LV(-27)}},   /* STRINGS 5 */
+    {{POLYMOD_LV(-18)}},   /* GLASS BELL */
+    {{P_ED_FX + 1, 40, POLYMOD_LV(-22)}},   /* CLAV 5 */
+    {{POLYMOD_LV(-17)}},   /* CHOIR PAD */
+    {{POLYMOD_LV(-15)}},   /* FIFTH STAB */
+    {{POLYMOD_LV(-20)}},   /* PLUCK 5 */
+    {{P_TRANS + 1, -24, POLYMOD_LV(-3)}},   /* WOW BASS */
+    {{P_TRANS + 1, -24, P_ED_FX + 1, 20, POLYMOD_LV(-10)}},   /* PULSE BASS */
+    {{POLYMOD_LV(-17)}},   /* WAH CHORD */
 };
 /* (0.6.4) .. and its filter envelope, POLY MOD's (PM_FATK DEC SUS REL), and KEY TRACK (PM_TRK) */
 static const uint8_t POLYMOD_FE[NELEM(POLYMOD_PRESETS)][5] = {
@@ -442,9 +442,9 @@ static const uint8_t POLYMOD_FE[NELEM(POLYMOD_PRESETS)][5] = {
     {0, 98, 0, 50, 0},         /* 80S SYNC */
     {66, 96, 100, 86, 0},      /* STRINGS 5 */
     {0, 90, 0, 90, 2},         /* GLASS BELL */
-    {0, 80, 0, 30, 2},         /* CLAV 5 */
+    {0, 90, 0, 30, 2},         /* CLAV 5 */
     {70, 98, 96, 86, 0},       /* CHOIR PAD */
-    {0, 78, 24, 30, 0},        /* FIFTH STAB */
+    {0, 84, 34, 30, 0},        /* FIFTH STAB */
     {0, 82, 0, 70, 2},         /* PLUCK 5 */
     {56, 84, 60, 30, 0},       /* WOW BASS */
     {0, 80, 60, 30, 0},        /* PULSE BASS */

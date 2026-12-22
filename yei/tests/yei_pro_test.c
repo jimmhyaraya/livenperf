@@ -59,7 +59,7 @@ static void render(track_t *t, double *x, uint32_t n)
                 x[f + i] = o[i];
     }
 }
-/* A's pitch now, semitones (its phase over a second) */
+/* the turns A's phase makes in 1000 blocks (under 1378 Hz: less than one a block) */
 static double pitch_a(track_t *t)
 {
     double s = 0;
@@ -68,11 +68,11 @@ static double pitch_a(track_t *t)
     for (b = 0; b < 1000u; b++) {
         engine_block(t);
         track_render(t, o, CTL);
-        s += (uint32_t)(vo(t)->ph[0] - was), was = vo(t)->ph[0];   /* (under 11 kHz: a block is less than 2^32 only .. */
+        s += (uint32_t)(vo(t)->ph[0] - was), was = vo(t)->ph[0];
     }
     return s;
 }
-/* .. below 1378 Hz: the notes here are low enough) */
+/* .. as a note, semitones */
 static double st_of(double turns) { return 69.0 + 12.0 * log2(turns / 4294967296.0 / (1000.0 * CTL / FS) / 440.0); }
 
 /* ---- the filter alone: struck, then left */
@@ -276,7 +276,7 @@ static void sync_(void)
 static void fenv(void)
 {
     track_t *t = plain(1);
-    double c0, c1, c2;
+    double c0, c1;
     int32_t a;
     t->p[P_E6] = 40, t->p[P_ED_FLT] = 32, t->p[PM_FDEC] = 90, t->p[PM_FSUS] = 0;
     trk_note_on(t, 60, 100);
@@ -290,7 +290,6 @@ static void fenv(void)
     CHK(!polymod_own(t->p) && polymod_fenv(t, vo(t), 12345) == 12345, "a sound of before: the filter follows the volume's envelope");
     t->p[PM_FDEC] = 90;
     CHK(polymod_own(t->p), ".. and its own once F-DECAY is turned");
-    (void)c2;
 }
 static void presets(void)
 {

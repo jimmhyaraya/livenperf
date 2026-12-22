@@ -503,6 +503,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
         -o "$OUT/yei_j8_san" tests/yei_j8_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv), without the CPU part" env ASAN_OPTIONS=detect_leaks=0 CPU=0 "$OUT/yei_j8_san"
+    $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_pro_test" tests/yei_pro_test.c -lm
+    run "Yei Edition 0.6.4: J-PRO against the original's service manual: the filter's tuning and self-oscillation, KEY TRACK, POLY MOD in octaves, the pulse's width and height, the volume's law, SYNC between the harmonics, the filter envelope" "$OUT/yei_pro_test"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_cz_test" tests/yei_cz_test.c -lm
     run "Yei Edition 0.6: J-CZ1's engine (eng_cz.c): the eight waves against the chip's arithmetic, the pitch's limit on DCW, the DCA in dB, the DCW envelope (own / the faders'), a 0.6 sound's defaults, line 2 / RING / NOISE / the pitch envelope, no clicks, no DC" "$OUT/yei_cz_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \

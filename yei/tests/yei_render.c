@@ -1868,9 +1868,9 @@ int main(int argc, char **argv)
         }
         yload(0);
     }
-    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-MINI / J-PRO TUNE */
+    {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-MINI TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
-        static const uint32_t NG[5] = {5, 5, 5, 5, 3};   /* (J-C80's FX K1 INSERT, the preset's) */
+        static const uint32_t NG[5] = {5, 5, 3, 5, 3};   /* (J-PRO's and J-C80's FX K1 INSERT, the preset's) */
         uint32_t y, pg, k, n;
         int ok = 1;
         for (y = 0; y < 5u; y++) {
