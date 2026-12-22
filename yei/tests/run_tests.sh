@@ -20,6 +20,10 @@
 #                   presets (load, ranges, names, sound, headroom, DC, the release ends), the extremes and random values
 #                   in every slot, the mix and its levels against JUNO's, the panel's knobs and pads, ENV-2's attack, no
 #                   clicks on a parameter jump / the SLOPE switch / a retrigger / a load, CPU per voice against JUNO.
+# YEI DX7 (tests/yei_dx7_test.c): J-DX7, the six-operator FM synth (eng_fm6.c, its 64 patches yei_dx7_patches.h from
+#                   tools/gen_yei_dx7.py, its panel yei_panels_dx7.c): every preset loads / sounds / keeps its headroom, a
+#                   harder key never softer, a key again as the first time, levels against JUNO, the macros, the faders on
+#                   the carriers, the operator switches, vibrato, the panel's knobs and pads, CPU per voice against JUNO.
 # YEI RAMP (tests/yei_ramp_test.c, 0.2): a part's LEVEL, PAN, sends and MASTER ramped per sample (fx.c tr_begin,
 #                   master_ramp): a knob jumping between blocks, the output's largest sample-to-sample jump ramped vs
 #                   stepped (as before), plain / SPREAD / Jr-106's chorus, every gain exactly at its target after.
@@ -465,19 +469,21 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "REVERB TYPE: ROOM / SPRING bit-identical, SPRING and HALL decay / stability / level, HALL silence / stereo / ringing, model changes, cost, demos" "$OUT/reverb_test" build/fx_demo build/reverb_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_engines_test" tests/yei_engines_test.c -lm
     run "Yei Edition: J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL COMBO), J-80 (DUAL): every preset loads, sounds, no overflow / clipping, levels, CPU per voice vs JUNO" "$OUT/yei_engines_test"
-<<<<<<< ours
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_j8_test" tests/yei_j8_test.c -lm
     run "Yei Edition: J-8 (JU8, after Mini-Ju08): 64 presets load, sound, no overflow / DC, levels, extremes, the panel and its pads, no clicks, CPU per voice vs JUNO" "$OUT/yei_j8_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
         -o "$OUT/yei_j8_san" tests/yei_j8_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv), without the CPU part" env ASAN_OPTIONS=detect_leaks=0 CPU=0 "$OUT/yei_j8_san"
-=======
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_cz_test" tests/yei_cz_test.c -lm
     run "Yei Edition 0.7: J-CZ1's engine (eng_cz.c): the eight waves against the chip's arithmetic, the pitch's limit on DCW, the DCA in dB, the DCW envelope (own / the faders'), a 0.6 sound's defaults, line 2 / RING / NOISE / the pitch envelope, no clicks, no DC" "$OUT/yei_cz_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
         -o "$OUT/yei_cz_san" tests/yei_cz_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_cz_san"
->>>>>>> theirs
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_dx7_test" tests/yei_dx7_test.c -lm
+    run "Yei Edition: J-DX7 (FM6): 64 presets load, sound, headroom, touch, levels; macros, faders, operator switches, vibrato; the panel; CPU per voice vs JUNO" "$OUT/yei_dx7_test"
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
+        -o "$OUT/yei_dx7_san" tests/yei_dx7_test.c -lm
+    run "the same under ASan + UBSan (no -fwrapv; without the CPU part)" env CPU=0 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_dx7_san"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_ramp_test" tests/yei_ramp_test.c -lm
     run "Yei Edition 0.2: LEVEL / PAN / sends / MASTER ramped per sample (no zipper clicks), ramped vs stepped jumps, SPREAD, Jr-106 chorus, exact at target" "$OUT/yei_ramp_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \

@@ -891,7 +891,7 @@ The device stores every value clamped into its range.
 | --- | --- | --- |
 | 68 FM6_GET | target, index | target, index, rc, then (rc 0) the 128 bytes |
 | 69 FM6_PUT | target, index, the 128 bytes | target, index, rc |
-| 70 FM6_LIST | — | nfactory, nbank, then per slot (factory first): used (0/1), name string ("" if empty); 1.0.3: nbank 0, the factory patches only |
+| 70 FM6_LIST | — (Yei Edition: or `first`) | nfactory, nbank, then per slot (factory first): used (0/1), name string ("" if empty); 1.0.3: nbank 0, the factory patches only. Yei Edition (J-DX7, 64 factory patches): the reply holds the slots from `first` (none: 0) that fit whole in one message; ask again from the slot after the last one received |
 | 71 FM6_ERASE | bank index | index, rc (1.0.3: 3, no bank) |
 
 target:

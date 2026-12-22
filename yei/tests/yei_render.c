@@ -185,8 +185,8 @@ int main(int argc, char **argv)
     ycheck(eng_idx(TSEL->eng_req) == ENGI_JUNO && jr_pn() == &YEI_P106 && jr_cur(TSEL) == 0u,
            "power-on: track 1 J-106, A11 (preset number 0)");
     ycheck(yei_panel_for(ENGI_JUNO) == &YEI_P106 && yei_panel_for(ENGI_WHEEL) == &YEI_PCOMBO &&
-           yei_panel_for(ENGI_DUAL) == &YEI_P80 && !yei_panel_for(ENGI_FM6),
-           "yei_panel_for: JUNO J-106, WHEEL J-FISA, DUAL J-C80, FM6 none");
+           yei_panel_for(ENGI_DUAL) == &YEI_P80 && yei_panel_for(ENGI_FM6) == &YEI_PDX7,
+           "yei_panel_for: JUNO J-106, WHEEL J-FISA, DUAL J-C80, FM6 J-DX7");
     jr_patch_step(1);
     ycheck(jr_cur(TSEL) == 1u && TSEL->preset == 1u, "> : J-106 1 -> 2");
     jr_patch_step(-1);
@@ -1557,11 +1557,54 @@ int main(int argc, char **argv)
             act += TSEL->v[i].active != 0;
         ycheck(act == 3u, "Yei 0.5: .. SNARE and HAT CL on top: three lanes ring together");
     }
+    {                                                   /* J-DX7: six-operator FM (FM6, engine 12), group Q */
+        static const char *const SH[4] = {"jdx7_fm", "jdx7_env", "jdx7_fx", "jdx7_pads"};
+        uint32_t pg, i, act;
+        int bad = 0;
+        char b[17];
+        yload(YEI_GQ * YEI_GSIZE);
+        bad |= eng_idx(TSEL->eng_req) != ENGI_FM6 || jr_pn() != &YEI_PDX7 || jr_cur(TSEL) != YEI_GQ * YEI_GSIZE ||
+               jr_synth_of(TSEL) != JR_LDX7 || strcmp(JR_SYN_NAME[JR_LDX7], "J-DX7");
+        for (pg = 0; pg < 4u; pg++) {
+            jr_pads = pg == 3u;
+            jr_page = (uint8_t)(pg < 3u ? pg : 0u);
+            ydraw();
+            yshot(SH[pg]);
+        }
+        jr_pads = 0;
+        jr_page = 0;
+        ycheck(!bad && jr_name_of(jr_cur(TSEL), b) && !strcmp(b, "Tine Piano") && TSEL->p[P_REV] == 0 && TSEL->p[P_DLY] == 0,
+               "J-DX7 (Q, FM6): its panel, its list, preset 1, no reverb / delay");
+        yload(YEI_GQ * YEI_GSIZE + 63u);
+        ycheck(jr_name_of(jr_cur(TSEL), b) && !strcmp(b, "Space Drone") && !jr_name_of(YEI_GQ * YEI_GSIZE + 64u, b) &&
+               TSEL->p[P_E7] == 63, "J-DX7: 64 presets (eight banks of eight), each its own patch");
+        yload(YEI_GQ * YEI_GSIZE);
+        i = (uint32_t)TSEL->p[P_E0];
+        jr_turn(0, 1);                                  /* ALGORITHM: 5 -> 6 */
+        jr_glide_flush(TSEL);
+        ycheck(i == 5u && TSEL->p[P_E0] == 6 && TSEL->p[P_E7] == 0, "J-DX7 ALG knob: algorithm 5 -> 6, the patch stays");
+        jr_turn(0, -1);
+        jr_glide_flush(TSEL);
+        jr_dirty = 0;
+        yblocks(4);
+        jr_pad(3);                                      /* OP 1 off */
+        ycheck(TSEL->p[P_ED_FX] == 1 && jr_dirty, "J-DX7 pad 4 OP 1: the operator off, the preset marked edited");
+        jr_pad(3);
+        ycheck(TSEL->p[P_ED_FX] == 0, "J-DX7 pad 4 again: on");
+        trk_note_on(TSEL, 60, 100);
+        yblocks(8);
+        for (act = 0, i = 0; i < NVOICE; i++)
+            act += TSEL->v[i].active != 0;
+        ycheck(act == 1u, "J-DX7: a key, one voice");
+        trk_note_off(TSEL, 60);
+        yload(YEI_GQ * YEI_GSIZE);
+        jr_dirty = 0;
+    }
     {   /* (0.5, QA UI5-01/02/03) every synth: SEQ and SEQ PLAY switches with their LEDs, no asterisk, off puts the
          * preset back; WRITE to USER and BT x2 with one on save the preset's own value, the switch stays on after */
-        static const uint8_t G[8] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR};
+        static const uint8_t G[9] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR, YEI_GQ};
         uint32_t g, w, bad = 0;
-        for (g = 0; g < 8u; g++)
+        for (g = 0; g < NELEM(G); g++)
             for (w = 0; w < 1u; w++) {                  /* (0.6: SEQ only; SEQ PLAY steps synths) */
                 int16_t before[P_COUNT], on[P_COUNT];
                 uint32_t b = w ? B_PLAY : B_SEQ, i, diff = 0;

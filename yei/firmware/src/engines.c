@@ -135,7 +135,7 @@ static const engine_t *const ENGINES[NENGINES] = {
 #if YEI_LEAN
     &ENG_DRUM,                   /* 10 (ENGI_DRUM; Yei 0.5: J-BEAT, the electronic drums, synthesized: drum_voice.c) */
     &ENG_NOISE,                  /* 11 */
-    &ENG_FM6_GONE,               /* 12 (ENGI_FM6) */
+    &ENG_FM6,                    /* 12 (ENGI_FM6; Yei: J-DX7, six-operator FM, fm6_core.c) */
 #else
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
     &ENG_NOISE,                  /* 11 */

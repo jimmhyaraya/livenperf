@@ -157,7 +157,8 @@ int main(void)
             CHK(velo_apply(ENGI_POLYMOD, 1) == 70u && velo_apply(ENGI_POLYMOD, 127) == 70u, "MIN over MAX: MAX (no inverted range)");
             yei_vlo[2] = yei_vhi[2] = 0;
         }
-        CHK(velo_apply(ENGI_FM6, 33) == 33u && velo_apply(11u, 33) == 33u, "the other engines: untouched");
+        CHK(velo_apply(9u, 33) == 33u && velo_apply(11u, 33) == 33u, "the other engines: untouched");   /* (not
+                                                         * ENGI_FM6: J-DX7's, a synth with its curve) */
     }
 #endif
     for (s = 0; s < 5u; s++) {                          /* (0.3: LINEAR 1..127 = 0.2's NORMAL, 0.1.1's sound; the */
