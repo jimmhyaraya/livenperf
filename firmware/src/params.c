@@ -243,8 +243,19 @@ static const param_desc_t ESYNC_DESC[3] = {   /* ATK DEC REL with ENV SYNC on: t
     {"REL", F_INT, 0, 127, 60, ESYNC_NAMES, 0},
 };
 
+#if LNP_HQ
+/* SOFT's place in HQ is the amplifier (hq_amp.c): the name says what sounds, the stored number is the same */
+static const char *const N_ITYPE_HQ[] = {"OFF", "AMP", "HARD", "FOLD", "FUZZ", "CRUSH", "PHASER", "FLANGE", "CHORUS"};
+_Static_assert(sizeof N_ITYPE_HQ == sizeof N_ITYPE, "the INSERT's types, the same places");
+static const param_desc_t ITYPE_HQ_DESC = PE("TYPE", N_ITYPE_HQ, 0);
+#endif
+
 static const param_desc_t *track_desc(const track_t *t, uint32_t id)
 {
+#if LNP_HQ
+    if (id == P_ITYPE && lnp_hq)
+        return &ITYPE_HQ_DESC;
+#endif
     if(is_drum(t) && id==P_E0) return &DRUM_KIT_DESC;
     if (id >= P_IA && id <= P_IC)                     /* the INSERT's values as its TYPE names them */
         return ins_desc(t->p[P_ITYPE], id - P_IA);

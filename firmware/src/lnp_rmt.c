@@ -614,7 +614,12 @@ static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, FACTORY", 14, 4,
                                          {"TIPS: STAGE'S HINTS", 14, 80, 1, 2},
                                          {"SAVING: GRID, BPM, NAME", 14, 98, 1, 1}};   /* (2.4, Jim) */   /* (1.1: VELO its own page; 2.1:
                                                           * no NAMES) */
-static const lnp_ghl_t LNP_GH_SET2[] = {{"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 0},
+static const lnp_ghl_t LNP_GH_SET2[] = {
+#if LNP_HQ
+                                        {"SOUND: ORIGINAL AS THE FM-1", 14, 4, 2, 0},
+#else
+                                        {"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 0},
+#endif
                                         {"OUTPUT: STEREO OR MONO", 14, 22, 2, 1},
                                         {"LOWCUT: LESS LOW END", 14, 40, 2, 2},
                                         {"USB: THE MIX OR", 14, 58, 2, 3},

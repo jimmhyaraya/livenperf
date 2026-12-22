@@ -1690,7 +1690,12 @@ UI_SMALL static void lnp_columns(uint32_t g)
     }
     case GR_LSET2: {                                     /* (1.0) LIGHTS, OUTPUT, LOWCUT, USB AUDIO */
         static const char *const LN[LIGHTS_N] = {"OFF", "LOW", "MID", "HIGH"};
+#if LNP_HQ
+        (void)LN;                                        /* (no lights of its own there) */
+        draw_column(0, "SOUND", lnp_hq ? "HQ" : "ORIGINAL", "", VAL(0u), -1, ICON_AUTO);
+#else
         draw_column(0, "LIGHTS", LN[lights_lvl % LIGHTS_N], "", VAL(0u), -1, ICON_AUTO);
+#endif
         draw_column(1, "OUTPUT", fx_mono ? "MONO" : "STEREO", "", VAL(1u), -1, ICON_AUTO);
         draw_column(2, "LOWCUT", settings.lowcut ? "ON" : "OFF", "", VAL(2u), -1, ICON_AUTO);
         draw_column(3, "USB", usb_full ? "FULL" : "MASTER", "", VAL(3u), -1, ICON_AUTO);
@@ -4311,7 +4316,11 @@ UI_SMALL static void lnp_knob(uint32_t g, uint32_t slot, int32_t steps)
         break;
     case GR_LSET2:                                       /* (1.0) kept with the settings, saved when quiet (project.c) */
         if (slot == 0u)
+#if LNP_HQ
+            lnp_hq = steps > 0;                          /* (lnp_hq.h: at once, notes held on) */
+#else
             lights_lvl = (uint8_t)clamp((int32_t)lights_lvl + (steps > 0 ? 1 : -1), 0, LIGHTS_N - 1);
+#endif
         else if (slot == 1u)
             fx_mono = steps > 0;                         /* (with the set: lnp_midi.c) */
         else if (slot == 2u)
