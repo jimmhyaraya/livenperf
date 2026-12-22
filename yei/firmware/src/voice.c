@@ -1134,6 +1134,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         voice_smooth(&vdc_r[ti % NTRK][0], out, n);
     if (vdc_r[ti % NTRK][1])                            /* (SPREAD just off: the rest goes with the others) */
         voice_smooth(&vdc_r[ti % NTRK][1], T_SPREAD(t) ? SPREAD_BUF(t) : out, n);
+#if FELUCCA_JUNO
+    if (t->engine == ENGI_DUAL)                         /* J-C80's ring modulator, on the sum of its voices */
+        dual_ring(t, out, T_SPREAD(t) ? SPREAD_BUF(t) : 0, n);
+#endif
     if (T_SPREAD(t))
         SPREAD_SUM(out, t);                /* out: every voice; spread_buf: the left ones */
     return nr;

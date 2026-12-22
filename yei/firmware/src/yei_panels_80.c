@@ -2,12 +2,14 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition: J-C80's panel (inspired by a classic 1977 eight-voice polysynth; DUAL, eng_dual.c, engine 16) on the
  * panel framework (yei_panel.h).
- *   K1..K8   LAYERS:  UNI DETUNE (0.6.3; CHORUS before: FX fader 4's; the waves are the pads'), LFO DELAY, DETUNE II (cents, signed), BALANCE (I .. I+II .. II), PULSE WIDTH
- *                     (P_ED_FX), PWM (LFO > SHP), TREMOLO (LFO > AMP), GLIDE
- *            FILTER:  BRILLIANCE (the low-pass cutoff), RESONANCE, HPF (the high-pass cutoff), INITIAL LEVEL (signed),
- *                     ATTACK LEVEL (ENV > FLT, signed), LFO RATE, LFO > PITCH, LFO > FILTER
+ *   K1..K8   LAYERS:  SINE LEVEL (the sines', past the filters), LFO RATE, DETUNE II (cents, signed), BALANCE (I .. I+II .. II),
+ *                     PULSE WIDTH (P_ED_FX), PWM (LFO > SHP), LFO > PITCH, GLIDE
+ *            FILTER:  BRILLIANCE (the low-pass cutoff), RESONANCE (both filters'), HPF (the high-pass cutoff), INITIAL LEVEL
+ *                     (signed), ATTACK LEVEL (ENV > FLT, signed), F-ATTACK, F-DECAY (the filters' envelope), LFO > FILTER
+ *                     (0.6.4: UNI DETUNE, LFO DELAY and TREMOLO, which the original has not or as another thing, gave
+ *                     their knobs to SINE LEVEL, F-ATTACK and F-DECAY; a sound keeps the values it had)
  *            FX:      J-106's
- *   PADS     (Yei 0.3, ux-pads-0.3 D3) TREMOLO (0.6: LFO > AMP on / off, its depth, LAYERS K7, kept) RANGE LAYER (0.6: I+II, the preset's BALANCE -> I alone -> II alone) | I SAW, I PULSE, I SINE: layer I's
+ *   PADS     RING MOD (0.6.4, TREMOLO before: OFF -> SLOW, 5 Hz, a tremolo -> FAST, 80 Hz and up, metallic) RANGE LAYER (0.6: I+II, the preset's BALANCE -> I alone -> II alone) | I SAW, I PULSE, I SINE: layer I's
  *            waves, each on / off (one always stays on) | II SAW, II PULSE, II SINE: layer II's | VIBRATO (0.6.3: LFO > PITCH
  *            on / off, its depth kept) | CHORUS (on / off, the amount, FX fader 4, kept) | VOICE (0.6.3: POLY, MONO, UNISON) | LFO TRIG | GLIDE
  *            (on / off, the time on LAYERS K8 kept) | LFO WAVE: SINE -> SAW -> SQUARE -> S&H | (TAP: the
@@ -35,6 +37,21 @@ static ypn_keep_t y80_vbk;                       /* the depth VIBRATO (pad 10) p
 #define Y80_VIB_DEF 3                            /* .. with none kept */
 static ypn_keep_t y80_mix;                       /* the balance LAYER (pad 3) comes back to (this load's, YEI-P-13) */
 
+/* the ring modulator's three positions: 0 off, 1 slow, 2 fast (eng_dual.c C80_RS: 64 is 10 Hz) */
+static uint32_t y80_ring(const track_t *t) { return !t->p[C80_RM] ? 0u : t->p[C80_RS] < 64 ? 1u : 2u; }
+static void y80_ring_next(track_t *t)
+{
+    static const char *const N[3] = {"OFF", "SLOW", "FAST"};
+    static const struct { uint8_t id, v[2]; } R[5] = {   /* share, speed, its envelope's depth, attack, decay */
+        {C80_RM, {64, 100}}, {C80_RS, {49, 107}}, {C80_RD, {0, 16}}, {C80_RA, {0, 40}}, {C80_RE, {0, 90}}};
+    uint32_t k = (y80_ring(t) + 1u) % 3u, i;
+    if (!k)
+        yei_put(t, C80_RM, 0);
+    for (i = 0; k && i < NELEM(R); i++)
+        yei_put(t, R[i].id, R[i].v[k - 1u]);
+    ui_say("RING MOD ", N[k]);
+}
+
 static void y80_press(int p)
 {
     track_t *t = TSEL;
@@ -43,7 +60,7 @@ static void y80_press(int p)
         return;
     switch (p) {
     case 0:
-        ypn_tremolo(t);
+        y80_ring_next(t);
         break;
     case 2: {                                   /* LAYER: I+II -> I alone -> II alone (eng_dual.c glides there) */
         static const char *const LN[3] = {"I", "II", "I+II"};
@@ -93,7 +110,7 @@ static int y80_lit(int p)
     if (c >= 0)
         return c;
     switch (p) {
-    case 0: return t->p[P_LD_AMP] != 0;
+    case 0: return ypn_off_step(y80_ring(t), 3);
     case 2: return ypn_step((y80_bal(t) + 1u) % 3u, 3);   /* I+II, I, II */
     case 3: case 4: case 5:
         return (DUAL_WB(t->p[P_E0]) >> (p - 3)) & 1u;
@@ -131,19 +148,19 @@ const yei_panel_t YEI_P80 = {
     .band2 = 0x1884u,   /* #1e1122: the band at 22 % */
     .seg = 0xB3F8u,   /* #b77fc4: the preset number, the bars' colour */
     .pg = {
-        {"LAYERS", Y80_COL0, {{"UNI", "UNI DETUNE", P_DETUNE, 0, 0}, {"DLY", "LFO DELAY", P_LFADE, 0, Y80_COLLFO},
+        {"LAYERS", Y80_COL0, {{"SIN", "SINE LEVEL", C80_SIN, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, Y80_COLLFO},
                                {"DET", "DETUNE II", P_E2, 2, 0}, {"BAL", "BALANCE", P_E3, 0, 0},
                                {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"PWM", "PWM", P_LD_SHP, 0, Y80_COLLFO},
-                               {"TRM", "TREMOLO", P_LD_AMP, 0, Y80_COLLFO}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
+                               {"VIB", "LFO > PITCH", P_LD_PIT, 0, Y80_COLLFO}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
         {"FILTER", Y80_COL1, {{"BRI", "BRILLIANCE", P_E4, 0, 0}, {"RES", "RESONANCE", P_E5, 0, 0},
                                {"HPF", "HPF", P_E6, 0, 0}, {"IL", "INITIAL LVL", P_E7, 2, 0},
-                               {"AL", "ATTACK LVL", P_ED_FLT, 2, 0}, {"RTE", "LFO RATE", P_LRATE, 0, Y80_COLLFO},
-                               {"VIB", "LFO > PITCH", P_LD_PIT, 0, Y80_COLLFO},
+                               {"AL", "ATTACK LVL", P_ED_FLT, 2, 0}, {"F-A", "F-ATTACK", C80_FA, 0, 0},
+                               {"F-D", "F-DECAY", C80_FD, 0, 0},
                                {"MOD", "LFO > FILTER", P_LD_FLT, 0, Y80_COLLFO}}},
         YEI_FX_PAGE_INS(Y80_COLFX),                    /* (0.6: LEVEL last, INSERT first) */
     },
     .pad = {
-        {"TREMOLO", Y80_PA, "TRM"}, {"RANGE", Y80_PA, "RNG"}, {"LAYER", Y80_PA, "LAY"}, {"I SAW", Y80_PA, "1 SAW"},
+        {"RING MOD", Y80_PA, "RING"}, {"RANGE", Y80_PA, "RNG"}, {"LAYER", Y80_PA, "LAY"}, {"I SAW", Y80_PA, "1 SAW"},
         {"I PULSE", Y80_PA, "1 PLS"}, {"I SINE", Y80_PA, "1 SIN"}, {"II SAW", Y80_PA, "2 SAW"},
         {"II PULSE", Y80_PA, "2 PLS"}, {"II SINE", Y80_PA, "2 SIN"}, {"VIBRATO", Y80_PA, "VIB"},
         {"CHORUS", Y80_PA, "CHO"}, {"VOICE", Y80_PA, "VOIC"}, {"LFO TRIG", Y80_PA}, {"GLIDE", Y80_PA, "GLID"}, {"LFO WAVE", Y80_PA},

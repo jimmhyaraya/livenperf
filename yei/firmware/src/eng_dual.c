@@ -23,8 +23,51 @@
  * settings, the same sound as a pair per layer at half the cost); the filter envelope is the ADSR (ATTACK LEVEL)
  * plus the decaying INITIAL LEVEL, not a separate IL / AL / A / D / R envelope; one oscillator per layer (the
  * waves mixed in fixed proportions, not each with its own level).
+ * That is the law of every sound saved before Yei 0.6.4 (C80_LAW 0), sample by sample. The factory's sounds since then play
+ * by the original's service manual (C80_LAW 1, dual_hw_render):
+ *   - the sine goes past the filters, straight to the volume envelope, at a level of its own (C80_SIN)
+ *   - the filters' own envelope: from INITIAL LEVEL (P_E7, below 0 as the original's) up to ATTACK LEVEL (P_ED_FLT) in
+ *     C80_FA (1 ms .. 1 s), down to the knobs' cutoffs in C80_FD (its sustain is 0), and at the key-up to INITIAL LEVEL
+ *     in C80_FR (both 10 ms .. 10 s). A knob's step moves the low-pass by one step, the high-pass by 0.47 (100K against 47K)
+ *   - the key, the LFO, the matrix, the velocity and the touch move the low-pass 3.08 times as far as the high-pass (120K, 39K)
+ *   - both filters resonate, Q 0.5 .. 5 (RES the two; C80_HR the high-pass's share more or less), and never oscillate
+ *   - a hard key is brighter, a soft one darker, for the whole note (C80_VB; it takes the place of voice.c's accent); the
+ *     touch adds level too (+ 3 dB) and comes in ~0.1 s (100K, 1 uF)
+ * The ring modulator (dual_ring, both laws: C80_RM 0, off, before 0.6.4): a sine times the sum of the part's voices, its
+ * speed moved by an attack / decay envelope that a phrase's first key starts. Its range is a guess: 0.5 .. 200 Hz.
  * Voice state: ph[0] layer I, ph[1] layer II; s[0] s[1] the low-pass integrators, s[4] s[5] the high-pass ones
- * (kept over a retrigger: .keep), s[6] the INITIAL LEVEL transient (Q24). */
+ * (kept over a retrigger: .keep), s[6] the INITIAL LEVEL transient (Q24). C80_LAW 1: the integrators << 7, s[3] the touch
+ * (Q8), s[6] the filter envelope (cutoff steps, Q16) << 1 | its attack. */
+
+/* the rest of the sound: the retired DIGITAL's operator values, kept by every store (as eng_obx.c); 0.6.3's sounds all
+ * have their defaults (0, C80_SIN 127) */
+#define C80_LAW P_FM2_ATK              /* 0: a sound saved before 0.6.4, 1: by the service manual */
+#define C80_FA P_FM1_ATK               /* the filter envelope's ATTACK, DECAY, RELEASE */
+#define C80_FD P_FM1_DEC
+#define C80_FR P_FM1_REL
+#define C80_HR P_FM1_SUS               /* the high-pass's RESONANCE against the low-pass's (64: as much) */
+#define C80_SIN P_FM1_LEVEL            /* the sines' level */
+#define C80_VB P_FM2_DEC               /* velocity > brilliance */
+#define C80_RM P_FM2_REL               /* RING MODULATOR: how much of it (0: off), speed, depth, attack, decay */
+#define C80_RS P_FM3_ATK
+#define C80_RD P_FM3_DEC
+#define C80_RA P_FM3_REL
+#define C80_RE P_FM4_ATK
+
+typedef struct {
+    int32_t gs[2], gs1[2];             /* the sines' gains at the block's start and end (Q15) */
+    int32_t res, resh, hpf;            /* the knobs' glides (Q8) */
+    int32_t cl[NVOICE], ch[NVOICE];    /* the voices' cutoffs at the last block's end, + 1 (0: none) */
+    int32_t re, rm, rm1;               /* the ring modulator's envelope (Q24), its share at the block's start and end */
+    uint32_t rph, rinc;                /* .. its sine */
+    uint8_t on, ratk;
+} dual_part_t;
+ENG_MEM_FITS("DUAL", sizeof(dual_part_t));
+static inline dual_part_t *dual_part(const track_t *t)
+{
+    return (dual_part_t *)ENG_MEM(t >= &trk[0] && t < &trk[NPART] ? t - trk : 0);
+}
+static int32_t obx_g(int32_t cut);     /* eng_obx.c: tan(pi fc / FS), Q24, of the same cutoffs (30 Hz .. 16 kHz) */
 static const char *const N_DUAL_W[] = {"SAW", "PLS", "S+P", "SIN", "S+SI", "P+SI", "ALL"};
 #define DUAL_WB(x) (((uint32_t)(x) % 7u) + 1u)     /* WAV value -> its bits: 1 saw, 2 pulse, 4 sine */
 
@@ -33,6 +76,13 @@ static const char *const N_DUAL_W[] = {"SAW", "PLS", "S+P", "SIN", "S+SI", "P+SI
 #define DUAL_IL(s) ((s) < 0 ? ~(s) : (s))
 static void dual_note_on(track_t *t, voice_t *v)
 {
+    uint32_t i, any = 0;
+    for (i = 0; i < NVOICE; i++)
+        any |= &t->v[i] != v && t->v[i].active ? 1u | (uint32_t)t->v[i].gate << 1 : 0u;
+    if (!(any & 2u))
+        dual_part(t)->ratk = 1;                        /* (a phrase's first key: the ring modulator's envelope) */
+    if (!any && !v->env && !v->env_out)
+        dual_part(t)->on = 0;                          /* (from silence: the glides start at the knobs, dual_block) */
     if (!v->env && !v->env_out) {
         v->ph[0] = 0;
         v->ph[1] = 0x40000000u;                        /* (a quarter turn apart: no cancelling at DET 0) */
@@ -41,11 +91,21 @@ static void dual_note_on(track_t *t, voice_t *v)
         v->s[3] = t->at;                               /* (.. and TOUCH's pressure) */
     }
     v->s[0] = v->s[1] = v->s[4] = v->s[5] = 0;
+    if (t->p[C80_LAW]) {
+        if (v->env || v->env_out) {
+            v->s[6] |= 1;                              /* the filter envelope's attack, from where it is */
+        } else {
+            v->s[3] = t->at << 8;
+            v->s[6] = t->p[P_E7] * 131072 | 1;         /* .. from INITIAL LEVEL */
+            dual_part(t)->cl[(uint32_t)(v - t->v) % NVOICE] = 0;
+        }
+        return;
+    }
     v->s[6] = v->env || v->env_out ? ~DUAL_IL(v->s[6]) : 1 << 24;   /* the INITIAL LEVEL, from full (Q24); a voice */
 }                                                      /* still sounding climbs to it (DUAL_IL) */
 
 /* one layer's oscillator: its waves (bits b) summed, scaled so a mix peaks as a single wave would */
-static inline int32_t dual_osc(uint32_t b, uint32_t ph, uint32_t inc, uint32_t pw)
+static inline int32_t dual_osc(uint32_t b, uint32_t ph, uint32_t inc, uint32_t pw, int32_t gs)
 {
     int32_t s = 0;
     if (b & 1u)
@@ -53,10 +113,15 @@ static inline int32_t dual_osc(uint32_t b, uint32_t ph, uint32_t inc, uint32_t p
     if (b & 2u)
         s += osc_pulse(ph, inc, pw);
     if (b & 4u)
-        s += sine_i(ph);
+        s += gs == 127 ? sine_i(ph) : mulq15(sine_i(ph), gs * 258);
     return s;
 }
 
+/* the filter envelope's knobs to the tables' times (1 ms .. 10 s): ATTACK 1 ms .. 1 s, DECAY and RELEASE 10 ms .. 10 s */
+#define C80_AT(x) ((clamp(x, 0, 127) * 95 + 63) / 127)
+#define C80_DR(x) (32 + C80_AT(x))
+
+static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m);
 static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     static const int16_t MIXG[8] = {0, 32767, 32767, 20000, 32767, 20000, 20000, 14000};   /* by the bits */
@@ -67,6 +132,10 @@ static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t bal = (v->s[2] = v->s[2] + clamp((p[P_E3] << 8) - v->s[2], -YEI_SWG, YEI_SWG)) >> 8, g1, g2, il = DUAL_IL(v->s[6]), cut, hpc = p[P_E6] << 8, at;
     int32_t l1 = v->s[0], l2 = v->s[1], h1 = v->s[4], h2 = v->s[5];
     tsvf_t lp, hp;
+    if (p[C80_LAW]) {
+        dual_hw_render(t, v, out, n, m);
+        return;
+    }
     at = v->s[3] = v->s[3] + clamp((int32_t)t->at - v->s[3], -8, 8);   /* (0.5: TOUCH on / off, ~12 ms, no jump) */
     g1 = mulq15(clamp((127 - bal) * 520, 0, 32767), MIXG[b1]);
     g2 = mulq15(clamp(bal * 520, 0, 32767), MIXG[b2]);
@@ -83,7 +152,7 @@ static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         tsvf_coef_k(&hp, hpc, 5793);                    /* (k = 1.41: no peak) */
     }
     for (i = 0; i < n; i++) {
-        int32_t s = (mulq15(dual_osc(b1, pa, inc1, pw), g1) + mulq15(dual_osc(b2, pb, inc2, pw), g2)) >> 1;
+        int32_t s = (mulq15(dual_osc(b1, pa, inc1, pw, p[C80_SIN]), g1) + mulq15(dual_osc(b2, pb, inc2, pw, p[C80_SIN]), g2)) >> 1;
         pa += inc1;
         pb += inc2;
         if (hpc) {                                     /* the high-pass first: the input less the band and the low */
@@ -104,39 +173,251 @@ static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     if (v->s[6] < 0)
         v->s[6] = il >= 3 << 22 ? 1 << 24 : ~(il + (1 << 22));
     else
-        v->s[6] = il - mulq16(il, ENV_EXP[p[P_DEC] & 127]);   /* the INITIAL LEVEL decays with DEC's time */
+        v->s[6] = il - mulq16(il, ENV_EXP[p[C80_FD] ? C80_DR(p[C80_FD]) : p[P_DEC] & 127]);   /* the INITIAL LEVEL */
+}                                                      /* decays with DEC's time (F-DECAY turned: its own) */
+
+/* ---- by the service manual (C80_LAW 1) ---- */
+/* a layer's gains: its saw and pulse into the filters, its sine past them (3 Vpp against the saw's 3.5) */
+#define C80_SGN 28086
+
+/* once a block, before the part's voices: the knobs' glides and the ring modulator's envelope */
+static void dual_block(track_t *t)
+{
+    dual_part_t *ps = dual_part(t);
+    const int16_t *p = t->p;
+    int32_t bal = p[P_E3], x, k;
+    int32_t rh = clamp(p[P_E5] + p[C80_HR] - 64, 0, clamp(p[P_E6] * 8, 0, 127)) << 8;   /* (HPF at the bottom, 30 Hz: no */
+                                                       /* peak there, a bass note's fundamental five times as loud) */
+    if (!ps->on) {
+        ps->res = p[P_E5] << 8;
+        ps->resh = rh;
+        ps->hpf = p[P_E6] << 8;
+        ps->rm1 = p[C80_RM] * 258;
+    }
+    ps->res += clamp((p[P_E5] << 8) - ps->res, -YEI_SWG, YEI_SWG);
+    ps->resh += clamp(rh - ps->resh, -YEI_SWG, YEI_SWG);
+    ps->hpf += clamp((p[P_E6] << 8) - ps->hpf, -YEI_CGL, YEI_CGL);
+    for (k = 0; k < 2; k++) {
+        x = DUAL_WB(p[P_E0 + k]) & 4u ? mulq15(clamp((k ? bal : 127 - bal) * 520, 0, 32767), mulq15(p[C80_SIN] * 258, C80_SGN)) : 0;
+        ps->gs[k] = ps->on ? ps->gs1[k] : x;
+        ps->gs1[k] = ps->gs[k] + clamp(x - ps->gs[k], -1024, 1024);
+    }
+    ps->on = 1;
+    /* the ring modulator: 0.5 .. 200 Hz (a guess: the manual gives no range), 13.07 sixteenths of a semitone a step;
+     * its envelope lifts the speed by DEPTH */
+    ps->rm = ps->rm1;
+    ps->rm1 += clamp(p[C80_RM] * 258 - ps->rm1, -1024, 1024);
+    if (ps->ratk) {
+        ps->re += (int32_t)ENV_LIN[C80_AT(p[C80_RA])];
+        if (ps->re >= 1 << 24)
+            ps->re = 1 << 24, ps->ratk = 0;
+    } else {
+        ps->re -= mulq16(ps->re, ENV_EXP[C80_DR(p[C80_RE])]);
+    }
+    if (ps->rm | ps->rm1) {
+        x = clamp((p[C80_RS] << 8) + (((ps->re >> 10) * p[C80_RD]) >> 6), 0, 127 << 8);
+        ps->rinc = pitch_inc((uint32_t)((x * 13) >> 8) + ((uint32_t)x >> 12)) >> 4;
+    }
 }
 
+/* the ring modulator on the part's voices summed (voice.c track_render, after them): out, and side, SPREAD's left ones */
+static void dual_ring(track_t *t, int32_t *out, int32_t *side, uint32_t n)
+{
+    dual_part_t *ps = dual_part(t);
+    uint32_t i;
+    if (!(ps->rm | ps->rm1))
+        return;
+    for (i = 0; i < n; i++) {
+        int32_t w = ps->rm + (((ps->rm1 - ps->rm) * (int32_t)i) >> CTL_LOG2);
+        int32_t c = mulq15(sine_i(ps->rph) - 32767, w);        /* x + w (x sin - x) */
+        ps->rph += ps->rinc;
+        out[i] += ((out[i] >> 7) * c) >> 8;
+        if (side)
+            side[i] += ((side[i] >> 7) * c) >> 8;
+    }
+}
+
+/* a resonance 0 .. 127 << 8 as the damping 1 / Q, Q15 halved: Q 0.5 .. 5, exponential (10 V: 0.5, 0 V: 5) */
+static int32_t dual_k(int32_t r)
+{
+    static const uint16_t K[9] = {65535, 49144, 36854, 27636, 20724, 15541, 11654, 8739, 6554};
+    int32_t i = r / 4064, f = r - i * 4064;
+    return i >= 8 ? K[8] : K[i] + (K[i + 1] - K[i]) * f / 4064;
+}
+typedef struct { uint32_t a1, a2, a3; } dual_f_t;      /* Q16 */
+static inline void dual_coef(dual_f_t *c, int32_t cut, int32_t k)
+{
+    uint32_t g = (uint32_t)obx_g(cut) >> 8, den = 65536u + (((g >> 2) * ((g + 2u * (uint32_t)k) >> 2)) >> 12);
+    c->a1 = 0xFFFFFFFFu / den;
+    c->a2 = (c->a1 * g) >> 16;
+    c->a3 = (c->a2 * g) >> 16;
+}
+
+static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    static const int16_t MIXG[4] = {0, 32767, 32767, 20000};
+    const int16_t *p = t->p;
+    dual_part_t *ps = dual_part(t);
+    uint32_t vi = (uint32_t)(v - t->v) % NVOICE, b1 = DUAL_WB(p[P_E0]), b2 = DUAL_WB(p[P_E1]), i = 0, sb, nsb;
+    uint32_t pw = 0x80000000u + (uint32_t)((ladder_shape(t, m) - (64 << 8)) * 32768);
+    uint32_t inc1 = m->inc, inc2, pa = v->ph[0], pb = v->ph[1], sn = (uint32_t)(ps->gs[0] | ps->gs[1] | ps->gs1[0] | ps->gs1[1]);
+    int32_t bal = (v->s[2] = v->s[2] + clamp((p[P_E3] << 8) - v->s[2], -YEI_SWG, YEI_SWG)) >> 8;
+    int32_t g1 = mulq15(clamp((127 - bal) * 520, 0, 32767), MIXG[b1 & 3u]), g2 = mulq15(clamp(bal * 520, 0, 32767), MIXG[b2 & 3u]);
+    int32_t s1 = ps->gs[0] << 8, s2 = ps->gs[1] << 8, ds1 = (ps->gs1[0] - ps->gs[0]) * 8, ds2 = (ps->gs1[1] - ps->gs[1]) * 8;
+    int32_t l1 = v->s[0], l2 = v->s[1], h1 = v->s[4], h2 = v->s[5];
+    int32_t at0 = v->s[3], at = at0 + ((t->at << 8) - at0) / 138, lv, dlv;   /* (100 ms; / : it lands within half a step) */
+    int32_t il = p[P_E7] * 65536, al = p[P_ED_FLT] * 65536, fe = v->s[6] >> 1, fa = v->s[6] & 1;
+    int32_t key = 4 * (yei_key16(t, v) - 60 * 16), mv, vel = v->vel, cl, ch, cl0 = ps->cl[vi] - 1, ch0 = ps->ch[vi] - 1;
+    int32_t kl = dual_k(ps->res), kh = dual_k(ps->resh);
+    /* the filter envelope, a block on */
+    if (!v->gate) {
+        fe += mulq16(il - fe, ENV_EXP[C80_DR(p[C80_FR])]);
+        fa = 0;
+    } else if (fa) {                                   /* (a straight line, INITIAL LEVEL to ATTACK LEVEL in ATTACK) */
+        int32_t d = al - il, st;
+        d = d < 0 ? -d : d;
+        d = d < 65536 ? 65536 : d;
+        st = (int32_t)(((uint32_t)d >> 10) * (ENV_LIN[C80_AT(p[C80_FA])] >> 8) >> 6) + 1;
+        fe += clamp(al - fe, -st, st);
+        fa = fe != al;
+    } else {
+        fe -= mulq16(fe, ENV_EXP[C80_DR(p[C80_FD])]);
+    }
+    v->s[6] = fe * 2 | fa;
+    v->s[3] = at;
+    lv = VOICE_FS * 256 + at0 * 78;                    /* the level, + 3 dB at full touch */
+    dlv = (at - at0) * 78 / (int32_t)CTL;
+    inc2 = cents_inc(m->pitch16, p[P_E2], m->fine);
+    if (at) {                                          /* the touch: vibrato from the LFO, up to +-0.5 semitone */
+        int32_t d = mulq15((t->lfo_val * (at >> 4)) >> 11, 960);
+        inc1 += (uint32_t)((int32_t)(inc1 >> 15) * d);
+        inc2 += (uint32_t)((int32_t)(inc2 >> 15) * d);
+    }
+    /* what moves both: the LFO and the matrix (m->cutoff, less voice.c's envelope and accent), the key, the velocity
+     * (from 100, the middle of the keys' range; UNISON's is a share of it) and the touch */
+    mv = m->cutoff - ((m->envq15 * p[P_ED_FLT]) >> 7) - (vel > 100 ? (m->envq15 * ((vel - 100) * 8) / 9) >> 7 : 0);
+    if (p[P_VOICE] == V_UNISON)
+        vel = clamp(vel * 100 / 36, 1, 127);
+    mv += key + (((vel - 100) * p[C80_VB] * 115) >> 6) + ((at * 5) >> 5);
+    cl = clamp(yei_cut_glide(&v->s[7], p[P_E4]) + mv + (fe >> 8), 0, 127 << 8);
+    ch = clamp(ps->hpf + ((mv * 83) >> 8) + (((fe >> 8) * 120) >> 8), 0, 127 << 8);
+    if (cl0 < 0)
+        cl0 = cl, ch0 = ch;
+    ps->cl[vi] = cl + 1;
+    ps->ch[vi] = ch + 1;
+    nsb = cl - cl0 > 48 || cl0 - cl > 48 || ch - ch0 > 48 || ch0 - ch > 48 ? 4u : 1u;   /* (no steps: every 8 samples) */
+    for (sb = 1; sb <= nsb; sb++) {
+        uint32_t end = n * sb / nsb;
+        dual_f_t lp, hp;
+        dual_coef(&hp, ch0 + (ch - ch0) * (int32_t)sb / (int32_t)nsb, kh);
+        dual_coef(&lp, cl0 + (cl - cl0) * (int32_t)sb / (int32_t)nsb, kl);
+        for (; i < end; i++) {
+            int32_t s = 0, v1, v2, v3;
+            if (g1)
+                s = mulq15(dual_osc(b1 & 3u, pa, inc1, pw, 0), g1);
+            if (g2)
+                s += mulq15(dual_osc(b2 & 3u, pb, inc2, pw, 0), g2);
+            s <<= 6;                                   /* (half of it, << 7) */
+            v3 = s - h2;                               /* the high-pass: the input less the band and the low */
+            v1 = mulq16(h1, hp.a1) + mulq16(v3, hp.a2);
+            v2 = h2 + mulq16(h1, hp.a2) + mulq16(v3, hp.a3);
+            h1 = 2 * v1 - h1;
+            h2 = 2 * v2 - h2;
+            s -= 2 * mulq16(v1, (uint32_t)kh) + v2;
+            v3 = s - l2;
+            v1 = mulq16(l1, lp.a1) + mulq16(v3, lp.a2);
+            v2 = l2 + mulq16(l1, lp.a2) + mulq16(v3, lp.a3);
+            l1 = 2 * v1 - l1;
+            l2 = 2 * v2 - l2;
+            s = v2 >> 7;
+            if (sn)                                    /* the sines, past the filters */
+                s += (mulq15(sine_i(pa), (s1 += ds1) >> 8) + mulq15(sine_i(pb), (s2 += ds2) >> 8)) >> 1;
+            pa += inc1;
+            pb += inc2;
+            s = clamp(s, -62000, 62000);
+            out[i] += mulq15(mulq15(s, amp_at(m, i)), (lv += dlv) >> 8) * 2;
+        }
+    }
+    v->ph[0] = pa;
+    v->ph[1] = pb;
+    v->s[0] = l1;
+    v->s[1] = l2;
+    v->s[4] = h1;
+    v->s[5] = h2;
+}
+
+
 static const preset_t DUAL_PRESETS[] = {
-    /* name, {WAV1, WAV2, DET, BAL, BRI, RES, HPF, IL}, {A D S R}, ENV > FLT (the ATTACK LEVEL), mono, FX
+    /* name, {WAV1, WAV2, DET, BAL, BRI, RES, HPF, INITIAL LEVEL}, {A D S R} of the volume, ATTACK LEVEL, mono, FX
+     * (0.6.4: set again for the original's filters and envelope, the rest of each in DUAL_Y)
      * bank 1: brass, leads, bass */
-    {"Dual Brass", {0, 0, 7, 64, 44, 24, 6, 0}, {26, 84, 100, 52}, 40, 0, FX(0, 20, 16, 48)},
-    {"Brass Swell", {0, 2, 9, 64, 36, 30, 8, -20}, {60, 100, 110, 70}, 46, 0, FX(0, 24, 20, 60)},
-    {"Soft Horns", {0, 4, 5, 60, 38, 12, 10, 0}, {34, 90, 104, 56}, 30, 0, FX(0, 20, 16, 56)},
-    {"Bright Stab", {0, 2, 11, 64, 58, 34, 14, 30}, {0, 66, 50, 36}, 34, 0, FX(0, 10, 20, 40)},
-    {"Touch Lead", {0, 1, 6, 64, 50, 40, 4, 0}, {4, 80, 110, 40}, 28, 1, FX(0, 10, 30, 40)},
-    {"Sine Lead", {3, 4, 4, 48, 70, 10, 0, 0}, {6, 80, 120, 40}, 10, 1, FX(0, 20, 34, 44)},
-    {"Glide Lead", {2, 0, 12, 64, 54, 46, 8, 24}, {2, 76, 100, 36}, 30, 1, FX(0, 10, 30, 36)},
-    {"Fat Bass", {0, 1, 8, 64, 30, 38, 0, 40}, {0, 64, 80, 20}, 40, 1, FX(0, 0, 0, 8)},
+    {"Dual Brass", {0, 0, 7, 64, 70, 26, 6, -30}, {30, 84, 112, 56}, 22, 0, FX(0, 20, 16, 48)},
+    {"Brass Swell", {0, 2, 9, 64, 64, 30, 8, -40}, {50, 100, 116, 72}, 26, 0, FX(0, 24, 20, 60)},
+    {"Soft Horns", {0, 4, 5, 60, 58, 14, 10, -26}, {34, 90, 110, 60}, 16, 0, FX(0, 20, 16, 56)},
+    {"Bright Stab", {0, 2, 11, 64, 62, 34, 14, -10}, {0, 66, 60, 40}, 40, 0, FX(0, 10, 20, 40)},
+    {"Touch Lead", {0, 1, 6, 64, 66, 36, 4, -16}, {4, 80, 116, 44}, 18, 1, FX(0, 10, 30, 40)},
+    {"Sine Lead", {3, 4, 4, 48, 54, 14, 0, 0}, {6, 80, 120, 40}, 8, 1, FX(0, 20, 34, 44)},
+    {"Glide Lead", {2, 0, 12, 64, 70, 42, 8, -12}, {2, 76, 110, 40}, 34, 1, FX(0, 10, 30, 36)},
+    {"Fat Bass", {0, 1, 8, 64, 46, 36, 0, 0}, {0, 64, 90, 24}, 50, 1, FX(0, 0, 0, 8)},
     /* bank 2: strings, pads, choirs, sweeps */
-    {"Dual String", {0, 0, 14, 64, 56, 6, 24, 0}, {56, 90, 116, 76}, 8, 0, FX(0, 40, 16, 64)},
-    {"Slow String", {1, 0, 12, 64, 50, 8, 20, -16}, {84, 100, 120, 90}, 14, 0, FX(0, 40, 20, 70)},
-    {"Warm Pad", {2, 4, 10, 64, 40, 14, 4, 0}, {72, 100, 116, 88}, 16, 0, FX(0, 36, 20, 68)},
-    {"Glass Pad", {3, 1, 9, 72, 66, 26, 30, 20}, {60, 96, 110, 90}, 10, 0, FX(0, 30, 30, 70)},
-    {"Air Choir", {5, 3, 6, 64, 42, 44, 36, 0}, {70, 100, 116, 84}, 6, 0, FX(0, 40, 16, 72)},
-    {"Dark Sweep", {0, 2, 16, 64, 20, 56, 4, 50}, {50, 118, 100, 96}, 20, 0, FX(0, 30, 30, 70)},
-    {"Rising Tide", {2, 0, 10, 64, 16, 50, 8, -40}, {90, 118, 120, 100}, 50, 0, FX(0, 30, 30, 72)},
-    {"PWM Ens.", {1, 1, 8, 64, 58, 10, 18, 0}, {50, 90, 116, 80}, 6, 0, FX(0, 36, 16, 62)},
+    {"Dual String", {0, 0, 14, 64, 66, 10, 30, -14}, {56, 90, 120, 76}, 6, 0, FX(0, 40, 16, 64)},
+    {"Slow String", {1, 0, 12, 64, 62, 12, 26, -24}, {84, 100, 122, 90}, 8, 0, FX(0, 40, 20, 70)},
+    {"Warm Pad", {2, 4, 10, 64, 54, 16, 4, -20}, {68, 100, 118, 88}, 8, 0, FX(0, 36, 20, 68)},
+    {"Glass Pad", {3, 1, 9, 72, 76, 40, 40, -10}, {60, 96, 112, 90}, 16, 0, FX(0, 30, 30, 70)},
+    {"Air Choir", {5, 3, 6, 64, 50, 70, 44, -6}, {70, 100, 118, 84}, 6, 0, FX(0, 40, 16, 72)},
+    {"Dark Sweep", {0, 2, 16, 64, 36, 80, 4, -10}, {40, 118, 110, 96}, 44, 0, FX(0, 30, 30, 70)},
+    {"Rising Tide", {2, 0, 10, 64, 56, 76, 8, -50}, {90, 118, 124, 100}, 14, 0, FX(0, 30, 30, 72)},
+    {"PWM Ens.", {1, 1, 8, 64, 64, 14, 20, -12}, {50, 90, 120, 80}, 5, 0, FX(0, 36, 16, 62)},
     /* bank 3: bells, keys, plucks, bass, init */
-    {"Tine Bells", {3, 4, 50, 64, 80, 10, 20, 30}, {0, 96, 0, 92}, 10, 0, FX(0, 20, 30, 64)},
-    {"Chime Keys", {5, 3, 31, 56, 70, 20, 16, 40}, {0, 88, 20, 70}, 16, 0, FX(0, 20, 24, 56)},
-    {"Dual Piano", {4, 3, 8, 50, 54, 8, 12, 50}, {0, 90, 30, 60}, 20, 0, FX(0, 30, 16, 44)},
-    {"Touch Clav", {1, 0, 4, 64, 64, 36, 40, 44}, {0, 70, 30, 24}, 30, 0, FX(0, 10, 10, 30)},
-    {"Pluck Harp", {0, 3, 7, 60, 50, 20, 10, 56}, {0, 84, 0, 80}, 24, 0, FX(0, 20, 24, 60)},
-    {"Deep Bass", {0, 3, 6, 56, 26, 20, 0, 30}, {0, 70, 90, 24}, 30, 1, FX(0, 0, 0, 6)},
-    {"Wah Bass", {1, 0, 10, 64, 20, 60, 0, 60}, {0, 72, 70, 24}, 46, 1, FX(0, 0, 0, 6)},
-    {"Init", {0, 0, 7, 64, 70, 20, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
+    {"Tine Bells", {3, 4, 50, 64, 84, 16, 30, 0}, {0, 96, 0, 92}, 20, 0, FX(0, 20, 30, 64)},
+    {"Chime Keys", {5, 3, 31, 56, 70, 26, 20, 0}, {0, 88, 20, 70}, 40, 0, FX(0, 20, 24, 56)},
+    {"Dual Piano", {4, 3, 8, 50, 58, 14, 12, 0}, {0, 90, 30, 60}, 48, 0, FX(0, 30, 16, 44)},
+    {"Touch Clav", {1, 0, 4, 64, 68, 40, 40, 0}, {0, 70, 30, 24}, 50, 0, FX(0, 10, 10, 30)},
+    {"Pluck Harp", {0, 3, 7, 60, 52, 28, 12, 0}, {0, 84, 0, 80}, 60, 0, FX(0, 20, 24, 60)},
+    {"Deep Bass", {0, 3, 6, 56, 36, 26, 0, 0}, {0, 70, 100, 28}, 42, 1, FX(0, 0, 0, 6)},
+    {"Wah Bass", {1, 0, 10, 64, 36, 86, 0, -20}, {0, 72, 90, 28}, 56, 1, FX(0, 0, 0, 6)},
+    {"Init", {0, 0, 7, 64, 70, 10, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
 };
+/* (0.6.4) by the service manual: the filter envelope's ATTACK (1 ms x 1000^(v/127)), DECAY and RELEASE (10 ms x ..), the
+ * high-pass's resonance against RES (64: as much), the sines' level, velocity > brilliance; no ring modulator (pad 1's) */
+typedef struct { uint8_t fa, fd, fr, hr, sin, vb; } dual_y_t;
+static const dual_y_t DUAL_Y[NELEM(DUAL_PRESETS)] = {
+    {78, 88, 72, 44, 100, 50},                                    /* DUAL BRASS: 70 ms, 1.2 s */
+    {114, 100, 84, 44, 100, 40},                                  /* BRASS SWELL: 0.5 s, 2.3 s */
+    {82, 84, 72, 50, 80, 45},                                     /* SOFT HORNS */
+    {20, 62, 50, 50, 100, 60},                                    /* BRIGHT STAB */
+    {50, 84, 60, 44, 100, 60},                                    /* TOUCH LEAD */
+    {40, 80, 60, 64, 110, 40},                                    /* SINE LEAD */
+    {30, 80, 60, 44, 100, 50},                                    /* GLIDE LEAD */
+    {0, 66, 40, 34, 100, 50},                                     /* FAT BASS */
+    {96, 100, 84, 64, 100, 25},                                   /* DUAL STRING: 0.19 s */
+    {114, 104, 94, 64, 100, 25},                                  /* SLOW STRING */
+    {112, 106, 92, 60, 80, 30},                                   /* WARM PAD */
+    {90, 96, 92, 84, 90, 30},                                     /* GLASS PAD */
+    {100, 100, 90, 40, 60, 20},                                   /* AIR CHOIR */
+    {122, 118, 104, 10, 100, 30},                                 /* DARK SWEEP: 0.8 s, 6 s */
+    {127, 112, 104, 10, 100, 30},                                 /* RISING TIDE: 1 s */
+    {92, 96, 84, 64, 100, 25},                                    /* PWM ENSEMBLE */
+    {0, 90, 96, 64, 100, 50},                                     /* TINE BELLS */
+    {0, 80, 74, 60, 100, 50},                                     /* CHIME KEYS */
+    {0, 78, 66, 60, 90, 60},                                      /* DUAL PIANO */
+    {0, 58, 40, 70, 100, 60},                                     /* TOUCH CLAV */
+    {0, 66, 84, 60, 90, 50},                                      /* PLUCK HARP */
+    {0, 68, 44, 50, 110, 50},                                     /* DEEP BASS */
+    {56, 68, 44, 10, 100, 50},                                    /* WAH BASS */
+    {0, 70, 60, 64, 127, 0},                                      /* INIT */
+};
+static void dual_preset_y(int16_t *p, uint32_t pi)     /* engines.c yei_preset_x, after DUAL_X */
+{
+    const dual_y_t *y = &DUAL_Y[pi % NELEM(DUAL_Y)];
+    p[C80_LAW] = 1;
+    p[C80_FA] = y->fa;
+    p[C80_FD] = y->fd;
+    p[C80_FR] = y->fr;
+    p[C80_HR] = y->hr;
+    p[C80_SIN] = y->sin;
+    p[C80_VB] = y->vb;
+}
 #define DUAL_LV(trim) P_LEVEL + 1, 104 + (trim)
 #define DUAL_GL(g) P_GLIDE + 1, (g)      /* ms an octave (voice.c gl_rate): 36 51, 40 62, 72 261 */
 #define DUAL_VIB(d, r) P_LD_PIT + 1, (d), P_LRATE + 1, (r)
@@ -189,6 +470,8 @@ static const engine_t ENG_DUAL = {
     .knob = {P_E4, P_E5, P_E3, P_E2},
     .poly = 8,                     /* eight voices (tests/yei_engines_test.c: a voice <= JUNO's heaviest) */
     .keep = 0x33u,                 /* the filters' integrators over a retrigger */
+    .mem = sizeof(dual_part_t),
+    .block = dual_block,
     .note_on = dual_note_on,
     .render = dual_render,
 };

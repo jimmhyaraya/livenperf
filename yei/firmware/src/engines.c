@@ -199,7 +199,7 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
     else if (e == ENGI_POLYMOD && pi < NELEM(POLYMOD_X))
         x = &POLYMOD_X[pi];
     else if (e == ENGI_DUAL && pi < NELEM(DUAL_X))
-        x = &DUAL_X[pi];
+        x = &DUAL_X[pi], dual_preset_y(p, pi);
     else if (e == ENGI_WHEEL && pi < NELEM(WHEEL_X))
         x = &WHEEL_X[pi];
     if (!x)
