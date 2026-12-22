@@ -3,19 +3,37 @@
 /* (1.0, Jim 2026-12-09/10) the time left on the battery, from a measured discharge: {reading, minutes left} from full
  * down to where the reading stops falling (its last hour reads flat: under it, "<1H"). The SMK-37's, Jim's Pro
  * 2026-12-10 (SHOW, playing, ARP: 578 min); the FM-1's, its own (1.0.1) */
+/* (2.5) corrected: until 2.4 the reading was filtered in whole numbers (a difference under 32, divided by 32, is 0), so
+ * it stayed at the power-on's until the battery was 32 lower, then followed 31 above it; the discharges were logged with
+ * it. The rows here are the battery's own (31 less than logged; the second, where the reading at last let go), and
+ * lnp_bt_filt gives it: a charge shows, and a power-on on a half-empty battery reads the same as the unit left on */
 #if BOARD_SMK37 && LNP_ELITE                             /* (1.0.1) the SMK-37 Elite's own (build.py MODEL=elite): the */
-#define LNP_BT_N 8u                                      /* Pro's until its discharge is measured, then its rows here */
-static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {635, 456}, {618, 365}, {603, 304},
-                                              {589, 243}, {578, 152}, {566, 91}, {559, 60}};
+#define LNP_BT_N 9u                                      /* Pro's until its discharge is measured, then its rows here */
+static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {620, 530}, {604, 456}, {587, 365}, {572, 304},
+                                              {558, 243}, {547, 152}, {535, 91}, {528, 60}};
 #elif BOARD_SMK37
-#define LNP_BT_N 8u
-static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {635, 456}, {618, 365}, {603, 304},
-                                              {589, 243}, {578, 152}, {566, 91}, {559, 60}};
+#define LNP_BT_N 9u
+static const uint16_t LNP_BT[LNP_BT_N][2] = {{651, 578}, {620, 530}, {604, 456}, {587, 365}, {572, 304},
+                                              {558, 243}, {547, 152}, {535, 91}, {528, 60}};
 #else                                                    /* (1.0.1) the FM-1's, Jim's 2026-12-10/11 (the same SHOW, PLAY, ARP: */
-#define LNP_BT_N 8u                                      /* 668 min). Full reads 633 for its first 1 h 45: from it, the time */
-static const uint16_t LNP_BT[LNP_BT_N][2] = {{633, 563}, {618, 492}, {603, 387}, {587, 316},   /* left at its end; 558, */
-                                              {575, 211}, {566, 141}, {558, 91}, {555, 70}};  /* between 560 and 555 */
+#define LNP_BT_N 9u                                      /* 668 min; it read 633 for its first 1 h 45) */
+static const uint16_t LNP_BT[LNP_BT_N][2] = {{633, 668}, {602, 563}, {587, 492}, {572, 387}, {556, 316},
+                                              {544, 211}, {535, 141}, {527, 91}, {524, 70}};
 #endif
+/* the reading (main.c, every pass): the first as it is, then a slow average (1/1024 a pass, its fraction kept), moved
+ * when it is 2 or more away (it does not flicker between two) */
+static int32_t lnp_bt_filt(int32_t b)
+{
+    static int32_t f;                                    /* x 1024 */
+    int32_t r = song.batt_raw, v;
+    if (!r) {
+        f = b * 1024;
+        return b;
+    }
+    f += b - f / 1024;
+    v = (f + 512) / 1024;
+    return v > r + 1 || v < r - 1 ? v : r;
+}
 #if LNP_BT_N
 static uint8_t lnp_bt_warn;                              /* the warnings said: 1 at 1 h 30, 2 under 1 h */
 /* the minutes left (-1: USB, charging or powered), interpolated */

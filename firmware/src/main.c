@@ -300,7 +300,7 @@ UI_SMALL static void fm1_main(void)
         {
             int32_t b = fm1_adc_read(FM1_ADC_BATT);     /* battery: slow IIR */
             if (b > 0)
-                song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
+                song.batt_raw = lnp_bt_filt(b);             /* (LIVEnPERF 2.5: lnp_batt.c; b / 32 stuck 31 off) */
         }
         {
             int32_t a = fm1_adc_read(FM1_ADC_MASTER);
