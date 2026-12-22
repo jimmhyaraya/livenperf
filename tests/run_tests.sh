@@ -355,7 +355,9 @@ run "regression with SLOOP's sequencer (LNP_SEQ_UI=1): the same golden file, its
 python3 tools/gen_waves.py build/genwav >/dev/null &&   # (a test input only: since 1.3 no package has its sounds)
     python3 tests/slice_loop.py "$OUT/slice_loop" >/dev/null &&
     python3 tools/fm1_sample_upload.py build LOOP "$OUT/slice_loop" "$OUT/slice_loop.wav" >/dev/null || fail=1
-$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/slice_test" tests/slice_test.c -lm
+# (2.4.1) LNP_SEQ_UI=1: the demos are SLOOP's sequences. Without its sequencer no slice played and their peak was only the
+# reverb's tail of the test before, gone with the presets' REVERB
+$CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/slice_test" tests/slice_test.c -lm
 mkdir -p build/slice_demo
 run "SLICE: BREAK's table, AUTO onsets, REV, keys, ONE / GATE / LOOP, demos" "$OUT/slice_test" "$OUT/slice_loop" build/slice_demo
 # (after 1.3, Jim 2026-12-13) nothing of the Hügelton Sample Pack (gen_waves.py) in a package
