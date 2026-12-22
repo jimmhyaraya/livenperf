@@ -256,6 +256,18 @@ int main(void)
     pjump("J-106 chorus OFF -> I", ENGI_JUNO, "", 40, P_CHOR, 0, 1, 0);
     pjump("J-106 chorus I -> OFF", ENGI_JUNO, "", 40, P_CHOR, 1, 0, 0);
     pjump("J-106 chorus I -> II", ENGI_JUNO, "", 40, P_CHOR, 1, 2, 0);
+    /* (0.6) pad 3 of each synth on a held note (yei_panels_*.c): what it sets, on and off */
+    pjump("J-C80 LAYER I+II -> I", ENGI_DUAL, "Dual Brass", 40, P_E3, 64, 0, 0);
+    pjump("J-C80 LAYER II -> I+II", ENGI_DUAL, "Dual Brass", 40, P_E3, 127, 64, 0);
+    pjump("J-C80 SINE LEAD: LAYER I -> II", ENGI_DUAL, "Sine Lead", 40, P_E3, 0, 127, 0);
+    pjump("J-B3 DRIVE off -> on", ENGI_TONE, "", 52, P_E6, 0, 80, 0);
+    pjump("J-B3 DRIVE on -> off", ENGI_TONE, "", 52, P_E6, 80, 0, 0);
+    pjump("J-8 KEY FOLLOW 120 % -> OFF, a high key", ENGI_JU8, "", 84, J8_FKEY, 127, 0, 0);
+    pjump("J-8 KEY FOLLOW OFF -> 33 %, a high key", ENGI_JU8, "", 84, J8_FKEY, 0, 35, 0);
+    pjump("J-FISA CHORUS off -> on", ENGI_WHEEL, "Garage Org", 52, P_CHOR, 0, 64, 0);
+    pjump("J-OBX CHORUS on -> off", ENGI_OBX, "", 40, P_CHOR, 64, 0, 0);
+    pjump("J-MINI VIBRATO off -> on", ENGI_LADDER, "Init", 40, P_LD_PIT, 0, 3, 0);
+    pjump("J-DX7 VIBRATO on -> off", ENGI_FM6, "", 52, P_LD_SHP, 8, 0, 0);
     /* 6) a retrigger (MONO: the same voice, a new note while it sounds) */
     retrig("J-MINI MONO retrigger (FAT STAB, its ATK 0: a snap)", ENGI_LADDER, "Fat Stab", 0);
     retrig("J-MINI MONO retrigger (FAT STAB, ATK 20)", ENGI_LADDER, "Fat Stab", 20);

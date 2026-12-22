@@ -197,6 +197,21 @@ try {
   await page.setInputFiles("#restoreFile", bad);
   await waitStatus(/not a Yei Edition backup/);
   ok(true, "restore: a file that is not a backup refused before anything is written");
+
+  /* 0.6: the key space's last number, 1023, is J-DX7's 64th preset: with a user's version there the page still connects */
+  const last = await viaDirect(async (d) => {
+    const blank = (await d.get(575)).rec, rec = [12, ..."LAST DX7"].map((c) => (typeof c === "string" ? c.charCodeAt(0) : c));
+    const rc = await d.put(1023, [...rec, 0, ...blank.slice(2)]);
+    return { rc, used: (await d.get(1023)).used, hole: (await d.get(575)).used };
+  });
+  ok(last.rc === 0 && last.used && !last.hole, "1023 saved: J-DX7 64 holds a user's version (J-FAV's 575 never one)");
+  await page.reload();
+  await page.waitForFunction(() => document.getElementById("inSel").options.length > 1);
+  await page.click("#connect");
+  await waitStatus(/Connected|failed|cannot/);
+  r = await rows();
+  ok(/Connected: 4 edited/.test(await statusText()) && r.find((x) => x.p === 1023)?.text.startsWith("LAST DX7"),
+     `connect with 1023 saved: ${await statusText()}`);
 } catch (e) {
   ok(false, "exception: " + (e.stack || e.message));
   console.log("status:", await statusText().catch(() => "?"));

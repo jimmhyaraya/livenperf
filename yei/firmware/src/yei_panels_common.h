@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition: what the panel tables (yei_panels_*.c; J-106 since Yei 0.3 for GLIDE and UNISON) share: the knob codes of the global controls, the FX page (J-106's, jr106.c JR_NF), and the pad
  * functions every synth has (RANGE, LFO TRIG; Yei 0.3: the ARP is the ARP button's, jr106.c jr_arp_btn, HOLD the NOTE
- * REPEAT button's, jr_hold_btn; KNOBS MANUAL SYNTH the framework's pads 1 3 16) and the switches several have (GLIDE,
+ * REPEAT button's, jr_hold_btn; KNOBS and TAP the framework's pads 1 and 16) and the switches several have (GLIDE,
  * UNISON, LFO WAVE). Included by each of the panel files, once (the firmware is one translation unit: they come after
  * yei_panel.h, ui.c and the framework's yei_put / yei_manual).
  *
@@ -66,8 +66,8 @@ static void ypn_range_next(track_t *t)
     yei_put(t, P_TRANS, (int32_t)r * 12 - 24);
     ui_say("RANGE ", N[r]);
 }
-/* the pads every synth has (Yei 0.3: pad 2 RANGE and LFO TRIG where the synth has one; KNOBS, MANUAL and SYNTH are
- * the framework's, jr106.c; HOLD is the NOTE REPEAT button's): 1 = it was one of them */
+/* the pads every synth has (Yei 0.3: pad 2 RANGE and LFO TRIG where the synth has one; KNOBS and TAP are the
+ * framework's, jr106.c; HOLD is the NOTE REPEAT button's): 1 = it was one of them */
 static int ypn_common_pad(track_t *t, int p, int trig)
 {
     if (p == 1) {
@@ -138,10 +138,11 @@ static int ypn_lwave_lit(const track_t *t) { return t->p[P_LWAVE] == 1 ? 10 : 25
  * was pressed on (the same number, not loaded since: jr_load_gen) and only if nothing else changed it meanwhile (a
  * knob): a momentary never writes into another preset and never stays on */
 typedef struct { int16_t was, v; uint8_t on, id; uint16_t of; uint32_t gen; track_t *t; } ypn_hold_t;
-/* SEQ / SEQ PLAY functions. Yei 0.5 (JJ, item 17 A): a switch, a tap on, a tap off (was: on only while held), the
- * button lit while on (ypn_seq_lit, ui_input.c). On: the value set without the asterisk (a performance switch); off,
- * or another preset loaded: the value it had back (a load drops it). jr106.c sets ypn_which before each seq_btn call */
-static ypn_hold_t *ypn_cur[2];         /* the switch each button has on */
+/* SEQ's function. Yei 0.5 (JJ, item 17 A): a switch, a tap on, a tap off (was: on only while held), the button lit
+ * while on (ypn_seq_lit, ui_input.c). On: the value set without the asterisk (a performance switch); off, or another
+ * preset loaded: the value it had back (a load drops it). jr106.c sets ypn_which before each seq_btn call: 0; a pad's
+ * switch (0.6: J-BEAT's LONG, pad 3) is 1 */
+static ypn_hold_t *ypn_cur[2];         /* the switch on: 0 SEQ's, 1 a pad's */
 /* (0.5, QA A5-03) a switch of a continuous value (J-CZ1 DCW) glides there in ~25 ms instead of a jump (a click on a
  * sounding note): ypn_glide_next set before ypn_momentary. One at a time; a knob or pad moving it meanwhile ends it */
 static struct { track_t *t; uint8_t id, on; int16_t to, cur; int32_t acc; uint32_t ms; } ypn_gl;
@@ -200,7 +201,8 @@ static void ypn_poll(void)
         ypn_hold_t *h = ypn_cur[w];
         if (h && h->on && h->t && jr_cur(h->t) == h->of && jr_load_gen == h->gen && ypn_val(h) != h->v) {
             h->on = 0;
-            h->t->at = 0;                               /* (QA C-02: J-C80 TOUCH's pressure with it, as ypn_drop) */
+            if (!w)
+                h->t->at = 0;                           /* (QA C-02: J-C80 TOUCH's pressure with it, as ypn_drop) */
         }
     }
 }

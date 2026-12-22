@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF Yei Edition 0.2: VELOCITY per synth (MENU > AUDIO > VELO SYNTH / VELO CURVE, ui_menu.c / menu_items.c).
- * How hard a key (or a MIDI note, a step, the ARP: everything reaches voice.c trk_note_on) plays on each of the five
- * synths: OFF every note at one level (127, as the Juno-106: J-106's default), SOFT (a light touch plays louder), NORMAL
+ * How hard a key (or a MIDI note, a step, the ARP: everything reaches voice.c trk_note_on) plays on each of the synths
+ * (VELO_ENG): OFF every note at one level (127, as the Juno-106: J-106's default; its pad 3, TOUCH, switches it), SOFT (a light touch plays louder), NORMAL
  * (the velocity as it comes: the other four's default, their level up to 0.1.1), HARD (it takes a harder touch). The
  * curve gives the voice its velocity (voice_start: v->vel), so it reaches what velocity already reached on that engine
  * (the level; the accent's filter opening over 110, voice.c), after the matrix (mod_note: its VEL source keeps the key's).

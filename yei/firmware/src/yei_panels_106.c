@@ -8,10 +8,9 @@
  * 1 GATE, eng_juno.c juno_amp), P_LTRIG, P_AHOLD, P_AMODE; the FX page: P_REV, P_DLY, P_DIST, P_LEVEL (the 106's VCA
  * LEVEL, DCO K5 up to 0.5; 0.6: the last FX knob as on every synth, P_ITYPE, INSERT, in its old place) and the
  * globals G_RTYPE (with its size and damping fixed per type), G_JDTYPE, G_JDTIME (fx.c jr_delay).
- * No sequencer (Yei): SEQ steps the chorus (OFF -> I -> II -> I+II -> OFF; held: OFF), SEQ PLAY the arpeggio's mode
- * (OFF -> UP -> DN -> .. -> CHORD -> UP; held: OFF), pads 9..12 and the ARP button (on / off) still set them directly.
- * Yei 0.3 (ux-pads-0.3, approved): pad 14 GLIDE (on / off, the time on DCO K6 PORTA), 15 UNISON (POLY <-> UNISON);
- * pads 3 and 16 are the framework's (TAP, SYNTH), HOLD the NOTE REPEAT button's, the ARP the ARP button's. */
+ * No sequencer (Yei): SEQ is VIBRATO, a switch (0.5); the arpeggio is the ARP and SCALE buttons', the chorus pads
+ * 9..12's (and the FX faders'). Pad 14 GLIDE (on / off, the time on DCO K6 PORTA), 15 UNISON (POLY <-> UNISON), (0.6) 3
+ * TOUCH (the keys' velocity on / off); pad 16 is the framework's (TAP), HOLD the NOTE REPEAT button's. */
 #include "yei_panels_common.h"
 /* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
  * darker, -10 %; the LFO knobs paler, +22 %); the pads the same hue at full saturation */
@@ -27,6 +26,21 @@
 static void j6_wave(int saw, int pls) { yei_put(TSEL, P_E0, saw && pls ? 2 : saw ? 0 : pls ? 1 : 3); }
 static int32_t j6_range(const track_t *t) { return t->p[P_TRANS] <= -12 ? 0 : t->p[P_TRANS] >= 12 ? 2 : 1; }
 
+/* (0.6) pad 3, TOUCH: J-106's VELOCITY curve (MENU > VELO, yei_velo.h) from OFF, as the Juno-106, to the last one it had
+ * since power-on (none: HARD, the other synths'), and back. The keyboard's setting, not the preset's: no asterisk, kept
+ * with the settings (written in silence, project.c settings_poll) */
+static void j6_touch(void)
+{
+    static uint8_t crv = VELO_HARD;
+    uint32_t c = velo_get(0);
+    if (c != VELO_OFF)
+        crv = (uint8_t)c;
+    velo_set(0, c == VELO_OFF ? crv : VELO_OFF);
+    velo_export(favorites.factory);
+    settings_later();
+    ui_say("TOUCH ", c == VELO_OFF ? "ON" : "OFF");
+}
+
 static void j6_pad(int p)
 {
     track_t *t = TSEL;
@@ -39,6 +53,9 @@ static void j6_pad(int p)
         ui_say("RANGE ", r == 0 ? "16'" : r == 1 ? "8'" : "4'");
         break;
     }
+    case 2:
+        j6_touch();
+        break;
     case 3:
         j6_wave(saw, !pls);
         ui_say("PULSE ", !pls ? "ON" : "OFF");
@@ -92,6 +109,7 @@ static int j6_lit(int p)
         int32_t r = j6_range(t);
         return r == 0 ? 33 : r == 1 ? 67 : 1;
     }
+    case 2: return velo_get(0) != VELO_OFF;
     case 3: return w == 1 || w == 2;
     case 4: return w == 0 || w == 2;
     case 5: return jr_pwm_lfo(t);
@@ -105,17 +123,15 @@ static int j6_lit(int p)
     }
 }
 
-/* (0.5, QA UI5-03: every SEQ / SEQ PLAY a switch with its LED, played, not saved) SEQ: VIBRATO (DCO LFO, on: a
- * vibrato's depth; the preset's back off); SEQ PLAY: CHORUS (a preset without chorus: II; with: I+II, QA A5-06) */
+/* (0.5, QA UI5-03: a switch with its LED, played, not saved) SEQ: VIBRATO (DCO LFO, on: a vibrato's depth; the
+ * preset's back off) */
 #define J6_VIB_ON 24
-static ypn_hold_t j6_sw[2];
+static ypn_hold_t j6_sw;
 static void j6_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0)
-        ypn_momentary(&j6_sw[0], t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], J6_VIB_ON), held, "VIBRATO ");
-    else
-        ypn_momentary(&j6_sw[1], t, P_CHOR, t->p[P_CHOR] ? 3 : 2, held, "CHORUS SWITCH ");
+    (void)which;
+    ypn_momentary(&j6_sw, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], J6_VIB_ON), held, "VIBRATO ");
 }
 
 static const char *j6_status(void)
@@ -139,9 +155,9 @@ const yei_panel_t YEI_P106 = {
          J6_PL},
         {"FX", J6_COLFX, YEI_FX_KNOBS, J6_PC},
     },
-    {{"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"PULSE", J6_PA, "PULS"}, {"SAW", J6_PA},
+    {{"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"TOUCH", YEI_PAD_PERF, "TCH"}, {"PULSE", J6_PA, "PULS"}, {"SAW", J6_PA},
      {"PWM", J6_PA}, {"ENV +/-", J6_PA}, {"VCA", J6_PA}, {"CHORUS OFF", J6_PL, "CHO OFF"},
      {"CHORUS I", J6_PL, "CHO I"}, {"CHORUS II", J6_PL, "CHO II"}, {"CHORUS I+II", J6_PL, "CHO I+II"},
      {"LFO TRIG", J6_PL}, {"GLIDE", J6_PA, "GLID"}, {"UNISON", J6_PA, "UNI"}, YEI_PAD_FREE},
-    j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO", "CHORUS"},   /* (0.5: switches; the ARP type moved to SCALE) */
+    j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
 };

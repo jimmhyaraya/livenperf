@@ -609,7 +609,7 @@ EXPORT(web_pad_name) const char *web_pad_name(uint32_t p)
         return p < 8u ? "PAGE" : "PRESET";
     if (p == 0u)
         return "KNOBS";
-    return jr_pad_def(pn, p)->name ? jr_pad_def(pn, p)->name : "";   /* (3 MANUAL, 16 SYNTH: the framework's) */
+    return jr_pad_def(pn, p)->name ? jr_pad_def(pn, p)->name : "";   /* (16 TAP: the framework's) */
 }
 EXPORT(web_knob_name) const char *web_knob_name(uint32_t j)
 {

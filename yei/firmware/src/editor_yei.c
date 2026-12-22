@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF)
  * Yei Edition: the editor's commands for the preset store (yei_store.c; web/EDITOR_PROTOCOL.md, "Yei Edition"):
  * the < / > order (the web editor's drag and drop), the list of edited presets, one user's version read / written,
- * back to factory (one, all). A preset number is two 7-bit bytes, LSB first (0..575). Large frames: handled in place
+ * back to factory (one, all). A preset number is two 7-bit bytes, LSB first (0..1023). Large frames: handled in place
  * (editor.c ed_service: every cmd from 11 up). */
 enum { ED_YEI_INFO = 82, ED_YEI_ORDER_GET, ED_YEI_ORDER_SET, ED_YEI_LIST, ED_YEI_GET, ED_YEI_PUT, ED_YEI_RESET,
        ED_YEI_RESET_ALL };

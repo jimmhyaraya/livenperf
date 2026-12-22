@@ -83,8 +83,8 @@ static void smk_grid(void)
 }
 
 /* the SMK-37 Pro's 4 faders by FADER BANK (ui_input.c smk_fbank). Yei Edition (FELUCCA_JUNO on the SMK: YEI) plays
- * the selected track alone: ENV, its A D S R (jr106.c jr_fader), or FX, the FX page's VOLUME REV-LEVEL DLY-LEVEL DRIVE
- * (jr_ffx), each taking over once it reaches the value. Felucca: tracks 1..4 as the MIXER page, A LEVEL, B PAN (the
+ * the selected track alone: ENV, its A D S R (jr106.c jr_fader), or FX, VOLUME REV-LEVEL DLY-LEVEL CHORUS (0.6;
+ * J-BEAT: DRIVE; jr_ffx), each taking over once it reaches the value. Felucca: tracks 1..4 as the MIXER page, A LEVEL, B PAN (the
  * middle centre), C REV send, D DLY send. A fader takes over only once it moves (also after a bank change), so nothing
  * jumps. */
 static void smk_faders(void)

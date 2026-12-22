@@ -198,6 +198,10 @@ static __attribute__((noinline)) void track_dist(track_t *t, int32_t *b, uint32_
  * get quieter instead of crushed. */
 #define LIM_T 18000
 static int32_t lim_env = LIM_T;
+#if FELUCCA_JUNO
+static volatile int32_t lim_top;        /* Yei 0.6: the highest lim_env has risen to since the screen last took it (its LIM
+                                         * readout, jr106.c jr_lim_poll): the limiter's lowest gain, LIM_T / lim_top */
+#endif
 /* MENU > USB LEVEL FIXED (for #42: record over USB with the speaker turned down): the mix goes to master_out at the
  * full MASTER level, USB audio takes that (audio.c uac_tap), and only then does MASTER scale what the DAC gets
  * (usb_fixed_dac). MASTER (0, the default): MASTER before master_out, as always (USB follows the knob) */
@@ -280,9 +284,13 @@ static inline void master_out(int32_t *l, int32_t *r)
     al = *l < 0 ? -*l : *l;
     ar = *r < 0 ? -*r : *r;
     a = al > ar ? al : ar;
-    if (a > lim_env)
+    if (a > lim_env) {
         lim_env += (a - lim_env) >> 2;
-    else if (lim_env > LIM_T)
+#if FELUCCA_JUNO
+        if (lim_env > lim_top)            /* (only while it rises: nothing on the other samples) */
+            lim_top = lim_env;
+#endif
+    } else if (lim_env > LIM_T)
         lim_env -= ((lim_env - LIM_T) >> 12) + 1;
     if (lim_env > LIM_T) {
         int32_t g = (int32_t)(((uint32_t)LIM_T << 15) / (uint32_t)lim_env);   /* < 32768 */

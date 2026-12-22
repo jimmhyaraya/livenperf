@@ -9,12 +9,11 @@
  *                   velocity), KICK (PUNCH / ROUND), DRIVE
  *            MIX:   each lane's level: KICK SNARE CLAP HAT CL HAT OP TOM RIM BELL/CYM
  *            FX:    J-106's with INSERT first (as J-C80's)
- *   PADS     KNOBS RANGE (TAP: the framework's) | 12 drums: KICK SNARE CLAP RIM HAT CL HAT OP TOM L TOM M TOM H
+ *   PADS     KNOBS RANGE LONG (0.6; SEQ PLAY up to 0.5: DECAY +40, a switch) | 12 drums: KICK SNARE CLAP RIM HAT CL HAT OP TOM L TOM M TOM H
  *            BELL/CYM (the kit's own: a cowbell or a cymbal) KICK 2 SNARE 2 (a hit at velocity 110, through the synth's
- *            VELOCITY curve; the pad flashes) | (SYNTH). QA A-03: no two pads the same sound (CONGA was TOM M's,
+ *            VELOCITY curve; the pad flashes) | (TAP: the framework's). QA A-03: no two pads the same sound (CONGA was TOM M's,
  *            CYMBAL BELL's on every machine kit: 8 lanes)
- *   SEQ      DRIVE, a switch
- *   SEQ PLAY LONG (DECAY +40), a switch */
+ *   SEQ      DRIVE, a switch */
 #include "yei_panels_common.h"
 
 /* one hue per synth (P2 LIVEnPERF, as the others): pink, each page a shade of it */
@@ -32,11 +31,19 @@ static const uint8_t YR_NOTE[12] = {36, 38, 39, 37, 42, 46, 41, 45, 48, 56, 35, 
 static uint32_t yr_hit_ms[12];
 static uint16_t yr_hit_on;               /* (bit p: pad p struck since power-on) */
 
+/* (0.5, QA A-02/A-05: ACCENT and KICK were hardly heard) SEQ: DRIVE (a kit without: 90; with: none); pad 3: LONG (DECAY
+ * +40, the 808's long boom), the same kind of switch: played, not the preset's (no asterisk), a load drops it */
+static ypn_hold_t yr_drv, yr_long;
+
 static void ybeat_press(int p)
 {
     track_t *t = TSEL;
     if (ypn_common_pad(t, p, -1))
         return;
+    if (p == 2) {
+        ypn_which = 1;                       /* (a pad's switch, not SEQ's) */
+        ypn_momentary(&yr_long, t, P_E3, clamp(t->p[P_E3] + 40, 0, 127), 1, "LONG ");
+    }
     if (p >= 3 && p <= 14) {
         yei_hit(t, YR_NOTE[p - 3], YR_VEL);
         yr_hit_ms[p - 3] = fm1_ms;
@@ -50,21 +57,18 @@ static int ybeat_lit(int p)
     int c = ypn_common_lit(t, p, -1);
     if (c >= 0)
         return c;
+    if (p == 2)
+        return ypn_live(&yr_long);
     if (p >= 3 && p <= 14)
         return (yr_hit_on >> (p - 3) & 1u) && fm1_ms - yr_hit_ms[p - 3] < YR_FLASH_MS ? 1 : 30;   /* (dim: the drums are there) */
     return 0;
 }
 
-/* (0.5, QA A-02/A-05: ACCENT and KICK were hardly heard) SEQ: DRIVE (a kit without: 90; with: none), SEQ PLAY:
- * LONG (DECAY +40, the 808's long boom) */
-static ypn_hold_t yr_sw[2];
 static void ybeat_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0)
-        ypn_momentary(&yr_sw[0], t, P_E7, ypn_more(t->p[P_E7], 90), held, "DRIVE ");
-    else
-        ypn_momentary(&yr_sw[1], t, P_E3, t->p[P_E3] > 87 ? 127 : t->p[P_E3] + 40, held, "LONG ");
+    (void)which;
+    ypn_momentary(&yr_drv, t, P_E7, ypn_more(t->p[P_E7], 90), held, "DRIVE ");
 }
 
 const yei_panel_t YEI_PBEAT = {
@@ -86,7 +90,7 @@ const yei_panel_t YEI_PBEAT = {
         YEI_FX_PAGE_INS(YR_COLFX, YR_PC),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"KICK", YR_PA, "KCK"},
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"LONG", YR_PA}, {"KICK", YR_PA, "KCK"},
         {"SNARE", YR_PA, "SNR"}, {"CLAP", YR_PA, "CLP"}, {"RIM", YR_PA}, {"HAT CL", YR_PL, "CH"}, {"HAT OP", YR_PL, "OH"},
         {"TOM L", YR_PA, "LT"}, {"TOM M", YR_PA, "MT"}, {"TOM H", YR_PA, "HT"}, {"BELL/CYM", YR_PL, "B/C"},
         {"KICK 2", YR_PA, "BD2"}, {"SNARE 2", YR_PA, "SD2"}, YEI_PAD_FREE,
@@ -94,5 +98,5 @@ const yei_panel_t YEI_PBEAT = {
     .pad_press = ybeat_press,
     .pad_lit = ybeat_lit,
     .seq_btn = ybeat_seq,
-    .seq_name = {"DRIVE", "LONG"},
+    .seq_name = {"DRIVE"},
 };

@@ -7,11 +7,10 @@
  *            ROTARY:  ROTARY (OFF SLOW FAST), VIB DEPTH (LFO > PITCH), VIB RATE, CHORUS (the send), REVERB (the send),
  *                     TREMOLO (LFO > AMP), SPREAD, TUNE
  *            FX:      J-106's
- *   PADS     KNOBS RANGE (TAP: the framework's) | PERC (on / off, the kind kept: 2ND first) | ROTARY (OFF -> SLOW ->
+ *   PADS     KNOBS RANGE DRIVE (0.6: the amplifier's, BARS K7, on / off, the amount kept) | PERC (on / off, the kind kept: 2ND first) | ROTARY (OFF -> SLOW ->
  *            FAST) | BASS (an octave down, MONO legato; again: back, POLY) | VIB ON | 7 registrations: FULL GOSPEL BLUES
- *            JAZZ (3BAR) ROCK SMOOTH FLUTE (each puts SUB / BODY / TOP back to 0) | CHORUS ON | (SYNTH: the framework's)
- *   SEQ      held: ROTARY FAST (the speed switch held), as before on the release
- *   SEQ PLAY ROTARY SLOW <-> FAST (from OFF: FAST) */
+ *            JAZZ (3BAR) ROCK SMOOTH FLUTE (each puts SUB / BODY / TOP back to 0) | CHORUS ON | (TAP: the framework's)
+ *   SEQ      ROTARY SPEED, a switch: SLOW <-> FAST (from OFF: FAST) */
 #include "yei_panels_common.h"
 
 /* one hue per synth (P2 LIVEnPERF, as the others): amber, each page a shade of it */
@@ -24,11 +23,12 @@
 #define YB_PC 0xFF7A26u
 #define YB_VIB_DEF 2             /* VIB ON with no depth kept */
 #define YB_CHO_DEF 64            /* CHORUS ON with no amount kept */
+#define YB_DRV_DEF 80            /* DRIVE on with no amount kept */
 
 /* pads 8..14 (7..13): the registrations (DRW_REG): FULL GOSPEL BLUES JAZZ ROCK SMOOTH FLUTE */
 static const uint8_t YB_REG[7] = {15, 6, 5, 4, 7, 3, 0};
 static const char *const YB_REGN[7] = {"FULL", "GOSPEL", "BLUES", "JAZZ", "ROCK", "SMOOTH", "FLUTE"};
-static ypn_keep_t yb_vib, yb_perc, yb_cho;
+static ypn_keep_t yb_vib, yb_perc, yb_cho, yb_drv;
 
 static void yb3_press(int p)
 {
@@ -37,6 +37,9 @@ static void yb3_press(int p)
     if (ypn_common_pad(t, p, -1))
         return;
     switch (p) {
+    case 2:
+        ypn_switch(t, P_E6, &yb_drv, YB_DRV_DEF, "DRIVE ");
+        break;
     case 3:                                     /* PERC */
         ypn_switch(t, P_E4, &yb_perc, 1, "PERC ");
         break;
@@ -76,6 +79,7 @@ static int yb3_lit(int p)
     if (c >= 0)
         return c;
     switch (p) {
+    case 2: return t->p[P_E6] != 0;
     case 3: return t->p[P_E4] != 0;
     case 4: return t->p[P_E7] == 2 ? 1 : t->p[P_E7] ? 50 : 0;
     case 5: return t->p[P_TRANS] < 0 && t->p[P_VOICE] == V_LEGATO;
@@ -86,15 +90,11 @@ static int yb3_lit(int p)
 }
 
 static ypn_hold_t yb_seq;
-static ypn_hold_t yb_seq2;
 static void yb3_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0) {
-        ypn_momentary(&yb_seq, t, P_E7, t->p[P_E7] == 2 ? 1 : 2, held, "ROTARY SPEED ");   /* (0.5: the speed flipped) */
-    } else {                                        /* (0.5, QA UI5-02/03) VIBRATO, a switch (not the rotary: SEQ's) */
-        ypn_momentary(&yb_seq2, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], YB_VIB_DEF), held, "VIBRATO ");
-    }
+    (void)which;
+    ypn_momentary(&yb_seq, t, P_E7, t->p[P_E7] == 2 ? 1 : 2, held, "ROTARY SPEED ");   /* (0.5: the speed flipped) */
 }
 
 const yei_panel_t YEI_PB3 = {
@@ -116,7 +116,7 @@ const yei_panel_t YEI_PB3 = {
         YEI_FX_PAGE_C(YB_COLFX, YB_PC),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"PERC", YB_PA},
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"DRIVE", YB_PA, "DRV"}, {"PERC", YB_PA},
         {"ROTARY", YB_PA, "ROT"}, {"BASS", YB_PA, "BAS"}, {"VIB ON", YB_PA, "VIB"}, {"FULL", YB_PL}, {"GOSPEL", YB_PL, "GOS"},
         {"BLUES", YB_PL, "BLU"}, {"JAZZ", YB_PL, "JAZ"}, {"ROCK", YB_PL, "RCK"}, {"SMOOTH", YB_PL, "SMO"}, {"FLUTE", YB_PL, "FLU"},
         {"CHORUS", YB_PA, "CHO"}, YEI_PAD_FREE,
@@ -124,5 +124,5 @@ const yei_panel_t YEI_PB3 = {
     .pad_press = yb3_press,
     .pad_lit = yb3_lit,
     .seq_btn = yb3_seq,
-    .seq_name = {"ROTARY SPEED", "VIBRATO"},
+    .seq_name = {"ROTARY SPEED"},
 };

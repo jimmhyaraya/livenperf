@@ -7,14 +7,14 @@
  *            MOD+FLT: CUTOFF, RESONANCE, FILTER ENV (signed), POLY MOD (amount), LFO > AMP (0.3: the route is the PM
  *                     pads'), LFO RATE, LFO > PITCH, LFO > FILTER
  *            FX:      J-106's
- *   PADS     KNOBS RANGE (TAP: the framework's) | A SAW, A PULSE (A's wave), SYNC (A synced to B) | B SAW, B TRI, B PULSE (B's wave),
+ *   PADS     KNOBS RANGE UNISON (0.6; SEQ PLAY up to 0.5: P_VOICE UNISON <-> POLY, mono presets LEGATO; its spread is
+ *            OSC K2's) | A SAW, A PULSE (A's wave), SYNC (A synced to B) | B SAW, B TRI, B PULSE (B's wave),
  *            B LO FREQ (B as a slow triangle, an LFO for POLY MOD, not heard; again: B's wave before) |
  *            PM>FREQ PM>PW PM>FILT: POLY MOD's destination. Its source: FREQ and PW take the filter envelope or B, the lit
  *            one pressed again swaps them (E>A <-> B>A, E>PW <-> B>PW); FILT is B (B>FL), pressed again B to the filter
  *            and the envelope and B to A's pitch (ALL), and back. The amount is K4 of MOD+FLT (0 = no POLY MOD) |
- *            GLIDE (on / off, the time on OSC K6 kept) | LFO WAVE (SINE SAW SQUARE S&H) | (SYNTH: the framework's)
- *   SEQ      held: vibrato (LFO > PITCH 3), off on the release
- *   SEQ PLAY UNISON on / off (every voice on one note, detuned: P_VOICE UNISON <-> POLY; mono presets: LEGATO) */
+ *            GLIDE (on / off, the time on OSC K6 kept) | LFO WAVE (SINE SAW SQUARE S&H) | (TAP: the framework's)
+ *   SEQ      vibrato (LFO > PITCH at least 3), a switch */
 #include "yei_panels_common.h"
 
 /* Yei 0.1.1 colours (P2 LIVEnPERF): one hue per synth, each page a shade of it (pages: the bar colour, +10 % lightness; FX
@@ -38,6 +38,9 @@ static void yfive_press(int p)
     if (ypn_common_pad(t, p, -1))
         return;
     switch (p) {
+    case 2:
+        ypn_unison(t);
+        break;
     case 3: case 4:                             /* A's wave: SAW / PULSE, the sync kept (N_PM_WA: bit 0 PLS, bit 1 S) */
         yei_put(t, P_E0, (wa & 2) | (p - 3));
         ui_say("OSC A ", p == 3 ? "SAW" : "PULSE");
@@ -93,6 +96,7 @@ static int yfive_lit(int p)
     if (c >= 0)
         return c;
     switch (p) {
+    case 2: return t->p[P_VOICE] == V_UNISON;
     case 3: return !(wa & 1);
     case 4: return (wa & 1) != 0;
     case 5: return (wa & 2) != 0;
@@ -107,17 +111,11 @@ static int yfive_lit(int p)
 }
 
 static ypn_hold_t yf_seq;
-static ypn_hold_t yf_seq2;
 static void yfive_seq(int which, int held)
 {
     track_t *t = TSEL;
-    if (which == 0) {
-        ypn_momentary(&yf_seq, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], 3), held, "VIBRATO ");
-    } else {                                        /* (0.5, QA UI5-03) UNISON: a switch too */
-        int32_t mono = t->p[P_VOICE] == V_LEGATO || t->p[P_VOICE] == V_MONO;
-        ypn_momentary(&yf_seq2, t, P_VOICE, t->p[P_VOICE] == V_UNISON ? (mono ? V_LEGATO : V_POLY) : V_UNISON, held,
-                      "UNISON ");
-    }
+    (void)which;
+    ypn_momentary(&yf_seq, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], 3), held, "VIBRATO ");
 }
 
 const yei_panel_t YEI_PFIVE = {
@@ -140,7 +138,7 @@ const yei_panel_t YEI_PFIVE = {
         YEI_FX_PAGE_C(YF_COLFX, YF_PC),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, YEI_PAD_FREE, {"A SAW", YF_PA},
+        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"UNISON", YF_PA, "UNI"}, {"A SAW", YF_PA},
         {"A PULSE", YF_PA, "A PLS"}, {"SYNC", YF_PA}, {"B SAW", YF_PA}, {"B TRI", YF_PA}, {"B PULSE", YF_PA, "B PLS"},
         {"B LO FREQ", YF_PA, "B LO FRQ"}, {"PM>FREQ", YF_PL, "PM> FRQ"}, {"PM>PW", YF_PL, "PM> PW"},
         {"PM>FILT", YF_PL, "PM> FILT"}, {"GLIDE", YF_PA, "GLID"}, {"LFO WAVE", YF_PL}, YEI_PAD_FREE,
@@ -148,5 +146,5 @@ const yei_panel_t YEI_PFIVE = {
     .pad_press = yfive_press,
     .pad_lit = yfive_lit,
     .seq_btn = yfive_seq,
-    .seq_name = {"VIBRATO", "UNISON"},
+    .seq_name = {"VIBRATO"},
 };

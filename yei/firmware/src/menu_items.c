@@ -261,7 +261,7 @@ static const char *const LEDS_ROW_N[LEDS_ROWS] = {"OFF", "DIM LO", "DIM HI", "IN
 static const char *const SELECT_N[SEL_N] = {"BPM", "PAGE", "MODW", "VEL"};
 
 #if YEI
-/* Yei 0.2: MENU > AUDIO > VELO SYNTH picks one of the five synths (the selected track's when the menu opens: ui_input.c),
+/* Yei 0.2: MENU > AUDIO > VELO SYNTH picks one of the synths (the selected track's when the menu opens: ui_input.c),
  * VELO CURVE is its curve (yei_velo.h): set at once, saved with the settings when the menu closes. VELO SYNTH is
  * where the menu stands, not a setting (the editor has neither: a keyboard's own) */
 static uint8_t velo_pick;
@@ -285,8 +285,8 @@ static uint32_t menu_n(uint32_t row)
 {
 #if YEI
     if (MI_VELO(row))
-        return row == MI_VSYN ? VELO_NSYN : row == MI_VCRV ? VELO_N : row == MI_VBEND ? 12u : 127u;   /* (MIN / MAX: 1..127;
-                                                         * BEND 1..12) */
+        return row == MI_VSYN ? VELO_NSYN : row == MI_VCRV ? VELO_N : row != MI_VBEND ? 127u :   /* (MIN / MAX: 1..127; */
+               velo_at_bend(velo_pick % VELO_NSYN) ? 12u : 1u;   /* BEND 1..12; J-BEAT's drums take none: "-") */
 #endif
     return row == MI_COLOR ? palette_n() : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) ? 3u :
            row == MI_HOLD ? 4u : row == MI_LEDS ? LEDS_ROWS : row == MI_SCROFF ? NELEM(SCROFF_N) :
@@ -317,7 +317,7 @@ static uint32_t menu_get(uint32_t row)
     case MI_VCRV: return velo_crv_pos(velo_get(velo_pick % VELO_NSYN));
     case MI_VMIN: return velo_lo(velo_pick % VELO_NSYN) - 1u;
     case MI_VMAX: return velo_hi(velo_pick % VELO_NSYN) - 1u;
-    case MI_VBEND: return bend_get(velo_pick % VELO_NSYN) - 1u;
+    case MI_VBEND: return velo_at_bend(velo_pick % VELO_NSYN) ? bend_get(velo_pick % VELO_NSYN) - 1u : 0u;
 #endif
     case MI_LEDS:
         while (i + 1u < LEDS_COUNT && LEDS_MENU[i] != settings_leds)
@@ -350,6 +350,8 @@ static const char *menu_vname(uint32_t row, uint32_t v)
     case MI_VCRV: return VELO_CRV_N[VELO_CRV_AT[v % VELO_N]];
     case MI_VBEND: {                                   /* "2 ST" .. "12 ST" */
         static char bb[8];
+        if (!velo_at_bend(velo_pick % VELO_NSYN))      /* (0.6: J-BEAT, the row did nothing) */
+            return "-";
         fmt_int(bb, (int32_t)(v % 12u) + 1);
         str_cpy(bb + str_len(bb), " ST", 4);
         return bb;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The Yei emulator's page driven in Chromium (Playwright): boot, the splash, the J-106 screen, a knob, a pad, > to
-// the next patch, SYNTH (pad 16) round the synths, the PATCH layer (OCT+ through J-106's 64s to J-C80), a note that must sound (the output's peak, read in the
+// the next patch, SEQ REC round the synths, the PATCH layer (OCT+ through J-106's 64s to J-C80), a note that must sound (the output's peak, read in the
 // worklet and on an AnalyserNode), the saved data surviving a reload. Screenshots into SHOTS (default /tmp/emu-yei).
 //   python3 -m http.server 8765 --directory build/emu-yei &   node web/emu-yei/emu_test.mjs [URL]
 import { createRequire } from "module";
@@ -34,6 +34,7 @@ const tap = async (sel, ms = 120) => { const b = await page.$(sel); const r = aw
   await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await wait(ms); await page.mouse.up(); await wait(150); };
 const btn = (id, ms) => tap(`[data-b="${id}"]`, ms);
 const pad = (p, ms) => tap(`#pads .pad:nth-child(${p})`, ms);
+const SEQREC = 17;                                             // the next synth
 
 await wait(150);
 await page.screenshot({ path: `${SHOTS}/emu-1-splash.png` });
@@ -73,16 +74,16 @@ let pk = (await probe()).peak, an = await page.evaluate(() => window.__an());
 await page.keyboard.up("KeyA"); await wait(400);
 check(pk > 0.003 && an > 0.003, `J-106 note: worklet peak ${pk.toFixed(4)}, analyser ${an.toFixed(4)}`);
 
-// Yei 0.3: SYNTH (pad 16): J-MINI, then round (USER empty) back to J-106 on the preset it left
+// Yei 0.6: SEQ REC (button SEQREC): J-MINI, then round (J-FAV empty) back to J-106 on the preset it left
 const left = (await probe()).preset;
-await pad(16);
+await btn(SEQREC);
 await wait(300);
 s = await probe();
-check(s.synth === "J-MINI" && /^J-MINI 1 /.test(s.label), `SYNTH (pad 16): J-MINI 1 (${s.label})`);
+check(s.synth === "J-MINI" && /^J-MINI 1 /.test(s.label), `SEQ REC: J-MINI 1 (${s.label})`);
 await page.locator("#screen").screenshot({ path: `${SHOTS}/emu-screen-synth.png` });
-for (let i = 0; i < 11; i++) { await pad(16); await wait(200); }
+for (let i = 0; i < 11; i++) { await btn(SEQREC); await wait(200); }
 s = await probe();
-check(s.synth === "J-106" && s.preset === left, `SYNTH x11 more (0.6: eleven synths and J-FAV, empty: a stop): J-106 again, on its preset (${s.label})`);
+check(s.synth === "J-106" && s.preset === left, `SEQ REC x11 more (0.6: eleven synths and J-FAV, empty: a stop): J-106 again, on its preset (${s.label})`);
 
 // PATCH layer: OCT+ through J-106 65-128 .. 193-256, J-MINI, J-PRO, J-FISA to J-C80; page 1, preset 1
 await btn(12);

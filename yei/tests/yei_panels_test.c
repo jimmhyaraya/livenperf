@@ -8,11 +8,11 @@
  *      (0.6) its last knob the preset's LEVEL, on no other page, INSERT on one knob;
  *      labels of 3 characters at most, names of 12; logos, models and pad names free of trademarks;
  *      Yei 0.3: an empty knob (lab "": J-FISA VIBRATO K3) is skipped; J-MINI's YEI_K_W2 is OSC 2's wave (P_E1);
- *   2. every pad (2, 4..15; pads 3 and 16 are free in the tables since Yei 0.3, the framework's MANUAL and SYNTH: no
- *      name, dark, nothing; pad 1 KNOBS the framework's) does something: pressed on every preset of the synth's group, a parameter changes (or MANUAL is asked for), and what
+ *   2. every pad (2..15; pad 16 is free in the tables, the framework's TAP since 0.6: no name, dark, nothing; pad 1
+ *      KNOBS the framework's; 0.6: pad 3 a function of the synth's) does something: pressed on every preset of the synth's group, a parameter changes (or MANUAL is asked for), and what
  *      it writes is in range; its LED follows (pressing a lit radio pad keeps it lit);
  *      2000 random presses over random presets leave every parameter in range;
- *   3. SEQ / SEQ PLAY: held and released, the momentary ones put back what was there. */
+ *   3. SEQ (0.6: SEQ PLAY steps the synths): a switch, on, off as before, dropped by a load. */
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
@@ -25,7 +25,7 @@ static void yei_put(track_t *t, uint32_t id, int32_t v)
 }
 static void yei_manual(void) { manual_n++; }
 static void yei_put_moment(track_t *t, uint32_t id, int32_t v) { t->p[id] = (int16_t)v; }   /* (jr106.c: no asterisk) */
-static uint8_t ypn_which;                              /* (jr106.c: SEQ 0 / SEQ PLAY 1) */
+static uint8_t ypn_which;                              /* (jr106.c: SEQ 0, a pad's switch 1) */
 static uint32_t jr_load_gen = 1;                       /* (jr106.c: the framework's loads) */
 static uint32_t jr_cur(const track_t *t) { (void)t; return 0; }   /* (jr106.c: the preset number; one here) */
 static uint32_t hits_n, hit_note;                     /* (seq.c yei_hit: J-BEAT's pads strike a drum) */
@@ -149,12 +149,12 @@ int main(void)
         if (seen[P_LEVEL] || seen[P_ITYPE] != 1u || P->pg[2].k[7].param != P_LEVEL)
             FAIL("%s: LEVEL is the FX page's K8 only, INSERT on one knob (0.6)", P->logo);
         for (k = 0; k < 16u; k++)
-            if (k == 2u || k == 15u ? P->pad[k].name || P->pad[k].col || P->pad[k].lab :
+            if (k == 15u ? P->pad[k].name || P->pad[k].col || P->pad[k].lab :
                            tm(P->pad[k].name) || strlen(P->pad[k].name) > 9u || P->pad[k].col > 0xFFFFFFu ||
                            !P->pad[k].col || (P->pad[k].lab && (tm(P->pad[k].lab) || strlen(P->pad[k].lab) > 9u)))
-                FAIL("%s pad %u: name '%s' / label / colour (pads 3 and 16: free)", P->logo, k + 1u,
+                FAIL("%s pad %u: name '%s' / label / colour (pad 16: free)", P->logo, k + 1u,
                      P->pad[k].name ? P->pad[k].name : "-");
-        for (k = 2; k < 16u; k += 13u) {   /* pads 3 and 16, free: even if pressed, nothing, and dark */
+        for (k = 15; k < 16u; k++) {        /* pad 16, free: even if pressed, nothing, and dark */
             int16_t before[P_COUNT];
             host_tracks_init();
             load(t, P->engi, P0[y]);
@@ -171,7 +171,7 @@ int main(void)
                 int16_t before[P_COUNT];
                 uint32_t m0 = manual_n, h0 = hits_n, i, changed = 0;
                 int lit0, lit1;
-                if (k == 2u || k == 15u)                /* (3 and 16: the framework's, jr106.c never passes them) */
+                if (k == 15u)                           /* (the framework's, jr106.c never passes it) */
                     continue;
                 host_tracks_init();
                 load(t, P->engi, pi);
@@ -204,7 +204,7 @@ int main(void)
         load(t, P->engi, P0[y]);
         for (n = 0; n < 2000u; n++) {
             uint32_t p = (uint32_t)rand() % 16u;
-            if (p == 0u || p == 2u || p == 15u)
+            if (p == 0u || p == 15u)
                 continue;
             if (n % 97u == 0u)
                 load(t, P->engi, P0[y] + (uint32_t)rand() % (en->npresets - P0[y]));
@@ -212,10 +212,10 @@ int main(void)
             if (!in_range(t, P->engi, "random presses"))
                 break;
         }
-        /* 3: SEQ, SEQ PLAY (Yei 0.5, JJ: a switch: pressed on, let go it stays; pressed again, what was there back; a
+        /* 3: SEQ (Yei 0.5, JJ: a switch: pressed on, let go it stays; pressed again, what was there back; a
          * load drops it) */
         if (P->seq_btn) {
-            for (k = 0; k < 2u; k++) {
+            for (k = 0; k < 1u; k++) {              /* (SEQ PLAY has none of the panel's since 0.6) */
                 int16_t before[P_COUNT];
                 uint32_t i, changed = 0;
                 host_tracks_init();
@@ -227,7 +227,7 @@ int main(void)
                 for (i = 0; i < P_COUNT; i++)
                     changed += t->p[i] != before[i];
                 if (!changed && !ypn_seq_lit(k))        /* (0.5, QA A5-01: on adds; a preset already there: lit) */
-                    FAIL("%s: SEQ %s pressed did nothing", P->logo, k ? "PLAY" : "");
+                    FAIL("%s: SEQ pressed did nothing", P->logo);
                 in_range(t, P->engi, "SEQ");
                 P->seq_btn((int)k, 0);
                 if (k == 0u) {
@@ -249,7 +249,7 @@ int main(void)
                 }
             }
         }
-        printf("yei panels: %-7s (%s, engine %u): 16 knobs + FX, 14 pads (3, 16 free) on %u presets, SEQ / SEQ PLAY: %s\n", P->logo,
+        printf("yei panels: %-7s (%s, engine %u): 16 knobs + FX, 15 pads (16 free) on %u presets, SEQ: %s\n", P->logo,
                en->name, P->engi, en->npresets - P0[y], fails ? "FAIL" : "ok");
     }
     return fails != 0;

@@ -824,8 +824,8 @@ static void check_panel(void)
     track_t *t = &trk[0];
     uint32_t g, k, pi, seen[256] = {0};
     int f0 = fails;
-    CHECK(P->engi == E && !strcmp(P->logo, "J-DX7") && P->pad_press && P->pad_lit && P->seq_btn && P->seq_name[0] &&
-          P->seq_name[1], "the panel: engine %u, logo %s", P->engi, P->logo);
+    CHECK(P->engi == E && !strcmp(P->logo, "J-DX7") && P->pad_press && P->pad_lit && P->seq_btn && P->seq_name[0],
+          "the panel: engine %u, logo %s", P->engi, P->logo);
     for (g = 0; g < 3u; g++)
         for (k = 0; k < 8u; k++) {
             const yei_knob_t *K = &P->pg[g].k[k];
@@ -857,10 +857,10 @@ static void check_panel(void)
     CHECK(seen[P_E0] && seen[P_E1] && seen[P_E2] && seen[P_E3] && seen[P_E4] && seen[P_E5] && seen[P_E6] && !seen[P_E7],
           "the FM page: the seven macros, and not SLOT");
     for (k = 0; k < 16u; k++)
-        if (k == 2u || k == 15u ? P->pad[k].name || P->pad[k].col || P->pad[k].lab :
+        if (k == 15u ? P->pad[k].name || P->pad[k].col || P->pad[k].lab :
                        !P->pad[k].name || strlen(P->pad[k].name) > 9u || !P->pad[k].col || P->pad[k].col > 0xFFFFFFu ||
                        (P->pad[k].lab && strlen(P->pad[k].lab) > 9u))
-            FAIL("pad %u: name / label / colour (pads 3 and 16: free)", k + 1u);
+            FAIL("pad %u: name / label / colour (pad 16: free)", k + 1u);
     CHECK(P->pad[0].col == YEI_PAD_PERF && P->pad[1].col == YEI_PAD_PERF, "KNOBS / RANGE not white");
     /* each pad on each preset: it does something, in range, its LED follows; pressed again: as before */
     for (pi = 0; pi < NP; pi++)
@@ -868,7 +868,7 @@ static void check_panel(void)
             int16_t before[P_COUNT];
             uint32_t n0;
             int l0, l1;
-            if (k == 2u || k == 15u)
+            if (k == 15u)
                 continue;
             host_tracks_init();
             load(t, E, pi);
@@ -884,7 +884,7 @@ static void check_panel(void)
             in_range(t, P->pad[k].name);
             if (l0 == l1 && k != 1u && k != 13u)   /* (RANGE and LFO WAVE: brightness by position, may repeat) */
                 FAIL("%s pad %u (%s): its LED stays %d", ENG_FM6.presets[pi].name, k + 1u, P->pad[k].name, l0);
-            if (k >= 3u && k <= 12u && k != 11u) { /* the switches: again, as before (GLIDE: its kept time) */
+            if (k >= 2u && k <= 12u && k != 11u) { /* the switches: again, as before (GLIDE: its kept time) */
                 P->pad_press((int)k);
                 if (memcmp(before, t->p, sizeof before) && k != 12u && k != 9u && k != 10u)
                     FAIL("%s pad %u (%s): pressed twice, not as before", ENG_FM6.presets[pi].name, k + 1u, P->pad[k].name);
@@ -917,14 +917,14 @@ static void check_panel(void)
                 jr_load_gen++;
             }
             k = (s >> 16) % 16u;
-            if (k && k != 2u && k != 15u)
+            if (k && k != 15u)
                 P->pad_press((int)k);
             if (!in_range(t, "random presses"))
                 break;
         }
     }
-    /* SEQ / SEQ PLAY: on, then off again: as before */
-    for (k = 0; k < 2u; k++) {
+    /* SEQ: on, then off again: as before (0.6: SEQ PLAY steps the synths; its VIBRATO is pad 3) */
+    for (k = 0; k < 1u; k++) {
         int16_t before[P_COUNT];
         host_tracks_init();
         load(t, E, preset_of("Strings"));
@@ -938,8 +938,7 @@ static void check_panel(void)
         fm1_ms += 200u;
         ypn_poll();
         CHECK(memcmp(before, t->p, sizeof before) && in_range(t, "SEQ on"), "%s: on, nothing changed", P->seq_name[k]);
-        CHECK(k ? t->p[P_LD_SHP] == YDX_VIB : t->p[P_E2] == YDX_BRIGHT, "%s on: VIBRATO %d, TIMBRE %d", P->seq_name[k],
-              t->p[P_LD_SHP], t->p[P_E2]);
+        CHECK(t->p[P_E2] == YDX_BRIGHT, "%s on: TIMBRE %d", P->seq_name[k], t->p[P_E2]);
         P->seq_btn((int)k, 1);
         P->seq_btn((int)k, 0);
         fm1_ms += 200u;
@@ -948,7 +947,7 @@ static void check_panel(void)
         ypn_poll();
         CHECK(!memcmp(before, t->p, sizeof before), "%s: off again, not as before", P->seq_name[k]);
     }
-    printf("yei dx7: the panel (24 knobs, 12 pads on %u presets, SEQ / SEQ PLAY): %s\n", NP, fails > f0 ? "FAIL" : "ok");
+    printf("yei dx7: the panel (24 knobs, 14 pads on %u presets, SEQ): %s\n", NP, fails > f0 ? "FAIL" : "ok");
 }
 
 /* ---- 6: ns per sample per voice: 8 keys held on part 1, less the idle mix ---- */
