@@ -713,6 +713,8 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
     } else {
         int32_t chorus = s->type == IT_CHORUS, fbk = c * (chorus ? 103 : 219);   /* 0 .. 0.4 / 0 .. 0.85, Q15 */
         uint32_t dq = dep * 516u, ph = s->ph, wp = s->wp; /* DEPTH, Q16 */
+        int32_t lr = s->hold;                           /* LIVEnPERF 2.4 (Auditor): into the empty line over 256 samples
+                                                         * (at once, the first echo was a step) */
         int16_t *line = s->line;
         for (i = 0; i < n; i++, ph += inc) {
             int32_t x = b[i], r0, r1, v, fr;
@@ -728,12 +730,17 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
             r1 = (r0 - 1) & (int32_t)(IL_LEN - 1u);
             fr = (int32_t)((d >> 1) & 0x7FFFu);
             v = line[r0] + (((line[r1] - line[r0]) * fr) >> 15);
-            line[wp] = (int16_t)clamp((x >> 2) + softclip(mulq15(v, fbk)), -32767, 32767);
+            x >>= 2;
+            if (lr < 256)
+                x = (int32_t)((int64_t)x * lr++ >> 8);
+            line[wp] = (int16_t)clamp(x + softclip(mulq15(v, fbk)), -32767, 32767);
             wp = (wp + 1u) & (IL_LEN - 1u);
             v <<= 1;                                    /* (v: at a quarter) */
             dc += ((v << 8) - dc) >> 9;                 /* DC blocker (the line's clip on a loud lopsided wave) */
+            x = b[i];
             b[i] = ins_mix(x, (x >> 1) + v - (dc >> 8), w);   /* (dry + delayed) / 2 */
         }
+        s->hold = lr;
         s->ph = ph;
         s->wp = (uint16_t)wp;
     }
@@ -820,6 +827,8 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
     }
     if (!g0 && !g1) {                                   /* silent (MUTE / SOLO): the voices run, nothing is heard */
         slicer_track(t, 0, n);
+        if (t->ins_run)
+            ins_rest(t);                                /* (LIVEnPERF 2.4: back from MUTE without what it held before) */
         snd_rest[(uint32_t)(t - trk) % NPART] = 1;
         *quiet = hold ? 2u : *quiet;
         return;

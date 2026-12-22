@@ -792,6 +792,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.4, the Auditor's sound pass) voice.c xf_tail: a sound with DRIVE, an INSERT or a FILTER the next one lacks rings out
   before the switch, as the chorus. fx.c mix_part_run (marked): the DRIVE's and the FILTER's tail 40 blocks (16, or none
   for the FILTER, before); a tail faded out leaves no state behind.
+- (2.4, the Auditor's sound pass) fx.c ins_swept (marked): FLANG's and CHOR's input into their empty line over 256
+  samples; mix_part_run: a muted part's INSERT at rest.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
