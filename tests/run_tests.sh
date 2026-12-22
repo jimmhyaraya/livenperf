@@ -66,6 +66,14 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         run "LIVEnPERF 2.5 (${b%%:*}): the user's kits on the screen (copy, edit, drop, save, name, delete; the power cut at each write of a delete; the questions)" "$OUT/lnp_ukui_${b%%:*}"
     fi
 done
+for b in fm1: smk:-DBOARD_SMK37=1; do
+    if $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rest25_${b%%:*}" tests/lnp_rest25_test.c -lm; then
+        run "LIVEnPERF 2.5 (${b%%:*}): a whole backup restored: 27 banks, 16 user kits, the tunings; its order; cut after each object" "$OUT/lnp_rest25_${b%%:*}"
+    else run "LIVEnPERF 2.5 (${b%%:*}): a whole backup restored, build" false; fi
+done
+run "LIVEnPERF 2.5: the FM-1's backup into an SMK-37 and back: every bank sounds the same" \
+    sh -c "'$OUT/lnp_rest25_fm1' make '$OUT/r25f' && '$OUT/lnp_rest25_smk' take '$OUT/r25f' && '$OUT/lnp_rest25_smk' make '$OUT/r25s' && '$OUT/lnp_rest25_fm1' take '$OUT/r25s'"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests/lnp_bk_test.c -lm
 run "LIVEnPERF: the setlist and the songs through the editor's backup (40..51, 52.. USER, 96 NAMES)" "$OUT/lnp_bk_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rmt_test" tests/lnp_rmt_test.c -lm
