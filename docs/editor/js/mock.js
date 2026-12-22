@@ -3,12 +3,12 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=be969b22";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=be969b22";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=be969b22";
-import { encodeVel, decodeVel } from "./glo.js?v=be969b22";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=be969b22";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=be969b22";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=18d217c7";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=18d217c7";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=18d217c7";
+import { encodeVel, decodeVel } from "./glo.js?v=18d217c7";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=18d217c7";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=18d217c7";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
@@ -320,7 +320,7 @@ export function makeMockDevice(opts = {}) {
       }
       case 102: {                                                  // (2.5, editor_lang.c: the loaded language)
         if (!opts.kits) return;
-        const n7 = (v, n) => Array.from({ length: n }, (_, i) => Math.floor(v / 2 ** (7 * i)) & 127), L = dev.lang ??= { file: null, on: false, at: 0, buf: null, texts: 0x6CD7A647, bad: false }, op = f.a[0], stop = dev.playing ? 3 : dev.show ? 6 : 0;
+        const n7 = (v, n) => Array.from({ length: n }, (_, i) => Math.floor(v / 2 ** (7 * i)) & 127), L = dev.lang ??= { file: null, on: false, at: 0, buf: null, texts: 0x993AC9CA, bad: false }, op = f.a[0], stop = dev.playing ? 3 : dev.show ? 6 : 0;
         const u32 = (o) => new DataView(L.file.buffer).getUint32(o, true);
         if (op === 0) { reply(102, [0, L.file ? 1 : L.bad ? 2 : 0, L.on ? 1 : 0, 32, ...n7(L.texts, 5), ...(L.file ? [...L.file.subarray(24, 28).filter((c) => c), 0, ...n7(L.file.length, 3), ...n7(u32(12), 5), ...n7(u32(60), 5)] : [])]); return; }
         if (op === 2) {
