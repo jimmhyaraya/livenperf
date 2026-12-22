@@ -128,6 +128,7 @@ static uint32_t lnp_kit_bank(void);                     /* the loaded bank's kit
 static uint32_t lnp_kit_real(int32_t k);
 static int16_t lnp_kit_step(int32_t k, int32_t s);
 /* (2.5) the user's kits on the screen (lnp_kit.c) */
+enum { LNP_KP_OUT, LNP_KP_SOUND, LNP_KP_MORE, LNP_KP_NAME };
 static uint8_t lnp_kpg, lnp_kq, lnp_kq_was;              /* the kit's page (LNP_KP_*, 0 out); the question; it was drawn */
 #define LNP_KIT_VIO RGB(176, 112, 255)                   /* (what is a kit's, not the bank's) */
 static int lnp_kin(void);
