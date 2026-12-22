@@ -293,7 +293,7 @@ static int lnp_on_at_msg(uint32_t st, uint32_t ch, uint32_t d1, uint32_t d2);   
 static void lnp_on_ui_req(void);
 /* (2.0) an SMK-37 controller heard, any board (lnp_ctlh.c): its channel 16 (lnp_on_show_msg's first), its pads played
  * as the white keys here with the keys' own (keyboard_block), its SysEx (editor.c ed_service), the lights (lnp_on_leds) */
-static volatile uint32_t lnp_ctlh_kb;
+static volatile uint32_t lnp_ctlh_kb, lnp_ctlh_hit;     /* (2.5.1, QA) hit: pressed since the last block, let go and all */
 static volatile uint8_t lnp_ctlh_on;                 /* (hosted now: lnp_ctlh_input's; 1 USB, 2 the TRS jack) */
 static volatile uint16_t lnp_ctlh_bt, lnp_ctlh_pd;    /* its buttons (B_* order) and pads (number) held: let go when it
                                                        * goes (Auditor M1) */

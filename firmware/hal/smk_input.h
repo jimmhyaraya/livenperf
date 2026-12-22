@@ -507,6 +507,8 @@ static void smk__pick(uint32_t p, uint32_t ago)      /* a picked pad's hit, ago 
     smk_pick_ms = fm1_ms - ago;                       /* (LIVEnPERF 2.1: the hit's ms, the TAP pad's: lnp_pads.c) */
 }
 #define SMK_PICKED(p) (((smk_pad_pick >> (p)) & 1u) && !smk_pad_daw)
+/* (LIVEnPERF 2.5.1, QA S25-07) the drums' GRID: a step is a switch too, by smk__pad_fn, its key held as the pad is */
+#define SMK_STEP(p) (smk_pad_grid && !smk_pad_daw && !((smk_pad_pick >> (p)) & 1u))
 static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or release (0): its white key */
 {
     int32_t n0 = smk_pad_piano ? SMK_PIANO_NOTE[pad] : (int32_t)SMK_WHITE_NOTE[smk_pad_grid ? pad : SMK_WHITE_OF_PAD(pad)];
@@ -595,7 +597,11 @@ static void smk__pad_fn(uint32_t p, uint32_t raw, uint32_t base)
             smk_fn[p].lock = SMK_FN_LOCK;
             if (SMK_PICKED(p))
                 smk__pick(p, (age > SMK_FN_AGO ? SMK_FN_DN : age) * 12u / 5u);
+            else if (SMK_STEP(p))
+                smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], raw)));
         }
+        if (!st && (SMK_STEP(p) || !fm1_in.pad_st[p]))
+            smk__padq(p, 0);                          /* (a step's key; off the GRID by now, if smk__pad's is past) */
     }
     smk_fn[p].st = (uint8_t)st;
 }
@@ -647,7 +653,7 @@ static void smk__pad(uint32_t p, uint32_t raw)
         }
         fm1_in.pad_st[p] = 0x80;
         fm1_in.pad_low[p] = 0;
-        if (!SMK_PICKED(p))                                 /* (LIVEnPERF 2.5: a picked one: smk__pad_fn) */
+        if (!SMK_PICKED(p) && !SMK_STEP(p))                 /* (LIVEnPERF 2.5: a picked one: smk__pad_fn) */
             smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], fm1_in.pad_peak[p])));
         return;
     }
@@ -657,7 +663,8 @@ static void smk__pad(uint32_t p, uint32_t raw)
         if (++fm1_in.pad_low[p] >= 2u) {
             fm1_in.pad_st[p] = 0;
             fm1_in.pad_press[p] = 0;
-            smk__padq(p, 0);
+            if (!SMK_STEP(p))
+                smk__padq(p, 0);
         }
     } else {
         fm1_in.pad_low[p] = 0;
