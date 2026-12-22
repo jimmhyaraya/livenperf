@@ -807,9 +807,9 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
     if (hold == XF_HOLD_OUT)
         g1 = 0;                                         /* the old sound's tail, its last block: out */
     if (track_render(t, b, n))
-        t->tail = t->p[P_ITYPE] ? 64 : 16, t->ins_xt = 0;              /* blocks of DIST / INSERT state to run out after the last
-                                                         * voice (the INSERT's: 46 ms, a flanger's feedback) */
-    else if (!hold && (!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE]) || !--t->tail) && !slicer_busy(t) &&
+        t->tail = t->p[P_ITYPE] ? 64 : t->p[P_TFLT] | t->p[P_DIST] ? 40 : 16, t->ins_xt = 0;              /* blocks of DIST / INSERT state to run out after the last
+                                                         * voice (the INSERT's: 46 ms, a flanger's feedback; LIVEnPERF 2.4: the DRIVE's and the FILTER's 29) */
+    else if (!hold && (!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE] | t->p[P_TFLT]) || !--t->tail) && !slicer_busy(t) &&
              !(t->ins_run && t->ins_res > 16u && t->ins_xt < 255u && ++t->ins_xt)) {   /* (2.6: the INSERT's DC
                                                          * blocker run out first, up to 255 blocks more: no step) */
         slicer_track(t, 0, n);                          /* (the SLICER's step clock runs on) */
@@ -895,6 +895,11 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
                 lnp_side_mix(&mx->l[i], &mx->r[i], sd[i], lv, g, gl, gr);
         }
         t->peak = pk;
+    }
+    if (hold == XF_HOLD_OUT) {                          /* (LIVEnPERF 2.4) faded out: nothing of it in the next sound */
+        ins_rest(t);
+        t->dist_hp = t->dist_lp1 = t->dist_lp2 = 0;
+        memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
     }
 }
 

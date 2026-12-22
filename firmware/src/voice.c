@@ -700,6 +700,10 @@ static uint8_t post_tail[NTRK], xf_hold[NTRK], xf_quiet[NTRK];
 #define XF_OLD(t) ((t)->xf_on && ((t)->xf || xf_hold[(uint32_t)((t) - trk) % NTRK]))   /* rendering with the old sound */
 static uint32_t xf_tail(const track_t *t)               /* what the old sound leaves ringing that the new one cuts */
 {
+    const int16_t *p = t->pold ? t->p_old : t->p;       /* (the DRIVE of the old one, at its LEVEL; an INSERT or a FILTER
+                                                         * the new one lacks) */
+    if (p[P_DIST] || p[P_ITYPE] != t->p[P_ITYPE] || (p[P_TFLT] && !t->p[P_TFLT]))
+        return 1;
     return ENG_POST_LINE(t->engine) && post_tail[(uint32_t)(t - trk) % NTRK] &&
            (t->engine == ENGI_DCO ? t->pe_old[7] & 3 : t->pe_old[5]);   /* (CHOR, ENS: on) */
 }
