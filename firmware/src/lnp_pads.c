@@ -784,14 +784,20 @@ UI_SMALL static void lnp_smk_pwet(void)
 static volatile uint8_t lnp_pad_touch;               /* (2.0, QA NV-15) a pad played in PLAY (the audio side): seen by */
                                                      /* lnp_pads_poll, a no to a question armed as a key */
 /* (2.0) a board's pads (not the SMK's own: its HAL routes those, smk_input.h smk__padq) */
+/* (2.5, as the SMK's own, smk_input.h smk__pad_fn) one press of a function pad = one hit: a second one of the same pad
+ * within LNP_PAD_LOCK of the last, or LNP_PAD_GAP of its release, is a bounce of the board's or the controller's */
+#define LNP_PAD_LOCK 91u
+#define LNP_PAD_GAP 30u
 static int lnp_pad_in(uint32_t n, uint32_t v)
 {
+    static uint32_t on[LNP_NPAD], off[LNP_NPAD];
     uint32_t s, b;
     if (n >= LNP_NPAD)
         return 0;
     s = LNP_PP_DEG(n), b = 1u << s;
     if (!v) {                                            /* let go: where its hit went */
         lnp_pad_xdn &= (uint16_t)~b;
+        off[s] = fm1_ms | 1u;
 #if !BOARD_SMK37
         lnp_pp_v[s] = 0;
 #endif
@@ -804,6 +810,9 @@ static int lnp_pad_in(uint32_t n, uint32_t v)
     }
     lnp_pad_xdn |= (uint16_t)b;
     if (lnp_pad_pick & b) {
+        if ((on[s] && fm1_ms - (on[s] & ~1u) < LNP_PAD_LOCK) || (off[s] && fm1_ms - (off[s] & ~1u) < LNP_PAD_GAP))
+            return 1;
+        on[s] = fm1_ms | 1u;
         lnp_pad_xhit |= (uint16_t)b;
         lnp_pad_hms = fm1_ms;                            /* (2.1: TAP's ms) */
         return 1;
