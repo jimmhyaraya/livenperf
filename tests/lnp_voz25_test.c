@@ -1,0 +1,91 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* LIVEnPERF 2.5: the small faults of the Auditor's sound pass inside the engines, each kept out: OPS4's INDEX falling in
+ * whole steps (a buzz at the block's rate). Each case fork()ed; the part alone (track_render), in 2.4's numbers and
+ * 2.5's beside each. Exit status: failed checks */
+#include "editor_host.c"                               /* (hostsim.c and the rest: the SMK-37 links with it) */
+#include <math.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#define NB 2000u
+#define E 700u                                          /* the change's block */
+static int32_t *y;                                      /* the part, shared with the child */
+static uint32_t at;
+static int fails;
+static void check(int ok, const char *m) { printf("voz25: %-92s %s\n", m, ok ? "ok" : "FAIL"); fails += !ok; }
+static void run(uint32_t n)
+{
+    for (; n-- && at < NB; at++)
+        track_render(&trk[0], y + at * CTL, CTL);
+}
+static int32_t d2at(uint32_t j) { return abs(y[j] - 2 * y[j - 1u] + y[j - 2u]); }
+static int32_t d2(uint32_t a, uint32_t b)               /* the largest second difference, blocks a .. b */
+{
+    int32_t m = 0;
+    uint32_t j;
+    for (j = a * CTL; j < b * CTL; j++)
+        m = d2at(j) > m ? d2at(j) : m;
+    return m;
+}
+static void go(const engine_t *e, const char *name, uint32_t note, void (*f)(track_t *, uint32_t, int), int a)
+{
+    pid_t p;
+    int st;
+    memset(y, 0, NB * CTL * sizeof *y);
+    fflush(stdout);
+    if (!(p = fork())) {
+        uint32_t i, k;
+        track_t *t = &trk[0];
+        host_tracks_init();
+        for (i = 0; ENGINES[i] != e; i++)
+            ;
+        for (k = 0; strcmp(e->presets[k].name, name); k++)
+            ;
+        host_preset(t, i, k);
+        t->p[P_AMODE] = 0;
+        at = 4;
+        f(t, note, a);
+        _exit(0);
+    }
+    waitpid(p, &st, 0);
+    if (st)
+        check(0, "a case ended badly");
+}
+static void c_hold(track_t *t, uint32_t note, int a) { (void)a; trk_note_on(t, note, 100), run(E + 600u); }
+static void c_press(track_t *t, uint32_t note, int a)   /* AFTERTOUCH 40 -> 50 */
+{
+#if LNP_AT
+    perf_at[0] = 40;
+    trk_note_on(t, note, 100), run(E - 4u);
+    perf_at[0] = 50 - 10 * !a;
+    run(100);
+#endif
+}
+int main(void)
+{
+    static const char *const OP[] = {"FM BASS", "FM MARIMBA", "INIT"};
+    char m[160];
+    uint32_t i, j;
+    y = mmap(0, NB * CTL * sizeof *y, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    for (i = 0; i < 3u; i++) {                          /* the first 100 ms: the bend at the blocks' edges over inside them
+                                                         * (2.4: 32, 12, 18 dB; now 5, 0, 1) */
+        double q[2] = {0, 0}, r;
+        go(&ENG_OPS4, OP[i], 45, c_hold, 0);
+        for (j = 5u * CTL; j < 142u * CTL; j++)
+            q[j % CTL < 2u] += d2at(j);
+        r = 20 * log10((q[1] / 2 + 1) / (q[0] / (CTL - 2u) + 1));
+        snprintf(m, sizeof m, "OPS4 %s: a block's edge over its inside as it decays, %.1f dB", OP[i], r);
+        check(r < 8, m);
+    }
+#if LNP_AT
+    {   /* (Auditor M3: the ramp of the INDEX is enough, the pressure itself is as it was) */
+        int32_t a;
+        go(&ENG_OPS4, "INIT", 48, c_press, 0), a = y[E * CTL];
+        go(&ENG_OPS4, "INIT", 48, c_press, 1), a = abs(y[E * CTL] - a);
+        snprintf(m, sizeof m, "OPS4 INIT, AFTERTOUCH 40 -> 50: its first sample %d off", a);
+        check(a < 100, m);
+    }
+#endif
+    printf("voz25: %d failed\n", fails);
+    return fails;
+}
