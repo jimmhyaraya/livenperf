@@ -38,6 +38,10 @@
 # YEI FX (tests/yei_fx_test.c, 0.6): the effects while sounding: J-106's chorus, DIST and INSERT after the last voice,
 #                   DRIVE from and to 0, FLANG / CHOR starting, REV TYPE and DLY TYPE turned, a loud chord into the
 #                   delay, the reverb's send past its range.
+# YEI REV (tests/yei_rev_test.c, 0.6): REV TYPE's seven reverbs in stereo: left / right correlation and balance, the mono
+#                   sum as before, no colour of its own in an ear, exact silence at the end, the type turned without a click.
+# YEI OVF (tests/yei_ovf_test.c, 0.6, after LIVEnPERF's lnp_ovf24_test.c): no sum past 32 bits: the 600 presets at full,
+#                   8 notes, 22 settings of the effects, under UBSan (FUZZ=n: n more with every knob at random).
 # YEI VIB (tests/yei_vib_test.c, 0.3): the mod wheel as vibrato on the five synths (voice.c track_render): a held note's
 #                   pitch tracked, swinging with the wheel at 127, steady at 0.
 # YEI VOICE (tests/yei_voice_test.c, 0.6): a voice's joins and ends on every preset of the eleven synths (voice.c "a sound
@@ -519,6 +523,14 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
         -o "$OUT/yei_fx_san" tests/yei_fx_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_fx_san"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_rev_test" tests/yei_rev_test.c -lm
+    run "Yei Edition 0.6: REV TYPE's seven reverbs in stereo (correlation, balance), in mono as before, no ringing of its own in an ear, silent at the end, no click when turned" "$OUT/yei_rev_test"
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
+        -o "$OUT/yei_rev_san" tests/yei_rev_test.c -lm
+    run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_rev_san"
+    $CC -O1 -w -fsanitize=signed-integer-overflow,integer-divide-by-zero -Ibuild/gen -Ifirmware/src -Itests \
+        -o "$OUT/yei_ovf_test" tests/yei_ovf_test.c -lm
+    run "Yei Edition 0.6: no sum past 32 bits in the render: the 600 presets at full, 8 notes, every effect, REV and DLY TYPE, the rotary at eight phases (UBSan)" "$OUT/yei_ovf_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_vib_test" tests/yei_vib_test.c -lm
     run "Yei Edition 0.3: the mod wheel is vibrato on the five synths (127: the pitch swings, 0: steady)" "$OUT/yei_vib_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_velo_test" tests/yei_velo_test.c -lm

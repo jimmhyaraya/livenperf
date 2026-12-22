@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Effects: per-track DIST and INSERT (1.5), then sends into three
- * shared buses (chorus, tempo delay, reverb). Mono buses, stereo dry mix. */
+ * shared buses (chorus, tempo delay, reverb). Mono sends, stereo dry mix and wet. */
 #define DLY_LEN 65536u           /* 1.49 s: 1/4 fits from 41 BPM, 1/4D from 61, 1/2 from 81 */
 #define CHO_LEN 2048u
 static int16_t dly_buf[DLY_LEN] __attribute__((section(".pool")));
@@ -19,6 +19,8 @@ typedef int32_t rv_t;
 #define RV_LIM 8388607
 #define RV_MUL(a, b, sh) ((int32_t)(((int64_t)(a) * (b)) >> (sh)))
 #define RV_RND(a, b, sh) ((int32_t)(((int64_t)(a) * (b) + (1 << ((sh) - 1))) >> (sh)))
+/* a floor, one up when below zero (Yei 0.6: a loop of floors holds an offset for ever: ROOM left -1 on the bus) */
+static inline int32_t RV_UP(int32_t m) { return m - (m >> 31); }
 static inline int32_t RV_TZ(int32_t a, int32_t b, uint32_t sh)
 {
     int64_t m = (int64_t)a * b;
@@ -30,6 +32,7 @@ typedef int16_t rv_t;
 #define RV_LIM 32767
 #define RV_MUL(a, b, sh) (((a) * (b)) >> (sh))
 #define RV_RND(a, b, sh) (((a) * (b) + (1 << ((sh) - 1))) >> (sh))
+#define RV_UP(m) (m)                    /* (as Felucca: bit for bit) */
 static inline int32_t RV_TZ(int32_t a, int32_t b, uint32_t sh)
 {
     int32_t m = a * b;
@@ -49,6 +52,7 @@ static struct {
     uint16_t comb_i[4], ap_i[2];
     int32_t comb_lp[4];
     uint8_t rtype;                       /* the reverb model running (G_RTYPE: 0 ROOM, 1 SPRING, 2 HALL) */
+    uint8_t rs_i;                        /* ROOM's side: its allpass's index (RS_AP) */
     uint16_t sp_w;                       /* SPRING: the loop's write index (SP_MASK) */
     int32_t sp_lp, sp_hp, sp_he, sp_size;   /* .. its loop low-pass, low cut (and its remainder), the loop
                                              * length (Q8, glides) */
@@ -64,7 +68,7 @@ static __attribute__((noinline)) int32_t rv_par(uint32_t i) { return fx.rv_out ?
 #define RV_SIZE rv_par(0)
 #define RV_DAMP rv_par(1)
 
-/* SPRING (G_RTYPE 1): one spring of a spring tank, mono like the other buses, in the ROOM's own buffers (no
+/* SPRING (G_RTYPE 1): one spring of a spring tank (its side: RS_AP, below), in the ROOM's own buffers (no
  * RAM of its own): the input and the loop's return -> a low cut (~110 Hz: a spring carries little bass) ->
  * SP_N stretched first-order allpasses, (a + z^-4) / (1 + a z^-4) (after Valimaki, Parker and Abel: below
  * fs / 8 = 5.5 kHz the group delay rises with frequency, the chirp; each pass round the loop adds more of
@@ -121,12 +125,24 @@ static struct {                          /* HALL's state (in the pool: no .bss) 
                                           * last mid and side out (half rate) */
     int16_t g[HL_NL], sz;                /* the lines' gains / sqrt(7) (Q14), for SIZE sz - 1 (0: none yet) */
     uint32_t ph;                         /* the taps' drift */
-    uint8_t side;                        /* sd holds this block's stereo difference (HALL running) */
+    uint8_t side;                        /* sd holds this block's stereo difference (0: the buffers being cleared) */
     int32_t sd[CTL];                     /* the block's left minus right (mix_block: rev_side_mix) */
     int32_t bx[HL_NC], l[HL_NC], r[HL_NC];   /* the block at half the rate: the diffused send, left, right */
     rv_t y[HL_NL][HL_NC];                /* the lines' ends, then what goes back into them */
 } hl __attribute__((section(".pool")));
 #define rev_side (hl.sd)
+
+/* Yei 0.6: ROOM (AMBIENCE, STUDIO) and SPRING in stereo too, as HALL: the wet bus stays the mid it was (in mono nothing
+ * changes) and rev_side gets a second mix of the same echoes, so that each resonance and each frequency leans its own
+ * way: left / right correlation ~0.4. ROOM: the combs + + - - through a short allpass (RS_AP) of the
+ * side's own. SPRING: the loop's line at two more pickups (a second, slightly different spring): just past the far end,
+ * less just before three quarters. No RAM: the allpass lives in HALL's block of work (hl.y, which HALL writes before it
+ * reads), SPRING's side has no state */
+#define RS_AP 103u
+#define RS_K 26                          /* ROOM's side, 1/16 (the mid's allpasses, Freeverb's, give it 7 dB) */
+#define SP_W0 64u                        /* SPRING's pickups, samples past the far end / before three quarters */
+#define SP_W1 60u
+_Static_assert(RS_AP <= sizeof hl.y / sizeof hl.y[0][0] && RS_AP < 256u, "ROOM's side in HALL's work");
 
 /* DIST: low cut -> drive (1x..8x, exponential) -> asymmetric soft clip
  * (a little bias = even harmonics) -> tone low-pass that closes with drive ->
@@ -319,23 +335,33 @@ static uint32_t delay_samples(void)
     return s < 16u ? 16u : s >= DLY_LEN ? DLY_LEN - 1u : s;
 }
 
-/* ROOM (G_RTYPE 0): 4 damped combs + 2 allpasses (Freeverb-like, mono), added to out */
+/* ROOM (G_RTYPE 0): 4 damped combs + 2 allpasses (Freeverb-like), added to out; the side in rev_side (RS_AP) */
 static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *out, uint32_t n)
 {
-    uint32_t i, k;
+    uint32_t i, k, j = fx.rs_i;
     int32_t size = 25000 + RV_SIZE * 50, damp = 32767 - RV_DAMP * 200;
+    rv_t *q = hl.y[0];
+    hl.side = 1;
     for (i = 0; i < n; i++) {
-        int32_t a = 0;
+        int32_t a = 0, d = 0;
         rv_t *c = rev_comb;
         int32_t in = mulq15(rev_in[i], 2580) * RV_G;    /* 1/8 at -4 dB: level as before the allpass fix */
         for (k = 0; k < 4u; k++) {
             int32_t o = c[fx.comb_i[k]];
-            fx.comb_lp[k] = o + RV_MUL(fx.comb_lp[k] - o, 32767 - damp, 15);
-            c[fx.comb_i[k]] = (rv_t)RV_CLAMP(in + RV_MUL(fx.comb_lp[k], size, 15));
+            fx.comb_lp[k] = o + RV_UP(RV_MUL(fx.comb_lp[k] - o, 32767 - damp, 15));
+            c[fx.comb_i[k]] = (rv_t)RV_CLAMP(in + RV_UP(RV_MUL(fx.comb_lp[k], size, 15)));
             if (++fx.comb_i[k] >= REV_COMB[k])
                 fx.comb_i[k] = 0;
             a += o;
+            if (k == 1u)
+                d = 2 * a;
             c += REV_COMB[k];
+        }
+        {                                               /* the side: d - a = the combs + + - - */
+            int32_t o = q[j], v = d - a + (o >> 1);
+            q[j] = (rv_t)(RV_G > 1 ? v : RV_CLAMP(v));   /* (32 bits: it fits) */
+            rev_side[i] = (o - (v >> 1)) * RS_K / (16 * RV_G);
+            j = j + 1u < RS_AP ? j + 1u : 0u;
         }
         c = rev_ap;
         for (k = 0; k < 2u; k++) {
@@ -349,6 +375,7 @@ static __attribute__((noinline)) void rev_room(const int32_t *rev_in, int32_t *o
         }
         out[i] += a / RV_G;
     }
+    fx.rs_i = (uint8_t)j;
 }
 
 /* SPRING (see the top), added to out */
@@ -369,6 +396,7 @@ static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t 
     L2 = w >> 8;
     f = w & 255;
     L3 = (L * 3) >> 2;
+    hl.side = 1;
     for (i = 0; i < n; i++) {
         uint32_t wp = fx.sp_w, j = (wp & 3u) * (SP_N + 1u);
         int32_t x = mulq15(rev_in[i], 2580) * RV_G, r = ln[(wp - (uint32_t)L) & SP_MASK], p, o;
@@ -390,6 +418,7 @@ static __attribute__((noinline)) void rev_spring(const int32_t *rev_in, int32_t 
         }
         ln[wp & SP_MASK] = (rv_t)RV_CLAMP(x);
         fx.sp_w = (uint16_t)(wp + 1u);
+        rev_side[i] = (ln[(wp - (uint32_t)(L >> 1) - SP_W0) & SP_MASK] - ln[(wp - (uint32_t)L3 + SP_W1) & SP_MASK]) * 2 / RV_G;
         out[i] += ((t0 + RV_MUL(t1 - t0, f, 8)) * 4 + ln[(wp - (uint32_t)L3) & SP_MASK] * 2) / RV_G;
     }
 }
@@ -583,6 +612,7 @@ static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *o
 static __attribute__((noinline)) uint32_t rev_clear_part(uint32_t p)
 {
     uint32_t e = p + RV_CLR < RV_NBUF ? p + RV_CLR : RV_NBUF, i;
+    rv_t *q = hl.y[0];
     for (; p < e; p++)
         if (p < RV_NCOMB)
             rev_comb[p] = 0;
@@ -596,6 +626,8 @@ static __attribute__((noinline)) uint32_t rev_clear_part(uint32_t p)
         hl.lp[i] = hl.le[i] = 0;
     fx.sp_lp = fx.sp_hp = fx.sp_he = 0;
     hl.x = hl.m = hl.s = hl.hp = hl.he = hl.sz = 0;
+    for (i = 0; i < RS_AP; i++)
+        q[i] = 0;                                       /* (ROOM's side) */
     return 0;
 }
 static __attribute__((unused)) void rev_clear(void)     /* all at once (the tests) */
@@ -690,8 +722,8 @@ static __attribute__((noinline)) void rev_bus(int32_t *in, int32_t *wet, uint32_
         a = clamp(a + (fx.rv_out ? RV_FADE : -RV_FADE), 0, 65536);
         sig |= t[i];
         wet[i] += t[i] - mulq16(t[i], (uint32_t)a);
-        if (hl.side)
-            rev_side[i] -= mulq16(rev_side[i], (uint32_t)a);
+        sig |= rev_side[i];
+        rev_side[i] -= mulq16(rev_side[i], (uint32_t)a);
     }
     fx.rv_a = a;
     if (fx.rv_out && (a == 65536 || !sig))              /* (or nothing sounding: no need to wait) */
@@ -892,7 +924,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     rev_bus(rin, wet, n);
 }
 
-/* after the buses: HALL's stereo difference to the left and from the right of the dry mix (the wet bus adds the
+/* after the buses: the reverb's stereo difference to the left and from the right of the dry mix (the wet bus adds the
  * same to both) */
 static __attribute__((noinline)) void rev_side_mix(int32_t *l, int32_t *r, uint32_t n)
 {
@@ -1769,7 +1801,7 @@ static void mix_block(int32_t *out, uint32_t n)
         perf_pre(mix_l, mix_r, send_d, send_r, n);
     fx_buses(send_c, send_d, send_r, wet, n);
     if (hl.side)
-        rev_side_mix(mix_l, mix_r, n);                  /* HALL: stereo */
+        rev_side_mix(mix_l, mix_r, n);                  /* the reverb: stereo */
 #if FELUCCA_JUNO
     if (jdly_on) {                                      /* Jr-106's delay, a stereo type: its side */
         for (i = 0; i < n; i++) {
