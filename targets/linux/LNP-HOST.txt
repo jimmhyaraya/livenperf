@@ -67,6 +67,8 @@ Controls
             played on a keyboard; from the kernel's stamp of the note to the sample leaving for the converter, and with a
             cable from LINE OUT to LINE IN to the converter's other side. On the board: the command lnp-latency, or
             LNP_TEST=latency in livenperf.conf (once, at the next start; latency.txt). Test: tests/latency.sh.
+  --card-test N   how long the card takes to keep 1 MiB (flash.bin: what is saved), N times. lnp-latency runs it on the card.
+            Test: tests/power_key.sh.
   --load    the most current it takes: chords without end, a controller's lights all on. On the board: LNP_TEST=power in
             livenperf.conf (every start until the line is taken out), with lnp-power beside it: cores 0-2 busy, and power.txt
             with the starts by themselves, audio cuts, USB drops and heat. Test: tests/power.sh.
@@ -91,7 +93,7 @@ Controls
                               without input: the screen says NO INPUT. Test: targets/linux/tests/rec_input.sh.
   --touch /dev/input/eventN   the display's touch panel (FT6336U, edt-ft5x06), scaled to 480 x 320
             (--touch-swap, --touch-inv-x, --touch-inv-y for a rotated panel).
-  --power-key /dev/input/eventN   a gpio-keys button: KEY_POWER held 2 s saves (VIBE_EV_SAVE) and exits 76, so
+  --power-key /dev/input/eventN   a gpio-keys button: KEY_POWER held 2 s (or down since before the start) saves, exits 76:
                               the service switches the board off.
   --fb /dev/fbN               the display (RGB565, 480 x 320 or more), e.g. the kernel's panel-mipi-dbi for the
                               ST7796S.

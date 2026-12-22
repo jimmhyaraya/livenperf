@@ -50,6 +50,7 @@ jobs:
           sh targets/linux/tests/smoke.sh build/linux-a64/lnp-host qemu-aarch64
           sh targets/linux/tests/ctl_e2e.sh build/linux/lnp-host
           sh targets/linux/tests/rec_input.sh build/linux/lnp-host
+          sh targets/linux/tests/power_key.sh build/linux/lnp-host
           sh targets/linux/tests/din_thru.sh build/linux/lnp-host
           sh targets/linux/tests/pedal.sh build/linux/lnp-host
           sh targets/linux/tests/stick.sh

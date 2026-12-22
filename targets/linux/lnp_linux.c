@@ -67,7 +67,7 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 /* ---- options ---- */
 static struct {
     const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio, *ctlr, *ctlr_log, *latency_out;
-    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt, ctlr_light, load;
+    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt, ctlr_light, load, card_test;
 } opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
         .rt = 1, .cpu = -1 };
 
@@ -418,7 +418,7 @@ static int media_list(const char *dir, int skip, char *out, int max)
     return at;
 }
 #define MH_MAX 8
-static struct { int fd; char tmp[1200], fin[1200]; } mh[MH_MAX + 1];
+static struct { int fd, closing; char tmp[1200], fin[1200]; } mh[MH_MAX + 1];   /* closing: its fd is mh_run's; free after */
 /* What is saved goes to the card; with a USB stick in, a copy goes there too, "VIBE FM/<id>/<name>" (the box's card is the
  * system's and stays inside). By itself, beside the sound: a slow stick holds nothing up. Never over a file there */
 static int stick_said, stick_busy;                       /* to tell the firmware: 1 copied, -1 not; copies under way */
@@ -489,7 +489,73 @@ static void stick_copy(const char *fin)
             return;                                /* (the first stick only) */
         }
 }
-static volatile int media_written[MH_MAX + 1];           /* 1 kept, -1 failed: VIBE_EV_MEDIA from the control flow */
+static int media_written[MH_MAX + 1];                    /* 1 kept, -1 failed: VIBE_EV_MEDIA from the control flow */
+/* A saved file is closed by a thread of its own: the card's fsync takes what it takes (hundreds of ms on some), and the
+ * control flow also takes the MIDI in: a note would wait for it */
+static void *mh_run(void *u)
+{
+    int h = (int)(intptr_t)u, ok = fsync(mh[h].fd) == 0;
+    ok = close(mh[h].fd) == 0 && ok;
+    ok = ok && !rename(mh[h].tmp, mh[h].fin);
+    if (ok) {
+        char dir[1200], *sl;
+        int d;
+        snprintf(dir, sizeof dir, "%s", mh[h].fin);
+        if ((sl = strrchr(dir, '/')))
+            *sl = 0;
+        if ((d = open(dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) >= 0)
+            fsync(d), close(d);
+    } else
+        unlink(mh[h].tmp);
+    __atomic_store_n(&media_written[h], ok ? 1 : -1, __ATOMIC_RELEASE);
+    __atomic_store_n(&mh[h].closing, 0, __ATOMIC_RELEASE);
+    return 0;
+}
+static void mh_told(int say)                              /* the control flow: the files kept since, and their copies */
+{
+    int h, w;
+    for (h = 1; h <= MH_MAX; h++) {
+        if (mh[h].fd <= 0 || __atomic_load_n(&mh[h].closing, __ATOMIC_ACQUIRE) || !(w = __atomic_exchange_n(&media_written[h], 0, __ATOMIC_ACQUIRE)))
+            continue;
+        mh[h].fd = 0;                                     /* (free again) */
+        if (w > 0)
+            stick_copy(mh[h].fin);
+        if (say)
+            vibe_wasm_event(VIBE_EV_MEDIA, VIBE_MEDIA_EV_WRITTEN, w > 0, (float)h, 0);
+    }
+}
+static void media_end(void)                               /* switching off: what is under way is ended, not cut */
+{
+    int h, k, open_ = 0;
+    for (h = 1; h <= MH_MAX; h++)
+        for (k = 0; k < 3000 && __atomic_load_n(&mh[h].closing, __ATOMIC_ACQUIRE); k++)
+            usleep(10000);
+    mh_told(0);
+    for (h = 1; h <= MH_MAX; h++)
+        if (mh[h].fd > 0 && !__atomic_load_n(&mh[h].closing, __ATOMIC_ACQUIRE))
+            close(mh[h].fd), unlink(mh[h].tmp), mh[h].fd = 0, open_++;   /* (half a file is no file) */
+    if (open_)
+        hlog("media: %d file(s) not finished: left out", open_);
+    for (k = 0; k < 6000 && __atomic_load_n(&stick_busy, __ATOMIC_ACQUIRE) > 0; k++)
+        usleep(10000);
+    if (k == 6000)
+        hlog("USB stick: NOT copied in a minute: on the card only");
+}
+static void media_clean(void)                             /* half files of a power cut: gone at the start */
+{
+    char dir[1200], f[1600];
+    struct dirent *e;
+    DIR *d;
+    snprintf(dir, sizeof dir, "%s/media/VIBE FM/%s", opt.data, opt.id);
+    if (!(d = opendir(dir)))
+        return;
+    while ((e = readdir(d))) {
+        size_t n = strlen(e->d_name);
+        if (n > 6 && !strcmp(e->d_name + n - 6, ".part~") && snprintf(f, sizeof f, "%s/%s", dir, e->d_name) < (int)sizeof f)
+            unlink(f);
+    }
+    closedir(d);
+}
 
 __attribute__((weak)) void lnp_power_off(void);          /* (LIVEnPERF's, targets/vibe/livenperf; another firmware: VIBE_EV_SAVE) */
 int vibe_host_store(int op, const char *name, int len, void *data, int n)
@@ -614,22 +680,24 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
         return h;
     }
     case 11:                                         /* append */
-        if (len < 1 || len > MH_MAX || mh[len].fd <= 0)
+        if (len < 1 || len > MH_MAX || mh[len].fd <= 0 || __atomic_load_n(&mh[len].closing, __ATOMIC_ACQUIRE) || __atomic_load_n(&media_written[len], __ATOMIC_ACQUIRE))
             return -1;
         return n == 0 || write(mh[len].fd, data, (size_t)n) == n ? 0 : -1;
     case 12: {                                       /* close: keep or throw away */
-        int ok;
-        if (len < 1 || len > MH_MAX || mh[len].fd <= 0)
+        pthread_attr_t at;
+        pthread_t th;
+        if (len < 1 || len > MH_MAX || mh[len].fd <= 0 || __atomic_load_n(&mh[len].closing, __ATOMIC_ACQUIRE) || __atomic_load_n(&media_written[len], __ATOMIC_ACQUIRE))
             return -1;
-        ok = fsync(mh[len].fd) == 0;
-        close(mh[len].fd);
-        mh[len].fd = 0;
-        if (n && ok && !rename(mh[len].tmp, mh[len].fin))
-            media_written[len] = 1, stick_copy(mh[len].fin);
-        else {
-            unlink(mh[len].tmp);
-            media_written[len] = n ? -1 : 0;
+        if (!n) {
+            close(mh[len].fd), unlink(mh[len].tmp), mh[len].fd = 0;
+            return 0;
         }
+        __atomic_store_n(&mh[len].closing, 1, __ATOMIC_RELAXED);
+        pthread_attr_init(&at);
+        pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+        if (pthread_create(&th, &at, mh_run, (void *)(intptr_t)len))
+            mh_run((void *)(intptr_t)len);
+        pthread_attr_destroy(&at);
         return 0;
     }
     case 13:                                         /* drops: none on this host */
@@ -1516,6 +1584,35 @@ static void touch_poll(void)
     }
 }
 
+/* ---- --card-test N: how long the card takes to keep the firmware's 1 MiB (flash.bin), N times, a second apart ---- */
+static int cmp_dbl(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return (x > y) - (x < y); }
+static int card_test(int n)
+{
+    static uint8_t b[1 << 20];
+    char p[1200];
+    double v[200], t;
+    int i, k, bad = 0;
+    FILE *f = opt.latency_out ? fopen(opt.latency_out, "a") : stdout;
+    n = n < 1 ? 1 : n > 200 ? 200 : n;
+    snprintf(p, sizeof p, "%s/card-test.bin", opt.data);
+    if (!f || mkdirs(p, 0))
+        return 1;
+    for (i = 0; i < n; i++) {
+        for (k = 0; k < (int)sizeof b; k += 512)
+            b[k] = (uint8_t)(i + k / 512);
+        t = now_s();
+        bad += write_atomic(p, b, (int)sizeof b) != 0;
+        v[i] = (now_s() - t) * 1e3;
+        if (i + 1 < n)
+            usleep(1000000);
+    }
+    unlink(p);
+    qsort(v, (size_t)n, sizeof v[0], cmp_dbl);
+    fprintf(f, "  card: 1 MiB kept (written, fsync, renamed), %d times: median %.0f ms, most %.0f ms, failed %d\n", n, v[n / 2], v[n - 1], bad);
+    if (f != stdout)
+        fclose(f);
+    return bad != 0;
+}
 /* ---- the power button (gpio-keys, KEY_POWER): held 2 s = save and switch off (exit 76: the service powers off) ---- */
 static int key_fd = -1;
 static double key_down_at;
@@ -1523,6 +1620,12 @@ static void key_open(void)
 {
     if (opt.key_dev && (key_fd = open(opt.key_dev, O_RDONLY | O_NONBLOCK | O_CLOEXEC)) < 0)
         hlog("power key: cannot open %s", opt.key_dev);
+    if (key_fd >= 0) {                                   /* a switch that stays: OFF since before we were here (the start, */
+        uint8_t b[KEY_MAX / 8 + 1];                      /* a restart) sends no event */
+        memset(b, 0, sizeof b);
+        if (ioctl(key_fd, EVIOCGKEY(sizeof b), b) >= 0 && (b[KEY_POWER / 8] >> (KEY_POWER % 8) & 1))
+            key_down_at = now_s(), hlog("power key: held at the start");
+    }
 }
 static void key_poll(void)
 {
@@ -1797,6 +1900,7 @@ static void usage(void)
           "  --ctlr-light N    Launchkey: its lights at most this bright, 1-100 % (less current from a battery; the unit keeps it)\n"
           "  --latency N       N notes of its own, from the note to the sound, then quits (lnp_latency.h)\n"
           "  --latency-live N  the same with the notes played on a keyboard    --latency-out FILE   added to it\n"
+          "  --card-test N     how long the card takes to keep 1 MiB, N times (what is saved: flash.bin)\n"
           "  --load            the most current it takes: chords without end, every light on (LNP_TEST=power)\n"
           "  --no-rt  -v\n", stderr);
 }
@@ -1829,6 +1933,7 @@ int main(int argc, char **argv)
         else if (ARG("--ctlr-opt")) opt.ctlr_opt = atoi(v);
         else if (ARG("--ctlr-light")) opt.ctlr_light = atoi(v);
         else if (ARG("--ctlr-log")) opt.ctlr_log = v;
+        else if (ARG("--card-test")) opt.card_test = atoi(v);
         else if (ARG("--latency")) lat.want = atoi(v);
         else if (ARG("--latency-live")) lat.want = atoi(v), lat.live = 1;
         else if (ARG("--latency-out")) opt.latency_out = v;
@@ -1856,6 +1961,8 @@ int main(int argc, char **argv)
     if (opt.rt && mlockall(MCL_CURRENT | MCL_FUTURE) && opt.verbose)
         hlog("memory not locked (%s)", strerror(errno));
     snprintf(store_dir, sizeof store_dir, "%s/store/%s", opt.data, opt.id);
+    if (opt.card_test)
+        return card_test(opt.card_test);
     if (mkdirs(store_dir, 1)) {
         hlog("cannot make %s", store_dir);
         return 1;
@@ -1865,6 +1972,7 @@ int main(int argc, char **argv)
         snprintf(m, sizeof m, "%s/media", opt.data);
         mkdirs(m, 1);
     }
+    media_clean();
     media_sig = scan_sources(msrcs, &nmsrc);
     if (opt.map)
         map_load(opt.map);
@@ -2005,11 +2113,7 @@ int main(int argc, char **argv)
                 if (media_asked)
                     vibe_wasm_event(VIBE_EV_MEDIA, VIBE_MEDIA_EV_SOURCES, 1, (float)n, 0);
             }
-            for (n = 1; n <= MH_MAX; n++)
-                if (media_written[n]) {
-                    vibe_wasm_event(VIBE_EV_MEDIA, VIBE_MEDIA_EV_WRITTEN, media_written[n] > 0, (float)n, 0);
-                    media_written[n] = 0;
-                }
+            mh_told(1);
         }
         if (opt.verbose && t >= t_stat) {
             t_stat = t + 5.0;
@@ -2057,10 +2161,6 @@ int main(int argc, char **argv)
            BLOCKS() ? sum_block_s / (double)BLOCKS() * 1e3 : 0.0, worst_block_s * 1e3, 1000.0 * opt.period / opt.rate,
            (unsigned long long)XRUNS(), peak, (unsigned long long)frames_drawn, (unsigned long long)rows_sent,
            (unsigned long long)midi_out_count);
-    {                                                  /* (a copy to the stick under way: 10 s at most to end it) */
-        int k;
-        for (k = 0; k < 1000 && __atomic_load_n(&stick_busy, __ATOMIC_ACQUIRE) > 0; k++)
-            usleep(10000);
-    }
+    media_end();
     return exit_code;
 }
