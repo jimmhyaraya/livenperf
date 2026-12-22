@@ -29,7 +29,7 @@ import casos24 as C  # noqa: E402
 import lnp_proto as L  # noqa: E402
 import targets  # noqa: E402
 
-REL = (24, 123, 124)                                # la 2.4, y sus compilaciones de desarrollo
+REL = (24, 123, 124, 25, 125)                       # la 2.4 y la 2.5, y sus compilaciones de desarrollo
 TODO_FUERA = [(c, n) for c in (0, 1, 2, 9) for n in (120, 123)]
 
 
@@ -345,7 +345,7 @@ def respaldo(t, carpeta):
 def revisa(t, modelo):
     i = t.info()
     if not i or i["rel"] not in REL:
-        raise Alto("no es LIVEnPERF 2.4: %s" % (i and (i["text"], i["rel"])))
+        raise Alto("no es LIVEnPERF 2.4 ni 2.5: %s" % (i and (i["text"], i["rel"])))
     if modelo and (i["board"] == 0) != (modelo == "fm1"):
         raise Alto("la placa no es la de %s" % modelo)
     s = t.stats()

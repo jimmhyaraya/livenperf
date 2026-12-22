@@ -3,6 +3,7 @@
 """S24-R1 con las teclas y los audifonos: lo que oye el musico cuando el equipo guarda un ajuste justo antes de su nota.
 
   teclas24.py graba --salida CARPETA [--modelo elite] [--mic N] [--ciclos 30] [--port TEXTO] [--audio N]
+      --midi               las notas las manda el Mac por USB, sin que nadie toque: compara lo que llega por USB con lo que sale por el audifono
   teclas24.py analiza CARPETA
   teclas24.py prueba CARPETA           fabrica una grabacion con fallas puestas, para probar analiza
 
@@ -100,25 +101,34 @@ def graba(a):
         E = [Entrada(sd, e.dev, 2), Entrada(sd, mic, 1)]
         for q in E:
             q.st.start()
-        p = subprocess.Popen(["afplay", os.path.join(a.salida, "tics.wav")])
+        p = None if a.midi else subprocess.Popen(["afplay", os.path.join(a.salida, "tics.wav")])
         t0 = time.perf_counter()
         # (leer las marcas solo 1,2 s despues de cada nota de control o de la primera: ahi no se guarda nada)
         cosas = [(s, "cambio", 5 if k % 2 == 0 else 3) for k, s in enumerate(cambios)]
+        golpes, dif_reloj = [], None
+        if a.midi:                                          # (la hora de CoreAudio y la de perf_counter, juntas)
+            dif_reloj = float(np.median([E[0].st.time - time.perf_counter() for _ in range(21)]))
+            cosas += [q for s, _ in v for q in ((s, "nota", 1), (s + 0.2, "nota", 0))]
         cosas += [(s + 1.2, "lee", 0) for s, q in v if q == "P"] + [(v[-1][0] + 3, "lee", 0)]
         for s, k, x in sorted(cosas):
             time.sleep(max(0, t0 + s - time.perf_counter()))
             if k == "cambio":
                 e.manda("global", ["CH3", x])
+            elif k == "nota":
+                t.midi(0x90 if x else 0x80, 60, 100 * x)
+                if x:
+                    golpes.append(time.perf_counter() + dif_reloj)
             else:
                 marcas += G.marcas(t, (5, 6, 8, 9, 10))
                 G.tope0(t)
-        p.wait()
+        if p:
+            p.wait()
         for q in E:
             q.st.stop(), q.st.close()
         pon_wav(os.path.join(a.salida, "usb.wav"), E[0].fs, np.concatenate(E[0].b))
         pon_wav(os.path.join(a.salida, "mic.wav"), E[1].fs, np.concatenate(E[1].b))
         with open(os.path.join(a.salida, "registro.json"), "w") as f:
-            json.dump({"info": info["text"], "plan": v, "hora_usb": E[0].h, "hora_mic": E[1].h, "marcas": marcas,
+            json.dump({"info": info["text"], "plan": v, "hora_usb": E[0].h, "hora_mic": E[1].h, "marcas": marcas, "golpes": golpes,
                        "fallas": [q.fallas for q in E]}, f, indent=1)
     except (Exception, KeyboardInterrupt) as x:
         error = x
@@ -226,7 +236,7 @@ def analiza(d, borra=True):
         if que == "C":
             corre = c[0] - p - des
         a, b = p + des - 0.4, p + des + 0.5
-        gol = golpe(m, fm, a - dt, b - dt)
+        gol = reg["golpes"][k] - t00 - dt if reg.get("golpes") else golpe(m, fm, a - dt, b - dt)
         ton = tono(m, fm, f0, a - dt, b - dt)
         filas.append((k, que, c[0], gol and gol + dt, ton and ton + dt))
     C = [q for q in filas if q[1] == "C" and q[2] is not None and q[3] and q[4]]
@@ -248,6 +258,7 @@ def analiza(d, borra=True):
         par = [q for q in par if abs(q[1] - q[0] - o) < 0.05]
         if len(par) >= 5:
             recta = np.polyfit(*zip(*par), 1)
+    print("(el golpe, aqui: el envio de la nota por MIDI)\n" if reg.get("golpes") else "", end="")
     print("control: el sonido sale por el audifono a %.0f ms del golpe (de %.0f a %.0f); por USB, a %.0f" % (
         bm * 1000, min(q[4] - q[3] for q in C) * 1000, max(q[4] - q[3] for q in C) * 1000, bu * 1000))
     T3 = {"P": [], "C": []}
@@ -335,6 +346,7 @@ def main():
     g.add_argument("--port")
     g.add_argument("--audio", type=int)
     g.add_argument("--mic", type=int)
+    g.add_argument("--midi", action="store_true")
     g.add_argument("--ciclos", type=int, default=30)
     for k in ("analiza", "prueba"):
         s.add_parser(k).add_argument("carpeta")
