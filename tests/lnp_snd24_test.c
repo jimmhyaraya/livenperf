@@ -170,6 +170,44 @@ static void rev_in(void)                                /* the reverb's bus alon
             y[b * CTL + i] = wl[i];
     }
 }
+static void c_drive(void)                               /* DRIVE turned down fast under a chord: ten steps, 12 ms each */
+{
+    track_t *t = &trk[0];
+    int32_t d;
+    preset(t, nm), t->p[P_DIST] = 120;
+    t->p[P_DLY] = t->p[P_REV] = 0;
+    run(400), chord(t), run(E - 400u);
+    for (d = 110; d >= 30; d -= 10)
+        t->p[P_DIST] = (int16_t)d, run(16);
+    run(100);
+}
+static double first_note(const char *a, const char *b)  /* b's first note after a rang out, over the same one later: dB in 15 ms */
+{
+    double *r = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0), v;
+    if (!fork()) {
+        uint32_t i;
+        double p[2];
+        at = 0, host_tracks_init();
+        preset(&trk[0], a);
+        trk_note_on(&trk[0], 48, 100), run(300), trk_note_off(&trk[0], 48), run(2500);
+        change(&trk[0], b);
+        run(200);
+        for (i = 0; i < 2u; i++) {
+            uint32_t e = at, j;
+            p[i] = 1;
+            trk_note_on(&trk[0], 48, 100), run(20);
+            for (j = e * CTL; j < at * CTL; j++)
+                p[i] += (double)y[j] * y[j];
+            trk_note_off(&trk[0], 48), run(1400);
+        }
+        r[0] = 10 * log10(p[0] / p[1]);
+        _exit(0);
+    }
+    wait(0);
+    v = r[0];
+    munmap(r, 4096);
+    return v;
+}
 /* (Auditor) ACID, a note held at velocity v: dB of what is on its harmonics (4 bins each side of 16384) over all the rest */
 #define FN 16384u
 static double acid_clean(const char *name, uint32_t note, uint32_t v)
@@ -288,6 +326,20 @@ int main(void)
             }
             snprintf(m, sizeof m, "%s, notes 60 65 at 100 127: %.0f dB on the note over all else", ENG_ACID.presets[p2].name, w);
             check(w > 9, m);
+        }
+    }
+    {   /* (QA; 839c4ade .. 0637d4ec: TINE EP 1266 for 258, WARM PAD 1016 for 250; 3.5 dB here, up to 14) */
+        static const char *const D[3] = {"TINE EP", "WARM PAD", "SUPERSAW"};
+        static const char *const N[3][2] = {{"ACID DEEP", "ACID HARD"}, {"ACID HARD", "ACID DEEP"}, {"SUB BASS", "WARM PAD"}};
+        for (i = 0; i < 3u; i++) {
+            e = (uint32_t)go(c_drive, D[i], 0), a = d2(e, e + 160u), b = d2(e - 200u, e);
+            snprintf(m, sizeof m, "%s, DRIVE turned down fast: step %d, its own %d", D[i], a, b);
+            check(a <= 2 * b + 40, m);
+        }
+        for (i = 0; i < 3u; i++) {
+            double w = first_note(N[i][0], N[i][1]);
+            snprintf(m, sizeof m, "%s's first note after %s: %.1f dB over its next one", N[i][1], N[i][0], w);
+            check(fabs(w) < 1.5, m);
         }
     }
     printf("snd24: %d failed\n", fails);
