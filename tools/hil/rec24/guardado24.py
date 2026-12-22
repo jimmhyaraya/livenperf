@@ -41,17 +41,17 @@ def vuelve(x, fs, r, tope=700):
     return None if k and j >= len(b) else (v + (s[0] if len(s) else n) - r) * 1000 / fs
 
 
-def clase(x, Y, fs, r, r2, n0, n2):
-    """(clase, perdido, edad que calza, r de falta audio, r de tarde). r y r2: envio real de la nota y de la que sigue; n0, n2: el del guion"""
+def clase(x, Y, fs, r, r2, n0, n2, dura):
+    """(clase, perdido, edad que calza, r de falta audio, r de tarde). dura: ms que se mantiene la nota; r y r2: envio real de la nota y de la que sigue; n0, n2: el del guion"""
     ms = lambda t: int(t * fs / 1000)
-    d = vuelve(x, fs, r)
+    d = vuelve(x, fs, r, int(min(700, dura - 10)))        # (soltada, el silencio ya no es una falla)
     if d is None:
-        return "no se decide", 700.0, 0.0, 0.0, 0.0
+        return "no se decide", float(dura), 0.0, 0.0, 0.0
     lat = max((mejor(x[r2 + ms(80):r2 + ms(160)], y, n2, n2 + ms(80)) for y in Y), key=lambda q: q[0])
     lat = 80 - (lat[1] - n2) * 1000 / fs
     if d - lat < 25:
         return "a tiempo", d - lat, 0.0, 0.0, 0.0
-    v, w = r + ms(d) + ms(1), ms(120)                       # (la fase de las voces cambia en cada pasada: contra todas las REF)
+    v, w = r + ms(d) + ms(1), ms(min(120, max(30, dura - d)))                       # (la fase de las voces cambia en cada pasada: contra todas las REF)
     falta = max(mejor(x[v:v + w], y, n0 + ms(d - lat - 7), n0 + ms(d - lat + 9))[0] for y in Y)
     tarde, i = max((mejor(x[v:v + w], y, n0 - ms(3), n0 + ms(12)) for y in Y), key=lambda q: q[0])
     q = "no se decide" if max(falta, tarde) < 0.9 or abs(falta - tarde) < 0.02 else "FALTA AUDIO" if falta > tarde else "TARDE"
@@ -64,7 +64,7 @@ def eventos(ref, c):
 
 
 def pausas(ev):
-    """(indice de la nota, el de la siguiente, pausa, hubo cambio de ajuste)"""
+    """(indice de la nota, el de la siguiente, pausa, hubo cambio de ajuste, ms que se mantiene)"""
     off, cambio, v = None, False, []
     on = [i for i, q in enumerate(ev) if q[1] == "note_on"]
     for i, (t, k, d) in enumerate(ev):
@@ -75,7 +75,8 @@ def pausas(ev):
         elif k == "note_on":
             s = [j for j in on if j > i]
             if off is not None and t - off >= 2800 and s:
-                v.append((i, s[0], t - off, cambio))
+                suelta = next(q[0] for q in ev[i:] if q[1] == "note_off")
+                v.append((i, s[0], t - off, cambio, suelta - t))
             cambio = False
     return v
 
@@ -99,8 +100,8 @@ def main(a):
         Y = [pone(*lee(os.path.join(r, "ref", c["id"] + ".s16")), fs) for r in refs]
         ev, re = eventos(refs[0], c["id"]), c["reales_ms"]
         ms = lambda t: int(t * fs / 1000)
-        for i, s, h, cambio in pausas(ev):
-            q = clase(x, Y, fs, ms(re[i]), ms(re[s]), ms(ev[i][0]), ms(ev[s][0]))
+        for i, s, h, cambio, dura in pausas(ev):
+            q = clase(x, Y, fs, ms(re[i]), ms(re[s]), ms(ev[i][0]), ms(ev[s][0]), dura)
             v.append((h, cambio) + q[:2])
             print("%s %-24s pausa %4.0f %s %-13s %4.0f ms  (falta %.3f, tarde %.3f)" % (
                 c["id"], c["nombre"], h, "ajuste" if cambio else "      ", q[0], q[1], q[3], q[4]))
@@ -123,7 +124,7 @@ def prueba(a):
         c = os.path.basename(f)[:3]
         y, z = [pone(*lee(os.path.join(r, "ref", c + ".s16")), fs) for r in a]
         ev = eventos(a[0], c)
-        for i, s, h, _ in pausas(ev):
+        for i, s, h, _, dura in pausas(ev):
             for falla in CLASES[:3]:
                 r, r2 = ms(ev[i][0] + 5), ms(ev[s][0] + 6)
                 lat, p = ms(azar.uniform(5, 35)), ms(azar.uniform(40, 270))
@@ -131,10 +132,10 @@ def prueba(a):
                 x[:len(z)] += azar.normal(0, 2e-5, len(z))
                 n0 = ms(ev[i][0])
                 if falla == "TARDE":
-                    x[r + lat + p:r + ms(850)] = z[n0:n0 + ms(850) - lat - p]
+                    x[r + lat + p:r + ms(dura - 50)] = z[n0:n0 + ms(dura - 50) - lat - p]
                 if falla != "a tiempo":
                     x[r - ms(100):r + lat + p] = 0
-                q = clase(x, [y], fs, r, r2, n0, ms(ev[s][0]))
+                q = clase(x, [y], fs, r, r2, n0, ms(ev[s][0]), dura)
                 T[falla, q[0]] = T.get((falla, q[0]), 0) + 1
                 if q[0] != falla:
                     print(c, "pausa", h, falla, "->", q[0], "perdido %.0f (puesto %.0f) falta %.3f tarde %.3f" % (q[1], p * 1000 / fs, q[3], q[4]))
