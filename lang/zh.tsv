@@ -663,3 +663,69 @@ SUSTAIN@KEY	延音	?
 NEXT BANK	下一音色组	?
 COPIED TO USB	已复制到 USB	?
 USB COPY FAILED, CARD OK	USB 复制失败, 存储卡正常	?
+MY KIT %s	我的鼓组 %1	?
+SOUND@KIT	音色	?
+MORE	更多	?
+EDIT@KIT	编辑	?
+COPY	复制	?
+DELETE	删除	?
+USED IN %d BANKS	用于%1个音色组	?
+USED IN %d BANK	用于%1个音色组	?
+K%d EMPTY	K%1 空	?
+KNOB 4: NAME COPY DELETE	{KNOB 4}: 名称 复制 删除	?
+THIS BANK ADDS TUNE %s	此音色组另加 TUNE %1	?
+THIS BANK ADDS DECAY %s	此音色组另加 DECAY %1	?
+THE KIT ITSELF: ALL ITS BANKS	鼓组本身: 影响所有使用它的音色组	?
+TURN BACK FOR %s	往回转: %1	?
+ENTER: EDIT THIS KIT	{ENTER}: 编辑此鼓组	?
+ENTER: COPY TO EDIT	{ENTER}: 复制后编辑	?
+ENTER: COPY TO KEEP IT	{ENTER}: 复制以保留	?
+NOT IN LIST	不在列表中	?
+WAS %s	原为 %1	?
+PLAYS %s	播放 %1	?
+KIT NAME	鼓组名称	?
+K%d ALWAYS SHOWS WITH IT	K%1 始终一起显示	?
+COPY KIT %s?	复制鼓组 %1?	?
+COPY %s?	复制 %1?	?
+DELETE %s?	删除 %1?	?
+%s LEAVES?	移除 %1?	?
+16 KITS FULL	16个鼓组已满	?
+%s STAYS AS IT IS	%1 保持不变	?
+THIS BANK USES THE COPY	此音色组使用副本	?
+%d OF 16 FREE	16个中剩余%1个	?
+COPY AND EDIT	复制并编辑	?
+DELETE ONE FIRST:	请先删除一个:	?
+IN ITS PAGE, MORE	在其页面的“更多”中	?
+NO BANK USES IT	没有音色组使用它	?
+AND %d MORE	另有%1个	?
+IT WILL PLAY %s	将改用 %1	?
+THEY WILL PLAY %s	将改用 %1	?
+SOUND WILL CHANGE	声音会改变	?
+THE BANK WILL PLAY %s	音色组将使用 %1	?
+%s IS NOT IN THE LIST	%1 不在列表中	?
+SAVE THE BANK	保存音色组	?
+NOT SAVED: BANK+PRESET+KIT	未保存: 音色组+预设+鼓组	?
+NOT SAVED: BANK + KIT	未保存: 音色组+鼓组	?
+NOT SAVED: BANK + PRESET	未保存: 音色组+预设	?
+SAVE KEEPS THE BANK ONLY	“保存”仅保存音色组	?
+KIT NOT SAVED: AGAIN	鼓组未保存: 再按一次	?
+PRESET NOT SAVED: AGAIN	预设未保存: 再按一次	?
+KIT EDIT NOT KEPT	鼓组编辑未保留	?
+PRESET EDIT NOT KEPT	预设编辑未保留	?
+KIT SAVE FAILED	鼓组保存失败	?
+KIT NOT SAVED	鼓组未保存	?
+SHOW: KIT NOT SAVED	SHOW: 鼓组未保存	?
+KIT + GROOVE SAVED	鼓组和律动已保存	?
+KIT SAVED: %s	鼓组已保存: %1	?
+STOP TO COPY	停止后才能复制	?
+STOP TO DELETE	停止后才能删除	?
+COPY FAILED	复制失败	?
+KIT DELETED	鼓组已删除	?
+NO KIT HERE	此处没有鼓组	?
+SYN: NO COPY	SYN: 不能复制	?
+SAMPLES: NOT YET	采样: 暂不支持	?
+BANK PLAYS %s	音色组使用 %1	?
+BANKS PLAY %s	音色组使用 %1	?
+AGAIN: CLEAR, %d BANKS	再按一次: 清空 (%1个音色组)	?
+AGAIN: CLEAR, %d BANK	再按一次: 清空 (%1个音色组)	?
+AUTO SAVE FAILED	自动保存失败	?

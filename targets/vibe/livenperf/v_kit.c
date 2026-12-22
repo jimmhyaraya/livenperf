@@ -234,3 +234,14 @@ static void vt_q_draw(void)
     vn_keys_draw(vt_q_keys(), (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
     vn_msg();
 }
+#ifdef LG_LOG                                      /* (targets/i18n/tests/kits.mjs) the bank stored with factory kit k, a hidden one */
+__attribute__((export_name("lg_test_hidden"))) void lg_test_hidden(void)
+{
+    uint32_t k;
+    for (k = 0; k < 32u && ((LNP_KIT_SHOWN >> k) & 1u); k++)
+        ;
+    TDRUM->p[P_E0] = (int16_t)(DRUM_SAMPLED + k);
+    (void)lnp_put(lnp_cur, 1);
+    lnp_load_now(lnp_cur);
+}
+#endif

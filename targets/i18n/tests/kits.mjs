@@ -71,7 +71,6 @@ btn(B.F4);
 ok(has('KIT NAME') && has('DONE'), 'the key NAME');
 for (const [x, y] of [[20, 80], [60, 80], [100, 80]]) touch(x, y);
 shot('name');
-console.log('     ' + texts().join(' | '));
 btn(B.ENTER);
 ok(has('KNOB 4: NAME COPY DELETE'), 'ENTER: the name kept, MORE');
 btn(B.DATA, 1.2); run(0.2);
@@ -83,7 +82,27 @@ btn(B.RETURN);
 ok(has('MY KIT K1'), 'RETURN: no');
 btn(B.F5); ok(has(/^COPY K1\?$/), 'the key COPY asks'); shot('copy-mine'); btn(B.ENTER);
 ok(has('MY KIT K2'), 'the copy, K2');
-knob(3, 1); btn(B.RETURN, 3.4); run(0.3); shot('show'); console.log('     ' + texts().join(' | '));
-btn(B.RETURN); run(0.5); console.log('     ' + texts().join(' | '));
+knob(3, 1); btn(B.RETURN, 3.4); run(0.3); shot('show'); btn(B.RETURN); run(0.5); btn(B.RETURN); toKit(); knob(3, 1);                          // (what the bank adds; then 16 kits)
+btn(B.SEQ); const drum = () => has('TUNE, DECAY: THIS BANK');
+for (let i = 0; i < 6 && !drum(); i++) btn(B.SEQ);
+if (!drum()) { btn(B.RETURN); for (let i = 0; i < 6 && !drum(); i++) touch(298, 54); }
+ok(drum(), 'DRUM: the bank\'s own TUNE, DECAY'); knob(2, 3); knob(3, -2); shot('drum');
+touch(214, 54); shot('kit-tuned');
+if (has(/^ENTER: EDIT/)) btn(B.ENTER);
+ok(has(/^THIS BANK ADDS TUNE \+3 DECAY -2$/), 'in the kit: what the bank adds'); shot('bank-adds');
+for (let i = 0; i < 18 && !has('16 KITS FULL'); i++) { if (has(/^MY KIT/)) touch(130, 54); btn(B.F5); if (!has('16 KITS FULL')) btn(B.ENTER); if (has('KIT NOT SAVED: AGAIN')) btn(B.ENTER); }
+ok(has('16 KITS FULL'), 'the 17th copy: full'); shot('full');
+touch(240, 240); ok(has(/^MY KIT/), 'BACK');
+btn(B.F6); btn(B.ENTER); run(0.2);
+ok(has('KIT DELETED'), 'deleted'); shot('deleted');
+run(4); btn(B.RETURN); run(0.3); e.lg_test_hidden(); run(1); toKit();
+ok(has('NOT IN LIST') && has('ENTER: COPY TO KEEP IT'), 'a bank of a hidden kit'); shot('hidden');
+knob(1, 1);
+ok(has(/^WAS /) && has(/^TURN BACK FOR /), 'turned away from it'); shot('hidden-was');
+btn(B.DATA, 1.2); run(0.2);
+ok(has(/ LEAVES\?$/) && has(/ IS NOT IN THE LIST$/), 'the bank saved: the kit leaves?'); shot('leaves');
+btn(B.RETURN); ok(has(/^WAS /), 'RETURN: not saved');
+btn(B.DATA, 1.2); touch(100, 240); run(0.2);
+ok(has('BANK SAVED'), 'a touch on SAVE THE BANK');
 console.log(fails ? `kits: ${fails} FAILED` : 'kits: PASSED');
 process.exit(fails ? 1 : 0);

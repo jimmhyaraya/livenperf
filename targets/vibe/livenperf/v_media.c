@@ -3877,6 +3877,18 @@ static void vx_poll(void)                          /* each frame (and on READY):
  * B1.., backup B, restore A, backup C (C = A: the restore put everything back). Logs "media: ..." lines. */
 static uint32_t vm_t_step, vm_t_wait;
 static char vm_t_src[64], vm_t_a[VIBE_MEDIA_PATH];
+static void vm_t_kit(const char *nm, uint32_t from)   /* (2.5) K1 */
+{
+    uint32_t i;
+    memset(lnp_ukt[0], 0, LNP_UKT_SZ);
+    lnp_ukt[0][0] = LNP_UKT_USED, lnp_ukt[0][1] = (uint8_t)from, lnp_ukt[0][2] = LNP_UKT_VER;
+    for (i = 0; i < 8u && nm[i]; i++)
+        lnp_ukt[0][LNP_UKT_NAME + i] = (uint8_t)nm[i];
+    for (i = 0; i < DRUM_LANES; i++)
+        lnp_ukt[0][LNP_UKT_DR + 3u * i] = (uint8_t)from;
+    lnp_ukt_fix(lnp_ukt[0]);
+    settings_save();
+}
 static void vm_selftest(void)
 {
     char buf[512], p[VIBE_MEDIA_PATH];
@@ -3925,6 +3937,7 @@ static void vm_selftest(void)
         vm_t_step = 3;
         break;
     case 3:                                        /* backup A */
+        vm_t_kit("KITA", 3);
         v_media_backup();
         vm_t_step = 4;
         break;
@@ -3942,6 +3955,7 @@ static void vm_selftest(void)
         vm_t_step = 6;
         break;
     case 6:                                        /* backup B, restore A, backup C (= A) */
+        vm_t_kit("KITB", 5);
         v_media_backup();
         vm_t_step = 7;
         break;

@@ -663,3 +663,69 @@ SUSTAIN@KEY	서스테인	?
 NEXT BANK	다음 뱅크	?
 COPIED TO USB	USB에 복사됨	?
 USB COPY FAILED, CARD OK	USB 복사 실패, 카드는 정상	?
+MY KIT %s	내 킷 %1	?
+SOUND@KIT	사운드	?
+MORE	더 보기	?
+EDIT@KIT	편집	?
+COPY	복사	?
+DELETE	삭제	?
+USED IN %d BANKS	뱅크 %1개에서 사용	?
+USED IN %d BANK	뱅크 %1개에서 사용	?
+K%d EMPTY	K%1 비어 있음	?
+KNOB 4: NAME COPY DELETE	{KNOB 4}: 이름 복사 삭제	?
+THIS BANK ADDS TUNE %s	이 뱅크 추가: TUNE %1	?
+THIS BANK ADDS DECAY %s	이 뱅크 추가: DECAY %1	?
+THE KIT ITSELF: ALL ITS BANKS	킷 자체: 쓰는 모든 뱅크에 적용	?
+TURN BACK FOR %s	되돌리면 %1	?
+ENTER: EDIT THIS KIT	{ENTER}: 이 킷 편집	?
+ENTER: COPY TO EDIT	{ENTER}: 복사하여 편집	?
+ENTER: COPY TO KEEP IT	{ENTER}: 복사하여 보관	?
+NOT IN LIST	목록에 없음	?
+WAS %s	이전: %1	?
+PLAYS %s	재생: %1	?
+KIT NAME	킷 이름	?
+K%d ALWAYS SHOWS WITH IT	K%1 항상 함께 표시	?
+COPY KIT %s?	킷 %1 복사?	?
+COPY %s?	%1 복사?	?
+DELETE %s?	%1 삭제?	?
+%s LEAVES?	%1 목록에서 뺄까요?	?
+16 KITS FULL	킷 16개 가득 참	?
+%s STAYS AS IT IS	%1 그대로 유지	?
+THIS BANK USES THE COPY	이 뱅크는 복사본 사용	?
+%d OF 16 FREE	16개 중 %1개 비어 있음	?
+COPY AND EDIT	복사하여 편집	?
+DELETE ONE FIRST:	먼저 하나 삭제:	?
+IN ITS PAGE, MORE	해당 페이지의 더 보기에서	?
+NO BANK USES IT	사용하는 뱅크 없음	?
+AND %d MORE	외 %1개	?
+IT WILL PLAY %s	%1 소리로 재생됩니다	?
+THEY WILL PLAY %s	%1 소리로 재생됩니다	?
+SOUND WILL CHANGE	소리가 바뀝니다	?
+THE BANK WILL PLAY %s	뱅크가 %1 소리로 재생됩니다	?
+%s IS NOT IN THE LIST	%1 목록에 없음	?
+SAVE THE BANK	뱅크 저장	?
+NOT SAVED: BANK+PRESET+KIT	저장 안 됨: 뱅크+프리셋+킷	?
+NOT SAVED: BANK + KIT	저장 안 됨: 뱅크+킷	?
+NOT SAVED: BANK + PRESET	저장 안 됨: 뱅크+프리셋	?
+SAVE KEEPS THE BANK ONLY	저장은 뱅크만 저장합니다	?
+KIT NOT SAVED: AGAIN	킷 저장 안 됨: 한 번 더	?
+PRESET NOT SAVED: AGAIN	프리셋 저장 안 됨: 한 번 더	?
+KIT EDIT NOT KEPT	킷 편집이 저장되지 않음	?
+PRESET EDIT NOT KEPT	프리셋 편집이 저장되지 않음	?
+KIT SAVE FAILED	킷 저장 실패	?
+KIT NOT SAVED	킷 저장 안 됨	?
+SHOW: KIT NOT SAVED	SHOW: 킷 저장 안 됨	?
+KIT + GROOVE SAVED	킷 + 그루브 저장됨	?
+KIT SAVED: %s	킷 저장됨: %1	?
+STOP TO COPY	복사하려면 정지	?
+STOP TO DELETE	삭제하려면 정지	?
+COPY FAILED	복사 실패	?
+KIT DELETED	킷 삭제됨	?
+NO KIT HERE	여기에 킷 없음	?
+SYN: NO COPY	SYN: 복사 불가	?
+SAMPLES: NOT YET	샘플: 아직 지원 안 함	?
+BANK PLAYS %s	뱅크 재생: %1	?
+BANKS PLAY %s	뱅크 재생: %1	?
+AGAIN: CLEAR, %d BANKS	한 번 더: 비우기 (뱅크 %1개)	?
+AGAIN: CLEAR, %d BANK	한 번 더: 비우기 (뱅크 %1개)	?
+AUTO SAVE FAILED	자동 저장 실패	?
