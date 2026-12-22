@@ -9,7 +9,7 @@ ZIG="${ZIG:-zig}"; OUT="${1:-build/vibe/livenperf-launchkey.html}"; D=targets/li
 [ -f build/vibe/livenperf.wasm ] || { echo "ctlr page: run tools/build_vibe.sh first"; exit 1; }
 export ZIG_LOCAL_CACHE_DIR="$PWD/build/vibe/zig-cache" ZIG_GLOBAL_CACHE_DIR="$PWD/build/vibe/zig-cache"
 "$ZIG" cc -target wasm32-wasi -mexec-model=reactor -Os -Wall -Wextra -Werror -Wl,--strip-debug -o build/vibe/ctlr.wasm "$D/ctlr_wasm.c"
-python3 - "$D" "$OUT" "$(git describe --always --dirty 2>/dev/null || echo ?)" <<'P'
+python3 - "$D" "$OUT" "$(git describe --always --dirty --exclude "*" 2>/dev/null || echo ?)" <<'P'
 import base64, gzip, json, sys
 d, out, ver = sys.argv[1:]
 z = lambda f: base64.b64encode(gzip.compress(open(f, 'rb').read(), 9, mtime=0)).decode()

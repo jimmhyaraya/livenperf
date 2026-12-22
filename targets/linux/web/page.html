@@ -8,7 +8,7 @@
 h1{font-size:1.5rem;margin:0 0 .3rem}h2{font-size:1.1rem;margin:0 0 .5rem}p{margin:.4rem 0}.mut{color:var(--mut)}section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin:14px 0}
 button,select{font:inherit;color:inherit;background:var(--btn);border:1px solid var(--line);border-radius:8px;padding:.5em .9em;margin:3px 6px 3px 0;cursor:pointer}button.main{background:var(--ac);color:#fff;border-color:var(--ac)}button.on{outline:3px solid var(--ac)}
 canvas{display:block;width:100%;max-width:960px;background:#000;border-radius:8px;touch-action:none;cursor:pointer}#err{color:var(--bad);font-weight:600}#st{font-weight:600}
-table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.35em .6em .35em 0;border-bottom:1px solid var(--line);vertical-align:top}td:last-child{white-space:nowrap}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.35em .6em .35em 0;border-bottom:1px solid var(--line);vertical-align:top}#chk td:last-child{white-space:nowrap}
 textarea{width:100%;height:11em;font:13px/1.4 ui-monospace,monospace;background:var(--btn);color:inherit;border:1px solid var(--line);border-radius:8px;padding:8px}[hidden]{display:none!important}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 30px;align-items:start}
 </style></head><body><main>
@@ -18,11 +18,24 @@ textarea{width:100%;height:11em;font:13px/1.4 ui-monospace,monospace;background:
 <button class="main" id="go">Conectar y empezar</button><button id="alone">Abrir sin teclado</button><p class="mut">Chrome pide permiso para usar el teclado MIDI: acepta.</p></section>
 <p id="err" role="alert"></p>
 <div id="run" hidden>
-<section><p id="st" role="status"></p><canvas id="cv" width="480" height="320" aria-label="Pantalla de LIVEnPERF"></canvas><p class="mut">Es la pantalla de la caja: también responde al clic, como si la tocaras. Si parte con una guía, aprieta cualquier botón: esa guía nombra otros controles y cambia con los idiomas. <span id="last"></span></p></section>
-<section><h2>Qué hace cada control</h2><div class="two">
+<section><p id="st" role="status"></p><p id="au" hidden><b>Chrome detuvo el sonido.</b> <button class="main" id="wake">Reanudar el sonido</button></p><canvas id="cv" width="480" height="320" aria-label="Pantalla de LIVEnPERF"></canvas><p class="mut">Es la pantalla de la caja: también responde al clic, como si la tocaras. Si parte con una guía, aprieta cualquier botón: esa guía nombra otros controles y cambia con los idiomas. <span id="last"></span></p></section>
+<section><h2>Qué hace cada control</h2><p>Los pads parten en PADS: PRESETS: no suenan, eligen el preset. Para tocarlos, aprieta Function hasta que la pantalla del teclado diga PADS: PLAY.</p><div class="two">
 <table><tr><th>Perilla</th><th>Hace</th></tr><tr><td>1</td><td>Volumen general</td></tr><tr><td>2</td><td>Elegir en STAGE, SHOW y listas</td></tr><tr><td>3</td><td>Volumen del preset</td></tr><tr><td>4</td><td>Volumen de la batería</td></tr><tr><td>5 a 8</td><td>KNOB 1 a KNOB 4</td></tr></table>
-<table><tr><th>Botón del teclado</th><th>Función</th></tr>
-<tr><td>▲ ▼ junto a las perillas</td><td>HOME (3 s: SHOW), SAVE</td></tr><tr><td>▲ ▼ junto a los pads</td><td>EDIT, GLO</td></tr><tr><td>&gt; junto a los pads</td><td>ARP</td></tr><tr><td>Function</td><td>Modo de los pads</td></tr><tr><td>◄ ► de Track</td><td>Anterior, siguiente</td></tr><tr><td>Capture, Undo</td><td>FX, SEL</td></tr><tr><td>Quantise, Metronome</td><td>ENV, LFO</td></tr><tr><td>Loop</td><td>SEQ</td></tr><tr><td>Play, Record</td><td>PLAY, REC</td></tr><tr><td>Stop</td><td>Nada, por ahora</td></tr></table></div></section>
+<table><tr><th>Botón del teclado</th><th>Función</th><th>En SHOW</th></tr>
+<tr><td>▲ junto a las perillas</td><td>HOME. Mantener 3 s: SHOW</td><td>Orden de los bancos. 3 s: salir</td></tr>
+<tr><td>▼ junto a las perillas</td><td>SAVE</td><td>SHOW LOCK: no guarda</td></tr>
+<tr><td>▲ junto a los pads</td><td>EDIT</td><td>Cambia de banco</td></tr>
+<tr><td>▼ junto a los pads</td><td>GLO</td><td>Cambia de banco</td></tr>
+<tr><td>&gt; junto a los pads</td><td>ARP</td><td>LATCH</td></tr>
+<tr><td>Function</td><td>Modo de los pads</td><td>Modo de los pads</td></tr>
+<tr><td>◄ ► de Track</td><td>Anterior, siguiente</td><td>Anterior, siguiente</td></tr>
+<tr><td>Capture</td><td>FX</td><td>PUNCH</td></tr>
+<tr><td>Undo</td><td>SEL</td><td>DROP</td></tr>
+<tr><td>Quantise, Metronome</td><td>ENV, LFO</td><td>Cambian de banco</td></tr>
+<tr><td>Loop</td><td>SEQ</td><td>Silencia la batería</td></tr>
+<tr><td>Play</td><td>PLAY</td><td>PLAY</td></tr>
+<tr><td>Record</td><td>TAP: toques seguidos marcan el tempo. En SEQ, REC</td><td>TAP</td></tr>
+<tr><td>Stop</td><td>Nada: queda apagado</td><td>Nada</td></tr></table></div></section>
 <section><h2>Qué mirar</h2><table id="chk"></table>
 <p>Si los pads no toman color o los botones no cambian de brillo, prueba el otro método:</p>
 <p>Pads <button data-o="1" data-v="0" class="on">A, con presión</button><button data-o="1" data-v="1">B, color exacto</button></p>
@@ -33,7 +46,7 @@ textarea{width:100%;height:11em;font:13px/1.4 ui-monospace,monospace;background:
 'use strict';
 const WASM='@@WASM@@',CTLR='@@CTLR@@',WORKLET=@@WORKLET@@,BUILD='@@BUILD@@';
 const $=i=>document.getElementById(i),hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' '),err=t=>{$('err').textContent=t};
-const CHECKS=[['luces','Los 16 pads toman color y los botones se encienden en blanco'],['pantalla','La pantalla del teclado muestra el banco y el preset'],['valor','Al girar una perilla, la pantalla del teclado muestra su nombre y su valor'],['teclas','Las teclas suenan bien y sin demora'],['pads','Los pads responden y su luz cambia al tocarlos'],['perillas','Cada perilla cambia lo que dice la tabla'],['botones','Cada botón hace lo que dice la tabla'],['pegada','Ninguna nota queda sonando sola']];
+const CHECKS=[['luces','Los pads toman color y los botones se encienden en blanco, salvo Stop'],['pantalla','La pantalla del teclado muestra el banco y el preset'],['valor','Al girar una perilla, la pantalla del teclado muestra su nombre y su valor (la 2, el preset elegido)'],['teclas','Las teclas suenan bien y sin demora'],['pads','Los pads responden: en PADS: PRESETS eligen el preset, en PADS: PLAY suenan'],['perillas','Cada perilla cambia lo que dice la tabla'],['botones','Cada botón hace lo que dice la tabla, también en SHOW'],['pegada','Ninguna nota queda sonando sola']];
 const ans={},seen=new Map(),errs=[];let ctx=null,node=null,cw=null,mem=null,opt=0,midi=null,P=null,on=false,started=false,crashed='',nDev=0;
 const un=async s=>new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(s),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 /* what is saved: this browser's */
@@ -54,7 +67,9 @@ async function audio(){ctx=new AudioContext({sampleRate:48000,latencyHint:'inter
     else if(d.t==='sx'){for(const b of d.out){put(b);cw.cw_fw(b.length)}}
     else if(d.t==='store')keep(d.k,d.v);else if(d.t==='log'){if(errs.length<20&&/error|fail/i.test(d.s))errs.push(d.s)}
     else if(d.t==='request'){if(d.r===3)setTimeout(()=>location.reload(),800)}else if(d.t==='crash')dead(d.s)};
-  await ctx.resume()}
+  await Promise.race([ctx.resume(),new Promise(r=>setTimeout(r,3000))]);let last=-1;const look=()=>{if(!ctx||crashed)return;const t=ctx.currentTime,bad=ctx.state!=='running'||t===last;last=t;if(bad&&$('au').hidden){errs.push('el sonido se detuvo '+new Date().toLocaleTimeString('es-CL'));report()}$('au').hidden=!bad};
+  ctx.onstatechange=()=>{last=-1;look()};setInterval(look,2000)}
+$('wake').onclick=async()=>{try{await ctx.resume()}catch(e){err('Recarga la página: '+e.message)}};
 let wait=0;const dead=s=>{crashed=s;err('LIVEnPERF se detuvo: '+s+'. Copia el resultado y recarga la página.');report()};
 /* the keyboard */
 const L=x=>/launchkey/i.test(x.name||'')&&x.state==='connected',W=x=>/daw/i.test(x.name);
@@ -83,7 +98,7 @@ c.onpointerdown=e=>{if(dn)return;dn=1;c.setPointerCapture(e.pointerId);t(e,0)};c
 document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{opt=opt&~+b.dataset.o|+b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(P){cw.cw_close(0);cw.cw_open(opt,0,now())}report()});
 /* what Jim answers, and the text to paste */
 $('chk').append(...CHECKS.map(([k,t])=>{const r=document.createElement('tr'),a=document.createElement('td'),b=document.createElement('td');a.textContent=t;for(const v of['Bien','Falla']){const x=document.createElement('button');x.textContent=v;x.setAttribute('aria-pressed','false');x.onclick=()=>{ans[k]=v;for(const y of b.children){y.classList.toggle('on',y===x);y.setAttribute('aria-pressed',y===x)}report()};b.append(x)}r.append(a,b);return r}));
-function report(){const l=['LIVEnPERF CON EL LAUNCHKEY, '+new Date().toLocaleString('es-CL'),'Versión: '+BUILD,'Teclado: '+(P?[P.id.name,P.ik.name].join(' | '):'no conectado'),'Pads: '+(opt&1?'B':'A')+', luz de los botones: '+(opt&2?'B':'A')];
+function report(){const l=['LIVEnPERF CON EL LAUNCHKEY, '+new Date().toLocaleString('es-CL'),'Compilación: '+BUILD,'Teclado: '+(P?[P.id.name,P.ik.name].join(' | '):'no conectado'),'Pads: '+(opt&1?'B':'A')+', luz de los botones: '+(opt&2?'B':'A')];
   if(ctx)l.push('Audio: '+ctx.sampleRate+' Hz, demora de salida '+Math.round(((ctx.baseLatency||0)+(ctx.outputLatency||0))*1000)+' ms');l.push('LIVEnPERF y el teclado se hablan: '+(cw&&P&&cw.cw_hosted()?'sí':'no')+', '+nDev+' mensajes al teclado','');
   for(const[k,t]of CHECKS)l.push((ans[k]||'SIN PROBAR').toUpperCase().padEnd(11)+t);l.push('','Problemas: '+(crashed?'se detuvo ('+crashed+'); ':'')+(errs.join('; ')||'ninguno'),'Mensajes recibidos: '+([...seen].sort().map(([k,n])=>k+' x'+n).join(', ')||'ninguno'));$('out').value=l.join('\n')}
 $('copy').onclick=async()=>{report();const o=$('out'),b=$('copy');try{await navigator.clipboard.writeText(o.value)}catch(e){o.select();document.execCommand('copy')}b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar el resultado',1500)};

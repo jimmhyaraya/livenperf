@@ -44,8 +44,9 @@ let bad = 0; const ok = (c, t, x = '') => { if (!c) bad++; console.log((c ? 'ok 
   await em('k', [0x90, 64, 100]); await p.evaluate(() => __d.state('disconnected')); await W(2600); ok(/No se ve/.test(await p.textContent('#st')), 'unplugged: said'); await p.evaluate(() => { __d.sent = []; __d.state('connected'); }); await W(1200);
   l = await sent(); ok(/Conectado/.test(await p.textContent('#st')) && l[0] && l[0][1][0] === 0x9F, 'plugged again: all back');
   await p.evaluate(() => { __d.peak = 0; }); await W(300); ok((await p.evaluate(() => __d.peak)) < 0.01, 'the key held when it went is not left sounding', String(await p.evaluate(() => __d.peak)));
-  await p.locator('#chk button').filter({ hasText: 'Bien' }).first().click(); const rep = await p.inputValue('#out'); ok(/BIEN +Los 16/.test(rep) && /se hablan: sí/.test(rep) && /DAW bf 55 x6/.test(rep), 'the report', rep);
-  ok(!/se detuvo/.test(rep), 'no crash');
+  await p.locator('#chk button').filter({ hasText: 'Bien' }).first().click(); const rep = await p.inputValue('#out'); ok(/BIEN +Los pads/.test(rep) && /se hablan: sí/.test(rep) && /DAW bf 55 x6/.test(rep), 'the report', rep);
+  ok(!/se detuvo/.test(rep), 'no crash, no silence');
+  await p.evaluate(() => ctx.suspend()); await W(2500); ok(await p.isVisible('#wake') && /el sonido se detuvo/.test(await p.inputValue('#out')), 'Chrome stops the sound: said, and in the report'); await p.click('#wake'); await W(2500); ok(!(await p.isVisible('#wake')), 'and it goes on');
   const n = await p.evaluate(() => new Promise((r) => { const q = indexedDB.open('livenperf-launchkey', 1); q.onsuccess = () => { const c = q.result.transaction('f').objectStore('f').count(); c.onsuccess = () => { q.result.close(); r(c.result); }; }; })); ok(n > 0, 'saved in the browser: ' + n);
   await p.evaluate(() => { __d.sent = []; dispatchEvent(new Event('pagehide')); }); l = await sent(); ok(l.length && l[l.length - 1][1].join() === '159,12,0', 'on leaving, the keyboard goes back to its own mode');
   await p.reload(); await p.click('#go'); await p.waitForSelector('#run:not([hidden])'); await W(1500); ok(!(await p.textContent('#err')), 'opens again with what was saved');
