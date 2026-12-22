@@ -113,10 +113,11 @@ const is22 = () => relOf() >= 22;
 const is24 = () => relOf() >= 24;
 const ORDER = {
   en: [[/\bBank list\b/g, "Bank order"], [/\bbank list\b/g, "bank order"], [/\bBANK LIST\b/g, "BANK ORDER"],
-    [/\b(reads|keeps) the set\b/g, "$1 the bank order"], [/\bthen the set\b/g, "then the bank order"], [/\bbanks and set\b/g, "banks and bank order"], [/\bset file\b/g, "banks file"], [/^set place\b/, "bank order place"], [/\(Set tab >/g, "(Banks tab >"], [/\bGoes back to the set\b/g, "Goes back to the banks"]],
+    [/\b(reads|keeps) the set\b/g, "$1 the bank order"], [/\bthen the set\b/g, "then the bank order"], [/\bbanks and set\b/g, "banks and bank order"], [/\bset file\b/g, "banks file"], [/^set place\b/, "bank order place"], [/\(Set tab >/g, "(Banks tab >"], [/\bGoes back to the set\b/g, "Goes back to the banks"],
+    [/\bbanks, parts and grooves\b/g, "banks and grooves"], [/\(parts, grooves/g, "(grooves"], [/, (S01|B01)\.\.\. or B01\.\.\. in Banks mode/g, ", from B01"], [/\bbank, (sound|preset) or bank\b/g, "bank or preset"], [/ "\(copy\)" \(units before 1\.1 only\).*$/, ""]],
   es: [[/\bde la lista de bancos\b/g, "del orden de bancos"], [/\bDe la lista de bancos\b/g, "Del orden de bancos"], [/\b([Ll])a lista de bancos\b/g, (m, c) => c + "a" === "La" ? "El orden de bancos" : "el orden de bancos"],
     [/\b([Uu])na lista de bancos\b/g, (m, c) => (c === "U" ? "Un" : "un") + " orden de bancos"], [/\b[Ll]ista de bancos\b/g, (m) => (m[0] === "L" ? "Orden de bancos" : "orden de bancos")], [/\bLISTA DE BANCOS\b/g, "ORDEN DE BANCOS"],
-    [/\blee el set\b/g, "lee el orden de bancos"], [/\bdespués el set\b/g, "después el orden de bancos"], [/\bGuardar set en archivo deja el set\b/g, "Guardar archivo deja el orden de bancos"], [/\bbancos y su set\b/g, "bancos y su orden"], [/\barchivo de set\b/g, "archivo de bancos"], [/^lugar del set\b/, "lugar del orden de bancos"], [/\(pestaña Set >/g, "(pestaña Bancos >"], [/\bVuelve al set\b/g, "Vuelve a los bancos"]],
+    [/\blee el set\b/g, "lee el orden de bancos"], [/\bdespués el set\b/g, "después el orden de bancos"], [/\bGuardar set en archivo deja el set\b/g, "Guardar archivo deja el orden de bancos"], [/\bbancos y su set\b/g, "bancos y su orden"], [/\barchivo de set\b/g, "archivo de bancos"], [/^lugar del set\b/, "lugar del orden de bancos"], [/\(pestaña Set >/g, "(pestaña Bancos >"], [/\bVuelve al set\b/g, "Vuelve a los bancos"], [/ "\(copia\)" \(solo equipos anteriores a 1\.1\).*$/, ""]],
 };
 // (2.2 on) the texts that called the bank order "the set": as the unit says it. By key, whole: "set" is also a verb and a set of samples
 const ORDER_STR = {
@@ -133,6 +134,13 @@ const ORDER_STR = {
     uToNoSong: "Aún no hay bancos: crea uno en la pestaña Bancos.", setRemoved: "{name} salió del orden de bancos.",
     tipTabSet: "Tus bancos, el orden en que los tocas (orden de bancos) y los presets y la batería de cada uno.", tipSave: "Guarda los bancos y el orden de bancos que ves aquí en un archivo .json en este computador, para seguir después o compartirlos. No lleva presets, samples ni ajustes: para todo, usa Respaldo." },
 };
+// (2.2 on, es) what agreed with "canción" and is not beside the word: by phrase, after the words are changed
+const AGREE_ES = [["Banco nueva", "Banco nuevo"], ["banco pedida", "banco pedido"], ["en que las tocas", "en que los tocas"], ["de cada una", "de cada uno"], ["todas los bancos", "todos los bancos"], ["Las otros bancos", "Los otros bancos"],
+  ["las otros bancos", "los otros bancos"], ["Esa banco", "Ese banco"], ["esa banco", "ese banco"], ["guardada por un LIVEnPERF", "guardado por un LIVEnPERF"], ["y la saca del", "y lo saca del"], ["X la saca", "X lo saca"], ["la trae de vuelta", "lo trae de vuelta"], ["una versión de ella", "una versión de él"],
+  ["diferenciarlas", "diferenciarlos"], ["(0 = la primera)", "(0 = el primero)"], ["para editarla", "para editarlo"], ["Arrástrala", "Arrástralo"], ["marca las que están en", "marca los que están en"], ["crea una ahí", "crea uno ahí"], ["y la abre", "y lo abre"], ["tenías elegida", "tenías elegido"], ["batería de la que", "batería del que"],
+  ["El equipo la recibe", "El equipo lo recibe"], ["a otras. 1)", "a otros. 1)"], ["todas las demás con contenido", "todos los demás con contenido"], ["bancos marcadas", "bancos marcados"], ["una puede usar un kit de rock y la siguiente", "uno puede usar un kit de rock y el siguiente"],
+  ["después de la siguiente", "después del siguiente"], ["Deshacer la devuelve", "Deshacer lo devuelve"], ["Elige otra para soltar presets en ella", "Elige otro para soltar presets en él"], ["(su preset o preset USER)", "(de fábrica o USER)"], ["este preset o preset USER", "este preset"], ["otro preset o preset USER", "otro preset"],
+  ["(hasta 27, B01... o B01... en modo Bancos)", "(hasta 27, desde B01)"], ["los bancos, partes y grooves", "los bancos y grooves"], ["(partes, grooves", "(grooves"], ["banco, preset o banco", "banco o preset"]];
 const PED24 = { "PART#": "BANK#" }, PED21 = { "SONG-": "BANK-", "SONG+": "BANK+", "SND-": "PRST-", "SND+": "PRST+" }, PADS21 = { SOUNDS: "PRESETS", "SONG+TRACKS": "BANKS" };
 const PW = {
   en: [[/\bSounds\b/g, "Presets"], [/\bsounds\b/g, "presets"], [/\bSOUNDS\b/g, "PRESETS"], [/\bSound\b/g, "Preset"], [/\bsound\b/g, "preset"], [/\bSOUND\b/g, "PRESET"]],
@@ -146,7 +154,9 @@ function presetWords(s) {
   if (Array.isArray(s)) return s.map(presetWords);
   if (s && typeof s === "object") return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, presetWords(v)]));   // (pedHelp: {action: text})
   if (typeof s !== "string") return s;
-  return s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
+  s = s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
+  if (lang === "es" && is22()) for (const [a, b] of AGREE_ES) s = s.replaceAll(a, b);
+  return s;
 }
 function bankWords(s) {
   if (names !== "banks" && !is21()) return presetWords(s);
@@ -319,7 +329,7 @@ async function connect(how) {
     const demoFw = new URLSearchParams(location.search).get("fw") || "2.4";   // (the demo is the published firmware; ?demo&fw=0.9 and on: an older one)
     const demo2 = parseFloat(demoFw) >= 2.4;                  // (its engines and preset names are the firmware's)
     dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn wait"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["2.4", "1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2"].includes(demoFw), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5, "2.4": 5 }[demoFw] || 0, vel: ["2.0", "2.1", "2.2", "2.4"].includes(demoFw), engines: new URLSearchParams(location.search).get("engines") || (demo2 ? "all" : null), presets: demo2 ? DEMO_PRESETS : null });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
-    if (how === "demo" && demoFw === "2.4") dev.id = { text: "FM-1_567240", model: "FM-1", version: 567240 };   // (2.4: BANK#)
+    if (how === "demo" && demoFw === "2.4") { const m = new URLSearchParams(location.search).get("board") === "1" ? "SMK-37" : "FM-1"; dev.id = { text: m + "_567240", model: m, version: 567240 }; }   // (2.4: BANK#)
     if (how === "demo" && demoFw === "2.2") dev.id = { text: "FM-1_567220", model: "FM-1", version: 567220 };   // (2.2: BANK ORDER)
     if (how === "demo" && demoFw === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
     if (how === "demo" && demoFw === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };

@@ -14,7 +14,7 @@ const assert = require("node:assert/strict");
   assert.match(await p.textContent("#msg"), /Taken from the FM-1/);
   await p.click("#bOff"); await p.waitForTimeout(300);
   assert.match(await p.textContent("main"), /Send to the other unit/);
-  await p.evaluate(() => history.replaceState(null, "", "?board=1"));
+  await p.evaluate(() => history.replaceState(null, "", "?fw=0.9&board=1"));
   await p.click("#bDemo"); await p.waitForTimeout(1500);
   await p.click('#tabs button[data-tab="backup"]');
   const btn = p.locator('button:has-text("Send to this SMK-37")'); assert.equal(await btn.count(), 1, "the button names the SMK-37");

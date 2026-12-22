@@ -1,44 +1,44 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=c40b72c2";
-import { Store } from "./store.js?v=c40b72c2";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=c40b72c2";
+import { STR } from "./i18n.js?v=8fdde76c";
+import { Store } from "./store.js?v=8fdde76c";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=8fdde76c";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=c40b72c2";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=c40b72c2";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=c40b72c2";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=c40b72c2";
-import * as PT from "./transport.js?v=c40b72c2";
-import { playPanel } from "./play.js?v=c40b72c2";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=8fdde76c";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=8fdde76c";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=8fdde76c";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=8fdde76c";
+import * as PT from "./transport.js?v=8fdde76c";
+import { playPanel } from "./play.js?v=8fdde76c";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=c40b72c2";
-import * as BK from "./backup.js?v=c40b72c2";
-import { USER_KINDS } from "./soundfile.js?v=c40b72c2";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=c40b72c2";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=c40b72c2";
-import * as EX from "./examples.js?v=c40b72c2";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=c40b72c2";
-import { FM6 } from "./fm6.js?v=c40b72c2";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=c40b72c2";
+import * as PG from "./patgrid.js?v=8fdde76c";
+import * as BK from "./backup.js?v=8fdde76c";
+import { USER_KINDS } from "./soundfile.js?v=8fdde76c";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=8fdde76c";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=8fdde76c";
+import * as EX from "./examples.js?v=8fdde76c";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=8fdde76c";
+import { FM6 } from "./fm6.js?v=8fdde76c";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=8fdde76c";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=c40b72c2";
-import * as VZ from "./viz.js?v=c40b72c2";
-import { libWrap } from "./libpanel.js?v=c40b72c2";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=c40b72c2";
-import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=c40b72c2";
-import { Community, NOTES_MAX } from "./community.js?v=c40b72c2";
-import { COMMUNITY } from "./community-config.js?v=c40b72c2";
-import * as GL from "./glo.js?v=c40b72c2";
-import { helpIcon, helpClose } from "./help.js?v=c40b72c2";
-import { DEV_STR } from "./i18n-device.js?v=c40b72c2";
+import { SoundEditor, groupsFor } from "./sound.js?v=8fdde76c";
+import * as VZ from "./viz.js?v=8fdde76c";
+import { libWrap } from "./libpanel.js?v=8fdde76c";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=8fdde76c";
+import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=8fdde76c";
+import { Community, NOTES_MAX } from "./community.js?v=8fdde76c";
+import { COMMUNITY } from "./community-config.js?v=8fdde76c";
+import * as GL from "./glo.js?v=8fdde76c";
+import { helpIcon, helpClose } from "./help.js?v=8fdde76c";
+import { DEV_STR } from "./i18n-device.js?v=8fdde76c";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=c40b72c2";
+import { PED_STR } from "./i18n-pedals.js?v=8fdde76c";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=c40b72c2";
+import { SETLIB_STR } from "./i18n-setlib.js?v=8fdde76c";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=c40b72c2";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=c40b72c2";
+import { SND_STR } from "./i18n-sounds.js?v=8fdde76c";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=8fdde76c";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
 export const EDITOR_VERSION = "0.34.5";
@@ -113,10 +113,11 @@ const is22 = () => relOf() >= 22;
 const is24 = () => relOf() >= 24;
 const ORDER = {
   en: [[/\bBank list\b/g, "Bank order"], [/\bbank list\b/g, "bank order"], [/\bBANK LIST\b/g, "BANK ORDER"],
-    [/\b(reads|keeps) the set\b/g, "$1 the bank order"], [/\bthen the set\b/g, "then the bank order"], [/\bbanks and set\b/g, "banks and bank order"], [/\bset file\b/g, "banks file"], [/^set place\b/, "bank order place"], [/\(Set tab >/g, "(Banks tab >"], [/\bGoes back to the set\b/g, "Goes back to the banks"]],
+    [/\b(reads|keeps) the set\b/g, "$1 the bank order"], [/\bthen the set\b/g, "then the bank order"], [/\bbanks and set\b/g, "banks and bank order"], [/\bset file\b/g, "banks file"], [/^set place\b/, "bank order place"], [/\(Set tab >/g, "(Banks tab >"], [/\bGoes back to the set\b/g, "Goes back to the banks"],
+    [/\bbanks, parts and grooves\b/g, "banks and grooves"], [/\(parts, grooves/g, "(grooves"], [/, (S01|B01)\.\.\. or B01\.\.\. in Banks mode/g, ", from B01"], [/\bbank, (sound|preset) or bank\b/g, "bank or preset"], [/ "\(copy\)" \(units before 1\.1 only\).*$/, ""]],
   es: [[/\bde la lista de bancos\b/g, "del orden de bancos"], [/\bDe la lista de bancos\b/g, "Del orden de bancos"], [/\b([Ll])a lista de bancos\b/g, (m, c) => c + "a" === "La" ? "El orden de bancos" : "el orden de bancos"],
     [/\b([Uu])na lista de bancos\b/g, (m, c) => (c === "U" ? "Un" : "un") + " orden de bancos"], [/\b[Ll]ista de bancos\b/g, (m) => (m[0] === "L" ? "Orden de bancos" : "orden de bancos")], [/\bLISTA DE BANCOS\b/g, "ORDEN DE BANCOS"],
-    [/\blee el set\b/g, "lee el orden de bancos"], [/\bdespués el set\b/g, "después el orden de bancos"], [/\bGuardar set en archivo deja el set\b/g, "Guardar archivo deja el orden de bancos"], [/\bbancos y su set\b/g, "bancos y su orden"], [/\barchivo de set\b/g, "archivo de bancos"], [/^lugar del set\b/, "lugar del orden de bancos"], [/\(pestaña Set >/g, "(pestaña Bancos >"], [/\bVuelve al set\b/g, "Vuelve a los bancos"]],
+    [/\blee el set\b/g, "lee el orden de bancos"], [/\bdespués el set\b/g, "después el orden de bancos"], [/\bGuardar set en archivo deja el set\b/g, "Guardar archivo deja el orden de bancos"], [/\bbancos y su set\b/g, "bancos y su orden"], [/\barchivo de set\b/g, "archivo de bancos"], [/^lugar del set\b/, "lugar del orden de bancos"], [/\(pestaña Set >/g, "(pestaña Bancos >"], [/\bVuelve al set\b/g, "Vuelve a los bancos"], [/ "\(copia\)" \(solo equipos anteriores a 1\.1\).*$/, ""]],
 };
 // (2.2 on) the texts that called the bank order "the set": as the unit says it. By key, whole: "set" is also a verb and a set of samples
 const ORDER_STR = {
@@ -133,6 +134,13 @@ const ORDER_STR = {
     uToNoSong: "Aún no hay bancos: crea uno en la pestaña Bancos.", setRemoved: "{name} salió del orden de bancos.",
     tipTabSet: "Tus bancos, el orden en que los tocas (orden de bancos) y los presets y la batería de cada uno.", tipSave: "Guarda los bancos y el orden de bancos que ves aquí en un archivo .json en este computador, para seguir después o compartirlos. No lleva presets, samples ni ajustes: para todo, usa Respaldo." },
 };
+// (2.2 on, es) what agreed with "canción" and is not beside the word: by phrase, after the words are changed
+const AGREE_ES = [["Banco nueva", "Banco nuevo"], ["banco pedida", "banco pedido"], ["en que las tocas", "en que los tocas"], ["de cada una", "de cada uno"], ["todas los bancos", "todos los bancos"], ["Las otros bancos", "Los otros bancos"],
+  ["las otros bancos", "los otros bancos"], ["Esa banco", "Ese banco"], ["esa banco", "ese banco"], ["guardada por un LIVEnPERF", "guardado por un LIVEnPERF"], ["y la saca del", "y lo saca del"], ["X la saca", "X lo saca"], ["la trae de vuelta", "lo trae de vuelta"], ["una versión de ella", "una versión de él"],
+  ["diferenciarlas", "diferenciarlos"], ["(0 = la primera)", "(0 = el primero)"], ["para editarla", "para editarlo"], ["Arrástrala", "Arrástralo"], ["marca las que están en", "marca los que están en"], ["crea una ahí", "crea uno ahí"], ["y la abre", "y lo abre"], ["tenías elegida", "tenías elegido"], ["batería de la que", "batería del que"],
+  ["El equipo la recibe", "El equipo lo recibe"], ["a otras. 1)", "a otros. 1)"], ["todas las demás con contenido", "todos los demás con contenido"], ["bancos marcadas", "bancos marcados"], ["una puede usar un kit de rock y la siguiente", "uno puede usar un kit de rock y el siguiente"],
+  ["después de la siguiente", "después del siguiente"], ["Deshacer la devuelve", "Deshacer lo devuelve"], ["Elige otra para soltar presets en ella", "Elige otro para soltar presets en él"], ["(su preset o preset USER)", "(de fábrica o USER)"], ["este preset o preset USER", "este preset"], ["otro preset o preset USER", "otro preset"],
+  ["(hasta 27, B01... o B01... en modo Bancos)", "(hasta 27, desde B01)"], ["los bancos, partes y grooves", "los bancos y grooves"], ["(partes, grooves", "(grooves"], ["banco, preset o banco", "banco o preset"]];
 const PED24 = { "PART#": "BANK#" }, PED21 = { "SONG-": "BANK-", "SONG+": "BANK+", "SND-": "PRST-", "SND+": "PRST+" }, PADS21 = { SOUNDS: "PRESETS", "SONG+TRACKS": "BANKS" };
 const PW = {
   en: [[/\bSounds\b/g, "Presets"], [/\bsounds\b/g, "presets"], [/\bSOUNDS\b/g, "PRESETS"], [/\bSound\b/g, "Preset"], [/\bsound\b/g, "preset"], [/\bSOUND\b/g, "PRESET"]],
@@ -146,7 +154,9 @@ function presetWords(s) {
   if (Array.isArray(s)) return s.map(presetWords);
   if (s && typeof s === "object") return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, presetWords(v)]));   // (pedHelp: {action: text})
   if (typeof s !== "string") return s;
-  return s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
+  s = s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
+  if (lang === "es" && is22()) for (const [a, b] of AGREE_ES) s = s.replaceAll(a, b);
+  return s;
 }
 function bankWords(s) {
   if (names !== "banks" && !is21()) return presetWords(s);
@@ -319,7 +329,7 @@ async function connect(how) {
     const demoFw = new URLSearchParams(location.search).get("fw") || "2.4";   // (the demo is the published firmware; ?demo&fw=0.9 and on: an older one)
     const demo2 = parseFloat(demoFw) >= 2.4;                  // (its engines and preset names are the firmware's)
     dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn wait"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["2.4", "1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2"].includes(demoFw), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5, "2.4": 5 }[demoFw] || 0, vel: ["2.0", "2.1", "2.2", "2.4"].includes(demoFw), engines: new URLSearchParams(location.search).get("engines") || (demo2 ? "all" : null), presets: demo2 ? DEMO_PRESETS : null });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
-    if (how === "demo" && demoFw === "2.4") dev.id = { text: "FM-1_567240", model: "FM-1", version: 567240 };   // (2.4: BANK#)
+    if (how === "demo" && demoFw === "2.4") { const m = new URLSearchParams(location.search).get("board") === "1" ? "SMK-37" : "FM-1"; dev.id = { text: m + "_567240", model: m, version: 567240 }; }   // (2.4: BANK#)
     if (how === "demo" && demoFw === "2.2") dev.id = { text: "FM-1_567220", model: "FM-1", version: 567220 };   // (2.2: BANK ORDER)
     if (how === "demo" && demoFw === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
     if (how === "demo" && demoFw === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
