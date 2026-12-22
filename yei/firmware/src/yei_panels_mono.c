@@ -119,7 +119,7 @@ const yei_panel_t YEI_PMONO = {
     .pad = {
         {"DRIVE", YM_PA, "DRV"}, {"RANGE", YM_PA, "RNG"}, {"VIBRATO", YM_PA, "VIB"}, {"SAW", YM_PA}, {"TRI", YM_PA},
         {"SQR", YM_PA}, {"PULSE", YM_PA, "PULS"}, {"GLIDE", YM_PA, "GLID"}, {"OSC 2 +7", YM_PA, "OSC 2+7"},
-        {"OSC 2 +12", YM_PA, "OSC 2+12"}, {"OSC 2 -12", YM_PA, "OSC 2-12"}, {"VOICE", YM_PA, "VOI"},
+        {"OSC 2 +12", YM_PA, "OSC 2+12"}, {"OSC 2 -12", YM_PA, "OSC 2-12"}, {"VOICE", YM_PA, "VOIC"},
         {"LFO TRIG", YM_PA}, {"OSC 3", YM_PA}, {"LFO WAVE", YM_PA}, YEI_PAD_FREE,
     },
     .pad_press = ymono_press,
