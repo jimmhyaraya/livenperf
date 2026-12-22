@@ -1200,6 +1200,8 @@ void vibe_on_draw(uint16_t *fb)
         uint32_t i, n = str_len(ui.msg);
         if (n > 13u && !memcmp(ui.msg, "BATT ", 5) && str_eq(ui.msg + n - 13u, " HOLD 3S:SHOW"))
             str_cpy(ui.msg, show, sizeof ui.msg), ui.force = 1;   /* (no battery on a VIBE) */
+        if (v_trl && !memcmp(ui.msg, "SMK CONTROLLER", 14))   /* (not an SMK: a Launchkey; 2.5's core says it so) */
+            str_cpy(ui.msg, ui.msg[14] ? "CONTROLLER GONE" : "CONTROLLER ON", sizeof ui.msg), ui.force = 1;
         for (i = 0; i < (v_left_on() ? 1u : NELEM(FROM)); i++)
             if (str_eq(ui.msg, FROM[i]))
                 str_cpy(ui.msg, i ? TO[i] : show, sizeof ui.msg), ui.force = 1;
