@@ -23,7 +23,7 @@
  *                         on the one-colour ones) [B][A] is ctlr.opt bit 1
  *   its firmware          the answer to F0 7E 7F 06 01 F7 ends in major, minor, build / 128, build % 128 [U]. With 1.1.1244
  *                         nothing came from the 8 knobs, the arrows, > and Function [U]; 1563 has them [M]: older than
- *                         that, the screen asks for the update (Novation Components)
+ *                         that, the screen asks for the update (Novation Components), till a knob does arrive
  *   the faders (49, 61)   CC 5-12, channel 16 [B]
  *   the screen            04 target config (2: three lines; 7F: show; 0: gone), 06 target field text; 20h the fixed one [G]
  *                         three lines: 16 letters whole in the first, 13 in the others [U]
@@ -140,6 +140,8 @@ static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
         c->old = c->build < LK_BUILD_MIN;
         return 1;
     }
+    if (role == CTLR_CTL && n == 3 && b[0] == 0xBF && b[1] >= 0x55 && b[1] <= 0x5C)
+        c->old = 0;                                       /* its knobs do arrive: a good one, whatever its number (QA) */
     if (role != CTLR_CTL || n < 3 || b[0] != 0xB6 || (b[1] != 0x1D && b[1] != 0x1E))
         return 0;
     if (b[1] == 0x1E ? b[2] != 2 : c->opt & 1 ? b[2] != 2 : b[2] != 1 && b[2] != 0x0F)   /* (0F: Drum, lit by us) */

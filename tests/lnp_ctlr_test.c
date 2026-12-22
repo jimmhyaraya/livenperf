@@ -176,6 +176,8 @@ int main(void)
                                         { 0xF0, 0x7E, 0, 6, 2, 0, 0x20, 0x29, 0x44, 1, 0, 1, 2, 0, 0x0C, 0x6E, 0xF7 } };
       start("launchkey-mk4", 2), CHECK(HAS(" f0 7e 7f 06 01 f7|"));
       run(30), dv[0] = 0, ctlr_dev_in(&c, 1, v[0], 17), run(30), CHECK(c.old && c.build == 1244 && HAS(" 4f 4c 44 20 46 49 52 4d 57 41 52 45 f7|"));
+      dv[0] = 0, in(1, 0xBF, 0x59, 65), run(30), CHECK(!c.old && HAS(" 4c 49 56 45 6e 50 45 52 46 f7|"));   /* its knobs come: not told */
+      ctlr_dev_in(&c, 1, v[0], 17), run(30), CHECK(c.old);
       dv[0] = 0, ctlr_dev_in(&c, 0, v[1], 17), run(30), CHECK(!c.old && c.build == 1646 && HAS(" 4c 49 56 45 6e 50 45 52 46 f7|"));
       frame(2, rgb, 48), dv[0] = 0, c.paint = 1, run(15), CHECK(HAS(" b0 33 01|") && !HAS(" b3 33"));   /* (opt 2: the palette) */
       ctlr_close(&c, 0); }
