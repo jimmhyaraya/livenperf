@@ -218,6 +218,7 @@ static void vt_q_draw(void)
     vn_msg();
 }
 #ifdef LG_LOG                                      /* (targets/i18n/tests/kits.mjs) the bank stored with factory kit k, a hidden one */
+__attribute__((export_name("lg_test_notes"))) uint32_t lg_test_notes(void) { return fm1_in.notes | lnp_ctlh_kb; }   /* the keys down */
 __attribute__((export_name("lg_test_hidden"))) void lg_test_hidden(void)
 {
     uint32_t k;
