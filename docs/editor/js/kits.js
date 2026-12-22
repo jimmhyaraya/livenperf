@@ -6,7 +6,7 @@
 //        a kit: 0xA5, its origin 0..31 (kit number 5..36), 1, 0, name[8], 16 drums x (FROM, TUNE | DECAY << 4, LEVEL)
 //   99:  "DTW2", 32 x (kit + 1, 0 free), 32 rows x 14 B (16 drums, 7 bits each)
 // A v5 song record names its row at byte 199 (row + 1, 0 none) and keeps the row's signature at 200
-export const KITS = { OBJ: 100, N: 16, REC: 60, HEAD: 8, SIZE: 968, K0: 46, USED: 0xA5, FAC0: 5, NFAC: 32 };
+export const KITS = { OBJ: 100, N: 16, REC: 60, HEAD: 8, SIZE: 968, K0: 46, USED: 0xA5, FAC0: 5, NFAC: 32, USR: 37, SYN: 42 };
 export const TUNES = { OBJ: 99, N: 32, REC: 14, SIZE: 484, ROW: 199, SIG: 200 };
 const tag = (d, s) => d && d.length > 3 && [0, 1, 2, 3].every((i) => d[i] === s.charCodeAt(i));
 const put = (d, s) => { for (let i = 0; i < s.length; i++) d[i] = s.charCodeAt(i); };
@@ -35,6 +35,16 @@ export const kitName = (r) => String.fromCharCode(...r.subarray(4, 12)).replace(
 export const KIT_NAMES = ["808", "909", "606", "80S", "VINTAGE", "TRAP", "DRILL", "BOOMBAP", "LO-FI", "PHONK", "HOUSE", "D.HOUSE", "TECHNO", "MINIMAL", "ELECTRO", "DISCO", "GARAGE", "JUNGLE", "DUBSTEP", "DEMBOW", "AMAPIANO", "AFRO", "LATIN", "TRIBAL", "SYNTHWV", "CHIP", "ARCADE", "GLITCH", "INDUSTR", "HYPER", "AMBIENT", "JAZZ"];
 const SHOWN = 0x9E4295BF;
 export const kitShown = (f) => !!((SHOWN >>> f) & 1);
+// every kit's name by its number (drums.c DRUM_KIT_NAMES, the same since 2.0). 0..4 were sampled kits: the unit plays a synthesised one (LNP_GM_DS)
+export const GM_AS = [31, 7, 4, 3, 8];
+export function kitNm(k) {
+  if (k < KITS.FAC0) return KIT_NAMES[GM_AS[k]];
+  if (k < KITS.USR) return KIT_NAMES[k - KITS.FAC0];
+  return ["USR1", "USR2", "USR3", "USR4", "USR3+4", "SYN1", "SYN2", "SYN3", "SYN4"][k - KITS.USR] || (k < KITS.K0 + KITS.N ? `K${k - KITS.K0 + 1}` : null);
+}
+// the numbers a unit offers (lnp_kit_step): 2.5 the factory ones shown and USR1..USR3 (K1..K16 apart, a SYN only once edited); before, all but USR4 and USR3+4
+export const kitList = (v25) => Array.from({ length: KITS.K0 - KITS.FAC0 }, (_, i) => KITS.FAC0 + i)
+  .filter((k) => (k < KITS.USR ? !v25 || kitShown(k - KITS.FAC0) : k < KITS.USR + 3 || (!v25 && k >= KITS.SYN)));
 // a drum's four values and their limits; a value out of range reads as the unit reads it
 export const DRUM_LIM = { tune: [-8, 7], decay: [-4, 3], level: [-12, 6] };
 export function kitDrum(r, d) {

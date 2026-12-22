@@ -274,7 +274,8 @@ function soundSide(dev) {
         reply(8, [x.engine, x.preset]); return true;
       }
       case 5: { const d = descOf(dev.sel, a[1], T[dev.sel].engine); reply(5, [a[0], a[1], d.fmt, ...v14(d.min), ...v14(d.max), ...v14(d.def), ...str(d.label), 0, ...d.names.flatMap(str)]); return true; }
-      case 10: reply(10, [a[0], 6, ...Array.from({ length: 6 }, (_, i) => str((dev.presets && dev.presets[a[0]] || [])[i] || `E${a[0]} PRESET ${i + 1}`)).flat(), ...str("OSC"), ...str("FLT")]); return true;
+      case 10: if (a[0] >= ENGS.length) return true;            // (editor.c ED_NAMES: no answer past the engines, so none for the drums)
+        reply(10, [a[0], 6, ...Array.from({ length: 6 }, (_, i) => str((dev.presets && dev.presets[a[0]] || [])[i] || `E${a[0]} PRESET ${i + 1}`)).flat(), ...str("OSC"), ...str("FLT")]); return true;
       case 96: { const v = new Array(35).fill(0); v[31] = dev.show ? 1 : 0; v[34] = dev.playing ? 1 : 0; reply(96, [1, 35, ...v.flatMap((x) => u35enc(x))]); return true; }
       default: return false;
     }

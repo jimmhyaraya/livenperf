@@ -9,6 +9,7 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/", SHOTS = proces
     const said = (p, re) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector("#msg").textContent), re, { timeout: 60000 });
     let p = await open("?demo&fw=2.4"); assert.equal(await p.locator("#langcard").count(), 0, "a 2.4: no card"); await p.close();
     p = await open("?demo&fw=2.5"); const card = p.locator("#langcard"), has = async (re) => assert.match(await card.innerText(), re);
+    await has(/press GLO and turn SELECT/); const q = await open("?demo&fw=2.5&board=1"); assert.match(await q.locator("#langcard").innerText(), /press GLOBE and turn K2/, "the SMK-37's own names"); await q.close();
     await has(/English only/i); assert.equal(await card.locator("option").count(), 6);
     await card.locator("select").selectOption("ru"); await has(/no native speaker/i); if (SHOTS) await card.screenshot({ path: path.join(SHOTS, "lang-ru.png") });
     await card.locator("select").selectOption("fr"); await has(/no native speaker/i);
