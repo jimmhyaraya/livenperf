@@ -501,6 +501,12 @@ static void fm1__frame(void)
 #define SMK_PAD_OFF 12u           /* below base + this: released */
 #define SMK_PAD_PEAKN 3u          /* samples (2.4 ms apart) for the peak */
 
+static void smk__pick(uint32_t p, uint32_t ago)      /* a picked pad's hit, ago ms before now */
+{
+    smk_pick_hits |= (uint16_t)(1u << p);
+    smk_pick_ms = fm1_ms - ago;                       /* (LIVEnPERF 2.1: the hit's ms, the TAP pad's: lnp_pads.c) */
+}
+#define SMK_PICKED(p) (((smk_pad_pick >> (p)) & 1u) && !smk_pad_daw)
 static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or release (0): its white key */
 {
     int32_t n0 = smk_pad_piano ? SMK_PIANO_NOTE[pad] : (int32_t)SMK_WHITE_NOTE[smk_pad_grid ? pad : SMK_WHITE_OF_PAD(pad)];
@@ -511,8 +517,10 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
             smk__extq(SMK_EXT_DAW + pad, vel);
             return;
         }
-        if ((smk_pad_pick >> pad) & 1u)
-            return;                                   /* (LIVEnPERF 2.5: smk__pad_fn's, below) */
+        if ((smk_pad_pick >> pad) & 1u) {             /* (LIVEnPERF 2.5: smk__pad_fn says when, below) */
+            smk__pick(pad, 0);
+            return;
+        }
         if ((smk_pad_drums || smk_pad_steps) && !smk_pad_piano && !smk_pad_grid) {   /* DRUM KIT / STEPS: no note key */
             n = smk_pad_steps ? SMK_EXT_STEP + pad : SMK_EXT_PAD + SMK_WHITE_OF_PAD(pad);
             smk_pad_note[pad] = (uint8_t)n;
@@ -562,13 +570,6 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
 #define SMK_FN_GAP 8u             /* at rest that end a touch (a landing's bounce: fewer) */
 #define SMK_FN_SPRN 62u
 static struct { uint8_t st, lock, age, gap, spr; } smk_fn[SMK_NPAD];   /* st: 0x80 down | samples towards the other */
-static void smk__pick(uint32_t p, uint32_t ago)
-{
-    if (!((smk_pad_pick >> p) & 1u) || smk_pad_daw)
-        return;
-    smk_pick_hits |= (uint16_t)(1u << p);
-    smk_pick_ms = fm1_ms - ago;                       /* (LIVEnPERF 2.1: the hit's ms, the TAP pad's: lnp_pads.c) */
-}
 static void smk__pad_fn(uint32_t p, uint32_t raw, uint32_t base)
 {
     uint32_t st = smk_fn[p].st, down = st & 0x80u, gap = smk_fn[p].gap, age = smk_fn[p].age, spr = smk_fn[p].spr;
@@ -584,7 +585,8 @@ static void smk__pad_fn(uint32_t p, uint32_t raw, uint32_t base)
         st = down ^ 0x80u;
         if (st && !smk_fn[p].lock) {
             smk_fn[p].lock = SMK_FN_LOCK;
-            smk__pick(p, (age > SMK_FN_AGO ? SMK_FN_DN : age) * 12u / 5u);
+            if (SMK_PICKED(p))
+                smk__pick(p, (age > SMK_FN_AGO ? SMK_FN_DN : age) * 12u / 5u);
         }
     }
     smk_fn[p].st = (uint8_t)st;
@@ -600,7 +602,6 @@ static void smk__pad(uint32_t p, uint32_t raw)
                 smk_t_pon = (uint16_t)(smk_t_pon | 1u << p);
                 smk_t_pstart[p] = fm1_ticks();
                 fm1_in.pad_st[p] = 0x80;
-                smk__pick(p, 0);
                 smk__padq(p, smk_t_pvel);
             }
             fm1_in.pad_press[p] = smk_t_ppress;
@@ -638,7 +639,8 @@ static void smk__pad(uint32_t p, uint32_t raw)
         }
         fm1_in.pad_st[p] = 0x80;
         fm1_in.pad_low[p] = 0;
-        smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], fm1_in.pad_peak[p])));
+        if (!SMK_PICKED(p))                                 /* (LIVEnPERF 2.5: a picked one: smk__pad_fn) */
+            smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], fm1_in.pad_peak[p])));
         return;
     }
     fm1_in.pad_press[p] = (uint8_t)(raw <= 0x200u ? raw >> 4 : (raw - 0x200u) / 4u + 32u > 127u ? 127u
