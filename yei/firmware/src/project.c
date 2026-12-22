@@ -1251,29 +1251,50 @@ static uint32_t chain_prepare(void)
     return 0;
 }
 
-static void settings_poll(void)
-{
 #if FELUCCA_FLASH
+static void settings_write(void)
+{
     persist_t p;
-#if FELUCCA_SLICE
-    slc_store_poll();                              /* SLICE's slices edited on the SLICES page */
-#endif
-    if (!persist_pending || !flash_ok || transport_busy() ||
-        (persist_pending == 2u && (uint32_t)(fm1_ms - persist_retry_ms) < 1000u))
-        return;
+    int rc;
     p = persist_saved;
     settings_export(&p);
     if (!memcmp(&p, &persist_saved, sizeof p)) {
         persist_pending = 0;
         return;                                    /* unchanged: no erase cycle */
     }
-    if (st_save(OBJ_SETTINGS, &p, sizeof p) == 0) {
+    if ((rc = st_save(OBJ_SETTINGS, &p, sizeof p)) == 0) {
         persist_saved = p;
         persist_pending = 0;
-    } else {
+    } else if (rc != ST_ELATER) {
         persist_pending = 2;
         persist_retry_ms = fm1_ms;
     }
+}
+#endif
+static void settings_poll(void)
+{
+#if FELUCCA_FLASH
+    sv_poll();                                     /* the panel's saves that wait for silence (upreset.c) */
+#if FELUCCA_SLICE
+    slc_store_poll();                              /* SLICE's slices edited on the SLICES page */
+#endif
+    if (!persist_pending || !flash_ok || transport_busy() || !snd_quiet() ||    /* (0.6: silence, quiet.c; until then */
+        (persist_pending == 2u && (uint32_t)(fm1_ms - persist_retry_ms) < 1000u))   /* the values stay in RAM) */
+        return;
+    st_soft = 1;
+    settings_write();
+    st_soft = 0;
+#endif
+}
+/* before a reset on purpose (main.c: UBOOT, an update): what still waits for silence is written now */
+static void flash_settle(void)
+{
+#if FELUCCA_FLASH
+    if (!flash_ok)
+        return;
+    sv_now();
+    if (persist_pending)
+        settings_write();
 #endif
 }
 
@@ -1362,17 +1383,21 @@ static uint32_t as_pid(void) { return trk[0].eng_req | (uint32_t)trk[0].preset <
 #define AS_NEW_PRESET 0
 #endif
 
-/* nothing going on that an erase (the audio stopped ~40 ms) would be heard in, or would race */
+/* nothing going on that an erase (the audio stopped ~40 ms) would be heard in (0.6: the effects' tails and the pauses of
+ * an arpeggio too, quiet.c), or would race */
 static int autosave_quiet(void)
 {
-    uint32_t k, i;
-    if (transport_busy() || fm1_in.notes || fm1_in.buttons)
-        return 0;
-    for (k = 0; k < NTRK; k++)
-        for (i = 0; i < NVOICE; i++)
-            if (trk[k].v[i].active)
-                return 0;
-    return 1;
+    return !transport_busy() && !fm1_in.notes && !fm1_in.buttons && snd_quiet();
+}
+/* main loop, every pass (YEI-G-05): a sector of the preset store erased ahead of the saves, after 1 s with nothing
+ * sounding, stopped */
+static void yei_idle_poll(void)
+{
+    static uint32_t busy_ms;
+    if (!autosave_quiet())
+        busy_ms = fm1_ms;
+    else if (fm1_ms - busy_ms >= 1000u)
+        yei_store_idle();
 }
 
 static void autosave_hold(void) { as.t = fm1_ms; }   /* the editor's transfers: their staging RAM is proj_wire */
@@ -1381,7 +1406,8 @@ static void autosave_hold(void) { as.t = fm1_ms; }   /* the editor's transfers: 
 static void autosave_poll(void)
 {
 #if FELUCCA_FLASH
-    uint32_t sig;
+    uint32_t sig, last = as.last;
+    int rc = -1;
     if (!flash_ok || fm1_ms - as.poll < AS_POLL_MS)
         return;
     as.poll = fm1_ms;
@@ -1395,10 +1421,20 @@ static void autosave_poll(void)
         (as.wrote && fm1_ms - as.last < (as.err ? AS_RETRY_MS : AS_GAP_MS) && !AS_NEW_PRESET))
         return;
     as.last = fm1_ms;
-    as.wrote = 1;
     project_capture(&proj_scratch);
     proj_wire_gen++;
-    as.err = !proj_pack(&proj_wire, &proj_scratch) || st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire) != 0;
+    if (proj_pack(&proj_wire, &proj_scratch)) {
+        st_soft = 1;
+        rc = st_save(OBJ_AUTOSAVE, &proj_wire, sizeof proj_wire);
+        st_soft = 0;
+    }
+    if (rc == ST_ELATER) {                          /* (a note came in: nothing written; once it is quiet again) */
+        as.last = last;
+        as.t = fm1_ms;
+        return;
+    }
+    as.wrote = 1;
+    as.err = rc != 0;
     if (!as.err) {
         as.saved = sig;
         as.writes++;

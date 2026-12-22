@@ -98,6 +98,7 @@ enum { SMK_ADC_PADA = 1, SMK_ADC_PADB = 8, SMK_ADC_MUXC = 2 };
 static const uint8_t SMK_WHITE_NOTE[SMK_NPAD] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26};
 static volatile uint8_t smk_pad_jr;     /* Jr-106 (ui_input.c jr106.c): the pads are switches, a hit goes to smk_pad_hits */
 static volatile uint16_t smk_pad_hits;  /* .. bit p: pad p was hit (the UI reads and clears it) */
+static volatile uint16_t smk_pad_fn;    /* .. bit p: pad p is a function button (smk__pad_fn), the others drums: jr_poll */
 static volatile uint8_t smk_k1_jr;      /* Jr-106: K1 is a Jr-106 knob, not the virtual MASTER */
 static volatile uint8_t smk_pad_grid;   /* set by the UI: pads as a step grid, white key w on pad w (1-8 top row) */
 #define SMK_PAD_OF_WHITE(w) (smk_pad_grid ? (w) : (w) < 8u ? (w) + 8u : (w) - 8u)   /* white key 0..15 -> hardware pad */
@@ -132,6 +133,7 @@ static volatile struct {
     uint8_t pad_st[SMK_NPAD];    /* 0 idle, 1..SMK_PAD_PEAKN collecting the peak, 0x80 on */
     uint8_t pad_low[SMK_NPAD];
     uint8_t pad_press[SMK_NPAD]; /* pressure 0..127 while on */
+    uint8_t fn_st[SMK_NPAD], fn_lock[SMK_NPAD];   /* smk__pad_fn: 0x80 down | samples towards the other state; the lockout */
     uint16_t fad_acc[4];         /* faders: 0..1023 IIR */
     uint8_t fader[4];            /* 0..127 */
     uint16_t wheel[2], pedal, batt;   /* raw 0..1023 (mux C addresses 4, 5, 6, 7) */
@@ -443,7 +445,7 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
     int32_t n0 = smk_pad_piano ? SMK_PIANO_NOTE[pad] : (int32_t)SMK_WHITE_NOTE[SMK_WHITE_OF_PAD(pad)];
     uint32_t n, bit;
     if (vel && smk_pad_jr) {                          /* Jr-106: a switch, not a note (the release as ever) */
-        smk_pad_hits |= (uint16_t)(1u << pad);
+        smk_pad_hits |= (uint16_t)(1u << pad & ~smk_pad_fn);   /* (a function button's hit: smk__pad_fn) */
         return;
     }
     if (vel) {
@@ -468,10 +470,40 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
     fm1_in.notes = fm1_in.knotes | fm1_in.pnotes;
 }
 
+/* Yei 0.6: a pad as a function button (a switch twice or three times from one press: the finger's tremble round
+ * SMK_PAD_OFF). One threshold, no curve, one press = one hit: down over base + SMK_FN_ON for 3 samples, up under
+ * base + SMK_FN_OFF for 29 ms in a row, no second hit within 91 ms (a press inside it is dropped, never late; two taps
+ * 150 ms apart are two). Every pad, always: a pad held while its job changes gives nothing till it is let go */
+#define SMK_FN_ON 96u
+#define SMK_FN_OFF 40u
+#define SMK_FN_DN 3u              /* samples (2.4 ms apart); SMK_PAD_PEAKN's: never before the drums' detector */
+#define SMK_FN_UP 12u
+#define SMK_FN_LOCK 38u
+static void smk__pad_fn(uint32_t p, uint32_t raw, uint32_t base)
+{
+    uint32_t st = fm1_in.fn_st[p], down = st & 0x80u;
+    if (fm1_in.fn_lock[p])
+        fm1_in.fn_lock[p]--;
+    if (down ? raw >= base + SMK_FN_OFF : raw <= base + SMK_FN_ON) {
+        fm1_in.fn_st[p] = (uint8_t)down;
+        return;
+    }
+    if ((++st & 0x7Fu) >= (down ? SMK_FN_UP : SMK_FN_DN)) {
+        st = down ^ 0x80u;
+        if (st && !fm1_in.fn_lock[p]) {
+            fm1_in.fn_lock[p] = SMK_FN_LOCK;
+            if (smk_pad_jr)
+                smk_pad_hits |= (uint16_t)(1u << p & smk_pad_fn);
+        }
+    }
+    fm1_in.fn_st[p] = (uint8_t)st;
+}
+
 static void smk__pad(uint32_t p, uint32_t raw)
 {
     uint32_t base = fm1_in.pad_base[p], st = fm1_in.pad_st[p];
     fm1_in.pad_raw[p] = (uint16_t)raw;
+    smk__pad_fn(p, raw, base);
     if (st == 0u) {
         if (raw > base + SMK_PAD_ON) {
             fm1_in.pad_st[p] = 1;

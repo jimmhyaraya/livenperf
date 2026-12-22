@@ -1035,7 +1035,8 @@ cannot be marked. Factory DRUM sounds use the same favorite path.
 
 rc 0 = applied and saved; 1 = invalid arguments; 2 = unsupported feature;
 3 = applied in RAM but not saved (no flash or a failed write);
-4 = applied and queued to save after STOP. A failed settings write is retried
+4 = applied and queued to save after STOP (Yei Edition 0.6: and once nothing
+sounds, the effects' tails included). A failed settings write is retried
 by the same persistence path as the panel. These changes never stop playback.
 Unchanged writes do not erase flash. Replies echo preference ids/values and
 favorite ranges so the editor rejects replies to a different request.
@@ -1249,6 +1250,11 @@ answers none of these commands. A build without flash answers them with rc 2 for
 Records are the user presets' records (v2 above: engine, name 1..12 chars, P_COUNT × v14, the 16-step pattern, the
 kind byte and the category): `YEI_GET` / `YEI_PUT` have exactly `UP_GET` / `UP_PUT`'s shape with the slot byte replaced
 by the two-byte preset number. A version saved on the device (BT) has no pattern (16 rests) unless the track had one.
+
+Since 0.6 a command that writes the flash (these, `UP_*`, `SMP_*`, `PROJECT` save, `BACKUP_PUT`, `FM6_*` to a user slot)
+is answered up to 0.6 s later when something sounds: the device waits that long for silence, then writes with the output
+faded down for the moment of the erase. A run of writes waits once. The rc are the same: 0 = it is in the flash. What
+was saved on the device's panel and still waits for silence is read back here as saved.
 
 | cmd | Request args | Reply args |
 | --- | --- | --- |

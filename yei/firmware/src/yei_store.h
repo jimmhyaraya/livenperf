@@ -45,7 +45,7 @@ static inline uint16_t yei_nat_pos(uint32_t p)
 }
 #define YEI_STORE_MAX 128u               /* edited presets (user's versions) the store holds at most */
 
-/* save / reset results */
+/* save / reset results (> 0: YEI_LATER, quiet.c: a panel's save over a sound, in RAM, in the flash once it is quiet) */
 #define YEI_OK 0
 #define YEI_EFULL (-1)                   /* 128 user's versions already (save) */
 #define YEI_EFLASH (-2)                  /* a flash error, or no store on this build (nothing changed in RAM) */

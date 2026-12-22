@@ -284,6 +284,37 @@ static void up_values(const up_rec_t *r, int16_t *v)   /* mapped and clamped for
         v[i] = (int16_t)param_fit(param_desc_of(r->engine, i), v[i]);   /* (a retired KIT: the kit it plays) */
 }
 
+#if FELUCCA_FLASH
+/* Yei 0.6: what the player saves while something sounds (the panel: SAVE, WRITE, BACK TO FACTORY, RESTORE ALL; quiet.c
+ * st_defer) is in RAM at once, where every reader sees it (the U banks, upf, yei_store.c's yq), and in the flash once it is
+ * quiet: one write an object, however many saves went into it. While the player plays on: SV_WAIT_MS after the first, all of
+ * it under one duck (a last tail is waited for, SV_TAIL_MS at most: the longest preset's is 20 s). A power cut before that
+ * leaves the flash as it was, whole. The writes: sv_write (yei_store.c on this side) */
+#define SV_WAIT_MS 5000u
+#define SV_TAIL_MS 25000u
+#define SV_TRIES 3u
+static struct {
+    uint32_t t0, retry;          /* the first save waiting, the last write that failed (fm1_ms) */
+    uint32_t key, on;            /* a note was last down, down since (gaps under 2 s in it) */
+    uint8_t bank, upf, tries;    /* bit b: up_bank[b]; the FM6 patches; the writes that failed in a row */
+    char wait[24], done[24];     /* what the screen said, and says once all is written */
+} sv __attribute__((section(".pool")));
+static int yq_pending(void);
+static int sv_write(void);
+static int sv_pending(void) { return sv.bank || sv.upf || yq_pending(); }
+static int sv_later(void)                      /* 1 = this save waits */
+{
+    if (!st_defer || !flash_ok || snd_quiet())
+        return 0;
+    if (!sv_pending()) {
+        sv.t0 = fm1_ms;
+        sv.key = fm1_ms - 2000u;
+        sv.tries = 0;
+    }
+    return 1;
+}
+#endif
+
 #include "yei_store.h"                         /* Yei Edition: the user's versions of the presets (end of this file) */
 #include "up_fm6.c"                            /* the FM6 user presets' patches: the same kind of store */
 #include "fm6_vbank.c"                         /* FM6's voice bank (SLOT B1..B32, 1.4.1) */
@@ -305,7 +336,7 @@ static void up_boot(void)                      /* persist_boot: the banks from f
 }
 
 /* record k = *r (0: erase), then the bank to flash: 0 ok, 1 bad slot, 2 flash error or the transport runs (nothing
- * written), 3 no flash (kept in RAM) */
+ * written), 3 no flash (kept in RAM), UP_LATER (st_defer) in RAM, written once it is quiet */
 static int up_put(uint32_t k, const up_rec_t *r)
 {
     up_bank_t *bk;
@@ -313,6 +344,7 @@ static int up_put(uint32_t k, const up_rec_t *r)
     up_rec_t old;
     uint32_t magic;
     uint16_t rsize, nslot;
+    int late = 0;
 #endif
     if (k >= UP_SLOTS)
         return 1;
@@ -335,13 +367,17 @@ static int up_put(uint32_t k, const up_rec_t *r)
     else
         memset(up_rec(k), 0, sizeof(up_rec_t));
 #if FELUCCA_FLASH
-    if (flash_ok && st_save(OBJ_UPRESET0 + k / UP_PER_BANK, bk, sizeof *bk)) {
+    if (sv_later()) {
+        sv.bank |= (uint8_t)(1u << k / UP_PER_BANK);
+        late = UP_LATER;
+    } else if (flash_ok && st_save(OBJ_UPRESET0 + k / UP_PER_BANK, bk, sizeof *bk)) {
         *up_rec(k) = old;
         bk->magic = magic;
         bk->rsize = rsize;
         bk->nslot = nslot;
         return 2;
-    }
+    } else
+        sv.bank &= (uint8_t)~(1u << k / UP_PER_BANK);   /* (the whole bank: what waited for it is written too) */
 #endif
     if (!r) {
 #ifdef FELUCCA_FAVORITES
@@ -355,7 +391,7 @@ static int up_put(uint32_t k, const up_rec_t *r)
     up_gen++;
 #if FELUCCA_FLASH
     if (flash_ok)
-        return 0;
+        return late;
 #endif
     return 3;
 }
@@ -433,10 +469,10 @@ static int up_store_cat(uint32_t k, const char *name, uint32_t cat)
     up_set_cat(&r, cat ? cat : track_cat(TSEL));
     {
         int rc = up_put(k, &r);                         /* the record first, then its FM6 patch (up_fm6.c) */
-        if ((rc == 0 || rc == 3) && r.engine == ENGI_FM6) {
+        if ((rc == 0 || rc == 3 || rc == UP_LATER) && r.engine == ENGI_FM6) {
             int u = upf_store(k, (uint32_t)(TSEL - trk));
-            if (u == 2)
-                rc = 2;
+            if (u == 2 || u == UP_LATER)
+                rc = u;
         }
         return rc;
     }
@@ -633,4 +669,109 @@ static int jr_user_info(uint32_t k, char *b)
 
 #ifndef UP_HOST
 #include "yei_store.c"                         /* Yei Edition: transparent preset editing (yei_store.h) */
+
+/* the screen: a save that waits (wait now; done + arg once everything is written) */
+static void sv_say(const char *wait, const char *done, const char *arg)
+{
+#if FELUCCA_FLASH
+    str_cpy(sv.wait, wait, sizeof sv.wait);
+    str_cpy(sv.done, done, sizeof sv.done);
+    str_cpy(sv.done + str_len(sv.done), arg, sizeof sv.done - str_len(sv.done));
+#else
+    (void)done;
+    (void)arg;
+#endif
+    ui_message(wait);
+}
+#if FELUCCA_FLASH
+/* one object that waits -> the flash: 0 ok, else it waits on. The U banks before their FM6 patches (up_fm6.c) */
+static int sv_write(void)
+{
+    uint32_t b;
+    int rc;
+    for (b = 0; b < UP_SLOTS / UP_PER_BANK; b++)
+        if (sv.bank >> b & 1u) {
+            if (!(rc = st_save(OBJ_UPRESET0 + b, &up_bank[b], sizeof up_bank[b])))
+                sv.bank &= (uint8_t)~(1u << b);
+            return rc;
+        }
+    if (sv.upf) {
+        if (!(rc = upf_write()))
+            sv.upf = 0;
+        return rc;
+    }
+    return yq_write();
+}
+static void sv_drop(void)                      /* the flash does not take it: what it holds counts again */
+{
+    uint32_t b, i;
+#if JR106
+    uint32_t cur = jr_cur(TSEL), us = cur - YEI_GU * YEI_GSIZE;
+    int lost = yq_has(cur);
+    up_rec_t was = *up_rec(us % UP_SLOTS);
+#endif
+    for (b = 0; b < UP_SLOTS / UP_PER_BANK; b++)
+        if (sv.bank >> b & 1u)
+            up_bank_check(b, st_load(OBJ_UPRESET0 + b, &up_bank[b], sizeof up_bank[b]));
+    if (sv.upf && (st_load(OBJ_UPFM6, &upf, sizeof upf) != (int)sizeof upf || !upf_valid(&upf)))
+        upf_empty();
+#if JR106
+    lost |= us < UP_SLOTS && memcmp(&was, up_rec(us), sizeof was);
+    if (lost)
+        jr_mark_edit(TSEL);                    /* (the sound played is not saved any more: the asterisk) */
+#endif
+    sv.bank = sv.upf = 0;
+    yq_drop();
+    for (i = 0; i < NTRK; i++)
+        if (trk[i].user && !up_used(trk[i].user - 1u))
+            trk[i].user = 0;
+    up_gen++;
+}
+static void sv_poll(void)                      /* project.c settings_poll: every pass of the main loop */
+{
+    int over, rc;
+    uint32_t h, w = fm1_ms - sv.t0;
+    if (!sv_pending())
+        return;
+    if (snd_voices(1)) {
+        if (fm1_ms - sv.key >= 2000u)
+            sv.on = fm1_ms;
+        sv.key = fm1_ms;
+    }
+    over = w >= SV_TAIL_MS ||                  /* (he plays, and not on the first note after a pause) */
+           (w >= SV_WAIT_MS && fm1_ms - sv.key < 2000u && fm1_ms - sv.on >= 500u);
+    if ((!over && !snd_quiet()) || (sv.tries && fm1_ms - sv.retry < 1000u))
+        return;
+    st_soft = !over;                           /* (quiet: an object a pass, none over a note that starts) */
+    h = ST_HUSH();
+    do
+        rc = sv_write();
+    while (over && !rc && sv_pending());
+    ST_UNHUSH(h);
+    st_soft = 0;
+    if (rc == ST_ELATER)
+        return;
+    if (rc) {
+        sv.retry = sv.t0 = fm1_ms;
+        if (++sv.tries < SV_TRIES)
+            return;
+        sv_drop();
+        ui_message("SAVE FAILED");
+    } else if (sv_pending()) {
+        sv.tries = 0;
+        return;
+    } else if (ui.msg_t && !str_eq(ui.msg, sv.wait))
+        str_cpy(ui.msg2, sv.done, sizeof ui.msg2);     /* (after the message shown now) */
+    else
+        ui_message(sv.done);
+    ui.force = 1;
+}
+static void sv_now(void)                       /* before a reset on purpose: all of it, at once */
+{
+    uint32_t h = ST_HUSH();
+    while (sv_pending() && !sv_write())
+        ;
+    ST_UNHUSH(h);
+}
+#endif
 #endif

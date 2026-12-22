@@ -81,8 +81,13 @@ COST
   ~19 saves). A user preset save (upreset.c up_put) erases a sector and programs 3080 B every time; the worst Yei
   operation is one erase + ~3.4 KiB programmed + ~340 header reads of 16 B. Saves are refused while the transport
   runs (YEI_EBUSY), as up_put's (an erase silences the audio, storage_hw.c).
+  Silence (0.6, quiet.c): what the panel saves or puts back while something sounds stays in RAM (yei_store.c yq: 4
+  presets, read back, listed and counted as saved; upreset.c sv: the U banks and their FM6 patches) and is written once
+  no voice is active and the output has been under -72 dBFS for 300 ms; while the player plays on, 5 s after the first
+  save, the output faded down (7 ms) round the write. The screen says SAVE: WHEN QUIET, then SAVED. A power cut before
+  the write leaves the version before, whole. Settings and the autosave wait as long as it takes.
   Idle erase (YEI-G-05): the main loop, after 1 s with the transport stopped and nothing sounding (project.c
-  autosave_quiet), calls yei_store_idle: a free sector (retired, a cut copy, another version's) that does not read
+  autosave_quiet; 0.6: the effects' tails too), calls yei_store_idle: a free sector (retired, a cut copy, another version's) that does not read
   erased is erased then, one a call, so a save finds its next sector erased and does not erase (tests: 600 saves
   with idle time between them, 0 erases in a save). The sectors in use are never touched; a cut idle erase leaves a
   sector that is not erased, erased again later (by the idle pass or by the save, as before).
