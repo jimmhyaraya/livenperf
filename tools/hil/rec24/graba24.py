@@ -7,6 +7,7 @@
       --lista corta        en los tres: solo ACID y los 10 presets que cambiaron en 0637d4ec
       --corrida MS         la misma, con el reloj corrido MS: las voces y los LFO caen en otra fase (cruza24.py)
   graba24.py graba --salida CARPETA              el teclado: CARPETA/NNN-nombre.wav, registro.json, STATS
+      --tope N             deja pasar N escrituras, para medir cuanto duran (ESCRIBE en el teclado; 0 de fabrica)
       --solo 001-030,045   una parte      --port TEXTO   --audio N     --modelo fm1|pro|elite
   graba24.py autoguardado --salida CARPETA       el punto 7 del Auditor. ESCRIBE en el teclado: solo con el si de Jim
 
@@ -34,6 +35,8 @@ TODO_FUERA = [(c, n) for c in (0, 1, 2, 9) for n in (120, 123)]
 
 ECO = (3, 8, 31)
 LISTAS = {"todo": C.construye, "corta": C.corta}
+MARCA = {5: "ESCRIBE objeto", 6: "termino objeto", 7: "boton", 8: "tecla", 10: "cambio un ajuste, codigo"}
+TOPE = 0                                            # --tope: cuantas escrituras se dejan pasar, para medir cuanto duran
 ACID_MAX = {"todo": 99, "corta": 127}               # (corta: con el ACCENT, donde esta el pitido)
 
 
@@ -291,14 +294,14 @@ def tope0(t, abrir=False):
         r = t.test(0, b"LNPT")
         if not r or r[0]:
             raise Alto("esta version no es -test (TEST no responde): asi podria guardar. No se graba")
-    r = t.test(9, L.u35(0))
+    r = t.test(9, L.u35(TOPE))
     if abrir and r and not r[0]:                        # WATCH: una perilla cuyo contacto tiembla ya no suelta el modo (Elite, 22-dic)
         w = t.test(10)
         if not w or w[0]:
             raise Alto("WATCH no responde: %s" % (w,))
     if not r or r[0]:
         raise Toco("el equipo solto el modo TEST (%s): se toco una tecla o una perilla" % (r and L.TEST_RC.get(r[0], r[0])))
-    if L.r35(r[1]):
+    if L.r35(r[1]) > TOPE:
         raise Alto("el equipo escribio %d veces: detener y avisar" % L.r35(r[1]))
 
 
@@ -382,21 +385,22 @@ def toma(e, c, cada):
         s = e.t.stats()
         r["stats"] = {k: s.get(k) for k in ("cpu_pct", "audio_max_us", "late", "shed", "given_up", "c1_state", "c1_timeouts",
                                             "c1_gave_up", "c1_busy_q8", "flash_writes", "erases")}
-        r["tocado"] = marcas(e.t)
-        if r["tocado"]:
-            print("caso %s: botones o teclas de verdad: %s" % (c["id"], r["tocado"]), flush=True)
+        r["marcas"] = marcas(e.t)
+        for m in r["marcas"]:
+            print("caso %s: %s %d, %d us" % (c["id"], MARCA[m[0]], m[1], m[2]), flush=True)
         cada()
     return x, r
 
 
 def marcas(t):                                          # (TEST sub 6: 16 marcas a lo mas, tambien las del MIDI que mandamos)
+    """[tipo, codigo, us]: 5 y 6 empieza y termina una escritura (codigo = objeto), 7 boton, 8 tecla, 10 que ajuste cambio"""
     v = []
     while True:
         r = t.test(6)
         if not r or r[0] not in (0, 4) or not r[1]:
             return v
         n, b = r[1][0] & 31, r[1][1:]
-        v += [[b[8 * k], b[8 * k + 1] | b[8 * k + 2] << 7] for k in range(n) if b[8 * k] in (7, 8)]
+        v += [[b[8 * k], b[8 * k + 1] | b[8 * k + 2] << 7, L.r35(b, 8 * k + 3)] for k in range(n) if b[8 * k] in (5, 6, 7, 8, 10)]
         if n < 16:
             return v
 
@@ -468,10 +472,13 @@ def cmd_graba(a):
     antes = respaldo(t, os.path.join(a.salida, "respaldo"))
     print("respaldo de %d objetos. Audio: %s a %d Hz" % (len(antes), e.audio, e.fs), flush=True)
     reg, error, e.vel = [], None, None
+    global TOPE
+    TOPE = a.tope
     try:
         tope0(t, abrir=True)
         casos = elige(LISTAS[a.lista](*e.lee_presets()), a.solo)
-        e.velocidad(ACID_MAX[a.lista])
+        if not TOPE:                                    # (con escrituras permitidas, las curvas quedarian guardadas)
+            e.velocidad(ACID_MAX[a.lista])
         tope0(t)
         e.abre()
 
@@ -572,6 +579,7 @@ def main():
     p.add_argument("--wasm")
     p.add_argument("--salida")
     p.add_argument("--solo")
+    p.add_argument("--tope", type=int, default=0)
     p.add_argument("--lista", choices=sorted(LISTAS), default="todo")
     p.add_argument("--corrida", type=int, default=0)
     p.add_argument("--port")
