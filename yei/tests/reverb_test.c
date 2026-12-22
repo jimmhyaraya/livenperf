@@ -294,8 +294,8 @@ static void test_spring(void)
 }
 
 /* ---------------------------------------------------- SPRING unchanged --- */
-/* fx_buses with SPRING (and ROOM in between: two model changes each way) on noise sends, SIZE / DAMP changing:
- * the hash of the wet bus as the firmware before HALL rendered it */
+/* fx_buses with SPRING on noise sends, SIZE / DAMP changing: the hash of the wet bus as the firmware before HALL
+ * rendered it (Yei 0.6: without the changes to ROOM and back, which now fade: test_switch) */
 static void test_spring_identical(void)
 {
     static int32_t c[CTL], d[CTL], r[CTL], w[CTL];
@@ -303,6 +303,7 @@ static void test_spring_identical(void)
     char what[200];
     host_tracks_init();
     memset(&fx, 0, sizeof fx);                                  /* (as a fresh start) */
+    fx.rtype = 1;
     memset(dly_buf, 0, sizeof dly_buf);
     memset(cho_buf, 0, sizeof cho_buf);
     rev_clear();
@@ -312,7 +313,7 @@ static void test_spring_identical(void)
             song.g[G_RSIZE] = (int16_t)((uint32_t)noise(1 << 30) % 128u);
             song.g[G_RDAMP] = (int16_t)((uint32_t)noise(1 << 30) % 128u);
         }
-        song.g[G_RTYPE] = (int16_t)((b / 5000u) % 3u == 1u ? 0 : 1);   /* SPRING, ROOM, SPRING .. */
+        song.g[G_RTYPE] = 1;
         for (i = 0; i < CTL; i++) {
             int32_t on = (b / 300u) % 3u != 2u;
             c[i] = d[i] = 0;
@@ -323,8 +324,8 @@ static void test_spring_identical(void)
             h = (h ^ (uint32_t)w[i]) * 16777619u;
     }
     xs = x0;
-    snprintf(what, sizeof what, "SPRING (and ROOM <-> SPRING) bit for bit as before HALL: 20 s of sends, hash 0x%08x", h);
-    check(what, h == 0xdd93d2f8u);
+    snprintf(what, sizeof what, "SPRING bit for bit as before HALL: 20 s of sends, hash 0x%08x", h);
+    check(what, h == 0x9afeda81u);
     song.g[G_RTYPE] = 0;
     rev_clear();
     fx.rtype = 0;
@@ -730,7 +731,7 @@ static void test_clear(void)
 }
 
 /* model changes while the bus rings, through fx_buses and the side as mix_block adds it: the old model's tail
- * fades out within a block (no step larger than the tail's own), the new model starts silent */
+ * fades out in 62 ms (no step larger than the tail's own), the new model starts silent */
 static void test_switch(void)
 {
     static const int8_t SEQ[5] = {0, 1, 2, 1, 0}, SEQ2[5] = {0, 2, 1, 2, 0};
@@ -760,11 +761,11 @@ static void test_switch(void)
                 fx_buses(c, d, r, w, CTL);
                 for (i = 0; i < CTL; i++) {
                     int32_t L = w[i] + (hl.side ? rev_side[i] : 0), s = abs(L - prev);   /* the left channel */
-                    if (b >= 2u * FS / CTL - 4u && b <= 2u * FS / CTL + 4u)
+                    if (b >= 2u * FS / CTL - 4u && b <= 2u * FS / CTL + 100u)
                         step = s > step ? s : step;
                     else if (b > FS / CTL + 100u && b < 2u * FS / CTL - 4u)
                         own = s > own ? s : own;
-                    if (b > 2u * FS / CTL)
+                    if (b > 2u * FS / CTL + 100u)                /* (Yei 0.6: 62 ms of fade, 4 ms to clear) */
                         after = abs(w[i]) + (hl.side ? abs(rev_side[i]) : 0) > after ? abs(w[i]) + (hl.side ? abs(rev_side[i]) : 0) : after;
                     prev = L;
                 }
