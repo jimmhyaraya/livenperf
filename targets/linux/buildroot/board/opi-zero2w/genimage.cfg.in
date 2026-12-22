@@ -1,4 +1,4 @@
-# LIVEnPERF OS: U-Boot at 8 KiB, the root (read-only, 128 MB), /data (the firmware's files, 256 MB, read-write) and
+# LIVEnPERF OS: U-Boot at 8 KiB, the root (read-only, 256 MB), /data (the firmware's files, 256 MB, read-write) and
 # /log (FAT, 32 MB, label LNPLOG: logs and a hardware report that a Mac or PC reads with the card in a reader)
 image data.ext4 {
 	ext4 {
