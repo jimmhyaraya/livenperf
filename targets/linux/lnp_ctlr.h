@@ -64,7 +64,8 @@ typedef struct {
                                                            * port for both roles */
     uint8_t model;                                        /* the profile's own (a SysEx header's byte) */
     uint8_t native;                                       /* speaks the contract itself: left alone */
-    uint8_t npad, cols;                                   /* pads with a light of their own; letters a line of the screen */
+    uint8_t npad, cols, cols2;                            /* pads with a light of their own; letters in the screen's first
+                                                            * line, and in the other two (0: as the first) */
     const ctlr_in *in; int nin;
     const ctlr_led *led; int nled;
     const ctlr_pair *pair; int npair;
@@ -83,6 +84,8 @@ struct ctlr {
     void *u;
     uint32_t ms, t_hello, t_touch, t_host, t_mode;
     uint8_t shift, hosted, all, paint;                    /* all: just opened; paint: every light and text again */
+    uint16_t build;                                       /* the device's own firmware, as it says (0: not said) */
+    uint8_t old;                                          /* ... too old for this profile: its screen says to update it */
     uint8_t remode;                                       /* the device left its modes: put back, twice a second at most */
     int opt;                                              /* the profile's variant (lnp-host --ctlr-opt; kept by ctlr_open) */
     int light;                                            /* its lights at most this bright, 1-100 % (--ctlr-light; kept too; 0: as it is) */
@@ -343,22 +346,26 @@ static inline void ctlr_split(char *a, char *b, const char *s, int cols)   /* at
 static inline void ctlr_lines(const ctlr *c, char l[3][21])
 {
     char b[24] = { 0 };
-    int cols = c->p && c->p->cols ? c->p->cols : 20;
+    int cols = c->p && c->p->cols ? c->p->cols : 20, low = c->p && c->p->cols2 ? c->p->cols2 : cols;
     memset(l, 0, 3 * 21);
-    if (!c->hosted) {
+    if (c->old) {                                         /* (before all: its knobs do nothing until then) */
+        strcpy(l[0], "OLD FIRMWARE");
+        strcpy(l[1], "UPDATE WITH");
+        strcpy(l[2], "COMPONENTS");
+    } else if (!c->hosted) {
         strcpy(l[0], "LIVEnPERF");
         strcpy(l[1], "CONNECTING");
     } else if (c->t_touch && c->ms - (c->t_touch & ~1u) < 2000u && c->txt[5][0]) {
         int pc = 0, k;
         ctlr_split(l[0], l[1], c->txt[5], cols);          /* the control touched, 2 s: its name, its value, a bar of a % */
         if (sscanf(l[1], "%3d%1[%]", &pc, b) == 2 && pc >= 0 && pc <= 100)
-            for (k = 0; k < cols; k++)
-                l[2][k] = k * 100 < pc * cols ? '=' : '-';
+            for (k = 0; k < low; k++)
+                l[2][k] = k * 100 < pc * low ? '=' : '-';
     } else if (c->txt[3][0]) {                              /* a message of the firmware's */
         memcpy(l[0], c->txt[2], 21);
         memcpy(l[1], c->txt[3], 21);
-        if ((int)strlen(l[1]) > cols)
-            ctlr_split(l[1], l[2], c->txt[3], cols);
+        if ((int)strlen(l[1]) > low)
+            ctlr_split(l[1], l[2], c->txt[3], low);
     } else if (c->st[2]) {
         snprintf(b, sizeof b, "SHOW %u", (unsigned)c->st[0] << 7 | c->st[1]);
         memcpy(l[0], b, 20);

@@ -76,12 +76,12 @@ const L=x=>/launchkey/i.test(x.name||'')&&x.state==='connected',W=x=>/daw/i.test
 function find(){const I=[...midi.inputs.values()].filter(L),O=[...midi.outputs.values()].filter(L),id=I.find(W),ik=I.find(x=>!W(x)),od=O.find(W),ok=O.find(x=>!W(x))||od;return id&&ik&&od?{id,ik,od,ok}:null}
 function heard(role,e){const b=e.data;if(!b.length||b[0]>=0xF8)return;   /* (its clock) */
   const s=b[0]&0xF0,k=role?'DAW '+hex(s===0xD0||s===0xE0||b[0]===0xF0?b.slice(0,1):b.slice(0,2)):'TECLAS '+hex(b.slice(0,1));seen.set(k,(seen.get(k)||0)+1);if(s===0xB0||s===0x90)$('last').textContent='Último mensaje: '+(role?'DAW ':'teclas ')+hex(b);
-  if(!role)hold(b);if(b.length<=4096){put(b);cw.cw_dev(role,b.length)}}
+  if(!role)hold(b);if(b.length<=4096){const was=cw.cw_build();put(b);cw.cw_dev(role,b.length);if(cw.cw_build()!==was){say();report()}}}
 /* what is down on the keys: a keyboard unplugged never lets go itself (lnp-host's held_gone) */
 const held=new Map(),hold=b=>{const s=b[0]&0xF0,c=b[0]&15;if(s===0x90&&b[2])held.set(b[0]+','+b[1],[0x80|c,b[1],0]);else if(s===0x90||s===0x80)held.delete((0x90|c)+','+b[1]);else if(s===0xB0&&b[1]===64)b[2]>=64?held.set('s'+c,[b[0],64,0]):held.delete('s'+c);else if(s===0xE0)b[1]||b[2]!==64?held.set('b'+c,[b[0],0,64]):held.delete('b'+c)};
 function plug(){if(P||!midi||!cw)return;const p=find();if(!p)return say();P=p;p.id.onmidimessage=e=>heard(1,e);p.ik.onmidimessage=e=>heard(0,e);cw.cw_open(opt,0,now());say()}
 function unplug(gone){if(!P)return;P.id.onmidimessage=P.ik.onmidimessage=null;for(const b of held.values()){put(b);cw.cw_dev(0,b.length)}held.clear();cw.cw_close(gone?1:0);P=null}
-const say=()=>{$('st').textContent=!midi?'Sin teclado: solo la pantalla.':P?'Conectado: '+P.id.name:'No se ve el Launchkey. Conéctalo directo al Mac: se engancha solo.'};
+const say=()=>{$('st').textContent=!midi?'Sin teclado: solo la pantalla.':P&&cw&&cw.cw_old()?'El teclado tiene un firmware antiguo ('+cw.cw_build()+'): las perillas y varios botones no funcionan. Actualízalo en components.novationmusic.com y vuelve a abrir esta página.':P?'Conectado: '+P.id.name:'No se ve el Launchkey. Conéctalo directo al Mac: se engancha solo.'};
 async function begin(kbd){if(started)return;err('');
   if(!window.AudioWorkletNode||!window.DecompressionStream||kbd&&!navigator.requestMIDIAccess)return err('Este navegador no sirve para esta prueba. Abre la página en Google Chrome.');
   started=true;$('go').disabled=$('alone').disabled=true;
@@ -98,7 +98,7 @@ c.onpointerdown=e=>{if(dn)return;dn=1;c.setPointerCapture(e.pointerId);t(e,0)};c
 document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>{opt=opt&~+b.dataset.o|+b.dataset.v;b.parentNode.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));if(P){cw.cw_close(0);cw.cw_open(opt,0,now())}report()});
 /* what Jim answers, and the text to paste */
 $('chk').append(...CHECKS.map(([k,t])=>{const r=document.createElement('tr'),a=document.createElement('td'),b=document.createElement('td');a.textContent=t;for(const v of['Bien','Falla']){const x=document.createElement('button');x.textContent=v;x.setAttribute('aria-pressed','false');x.onclick=()=>{ans[k]=v;for(const y of b.children){y.classList.toggle('on',y===x);y.setAttribute('aria-pressed',y===x)}report()};b.append(x)}r.append(a,b);return r}));
-function report(){const l=['LIVEnPERF CON EL LAUNCHKEY, '+new Date().toLocaleString('es-CL'),'Compilación: '+BUILD,'Teclado: '+(P?[P.id.name,P.ik.name].join(' | '):'no conectado'),'Pads: '+(opt&1?'B':'A')+', luz de los botones: '+(opt&2?'B':'A')];
+function report(){const l=['LIVEnPERF CON EL LAUNCHKEY, '+new Date().toLocaleString('es-CL'),'Compilación: '+BUILD,'Teclado: '+(P?[P.id.name,P.ik.name].join(' | ')+', firmware '+(cw.cw_build()||'sin respuesta')+(cw.cw_old()?' (antiguo)':''):'no conectado'),'Pads: '+(opt&1?'B':'A')+', luz de los botones: '+(opt&2?'B':'A')];
   if(ctx)l.push('Audio: '+ctx.sampleRate+' Hz, demora de salida '+Math.round(((ctx.baseLatency||0)+(ctx.outputLatency||0))*1000)+' ms');l.push('LIVEnPERF y el teclado se hablan: '+(cw&&P&&cw.cw_hosted()?'sí':'no')+', '+nDev+' mensajes al teclado','');
   for(const[k,t]of CHECKS)l.push((ans[k]||'SIN PROBAR').toUpperCase().padEnd(11)+t);l.push('','Problemas: '+(crashed?'se detuvo ('+crashed+'); ':'')+(errs.join('; ')||'ninguno'),'Mensajes recibidos: '+([...seen].sort().map(([k,n])=>k+' x'+n).join(', ')||'ninguno'));$('out').value=l.join('\n')}
 $('copy').onclick=async()=>{report();const o=$('out'),b=$('copy');try{await navigator.clipboard.writeText(o.value)}catch(e){o.select();document.execCommand('copy')}b.textContent='Copiado';setTimeout(()=>b.textContent='Copiar el resultado',1500)};
