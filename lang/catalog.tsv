@@ -1,4 +1,4 @@
-# key: the English text as the screen draws it (%d a number, %s a name, %t another text)	px: the room on the TRAWUN, font:px (0 small, 1 bold, 2 medium, 3 big; +256 double)	where
+# key: the English text as the screen draws it (%d a number, %s a name, %t another text)	px: the room on the 480x320 screen, font:px (0 small, 1 bold, 2 medium, 3 big; +256 double)	where
 SAVE AGAIN: STORE %s	1:466	white message bar, one line, centred
 SAVE AGAIN: NEW %s	1:466	white message bar, one line, centred
 SAVE AGAIN: LOAD %s	1:466	white message bar, one line, centred
