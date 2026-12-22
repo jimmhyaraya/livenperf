@@ -820,7 +820,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.5) ui_draw.c draw_column (marked): a column's gauge may fill from inside (lnp_col_z: a kit's LEVEL, from 0 dB);
   ui_studio.c drum_screen_input (marked): a key picks its drum in a user's kit too. The kit's pages: lnp_kit.c.
 - (2.5, UX) ui_draw.c draw_foot (marked): a page title with n = 0 draws no "k/n" (a kit's NAME, one screen of its own).
-- (2.5) ui_draw.c fit, draw_column (marked): lnp_val7, the 7-letter values drawn whole (FACTORY, DRUM's RST ALL).
+- (2.5) ui_draw.c fit, draw_column (marked): lnp_val7, the 7-letter values drawn whole (FACTORY, DRUM's RST ALL,
+  a kit's FROM: VINTAGE).
 - (2.5, the Auditor's sound pass) eng_ops4.c (own) ops4_render: the INDEX in Q8 and ramped every block, not only when a
   knob moved (its envelope fell in whole steps: a buzz at the block's rate); tests/lnp_voz25_test.c.
 - (2.5, the Auditor's sound pass) eng_polymod.c (own) polymod_render: a DC blocker a voice (s[5], ~14 Hz) when WAVA is not

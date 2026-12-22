@@ -16,7 +16,14 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
 }
 
 /* (LIVEnPERF 2.4, QA M-1; 2.5, QA's walk) values of 7 letters drawn whole: GLO SETUP's FACTORY, DRUM's RST ALL */
-UI_SMALL static int lnp_val7(const char *s) { return str_eq(s, "FACTORY") || str_eq(s, "RST ALL"); }
+UI_SMALL static int lnp_val7(const char *s)
+{
+    uint32_t k;
+    for (k = 0; k < DS_NKITS; k++)                       /* (2.5, QA Web QW-25-14: a kit's FROM, VINTAGE; its own string) */
+        if (s == DRUM_KIT_NAMES[DRUM_SAMPLED + k])
+            return 1;
+    return str_eq(s, "FACTORY") || str_eq(s, "RST ALL");
+}
 /* at most 6 characters, and no wider than maxw */
 UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int32_t maxw)
 {
