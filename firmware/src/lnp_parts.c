@@ -1127,7 +1127,7 @@ UI_SMALL static void lnp_snd_to(track_t *t, const lnp_song_t *s, uint32_t n, int
         lnp_sound_to(t, s, &s->snd[n], cut);
 }
 
-static int lnp_unsaved(void);
+static int lnp_unsaved(void), lnp_unsaved_own(void), lnp_unsaved_snd(void);
 static uint32_t lnp_cap_crc(void);
 /* v0.3: the sixteenth the next phrase of QUANT's bars starts on (bars: that many instead, 0: QUANT's); on its first
  * sixteenth already (a press a little late), this one: now */

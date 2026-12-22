@@ -50,6 +50,7 @@ static int fails;
 static int msg_is(const char *s) { return ui.msg_t && str_eq(ui.msg, s); }
 static void all_presets(void) { lnp_open_graph(GR_BROWSE); lnp_stage = 0, ui.home = 0, ui.menu = 0; ui.force = 1; frames(4); ui.msg_t = 0; }
 static void try_rows(int n) { uint32_t v = lnp_bsel; while (n-- > 0) v = lnp_bnext((int32_t)v, 1); lnp_bgo(v, 1); frames(4); }
+static int mark(void) { fm1_ms += 400; frames(2); return lnp_dirty(); }   /* the header's red mark */
 static uint32_t place(void) { return lnp_tsnd[song.sel % NPART]; }
 static void same_place(const lnp_song_t *was, const char *w)
 {
@@ -181,6 +182,40 @@ int main(void)
          CHECK(!lnp_ask && lnp_cur == c && lnp_unsaved(), "W9: cancelled, the edit there");
          lnp_step(1); frames(4); CHECK(lnp_cur == c, "W9: then asked as ever"); lnp_step(1); frames(6);
          CHECK(lnp_cur != c, "W9: again: goes"));
+    FORK(uint32_t r = lnp_pfx, c; int via;                /* 2.5, QA Web S-7: PUNCH's effect in Show: Show's, not kept */
+         stage(); lnp_show_enter(); frames(3);
+         for (via = 0; via < 2; via++) {
+             c = (r + 3u) % PUNCH_NFX;
+             if (via) lnp_rdv[3] = (uint8_t)(0x80u | (c * 128u + PUNCH_NFX - 1u) / PUNCH_NFX), frames(2); else lnp_stage_knob(3, 1), lnp_stage_knob(3, 1), lnp_stage_knob(3, 1);
+             CHECK(lnp_pfx == c, "S-7: Show, way %d: another effect (%u, was %u)", via, lnp_pfx, r);
+             lnp_step(1); frames(4);
+             CHECK(lnp_show && lnp_pfx == c, "S-7: the next bank: kept (%u)", lnp_pfx);
+             if (via) lnp_boot(), frames(5);              /* (powered on in Show) */
+             CHECK(lnp_show && lnp_pfx == (via ? r : c), "S-7: still in Show (%d %u)", lnp_show, lnp_pfx);
+             if (via) lnp_stage_knob(3, 1), frames(2);
+             lnp_show_exit(); frames(3);
+             CHECK(!lnp_show && lnp_pfx == r && lnp_setobj_xip && ((lnp_setobj_xip->set.rsv[2] >> 2) & 31u) == r,
+                   "S-7: out: rehearsal's (%u, was %u)", lnp_pfx, r);
+             lnp_show_enter(); frames(3);
+         }
+         lnp_show_exit(); frames(3);
+         lnp_stage_knob(3, 1); CHECK(lnp_pfx != r && lnp_set_dirty, "S-7: rehearsal: kept with the set as before"));
+    FORK(uint32_t c = lnp_cur;                 /* 2.5, QA Web S-8: listening is not editing: the red mark */
+         stage(); track_select(0); frames(3); mark();
+         CHECK(!mark(), "S-8: nothing edited: no mark");
+         all_presets(); try_rows(2);
+         CHECK(lnp_unsaved() && !mark(), "S-8: a preset heard: no mark (%d)", lnp_unsaved());
+         press(B_HOME); stage(); CHECK(lnp_cur == c, "S-8: out"));
+    FORK(int16_t d;                                       /* (edited before: the mark stays, HOME gives the edit back) */
+         stage(); track_select(0); frames(3);
+         d = TSEL->p[P_DIST] = (int16_t)(TSEL->p[P_DIST] > 60 ? 20 : 90); frames(3);
+         CHECK(mark(), "S-8: edited: the mark");
+         all_presets(); CHECK(mark(), "S-8: ALL PRESETS: still");
+         try_rows(2); CHECK(mark(), "S-8: another heard: still");
+         press(B_HOME); CHECK(mark() && TSEL->p[P_DIST] == d, "S-8: back, the edit there: the mark"));
+    FORK(stage(); track_select(0); frames(3); all_presets(); try_rows(2);   /* (put in the bank: an edit) */
+         CHECK(!mark(), "S-8: heard: no mark");
+         lnp_bun_take(); CHECK(mark(), "S-8: kept in the bank: the mark"));
     printf("lnp_save24: %s (%s)\n", fails ? "FAILED" : "ok", BOARD_SMK37 ? "SMK-37" : "FM-1");
     return fails != 0;
 }

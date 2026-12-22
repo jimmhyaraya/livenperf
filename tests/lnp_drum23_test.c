@@ -424,6 +424,26 @@ int main(void)
          CHECK(!lnp_used(b) && lnp_cur == a, "S-3: the other bank erased (%s)", ui.msg_t ? ui.msg : "");
          fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
          CHECK(!lnp_grv_edited() && lnp_ugr(2), "S-3: then saved by itself (%s)", ui.msg_t ? ui.msg : ""));
+    FORK(int32_t y; int sh;                             /* 2.5, QA Web S-9: no groove: DRUMS OFF, MUTED the player's alone */
+         for (sh = 0; sh < 2; sh++) {
+             lnp_show = (uint8_t)sh; y = LNP_SYM->drum + 2;
+             drums_to(1); lnp_drums_mute(0); stage(); stage();
+             CHECK(ink_at("DRUMS", 31 - text_w(&FONT_S, "DRUMS") / 2, y, RGB(255, 60, 60)), "S-9: show %d: on: DRUMS, red", sh);
+             lnp_drums_mute(1); stage(); stage();
+             CHECK(ink_at("MUTED", 31 - text_w(&FONT_S, "MUTED") / 2, y, C_GRAY), "S-9: show %d: muted: MUTED", sh);
+             drums_to(0); stage(); stage();
+             CHECK(ink_at("DRUMS", 31 - text_w(&FONT_S, "DRUMS") / 2, y, C_GRAY) && ink_at("OFF", 68, y, C_DIM),
+                   "S-9: show %d: no groove: DRUMS OFF, gray", sh);
+         });
+    FORK(uint32_t us, h;                                /* 2.5, QA Web S-5: STORE: the bank on its USER in the flash */
+         stage(); press(B_SEQ); knob(EN_K2, 2); knob(EN_K4, 1);
+         lnp_knob_grv(2, 1);                            /* (STORE itself: no frame after, the power cut) */
+         CHECK(msg_is("STORED IN USER 3") && !lnp_set_dirty, "S-5: STORE (%s)", ui.msg);
+         h = lnp_ugr_hash(2);
+         lnp_boot(); frames(5);
+         CHECK(lnp_drum_grv() == LNP_NGROOVE + 3u && lnp_ugr_hash(2) == h, "S-5: powered on: the bank on USER 3 (%u)", lnp_drum_grv());
+         for (us = 0; us < LNP_UGR; us++)
+             CHECK((lnp_ugr(us) != 0) == (us == 2u), "S-5: USER %u", us + 1u));
     FORK(uint32_t a = lnp_cur, b;                       /* 2.4, QA N-2: CLEAR of a USER other banks play says how many */
          for (b = 0; b < LNP_SONGS && (b == a || !lnp_used(b)); b++) ;
          lnp_ugr_save(2, 0);
