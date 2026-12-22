@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # LIVEnPERF 2.4: audio.c audio_out_quiet, taken as it is written: an automatic write never goes while a voice sounds (at
 # 839c4ade: after 10 s, a hole of 110 ms under the player), and still does under TEXTURE ALWAYS, 10 s after the last one.
+# (QA) and with the callers' order, audio_quiet asked first, for one who plays with short rests: never.
 set -e
 cd "$(dirname "$0")/.."
 d=$(mktemp -d)
@@ -13,10 +14,10 @@ trap 'rm -rf "$d"' EXIT
 static uint32_t fm1_ms;
 static volatile uint32_t audio_halves, audio_loud_half;
 static int voices;
+static int audio_quiet(void) { return !voices; }
 C
     sed -n '/^#define AUDIO_QUIET_HALVES/p; /^#define AUDIO_QUIET_WAIT/,/^#define AUDIO_OUT_QUIET/p' firmware/src/audio.c
     cat <<'C'
-static int audio_quiet(void) { return !voices; }
 static int fails;
 static void check(int ok, const char *m) { printf("aq24: %-80s %s\n", m, ok ? "ok" : "FAIL"); fails += !ok; }
 /* ms of loud (or silent) output, asked every 20 ms; the first time it said yes, -1 never */
@@ -28,6 +29,7 @@ static long go(uint32_t ms, int loud)
         audio_halves += 3u;
         if (loud)
             audio_loud_half = audio_halves;
+        audio_voice_look();
         if (audio_out_quiet() && at < 0)
             at = (long)(fm1_ms - t0);
     }
@@ -47,6 +49,19 @@ int main(void)
     check(a >= 250 && a < 500, "a note let go, silence: a write 300 ms later");
     voices = 1, go(9000u, 1), voices = 0, go(5000u, 1), voices = 1;
     check(go(9000u, 1) < 0, "played again within the 10 s: they start again");
+    {   /* notes of 600 ms, 400 ms of rest with the tail sounding, asked as project.c does (da0e144d: at 10 s) */
+        uint32_t t0 = fm1_ms, n = 0;
+        for (; fm1_ms - t0 < 120000u; fm1_ms += 20u) {
+            voices = (fm1_ms - t0) % 1000u < 600u;
+            audio_halves += 3u, audio_loud_half = audio_halves;
+            audio_voice_look();
+            n += audio_quiet() && audio_out_quiet();
+        }
+        check(!n, "played with short rests 2 minutes: no write");
+        voices = 0;
+        a = go(30000u, 1);
+        check(a >= 9000 && a <= 10100, "then left alone: a write 10 s later");
+    }
     printf("aq24: %d failed\n", fails);
     return fails;
 }

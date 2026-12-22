@@ -800,6 +800,7 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
     s = lnp_wget(k);
     if (cap) {
         lnp_pv_end(1);                               /* (what the track had, not what SOUNDS lets you hear) */
+        lnp_bun_save();                              /* (2.4, QA Web G-1: nor ALL PRESETS) */
         char nm[12];
         if (!lnp_used(k))
             memset(s, 0, sizeof *s);

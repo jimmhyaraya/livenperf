@@ -814,6 +814,8 @@ static uint8_t lnp_home_fired, lnp_last_dir, lnp_home_hint;   /* hint: "LET GO" 
 UI_SMALL static void lnp_song_dir(int32_t d)
 {
     uint8_t dir = d > 0 ? 2u : 1u;
+    if (lnp_ask)                                         /* (2.4, UX K1: nothing under a question) */
+        return;
     if (lnp_cue != LNP_NONE && lnp_last_dir == dir) {
         if (!lnp_cue_held())                             /* (2.1, QA fuzz: rehearsal, edited since it was cued) */
             lnp_load_now(lnp_cue);
@@ -1503,10 +1505,14 @@ UI_SMALL static void lnp_level_down(uint32_t g)
 UI_SMALL static void lnp_save_held(void)
 {
     const char *gm = 0;
-    uint32_t u = 0, g, o;
+    uint32_t u = 0, g, o, hd;
     lnp_sh_keep = 1;                                     /* (2.3.2: its message kept while SAVE is down, lnp_mq_poll) */
     if (lnp_preset_save())
         return;
+    if (lnp_bun_new()) {                                 /* (2.4: ALL PRESETS' NEW row, edited: it, as its SAVE) */
+        lnp_brw_act(LA_SAVE);
+        return;
+    }
     g = lnp_drum_grv();
     if (lnp_grv_edited() && g > LNP_NGROOVE && (o = lnp_ugr_in(g - LNP_NGROOVE - 1u, lnp_cur)) != 0u &&
         !lnp_sarm_is(LNP_ARM_GSAVE)) {                       /* (C2: a USER groove other banks play: "STORE USER 1 IN 3
@@ -1531,6 +1537,7 @@ UI_SMALL static void lnp_save_held(void)
             ui_message(gm);
         return;
     }
+    hd = (uint32_t)lnp_bun_save();                       /* (2.4, QA Web G-1: ALL PRESETS: only heard, not stored) */
     if (lnp_put(lnp_cur, 1) != 0) {
         ui_message("SAVE FAILED");
         return;
@@ -1541,6 +1548,8 @@ UI_SMALL static void lnp_save_held(void)
     } else if (!str_eq(lnp_saved_msg(), "BANK SAVED")) {
         lnp_say2("BANK SAVED", "PRESET NOT STORED");     /* (A: was SAVED: PRESET UNSTORED; not UX's PRESET EDIT: NOT
                                                           * STORED: the SMK names EDIT as its button, BT) */
+    } else if (hd) {
+        lnp_say2("BANK SAVED", "PREVIEW NOT IN THE BANK");
     } else if (u) {
         char m[24];                                      /* (23 letters, ui.msg's room) */
         str_cpy(m, "GRV USER 1 + BANK SAVED", sizeof m);
