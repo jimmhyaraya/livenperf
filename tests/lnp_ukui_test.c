@@ -108,6 +108,11 @@ int main(int argc, char **argv)
 {
     uint32_t i, n, k, c;
     dir = argc > 1 ? argv[1] : 0;
+    {
+        char d[8];                                       /* (QA Web QW-25-14) FROM: the kits' 7-letter names whole */
+        fit(d, DRUM_KIT_NAMES[DRUM_SAMPLED + 4u], &FONT_S, 56);
+        CHECK(!strcmp(d, "VINTAGE"), "FROM: VINTAGE whole (%s)", d);
+    }
     harness_init();
     frames(40);
     lnp_gd = 0;
