@@ -605,7 +605,8 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
     switch (op) {
     case 0:                                          /* read */
         if (len == 13 && !memcmp(name, "lnp-host.caps", 13)) {   /* (what this host has: the firmware asks) */
-            const char *caps = din_c >= 0 || thru_fd >= 0 || getenv("LNP_TEST_DIN") ? "din,ped" : "-,ped";   /* (tests: LNP_TEST_DIN) */
+            char caps[16];                          /* (tests: LNP_TEST_DIN) */
+            snprintf(caps, sizeof caps, "%s,ped%s", din_c >= 0 || thru_fd >= 0 || getenv("LNP_TEST_DIN") ? "din" : "-", getenv("LNP_FW_MENU") ? ",fw" : "");
             int l = (int)strlen(caps) < n ? (int)strlen(caps) : n;
             memcpy(data, caps, (size_t)l);
             return l;
@@ -742,6 +743,16 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
     }
     case 13:                                         /* drops: none on this host */
         return -1;
+#if LNP_WASM
+    case 14: {                                       /* the device: the base, and the controller's eight faders */
+        vibe_device_info d = { .keys = VIBE_KEYS, .pads = VIBE_PADS, .faders = 8, .touch = 1, .pad_cols = 4, .pad_rows = 4,
+                               .display_w = VIBE_SCREEN_W, .display_h = VIBE_SCREEN_H, .name = "FW-HOST" };
+        if (n < (int)sizeof d)
+            return -1;
+        memcpy(data, &d, sizeof d);
+        return (int)sizeof d;
+    }
+#endif
     default:                                         /* 14 device, 15 media add, 16-18 scale: the SDK's defaults */
         return -1;
     }
@@ -762,6 +773,10 @@ void vibe_host_request(int what)
         if (!exit_code)
             exit_code = FW_EXIT_MENU;
         SET_QUIT();
+#else
+    } else if (what == VIBE_REQ_FIRMWARE_MENU && getenv("LNP_FW_MENU")) {   /* GLO > INFO (v_glo.c): the service opens the list */
+        hlog("the other firmwares are wanted");
+        exit_code = 77; SET_QUIT();
 #endif
     } else if (opt.verbose)
         hlog("request %d (not on this host)", what);
@@ -839,12 +854,35 @@ static void wav_header(void)
 static ctlr cx;                                    /* the controller of another make (its section, below MIDI) */
 #include "lnp_latency.h"                          /* --latency */
 static int capture(float *in1, float *in2, int frames);
+#if LNP_WASM
+static uint32_t fwc_gain = 0x3F800000u;                /* the volume, a float's bits: the main flow to the audio */
+#define FWC_VOL_SET(v) do { float f_ = (v); uint32_t b_; memcpy(&b_, &f_, 4); __atomic_store_n(&fwc_gain, b_, __ATOMIC_RELAXED); } while (0)
+static void fwc_gain_run(float *l, float *r, int frames)
+{
+    static float now = -1.0f;
+    uint32_t b = __atomic_load_n(&fwc_gain, __ATOMIC_RELAXED);
+    float to, d;
+    int i;
+    memcpy(&to, &b, 4);
+    to *= to;                                          /* (as heard: half the way is about -12 dB) */
+    now = now < 0.0f ? to : now;
+    if (now == 1.0f && to == 1.0f)
+        return;
+    d = (to - now) / (float)frames;
+    for (i = 0; i < frames; i++)
+        now += d, l[i] *= now, r[i] *= now;
+    now = to;
+}
+#endif
 static void render(int16_t *pcm, int frames)
 {
     float *io = vibe_wasm_io(), *l = io + VIBE_MAX_BLOCK, *r = io + 2 * VIBE_MAX_BLOCK;
     double t = now_s();
     int i, has_in = capture(io, io + 3 * VIBE_MAX_BLOCK, frames);   /* (the SDK's io: IN 1, L, R, IN 2) */
     vibe_wasm_audio(frames, has_in);
+#if LNP_WASM
+    fwc_gain_run(l, r, frames);
+#endif
     t = now_s() - t;
     sum_block_s += t;
     if (t > worst_block_s)
@@ -1152,8 +1190,20 @@ static void held_16(void)                            /* channel 16 is another on
             midi_in_bytes(b, 3);
     }
 }
+#if LNP_WASM
+static vc fwc;                                       /* the controller's contract, for a firmware that does not know it (this flow) */
+static uint32_t cx_ms(void);
+static void fwc_ev(void *u, int type, int id, int down, float value) { (void)u; vibe_wasm_event(type, id, down, value, 0); }
+#endif
 static void midi_in_bytes(const uint8_t *m, int n)   /* one complete message: a SysEx or a short one */
 {
+#if LNP_WASM
+    if (n >= 1 && vc_in(&fwc, m, n, cx_ms())) {
+        if (m[0] != 0xF0)
+            held_note(m, n);
+        return;
+    }
+#endif
     if (n >= 2 && m[0] == 0xF0) {
         if (n <= 4096) {
             memcpy(vibe_wasm_sysex_buf(), m, (size_t)n);
@@ -1563,6 +1613,51 @@ static void midi_drain(void)                           /* the firmware's MIDI ou
     }
     __atomic_store_n(&q->r, r, __ATOMIC_RELEASE);
 }
+
+#if LNP_WASM
+static void fwc_out(void *u, const uint8_t *b, int n)
+{
+    (void)u;
+    if (midi_log)
+        midi_log_line(b, n);
+    if (cx_smk() || !ctlr_fw_in(&cx, b, n))
+        midi_send(b, n);
+    midi_out_count++;
+}
+/* the volume (the controller's MASTER knob): kept 2 s after its last turn, not near silence (LIVEnPERF's master.cfg alike) */
+static char fwc_vol_path[1100];
+static void fwc_vol(int now)
+{
+    static uint32_t t;
+    static float was = -1.0f, kept = -1.0f;
+    uint8_t v;
+    if (was < 0.0f)
+        was = kept = fwc.vol;
+    if (fwc.vol != was)
+        was = fwc.vol, t = cx_ms();
+    if (was == kept || was < 0.1f || (!now && cx_ms() - t < 2000u))
+        return;
+    kept = was, v = (uint8_t)((was < 0.25f ? 0.25f : was) * 100.0f + 0.5f);
+    store_put(fwc_vol_path, &v, 1);
+}
+static void fwc_open(void)
+{
+    uint8_t v = 100;
+    snprintf(fwc_vol_path, sizeof fwc_vol_path, "%s/volume.cfg", opt.data);
+    if (read_at(fwc_vol_path, 0, &v, 1) != 1 || v < 25 || v > 100)
+        v = 100;
+    fwc.ev = fwc_ev, fwc.out = fwc_out, fwc.id = opt.id, fwc.vol = (float)v / 100.0f;
+    FWC_VOL_SET(fwc.vol);
+}
+static void fwc_pass(void)                             /* after each picture */
+{
+    static vc_look k;
+    fw_look(&k);
+    vc_tick(&fwc, &k, cx_ms(), cx_smk() ? 33u : 0u);
+    FWC_VOL_SET(fwc.vol);
+    fwc_vol(0);
+}
+#endif
 
 /* ================================================================ the picture ==================================== */
 static uint16_t shown[VIBE_SCREEN_W * VIBE_SCREEN_H];
@@ -2073,7 +2168,6 @@ int main(int argc, char **argv)
         }
         memcpy(id, b, l);
         opt.id = id;
-        opt.ctlr = "off";                              /* (the SMK's contract is LIVEnPERF's: another firmware does not know it) */
     }
 #endif
     lat.want = lat.want < 0 || opt.fast ? 0 : lat.want > LAT_MAX ? LAT_MAX : lat.want;   /* (in real time only) */
@@ -2158,6 +2252,9 @@ int main(int argc, char **argv)
         if (vibe_host_store(0, "pedal.cfg", 9, &m, 1) == 1)
             pedal_set(m);
     }
+#if LNP_WASM
+    fwc_open();
+#endif
     vibe_wasm_init((float)opt.rate);
 #if LNP_ALSA
     if (use_alsa)
@@ -2214,6 +2311,9 @@ int main(int argc, char **argv)
         if (t >= t_frame || opt.fast) {                /* a picture every 15 ms, as the FM-1's main loop wants it */
             const uint16_t *px = vibe_wasm_draw();
             show(px);
+#if LNP_WASM
+            fwc_pass();
+#endif
 #if LNP_SDL
             if (opt.window)
                 sdl_show(px);
@@ -2270,6 +2370,9 @@ int main(int argc, char **argv)
                 usleep(200000);
                 vibe_wasm_event(VIBE_EV_MEDIA, 101, 0, 0, 0);
             }
+#if LNP_WASM
+            fwc_vol(1);
+#endif
             if (lnp_power_off)
                 lnp_power_off();
             else

@@ -69,6 +69,16 @@ static const vs_key *vg_keys(void)
             VG_MK[5].sub = v_pedal & 1u ? LGC("KEY", "SUSTAIN") : V_PEDAL_N[0];
         return VG_MK;
     }
+    if (!vg_index && v_fws && cur_page()->graph == GR_LINFO
+#if LNP_LANG
+        && !lgp_on                                 /* (LANGUAGE lies over INFO) */
+#endif
+        ) {   /* (stopped only: LIVEnPERF is left) */
+        static vs_key k[6];
+        memcpy(k, VG_K, sizeof k);
+        k[5].cap = "FIRMWARE", k[5].sub = song.playing ? "STOP FIRST" : "OTHERS", k[5].act = VA_FWS;
+        return k;
+    }
     return vg_index ? VG_IK : VG_K;
 }
 
@@ -478,6 +488,8 @@ static void vg_key(int i)                          /* (the control flow) */
         v_thru_set(v_thru + 1u), ui.force = 1;     /* OUT, OUT+THRU, THRU */
     else if (a == VA_PEDAL)
         v_pedal_set(v_pedal + 1u), ui.force = 1;   /* NEXT BANK, SUSTAIN */
+    else if (a == VA_FWS && !song.playing)
+        vibe_request(VIBE_REQ_FIRMWARE_MENU);      /* (the host saves as at its end, and shows them) */
 }
 static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 walks, DATA opens, Back closes (1: taken) */
 {

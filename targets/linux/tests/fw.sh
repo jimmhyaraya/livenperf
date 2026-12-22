@@ -31,6 +31,24 @@ cp "$SDK/firmwares/obervave.wasm" "$O/"; X="--fast --no-rt"
 run "$O/obervave.wasm" 4 "500 midi 90 3c 64"; [ $rc = 0 ] || fail "obervave: exit $rc"; has "peak 0\.[1-9]"; has "compiled in"
 run "$O/obervave.wasm" 1; ! grep -q "compiled in" "$O/log" || fail "compiled twice"
 
+# a controller's buttons, knobs and pads as the SDK's, its lights and screen back (lnp_vibe_ctl.h): a Launchkey and an SMK-37
+B="$O/obervave.wasm"
+X="--fast --no-rt --ctlr launchkey-mk4 --ctlr-log $O/dev.txt"
+run "$B" 6 "2000 shot $O/c0.ppm" "2100 dev 1 b0 4a 7f" "2200 dev 1 b0 4a 00" "2600 shot $O/c1.ppm" "2700 dev 1 bf 59 44" "3000 shot $O/c2.ppm" \
+  "3100 dev 1 b0 69 7f" "3200 dev 1 b0 69 00" "3300 dev 1 99 28 64" "3400 dev 1 99 28 00" "3800 shot $O/c3.ppm"
+[ $rc = 0 ] || fail "with a Launchkey: exit $rc"
+for i in 0 1 2; do ! cmp -s "$O/c$i.ppm" "$O/c$((i + 1)).ppm" || fail "the Launchkey's control $((i + 1)) does nothing"; done
+grep -q "4f 42 45 52 56 41 56 45" "$O/dev.txt" || fail "no OBERVAVE on its screen"; grep -q "1 b0 4a 03" "$O/dev.txt" || fail "its FX button is not lit"
+X="--no-rt --ctlr launchkey-mk4"; run "$B" 9 "1000 dev 1 b0 33 7f"; [ $rc = 77 ] || fail "its HOME held: exit $rc"
+S="f0 7d 4c 50 07 01 01 f7"; X="--fast --no-rt --midi-log $O/m.txt"
+run "$B" 5 "1000 sysex $S" "3000 sysex $S" "3100 midi bf 59 41"; [ $rc = 0 ] || fail "with an SMK: exit $rc"
+for c in 02 04 05 06 07 0c 0a; do grep -q "f0 7d 4c 50 $c" "$O/m.txt" || fail "nothing sent to the SMK: $c"; done
+[ "$(grep -c "f0 7d 4c 50 07" "$O/m.txt")" = 1 ] || fail "the SMK's HELLO answered more than once"
+rm -f "$O/d/volume.cfg"; run "$B" 3 "500 sysex $S" "600 midi bf 59 41" "700 midi bf 59 41" "1500 midi 90 3c 64"; has "peak 0\.000"   # (the volume at 0)
+[ ! -e "$O/d/volume.cfg" ] || fail "silence was kept"
+run "$B" 5 "500 sysex $S" "600 midi bf 59 41"; [ "$(od -An -tu1 "$O/d/volume.cfg" | tr -d ' ')" = 50 ] || fail "the volume was not kept"
+rm "$O/d/volume.cfg"
+
 wasm targets/linux/tests/fw-bad "$O/two.wasm"; wasm targets/linux/tests/fw-bad "$O/one.wasm" -DONE_FLOW
 mkdir -p "$O/d/media"; ln -sfn /etc "$O/d/media/link"
 for f in two one; do

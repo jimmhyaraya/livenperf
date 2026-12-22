@@ -2,6 +2,7 @@
  * fw-host: a .wasm in place of LIVEnPERF's C (lnp_wasm.c), between it and lnp_linux.c. Copyright (C) 2026 jimmhy araya. */
 #ifndef LNP_WASM_H
 #define LNP_WASM_H
+#include "lnp_vibe_ctl.h"
 #define FW_EXIT_BROKEN 70                             /* the firmware trapped, hung or could not be loaded */
 #define FW_EXIT_MENU   77                             /* HOME held 1 s: another firmware is wanted */
 /* lnp_wasm.c */
@@ -9,6 +10,7 @@ int fw_open(const char *path, const char *cache, int workers);   /* 0, or -1: fw
 const char *fw_why(void);
 int fw_flows(void);
 void fw_close(void);
+void fw_look(vc_look *k);
 /* lnp_linux.c */
 void vibe_host_log(const char *s, int n);
 void vibe_host_request(int what);

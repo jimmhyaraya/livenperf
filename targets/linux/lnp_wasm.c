@@ -40,7 +40,7 @@
 #define NWORK 3
 #define NFLOW (2 + NWORK)                             /* control, audio, workers */
 
-enum { F_VERSION, F_FLOWS, F_INIT, F_EVENT, F_IO, F_AUDIO, F_DRAW, F_MOUT, F_TIME, F_SXBUF, F_SXIN, F_WORKERS, F_WORKER, F_WSTOP, NFN };
+enum { F_VERSION, F_FLOWS, F_INIT, F_EVENT, F_IO, F_AUDIO, F_DRAW, F_MOUT, F_TIME, F_SXBUF, F_SXIN, F_WORKERS, F_WORKER, F_WSTOP, F_LEDS, F_LABELS, F_LINK, NFN };
 static const struct { const char *name, *sig; int need; } FN[NFN] = {   /* sig: the parameters, then '>' and the result (i, f) */
     [F_VERSION] = { "vibe_sdk_version", ">i", 1 }, [F_FLOWS] = { "vibe_wasm_flows", ">i", 0 },
     [F_INIT] = { "vibe_wasm_init", "f>", 1 }, [F_EVENT] = { "vibe_wasm_event", "iiifi>", 1 },
@@ -48,7 +48,8 @@ static const struct { const char *name, *sig; int need; } FN[NFN] = {   /* sig: 
     [F_DRAW] = { "vibe_wasm_draw", ">i", 1 }, [F_MOUT] = { "vibe_wasm_midi_out", ">i", 0 },
     [F_TIME] = { "vibe_wasm_time", ">i", 0 }, [F_SXBUF] = { "vibe_wasm_sysex_buf", ">i", 0 },
     [F_SXIN] = { "vibe_wasm_sysex_in", "i>", 0 }, [F_WORKERS] = { "vibe_wasm_workers", ">i", 0 },
-    [F_WORKER] = { "vibe_wasm_worker", "i>i", 0 }, [F_WSTOP] = { "vibe_wasm_workers_stop", ">", 0 } };
+    [F_WORKER] = { "vibe_wasm_worker", "i>i", 0 }, [F_WSTOP] = { "vibe_wasm_workers_stop", ">", 0 },
+    [F_LEDS] = { "vibe_wasm_leds", ">i", 0 }, [F_LABELS] = { "vibe_wasm_labels", ">i", 0 }, [F_LINK] = { "vibe_wasm_link", ">i", 0 } };
 
 typedef struct {
     int k;                                            /* 0 control, 1 audio, 2.. workers */
@@ -71,7 +72,7 @@ static struct {
     uint32_t sp0, pages;                              /* where the added stacks start; the firmware's own pages */
     pthread_mutex_t one;                              /* one flow: one call at a time */
     pthread_t wt[NWORK], dog;
-    uint32_t io, mout, vtime, sxbuf;                  /* the firmware's tables */
+    uint32_t io, mout, vtime, sxbuf, leds, labels, link;                /* the firmware's tables */
     int version;
 } W;
 static char why[256];                                 /* the first thing that went wrong */
@@ -656,6 +657,9 @@ int fw_open(const char *path, const char *cache, int workers)
     W.mout = (uint32_t)call(&W.f[0], F_MOUT, 0, 0, 5);
     W.vtime = (uint32_t)call(&W.f[0], F_TIME, 0, 0, 5);
     W.sxbuf = (uint32_t)call(&W.f[0], F_SXBUF, 0, 0, 5);
+    W.leds = (uint32_t)call(&W.f[0], F_LEDS, 0, 0, 5);
+    W.labels = (uint32_t)call(&W.f[0], F_LABELS, 0, 0, 5);
+    W.link = (uint32_t)call(&W.f[0], F_LINK, 0, 0, 5);
     if (DEAD())
         return -1;
     if (!at(W.io, (W.version >= 2 ? 4 : 3) * 4 * VIBE_MAX_BLOCK, 4)) {
@@ -732,6 +736,27 @@ void *vibe_wasm_midi_out(void)
         mo.w = mo.w + 1u;
     }
     return &mo;
+}
+void fw_look(vc_look *k)                              /* its lights, labels, page and knobs, as after its last picture */
+{
+    static const vc_look none;
+    const size_t nl = offsetof(vc_look, label), nk = sizeof *k - offsetof(vc_look, page);
+    const void *p;
+    int i;
+    *k = none;
+    if (DEAD())
+        return;
+    if ((p = at(W.leds, nl, 4)))
+        memcpy(k, p, nl);
+    if ((p = at(W.labels, sizeof k->label, 1)))
+        memcpy(k->label, p, sizeof k->label);
+    if ((p = at(W.link, 4 + nk, 4)))
+        memcpy(k->page, (const uint8_t *)p + 4, nk);
+    for (i = 0; i < VB_COUNT; i++)
+        k->label[i][7] = 0;
+    for (i = 0; i < VE_COUNT; i++)
+        k->name[i][11] = k->value[i][11] = 0;
+    k->page[19] = 0;
 }
 void vibe_wasm_init(float sr)
 {

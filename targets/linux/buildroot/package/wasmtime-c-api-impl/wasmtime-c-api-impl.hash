@@ -1,0 +1,4 @@
+# The crate (sha256 abc1daba12a9d2f7315d2b6c6e072fced2bf72cbb5a80baaed27c573e2aef3fb) with what its Cargo.lock names, as Buildroot
+# 2026.11 packs it (support/download/cargo-post-process)
+sha256  93405e171934493d027d2c404889fdb8bb08f7a18551611dc3d25ca69a26ca84  wasmtime-c-api-impl-48.0.12-cargo6.tar.gz
+sha256  268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5  VENDOR/wasmtime/LICENSE

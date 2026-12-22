@@ -9,6 +9,8 @@ on:
     branches: [livenperf, claude/project-thread-hycefu]
     paths: ['targets/linux/buildroot/**', '.github/workflows/linux-image.yml']
   workflow_dispatch:
+    inputs:
+      programs_only: {type: boolean, default: false, description: "Only lnp-host, fw-host and what they need: no image"}
 concurrency:
   group: linux-image-${{ github.ref }}
   cancel-in-progress: true
@@ -42,7 +44,19 @@ jobs:
           path: /tmp/br-dl
           key: br-dl-2026.11-${{ hashFiles('targets/linux/buildroot/configs/*', 'targets/linux/buildroot/package/**') }}
           restore-keys: br-dl-2026.11-
+      - name: The programs alone (no image)
+        if: inputs.programs_only
+        run: |
+          export BR2_DL_DIR=/tmp/br-dl
+          make -C /tmp/buildroot BR2_EXTERNAL=$PWD/targets/linux/buildroot O=/tmp/br livenperf_opi_zero2w_defconfig
+          make -C /tmp/br -j$(nproc) lnp-host
+          cd /tmp/br/target && ls -la usr/bin/lnp-host usr/bin/fw-host usr/bin/fw-menu usr/lib/libwasmtime.so
+          sudo apt-get install -y -q qemu-user
+          head -c 100 /dev/zero > /tmp/none.wasm
+          qemu-aarch64 -L /tmp/br/target usr/bin/fw-host --fw /tmp/none.wasm --data /tmp/d --audio none --seconds 1 2>&1 | tee /tmp/o || true
+          grep "none does not run here: not a VIBE" /tmp/o      # (it starts with the image's own libraries)
       - name: Build
+        if: ${{ !inputs.programs_only }}
         run: |
           export BR2_DL_DIR=/tmp/br-dl
           make -C /tmp/buildroot BR2_EXTERNAL=$PWD/targets/linux/buildroot O=/tmp/br livenperf_opi_zero2w_defconfig
@@ -51,6 +65,7 @@ jobs:
           xz -T0 -k /tmp/br/images/sdcard.img
           cd /tmp/br/images && sha256sum sdcard.img sdcard.img.xz | tee SHA256SUMS.txt && ls -la
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        if: ${{ !inputs.programs_only }}
         with:
           name: livenperf-os-opi-zero2w
           path: |
@@ -58,6 +73,7 @@ jobs:
             /tmp/br/images/SHA256SUMS.txt
             /tmp/br/images/sun50i-h618-orangepi-zero2w-livenperf.dtb
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02   # v4.6.2
+        if: ${{ !inputs.programs_only }}
         with:
           name: livenperf-os-legal-info
           path: /tmp/br/legal-info

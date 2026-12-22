@@ -123,14 +123,25 @@ not loaded. Every address and length it gives is checked.
 How it ends (exit code): 0 asked to; 70 the firmware broke or does not run here (the log says why: a trap and where, a call
 that never came back, what it imports); 75 it asked for a restart; 76 the power button; 77 back to LIVEnPERF: HOME held 1 s,
 SHIFT + HOME, or its own request for the library.
-On the board: *.wasm in LNPLOG/firmwares (the card in a Mac or PC) is copied to /data/firmwares at the start; the id in
-/run/livenperf.fw is run once in LIVEnPERF's place, and LIVEnPERF comes back whatever ended it. Switched on, the unit always
-starts LIVEnPERF. LNP_FW=<id> in livenperf.conf: that one first, for tests.
-Not yet: a menu to choose one, the controllers' knobs, pads and lights as the VIBE's own (their notes and CCs reach it as MIDI),
-the answers to the SDK's newer questions (device, scale, key: "not here", its defaults).
+On the board: a folder "firmwares" with .wasm files or the .zip their authors give, on the card's LNPLOG partition (read at the
+start) or on a USB stick (read when the list opens), is copied to /data/firmwares. The list: GLO > INFO, F6 FIRMWARE, only
+stopped (fw_menu.c, the program fw-menu). The one chosen runs once in LIVEnPERF's place, and LIVEnPERF comes back whatever ended
+it. Switched on, the unit always starts LIVEnPERF. LNP_FW=<id> in livenperf.conf: that one first, for tests.
+The controls (lnp_vibe_ctl.h: it hears the SMK-37's contract, so the SMK in CONTROL and lnp_ctlr.h's Launchkey alike):
+  buttons   FX SEL ENV LFO ARP SEQ = K5 K1 K2 K3 K4 K6 (the SDK's FX SOUND ENV LFO ARP SEQ); HOME = HOME, held 1 s LIVEnPERF;
+            SAVE = DATA pushed; GLO = RETURN; EDIT = SHIFT; < > PLAY REC OCT- OCT+ = theirs. The pedal = PEDAL
+  knobs     1 this host's volume (kept, never under 25 %), 2 DATA, 3 A, 4 B, 5-8 the encoders 1-4; the faders FADER 1-8
+  pads      PADS: above 1-8, below 9-16. Their mode button changes them to BUTTONS: above F1-F6 MENU ENTER, below OCT- OCT+ REC
+            STOP PLAY SHIFT RETURN HOME
+  back      the pads' colours and the buttons' lights, the firmware's id and page, and the knob in the hand (its name and value)
+            where the firmware says them (SDK 24 vibe_link_*; an older one's page: the caption of the last K)
+  keys      as MIDI, channel 1. A pad's pressure: the SDK has none
+Not yet: the answers to the SDK's newer questions of scale and key ("not here": its defaults).
   WASMTIME=<its C API> sh tools/build_linux.sh        builds build/linux/fw-host too (WASMTIME_RPATH=: where it is on the board)
   VIBE_SDK= ZIG= sh targets/linux/tests/fw.sh [binary] [runner]     the SDK's examples, one that breaks in each way on purpose
             (tests/fw-bad), and FUZZ=N damaged files
+  sh tools/build_wasmtime.sh DIR                      Wasmtime's C API for the above, from its crate
+  sh targets/linux/tests/fw_menu.sh                   the list, and LIVEnPERF's way to it
   sh targets/linux/tests/fw_service.sh                              the service: what runs after what
 Tested on a PC and, for ARM64, under qemu with the image's own libraries: OberVave and the SDK's examples. Not on the board.
 A firmware's licence is its author's: none is in this repository nor in the image. "VIBE FM compatible" is a name that needs its
