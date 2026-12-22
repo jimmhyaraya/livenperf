@@ -85,7 +85,7 @@ static int32_t polymod_fenv(const track_t *t, voice_t *v, int32_t env)
         f += mulq16(clamp(p[PM_FSUS], 0, 127) * 132104 - f, ENV_EXP[p[PM_FDEC] & 127]);   /* (127: 1.0) */
     }
     f = clamp(f, 0, 1 << 24);
-    v->s[7] = f | atk;
+    v->s[7] = f | atk | (v->s[7] & ~(PM_FE_ATK | PM_FE_VAL));   /* (.. and POLY MOD > FILTER's share, pm_render) */
     return f >= 1 << 24 ? 32767 : f >> 9;
 }
 
@@ -277,8 +277,10 @@ static void pm_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         pw += mulq15(m->envq15, amt * 258);             /* (the envelope narrows the pulse: a whole turn) */
     if (rt == PMR_BPW)
         wm = amt * 142;                                 /* 0.55 of a turn */
-    if (fp)
-        fm = amt * 99;                                  /* 12573: 3.5 octaves (q8 steps) */
+    i = (uint32_t)v->s[7] >> 26;                        /* (QA Y64-03) the filter's share, 0 .. 60: a pad brings it in and */
+    i = c0 == -32513 ? (fp ? 60u : 0u) : fp ? (i < 60u ? i + 4u : 60u) : i ? i - 4u : 0u;   /* out in 11 ms, no step */
+    v->s[7] = (int32_t)((uint32_t)(v->s[7] & (PM_FE_ATK | PM_FE_VAL)) | i << 26);
+    fm = amt * 99 * (int32_t)i / 60;                    /* 12573: 3.5 octaves (q8 steps) */
     bl = sync || fm ? 2 : dc != 0;                      /* a synced A has DC, and so has a filter that B moves: out (~14 Hz) */
     if (!wm)
         w += (uint32_t)clamp(pw, -PM_WMAX, PM_WMAX) << 17;

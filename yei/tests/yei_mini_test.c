@@ -284,6 +284,25 @@ static void t_free(void)
         }
     }
     CHK(!same && hi / lo < 1.7, "the oscillators run free: 24 notes, none like another, %.1f dB between the loudest and the softest", db(hi / lo));
+    {   /* (QA Y64-02) .. whatever the two waves are, PW 0 and 50: a triangle under a square came out near opposite */
+        double worst = 0;
+        uint32_t w, at = 0;
+        for (w = 0; w < 32u; w++) {
+            lo = 1e9, hi = 0;
+            for (k = 0; k < 16u; k++) {
+                fresh(1);
+                T->p[P_E0] = w & 3u, T->p[P_E1] = w >> 2 & 3u, T->p[P_ED_FX] = w & 16u ? 50 : 0;
+                T->p[P_E2] = 2, T->p[P_E3] = 127, T->p[P_E5] = 60;      /* (dark: the fundamentals) */
+                trk_note_on(T, 48, 100);
+                run(0, 210);
+                r = rms(0, 6600);
+                lo = r < lo ? r : lo, hi = r > hi ? r : hi;
+            }
+            if (hi / lo > worst)
+                worst = hi / lo, at = w;
+        }
+        CHK(worst < 1.33, "the same key 16 times, 16 pairs of waves at PW 0 and 50: at most %.1f dB apart (%u + %u, PW %u)", db(worst), at & 3u, at >> 2 & 3u, at & 16u ? 50u : 0u);
+    }
 }
 static void load(uint32_t pi)
 {

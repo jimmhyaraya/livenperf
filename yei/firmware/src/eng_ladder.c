@@ -84,6 +84,15 @@ static void ladder_note_on(track_t *t, voice_t *v)
             v->ph[0] = r;
             v->ph[1] = r + ((r << 9) >> 2) - (3u << 28);
             v->ph[2] = r + ((r << 17) >> 2) - (3u << 28);
+            /* (QA Y64-02) from the same point of their fundamentals: a triangle's is a quarter turn ahead of the saw's
+             * and the square's, a pulse's by half of what PW moves its width: a triangle under a square came out near opposite */
+            {
+                const uint32_t W0[4] = {0, 0xC0000000u, 0, 0u - (uint32_t)((t->p[P_ED_FX] << 8) * 47544)};
+                uint32_t w2 = (uint32_t)t->p[P_E1] & 3u;
+                v->ph[0] += W0[(uint32_t)t->p[P_E0] & 3u];
+                v->ph[1] += W0[w2];
+                v->ph[2] += W0[t->p[MINI_O3] > 0 ? (uint32_t)(t->p[MINI_O3] - 1) & 3u : w2];
+            }
         }
     }
     v->s[6] |= MINI_FE_ATK;                           /* the filter's contour: its attack, from where it is */

@@ -367,6 +367,49 @@ static void cpu(void)
     }
     printf("yei pro: CPU: the mean %.2f of 0.6.3's, the most %.2f\n", sum[1] / sum[0], mx);
 }
+/* (QA Y64-03) the pad PM > FILT pressed over a held note, 12 times at other places of the wave: what it changes (against
+ * the same note left alone) comes in gradually. B moved the filter 3.5 octaves within a sample. The largest change of
+ * the difference from one sample to the next in the first 8 (later a new pitch moves the edges as well), of the note's own peak */
+static double route_1(uint32_t pi, uint32_t k)
+{
+    static double x[2][256];
+    double pk = 0, w = 0, d;
+    uint32_t i, r;
+    for (r = 0; r < 2u; r++) {
+        track_t *t = &trk[0];
+        host_tracks_init();
+        memset(t->v, 0, sizeof t->v);
+        rng_state = 0x1234567u;
+        load(t, pi);
+        t->p[P_SUS] = 127;
+        render(t, 0, (300u + 7u * k) * CTL);
+        trk_note_on(t, 48, 100);
+        render(t, 0, 200u * CTL);
+        render(t, buf, 4000u);
+        if (r)
+            t->p[P_E5] = t->p[P_E5] == PMR_BFL || t->p[P_E5] == PMR_ALL ? PMR_EA : PMR_BFL;
+        render(t, x[r], 256u);
+    }
+    for (i = 0; i < 4000u; i++)
+        pk = fabs(buf[i]) > pk ? fabs(buf[i]) : pk;
+    for (i = 0; i < 8u; i++) {
+        d = fabs(x[1][i] - x[0][i] - (i ? x[1][i - 1] - x[0][i - 1] : 0));
+        w = d > w ? d : w;
+    }
+    return w / pk;
+}
+static void route(void)
+{
+    uint32_t pi, k, at = 0;
+    double w = 0, a;
+    for (pi = 0; pi < 24u; pi++)
+        for (k = 0; k < 12u; k++) {
+            a = route_1(pi, k);
+            if (a > w)
+                w = a, at = pi;
+        }
+    CHK(w < 0.2, "POLY MOD > FILTER on or off under a held note: at most %.2f of its peak in a sample (preset %u)", w, (unsigned)at);
+}
 int main(void)
 {
     filter();
@@ -377,6 +420,7 @@ int main(void)
     sync_();
     fenv();
     presets();
+    route();
     fuzz();
     if (getenv("CPU"))
         cpu();
