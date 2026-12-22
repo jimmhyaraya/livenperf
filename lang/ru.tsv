@@ -127,7 +127,7 @@ LET GO: REHEARSAL	ОТПУСТИТЕ: РЕПЕТИЦИЯ
 HOLD RETURN 3 S: SHOW	УДЕРЖИВАТЬ {RETURN} 3 С: SHOW	
 HOLD DATA PUSH: SAVE	УДЕРЖИВАТЬ {DATA PUSH}: СОХРАНИТЬ	
 NOT IN SHOW	НЕДОСТУПНО В SHOW	
-GLO SAVES ITSELF	GLO СОХРАНЯЕТСЯ САМ	
+GLO SAVES ITSELF	{GLO} СОХРАНЯЕТСЯ САМ	
 DRUMS MUTED	УДАРНЫЕ: МЬЮТ	
 DRUMS ON	УДАРНЫЕ ВКЛ	
 ALL MUTED	ВСЁ: МЬЮТ	
@@ -423,7 +423,7 @@ TIPS	ПОДСКАЗКИ
 LIGHTS	ПОДСВЕТКА	
 STOP	СТОП	
 END	КОНЕЦ	
-ALL MUTE	МЬЮТ ВСЕГО | МЬЮТ ВСЁ	
+ALL MUTE	MUTE ВСЁ	?
 DR MUTE	DR MUTE	
 BANK-	БАНК-	
 BANK+	БАНК+	

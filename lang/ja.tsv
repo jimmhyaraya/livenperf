@@ -127,7 +127,7 @@ LET GO: REHEARSAL	離すとリハーサル
 HOLD RETURN 3 S: SHOW	{RETURN}を3秒長押し: SHOW	
 HOLD DATA PUSH: SAVE	{DATA PUSH}長押し: 保存	
 NOT IN SHOW	SHOW中は操作不可	
-GLO SAVES ITSELF	GLOは自動保存されます	
+GLO SAVES ITSELF	{GLO}は自動保存されます	
 DRUMS MUTED	ドラム ミュート	
 DRUMS ON	ドラム オン	
 ALL MUTED	全パート ミュート	
@@ -165,7 +165,7 @@ GROOVE CLEARED	グルーヴ クリア完了
 TUNINGS FULL: RESET ONE	チューニングがいっぱい: 1つリセット	
 ALL DRUMS RESET	全ドラム リセット完了	
 REC ON: PRESS PLAY	録音オン: {PLAY}を押す	
-REC: PLAY THE KIT	録音: キットを演奏	
+REC: PLAY THE KIT	{REC}: キットを演奏	
 REC OFF	録音オフ	
 RECORDING	録音中	
 LEN %d PAGES	長さ %dページ	
