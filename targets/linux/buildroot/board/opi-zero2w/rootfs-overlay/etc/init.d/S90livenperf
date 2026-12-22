@@ -124,7 +124,8 @@ stop)
 	[ -f "$PIDS" ] && kill $(cat "$PIDS") 2>/dev/null
 	rm -f "$PIDS"
 	killall lnp-host 2>/dev/null
-	sleep 1
+	n=0                                        # (it ends what it is saving: 60 s at most)
+	while sleep 1; killall -0 lnp-host 2>/dev/null && [ $n -lt 60 ]; do n=$((n + 1)); done
 	sync
 	;;
 *)

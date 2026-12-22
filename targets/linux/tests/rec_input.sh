@@ -39,4 +39,33 @@ cmp "$W" "$ST/VIBE FM/livenperf/rec 1.wav" || { grep stick "$OUT/log"; echo "rec
 rm -rf "$ST/VIBE FM" "$OUT/data"; : > "$ST/VIBE FM"
 LNP_TEST_MEDIA="$OUT/m" HOME="$OUT" "$BIN" --data "$OUT/data" --audio lnptest --fast --seconds 12 --script "$OUT/s.txt" --no-rt -v > "$OUT/log" 2>&1 || true
 [ -s "$W" ] && grep -q "USB stick: NOT copied: rec 1.wav" "$OUT/log" || { echo "rec_input: FAIL a bad stick"; exit 1; }
+# a slow card (1.5 s for every fsync of a saved file), switched off right after the save: the file and its copy are whole,
+# the thread that takes the MIDI in did not wait for the card, and a power cut's half file is gone
+if command -v cc > /dev/null; then
+    cat > "$OUT/slow.c" <<'C'
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+int fsync(int fd)
+{
+    char l[64], p[1024];
+    ssize_t n;
+    snprintf(l, sizeof l, "/proc/self/fd/%d", fd);
+    n = readlink(l, p, sizeof p - 1);
+    p[n < 0 ? 0 : n] = 0;
+    if (strstr(p, ".part~"))
+        fprintf(stderr, "slow fsync: %s\n", gettid() == getpid() ? "CONTROL FLOW" : "own thread"), usleep(1500000);
+    return ((int (*)(int))dlsym(RTLD_NEXT, "fsync"))(fd);
+}
+C
+    cc -shared -fPIC -o "$OUT/slow.so" "$OUT/slow.c" -ldl
+    rm -rf "$ST/VIBE FM" "$OUT/data"; mkdir -p "$OUT/data/media/VIBE FM/livenperf"
+    : > "$OUT/data/media/VIBE FM/livenperf/rec 7.wav.part~"
+    LD_PRELOAD="$OUT/slow.so" LNP_TEST_MEDIA="$OUT/m" HOME="$OUT" "$BIN" --data "$OUT/data" --audio lnptest --fast --seconds 9 --script "$OUT/s.txt" --no-rt -v > "$OUT/log" 2>&1 || true
+    grep -q "slow fsync: own thread" "$OUT/log" && ! grep -q "CONTROL FLOW" "$OUT/log" || { tail -5 "$OUT/log"; echo "rec_input: FAIL the card's fsync in the control flow"; exit 1; }
+    cmp "$W" "$ST/VIBE FM/livenperf/rec 1.wav" && [ -z "$(find "$OUT/data" "$ST/" -name '*~')" ] || { echo "rec_input: FAIL switched off while it was kept"; exit 1; }
+    echo "rec_input: a slow card, switched off at once: $(stat -c %s "$W") bytes on the card and on the stick"
+fi
 echo "rec_input: PASSED"
