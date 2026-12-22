@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition 0.7: J-CZ1's engine (ENGINES[2], "PHASE" under FELUCCA_JUNO; eng_phase.c includes this file after its
+/* Yei Edition 0.6: J-CZ1's engine (ENGINES[2], "PHASE" under FELUCCA_JUNO; eng_phase.c includes this file after its
  * preset table and keeps Felucca's own PHASE for the other builds). Up to 0.6 J-CZ1 played Felucca's PHASE
  * (CrispyZebra's bends): against recordings of the mid-80s phase-distortion synths it sounded noticeably different.
  * This is that sound generator's own arithmetic, in the integers it used:

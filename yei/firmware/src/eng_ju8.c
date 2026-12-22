@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Stephane Schmitz (Mini-Ju08 / jupiter8_esp32: the voice engine this is a port of)
  * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF Yei Edition: the port to Felucca's engine_t) */
-/* JU8 (LIVEnPERF Yei Edition): J-8's voice, engine 18 (core.h ENGI_JU8). An eight-voice polysynth of 1981 in fixed
+/* JU8 (LIVEnPERF Yei Edition): J-8's voice, engine 20 (core.h ENGI_JU8). An eight-voice polysynth of 1981 in fixed
  * point: two VCOs with hard sync and cross modulation, a high-pass filter, a 12 / 24 dB low-pass filter of four OTA
  * stages, two envelopes and an LFO.
  *

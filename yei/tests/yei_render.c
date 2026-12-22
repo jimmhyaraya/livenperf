@@ -1602,7 +1602,7 @@ int main(int argc, char **argv)
     }
     {   /* (0.5, QA UI5-01/02/03) every synth: SEQ and SEQ PLAY switches with their LEDs, no asterisk, off puts the
          * preset back; WRITE to USER and BT x2 with one on save the preset's own value, the switch stays on after */
-        static const uint8_t G[9] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR, YEI_GQ};
+        static const uint8_t G[11] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GZ, YEI_GH, YEI_GR, YEI_GQ, YEI_GJ, YEI_GX};
         uint32_t g, w, bad = 0;
         for (g = 0; g < NELEM(G); g++)
             for (w = 0; w < 1u; w++) {                  /* (0.6: SEQ only; SEQ PLAY steps synths) */

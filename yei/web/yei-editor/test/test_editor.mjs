@@ -60,7 +60,7 @@ await viaDirect(async (d) => {
   for (const [p, e, n] of SEED) ok((await d.put(p, rec(e, n))) === 0, `seed: YEI_PUT ${p} "${n}" (engine ${e})`);
   ok((await d.put(257, rec(13, "WRONG"))) === 1, "seed: a J-106 sound refused on a J-MONO preset (rc 1: the real ys_fits)");
   const inf = await d.info();
-  ok(inf.presets === 832 && inf.edited === 4 && !inf.custom, `mock: YEI_INFO presets ${inf.presets}, edited ${inf.edited}, natural order (0.6: T, 0.5's J-TAPE, empty but kept)`);
+  ok(inf.presets === 1024 && inf.edited === 4 && !inf.custom, `mock: YEI_INFO presets ${inf.presets}, edited ${inf.edited}, natural order (0.6: T, 0.5's J-TAPE, empty but kept)`);
 });
 
 const browser = await pw.chromium.launch({ executablePath: chrome, headless: true });
@@ -103,7 +103,7 @@ try {
 
   /* the list */
   let r = await rows();
-  ok(r.length === 256 + 7 * 24 + 32, `list: every preset (${r.length}: A-D 256, M P O E Z H R 24 each, U 32)`);
+  ok(r.length === 256 + 7 * 24 + 32, `list: every preset (${r.length}: A-D 256, M P O E Z H R 24 each, J 64, X 48, Q 64, U 32)`);
   ok(r[0].lbl === "J-106 1" && r[63].lbl === "J-106 64" && r[64].lbl === "J-106 65" && r[255].lbl === "J-106 256" &&
      r[256].lbl === "J-MINI 1" && r[256 + 48].lbl === "J-FISA 1" && r[r.length - 1].lbl === "J-FAV 32" && r[r.length - 32].lbl === "J-FAV 1",
      "list (Yei 0.3): each synth numbered 1..N in a row (J-106 1..256), J-FAV 1..32 (0.6: USER before), in the natural order");
@@ -152,7 +152,7 @@ try {
   /* backup */
   const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#backup")]);
   const bk = JSON.parse(readFileSync(await dl.path(), "utf8"));
-  ok(bk.format === "livenperf-yei-backup" && bk.edited.length === 3 && bk.customOrder && bk.order.length === 832 &&
+  ok(bk.format === "livenperf-yei-backup" && bk.edited.length === 3 && bk.customOrder && bk.order.length === 1024 &&
      /^yei-backup-\d{8}-\d{4}\.json$/.test(dl.suggestedFilename()), `backup: one JSON file (${dl.suggestedFilename()}): 3 presets + the custom order`);
 
   /* reset all (confirm dialog: cancel first, then OK) */

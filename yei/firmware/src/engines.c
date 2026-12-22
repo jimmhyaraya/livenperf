@@ -100,13 +100,13 @@ YEI_GONE(ENG_NOISE);
 #include "eng_dual.c"           /* Yei Edition: DUAL (J-C80); uses eng_ladder.c's ladder_shape */
 #include "eng_tone.c"           /* Yei Edition 0.4: TONE (J-B3), WHEEL's organ under its own number */
 #include "eng_ju8.c"            /* Yei Edition: JU8 (J-8), the voice of Mini-Ju08 (GPL-3.0-only, Stephane Schmitz) */
+#include "eng_obx.c"            /* Yei Edition: OBX (J-OBX) */
 #define ENG_TONE_P (&ENG_TONE)
+YEI_GONE(ENG_TAPE_GONE);        /* 18: 0.5's J-TAPE, left in 0.6 */
 #endif
 
 #if YEI_LEAN
 YEI_GONE(ENG_SAMPLE_GONE);
-YEI_GONE(ENG_DRUM_GONE);
-YEI_GONE(ENG_FM6_GONE);
 #endif
 #ifndef ENG_TONE_P
 #define ENG_TONE_P ((const engine_t *)0)
@@ -121,8 +121,8 @@ static const engine_t *const ENGINES[NENGINES] = {
 #endif
     &ENG_PHASE,                  /* 2 */
     &ENG_LOFI,                   /* 3 */
-#if YEI_LEAN                     /* (Yei 0.4: SAMPLE, DRUM and FM6 compiled, their declarations used elsewhere, but not
-                                  * in the table: their DSP and data left out by the compiler) */
+#if YEI_LEAN                     /* (Yei 0.4: SAMPLE compiled, its declarations used elsewhere, but not in the table: its
+                                  * DSP and data left out by the compiler) */
     &ENG_SAMPLE_GONE,            /* 4 */
 #else
     &ENG_SAMPLE,                 /* 4 */
@@ -150,7 +150,9 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_POLYMOD,                /* 15 (Yei Edition: ENGI_POLYMOD, J-PRO) */
     &ENG_DUAL,                   /* 16 (Yei Edition: ENGI_DUAL, J-C80) */
     &ENG_TONE,                   /* 17 (Yei Edition 0.4: ENGI_TONE, J-B3) */
-    &ENG_JU8,                    /* 18 (Yei Edition: ENGI_JU8, J-8) */
+    &ENG_TAPE_GONE,              /* 18 (0.5's J-TAPE, left in 0.6: nothing takes its number) */
+    &ENG_OBX,                    /* 19 (Yei Edition: ENGI_OBX, J-OBX) */
+    &ENG_JU8,                    /* 20 (Yei Edition: ENGI_JU8, J-8) */
 #endif
 };
 
@@ -173,7 +175,7 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
             p[P_LEVEL] = DRUM_LV[pi];
         return;
     }
-    if (e == ENGI_PHASE) {                             /* (0.7) J-CZ1: its level and the rest of the sound (eng_phase.c CZ_X) */
+    if (e == ENGI_PHASE) {                             /* (0.6) J-CZ1: its level and the rest of the sound (eng_phase.c CZ_X) */
         cz_preset_x(p, pi);
         return;
     }
@@ -273,7 +275,7 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
  * stores and the protocol hold them); only this table orders them */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if FELUCCA_JUNO
-    13, 14, 15, 7, 16, 2, 17, 10, 18,   /* (18: J-8) Yei Edition: J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80
+    13, 14, 15, 7, 16, 2, 17, 10, 20, 12, 19,   /* (0.6: J-8 (JU8), J-DX7 (FM6), J-OBX (OBX)) Yei Edition: J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80
                                   * (DUAL), 0.4: J-CZ1 (PHASE), J-B3 (TONE), 0.5: J-BEAT (DRUM) (0.5's J-TAPE, 18, left in 0.6)
                                   * (DUAL); the other engines stay in the code, nothing picks them */
 #else

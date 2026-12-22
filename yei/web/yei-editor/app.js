@@ -11,7 +11,8 @@ import { Link, YeiDevice, rcText } from "./yei-proto.js";
 const $ = (id) => document.getElementById(id);
 const GS = YEI_NAMES.gsize, GROUPS = YEI_NAMES.groups;
 const SYNTH_COLOR = { "J-106": "var(--g106)", "J-MINI": "var(--gmono)", "J-PRO": "var(--gfive)", "J-FISA": "var(--gcombo)",
-  "J-C80": "var(--g80)", "J-CZ1": "var(--gcz1)", "J-B3": "var(--gb3)", "J-BEAT": "var(--gbeat)", "J-FAV": "var(--guser)" };   // (0.6: USER is J-FAV, the favourites)
+  "J-C80": "var(--g80)", "J-CZ1": "var(--gcz1)", "J-B3": "var(--gb3)", "J-BEAT": "var(--gbeat)", "J-8": "var(--gj8)",
+  "J-DX7": "var(--gdx7)", "J-OBX": "var(--gobx)", "J-FAV": "var(--guser)" };   // (0.6: USER is J-FAV, the favourites)
 const BACKUP_FORMAT = "livenperf-yei-backup";
 
 /* ---- the presets (the firmware's numbering) ---- */

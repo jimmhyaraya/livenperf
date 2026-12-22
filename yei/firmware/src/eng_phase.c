@@ -14,7 +14,7 @@ static const char *const N_PD_WAVE[] = {"SAW", "SQR", "PLS", "DSIN", "SPLS", "RS
 static const char *const N_PD_WAVE2[] = {"-", "SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"};
 #if FELUCCA_JUNO
 /* Yei Edition (J-CZ1, group Z): the Yei's PHASE is eng_cz.c, the mid-80s phase-distortion sound generator's own
- * arithmetic (0.7; up to 0.6 it was Felucca's engine below with a few changes: against recordings of the instrument it
+ * arithmetic (0.6; up to 0.6 it was Felucca's engine below with a few changes: against recordings of the instrument it
  * sounded noticeably different). Felucca's PHASE, below, is the other builds'.
  * J-CZ1's sounds: three banks of 8 (classic, pads, bass / lead), INIT last as the other synths'; classic patches of
  * that kind of synth, our own. The table's eight values are E0..E7; the rest of a sound (its level, the DCW
@@ -116,7 +116,7 @@ static const engine_t ENG_PHASE = {
         {"DCW", F_PCT, 0, 127, 60, 0, 0},
         {"ENV", F_PCT, 0, 127, 64, 0, 0},
         {"DTN", F_INT, 0, 127, 0, 0, "ct"},
-        {"LINE", F_ENUM, 0, 2, 0, N_CZ_LINE, 0},      /* (0.7: NOISE) */
+        {"LINE", F_ENUM, 0, 2, 0, N_CZ_LINE, 0},      /* (0.6: NOISE) */
         {"SUB", F_PCT, 0, 127, 0, 0, 0},
         {"FOLD", F_PCT, 0, 127, 0, 0, 0},
     },

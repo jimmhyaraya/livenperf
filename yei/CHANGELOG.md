@@ -1,6 +1,15 @@
 # Changelog
 
-## LIVEnPERF Yei Edition 0.7 (beta, test) — December 2026
+## LIVEnPERF Yei Edition 0.6 (beta, test) — December 2026
+
+**Three new synths**
+- **J-8**: an eight-voice polysynth after the classic of 1981: two oscillators with SYNC, LOW FREQ and CROSS MOD, PWM,
+  high-pass, a 12 / 24 dB filter, two envelopes. Its voice is Mini-Ju08's by Stephane Schmitz (GPL-3.0-only), its 64
+  presets his patches converted.
+- **J-DX7**: a six-operator FM synth, 32 algorithms, 64 sounds written for the Yei Edition (no factory cartridge). The
+  pads switch the operators.
+- **J-OBX**: a two-oscillator polysynth with a 12 dB filter or 4 POLE, SYNC with its envelope sweep, UNISON, 48 presets.
+- The synth round is J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7, J-OBX, J-FAV.
 
 **J-CZ1, a new engine**
 - **J-CZ1** sounded unlike the 1980s phase-distortion synths it is named after; its engine is new and follows their
@@ -29,8 +38,6 @@
   DETUNE or RING, as before), the DCW envelope on the faders, no key follow. They do sound different: brighter at the
   same DCW, the resonance waves about three times higher, DOUBLE SINE the right way round, a slower-starting attack.
   SUB OSC and FOLD of a saved sound still sound but have no knob. BACK TO FACTORY gives the new preset.
-
-## LIVEnPERF Yei Edition 0.6 (beta, test) — December 2026
 
 **Favourites**
 - **J-FAV** (USER before): the last stop of the synth list, up to 32 of your sounds from any synth, empty as shipped.

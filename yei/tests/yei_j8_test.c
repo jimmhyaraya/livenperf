@@ -31,7 +31,7 @@
 #include "hostsim.c"
 #undef main
 #ifndef ENGI_JU8
-#error "J-8 is not in this build: core.h ENGI_JU8 18u and engines.c ENGINES[18] = &ENG_JU8 (the shared edits)"
+#error "J-8 is not in this build: core.h ENGI_JU8 and engines.c ENGINES[ENGI_JU8] = &ENG_JU8 (the shared edits)"
 #endif
 
 /* the framework's helpers the panel calls, stubbed (as tests/yei_panels_test.c) */

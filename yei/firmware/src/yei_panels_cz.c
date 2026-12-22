@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition 0.4 (JJ, Jim 2026-12-19): J-CZ1's panel (a phase-distortion synth in the spirit of the mid-80s digital
- * ones; PHASE, engine 2), on the panel framework (yei_panel.h). 0.7: the engine is eng_cz.c (the instrument's own
+ * ones; PHASE, engine 2), on the panel framework (yei_panel.h). 0.6: the engine is eng_cz.c (the instrument's own
  * arithmetic) and the panel follows it: line 2 and the DCW envelope have their knobs; SUB, FOLD (not the instrument's;
  * a stored sound keeps them), GLIDE's time (the GLIDE pad: its default), LFO > DCW, TREMOLO, TUNE and SPREAD gave
  * theirs up, LEVEL is FX's first (as J-C80's).

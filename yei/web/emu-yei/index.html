@@ -9,7 +9,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Yei Edition — emulator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23d62828%22/%3E%3Crect x=%224%22 y=%224%22 width=%228%22 height=%228%22 fill=%22%23fff%22/%3E%3C/svg%3E">
-<meta name="description" content="LIVEnPERF Yei Edition running in the browser: eight synths (J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT) on an emulated 37-key controller, built from the same code that runs on the keyboard.">
+<meta name="description" content="LIVEnPERF Yei Edition running in the browser: eleven synths (J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7, J-OBX) on an emulated 37-key controller, built from the same code that runs on the keyboard.">
 <style>
 :root { --bg: #18181b; --fg: #e8e8ea; --dim: #9a9aa0; --body: #232326; --body2: #1b1b1e; --edge: #38383d;
         --btn: #2e2e33; --btn-fg: #b8b8be; --lit: #fff1c9; --accent: #d62828; color-scheme: dark; }
@@ -105,7 +105,7 @@ footer p { margin: 0 0 6px; }
 <body>
 <header>
   <h1>LIVEnPERF <span>Yei Edition</span> — emulator</h1>
-  <p>Eight synths — J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3 and the J-BEAT electronic drums — on a 37-key controller with a screen, 8 knobs, 4 faders and 16 pads, running in your browser from the same code as the firmware.</p>
+  <p>Eleven synths — J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-8, J-DX7, J-OBX and the J-BEAT electronic drums — on a 37-key controller with a screen, 8 knobs, 4 faders and 16 pads, running in your browser from the same code as the firmware.</p>
 </header>
 
 <div class="stage"><p id="rotate">On a phone, turn it sideways: the whole keyboard is drawn at full width.</p><div class="scaler" id="scaler"><div class="device" id="device">
@@ -179,7 +179,7 @@ footer p { margin: 0 0 6px; }
   <div>
     <h2>The panel</h2>
     <ul>
-      <li>Each synth's presets are numbered 1, 2, 3 … in a row (J-106: 1–256); your favourite sounds, of any synth, are the list <b>J-FAV</b> 1–32 (empty at first: hold <b>BT</b> 2 s to save the sound you are playing into it, a copy). <b>&lt; / &gt;</b> step through the presets of the synth you are playing (round to its first / last); hold one 0.6 s for the next / previous synth. <b>SEQ PLAY</b> goes to the synth before, <b>SEQ REC</b> (and pad 16 SYNTH) to the next: J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-FAV (each on the preset you played last there); <b>SEQ PLAY and SEQ REC together</b> go straight to J-FAV. <b>Pad 3 TAP</b> sets the tempo of the arpeggiator and the delay. <b>PARA</b> lists every parameter of the three pages at once.</li>
+      <li>Each synth's presets are numbered 1, 2, 3 … in a row (J-106: 1–256); your favourite sounds, of any synth, are the list <b>J-FAV</b> 1–32 (empty at first: hold <b>BT</b> 2 s to save the sound you are playing into it, a copy). <b>&lt; / &gt;</b> step through the presets of the synth you are playing (round to its first / last); hold one 0.6 s for the next / previous synth. <b>SEQ PLAY</b> goes to the synth before, <b>SEQ REC</b> (and pad 16 SYNTH) to the next: J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7, J-OBX, J-FAV (each on the preset you played last there); <b>SEQ PLAY and SEQ REC together</b> go straight to J-FAV. <b>Pad 3 TAP</b> sets the tempo of the arpeggiator and the delay. <b>PARA</b> lists every parameter of the three pages at once.</li>
       <li><b>PATCH</b> turns the pads into a preset browser: the top row the pages of 8 (1–8, 9–16 … 57–64), the bottom row the 8 presets of the page; <b>OCT− / OCT+</b> show the 64 before / after (J-106 65–128 …) and then the synth before / after. MIDI Program Change n loads preset n + 1 of the synth you are playing.</li>
       <li><b>K1–K8</b> edit the page shown; <b>pad 1</b> or <b>KNOB BANK</b> changes the page: 1, 2, FX, then PADS (the 16 pads drawn with their names; the knobs still edit FX there). Pad 2 RANGE, 3 TAP and 16 SYNTH (the next synth) are the same on every synth (white); the others are the synth's switches (13 LFO TRIG and 15 LFO WAVE where it has them). A pad switches, a knob sets an amount: GLIDE, CHORUS, VIB ON, PERC and OSC 3 switch what their knob sets.</li>
       <li><b>ARP</b>: a tap turns the arpeggiator on / off (its LED lit while on); hold it 0.6 s for its settings pages.</li>

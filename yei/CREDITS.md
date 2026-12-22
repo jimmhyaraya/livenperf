@@ -12,7 +12,7 @@ COMBO organ tone come from LIVEnPERF; J-C80 (DUAL) was written for the edition.
 Stephane Schmitz (GPL-3.0-only; his fixed-point port of his jupiter8_esp32): the two VCOs with sync and cross
 modulation, the high-pass and the 12 / 24 dB low-pass filter, the curves and his 64 patches (renamed and converted
 to the Yei's parameters). Thank you.
-J-CZ1's engine (0.7, `firmware/src/eng_cz.c`) was written for the edition after the phase-distortion sound chip's
+J-CZ1's engine (0.6, `firmware/src/eng_cz.c`) was written for the edition after the phase-distortion sound chip's
 arithmetic as [MAME](https://github.com/mamedev/mame)'s emulation documents it (`src/devices/sound/upd933.cpp` by
 **Devin Acker**, [BSD-3-Clause](LICENSES/BSD-3-Clause-MAME-upd933.txt)): the eight waves' transfer functions, the
 resonance windows, the volume law, ring and noise modulation. Thank you. (Felucca's own PHASE engine, credited below,

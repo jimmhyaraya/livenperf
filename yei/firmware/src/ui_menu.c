@@ -39,7 +39,7 @@ static const menu_credit_t MENU_CREDITS[] = {
 #if YEI
     {"LIVEnPERF Yei Edition", MC_TITLE},     /* the edition: who makes it, what it adds (Auditor L-B1 / L-M3) */
     {"by Jimmhy Araya. (C) 2026 Jimmhy Araya, GPL-3.0-only.", MC_TEXT},
-    {"Eight synths: J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, and J-FAV, the player's favourites. The J-MINI and J-PRO voices come from LIVEnPERF, J-BEAT's drums from Felucca; J-C80, the J-CZ1, J-B3 and J-BEAT sounds and the preset store are the edition's.", MC_TEXT},
+    {"Eleven synths: J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7, J-OBX, and J-FAV, the player's favourites. The J-MINI and J-PRO voices come from LIVEnPERF, J-BEAT's drums from Felucca, J-8's from Mini-Ju08 by Stephane Schmitz (GPL-3.0); J-C80, J-OBX, J-DX7's sounds, the J-CZ1, J-B3 and J-BEAT sounds and the preset store are the edition's.", MC_TEXT},
     {"Built on Jr-106 by FLM Firmware Lab (Fabio Lopes Music), on Felucca and the Ultramaster KR-106; their credits follow, unchanged.", MC_TEXT},
     {"https://github.com/jimmhyaraya/livenperf", MC_URL},
     {"", MC_TEXT},
@@ -64,7 +64,7 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"https://github.com/kayrockscreenprinting/ultramaster_kr106", MC_URL},
     {"", MC_TEXT},
 #if YEI
-    {"MAME UPD933", MC_TITLE},                /* (Yei Edition 0.7) J-CZ1's engine (eng_cz.c) follows the sound chip's
+    {"MAME UPD933", MC_TITLE},                /* (Yei Edition 0.6) J-CZ1's engine (eng_cz.c) follows the sound chip's
                                                * arithmetic as MAME's upd933.cpp documents it */
     {"Devin Acker / BSD-3-Clause: the arithmetic of J-CZ1's oscillator", MC_TEXT},
     {"https://github.com/mamedev/mame", MC_URL},
@@ -495,8 +495,8 @@ static void draw_menu(void)
           (song.mch[0] | (uint32_t)song.mch[1] << 8 | (uint32_t)song.mch[2] << 16 | (uint32_t)song.mch[3] << 24) *
           2246822519u +                                   /* (1.5.5: T1..T4 CHANNEL) */
 #if YEI
-          (velo_pick + 8u * velo_get(velo_pick % VELO_NSYN) + 64u * velo_lo(velo_pick % VELO_NSYN) +
-           8192u * velo_hi(velo_pick % VELO_NSYN)) * 15485863u +   /* (Yei 0.2: VELO SYNTH / CURVE) */
+          (velo_pick + 16u * velo_get(velo_pick % VELO_NSYN) + 128u * velo_lo(velo_pick % VELO_NSYN) +
+           16384u * velo_hi(velo_pick % VELO_NSYN)) * 15485863u +   /* (Yei 0.2: VELO SYNTH / CURVE) */
 #endif
           (ui.menu == 2 ? ui.menu_scroll * 48611u : 0u) + (ui.menu == 3 ? info_sig() * 2654435761u : 0u);
     if (!ui.force && sig == ui.menu_sig) {
