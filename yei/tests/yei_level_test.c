@@ -267,6 +267,7 @@ static void measure_all(void)
     while (wait(0) > 0) {}
 }
 
+#ifndef YEI_LEVEL_LIB                                  /* (yei_chorus_test.c takes the meter) */
 static int fails;
 #define FAIL(...) (printf("FAIL: " __VA_ARGS__), printf("\n"), fails++)
 int main(int c, char **v)
@@ -347,3 +348,4 @@ int main(int c, char **v)
     printf("yei level: %s (%d FAIL)\n", fails ? "FAIL" : "all ok", fails);
     return fails != 0;
 }
+#endif

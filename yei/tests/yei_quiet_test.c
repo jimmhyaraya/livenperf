@@ -142,6 +142,7 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 #include "../firmware/src/storage.c"
 #include "../firmware/src/upreset.c"
 #include "../firmware/src/project.c"
+#include "../firmware/src/yei_last.c"
 #include "yei_files.h"
 static uint32_t ota_now_ms(void) { return fm1_ms; }
 static void ota_idle(void) { fm1_wdt_feed(); }
@@ -187,6 +188,7 @@ static void look(void)
         snprintf(shown[0], sizeof shown[0], "%s", ui.msg);
     }
 }
+static int no_last = 1;                          /* (yei_last.c off: the tests of the other writes; t_last turns it on) */
 static void pass(void)
 {
     static uint32_t fr;
@@ -196,6 +198,8 @@ static void pass(void)
     settings_poll();
     look();
     autosave_poll();
+    if (!no_last)
+        last_poll();
     yei_idle_poll();
     if (++fr % 6u == 0u && ui.msg_t && !--ui.msg_t && ui.msg2[0]) {   /* (the panel's drawing) */
         str_cpy(ui.msg, ui.msg2, sizeof ui.msg);
@@ -244,6 +248,8 @@ static void reboot(void)                         /* the RAM gone, the flash as i
     flash_ok = 1;
     up_boot();
     yei_store_init();
+    memset(&last, 0, sizeof last);
+    jr_last_on = (uint16_t)last_boot();
     jr_boot();
     jr_force = 0;
     jr_patch = jr_write = 0;
@@ -795,6 +801,106 @@ static void t_tails(void)                        /* every preset: a chord of 1 s
     CK(worst < 60000u, "%u presets, a chord let go: quiet after %u ms on average, %u over 5 s, the longest %u ms (%u %s)", n, sum / n, over, worst, wi, nm);
 }
 
+/* ---- 6. the preset playing comes back at power-on (yei_last.c) ---- */
+static uint32_t at(void) { return jr_cur(&trk[0]); }
+static void t_last(void)
+{
+    uint32_t g, i, n, e, ok, bad_g = 0, t, x;
+    int32_t r, own;
+    no_last = 0;
+    power_on();
+    for (g = n = 0; g < YEI_NGRP; g++)
+        for (i = 0; i < yg_count(g); i += 37u) {
+            uint32_t p = g * YEI_GSIZE + i;
+            if (g == YEI_GU || !jr_load_q(p, 1))
+                continue;
+            n++;
+            run(100);
+            chord(1);                            /* played at once, and switched off with the keys down */
+            run(500);
+            reboot();
+            if (at() != p)
+                bad_g++, printf("  preset %u: came back as %u\n", (unsigned)p, (unsigned)at());
+        }
+    CK(n > 20u && !bad_g, "a preset chosen, a chord at once, the power off 0.6 s later, keys down: %u presets of every synth, %u not back", n, bad_g);
+
+    power_on();                                  /* a J-FAV one, and one the user has saved over */
+    up_rec_from(&rr, TSEL);
+    up_set_name(&rr, 0, "FAV");
+    ok = up_put(4, &rr) == 0;
+    run(2000);
+    ok &= jr_load_q(YEI_GU * YEI_GSIZE + 4u, 1);
+    run(600);
+    reboot();
+    CK(ok && at() == YEI_GU * YEI_GSIZE + 4u && trk[0].user == 5u, "a J-FAV sound comes back (%u)", (unsigned)at());
+
+    power_on();                                  /* the sound: no step from the write, no erase */
+    chord(1);
+    run(1500);
+    own = rough(frames() - FS / 2, frames());
+    e = n_erase;
+    x = n_prog;
+    t = frames();
+    TSEL->preset++;                              /* (the number alone: the sound stays) */
+    run(600);
+    r = rough(t, frames());
+    CK(n_prog == x + 4u && n_erase == e && smooth(r, own), "written over a held chord: 4 bytes, no erase; the largest step %d (own %d)", r, own);
+
+    power_on();                                  /* many: the sectors take turns, the last always back */
+    e = n_erase;
+    for (i = 0, ok = 1; i < 2400u; i++) {
+        jr_load_q(i * 7u % 64u, 1);
+        last.t = fm1_ms - LAST_MS;
+        last.seen = (uint16_t)at();
+        last_poll();
+        snd_ms = 0;
+        if (i % 97u == 0u || (last.pos < 3u)) {
+            uint32_t p = at();
+            reboot();
+            ok &= at() == p;
+        }
+    }
+    CK(ok && n_erase - e <= 5u, "2400 presets one after the other: the last one back every time, %u erases", (unsigned)(n_erase - e));
+
+    for (x = 0, ok = 1; x < 2u; x++)             /* the power cut after every byte: the new one or the one before */
+        for (i = 0; i < 300u; i++) {
+            uint32_t a, b;
+            power_on();
+            jr_load_q(9, 1);
+            run(600);
+            if (x) {                             /* .. and while the other sector takes over */
+                last.pos = LAST_NEXT;
+                for (b = 0; b < LAST_NEXT; b++)
+                    st_prog(last_off(last.sec) + 8u + b * 4u, &(uint32_t){9u | (~9u & 0xFFFFu) << 16}, 4u);
+            }
+            jr_load_q(70, 1);
+            snd_ms = 0;
+            last.seen = 70, last.t = fm1_ms - LAST_MS;
+            cut_at = (long)i;
+            last_poll();
+            a = dead;
+            cut_at = -1;
+            reboot();
+            ok &= at() == 70u || at() == 9u;
+            if (!a) {
+                ok &= at() == 70u;
+                break;
+            }
+        }
+    CK(ok, "a power cut after every byte: the new preset or the one before, never another");
+
+    power_on();                                  /* why it was lost before */
+    no_last = 1;
+    jr_load_q(70, 1);
+    run(200);
+    for (i = 0; i < 10u; i++)
+        chord(1), run(1500), chord(0), run(1500);
+    run(8000);
+    reboot();
+    no_last = 0;
+    printf("yei quiet: (the autosave alone: chosen, 30 s played, switched off 8 s after: %s)\n", at() == 70u ? "back" : "lost");
+}
+
 int main(void)
 {
     host_tracks_init();
@@ -817,6 +923,7 @@ int main(void)
     t_queue();
     t_cuts();
     t_tails();
+    t_last();
 #else
     CK(0, "several saves waiting, power cuts: not in this firmware");
 #endif

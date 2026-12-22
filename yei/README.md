@@ -6,7 +6,7 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 
 ![LIVEnPERF Yei Edition](docs/fmhub.png)
 
-> **Status:** beta (v0.6). Tested on the SMK-37 Elite. Installing custom firmware is **at your own risk**: keep a
+> **Status:** beta (v0.6.1). Tested on the SMK-37 Elite. Installing custom firmware is **at your own risk**: keep a
 > backup of your flash and M-VAVE's stock package (V016) at hand to go back.
 
 ## The synths

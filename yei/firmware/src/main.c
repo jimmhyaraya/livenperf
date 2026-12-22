@@ -250,6 +250,9 @@ static void boot_leds(void)
                        ;
     crash_seen = fm1_crash.count;
     boot_clean = !crashed && !bootguard.failed && !(fm1_boot.p3_rst & 4u);
+#if YEI && FELUCCA_FLASH && BOARD_SMK37
+    last_skip = crashed || (fm1_boot.p3_rst & 4u);  /* (0.6.1: a boot cut short by the power switch is no crash) */
+#endif
     fm1_led_dim_level(settings_leds == LEDS_DIM_LO);
     if (boot_clean && !(ui_prefs & PREF_ANIM_OFF))
         fm1_led_anim_start(settings_leds == LEDS_DIM || settings_leds == LEDS_DIM_LO);
@@ -324,6 +327,7 @@ static void fm1_main(void)
 #if FELUCCA_FLASH
     jr_old_cleared = st_owner_cleared;        /* (YEI-G-10: jr_boot says OLD DATA CLEARED, once) */
 #endif
+    jr_last_on = (uint16_t)last_boot();       /* (0.6.1) the preset that was playing: yei_last.c */
     jr_boot();                                /* Jr-106: track 1 JUNO, the others muted, the Jr-106 screen (jr106.c) */
 #endif
     for (ms = 0; ms < 400u; ms += 10u) {      /* the splash; the pot followed (MIDI IN plays under it) */
@@ -426,6 +430,9 @@ static void fm1_main(void)
         ui_input();
         settings_poll();                              /* queued saves: once it is quiet (quiet.c) */
         autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
+#if BOARD_SMK37 && FELUCCA_JUNO
+        last_poll();                                  /* (Yei 0.6.1) the preset playing: yei_last.c */
+#endif
         yei_idle_poll();                              /* (YEI-G-05) a store sector erased ahead: project.c */
         felucca_dbg.stage = 2;
 #if BOARD_SMK37

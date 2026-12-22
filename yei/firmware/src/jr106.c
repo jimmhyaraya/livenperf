@@ -2433,16 +2433,18 @@ static void jr_draw_center(const yei_panel_t *pn)
  * (changes that were not saved are gone); tracks 2..4 play JUNO, muted; HOME on the panel's screen */
 static uint8_t jr_old_cleared;                 /* main.c, from storage.c st_owner_cleared: another firmware's data was
                                                 * cleared on this boot (host tests set it) */
+static uint16_t jr_last_on = YEI_NONE;            /* main.c, from yei_last.c: the preset that was playing at power-off */
 static void jr_boot(void)
 {
-    uint32_t i;
+    uint32_t i, was = jr_last_on;
     for (i = 0; i < JR_NLIST; i++)                      /* (the lists' last played: from power-on) */
         jr_last[i] = 0;
+    song.sel = 0;
     for (i = 0; i < NTRK; i++) {
         track_t *t = &trk[i];
-        if (!i && yei_panel_for((uint8_t)eng_idx(t->eng_req))) {
+        if (!i && (was != YEI_NONE || yei_panel_for((uint8_t)eng_idx(t->eng_req)))) {
             uint32_t c = jr_cur(t);                     /* (a U slot too: the session keeps it, project.c) */
-            int ok = c != YEI_NONE && jr_load_q(c, 1);
+            int ok = (was != YEI_NONE && jr_load_q(was, 1)) || (c != YEI_NONE && jr_load_q(c, 1));
             if (!ok && t->user) {                       /* (that slot emptied since: the preset it came from) */
                 t->user = 0;
                 c = jr_cur(t);
@@ -2456,7 +2458,6 @@ static void jr_boot(void)
         if (i)
             t->p[P_MUTE] = 1;
     }
-    song.sel = 0;
 #if YEI
     rp_put(RP_CLICK, 0);                                /* (0.4, QA: a CLICK, a COUNT-IN or AUTO SELECT set on 0.3 */
     rp_put(RP_COUNTIN, 0);                              /* stays off: their rows are gone, only synths) */

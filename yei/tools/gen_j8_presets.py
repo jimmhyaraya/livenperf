@@ -21,9 +21,8 @@ What changes its form:
   VCA LEVEL            not converted: each preset's LEVEL is measured (LEVELS below, written by tools/yei_levels.py
                        as every synth's)
   ASSIGN               SOLO -> MONO, UNISON -> UNISON (DETUNE 16), POLY 1 -> POLY
-  the effects          his chorus / delay / reverb switches and sends -> the Yei's sends (chorus on: 48, the delay's
-                       send / 2, the reverb's send as it is; the overdrive of one patch: DRIVE 40); his other effect
-                       types have no counterpart and are left out
+  the effects          his chorus switch -> CHORUS 48; his delay, reverb and overdrive are left out: the presets come dry
+                       (0.6.1, JJ), as the other synths'
   the names            upper case first, no trademark (JUPITER PAD -> Grand Pad)
 Not converted: the envelopes' key follow and POLY 2 (no patch uses them), the bender section, his arpeggiator."""
 import math, os, re, sys
@@ -36,13 +35,13 @@ RENAME = {"JUPITER PAD": "Grand Pad", "PWM PAD": "PWM Pad", "80S STRINGS": "80s 
 # each preset's LEVEL (112 = 0 dB, 0.5 dB a step): measured, written by tools/yei_levels.py
 LEVELS = [
     89, 88, 76, 80, 90, 103, 84, 88,
-    83, 72, 84, 85, 70, 86, 83, 79,
+    83, 72, 85, 85, 70, 90, 85, 79,
     81, 79, 78, 78, 82, 90, 74, 80,
     85, 88, 75, 88, 81, 85, 80, 84,
     86, 80, 72, 84, 88, 89, 92, 89,
     81, 84, 74, 82, 84, 83, 80, 75,
-    83, 81, 76, 89, 87, 86, 91, 90,
-    71, 94, 88, 76, 74, 81, 76, 91,
+    84, 81, 78, 89, 87, 86, 91, 90,
+    71, 94, 89, 76, 74, 81, 76, 91,
 ]
 V_POLY, V_MONO, V_UNISON = 0, 1, 3
 
@@ -90,10 +89,9 @@ def main():
         env1 = [atk(v["E1_A"]), sc(v["E1_D"]), sc(v["E1_S"]), sc(v["E1_R"])]
         mono = 1 if v["ASSIGN"] == 0 else 0
         voice = {0: V_MONO, 1: V_UNISON}.get(v["ASSIGN"], V_POLY)
-        dist = 40 if mon and mtype == 7 else 0
+        dist = 0                                    # (0.6.1, JJ: dry, as the other synths' presets: jr_apply)
         chor = 48 if mon and mtype <= 2 else 0
-        dly = int(round(d[0] / 2.0)) if don else 0
-        rev = r[0] if ron else 0
+        dly = rev = 0
         ms = 4000.0 * (v["LFO_DELAY"] / 255.0) ** 2
         lfade = 0 if ms < 1.5 else max(1, min(127, int(round(127 * math.log(ms) / math.log(1e4)))))
         x = dict(

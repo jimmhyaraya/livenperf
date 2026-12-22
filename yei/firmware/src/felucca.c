@@ -131,6 +131,9 @@
 #endif
 #include "upreset.c"             /* user presets (RAM mirror; flash with FELUCCA_FLASH) */
 #include "project.c"
+#if JR106
+#include "yei_last.c"            /* Yei Edition: the preset playing, back at power-on */
+#endif
 #if FELUCCA_OTA
 #include "ota.c"
 #include "ota_hw.c"

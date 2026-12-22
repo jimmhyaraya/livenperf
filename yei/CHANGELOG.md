@@ -1,5 +1,17 @@
 # Changelog
 
+## LIVEnPERF Yei Edition 0.6.1 (beta, test) — December 2026
+
+- **J-106's chorus makes the sound louder, as on the original.** Its output was halved, so all 128 presets lost 3 dB
+  when the chorus came on. The dry signal now stays and the chorus is added to it, with the proportions measured on the
+  original hardware (the KR-106 project): every preset gains, 3 dB on average. Switching OFF, I, II and I+II over held
+  notes no longer steps. J-106's presets were levelled again, so they are as loud as the other synths'.
+- **The keyboard comes back on the sound you were playing.** The preset was only kept after 10 s of silence; it is now
+  written 0.4 s after you choose it, also while you play. Changes to a sound still need a SAVE.
+- **J-8's presets come dry**: no reverb, delay or drive send, as the other synths'.
+- Your own versions of J-106 presets that use the chorus, saved before, play about 6 dB louder than the factory ones: lower
+  LEVEL and save again. Your own versions of J-8 presets keep the reverb they were saved with.
+
 ## LIVEnPERF Yei Edition 0.6 (beta, test) — December 2026
 
 **Three new synths**
