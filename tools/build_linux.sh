@@ -11,7 +11,10 @@ CC="${CC:-cc}"; OUT="${OUT:-build/linux}"
 ALSA="${ALSA:-$(${PKG_CONFIG:-pkg-config} --exists alsa 2>/dev/null && echo 1 || echo 0)}"
 SDL="${SDL:-$(${PKG_CONFIG:-pkg-config} --exists sdl2 2>/dev/null && echo 1 || echo 0)}"
 [ -f build/gen/felucca_tables.h ] || { echo "linux: run the generators first (build/gen, as in .github/workflows/vibe.yml)"; exit 1; }
-CF="-O2 -ffast-math -g -w -I$SDK/sdk/include -I$SDK/sdk/src $CFLAGS_EXTRA"
+# the version on the splash and in INFO: LNP_VERSION, or the core's own (lnp_ver.h, "2.4-DEV": 2.4)
+VER="${LNP_VERSION:-$(sed -n 's/^#define LNP_DEV_VERSION "\([0-9.]*\).*/\1/p' firmware/src/lnp_ver.h)}"
+case "$VER" in ''|*[!0-9.]*) echo "linux: LNP_VERSION '$VER' is not X.Y.Z"; exit 1 ;; esac
+CF="-O2 -ffast-math -g -w -DLNP_VERSION=\"$VER\" -I$SDK/sdk/include -I$SDK/sdk/src $CFLAGS_EXTRA"
 LIBS="-lm -lpthread"
 [ -n "$SAN" ] && CF="$CF -fsanitize=$SAN -fno-omit-frame-pointer -O1" && LIBS="$LIBS -fsanitize=$SAN"
 HF="-DLNP_ALSA=$ALSA -DLNP_SDL=$SDL"
@@ -24,4 +27,4 @@ $CC $CF -c -o "$T/vibe_font.o" "$SDK/sdk/src/vibe_font.c"
 $CC $CF -Wall $HF -c -o "$T/lnp_linux.o" targets/linux/lnp_linux.c
 $CC -o "$OUT/lnp-host" "$T"/*.o $LIBS
 $CC $CF -Wall $HF -o "$OUT/lnp-ping" targets/linux/lnp_ping.c $LIBS
-echo "linux: $OUT/lnp-host (ALSA=$ALSA SDL=$SDL $CC)"
+echo "linux: $OUT/lnp-host (version $VER, ALSA=$ALSA SDL=$SDL $CC)"
