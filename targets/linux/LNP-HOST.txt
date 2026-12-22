@@ -64,6 +64,9 @@ Controls
             played on a keyboard; from the kernel's stamp of the note to the sample leaving for the converter, and with a
             cable from LINE OUT to LINE IN to the converter's other side. On the board: the command lnp-latency, or
             LNP_TEST=latency in livenperf.conf (once, at the next start; latency.txt). Test: tests/latency.sh.
+  --load    the most current it takes: chords without end, a controller's lights all on. On the board: LNP_TEST=power in
+            livenperf.conf (every start until the line is taken out), with lnp-power beside it: cores 0-2 busy, and power.txt
+            with the starts by themselves, audio cuts, USB drops and heat. Test: tests/power.sh.
   --map F   optional: turns a controller's CC or notes into VIBE buttons and encoders. One line each:
               cc <channel 1-16> <cc> enc <E1|E2|E3|E4|A|B|DATA>     relative: 1..63 right, 65..127 left
               cc <channel> <cc> btn <NAME>                          >= 64 pressed

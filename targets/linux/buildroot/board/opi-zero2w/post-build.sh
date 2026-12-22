@@ -21,6 +21,7 @@ This partition is written by the device and read on a Mac or PC.
   lnp-host.txt    a line every 5 s: blocks, worst block (ms), xruns (audio dropouts)
   temp.txt        every 10 s: seconds since start and the chip temperature (millidegrees)
   latency.txt     how long a key takes to sound (LNP_TEST=latency in livenperf.conf)
+  power.txt       the power test: starts by itself, audio cuts, USB drops (LNP_TEST=power in livenperf.conf)
   livenperf.conf  settings read at start (see the example inside)
 TXT
 cat > "$BINARIES_DIR/lnplog/livenperf.conf" <<'TXT'
@@ -34,6 +35,9 @@ cat > "$BINARIES_DIR/lnplog/livenperf.conf" <<'TXT'
 # How long a key takes to sound, measured once at the next start (about 2 minutes: 60 notes by itself, then play 20
 # notes, one a second, on the keyboard). The result: latency.txt, here.
 #LNP_TEST=latency
+# The power test, at every start until this line gets its # back: a chord without end, the chip and the lights at their
+# most, and power.txt here with what went wrong. Turn the volume down first. A Launchkey's lights stay at 100 %.
+#LNP_TEST=power
 TXT
 
 

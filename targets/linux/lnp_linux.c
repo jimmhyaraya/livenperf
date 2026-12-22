@@ -67,7 +67,7 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 /* ---- options ---- */
 static struct {
     const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio, *ctlr, *ctlr_log, *latency_out;
-    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt, ctlr_light;
+    int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt, ctlr_light, load;
 } opt = { .data = "./lnp-data", .id = "livenperf", .audio_dev = "default", .rate = 48000, .period = 128, .periods = 2,
         .rt = 1, .cpu = -1 };
 
@@ -1558,6 +1558,35 @@ static void sdl_show(const uint16_t *px)
 }
 #endif
 
+/* --load: what the battery must stand. Two chords of eight notes by turns, one always sounding (a cut is heard), and on a
+ * controller every pad and button full (again each second: the firmware paints its own over them) */
+static void load_run(double t)                         /* (t: seconds of audio) */
+{
+    static const uint8_t N[2][8] = { { 36, 48, 55, 60, 64, 67, 72, 76 }, { 41, 53, 57, 62, 65, 69, 74, 77 } };
+    static double next;
+    static int turn;
+    int i;
+    if (t < next)
+        return;
+    next = t + 1.0;
+    for (i = 0; i < 8; i++) {                          /* (the new one first: the sound never stops) */
+        uint8_t on[3] = { 0x90, N[turn][i], 100 };
+        midi_in_bytes(on, 3);
+    }
+    for (i = 0; i < 8; i++) {
+        uint8_t off[3] = { 0x80, N[!turn][i], 0 };
+        midi_in_bytes(off, 3);
+    }
+    turn = !turn;
+    if (!cx.p)
+        return;
+    for (i = 0; i < cx.p->npad; i++)
+        cx.p->pad(&cx, i, 255, 255, 255);
+    for (i = 0; i < cx.p->nled; i++)
+        if (cx.p->led[i].id < CTLR_LPAD)
+            cx.p->button(&cx, cx.p->led[i].id, 3);
+}
+
 /* ================================================================ main ========================================== */
 static void usage(void)
 {
@@ -1578,6 +1607,7 @@ static void usage(void)
           "  --ctlr-light N    Launchkey: its lights at most this bright, 1-100 % (less current from a battery; the unit keeps it)\n"
           "  --latency N       N notes of its own, from the note to the sound, then quits (lnp_latency.h)\n"
           "  --latency-live N  the same with the notes played on a keyboard    --latency-out FILE   added to it\n"
+          "  --load            the most current it takes: chords without end, every light on (LNP_TEST=power)\n"
           "  --no-rt  -v\n", stderr);
 }
 int main(int argc, char **argv)
@@ -1613,6 +1643,7 @@ int main(int argc, char **argv)
         else if (ARG("--latency-live")) lat.want = atoi(v), lat.live = 1;
         else if (ARG("--latency-out")) opt.latency_out = v;
         else if (!strcmp(a, "--fast")) opt.fast = 1;
+        else if (!strcmp(a, "--load")) opt.load = 1, opt.ctlr_light = 100;
         else if (!strcmp(a, "--window")) opt.window = 1;
         else if (!strcmp(a, "--no-rt")) opt.rt = 0;
         else if (!strcmp(a, "--no-input")) opt.no_input = 1;
@@ -1746,6 +1777,8 @@ int main(int argc, char **argv)
                 lat_layer(now_s() - c, 1);
         }
         lat_pass(lat_send);
+        if (opt.load)
+            load_run((double)BLOCKS() * opt.period / opt.rate);
         if (t >= t_frame || opt.fast) {                /* a picture every 15 ms, as the FM-1's main loop wants it */
             const uint16_t *px = vibe_wasm_draw();
             show(px);

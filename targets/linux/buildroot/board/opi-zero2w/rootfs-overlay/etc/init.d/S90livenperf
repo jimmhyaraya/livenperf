@@ -69,6 +69,13 @@ run() {
 		sync
 		lnp-latency
 	fi
+	# LNP_TEST=power: every start until the line is taken out (a start by itself is what it looks for)
+	load=""
+	if tr -d '\r' < "$LOG/livenperf.conf" 2>/dev/null | grep -q '^[[:space:]]*LNP_TEST=power'; then
+		load="--load"
+		lnp-power run &
+		echo $! >> "$PIDS"
+	fi
 	fails=0                                    # quick exits in a row: wait longer each time (1 s .. 30 s)
 	while :; do
 		card=$(find_card)
@@ -86,11 +93,14 @@ run() {
 		[ "$fails" -ge 5 ] && { args=""; echo "safe mode: livenperf.conf not used" >> /tmp/lnp-host.log; }
 		started=$(cut -d. -f1 /proc/uptime)
 		lnp-host --data "$DATA" --audio "plughw:$card" $fb ${touch_dev:+--touch $touch_dev} \
-			${key_dev:+--power-key $key_dev} --thru-gpio /dev/gpiochip0:268 --cpu 3 -v $args >> /tmp/lnp-host.log 2>&1
+			${key_dev:+--power-key $key_dev} --thru-gpio /dev/gpiochip0:268 --cpu 3 -v $load $args >> /tmp/lnp-host.log 2>&1
 		rc=$?
 		echo "lnp-host exited $rc" >> /tmp/lnp-host.log
 		sync
-		[ "$rc" = 76 ] && { poweroff; exit 0; }
+		[ "$rc" = 76 ] && {
+			[ -n "$load" ] && { killall lnp-power; sleep 1; lnp-power end; } 2>/dev/null
+			poweroff; exit 0
+		}
 		if [ "$rc" = 75 ] || [ $(( $(cut -d. -f1 /proc/uptime) - started )) -ge 60 ]; then
 			fails=0
 		else
