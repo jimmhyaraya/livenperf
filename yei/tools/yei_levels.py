@@ -81,6 +81,9 @@ def plan(limit, syn, rows, target=None):
         if 2 * len(free) < len(q):
             free = [r["lufs"] for r in q]
         off = T - statistics.median(free)
+        med = T - statistics.median(r["lufs"] for r in q)
+        if abs(med) > 1.0 and abs(off) <= 1.0 and s["name"] != "J-BEAT":
+            off = med                           # (many held down by their peaks: the others make up for them)
         if abs(off) <= 1.0:                     # the synth is where it should be: only what is out of the rule moves
             off = 0.0
         for r in q:

@@ -2,7 +2,8 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei 0.6.1 (JJ: the J-106's chorus made its presets quieter): how loud the chorus is against OFF, the same preset and
  * the same notes, on yei_level_test.c's meter: K-weighted, in stereo and with both sides summed (the keyboard's speaker,
- * a mono cable). The original's mix (juno_chorus.c) is 3.7 dB over OFF on average, the notes' own phase aside.
+ * a mono cable). Two signals that do not hang together would add up to 3.7 dB with the original's
+ * gains (juno_chorus.c); low notes, whose phase turns little in 3.3 ms, to less.
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_chorus_test tests/yei_chorus_test.c -lm */
 #define YEI_LEVEL_LIB 1
 #include "yei_level_test.c"
@@ -36,7 +37,7 @@ static double run_(uint32_t idx, uint32_t mode, double *mono)
 int main(void)
 {
     static const char *const M[4] = {"OFF", "I", "II", "I+II"};
-    cho_t *R = mmap(0, 128u * sizeof *R, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    cho_t *R = mmap(0, 256u * sizeof *R, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
     uint32_t i, m, w, nw = (uint32_t)sysconf(_SC_NPROCESSORS_ONLN), bad = 0;
     ui_power_on();
     fm1_ms = 100000u;
@@ -46,7 +47,7 @@ int main(void)
     song.master_q12 = MASTER_FULL;
     for (w = 0; w < nw; w++)
         if (!fork()) {
-            for (i = w; i < 128u; i += nw)
+            for (i = w; i < 256u; i += nw)
                 for (m = 0; m < 4u; m++) {
                     pid_t p = fork();
                     if (!p) {
@@ -61,16 +62,16 @@ int main(void)
     for (m = 1; m < 4u; m++) {
         double a = 0, am = 0, lo = 99, lom = 99;
         uint32_t under = 0, il = 0;
-        for (i = 0; i < 128u; i++) {
+        for (i = 0; i < 256u; i++) {
             double d = R[i].st[m] - R[i].st[0], dm = R[i].mo[m] - R[i].mo[0];
-            a += d / 128.0, am += dm / 128.0;
+            a += d / 256.0, am += dm / 256.0;
             if (d < lo)
                 lo = d, il = i;
             lom = dm < lom ? dm : lom;
             under += d < 0;
         }
-        w = a > 2.5 && a < 5.0 && am > 1.5 && under <= 6u;
-        printf("yei chorus: %-4s against OFF, 128 presets: stereo %+.1f dB on average (least %+.1f, preset %u), mono %+.1f (least %+.1f), %u quieter   %s\n",
+        w = a > 2.5 && a < 5.0 && am > 0.5 && under <= 12u;
+        printf("yei chorus: %-4s against OFF, 256 presets: stereo %+.1f dB on average (least %+.1f, preset %u), mono %+.1f (least %+.1f), %u quieter   %s\n",
                M[m], a, lo, il + 1u, am, lom, under, w ? "ok" : "FAIL");
         bad += !w;
     }

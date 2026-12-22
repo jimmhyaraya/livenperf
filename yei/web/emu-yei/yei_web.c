@@ -341,6 +341,7 @@ static void fl_plain_window_init(void) {}
 #include "../../firmware/src/storage.c"
 #include "../../firmware/src/upreset.c"
 #include "../../firmware/src/project.c"
+#include "../../firmware/src/yei_last.c"
 
 /* ------------------------------------------------- main.c and its HAL --- */
 typedef struct { uint32_t magic, count, vec, pc, emu, dbg, rets; } fm1_crash_t;
@@ -399,6 +400,7 @@ static void web_power_on(void)
     boot_leds();
     autosave_boot(boot_clean);
     yei_store_init();                     /* main.c: the Yei store, then the Jr-106 framework */
+    jr_last_on = (uint16_t)last_boot();
     jr_boot();
     web_boot_ms = fm1_ms + 430u;          /* main.c: 30 + 400 ms of splash */
     web_booted = 1;
@@ -412,6 +414,7 @@ static void web_frame(void)
     ui_input();
     settings_poll();
     autosave_poll();
+    last_poll();
     smk_grid();
     ui_leds();
     smk_faders();

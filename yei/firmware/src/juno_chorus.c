@@ -9,7 +9,7 @@
  *   the voices), stereo out.
  * The mix (Yei 0.6.1, JJ: the chorus made a preset quieter, on the original it is louder): the original's output stage
  * adds the wet to a dry signal that stays: OFF 1, ON 0.863 dry + 1.257 wet (measured on hardware, the KR-106's). Until
- * 0.6 it was that over 2: every preset 3 dB quieter with the chorus on; now 3 dB louder (tests/yei_chorus_test.c). */
+ * 0.6 it was that over 2: the presets 3 dB quieter with the chorus on, on average; now 3 dB louder (tests/yei_chorus_test.c). */
 #define JCH_LEN 512u                                  /* > 5.43 ms at 44.1 kHz (240 samples) */
 #define JCH_DRY 14139                                 /* Q14 */
 #define JCH_WET 20595
