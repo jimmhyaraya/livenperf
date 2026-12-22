@@ -3,11 +3,11 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=dc79bd64";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=dc79bd64";
-import { encodeVel, decodeVel } from "./glo.js?v=dc79bd64";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=dc79bd64";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=dc79bd64";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=2f125c31";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=2f125c31";
+import { encodeVel, decodeVel } from "./glo.js?v=2f125c31";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=2f125c31";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=2f125c31";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
@@ -282,7 +282,7 @@ export function makeMockDevice(opts = {}) {
   ENGS = opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
   if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || (opts.engines === "all" ? NENGF : 27)) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
-  const dev = { objs, playing: false, writes: 0, onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
+  const dev = { objs, set54: opts.set54 ?? 127, playing: false, writes: 0, onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
   const sound = soundSide(dev);
   dev.send = (bytes) => {
@@ -367,7 +367,7 @@ export function makeMockDevice(opts = {}) {
           if (dev.show) { ok(6); return; }
           dev.put = null;
           if (p.pos !== p.len || crc32(p.buf) !== p.crc) { ok(2); return; }
-          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
+          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > dev.set54 ? "rmt[54]" : null);   // (set54: the highest rmt[54] this unit takes: 7 before 2.4, 63 on it)   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
           if (why) { dev.lastRefusal = why; ok(2); return; }
           let buf = p.buf;
           // (contract v2: the 2.0 unit converts nothing at power-on; a v4 bank sent stays v4, a song becomes v5 when saved on the unit)
