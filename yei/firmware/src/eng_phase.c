@@ -100,6 +100,7 @@ static void cz_preset_x(int16_t *p, uint32_t pi)
     p[CZ_KFA] = x->kfa;
     p[CZ_PT] = x->pt;
     p[CZ_PA] = x->pa;
+    p[CZ_HW] = 1;
     if (x->vib) {
         p[P_LD_PIT] = x->vib;
         p[P_LRATE] = x->rate;
