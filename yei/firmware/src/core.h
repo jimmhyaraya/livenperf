@@ -145,6 +145,7 @@ static void params_by_count(int16_t *out, const int16_t *in, uint32_t np, const 
 #define ENGI_POLYMOD 15u         /* Yei Edition (FELUCCA_JUNO): J-PRO, LIVEnPERF's POLYMOD (eng_polymod.c) */
 #define ENGI_DUAL 16u            /* Yei Edition (FELUCCA_JUNO): J-C80, DUAL (eng_dual.c) */
 #define ENGI_TONE 17u            /* Yei Edition 0.4 (FELUCCA_JUNO): J-B3, TONE (eng_tone.c: WHEEL's organ) */
+#define ENGI_OBX 19u             /* Yei Edition (FELUCCA_JUNO): J-OBX, OBX (eng_obx.c) */
 #define ENGI_PHASE 2u            /* (Yei Edition 0.4: J-CZ1) */
 #if FELUCCA_JUNO
 #define ENGI_JU8 18u             /* Yei Edition (FELUCCA_JUNO): J-8, JU8 (eng_ju8.c: Mini-Ju08's voice) */

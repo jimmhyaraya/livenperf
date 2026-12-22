@@ -507,6 +507,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "Yei Edition: the J-MINI / J-PRO / J-FISA / J-C80 panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_knobs_test" tests/yei_knobs_test.c -lm
     run "Yei Edition 0.3: the knobs and pads that replaced the duplicates change the sound on their engine (LFO DELAY, UNI DETUNE, LFO > AMP, SPREAD, CHORUS, UNISON, GLIDE, LFO WAVE, LFO TRIG, MONO, OSC 3)" "$OUT/yei_knobs_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_obx_test" tests/yei_obx_test.c -lm
+    run "Yei Edition: J-OBX (OBX, engine 19): the presets, tuning, the 12 / 24 dB filter, its envelope, SYNC, the LFO's routing, no clicks, levels, CPU per voice vs JUNO" "$OUT/yei_obx_test"
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
+        -o "$OUT/yei_obx_san" tests/yei_obx_test.c -lm
+    run "the same under ASan + UBSan (no -fwrapv)" env CPU=0 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_obx_san"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
     run "regression: golden renders, health, voices, CPU budget (2ND CORE OFF: one core)" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
     $CC -O2 -w -DFELUCCA_CPU2=0 -Ibuild/gen -Ifirmware/src -o "$OUT/regress_cpu2_0" tests/regress.c -lm

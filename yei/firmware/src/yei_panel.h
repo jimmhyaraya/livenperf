@@ -84,7 +84,7 @@ enum { YEI_GA, YEI_GB, YEI_GC, YEI_GD, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GU, Y
 /* (0.4: J-CZ1 Z and J-B3 H after U, so no number before them moves: U stays 512..575; Z 576.., H 640..) */
 /* (0.5: J-BEAT's R after H: 704..767; J-TAPE's T after R: 768..831, its synth left in 0.6 (Jim): T stays, empty,
  * so the store's keys and order chunks stay as 0.5 wrote them) */
-#define YEI_NPRESET (YEI_NGRP * YEI_GSIZE)          /* 832 numbers, 0..831 */
+#define YEI_NPRESET (YEI_NGRP * YEI_GSIZE)          /* 1024 numbers, 0..1023 */
 #define YEI_NONE 0xFFFFu                             /* no preset number (a sound from elsewhere) */
 #define YEI_NOENG 0xFFu                              /* a group without an engine (U; one not in this build) */
 typedef struct {

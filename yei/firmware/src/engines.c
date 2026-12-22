@@ -164,6 +164,10 @@ static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {97, 97, 95, 98, 97, 92, 91,
 static const uint8_t DRUM_LV[NELEM(DRUM_PRESETS)] = {88, 86, 94, 88, 94, 90, 92, 92, 86, 88, 95, 92, 89, 92, 93, 90, 88, 88, 89, 92, 92, 91, 88, 92};
 static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
 {
+    if (e == ENGI_OBX) {
+        obx_preset_x(p, pi);
+        return;
+    }
     if (e == ENGI_DRUM) {
         if (pi < NELEM(DRUM_LV))
             p[P_LEVEL] = DRUM_LV[pi];

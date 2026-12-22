@@ -710,7 +710,7 @@ static void jr_apply(uint32_t idx)
     (void)p;
     (void)n;
     apply_preset_to(t, pi);                             /* the factory sound, then its user's version over it (all of */
-    if (idx / YEI_GSIZE >= YEI_GM && idx / YEI_GSIZE < YEI_GR && idx / YEI_GSIZE != YEI_GU)   /* (0.3.1, JJ) J-MINI J-PRO */
+    if ((idx / YEI_GSIZE >= YEI_GM && idx / YEI_GSIZE < YEI_GR && idx / YEI_GSIZE != YEI_GU) || idx / YEI_GSIZE == YEI_GX)   /* (0.3.1, JJ) J-MINI J-PRO */
         t->p[P_REV] = t->p[P_DLY] = t->p[P_DIST] = 0;   /* J-FISA J-C80 (0.5: J-CZ1 J-B3 too): the originals had no reverb,
                                                          * delay or drive, the sends at 0; (0.5 QA JA-01) J-BEAT keeps its
                                                          * presets' own */

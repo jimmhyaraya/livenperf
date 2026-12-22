@@ -37,12 +37,21 @@ static void ui_say(const char *a, const char *b) { snprintf(said, sizeof said, "
 #include "../firmware/src/yei_panels_combo.c"
 #include "../firmware/src/yei_panels_80.c"
 #include "../firmware/src/yei_panels_beat.c"
+#ifdef ENGI_OBX
+#include "../firmware/src/yei_panels_obx.c"
+#endif
 
 static int fails;
 #define FAIL(...) (printf("FAIL: " __VA_ARGS__), printf("\n"), fails++)
+#ifdef ENGI_OBX
+#define NPN 6u
+static const yei_panel_t *const PN[NPN] = {&YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80, &YEI_PBEAT, &YEI_POBX};
+static const uint32_t P0[NPN] = {0, 0, WHEEL_COMBO_P0, 0, 0, 0};
+#else
 #define NPN 5u
 static const yei_panel_t *const PN[NPN] = {&YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80, &YEI_PBEAT};
 static const uint32_t P0[NPN] = {0, 0, WHEEL_COMBO_P0, 0, 0};
+#endif
 
 static int kept(uint32_t i)
 {
