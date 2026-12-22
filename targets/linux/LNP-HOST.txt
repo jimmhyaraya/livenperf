@@ -122,15 +122,17 @@ not loaded. Every address and length it gives is checked.
   Sound     NaN and infinity are silence.
 How it ends (exit code): 0 asked to; 70 the firmware broke or does not run here (the log says why: a trap and where, a call
 that never came back, what it imports); 75 it asked for a restart; 76 the power button; 77 back to LIVEnPERF: HOME held 1 s,
-SHIFT + HOME, or its own request for the library.
+SHIFT + HOME, the top left corner of the screen held 2 s, or its own request for the library.
 On the board: a folder "firmwares" with .wasm files or the .zip their authors give, on the card's LNPLOG partition (read at the
 start) or on a USB stick (read when the list opens), is copied to /data/firmwares. The list: GLO > INFO, F6 FIRMWARE, only
-stopped (fw_menu.c, the program fw-menu). The one chosen runs once in LIVEnPERF's place, and LIVEnPERF comes back whatever ended
-it. Switched on, the unit always starts LIVEnPERF. LNP_FW=<id> in livenperf.conf: that one first, for tests.
+stopped, and with something edited it asks first (NOT SAVED: AGAIN TO GO). fw_menu.c, the program fw-menu: RUN, READ USB, and
+DELETE twice (its own saved files stay; one still on the LNPLOG partition is copied again at the next start). The one chosen runs
+once in LIVEnPERF's place, and LIVEnPERF comes back; if it failed, the list first, which says so. What a stick gave is said there
+too. Switched on, the unit always starts LIVEnPERF. LNP_FW=<id> in livenperf.conf: that one first, for tests.
 The controls (lnp_vibe_ctl.h: it hears the SMK-37's contract, so the SMK in CONTROL and lnp_ctlr.h's Launchkey alike):
   buttons   FX SEL ENV LFO ARP SEQ = K5 K1 K2 K3 K4 K6 (the SDK's FX SOUND ENV LFO ARP SEQ); HOME = HOME, held 1 s LIVEnPERF;
             SAVE = DATA pushed; GLO = RETURN; EDIT = SHIFT; < > PLAY REC OCT- OCT+ = theirs. The pedal = PEDAL
-  knobs     1 this host's volume (kept, never under 25 %), 2 DATA, 3 A, 4 B, 5-8 the encoders 1-4; the faders FADER 1-8
+  knobs     1 this host's volume (from LIVEnPERF's MASTER at each start: $LNP_MASTER), 2 DATA, 3 A, 4 B, 5-8 the encoders 1-4; the faders FADER 1-8
   pads      PADS: above 1-8, below 9-16. Their mode button changes them to BUTTONS: above F1-F6 MENU ENTER, below OCT- OCT+ REC
             STOP PLAY SHIFT RETURN HOME
   back      the pads' colours and the buttons' lights, the firmware's id and page, and the knob in the hand (its name and value)

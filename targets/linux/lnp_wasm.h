@@ -16,6 +16,7 @@ void vibe_host_log(const char *s, int n);
 void vibe_host_request(int what);
 int vibe_host_store(int op, const char *name, int len, void *data, int n);
 void fw_host_stop(int code);                          /* the host ends, the ordinary way, with this code */
+int fw_host_ctlr(void);                               /* an SMK-37 or a controller by lnp_ctlr.h is there */
 void fw_host_flush(void);                             /* what the firmware wrote: on the disk (10 s at most) */
 int fw_host_room(int more);                           /* 1 = the card takes it, and the firmware's own files stay within their share */
 #endif

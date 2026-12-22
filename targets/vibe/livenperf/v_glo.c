@@ -82,6 +82,7 @@ static const vs_key *vg_keys(void)
     return vg_index ? VG_IK : VG_K;
 }
 
+#define VG_NS_FWS (0xA00u << 16)                    /* FIRMWARE's question (lnp_seq.h LNP_NS_*: whose NOT SAVED it is) */
 #define VG_MAXP 14u
 static uint8_t vg_pg[VG_MAXP];
 static uint32_t vg_np, vg_cp, vg_fp = VG_MAXP;      /* vg_fp: where FILES is (VG_MAXP: none) */
@@ -489,8 +490,14 @@ static void vg_key(int i)                          /* (the control flow) */
         v_thru_set(v_thru + 1u), ui.force = 1;     /* OUT, OUT+THRU, THRU */
     else if (a == VA_PEDAL)
         v_pedal_set(v_pedal + 1u), ui.force = 1;   /* NEXT BANK, SUSTAIN */
-    else if (a == VA_FWS && !song.playing)
+    else if (a == VA_FWS && !song.playing) {
+        if (!lnp_show && (lnp_unsaved() || lnp_any_snd_edited() || lnp_as_late()) &&   /* (the red mark, as it is now) */
+            !(lnp_nsv_shown() && lnp_nsv_key == VG_NS_FWS)) {
+            lnp_nsv_ask(VG_NS_FWS);                /* (UX) what is edited goes with LIVEnPERF: NOT SAVED: AGAIN TO GO */
+            return;
+        }
         vibe_request(VIBE_REQ_FIRMWARE_MENU);      /* (the host saves as at its end, and shows them) */
+    }
 }
 static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 walks, DATA opens, Back closes (1: taken) */
 {
