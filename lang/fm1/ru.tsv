@@ -81,7 +81,7 @@ SAVING	СОХР.
 LEFT	ОСТАЛ
 BATT	БАТ
 FORCE	СИЛА
-AMOUNT	КОЛ-ВО
+AMOUNT	ГЛУБ
 SHAPE	ФОРМА
 CTRL	=
 KEY	ТОНАЛ
@@ -123,7 +123,7 @@ CLOCK	=
 REPEAT	ПОВТОР
 REPEA	ПОВТОР
 ENTER	ВОЙТИ
-GO	ИДТИ
+GO	ПЕРЕХ.
 ERASE	СТЕР.
 CLEAR	ОЧИСТ
 CLR PAT	ОЧИСТ
@@ -149,7 +149,6 @@ PART NAME %d/%d	ИМЯ ЧАСТИ %1/%2
 > PART %d	> ЧАСТЬ %1
 SAVE: NEW BANK	{SAVE}: НОВЫЙ БАНК
 HOME: BANK ORDER	{HOME}: ПОРЯДОК
-MUTED	МЬЮТ
 PADS %t	ПЭДЫ %1
 OR	ИЛИ
 : KEEP + SHOW	: СОХР. + SHOW
@@ -164,8 +163,8 @@ HOME = BACK, SAVE = ENTER	{HOME}: НАЗАД, {SAVE}: ВОЙТИ
 HOLD SAVE 1 S: SAVE BANK	{SAVE} 1 С: СОХРАНИТЬ БАНК
 A BANK CAN BE A SONG	ОДИН БАНК = ОДНА ПЕСНЯ
 HOLD HOME 3S: SHOW MODE	ДЕРЖАТЬ {HOME} 3 С: SHOW
-FX HELD IN SHOW: PUNCH	{FX} В SHOW: PUNCH
-SHOW, SEL HELD: NO DRUMS	{SEL} В SHOW: БЕЗ УДАРНЫХ
+FX HELD IN SHOW: PUNCH	ДЕРЖАТЬ {FX} В SHOW: PUNCH
+SHOW, SEL HELD: NO DRUMS	SHOW: ДЕРЖ {SEL}=БЕЗ УДАРН
 ARP IN SHOW: LATCH	{ARP} В SHOW: LATCH
 SHOW NEVER WRITES MEMORY	SHOW НИЧЕГО НЕ СОХРАНЯЕТ
 PRESETS=PRESET SELECT=BANK	PRESETS=ПРЕСЕТ SELECT=БАНК
@@ -238,12 +237,12 @@ BEFORE PLAY	ПЕРЕД {PLAY}
 KEYS PLAY THE PRESET IN USE	КЛАВИШИ: ТЕКУЩИЙ ПРЕСЕТ
 MULTI: PLAYER CH, GLO %d/%d	MULTI: КАН ПАРТИЙ {GLO} %1/%2
 ALL OTHER CHANNELS: IGNORED	ДРУГИЕ КАНАЛЫ ИГНОРИРУЮТСЯ
-CH %d DRUMS, OTHERS IGNORED	КАН %1 УДАРНЫЕ, ДРУГИЕ НЕТ
+CH %d DRUMS, OTHERS IGNORED	КАН %1 УДАРНЫЕ, ДРУГИЕ ИГНОР
 PC n ON PEDAL CH: BANK n+1	PC n, КАНАЛ PEDAL: БАНК n+1
 OUT: THE KEYS, OR SEQ TOO	ВЫХОД: КЛАВИШИ ИЛИ ЕЩЁ И SEQ
 BEND: PITCH BEND RANGE	BEND: ДИАПАЗОН ПИТЧ-БЕНДА
 DRMAP: THE DRUMS' NOTES	DRMAP: НОТЫ УДАРНЫХ
-P%d-P%d: THE %d PRESET PLAYERS	P%1-P%2: ПАРТИИ (%3) ПРЕСЕТОВ
+P%d-P%d: THE %d PRESET PLAYERS	P%1-P%2: %3 ПАРТИИ ПРЕСЕТОВ
 MIDI OUT: EACH PLAYER'S CH	MIDI OUT: КАНАЛ ПАРТИИ
 MULTI ON: EACH PLAYER ALSO	MULTI ВКЛ: КАЖДАЯ ПАРТИЯ
 MULTI OFF: KEYS ON PLAY ONLY	MULTI ВЫКЛ: КЛАВ ТОЛЬКО PLAY
@@ -268,19 +267,19 @@ LOWCUT: LESS LOW END	LOWCUT: МЕНЬШЕ НИЗА
 USB: THE MIX OR	USB: МИКС ИЛИ
 AND SNOOP%d	И SNOOP%1
 PLAYED	СЫГРАНО
--> GIVEN	-> ВЫДАНО
+-> GIVEN	-> ВЫХОД
 KEYS, PADS	КЛАВ, ПЭДЫ
 AND MIDI IN	И MIDI IN
 MIDI IN	=
 (KEYS: %d)	(КЛАВ: %1)
-PRESS THIS PRESET HARDER:	СИЛЬНЕЕ НАЖАТЬ НА ПРЕСЕТ:
+PRESS THIS PRESET HARDER:	НАЖМИТЕ ПРЕСЕТ СИЛЬНЕЕ:
 THE PITCH BENDS	МЕНЯЕТСЯ ВЫСОТА ТОНА
 THE FILTER MOVES	ДВИЖЕТСЯ ФИЛЬТР
 THE TONE CHANGES	МЕНЯЕТСЯ ТЕМБР
 IT VIBRATES	ПОЯВЛЯЕТСЯ ВИБРАТО
 IT STAYS AS IT IS	НИЧЕГО НЕ МЕНЯЕТСЯ
 PADS IN PLAY: KNOB BANK + FADER BANK	ПЭДЫ PLAY: KNOB BNK+FADR BNK
-MIDI OUT: CHANNEL AFTERTOUCH	MIDI OUT: АФТЕРТАЧ КАНАЛА
+MIDI OUT: CHANNEL AFTERTOUCH	MIDI OUT: КАНАЛЬНЫЙ АФТЕРТАЧ
 PITCH	ПИТЧ
 WHEEL CALIBRATION	КАЛИБРОВКА КОЛЁС
 MIN, REST AND MAX	МИН, ПОКОЙ И МАКС
@@ -318,7 +317,7 @@ TIMED OUT: PICK AGAIN	ВРЕМЯ ВЫШЛО: ЕЩЁ РАЗ
 HOLD SAVE TO SAVE	ДЕРЖАТЬ {SAVE}: СОХР.
 IN %d BANKS: SAVE AGAIN	БАНКОВ %1: {SAVE} ЕЩЁ РАЗ
 IN %d BANK: SAVE AGAIN	БАНКОВ %1: {SAVE} ЕЩЁ РАЗ
-NOT SAVED: AGAIN TO GO	НЕ СОХР.: ЕЩЁ РАЗ=ВЫЙТИ
+NOT SAVED: AGAIN TO GO	ЕЩЁ: ВЫЙТИ БЕЗ СОХР.
 NO BANK: BANKS > SAVE	НЕТ БАНКА: БАНКИ > {SAVE}
 NO FREE USER GROOVE	НЕТ СВОБ. ГРУВА USER
 STOP TO STORE	СТОП, ЧТОБЫ СОХРАНИТЬ
@@ -353,7 +352,7 @@ CLEAR ONE IN GROOVE	ОЧИСТИТЕ ОДИН В ГРУВ
 GRV USER %d + BANK SAVED	ГРУВ USER %1+БАНК СОХР.
 NOT SAVED: SHARED USER	НЕ СОХР.: USER ОБЩИЙ
 AUTO SAVED: GRV USER %d	АВТОСОХР.: ГРУВ USER %1
-AUTO SAVED	АВТОСОХРАНЕНИЕ
+AUTO SAVED	АВТОСОХРАНЕНО
 SAVED: PRESET UNSTORED	БАНК СОХР., ПРЕСЕТ НЕТ
 BATT ~%dH%d HOLD %dS:SHOW	БАТ ~%1Ч%2 ДЕРЖ %3С:SHOW
 BATT ~%dH HOLD %dS:SHOW	БАТ ~%1Ч ДЕРЖ %2С:SHOW
@@ -392,8 +391,8 @@ MIDI BURST IGNORED	ПОТОК MIDI НЕ ПРИНЯТ
 END ON THE NEXT ONE	КОНЕЦ НА СЛЕД. ДОЛЕ 1
 WAIT %d	ЖДЁТ ДОЛЮ %1
 LEFT DARK, RIGHT THIN	<- ГЛУШЕ   ТОНЬШЕ ->
-LOST: PRESET UNSTORED	ПОТЕРЯНО: НЕ СОХРАНЕНО
-THE DRUMS: LAST	УДАРНЫЕ: ПОСЛЕДНИЕ
+LOST: PRESET UNSTORED	ПРАВКА ПРЕСЕТА ПОТЕРЯНА
+THE DRUMS: LAST	УДАРНЫЕ: КОНЕЦ СПИСКА
 USED BY PEDAL %t	ЗАНЯТО ПЕДАЛЬЮ %1
 USED BY %t	ЗАНЯТО: %1
 C%d/%d STANDARD:SAVE	C%1/%2 СТАНДАРТ:{SAVE}
@@ -414,7 +413,7 @@ UPDATE MODE CANCELLED	ОБНОВЛЕНИЕ ОТМЕНЕНО
 UPDATE MODE IN %d...	ОБНОВЛЕНИЕ ЧЕРЕЗ %1...
 UNKNOWN FLASH: NO SAVES	ФЛЕШ НЕИЗВ.: НЕ СОХР.
 CH %d = DRUMS	КАНАЛ %1 = УДАРНЫЕ
-REDO	ПОВТОРИТЬ
+REDO	ПОВТОР
 FADERS A	ФЕЙДЕРЫ A
 MODE: SYNTH	РЕЖИМ: СИНТ
 SAVE: CONTROL, NO SOUND	{SAVE}: CTRL, БЕЗ ЗВУКА
@@ -431,8 +430,8 @@ WHEELS CALIBRATED	КОЛЁСА ОТКАЛИБРОВАНЫ
 PAD %d AGAIN: RESET	ПЭД %1 ЕЩЁ РАЗ: СБРОС
 BANK NOT SAVED	БАНК НЕ СОХРАНЁН
 SAVE AGAIN: DELETE P%d	{SAVE} ЕЩЁ: УДАЛИТЬ P%1
-SAVE AGAIN: DEL P%d USED %d	{SAVE} ЕЩЁ: УДАЛ P%1 (%2)
-AGAIN: DEL P%d USED %d	{SAVE} ЕЩЁ: УДАЛ P%1 (%2)
+SAVE AGAIN: DEL P%d USED %d	ЕЩЁ: УДАЛ P%1 (ИСП. %2)
+AGAIN: DEL P%d USED %d	ЕЩЁ: УДАЛ P%1 (ИСП. %2)
 SAVE AGAIN: CALIB	{SAVE} ЕЩЁ: КАЛИБРОВКА
 SAVE AGAIN: FACTORY MAP	{SAVE} ЕЩЁ: ЗАВОД НАЗНАЧ
 AGAIN: STORE USER %d	{SAVE} ЕЩЁ: СОХР. USER %1
@@ -482,6 +481,7 @@ PLCK	=
 STAB	=
 REC: PLAY THE KIT	{REC}: ИГРАТЬ УДАРНЫЕ
 TUNE	=
+NO BATTERY POINT	НЕТ ТОЧКИ ЗАМЕРА БАТАРЕИ
 # the user's kits, entering SHOW (2.5)
 SOUND %d/%d	ЗВУК %1/%2
 MORE %d/%d	ЕЩЁ %1/%2
@@ -503,8 +503,8 @@ K%d EMPTY	K%1 ПУСТО
 THIS BANK ADDS TUNE %s	ЭТОТ БАНК: TUNE %1
 THIS BANK ADDS DECAY %s	ЭТОТ БАНК: DECAY %1
 THE KIT ITSELF: ALL ITS BANKS	САМ KIT: ВО ВСЕХ БАНКАХ
-TURN BACK FOR %s	НАЗАД К %1
-SAVE: EDIT THIS KIT	{SAVE}: ПРАВИТЬ ЭТОТ KIT
+TURN BACK FOR %s	ПОВЕРНИТЕ НАЗАД: %1
+SAVE: EDIT THIS KIT	{SAVE}: ИЗМЕНИТЬ ЭТОТ KIT
 SAVE: COPY TO EDIT	{SAVE}: КОПИЯ ДЛЯ ПРАВКИ
 SAVE: COPY TO KEEP IT	{SAVE}: КОПИЯ, ЧТОБЫ ОСТАЛСЯ
 PLAYS %d	ЗВУК %1
@@ -528,20 +528,20 @@ SYN: NO COPY	SYN: БЕЗ КОПИИ
 SAMPLES: NOT YET	СЭМПЛЫ: ПОКА НЕТ
 BANK PLAYS %s	БАНК ИГРАЕТ %1
 BANKS PLAY %s	БАНКИ ИГРАЮТ %1
-AGAIN: CLEAR, %d BANKS	{SAVE} ЕЩЁ: ОЧИСТ, БНК %1
-AGAIN: CLEAR, %d BANK	{SAVE} ЕЩЁ: ОЧИСТ, БНК %1
+AGAIN: CLEAR, %d BANKS	ЕЩЁ: ОЧИСТ (БАНКОВ %1)
+AGAIN: CLEAR, %d BANK	ЕЩЁ: ОЧИСТ (БАНКОВ %1)
 AUTO SAVE FAILED	ОШИБКА АВТОСОХРАНЕНИЯ
 CONTROLLER ON	КОНТРОЛЛЕР ПОДКЛЮЧЁН
 CONTROLLER GONE	КОНТРОЛЛЕР ОТКЛЮЧЁН
 COPY KIT %s	КОПИЯ KIT %1
 COPY %s	КОПИЯ %1
 DELETE K%d?	УДАЛИТЬ K%1?
-LEAVES?	УЙДЁТ?
+LEAVES?	УБРАТЬ?
 %d KITS FULL	ЗАНЯТО %1 KIT
 STAYS AS IT IS	НЕ МЕНЯЕТСЯ
 THIS BANK USES THE COPY	ЭТОТ БАНК ВОЗЬМЁТ КОПИЮ
 %d OF 16 FREE	СВОБОДНО %1 ИЗ 16
-COPY AND EDIT	КОПИРОВАТЬ И ПРАВИТЬ
+COPY AND EDIT	КОПИРОВАТЬ И ИЗМЕНИТЬ
 DELETE ONE FIRST:	СНАЧАЛА УДАЛИТЕ ОДИН:
 ITS PAGE, MORE 2/2	СТРАНИЦА ЕЩЁ 2/2
 BACK	НАЗАД
@@ -561,3 +561,7 @@ NOT SAVED: BANK + KIT	НЕ СОХР.: БАНК + KIT
 NOT SAVED: BANK + PRESET	НЕ СОХР.: БАНК + ПРЕСЕТ
 KEEP SAVES THE BANK ONLY	СОХР.: ТОЛЬКО БАНК
 CALIB ALL, OR WHEELS ONLY	КАЛИБР: ВСЁ ИЛИ КОЛЁСА
+# shorter than lang/ru.tsv's, or the word these units' own titles and columns have
+NOW	СРАЗУ
+LOW	НИЗК
+MUTED	MUTE
