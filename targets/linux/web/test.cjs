@@ -6,7 +6,8 @@ const { chromium } = require('playwright'), path = require('path');
 const PAGE = 'file://' + path.resolve(process.argv[2]), SHOT = process.argv[3];
 const INIT = () => {
   const D = window.__d = { sent: [], peak: 0, alive: true };
-  const port = (type, id, name) => ({ type, id, name, state: 'connected', onmidimessage: null, send(b) { if (!D.alive) throw new Error('gone'); D.sent.push([id, [...b]]); if (b[0] === 0xF0 && b[1] === 0x7E) setTimeout(() => D.em('d', [0xF0, 0x7E, 0, 6, 2, 0, 0x20, 0x29, 0x44, 1, 0, 1, ...(D.old ? [1, 1, 9, 0x5C] : [2, 0, 12, 0x6E]), 0xF7]), 5); } });
+  const port = (type, id, name) => ({ type, id, name, state: 'connected', onmidimessage: null, send(b) { if (!D.alive) throw new Error('gone'); D.sent.push([id, [...b]]); if (b[0] === 0xB6 && b[1] === 0x1D || b[0] === 0xB6 && b[1] === 0x1E) setTimeout(() => D.em('d', [0xB6, b[1], b[1] === 0x1D && b[2] === 1 ? 15 : b[2]]), 3);   /* (it says its mode back; Drum as 0F) */
+    if (b[0] === 0xF0 && b[1] === 0x7E) setTimeout(() => D.em('d', [0xF0, 0x7E, 0, 6, 2, 0, 0x20, 0x29, 0x44, 1, 0, 1, ...(D.old ? [1, 1, 9, 0x5C] : [2, 0, 12, 0x6E]), 0xF7]), 5); } });
   D.p = [port('input', 'k', 'Launchkey MK4 37 MIDI Out'), port('input', 'd', 'Launchkey MK4 37 DAW Out'), port('output', 'K', 'Launchkey MK4 37 MIDI In'), port('output', 'D', 'Launchkey MK4 37 DAW In')];
   const acc = { inputs: new Map(D.p.slice(0, 2).map((x) => [x.id, x])), outputs: new Map(D.p.slice(2).map((x) => [x.id, x])), onstatechange: null };
   D.em = (id, ...l) => { const p = D.p.find((x) => x.id === id); for (const b of l) if (p.onmidimessage) p.onmidimessage({ data: Uint8Array.from(b) }); };
@@ -29,11 +30,12 @@ let bad = 0; const ok = (c, t, x = '') => { if (!c) bad++; console.log((c ? 'ok 
   ok(!(await p.textContent('#err')), 'starts from the disk', await p.textContent('#err')); ok(/Conectado/.test(await p.textContent('#st')), 'finds the keyboard');
   ok(l.length && l[0][1].join() === '159,12,127', 'DAW mode first', JSON.stringify(l[0])); ok(l.every((x) => x[0] === 'D'), 'all to the DAW port');
   ok((await scr())[1] > 2000, 'the screen is drawn', JSON.stringify(await scr()));
+  await W(1500); { const q = await sent(); ok(!q.some(([, m]) => m[0] === 0xB6), 'its modes are not sent again and again', JSON.stringify(q.slice(0, 4))); l = l.concat(q); }
   await btn(0x33); await btn(0x33); await W(500); l = l.concat(await sent());   // HOME: past the first start's guide
   const pads = new Map(); for (const [, m] of l) if (m[0] === 0x99) pads.set(m[1], m[2]);
   ok(pads.size === 16, '16 pads told', String(pads.size)); ok([...pads.values()].filter(Boolean).length >= 1, 'pads with colour', JSON.stringify([...pads]));
   const bt = new Map(); for (const [, m] of l) if (m[0] === 0xB3) bt.set(m[1], m[2]); ok(bt.size === 15 && [...bt.values()].every((v) => v), '15 buttons lit (Stop has no use)', JSON.stringify([...bt]));
-  ok(text(l).join('').trim().length > 5 && !/CONNECTING/.test(text(l)[1]), 'its screen: ' + JSON.stringify(text(l))); ok(!l.some(([, m]) => m[0] === 0xF0 && /RETURN|DATA P|HOLD HOME 3 S: SHO$/.test(String.fromCharCode(...m.slice(9, -1)))), 'no key named that it has not');
+  ok(text(l)[0].length <= 16 && text(l)[1].length <= 13 && text(l)[2].length <= 13, 'its lines fit'); ok(text(l).join('').trim().length > 5 && !/CONNECTING/.test(text(l)[1]), 'its screen: ' + JSON.stringify(text(l))); ok(!l.some(([, m]) => m[0] === 0xF0 && /RETURN|DATA P|HOLD HOME 3 S: SHO$/.test(String.fromCharCode(...m.slice(9, -1)))), 'no key named that it has not');
   await p.evaluate(() => { __d.peak = 0; }); await em('k', [0x90, 60, 100]); await W(500); const pk = await p.evaluate(() => __d.peak); await em('k', [0x80, 60, 0]); ok(pk > 0.005, 'a key sounds: ' + pk.toFixed(3));
   await sent(); await em('d', ...Array(6).fill([0xBF, 85, 62])); await W(400); let t = text(await sent()); ok(/\d/.test(t[1]), 'knob 1 says its name and value: ' + JSON.stringify(t));
   let a = await scr(); await btn(0x6B); let g = await scr(); ok(a[0] !== g[0], 'GLO opens its page'); if (SHOT) await p.screenshot({ path: SHOT }); await btn(0x33);

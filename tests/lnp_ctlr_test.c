@@ -151,7 +151,7 @@ int main(void)
 
     /* the screen: the control touched 2 s, a message, SHOW, a page */
     text(5, "FILTER 64"), ctlr_lines(&c, l), CHECK(!strcmp(l[0], "FILTER") && !strcmp(l[1], "64") && !l[2][0]);
-    text(5, "PRESET VOL 50%"), ctlr_lines(&c, l), CHECK(!strcmp(l[0], "PRESET VOL") && !strcmp(l[1], "50%") && !strcmp(l[2], "========--------"));
+    text(5, "PRESET VOL 50%"), ctlr_lines(&c, l), CHECK(!strcmp(l[0], "PRESET VOL") && !strcmp(l[1], "50%") && !strcmp(l[2], "=======------"));
     run(1500), frame(4, lvl, 15), run(600), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "DIGI PIANO"));
     text(3, "PADS: PRESETS"), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "PADS: PRESETS"));
     text(3, "ONE LONGER MESSAGE 1"), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "ONE LONGER") && !strcmp(l[2], "MESSAGE 1"));
@@ -163,7 +163,7 @@ int main(void)
 
     /* someone changes the pads' or the knobs' mode on the keyboard: put back, everything lit again */
     run(300), dv[0] = 0, in(1, 0xB6, 0x1E, 1), run(15), CHECK(HAS(" b6 1e 02|") && HAS(" b6 45 7f|")), run(15), CHECK(HAS(" 99 24 05|") && HAS(" b3 33 0c|"));
-    dv[0] = 0, in(1, 0xB6, 0x1E, 2), in(1, 0xB6, 0x1D, 1), CHECK(!dv[0]);
+    dv[0] = 0, in(1, 0xB6, 0x1E, 2), in(1, 0xB6, 0x1D, 1), in(1, 0xB6, 0x1D, 0x0F), run(600), CHECK(!dv[0]);
     fw[0] = 0;
 
     /* let go: nothing stays held; its own mode back. Unplugged: nothing is sent */

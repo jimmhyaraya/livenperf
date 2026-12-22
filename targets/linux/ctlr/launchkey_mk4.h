@@ -11,7 +11,7 @@
  * Two USB MIDI ports: the first the keys and wheels, the second "DAW" the pads, knobs, buttons, lights and screen [G].
  *   DAW mode on / off     9F 0C 7F / 00 [G][A]             SysEx header F0 00 20 29 02 14 (Mini: 13) [G][B]
  *   the settings, channel 7 (B6): 1D the pads' mode, 1E the knobs', 45 the knobs relative, 49 Arp, 4A Scale, 54 the Drum
- *                         pads lit by the host, 6C the pads' pressure (2 polyphonic [M]), 6E its own clock out (on from
+ *                         pads lit by the host (the unit then calls the Drum mode 0F, not 1 [U]), 6C the pads' pressure (2 polyphonic [M]), 6E its own clock out (on from
  *                         the factory [M]: dropped here in any case)
  *   the pads, Drum mode   notes 36-51, channel 10, with pressure [G]; lit by 99 note colour (the palette) [G][B]
  *   the pads, DAW mode    notes 96-103 above, 112-119 below, channel 1; any colour by SysEx 01 43 [G]; NO pressure in
@@ -26,6 +26,7 @@
  *                         that, the screen asks for the update (Novation Components)
  *   the faders (49, 61)   CC 5-12, channel 16 [B]
  *   the screen            04 target config (2: three lines; 7F: show; 0: gone), 06 target field text; 20h the fixed one [G]
+ *                         three lines: 16 letters whole in the first, 13 in the others [U]
  * Not ours: Octave -/+, Settings, Arp, Scale, Chord Map, Fixed Chord: the keyboard's own, nothing comes [G][M]. */
 #ifndef LAUNCHKEY_MK4_H
 #define LAUNCHKEY_MK4_H
@@ -122,7 +123,7 @@ static void lk_text(ctlr *c, const char l[3][21])
     int i, n;
     for (i = 0; i < 3; i++) {
         n = (int)strlen(l[i]);
-        n = n > c->p->cols ? c->p->cols : n;
+        n = n > (i ? c->p->cols2 : c->p->cols) ? (i ? c->p->cols2 : c->p->cols) : n;
         m[0] = 6, m[1] = 0x20, m[2] = (uint8_t)i;
         memcpy(m + 3, l[i], (size_t)n);
         lk_sx(c, m, 3 + n);
@@ -141,7 +142,7 @@ static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
     }
     if (role != CTLR_CTL || n < 3 || b[0] != 0xB6 || (b[1] != 0x1D && b[1] != 0x1E))
         return 0;
-    if (b[2] != (b[1] == 0x1E ? 2 : c->opt & 1 ? 2 : 1))
+    if (b[1] == 0x1E ? b[2] != 2 : c->opt & 1 ? b[2] != 2 : b[2] != 1 && b[2] != 0x0F)   /* (0F: Drum, lit by us) */
         c->remode = 1;
     return 1;
 }
@@ -205,10 +206,10 @@ _Static_assert(sizeof lk37_in / sizeof lk37_in[0] <= 256 && sizeof lkmini_in / s
 #define LK_N(a) a, (int)(sizeof a / sizeof a[0])
 static const ctlr_profile ctlr_launchkey_mk4 = {
     .id = "launchkey-mk4", .name = "Novation Launchkey MK4", .client = "Launchkey MK4", .ctl_port = "DAW", .model = 0x14,
-    .npad = 16, .cols = 16, .in = LK_N(lk37_in), .led = LK_N(lk37_led), .open = lk_open, .close = lk_close,
+    .npad = 16, .cols = 16, .cols2 = 13, .in = LK_N(lk37_in), .led = LK_N(lk37_led), .open = lk_open, .close = lk_close,
     .pad = lk_pad, .button = lk_button, .text = lk_text, .modes = lk_modes, .raw = lk_raw };
 static const ctlr_profile ctlr_launchkey_mini_mk4 = {
     .id = "launchkey-mini-mk4", .name = "Novation Launchkey Mini MK4", .client = "Launchkey Mini MK4", .ctl_port = "DAW",
-    .model = 0x13, .npad = 16, .cols = 16, .in = LK_N(lkmini_in), .led = LK_N(lkmini_led), .pair = LK_N(lkmini_pair), .open = lk_open,
+    .model = 0x13, .npad = 16, .cols = 16, .cols2 = 13, .in = LK_N(lkmini_in), .led = LK_N(lkmini_led), .pair = LK_N(lkmini_pair), .open = lk_open,
     .close = lk_close, .pad = lk_pad, .button = lk_button, .text = lk_text, .modes = lk_modes, .raw = lk_raw };
 #endif
