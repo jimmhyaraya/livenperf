@@ -245,6 +245,14 @@ static void web_master_poll(void)
     uint32_t k10;
     web_knob += ((int32_t)web_master_adc * 16 - web_knob) / 8;
     k10 = (uint32_t)(web_knob / 16);
+    if (ed_master) {                      /* main.c: the level set from outside (CC 89, a fader), until the knob turns */
+        if (ed_master_k == 0xFFFFu)
+            ed_master_k = (uint16_t)k10;
+        if (k10 + 48u < ed_master_k || k10 > ed_master_k + 48u)
+            ed_master = 0;
+        else
+            k10 = (ed_master - 1u) * 1023u / 126u;
+    }
     song.master_q12 = (k10 * k10) >> 8;
 }
 
