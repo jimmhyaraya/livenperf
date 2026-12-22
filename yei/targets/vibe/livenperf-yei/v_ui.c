@@ -704,13 +704,14 @@ static void v_canvas(uint16_t *fb, int x, int y)   /* the firmware's canvas (its
             fb[(y + (int)j) * 480 + x + (int)i] = (uint16_t)(c << 8 | c >> 8);
         }
 }
+static uint16_t v_spl[240 * 240];                   /* its picture, kept: the keyboard's own screen goes black under it at 0.4 s */
 static void v_splash(uint16_t *fb)                 /* the picture, 4/3 to 320 x 320 in the middle */
 {
     uint32_t x, y;
     vg_clear(0x000000);
     for (y = 0; y < 320u; y++)
         for (x = 0; x < 320u; x++) {
-            uint16_t c = web_fb[y * 3u / 4u * 240u + x * 3u / 4u];
+            uint16_t c = v_spl[y * 3u / 4u * 240u + x * 3u / 4u];
             fb[y * 480u + 80u + x] = (uint16_t)(c << 8 | c >> 8);
         }
     vg_text("by jimmhy", 240, 262, VG_BIG, 0xD0D0D6, VG_CENTER);
@@ -1176,6 +1177,8 @@ static void v_ui_init(void)
 {
     vibe_device_info d;
     uint32_t i;
+    for (i = 0; i < 240u * 240u; i++)
+        v_spl[i] = web_fb[i];
     vibe_device(&d);
     if (d.pad_cols == 8u && d.pad_rows == 2u)      /* (two rows of eight, as a Launchkey's) */
         v_padc = 8, v_padr = 2;
