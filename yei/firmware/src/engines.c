@@ -157,7 +157,6 @@ static const engine_t *const ENGINES[NENGINES] = {
  * after ui.c apply_preset_to has set the preset and every other sound value to its default; the values are in range
  * (tests/yei_engines_test.c checks them against TP) */
 /* (0.4) J-CZ1's and J-B3's level trims (P_LEVEL, LEVELS=1 tests/yei_engines_test.c: about as loud as JUNO's median) */
-static const uint8_t PHASE_LV[NELEM(PHASE_PRESETS)] = {83, 85, 83, 93, 104, 87, 76, 90, 82, 82, 88, 102, 96, 85, 81, 82, 93, 89, 89, 88, 93, 97, 111, 80};
 static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {97, 97, 95, 98, 97, 92, 91, 104, 92, 92, 94, 93, 97, 96, 94, 98, 93, 98, 91, 91, 97, 90, 96, 92};
 /* (0.5) J-BEAT's kits: as loud as the others' (a hit's loudest 100 ms), 1 dB over (a kick reads quieter than it measures) */
 static const uint8_t DRUM_LV[NELEM(DRUM_PRESETS)] = {88, 86, 94, 88, 94, 90, 92, 92, 86, 88, 95, 92, 89, 92, 93, 90, 88, 88, 89, 92, 92, 91, 88, 92};
@@ -168,9 +167,13 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
             p[P_LEVEL] = DRUM_LV[pi];
         return;
     }
-    if (e == ENGI_PHASE || e == ENGI_TONE) {
-        if (e == ENGI_PHASE ? pi < NELEM(PHASE_LV) : pi < NELEM(TONE_LV))
-            p[P_LEVEL] = e == ENGI_PHASE ? PHASE_LV[pi] : TONE_LV[pi];
+    if (e == ENGI_PHASE) {                             /* (0.7) J-CZ1: its level and the rest of the sound (eng_phase.c CZ_X) */
+        cz_preset_x(p, pi);
+        return;
+    }
+    if (e == ENGI_TONE) {
+        if (pi < NELEM(TONE_LV))
+            p[P_LEVEL] = TONE_LV[pi];
         return;
     }
     const yei_px_t *x = 0;
