@@ -9,7 +9,8 @@
 - **The keyboard comes back on the sound you were playing.** The preset was only kept after 10 s of silence; it is now
   written at the first short silence after you choose it, or after 10 s if you play on without one. Changes to a sound still need a SAVE.
 - **Notes after a pause start on time**: the memory's own writes that stop the sound for a moment now wait for 3 s of
-  silence (some came after 0.3 s, where a note could be late), and the session's autosave is written at most every 10 minutes.
+  silence (some came after 0.3 s, where a note could be late), and the session's autosave is written less often (TUNE,
+  REV TYPE and the tempo still about 10 s after you change them, at most once a minute).
 - **J-8's presets come dry**: no reverb, delay or drive send, as the other synths'.
 - Your own versions of J-106 presets that use the chorus, saved before, play about 6 dB louder than the factory ones and loud
   chords can pump: lower

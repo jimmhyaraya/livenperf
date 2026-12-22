@@ -255,6 +255,7 @@ static void reboot(void)                         /* the RAM gone, the flash as i
     jr_patch = jr_write = 0;
     ui.home = 1;
     as.saved = as.seen = autosave_sig();
+    as.gsaved = autosave_gsig();
     as.t = fm1_ms;
     forget();
 }
@@ -934,6 +935,24 @@ static void t_last(void)
         for (t = fm1_ms; n_erase == e && fm1_ms - t < 5000u;)
             pass();
         CK(ok && n_erase > e, "%s: no erase within 3 s of the last sound, then %u ms later", i == 0 ? "the preset's other sector" : i == 1u ? "the settings" : "the store's erase ahead", (unsigned)(fm1_ms - t));
+    }
+
+    for (i = 0; i < 3u; i++) {                   /* QA Y61-06: the global values come back without a long wait */
+        static const uint32_t WAIT[3] = {60000, 3000, 14000};
+        int32_t v = song.g[G_DTIME];
+        power_on();
+        jr_load_q(70, 1);
+        run(WAIT[i]);
+        v = song.g[G_DTIME] == GP[G_DTIME].min ? GP[G_DTIME].max : GP[G_DTIME].min;
+        song.g[G_DTIME] = (int16_t)v;
+        run(12000);
+        x = n_erase;
+        ok = as.gsaved == autosave_gsig();
+        for (t = 0; t < 40u; t++) {              /* .. and presets after it, 5 s each: no more erases */
+            jr_load_q(t % 9u, 1);
+            run(5000);
+        }
+        CK(ok && n_erase <= x + 1u, "a preset, %u s, a global value: written within 12 s; 40 presets after it: %u erases", (unsigned)(WAIT[i] / 1000u), (unsigned)(n_erase - x));
     }
 
     power_on();                                  /* why it was lost before */

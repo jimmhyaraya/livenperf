@@ -1332,17 +1332,21 @@ static void settings_save(void)
  * that was playing then could be what crashed. Checked every AS_POLL_MS; the main loop only (never the audio ISR) */
 #define AS_POLL_MS 250u
 #define AS_IDLE_MS 10000u
-#if YEI
-#define AS_GAP_MS 600000u                      /* (0.6.1: the preset has its own record, yei_last.c: this one is for the
-                                                * global values only, and it erases) */
-#else
 #define AS_GAP_MS 60000u
+#if YEI
+#define AS_SOUND_GAP_MS 600000u                /* (0.6.1) only the sound changed: the preset has its own record (yei_last.c),
+                                                * so this write, which erases, is rare; the global values (TUNE, REV TYPE,
+                                                * the tempo) keep AS_GAP_MS, counted from the last write for them */
 #endif
 #define AS_RETRY_MS 30000u
 static struct {
     uint32_t saved, seen;                        /* the signature written last (or loaded at power-on), seen last */
     uint32_t t, last, poll;                      /* fm1_ms: seen changed / busy, the last write, the last check */
     uint32_t writes;                             /* (written since power-on: the host tests count them) */
+#if YEI
+    uint32_t gsaved, glast;                      /* the global values written last, when */
+    uint8_t gwrote;
+#endif
     uint8_t wrote, err;                          /* a write since power-on (last is valid); the last one failed */
 } as __attribute__((section(".pool")));
 
@@ -1385,6 +1389,29 @@ static uint32_t autosave_sig(void)
 }
 
 
+#if YEI
+static uint32_t autosave_gsig(void)              /* the global values alone */
+{
+    uint32_t h = 2166136261u, i;
+    for (i = 0; i < G_COUNT; i++)
+        if (i != G_SLOT && i != G_NAME && i != G_LOAD && i != G_SAVE)
+            h = as_mix(h, &song.g[i], sizeof song.g[i]);
+    return h;
+}
+#endif
+static int autosave_gap(void)                    /* the write before was long enough ago */
+{
+    if (as.wrote && as.err)
+        return fm1_ms - as.last >= AS_RETRY_MS;
+#if YEI
+    if (autosave_gsig() != as.gsaved)
+        return !as.gwrote || fm1_ms - as.glast >= AS_GAP_MS;
+    return !as.wrote || fm1_ms - as.last >= AS_SOUND_GAP_MS;
+#else
+    return !as.wrote || fm1_ms - as.last >= AS_GAP_MS;
+#endif
+}
+
 /* nothing going on that an erase (the audio stopped ~40 ms) would be heard in (0.6: the effects' tails and the pauses of
  * an arpeggio too, quiet.c), or would race */
 static int autosave_quiet(void)
@@ -1420,7 +1447,7 @@ static void autosave_poll(void)
         return;
     }
     if (sig == as.saved || (ui_prefs & PREF_RESTORE_OFF) || fm1_ms - as.t < AS_IDLE_MS ||
-        (as.wrote && fm1_ms - as.last < (as.err ? AS_RETRY_MS : AS_GAP_MS)))
+        !autosave_gap())
         return;
     as.last = fm1_ms;
     project_capture(&proj_scratch);
@@ -1439,6 +1466,13 @@ static void autosave_poll(void)
     as.err = rc != 0;
     if (!as.err) {
         as.saved = sig;
+#if YEI
+        if (as.gsaved != autosave_gsig()) {
+            as.gsaved = autosave_gsig();
+            as.glast = as.last;
+            as.gwrote = 1;
+        }
+#endif
         as.writes++;
     }
 #endif
@@ -1467,6 +1501,9 @@ static int autosave_boot(int allowed)
     (void)allowed;
 #endif
     as.saved = as.seen = autosave_sig();
+#if YEI
+    as.gsaved = autosave_gsig();
+#endif
     as.t = fm1_ms;
     return rc;
 }
