@@ -89,13 +89,20 @@ UI_SMALL static void lnp_set_go(uint32_t n)
 #define LNP_HEAD_R 205u                                  /* (the text's room ends here on STAGE: the mark, the battery) */
 static int lnp_unsaved(void);
 static uint8_t lnp_dirty_c;
+/* (2.4, Auditor) stopped, what saves by itself (SONG, NAME, BPM, PUNCH, the set) held back over 10 s by a sound that never
+ * ends (a drone, LATCH: audio.c audio_out_quiet waits for the last voice): the header's mark says it is not saved yet */
+UI_SMALL static int lnp_as_late(void)
+{
+    return !song.playing && ((lnp_hdr_t0 && (int32_t)(fm1_ms - lnp_hdr_t0) > 10000) ||
+                             (lnp_set_dirty && fm1_ms - lnp_set_t0 > 10000u));
+}
 UI_SMALL static int lnp_dirty(void)                      /* lnp_unsaved, measured every 300 ms (a song's record) */
 {
     static uint32_t t;
     if (fm1_ms - t >= 300u) {
         t = fm1_ms;
-        lnp_dirty_c = (uint8_t)(!lnp_show && (lnp_unsaved() || lnp_any_snd_edited()));   /* (2.4, UX: a preset edited,
-                                                          * not stored, too: SHOW and a bank change lose it) */
+        lnp_dirty_c = (uint8_t)(!lnp_show && (lnp_unsaved() || lnp_any_snd_edited() || lnp_as_late()));   /* (2.4, UX: a
+                                                          * preset edited, not stored, too: SHOW and a bank change lose it) */
     }
     return lnp_dirty_c;
 }

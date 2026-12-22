@@ -40,6 +40,7 @@ static volatile uint8_t audio_duck, audio_ducked;   /* main: 1 = fade out and ho
  * about for 3 s is over (nothing pending any more) */
 #define AUDIO_QUIET_WAIT 10000u
 static uint32_t audio_qw0, audio_qw_last;
+static int audio_quiet(void);                   /* project.c: no voice sounding, the drums' too */
 static int audio_out_quiet(void)
 {
     uint32_t now = fm1_ms;
@@ -50,6 +51,10 @@ static int audio_out_quiet(void)
     if (!audio_qw0 || now - audio_qw_last > 3000u)
         audio_qw0 = now | 1u;
     audio_qw_last = now;
+    if (!audio_quiet()) {                       /* (2.4, the Auditor's sound pass: someone plays: the 10 s are for what */
+        audio_qw0 = now | 1u;                   /* sounds by itself, TEXTURE ALWAYS; they start when the last voice ends) */
+        return 0;
+    }
     if (now - (audio_qw0 & ~1u) < AUDIO_QUIET_WAIT)   /* (bit 0: a wait on) */
         return 0;
     audio_qw0 = 0;                              /* (the next one waits its own 10 s) */
