@@ -58,6 +58,7 @@ jobs:
           sh targets/linux/tests/rec_input.sh build/linux/lnp-host
           sh targets/linux/tests/power_key.sh build/linux/lnp-host
           sh targets/linux/tests/store.sh build/linux/lnp-host
+          sh targets/linux/tests/last_bank.sh build/linux/lnp-host
           sh targets/linux/tests/din_thru.sh build/linux/lnp-host
           sh targets/linux/tests/pedal.sh build/linux/lnp-host
           sh targets/linux/tests/master.sh build/linux/lnp-host

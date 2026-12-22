@@ -39,6 +39,10 @@ const on = (name) => has({ GRID: 'STEP', KIT: 'REVERB' }[name]);
 boot(); run(2.5); e.lg_test_ctl(255); btn(B.RETURN); run(0.3);
 for (let i = 0; i < 6 && !(texts().includes('PADS') && texts()[texts().indexOf('PADS') + 1] === 'STAGE'); i++) btn(B.F4);
 ok(texts()[texts().indexOf('PADS') + 1] === 'STAGE', 'PADS: STAGE'); run(2);
+// (2.5) a function pad: one press, one hit; what bounces, softer, as the finger lifts is not a second one (STAGE's DRUMS)
+const hit = (v, on = 0.06, off = 0.012) => { e.vibe_wasm_event(1, 3 ^ 8, 1, 0, v); run(on); e.vibe_wasm_event(1, 3 ^ 8, 0, 0, 0); run(off); };
+hit(0.8); hit(0.2); run(0.3); ok(has('MUTED'), 'a pad that bounces: one hit'); run(3);
+hit(0.8); run(0.3); ok(!has('MUTED'), 'again: back'); hit(0.8, 0.06, 0.15); hit(0.8, 0.06, 0.3); ok(!has('MUTED'), 'two taps: two hits'); run(3);
 btn(B.SEQ); btn(B.SEQ); run(0.5); ok(page('GRID'), 'DRUMS > GRID'); run(3);
 let was = cells();
 for (const [n, st] of [[0, 9], [8, 1], [15, 8], [7, 16]]) { tap(n); run(0.2); ok(diff(was, cells()) === `${st}`, `the VIBE's own pad ${n}: step ${st} [${diff(was, cells())}]`);
