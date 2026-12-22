@@ -18,7 +18,9 @@ HF="-DLNP_ALSA=$ALSA -DLNP_SDL=$SDL"
 [ "$ALSA" = 1 ] && HF="$HF $(${PKG_CONFIG:-pkg-config} --cflags alsa)" && LIBS="$LIBS $(${PKG_CONFIG:-pkg-config} --libs alsa)"
 [ "$SDL" = 1 ] && HF="$HF $(${PKG_CONFIG:-pkg-config} --cflags sdl2)" && LIBS="$LIBS $(${PKG_CONFIG:-pkg-config} --libs sdl2)"
 T="$OUT/obj"; rm -rf "$T"; mkdir -p "$T"
-$CC $CF -Ibuild/gen -Ifirmware/src -Ifirmware/hal -c -o "$T/livenperf.o" targets/vibe/livenperf/livenperf.c
+# (the HQ sound: lib/stagedsp on its own, strict floating point: the same bits as the .wasm; lnp_hq.h)
+$CC $(echo "$CF" | sed 's/-ffast-math//') -O3 -fno-math-errno -ffp-contract=off -c -o "$T/stagedsp.o" lib/stagedsp/stagedsp.c
+$CC $CF -DLNP_HQ=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -c -o "$T/livenperf.o" targets/vibe/livenperf/livenperf.c
 $CC $CF -c -o "$T/vibe_sdk.o" "$SDK/sdk/src/vibe_sdk.c"
 $CC $CF -c -o "$T/vibe_font.o" "$SDK/sdk/src/vibe_font.c"
 $CC $CF -Wall $HF -c -o "$T/lnp_linux.o" targets/linux/lnp_linux.c

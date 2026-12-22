@@ -946,6 +946,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                                                                          * gliding (a quarter of the way a block) */
     if (e->block)                                       /* the engine's per-part work (DRAWBAR: bars, rotor) */
         e->block(t);
+    HQ_LAD_PRE(t, n);
 #if LNP_AT
     {   /* LIVEnPERF 0.6 AFTERTOUCH (the sound's P_AT, lnp_core.h): the track's pressure by SENS, to PITCH, CUT, SHAPE or
          * a vibrato of its own, AMOUNT either way; this block's */
@@ -1092,6 +1093,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         e->render(t, v, out, n, &m);
         nr++;
     }
+    HQ_LAD_POST(t, out, n, nr);
     if (e->post && ENG_POST_LINE(t->engine)) {          /* (LIVEnPERF 2.4: POST_TAIL blocks on, a voice to the mix) */
         uint8_t *pt = &post_tail[(uint32_t)(t - trk) % NTRK];
         if (nr)

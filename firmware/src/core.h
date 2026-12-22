@@ -452,6 +452,7 @@ static inline int32_t send_thr(int32_t s, int32_t g) { return g ? s + (((127 * 2
 #define TSEL (&trk[song.sel])    /* the selected track */
 #define TDRUM (&trk[TRK_DRUM])
 static int is_drum(const track_t *t) { return t == TDRUM; }
+#include "lnp_hq.h"                      /* LIVEnPERF: the HQ sound's switch (LNP_HQ: VIBE and Linux only) */
 #include "lnp_core.h"                    /* LIVEnPERF: the state its audio side reads (SPACE, the scene's hush, MUTE, MONO) */
 /* silent: MUTE, or another track is soloed */
 static int trk_silent(const track_t *t)

@@ -16,6 +16,7 @@ static const char *const N_LADDER_WAVE[] = {"SAW", "TRI", "SQR", "PLS"};
 static const char *const N_LADDER_WAV2[] = {"SAW", "TRI", "SQR", "PLS", "SAW+7", "TRI+7", "SQR+7", "PLS+7",
                                             "SAW+12", "TRI+12", "SQR+12", "PLS+12", "SAW-12", "TRI-12", "SQR-12", "PLS-12",
                                             "SAW+19", "TRI+19", "SQR+19", "PLS+19", "SAW+24", "TRI+24", "SQR+24", "PLS+24"};
+#include "hq_ladder.c"         /* (HQ, targets with LNP_HQ) the same voice, oversampled */
 static const int8_t LADDER_IV[6] = {0, 7, 12, -12, 19, 24};   /* oscillator 2's interval, semitones (WAV2 >> 2) */
 
 static void ladder_note_on(track_t *t, voice_t *v)
@@ -27,6 +28,7 @@ static void ladder_note_on(track_t *t, voice_t *v)
     v->ph[2] = v->ph[0] + 0x2AAAAAAAu;
     if (!v->env && !v->env_out)                       /* (2.4, Auditor: cleared in a sounding voice they were a click) */
         v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;   /* the four stages, the fed back output */
+    HQ_LAD_FRESH(t, v);
 }
 
 static inline int32_t ladder_osc(uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw)
@@ -92,6 +94,7 @@ static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     gk = lad_gk(cut);
     k = lad_k(k, gk);
     comp = 4096 + (k >> 2);                                                   /* a quarter of the low end back */
+    HQ_LAD_RENDER(t, v, n, m, inc1, inc2, inc3, pw, cut, k, comp, drv);       /* (HQ: here instead, or beside it in a fade) */
     for (i = 0; i < n; i++) {
         int32_t s = ladder_osc(w1, ph0, inc1, pw) >> 1, x, vv;
         if (l2)

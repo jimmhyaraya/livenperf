@@ -23,7 +23,9 @@ esac
 case "$VER" in *[!0-9.]*) echo "vibe: LNP_VERSION '$VER' is not X.Y.Z"; exit 1 ;; esac
 VDEF=; [ -n "$VER" ] && VDEF="-DLNP_VERSION=\"$VER\""
 CF="-target wasm32-freestanding -O2 -ffast-math -fno-builtin-memset -matomics -mbulk-memory -I$SDK/sdk/include -I$SDK/sdk/src $VDEF ${VIBE_CFLAGS:-}"   # (VIBE_CFLAGS: e.g. -DLNP_V21=1)
-"$ZIG" cc $CF -w -I$DIR/freestanding -Ibuild/gen -Ifirmware/src -Ifirmware/hal -c -o "$T/livenperf.o" "$DIR/livenperf.c"
+# (the HQ sound: lib/stagedsp on its own, strict floating point: the same bits as the native program; lnp_hq.h)
+"$ZIG" cc $(echo "$CF" | sed 's/-ffast-math//') -O3 -fno-math-errno -ffp-contract=off -w -c -o "$T/stagedsp.o" lib/stagedsp/stagedsp.c
+"$ZIG" cc $CF -DLNP_HQ=1 -w -I$DIR/freestanding -Ibuild/gen -Ifirmware/src -Ifirmware/hal -c -o "$T/livenperf.o" "$DIR/livenperf.c"
 "$ZIG" cc $CF -w -c -o "$T/vibe_sdk.o" "$SDK/sdk/src/vibe_sdk.c"
 "$ZIG" cc $CF -w -c -o "$T/vibe_font.o" "$SDK/sdk/src/vibe_font.c"
 "$ZIG" wasm-ld --strip-debug --no-entry --export-dynamic --export=__heap_base --export=__data_end \

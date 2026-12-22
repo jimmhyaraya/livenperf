@@ -384,6 +384,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         rev_r[i] = o1 - o3;
     }
 }
+#include "hq_reverb.c"                                  /* (LIVEnPERF: the reverb's HQ, targets with LNP_HQ) */
 
 /* one block of the whole mix (shared with tests/hostsim.c): events -> each part
  * -> dist -> SLICER -> level / pan / sends -> drums (-> SLICER) -> buses -> master; out: stereo Q15.
@@ -810,9 +811,12 @@ static __attribute__((noinline)) int ins_run(ins_t *s, const int16_t *p, int32_t
     return s->w != 0;
 }
 /* a part's INSERT on its block b (mix_part): nothing while TYPE is OFF or MIX is 0 and faded */
+#include "hq_amp.c"                                     /* (LIVEnPERF: SOFT's HQ, an amplifier; targets with LNP_HQ) */
 static void track_insert(track_t *t, int32_t *b, uint32_t n)
 {
+    HQ_AMP_PRE(t, b, n);
     t->ins_run = (uint8_t)ins_run(&ins[(uint32_t)(t - trk) % NPART], t->p, b, n);
+    HQ_AMP_POST(t, b, n);
 }
 /* the INSERT at rest at once (mix_part: TYPE turned OFF while the part was silent, its fade never ran) */
 static __attribute__((noinline)) void ins_rest(track_t *t)
@@ -1486,7 +1490,16 @@ static void mix_block(int32_t *out, uint32_t n)
         texture_mix(mix_l, mix_r, n);                   /* GLO > TEXTURE (2.6): the bed, dry; after both cores' units
                                                          * (what it adds does not depend on them: the same sum) */
     punch_freeze_feed(acc[0].sr, mix_l, mix_r, n);     /* punch-in FREEZE: the whole dry mix into the held reverb */
+#if LNP_HQ
+    {
+        float hq[CTL];
+        const int32_t *ri = hq_rev_in(acc[0].sr, hq, n);
+        fx_buses(acc[0].sc, acc[0].sd, ri, wet_l, wet_r, n);
+        hq_rev_out(hq, wet_l, wet_r, n);
+    }
+#else
     fx_buses(acc[0].sc, acc[0].sd, acc[0].sr, wet_l, wet_r, n);
+#endif
     for (i = 0; i < n; i++) {
         mix_l[i] += wet_l[i];
         mix_r[i] += wet_r[i];
