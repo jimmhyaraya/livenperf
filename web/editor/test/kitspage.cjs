@@ -40,6 +40,20 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/";
   await dlg(p).locator('button:text-is("Cancel")').click(); await p.waitForTimeout(300); assert.deepEqual(await writes(p), []); assert.match(await p.textContent(".ktbar"), /4 kits/);
   await K(p, "send").click(); await dlg(p).locator('button:text-is("Send")').click(); await p.waitForTimeout(2500); assert.match(await msg(p), /^Sent/); assert.ok(!await p.isVisible(".ktbar"));
   assert.deepEqual((await kits(p)).slice(0, 4), [null, "MI KIT A", "MI KIT A", "JAZZ"]); assert.equal((await bank(p, 1))[0], 11); const w = await writes(p); assert.equal(w[0], 100); assert.equal(w.at(-1), 100); assert.deepEqual(native, []);
+  // a bank erased and not sent, with a kit of its own emptied, changed or a new one made: said as erased, by its name, and all of it goes (Elite, 2026-12-22)
+  for (const [n, lang] of [["kill", "en"], ["edit", "en"], ["new", "en"], ["undo", "en"], ["kill", "es"]]) {
+    const q = await open(); if (lang === "es") await q.click("#bLang");
+    await q.click('#tabs button[data-tab="set"]'); await q.locator("li span.nm").filter({ hasText: "HUIR DE HORA" }).first().click(); await q.locator("#song button.danger").filter({ hasText: /^(Erase|Borrar)$/ }).first().click(); await q.click('#tabs button[data-tab="kits"]');
+    await K(q, "k0").click(); assert.match(await K(q, "k0").textContent(), /not used|sin uso/i);
+    if (n === "kill" || n === "undo") { await K(q, "kill").click(); await dlg(q).locator("button.kill").click(); await q.waitForTimeout(150); }
+    if (n === "undo") { await K(q, "undoK").click(); await dlg(q).locator("button.kill").click(); await q.waitForTimeout(150); await K(q, "0.tune.up").click(); }
+    if (n === "edit") await K(q, "0.tune.up").click();
+    if (n === "new") await K(q, "dup").click();
+    await K(q, "send").click(); await dlg(q).waitFor(); const x = await dlg(q).textContent(); assert.match(x, lang === "es" ? /HUIR DE HORA: borrado/i : /HUIR DE HORA: erased/i, n + ": " + x);
+    await dlg(q).locator("button.primary").click(); await q.waitForFunction(() => /^(Sent|Enviado)/.test(document.querySelector("#msg").textContent), null, { timeout: 15000 });
+    assert.deepEqual([await q.evaluate(() => window.__lnpDemo.objs.get(41)[3836 / 14]), (await kits(q))[0]], [0, n === "kill" ? null : "BOOMY"], n); assert.ok(!await q.isVisible(".ktbar")); await q.close();
+  }
+  native.length = 0;
   // the unit changed since the read: that first, in the same question
   await K(p, "k3").click(); await K(p, "5.decay.dn").click(); await p.evaluate(() => { const o = window.__lnpDemo.objs, d = Uint8Array.from(o.get(100)); d[8 + 3 * 60 + 4] = 88; o.set(100, d); });
   await K(p, "send").click(); await dlg(p).waitFor(); t = await dlg(p).textContent(); assert.ok(t.indexOf("The unit changed") < t.indexOf("K4 JAZZ") && t.indexOf("The unit changed") > 0, t); await shot(p, "5-moved");

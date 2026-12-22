@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { bkWrite, readInfo } from "../js/proto.js";
 import { makeUnits } from "./emu-unit.mjs";
 import { Store } from "../js/store.js";
-import { SONG_LAY, SONG5, LNP } from "../js/format.js";
+import { SONG_LAY, SONG5, LNP, emptySong } from "../js/format.js";
 import { KITS, TUNES, kitSlots, kitName, kitDrum, kitWithDrum, kitWithName, newKit, tuneRows, tuneBytes, tuneSig, tuningAt } from "../js/kits.js";
 if (!process.argv[2]) { console.error("kits25emu: livenperf.wasm of a 2.5 is needed"); process.exit(2); }
 const unit = await makeUnits(process.argv[2]), SZ = SONG_LAY[5].size;
@@ -36,6 +36,11 @@ await t("kits made, two banks on them, a tuning: read back the same, and after a
 await t("a drum changed and sent: that kit only", async () => {
   const { u, st, k } = await setup(); st.setKit(0, kitWithDrum(k, 4, { level: 3 })); await st.send(u.rq); assert.deepEqual([...new Set(u.puts)].filter((x) => x !== 40), [KITS.OBJ]);
   const s = await state(u); assert.equal(kitDrum(s.kits[0], 4).level, 3); assert.deepEqual(s.banks[0].v, V);
+});
+await t("a bank erased and its kit emptied, in one Send: both gone, the other bank and kit as they were, after a reboot too", async () => {
+  const { u, st } = await setup(), k = st.songs.findIndex((s) => s.used); assert.equal(st.songs[k].v5.dkit, KITS.K0);
+  st.songs[k] = emptySong(k); st.setobj.set.slot = st.setobj.set.slot.filter((x) => x !== k); st.emptyKit(0); await st.send(u.rq);
+  for (const x of [u, await u.reboot()]) { const s = await state(x); assert.equal(s.banks[k], null); assert.equal(s.kits[0], null); assert.ok(s.kits[2]); assert.equal(s.banks.filter((y) => y && y.kit === KITS.K0 + 2).length, 1); sound(s); }
 });
 await t("a kit emptied: its bank on the factory kit it came from, its tuning kept; the place free after a reboot", async () => {
   const { u, st, k } = await setup(); st.emptyKit(0); await st.send(u.rq); console.log("     written:", u.puts.join());
