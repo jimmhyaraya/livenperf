@@ -1124,8 +1124,9 @@ UI_SMALL static void lnp_boot(void)
         settings_save();                                 /* map (panel, .noinit) kept, so a power-off loses no calibration */
 #endif
 #if BOARD_SMK37
-    if (lnp_warm && lnp_rst_ok() && lnp_rst.vol <= 1023u)
-        smk_master = (int32_t)lnp_rst.vol;               /* (as it was left, whatever comes back) */
+    if (lnp_warm && lnp_rst_ok() && lnp_rst.vol <= 1023u && (lnp_rst.show || lnp_rst.vol >= (uint32_t)VOL_MIN))
+        smk_master = (int32_t)lnp_rst.vol;               /* (as it was left, whatever comes back; but not mute out of SHOW:
+                                                          * an update's reset would look like a dead unit, QA S25-06) */
 #endif
     if (!lnp_warm || lnp_rst.magic == LNP_FAC_MAGIC)
         lnp_rst.magic = 0;

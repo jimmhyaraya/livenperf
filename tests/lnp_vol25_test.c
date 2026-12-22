@@ -97,11 +97,17 @@ int main(void)
         lnp_show = 1, smk_master = 110;
         lnp_poll();
         CHECK(lnp_rst_ok() && lnp_rst.vol == 110u && lnp_rst.show, "SHOW: the volume in the record (%u)", (unsigned)lnp_rst.vol);
-        smk_master = 0, lnp_poll();
+        lnp_show = 1, smk_master = 0, lnp_poll();
         CHECK(lnp_rst_ok() && !lnp_rst.vol, "SHOW: turned to nothing too");
         smk_master = 110, lnp_poll();
         off_on(), lnp_warm = 1, lnp_boot();
         CHECK(smk_master == 110, "a reset: %d", (int)smk_master);
+        lnp_show = 1, smk_master = 0, lnp_poll();
+        off_on(), lnp_warm = 1, lnp_boot();
+        CHECK(smk_master == 0, "a reset in SHOW, turned to nothing: nothing (%d)", (int)smk_master);
+        lnp_show = 0, smk_master = 0, lnp_poll();
+        off_on(), lnp_warm = 1, lnp_boot();
+        CHECK(NEAR(smk_master, 900), "the same out of SHOW (an update's): the flash's (%d)", (int)smk_master);
         off_on(), lnp_warm = 0, lnp_boot();
         CHECK(NEAR(smk_master, 900), "a power-on: the flash's (%d)", (int)smk_master);
         lnp_show = 1, smk_master = 110, lnp_poll();
