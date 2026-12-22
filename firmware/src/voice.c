@@ -686,14 +686,37 @@ static const uint8_t PM_IDS[4] = {P_ED_FLT, P_ED_SHP, P_LD_FLT, P_LD_SHP};
 static int16_t pm_last[NTRK][6];
 static uint8_t pe_on[NTRK];                             /* per part: pe_last, pm_last hold its values (a byte each:
                                                          * the two cores render parts at once, fx.c mix_units) */
+/* LIVEnPERF 2.4 (the Auditor's sound pass): the DCO's chorus and the STRINGS' ensemble (engine_t.post) go on POST_TAIL
+ * blocks after the part's last voice: their delay line (up to 9.8 ms) was cut there and what it held came out with the
+ * next note. And a sound changed under sounding voices waits for that (xf_hold: after the voices' fade the part still
+ * renders with its old values): until it is quiet, 16 blocks at most with a note waiting, 40 without, the last one of
+ * them faded out if it is not (XF_HOLD_OUT; fx.c mix_part_run, which counts the quiet blocks in xf_quiet) */
+#define POST_TAIL 16u
+#define XF_HOLD_NOTE 16u
+#define XF_HOLD_MAX 40u
+#define XF_HOLD_OUT 255u
+static uint8_t post_tail[NTRK], xf_hold[NTRK], xf_quiet[NTRK];
+#define ENG_POST_LINE(e) ((e) == ENGI_DCO || (e) == ENGI_STRINGS)
+#define XF_OLD(t) ((t)->xf_on && ((t)->xf || xf_hold[(uint32_t)((t) - trk) % NTRK]))   /* rendering with the old sound */
+static uint32_t xf_tail(const track_t *t)               /* what the old sound leaves ringing that the new one cuts */
+{
+    const int16_t *p = t->pold ? t->p_old : t->p;       /* (the DRIVE of the old one, at its LEVEL; an INSERT or a FILTER
+                                                         * the new one lacks) */
+    if (p[P_DIST] || p[P_ITYPE] != t->p[P_ITYPE] || (p[P_TFLT] && !t->p[P_TFLT]))
+        return 1;
+    return ENG_POST_LINE(t->engine) && post_tail[(uint32_t)(t - trk) % NTRK] &&
+           (t->engine == ENGI_DCO ? t->pe_old[7] & 3 : t->pe_old[5]);   /* (CHOR, ENS: on) */
+}
 static void engine_block(track_t *t)
 {
     uint32_t i, any = 0;
+    uint8_t *hold = &xf_hold[(uint32_t)(t - trk) % NTRK], *quiet = &xf_quiet[(uint32_t)(t - trk) % NTRK];
     if (t->xf_on || t->eng_req != t->engine || t->pold) {
         if (!t->xf_on) {
             for (i = 0; i < NVOICE; i++)
                 any |= t->v[i].active;
             if (any) {
+                *hold = *quiet = 0;
                 t->xf_on = 1;
                 t->xf = XF_BLOCKS;
                 return;
@@ -707,6 +730,27 @@ static void engine_block(track_t *t)
             v->stage = 0;
             v->env = v->env_out = 0;
         }
+        if (!t->xf_on) {
+            *hold = 0;
+        } else if (*hold != XF_HOLD_OUT) {              /* (LIVEnPERF 2.4: its tail first) */
+            if (!*hold && !*quiet && xf_tail(t)) {
+                *hold = 1;
+                return;
+            }
+            if (*hold && *quiet < 2u) {
+                *hold = (uint8_t)(*hold >= (t->xp_n ? XF_HOLD_NOTE : XF_HOLD_MAX) ? XF_HOLD_OUT : *hold + 1u);
+                return;
+            }
+        }
+        if (*hold)
+            *hold = 0, *quiet = 2;                      /* (once a change: fm6_pend may wait below) */
+        if (ENG_POST_LINE(t->engine) && post_tail[(uint32_t)(t - trk) % NTRK]) {   /* (the old sound not in the new one's
+                                                         * chorus) */
+            bbd_t *b = (bbd_t *)eng_arena_of(t, t->engine);
+            memset(b->line, 0, sizeof b->line);
+            b->lp = b->lp2 = b->sp = b->sp2 = 0;
+            post_tail[(uint32_t)(t - trk) % NTRK] = 0;
+        }
         if (t->xf_on && t->eng_req == ENGI_FM6 && ((fm6_pend >> ((uint32_t)(t - trk) % NPART)) & 1u))
             return;                                     /* (2.6) FM6: the new notes wait for the preset's patch
                                                          * (eng_fm6.c fm6_poll, main loop): not a note of the old */
@@ -719,6 +763,7 @@ static void engine_block(track_t *t)
             fm6_eff_drop(t);
         t->xf_on = 0;
         t->pold = 0;
+        *hold = *quiet = 0;
         t->nmono = 0;
         t->mono_note = 0;
         {
@@ -845,7 +890,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     /* TUNE in cents: whole 1/16 semitones in the pitch, the rest as a fine factor (no dead zone) */
     int32_t tune = song.g[G_TUNE] >= 0 ? song.g[G_TUNE] * 16 / 100 : -((-song.g[G_TUNE] * 16 + 99) / 100);
     int32_t tune_fine = (song.g[G_TUNE] * 16 - tune * 100) * 2367 / 16000;   /* rest, in 1/4096 (1 ct = 2.367) */
-    uint32_t nr = 0, fade = t->xf_on && t->xf;
+    uint32_t nr = 0, fade = XF_OLD(t);
     int32_t bendq;
 #if LNP_AT
     int32_t at_q, at_c, at_s, at_v;                     /* (LIVEnPERF: AFTERTOUCH's pitch, cutoff, shape, vibrato) */
@@ -1047,6 +1092,13 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         e->render(t, v, out, n, &m);
         nr++;
     }
+    if (e->post && ENG_POST_LINE(t->engine)) {          /* (LIVEnPERF 2.4: POST_TAIL blocks on, a voice to the mix) */
+        uint8_t *pt = &post_tail[(uint32_t)(t - trk) % NTRK];
+        if (nr)
+            *pt = POST_TAIL;
+        else if (*pt)
+            --*pt, nr = 1;
+    }
     if (e->post && nr)                                  /* (LIVEnPERF 1.1) the DCO's chorus, the STRINGS' ensemble */
         e->post(t, out, n);
     for (i = 0; i < 8u; i++)                            /* (LIVEnPERF 2.2: what this block rendered with) */
@@ -1060,7 +1112,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     if (held)
         t->p[P_VOICE] = pc_new[0], t->p[P_FTYPE] = pc_new[1];
     if (fade)
-        t->xf--;
+        t->xf -= t->xf != 0;                            /* (LIVEnPERF 2.4: 0 while xf_hold) */
     else if (*dip)
         --*dip;
     return nr;

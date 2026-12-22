@@ -19,9 +19,11 @@
 static void blade_note_on(track_t *t, voice_t *v)
 {
     (void)t;
-    if (!v->env && !v->env_out)
+    if (!v->env && !v->env_out) {
         v->ph[0] = 0, v->ph[1] = 0x6A09E667u;
-    v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+    } else if (t->p[P_E4])                          /* (2.4, Auditor: cleared in a sounding voice, a click) */
+        v->s[4] = swell_again(v->s[4]);
 }
 
 static inline int32_t blade_osc(uint32_t ph, uint32_t inc, int32_t k)
@@ -38,19 +40,21 @@ static void blade_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     uint32_t i, inc = m->inc, inc2, ph0 = v->ph[0], ph1 = v->ph[1];
     int32_t g2 = p[P_E0] * 258, g1 = 32767 - g2, k1 = p[P_E1] * 258, k2 = p[P_E2] * 258, sw = v->s[4];
     int32_t ms = 5 + ((p[P_E4] * p[P_E4]) * 19) / 100, cut, a = v->s[0], b = v->s[1], c = v->s[2], d = v->s[3];
-    int32_t swn = sw + (p[P_E4] ? 23774 / ms : 32767);
+    int32_t swn = sw + (p[P_E4] ? 23774 / ms : 32767), fall = sw < 0;
     pe_rmp_t r1, r2;                                /* LIVEnPERF 2.2: BAL, WAV1, WAV2 and SLOW moved: a ramp */
     tsvf_t f1, f2;
+    if (fall)                                       /* (2.4: played again, II goes down first: swell_again) */
+        swn = swell_fall(sw), sw = -sw;
     inc2 = inc + (uint32_t)(int32_t)(((int64_t)inc * (p[P_E3] * 6)) >> 15);
     cut = (p[P_E6] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4) + ((int32_t)v->vel - 64) * p[P_E5];
     tsvf_coef(&f1, cut, p[P_E7]);
     tsvf_coef(&f2, cut - mulq15(32 << 8, 32767 - sw), p[P_E7]);   /* II opens as it swells */
     swn = swn > 32767 ? 32767 : swn;
     g2 = mulq15(g2, sw);
-    if (pe_moved(t, P_E0) | pe_moved(t, P_E4)) {    /* (from the last block's gains to the next one's: SLOW 0 took
+    if (pe_moved(t, P_E0) | pe_moved(t, P_E4) | fall) {    /* (from the last block's gains to the next one's: SLOW 0 took
                                                      * layer II to full at once, tests/lnp_ramp_test.c) */
         int32_t o2 = mulq15(pe_was(t, P_E0) * 258, sw);
-        pe_rmp(&r1, 32767 - pe_was(t, P_E0) * 258, g1), pe_rmp(&r2, o2, mulq15(p[P_E0] * 258, swn));
+        pe_rmp(&r1, 32767 - pe_was(t, P_E0) * 258, g1), pe_rmp(&r2, o2, mulq15(p[P_E0] * 258, swn < 0 ? -swn : swn));
     } else
         pe_rmp(&r1, g1, g1), pe_rmp(&r2, g2, g2);
     for (i = 0; i < n; i++) {

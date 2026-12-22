@@ -64,8 +64,13 @@ static inline int32_t la_osc(uint32_t w, uint32_t ph, uint32_t inc)
 
 static void la_note_on(track_t *t, voice_t *v)
 {
-    if (!v->env && !v->env_out)
-        v->ph[0] = 0, v->ph[1] = 0x55555555u;
+    if (v->env || v->env_out) {                                  /* (2.4, Auditor: cleared in a sounding voice, a click;
+                                                                  * its attack goes on: voice_start keeps ph[2], and its end) */
+        if (t->p[P_E5])
+            v->s[5] = swell_again(v->s[5]);
+        return;
+    }
+    v->ph[0] = 0, v->ph[1] = 0x55555555u;
     v->ph[2] = 0;
     v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = v->s[5] = 0;
     v->s[6] = t->p[P_E2] >= 127 ? (int32_t)LA_ENDQ : (int32_t)((uint32_t)(((LA_LEN - 1) * (24 + t->p[P_E2])) / 151) << 12);
@@ -86,7 +91,11 @@ static void la_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     inc1 = inc + (uint32_t)(int32_t)(((int64_t)inc * dt) >> 15);
     swd = p[P_E5] ? 23774 / ms : 32767;                          /* per block: 32767 x CTL / (ms x 44.1) */
     pe_rmp(&ra, pe_was(t, P_E1) * 258, alvl);                    /* (LIVEnPERF 2.2) ALVL moved: a ramp */
-    if (pe_moved(t, P_E5))                                       /* (LIVEnPERF 2.2) SWEL moved: to the next block's swell over this
+    if (sw < 0) {                                                /* (2.4: played again, down first: swell_again) */
+        int32_t f = swell_fall(sw);
+        pe_rmp(&rs, -sw, f < 0 ? -f : f);
+        sw = f, swd = 0;
+    } else if (pe_moved(t, P_E5))                                       /* (LIVEnPERF 2.2) SWEL moved: to the next block's swell over this
                                                                   * one (SWEL 0 took it to full at once) */
         pe_rmp(&rs, sw, sw + swd > 32767 ? 32767 : sw + swd);
     else

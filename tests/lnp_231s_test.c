@@ -365,7 +365,7 @@ int main(void)
           LNP_MSG_STAGE * UI_TICK_MS == 2400u && LNP_NSV_MS == 3500 && LNP_MSG_REH == UI_MSG_T, "S8: 2 s, 3.5 s, 2.5 s, 2.4 s");
     {
         static const char *const T[] = {"PRESET SAVED AS U714", "PRESET U714 SAVED", "PRESET NOT STORED",
-                                        "NO FREE USER PRESET", "FREE ONE IN ALL PRESETS", "STORE USER 1 IN 27 BANKS",
+                                        "NO FREE USER PRESET", "FREE ONE IN ALL PRESETS", "STORE USER 1 IN 27 BANKS", "AGAIN: CLEAR, 27 BANKS",
                                         "CLEAR ONE IN GROOVE", "STORE U714 IN 27 BANKS"};
         uint32_t i;
         for (i = 0; i < sizeof T / sizeof T[0]; i++)

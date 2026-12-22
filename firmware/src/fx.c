@@ -305,7 +305,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         yl += x;
         yr += x;
         /* reverb: two diffusers, then the four lines */
-        a = mulq15(rev_in[i], 13000);
+        a = mulq15(clamp(rev_in[i], -165000, 165000), 13000);   /* (LIVEnPERF 2.4: 32 bits; past it the sign turned) */
         {
             int16_t *c = rev_ap;
             for (k = 0; k < 2u; k++) {
@@ -331,10 +331,11 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
             s0 = o0 + o1, d0 = o0 - o1, s1 = o2 + o3, d1 = o2 - o3;   /* Hadamard / 2: each feeds all four */
             if (!frnd) {
                 lpk = kq >> CTL_LOG2, g = gq >> CTL_LOG2;   /* (LIVEnPERF 2.2: SIZE and DAMP ramped) */
-                fx.line_lp[0] += mulq15(((s0 + s1) >> 1) - fx.line_lp[0], lpk);
-                fx.line_lp[1] += mulq15(((d0 + d1) >> 1) - fx.line_lp[1], lpk);
-                fx.line_lp[2] += mulq15(((s0 - s1) >> 1) - fx.line_lp[2], lpk);
-                fx.line_lp[3] += mulq15(((d0 - d1) >> 1) - fx.line_lp[3], lpk);
+                                                        /* (LIVEnPERF 2.4: clamped, 32 bits: full lines turned the sign) */
+                fx.line_lp[0] += mulq15(clamp(((s0 + s1) >> 1) - fx.line_lp[0], -65535, 65535), lpk);
+                fx.line_lp[1] += mulq15(clamp(((d0 + d1) >> 1) - fx.line_lp[1], -65535, 65535), lpk);
+                fx.line_lp[2] += mulq15(clamp(((s0 - s1) >> 1) - fx.line_lp[2], -65535, 65535), lpk);
+                fx.line_lp[3] += mulq15(clamp(((d0 - d1) >> 1) - fx.line_lp[3], -65535, 65535), lpk);
                 c[fx.line_i[0]] = (int16_t)clamp(mulq15(fx.line_lp[0], g) + a, -32768, 32767);
                 c[B1 + fx.line_i[1]] = (int16_t)clamp(mulq15(fx.line_lp[1], g) - a, -32768, 32767);
                 c[B2 + fx.line_i[2]] = (int16_t)clamp(mulq15(fx.line_lp[2], g) + a, -32768, 32767);
@@ -713,6 +714,8 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
     } else {
         int32_t chorus = s->type == IT_CHORUS, fbk = c * (chorus ? 103 : 219);   /* 0 .. 0.4 / 0 .. 0.85, Q15 */
         uint32_t dq = dep * 516u, ph = s->ph, wp = s->wp; /* DEPTH, Q16 */
+        int32_t lr = s->hold;                           /* LIVEnPERF 2.4 (Auditor): into the empty line over 256 samples
+                                                         * (at once, the first echo was a step) */
         int16_t *line = s->line;
         for (i = 0; i < n; i++, ph += inc) {
             int32_t x = b[i], r0, r1, v, fr;
@@ -728,12 +731,17 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
             r1 = (r0 - 1) & (int32_t)(IL_LEN - 1u);
             fr = (int32_t)((d >> 1) & 0x7FFFu);
             v = line[r0] + (((line[r1] - line[r0]) * fr) >> 15);
-            line[wp] = (int16_t)clamp((x >> 2) + softclip(mulq15(v, fbk)), -32767, 32767);
+            x >>= 2;
+            if (lr < 256)
+                x = (int32_t)((int64_t)x * lr++ >> 8);
+            line[wp] = (int16_t)clamp(x + softclip(mulq15(v, fbk)), -32767, 32767);
             wp = (wp + 1u) & (IL_LEN - 1u);
             v <<= 1;                                    /* (v: at a quarter) */
             dc += ((v << 8) - dc) >> 9;                 /* DC blocker (the line's clip on a loud lopsided wave) */
+            x = b[i];
             b[i] = ins_mix(x, (x >> 1) + v - (dc >> 8), w);   /* (dry + delayed) / 2 */
         }
+        s->hold = lr;
         s->ph = ph;
         s->wp = (uint16_t)wp;
     }
@@ -789,7 +797,7 @@ static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into
 {
     static int16_t pnew[2][P_COUNT] __attribute__((section(".lowram")));
     int16_t *pn = pnew[mx != &acc[0]];
-    if (!(t->pold && t->xf_on && t->xf)) {
+    if (!(t->pold && XF_OLD(t))) {                       /* (LIVEnPERF 2.4: its tail too, voice.c xf_hold) */
         mix_part_run(t, n, mx, b);
         return;
     }
@@ -802,10 +810,14 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
 {
     uint32_t i;
     int32_t g0 = 32767 - t->att, g1 = gain_next(t);
+    uint32_t hold = t->xf_on && !t->xf ? xf_hold[(uint32_t)(t - trk) % NTRK] : 0u;   /* LIVEnPERF 2.4 (voice.c xf_hold) */
+    uint8_t *quiet = &xf_quiet[(uint32_t)(t - trk) % NTRK];
+    if (hold == XF_HOLD_OUT)
+        g1 = 0;                                         /* the old sound's tail, its last block: out */
     if (track_render(t, b, n))
-        t->tail = t->p[P_ITYPE] ? 64 : 16, t->ins_xt = 0;              /* blocks of DIST / INSERT state to run out after the last
-                                                         * voice (the INSERT's: 46 ms, a flanger's feedback) */
-    else if ((!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE]) || !--t->tail) && !slicer_busy(t) &&
+        t->tail = t->p[P_ITYPE] ? 64 : t->p[P_TFLT] | t->p[P_DIST] ? 40 : 16, t->ins_xt = 0;              /* blocks of DIST / INSERT state to run out after the last
+                                                         * voice (the INSERT's: 46 ms, a flanger's feedback; LIVEnPERF 2.4: the DRIVE's and the FILTER's 29) */
+    else if (!hold && (!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE] | t->p[P_TFLT]) || !--t->tail) && !slicer_busy(t) &&
              !(t->ins_run && t->ins_res > 16u && t->ins_xt < 255u && ++t->ins_xt)) {   /* (2.6: the INSERT's DC
                                                          * blocker run out first, up to 255 blocks more: no step) */
         slicer_track(t, 0, n);                          /* (the SLICER's step clock runs on) */
@@ -816,7 +828,10 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
     }
     if (!g0 && !g1) {                                   /* silent (MUTE / SOLO): the voices run, nothing is heard */
         slicer_track(t, 0, n);
+        if (t->ins_run)
+            ins_rest(t);                                /* (LIVEnPERF 2.4: back from MUTE without what it held before) */
         snd_rest[(uint32_t)(t - trk) % NPART] = 1;
+        *quiet = hold ? 2u : *quiet;
         return;
     }
     {
@@ -850,6 +865,11 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             djf_t *f = &tflt[(uint32_t)(t - trk) % NTRK];
             if (djf_block(f, t->p[P_TFLT], &fc, tflt_reso()))
                 tflt_run(f, &fc, b, n, 0);
+        }
+        if (hold && hold != XF_HOLD_OUT) {              /* (LIVEnPERF 2.4) the tail quiet: two blocks under -60 dB */
+            for (i = 0; i < n && b[i] < 24 && b[i] > -24; i++)
+                ;
+            *quiet = (uint8_t)(i < n ? 0u : *quiet + 1u);
         }
         const int32_t *sd = lnp_side_of(t);             /* LIVEnPERF (after 1.2.3): the part's side (eng_bbd.c: DCO's chorus) */
         int32_t lvl0, dl, gl0, dgl, gr0, dgr;          /* (2.7) LEVEL (and a new sound's trim) and PAN glide (drums.c
@@ -885,6 +905,11 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
                 lnp_side_mix(&mx->l[i], &mx->r[i], sd[i], lv, g, gl, gr);
         }
         t->peak = pk;
+    }
+    if (hold == XF_HOLD_OUT) {                          /* (LIVEnPERF 2.4) faded out: nothing of it in the next sound */
+        ins_rest(t);
+        t->dist_hp = t->dist_lp1 = t->dist_lp2 = 0;
+        memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
     }
 }
 
@@ -1077,7 +1102,7 @@ static uint32_t units_split(void)
     for (k = 0; k < NPART; k++) {
         const track_t *t = &trk[k];
         const engine_t *e = ENGINES[t->engine];
-        uint32_t fade = t->xf_on && t->xf, inc;
+        uint32_t fade = XF_OLD(t), inc;
         const int16_t *p = fade && t->pold ? t->p_old : t->p;   /* the values this block renders with (mix_part: a
                                                          * preset fading out keeps its old sound; voice.c track_render:
                                                          * an engine fading out its old engine values, pe_old) */

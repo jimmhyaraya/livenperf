@@ -777,6 +777,33 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   refresh arrives as several SysEx at once; one a loop lost the last ones). ui_draw.c draw_column (marked): the value
   "FACTORY" fitted to 56 px as an engine name (GLO > SETUP's KNOB 4); fit (marked) keeps its 7 letters before
   measuring (QA M-1 on 8e960e58: cut to 6 first, "FACTOR").
+- (2.4) project.c dsu_boot (marked): a settings object longer than this version's is read (its SYN kits, MIDI part and
+  tunings), the rest left: going back from a later version keeps them.
+- (2.4, the Auditor's sound pass: a note into a sounding voice no longer clicks) note_on of eng_ladder.c, eng_polymod.c,
+  eng_supersaw.c, eng_wave.c, eng_strings.c, eng_blade.c, eng_reed.c, eng_la.c, eng_ops4.c, eng_tine.c: the voice's
+  filters, feedback and pickup go on when it still sounds (env or env_out), cleared only when it is silent (they were
+  cleared at once: a step). engines.c swell_again / swell_fall: a swell started over falls ~4 ms first (STRINGS' CRSC,
+  BLADE's SLOW, LA's SWEL). A fresh note of every preset renders as before, bit for bit.
+- (2.4, the Auditor's sound pass) fx.c fx_buses (marked): the reverb's input clamped before its gain (SPACE full and
+  several parts: past 32 bits its sign turned).
+- (2.4, the Auditor's sound pass) voice.c track_render / engine_block (marked): the DCO's and STRINGS' post runs POST_TAIL
+  blocks after the last voice; a sound changed under sounding voices keeps the old one (XF_OLD, xf_hold) until its tail
+  is quiet, then switches. fx.c mix_part, mix_part_run, units_split use XF_OLD and xf_hold.
+- (2.4, the Auditor's sound pass) voice.c xf_tail: a sound with DRIVE, an INSERT or a FILTER the next one lacks rings out
+  before the switch, as the chorus. fx.c mix_part_run (marked): the DRIVE's and the FILTER's tail 40 blocks (16, or none
+  for the FILTER, before); a tail faded out leaves no state behind.
+- (2.4, the Auditor's sound pass) fx.c ins_swept (marked): FLANG's and CHOR's input into their empty line over 256
+  samples; mix_part_run: a muted part's INSERT at rest.
+- (2.4, the Auditor's sound pass) punch.c (marked): a loop begun on the division plays its first pass without the
+  seam's fade in (punch.live); REWIND's silence latched (k); ECHO's feedback in over 512 samples; FREEZE: the reverb's
+  halved lines given back in the mix (fc), the diffusers halved with them, its feed and the sends after it ramped
+  (fin). tests/lnp_snd24_test.c.
+- (2.4, the Auditor's sound pass) audio.c audio_out_quiet (marked): its 10 s run only while no voice sounds (project.c
+  audio_quiet): an automatic write no longer pauses a player's sound. lnp_stage.c lnp_as_late: the header's mark when
+  one has waited over 10 s. tests/lnp_aq24.sh.
+- (2.4) ui_layers.c layer_title (marked): a message too long beside the layer's name is drawn in its place.
+- (2.4) fx.c fx_buses (marked): the reverb's four lines: the difference to their low-pass clamped to 17 bits before its
+  gain (all four full: past 32 bits its sign turned; tests/lnp_ovf24_test.c).
 - (2.5, Auditor L4 of 2.3) project.c settings_restore (marked): a backup's panel map is not checked any more (it is
   never used, 2.3), so a bad one does not refuse the palette, the lights and the rest; panel_valid, its only user, out.
 - (2.5) project.c settings_write, settings_save, dsu_boot (marked): the user's 16 drum kits (lnp_ukt.h), the settings

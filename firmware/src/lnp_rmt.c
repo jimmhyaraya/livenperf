@@ -600,7 +600,11 @@ static const lnp_ghl_t LNP_GH_INFO[] = {{"BY JIMMHY ARAYA", 14, 40, 4, 0xFF},   
                                         {"AND SNOOP37", 14, 80, 2, 0xFF},
                                         {0, 14, 98, 2, 0xFF}};
 static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, FACTORY", 14, 4, 4 | LNP_GH_BW, 3},
+#if BOARD_SMK37
+                                         {"CALIB ALL, OR WHEELS ONLY", 14, 26, 2, 3},   /* (2.4, Marketing) */
+#else
                                          {"CALIB: TEACH THE CONTROLS", 14, 26, 2, 3},
+#endif
                                          {"LIGHTS, AUDIO: NEXT PAGE", 14, 44, 2, 0xFF},
                                          {"KNOBS: REMOTE ABS OR REL", 14, 62, 1, 0},   /* (1.4.3, QA E5) */
                                          {"TIPS: STAGE'S HINTS", 14, 80, 1, 2},

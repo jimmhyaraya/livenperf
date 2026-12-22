@@ -394,6 +394,12 @@ int main(void)
          CHECK(lnp_snd_edited(0) && lnp_dirty(), "UX: the preset edited: the mark (%d %d)", lnp_snd_edited(0), lnp_dirty());
          t->p[P_DIST] = v0; fm1_ms += 400; frames(3);
          CHECK(!lnp_dirty(), "UX: back as stored: no mark"));
+    FORK(stage(); frames(3); lnp_set_dirty = 0, lnp_hdr_t0 = 0;   /* Auditor: held back over 10 s by a drone: the mark */
+         lnp_set_touch(); lnp_set_t0 = fm1_ms - 5000u; CHECK(!lnp_as_late(), "AUTO: 5 s waiting: no mark");
+         lnp_set_t0 = fm1_ms - 10500u; CHECK(lnp_as_late(), "AUTO: 10.5 s waiting, stopped: the mark");
+         song.playing = 1; CHECK(!lnp_as_late(), "AUTO: playing: no mark"); song.playing = 0;
+         lnp_set_dirty = 0; lnp_hdr_t0 = (fm1_ms - 11000u) | 1u; CHECK(lnp_as_late(), "AUTO: SONG's too");
+         lnp_hdr_t0 = 0; CHECK(!lnp_as_late(), "AUTO: saved: no mark"));
     FORK(char en[8];                                      /* A16 (UX) GROOVE's footer: "DR" */
          track_select(0); lnp_open_graph(GR_LGRV); frames(3);
          CHECK(cur_page()->graph == GR_LGRV, "A16: on GROOVE");

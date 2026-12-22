@@ -37,8 +37,10 @@ static void supersaw_note_on(track_t *t, voice_t *v)
     if (!V->ph[3] && !V->ph[0])                  /* (a fresh arena: the saws spread, then free running) */
         for (k = 0; k < SSW_N; k++)
             V->ph[k] = (k + 1u) * 0x9E3779B9u ^ (uint32_t)(v - t->v) * 0x7F4A7C15u;
-    v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
-    V->hp = 0;
+    if (!v->env && !v->env_out) {                /* (2.4, Auditor: cleared in a sounding voice they were a click) */
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+        V->hp = 0;
+    }
 }
 
 static void supersaw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)

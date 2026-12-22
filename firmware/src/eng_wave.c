@@ -47,10 +47,11 @@ static inline int32_t wt_read(const wt_rd_t *r, uint32_t i0, uint32_t i1, int32_
 static void wave_note_on(track_t *t, voice_t *v)
 {
     (void)t;
-    if (!v->env && !v->env_out)
+    if (!v->env && !v->env_out) {                    /* (2.4, Auditor: the filter too; in a sounding voice, a click) */
         v->ph[0] = 0;
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+    }
     v->ph[1] = (uint32_t)(v - t->v) * 0x2AAAAAAAu + v->note * 0x9E3779B9u;   /* the motion: each voice its place */
-    v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
 }
 
 static void wave_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
