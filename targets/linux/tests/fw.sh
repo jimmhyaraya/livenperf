@@ -48,6 +48,8 @@ run "$B" 3 "500 sysex $S" "600 midi bf 59 41" "700 midi bf 59 41" "1500 midi 90 
 pk() { run "$B" 3 "1500 midi 90 3c 64"; sed -n 's/.*peak \([0-9.]*\).*/\1/p' "$O/log"; }   # (it starts at LIVEnPERF's MASTER)
 X="--fast --no-rt"; p1="$(pk)"; printf '\100' > "$O/master"; export LNP_MASTER="$O/master"; p2="$(pk)"; unset LNP_MASTER
 awk "BEGIN { exit !($p2 > $p1 * 0.2 && $p2 < $p1 * 0.3) }" || fail "at half MASTER: $p2, at all of it $p1"
+export LNP_MASTER="$O/none"; p2="$(pk)"; unset LNP_MASTER   # (never moved: 87 of 127, LIVEnPERF's 700 of 1023)
+awk "BEGIN { exit !($p2 > $p1 * 0.4 && $p2 < $p1 * 0.75) }" || fail "with no master.cfg: $p2, at all of it $p1"
 run "$B" 5 "1000 down 20 20" "2000 move 30 25"; [ $rc = 77 ] && has "^lnp-host: 3\.0 s" || fail "its corner held: exit $rc"
 run "$B" 5 "1000 down 20 20" "2000 up 20 20" "2100 down 200 20" ; [ $rc = 0 ] || fail "its corner tapped: exit $rc"
 run "$B" 5 "1000 down 20 20" "2000 move 120 25"; [ $rc = 0 ] || fail "slid out of its corner: exit $rc"
@@ -77,6 +79,21 @@ for f in two one; do
   run "$F" 1 "300 btn HOME 1" "500 btn HOME 0"; [ $rc = 0 ] || fail "$f, HOME tapped: exit $rc"
   run "$F" 9 "300 btn SHIFT 1" "350 btn HOME 1"; [ $rc = 77 ] || fail "$f, SHIFT HOME: exit $rc"
 done
+
+# it hangs before it has begun, compiles without end, a worker of its own does not come back: the unit is not held
+M="python3 targets/linux/tests/fw-bad/make.py"
+$M start "$O/one.wasm" "$O/st1.wasm"; $M start "$O/two.wasm" "$O/st2.wasm"; $M big 0.08 "$O/big1.wasm"; $M big 1 "$O/big2.wasm"
+X="--no-rt"
+for f in st1 st2; do run "$O/$f.wasm" 5; [ $rc = 70 ] || fail "a loop in its start section, $f: exit $rc"; has "its start does not come back"; done
+LNP_WASM_COMPILE=0.2; export LNP_WASM_COMPILE; run "$O/big1.wasm" 5; unset LNP_WASM_COMPILE
+[ $rc = 70 ] || fail "compiled without end: exit $rc"; has "compiling it does not come back"
+run "$O/big2.wasm" 5; case $rc in 70|134) ;; *) fail "compiled with all the memory: exit $rc" ;; esac
+$RUN "$BIN" --fw "$O/big1.wasm" --data "$O/d2" --audio none --no-rt > "$O/log" 2>&1 & p=$!; sleep 0.4; kill $p; s=0
+while kill -0 $p 2> /dev/null && [ $s -lt 30 ]; do sleep 0.1; s=$((s + 1)); done
+[ $s -lt 30 ] || { kill -9 $p; fail "SIGTERM is not seen while it compiles"; }
+wasm targets/linux/tests/fw-bad "$O/w0.wasm" -DWORKER; $M worker "$O/w0.wasm" "$O/work.wasm"
+run "$O/work.wasm" 9 "1000 midi c0 25 00"; [ $rc = 77 ] || fail "a worker that stays: exit $rc"; has "a worker of the firmware does not come back"
+X="--fast --no-rt"; run "$O/two.wasm" 4 "300 midi c0 20 00" "2000 midi c0 26 00"; [ $rc = 0 ] || fail "empty files: exit $rc"; has "files made: [0-9]\{1,3\}$"   # (its share is full: empty ones count too); rm -rf "$O/d/store/two"
 
 # files that are no firmware, or a broken one
 X="--fast --no-rt"; S=$(wc -c < "$O/hello.wasm")

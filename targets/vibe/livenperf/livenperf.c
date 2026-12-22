@@ -449,18 +449,21 @@ static void v_mst_keep(int now)
 {
     uint8_t v;
     uint32_t t;
-    V_MT_ENTER();                                  /* (both are the audio flow's to write; the store, out of the lock) */
-    v = ed_master, t = fm1_ms;
+    int busy;
+    V_MT_ENTER();                                  /* (all are the audio flow's to write; the store, out of the lock) */
+    v = ed_master, t = fm1_ms, busy = lnp_show || song.playing;
     V_MT_LEAVE();
     if (v != v_mst_was)
         v_mst_was = v, v_mst_t = t;
-    if (v < V_MST(10u) || (!now && t - v_mst_t < 2000u))
+    if (v < V_MST(10u) || (!now && (busy || t - v_mst_t < 2000u)))   /* (as the SMK: nothing written in SHOW or playing) */
         return;
     v = v < V_MST(25u) ? (uint8_t)V_MST(25u) : v;
     if (v == v_mst_kept)
         return;
-    v_mst_kept = v;
-    vibe_store_write("master.cfg", &v, 1);
+    if (vibe_store_write("master.cfg", &v, 1) >= 0)
+        v_mst_kept = v;
+    else
+        v_mst_t = t;                               /* (not taken: again in 2 s) */
 }
 static void v_save_now(void)                       /* (only the control flow writes nor: read out of the lock is safe) */
 {
@@ -570,7 +573,7 @@ void vibe_on_init(float sample_rate)
         for (i = 0; i + 2 < n; i++)
             if (c[i] == ',' && c[i + 1] == 'f' && c[i + 2] == 'w')
                 v_fws = 1;
-        if (vibe_store_read("master.cfg", &v_mst_kept, 1) != 1 || v_mst_kept < V_MST(10u) || v_mst_kept > 127u)
+        if (vibe_store_read("master.cfg", &v_mst_kept, 1) != 1 || v_mst_kept < V_MST(25u) || v_mst_kept > 127u)
             v_mst_kept = 0;
         ed_master = v_mst_was = v_mst_kept;
         if (vibe_store_read("pedal.cfg", &v_pedal, 1) != 1 || v_pedal > 1u)
@@ -586,6 +589,7 @@ void vibe_on_init(float sample_rate)
         web_nor_erase(), v_help = 2;              /* a first start: an empty flash (MY ATUN), and the quick start */
     memcpy(v_saved, nor, sizeof nor);
     web_boot();
+    web_master_poll();                             /* (Auditor) MASTER as kept from the first note, not from the logo's end */
     v_flash_writes = web_flash_writes_count();
     vibe_params(V_PARAMS, V_NPAR);                     /* (hosts take a firmware with parameters in groups as native: touch on) */
     vibe_param_groups(V_GROUPS);

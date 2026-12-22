@@ -10,6 +10,12 @@ __attribute__((import_module("env"), import_name("vibe_host_log"))) void raw_log
 void *vibe_wasm_midi_out(void);
 static volatile int in_audio, in_draw, nan_on, sum;
 static float ph;
+#ifdef WORKER                                                     /* (make.py puts it in vibe_wasm_worker's place) */
+VIBE_JOBS(2)
+void vibe_on_job(int k, int frames) { (void)k; (void)frames; }
+__attribute__((export_name("evil_worker"))) int evil_worker(int w) { for (;;) sum += w; }
+#endif
+__attribute__((export_name("evil"))) void evil(void) { for (;;) sum++; }   /* (make.py puts it in the start section) */
 static uint8_t big[1 << 20];
 static int deep(volatile int *p, int n) { volatile int a[64]; a[n & 63] = n + *p; return n == 0x7FFFFFFF ? 0 : deep(a, n + 1) + a[(n + 1) & 63]; }
 static void bad(int k)
@@ -63,7 +69,11 @@ void vibe_on_event(const vibe_event *e)
     else if (k == 34) { int n = 0; while (n < 5000 && __builtin_wasm_memory_grow(0, 16) != (unsigned long)-1) n++; say("MB grown: ", n); }
     else if (k == 35) { uint32_t *q = (uint32_t *)vibe_wasm_midi_out(); q[0] = 0x90000000u; q[1] = 5; q[3] = 0xFFFFFFFFu; }
     else if (k == 36) vibe_store_write("keep.txt", "second", 6), bad(2);
-    else if (k == 37) vibe_request(VIBE_REQ_FIRMWARE_MENU);
+    else if (k == 38) {                                           /* empty files, a thousand */
+        char n[8] = "g00000"; int w = 0;
+        for (i = 0; i < 1000; i++) { int j = i, d; for (d = 5; d > 0; d--) n[d] = (char)('0' + j % 10), j /= 10; w += raw_store(1, n, 6, big, 0) >= 0; }
+        say("files made: ", w);
+    } else if (k == 37) vibe_request(VIBE_REQ_FIRMWARE_MENU);
 }
 void vibe_on_audio(const float *in, float *l, float *r, int frames)
 {

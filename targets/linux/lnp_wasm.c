@@ -27,6 +27,7 @@
 #include <sched.h>
 #include <time.h>
 #include <unistd.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <wasm.h>
 #include <wasmtime.h>
@@ -72,6 +73,7 @@ static struct {
     uint32_t sp0, pages;                              /* where the added stacks start; the firmware's own pages */
     pthread_mutex_t one;                              /* one flow: one call at a time */
     pthread_t wt[NWORK], dog;
+    int memok, opening;                               /* its memory is known; not started yet */
     uint32_t io, mout, vtime, sxbuf, leds, labels, link;                /* the firmware's tables */
     int version;
 } W;
@@ -105,7 +107,7 @@ static uint8_t *mem_base(size_t *n)
 }
 static void mem_kept(void)
 {
-    if (W.shm)
+    if (W.shm || !W.memok)                            /* (asked from its start section: nothing to give yet) */
         return;
     __atomic_store_n(&W.base, wasmtime_memory_data(W.f[0].cx, &W.mem), __ATOMIC_RELEASE);
     __atomic_store_n(&W.size, wasmtime_memory_data_size(W.f[0].cx, &W.mem), __ATOMIC_RELEASE);
@@ -292,6 +294,14 @@ static void sha256(const uint8_t *d, size_t n, char hex[65])
 /* the watchdog: when each flow's call began (0 = it is with the host), and how long one may take */
 static uint64_t busy[NFLOW], limit[NFLOW];
 static double slow = 1.0;                             /* (LNP_WASM_SLOW: under an emulated processor) */
+static const char *step;                              /* what the control flow is at, while it opens */
+#define COMPILE_S 120.0                               /* (a firmware as the SDK's: some seconds on the board) */
+static void from(int k, double seconds)
+{
+    __atomic_store_n(&limit[k], (uint64_t)(seconds * slow * 1e9), __ATOMIC_RELAXED);
+    __atomic_store_n(&busy[k], now_ns(), __ATOMIC_RELEASE);
+}
+static void till(int k) { __atomic_store_n(&busy[k], 0, __ATOMIC_RELEASE); }
 static void err_text(wasmtime_error_t *e, wasm_trap_t *t, char *o, size_t max)
 {
     wasm_message_t m = WASM_EMPTY_VEC;
@@ -315,10 +325,9 @@ static int32_t call(flow *f, int fn, const wasmtime_val_t *a, size_t na, double 
         return 0;
     if (!W.par)
         pthread_mutex_lock(&W.one);
-    __atomic_store_n(&limit[f->k], (uint64_t)(seconds * slow * 1e9), __ATOMIC_RELAXED);
-    __atomic_store_n(&busy[f->k], now_ns(), __ATOMIC_RELEASE);
+    from(f->k, seconds);
     e = wasmtime_func_call(f->cx, &f->fn[fn], a, na, &r, nr, &t);
-    __atomic_store_n(&busy[f->k], 0, __ATOMIC_RELEASE);
+    till(f->k);
     mem_kept();
     if (!W.par)
         pthread_mutex_unlock(&W.one);
@@ -341,13 +350,16 @@ static void *dog_run(void *u)                         /* above the audio: a firm
     pthread_setschedparam(pthread_self(), SCHED_FIFO, &p);
     for (;;) {
         nanosleep(&ts, 0);
+        if (__atomic_load_n(&W.opening, __ATOMIC_ACQUIRE) && fw_host_asked())
+            _exit(fw_host_code(0));                   /* (the button, SIGTERM: nobody else is there to see them yet) */
         for (k = 0; k < 2; k++) {
             uint64_t b = __atomic_load_n(&busy[k], __ATOMIC_ACQUIRE), n = now_ns();
             if (b && n > b && n - b > __atomic_load_n(&limit[k], __ATOMIC_RELAXED)) {
-                die("%s does not come back%s", k ? "the audio" : "the control flow", "");
+                const char *w = __atomic_load_n(&step, __ATOMIC_ACQUIRE);
+                die("%s does not come back%s", k ? "the audio" : w ? w : "the control flow", "");
                 usleep(100000);                       /* (the other flow fades the sound) */
                 fw_host_flush();                      /* (what it wrote before: on the disk) */
-                _exit(FW_EXIT_BROKEN);
+                _exit(fw_host_code(FW_EXIT_BROKEN));
             }
         }
     }
@@ -408,7 +420,7 @@ static wasm_trap_t *im_store(void *env, wasmtime_caller_t *c, const wasmtime_val
         if (!d)
             d = name + 1024;                          /* (0 bytes: an address all the same) */
     }
-    if ((op == 1 || op == 11) && !fw_host_room(op == 1 ? n : 0)) {
+    if ((op == 1 || op == 11) && !fw_host_room(op == 1 ? n : -1)) {
         fprintf(stderr, "fw-host: not written, the card is nearly full or the firmware has its share\n");
         return 0;
     }
@@ -473,8 +485,11 @@ static int flow_open(int k)                           /* an instance: its store,
         x.of.sharedmemory = W.shm;
         e = wasmtime_linker_define(l, f->cx, "env", 3, "memory", 6, &x);
     }
-    if (!e)
+    if (!e) {
+        from(0, 5);                                   /* (its start section runs in here: this thread's, whichever flow) */
         e = wasmtime_linker_instantiate(l, f->cx, W.mod, &f->inst, &t);
+        till(0);
+    }
     wasmtime_linker_delete(l);
     if (e || t) {
         err_text(e, t, m, sizeof m);
@@ -506,7 +521,7 @@ static int flow_open(int k)                           /* an instance: its store,
             snprintf(why, sizeof why, "not a VIBE firmware: no memory");
             return -1;
         }
-        W.mem = x.of.memory;
+        W.mem = x.of.memory, W.memok = 1;
         mem_kept();
     }
     if (k) {                                          /* (its stack: they grow down, 16 bytes aligned) */
@@ -549,7 +564,10 @@ static int module_get(const uint8_t *b, size_t n, const char *hex, const char *c
         W.mod = 0;
         unlink(p);
     }
-    if ((e = wasmtime_module_new(W.eng, b, n, &W.mod))) {
+    from(0, getenv("LNP_WASM_COMPILE") ? atof(getenv("LNP_WASM_COMPILE")) : COMPILE_S);   /* (the variable: tests) */
+    e = wasmtime_module_new(W.eng, b, n, &W.mod);
+    till(0);
+    if (e) {
         err_text(e, 0, m, sizeof m);
         snprintf(why, sizeof why, "not compiled: %s", m);
         return -1;
@@ -585,7 +603,25 @@ static void *worker_run(void *u)                      /* (the SDK's worker w: it
     }
     return 0;
 }
-int fw_open(const char *path, const char *cache, int workers)
+/* What it may take of the memory, compiled and run: 768 MB or half the unit's; past that an allocation fails and only fw-host
+ * ends. And if the kernel must end something, this one */
+static void tamed(void)
+{
+    uint64_t all = (uint64_t)sysconf(_SC_PHYS_PAGES) * (uint64_t)sysconf(_SC_PAGESIZE), most = 768u << 20;
+    struct rlimit r;
+    FILE *f = fopen("/proc/self/oom_score_adj", "w");
+    if (f)
+        fputs("1000", f), fclose(f);
+    if (all / 2 < most)
+        most = all / 2;
+    r.rlim_cur = r.rlim_max = most;
+#ifndef __SANITIZE_THREAD__                           /* (a sanitizer's shadow memory is far past it) */
+    setrlimit(RLIMIT_DATA, &r);
+#else
+    (void)r;
+#endif
+}
+static int fw_open1(const char *path, const char *cache, int workers)
 {
     const char *sl = getenv("LNP_WASM_SLOW");
     pthread_mutexattr_t ma;
@@ -614,7 +650,12 @@ int fw_open(const char *path, const char *cache, int workers)
     wasmtime_config_strategy_set(c, WASMTIME_STRATEGY_CRANELIFT);
     wasmtime_config_cranelift_opt_level_set(c, WASMTIME_OPT_LEVEL_SPEED);
     wasmtime_config_parallel_compilation_set(c, true);
+    tamed();
     W.eng = wasm_engine_new_with_config(c);
+    if (pthread_create(&W.dog, 0, dog_run, 0)) {      /* (first of all: a module can hang while it is compiled or instantiated) */
+        snprintf(why, sizeof why, "no thread for the watchdog");
+        return -1;
+    }
     pthread_mutexattr_init(&ma);
     pthread_mutexattr_setprotocol(&ma, PTHREAD_PRIO_INHERIT);
     pthread_mutex_init(&W.one, &ma);
@@ -641,11 +682,13 @@ int fw_open(const char *path, const char *cache, int workers)
         }
     }
     sha256(b, n, hex);
-    if (module_get(q ? q : b, q ? qn : n, hex, cache) || flow_open(0))
+    __atomic_store_n(&step, "compiling it", __ATOMIC_RELEASE);
+    if (module_get(q ? q : b, q ? qn : n, hex, cache))
+        return -1;
+    __atomic_store_n(&step, "its start", __ATOMIC_RELEASE);
+    if (flow_open(0))
         return -1;
     free(b), free(q);
-    if (pthread_create(&W.dog, 0, dog_run, 0))
-        return -1;
     W.version = call(&W.f[0], F_VERSION, 0, 0, 5);
     W.par = 0;
     if (W.shm && m.sp >= 0 && W.f[0].has[F_FLOWS] && call(&W.f[0], F_FLOWS, 0, 0, 5) >= 2) {
@@ -674,6 +717,15 @@ int fw_open(const char *path, const char *cache, int workers)
                 return -1;
     }
     return DEAD() ? -1 : 0;
+}
+int fw_open(const char *path, const char *cache, int workers)
+{
+    int r;
+    __atomic_store_n(&W.opening, 1, __ATOMIC_RELEASE);
+    r = fw_open1(path, cache, workers);
+    __atomic_store_n(&step, 0, __ATOMIC_RELEASE);
+    __atomic_store_n(&W.opening, 0, __ATOMIC_RELEASE);
+    return r;
 }
 const char *fw_why(void) { return why; }
 int fw_flows(void) { return W.par ? 2 : 1; }
@@ -848,13 +900,17 @@ void vibe_wasm_audio(int frames, int has_input)
     }
     faded = 1;
 }
-void fw_close(void)                                   /* the workers back (the process ends right after) */
+int fw_close(void)                                    /* the workers back, 1 s at most. 0; -1: one does not come, end without it */
 {
+    struct timespec t;
     int i;
     if (!W.workers || DEAD())
-        return;
+        return 0;
     call(&W.f[0], F_WSTOP, 0, 0, 1);
+    clock_gettime(CLOCK_REALTIME, &t);
+    t.tv_sec += (time_t)(slow < 60 ? slow : 60);
     for (i = 0; i < W.workers; i++)
-        if (W.wt[i])
-            pthread_join(W.wt[i], 0);
+        if (W.wt[i] && pthread_timedjoin_np(W.wt[i], 0, &t))
+            return -1;
+    return 0;
 }

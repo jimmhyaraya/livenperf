@@ -52,7 +52,7 @@ report() {
 logcopy() {
 	while :; do
 		for f in /tmp/lnp-host.log /tmp/temp.log; do      # (kept to the last 2000 lines)
-			[ -f "$f" ] && [ "$(wc -c < "$f")" -gt 262144 ] && { tail -n 2000 "$f" > "$f.t"; mv "$f.t" "$f"; }
+			[ -f "$f" ] && [ "$(wc -c < "$f")" -gt 262144 ] && { tail -n 2000 "$f" > "$f.t"; cat "$f.t" > "$f"; rm "$f.t"; }   # (the same file: it is being written)
 		done
 		echo "$(cut -d' ' -f1 /proc/uptime) $(cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null)" >> /tmp/temp.log
 		[ -d "$LOG" ] && cp /tmp/lnp-host.log "$LOG/lnp-host.txt" 2>/dev/null && cp /tmp/temp.log "$LOG/temp.txt" && sync
@@ -77,16 +77,16 @@ run() {
 		lnp-power run &
 		echo $! >> "$PIDS"
 	fi
-	fw_install "$LOG/firmwares" >> /tmp/lnp-host.log 2>&1
+	FW_CARD="$LOG/firmwares"                   # (read when the list opens: LIVEnPERF starts first)
 	# LNP_FW=<id> in livenperf.conf: that one first at each start (tests), LIVEnPERF when it ends
 	fw=$(tr -d '\r' < "$LOG/livenperf.conf" 2>/dev/null | sed -n 's/^[[:space:]]*LNP_FW=//p' | tail -1 | tr -d "\"' ")
-	[ -n "$fw" ] && fw_id "$fw" > "$FW_RUN"
+	[ -n "$fw" ] && fw_card >> /tmp/lnp-host.log 2>&1 && fw_id "$fw" > "$FW_RUN"
 	fw_menu_here && export LNP_FW_MENU=1       # (LIVEnPERF then shows the key: GLO > INFO, F6)
 	export LNP_MASTER="$DATA/store/livenperf/master.cfg"   # (the volume another firmware starts at)
 	menu=""; chosen=""                         # (chosen: on the list, not by livenperf.conf)
 	fails=0                                    # quick exits in a row: wait longer each time (1 s .. 30 s)
 	while :; do
-		card=$(find_card)
+		[ "$menu" ] && [ ! -f "$FW_RUN" ] || card=$(find_card)   # (the list has no sound: not waited for)
 		touch_dev=""
 		for e in /sys/class/input/event*; do
 			grep -qi "ft5x06\|ft6236\|edt" "$e/device/name" 2>/dev/null && touch_dev="/dev/input/${e##*/}"
@@ -156,9 +156,9 @@ start)
 stop)
 	[ -f "$PIDS" ] && kill $(cat "$PIDS") 2>/dev/null
 	rm -f "$PIDS"
-	killall lnp-host fw-host fw-menu 2>/dev/null
+	killall lnp-host fw-host fw-menu 2>/dev/null   # (one runs; not found, the others)
 	n=0                                        # (it ends what it is saving: 60 s at most)
-	while sleep 1; killall -0 lnp-host fw-host fw-menu 2>/dev/null && [ $n -lt 60 ]; do n=$((n + 1)); done
+	while sleep 1; { killall -0 lnp-host || killall -0 fw-host || killall -0 fw-menu; } 2>/dev/null && [ $n -lt 60 ]; do n=$((n + 1)); done
 	sync
 	;;
 *)
