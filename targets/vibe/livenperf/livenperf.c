@@ -192,6 +192,7 @@ static float v_hist_l[2], v_hist_r[2];            /* the last two 44.1 kHz sampl
 static uint32_t v_labels;                         /* FM-1 labels held */
 static float v_enc_acc[NE];                       /* fractional detents, per role */
 static volatile uint32_t v_flash_dirty_at, v_flash_writes;
+static uint32_t v_img_at;                          /* the image last given to the store (vibe_frames) */
 static uint32_t v_rel_label[NB];                  /* a tap's release time (fm1_ms), 0 none */
 static void v_rel_poll(void)
 {
@@ -346,11 +347,14 @@ static void v_sx_send(uint32_t n)
     v_sx_flush();
 }
 static void v_par_sync(void);
+static uint8_t v_img_say;                          /* (below, v_save_now) */
 static void v_loop(void)
 {
 #if V_UI_FLOW
     if (!web_ui_ready)
         return;
+    if (v_img_say && !lnp_show)                    /* (in SHOW it waits: nothing to be done there) */
+        v_img_say = 0, ui_message("SAVE ERROR");
     v_rel_poll();
     v_sx_flush();                                  /* (what the SDK could not take yet) */
     if (fm1_ms - web_last_frame >= 15u) {
@@ -386,12 +390,25 @@ static uint32_t v_home_held(void)                  /* the 3 s bar: the core's HO
     return r;
 }
 static uint8_t v_saved[sizeof nor];               /* the image as last written to the store (the draw flow's) */
+static uint8_t v_img_bad;                          /* (Auditor) the store did not take it (or lnp-host's disk said so later): */
+static uint8_t v_img_say;                          /* written again, changed or not; SAVE ERROR to be said (v_loop) */
+static uint32_t v_img_n;                           /* the times in a row */
+static void v_img_failed(void)
+{
+    v_img_bad = 1;
+    if (!(v_img_n++ % 6u))                         /* (tried each 5 s: said each 30) */
+        v_img_say = 1;
+}
 static void v_save_now(void)                       /* (only the control flow writes nor: read out of the lock is safe) */
 {
-    if (memcmp(v_saved, nor, sizeof nor)) {
-        memcpy(v_saved, nor, sizeof nor);
-        vibe_store_write("flash.bin", v_saved, (int)sizeof v_saved);
-    }
+    if (!v_img_bad && !memcmp(v_saved, nor, sizeof nor))
+        return;
+    memcpy(v_saved, nor, sizeof nor);
+    if (!v_img_bad)
+        v_img_n = 0;
+    v_img_bad = 0;
+    if (vibe_store_write("flash.bin", v_saved, (int)sizeof v_saved) < 0)
+        v_img_failed();
 }
 
 /* the host's parameters: tempo and the show mode (what the hosts need to take it as native, touch on), then the
@@ -1105,6 +1122,37 @@ static void v_loop_step(void)
         vibe_log("LIVEnPERF: erased, restart asked");
     }
 }
+/* The host about to switch off (lnp-host, its audio stopped; Auditor): what is only in RAM, that waits for a rest that will
+ * not come, into the flash as the FM-1's before an update, and the flash into the store. A call of its own and not
+ * VIBE_EV_SAVE, that a host sends while someone plays. SHOW writes nothing, as ever: only what the flash has */
+void lnp_power_off(void)
+{
+    if (v_restart || !web_ui_ready)
+        return;                                    /* (erased, the start waited for: nothing of before comes back) */
+    V_MT_ENTER();
+    if (!lnp_show && !FT_ON) {
+        sections_flush();                          /* (it sees which settings have changed) */
+        if (lnp_grv_edited()) {                    /* the GRID, by the core's own rule (lnp_grv_auto: AUTOSAVE OFF, a USER */
+            uint32_t was = fm1_in.buttons, r = song.playing;   /* that others play: not): as long after the last edit, */
+            fm1_in.buttons = 0, song.playing = 0;  /* stopped, nothing sounding nor held nor asked */
+            transport_req = 0, ci_on = 0, lnp_w1 = 0, lnp_ask = 0, ui.arm = 0, lnp_cue = LNP_NONE;
+            v_voice_ms = fm1_ms - V_REST, ui_input_ms = fm1_ms - LNP_BG_IDLE, lnp_ga_c = fm1_ms - 1000u;
+            lnp_ga_h = lnp_drum_hash(), lnp_ga_t = fm1_ms - LNP_GA_WAIT - 1u;
+            lnp_bg = 0;
+            lnp_grv_auto();
+            fm1_in.buttons = was, song.playing = r;
+        }
+        if (lnp_hdr_t0 && lnp_cur != LNP_NONE)
+            (void)lnp_put_hdr(lnp_cur);            /* (BPM, KEY, NAME: AUTOSAVE's; with it OFF t0 is 0) */
+        if (lnp_mode_pend || lnp_set_dirty)
+            lnp_mode_pend = 0, lnp_set_save();
+        if (settings_later)
+            settings_later = 0, song_dirty = 1;
+        persist_flush_now();
+    }
+    V_MT_LEAVE();
+    v_save_now();
+}
 static void v_on_event(const vibe_event *e);
 void vibe_on_event(const vibe_event *e)          /* (lnp_mt.h: the core's MAIN side, one step under the lock) */
 {
@@ -1112,6 +1160,10 @@ void vibe_on_event(const vibe_event *e)          /* (lnp_mt.h: the core's MAIN s
         return;
     if (e->type == VIBE_EV_SAVE && !v_mt_depth) {  /* (Auditor 2 M7) 1 MiB compared, copied and written: out of the lock */
         v_save_now();
+        return;
+    }
+    if (e->type == VIBE_EV_MEDIA && e->id == 101) {   /* lnp-host's own: the disk did not take flash.bin (it writes later) */
+        v_img_failed();
         return;
     }
     V_MT_ENTER();
@@ -1287,9 +1339,10 @@ void vibe_on_draw(uint16_t *fb)
         v_flash_dirty_at = vibe_frames() ? (uint32_t)vibe_frames() : 1u;
     } else if (v_flash_dirty_at && (uint32_t)vibe_frames() - v_flash_dirty_at > (uint32_t)(v_sr * 2.0f)) {
         v_flash_dirty_at = 0;
-        if (memcmp(v_saved, nor, sizeof nor)) {
-            memcpy(v_saved, nor, sizeof nor);
-            vibe_store_write("flash.bin", v_saved, (int)sizeof v_saved);
-        }
+        v_save_now();
+        v_img_at = (uint32_t)vibe_frames();
+    } else if (v_img_bad && !v_flash_dirty_at && (uint32_t)vibe_frames() - v_img_at > (uint32_t)(v_sr * 5.0f)) {
+        v_img_at = (uint32_t)vibe_frames();        /* (Auditor) the last one failed: again in 5 s */
+        v_save_now();
     }
 }

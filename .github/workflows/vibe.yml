@@ -55,6 +55,7 @@ jobs:
       - name: Port tests (FOCUS, rings, lights; the SMK controller bridge; a MIDI burst)
         run: |
           node targets/vibe/tests/io_focus.mjs build/vibe/livenperf.wasm
+          node targets/vibe/tests/autosave_rest.mjs build/vibe/livenperf.wasm
           VIBE_SDK=/tmp/vibe-sdk node targets/vibe/tests/ctlh_bridge.mjs build/vibe/livenperf.wasm
           node targets/vibe/tests/midi_burst.mjs build/vibe/livenperf.wasm
       - name: The page with a Launchkey in Chrome (it builds; targets/linux/web/test.cjs needs a browser)

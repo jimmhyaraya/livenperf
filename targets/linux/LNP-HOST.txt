@@ -32,6 +32,10 @@ Threads
 Files
   --data DIR (./lnp-data):  store/<id>/ = the firmware's files (flash.bin: its 1 MiB flash image).
                             media/ = the "card" media source (writes go to media/VIBE FM/<id>/).
+  The firmware's files are written by a thread of their own, so a slow card holds no note back; a read, a restart and the
+  end wait for it. flash.bin not written: the firmware is told (VIBE_EV_MEDIA 101: SAVE ERROR) and gives it again.
+  At the end, once the sound has stopped, lnp_power_off() (LIVEnPERF's; another firmware: VIBE_EV_SAVE) keeps what was
+  still waiting for a rest. tests/store.sh.
   Every write goes to a temporary file, then fsync, then rename, then fsync of the folder. A power cut leaves the
   old file or the new one, never half of one. USB sticks mounted under /media or /run/media show up as sources
   "usb-<name>" (checked every second; VIBE_EV_MEDIA tells the firmware). What is saved goes to the data folder, and a
@@ -67,6 +71,8 @@ Controls
             played on a keyboard; from the kernel's stamp of the note to the sample leaving for the converter, and with a
             cable from LINE OUT to LINE IN to the converter's other side. On the board: the command lnp-latency, or
             LNP_TEST=latency in livenperf.conf (once, at the next start; latency.txt). Test: tests/latency.sh.
+  --card-test N   how long the card takes to keep 1 MiB (flash.bin: what is saved), N times. lnp-latency runs it on the card.
+            Test: tests/power_key.sh.
   --load    the most current it takes: chords without end, a controller's lights all on. On the board: LNP_TEST=power in
             livenperf.conf (every start until the line is taken out), with lnp-power beside it: cores 0-2 busy, and power.txt
             with the starts by themselves, audio cuts, USB drops and heat. Test: tests/power.sh.
@@ -91,7 +97,7 @@ Controls
                               without input: the screen says NO INPUT. Test: targets/linux/tests/rec_input.sh.
   --touch /dev/input/eventN   the display's touch panel (FT6336U, edt-ft5x06), scaled to 480 x 320
             (--touch-swap, --touch-inv-x, --touch-inv-y for a rotated panel).
-  --power-key /dev/input/eventN   a gpio-keys button: KEY_POWER held 2 s saves (VIBE_EV_SAVE) and exits 76, so
+  --power-key /dev/input/eventN   a gpio-keys button: KEY_POWER held 2 s (or down since before the start) saves, exits 76:
                               the service switches the board off.
   --fb /dev/fbN               the display (RGB565, 480 x 320 or more), e.g. the kernel's panel-mipi-dbi for the
                               ST7796S.

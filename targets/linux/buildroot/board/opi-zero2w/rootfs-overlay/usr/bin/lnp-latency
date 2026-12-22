@@ -23,7 +23,10 @@ for m in "--latency 60 --seconds 240" "--latency-live 20 --seconds 60"; do
 	lnp-host --data "$D" --audio "plughw:$card" $fb --cpu 3 $m --latency-out "$OUT" >> /tmp/latency.log 2>&1 || \
 		echo "lnp-host failed: $(tail -1 /tmp/latency.log)" >> "$OUT"
 done
-rm -rf "$D"; sync
+rm -rf "$D"
+mkdir -p /data/livenperf                                  # the card itself (not /tmp): how long keeping 1 MiB takes
+lnp-host --data /data/livenperf --card-test 20 --latency-out "$OUT" >> /tmp/latency.log 2>&1 || echo "  card: FAILED" >> "$OUT"
+sync
 tail -n 40 "$OUT"
 [ -n "$again" ] && /etc/init.d/S90livenperf start
 exit 0
