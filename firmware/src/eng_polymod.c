@@ -21,7 +21,7 @@ static void polymod_note_on(track_t *t, voice_t *v)
     (void)t;
     if (!v->env && !v->env_out) {                     /* (2.4, Auditor: the filter too; cleared in a sounding voice, a click) */
         v->ph[0] = v->ph[1] = 0;
-        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = v->s[5] = 0;
     }
 }
 
@@ -31,7 +31,7 @@ static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t wa = (uint32_t)p[P_E0] & 3u, wb = (uint32_t)p[P_E1] & 3u, rt = (uint32_t)p[P_E5] % 6u, i;
     uint32_t sync = wa >= 2u, pls = wa & 1u, low = wb == 3u, ia = m->inc, ib, pa = v->ph[0], pb = v->ph[1];
     uint32_t pw = 0x80000000u + (uint32_t)((m->shape - (64 << 8)) << 15);
-    int32_t mixb = low ? 0 : p[P_E3] * 258, amt = p[P_E4] * 258, k = p[P_E7] * 15600 / 127, st[5], gk;
+    int32_t mixb = low ? 0 : p[P_E3] * 258, amt = p[P_E4] * 258, k = p[P_E7] * 15600 / 127, st[5], gk, dc = v->s[5];
     int32_t env = mulq15(m->envq15, amt), cut = (p[P_E6] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
     int sa = rt == PMR_EA || rt == PMR_ALL, sb = rt == PMR_BA || rt == PMR_ALL;   /* A's pitch from the env / B */
     int wpe = rt == PMR_EPW, wpb = rt == PMR_BPW, fb = rt == PMR_BFL || rt == PMR_ALL;
@@ -68,12 +68,17 @@ static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             pa = 0;
         s = (a >> 1) + (mulq15(b, mixb) >> 1);
         s = lad4(s, st, gk, k);
+        if (wa) {                                                                   /* (LIVEnPERF 2.5, Auditor: the DC of a */
+            dc += s - (dc >> 9);                                                    /* synced wave or a pulse's width out, */
+            s -= dc >> 9;                                                           /* ~14 Hz, as TINE's; Q9: no dead band) */
+        }
         out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) << 1;
     }
     v->ph[0] = pa;
     v->ph[1] = pb;
     for (i = 0; i < 5u; i++)
         v->s[i] = st[i];
+    v->s[5] = wa ? dc : 0;
 }
 
 static const preset_t POLYMOD_PRESETS[] = {

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF 2.5: the small faults of the Auditor's sound pass inside the engines, each kept out: OPS4's INDEX falling in
- * whole steps (a buzz at the block's rate). Each case fork()ed; the part alone (track_render), in 2.4's numbers and
+ * whole steps (a buzz at the block's rate), POLYMOD's DC (a synced wave). Each case fork()ed; the part alone (track_render), in 2.4's numbers and
  * 2.5's beside each. Exit status: failed checks */
 #include "editor_host.c"                               /* (hostsim.c and the rest: the SMK-37 links with it) */
 #include <math.h>
@@ -26,6 +26,15 @@ static int32_t d2(uint32_t a, uint32_t b)               /* the largest second di
     for (j = a * CTL; j < b * CTL; j++)
         m = d2at(j) > m ? d2at(j) : m;
     return m;
+}
+static double rms(uint32_t a, uint32_t b, double *dc)
+{
+    double q = 0, s = 0;
+    uint32_t j, n = (b - a) * CTL;
+    for (j = a * CTL; j < b * CTL; j++)
+        q += (double)y[j] * y[j], s += y[j];
+    *dc = fabs(s / n);
+    return sqrt(q / n);
 }
 static void go(const engine_t *e, const char *name, uint32_t note, void (*f)(track_t *, uint32_t, int), int a)
 {
@@ -63,7 +72,7 @@ static void c_press(track_t *t, uint32_t note, int a)   /* AFTERTOUCH 40 -> 50 *
 }
 int main(void)
 {
-    static const char *const OP[] = {"FM BASS", "FM MARIMBA", "INIT"};
+    static const char *const OP[] = {"FM BASS", "FM MARIMBA", "INIT"}, *const PM[] = {"GROWL BASS", "SWEEP LEAD", "SYNC BRASS"};
     char m[160];
     uint32_t i, j;
     y = mmap(0, NB * CTL * sizeof *y, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
@@ -86,6 +95,13 @@ int main(void)
         check(a < 100, m);
     }
 #endif
+    for (i = 0; i < 3u; i++) {                          /* (2.4: -4, -10, -18 dB) */
+        double dc, r;
+        go(&ENG_POLYMOD, PM[i], 45, c_hold, 0);
+        r = rms(E, E + 600u, &dc);
+        snprintf(m, sizeof m, "POLYMOD %s: its DC %.0f in %.0f RMS", PM[i], dc, r);
+        check(r > 1000 && dc < r / 30, m);
+    }
     printf("voz25: %d failed\n", fails);
     return fails;
 }
