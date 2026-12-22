@@ -1367,7 +1367,7 @@ int main(int argc, char **argv)
     FORK(track_t *t = &trk[0];
          voice_t v1, v2;
          vmod_t m;
-         int32_t o1[CTL], o2[CTL];
+         int32_t o1[CTL] = {0}, o2[CTL] = {0};            /* (a render adds to it) */
          set_engine_of(t, 3u); apply_preset_to(t, 0); t->engine = t->eng_req;
          CHECK(ENGINES[t->eng_req] == &ENG_CHIP, "21: track 1 on CHIP (%u)", t->eng_req);
          t->p[P_E0] = CHIP_SID;                         /* (TRIO starts the voice) */

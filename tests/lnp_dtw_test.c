@@ -131,6 +131,39 @@ int main(void)
         CHECK(!memcmp(lnp_dtw_kit, kk, sizeof kk) && !memcmp(lnp_dtw_v, vv, sizeof vv) && lnp_dtw_load, "2.4's object: the table back");
         frames(2);
         CHECK(drum_tune[7] == 1 || lnp_dtw_row, "power-on: the loaded bank's tuning given");
+        /* 3b. a later version's: 2.4's parts, then 968 B more, or 16: all of 2.4's read, the rest left; a table with other
+         * letters: only the table not taken */
+        {
+            static uint8_t t25[MIDI_PART + LNP_DTW_BLK + 968u];
+            uint32_t x;
+            midi_part_fill(mp0);
+            for (x = 0; x < 3u; x++) {
+                uint32_t tn = MIDI_PART + LNP_DTW_BLK + (x == 1u ? 16u : 968u);
+                CHECK(st_current(OBJ_SETTINGS, &h) >= 0, "x");
+                memset(t25, 0xA7, sizeof t25);
+                memcpy(t25, mp0, MIDI_PART);
+                m = x == 2u ? 0x39575444u : LNP_DTW_MAGIC, memcpy(t25 + MIDI_PART, &m, 4u);
+                memcpy(t25 + MIDI_PART + 4u, kk, sizeof kk);
+                memcpy(lnp_dtw_kit, kk, sizeof kk), memcpy(lnp_dtw_v, vv, sizeof vv);
+                for (i = 0; i < LNP_DTW_N; i++)
+                    lnp_dtw_pk(t25 + MIDI_PART + 4u + LNP_DTW_N + i * LNP_DTW_PK, i, 1);
+                persist_fill(&p);
+                p.palette = pal;
+                CHECK(st_save3(OBJ_SETTINGS, &p, sizeof p, &dsu, sizeof dsu, t25, tn) == 0, "a longer object written (%u B)",
+                      (unsigned)(sizeof p + sizeof dsu + tn));
+                memset(lnp_dtw_kit, 0, sizeof kk), memset(lnp_dtw_v, 0, sizeof vv), lnp_dtw_load = 0;
+                memset(&dsu, 0, sizeof dsu), ml_tab[0] = 0, settings.palette = (uint8_t)(pal ^ 1u);
+                persist_boot();
+                midi_part_fill(mp1);
+                CHECK(settings.palette == pal && !memcmp(&dsu, &d0, sizeof dsu) && ml_tab[0] == 0x1234u &&
+                          !memcmp(mp0, mp1, sizeof mp0), "%u: longer: the palette, the SYN kits, the MIDI part", x);
+                CHECK(x == 2u ? !lnp_dtw_load && !lnp_dtw_kit[0] :
+                      lnp_dtw_load && !memcmp(lnp_dtw_kit, kk, sizeof kk) && !memcmp(lnp_dtw_v, vv, sizeof vv),
+                      "%u: longer: the tunings %s", x, x == 2u ? "of other letters left" : "back");
+            }
+            memcpy(lnp_dtw_kit, kk, sizeof kk), memcpy(lnp_dtw_v, vv, sizeof vv);
+            frames(2);
+        }
         /* 4. no row: the object 2.2's */
         memset(lnp_dtw_kit, 0, sizeof kk), memset(lnp_dtw_v, 0, sizeof vv);
         persist_fill(&p);

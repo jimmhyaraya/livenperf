@@ -1131,8 +1131,9 @@ static void dsu_boot(void)                          /* the SYN kits (and the MID
         ml_tab[k] = 0;
     if (st_current(OBJ_SETTINGS, &h) >= 0 &&
         (h.len == len || h.len == len + 2u * ML_N || h.len == len + 2u * ML_N + 4u || h.len == len + MIDI_PART ||
-         h.len == len + MIDI_PART + LNP_DTW_BLK1 || h.len == len + MIDI_PART + LNP_DTW_BLK) &&   /* (LIVEnPERF 2.3, 2.4:
-                                                       * the tunings after the MIDI part) */
+         h.len == len + MIDI_PART + LNP_DTW_BLK1 || h.len >= len + MIDI_PART + LNP_DTW_BLK) &&   /* (LIVEnPERF 2.3, 2.4:
+                                                       * the tunings after the MIDI part; a later version's longer
+                                                       * object: what this one knows, the rest left) */
         dsu_valid((const dsu_bank_t *)(st_buf + sizeof(persist_t)))) {
         uint32_t m;
         memcpy(&dsu, st_buf + sizeof(persist_t), sizeof dsu);
@@ -1140,7 +1141,7 @@ static void dsu_boot(void)                          /* the SYN kits (and the MID
             dsu_fix_kit(&dsu.k[k]);
         if (h.len > len)
             midi_part_read(st_buf + len, h.len > len + MIDI_PART ? MIDI_PART : h.len - len);
-        if (h.len == len + MIDI_PART + LNP_DTW_BLK && (memcpy(&m, st_buf + len + MIDI_PART, 4u), m == LNP_DTW_MAGIC)) {
+        if (h.len >= len + MIDI_PART + LNP_DTW_BLK && (memcpy(&m, st_buf + len + MIDI_PART, 4u), m == LNP_DTW_MAGIC)) {
             memcpy(lnp_dtw_kit, st_buf + len + MIDI_PART + 4u, sizeof lnp_dtw_kit);   /* (LIVEnPERF: checked in lnp_dtw_poll) */
             for (k = 0; k < LNP_DTW_N; k++)
                 lnp_dtw_pk(st_buf + len + MIDI_PART + 4u + LNP_DTW_N + k * LNP_DTW_PK, k, 0);

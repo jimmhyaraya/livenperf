@@ -26,6 +26,10 @@ static inline int32_t pe_rmp_next(pe_rmp_t *r)
     r->q += r->d;
     return x;
 }
+/* (2.4, Auditor) a swell (STRINGS' CRSC, BLADE's SLOW, LA's SWEL) started over by a note into a sounding voice: at 0 at
+ * once it was a click. Now it falls first, halved a block (~4 ms; kept negative meanwhile), then swells from there */
+static inline int32_t swell_again(int32_t r) { return r > 512 ? -r : r; }
+static inline int32_t swell_fall(int32_t r) { r = -r >> 1; return r > 512 ? -r : r; }   /* r < 0: the next block's */
 static inline int32_t soft_knee(int32_t y, int32_t k)   /* linear up to k, then only the peaks saturate */
 {
     int32_t a = y < 0 ? -y : y;

@@ -16,9 +16,10 @@ static void tine_note_on(track_t *t, voice_t *v)
 {
     (void)t;
     v->ph[0] = v->ph[1] = 0;                                  /* struck: from rest, in phase */
-    v->s[0] = 32767;
-    if (!v->env && !v->env_out)
-        v->s[1] = v->s[2] = 0;
+    v->s[4] = v->env || v->env_out;                           /* (2.4, Auditor: into a sounding voice, struck over a block:
+                                                               * the partial and the drive jumped, a click) */
+    if (!v->s[4])
+        v->s[0] = 32767, v->s[1] = v->s[2] = 0;
 }
 
 static void tine_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -35,10 +36,12 @@ static void tine_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     if (binc < inc)                                             /* (the partial past the top: off) */
         bl = 0;
     e1 = mulq15(e0, dk);
+    if (v->s[4])                                                /* (2.4: struck again: up to full over this block) */
+        e1 = 32767;
     de = e1 - e0;
-    if (pe_moved(t, P_E1) | pe_moved(t, P_E2) | pe_moved(t, P_E6) | pe_moved(t, P_E7)) {   /* (a ramp from the last
+    if (pe_moved(t, P_E1) | pe_moved(t, P_E2) | pe_moved(t, P_E6) | pe_moved(t, P_E7) | v->s[4]) {   /* (a ramp from the last
                                                          * block's: each stepped, up to 5 times the wave's slope) */
-        int32_t g0 = 4096 + (pe_was(t, P_E2) * (int32_t)v->vel * 3 >> 1), of0 = wurl ? 0 : pe_was(t, P_E7) * 90;
+        int32_t g0 = v->s[4] ? v->s[3] : 4096 + (pe_was(t, P_E2) * (int32_t)v->vel * 3 >> 1), of0 = wurl ? 0 : pe_was(t, P_E7) * 90;
         pe_rmp(&rb, binc < inc ? 0 : pe_was(t, P_E1) * 200, bl), pe_rmp(&rg, g0, g), pe_rmp(&ro, of0, off);
         pe_rmp(&r0, softclip((of0 * g0) >> 12), o0), pe_rmp(&rt, 4000 + pe_was(t, P_E6) * 225, tk);
     } else
@@ -57,6 +60,7 @@ static void tine_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     v->ph[0] = ph;
     v->ph[1] = pb;
     v->s[0] = e1;
+    v->s[3] = g, v->s[4] = 0;                                   /* (2.4: the drive as this block ends) */
     v->s[1] = hp;
     v->s[2] = lp;
 }

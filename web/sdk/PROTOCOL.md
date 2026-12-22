@@ -2,14 +2,19 @@
 
 Protocol version 1, LIVEnPERF firmware 2.4 and later, M-VAVE SMK-37 Pro and Elite.
 
+<!-- SPDX-License-Identifier: GPL-3.0-only OR MIT -->
+Copyright (c) 2026 ARAMAR SpA. This document and the test page in this folder may be used under the GPL-3.0 or the
+MIT license, at your choice ([text](https://github.com/jimmhyaraya/livenperf/blob/livenperf/LICENSING-APP.txt)). The
+LIVEnPERF firmware is GPL-3.0 only.
+
 In CONTROL mode the SMK-37 running LIVEnPERF makes no sound. It sends what its keys, pads, knobs,
 faders, wheels, buttons and pedal do as MIDI, and it shows what a host sends back: pad colours,
 button lights, text, transport state, and the name and value of the control being moved.
 
 The host is the firmware the SMK-37 controls: another LIVEnPERF unit (an FM-1, another SMK-37,
-the VIBE), which understands all of this without any setup, or a firmware written for the TRAWÜN
-box or other hardware that speaks MIDI. A test
-page that plays the host's part in the browser is in this folder (`index.html`).
+the VIBE), which understands all of this without any setup, or any external host that
+speaks MIDI, with a firmware or a program written for it. A test page that plays the host's part in
+the browser is in this folder (`index.html`).
 
 ## 1. Entering and leaving CONTROL mode
 
@@ -208,7 +213,7 @@ A LIVEnPERF host sends VALUE for MASTER and KNOB 1 to 4, with the parameter's na
 
 ### 4.4 NAME (2.4)
 
-`F0 7D 4C 50 0C name F7`, for example `F0 7D 4C 50 0C 54 52 41 57 55 4E F7` shows "TRAWUN Controls".
+`F0 7D 4C 50 0C name F7`, for example `F0 7D 4C 50 0C 4D 59 20 42 4F 58 F7` shows "MY BOX Controls".
 The name is kept until the SMK is switched off; a host sends it with its refresh after each HELLO.
 Until a host sends one, the title is "LIVEnPERF Controls".
 

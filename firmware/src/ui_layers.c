@@ -691,8 +691,14 @@ UI_SMALL static void layer_title(const char *name, const char *sub, uint16_t col
         return;
     *cache = sig;
     cv_begin(240, 40, C_BLACK);
-    cv_text(4, 2, &FONT_L, name, col);
-    cv_text(4 + text_w(&FONT_L, name) + 10, 18, &FONT_S, ui.msg_t ? ui.msg : sub, ui.msg_t ? C_WHITE : TE_G3);
+    {   /* LIVEnPERF 2.4: a message too long beside the name in the name's place ("PRESET SAVED AS U01" ran off the edge) */
+        int32_t x = 4 + (int32_t)text_w(&FONT_L, name) + 10;
+        if (ui.msg_t && x + (int32_t)text_w(&FONT_S, ui.msg) > 238)
+            x = 4;
+        else
+            cv_text(4, 2, &FONT_L, name, col);
+        cv_text(x, 18, &FONT_S, ui.msg_t ? ui.msg : sub, ui.msg_t ? C_WHITE : TE_G3);
+    }
     if (locked) {                                         /* locked open (HOME): any button lets it go */
         int32_t w = (int32_t)text_w(&FONT_S, "LOCK") + 8;
         cv_rect(236 - w, 4, w, 15, C_WHITE);

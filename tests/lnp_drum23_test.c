@@ -401,6 +401,31 @@ int main(void)
     FORK(stage(); press(B_SEQ); knob(EN_K1, 1);         /* D4: not edited: no question */
          CHECK(lnp_drum_grv() == 2u && !msg_is("NOT SAVED: AGAIN TO GO"), "D4: not edited, no question"));
 
+    FORK(for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);   /* 2.4, QA N-1: no USER free, CLEAR one: the autosave tried again */
+         stage(); press(B_SEQ); press(B_SEQ); grid_edit(); fm1_ms += 5100; frames(3);
+         CHECK(lnp_grv_edited() && lnp_ga_x, "QA N-1: not saved (%s)", ui.msg_t ? ui.msg : "");
+         stage(); press(B_SEQ); knob(EN_K2, 2); knob(EN_K4, 2);
+         CHECK(!strcmp(col_val(3, 0), "CLEAR") && !strcmp(col_val(1, 0), "3"), "QA N-1: CLEAR of USER 3");
+         press(B_SAVE); press(B_SAVE);
+         CHECK(!lnp_ugr(2) && lnp_grv_edited(), "QA N-1: cleared, the GRID's edit still there (%s)", ui.msg);
+         fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
+         CHECK(!lnp_grv_edited() && lnp_ugr(2) && lnp_drum_grv() == LNP_NGROOVE + 3u, "QA N-1: then saved by itself, USER 3 "
+               "(%u, %s)", lnp_drum_grv(), ui.msg_t ? ui.msg : ""));
+    FORK(uint32_t a = lnp_cur, b;                       /* 2.4, QA N-2: CLEAR of a USER other banks play says how many */
+         for (b = 0; b < LNP_SONGS && (b == a || !lnp_used(b)); b++) ;
+         lnp_ugr_save(2, 0);
+         lnp_load_now(b); frames(3); drums_to(1u + LNP_NGROOVE + 3u); stage(); hold(B_SAVE);
+         CHECK(lnp_ugr_in(2, a) == 1u, "QA N-2: another bank on USER 3 (%u)", lnp_ugr_in(2, a));
+         lnp_load_now(a); frames(3);
+         stage(); press(B_SEQ); knob(EN_K2, 2); knob(EN_K4, 2); press(B_SAVE);
+         CHECK(lnp_ugr(2) && ui.arm && msg_is("AGAIN: CLEAR, 1 BANK"), "QA N-2: asked, the bank said (%s)", ui.msg);
+         knob(EN_K2, -1); knob(EN_K2, 1);               /* (another control: a no) */
+         CHECK(lnp_ugr(2) && !ui.arm, "QA N-2: a knob: no");
+         press(B_SAVE);
+         CHECK(lnp_ugr(2) && msg_is("AGAIN: CLEAR, 1 BANK"), "QA N-2: asked again (%s)", ui.msg);
+         press(B_SAVE);
+         CHECK(!lnp_ugr(2) && msg_is("GROOVE CLEARED"), "QA N-2: SAVE again: cleared (%s)", ui.msg));
+
     /* D5 */
     FORK(stage(); press(B_SEQ);
          CHECK(!strcmp(col_val(3, 0), ""), "D5: KNOB 4: no action first (%s)", col_val(3, 0));
