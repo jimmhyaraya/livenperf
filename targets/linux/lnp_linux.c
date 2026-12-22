@@ -138,6 +138,102 @@ static int write_atomic(const char *path, const void *d, int n)
     }
     return 0;
 }
+/* The store's writes go to a thread of their own (Auditor: an SD card's fsync held the control flow, a note came late):
+ * in the order asked, a file asked again before its turn written once, as it is last. Who reads one that waits, waits for
+ * it. One that fails: flash.bin's is told to the firmware (VIBE_EV_MEDIA 101), that gives it again */
+typedef struct wjob { struct wjob *next; int n; char path[1200]; uint8_t d[]; } wjob;
+static wjob *w_q, *w_now;                                /* waiting; being written (w_mu's, both) */
+static int w_on;
+static volatile int w_fail;
+static pthread_mutex_t w_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t w_cv = PTHREAD_COND_INITIALIZER;
+static void store_done(const char *path, int rc)
+{
+    size_t l = strlen(path);
+    if (!rc)
+        return;
+    hlog("cannot write %s", path);
+    if (l >= 10 && !strcmp(path + l - 10, "/flash.bin"))
+        __atomic_store_n(&w_fail, 1, __ATOMIC_RELEASE);
+}
+static void *store_run(void *x)
+{
+    cpu_set_t c;
+    int i;
+    (void)x;
+    CPU_ZERO(&c);
+    for (i = 0; i < CPU_SETSIZE; i++)
+        CPU_SET(i, &c);
+    pthread_setaffinity_np(pthread_self(), sizeof c, &c);   /* (--cpu's core is the sound's) */
+    pthread_mutex_lock(&w_mu);
+    for (;;) {
+        int rc;
+        while (!w_q)
+            pthread_cond_wait(&w_cv, &w_mu);
+        w_now = w_q, w_q = w_q->next;
+        pthread_mutex_unlock(&w_mu);
+        rc = write_atomic(w_now->path, w_now->d, w_now->n);
+        store_done(w_now->path, rc);
+        pthread_mutex_lock(&w_mu);
+        free(w_now), w_now = 0;
+        pthread_cond_broadcast(&w_cv);
+    }
+    return 0;
+}
+static void store_wait(const char *path)                 /* till path is written; 0: till all are */
+{
+    pthread_mutex_lock(&w_mu);
+    for (;;) {
+        wjob *j = w_q;
+        int on = w_now && (!path || !strcmp(w_now->path, path));
+        for (; j && !on; j = j->next)
+            on = !path || !strcmp(j->path, path);
+        if (!on)
+            break;
+        pthread_cond_wait(&w_cv, &w_mu);
+    }
+    pthread_mutex_unlock(&w_mu);
+}
+static int store_put(const char *path, const void *d, int n)   /* 0 taken */
+{
+    wjob *j = malloc(sizeof *j + (size_t)n), **p;
+    if (!j)
+        return -1;
+    j->next = 0, j->n = n;
+    snprintf(j->path, sizeof j->path, "%s", path);
+    if (n)
+        memcpy(j->d, d, (size_t)n);
+    pthread_mutex_lock(&w_mu);
+    if (!w_on) {
+        pthread_attr_t at;
+        pthread_t th;
+        struct sched_param sp = {0};
+        pthread_attr_init(&at);
+        pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+        pthread_attr_setinheritsched(&at, PTHREAD_EXPLICIT_SCHED);
+        pthread_attr_setschedpolicy(&at, SCHED_OTHER);
+        pthread_attr_setschedparam(&at, &sp);
+        w_on = !pthread_create(&th, &at, store_run, 0);
+        pthread_attr_destroy(&at);
+    }
+    if (!w_on) {                                         /* (no thread: here and now) */
+        int rc;
+        pthread_mutex_unlock(&w_mu);
+        rc = write_atomic(path, d, n);
+        free(j);
+        return rc;
+    }
+    for (p = &w_q; *p && strcmp((*p)->path, path); p = &(*p)->next) {}
+    if (*p) {
+        wjob *o = *p;
+        j->next = o->next;
+        free(o);
+    }
+    *p = j;
+    pthread_cond_broadcast(&w_cv);
+    pthread_mutex_unlock(&w_mu);
+    return 0;
+}
 static int store_path(char *out, size_t max, const char *name, int len)
 {
     int i;
@@ -395,6 +491,7 @@ static void stick_copy(const char *fin)
 }
 static volatile int media_written[MH_MAX + 1];           /* 1 kept, -1 failed: VIBE_EV_MEDIA from the control flow */
 
+__attribute__((weak)) void lnp_power_off(void);          /* (LIVEnPERF's, targets/vibe/livenperf; another firmware: VIBE_EV_SAVE) */
 int vibe_host_store(int op, const char *name, int len, void *data, int n)
 {
     char p[1200];
@@ -407,11 +504,14 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
             memcpy(data, caps, (size_t)l);
             return l;
         }
-        if (store_path(p, sizeof p, name, len) || (sz = file_size(p)) < 0)
+        if (store_path(p, sizeof p, name, len))
+            return -1;
+        store_wait(p);
+        if ((sz = file_size(p)) < 0)
             return -1;
         return read_at(p, 0, data, n < sz ? n : (int)sz);
     case 1:                                          /* write */
-        if (store_path(p, sizeof p, name, len) || mkdirs(p, 0) || write_atomic(p, data, n))
+        if (store_path(p, sizeof p, name, len) || mkdirs(p, 0) || store_put(p, data, n))
             return -1;
         if (len == 13 && !memcmp(name, "midi-thru.cfg", 13) && n >= 1)
             thru_set(((const uint8_t *)data)[0]);
@@ -419,18 +519,28 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
             pedal_set(((const uint8_t *)data)[0]);
         return 0;
     case 2:                                          /* size */
-        return store_path(p, sizeof p, name, len) ? -1 : (int)file_size(p);
+        if (store_path(p, sizeof p, name, len))
+            return -1;
+        store_wait(p);
+        return (int)file_size(p);
     case 3:                                          /* delete */
-        return store_path(p, sizeof p, name, len) || unlink(p) ? -1 : 0;
+        if (store_path(p, sizeof p, name, len))
+            return -1;
+        store_wait(p);
+        return unlink(p) ? -1 : 0;
     case 4: {                                        /* list: full names, one per line */
         int at = 0;
+        store_wait(0);
         list_rec(store_dir, "", data, n, &at);
         return at;
     }
     case 5: {                                        /* read at: the offset in the data's first 4 bytes */
         const uint8_t *b = data;
         long off = (long)((uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24);
-        if (store_path(p, sizeof p, name, len) || file_size(p) < 0)
+        if (store_path(p, sizeof p, name, len))
+            return -1;
+        store_wait(p);
+        if (file_size(p) < 0)
             return -1;
         return read_at(p, off, data, n);
     }
@@ -1876,6 +1986,8 @@ int main(int argc, char **argv)
             while (__atomic_load_n(&blocks, __ATOMIC_ACQUIRE) < a && !QUIT())
                 sched_yield();
         }
+        if (__atomic_exchange_n(&w_fail, 0, __ATOMIC_ACQUIRE))   /* (flash.bin not written: SAVE ERROR, and again) */
+            vibe_wasm_event(VIBE_EV_MEDIA, 101, 0, 0, 0);
         {                                              /* COPIED TO USB / USB COPY FAILED (v_media.c) */
             int said = __atomic_exchange_n(&stick_said, 0, __ATOMIC_ACQUIRE);
             if (said)
@@ -1915,7 +2027,24 @@ int main(int argc, char **argv)
     pthread_join(at, 0);
     if (lat.want)
         lat_report(opt.latency_out);
-    vibe_wasm_event(VIBE_EV_SAVE, 0, 0, 0.0f, 0);      /* (the firmware keeps its state, as before a VIBE switches off) */
+    {                                                  /* (the firmware keeps its state, what waits for a rest too, and the */
+        int k;                                         /* disk has it before this ends; a write that fails, 5 times) */
+        for (k = 0; k < 5; k++) {
+            if (__atomic_exchange_n(&w_fail, 0, __ATOMIC_ACQUIRE)) {
+                usleep(200000);
+                vibe_wasm_event(VIBE_EV_MEDIA, 101, 0, 0, 0);
+            }
+            if (lnp_power_off)
+                lnp_power_off();
+            else
+                vibe_wasm_event(VIBE_EV_SAVE, 0, 0, 0.0f, 0);
+            store_wait(0);
+            if (!__atomic_load_n(&w_fail, __ATOMIC_ACQUIRE))
+                break;
+        }
+        if (k == 5)
+            hlog("NOT SAVED: the disk takes no flash.bin");
+    }
     if (opt.shot)
         save_png_ppm(opt.shot, vibe_wasm_draw());
     if (wav) {
