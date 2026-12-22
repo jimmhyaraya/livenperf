@@ -54,7 +54,14 @@ fw_take() {
 	esac
 	if [ -e "$2.e" ] || [ "$(fw_size "$2")" != "$s" ]; then rm -f "$2.e"; fw_bad="NOT READ WHOLE"; return 1; fi
 }
-fw_install() {                                 # fw_install FOLDER [1: what is taken goes to its "copied"]
+# one that can never be taken as it is: out of the card's folder too, or its warning came each time the list opens. (No room, a
+# read that failed: it stays, for the next time)
+fw_aside() {                                   # fw_aside FILE FOLDER [1]
+	[ -z "$3" ] || case "$fw_bad" in
+	"NO FIRMWARE"*|"OVER 16"*|"A NAME"*|"NOT A "*) mkdir -p "$2/not-copied" && mv -f "$1" "$2/not-copied/" ;;
+	esac
+}
+fw_install() {                                 # fw_install FOLDER [1: what is taken goes to its "copied", what cannot be to "not-copied"]
 	[ -d "$1" ] || return 0
 	mkdir -p "$FW_DIR"
 	for f in "$1"/*.wasm "$1"/*.zip "$1"/*.WASM "$1"/*.ZIP; do
@@ -63,10 +70,10 @@ fw_install() {                                 # fw_install FOLDER [1: what is t
 		case "$n" in
 		._*) continue ;;                      # (a Mac's own)
 		esac
-		fw_take "$f" "$t" || { echo "firmwares: ${f##*/} NOT copied: $fw_bad"; rm -f "$t"; continue; }
+		fw_take "$f" "$t" || { echo "firmwares: ${f##*/} NOT copied: $fw_bad"; rm -f "$t"; fw_aside "$f" "$1" "$2"; continue; }
 		n="${n##*/}"; id="$(echo "${n%.*}" | tr 'A-Z' 'a-z')"
-		if ! fw_id "$id" > /dev/null; then echo "firmwares: name not taken: $id"; fw_bad="A NAME: ONLY A-Z 0-9 _ -"
-		elif [ "$(head -c 4 "$t" | od -An -tx1 | tr -d ' \n')" != 0061736d ]; then echo "firmwares: not a .wasm: $id"; fw_bad="NOT A .WASM"
+		if ! fw_id "$id" > /dev/null; then echo "firmwares: name not taken: $id"; fw_bad="A NAME: ONLY A-Z 0-9 _ -"; fw_aside "$f" "$1" "$2"
+		elif [ "$(head -c 4 "$t" | od -An -tx1 | tr -d ' \n')" != 0061736d ]; then echo "firmwares: not a .wasm: $id"; fw_bad="NOT A .WASM"; fw_aside "$f" "$1" "$2"
 		elif fw_put "$t" "$id" && [ "$2" ]; then mkdir -p "$1/copied" && mv -f "$f" "$1/copied/"; fi
 		rm -f "$t"
 	done
