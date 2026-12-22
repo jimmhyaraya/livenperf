@@ -6,7 +6,7 @@ Un caso: dict con id (3 digitos), nombre, busca, prep (lo que se hace antes de g
 [(t_ms, tipo, datos)], tipo = note_on / note_off / cc (datos con su canal al final, 0..15) / pc / param / global."""
 
 # parametros de pista y globales que se usan, con la etiqueta que el equipo debe dar (graba24.py lo comprueba)
-P = {"LVL": 0, "REL": 4, "MODE": 17, "DRIVE": 33, "CHORUS": 34, "DELAY": 35, "REVERB": 36, "PAN": 39, "MUTE": 40, "TYPE": 53}
+P = {"LVL": 0, "REL": 4, "MODE": 17, "TRN": 28, "DRIVE": 33, "CHORUS": 34, "DELAY": 35, "REVERB": 36, "PAN": 39, "MUTE": 40, "TYPE": 53}
 G = {"BPM": 0, "SWING": 1, "TUNE": 3, "TIME": 4, "REPEAT": 5, "TONE": 6, "LEVEL": 7, "SIZE": 8, "DARK": 9, "SPEED": 10,
      "DEPTH": 11, "SYNC": 13, "IN": 14, "CH4": 24, "LVL": 25, "REV": 26, "DUST": 27, "DUCK": 28, "FILT": 29, "DLY": 32,
      "CH1": 33, "CH2": 34, "CH3": 35}
@@ -131,4 +131,27 @@ def construye(presets, kits):
         for k, g in enumerate((36, 38, 42, 46, 39, 45, 49, 51, 36, 36, 38, 38, 42, 46, 42, 36)):
             e += nota(g, 300 + 200 * k, 350 + 200 * k, 110, 9)
         L.caso("K", "%02d %s" % (i + 1, n), "clic entre golpes", [], e, 5000, kit=i)
+    return L.casos
+
+
+BAJADOS = (("LA", "DREAM BELL"), ("SLICE", "STUTTER"), ("BLADE", "SWELL BRSS"), ("BLADE", "EPIC CHORD"), ("STRINGS", "CELLO BASS"),
+           ("REED", "BASSOON"), ("CHIP", "CHIP CHORD"), ("PHYS", "SITAR"), ("REED", "BANDONEON"), ("CHIP", "MIN STAB"))
+
+
+def corta(presets, kits):
+    """lo que cambio de da0e144d a 0637d4ec: los 12 ACID a velocidad 60, 100 y 127, y los 10 presets con menos nivel"""
+    L = Lista(presets, kits)
+    seco = [(0, "REVERB", 0), (0, "DELAY", 0), (0, "CHORUS", 0), (0, "TRN", 0)]
+    for i, n in enumerate(presets["ACID"]):
+        e = []
+        for k, v in enumerate((60, 100, 127)):
+            t = 300 + 3300 * k
+            e += nota(60, t, t + 800, v) + nota(65, t + 1100, t + 1900, v) + acorde(ACORDE, t + 2200, t + 3000, v)
+        L.caso("V", "ACID %02d %s" % (i + 1, n), "pitido de 2 a 11 kHz a velocidad 100 y 127", [(0, "ACID", i)], e, 10400,
+               params=seco)
+    for m, n in BAJADOS:
+        e = nota(48, 300, 1000) + acorde(ACORDE, 1500, 2400, 127)
+        for k in range(5):
+            e += nota(48, 3000 + 170 * k, 3150 + 170 * k)
+        L.caso("P", m + " " + n, "volumen, distorsion del acorde", [(0, m, n)], e, 5200)
     return L.casos

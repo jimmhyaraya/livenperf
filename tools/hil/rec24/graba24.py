@@ -4,6 +4,7 @@
 
   graba24.py lista --wasm W                      los casos, y cuanto dura
   graba24.py ref   --wasm W --salida REF         la referencia: REF/ref/NNN-nombre.s16 y REF/casos/NNN.txt
+      --lista corta        en los tres: solo ACID y los 10 presets que cambiaron en 0637d4ec
       --corrida MS         la misma, con el reloj corrido MS: las voces y los LFO caen en otra fase (cruza24.py)
   graba24.py graba --salida CARPETA              el teclado: CARPETA/NNN-nombre.wav, registro.json, STATS
       --solo 001-030,045   una parte      --port TEXTO   --audio N     --modelo fm1|pro|elite
@@ -32,6 +33,8 @@ TODO_FUERA = [(c, n) for c in (0, 1, 2, 9) for n in (120, 123)]
 
 
 ECO = (3, 8, 31)
+LISTAS = {"todo": C.construye, "corta": C.corta}
+ACID_MAX = {"todo": 99, "corta": 127}               # (corta: con el ACCENT, donde esta el pitido)
 
 
 class Alto(Exception):
@@ -99,6 +102,19 @@ class Equipo:
             ks.append(n.strip())
         self.kit_p = np - 8
         return pr, ks
+
+    def velocidad(self, acid):
+        """las curvas de GLO > VELO a LINEAR 1..127, como de fabrica en la FM-1: la Pro y la Elite traen otras, y la misma nota
+        saldria a otro nivel que en la referencia. ACID hasta acid: de fabrica 99, y su ACCENT es desde 100. Solo en la memoria:
+        con el tope en 0 no se escribe (rc 4) y el reinicio la devuelve"""
+        o = next(i for i in objetos(self.t) if i["id"] == 97)
+        b = bytearray(self.t.bk_read(o))
+        for k in range(b[1]):
+            b[2 + 3 * k:5 + 3 * k] = bytes([0, 1, acid if k == self.num["ACID"] else 127])
+        b[-1] = suma97(b[:-1])
+        rc = self.t.bk_write(97, bytes(b))
+        if rc not in (0, 4) or self.t.bk_read(next(i for i in objetos(self.t) if i["id"] == 97)) != bytes(b):
+            raise Alto("no tomo las curvas de velocidad: rc %s" % rc)
 
     def pantalla(self):
         b = self.pide(99, bytes([3]))
@@ -280,6 +296,13 @@ def objetos(t):
     return it
 
 
+def suma97(b):                                       # (lnp_vel.h vel_sum)
+    s = 0x5A
+    for x in b:
+        s = (s * 31 + x) & 0xFF
+    return s
+
+
 def compara(a, b):
     a, b = [{i["id"]: (i["len"], i["crc"]) for i in q} for q in (a, b)]
     return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
@@ -360,7 +383,8 @@ def pasada(e, casos, cada, guarda):
 def cmd_ref(a):
     import hashlib
     e = Simulador(a.wasm)
-    casos = elige(C.construye(*e.lee_presets()), a.solo)
+    casos = elige(LISTAS[a.lista](*e.lee_presets()), a.solo)
+    e.velocidad(ACID_MAX[a.lista])
     e.t.wait(a.corrida)
     for d in ("ref", "casos"):
         os.makedirs(os.path.join(a.salida, d), exist_ok=True)
@@ -381,7 +405,7 @@ def cmd_ref(a):
 
 def cmd_lista(a):
     e = Simulador(a.wasm)
-    casos = C.construye(*e.lee_presets())
+    casos = LISTAS[a.lista](*e.lee_presets())
     for c in casos:
         print(c["id"], c["nombre"], "%.1f s" % (c["duracion_ms"] / 1000), "|", c["busca"])
     s = sum(c["duracion_ms"] for c in casos) / 1000
@@ -401,7 +425,9 @@ def cmd_graba(a):
     reg, error = [], None
     try:
         tope0(t, abrir=True)
-        casos = elige(C.construye(*e.lee_presets()), a.solo)
+        casos = elige(LISTAS[a.lista](*e.lee_presets()), a.solo)
+        e.velocidad(ACID_MAX[a.lista])
+        tope0(t)
         e.abre()
 
         def guarda(c, x):
@@ -491,6 +517,7 @@ def main():
     p.add_argument("--wasm")
     p.add_argument("--salida")
     p.add_argument("--solo")
+    p.add_argument("--lista", choices=sorted(LISTAS), default="todo")
     p.add_argument("--corrida", type=int, default=0)
     p.add_argument("--port")
     p.add_argument("--audio", type=int)
