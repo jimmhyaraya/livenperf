@@ -614,3 +614,39 @@ PAGE>	>
 ON@KEYS	ON	
 PRESET VOL	ГРОМКОСТЬ ПРЕСЕТА	
 DRUMS VOL	ГРОМКОСТЬ УДАРНЫХ	
+HOME: back	{HOME}: назад	
+RETURN: OUT  DATA PUSH: STORE	{RETURN}: ВЫЙТИ  {DATA PUSH}: СОХРАНИТЬ	?
+IN SHOW	В SHOW	
+the bank · in lists: the tabs · else: the pages	банк · в списках: вкладки · иначе: страницы	?
+the four values on screen	четыре значения на экране	?
+the preset's volume · the drums' volume	громкость пресета · громкость ударных	?
+the preset, as SEL ENV LFO ARP FX · again: next page	пресет: {SEL} {ENV} {LFO} {ARP} {FX} · ещё раз: след. страница	?
+the drums · again: next page	ударные · ещё раз: следующая страница	?
+play, stop · tap the tempo	пуск, стоп · задать темп	?
+store the bank · on a preset's page: the preset	сохранить банк · на странице пресета: пресет	?
+master · select · preset volume · drums volume	мастер · выбор · громкость пресета · громкость ударных	?
+STAGE, SHOW: the preset · lists: the rows	STAGE, SHOW: пресет · списки: строки	?
+the bank · lists: the tabs · else: the pages	банк · списки: вкладки · иначе: страницы	?
+the unit's settings · again: next page	настройки прибора · ещё раз: следующая страница	?
+play, stop · tap the tempo · what the pads do	пуск, стоп · задать темп · функция пэдов	?
+EDIT GLO: bank · FX: PUNCH · SEL: DROP · ARP: LATCH	{EDIT} {GLO}: банк · {FX}: PUNCH · {SEL}: DROP · {ARP}: LATCH	?
+HELP	СПРАВКА	
+SAVE held	{SAVE} долго	
+RECORD SAMPLE	ЗАПИСЬ СЭМПЛА	
+FROM THE AUDIO INPUT INTO USR1, USR2 OR USR3	С АУДИОВХОДА В USR1, USR2 ИЛИ USR3	?
+TAKE THROWN AWAY	ЗАПИСЬ УДАЛЕНА	?
+SAVING THE LAST TAKE	СОХРАНЯЕТСЯ ПОСЛЕДНЯЯ ЗАПИСЬ	?
+SAVING THE TAKE	СОХРАНЯЕТСЯ ЗАПИСЬ	
+TOO LONG: FEWER BARS OR FASTER	СЛИШКОМ ДЛИННО: МЕНЬШЕ ТАКТОВ ИЛИ БЫСТРЕЕ	?
+TOO SHORT: NOTHING KEPT	СЛИШКОМ КОРОТКО: НЕ СОХРАНЕНО	?
+TAKE NOT ON DRIVE: SAVE TO USR	НЕТ НА ДИСКЕ: СОХРАНИТЕ В USR	?
+WAITING FOR A SOUND	ОЖИДАНИЕ ЗВУКА	?
+REC OR DATA PUSH: RECORD	{REC} ИЛИ {DATA PUSH}: ЗАПИСЬ	?
+REC: RECORD	{REC}: ЗАПИСЬ	
+NO INPUT	НЕТ ВХОДА	
+CONNECT OR ALLOW IT	ПОДКЛЮЧИТЕ ИЛИ РАЗРЕШИТЕ	?
+STOPS BY ITSELF AT THE LAST BAR	ОСТАНОВИТСЯ САМА НА ПОСЛЕДНЕМ ТАКТЕ	?
+MON ON: THE INPUT IS HEARD	MON ВКЛЮЧЁН: ВХОД СЛЫШЕН	?
+START	СТАРТ	
+LENGTH	ДЛИНА	
+MANUAL	ВРУЧНУЮ	

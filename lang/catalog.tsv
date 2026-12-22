@@ -614,3 +614,39 @@ PAGE>	1:74	on-screen key: the page after
 ON@KEYS	1:100	BANK PRESETS: what the preset sounds on (KEYS, DR), not a switch
 PRESET VOL	3:300	STAGE: the big notice of a turned volume
 DRUMS VOL	3:300	STAGE: the big notice of a turned volume
+HOME: back	0:235	the Launchkey's quick start / help
+RETURN: OUT  DATA PUSH: STORE	1:466	the Launchkey's quick start / help
+IN SHOW	0:100	the Launchkey's quick start / help
+the bank · in lists: the tabs · else: the pages	0:345	the Launchkey's quick start / help
+the four values on screen	0:345	the Launchkey's quick start / help
+the preset's volume · the drums' volume	0:345	the Launchkey's quick start / help
+the preset, as SEL ENV LFO ARP FX · again: next page	0:345	the Launchkey's quick start / help
+the drums · again: next page	0:345	the Launchkey's quick start / help
+play, stop · tap the tempo	0:345	the Launchkey's quick start / help
+store the bank · on a preset's page: the preset	0:345	the Launchkey's quick start / help
+master · select · preset volume · drums volume	0:345	the Launchkey's quick start / help
+STAGE, SHOW: the preset · lists: the rows	0:345	the Launchkey's quick start / help
+the bank · lists: the tabs · else: the pages	0:345	the Launchkey's quick start / help
+the unit's settings · again: next page	0:345	the Launchkey's quick start / help
+play, stop · tap the tempo · what the pads do	0:345	the Launchkey's quick start / help
+EDIT GLO: bank · FX: PUNCH · SEL: DROP · ARP: LATCH	0:345	the Launchkey's quick start / help
+HELP	0:100,1:100	GLO > INDEX: opens the help
+SAVE held	0:125	the Launchkey's quick start
+RECORD SAMPLE	1:200,0:200	FILES > RECORD SAMPLE (Port)
+FROM THE AUDIO INPUT INTO USR1, USR2 OR USR3	0:395	FILES > RECORD SAMPLE (Port)
+TAKE THROWN AWAY	1:460	FILES > RECORD SAMPLE (Port)
+SAVING THE LAST TAKE	1:460	FILES > RECORD SAMPLE (Port)
+SAVING THE TAKE	1:300	FILES > RECORD SAMPLE (Port)
+TOO LONG: FEWER BARS OR FASTER	1:460	FILES > RECORD SAMPLE (Port)
+TOO SHORT: NOTHING KEPT	1:460	FILES > RECORD SAMPLE (Port)
+TAKE NOT ON DRIVE: SAVE TO USR	1:460	FILES > RECORD SAMPLE (Port)
+WAITING FOR A SOUND	1:300	FILES > RECORD SAMPLE (Port)
+REC OR DATA PUSH: RECORD	1:300	FILES > RECORD SAMPLE (Port)
+REC: RECORD	1:300	FILES > RECORD SAMPLE (Port)
+NO INPUT	3:440	FILES > RECORD SAMPLE (Port)
+CONNECT OR ALLOW IT	2:440	FILES > RECORD SAMPLE (Port)
+STOPS BY ITSELF AT THE LAST BAR	0:440	FILES > RECORD SAMPLE (Port)
+MON ON: THE INPUT IS HEARD	0:440	FILES > RECORD SAMPLE (Port)
+START	1:100	FILES > RECORD SAMPLE (Port)
+LENGTH	1:100	FILES > RECORD SAMPLE (Port)
+MANUAL	3:111	FILES > RECORD SAMPLE (Port)

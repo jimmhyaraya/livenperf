@@ -326,25 +326,66 @@ static void lg_round(int x, int y, int w, int h, int r, uint32_t c) { lg_log_box
 static void lg_frame(int x, int y, int w, int h, int t, uint32_t c) { lg_log_box("F\t", x, y, w, h, c), vg_frame(x, y, w, h, t, c); }
 __attribute__((export_name("lg_log_ptr"))) uint32_t lg_log_ptr(void) { return (uint32_t)(uintptr_t)lg_log; }
 __attribute__((export_name("lg_log_take"))) uint32_t lg_log_take(void) { uint32_t n = lg_logn; lg_logn = 0; return n; }
-__attribute__((export_name("lg_test_ctl"))) void lg_test_ctl(uint32_t on) { extern uint8_t lnp_i18n_ctl; lnp_i18n_ctl = (uint8_t)on; }
+__attribute__((export_name("lg_test_ctl"))) void lg_test_ctl(uint32_t on) { extern uint8_t lnp_i18n_ctl; lnp_i18n_ctl = (uint8_t)on; ui.force = 1; }
 __attribute__((export_name("lg_test_lang"))) uint32_t lg_test_lang(uint32_t l) { lg_lang = (uint8_t)(l < LG_NLANG ? l : 0); memset(lg_cache, 0, sizeof lg_cache); ui.force = 1; return LG_NLANG; }
 #endif
 
-/* (UX) a controller plays the panel (Launchkey, SMK-37): its KNOB 1-4 are K5-K8. The host says so (lnp_linux.c). */
+/* (UX) a controller plays the panel; the host says which (lnp_linux.c). 1: the SMK-37, its KNOB 1-4 are K5-K8. 2: the
+ * Launchkey, that and the words on its label: ENTER and DATA PUSH are SAVE, RETURN is HOME; the guide and the help are its
+ * own (LG_GUIDE). Changed in what is drawn, after the translation: the texts stay the VIBE's, one translation each. */
 uint8_t lnp_i18n_ctl;
-static const char *lg_say(const char *s)           /* s as the screen says it: the language's, the controller's knobs */
+static int lg_at(const char *s, const char *w)     /* s starts with w, as a whole word */
 {
+    uint32_t i;
+    for (i = 0; w[i]; i++)
+        if (s[i] != w[i])
+            return 0;
+    return !((s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= 'a' && s[i] <= 'z') || (s[i] >= '0' && s[i] <= '9'));
+}
+static int lg_keyed(const char *s)                 /* an English text that names the VIBE's keys (a bank's name may say ENTER) */
+{
+    static const char *const K[] = {"ENTER", "RETURN", "DATA PUSH", "HOLD RETURN", "HOLD DATA PUSH", "EDIT IT, HOLD DATA PUSH",
+                                    "NO PRESETS IN THIS BANK: ENTER"};
+    uint32_t i;
+    for (i = 0; i < sizeof K / sizeof K[0]; i++)
+        if (lg_at(s, K[i]))
+            return 1;
+    return 0;
+}
+static const char *lg_say(const char *s)           /* s as the screen says it: the language's, the controller's words */
+{
+    static const char *const W[3][2] = {{"DATA PUSH", "SAVE"}, {"ENTER", "SAVE"}, {"RETURN", "HOME"}};
     static char o[LG_OUT];
-    const char *t = lg_text(s);
-    uint32_t i, n = 0, hit = 0;
+    const char *t;
+    uint32_t i, k, n = 0, hit = 0, key;
+    if (lnp_i18n_ctl == 2u && !lg_is_name(s)) {
+        static const char *const X[][2] = {        /* (UX: the few the rule alone would say badly) */
+            {"RETURN: OUT  DATA: SAVE", "RETURN: OUT  DATA PUSH: STORE"}, {"REC OR DATA PUSH: RECORD", "REC: RECORD"},
+            {"HOLD DATA PUSH: SAVE", "HOLD SAVE TO SAVE"}, {"GROOVE'S KNOB 1: PICK ONE", "GROOVE: KNOB 1 PICKS ONE"}};
+        for (i = 0; i < 4u; i++)
+            if ((i < 2u || !lg_lang) && lg_eq(s, X[i][0])) {
+                s = X[i][1];                       /* (the last two: only the English; the languages say them well) */
+                break;
+            }
+    }
+    t = lg_text(s);
     if (!lnp_i18n_ctl || lg_is_name(s))
         return t;
-    for (i = 0; t[i] && n + 2u < sizeof o; i++) {
-        if (t[i] == 'K' && t[i + 1u] == 'N' && t[i + 2u] == 'O' && t[i + 3u] == 'B' && t[i + 4u] == ' ' &&
-            t[i + 5u] >= '1' && t[i + 5u] <= '4' && !lg_num(t[i + 6u]))
-            o[n++] = 'K', o[n++] = (char)(t[i + 5u] + 4), i += 5u, hit = 1;
-        else
-            o[n++] = t[i];
+    key = lnp_i18n_ctl == 2u && lg_keyed(s);
+    for (i = 0; t[i] && n + 5u < sizeof o;) {
+        int in = i && ((t[i - 1u] >= 'A' && t[i - 1u] <= 'Z') || (t[i - 1u] >= 'a' && t[i - 1u] <= 'z'));
+        if (!in && t[i] == 'K' && t[i + 1u] == 'N' && t[i + 2u] == 'O' && t[i + 3u] == 'B' && t[i + 4u] == ' ' &&
+            t[i + 5u] >= '1' && t[i + 5u] <= '4' && !lg_num(t[i + 6u])) {
+            o[n++] = 'K', o[n++] = (char)(t[i + 5u] + 4), i += 6u, hit = 1;
+            continue;
+        }
+        for (k = 0; k < 3u && !(key && !in && lg_at(t + i, W[k][0])); k++)
+            ;
+        if (k < 3u) {
+            memcpy(o + n, W[k][1], 4), n += 4u, i += (uint32_t)str_len(W[k][0]), hit = 1;
+            continue;
+        }
+        o[n++] = t[i++];
     }
     o[n] = 0;
     return hit && !t[i] ? o : t;
@@ -392,9 +433,29 @@ static void lg_fit(char *h, int room)
  * fit in the small letter */
 static void lg_controls(const char *title, const char *const *rows, int n)
 {
-    int tw, i, nw = 0, per = 11, two = n > per, w = two ? 226 : 460;
+    static const char *const LG_GUIDE[] = {        /* (UX, ux/2.5/guia-trawun-launchkey-es.txt) a Launchkey's quick start.. */
+        "SELECT", "the preset \xC2\xB7 in lists: the rows", "SAVE", "on STAGE: bank presets, banks, all presets",
+        "<  >", "the bank \xC2\xB7 in lists: the tabs \xC2\xB7 else: the pages", "HOME", "back (held 3 s: SHOW / REH)",
+        "K5-K8", "the four values on screen", "K3  K4", "the preset's volume \xC2\xB7 the drums' volume",
+        "EDIT", "the preset, as SEL ENV LFO ARP FX \xC2\xB7 again: next page", "SEQ", "the drums \xC2\xB7 again: next page",
+        "PLAY  REC", "play, stop \xC2\xB7 tap the tempo", "SAVE held", "store the bank \xC2\xB7 on a preset's page: the preset",
+        "", "ANY BUTTON OR KNOB: START"};
+    static const char *const LG_HELPK[] = {        /* ..and its help */
+        "K1-K4", "master \xC2\xB7 select \xC2\xB7 preset volume \xC2\xB7 drums volume", "K5-K8", "the four values on screen",
+        "SELECT", "STAGE, SHOW: the preset \xC2\xB7 lists: the rows", "<  >", "the bank \xC2\xB7 lists: the tabs \xC2\xB7 else: the pages",
+        "EDIT", "the preset, as SEL ENV LFO ARP FX \xC2\xB7 again: next page", "SEQ", "the drums \xC2\xB7 again: next page",
+        "GLO", "the unit's settings \xC2\xB7 again: next page", "SAVE", "STAGE: bank presets \xC2\xB7 else down (held: store)",
+        "HOME", "back (held 3 s: SHOW / REH)", "PLAY  REC  PADS", "play, stop \xC2\xB7 tap the tempo \xC2\xB7 what the pads do",
+        "IN SHOW", "EDIT GLO: bank \xC2\xB7 FX: PUNCH \xC2\xB7 SEL: DROP \xC2\xB7 ARP: LATCH"};
+    int tw, i, nw = 0, per = 11, two, w, lk = lnp_i18n_ctl == 2u;
+    if (lk)                                        /* (the title says which of the two the caller shows) */
+        rows = lg_eq(title, "LIVEnPERF QUICK START") ? LG_GUIDE : LG_HELPK, n = 11;
+    two = n > per, w = two ? 226 : 460;
+    for (i = 0; lk && i < n; i++)
+        if (!lg_eq(rows[2 * i], "SAVE held") && !lg_eq(rows[2 * i], "IN SHOW"))
+            (void)VR(rows[2 * i]);                 /* (SAVE, EDIT: printed on the label, not words) */
 #ifndef LG_LOG
-    if (!lg_lang) {
+    if (!lg_lang && !lk) {
         vg_controls(title, rows, n);
         return;
     }
@@ -402,7 +463,7 @@ static void lg_controls(const char *title, const char *const *rows, int n)
     vg_clear(0x0B1220);
     tw = lg_draw("CONTROLS", 10, 8, VG_MED, 0xFF6A1A, VG_LEFT);
     lg_draw(title, 22 + tw, 10, VG_SMALL, 0xE6EAF2, VG_LEFT);
-    lg_draw("HOME / \xE2\x86\xA9 back", 470, 10, VG_SMALL, 0x5B6577, VG_RIGHT);
+    lg_draw(lk ? "HOME: back" : "HOME / \xE2\x86\xA9 back", 470, 10, VG_SMALL, 0x5B6577, VG_RIGHT);
     vg_rect(0, 31, VIBE_SCREEN_W, 1, 0xFF6A1A);
     for (i = 0; i < n && i < 2 * per; i++) {
         int k = lg_width(rows[2 * i], VG_SMALL);

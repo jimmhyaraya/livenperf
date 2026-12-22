@@ -614,3 +614,39 @@ PAGE>	>
 ON@KEYS	AUF	
 PRESET VOL	PRESET-LAUTSTÄRKE	
 DRUMS VOL	DRUMS-LAUTSTÄRKE	
+HOME: back	{HOME}: zurück	
+RETURN: OUT  DATA PUSH: STORE	{RETURN}: ZURÜCK  {DATA PUSH}: SICHERN	?
+IN SHOW	IN SHOW	
+the bank · in lists: the tabs · else: the pages	die Bank · in Listen: die Tabs · sonst: die Seiten	?
+the four values on screen	die vier Werte auf dem Bildschirm	?
+the preset's volume · the drums' volume	Lautstärke des Presets · Lautstärke der Drums	?
+the preset, as SEL ENV LFO ARP FX · again: next page	das Preset: {SEL} {ENV} {LFO} {ARP} {FX} · nochmal: nächste Seite	?
+the drums · again: next page	die Drums · nochmal: nächste Seite	?
+play, stop · tap the tempo	Start, Stopp · Tempo tippen	?
+store the bank · on a preset's page: the preset	die Bank sichern · auf der Seite eines Presets: das Preset	?
+master · select · preset volume · drums volume	Master · Auswahl · Preset-Lautstärke · Drums-Lautstärke	?
+STAGE, SHOW: the preset · lists: the rows	STAGE, SHOW: das Preset · Listen: die Zeilen	?
+the bank · lists: the tabs · else: the pages	die Bank · Listen: die Tabs · sonst: die Seiten	?
+the unit's settings · again: next page	die Geräteeinstellungen · nochmal: nächste Seite	?
+play, stop · tap the tempo · what the pads do	Start, Stopp · Tempo tippen · Funktion der Pads	?
+EDIT GLO: bank · FX: PUNCH · SEL: DROP · ARP: LATCH	{EDIT} {GLO}: Bank · {FX}: PUNCH · {SEL}: DROP · {ARP}: LATCH	?
+HELP	HILFE	
+SAVE held	{SAVE} halten	
+RECORD SAMPLE	SAMPLE AUFNEHMEN	
+FROM THE AUDIO INPUT INTO USR1, USR2 OR USR3	VOM AUDIOEINGANG IN USR1, USR2 ODER USR3	?
+TAKE THROWN AWAY	AUFNAHME VERWORFEN	?
+SAVING THE LAST TAKE	LETZTE AUFNAHME WIRD GESICHERT	?
+SAVING THE TAKE	AUFNAHME WIRD GESICHERT	
+TOO LONG: FEWER BARS OR FASTER	ZU LANG: WENIGER TAKTE ODER SCHNELLER	?
+TOO SHORT: NOTHING KEPT	ZU KURZ: NICHTS BEHALTEN	?
+TAKE NOT ON DRIVE: SAVE TO USR	NICHT AUF DEM LAUFWERK: IN USR SICHERN	?
+WAITING FOR A SOUND	WARTET AUF EINEN KLANG	?
+REC OR DATA PUSH: RECORD	{REC} ODER {DATA PUSH}: AUFNEHMEN	?
+REC: RECORD	{REC}: AUFNEHMEN	
+NO INPUT	KEIN EINGANG	
+CONNECT OR ALLOW IT	ANSCHLIESSEN ODER ERLAUBEN	?
+STOPS BY ITSELF AT THE LAST BAR	STOPPT VON SELBST IM LETZTEN TAKT	?
+MON ON: THE INPUT IS HEARD	MON AN: DER EINGANG IST ZU HÖREN	?
+START	START	
+LENGTH	LÄNGE	
+MANUAL	MANUELL	

@@ -614,3 +614,39 @@ PAGE>	>
 ON@KEYS	SUR	
 PRESET VOL	VOLUME DU PRESET	
 DRUMS VOL	VOLUME BATTERIE	
+HOME: back	{HOME}: retour	
+RETURN: OUT  DATA PUSH: STORE	{RETURN}: QUITTER  {DATA PUSH}: SAUVER	?
+IN SHOW	EN SHOW	
+the bank · in lists: the tabs · else: the pages	la banque · dans les listes: les onglets · sinon: les pages	?
+the four values on screen	les quatre valeurs à l'écran	?
+the preset's volume · the drums' volume	volume du preset · volume de la batterie	?
+the preset, as SEL ENV LFO ARP FX · again: next page	le preset: {SEL} {ENV} {LFO} {ARP} {FX} · encore: page suivante	?
+the drums · again: next page	la batterie · encore: page suivante	?
+play, stop · tap the tempo	jouer, arrêter · battre le tempo	?
+store the bank · on a preset's page: the preset	sauver la banque · sur la page d'un preset: le preset	?
+master · select · preset volume · drums volume	master · choix · volume du preset · volume de la batterie	?
+STAGE, SHOW: the preset · lists: the rows	STAGE, SHOW: le preset · listes: les lignes	?
+the bank · lists: the tabs · else: the pages	la banque · listes: les onglets · sinon: les pages	?
+the unit's settings · again: next page	les réglages de l'appareil · encore: page suivante	?
+play, stop · tap the tempo · what the pads do	jouer, arrêter · battre le tempo · fonction des pads	?
+EDIT GLO: bank · FX: PUNCH · SEL: DROP · ARP: LATCH	{EDIT} {GLO}: banque · {FX}: PUNCH · {SEL}: DROP · {ARP}: LATCH	?
+HELP	AIDE	
+SAVE held	{SAVE} tenu	
+RECORD SAMPLE	ENREGISTRER UN SAMPLE	
+FROM THE AUDIO INPUT INTO USR1, USR2 OR USR3	DE L'ENTRÉE AUDIO VERS USR1, USR2 OU USR3	?
+TAKE THROWN AWAY	PRISE JETÉE	?
+SAVING THE LAST TAKE	SAUVEGARDE DE LA DERNIÈRE PRISE	?
+SAVING THE TAKE	SAUVEGARDE DE LA PRISE	
+TOO LONG: FEWER BARS OR FASTER	TROP LONG: MOINS DE MESURES OU PLUS VITE	?
+TOO SHORT: NOTHING KEPT	TROP COURT: RIEN GARDÉ	?
+TAKE NOT ON DRIVE: SAVE TO USR	PRISE ABSENTE DU DISQUE: SAUVER DANS USR	?
+WAITING FOR A SOUND	EN ATTENTE D'UN SON	?
+REC OR DATA PUSH: RECORD	{REC} OU {DATA PUSH}: ENREGISTRER	?
+REC: RECORD	{REC}: ENREGISTRER	
+NO INPUT	PAS D'ENTRÉE	
+CONNECT OR ALLOW IT	LA CONNECTER OU L'AUTORISER	?
+STOPS BY ITSELF AT THE LAST BAR	S'ARRÊTE SEUL À LA DERNIÈRE MESURE	?
+MON ON: THE INPUT IS HEARD	MON ACTIVÉ: L'ENTRÉE S'ENTEND	?
+START	DÉPART	
+LENGTH	LONGUEUR	
+MANUAL	MANUEL	

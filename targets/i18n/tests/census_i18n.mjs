@@ -42,6 +42,7 @@ function png(file) {
   const ih = Buffer.alloc(13); ih.writeUInt32BE(480, 0); ih.writeUInt32BE(320, 4); ih[8] = 8; ih[9] = 2;
   fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw, { level: 1 })), chunk('IEND', Buffer.alloc(0))]));
 }
+if (process.env.CTL) e.lg_test_ctl(+process.env.CTL);      // CTL=2: with a Launchkey (1: an SMK-37)
 const seen = new Set();
 const snap = () => new Uint8Array(e.memory.buffer).slice();
 const restore = (m) => new Uint8Array(e.memory.buffer).set(m);

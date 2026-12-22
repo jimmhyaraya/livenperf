@@ -614,3 +614,39 @@ PAGE>	>
 ON@KEYS	EN	
 PRESET VOL	VOLUMEN DEL PRESET	
 DRUMS VOL	VOLUMEN DE BATERÍA	
+HOME: back	{HOME}: volver	
+RETURN: OUT  DATA PUSH: STORE	{RETURN}: SALIR  {DATA PUSH}: GUARDAR	
+IN SHOW	EN SHOW	
+the bank · in lists: the tabs · else: the pages	el banco · en listas: las pestañas · fuera: las páginas	
+the four values on screen	los cuatro valores de la pantalla	
+the preset's volume · the drums' volume	volumen del preset · volumen de la batería	
+the preset, as SEL ENV LFO ARP FX · again: next page	el preset: {SEL} {ENV} {LFO} {ARP} {FX} · otra vez: página siguiente	
+the drums · again: next page	la batería · otra vez: página siguiente	
+play, stop · tap the tempo	tocar y parar · marcar el tempo	
+store the bank · on a preset's page: the preset	guardar el banco · en la página de un preset: el preset	
+master · select · preset volume · drums volume	master · elegir · volumen del preset · volumen de batería	
+STAGE, SHOW: the preset · lists: the rows	STAGE, SHOW: el preset · listas: las filas	
+the bank · lists: the tabs · else: the pages	el banco · listas: las pestañas · fuera: las páginas	
+the unit's settings · again: next page	los ajustes del equipo · otra vez: página siguiente	
+play, stop · tap the tempo · what the pads do	tocar y parar · marcar el tempo · función de los pads	
+EDIT GLO: bank · FX: PUNCH · SEL: DROP · ARP: LATCH	{EDIT} {GLO}: banco · {FX}: PUNCH · {SEL}: DROP · {ARP}: LATCH	
+HELP	AYUDA	
+SAVE held	{SAVE} mantenido	
+RECORD SAMPLE	GRABAR SAMPLE	
+FROM THE AUDIO INPUT INTO USR1, USR2 OR USR3	DE LA ENTRADA DE AUDIO A USR1, USR2 O USR3	
+TAKE THROWN AWAY	TOMA DESCARTADA	
+SAVING THE LAST TAKE	GUARDANDO LA ÚLTIMA TOMA	
+SAVING THE TAKE	GUARDANDO LA TOMA	
+TOO LONG: FEWER BARS OR FASTER	MUY LARGO: MENOS COMPASES O MÁS RÁPIDO	
+TOO SHORT: NOTHING KEPT	MUY CORTO: NO SE GUARDÓ NADA	
+TAKE NOT ON DRIVE: SAVE TO USR	TOMA FUERA DEL DISCO: GUARDAR EN USR	
+WAITING FOR A SOUND	ESPERANDO UN SONIDO	
+REC OR DATA PUSH: RECORD	{REC} O {DATA PUSH}: GRABAR	
+REC: RECORD	{REC}: GRABAR	
+NO INPUT	SIN ENTRADA	
+CONNECT OR ALLOW IT	CONECTARLA O PERMITIRLA	
+STOPS BY ITSELF AT THE LAST BAR	SE DETIENE SOLO EN EL ÚLTIMO COMPÁS	
+MON ON: THE INPUT IS HEARD	MON ENCENDIDO: SE OYE LA ENTRADA	
+START	INICIO	
+LENGTH	LARGO	
+MANUAL	MANUAL	

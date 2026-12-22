@@ -10,6 +10,10 @@ vg_text); what is not in the table stays in English. MIDI, SysEx, a controller's
 Names of presets, banks, kits and grooves are never translated (VR() marks them).
 The choice is in its own file, lang.cfg, never in the flash image.
 
+A CONTROLLER (lnp_i18n_ctl, set by the host)
+0 none. 1 the SMK-37: KNOB 1-4 are drawn K5-K8. 2 the Launchkey: that, ENTER and DATA PUSH are SAVE, RETURN is HOME, and the
+quick start and the help are its own (lg_controls). In the sources and in lang/ the texts keep the VIBE's names.
+
 BUILD
 LNP_LANG 2: all (the default, on Linux and on the VIBE). 1: the Latin and Cyrillic alphabets. 0: none.
 VIBE without them:  VIBE_CFLAGS=-DLNP_LANG=0 sh tools/build_vibe.sh

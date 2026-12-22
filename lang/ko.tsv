@@ -614,3 +614,39 @@ PAGE>	>
 ON@KEYS	ON	
 PRESET VOL	프리셋 볼륨	
 DRUMS VOL	드럼 볼륨	
+HOME: back	{HOME}: 뒤로	
+RETURN: OUT  DATA PUSH: STORE	{RETURN}: 나가기  {DATA PUSH}: 저장	?
+IN SHOW	SHOW에서	
+the bank · in lists: the tabs · else: the pages	뱅크 · 목록에서는 탭 · 그 외: 페이지	?
+the four values on screen	화면의 네 가지 값	?
+the preset's volume · the drums' volume	프리셋 볼륨 · 드럼 볼륨	?
+the preset, as SEL ENV LFO ARP FX · again: next page	프리셋: {SEL} {ENV} {LFO} {ARP} {FX} · 한 번 더: 다음 페이지	?
+the drums · again: next page	드럼 · 한 번 더: 다음 페이지	?
+play, stop · tap the tempo	재생, 정지 · 템포 탭	?
+store the bank · on a preset's page: the preset	뱅크 저장 · 프리셋 페이지에서는 프리셋 저장	?
+master · select · preset volume · drums volume	마스터 · 선택 · 프리셋 볼륨 · 드럼 볼륨	?
+STAGE, SHOW: the preset · lists: the rows	STAGE, SHOW: 프리셋 · 목록: 항목	?
+the bank · lists: the tabs · else: the pages	뱅크 · 목록: 탭 · 그 외: 페이지	?
+the unit's settings · again: next page	기기 설정 · 한 번 더: 다음 페이지	?
+play, stop · tap the tempo · what the pads do	재생, 정지 · 템포 탭 · 패드 기능	?
+EDIT GLO: bank · FX: PUNCH · SEL: DROP · ARP: LATCH	{EDIT} {GLO}: 뱅크 · {FX}: PUNCH · {SEL}: DROP · {ARP}: LATCH	?
+HELP	도움말	
+SAVE held	{SAVE} 길게	
+RECORD SAMPLE	샘플 녹음	
+FROM THE AUDIO INPUT INTO USR1, USR2 OR USR3	오디오 입력에서 USR1, USR2, USR3으로	?
+TAKE THROWN AWAY	녹음 버림	?
+SAVING THE LAST TAKE	마지막 녹음 저장 중	?
+SAVING THE TAKE	녹음 저장 중	
+TOO LONG: FEWER BARS OR FASTER	너무 김: 마디를 줄이거나 더 빠르게	?
+TOO SHORT: NOTHING KEPT	너무 짧음: 저장 안 됨	?
+TAKE NOT ON DRIVE: SAVE TO USR	드라이브에 없음: USR에 저장	?
+WAITING FOR A SOUND	소리를 기다리는 중	?
+REC OR DATA PUSH: RECORD	{REC} 또는 {DATA PUSH}: 녹음	?
+REC: RECORD	{REC}: 녹음	
+NO INPUT	입력 없음	
+CONNECT OR ALLOW IT	연결하거나 허용하세요	?
+STOPS BY ITSELF AT THE LAST BAR	마지막 마디에서 자동 정지	?
+MON ON: THE INPUT IS HEARD	MON 켜짐: 입력이 들림	?
+START	시작	
+LENGTH	길이	
+MANUAL	수동	

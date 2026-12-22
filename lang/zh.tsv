@@ -614,3 +614,39 @@ PAGE>	>
 ON@KEYS	ON	
 PRESET VOL	预设音量	
 DRUMS VOL	鼓音量	
+HOME: back	{HOME}: 返回	
+RETURN: OUT  DATA PUSH: STORE	{RETURN}: 退出  {DATA PUSH}: 保存	?
+IN SHOW	SHOW 中	
+the bank · in lists: the tabs · else: the pages	音色组 · 列表中: 标签 · 其他: 页面	?
+the four values on screen	屏幕上的四个数值	?
+the preset's volume · the drums' volume	预设音量 · 鼓音量	?
+the preset, as SEL ENV LFO ARP FX · again: next page	预设: {SEL} {ENV} {LFO} {ARP} {FX} · 再按: 下一页	?
+the drums · again: next page	鼓 · 再按: 下一页	?
+play, stop · tap the tempo	播放, 停止 · 敲击定速度	?
+store the bank · on a preset's page: the preset	保存音色组 · 在预设页面: 保存预设	?
+master · select · preset volume · drums volume	主音量 · 选择 · 预设音量 · 鼓音量	?
+STAGE, SHOW: the preset · lists: the rows	STAGE, SHOW: 预设 · 列表: 行	?
+the bank · lists: the tabs · else: the pages	音色组 · 列表: 标签 · 其他: 页面	?
+the unit's settings · again: next page	设备设置 · 再按: 下一页	?
+play, stop · tap the tempo · what the pads do	播放, 停止 · 敲击定速度 · 打击垫功能	?
+EDIT GLO: bank · FX: PUNCH · SEL: DROP · ARP: LATCH	{EDIT} {GLO}: 音色组 · {FX}: PUNCH · {SEL}: DROP · {ARP}: LATCH	?
+HELP	帮助	
+SAVE held	按住 {SAVE}	
+RECORD SAMPLE	录制采样	
+FROM THE AUDIO INPUT INTO USR1, USR2 OR USR3	从音频输入录到 USR1, USR2 或 USR3	?
+TAKE THROWN AWAY	录音已丢弃	?
+SAVING THE LAST TAKE	正在保存上次录音	?
+SAVING THE TAKE	正在保存录音	
+TOO LONG: FEWER BARS OR FASTER	太长: 减少小节或加快速度	?
+TOO SHORT: NOTHING KEPT	太短: 未保存	?
+TAKE NOT ON DRIVE: SAVE TO USR	不在磁盘上: 请保存到 USR	?
+WAITING FOR A SOUND	等待声音	?
+REC OR DATA PUSH: RECORD	{REC} 或 {DATA PUSH}: 录音	?
+REC: RECORD	{REC}: 录音	
+NO INPUT	无输入	
+CONNECT OR ALLOW IT	请连接或允许	?
+STOPS BY ITSELF AT THE LAST BAR	在最后一小节自动停止	?
+MON ON: THE INPUT IS HEARD	MON 开: 可听到输入	?
+START	开始	
+LENGTH	长度	
+MANUAL	手动	
