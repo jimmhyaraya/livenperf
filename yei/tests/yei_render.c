@@ -339,6 +339,51 @@ static int ybtn_led(uint32_t b)
     return on;
 }
 
+/* (0.6) TAP from the pad's queue (smk_input.h: when each press came), the loop looking at it only now and then: the tempo
+ * from the presses' times, not the loop's; two in one pass both count; in PATCH the pad is a preset's */
+static void ytap(void)
+{
+    static const uint32_t MS[5] = {500, 200, 353, 750, 1000};   /* a beat, ms: 120 300 170 80 60 BPM */
+    uint32_t kb = 0, home = BT_NONE, pr = 0, i, j, ok = 1, two = 0;
+    int32_t lr = 0;
+    ysetup();
+    ui.home = 1;
+    ysettle();
+    ok &= smk_pad_tap == 16u;
+    for (i = 0; i < 5u; i++) {
+        uint32_t next, stall = 0, q = 0, want = clamp((int32_t)((60000u + MS[i] / 2u) / MS[i]), GP[G_BPM].min, GP[G_BPM].max);
+        fm1_ms += 5000u;
+        next = fm1_ms + 7u;
+        for (j = 0; j < 6u * MS[i]; j++) {                   /* a ms at a time: a press each beat, a pass every 15 ms, now */
+            fm1_ms++;                                       /* and then one that comes 450 ms late */
+            if (fm1_ms == next) {
+                next += MS[i];
+                smk_pad_hits |= 0x8000u;
+                smk_tap_ms[smk_tap_n++] = fm1_ms;
+                q++;
+            }
+            if (j % 15u || (stall && --stall))
+                continue;
+            if (q == 2u && !stall)
+                stall = 30u;
+            two += smk_tap_n > 1u;
+            jr_poll(&kb, &home, &pr, &lr);
+        }
+        jr_poll(&kb, &home, &pr, &lr);
+        ok &= song.g[G_BPM] == (int32_t)want;
+        if (song.g[G_BPM] != (int32_t)want)
+            printf("yei:   a tap each %u ms: %d BPM (%u)\n", MS[i], song.g[G_BPM], want);
+    }
+    ycheck(ok && two, "0.6 TAP: the tempo of the presses' own times, 60 .. 300 BPM (240 the most it takes), a loop 450 ms late");
+    jr_patch = 1;
+    ysettle();
+    i = smk_pad_tap;
+    jr_patch = 0;
+    ysettle();
+    ycheck(!i && smk_pad_tap == 16u, "0.6 TAP: in PATCH pad 16 is a preset's, back in SWITCHES TAP again");
+    song.g[G_BPM] = 120;
+}
+
 /* (0.6) pad 3, a function of each synth's: what it does, its LED, and that no other pad nor SEQ does the same */
 static void ypad3(void)
 {
@@ -372,7 +417,7 @@ static void ypad3(void)
                 printf("yei:   %s %u: pad 3 %s: changed %u, LED %u -> %u, dirty %d, '%s'\n", pn->logo, pi + 1u,
                        pn->pad[2].name ? pn->pad[2].name : "-", changed, l0, l1, d3, ui.msg);
             }
-            for (q = 1; q <= 15u && !pi; q++) {          /* every other pad (15: SEQ), from the same preset */
+            for (q = 0; q <= 15u && !pi; q++) {          /* every other pad (15: SEQ), from the same preset */
                 if (q == 2u)
                     continue;
                 yload(YG11[g] * 64u + pi);
@@ -427,11 +472,11 @@ static void ypad3(void)
             yload(YEI_GE * 64u + pi);
             b = t->p[P_E3];
             jr_pad(2);
-            ok &= t->p[P_E3] == 0 && !strcmp(ui.msg, "LAYER I");
+            ok &= t->p[P_E3] == 0 && !strcmp(ui.msg, "LAYER I") && jr_pn()->pad_lit(2) == 39;
             jr_pad(2);
-            ok &= t->p[P_E3] == 127 && !strcmp(ui.msg, "LAYER II");
+            ok &= t->p[P_E3] == 127 && !strcmp(ui.msg, "LAYER II") && jr_pn()->pad_lit(2) == 1;
             jr_pad(2);
-            ok &= t->p[P_E3] == b && !strcmp(ui.msg, "LAYER I+II") && !jr_pn()->pad_lit(2);
+            ok &= t->p[P_E3] == b && !strcmp(ui.msg, "LAYER I+II") && jr_pn()->pad_lit(2) == 10;
         }
         ycheck(ok, "0.6 J-C80's LAYER: I, II, then the preset's own balance, on its 24 presets");
     }
@@ -835,11 +880,13 @@ int main(int argc, char **argv)
             ok &= song.g[G_BPM] == 120 && !strcmp(ui.msg, "TAP 120 BPM");
             fm1_ms += 400u;
             jr_pad(15);
-            ok &= song.g[G_BPM] == 128 && !jr_dirty;     /* (3 gaps: 1400 ms) */
-            ok &= jr_pad_col(jr_pn(), 15u, &lit) == 0x181818u && !lit && !strcmp(jr_pad_def(jr_pn(), 15u)->name, "TAP");
+            ok &= song.g[G_BPM] == 129 && !jr_dirty;     /* (3 gaps: 1400 ms) */
+            /* (0.6: 129, to the nearest: 3 x 60000 / 1400 = 128.6; it cut the fraction off) */
+            ok &= jr_pad_col(jr_pn(), 15u, &lit) == 0xFF0000u && lit == 100u && !strcmp(jr_pad_def(jr_pn(), 15u)->name, "TAP");
         }
         song.g[G_BPM] = 120;
-        ycheck(ok, "Yei 0.6: TAP (pad 16) on the 11 synths: 120 then 128 BPM, no asterisk; its LED white, dim");
+        ycheck(ok, "Yei 0.6: TAP (pad 16) on the 11 synths: 120 then 129 BPM, no asterisk; its LED red, full");
+        ytap();
     }
 
     /* Yei 0.6: which pads are function buttons (smk_input.h smk__pad_fn: one press = one action): all but J-BEAT's drums */
@@ -849,7 +896,7 @@ int main(int argc, char **argv)
     ycheck(smk_pad_jr && smk_pad_fn == 0xFFFFu, "0.6 pads: J-106's 16 are function buttons");
     yload(YEI_GR * 64u);
     ysettle();
-    ycheck(jr_pn() == &YEI_PBEAT && smk_pad_fn == 0x8007u, ".. J-BEAT: KNOBS, RANGE, LONG, TAP; 4..15 drums as before");
+    ycheck(jr_pn() == &YEI_PBEAT && smk_pad_fn == 0x8007u, ".. J-BEAT: SNAP, RANGE, LONG, TAP; 4..15 drums as before");
     jr_patch = 1;
     ysettle();
     ycheck(smk_pad_fn == 0xFFFFu, ".. J-BEAT's PATCH layer: all 16");
@@ -1113,25 +1160,36 @@ int main(int argc, char **argv)
         ycheck(TSEL->p[P_ED_FLT] == clamp(-e, -64, 63), "ENV +/-: the sign flipped");
     }
     jr_pad(10);
-    ycheck(TSEL->p[P_CHOR] == 2 && j6_lit(10) && !j6_lit(8), "CHORUS II: lit, OFF dim");
-    jr_pad(0);
-    ycheck(jr_page == 1u, "KNOBS: the DCO page");
+    ycheck(TSEL->p[P_CHOR] == 2 && j6_lit(10) && !j6_lit(8), "CHORUS II: lit, OFF dark");
+    jr_page_next();
+    ycheck(jr_page == 1u, "KNOB BANK: the DCO page");
     jr_turn(7, 3);
     ycheck(jr_page == 1u && !jr_knob(7), "DCO K8: empty, nothing");
-    jr_pad(0);
-    ycheck(jr_page == 2u && !jr_pads, "KNOBS: the FX page");
+    jr_page_next();
+    ycheck(jr_page == 2u && !jr_pads, "KNOB BANK: the FX page");
     jr_hot = 4;
-    jr_pad(0);
-    ycheck(jr_pads && jr_page == 2u && jr_hot == 4u, "Yei 0.3: KNOBS after FX: the PADS page (FX's knob kept)");
+    jr_page_next();
+    ycheck(jr_pads && jr_page == 2u && jr_hot == 4u, "Yei 0.3: KNOB BANK after FX: the PADS page (FX's knob kept)");
     {
         int32_t r = TSEL->p[P_DLY];
         jr_turn(5, 3);
         jr_glide_flush(TSEL);
         ycheck(jr_pads && TSEL->p[P_DLY] != r, "Yei 0.3: PADS page: the knobs edit the page before it (FX K6 DLY)");
     }
-    jr_pad(0);
-    ycheck(jr_page == 0u && !jr_pads, "KNOBS x3: FX, PADS, VCF again");
-    {   /* KNOB BANK steps them too, its LED lit on any page but the first */
+    jr_page_next();
+    ycheck(jr_page == 0u && !jr_pads, "KNOB BANK x3: FX, PADS, VCF again");
+    {   /* (0.6, JJ) pad 1 is HPF, not the knobs' page: its 4 positions, said, one of four lights (yei_lights_test.c: every
+         * synth's) */
+        int32_t h0 = TSEL->p[P_E6];
+        uint32_t k;
+        int ok = 1;
+        for (k = 1; k <= 4u; k++) {
+            jr_pad(0);
+            ok &= TSEL->p[P_E6] == ((h0 + (int32_t)k) & 3) && jr_page == 0u && !jr_pads && !strncmp(ui.msg, "HPF ", 4);
+        }
+        ycheck(ok, "Yei 0.6: J-106's pad 1: HPF, its 4 positions, the knobs' page left alone");
+    }
+    {   /* KNOB BANK's button, its LED lit on any page but the first */
         uint32_t kb = 1, home = 0, pr = 0, n;
         int32_t lr = 0;
         int ok = 1;
@@ -1143,31 +1201,18 @@ int main(int argc, char **argv)
         }
         ycheck(ok, "Yei 0.3: KNOB BANK: 2, FX, PADS, 1 (its LED off on the first only)");
     }
-    /* Yei 0.6: pad 16 free in every synth's table (the framework's TAP), pads 3, 14 and 15 the synth's; KNOBS
-     * white, the page by its brightness; the ARP button: tap on / off, held its pages */
+    /* Yei 0.6: pad 16 free in every synth's table (the framework's TAP), pads 1, 3, 14 and 15 the synth's; the ARP button:
+     * tap on / off, held its pages */
     {
         static const uint32_t G[5] = {YEI_GA, YEI_GM, YEI_GP, YEI_GO, YEI_GE};
-        uint32_t g, l, c[4];
+        uint32_t g;
         int ok = 1;
         for (g = 0; g < 5u; g++) {
-            int16_t before[P_COUNT];
             yload(G[g] * YEI_GSIZE);
-            memcpy(before, TSEL->p, sizeof before);
-            (void)before;
-            ok = ok && jr_pn()->pad[2].name && !jr_pn()->pad[15].name && jr_pn()->pad[14].name &&
-                 jr_pn()->pad[13].name &&
-                 jr_pn()->pad[0].col == YEI_PAD_PERF && jr_pn()->pad[1].col == YEI_PAD_PERF;
+            ok = ok && jr_pn()->pad[2].name && !jr_pn()->pad[15].name && jr_pn()->pad[14].name && jr_pn()->pad[13].name &&
+                 jr_pn()->pad[0].name && strcmp(jr_pn()->pad[0].name, "KNOBS") && jr_pn()->pad[0].col == jr_pn()->pad[1].col;
         }
-        ycheck(ok, "Yei 0.6: pad 16 free in the tables (the framework's TAP), 3, 14 and 15 the synth's, KNOBS RANGE white");
-        for (g = 0; g < 4u; g++) {
-            jr_page = g < 3u ? g : 2u;
-            jr_pads = g == 3u;
-            c[g] = jr_pad_col(jr_pn(), 0, &l);
-        }
-        jr_page = jr_pads = 0;
-        ycheck(c[0] != c[1] && c[1] != c[2] && c[0] != c[2] && c[3] == JR_LIST_COL[jr_list_cur(TSEL)] && c[2] != YEI_PAD_PERF,
-               "Yei 0.3.1: KNOBS: each page its colour (as its bars; FX its own), PADS the synth's colour (JJ, 0.4)");
-        printf("yei:   KNOBS %06X %06X %06X %06X synth %u\n", (unsigned)c[0], (unsigned)c[1], (unsigned)c[2], (unsigned)c[3], (unsigned)jr_list_cur(TSEL));
+        ycheck(ok, "Yei 0.6: pad 16 free in the tables (the framework's TAP), 1, 3, 14 and 15 the synth's, one colour");
         ysetup();
         TSEL->p[P_AMODE] = 0;
         yui_button(B_ARP, 100);
@@ -1290,19 +1335,18 @@ int main(int argc, char **argv)
             memset(&t->step[k], 0, sizeof t->step[k]);
     }
 
-    /* YEI-P-03: RANGE's LED on J-MINI / J-PRO / J-FISA / J-C80: brighter than off (10 %) in every position */
+    /* YEI-P-03: RANGE's LED on J-MINI / J-PRO / J-FISA / J-C80: lit in every position (0.6: four even steps) */
     ysetup();
     {
         static const yei_panel_t *const PN[4] = {&YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
         uint32_t k, r, ok = 1;
         for (k = 0; k < 4u; k++)
             for (r = 0; r < 4u; r++) {
-                int v;
+                static const int W[4] = {10, 26, 55, 1};
                 TSEL->p[P_TRANS] = (int16_t)(r * 12 - 24);
-                v = PN[k]->pad_lit(1);
-                ok &= v == 1 || (v > 10 && v <= 100);
+                ok &= PN[k]->pad_lit(1) == W[r];
             }
-        ycheck(ok, "P-03: RANGE pad lit 25 / 50 / 75 / 100 % on the four synths");
+        ycheck(ok, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the four synths");
     }
 
     /* YEI-P-04: the faders pick the value up again after the same preset is loaded again */

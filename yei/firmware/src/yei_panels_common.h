@@ -2,8 +2,8 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition: what the panel tables (yei_panels_*.c; J-106 since Yei 0.3 for GLIDE and UNISON) share: the knob codes of the global controls, the FX page (J-106's, jr106.c JR_NF), and the pad
  * functions every synth has (RANGE, LFO TRIG; Yei 0.3: the ARP is the ARP button's, jr106.c jr_arp_btn, HOLD the NOTE
- * REPEAT button's, jr_hold_btn; KNOBS and TAP the framework's pads 1 and 16) and the switches several have (GLIDE,
- * UNISON, LFO WAVE). Included by each of the panel files, once (the firmware is one translation unit: they come after
+ * REPEAT button's, jr_hold_btn; TAP the framework's pad 16), the lights' steps (ypn_step) and the switches several have
+ * (GLIDE, UNISON, MONO, CHORUS, TREMOLO, LFO WAVE). Included by each of the panel files, once (the firmware is one translation unit: they come after
  * yei_panel.h, ui.c and the framework's yei_put / yei_manual).
  *
  * yei_knob_t.param holds a track parameter (P_*, all below 0xF0); these codes stand for the controls that are not one:
@@ -29,17 +29,17 @@
 #define YEI_C_LFO 0xFE89u         /* #ffd34d: the LFO knobs */
 /* the FX page, J-106's (jr106.c JR_NF and jr_turn's FX case): (0.6, JJ) the preset's LEVEL is its last knob on every
  * synth, and on no other page */
-#define YEI_FX_PAGE YEI_FX_PAGE_C(YEI_C_FX, 0)
-/* .. in the synth's own colour (Yei 0.1.1: each synth one hue, its FX page a darker shade of it) and its KNOBS pad's */
-#define YEI_FX_PAGE_C(col, pad) YEI_FX_PAGE_K1(col, pad, "VOL", "VOLUME", YEI_K_VOLUME, 0)
+#define YEI_FX_PAGE YEI_FX_PAGE_C(YEI_C_FX)
+/* .. in the synth's own colour (Yei 0.1.1: each synth one hue, its FX page a darker shade of it) */
+#define YEI_FX_PAGE_C(col) YEI_FX_PAGE_K1(col, "VOL", "VOLUME", YEI_K_VOLUME, 0)
 /* .. with INSERT first, for a panel with no knob free for it on its other pages (LEVEL's place up to 0.5; VOLUME, the
  * overall one, stays on the FX faders); the panels with VOLUME first have INSERT where their LEVEL was */
-#define YEI_FX_PAGE_INS(col, pad) YEI_FX_PAGE_K1(col, pad, "INS", "INSERT", P_ITYPE, 1)
-#define YEI_FX_PAGE_K1(col, pad, lab, name, id, show)                                                  \
+#define YEI_FX_PAGE_INS(col) YEI_FX_PAGE_K1(col, "INS", "INSERT", P_ITYPE, 1)
+#define YEI_FX_PAGE_K1(col, lab, name, id, show)                                                       \
     {"FX", col, {{lab, name, id, show, 0}, {"RTY", "REV TYPE", YEI_K_RTYPE, 1, 0},                \
                       {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0},     \
                       {"DTM", "DLY TIME", YEI_K_DTIME, 0, 0}, {"DLY", "DLY LEVEL", P_DLY, 0, 0},     \
-                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"LVL", "LEVEL", P_LEVEL, 0, 0}}, pad}
+                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"LVL", "LEVEL", P_LEVEL, 0, 0}}}
 
 /* the framework's (the panel framework that replaces jr106.c): a track parameter set as a knob or a pad sets it (jr106.c
  * jr_put: the value, motion_capture, the patch marked changed, the screen redrawn) */
@@ -52,6 +52,27 @@ static void yei_put_moment(track_t *t, uint32_t id, int32_t v);
 typedef struct { uint32_t gen; int16_t v; } ypn_keep_t;
 static int16_t ypn_kept(const ypn_keep_t *k, int16_t def) { return k->gen == jr_load_gen && k->v ? k->v : def; }
 static void ypn_keep(ypn_keep_t *k, int16_t v) { k->gen = jr_load_gen; k->v = v; }
+
+/* (0.6, JJ) a pad's light at position k (0 ..) of its n options, as pad_lit gives it: the least .. full in steps the eye
+ * sees even. The LEDs (WS2812, no gamma: lcd.c padled_set) emit in proportion to the value sent, so the steps are of
+ * lightness (CIE L* 38 .. 100): 2: 10 100 %, 3: 10 39 100, 4: 10 26 55 100, 5: 10 21 39 65 100. An option that is an
+ * off is not one of them: 0, dark */
+static int ypn_step(uint32_t k, uint32_t n)
+{
+    static const uint8_t L[4][4] = {{10}, {10, 39}, {10, 26, 55}, {10, 21, 39, 65}};
+    return k + 1u >= n ? 1 : L[clamp((int32_t)n - 2, 0, 3)][k & 3u];
+}
+/* a pad that steps a value through st[0..n-1] (rising; st[0] 0 = its off): the position nearest to v, never the off for
+ * a v that is not (a knob's or a preset's value between two steps) */
+static uint32_t ypn_near(int32_t v, const uint8_t *st, uint32_t n)
+{
+    uint32_t i, b = 0;
+    for (i = 1; i < n; i++)
+        if (2 * v >= st[i] + st[i - 1u] || (i == 1u && v > st[0]))
+            b = i;
+    return b;
+}
+static int ypn_off_step(uint32_t k, uint32_t n) { return k ? ypn_step(k - 1u, n - 1u) : 0; }   /* .. its light (0: off) */
 
 /* RANGE: 32' 16' 8' 4' (P_TRANS -24 -12 0 +12, the 106's three and the bass presets' 32'); the position 0..3 */
 static uint32_t ypn_range(const track_t *t)
@@ -66,8 +87,8 @@ static void ypn_range_next(track_t *t)
     yei_put(t, P_TRANS, (int32_t)r * 12 - 24);
     ui_say("RANGE ", N[r]);
 }
-/* the pads every synth has (Yei 0.3: pad 2 RANGE and LFO TRIG where the synth has one; KNOBS and TAP are the
- * framework's, jr106.c; HOLD is the NOTE REPEAT button's): 1 = it was one of them */
+/* the pads every synth has (Yei 0.3: pad 2 RANGE and LFO TRIG where the synth has one; TAP is the framework's, jr106.c;
+ * HOLD is the NOTE REPEAT button's): 1 = it was one of them */
 static int ypn_common_pad(track_t *t, int p, int trig)
 {
     if (p == 1) {
@@ -80,15 +101,14 @@ static int ypn_common_pad(track_t *t, int p, int trig)
     }
     return 1;
 }
-/* their LEDs: -1 = not one of them; RANGE: its position as a brightness (jr106.c jr_pad_leds: 1 full, 2..100 that
- * percentage): 32' 25 %, 16' 50 %, 8' 75 %, 4' full (as J-106's RANGE in thirds) */
+/* their LEDs: -1 = not one of them; RANGE's 32' .. 4' in four steps, LFO TRIG's NOTE the least, FREE full (two options,
+ * no off) */
 static int ypn_common_lit(const track_t *t, int p, int trig)
 {
-    static const uint8_t PCT[4] = {25, 50, 75, 1};
     if (p == 1)
-        return PCT[ypn_range(t) & 3u];
+        return ypn_step(ypn_range(t), 4);
     if (p == trig)
-        return t->p[P_LTRIG] != 0;
+        return ypn_step(t->p[P_LTRIG] != 0, 2);
     return -1;
 }
 
@@ -109,15 +129,31 @@ static void ypn_switch(track_t *t, uint32_t id, ypn_keep_t *k, int16_t def, cons
 static ypn_keep_t ypn_glide_k;
 #define YPN_GLIDE_DEF 53         /* GLIDE on with no time kept: LIVEnPERF's 30 (eng_ladder.c LADDER_GL) */
 static void ypn_glide(track_t *t) { ypn_switch(t, P_GLIDE, &ypn_glide_k, YPN_GLIDE_DEF, "GLIDE "); }
-/* UNISON on / off (every voice on one note, detuned: P_VOICE UNISON <-> POLY; a mono preset: back to LEGATO) */
+/* UNISON on / off (every voice on one note, detuned: P_VOICE UNISON <-> POLY; a mono preset, MONO on: back to that) */
 static void ypn_unison(track_t *t)
 {
-    int32_t mono = t->p[P_VOICE] == V_LEGATO || t->p[P_VOICE] == V_MONO;
-    yei_put(t, P_VOICE, t->p[P_VOICE] == V_UNISON ? (mono ? V_LEGATO : V_POLY) : V_UNISON);
-    ui_say("UNISON ", t->p[P_VOICE] == V_UNISON ? "ON" : "OFF");
+    static ypn_keep_t was;                          /* (the voice mode it came from, + 1) */
+    int32_t on = t->p[P_VOICE] == V_UNISON;
+    if (!on)
+        ypn_keep(&was, (int16_t)(t->p[P_VOICE] + 1));
+    yei_put(t, P_VOICE, on ? ypn_kept(&was, V_POLY + 1) - 1 : V_UNISON);
+    ui_say("UNISON ", on ? "OFF" : "ON");
 }
-/* LFO WAVE: SINE -> SAW -> SQUARE -> S&H (N_LWAVE 0 2 3 4; TRI, 1, from elsewhere: SAW next); its LED by brightness
- * 25 50 75 100 % (TRI 10 %) */
+/* MONO on / off: POLY (or UNISON) <-> LEGATO */
+static int ypn_mono_on(const track_t *t) { return t->p[P_VOICE] == V_LEGATO || t->p[P_VOICE] == V_MONO; }
+static void ypn_mono(track_t *t)
+{
+    yei_put(t, P_VOICE, ypn_mono_on(t) ? V_POLY : V_LEGATO);
+    ui_say("MONO ", ypn_mono_on(t) ? "ON" : "OFF");
+}
+/* CHORUS (the send), TREMOLO (LFO > AMP) on / off, their amount on the synth's knob (or fader) kept: one for the synths
+ * (as GLIDE) */
+#define YPN_CHO_DEF 64           /* .. on with no amount kept */
+#define YPN_TRM_DEF 64
+static ypn_keep_t ypn_cho_k, ypn_trm_k;
+static void ypn_chorus(track_t *t) { ypn_switch(t, P_CHOR, &ypn_cho_k, YPN_CHO_DEF, "CHORUS "); }
+static void ypn_tremolo(track_t *t) { ypn_switch(t, P_LD_AMP, &ypn_trm_k, YPN_TRM_DEF, "TREMOLO "); }
+/* LFO WAVE: SINE -> SAW -> SQUARE -> S&H (N_LWAVE 0 2 3 4; TRI, 1, from elsewhere: as SINE, SAW next) */
 static const uint8_t YPN_LW[4] = {0, 2, 3, 4};
 static uint32_t ypn_lw(const track_t *t)
 {
@@ -131,7 +167,7 @@ static void ypn_lwave(track_t *t)
     yei_put(t, P_LWAVE, YPN_LW[k]);
     ui_say("LFO ", LN[k]);
 }
-static int ypn_lwave_lit(const track_t *t) { return t->p[P_LWAVE] == 1 ? 10 : 25 * (int)(ypn_lw(t) + 1u); }
+static int ypn_lwave_lit(const track_t *t) { return ypn_step(t->p[P_LWAVE] == 1 ? 0u : ypn_lw(t), 4); }
 
 /* a momentary function on a SEQ button (held: 1 pressed, 0 let go, -1 cancelled, jr106.c jr_buttons): v while held,
  * not an edit of the patch (yei_put_moment: no asterisk); the value before back on the release, only on the patch it
@@ -140,9 +176,10 @@ static int ypn_lwave_lit(const track_t *t) { return t->p[P_LWAVE] == 1 ? 10 : 25
 typedef struct { int16_t was, v; uint8_t on, id; uint16_t of; uint32_t gen; track_t *t; } ypn_hold_t;
 /* SEQ's function. Yei 0.5 (JJ, item 17 A): a switch, a tap on, a tap off (was: on only while held), the button lit
  * while on (ypn_seq_lit, ui_input.c). On: the value set without the asterisk (a performance switch); off, or another
- * preset loaded: the value it had back (a load drops it). jr106.c sets ypn_which before each seq_btn call: 0; a pad's
- * switch (0.6: J-BEAT's LONG, pad 3) is 1 */
-static ypn_hold_t *ypn_cur[2];         /* the switch on: 0 SEQ's, 1 a pad's */
+ * preset loaded: the value it had back (a load drops it). jr106.c sets ypn_which before each seq_btn call: 0; the pads'
+ * switches of this kind (0.6: J-BEAT's LONG, pad 3, and SNAP, pad 1) are 1 and 2 */
+#define YPN_NSW 3u
+static ypn_hold_t *ypn_cur[YPN_NSW];   /* the switch on: 0 SEQ's, 1 2 a pad's */
 /* (0.5, QA A5-03) a switch of a continuous value (J-CZ1 DCW) glides there in ~25 ms instead of a jump (a click on a
  * sounding note): ypn_glide_next set before ypn_momentary. One at a time; a knob or pad moving it meanwhile ends it */
 static struct { track_t *t; uint8_t id, on; int16_t to, cur; int32_t acc; uint32_t ms; } ypn_gl;
@@ -197,7 +234,7 @@ static void ypn_poll(void)
             ypn_gl.on = c != ypn_gl.to;
         }
     }
-    for (w = 0; w < 2u; w++) {
+    for (w = 0; w < YPN_NSW; w++) {
         ypn_hold_t *h = ypn_cur[w];
         if (h && h->on && h->t && jr_cur(h->t) == h->of && jr_load_gen == h->gen && ypn_val(h) != h->v) {
             h->on = 0;
@@ -206,12 +243,12 @@ static void ypn_poll(void)
         }
     }
 }
-static int ypn_seq_lit(uint32_t w) { return ypn_live(ypn_cur[w & 1u]); }
+static int ypn_seq_lit(uint32_t w) { return w < YPN_NSW && ypn_live(ypn_cur[w]); }
 static void ypn_drop(void)             /* a preset loaded: the switches are off (their values went with the old one) */
 {
     uint32_t w;
     ypn_gl.on = 0;
-    for (w = 0; w < 2u; w++)
+    for (w = 0; w < YPN_NSW; w++)
         if (ypn_cur[w] && ypn_cur[w]->on) {
             ypn_cur[w]->on = 0;
             if (ypn_cur[w]->t)
@@ -223,7 +260,7 @@ static uint8_t ypn_swapped;
 static void ypn_swap(int own)
 {
     uint32_t w;
-    for (w = 0; w < 2u; w++) {
+    for (w = 0; w < YPN_NSW; w++) {
         ypn_hold_t *h = ypn_cur[w];
         if (own && ypn_live(h)) {
             ypn_gl_land();
@@ -243,7 +280,7 @@ static void ypn_swap(int own)
 static void ypn_release(track_t *t, uint32_t id)
 {
     uint32_t w;
-    for (w = 0; w < 2u; w++) {
+    for (w = 0; w < YPN_NSW; w++) {
         ypn_hold_t *h = ypn_cur[w];
         if (ypn_live(h) && h->t == t && h->id == id) {
             ypn_gl_land();
@@ -274,7 +311,7 @@ static void ypn_momentary(ypn_hold_t *h, track_t *t, uint32_t id, int32_t v, int
     h->was = t->p[id];
     ypn_set(t, id, v, glide);
     h->v = (int16_t)ypn_val(h);
-    ypn_cur[ypn_which & 1u] = h;
+    ypn_cur[ypn_which % YPN_NSW] = h;
     ui_say(say, "ON");
 }
 #endif /* YEI_PANELS_COMMON_H */

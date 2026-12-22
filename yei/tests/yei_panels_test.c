@@ -8,9 +8,9 @@
  *      (0.6) its last knob the preset's LEVEL, on no other page, INSERT on one knob;
  *      labels of 3 characters at most, names of 12; logos, models and pad names free of trademarks;
  *      Yei 0.3: an empty knob (lab "": J-FISA VIBRATO K3) is skipped; J-MINI's YEI_K_W2 is OSC 2's wave (P_E1);
- *   2. every pad (2..15; pad 16 is free in the tables, the framework's TAP since 0.6: no name, dark, nothing; pad 1
- *      KNOBS the framework's; 0.6: pad 3 a function of the synth's) does something: pressed on every preset of the synth's group, a parameter changes (or MANUAL is asked for), and what
- *      it writes is in range; its LED follows (pressing a lit radio pad keeps it lit);
+ *   2. every pad (1..15; pad 16 is free in the tables, the framework's TAP since 0.6: no name, dark, nothing; 0.6: pads 1
+ *      and 3 a function of the synth's) does something: pressed on every preset of the synth's group, a parameter changes
+ *      (or MANUAL is asked for), and what it writes is in range; its LED follows (pressing a lit radio pad keeps it lit);
  *      2000 random presses over random presets leave every parameter in range;
  *   3. SEQ (0.6: SEQ PLAY steps the synths): a switch, on, off as before, dropped by a load. */
 #define main hostsim_main
@@ -163,11 +163,12 @@ int main(void)
             if (memcmp(before, t->p, sizeof before) || P->pad_lit((int)k))
                 FAIL("%s pad %u (free): it did something, or it is lit", P->logo, k + 1u);
         }
-        if (P->pad[0].col != YEI_PAD_PERF || P->pad[1].col != YEI_PAD_PERF)
-            FAIL("%s: KNOBS / RANGE not white (ux-pads-0.3 section 4)", P->logo);
+        for (k = 1; k < 15u; k++)           /* (0.6: no white pads; the LEDs: yei_lights_test.c) */
+            if (P->pad[k].col != P->pad[0].col)
+                FAIL("%s pad %u: not the synth's colour", P->logo, k + 1u);
         /* 2: each pad on each preset */
         for (pi = P0[y]; pi < en->npresets; pi++)
-            for (k = 1; k < 16u; k++) {
+            for (k = 0; k < 16u; k++) {
                 int16_t before[P_COUNT];
                 uint32_t m0 = manual_n, h0 = hits_n, i, changed = 0;
                 int lit0, lit1;
@@ -204,7 +205,7 @@ int main(void)
         load(t, P->engi, P0[y]);
         for (n = 0; n < 2000u; n++) {
             uint32_t p = (uint32_t)rand() % 16u;
-            if (p == 0u || p == 15u)
+            if (p == 15u)
                 continue;
             if (n % 97u == 0u)
                 load(t, P->engi, P0[y] + (uint32_t)rand() % (en->npresets - P0[y]));

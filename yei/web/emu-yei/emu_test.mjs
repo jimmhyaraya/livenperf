@@ -59,6 +59,16 @@ await pad(4);
 await wait(300);
 const bg1 = await page.locator("#pads .pad").nth(3).evaluate((e) => e.style.background);
 check(bg0 !== bg1, `pad 4 toggles its switch (${bg0} -> ${bg1})`);
+// pad 1 (0.6: HPF, not the knobs' page): its light steps, the knobs stay; pad 16, TAP: red
+const p1 = page.locator("#pads .pad").nth(0), p16 = page.locator("#pads .pad").nth(15), bgOf = (l) => l.evaluate((e) => e.style.background);
+const n1 = await p1.locator("span").textContent(), h0 = await bgOf(p1);
+await pad(1);
+await wait(200);
+const h1 = await bgOf(p1), k1b = await page.locator(".klab span").nth(0).textContent();
+check(n1 === "HPF" && h0 !== h1 && k1b === k1lab, `pad 1 ${n1}: its light steps (${h0} -> ${h1}), K1 still ${k1b}`);
+for (let i = 0; i < 3; i++) await pad(1);
+const tapBg = await bgOf(p16);
+check(/^rgb\(2\d\d, 44, 44\)$/.test(tapBg) && (await p16.locator("span").textContent()) === "TAP", `pad 16 TAP: red (${tapBg})`);
 
 // > : the next patch
 const before = (await probe()).preset;

@@ -268,6 +268,28 @@ int main(void)
     pjump("J-OBX CHORUS on -> off", ENGI_OBX, "", 40, P_CHOR, 64, 0, 0);
     pjump("J-MINI VIBRATO off -> on", ENGI_LADDER, "Init", 40, P_LD_PIT, 0, 3, 0);
     pjump("J-DX7 VIBRATO on -> off", ENGI_FM6, "", 52, P_LD_SHP, 8, 0, 0);
+    /* (0.6) pad 1's (J-PRO's MONO and J-OBX's GLIDE: the next notes'; J-BEAT's SNAP: the next hits') */
+    /* (J-106's HPF steps in the engine, the knob's too: eng_juno.c; reported, not checked, until it fades there) */
+    pjump("J-106 HPF 0 -> 1", ENGI_JUNO, "", 40, P_E6, 0, 1, 1);
+    pjump("J-106 HPF 1 -> 2", ENGI_JUNO, "", 40, P_E6, 1, 2, 1);
+    pjump("J-106 HPF 2 -> 3", ENGI_JUNO, "", 40, P_E6, 2, 3, 1);
+    pjump("J-106 HPF 3 -> 0", ENGI_JUNO, "", 40, P_E6, 3, 0, 1);
+    pjump("J-MINI DRIVE off -> on", ENGI_LADDER, "Init", 40, P_E7, 0, 64, 0);
+    pjump("J-MINI DRIVE on -> off", ENGI_LADDER, "Init", 40, P_E7, 64, 0, 0);
+    pjump("J-PRO MONO on, a note held", ENGI_POLYMOD, "Init", 40, P_VOICE, V_POLY, V_LEGATO, 0);
+    pjump("J-FISA TREMOLO off -> on", ENGI_WHEEL, "Garage Org", 52, P_LD_AMP, 0, 64, 0);
+    pjump("J-FISA TREMOLO on -> off", ENGI_WHEEL, "Garage Org", 52, P_LD_AMP, 64, 0, 0);
+    pjump("J-C80 TREMOLO off -> on", ENGI_DUAL, "Sine Lead", 40, P_LD_AMP, 0, 64, 0);
+    pjump("J-C80 TREMOLO on -> off", ENGI_DUAL, "Sine Lead", 40, P_LD_AMP, 64, 0, 0);
+    pjump("J-B3 TREMOLO off -> on", ENGI_TONE, "", 52, P_LD_AMP, 0, 64, 0);
+    pjump("J-B3 TREMOLO on -> off", ENGI_TONE, "", 52, P_LD_AMP, 64, 0, 0);
+    pjump("J-CZ1 CHORUS off -> on", ENGI_PHASE, "", 52, P_CHOR, 0, 64, 0);
+    pjump("J-CZ1 CHORUS on -> off", ENGI_PHASE, "", 52, P_CHOR, 64, 0, 0);
+    pjump("J-8 CHORUS off -> on", ENGI_JU8, "", 40, P_CHOR, 0, 64, 0);
+    pjump("J-8 CHORUS on -> off", ENGI_JU8, "", 40, P_CHOR, 64, 0, 0);
+    pjump("J-DX7 MOD TIME NORMAL -> LONG", ENGI_FM6, "", 52, P_E4, 0, 63, 0);
+    pjump("J-DX7 MOD TIME LONG -> SHORT", ENGI_FM6, "", 52, P_E4, 63, -64, 0);
+    pjump("J-DX7 MOD TIME SHORT -> NORMAL", ENGI_FM6, "", 52, P_E4, -64, 0, 0);
     /* 6) a retrigger (MONO: the same voice, a new note while it sounds) */
     retrig("J-MINI MONO retrigger (FAT STAB, its ATK 0: a snap)", ENGI_LADDER, "Fat Stab", 0);
     retrig("J-MINI MONO retrigger (FAT STAB, ATK 20)", ENGI_LADDER, "Fat Stab", 20);

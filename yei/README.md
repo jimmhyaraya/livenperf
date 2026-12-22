@@ -26,11 +26,11 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 | J-OBX (0.6) | a classic eight-voice polysynth of 1980 with a 12 dB filter | OBX |
 | J-FAV | your favourites (0.6): up to 32 sounds of any synth, saved by you, each playing on its own synth's panel | - |
 
-Every synth has the same layout: eight knobs in three pages (pad 1 changes page), its parameters always on screen as
+Every synth has the same layout: eight knobs in three pages (KNOB BANK changes page), its parameters always on screen as
 bars, its switches on the lit pads (and on the PADS page), the faders as the envelope or the FX, the arpeggiator on the ARP
 button, SEQ as the synth's own function and SEQ PLAY / SEQ REC to change synth (0.6). There is no sequencer, no drum
 patterns and no samples (0.4: only synths). **PARA** (0.4) lists the eight knobs of all three pages with their values at
-once, its LED lit; it stays open while pad 1 changes the page (0.5); a tap again, or PATCH, goes back to the bars.
+once, its LED lit; it stays open while KNOB BANK changes the page (0.5); a tap again, or PATCH, goes back to the bars.
 
 ### The faders
 
@@ -66,27 +66,39 @@ or red, turn VOLUME or the sound's LEVEL (FX K8) down, or take some bass, resona
 ### The knobs and pads of each synth
 
 What the firmware does (yei_panels_*.c; where it differs from the design's table, this is what the engine has).
-K1..K8 are the eight knobs of the page shown; pad 1 (KNOBS) or KNOB BANK changes page: 1 -> 2 -> FX -> PADS -> 1
-(KNOB BANK lit on any page but the first); the **FX** button goes straight to the FX page. **PADS** (0.3) shows the 16
-pads as two rows of eight, as on the keyboard, each in the colour its LED shows (filled when on, an outline in its
-colour when off; RANGE, KNOBS, LFO WAVE and the other pads with several positions filled at their brightness) with its
-short name under it, so you can see every switch at a glance; the screen follows each pad you press, and its last line
-says what SEQ does. On the PADS page K1..K8 keep editing the page shown before it, FX, its knob's name and value on the
-line above the pads. **(G)**: a global control, not part of the
+K1..K8 are the eight knobs of the page shown; KNOB BANK changes page: 1 -> 2 -> FX -> PADS -> 1 (its LED lit on any page
+but the first; 0.6: pad 1, KNOBS before, no longer does); the **FX** button goes straight to the FX page. **PADS** (0.3)
+shows the 16 pads as two rows of eight, as on the keyboard, each in the colour its LED shows (filled at the light it has,
+an outline in its colour when it is dark) with its short name under it, so you can see every switch at a glance; the
+screen follows each pad you press, and its last line says what SEQ does. On the PADS page K1..K8 keep editing the page
+shown before it, FX, its knob's name and value on the line above the pads. **(G)**: a global control, not part of the
 preset (not saved with it, the same on every preset): its label is drawn in teal with a small G after its name. Every
 other knob and pad is the preset's (BT saves it), but HOLD and ARP (played, not saved).
 
-The same places on every synth: pad 1 KNOBS, 2 RANGE and (0.6; pad 3 before) 16 TAP TEMPO (from the third tap), the
-general ones white. Changing synth is SEQ PLAY / SEQ REC (0.6: pad 16 SYNTH is gone). **Pad 3** (0.6) is one more function
-of each synth's own, that no other pad or button has: J-106 TOUCH, J-MINI, J-CZ1 and J-DX7 VIBRATO, J-PRO UNISON, J-FISA
-and J-OBX CHORUS, J-C80 LAYER, J-B3 DRIVE, J-BEAT LONG, J-8 KEY FOLLOW. RANGE steps 32' 16' 8' 4';
-on J-106 16' 8' 4', on J-8 16' 8' 4' 2'. LFO TRIG is pad 13 on J-106, J-MINI and J-C80. LFO WAVE steps SINE, SAW, SQUARE,
-S&H and its LED's brightness says which: pad 15 on J-MINI, J-PRO, J-C80 and J-OBX (there SINE, SQUARE, S&H), 14 on
-J-DX7, 12 on J-8. The rest are in the synth's colour, full (its sound's switches) or light (the modulation, the
-registrations, the LFO ..). A pad switches, a knob sets an amount. A pad that switches something off and on again (GLIDE,
-VIBRATO, J-MINI OSC 3, VIB ON, PERC, CHORUS, J-PRO B LO FREQ, J-B3 DRIVE, J-OBX NOISE and TRACK, J-DX7 TREMOLO) puts back the value the preset
-had; after another preset is loaded, its default. KNOBS (0.3.1) lights in the colour of the page shown (FX its own),
-on J-106 always blue; on PADS in the synth's colour.
+The same places on every synth: pad 2 RANGE and (0.6; pad 3 before) 16 TAP TEMPO, the others the synth's own. Changing
+synth is SEQ PLAY / SEQ REC (0.6: pad 16 SYNTH is gone). **Pads 1 and 3** (0.6) are functions of each synth that no other
+pad or button has:
+
+| Pad | J-106 | J-MINI | J-PRO | J-FISA | J-C80 | J-CZ1 | J-B3 | J-BEAT | J-8 | J-DX7 | J-OBX |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | HPF | DRIVE | MONO | TREMOLO | TREMOLO | CHORUS | TREMOLO | SNAP | CHORUS | MOD TIME | GLIDE |
+| 3 | TOUCH | VIBRATO | UNISON | CHORUS | LAYER | VIBRATO | DRIVE | LONG | KEY FOLLOW | VIBRATO | CHORUS |
+
+**The pads' light** (0.6) says what each one has: a function that is on or off, dark or full; one with two options or more
+that are all "on", even steps of light in the order the pad steps them, from the least to full (two: least, full; three:
+least, middle, full); one with an OFF among them, dark there and the rest in steps; of a group you choose one from (the
+waves, the registrations), the one chosen full, the others dark. J-BEAT's drums are always lit and flash on the hit. All of
+a synth's pads are its one colour; only **TAP** is red, always at full.
+
+**TAP** (0.6) works as a button: a soft tap and a hard one count alike, from the moment the finger comes down, one a press,
+whatever MENU > VELO says. From the third tap it sets the tempo, the average of the last four, to the nearest BPM (40 to
+240).
+
+RANGE steps 32' 16' 8' 4'; on J-106 16' 8' 4', on J-8 16' 8' 4' 2'. LFO TRIG is pad 13 on J-106, J-MINI and J-C80. LFO
+WAVE steps SINE, SAW, SQUARE, S&H: pad 15 on J-MINI, J-PRO, J-C80 and J-OBX (there SINE, SQUARE, S&H), 14 on J-DX7, 12 on
+J-8. A pad switches, a knob sets an amount. A pad that switches something off and on again (GLIDE, VIBRATO,
+TREMOLO, CHORUS, DRIVE, J-MINI OSC 3, VIB ON, PERC, J-PRO B LO FREQ, J-OBX NOISE and TRACK) puts back the value the preset
+had; after another preset is loaded, its default.
 
 **The FX page** is the same on every synth but its first knob (0.6: LEVEL is its last knob on all of them):
 
@@ -142,7 +154,7 @@ The tables below show each synth's own two pages; the third is the FX page above
 | VCF | FREQ | RES | ENV | KYBD | VCF LFO | HPF | LFO RATE | LFO DELAY |
 | DCO | DCO LFO | PWM | SUB | NOISE | INSERT | PORTA | TUNE (G) | - |
 
-Pads: 1 KNOBS, 2 RANGE, 3 TOUCH, 4 PULSE, 5 SAW, 6 PWM, 7 ENV +/-, 8 VCA, 9 CHORUS OFF, 10 CHORUS I, 11 CHORUS II, 12 CHORUS I+II, 13 LFO TRIG, 14 GLIDE (PORTA's time), 15 UNISON, 16 TAP
+Pads: 1 HPF (0, the bass boost -> 1, flat -> 2 -> 3), 2 RANGE, 3 TOUCH, 4 PULSE, 5 SAW, 6 PWM, 7 ENV +/-, 8 VCA, 9 CHORUS OFF, 10 CHORUS I, 11 CHORUS II, 12 CHORUS I+II, 13 LFO TRIG, 14 GLIDE (PORTA's time), 15 UNISON, 16 TAP
 
 TOUCH (0.6) switches the keys' velocity: dark, every key plays alike, as on the Juno-106 (the factory setting); lit, they
 answer to the touch, with the curve J-106 last had in MENU > VELO since the keyboard was switched on, else HARD. It is
@@ -155,7 +167,7 @@ MENU > VELO's setting, the keyboard's, not the preset's: no asterisk, kept when 
 | OSC | OSC 2 WAVE | LFO DELAY | PULSE WIDTH | DETUNE | OSC 2 LEVEL | OSC 3 LEVEL | GLIDE | MIXER DRIVE |
 | FILTER | CUTOFF | EMPHASIS | CONTOUR | LFO > FILTER | LFO RATE | LFO > PITCH | TUNE (G) | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 VIBRATO (LFO > PITCH on / off, its depth kept), 4 SAW, 5 TRI, 6 SQR, 7 PULSE (OSC 1's wave), 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 LEGATO, 13 LFO TRIG, 14 OSC 3 (on / off, its level kept), 15 LFO WAVE, 16 TAP. OSC 2 WAVE (K1) moves its wave only (SAW TRI SQR PLS), the interval stays the pads'
+Pads: 1 DRIVE (the mixer's, OSC K8, on / off, its amount kept), 2 RANGE, 3 VIBRATO (LFO > PITCH on / off, its depth kept), 4 SAW, 5 TRI, 6 SQR, 7 PULSE (OSC 1's wave), 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 LEGATO, 13 LFO TRIG, 14 OSC 3 (on / off, its level kept), 15 LFO WAVE, 16 TAP. OSC 2 WAVE (K1) moves its wave only (SAW TRI SQR PLS), the interval stays the pads'
 
 #### J-PRO
 
@@ -164,7 +176,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 VIBRATO (LFO > PITCH on / off, its depth kept), 4 SAW,
 | OSC | LFO DELAY | UNI DETUNE | OSC B TUNE | OSC B LEVEL | PULSE WIDTH | GLIDE | TUNE (G) | INSERT |
 | MOD+FLT | CUTOFF | RESONANCE | FILTER ENV | POLY MOD | LFO > AMP | LFO RATE | LFO > PITCH | LFO > FILTER |
 
-Pads: 1 KNOBS, 2 RANGE, 3 UNISON, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 GLIDE, 15 LFO WAVE, 16 TAP
+Pads: 1 MONO (POLY <-> LEGATO), 2 RANGE, 3 UNISON, 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 GLIDE, 15 LFO WAVE, 16 TAP
 
 POLY MOD's three pads choose where it goes; the lit one tapped again changes its source: PM>FREQ and PM>PW oscillator B
 or the filter envelope, PM>FILT oscillator B or ALL (B and the envelope together, to the filter and to A's pitch). Its
@@ -178,7 +190,7 @@ heard with UNISON on.
 | VOICES | SPREAD | SUB 16' | BODY 8' 4' | TOP | PERCUSSION | KEY CLICK | DRIVE | INSERT |
 | VIBRATO | VIB DEPTH | VIB RATE | ROTARY (0.4) | VIB DELAY | CHORUS | REVERB | TREMOLO | GLIDE |
 
-Pads: 1 KNOBS, 2 RANGE, 3 CHORUS, 4 VIB ON, 5 PERC, 6 ROTARY, 7 BASS, 8 SOLO, 9 GARAGE, 10 SKA, 11 SURF, 12 PSYCH, 13 BRIGHT, 14 DEEP, 15 MELLOW, 16 TAP
+Pads: 1 TREMOLO (LFO > AMP on / off, its depth kept), 2 RANGE, 3 CHORUS, 4 VIB ON, 5 PERC, 6 ROTARY, 7 BASS, 8 SOLO, 9 GARAGE, 10 SKA, 11 SURF, 12 PSYCH, 13 BRIGHT, 14 DEEP, 15 MELLOW, 16 TAP
 
 The eight combo registrations are all on pads (0.3); each puts SUB, BODY and TOP back to 0. ROTARY steps OFF, SLOW, FAST.
 BASS plays an octave down, one note at a time.
@@ -190,7 +202,7 @@ BASS plays an octave down, one note at a time.
 | LAYERS | CHORUS | LFO DELAY | DETUNE II | BALANCE | PULSE WIDTH | PWM | TREMOLO | GLIDE |
 | FILTER | BRILLIANCE | RESONANCE | HPF | INITIAL LVL | ATTACK LVL | LFO RATE | LFO > PITCH | LFO > FILTER |
 
-Pads: 1 KNOBS, 2 RANGE, 3 LAYER (I alone -> II alone -> I+II, the sound's own BALANCE), 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 UNISON, 11 CHORUS (on / off, K1's amount kept), 12 MONO (POLY <-> LEGATO), 13 LFO TRIG, 14 GLIDE, 15 LFO WAVE, 16 TAP (the layers' balance: K4)
+Pads: 1 TREMOLO (LFO > AMP on / off, its depth kept), 2 RANGE, 3 LAYER (I alone -> II alone -> I+II, the sound's own BALANCE), 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 UNISON, 11 CHORUS (on / off, K1's amount kept), 12 MONO (POLY <-> LEGATO), 13 LFO TRIG, 14 GLIDE, 15 LFO WAVE, 16 TAP (the layers' balance: K4)
 
 #### J-CZ1 (0.4, a new engine in 0.6)
 
@@ -199,7 +211,7 @@ Pads: 1 KNOBS, 2 RANGE, 3 LAYER (I alone -> II alone -> I+II, the sound's own BA
 | DCO | WAVE 2 | DCW | DCW ENV | DETUNE | LINE 2 WAVE | LINE 2 PITCH | LINE 2 LEVEL | CHORUS |
 | ENV | DCW ATTACK | DCW DECAY | DCW SUSTAIN | DCW RELEASE | DCW KEY FLW | VIB DEPTH | LFO RATE | LFO DELAY |
 
-Pads: 1 KNOBS, 2 RANGE, 3 VIBRATO (VIB DEPTH on / off, its value kept), 4-11 WAVE 1 (SAW, SQUARE, PULSE, DOUBLE SINE, SAW-PULSE, RES SAW, RES TRI, RES TRAP), 12 RING/NOISE (line 2: MIX -> RING -> NOISE), 13 UNISON, 14 GLIDE, 15 DCW ENV (lit: the DCW envelope is its own, the ENV page's four knobs; dark: it follows the faders), 16 TAP. The GLIDE pad's time has no knob
+Pads: 1 CHORUS (DCO K8, on / off, its amount kept), 2 RANGE, 3 VIBRATO (VIB DEPTH on / off, its value kept), 4-11 WAVE 1 (SAW, SQUARE, PULSE, DOUBLE SINE, SAW-PULSE, RES SAW, RES TRI, RES TRAP), 12 RING/NOISE (line 2: MIX -> RING -> NOISE), 13 UNISON, 14 GLIDE, 15 DCW ENV (full: the DCW envelope is its own, the ENV page's four knobs; least: it follows the faders), 16 TAP. The GLIDE pad's time has no knob
 
 0.6: the waves, the DCW bend, the envelopes' curves, ring and noise modulation follow the arithmetic of the 1980s
 phase-distortion instruments' sound chip (after the description in MAME's `upd933.cpp`, see [CREDITS.md](CREDITS.md)).
@@ -217,7 +229,7 @@ and FOLD still sound but have no knob.
 | BARS | REGISTRATION | SUB 16' 5' | BODY 8' 4' | TOP | PERCUSSION | KEY CLICK | DRIVE | INSERT |
 | ROTARY | ROTARY | VIB DEPTH | VIB RATE | CHORUS | REVERB | TREMOLO | SPREAD | TUNE (G) |
 
-Pads: 1 KNOBS, 2 RANGE, 3 DRIVE (the amplifier's, BARS K7, on / off, its amount kept), 4 PERC, 5 ROTARY, 6 BASS, 7 VIB ON, 8-14 registrations (FULL, GOSPEL, BLUES, JAZZ, ROCK, SMOOTH, FLUTE), 15 CHORUS, 16 TAP
+Pads: 1 TREMOLO (LFO > AMP on / off, its depth kept), 2 RANGE, 3 DRIVE (the amplifier's, BARS K7, on / off, its amount kept), 4 PERC, 5 ROTARY, 6 BASS, 7 VIB ON, 8-14 registrations (FULL, GOSPEL, BLUES, JAZZ, ROCK, SMOOTH, FLUTE), 15 CHORUS, 16 TAP
 
 #### J-BEAT (0.5)
 
@@ -228,7 +240,7 @@ The keys play the General MIDI drum map, the kick on the first C. No patterns, n
 | KIT | KIT | TUNE | TONE | DECAY | SNAP | ACCENT | KICK | DRIVE |
 | MIX | KICK | SNARE | CLAP | HAT CL | HAT OP | TOM | RIM | BELL |
 
-Pads: 1 KNOBS, 2 RANGE, 3 LONG, 4-15 KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, TOM L, TOM M, TOM H, BELL/CYM (the kit's own: a cowbell or a cymbal), KICK 2, SNARE 2, 16 TAP
+Pads: 1 SNAP (KIT K5 at its top, on / off: more wires, stick and noise in every hit; played, not saved, as LONG), 2 RANGE, 3 LONG, 4-15 KICK, SNARE, CLAP, RIM, HAT CL, HAT OP, TOM L, TOM M, TOM H, BELL/CYM (the kit's own: a cowbell or a cymbal), KICK 2, SNARE 2, 16 TAP
 
 LONG (0.6; SEQ PLAY before) makes every drum ring longer (DECAY about 3 points up) while it is lit. Like SEQ's functions it is played,
 not saved: no asterisk, and another preset turns it off.
@@ -245,7 +257,7 @@ on the faders.
 | VCO | VCO MOD LFO | VCO MOD ENV-1 | CROSS MOD | VCO-2 TUNE | VCO-2 FINE | SOURCE MIX | PULSE WIDTH | LFO RATE |
 | VCF | CUTOFF | RESONANCE | VCF ENV | HPF | ENV-1 ATTACK | ENV-1 DECAY | ENV-1 SUSTAIN | ENV-1 RELEASE |
 
-Pads: 1 KNOBS, 2 RANGE (VCO-1's: 16' 8' 4' 2'), 3 KEY FOLLOW (the VCF opens up the keyboard: OFF, 33 %, 67 %, 100 %, 120 %), 4 V1 WAVE (TRIANGLE, SAW, PULSE, SQUARE), 5 V2 WAVE (SINE, SAW, PULSE, NOISE), 6 V2 MODE (NORMAL, SYNC, LOW FREQ), 7 MOD DEST (VCO 1+2, VCO-1, VCO-2), 8 PW MODE (MANUAL, LFO, ENV-1), 9 24 DB (lit 24 dB, dark 12 dB), 10 VCF ENV (ENV-2, ENV-1, ENV-1 INV, then ENV-2 with ENV-1 inverted), 11 VCF LFO (OFF, 1-4), 12 LFO WAVE, 13 LFO DLY (OFF, 0.25 s, 1 s, 2.5 s), 14 ASSIGN (POLY, UNISON, SOLO), 15 GLIDE (OFF, FAST, MID, SLOW), 16 TAP
+Pads: 1 CHORUS (its amount: fader 4 of the FX bank), 2 RANGE (VCO-1's: 16' 8' 4' 2'), 3 KEY FOLLOW (the VCF opens up the keyboard: OFF, 33 %, 67 %, 100 %, 120 %), 4 V1 WAVE (TRIANGLE, SAW, PULSE, SQUARE), 5 V2 WAVE (SINE, SAW, PULSE, NOISE), 6 V2 MODE (NORMAL, SYNC, LOW FREQ), 7 MOD DEST (VCO 1+2, VCO-1, VCO-2), 8 PW MODE (MANUAL, LFO, ENV-1), 9 24 DB (full 24 dB, least 12 dB), 10 VCF ENV (ENV-2, ENV-1, ENV-1 INV, then ENV-2 with ENV-1 inverted), 11 VCF LFO (OFF, 1-4), 12 LFO WAVE, 13 LFO DLY (OFF, 0.25 s, 1 s, 2.5 s), 14 ASSIGN (POLY, UNISON, SOLO), 15 GLIDE (OFF, FAST, MID, SLOW), 16 TAP
 
 VCO MOD LFO and VCO MOD ENV-1 bend the pitch of the VCOs MOD DEST picks. CROSS MOD bends VCO-1's pitch with VCO-2.
 VCO-2 TUNE is in semitones against VCO-1 (-24 to +24) and VCO-2 FINE in cents; in SYNC VCO-2 restarts with VCO-1, in LOW
@@ -263,7 +275,7 @@ program it operator by operator.
 | FM | ALGORITHM | FEEDBACK | TIMBRE | MOD RATIO | MOD TIME | VEL SENS | DETUNE | GLIDE |
 | ENV | ATTACK | DECAY | RELEASE | VIBRATO | LFO RATE | LFO DELAY | LFO > TIMBRE | CHORUS |
 
-Pads: 1 KNOBS, 2 RANGE, 3 VIBRATO (ENV K4 on / off, its depth kept), 4-9 OP 1 .. OP 6 (each operator on / off: bright a carrier, half a modulator, dark off), 10 MONO (POLY <-> LEGATO), 11 UNISON, 12 GLIDE, 13 CHORUS, 14 LFO WAVE, 15 TREMOLO, 16 TAP
+Pads: 1 MOD TIME (the modulators' envelopes, FM K5: NORMAL, the sound's own -> LONG, the brightness stays -> SHORT, it dies at once), 2 RANGE, 3 VIBRATO (ENV K4 on / off, its depth kept), 4-9 OP 1 .. OP 6 (each operator on / off; the message says CARRIER or MODULATOR), 10 MONO (POLY <-> LEGATO), 11 UNISON, 12 GLIDE, 13 CHORUS, 14 LFO WAVE, 15 TREMOLO, 16 TAP
 
 ALGORITHM (1 to 32) is how the operators are wired. TIMBRE is the level of all the modulators (darker, brighter; the
 middle is the patch's), MOD RATIO moves their ratios by whole steps, MOD TIME makes their envelopes shorter or longer, VEL
@@ -281,7 +293,7 @@ beside the faders'. The voices are never quite alike in pitch and cutoff.
 | OSC | OSC 2 FREQ | DETUNE | PULSE WIDTH | PWM | MIX 1-2 | LFO RATE | LFO > PITCH | GLIDE |
 | FILTER | CUTOFF | RESONANCE | FILTER ENV | LFO > FILTER | F-ATTACK | F-DECAY | F-SUSTAIN | F-RELEASE |
 
-Pads: 1 KNOBS, 2 RANGE, 3 CHORUS (its amount: fader 4 of the FX bank), 4 1 SAW, 5 1 PULSE, 6 2 SAW, 7 2 PULSE (each oscillator's waves on / off; both: mixed, neither: a triangle), 8 SYNC (oscillator 2 restarts with oscillator 1), 9 F-ENV (the filter envelope to oscillator 2's pitch: OFF, +12, +24, +36 semitones), 10 NOISE, 11 4 POLE, 12 TRACK (the filter follows the keyboard), 13 UNISON, 14 LFO OSC (the oscillators the vibrato and PWM reach: 1+2, 1, 2), 15 LFO WAVE (SINE, SQUARE, S&H), 16 TAP
+Pads: 1 GLIDE (its time: OSC K8), 2 RANGE, 3 CHORUS (its amount: fader 4 of the FX bank), 4 1 SAW, 5 1 PULSE, 6 2 SAW, 7 2 PULSE (each oscillator's waves on / off; both: mixed, neither: a triangle), 8 SYNC (oscillator 2 restarts with oscillator 1), 9 F-ENV (the filter envelope to oscillator 2's pitch: OFF, +12, +24, +36 semitones), 10 NOISE, 11 4 POLE (full 4 POLE, least 2 POLE), 12 TRACK (the filter follows the keyboard), 13 UNISON, 14 LFO OSC (the oscillators the vibrato and PWM reach: 1+2, 1, 2), 15 LFO WAVE (SINE, SQUARE, S&H), 16 TAP
 
 OSC 2 FREQ is -24 to +36 semitones over oscillator 1; with SYNC and F-ENV on, the filter envelope sweeps it. FILTER ENV
 is signed: below 0 the envelope closes the filter.

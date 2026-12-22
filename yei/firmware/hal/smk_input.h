@@ -99,6 +99,10 @@ static const uint8_t SMK_WHITE_NOTE[SMK_NPAD] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 1
 static volatile uint8_t smk_pad_jr;     /* Jr-106 (ui_input.c jr106.c): the pads are switches, a hit goes to smk_pad_hits */
 static volatile uint16_t smk_pad_hits;  /* .. bit p: pad p was hit (the UI reads and clears it) */
 static volatile uint16_t smk_pad_fn;    /* .. bit p: pad p is a function button (smk__pad_fn), the others drums: jr_poll */
+static volatile uint8_t smk_pad_tap;    /* .. 1 + the pad that is TAP now, 0 none (jr_poll) */
+static volatile uint32_t smk_tap_ms[4]; /* .. when each of its presses came (fm1_ms), smk_tap_n of them (jr_poll takes them) */
+static volatile uint8_t smk_tap_n;
+static volatile uint32_t fm1_ms;        /* (core.h's) */
 static volatile uint8_t smk_k1_jr;      /* Jr-106: K1 is a Jr-106 knob, not the virtual MASTER */
 static volatile uint8_t smk_pad_grid;   /* set by the UI: pads as a step grid, white key w on pad w (1-8 top row) */
 #define SMK_PAD_OF_WHITE(w) (smk_pad_grid ? (w) : (w) < 8u ? (w) + 8u : (w) - 8u)   /* white key 0..15 -> hardware pad */
@@ -479,12 +483,29 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
 #define SMK_FN_DN 3u              /* samples (2.4 ms apart); SMK_PAD_PEAKN's: never before the drums' detector */
 #define SMK_FN_UP 12u
 #define SMK_FN_LOCK 38u
+/* TAP (0.6, JJ: "as a button"): the same, with a lower threshold for a soft tap (not just after a release: the rubber
+ * springs back), and the time of the press: when the pressure left the rest (base + SMK_TAP_AT, over the noise), so a soft
+ * tap, that takes longer to the threshold, a hard one and a bouncy landing count from the same moment, and the tempo does
+ * not depend on them nor on when the screen's loop looks. A finger that rested on the pad for longer (SMK_TAP_AGO): from
+ * the threshold */
+#define SMK_TAP_AT 24u
+#define SMK_TAP_ON 64u
+#define SMK_TAP_AGO 28u           /* samples: 67 ms */
+#define SMK_TAP_GAP 8u            /* samples at rest that end a touch (a landing's bounce: fewer) */
+#define SMK_TAP_SPR 62u           /* samples after a release with the others' threshold: 150 ms */
 static void smk__pad_fn(uint32_t p, uint32_t raw, uint32_t base)
 {
-    uint32_t st = fm1_in.fn_st[p], down = st & 0x80u;
+    static uint8_t age, gap, spr;                     /* (TAP: samples since the touch, at rest since, SMK_TAP_SPR's) */
+    uint32_t st = fm1_in.fn_st[p], down = st & 0x80u, tap = p + 1u == smk_pad_tap, on = SMK_FN_ON;
     if (fm1_in.fn_lock[p])
         fm1_in.fn_lock[p]--;
-    if (down ? raw >= base + SMK_FN_OFF : raw <= base + SMK_FN_ON) {
+    if (tap) {
+        gap = raw > base + SMK_TAP_AT ? 0u : gap < 255u ? (uint8_t)(gap + 1u) : 255u;
+        age = gap >= SMK_TAP_GAP || (!age && gap) ? 0u : age < 255u ? (uint8_t)(age + 1u) : 255u;
+        spr = down ? SMK_TAP_SPR : spr ? (uint8_t)(spr - 1u) : 0u;
+        on = spr ? SMK_FN_ON : SMK_TAP_ON;
+    }
+    if (down ? raw >= base + SMK_FN_OFF : raw <= base + on) {
         fm1_in.fn_st[p] = (uint8_t)down;
         return;
     }
@@ -492,8 +513,11 @@ static void smk__pad_fn(uint32_t p, uint32_t raw, uint32_t base)
         st = down ^ 0x80u;
         if (st && !fm1_in.fn_lock[p]) {
             fm1_in.fn_lock[p] = SMK_FN_LOCK;
-            if (smk_pad_jr)
+            if (smk_pad_jr) {
                 smk_pad_hits |= (uint16_t)(1u << p & smk_pad_fn);
+                if (tap && smk_tap_n < 4u)
+                    smk_tap_ms[smk_tap_n++] = fm1_ms - (age > SMK_TAP_AGO ? SMK_FN_DN : age) * 12u / 5u;   /* (2.4 ms) */
+            }
         }
     }
     fm1_in.fn_st[p] = (uint8_t)st;

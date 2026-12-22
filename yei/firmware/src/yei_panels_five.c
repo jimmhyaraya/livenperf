@@ -7,12 +7,13 @@
  *            MOD+FLT: CUTOFF, RESONANCE, FILTER ENV (signed), POLY MOD (amount), LFO > AMP (0.3: the route is the PM
  *                     pads'), LFO RATE, LFO > PITCH, LFO > FILTER
  *            FX:      J-106's
- *   PADS     KNOBS RANGE UNISON (0.6; SEQ PLAY up to 0.5: P_VOICE UNISON <-> POLY, mono presets LEGATO; its spread is
+ *   PADS     MONO (0.6: POLY <-> LEGATO) RANGE UNISON (0.6; SEQ PLAY up to 0.5: P_VOICE UNISON <-> as before; its spread is
  *            OSC K2's) | A SAW, A PULSE (A's wave), SYNC (A synced to B) | B SAW, B TRI, B PULSE (B's wave),
  *            B LO FREQ (B as a slow triangle, an LFO for POLY MOD, not heard; again: B's wave before) |
  *            PM>FREQ PM>PW PM>FILT: POLY MOD's destination. Its source: FREQ and PW take the filter envelope or B, the lit
  *            one pressed again swaps them (E>A <-> B>A, E>PW <-> B>PW); FILT is B (B>FL), pressed again B to the filter
- *            and the envelope and B to A's pitch (ALL), and back. The amount is K4 of MOD+FLT (0 = no POLY MOD) |
+ *            and the envelope and B to A's pitch (ALL), and back; the pad chosen is lit, the least on its first source,
+ *            full on the other, the two others dark. The amount is K4 of MOD+FLT (0 = no POLY MOD) |
  *            GLIDE (on / off, the time on OSC K6 kept) | LFO WAVE (SINE SAW SQUARE S&H) | (TAP: the framework's)
  *   SEQ      vibrato (LFO > PITCH at least 3), a switch */
 #include "yei_panels_common.h"
@@ -23,9 +24,7 @@
 #define YF_COL1 0xEEF1u   /* #eadc88 */
 #define YF_COLFX 0xDE06u   /* #dcc230 */
 #define YF_COLLFO 0xF757u   /* #f3ebbc */
-#define YF_PA 0xFFD900u          /* Yei 0.3 (ux-pads-0.3 section 4): the synth's pads full, POLY MOD and the LFO light */
-#define YF_PL 0xFFEE8Cu
-#define YF_PC 0xFF9E26u          /* (the FX page's KNOBS colour, as before) */
+#define YF_PA 0xFFD900u          /* the synth's pads */
 
 static ypn_keep_t yf_wb;                         /* B's wave before LO FREQ + 1 (this load's, YEI-P-13; SAW) */
 
@@ -38,6 +37,9 @@ static void yfive_press(int p)
     if (ypn_common_pad(t, p, -1))
         return;
     switch (p) {
+    case 0:
+        ypn_mono(t);
+        break;
     case 2:
         ypn_unison(t);
         break;
@@ -96,14 +98,15 @@ static int yfive_lit(int p)
     if (c >= 0)
         return c;
     switch (p) {
+    case 0: return ypn_mono_on(t);
     case 2: return t->p[P_VOICE] == V_UNISON;
     case 3: return !(wa & 1);
     case 4: return (wa & 1) != 0;
     case 5: return (wa & 2) != 0;
     case 6: case 7: case 8: case 9: return wb == p - 6;
-    case 10: return rt == PMR_EA || rt == PMR_BA || rt == PMR_ALL;
-    case 11: return rt == PMR_EPW || rt == PMR_BPW;
-    case 12: return rt == PMR_BFL || rt == PMR_ALL;
+    case 10: return rt == PMR_BA ? ypn_step(0, 2) : rt == PMR_EA;   /* (the first source the least, the other full) */
+    case 11: return rt == PMR_BPW ? ypn_step(0, 2) : rt == PMR_EPW;
+    case 12: return rt == PMR_BFL ? ypn_step(0, 2) : rt == PMR_ALL;
     case 13: return t->p[P_GLIDE] != 0;
     case 14: return ypn_lwave_lit(t);
     default: return 0;
@@ -129,19 +132,19 @@ const yei_panel_t YEI_PFIVE = {
         {"OSC", YF_COL0, {{"DLY", "LFO DELAY", P_LFADE, 0, YF_COLLFO}, {"UNI", "UNI DETUNE", P_DETUNE, 0, 0},
                            {"TNB", "OSC B TUNE", P_E2, 1, 0}, {"MXB", "OSC B LEVEL", P_E3, 0, 0},
                            {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0},
-                           {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"INS", "INSERT", P_ITYPE, 1, YF_COLFX}}, YF_PA},
+                           {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"INS", "INSERT", P_ITYPE, 1, YF_COLFX}}},
         {"MOD+FLT", YF_COL1, {{"CUT", "CUTOFF", P_E6, 0, 0}, {"RES", "RESONANCE", P_E7, 0, 0},
                                {"ENV", "FILTER ENV", P_ED_FLT, 2, 0}, {"PM", "POLY MOD", P_E4, 0, 0},
                                {"TRM", "LFO > AMP", P_LD_AMP, 0, YF_COLLFO}, {"RTE", "LFO RATE", P_LRATE, 0, YF_COLLFO},
                                {"VIB", "LFO > PITCH", P_LD_PIT, 0, YF_COLLFO},
-                               {"MOD", "LFO > FILTER", P_LD_FLT, 0, YF_COLLFO}}, YF_PL},
-        YEI_FX_PAGE_C(YF_COLFX, YF_PC),
+                               {"MOD", "LFO > FILTER", P_LD_FLT, 0, YF_COLLFO}}},
+        YEI_FX_PAGE_C(YF_COLFX),
     },
     .pad = {
-        {"KNOBS", YEI_PAD_PERF, "KNOB"}, {"RANGE", YEI_PAD_PERF, "RNG"}, {"UNISON", YF_PA, "UNI"}, {"A SAW", YF_PA},
+        {"MONO", YF_PA, "MON"}, {"RANGE", YF_PA, "RNG"}, {"UNISON", YF_PA, "UNI"}, {"A SAW", YF_PA},
         {"A PULSE", YF_PA, "A PLS"}, {"SYNC", YF_PA}, {"B SAW", YF_PA}, {"B TRI", YF_PA}, {"B PULSE", YF_PA, "B PLS"},
-        {"B LO FREQ", YF_PA, "B LO FRQ"}, {"PM>FREQ", YF_PL, "PM> FRQ"}, {"PM>PW", YF_PL, "PM> PW"},
-        {"PM>FILT", YF_PL, "PM> FILT"}, {"GLIDE", YF_PA, "GLID"}, {"LFO WAVE", YF_PL}, YEI_PAD_FREE,
+        {"B LO FREQ", YF_PA, "B LO FRQ"}, {"PM>FREQ", YF_PA, "PM> FRQ"}, {"PM>PW", YF_PA, "PM> PW"},
+        {"PM>FILT", YF_PA, "PM> FILT"}, {"GLIDE", YF_PA, "GLID"}, {"LFO WAVE", YF_PA}, YEI_PAD_FREE,
     },
     .pad_press = yfive_press,
     .pad_lit = yfive_lit,

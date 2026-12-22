@@ -396,16 +396,16 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
     if (strcmp(pn->pg[2].name, "FX") || pn->pg[2].k[2].param != P_REV || pn->pg[2].k[5].param != P_DLY ||
         pn->pg[2].k[6].param != P_DIST)
         FAIL("panel: page 3 is not the FX page (REV K3, DLY K6, DRV K7: jr106.c's FX faders)");
-    if (pn->pad[15].name || strcmp(pn->pad[0].name, "KNOBS") || strcmp(pn->pad[1].name, "RANGE"))
-        FAIL("panel: pads 1 2 16 (KNOBS, RANGE, the framework's)");
-    for (p = 2; p < 15; p++)
+    if (pn->pad[15].name || strcmp(pn->pad[0].name, "CHORUS") || strcmp(pn->pad[1].name, "RANGE"))
+        FAIL("panel: pads 1 2 16 (CHORUS since 0.6, RANGE, the framework's)");
+    for (p = 0; p < 15; p++)
         if (!pn->pad[p].name || strlen(pn->pad[p].name) > 10u || tm(pn->pad[p].name) || !pn->pad[p].col)
             FAIL("panel: pad %d: name / colour", p + 1);
     host_tracks_init();
     host_preset(t, E, 0);
     song.sel = 0;
     for (pi = 0; pi < en->npresets; pi++)
-        for (p = 1; p < 15; p++) {
+        for (p = 0; p < 15; p++) {
             int16_t was[P_COUNT];
             int lit0, lit1, c, changed = 0, rounds = 0;
             load(t, E, pi);
