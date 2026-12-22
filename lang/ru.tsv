@@ -659,3 +659,5 @@ SELECT T1, T2 OR T3	ВЫБЕРИТЕ T1, T2 ИЛИ T3	?
 PEDAL@KEY	ПЕДАЛЬ	?
 SUSTAIN@KEY	SUSTAIN	?
 NEXT BANK	СЛЕДУЮЩИЙ БАНК | СЛЕД. БАНК	?
+COPIED TO USB	СКОПИРОВАНО НА USB	?
+USB COPY FAILED, CARD OK	ОШИБКА КОПИИ НА USB, КАРТА OK	?

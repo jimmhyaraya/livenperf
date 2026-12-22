@@ -659,3 +659,5 @@ SELECT T1, T2 OR T3	T1/T2/T3を選択	?
 PEDAL@KEY	ペダル	?
 SUSTAIN@KEY	サステイン	?
 NEXT BANK	次のバンク	?
+COPIED TO USB	USBにコピーしました	?
+USB COPY FAILED, CARD OK	USBコピー失敗、カードはOK	?

@@ -659,3 +659,5 @@ SELECT T1, T2 OR T3	请选择 T1, T2 或 T3	?
 PEDAL@KEY	踏板	?
 SUSTAIN@KEY	延音	?
 NEXT BANK	下一音色组	?
+COPIED TO USB	已复制到 USB	?
+USB COPY FAILED, CARD OK	USB 复制失败, 存储卡正常	?

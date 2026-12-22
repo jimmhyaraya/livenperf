@@ -659,3 +659,5 @@ SELECT T1, T2 OR T3	1:466	a controller with its own HOME and SAVE (Port)
 PEDAL@KEY	1:70	GLO > MIDI OPTIONS: the key of a controller's pedal
 SUSTAIN@KEY	0:74	GLO > MIDI OPTIONS: the key of a controller's pedal
 NEXT BANK	0:74	GLO > MIDI OPTIONS: the key of a controller's pedal
+COPIED TO USB	1:466	white message bar, one line, centred
+USB COPY FAILED, CARD OK	1:466	white message bar, one line, centred
