@@ -1,6 +1,5 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-<!-- BORRADOR 2.2. Esta página normalmente la genera tools/navmap desde el firmware en ejecución (aquí la 2.0.1). El panel 1 se dibujó a mano según la especificación interna de navegación 2.1; sus textos de arriba están actualizados para la navegación 2.2 (cuatro páginas de listas), el dibujo no: regenerarlo con tools/navmap desde el emulador 2.2 y recapturar todas las pantallas (2.2-CAP). El panel 2 mantiene el grafo de la 2.0.1 con sus textos actualizados. -->
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mapa de navegación de LIVEnPERF</title><style>
 :root { --bg:#f4f4f1; --paper:#fff; --fg:#1b1b1d; --dim:#5d5d63; --rule:#dcdcd6; --accent:#2f6fdf; --cl:#f2f2ee; --clb:#c9c9c2;
@@ -47,17 +46,16 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 </style></head><body>
 <header><h1>Anexo: mapa de navegación</h1><p>Todas las pantallas de LIVEnPERF y el botón que lleva de una a otra · <a href="../es/">Volver al manual</a> · <a href="index.html">English</a></p></header>
 <div class="txt"><h2>Cómo leerlo</h2>
-<p>Cada cuadro es una pantalla del firmware (firmware 2.2, modo REH, el banco de fábrica MYATUN). Cada flecha es un botón: <span class="btn">HOME</span> es un toque, <b>HOME hold 3 s</b> es mantenerlo tres segundos. El texto de abajo describe el árbol de la 2.2; el dibujo del panel 1 aún se está rehaciendo para la 2.2<!-- 2.2-CHECK: redibujar el panel 1 desde el firmware 2.2 (tools/navmap) y quitar esta frase -->.</p>
+<p>Cada cuadro es una pantalla del firmware (firmware 2.5, modo REH, el banco de fábrica MYATUN). Cada flecha es un botón: <span class="btn">HOME</span> es un toque, <b>HOME hold 3 s</b> es mantenerlo tres segundos. Desde la 2.5 SELECT pasa las páginas en todas las pantallas (K2 y &lt; &gt; en el SMK-37).</p>
 <ul class="g">
 <li><b>Cualquier pantalla en REH</b> (óvalo azul): desde cualquier pantalla, los botones EDIT, ENV, LFO, FX, SEL, ARP y GLO abren sus páginas, sobre el preset elegido; SEQ abre la batería (GROOVE, sobre el groove propio del banco); <span class="btn">HOME</span> vuelve a donde se estaba; mantener HOME 3 s pasa a SHOW.</li>
 <li><b>El árbol tiene tres niveles.</b> El nivel 0 es ESCENARIO (STAGE). <span class="btn">SAVE</span> en ESCENARIO abre siempre el nivel 1 en <b>BANK PRESETS 1/4</b> (presets del banco: sus 16 presets), con el cursor en el preset que suena; <span class="btn">SAVE</span> de nuevo lo edita (sus páginas EDIT). <span class="btn">SELECT</span> pasa las cuatro páginas de listas: <b>BANK PRESETS 1/4</b>, <b>BANKS 2/4</b> (los bancos guardados), <b>ALL PRESETS 3/4</b> (todos los presets) y <b>BANK ORDER 4/4</b> (el orden de los bancos para un show). <span class="btn">SAVE</span> sobre un banco de BANKS lo carga y abre el nivel 2, las páginas del banco: BANK, NAME, DRUMS, LAYER, MIX; HOME vuelve a BANKS. <span class="btn">HOME</span> sube un nivel, <span class="btn">SAVE</span> baja uno. Las páginas del preset, la batería y las páginas GLO no son niveles: cada una se abre con su botón desde cualquier lugar, y HOME vuelve. Una pequeña cabeza de micrófono arriba a la izquierda de cada pantalla, la marca de LIVEnPERF, muestra el nivel en que se está. La rueda SELECT ya no recorre los niveles.</li>
 <li><b>Los ajustes del equipo</b> son páginas GLO como las demás: DEVICE SETUP, LIGHTS + AUDIO e INFO. No hay un menú aparte.</li>
-<li>Un recuadro con título agrupa páginas hermanas: en las cuatro listas las pasa <b>SELECT</b>; en las demás, <b>PRESETS</b>: PRESETS + es la página siguiente y PRESETS − la anterior.<!-- 2.2-CHECK: confirmar que PRESETS sigue pasando las páginas del banco y del preset en la 2.2 --></li>
+<li>Un recuadro con título agrupa páginas hermanas: en las cuatro listas las pasa <b>SELECT</b>; en las demás, <b>PRESETS</b>: SELECT + es la página siguiente y SELECT − la anterior.</li>
 <li>No se dibujan los botones que actúan sin cambiar de pantalla. En ESCENARIO: <b>PRESETS</b> elige el preset (los tres primeros pasos seguidos: el siguiente, en letra grande; el cuarto: la lista), <b>SELECT</b> cambia el banco en REH (primero con la pregunta <b>NOT SAVED</b> si el banco tiene cambios), <b>ALGORITHM</b> fija el tempo, <span class="btn">ENV</span> / <span class="btn">LFO</span> y <span class="btn">EDIT</span> / <span class="btn">GLO</span> banco anterior / siguiente en SHOW, <span class="btn">REC</span> tap tempo, <span class="btn">PLAY</span>. En las listas, PRESETS recorre las filas y SELECT cambia de página (BANK PRESETS, BANKS, ALL PRESETS, BANK ORDER). En las demás páginas <b>ALGORITHM</b> gira como la KNOB 1 de la página; en las listas, PUT IN BANK, LAYER, MIX, KIT y PEDAL / REMOTE MAP no hace nada. En cualquier lugar: mantener <span class="btn">SAVE</span> 1 s guarda el banco. PUT IN BANK se abre desde ALL PRESETS con SAVE.</li>
 </ul></div>
 <div class="tools">Zoom: <button data-z="fit">Ajustar</button><button data-z="0.5">50 %</button><button data-z="1">100 %</button></div>
 <div class="txt"><h2>1. Escenario, listas, bancos y Show</h2></div>
-<!-- 2.2-CAP: dibujo del panel 1 (in English for the recapture team) (whole SVG below): redraw for 2.2 with tools/navmap from the 2.2 emulator. Level 1 = BANK PRESETS 1/4, BANKS 2/4, ALL PRESETS 3/4, BANK ORDER 4/4, joined by SELECT (today the drawing shows PRESETS 1/3, BANKS 2/3, BANK LIST 3/3 joined by PRESETS +/−); SAVE on STAGE goes to BANK PRESETS; SAVE on BANK PRESETS goes to the preset's EDIT pages; SAVE on ALL PRESETS goes to PUT IN BANK; SAVE on BANKS goes to BANK, NAME, DRUMS, LAYER, MIX (PLACES leaves this row), HOME back to BANKS; SHOW BANK LIST becomes SHOW BANK ORDER; "HOME: back to PRESETS" under PUT IN BANK becomes ALL PRESETS -->
 <div class="map"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1760 1460" width="1760" height="1460" class="navmap" role="img">
 <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
 <g class="cl"><rect x="40" y="40" width="260" height="254" rx="14"/><text x="54" y="63">Nivel 0 · ESCENARIO (REH)</text></g>
@@ -79,13 +77,13 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <g class="nd" id="n_BANK_LIST"><rect x="706" y="450" width="180" height="206" rx="8"/><text x="796.0" y="467">BANK ORDER 4/4</text><image href="img/setlist.png" x="709" y="474" width="174" height="174"/></g>
 <g class="nd" id="n_PUT_IN_BANK"><rect x="1100" y="450" width="180" height="206" rx="8"/><text x="1190.0" y="467">PUT IN BANK</text><image href="img/put_on.png" x="1103" y="474" width="174" height="174"/></g>
 <path class="ed" d="M236,530 L378,530" marker-end="url(#ah)"/>
-<g class="lb"><rect x="269.8" y="505" width="74.4" height="20" rx="4"/><text x="307" y="519.5">PRESETS +</text></g>
+<g class="lb"><rect x="269.8" y="505" width="74.4" height="20" rx="4"/><text x="307" y="519.5">SELECT +</text></g>
 <path class="ed" d="M562,530 L704,530" marker-end="url(#ah)"/>
-<g class="lb"><rect x="595.8" y="505" width="74.4" height="20" rx="4"/><text x="633" y="519.5">PRESETS +</text></g>
+<g class="lb"><rect x="595.8" y="505" width="74.4" height="20" rx="4"/><text x="633" y="519.5">SELECT +</text></g>
 <path class="ed" d="M378,590 L238,590" marker-end="url(#ah)"/>
-<g class="lb"><rect x="269.8" y="595" width="74.4" height="20" rx="4"/><text x="307" y="609.5">PRESETS −</text></g>
+<g class="lb"><rect x="269.8" y="595" width="74.4" height="20" rx="4"/><text x="307" y="609.5">SELECT −</text></g>
 <path class="ed" d="M704,590 L564,590" marker-end="url(#ah)"/>
-<g class="lb"><rect x="595.8" y="595" width="74.4" height="20" rx="4"/><text x="633" y="609.5">PRESETS −</text></g>
+<g class="lb"><rect x="595.8" y="595" width="74.4" height="20" rx="4"/><text x="633" y="609.5">SELECT −</text></g>
 <path class="ed" d="M110,282 L110,448" marker-end="url(#ah)"/>
 <g class="lb"><rect x="90.8" y="330" width="38.4" height="20" rx="4"/><text x="110" y="344.5">SAVE</text></g>
 <path class="ed" d="M180,448 L180,284" marker-end="url(#ah)"/>
@@ -97,43 +95,42 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <g class="nd" id="n_PLACES"><rect x="54" y="830" width="180" height="206" rx="8"/><text x="144.0" y="847">BANK PRESETS 1/4</text><image href="img/sounds.png" x="57" y="854" width="174" height="174"/></g>
 <g class="nd" id="n_BANK"><rect x="334" y="830" width="180" height="206" rx="8"/><text x="424.0" y="847">BANK 1/5</text><image href="img/song.png" x="337" y="854" width="174" height="174"/></g>
 <path class="ed" d="M236,933 L332,933" marker-end="url(#ah)"/>
-<g class="lb"><rect x="246.8" y="903" width="74.4" height="20" rx="4"/><text x="284" y="917.5">PRESETS +</text></g>
+<g class="lb"><rect x="246.8" y="903" width="74.4" height="20" rx="4"/><text x="284" y="917.5">SELECT +</text></g>
 <g class="nd" id="n_NAME"><rect x="614" y="830" width="180" height="206" rx="8"/><text x="704.0" y="847">NAME 2/5</text><image href="img/name.png" x="617" y="854" width="174" height="174"/></g>
 <path class="ed" d="M516,933 L612,933" marker-end="url(#ah)"/>
-<g class="lb"><rect x="526.8" y="903" width="74.4" height="20" rx="4"/><text x="564" y="917.5">PRESETS +</text></g>
+<g class="lb"><rect x="526.8" y="903" width="74.4" height="20" rx="4"/><text x="564" y="917.5">SELECT +</text></g>
 <g class="nd" id="n_DRUMS"><rect x="894" y="830" width="180" height="206" rx="8"/><text x="984.0" y="847">DRUMS 3/5</text><image href="img/drums.png" x="897" y="854" width="174" height="174"/></g>
 <path class="ed" d="M796,933 L892,933" marker-end="url(#ah)"/>
-<g class="lb"><rect x="806.8" y="903" width="74.4" height="20" rx="4"/><text x="844" y="917.5">PRESETS +</text></g>
+<g class="lb"><rect x="806.8" y="903" width="74.4" height="20" rx="4"/><text x="844" y="917.5">SELECT +</text></g>
 <g class="nd" id="n_LAYER"><rect x="1174" y="830" width="180" height="206" rx="8"/><text x="1264.0" y="847">LAYER 4/5</text><image href="img/layer.png" x="1177" y="854" width="174" height="174"/></g>
 <path class="ed" d="M1076,933 L1172,933" marker-end="url(#ah)"/>
-<g class="lb"><rect x="1086.8" y="903" width="74.4" height="20" rx="4"/><text x="1124" y="917.5">PRESETS +</text></g>
+<g class="lb"><rect x="1086.8" y="903" width="74.4" height="20" rx="4"/><text x="1124" y="917.5">SELECT +</text></g>
 <g class="nd" id="n_MIX"><rect x="1454" y="830" width="180" height="206" rx="8"/><text x="1544.0" y="847">MIX 5/5</text><image href="img/mix.png" x="1457" y="854" width="174" height="174"/></g>
 <path class="ed" d="M1356,933 L1452,933" marker-end="url(#ah)"/>
-<g class="lb"><rect x="1366.8" y="903" width="74.4" height="20" rx="4"/><text x="1404" y="917.5">PRESETS +</text></g>
+<g class="lb"><rect x="1366.8" y="903" width="74.4" height="20" rx="4"/><text x="1404" y="917.5">SELECT +</text></g>
 <path class="ed" d="M450,658 L450,740 L144,740 L144,828" marker-end="url(#ah)"/>
 <g class="lb"><rect x="280.8" y="730" width="38.4" height="20" rx="4"/><text x="300" y="744.5">SAVE</text></g>
 <path class="ed" d="M520,828 L520,658" marker-end="url(#ah)"/>
 <g class="lb"><rect x="500.8" y="750" width="38.4" height="20" rx="4"/><text x="520" y="764.5">HOME</text></g>
 <g class="cl"><rect x="40" y="1150" width="1160" height="280" rx="14"/><text x="54" y="1173">La batería (SEQ desde cualquier lugar)</text></g>
-<g class="nd" id="n_GROOVE"><rect x="54" y="1200" width="180" height="206" rx="8"/><text x="144.0" y="1217">GROOVE</text><image href="img/groove.png" x="57" y="1224" width="174" height="174"/></g><!-- 2.2-CAP: nav/img/groove.png, GROOVE 1/4 -->
-<g class="nd" id="n_GRID"><rect x="334" y="1200" width="180" height="206" rx="8"/><text x="424.0" y="1217">GRID</text><image href="img/grid.png" x="337" y="1224" width="174" height="174"/></g><!-- 2.2-CAP: nav/img/grid.png, GRID 2/4 -->
+<g class="nd" id="n_GROOVE"><rect x="54" y="1200" width="180" height="206" rx="8"/><text x="144.0" y="1217">GROOVE</text><image href="img/groove.png" x="57" y="1224" width="174" height="174"/></g>
+<g class="nd" id="n_GRID"><rect x="334" y="1200" width="180" height="206" rx="8"/><text x="424.0" y="1217">GRID</text><image href="img/grid.png" x="337" y="1224" width="174" height="174"/></g>
 <path class="ed" d="M236,1303 L332,1303" marker-end="url(#ah)"/>
-<g class="lb"><rect x="246.8" y="1273" width="74.4" height="20" rx="4"/><text x="284" y="1287.5">PRESETS +</text></g>
-<g class="nd" id="n_KIT"><rect x="614" y="1200" width="180" height="206" rx="8"/><text x="704.0" y="1217">KIT</text><image href="img/kit.png" x="617" y="1224" width="174" height="174"/></g><!-- 2.2-CAP: nav/img/kit.png, KIT 3/4 -->
+<g class="lb"><rect x="246.8" y="1273" width="74.4" height="20" rx="4"/><text x="284" y="1287.5">SELECT +</text></g>
+<g class="nd" id="n_KIT"><rect x="614" y="1200" width="180" height="206" rx="8"/><text x="704.0" y="1217">KIT</text><image href="img/kit.png" x="617" y="1224" width="174" height="174"/></g>
 <path class="ed" d="M516,1303 L612,1303" marker-end="url(#ah)"/>
-<g class="lb"><rect x="526.8" y="1273" width="74.4" height="20" rx="4"/><text x="564" y="1287.5">PRESETS +</text></g>
-<g class="nd" id="n_DRUM"><rect x="894" y="1200" width="180" height="206" rx="8"/><text x="984.0" y="1217">DRUM</text><image href="img/drum.png" x="897" y="1224" width="174" height="174"/></g><!-- 2.2-CAP: nav/img/drum.png, DRUM 4/4 -->
+<g class="lb"><rect x="526.8" y="1273" width="74.4" height="20" rx="4"/><text x="564" y="1287.5">SELECT +</text></g>
+<g class="nd" id="n_DRUM"><rect x="894" y="1200" width="180" height="206" rx="8"/><text x="984.0" y="1217">DRUM</text><image href="img/drum.png" x="897" y="1224" width="174" height="174"/></g>
 <path class="ed" d="M796,1303 L892,1303" marker-end="url(#ah)"/>
-<g class="lb"><rect x="806.8" y="1273" width="74.4" height="20" rx="4"/><text x="844" y="1287.5">PRESETS +</text></g>
+<g class="lb"><rect x="806.8" y="1273" width="74.4" height="20" rx="4"/><text x="844" y="1287.5">SELECT +</text></g>
 <path class="ed" d="M930,1038 L930,1110 L144,1110 L144,1198" marker-end="url(#ah)"/>
 <g class="lb"><rect x="492.0" y="1100" width="96.0" height="20" rx="4"/><text x="540" y="1114.5">SAVE (ENTER)</text></g>
 <g class="note hub"><rect x="1240" y="1160" width="500" height="96" rx="35"/><text x="1490.0" y="1191">Cualquier pantalla en REH</text><text x="1490.0" y="1212" class="sm">SEQ: batería · EDIT ENV LFO FX SEL ARP: páginas del preset</text><text x="1490.0" y="1233" class="sm">GLO: páginas GLO · HOME: vuelve a donde se estaba</text></g>
 <g class="note fam"><rect x="1240" y="1280" width="500" height="70" rx="35"/><text x="1490.0" y="1311">Páginas del preset</text><text x="1490.0" y="1332" class="sm">EDIT ENV LFO FX SEL ARP (panel 2)</text></g>
 <g class="note famg"><rect x="1240" y="1370" width="500" height="70" rx="35"/><text x="1490.0" y="1401">Páginas GLO</text><text x="1490.0" y="1422" class="sm">todo el equipo (panel 2)</text></g>
 </svg></div>
-<div class="txt"><h2>2. Páginas del preset y páginas GLO</h2><p>Cada fila se abre con su botón desde cualquier pantalla en REH, sobre el preset elegido; EDIT también se abre desde BANK PRESETS (SAVE). HOME en cualquiera de ellas vuelve a donde se estaba<!-- 2.2-CHECK: adónde va HOME desde las páginas del preset y GLO (2.0.1: sube a SOUNDS, o a ESCENARIO) -->.</p></div>
-<!-- 2.2-CAP: panel 2 drawing: the row notes say "PRESETS +" turns the preset pages; confirm with Core that this is unchanged in 2.2 (SELECT now turns the list pages) before regenerating -->
-<div class="map"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2960 1952" width="2960" height="1952" class="navmap" role="img">
+<div class="txt"><h2>2. Páginas del preset y páginas GLO</h2><p>Cada fila se abre con su botón desde cualquier pantalla en REH, sobre el preset elegido; EDIT también se abre desde BANK PRESETS (SAVE). HOME en cualquiera de ellas vuelve a donde se estaba.</p></div>
+<div class="map"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3210 1952" width="3210" height="1952" class="navmap" role="img">
 <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker></defs>
 <g class="cl"><rect x="6" y="10" width="2948" height="262" rx="14"/><text x="20" y="36">EDIT · el preset</text></g>
 <g class="lb"><rect x="20" y="133.0" width="52.8" height="22" rx="4"/><text x="46.4" y="148.0">EDIT</text></g>
@@ -145,14 +142,14 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <g class="nd"><rect x="670" y="46" width="180" height="206" rx="8"/><text x="760.0" y="63">VOICE</text><image href="img/voice.png" x="673" y="70" width="174" height="174"/></g>
 <path class="ed" d="M850,149.0 L918,149.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="920" y="46" width="180" height="206" rx="8"/><text x="1010.0" y="63">VOICE 2</text><image href="img/voice_2.png" x="923" y="70" width="174" height="174"/></g>
-<text class="rownote" x="193.6" y="36">Cada flecha: EDIT otra vez o PRESETS +.  PRESETS − retrocede.  HOME: vuelve a donde se estaba.  EDIT FILTER (después de EDIT 2): solo ANALOG.</text>
+<text class="rownote" x="193.6" y="36">Cada flecha: EDIT otra vez o SELECT +.  SELECT − retrocede.  HOME: vuelve a donde se estaba.  EDIT FILTER (después de EDIT 2): solo ANALOG.</text>
 <g class="cl"><rect x="6" y="286" width="2948" height="262" rx="14"/><text x="20" y="312">ENV</text></g>
 <g class="lb"><rect x="20" y="409.0" width="45.6" height="22" rx="4"/><text x="42.8" y="424.0">ENV</text></g>
 <path class="ed" d="M67.6,420.0 L166,420.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="170" y="322" width="180" height="206" rx="8"/><text x="260.0" y="339">ENV</text><image href="img/env.png" x="173" y="346" width="174" height="174"/></g>
 <path class="ed" d="M350,425.0 L418,425.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="420" y="322" width="180" height="206" rx="8"/><text x="510.0" y="339">ENV TO</text><image href="img/env_dest.png" x="423" y="346" width="174" height="174"/></g>
-<text class="rownote" x="170" y="312">Cada flecha: ENV otra vez o PRESETS +.  PRESETS − retrocede.  HOME: vuelve a donde se estaba.</text>
+<text class="rownote" x="170" y="312">Cada flecha: ENV otra vez o SELECT +.  SELECT − retrocede.  HOME: vuelve a donde se estaba.</text>
 <g class="cl"><rect x="6" y="562" width="2948" height="262" rx="14"/><text x="20" y="588">LFO</text></g>
 <g class="lb"><rect x="20" y="685.0" width="45.6" height="22" rx="4"/><text x="42.8" y="700.0">LFO</text></g>
 <path class="ed" d="M67.6,696.0 L166,696.0" marker-end="url(#ah2)"/>
@@ -161,7 +158,7 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <g class="nd"><rect x="420" y="598" width="180" height="206" rx="8"/><text x="510.0" y="615">LFO SYNC</text><image href="img/lfo_2.png" x="423" y="622" width="174" height="174"/></g>
 <path class="ed" d="M600,701.0 L668,701.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="670" y="598" width="180" height="206" rx="8"/><text x="760.0" y="615">LFO TO</text><image href="img/lfo_dest.png" x="673" y="622" width="174" height="174"/></g>
-<text class="rownote" x="170" y="588">Cada flecha: LFO otra vez o PRESETS +.  PRESETS − retrocede.  HOME: vuelve a donde se estaba.</text>
+<text class="rownote" x="170" y="588">Cada flecha: LFO otra vez o SELECT +.  SELECT − retrocede.  HOME: vuelve a donde se estaba.</text>
 <g class="cl"><rect x="6" y="838" width="2948" height="262" rx="14"/><text x="20" y="864">FX</text></g>
 <g class="lb"><rect x="20" y="961.0" width="38.4" height="22" rx="4"/><text x="39.2" y="976.0">FX</text></g>
 <path class="ed" d="M60.4,972.0 L166,972.0" marker-end="url(#ah2)"/>
@@ -178,14 +175,14 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <g class="nd"><rect x="1420" y="874" width="180" height="206" rx="8"/><text x="1510.0" y="891">DLY</text><image href="img/dly.png" x="1423" y="898" width="174" height="174"/></g>
 <path class="ed" d="M1600,977.0 L1668,977.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="1670" y="874" width="180" height="206" rx="8"/><text x="1760.0" y="891">REV/CHO</text><image href="img/rev_cho.png" x="1673" y="898" width="174" height="174"/></g>
-<text class="rownote" x="170" y="864">Cada flecha: FX otra vez o PRESETS +.  PRESETS − retrocede.  HOME: vuelve a donde se estaba.</text>
+<text class="rownote" x="170" y="864">Cada flecha: FX otra vez o SELECT +.  SELECT − retrocede.  HOME: vuelve a donde se estaba.</text>
 <g class="cl"><rect x="6" y="1114" width="2948" height="262" rx="14"/><text x="20" y="1140">SEL (tonalidad, escala)</text></g>
 <g class="lb"><rect x="20" y="1237.0" width="45.6" height="22" rx="4"/><text x="42.8" y="1252.0">SEL</text></g>
 <path class="ed" d="M67.6,1248.0 L166,1248.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="170" y="1150" width="180" height="206" rx="8"/><text x="260.0" y="1167">SEL</text><image href="img/sel.png" x="173" y="1174" width="174" height="174"/></g>
 <path class="ed" d="M350,1253.0 L418,1253.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="420" y="1150" width="180" height="206" rx="8"/><text x="510.0" y="1167">SEL 2</text><image href="img/sel_2.png" x="423" y="1174" width="174" height="174"/></g>
-<text class="rownote" x="260.79999999999995" y="1140">Cada flecha: SEL otra vez o PRESETS +.  PRESETS − retrocede.  HOME: vuelve a donde se estaba.</text>
+<text class="rownote" x="260.79999999999995" y="1140">Cada flecha: SEL otra vez o SELECT +.  SELECT − retrocede.  HOME: vuelve a donde se estaba.</text>
 <g class="cl"><rect x="6" y="1390" width="2948" height="262" rx="14"/><text x="20" y="1416">ARP</text></g>
 <g class="lb"><rect x="20" y="1513.0" width="45.6" height="22" rx="4"/><text x="42.8" y="1528.0">ARP</text></g>
 <path class="ed" d="M67.6,1524.0 L166,1524.0" marker-end="url(#ah2)"/>
@@ -196,8 +193,8 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <g class="nd"><rect x="670" y="1426" width="180" height="206" rx="8"/><text x="760.0" y="1443">ARP PAT</text><image href="img/arp_pat.png" x="673" y="1450" width="174" height="174"/></g>
 <path class="ed" d="M850,1529.0 L918,1529.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="920" y="1426" width="180" height="206" rx="8"/><text x="1010.0" y="1443">PAT BANK</text><image href="img/pat_bank.png" x="923" y="1450" width="174" height="174"/></g>
-<text class="rownote" x="170" y="1416">Cada flecha: ARP otra vez o PRESETS +.  PRESETS − retrocede.  HOME: vuelve a donde se estaba.</text>
-<g class="cl"><rect x="6" y="1666" width="2948" height="262" rx="14"/><text x="20" y="1692">GLO · todo el equipo</text></g>
+<text class="rownote" x="170" y="1416">Cada flecha: ARP otra vez o SELECT +.  SELECT − retrocede.  HOME: vuelve a donde se estaba.</text>
+<g class="cl"><rect x="6" y="1666" width="3114" height="262" rx="14"/><text x="20" y="1692">GLO · todo el equipo</text></g>
 <g class="lb"><rect x="20" y="1789.0" width="45.6" height="22" rx="4"/><text x="42.8" y="1804.0">GLO</text></g>
 <path class="ed" d="M67.6,1800.0 L166,1800.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="170" y="1702" width="180" height="206" rx="8"/><text x="260.0" y="1719">CLICK + SYNC</text><image href="img/global.png" x="173" y="1726" width="174" height="174"/></g>
@@ -221,7 +218,9 @@ footer { padding: 24px 16px 48px; color: var(--dim); font-size: .88rem; border-t
 <g class="nd"><rect x="2420" y="1702" width="180" height="206" rx="8"/><text x="2510.0" y="1719">LIGHTS + AUDIO</text><image href="img/setup_2.png" x="2423" y="1726" width="174" height="174"/></g>
 <path class="ed" d="M2600,1805.0 L2668,1805.0" marker-end="url(#ah2)"/>
 <g class="nd"><rect x="2670" y="1702" width="180" height="206" rx="8"/><text x="2760.0" y="1719">INFO</text><image href="img/info.png" x="2673" y="1726" width="174" height="174"/></g>
-<text class="rownote" x="232.0" y="1692">Cada flecha: GLO otra vez o PRESETS +.  PRESETS − retrocede.  HOME: vuelve a donde se estaba.</text>
+<path class="ed" d="M2850,1805.0 L2918,1805.0" marker-end="url(#ah2)"/>
+<g class="nd"><rect x="2920" y="1702" width="180" height="206" rx="8"/><text x="3010.0" y="1719">LANGUAGE</text><image href="img/language.png" x="2923" y="1726" width="174" height="174"/></g>
+<text class="rownote" x="232.0" y="1692">Cada flecha: GLO otra vez o SELECT +.  SELECT − retrocede.  HOME: vuelve a donde se estaba.</text>
 </svg></div>
 <footer>LIVEnPERF por Jimmhy Araya, basado en SLOOP (isod89) y Felucca (Leo Kuroshita, Hügelton Instruments) · <a href="https://www.gnu.org/licenses/gpl-3.0.html"><span class="nw">GPL-3.0</span></a> · <a href="https://github.com/jimmhyaraya/livenperf">Código fuente</a><br><span class="nw">M-VAVE</span> y <span class="nw">FM-1</span> son marcas de sus respectivos dueños. LIVEnPERF no está afiliado ni respaldado por ellos.</footer>
 <script>
