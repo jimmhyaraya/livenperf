@@ -296,7 +296,7 @@ static void check_screen(void)
         if (!ok)
             viol("PICK", sg, "STAGE: the mic not drawn unlit at the top left");
     }
-    if (!lnp_stage && !ui.menu) {
+    if (!lnp_stage && !ui.menu && !lnp_kq) {                /* (2.5: a kit's question: its own screen) */
         if (!lnp_view_foot_now())
             viol("FOOT", sg, "no footer drawn");
         else if (!lnp_view.title[0] && !on_glo())
@@ -442,6 +442,7 @@ static void flash_who(char *b, size_t n)
         }
 }
 #if QA_V20_CONTRACT
+static uint8_t qa_kpg0;                                    /* a kit's own page (KIT SOUND / MORE) before the action */
 static uint32_t qa_place0;                                 /* lnp_place before the action (2.0's SELECT check) */
 #endif
 static int knob_act(uint32_t a)                            /* KNOB 1..4, and ALGORITHM: KNOB 1's off STAGE (2.0.1, Jim
@@ -468,7 +469,7 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
     skey(k1, sizeof k1);
     act_name(a, an);
     snprintf(sg, sizeof sg, "%s @ %s", an, sg0);
-    sub1 = lnp_spk || lnp_pon_on() || lnp_usub_on() || lnp_lconf || lnp_urn_on() || lnp_ask;
+    sub1 = lnp_spk || lnp_pon_on() || lnp_usub_on() || lnp_lconf || lnp_urn_on() || lnp_ask || lnp_kq;   /* (2.5: a kit's question) */
     if (lnp_show && a != A_HOME3 && !ask0)
         viol("SHOW", sg, "entered SHOW with %s", an);
     /* flash */
@@ -479,6 +480,9 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
         if (!strcmp(who, "AUTOSAVE "))
             ok = 1;                                        /* (SLOOP's working-state autosave, 2.5 s idle, 20 s apart:
                                                          * in the background, whatever the last action) */
+        if (!strcmp(who, "SETTINGS ") && knob_act(a) && drum0 && strstr(k0, "DRUM|DRUM"))
+            ok = 1;                                        /* (2.4: DRUM's TUNE / DECAY, the draft row of the kits' table
+                                                         * kept with the settings; the bank's own stays until SAVE) */
         if (!ok)
             viol("FLASH", sg, "%u flash writes [%s] (msg: %s)", s1.fl - s0->fl, who, msg_log);
         {
@@ -494,7 +498,8 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
                 changed |= 1u << k;
         if (gone && !(arm0 && save_act(a)) && a != A_SAVE2 && !arm_act(a))
             viol("ERASE", sg, "song(s) %x erased without a second SAVE (msg: %s)", gone, msg_log);
-        if (arm_act(a) && strstr(arm_msg, "AGAIN")) {      /* a question armed, then another control: it must be gone */
+        if (arm_act(a) && !arm0 && strstr(arm_msg, "AGAIN")) {   /* (arm0: asked before: the first SAVE answered it) */
+                                                             /* a question armed, then another control: it must be gone */
             char who[120];
             flash_who(who, sizeof who);
             if (gone || (s1.fl != s0->fl && strcmp(who, "AUTOSAVE ")) || s1.users != s0->users || s1.user_crc != s0->user_crc ||
@@ -520,7 +525,8 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
     /* HOME */
 #if QA_V21_CONTRACT
     if (a == A_HOME && !sub0 && !stage0 && !glo0) {
-        if (lv0 == 1u ? !lnp_stage : lv0 == 2u ? lv1 != 1u : !(lnp_stage || lv1 < lv0))
+        if (qa_kpg0 ? lnp_kpg != 0 || strncmp(k1, "KIT|", 4) :   /* (2.5: from a kit's own page back to KIT) */
+            lv0 == 1u ? !lnp_stage : lv0 == 2u ? lv1 != 1u : !(lnp_stage || lv1 < lv0))
             viol("HOMELV", sg, "HOME (2.1): level %u -> %u (%s)", lv0, lv1, k1);
     } else
 #endif
@@ -549,7 +555,9 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
     if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_PRESET && !sub0) {   /* (2.1: no level: the bank, the rows, nothing) */
         size_t t0 = strcspn(k0, "|");
         if (stage0 ? !lnp_stage
-                   : lv0 == 1u ? lv1 != 1u || (QA_LIST_ROWS == EN_PRESET && strncmp(k0, k1, t0 + 1u)) : strcmp(k0, k1) != 0)
+                   : lv0 == 1u ? lv1 != 1u || (QA_LIST_ROWS == EN_PRESET && strncmp(k0, k1, t0 + 1u))
+                   : glo0 ? lnp_stage || cur_page()->fam != FAM_GLO   /* (2.3: GLO's pages, as SELECT; never out of GLO) */
+                          : strcmp(k0, k1) != 0)
             viol("PRESLV", sg, "PRESETS (2.1) on %s: %s", stage0 ? "STAGE" : lv0 == 1u ? "a list" : "a page", k1);
     } else
 #endif
@@ -582,7 +590,7 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
 #if QA_V20_CONTRACT
     /* 2.0: SELECT on STAGE = the previous / next sound (lnp_sound_step: stops at the ends), the tempo untouched;
      * ALGORITHM = the tempo (lnp_tempo_step), the sound untouched */
-    if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_SELECT && stage0 && !lnp_ask && !nosong0) {
+    if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_SELECT && stage0 && !lnp_ask && !lnp_kq && !nosong0) {
         int d = EDET[(a - A_ENC0) % 4u] > 0 ? 1 : -1;
         uint32_t n = lnp_nsounds(), p0 = qa_place0 < 16u ? lnp_list_pos(qa_place0) : LNP_NONE;
         int end = p0 == LNP_NONE ? n == 0u : d > 0 ? p0 + 1u >= n : p0 == 0u;
@@ -591,7 +599,7 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
         if ((uint32_t)song.g[G_BPM] != bpm0)
             viol("SELSND", sg, "SELECT on STAGE: the tempo changed %u -> %d", bpm0, song.g[G_BPM]);
     }
-    if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_ALGO && stage0 && !lnp_ask && !nosong0) {
+    if (a >= A_ENC0 && (a - A_ENC0) / 4u == EN_ALGO && stage0 && !lnp_ask && !lnp_kq && !nosong0) {
         int d = EDET[(a - A_ENC0) % 4u] > 0 ? 1 : -1;
         int32_t b = song.g[G_BPM];
         if ((uint32_t)b == bpm0 && !(d > 0 ? bpm0 >= (uint32_t)GP[G_BPM].max : bpm0 <= (uint32_t)GP[G_BPM].min))
@@ -618,7 +626,9 @@ static void check_action(uint32_t a, const char *k0, const snap_t *s0, uint32_t 
             viol("PAGEBTN", sg, "%s went to %s (msg %s)", an, k1, msg_log);
         (void)fam0;
     }
-    if (a == A_SEQ && !sub0 && !strstr(k1, "GROOVE") && !strstr(k1, "GRID"))   /* (GROOVES 1.x, GROOVE 2.0.1) */
+    if (a == A_SEQ && !sub0 && !strstr(k1, "GROOVE") && !strstr(k1, "GRID") &&   /* (GROOVES 1.x, GROOVE 2.0.1) */
+        !(drum0 && (!strncmp(k1, "KIT|", 4) || !strncmp(k1, "DRUM|", 5) || !strncmp(k1, "KIT ", 4))))   /* (2.3: SEQ walks GROOVE GRID
+                                                         * KIT DRUM; 2.5: in a kit, SOUND and MORE) */
         viol("SEQBTN", sg, "SEQ went to %s", k1);
     /* new cuts */
     /* dead */
@@ -680,13 +690,13 @@ static void expand(uint32_t ni)
             char k0[112];
             uint32_t lv0 = lv_now(), arm0 = ui.arm, ncut0 = lnp_ncut, i, bpm0 = (uint32_t)song.g[G_BPM];
             int from_stg = lnp_from_stg, fxb = lnp_fx_back != 0, glo0 = on_glo(), stage0 = lnp_stage, sp0 = song_page();
-            int sub0 = lnp_spk || lnp_pon_on() || lnp_usub_on() || lnp_lconf || lnp_urn_on() || lnp_ask;
+            int sub0 = lnp_spk || lnp_pon_on() || lnp_usub_on() || lnp_lconf || lnp_urn_on() || lnp_ask || lnp_kq;
             int drum0 = is_drum(TSEL) != 0, nosong0 = lnp_cur == LNP_NONE, play0 = song.playing;
             uint32_t fam0 = lnp_stage || ui.home ? 0xFFu : cur_page()->fam;
             alarm(20);
             snap(&s0);
 #if QA_V20_CONTRACT
-            qa_place0 = lnp_place;
+            qa_place0 = lnp_place, qa_kpg0 = lnp_kpg;
 #endif
             memcpy(nor0, nor, sizeof nor);
             skey(k0, sizeof k0);
@@ -745,7 +755,8 @@ static void home_paths(void)
                 alarm(120);
                 replay(pa, n);
 #if QA_V21_CONTRACT
-                snprintf(pre, sizeof pre, "fs%u fx%u rt%u", lnp_from_stg, lnp_fx_back != 0, lnp_ret);   /* (2.1: the origin) */
+                snprintf(pre, sizeof pre, "fs%u fx%u rt%u dp%u pd%u", lnp_from_stg, lnp_fx_back != 0, lnp_ret,
+                         lnp_dpre, lnp_pdr);             /* (2.1: the origin; 2.3, D6: the drums' own) */
 #else
                 snprintf(pre, sizeof pre, "fs%u fx%u", lnp_from_stg, lnp_fx_back != 0);
 #endif
