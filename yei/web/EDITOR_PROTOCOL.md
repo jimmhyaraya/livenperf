@@ -1243,9 +1243,28 @@ LIVEnPERF Yei Edition (an SMK-37 build: `firmware/src/yei_store.c`, `firmware/sr
 `yei/YEI-STORAGE.txt`). Any preset (factory included) can hold one edited sound, "the user's version of preset N", kept
 in flash and linked to N: the device loads it whenever N is opened, and "back to factory" deletes it. The < / > order
 of the presets is a separate table of preset numbers, set here (the web editor's drag and drop); moving a preset never
-breaks its link. A **preset number** is two 7-bit bytes, LSB first: 0..575 (the device has `YEI_NPRESETS` of them,
-`YEI_INFO` says how many; the key space is 576, 512 before J-C80's group E). Firmware without the Yei store (any other Felucca / Jr-106 build)
-answers none of these commands. A build without flash answers them with rc 2 for every write.
+breaks its link. A **preset number** is two 7-bit bytes, LSB first: 0..1023 since 0.6 (`YEI_INFO`
+says how many the device has, `YEI_NPRESETS`, and the key space; both 1024. Before: 512, 576, 832 in 0.5). Firmware without the Yei
+store (any other Felucca / Jr-106 build) answers none of these commands. A build without flash answers them with rc 2 for every write.
+
+The number is group × 64 + position (`firmware/src/yei_panel.h`, `YEI_GROUPS` in `jr106.c`). A record's engine must be its
+group's:
+
+| Numbers | Group | Synth | Presets | Engine |
+| --- | --- | --- | --- | --- |
+| 0..255 | A B C D | J-106 | 256 | 13 JUNO |
+| 256..319 | M | J-MINI | 24 | 14 LADDER |
+| 320..383 | P | J-PRO | 24 | 15 POLYMOD |
+| 384..447 | O | J-FISA | 24 | 7 WHEEL |
+| 448..511 | E | J-C80 | 24 | 16 DUAL |
+| 512..575 | U | J-FAV | 32 | any: `UP_GET` / `UP_PUT` slots 0..31, never a record here |
+| 576..639 | Z | J-CZ1 | 24 | 2 PHASE |
+| 640..703 | H | J-B3 | 24 | 17 TONE |
+| 704..767 | R | J-BEAT | 24 | 10 DRUM |
+| 768..831 | T | none (0.5's J-TAPE: reserved) | 0 | 18, empty |
+| 832..895 | J | J-8 | 64 | 20 JU8 |
+| 896..959 | X | J-OBX | 48 | 19 OBX |
+| 960..1023 | Q | J-DX7 | 64 | 12 FM6 |
 
 Records are the user presets' records (v2 above: engine, name 1..12 chars, P_COUNT × v14, the 16-step pattern, the
 kind byte and the category): `YEI_GET` / `YEI_PUT` have exactly `UP_GET` / `UP_PUT`'s shape with the slot byte replaced
@@ -1258,16 +1277,17 @@ was saved on the device's panel and still waits for silence is read back here as
 
 | cmd | Request args | Reply args |
 | --- | --- | --- |
-| 82 YEI_INFO | — | format (1), presets (2 bytes: `YEI_NPRESETS`), key space (2 bytes: 576), capacity (2 bytes: 128), edited (2 bytes: how many user's versions there are), custom order (0/1) |
+| 82 YEI_INFO | — | format (1), presets (2 bytes: `YEI_NPRESETS`), key space (2 bytes: 1024), capacity (2 bytes: 128), edited (2 bytes: how many user's versions there are), custom order (0/1) |
 | 83 YEI_ORDER_GET | start (2 bytes), count 1..64 | start (2 bytes), count, total (2 bytes: = presets), custom (0/1), count × preset (2 bytes). count is cut at 64 and at the end (start ≥ total: 0) |
-| 84 YEI_ORDER_SET | total (2 bytes, 0..presets), chunk 0..5, count 0..96, count × preset (2 bytes) | rc, chunk, in use (1 when this chunk completed the order: it is in use from now on) |
+| 84 YEI_ORDER_SET | total (2 bytes, 0..presets), chunk 0..10, count 0..96, count × preset (2 bytes) | rc, chunk, in use (1 when this chunk completed the order: it is in use from now on) |
 | 85 YEI_LIST | start (2 bytes: an index among the edited presets, in number order), count 1..32 | start (2 bytes), count, total (2 bytes: edited), count × (preset (2 bytes), engine, name string) |
 | 86 YEI_GET | preset (2 bytes) | preset (2 bytes), used (0/1), engine, name, P_COUNT × v14, 16 × (note, flags), kind [, 16 × hi], category (`UP_GET`'s; used 0: the same shape, all 0, name "") |
 | 87 YEI_PUT | preset (2 bytes), engine, name, P_COUNT × v14, 16 × (note, flags) [, kind, 16 × hi [, category]], or exactly as `YEI_GET` sends it (kind 0 then the category, no hi bytes) | preset (2 bytes), rc |
 | 88 YEI_RESET | preset (2 bytes) | preset (2 bytes), rc: back to factory (0 also when it had no user's version) |
 | 89 YEI_RESET_ALL | — | rc: every preset back to factory (the order stays) |
 
-rc: 0 ok, 1 arguments (a preset ≥ 576, a malformed record or frame, an order chunk out of turn, a duplicate or a preset
+rc: 0 ok, 1 arguments (a preset ≥ 1024, a malformed record or frame, for `YEI_PUT` also a number with no preset or an
+engine that is not the number's group's (the table above), an order chunk out of turn, a duplicate or a preset
 ≥ presets in the order), 2 flash (a write failed or the build has no store; nothing changed), 3 full (128 user's
 versions already: `YEI_PUT` of a preset without one), 4 the transport runs and does not stop in 100 ms (the device
 stops it first, as for `UP_PUT`).
@@ -1278,11 +1298,17 @@ moves only those to the front). `YEI_ORDER_SET` sends it in chunks of 96: chunk 
 entries; a chunk 0 again starts over), then 1, 2 .. in turn, each with min(96, total − 96 × chunk) entries. Each chunk
 is written to flash as it arrives; the new order is in use when its last chunk is written (`in use` 1) and not before:
 an abandoned transfer, a power cut or a chunk refused (rc 1, the transfer is dropped: send chunk 0 again) leaves the
-order that was in use. total 0 (chunk 0, count 0) is back to the natural order 0..presets−1. Each chunk is one flash
-write (allow 100 ms; a chunk that needs a sector erased: about 200 ms). 256 presets: 3 frames. Example, the order
+order that was in use. total 0 (chunk 0, count 0) is back to the natural order: the numbers in order,
+but J-MINI's and J-PRO's INIT (259, 324) as the last of their 24. Each chunk is one flash
+write (allow 100 ms; a chunk that needs a sector erased: about 200 ms). 256 numbers: 3 frames; all 1024: 11. Example, the order
 10, 3, 200 (the rest after it): `F0 7D 46 4C 54 03 00 00 03 0A 00 03 00 48 01 F7`.
 
 **Writes.** `YEI_PUT`, `YEI_RESET`, `YEI_RESET_ALL` and each `YEI_ORDER_SET` chunk append one 208-byte entry to the
 store (a few ms); now and then one also compacts a sector (one 4 KiB erase and up to 19 entries copied: about the cost of
 `UP_PUT`). The device does not reload the track: a `YEI_PUT` or `YEI_RESET` of the preset the device plays takes effect
 the next time it is opened (the EDITED tag follows at once).
+
+**The velocity settings** (MENU > VELO: CURVE, MIN, MAX, BEND of each synth) are not in these records and have no command
+of their own: they are bytes of the settings object (backup id 1), in rows 1 and 12 of its factory favourites
+(`firmware/src/yei_velo.h`, `yei/YEI-STORAGE.txt`). An editor that writes a settings backup back must keep those rows' bytes
+as they are.
