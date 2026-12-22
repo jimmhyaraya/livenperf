@@ -323,7 +323,7 @@ sends/TINE/delay f6c853976a54b71c
 sends/TINE/reverb 1ce7b6a078f7d4df
 sends/TINE/all 804b6ea68081a66f
 sends/TINE/dist 491243f718ebbe68
+song/4track_mix 5443dc6295df9d89
 slicer/gate/ANALOG_DARK_STR 1f570eb7fd382ca1
 slicer/stut/TINE_STAGE_EP a358778ae9b62b2b
-song/4track_mix 6b942059c8739326
-slicer/song_gate_stut d4667e1ac183d018
+slicer/song_gate_stut da7399d0fdb3050b
