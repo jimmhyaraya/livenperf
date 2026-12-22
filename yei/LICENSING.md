@@ -14,6 +14,7 @@ What the Yei Edition changed and added, with the date and where each part comes 
 | LADDER and POLYMOD (`firmware/src/eng_ladder.c`, `eng_polymod.c`), the COMBO tone (`firmware/engines/src/wt_combo.h`): from LIVEnPERF | GPL-3.0-only, (C) 2026 Jimmhy Araya | [LICENSE](LICENSE) |
 | `firmware/engines/src/eng_wheel.c`: Felucca-Engines' WHEEL (MIT, its notice kept) with the Yei Edition's COMBO additions (GPL-3.0-only); distributed here as GPL-3.0-only | GPL-3.0-only AND MIT | [LICENSE](LICENSE), [LICENSES/MIT-Felucca-Engines.txt](LICENSES/MIT-Felucca-Engines.txt) |
 | The LIVEnPERF splash and hub images (`tools/art/lnp-splash-240.png`, `docs/fmhub.png`): the project's own artwork | GPL-3.0-only, (C) 2026 Jimmhy Araya | [LICENSE](LICENSE) |
+| J-8's voice (`firmware/src/eng_ju8.c`, `ju8_tables.h`, `ju8_presets.h`, `tools/gen_ju8_tables.py`, `tools/gen_j8_presets.py`): a port of the voice engine, the tables and the 64 patches of [Mini-Ju08](https://github.com/eldontyrellcorp/Mini-Ju08) by Stephane Schmitz (`firmware/src/ju_dsp.c`, `ju_presets.h`, `tools/gen_ju_tables.py`), with the Yei Edition's changes (dated in [UPSTREAM-YEI.txt](UPSTREAM-YEI.txt)) | GPL-3.0-only, (C) 2026 Stephane Schmitz, (C) 2026 Jimmhy Araya | [LICENSE](LICENSE) |
 | Changes to Jr-106's and Felucca's files (marked "Yei Edition") | GPL-3.0-only, like the files they change | [LICENSE](LICENSE) |
 
 Product and model names of other makers that appear in upstream documents are trademarks of their owners; the

@@ -99,6 +99,7 @@ YEI_GONE(ENG_NOISE);
 #include "eng_polymod.c"        /* Yei Edition: POLYMOD (J-PRO), from LIVEnPERF; uses eng_ladder.c's lad4 */
 #include "eng_dual.c"           /* Yei Edition: DUAL (J-C80); uses eng_ladder.c's ladder_shape */
 #include "eng_tone.c"           /* Yei Edition 0.4: TONE (J-B3), WHEEL's organ under its own number */
+#include "eng_ju8.c"            /* Yei Edition: JU8 (J-8), the voice of Mini-Ju08 (GPL-3.0-only, Stephane Schmitz) */
 #define ENG_TONE_P (&ENG_TONE)
 #endif
 
@@ -149,6 +150,7 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_POLYMOD,                /* 15 (Yei Edition: ENGI_POLYMOD, J-PRO) */
     &ENG_DUAL,                   /* 16 (Yei Edition: ENGI_DUAL, J-C80) */
     &ENG_TONE,                   /* 17 (Yei Edition 0.4: ENGI_TONE, J-B3) */
+    &ENG_JU8,                    /* 18 (Yei Edition: ENGI_JU8, J-8) */
 #endif
 };
 
@@ -174,6 +176,11 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
     if (e == ENGI_TONE) {
         if (pi < NELEM(TONE_LV))
             p[P_LEVEL] = TONE_LV[pi];
+        return;
+    }
+    if (e == ENGI_JU8) {                        /* J-8: the rest of the patch (eng_ju8.c JU8_X) */
+        if (pi < NELEM(JU8_X))
+            ju8_preset_x(p, pi);
         return;
     }
     const yei_px_t *x = 0;
@@ -262,7 +269,7 @@ static const char *snd_missing(const track_t *t, uint32_t *code)
  * stores and the protocol hold them); only this table orders them */
 static const uint8_t ENGINE_ORDER[NENG_SHOWN] = {
 #if FELUCCA_JUNO
-    13, 14, 15, 7, 16, 2, 17, 10,   /* Yei Edition: J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80
+    13, 14, 15, 7, 16, 2, 17, 10, 18,   /* (18: J-8) Yei Edition: J-106 (JUNO), J-MINI (LADDER), J-PRO (POLYMOD), J-FISA (WHEEL), J-C80
                                   * (DUAL), 0.4: J-CZ1 (PHASE), J-B3 (TONE), 0.5: J-BEAT (DRUM) (0.5's J-TAPE, 18, left in 0.6)
                                   * (DUAL); the other engines stay in the code, nothing picks them */
 #else

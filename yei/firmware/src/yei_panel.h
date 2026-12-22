@@ -52,7 +52,7 @@ typedef struct yei_panel {
     const char *(*status)(void);
     const char *seq_name[2];        /* (Yei 0.4, QA UI-05) what SEQ (held) and SEQ PLAY do, on the PADS page */
 } yei_panel_t;
-extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT;   /* yei_panels_*.c */
+extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
 
 /* yei_knob_t.param past the track's parameters (P_COUNT < 128): the knobs that are not one track parameter */
@@ -80,7 +80,7 @@ static const uint8_t JR_CRG[8] = {20, 18, 19, 22, 17, 23, 21, 16};   /* eng_whee
  * (J-C80's E came in before U: U's numbers moved from 448..511 to 512..575; the store never keeps a version of a U
  * number, only an order may name one, and a stored order's numbers past it follow in natural order) */
 #define YEI_GSIZE 64u
-enum { YEI_GA, YEI_GB, YEI_GC, YEI_GD, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GU, YEI_GZ, YEI_GH, YEI_GR, YEI_GT, YEI_NGRP };
+enum { YEI_GA, YEI_GB, YEI_GC, YEI_GD, YEI_GM, YEI_GP, YEI_GO, YEI_GE, YEI_GU, YEI_GZ, YEI_GH, YEI_GR, YEI_GT, YEI_GJ, YEI_NGRP };
 /* (0.4: J-CZ1 Z and J-B3 H after U, so no number before them moves: U stays 512..575; Z 576.., H 640..) */
 /* (0.5: J-BEAT's R after H: 704..767; J-TAPE's T after R: 768..831, its synth left in 0.6 (Jim): T stays, empty,
  * so the store's keys and order chunks stay as 0.5 wrote them) */

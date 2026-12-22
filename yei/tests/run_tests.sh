@@ -16,6 +16,10 @@
 # YEI (tests/yei_engines_test.c, tests/yei_panels_test.c): Yei Edition's engines LADDER POLYMOD DUAL and WHEEL's
 #                   COMBO sounds (every preset: load, ranges, names, sound, headroom, mix, levels, CPU per voice against
 #                   JUNO), the J-MONO / J-FIVE / J-COMBO / J-80 panel tables and their pad functions.
+# YEI J-8 (tests/yei_j8_test.c): the JU8 engine (eng_ju8.c, after Mini-Ju08) and its panel (yei_panels_j8.c): its 64
+#                   presets (load, ranges, names, sound, headroom, DC, the release ends), the extremes and random values
+#                   in every slot, the mix and its levels against JUNO's, the panel's knobs and pads, ENV-2's attack, no
+#                   clicks on a parameter jump / the SLOPE switch / a retrigger / a load, CPU per voice against JUNO.
 # YEI RAMP (tests/yei_ramp_test.c, 0.2): a part's LEVEL, PAN, sends and MASTER ramped per sample (fx.c tr_begin,
 #                   master_ramp): a knob jumping between blocks, the output's largest sample-to-sample jump ramped vs
 #                   stepped (as before), plain / SPREAD / Jr-106's chorus, every gain exactly at its target after.
@@ -461,6 +465,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "REVERB TYPE: ROOM / SPRING bit-identical, SPRING and HALL decay / stability / level, HALL silence / stereo / ringing, model changes, cost, demos" "$OUT/reverb_test" build/fx_demo build/reverb_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_engines_test" tests/yei_engines_test.c -lm
     run "Yei Edition: J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL COMBO), J-80 (DUAL): every preset loads, sounds, no overflow / clipping, levels, CPU per voice vs JUNO" "$OUT/yei_engines_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_j8_test" tests/yei_j8_test.c -lm
+    run "Yei Edition: J-8 (JU8, after Mini-Ju08): 64 presets load, sound, no overflow / DC, levels, extremes, the panel and its pads, no clicks, CPU per voice vs JUNO" "$OUT/yei_j8_test"
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
+        -o "$OUT/yei_j8_san" tests/yei_j8_test.c -lm
+    run "the same under ASan + UBSan (no -fwrapv), without the CPU part" env ASAN_OPTIONS=detect_leaks=0 CPU=0 "$OUT/yei_j8_san"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_ramp_test" tests/yei_ramp_test.c -lm
     run "Yei Edition 0.2: LEVEL / PAN / sends / MASTER ramped per sample (no zipper clicks), ramped vs stepped jumps, SPREAD, Jr-106 chorus, exact at target" "$OUT/yei_ramp_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src \

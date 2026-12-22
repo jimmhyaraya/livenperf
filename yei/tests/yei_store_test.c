@@ -347,8 +347,9 @@ int main(void)
         check("save_named: a name of 13 or one with a control character refused (nothing written)",
               yei_store_save_named(8, "THIRTEEN CHRS") == YEI_EARG && yei_store_save_named(8, "A\tB") == YEI_EARG &&
               !yei_store_edited(8));
-        check("preset numbers past 831 refused", yei_store_save(YEI_PRESET_MAX) == YEI_EARG &&
-              yei_store_reset(900) == YEI_EARG && !yei_store_edited(YEI_PRESET_MAX) && yei_store_load(9999, &pr, nm) == 0);
+        check("preset numbers past the last (YEI_PRESET_MAX - 1) refused", yei_store_save(YEI_PRESET_MAX) == YEI_EARG &&
+              yei_store_reset(YEI_PRESET_MAX + 68u) == YEI_EARG && !yei_store_edited(YEI_PRESET_MAX) &&
+              yei_store_load(9999, &pr, nm) == 0);
         song.playing = 1;
         {
             uint64_t p0 = progs;

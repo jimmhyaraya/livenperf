@@ -587,17 +587,18 @@ static void ybtn(uint32_t b, int down)
 static uint32_t ysynth(void) { return jr_synth_of(TSEL); }
 static void t_synth_jump(void)
 {
-    static const uint32_t ORDER[9] = {0, 1, 2, 3, 4, 5, 6, 7, 8};   /* J-106 J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 (0.4) J-BEAT
-                                                         * (0.5), J-FAV (0.6: empty, a stop: the sound kept, it says so) */
+    /* jr106.c's lists in their order: J-106, every other synth, J-FAV the last (0.6: empty, a stop: the sound kept,
+     * it says so). By the list's length, so a synth added to it needs no change here */
+    const uint32_t NL = JR_LUSER + 1u;
     uint32_t i, ok = 1, c0, c1, ms;
-    char seen[96] = "";
+    char seen[256] = "";
     ysetup();
     yload(0);
-    for (i = 0; i < 9u; i++) {                          /* > held: forward, round */
-        uint32_t want = ORDER[(i + 1u) % 9u];
+    for (i = 0; i < NL; i++) {                          /* > held: forward, round */
+        uint32_t want = (i + 1u) % NL;
         jr_synth_jump(1);
         if (want == JR_LUSER)
-            ok &= ysynth() == ORDER[i] && !strcmp(ui.msg, "J-FAV EMPTY: HOLD BT");
+            ok &= ysynth() == i && !strcmp(ui.msg, "J-FAV EMPTY: HOLD BT");
         else
             ok &= ysynth() == want && jr_cur(TSEL) == jr_synth_first(want) && !strcmp(ui.msg, JR_SYN_NAME[want]);
         str_cpy(seen + str_len(seen), ui.msg, sizeof seen - str_len(seen));
@@ -606,8 +607,8 @@ static void t_synth_jump(void)
     CK(ok && ysynth() == 0u, "SYN-1", "> held from J-106: %s(the first preset of each, its name)", seen);
     ok = 1;
     seen[0] = 0;
-    for (i = 0; i < 9u; i++) {                          /* < held: back */
-        uint32_t want = ORDER[(9u - 1u - i) % 9u];
+    for (i = 0; i < NL; i++) {                          /* < held: back */
+        uint32_t want = (NL - 1u - i) % NL;
         jr_synth_jump(-1);
         if (want == JR_LUSER)
             ok &= ysynth() == 0u && !strcmp(ui.msg, "J-FAV EMPTY: HOLD BT");

@@ -8,6 +8,11 @@ M-VAVE SMK-37 Pro and Elite (J-106, J-MINI, J-PRO, J-FISA, J-C80), the panel fra
 and the preset store, the Yei editor and the browser emulator. The J-MINI and J-PRO voices (LADDER, POLYMOD) and the
 COMBO organ tone come from LIVEnPERF; J-C80 (DUAL) was written for the edition.
 
+**J-8**'s voice is a port of the voice engine of **[Mini-Ju08](https://github.com/eldontyrellcorp/Mini-Ju08)** by
+Stephane Schmitz (GPL-3.0-only; his fixed-point port of his jupiter8_esp32): the two VCOs with sync and cross
+modulation, the high-pass and the 12 / 24 dB low-pass filter, the curves and his 64 patches (renamed and converted
+to the Yei's parameters). Thank you.
+
 It is built on, and thanks, everything credited below, unchanged: **Jr-106** by FLM Firmware Lab (Fabio Lopes
 Music), the **Ultramaster KR-106** (Karl LaRocca, David Mansfield), **Felucca** by Leo Kuroshita (Hügelton
 Instruments), its SMK-37 port by M. Geisler (genkigenki), and the work they credit in turn. What changed and where

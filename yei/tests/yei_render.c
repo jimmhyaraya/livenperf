@@ -44,6 +44,8 @@ static void yhk_blit(uint32_t y)
 
 static const char *ydir = "build/yei";
 static int yfail;
+#define YR_LLAST (JR_LUSER - 1u)   /* the synth before J-FAV in the SYNTH round (jr106.c's lists): the checks of the
+                                    * round below go by it, so a synth added to the list needs no change here */
 static int ycheck(int ok, const char *what)
 {
     printf("yei: %-72s %s\n", what, ok ? "ok" : "FAIL");
@@ -281,32 +283,27 @@ int main(int argc, char **argv)
     ysetup();
     yload(36u);                                          /* J-106 37 */
     {
-        static const uint32_t L[10] = {JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LCZ1, JR_LB3, JR_LBEAT, JR_LBEAT, JR_L106,
-                                       JR_LMINI};   /* (0.6: the 8th, J-FAV empty: a stop, J-BEAT still playing) */
-        char seen[96] = "";
+        /* every synth after J-106 in the list's order, then J-FAV empty (a stop: the last synth still playing),
+         * then J-106 */
+        char seen[256] = "";
         int ok = 1;
         uint32_t lit;
-        for (i = 0; i < 9u; i++) {
+        for (i = 0; i < YR_LLAST + 2u; i++) {
+            uint32_t want = i < YR_LLAST ? JR_LMINI + i : i == YR_LLAST ? YR_LLAST : JR_L106;
             jr_pad(15);
-            ok &= jr_synth_of(TSEL) == L[i] && !strcmp(ui.msg, i == 7u ? "J-FAV EMPTY: HOLD BT" : JR_SYN_NAME[L[i]]);
+            ok &= jr_synth_of(TSEL) == want && !strcmp(ui.msg, i == YR_LLAST ? "J-FAV EMPTY: HOLD BT" : JR_SYN_NAME[want]);
             strcat(seen, ui.msg);
             strcat(seen, " ");
         }
-        ycheck(ok && jr_cur(TSEL) == 36u, "Yei 0.6: SYNTH x9 from J-106 37: J-MINI J-PRO J-FISA J-C80 J-CZ1 J-B3 J-BEAT, J-FAV empty (says so), J-106, "
+        ycheck(ok && jr_cur(TSEL) == 36u, "Yei 0.6: SYNTH round from J-106 37: every synth in the list's order, J-FAV empty (says so), J-106, "
                "J-106 on its 37 again");
         printf("yei:   SYNTH: %s\n", seen);
         ycheck(jr_cur(TSEL) == 36u && (jr_pad(15), jr_cur(TSEL) == YEI_GM * 64u),
                "Yei 0.3: SYNTH: J-MINI on its first (none played since power-on but the first)");
         jr_patch_step(1);
         jr_patch_step(1);                                /* J-MINI 3 */
-        jr_pad(15);
-        jr_pad(15);
-        jr_pad(15);
-        jr_pad(15);
-        jr_pad(15);
-        jr_pad(15);
-        jr_pad(15);
-        jr_pad(15);                                      /* .. J-106 */
+        for (i = 0; i < YR_LLAST + 1u; i++)
+            jr_pad(15);                                  /* .. J-106 */
         jr_pad(15);
         ycheck(jr_cur(TSEL) == YEI_GM * 64u + 2u, "Yei 0.3: SYNTH round: J-MINI on its 3 (played last)");
         c = jr_pad_col(jr_pn(), 15u, &lit);
@@ -320,7 +317,7 @@ int main(int argc, char **argv)
         jr_synth_jump(-1);
         ycheck(jr_cur(TSEL) == YEI_GU * 64u + 5u && !strcmp(ui.msg, "J-FAV"), "Yei 0.6: < held from J-106: J-FAV (its 6)");
         jr_synth_jump(-1);
-        ycheck(jr_synth_of(TSEL) == JR_LBEAT, "Yei 0.6: < held from J-FAV: J-BEAT");
+        ycheck(jr_synth_of(TSEL) == YR_LLAST, "Yei 0.6: < held from J-FAV: the synth before it");
         up_put(5u, 0);                                   /* (J-FAV empty again) */
     }
     /* (QA YEI-L-01) an unsaved edit: SYNTH and a PATCH pad ask for a second tap within 2 s */
@@ -373,11 +370,11 @@ int main(int argc, char **argv)
         ycheck(jr_synth_of(TSEL) == JR_LMINI && jr_dirty, "Yei 0.3: PATCH, armed on J-MINI, J-PRO's same page: asks again (L-04)");
         jr_plist = (uint8_t)JR_LMINI;
         jr_ppage = 0;
-        /* OCT+ past J-BEAT in PATCH: J-FAV skipped while empty (QA 0.3) */
-        jr_plist = (uint8_t)JR_LBEAT;
+        /* OCT+ past the last synth in PATCH: J-FAV skipped while empty (QA 0.3) */
+        jr_plist = (uint8_t)YR_LLAST;
         jr_ppage = 0;
         jr_patch_window(1);
-        ycheck(jr_plist == JR_L106, "Yei 0.6: PATCH OCT+ from J-BEAT: J-106 (J-FAV empty, skipped)");
+        ycheck(jr_plist == JR_L106, "Yei 0.6: PATCH OCT+ from the last synth: J-106 (J-FAV empty, skipped)");
         jr_patch = 0;
         ycheck(!(layer_bits() & ly_bit(LAYER_EDIT)), "Yei 0.3: PARA held opens no [EDIT] SET (engine / INIT / CLEAN picker)");
         /* (0.3.1, JJ) on the PADS page, another synth: PADS stays; on a knob page: its first page */
@@ -462,7 +459,8 @@ int main(int argc, char **argv)
         jr_poll(&kb, &home, &pressed, &lr);
         pressed = 1u << panel.btn[B_OCTDN];
         jr_poll(&kb, &home, &pressed, &lr);
-        ycheck(jr_plist == JR_LBEAT && !strncmp(ui.msg, "J-BEAT", 6), "PATCH + OCT- past J-106 1: J-BEAT (J-FAV empty, skipped; round)");
+        ycheck(jr_plist == YR_LLAST && !strncmp(ui.msg, JR_SYN_NAME[YR_LLAST], strlen(JR_SYN_NAME[YR_LLAST])),
+               "PATCH + OCT- past J-106 1: the last synth (J-FAV empty, skipped; round)");
         printf("yei:   %s\n", ui.msg);
         jr_store(0u, 0);                                 /* (a USER sound: USER 1) */
         jr_patch = 1;
@@ -599,9 +597,9 @@ int main(int argc, char **argv)
     ycheck(jr_synth_of(TSEL) == JR_L106 && jr_cur(TSEL) == 0u && str_eq(ui.msg, "J-FAV EMPTY: HOLD BT"),
            "0.6: SEQ PLAY from J-106: J-FAV empty, says so, the sound kept");
     ybutton(B_PLAY, 100);
-    ycheck(jr_synth_of(TSEL) == JR_LBEAT && str_eq(ui.msg, "J-BEAT"), "0.6: SEQ PLAY again: J-BEAT (the stop passed)");
+    ycheck(jr_synth_of(TSEL) == YR_LLAST && str_eq(ui.msg, JR_SYN_NAME[YR_LLAST]), "0.6: SEQ PLAY again: the last synth (the stop passed)");
     ybutton(B_REC, 100);
-    ycheck(jr_synth_of(TSEL) == JR_LBEAT && str_eq(ui.msg, "J-FAV EMPTY: HOLD BT"), "0.6: SEQ REC from J-BEAT: J-FAV empty");
+    ycheck(jr_synth_of(TSEL) == YR_LLAST && str_eq(ui.msg, "J-FAV EMPTY: HOLD BT"), "0.6: SEQ REC from the last synth: J-FAV empty");
     ybutton(B_REC, 100);
     ycheck(jr_synth_of(TSEL) == JR_L106 && jr_cur(TSEL) == 0u, "0.6: SEQ REC again: J-106 on its A11");
     ybutton(B_REC, 100);
@@ -1496,6 +1494,31 @@ int main(int argc, char **argv)
         }
         ycheck(!bad, "Yei 0.4: J-CZ1 (Z, PHASE) and J-B3 (H, TONE): their panels, 24 presets each (INIT the 24th), a pad edits");
     }
+#ifdef ENGI_JU8
+    {                                                   /* J-8 (J, JU8): its panel, its pages, its pads, its 64 presets */
+        static const char *const SH[4] = {"j8_vco", "j8_vcf", "j8_fx", "j8_pads"};
+        uint32_t pg;
+        int bad = 0;
+        char b[17];
+        yload(YEI_GJ * YEI_GSIZE + 8u);                  /* Grand Pad */
+        bad |= eng_idx(TSEL->eng_req) != ENGI_JU8 || jr_pn() != &YEI_PJ8 || jr_cur(TSEL) != YEI_GJ * YEI_GSIZE + 8u ||
+               jr_synth_of(TSEL) != JR_LJ8 || yg_count(YEI_GJ) != 64u;
+        for (pg = 0; pg < 4u; pg++) {
+            jr_pads = pg == 3u;
+            jr_page = (uint8_t)(pg < 3u ? pg : 0u);
+            ydraw();
+            yshot(SH[pg]);
+        }
+        jr_pads = 0;
+        jr_page = 0;
+        jr_dirty = 0;
+        jr_pad(8);                                      /* 24 DB */
+        bad |= !jr_dirty;
+        yload(YEI_GJ * YEI_GSIZE + 63u);
+        ycheck(!bad && jr_name_of(jr_cur(TSEL), b) && !strcmp(b, "Riser"),
+               "J-8 (J, JU8): its panel, its list, 64 presets (Riser the 64th), a pad edits");
+    }
+#endif
     {                                                   /* (0.5, Jim) J-BEAT: the electronic drums, synthesized */
         static const char *const SH[4] = {"jbeat_kit", "jbeat_mix", "jbeat_fx", "jbeat_pads"};
         uint32_t pg, i, act;
