@@ -105,15 +105,20 @@ class Equipo:
 
     def velocidad(self, acid):
         """las curvas de GLO > VELO a LINEAR 1..127, como de fabrica en la FM-1: la Pro y la Elite traen otras, y la misma nota
-        saldria a otro nivel que en la referencia. ACID hasta acid: de fabrica 99, y su ACCENT es desde 100. Solo en la memoria:
-        con el tope en 0 no se escribe (rc 4) y el reinicio la devuelve"""
+        saldria a otro nivel que en la referencia. ACID hasta acid: de fabrica 99, y su ACCENT es desde 100.
+        OJO: SE GUARDA. Los ajustes van por st_save3, que el tope de TEST no frena (22-dic, Elite). curvas() las repone"""
         o = next(i for i in objetos(self.t) if i["id"] == 97)
-        b = bytearray(self.t.bk_read(o))
+        self.vel = self.t.bk_read(o)
+        b = bytearray(self.vel)
         for k in range(b[1]):
             b[2 + 3 * k:5 + 3 * k] = bytes([0, 1, acid if k == self.num["ACID"] else 127])
         b[-1] = suma97(b[:-1])
-        rc = self.t.bk_write(97, bytes(b))
-        if rc not in (0, 4) or self.t.bk_read(next(i for i in objetos(self.t) if i["id"] == 97)) != bytes(b):
+        self.curvas(bytes(b))
+
+    def curvas(self, b):
+        """escribe las curvas (objeto 97) y las relee"""
+        rc = self.t.bk_write(97, b)
+        if rc not in (0, 4) or self.t.bk_read(next(i for i in objetos(self.t) if i["id"] == 97)) != b:
             raise Alto("no tomo las curvas de velocidad: rc %s" % rc)
 
     def pantalla(self):
@@ -422,7 +427,7 @@ def cmd_graba(a):
         raise Alto("hace falta la version -test: con la normal, el teclado podria guardar lo de la prueba")
     antes = respaldo(t, os.path.join(a.salida, "respaldo"))
     print("respaldo de %d objetos. Audio: %s a %d Hz" % (len(antes), e.audio, e.fs), flush=True)
-    reg, error = [], None
+    reg, error, e.vel = [], None, None
     try:
         tope0(t, abrir=True)
         casos = elige(LISTAS[a.lista](*e.lee_presets()), a.solo)
@@ -444,6 +449,11 @@ def cmd_graba(a):
     finally:                                            # siempre: tope en 0, y reinicio sin guardar
         if e.st:
             e.st.stop(), e.st.close()
+        if e.vel:
+            try:
+                e.curvas(e.vel)
+            except Exception as x:
+                print("NO SE REPUSIERON las curvas de velocidad (%s): escribir respaldo/97.bin" % x)
         ok = (t.test(9, L.u35(0)) or [1])[0] == 0       # (UNLOCK solo si se solto: abre el tope un instante)
         if not ok:
             t.test(0, b"LNPT")
@@ -453,6 +463,11 @@ def cmd_graba(a):
             print("NO SE PUDO REINICIAR: apagar el teclado AHORA con su interruptor, y encenderlo")
     volvio = t.reopen()                                 # (con un solo teclado conectado)
     dif = compara(antes, objetos(t)) if volvio else None
+    for _ in range(5):                                  # (recien encendido, el 0 aun no es el de siempre)
+        if not dif:
+            break
+        time.sleep(3)
+        dif = compara(antes, objetos(t))
     print("grabados %d casos" % len(reg))
     print("el equipo no volvio solo: apagar y encender, y comparar los objetos" if dif is None else
           "objetos distintos a los de antes: %s (respaldo en %s)" % (dif, a.salida) if dif else

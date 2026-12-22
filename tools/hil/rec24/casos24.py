@@ -164,7 +164,8 @@ def corta(presets, kits):
     e = nota(36, 300, 900) + [(5000, "preset", ["ACID", L.idx("ACID", "ACID HARD")])] + nota(48, 5400, 6200) + nota(48, 6600, 7400)
     L.caso("Q2", "ACID DEEP a HARD", "golpe en la primera nota tras cambiar de preset en silencio", [(0, "ACID", "ACID DEEP")], e, 8600,
            params=seco)
-    e = nota(48, 300, 900) + [(5000, "preset", ["PHYS", L.idx("PHYS", "PLUCK BASS")])] + nota(48, 5400, 6200) + nota(48, 7400, 8200)
-    L.caso("Q3", "MUTED GTR a PLUCK BASS", "la primera nota tras el cambio, distinta de la segunda", [(0, "PHYS", "MUTED GTR")], e, 9400,
-           params=seco)
+    for q, m, n, e in (("Q3", "PHYS", "MUTED GTR", acorde(ACORDE, 300, 600) + [(2100, "preset", ["ANALOG", L.idx("ANALOG", "G-FUNK LD")])]),
+                       ("Q4", "ANALOG", "G-FUNK LD", [])):
+        L.caso(q, n + " y G-FUNK LD", "el pico de los primeros 6 ms de la nota: Q3 igual a Q4", [(0, m, n)], e + nota(60, 3600, 4200),
+               5200)
     return L.casos
