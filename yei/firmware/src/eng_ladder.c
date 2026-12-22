@@ -140,13 +140,12 @@ static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
 
 static const preset_t LADDER_PRESETS[] = {
     /* name, {WAVE, WAV2, DTN, OSC2, OSC3, CUT, EMPH, DRV}, {A D S R}, fenv, mono (LIVEnPERF's 0..11, as they were;
-     * their glide and transpose: LADDER_X). Yei Edition: J-MINI is a mono synth, every preset mono (LEGATO; the stabs
-     * and the bell plain MONO, LADDER_X; the eight that were POLY have their LEVEL trims measured again, mono);
-     * LIVEnPERF had FAT BRASS, INIT, SWEEP PAD, FAT STAB in POLY */
+     * their glide and transpose: LADDER_X). The basses and leads are mono (LEGATO), the brass, pads, stabs, the bell
+     * and INIT POLY, as in LIVEnPERF (Yei 0.1 to 0.6.1 had all of them mono; Jaime, 0.6.2: back) */
     {"Mini Bass", {0, 0, 6, 100, 90, 40, 50, 40}, {0, 64, 70, 20}, 50, 1, FX(0, 0, 0, 4)},                 /* M11 */
     {"Mini Lead", {0, 2, 8, 110, 0, 62, 70, 50}, {2, 70, 110, 30}, 40, 1, FX(0, 0, 26, 20)},
-    {"Fat Brass", {0, 0, 12, 127, 60, 46, 30, 30}, {14, 80, 100, 34}, 44, 1, FX(0, 20, 14, 26)},
-    {"Init", {0, 0, 8, 100, 0, 70, 30, 20}, {0, 64, 127, 16}, 0, 1, FX(0, 0, 0, 0)},
+    {"Fat Brass", {0, 0, 12, 127, 60, 46, 30, 30}, {14, 80, 100, 34}, 44, 0, FX(0, 20, 14, 26)},
+    {"Init", {0, 0, 8, 100, 0, 70, 30, 20}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
     /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: more factory sounds; after INIT, so the stored numbers stay) */
     {"Pedal Bass", {0, 2, 0, 100, 80, 30, 20, 30}, {0, 90, 90, 30}, 30, 1, FX(0, 0, 0, 4)},
     {"Rubber Bass", {2, 2, 4, 90, 0, 50, 40, 30}, {0, 50, 40, 16}, 60, 1, FX(0, 0, 0, 4)},
@@ -154,8 +153,8 @@ static const preset_t LADDER_PRESETS[] = {
     {"Prog Lead", {0, 0, 10, 120, 0, 70, 60, 60}, {4, 80, 110, 40}, 30, 1, FX(0, 0, 30, 24)},
     {"Tri Lead", {1, 1, 3, 100, 0, 80, 40, 10}, {6, 80, 110, 40}, 10, 1, FX(0, 0, 26, 24)},                 /* M21 */
     {"Soft Lead", {1, 2, 6, 80, 0, 56, 20, 10}, {10, 80, 110, 50}, 20, 1, FX(0, 10, 30, 30)},
-    {"Sweep Pad", {0, 0, 14, 127, 0, 30, 60, 20}, {80, 100, 110, 90}, 50, 1, FX(0, 20, 20, 56)},
-    {"Fat Stab", {0, 0, 12, 127, 80, 56, 30, 40}, {0, 70, 30, 20}, 60, 1, FX(0, 10, 14, 24)},
+    {"Sweep Pad", {0, 0, 14, 127, 0, 30, 60, 20}, {80, 100, 110, 90}, 50, 0, FX(0, 20, 20, 56)},
+    {"Fat Stab", {0, 0, 12, 127, 80, 56, 30, 40}, {0, 70, 30, 20}, 60, 0, FX(0, 10, 14, 24)},
     /* (Yei Edition: J-MINI's group M, banks 2 and 3; WAV2 = osc 2's wave + 4 x its interval, LADDER_IV) */
     {"Funk Bass", {2, 2, 4, 100, 0, 50, 60, 40}, {0, 50, 30, 14}, 60, 1, FX(0, 0, 0, 4)},
     {"Sub Bass", {1, 13, 0, 90, 100, 40, 10, 10}, {0, 80, 110, 20}, 10, 1, FX(0, 0, 0, 2)},
@@ -164,10 +163,10 @@ static const preset_t LADDER_PRESETS[] = {
     {"Fifth Lead", {0, 4, 0, 100, 0, 70, 50, 40}, {2, 80, 110, 30}, 30, 1, FX(0, 0, 26, 22)},                /* M31 */
     {"Octave Lead", {0, 8, 6, 90, 0, 75, 40, 30}, {2, 80, 110, 34}, 30, 1, FX(0, 0, 26, 22)},
     {"Whistle Ld", {1, 1, 0, 0, 0, 60, 110, 0}, {6, 80, 120, 40}, 10, 1, FX(0, 0, 30, 34)},
-    {"Soft Brass", {0, 0, 8, 110, 0, 40, 20, 20}, {30, 90, 90, 40}, 40, 1, FX(0, 20, 12, 30)},
-    {"Brass Stab", {0, 0, 10, 127, 60, 44, 30, 40}, {4, 60, 60, 24}, 50, 1, FX(0, 10, 12, 22)},
-    {"Hollow Pad", {1, 9, 8, 100, 0, 50, 30, 10}, {70, 100, 110, 90}, 20, 1, FX(0, 40, 20, 60)},
-    {"Tine Bell", {2, 18, 0, 90, 0, 100, 20, 0}, {0, 70, 0, 70}, 20, 1, FX(0, 20, 24, 44)},
+    {"Soft Brass", {0, 0, 8, 110, 0, 40, 20, 20}, {30, 90, 90, 40}, 40, 0, FX(0, 20, 12, 30)},
+    {"Brass Stab", {0, 0, 10, 127, 60, 44, 30, 40}, {4, 60, 60, 24}, 50, 0, FX(0, 10, 12, 22)},
+    {"Hollow Pad", {1, 9, 8, 100, 0, 50, 30, 10}, {70, 100, 110, 90}, 20, 0, FX(0, 40, 20, 60)},
+    {"Tine Bell", {2, 18, 0, 90, 0, 100, 20, 0}, {0, 70, 0, 70}, 20, 0, FX(0, 20, 24, 44)},
     {"Zap Bass", {2, 2, 0, 100, 0, 36, 80, 50}, {0, 50, 20, 10}, 63, 1, FX(0, 0, 0, 4)},
 };
 #define LADDER_GL(g) P_GLIDE + 1, (g)    /* ms an octave (voice.c gl_rate): 16 21, 24 30, 32 43, 36 51, 42 67, 47 84, 60 152 */
@@ -177,7 +176,7 @@ static const preset_t LADDER_PRESETS[] = {
 static const yei_px_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {{LADDER_GL(24), P_TRANS + 1, -24, LADDER_LV(-15)}},          /* MINI BASS */
     {{LADDER_GL(47), LADDER_LV(-26)}},                            /* MINI LEAD */
-    {{LADDER_LV(-28)}},                                           /* FAT BRASS (mono: trim measured again) */
+    {{LADDER_LV(-28)}},                                           /* FAT BRASS */
     {{LADDER_LV(-27)}},                                           /* INIT */
     {{LADDER_GL(16), P_TRANS + 1, -24, LADDER_LV(-22)}},           /* PEDAL BASS */
     {{LADDER_GL(32), P_TRANS + 1, -24, LADDER_LV(-7)}},          /* RUBBER BAS */
@@ -186,7 +185,7 @@ static const yei_px_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {{LADDER_GL(42), LADDER_LV(-21)}},                             /* TRI LEAD */
     {{LADDER_GL(36), LADDER_LV(-22)}},                             /* SOFT LEAD */
     {{LADDER_LV(-26)}},                                           /* SWEEP PAD */
-    {{P_VOICE + 1, V_MONO, LADDER_LV(-17)}},                       /* FAT STAB (MONO: each note again) */
+    {{LADDER_LV(-25)}},                                           /* FAT STAB */
     {{P_TRANS + 1, -24, LADDER_LV(-10)}},                         /* FUNK BASS */
     {{P_TRANS + 1, -12, LADDER_LV(-22)}},                          /* SUB BASS */
     {{LADDER_GL(40), P_TRANS + 1, -12, LADDER_LV(-9)}},           /* ACID LADR */
@@ -195,9 +194,9 @@ static const yei_px_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {{LADDER_GL(42), LADDER_LV(-25)}},                            /* OCTAVE LD */
     {{LADDER_GL(49), P_LD_PIT + 1, 1, P_LRATE + 1, 90, LADDER_LV(-16)}},   /* WHISTLE LD */
     {{LADDER_LV(-27)}},                                           /* SOFT BRASS */
-    {{P_VOICE + 1, V_MONO, LADDER_LV(-19)}},                       /* BRASS STAB */
+    {{LADDER_LV(-24)}},                                           /* BRASS STAB */
     {{P_LD_FLT + 1, 6, P_LRATE + 1, 50, LADDER_LV(-29)}},         /* HOLLOW PAD */
-    {{P_VOICE + 1, V_MONO, LADDER_LV(-1)}},                      /* TINE BELL */
+    {{LADDER_LV(-16)}},                                           /* TINE BELL */
     {{P_TRANS + 1, -12, P_ED_PIT + 1, 40, LADDER_LV(-9)}},       /* ZAP BASS */
 };
 #undef LADDER_GL

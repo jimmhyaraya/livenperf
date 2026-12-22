@@ -11,8 +11,8 @@
  *   Changed from the design, to what the engine has: K3 (the design's INTERVAL) is PULSE WIDTH (P_ED_FX,
  *   eng_ladder.c ladder_shape: the PULSE wave's width, 5.0 = square).
  *   PADS     DRIVE (0.6: the mixer's, OSC K8, on / off, the amount kept) RANGE VIBRATO (0.6: LFO > PITCH on / off, the depth kept) | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
- *            OSC 2 +7 +12 -12 (its interval; the lit one again: unison) | LEGATO (on: MONO legato, off: MONO, each
- *            note retriggered; J-MINI is never POLY: every preset of group M loads MONO or LEGATO, eng_ladder.c) |
+ *            OSC 2 +7 +12 -12 (its interval; the lit one again: unison) | VOICE (0.6.2, Jaime; LEGATO before: POLY -> MONO,
+ *            each note retriggered -> LEGATO) |
  *            LFO TRIG | OSC 3 (on / off, its level on K6 kept) | LFO WAVE (SINE SAW SQUARE S&H) | (TAP: the framework's)
  *   SEQ      GLIDE, a switch (on with the time GLIDE keeps, or the preset's when longer) */
 #include "yei_panels_common.h"
@@ -52,9 +52,11 @@ static void ymono_press(int p)
         int32_t w = t->p[P_E1], iv = (w >> 2) == IV[p - 8] ? 0 : IV[p - 8];
         yei_put(t, P_E1, (w & 3) + iv * 4);
         ui_say("OSC 2 ", iv ? IVN[p - 8] : "UNISON");
-    } else if (p == 11) {                       /* LEGATO: the mono synth's legato, or plain MONO (each note again) */
-        yei_put(t, P_VOICE, t->p[P_VOICE] == V_LEGATO ? V_MONO : V_LEGATO);
-        ui_say("LEGATO ", t->p[P_VOICE] == V_LEGATO ? "ON" : "OFF");
+    } else if (p == 11) {                       /* VOICE: POLY, MONO (each note again), LEGATO */
+        static const char *const VN[3] = {"POLY", "MONO", "LEGATO"};
+        int32_t v = t->p[P_VOICE] >= V_LEGATO ? V_POLY : t->p[P_VOICE] + 1;
+        yei_put(t, P_VOICE, v);
+        ui_say("VOICE ", VN[v]);
     } else if (p == 13) {
         ypn_switch(t, P_E4, &ym_o3, 100, "OSC 3 ");
     } else if (p == 14) {
@@ -79,7 +81,7 @@ static int ymono_lit(int p)
     if (p >= 8 && p <= 10)
         return (t->p[P_E1] >> 2) == p - 7;      /* 1 +7, 2 +12, 3 -12 */
     if (p == 11)
-        return t->p[P_VOICE] == V_LEGATO;
+        return ypn_step((uint32_t)clamp(t->p[P_VOICE], V_POLY, V_LEGATO), 3);
     if (p == 13)
         return t->p[P_E4] != 0;
     if (p == 14)
@@ -117,7 +119,7 @@ const yei_panel_t YEI_PMONO = {
     .pad = {
         {"DRIVE", YM_PA, "DRV"}, {"RANGE", YM_PA, "RNG"}, {"VIBRATO", YM_PA, "VIB"}, {"SAW", YM_PA}, {"TRI", YM_PA},
         {"SQR", YM_PA}, {"PULSE", YM_PA, "PULS"}, {"GLIDE", YM_PA, "GLID"}, {"OSC 2 +7", YM_PA, "OSC 2+7"},
-        {"OSC 2 +12", YM_PA, "OSC 2+12"}, {"OSC 2 -12", YM_PA, "OSC 2-12"}, {"LEGATO", YM_PA, "LEG"},
+        {"OSC 2 +12", YM_PA, "OSC 2+12"}, {"OSC 2 -12", YM_PA, "OSC 2-12"}, {"VOICE", YM_PA, "VOI"},
         {"LFO TRIG", YM_PA}, {"OSC 3", YM_PA}, {"LFO WAVE", YM_PA}, YEI_PAD_FREE,
     },
     .pad_press = ymono_press,

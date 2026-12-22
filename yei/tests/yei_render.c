@@ -1502,21 +1502,29 @@ int main(int argc, char **argv)
         yei_store_reset(YEI_GM * YEI_GSIZE);
     }
 
-    /* YEI-P-06: J-MINI is mono */
+    /* (0.6.2, Jaime) J-MINI's brass, pads, stabs, bell and INIT are POLY as in LIVEnPERF, the basses and leads mono */
     ysetup();
     {
-        uint32_t k, ok = 1;
+        static const char *const PO[8] = {"Fat Brass", "Init", "Sweep Pad", "Fat Stab", "Soft Brass", "Brass Stab", "Hollow Pad", "Tine Bell"};
+        uint32_t k, j, ok = 1, np = 0;
         for (k = 0; k < yg_count(YEI_GM); k++) {
+            const char *nm;
             yload(YEI_GM * YEI_GSIZE + k);
-            ok &= TSEL->p[P_VOICE] == V_MONO || TSEL->p[P_VOICE] == V_LEGATO;
+            nm = ENGINES[ENGI_LADDER]->presets[TSEL->preset].name;
+            for (j = 0; j < 8u && !str_eq(nm, PO[j]); j++)
+                ;
+            np += j < 8u;
+            ok &= TSEL->p[P_VOICE] == (j < 8u ? V_POLY : V_LEGATO);
         }
-        ycheck(ok, "P-06: every J-MINI preset loads MONO or LEGATO, none POLY");
+        ycheck(ok && np == 8u, "J-MINI: 8 presets load POLY, 16 LEGATO");
         yload(YEI_GM * YEI_GSIZE);
         TSEL->p[P_VOICE] = V_LEGATO;
         jr_pad(11);
-        ycheck(TSEL->p[P_VOICE] == V_MONO && !YEI_PMONO.pad_lit(11), "P-06: LEGATO off: MONO (each note), not POLY");
+        ycheck(TSEL->p[P_VOICE] == V_POLY && YEI_PMONO.pad_lit(11) == 10, "J-MINI VOICE: LEGATO -> POLY (its least light)");
         jr_pad(11);
-        ycheck(TSEL->p[P_VOICE] == V_LEGATO && YEI_PMONO.pad_lit(11), "P-06: LEGATO on again");
+        ycheck(TSEL->p[P_VOICE] == V_MONO && YEI_PMONO.pad_lit(11) == 39, "J-MINI VOICE: POLY -> MONO");
+        jr_pad(11);
+        ycheck(TSEL->p[P_VOICE] == V_LEGATO && YEI_PMONO.pad_lit(11) == 1, "J-MINI VOICE: MONO -> LEGATO (full)");
     }
 
     /* YEI-P-08: WRITE asks before it replaces an occupied U slot */

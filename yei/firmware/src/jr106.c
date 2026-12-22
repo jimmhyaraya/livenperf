@@ -752,10 +752,6 @@ static int jr_load_q(uint32_t idx, int quiet)
         jr_apply(idx);
     else if (up_load(idx % YEI_GSIZE) == 0)
         TSEL->user = (uint8_t)(idx % YEI_GSIZE + 1u);
-#ifdef ENGI_LADDER
-    if (eng_idx(TSEL->eng_req) == ENGI_LADDER && TSEL->p[P_VOICE] == V_POLY)   /* (QA P-16 / P-18: J-MINI is mono, */
-        TSEL->p[P_VOICE] = V_LEGATO;                    /* also a U slot saved in POLY) */
-#endif
     snd_free(t);
     jr_dirty = 0;
     jr_arm_key_clear();                                 /* (QA YEI-L-02: an armed second tap ends with any load) */

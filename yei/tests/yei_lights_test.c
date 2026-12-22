@@ -22,7 +22,7 @@
  * each: the pad chosen the least / full, the others dark); D a drum; A TAP */
 static const char *const KIND[] = {
     "43TTT222RRRR2TTA",   /* J-106 */
-    "T4TRRRRTQQQT2T4A",   /* J-MINI */
+    "T4TRRRRTQQQ32T4A",   /* J-MINI */
     "T4TRRTRRRLPPPT4A",   /* J-PRO */
     "T4TTTbTRRRRRRRRA",   /* J-FISA */
     "T43SSSSSSTTT2T4A",   /* J-C80 */

@@ -1,5 +1,14 @@
 # Changelog
 
+## LIVEnPERF Yei Edition 0.6.2 (beta, test) — December 2026
+
+- **J-MINI plays chords again.** Fat Brass, Init, Sweep Pad, Fat Stab, Soft Brass, Brass Stab, Hollow Pad and Tine Bell
+  are POLY, as in LIVEnPERF, where the engine comes from; since 0.1 all 24 presets had been mono. The basses and leads
+  stay LEGATO. Fat Stab, Brass Stab and Tine Bell are a little quieter, so a 4-note chord stays clean.
+- **J-MINI pad 12 is VOICE** (was LEGATO): POLY, MONO (each note starts again), LEGATO, in three steps of light, on any
+  preset. A sound saved in POLY loads in POLY.
+- Your own saved versions of those 8 presets stay mono: press VOICE to POLY and save, or go BACK TO FACTORY.
+
 ## LIVEnPERF Yei Edition 0.6.1 (beta, test) — December 2026
 
 - **J-106's chorus makes the sound louder, as on the original.** Its output was halved, so a preset lost 3 dB on

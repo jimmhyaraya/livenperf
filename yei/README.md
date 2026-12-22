@@ -6,7 +6,7 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 
 ![LIVEnPERF Yei Edition](docs/fmhub.png)
 
-> **Status:** beta (v0.6.1). Tested on the SMK-37 Elite. Installing custom firmware is **at your own risk**: keep a
+> **Status:** beta (v0.6.2). Tested on the SMK-37 Elite. Installing custom firmware is **at your own risk**: keep a
 > backup of your flash and M-VAVE's stock package (V016) at hand to go back.
 
 ## The synths
@@ -14,7 +14,7 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 | Synth | Inspired by | Engine |
 | --- | --- | --- |
 | J-106 | a 1984 six-voice polysynth and its 1982 sibling (presets 1-256) | JUNO (Jr-106) |
-| J-MINI | a classic three-oscillator mono synth | LADDER (LIVEnPERF) |
+| J-MINI | a classic three-oscillator synth, mono or POLY | LADDER (LIVEnPERF) |
 | J-PRO | a classic five-voice polysynth with poly-mod | POLYMOD (LIVEnPERF) |
 | J-FISA | a 60s transistor combo organ | WHEEL, combo registrations |
 | J-C80 | a classic eight-voice dual-layer polysynth | DUAL |
@@ -167,7 +167,7 @@ MENU > VELO's setting, the keyboard's, not the preset's: no asterisk, kept when 
 | OSC | OSC 2 WAVE | LFO DELAY | PULSE WIDTH | DETUNE | OSC 2 LEVEL | OSC 3 LEVEL | GLIDE | MIXER DRIVE |
 | FILTER | CUTOFF | EMPHASIS | CONTOUR | LFO > FILTER | LFO RATE | LFO > PITCH | TUNE (G) | INSERT |
 
-Pads: 1 DRIVE (the mixer's, OSC K8, on / off, its amount kept), 2 RANGE, 3 VIBRATO (LFO > PITCH on / off, its depth kept), 4 SAW, 5 TRI, 6 SQR, 7 PULSE (OSC 1's wave), 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 LEGATO, 13 LFO TRIG, 14 OSC 3 (on / off, its level kept), 15 LFO WAVE, 16 TAP. OSC 2 WAVE (K1) moves its wave only (SAW TRI SQR PLS), the interval stays the pads'
+Pads: 1 DRIVE (the mixer's, OSC K8, on / off, its amount kept), 2 RANGE, 3 VIBRATO (LFO > PITCH on / off, its depth kept), 4 SAW, 5 TRI, 6 SQR, 7 PULSE (OSC 1's wave), 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 VOICE (POLY -> MONO, each note retriggered -> LEGATO), 13 LFO TRIG, 14 OSC 3 (on / off, its level kept), 15 LFO WAVE, 16 TAP. OSC 2 WAVE (K1) moves its wave only (SAW TRI SQR PLS), the interval stays the pads'
 
 #### J-PRO
 
