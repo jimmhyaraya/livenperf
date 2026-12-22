@@ -26,7 +26,8 @@ show() {                                   # $1 how the run stands now
 		cat "$D/runs" 2>/dev/null
 		line "$n" "$1" "$t" "$cuts" "$drops" "$slow" "$hot"
 		[ -s "$D/events" ] && { echo "WHAT HAPPENED IN RUN $n"; tail -n 200 "$D/events"; }
-	} > "$OUT.t" 2>/dev/null && mv "$OUT.t" "$OUT"
+	} > "$OUT.t" 2>/dev/null
+	mv "$OUT.t" "$OUT"
 }
 keep() { echo "$n $t $cuts $drops $slow $hot" > "$D/now.t" && mv "$D/now.t" "$D/now"; }
 close_run() {                              # $1 how it ended: from what was kept
@@ -67,7 +68,7 @@ while :; do
 	[ "$l" -gt "$lost0" ] && { note "audio cut: the sound card was gone, or lnp-host stopped"; cuts=$((cuts + 1)); }
 	lost0=$l
 	# USB and the card: the kernel's words since the last look
-	$KMSG | awk -v k="$k0" -v re="$BAD" -v out="$D/k" '{ s = $0; if (sub(/^\[ */, "", s) == 0) next; split(s, a, /[.\]]/); u = a[1] a[2]
+	$KMSG | awk -v k="$k0" -v re="$BAD" -v out="$D/k" '{ s = $0; if (sub(/^\[ */, "", s) == 0) next; split(s, a, /[].]/); u = a[1] a[2]
 		if (u + 0 > k + 0) { last = u; if ($0 ~ re) { sub(/^\[[^]]*\] */, ""); print } } }
 		END { print (last == "" ? k : last) > out }' > "$D/bad"
 	k0=$(cat "$D/k")

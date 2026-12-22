@@ -29,7 +29,7 @@ jobs:
           done
           git -C /tmp/vibe-sdk checkout -q af3ca4e
           pip install -q ziglang==0.13.0 Pillow
-          sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev libsdl2-dev qemu-user
+          sudo apt-get update -q && sudo apt-get install -y -q libasound2-dev libsdl2-dev qemu-user busybox-static
           printf '#!/bin/sh\nexec python3 -m ziglang cc -target aarch64-linux-musl -mcpu=cortex_a53 "$@"\n' > /tmp/cc-a64 && chmod +x /tmp/cc-a64
       - name: Generators (build/gen)
         run: |
@@ -55,6 +55,8 @@ jobs:
           python3 targets/linux/tests/ctlr_knobs.py build/linux/lnp-host
           sh targets/linux/tests/latency.sh build/linux/lnp-host
           sh targets/linux/tests/power.sh build/linux/lnp-host
+          mkdir -p /tmp/bb && for a in $(busybox --list); do ln -sf "$(command -v busybox)" /tmp/bb/$a; done
+          PATH=/tmp/bb:$PATH SH=/tmp/bb/sh sh targets/linux/tests/power.sh build/linux/lnp-host    # (the image's shell and tools)
           sh targets/linux/tests/ctlr_launchkey.sh build/linux-a64/lnp-host qemu-aarch64
           sh targets/linux/tests/ctl_e2e.sh build/linux-a64/lnp-host qemu-aarch64
       - name: QA, the SMK as controller of lnp-host (targets/linux/tests/qa; x86, ARM64 under qemu, ASan + UBSan)
