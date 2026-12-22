@@ -23,3 +23,4 @@ QW-I10 | install\.cjs (default PKG_DIR|check labels name the current version)
 QW-24-7 | docs/install/js/proto\.js = its source
 QW-25-15 | QW-25-15\b
 QW-25-16 | QW-25-16\b
+QW-24-9 | QW-24-9\b
