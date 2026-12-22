@@ -20,7 +20,4 @@ QW-I7 | ES installer names the editor tab
 QW-I8 | MKE-P37 with FM-1 chosen
 QW-I9 | \?lang=en after choosing ES
 QW-I10 | install\.cjs (default PKG_DIR|check labels name the current version)
-QW-31-H03 | 390 px patterns: no page-wide horizontal scroll
-# (editor 0.31.5 to 0.34.3: the notice code; fixed in PR #92 (0.34.4). Take both out when it is merged)
-QW-24-1 | (restored|restore|done message|done|done, nothing refused|message lists only songs objects)  \[(Restoring\.\.\.|Sending to the )
-QW-24-4 | backup saved  \[The emulator started again|Send writes  \[(Restore stopped at|The FM-1 is playing)|import one sound: .*not a LIVEnPERF sound|Send: sent  :: 2 sound\(s\) added|erase OK: USR1 empty, said|Juno: 2 USER sounds made  :: That file has no Juno patches
+QW-24-7 | docs/install/js/proto\.js = its source
