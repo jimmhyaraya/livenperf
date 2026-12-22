@@ -49,6 +49,7 @@ export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's
   so.scn[0][0].name = "INTRO";
   const set = encodeSetobj(so);
   if (board === 1) { const v5 = new Uint8Array(LNP.SETOBJ.sizeFad); v5.set(set); objs.set(LNP.OBJ_SETLIST, v5); }   // (V5: the faders, the factory's)
+  else if (s3 === 5) { const m = new Uint8Array(LNP.SETOBJ.sizeRmt); m.set(set); m[LNP.SETOBJ.rmt] = 0x7E; m[LNP.SETOBJ.rmt + 1] = 1; objs.set(LNP.OBJ_SETLIST, m); }   // (2.0 on: with its MIDI channels, as a unit has them)
   else objs.set(LNP.OBJ_SETLIST, set);
   // the rest of a unit, as BK_LIST names it (full backup): the settings, SLOOP's projects (empty), the preset banks
   // and the FM6 bank (empty), the SYN kits, the sample slots (empty)
@@ -270,7 +271,7 @@ function soundSide(dev) {
         reply(8, [x.engine, x.preset]); return true;
       }
       case 5: { const d = descOf(dev.sel, a[1], T[dev.sel].engine); reply(5, [a[0], a[1], d.fmt, ...v14(d.min), ...v14(d.max), ...v14(d.def), ...str(d.label), 0, ...d.names.flatMap(str)]); return true; }
-      case 10: reply(10, [a[0], 6, ...Array.from({ length: 6 }, (_, i) => str(`E${a[0]} PRESET ${i + 1}`)).flat(), ...str("OSC"), ...str("FLT")]); return true;
+      case 10: reply(10, [a[0], 6, ...Array.from({ length: 6 }, (_, i) => str((opts.presets && opts.presets[a[0]] || [])[i] || `E${a[0]} PRESET ${i + 1}`)).flat(), ...str("OSC"), ...str("FLT")]); return true;
       case 96: { const v = new Array(35).fill(0); v[31] = dev.show ? 1 : 0; v[34] = dev.playing ? 1 : 0; reply(96, [1, 35, ...v.flatMap((x) => u35enc(x))]); return true; }
       default: return false;
     }
