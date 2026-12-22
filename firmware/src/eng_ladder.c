@@ -25,7 +25,8 @@ static void ladder_note_on(track_t *t, voice_t *v)
         v->ph[0] = 0;                                 /* a fresh note: from phase 0 */
     v->ph[1] = v->ph[0] + 0x15555555u;
     v->ph[2] = v->ph[0] + 0x2AAAAAAAu;
-    v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;   /* the four stages, the fed back output */
+    if (!v->env && !v->env_out)                       /* (2.4, Auditor: cleared in a sounding voice they were a click) */
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;   /* the four stages, the fed back output */
 }
 
 static inline int32_t ladder_osc(uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw)

@@ -779,6 +779,11 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   measuring (QA M-1 on 8e960e58: cut to 6 first, "FACTOR").
 - (2.4) project.c dsu_boot (marked): a settings object longer than this version's is read (its SYN kits, MIDI part and
   tunings), the rest left: going back from a later version keeps them.
+- (2.4, the Auditor's sound pass: a note into a sounding voice no longer clicks) note_on of eng_ladder.c, eng_polymod.c,
+  eng_supersaw.c, eng_wave.c, eng_strings.c, eng_blade.c, eng_reed.c, eng_la.c, eng_ops4.c, eng_tine.c: the voice's
+  filters, feedback and pickup go on when it still sounds (env or env_out), cleared only when it is silent (they were
+  cleared at once: a step). engines.c swell_again / swell_fall: a swell started over falls ~4 ms first (STRINGS' CRSC,
+  BLADE's SLOW, LA's SWEL). A fresh note of every preset renders as before, bit for bit.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

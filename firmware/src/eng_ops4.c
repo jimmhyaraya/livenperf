@@ -13,9 +13,14 @@ static const uint16_t OP4_RQ8[15] = {128, 256, 512, 768, 1024, 1280, 1536, 1792,
 static void ops4_note_on(track_t *t, voice_t *v)
 {
     (void)t;
+    v->s[4] = 1 << 24;           /* modulator envelope, Q24 */
+    if (v->env || v->env_out) {  /* (2.4, Auditor: into a sounding voice op 4 and its feedback go on, as the phases */
+        if (v->s[0] >= 0)        /* voice_start keeps; the INDEX rises over a block from the last one's: -2 - it) */
+            v->s[0] = -2 - v->s[0];
+        return;
+    }
     v->ph[0] = v->ph[1] = v->ph[2] = 0;
     v->s[7] = 0;                 /* op 4 phase */
-    v->s[4] = 1 << 24;           /* modulator envelope, Q24 */
     v->s[5] = v->s[6] = 0;       /* feedback history */
     v->s[0] = -1;                /* (LIVEnPERF 2.2) the INDEX of the last block: none yet */
 }
@@ -55,6 +60,8 @@ static void ops4_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
          * one's over the block (a step of the index was up to 6 times the wave's slope, tests/lnp_ramp_test.c); at
          * rest as it was */
         int32_t mv = pe_moved(t, P_E4) | pe_moved(t, P_E5) | (m->cut0 != m->cutoff) | (m->shp0 != m->shape);
+        if (v->s[0] < -1)                                        /* (2.4: a note into the sounding voice) */
+            mv = 1, v->s[0] = -2 - v->s[0];
         pe_rmp(&ri, mv && v->s[0] >= 0 ? v->s[0] : idx, idx);
         pe_rmp(&rf, pe_was(t, P_E6), fb);
         v->s[0] = idx;

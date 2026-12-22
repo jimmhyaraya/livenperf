@@ -19,9 +19,10 @@ enum { PMR_EA, PMR_BA, PMR_EPW, PMR_BPW, PMR_BFL, PMR_ALL };
 static void polymod_note_on(track_t *t, voice_t *v)
 {
     (void)t;
-    if (!v->env && !v->env_out)
+    if (!v->env && !v->env_out) {                     /* (2.4, Auditor: the filter too; cleared in a sounding voice, a click) */
         v->ph[0] = v->ph[1] = 0;
-    v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+    }
 }
 
 static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)

@@ -10,10 +10,12 @@
 static void strings_note_on(track_t *t, voice_t *v)
 {
     (void)t;
-    if (!v->env && !v->env_out)
+    if (!v->env && !v->env_out) {
         v->ph[0] = v->ph[1] = v->ph[2] = 0;
-    v->s[0] = v->s[1] = v->s[2] = v->s[3] = 0;
-    v->s[6] = 0;                                              /* the swell */
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = 0;
+        v->s[6] = 0;                                          /* the swell */
+    } else                                                    /* (2.4, Auditor: cleared in a sounding voice, a click) */
+        v->s[6] = swell_again(v->s[6]);
 }
 
 static int32_t strings_amp(track_t *t, voice_t *v, int32_t adsr)
@@ -21,6 +23,10 @@ static int32_t strings_amp(track_t *t, voice_t *v, int32_t adsr)
     int32_t c = t->p[P_E6], r = v->s[6];
     if (!c)
         return adsr;
+    if (r < 0) {                                              /* (played again: down first, swell_again) */
+        v->s[6] = r = swell_fall(r);
+        return mulq15(adsr, r < 0 ? -r : r);
+    }
     if (r < 32767) {                                          /* 0 .. 4 s to full, a step a block */
         r += (int32_t)(32767u * CTL * 127u / ((uint32_t)FS * 4u * (uint32_t)c)) + 1;   /* (32 bits: no __divdi3) */
         v->s[6] = r = r > 32767 ? 32767 : r;

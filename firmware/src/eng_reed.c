@@ -53,10 +53,11 @@ static void reed_note_on(track_t *t, voice_t *v)
         V->ns = (int32_t)(0x2545F491u ^ (uint32_t)(v - t->v) * 0x9E3779B9u) | 1;
         V->sh = (uint32_t)(v - t->v) * 0x1F000000u;
     }
-    if (!v->env && !v->env_out)
-        v->s[2] = 0;                                /* (a note into a sounding voice keeps the bellows' pressure) */
-    v->s[0] = v->s[1] = 0;
-    V->n1 = V->n2 = 0;
+    if (!v->env && !v->env_out) {                   /* (a note into a sounding voice keeps the bellows' pressure; 2.4,
+                                                     * Auditor: and the filters, cleared they were a click) */
+        v->s[0] = v->s[1] = v->s[2] = 0;
+        V->n1 = V->n2 = 0;
+    }
 }
 
 static void reed_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
