@@ -12,7 +12,7 @@ Covered files:
   web/editor/js/sound.js, soundfile.js, synthmap.js, viz.js, patgrid.js, community.js,
   community-config.js, examples.js, kinds.js, helm.js, odin.js, surge.js, vital.js
     (these carry the same SPDX header; the app imports soundfile.js through store.js and backup.js)
-  web/sdk/PROTOCOL.md (the MIDI protocol of the SMK-37's CONTROL mode; not the test page next to it)
+  web/sdk/PROTOCOL.md, index.html (the MIDI protocol of the SMK-37's CONTROL mode, its test page; docs/sdk/ too)
 
 Not covered (GPL-3.0-only, unchanged): the firmware (firmware/), the emulator
 (web/emu/, docs/emu/), and every other file of this repository.
