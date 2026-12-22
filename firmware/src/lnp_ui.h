@@ -96,7 +96,7 @@ static void lnp_trk_snd(int32_t d);
 static int lnp_act_knob(uint32_t slot, int32_t steps);
 static void lnp_latch_off(void);                                 /* (lnp_midi.c; lnp_parts.c at a song change) */
 static void lnp_act_cols(uint32_t from);
-#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LVEL)   /* (1.1: VELO) */
+#define LNP_PAGE(pg) ((pg)->graph >= GR_LSET && (pg)->graph <= GR_LLANG)   /* (1.1: VELO; 2.5: LANGUAGE) */
 static const char *lnp_version(void);                          /* "v0.5" (splash.c) */
 static void lnp_graph_info(void);                              /* GLO > INFO (lnp_pages.c) */
 #if BOARD_SMK37

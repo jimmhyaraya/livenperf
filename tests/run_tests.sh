@@ -404,6 +404,14 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_glo23_${b%%:*}" tests/lnp_glo23_test.c -lm &&
     run "LIVEnPERF 2.3 (${b%%:*}): GLO: SELECT, PRESETS, ALGORITHM walk its pages and edit nothing; SAVE held nothing; PLAYER CH only with MULTI, GLO k/n; CLICK OFF/ON; the SMK: MODE CONTROL asked, < > and the pads nothing" "$OUT/lnp_glo23_${b%%:*}"
 done
+# LIVEnPERF 2.5 (Jim 2026-12-21): a language loaded with the web editor, FM-1 and SMK-37, ASan + UBSan
+run "LIVEnPERF 2.5: the languages' tables (keys, widths, letters, the pack's size, LNG_CAT)" python3 tools/lang_pack.py --check
+python3 tools/lang_pack.py es -o "$OUT/es.lnplang" --expect "$OUT/es.exp" > /dev/null || fail=1
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lang_${b%%:*}" tests/lnp_lang_test.c -lm &&
+    run "LIVEnPERF 2.5 (${b%%:*}): GLO > LANGUAGE, the editor's cmd 102 (cut, damaged, out of order, PLAY, SHOW: refused, only its own flash written), every text, names as they are" "$OUT/lnp_lang_${b%%:*}" "$OUT/es.lnplang" "$OUT/es.exp"
+done
 # LIVEnPERF 2.2 (ux/lectura-1m, Jim 2026-12-18): STAGE read at 1 m, FM-1 and SMK-37, ASan + UBSan, nothing cut
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \

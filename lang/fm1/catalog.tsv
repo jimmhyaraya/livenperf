@@ -1,0 +1,712 @@
+# LIVEnPERF 2.5: every text of the FM-1's and the SMK-37's screen that a language may translate (tools/lang_pack.py).
+# key <TAB> px <TAB> units <TAB> context
+# key      the English text exactly as the firmware draws it, spaces at its ends left out. %d: any run of digits. %s: a
+#          name (never translated), %t: another text of this table; both only as the last thing, after a space.
+#          The SMK-37 names buttons its own way (SAVE is PARA, KNOB 1 is K5): the key has the FM-1's name.
+# px       the narrowest place it is drawn in: 8 px a letter, 16 a Chinese, Japanese or Korean one. "16 px letters" in
+#          the context: drawn twice as large, its px halved here
+# units    fm1, smk or both: where it can be seen
+# context  where. n=1,2: digits to count for its 1st, 2nd %d (2 when not said); s=4: letters of its name (12 when not said)
+# A key translated here is translated wherever the same letters are drawn, names too: do not add a text that is also a
+# preset's, a kit's, a groove's or an engine's name. Not here on purpose: those names, button names, SHOW, MIDI, USB,
+# CC, BPM, units, the LANGUAGE page (always in English).
+CLICK + SYNC	112	both	GLO page title (top left)
+LIVE TIMING	112	both	GLO page title (top left)
+KEY VELOCITY	112	both	GLO page title (top left)
+MIDI CHANNELS	112	both	GLO page title (top left)
+MIDI OPTIONS	112	both	GLO page title (top left)
+PLAYER CH	112	both	GLO page title (top left)
+PEDAL MAP	112	both	GLO page title (top left)
+REMOTE MAP	112	both	GLO page title (top left)
+DEVICE SETUP	112	both	GLO page title (top left)
+LIGHTS + AUDIO	112	both	GLO page title (top left)
+INFO	112	both	GLO page title (top left)
+FADERS	112	smk	GLO page title (top left)
+BUTTON MAP	112	smk	GLO page title (top left)
+NAME %d/%d	96	both	footer page title with its k/n (n=1,1)
+DRUMS %d/%d	96	both	footer page title with its k/n (n=1,1)
+LAYER %d/%d	96	both	footer page title with its k/n (n=1,1)
+PARTS %d/%d	96	both	footer page title with its k/n (n=1,1)
+PRESETS %d/%d	96	both	footer page title with its k/n (n=1,1)
+GROOVE %d/%d	96	both	footer page title with its k/n (n=1,1)
+DRUM %d/%d	96	both	footer page title with its k/n (n=1,1)
+FX SENDS %d/%d	96	both	footer page title with its k/n (n=1,1)
+FX SLICE %d/%d	96	both	footer page title with its k/n (n=1,1)
+FX TONE %d/%d	96	both	footer page title with its k/n (n=1,1)
+ENV ADSR %d/%d	96	both	footer page title with its k/n (n=1,1)
+ENV TO %d/%d	96	both	footer page title with its k/n (n=1,1)
+LFO RATE %d/%d	96	both	footer page title with its k/n (n=1,1)
+LFO SYNC %d/%d	96	both	footer page title with its k/n (n=1,1)
+LFO TO %d/%d	96	both	footer page title with its k/n (n=1,1)
+ARP MORE %d/%d	96	both	footer page title with its k/n (n=1,1)
+PAT BANK %d/%d	96	both	footer page title with its k/n (n=1,1)
+VOICE %d/%d	96	both	footer page title with its k/n (n=1,1)
+FILTER %d/%d	96	both	footer page title with its k/n (n=1,1)
+TONE %d/%d	96	both	footer page title with its k/n (n=1,1)
+SOURCE %d/%d	96	both	footer page title with its k/n (n=1,1)
+SUSTAIN %d/%d	96	both	footer page title with its k/n (n=1,1)
+TOUCH %d/%d	96	both	footer page title with its k/n (n=1,1)
+LAYERS %d/%d	96	both	footer page title with its k/n (n=1,1)
+BODY %d/%d	96	both	footer page title with its k/n (n=1,1)
+ACCENT %d/%d	96	both	footer page title with its k/n (n=1,1)
+STRIKE %d/%d	96	both	footer page title with its k/n (n=1,1)
+BELLOWS %d/%d	96	both	footer page title with its k/n (n=1,1)
+BARS %d/%d	96	both	footer page title with its k/n (n=1,1)
+WAVE %d/%d	96	both	footer page title with its k/n (n=1,1)
+VOICE %d %d/%d	104	both	footer page title, a page with its number: "VOICE 2 2/3" (n=1,1,1)
+PRESS %d/%d	96	smk	footer page title with its k/n (n=1,1)
+BANK %d/%d	96	both	footer title of BANK 1/5 and STAGE's header "BANK 3/16" (n=2,2)
+BANK PRESETS %d/%d	160	both	footer title of the lists, alone on its line (n=1,1)
+BANKS %d/%d	160	both	footer title of the lists, alone on its line (n=1,1)
+ALL PRESETS %d/%d	160	both	footer title of the lists, alone on its line (n=1,1)
+BANK ORDER %d/%d	144	both	footer title of BANK ORDER 4/4; Show's list header "BANK ORDER 12/32" (n=2,2)
+BANK ORDER	104	both	Show's list header, after SHOW
+ADD TO LIST	104	both	footer title while a bank is picked for the order
+BANK DRUMS	96	both	DRUMS page of the bank, title
+EMPTY	176	both	list rows, name column (x 54)
+NEW BANK	176	both	list rows, name column (x 54)
+ADD BANK	176	both	list rows, name column (x 54)
+IN LIST	72	both	BANKS list, right end of a row
+NXT	36	both	list rows, the bank to come (x 196..236)
+THE ORDER OF BANKS FOR A SHOW	232	both	BANK ORDER list, empty: help line (x 4)
+LOAD OR SAVE A BANK	224	both	a page with no bank loaded: help lines
+TO NAME IT	224	both	a page with no bank loaded: help lines
+FOR ITS PRESETS	224	both	a page with no bank loaded: help lines
+FOR ITS PARTS	224	both	a page with no bank loaded: help lines
+SAVED WITH THE BANK	224	both	a page with no bank loaded: help lines
+PICK A PART (KNOB 1)	224	both	part's name page, no part
+NEW (SAVE)	210	both	PARTS list, the row after the last
+%d VOICES FOR %d POLY PRESETS	224	both	PARTS list, red notice
+NO BANK	120	both	STAGE and BANK page, no bank loaded (BANK page: 16 px letters, 240 px)
++ NEW PRESET	228	both	ALL PRESETS list, the row that makes one
++ NEW PRESET, EDITED	228	both	ALL PRESETS list, the row that makes one
+EDITED	60	both	after a groove's name: "BALAD  EDITED"
+NO FAVOURITES YET	224	both	ALL PRESETS list, nothing to show
+NO PRESETS OF THESE	224	both	ALL PRESETS list, nothing to show
+NEW PRESET IN	112	both	NEW PRESET box, before the slot's name (x 14..126)
+NAME OF	52	both	NAME box, before the slot's name (x 14)
+KEYS: NO GROOVE PLAYS	224	both	GROOVE / GRID with no groove; also a notice
+DRUMS OFF	224	both	GROOVE / GRID with no groove; also a notice
+KNOB 1 ON GROOVE: PICK ONE	224	both	GRID with no groove, help line
+EMPTY: SEQ OPENS GRID,	224	both	GROOVE, an empty USER: help lines
+EDIT IT, THEN HOLD SAVE	224	both	GROOVE, an empty USER: help lines
+TUNED	80	both	KIT / DRUM header, right end
+TUNE, DECAY: THIS BANK	224	both	KIT help line
+PRESETS ONLY, NOT DRUMS	224	both	ARP PAT on the drums; a notice
+%d/%d EVENTS	96	both	ARP PAT, counts (n=2,2)
+%d/%d STEPS	96	both	ARP PAT, counts (n=2,2)
+%d.%d BARS	80	both	ARP PAT, length (n=1,1)
+OCT- REST  OCT+ TIE	224	both	ARP PAT help lines
+MODE PAT (KNOB 2) PLAYS THEM	224	both	ARP PAT help lines
+REC ON (KNOB 1), PLAY NOTES	224	both	ARP PAT help lines
+NO PATTERNS YET	224	both	PAT BANK, empty: help lines
+ARP PAT: REC A PATTERN,	224	both	PAT BANK, empty: help lines
+SAVE THE BANK: KEPT HERE	224	both	PAT BANK, empty: help lines
+%d EV %d ST	184	both	PAT BANK rows (x 54; n=2,3 events, steps)
+%d EV %d ST USED %d	184	both	PAT BANK rows (x 54; n=2,3,2 events, steps, places using it)
+EVENTS	48	both	column label
+USED	48	both	column label
+BANK	48	both	column label
+MOVE	48	both	column label
+ADD	48	both	column label
+SCALE	48	both	column label
+SIG	48	both	column label
+CHAR	48	both	column label
+SPC	48	both	column label
+PLACE	48	both	column label
+LEVEL	48	both	column label
+PART	48	both	column label
+PARTS	48	both	column label
+LAYER	48	both	column label
+QUANT	48	both	column label
+COUNT	48	both	column label
+CODE	48	both	column label
+ACT	48	both	column label
+CURVE	48	both	column label
+VALUE	48	both	column label
+ENGINE	48	both	column label
+LIGHTS	48	both	column label
+OUTPUT	48	both	column label
+SAVING	48	both	column label
+MODE	48	both	column label
+LEFT	48	both	column label
+BATT	48	both	column label
+TYPE	48	both	column label
+STEP	48	both	column label
+HIT	48	both	column label
+TUNE	48	both	column label
+FORCE	48	both	column label
+AMOUNT	48	both	column label
+SHAPE	48	both	column label
+DRUM	48	both	column label
+TO	48	both	column label
+CTRL	48	both	column label
+KEY	48	both	column label (BANK: KEY SCALE); badge KEY of the preset the keys play
+OUT	48	both	column label (MIDI OUT) and value (CLOCK OUT)
+DRUMS	48	both	column label; bank's DRUMS, STAGE's drums box (58 px), PARTS
+NEW	48	both	column value; SEND TO's and lists' action; a groove / pattern / part not stored
+KEYS	32	both	column value; list tag (x 14..54); badge right of the preset in use; GLO MIDI rows
+YES	48	both	column value
+DRY	48	both	column value
+SND	48	both	column value
+NOW	48	both	column value
+LINEAR	48	both	column value
+SOFT	48	both	column value
+HARD	48	both	column value
+FIXED	48	both	column value
+LOW	48	both	column value
+MID	48	both	column value
+HIGH	48	both	column value
+BANKS	48	both	column value
+PAGES	48	both	column value
+WAIT	48	both	column value
+ALL	48	both	column value
+USER	48	both	column value
+SAME	48	both	column value
+NOTE	48	both	column value
+LAST	48	both	column value
+WHITE	48	both	column value
+TRIAD	48	both	column value
+BLUE	48	both	column value
+GREEN	48	both	column value
+YELLW	48	both	column value
+ORANG	48	both	column value
+RED	48	both	column value
+PINK	48	both	column value
+CYAN	48	both	column value
+BEAT	48	both	column value
+%d BAR	48	both	column value: count in, delay (n=1)
+%d BARS	48	both	column value: count in, delay (n=1)
+%dTHS	48	both	column value: the pedal's TAP by eighths (n=1)
+FREE	40	both	column unit
+OF %d	40	both	column unit
+PART %d	48	both	column label and value; STAGE "PART 2"; notice "PART 2" (n=1)
+LNK %d	48	both	column label (n=1)
+TRK %d	48	both	column label (n=1)
+BASS	32	both	preset's type: list tag (x 14..54), column value
+SYNTH	48	smk	column value
+CONTROL	48	smk	column value
+RATE	48	both	preset page's parameter label
+SPEED	48	both	preset page's parameter label
+DEPTH	48	both	preset page's parameter label
+TIME	48	both	preset page's parameter label
+TONE	48	both	preset page's parameter label
+SIZE	48	both	preset page's parameter label
+DARK	48	both	preset page's parameter label
+ROOT	48	both	preset page's parameter label
+RHYTHM	48	both	preset page's parameter label
+CHORD	48	both	preset page's parameter label
+CLOCK	48	both	preset page's parameter label
+MUTE	48	both	preset page's parameter label
+REPEAT	48	both	preset page's parameter label
+REPEA	48	both	ARP mode, cut to 5 letters by the code
+ENTER	48	both	KNOB 4's action
+GO	48	both	KNOB 4's action
+REMOVE	48	both	KNOB 4's action
+LOAD	48	both	KNOB 4's action
+STORE	48	both	KNOB 4's action
+ERASE	48	both	KNOB 4's action
+CLEAR	48	both	KNOB 4's action
+CLR PAT	48	both	KNOB 4's action
+UNDO	48	both	KNOB 4's action
+DEL	48	both	KNOB 4's action
+CHANGE	48	both	KNOB 4's action
+CALIB	48	both	KNOB 4's action
+GUIDE	48	both	KNOB 4's action
+NAME	48	both	KNOB 4's action
+ENTRY	48	both	KNOB 4's action
+SEND	48	both	KNOB 4's action
+PUT IN	48	both	KNOB 4's action
+PUT	48	both	KNOB 4's action
+DONE	48	both	KNOB 4's action
+PRESS	48	both	KNOB 4's action; calibration: before the button's name
+WHEELS	48	smk	KNOB 4's action
+FACTORY	56	both	KNOB 4's action, kept whole (7 letters)
+LEARN	48	both	KNOB 4's action; STAGE's header while MIDI learn waits (64)
+REH	32	both	STAGE's header, rehearsal
+PART %d/%d	120	both	STAGE's header, the part (n=2,2)
+PART NAME %d/%d	128	both	footer title, the part's name (parts shown)
++ LAYER %s	160	both	STAGE, the layer's name
++ LAYER	72	both	STAGE and LAYER page, the layer's row
+> END	100	both	STAGE, what follows
+> PART %d	100	both	STAGE, what follows
+NO PRESETS YET	224	both	STAGE, a bank with no presets
+SAVE: BANK PRESETS	224	both	STAGE, help under the presets
+SAVE: NEW BANK	224	both	STAGE, no bank: help
+HOME: BANK ORDER	224	both	STAGE, no bank: help
+THE LIST IS EMPTY	184	both	STAGE and notice: no banks in the order
+FIRST BANK	112	both	STAGE's bank boxes (117 px), notice
+LAST BANK	112	both	STAGE's bank boxes (117 px), notice
+MUTED	56	both	STAGE's drums box (58 px), MIX, notice
+PADS %t	120	smk	STAGE, the pads' mode (s=7)
+NOT SAVED	224	both	STAGE's question: going to Show with the bank not saved
+OR	32	both	STAGE's question, between two buttons' names
+: KEEP + SHOW	144	both	STAGE's question, after GLO OR SAVE
+DISCARD + SHOW	184	both	STAGE's question, after EDIT
+CANCEL	184	both	STAGE's question, after HOME
+CHOOSE %d: KEYS PLAY BOTH	224	both	LAYER page, help lines
+KNOB 2: ADD A PRESET	224	both	LAYER page, help lines
+TO PLAY WITH IT	224	both	LAYER page, help lines
+DRUM TRACK	224	both	a preset's page while the drums are chosen
+DRUMS: PRESS SEQ	224	both	a preset's page while the drums are chosen
+SENDS: KIT  PRESETS >	224	fm1	FX pages while the drums are chosen
+SENDS: KIT  SELECT >	224	smk	FX pages while the drums are chosen
+SEQ: THE DRUMS	208	both	STAGE's tip (26 letters on the SMK)
+HOME = BACK, SAVE = ENTER	208	both	STAGE's tip (26 letters on the SMK)
+HOLD SAVE 1 S: SAVE BANK	208	both	STAGE's tip (26 letters on the SMK)
+A BANK CAN BE A SONG	208	both	STAGE's tip (26 letters on the SMK)
+HOLD HOME 3S: SHOW MODE	208	both	STAGE's tip (26 letters on the SMK)
+FX HELD IN SHOW: PUNCH	208	both	STAGE's tip (26 letters on the SMK)
+SHOW, SEL HELD: NO DRUMS	208	both	STAGE's tip (26 letters on the SMK)
+ARP IN SHOW: LATCH	208	both	STAGE's tip (26 letters on the SMK)
+SHOW NEVER WRITES MEMORY	208	both	STAGE's tip (26 letters on the SMK)
+PRESETS=PRESET SELECT=BANK	224	fm1	STAGE's tip
+SELECT: THE NEXT BANK	224	fm1	STAGE's tip
+ALGO: BPM	224	fm1	STAGE's tip
+TAP REC TWICE: TAP TEMPO	224	fm1	STAGE's tip
+KNOBS: FILTER SPACE DUST PUNCH	224	fm1	STAGE's tip
+K%d: PRESET  K%d: BANK	208	smk	STAGE's tip (26 letters)
+K%d: THE NEXT BANK	208	smk	STAGE's tip (26 letters)
+K%d: BPM	208	smk	STAGE's tip (26 letters)
+REC TWICE: TAP TEMPO	208	smk	STAGE's tip (26 letters)
+K%d FILTER, K%d SPACE	208	smk	STAGE's tip (26 letters)
+K%d DUST, K%d PUNCH	208	smk	STAGE's tip (26 letters)
+KNOB BNK+FADR BNK: PADS	208	smk	STAGE's tip (26 letters)
+PADS: THE BANK'S PRESETS	208	smk	STAGE's tip (26 letters)
+PAD PRESSURE SHAPES PRESET	208	smk	STAGE's tip (26 letters)
+GLO > FADERS: ASSIGN THEM	208	smk	STAGE's tip (26 letters)
+FADERS PICK UP, NO JUMPS	208	smk	STAGE's tip (26 letters)
+PEDAL: NEXT BANK	208	smk	STAGE's tip (26 letters)
+K%d MASTER, K%d BANK	208	smk	STAGE's tip (26 letters)
+K%d-K%d EDIT THE SCREEN	208	smk	STAGE's tip (26 letters)
+PADS: PRESET-/+ TAP DRUMS	208	smk	STAGE's tip (26 letters)
+GLO > INFO: VERSION	208	smk	STAGE's tip (26 letters)
+WELCOME TO	120	smk	the GUIDE, big line (16 px letters, 240 px)
+LIVENPERF	120	smk	the GUIDE, big line (16 px letters, 240 px)
+SHAPE IT	120	smk	the GUIDE, big line (16 px letters, 240 px)
+HOME = BACK	120	smk	the GUIDE, big line (16 px letters, 240 px)
+SAVE = ENTER	120	smk	the GUIDE, big line (16 px letters, 240 px)
+K%d VOLUME	120	smk	the GUIDE, big line (16 px letters, 240 px)
+K%d BANK	120	smk	the GUIDE, big line (16 px letters, 240 px)
+HOLD HOME 3S:	120	smk	the GUIDE, big line (16 px letters, 240 px)
+SHOW MODE	120	smk	the GUIDE, big line (16 px letters, 240 px)
+PRESS SAVE	120	smk	the GUIDE, big line (16 px letters, 240 px)
+TO PLAY	120	smk	the GUIDE, big line (16 px letters, 240 px)
+SAVE:	120	both	the GUIDE, big line (16 px letters, 240 px)
+BANK PRESETS	120	both	the GUIDE, big line (16 px letters, 240 px)
+PLAY FIRST, LEARN LATER	240	smk	the GUIDE, small line
+TAP A PAD: THE BANK'S PRESETS	240	smk	the GUIDE, small line
+K%d PRESET, K%d TEMPO	240	smk	the GUIDE, small line
+MIX AND EFFECTS	240	smk	the GUIDE, small line
+GLO > FADERS	240	smk	the GUIDE, small line
+SAFE ON STAGE	240	smk	the GUIDE, small line
+PARA: NEXT  PATCH: EXIT  %d/%d	240	smk	the GUIDE's foot, with the SMK's names as printed (n=1,1)
+PATCH+PARA: NEVER AGAIN	240	smk	the GUIDE's foot, with the SMK's names as printed
+WELCOME TO LIVENPERF	240	fm1	the GUIDE, small line
+SAVE AGAIN: EDIT THE PRESET	240	fm1	the GUIDE, small line
+SAVE: GOT IT   HOME: CLOSE	240	fm1	the GUIDE, small line
+SAVE AGAIN: REPLACE	224	both	box's line: SEND TO, PUT IN BANK
+SAVE: REPLACE  HOME: BACK	224	both	box's line: SEND TO, PUT IN BANK
+SAVE: SEND   HOME: BACK	224	both	box's line: SEND TO, PUT IN BANK
+SAVE: REPLACE   HOME: NO	224	both	box's line: SEND TO, PUT IN BANK
+SAVE: STORE   HOME: NO	224	both	box's line: SEND TO, PUT IN BANK
+SAVE: SEND TO  HOME: BACK	224	both	box's line: SEND TO, PUT IN BANK
+ALREADY HERE   HOME: BACK	224	both	box's line: SEND TO, PUT IN BANK
+SAVE: PUT HERE  HOME: BACK	224	both	box's line: SEND TO, PUT IN BANK
+SAVE: NEW   HOME: BACK	224	both	box's line: SEND TO, PUT IN BANK
+REPLACE %s	112	both	SEND TO's box, big line (16 px letters, 224 px; s=4)
+TO USER %s	112	both	SEND TO's box, big line (16 px letters, 224 px; s=4)
+TO %s	112	both	SEND TO's box, big line (16 px letters, 224 px; s=4)
+NOW: %s	224	both	SEND TO's box, what the place holds
+OTHER BANK...	176	both	PUT IN BANK's rows
+USER...	176	both	PUT IN BANK's rows
+BANK-	64	both	pedal's and remote's action (list)
+BANK+	64	both	pedal's and remote's action (list)
+BANK#	64	both	pedal's and remote's action (list)
+PART-	64	both	pedal's and remote's action (list)
+PART+	64	both	pedal's and remote's action (list)
+PRST-	64	both	pedal's and remote's action (list)
+DR MUTE	64	both	pedal's and remote's action (list)
+ALL MUTE	64	both	pedal's and remote's action (list)
+END	64	both	pedal's and remote's action (list)
+LEVELS	64	both	pedal's and remote's action (list)
+IGNORED	64	both	pedal's and remote's action (list)
+PADS KNOBS	184	both	GLO > MIDI rows
+PEDALS	184	both	GLO > MIDI rows
+LAST IN: %s	224	both	GLO > REMOTE MAP, the last control seen
+QUANT: A BANK ASKED FOR	224	both	GLO help line (the label it starts with, as its column's)
+COMES ON THE BAR	224	both	GLO help line (the label it starts with, as its column's)
+COUNT IN: A BAR OF CLICKS	224	both	GLO help line (the label it starts with, as its column's)
+BEFORE PLAY	224	both	GLO help line (the label it starts with, as its column's)
+KEYS PLAY THE PRESET IN USE	224	both	GLO help line (the label it starts with, as its column's)
+MULTI: PLAYER CH, GLO %d/%d	224	both	GLO help line (the label it starts with, as its column's) (n=1,2)
+ALL OTHER CHANNELS: IGNORED	224	both	GLO help line (the label it starts with, as its column's)
+CH %d DRUMS, OTHERS IGNORED	224	both	GLO help line (the label it starts with, as its column's)
+PC n ON PEDAL CH: BANK n+1	224	both	GLO help line (the label it starts with, as its column's)
+OUT: THE KEYS, OR SEQ TOO	224	both	GLO help line (the label it starts with, as its column's)
+BEND: PITCH BEND RANGE	224	both	GLO help line (the label it starts with, as its column's)
+DRMAP: THE DRUMS' NOTES	224	both	GLO help line (the label it starts with, as its column's)
+P%d-P%d: THE %d PRESET PLAYERS	224	both	GLO help line (the label it starts with, as its column's) (n=1,1,1)
+MIDI OUT: EACH PLAYER'S CH	224	both	GLO help line (the label it starts with, as its column's)
+MULTI ON: EACH PLAYER ALSO	224	both	GLO help line (the label it starts with, as its column's)
+PLAYS FROM ITS CHANNEL	224	both	GLO help line (the label it starts with, as its column's)
+MULTI OFF: KEYS ON PLAY ONLY	224	both	GLO help line (the label it starts with, as its column's)
+(MULTI: GLO %d/%d)	224	both	GLO help line (the label it starts with, as its column's)
+P%d = PLAY CH: NO OWN INPUT	224	both	GLO help line (the label it starts with, as its column's) (n=1)
+P%d = CTRL CH: NO OWN INPUT	224	both	GLO help line (the label it starts with, as its column's) (n=1)
+P%d = PEDAL CH: NO OWN INPUT	224	both	GLO help line (the label it starts with, as its column's) (n=1)
+DR = PLAY CH: NO OWN INPUT	224	both	GLO help line (the label it starts with, as its column's)
+DR = CTRL CH: NO OWN INPUT	224	both	GLO help line (the label it starts with, as its column's)
+DR = PEDAL CH: NO OWN INPUT	224	both	GLO help line (the label it starts with, as its column's)
+PEDAL CH OFF	224	both	GLO help line (the label it starts with, as its column's)
+SET IT IN GLO %d/%d	224	both	GLO help line (the label it starts with, as its column's)
+REMOTE OFF	224	both	GLO help line (the label it starts with, as its column's)
+CTRL CHANNEL: GLO %d/%d	224	both	GLO help line (the label it starts with, as its column's)
+CALIB: TEACH THE CONTROLS	224	both	GLO help line (the label it starts with, as its column's)
+KNOB 4, SAVE: CALIB, FACTORY	224	both	GLO help line (the label it starts with, as its column's)
+LIGHTS, AUDIO: NEXT PAGE	224	both	GLO help line (the label it starts with, as its column's)
+KNOBS: REMOTE ABS OR REL	224	both	GLO help line (the label it starts with, as its column's)
+TIPS: STAGE'S HINTS	224	both	GLO help line (the label it starts with, as its column's)
+SAVING: GRID, BPM, NAME	224	both	GLO help line (the label it starts with, as its column's)
+LIGHTS: THE BUTTONS' LEDS	224	both	GLO help line (the label it starts with, as its column's)
+OUTPUT: STEREO OR MONO	224	both	GLO help line (the label it starts with, as its column's)
+LOWCUT: LESS LOW END	224	both	GLO help line (the label it starts with, as its column's)
+USB: THE MIX OR	224	both	GLO help line (the label it starts with, as its column's)
+EACH PLAYER (FULL)	224	both	GLO help line (the label it starts with, as its column's)
+BY JIMMHY ARAYA	224	both	GLO help line (the label it starts with, as its column's)
+THANKS TO FELUCCA, SLOOP	224	both	GLO help line (the label it starts with, as its column's)
+AND SNOOP%d	224	both	GLO help line (the label it starts with, as its column's)
+PLAYED	88	both	GLO > KEY VELOCITY, beside the curve (x 148..236)
+-> GIVEN	88	both	GLO > KEY VELOCITY, beside the curve (x 148..236)
+KEYS, PADS	88	smk	GLO > KEY VELOCITY, beside the curve (x 148..236)
+AND MIDI IN	88	smk	GLO > KEY VELOCITY, beside the curve (x 148..236)
+MIDI IN	88	fm1	GLO > KEY VELOCITY, beside the curve (x 148..236)
+(KEYS: %d)	88	fm1	GLO > KEY VELOCITY, beside the curve (x 148..236; n=3)
+PRESS THIS PRESET HARDER:	224	smk	a preset's pressure page
+THE PITCH BENDS	224	smk	a preset's pressure page
+THE FILTER MOVES	224	smk	a preset's pressure page
+THE TONE CHANGES	224	smk	a preset's pressure page
+IT VIBRATES	224	smk	a preset's pressure page
+IT STAYS AS IT IS	224	smk	a preset's pressure page
+PADS IN PLAY: KNOB BANK + FADER BANK	224	smk	a preset's pressure page
+MIDI OUT: CHANNEL AFTERTOUCH	224	smk	a preset's pressure page
+PITCH	48	both	column value: what the pressure moves; the wheel's name on the CONTROL screen
+WHEEL CALIBRATION	240	smk	wheel calibration
+MIN, REST AND MAX	240	smk	wheel calibration
+PITCH WHEEL	240	smk	wheel calibration
+MOD WHEEL	240	smk	wheel calibration
+THEN PRESS OCTAVE+	240	smk	wheel calibration
+ANY OTHER: CANCEL	240	smk	wheel calibration
+LET IT REST	120	smk	wheel calibration, big line (16 px letters, 240 px)
+FULL DOWN	120	smk	wheel calibration, big line (16 px letters, 240 px)
+FULL UP	120	smk	wheel calibration, big line (16 px letters, 240 px)
+AT THE BOTTOM	120	smk	wheel calibration, big line (16 px letters, 240 px)
+HARDWARE CALIBRATION	240	both	hardware calibration
+TURN RIGHT	240	both	hardware calibration
+TEACH EACH BUTTON AND KNOB	240	fm1	hardware calibration
+BUTTONS, KNOBS, WHEELS	240	smk	hardware calibration
+CONTROL STATE	120	smk	CONTROL screen, big line (16 px letters, 240 px)
+MOVE ANY CONTROL	240	smk	CONTROL screen
+%d BPM  REH	240	smk	CONTROL screen
+scale	96	both	the performance layer's dials and header (small letters in English)
+filter	48	both	the performance layer's dials and header (small letters in English)
+chord	48	both	the performance layer's dials and header (small letters in English)
+keys	48	both	the performance layer's dials and header (small letters in English)
+transp	48	both	the performance layer's dials and header (small letters in English)
+rate	48	both	the performance layer's dials and header (small letters in English)
+fade %d	72	both	punch layer's header, right
+hold + key	144	both	punch layer's header
+key: %s	144	both	scale layer's header
+LOCK	48	both	layer locked open, badge
+key	72	both	the scale layer's name (16 px letters)
+NEW PRESET %s	184	both	notice (s=8)
+ENGINE %s	184	both	notice (s=8)
+P%d DELETED	184	both	notice
+GROOVES FULL: CLEAR ONE	184	both	notice
+EMPTY SLOT	184	both	notice
+STOP TO SAVE	184	both	notice
+DELETE FAILED	184	both	notice
+TIMED OUT: PICK AGAIN	184	both	notice
+HOLD SAVE TO SAVE	184	both	notice
+NAME IS EMPTY	184	both	notice
+SAVE FAILED	184	both	notice
+NAME SAVED	184	both	notice
+DRUMS: NO PRESET	184	both	notice
+USER FULL	184	both	notice
+SAMPLES NOT INSTALLED	184	both	notice
+NOTHING TO SAVE	184	both	notice
+IN %d BANKS: SAVE AGAIN	184	both	notice
+IN %d BANK: SAVE AGAIN	184	both	notice
+STOP FIRST	184	both	notice
+FACTORY MAP	184	both	notice
+NOT SAVED: AGAIN TO GO	184	both	notice
+NO BANK: BANKS > SAVE	184	both	notice
+NO DRUM HITS	184	both	notice
+NO FREE USER GROOVE	184	both	notice
+GROOVE NOT SAVED	184	both	notice
+STOP TO STORE	184	both	notice
+STOP TO CLEAR	184	both	notice
+STORED IN USER %d	184	both	notice (n=1)
+EMPTY GROOVE	184	both	notice
+CLEAR FAILED	184	both	notice
+GROOVE CLEARED	184	both	notice
+PAT FULL: UNDO / CLEAR	184	both	notice
+PAT CLEARED	184	both	notice
+PAT EMPTY	184	both	notice
+REMOVED FROM THE LIST	184	both	notice
+THE DRUMS: KIT PAGE	184	both	notice
+REPLACED %s	184	both	notice (s=4)
+SAVED AS %s	184	both	notice (s=4)
+STORE FAILED	184	both	notice
+STORE FAILED: U%d LEFT	184	both	notice (n=3)
+STORE FAILED: %s	184	both	notice (s=4)
+STORED IN %s	184	both	notice (s=4)
+PRESET STORED	184	both	notice
+PRESET STORED IN U%d	184	both	notice (n=3)
+U%d STORED, NOT PLACED	184	both	notice (n=3)
+ALREADY HERE	184	both	notice
+STORE U%d: IN %d BANKS	184	both	notice (n=3,2)
+STORE U%d IN %d BANKS	184	both	notice (n=3,2)
+STORE USER %d IN %d BANKS	184	both	notice (n=1,2)
+STORE USER %d IN %d BANK	184	both	notice (n=1,2)
+NO FREE USER PRESET	184	both	notice
+FREE ONE IN ALL PRESETS	184	both	notice
+PRESET U%d SAVED	184	both	notice (n=3)
+PRESET SAVED AS U%d	184	both	notice (n=3)
+BANK SAVED	184	both	notice
+EMPTY PLACE	184	both	notice
+ENTRY: ARP ON THE %d	184	both	notice (n=1)
+ENTRY: NOW	184	both	notice
+NOT ON DRUMS	184	both	notice
+PRESET INIT	184	both	notice
+IN USE: PLAYING NOW	184	both	notice
+PLACE CLEARED	184	both	notice
+SAVE ADDS A PART	184	both	notice
+PART %d STAYS	184	both	notice (n=1)
+PART ERASED	184	both	notice
+LEARN OFF	184	both	notice
+PEDAL CH: GLO %d/%d	184	both	notice
+PRESS A PEDAL	184	both	notice
+BANK ERASED	184	both	notice
+ERASE FAILED	184	both	notice
+HOLD SAVE %dS: ERASE ALL	184	both	notice (n=1)
+PARTS SHOWN	184	both	notice
+PARTS HIDDEN	184	both	notice
+NO SUCH BANK	184	both	notice
+SHOW: PRESET NOT STORED	184	both	notice
+REHEARSAL	184	both	notice
+LET GO: REHEARSAL	184	both	notice
+LET GO: SHOW	184	both	notice
+EMPTY GRID NOT SAVED	184	both	notice
+SAVED - SHOW	184	both	notice
+DISCARDED - SHOW	184	both	notice
+CANCELLED	184	both	notice
+FILTER OPEN	184	both	notice
+SHOW LOCK	184	both	notice
+NO FREE SLOT	184	both	notice
+LIST FULL	184	both	notice
+NEW BANK: NAME IT	184	both	notice
+NO BANK HERE	184	both	notice
+ADDED TO THE LIST	184	both	notice
+BANK LOADED	184	both	notice
+NAME: SAVED AT STOP	184	both	notice
+PART ADDED	184	both	notice
+CLEAR ONE IN GROOVE	184	both	notice
+PRESET NOT STORED	184	both	notice
+GRV USER %d + BANK SAVED	184	both	notice (n=1)
+NOT SAVED: SHARED USER	184	both	notice
+AUTO SAVED: GRV USER %d	184	both	notice (n=1)
+GLO SAVES ITSELF	184	both	notice
+NAME NOT SAVED	184	both	notice
+NOT PUT IN BANK	184	both	notice
+NOT SENT	184	both	notice
+NO NEW PRESET	184	both	notice
+NOT STORED	184	both	notice
+BATT ~%dH%d HOLD %dS:SHOW	184	both	notice (n=1,2,1)
+BATT ~%dH HOLD %dS:SHOW	184	both	notice (n=1,1)
+BATT <%dH HOLD %dS:SHOW	184	both	notice (n=1,1)
+BATT USB HOLD %dS:SHOW	184	both	notice (n=1)
+HOLD %d S: SHOW	184	both	notice (n=1)
+NO BANK: SAVE=NEW BANK	184	both	notice
+NO SUCH PRESET	184	both	notice
+NO SUCH PART	184	both	notice
+SOUND ON	184	both	notice
+ERASING: KEEP POWER ON	184	both	notice
+PRESET AS SAVED	184	both	notice
+NOT SAVED YET	184	both	notice
+PATTERNS FULL: NOT KEPT	184	both	notice
+PATTERN NOT SAVED	184	both	notice
+SHARED: NEW P%d	184	both	notice
+PATTERN P%d	184	both	notice
+PARTS LOST: %s	184	both	notice (s=5)
+PARTS LOST %s	184	both	notice (s=8)
+BANK %s	184	both	notice
+CUED: %s	184	both	notice
+NEXT: %s	184	both	notice
+PART %s	184	both	notice
+PART KEPT	184	both	notice
+FIRST PART	184	both	notice
+LAST PART	184	both	notice
+PRESET %s	184	both	notice
+NO OTHER DRUM SOUND	184	both	notice
+NO OTHER PRESET	184	both	notice
+RESET KICK DONE	184	both	notice
+RESET KICK%d DONE	184	both	notice
+RESET SNARE DONE	184	both	notice
+RESET CLAP DONE	184	both	notice
+RESET HAT DONE	184	both	notice
+RESET OPEN DONE	184	both	notice
+RESET PEDAL DONE	184	both	notice
+RESET RIM DONE	184	both	notice
+RESET SNR %d DONE	184	both	notice
+RESET TOM L DONE	184	both	notice
+RESET TOM H DONE	184	both	notice
+RESET CRASH DONE	184	both	notice
+RESET RIDE DONE	184	both	notice
+RESET SHAKE DONE	184	both	notice
+RESET CONGA DONE	184	both	notice
+RESET BELL DONE	184	both	notice
+ALL DRUMS RESET	184	both	notice
+LEN %d PAGES	184	both	notice (n=1)
+LEN %d PAGE	184	both	notice (n=1)
+EXT CLOCK	184	both	notice
+REC OFF	184	both	notice
+REC: PLAY THE KIT	184	both	notice
+REC ON: PRESS PLAY	184	both	notice
+LATCH OFF	184	both	notice
+LATCH ON	184	both	notice
+MIDI BURST IGNORED	184	both	notice
+DRUMS MUTED	184	both	notice
+DRUMS ON	184	both	notice
+END: NOT PLAYING	184	both	notice
+END CANCELLED	184	both	notice
+END ON THE NEXT ONE	184	both	notice
+WAIT %d	184	both	notice (n=1)
+CLOCK OFF	184	both	notice
+LEFT DARK, RIGHT THIN	184	both	notice
+CUTS THE SOUND IN TIME	184	both	notice
+SHARED BY ALL PRESETS	184	both	notice
+AUTO SAVED	184	both	notice
+LOST: PRESET UNSTORED	184	both	notice
+FIRST PRESET	184	both	notice
+LAST PRESET	184	both	notice
+STOPPED	184	both	notice
+NOTHING RINGING	184	both	notice
+THE DRUMS: LAST	184	both	notice
+CHOOSE A PRESET	184	both	notice
+NOT IN SHOW	184	both	notice
+USED BY PEDAL %t	184	both	notice (s=8)
+USED BY %t	184	both	notice
+RESERVED: NOT ALLOWED	184	both	notice
+C%d/%d STANDARD:SAVE	184	both	notice (n=3,2)
+N%d/%d PLAYS:SAVE	184	both	notice (n=3,2)
+LEARNED	184	both	notice
+CTRL CH OFF: GLO %d/%d	184	both	notice (n=1,2)
+MOVE OR PRESS IT	184	both	notice
+BATTERY LOW: <%dH	184	both	notice (n=1)
+BATTERY: ~%dH%d LEFT	184	both	notice (n=1,2)
+NEW ENGINE -> PHYS: %d	184	both	notice
+REZO -> PHYS: %d	184	both	notice
+TUNINGS FULL: RESET ONE	184	both	notice
+RESUMED	184	both	notice
+FAV: ALREADY	184	both	notice
+FAVS FULL (%d)	184	both	notice
+FAV ADDED	184	both	notice
+FAV REMOVED	184	both	notice
+SETUP CANCELLED	184	both	notice
+STOP BEFORE SAVE	184	both	notice
+NO FLASH	184	both	notice
+ERASE ERROR	184	both	notice
+SAVE ERROR	184	both	notice
+SAVE ERROR: RETRYING	184	both	notice
+LOADED %s	184	both	notice
+SAVED %s	184	both	notice
+ERASED %s	184	both	notice
+ERASED	184	both	notice
+RECORDING	184	both	notice
+UPDATE MODE CANCELLED	184	both	notice
+UPDATE MODE IN %d...	184	both	notice (n=1)
+UNKNOWN FLASH: NO SAVES	184	both	notice
+CH %d = DRUMS	184	both	notice
+NOTHING TO UNDO	184	both	notice
+NOTHING TO REDO	184	both	notice
+REDO	184	both	notice
+FADERS A	184	smk	notice
+SMK CONTROLLER	184	smk	notice
+SMK CONTROLLER GONE	184	smk	notice
+MODE: SYNTH	184	smk	notice
+SAVE: CONTROL, NO SOUND	184	smk	notice
+PADS: BANKS	184	smk	notice
+PADS: ENGINE	184	smk	notice
+PADS: STAGE	184	smk	notice
+A%d: UP TO %d%	184	smk	notice (n=1,3)
+A%d: DOWN TO %d%	184	smk	notice (n=1,3)
+B%d: UP TO %d%	184	smk	notice (n=1,3)
+B%d: DOWN TO %d%	184	smk	notice (n=1,3)
+WHEELS NOT CHANGED	184	smk	notice
+PITCH: REST NOT CENTRED	184	smk	notice
+PITCH: TOO LITTLE MOVE	184	smk	notice
+MOD WHEEL NOT CHANGED	184	smk	notice
+MOD: TOO LITTLE MOVE	184	smk	notice
+WHEELS CALIBRATED	184	smk	notice
+NO BANK LOADED	184	smk	notice
+NO ENGINE	184	smk	notice
+PAD %d AGAIN: RESET	184	smk	notice
+BANK NOT SAVED	184	smk	notice
+SAVE AGAIN: DELETE P%d	184	both	question: SAVE again does it (n=2)
+SAVE AGAIN: DEL P%d USED %d	184	both	question: SAVE again does it (n=2)
+AGAIN: DEL P%d USED %d	184	both	question: SAVE again does it (n=2)
+SAVE AGAIN: CALIB	184	both	question: SAVE again does it (n=2)
+SAVE AGAIN: FACTORY MAP	184	both	question: SAVE again does it (n=2)
+AGAIN: STORE USER %d	184	both	question: SAVE again does it (n=2) (n=1)
+AGAIN: CLEAR USER %d	184	both	question: SAVE again does it (n=2) (n=1)
+AGAIN: CLEAR PAT PRESET	184	both	question: SAVE again does it (n=2)
+SAVE AGAIN: REMOVE B%d	184	both	question: SAVE again does it (n=2)
+SAVE AGAIN: INIT PLACE %d	184	both	question: SAVE again does it (n=2)
+AGAIN: INIT PLACE %d	184	both	question: SAVE again does it (n=2)
+AGAIN: STORE PLACE %d	184	both	question: SAVE again does it (n=2)
+AGAIN: CLEAR PLACE %d	184	both	question: SAVE again does it (n=2)
+AGAIN: ERASE PART PART	184	both	question: SAVE again does it (n=2)
+SAVE AGAIN: LOAD B%d	184	both	question: SAVE again does it (n=2)
+SAVE AGAIN: ERASE B%d	184	both	question: SAVE again does it (n=2)
+SAVE AGAIN: STORE B%d	184	both	question: SAVE again does it (n=2)
+AGAIN: ERASE LOADED B%d	184	both	question: SAVE again does it (n=2)
+SAVE AGAIN: STORE U%d	184	both	question: SAVE again does it (n=2) (n=3)
+SAVE AGAIN: ERASE U%d	184	both	question: SAVE again does it (n=2) (n=3)
+SAVE AGAIN: REPLACE %d	184	both	question: SAVE again does it (n=2)
+SAVE AGAIN: RESET %s	184	both	question: SAVE again does it (n=2) (s=5)
+AGAIN: RESET ALL %d	184	both	question: SAVE again does it (n=2)
+ON	48	both	column value; also ON in PUT IN BANK's label and MOD's badges
+OFF	48	both	column value; also ON in PUT IN BANK's label and MOD's badges
+FULL	48	both	column value USB FULL; unit of a USER groove slot already used
+OPEN	48	both	KNOB 4's action; value of the filter fully open
+TIPS	48	both	column label
+KNOBS	48	both	column label
+HOLD	48	both	column label
+STRUM	48	both	column label
+WAVE	48	both	column label
+VOICE	48	both	column label
+MASTER	48	both	column label
+INIT	48	both	column label
+RESET	48	both	column label
+RST ALL	48	both	column label
+GHOST	48	both	column value
+NORM	48	both	column value
+STEREO	48	both	column value
+MANUAL	48	both	column value
+AUTO	48	both	column value
+MONO	48	both	column value
+DRMUTE	48	both	column value
+ALLMUT	48	both	column value
+REUSE	48	both	column value
+POWER	48	both	column value
+REC	48	both	column value
+VIBRATO	48	smk	column value
+ORGN	32	both	preset's type
+LEAD	32	both	preset's type
+PAD	32	both	preset's type
+PLCK	32	both	preset's type
+STAB	32	both	preset's type
+SAVED: PRESET UNSTORED	184	both	notice: BANKS' SAVE, a preset's edit not in it
+TESTERS: %s	224	both	GLO > INFO, when there are testers (none now) (s=19)
+ENG	36	smk	header mark: the pads pick engine values

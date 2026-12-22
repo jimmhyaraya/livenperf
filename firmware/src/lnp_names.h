@@ -6,8 +6,16 @@
  * v20/nav_stage_test.c, run_smk.sh). The settings' side record (ui.c side_rec_t) and the editor's backup object 96
  * keep NAMES' 4 bytes: written as BANKS (the editor then says it the unit's way), an older record's read and left */
 #include "lnp_lang.h"
+#define LNG_ASIS 3                                      /* a text that starts with it: drawn as it is (ui_draw.c fit) */
 static const char *lnp_names(const char *s)            /* (2.5) the loaded language's, where there is one (lnp_lang.h) */
 {
+    lng_hit = 0;
+    if (*s == LNG_ASIS)
+        return s + 1;
+    if (s == lng_nm) {                                 /* (a language's own name has the pack's letters) */
+        lng_hit = lng_p && s == LNG_H->name;
+        return s;
+    }
     return lng_on ? lng_tr(s) : s;
 }
 #define LNX_MK 0x4Eu

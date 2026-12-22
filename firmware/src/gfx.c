@@ -300,7 +300,7 @@ static int32_t cv_text(int32_t x, int32_t y, const felucca_font_t *f, const char
     for (a = 0; a < 16u; a++)
         ramp[a] = rgb565_over(c, a, 15u);              /* (on black: c * a / 15, as before) */
     s = lnp_names(s);                                  /* (LIVEnPERF 1.1: GLO > SETUP NAMES) */
-    tr = lng_on && lng_hit;
+    tr = lng_hit;
     for (; *s; s++) {
         uint32_t gi, gx, gy, w, bpr, sh = f->sh, adv;
         int32_t pad = f->pad;
@@ -374,7 +374,7 @@ static int32_t text_w(const felucca_font_t *f, const char *s)
     int32_t w = 0;
     for (s = lnp_names(s); *s; s++) {                  /* (LIVEnPERF 1.1: GLO > SETUP NAMES) */
         uint32_t gw, sh;
-        if (lng_on && lng_hit && (uint8_t)*s >= 0x80u && lng_glyph(&s, f->h > 16u, &gw, &sh))
+        if (lng_hit && (uint8_t)*s >= 0x80u && lng_glyph(&s, f->h > 16u, &gw, &sh))
             w += (int32_t)gw;                          /* (2.5) a language pack's letter */
         else
             w += f->adv[glyph(f, (uint8_t)*s)];
