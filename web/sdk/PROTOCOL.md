@@ -3,9 +3,9 @@
 Protocol version 1, LIVEnPERF firmware 2.4 and later, M-VAVE SMK-37 Pro and Elite.
 
 <!-- SPDX-License-Identifier: GPL-3.0-only OR MIT -->
-Copyright (c) 2026 ARAMAR SpA. This document may be used under the GPL-3.0 or the MIT license, at your choice
-([text](https://github.com/jimmhyaraya/livenperf/blob/livenperf/LICENSING-APP.txt)). The LIVEnPERF firmware and the
-test page in this folder are GPL-3.0 only.
+Copyright (c) 2026 ARAMAR SpA. This document and the test page in this folder may be used under the GPL-3.0 or the
+MIT license, at your choice ([text](https://github.com/jimmhyaraya/livenperf/blob/livenperf/LICENSING-APP.txt)). The
+LIVEnPERF firmware is GPL-3.0 only.
 
 In CONTROL mode the SMK-37 running LIVEnPERF makes no sound. It sends what its keys, pads, knobs,
 faders, wheels, buttons and pedal do as MIDI, and it shows what a host sends back: pad colours,
