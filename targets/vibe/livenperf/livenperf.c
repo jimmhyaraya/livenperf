@@ -61,8 +61,18 @@ static void v_mout(unsigned int p)
         vibe_midi_send((unsigned char)st, (unsigned char)((p >> 16) & 127u), (unsigned char)((p >> 24) & 127u));
 }
 #define LNP_MIDI_OUT_HOOK(p) v_mout(p)
+/* (2.4, as the FM-1's audio.c AUDIO_REST) an automatic write not before no voice has sounded for 3 s: not in a rest between
+ * notes, that touch no control when they come by MIDI (v_loop looks for them, each frame) */
+#define V_REST 3000u
+static int v_rested(void);
+#define AUDIO_OUT_QUIET() v_rested()
 #include "../../host/lnp_host.c"
 #include "lnp_mt.h"
+static uint32_t v_voice_ms;                        /* a voice last seen sounding */
+static int v_rested(void)
+{
+    return fm1_ms - v_voice_ms >= V_REST;
+}
 /* the control flow's lock: the SDK sends events from inside an event (FOCUS' stand-ins, vf_event; a note from a key),
  * and LNP_MT_LOCK is not reentrant: only the outermost step takes it (one control flow: a plain depth count) */
 static uint32_t v_mt_depth;
@@ -345,6 +355,8 @@ static void v_loop(void)
     v_sx_flush();                                  /* (what the SDK could not take yet) */
     if (fm1_ms - web_last_frame >= 15u) {
         web_last_frame = fm1_ms;
+        if (!audio_quiet())
+            v_voice_ms = fm1_ms;
         web_frame();
         v_par_sync();
         v_sx_send(web_sysex_idle());               /* (WATCH's pushes) */
