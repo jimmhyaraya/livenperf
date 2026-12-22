@@ -1,48 +1,51 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=f5586280";
-import { Store } from "./store.js?v=f5586280";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=f5586280";
+import { STR } from "./i18n.js?v=2a04cec7";
+import { Store } from "./store.js?v=2a04cec7";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=2a04cec7";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=f5586280";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=f5586280";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=f5586280";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=f5586280";
-import * as PT from "./transport.js?v=f5586280";
-import { playPanel } from "./play.js?v=f5586280";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=2a04cec7";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=2a04cec7";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=2a04cec7";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=2a04cec7";
+import * as PT from "./transport.js?v=2a04cec7";
+import { playPanel } from "./play.js?v=2a04cec7";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=f5586280";
-import * as BK from "./backup.js?v=f5586280";
-import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js?v=f5586280";
-import { USER_KINDS } from "./soundfile.js?v=f5586280";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=f5586280";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=f5586280";
-import * as EX from "./examples.js?v=f5586280";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=f5586280";
-import { FM6 } from "./fm6.js?v=f5586280";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=f5586280";
+import * as PG from "./patgrid.js?v=2a04cec7";
+import * as BK from "./backup.js?v=2a04cec7";
+import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js?v=2a04cec7";
+import { USER_KINDS } from "./soundfile.js?v=2a04cec7";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=2a04cec7";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=2a04cec7";
+import * as EX from "./examples.js?v=2a04cec7";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=2a04cec7";
+import { FM6 } from "./fm6.js?v=2a04cec7";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=2a04cec7";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=f5586280";
-import * as VZ from "./viz.js?v=f5586280";
-import { libWrap } from "./libpanel.js?v=f5586280";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=f5586280";
-import { KINDS, kindOfPreset } from "./kinds.js?v=f5586280";
-import { Community, NOTES_MAX } from "./community.js?v=f5586280";
-import { COMMUNITY } from "./community-config.js?v=f5586280";
-import * as GL from "./glo.js?v=f5586280";
-import { helpIcon, helpClose } from "./help.js?v=f5586280";
-import { DEV_STR } from "./i18n-device.js?v=f5586280";
+import { SoundEditor, groupsFor } from "./sound.js?v=2a04cec7";
+import * as VZ from "./viz.js?v=2a04cec7";
+import { libWrap } from "./libpanel.js?v=2a04cec7";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=2a04cec7";
+import { KINDS, kindOfPreset } from "./kinds.js?v=2a04cec7";
+import { Community, NOTES_MAX } from "./community.js?v=2a04cec7";
+import { COMMUNITY } from "./community-config.js?v=2a04cec7";
+import * as GL from "./glo.js?v=2a04cec7";
+import { helpIcon, helpClose } from "./help.js?v=2a04cec7";
+import { DEV_STR } from "./i18n-device.js?v=2a04cec7";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=f5586280";
+import { PED_STR } from "./i18n-pedals.js?v=2a04cec7";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=f5586280";
+import { SETLIB_STR } from "./i18n-setlib.js?v=2a04cec7";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=f5586280";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=f5586280";
+import { SND_STR } from "./i18n-sounds.js?v=2a04cec7";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=2a04cec7";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
+import { KIT_STR } from "./i18n-kits.js?v=2a04cec7";
+import { kitsPage } from "./kitspage.js?v=2a04cec7";
+for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.35.1";
+export const EDITOR_VERSION = "0.36.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -340,21 +343,34 @@ async function read(force, keep = false) {
   } catch (e) { if (!e.key) e.key = "read"; sayErr(e); }   // (QA: a read that fails is said as a read, not a send)
   finally { busy = false; progress(null); render(); }
 }
+let kitsPg = null;                                       // (js/kitspage.js, made at its first use)
+const KP = () => (kitsPg ??= kitsPage({ h, T, st, render, header, say, pHelp, slotLabel, send, busy: () => busy, dev: () => dev, version: () => { const r = st.info && st.info.rel % 100, v = dev && dev.id && dev.id.version; return r ? `${Math.floor(r / 10)}.${r % 10}` : v >= 567100 && v <= 567999 ? `${Math.floor(v / 100) % 10}.${Math.floor(v / 10) % 10}` : null; } }));
 async function send() {
   if (!dev || busy) return;
   if (sed) { sayK("sendSoundOpen", null, "warn"); return; }   // the unit reloads the song on Send: a sound open on a track would change under the edits
   undo = null;                                           // (RD-40) what was sent cannot be undone from here
+  const kc = st.kitsChanged().length, bare = kc ? KP().nameless() : -1;
+  if (bare >= 0) { tab = "kits"; render(); sayK("ktNoName", { k: "K" + (bare + 1) }, "err"); return; }
   busy = true; header(); sayK("sending"); progress(0);
   try {
+    // (UX 2.5: one question before a Send, and only when a user kit changes or the unit changed since it was read)
     const n = st.changeCount();
-    let ids;
-    try { ids = await st.send(dev.rq, progress); }
-    catch (e) {
-      if (e.key !== "changedOnDevice") throw e;
-      progress(null);
-      if (!confirm(T("changedOnDevice"))) { busy = false; await read(true); return; }   // (cancel: read again)
-      ids = await st.send(dev.rq, progress, true);
+    let ids = null, moved = false;
+    if (kc) {
+      const s = await editorFor().state();
+      if (s && (s.show || s.playing)) { sayK(s.show ? "ktShow" : "ktPlay", null, "warn"); return; }
     }
+    try { ids = await st.send(dev.rq, progress, false, !!kc); }
+    catch (e) { if (e.key !== "changedOnDevice") throw e; moved = true; }
+    if (kc || moved) {
+      progress(null); say("");
+      const a = await KP().askSend(moved);
+      if (!dev || a !== "send" && a !== "read") return;       // (cancelled: everything stays, not sent)
+      if (a === "read") { busy = false; await read(true); return; }
+      sayK("sending"); progress(0);
+      ids = await st.send(dev.rq, progress, moved);
+    }
+    KP().sent();
     const left = [st.setTrimmed && (st.setTrimmed === "lang" ? "langTrimmed" : "setTrimmed"), st.untuned && "rsTuning"].filter(Boolean), said1 = () => say([T("sendOk", { n }), ...left.map((k) => T(k))].join(" "), "warn", said1);   // (what stayed out: until it is read, QW-24-2 / -3)
     left.length ? said1() : ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
   } catch (e) {
@@ -392,18 +408,19 @@ function undoBar(where) {
   if (!undo || undo.where !== where) return null;
   return h("p", { class: "note undo" }, undo.text, " ", hp(h("button", { class: "small", onclick: () => { const u = undo; undo = null; u.fn(); touched(); render(); } }, T("undoIt")), "snd.undo"));
 }
+let dragFrom = null;                                   // the BANK ORDER row being dragged; out of the card, that is drawn again while the presets load
+const ROW = "text/x-lnp-row";                           // (what is dropped says it is a row: a file dropped here moves nothing)
 function setlistCard() {
   const slots = st.setobj.set.slot;
-  let dragFrom = null;
   const move = (i, j) => { if (j < 0 || j >= slots.length) return; const [x] = slots.splice(i, 1); slots.splice(j, 0, x); render(); };
   const items = slots.map((k, i) => {
     const s = st.songs[k];
     return h("li", { class: k === cur ? "sel" : "", draggable: true, onclick: () => { cur = k; render(); showSong(); },
-      ondragstart: (e) => { dragFrom = i; e.currentTarget.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; },
+      ondragstart: (e) => { dragFrom = i; e.currentTarget.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData(ROW, String(i)); },
       ondragend: (e) => e.currentTarget.classList.remove("drag"),
       ondragover: (e) => { if (drag) { if (drag.type === "snd" && drag.slot !== k) { e.preventDefault(); e.currentTarget.classList.add("dropok"); } return; } e.preventDefault(); e.currentTarget.classList.add("over"); },
       ondragleave: (e) => e.currentTarget.classList.remove("over", "dropok"),
-      ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove("over", "dropok"); if (drag) { const d = drag; drag = null; if (d.type === "snd" && d.slot !== k) dropSound(st.songs[d.slot], d.k, st.songs[k], v5on(st.songs[k]) ? -1 : d.k); return; } if (dragFrom != null) move(dragFrom, i); } },
+      ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove("over", "dropok"); if (drag) { const d = drag; drag = null; if (d.type === "snd" && d.slot !== k) dropSound(st.songs[d.slot], d.k, st.songs[k], v5on(st.songs[k]) ? -1 : d.k); return; } const f = dragFrom; dragFrom = null; if (f != null && e.dataTransfer.types.includes(ROW)) move(f, i); } },
     h("span", { class: "n" }, i + 1), h("span", { class: "nm", "data-k": k }, s.name || slotLabel(k)), h("span", { class: "meta" }, `${s.bpm} · ${keyLabel(s)}`),
     h("span", { class: "ctl" },
       h("button", { title: T("tipSlUp"), "aria-label": T("up"), onclick: (e) => { e.stopPropagation(); move(i, i - 1); } }, ic("up")),
@@ -3871,12 +3888,14 @@ function render() {
   const inner = (el) => [...el.querySelectorAll(".tablewrap")].map((e, i) => [`${(e.closest("section") || {}).id || ""}#${i}`, e]);
   const keep = new Map(inner(m).map(([k, e]) => [k, e.scrollTop]));
   helpClose();
+  const kk = tab === "kits" && document.activeElement && document.activeElement.dataset.kk;   // (the kits' page drawn again by something else: the keyboard stays where it was)
   m.replaceChildren();
   if (tab === "set" && sed && sed.slot === "U" && uSong && ed5) m.append(...soundsTab().flat().filter((x) => x != null && x !== false));   // (RD-22: from a place of the Set: the sound's own view; back returns to the Set)
   else if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
   else if (tab === "pedals") m.append(...pedalsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "device") m.append(...deviceTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "grooves") m.append(...groovesTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "kits") m.append(...KP().view());
   else if (tab === "patterns") m.append(...patternsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "backup") m.append(...backupTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "sounds" && sed && sed.slot === "U") m.append(...soundsTab().flat().filter((x) => x != null && x !== false));   // (2.0) editing: no library panel
@@ -3887,6 +3906,7 @@ function render() {
   markCards(m);
   sedBar();
   for (const [k, e] of inner(m)) if (keep.get(k)) e.scrollTop = keep.get(k);
+  if (kk) { const e = m.querySelector(`[data-kk="${kk}"]`); if (e) e.focus({ preventScroll: true }); }
   window.scrollTo(0, y);
   hearInView();
 }

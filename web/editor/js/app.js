@@ -41,8 +41,11 @@ for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);  
 import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
+import { KIT_STR } from "./i18n-kits.js";
+import { kitsPage } from "./kitspage.js";
+for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.35.1";
+export const EDITOR_VERSION = "0.36.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -340,21 +343,34 @@ async function read(force, keep = false) {
   } catch (e) { if (!e.key) e.key = "read"; sayErr(e); }   // (QA: a read that fails is said as a read, not a send)
   finally { busy = false; progress(null); render(); }
 }
+let kitsPg = null;                                       // (js/kitspage.js, made at its first use)
+const KP = () => (kitsPg ??= kitsPage({ h, T, st, render, header, say, pHelp, slotLabel, send, busy: () => busy, dev: () => dev, version: () => { const r = st.info && st.info.rel % 100, v = dev && dev.id && dev.id.version; return r ? `${Math.floor(r / 10)}.${r % 10}` : v >= 567100 && v <= 567999 ? `${Math.floor(v / 100) % 10}.${Math.floor(v / 10) % 10}` : null; } }));
 async function send() {
   if (!dev || busy) return;
   if (sed) { sayK("sendSoundOpen", null, "warn"); return; }   // the unit reloads the song on Send: a sound open on a track would change under the edits
   undo = null;                                           // (RD-40) what was sent cannot be undone from here
+  const kc = st.kitsChanged().length, bare = kc ? KP().nameless() : -1;
+  if (bare >= 0) { tab = "kits"; render(); sayK("ktNoName", { k: "K" + (bare + 1) }, "err"); return; }
   busy = true; header(); sayK("sending"); progress(0);
   try {
+    // (UX 2.5: one question before a Send, and only when a user kit changes or the unit changed since it was read)
     const n = st.changeCount();
-    let ids;
-    try { ids = await st.send(dev.rq, progress); }
-    catch (e) {
-      if (e.key !== "changedOnDevice") throw e;
-      progress(null);
-      if (!confirm(T("changedOnDevice"))) { busy = false; await read(true); return; }   // (cancel: read again)
-      ids = await st.send(dev.rq, progress, true);
+    let ids = null, moved = false;
+    if (kc) {
+      const s = await editorFor().state();
+      if (s && (s.show || s.playing)) { sayK(s.show ? "ktShow" : "ktPlay", null, "warn"); return; }
     }
+    try { ids = await st.send(dev.rq, progress, false, !!kc); }
+    catch (e) { if (e.key !== "changedOnDevice") throw e; moved = true; }
+    if (kc || moved) {
+      progress(null); say("");
+      const a = await KP().askSend(moved);
+      if (!dev || a !== "send" && a !== "read") return;       // (cancelled: everything stays, not sent)
+      if (a === "read") { busy = false; await read(true); return; }
+      sayK("sending"); progress(0);
+      ids = await st.send(dev.rq, progress, moved);
+    }
+    KP().sent();
     const left = [st.setTrimmed && (st.setTrimmed === "lang" ? "langTrimmed" : "setTrimmed"), st.untuned && "rsTuning"].filter(Boolean), said1 = () => say([T("sendOk", { n }), ...left.map((k) => T(k))].join(" "), "warn", said1);   // (what stayed out: until it is read, QW-24-2 / -3)
     left.length ? said1() : ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
   } catch (e) {
@@ -392,18 +408,19 @@ function undoBar(where) {
   if (!undo || undo.where !== where) return null;
   return h("p", { class: "note undo" }, undo.text, " ", hp(h("button", { class: "small", onclick: () => { const u = undo; undo = null; u.fn(); touched(); render(); } }, T("undoIt")), "snd.undo"));
 }
+let dragFrom = null;                                   // the BANK ORDER row being dragged; out of the card, that is drawn again while the presets load
+const ROW = "text/x-lnp-row";                           // (what is dropped says it is a row: a file dropped here moves nothing)
 function setlistCard() {
   const slots = st.setobj.set.slot;
-  let dragFrom = null;
   const move = (i, j) => { if (j < 0 || j >= slots.length) return; const [x] = slots.splice(i, 1); slots.splice(j, 0, x); render(); };
   const items = slots.map((k, i) => {
     const s = st.songs[k];
     return h("li", { class: k === cur ? "sel" : "", draggable: true, onclick: () => { cur = k; render(); showSong(); },
-      ondragstart: (e) => { dragFrom = i; e.currentTarget.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; },
+      ondragstart: (e) => { dragFrom = i; e.currentTarget.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData(ROW, String(i)); },
       ondragend: (e) => e.currentTarget.classList.remove("drag"),
       ondragover: (e) => { if (drag) { if (drag.type === "snd" && drag.slot !== k) { e.preventDefault(); e.currentTarget.classList.add("dropok"); } return; } e.preventDefault(); e.currentTarget.classList.add("over"); },
       ondragleave: (e) => e.currentTarget.classList.remove("over", "dropok"),
-      ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove("over", "dropok"); if (drag) { const d = drag; drag = null; if (d.type === "snd" && d.slot !== k) dropSound(st.songs[d.slot], d.k, st.songs[k], v5on(st.songs[k]) ? -1 : d.k); return; } if (dragFrom != null) move(dragFrom, i); } },
+      ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove("over", "dropok"); if (drag) { const d = drag; drag = null; if (d.type === "snd" && d.slot !== k) dropSound(st.songs[d.slot], d.k, st.songs[k], v5on(st.songs[k]) ? -1 : d.k); return; } const f = dragFrom; dragFrom = null; if (f != null && e.dataTransfer.types.includes(ROW)) move(f, i); } },
     h("span", { class: "n" }, i + 1), h("span", { class: "nm", "data-k": k }, s.name || slotLabel(k)), h("span", { class: "meta" }, `${s.bpm} · ${keyLabel(s)}`),
     h("span", { class: "ctl" },
       h("button", { title: T("tipSlUp"), "aria-label": T("up"), onclick: (e) => { e.stopPropagation(); move(i, i - 1); } }, ic("up")),
@@ -3871,12 +3888,14 @@ function render() {
   const inner = (el) => [...el.querySelectorAll(".tablewrap")].map((e, i) => [`${(e.closest("section") || {}).id || ""}#${i}`, e]);
   const keep = new Map(inner(m).map(([k, e]) => [k, e.scrollTop]));
   helpClose();
+  const kk = tab === "kits" && document.activeElement && document.activeElement.dataset.kk;   // (the kits' page drawn again by something else: the keyboard stays where it was)
   m.replaceChildren();
   if (tab === "set" && sed && sed.slot === "U" && uSong && ed5) m.append(...soundsTab().flat().filter((x) => x != null && x !== false));   // (RD-22: from a place of the Set: the sound's own view; back returns to the Set)
   else if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
   else if (tab === "pedals") m.append(...pedalsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "device") m.append(...deviceTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "grooves") m.append(...groovesTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "kits") m.append(...KP().view());
   else if (tab === "patterns") m.append(...patternsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "backup") m.append(...backupTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "sounds" && sed && sed.slot === "U") m.append(...soundsTab().flat().filter((x) => x != null && x !== false));   // (2.0) editing: no library panel
@@ -3887,6 +3906,7 @@ function render() {
   markCards(m);
   sedBar();
   for (const [k, e] of inner(m)) if (keep.get(k)) e.scrollTop = keep.get(k);
+  if (kk) { const e = m.querySelector(`[data-kk="${kk}"]`); if (e) e.focus({ preventScroll: true }); }
   window.scrollTo(0, y);
   hearInView();
 }

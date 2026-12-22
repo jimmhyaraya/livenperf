@@ -30,6 +30,40 @@ export function kitBytes(slots) {
   return d;
 }
 export const kitName = (r) => String.fromCharCode(...r.subarray(4, 12)).replace(/\0.*$/s, "").trim();
+// the 32 factory kits a drum can come from (kit numbers 5..36, DS_KITS' order) and the ones the unit lists (its LNP_KIT_SHOWN; the
+// list is provisional: a hidden one that is in use is shown apart, never lost)
+export const KIT_NAMES = ["808", "909", "606", "80S", "VINTAGE", "TRAP", "DRILL", "BOOMBAP", "LO-FI", "PHONK", "HOUSE", "D.HOUSE", "TECHNO", "MINIMAL", "ELECTRO", "DISCO", "GARAGE", "JUNGLE", "DUBSTEP", "DEMBOW", "AMAPIANO", "AFRO", "LATIN", "TRIBAL", "SYNTHWV", "CHIP", "ARCADE", "GLITCH", "INDUSTR", "HYPER", "AMBIENT", "JAZZ"];
+const SHOWN = 0x924295BF;
+export const kitShown = (f) => !!((SHOWN >>> f) & 1);
+// a drum's four values and their limits; a value out of range reads as the unit reads it
+export const DRUM_LIM = { tune: [-8, 7], decay: [-4, 3], level: [-12, 6] };
+export function kitDrum(r, d) {
+  const o = 12 + d * 3, sg = (v, n) => (v >> (n - 1) ? v - (1 << n) : v), level = sg(r[o + 2], 8);
+  return { from: r[o] < KITS.NFAC ? r[o] : r[1], tune: sg(r[o + 1] & 15, 4), decay: sg((r[o + 1] >> 4) & 7, 3), level: level < -12 || level > 6 ? 0 : level };
+}
+export function kitWithDrum(r, d, x) {
+  const v = { ...kitDrum(r, d), ...x }, o = 12 + d * 3, out = Uint8Array.from(r);
+  for (const k of Object.keys(DRUM_LIM)) v[k] = Math.max(DRUM_LIM[k][0], Math.min(DRUM_LIM[k][1], v[k]));
+  out[o] = v.from; out[o + 1] = (v.tune & 15) | ((v.decay & 7) << 4); out[o + 2] = v.level & 255;
+  return out;
+}
+export function kitWithName(r, name) { const out = Uint8Array.from(r); out.fill(0, 4, 12); for (let i = 0; i < Math.min(8, name.length); i++) out[4 + i] = name.charCodeAt(i); return out; }
+export function newKit(origin) {
+  const r = new Uint8Array(KITS.REC); r[0] = KITS.USED; r[1] = origin; r[2] = 1;
+  for (let d = 0; d < 16; d++) r[12 + d * 3] = origin;
+  return kitWithName(r, KIT_NAMES[origin]);
+}
+// kit k (46..61) is emptied: the banks on it (refs, changed in place) go back to the factory kit it was copied from, and so do its
+// tunings (rows, changed in place), those at rest too: rows and signatures of the factory kit
+export function kitBack(refs, rows, k, origin) {
+  const to = KITS.FAC0 + origin, at = refs.map((f) => tuningAt(f, rows)), was = rows.slice();
+  refs.forEach((f, q) => {
+    const x = at[q];
+    if (x && x.kit === k) { f.sig = tuneSig(to, x.v); if (was[f.row - 1].kit === k || !rows[f.row - 1]) rows[f.row - 1] = { kit: to, v: x.v }; }
+    if (f.kit === k) f.kit = to;
+  });
+  rows.forEach((x, r) => { if (x && x.kit === k) rows[r] = { kit: to, v: x.v }; });
+}
 export const kitLabel = (i, r) => `K${i + 1} ${r ? kitName(r) : "EMPTY"}`;
 
 // object 99 -> its 32 rows ({kit, v: 16 values TUNE | DECAY << 4}, null: free)
