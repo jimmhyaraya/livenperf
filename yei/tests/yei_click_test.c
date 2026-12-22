@@ -293,6 +293,11 @@ int main(void)
     pjump("J-PRO MONO on, a note held", ENGI_POLYMOD, "Init", 40, P_VOICE, V_POLY, V_LEGATO, 0);
     pjump("J-FISA TREMOLO off -> on", ENGI_WHEEL, "Garage Org", 52, P_LD_AMP, 0, 64, 0);
     pjump("J-FISA TREMOLO on -> off", ENGI_WHEEL, "Garage Org", 52, P_LD_AMP, 64, 0, 0);
+    pjump("J-C80 RING MOD off -> on", ENGI_DUAL, "Sine Lead", 40, C80_RM, 0, 100, 0);   /* (0.6.4: at its slowest) */
+    pjump("J-C80 RING MOD on -> off", ENGI_DUAL, "Sine Lead", 40, C80_RM, 100, 0, 0);
+    pjump("J-C80 SINE LEVEL 0 -> 127", ENGI_DUAL, "Sine Lead", 40, C80_SIN, 0, 127, 0);
+    pjump("J-C80 HPF 0 -> 90", ENGI_DUAL, "Dual Brass", 40, P_E6, 0, 90, 0);
+    pjump("J-C80 HPF 90 -> 0, RES high", ENGI_DUAL, "Wah Bass", 40, P_E6, 90, 0, 0);
     pjump("J-C80 TREMOLO off -> on", ENGI_DUAL, "Sine Lead", 40, P_LD_AMP, 0, 64, 0);
     pjump("J-C80 TREMOLO on -> off", ENGI_DUAL, "Sine Lead", 40, P_LD_AMP, 64, 0, 0);
     pjump("J-B3 TREMOLO off -> on", ENGI_TONE, "", 52, P_LD_AMP, 0, 64, 0);

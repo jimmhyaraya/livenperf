@@ -81,7 +81,7 @@ pad or button has:
 
 | Pad | J-106 | J-MINI | J-PRO | J-FISA | J-C80 | J-CZ1 | J-B3 | J-BEAT | J-8 | J-DX7 | J-OBX |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | HPF | DRIVE | POLY MOD | TREMOLO | TREMOLO | CHORUS | TREMOLO | SNAP | CHORUS | MOD TIME | GLIDE |
+| 1 | HPF | DRIVE | POLY MOD | TREMOLO | RING MOD | CHORUS | TREMOLO | SNAP | CHORUS | MOD TIME | GLIDE |
 | 3 | TOUCH | VIBRATO | VOICE | CHORUS | LAYER | VIBRATO | DRIVE | LONG | KEY FOLLOW | VIBRATO | CHORUS |
 
 **The pads' light** (0.6) says what each one has: a function that is on or off, dark or full; one with two options or more
@@ -201,10 +201,15 @@ BASS plays an octave down, one note at a time.
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| LAYERS | UNI DETUNE | LFO DELAY | DETUNE II | BALANCE | PULSE WIDTH | PWM | TREMOLO | GLIDE |
-| FILTER | BRILLIANCE | RESONANCE | HPF | INITIAL LVL | ATTACK LVL | LFO RATE | LFO > PITCH | LFO > FILTER |
+| LAYERS | SINE LEVEL | LFO RATE | DETUNE II | BALANCE | PULSE WIDTH | PWM | LFO > PITCH | GLIDE |
+| FILTER | BRILLIANCE | RESONANCE | HPF | INITIAL LVL | ATTACK LVL | F-ATTACK | F-DECAY | LFO > FILTER |
 
-Pads: 1 TREMOLO (LFO > AMP on / off, its depth kept), 2 RANGE, 3 LAYER (I alone -> II alone -> I+II, the sound's own BALANCE), 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 VIBRATO (LFO > PITCH on / off, its depth kept), 11 CHORUS (on / off; its amount: fader 4 of the FX bank), 12 VOICE (POLY -> MONO -> UNISON), 13 LFO TRIG, 14 GLIDE, 15 LFO WAVE, 16 TAP (the layers' balance: K4)
+Pads: 1 RING MOD (OFF -> SLOW, a tremolo -> FAST, metallic), 2 RANGE, 3 LAYER (I alone -> II alone -> I+II, the sound's own BALANCE), 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 VIBRATO (LFO > PITCH on / off, its depth kept), 11 CHORUS (on / off; its amount: fader 4 of the FX bank), 12 VOICE (POLY -> MONO -> UNISON), 13 LFO TRIG, 14 GLIDE, 15 LFO WAVE, 16 TAP (the layers' balance: K4)
+
+Since 0.6.4 its presets play by the original's service manual: the sines go past the filters, at their own SINE LEVEL; the
+filters have their own envelope (from INITIAL LVL up to ATTACK LVL in F-ATTACK, down to BRILLIANCE in F-DECAY; the faders
+stay the volume's); both filters resonate; a harder key and the touch are brighter. A sound saved before sounds as it did
+(there F-ATTACK does nothing, F-DECAY is INITIAL LVL's time).
 
 #### J-CZ1 (0.4, a new engine in 0.6)
 

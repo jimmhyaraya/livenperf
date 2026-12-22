@@ -566,8 +566,12 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "Yei Edition: the J-MINI / J-PRO / J-FISA / J-C80 panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_knobs_test" tests/yei_knobs_test.c -lm
     run "Yei Edition 0.3: the knobs and pads that replaced the duplicates change the sound on their engine (LFO DELAY, UNI DETUNE, LFO > AMP, SPREAD, CHORUS, UNISON, GLIDE, LFO WAVE, LFO TRIG, MONO, OSC 3)" "$OUT/yei_knobs_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_keep_test" tests/yei_keep_test.c -lm
+    run "Yei Edition: the sounds saved in 0.6.3 sound the same, sample by sample" "$OUT/yei_keep_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_mini_test" tests/yei_mini_test.c -lm
     run "Yei Edition: J-MINI (LADDER) by its original's service manual: the resonance in tune, the waves' heights and widths, the filter's contour, tracking, oscillator 3, free phases" "$OUT/yei_mini_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_c80_test" tests/yei_c80_test.c -lm
+    run "Yei Edition: J-C80 (DUAL, engine 16) by the service manual: the sine past the filters, Q 0.5 .. 5, the filters' envelope, velocity and touch, the ring modulator" "$OUT/yei_c80_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_obx_test" tests/yei_obx_test.c -lm
     run "Yei Edition: J-OBX (OBX, engine 19): the presets, tuning, the 12 / 24 dB filter, its envelope, SYNC, the LFO's routing, no clicks, levels, CPU per voice vs JUNO" "$OUT/yei_obx_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \

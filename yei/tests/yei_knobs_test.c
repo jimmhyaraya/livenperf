@@ -126,8 +126,10 @@ static const struct {
     {"J-PRO   MOD K8  F-RELEASE", ENGI_POLYMOD, "Init", {{P_ED_FLT, 30}, {P_REL, 100}, END}, PM_FREL, 0, 110},
     {"J-PRO   pad 5   KEY TRACK", ENGI_POLYMOD, "Init", {{P_E6, 50}, END}, PM_TRK, 1, 2},
     {"J-FISA  VOI K1  SPREAD", ENGI_WHEEL, "", {END}, P_SPRD, 0, 100, 1},
-    {"J-C80   LAY K1  UNISON DETUNE", ENGI_DUAL, "", {{P_VOICE, V_UNISON}, END}, P_DETUNE, 0, 100, 2},
-    {"J-C80   LAY K2  LFO DELAY", ENGI_DUAL, "", {{P_LD_PIT, 40}, END}, P_LFADE, 0, 100},
+    {"J-C80   LAY K1  SINE LEVEL", ENGI_DUAL, "Soft Horns", {END}, C80_SIN, 20, 100},
+    {"J-C80   FLT K6  F-ATTACK", ENGI_DUAL, "", {END}, C80_FA, 20, 100},
+    {"J-C80   FLT K7  F-DECAY", ENGI_DUAL, "", {END}, C80_FD, 20, 100},
+    {"J-C80   pad 1   RING MOD", ENGI_DUAL, "", {{C80_RS, 100}, END}, C80_RM, 0, 100},
     /* the pads */
     {"J-106   pad 15  UNISON", ENGI_JUNO, "", {END}, P_VOICE, V_POLY, V_UNISON},
     {"J-106   pad 14  GLIDE", ENGI_JUNO, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
