@@ -794,6 +794,10 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   for the FILTER, before); a tail faded out leaves no state behind.
 - (2.4, the Auditor's sound pass) fx.c ins_swept (marked): FLANG's and CHOR's input into their empty line over 256
   samples; mix_part_run: a muted part's INSERT at rest.
+- (2.4, the Auditor's sound pass) punch.c (marked): a loop begun on the division plays its first pass without the
+  seam's fade in (punch.live); REWIND's silence latched (k); ECHO's feedback in over 512 samples; FREEZE: the reverb's
+  halved lines given back in the mix (fc), the diffusers halved with them, its feed and the sends after it ramped
+  (fin). tests/lnp_snd24_test.c.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

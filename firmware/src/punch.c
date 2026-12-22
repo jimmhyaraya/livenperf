@@ -47,6 +47,9 @@ static struct {
     uint32_t fv;                  /* FADE OUT: level Q23 */
     int32_t mabs;                 /* the mix's mean level, |l| + |r| (FREEZE's target), ~0.2 s */
     int32_t fg;                   /* FREEZE: the held reverb's gain, Q10 */
+    uint8_t live;                 /* LIVEnPERF 2.4: a loop's first pass, begun on the division: what plays, live */
+    int32_t fc, fcs;              /* LIVEnPERF 2.4: FREEZE: the halved lines' other half in the mix, Q15; its step out */
+    uint32_t fin;                 /* LIVEnPERF 2.4: samples left of the reverb's sends coming back after FREEZE */
 } punch = {.req = -1, .cur = -1, .fg = 8192};
 
 static int px_loop(int32_t fx) { return fx <= PX_STUT || fx == PX_LOOP8T; }   /* on the grid */
@@ -75,6 +78,7 @@ static void punch_start(int32_t fx)
         len = 64u;
     punch.len = len;
     punch.pre = 0;
+    punch.live = 0;
     punch.start = punch.w;
     if (px_loop(fx) && song.playing) {                /* on the grid: */
         uint32_t back = ph % len;
@@ -129,6 +133,11 @@ static int32_t punch_ring_fx(int32_t fx)
     }
     if (fx != PX_HALF || (punch.sub ^= 1u) == 0u)       /* HALF: every other sample */
         punch.k = k + 1u >= len ? 0u : k + 1u;
+    if (punch.live) {                                   /* (LIVEnPERF 2.4, Auditor: its first pass is the mix as it
+                                                         * sounds: no fade in, it was a hole from full to 0) */
+        punch.live = k + 1u < len;
+        return len - k < 64u ? (y * (int32_t)(len - k)) >> 6 : y;
+    }
     /* declick at the seams */
     return k < 64u ? (y * (int32_t)k) >> 6 : len - k < 64u ? (y * (int32_t)(len - k)) >> 6 : y;
 }
@@ -218,14 +227,27 @@ static void punch_freeze_feed(int32_t *rev, const int32_t *l, const int32_t *r, 
             rev_line[i] = (int16_t)HALF0(rev_line[i]);
         for (i = 0; i < 4u; i++)
             fx.line_lp[i] = HALF0(fx.line_lp[i]);
+        for (i = 0; i < sizeof rev_ap / sizeof rev_ap[0]; i++)
+            rev_ap[i] = (int16_t)HALF0(rev_ap[i]);      /* (LIVEnPERF 2.4: the diffusers too) */
+        punch.fc = 32767, punch.fcs = 0;                /* (and the mix keeps their other half: punch_process) */
         punch.fg = 8192;                                /* x 8: the old x 4 on the full lines */
     }
+    if (rev_frz && !frz)
+        punch.fin = 512;
     rev_frz = (uint8_t)frz;
-    if (!rev_frz)
+    if (!rev_frz) {
+        for (i = 0; i < n && punch.fin; i++, punch.fin--)   /* (LIVEnPERF 2.4: let go, the sends back over 512 samples) */
+            rev[i] = (clamp(rev[i], -165000, 165000) * (int32_t)(512u - punch.fin)) >> 9;
         return;
-    for (i = 0; i < n; i++)
-        rev[i] = punch.t + i < PX_FRZ_CAP ? clamp(HALF0(rev[i]) + ((l[i] + r[i]) >> 4), -165000, 165000) : 0;   /* (fx_buses'
-                                                         * mulq15(rev_in, 13000): no overflow) */
+    }
+    for (i = 0; i < n; i++) {                           /* (LIVEnPERF 2.4: the mix in over 512 samples, all of it out over
+                                                         * the last 512: a step in the reverb at each end) */
+        uint32_t k = punch.t + i, q = k < PX_FRZ_CAP ? PX_FRZ_CAP - k : 0u;
+        int32_t v = clamp((l[i] + r[i]) >> 4, -165000, 165000);
+        v = clamp(HALF0(rev[i]) + (k < 512u ? (v * (int32_t)k) >> 9 : v), -165000, 165000);   /* (fx_buses' mulq15(rev_in,
+                                                         * 13000): no overflow) */
+        rev[i] = q < 512u ? (v * (int32_t)q) >> 9 : v;
+    }
 }
 
 /* l, r: the mix before the master (fx.c mix_block), n samples, in place */
@@ -352,7 +374,9 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
         case PX_RWD: {                                  /* the record pulled back: slows, stops, spins backwards */
             uint32_t back = (uint16_t)(punch.w - (punch.rp >> 16));   /* samples behind the writer */
             int32_t room = (int32_t)PUNCH_N - 512 - (int32_t)back, e;   /* before the writer's overwritten past */
-            if (room <= 0) {                            /* all of it heard: silence until the key is up */
+            if (room <= 0 || punch.k == 0xFFFFFFFFu) {  /* all of it heard: silence until the key is up (LIVEnPERF 2.4:
+                                                         * latched, back's 16 bits went round: old sound at full) */
+                punch.k = 0xFFFFFFFFu;
                 wl = wr = 0;
                 break;
             }
@@ -396,6 +420,19 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
         case PX_FREEZE: {                               /* the held reverb (rev_l / rev_r), the dry mix fading under it */
             int32_t c = punch.t < PX_FRZ_CAP ? (int32_t)(punch.t << 2) : 32767;   /* PX_FRZ_CAP << 2 = 32768 */
             int32_t fl = (rev_l[i & (CTL - 1u)] * punch.fg) >> 10, fr = (rev_r[i & (CTL - 1u)] * punch.fg) >> 10;
+            if (!rev_frz) {                             /* (LIVEnPERF 2.4: the key's first block, not held yet) */
+                punch.fc = 0;
+            } else if (want == fx) {                    /* (LIVEnPERF 2.4, Auditor) the mix's own reverb, at half since
+                                                         * the lines are: its other half given back, out with the key */
+                punch.fc = punch.fc > 32767 - 512 ? 32767 : punch.fc + 512;
+                punch.fcs = 0;
+            } else {
+                if (!punch.fcs)
+                    punch.fcs = 32767 / (punch.g / pstep + 1) + 1;
+                punch.fc = punch.fc > punch.fcs ? punch.fc - punch.fcs : 0;
+            }
+            x += (int32_t)(((int64_t)rev_l[i & (CTL - 1u)] * punch.fc) >> 15);
+            y += (int32_t)(((int64_t)rev_r[i & (CTL - 1u)] * punch.fc) >> 15);
             wl = x + ((((fl - x) >> 3) * (c >> 3)) >> 9);
             wr = y + ((((fr - y) >> 3) * (c >> 3)) >> 9);
             break;
@@ -414,7 +451,11 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             uint32_t d = echo_d;
             int32_t e;
             e = (ring_raw(punch.w - d) * 18000) >> 12;  /* (x 8 after: no overflow on a hot mix) */
-            punch_ring[punch.w & (PUNCH_N - 1u)] = (int16_t)clamp((m + e) >> 3, -32768, 32767);   /* feedback */
+            if (punch.t < 512u)                         /* (LIVEnPERF 2.4: the feedback in over 512 samples, as FLANGER's:
+                                                         * at once, a step in the ring, heard an echo later) */
+                punch_ring[punch.w & (PUNCH_N - 1u)] = (int16_t)clamp((m + (((e >> 3) * (int32_t)punch.t) >> 6)) >> 3, -32768, 32767);
+            else
+                punch_ring[punch.w & (PUNCH_N - 1u)] = (int16_t)clamp((m + e) >> 3, -32768, 32767);   /* feedback */
             wl = x + e;
             wr = y + e;
             break;
@@ -426,6 +467,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
                 if (!--punch.pre) {
                     punch.start = punch.w + 1u;
                     punch.k = 0;
+                    punch.live = 1;
                 }
                 break;
             }
