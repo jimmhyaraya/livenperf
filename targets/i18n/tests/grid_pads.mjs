@@ -56,5 +56,14 @@ const step = () => { const x = texts(); return [x[x.indexOf('STEP') + 1], x[x.in
 for (const [note, st] of [[36, 9], [40, 13], [44, 1], [51, 8]]) { const press = () => { hello(); midi(0x9F, note, 100); run(0.1); midi(0x8F, note, 0); run(0.2); return step(); }, a = press(), b = press();
   ok([a, b].sort().join() === `${st} --,${st} ON`, `the contract's pad ${note - 36}: step ${st}, on and off [${a}, ${b}]`); }
 ok(e.lg_test_notes() === 0, 'no key down at the end');
+// (2.5, QA) a hit that bounces, softer, 10 ms after it was let go: the step changes once; notes end to end, as loud, every
+// one counts. The VIBE's own pads (id ^ 8) and a controller's (channel 16, note 36 + n)
+for (const [who, ev] of [["the VIBE's", (n, v) => e.vibe_wasm_event(1, n ^ 8, v ? 1 : 0, 0, v / 127)], ["a controller's", (n, v) => { hello(); midi(v ? 0x9F : 0x8F, 36 + n, v); }]]) {
+  const p = (v, on, off) => { ev(12, v); run(on); ev(12, 0); if (off) run(off); }, lit5 = () => step() === '5 ON';
+  p(100, 0.06, 0.4); let a = lit5();
+  p(100, 0.06, 0.01); p(40, 0.03, 0.4); ok(lit5() !== a, `${who}: a bounce changes the step once`);
+  for (const [k, on, off, w] of [[7, 0.125, 0, 'end to end'], [8, 0.125, 0, 'end to end'], [7, 0.06, 0.065, 'half as long'], [7, 0.05, 0.05, 'fast']]) {
+    a = lit5(); for (let q = 0; q < k; q++) p(100, on, off); run(0.4); ok((lit5() !== a) === !!(k & 1), `${who}: ${k} hits ${w}: every one`); }
+}
 console.log(fails ? `grid_pads: ${fails} FAILED` : 'grid_pads: PASSED');
 process.exit(fails ? 1 : 0);

@@ -204,6 +204,41 @@ static void v_rel_poll(void)
         web_buttons(v_labels);
 }
 
+/* (2.5, QA) the pads as the GRID's steps: a bounce of the pad's is no second change (the function pads' rule, lnp_pads.c
+ * lnp_pad_in); a hit in the very block of the last one's release is one more (keyboard_block compares levels, once a
+ * block: v_again, below, lets the key go first). src: 0 the VIBE's own (the control flow), 1 a controller's (the audio
+ * flow); n: as its key is found; k: that key; v: 0 let go. 0: a bounce, not to be played */
+static volatile uint32_t v_again_keys;
+static int v_grid_hit(uint32_t src, uint32_t n, uint32_t k, uint32_t v)
+{
+    static uint32_t on[2][16], off[2][16];
+    static uint8_t hv[2][16];
+    uint32_t *o = &on[src][n], *f = &off[src][n];
+    if (!v) {
+        *f = fm1_ms | 1u;
+        return 1;
+    }
+    if (kb_grid && !lnp_pad_play && !lnp_pad_pick) {
+        if (*o && fm1_ms - (*o & ~1u) < LNP_PAD_LOCK)
+            return 0;
+        if (*f && v * 2u < hv[src][n] && fm1_ms - (*f & ~1u) < LNP_PAD_GAP) {
+            hv[src][n] = (uint8_t)(hv[src][n] * 3u / 4u);
+            return 0;
+        }
+        if (k < 27u)                               /* (before the key goes down: a block in between finds it up) */
+            __atomic_fetch_or(&v_again_keys, 1u << k, __ATOMIC_RELEASE);
+    }
+    *o = fm1_ms | 1u, hv[src][n] = (uint8_t)(v > 127u ? 127u : v);
+    return 1;
+}
+static void v_again(void)                          /* the audio flow, before its blocks: a step key hit again, let go first */
+{
+    uint32_t m = __atomic_exchange_n(&v_again_keys, 0u, __ATOMIC_ACQUIRE) & kb_prev, k;
+    for (k = 0; m; k++, m >>= 1)
+        if ((m & 1u) && kb_kind[k] == KS_UI)
+            key_up(k), kb_prev &= ~(1u << k);
+}
+
 static void v_apply(vq_ev e)
 {
         if (e.kind == VQ_BTN) {
@@ -231,15 +266,20 @@ static void v_apply(vq_ev e)
             if (e.v) {                             /* the same, whatever the page is by then */
                 if (!lnp_pad_in(e.id, (uint32_t)e.v)) {
                     uint32_t k = LNP_PAD_WHITE[(kb_grid ? n ^ 8u : n) & 15u];
-                    if (k < 27u)
+                    if (k < 27u && v_grid_hit(0, n, k, (uint32_t)e.v))
                         fm1_in.notes |= 1u << k, pk[n] = (uint8_t)(k + 1u);
                 }
             } else {
                 (void)lnp_pad_in(e.id, 0);
+                (void)v_grid_hit(0, n, 0, 0);
                 if (pk[n])
                     fm1_in.notes &= ~(1u << (pk[n] - 1u)), pk[n] = 0;
             }
         } else if (e.kind == VQ_MIDI) {
+            uint32_t n = e.m[1] - 36u, on = (e.m[0] & 0x10u) && e.m[2];
+            if ((e.m[0] & 0xEFu) == 0x8Fu && n < 16u && lnp_ctlh_on &&   /* (a controller's pad: channel 16) */
+                !v_grid_hit(1, n, LNP_CH_WHITE[(kb_grid ? n ^ 8u : n) & 15u], on ? e.m[2] : 0u))
+                return;
             web_midi(e.m[0], e.m[1], e.m[2]);
         } else if (e.kind == VQ_TAP) {
             v_labels |= 1u << e.id;
@@ -831,6 +871,7 @@ static void v_audio(const float *in, float *ol, float *or_, int frames)
     int i;
     (void)in;
     vq_drain();
+    v_again();
 #if !V_UI_FLOW
     v_rel_poll();
 #endif
