@@ -59,7 +59,7 @@ const monotonic = (a) => a.every((v, i) => i === 0 || v >= a[i - 1]);
     await page.evaluate((id) => window.__qa.replug(0, id, "Felucca Update"), "ota-" + NAMES[k] + "_900");
     await connect(page);
     const f = await text(page, "#found"), go = await text(page, "#go");
-    ok(/An earlier update was interrupted/.test(f) && go === `Finish the interrupted update (${NAMES[k]})` && await page.isChecked(`input[value=${k}]`) && !(await page.isDisabled("#go")),
+    ok(/(?:An earlier|This) update was interrupted/.test(f) && go === `Finish the interrupted update (${NAMES[k]})` && await page.isChecked(`input[value=${k}]`) && !(await page.isDisabled("#go")),
       `${tag}: back in update mode: '${go}', model ${k} fixed`);
     if (k !== "fm1") ok(await page.isVisible("#warnBox") && /switch the keyboard off and on/.test(await text(page, "#warnT")), `${tag}: resume screen keeps the resume warning`);
     if (pct === 30) await Q.shot(page, `inst-resume-${k}-en.png`);

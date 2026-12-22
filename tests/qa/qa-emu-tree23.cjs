@@ -40,7 +40,8 @@ const UNSAVED = [196, 0, 220, 14];     // the red square left of the battery
   await e.tap("GLO"); await e.wait(400);
   const pages = [await e.hash(FOOT)];
   for (let i = 0; i < 20; i++) { await e.tap("GLO"); await e.wait(250); const p = await e.hash(FOOT); if (p === pages[0]) break; pages.push(p); }
-  check(pages.length === 10 && new Set(pages).size === 10, `${T} GLO: 10 different pages, then the first`, `${pages.length}/${new Set(pages).size}`);
+  const NP = parseFloat(require("../../docs/install/manifest.json").version) >= 2.5 ? 11 : 10;   // (2.5: LANGUAGE)
+  check(pages.length === NP && new Set(pages).size === NP, `${T} GLO: ${NP} different pages, then the first`, `${pages.length}/${new Set(pages).size}`);
   await e.tap("HOME"); await e.wait(400);
   check(await e.micLevel() === 0 && !(await unsaved()), `${T} HOME leaves GLO: STAGE, nothing unsaved`);
   // ---- SHOW: HOME held; SAVE opens nothing there; HOME held again leaves

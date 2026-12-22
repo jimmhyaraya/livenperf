@@ -51,8 +51,17 @@ const names = (p) => p.evaluate(() => [...document.querySelectorAll("#tabs butto
     await ctx.close();
   };
   await Promise.all([0, 1, 2].map(async () => { for (let c; (c = cases.shift());) await one(c); }));
+  // the choices of the SMK-37's selects and the pads' help (an <option> has no box of its own: texts() does not see it)
+  for (const lang of ["en", "es"]) {
+    const { ctx, p } = await open("?demo&board=1", { lang }); await L.tab(p, "device"); await p.waitForTimeout(900);
+    const o = await p.$$eval("main option", (x) => [...new Set(x.map((e) => e.textContent.trim()))].filter((t) => /\b(SONGS?|SOUNDS?|SETLIST|PARTS?)\b/i.test(t)));
+    check(!o.length, `[SMK demo, ${lang}] QW-25-15: the selects' choices as the unit says them`, o.join(", "));
+    const hs = p.locator("main button.hlp:visible"), k = await hs.count(), bad = new Set();
+    for (let i = 0; i < k; i++) { try { await hs.nth(i).click({ timeout: 800 }); } catch { continue; } await p.waitForTimeout(30); for (const t of await p.evaluate(() => [...document.querySelectorAll("[role=dialog],[role=tooltip],.pop,.help-pop")].filter((e) => e.getClientRects().length).map((e) => e.textContent))) if (/\bSOUNDS\b|\bSONGS\b/.test(t)) bad.add(t.slice(0, 80)); }
+    check(!bad.size, `[SMK demo, ${lang}] QW-25-16: the helps name the modes as the unit`, [...bad].join(" // ")); await ctx.close();
+  }
   // each version its own words, the same after Disconnect
-  for (const [fw, re] of [["0.9", /song.* \| Sounds$/i], ["1.4.1", /song.* \| Sounds$/i], ["2.0", /song.* \| Sounds$/i], ["2.1", /banks \| Presets$/i], ["2.2", /banks \| Presets$/i], ["2.4", /banks \| Presets$/i]]) {
+  for (const [fw, re] of [["0.9", /song.* \| Sounds$/i], ["1.4.1", /song.* \| Sounds$/i], ["2.0", /song.* \| Sounds$/i], ["2.1", /banks \| Presets$/i], ["2.2", /banks \| Presets$/i], ["2.4", /banks \| Presets$/i], ...(parseFloat(require("../../../../docs/install/manifest.json").version) >= 2.5 ? [["2.5", /banks \| Presets$/i]] : [])]) {
     const { ctx, p } = await open("?demo&fw=" + fw), a = await names(p);
     check(re.test(a), `[demo ${fw}] its own words`, a);
     await p.click("#bOff"); await p.waitForTimeout(400);
