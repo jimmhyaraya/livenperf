@@ -13,7 +13,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
     const p = await b.newPage({ viewport: { width: w, height: 2200 } });
     p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error") errs.push("console: " + m.text()); });
     p.dialogs = []; p.on("dialog", (d) => { p.dialogs.push(d.message()); d.accept(); });
-    await p.goto(BASE + "/editor/?demo" + q); await p.waitForTimeout(1500);
+    await p.goto(BASE + "/editor/?demo&fw=0.9" + q); await p.waitForTimeout(1500);
     await p.click('button[data-tab="set"]'); await p.waitForTimeout(800);
     return p;
   };
