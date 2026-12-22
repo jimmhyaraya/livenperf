@@ -164,6 +164,7 @@ const consistent = async (p, label) => {
     const { p, errs } = await L.editor(b, "/editor/?demo&fw=1.4.1", { wait: 1800, viewport: { width: 1280, height: 2400 } });
     const li = (i) => p.locator(`#lists section:nth-child(1) ol.list li:nth-child(${i})`);
     await li(16).waitFor({ timeout: 15000 });
+    await p.waitForTimeout(8000);                            // (QW-24-6) while the presets still load, a redraw loses a drag under way
     await li(1).dragTo(li(4)); await p.waitForTimeout(300);
     let r = (await L.setRows(p)).map((x) => x.nm);
     for (let k = 0; k < 3 && r[0] === "CONVERSION"; k++) {   // a slow CI runner can drop the synthetic drag (0.31: a help popup may open under the resting mouse): try again, said in the log
