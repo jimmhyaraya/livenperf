@@ -62,6 +62,11 @@ static void kit34(void)                              /* KIT 3/4 */
 }
 static void setkit(uint32_t k) { TDRUM->p[P_E0] = (int16_t)k; frames(3); }
 static void clean(void) { frames(260); ui.msg_t = 0; }   /* (every notice gone) */
+static void grid_edit(void)                          /* the GRID, the hit under the cursor turned over */
+{
+    lnp_drums_open(1), frames(3);
+    knob(EN_K3, dstep_has(&TDRUM->dstep[drum_cursor], drum_lane) ? -1 : 1);
+}
 static uint8_t *dr(uint32_t k, uint32_t l) { return lnp_ukt[k] + LNP_UKT_DR + 3u * l; }
 static void copy_of(uint32_t kit)                    /* from KIT 3/4: SAVE, SAVE */
 {
@@ -345,6 +350,77 @@ int main(int argc, char **argv)
         for (i = 0; i < 400u && !msg_is("KIT NOT SAVED"); i++)
             frames(1);
         CHECK(msg_is("KIT NOT SAVED"), "the kit not (%s)", ui.msg));
+
+    /* UX's seven on the provisional emulator: a K named in the question's title, a bank change with only a kit edited,
+     * the groove's question before anything is written, SEQ in the kit, NAME without 1/1, another K's edit said */
+    FORK(
+        copy_of(n), hold(B_SAVE), clean();
+        CHECK(lnp_kin() == LNP_KP_SOUND, "in");
+        press(B_SEQ);
+        CHECK(lnp_kin() == LNP_KP_MORE, "UX: SEQ: MORE (%u)", lnp_kin());
+        press(B_SEQ);
+        CHECK(lnp_kin() == LNP_KP_SOUND, "UX: SEQ: SOUND (%u)", lnp_kin());
+        knob(EN_SELECT, 1), press(B_SAVE);
+        {
+            char ti[20] = "";
+            uint32_t tk = 1, tn = 1;
+            lnp_foot_title(cur_page(), ti, &tk, &tn);
+            CHECK(lnp_kin() == LNP_KP_NAME && !strcmp(ti, "NAME") && !tn, "UX: NAME, no number (%s %u)", ti, tn);
+        }
+        press(B_SEQ);
+        CHECK(lnp_kin() == LNP_KP_NAME, "UX: SEQ in NAME: nothing"));
+    FORK(
+        copy_of(n), hold(B_SAVE), clean(), knob(EN_K3, 2), c = lnp_cur;
+        CHECK(lnp_kit_dirty() && !lnp_unsaved() && lnp_nsv_lost() == 2, "only the kit edited");
+        press(B_GLO), press(B_HOME), fm1_ms += 600, knob_now(EN_PRESET, 1), frames(2);   /* (STAGE, by a button) */
+        CHECK(lnp_cur == c && msg_is("KIT NOT SAVED: AGAIN"), "UX: the bank asks for the kit (%u, %s)", lnp_cur, ui.msg);
+        shot("bank-kit");
+        fm1_ms += 600, knob_now(EN_PRESET, 1), frames(2);
+        CHECK(lnp_cur != c && !lnp_uke && msg_is("KIT EDIT NOT KEPT"), "UX: again: gone, said (%u, %s)", lnp_cur, ui.msg));
+    FORK(   /* two things not saved: the question of always */
+        copy_of(n), knob(EN_K3, 2), c = lnp_cur;
+        CHECK(lnp_unsaved() && lnp_nsv_lost() == 1, "the bank too");
+        press(B_GLO), press(B_HOME), fm1_ms += 600, knob_now(EN_PRESET, 1), frames(2);   /* (STAGE, by a button) */
+        CHECK(lnp_cur == c && msg_is("NOT SAVED: AGAIN TO GO"), "UX: both: as ever (%s)", ui.msg));
+    FORK(   /* another K entered, or a factory kit copied, with K1's edit pending */
+        copy_of(n), out(), copy_of(n + 1u), hold(B_SAVE), out(), clean();
+        kit34(), setkit(DRUM_UKT), press(B_SAVE), knob(EN_K3, 2);
+        press(B_GLO), press(B_GLO), kit34(), setkit(DRUM_UKT + 1u);
+        CHECK(lnp_kit_dirty() && !lnp_kin(), "K1's edit left by a button");
+        press(B_SAVE);
+        CHECK(!lnp_kin() && msg_is("KIT NOT SAVED: AGAIN"), "K2: asked (%s)", ui.msg);
+        press(B_SAVE);
+        CHECK(lnp_kin() && lnp_uke == 2u && msg_is("KIT EDIT NOT KEPT"), "K2: in, said (%s)", ui.msg);
+        clean(), knob(EN_K3, 2), press(B_GLO), press(B_GLO), kit34(), setkit(n), press(B_SAVE);
+        CHECK(!lnp_kq && msg_is("KIT NOT SAVED: AGAIN"), "a copy: asked first (%s)", ui.msg);
+        press(B_SAVE);
+        CHECK(lnp_kq == LNP_KQ_COPY, "then its own question");
+        press(B_SAVE);
+        CHECK(lnp_kin() && lnp_uke == 3u && msg_is("KIT EDIT NOT KEPT") && !dr(1, drum_lane)[1], "K3: said (%s)", ui.msg));
+    FORK(   /* SAVE held with a kit and a groove edited; a USER groove other banks play: its question first */
+        uint8_t u0[LNP_UKT_SZ];
+        copy_of(n), hold(B_SAVE), out();
+                memcpy(u0, lnp_ukt[0], sizeof u0);
+        kit34(), press(B_SAVE), knob(EN_K3, 3);
+        grid_edit();
+        CHECK(lnp_grv_edited() && lnp_kit_dirty(), "both edited");
+        hold(B_SAVE);
+        CHECK(msg_is("KIT + GROOVE SAVED") && !lnp_kit_dirty() && !lnp_grv_edited(), "UX: %s", ui.msg);
+        for (i = 0; i < 400u && !msg_is("BANK SAVED"); i++)
+            frames(1);
+        CHECK(msg_is("BANK SAVED") && !lnp_unsaved(), "UX: then %s", ui.msg);
+        c = lnp_cur, clean();
+        lnp_load_now(c == 0 ? 1 : 0), frames(3);     /* (another bank on USER 1) */
+        lnp_scn[0].drum = (uint8_t)((LNP_NGROOVE + 1u) << 1 | 1u), lnp_scene_apply(0, 1), frames(2);
+        hold(B_SAVE), clean(), lnp_load_now(c), frames(3);
+        memcpy(u0, lnp_ukt[0], sizeof u0);
+        kit34(), press(B_SAVE), knob(EN_K3, 3);
+        grid_edit();
+        i = fl_progs, hold(B_SAVE);
+        CHECK(ui.arm && msg_is("STORE USER 1 IN 2 BANKS") && lnp_kit_dirty() && !memcmp(u0, lnp_ukt[0], sizeof u0) && fl_progs == i,
+              "UX: asked before anything is written (%s)", ui.msg);
+        press(B_SAVE);
+        CHECK(!ui.arm && !lnp_kit_dirty() && !lnp_grv_edited() && msg_is("KIT + GROOVE SAVED"), "UX: yes: all (%s)", ui.msg));
 
     for (k = 0; k < 32u && ((LNP_KIT_SHOWN >> k) & 1u); k++)
         ;

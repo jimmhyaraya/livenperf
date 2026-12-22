@@ -403,7 +403,7 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
         str_cpy(ti, LNP_DRUM_SIB[i], 10), *k = i + (LNP_DGRID || !i ? 1u : 0u), *n = LNP_DGRID ? 4u : 3u;
     }
     if ((i = (uint32_t)lnp_kin()) != 0u)               /* (2.5: a user's kit, its pages) */
-        str_cpy(ti, i == 1u ? "SOUND" : i == 2u ? "MORE" : "NAME", 10), *k = i == 2u ? 2u : 1u, *n = i == 3u ? 1u : 2u;
+        str_cpy(ti, i == 1u ? "SOUND" : i == 2u ? "MORE" : "NAME", 10), *k = i == 2u ? 2u : 1u, *n = i == 3u ? 0u : 2u;   /* (NAME: alone, no "1/1") */
     if (lnp_glo_page())
         ti[0] = 0;                                 /* (GLO: its name in the badge, its title left; here "k/9") */
     if (ui.home || ui.menu || lnp_spk || on_drum_page() || lnp_glo_page())

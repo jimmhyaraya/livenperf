@@ -916,7 +916,7 @@ UI_SMALL static void draw_foot(void)
         str_cpy(ti, pt ? pt : pg->title, 10);
         if (!LNP_SEQ_UI)
             lnp_foot_title(pg, ti, &k, &n);            /* LIVEnPERF: the level's (or button's) name, not the page's */
-        if (n > 1 || !LNP_SEQ_UI) {                    /* (LIVEnPERF: always, 1/1 too: where am I, how many) */
+        if (n > 1 || (!LNP_SEQ_UI && n)) {             /* (LIVEnPERF: always, 1/1 too: where am I, how many; 0: a kit's NAME, no number) */
             str_cpy(ti + str_len(ti), " ", 4);
             fmt_int(ti + str_len(ti), (int32_t)k);
             str_cpy(ti + str_len(ti), "/", 4);

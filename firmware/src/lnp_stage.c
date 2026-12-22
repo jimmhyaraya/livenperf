@@ -915,7 +915,6 @@ static void lnp_home_mode(void);
 /* (2.5, UX show-preset-sin-guardar) HOME held 3 s with only a preset edited, not stored: LNP_SH_TXT, and Show at the
  * next hold, begun within LNP_NSV_MS of the release; any other control, a shorter HOME or another message is a no */
 #define LNP_SH_TXT "PRESET NOT SAVED: AGAIN"
-#define LNP_KIT_TXT "KIT NOT SAVED: AGAIN"               /* (a kit edited, not saved: over the preset's; lnp_kit.c's too) */
 static uint32_t lnp_sh_q;                                /* 0 not asked, 1 asked and HOME still down, else since when */
 static uint8_t lnp_sh_ok;                                /* HOME's hold now is the answer */
 static int lnp_sh_txt_on(void) { return ui.msg_t && (str_eq(ui.msg, LNP_SH_TXT) || str_eq(ui.msg, LNP_KIT_TXT)); }
@@ -1547,22 +1546,28 @@ UI_SMALL static void lnp_level_down(uint32_t g)
  * a preset edited left out: said after BANK SAVED. Also SAVE tapped over its question (lnp_save_tap) */
 #define LNP_ARM_GSAVE 0xCAu
 static void lnp_save_bank(void);
-UI_SMALL static void lnp_save_held(void)                /* (2.5: a kit edited first, then the bank) */
+UI_SMALL static void lnp_save_held(void)                /* (2.5: a kit edited with it. The bank first: its questions
+                                                          * before anything is written, UX; said the kit first) */
 {
     char kt[24], m[24];
     int r;
-    if (lnp_kit_leaves(1))
+    if (!((ui.arm == LNP_ARM_PSAVE || ui.arm == LNP_ARM_GSAVE) && lnp_sarm_is(ui.arm)) && lnp_kit_leaves(1))
+        return;                                          /* (STORE's yes: LEAVES? was answered before it) */
+    lnp_save_bank();
+    if (ui.arm)                                          /* (STORE ... IN n BANKS: the kit with its yes) */
         return;
     r = lnp_kit_store(kt, sizeof kt);
-    if (r < 0) {
-        lnp_sh_keep = 1;
-        ui_message("KIT SAVE FAILED");
+    if (!r)
+        return;
+    if (r < 0)
+        str_cpy(kt, "KIT SAVE FAILED", sizeof kt);
+    if (r > 0 && !memcmp(ui.msg, "GRV USER ", 9)) {      /* (GRV USER 1 + BANK SAVED) */
+        lnp_say2("KIT + GROOVE SAVED", "BANK SAVED");
         return;
     }
-    lnp_save_bank();
-    if (!r || ui.arm || (lnp_mq2[0] && !str_eq(ui.msg, "BANK SAVED")))
-        return;                                          /* (the bank asks, or says two things of its own: they stay) */
-    str_cpy(m, lnp_mq2[0] ? lnp_mq2 : ui.msg, sizeof m);
+    if (lnp_mq2[0] && !str_eq(ui.msg, "BANK SAVED") && r > 0)
+        return;                                          /* (the bank says two things of its own: they stay) */
+    str_cpy(m, lnp_mq2[0] && r > 0 ? lnp_mq2 : ui.msg, sizeof m);
     lnp_say2(kt, m);
 }
 UI_SMALL static void lnp_save_bank(void)
@@ -1942,6 +1947,10 @@ UI_SMALL static void lnp_lvl_wheel(void)
 UI_SMALL static void lnp_seq_tap(void)
 {
     uint8_t r, fs;
+    if (lnp_kin()) {                                     /* (2.5, UX: in a user's kit, SOUND <-> MORE; HOME leaves) */
+        (void)lnp_kit_page(lnp_kpg == LNP_KP_SOUND ? 1 : -1);
+        return;
+    }
     if (!ui.home && !lnp_stage && !ui.menu && (on_drum_page() || cur_page()->graph == GR_LGRV)) {
         uint32_t i = lnp_drum_sib_at(), j = (i + 1u) % 4u;
         if (!LNP_DGRID && j == 1u)

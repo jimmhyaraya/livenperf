@@ -1280,7 +1280,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     if (lost)                                            /* (2.2, M-1: a waiting bank's edits dropped: said, not the name;
                                                           * 2.3, Auditor L3: which one, lost: 23 characters at most) */
         ui_say(str_len(nm) < 12u ? "PARTS LOST: " : "PARTS LOST ", nm);
-    else if (knk && lnp_show)
+    else if (knk)                                        /* (2.5, UX: in rehearsal too, the question answered) */
         ui_message("KIT EDIT NOT KEPT");
     else if (pnk && lnp_show)
         ui_message(LNP_PNK_TXT);                         /* (2.5, UX: Show never asks; the bank's name is on STAGE) */
@@ -1547,11 +1547,12 @@ UI_SMALL static int lnp_any_snd_edited(void)
             return 1;
     return 0;
 }
-UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of rehearsal would lose */
+UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of rehearsal would lose (2: a kit's edit,
+                                                          * nothing else) */
 {
     int u;
     lnp_cap_nobpm = 1;                                   /* (the coordinator: a tempo tapped, the usual in rehearsal, */
-    u = lnp_unsaved() || lnp_any_snd_edited() || lnp_kit_dirty();   /* does not ask; it goes as any change does; 2.1: a preset */
+    u = lnp_unsaved() || lnp_any_snd_edited() ? 1 : lnp_kit_dirty() ? 2 : 0;   /* does not ask; it goes as any change does; 2.1: a preset */
     lnp_cap_nobpm = 0;                                   /* edited not stored asks, V21-04) */
     return u;
 }
@@ -1612,6 +1613,11 @@ UI_SMALL static void lnp_mq_poll(void)                   /* (lnp_poll, every fra
     }
     lnp_mq2[0] = 0;
 }
+#define LNP_KIT_TXT "KIT NOT SAVED: AGAIN"               /* (2.5: only a kit edited, not saved; lnp_kit.c's, lnp_stage.c's too) */
+UI_SMALL static int lnp_nsv_said(void)                   /* the question's text on the screen */
+{
+    return ui.msg_t && (str_eq(ui.msg, "NOT SAVED: AGAIN TO GO") || (lnp_nsv && str_eq(ui.msg, LNP_KIT_TXT)));
+}
 /* (2.3.1, QA, the coordinator: a fault) NOT SAVED is answered only while its text is on the screen: its time, and
  * the question gone with its text once a frame ends without it (lnp_nsv_gone: another message over it). Checked at
  * the frame's end, not at the answer: a control that says something and then asks or answers in one go (a pedal on
@@ -1622,7 +1628,7 @@ UI_SMALL static int lnp_nsv_shown(void)
 }
 UI_SMALL static void lnp_nsv_gone(void)                  /* (lnp_poll, at its end) */
 {
-    if (lnp_nsv && !(ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO")))
+    if (lnp_nsv && !lnp_nsv_said())
         lnp_nsv = 0, lnp_nsv_key = 0;
 }
 UI_SMALL static void lnp_nsv_ask(uint32_t key)          /* the question, asked by key */
@@ -1630,6 +1636,11 @@ UI_SMALL static void lnp_nsv_ask(uint32_t key)          /* the question, asked b
     lnp_nsv = fm1_ms | 1u, lnp_nsv_key = key;
     ui_message("NOT SAVED: AGAIN TO GO");
     ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);       /* (2.3.1: shown as long as it can be answered) */
+}
+UI_SMALL static void lnp_nsv_kit(void)                  /* (2.5, UX) only a kit's edit would go with the bank: named */
+{
+    if (lnp_nsv_lost() == 2)
+        str_cpy(ui.msg, LNP_KIT_TXT, sizeof ui.msg);
 }
 UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can ask for a bank (the cue held's answer) */
 {
@@ -1657,7 +1668,7 @@ UI_SMALL static void lnp_nsv_touch(uint32_t id)
     if (!lnp_nsv || w == id || (w == LNP_NS_CUE && lnp_ns_bank(id)))
         return;
     lnp_nsv = 0, lnp_nsv_key = 0;
-    if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+    if (lnp_nsv_said())
         ui.msg_t = 0, ui.force = 1;
 }
 static void lnp_bun_brw_back(void);
@@ -1677,6 +1688,7 @@ UI_SMALL static int lnp_nsv_hold(uint32_t to)            /* to: where (the set's
         return 0;
     }
     lnp_nsv_ask(key);                                    /* (another control or bank: its own question) */
+    lnp_nsv_kit();
     return 1;
 }
 /* (2.1, QA fuzz, the coordinator) the bank waiting, at the moment it would load (its STOP, its bar, the same side
@@ -1690,6 +1702,7 @@ UI_SMALL static int lnp_cue_held(void)
         return 0;
     at = lnp_at(lnp_cue, lnp_qpos);
     lnp_nsv_ask(LNP_NS_CUE << 16 | (at >= 0 ? (uint32_t)at : 0x8000u | lnp_cue));
+    lnp_nsv_kit();
     lnp_cue = LNP_NONE, lnp_qsong = 0, lnp_qpos = LNP_NONE;
     lnp_gen++;
     return 1;

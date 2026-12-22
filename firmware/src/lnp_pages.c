@@ -2847,7 +2847,7 @@ UI_SMALL static int lnp_drum_held(uint32_t role)
         if (!rest)
             return 1;                                    /* (the turn that asked: not its answer) */
         lnp_nsv = 0, lnp_nsv_key = 0;
-        if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+        if (lnp_nsv_said())
             ui.msg_t = 0;
         return 0;
     }
@@ -3585,7 +3585,7 @@ UI_SMALL static int lnp_pv_held(uint32_t n)
         if (!rest)
             return 1;                                /* (the turn that asked: not its answer) */
         lnp_nsv = 0, lnp_nsv_key = 0;
-        if (ui.msg_t && str_eq(ui.msg, "NOT SAVED: AGAIN TO GO"))
+        if (lnp_nsv_said())
             ui.msg_t = 0;
         return 0;
     }

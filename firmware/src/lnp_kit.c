@@ -9,7 +9,6 @@
  *   the questions     full screen: COPY, 16 KITS FULL, DELETE, and a bank saved off a kit out of the list (LEAVES?)
  * Every write stopped only. DELETE: the banks first (the kit they came from, their tuning's signature with it), then the
  * K free and its tunings' rows in one settings write: the power cut between leaves the kit, no bank on an empty K */
-enum { LNP_KP_OUT, LNP_KP_SOUND, LNP_KP_MORE, LNP_KP_NAME };
 enum { LNP_KQ_NO, LNP_KQ_COPY, LNP_KQ_FULL, LNP_KQ_DEL, LNP_KQ_LEAVE };
 static uint8_t lnp_kact, lnp_kpos, lnp_kused;            /* MORE's KNOB 4; NAME's letter; the banks that use the kit */
 static uint8_t lnp_klv_ok, lnp_kq_go;                    /* LEAVES answered yes for this kit + 1; what goes on after it */
@@ -125,8 +124,11 @@ UI_SMALL static void lnp_kit_enter(uint32_t k)
         lnp_kit_ask(LNP_NS_BTN(panel.btn[B_SAVE]));      /* (another kit's edit would go) */
         return;
     }
-    if (!lnp_kit_dirty() || lnp_uke != k + 1u)
+    if (!lnp_kit_dirty() || lnp_uke != k + 1u) {
+        if (lnp_kit_dirty())
+            ui_message("KIT EDIT NOT KEPT");             /* (the other's; UX) */
         lnp_kit_hold(k);
+    }
     lnp_kpg = LNP_KP_SOUND, lnp_kact = 0;
     lnp_kit_count();
     ui.force = 1;
@@ -135,6 +137,7 @@ UI_SMALL static void lnp_kit_enter(uint32_t k)
 UI_SMALL static void lnp_kit_copy(void)
 {
     uint32_t left, k = lnp_kit_free(&left), kit = drum_kit(), i, row = lnp_dtw_row, f;
+    int lost = lnp_kit_dirty() && kit != DRUM_UKT + lnp_uke - 1u;   /* (another K's edit, left by a button: asked before) */
     int16_t was = TDRUM->p[P_E0];
     uint8_t u[LNP_UKT_SZ];
     if (lnp_audio_busy()) {
@@ -173,6 +176,8 @@ UI_SMALL static void lnp_kit_copy(void)
         return;
     }
     lnp_kit_hold(k);
+    if (lost)
+        ui_message("KIT EDIT NOT KEPT");
     lnp_kpg = LNP_KP_SOUND, lnp_kact = 0;
     lnp_kit_count();
     lnp_gen++;
@@ -250,7 +255,7 @@ UI_SMALL static void lnp_kit_del(void)
         ui_message("KIT DELETED");
         return;
     }
-    str_cpy(t, "BANKS PLAY ", sizeof t);
+    str_cpy(t, n == 1u ? "BANK PLAYS " : "BANKS PLAY ", sizeof t);
     str_cpy(t + 11, lnp_kit_nm(to), sizeof t - 11u);
     lnp_say2("KIT DELETED", t);
 }
@@ -333,6 +338,8 @@ UI_SMALL static int lnp_kit_save_tap(void)               /* SAVE tapped on KIT 3
         ui_message("NO BANK LOADED");
     } else if (lnp_audio_busy()) {
         ui_message("STOP TO COPY");
+    } else if (lnp_kit_dirty() && !lnp_kit_again(LNP_NS_BTN(panel.btn[B_SAVE]))) {
+        lnp_kit_ask(LNP_NS_BTN(panel.btn[B_SAVE]));      /* (a K's edit, left by a button, would go) */
     } else {
         lnp_kit_q(lnp_kit_free(&left) < LNP_UKT_N ? LNP_KQ_COPY : LNP_KQ_FULL);
     }
@@ -567,7 +574,7 @@ UI_SMALL static const char *lnp_kit_hint(char *b, uint32_t sz)
 /* a question, the header above it: its title twice as large (never cut), its lines, SAVE's and HOME's */
 UI_SMALL static void lnp_kq_draw(void)
 {
-    char t[24], ln[5][32], nm[13];
+    char t[24], ln[5][32], nm[13], tn[13];
     const char *yes = 0, *no = "CANCEL";
     uint32_t n = 0, i, left, m, c, q = lnp_kq, k = q == LNP_KQ_DEL && lnp_uke ? DRUM_UKT + lnp_uke - 1u : drum_kit();
     uint16_t tc = C_AMB;
@@ -579,13 +586,14 @@ UI_SMALL static void lnp_kq_draw(void)
     if (!ui.force)
         return;
     memset(ln, 0, sizeof ln);
-    str_cpy(nm, k >= DRUM_UKT && lnp_ukt_at(k - DRUM_UKT) ? lnp_kit_nm(k) + str_len(DRUM_KIT_NAMES[k]) + 1u : lnp_kit_nm(k), 13);
+    str_cpy(nm, lnp_kit_nm(k), 13);                      /* ("K1 DISCO": in the lines; the title "COPY K1?", UX: a K's */
+    str_cpy(tn, k >= DRUM_UKT ? DRUM_KIT_NAMES[k] : nm, 13);   /* name may be a factory kit's) */
     if (q == LNP_KQ_COPY) {
         (void)lnp_kit_free(&left);
         str_cpy(t, "COPY KIT ", sizeof t);
-        str_cpy(t + 9, nm, sizeof t - 9u), str_cpy(t + str_len(t), "?", 2);
-        if (text_w(&FONT_S, t) * 2u > 236u)
-            str_cpy(t + 5, nm, sizeof t - 5u), str_cpy(t + str_len(t), "?", 2);
+        str_cpy(t + 9, tn, sizeof t - 9u), str_cpy(t + str_len(t), "?", 2);
+        if (k >= DRUM_UKT || text_w(&FONT_S, t) * 2u > 236u)
+            str_cpy(t + 5, tn, sizeof t - 5u), str_cpy(t + str_len(t), "?", 2);
         str_cpy(ln[n], nm, 32), str_cpy(ln[n] + str_len(ln[n]), " STAYS AS IT IS", 20), n++;
         str_cpy(ln[n++], "THIS BANK USES THE COPY", 32);
         fmt_int(ln[n], (int32_t)left), str_cpy(ln[n] + str_len(ln[n]), " OF 16 FREE", 16), n++;
@@ -599,12 +607,13 @@ UI_SMALL static void lnp_kq_draw(void)
         const uint8_t *u = lnp_ukw;                      /* (its edit too: what is heard now) */
         tc = RGB(255, 60, 60);
         str_cpy(t, "DELETE ", sizeof t);
-        str_cpy(t + 7, nm, sizeof t - 7u), str_cpy(t + str_len(t), "?", 2);
+        str_cpy(t + 7, tn, sizeof t - 7u), str_cpy(t + str_len(t), "?", 2);
         c = lnp_kit_banks(k, &m);
         if (!c) {
-            str_cpy(ln[n++], "NO BANK USES IT", 32);
+            str_cpy(ln[n++], nm, 32), str_cpy(ln[n++], "NO BANK USES IT", 32);
         } else {
-            lnp_kit_used(ln[n], 32, "USED IN ", c), str_cpy(ln[n] + str_len(ln[n]), ":", 2), n++;
+            str_cpy(ln[n], nm, 32), i = str_len(ln[n]);  /* ("K1 DISCO  IN 1 BANK:") */
+            lnp_kit_used(ln[n] + i, 32u - i, "  IN ", c), str_cpy(ln[n] + str_len(ln[n]), ":", 2), n++;
             for (i = 0, left = 0; i < LNP_SONGS && left < 2u; i++)
                 if ((m >> i) & 1u) {
                     char bn[13];
