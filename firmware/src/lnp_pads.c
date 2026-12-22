@@ -872,10 +872,11 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
         lnp_smk_stage_leds();
         return;
     }
-#if BOARD_SMK37
     g = (uint32_t)grid_keys_on();                        /* (2.3.1, Jim: the GRID's steps in reading order, as STEPS: the
                                                           * top row 1-8, the bottom 9-16; smk_input.h smk_pad_grid, the
-                                                          * pads and their lights alike) */
+                                                          * pads and their lights alike; 2.5, Port: on every board, a controller's
+                                                          * pads as lnp_seq.c lnp_ctlh_pad reads them) */
+#if BOARD_SMK37
     smk_pad_grid = (uint8_t)g;
 #endif
     for (w = 0; w < LNP_NPAD; w++) {

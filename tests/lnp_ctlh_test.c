@@ -469,6 +469,37 @@ int main(void)
     CHECK(lnp_smk_play == (p0 + 1u) % LNP_PADS_N, "CC 92: the pads' next mode (%u)", lnp_smk_play);
     lnp_smk_play = 0;
 #endif
+    /* (2.5, Port) DRUMS > GRID: the pads in reading order, the top row (8..15) steps 1-8, the bottom 9-16; let go after
+     * the page changed: the same key up. The controller's lights alike */
+    {
+        uint32_t t0 = song.sel, home0 = ui.home, pg0 = ui.page, gp, i, b;
+        song.sel = TRK_DRUM, ui.home = 0;
+        for (i = 0; i < NPAGES && !on_drum_page(); i++)
+            ui.page = (uint8_t)i;
+        drum_page = 0, gp = ui.page;
+        frames(3);
+        CHECK(grid_keys_on() && kb_grid, "GRID: the keys its steps");
+        b = lnp_ctlh_kb;
+        m3(0x9Fu, 36u + 8u, 100u);
+        frames(1);
+        CHECK((lnp_ctlh_kb ^ b) == 1u << LNP_CH_WHITE[0], "GRID: the top left pad is step 1 (%x)", lnp_ctlh_kb ^ b);
+        song.sel = 0;                                    /* (off the GRID) */
+        frames(2);
+        CHECK(!kb_grid, "off the GRID");
+        m3(0x8Fu, 36u + 8u, 0u);
+        frames(1);
+        CHECK(lnp_ctlh_kb == b, "GRID: let go after the page changed: the same key up (%x)", lnp_ctlh_kb);
+        song.sel = TRK_DRUM, ui.page = (uint8_t)gp, ui.home = 0, drum_page = 0;
+        frames(2);
+        CHECK(kb_grid, "GRID again");
+        m3(0x9Fu, 36u, 100u);
+        frames(1);
+        CHECK((lnp_ctlh_kb ^ b) == 1u << LNP_CH_WHITE[8], "GRID: the bottom left pad is step 9 (%x)", lnp_ctlh_kb ^ b);
+        m3(0x8Fu, 36u, 0u);
+        frames(2);
+        song.sel = (uint8_t)t0, ui.home = (uint8_t)home0, ui.page = (uint8_t)pg0;
+        frames(3);
+    }
     /* 8 */
 #if LNP_FADERS
     cc(41u, 10u);
