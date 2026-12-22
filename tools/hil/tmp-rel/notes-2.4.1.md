@@ -16,3 +16,4 @@
 - When the unit saves by itself, the audio it sends to a computer over USB can lose the start of a note, up to about 0.3 s. This matters if you record or monitor over USB. On the headphone output, the notes played from the keys in the test came out on time (one unit, 38 notes; none fell exactly inside a write). If you record over USB: in SHOW the unit does not save by itself; going into SHOW can write once, so wait a moment before the first note.
 - This corrects the 2.4 notes, which said the note itself started late.
 - Found after 2.4, still here, and fixed in the next version (not yet confirmed on a unit): the battery reading can stick and show the wrong level; the SMK-37's volume starts at the same level at every power-on; a function pad can count one press twice.
+- VIBE and the web emulator only: MASTER moved from a MIDI controller (CC 89) changes on the screen, but the volume you hear stays the same. Fixed in the next version.
