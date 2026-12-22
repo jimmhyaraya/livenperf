@@ -786,6 +786,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   BLADE's SLOW, LA's SWEL). A fresh note of every preset renders as before, bit for bit.
 - (2.4, the Auditor's sound pass) fx.c fx_buses (marked): the reverb's input clamped before its gain (SPACE full and
   several parts: past 32 bits its sign turned).
+- (2.4, the Auditor's sound pass) voice.c track_render / engine_block (marked): the DCO's and STRINGS' post runs POST_TAIL
+  blocks after the last voice; a sound changed under sounding voices keeps the old one (XF_OLD, xf_hold) until its tail
+  is quiet, then switches. fx.c mix_part, mix_part_run, units_split use XF_OLD and xf_hold.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

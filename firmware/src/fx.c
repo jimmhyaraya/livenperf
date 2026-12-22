@@ -789,7 +789,7 @@ static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into
 {
     static int16_t pnew[2][P_COUNT] __attribute__((section(".lowram")));
     int16_t *pn = pnew[mx != &acc[0]];
-    if (!(t->pold && t->xf_on && t->xf)) {
+    if (!(t->pold && XF_OLD(t))) {                       /* (LIVEnPERF 2.4: its tail too, voice.c xf_hold) */
         mix_part_run(t, n, mx, b);
         return;
     }
@@ -802,10 +802,14 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
 {
     uint32_t i;
     int32_t g0 = 32767 - t->att, g1 = gain_next(t);
+    uint32_t hold = t->xf_on && !t->xf ? xf_hold[(uint32_t)(t - trk) % NTRK] : 0u;   /* LIVEnPERF 2.4 (voice.c xf_hold) */
+    uint8_t *quiet = &xf_quiet[(uint32_t)(t - trk) % NTRK];
+    if (hold == XF_HOLD_OUT)
+        g1 = 0;                                         /* the old sound's tail, its last block: out */
     if (track_render(t, b, n))
         t->tail = t->p[P_ITYPE] ? 64 : 16, t->ins_xt = 0;              /* blocks of DIST / INSERT state to run out after the last
                                                          * voice (the INSERT's: 46 ms, a flanger's feedback) */
-    else if ((!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE]) || !--t->tail) && !slicer_busy(t) &&
+    else if (!hold && (!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE]) || !--t->tail) && !slicer_busy(t) &&
              !(t->ins_run && t->ins_res > 16u && t->ins_xt < 255u && ++t->ins_xt)) {   /* (2.6: the INSERT's DC
                                                          * blocker run out first, up to 255 blocks more: no step) */
         slicer_track(t, 0, n);                          /* (the SLICER's step clock runs on) */
@@ -817,6 +821,7 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
     if (!g0 && !g1) {                                   /* silent (MUTE / SOLO): the voices run, nothing is heard */
         slicer_track(t, 0, n);
         snd_rest[(uint32_t)(t - trk) % NPART] = 1;
+        *quiet = hold ? 2u : *quiet;
         return;
     }
     {
@@ -850,6 +855,11 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             djf_t *f = &tflt[(uint32_t)(t - trk) % NTRK];
             if (djf_block(f, t->p[P_TFLT], &fc, tflt_reso()))
                 tflt_run(f, &fc, b, n, 0);
+        }
+        if (hold && hold != XF_HOLD_OUT) {              /* (LIVEnPERF 2.4) the tail quiet: two blocks under -60 dB */
+            for (i = 0; i < n && b[i] < 24 && b[i] > -24; i++)
+                ;
+            *quiet = (uint8_t)(i < n ? 0u : *quiet + 1u);
         }
         const int32_t *sd = lnp_side_of(t);             /* LIVEnPERF (after 1.2.3): the part's side (eng_bbd.c: DCO's chorus) */
         int32_t lvl0, dl, gl0, dgl, gr0, dgr;          /* (2.7) LEVEL (and a new sound's trim) and PAN glide (drums.c
@@ -1077,7 +1087,7 @@ static uint32_t units_split(void)
     for (k = 0; k < NPART; k++) {
         const track_t *t = &trk[k];
         const engine_t *e = ENGINES[t->engine];
-        uint32_t fade = t->xf_on && t->xf, inc;
+        uint32_t fade = XF_OLD(t), inc;
         const int16_t *p = fade && t->pold ? t->p_old : t->p;   /* the values this block renders with (mix_part: a
                                                          * preset fading out keeps its old sound; voice.c track_render:
                                                          * an engine fading out its old engine values, pe_old) */
