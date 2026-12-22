@@ -1091,7 +1091,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                 lfof += juno_vib(lfo, p[P_LD_PIT]);
             }
             pitch += lfof >> 8;
-            lfof = ((lfof & 255) * 948) >> 14;          /* (the rest, finer than 1/16 st: no steps in a slow vibrato) */
+            lfof = p[P_ED_FX] & 2 ? ((lfof & 255) * 948) >> 14 : 0;   /* (the rest, finer than 1/16 st: no steps in a
+                                                         * slow vibrato; not in a sound saved before 0.6.4) */
         }
 #endif
         m.pitch16 = clamp(pitch, 0, 2047);

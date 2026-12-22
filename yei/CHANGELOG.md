@@ -20,7 +20,7 @@ set again and sound different; **the sounds you saved play exactly as before** (
   wide pulses, drier note endings. KEY TRACK pad: OFF, 20 %, FULL.
 - **J-C80**: the sine goes straight to the output with its own SINE LEVEL, both filters resonate, and the filter has its
   own envelope (F-ATTACK, F-DECAY). A harder touch is brighter for the whole note; pressure adds brightness and level
-  smoothly. Pad 1 is RING MOD: OFF, SLOW, FAST.
+  smoothly. Pad 1 is RING MOD: OFF, SLOW, FAST; the sound gets about 4 dB softer with it.
 - **J-CZ1**: the top treble is a little softer, like the original's output.
 - Off the panel to make room: LFO DELAY and TUNE on J-MINI and J-PRO (TUNE is in MENU), LFO > AMP on J-PRO, UNI DETUNE, LFO
   DELAY and TREMOLO on J-C80. INSERT is knob 1 of the FX page on J-MINI and J-PRO.
