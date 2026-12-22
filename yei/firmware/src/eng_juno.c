@@ -247,6 +247,9 @@ typedef struct {
     uint8_t vca;
 } juno_x_t;
 #include "juno_patches.h"
+#if YEI
+#include "juno_levels.h"        /* (0.6) JUNO_LV: LEVEL steps a patch, on top of its own (tools/yei_levels.py) */
+#endif
 
 static void juno_patch_x(track_t *t, uint32_t pi)
 {
@@ -260,7 +263,11 @@ static void juno_patch_x(track_t *t, uint32_t pi)
     t->p[P_ED_SHP] = x->edshp;
     t->p[P_ED_PIT] = 0;
     t->p[P_LD_AMP] = 0;
+#if YEI
+    t->p[P_LEVEL] = (int16_t)clamp(x->level + JUNO_LV[pi % 256u], 1, 127);
+#else
     t->p[P_LEVEL] = x->level;
+#endif
     t->p[P_TRANS] = x->trans;
     t->p[P_FTYPE] = x->vca;
     t->p[P_GLIDE] = 0;

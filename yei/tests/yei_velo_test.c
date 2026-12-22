@@ -47,6 +47,12 @@ static void fresh(uint32_t e)
         tr_on[i] = 0;
     host_preset(t, e, 0);
     yei_preset_x(t->p, e, 0);
+    {   /* (0.6: the presets levelled again, tools/yei_levels.py: LEVEL as 0.1.1 had it, for its numbers) */
+        static const uint8_t LV[3][2] = {{ENGI_LADDER, 114}, {ENGI_POLYMOD, 114}, {ENGI_DUAL, 90}};
+        for (i = 0; i < 3u; i++)
+            if (LV[i][0] == e)
+                t->p[P_LEVEL] = LV[i][1];
+    }
     t->p[P_DLY] = t->p[P_REV] = t->p[P_DIST] = 0;
     t->p[P_PAN] = 0;
 }

@@ -94,9 +94,8 @@ SOUNDS = []
 
 
 def S(name, alg, ops, fb=0, level=104, dtun=0, mono=0, cho=0, rev=0, dly=0, x=None, env=(0, 64, 64, 64), **kw):
-    """a preset: its patch (voice()) and the rest of its sound. level: P_LEVEL (the test's phrase at -12.0 dB, between
-    J-106's median and the Yei's other synths'; a mono preset 2.5 dB under, one voice against the phrase's chord: tests/
-    yei_dx7_test.c LEVELS=1 prints each preset's dB); dtun: the DETUNE macro; mono: LEGATO; cho rev dly: the sends;
+    """a preset: its patch (voice()) and the rest of its sound. level: P_LEVEL (written by
+    tools/yei_levels.py: every preset as loud as the other synths', 4 notes clean at VOLUME 10); dtun: the DETUNE macro; mono: LEGATO; cho rev dly: the sends;
     x: up to four more track parameters {"P_LD_PIT": 4, ..}; env: the faders (0 64 64 64: the patch's envelopes)"""
     x = x or {}
     assert len(name) <= 12 and len(x) <= 4 and 0 <= level <= 127 and 0 <= dtun <= 127
@@ -139,7 +138,7 @@ def header():
         L.append(f'    {{"{s["name"]}", {{{s["alg"]}, {s["fb"]}, 0, 0, 0, 0, {s["dtun"]}, {i}}}, '
                  f'{{{e[0]}, {e[1]}, {e[2]}, {e[3]}}}, 0, {s["mono"]}, FX(0, {s["cho"]}, {s["dly"]}, {s["rev"]})}},')
     L += ["};",
-          "/* each preset's LEVEL (as loud as J-106's median, tests/yei_dx7_test.c) and up to four more track parameters",
+          "/* each preset's LEVEL (tools/yei_levels.py) and up to four more track parameters",
           " * (id + 1, value; 0: none), set with its patch (eng_fm6.c fm6_track_loaded) */",
           f"static const uint8_t DX7_LV[{n}] = {{"]
     for i in range(0, n, 16):

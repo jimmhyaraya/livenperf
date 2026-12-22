@@ -14,16 +14,19 @@
 #   voices          the budget of 8, steal fades, MONO / LEGATO / UNISON keep their note, the VOICE cap,
 #                   no hanging notes on any MIDI / key routing.
 # YEI (tests/yei_engines_test.c, tests/yei_panels_test.c): Yei Edition's engines LADDER POLYMOD DUAL and WHEEL's
-#                   COMBO sounds (every preset: load, ranges, names, sound, headroom, mix, levels, CPU per voice against
+#                   COMBO sounds (every preset: load, ranges, names, sound, headroom, mix, loudness, CPU per voice against
 #                   JUNO), the J-MONO / J-FIVE / J-COMBO / J-80 panel tables and their pad functions.
 # YEI J-8 (tests/yei_j8_test.c): the JU8 engine (eng_ju8.c, after Mini-Ju08) and its panel (yei_panels_j8.c): its 64
 #                   presets (load, ranges, names, sound, headroom, DC, the release ends), the extremes and random values
-#                   in every slot, the mix and its levels against JUNO's, the panel's knobs and pads, ENV-2's attack, no
+#                   in every slot, the mix, the panel's knobs and pads, ENV-2's attack, no
 #                   clicks on a parameter jump / the SLOPE switch / a retrigger / a load, CPU per voice against JUNO.
 # YEI DX7 (tests/yei_dx7_test.c): J-DX7, the six-operator FM synth (eng_fm6.c, its 64 patches yei_dx7_patches.h from
 #                   tools/gen_yei_dx7.py, its panel yei_panels_dx7.c): every preset loads / sounds / keeps its headroom, a
-#                   harder key never softer, a key again as the first time, levels against JUNO, the macros, the faders on
+#                   harder key never softer, a key again as the first time, the macros, the faders on
 #                   the carriers, the operator switches, vibrato, the panel's knobs and pads, CPU per voice against JUNO.
+# YEI LEVEL (tests/yei_level_test.c, 0.6): every factory preset of the 11 synths as the keyboard loads and plays it: its
+#                   loudness (LUFS) inside its synth's band, 4 notes at velocity 127 (five voicings) under the limiter
+#                   at VOLUME 10. tools/yei_levels.py measures with it and writes each preset's LEVEL.
 # YEI RAMP (tests/yei_ramp_test.c, 0.2): a part's LEVEL, PAN, sends and MASTER ramped per sample (fx.c tr_begin,
 #                   master_ramp): a knob jumping between blocks, the output's largest sample-to-sample jump ramped vs
 #                   stepped (as before), plain / SPREAD / Jr-106's chorus, every gain exactly at its target after.
@@ -469,6 +472,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "REVERB TYPE: ROOM / SPRING bit-identical, SPRING and HALL decay / stability / level, HALL silence / stereo / ringing, model changes, cost, demos" "$OUT/reverb_test" build/fx_demo build/reverb_demo
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_engines_test" tests/yei_engines_test.c -lm
     run "Yei Edition: J-MONO (LADDER), J-FIVE (POLYMOD), J-COMBO (WHEEL COMBO), J-80 (DUAL): every preset loads, sounds, no overflow / clipping, levels, CPU per voice vs JUNO" "$OUT/yei_engines_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_level_test" tests/yei_level_test.c -lm
+    run "Yei Edition 0.6: every preset of the 11 synths as loud (LUFS), and 4 notes at velocity 127 under the limiter at VOLUME 10" "$OUT/yei_level_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_j8_test" tests/yei_j8_test.c -lm
     run "Yei Edition: J-8 (JU8, after Mini-Ju08): 64 presets load, sound, no overflow / DC, levels, extremes, the panel and its pads, no clicks, CPU per voice vs JUNO" "$OUT/yei_j8_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \

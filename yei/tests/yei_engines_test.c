@@ -8,7 +8,7 @@
  *   2. the engine alone (voice.c track_render, no FX): one held note at seven pitches and an 8-key chord, per preset:
  *      sound (not silent), no sample past the voice's headroom (an overflow / wrap), DC bounded;
  *   3. the whole mix (mix_block): a phrase (four notes, a chord, the release, the tail): no sample near full scale,
- *      not silent, every voice free 12 s after the last note-off; the loudness (RMS of the phrase, dB) printed with
+ *      not silent, every voice free 12 s after the last note-off; the phrase's loudness (LUFS) printed with
  *      LEVELS=1 next to JUNO's (the trims of the presets: eng_ladder.c LADDER_X ..);
  *   4. CPU: ns per sample per voice of each preset with 8 keys held (the engine's voice cap), against JUNO's heaviest
  *      of its first 64 patches (hostsim.c tracks_cost: the fastest of four 2 s stretches, idle subtracted). The ratio
@@ -18,6 +18,7 @@
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
+#include "yei_lufs.h"
 
 #define YEI_CPU_MAX 1.6           /* a J-MINI / J-PRO / J-FISA voice: at most this many JUNO voices */
 #define YEI_CPU_MAX80 1.0         /* a J-C80 voice: at most one JUNO voice (eight of them, the JUNO six) */
@@ -25,15 +26,18 @@
                                    * the ladder's resonance and the mixer drive go past it by design, as in LIVEnPERF);
                                    * past this, a sum of eight could wrap int32 in fx.c */
 #define LIM_NEAR 30000
+#define LV_MED 3.0                /* LU: a synth's median from J-106's (0.6: was +-6 dB a preset, RMS, against a J-106 measured
+                                   * 11 dB too loud) */
+#define LV_OVER 4.0               /* .. and the most one preset may be over it */
 #define LIM_QUIET 250
 
-/* the engines, their group's first preset, the first of Yei Edition's own (before it: LIVEnPERF's, with its trims) */
+/* the engines, their group's first preset */
 #define NYE 7u
-static const struct { uint32_t e, p0, own; const char *panel; double cpu; } YE[NYE] = {
-    {ENGI_LADDER, 0, 12, "J-MINI", YEI_CPU_MAX}, {ENGI_POLYMOD, 0, 12, "J-PRO", YEI_CPU_MAX},
-    {ENGI_WHEEL, WHEEL_COMBO_P0, WHEEL_COMBO_P0 + 7, "J-FISA", YEI_CPU_MAX}, {ENGI_DUAL, 0, 0, "J-C80", YEI_CPU_MAX80},
-    {ENGI_PHASE, 0, 0, "J-CZ1", YEI_CPU_MAX}, {ENGI_TONE, 0, 0, "J-B3", YEI_CPU_MAX},   /* (0.4) */
-    {ENGI_DRUM, 0, 0, "J-BEAT", YEI_CPU_MAX},   /* (0.5) */
+static const struct { uint32_t e, p0; const char *panel; double cpu; } YE[NYE] = {
+    {ENGI_LADDER, 0, "J-MINI", YEI_CPU_MAX}, {ENGI_POLYMOD, 0, "J-PRO", YEI_CPU_MAX},
+    {ENGI_WHEEL, WHEEL_COMBO_P0, "J-FISA", YEI_CPU_MAX}, {ENGI_DUAL, 0, "J-C80", YEI_CPU_MAX80},
+    {ENGI_PHASE, 0, "J-CZ1", YEI_CPU_MAX}, {ENGI_TONE, 0, "J-B3", YEI_CPU_MAX},   /* (0.4) */
+    {ENGI_DRUM, 0, "J-BEAT", YEI_CPU_MAX},   /* (0.5) */
 };
 static int fails;
 #define FAIL(...) (printf("FAIL: " __VA_ARGS__), printf("\n"), fails++)
@@ -51,6 +55,9 @@ static void load(track_t *t, uint32_t e, uint32_t pi)
         if (!kept(i) || i == P_LEVEL)
             t->p[i] = TP[i].def;
     host_preset(t, e, pi);
+    if (e == ENGI_JUNO)                         /* (0.6, QA: this line was missing: the J-106 measured at LEVEL 104, 11 dB
+                                                 * over its own, and every other synth's trims set to that) */
+        juno_patch_x(t, pi);
     yei_preset_x(t->p, e, pi);
 }
 
@@ -160,8 +167,8 @@ static void check_raw(uint32_t e, uint32_t pi, cres_t *res)
     }
 }
 
-/* 3: the mix; res->db: the loudness of the phrase, the loudest 100 ms (RMS, dB, full scale 0), measured again with the
- * master 18 dB down (the limiter out of the way) */
+/* 3: the mix; res->db: the loudness of the phrase, its loudest 400 ms (LUFS), measured again with the master 18 dB down
+ * (the limiter out of the way) and the sends as the panel plays the synth */
 static void check_mix(uint32_t e, uint32_t pi, cres_t *res)
 {
     static const uint8_t MEL[4] = {60, 63, 67, 70}, CH[3] = {60, 64, 67};
@@ -169,12 +176,18 @@ static void check_mix(uint32_t e, uint32_t pi, cres_t *res)
     track_t *t = &trk[0];
     uint32_t f, end = 0, i, near = 0, frames = 0, freed = 0, pass;
     int32_t pk = 0;
-    double ss = 0, best = 0;
+    double ss = 0, best = 0, w4[4] = {0};
+    uint32_t nw = 0;
+    bq_t kl[2], kr[2];
     for (pass = 0; pass < 2u; pass++) {
+    k_init(kl), k_init(kr);
     host_tracks_init();
     load(t, e, pi);
-    if (pass)
+    if (pass) {
         song.master_q12 = 512;
+        if (e != ENGI_DRUM)                             /* (as the panel plays them, dry: jr106.c jr_apply) */
+            t->p[P_REV] = t->p[P_DLY] = t->p[P_DIST] = 0;
+    }
     end = freed = frames = 0;
     ss = 0;
     for (f = 0; f < 16u * FS; f += CTL) {
@@ -203,9 +216,15 @@ static void check_mix(uint32_t e, uint32_t pi, cres_t *res)
                 pk = a > pk ? a : pk;
                 near += a >= LIM_NEAR;
             }
-            ss += (double)o[2 * i] * o[2 * i];
-            if (++frames == FS / 10u) {                    /* 100 ms windows */
-                best = ss / frames > best ? ss / frames : best;
+            {
+                double l = bq_run(&kl[1], bq_run(&kl[0], o[2 * i])), r = bq_run(&kr[1], bq_run(&kr[0], o[2 * i + 1]));
+                ss += l * l + r * r;
+            }
+            if (++frames == FS / 10u) {                    /* 400 ms windows, each 100 ms (BS.1770's momentary) */
+                double m;
+                w4[nw++ % 4u] = ss / frames;
+                m = (w4[0] + w4[1] + w4[2] + w4[3]) / 4.0;
+                best = m > best ? m : best;
                 ss = 0;
                 frames = 0;
             }
@@ -218,13 +237,13 @@ static void check_mix(uint32_t e, uint32_t pi, cres_t *res)
     if (!pass && !freed)
         FAIL("%s/%u %s: voices not free 12 s after the note-offs", en->name, pi, en->presets[pi].name);
     if (!pass)
-        best = 0;
+        best = w4[0] = w4[1] = w4[2] = w4[3] = 0;
     }
     if (near)
         FAIL("%s/%u %s: %u samples near full scale (peak %d)", en->name, pi, en->presets[pi].name, near, pk);
     if (pk < LIM_QUIET)
         FAIL("%s/%u %s: silent (peak %d)", en->name, pi, en->presets[pi].name, pk);
-    res->db = 10.0 * log10(best / (32768.0 * 32768.0) + 1e-12) + 18.06;   /* (the master's -18 dB back) */
+    res->db = 10.0 * log10(best / (32768.0 * 32768.0) + 1e-12) - 0.691 + 18.06;   /* (the master's -18 dB back) */
 }
 
 
@@ -279,13 +298,26 @@ static double cpu_voice(uint32_t e, uint32_t pi, uint32_t *nv)
     return busy ? (ns - idle_ns) / busy : 0;
 }
 
+static double median(double *v, uint32_t n)
+{
+    uint32_t i, j;
+    for (i = 0; i < n; i++)
+        for (j = i + 1u; j < n; j++)
+            if (v[j] < v[i]) {
+                double d = v[i];
+                v[i] = v[j];
+                v[j] = d;
+            }
+    return n ? v[n / 2u] : 0;
+}
+
 int main(void)
 {
     uint32_t y, pi, nv;
     int levels = getenv("LEVELS") != 0, cpu = !getenv("CPU") || atoi(getenv("CPU")) != 0;
     double juno_db[256], jmed, juno_v = 0, juno_sum = 0, worst[NYE] = {0};
     const char *juno_worst = "";
-    uint32_t nj = 0, i, j, np[NYE] = {0};
+    uint32_t nj = 0, i, n, np[NYE] = {0};
     for (y = 0; y < NYE; y++) {
         const engine_t *en = ENGINES[YE[y].e];
         np[y] = en->npresets - YE[y].p0;
@@ -303,41 +335,36 @@ int main(void)
     }
     printf("yei: %u + %u + %u + %u presets loaded (every value in range, names ok), engines alone: sound, headroom, DC: %s\n",
            np[0], np[1], np[2], np[3], fails ? "FAIL" : "ok");
-    /* the loudness reference: JUNO's 256 patches, their median */
-    for (pi = 0; pi < 256u; pi += levels ? 1u : 8u) {
+    /* the loudness: each synth's median next to J-106's (each preset's own place, and a chord's clean peaks:
+     * tests/yei_level_test.c; its LEVEL: tools/yei_levels.py) */
+    for (pi = 0; pi < 256u; pi += levels ? 1u : 4u) {
         cres_t r;
         child_quiet = 1;                        /* (JUNO's own findings, if any: not this test's) */
         r = child(check_mix, ENGI_JUNO, pi);
         child_quiet = 0;
         juno_db[nj++] = r.db;
     }
-    for (i = 0; i < nj; i++)
-        for (j = i + 1u; j < nj; j++)
-            if (juno_db[j] < juno_db[i]) {
-                double d = juno_db[i];
-                juno_db[i] = juno_db[j];
-                juno_db[j] = d;
-            }
-    jmed = juno_db[nj / 2u];
+    jmed = median(juno_db, nj);
     for (y = 0; y < NYE; y++) {
         const engine_t *en = ENGINES[YE[y].e];
-        for (pi = YE[y].p0; pi < en->npresets; pi++) {
+        double q[64], med;
+        for (n = 0, pi = YE[y].p0; pi < en->npresets && n < 64u; pi++) {
             cres_t r = child(check_mix, YE[y].e, pi);
-            double db = r.db;
             fails += r.fails;
-            if (levels) {
-                track_t *t = &trk[1];
-                host_tracks_init();
-                load(t, YE[y].e, pi);
-                printf("level %-8s %2u %-12s %6.1f dB (JUNO median %6.1f): LEVEL %3d -> %3d\n", en->name, pi,
-                       en->presets[pi].name, db, jmed, t->p[P_LEVEL], t->p[P_LEVEL] + (int)lround(2.0 * (jmed - db)));
-            }
-            if (pi >= YE[y].own && (db < jmed - 6.0 || db > jmed + 6.0))   /* (LIVEnPERF's: its own trims, kept) */
-                FAIL("%s/%u %s: %.1f dB, JUNO's median %.1f (+-6)", en->name, pi, en->presets[pi].name, db, jmed);
+            q[n++] = r.db;
+            if (levels)
+                printf("level %-8s %2u %-12s %6.1f LUFS (J-106's median %6.1f)\n", en->name, pi, en->presets[pi].name, r.db,
+                       jmed);
+            if (r.db > jmed + LV_OVER)
+                FAIL("%s/%u %s: %.1f LUFS, over %.0f more than J-106's median %.1f", en->name, pi, en->presets[pi].name, r.db,
+                     LV_OVER, jmed);
         }
+        med = median(q, n);
+        if (fabs(med - jmed) > LV_MED)
+            FAIL("%s: median %.1f LUFS, J-106's %.1f (+-%.0f)", YE[y].panel, med, jmed, LV_MED);
     }
-    printf("yei: mix renders of every preset: no sample near full scale, not silent, voices free, loudness within 6 dB "
-           "of JUNO's median (%.1f dB): %s\n", jmed, fails ? "FAIL" : "ok");
+    printf("yei: mix renders of every preset: no sample near full scale, not silent, voices free; each synth's median "
+           "loudness within %.0f LU of J-106's (%.1f LUFS), no preset over %.0f more: %s\n", LV_MED, jmed, LV_OVER, fails ? "FAIL" : "ok");
     {
         static const uint32_t RE[2] = {ENGI_WHEEL, ENGI_TONE}, RP[2] = {WHEEL_COMBO_P0, 0};
         int f0 = fails;

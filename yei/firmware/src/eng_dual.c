@@ -136,30 +136,30 @@ static const preset_t DUAL_PRESETS[] = {
 #define DUAL_VIB(d, r) P_LD_PIT + 1, (d), P_LRATE + 1, (r)
 /* the rest of each preset (engines.c yei_preset_x): up to four (track parameter id + 1, value) pairs */
 static const yei_px_t DUAL_X[NELEM(DUAL_PRESETS)] = {
-    {{DUAL_LV(-14)}},                                             /* DUAL BRASS */
-    {{DUAL_VIB(1, 80), DUAL_LV(-17)}},                            /* BRASS SWELL */
-    {{DUAL_LV(-7)}},                                             /* SOFT HORNS */
-    {{DUAL_LV(-3)}},                                             /* BRIGHT STAB */
-    {{DUAL_GL(30), DUAL_LV(-8)}},                                /* TOUCH LEAD */
-    {{DUAL_VIB(2, 84), DUAL_GL(24), DUAL_LV(-10)}},               /* SINE LEAD */
-    {{DUAL_GL(60), DUAL_LV(-10)}},                                /* GLIDE LEAD */
-    {{P_TRANS + 1, -12, DUAL_LV(-1)}},                           /* FAT BASS */
-    {{P_LD_SHP + 1, 20, DUAL_LV(-12)}},                           /* DUAL STRING */
-    {{P_LD_SHP + 1, 24, DUAL_VIB(1, 76), DUAL_LV(-14)}},          /* SLOW STRING */
-    {{DUAL_LV(-8)}},                                             /* WARM PAD */
-    {{DUAL_LV(-19)}},                                             /* GLASS PAD */
-    {{DUAL_VIB(1, 70), DUAL_LV(-14)}},                            /* AIR CHOIR */
-    {{P_LD_FLT + 1, 10, P_LRATE + 1, 30, DUAL_LV(-18)}},          /* DARK SWEEP */
-    {{DUAL_LV(-15)}},                                             /* RISING TIDE */
-    {{P_LD_SHP + 1, 40, P_LRATE + 1, 60, DUAL_LV(-12)}},          /* PWM ENSEMBLE */
-    {{DUAL_LV(-11)}},                                             /* TINE BELLS */
-    {{DUAL_LV(-4)}},                                             /* CHIME KEYS */
-    {{DUAL_LV(-4)}},                                             /* DUAL PIANO */
-    {{DUAL_LV(1)}},                                             /* TOUCH CLAV */
-    {{DUAL_LV(-10)}},                                             /* PLUCK HARP */
-    {{P_TRANS + 1, -24, DUAL_LV(-2)}},                           /* DEEP BASS */
-    {{P_TRANS + 1, -24, P_LWAVE + 1, 4, DUAL_LV(-2)}},           /* WAH BASS */
-    {{DUAL_LV(-15)}},                                             /* INIT */
+    {{DUAL_LV(-32)}},                                             /* DUAL BRASS */
+    {{DUAL_VIB(1, 80), DUAL_LV(-35)}},                            /* BRASS SWELL */
+    {{DUAL_LV(-25)}},                                             /* SOFT HORNS */
+    {{DUAL_LV(-30)}},                                             /* BRIGHT STAB */
+    {{DUAL_GL(30), DUAL_LV(-26)}},                                /* TOUCH LEAD */
+    {{DUAL_VIB(2, 84), DUAL_GL(24), DUAL_LV(-28)}},               /* SINE LEAD */
+    {{DUAL_GL(60), DUAL_LV(-28)}},                                /* GLIDE LEAD */
+    {{P_TRANS + 1, -12, DUAL_LV(-19)}},                           /* FAT BASS */
+    {{P_LD_SHP + 1, 20, DUAL_LV(-30)}},                           /* DUAL STRING */
+    {{P_LD_SHP + 1, 24, DUAL_VIB(1, 76), DUAL_LV(-32)}},          /* SLOW STRING */
+    {{DUAL_LV(-26)}},                                             /* WARM PAD */
+    {{DUAL_LV(-37)}},                                             /* GLASS PAD */
+    {{DUAL_VIB(1, 70), DUAL_LV(-29)}},                            /* AIR CHOIR */
+    {{P_LD_FLT + 1, 10, P_LRATE + 1, 30, DUAL_LV(-36)}},          /* DARK SWEEP */
+    {{DUAL_LV(-33)}},                                             /* RISING TIDE */
+    {{P_LD_SHP + 1, 40, P_LRATE + 1, 60, DUAL_LV(-30)}},          /* PWM ENSEMBLE */
+    {{DUAL_LV(-25)}},                                             /* TINE BELLS */
+    {{DUAL_LV(-22)}},                                             /* CHIME KEYS */
+    {{DUAL_LV(-25)}},                                             /* DUAL PIANO */
+    {{DUAL_LV(-20)}},                                             /* TOUCH CLAV */
+    {{DUAL_LV(-30)}},                                             /* PLUCK HARP */
+    {{P_TRANS + 1, -24, DUAL_LV(-20)}},                           /* DEEP BASS */
+    {{P_TRANS + 1, -24, P_LWAVE + 1, 4, DUAL_LV(-20)}},           /* WAH BASS */
+    {{DUAL_LV(-33)}},                                             /* INIT */
 };
 #undef DUAL_LV
 #undef DUAL_GL

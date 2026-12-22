@@ -253,8 +253,8 @@ static void fm6_adopt(uint32_t tr)
 }
 
 /* a factory sound load put a SLOT value in (a preset, an engine change): its patch (OWN: the patch stays).
- * Yei Edition: and the rest of that preset's sound, which preset_t has no room for: its level (DX7_LV, as loud as
- * J-106's median: tests/yei_dx7_test.c) and up to four more track parameters (DX7_X: the LFO, glide, spread ..), as
+ * Yei Edition: and the rest of that preset's sound, which preset_t has no room for: its level (DX7_LV:
+ * tools/yei_levels.py) and up to four more track parameters (DX7_X: the LFO, glide, spread ..), as
  * engines.c yei_preset_x does for the other synths (ui.c apply_preset_rec calls this just before it, after the preset's
  * own values and the defaults of every other one; a user's version or a J-FAV slot is loaded over it) */
 static void fm6_track_loaded(const track_t *t)

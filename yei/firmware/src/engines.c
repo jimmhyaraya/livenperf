@@ -160,10 +160,10 @@ static const engine_t *const ENGINES[NENGINES] = {
 /* Yei Edition: the rest of factory preset pi of engine e (the YEI_PX tables of LADDER, POLYMOD, WHEEL's COMBO sounds),
  * after ui.c apply_preset_to has set the preset and every other sound value to its default; the values are in range
  * (tests/yei_engines_test.c checks them against TP) */
-/* (0.4) J-CZ1's and J-B3's level trims (P_LEVEL, LEVELS=1 tests/yei_engines_test.c: about as loud as JUNO's median) */
-static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {97, 97, 95, 98, 97, 92, 91, 104, 92, 92, 94, 93, 97, 96, 94, 98, 93, 98, 91, 91, 97, 90, 96, 92};
-/* (0.5) J-BEAT's kits: as loud as the others' (a hit's loudest 100 ms), 1 dB over (a kick reads quieter than it measures) */
-static const uint8_t DRUM_LV[NELEM(DRUM_PRESETS)] = {88, 86, 94, 88, 94, 90, 92, 92, 86, 88, 95, 92, 89, 92, 93, 90, 88, 88, 89, 92, 92, 91, 88, 92};
+/* (0.4) J-CZ1's and J-B3's levels (P_LEVEL; 0.6: tools/yei_levels.py writes them, as every synth's) */
+static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {77, 77, 75, 78, 75, 72, 71, 84, 72, 72, 73, 73, 74, 72, 73, 78, 73, 78, 71, 71, 75, 70, 76, 72};
+/* (0.5) J-BEAT's kits (0.6: the same tool; 3 LU under the others, so 4 hits at once stay clean) */
+static const uint8_t DRUM_LV[NELEM(DRUM_PRESETS)] = {73, 73, 80, 71, 81, 71, 78, 76, 73, 75, 79, 77, 74, 72, 80, 73, 73, 73, 71, 77, 77, 76, 75, 76};
 static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
 {
     if (e == ENGI_OBX) {
