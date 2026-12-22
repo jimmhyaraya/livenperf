@@ -165,7 +165,8 @@ static void v_list_msg(void)                       /* (2.1, UX: a message of one
 {
     static uint32_t last = 0xFFFFFFFFu;
     uint32_t now = (uint32_t)v_view << 16 | (lnp_stage ? 0xFEu : (uint32_t)ui.page);
-    if (last != 0xFFFFFFFFu && last != now && (v_in_lists() || lnp_show))   /* (UX: in SHOW too, STAGE and the lists) */
+    if (last != 0xFFFFFFFFu && last != now && (v_in_lists() || lnp_show) &&   /* (UX: in SHOW too, STAGE and the lists) */
+        !(lnp_msg_once && str_eq(ui.msg, lnp_msg_once)))   /* (UX 2.5: PUT IN BANK left, "NOT PUT IN BANK": the core's to end) */
         ui.msg_t = 0, ui.msg[0] = 0, ui.force = 1;
     last = now;
 }
@@ -778,11 +779,6 @@ static void v_event(const vibe_event *e)
         if ((r == EN_PRESET || r == EN_SELECT) && vw_list_on()) {   /* (coordinator D6: they move SHOW's SETLIST) */
             vw_lscroll = (int16_t)(vw_lscroll + (e->value > 0 ? 1 : e->value < 0 ? -1 : 0));
             ui.force = 1;
-            return;
-        }
-        if ((r == EN_PRESET || r == EN_SELECT) && vo_on()) {   /* (coordinator D5: A / B leave PUT ON as Back does,
-                                                    * saying NOT PUT ON, never in silence) */
-            vq_put(VQ_TAP, B_HOME, 80, 0);
             return;
         }
         if (r >= 0) {

@@ -58,7 +58,9 @@ fw_take() {
 # read that failed: it stays, for the next time)
 fw_aside() {                                   # fw_aside FILE FOLDER [1]
 	[ -z "$3" ] || case "$fw_bad" in
-	"NO FIRMWARE"*|"OVER 16"*|"A NAME"*|"NOT A "*) mkdir -p "$2/not-copied" && mv -f "$1" "$2/not-copied/" ;;
+	"NO FIRMWARE"*|"OVER 16"*|"A NAME"*|"NOT A "*) k="$2/not-copied/${1##*/}"; i=2
+		while [ -e "$k" ]; do k="$2/not-copied/$i-${1##*/}"; i=$((i + 1)); done   # (another of its name there: both stay)
+		mkdir -p "$2/not-copied" && mv "$1" "$k" ;;
 	esac
 }
 fw_install() {                                 # fw_install FOLDER [1: what is taken goes to its "copied", what cannot be to "not-copied"]

@@ -47,7 +47,9 @@ one "not there" 0 "LNP_FW=other" "$L"
 one "a name of tricks" 0 "LNP_FW=../good" "$L"
 [ "$(ls "$O/data/firmwares")" = good.wasm ] && grep -q "name not taken: bad name" "$O/first.log" && grep -q "big.wasm NOT copied: OVER 16 MB" "$O/first.log" &&
 	grep -q "not a .wasm: text" "$O/first.log" && ! grep -q "not taken\|NOT copied\|not a .wasm" "$O/host.log" &&   # (said once)
-	[ -f "$O/log/firmwares/not-copied/text.wasm" ] && [ -f "$O/log/firmwares/not-copied/big.wasm" ] || { echo "fw_service: FAIL what was copied"; exit 1; }
+	[ -f "$O/log/firmwares/not-copied/text.wasm" ] && [ ! -e "$O/log/firmwares/not-copied/2-text.wasm" ] && [ -f "$O/log/firmwares/not-copied/big.wasm" ] || { echo "fw_service: FAIL what was copied"; exit 1; }
+echo other > "$O/log/firmwares/text.wasm"; one "a second of its name" 0 "LNP_FW=good" "fw-host $L"
+[ "$(cat "$O/log/firmwares/not-copied/2-text.wasm")" = other ] && ! cmp -s "$O/log/firmwares/not-copied/text.wasm" "$O/log/firmwares/not-copied/2-text.wasm" || { echo "fw_service: FAIL one over another in not-copied"; exit 1; }
 one "its options" 77 "LNP_FW=good
 LNP_HOST_ARGS=--touch-swap --ctlr-opt 1" "fw-host $L"
 grep -q -- "--data $O/data/vibe .*--touch-swap" "$O/calls" && grep "^fw-host" "$O/calls" | grep -q -- "--ctlr-opt 1" || { cat "$O/calls"; echo "fw_service: FAIL its options"; exit 1; }
