@@ -19,9 +19,9 @@ static void name_draw(void);
 #define COL_W CARD_W                                  /* a card: 57 x 44 at x 3 + 59 c, y 28 */
 #define COL_H CARD_H
 
-static int32_t batt_level(void)                         /* thresholds 531 / 561 / 591 on ADC ch3 */
+static int32_t batt_level(void)                         /* thresholds on ADC ch3 (0.6.2: the SMK-37's measured discharge, 63 32 16 %) */
 {
-    return song.batt_raw >= 591 ? 3 : song.batt_raw >= 561 ? 2 : song.batt_raw >= 531 ? 1 : 0;
+    return song.batt_raw >= 587 ? 3 : song.batt_raw >= 550 ? 2 : song.batt_raw >= 535 ? 1 : 0;
 }
 /* A USB host powers us; there is no separate charger status line.
  * 4 means external power (a steady bolt inside the battery), otherwise its level. */

@@ -1877,23 +1877,25 @@ static int32_t jr_draw_logo(const yei_panel_t *pn, int sig)
 static char jr_arp_txt[16];            /* (tests) the arpeggio's state the status bar shows */
 /* (Yei 0.4, screen B) the battery's percent, from the SMK-37's measured discharge (LIVEnPERF lnp_batt.c: {reading,
  * minutes left}, Jim's Pro 2026-12-10; 0.6.2: its readings lagged 31 behind, but the first: main.c's filter); -1: powered by USB, or no reading yet (the emulator) */
-static const uint16_t JR_BT[8][2] = {{651, 578}, {604, 456}, {587, 365}, {572, 304},
-                                     {558, 243}, {547, 152}, {535, 91}, {528, 60}};
+static const uint16_t JR_BT[][2] = {{651, 578}, {620, 530}, {604, 456}, {587, 365}, {572, 304},
+                                    {558, 243}, {547, 152}, {535, 91}, {528, 60}};
+#define JR_BTL (NELEM(JR_BT) - 1u)                   /* its last row */
 static int32_t jr_batt_pct(void)
 {
-    int32_t r = song.batt_raw, i, m = JR_BT[7][1];
+    int32_t r = song.batt_raw, m = JR_BT[JR_BTL][1];
+    uint32_t i;
     if (!r || (usb.config && !usb.suspended))
         return -1;
     if (r >= JR_BT[0][0])
         return 100;
-    for (i = 1; i < 8; i++)
+    for (i = 1; i <= JR_BTL; i++)
         if (r >= JR_BT[i][0]) {
             m = JR_BT[i][1] + (int32_t)(JR_BT[i - 1][1] - JR_BT[i][1]) * (r - JR_BT[i][0]) /
                                   (int32_t)(JR_BT[i - 1][0] - JR_BT[i][0]);
             break;
         }
-    if (i == 8)                                         /* (under the table: its last hour reads flat) */
-        m = r * JR_BT[7][1] / JR_BT[7][0] - (JR_BT[7][0] - r) * 4;
+    if (i > JR_BTL)                                      /* (under the table: its last hour reads flat) */
+        m = r * JR_BT[JR_BTL][1] / JR_BT[JR_BTL][0] - (JR_BT[JR_BTL][0] - r) * 4;
     return clamp(m * 100 / JR_BT[0][1], 0, 100);
 }
 /* .. drawn upright with the percent in it (UX's mock-up B): green over 30, amber to 15, red under; USB: the bolt */

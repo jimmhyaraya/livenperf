@@ -1972,9 +1972,9 @@ static int test_information(void)
     bad += check("USB suspension restores the battery outline and measured level",
                  batt_shown() == 0 && ui.head_sig != signature && host_screen[6 * 240 + 217] != 0);
     usb.config = 0; usb.suspended = 0;
-    song.batt_raw = 531; int levels = batt_shown() == 1;
-    song.batt_raw = 561; levels &= batt_shown() == 2;
-    song.batt_raw = 591; levels &= batt_shown() == 3;
+    song.batt_raw = 535; int levels = batt_shown() == 1;
+    song.batt_raw = 550; levels &= batt_shown() == 2;
+    song.batt_raw = 587; levels &= batt_shown() == 3;
     bad += check("battery operation retains all three ADC level thresholds", levels);
     return bad;
 }

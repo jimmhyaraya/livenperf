@@ -364,7 +364,9 @@ static void fm1_main(void)
                                                          * the first reading stayed for hours, then lagged by 31) */
             if (b > 0) {
                 acc = song.batt_raw ? acc + b - acc / 32 : b * 32;
-                song.batt_raw = acc / 32;
+                b = acc / 32 - song.batt_raw;
+                if (b > 1 || b < -1)                    /* (one off: the number would flicker) */
+                    song.batt_raw = acc / 32;
             }
         }
         master_poll();
