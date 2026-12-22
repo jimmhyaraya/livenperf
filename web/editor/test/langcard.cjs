@@ -6,7 +6,7 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/", SHOTS = proces
   const b = await chromium.launch(), errs = [];
   try {
     const open = async (q, w = 1360) => { const p = await b.newPage({ viewport: { width: w, height: 900 } }); p.on("pageerror", (e) => errs.push(e.message)); await p.goto(BASE + q); await p.waitForTimeout(1800); await p.click('#tabs button[data-tab="device"]'); await p.waitForTimeout(700); return p; };
-    const said = (p, re) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector("#msg").textContent), re, { timeout: 15000 });
+    const said = (p, re) => p.waitForFunction((s) => new RegExp(s).test(document.querySelector("#msg").textContent), re, { timeout: 60000 });
     let p = await open("?demo&fw=2.4"); assert.equal(await p.locator("#langcard").count(), 0, "a 2.4: no card"); await p.close();
     p = await open("?demo&fw=2.5"); const card = p.locator("#langcard"), has = async (re) => assert.match(await card.innerText(), re);
     await has(/English only/i); assert.equal(await card.locator("option").count(), 6);
@@ -28,6 +28,11 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/", SHOTS = proces
     assert.doesNotMatch(await p.textContent("#bSend"), /change/i);
     await p.click("#bLang"); await has(/IDIOMA/i); await has(/Se muestra Español/i); if (SHOTS) await card.screenshot({ path: path.join(SHOTS, "lang-3-es.png") });
     await card.locator("button.danger").click(); await d.locator("button.kill").click(); await said(p, "Quitado"); await has(/solo inglés/i);
+    // (QW-25-6, -7) the unit slow to answer: said and the button off at once; closing the page meanwhile asks
+    const w = await open("?demo&fw=2.5"); await w.evaluate(() => { const f = window.__lnpDemo, s = f.send; f.send = (d) => setTimeout(() => s.call(f, d), 60); }); w.click("#bRead").catch(() => {}); await w.waitForTimeout(50);
+    const leave = () => w.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }))), wc = w.locator("#langcard"); await w.waitForFunction(() => { const x = document.querySelector("#langcard button.primary"); return x && !x.disabled && !document.querySelector("#bRead").disabled; }, null, { timeout: 60000 }); assert.equal(await leave(), false);
+    await wc.locator("button.primary").click(); await said(w, "Sending the language"); assert.ok(await wc.locator("button.primary").isDisabled()); assert.equal(await leave(), true);
+    await said(w, "is on the unit"); await w.waitForTimeout(300); assert.equal(await leave(), false); assert.ok(await wc.locator("button.primary").isEnabled()); await w.close();
     const m = await open("?demo&fw=2.5", 320); assert.ok(await m.evaluate(() => document.documentElement.scrollWidth <= 320), "320 px: no sideways scroll");
     if (SHOTS) await m.locator("#langcard").screenshot({ path: path.join(SHOTS, "lang-4-320.png") });
     assert.deepEqual(errs, []); console.log("langcard: OK");

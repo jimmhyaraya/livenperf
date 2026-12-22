@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The Device tab's Language card (2.5, Jim: the user loads a language here and chooses it on the unit). The files are in lang/,
 // index.json says which; one of the person's own can be opened too. Written at once, not with Send.
-import { langInfo, langSend, langErase, langHeader } from "./lang.js?v=3ef154d7";
-import { helpIcon } from "./help.js?v=3ef154d7";
+import { langInfo, langSend, langErase, langHeader } from "./lang.js?v=ff30e2ee";
+import { helpIcon } from "./help.js?v=ff30e2ee";
 
 // c: {h, T, render, say, sayK, dev, run(f): f with the editor busy, progress}
 export function langCard(c) {
   const { h, T, render, sayK } = c;
-  let of = null, info, list = null, pick = "", own = null, asking = false, listing = false, listBad = false;
+  let of = null, info, list = null, pick = "", own = null, asking = false, listing = false, listBad = false, going = false;
   const nameOf = (code) => (list && list.find((x) => x.code === code) || { name: code }).name;
   const hex = (v) => v.toString(16).toUpperCase().padStart(8, "0");
   // one entry a language: the file made for this unit's texts when there is one
@@ -40,6 +40,8 @@ export function langCard(c) {
     if (!e.gone) return sayK(k, null, k === "lgPlaying" || k === "lgShow" ? "warn" : "err");
     const again = () => c.say(T("lgGone", { why: T(k) }), "err", again); again();
   }
+  // (said and the buttons off at once: the tab's own reads may still be on the way, QW-25-7)
+  const doing = async (key, f) => { going = true; sayK(key, null, "warn wait"); render(); try { await c.run(f); } finally { going = false; render(); } };
   const send = async () => {
     const x = own || offered().find((y) => y.code === pick), name = own ? nameOf(own.head.code) : x && x.name, d = c.dev();
     if (!x || !d) return;
@@ -49,8 +51,8 @@ export function langCard(c) {
       if (f.len > info.room) return sayK("lgBig", null, "err");
       if (info.state === 1 && info.code !== f.code && !await ask(T("lgRepT", { l: nameOf(info.code) }), T("lgRepP", { l: nameOf(info.code), n: name }), T("lgRepOk"))) return;
       if (c.dev() !== d) return;
-      await c.run(async () => {
-        sayK("lgSending", null, "warn wait"); c.progress(0);
+      await doing("lgSending", async () => {
+        c.progress(0);
         try { info = await langSend(d.rq, b, c.progress); sayK("lgDone", { l: name }, "ok"); }
         catch (e) { why(e); if (c.dev() === d) info = await langInfo(d.rq).catch(() => info) || info; }
       });
@@ -86,8 +88,8 @@ export function langCard(c) {
         all.map((y) => h("option", { value: y.code, selected: !own && y.code === pick }, y.name + (y.checked ? "" : ` (${T("lgDraft")})`))))) : null,
       x && !x.checked ? h("p", { class: "note" }, T("lgDraftNote")) : null,
       (own ? own.head.texts !== info.texts : x && x.texts !== hex(info.texts)) ? h("p", { class: "note" }, T("lgOtherNone")) : null,
-      h("p", { class: "acts2" }, h("button", { class: "primary", disabled: !x && !own, onclick: send }, T("lgSend")), h("button", { onclick: () => inp.click() }, T("lgOpen")), inp,
+      h("p", { class: "acts2" }, h("button", { class: "primary", disabled: going || !x && !own, onclick: send }, T("lgSend")), h("button", { onclick: () => inp.click() }, T("lgOpen")), inp,
         info.state ? h("button", { class: "danger", onclick: remove }, info.state === 1 ? T("lgRemove", { l }) : T("lgRemoveBad")) : null));
   }
-  return { view, forget: () => { of = null; } };
+  return { view, busy: () => going, forget: () => { of = null; } };
 }

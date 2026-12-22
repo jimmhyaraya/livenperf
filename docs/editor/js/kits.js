@@ -30,10 +30,10 @@ export function kitBytes(slots) {
   return d;
 }
 export const kitName = (r) => String.fromCharCode(...r.subarray(4, 12)).replace(/\0.*$/s, "").trim();
-// the 32 factory kits a drum can come from (kit numbers 5..36, DS_KITS' order) and the ones the unit lists (its LNP_KIT_SHOWN; the
-// list is provisional: a hidden one that is in use is shown apart, never lost)
+// the 32 factory kits a drum can come from (kit numbers 5..36, DS_KITS' order) and the ones the unit lists (its LNP_KIT_SHOWN: 18, chosen
+// 2026-12-22; a hidden one that is in use is shown apart, never lost)
 export const KIT_NAMES = ["808", "909", "606", "80S", "VINTAGE", "TRAP", "DRILL", "BOOMBAP", "LO-FI", "PHONK", "HOUSE", "D.HOUSE", "TECHNO", "MINIMAL", "ELECTRO", "DISCO", "GARAGE", "JUNGLE", "DUBSTEP", "DEMBOW", "AMAPIANO", "AFRO", "LATIN", "TRIBAL", "SYNTHWV", "CHIP", "ARCADE", "GLITCH", "INDUSTR", "HYPER", "AMBIENT", "JAZZ"];
-const SHOWN = 0x924295BF;
+const SHOWN = 0x9E4295BF;
 export const kitShown = (f) => !!((SHOWN >>> f) & 1);
 // a drum's four values and their limits; a value out of range reads as the unit reads it
 export const DRUM_LIM = { tune: [-8, 7], decay: [-4, 3], level: [-12, 6] };

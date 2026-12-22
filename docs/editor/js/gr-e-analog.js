@@ -10,7 +10,7 @@
 //   DRIVE  the drive's curve, where the mix's peaks fall on it
 // A faithful picture of what plays, not a simulation of it. The ENV and LFO pictures are the common ones (graphs.js).
 import { P, clamp, lerp, frac, saw, sine, tri, pulse, sampleWave, svf, cutoffHz, responsePicture, fmtHz, tanh2,
-  noise, NOTE16_C4, noteHz, RESP_N, F_HI, freqX, dbY, waveLines } from "./gr-core.js?v=3ef154d7";
+  noise, NOTE16_C4, noteHz, RESP_N, F_HI, freqX, dbY, waveLines } from "./gr-core.js?v=ff30e2ee";
 
 const WAVES = ["SAW", "SQR", "TRI", "SIN", "PWM", "SYNC", "SUB"];
 const W_SYNC = 5, W_SUB = 6;

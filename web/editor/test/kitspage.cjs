@@ -24,7 +24,7 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/";
   // a name typed: capitals, 8 letters, the field keeps the cursor
   await K(p, "name").click(); await p.keyboard.press("Control+A"); await p.keyboard.type("mi kit añ99"); assert.equal(await K(p, "name").inputValue(), "MI KIT A"); assert.match(await p.textContent(".card.edit h2"), /K3 MI KIT A/); assert.match(await K(p, "k2").textContent(), /MI KIT A/);
   // copied, made, replaced: Cancel has the focus
-  await K(p, "dup").click(); assert.match(await msg(p), /K2 MI KIT A made/); await K(p, "new").click(); assert.match(await dlg(p).textContent(), /Copy to K4/); assert.equal(await dlg(p).locator(".pick").first().locator("button").count(), 16); await shot(p, "2-pick");
+  await K(p, "dup").click(); assert.match(await msg(p), /K2 MI KIT A made/); await K(p, "new").click(); assert.match(await dlg(p).textContent(), /Copy to K4/); assert.equal(await dlg(p).locator(".pick").first().locator("button").count(), 18); await shot(p, "2-pick");
   await dlg(p).locator('.pick button:text-is("JAZZ")').click(); await p.waitForTimeout(150); assert.match(await K(p, "k3").textContent(), /JAZZnot used/i);
   await K(p, "k0").click(); await K(p, "repl").click(); await dlg(p).locator('.pick button:text-is("808")').click(); await dlg(p).filter({ hasText: "hear the change" }).waitFor(); assert.match(await dlg(p).textContent(), /Replace K1 BOOMY\?.*808.*hear the change.*HUIR DE HORA/i); assert.equal(await p.evaluate(() => document.activeElement.textContent), "Cancel"); await shot(p, "3-replace");
   await p.keyboard.press("Escape"); await p.waitForTimeout(150); assert.match(await K(p, "k0").textContent(), /BOOMY/); assert.equal(await dlg(p).count(), 0);
@@ -47,14 +47,24 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/";
   // a kit with no name is not sent
   await K(p, "name").fill(""); await K(p, "send").click(); await p.waitForTimeout(500); assert.match(await msg(p), /K4: the kit needs a name/);
   // a hidden kit in use is shown apart
-  await K(p, "undo").click(); await p.evaluate(() => { const o = window.__lnpDemo.objs, d = Uint8Array.from(o.get(100)); d[8 + 3 * 60 + 12] = 27; o.set(100, d); }); await p.click("#bRead"); await p.waitForTimeout(1500); await K(p, "k3").click();
-  assert.equal(await K(p, "from.0").evaluate((e) => e.selectedOptions[0].textContent + "|" + e.selectedOptions[0].parentElement.label), "GLITCH|Not listed on the unit");
+  await K(p, "undo").click(); await p.evaluate(() => { const o = window.__lnpDemo.objs, d = Uint8Array.from(o.get(100)); d[8 + 3 * 60 + 12] = 29; o.set(100, d); }); await p.click("#bRead"); await p.waitForTimeout(1500); await K(p, "k3").click();
+  assert.equal(await K(p, "from.0").evaluate((e) => e.selectedOptions[0].textContent + "|" + e.selectedOptions[0].parentElement.label), "HYPER|Not listed on the unit");
   // no 2.5 emulator: the buttons to hear go, the page says when it is heard
   await p.route("**/emu/livenperf.wasm", (r) => r.abort()); await K(p, "hear.0").click(); await p.waitForTimeout(600); assert.equal(await p.locator("table.dr button.hear").count(), 0); assert.match(await p.textContent(".hearp"), /after sending/);
   // Spanish; every word there
   await p.click("#bLang"); assert.match(await p.textContent("main"), /Kits de usuario 4\/16|Kits de usuario 3\/16/i); assert.doesNotMatch(await p.textContent("main"), /\bkt[A-Z]|undefined|\{\w+\}/); await shot(p, "6-es");
   // 16 full
   p = await open(); for (let i = 0; i < 14; i++) await K(p, "dup").click(); assert.match(await K(p, "new").textContent(), /16 kits full/i); assert.ok(await K(p, "new").isDisabled() && await K(p, "dup").isDisabled());
+  // a name being typed while the page is drawn again: its letters, the space at its end and the cursor stay
+  p = await open(); await K(p, "k2").click(); await K(p, "name").fill("AB "); const caret = () => p.evaluate(() => { const e = document.activeElement; return [e.dataset.kk, e.value, e.selectionStart]; });
+  await K(p, "name").evaluate((e) => { e.setSelectionRange(1, 1); document.getElementById("bLang").click(); }); assert.deepEqual(await caret(), ["name", "AB ", 1]); await p.evaluate(() => document.getElementById("bLang").click());
+  // (QW-25-1, -5) a kit emptied here, a bank put on it on the unit: said by name; Cancel leaves the undo as it was
+  p = await open(); await K(p, "k2").click(); await K(p, "dup").click(); await K(p, "send").click(); await dlg(p).locator('button:text-is("Send")').click(); await p.waitForFunction(() => !document.querySelector(".ktbar:not([hidden])")); await p.waitForTimeout(400);
+  await K(p, "k1").click(); await K(p, "kill").click(); await dlg(p).locator("button.kill").click(); await p.waitForTimeout(150);
+  await p.evaluate(() => { const o = window.__lnpDemo.objs, d = Uint8Array.from(o.get(41)), k = Uint8Array.from(o.get(100)); d[3 * (3836 / 14) + 208] = 47; k[8 + 5 * 60] = 0xA5; k[8 + 5 * 60 + 4] = 85; o.set(41, d); o.set(100, k); });   // (bank 4 on K2; a K6 "U" made there)
+  await K(p, "send").click(); await dlg(p).waitFor(); t = await dlg(p).textContent(); assert.match(t, /The unit changed/); assert.match(t, /goes back to 909, because K2 is emptied/); await shot(p, "6b-fell");
+  await dlg(p).locator('button:text-is("Cancel")').click(); await p.waitForTimeout(300); assert.ok(await K(p, "undo").isEnabled(), "undo after Cancel"); assert.equal((await bank(p, 3))[0], 47);
+  await K(p, "send").click(); await dlg(p).locator("button.kill").click(); await p.waitForTimeout(1500); assert.equal((await bank(p, 3))[0], 6); assert.equal((await kits(p))[1], null); assert.equal((await kits(p))[5], "U");
   // older units, no unit: said
   p = await open("?demo&fw=2.4"); assert.match(await p.textContent("main"), /need LIVEnPERF 2\.5 or later\. This unit has 2\.4/); p = await open("?x"); assert.match(await p.textContent("main"), /Connect the unit/);
   // a phone: the list, then the kit; a drum at a time; the header scrolls away; nothing wider than the screen
@@ -63,7 +73,8 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/";
     const wide = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert.ok(!await p.isVisible(".card.edit") && await p.isVisible("#kits")); assert.ok(await wide() <= 0, "list wider"); assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector(".top")).position), "static"); await shot(p, "7-phone-list-" + width);
     await K(p, "k2").tap(); assert.ok(await p.isVisible(".card.edit") && !await p.isVisible("#kits")); await K(p, "open.3").tap(); await K(p, "3.tune.dn").tap(); assert.ok(await wide() <= 0, "kit wider"); assert.ok(await p.isVisible(".ktbar")); await shot(p, "8-phone-kit-" + width);
-    for (const k of ["3.tune.dn", "hear.3", "open.4", "kill"]) { const r = await K(p, k).boundingBox(); assert.ok(r.height >= 40 && r.width >= 30, k + " " + JSON.stringify(r)); }
+    for (const k of ["3.tune.dn", "hear.3", "open.4", "kill"]) { const r = await p.evaluate((q) => { const b = document.querySelector(q).getBoundingClientRect(); return { width: b.width, height: b.height }; }, `[data-kk="${k}"]`);   // (found and measured in one go: the presets still arriving draw the page again)
+      assert.ok(r.height >= 40 && r.width >= 30, k + " " + JSON.stringify(r)); }
     await K(p, "back").tap(); assert.ok(await p.isVisible("#kits"));
   }
   assert.deepEqual(errs, []); console.log("kitspage: OK"); await b.close();

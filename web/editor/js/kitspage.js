@@ -120,7 +120,7 @@ export function kitsPage(c) {
     const head = [btn("back", T("ktBack"), () => { one = false; draw("k" + i); }, { class: "back small" }), h("h2", {}, title, pill)];
     const undoB = dty && base(i) ? btn("undoK", T("ktUndoK"), () => undoKit(i)) : null;
     if (!k) return h("section", { class: "card edit" }, head, h("p", {}, T("ktFree")), usedBox(i, null), h("div", { class: "acts2" }, base(i) ? null : btn("here", T("ktHere"), () => pick(i), { class: "primary" }), undoB), base(i) ? h("p", { class: "note" }, T("ktFullS")) : null);
-    const input = h("input", { type: "text", "data-kk": "name", value: kitName(k), autocomplete: "off", spellcheck: false,
+    const input = h("input", { type: "text", "data-kk": "name", "data-k": i, value: kitName(k), autocomplete: "off", spellcheck: false,
       // (drawn around while typing: the field itself stays, for a phone's keyboard)
       oninput: (e) => { const v = cleanName(e.target.value, 8); if (v !== e.target.value && !e.isComposing) e.target.value = v; change(() => st.setKit(i, kitWithName(now()[i], v)), i + ".name"); title.textContent = named(i, now()[i]); const l = list, b = bar; l.replaceWith(listCard()); b.replaceWith(sendBar()); c.header(); },
       onchange: (e) => { const v = cleanName(e.target.value, 8).trim(); if (v !== e.target.value || v !== kitRaw(now()[i])) { change(() => st.setKit(i, kitWithName(now()[i], v)), i + ".name"); } setTimeout(() => { const a = document.activeElement, key = a && a.dataset ? a.dataset.kk : null; if (input.isConnected) draw(key); }, 0); } });
@@ -158,10 +158,10 @@ export function kitsPage(c) {
     nameless() { const ks = now(), i = st.kitsChanged().find((x) => ks[x] && !kitName(ks[x])); if (i != null) { cur = i; one = true; } return i ?? -1; },
     label: (i) => named(i, now()[i]),
     // what Send asks before it writes, once: moved (the unit changed since it was read) first, then each kit and each bank
-    askSend(moved) {
+    askSend(moved, fell = []) {
       const ks = now(), D = st.kitsChanged(), kits = D.map((i) => { const n = users(i).length; return `${named(i, ks[i] || base(i))}: ${T(!ks[i] ? "ktDel" : !base(i) ? "ktAdd" : replaced.has(i) ? "ktRep" : "ktChg")}` + (n ? ", " + nBanks(n) : ""); });
-      const banks = D.length ? st.songsChanged().map((s) => { const at = st.songAt(s.slot), d = st.base.get(at.id), was = d ? d[at.i * at.size + 208] : -1; return was !== s.v5.dkit && was >= KITS.K0 && s.v5.dkit >= KITS.FAC0 && s.v5.dkit < KITS.FAC0 + KITS.NFAC ? T("ktGoes", { b: songNm(s), o: KIT_NAMES[s.v5.dkit - KITS.FAC0] }) : songNm(s); }) : [];
-      return ask(T("ktSendT"), [moved ? h("p", { class: "moved" }, T("ktMoved")) : "", ul(kits.concat(banks)) || "", D.length ? h("p", { class: "note" }, T("ktSendP")) : ""],
+      const banks = D.length ? st.songsChanged().filter((s) => !fell.some((f) => f.slot === s.slot)).map((s) => { const at = st.songAt(s.slot), d = st.base.get(at.id), was = d ? d[at.i * at.size + 208] : -1; return was !== s.v5.dkit && was >= KITS.K0 && s.v5.dkit >= KITS.FAC0 && s.v5.dkit < KITS.FAC0 + KITS.NFAC ? T("ktGoes", { b: songNm(s), o: KIT_NAMES[s.v5.dkit - KITS.FAC0] }) : songNm(s); }) : [];
+      return ask(T("ktSendT"), [moved ? h("p", { class: "moved" }, T("ktMoved")) : "", ul(kits.concat(banks, fell.map((f) => T("ktFell", { b: f.name || c.slotLabel(f.slot), o: KIT_NAMES[f.origin], k: "K" + (f.place + 1) })))) || "", D.length ? h("p", { class: "note" }, T("ktSendP")) : ""],
         [...(moved ? [["read", T("ktReadAgain")]] : []), ["send", T("ktSendOk"), moved ? "kill" : "primary"]], moved);
     },
     sent() { hist = []; replaced.clear(); },

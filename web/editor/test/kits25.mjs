@@ -151,7 +151,7 @@ await t("at rest, a set file: the row goes with its own kit and signature, unsai
   await st.read(b.rq); st.fromFile(f); assert.equal(st.carried, null); await st.send(b.rq);
   assert.equal(ref(b.dev, 0).kit, 6); assert.deepEqual(back(b.dev, 0), { kit: 5, v: V1, rest: true });
   assert.deepEqual(st.changed(), []); const again = new Store(); await again.read(b.rq); assert.deepEqual(again.changed(), []);
-  const c = old24(), s2 = new Store(); await s2.read(c.rq); s2.fromFile(f); assert.equal(s2.carried, null); await s2.send(c.rq); assert.equal(s2.untuned, false);
+  const c = old24(), s2 = new Store(); await s2.read(c.rq); s2.fromFile(f); assert.deepEqual(s2.carried, { down: [], empty: [], untuned: [], left: ["909MIX"] }); await s2.send(c.rq); assert.equal(s2.untuned, false);
 });
 await t("at rest on a user kit: it changes place with the kit; with no such kit in the file, or no place for it, dropped unsaid", async () => {
   const f = await restFile(6, 48, 0, V1), b = unit(), st = new Store(); b.dev.objs.set(100, kitBytes(slots({ 2: kit("OWN", 3) })));
@@ -171,8 +171,9 @@ await t("a kit's drums both ways: signs, limits, what the unit reads for a value
   k = kitWithDrum(k, 3, { from: 27, tune: -8, decay: -4, level: -12 }); assert.deepEqual([...k.slice(21, 24)], [27, 0x48, 244]); assert.deepEqual(kitDrum(k, 3), { from: 27, tune: -8, decay: -4, level: -12 });
   assert.deepEqual(kitDrum(kitWithDrum(k, 3, { tune: 9, decay: 7, level: 99 }), 3), { from: 27, tune: 7, decay: 3, level: 6 }); assert.equal(kitDrum(kitWithDrum(k, 3, { tune: 2, decay: -1 }), 3).tune, 2); assert.equal(kitWithDrum(k, 3, { tune: 2, decay: -1 })[22], 0x72);
   const b = Uint8Array.from(k); b[12] = 40; b[14] = 7; assert.deepEqual(kitDrum(b, 0), { from: 1, tune: 0, decay: 0, level: 0 }); assert.equal(kitName(kitWithName(k, "MY KIT 12")), "MY KIT 1");
-  assert.equal(KIT_NAMES.length, 32); assert.deepEqual(KIT_NAMES.filter((_, i) => kitShown(i)), "808 909 606 80S VINTAGE TRAP BOOMBAP LO-FI HOUSE TECHNO DISCO JUNGLE LATIN CHIP INDUSTR JAZZ".split(" "));
+  assert.equal(KIT_NAMES.length, 32); assert.deepEqual(KIT_NAMES.filter((_, i) => kitShown(i)), "808 909 606 80S VINTAGE TRAP BOOMBAP LO-FI HOUSE TECHNO DISCO JUNGLE LATIN CHIP ARCADE GLITCH INDUSTR JAZZ".split(" "));
 });
+const eq2 = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 // a unit with two kits; song 1 on K3 (tuned), 2 on a factory kit, 3 on K5, 4 at rest on K3
 const four = () => { const a = full(); drums(a.dev, 4, 48, 11, V2); a.dev.objs.get(41)[4 * SZ + SONG5.dkit] = 6; return a; };
 const on = (dev) => { const k = kitSlots(dev.objs.get(100)); for (let i = 0; i < 14; i++) { const f = ref(dev, i), d = dev.objs.get(41); if (d[i * SZ] === LNP.USED && f.kit >= 46) assert.ok(k[f.kit - 46], `song ${i} on an empty K${f.kit - 45}`); } };
@@ -219,5 +220,65 @@ await t("99 and 100 short, long or with other letters: refused, nothing changes"
   const a = full(), w = a.dev.writes;
   for (const [id, d] of [[99, new Uint8Array(484)], [99, a.dev.objs.get(99).slice(1)], [100, new Uint8Array(967)], [100, new Uint8Array(968)]]) await assert.rejects(bkWrite(a.rq, id, d));
   assert.equal(a.dev.writes, w);
+});
+// what the unit saved since the read (QA Web QW-25-1..5)
+const names = (d) => kitSlots(d).flatMap((k, i) => (k ? [`K${i + 1} ${kitName(k)}`] : [])).join(" ");
+const asked = async (st, r) => { let e = null; try { await st.send(r, () => {}, false, true); } catch (x) { e = x; } assert.ok(e && e.key === "changedOnDevice", "asked"); return e; };
+await t("QW-25-1: a bank saved on the unit on a kit emptied here: asked, by name; sent, it is back on the factory kit with its tuning", async () => {
+  for (const tuned of [null, V2]) {
+    const a = full(), st = new Store(); a.dev.objs.get(41)[2 * SZ + SONG5.dkit] = 5; await st.read(a.rq); st.emptyKit(4); assert.deepEqual(st.changed(), [100]);
+    drums(a.dev, 2, 50, 20, tuned); const w = a.dev.writes, kits = st.kits, songs = st.songs;
+    const e = await asked(st, a.rq); assert.deepEqual(e.fell.map((f) => [f.slot, f.place, f.origin]), [[2, 4, 5]]); assert.equal(a.dev.writes, w); assert.ok(st.kits === kits && st.songs === songs); assert.deepEqual(st.changed(), [100]);
+    await st.send(a.rq, () => {}, true); on(a.dev); assert.deepEqual(plays(a.dev, 2), { kit: 10, v: tuned }); assert.deepEqual(plays(a.dev, 0), { kit: "909MIX", v: V1 }); assert.deepEqual(plays(a.dev, 1), { kit: 5, v: V2 }); assert.equal(names(a.dev.objs.get(100)), "K3 909MIX"); assert.deepEqual(st.changed(), []);
+    const again = new Store(); await again.read(a.rq); assert.equal(again.songs[2].v5.dkit, 10);
+  }
+});
+await t("the same with the bank's tuning on a row that a song here names now: both keep theirs", async () => {
+  const a = full(), st = new Store(); drums(a.dev, 2, 5); drums(a.dev, 14, 5); await st.read(a.rq); st.emptyKit(4);
+  const d = a.dev.objs.get(42); assert.equal(d[0], LNP.USED);
+  st.songs[0].name = "HERE"; d[SONG5.dkit] = 50; d[199] = 8; const rows = tuneRows(a.dev.objs.get(99)); rows[7] = { kit: 50, v: V2 }; d[200] = tuneSig(50, V2); a.dev.objs.set(99, tuneBytes(rows));   // (the unit's row 8, the one of song 1 as read)
+  await asked(st, a.rq); await st.send(a.rq, () => {}, true); on(a.dev);
+  const f = { kit: d[SONG5.dkit], row: a.dev.objs.get(42)[199], sig: a.dev.objs.get(42)[200] }; assert.equal(a.dev.objs.get(42)[SONG5.dkit], 10); assert.deepEqual(tuningOf({ ...f, kit: 10 }, tuneRows(a.dev.objs.get(99))), V2); assert.deepEqual(plays(a.dev, 0), { kit: "909MIX", v: V1 });
+});
+await t("QW-25-2: a kit emptied on the unit: its songs here follow; a bank renamed here is asked about, and never written on the empty place", async () => {
+  for (const alsoKit of [false, true]) {
+    const a = full(), st = new Store(); await st.read(a.rq);
+    const k = kitSlots(a.dev.objs.get(100)); k[2] = null; a.dev.objs.set(100, kitBytes(k)); drums(a.dev, 0, 6, 7, V1);
+    if (alsoKit) st.setKit(4, kitWithName(kitSlots(st.kits)[4], "HERE"));
+    st.songs[0].name = "ZZZ"; const e = await asked(st, a.rq); assert.deepEqual(e.fell.map((f) => [f.slot, f.place, f.origin]), [[0, 2, 1]]);
+    await st.send(a.rq, () => {}, true); on(a.dev); assert.deepEqual(plays(a.dev, 0), { kit: 6, v: V1 }); assert.equal(names(a.dev.objs.get(100)), alsoKit ? "K5 HERE" : "K5 TRAPPY"); assert.deepEqual(st.changed(), []);
+  }
+  // nothing of it changed here: not asked, its songs follow
+  const a = full(), st = new Store(); await st.read(a.rq); const k = kitSlots(a.dev.objs.get(100)); k[2] = null; a.dev.objs.set(100, kitBytes(k)); drums(a.dev, 0, 6, 7, V1);
+  st.setKit(4, kitWithName(kitSlots(st.kits)[4], "HERE")); await st.send(a.rq); on(a.dev); assert.equal(st.songs[0].v5.dkit, 6); assert.deepEqual(plays(a.dev, 0), { kit: 6, v: V1 }); assert.deepEqual(st.changed(), []);
+  // a bank put here on the kit the unit emptied: asked
+  const b = full(), s2 = new Store(); await s2.read(b.rq); b.dev.objs.set(100, kitBytes(slots({ 2: kit("909MIX", 1) }))); drums(b.dev, 2, 10); s2.songs[1].v5.dkit = 50; await asked(s2, b.rq); await s2.send(b.rq, () => {}, true); on(b.dev); assert.equal(plays(b.dev, 1).kit, 10);
+});
+await t("the same kit changed on both, sent anyway: the unit's other kits stay", async () => {
+  const a = full(), st = new Store(); await st.read(a.rq); st.setKit(2, kitWithName(kitSlots(st.kits)[2], "HERE"));
+  a.dev.objs.set(100, kitBytes(slots({ 2: kit("THERE", 1), 4: kit("TRAPPY", 5), 9: kit("NEW", 3) }))); await asked(st, a.rq); await st.send(a.rq, () => {}, true); assert.equal(names(a.dev.objs.get(100)), "K3 HERE K5 TRAPPY K10 NEW");
+});
+await t("QW-25-3: a set file's kits that no bank uses come too; with no place, or on a 2.4, named", async () => {
+  const a = full(), sa = new Store(); await sa.read(a.rq); sa.setKit(9, kit("LONELY", 3)); const f = JSON.parse(JSON.stringify(sa.toFile()));
+  const b = unit(), st = new Store(); await st.read(b.rq); st.fromFile(f); assert.equal(names(st.kits), "K3 909MIX K5 TRAPPY K10 LONELY"); assert.equal(st.carried, null);
+  const c = old24(), s3 = new Store(); await s3.read(c.rq); s3.fromFile(f); assert.deepEqual(s3.carried.left, ["LONELY"]);
+  const d = unit(); d.dev.objs.set(100, kitBytes(slots(Object.fromEntries(Array.from({ length: 14 }, (_, i) => [i, kit("U" + i, i)]))))); const s4 = new Store(); await s4.read(d.rq); s4.fromFile(f); assert.deepEqual(s4.carried.left, ["LONELY"]); assert.equal(kitSlots(s4.kits).filter(Boolean).length, 16);
+  const s5 = new Store(); s5.fromFile(f); await s5.read(unit().rq, () => {}, true); assert.equal(names(s5.kits), "K3 909MIX K5 TRAPPY K10 LONELY");
+});
+await t("QW-25-4: cut with the kits written and not answered, connected again with the changes kept: what was emptied stays so", async () => {
+  const a = four(), st = new Store(); await st.read(a.rq); st.setKit(st.kitFree(), newKit(3)); st.emptyKit(2);
+  const lost = async (r, o) => { const x = await a.rq(r, o); if (r[0] === 36 && r[1][0] === 2) throw new Error("cut"); return x; };
+  await assert.rejects(st.send(lost)); assert.ok(!eq2(a.dev.objs.get(100), st.base.get(100)));
+  await st.read(a.rq, () => {}, true); assert.deepEqual(st.kitsChanged(), [2]); assert.equal(st.carried, null); await st.send(a.rq); on(a.dev); assert.equal(names(a.dev.objs.get(100)), "K1 80S K5 TRAPPY"); assert.deepEqual(plays(a.dev, 0), { kit: 6, v: V1 });
+});
+await t("the same with another kit saved on the unit meanwhile: every change stays in its place", async () => {
+  const a = four(), st = new Store(); await st.read(a.rq); st.setKit(0, kit("NEW", 3)); st.setKit(4, kitWithName(kitSlots(st.kits)[4], "EDIT")); st.emptyKit(2);
+  const k = kitSlots(a.dev.objs.get(100)); k[7] = kit("UNIT", 2); a.dev.objs.set(100, kitBytes(k)); await st.read(a.rq, () => {}, true);
+  assert.equal(names(st.kits), "K1 NEW K5 EDIT K8 UNIT"); assert.equal(st.carried, null); await st.send(a.rq); on(a.dev); assert.equal(names(a.dev.objs.get(100)), "K1 NEW K5 EDIT K8 UNIT"); assert.equal(plays(a.dev, 2).kit, "EDIT"); assert.deepEqual(plays(a.dev, 0), { kit: 6, v: V1 });
+  // the same place taken on both: both kept, the bank here follows its own
+  const b = four(), s2 = new Store(); await s2.read(b.rq); s2.setKit(4, kitWithName(kitSlots(s2.kits)[4], "EDIT")); const q = kitSlots(b.dev.objs.get(100)); q[4] = kit("THERE", 9); b.dev.objs.set(100, kitBytes(q)); await s2.read(b.rq, () => {}, true);
+  assert.equal(names(s2.kits), "K1 EDIT K3 909MIX K5 THERE"); assert.equal(s2.songs[2].v5.dkit, 46);
+  // another unit: a new kit nobody uses goes too
+  const c = unit(), s3 = new Store(); await s3.read(four().rq); s3.setKit(0, kit("NEW", 3)); await s3.read(c.rq, () => {}, true); assert.match(names(s3.kits), /K1 NEW/);
 });
 console.log(`kits25: ${n} tests OK`);
