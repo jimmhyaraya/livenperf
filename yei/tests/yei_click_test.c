@@ -177,14 +177,14 @@ static void retrig(const char *what, uint32_t e, const char *pre, int atk)
     trk_note_on(&trk[0], 40, 110);
     r = measure(c_retrig, 100);
     /* the sound's own: also note 52's attack from silence (an envelope's peak is louder and brighter than its
-     * sustain) */
+     * sustain; Yei 0.6.4: 260 blocks, the Juno-106's ATK 20 is 170 ms) */
     fresh(e, pre);
     trk[0].p[P_VOICE] = V_MONO;
     if (atk >= 0)
         trk[0].p[P_ATK] = (int16_t)atk;
     run(10);
     trk_note_on(&trk[0], 52, 110);
-    a = run(30);
+    a = run(260);
     r.own = a > r.own ? a : r.own;
     report(what, r, atk == 0);
 }
@@ -340,9 +340,9 @@ int main(void)
                     if (m == 0)
                         jch_feed(c, in, CTL);
                     else if (m == 1)
-                        juno_chorus(c, 1, in, l, r, CTL);           /* steady I */
+                        juno_chorus(c, 1, 1, in, l, r, CTL);           /* steady I */
                     else
-                        juno_chorus(c, i & 1u ? 1u : 2u, in, l, r, CTL);   /* switching every block */
+                        juno_chorus(c, i & 1u ? 1u : 2u, 1, in, l, r, CTL);   /* switching every block */
                 t0 = ((double)now_ns() - t0) / nb;
                 best[m] = t0 < best[m] ? t0 : best[m];
             }

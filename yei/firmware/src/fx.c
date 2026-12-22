@@ -1535,7 +1535,7 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         int32_t xmax = 0x7FFFFFFF / ((d > r ? d : r) | 1);
         int32_t g[TR_N] = {lvl, gl, gr, 0, d, r, 0, 0}, gd[TR_N];
         mlim_t ml = mlim(lvl), mll = mlim(gl), mlr = mlim(gr);
-        juno_chorus(js, juno_cho_mode(t->p[P_CHOR]), b, js->l, js->r, n);
+        juno_chorus(js, juno_cho_mode(t->p[P_CHOR]), (uint32_t)t->p[P_ED_FX] & 2u, b, js->l, js->r, n);
         if (g1 < 65536u) {
             part_fade(js->l, n, g0, g1);
             part_fade(js->r, n, g0, g1);
@@ -1658,7 +1658,8 @@ static void part_fx_rest(track_t *t)
         uint32_t i;
         for (i = 0; i < JCH_LEN; i++)
             jch[k].buf[i] = 0;
-        jch[k].lp[0][0] = jch[k].lp[0][1] = jch[k].lp[1][0] = jch[k].lp[1][1] = 0;
+        for (i = 0; i < 6u; i++)
+            jch[k].lp[i] = 0;
         jch[k].pm = 0;
     }
 #endif

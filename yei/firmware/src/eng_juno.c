@@ -13,14 +13,14 @@
  *            (ResK_J106; the Juno-60's ResK_J6 for the C/D patches), the KR-106's peak-pull compensation of the
  *            cutoff, k faded near Nyquist. The four stages linear (the hardware's per-stage OTA tanh is barely
  *            driven at a patch's levels, and it would cost four divisions a sample a voice here)
- *   HPF      the 106's 4 positions: 0 bass boost (a shelf: pole 59 Hz, zero 170 Hz), 1 flat, 2 236 Hz, 3 754 Hz
+ *   HPF      the 106's 4 positions: 0 bass boost (+10.5 dB, pole 59 Hz, zero 170 Hz; +1.4 dB above), 1 flat, 2 236 Hz, 3 754 Hz
  *            (first order)
  *   CUT      the 106's VCF FREQ slider (0..127) through its measured DAC curve (JUNO_CUT)
  *   KYBD     key tracking of the cutoff (the 106 firmware's arithmetic, by the key: RANGE does not move it)
  *   ENV, LFO and KYBD are added to CUT in slider steps before the DAC curve, as the 106 does (voice.c makes
  *            m->cutoff so on a JUNO track)
  *   VCA      the ADSR through the 106's VCA curve (the Juno-60's for the C/D patches), or GATE
- * ADSR, LFO (triangle, its DELAY as FADE) and glide: Felucca's own (vmod_t).
+ * ADSR and LFO: the 106's own firmware's (juno_env.h; the C/D patches: Felucca's); glide: Felucca's (vmod_t).
  * The chorus I / II / I+II lives in fx.c (juno_chorus.c): a stereo effect on the sum of the voices. On a JUNO track
  * CHO is an OFF / I / II / I+II selector (JUNO_CHO).
  * Voice state: s[0] s[1] s[4] s[5] the 4 integrators, s[6] the HPF (s[3] its remainder, and in its top half its gain
@@ -53,12 +53,13 @@ static void juno_note_on(track_t *t, voice_t *v)
 {
     v->ph[1] = v->ph[0] >> 1;                         /* sub: half the DCO's phase (a flip-flop) */
     v->ph[2] = (uint32_t)(clamp(t->p[P_E4], 0, 127) << 8);   /* the FREQ glide starts at the slider */
-    v->s[3] &= 32767;                                 /* .. and the HPF at its switch */
+    v->s[3] = (v->s[3] & 32767) | 32768;              /* .. and the HPF at its switch (32768: a new note, juno_env.h) */
+    v->s[7] = 0;
     /* the filter keeps its states, as the hardware's (and the KR-106's) runs between notes: a self-oscillating patch
      * sounds at once, at its level, instead of growing out of the noise (slow at a low cutoff). A voice that never
      * sounded, self-oscillating: a nudge to start from */
     if (!(v->s[0] | v->s[1] | v->s[4] | v->s[5]) &&
-        (t->p[P_ED_FX] ? JUNO_K60 : JUNO_K106)[clamp(t->p[P_E5], 0, 127)] > 16384)
+        (t->p[P_ED_FX] & 1 ? JUNO_K60 : JUNO_K106)[clamp(t->p[P_E5], 0, 127)] > 16384)
         v->s[5] = 13107;                              /* 0.05 (Q18) */
     if (!v->s[2])
         v->s[2] = 0x2468ACE + (int32_t)v->age;        /* noise */
@@ -74,7 +75,7 @@ static int juno_drain(track_t *t, voice_t *v)
     static const uint8_t S[5] = {0, 1, 4, 5, 6};
     int32_t a = clamp(v->env_out, 0, 32767);
     uint32_t i;
-    if (t->p[P_ED_FLT] >= 0 || (t->p[P_ED_FX] ? JUNO_K60 : JUNO_K106)[clamp(t->p[P_E5], 0, 127)] > 16384)
+    if (t->p[P_ED_FLT] >= 0 || (t->p[P_ED_FX] & 1 ? JUNO_K60 : JUNO_K106)[clamp(t->p[P_E5], 0, 127)] > 16384)
         return 0;
     for (i = 0; i < 5u; i++)
         v->s[S[i]] = (int32_t)(((int64_t)v->s[S[i]] * a) >> 15);
@@ -106,13 +107,15 @@ static inline int64_t juno_div24(uint32_t n, uint32_t d)
 #define JKR_OUT 12015               /* the output: the KR's makeup (8.59) x 0.3415 (the passband at our level: a
                                      * voice at RES 0 as before, our units / 4), Q12 */
 
+static int32_t juno_nf[NTRK][NVOICE];
+
 static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
     uint32_t wave = (uint32_t)p[P_E0], i, hpf = (uint32_t)p[P_E6];
     int32_t sub = JUNO_SUBG[clamp(p[P_E2], 0, 127)] >> 2, nz = JUNO_NZG[clamp(p[P_E3], 0, 127)] >> 2;   /* (>> 2: no overflow) */
     int32_t res = clamp(p[P_E5], 0, 127);
-    int j60 = t->p[P_ED_FX] != 0;                      /* a Juno-60 patch (C/D, juno_patch_x): its resonance curve */
+    int j60 = t->p[P_ED_FX] & 1;                       /* a Juno-60 patch (C/D, juno_patch_x): its resonance curve */
     /* the cutoff as the 106 makes it: all of it added in slider steps (q8; the firmware's DAC), then the DAC curve.
      * m->cutoff (voice.c, on a JUNO track): ENV adds up to 2 x P_ED_FLT steps, the LFO up to P_LD_FLT / 2; KYBD:
      * 0.74 step a semitone at 127 (the 106 firmware: note x 3/8, x KYBD x 2 / 256), by the key: RANGE (P_TRANS)
@@ -123,7 +126,8 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     cb += clamp((clamp(p[P_E4], 0, 127) << 8) - cb, -JUNO_CGL, JUNO_CGL);
     v->ph[2] = (uint32_t)cb;
     cs = clamp(cb + m->cutoff + ((p[P_E7] * (yei_key16(t, v) - p[P_TRANS] * 16 - 60 * 16) * 3) >> 5), 0, (127 << 8) - 1);
-    int32_t cut = JUNO_CUT[cs >> 8] + (((JUNO_CUT[(cs >> 8) + 1] - JUNO_CUT[cs >> 8]) * (cs & 255)) >> 8);
+    int32_t c0 = (p[P_ED_FX] & 2 ? JUNO_CUT : JUNO_CUT_V)[cs >> 8], c1 = (p[P_ED_FX] & 2 ? JUNO_CUT : JUNO_CUT_V)[(cs >> 8) + 1];
+    int32_t cut = c0 + (((c1 - c0) * (cs & 255)) >> 8);
     int32_t k, kfb, ikfb, ha, nl;
     int64_t gq, g1, g2, G, inv;
     uint32_t ci;
@@ -137,6 +141,8 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     /* the HPF's switch moved on a sounding note: the low band's gain (Q10: + 1.88 x, 0, - 1) goes there in ~12 ms, 1/16 a
      * block, no step (a click of up to the note's own level) */
     int32_t hg = v->s[3] >> 16 ? (v->s[3] >> 16) - 2048 : 9999, hq, hd, ht = hpf == 0u ? 1925 : hpf == 1u ? 0 : -1024;
+    /* the noise source's own low-pass, 4.8 kHz (330K, 100 pF: service manual, p. 13) */
+    int32_t *nfp = &juno_nf[(uint32_t)(t - trk) % NTRK][(uint32_t)(v - t->v) % NVOICE], nf = *nfp, fx2 = t->p[P_ED_FX] & 2, nk = fx2 ? 16286 : 32768;
     int on_saw = wave == 0u || wave == 2u, on_pls = wave == 1u || wave == 2u;
 
     /* the block's coefficients, as the KR-106's UpdateCoeffs: g = tan(pi fc / FS) x the peak-pull compensation */
@@ -152,7 +158,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
      * (g = tan(0.35 pi) = 1.963) and 0.45 FS (6.314), as the KR-106 at 1x */
     if (gq > 2058000)
         k = gq >= 6620000 ? 0 : k * (int32_t)((6620000 - gq) >> 8) / 17820;   /* (32-bit: 20000 x 17820 fits) */
-    gq = (gq * (j60 ? JUNO_PULL60 : JUNO_PULL106)[res]) >> 12;
+    gq = (gq * (fx2 ? (j60 ? JUNO_PULL60 : JUNO_PULL106) : j60 ? JUNO_PULL60_V : JUNO_PULL106_V)[res]) >> 12;
     if (gq > (10 << 20))
         gq = 10 << 20;
     g1 = juno_div24((uint32_t)gq, (uint32_t)((1 << 20) + gq));   /* g / (1 + g), Q24 */
@@ -188,8 +194,10 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         {
             uint32_t r = noise32(&nst);
             dth = r;
-            if (nz)
-                x += (((int32_t)(r >> 17) - 16384) * nz) >> 13;
+            if (nz) {
+                nf += (((int32_t)(r >> 17) - 16384 - nf) * nk) >> 15;
+                x += (nf * nz) >> 13;
+            }
         }
         ph0 += inc;
         ph1 += inc2;
@@ -216,6 +224,8 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             hl += e >> 15;
             he = e & 32767;
             hq += hd;                                  /* (n = 32) */
+            if (hq > 0 && fx2)                         /* 0: the summer's direct path too, + 1.4 dB (service manual) */
+                y += (int32_t)(((int64_t)y * (hq * 3)) >> 20);
             y += (int32_t)((uint32_t)hl * (uint32_t)(hq >> 5)) >> 10;   /* 0: + 1.88 x the bass (+9 dB); 2, 3: - it */
         }
         y = clamp(y, -65535, 65535);
@@ -230,6 +240,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     v->s[6] = hl;
     v->s[3] = he | (hg + 2048) << 16;
     v->s[2] = nst;
+    *nfp = nf;
 }
 #undef JSTAGE
 
@@ -239,7 +250,7 @@ static int32_t juno_amp(track_t *t, voice_t *v, int32_t adsr)
 {
     const int16_t *tb;
     int32_t i, f;
-    int j60 = t->p[P_ED_FX] != 0;                      /* a Juno-60 patch (C/D): its release and VCA */
+    int j60 = t->p[P_ED_FX] & 1;                       /* a Juno-60 patch (C/D): its release and VCA */
     if (t->p[P_FTYPE])
         return v->gate ? 32767 : 0;
     /* the Juno-60's release (the C/D patches): its IR3R01 discharges toward -0.1, below zero (the KR-106), so a tail
@@ -301,8 +312,12 @@ static void juno_patch_x(track_t *t, uint32_t pi)
     t->p[P_FTYPE] = x->vca;
     t->p[P_GLIDE] = 0;
     t->p[P_VOICE] = V_POLY;
-    t->p[P_ED_FX] = pi % 256u >= 128u;                  /* the model (P_ED_FX, unused by Felucca: kept by a U slot):
-                                                         * 1 the Juno-60 (its resonance, VCA and release curves) */
+    t->p[P_LTRIG] = 1;                                  /* the Juno's LFO runs free: a key starts its DELAY, not the wave */
+    t->p[P_ED_FX] = pi % 256u >= 128u ? 3 : 2;          /* the model (P_ED_FX, unused by Felucca: kept by a U slot): bit 0
+                                                         * the Juno-60 (its resonance, VCA and release curves); bit 1 (Yei
+                                                         * 0.6.4) the service manual's LFO depths and noise, and for the
+                                                         * 106 its own envelope and LFO (juno_env.h). What was saved
+                                                         * before has no bit 1 and sounds as it did */
 }
 
 static const engine_t ENG_JUNO = {
@@ -325,5 +340,5 @@ static const engine_t ENG_JUNO = {
     .amp = juno_amp,
     .knob = {P_E4, P_E5, P_ATK, P_REL},
     .poly = 6,                   /* six voices, as the Juno-106 */
-    .keep = 0x73,                /* the integrators and the HPF (s[3], its remainder, restarts at 0: under a step) */
+    .keep = 0xF3,                /* the integrators and the HPF (s[3], its remainder, restarts at 0: under a step) */
 };

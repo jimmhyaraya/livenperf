@@ -58,6 +58,11 @@ static __attribute__((noinline)) uint32_t lfo_sync_inc(const track_t *t)   /* (n
     return q * CTL + (r * CTL + CTL) / cyc;
 }
 
+#if FELUCCA_JUNO
+#include "juno_env.h"                                 /* J-106: the Juno-106's own envelope and LFO (Yei 0.6.4) */
+#else
+#define juno_native(t) 0
+#endif
 #if FELUCCA_CPU2
 /* the LFO's block, in two: its phase on the part's own core, in track_render (at the RATE the matrix may have moved,
  * mod.c), and the rest after the parts (fx.c mix_block, part by part as before: lfo_rand's shared generator is drawn
@@ -65,6 +70,16 @@ static __attribute__((noinline)) uint32_t lfo_sync_inc(const track_t *t)   /* (n
 static void track_lfo_adv(track_t *t)
 {
     uint32_t old = t->lfo_ph;
+#if FELUCCA_JUNO
+    if (juno_native(t)) {                               /* J-106: a step a loop of its CPU */
+        juno_loop_adv(t);
+        if (!t->p[P_LSYNC]) {
+            t->lfo_ph += JLOOP(t)->tick ? juno_lfo_inc(t) : 0u;
+            t->lfo_wrap = t->lfo_ph < old;
+            return;
+        }
+    }
+#endif
     t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t) : LFO_INC[t->p[P_LRATE] & 127];
     t->lfo_wrap = t->lfo_ph < old;
 }
@@ -78,6 +93,13 @@ static void track_lfo_end(track_t *t)
     t->lfo_val = lfo_wave(t, t->lfo_ph);
     if (t->p[P_LPOL])                                   /* UNI: 0..+1 (the depths reach as far, one way only) */
         t->lfo_val = (t->lfo_val + 32768) >> 1;
+#if FELUCCA_JUNO
+    if (juno_native(t)) {
+        juno_lfo_smooth(t);
+        juno_lfo_fade(t);
+        return;
+    }
+#endif
     if (t->lfo_fade < 32767) {
         int32_t step = (int32_t)(ENV_LIN[t->p[P_LFADE] & 127] >> 9);
         t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
@@ -92,6 +114,13 @@ static void track_lfo_tick(track_t *t)                  /* (both at once: the te
 static void track_lfo_tick(track_t *t)                  /* (one core: the whole block in track_render, as up to 1.6) */
 {
     uint32_t old = t->lfo_ph;
+#if FELUCCA_JUNO
+    if (juno_native(t))                                 /* J-106: a step a loop of its CPU */
+        juno_loop_adv(t);
+    if (juno_native(t) && !t->p[P_LSYNC])
+        t->lfo_ph += JLOOP(t)->tick ? juno_lfo_inc(t) : 0u;
+    else
+#endif
     t->lfo_ph += t->p[P_LSYNC] ? lfo_sync_inc(t) : LFO_INC[t->p[P_LRATE] & 127];
     if (t->lfo_ph < old) {
         t->lfo_prev = (int16_t)mod_sh(t);               /* mod.c SLEW: it glides on from there */
@@ -100,6 +129,13 @@ static void track_lfo_tick(track_t *t)                  /* (one core: the whole 
     t->lfo_val = lfo_wave(t, t->lfo_ph);
     if (t->p[P_LPOL])                                   /* UNI: 0..+1 (the depths reach as far, one way only) */
         t->lfo_val = (t->lfo_val + 32768) >> 1;
+#if FELUCCA_JUNO
+    if (juno_native(t)) {
+        juno_lfo_smooth(t);
+        juno_lfo_fade(t);
+        return;
+    }
+#endif
     if (t->lfo_fade < 32767) {
         int32_t step = (int32_t)(ENV_LIN[t->p[P_LFADE] & 127] >> 9);
         t->lfo_fade = t->p[P_LFADE] ? clamp(t->lfo_fade + (step ? step : 1), 0, 32767) : 32767;
@@ -542,6 +578,9 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         if (!t->p[P_LTRIG])
             t->lfo_ph = (uint32_t)t->p[P_LPHASE] << 25;
         t->lfo_fade = 0;
+#if FELUCCA_JUNO
+        juno_lfo_rest(t);
+#endif
     }
     if (mode == V_POLY) {
         voice_t *v = voice_alloc(t, note);
@@ -813,6 +852,10 @@ static int32_t env_tick(track_t *t, voice_t *v)
 {
     const int16_t *p = t->p;
     int32_t sus = (int32_t)p[P_SUS] << 17;              /* Q24 */
+#if FELUCCA_JUNO
+    if (juno_native(t) && !p[P_ESYNC])
+        return juno_env(t, v);
+#endif
     switch (v->stage) {
     case 1:
         v->env += (int32_t)T_ESYNC(t)[0];                  /* ATK's step (esync_coef: the table's, or ENV SYNC's) */
@@ -989,7 +1032,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         voice_t *v = &t->v[i];
         vdc_t *d = &vdc[ti % NTRK][i];
         vmod_t m;
-        int32_t env, pitch, fine, *vb, b0, b1;
+        int32_t env, pitch, fine, lfof, *vb, b0, b1;
         if (!v->active)
             continue;
         {
@@ -1037,13 +1080,21 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             continue;
         }
         pitch = v->pitch_cur + tune + bend16 + ((lfo * p[P_LD_PIT] * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
+        lfof = 0;
 #if FELUCCA_JUNO
-        if (t->engine == ENGI_JUNO && t->mw)            /* Jr-106: the MOD wheel is the bender lever pushed: vibrato */
-            pitch += (t->lfo_val * (int32_t)t->mw * 12) >> 22;   /* from the LFO, past its DELAY; full: +-0.75 st */
+        if (t->engine == ENGI_JUNO) {                   /* Jr-106: the MOD wheel is the bender lever pushed: vibrato from */
+            lfof = (t->lfo_val * (int32_t)t->mw * 3) >> 12;   /* the LFO, past its DELAY; full: +-0.75 st (1/16 st, Q8) */
+            if (p[P_ED_FX] & 2) {                       /* .. and the LFO's own depth, the 106's (juno_env.h) */
+                pitch -= (lfo * p[P_LD_PIT] * 3) >> 15;
+                lfof += juno_vib(lfo, p[P_LD_PIT]);
+            }
+            pitch += lfof >> 8;
+            lfof = ((lfof & 255) * 948) >> 14;          /* (the rest, finer than 1/16 st: no steps in a slow vibrato) */
+        }
 #endif
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
-        fine = v->fine + tune_fine + bend_fine + ((gl_fr[ti % NTRK][i] * 237) >> 20);   /* (the glide's: 14.8 = 1/16 st) */
+        fine = v->fine + tune_fine + bend_fine + lfof + ((gl_fr[ti % NTRK][i] * 237) >> 20);   /* (the glide's: 14.8 = 1/16 st) */
         m.fine = fine;
         if (fine)                                        /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * fine);
@@ -1059,9 +1110,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
 #if FELUCCA_JUNO
         if (t->engine == ENGI_JUNO)                     /* Jr-106: as the 106, in slider steps (q8): ENV up to 2 x P_ED_FLT */
-            m.cutoff = ((m.envq15 * p[P_ED_FLT]) >> 6) + ((lfo * p[P_LD_FLT]) >> 9);   /* steps, the LFO up to P_LD_FLT / 2 */
+            m.cutoff = ((m.envq15 * p[P_ED_FLT]) >> 6) +                  /* steps, the LFO up to P_LD_FLT / 2 (+-3.5 */
+                       ((lfo * p[P_LD_FLT]) >> (p[P_ED_FX] & 2 ? 8 : 9));   /* octaves at 64, service manual; saved before 0.6.4: / 4) */
 #endif
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
+#if FELUCCA_JUNO
+        if (t->engine == ENGI_JUNO && (p[P_ED_FX] & 2))   /* (its PWM does not wait for the LFO's DELAY) */
+            m.shape += ((juno_pwm_lfo(t) - lfo) * p[P_LD_SHP]) >> 7;
+#endif
         if (MOD(t).on)                                  /* the modulation matrix (mod.c) */
             mod_voice(t, v, &m, fine);
         vb = T_SPREAD(t) > v->side ? SPREAD_BUF(t) : out;   /* (SPREAD: the left ones) */
