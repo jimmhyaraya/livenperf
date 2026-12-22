@@ -47,7 +47,7 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.37.8";
+export const EDITOR_VERSION = "0.37.9";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1225,7 +1225,8 @@ function drumsCard5(s) {
       f(T("v5Level"), val(0, 0, 127, 104), "dlevel"),
       f(T("v5Pan"), pan, "dpan"),
       h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!v.dp[40], onchange: (e) => ch5(s, () => { v.dp[40] = e.target.checked ? 1 : 0; }) }), h("span", {}, T("v5Mute")), hq("set.dmute", T("v5Mute"))),
-      f(T("v5Groove"), sel([[0, "— " + T("v5NoGroove")], ...Array.from({ length: GROOVE_NM.length + LNP.UGR }, (_, i) => [i + 1, grooveNm(i + 1)])], row0.dg, (g) => { row0.dg = g; if (g) row0.drum = 1; touched(); render(); } ), "groove"),
+      // the unit's own list (lnp_drum_pick): OFF (drums muted), KEYS (on, no groove: played on the keys), the grooves
+      f(T("v5Groove"), sel([[0, "OFF"], [1, T("v5Keys")], ...Array.from({ length: GROOVE_NM.length + LNP.UGR }, (_, i) => [i + 2, grooveNm(i + 1)])], row0.drum ? row0.dg + 1 : 0, (g) => { row0.drum = g ? 1 : 0; row0.dg = g > 1 ? g - 1 : 0; touched(); render(); }), "groove"),
       h("span", { class: "row" }, h("button", { class: "small", title: T("tipV5GrooveEdit"), onclick: () => { tab = "grooves"; render(); } }, T("v5GrooveEdit")), hq("set.grooveedit", T("v5GrooveEdit")))));
 }
 // (0.17, Jim: "¿puedo usar el mismo set de sonidos para todas mis canciones?") song s's sounds, the places ticked, into

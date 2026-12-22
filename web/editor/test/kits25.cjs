@@ -29,7 +29,8 @@ const BASE = process.env.BASE || "http://localhost:8766/editor/";
   assert.match(m, /now play the factory kit theirs was copied from.*CONVERSION, HUIR DE HORA/); assert.match(m, /untuned/);
   await q.click("#bLang"); assert.match(await msg(q), /kit de fábrica del que se copió/);
   // a set file on a 2.4: the same, said when it opens
-  q = await open("?demo&fw=2.4"); await q.setInputFiles("#fOpen", set); await q.waitForTimeout(500);
-  assert.match(await msg(q), /factory kit theirs was copied from/);
+  q = await open("?demo&fw=2.4"); await q.setInputFiles("#fOpen", set);
+  const t0 = Date.now(); while (!/factory kit theirs was copied from/.test(await msg(q)) && Date.now() - t0 < 5000) await q.waitForTimeout(100);   // (a file is opened after the sound queue: not at once)
+  if (process.env.T) console.log("said after", Date.now() - t0); assert.match(await msg(q), /factory kit theirs was copied from/);
   assert.deepEqual(errs, []); console.log("kits25 (page): OK"); await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

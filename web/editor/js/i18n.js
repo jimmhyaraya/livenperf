@@ -774,7 +774,7 @@ Object.assign(STR.en, {
   v5AddFor: "Add a sound to the song", v5ChangeFor: "Change this sound", v5PickNote: "Pick a sound for this place: Use puts it there (its level, pan and pattern stay). Hear plays it on the unit first.",
   v5CatNote: "Drag a sound onto the list to add it, or onto a sound to replace it. Hear plays it on the unit first.", v5CopyDrums: "The drums too",
   v5DrumsNote: "The song's own drums: their kit, level, pan and mute are saved with the song. The groove is the one the song starts with.",
-  v5Kit: "Kit", v5Groove: "Groove", v5NoGroove: "none", tipV5Groove: "The drum pattern the song plays.", v5GrooveEdit: "Edit grooves...", tipV5GrooveEdit: "Opens the Grooves tab: your USER 1-8 grooves are made there.",
+  v5Kit: "Kit", v5Groove: "Groove", v5Keys: "KEYS (no groove)", tipV5Groove: "The drum pattern the song plays.", v5GrooveEdit: "Edit grooves...", tipV5GrooveEdit: "Opens the Grooves tab: your USER 1-8 grooves are made there.",
 });
 Object.assign(STR.es, {
   v5Add: "Agregar sonido", tipV5Add: "Elige un sonido (un preset o un sonido USER) y lo pone en el primer lugar vacío de la canción.",
@@ -791,7 +791,7 @@ Object.assign(STR.es, {
   v5AddFor: "Agregar un sonido a la canción", v5ChangeFor: "Cambiar este sonido", v5PickNote: "Elige un sonido para este lugar: Usar lo pone ahí (su nivel, paneo y patrón se quedan). Escuchar lo toca antes en el equipo.",
   v5CatNote: "Arrastra un sonido a la lista para agregarlo, o sobre un sonido para reemplazarlo. Escuchar lo toca antes en el equipo.", v5CopyDrums: "También la batería",
   v5DrumsNote: "La batería propia de la canción: su kit, nivel, paneo y mute se guardan con la canción. El groove es con el que parte la canción.",
-  v5Kit: "Kit", v5Groove: "Groove", v5NoGroove: "ninguno", tipV5Groove: "El ritmo de batería que toca la canción.", v5GrooveEdit: "Editar grooves...", tipV5GrooveEdit: "Abre la pestaña Grooves: ahí se hacen tus grooves USER 1-8.",
+  v5Kit: "Kit", v5Groove: "Groove", v5Keys: "KEYS (sin groove)", tipV5Groove: "El ritmo de batería que toca la canción.", v5GrooveEdit: "Editar grooves...", tipV5GrooveEdit: "Abre la pestaña Grooves: ahí se hacen tus grooves USER 1-8.",
 });
 
 // (2.0) sounds in places: the words of the 2.0 song view and its flows (a "$20" key replaces its 1.x namesake on a 2.0 unit: no tracks)
