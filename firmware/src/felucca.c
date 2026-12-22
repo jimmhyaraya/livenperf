@@ -216,6 +216,10 @@ static int st_prog(uint32_t off, const void *src, uint32_t n)
 #if LNP_TEST                     /* (LIVEnPERF: every flash write counted and capped while TEST is on, lnp_test.c) */
 static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n);
 #define st_save(o, p, n) lnp_t_st_save(o, p, n)
+static int lnp_t_st_save3(uint32_t obj, const void *a, uint32_t na, const void *b, uint32_t nb, const void *c, uint32_t nc);
+#define st_save3(o, a, na, b, nb, c, nc) lnp_t_st_save3(o, a, na, b, nb, c, nc)   /* (2.4: the settings' too, project.c) */
+static void lnp_t_set_why(const void *p, const void *was, uint32_t n, uint32_t why);
+#define LNP_T_SET 1                              /* (project.c settings_save says what changed: MARKS type 10) */
 #endif
 #endif
 #include "upreset.c"          /* user presets (read in the XIP window; the host test keeps a RAM mirror) */

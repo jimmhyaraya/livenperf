@@ -807,6 +807,10 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.4, QA) fx.c track_dist (marked): DRIVE's ramp taken once a sample, out of MULQ12R (which takes its gain twice); mix_part_run
   (marked): LEVEL and PAN start at the sound's own after silence, as the sends. audio.c audio_voice_look (new, main.c calls it each
   turn): an automatic write's 10 s counted from the last voice seen.
+- (2.4, DevOps on the Elite) audio.c audio_out_quiet (marked): no automatic write before 3 s without a voice (AUDIO_REST):
+  notes by MIDI touch no control, and a write in a rest took 230 ms of the next one.
+- (2.4, DevOps) project.c settings_save (marked) and felucca.c: in the -test build only, the settings' write is capped, counted
+  and marked as every st_save, and MARKS type 10 says what changed (lnp_test.c lnp_t_st_save3, lnp_t_set_why).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

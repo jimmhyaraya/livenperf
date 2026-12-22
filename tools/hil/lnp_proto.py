@@ -37,7 +37,7 @@ REMOTE_VALUE_CC = {"FILTER": 3, "SPACE": 9, "DUST": 14, "PUNCH": 15}
 
 TEST_RC = {0: "ok", 1: "bad arguments", 2: "locked", 3: "taken back (a real control was touched)", 4: "flash cap reached"}
 MARK_TYPES = {1: "MIDI_IN", 2: "ACTION", 3: "PART", 4: "SONG", 5: "FLASH_B", 6: "FLASH_E", 7: "BUTTON",
-              8: "KEY", 9: "SOUND"}
+              8: "KEY", 9: "SOUND", 10: "SETTINGS"}
 US_WRAP = (1 << 32) // 24 + 1                      # (the unit's t_us: TIMER4 / 24, back to 0 after ~178.96 s)
 
 

@@ -116,6 +116,33 @@ static int lnp_t_st_save(uint32_t obj, const void *p, uint32_t n)   /* every st_
     return rc;
 }
 #endif
+#if LNP_T_SET
+/* (2.4, DevOps on the Elite: 35 erases with the cap at 0) the settings' write: capped, marked and counted as the others */
+static int lnp_t_st_save3(uint32_t obj, const void *a, uint32_t na, const void *b, uint32_t nb, const void *c, uint32_t nc)
+{
+    int rc;
+    if (lnp_t_on && lnp_t_wr >= lnp_t_cap) {
+        lnp_t_full = 1;
+        return -9;
+    }
+    lnp_t_mark(5u, obj);
+    rc = (st_save3)(obj, a, na, b, nb, c, nc);
+    lnp_t_mark(6u, obj);
+    if (lnp_t_on)
+        lnp_t_wr++;
+    return rc;
+}
+/* what the settings have changed: bits 10..13 the settings, the MIDI part, the favourites, the tunings; bits 0..9 the first
+ * word of the settings that differs (persist_t) */
+static void lnp_t_set_why(const void *p, const void *was, uint32_t n, uint32_t why)
+{
+    const uint8_t *a = p, *b = was;
+    uint32_t i;
+    for (i = 0; i < n && a[i] == b[i]; i++)
+        ;
+    lnp_t_mark(10u, (i < n ? (i / 4u > 1023u ? 1023u : i / 4u) | 1u << 10 : 0u) | why);
+}
+#endif
 static void lnp_t_apply(void)                            /* what is held: the asked, and the pressed not yet seen down */
 {
     uint32_t b, m = 0;
