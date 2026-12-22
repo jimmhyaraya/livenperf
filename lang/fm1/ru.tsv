@@ -454,7 +454,7 @@ AGAIN: RESET ALL %d	{SAVE} ЕЩЁ: СБРОС ВСЕХ %1
 ENG	ДВИЖ
 ON	=
 OFF	=
-FULL	=
+FULL	ПОЛН.
 HOLD	=
 STRUM	=
 WAVE	=
@@ -573,3 +573,4 @@ PREVIEW NOT IN THE BANK	ПРОБА НЕ В БАНКЕ
 AGAIN: STORE, %d BANKS	ЕЩЁ: СОХР. (БАНКОВ %1)
 AGAIN: STORE, %d BANK	ЕЩЁ: СОХР. (БАНКОВ %1)
 SAVE AGAIN: LEARN	{SAVE} ЕЩЁ: ОБУЧЕНИЕ
+EACH PLAYER (FULL)	КАЖДАЯ ПАРТИЯ (ПОЛН.)

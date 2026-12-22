@@ -105,7 +105,7 @@ SAVE THE BANK: KEPT HERE	224	both	PAT BANK, empty: help lines
 %d EV %d ST	184	both	PAT BANK rows (x 54; n=2,3 events, steps)
 %d EV %d ST USED %d	184	both	PAT BANK rows (x 54; n=2,3,2 events, steps, places using it)
 EVENTS	48	both	column label
-USED	48	both	column label (PAT BANK); GROOVE, a USER some bank plays (beside FREE, FULL)
+USED	40	both	column label (PAT BANK); GROOVE, a USER some bank plays (beside FREE, FULL)
 BANK	48	both	column label
 MOVE	48	both	column label
 ADD	48	both	column label
@@ -679,7 +679,7 @@ SAVE AGAIN: RESET %s	184	both	question: SAVE again does it (n=2) (s=5)
 AGAIN: RESET ALL %d	184	both	question: SAVE again does it (n=2)
 ON	48	both	column value; also ON in PUT IN BANK's label and MOD's badges
 OFF	48	both	column value; also ON in PUT IN BANK's label and MOD's badges
-FULL	48	both	column value USB FULL; unit of a USER groove slot already used
+FULL	40	both	column value USB FULL (against MASTER); GROOVE, a USER with a groove, beside its number: 5 letters
 OPEN	48	both	KNOB 4's action; value of the filter fully open
 TIPS	48	both	column label
 KNOBS	48	both	column label
