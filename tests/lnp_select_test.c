@@ -222,6 +222,7 @@ int main(void)
          uint32_t s0 = scr();
          knob(EN_PRESET, 1); knob(EN_PRESET, -2);
          CHECK(lnp_pon_on() && scr() == s0, "PUT IN BANK: SELECT does not leave it"));
+    CHECK(lnp_stage && lnp_lists_pages_role() == EN_SELECT, "STAGE, the SMK's < > as PAGES: a preset, not a bank");
     /* STAGE as before: SELECT the bank, PRESETS the preset */
     FORK(uint32_t b0 = lnp_cur, k0 = lnp_place, v0 = vals(); fm1_ms += 1000;
          knob(EN_SELECT, 1); CHECK(lnp_stage && lnp_cur == b0 && (lnp_place != k0 || vals() != v0), "STAGE: PRESETS the preset (%u, was %u)", lnp_place, k0);

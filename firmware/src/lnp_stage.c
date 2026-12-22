@@ -1905,7 +1905,8 @@ UI_SMALL static int lnp_on_lists(void)                  /* 1: one of the lists i
 }
 UI_SMALL static uint32_t lnp_lists_pages_role(void)     /* the role whose steps walk the pages here (the SMK's < >) */
 {
-    return LNP_LISTS_SWAP ? EN_PRESET : EN_SELECT;
+    return LNP_LISTS_SWAP && !lnp_stage && !lnp_show ? EN_PRESET : EN_SELECT;   /* (STAGE, BUTTON MAP's < > PAGES: the
+                                                          * preset, as before; the bank is SONGS') */
 }
 UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s on a list: 1 done here */
 {
