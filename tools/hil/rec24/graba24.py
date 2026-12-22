@@ -292,6 +292,10 @@ def tope0(t, abrir=False):
         if not r or r[0]:
             raise Alto("esta version no es -test (TEST no responde): asi podria guardar. No se graba")
     r = t.test(9, L.u35(0))
+    if abrir and r and not r[0]:                        # WATCH: una perilla cuyo contacto tiembla ya no suelta el modo (Elite, 22-dic)
+        w = t.test(10)
+        if not w or w[0]:
+            raise Alto("WATCH no responde: %s" % (w,))
     if not r or r[0]:
         raise Toco("el equipo solto el modo TEST (%s): se toco una tecla o una perilla" % (r and L.TEST_RC.get(r[0], r[0])))
     if L.r35(r[1]):
@@ -378,8 +382,23 @@ def toma(e, c, cada):
         s = e.t.stats()
         r["stats"] = {k: s.get(k) for k in ("cpu_pct", "audio_max_us", "late", "shed", "given_up", "c1_state", "c1_timeouts",
                                             "c1_gave_up", "c1_busy_q8", "flash_writes", "erases")}
+        r["tocado"] = marcas(e.t)
+        if r["tocado"]:
+            print("caso %s: botones o teclas de verdad: %s" % (c["id"], r["tocado"]), flush=True)
         cada()
     return x, r
+
+
+def marcas(t):                                          # (TEST sub 6: 16 marcas a lo mas, tambien las del MIDI que mandamos)
+    v = []
+    while True:
+        r = t.test(6)
+        if not r or r[0] not in (0, 4) or not r[1]:
+            return v
+        n, b = r[1][0] & 31, r[1][1:]
+        v += [[b[8 * k], b[8 * k + 1] | b[8 * k + 2] << 7] for k in range(n) if b[8 * k] in (7, 8)]
+        if n < 16:
+            return v
 
 
 def pasada(e, casos, cada, guarda):
