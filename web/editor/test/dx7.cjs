@@ -11,7 +11,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage(); await p.addInitScript(() => { try { localStorage.setItem("lnp.editor.sndview", "list"); } catch (_) {} }); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   const dialogs = []; p.on("dialog", (d) => { dialogs.push(d.message()); d.accept(); });
-  await p.goto("http://localhost:8766/editor/?demo"); await p.waitForTimeout(1200);
+  await p.goto("http://localhost:8766/editor/?demo&fw=0.9"); await p.waitForTimeout(1200);
   await p.click('button[data-tab="users"]'); await p.waitForTimeout(1500);
   // the files: 32 voices named V01..V32 from the factory patches
   const F = await p.evaluate(async () => {
@@ -116,7 +116,7 @@ const t = (c, m) => { assert.ok(c, m); n++; console.log("ok - " + m); };
   // a USER sound made by the import, deleted: nothing else plays its voice, so clearing its B is offered (Jim, UX A)
   const p2 = await b.newPage(); await p2.addInitScript(() => { try { localStorage.setItem("lnp.editor.sndview", "list"); } catch (_) {} }); p2.on("pageerror", (e) => errs.push(e.message));
   const d2 = []; p2.on("dialog", (d) => { d2.push(d.message()); d.accept(); });
-  await p2.goto("http://localhost:8766/editor/?demo"); await p2.waitForTimeout(1200);
+  await p2.goto("http://localhost:8766/editor/?demo&fw=0.9"); await p2.waitForTimeout(1200);
   await p2.click('button[data-tab="users"]'); await p2.waitForTimeout(1500);
   await p2.locator("section.card", { hasText: "FM6 bank" }).locator("input[type=file]").setInputFiles("/tmp/one.syx"); await p2.waitForTimeout(900);
   await p2.locator("#fx button", { hasText: "Write 1 to the bank" }).click(); await p2.waitForTimeout(3000);

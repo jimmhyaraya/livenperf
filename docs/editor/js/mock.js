@@ -3,12 +3,12 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=0a4f8ad6";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=0a4f8ad6";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=0a4f8ad6";
-import { encodeVel, decodeVel } from "./glo.js?v=0a4f8ad6";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=0a4f8ad6";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=0a4f8ad6";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=9df2bc50";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=9df2bc50";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=9df2bc50";
+import { encodeVel, decodeVel } from "./glo.js?v=9df2bc50";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=9df2bc50";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=9df2bc50";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
@@ -50,6 +50,7 @@ export function demoObjects(board = 0, u2 = false, s3 = false) {   // (s3: 1.4's
   so.scn[0][0].name = "INTRO";
   const set = encodeSetobj(so);
   if (board === 1) { const v5 = new Uint8Array(LNP.SETOBJ.sizeFad); v5.set(set); objs.set(LNP.OBJ_SETLIST, v5); }   // (V5: the faders, the factory's)
+  else if (s3 === 5) { const m = new Uint8Array(LNP.SETOBJ.sizeRmt); m.set(set); m[LNP.SETOBJ.rmt] = 0x7E; m[LNP.SETOBJ.rmt + 1] = 1; objs.set(LNP.OBJ_SETLIST, m); }   // (2.0 on: with its MIDI channels, as a unit has them)
   else objs.set(LNP.OBJ_SETLIST, set);
   // the rest of a unit, as BK_LIST names it (full backup): the settings, SLOOP's projects (empty), the preset banks
   // and the FM6 bank (empty), the SYN kits, the sample slots (empty)
@@ -273,7 +274,7 @@ function soundSide(dev) {
         reply(8, [x.engine, x.preset]); return true;
       }
       case 5: { const d = descOf(dev.sel, a[1], T[dev.sel].engine); reply(5, [a[0], a[1], d.fmt, ...v14(d.min), ...v14(d.max), ...v14(d.def), ...str(d.label), 0, ...d.names.flatMap(str)]); return true; }
-      case 10: reply(10, [a[0], 6, ...Array.from({ length: 6 }, (_, i) => str(`E${a[0]} PRESET ${i + 1}`)).flat(), ...str("OSC"), ...str("FLT")]); return true;
+      case 10: reply(10, [a[0], 6, ...Array.from({ length: 6 }, (_, i) => str((dev.presets && dev.presets[a[0]] || [])[i] || `E${a[0]} PRESET ${i + 1}`)).flat(), ...str("OSC"), ...str("FLT")]); return true;
       case 96: { const v = new Array(35).fill(0); v[31] = dev.show ? 1 : 0; v[34] = dev.playing ? 1 : 0; reply(96, [1, 35, ...v.flatMap((x) => u35enc(x))]); return true; }
       default: return false;
     }
@@ -302,7 +303,7 @@ export function makeMockDevice(opts = {}) {
     b[SONG5.dkit] = KITS.K0 + 2; b[TUNES.ROW] = 1; b[TUNES.SIG] = tuneSig(KITS.K0 + 2, v); b[L + SONG5.dkit] = KITS.K0;
     objs.set(TUNES.OBJ, tuneBytes([{ kit: KITS.K0 + 2, v }]));
   }
-  const dev = { objs, set54: opts.set54 ?? 127, playing: false, writes: 0, order: [], onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
+  const dev = { presets: opts.presets, objs, set54: opts.set54 ?? 127, playing: false, writes: 0, order: [], onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
   const sound = soundSide(dev);
   dev.send = (bytes) => {

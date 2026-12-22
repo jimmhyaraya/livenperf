@@ -3,8 +3,8 @@
 //   usb:  an FM-1 over USB-MIDI (Web MIDI with SysEx: Chrome / Edge on a computer, Chrome on Android)
 //   emu:  the LIVEnPERF emulator (docs/emu) in another tab of this site, by postMessage
 //   demo: a simulated FM-1 in this page (js/mock.js), with Jim's set
-import { Link, splitFrames } from "./proto.js?v=0a4f8ad6";
-import { makeMockDevice } from "./mock.js?v=0a4f8ad6";
+import { Link, splitFrames } from "./proto.js?v=9df2bc50";
+import { makeMockDevice } from "./mock.js?v=9df2bc50";
 
 export const hasWebMidi = () => typeof navigator !== "undefined" && !!navigator.requestMIDIAccess;
 // the FM-1's own names first; the generic USB names (what some systems call it) only when none of those answers
@@ -134,8 +134,8 @@ export function emuMidi(bytes) {
   return true;
 }
 
-export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false, engines, kits = false } = {}) {
-  const dev = makeMockDevice({ latency: 3, board, u2, s3, vel, engines, kits });
+export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false, engines, presets, kits = false } = {}) {
+  const dev = makeMockDevice({ latency: 3, board, u2, s3, vel, engines, presets, kits });
   const { link, rq } = linked((d) => dev.send(d), onPush);
   dev.onmessage = (d) => link.receive(d);
   globalThis.__lnpDemo = dev;                                    // (the tests look at the demo unit)
