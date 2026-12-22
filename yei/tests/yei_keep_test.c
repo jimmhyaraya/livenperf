@@ -5,7 +5,8 @@
  * played here on the engine of now; the hash of every sample must be 0.6.3's.
  * J-PRO: its 24, and 22 of them with up to eleven knobs and pads moved (a user's edits) by 0.6.3's own build.
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_keep_test tests/yei_keep_test.c -lm
- * The table: on 0.6.3's own tree with -DKEEP_WRITE=0,9,18.. (preset numbers), its output > tests/yei_keep_data.h */
+ * The table: on 0.6.3's own tree with -DKEEP_WRITE=0,9,18.. (preset numbers), its output > tests/yei_keep_data.h
+ * (-DKEEP_REHASH there: the hashes of the sounds already in the table, a line each, after a change of play()) */
 #define YEI_LEVEL_LIB 1
 #include "yei_level_test.c"
 typedef struct { uint16_t idx; uint32_t hash; int16_t p[P_COUNT]; } keep_t;
@@ -47,6 +48,8 @@ static uint32_t play(void)
         if (b == 0u || b == 1000u)
             for (k = 0; k < 4u; k++)
                 midi_in_q[mi_w++ % MQ] = (b ? 0x8008u : 0x9009u) | (uint32_t)N[k] << 16 | 100u << 24;
+        if (b == 500u)                                  /* (QA Y64-01: the MOD wheel, 90) */
+            midi_in_q[mi_w++ % MQ] = 0xB00Bu | 1u << 16 | 90u << 24;
         blk1(o);
         for (i = 0; i < CTL; i++)
             h = (h ^ (uint32_t)(mix_l[i] + wet[i])) * 16777619u, h = (h ^ (uint32_t)(mix_r[i] + wet[i])) * 16777619u;
@@ -108,6 +111,10 @@ int main(void)
             printf("%d%s", q[j], j + 1u < P_COUNT ? "," : "}},\n");
 #else
         child(K[i].idx, K[i].p, 0, &h);
+#ifdef KEEP_REHASH
+        printf("%u 0x%08X\n", K[i].idx, (unsigned)h);
+        continue;
+#endif
         if (h != K[i].hash)
             printf("yei keep: 0.6.3's preset %u: another sound   FAIL\n", K[i].idx + 1u), bad++;
 #endif
