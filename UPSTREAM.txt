@@ -801,6 +801,7 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.4, the Auditor's sound pass) audio.c audio_out_quiet (marked): its 10 s run only while no voice sounds (project.c
   audio_quiet): an automatic write no longer pauses a player's sound. lnp_stage.c lnp_as_late: the header's mark when
   one has waited over 10 s. tests/lnp_aq24.sh.
+- (2.4) ui_layers.c layer_title (marked): a message too long beside the layer's name is drawn in its place.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
