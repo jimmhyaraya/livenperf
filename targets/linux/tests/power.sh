@@ -14,7 +14,7 @@ s = struct.unpack('<%dh' % (len(b) // 2), b)
 q = [max(map(abs, s[i:i + 9600])) for i in range(9600 * 20, len(s) - 9600, 9600)]      # 0.1 s each, from the 2nd second
 assert q and min(q) > 200, 'load: FAIL a hole in the sound: %d' % min(q)
 d = open(sys.argv[2]).read().lower().replace(' ', '')
-assert d.count('992403') > 10 and d.count('b07603') > 5, 'load: FAIL the lights are not full'
+assert d.count('992403') > 10 and d.count('b3767f') > 5, 'load: FAIL the lights are not full'
 P
 mkdir -p "$O/sys/class/thermal/thermal_zone0" "$O/sys/devices/system/cpu/cpu0/cpufreq"
 echo 61000 > "$O/sys/class/thermal/thermal_zone0/temp"
