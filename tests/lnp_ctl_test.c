@@ -93,9 +93,22 @@ int main(void)
     /* the buttons by BUTTON MAP: HOME = CC 108; < = 90; KNOB BANK + FADER BANK = 92; FADER BANK alone: bank B */
     nout = 0;
     fm1_in.buttons = 1u << panel.btn[B_HOME], lnp_ctl_input();
-    CHECK(SENT(0xBF, 102 + B_HOME, 127), "HOME down");
+    CHECK(!nout, "HOME down: waits for SAVE (2.5, UX S7)");
+    fm1_ms += 101, lnp_ctl_input();
+    CHECK(SENT(0xBF, 102 + B_HOME, 127), "HOME down, 0.1 s later");
     fm1_in.buttons = 0, lnp_ctl_input();
     CHECK(SENT(0xBF, 102 + B_HOME, 0), "HOME up");
+    nout = 0, fm1_in.buttons = 1u << panel.btn[B_SAVE], lnp_ctl_input(), fm1_ms += 30;
+    fm1_in.buttons = 0, lnp_ctl_input();
+    CHECK(nout == 6u && SENT(0xBF, 102 + B_SAVE, 127, 0xBF, 102 + B_SAVE, 0), "SAVE tapped in 30 ms: down and up");
+    nout = 0, fm1_in.buttons = 1u << panel.btn[B_HOME], lnp_ctl_input(), fm1_ms += 50;
+    fm1_in.buttons |= 1u << panel.btn[B_SAVE], lnp_ctl_input(), fm1_ms += 500, lnp_ctl_input();
+    fm1_in.buttons = 1u << panel.btn[B_SAVE], lnp_ctl_input(), fm1_ms += 500, lnp_ctl_input();
+    fm1_in.buttons = 0, lnp_ctl_input();
+    CHECK(!nout, "both, let go before 2 s: nothing at the receiver (UX S7) (%u)", nout);
+    fm1_in.buttons = 1u << panel.btn[B_HOME], lnp_ctl_input(), fm1_ms += 101, lnp_ctl_input();
+    CHECK(SENT(0xBF, 102 + B_HOME, 127), "HOME alone after them: as before");
+    fm1_in.buttons = 0, lnp_ctl_input();
     fm1_in.buttons = 1u << SMK_BTN_LEFT, lnp_ctl_input();
     CHECK(SENT(0xBF, 90, 127), "< down");
     fm1_in.buttons = 1u << SMK_BTN_KNOB_BANK, lnp_ctl_input();
@@ -363,7 +376,7 @@ int main(void)
     CHECK(!lnp_ctl && !lnp_ctl_want && touched && !smk_pad_daw && !smk_master_hold && lnp_gd_eat, "SYNTH after 2 s");
     CHECK(SENT(0x80, 53, 0) && SENT(0x8F, 36, 0), "SYNTH: the key and the pad it held, their note-offs");
     CHECK(SENT(0xBF, 23, 0), "SYNTH: the pedal up");
-    CHECK(SENT(0xBF, 102 + B_HOME, 0) && SENT(0xBF, 102 + B_SAVE, 0), "SYNTH: HOME and SAVE up at the receiver");
+    CHECK(!SENT(0xBF, 102 + B_HOME) && !SENT(0xBF, 102 + B_SAVE), "SYNTH: the way out never at the receiver as HOME, SAVE (UX S7)");
     CHECK(SENT(0xE0, 0x00, 0x40) && SENT(0xB0, 1, 0), "SYNTH: the wheels back");
     CHECK(lnp_ctl_keys() == 0, "keys back to the synth");
     /* L-3: CONTROL again with MASTER at 0: the knobs' values kept */
@@ -385,6 +398,34 @@ int main(void)
     CHECK(SENT(0xB0, 123, 0) && SENT(0xB0, 121, 0) && SENT(0xE0, 0x00, 0x40) && SENT(0xB0, 1, 30), "2.5: the cable back: all let go, the wheels again");
     usb.resets++, fm1_ms += 10, nout = 0, lnp_ctl_poll();
     CHECK(SENT(0xB0, 123, 0), "2.5: a reset seen only by its count too");
+    /* UX S1: what was let go while the cable was out (FX, a pad, <, the pedal) let go at the receiver; what is still down, not */
+    fm1_in.pedal = 100, lnp_ctl_poll(), fm1_ms += 30, lnp_ctl_poll();
+    fm1_in.pedal = 900, lnp_ctl_poll(), fm1_ms += 30, lnp_ctl_poll();
+    extq[extw++] = (int32_t)(SMK_EXT_DAW + 8u) << 8 | 100, extq[extw++] = (int32_t)(SMK_EXT_DAW + 9u) << 8 | 100;
+    lnp_ctl_keys();
+    fm1_in.buttons = 1u << panel.btn[B_FX] | 1u << panel.btn[B_SCL] | 1u << SMK_BTN_LEFT, lnp_ctl_input();
+    usb.config = 0, fm1_ms += 10, lnp_ctl_poll();
+    fm1_in.buttons = 1u << panel.btn[B_SCL], lnp_ctl_input();
+    extq[extw++] = (int32_t)(SMK_EXT_DAW + 8u) << 8, lnp_ctl_keys();
+    fm1_in.pedal = 100, lnp_ctl_poll(), fm1_ms += 30, lnp_ctl_poll();
+    usb.config = 1, usb.resets++, fm1_ms += 10, nout = 0, lnp_ctl_poll();
+    CHECK(SENT(0xBF, 102 + B_FX, 0) && SENT(0xBF, 90, 0) && SENT(0xBF, 23, 0) && SENT(0x8F, 36, 0), "S1: let go meanwhile: said again");
+    CHECK(!SENT(0xBF, 102 + B_SCL, 0) && !SENT(0x8F, 37, 0), "S1: SEL, pad 2 still down: not let go");
+    fm1_in.buttons = 0, lnp_ctl_input(), extq[extw++] = (int32_t)(SMK_EXT_DAW + 9u) << 8, lnp_ctl_keys();
+    lnp_ctl_set(0);
+    /* UX S2: something not saved here, going in: said 2 s on the last line, a red dot by the title while it is so */
+    kit_edited = 1, lnp_ctl_set(1), ui.force = 1, lnp_ctl_draw();
+    CHECK(!strcmp(screen[7], "KIT NOT SAVED") && ui.msg_t == 2000u / UI_TICK_MS && dot, "S2: said (%s), the dot %d", screen[7], dot);
+    CHECK(!screen[6][0], "the way out not shown but at power-on (%s)", screen[6]);
+    ui.msg_t = 0, ui.force = 0, lnp_ctl_draw();
+    CHECK(!strncmp(screen[7], "FADERS", 6) && dot, "S2: 2 s: the faders' line again (%s), the dot stays", screen[7]);
+    kit_edited = 0, lnp_ctl_draw();
+    CHECK(!dot, "S2: saved: no dot");
+    /* CONTROL at power-on: the way out said 5 s */
+    lnp_ctl_set(0), fm1_ms = 300, lnp_ctl_set(1), lnp_ctl_draw();
+    CHECK(!strcmp(screen[6], "PATCH + PARA: SYNTH"), "power-on: the way out (%s)", screen[6]);
+    fm1_ms += 5000, lnp_ctl_draw();
+    CHECK(!screen[6][0], "5 s: gone (%s)", screen[6]);
     lnp_ctl_set(0);
 
     printf(fails ? "lnp_ctl: %d failures\n" : "lnp_ctl: ok\n", fails);

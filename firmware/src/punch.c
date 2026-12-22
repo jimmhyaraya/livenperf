@@ -50,7 +50,8 @@ static struct {
     uint8_t live;                 /* LIVEnPERF 2.4: a loop's first pass, begun on the division: what plays, live */
     int32_t fc, fcs;              /* LIVEnPERF 2.4: FREEZE: the halved lines' other half in the mix, Q15; its step out */
     uint32_t fin;                 /* LIVEnPERF 2.4: samples left of the reverb's sends coming back after FREEZE */
-} punch = {.req = -1, .cur = -1, .fg = 8192};
+    uint32_t gap;                 /* LIVEnPERF 2.5: the last sample a held loop kept off the ring (punch_past) */
+} punch = {.req = -1, .cur = -1, .fg = 8192, .gap = 0x80000000u};
 
 static int px_loop(int32_t fx) { return fx <= PX_STUT || fx == PX_LOOP8T; }   /* on the grid */
 static int px_replay(int32_t fx) { return fx <= PX_HALF || fx == PX_LOOP8T; } /* replays a span of the ring */
@@ -77,6 +78,9 @@ static void punch_start(int32_t fx)
     if (len < 64u)
         len = 64u;
     punch.len = len;
+    if (fx == PX_ECHO)                                  /* LIVEnPERF 2.5 (Auditor): ECHO's time, held as it was keyed (it
+                                                         * followed the BPM: the read point jumped, a click a step) */
+        punch.len = beat * 3u / 4u > PUNCH_N - 64u ? PUNCH_N - 64u : beat * 3u / 4u;
     punch.pre = 0;
     punch.live = 0;
     punch.start = punch.w;
@@ -154,6 +158,15 @@ static int punch_owns(int32_t fx, uint32_t w)
     if (fx == PX_REV)
         return d >= 1u && ((d + len - 1u) & (PUNCH_N - 1u)) < len;
     return d >= len && (d & (PUNCH_N - 1u)) < len;
+}
+
+/* LIVEnPERF 2.5 (Auditor): a loop held past PUNCH_N samples leaves its span of the ring unrecorded; a WOBBLE, FLANGER or
+ * OCT UP keyed just after it read that old sound as the last few ms (a click in, one out). 1: the past fx reads is not
+ * all the mix yet, it waits, dry (at most 2048 samples, 46 ms) */
+static int punch_past(int32_t fx)
+{
+    uint32_t reach = fx == PX_WOBBLE ? 1024u : fx == PX_FLANGE ? 512u : fx == PX_OCT ? PX_OCT_W : 0u;
+    return punch.w - punch.gap <= reach;
 }
 
 /* the kills: the SVF of dsp.c tsvf_lp with its high-pass out too (Butterworth: tsvf_coef reso 40, damping 5799
@@ -255,7 +268,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
 {
     uint32_t i;
     int32_t want = punch.req, pstep;
-    uint32_t beat, step, echo_d, binc, fdec;
+    uint32_t beat, step, binc, fdec, wait;
     static int32_t kl[CTL], kr[CTL];                    /* (static: the ISR stack is small) */
     tsvf_t c1, c2;
     if (punch.cur != PX_FREEZE) {                       /* (2.6) the mix's level, for FREEZE (every 4th sample) */
@@ -285,10 +298,9 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
     }
     if (punch.cur < 0 && want >= 0)
         punch_start(want);
+    wait = (uint32_t)punch_past(punch.cur);             /* (LIVEnPERF 2.5) */
     beat = beat_samples();                              /* per block: no divide per sample */
     step = beat / 4u ? beat / 4u : 1u;
-    echo_d = beat * 3u / 4u;
-    if (echo_d > PUNCH_N - 64u) echo_d = PUNCH_N - 64u;
     binc = 0xFFFFFFFFu / beat;                          /* a turn a beat */
     fdec = (32767u << 8) / (2u * beat);                 /* FADE OUT: to nothing in two beats */
     if (punch.cur == PX_GATE)
@@ -325,8 +337,12 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
         int32_t x = l[i], y = r[i], wl = x, wr = y, m = (x + y) >> 1;
         int32_t fx = punch.cur;
         uint32_t target = want == fx ? LNP_PUNCH_WET() : 0u;   /* (LIVEnPERF: PUNCH DEPTH, lnp_core.h) */
+        if (wait)
+            target = 0;
         if (!punch_owns(fx, punch.w))                   /* (a held loop keeps its material) */
             punch_ring[punch.w & (PUNCH_N - 1u)] = (int16_t)clamp(m >> 3, -32768, 32767);
+        else
+            punch.gap = punch.w;                        /* (LIVEnPERF 2.5: punch_past) */
         switch (fx) {
         case PX_LPF:
             wl = tsvf_lp(&c1, x >> 1, &punch.f1l, &punch.f2l) << 1;
@@ -448,7 +464,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             break;
         }
         case PX_ECHO: {
-            uint32_t d = echo_d;
+            uint32_t d = punch.len;
             int32_t e;
             e = (ring_raw(punch.w - d) * 18000) >> 12;  /* (x 8 after: no overflow on a hot mix) */
             if (punch.t < 512u)                         /* (LIVEnPERF 2.4: the feedback in over 512 samples, as FLANGER's:
@@ -481,7 +497,7 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
         l[i] = x + ((((wl - x) >> 3) * (punch.g >> 3)) >> 9);   /* (no 32-bit overflow) */
         r[i] = y + ((((wr - y) >> 3) * (punch.g >> 3)) >> 9);
         punch.w++;
-        punch.t++;
+        punch.t += !wait;                               /* (LIVEnPERF 2.5: FLANGER's feedback from 0 after it) */
         if (punch.g == 0 && want != fx)                 /* faded out: none until the next block, which starts the
                                                          * next one with its own set-up (kills, filters, gate:
                                                          * made per block); at most 31 samples dry */

@@ -186,28 +186,48 @@ static int32_t usb_out[2u * CTL];
  * picture does not follow the volume knob, even at 0 (2.4). The same soft knee as the output, no limiter state */
 static int16_t vis_tap[2u * CTL];
 static struct { int32_t dc[2], dce[2], lc[4], lce[4]; } uo;
-static void master_pre_usb(int32_t *l, int32_t *r)      /* (USB AUDIO = FULL: its own state) */
+/* LIVEnPERF 2.5 (Auditor): LOWCUT and OUTPUT MONO switched at once were a step of the output (LOWCUT let go: up to the
+ * lows' whole peak). Now each fades over OUT_XF samples (~12 ms): out_w, its share at the block's end (0 off .. OUT_XF
+ * on; -1: none yet), the same for the DAC and USB FULL. At rest: the same samples */
+#define OUT_XF_LOG2 9u
+#define OUT_XF (1 << OUT_XF_LOG2)
+static int16_t out_w[2] = {-1, -1};      /* LOWCUT, MONO */
+static inline int32_t out_mix(int32_t a, int32_t b, int32_t w) { return a + (int32_t)(((int64_t)(b - a) * w) >> OUT_XF_LOG2); }
+static int32_t out_fade(uint32_t k, uint32_t on, uint32_t n, int32_t *d)   /* the share before the block, its step in *d */
+{
+    int32_t to = on ? OUT_XF : 0, w = out_w[k] < 0 ? to : out_w[k];
+    *d = (to > w) - (to < w);
+    out_w[k] = (int16_t)clamp(w + *d * (int32_t)n, 0, OUT_XF);
+    return w;
+}
+static void master_pre_usb(int32_t *l, int32_t *r, int32_t w)   /* (USB AUDIO = FULL: its own state; w: LOWCUT's) */
 {
     *l = dc_block(*l, &uo.dc[0], &uo.dce[0]);
     *r = dc_block(*r, &uo.dc[1], &uo.dce[1]);
-    if (fx_lowcut) {
+    if (w) {
+        int32_t x = *l, y = *r;
         *l = lowcut1(*l, &uo.lc[0], &uo.lce[0]);
         *l = lowcut1(*l, &uo.lc[1], &uo.lce[1]);
         *r = lowcut1(*r, &uo.lc[2], &uo.lce[2]);
         *r = lowcut1(*r, &uo.lc[3], &uo.lce[3]);
+        if (w < OUT_XF)
+            *l = out_mix(x, *l, w), *r = out_mix(y, *r, w);
     }
 }
 
-/* the output stage before the limiter: the DC blocker, the low cut */
-static inline void master_pre(int32_t *l, int32_t *r)
+/* the output stage before the limiter: the DC blocker, the low cut (w: its share, out_w) */
+static inline void master_pre(int32_t *l, int32_t *r, int32_t w)
 {
     *l = dc_block(*l, &dc_l, &dce_l);
     *r = dc_block(*r, &dc_r, &dce_r);
-    if (fx_lowcut) {                  /* two one-pole high-passes, error feedback as dc_block (the */
+    if (w) {                          /* two one-pole high-passes, error feedback as dc_block (the */
+        int32_t x = *l, y = *r;
         *l = lowcut1(*l, &lc_l1, &lce[0]);          /* rounded step stopped at |x - lc| < 32: an offset) */
         *l = lowcut1(*l, &lc_l2, &lce[1]);
         *r = lowcut1(*r, &lc_r1, &lce[2]);
         *r = lowcut1(*r, &lc_r2, &lce[3]);
+        if (w < OUT_XF)                 /* (LIVEnPERF 2.5: fading in or out) */
+            *l = out_mix(x, *l, w), *r = out_mix(y, *r, w);
     }
 }
 
@@ -543,6 +563,8 @@ typedef struct {
     uint32_t ph;                        /* the sweep's phase */
     int32_t hp, lp1, lp2, dc, hold;     /* low cut (Q8), the two low-passes, DC blocker (Q8), CRUSH's held sample */
     int32_t px[PH_ST], py[PH_ST], fb;   /* PHASR: each stage's last input and output, the fed back */
+                                        /* (LIVEnPERF 2.5: SOFT .. FUZZ keep LEVEL in fb, PHASR .. CHOR FDBK in lp2 and
+                                         * DEPTH in lp1, each as the last block left it: ins_run, ins_swept) */
     int32_t ax;                         /* (LIVEnPERF 1.1) SOFT .. FUZZ: the shape's last input (ADAA) */
     int16_t line[IL_LEN];               /* FLANG / CHOR, at a quarter (headroom) */
 } ins_t;
@@ -624,6 +646,15 @@ static inline int32_t ins_adaa(uint32_t ty, int32_t x0, int32_t x1)
 
 static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a, 0, 127) >> 3); }   /* BITS 1..16 */
 
+/* LIVEnPERF 2.5 (Auditor): LEVEL, FDBK and FLANG's and CHOR's DEPTH were held for the block, a knob turned a step at its
+ * edge. Now LEVEL and FDBK glide as the track's LEVEL (mix_glide), ramped in the block, DEPTH at INS_DSTEP a block (all
+ * of it in 46 ms: the read points never jump). At rest: the same samples */
+#define INS_DSTEP 1024                  /* DEPTH, Q9 */
+static inline void ins_rmp(pe_rmp_t *r, int32_t *was, int32_t v)
+{
+    int32_t a = *was < 0 ? v : *was;    /* (-1: just started) */
+    pe_rmp(r, a, *was = mix_glide(a, v));
+}
 /* SOFT .. FUZZ: low cut -> DRIVE -> shape -> TONE -> LEVEL -> DC blocker; CRUSH: held sample -> bits -> LPF. The state
  * in locals for the block (b may alias it as far as the compiler knows: no load / store a sample), written back */
 static __attribute__((noinline)) void ins_drive(ins_t *s, const int16_t *p, int32_t *b, uint32_t n, int32_t tw)
@@ -656,7 +687,9 @@ static __attribute__((noinline)) void ins_drive(ins_t *s, const int16_t *p, int3
         s->hold = hd;
     } else {
         uint32_t k = (uint32_t)ins_lpk(p[P_IB]);
-        int32_t lvl = LEVEL_Q12[p[P_IC] & 127], hp = s->hp, dc = s->dc, ax = s->ax;
+        int32_t hp = s->hp, dc = s->dc, ax = s->ax;
+        pe_rmp_t rl;
+        ins_rmp(&rl, &s->fb, LEVEL_Q12[p[P_IC] & 127]);
         for (i = 0; i < n; i++) {
             x = b[i];
             w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
@@ -671,7 +704,7 @@ static __attribute__((noinline)) void ins_drive(ins_t *s, const int16_t *p, int3
             v = mulq16(y - lp2, k);
             y = v + lp2;
             lp2 = y + v;
-            y = (((y + 8) >> 4) * lvl) >> 12;           /* LEVEL */
+            y = (((y + 8) >> 4) * pe_rmp_next(&rl)) >> 12;   /* LEVEL */
             dc += ((y << 8) - dc) >> 9;                 /* DC blocker, ~14 Hz (FUZZ's lopsided halves) */
             b[i] = ins_mix(x, y - (dc >> 8), w);
         }
@@ -689,15 +722,20 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
 {
     uint32_t i, inc = LFO_INC[clamp(p[P_IA], 0, 127)] / CTL, dep = (uint32_t)clamp(p[P_IB], 0, 127);
     int32_t c = clamp(p[P_IC], 0, 127), w = s->w, dc = s->dc;
+    pe_rmp_t rf, rd;                                    /* (LIVEnPERF 2.5) FDBK, DEPTH */
+    int32_t d1 = (int32_t)dep << 9, d0 = s->lp2 < 0 ? d1 : s->lp1;
+    s->lp1 = d0 + clamp(d1 - d0, -INS_DSTEP, INS_DSTEP);
+    pe_rmp(&rd, d0, s->lp1);
+    ins_rmp(&rf, &s->lp2, c * (s->type == IT_PHASER ? 180 : s->type == IT_CHORUS ? 103 : 219));   /* 0 .. 0.7, 0.4, 0.85, Q15 */
     if (s->type == IT_PHASER) {                         /* the coefficients a block at a time (at its middle) */
         uint32_t tr = ins_tri(s->ph + (n >> 1) * inc), q = 32768u + (uint32_t)(((int32_t)tr - 32768) * (int32_t)dep / 127);
         int32_t a = PH_A[q >> 11] + (((PH_A[(q >> 11) + 1u] - PH_A[q >> 11]) * (int32_t)(q & 2047u)) >> 11);
-        int32_t fbk = c * 180, fb = s->fb;              /* 0 .. 0.7, Q15 */
+        int32_t fb = s->fb;
         int32_t x0 = s->px[0], x1 = s->px[1], x2 = s->px[2], x3 = s->px[3];
         int32_t y0 = s->py[0], y1 = s->py[1], y2 = s->py[2], y3 = s->py[3];
         _Static_assert(PH_ST == 4u, "ins_swept: four all-pass stages");
         for (i = 0; i < n; i++) {
-            int32_t x = b[i], u = clamp((x + 4) >> 3, -16383, 16383) + ((fb * fbk + 16384) >> 15), y;
+            int32_t x = b[i], u = clamp((x + 4) >> 3, -16383, 16383) + ((fb * pe_rmp_next(&rf) + 16384) >> 15), y;
             w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
             /* y = a (u - y1) + u1, four times */
             y = clamp(x0 + ((a * (u - y0) + 8192) >> 14), -65535, 65535), x0 = u, y0 = y, u = y;
@@ -714,20 +752,20 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
         s->fb = fb;
         s->ph += n * inc;
     } else {
-        int32_t chorus = s->type == IT_CHORUS, fbk = c * (chorus ? 103 : 219);   /* 0 .. 0.4 / 0 .. 0.85, Q15 */
-        uint32_t dq = dep * 516u, ph = s->ph, wp = s->wp; /* DEPTH, Q16 */
+        int32_t chorus = s->type == IT_CHORUS;
+        uint32_t ph = s->ph, wp = s->wp;
         int32_t lr = s->hold;                           /* LIVEnPERF 2.4 (Auditor): into the empty line over 256 samples
                                                          * (at once, the first echo was a step) */
         int16_t *line = s->line;
         for (i = 0; i < n; i++, ph += inc) {
-            int32_t x = b[i], r0, r1, v, fr;
+            int32_t x = b[i], r0, r1, v, fr, dp = pe_rmp_next(&rd);   /* (dp: DEPTH, Q9) */
             uint32_t d;                                 /* the delay, Q16 samples */
             w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
             if (chorus) {
-                d = (uint32_t)((140 << 16) + ((osc_sine(ph) * (int32_t)dep * 50) >> 5));   /* 3.2 +- 2.3 ms */
+                d = (uint32_t)((140 << 16) + (int32_t)(((int64_t)(osc_sine(ph) * 50) * dp) >> 14));   /* 3.2 +- 2.3 ms */
             } else {
                 uint32_t tr = ins_tri(ph), sw = (tr * tr) >> 16;   /* longer near the short end */
-                d = (11u << 16) + 209u * (((sw >> 1) * dq) >> 15);  /* 0.25 .. 5 ms */
+                d = (11u << 16) + 209u * (((sw >> 1) * ((uint32_t)dp * 129u >> 7)) >> 15);  /* 0.25 .. 5 ms */
             }
             r0 = (int32_t)(wp - (d >> 16)) & (int32_t)(IL_LEN - 1u);
             r1 = (r0 - 1) & (int32_t)(IL_LEN - 1u);
@@ -736,7 +774,7 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
             x >>= 2;
             if (lr < 256)
                 x = (int32_t)((int64_t)x * lr++ >> 8);
-            line[wp] = (int16_t)clamp(x + softclip(mulq15(v, fbk)), -32767, 32767);
+            line[wp] = (int16_t)clamp(x + softclip(mulq15(v, pe_rmp_next(&rf))), -32767, 32767);
             wp = (wp + 1u) & (IL_LEN - 1u);
             v <<= 1;                                    /* (v: at a quarter) */
             dc += ((v << 8) - dc) >> 9;                 /* DC blocker (the line's clip on a loud lopsided wave) */
@@ -763,6 +801,7 @@ static __attribute__((noinline)) int ins_run(ins_t *s, const int16_t *p, int32_t
             return 0;                                   /* dry: bit for bit */
         memset(s, 0, sizeof *s);                        /* starting: no stale line or filter */
         s->type = (uint8_t)ty;
+        *(ty >= IT_PHASER ? &s->lp2 : &s->fb) = -1;     /* (LIVEnPERF 2.5: ins_rmp starts at the knobs) */
     }
     if (s->type >= IT_PHASER)
         ins_swept(s, p, b, n, tw);
@@ -991,13 +1030,45 @@ static void dust_process(int32_t *l, int32_t *r, uint32_t n)
     }
 }
 
+/* LIVEnPERF 2.5 (Auditor): with the FILTER on, a mix past +-140000 (layers, the drums over them) was clipped here; the
+ * limiter alone brings it down clean. Now such a block runs scaled down by 1 << djf_sh (its states too), up to
+ * +-1120000, back up once they fit twice over. Not always at half as tflt_run: 6 dB more noise, up to 18 dB on a quiet
+ * high-passed mix. A mix within the room: the same samples */
+#define DJF_ROOM 140000
+static uint8_t djf_sh;
 static void djf_process(int32_t *l, int32_t *r, uint32_t n)
 {
     tsvf_t c;
-    if (!djf_block(&djf, song.g[G_FILT], &c, 40))
+    uint32_t i, sh = djf_sh;
+    int32_t pk = 0, zk = 0, a;
+    if (!djf_block(&djf, song.g[G_FILT], &c, 40)) {
+        djf_sh = 0;
         return;
+    }
+    for (i = 0; i < n; i++) {
+        a = l[i] < 0 ? -l[i] : l[i], pk = a > pk ? a : pk;
+        a = r[i] < 0 ? -r[i] : r[i], pk = a > pk ? a : pk;
+    }
+    for (i = 0; i < 4u; i++)
+        a = djf.z[i >> 1][i & 1u], a = a < 0 ? -a : a, zk = a > zk ? a : zk;
+    while (sh < 3u && (pk >> sh) > DJF_ROOM)
+        sh++;
+    if (sh == djf_sh && sh && (pk >> sh) < DJF_ROOM / 4 && zk < DJF_ROOM / 4)
+        sh--;
+    if (sh != djf_sh)                                   /* (the states with it) */
+        for (i = 0; i < 4u; i++) {
+            int32_t *z = &djf.z[i >> 1][i & 1u];
+            *z = sh < djf_sh ? *z * 2 : *z >> (sh - djf_sh);
+        }
+    djf_sh = (uint8_t)sh;
+    if (sh)
+        for (i = 0; i < n; i++)
+            l[i] >>= sh, r[i] >>= sh;
     djf_run(&djf, &c, l, n, 0);
     djf_run(&djf, &c, r, n, 1);
+    if (sh)
+        for (i = 0; i < n; i++)
+            l[i] *= 1 << sh, r[i] *= 1 << sh;
 }
 
 #include "punch.c"            /* PUNCH-IN FX on the whole mix (FX held + a white key) */
@@ -1374,7 +1445,7 @@ static void mix_block(int32_t *out, uint32_t n)
     uint32_t i, c1;
     int32_t m0, m1, u0, u1, *mix_l = acc[0].l, *mix_r = acc[0].r;
     uint8_t mute;                                       /* (LIVEnPERF 2.2) lnp_mute, read once */
-    static uint8_t usb_mute_was;
+    static int16_t mute_g = 4096;                       /* LIVEnPERF 2.5: the MUTE's gain at the block's end */
     for (i = 0; i < n; i++)
         acc[0].l[i] = acc[0].r[i] = acc[0].sc[i] = acc[0].sd[i] = acc[0].sr[i] = 0;
     {   /* REV / ECHO THROW (2.6): the sends glide to full and back over ~12 ms (17 blocks); set before the hand-off:
@@ -1424,24 +1495,33 @@ static void mix_block(int32_t *out, uint32_t n)
     punch_process(mix_l, mix_r, n);
     djf_process(mix_l, mix_r, n);
     mute = lnp_mute;                                    /* (LIVEnPERF 2.2: read once, for MASTER and USB alike) */
-    m1 = mute ? 0 : (int32_t)song.master_q12;
+    m1 = (int32_t)song.master_q12;
     m0 = master_cur < 0 ? m1 : master_cur;
     master_cur = m1;
-    u1 = mute ? 0 : 4096;                               /* LIVEnPERF 2.2: USB AUDIO = FULL's MUTE ramped as the MASTER's */
-    u0 = usb_mute_was ? 0 : 4096;                       /* (it was a step: tests/lnp_ramp_test.c) */
-    usb_mute_was = mute;
+    u0 = mute_g;                                        /* LIVEnPERF 2.2: USB AUDIO = FULL's MUTE ramped as the MASTER's */
+    u1 = mute_g = (int16_t)clamp(u0 + (mute ? -512 : 512), 0, 4096);   /* LIVEnPERF 2.5 (Auditor): over 8 blocks, as a
+                                                         * track's MUTE (one block was a tick on a bass) */
+    m0 = (m0 * u0) >> 12, m1 = (m1 * u1) >> 12;         /* (at rest: x 1, or 0) */
     if (n > CTL)
         n = CTL;                                        /* (the buffers' size) */
     {
         static int32_t ol[CTL], orr[CTL], ul[CTL], ur[CTL];
         static uint8_t usb_was;
+        int32_t dcw, dmw, cw = out_fade(0, fx_lowcut, n, &dcw), mw = out_fade(1, fx_mono, n, &dmw);   /* (LIVEnPERF 2.5) */
+        if (!cw && dcw) {                               /* LOWCUT coming on: from rest, not where it stopped */
+            lc_l1 = lc_l2 = lc_r1 = lc_r2 = 0;
+            memset(lce, 0, sizeof lce), memset(uo.lc, 0, sizeof uo.lc), memset(uo.lce, 0, sizeof uo.lce);
+        }
         for (i = 0; i < n; i++) {
             int32_t m = m0 + (((m1 - m0) * (int32_t)i) >> CTL_LOG2);
             ol[i] = MULQ12R(mix_l[i], m, 2);           /* (#4: rounded; (x >> 2) * m >> 10 floored to 4 LSB) */
             orr[i] = MULQ12R(mix_r[i], m, 2);
-            master_pre(&ol[i], &orr[i]);
-            if (fx_mono)
-                ol[i] = orr[i] = (ol[i] + orr[i]) >> 1;
+            cw += dcw, mw += dmw;
+            master_pre(&ol[i], &orr[i], cw);
+            if (mw) {
+                int32_t mid = (ol[i] + orr[i]) >> 1;
+                ol[i] = out_mix(ol[i], mid, mw), orr[i] = out_mix(orr[i], mid, mw);
+            }
             if ((i & 1u)) {                             /* the visualiser: every other sample, as audio.c reads it */
                 vis_tap[2u * i] = (int16_t)knee(mix_l[i]);
                 vis_tap[2u * i + 1u] = (int16_t)knee(mix_r[i]);
@@ -1452,9 +1532,11 @@ static void mix_block(int32_t *out, uint32_t n)
                     int32_t u = u0 + (((u1 - u0) * (int32_t)i) >> CTL_LOG2);
                     ul[i] = MULQ12R(ul[i], u, 2), ur[i] = MULQ12R(ur[i], u, 2);
                 }
-                master_pre_usb(&ul[i], &ur[i]);
-                if (fx_mono)
-                    ul[i] = ur[i] = (ul[i] + ur[i]) >> 1;
+                master_pre_usb(&ul[i], &ur[i], cw);
+                if (mw) {
+                    int32_t mid = (ul[i] + ur[i]) >> 1;
+                    ul[i] = out_mix(ul[i], mid, mw), ur[i] = out_mix(ur[i], mid, mw);
+                }
             }
         }
         lim_block(&lim_dac, ol, orr, n);

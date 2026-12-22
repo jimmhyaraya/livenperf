@@ -114,6 +114,50 @@ static int32_t pd_wave(const pd_t *b, uint32_t ph)
     return pd_cos(pd);
 }
 
+/* LIVEnPERF 2.5 (the Auditor's sound pass): the bend followed ENV / LFO / the aftertouch once a block (0.73 ms), a step
+ * in the wave: a tic on a release and on a note repeated, grain in an attack. Now the break points and the slopes go
+ * from the last block's (a) to this one's (b) sample by sample, i = 1 .. CTL. A slope between two is never under the
+ * true one (1 / x is convex), so held at the break's phase (pd_seg) the wave has no step there however far the bend
+ * goes; it is at most twice over (DCW 0 to full in one block): Q15, 32 bits, for a phase within its segment. DSIN's
+ * second slope has no bound (its length goes to 0): a divide, in that part only */
+static inline uint32_t pd_lerp(uint32_t a, uint32_t b, int32_t i)
+{
+    return a + (uint32_t)(((int32_t)(b - a) * i) >> CTL_LOG2);
+}
+static inline uint32_t pd_seg(uint32_t ph, uint32_t ka, uint32_t kb, int32_t i, uint32_t top)
+{
+    ph = (ph * (pd_lerp(ka, kb, i) >> 1)) >> 15;
+    return ph < top ? ph : top;
+}
+static inline __attribute__((always_inline)) int32_t pd_glide(const pd_t *a, const pd_t *b, uint32_t ph, int32_t i)
+{
+    uint32_t w = b->w, pd = 65535u, x, pk;
+    if (w > 4u) {                                            /* RESONANCE */
+        pd_t c;
+        c.w = w, c.x = 0, c.rez = pd_lerp(a->rez, b->rez, i);
+        return pd_wave(&c, ph);
+    }
+    x = pk = pd_lerp(a->x, b->x, i);
+    if (w == 4u)
+        pk = pd_lerp(a->peak, b->peak, i);
+    if (ph < pk)                                             /* up to the (first) break */
+        pd = pd_seg(ph, a->k0, b->k0, i, w == 2u || w == 3u ? 65535u : 32768u);
+    else if (w == 3u)                                        /* DOUBLE SINE */
+        pd = (ph - x) * 65535u / (x < 65535u ? 65535u - x : 1u);
+    else if (w == 1u && ph < 32768u)                         /* SQUARE */
+        pd = 32768u;
+    else if (w == 0u || (w == 1u && ph < 32768u + x) || (w == 4u && ph < x))   /* SAW, SQUARE, SAW-PULSE */
+        pd = 32768u + pd_seg(ph - (w == 1u ? 32768u : pk), a->k1, b->k1, i, 32767u);
+    return pd_cos(pd);
+}
+static void pd_pair(pd_t *b1, pd_t *b2, uint32_t w1, uint32_t w2, uint32_t dcw)
+{
+    pd_setup(b1, w1, dcw);
+    *b2 = *b1;
+    if (w2)                                                  /* WAVE2 (every other cycle) */
+        pd_setup(b2, w2 - 1u, dcw);
+}
+
 /* FOLD (LIVEnPERF 0.6, from Felucca-Engines eng_phase.c 04ffe90..9a304aa, MIT, Leo Kuroshita): a sine wavefolder
  * on the voice in the 8th slot (E7, empty before: 0 = off, the sound as it was). Ported as it is upstream */
 /* s[4] at FOLD 0: the last block had no fold (phase_render: a FOLD going on or off crossfades a block) */
@@ -125,9 +169,12 @@ static void phase_note_on(track_t *t, voice_t *v)
     v->ph[2] = 0;
     v->s[0] = 0;                 /* WAVE / WAVE2 toggle, line 1 */
     v->s[1] = 0;                 /* line 2 */
-    v->s[4] = t->p[P_E7] > 0 ? 0 : PD_UNFOLDED;   /* FOLD's DC blocker (only FOLD > 0 reads them; kept on a */
-    v->s[5] = 0;                                   /* retrigger: .keep) */
+    if (v->env || v->env_out)    /* (LIVEnPERF 2.5) still sounding: FOLD's blocker and the bend go on as they are */
+        return;
+    v->s[4] = t->p[P_E7] > 0 ? 0 : PD_UNFOLDED;   /* FOLD's DC blocker (only FOLD > 0 reads them) */
+    v->s[5] = 0;
     v->s[6] = 163;               /* FOLD's last gain (phase_xfade): FOLD 1's, PD_FOLD_G0, until a folded block */
+    v->s[7] = -1;                /* (LIVEnPERF 2.5) the last block's bend (phase_bend), -1: none yet, a new note */
 }
 
 /* FOLD's gain (Q8) for a block: 0.64x at FOLD 1 (sin(pi/2 x) then has a small-signal gain of 1: a soft saturation),
@@ -143,30 +190,43 @@ static inline uint32_t pd_fold_gain(uint32_t fold, uint32_t inc)
     return PD_FOLD_G0 + (ext >> 4);
 }
 
+/* this block's bend (0 .. 56000); was: the last one's (LIVEnPERF 2.5), or this one's: a new note, a move too small to
+ * hear as a step (8: under -55 dB). A voice given up fades out with the bend it has */
+static __attribute__((noinline)) uint32_t phase_bend(track_t *t, voice_t *v, const vmod_t *m, uint32_t *was)
+{
+    int32_t depth = (t->p[P_E2] << 8) + m->cutoff + mulq15(m->envq15, t->p[P_E3] * 256), s7 = v->s[7];
+    uint32_t dcw;
+    depth = clamp(depth + (m->shape - (64 << 8)), 0, 127 << 8);
+    dcw = (uint32_t)depth * 65535u / (127u << 8);
+    dcw = (dcw * 56000u) >> 16;                              /* the classic range of the bend */
+    if (v->stage == 4u && s7 >= 0)
+        dcw = (uint32_t)s7;
+    *was = s7 >= 0 && dcw - (uint32_t)s7 + 8u > 16u ? (uint32_t)s7 : dcw;
+    v->s[7] = (int32_t)dcw;
+    return dcw;
+}
+
 /* the loop: fg 0 (a constant: phase_render's loop, the code as it always was), fg > 0 the fold gain (phase_render_f's
- * own copy: the loop without FOLD gains nothing) */
+ * own copy: the loop without FOLD gains nothing). was == dcw (a constant too): the bend stands still */
 static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t *v, int32_t *out, uint32_t n,
-                                                            const vmod_t *m, uint32_t fg)
+                                                            const vmod_t *m, uint32_t fg, uint32_t was, uint32_t dcw)
 {
     const int16_t *p = t->p;
     uint32_t w1 = (uint32_t)p[P_E0] & 7u, w2 = (uint32_t)p[P_E1], i;
-    int32_t depth = (p[P_E2] << 8) + m->cutoff + mulq15(m->envq15, p[P_E3] * 256);
-    uint32_t dcw, inc = m->inc, inc2;
+    uint32_t inc = m->inc, inc2, mv = was != dcw;
     int32_t det = p[P_E4], line2 = det != 0 || p[P_E5], ring = p[P_E5], sub = p[P_E6] * 200;
     int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100;   /* (cents_inc(), written out: the host
                                                                  * compiler makes the loop slower with it) */
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
     int32_t tg0 = v->s[0], tg1 = v->s[1];                    /* WAVE / WAVE2 toggles */
     int32_t fx1 = fg ? v->s[4] : 0, fhp = fg ? v->s[5] : 0;  /* FOLD's DC blocker: the last fold, its output */
-    pd_t b1, b2;
+    pd_t b1, b2, a1, a2;                                     /* a1, a2: as the last block left them (pd_glide) */
     int32_t js[2][2];
-    depth = clamp(depth + (m->shape - (64 << 8)), 0, 127 << 8);
-    dcw = (uint32_t)depth * 65535u / (127u << 8);
-    dcw = (dcw * 56000u) >> 16;                              /* the classic range of the bend */
     inc2 = pitch_inc(clamp(m->pitch16 + d16, 0, 2047));
     inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000));
-    pd_setup(&b1, w1, dcw);
-    pd_setup(&b2, w2 ? w2 - 1u : w1, dcw);                   /* WAVE2 (every other cycle) */
+    pd_pair(&b1, &b2, w1, w2, dcw);
+    if (mv)
+        pd_pair(&a1, &a2, w1, w2, was);
     /* (LIVEnPERF 1.1, Jim 2026-12-11: antialiasing) a cycle's end and the next one's start differ (RESO SAW's window,
      * WAVE2 another wave): the step at the wrap, polyBLEP-smoothed (dsp.c blep). js[a][b]: b's start - a's end, /2 */
     js[0][0] = (pd_wave(&b1, 0) - pd_wave(&b1, 65535u)) >> 1;
@@ -176,7 +236,8 @@ static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t
     for (i = 0; i < n; i++) {
         uint32_t old = ph0;
         int32_t s;
-        s = pd_wave(tg0 ? &b2 : &b1, ph0 >> 16);
+        s = mv ? pd_glide(tg0 ? &a2 : &a1, tg0 ? &b2 : &b1, ph0 >> 16, (int32_t)i + 1)
+               : pd_wave(tg0 ? &b2 : &b1, ph0 >> 16);
         if (ph0 < inc)                                       /* just after the wrap: from the other wave to this */
             s += (blep(ph0, inc) * js[tg0 ^ 1][tg0]) >> 15;
         else if (ph0 > ~inc)                                 /* just before it: from this one to the other */
@@ -186,7 +247,8 @@ static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t
             tg0 ^= 1;
         if (line2) {
             uint32_t old2 = ph1;
-            int32_t s2 = pd_wave(tg1 ? &b2 : &b1, ph1 >> 16);
+            int32_t s2 = mv ? pd_glide(tg1 ? &a2 : &a1, tg1 ? &b2 : &b1, ph1 >> 16, (int32_t)i + 1)
+                            : pd_wave(tg1 ? &b2 : &b1, ph1 >> 16);
             if (ph1 < inc2)
                 s2 += (blep(ph1, inc2) * js[tg1 ^ 1][tg1]) >> 15;
             else if (ph1 > ~inc2)
@@ -223,15 +285,29 @@ static inline __attribute__((always_inline)) void phase_loop(track_t *t, voice_t
         v->s[6] = (int32_t)fg;
     }
 }
-/* (LIVEnPERF: the loop twice in flash, not three times: unfolded, and folded at a gain fg) */
+/* (LIVEnPERF: the loop twice in flash, not three times: unfolded, and folded at a gain fg; 2.5: a third while the bend
+ * moves, folded or not, so that a still one costs what it did) */
+static __attribute__((noinline)) void phase_glide(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m,
+                                                  uint32_t fg, uint32_t was, uint32_t dcw)
+{
+    phase_loop(t, v, out, n, m, fg, was, dcw);
+}
 static __attribute__((noinline)) void phase_plain(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
-    phase_loop(t, v, out, n, m, 0);
+    uint32_t was, dcw = phase_bend(t, v, m, &was);
+    if (was != dcw)
+        phase_glide(t, v, out, n, m, 0, was, dcw);
+    else
+        phase_loop(t, v, out, n, m, 0, dcw, dcw);
 }
 static __attribute__((noinline)) void phase_fold(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m,
                                                  uint32_t fg)
 {
-    phase_loop(t, v, out, n, m, fg);
+    uint32_t was, dcw = phase_bend(t, v, m, &was);
+    if (was != dcw)
+        phase_glide(t, v, out, n, m, fg, was, dcw);
+    else
+        phase_loop(t, v, out, n, m, fg, dcw, dcw);
 }
 static void phase_render_f(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
@@ -247,7 +323,7 @@ static __attribute__((noinline)) void phase_xfade(track_t *t, voice_t *v, int32_
                                                   uint32_t on)
 {
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2], i;
-    int32_t tg0 = v->s[0], tg1 = v->s[1], k;
+    int32_t tg0 = v->s[0], tg1 = v->s[1], s7 = v->s[7], k;
     int32_t *pd_xa = pd_x[(uint32_t)(t - trk) % NPART][0], *pd_xb = pd_x[(uint32_t)(t - trk) % NPART][1];
     if (n > CTL)
         n = CTL;
@@ -259,6 +335,7 @@ static __attribute__((noinline)) void phase_xfade(track_t *t, voice_t *v, int32_
     v->ph[2] = ph2;
     v->s[0] = tg0;
     v->s[1] = tg1;
+    v->s[7] = s7;
     if (on) {
         v->s[4] = v->s[5] = 0;
         phase_render_f(t, v, pd_xb, n, m);
@@ -279,7 +356,7 @@ static __attribute__((noinline)) void phase_xfade(track_t *t, voice_t *v, int32_
 static __attribute__((noinline)) void phase_move(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2], i;
-    int32_t tg0 = v->s[0], tg1 = v->s[1], s4 = v->s[4], s5 = v->s[5], k;
+    int32_t tg0 = v->s[0], tg1 = v->s[1], s4 = v->s[4], s5 = v->s[5], s7 = v->s[7], k;
     int32_t *xa = pd_x[(uint32_t)(t - trk) % NPART][0], *xb = pd_x[(uint32_t)(t - trk) % NPART][1];
     int16_t pn[8];
     vmod_t m0 = *m;                                               /* (the ENV / LFO amounts as they were, voice.c) */
@@ -297,7 +374,7 @@ static __attribute__((noinline)) void phase_move(track_t *t, voice_t *v, int32_t
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = pn[i];
     v->ph[0] = ph0, v->ph[1] = ph1, v->ph[2] = ph2;               /* this block's, from the same phases */
-    v->s[0] = tg0, v->s[1] = tg1, v->s[4] = s4, v->s[5] = s5;
+    v->s[0] = tg0, v->s[1] = tg1, v->s[4] = s4, v->s[5] = s5, v->s[7] = s7;
     if (t->p[P_E7] > 0)
         phase_render_f(t, v, xb, n, m);
     else

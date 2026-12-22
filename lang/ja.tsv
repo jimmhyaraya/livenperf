@@ -728,3 +728,5 @@ AGAIN: CLEAR, %d BANK	もう一度: クリア (%1バンク)	?
 AUTO SAVE FAILED	自動保存失敗	?
 PREVIEW NOT IN THE BANK	試聴中のプリセットは未保存	?
 EDITS GO TO THE COPY	変更はコピーに移ります	?
+AGAIN: STORE, %d BANKS	もう一度: 保存 (%1バンク)	?
+AGAIN: STORE, %d BANK	もう一度: 保存 (%1バンク)	?

@@ -73,6 +73,10 @@ int main(void)
             lnp_ctl_want = (uint8_t)(a != 0);
             lnp_ctl_set(a);
             break;
+        case 'u':                                        /* (2.5) the cable: 1 in (a reset with it), 0 out */
+            sscanf(line + 1, "%u", &a);
+            usb.config = (uint8_t)(a != 0), usb.resets += a != 0;
+            break;
         case 'k':
             sscanf(line + 1, "%x", &a);
             fm1_in.notes = a;

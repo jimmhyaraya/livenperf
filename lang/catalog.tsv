@@ -728,3 +728,5 @@ AGAIN: CLEAR, %d BANK	1:466	the user's kits (2.5)
 AUTO SAVE FAILED	1:466	the user's kits (2.5)
 PREVIEW NOT IN THE BANK	1:466	white message bar, one line, centred
 EDITS GO TO THE COPY	1:460	the user's kits (2.5)
+AGAIN: STORE, %d BANKS	1:466	white message bar, one line, centred
+AGAIN: STORE, %d BANK	1:466	white message bar, one line, centred

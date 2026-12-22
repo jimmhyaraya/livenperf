@@ -586,7 +586,7 @@ UI_SMALL static void lnp_graph_pat(void)
     if (play >= w0 && play < w0 + LNP_PRW)               /* the step playing */
         cv_rect(14 + (int32_t)(play - w0) * 7 + 3, y0 - 2, 1, (int32_t)H + 4, C_WHITE);
     if (arp_prec)
-        cv_text(14, 92, &FONT_S, "OCT- REST  OCT+ TIE", C_DIM);
+        cv_text(14, 92, &FONT_S, lnp_bw("OCT- REST  OCT+ TIE"), C_DIM);
     else if (TSEL->p[P_AMODE] != AM_PAT)
         cv_text(14, 92, &FONT_S, lnp_bw("MODE PAT (KNOB 2) PLAYS THEM"), C_DIM);
     else if (!n)
@@ -1142,7 +1142,7 @@ UI_SMALL static void lnp_graph_scn(uint32_t g) /* the scenes: tracks 1..3's soun
             break;                                   /* (0.7: the parts hidden, no NEW) */
         if (sc == n) {
             cv_text(8, y, &FONT_S, "+", C_GRAY);
-            cv_text(20, y, &FONT_S, sel ? "NEW (SAVE)" : "NEW", sel ? C_WHITE : C_DIM);
+            cv_text(20, y, &FONT_S, sel ? lnp_bw("NEW (SAVE)") : "NEW", sel ? C_WHITE : C_DIM);
             break;
         }
         if (!lnp_parts_on)
@@ -1346,7 +1346,7 @@ UI_SMALL static void lnp_cols_grv(void)    /* (2.3) KNOB 1 the bank's drums (OFF
     if (a) {                                             /* (STORE, CLEAR: into / of which USER) */
         val[0] = (char)('1' + lnp_gst % LNP_UGR), val[1] = 0;   /* (UX 2.3: "USER 1" + a unit cut to "USER F": the
                                                           * number as the value, FULL / FREE whole) */
-        draw_column(1, "USER", val, lnp_ugr(lnp_gst % LNP_UGR) ? "FULL" : "FREE", VAL(1u), -1, ICON_AUTO);
+        draw_column(1, "USER", val, lnp_ugr(lnp_gst % LNP_UGR) ? "FULL" : lnp_ugr_in(lnp_gst % LNP_UGR, LNP_NONE) ? "USED" : "FREE", VAL(1u), -1, ICON_AUTO);
     } else {
         draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
     }
@@ -2449,9 +2449,10 @@ UI_SMALL static void lnp_brw_act(uint32_t a)             /* SAVE on BROWSE: KNOB
         }
         up_ui(2u, k);
         if (up_used(k)) {
-            lnp_bun_take();                              /* (1.4.3: saved, kept) */
-            TSEL->user = (uint16_t)(k + 1u);             /* (1.4.4, QA VB-16) the track plays it now: its row marked, */
-            lnp_bnew = 0, lnp_btype = 2;                 /* its NAME seen on STAGE (as STORE, VIBE's v_page.c) */
+            lnp_bun_tried();                             /* (2.5, QA Web G-2: its row only heard, as any other: HOME gives
+                                                          * the bank's preset back; 1.4.3 kept it, NOT SAVED on STAGE) */
+            TSEL->user = (uint16_t)(k + 1u);             /* (1.4.4, QA VB-16) the track plays it now: its row marked */
+            lnp_bnew = 0, lnp_btype = 2;
             if (!lnp_bok(LNP_BO + k))
                 lnp_lib_eng = 0;
             lnp_bgo(LNP_BO + k, 0);
@@ -2778,7 +2779,7 @@ UI_SMALL static void lnp_knob_map(uint32_t slot)
         return;
     if (song.playing || transport_req || lnp_show) {
         ui_message("STOP FIRST");
-    } else if (slot == 4u && lnp_armed(0xD4u, "CALIB")) {   /* (2.3, UX's GLO review 5.2: SAVE twice, as DEVICE
+    } else if (slot == 4u && lnp_armed(0xD4u, "LEARN")) {   /* (2.5, UX S5: as K8 says it; 2.3, UX's GLO review 5.2: SAVE twice, as DEVICE
                                                           * SETUP's CALIB; was at the first SAVE) */
         panel_setup();                                   /* (the screens it draws, then this page again) */
         settings_later = 1;                              /* (2.4: kept when quiet) */
@@ -2969,7 +2970,6 @@ UI_SMALL static int lnp_grid_hits(void)                  /* the GRID has a hit (
                 return 1;
     return 0;
 }
-UI_SMALL static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip);   /* (2.4, Auditor M4: below) */
 static uint32_t lnp_ga_x;                               /* (2.4: lnp_grv_auto's: the GRID it could not save) */
 static uint8_t lnp_ga_reuse;                            /* (2.4: lnp_grv_auto's, lnp_ugw: lnp_song.c) */
 UI_SMALL static int lnp_ugr_part(uint32_t s)            /* (2.4, Auditor B-P) another part of the loaded bank on USER s */
@@ -3015,6 +3015,16 @@ UI_SMALL static int lnp_grv_noroom(const char *gm)    /* (2.3.1) lnp_grv_keep's 
 {
     return str_eq(gm, "NO FREE USER GROOVE") || str_eq(gm, "GROOVES FULL: CLEAR ONE");
 }
+UI_SMALL static void lnp_grv_qn(const char *w, uint32_t us)   /* USER us's question, how many banks play it in all */
+{
+    char q[24];
+    uint32_t n = lnp_ugr_in(us, LNP_NONE);
+    str_cpy(q, w, sizeof q);
+    fmt_int(q + str_len(q), (int32_t)n);
+    str_cpy(q + str_len(q), n == 1u ? " BANK" : " BANKS", sizeof q - str_len(q));
+    ui_message(q);
+    ui.msg_t = UI_ARM_T;
+}
 UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE: KNOB 1 the bank's drums (loaded), KNOB 2
                                                                   * the USER, STORE into it, CLEAR it (SAVE twice) */
 {
@@ -3040,8 +3050,12 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
         return;
     }
     if (slot == 2u) {                                /* STORE: the drum steps into this USER (full: SAVE twice) */
-        if (lnp_ugr(us) && !lnp_armed(0xDAu, "STORE"))   /* (the USER named after it: 23 letters) */
+        uint32_t o = lnp_ugr_in(us, lnp_cur);            /* (2.5, QA Web S-1, S-2: other banks on it, cleared or not) */
+        if ((lnp_ugr(us) || o) && !lnp_armed(0xDAu, "STORE")) {   /* (the USER named after it: 23 letters) */
+            if (o && ui.arm == 0xDAu)
+                lnp_grv_qn("AGAIN: STORE, ", us);
             return;
+        }
         rc = lnp_grv_store(us);
         str_cpy(m, "STORED IN USER ", sizeof m);
         m[15] = (char)('1' + us), m[16] = 0;
@@ -3057,14 +3071,8 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
                 lnp_ga_x = 0;                            /* (QA N-1: an autosave that found no USER: tried again) */
             ui_message(rc ? "CLEAR FAILED" : "GROOVE CLEARED");
         } else if (ui.arm == 0xDBu && lnp_ugr_in(us, lnp_cur)) {
-            char q[24];                                  /* (QA N-2: other banks play it: how many in all; the same
+            lnp_grv_qn("AGAIN: CLEAR, ", us);            /* (QA N-2: other banks play it: how many in all; the same
                                                           * second SAVE; UX: "AGAIN: CLEAR, 2 BANKS") */
-            str_cpy(q, "AGAIN: CLEAR, ", sizeof q);
-            rc = (int)lnp_ugr_in(us, LNP_NONE);
-            fmt_int(q + 14, rc);
-            str_cpy(q + str_len(q), rc == 1 ? " BANK" : " BANKS", sizeof q - str_len(q));
-            ui_message(q);
-            ui.msg_t = UI_ARM_T;
         }
     }
     return;
@@ -3508,29 +3516,30 @@ UI_SMALL static void lnp_pon_cols(void)
     draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
     draw_column(2, "", "", "", C_DIM, -1, ICON_AUTO);
 }
-UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the page's graph (5 seen, the cursor's) */
+UI_SMALL static int lnp_pon_box(void)                    /* the rows, over the page's graph (4 seen, the cursor's) */
 {
     static uint32_t last;
-    char nm[16], b[16], hd[28];
+    char nm[16], b[16];
     uint32_t r, n = lnp_pon_rows(), h, f;
     const char *ask;
     lnp_up_name(nm);
     ask = lnp_bw(lnp_pon_row >= LNP_PON_NPL ? "SAVE: SEND TO  HOME: BACK"
                  : lnp_pon_row == lnp_pon_same() ? "ALREADY HERE   HOME: BACK"
                  : lnp_pon_taken(lnp_pon_row) ? "SAVE: REPLACE  HOME: BACK" : "SAVE: PUT HERE  HOME: BACK");
-    str_cpy(hd, "PUT ", sizeof hd);                      /* (2.1, Jim: "PUT IN BANK", was PUT .. ON) */
-    str_cpy(hd + 4, nm, 13);
-    str_cpy(hd + str_len(hd), " IN BANK", sizeof hd - str_len(hd));
-    h = str_hash(str_hash(2166136261u, hd), ask) ^ (lnp_pon_row << 8) ^ n ^ (uint32_t)lnp_gen << 12;
+    h = str_hash(str_hash(2166136261u, nm), ask) ^ (lnp_pon_row << 8) ^ n ^ (uint32_t)lnp_gen << 12;
     if (!ui.force && h == last)
         return 1;
     last = h;
-    f = (uint32_t)clamp((int32_t)lnp_pon_row - 2, 0, (int32_t)n - 5);
+    f = (uint32_t)clamp((int32_t)lnp_pon_row - 1, 0, (int32_t)n - 4);
     cv_begin(240, H_GRAPH, C_BLACK);
     cv_oy = 0;
-    cv_text(120 - (int32_t)text_w(&FONT_S, hd) / 2, 4, &FONT_S, hd, C_WHITE);
-    for (r = f; r < n && r < f + 5u; r++) {
-        int32_t y = 22 + (int32_t)(r - f) * 17;
+    cv_text(120 - (int32_t)text_w(&FONT_S, "PUT IN BANK?") / 2, 4, &FONT_S, "PUT IN BANK?", C_WHITE);   /* (2.1, Jim; 2.5, UX
+                                                          * I3: the preset under it, a title every language has) */
+    lng_nm = nm;
+    cv_text(120 - (int32_t)text_w(&FONT_S, nm) / 2, 20, &FONT_S, nm, C_HI);
+    lng_nm = 0;
+    for (r = f; r < n && r < f + 4u; r++) {
+        int32_t y = 39 + (int32_t)(r - f) * 17;
         lnp_pon_label(b, r);
         lng_nm = r < LNP_PON_NPL && lnp_snd_kind(lnp_song(lnp_cur), r) != LNP_SND_EMPTY ? b : 0;
         lnp_row(y, r < LNP_PON_NPL ? lnp_pon_tag(r) : "", r < LNP_PON_NPL ? b : lnp_pon_tag(r), r == lnp_pon_row,
@@ -3802,6 +3811,8 @@ UI_SMALL static int lnp_preset_save(void)
     }
     if (rc == LNP_STO_FAIL)
         return 1;
+    if (lnp_bun.on && lnp_bun.t == t)                    /* (2.5, QA Web: a USER opened from ALL PRESETS, this place's own: */
+        lnp_bun_take();                                  /* HOME gave back its sound before the store, NOT SAVED) */
     up_slot_label(l, ko < UP_SLOTS ? ko : k);
     if (lnp_grv_edited()) {                              /* (the GRID edited too: with the bank, as SAVE held anywhere; */
         uint32_t u = 0;                                  /* 2.3.1, the coordinator: no room for its groove, the bank */

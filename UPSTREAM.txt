@@ -804,6 +804,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.4) ui_layers.c layer_title (marked): a message too long beside the layer's name is drawn in its place.
 - (2.4) fx.c fx_buses (marked): the reverb's four lines: the difference to their low-pass clamped to 17 bits before its
   gain (all four full: past 32 bits its sign turned; tests/lnp_ovf24_test.c).
+- (2.4, QA) fx.c track_dist (marked): DRIVE's ramp taken once a sample, out of MULQ12R (which takes its gain twice); mix_part_run
+  (marked): LEVEL and PAN start at the sound's own after silence, as the sends. audio.c audio_voice_look (new, main.c calls it each
+  turn): an automatic write's 10 s counted from the last voice seen.
 - (2.5, Auditor L4 of 2.3) project.c settings_restore (marked): a backup's panel map is not checked any more (it is
   never used, 2.3), so a bad one does not refuse the palette, the lights and the rest; panel_valid, its only user, out.
 - (2.5) project.c settings_write, settings_save, dsu_boot (marked): the user's 16 drum kits (lnp_ukt.h), the settings
@@ -818,9 +821,29 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   ui_studio.c drum_screen_input (marked): a key picks its drum in a user's kit too. The kit's pages: lnp_kit.c.
 - (2.5, UX) ui_draw.c draw_foot (marked): a page title with n = 0 draws no "k/n" (a kit's NAME, one screen of its own).
 - (2.5) ui_draw.c fit, draw_column (marked): lnp_val7, the 7-letter values drawn whole (FACTORY, DRUM's RST ALL).
-- (2.4, QA) fx.c track_dist (marked): DRIVE's ramp taken once a sample, out of MULQ12R (which takes its gain twice); mix_part_run
-  (marked): LEVEL and PAN start at the sound's own after silence, as the sends. audio.c audio_voice_look (new, main.c calls it each
-  turn): an automatic write's 10 s counted from the last voice seen.
+- (2.5, the Auditor's sound pass) eng_ops4.c (own) ops4_render: the INDEX in Q8 and ramped every block, not only when a
+  knob moved (its envelope fell in whole steps: a buzz at the block's rate); tests/lnp_voz25_test.c.
+- (2.5, the Auditor's sound pass) eng_polymod.c (own) polymod_render: a DC blocker a voice (s[5], ~14 Hz) when WAVA is not
+  SAW (GROWL BASS, SWEEP LEAD); tests/lnp_voz25_test.c.
+- (2.5, the Auditor's sound pass) eng_drawbar.c drawbar_render (marked): no key-release click in a voice given up (stage 4);
+  tests/lnp_voz25_test.c.
+- (2.5, the Auditor's sound pass) eng_formant.c formant_block (new, marked), formant_render: VOWL, VOWL2 and TALK's share
+  glide under a sounding voice (fmt_gl, per part); tests/lnp_voz25_test.c.
+- (2.5, the Auditor's sound pass) fx.c master_pre, master_pre_usb, mix_block (marked): LOWCUT and OUTPUT MONO fade over
+  512 samples (out_w, out_fade), LOWCUT's filter from rest; the pedal's MUTE over 8 blocks, DAC and USB FULL (mute_g).
+  tests/lnp_fx25_test.c.
+- (2.5, the Auditor's sound pass) fx.c ins_drive, ins_swept, ins_run (marked): INSERT's LEVEL and FDBK glide (ins_rmp),
+  FLANG's and CHOR's DEPTH at INS_DSTEP a block; kept in ins_t's fields the type does not use.
+- (2.5, the Auditor's sound pass) fx.c djf_process (marked): a mix past +-140000 through the master FILTER scaled down for
+  the block (djf_sh), not clipped; within it, bit for bit as before.
+- (2.5, the Auditor's sound pass) punch.c (marked): ECHO's time held as it was keyed (punch.len); WOBBLE, FLANGER and
+  OCT UP after a loop held past the ring wait, dry, for the ring's past (punch.gap, punch_past).
+- (2.5, DevOps) felucca.c: st_save3 wrapped too in the TEST build (lnp_test.c lnp_t_st_save3): the settings' writes capped.
+- (2.5, QA) eng_ladder.c (own) lad_k, LAD_KM (from eng_acid.c): the resonance held under what the ladder bears, in LADDER,
+  POLYMOD, WAVE, SUPERSAW and LA too (a whistle at 11 kHz with CUT near the top); tests/lnp_lad25_test.c.
+- (2.5, the Auditor's sound pass) eng_phase.c (marked): the bend (DCW) goes from the last block's to this one's sample by
+  sample while it moves (pd_glide, phase_bend, v->s[7]; a third copy of phase_loop, a still bend's as it was); a note
+  repeated keeps FOLD's DC blocker and the bend; a voice given up fades out with its bend. tests/lnp_phase25_test.c.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

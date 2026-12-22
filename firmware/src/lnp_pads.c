@@ -836,6 +836,8 @@ UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOU
                                                           * "PADS: SONGS", no tracks in 2.0) -> ENGINE (2.0.1) */
 {
     static const char *const M[LNP_PADS_N] = {"PADS: STAGE", "PADS: PLAY", "PADS: PRESETS", "PADS: BANKS", "PADS: ENGINE"};
+    if (lnp_kin())
+        return;                                          /* (2.5, UX S6: in a kit the pads are its drums) */
     lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % LNP_PADS_N);   /* (1.1: SONG + TRACKS; 2.0.1: ENGINE) */
     ui_message(M[lnp_smk_play]);
     lnp_set_touch();                                     /* (0.7: remembered, the setlist's ext[6]) */
@@ -870,10 +872,11 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
         lnp_smk_stage_leds();
         return;
     }
-#if BOARD_SMK37
     g = (uint32_t)grid_keys_on();                        /* (2.3.1, Jim: the GRID's steps in reading order, as STEPS: the
                                                           * top row 1-8, the bottom 9-16; smk_input.h smk_pad_grid, the
-                                                          * pads and their lights alike) */
+                                                          * pads and their lights alike; 2.5, Port: on every board, a controller's
+                                                          * pads as lnp_seq.c lnp_ctlh_pad reads them) */
+#if BOARD_SMK37
     smk_pad_grid = (uint8_t)g;
 #endif
     for (w = 0; w < LNP_NPAD; w++) {

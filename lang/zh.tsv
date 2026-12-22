@@ -728,3 +728,5 @@ AGAIN: CLEAR, %d BANK	再按一次: 清空 (%1个音色组)	?
 AUTO SAVE FAILED	自动保存失败	?
 PREVIEW NOT IN THE BANK	试听的预设未存入音色组	?
 EDITS GO TO THE COPY	更改将转到副本	?
+AGAIN: STORE, %d BANKS	再按一次: 保存 (%1个音色组)	?
+AGAIN: STORE, %d BANK	再按一次: 保存 (%1个音色组)	?

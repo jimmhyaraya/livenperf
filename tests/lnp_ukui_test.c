@@ -76,7 +76,7 @@ static void copy_of(uint32_t kit)                    /* from KIT 3/4: SAVE, SAVE
     press(B_SAVE);
 }
 static uint32_t song_sum(uint32_t k) { return st_crc32(lnp_csong(k), sizeof(lnp_c5song_t)); }
-static void out(void) { uint32_t n; for (n = 0; n < 4u && lnp_kin(); n++) press(B_HOME); clean(); }
+static void out(void) { uint32_t n; for (n = 0; n < 4u && lnp_kin(); n++) press(B_HOME), frames(26); clean(); }
 static uint32_t mkbank(uint32_t i, uint32_t kit, int tune)   /* bank i stored with this kit, tuned or not */
 {
     lnp_load_now(i % 3u), frames(3);
@@ -158,7 +158,7 @@ int main(int argc, char **argv)
         CHECK(!ui.msg_t || strcmp(ui.msg, "KIT NOT SAVED: AGAIN"), "another control: a no");
         press(B_HOME);
         CHECK(lnp_kin() && msg_is("KIT NOT SAVED: AGAIN"), "asked again");
-        press(B_HOME);
+        frames(30), press(B_HOME);
         CHECK(!lnp_kin() && !lnp_uke && on_drum_page() && msg_is("KIT EDIT NOT KEPT"), "HOME twice: out, dropped (%s)", ui.msg);
         CHECK(!memcmp(u0, lnp_ukt[0], sizeof u0) && lnp_ukt_at(0) == lnp_ukt[0], "13: dropped: as it was");
         clean();
@@ -410,11 +410,11 @@ int main(int argc, char **argv)
         CHECK(lnp_kit_dirty() && !lnp_kin(), "K1's edit left by a button");
         press(B_SAVE);
         CHECK(!lnp_kin() && msg_is("KIT NOT SAVED: AGAIN"), "K2: asked (%s)", ui.msg);
-        press(B_SAVE);
+        frames(30), press(B_SAVE);
         CHECK(lnp_kin() && lnp_uke == 2u && msg_is("KIT EDIT NOT KEPT"), "K2: in, said (%s)", ui.msg);
         clean(), knob(EN_K3, 2), press(B_GLO), press(B_GLO), kit34(), setkit(n), press(B_SAVE);
         CHECK(!lnp_kq && msg_is("KIT NOT SAVED: AGAIN"), "a copy: asked first (%s)", ui.msg);
-        press(B_SAVE);
+        frames(30), press(B_SAVE);
         CHECK(lnp_kq == LNP_KQ_COPY, "then its own question");
         press(B_SAVE);
         CHECK(lnp_kin() && lnp_uke == 3u && msg_is("KIT EDIT NOT KEPT") && !dr(1, drum_lane)[1], "K3: said (%s)", ui.msg));
@@ -492,6 +492,76 @@ int main(int argc, char **argv)
         CHECK(msg_is("KIT SAVE FAILED") && lnp_kit_dirty() && !memcmp(u0, lnp_ukt[0], sizeof u0), "%s", ui.msg);
         clean(), hold(B_SAVE);
         CHECK(!lnp_kit_dirty(), "again: saved"));
+
+    FORK(   /* UX K2: the name written: SAVE held takes it and saves it; any other way out says it was not */
+        static const uint8_t W[7] = {B_EDIT, B_FX, B_SCL, B_ENV, B_LFO, B_ARP, B_GLO};
+        copy_of(n), hold(B_SAVE), clean();
+        ENC_ADD(EN_SELECT, 1), frames(3), press(B_SAVE);
+        CHECK(lnp_kin() == LNP_KP_NAME, "NAME");
+        press(B_HOME);
+        CHECK(lnp_kin() == LNP_KP_MORE && !msg_is("NAME NOT SAVED"), "nothing written: HOME says nothing (%s)", ui.msg);
+        clean(), press(B_SAVE), knob(EN_K3, 3);
+        CHECK(lnp_kit_nm_dirty(), "a letter turned");
+        press(B_HOME);
+        CHECK(lnp_kin() == LNP_KP_MORE && msg_is("NAME NOT SAVED") && !lnp_kit_dirty(), "HOME: said (%s)", ui.msg);
+        clean(), press(B_SAVE), knob(EN_K3, 3), hold(B_SAVE);
+        CHECK(!memcmp(lnp_ukt[0] + LNP_UKT_NAME, lnp_knb, 1) && lnp_ukt[0][LNP_UKT_NAME] != '9' && !lnp_kit_dirty() &&
+                  !memcmp(ui.msg, "KIT SAVED: K1 ", 14) && strcmp(ui.msg, "KIT SAVED: K1 909"), "SAVE held: the name written (%s)", ui.msg);
+        for (i = 0; i < NELEM(W); i++) {
+            uint32_t q, ok = 0;
+            out(), kit34(), setkit(DRUM_UKT), press(B_SAVE), ENC_ADD(EN_SELECT, 1), frames(3), clean(), press(B_SAVE), knob(EN_K3, 2);
+            CHECK(lnp_kin() == LNP_KP_NAME && lnp_kit_nm_dirty(), "NAME again (%u)", lnp_kin());
+            press(W[i]);
+            for (q = 0; q < 260u && !ok; q++)
+                ok = msg_is("NAME NOT SAVED"), frames(1);
+            CHECK(ok && !lnp_kin(), "button %u: said (%u, %s)", W[i], lnp_kin(), ui.msg);
+        }
+        {
+            uint32_t q, ok = 0;
+            out(), kit34(), setkit(DRUM_UKT), press(B_SAVE), ENC_ADD(EN_SELECT, 1), frames(3), clean(), press(B_SAVE), knob(EN_K3, 2);
+            bdown(B_HOME), frames(200), bup(B_HOME), frames(3);
+            CHECK(lnp_show, "HOME 3 s: SHOW");
+            for (q = 0; q < 400u && !ok; q++)
+                ok = msg_is("NAME NOT SAVED"), frames(1);
+            CHECK(ok, "said there (%s)", ui.msg);
+        });
+    FORK(   /* UX K3: HOME three times quick: asked, still asked, the edit whole; after a rest its yes. HOME's no to STORE
+             * USER 1 IN 2 BANKS is not a way out */
+        copy_of(n), hold(B_SAVE), clean(), knob(EN_K3, 2);
+        press(B_HOME), press(B_HOME), press(B_HOME);
+        CHECK(lnp_kin() && lnp_kit_dirty() && msg_is(LNP_KIT_TXT), "three quick: still asked (%s)", ui.msg);
+        frames(30), press(B_HOME);
+        CHECK(!lnp_kin() && msg_is("KIT EDIT NOT KEPT"), "after a rest: yes (%s)", ui.msg);
+        clean(), kit34(), press(B_SAVE), clean(), knob(EN_K3, 2);
+        lnp_sarm(LNP_ARM_GSAVE), ui_message("STORE USER 1 IN 2 BANKS"), ui.msg_t = UI_ARM_T;
+        press(B_HOME);
+        CHECK(!ui.arm && !ui.msg_t && lnp_kin() && lnp_kit_dirty(), "STORE's no, no more (%s)", ui.msg);
+        frames(30), press(B_HOME);
+        CHECK(lnp_kin() && msg_is(LNP_KIT_TXT), "then HOME asks (%s)", ui.msg));
+    FORK(   /* UX K4: a K copied with edits: they go with it, said; K1 as stored */
+        uint8_t u0[LNP_UKT_SZ];
+        copy_of(n), hold(B_SAVE), clean(), memcpy(u0, lnp_ukt[0], sizeof u0), knob(EN_K3, 2);
+        ENC_ADD(EN_SELECT, 1), frames(3), knob(EN_K4, 1), press(B_SAVE), shot("copy-edited");
+        CHECK(lnp_kq == LNP_KQ_COPY, "asked");
+        press(B_SAVE);
+        CHECK(!memcmp(u0, lnp_ukt[0], sizeof u0) && memcmp(u0 + LNP_UKT_DR, lnp_ukt[1] + LNP_UKT_DR, 48) && lnp_uke == 2u, "K1 as stored, K2 edited"));
+#if BOARD_SMK37
+    FORK(   /* UX K1: < > (and any bank change) under a kit's question: nothing. S6: KNOB BANK + FADER BANK in the kit too */
+        uint32_t cur0 = lnp_cur;
+        setkit(k); CHECK(!lnp_put(lnp_cur, 1), "saved"); lnp_load_now(lnp_cur), clean();
+        setkit(n), stage();
+        bdown(B_HOME), frames(200), bup(B_HOME), frames(3), press(B_GLO);
+        CHECK(lnp_kq == LNP_KQ_LEAVE && lnp_ask, "LEAVES? over RF-11");
+        for (i = 0; i < 4u; i++)
+            fm1_in.buttons |= 1u << SMK_BTN_RIGHT, frames(3), fm1_in.buttons &= ~(1u << SMK_BTN_RIGHT), frames(3);
+        CHECK(lnp_cur == cur0 && lnp_cue == LNP_NONE && lnp_kq == LNP_KQ_LEAVE && drum_kit() == n, "> > > >: nothing");
+        lnp_nsv_src = LNP_NS_PC;
+        CHECK(lnp_nsv_hold(1) == 1, "a PC neither");
+        press(B_HOME), press(B_HOME), clean(), copy_of(n), i = lnp_smk_play;
+        lnp_pads_mode_next();
+        CHECK(lnp_kin() && lnp_smk_play == i && !ui.msg_t, "in the kit: the pads' mode stays");
+        shot("smk-in-kit"));
+#endif
 
     {   /* every message on the screen whole (23), every question's lines within the glass */
         static const char *const M[] = {"KIT NOT SAVED: AGAIN", "KIT EDIT NOT KEPT", "KIT SAVE FAILED", "SHOW: KIT NOT SAVED",

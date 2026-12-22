@@ -543,7 +543,10 @@ static void lnp_rmt_steps(uint32_t r, int32_t n)
  * first): 1 the controller's */
 static void lnp_ctlh_pad(uint32_t n, uint32_t v)
 {
-    uint32_t k = LNP_CH_WHITE[n & 15u];
+    static uint8_t dn[16];                               /* (2.5) the key each pad pressed: let go the same, */
+                                                         /* whatever the page is by then */
+    uint32_t k = v ? LNP_CH_WHITE[(kb_grid ? n ^ 8u : n) & 15u] : dn[n & 15u];   /* (2.5, Port: the GRID's steps in */
+                                                         /* reading order, the top row 1-8, as an SMK's own pads) */
     lnp_ctlh_pd = (uint16_t)(v ? lnp_ctlh_pd | 1u << (n & 15u) : lnp_ctlh_pd & ~(1u << (n & 15u)));
 #if LNP_PADS
     if (lnp_pad_in(n, v))
@@ -553,6 +556,7 @@ static void lnp_ctlh_pad(uint32_t n, uint32_t v)
 #if BOARD_SMK37
         fm1_in.key_vel[SMK_KEY_F3 + k] = (uint8_t)v;     /* (seq.c key_vel: its velocity) */
 #endif
+        dn[n & 15u] = (uint8_t)k;
         lnp_ctlh_kb |= 1u << k;
     } else {
         lnp_ctlh_kb &= ~(1u << k);

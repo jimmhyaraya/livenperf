@@ -728,3 +728,5 @@ AGAIN: CLEAR, %d BANK	ЕЩЁ РАЗ: ОЧИСТИТЬ (БАНКОВ: %1)	?
 AUTO SAVE FAILED	ОШИБКА АВТОСОХРАНЕНИЯ	?
 PREVIEW NOT IN THE BANK	ПРОСЛУШАННОЕ НЕ В БАНКЕ	?
 EDITS GO TO THE COPY	ИЗМЕНЕНИЯ УЙДУТ В КОПИЮ	?
+AGAIN: STORE, %d BANKS	ЕЩЁ РАЗ: СОХРАНИТЬ (БАНКОВ: %1)	?
+AGAIN: STORE, %d BANK	ЕЩЁ РАЗ: СОХРАНИТЬ (БАНКОВ: %1)	?

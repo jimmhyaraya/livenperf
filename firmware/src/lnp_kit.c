@@ -14,6 +14,8 @@ static uint8_t lnp_kact, lnp_kpos, lnp_kused;            /* MORE's KNOB 4; NAME'
 static uint8_t lnp_klv_ok, lnp_kq_go;                    /* LEAVES answered yes for this kit + 1; what goes on after it */
 static uint32_t lnp_ka_t, lnp_ka_id;                     /* KIT NOT SAVED asked: since, by which control */
 static char lnp_knb[9];                                  /* NAME's letters */
+static uint8_t lnp_knl;                                  /* (UX K2) NAME left with letters not taken: to be said */
+#define LNP_KA_REST 400u                                 /* (UX K3) the answer after a rest, as the banks' wheel (LNP_BW_REST) */
 
 UI_SMALL static int lnp_kit_dirty(void)                  /* the kit edited, not saved */
 {
@@ -33,9 +35,24 @@ UI_SMALL static void lnp_kit_hold(uint32_t k)            /* K(k + 1) under edit,
     lnp_uke = (uint8_t)(k + 1u);
     irq_restore(f);
 }
+UI_SMALL static int lnp_kit_nm_dirty(void)               /* NAME up, its letters not the kit's */
+{
+    uint32_t i;
+    for (i = 0; lnp_kpg == LNP_KP_NAME && i < 8u; i++) {
+        char c = (char)lnp_ukw[LNP_UKT_NAME + i];
+        if (lnp_knb[i] != (c ? lnp_char_step(c, 0) : ' '))
+            return 1;
+        if (!c)
+            for (; i < 8u; i++)
+                if (lnp_knb[i] != ' ')
+                    return 1;
+    }
+    return 0;
+}
 UI_SMALL static int lnp_kit_drop(void)                   /* out of it, the edit gone: 1 there was one */
 {
     int d = lnp_kit_dirty();
+    lnp_knl |= (uint8_t)lnp_kit_nm_dirty();
     lnp_uke = 0, lnp_kpg = 0, lnp_kq = 0, lnp_ka_t = 0, lnp_klv_ok = 0;
     return d;
 }
@@ -90,6 +107,8 @@ UI_SMALL static void lnp_kit_ask(uint32_t id)            /* KIT NOT SAVED: AGAIN
 UI_SMALL static int lnp_kit_again(uint32_t id)           /* 1: id is its answer */
 {
     int y = lnp_ka_t && lnp_ka_id == id && ui.msg_t && str_eq(ui.msg, LNP_KIT_TXT) && (int32_t)(fm1_ms - lnp_ka_t) <= LNP_NSV_MS;
+    if (y && fm1_ms - (lnp_ka_t & ~1u) < LNP_KA_REST)
+        return 0;                                        /* (UX K3: pressed on, nobody read it: asked again) */
     lnp_ka_t = 0;
     if (y)
         ui.msg_t = 0;
@@ -107,8 +126,21 @@ UI_SMALL static void lnp_kit_poll(void)                  /* (lnp_poll) */
 {
     if (lnp_kq && (lnp_show || ui.menu || (lnp_kq == LNP_KQ_DEL && !lnp_uke)))
         lnp_kq = 0;
-    if (lnp_kpg && !lnp_kq && !lnp_kin())
+    if (lnp_kpg && !lnp_kq && !lnp_kin()) {
+        lnp_knl |= (uint8_t)lnp_kit_nm_dirty();
         lnp_kpg = 0;                                     /* (left by a button, a Program Change: the edit stays) */
+    }
+    if (lnp_knl && !lnp_ask && !lnp_kq && !(ui.msg_t && lnp_mq2[0])) {   /* (UX K2: after what the way out said) */
+        char m[24];
+        lnp_knl = 0;
+        str_cpy(m, ui.msg, sizeof m);
+        if (ui.msg_t && !ui.arm && !lnp_ka_t)
+            lnp_say2(m, "NAME NOT SAVED");
+        else if (!ui.msg_t)
+            ui_message("NAME NOT SAVED");
+        else
+            lnp_knl = 1;                                 /* (a question up: when it is gone) */
+    }
     if (lnp_uke && !lnp_kpg && !lnp_kit_dirty())
         lnp_uke = 0;
 }
@@ -294,18 +326,19 @@ UI_SMALL static int lnp_kit_leaves(uint32_t go)
     lnp_kit_q(LNP_KQ_LEAVE);
     return 1;
 }
-UI_SMALL static void lnp_kit_name_done(void)
+UI_SMALL static int lnp_kit_name_done(void)              /* 1 taken */
 {
     uint32_t n = 8;
     while (n && lnp_knb[n - 1u] == ' ')
         n--;
     if (!n) {
         ui_message("NAME IS EMPTY");
-        return;
+        return 0;
     }
     memset(lnp_ukw + LNP_UKT_NAME, 0, 8);
     memcpy(lnp_ukw + LNP_UKT_NAME, lnp_knb, n);
     lnp_kpg = LNP_KP_MORE;
+    return 1;
 }
 UI_SMALL static int lnp_kit_save_tap(void)               /* SAVE tapped on KIT 3/4 or in the kit: 1 done here */
 {
@@ -315,7 +348,7 @@ UI_SMALL static int lnp_kit_save_tap(void)               /* SAVE tapped on KIT 3
     ui.force = 1;
     if (lnp_kin()) {
         if (lnp_kpg == LNP_KP_NAME) {
-            lnp_kit_name_done();
+            (void)lnp_kit_name_done();
         } else if (lnp_kpg == LNP_KP_SOUND) {
             return 0;                                    /* (HOLD SAVE TO SAVE) */
         } else if (!lnp_kact) {
@@ -356,7 +389,13 @@ UI_SMALL static int lnp_kit_home(void)                   /* HOME tapped in the k
     if (!lnp_kin())
         return 0;
     ui.force = 1;
+    if (ui.arm) {                                        /* (UX K3: a no to STORE USER 1 IN 2 BANKS, not a way out) */
+        lnp_disarm();
+        return 1;
+    }
     if (lnp_kpg == LNP_KP_NAME) {
+        if (lnp_kit_nm_dirty())
+            ui_message("NAME NOT SAVED");                /* (UX K2, as the bank's) */
         lnp_kpg = LNP_KP_MORE;
         return 1;
     }
@@ -600,7 +639,10 @@ UI_SMALL static void lnp_kq_draw(void)
         str_cpy(t + 9, tn, sizeof t - 9u), str_cpy(t + str_len(t), "?", 2);
         if (k >= DRUM_UKT || text_w(&FONT_S, t) * 2u > 236u)
             str_cpy(t + 5, tn, sizeof t - 5u), str_cpy(t + str_len(t), "?", 2);
-        str_cpy(ln[n], nm, 32), str_cpy(ln[n] + str_len(ln[n]), "  STAYS AS IT IS" + !lng_on, 20), n++;
+        if (lnp_kit_dirty() && k == DRUM_UKT + lnp_uke - 1u)
+            str_cpy(ln[n++], "EDITS GO TO THE COPY", 32);   /* (UX K4: the K itself back as stored) */
+        else
+            str_cpy(ln[n], nm, 32), str_cpy(ln[n] + str_len(ln[n]), "  STAYS AS IT IS" + !lng_on, 20), n++;
         str_cpy(ln[n++], "THIS BANK USES THE COPY", 32);
         fmt_int(ln[n], (int32_t)left), str_cpy(ln[n] + str_len(ln[n]), " OF 16 FREE", 16), n++;
         yes = "COPY AND EDIT";
@@ -641,7 +683,7 @@ UI_SMALL static void lnp_kq_draw(void)
             if (i < 48u)
                 str_cpy(ln[n++], "SOUND WILL CHANGE", 32);
         }
-        yes = "DELETE";
+        yes = "DELETE THE KIT";                          /* (UX I2: its own words, whole in any language) */
     } else {
         uint32_t own = lnp_kit_bank();
         str_cpy(t, lnp_kit_nm(own), 13), str_cpy(t + str_len(t), "  LEAVES?" + !lng_on, 10);

@@ -264,7 +264,7 @@ UI_SMALL static void lnp_ctlh_leds(const uint8_t *nl, const uint8_t *dl, const u
         const uint8_t *c = LNP_CH_PAL[0];                /* (2.0 "sounds": one colour, no tracks) */
         for (k = 0; k < 16u; k++) {
             uint32_t sh = 0;
-            id = LED_KEY(LNP_CH_WHITE[k]);
+            id = LED_KEY(LNP_CH_WHITE[grid_keys_on() ? k ^ 8u : k]);   /* (2.5: the GRID in reading order) */
             if (LNP_CH_LIT(nl, id))
                 sh = 1u;
             else if (LNP_CH_LIT(dl, id))

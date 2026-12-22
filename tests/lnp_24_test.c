@@ -266,13 +266,12 @@ int main(void)
          CHECK(lnp_pon_on(), "A6 smk: PUT IN BANK's places open (graph %u, usub %u, msg %s)", cur_page()->graph, lnp_usub,
                ui.msg_t ? ui.msg : "");
          {
-             char nm[16], hd[28];
+             char nm[16];                                /* (2.5, UX I3: the title, the preset under it) */
              lnp_up_name(nm);
-             str_cpy(hd, "PUT ", sizeof hd);
-             str_cpy(hd + 4, nm, 13);
-             str_cpy(hd + str_len(hd), " IN BANK", sizeof hd - str_len(hd));
              ui.force = 1; frames(2);
-             CHECK(ink_at(hd, 120 - (int32_t)text_w(&FONT_S, hd) / 2, Y_GRAPH + 4, C_WHITE), "A6 smk: \"%s\" on the screen", hd);
+             CHECK(ink_at("PUT IN BANK?", 120 - (int32_t)text_w(&FONT_S, "PUT IN BANK?") / 2, Y_GRAPH + 4, C_WHITE),
+                   "A6 smk: PUT IN BANK? on the screen");
+             CHECK(ink_at(nm, 120 - (int32_t)text_w(&FONT_S, nm) / 2, Y_GRAPH + 20, C_HI), "A6 smk: \"%s\" under it", nm);
          });
     FORK(uint32_t b0, g0;                                 /* A13 (QA M-1 on fed7bd05): BANKS' pads on GRID */
          stage(); press(B_SEQ); press(B_SEQ); frames(3);

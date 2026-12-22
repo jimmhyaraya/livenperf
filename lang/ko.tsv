@@ -728,3 +728,5 @@ AGAIN: CLEAR, %d BANK	한 번 더: 비우기 (뱅크 %1개)	?
 AUTO SAVE FAILED	자동 저장 실패	?
 PREVIEW NOT IN THE BANK	미리 듣기는 뱅크에 저장 안 됨	?
 EDITS GO TO THE COPY	변경 내용은 복사본으로 이동	?
+AGAIN: STORE, %d BANKS	한 번 더: 저장 (뱅크 %1개)	?
+AGAIN: STORE, %d BANK	한 번 더: 저장 (뱅크 %1개)	?

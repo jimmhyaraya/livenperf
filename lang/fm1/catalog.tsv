@@ -638,6 +638,8 @@ MODE: SYNTH	184	smk	notice
 SAVE: CONTROL, NO SOUND	184	smk	notice
 PADS: BANKS	184	smk	notice
 PADS: ENGINE	184	smk	notice
+PADS: PLAY	184	smk	notice
+PADS: PRESETS	184	smk	notice
 PADS: STAGE	184	smk	notice
 A%d: UP TO %d%	184	smk	notice (n=1,3)
 A%d: DOWN TO %d%	184	smk	notice (n=1,3)
@@ -710,6 +712,8 @@ STAB	32	both	preset's type
 SAVED: PRESET UNSTORED	184	both	notice: BANKS' SAVE, a preset's edit not in it
 TESTERS: %s	224	both	GLO > INFO, when there are testers (none now) (s=19)
 ENG	36	smk	header mark: the pads pick engine values
+THE SAME SLOT	184	both	notice: REPLACE on the preset's own place
+NO BATTERY POINT	224	both	GLO > INFO, battery log (-test)
 # the user's kits (lnp_kit.c), entering SHOW with a preset or a kit edited (2.5)
 SOUND %d/%d	96	both	user's kit page, footer (n=1,1)
 MORE %d/%d	96	both	user's kit page, footer (n=1,1)
