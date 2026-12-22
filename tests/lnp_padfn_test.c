@@ -258,6 +258,39 @@ int main(void)
         snprintf(b, sizeof b, "held as the GRID comes or goes, 26..900: %u stuck, %u twice, %u next ones lost", stuck, twice, next);
         check(b, !stuck && !twice && !next);
     }
+    {   /* (the Auditor's) any pressure on three pads while the GRID and the pads' jobs come and go: every key up in the end */
+        static const int L[14] = {0, 0, 0, 5, 14, 20, 28, 35, 45, 60, 80, 120, 300, 700};
+        uint32_t s, q, stuck = 0, hits = 0, was;
+        for (s = 1; s <= 10u * n; s++) {
+            int lv[3] = {0, 0, 0}, to[3] = {0, 0, 0}, r;
+            fresh(0);
+            smk_pad_grid = smk_pad_piano = smk_pad_drums = smk_pad_steps = smk_pad_daw = 0;
+            for (q = 0; q < SMK_NPAD; q++) fm1_in.pad_base[q] = smk_trim_pad[q][0];
+            rs = s * 7919u + 3u;
+            for (i = was = 0; i < 700u; i++) {
+                if (i < 500u && rnd() % 14u == 0) smk_pad_grid ^= 1u;
+                if (i < 500u && s % 3u && rnd() % 25u == 0) smk_pad_pick = (uint16_t)(rnd() & 1u ? 0xFFFFu : rnd());
+                if (i < 500u && s % 3u == 2u) {
+                    if (rnd() % 50u == 0) smk_pad_piano ^= 1u;
+                    if (rnd() % 50u == 0) smk_pad_drums ^= 1u;
+                    if (rnd() % 50u == 0) smk_pad_steps ^= 1u;
+                    if (rnd() % 80u == 0) smk_pad_daw ^= 1u;
+                }
+                for (q = 0; q < 3u; q++) {
+                    if (rnd() % 9u == 0) to[q] = L[rnd() % 14u];
+                    lv[q] += (to[q] - lv[q]) * (int)(1u + rnd() % 4u) / 4;
+                    r = (int)smk_trim_pad[q + 3u][0] + (i < 500u ? lv[q] + (int)(rnd() % 5u) - 2 : 0);
+                    smk__pad(q + 3u, r < 0 ? 0u : (uint32_t)r);
+                }
+                hits += (fm1_in.pnotes & ~was) != 0, was = fm1_in.pnotes;
+            }
+            for (q = r = 0; q < SMK_NPAD; q++) r |= smk_pad_note[q];
+            stuck += fm1_in.pnotes || r;
+        }
+        smk_pad_grid = smk_pad_piano = smk_pad_drums = smk_pad_steps = smk_pad_daw = 0;
+        snprintf(b, sizeof b, "at random, the pads' jobs changing under three fingers: %u walks, %u hits, %u stuck", 10u * n, hits, stuck);
+        check(b, hits > n && !stuck);
+    }
     smk_pad_grid = 0;
     {   /* the hit's time, TAP's */
         static const double PK[3][2] = {{90, 160}, {300, 500}, {800, 1000}};

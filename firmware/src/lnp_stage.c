@@ -1965,13 +1965,13 @@ UI_SMALL static void lnp_bw_poll(void)
 UI_SMALL static void lnp_lvl_wheel(void)
 {
     int32_t s;
-    if (LNP_SEQ_UI || ui.menu || ui.hold_kind || layer_now() != LY_PLAY)
+    if (LNP_SEQ_UI || ui.menu)
         return;
     s = panel_enc(EN_PRESET);
     enc_hold |= 1u << EN_PRESET;                         /* (1.2.3, Jim on the Elite: K2 changed DRUM KIT's kit) its one
                                                           * reader this pass: a detent counted after this read never
                                                           * reaches a page's own (the kit, HOME's presets) */
-    if (!s)
+    if (!s || ui.hold_kind || layer_now() != LY_PLAY)   /* (a layer held: dropped, never the page's kit) */
         return;
     if (lnp_stage) {
         lnp_bank_wheel(s);

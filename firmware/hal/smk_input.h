@@ -515,6 +515,8 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
 {
     int32_t n0 = smk_pad_piano ? SMK_PIANO_NOTE[pad] : (int32_t)SMK_WHITE_NOTE[smk_pad_grid ? pad : SMK_WHITE_OF_PAD(pad)];
     uint32_t n, bit;
+    if (vel && smk_pad_note[pad])
+        smk__padq(pad, 0);                            /* (its key before, never left down) */
     if (vel) {
         if (smk_pad_daw) {                            /* DAW mode: the pad itself */
             smk_pad_note[pad] = (uint8_t)(SMK_EXT_DAW + pad);
@@ -667,7 +669,7 @@ static void smk__pad(uint32_t p, uint32_t raw)
         if (++fm1_in.pad_low[p] >= 2u) {
             fm1_in.pad_st[p] = 0;
             fm1_in.pad_press[p] = 0;
-            if (!SMK_STEP(p) || ((smk_pad_asn >> p) & 1u))
+            if (!SMK_STEP(p) || ((smk_pad_asn >> p) & 1u) || !(smk_fn[p].st & 0x80u))
                 smk__padq(p, 0);
             smk_pad_asn = (uint16_t)(smk_pad_asn & ~(1u << p));
         }

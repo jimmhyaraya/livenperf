@@ -216,6 +216,10 @@ int main(void)
          uint32_t s0 = scr();
          knob(EN_PRESET, 1); knob(EN_PRESET, -2); CHECK(scr() == s0, "NAME: SELECT nothing");
          knob_now(EN_SELECT, 1); CHECK(scr() == s0 && !ui.msg_t, "NAME: PRESETS nothing, no notice (%s)", ui.msg));
+    /* (the Auditor's) a detent of SELECT with a button's hold pending: dropped, KIT's kit never its */
+    FORK(lnp_drums_open(2); frames(4); int16_t kit = TDRUM->p[P_E0];
+         enc_hold = 0; ui.hold_kind = 1; ENC_ADD(EN_PRESET, 1); lnp_lvl_wheel(); drum_screen_input(0, 0, 0);
+         CHECK(TDRUM->p[P_E0] == kit, "KIT, a hold pending, SELECT: the kit %d -> %d", kit, TDRUM->p[P_E0]));
     /* PUT IN BANK's places */
     FORK(lnp_open_graph(GR_BROWSE); frames(3); knob(EN_K1, 3); press(B_SAVE);
          CHECK(lnp_pon_on(), "PUT IN BANK (%s)", ui.msg);
