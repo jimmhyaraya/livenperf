@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF 2.5: the small faults of the Auditor's sound pass inside the engines, each kept out: OPS4's INDEX falling in
- * whole steps (a buzz at the block's rate), POLYMOD's DC (a synced wave). Each case fork()ed; the part alone (track_render), in 2.4's numbers and
+ * whole steps (a buzz at the block's rate), POLYMOD's DC (a synced wave), WHEEL's key-release click in a voice given up.
+ * Each case fork()ed; the part alone (track_render), in 2.4's numbers and
  * 2.5's beside each. Exit status: failed checks */
 #include "editor_host.c"                               /* (hostsim.c and the rest: the SMK-37 links with it) */
 #include <math.h>
@@ -70,9 +71,19 @@ static void c_press(track_t *t, uint32_t note, int a)   /* AFTERTOUCH 40 -> 50 *
     run(100);
 #endif
 }
+static void c_end(track_t *t, uint32_t note, int a)     /* a: 0 nothing, 1 the voice given up, 2 the key let go */
+{
+    trk_note_on(t, note, 100), run(E - 4u);
+    if (a == 1)
+        voice_kill(&t->v[0].active ? &t->v[0] : &t->v[1]);
+    else if (a == 2)
+        trk_note_off(t, note);
+    run(100);
+}
 int main(void)
 {
     static const char *const OP[] = {"FM BASS", "FM MARIMBA", "INIT"}, *const PM[] = {"GROWL BASS", "SWEEP LEAD", "SYNC BRASS"};
+    static const char *const WH[] = {"SOUL ORGAN", "GOSPEL", "JAZZ ORGAN", "HOUSE ORGN", "INIT"};
     char m[160];
     uint32_t i, j;
     y = mmap(0, NB * CTL * sizeof *y, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
@@ -101,6 +112,14 @@ int main(void)
         r = rms(E, E + 600u, &dc);
         snprintf(m, sizeof m, "POLYMOD %s: its DC %.0f in %.0f RMS", PM[i], dc, r);
         check(r > 1000 && dc < r / 30, m);
+    }
+    for (i = 0; i < 5u; i++) {
+        int32_t a, b, c;
+        go(&ENG_DRAWBAR, WH[i], 48, c_end, 0), b = d2(E, E + 8u);
+        go(&ENG_DRAWBAR, WH[i], 48, c_end, 1), a = d2(E, E + 8u);
+        go(&ENG_DRAWBAR, WH[i], 48, c_end, 2), c = d2(E, E + 8u);
+        snprintf(m, sizeof m, "WHEEL %s given up: step %d, held %d, the key let go %d (its click)", WH[i], a, b, c);
+        check(a < 3 * b && c > 5 * b, m);
     }
     printf("voz25: %d failed\n", fails);
     return fails;
