@@ -11,6 +11,7 @@ tar xzf "$T/c.tar.gz" -C "$T"; cd "$T/wasmtime-c-api-impl-$V"
 CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_STRIP=debuginfo CARGO_PROFILE_RELEASE_PANIC=abort CARGO_TARGET_DIR="$T/t" \
   cargo rustc --locked --release --lib --crate-type cdylib --no-default-features --features cranelift,threads,parallel-compilation,disable-logging
 rm -rf "$OUT/include" "$OUT/lib"; mkdir -p "$OUT/lib"
-cp -r include "$OUT/include"; cp "$T"/t/release/build/wasmtime-c-api-impl-*/out/include/wasmtime/conf.h "$OUT/include/wasmtime/conf.h"
+cp -r include "$OUT/include"
+C="$(find "$T/t" -name conf.h -path "*/include/wasmtime/conf.h" | head -n 1)"; cp "${C:?no conf.h}" "$OUT/include/wasmtime/conf.h"   # (its place changes with cargo)
 cp "$T/t/release/libwasmtime_c_api.so" "$OUT/lib/libwasmtime.so"
 echo "wasmtime: $OUT ($V)"

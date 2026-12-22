@@ -407,10 +407,14 @@ static uint8_t v_mst_kept, v_mst_was;
 static uint32_t v_mst_t;
 static void v_mst_keep(int now)
 {
-    uint8_t v = ed_master;
+    uint8_t v;
+    uint32_t t;
+    V_MT_ENTER();                                  /* (both are the audio flow's to write; the store, out of the lock) */
+    v = ed_master, t = fm1_ms;
+    V_MT_LEAVE();
     if (v != v_mst_was)
-        v_mst_was = v, v_mst_t = fm1_ms;
-    if (v < V_MST(10u) || (!now && fm1_ms - v_mst_t < 2000u))
+        v_mst_was = v, v_mst_t = t;
+    if (v < V_MST(10u) || (!now && t - v_mst_t < 2000u))
         return;
     v = v < V_MST(25u) ? (uint8_t)V_MST(25u) : v;
     if (v == v_mst_kept)
