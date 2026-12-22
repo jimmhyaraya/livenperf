@@ -105,16 +105,16 @@ had; after another preset is loaded, its default.
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| FX: J-106, J-PRO, J-FISA, J-B3 | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | LEVEL |
-| FX: J-MINI, J-C80, J-CZ1, J-BEAT, J-8, J-DX7, J-OBX | INSERT | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | LEVEL |
+| FX: J-106, J-FISA, J-B3 | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | LEVEL |
+| FX: J-MINI, J-PRO, J-C80, J-CZ1, J-BEAT, J-8, J-DX7, J-OBX | INSERT | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | LEVEL |
 
 VOLUME is the keyboard's overall volume (on the synths without its knob: fader 1 of the FX bank); **LEVEL** is the
 preset's own, saved with it, to even out one sound against another. **INSERT** (0.6) is one more effect on the sound, the
-preset's: OFF, SOFT, HARD, FOLD, FUZZ, CRUSH (five kinds of distortion), PHASR, FLANG or CHOR. J-106, J-PRO,
+preset's: OFF, SOFT, HARD, FOLD, FUZZ, CRUSH (five kinds of distortion), PHASR, FLANG or CHOR. J-106,
 J-FISA and J-B3 have it on another page (the tables below). REV TYPE: ROOM, HALL, SPRING, PLATE, CATHEDRAL, AMBIENCE,
 STUDIO; DLY TYPE: MONO, PING-PONG, STEREO, ANALOG. The
 factory presets of J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-DX7 and J-OBX come dry (no reverb, delay or drive;
-some use the chorus); J-106's and J-8's have their own. TUNE (global) is on a knob of J-106, J-PRO, J-FISA, J-B3 and J-DX7, and
+some use the chorus); J-106's and J-8's have their own. TUNE (global) is on a knob of J-106, J-FISA, J-B3 and J-DX7, and
 in MENU > AUDIO for every synth.
 
 **FADERS ENV / FX** (0.3): the footer always shows what the four faders move (FADER BANK): ENV (white: ATTACK DECAY
@@ -174,15 +174,16 @@ Pads: 1 DRIVE (the mixer's, OSC K8, on / off, its amount kept), 2 RANGE, 3 VIBRA
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| OSC | LFO DELAY | UNI DETUNE | OSC B TUNE | OSC B LEVEL | PULSE WIDTH | GLIDE | TUNE (G) | INSERT |
-| MOD+FLT | CUTOFF | RESONANCE | FILTER ENV | POLY MOD | LFO > AMP | LFO RATE | LFO > PITCH | LFO > FILTER |
+| OSC | OSC B TUNE | OSC B LEVEL | PULSE WIDTH | GLIDE | UNI DETUNE | LFO RATE | LFO > PITCH | LFO > FILTER |
+| MOD+FLT | CUTOFF | RESONANCE | FILTER ENV | POLY MOD | F-ATTACK | F-DECAY | F-SUSTAIN | F-RELEASE |
 
-Pads: 1 POLY MOD (on / off, MOD+FLT K4's amount kept), 2 RANGE, 3 VOICE (POLY -> MONO -> UNISON), 4 A SAW, 5 A PULSE, 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 GLIDE, 15 LFO WAVE, 16 TAP
+Pads: 1 POLY MOD (on / off, MOD+FLT K4's amount kept), 2 RANGE, 3 VOICE (POLY -> MONO -> UNISON), 4 A WAVE (SAW, PULSE), 5 KEY TRACK (the filter follows the keyboard: OFF, 20 %, FULL), 6 SYNC, 7 B SAW, 8 B TRI, 9 B PULSE, 10 B LO FREQ, 11 PM>FREQ, 12 PM>PW, 13 PM>FILT, 14 GLIDE, 15 LFO WAVE, 16 TAP
 
 POLY MOD's three pads choose where it goes; the lit one tapped again changes its source: PM>FREQ and PM>PW oscillator B
 or the filter envelope, PM>FILT oscillator B or ALL (B and the envelope together, to the filter and to A's pitch). Its
 amount is POLY MOD (K4). UNI DETUNE is the spread of UNISON (pad 3, VOICE): it is
-heard with UNISON on.
+heard with UNISON on. (0.6.4) The filter has an envelope of its own, F-ATTACK .. F-RELEASE, which is POLY MOD's too; the
+faders are the volume's. A sound saved before 0.6.4 keeps its filter on the faders until one of those four is turned.
 
 #### J-FISA
 

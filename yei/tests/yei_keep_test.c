@@ -3,6 +3,7 @@
 /* what a user saved must not change its sound when an engine changes (Yei 0.6.4: the J-106 by the service manual).
  * The sounds of tests/yei_keep_data.h are 0.6.3's factory presets as a U slot kept them then (every parameter, f7fdfd77),
  * played here on the engine of now; the hash of every sample must be 0.6.3's.
+ * J-PRO: its 24, and 22 of them with up to eleven knobs and pads moved (a user's edits) by 0.6.3's own build.
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_keep_test tests/yei_keep_test.c -lm
  * The table: on 0.6.3's own tree with -DKEEP_WRITE=0,9,18.. (preset numbers), its output > tests/yei_keep_data.h */
 #define YEI_LEVEL_LIB 1
