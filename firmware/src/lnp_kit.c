@@ -581,7 +581,7 @@ UI_SMALL static void lnp_kq_draw(void)
 {
     char t[24], ln[5][32], nm[13], tn[13];
     const char *yes = 0, *no = "CANCEL";
-    uint32_t n = 0, i, left, m, c, q = lnp_kq, k = q == LNP_KQ_DEL && lnp_uke ? DRUM_UKT + lnp_uke - 1u : drum_kit();
+    uint32_t n = 0, nr = 0, i, left, m, c, q = lnp_kq, k = q == LNP_KQ_DEL && lnp_uke ? DRUM_UKT + lnp_uke - 1u : drum_kit();
     uint16_t tc = C_AMB;
     int32_t y, ay;
     if (!lnp_kq_was)
@@ -591,6 +591,7 @@ UI_SMALL static void lnp_kq_draw(void)
     if (!ui.force)
         return;
     memset(ln, 0, sizeof ln);
+    /* (a language chosen, lnp_lang.h: two spaces after a name, what follows them is translated by itself) */
     str_cpy(nm, lnp_kit_nm(k), 13);                      /* ("K1 DISCO": in the lines; the title "COPY K1?", UX: a K's */
     str_cpy(tn, k >= DRUM_UKT ? DRUM_KIT_NAMES[k] : nm, 13);   /* name may be a factory kit's) */
     if (q == LNP_KQ_COPY) {
@@ -599,7 +600,7 @@ UI_SMALL static void lnp_kq_draw(void)
         str_cpy(t + 9, tn, sizeof t - 9u), str_cpy(t + str_len(t), "?", 2);
         if (k >= DRUM_UKT || text_w(&FONT_S, t) * 2u > 236u)
             str_cpy(t + 5, tn, sizeof t - 5u), str_cpy(t + str_len(t), "?", 2);
-        str_cpy(ln[n], nm, 32), str_cpy(ln[n] + str_len(ln[n]), " STAYS AS IT IS", 20), n++;
+        str_cpy(ln[n], nm, 32), str_cpy(ln[n] + str_len(ln[n]), "  STAYS AS IT IS" + !lng_on, 20), n++;
         str_cpy(ln[n++], "THIS BANK USES THE COPY", 32);
         fmt_int(ln[n], (int32_t)left), str_cpy(ln[n] + str_len(ln[n]), " OF 16 FREE", 16), n++;
         yes = "COPY AND EDIT";
@@ -619,6 +620,7 @@ UI_SMALL static void lnp_kq_draw(void)
         } else {
             str_cpy(ln[n], nm, 32), i = str_len(ln[n]);  /* ("K1 DISCO  IN 1 BANK:") */
             lnp_kit_used(ln[n] + i, 32u - i, "  IN ", c), str_cpy(ln[n] + str_len(ln[n]), ":", 2), n++;
+            nr = n;                                      /* (the banks' names) */
             for (i = 0, left = 0; i < LNP_SONGS && left < 2u; i++)
                 if ((m >> i) & 1u) {
                     char bn[13];
@@ -642,12 +644,12 @@ UI_SMALL static void lnp_kq_draw(void)
         yes = "DELETE";
     } else {
         uint32_t own = lnp_kit_bank();
-        str_cpy(t, lnp_kit_nm(own), 13), str_cpy(t + str_len(t), " LEAVES?", 9);
+        str_cpy(t, lnp_kit_nm(own), 13), str_cpy(t + str_len(t), "  LEAVES?" + !lng_on, 10);
         str_cpy(ln[n], "THE BANK WILL PLAY ", 32), str_cpy(ln[n] + 19, lnp_kit_nm(k), 13);
         if (text_w(&FONT_S, ln[n]) > 232)                /* (a K of 8 wide letters) */
             str_cpy(ln[n], "THE BANK: ", 32), str_cpy(ln[n] + 10, lnp_kit_nm(k), 13);
         n++;
-        str_cpy(ln[n], lnp_kit_nm(own), 32), str_cpy(ln[n] + str_len(ln[n]), " IS NOT IN THE LIST", 20), n++;
+        str_cpy(ln[n], lnp_kit_nm(own), 32), str_cpy(ln[n] + str_len(ln[n]), "  IS NOT IN THE LIST" + !lng_on, 22), n++;
         yes = "SAVE THE BANK";
     }
     ay = 76 + 19 * (int32_t)n + 14;
@@ -659,8 +661,11 @@ UI_SMALL static void lnp_kq_draw(void)
         cv_oy = -y;
         cv_rect(0, H_HEAD, 240, 1, C_LINE);
         lnp_textk(120 - (int32_t)(text_w(&FONT_S, t) * (kx ? kx : 1u)) / 2, 40, t, tc, kx ? kx : 1u, 2);
-        for (i = 0; i < n; i++)
+        for (i = 0; i < n; i++) {
+            lng_nm = q == LNP_KQ_DEL && i == nr ? ln[i] : 0;   /* (names alone: never translated) */
             lnp_mid(76 + 19 * (int32_t)i, ln[i], C_HI);
+        }
+        lng_nm = 0;
         if (yes) {
             x = cv_text(12, ay, &FONT_S, lnp_bname(B_SAVE), C_AMB);
             cv_text(cv_text(x, ay, &FONT_S, ": ", C_AMB), ay, &FONT_S, yes, C_AMB);

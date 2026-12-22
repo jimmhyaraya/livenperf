@@ -62,7 +62,7 @@ ALL PRESETS %d/%d	160	both	footer title of the lists, alone on its line (n=1,1)
 BANK ORDER %d/%d	144	both	footer title of BANK ORDER 4/4; Show's list header "BANK ORDER 12/32" (n=2,2)
 BANK ORDER	104	both	Show's list header, after SHOW
 ADD TO LIST	104	both	footer title while a bank is picked for the order
-BANK DRUMS	96	both	DRUMS page of the bank, title
+BANK DRUMS	112	both	DRUMS page of the bank, title
 EMPTY	176	both	list rows, name column (x 54)
 NEW BANK	176	both	list rows, name column (x 54)
 ADD BANK	176	both	list rows, name column (x 54)
@@ -233,7 +233,7 @@ PART NAME %d/%d	128	both	footer title, the part's name (parts shown)
 NO PRESETS YET	224	both	STAGE, a bank with no presets
 SAVE: BANK PRESETS	224	both	STAGE, help under the presets
 SAVE: NEW BANK	224	both	STAGE, no bank: help
-HOME: BANK ORDER	224	both	STAGE, no bank: help
+HOME: BANK ORDER	160	both	STAGE, no bank: help; SHOW's last line, left of the pads' mode (SMK)
 THE LIST IS EMPTY	184	both	STAGE and notice: no banks in the order
 FIRST BANK	112	both	STAGE's bank boxes (117 px), notice
 LAST BANK	112	both	STAGE's bank boxes (117 px), notice
@@ -710,3 +710,82 @@ STAB	32	both	preset's type
 SAVED: PRESET UNSTORED	184	both	notice: BANKS' SAVE, a preset's edit not in it
 TESTERS: %s	224	both	GLO > INFO, when there are testers (none now) (s=19)
 ENG	36	smk	header mark: the pads pick engine values
+# the user's kits (lnp_kit.c), entering SHOW with a preset or a kit edited (2.5)
+SOUND %d/%d	96	both	user's kit page, footer (n=1,1)
+MORE %d/%d	96	both	user's kit page, footer (n=1,1)
+MY KIT %s	112	both	user's kit pages, footer left (s=3)
+FROM	48	both	user's kit, column label: the kit a drum comes from
+COPY	48	both	user's kit MORE 2/2, KNOB 4's action
+DELETE	48	both	user's kit MORE 2/2, KNOB 4's action; the question's yes
+KNOB 4: NAME COPY DELETE	232	both	user's kit MORE 2/2, help: the three words are the column's
+K%d ALWAYS SHOWS WITH IT	224	both	user's kit NAME
+USED IN %d BANKS	128	both	user's kit, right end of the kit's line
+USED IN %d BANK	128	both	the same, 1
+IN %d BANKS	96	both	the same, a long name beside it
+IN %d BANK	96	both	the same, 1
+BANK ADDS TUNE +%d DECAY +%d	232	both	user's kit SOUND 1/2, help (n=1,1)
+BANK ADDS TUNE +%d DECAY -%d	232	both	user's kit SOUND 1/2, help (n=1,1)
+BANK ADDS TUNE -%d DECAY +%d	232	both	user's kit SOUND 1/2, help (n=1,1)
+BANK ADDS TUNE -%d DECAY -%d	232	both	user's kit SOUND 1/2, help (n=1,1)
+K%d EMPTY	80	both	KIT 3/4, title: no kit there
+THIS BANK ADDS TUNE %s	232	both	user's kit SOUND 1/2, help (s=2)
+THIS BANK ADDS DECAY %s	232	both	user's kit SOUND 1/2, help (s=2)
+THE KIT ITSELF: ALL ITS BANKS	232	both	user's kit SOUND 1/2, help: the edit is the kit's
+TURN BACK FOR %s	232	both	KIT 3/4, help: the kit it had (s=8)
+SAVE: EDIT THIS KIT	232	both	KIT 3/4, help
+SAVE: COPY TO EDIT	232	both	KIT 3/4, help
+SAVE: COPY TO KEEP IT	232	both	KIT 3/4, help: a kit out of the list
+PLAYS %d	88	both	KIT 3/4, right end: no kit there, 808 is heard
+NOT IN LIST	96	both	KIT 3/4, right end
+WAS %s	104	both	KIT 3/4, right end: the bank's stored kit (s=8)
+KIT NOT SAVED: AGAIN	184	both	notice: again leaves
+KIT EDIT NOT KEPT	184	both	notice
+KIT SAVE FAILED	184	both	notice
+KIT NOT SAVED	184	both	notice
+SHOW: KIT NOT SAVED	184	both	notice
+PRESET NOT SAVED: AGAIN	184	both	notice: again enters SHOW
+PRESET EDIT NOT KEPT	184	both	notice
+KIT + GROOVE SAVED	184	both	notice
+KIT SAVED: %s	184	both	notice (s=12)
+STOP TO COPY	184	both	notice
+STOP TO DELETE	184	both	notice
+COPY FAILED	184	both	notice
+KIT DELETED	184	both	notice
+NO KIT HERE	184	both	notice
+SYN: NO COPY	184	both	notice: a SYN kit cannot be copied
+SAMPLES: NOT YET	184	both	notice: a kit of samples cannot be copied yet
+BANK PLAYS %s	184	both	notice, a kit deleted: what its bank plays now (s=8)
+BANKS PLAY %s	184	both	the same, more than one bank (s=8)
+AGAIN: CLEAR, %d BANKS	184	both	question: SAVE again does it
+AGAIN: CLEAR, %d BANK	184	both	the same, 1 (n=1)
+AUTO SAVE FAILED	184	both	notice
+CONTROLLER ON	184	both	notice: a controller connected
+CONTROLLER GONE	184	both	notice
+COPY KIT %s	232	both	question's title, twice as large where it fits; the ? comes with the name (s=9)
+COPY %s	232	both	the same, a long name (s=9)
+DELETE K%d?	112	both	question's title (16 px letters, 224 px)
+LEAVES?	64	both	question's title after a kit's name: it leaves the list
+%d KITS FULL	112	both	question's title (16 px letters, 224 px)
+STAYS AS IT IS	128	both	question, after the kit's name
+THIS BANK USES THE COPY	232	both	question
+%d OF 16 FREE	232	both	question: places for the user's kits
+COPY AND EDIT	184	both	question, SAVE's
+DELETE ONE FIRST:	232	both	question
+ITS PAGE, MORE 2/2	232	both	question: where (the page's title, translated)
+BACK	184	both	question, HOME's
+NO BANK USES IT	232	both	question
+IN %d BANKS:	128	both	question, after the kit's name; the banks below
+IN %d BANK:	128	both	the same, 1
+AND %d MORE	232	both	question: banks
+IT WILL PLAY %s	232	both	question: the bank (s=8)
+THEY WILL PLAY %s	232	both	question: the banks (s=8)
+SOUND WILL CHANGE	232	both	question
+THE BANK WILL PLAY %s	232	both	question (s=8)
+THE BANK: %s	232	both	the same, a long name
+IS NOT IN THE LIST	152	both	question, after the kit's name
+SAVE THE BANK	184	both	question, SAVE's
+NOT SAVED: BANK+PRESET+KIT	224	both	STAGE, entering SHOW
+NOT SAVED: BANK + KIT	224	both	STAGE, entering SHOW
+NOT SAVED: BANK + PRESET	224	both	STAGE, entering SHOW
+KEEP SAVES THE BANK ONLY	224	both	STAGE, entering SHOW: what the yes above keeps
+CALIB ALL, OR WHEELS ONLY	224	smk	GLO > SETUP, help

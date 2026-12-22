@@ -48,7 +48,7 @@ BANKS %d/%d	БАНКИ %1/%2
 ALL PRESETS %d/%d	ВСЕ ПРЕСЕТЫ %1/%2
 BANK ORDER %d/%d	ПОРЯДОК %1/%2
 ADD TO LIST	В СПИСОК
-BANK DRUMS	УДАРН БАНКА
+BANK DRUMS	УДАРН. БАНКА
 TO NAME IT	ЧТОБЫ ЗАДАТЬ ИМЯ
 FOR ITS PARTS	ЧТОБЫ ВИДЕТЬ ЕГО ЧАСТИ
 PICK A PART (KNOB 1)	ВЫБЕРИТЕ ЧАСТЬ ({KNOB 1})
@@ -59,7 +59,7 @@ NEW PRESET IN	НОВЫЙ ПРЕСЕТ В | НОВЫЙ ПРЕСЕТ
 NAME OF	ИМЯ
 KNOB 1 ON GROOVE: PICK ONE	{KNOB 1} НА ГРУВЕ: ВЫБРАТЬ
 EDIT IT, THEN HOLD SAVE	ИЗМЕНИТЬ, ДЕРЖАТЬ {SAVE}
-TUNE, DECAY: THIS BANK	СТРОЙ, СПАД: ЭТОТ БАНК
+TUNE, DECAY: THIS BANK	TUNE, DECAY: ЭТОТ БАНК
 PRESETS ONLY, NOT DRUMS	ТОЛЬКО ПРЕСЕТЫ, НЕ УДАРНЫЕ
 %d/%d EVENTS	СОБЫТ %1/%2
 %d/%d STEPS	ШАГИ %1/%2
@@ -148,7 +148,7 @@ PART %d/%d	ЧАСТЬ %1/%2
 PART NAME %d/%d	ИМЯ ЧАСТИ %1/%2
 > PART %d	> ЧАСТЬ %1
 SAVE: NEW BANK	{SAVE}: НОВЫЙ БАНК
-HOME: BANK ORDER	{HOME}: ПОРЯДОК БАНКОВ
+HOME: BANK ORDER	{HOME}: ПОРЯДОК
 MUTED	МЬЮТ
 PADS %t	ПЭДЫ %1
 OR	ИЛИ
@@ -343,7 +343,7 @@ PART %d STAYS	ЧАСТЬ %1 ОСТАЁТСЯ
 PART ERASED	ЧАСТЬ СТЁРТА
 PEDAL CH: GLO %d/%d	КАН PEDAL: {GLO} %1/%2
 HOLD SAVE %dS: ERASE ALL	{SAVE} %1 С: СТЕРЕТЬ ВСЁ
-SHOW: PRESET NOT STORED	SHOW: ПРЕСЕТ НЕ СОХР.
+SHOW: PRESET NOT STORED	ПРЕСЕТ НЕ СОХРАНЁН
 REHEARSAL	РЕПЕТИЦИЯ
 SAVED - SHOW	СОХРАНЕНО - SHOW
 DISCARDED - SHOW	НЕ СОХРАНЕНО - SHOW
@@ -481,3 +481,83 @@ PAD	=
 PLCK	=
 STAB	=
 REC: PLAY THE KIT	{REC}: ИГРАТЬ УДАРНЫЕ
+TUNE	=
+# the user's kits, entering SHOW (2.5)
+SOUND %d/%d	ЗВУК %1/%2
+MORE %d/%d	ЕЩЁ %1/%2
+MY KIT %s	МОЙ KIT %1
+FROM	=
+COPY	КОПИЯ
+DELETE	УДАЛ
+KNOB 4: NAME COPY DELETE	{KNOB 4}: ИМЯ КОПИЯ УДАЛ
+K%d ALWAYS SHOWS WITH IT	K%1 ВИДНО ВСЕГДА
+USED IN %d BANKS	БАНКОВ: %1
+USED IN %d BANK	БАНКОВ: %1
+IN %d BANKS	БАНКОВ: %1
+IN %d BANK	БАНКОВ: %1
+BANK ADDS TUNE +%d DECAY +%d	БАНК: TUNE +%1 DECAY +%2
+BANK ADDS TUNE +%d DECAY -%d	БАНК: TUNE +%1 DECAY -%2
+BANK ADDS TUNE -%d DECAY +%d	БАНК: TUNE -%1 DECAY +%2
+BANK ADDS TUNE -%d DECAY -%d	БАНК: TUNE -%1 DECAY -%2
+K%d EMPTY	K%1 ПУСТО
+THIS BANK ADDS TUNE %s	ЭТОТ БАНК: TUNE %1
+THIS BANK ADDS DECAY %s	ЭТОТ БАНК: DECAY %1
+THE KIT ITSELF: ALL ITS BANKS	САМ KIT: ВО ВСЕХ БАНКАХ
+TURN BACK FOR %s	НАЗАД К %1
+SAVE: EDIT THIS KIT	{SAVE}: ПРАВИТЬ ЭТОТ KIT
+SAVE: COPY TO EDIT	{SAVE}: КОПИЯ ДЛЯ ПРАВКИ
+SAVE: COPY TO KEEP IT	{SAVE}: КОПИЯ, ЧТОБЫ ОСТАЛСЯ
+PLAYS %d	ЗВУК %1
+NOT IN LIST	НЕ В СПИСКЕ
+WAS %s	БЫЛ %1
+KIT NOT SAVED: AGAIN	KIT НЕ СОХР.: ЕЩЁ РАЗ
+KIT EDIT NOT KEPT	ПРАВКА KIT ПОТЕРЯНА
+KIT SAVE FAILED	KIT: ОШИБКА СОХРАН.
+KIT NOT SAVED	KIT НЕ СОХРАНЁН
+SHOW: KIT NOT SAVED	SHOW: KIT НЕ СОХРАНЁН
+PRESET NOT SAVED: AGAIN	ПРЕСЕТ НЕ СОХР.:ЕЩЁ РАЗ
+PRESET EDIT NOT KEPT	ПРАВКА ПРЕСЕТА ПОТЕРЯНА
+KIT + GROOVE SAVED	KIT + ГРУВ СОХРАНЕНЫ
+KIT SAVED: %s	СОХРАНЁН: %1
+STOP TO COPY	СТОП, ЧТОБЫ КОПИРОВАТЬ
+STOP TO DELETE	СТОП, ЧТОБЫ УДАЛИТЬ
+COPY FAILED	НЕ УДАЛОСЬ СКОПИРОВАТЬ
+KIT DELETED	KIT УДАЛЁН
+NO KIT HERE	ЗДЕСЬ НЕТ KIT
+SYN: NO COPY	SYN: БЕЗ КОПИИ
+SAMPLES: NOT YET	СЭМПЛЫ: ПОКА НЕТ
+BANK PLAYS %s	БАНК ИГРАЕТ %1
+BANKS PLAY %s	БАНКИ ИГРАЮТ %1
+AGAIN: CLEAR, %d BANKS	{SAVE} ЕЩЁ: ОЧИСТ, БНК %1
+AGAIN: CLEAR, %d BANK	{SAVE} ЕЩЁ: ОЧИСТ, БНК %1
+AUTO SAVE FAILED	ОШИБКА АВТОСОХРАНЕНИЯ
+CONTROLLER ON	КОНТРОЛЛЕР ПОДКЛЮЧЁН
+CONTROLLER GONE	КОНТРОЛЛЕР ОТКЛЮЧЁН
+COPY KIT %s	КОПИЯ KIT %1
+COPY %s	КОПИЯ %1
+DELETE K%d?	УДАЛИТЬ K%1?
+LEAVES?	УЙДЁТ?
+%d KITS FULL	ЗАНЯТО %1 KIT
+STAYS AS IT IS	НЕ МЕНЯЕТСЯ
+THIS BANK USES THE COPY	ЭТОТ БАНК ВОЗЬМЁТ КОПИЮ
+%d OF 16 FREE	СВОБОДНО %1 ИЗ 16
+COPY AND EDIT	КОПИРОВАТЬ И ПРАВИТЬ
+DELETE ONE FIRST:	СНАЧАЛА УДАЛИТЕ ОДИН:
+ITS PAGE, MORE 2/2	СТРАНИЦА ЕЩЁ 2/2
+BACK	НАЗАД
+NO BANK USES IT	НЕТ БАНКОВ С НИМ
+IN %d BANKS:	БАНКОВ: %1
+IN %d BANK:	БАНКОВ: %1
+AND %d MORE	И ЕЩЁ %1
+IT WILL PLAY %s	ОН БУДЕТ ИГРАТЬ %1
+THEY WILL PLAY %s	ОНИ БУДУТ ИГРАТЬ %1
+SOUND WILL CHANGE	ЗВУК ИЗМЕНИТСЯ
+THE BANK WILL PLAY %s	БАНК БУДЕТ ИГРАТЬ %1
+THE BANK: %s	БАНК: %1
+IS NOT IN THE LIST	НЕТ В СПИСКЕ
+SAVE THE BANK	СОХРАНИТЬ БАНК
+NOT SAVED: BANK+PRESET+KIT	НЕ СОХР.: БАНК+ПРЕСЕТ+KIT
+NOT SAVED: BANK + KIT	НЕ СОХР.: БАНК + KIT
+NOT SAVED: BANK + PRESET	НЕ СОХР.: БАНК + ПРЕСЕТ
+KEEP SAVES THE BANK ONLY	СОХР.: ТОЛЬКО БАНК
+CALIB ALL, OR WHEELS ONLY	КАЛИБР: ВСЁ ИЛИ КОЛЁСА

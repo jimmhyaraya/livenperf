@@ -8,7 +8,8 @@
 
 One pack serves both units (both: the narrower of the two for each text). Exit code 1 on an error.
 lang/fm1/catalog.tsv: English text, px, units, context (its header says the rest). A text added or changed there:
---check says the new LNG_CAT for lnp_lang.h.
+--check says the new LNG_CAT for lnp_lang.h, and the firmware's texts it does not have yet (lang/fm1/not_texts.txt: those
+left out on purpose: names, buttons, English words, texts never on the screen).
 lang/fm1/xx.tsv: first line "#! es ESPAÑOL" (code, the language's own name); then English text, translation: %1 %2 ..
 the arguments in the English order, {SAVE} {KNOB 2} the control as printed on the unit, variants from long to short
 between " | " (the first that fits is the one in the pack); "=": it stays in English.
@@ -25,6 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LANG = ROOT / "lang" / "fm1"
 SHARED = ROOT / "lang"
+KNOWN = LANG / "not_texts.txt"
 SRC = ROOT / "firmware" / "src" / "lnp_lang.h"
 FONTS = ROOT / "assets" / "fonts"
 BTN = ["FX", "SEL", "ENV", "LFO", "EDIT", "GLO", "HOME", "SAVE", "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"]
@@ -356,6 +358,25 @@ def expect(path, pairs):
     path.write_text("\n".join(out) + "\n")
 
 
+def unlisted(cat):
+    """the firmware's texts in capitals (3 letters or more) that are not in the catalogue, nor a part of one of its texts
+    ("BANK PLAYS " of "BANK PLAYS %s"), nor in lang/fm1/not_texts.txt: {text: file:line}"""
+    keys = {fnv(key_bytes(k)) for k in cat if key_bytes(k)}
+    parts = "\n".join(re.sub("%d|[0-9]+", "0", k) for k in cat)
+    known = set(KNOWN.read_text(encoding="utf-8").splitlines()) if KNOWN.exists() else set()
+    out = {}
+    for f in sorted((ROOT / "firmware" / "src").glob("*.[ch]")):
+        s = re.sub(r"/\*.*?\*/", lambda m: "\n" * m[0].count("\n"), f.read_text(errors="replace"), flags=re.S)
+        for m in re.finditer(r'"((?:[^"\\\n]|\\.)*)"', s):
+            x = m[1]
+            if re.search(r"[a-z\\]", x) or len(re.findall("[A-Z]", x)) < 3 or x in known or x in out or fnv(key_bytes(x)) in keys:
+                continue
+            if x != x.strip() and re.sub("[0-9]+", "0", x.strip()) in parts:
+                continue
+            out[x] = f"{f.name}:{s.count(chr(10), 0, m.start()) + 1}"
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser(description="LIVEnPERF language packs: lang/fm1/catalog.tsv + lang/fm1/xx.tsv")
     ap.add_argument("code", nargs="?", help="the language: es")
@@ -374,6 +395,9 @@ def main():
     if want != has:
         bad.append("cat")
         print(f"error: lnp_lang.h: #define LNG_CAT 0x{want:08X}u (it has 0x{has:08X})")
+    if a.check:
+        for x, at in unlisted(cat).items():
+            print(f"note: {at}: {x!r} is not in the catalogue: it stays in English (add it, or to not_texts.txt)")
     codes = [a.code] if a.code else sorted(p.stem for p in LANG.glob("*.tsv") if p.stem != "catalog")
     for code in codes:
         name, pairs, err, notes = load(code, cat, a.unit)
