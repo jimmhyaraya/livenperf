@@ -317,7 +317,7 @@ TIMED OUT: PICK AGAIN	ВРЕМЯ ВЫШЛО: ЕЩЁ РАЗ
 HOLD SAVE TO SAVE	ДЕРЖАТЬ {SAVE}: СОХР.
 IN %d BANKS: SAVE AGAIN	БАНКОВ %1: {SAVE} ЕЩЁ РАЗ
 IN %d BANK: SAVE AGAIN	БАНКОВ %1: {SAVE} ЕЩЁ РАЗ
-NOT SAVED: AGAIN TO GO	НЕ СОХР.: ЕЩЁ РАЗ=ВЫЙТИ
+NOT SAVED: AGAIN TO GO	ЕЩЁ: ВЫЙТИ БЕЗ СОХР.
 NO BANK: BANKS > SAVE	НЕТ БАНКА: БАНКИ > {SAVE}
 NO FREE USER GROOVE	НЕТ СВОБ. ГРУВА USER
 STOP TO STORE	СТОП, ЧТОБЫ СОХРАНИТЬ
@@ -430,8 +430,8 @@ WHEELS CALIBRATED	КОЛЁСА ОТКАЛИБРОВАНЫ
 PAD %d AGAIN: RESET	ПЭД %1 ЕЩЁ РАЗ: СБРОС
 BANK NOT SAVED	БАНК НЕ СОХРАНЁН
 SAVE AGAIN: DELETE P%d	{SAVE} ЕЩЁ: УДАЛИТЬ P%1
-SAVE AGAIN: DEL P%d USED %d	{SAVE} ЕЩЁ: УДАЛ P%1 (%2)
-AGAIN: DEL P%d USED %d	{SAVE} ЕЩЁ: УДАЛ P%1 (%2)
+SAVE AGAIN: DEL P%d USED %d	ЕЩЁ: УДАЛ P%1 (ИСП. %2)
+AGAIN: DEL P%d USED %d	ЕЩЁ: УДАЛ P%1 (ИСП. %2)
 SAVE AGAIN: CALIB	{SAVE} ЕЩЁ: КАЛИБРОВКА
 SAVE AGAIN: FACTORY MAP	{SAVE} ЕЩЁ: ЗАВОД НАЗНАЧ
 AGAIN: STORE USER %d	{SAVE} ЕЩЁ: СОХР. USER %1
