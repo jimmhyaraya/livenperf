@@ -135,15 +135,24 @@ Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 VIB ON, 5 PERC, 6 ROTARY, 7 BASS, 8 SOLO, 9 GAR
 
 Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4 I SAW, 5 I PULSE, 6 I SINE, 7 II SAW, 8 II PULSE, 9 II SINE, 10 UNISON, 11 CHORUS (on / off, K1's amount kept), 12 MONO (POLY <-> LEGATO), 13 LFO TRIG, 14 GLIDE, 15 LFO WAVE, 16 SYNTH (the layers' balance: K4)
 
-#### J-CZ1 (0.4)
+#### J-CZ1 (0.4, a new engine in 0.7)
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| DCO | WAVE 2 | DCW | DCW ENV | DETUNE | SUB OSC | FOLD | GLIDE | LEVEL |
-| MOD | VIB DEPTH | LFO RATE | LFO DELAY | LFO > DCW | CHORUS | TREMOLO | TUNE (G) | SPREAD |
-| FX | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
+| DCO | WAVE 2 | DCW | DCW ENV | DETUNE | LINE 2 WAVE | LINE 2 PITCH | LINE 2 LEVEL | CHORUS |
+| ENV | DCW ATTACK | DCW DECAY | DCW SUSTAIN | DCW RELEASE | DCW KEY FLW | VIB DEPTH | LFO RATE | LFO DELAY |
+| FX | LEVEL | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | INSERT |
 
-Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-11 WAVE 1 (SAW, SQUARE, PULSE, DOUBLE SINE, SAW-PULSE, RES SAW, RES TRI, RES TRAP), 12 RING, 13 UNISON, 14 GLIDE, 15 LFO WAVE, 16 SYNTH
+Pads: 1 KNOBS, 2 RANGE, 3 TAP, 4-11 WAVE 1 (SAW, SQUARE, PULSE, DOUBLE SINE, SAW-PULSE, RES SAW, RES TRI, RES TRAP), 12 RING/NOISE (line 2: MIX -> RING -> NOISE), 13 UNISON, 14 GLIDE, 15 DCW ENV (lit: the DCW envelope is its own, the ENV page's four knobs; dark: it follows the faders), 16 SYNTH
+
+0.7: the waves, the DCW bend, the envelopes' curves, ring and noise modulation follow the arithmetic of the 1980s
+phase-distortion instruments' sound chip (after the description in MAME's `upd933.cpp`, see [CREDITS.md](CREDITS.md)).
+WAVE 2 alternates with WAVE 1 every other cycle; line 2 is a second oscillator with its own wave, pitch (0 to 48
+semitones above line 1), level and DETUNE. The four faders are the amp's envelope (the level moves in dB, as the
+instrument's); the DCW envelope is the faders' until pad 15 gives it its own four knobs. A sound saved before 0.7
+keeps its values and plays on the new engine: one line, the DCW envelope on the faders, brighter at the same DCW
+(the bend now reaches the instrument's full range), the resonance waves sweep about three times higher; its SUB OSC
+and FOLD still sound but have no knob.
 
 #### J-B3 (0.4)
 

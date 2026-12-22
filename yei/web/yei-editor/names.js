@@ -472,7 +472,7 @@ export const YEI_NAMES = {
     "Bright Keys",
     "PD Bass",
     "Square Bass",
-    "Fold Lead",
+    "PD Lead",
     "Sqr Lead",
     "Reso Sweep",
     "Metal",

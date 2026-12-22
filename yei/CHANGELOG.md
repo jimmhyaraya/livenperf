@@ -1,5 +1,35 @@
 # Changelog
 
+## LIVEnPERF Yei Edition 0.7 (beta, test) — December 2026
+
+**J-CZ1, a new engine**
+- **J-CZ1** sounded unlike the 1980s phase-distortion synths it is named after; its engine is new and follows their
+  sound chip's arithmetic (after the description in MAME's `upd933.cpp` by Devin Acker, BSD-3-Clause; see CREDITS.md).
+  The eight waves are the chip's: the resonance waves are a sine at up to 16.9 times the note's pitch under the saw,
+  triangle or trapezoid window (before: at most 5 times, with a step in the wave), DOUBLE SINE is a sine an octave up
+  that bends into the fundamental (it was the other way round), and DCW reaches the full bend (before it stopped at
+  about the 15th harmonic of a low note; now the saw, square and pulse open up to the top, limited at high notes as
+  the chip limits them). DCW moves smoothly inside a block. The amp's envelope moves the level in dB (the instrument's
+  slow swells and long tails), RING is line 2 multiplied by line 1 with line 1 still heard, NOISE is new (line 2's
+  pitch jumps at random), and the output has the chip's 11-bit phase, 12-bit wave and its level steps.
+- **Line 2** is a real second oscillator: its own wave (LINE 2 WAVE; SAME = line 1's), pitch (LINE 2 PITCH, 0 to 48
+  semitones above line 1), level and DETUNE. **The DCW envelope** has its own ATTACK, DECAY, SUSTAIN and RELEASE on
+  the ENV page once pad 15 (DCW ENV) is lit; dark, it follows the four faders as before. DCW KEY FLW (0 to 9) makes
+  high notes duller, as on the instrument; the presets also use an amp key follow (high notes shorter) and a pitch
+  envelope (the brass's scoop).
+- **Panel**: DCO = WAVE 2, DCW, DCW ENV, DETUNE, LINE 2 WAVE, LINE 2 PITCH, LINE 2 LEVEL, CHORUS; ENV (MOD before) =
+  DCW ATTACK, DECAY, SUSTAIN, RELEASE, DCW KEY FLW, VIB DEPTH, LFO RATE, LFO DELAY; FX starts with LEVEL. Pad 12 is
+  RING/NOISE (MIX, RING, NOISE), pad 15 DCW ENV (LFO WAVE before). SUB OSC, FOLD, GLIDE's time, LFO > DCW, TREMOLO,
+  TUNE and SPREAD left the knobs (GLIDE keeps its pad).
+- **The 24 presets are voiced again** as the sounds those synths are known for, dry (the chorus send only): PD Brass,
+  PD Strings, PD E.Piano, PD Sub Bass, Reso Lead, Glass Bell, PD Organ, Clavi, Soft Pad, Saw Pad, Sweep Pad, Air Pad,
+  Wire Pad, Ring Pad, Digi Harp, Bright Keys, PD Bass, Square Bass, PD Lead (Fold Lead before), Sqr Lead, Reso Sweep,
+  Metal, Pluck, Init. They keep their numbers and are as loud as J-106's.
+- **Your saved J-CZ1 sounds** keep their place, name and every value, and play on the new engine: one line (two with
+  DETUNE or RING, as before), the DCW envelope on the faders, no key follow. They do sound different: brighter at the
+  same DCW, the resonance waves about three times higher, DOUBLE SINE the right way round, a slower-starting attack.
+  SUB OSC and FOLD of a saved sound still sound but have no knob. BACK TO FACTORY gives the new preset.
+
 ## LIVEnPERF Yei Edition 0.6 (beta, test) — December 2026
 
 **Favourites**
