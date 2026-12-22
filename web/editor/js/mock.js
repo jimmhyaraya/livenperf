@@ -318,6 +318,29 @@ export function makeMockDevice(opts = {}) {
           ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null ? [opts.board] : [])])]);
         return;
       }
+      case 102: {                                                  // (2.5, editor_lang.c: the loaded language)
+        if (!opts.kits) return;
+        const n7 = (v, n) => Array.from({ length: n }, (_, i) => Math.floor(v / 2 ** (7 * i)) & 127), L = dev.lang ??= { file: null, on: false, at: 0, buf: null, texts: 0x57F8FF69, bad: false }, op = f.a[0], stop = dev.playing ? 3 : dev.show ? 6 : 0;
+        const u32 = (o) => new DataView(L.file.buffer).getUint32(o, true);
+        if (op === 0) { reply(102, [0, L.file ? 1 : L.bad ? 2 : 0, L.on ? 1 : 0, 32, ...n7(L.texts, 5), ...(L.file ? [...L.file.subarray(24, 28).filter((c) => c), 0, ...n7(L.file.length, 3), ...n7(u32(12), 5), ...n7(u32(60), 5)] : [])]); return; }
+        if (op === 2) {
+          const off = f.a[1] | (f.a[2] << 7) | (f.a[3] << 14), d = unpack7(f.a.slice(4)), rc = stop || (!L.at || off !== L.at ? 5 : off + d.length > 32768 ? 1 : 0);
+          L.at = 0; if (!rc) { L.buf.set(d, off); L.at = off + d.length; }
+          if (dev.langDrop && dev.langDrop-- === 1) return;          // (a test: this reply is lost)
+          reply(102, [2, ...f.a.slice(1, 4), rc]); return;
+        }
+        let rc = stop;
+        if (!rc && (op === 1 || op === 4)) { L.file = null; L.on = L.bad = false; L.at = op === 1 ? 256 : 0; L.buf = new Uint8Array(32768); }
+        else if (!rc && op === 3) {
+          if (!L.at) rc = 5;
+          else {
+            L.buf.set(unpack7(f.a.slice(1)), 0); const b = L.buf.slice(0, L.at), v = new DataView(b.buffer); L.at = 0;
+            rc = v.getUint32(0, true) !== 0x474E4C4C || v.getUint32(8, true) !== b.length ? 8 : v.getUint32(12, true) !== crc32(b.subarray(64)) ? 7 : 0;
+            if (!rc) { L.file = b; L.on = true; }
+          }
+        } else if (rc) L.at = 0;
+        reply(102, [op, rc]); return;
+      }
       case CMD.PING: reply(CMD.PING, [0]); return;
       case 69: dev.fm6put = (dev.fm6put || 0) + 1; reply(69, [f.a[0], f.a[1], f.a.length === 130 ? 0 : 1]); return;   // (FM6_PUT; the bank goes by BK_PUT)
       case CMD.SMP_BEGIN: case CMD.SMP_ERASE: {

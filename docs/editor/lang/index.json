@@ -1,0 +1,7 @@
+[
+ {"file": "es.lnplang", "code": "es", "name": "Español", "texts": "57F8FF69", "checked": true},
+ {"file": "pt.lnplang", "code": "pt", "name": "Português", "texts": "57F8FF69", "checked": false},
+ {"file": "it.lnplang", "code": "it", "name": "Italiano", "texts": "57F8FF69", "checked": false},
+ {"file": "fr.lnplang", "code": "fr", "name": "Français", "texts": "57F8FF69", "checked": false},
+ {"file": "de.lnplang", "code": "de", "name": "Deutsch", "texts": "57F8FF69", "checked": false}
+]

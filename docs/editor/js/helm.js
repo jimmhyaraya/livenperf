@@ -6,7 +6,7 @@
 // as Surge's and Odin's. helm-1 (the 97 sounds in Community since 2026-12-13) used this file's older rules: LADDER /
 // SUPERSAW / DCO only, ENV > FLT at 0.5 a semitone, band / high-pass left out.
 
-import { buildSound } from "./synthmap.js?v=2a04cec7";
+import { buildSound } from "./synthmap.js?v=3ef154d7";
 
 // track parameter ids (firmware params.h; the same as juno.js)
 const P = { LEVEL: 0, ATK: 1, DEC: 2, SUS: 3, REL: 4, ED_FLT: 5, ED_PIT: 6, ED_SHP: 7, LRATE: 9, LWAVE: 10, LFADE: 12,

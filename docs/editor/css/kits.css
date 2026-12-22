@@ -76,3 +76,5 @@ dialog.ktdlg.bad { border-left-color: var(--red); } dialog.ktdlg::backdrop { bac
   .ktbar { margin: 16px -10px 0; padding: 10px; } .ktbar .what { flex: 1 0 100%; } .ktbar button { flex: 1; }
   body[data-tab=kits] #msg.toast { bottom: 132px; }
 }
+/* the Device tab's Language card */
+#langcard .acts2 { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; } #langcard select { max-width: 320px; }
