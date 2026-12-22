@@ -17,7 +17,7 @@ table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:.4em .7e
 <section id="res" hidden><h2>Resultado</h2><p id="all"></p><table id="tb"></table><p id="why" class="mut"></p>
 <button class="main" id="copy">Copiar el resultado</button><p class="mut">Pégalo en el hilo Port Developer.</p><textarea id="out" readonly aria-label="Resultado"></textarea></section>
 <section><h2>Qué es bueno y qué es malo</h2><p class="mut">Fijado antes de medir.</p><table id="lim"></table>
-<h2 style="margin-top:1rem">Qué no mide</h2><p>El tiempo en que el teclado lee sus propias teclas, ni el de tecla a sonido. Incluye lo que agregan Chrome y el Mac, así que en la Orange Pi puede ser distinto. Las luces y los textos van aparte de las notas: si se atrasan, se ve tarde, no suena tarde.</p></section>
+<h2 style="margin-top:1rem">Qué no mide</h2><p>El tiempo en que el teclado lee sus propias teclas, ni el de tecla a sonido. Incluye lo que agregan Chrome y el Mac, así que en la Orange Pi puede ser distinto. Las teclas llegan por otro puerto que las luces y los textos: un atraso de luces no debería atrasar el sonido, pero esta página no lo comprueba.</p></section>
 </main><script>
 'use strict';
 const $=i=>document.getElementById(i),wait=ms=>new Promise(r=>setTimeout(r,ms)),err=t=>{$('err').textContent=t};
@@ -53,7 +53,7 @@ async function measure(){
   R.a=stat(await series(500,'En reposo:',3,30));if(stop)return R;
   R.s=[];R.rate=0;let end;let again=1;for(let i=0;i<STEPS.length;i++){const v=STEPS[i];show('Buscando el límite: '+v+' mensajes por segundo',30+i*5);end=load(v);const p=[],t0=performance.now();let lost=0;while(performance.now()-t0<3000&&!stop&&lost<2){const x=await ping(1000);p.push(x);lost+=x<0;await wait(8+Math.random()*8)}
     const real=end(),x=stat(p),h=stat(p.slice(-Math.ceil(p.length/3))),slow=real<v*.9,ok=!x.lost&&x.n>5&&h.med<=R.a.med+5&&!slow;R.s.push({v,real,x,h,ok,slow});await settle();if(stop)return R;if(ok)R.rate=v,again=1;else if(again)again=0,i--;else break}   /* (once more: a hiccup of the Mac is not the limit) */
-  R.bv=Math.min(LOAD,R.rate||STEPS[0]);end=load(R.bv);await wait(300);const b=await series(500,'Con luces y pantalla cambiando:',60,92,!R.rate);R.br=end();R.b=stat(b);if(stop)return R;await settle();
+  R.bv=Math.min(LOAD,R.rate||STEPS[0]);end=load(R.bv);await wait(300);const b=await series(R.rate?500:60,'Con luces y pantalla cambiando:',60,92,!R.rate);R.br=end();R.b=stat(b);if(stop)return R;await settle();
   show('Un dibujo completo en la pantalla',94);R.d=await picture();
   return R}
 function report(R){const up=Math.max(0,R.b.med-R.a.med),lost=R.a.lost+R.b.lost,V=[['med',R.a.med,n1],['p99',R.a.p99,n1],['lost',lost,n0],['up',up,n1],['rate',R.rate,n0]],m=V.map(([k,v])=>mark(k,v)),worst=m.includes('m')?'m':m.includes('r')?'r':'b',last=R.s[R.s.length-1],top=R.rate===STEPS[STEPS.length-1];
