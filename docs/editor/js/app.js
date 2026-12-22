@@ -1,47 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=dc79bd64";
-import { Store } from "./store.js?v=dc79bd64";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=dc79bd64";
+import { STR } from "./i18n.js?v=2f125c31";
+import { Store } from "./store.js?v=2f125c31";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=2f125c31";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=dc79bd64";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=dc79bd64";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=dc79bd64";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=dc79bd64";
-import * as PT from "./transport.js?v=dc79bd64";
-import { playPanel } from "./play.js?v=dc79bd64";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=2f125c31";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=2f125c31";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=2f125c31";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=2f125c31";
+import * as PT from "./transport.js?v=2f125c31";
+import { playPanel } from "./play.js?v=2f125c31";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=dc79bd64";
-import * as BK from "./backup.js?v=dc79bd64";
-import { USER_KINDS } from "./soundfile.js?v=dc79bd64";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=dc79bd64";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=dc79bd64";
-import * as EX from "./examples.js?v=dc79bd64";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=dc79bd64";
-import { FM6 } from "./fm6.js?v=dc79bd64";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=dc79bd64";
+import * as PG from "./patgrid.js?v=2f125c31";
+import * as BK from "./backup.js?v=2f125c31";
+import { USER_KINDS } from "./soundfile.js?v=2f125c31";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=2f125c31";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=2f125c31";
+import * as EX from "./examples.js?v=2f125c31";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=2f125c31";
+import { FM6 } from "./fm6.js?v=2f125c31";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=2f125c31";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=dc79bd64";
-import * as VZ from "./viz.js?v=dc79bd64";
-import { libWrap } from "./libpanel.js?v=dc79bd64";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=dc79bd64";
-import { KINDS, kindOfPreset } from "./kinds.js?v=dc79bd64";
-import { Community, NOTES_MAX } from "./community.js?v=dc79bd64";
-import { COMMUNITY } from "./community-config.js?v=dc79bd64";
-import * as GL from "./glo.js?v=dc79bd64";
-import { helpIcon, helpClose } from "./help.js?v=dc79bd64";
-import { DEV_STR } from "./i18n-device.js?v=dc79bd64";
+import { SoundEditor, groupsFor } from "./sound.js?v=2f125c31";
+import * as VZ from "./viz.js?v=2f125c31";
+import { libWrap } from "./libpanel.js?v=2f125c31";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=2f125c31";
+import { KINDS, kindOfPreset } from "./kinds.js?v=2f125c31";
+import { Community, NOTES_MAX } from "./community.js?v=2f125c31";
+import { COMMUNITY } from "./community-config.js?v=2f125c31";
+import * as GL from "./glo.js?v=2f125c31";
+import { helpIcon, helpClose } from "./help.js?v=2f125c31";
+import { DEV_STR } from "./i18n-device.js?v=2f125c31";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=dc79bd64";
+import { PED_STR } from "./i18n-pedals.js?v=2f125c31";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=dc79bd64";
+import { SETLIB_STR } from "./i18n-setlib.js?v=2f125c31";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=dc79bd64";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=dc79bd64";
+import { SND_STR } from "./i18n-sounds.js?v=2f125c31";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=2f125c31";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 
-export const EDITOR_VERSION = "0.33.2";
+export const EDITOR_VERSION = "0.34.4";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -94,7 +94,7 @@ async function namesWrite() {
 // A unit of 2.1 or later (its identity, FM-1_5672nn with nn >= 10) is always in the bank words and in the preset words
 const is21 = () => {
   if (typeof dev === "undefined" || !dev) return false;
-  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel >= 21;   // (INFO's last byte: the firmware's own word)
+  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel % 100 >= 21;   // (INFO's last byte: the firmware's own word; 100 + it on a development build)
   if (dev.id && dev.id.version) return dev.id.version >= 567210;
   const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");   // (the emulator and a dev build: INFO's version)
   return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 1));
@@ -102,17 +102,25 @@ const is21 = () => {
 // (2.2, Core: the page BANK LIST is BANK ORDER; BANK PRESETS, BANKS and ALL PRESETS are the other lists) a unit that says 2.2 or later
 const is22 = () => {
   if (typeof dev === "undefined" || !dev) return false;
-  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel >= 22;
+  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel % 100 >= 22;
   if (dev.id && dev.id.version) return dev.id.version >= 567220;
   const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");
   return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 2));
+};
+// (2.4, Core: PEDAL action 5 is BANK#) a unit that says 2.4 or later
+const is24 = () => {
+  if (typeof dev === "undefined" || !dev) return false;
+  if (typeof st !== "undefined" && st && st.info && st.info.rel) return st.info.rel % 100 >= 24;
+  if (dev.id && dev.id.version) return dev.id.version >= 567240;
+  const m = /^(\d+)\.(\d+)/.exec((typeof st !== "undefined" && st && st.info && st.info.version) || "");
+  return !!m && (+m[1] > 2 || (+m[1] === 2 && +m[2] >= 4));
 };
 const ORDER = {
   en: [[/\bBank list\b/g, "Bank order"], [/\bbank list\b/g, "bank order"], [/\bBANK LIST\b/g, "BANK ORDER"]],
   es: [[/\bde la lista de bancos\b/g, "del orden de bancos"], [/\bDe la lista de bancos\b/g, "Del orden de bancos"], [/\b([Ll])a lista de bancos\b/g, (m, c) => c + "a" === "La" ? "El orden de bancos" : "el orden de bancos"],
     [/\b([Uu])na lista de bancos\b/g, (m, c) => (c === "U" ? "Un" : "un") + " orden de bancos"], [/\b[Ll]ista de bancos\b/g, (m) => (m[0] === "L" ? "Orden de bancos" : "orden de bancos")], [/\bLISTA DE BANCOS\b/g, "ORDEN DE BANCOS"]],
 };
-const PED21 = { "SONG-": "BANK-", "SONG+": "BANK+", "SND-": "PRST-", "SND+": "PRST+" }, PADS21 = { SOUNDS: "PRESETS", "SONG+TRACKS": "BANKS" };
+const PED24 = { "PART#": "BANK#" }, PED21 = { "SONG-": "BANK-", "SONG+": "BANK+", "SND-": "PRST-", "SND+": "PRST+" }, PADS21 = { SOUNDS: "PRESETS", "SONG+TRACKS": "BANKS" };
 const PW = {
   en: [[/\bSounds\b/g, "Presets"], [/\bsounds\b/g, "presets"], [/\bSOUNDS\b/g, "PRESETS"], [/\bSound\b/g, "Preset"], [/\bsound\b/g, "preset"], [/\bSOUND\b/g, "PRESET"]],
   es: [[/\bSonidos\b/g, "Presets"], [/\bsonidos\b/g, "presets"], [/\bSONIDOS\b/g, "PRESETS"], [/\bSonido\b/g, "Preset"], [/\bsonido\b/g, "preset"], [/\bSONIDO\b/g, "PRESET"]],
@@ -207,20 +215,32 @@ const slotLabel = (k) => SP() + String(k + 1).padStart(2, "0");
 let said = null;                                       // (the last message, said again in the other language)
 let sayTimer = 0;
 // (Jim 2026-12-18) the notices float (css #msg: fixed, bottom centre) and never push the page: a click on one closes it; ok and info fade after 7 s, errors and warnings stay
+let oldErr = false;                                      // (QW-24-4) the error on screen is from before the person's last action: what that one says takes its place
 let heldOk = null;                                       // (QW-31-T04) an ok / info notice that came while an error or warning was still showing: said when that one is closed
 function say(text, kind = "", again) {
   const m = $("msg");
-  const showing = !m.hidden && /\b(err|warn)\b/.test(m.className);
+  const showing = !oldErr && !m.hidden && /\b(err|warn)\b/.test(m.className) && !/\bwait\b/.test(m.className);   // ("warn wait": something under way; what comes of it takes its place, QW-24-1)
   if (showing && text && (kind === "ok" || kind === "")) { heldOk = [text, kind, again]; return; }   // (the error stays until it is read or closed)
-  heldOk = null;
+  heldOk = null; oldErr = false;
   said = again || null; m.textContent = text; m.className = "banner toast " + kind; m.hidden = !text;
-  m.setAttribute("role", kind === "err" || kind === "warn" ? "alert" : "status");
+  m.setAttribute("role", /^(err|warn)/.test(kind) ? "alert" : "status");
   clearTimeout(sayTimer); const close = () => { m.hidden = true; const k = heldOk; heldOk = null; if (k) say(...k); };
   m.onclick = close; m.tabIndex = 0; m.onkeydown = (e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); close(); } };
   m.onmouseenter = () => clearTimeout(sayTimer);
   m.onmouseleave = () => { if (text && (kind === "ok" || kind === "") && !m.hidden) { clearTimeout(sayTimer); sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 3000); } };   // (QW-312-N2)
   if (text && (kind === "ok" || kind === "")) sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 7000);
 }
+// (QW-24-4) an action begun by the person: any button but the tabs, the language and the "?"; a file chosen. Those that may end with
+// nothing to say (the top bar, a file) close the old error at once; an error nobody answered with an action stays, as before
+const topActs = new Set(["bUsb", "bEmu", "bDemo", "bRead", "bSend", "bSave"]);
+function acted(e) {
+  const t = e.target.closest && e.target.closest("button, input[type=file]"), m = $("msg");
+  if (!t || t.id === "bLang" || t.closest("#tabs, #lnp-help, .hlp") || (e.type === "change") !== (t.type === "file")) return;
+  if (m.hidden || !/\b(err|warn)\b/.test(m.className) || /\bwait\b/.test(m.className)) return;
+  oldErr = true; heldOk = null;
+  if (t.type === "file" || topActs.has(t.id)) say("");
+}
+document.addEventListener("click", acted, true); document.addEventListener("change", acted, true);
 // (QW-31-T02) an error / warning stays until it is closed: the page gets room under it (scroll up to reach what it covers)
 new MutationObserver(() => { const m = $("msg"), on = !m.hidden && /\b(err|warn)\b/.test(m.className); document.documentElement.style.setProperty("--toast-h", on ? m.offsetHeight + 28 + "px" : "0px"); })
   .observe($("msg"), { attributes: true, attributeFilter: ["hidden", "class"], childList: true, characterData: true, subtree: true });
@@ -282,7 +302,8 @@ async function connect(how) {
     const onLost = () => { dev = null; glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: ["2.0", "2.1", "2.2"].includes(new URLSearchParams(location.search).get("fw")), engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn wait"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: ["2.0", "2.1", "2.2"].includes(new URLSearchParams(location.search).get("fw")), engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.4") dev.id = { text: "FM-1_567240", model: "FM-1", version: 567240 };   // (2.4: BANK#)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.2") dev.id = { text: "FM-1_567220", model: "FM-1", version: 567220 };   // (2.2: BANK ORDER)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
     if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
@@ -331,7 +352,8 @@ async function send() {
       if (!confirm(T("changedOnDevice"))) { busy = false; await read(true); return; }   // (cancel: read again)
       ids = await st.send(dev.rq, progress, true);
     }
-    ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
+    const left = [st.setTrimmed && "setTrimmed", st.untuned && "rsTuning"].filter(Boolean), said1 = () => say([T("sendOk", { n }), ...left.map((k) => T(k))].join(" "), "warn", said1);   // (what stayed out: until it is read, QW-24-2 / -3)
+    left.length ? said1() : ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
   } catch (e) {
     if (e.done && e.done.length) sayK("partial", { done: e.done.map(objName).join(", "), left: e.left.map(objName).join(", "), why: /^no answer to command (\d+)/.test(e.message || "") ? noAns(/(\d+)/.exec(e.message)[1]) : T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message }) }, "err");
     else sayErr(e);
@@ -2098,20 +2120,26 @@ function fadersCard(so) {
     h("table", { class: "ped fad" }, h("thead", {}, h("tr", {}, th("fadPos", "fad.thPos"), th("fadDest", "fad.thDest"), th("fadTrack", "fad.thTrack"), th("fadArg", "fad.thArg"), h("th", {}, ""))),
       h("tbody", {}, rows)));
 }
+const partGone = new WeakMap();                          // (QW-24-5) setobj -> {2 / 3: {by: the action whose code took PART- / PART+'s, code}}
 function pedalsTab() {
   const so = st.setobj;
   const codeEditor = (i) => {
     const OFF = i >= 13 ? 0 : LNP.PED_OFF;                  // (STOP and ALL MUTE: 0 is OFF, and they take a CC only)
     const c = so.ped[i], kind = c === OFF ? "off" : c < 128 ? "cc" : "note", val = c === OFF ? 0 : c & 127;
-    const set = (k, v) => { so.ped[i] = k === "off" ? OFF : k === "cc" ? Math.max(0, Math.min(127, v)) : 0x80 + Math.max(1, Math.min(127, v)); render(); };
+    const set = (k, v) => { so.ped[i] = k === "off" ? OFF : k === "cc" ? Math.max(0, Math.min(127, v)) : 0x80 + Math.max(1, Math.min(127, v));
+      const gone = partGone.get(so) || {}; partGone.set(so, gone);
+      // (QW-24-5: a code only passed through, stepping with the arrows, is given back)
+      for (const k2 of [2, 3]) { const g = gone[k2]; if (g && g.by === i && so.ped[i] !== g.code) { delete gone[k2]; if (so.ped[k2] === LNP.PED_OFF && !so.ped.includes(g.code)) so.ped[k2] = g.code; } }
+      if (is24() && so.ped[i] !== OFF) for (const k2 of [2, 3]) if (k2 !== i && so.ped[k2] === so.ped[i]) { gone[k2] = { by: i, code: so.ped[k2] }; so.ped[k2] = LNP.PED_OFF; }   // (2.4: PART- / PART+ not shown but still answered: a code given to another action is let go there, as LEARN does)
+      render(); };
     return h("div", { class: "code" },
       h("select", { onchange: (e) => set(e.target.value, e.target.value === "note" ? 60 : 20 + i) },
         opt("off", T("off"), kind), opt("cc", "CC", kind), i < 13 ? opt("note", "NOTE", kind) : null),
       kind === "off" ? null : h("input", { type: "number", min: kind === "cc" ? 0 : 1, max: 127, value: val, onchange: (e) => set(kind, +e.target.value) }));
   };
   const dup = new Set(so.ped.filter((c, i) => c !== LNP.PED_OFF && so.ped.indexOf(c) !== i));
-  const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => is20() || i < 13);   // (a 1.x unit has 13 actions; 9 is its MUTE)
-  const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, is21() && PED21[a] || a), pHelp("ped.act." + a, is21() && PED21[a] || a)), h("td", {}, codeEditor(i)),
+  const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => (is20() || i < 13) && !(is24() && (i === 2 || i === 3)));   // (2.4: PART- / PART+ are not listed, as on the unit; a pedal already on them still steps the banks; the map's indexes stay)   // (a 1.x unit has 13 actions; 9 is its MUTE)
+  const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, is24() && PED24[a] || is21() && PED21[a] || a), pHelp("ped.act." + a, is24() && PED24[a] || is21() && PED21[a] || a)), h("td", {}, codeEditor(i)),
     h("td", { class: "h" }, dup.has(so.ped[i]) ? h("span", { class: "dupw" }, "⚠ " + T("pedDup")) : T("pedHelp")[a] || "")); });
   return [
     h("section", { class: "card" }, h("h2", {}, T("pedals"), pHelp("ped.card", T("pedals"))),
@@ -2289,7 +2317,7 @@ function groovesTab() {
   const stepTip = (i, v) => T("grStepTip", { s: i + 1, v: T("grV" + v), nx: T("grV" + cycle[(cycle.indexOf(v) + 1) % 4]) });   // (what the step is and what a click does)
   const LANES0 = [0, 2, 4, 5, 3, 7];                             // a new groove: KICK SNARE HAT OPEN HAT CLAP RIM
   const cards = st.setobj.ugr.map((g, gi) => {
-    const fresh = !g.len && g.row.every((x) => !x) && g.lane.every((x) => !x);   // (shown with LANES0, kept at the first step)
+    const fresh = !g.len && g.row.every((x) => !x) && (g.lane.every((x) => !x) || g.lane[0] === 0xA7);   // (2.4: len 0 with lane[0] 0xA7 = a USER groove named by its origin, lane[1] = the factory groove: kept as it came until a step is edited; shown with LANES0, kept at the first step)
     const lane = fresh ? LANES0 : g.lane;
     const len = g.len || 16;
     const rows = [0, 1, 2, 3, 4, 5].map((r) => h("tr", {},
@@ -3397,7 +3425,7 @@ async function restoreNow() {
   let overQ = "";
   try { const ov = keys.includes("gSounds") ? await BK.userOver(dev.rq, rs.m) : []; if (ov.length) overQ = "\n\n" + T("userOverQ", { n: ov.length, first: ov[0], last: ov[ov.length - 1], to: unitName }); } catch (_) {}
   if (!confirm(T("rsConfirm", { list }) + overQ + (newer ? "\n\n" + T("rsSongsNewerQ", { fw: songFw(rs.m) }) : keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : ""))) return;
-  busy = true; header(); sayK("rsRunning", null, "warn"); progress(0);
+  busy = true; header(); sayK("rsRunning", null, "warn wait"); progress(0);
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;                                      // (a function: said again in the other language)
   try {
@@ -3409,13 +3437,15 @@ async function restoreNow() {
       const ns = r.skipped.filter((x) => x.why === "noSlot" && rs.m.get(x.id).length);
       if (ns.length) parts.push(T("rsNoSlot", { list: names(ns) }));
       if (r.failed.length) parts.push(T("rsFailed", { list: names(r.failed) }));
+      if (r.setTrimmed) parts.push(T("setTrimmed"));
+      if (r.written.some((id) => BK.tunedBank(rs.m.get(id), id))) parts.push(T("rsTuning"));
       if (r.skipped.some((x) => x.why === "songsFailed")) parts.push(T("rsSetSkipped"));
       if (r.skipped.some((x) => x.why === "songsNewer")) parts.push(T("rsSongsNewer", { fw: songFw(rs.m) }));
       if (r.skipped.some((x) => x.why === "badSongs")) parts.push(T("rsBadSongs"));
       if (r.skipped.some((x) => x.why === "settingsNewer")) parts.push(T("rsSettingsNewer"));
       return parts.join(" ");
     };
-    kind = r.failed.length ? "err" : "ok";
+    kind = r.failed.length ? "err" : r.setTrimmed || r.written.some((id) => BK.tunedBank(rs.m.get(id), id)) ? "warn" : "ok";
   } catch (e) {
     console.error(e);
     const k = e.key === "playing" ? "rsPlaying" : e.key === "showMode" ? "rsShow" : e.key;   // (QA RB-3: restore's words)
@@ -3458,7 +3488,7 @@ async function moveSend() {
   try { const ov = await BK.userOver(dev.rq, plan.m); if (ov.length) q.push(T("userOverQ", { n: ov.length, first: ov[0], last: ov[ov.length - 1], to: unitName })); } catch (_) {}
   if (st.dirty) q.push(T("rsDirty"));
   if (!confirm(q.join("\n\n"))) return;
-  busy = true; header(); sayK("mvSending", { to: unitName }, "warn"); progress(0);
+  busy = true; header(); sayK("mvSending", { to: unitName }, "warn wait"); progress(0);
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;
   try {
@@ -3466,8 +3496,9 @@ async function moveSend() {
     text = () => [T("mvOk", { to: unitName, list: names(r.written) || T("rsNothing") }),
       r.skipped.some((x) => x.why === "notHere") ? T("rsSkipped", { list: names(r.skipped.filter((x) => x.why === "notHere")) }) : "",
       r.skipped.some((x) => x.why === "noSlot") ? T("rsNoSlot", { list: names(r.skipped.filter((x) => x.why === "noSlot")) }) : "",
+      r.setTrimmed ? T("setTrimmed") : "", r.written.some((id) => BK.tunedBank(plan.m.get(id), id)) ? T("rsTuning") : "",
       r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", r.skipped.some((x) => x.why === "songsNewer") ? T("rsSongsNewer", { fw: songFw(plan.m) }) : "", r.skipped.some((x) => x.why === "badSongs") ? T("rsBadSongs") : "", r.skipped.some((x) => x.why === "settingsNewer") ? T("rsSettingsNewer") : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");
-    kind = r.failed.length ? "err" : "ok";
+    kind = r.failed.length ? "err" : r.setTrimmed || r.written.some((id) => BK.tunedBank(plan.m.get(id), id)) ? "warn" : "ok";
   } catch (e) {
     console.error(e);
     const k = e.key === "playing" ? "rsPlaying" : e.key === "showMode" ? "rsShow" : e.key;

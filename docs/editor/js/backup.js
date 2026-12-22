@@ -12,9 +12,9 @@
 //   1.4: 42 x 90 B (UP3, 3784 B): a file of either layout is written in the unit's, slot k as slot k
 //   50 the LIBRARY favourites (16 x u16 LE: 0xFFFF none, a factory bank, 0x8000 | a USER slot; Developer 87def75)
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=dc79bd64";
-import { readInfo, bkList, bkRead, bkWrite, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=dc79bd64";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=dc79bd64";
+import { LNP, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=2f125c31";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=2f125c31";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=2f125c31";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
 export const songsNewer = (m, songVer) => { const F = songLayOf(m); return F.v >= 4 && (songVer || 0) < F.v; };
@@ -78,6 +78,14 @@ export function objectsOf(f) {
   }
   return m;
 }
+// (2.4) a song bank with a song whose drums are tuned (v5 record, rsv[0] = its row + 1 in the unit's own table, which no
+// backup object carries): on another unit, or once the row was given to another bank, its drums play untuned
+export const tunedBank = (d, id) => {
+  const L = SONG_LAY[5];
+  if (!isSongId(id) || !d || d.length !== L.bank) return false;
+  for (let o = 0; o + L.size <= d.length; o += L.size) if (d[o] === LNP.USED && d[o + 1] === 5 && d[o + 199]) return true;
+  return false;
+};
 // what a file holds, per group: {key, ids present, bytes}
 export function summary(m) {
   return GROUPS.map((g) => {
@@ -145,12 +153,13 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
     if (isSample(id) && id - 32 >= (opt.slots ?? SMP.SLOTS)) { out.skipped.push({ id, why: "noSlot" }); continue; }
     try {
       if (isSample(id)) await smpWrite(rq, id - 32, d, (n) => progress((done += n) / total));
+      else if (id === LNP.OBJ_SETLIST) { if (await bkWriteSet(rq, d, (n) => progress((done += n) / total)) !== d) out.setTrimmed = true; }
       else await bkWrite(rq, id, d, (n) => progress((done += n) / total));
       out.written.push(id);
     } catch (e) {
       if (isSample(id) && !(e instanceof DeviceError) && /no answer/.test(e.message)) { out.failed.push({ id, why: "noAnswer" }); continue; }
       if (e.key === "playing" || e.key === "showMode" || e.key === "busyNow" || !(e instanceof DeviceError)) { e.result = out; e.at = id; throw e; }
-      if (e.key === "firmwareOld") out.skipped.push({ id, why: "notHere" });
+      if (e.key === "objectUnknown") out.skipped.push({ id, why: "notHere" });
       else if (e.key === "invalid" && id === 1 && panelNewer(d)) out.skipped.push({ id, why: "settingsNewer" });
       else out.failed.push({ id, why: e.key === "invalid" ? "refused" : "write" });
     }
