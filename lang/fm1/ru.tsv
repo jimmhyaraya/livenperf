@@ -278,7 +278,6 @@ THE FILTER MOVES	ДВИЖЕТСЯ ФИЛЬТР
 THE TONE CHANGES	МЕНЯЕТСЯ ТЕМБР
 IT VIBRATES	ПОЯВЛЯЕТСЯ ВИБРАТО
 IT STAYS AS IT IS	НИЧЕГО НЕ МЕНЯЕТСЯ
-PADS IN PLAY: KNOB BANK + FADER BANK	ПЭДЫ PLAY: KNOB BNK+FADR BNK
 MIDI OUT: CHANNEL AFTERTOUCH	MIDI OUT: КАНАЛЬНЫЙ АФТЕРТАЧ
 PITCH	ПИТЧ
 WHEEL CALIBRATION	КАЛИБРОВКА КОЛЁС
@@ -565,3 +564,12 @@ CALIB ALL, OR WHEELS ONLY	КАЛИБР: ВСЁ ИЛИ КОЛЁСА
 NOW	СРАЗУ
 LOW	НИЗК
 MUTED	MUTE
+EDITS GO TO THE COPY	ПРАВКИ УЙДУТ В КОПИЮ
+DELETE THE KIT	УДАЛИТЬ KIT
+PUT IN BANK?	ДОБАВИТЬ В БАНК?
+PADS: PLAY MODE ONLY	ПЭДЫ: ТОЛЬКО РЕЖИМ PLAY
+PATCH + PARA: SYNTH	{HOME} + {SAVE}: СИНТ
+PREVIEW NOT IN THE BANK	ПРОБА НЕ В БАНКЕ
+AGAIN: STORE, %d BANKS	ЕЩЁ: СОХР. (БАНКОВ %1)
+AGAIN: STORE, %d BANK	ЕЩЁ: СОХР. (БАНКОВ %1)
+SAVE AGAIN: LEARN	{SAVE} ЕЩЁ: ОБУЧЕНИЕ

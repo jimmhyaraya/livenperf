@@ -105,7 +105,7 @@ SAVE THE BANK: KEPT HERE	224	both	PAT BANK, empty: help lines
 %d EV %d ST	184	both	PAT BANK rows (x 54; n=2,3 events, steps)
 %d EV %d ST USED %d	184	both	PAT BANK rows (x 54; n=2,3,2 events, steps, places using it)
 EVENTS	48	both	column label
-USED	48	both	column label
+USED	48	both	column label (PAT BANK); GROOVE, a USER some bank plays (beside FREE, FULL)
 BANK	48	both	column label
 MOVE	48	both	column label
 ADD	48	both	column label
@@ -388,7 +388,6 @@ THE FILTER MOVES	224	smk	a preset's pressure page
 THE TONE CHANGES	224	smk	a preset's pressure page
 IT VIBRATES	224	smk	a preset's pressure page
 IT STAYS AS IT IS	224	smk	a preset's pressure page
-PADS IN PLAY: KNOB BANK + FADER BANK	224	smk	a preset's pressure page
 MIDI OUT: CHANNEL AFTERTOUCH	224	smk	a preset's pressure page
 PITCH	48	both	column value: what the pressure moves; the wheel's name on the CONTROL screen
 WHEEL CALIBRATION	240	smk	wheel calibration
@@ -793,3 +792,12 @@ NOT SAVED: BANK + KIT	224	both	STAGE, entering SHOW
 NOT SAVED: BANK + PRESET	224	both	STAGE, entering SHOW
 KEEP SAVES THE BANK ONLY	224	both	STAGE, entering SHOW: what the yes above keeps
 CALIB ALL, OR WHEELS ONLY	224	smk	GLO > SETUP, help
+EDITS GO TO THE COPY	232	both	question: a kit edited, copied
+DELETE THE KIT	184	both	question, SAVE's
+PUT IN BANK?	232	both	the places of a bank, title; the preset's name under it
+PADS: PLAY MODE ONLY	224	smk	EDIT > PRESSURE
+PATCH + PARA: SYNTH	224	smk	CONTROL's screen: the way out
+PREVIEW NOT IN THE BANK	184	both	notice: the preset only heard is not saved with the bank
+AGAIN: STORE, %d BANKS	184	both	question: SAVE again does it: a groove other banks play
+AGAIN: STORE, %d BANK	184	both	the same, 1 (n=1)
+SAVE AGAIN: LEARN	184	both	question: SAVE again does it
