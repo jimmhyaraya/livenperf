@@ -119,6 +119,8 @@ static void fresh(uint32_t pick)
         fm1_in.pad_base[i] = 100u;                 /* (fm1_input_init) */
     smk_pad_pick = (uint16_t)pick;
     smk_pick_hits = 0;
+    smk_pad_asn = 0;
+    memset((void *)smk_pad_note, 0, sizeof smk_pad_note);
 }
 static uint32_t take(void) { uint32_t h = smk_pick_hits != 0; smk_pick_hits = 0; return h; }
 
@@ -234,6 +236,29 @@ int main(void)
     smk_pad_grid = 0;
     for (i = 0; i < 40; i++) smk__pad(p, 10);
     check("a step let go as the GRID goes: its key up", j && !fm1_in.pnotes);
+    {   /* (QA S25-08) a pad held soft to hard as the GRID comes, goes, or both: its key up when let go, once, no step */
+        uint32_t lv, m, stuck = 0, twice = 0, next = 0;
+        for (lv = 26; lv <= 900; lv += lv < 120 ? 2 : 60)
+            for (m = 0; m < 6u; m++) {             /* m & 1: pressed on the GRID; m >> 1: changes while held, 1..3 */
+                uint32_t was = 0, h = 0, c;
+                fresh(0), smk_pad_grid = m & 1u;
+                for (i = 0; i < 200; i++) smk__pad(p, 10);
+                for (c = 0; c <= (m >> 1) + 1u; c++) {
+                    for (i = 0; i < 40; i++) smk__pad(p, 10 + lv), h += (fm1_in.pnotes & ~was) != 0, was = fm1_in.pnotes;
+                    if (c <= m >> 1)
+                        smk_pad_grid ^= 1u;
+                }
+                for (i = 0; i < 60; i++) smk__pad(p, 10), h += (fm1_in.pnotes & ~was) != 0, was = fm1_in.pnotes;
+                stuck += was != 0, twice += h > 1u;
+                for (i = 0; i < 40; i++) smk__pad(p, 500), h += (fm1_in.pnotes & ~was) != 0, was = fm1_in.pnotes;
+                next += !was;
+                for (i = 0; i < 60; i++) smk__pad(p, 10);
+                stuck += fm1_in.pnotes != 0;
+            }
+        snprintf(b, sizeof b, "held as the GRID comes or goes, 26..900: %u stuck, %u twice, %u next ones lost", stuck, twice, next);
+        check(b, !stuck && !twice && !next);
+    }
+    smk_pad_grid = 0;
     {   /* the hit's time, TAP's */
         static const double PK[3][2] = {{90, 160}, {300, 500}, {800, 1000}};
         double mean[3], hi = -99, lo = 99;

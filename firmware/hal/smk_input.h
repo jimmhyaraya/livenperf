@@ -509,6 +509,8 @@ static void smk__pick(uint32_t p, uint32_t ago)      /* a picked pad's hit, ago 
 #define SMK_PICKED(p) (((smk_pad_pick >> (p)) & 1u) && !smk_pad_daw)
 /* (LIVEnPERF 2.5.1, QA S25-07) the drums' GRID: a step is a switch too, by smk__pad_fn, its key held as the pad is */
 #define SMK_STEP(p) (smk_pad_grid && !smk_pad_daw && !((smk_pad_pick >> (p)) & 1u))
+static uint16_t smk_pad_asn;                          /* (QA S25-08) pads whose hit smk__pad sent: it sends the release too,
+                                                       * the GRID opened or not while they are held */
 static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or release (0): its white key */
 {
     int32_t n0 = smk_pad_piano ? SMK_PIANO_NOTE[pad] : (int32_t)SMK_WHITE_NOTE[smk_pad_grid ? pad : SMK_WHITE_OF_PAD(pad)];
@@ -597,7 +599,7 @@ static void smk__pad_fn(uint32_t p, uint32_t raw, uint32_t base)
             smk_fn[p].lock = SMK_FN_LOCK;
             if (SMK_PICKED(p))
                 smk__pick(p, (age > SMK_FN_AGO ? SMK_FN_DN : age) * 12u / 5u);
-            else if (SMK_STEP(p))
+            else if (SMK_STEP(p) && !((smk_pad_asn >> p) & 1u))
                 smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], raw)));
         }
         if (!st && (SMK_STEP(p) || !fm1_in.pad_st[p]))
@@ -653,8 +655,10 @@ static void smk__pad(uint32_t p, uint32_t raw)
         }
         fm1_in.pad_st[p] = 0x80;
         fm1_in.pad_low[p] = 0;
-        if (!SMK_PICKED(p) && !SMK_STEP(p))                 /* (LIVEnPERF 2.5: a picked one: smk__pad_fn) */
+        if (!SMK_PICKED(p) && !SMK_STEP(p)) {               /* (LIVEnPERF 2.5: a picked one: smk__pad_fn) */
+            smk_pad_asn = (uint16_t)(smk_pad_asn | 1u << p);
             smk__padq(p, smk_vel7(smk_curve(smk_trim_pad[p], fm1_in.pad_peak[p])));
+        }
         return;
     }
     fm1_in.pad_press[p] = (uint8_t)(raw <= 0x200u ? raw >> 4 : (raw - 0x200u) / 4u + 32u > 127u ? 127u
@@ -663,8 +667,9 @@ static void smk__pad(uint32_t p, uint32_t raw)
         if (++fm1_in.pad_low[p] >= 2u) {
             fm1_in.pad_st[p] = 0;
             fm1_in.pad_press[p] = 0;
-            if (!SMK_STEP(p))
+            if (!SMK_STEP(p) || ((smk_pad_asn >> p) & 1u))
                 smk__padq(p, 0);
+            smk_pad_asn = (uint16_t)(smk_pad_asn & ~(1u << p));
         }
     } else {
         fm1_in.pad_low[p] = 0;

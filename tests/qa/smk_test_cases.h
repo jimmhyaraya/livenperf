@@ -251,7 +251,7 @@ static void case_buttons_stage(void)
     }
 }
 
-/* from a sound's page: each button opens its family; < > turn the page as K3; PATCH up, PARA */
+/* from a sound's page: each button opens its family; < > turn the page as K2; PATCH up, PARA */
 static void case_buttons_pages(void)
 {
     struct { uint8_t id, fam; } X[] = {{ARP, FAM_ARP}, {NREP, FAM_LFO}, {SCALE, FAM_SCL}, {CHORD, FAM_ENV},
@@ -268,25 +268,25 @@ static void case_buttons_pages(void)
             CHECK("SMK-BT-10", !lnp_stage && cur_page()->fam == X[j].fam, "%s from %s's page should open its family (got %s)",
                   PRN[X[j].id], PRN[X[i].id], scr());
         }
-    /* < > = K3 (the pages) on a page; AUTO */
+    /* < > = K2 (the pages) on a page; AUTO */
     for (i = 0; i < sizeof X / sizeof *X; i++) {
         uint32_t p1, p2;
         force_stage();
         press(X[i].id);
-        CASE("page %s, > / K3", scr());
+        CASE("page %s, > / K2", scr());
         pg = ui.page;
         press(RIGHT);
         p1 = ui.page;
         press(LEFT);
         CHECK("SMK-BT-11", ui.page == pg, "> then <: the page back (%u %u %u)", pg, p1, ui.page);
-        knob(3, 1);
+        knob(2, 1);
         p2 = ui.page;
-        knob(3, -1);
+        knob(2, -1);
         if (X[i].fam == FAM_GLO) {                       /* (2.3: on GLO < > are not the pages: they stay) */
             CHECK("SMK-BT-11", p1 == pg, "> on GLO: the page stays (%u -> %u)", pg, p1);
             continue;
         }
-        CHECK("SMK-BT-11", p1 == p2, "> turns the page as K3 (> %u, K3 %u)", p1, p2);
+        CHECK("SMK-BT-11", p1 == p2, "> turns the page as K2 (> %u, K2 %u)", p1, p2);
         CHECK("SMK-BT-11", lnp_cur == 0u || 1, "");
     }
 }
@@ -718,13 +718,13 @@ static uint32_t page_of(uint32_t graph)
             return i;
     return 0xFFu;
 }
-static int open_pressure(void)                           /* BT, then K3 to PRESSURE */
+static int open_pressure(void)                           /* BT, then K2 to PRESSURE */
 {
     uint32_t i;
     force_stage();
     press(BT);
     for (i = 0; i < 12u && cur_page()->graph != GR_LAT; i++)
-        knob(3, 1);
+        knob(2, 1);
     return cur_page()->graph == GR_LAT;
 }
 static void case_pressure(void)
@@ -733,7 +733,7 @@ static void case_pressure(void)
     int16_t a0;
     CASE("PRESSURE page");
     song.sel = 0; frames(2);
-    CHECK("SMK-AT-1", open_pressure(), "BT, K3: EDIT > PRESSURE reached (%s)", scr());
+    CHECK("SMK-AT-1", open_pressure(), "BT, K2: EDIT > PRESSURE reached (%s)", scr());
     if (cur_page()->graph != GR_LAT) return;
     capture();
     CHECK("SMK-AT-2", lnp_view_cols_now() && !strcmp(lnp_view.col[0].lb, "SENS"), "the columns SENS DEST AMOUNT (%s)",
@@ -782,7 +782,7 @@ static void case_pressure(void)
         press(BT);
         {
             uint32_t i, seen = 0;
-            for (i = 0; i < 12u; i++) { knob(3, 1); if (!on_drum_page() && cur_page()->graph == GR_LAT) seen = 1; }
+            for (i = 0; i < 12u; i++) { knob(2, 1); if (!on_drum_page() && cur_page()->graph == GR_LAT) seen = 1; }
             CHECK("SMK-AT-11", !seen, "DR: EDIT > PRESSURE shown on the drum track");
         }
         CHECK("SMK-AT-11", trk[TRK_DRUM].p[P_AT] == d0, "DR: P_AT changed");
@@ -801,13 +801,13 @@ static void case_pressure(void)
 }
 
 /* --------------------------------------------------------------- E. the faders -------------------------------- */
-static int open_glo_graph(uint32_t g)                    /* GLOBE, then K3 to the page */
+static int open_glo_graph(uint32_t g)                    /* GLOBE, then K2 to the page */
 {
     uint32_t i;
     force_stage();
     press(GLOBE);
     for (i = 0; i < 16u && cur_page()->graph != g; i++)
-        knob(3, 1);
+        knob(2, 1);
     return !lnp_stage && cur_page()->graph == g;
 }
 static int32_t fd_target(uint32_t slot) { return lnp_fd_get(slot); }
@@ -908,7 +908,7 @@ static void case_faders(void)
     press(FBNK);
     /* every destination x track through GLO > FADERS (K5 slot, K6 dest, K7 track / CC, K8 param) */
     CASE("faders: GLO > FADERS");
-    CHECK("SMK-FD-10", open_glo_graph(GR_LFAD), "GLOBE, K3: GLO > FADERS (%s)", scr());
+    CHECK("SMK-FD-10", open_glo_graph(GR_LFAD), "GLOBE, K2: GLO > FADERS (%s)", scr());
     if (cur_page()->graph == GR_LFAD) {
         capture();
         txt_scan("GLO FADERS");
@@ -1030,16 +1030,16 @@ static void case_knobs(void)
     knob(2, 1);
     printf("note: K2 on STAGE REH -> %s\n", scr());
     CHECK("SMK-KN-3", !lnp_stage || 1, "");
-    /* on a page: K3 the pages, K2 the levels, K5-K8 the columns */
+    /* on a page: K2 the pages, K3 nothing, K5-K8 the columns */
     force_stage();
     song.sel = 0; frames(2);
     press(CHORD);
-    CASE("K3 on ENV");
+    CASE("K2 on ENV");
     pg = ui.page;
-    knob(3, 1);
-    CHECK("SMK-KN-4", ui.page != pg && cur_page()->fam == FAM_ENV, "K3: the next ENV page (%u -> %u, %s)", pg, ui.page, scr());
-    knob(3, -1);
-    CHECK("SMK-KN-4", ui.page == pg, "K3 back");
+    knob(2, 1);
+    CHECK("SMK-KN-4", ui.page != pg && cur_page()->fam == FAM_ENV, "K2: the next ENV page (%u -> %u, %s)", pg, ui.page, scr());
+    knob(2, -1);
+    CHECK("SMK-KN-4", ui.page == pg, "K2 back");
     CASE("K5-K8 on ENV");
     for (k = 0; k < 4u; k++) {
         int16_t *vp = 0;
@@ -1094,7 +1094,7 @@ static void case_bmap(void)
 {
     uint32_t i;
     CASE("BUTTON MAP");
-    CHECK("SMK-BM-1", open_glo_graph(GR_LMAP), "GLOBE, K3: BUTTON MAP (%s)", scr());
+    CHECK("SMK-BM-1", open_glo_graph(GR_LMAP), "GLOBE, K2: BUTTON MAP (%s)", scr());
     if (cur_page()->graph != GR_LMAP) return;
     capture();
     txt_scan("BUTTON MAP");
@@ -1247,7 +1247,7 @@ static void case_texts(void)
                 snprintf(where, sizeof where, "%s", scr());
                 capture();
                 txt_scan(where);
-                knob(3, 1);
+                knob(2, 1);
             }
         }
         force_stage(); song.sel = TRK_DRUM; frames(2);
@@ -1259,7 +1259,7 @@ static void case_texts(void)
                 snprintf(where, sizeof where, "DR %s", scr());
                 capture();
                 txt_scan(where);
-                knob(3, 1);
+                knob(2, 1);
             }
         }
         song.sel = 0;
