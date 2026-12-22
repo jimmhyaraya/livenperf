@@ -79,7 +79,7 @@ static void one(uint32_t idx, uint32_t cf)
         t->mw = (uint8_t)(cf & 1u ? 127 : 0);
         if (t->eng_req == ENGI_WHEEL || t->eng_req == ENGI_TONE) {   /* the rotary: at once, its rotors an eighth on */
             p[P_E7] = (int16_t)(1u + (cf & 1u));
-            drw_t[w].rwet = 32767;
+            drw_t[w].rwet[0] = drw_t[w].rwet[1] = 32767;
             drw_t[w].rph[0] = cf * 0x20000000u, drw_t[w].rph[1] = cf * 0x60000000u;
         }
         if (cf >= 16u && cf < 18u)

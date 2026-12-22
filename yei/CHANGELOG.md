@@ -1,5 +1,10 @@
 # Changelog
 
+## LIVEnPERF Yei Edition 0.6.3 (in progress) — December 2026
+
+- **The rotary slows down to a stop** on J-B3 and J-FISA when you switch it OFF, as a real one does: from FAST the high
+  rotor takes about 2 s and the low one about 6. It was cut at once. Another preset still comes in without it.
+
 ## LIVEnPERF Yei Edition 0.6.2 (beta, test) — December 2026
 
 - **J-MINI plays chords again.** Fat Brass, Init, Sweep Pad, Fat Stab, Soft Brass, Brass Stab, Hollow Pad and Tine Bell

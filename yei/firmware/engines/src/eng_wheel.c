@@ -131,7 +131,9 @@ typedef struct {                 /* per part, once per block (wheel_block) */
     int32_t dw, ddw;             /* (Yei 0.6, QA Y06-04) the drive's share, 0 .. 256, at this block's start; its step */
     uint32_t rph[2];             /* rotor phases (0 high, 1 low) */
     int32_t rsp[2];              /* rotor speeds (phase increment per block) */
-    int32_t rwet;                /* rotary amount, Q15 (ramps on / off) */
+    int32_t rwet[2];             /* rotary amount, Q15, per rotor (0.6.3: out as the rotor stops) */
+    uint8_t brk, fresh;          /* a rotary switched off: its rotors slow down heard; blocks since another preset */
+    uint16_t pre;                /* the preset last seen */
     int32_t am[2];               /* this block's amplitude, Q15, per rotor */
     int32_t fm[2];               /* this block's pitch offset, Q16 of the increment, per rotor */
     int32_t combo;               /* (LIVEnPERF after 1.2.3) a COMBO registration: WT_COMBO below DRW_CMB_LIM */
@@ -153,19 +155,20 @@ static uint32_t drw_part(const track_t *t) { return (uint32_t)(t - trk) % NPART;
 #if FELUCCA_JUNO
 /* Yei Edition 0.5 (JJ: "the rotary widens the stereo"): the rotors as a pan, the high rotor (the horn) most of it, the
  * low one under it, so the sound turns between left and right as a Leslie's two mics hear it; its depth follows the
- * rotary's amount (rwet: in and out with it). Q15 at this block's start (*p0, the last block's end) and end (*p1);
+ * rotors' amount (rwet: in and out with them). Q15 at this block's start (*p0, the last block's end) and end (*p1);
  * 0 back: no rotary, mono as before (fx.c mix_part) */
 #define DRW_PAN_DEPTH 18000            /* +-55 %: L / R gains 1 +- p */
 static int32_t drw_pan_last[NPART];
 static int wheel_rot_pan(const track_t *t, int32_t *p0, int32_t *p1)
 {
     const drw_trk_t *T = &drw_t[drw_part(t)];
-    int32_t s = (sine_i(T->rph[0]) * 3 + sine_i(T->rph[1] + 0x40000000u)) >> 2, p;
-    p = T->rwet > 64 ? mulq15(mulq15(s, DRW_PAN_DEPTH), T->rwet) : 0;
+    int on = T->rwet[0] > 64 || T->rwet[1] > 64;
+    int32_t s = (mulq15(sine_i(T->rph[0]), T->rwet[0]) * 3 + mulq15(sine_i(T->rph[1] + 0x40000000u), T->rwet[1])) >> 2, p;
+    p = on ? mulq15(s, DRW_PAN_DEPTH) : 0;
     *p0 = drw_pan_last[drw_part(t)];
     *p1 = p;
     drw_pan_last[drw_part(t)] = p;
-    return T->rwet > 64 || *p0 != 0;                    /* (rwet eases out and stops under 32) */
+    return on || *p0 != 0;                              /* (rwet eases out and stops under 32) */
 }
 #endif
 
@@ -222,10 +225,24 @@ static void wheel_block(track_t *t)
         T->am[k] = 32767 - mulq15(dep, (32767 - c) >> 1);
         T->fm[k] = (sn * (sp >> (k ? 17 : 16))) >> 15;  /* Doppler: +-0.5 % fast (high), +-0.2 % (low) */
     }
-    T->rwet += ((rot ? 32767 : 0) - T->rwet) >> 5;      /* ~25 ms in or out */
+    /* 0.6.3 (Jaime: from FAST to OFF it was cut dead): switched off, the rotors are heard slowing down, each at its own
+     * pace (above); once slower than SLOW a rotor's share goes out with its speed: from FAST the high one is gone in
+     * ~2 s, the low one in ~6. Another preset with no rotary: out in ~25 ms, as before */
+    k = t->preset | (uint32_t)t->user << 8;
+    if (T->pre != (uint16_t)k)
+        T->pre = (uint16_t)k, T->fresh = 64;
+    if (rot)
+        T->brk = 1;
+    else if (T->fresh)
+        T->brk = 0;
+    T->fresh -= T->fresh != 0;
     for (k = 0; k < 2u; k++) {
-        T->am[k] = 32767 - mulq15(T->rwet, 32767 - T->am[k]);
-        T->fm[k] = mulq15(T->fm[k], T->rwet);
+        int32_t slow = DRW_ROT_SPD[k][1], w = rot ? 32767 : 0;
+        if (!rot && T->brk)
+            w = T->rsp[k] >= slow ? 32767 : (T->rsp[k] >> 6) * 32767 / (slow >> 6);
+        T->rwet[k] += (w - T->rwet[k]) >> 5;            /* ~25 ms */
+        T->am[k] = 32767 - mulq15(T->rwet[k], 32767 - T->am[k]);
+        T->fm[k] = mulq15(T->fm[k], T->rwet[k]);
     }
 }
 
