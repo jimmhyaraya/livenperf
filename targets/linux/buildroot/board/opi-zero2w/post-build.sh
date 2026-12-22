@@ -43,7 +43,13 @@ TXT
 
 grep -q " /data " "$TARGET_DIR/etc/fstab" || echo "/dev/mmcblk0p2	/data	ext4	noatime,nofail,nosuid,nodev,noexec	0	0" >> "$TARGET_DIR/etc/fstab"
 grep -q " /log " "$TARGET_DIR/etc/fstab" || echo "/dev/mmcblk0p3	/log	vfat	noatime,nofail,flush,nosuid,nodev,noexec	0	0" >> "$TARGET_DIR/etc/fstab"
-install -d "$TARGET_DIR/data"
+install -d "$TARGET_DIR/data" "$TARGET_DIR/media"
+# USB sticks: each one mounted under /media (a tmpfs, the root is read-only) by usb-stick, from mdev; first match, so on top
+grep -q " /media " "$TARGET_DIR/etc/fstab" || echo "tmpfs	/media	tmpfs	mode=0755,size=64k,nosuid,nodev,noexec	0	0" >> "$TARGET_DIR/etc/fstab"
+grep -q usb-stick "$TARGET_DIR/etc/mdev.conf" || {
+	{ echo "sd[a-z][0-9]*	root:root 660 */usr/lib/livenperf/usb-stick"; cat "$TARGET_DIR/etc/mdev.conf"; } > "$TARGET_DIR/etc/mdev.new"
+	mv "$TARGET_DIR/etc/mdev.new" "$TARGET_DIR/etc/mdev.conf"
+}
 
 # panel-mipi-dbi's firmware file: "MIPI DBI" + 7 zero bytes + version 1, then command, count, parameters...
 # (command 0, 1 parameter = sleep that many ms). ST7796S, landscape 480 x 320, RGB565. [check on the panel]

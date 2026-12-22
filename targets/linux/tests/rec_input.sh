@@ -20,7 +20,9 @@ lines += ['5400 enc E1 3', '5600 btn DATA_PUSH 1', '5660 btn DATA_PUSH 0', '6200
           '7900 btn REC 1', '7960 btn REC 0']
 open(o + '/s.txt', 'w').write('\n'.join(lines) + '\n')
 PY
-HOME="$OUT" "$BIN" --data "$OUT/data" --audio lnptest --fast --seconds 12 --script "$OUT/s.txt" --no-rt -v > "$OUT/log" 2>&1 || true
+# a USB stick (a folder of another file system stands in for it): what is saved is copied there too
+ST="$(mktemp -d /dev/shm/lnpstick.XXXX)"; trap 'rm -rf "$OUT" "$ST"' EXIT; mkdir "$OUT/m"; ln -s "$ST" "$OUT/m/GIG"
+LNP_TEST_MEDIA="$OUT/m" HOME="$OUT" "$BIN" --data "$OUT/data" --audio lnptest --fast --seconds 12 --script "$OUT/s.txt" --no-rt -v > "$OUT/log" 2>&1 || true
 grep -v XDG_RUNTIME "$OUT/log" | grep -iE "input|xruns" || true
 grep -q "audio input on (the card's capture)" "$OUT/log" || { echo "rec_input: FAIL the firmware never asked for the input"; exit 1; }
 W="$OUT/data/media/VIBE FM/livenperf/rec 1.wav"
@@ -32,4 +34,5 @@ pk = max(abs(x) for x in s) / 32767; hz = sum(1 for i in range(1, n) if s[i - 1]
 print('rec_input: take %.2f s, peak %.3f, %.1f Hz' % (n / 48000, pk, hz))
 sys.exit(0 if 0.25 < pk < 0.35 and 430 < hz < 450 and n > 48000 else 1)
 PY
+cmp "$W" "$ST/VIBE FM/livenperf/rec 1.wav" || { grep stick "$OUT/log"; echo "rec_input: FAIL no copy on the USB stick"; exit 1; }
 echo "rec_input: PASSED"

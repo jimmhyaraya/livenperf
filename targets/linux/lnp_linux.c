@@ -73,6 +73,7 @@ static struct {
 
 static int thru_mode, din_c = -1, din_p = -1, thru_fd = -1;   /* DIN MIDI THRU (its section, below MIDI) */
 static void thru_set(int m);
+static void pedal_set(int m);
 static volatile sig_atomic_t quit;
 static int exit_code;
 #define QUIT() __atomic_load_n(&quit, __ATOMIC_ACQUIRE)          /* control and signals write, audio reads */
@@ -203,7 +204,7 @@ static int nmsrc, media_asked;
 static uint32_t media_sig;
 static uint32_t scan_sources(msrc *s, int *n)
 {
-    static const char *roots[] = { "/media", "/run/media" };
+    const char *roots[] = { getenv("LNP_TEST_MEDIA") ? getenv("LNP_TEST_MEDIA") : "/media", "/run/media" };   /* (tests) */
     uint32_t sig = 2166136261u;
     unsigned i;
     *n = 0;
@@ -322,6 +323,69 @@ static int media_list(const char *dir, int skip, char *out, int max)
 }
 #define MH_MAX 8
 static struct { int fd; char tmp[1200], fin[1200]; } mh[MH_MAX + 1];
+/* What is saved goes to the card; with a USB stick in, a copy goes there too, "VIBE FM/<id>/<name>" (the box's card is the
+ * system's and stays inside). By itself, beside the sound: a slow stick holds nothing up. Never over a file there */
+typedef struct { char from[1200], dir[1200], name[300]; } stick_job;
+static void *stick_run(void *u)
+{
+    stick_job *j = u;
+    char fin[1600], tmp[1700], b[16384];
+    const char *dot = strrchr(j->name, '.');
+    int in = open(j->from, O_RDONLY | O_CLOEXEC), out = -1, k, n = 0, ok = 0;
+    if (in >= 0 && !mkdirs(j->dir, 1)) {
+        for (k = 1; k < 1000; k++) {
+            if (k == 1)
+                snprintf(fin, sizeof fin, "%s/%s", j->dir, j->name);
+            else
+                snprintf(fin, sizeof fin, "%s/%.*s (%d)%s", j->dir, dot ? (int)(dot - j->name) : (int)strlen(j->name), j->name,
+                         k, dot ? dot : "");
+            if (access(fin, F_OK))
+                break;
+        }
+        snprintf(tmp, sizeof tmp, "%s.part~", fin);
+        out = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+        while (out >= 0 && (n = (int)read(in, b, sizeof b)) > 0)
+            if (write(out, b, (size_t)n) != n) {
+                n = -1;
+                break;
+            }
+        if (out >= 0) {
+            ok = n == 0 && fsync(out) == 0;
+            ok = close(out) == 0 && ok;
+            if (!ok || rename(tmp, fin))
+                unlink(tmp), ok = 0;
+            else if ((out = open(j->dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) >= 0)
+                fsync(out), close(out);
+        }
+    }
+    if (in >= 0)
+        close(in);
+    hlog("USB stick: %s %s", ok ? "copied" : "NOT copied:", ok ? fin : j->name);
+    free(j);
+    return 0;
+}
+static void stick_copy(const char *fin)
+{
+    int k;
+    for (k = 1; k < nmsrc; k++)
+        if (msrcs[k].flags[0] == 'u') {
+            stick_job *j = calloc(1, sizeof *j);
+            const char *sl = strrchr(fin, '/');
+            pthread_attr_t at;
+            pthread_t th;
+            if (!j)
+                return;
+            snprintf(j->from, sizeof j->from, "%s", fin);
+            snprintf(j->dir, sizeof j->dir, "%s/VIBE FM/%s", msrcs[k].root, opt.id);
+            snprintf(j->name, sizeof j->name, "%s", sl ? sl + 1 : fin);
+            pthread_attr_init(&at);
+            pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
+            if (pthread_create(&th, &at, stick_run, j))
+                free(j);
+            pthread_attr_destroy(&at);
+            return;                                /* (the first stick only) */
+        }
+}
 static volatile int media_written[MH_MAX + 1];           /* 1 kept, -1 failed: VIBE_EV_MEDIA from the control flow */
 
 int vibe_host_store(int op, const char *name, int len, void *data, int n)
@@ -331,7 +395,7 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
     switch (op) {
     case 0:                                          /* read */
         if (len == 13 && !memcmp(name, "lnp-host.caps", 13)) {   /* (what this host has: the firmware asks) */
-            const char *caps = din_c >= 0 || thru_fd >= 0 || getenv("LNP_TEST_DIN") ? "din" : "-";   /* (tests: LNP_TEST_DIN) */
+            const char *caps = din_c >= 0 || thru_fd >= 0 || getenv("LNP_TEST_DIN") ? "din,ped" : "-,ped";   /* (tests: LNP_TEST_DIN) */
             int l = (int)strlen(caps) < n ? (int)strlen(caps) : n;
             memcpy(data, caps, (size_t)l);
             return l;
@@ -344,6 +408,8 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
             return -1;
         if (len == 13 && !memcmp(name, "midi-thru.cfg", 13) && n >= 1)
             thru_set(((const uint8_t *)data)[0]);
+        if (len == 9 && !memcmp(name, "pedal.cfg", 9) && n >= 1)
+            pedal_set(((const uint8_t *)data)[0]);
         return 0;
     case 2:                                          /* size */
         return store_path(p, sizeof p, name, len) ? -1 : (int)file_size(p);
@@ -442,7 +508,7 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
         close(mh[len].fd);
         mh[len].fd = 0;
         if (n && ok && !rename(mh[len].tmp, mh[len].fin))
-            media_written[len] = 1;
+            media_written[len] = 1, stick_copy(mh[len].fin);
         else {
             unlink(mh[len].tmp);
             media_written[len] = n ? -1 : 0;
@@ -840,6 +906,13 @@ static void cx_dev(void *u, int role, const uint8_t *b, int n)
     }
     if (cx_c >= 0)
         cx_port_send(role, b, n);
+}
+static void pedal_set(int m)                           /* a controller's pedal: GLO > MIDI OPTIONS (v_glo.c), pedal.cfg */
+{
+    m = m == 1;
+    if (m != cx.ped)
+        hlog("PEDAL: %s", m ? "SUSTAIN" : "NEXT BANK");
+    cx.ped = (uint8_t)m;
 }
 static double lat_t_in;                                /* --latency: when the message in hand came (0: not said) */
 static void cx_fw(void *u, const uint8_t *b, int n)
@@ -1725,6 +1798,8 @@ int main(int argc, char **argv)
             thru_set(m);
         else
             thru_gpio_set(0);
+        if (vibe_host_store(0, "pedal.cfg", 9, &m, 1) == 1)
+            pedal_set(m);
     }
     vibe_wasm_init((float)opt.rate);
 #if LNP_ALSA

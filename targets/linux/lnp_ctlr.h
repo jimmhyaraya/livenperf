@@ -86,6 +86,8 @@ struct ctlr {
     uint8_t remode;                                       /* the device left its modes: put back, twice a second at most */
     int opt;                                              /* the profile's variant (lnp-host --ctlr-opt; kept by ctlr_open) */
     int light;                                            /* its lights at most this bright, 1-100 % (--ctlr-light; kept too; 0: as it is) */
+    uint8_t ped, ped_dn;                                  /* the pedal (CC 64 on its keys' port): ped 0 the SMK's (the next
+                                                           * bank), 1 the sustain (kept by ctlr_open); ped_dn: down, as 1 the bank's, 2 the sustain */
     uint8_t held[256];                                    /* by rule: down */
     uint32_t btn_dn;                                      /* the contract's buttons down */
     struct { uint8_t num, on; uint32_t t; } wait[4];      /* a pair's button: on 1 pressed, not told yet; 2 eaten by the
@@ -267,6 +269,14 @@ static inline void ctlr_dev_in(ctlr *c, int role, const uint8_t *b, int n)
         return;
     if (role == CTLR_CTL && v > 0 && (st == 0xB0 || st == 0x90))
         ctlr_told(c);
+    if (role == CTLR_KEYS && st == 0xB0 && b[1] == 64) {
+        if (c->ped_dn ? c->ped_dn == 1 : !c->ped) {       /* (let go as it was pressed) */
+            if ((v >= 64) != (c->ped_dn != 0))
+                c->ped_dn = v >= 64, ctlr_cc(c, CC_PEDAL, v >= 64 ? 127 : 0);
+            return;
+        }
+        c->ped_dn = v ? 2 : 0;
+    }
     if (ctlr_short(c, role, st, ch, b[1], v) || role != CTLR_KEYS)
         return;                                           /* (a control with no use here; the lights' port plays no notes) */
     m[0] = (uint8_t)st, m[1] = b[1], m[2] = (uint8_t)v;   /* the keys, wheels, aftertouch, sustain: channel 1 */
@@ -441,8 +451,9 @@ static inline void ctlr_open(ctlr *c, const ctlr_profile *p, uint32_t ms)
     void (*fw)(void *, const uint8_t *, int) = c->fw;
     void *u = c->u;
     int opt = c->opt, light = c->light;
+    uint8_t ped = c->ped;
     memset(c, 0, sizeof *c);
-    c->p = p, c->dev = dev, c->fw = fw, c->u = u, c->opt = opt, c->light = light, c->ms = ms, c->all = 1;
+    c->p = p, c->dev = dev, c->fw = fw, c->u = u, c->opt = opt, c->light = light, c->ped = ped, c->ms = ms, c->all = 1;
     if (!p->native && p->open)
         p->open(c);
 }
@@ -454,6 +465,9 @@ static inline void ctlr_close(ctlr *c, int unplugged)     /* unplugged: nothing 
     for (i = 0; !c->p->native && i < c->p->nin; i++)
         if (c->held[i])
             ctlr_rule(c, i, 0x80, 0);                     /* (nothing stays held in the firmware) */
+    if (c->ped_dn == 1)
+        ctlr_cc(c, CC_PEDAL, 0);
+    c->ped_dn = 0;                                        /* (the sustain: lnp-host's held_gone) */
     if (!unplugged && !c->p->native && c->p->close)
         c->p->close(c);
     c->p = 0;

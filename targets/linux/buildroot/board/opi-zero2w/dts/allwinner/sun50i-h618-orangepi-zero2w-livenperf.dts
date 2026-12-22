@@ -14,6 +14,8 @@
  *   DIN THRU select         pin 33 PI12 (gpiochip0 line 268): the 74HC157 of the board's hardware THRU, 1 = MIDI IN to
  *                           the OUT, 0 = the UART; driven by lnp-host (--thru-gpio) from GLO > MIDI OPTIONS > DIN OUT.
  *                           RESERVED: nothing else on this pin (left free here, so user space can take it).
+ *   5 V hold                pin 32 PI11: high from the kernel's start, low at the very end of a power off: an electronic
+ *                           switch in the box (on while the POWER switch is ON or this is high) then cuts the 5 V
  * (2026-12-19: the backlight moved from pin 12 and the LED from pin 40 to free the I2S pins.)
  */
 #include "sun50i-h618-orangepi-zero2w.dts"
@@ -40,6 +42,19 @@
 			gpios = <&pio 8 16 GPIO_ACTIVE_LOW>;	/* PI16, pin 37 */
 			debounce-interval = <20>;
 		};
+	};
+
+	/*
+	 * After everything is saved and stopped: PI11 low for good (the box's 5 V go off with it). Before PSCI's own
+	 * (the default, lower); a board with nothing on the pin goes on to that one after the 4 s.
+	 */
+	lnp-5v-hold {
+		compatible = "gpio-poweroff";
+		gpios = <&pio 8 11 GPIO_ACTIVE_LOW>;	/* PI11, pin 32 */
+		priority = <200>;
+		active-delay-ms = <3000>;
+		inactive-delay-ms = <0>;
+		timeout-ms = <1000>;
 	};
 
 	leds-livenperf {

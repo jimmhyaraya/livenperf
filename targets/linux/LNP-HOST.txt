@@ -34,7 +34,8 @@ Files
                             media/ = the "card" media source (writes go to media/VIBE FM/<id>/).
   Every write goes to a temporary file, then fsync, then rename, then fsync of the folder. A power cut leaves the
   old file or the new one, never half of one. USB sticks mounted under /media or /run/media show up as sources
-  "usb-<name>" (checked every second; VIBE_EV_MEDIA tells the firmware).
+  "usb-<name>" (checked every second; VIBE_EV_MEDIA tells the firmware). What is saved goes to the data folder, and a
+  copy to the first stick, in "VIBE FM/<id>/" (the log says "USB stick: copied").
 
 Controls
   MIDI      everything reaches the firmware as MIDI (VIBE_EV_MIDI), and SysEx as VIBE_EV_SYSEX. LIVEnPERF's own
@@ -52,6 +53,8 @@ Controls
             exit. An SMK-37 in CONTROL goes first (the other one's keys still play). Profiles: smk37 (native: nothing is
             translated), launchkey-mk4 (Novation Launchkey 25/37/49/61/88 MK4), launchkey-mini-mk4. The Launchkey ones are
             DRAFTS: written from Novation's guide and open source extensions, no unit has run them.
+            Their pedal (CC 64): GLO > MIDI OPTIONS, F6: NEXT BANK (as the SMK-37's) or SUSTAIN (pedal.cfg).
+            Tests: tests/pedal.sh, tests/stick.sh.
   --ctlr off       no profiles: every keyboard a plain MIDI one.
   --ctlr-opt 2     Launchkey: the one-colour lights by brightness (channel 4), if the palette does not dim them; 3 both.
   --ctlr-opt 1     Launchkey: the pads in DAW mode (any colour; the factory firmware sends no pressure there) and not in

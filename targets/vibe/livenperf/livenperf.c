@@ -442,6 +442,13 @@ static volatile int v_help;                        /* HOME (the VIBE's): what ev
  * does it, port by port: lnp-host has a DIN port (it answers "din" for lnp-host.caps) and reads midi-thru.cfg, which
  * this writes. The SDK's hosts have no DIN and no thru: there the key is not shown. GLO > MIDI pages, F5 (v_glo.c). */
 static uint8_t v_din, v_thru;
+static uint8_t v_ped, v_pedal;                     /* a Launchkey's pedal: 0 the next bank (as the SMK's), 1 the sustain (pedal.cfg) */
+static const char *const V_PEDAL_N[2] = {"NEXT BANK", "SUSTAIN"};
+static void v_pedal_set(uint32_t m)
+{
+    v_pedal = (uint8_t)(m & 1u);
+    vibe_store_write("pedal.cfg", &v_pedal, 1);
+}
 static const char *const V_THRU_N[3] = {"OUT", "OUT+THRU", "THRU"};
 static void v_thru_set(uint32_t m)
 {
@@ -453,7 +460,14 @@ void vibe_on_init(float sample_rate)
     int n;
     {
         char c[8] = {0};
-        v_din = vibe_store_read("lnp-host.caps", c, (int)sizeof c - 1) >= 3 && c[0] == 'd' && c[1] == 'i' && c[2] == 'n';
+        int i;
+        n = vibe_store_read("lnp-host.caps", c, (int)sizeof c - 1);      /* "din,ped", "-,ped", "-" */
+        v_din = n >= 3 && c[0] == 'd' && c[1] == 'i' && c[2] == 'n';
+        for (i = 0; i + 2 < n; i++)
+            if (c[i] == 'p' && c[i + 1] == 'e' && c[i + 2] == 'd')
+                v_ped = 1;
+        if (vibe_store_read("pedal.cfg", &v_pedal, 1) != 1 || v_pedal > 1u)
+            v_pedal = 0;
         if (vibe_store_read("midi-thru.cfg", &v_thru, 1) != 1 || v_thru > 2u)
             v_thru = 0;
     }

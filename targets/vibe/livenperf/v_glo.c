@@ -43,10 +43,10 @@ static const vs_key VG_K[6] = {{"GLO", "EXIT", VA_GLO}, {"<PAGE", 0, VA_PGP}, {"
 static const vs_key VG_IK[6] = {{"GLO", "EXIT", VA_GLO}, {0, 0, VA_NONE}, {0, 0, VA_NONE},
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static vs_key VG_MK[6] = {{"GLO", "EXIT", VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
-                          {"INDEX", 0, VA_NAME}, {"DIN OUT", 0, VA_THRU}, {0, 0, VA_NONE}};
-static int vg_midi_pg(void)                        /* MIDI OPTIONS (beside the core's OUT), where the host has a DIN port */
+                          {"INDEX", 0, VA_NAME}, {"DIN OUT", 0, VA_THRU}, {"PEDAL", 0, VA_PEDAL}};
+static int vg_midi_pg(void)                        /* MIDI OPTIONS (beside the core's OUT), where the host has a DIN port, or a controller's pedal */
 {
-    return v_din && cur_page()->graph == GR_LMIDI;
+    return (v_din || v_ped) && cur_page()->graph == GR_LMIDI;
 }
 static const vs_key *vg_keys(void)
 {
@@ -55,7 +55,12 @@ static const vs_key *vg_keys(void)
         return vm_files_keys();
 #endif
     if (!vg_index && vg_midi_pg()) {
-        VG_MK[4].sub = V_THRU_N[v_thru % 3u];
+        static const vs_key din = {"DIN OUT", 0, VA_THRU}, ped = {"PEDAL", 0, VA_PEDAL}, no = {0, 0, VA_NONE};
+        VG_MK[4] = v_din ? din : no, VG_MK[5] = v_ped ? ped : no;
+        if (v_din)
+            VG_MK[4].sub = V_THRU_N[v_thru % 3u];
+        if (v_ped)
+            VG_MK[5].sub = V_PEDAL_N[v_pedal & 1u];
         return VG_MK;
     }
     return vg_index ? VG_IK : VG_K;
@@ -441,6 +446,8 @@ static void vg_key(int i)                          /* (the control flow) */
         vg_index = 1, vg_isel = (uint8_t)vg_cp, ui.force = 1;
     else if (a == VA_THRU)
         v_thru_set(v_thru + 1u), ui.force = 1;     /* OUT, OUT+THRU, THRU */
+    else if (a == VA_PEDAL)
+        v_pedal_set(v_pedal + 1u), ui.force = 1;   /* NEXT BANK, SUSTAIN */
 }
 static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 walks, DATA opens, Back closes (1: taken) */
 {

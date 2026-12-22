@@ -108,8 +108,14 @@ int main(void)
 
     /* the keys, the wheels: channel 1, whatever the device's */
     in(CTLR_KEYS, 0x92, 60, 100), in(CTLR_KEYS, 0x82, 60, 0), in(CTLR_KEYS, 0xE2, 0, 64), in(CTLR_KEYS, 0xB2, 1, 9);
-    in(CTLR_KEYS, 0xB2, 64, 127), in(CTLR_KEYS, 0xB2, 64, 0);
-    FW(" 90 3c 64| 80 3c 00| e0 00 40| b0 01 09| b0 40 7f| b0 40 00|");
+    FW(" 90 3c 64| 80 3c 00| e0 00 40| b0 01 09|");
+    /* the pedal: the next bank's as the SMK's (one press, whatever it says on the way), or the sustain; let go as pressed */
+    in(CTLR_KEYS, 0xB2, 64, 0), in(CTLR_KEYS, 0xB2, 64, 80), in(CTLR_KEYS, 0xB2, 64, 127), in(CTLR_KEYS, 0xB2, 64, 0);
+    FW(" bf 17 7f| bf 17 00|");
+    in(CTLR_KEYS, 0xB2, 64, 127), c.ped = 1, in(CTLR_KEYS, 0xB2, 64, 0), in(CTLR_KEYS, 0xB2, 64, 40), in(CTLR_KEYS, 0xB2, 64, 0);
+    FW(" bf 17 7f| bf 17 00| b0 40 28| b0 40 00|");
+    in(CTLR_KEYS, 0xB2, 64, 127), c.ped = 0, in(CTLR_KEYS, 0xB2, 64, 0);
+    FW(" b0 40 7f| b0 40 00|");
     { uint8_t clk = 0xF8, sx[] = { 0xF0, 0x7E, 0xF7 }, at[2] = { 0xD0, 33 };
       ctlr_dev_in(&c, 0, &clk, 1), ctlr_dev_in(&c, 1, sx, 3), ctlr_dev_in(&c, 0, at, 2); }
     FW(" d0 21|");

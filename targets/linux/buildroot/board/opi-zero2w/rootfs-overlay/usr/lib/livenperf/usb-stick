@@ -1,0 +1,27 @@
+#!/bin/sh
+# LIVEnPERF OS: a USB stick in or out (mdev: ACTION, MDEV = sda1). In: /media/<its label>, FAT or exFAT; lnp-host sees it
+# there within a second (FILES, USB). Pulled out: let go. Every write there is followed by an fsync.
+# (tests: SYS, MEDIA, DEV and commands of their own in PATH)
+SYS="${SYS:-/sys}"; MEDIA="${MEDIA:-/media}"; DEV="${DEV:-/dev}"; RUN="${RUN:-/run}"
+case "$MDEV" in sd[a-z]*) ;; *) exit 0 ;; esac
+if [ "$ACTION" = remove ]; then
+	m=$(cat "$RUN/stick.$MDEV" 2>/dev/null) && [ -n "$m" ] && { umount -l "$m"; rmdir "$m"; }
+	rm -f "$RUN/stick.$MDEV"
+	exit 0
+fi
+[ -s "$RUN/stick.$MDEV" ] && exit 0
+# (a disk with partitions: each of them, not the disk)
+case "$MDEV" in *[0-9]) ;; *) for p in "$SYS/class/block/$MDEV/$MDEV"[0-9]*; do [ -e "$p" ] && exit 0; done ;; esac
+# the label, with only what lnp-host takes in a name: A-Z a-z 0-9 _ -
+l=$(blkid "$DEV/$MDEV" 2>/dev/null | sed -n 's/.* LABEL="\([^"]*\)".*/\1/p' | tr -c 'A-Za-z0-9_\n-' '_' | cut -c1-32)
+[ "$l" = EFI ] && exit 0                       # (a Mac's hidden partition, not the stick)
+[ -n "$l" ] || l=USB
+m="$MEDIA/$l"; n=2
+while [ -e "$m" ]; do m="$MEDIA/$l-$n"; n=$((n + 1)); done
+mkdir -p "$m" || exit 1
+o=noatime,nosuid,nodev,noexec
+if mount -t vfat -o "$o,utf8=1,flush" "$DEV/$MDEV" "$m" 2>/dev/null || mount -t exfat -o "$o" "$DEV/$MDEV" "$m" 2>/dev/null; then
+	echo "$m" > "$RUN/stick.$MDEV"
+else
+	rmdir "$m"
+fi

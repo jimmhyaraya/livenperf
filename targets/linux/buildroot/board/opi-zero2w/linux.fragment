@@ -46,3 +46,11 @@ CONFIG_VFAT_FS=y
 CONFIG_EXFAT_FS=y
 CONFIG_NLS_CODEPAGE_437=y
 CONFIG_NLS_ISO8859_1=y
+# the board as a USB MIDI unit on a computer (its USB-C, the OTG one: S80usbmidi), for the editor
+CONFIG_USB_GADGET=y
+CONFIG_USB_MUSB_HDRC=y
+CONFIG_USB_MUSB_SUNXI=y
+CONFIG_USB_CONFIGFS=y
+CONFIG_USB_CONFIGFS_F_MIDI=y
+# pin 32 holds the box's 5 V until everything is saved (gpio-poweroff in the device tree)
+CONFIG_POWER_RESET_GPIO=y

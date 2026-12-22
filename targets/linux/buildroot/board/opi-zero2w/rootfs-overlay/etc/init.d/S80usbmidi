@@ -1,0 +1,25 @@
+#!/bin/sh
+# LIVEnPERF OS: a USB MIDI unit named LIVEnPERF on the computer at the other end of the board's OTG USB-C (the one that
+# also takes the power): lnp-host finds its port here as any other, and the web editor there. [check on the board]
+G=/sys/kernel/config/usb_gadget/lnp
+case "$1" in
+start)
+	[ -d /sys/kernel/config/usb_gadget ] || mount -t configfs none /sys/kernel/config 2>/dev/null
+	udc=$(ls /sys/class/udc 2>/dev/null | head -1)
+	[ -n "$udc" ] && mkdir -p "$G" && cd "$G" || { echo "usbmidi: no USB device port"; exit 0; }
+	echo 0x1d6b > idVendor; echo 0x0104 > idProduct          # (Linux Foundation, composite gadget: a prototype's)
+	echo 0x0200 > bcdUSB
+	mkdir -p strings/0x409 configs/c.1/strings/0x409 functions/midi.usb0
+	echo LIVEnPERF > strings/0x409/manufacturer
+	echo LIVEnPERF > strings/0x409/product
+	sed 's/\x00//g' /proc/device-tree/serial-number 2>/dev/null > strings/0x409/serialnumber
+	echo MIDI > configs/c.1/strings/0x409/configuration
+	echo 0xc0 > configs/c.1/bmAttributes; echo 2 > configs/c.1/MaxPower    # (its own power: the battery)
+	echo LIVEnPERF > functions/midi.usb0/id
+	ln -s functions/midi.usb0 configs/c.1/ 2>/dev/null
+	echo "$udc" > UDC
+	;;
+stop)
+	[ -d "$G" ] && echo "" > "$G/UDC"
+	;;
+esac

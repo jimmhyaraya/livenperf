@@ -49,12 +49,22 @@ pin list before wiring)
                    GLO > MIDI OPTIONS > DIN OUT (F5): OUT, OUT+THRU (the IN merged by lnp-host), THRU. Without the
                    74HC157 (the module prototype) THRU is a copy by lnp-host. [check] line 268 on the board (gpioinfo).
   (2026-12-19: the backlight moved from 12 and the LED from 40 to free the I2S pins.) Still free GPIOs: 7 (PI13),
-  21 (PH8, SPI1 MISO, unused by the display), 26 (PH9), 27/28 (PI10/PI9: I2C2 or UART3), 32 (PI11).
+  21 (PH8, SPI1 MISO, unused by the display), 26 (PH9), 27/28 (PI10/PI9: I2C2 or UART3).
+  5 V hold         32 (PI11): high while the system runs, low for good at the end of a power off, after everything is
+                   saved. An electronic switch in the box, on while POWER is ON or this pin is high (a pull-down on it),
+                   cuts the 5 V of the board, the hub and the keyboard. Needed: with 5 V there the board does not start
+                   again from pin 37, and its USB keeps its 5 V after a power off. Nothing on the pin: a power off as before.
+  USB-C (OTG)      the same socket that takes the power is a USB MIDI unit, "LIVEnPERF", on a computer (S80usbmidi): the
+                   web editor. In the box its data wires go to the rear CHARGE / PC socket.
+  USB sticks       FAT and exFAT, mounted by themselves under /media (usr/lib/livenperf/usb-stick, from mdev): read in
+                   FILES as USB; what is saved to the card is copied there too, in "VIBE FM/livenperf".
 Pin numbers come from the Orange Pi Zero 2W header table
 (https://deepbluembedded.com/orange-pi-zero-2w-pinout-datasheet-schematic/), the functions from Linux's
 pinctrl-sun50i-h616.c.
 
 To check on the hardware (marked [check] in the files)
+  - The computer sees LIVEnPERF at the USB-C, and the editor reads and writes with it. Pin 32 high from the start, low
+    at the end of a power off. A stick in and out ten times; a stick pulled out while it plays: no audio cut.
   - ST7796S start-up: MADCTL 0x28 (landscape), inversion on (INVON). If the colours are inverted, remove the 0x21
     command. If the picture is mirrored, change 0x28 (0xE8, 0x68 ...).
   - SPI speed 32 MHz with about 15 cm of cable (spi-max-frequency).
