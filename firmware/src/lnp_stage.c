@@ -129,7 +129,8 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
     mx = (!stage && usb.config && !usb.suspended ? bx - 28 : bx) - 9;
     if (lnp_dirty())
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
-    if (LNP_SMK_PLAY && !stage)                          /* (the SMK-37: its pads play / load sounds, KNOB BANK +
+    if ((LNP_SMK_PLAY || (LNP_PADS && lnp_kin())) && !stage)   /* (2.5, UX K5: a kit takes them in STAGE too) */
+                                                  /* (the SMK-37: its pads play / load sounds, KNOB BANK +
                                                          * FADER BANK; 2.2: on STAGE its own line, lnp_stage_padsln) */
     {
         const char *w = lnp_kin() ? "KIT" : LNP_SMK_PLAY == 2u ? "PRST" : LNP_SMK_PLAY == 3u ? "BANK" : LNP_SMK_PLAY == 4u ? "ENG" : "PADS";

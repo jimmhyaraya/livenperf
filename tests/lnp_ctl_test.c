@@ -413,6 +413,10 @@ int main(void)
     CHECK(!SENT(0xBF, 102 + B_SCL, 0) && !SENT(0x8F, 37, 0), "S1: SEL, pad 2 still down: not let go");
     fm1_in.buttons = 0, lnp_ctl_input(), extq[extw++] = (int32_t)(SMK_EXT_DAW + 9u) << 8, lnp_ctl_keys();
     lnp_ctl_set(0);
+    /* UX: a message of SYNTH's still up (STAGE's tip at power-on): not CONTROL's */
+    ui_message("PARA: BANK PRESETS"), lnp_ctl_set(1), ui.force = 1, lnp_ctl_draw();
+    CHECK(!ui.msg_t && strcmp(screen[7], "PARA: BANK PRESETS"), "CONTROL: STAGE's tip gone (%s)", screen[7]);
+    lnp_ctl_set(0);
     /* UX S2: something not saved here, going in: said 2 s on the last line, a red dot by the title while it is so */
     kit_edited = 1, lnp_ctl_set(1), ui.force = 1, lnp_ctl_draw();
     CHECK(!strcmp(screen[7], "KIT NOT SAVED") && ui.msg_t == 2000u / UI_TICK_MS && dot, "S2: said (%s), the dot %d", screen[7], dot);
