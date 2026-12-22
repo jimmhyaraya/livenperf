@@ -26,7 +26,8 @@ echo "12.00 1" > "$O/up"; echo "lnp-host: blocks 1, xruns 2, x" > "$O/host"
 ${SH:-sh} "$S" run & P=$!
 sleep 1
 [ -s "$O/power.txt" ] || { echo "power: FAIL nothing written"; exit 1; }
-echo "125.00 1" > "$O/up"; echo "lnp-host: blocks 9, xruns 5, x" >> "$O/host"
+echo "125.00 1" > "$O/up"; sleep 0.6                      # (a pass has the new time before anything happens in it)
+echo "lnp-host: blocks 9, xruns 5, x" >> "$O/host"
 echo "[  124.000001] usb 1-1.2: USB disconnect, device number 4" >> "$O/k"
 echo 1200000 > "$O/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq"
 sleep 1; kill -9 $P; P=""
