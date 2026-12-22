@@ -7,9 +7,9 @@ faders, wheels, buttons and pedal do as MIDI, and it shows what a host sends bac
 button lights, text, transport state, and the name and value of the control being moved.
 
 The host is the firmware the SMK-37 controls: another LIVEnPERF unit (an FM-1, another SMK-37,
-the VIBE), which understands all of this without any setup, or a firmware written for the TRAWÜN
-box or other hardware that speaks MIDI. A test
-page that plays the host's part in the browser is in this folder (`index.html`).
+the VIBE), which understands all of this without any setup, or any external host that
+speaks MIDI, with a firmware or a program written for it. A test page that plays the host's part in
+the browser is in this folder (`index.html`).
 
 ## 1. Entering and leaving CONTROL mode
 
@@ -225,7 +225,7 @@ and for the levels moved by CC 49 to 56 (2.5). For the absolute faders it sends 
 
 ### 4.4 NAME (2.4)
 
-`F0 7D 4C 50 0C name F7`, for example `F0 7D 4C 50 0C 54 52 41 57 55 4E F7` shows "TRAWUN Controls".
+`F0 7D 4C 50 0C name F7`, for example `F0 7D 4C 50 0C 4D 59 20 42 4F 58 F7` shows "MY BOX Controls".
 The name is kept until the SMK is switched off; a host sends it with its refresh after each HELLO.
 Until a host sends one, the title is "LIVEnPERF Controls". `F0 7D 4C 50 0C F7`, with no name, puts that
 title back. The name is also kept when CONTROL mode is left and entered again, or another host is

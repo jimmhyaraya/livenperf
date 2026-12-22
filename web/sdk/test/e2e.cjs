@@ -167,7 +167,7 @@ const fake = () => {
   ok((await state()).mark === "-1", "no NOT SAVED: no mark");
   await p.check("#fNsv"); await p.click("#bScreen"); ok(await until(async () => { const q = await state(); return +q.mark >= 120 && q.scr2 === "NEW SONG" && q.scr6 === "PLAY LAT"; }, 4000), "NOT SAVED: the mark by the name");
   await p.uncheck("#fNsv"); await p.click("#bScreen"); ok(await until(async () => (await state()).mark === "-1", 4000), "saved: the mark gone");
-  await p.fill("#tName", "TRAWUN"); await p.click("#bName"); ok(await scr("scr0", "TRAWUN Controls"), "NAME: TRAWUN Controls");
+  await p.fill("#tName", "MY BOX"); await p.click("#bName"); ok(await scr("scr0", "MY BOX Controls"), "NAME: MY BOX Controls");
   // the colours: kept by the page, sent again to an SMK that comes back
   await p.selectOption("#sCol", "4"); await p.fill("#cCol", "#0040ff"); await p.click("#bCol");
   ok(await until(() => sent.some(({ d }) => d.join() === [0xF0, 0x7D, 0x4C, 0x50, 11, 4, 0, 32, 127, 0xF7].join())), "COLOR sent: id 4, 7 bits a channel");
