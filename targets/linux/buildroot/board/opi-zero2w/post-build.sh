@@ -28,7 +28,7 @@ cat > "$BINARIES_DIR/lnplog/livenperf.conf" <<'TXT'
 # LIVEnPERF OS settings, read at start. Remove the # in front of a line to use it.
 # Touch panel turned or mirrored: try combinations of --touch-swap --touch-inv-x --touch-inv-y
 #LNP_HOST_ARGS="--touch-swap --touch-inv-y"
-# Launchkey MK4: 1 the pads in DAW mode, 2 the buttons' lights by brightness, 3 both (one LNP_HOST_ARGS line only)
+# Launchkey MK4: 1 the pads in DAW mode, 2 the buttons' lights by the palette (not by brightness), 3 both (one LNP_HOST_ARGS line only)
 #LNP_HOST_ARGS="--ctlr-opt 2"
 # Launchkey MK4: its lights at most this bright, 1-100 % (less current; the keyboard keeps it, 100 puts it back)
 #LNP_HOST_ARGS="--ctlr-light 40"

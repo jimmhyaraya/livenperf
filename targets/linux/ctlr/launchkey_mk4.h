@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* Novation Launchkey MK4 (37 and its sisters) and Launchkey Mini MK4: one family of messages, two profiles.
- * DRAFT: written from published sources, no unit of ours has run it. Where each fact comes from:
+ * Written from published sources, then measured on a 37 (22-dic-2026, in Chrome). Where each fact comes from:
  *   [G] Novation, "Launchkey MK4 Programmer's Reference Guide" v2        [B] Bitwig's controller extension (MIT)
  *   [A] Ardour, libs/surfaces/launchkey_4 (GPL-2+)                      [M] measured by a third party on a Mini 25 MK4
  *       (github.com/chchatham, launchkey-fm1 and neptune-groovebox docs: AGPL, facts read, no code taken)
- *   [?] ours, to be checked on the unit (vibe/controladores/pruebas-dia-1-launchkey-es.txt)
+ *   [U] measured on our 37, firmware 2.0.1646 (the first day 1.1.1244, the one it came with)
+ *   [?] ours, to be checked on the unit
  *
  * Two USB MIDI ports: the first the keys and wheels, the second "DAW" the pads, knobs, buttons, lights and screen [G].
  *   DAW mode on / off     9F 0C 7F / 00 [G][A]             SysEx header F0 00 20 29 02 14 (Mini: 13) [G][B]
@@ -13,13 +14,16 @@
  *                         pads lit by the host, 6C the pads' pressure (2 polyphonic [M]), 6E its own clock out (on from
  *                         the factory [M]: dropped here in any case)
  *   the pads, Drum mode   notes 36-51, channel 10, with pressure [G]; lit by 99 note colour (the palette) [G][B]
- *   the pads, DAW mode    notes 96-103 above, 112-119 below, channel 1; any colour by SysEx 01 43 [G]; the factory
- *                         firmware sends NO pressure in it, whatever 6C says [M]: so Drum is ours (the pads' pressure
- *                         matters more than the exact colour). ctlr.opt bit 0 asks for DAW mode, to compare on day 1
- *   the knobs             CC 85-92, channel 16, 64 + steps [M][A]; nothing while Shift is held [M]
- *   the buttons           CC, channel 1, 127 / 0 [B][A]; Shift CC 63, channel 7 [G]
- *   their lights          B0 cc colour (1, 2, 3 on the one-colour ones) [B][A]; the guide also has B3 cc brightness 0-127
- *                         for the one-colour ones [G], which its text does not name: ctlr.opt bit 1 asks for that, day 1
+ *   the pads, DAW mode    notes 96-103 above, 112-119 below, channel 1; any colour by SysEx 01 43 [G]; NO pressure in
+ *                         it [M][U] (1.1.1244 did send it [U]): so Drum is ours (the pads' pressure matters more than the
+ *                         exact colour). ctlr.opt bit 0 asks for DAW mode
+ *   the knobs             CC 85-92, channel 16, 64 + steps [M][A][U]; nothing while Shift is held [M]
+ *   the buttons           CC, channel 1, 127 / 0 [B][A][U]; Shift CC 63, channel 7 [G][U]
+ *   their lights          B3 cc brightness 0-127 [G]: three levels told apart, read in the dark [U]. B0 cc colour (1, 2, 3
+ *                         on the one-colour ones) [B][A] is ctlr.opt bit 1
+ *   its firmware          the answer to F0 7E 7F 06 01 F7 ends in major, minor, build / 128, build % 128 [U]. With 1.1.1244
+ *                         nothing came from the 8 knobs, the arrows, > and Function [U]; 1563 has them [M]: older than
+ *                         that, the screen asks for the update (Novation Components)
  *   the faders (49, 61)   CC 5-12, channel 16 [B]
  *   the screen            04 target config (2: three lines; 7F: show; 0: gone), 06 target field text; 20h the fixed one [G]
  * Not ours: Octave -/+, Settings, Arp, Scale, Chord Map, Fixed Chord: the keyboard's own, nothing comes [G][M]. */
@@ -34,6 +38,7 @@ static void lk_sx(ctlr *c, const uint8_t *b, int n)
     ctlr_send(c, CTLR_CTL, m, n + 7);
 }
 static void lk_set(ctlr *c, int cc, int v) { ctlr_send3(c, CTLR_CTL, 0xB6, cc, v); }
+#define LK_BUILD_MIN 1563                                 /* the oldest firmware seen to send the knobs [M] */
 static void lk_modes(ctlr *c)                             /* the pads and the knobs as this profile reads them */
 {
     lk_set(c, 0x1D, c->opt & 1 ? 2 : 1);
@@ -56,8 +61,9 @@ static void lk_open(ctlr *c)
         lk_sx(c, m, 3);
     }
     {
-        static const uint8_t m[3] = { 4, 0x20, 2 };
+        static const uint8_t m[3] = { 4, 0x20, 2 }, who[6] = { 0xF0, 0x7E, 0x7F, 6, 1, 0xF7 };
         lk_sx(c, m, 3);
+        ctlr_send(c, CTLR_CTL, who, 6);                   /* (lk_raw has the answer) */
     }
 }
 static void lk_close(ctlr *c)                             /* the keyboard as it was: alone */
@@ -104,11 +110,11 @@ static void lk_button(ctlr *c, int id, int lvl)
     /* white only, Play and Record too: the labels' ink gives the colour, and a coloured light behind another colour looks
      * black (UX, 22-dic). Recording (CTLR_RED) is the brightest white */
     lvl = lvl & CTLR_RED ? 3 : lvl & 3;
-    if (c->opt & 2) {
-        static const uint8_t V[4] = { 0, 12, 50, 127 };   /* [?] the glow: read in the dark, not taken for lit */
-        ctlr_send3(c, CTLR_CTL, 0xB3, id, V[lvl]);
-    } else
+    static const uint8_t V[4] = { 0, 12, 50, 127 };       /* the glow: read in the dark, not taken for lit [U] */
+    if (c->opt & 2)
         ctlr_send3(c, CTLR_CTL, 0xB0, id, lvl);
+    else
+        ctlr_send3(c, CTLR_CTL, 0xB3, id, V[lvl]);
 }
 static void lk_text(ctlr *c, const char l[3][21])
 {
@@ -128,6 +134,11 @@ static void lk_text(ctlr *c, const char l[3][21])
  * the lights again (the new mode came with its own), at ctlr_tick */
 static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
 {
+    if (n >= 17 && b[0] == 0xF0 && b[1] == 0x7E && b[3] == 6 && b[4] == 2 && b[5] == 0 && b[6] == 0x20 && b[7] == 0x29) {
+        c->build = (uint16_t)(b[14] << 7 | b[15]);        /* (either port) */
+        c->old = c->build < LK_BUILD_MIN;
+        return 1;
+    }
     if (role != CTLR_CTL || n < 3 || b[0] != 0xB6 || (b[1] != 0x1D && b[1] != 0x1E))
         return 0;
     if (b[2] != (b[1] == 0x1E ? 2 : c->opt & 1 ? 2 : 1))

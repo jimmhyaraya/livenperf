@@ -24,4 +24,6 @@ EXP(cw_close) void cw_close(int unplugged) { ctlr_close(&C, unplugged); }
 EXP(cw_dev) void cw_dev(int role, int n) { if (n > 0 && n <= (int)sizeof buf) ctlr_dev_in(&C, role, buf, n); }
 EXP(cw_fw) int cw_fw(int n) { return n > 0 && n <= (int)sizeof buf ? ctlr_fw_in(&C, buf, n) : 0; }
 EXP(cw_tick) void cw_tick(uint32_t ms) { ctlr_tick(&C, ms); }
+EXP(cw_build) int cw_build(void) { return C.build; }        /* the keyboard's own firmware; 0: it has not said */
+EXP(cw_old) int cw_old(void) { return C.old; }
 EXP(cw_hosted) int cw_hosted(void) { return C.hosted; }

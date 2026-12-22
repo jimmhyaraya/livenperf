@@ -1258,7 +1258,10 @@ static void cx_fw(void *u, const uint8_t *b, int n)
 static void cx_in(int role, const uint8_t *b, int n)
 {
     double t = lat.want ? now_s() : 0;
+    int was = cx.build;
     ctlr_dev_in(&cx, role, b, n);
+    if (cx.build != was)
+        hlog("controller: its firmware is build %d%s", cx.build, cx.old ? ", too old: update it (Novation Components)" : "");
     if (lat.want)
         lat_layer(now_s() - t, 0);
 }
@@ -1501,6 +1504,8 @@ static void midi_poll(void)
         cx_hand();
         if (cx.p && (ev->source.client == cx_c || ev->source.client == lat_client)) {   /* the controller's: through its profile */
             long n = ev->type == SND_SEQ_EVENT_SYSEX ? 0 : snd_midi_event_decode(seq_dec, b, sizeof b, ev);
+            if (ev->type == SND_SEQ_EVENT_SYSEX && ev->data.ext.len > 0 && ev->data.ext.len <= sizeof b)
+                memcpy(b, ev->data.ext.ptr, (size_t)(n = (long)ev->data.ext.len));   /* (its short answers, whole) */
             if (n > 0)
                 cx_in(ev->source.client == cx_c && cx_p[CTLR_CTL] == ev->source.port ? CTLR_CTL : CTLR_KEYS, b, (int)n);
             continue;
@@ -2094,7 +2099,7 @@ static void usage(void)
           "  --thru-gpio /dev/gpiochipN:LINE   the DIN MIDI hardware THRU's select (1 = IN to OUT), as GLO > MIDI asks\n"
           "  --ctlr off        no controller profiles (lnp_ctlr.h: a Launchkey MK4 as the SMK-37); by default on when connected\n"
           "  --ctlr ID  --ctlr-log FILE   a virtual one, played by --script's \"dev\"; what it is sent (tests)\n"
-          "  --ctlr-opt N      Launchkey: 1 the pads in DAW mode (any colour), not Drum (pressure); 2 the lights by brightness; 3 both\n"
+          "  --ctlr-opt N      Launchkey: 1 the pads in DAW mode (any colour), not Drum (pressure); 2 the lights by the palette; 3 both\n"
           "  --ctlr-light N    Launchkey: its lights at most this bright, 1-100 % (less current from a battery; the unit keeps it)\n"
           "  --latency N       N notes of its own, from the note to the sound, then quits (lnp_latency.h)\n"
           "  --latency-live N  the same with the notes played on a keyboard    --latency-out FILE   added to it\n"

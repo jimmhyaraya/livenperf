@@ -32,6 +32,8 @@ class Launchkey:
         self.n += 1
         try:
             assert role == 1, "to the keys' port"
+            if b == bytes.fromhex('f07e7f0601f7'):            # who are you
+                return
             (self.sysex if b[0] == 0xF0 else self.short)(b)
         except (AssertionError, IndexError) as e:
             self.errors.append('%s: %s' % (e or 'unknown message', b.hex(' ')))
