@@ -184,28 +184,48 @@ static int32_t usb_out[2u * CTL];
  * picture does not follow the volume knob, even at 0 (2.4). The same soft knee as the output, no limiter state */
 static int16_t vis_tap[2u * CTL];
 static struct { int32_t dc[2], dce[2], lc[4], lce[4]; } uo;
-static void master_pre_usb(int32_t *l, int32_t *r)      /* (USB AUDIO = FULL: its own state) */
+/* LIVEnPERF 2.5 (Auditor): LOWCUT and OUTPUT MONO switched at once were a step of the output (LOWCUT let go: up to the
+ * lows' whole peak). Now each fades over OUT_XF samples (~12 ms): out_w, its share at the block's end (0 off .. OUT_XF
+ * on; -1: none yet), the same for the DAC and USB FULL. At rest: the same samples */
+#define OUT_XF_LOG2 9u
+#define OUT_XF (1 << OUT_XF_LOG2)
+static int16_t out_w[2] = {-1, -1};      /* LOWCUT, MONO */
+static inline int32_t out_mix(int32_t a, int32_t b, int32_t w) { return a + (int32_t)(((int64_t)(b - a) * w) >> OUT_XF_LOG2); }
+static int32_t out_fade(uint32_t k, uint32_t on, uint32_t n, int32_t *d)   /* the share before the block, its step in *d */
+{
+    int32_t to = on ? OUT_XF : 0, w = out_w[k] < 0 ? to : out_w[k];
+    *d = (to > w) - (to < w);
+    out_w[k] = (int16_t)clamp(w + *d * (int32_t)n, 0, OUT_XF);
+    return w;
+}
+static void master_pre_usb(int32_t *l, int32_t *r, int32_t w)   /* (USB AUDIO = FULL: its own state; w: LOWCUT's) */
 {
     *l = dc_block(*l, &uo.dc[0], &uo.dce[0]);
     *r = dc_block(*r, &uo.dc[1], &uo.dce[1]);
-    if (fx_lowcut) {
+    if (w) {
+        int32_t x = *l, y = *r;
         *l = lowcut1(*l, &uo.lc[0], &uo.lce[0]);
         *l = lowcut1(*l, &uo.lc[1], &uo.lce[1]);
         *r = lowcut1(*r, &uo.lc[2], &uo.lce[2]);
         *r = lowcut1(*r, &uo.lc[3], &uo.lce[3]);
+        if (w < OUT_XF)
+            *l = out_mix(x, *l, w), *r = out_mix(y, *r, w);
     }
 }
 
-/* the output stage before the limiter: the DC blocker, the low cut */
-static inline void master_pre(int32_t *l, int32_t *r)
+/* the output stage before the limiter: the DC blocker, the low cut (w: its share, out_w) */
+static inline void master_pre(int32_t *l, int32_t *r, int32_t w)
 {
     *l = dc_block(*l, &dc_l, &dce_l);
     *r = dc_block(*r, &dc_r, &dce_r);
-    if (fx_lowcut) {                  /* two one-pole high-passes, error feedback as dc_block (the */
+    if (w) {                          /* two one-pole high-passes, error feedback as dc_block (the */
+        int32_t x = *l, y = *r;
         *l = lowcut1(*l, &lc_l1, &lce[0]);          /* rounded step stopped at |x - lc| < 32: an offset) */
         *l = lowcut1(*l, &lc_l2, &lce[1]);
         *r = lowcut1(*r, &lc_r1, &lce[2]);
         *r = lowcut1(*r, &lc_r2, &lce[3]);
+        if (w < OUT_XF)                 /* (LIVEnPERF 2.5: fading in or out) */
+            *l = out_mix(x, *l, w), *r = out_mix(y, *r, w);
     }
 }
 
@@ -1430,13 +1450,21 @@ static void mix_block(int32_t *out, uint32_t n)
     {
         static int32_t ol[CTL], orr[CTL], ul[CTL], ur[CTL];
         static uint8_t usb_was;
+        int32_t dcw, dmw, cw = out_fade(0, fx_lowcut, n, &dcw), mw = out_fade(1, fx_mono, n, &dmw);   /* (LIVEnPERF 2.5) */
+        if (!cw && dcw) {                               /* LOWCUT coming on: from rest, not where it stopped */
+            lc_l1 = lc_l2 = lc_r1 = lc_r2 = 0;
+            memset(lce, 0, sizeof lce), memset(uo.lc, 0, sizeof uo.lc), memset(uo.lce, 0, sizeof uo.lce);
+        }
         for (i = 0; i < n; i++) {
             int32_t m = m0 + (((m1 - m0) * (int32_t)i) >> CTL_LOG2);
             ol[i] = MULQ12R(mix_l[i], m, 2);           /* (#4: rounded; (x >> 2) * m >> 10 floored to 4 LSB) */
             orr[i] = MULQ12R(mix_r[i], m, 2);
-            master_pre(&ol[i], &orr[i]);
-            if (fx_mono)
-                ol[i] = orr[i] = (ol[i] + orr[i]) >> 1;
+            cw += dcw, mw += dmw;
+            master_pre(&ol[i], &orr[i], cw);
+            if (mw) {
+                int32_t mid = (ol[i] + orr[i]) >> 1;
+                ol[i] = out_mix(ol[i], mid, mw), orr[i] = out_mix(orr[i], mid, mw);
+            }
             if ((i & 1u)) {                             /* the visualiser: every other sample, as audio.c reads it */
                 vis_tap[2u * i] = (int16_t)knee(mix_l[i]);
                 vis_tap[2u * i + 1u] = (int16_t)knee(mix_r[i]);
@@ -1447,9 +1475,11 @@ static void mix_block(int32_t *out, uint32_t n)
                     int32_t u = u0 + (((u1 - u0) * (int32_t)i) >> CTL_LOG2);
                     ul[i] = MULQ12R(ul[i], u, 2), ur[i] = MULQ12R(ur[i], u, 2);
                 }
-                master_pre_usb(&ul[i], &ur[i]);
-                if (fx_mono)
-                    ul[i] = ur[i] = (ul[i] + ur[i]) >> 1;
+                master_pre_usb(&ul[i], &ur[i], cw);
+                if (mw) {
+                    int32_t mid = (ul[i] + ur[i]) >> 1;
+                    ul[i] = out_mix(ul[i], mid, mw), ur[i] = out_mix(ur[i], mid, mw);
+                }
             }
         }
         lim_block(&lim_dac, ol, orr, n);
