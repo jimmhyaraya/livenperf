@@ -1011,7 +1011,9 @@ static uint8_t tramp_off;                               /* the host tests (tests
 static __attribute__((noinline)) int tr_begin(uint32_t k, int32_t *g, int32_t *d, uint32_t n)
 {
     int32_t *s = tr_q8[k % NTRK];
-    uint32_t i, mv = 0;
+    uint32_t i, mv = 0, xf = trk[k % NTRK].xf_on;       /* a sound load (voice.c): the old sound fades to 0, exactly */
+    if (xf)
+        g[TR_LVL] = (g[TR_LVL] * xf_gain(&trk[k % NTRK])) >> 8;
     if (tramp_off)
         tr_on[k % NTRK] = 0;
     if (!tr_on[k % NTRK] || !n) {
@@ -1026,7 +1028,7 @@ static __attribute__((noinline)) int tr_begin(uint32_t k, int32_t *g, int32_t *d
         return 0;
     for (i = 0; i < TR_N; i++) {
         int32_t t = g[i] * 256, g0 = s[i], e = t - g0;
-        if (e > -1024 && e < 1024) {                    /* (the last stretch: the target at the block's end; the
+        if ((e > -1024 && e < 1024) || (xf && i == TR_LVL)) {   /* (the last stretch: the target at the block's end; the
                                                          * division's rest, under one unit, a step at the next) */
             d[i] = e / (int32_t)n;
             s[i] = t;
@@ -1294,8 +1296,9 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         for (i = 0; i < n; i++) {
             pm += dp;
             k = pm >> 8;
-            bl[i] = b[i] + mulq15(b[i], k);
-            br[i] = b[i] - mulq15(b[i], k);
+            int32_t s = ((b[i] >> 4) * k) >> 11;        /* (>> 4 first: 8 loud notes wrapped mulq15, a step in the wave) */
+            bl[i] = b[i] + s;
+            br[i] = b[i] - s;
         }
         if (!tr_begin((uint32_t)(t - trk), g, gd, n))
             for (i = 0; i < TR_N; i++) {
@@ -1338,6 +1341,45 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         perf_throw(t, b, SM(d), SM(v), n);              /* perform.c: REV / ECHO THROW (1.5.1), the sends towards full */
     if (MOD(t).on)
         mod_end(t);                                     /* the stored values back */
+}
+
+/* a part's block. While a sound load waits (voice.c snd_pend) it plays the old sound's parameters; one that is silent
+ * plays nothing (the old engine must not see the new one's values): the SLICER's clock only */
+static void part_block(track_t *t, uint32_t n SM_DECL)
+{
+    int old = snd_pend(t);
+    if (old && !snd_snap[(uint32_t)(t - trk) % NTRK]) {
+        slicer_track(t, 0, n);
+        t->xf = 0;
+        return;
+    }
+    if (old)
+        snd_swap(t);
+    mix_part(t, n SM_ARG(sm));
+    if (old)
+        snd_swap(t);
+    else
+        snd_keep(t);
+    t->xf -= t->xf != 0;
+}
+/* the old sound is gone (voice.c engine_block): what its effects still hold must not sound on the new one */
+static void part_fx_rest(track_t *t)
+{
+    uint32_t k = (uint32_t)(t - trk) % NTRK;
+    t->dist_hp = t->dist_lp1 = t->dist_lp2 = 0;
+    t->tail = 0;
+    if (t->ins_run)
+        ins_rest(t);
+    tr_on[k] = 0;
+#if FELUCCA_JUNO
+    if (t->engine == ENGI_JUNO) {
+        uint32_t i;
+        for (i = 0; i < JCH_LEN; i++)
+            jch[k].buf[i] = 0;
+        jch[k].lp[0][0] = jch[k].lp[0][1] = jch[k].lp[1][0] = jch[k].lp[1][1] = 0;
+        jch[k].pm = 0;
+    }
+#endif
 }
 
 /* the HOME oscilloscope (ui_graph.c graph_scope): every other sample of the left channel. MENU > DISPLAY > SCOPE (1.2,
@@ -1420,7 +1462,7 @@ static void c1_parts(uint32_t arg)                      /* arg: the parts (bit k
         sm->l[i] = sm->r[i] = sm->c[i] = sm->d[i] = sm->v[i] = 0;
     for (i = 0; i < NPART; i++)
         if (arg >> i & 1u)
-            mix_part(&trk[i], n, sm);
+            part_block(&trk[i], n, sm);
 }
 
 /* which parts go to the second core: the split of the last block's costs that leaves the busier core the least; none
@@ -1462,7 +1504,7 @@ static void mix_block(int32_t *out, uint32_t n)
     c1_blocks += m != 0;
     for (i = 0; i < NPART; i++)
         if (!(m >> i & 1u))
-            mix_part(&trk[i], n, &mx[0]);
+            part_block(&trk[i], n, &mx[0]);
     if (m) {
         const mixsum_t *sm = &mx[1];
         if (C1_WAIT())                                  /* it stopped answering (held from now on): its parts here */
@@ -1479,7 +1521,7 @@ static void mix_block(int32_t *out, uint32_t n)
         track_lfo_end(&trk[i]);
 #else
     for (i = 0; i < NPART; i++)                         /* (one core: as 1.6) */
-        mix_part(&trk[i], n);
+        part_block(&trk[i], n);
 #endif
     if (perf)
         perf_pre(mix_l, mix_r, send_d, send_r, n);

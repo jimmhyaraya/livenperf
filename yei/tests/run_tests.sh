@@ -34,6 +34,8 @@
 #                   the output's largest jump against the sound's own steepest step.
 # YEI VIB (tests/yei_vib_test.c, 0.3): the mod wheel as vibrato on the five synths (voice.c track_render): a held note's
 #                   pitch tracked, swinging with the wheel at 127, steady at 0.
+# YEI VOICE (tests/yei_voice_test.c, 0.6): a voice's joins and ends on every preset of the eleven synths (voice.c "a sound
+#                   load", voice_smooth, voice_soft): loads over a chord, the same note again, steals, UNISON, CC 120.
 # FELUCCA-ENGINES (engines/tests, MIT): ANALOG LOFI TRIO WHEEL NOISE on their own host against their golden renders,
 #                   once with their own tables and once with build/gen's (the two generators agree).
 # ENGINE MEMORY (tests/union_test.c, 1.5): engine switches on a part (every pair and A -> B -> A of the engines that
@@ -503,6 +505,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_velo_san"
     $CC -O1 -w -DVELO_PERSIST -Ibuild/gen -Ifirmware/src -o "$OUT/yei_velo_persist" tests/yei_velo_test.c
     run "Yei Edition 0.2: VELOCITY kept with the settings (round trip, older records, unknown bytes, DIGITAL's favourites)" "$OUT/yei_velo_persist"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_voice_test" tests/yei_voice_test.c -lm
+    run "Yei Edition 0.6: every preset of the eleven synths: a load over notes, the same note again, notes past the voices, UNISON, ends, the notes of a load's fade, J-PRO's DC, the rotary: no clicks, no note lost" "$OUT/yei_voice_test"
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
+        -o "$OUT/yei_voice_san" tests/yei_voice_test.c -lm
+    run "the same under ASan + UBSan (no -fwrapv), every 8th preset" env STEP=8 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_voice_san"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_panels_test" tests/yei_panels_test.c -lm
     run "Yei Edition: the J-MINI / J-PRO / J-FISA / J-C80 panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_knobs_test" tests/yei_knobs_test.c -lm

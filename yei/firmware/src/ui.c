@@ -986,6 +986,7 @@ static void mom_back(const track_t *t)            /* a sound load into t (0: a p
 static void load_begin(track_t *t, uint32_t what)
 {
     uint32_t i = trk_index(t);
+    snd_hold(t);                                  /* (voice.c: the part keeps the old sound until load_end) */
     if (what & UNDO_SOUND) {
         mom_back(t);                              /* (MOMENTARY: the sound as it was, then the load) */
         drum_mute[i] = 0;                         /* (1.4.1: the lanes' mutes go with the sound) */
@@ -1017,6 +1018,7 @@ static void load_begin(track_t *t, uint32_t what)
 
 static void load_end(track_t *t)
 {
+    snd_free(t);
     if (--undo_depth)
         return;
     if (load_mo & 1u) {                           /* a sound load: the motion on the common parameters stays */
@@ -1106,6 +1108,7 @@ static void undo_swap(void)
         return;
     }
     undo.motion_backup = current_motion;
+    snd_hold(t);                                  /* (voice.c: the FM6 patch, below, comes with the rest) */
     fm1_irq_off();                                /* the audio ISR must not see half a sound */
     if (undo.what & UNDO_SOUND) {
         uint8_t e = t->eng_req, pr = t->preset, u = t->user;
@@ -1159,6 +1162,7 @@ static void undo_swap(void)
         memcpy(undo.fm6, v, FP_SIZE);
         undo.fm6_slot = sl;
     }
+    snd_free(t);
     undo.keep = 0;                                /* the next load copies the track as it is now */
     if (t == TSEL)
         sync_reload = 1;

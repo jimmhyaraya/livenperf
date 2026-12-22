@@ -372,7 +372,7 @@ static void fm6_sync(const track_t *t)
     uint32_t tr = (uint32_t)(t - trk), k, j, car, n = 0;
     int16_t e[FM6_NK];
     int32_t meg, step;
-    if (tr >= NTRK)
+    if (tr >= NTRK || snd_pend(t))                      /* (a sound load: the old patch plays until it has faded) */
         return;
     for (k = 0; k < 7u; k++)
         e[k] = t->p[P_E0 + k];
@@ -453,7 +453,8 @@ static void fm6_note_on(track_t *t, voice_t *v)
     {   /* the voice's velocity (through the synth's curve); UNISON's share of it (voice.c mono_play) taken back.
          * OSC KEY SYNC (the patch's, as the instrument's): every key starts the six phases again, so a key played
          * again over its own tail sounds as the first time (the percussive patches: their carriers start together
-         * and drift apart by their detune); off: a voice still sounding keeps them (no cut: the slow attacks) */
+         * and drift apart by their detune, and what steps voice.c smooths); off: a voice still sounding keeps them, and its
+         * levels go on from where they are (no cut: the slow attacks) */
         uint32_t vel = v->vel;
         if (t->p[P_VOICE] == V_UNISON)
             vel = FM6_POLY >= NVOICE ? (vel * 100u + 35u) / 36u : vel * 2u;

@@ -28,6 +28,9 @@
 static const char *const N_DUAL_W[] = {"SAW", "PLS", "S+P", "SIN", "S+SI", "P+SI", "ALL"};
 #define DUAL_WB(x) (((uint32_t)(x) % 7u) + 1u)     /* WAV value -> its bits: 1 saw, 2 pulse, 4 sine */
 
+/* s[6]: the INITIAL LEVEL transient, Q24, decaying; negative: ~ it, climbing to full in 4 blocks at most (2.9 ms): a note
+ * again on a sounding voice moved the cutoff there at once, a click (a negative IL shut the filter, a big one opened it) */
+#define DUAL_IL(s) ((s) < 0 ? ~(s) : (s))
 static void dual_note_on(track_t *t, voice_t *v)
 {
     if (!v->env && !v->env_out) {
@@ -38,8 +41,8 @@ static void dual_note_on(track_t *t, voice_t *v)
         v->s[3] = t->at;                               /* (.. and TOUCH's pressure) */
     }
     v->s[0] = v->s[1] = v->s[4] = v->s[5] = 0;
-    v->s[6] = 1 << 24;                                 /* the INITIAL LEVEL, from full (Q24) */
-}
+    v->s[6] = v->env || v->env_out ? ~DUAL_IL(v->s[6]) : 1 << 24;   /* the INITIAL LEVEL, from full (Q24); a voice */
+}                                                      /* still sounding climbs to it (DUAL_IL) */
 
 /* one layer's oscillator: its waves (bits b) summed, scaled so a mix peaks as a single wave would */
 static inline int32_t dual_osc(uint32_t b, uint32_t ph, uint32_t inc, uint32_t pw)
@@ -61,7 +64,7 @@ static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     uint32_t b1 = DUAL_WB(p[P_E0]), b2 = DUAL_WB(p[P_E1]), i;
     uint32_t pw = 0x80000000u + (uint32_t)((ladder_shape(t, m) - (64 << 8)) * 32768);
     uint32_t inc1 = m->inc, inc2, pa = v->ph[0], pb = v->ph[1];
-    int32_t bal = (v->s[2] = v->s[2] + clamp((p[P_E3] << 8) - v->s[2], -YEI_SWG, YEI_SWG)) >> 8, g1, g2, il = v->s[6], cut, hpc = p[P_E6] << 8, at;
+    int32_t bal = (v->s[2] = v->s[2] + clamp((p[P_E3] << 8) - v->s[2], -YEI_SWG, YEI_SWG)) >> 8, g1, g2, il = DUAL_IL(v->s[6]), cut, hpc = p[P_E6] << 8, at;
     int32_t l1 = v->s[0], l2 = v->s[1], h1 = v->s[4], h2 = v->s[5];
     tsvf_t lp, hp;
     at = v->s[3] = v->s[3] + clamp((int32_t)t->at - v->s[3], -8, 8);   /* (0.5: TOUCH on / off, ~12 ms, no jump) */
@@ -98,7 +101,10 @@ static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     v->s[1] = l2;
     v->s[4] = h1;
     v->s[5] = h2;
-    v->s[6] = il - mulq16(il, ENV_EXP[p[P_DEC] & 127]);   /* the INITIAL LEVEL decays with DEC's time */
+    if (v->s[6] < 0)
+        v->s[6] = il >= 3 << 22 ? 1 << 24 : ~(il + (1 << 22));
+    else
+        v->s[6] = il - mulq16(il, ENV_EXP[p[P_DEC] & 127]);   /* the INITIAL LEVEL decays with DEC's time */
 }
 
 static const preset_t DUAL_PRESETS[] = {

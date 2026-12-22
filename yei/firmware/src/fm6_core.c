@@ -120,11 +120,14 @@ static void fm6_env_advance(fm6_env_t *e, const uint8_t *op, uint32_t ix)
     e->inc = (4 + (qrate & 3)) << (2 + FM6_LG_N + (qrate >> 2));
 }
 
-static void fm6_env_init(fm6_env_t *e, const uint8_t *op, int32_t outlevel, int32_t rate_scaling)
+static void fm6_env_init(fm6_env_t *e, const uint8_t *op, int32_t outlevel, int32_t rate_scaling, int fresh)
 {
+    /* still sounding: from the level it has, as the instrument's, at this key's and velocity's (from 0 the old sound
+     * was cut in one block) */
+    e->level = fresh ? 0 : e->level + (outlevel - e->outlevel) * 65536;
+    e->level = e->level < 0 ? 0 : e->level;
     e->outlevel = (int16_t)outlevel;
     e->rscale = (uint8_t)rate_scaling;
-    e->level = 0;
     e->down = 1;
     fm6_env_advance(e, op, 0);
 }
@@ -490,7 +493,7 @@ static void fm6_note_init(fm6_note_t *n, const uint8_t *p, int32_t note, int32_t
         int32_t ol = fm6_scaleout(op[FP_OL]) + fm6_scale_level(note, op);
         ol = (ol > 127 ? 127 : ol) << 5;
         ol += fm6_scale_vel(vel, op[FP_KVS]);
-        fm6_env_init(&n->env[k], op, ol < 0 ? 0 : ol, fm6_scale_rate(note, op[FP_RS]));
+        fm6_env_init(&n->env[k], op, ol < 0 ? 0 : ol, fm6_scale_rate(note, op[FP_RS]), fresh);
         n->base[k] = fm6_osc_base(op, note, 0);
         n->fixed |= (uint8_t)((op[FP_MODE] & 1u) << k);
     }

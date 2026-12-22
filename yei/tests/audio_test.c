@@ -46,7 +46,7 @@ static void fresh(void)
     for (p = 0; p < NPART; p++) host_preset(&trk[p], 0, 0);
     memset(&felucca_dbg, 0, sizeof felucca_dbg);
     audio_cpu_rem = audio_halves = audio_max_us = 0;
-    shed_req = 0; shed_count = 0; shed_over = 0;
+    shed_req = 0; shed_count = 0; shed_over = 0; shed_now = 0;
     host_clock = host_us = host_half_reads = host_dma_advanced = host_acks = host_nest = 0;
     host_pending = FM1_AUDIO_HALF;
     transport_req = panic_req = 0;
@@ -73,8 +73,8 @@ static void overload(void)
     shed_voice();
     check("overload keeps each part's MONO lead and lowest POLY note",
           lead && bass && extra && lead->gate && bass->gate && extra->stage == 4u && shed_count == 1u);
-    mix_block(out, CTL);
-    check("overload frees its victim within one control block", extra && !extra->active && voices_busy() == 2u);
+    for (i = 0; i < HALF_FRAMES / CTL; i++) mix_block(out, CTL);
+    check("overload frees its victim within one half (Yei 0.6: a 3 ms fade, no click)", extra && !extra->active && voices_busy() == 2u);
     shed_voice();
     check("a lead alone on each part stays protected", lead->gate && bass->gate && shed_count == 1u);
 
@@ -82,7 +82,8 @@ static void overload(void)
     host_preset(&trk[0], ENGI_DRUM, 0);
     trk_note_on(&trk[0], 36, 100); trk_note_on(&trk[0], 38, 100);
     lead = held(&trk[0], 36); extra = held(&trk[0], 38);
-    shed_voice(); mix_block(out, CTL);
+    shed_voice();
+    for (i = 0; i < HALF_FRAMES / CTL; i++) mix_block(out, CTL);
     check("overload frees a held one-shot drum without waiting for its decay",
           lead && extra && lead->active && !extra->active && voices_busy() == 1u);
 
@@ -136,6 +137,16 @@ static void dma(void)
     host_us = 5000;
     fm1_alnk0_irq(); host_us = 100; fm1_alnk0_irq(); host_us = 5000; fm1_alnk0_irq();
     check("slow halves that are not consecutive do not shed", !shed_req);
+    fresh();                                           /* (Yei 0.6: a voice given up fades over a whole half) */
+    host_us = expected * 90u / 100u;
+    fm1_alnk0_irq(); fm1_alnk0_irq(); i = shed_req; fm1_alnk0_irq();
+    check("the half a voice fades in, over 85 %, asks for no other", i && !shed_req);
+    fm1_alnk0_irq();
+    check(".. the next one, still over 85 %, does", shed_req);
+    fresh();
+    host_us = expected * 110u / 100u;
+    fm1_alnk0_irq(); fm1_alnk0_irq(); fm1_alnk0_irq();
+    check(".. and one past the deadline at once", shed_req);
     fresh();
     host_us = 580;
     for (i = 0; i < 512u; i++) fm1_alnk0_irq();

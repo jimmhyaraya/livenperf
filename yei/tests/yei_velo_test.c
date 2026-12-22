@@ -106,6 +106,13 @@ int main(void)
     int base = getenv("BASELINE") != 0;
     host_tracks_init();
     if (base) {                                         /* (the table BASE: run on the code before the curves) */
+#ifdef YEI_VELO_H
+        for (s = 0; s < 5u; s++) {                      /* (on the code with them: LINEAR, as compared below) */
+            velo_set(s, s ? VELO_NORMAL : VELO_OFF);
+            velo_set_lo(s, 1u);
+            velo_set_hi(s, 127u);
+        }
+#endif
         for (s = 0; s < 5u; s++) {
             printf("    {");
             for (k = 0; k < 3u; k++) {

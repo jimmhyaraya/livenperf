@@ -26,7 +26,7 @@ static void polymod_note_on(track_t *t, voice_t *v)
 {
     if (!v->env && !v->env_out) {                     /* (Yei 0.2: the ladder's states too, as eng_ladder.c) */
         v->ph[0] = v->ph[1] = 0;
-        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;
+        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = v->s[6] = 0;
         v->s[5] = t->p[P_E6] << 8;                    /* (eng_ladder.c yei_cut_glide: from the knob) */
     }
 }
@@ -41,7 +41,8 @@ static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     int32_t env = mulq15(m->envq15, amt), cut = yei_cut_glide(&v->s[5], p[P_E6]) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
     int sa = rt == PMR_EA || rt == PMR_ALL, sb = rt == PMR_BA || rt == PMR_ALL;   /* A's pitch from the env / B */
     int wpe = rt == PMR_EPW, wpb = rt == PMR_BPW, fb = rt == PMR_BFL || rt == PMR_ALL;
-    for (i = 0; i < 5u; i++)
+    int32_t dc = v->s[6], bl = sync || dc;            /* the synced A's DC (its cycles cut short: up to half the level, */
+    for (i = 0; i < 5u; i++)                          /* a thump at each note's end) out, ~14 Hz, Q9; no sync: as it was */
         st[i] = v->s[i];
     if (low)
         ib = (uint32_t)(p[P_E2] * p[P_E2] / 4 + 1) * 24348u;                        /* 0.25 .. 80 Hz */
@@ -74,12 +75,18 @@ static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             pa = 0;
         s = (a >> 1) + (mulq15(b, mixb) >> 1);
         s = lad4(s, st, gk, k);
+        if (bl) {
+            int32_t d = dc >> 9;
+            dc += sync ? s - d : -d;                    /* (sync just off: it lets go) */
+            s = clamp(s - d, -65000, 65000);
+        }
         out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) << 1;
     }
     v->ph[0] = pa;
     v->ph[1] = pb;
     for (i = 0; i < 5u; i++)
         v->s[i] = st[i];
+    v->s[6] = !sync && dc > -512 && dc < 512 ? 0 : dc;
 }
 
 static const preset_t POLYMOD_PRESETS[] = {

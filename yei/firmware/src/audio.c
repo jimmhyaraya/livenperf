@@ -44,10 +44,12 @@ static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 
 }
 
 /* Overload: two halves in a row above 85 % (the render plus TIMER5 nested in it), fade one voice over the
- * next block, and one more each half while it lasts. Keep each part's
+ * next half (voice.c VK_BLOCKS), and one more while it lasts: each half past the deadline, else every other one (the
+ * half a voice fades in does not show its relief yet). Keep each part's
  * lowest POLY note and MONO / LEGATO / UNISON lead, as the shared budget does. */
 static volatile uint8_t shed_req;
 static uint8_t shed_over;                              /* bit k: the half k halves ago was over 85 % */
+static uint8_t shed_now;                               /* a voice fades in this half */
 #define SHED_TICKS ((HALF_FRAMES * 1000000u / FS) * 85u / 100u * FM1_TICKS_PER_US)   /* 85 % of a half */
 static uint32_t shed_count;
 
@@ -56,8 +58,9 @@ static uint32_t shed_count;
 static __attribute__((noinline)) uint32_t shed_check(uint32_t all)
 {
     shed_over = (uint8_t)(shed_over << 1 | (all > SHED_TICKS));
-    if ((shed_over & 3u) == 3u)
+    if ((shed_over & 3u) == 3u && (!shed_now || all > SHED_TICKS / 85u * 100u))
         shed_req = 1;
+    shed_now = 0;
     return (all - t5_nested_ticks) / FM1_TICKS_PER_US;
 }
 
@@ -109,6 +112,7 @@ void fm1_alnk0_irq(void)                       /* via isr_alnk0 (hal/fm1_isr.S) 
         if (shed_req) {
             shed_req = 0;
             shed_voice();
+            shed_now = 1;
         }
 #if FELUCCA_UAC
         uac_render_start();

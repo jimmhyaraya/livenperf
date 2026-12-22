@@ -625,6 +625,7 @@ static void kit_fresh(void)
     host_tracks_init();
     memset(trk[0].v, 0, sizeof trk[0].v);
     memset(eng_mem, 0, sizeof eng_mem);
+    memset(vdc_r, 0, sizeof vdc_r);                     /* (voice.c: a restart's step still being smoothed) */
     host_preset(&trk[0], ENGI_DRUM, 0);
 }
 

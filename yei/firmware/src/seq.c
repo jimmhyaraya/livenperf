@@ -1655,13 +1655,14 @@ static void events_block(uint32_t n)
             t->arp_phys = 0;
             arp_forget(t);
         } else if ((lr >> i) & 1u) {                  /* a preset load (Yei): the old sound's notes end; the keys and */
-            trk_all_off(t);                           /* the ARP's chord stay (the arp's next step on the new sound, */
+            trk_load_off(t);                          /* the ARP's chord stay (the arp's next step on the new sound, */
             arp_forget(t);                            /* in time), a key held without the ARP sounds on the new one */
             if (!t->p[P_AMODE] && !t->armp) {
                 if (YEI_HOLD_SOLO && t->p[P_AHOLD] && t->aholdp)
                     hold_sound(t);                    /* Yei 0.2: HOLD's notes (the keys down among them) go on */
                 else
                     arp_keys(t, 0);
+                trk_load_held(t);
             }
         }
         engine_block(t);                              /* engine switch: fade, then switch (voice.c) */

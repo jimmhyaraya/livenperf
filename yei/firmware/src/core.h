@@ -359,9 +359,9 @@ typedef struct track {
 #endif
     int16_t armp, aholdp;        /* P_AMODE / P_AHOLD as last seen by the ISR */
     /* engine switch (voice.c engine_block): the old engine's voices fade out, then it switches */
-    uint8_t xf_on, xf;           /* fading; blocks of the fade still to render */
-    int16_t pe_old[8];           /* P_E0..P_E7 of the sounding engine: the fade renders with these */
-    uint8_t xp_n, xp_note[4], xp_vel[4];   /* note-ons during the fade, played on the new engine */
+    uint8_t xf_on, xf;           /* 1 fading, 2 faded, waiting for the load's end; blocks of the fade still to render */
+#define XP_N 8u
+    uint8_t xp_n, xp_note[XP_N], xp_vel[XP_N], xp_len[XP_N];   /* note-ons during the fade, played on the new sound (voice.c) */
     /* modulation matrix (mod.c): MIDI performance controllers of the track's channel, 0..127 */
     uint8_t mw, at;              /* CC1 mod wheel, channel aftertouch */
     uint8_t ex_off;              /* 127 - CC11 expression (0: full, the MIDI default) */
@@ -402,6 +402,13 @@ typedef struct {
 static track_t trk[NTRK];        /* the instrument: four parts */
 static song_t song;
 #define TSEL (&trk[song.sel])    /* the selected track */
+/* a sound load under way (voice.c, "the old sound"): snd_busy: the main loop is writing track k's sound (nests: ui.c
+ * load_begin / load_end). snd_pend: what the part plays is still the old sound, whole; t->p holds the new one */
+static volatile uint8_t snd_busy[NTRK];
+static inline int snd_pend(const track_t *t)
+{
+    return snd_busy[(uint32_t)(t - trk) % NTRK] || t->xf_on || t->eng_req != t->engine;
+}
 /* MIDI IN TRACK: track i's channel 0..15, MCH_OMNI or MCH_OFF (song.mch), and set */
 static inline uint32_t mch_get(uint32_t i)
 {
@@ -428,6 +435,8 @@ static inline uint32_t swing_step_len(const track_t *t, uint32_t base, uint32_t 
 
 /* ----------------------------------------------------------- system --- */
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")   /* slot store before the index update */
+static inline void snd_hold(const track_t *t) { snd_busy[(uint32_t)(t - trk) % NTRK]++; RING_PUBLISH(); }
+static inline void snd_free(const track_t *t) { RING_PUBLISH(); snd_busy[(uint32_t)(t - trk) % NTRK]--; }
 static volatile uint32_t fm1_ms;  /* milliseconds since boot (TIMER4-based, TIMER5 ISR in main.c) */
 /* boot-loop guard (main.c): two boots in a row that die in the first 30 s -> UBOOT */
 #define BOOTGUARD_MAGIC 0x42475244u

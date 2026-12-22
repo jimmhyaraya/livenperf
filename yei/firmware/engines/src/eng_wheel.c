@@ -241,7 +241,7 @@ static void wheel_note_on(track_t *t, voice_t *v)
     V->perc = held ? 0 : 32767;
     V->clk = 32767;
     V->hp = 0;
-    V->gate = 1;
+    V->gate = v->env || v->env_out ? 2 : 1;             /* 2: a voice still sounding (its click fades in, below) */
 }
 
 static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -292,13 +292,16 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     /* key click: high-passed noise, at the key contact and (half) at the release */
     if (V->gate && !v->gate) {
         V->gate = 0;
-        V->clk = 16384;
+        if (v->stage != 4u)                             /* (given up, no key let go: no click) */
+            V->clk = 16384;
     }
     clk0 = mulq15(V->clk, T->clk);
     if (clk0 > 16) {
         int32_t nst = V->nz, hp = V->hp, dc;
         V->clk = (V->clk * 3) >> 2;                     /* tau ~2.5 ms */
         clk1 = mulq15(V->clk, T->clk);
+        if (V->gate == 2u)                              /* (as from silence, where the VCA opens over this block) */
+            clk0 = 0;
         dc = clk1 - clk0;
         clk0 <<= 5;
         for (i = 0; i < n; i++) {
@@ -310,6 +313,7 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         V->nz = nst;
         V->hp = hp;
     }
+    V->gate = V->gate != 0;
     if (T->dg) {                                        /* overdrive */
         int32_t dg = T->dg, dcomp = T->dcomp;
         for (i = 0; i < n; i++)

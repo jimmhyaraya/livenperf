@@ -732,12 +732,14 @@ static void jr_arm_key_clear(void) { jr_arm_key_v = 0; }
 static int jr_load_q(uint32_t idx, int quiet)
 {
     char l[24], n[17];
+    track_t *t = TSEL;
     jr_label(idx, l);
     if (idx >= YEI_NPRESET || !jr_name_of(idx, n)) {
         if (!quiet)
             ui_say(l, idx >= YEI_NPRESET ? " -" : " EMPTY");
         return 0;
     }
+    snd_hold(t);                                        /* (voice.c: several loads in a row below, one sound) */
     jr_seq_cancel_all();                                /* (a SEQ function held: back first, on the patch it was for) */
     {
         uint32_t k;
@@ -754,6 +756,7 @@ static int jr_load_q(uint32_t idx, int quiet)
     if (eng_idx(TSEL->eng_req) == ENGI_LADDER && TSEL->p[P_VOICE] == V_POLY)   /* (QA P-16 / P-18: J-MINI is mono, */
         TSEL->p[P_VOICE] = V_LEGATO;                    /* also a U slot saved in POLY) */
 #endif
+    snd_free(t);
     jr_dirty = 0;
     jr_arm_key_clear();                                 /* (QA YEI-L-02: an armed second tap ends with any load) */
     jr_save_of = 0;                                     /* (0.3.1) and an armed SAVE */
