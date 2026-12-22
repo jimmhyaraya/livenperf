@@ -1408,7 +1408,7 @@ static void mix_block(int32_t *out, uint32_t n)
     uint32_t i, c1;
     int32_t m0, m1, u0, u1, *mix_l = acc[0].l, *mix_r = acc[0].r;
     uint8_t mute;                                       /* (LIVEnPERF 2.2) lnp_mute, read once */
-    static uint8_t usb_mute_was;
+    static int16_t mute_g = 4096;                       /* LIVEnPERF 2.5: the MUTE's gain at the block's end */
     for (i = 0; i < n; i++)
         acc[0].l[i] = acc[0].r[i] = acc[0].sc[i] = acc[0].sd[i] = acc[0].sr[i] = 0;
     {   /* REV / ECHO THROW (2.6): the sends glide to full and back over ~12 ms (17 blocks); set before the hand-off:
@@ -1458,12 +1458,13 @@ static void mix_block(int32_t *out, uint32_t n)
     punch_process(mix_l, mix_r, n);
     djf_process(mix_l, mix_r, n);
     mute = lnp_mute;                                    /* (LIVEnPERF 2.2: read once, for MASTER and USB alike) */
-    m1 = mute ? 0 : (int32_t)song.master_q12;
+    m1 = (int32_t)song.master_q12;
     m0 = master_cur < 0 ? m1 : master_cur;
     master_cur = m1;
-    u1 = mute ? 0 : 4096;                               /* LIVEnPERF 2.2: USB AUDIO = FULL's MUTE ramped as the MASTER's */
-    u0 = usb_mute_was ? 0 : 4096;                       /* (it was a step: tests/lnp_ramp_test.c) */
-    usb_mute_was = mute;
+    u0 = mute_g;                                        /* LIVEnPERF 2.2: USB AUDIO = FULL's MUTE ramped as the MASTER's */
+    u1 = mute_g = (int16_t)clamp(u0 + (mute ? -512 : 512), 0, 4096);   /* LIVEnPERF 2.5 (Auditor): over 8 blocks, as a
+                                                         * track's MUTE (one block was a tick on a bass) */
+    m0 = (m0 * u0) >> 12, m1 = (m1 * u1) >> 12;         /* (at rest: x 1, or 0) */
     if (n > CTL)
         n = CTL;                                        /* (the buffers' size) */
     {
