@@ -124,7 +124,16 @@ static void to_edit(void)                            /* the selected track's EDI
     frames(3);
     ui.msg_t = 0;
 }
-static void edit_e0(void) { static int d = 5; knob(EN_K1, d); d = -d; }   /* (back and forth: never at its end) */
+static void edit_e0(void)                                /* (back and forth; from an end, the other way: 2.4.1's DTUN is 0) */
+{
+    static int d = 5;
+    int16_t was[P_COUNT];
+    memcpy(was, trk[0].p, sizeof was);
+    knob(EN_K1, d);
+    if (!memcmp(was, trk[0].p, sizeof was))
+        knob(EN_K1, -d);
+    d = -d;
+}
 static uint32_t place0(void) { return lnp_tsnd[0]; }
 static void msg_next(void) { ui.msg_t = 1; frames(2); }   /* (the first message gone by itself: the second) */
 

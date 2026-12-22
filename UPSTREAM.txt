@@ -813,7 +813,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   and marked as every st_save, and MARKS type 10 says what changed (lnp_test.c lnp_t_st_save3, lnp_t_set_why).
 - (2.4.1, Jim 2026-12-22: the factory presets came with too much reverb) every eng_*.c preset table: the FX() sends REVERB and
   DELAY only, lower (dry or near it; pads, strings and bells keep a light one, 24 of 127 at most); preset_trim.h follows, so
-  each is as loud as in 2.4. eng_la.c: DIGI PIANO (attack, detune, chorus) and HAMR's attack (tools/gen_la_attacks.py).
+  each is as loud as in 2.4. eng_la.c: DIGI PIANO (attack, chorus; DETUNE 0: two triangles apart cancelled a held note) and HAMR's attack (tools/gen_la_attacks.py).
+  eng_phase.c FOLD BASS / FOLD LEAD, eng_wave.c RESO BASS: a longer REL (they ended at once with no tail).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
