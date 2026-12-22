@@ -91,6 +91,13 @@ static void vs_pick(int x, int y, uint32_t level, int k)
     }
 }
 
+static const char *vs_way(void)                    /* the way to the lists, by the name of the key that is there: the VIBE's, */
+{                                                  /* or a controller's that a host translates (HOME and SAVE of its own) */
+    if (v_left_on())
+        return lnp_show ? "HOME: BANK ORDER" : "SAVE: BANK PRESETS";
+    return lnp_show ? "RETURN: BANK ORDER" : "ENTER: BANK PRESETS";
+}
+
 /* the touch row: six keys, 80 px each */
 typedef struct { const char *cap, *sub; uint8_t act; } vs_key;
 enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA_DROP, VA_LATCH,
@@ -402,7 +409,7 @@ static void vs_band(void)                          /* the band: the part, or the
             lnp_name(lnp_set.slot[at + 1], nm + 6);
         } else {
 #if LNP_V21   /* (2.1, coordinator on QA V21-01: no NEXT, the way to the lists instead) */
-            str_cpy(nm, lnp_show ? "RETURN: BANK ORDER" : "ENTER: BANK PRESETS", sizeof nm);
+            str_cpy(nm, vs_way(), sizeof nm);
 #else
             str_cpy(nm, at >= 0 ? "END OF THE SET" : "", sizeof nm);
 #endif   /* (QA VB-27: the state; LAST SONG is the
@@ -862,9 +869,9 @@ static void vs_help_line(void)                     /* (2.2) the band's hint, sma
         return;
     }
     if (lnp_show)
-        vg_text("RETURN: BANK ORDER", 470, 260, VG_SMALL, VS_DIM, VG_RIGHT);
+        vg_text(vs_way(), 470, 260, VG_SMALL, VS_DIM, VG_RIGHT);
     else
-        vg_text("ENTER: BANK PRESETS", 240, 260, VG_SMALL, VS_DIM, VG_CENTER);
+        vg_text(vs_way(), 240, 260, VG_SMALL, VS_DIM, VG_CENTER);
 }
 #endif
 static void vs_draw(void)

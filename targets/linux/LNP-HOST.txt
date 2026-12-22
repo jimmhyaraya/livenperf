@@ -113,6 +113,9 @@ Run
                the routing, one line: "<ms> f0 7d ..")
   Launchkey:   sh targets/linux/tests/ctlr_launchkey.sh [binary] [runner]: a virtual one (37 and Mini) with the real
                firmware; tests/lnp_ctlr_test.c the layer alone; QA's scenario "launchkey" its two ports, plugged in and out
+  In Chrome:   sh tools/build_ctlr_page.sh (after tools/build_vibe.sh): one .html, opened from the disk, with the VIBE
+               build and this same layer (lnp_ctlr.h as a .wasm) on Web MIDI: the real Launchkey without the box. Not in
+               it: ALSA, the Linux image, the panel, the board's audio and speed. targets/linux/web/test.cjs drives it
 
 Tested (16-dic-2026, no hardware)
   x86-64 with gcc: smoke PASSED. ARM64 (zig cc, aarch64-linux-musl, static) under qemu-aarch64: smoke PASSED, and

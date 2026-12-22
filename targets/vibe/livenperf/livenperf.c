@@ -1175,12 +1175,14 @@ void vibe_on_draw(uint16_t *fb)
                                            "SELECT T1, T2 OR T3"};
         static const char *const TO[] = {"HOLD RETURN 3 S: SHOW", "HOLD DATA PUSH: SAVE", "DRUM SOUND: DATA TO DR",
                                          "DATA: T1, T2 OR T3"};
+        /* (a controller with HOME and SAVE of its own, the Launchkey: the core's words are right, but for the first) */
+        const char *const show = v_left_on() ? "HOLD HOME 3 S: SHOW" : TO[0];
         uint32_t i, n = str_len(ui.msg);
         if (n > 13u && !memcmp(ui.msg, "BATT ", 5) && str_eq(ui.msg + n - 13u, " HOLD 3S:SHOW"))
-            str_cpy(ui.msg, TO[0], sizeof ui.msg), ui.force = 1;   /* (no battery on a VIBE) */
-        for (i = 0; i < NELEM(FROM); i++)
+            str_cpy(ui.msg, show, sizeof ui.msg), ui.force = 1;   /* (no battery on a VIBE) */
+        for (i = 0; i < (v_left_on() ? 1u : NELEM(FROM)); i++)
             if (str_eq(ui.msg, FROM[i]))
-                str_cpy(ui.msg, TO[i], sizeof ui.msg), ui.force = 1;
+                str_cpy(ui.msg, i ? TO[i] : show, sizeof ui.msg), ui.force = 1;
     }
     if (ui.msg_t && !vs_msg_ok())                 /* (UX Expert) no FM-1 tip or hint: they name its buttons, not the VIBE's */
         ui.msg_t = 0, ui.force = 1;
