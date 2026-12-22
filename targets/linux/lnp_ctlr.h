@@ -83,6 +83,8 @@ struct ctlr {
     void *u;
     uint32_t ms, t_hello, t_touch, t_host, t_mode;
     uint8_t shift, hosted, all, paint;                    /* all: just opened; paint: every light and text again */
+    uint16_t build;                                       /* the device's own firmware, as it says (0: not said) */
+    uint8_t old;                                          /* ... too old for this profile: its screen says to update it */
     uint8_t remode;                                       /* the device left its modes: put back, twice a second at most */
     int opt;                                              /* the profile's variant (lnp-host --ctlr-opt; kept by ctlr_open) */
     int light;                                            /* its lights at most this bright, 1-100 % (--ctlr-light; kept too; 0: as it is) */
@@ -345,7 +347,11 @@ static inline void ctlr_lines(const ctlr *c, char l[3][21])
     char b[24] = { 0 };
     int cols = c->p && c->p->cols ? c->p->cols : 20;
     memset(l, 0, 3 * 21);
-    if (!c->hosted) {
+    if (c->old) {                                         /* (before all: its knobs do nothing until then) */
+        strcpy(l[0], "OLD FIRMWARE");
+        strcpy(l[1], "UPDATE WITH");
+        strcpy(l[2], "COMPONENTS");
+    } else if (!c->hosted) {
         strcpy(l[0], "LIVEnPERF");
         strcpy(l[1], "CONNECTING");
     } else if (c->t_touch && c->ms - (c->t_touch & ~1u) < 2000u && c->txt[5][0]) {

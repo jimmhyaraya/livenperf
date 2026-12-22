@@ -6,7 +6,7 @@ set -e
 BIN="${1:-build/linux/lnp-host}"; RUN="$2"; D="$(dirname "$0")"
 OUT="$(mktemp -d)"; trap 'rm -rf "$OUT"' EXIT
 for m in launchkey-mk4 launchkey-mini-mk4 launchkey-mk4:2; do
-    opt="${m#*:}"; [ "$opt" = "$m" ] && opt=0; m="${m%:*}"        # (2: the lights by brightness)
+    opt="${m#*:}"; [ "$opt" = "$m" ] && opt=0; m="${m%:*}"        # (2: the lights by the palette)
     python3 - "$D/ctlr_launchkey.script" "$OUT" $m > "$OUT/s.txt" <<'PY'
 import sys
 mini = 'mini' in sys.argv[3]

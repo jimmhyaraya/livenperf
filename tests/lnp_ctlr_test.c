@@ -138,8 +138,8 @@ int main(void)
     rgb[0] = 127, rgb[8 * 3 + 2] = 127;
     text(2, "STAGE"), text(0, "MY VERY LONG BANK"), text(1, "DIGI PIANO"), text(4, "3/9"), frame(4, lvl, 15), frame(2, rgb, 48), frame(6, st, 8);
     dv[0] = 0, run(600);
-    CHECK(HAS(" b0 33 01|") && HAS(" b0 4a 03|") && HAS(" b0 73 03|") && HAS(" b0 73 01|") && !HAS(" b0 73 15|") && HAS(" 99 24 05|") && HAS(" 99 28 2d|"));
-    CHECK(HAS(" b0 67 01|"));                             /* (< >: glow, the firmware is there) */
+    CHECK(HAS(" b3 33 0c|") && HAS(" b3 4a 7f|") && HAS(" b3 73 7f|") && HAS(" b3 73 0c|") && !HAS(" b0 73|") && HAS(" 99 24 05|") && HAS(" 99 28 2d|"));
+    CHECK(HAS(" b3 67 0c|"));                             /* (< >: glow, the firmware is there) */
     ctlr_lines(&c, l);
     CHECK(!strcmp(l[0], "MY VERY LONG 3/9") && !strcmp(l[1], "DIGI PIANO") && !l[2][0]);
     lvl[CB_PLAY] = 3, lvl[CTLR_PLAY_RED] = 3, frame(4, lvl, 15);
@@ -162,7 +162,7 @@ int main(void)
 
 
     /* someone changes the pads' or the knobs' mode on the keyboard: put back, everything lit again */
-    run(300), dv[0] = 0, in(1, 0xB6, 0x1E, 1), run(15), CHECK(HAS(" b6 1e 02|") && HAS(" b6 45 7f|")), run(15), CHECK(HAS(" 99 24 05|") && HAS(" b0 33 01|"));
+    run(300), dv[0] = 0, in(1, 0xB6, 0x1E, 1), run(15), CHECK(HAS(" b6 1e 02|") && HAS(" b6 45 7f|")), run(15), CHECK(HAS(" 99 24 05|") && HAS(" b3 33 0c|"));
     dv[0] = 0, in(1, 0xB6, 0x1E, 2), in(1, 0xB6, 0x1D, 1), CHECK(!dv[0]);
     fw[0] = 0;
 
@@ -170,6 +170,15 @@ int main(void)
     in(1, 0xB0, 0x4A, 127), in(1, 0x99, 36, 99), fw[0] = 0, dv[0] = 0, ctlr_close(&c, 0);
     CHECK(strstr(fw, " bf 66 00|") && strstr(fw, " 8f 24 00|") && HAS(" 9f 0c 00|") && !c.p);
     start("launchkey-mk4", 0), dv[0] = 0, ctlr_close(&c, 1), CHECK(!dv[0]);
+
+    /* its firmware: an old one is told to be updated, on its own screen; a good one nothing */
+    { static const uint8_t v[2][17] = { { 0xF0, 0x7E, 0, 6, 2, 0, 0x20, 0x29, 0x44, 1, 0, 1, 1, 1, 0x09, 0x5C, 0xF7 },
+                                        { 0xF0, 0x7E, 0, 6, 2, 0, 0x20, 0x29, 0x44, 1, 0, 1, 2, 0, 0x0C, 0x6E, 0xF7 } };
+      start("launchkey-mk4", 2), CHECK(HAS(" f0 7e 7f 06 01 f7|"));
+      run(30), dv[0] = 0, ctlr_dev_in(&c, 1, v[0], 17), run(30), CHECK(c.old && c.build == 1244 && HAS(" 4f 4c 44 20 46 49 52 4d 57 41 52 45 f7|"));
+      dv[0] = 0, ctlr_dev_in(&c, 0, v[1], 17), run(30), CHECK(!c.old && c.build == 1646 && HAS(" 4c 49 56 45 6e 50 45 52 46 f7|"));
+      frame(2, rgb, 48), dv[0] = 0, c.paint = 1, run(15), CHECK(HAS(" b0 33 01|") && !HAS(" b3 33"));   /* (opt 2: the palette) */
+      ctlr_close(&c, 0); }
 
     /* the pads in DAW mode (--ctlr-opt 1): notes 96-119, any colour */
     start("launchkey-mk4", 1), CHECK(HAS(" b6 1d 02|"));
