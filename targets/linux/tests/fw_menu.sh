@@ -20,6 +20,8 @@ menu "500 enc DATA 2" "600 btn F3 1" "660 btn F3 0" "700 touch 200 300" "900 sho
 menu "500 btn F5 1"; [ $rc = 75 ] || fail "READ USB: $rc"
 menu "500 dev 1 bf 56 41" "700 dev 1 b0 34 7f"; [ "$rc $(cat "$O/run")" = "0 beta" ] || fail "a Launchkey: $rc"    # (its second knob, its SAVE)
 grep -q "41 4c 50 48 41" "$O/dev" || fail "the name is not on its screen"
+i=100; while [ $i -lt 200 ]; do echo > "$O/fw/m$i.wasm"; i=$((i + 1)); done   # (more than 63: none left out)
+menu "500 enc DATA 200" "700 btn F6 1"; [ "$rc $(cat "$O/run")" = "0 obervave" ] || fail "the last of many: $rc"
 rm -rf "$O/fw"; menu "500 shot $O/n.ppm" "600 btn F6 1"; [ $rc = 0 ] && [ ! -e "$O/run" ] || fail "none: $rc"
 
 lnp() { printf '%s\n' "2500 btn RETURN 1" "2560 btn RETURN 0" "$@" "4000 btn F1 1" "4060 btn F1 0" "4300 btn LEFT 1" "4360 btn LEFT 0" \

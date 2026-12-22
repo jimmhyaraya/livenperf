@@ -37,7 +37,7 @@ mv "$O/log/firmwares" "$O/card"; mkdir -p "$O/log/firmwares"; cp "$O/card/good.w
 one "the card, no list" 0 "" "$L"; [ ! -e "$O/data/firmwares/good.wasm" ] || { echo "fw_service: FAIL the card read at the start"; exit 1; }
 cp "$O/card/"* "$O/card/._good.wasm" "$O/log/firmwares/"
 one "none asked" 0 "" "$L"
-one "ends by itself" 0 "LNP_FW=good" "fw-host $L"
+one "ends by itself" 0 "LNP_FW=good" "fw-host $L"; cp "$O/host.log" "$O/first.log"
 one "broken" 70 "LNP_FW=good" "fw-host $L"
 one "killed" 137 "LNP_FW=good" "fw-host $L"
 one "menu" 77 "LNP_FW=good" "fw-host $L"
@@ -45,14 +45,15 @@ one "restarts without end" 75 "LNP_FW=good" "fw-host fw-host fw-host fw-host $L"
 one "the power button" 76 "LNP_FW=good" "fw-host poweroff"
 one "not there" 0 "LNP_FW=other" "$L"
 one "a name of tricks" 0 "LNP_FW=../good" "$L"
-[ "$(ls "$O/data/firmwares")" = good.wasm ] && grep -q "name not taken: bad name" "$O/host.log" && grep -q "big.wasm NOT copied: OVER 16 MB" "$O/host.log" &&
-	grep -q "not a .wasm: text" "$O/host.log" || { echo "fw_service: FAIL what was copied"; exit 1; }
+[ "$(ls "$O/data/firmwares")" = good.wasm ] && grep -q "name not taken: bad name" "$O/first.log" && grep -q "big.wasm NOT copied: OVER 16 MB" "$O/first.log" &&
+	grep -q "not a .wasm: text" "$O/first.log" && ! grep -q "not taken\|NOT copied\|not a .wasm" "$O/host.log" &&   # (said once)
+	[ -f "$O/log/firmwares/not-copied/text.wasm" ] && [ -f "$O/log/firmwares/not-copied/big.wasm" ] || { echo "fw_service: FAIL what was copied"; exit 1; }
 one "its options" 77 "LNP_FW=good
 LNP_HOST_ARGS=--touch-swap --ctlr-opt 1" "fw-host $L"
 grep -q -- "--data $O/data/vibe .*--touch-swap" "$O/calls" && grep "^fw-host" "$O/calls" | grep -q -- "--ctlr-opt 1" || { cat "$O/calls"; echo "fw_service: FAIL its options"; exit 1; }
 # the list: LIVEnPERF asks for it (77) with the menu there; one of a stick, inside a .zip
 printf '#!/bin/sh\necho "lnp-host $LNP_FW_MENU" >> "%s/calls"\n[ "$(grep -c "^lnp-host" "%s/calls")" = 1 ] && exit 77\nexit 76\n' "$O" "$O" > "$O/bin/lnp-host"
-echo 0 > "$O/mcode"; echo zipped > "$O/pick"; rm "$O/log/firmwares/"*.wasm "$O/log/firmwares/._good.wasm"
+echo 0 > "$O/mcode"; echo zipped > "$O/pick"; rm -f "$O/log/firmwares/"*.wasm "$O/log/firmwares/._good.wasm"
 one "one chosen" 77 "" "lnp-host fw-menu fw-host lnp-host poweroff"
 grep -q "fw-host --fw $O/data/firmwares/zipped.wasm" "$O/calls" && grep -q "^lnp-host 1" "$O/calls" && cmp -s "$O/z/zipped.wasm" "$O/data/firmwares/zipped.wasm" &&
 	grep -q "none.zip NOT copied: NO FIRMWARE" "$O/host.log" || { cat "$O/calls" "$O/host.log"; echo "fw_service: FAIL the one chosen"; exit 1; }
