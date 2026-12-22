@@ -504,7 +504,9 @@ UI_SMALL static void lnp_foot_msg(int32_t y)
     if (LNP_SEQ_UI || !ui.msg_t)
         return;
     lnp_rrect(0, y, 240, 20, C_WHITE);
+    lng_nm = cur_page()->graph == GR_LLANG && !lnp_stage ? ui.msg : 0;   /* (2.5, UX: LANGUAGE always in English) */
     cv_text(120 - text_w(&FONT_S, ui.msg) / 2, y + 2, &FONT_S, ui.msg, C_BLACK);
+    lng_nm = 0;
 }
 /* ui_draw.c draw_head: the room before the transport (Jim: its square apart from the pick, not read as part of it) */
 UI_SMALL static int32_t lnp_head_pick(void)

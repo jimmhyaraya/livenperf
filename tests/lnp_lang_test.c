@@ -114,6 +114,29 @@ static void utf(char *o, const char *s)                  /* a text the pack give
 static uint8_t before[sizeof nor];
 static int only_lng(void) { return !memcmp(before, nor, FL_LNG_LO) && !memcmp(before + FL_LNG_HI, nor + FL_LNG_HI, sizeof nor - FL_LNG_HI); }
 
+/* (UX) the lines drawn in pieces, each piece short enough alone: the whole line inside the screen, with the unit's own
+ * button names (lnp_stage.c lnp_stage_half: the question into SHOW, SHOW's last line with the pads' mode) */
+static int32_t tw(const char *s) { return (int32_t)text_w(&FONT_S, s); }
+static void line(const char *n, int32_t w, int32_t max) { CHECK(w <= max, "%s: %d px of %d", n, w, max); }
+static void lines(void)
+{
+    line("GLO OR SAVE: KEEP + SHOW", 8 + tw(lnp_bname(B_GLO)) + tw(" OR ") + tw(lnp_bname(B_SAVE)) + tw(": KEEP + SHOW"), 240);
+    line("EDIT DISCARD + SHOW", 16 + tw(lnp_bname(B_EDIT)) + tw("DISCARD + SHOW"), 240);
+    line("HOME CANCEL", 16 + tw(lnp_bname(B_HOME)) + tw("CANCEL"), 240);
+    line("NOT SAVED: BANK+PRESET+KIT", 8 + tw("NOT SAVED: BANK+PRESET+KIT"), 240);
+    line("NOT SAVED: BANK + PRESET", 8 + tw("NOT SAVED: BANK + PRESET"), 240);
+    line("NOT SAVED: BANK + KIT", 8 + tw("NOT SAVED: BANK + KIT"), 240);
+    line("KEEP SAVES THE BANK ONLY", 8 + tw("KEEP SAVES THE BANK ONLY"), 240);
+#if BOARD_SMK37
+    {
+        static const char *const PM[] = {"STAGE", "PLAY", "PRESETS", "BANKS", "ENGINE"};
+        uint32_t i;
+        for (i = 0; i < NELEM(PM); i++)
+            line(PM[i], 4 + tw(lnp_bw(LNP_HINT_ORDER)), 236 - tw(PM[i]) - 14 - 2);
+    }
+#endif
+}
+
 int main(int argc, char **argv)
 {
     FILE *f = argc > 2 ? fopen(argv[1], "rb") : 0;
@@ -160,6 +183,19 @@ int main(int argc, char **argv)
     CHECK(rx_last[6] == 1 && rx_last[7] == 1 && rx_last[8] == 32 && !strcmp((char *)rx_last + 14, (char *)pk + 24), "INFO");
     lang_page();
     shot("es");
+    {   /* its notices in English too (UX): the same picture with the language off */
+        static uint16_t a[240 * 20];
+        uint32_t r;
+        for (r = 0; r < 2u; r++) {
+            ui_message("GLO SAVES ITSELF");
+            lng_on = !r;
+            cv_begin(240, 20, C_BLACK);
+            lnp_foot_msg(0);
+            if (!r) memcpy(a, cv_px, sizeof a);
+        }
+        CHECK(!memcmp(a, cv_px, sizeof a), "a notice on LANGUAGE: in English");
+        lng_on = 1, ui.msg_t = 0;
+    }
     frames(200);
     CHECK(!lnp_set_dirty, "kept by itself");
     boot();
@@ -199,6 +235,7 @@ int main(int argc, char **argv)
         fclose(f);
     }
     CHECK(n > 300u, "%u texts", n);
+    lines();
     {
         const char *nm = "BANK SAVED";
         char d[8], v[24] = "ROCK  EDITED";

@@ -15,6 +15,8 @@ UI_SMALL static int is_eng_name(const char *s)                 /* one of the ENG
     return 0;
 }
 
+/* (LIVEnPERF 2.4, QA M-1; 2.5, QA's walk) values of 7 letters drawn whole: GLO SETUP's FACTORY, DRUM's RST ALL */
+UI_SMALL static int lnp_val7(const char *s) { return str_eq(s, "FACTORY") || str_eq(s, "RST ALL"); }
 /* at most 6 characters, and no wider than maxw */
 UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int32_t maxw)
 {
@@ -28,7 +30,7 @@ UI_SMALL static void fit(char *d, const char *src, const felucca_font_t *f, int3
             d[str_len(d) - 1u] = 0;
         return;
     }
-    str_cpy(d, src, is_eng_name(src) || str_eq(src, "FACTORY") ? 8 : 7);   /* engine names are kept whole (else 6: REMOVE,
+    str_cpy(d, src, is_eng_name(src) || lnp_val7(src) ? 8 : 7);   /* engine names are kept whole (else 6: REMOVE,
                                                           * CHANGE; LIVEnPERF 2.4, QA M-1: FACTORY whole too) */
     while (d[0] && text_w(f, d) > maxw)
         d[str_len(d) - 1u] = 0;
@@ -158,7 +160,7 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     if (FELUCCA_ICONS && text_w(&FONT_S, label) > 54 - LABEL_X)
         icon = ICON_NONE;                               /* (LIVEnPERF 0.9: a 6-letter label whole, without its icon) */
     fit(l, label, &FONT_S, icon == ICON_NONE ? 54 : 54 - LABEL_X);
-    fit(v, val, &FONT_S, is_eng_name(val) || str_eq(val, "FACTORY") ? 56 : unit[0] ? 40 : 48);   /* engine names whole; no unit:
+    fit(v, val, &FONT_S, is_eng_name(val) || lnp_val7(val) ? 56 : unit[0] ? 40 : 48);   /* engine names whole; no unit:
                                                           * 6 letters (LIVEnPERF 2.4, QA M-1: GLO SETUP's FACTORY whole) */
     fit(u, unit, &FONT_S, 54 - text_w(&FONT_S, v) - 3);
     str_cpy(key, l, 8);                                 /* cache key: texts + colour + gauge */
