@@ -230,7 +230,7 @@ static inline int32_t pm_plain(uint32_t pls, uint32_t ph, uint32_t w)
 }
 
 /* voice state: s[0..3] the filter's stages (Q15 << 7), s[4] the mix's last sample (the mix runs one late: SYNC's step
- * reaches back into it), s[5] CUT's glide and, from bit 15, the last block's cutoff, s[6] the synced A's DC, s[7] the
+ * reaches back into it), s[5] CUT's glide and, from bit 15, the last block's cutoff, s[6] the output's DC, s[7] the
  * filter envelope, ph[2] A's increment at the last block's end (POLY MOD's envelope on it) */
 static void pm_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
@@ -241,7 +241,7 @@ static void pm_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     int32_t amt = clamp(p[P_E4], 0, 127), mixb = low ? 0 : p[P_E3] * 258, sb = 0, wm = 0, fm = 0, dia = 0;
     int32_t off = wb == 0u || wb == 2u ? 32768 : 0;     /* B's saw and pulse: from 0 up */
     int32_t glide = v->s[5] & 32767, c0 = (int32_t)((uint32_t)v->s[5] >> 15) - 32513, c1, cc;
-    int32_t st[4] = {v->s[0], v->s[1], v->s[2], v->s[3]}, prev = v->s[4], dc = v->s[6], bl = sync || dc;
+    int32_t st[4] = {v->s[0], v->s[1], v->s[2], v->s[3]}, prev = v->s[4], dc = v->s[6], bl;
     int32_t pw = m->shape - (64 << 8) + p[P_ED_FX] * 256;
     uint32_t w = 1u << 31;
     pm_coef_t q;
@@ -279,6 +279,7 @@ static void pm_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         wm = amt * 142;                                 /* 0.55 of a turn */
     if (fp)
         fm = amt * 99;                                  /* 12573: 3.5 octaves (q8 steps) */
+    bl = sync || fm ? 2 : dc != 0;                      /* a synced A has DC, and so has a filter that B moves: out (~14 Hz) */
     if (!wm)
         w += (uint32_t)clamp(pw, -PM_WMAX, PM_WMAX) << 17;
 
@@ -332,11 +333,6 @@ static void pm_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         y = prev;
         prev = x;
         x = y;
-        if (bl) {
-            int32_t d = dc >> 9;
-            dc += sync ? x - d : -d;                    /* (sync just off: it lets go) */
-            x = clamp(x - d, -65000, 65000);
-        }
         if (c0 != c1 && !(i & 7u)) {                    /* a cutoff that moves: four times a block */
             cc = c0 + ((c1 - c0) * (int32_t)(i + 8u)) / (int32_t)n;
             if (!fm)
@@ -345,6 +341,11 @@ static void pm_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         if (fm && !(i & 1u))
             pm_coef(&q, cc + mulq15(b, fm), k);
         x = pm_filter(x, st, &q);
+        if (bl) {
+            int32_t d = dc >> 9;
+            dc += bl == 2 ? x - d : -d;                    /* (just off: it lets go) */
+            x = clamp(x - d, -65000, 65000);
+        }
         out[i] += mulq15(mulq15(x, amp_at(m, i)), VOICE_FS) << 1;
     }
     v->ph[0] = pa;
@@ -352,7 +353,7 @@ static void pm_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     for (i = 0; i < 4u; i++)
         v->s[i] = st[i];
     v->s[4] = prev;
-    v->s[6] = !sync && dc > -512 && dc < 512 ? 0 : dc;
+    v->s[6] = bl < 2 && dc > -512 && dc < 512 ? 0 : dc;
 }
 
 static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
