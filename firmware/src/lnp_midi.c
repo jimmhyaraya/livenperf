@@ -366,7 +366,7 @@ UI_SMALL static void lnp_poll(void)
         ui.force = 1;
     }
     lnp_drlink();
-    if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show ||
+    if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show || lnp_rst.vol != LNP_RST_VOL ||
         (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())
         lnp_rst_put(lnp_rst.tries && fm1_ms < 10000u);   /* (10 s up: the resume worked, a later reset may again) */
     if (lnp_mode_pend && !lnp_show && !lnp_audio_busy() && AUDIO_OUT_QUIET()) {   /* (2.3, Auditor L2: COUNT IN too) */   /* (the mode, changed while playing; 1.4.2:

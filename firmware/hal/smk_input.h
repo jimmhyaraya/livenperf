@@ -555,7 +555,8 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
 
 /* LIVEnPERF 2.5 (from the Yei Edition's 0.6, on a player's report): a pad as a function button (smk_pad_pick) switched two
  * or three times for one press, the finger's tremble round SMK_PAD_OFF. One press = one hit: down over base + SMK_FN_ON
- * (SMK_FN_SPR for 150 ms after a release: the rubber springs back) for 3 samples, up under base + SMK_FN_OFF for 29 ms in
+ * (for 150 ms after a release a third of that press, up to SMK_FN_SPR: the rubber springs back, after a hard one more; two
+ * soft taps are two, QA S25-05) for 3 samples, up under base + SMK_FN_OFF for 29 ms in
  * a row, no second hit within 91 ms (two taps 120 ms apart are two). smk_pick_ms: when the finger touched (over
  * SMK_FN_AT), soft or hard, for TAP; a finger that rested on the pad longer than SMK_FN_AGO: the threshold's. Every pad,
  * always: one held while its job changes gives nothing till it is let go. The pads' notes: smk__pad's, as they were */
@@ -569,20 +570,27 @@ static void smk__padq(uint32_t pad, uint32_t vel)     /* a pad hit (vel) or rele
 #define SMK_FN_AGO 28u
 #define SMK_FN_GAP 8u             /* at rest that end a touch (a landing's bounce: fewer) */
 #define SMK_FN_SPRN 62u
-static struct { uint8_t st, lock, age, gap, spr; } smk_fn[SMK_NPAD];   /* st: 0x80 down | samples towards the other */
+static struct { uint8_t st, lock, age, gap, spr, pk; } smk_fn[SMK_NPAD];   /* st: 0x80 down | samples towards the other;
+                                                                          * pk: the press's peak / 4 */
 static void smk__pad_fn(uint32_t p, uint32_t raw, uint32_t base)
 {
-    uint32_t st = smk_fn[p].st, down = st & 0x80u, gap = smk_fn[p].gap, age = smk_fn[p].age, spr = smk_fn[p].spr;
+    uint32_t st = smk_fn[p].st, down = st & 0x80u, gap = smk_fn[p].gap, age = smk_fn[p].age, spr = smk_fn[p].spr, on;
     if (smk_fn[p].lock)
         smk_fn[p].lock--;
     gap = raw > base + SMK_FN_AT ? 0u : gap < 255u ? gap + 1u : 255u;
     age = gap >= SMK_FN_GAP || (!age && gap) ? 0u : age < 255u ? age + 1u : 255u;
     spr = down ? SMK_FN_SPRN : spr ? spr - 1u : 0u;
+    if (down && raw > base && (raw - base) >> 2 > smk_fn[p].pk)
+        smk_fn[p].pk = (uint8_t)((raw - base) >> 2 > 255u ? 255u : (raw - base) >> 2);
+    on = spr ? smk_fn[p].pk * 4u / 3u : 0u;
+    on = on < SMK_FN_ON ? SMK_FN_ON : on > SMK_FN_SPR ? SMK_FN_SPR : on;
     smk_fn[p].gap = (uint8_t)gap, smk_fn[p].age = (uint8_t)age, smk_fn[p].spr = (uint8_t)spr;
-    if (down ? raw >= base + SMK_FN_OFF : raw <= base + (spr ? SMK_FN_SPR : SMK_FN_ON)) {
+    if (down ? raw >= base + SMK_FN_OFF : raw <= base + on) {
         st = down;
     } else if ((++st & 0x7Fu) >= (down ? SMK_FN_UP : SMK_FN_DN)) {
         st = down ^ 0x80u;
+        if (st)
+            smk_fn[p].pk = 0;
         if (st && !smk_fn[p].lock) {
             smk_fn[p].lock = SMK_FN_LOCK;
             if (SMK_PICKED(p))

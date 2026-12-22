@@ -775,6 +775,24 @@ int main(void)
         CHECK(n == 1u, "a press that bounces twice: %u hits", n);
         n = 0, HIT(100, 60), HIT(0, 70), HIT(100, 60), HIT(0, 300);
         CHECK(n == 2u, "two taps 130 ms apart: %u hits", n);
+        {   /* (QA S25-04) a DAW's notes end to end, each let go as the next comes: every one */
+            uint32_t j, k;
+            static const uint8_t gap[3] = {0, 1, 25};
+            for (k = 0; k < 3u; k++) {
+                n = 0;
+                for (j = 0; j < 100u; j++)
+                    HIT(90, 125u - gap[k]), HIT(0, gap[k]);
+                CHECK(n == 100u, "100 notes end to end, %u ms between: %u hits", (unsigned)gap[k], n);
+            }
+            fm1_ms += 300, n = 0;
+            HIT(120, 125), HIT(0, 1);
+            for (j = 0; j < 20u; j++)
+                HIT(30, 124), HIT(0, 1);
+            CHECK(n >= 18u, "soft ones after a loud one: %u of 21", n);
+            fm1_ms += 300, n = 0;
+            HIT(110, 150), HIT(0, 8), HIT(45, 6), HIT(0, 8), HIT(35, 6), HIT(0, 8), HIT(20, 6), HIT(0, 300);
+            CHECK(n == 1u, "a release that bounces three times: %u hits", n);
+        }
 #undef HIT
     }
     printf(fails ? "lnp_pads: FAILED\n" : "lnp_pads: ok\n");

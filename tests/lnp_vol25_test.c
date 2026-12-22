@@ -89,6 +89,25 @@ int main(void)
     song.playing = 1, g = gen(), turn(-5), idle(60000);
     CHECK(gen() == g, "not while playing");
     song.playing = 0;
+    {   /* (QA) a reset that is not a power-on: the volume as it was left, not the flash's, much louder (SHOW writes nothing) */
+        memset(&lnp_rst, 0, sizeof lnp_rst);
+        smk_master = 900, idle(15000);
+        lnp_show = 1, smk_master = 110;
+        lnp_poll();
+        CHECK(lnp_rst_ok() && lnp_rst.vol == 110u && lnp_rst.show, "SHOW: the volume in the record (%u)", (unsigned)lnp_rst.vol);
+        smk_master = 0, lnp_poll();
+        CHECK(lnp_rst_ok() && !lnp_rst.vol, "SHOW: turned to nothing too");
+        smk_master = 110, lnp_poll();
+        off_on(), lnp_warm = 1, lnp_boot();
+        CHECK(smk_master == 110, "a reset: %d", (int)smk_master);
+        off_on(), lnp_warm = 0, lnp_boot();
+        CHECK(smk_master == 900, "a power-on: the flash's (%d)", (int)smk_master);
+        lnp_show = 1, smk_master = 110, lnp_poll();
+        lnp_rst.vol = 111u;
+        off_on(), lnp_warm = 1, lnp_boot();
+        CHECK(smk_master == 900, "a record that does not check: the flash's (%d)", (int)smk_master);
+        lnp_show = 0, lnp_warm = 0;
+    }
     {   /* 2.4's record (zeros there), garbage, a sum that does not match */
         side_rec_t r;
         side_fill(&r);

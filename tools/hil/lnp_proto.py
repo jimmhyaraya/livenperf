@@ -90,8 +90,9 @@ def parse_info(f):
     body = f[5:-1]
     z = body.index(0) if 0 in body else len(body)
     txt = bytes(b for b in body[:z] if 32 <= b < 127).decode("ascii", "replace")
-    rel = body[-1] if len(body) >= 5 and body[-1] >= 21 and body[-2] <= 2 else None   # (2.1: then the version, 21;
-    #                                                                     2.2: a development build's 122, lnp_ver.h)
+    rel = body[-1] if len(body) >= 5 and (body[-1] >= 21 or not body[-1]) and body[-2] <= 2 else None   # (2.1: then the version, 21;
+    #                                                                     2.2: a development build's 122, lnp_ver.h;
+    #                                                                     a branch's build, FELUCCA 0.0: 0)
     if rel is not None:
         body = body[:-1]
     nb = len(body) >= 4 and body[-1] <= 2

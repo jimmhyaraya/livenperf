@@ -791,6 +791,8 @@ static volatile uint8_t lnp_pad_touch;               /* (2.0, QA NV-15) a pad pl
 static int lnp_pad_in(uint32_t n, uint32_t v)
 {
     static uint32_t on[LNP_NPAD], off[LNP_NPAD];
+    static uint8_t hv[LNP_NPAD];                         /* the last hit's velocity: a bounce as it is let go is much softer; notes
+                                                          * end to end (a DAW's, QA S25-04) are not */
     uint32_t s, b;
     if (n >= LNP_NPAD)
         return 0;
@@ -810,9 +812,13 @@ static int lnp_pad_in(uint32_t n, uint32_t v)
     }
     lnp_pad_xdn |= (uint16_t)b;
     if (lnp_pad_pick & b) {
-        if ((on[s] && fm1_ms - (on[s] & ~1u) < LNP_PAD_LOCK) || (off[s] && fm1_ms - (off[s] & ~1u) < LNP_PAD_GAP))
+        if (on[s] && fm1_ms - (on[s] & ~1u) < LNP_PAD_LOCK)
             return 1;
-        on[s] = fm1_ms | 1u;
+        if (off[s] && v * 2u < hv[s] && fm1_ms - (off[s] & ~1u) < LNP_PAD_GAP) {
+            hv[s] = (uint8_t)(hv[s] * 3u / 4u);          /* (soft notes after a loud one: soon heard) */
+            return 1;
+        }
+        on[s] = fm1_ms | 1u, hv[s] = (uint8_t)(v > 127u ? 127u : v);
         lnp_pad_xhit |= (uint16_t)b;
         lnp_pad_hms = fm1_ms;                            /* (2.1: TAP's ms) */
         return 1;
