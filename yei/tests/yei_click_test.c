@@ -265,6 +265,7 @@ int main(void)
     pjump("J-8 KEY FOLLOW 120 % -> OFF, a high key", ENGI_JU8, "", 84, J8_FKEY, 127, 0, 0);
     pjump("J-8 KEY FOLLOW OFF -> 33 %, a high key", ENGI_JU8, "", 84, J8_FKEY, 0, 35, 0);
     pjump("J-FISA CHORUS off -> on", ENGI_WHEEL, "Garage Org", 52, P_CHOR, 0, 64, 0);
+    X(P_E6, 0);          /* (one saw: two are a steeper sound of their own where their edges meet, once a beat of seconds) */
     pjump("J-OBX CHORUS on -> off", ENGI_OBX, "", 40, P_CHOR, 64, 0, 0);
     pjump("J-MINI VIBRATO off -> on", ENGI_LADDER, "Init", 40, P_LD_PIT, 0, 3, 0);
     pjump("J-DX7 VIBRATO on -> off", ENGI_FM6, "", 52, P_LD_SHP, 8, 0, 0);

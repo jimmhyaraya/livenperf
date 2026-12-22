@@ -434,7 +434,7 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         int32_t de = ju8_mulq(P->fenv, 4644, 16), dl = P->flfo >> 8;                     /* 9 x octaves; 4 x^2 */
         lg = (4 << 16) + ju8_mulq(P->cut, 5309, 16) + ((env4f * (de >> 5)) >> 10) + ((lfo * ju8_mulq(dl * dl, 4161, 27)) >> 12) +
              /* KEY FOLLOW, 1.2 KEY / 127 octaves an octave from C4: by the key (RANGE, P_TRANS, moves the VCOs alone) */
-             ju8_mulq(((v->pitch16 - p[P_TRANS] * 16 - 60 * 16) * 21845) >> 6, clamp(p[J8_FKEY], 0, 127) * 619, 16) +
+             ju8_mulq(((yei_key16(t, v) - p[P_TRANS] * 16 - 60 * 16) * 21845) >> 6, clamp(p[J8_FKEY], 0, 127) * 619, 16) +
              ((m->cutoff * 5309) >> 8) +            /* the host's: ENV > FLT, LFO > FLT, the accent, the matrix */
              JU8_CENTS_OCT(JU8_TC[vi] + s->driftc);
     }

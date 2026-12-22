@@ -107,7 +107,7 @@ static void ypn_switch(track_t *t, uint32_t id, ypn_keep_t *k, int16_t def, cons
 /* Yei 0.3: GLIDE on / off, the time on the synth's GLIDE / PORTA knob (one kept for the five synths: the pad of the
  * synth shown) */
 static ypn_keep_t ypn_glide_k;
-#define YPN_GLIDE_DEF 53         /* GLIDE on with no time kept: LIVEnPERF's 30 (eng_ladder.c LADDER_GL) */
+#define YPN_GLIDE_DEF 64         /* GLIDE on with no time kept: 180 ms an octave (voice.c gl_rate) */
 static void ypn_glide(track_t *t) { ypn_switch(t, P_GLIDE, &ypn_glide_k, YPN_GLIDE_DEF, "GLIDE "); }
 /* UNISON on / off (every voice on one note, detuned: P_VOICE UNISON <-> POLY; a mono preset: back to LEGATO) */
 static void ypn_unison(track_t *t)

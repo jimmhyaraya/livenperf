@@ -37,7 +37,7 @@
 #                   the output's largest jump against the sound's own steepest step.
 # YEI FX (tests/yei_fx_test.c, 0.6): the effects while sounding: J-106's chorus, DIST and INSERT after the last voice,
 #                   DRIVE from and to 0, FLANG / CHOR starting, REV TYPE and DLY TYPE turned, a loud chord into the
-#                   delay, the reverb's send past its range.
+#                   delay, the reverb's send past its range, a preset's first note free of the LEVEL / PAN before.
 # YEI REV (tests/yei_rev_test.c, 0.6): REV TYPE's seven reverbs in stereo: left / right correlation and balance, the mono
 #                   sum as before, no colour of its own in an ear, exact silence at the end, the type turned without a click.
 # YEI OVF (tests/yei_ovf_test.c, 0.6, after LIVEnPERF's lnp_ovf24_test.c): no sum past 32 bits: the 600 presets at full,
@@ -46,6 +46,8 @@
 #                   pitch tracked, swinging with the wheel at 127, steady at 0.
 # YEI VOICE (tests/yei_voice_test.c, 0.6): a voice's joins and ends on every preset of the eleven synths (voice.c "a sound
 #                   load", voice_smooth, voice_soft): loads over a chord, the same note again, steals, UNISON, CC 120.
+# YEI GLIDE (tests/yei_glide_test.c, 0.6): GLIDE on the ten synths that have it (voice.c gl_rate, glide_from): the knob's
+#                   law, POLY MONO LEGATO UNISON joined and detached, chords, GLMOD TIME, the pads' times, the presets'.
 # FELUCCA-ENGINES (engines/tests, MIT): ANALOG LOFI TRIO WHEEL NOISE on their own host against their golden renders,
 #                   once with their own tables and once with build/gen's (the two generators agree).
 # ENGINE MEMORY (tests/union_test.c, 1.5): engine switches on a part (every pair and A -> B -> A of the engines that
@@ -519,7 +521,7 @@ if [ -f build/gen/felucca_tables.h ]; then
         -o "$OUT/yei_click_san" tests/yei_click_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_click_san"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_fx_test" tests/yei_fx_test.c -lm
-    run "Yei Edition 0.6: the effects' own clicks: a part's tail after its last voice, DRIVE 0 <-> 1, FLANG / CHOR starting, REV TYPE, DLY TYPE, the delay's headroom, the reverb's input" "$OUT/yei_fx_test"
+    run "Yei Edition 0.6: the effects' own clicks: a part's tail after its last voice, DRIVE 0 <-> 1, FLANG / CHOR starting, REV TYPE, DLY TYPE, the delay's headroom, the reverb's input, a preset's first note after another LEVEL / PAN" "$OUT/yei_fx_test"
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
         -o "$OUT/yei_fx_san" tests/yei_fx_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_fx_san"
@@ -530,7 +532,7 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_rev_san"
     $CC -O1 -w -fsanitize=signed-integer-overflow,integer-divide-by-zero -Ibuild/gen -Ifirmware/src -Itests \
         -o "$OUT/yei_ovf_test" tests/yei_ovf_test.c -lm
-    run "Yei Edition 0.6: no sum past 32 bits in the render: the 600 presets at full, 8 notes, every effect, REV and DLY TYPE, the rotary at eight phases (UBSan)" "$OUT/yei_ovf_test"
+    run "Yei Edition 0.6: no sum past 32 bits in the render: the 600 presets at full, 8 notes, every effect, REV and DLY TYPE, the rotary at eight phases, 40 settings with the knobs at random (UBSan)" env FUZZ=40 "$OUT/yei_ovf_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_vib_test" tests/yei_vib_test.c -lm
     run "Yei Edition 0.3: the mod wheel is vibrato on the five synths (127: the pitch swings, 0: steady)" "$OUT/yei_vib_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_velo_test" tests/yei_velo_test.c -lm
@@ -550,6 +552,11 @@ if [ -f build/gen/felucca_tables.h ]; then
     $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
         -o "$OUT/yei_eng_san" tests/yei_eng_test.c -lm
     run "the same under ASan + UBSan (no -fwrapv), every 5th preset" env STEP=5 ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_eng_san"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_glide_test" tests/yei_glide_test.c -lm
+    run "Yei Edition 0.6: GLIDE on every synth: the knob 10 ms .. 3 s an octave, every note from the one before in POLY / MONO / LEGATO / UNISON, chords, the pads, the presets' times, steals without clicks" "$OUT/yei_glide_test"
+    $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Itests \
+        -o "$OUT/yei_glide_san" tests/yei_glide_test.c -lm
+    run "the same under ASan + UBSan (no -fwrapv)" env ASAN_OPTIONS=detect_leaks=0 "$OUT/yei_glide_san"
     $CC -O1 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_panels_test" tests/yei_panels_test.c -lm
     run "Yei Edition: the J-MINI / J-PRO / J-FISA / J-C80 panel tables (every knob a real parameter) and their pads" "$OUT/yei_panels_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/yei_knobs_test" tests/yei_knobs_test.c -lm

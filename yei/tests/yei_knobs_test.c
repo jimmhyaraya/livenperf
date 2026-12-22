@@ -35,6 +35,7 @@ static void yrender(uint32_t e, uint32_t pi, const pset_t *ps, float *l, float *
     mg_q8 = -1;
     rng_state = 0x1234567u;
     memset(t->v, 0, sizeof t->v);
+    memset(gl_p, 0, sizeof gl_p);                       /* (GLIDE: no note before, as after a load) */
     host_preset(t, e, pi);
     yei_preset_x(t->p, e, pi);
     t->p[P_DLY] = t->p[P_REV] = t->p[P_DIST] = t->p[P_CHOR] = 0;

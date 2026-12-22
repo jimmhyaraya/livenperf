@@ -746,7 +746,7 @@ static __attribute__((noinline)) void dv_snare_run(const dv_coef_t *c, dv_voice_
         x = (bp * (((((int32_t)(ek >> 1) * c->g[3]) >> 15) + (a >> 5)) >> 1)) >> 14;
         x += (hp * (((int32_t)(ek >> 1) * c->g[4]) >> 15)) >> 15;
         ek = (ek * c->k[2]) >> 15;
-        x = ((sh * c->g[1]) >> 15) + ((x * c->g[2]) >> 15);
+        x = ((sh * c->g[1]) >> 15) + (int32_t)(((int64_t)x * c->g[2]) >> 15);   /* (SNAPPY at the top: past 32 bits) */
         y[i] = softclip((x * 5325) >> 12);               /* x1.3 */
     }
     v->ph[0] = p0, v->ph[1] = p1, v->e[0] = eg, v->e[1] = es, v->e[2] = ek, v->s[2] = lp;
@@ -836,7 +836,7 @@ static __attribute__((noinline)) void dv_rim_run(const dv_coef_t *c, dv_voice_t 
         x = ((sine_i(p0) * c->g[0]) >> 15) + ((sine_i(p1) * c->g[1]) >> 15);
         x = (x * (int32_t)(e >> 1)) >> 15;
         e = (e * c->k[0]) >> 15;
-        y[i] = (softclip((x * c->g[2]) >> 12) * c->g[3]) >> 15;
+        y[i] = (softclip((int32_t)(((int64_t)x * c->g[2]) >> 12)) * c->g[3]) >> 15;   /* (DRIVE at the top: past 32 bits) */
     }
     v->ph[0] = p0, v->ph[1] = p1, v->e[0] = e;
     v->live = e > 4u;

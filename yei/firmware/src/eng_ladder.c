@@ -18,8 +18,8 @@
  * LIVEnPERF's host gave it and this one does not: its engine_t's fil_page / color / macro (none here; macro is .knob),
  * UNISON's spread of all three oscillators (voice.c: engines.c yei_uni_spread), the presets' extra parameters
  * (preset_t.x: LADDER_X, set by engines.c yei_preset_x) with their level trims (LIVEnPERF's preset_trim.h folded into
- * P_LEVEL) and its glide times (LIVEnPERF's RATE glide takes GLIDE's time for an octave, Felucca's 0.19 of it: the
- * values here are LIVEnPERF's + 23, the same time). Added for the J-MINI panel: P_ED_FX (unused by Felucca's other
+ * P_LEVEL) and its glide times (0.6: by voice.c's law, the ms of an octave: LIVEnPERF's 1 to 20 ms were never heard).
+ * Added for the J-MINI panel: P_ED_FX (unused by Felucca's other
  * engines) is the pulse width, PW (0 = the square, as before; +-63 narrower either way), on PLS. Presets 12..23 are
  * Yei Edition's. */
 static const char *const N_LADDER_WAVE[] = {"SAW", "TRI", "SQR", "PLS"};
@@ -79,7 +79,7 @@ static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, cons
     const int16_t *p = t->p;
     uint32_t w1 = (uint32_t)p[P_E0] & 3u, w2 = (uint32_t)p[P_E1] & 3u, i;
     int32_t det = p[P_E2], l2 = p[P_E3] * 258, l3 = p[P_E4] * 258;            /* levels Q15 */
-    int32_t cut = yei_cut_glide(&v->s[5], p[P_E5]) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
+    int32_t cut = yei_cut_glide(&v->s[5], p[P_E5]) + m->cutoff + ((64 * (yei_key16(t, v) - 60 * 16)) >> 4);
     int32_t k = p[P_E6] * 15900 / 127;                                        /* EMPH: 0 .. 3.88, Q12 */
     int32_t drv = 4096 + p[P_E7] * 160;                                       /* DRV: 1x .. ~6x, Q12 */
     int32_t comp = 4096 + (k >> 2);                                           /* a quarter of the low end back */
@@ -170,30 +170,30 @@ static const preset_t LADDER_PRESETS[] = {
     {"Tine Bell", {2, 18, 0, 90, 0, 100, 20, 0}, {0, 70, 0, 70}, 20, 1, FX(0, 20, 24, 44)},
     {"Zap Bass", {2, 2, 0, 100, 0, 36, 80, 50}, {0, 50, 20, 10}, 63, 1, FX(0, 0, 0, 4)},
 };
-#define LADDER_GL(g) P_GLIDE + 1, (g) + 23   /* LIVEnPERF's GLIDE g, the same time here (the header above) */
+#define LADDER_GL(g) P_GLIDE + 1, (g)    /* ms an octave (voice.c gl_rate): 16 21, 24 30, 32 43, 36 51, 42 67, 47 84, 60 152 */
 #define LADDER_LV(trim) P_LEVEL + 1, 104 + (trim)   /* LEVEL's default + the trim, 1/2 dB */
 /* (Yei Edition) the rest of each preset (LIVEnPERF's preset_t.x): (track parameter id + 1, value) pairs, set after the
  * load by engines.c yei_preset_x. The LEVEL trims (0.6: every synth's) are written by tools/yei_levels.py */
 static const yei_px_t LADDER_X[NELEM(LADDER_PRESETS)] = {
-    {{LADDER_GL(20), P_TRANS + 1, -24, LADDER_LV(-15)}},          /* MINI BASS */
-    {{LADDER_GL(36), LADDER_LV(-26)}},                            /* MINI LEAD */
+    {{LADDER_GL(24), P_TRANS + 1, -24, LADDER_LV(-15)}},          /* MINI BASS */
+    {{LADDER_GL(47), LADDER_LV(-26)}},                            /* MINI LEAD */
     {{LADDER_LV(-28)}},                                           /* FAT BRASS (mono: trim measured again) */
     {{LADDER_LV(-27)}},                                           /* INIT */
-    {{LADDER_GL(10), P_TRANS + 1, -24, LADDER_LV(-22)}},           /* PEDAL BASS */
-    {{LADDER_GL(24), P_TRANS + 1, -24, LADDER_LV(-7)}},          /* RUBBER BAS */
+    {{LADDER_GL(16), P_TRANS + 1, -24, LADDER_LV(-22)}},           /* PEDAL BASS */
+    {{LADDER_GL(32), P_TRANS + 1, -24, LADDER_LV(-7)}},          /* RUBBER BAS */
     {{P_TRANS + 1, -24, LADDER_LV(-10)}},                         /* BOUNCE BAS */
-    {{LADDER_GL(40), LADDER_LV(-28)}},                            /* PROG LEAD */
-    {{LADDER_GL(30), LADDER_LV(-21)}},                             /* TRI LEAD */
-    {{LADDER_GL(20), LADDER_LV(-22)}},                             /* SOFT LEAD */
+    {{LADDER_GL(52), LADDER_LV(-28)}},                            /* PROG LEAD */
+    {{LADDER_GL(42), LADDER_LV(-21)}},                             /* TRI LEAD */
+    {{LADDER_GL(36), LADDER_LV(-22)}},                             /* SOFT LEAD */
     {{LADDER_LV(-26)}},                                           /* SWEEP PAD */
     {{P_VOICE + 1, V_MONO, LADDER_LV(-17)}},                       /* FAT STAB (MONO: each note again) */
     {{P_TRANS + 1, -24, LADDER_LV(-10)}},                         /* FUNK BASS */
     {{P_TRANS + 1, -12, LADDER_LV(-22)}},                          /* SUB BASS */
-    {{LADDER_GL(30), P_TRANS + 1, -12, LADDER_LV(-11)}},           /* ACID LADR */
-    {{LADDER_GL(46), P_LD_PIT + 1, 1, P_LRATE + 1, 88, LADDER_LV(-30)}},   /* LUCKY LEAD */
-    {{LADDER_GL(30), LADDER_LV(-26)}},                            /* FIFTH LEAD */
-    {{LADDER_GL(30), LADDER_LV(-25)}},                            /* OCTAVE LD */
-    {{LADDER_GL(36), P_LD_PIT + 1, 1, P_LRATE + 1, 90, LADDER_LV(-16)}},   /* WHISTLE LD */
+    {{LADDER_GL(40), P_TRANS + 1, -12, LADDER_LV(-11)}},           /* ACID LADR */
+    {{LADDER_GL(60), P_LD_PIT + 1, 1, P_LRATE + 1, 88, LADDER_LV(-30)}},   /* LUCKY LEAD */
+    {{LADDER_GL(42), LADDER_LV(-26)}},                            /* FIFTH LEAD */
+    {{LADDER_GL(42), LADDER_LV(-25)}},                            /* OCTAVE LD */
+    {{LADDER_GL(49), P_LD_PIT + 1, 1, P_LRATE + 1, 90, LADDER_LV(-16)}},   /* WHISTLE LD */
     {{LADDER_LV(-27)}},                                           /* SOFT BRASS */
     {{P_VOICE + 1, V_MONO, LADDER_LV(-19)}},                       /* BRASS STAB */
     {{P_LD_FLT + 1, 6, P_LRATE + 1, 50, LADDER_LV(-29)}},         /* HOLLOW PAD */

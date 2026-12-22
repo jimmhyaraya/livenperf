@@ -76,10 +76,10 @@ static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         inc1 += (uint32_t)((int32_t)(inc1 >> 15) * d);
         inc2 += (uint32_t)((int32_t)(inc2 >> 15) * d);
     }
-    cut = yei_cut_glide(&v->s[7], p[P_E4]) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4) + (((il >> 9) * p[P_E7]) >> 7) + at * 40;
+    cut = yei_cut_glide(&v->s[7], p[P_E4]) + m->cutoff + ((64 * (yei_key16(t, v) - 60 * 16)) >> 4) + (((il >> 9) * p[P_E7]) >> 7) + at * 40;
     tsvf_coef(&lp, cut, p[P_E5]);
     if (hpc) {
-        hpc += (32 * (v->pitch16 - 60 * 16)) >> 4;      /* (half the key tracking of the low-pass) */
+        hpc += (32 * (yei_key16(t, v) - 60 * 16)) >> 4;      /* (half the key tracking of the low-pass) */
         tsvf_coef_k(&hp, hpc, 5793);                    /* (k = 1.41: no peak) */
     }
     for (i = 0; i < n; i++) {
@@ -138,7 +138,7 @@ static const preset_t DUAL_PRESETS[] = {
     {"Init", {0, 0, 7, 64, 70, 20, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
 };
 #define DUAL_LV(trim) P_LEVEL + 1, 104 + (trim)
-#define DUAL_GL(g) P_GLIDE + 1, (g)
+#define DUAL_GL(g) P_GLIDE + 1, (g)      /* ms an octave (voice.c gl_rate): 36 51, 40 62, 72 261 */
 #define DUAL_VIB(d, r) P_LD_PIT + 1, (d), P_LRATE + 1, (r)
 /* the rest of each preset (engines.c yei_preset_x): up to four (track parameter id + 1, value) pairs */
 static const yei_px_t DUAL_X[NELEM(DUAL_PRESETS)] = {
@@ -146,9 +146,9 @@ static const yei_px_t DUAL_X[NELEM(DUAL_PRESETS)] = {
     {{DUAL_VIB(1, 80), DUAL_LV(-35)}},                            /* BRASS SWELL */
     {{DUAL_LV(-25)}},                                             /* SOFT HORNS */
     {{DUAL_LV(-30)}},                                             /* BRIGHT STAB */
-    {{DUAL_GL(30), DUAL_LV(-26)}},                                /* TOUCH LEAD */
-    {{DUAL_VIB(2, 84), DUAL_GL(24), DUAL_LV(-28)}},               /* SINE LEAD */
-    {{DUAL_GL(60), DUAL_LV(-28)}},                                /* GLIDE LEAD */
+    {{DUAL_GL(40), DUAL_LV(-26)}},                                /* TOUCH LEAD */
+    {{DUAL_VIB(2, 84), DUAL_GL(36), DUAL_LV(-28)}},               /* SINE LEAD */
+    {{DUAL_GL(72), DUAL_LV(-28)}},                                /* GLIDE LEAD */
     {{P_TRANS + 1, -12, DUAL_LV(-19)}},                           /* FAT BASS */
     {{P_LD_SHP + 1, 20, DUAL_LV(-30)}},                           /* DUAL STRING */
     {{P_LD_SHP + 1, 24, DUAL_VIB(1, 76), DUAL_LV(-32)}},          /* SLOW STRING */

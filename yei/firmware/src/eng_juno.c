@@ -102,7 +102,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
      * this voice's slider is, note_on puts it at the slider) */
     cb += clamp((clamp(p[P_E4], 0, 127) << 8) - cb, -JUNO_CGL, JUNO_CGL);
     v->ph[2] = (uint32_t)cb;
-    cs = clamp(cb + m->cutoff + ((p[P_E7] * (v->pitch16 - p[P_TRANS] * 16 - 60 * 16) * 3) >> 5), 0, (127 << 8) - 1);
+    cs = clamp(cb + m->cutoff + ((p[P_E7] * (yei_key16(t, v) - p[P_TRANS] * 16 - 60 * 16) * 3) >> 5), 0, (127 << 8) - 1);
     int32_t cut = JUNO_CUT[cs >> 8] + (((JUNO_CUT[(cs >> 8) + 1] - JUNO_CUT[cs >> 8]) * (cs & 255)) >> 8);
     int32_t k, kfb, ikfb, ha, nl;
     int64_t gq, g1, g2, G, inv;

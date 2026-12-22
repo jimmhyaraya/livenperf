@@ -236,9 +236,9 @@ static voice_t *voice_reuse(track_t *t, voice_t *v)
 
 /* POLY allocation (within the engine's voice cap). DRUM: reuse its lane; other engines: the same note.
  * Else a free voice: ROTATE takes
- * the next one round-robin (release tails ring out), REUSE (or any GLIDE) takes
- * the free voice whose last pitch is closest, so poly portamento moves each
- * voice the shortest way. Steal: the oldest released voice, else the oldest
+ * the next one round-robin (release tails ring out), REUSE takes the free voice
+ * whose last pitch is closest. With GLIDE on (Yei 0.6: every note starts at the one before, glide_from) neither the
+ * pitch nor the same note's tail picks the voice: ROTATE. Steal: the oldest released voice, else the oldest
  * held one, never the lowest held note (the bass). A free voice needs room in the
  * shared budget: when the voice to give up is one of this part's, it is restarted
  * in place instead. */
@@ -246,13 +246,14 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
 {
     uint32_t i, np = trk_nvoice(t), best = np, low = np, nfree = 0;
     int32_t bd = 0x7FFFFFFF;
+    int glide = t->p[P_GLIDE] && !ENGINES[t->engine]->oneshot;
     if (t->engine == ENGI_DRUM) {
         voice_t *v = drum_reuse(t, note);
         if (v)
             return voice_reuse(t, v);
     }
     for (i = 0; i < np; i++) {
-        if (t->v[i].active && t->v[i].note == note)
+        if (t->v[i].active && t->v[i].note == note && (t->v[i].gate || !glide))
             return voice_reuse(t, &t->v[i]);
         nfree += !t->v[i].active;
     }
@@ -264,7 +265,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
         if (k < NVOICE)
             voice_give(&vp->v[k]);
     }
-    if (t->p[P_ALLOC] || t->p[P_GLIDE]) {
+    if (t->p[P_ALLOC] && !glide) {
         for (i = 0; i < np; i++) {
             int32_t d = t->v[i].pitch_cur - (int32_t)note * 16;
             if (t->v[i].active)
@@ -300,27 +301,67 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
     return voice_reuse(t, &t->v[best == np ? 0 : best]);
 }
 
-/* glide: RATE = a fixed speed, TIME = the same time for any interval */
-static void glide_set(track_t *t, voice_t *v, int glide)
+/* GLIDE (Yei 0.6: an octave took 14 blocks, 10 ms, at the pads' 53 and never more than 140): the knob is the time of an
+ * octave, exponential, x2 every 15 steps: 11 ms at 1, 110 at 53, 240 at 70, 590 at 90, 3.1 s at 127. RATE: that speed
+ * whatever the interval; TIME: that time for any interval. The pitch moves in 1/16 semitones << 16: v->pitch_cur the whole
+ * part, gl_fr the rest (track_render adds it to the fine factor).
+ * With GLIDE on every note starts from the one before, joined or not: MONO / LEGATO / UNISON from where the part's pitch
+ * is (it goes on after the key-up and the voice's end, as the Minimoog's: engine_block); POLY from the last note played
+ * before the chord (keys within GL_CHORD blocks are one, all from the same note). None after a load */
+#define GL_CHORD 55u                                    /* 40 ms */
+#define GL_ONE 65536                                    /* 1/16 semitone */
+static uint16_t gl_fr[NTRK][NVOICE];
+static struct {
+    uint8_t last, from;                                 /* the last note played, the chord's origin: + 1, 0 none */
+    uint8_t age;                                        /* blocks since the chord's first key (up to 255) */
+} gl_p[NTRK];
+static int32_t gl_rate(int32_t g)                       /* a block's step; 0: a SLIDE (seq.c) with GLIDE off, as ever */
 {
-    if (!glide || !v->pitch_cur) {
-        v->pitch_cur = v->pitch16;
-        v->gstep = 0;
-        return;
-    }
+    return g ? (int32_t)(pitch_inc((uint32_t)(1954 - (g & 127) * 25 / 2)) >> 10) : (int32_t)(ENV_LIN[40] >> 14) * GL_ONE;
+}
+static inline uint16_t *gl_frac(const voice_t *v)
+{
+    uint32_t k = (uint32_t)((const uint8_t *)v - (const uint8_t *)trk) / (uint32_t)sizeof(track_t) % NTRK;
+    return &gl_fr[k][(uint32_t)(v - trk[k].v) % NVOICE];
+}
+static int32_t gl_pos(const voice_t *v) { return v->pitch_cur * GL_ONE + *gl_frac(v); }
+static void gl_put(voice_t *v, int32_t c)
+{
+    v->pitch_cur = c >> 16;
+    *gl_frac(v) = (uint16_t)c;
+}
+static void glide_tick(const track_t *t, voice_t *v)    /* a block of it, up to the note exactly */
+{
+    int32_t c = gl_pos(v), st = v->gstep ? v->gstep : gl_rate(t->p[P_GLIDE]);
+    gl_put(v, c + clamp(v->pitch16 * GL_ONE - c, -st, st));
+}
+static void glide_set(track_t *t, voice_t *v, int32_t from)   /* from: where it starts, < 0 on the note */
+{
+    v->gstep = 0;
+    if (from < 0)
+        from = v->pitch16 * GL_ONE;
+    gl_put(v, from);
     if (t->p[P_GLMODE]) {
-        int32_t d = v->pitch16 - v->pitch_cur, ticks = 1 + t->p[P_GLIDE] * t->p[P_GLIDE] / 8;
-        d = d < 0 ? -d : d;
-        v->gstep = d / ticks > 0 ? d / ticks : 1;
-    } else {
-        v->gstep = 0;
+        int32_t d = v->pitch16 * GL_ONE - from;
+        d = ((d < 0 ? -d : d) + GL_ONE - 1) >> 16;
+        v->gstep = d * (gl_rate(t->p[P_GLIDE]) >> 4) / 12;
     }
+}
+static int32_t glide_from(track_t *t, uint32_t note)    /* POLY: a note-on's origin, < 0 none (counts it with GLIDE off too) */
+{
+    uint32_t k = (uint32_t)(t - trk) % NTRK;
+    if (gl_p[k].age > GL_CHORD) {
+        gl_p[k].from = gl_p[k].last;
+        gl_p[k].age = 0;
+    }
+    gl_p[k].last = (uint8_t)(note + 1u);
+    return t->p[P_GLIDE] && gl_p[k].from ? (gl_p[k].from - 1) * 16 * GL_ONE : -1;
 }
 
 #if FELUCCA_JUNO
 #include "yei_velo.h"                                  /* Yei 0.2: VELOCITY per synth */
 #endif
-static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int glide)
+static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int32_t from)   /* from: glide_set */
 {
     const engine_t *e = ENGINES[t->engine];
     int sounding = v->active && v->stage != 0;
@@ -338,7 +379,7 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
     v->mvel = t->m_vel;                                 /* mod.c: the note's VEL and RAND */
     v->mrnd = t->m_rnd;
     t->m_vi = (uint8_t)(v - t->v);
-    glide_set(t, v, glide);
+    glide_set(t, v, from);
     vdc_of(v)->re = (uint8_t)(sounding && VDC_ENG >> t->engine & 1u);   /* (track_render: what jumps is smoothed) */
     if (sounding && was == 4u)                          /* (given up a moment ago: from the level it fell to) */
         v->env = v->env / (int32_t)VK_BLOCKS * (int32_t)vdc_of(v)->kill;
@@ -373,8 +414,17 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
 static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int glide)
 {
     uint32_t mode = (uint32_t)t->p[P_VOICE], nv = mode == V_UNISON ? trk_nvoice(t) : 1u, i;
+    uint32_t k = (uint32_t)(t - trk) % NTRK, last = gl_p[k].last;
+    int32_t from0 = -1;                                 /* a glide starts where the first voice's pitch is (its last note */
+    if (glide && (t->v[0].active || (last && t->v[0].note + 1u == last)))   /* the part's), else on the last note */
+        from0 = gl_pos(&t->v[0]);
+    else if (glide && last)
+        from0 = (int32_t)(last - 1u) * 16 * GL_ONE;
+    gl_p[k].last = (uint8_t)(note + 1u);
+    gl_p[k].age = 255u;                                 /* (POLY next: this one its origin) */
     for (i = 0; i < nv; i++) {
         voice_t *v = &t->v[i];
+        int32_t from = glide && v->active ? gl_pos(v) : from0;
         int32_t k = 2 * (int32_t)i - (int32_t)(nv - 1u);   /* -7 .. 7 */
         if (nv > 1u && nv < NVOICE)
             k = k * (NVOICE - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
@@ -384,7 +434,7 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
             if ((!v->active || v->stage == 4u) && !voice_room(t, i > 0))
                 continue;                                   /* no room for this extra UNISON voice */
             /* level: about the same sum for 8 or 4 voices at random phases */
-            voice_start(t, v, note, nv >= NVOICE ? vel * 36u / 100u : nv > 1u ? vel / 2u : vel, glide);
+            voice_start(t, v, note, nv >= NVOICE ? vel * 36u / 100u : nv > 1u ? vel / 2u : vel, from);
             v->side = (uint8_t)(i & 1u);                    /* SPREAD: the detuned voices alternate */
             if (nv > 1u && i && !was && !ENGINES[t->engine]->sampled) {   /* random start phases: */
                 static uint32_t seed = 0x1234567u;          /* in phase they stack, evenly spread they cancel */
@@ -401,7 +451,7 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
             v->mrnd = t->m_rnd;
             if (vel > v->vel && nv == 1u)
                 v->vel = (uint8_t)vel;
-            glide_set(t, v, glide);
+            glide_set(t, v, from);
         }
     }
     t->mono_note = (uint8_t)note;
@@ -494,7 +544,7 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         t->nmono = 0;                                   /* no stale mono stack after a mode change */
         t->mono_note = 0;
         v->fine = 0;
-        voice_start(t, v, note, vel, t->p[P_GLIDE] != 0 && !ENGINES[t->engine]->oneshot);
+        voice_start(t, v, note, vel, ENGINES[t->engine]->oneshot ? -1 : glide_from(t, note));
         return;
     }
     {
@@ -508,8 +558,8 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
             return;                                     /* LOW / HIGH priority: this key does not win */
         if (mode == V_MONO)                             /* MONO: always retrigger, glide when GLIDE is set */
             mono_play(t, want, vel, 1, t->p[P_GLIDE] != 0 || t->slide_glide);
-        else                                            /* LEGATO / UNISON: glide only between held notes */
-            mono_play(t, want, vel, !sounding, sounding && (t->p[P_GLIDE] != 0 || t->slide_glide));
+        else                                            /* LEGATO / UNISON: a held note's envelope goes on */
+            mono_play(t, want, vel, !sounding, t->p[P_GLIDE] != 0 || (sounding && t->slide_glide));
     }
 }
 
@@ -645,6 +695,9 @@ static void trk_load_held(track_t *t)                   /* .. and what waits now
 static void engine_block(track_t *t)
 {
     uint32_t i, j, n, k = (uint32_t)(t - trk) % NTRK;
+    gl_p[k].age += gl_p[k].age < 255u;
+    if (t->p[P_GLIDE] && !t->v[0].active)               /* (the mono note's glide goes on: mono_play) */
+        glide_tick(t, &t->v[0]);
     for (i = 0; i < t->xp_n; i++)
         if (xp_go[k]) {
             t->xp_len[i] += t->xp_len[i] < 0x7Fu;
@@ -668,6 +721,8 @@ static void engine_block(track_t *t)
         }
         t->nmono = 0;
         t->mono_note = 0;
+        gl_p[k].last = gl_p[k].from = 0;                /* (the new sound's first note does not glide) */
+        gl_p[k].age = 255u;
         part_fx_rest(t);
         vdc_r[k][0] = vdc_r[k][1] = 0;
         snd_snap[k] = 0;
@@ -928,7 +983,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         voice_t *v = &t->v[i];
         vdc_t *d = &vdc[ti % NTRK][i];
         vmod_t m;
-        int32_t env, pitch, *vb, b0, b1;
+        int32_t env, pitch, fine, *vb, b0, b1;
         if (!v->active)
             continue;
         {
@@ -967,13 +1022,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.amp1 = voice_soft(t, v, d, m.amp0, m.amp1, e->oneshot);
             v->env_out = m.amp1;
         }
-        if (v->pitch_cur != v->pitch16) {               /* glide */
-            int32_t d = v->pitch16 - v->pitch_cur;
-            int32_t st = v->gstep ? v->gstep : (int32_t)(ENV_LIN[(p[P_GLIDE] ? p[P_GLIDE] : 40) & 127] >> 14);   /* slide: ~45 ms */
-            if (st < 1)
-                st = 1;
-            v->pitch_cur += d > 0 ? (d < st ? d : st) : (-d < st ? d : -st);
-        }
+        if (v->pitch_cur != v->pitch16 || gl_fr[ti % NTRK][i])
+            glide_tick(t, v);
         if (!env && !m.amp0 && v->stage == 2 && !e->sampled)
         {                                               /* held at a silent sustain (SUS 0): nothing to render */
             d->next = 0;
@@ -987,9 +1037,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
-        m.fine = v->fine + tune_fine + bend_fine;
-        if (v->fine + tune_fine + bend_fine)             /* residual below 1/16 semitone */
-            m.inc += (uint32_t)((int32_t)(m.inc >> 12) * (v->fine + tune_fine + bend_fine));
+        fine = v->fine + tune_fine + bend_fine + ((gl_fr[ti % NTRK][i] * 237) >> 20);   /* (the glide's: 14.8 = 1/16 st) */
+        m.fine = fine;
+        if (fine)                                        /* residual below 1/16 semitone */
+            m.inc += (uint32_t)((int32_t)(m.inc >> 12) * fine);
         m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
 #if YEI
         /* the accent: a hard key opens the filter with the envelope, a line from velocity 100 to 127 (Felucca's step past
@@ -1006,7 +1057,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
         if (MOD(t).on)                                  /* the modulation matrix (mod.c) */
-            mod_voice(t, v, &m, v->fine + tune_fine + bend_fine);
+            mod_voice(t, v, &m, fine);
         vb = T_SPREAD(t) > v->side ? SPREAD_BUF(t) : out;   /* (SPREAD: the left ones) */
         b0 = vb[0];
         b1 = 2 * vb[n - 1u] - vb[n - 2u];

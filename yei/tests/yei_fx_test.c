@@ -13,6 +13,9 @@
 #include "hostsim.c"
 #undef main
 #include <stdarg.h>
+#include <sys/mman.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 static int fails, verbose;
 static void chk(int ok, const char *f, ...)
@@ -369,6 +372,69 @@ static void t_tails(void)
     chk(w <= 1.2, "4 DRIVE and INSERT, the last 400 ms after the voice (%u): worst d2 %d against %d around its end (x%.2f), %s FX %u", n, we,
         wo, w, SY[ws].n, wa);
 }
+/* the first note after a preset change: the same whatever LEVEL and PAN the sound before had (LIVEnPERF 2.4's bug: it
+ * began at the old LEVEL and slid to the new one). The preset asked for GAP blocks after the last voice's end. Each run
+ * in a process of its own: the noise and the free phases as they were. What the part gives the mix (the master's limiter
+ * may still be letting go of the old sound), from the block where the new sound has landed */
+static void t_first(void)
+{
+    static const uint16_t GAP[] = {0, 1, 3, 8, 30, 400};
+    uint32_t a, b, g, d, q, i, n = 0, bad = 0, wa = 0, wb = 0, wg = 0;
+    double w = 0;
+    int32_t (*o)[2u * 60u * CTL] = mmap(0, 2u * sizeof *o, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+    fflush(stdout);
+    for (a = 0; a < NSY; a++)
+        for (b = 0; b < NSY; b++)
+            for (g = 0; g < 6u; g++) {
+                int32_t mx = 1, e = 0;
+                d = (a + b + g) & 1u ? 60 : 0;                      /* (DRIVE in the old sound, or none) */
+                for (q = 0; q < 2u; q++) {
+                    track_t *t = &trk[0];
+                    pid_t c = fork();
+                    if (c) {
+                        waitpid(c, 0, 0);
+                        continue;
+                    }
+                    fresh(SY[a].e, SY[a].pi[0]);
+                    t->p[P_REL] = 10;
+                    t->p[P_DIST] = (int16_t)d;
+                    t->p[P_LEVEL] = q ? 30 : 110;
+                    t->p[P_PAN] = q ? -60 : 40;
+                    run(20);
+                    trk_note_on(t, 48, 110);
+                    run(MS(60));
+                    quiet(GAP[g]);
+                    host_preset_req(t, SY[b].e, SY[b].pi[1]);
+                    yei_preset_x(t->p, SY[b].e, SY[b].pi[1]);
+                    t->p[P_DLY] = t->p[P_REV] = t->p[P_CHOR] = t->p[P_PAN] = 0;
+                    t->p[P_LEVEL] = 80;
+                    load_req |= 1u;
+                    run(1);
+                    trk_note_on(t, 52, 110);
+                    do
+                        rn = 0, run(1);
+                    while (t->xf_on);
+                    for (i = 0; i < 60u; i++) {
+                        memcpy(&o[q][2u * i * CTL], mix_l, CTL * 4u);
+                        memcpy(&o[q][(2u * i + 1u) * CTL], mix_r, CTL * 4u);
+                        run(1);
+                    }
+                    _exit(0);
+                }
+                for (i = 0; i < 2u * 60u * CTL; i++) {
+                    int32_t x = abs(o[0][i]), y = abs(o[0][i] - o[1][i]);
+                    mx = x > mx ? x : mx;
+                    e = y > e ? y : e;
+                }
+                n++;
+                bad += e * 50 > mx;
+                if ((double)e / mx > w)
+                    w = (double)e / mx, wa = a, wb = b, wg = g;
+            }
+    munmap(o, 2u * sizeof *o);
+    chk(!bad && n, "LEVEL / PAN before a preset change in its first note (%u pairs, %u off): at most %.1f%% of it, %s -> %s, %u blocks", n, bad,
+        100 * w, SY[wa].n, SY[wb].n, GAP[wg]);
+}
 
 /* ------------------------------------------------------------------ 9 --- */
 #define NSIN (4u * FS)
@@ -653,6 +719,7 @@ int main(void)
     fresh(ENGI_JUNO, 0);
     t_chorus();
     t_tails();
+    t_first();
     jumps("8 DRIVE 0 -> 1", P_DIST, 0, 1, 1.5);
     jumps("8 DRIVE 1 -> 0", P_DIST, 1, 0, 1.5);
     jumps("8 DRIVE 0 -> 64", P_DIST, 0, 64, 1.5);

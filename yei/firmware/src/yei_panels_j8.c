@@ -53,7 +53,7 @@ static uint32_t yj8_range(const track_t *t)
     int32_t r = t->p[P_TRANS];
     return r < -6 ? 0u : r < 6 ? 1u : r < 18 ? 2u : 3u;
 }
-static const uint8_t YJ8_FLFO[5] = {0, 24, 48, 80, 127}, YJ8_DLY[4] = {0, 76, 95, 108}, YJ8_GLI[4] = {0, 40, 60, 80},
+static const uint8_t YJ8_FLFO[5] = {0, 24, 48, 80, 127}, YJ8_DLY[4] = {0, 76, 95, 108}, YJ8_GLI[4] = {0, 46, 64, 88},
                      YJ8_FSEL[4] = {0, 1, 3, 2}, YJ8_KEY[5] = {0, 35, 71, 106, 127};   /* (J8_FKEY: 106 an octave an octave) */
 
 static void yj8_press(int p)

@@ -38,7 +38,7 @@ static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t sync = wa >= 2u, pls = wa & 1u, low = wb == 3u, ia = m->inc, ib, pa = v->ph[0], pb = v->ph[1];
     uint32_t pw = 0x80000000u + (uint32_t)((ladder_shape(t, m) - (64 << 8)) << 15);   /* (Yei: + PW) */
     int32_t mixb = low ? 0 : p[P_E3] * 258, amt = p[P_E4] * 258, k = p[P_E7] * 15600 / 127, st[5], gk;
-    int32_t env = mulq15(m->envq15, amt), cut = yei_cut_glide(&v->s[5], p[P_E6]) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
+    int32_t env = mulq15(m->envq15, amt), cut = yei_cut_glide(&v->s[5], p[P_E6]) + m->cutoff + ((64 * (yei_key16(t, v) - 60 * 16)) >> 4);
     int sa = rt == PMR_EA || rt == PMR_ALL, sb = rt == PMR_BA || rt == PMR_ALL;   /* A's pitch from the env / B */
     int wpe = rt == PMR_EPW, wpb = rt == PMR_BPW, fb = rt == PMR_BFL || rt == PMR_ALL;
     int32_t dc = v->s[6], bl = sync || dc;            /* the synced A's DC (its cycles cut short: up to half the level, */
@@ -119,11 +119,11 @@ static const preset_t POLYMOD_PRESETS[] = {
     {"Pulse Bass", {1, 2, 12, 50, 0, 0, 40, 30}, {0, 60, 80, 16}, 40, 1, FX(0, 0, 0, 6)},
     {"Wah Chord", {0, 3, 30, 0, 90, 4, 60, 50}, {0, 64, 127, 30}, 0, 0, FX(0, 20, 16, 30)},
 };
-#define POLYMOD_GL(g) P_GLIDE + 1, (g) + 23   /* LIVEnPERF's GLIDE g, the same time here (eng_ladder.c's header) */
+#define POLYMOD_GL(g) P_GLIDE + 1, (g)   /* ms an octave (voice.c gl_rate): 30 39, 35 49, 38 56 */
 #define POLYMOD_LV(trim) P_LEVEL + 1, 104 + (trim)
 /* (Yei Edition) the rest of each preset, as LADDER_X (eng_ladder.c) */
 static const yei_px_t POLYMOD_X[NELEM(POLYMOD_PRESETS)] = {
-    {{POLYMOD_GL(12), POLYMOD_LV(-9)}},                         /* SYNC SWEEP */
+    {{POLYMOD_GL(30), POLYMOD_LV(-9)}},                         /* SYNC SWEEP */
     {{POLYMOD_LV(-22)}},                                         /* POLY BRASS */
     {{POLYMOD_LV(-9)}},                                         /* BELL MOD */
     {{POLYMOD_LV(-17)}},                                          /* WARM POLY */
@@ -134,10 +134,10 @@ static const yei_px_t POLYMOD_X[NELEM(POLYMOD_PRESETS)] = {
     {{POLYMOD_LV(-18)}},                                          /* SYNC BRASS */
     {{P_TRANS + 1, -24, POLYMOD_LV(-6)}},                       /* GROWL BASS */
     {{POLYMOD_LV(-6)}},                                         /* METAL KEYS */
-    {{POLYMOD_GL(24), POLYMOD_LV(-8)}},                         /* SWEEP LEAD */
+    {{POLYMOD_GL(38), POLYMOD_LV(-8)}},                         /* SWEEP LEAD */
     {{POLYMOD_LV(-22)}},                                         /* OCT BRASS */
-    {{POLYMOD_GL(20), POLYMOD_LV(-8)}},                          /* SCREAM SYN */
-    {{POLYMOD_GL(10), POLYMOD_LV(-9)}},                          /* 80S SYNC */
+    {{POLYMOD_GL(35), POLYMOD_LV(-8)}},                          /* SCREAM SYN */
+    {{POLYMOD_GL(30), POLYMOD_LV(-9)}},                          /* 80S SYNC */
     {{P_LD_PIT + 1, 1, P_LRATE + 1, 84, POLYMOD_LV(-23)}},       /* STRINGS 5 */
     {{POLYMOD_LV(-6)}},                                         /* GLASS BELL */
     {{POLYMOD_LV(-11)}},                                          /* CLAV 5 */
