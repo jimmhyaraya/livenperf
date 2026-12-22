@@ -241,7 +241,7 @@ class Teclado(Equipo):
             dev = v[0]
         d = sd.query_devices(dev)
         self.sd, self.dev, self.fs, self.audio = sd, dev, int(d["default_samplerate"]), d["name"]
-        self.bloques, self.fallas = [], 0
+        self.bloques, self.fallas, self.n, self.reloj = [], 0, 0, []
         self.st = None
 
     def abre(self):
@@ -249,6 +249,8 @@ class Teclado(Equipo):
             if estado:
                 self.fallas += 1
             self.bloques.append(x.copy())
+            self.n += n
+            self.reloj.append((self.n, time.perf_counter()))   # (si faltan muestras, la hora de llegada lo dice)
         self.st = self.sd.InputStream(device=self.dev, channels=2, dtype="int16", samplerate=self.fs, callback=cb)
         self.st.start()
 
@@ -274,6 +276,7 @@ class Teclado(Equipo):
     def graba(self, c):
         self.saca()
         self.fallas = 0
+        n0, self.reloj = self.n, []
         t0, reales = time.perf_counter(), []
         for t, k, d in c["eventos"]:
             while True:
@@ -285,6 +288,7 @@ class Teclado(Equipo):
             reales.append(round((time.perf_counter() - t0) * 1000, 2))
         time.sleep(max(0, t0 + c["duracion_ms"] / 1000 - time.perf_counter()))
         x = self.saca()
+        self.llegada = [[n - n0, round((q - t0) * 1000, 1)] for n, q in self.reloj[::20]]
         for _ in self.t.inp.iter_pending():
             pass
         return x, reales
@@ -384,6 +388,7 @@ def toma(e, c, cada):
     r = {"id": c["id"], "nombre": c["nombre"], "callado_antes": callado, "reales_ms": reales}
     if e.real:
         r["cortes_captura"] = e.fallas
+        r["llegada"] = getattr(e, "llegada", None)      # [muestras recibidas, ms]: el reloj del WAV contra el del Mac
         s = e.t.stats()
         r["stats"] = {k: s.get(k) for k in ("cpu_pct", "audio_max_us", "late", "shed", "given_up", "c1_state", "c1_timeouts",
                                             "c1_gave_up", "c1_busy_q8", "flash_writes", "erases")}

@@ -68,8 +68,6 @@ class Entrada:
             self.n += n
         self.st = sd.InputStream(device=dev, channels=can, dtype="int16", samplerate=self.fs, callback=cb)
 
-    def hora0(self):                                        # la hora de la muestra 0 (la mediana: cada bloque trae su vaiven)
-        return float(np.median([t - n / self.fs for n, t in self.h]))
 
 
 def graba(a):
@@ -117,11 +115,10 @@ def graba(a):
         p.wait()
         for q in E:
             q.st.stop(), q.st.close()
-        h = [q.hora0() for q in E]
         pon_wav(os.path.join(a.salida, "usb.wav"), E[0].fs, np.concatenate(E[0].b))
         pon_wav(os.path.join(a.salida, "mic.wav"), E[1].fs, np.concatenate(E[1].b))
         with open(os.path.join(a.salida, "registro.json"), "w") as f:
-            json.dump({"info": info["text"], "plan": v, "mic_menos_usb_s": h[1] - h[0], "marcas": marcas,
+            json.dump({"info": info["text"], "plan": v, "hora_usb": E[0].h, "hora_mic": E[1].h, "marcas": marcas,
                        "fallas": [q.fallas for q in E]}, f, indent=1)
     except (Exception, KeyboardInterrupt) as x:
         error = x
@@ -197,7 +194,11 @@ def golpe(x, fs, desde, hasta):
 def analiza(d, borra=True):
     reg = json.load(open(os.path.join(d, "registro.json")))
     (fu, u), (fm, m) = lee(os.path.join(d, "usb.wav")), lee(os.path.join(d, "mic.wav"))
-    dt = reg["mic_menos_usb_s"]                             # hora comun = la del USB; mic: su segundo + dt
+    # la hora comun es la de CoreAudio. El microfono corre parejo; al USB le faltan muestras en cada escritura: bloque a bloque
+    hm, hu = [np.array(reg[k], float) for k in ("hora_mic", "hora_usb")]
+    t00 = hu[0, 1]
+    dt = float(np.median(hm[:, 1] - hm[:, 0] / fm)) - t00
+    hora = lambda s: float(np.interp(s * fu, hu[:, 0], hu[:, 1])) - t00
     us, ant, vuelta = [], None, 0                           # el reloj del equipo, sin sus vueltas
     for tipo, cod, k in reg["marcas"]:
         if ant is not None and k < ant - US // 2:
@@ -206,20 +207,25 @@ def analiza(d, borra=True):
         ant = k
     r = rms(u, fu)
     s = np.flatnonzero((r[25:] > 1e-3) & (np.lib.stride_tricks.sliding_window_view(r, 25)[:-1].max(1) < 1e-3)) + 25
-    ini = [k * 0.002 for k in s]                            # las notas, segun el USB (50 ms de silencio antes)
+    crudo = [k * 0.002 for k in s]
+    ini = [hora(k) for k in crudo]                          # las notas, segun el USB (50 ms de silencio antes)
     if not ini:
         raise SystemExit("no hay notas en usb.wav")
     # cada nota del plan con la suya: el atraso de afplay y de la persona es casi el mismo en todas
     P = reg["plan"]
     des = max(np.arange(-1, 3, 0.02), key=lambda q: sum(min(abs(i - p - q) for i in ini) < 0.35 for p, _ in P))
-    f0 = nota_de(u, fu, ini[0], ini[0] + 0.25)
+    f0 = nota_de(u, fu, crudo[0], crudo[0] + 0.25)
+    des = min(ini, key=lambda i: abs(i - P[0][0] - des)) - P[0][0]
+    corre = 0.0                                             # (lo que el USB se fue adelantando, si CoreAudio no lo conto)
     filas = []
     for k, (p, que) in enumerate(P):
-        c = [i for i in ini if abs(i - p - des) < 0.6]
+        c = [i for i in ini if abs(i - p - des - corre) < 0.6]
         if not c:
             filas.append((k, que, None, None, None))
             continue
-        a, b = c[0] - 0.35, c[0] + 0.45                     # (la tecla pudo ser hasta 0,3 s antes de que llegue el audio)
+        if que == "C":
+            corre = c[0] - p - des
+        a, b = p + des - 0.4, p + des + 0.5
         gol = golpe(m, fm, a - dt, b - dt)
         ton = tono(m, fm, f0, a - dt, b - dt)
         filas.append((k, que, c[0], gol and gol + dt, ton and ton + dt))
@@ -249,7 +255,9 @@ def analiza(d, borra=True):
         if i is None or not g or not o:
             print("%2d %s  sin datos" % (k, "guarda " if que == "P" else "control"))
             continue
-        dm, du, w = (o - g - bm) * 1000, (i - g - bu) * 1000, ""
+        z = [q for q in C if q[0] > k][:1] or C[-1:]        # por USB, contra las notas de control vecinas: la que sigue
+        z += [q for q in C if q[0] < k][-1:] if que == "C" else []
+        dm, du, w = (o - g - bm) * 1000, (i - g - np.mean([q[2] - q[3] for q in z])) * 1000, ""
         if recta is not None:
             q = [np.polyval(recta, y) for y in T]
             j = int(np.argmin([abs(y - g) for y in q]))
@@ -282,7 +290,7 @@ def prueba(d):
     P, cambios = plan(12)
     n = int((P[-1][0] + 4) * fs)
     U, M, dt = np.zeros(n), az.normal(0, 3e-4, n), 0.137
-    marcas, puesto = [], []
+    marcas, puesto, escr = [], [], []
     tt = np.arange(int(0.25 * fs)) / fs
     nt = sum(np.sin(2 * np.pi * 262 * h * tt) / h ** 2 for h in (1, 2, 3)) * np.exp(-tt * 3) * np.minimum(1, (0.25 - tt) / 0.03) * 0.2
     for k, (p, que) in enumerate(P):
@@ -294,6 +302,7 @@ def prueba(d):
             if fu:
                 marcas += [(5, 0, g - 0.01), (6, 0, g + 0.033)]
         puesto.append((que, fa * 1000, fu * 1000))
+        escr += [int((g + 0.03) * fs)] if fu else []
         for x, o, f, a in ((U, g + 0.02, fu, 1.0), (M, g + 0.009 - dt, fa, 0.05)):
             i, j = int(o * fs), int((o + f) * fs)
             y = nt * a
@@ -303,9 +312,12 @@ def prueba(d):
         M[i:i + 700] += az.normal(0, 0.02, 700) * np.exp(-np.arange(700) / 200)
         marcas += [(8, 5, g + 0.002), (9, 5, g + 0.008)]
     marcas = [(q, c, int((s + 170) * 1.00002e6) % US) for q, c, s in sorted(marcas, key=lambda q: q[2])]
+    U = np.delete(U, np.concatenate([np.arange(q, q + 816) for q in escr]))     # (17 ms perdidos en cada escritura)
     pon_wav(os.path.join(d, "usb.wav"), fs, np.stack([U, U], 1) * 32767)
+    hu = [[q, 500 + q / fs] for q in range(0, len(U), 480)]
+    hm = [[q, 500 + dt + q / fs] for q in range(0, n, 480)]
     pon_wav(os.path.join(d, "mic.wav"), fs, M[:, None] * 32767)
-    json.dump({"plan": P, "mic_menos_usb_s": dt, "marcas": marcas}, open(os.path.join(d, "registro.json"), "w"))
+    json.dump({"plan": P, "hora_usb": hu, "hora_mic": hm, "marcas": marcas}, open(os.path.join(d, "registro.json"), "w"))
     r = analiza(d)
     for que in "PC":
         for (a, b), (_, x, y) in zip(r[que], [q for q in puesto if q[0] == que]):

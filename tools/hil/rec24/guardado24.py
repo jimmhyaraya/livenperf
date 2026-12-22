@@ -10,7 +10,8 @@ Una linea por pausa de 2,8 s o mas: lo que se perdio (ms), y su clase:
   FALTA AUDIO   al volver, la nota va por donde iria: sono a su hora y no llego su audio
   TARDE         al volver, la nota recien empieza
   no se decide  se perdio audio, pero no calza bien con ninguna de las dos
-El retraso de siempre sale de la nota que sigue, que ya no cae en la escritura."""
+El retraso de siempre sale de la nota que sigue, que ya no cae en la escritura. No sirve uno solo por caso: en cada escritura al WAV le
+faltan muestras y su reloj se adelanta (Elite, 22-dic: 60 a 70 ms en un caso de 5 escrituras)."""
 import glob
 import json
 import os
@@ -18,11 +19,23 @@ import sys
 
 import numpy as np
 
-from hueco24 import mejor
 from nivel24 import lee
 
 US = (1 << 32) // 24 + 1                                    # (la vuelta del reloj del equipo)
 CLASES = ("a tiempo", "FALTA AUDIO", "TARDE", "no se decide")
+
+
+def mejor(p, y, a, b):
+    """la mejor correlacion de p en y, empezando entre a y b: (r, posicion). Como la de hueco24, por FFT"""
+    a, b = max(a, 0), min(b, len(y) - len(p))
+    if b <= a:
+        return -2.0, 0
+    z = y[a:b + len(p) - 1]
+    n = 1 << (len(z) + len(p)).bit_length()
+    c = np.fft.irfft(np.fft.rfft(z, n) * np.conj(np.fft.rfft(p, n)), n)[:b - a]
+    s = np.concatenate([[0], np.cumsum(z ** 2)])
+    r = c / (np.sqrt(np.maximum(s[len(p):len(p) + b - a] - s[:b - a], 0)) * np.linalg.norm(p) + 1e-6)
+    return float(r.max()), a + int(r.argmax())
 
 
 def pone(f, x, fs):
@@ -44,12 +57,14 @@ def vuelve(x, fs, r, tope=700):
 def clase(x, Y, fs, r, r2, n0, n2, dura):
     """(clase, perdido, edad que calza, r de falta audio, r de tarde). dura: ms que se mantiene la nota; r y r2: envio real de la nota y de la que sigue; n0, n2: el del guion"""
     ms = lambda t: int(t * fs / 1000)
-    d = vuelve(x, fs, r, int(min(700, dura - 10)))        # (soltada, el silencio ya no es una falla)
+    lat = max((mejor(y[n2 - ms(20):n2 + ms(230)], x, r2 - ms(220), r2 + ms(80)) for y in Y), key=lambda q: q[0])
+    lat = (lat[1] - r2) * 1000 / fs + 20
+    r += ms(lat - 20)                                       # (soltada, el silencio ya no es una falla)
+    d = vuelve(x, fs, r, int(min(700, dura - 10)))
     if d is None:
         return "no se decide", float(dura), 0.0, 0.0, 0.0
-    lat = max((mejor(x[r2 + ms(80):r2 + ms(160)], y, n2, n2 + ms(80)) for y in Y), key=lambda q: q[0])
-    lat = 80 - (lat[1] - n2) * 1000 / fs
-    if d - lat < 25:
+    lat = 20.0
+    if d - lat < 30:
         return "a tiempo", d - lat, 0.0, 0.0, 0.0
     v, w = r + ms(d) + ms(1), ms(min(120, max(30, dura - d)))                       # (la fase de las voces cambia en cada pasada: contra todas las REF)
     falta = max(mejor(x[v:v + w], y, n0 + ms(d - lat - 7), n0 + ms(d - lat + 9))[0] for y in Y)
@@ -135,6 +150,8 @@ def prueba(a):
                     x[r + lat + p:r + ms(dura - 50)] = z[n0:n0 + ms(dura - 50) - lat - p]
                 if falla != "a tiempo":
                     x[r - ms(100):r + lat + p] = 0
+                adel = ms(azar.uniform(0, 90))              # (el reloj del WAV, adelantado por las escrituras de antes)
+                x = x[adel:]
                 q = clase(x, [y], fs, r, r2, n0, ms(ev[s][0]), dura)
                 T[falla, q[0]] = T.get((falla, q[0]), 0) + 1
                 if q[0] != falla:
