@@ -33,6 +33,15 @@ ed() { lnp "2700 btn K2 1" "2760 btn K2 0" "3000 enc E1 9" "3300 btn RETURN 1" "
 ed "5600 btn F6 1" "5660 btn F6 0" "5800 shot $O/i4.ppm"; [ $rc = 0 ] || fail "it left with an edit, unasked: $rc"
 ed "5600 btn F6 1" "5660 btn F6 0" "6300 btn F6 1"; [ $rc = 77 ] || fail "NOT SAVED, again: $rc"
 SEC=11 ed "5300 btn F6 1" "5360 btn F6 0" "9900 btn F6 1" "9960 btn F6 0"; [ $rc = 0 ] || fail "NOT SAVED answered late: $rc"
+# a kit of the user's (2.5): K1 made and saved; then edited and left by GLO: the same question; not edited, none
+kit() { t=2500; : > "$O/s"; for i in "$@"; do k=${i%%:*}; h=60; case $i in E[1-4]:*) echo "$t enc $k ${i#*:}" >> "$O/s"; t=$((t + 200)); continue;; *:*) h=${i#*:};; esac
+  printf '%s\n' "$t btn $k 1" "$((t + h)) btn $k 0" >> "$O/s"; t=$((t + h + 250)); done
+  rc=0; "$B/lnp-host" --data "$O/k" --audio none --fast --no-rt --seconds 14 --script "$O/s" > "$O/log" 2>&1 || rc=$?; }
+GO="F1 LEFT F4 E1:30 E1:-1 DATA_PUSH F6"
+kit RETURN K6 K6 K6 ENTER ENTER DATA_PUSH:1200 RETURN RETURN; [ $rc = 0 ] || fail "K1 made: $rc"
+kit RETURN K6 K6 K6 ENTER $GO; [ $rc = 77 ] || fail "K1 as saved: $rc"
+kit RETURN K6 K6 K6 ENTER E3:2 $GO; [ $rc = 0 ] || fail "it left with a kit edited, unasked: $rc"
+kit RETURN K6 K6 K6 ENTER E3:2 $GO F6; [ $rc = 77 ] || fail "a kit edited, again: $rc"
 unset LNP_FW_MENU
 lnp "5500 shot $O/i3.ppm" "5600 btn F6 1"; [ $rc = 0 ] || fail "no list: $rc"; cmp -s "$O/i1.ppm" "$O/i3.ppm" && fail "the key is shown without a list"
 echo "fw_menu: PASSED"

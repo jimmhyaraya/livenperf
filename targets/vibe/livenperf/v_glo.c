@@ -491,7 +491,7 @@ static void vg_key(int i)                          /* (the control flow) */
     else if (a == VA_PEDAL)
         v_pedal_set(v_pedal + 1u), ui.force = 1;   /* NEXT BANK, SUSTAIN */
     else if (a == VA_FWS && !song.playing) {
-        if (!lnp_show && (lnp_unsaved() || lnp_any_snd_edited() || lnp_as_late()) &&   /* (the red mark, as it is now) */
+        if (!lnp_show && (lnp_unsaved() || lnp_any_snd_edited() || lnp_as_late() || lnp_kit_dirty()) &&   /* (the red mark) */
             !(lnp_nsv_shown() && lnp_nsv_key == VG_NS_FWS)) {
             lnp_nsv_ask(VG_NS_FWS);                /* (UX) what is edited goes with LIVEnPERF: NOT SAVED: AGAIN TO GO */
             return;
