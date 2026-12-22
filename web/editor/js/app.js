@@ -47,7 +47,7 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.37.1";
+export const EDITOR_VERSION = "0.37.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -3438,7 +3438,7 @@ function libraryTab() {
 const drumsSaid = (r) => [r.setTrimmed ? T(r.setTrimmed === "lang" ? "langTrimmed" : "setTrimmed") : "", r.kitsDown.length ? T("kitsDown", { list: r.kitsDown.join(", ") }) : r.kitsGone ? T("kitsGone", { n: r.kitsGone }) : "",
   r.kitsEmpty.length ? T("kitsEmpty", { list: r.kitsEmpty.join(", ") }) : "", r.untuned && r.written.some((id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) ? T("rsTuning") : ""].filter(Boolean);
 // the same of a set file's songs, opened on this unit (store.js carried)
-const carriedSaid = () => { const c = st.carried; return !c ? "" : [c.down.length ? T("kitsDown", { list: c.down.join(", ") }) : "", c.empty.length ? T("kitsEmpty", { list: c.empty.join(", ") }) : "", c.untuned.length ? T("untunedList", { list: c.untuned.join(", ") }) : "", c.left.length ? T("ktLeft", { list: c.left.join(", ") }) : ""].filter(Boolean).join(" "); };
+const carriedSaid = () => { const c = st.carried; return !c ? "" : [c.down.length ? T("kitsDown", { list: c.down.join(", ") }) : "", c.empty.length ? T("kitsEmpty", { list: c.empty.join(", ") }) : "", c.untuned.length ? T("untunedList", { list: c.untuned.join(", ") }) : "", c.left.length ? T("ktLeft", { list: c.left.join(", ") }) : "", c.stays && c.stays.length ? T("ktStays", { list: c.stays.join(", ") }) : ""].filter(Boolean).join(" "); };
 let rs = null;                                         // the backup file picked to restore: {name, f, m, sum, pick}
 async function backupAll() {
   if (!dev || busy) return;

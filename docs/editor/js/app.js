@@ -1,53 +1,53 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=ff30e2ee";
-import { Store } from "./store.js?v=ff30e2ee";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=ff30e2ee";
+import { STR } from "./i18n.js?v=28365d46";
+import { Store } from "./store.js?v=28365d46";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=28365d46";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=ff30e2ee";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=ff30e2ee";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=ff30e2ee";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=ff30e2ee";
-import * as PT from "./transport.js?v=ff30e2ee";
-import { playPanel } from "./play.js?v=ff30e2ee";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=28365d46";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=28365d46";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=28365d46";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=28365d46";
+import * as PT from "./transport.js?v=28365d46";
+import { playPanel } from "./play.js?v=28365d46";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=ff30e2ee";
-import * as BK from "./backup.js?v=ff30e2ee";
-import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js?v=ff30e2ee";
-import { USER_KINDS } from "./soundfile.js?v=ff30e2ee";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=ff30e2ee";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=ff30e2ee";
-import * as EX from "./examples.js?v=ff30e2ee";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=ff30e2ee";
-import { FM6 } from "./fm6.js?v=ff30e2ee";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=ff30e2ee";
+import * as PG from "./patgrid.js?v=28365d46";
+import * as BK from "./backup.js?v=28365d46";
+import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js?v=28365d46";
+import { USER_KINDS } from "./soundfile.js?v=28365d46";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js?v=28365d46";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=28365d46";
+import * as EX from "./examples.js?v=28365d46";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=28365d46";
+import { FM6 } from "./fm6.js?v=28365d46";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=28365d46";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=ff30e2ee";
-import * as VZ from "./viz.js?v=ff30e2ee";
-import { libWrap } from "./libpanel.js?v=ff30e2ee";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=ff30e2ee";
-import { KINDS, kindOfPreset } from "./kinds.js?v=ff30e2ee";
-import { Community, NOTES_MAX } from "./community.js?v=ff30e2ee";
-import { COMMUNITY } from "./community-config.js?v=ff30e2ee";
-import * as GL from "./glo.js?v=ff30e2ee";
-import { helpIcon, helpClose } from "./help.js?v=ff30e2ee";
-import { DEV_STR } from "./i18n-device.js?v=ff30e2ee";
+import { SoundEditor, groupsFor } from "./sound.js?v=28365d46";
+import * as VZ from "./viz.js?v=28365d46";
+import { libWrap } from "./libpanel.js?v=28365d46";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=28365d46";
+import { KINDS, kindOfPreset } from "./kinds.js?v=28365d46";
+import { Community, NOTES_MAX } from "./community.js?v=28365d46";
+import { COMMUNITY } from "./community-config.js?v=28365d46";
+import * as GL from "./glo.js?v=28365d46";
+import { helpIcon, helpClose } from "./help.js?v=28365d46";
+import { DEV_STR } from "./i18n-device.js?v=28365d46";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=ff30e2ee";
+import { PED_STR } from "./i18n-pedals.js?v=28365d46";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=ff30e2ee";
+import { SETLIB_STR } from "./i18n-setlib.js?v=28365d46";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=ff30e2ee";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=ff30e2ee";
+import { SND_STR } from "./i18n-sounds.js?v=28365d46";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=28365d46";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
-import { KIT_STR } from "./i18n-kits.js?v=ff30e2ee";
-import { kitsPage } from "./kitspage.js?v=ff30e2ee";
-import { LANG_STR } from "./i18n-lang.js?v=ff30e2ee";
-import { langCard } from "./langcard.js?v=ff30e2ee";
+import { KIT_STR } from "./i18n-kits.js?v=28365d46";
+import { kitsPage } from "./kitspage.js?v=28365d46";
+import { LANG_STR } from "./i18n-lang.js?v=28365d46";
+import { langCard } from "./langcard.js?v=28365d46";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.37.1";
+export const EDITOR_VERSION = "0.37.2";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -3438,7 +3438,7 @@ function libraryTab() {
 const drumsSaid = (r) => [r.setTrimmed ? T(r.setTrimmed === "lang" ? "langTrimmed" : "setTrimmed") : "", r.kitsDown.length ? T("kitsDown", { list: r.kitsDown.join(", ") }) : r.kitsGone ? T("kitsGone", { n: r.kitsGone }) : "",
   r.kitsEmpty.length ? T("kitsEmpty", { list: r.kitsEmpty.join(", ") }) : "", r.untuned && r.written.some((id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) ? T("rsTuning") : ""].filter(Boolean);
 // the same of a set file's songs, opened on this unit (store.js carried)
-const carriedSaid = () => { const c = st.carried; return !c ? "" : [c.down.length ? T("kitsDown", { list: c.down.join(", ") }) : "", c.empty.length ? T("kitsEmpty", { list: c.empty.join(", ") }) : "", c.untuned.length ? T("untunedList", { list: c.untuned.join(", ") }) : "", c.left.length ? T("ktLeft", { list: c.left.join(", ") }) : ""].filter(Boolean).join(" "); };
+const carriedSaid = () => { const c = st.carried; return !c ? "" : [c.down.length ? T("kitsDown", { list: c.down.join(", ") }) : "", c.empty.length ? T("kitsEmpty", { list: c.empty.join(", ") }) : "", c.untuned.length ? T("untunedList", { list: c.untuned.join(", ") }) : "", c.left.length ? T("ktLeft", { list: c.left.join(", ") }) : "", c.stays && c.stays.length ? T("ktStays", { list: c.stays.join(", ") }) : ""].filter(Boolean).join(" "); };
 let rs = null;                                         // the backup file picked to restore: {name, f, m, sum, pick}
 async function backupAll() {
   if (!dev || busy) return;

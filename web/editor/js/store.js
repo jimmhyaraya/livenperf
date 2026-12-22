@@ -243,15 +243,16 @@ export class Store {
   }
   // the unit's kits (d) with the person's changes on them, place by place. A place emptied there: its songs go back to the kit it came
   // from, as the unit did. The same place changed on both: both kept, the person's in a free place (none: "kitsFull", nothing changed);
-  // emptied here and changed there: the unit's stays
+  // emptied here and changed there: the unit's stays, said (stays)
   kitsJoin(refs, d) {
     const was = kitSlots(this.base.get(KITS.OBJ)), tried = kitSlots(this.tried), mine = kitSlots(this.kits), kits = kitSlots(d), rows = this.tunes && tuneRows(this.tunes);
-    const is = (a, b) => (a ? eq(a, b) : !b), next = refs.map((f) => ({ ...f })), away = [];
+    const is = (a, b) => (a ? eq(a, b) : !b), next = refs.map((f) => ({ ...f })), away = [], stays = [];
     mine.forEach((k, i) => {
       const n = kits[i], moved = !is(n, was[i]) && !is(n, tried[i]);
       if (is(k, was[i])) { if (k && !n) kitBack(next, rows || [], KITS.K0 + i, k[1]); }
       else if (!moved || is(k, n) || !n) kits[i] = k;
       else if (k) away.push([k, i]);
+      else stays.push(`K${i + 1} ${kitName(n)}`);
     });
     for (const [k, i] of away) {
       const j = kits.findIndex((x, q) => !x && !mine[q]);
@@ -259,12 +260,12 @@ export class Store {
       kits[j] = k; kitBack(next, rows || [], KITS.K0 + i, KITS.K0 + j - KITS.FAC0);   // (to place j, not to a factory kit)
     }
     refs.forEach((f, q) => Object.assign(f, next[q]));
-    return { kits, rows, down: [], empty: [], untuned: [], left: [], resting: this.resting };
+    return { kits, rows, down: [], empty: [], untuned: [], left: [], stays, resting: this.resting };
   }
   take(refs, car) {
     drumsBack(refs); this.resting = car.resting;
     this.kits = car.kits && kitBytes(car.kits); this.tunes = car.rows && tuneBytes(car.rows);
-    this.carried = car.down.length || car.empty.length || car.untuned.length || car.left.length ? { down: car.down, empty: car.empty, untuned: car.untuned, left: car.left } : null;
+    this.carried = car.down.length || car.empty.length || car.untuned.length || car.left.length || (car.stays || []).length ? { down: car.down, empty: car.empty, untuned: car.untuned, left: car.left, ...(car.stays && { stays: car.stays }) } : null;
   }
   // banks first, the setlist last; a slot in the set that points to an empty song is dropped (the device does it too)
   // force: write even when the device changed since it was read (W-B1: otherwise error "changedOnDevice").

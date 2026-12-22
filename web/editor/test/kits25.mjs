@@ -278,6 +278,9 @@ await t("the same with another kit saved on the unit meanwhile: every change sta
   // the same place taken on both: both kept, the bank here follows its own
   const b = four(), s2 = new Store(); await s2.read(b.rq); s2.setKit(4, kitWithName(kitSlots(s2.kits)[4], "EDIT")); const q = kitSlots(b.dev.objs.get(100)); q[4] = kit("THERE", 9); b.dev.objs.set(100, kitBytes(q)); await s2.read(b.rq, () => {}, true);
   assert.equal(names(s2.kits), "K1 EDIT K3 909MIX K5 THERE"); assert.equal(s2.songs[2].v5.dkit, 46);
+  // emptied here, changed there: the unit's stays, said (QW-25-8)
+  const e = four(), s4 = new Store(); await s4.read(e.rq); s4.emptyKit(4); const z = kitSlots(e.dev.objs.get(100)); z[4] = kit("THERE", 9); e.dev.objs.set(100, kitBytes(z)); await s4.read(e.rq, () => {}, true);
+  assert.deepEqual(s4.carried.stays, ["K5 THERE"]); assert.equal(names(s4.kits), "K3 909MIX K5 THERE");
   // another unit: a new kit nobody uses goes too
   const c = unit(), s3 = new Store(); await s3.read(four().rq); s3.setKit(0, kit("NEW", 3)); await s3.read(c.rq, () => {}, true); assert.match(names(s3.kits), /K1 NEW/);
 });
