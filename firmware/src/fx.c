@@ -561,6 +561,8 @@ typedef struct {
     uint32_t ph;                        /* the sweep's phase */
     int32_t hp, lp1, lp2, dc, hold;     /* low cut (Q8), the two low-passes, DC blocker (Q8), CRUSH's held sample */
     int32_t px[PH_ST], py[PH_ST], fb;   /* PHASR: each stage's last input and output, the fed back */
+                                        /* (LIVEnPERF 2.5: SOFT .. FUZZ keep LEVEL in fb, PHASR .. CHOR FDBK in lp2 and
+                                         * DEPTH in lp1, each as the last block left it: ins_run, ins_swept) */
     int32_t ax;                         /* (LIVEnPERF 1.1) SOFT .. FUZZ: the shape's last input (ADAA) */
     int16_t line[IL_LEN];               /* FLANG / CHOR, at a quarter (headroom) */
 } ins_t;
@@ -642,6 +644,15 @@ static inline int32_t ins_adaa(uint32_t ty, int32_t x0, int32_t x1)
 
 static inline uint32_t ins_bits_sh(int32_t a) { return 15u - (uint32_t)(clamp(a, 0, 127) >> 3); }   /* BITS 1..16 */
 
+/* LIVEnPERF 2.5 (Auditor): LEVEL, FDBK and FLANG's and CHOR's DEPTH were held for the block, a knob turned a step at its
+ * edge. Now LEVEL and FDBK glide as the track's LEVEL (mix_glide), ramped in the block, DEPTH at INS_DSTEP a block (all
+ * of it in 46 ms: the read points never jump). At rest: the same samples */
+#define INS_DSTEP 1024                  /* DEPTH, Q9 */
+static inline void ins_rmp(pe_rmp_t *r, int32_t *was, int32_t v)
+{
+    int32_t a = *was < 0 ? v : *was;    /* (-1: just started) */
+    pe_rmp(r, a, *was = mix_glide(a, v));
+}
 /* SOFT .. FUZZ: low cut -> DRIVE -> shape -> TONE -> LEVEL -> DC blocker; CRUSH: held sample -> bits -> LPF. The state
  * in locals for the block (b may alias it as far as the compiler knows: no load / store a sample), written back */
 static __attribute__((noinline)) void ins_drive(ins_t *s, const int16_t *p, int32_t *b, uint32_t n, int32_t tw)
@@ -674,7 +685,9 @@ static __attribute__((noinline)) void ins_drive(ins_t *s, const int16_t *p, int3
         s->hold = hd;
     } else {
         uint32_t k = (uint32_t)ins_lpk(p[P_IB]);
-        int32_t lvl = LEVEL_Q12[p[P_IC] & 127], hp = s->hp, dc = s->dc, ax = s->ax;
+        int32_t hp = s->hp, dc = s->dc, ax = s->ax;
+        pe_rmp_t rl;
+        ins_rmp(&rl, &s->fb, LEVEL_Q12[p[P_IC] & 127]);
         for (i = 0; i < n; i++) {
             x = b[i];
             w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
@@ -689,7 +702,7 @@ static __attribute__((noinline)) void ins_drive(ins_t *s, const int16_t *p, int3
             v = mulq16(y - lp2, k);
             y = v + lp2;
             lp2 = y + v;
-            y = (((y + 8) >> 4) * lvl) >> 12;           /* LEVEL */
+            y = (((y + 8) >> 4) * pe_rmp_next(&rl)) >> 12;   /* LEVEL */
             dc += ((y << 8) - dc) >> 9;                 /* DC blocker, ~14 Hz (FUZZ's lopsided halves) */
             b[i] = ins_mix(x, y - (dc >> 8), w);
         }
@@ -707,15 +720,20 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
 {
     uint32_t i, inc = LFO_INC[clamp(p[P_IA], 0, 127)] / CTL, dep = (uint32_t)clamp(p[P_IB], 0, 127);
     int32_t c = clamp(p[P_IC], 0, 127), w = s->w, dc = s->dc;
+    pe_rmp_t rf, rd;                                    /* (LIVEnPERF 2.5) FDBK, DEPTH */
+    int32_t d1 = (int32_t)dep << 9, d0 = s->lp2 < 0 ? d1 : s->lp1;
+    s->lp1 = d0 + clamp(d1 - d0, -INS_DSTEP, INS_DSTEP);
+    pe_rmp(&rd, d0, s->lp1);
+    ins_rmp(&rf, &s->lp2, c * (s->type == IT_PHASER ? 180 : s->type == IT_CHORUS ? 103 : 219));   /* 0 .. 0.7, 0.4, 0.85, Q15 */
     if (s->type == IT_PHASER) {                         /* the coefficients a block at a time (at its middle) */
         uint32_t tr = ins_tri(s->ph + (n >> 1) * inc), q = 32768u + (uint32_t)(((int32_t)tr - 32768) * (int32_t)dep / 127);
         int32_t a = PH_A[q >> 11] + (((PH_A[(q >> 11) + 1u] - PH_A[q >> 11]) * (int32_t)(q & 2047u)) >> 11);
-        int32_t fbk = c * 180, fb = s->fb;              /* 0 .. 0.7, Q15 */
+        int32_t fb = s->fb;
         int32_t x0 = s->px[0], x1 = s->px[1], x2 = s->px[2], x3 = s->px[3];
         int32_t y0 = s->py[0], y1 = s->py[1], y2 = s->py[2], y3 = s->py[3];
         _Static_assert(PH_ST == 4u, "ins_swept: four all-pass stages");
         for (i = 0; i < n; i++) {
-            int32_t x = b[i], u = clamp((x + 4) >> 3, -16383, 16383) + ((fb * fbk + 16384) >> 15), y;
+            int32_t x = b[i], u = clamp((x + 4) >> 3, -16383, 16383) + ((fb * pe_rmp_next(&rf) + 16384) >> 15), y;
             w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
             /* y = a (u - y1) + u1, four times */
             y = clamp(x0 + ((a * (u - y0) + 8192) >> 14), -65535, 65535), x0 = u, y0 = y, u = y;
@@ -732,20 +750,20 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
         s->fb = fb;
         s->ph += n * inc;
     } else {
-        int32_t chorus = s->type == IT_CHORUS, fbk = c * (chorus ? 103 : 219);   /* 0 .. 0.4 / 0 .. 0.85, Q15 */
-        uint32_t dq = dep * 516u, ph = s->ph, wp = s->wp; /* DEPTH, Q16 */
+        int32_t chorus = s->type == IT_CHORUS;
+        uint32_t ph = s->ph, wp = s->wp;
         int32_t lr = s->hold;                           /* LIVEnPERF 2.4 (Auditor): into the empty line over 256 samples
                                                          * (at once, the first echo was a step) */
         int16_t *line = s->line;
         for (i = 0; i < n; i++, ph += inc) {
-            int32_t x = b[i], r0, r1, v, fr;
+            int32_t x = b[i], r0, r1, v, fr, dp = pe_rmp_next(&rd);   /* (dp: DEPTH, Q9) */
             uint32_t d;                                 /* the delay, Q16 samples */
             w += clamp(tw - w, -SL_SLOPE, SL_SLOPE);
             if (chorus) {
-                d = (uint32_t)((140 << 16) + ((osc_sine(ph) * (int32_t)dep * 50) >> 5));   /* 3.2 +- 2.3 ms */
+                d = (uint32_t)((140 << 16) + (int32_t)(((int64_t)(osc_sine(ph) * 50) * dp) >> 14));   /* 3.2 +- 2.3 ms */
             } else {
                 uint32_t tr = ins_tri(ph), sw = (tr * tr) >> 16;   /* longer near the short end */
-                d = (11u << 16) + 209u * (((sw >> 1) * dq) >> 15);  /* 0.25 .. 5 ms */
+                d = (11u << 16) + 209u * (((sw >> 1) * ((uint32_t)dp * 129u >> 7)) >> 15);  /* 0.25 .. 5 ms */
             }
             r0 = (int32_t)(wp - (d >> 16)) & (int32_t)(IL_LEN - 1u);
             r1 = (r0 - 1) & (int32_t)(IL_LEN - 1u);
@@ -754,7 +772,7 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, const int16_t *p, int3
             x >>= 2;
             if (lr < 256)
                 x = (int32_t)((int64_t)x * lr++ >> 8);
-            line[wp] = (int16_t)clamp(x + softclip(mulq15(v, fbk)), -32767, 32767);
+            line[wp] = (int16_t)clamp(x + softclip(mulq15(v, pe_rmp_next(&rf))), -32767, 32767);
             wp = (wp + 1u) & (IL_LEN - 1u);
             v <<= 1;                                    /* (v: at a quarter) */
             dc += ((v << 8) - dc) >> 9;                 /* DC blocker (the line's clip on a loud lopsided wave) */
@@ -781,6 +799,7 @@ static __attribute__((noinline)) int ins_run(ins_t *s, const int16_t *p, int32_t
             return 0;                                   /* dry: bit for bit */
         memset(s, 0, sizeof *s);                        /* starting: no stale line or filter */
         s->type = (uint8_t)ty;
+        *(ty >= IT_PHASER ? &s->lp2 : &s->fb) = -1;     /* (LIVEnPERF 2.5: ins_rmp starts at the knobs) */
     }
     if (s->type >= IT_PHASER)
         ins_swept(s, p, b, n, tw);
