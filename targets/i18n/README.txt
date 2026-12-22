@@ -1,4 +1,4 @@
-THE SCREEN'S LANGUAGES (TRAWUN and the VIBE)
+THE SCREEN'S LANGUAGES (THE ORANGE PI BOX AND THE VIBE)
 
 English, German, Spanish, French, Italian, Japanese, Korean, Portuguese (Brazil), Russian, Chinese (simplified).
 Chosen in GLO > LANGUAGE, the last page. First drafts made by AI: the lines a native musician should check end in "?"

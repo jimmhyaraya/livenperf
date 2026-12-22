@@ -130,7 +130,7 @@ static void vk_draw(void)
         const char *sub[6] = {0, 0, 0, 0, 0, 0};
         vs_key kk[6];
         memcpy(kk, VK_K, sizeof kk);
-        kk[3].cap = LGC("KEY", "SPACE");           /* (TRAWUN: the space bar, not the SPACE macro) */
+        kk[3].cap = LGC("KEY", "SPACE");           /* (i18n: the space bar, not the SPACE macro) */
         vn_keys_draw(kk, sub, 0u);
     }
     vn_msg();

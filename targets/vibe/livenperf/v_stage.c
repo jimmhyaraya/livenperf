@@ -761,7 +761,7 @@ static void vs_keys(void)
             vg_frame(a + 2, 284, 76, 34, 1, red ? VS_RE : k[i].act == VA_SAVE ? VS_HI : VS_MID);
         if (sub) {
             const char *cap = k[i].cap;
-            if (k[i].act == VA_SNDS)               /* (TRAWUN: two lines that read as one, in the language's order) */
+            if (k[i].act == VA_SNDS)               /* (i18n: two lines that read as one, in the language's order) */
                 cap = LGC("KEY1", "BANK"), sub = LGC("KEY2", "PRESETS");
             vg_text(cap, a + 40, 285, VG_BOLD, on ? 0x000000 : red ? VS_RE : VS_HI, VG_CENTER);
             vg_text(sub, a + 40, 301, VG_SMALL, on ? 0x000000 : k[i].act == VA_SNDS ? VS_HI : VS_DIM, VG_CENTER);   /* (UX V21-02: ALL / PRESETS, both lit) */

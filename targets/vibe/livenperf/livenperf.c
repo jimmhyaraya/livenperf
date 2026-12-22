@@ -81,7 +81,7 @@ static uint32_t v_mt_depth;
 #include "vibe.h"
 #include "vibe_gfx.h"
 #include "vibe_splash.h"
-#include "../../i18n/lnp_i18n.c"                   /* (TRAWUN) the screen's languages: LNP_LANG 2, all of them */
+#include "../../i18n/lnp_i18n.c"                   /* (i18n) the screen's languages: LNP_LANG 2, all of them */
 
 static int vg_event(const vibe_event *e);   /* (v_glo.c) */
 
@@ -1272,7 +1272,7 @@ void vibe_on_draw(uint16_t *fb)
     }
     vg_clear(V_BG);
 #if LNP_LANG && !defined LG_LOG                   /* (the census says which one by itself) */
-    lnp_i18n_ctl = !lnp_ctlh_on ? 0u : v_left_on() ? 2u : 1u;   /* (TRAWUN: the controller's names in what is drawn) */
+    lnp_i18n_ctl = !lnp_ctlh_on ? 0u : v_left_on() ? 2u : 1u;   /* (i18n: the controller's names in what is drawn) */
 #endif
     if (v_help) {
         v_media_poll();                           /* (QA VBF-FILES-14: a job goes on under the guide) */
