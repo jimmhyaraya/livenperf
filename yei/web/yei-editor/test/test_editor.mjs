@@ -103,7 +103,7 @@ try {
 
   /* the list */
   let r = await rows();
-  ok(r.length === 256 + 7 * 24 + 32, `list: every preset (${r.length}: A-D 256, M P O E Z H R 24 each, J 64, X 48, Q 64, U 32)`);
+  ok(r.length === 256 + 7 * 24 + 64 + 48 + 64 + 32, `list: every preset (${r.length}: A-D 256, M P O E Z H R 24 each, J 64, X 48, Q 64, U 32)`);
   ok(r[0].lbl === "J-106 1" && r[63].lbl === "J-106 64" && r[64].lbl === "J-106 65" && r[255].lbl === "J-106 256" &&
      r[256].lbl === "J-MINI 1" && r[256 + 48].lbl === "J-FISA 1" && r[r.length - 1].lbl === "J-FAV 32" && r[r.length - 32].lbl === "J-FAV 1",
      "list (Yei 0.3): each synth numbered 1..N in a row (J-106 1..256), J-FAV 1..32 (0.6: USER before), in the natural order");
