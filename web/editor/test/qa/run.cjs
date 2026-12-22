@@ -13,7 +13,7 @@ const PKG = process.argv[2], ONLY = process.argv[3] ? new RegExp(process.argv[3]
 if (!PKG) { console.error("usage: run.cjs PKG_DIR [filter]"); process.exit(2); }
 const E = "web/editor/test/qa/", I = "web/installer/test/", T = "tests/qa/";
 const JOBS = [
-  ...["songs", "pedals-grooves", "backup", "files", "i18n", "cross", "emu"].map((n) => ({ f: E + `qa-set-${n}.cjs` })),
+  ...["songs", "pedals-grooves", "backup", "files", "i18n", "cross", "emu", "names"].map((n) => ({ f: E + `qa-set-${n}.cjs` })),
   { f: E + "qa-set-emu.cjs", name: "qa-set-emu (2.0)", env: { QA_EMU: "/emu-2.0/" } },
   ...["browser", "song", "library", "userfull", "faders", "pat", "i18n", "emu"].map((n) => ({ f: E + `qa-snd-${n}.cjs` })),
   ...["static", "flows", "cut", "ui"].map((n) => ({ f: I + `qa-${n}.cjs`, args: [PKG] })),

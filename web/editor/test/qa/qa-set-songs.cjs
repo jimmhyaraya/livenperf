@@ -22,8 +22,8 @@ const consistent = async (p, label) => {
 
 (async () => {
   const b = await L.launch();
-  for (const fw of ["", "&fw=1.4.1"]) {
-    const tag = fw ? "[1.4.1 layout]" : "[default demo]";
+  for (const fw of ["&fw=0.9", "&fw=1.4.1"]) {
+    const tag = fw === "&fw=1.4.1" ? "[1.4.1 layout]" : "[0.9 demo]";
     const { p, errs, dlg } = await L.editor(b, "/editor/?demo" + fw, { wait: 1500 });
     check(/^Read: 16 songs, 16 in the set/.test(await L.msg(p)), `${tag} read message`, await L.msg(p));
     let s = await L.sendLabel(p);
@@ -113,7 +113,7 @@ const consistent = async (p, label) => {
     let mm = await L.msg(p); s = await L.sendLabel(p);
     check(/SHOW/.test(mm) && !s.disabled && /1 change/.test(s.text), `${tag} SHOW: refused, said, change kept`, mm + " / " + s.text);
     check((await L.demoState(p)).songs[0].name === "CONVERSION", `${tag} SHOW: nothing written`);
-    await L.shot(p, `qa-set-show-refused${fw ? "-141" : ""}.png`);
+    await L.shot(p, `qa-set-show-refused${fw === "&fw=1.4.1" ? "-141" : ""}.png`);
     await p.evaluate(() => { globalThis.__lnpDemo.show = false; globalThis.__lnpDemo.playing = true; });
     await p.click("#bSend"); await p.waitForTimeout(800);
     mm = await L.msg(p);

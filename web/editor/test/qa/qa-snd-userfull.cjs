@@ -8,7 +8,7 @@ const counters = async (p) => { const t = await p.textContent("#uSum p.note"); c
 (async () => {
   // a .lnpsound of 33 synth sounds and one drum sound, made from the unit's own export
   {
-    const { b, p, errs, dialogs } = await U.open("?demo");
+    const { b, p, errs, dialogs } = await U.open("?demo&fw=0.9");
     await U.tab(p, "users", 3000);
     check(JSON.stringify(await counters(p)) === "[0,32]", "empty bank: 0 used, 32 free", await counters(p));
     await U.tab(p, "sounds", 4000);

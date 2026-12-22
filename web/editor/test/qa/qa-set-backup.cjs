@@ -127,7 +127,7 @@ const crc32 = (buf) => { let c = -1; for (const b of buf) { c ^= b; for (let k =
   }
 
   // ---------------------------------------------------------------- one board's backup on the other
-  const pairs = [["/editor/?demo", "/editor/?demo&fw=1.4.1", "FM-1 (old layout) -> FM-1 1.4.1"], ["/editor/?demo&fw=1.4.1", "/editor/?demo&fw=1.4.1&board=1", "FM-1 1.4.1 -> SMK-37"],
+  const pairs = [["/editor/?demo&fw=0.9", "/editor/?demo&fw=1.4.1", "FM-1 (old layout) -> FM-1 1.4.1"], ["/editor/?demo&fw=1.4.1", "/editor/?demo&fw=1.4.1&board=1", "FM-1 1.4.1 -> SMK-37"],
     ["/editor/?demo&fw=1.4.1&board=1", "/editor/?demo&fw=1.4.1", "SMK-37 -> FM-1 1.4.1"]];
   for (const [from, to, tag0] of pairs) {
     const tag = `[${tag0}]`;

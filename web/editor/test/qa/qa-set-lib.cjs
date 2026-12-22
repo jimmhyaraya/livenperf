@@ -21,7 +21,7 @@ function done(label) {
 }
 
 // a page with error capture and a dialog policy (dlg.next = true/false/"text"; every dialog's message kept)
-async function editor(browser, url = "/editor/?demo", opt = {}) {
+async function editor(browser, url = "/editor/?demo&fw=0.9", opt = {}) {
   const ctx = opt.ctx || await browser.newContext({ acceptDownloads: true, viewport: opt.viewport || { width: 1280, height: 900 }, locale: opt.locale || "en-US" });
   if (opt.lang) await ctx.addInitScript((l) => { if (!localStorage.getItem("lnp-ed-lang")) localStorage.setItem("lnp-ed-lang", l); }, opt.lang);
   // (editor redesign 2.0 it. 5: cards by default in the Sounds tab; these scripts read its table, the list view, kept per browser)

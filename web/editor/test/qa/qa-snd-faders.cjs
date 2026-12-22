@@ -6,7 +6,7 @@ const { check } = U;
 const fadRows = (p) => p.$$eval("table.fad tbody tr", (t) => t.map((r) => [...r.querySelectorAll("td")].map((c) => { const s = c.querySelector("select"), i = c.querySelector("input"); return s ? s.selectedOptions[0].textContent : i ? i.value : c.textContent.trim(); }).join(" | ")));
 (async () => {
   // the FM-1: no faders
-  for (const q of ["?demo", "?demo&fw=1.4.1"]) {
+  for (const q of ["?demo&fw=0.9", "?demo&fw=1.4.1"]) {
     const { b, p, errs } = await U.open(q);
     await U.tab(p, "pedals", 1500);
     check(await p.locator("table.fad").count() === 0 && !/Faders/.test(await p.textContent("main")), `FM-1 (${q}): no Faders card`);

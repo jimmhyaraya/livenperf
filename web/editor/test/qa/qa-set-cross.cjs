@@ -90,7 +90,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   check(C.errs.length === 0, "no page errors", C.errs.join(" | "));
 
   // 4. demo files on the real firmware: FM-1 old layout (9 banks of 3), SMK-37 1.4.1
-  for (const [url, tag] of [["/editor/?demo", "demo FM-1 (old layout)"], ["/editor/?demo&fw=1.4.1&board=1", "demo SMK-37"]]) {
+  for (const [url, tag] of [["/editor/?demo&fw=0.9", "demo FM-1 (old layout)"], ["/editor/?demo&fw=1.4.1&board=1", "demo SMK-37"]]) {
     const D = await L.editor(b, url, { wait: 1800 });
     const fD = OUT + "/demo.json"; await backup(D.p, fD);
     const sD = await screen(D.p);

@@ -80,7 +80,7 @@ async function run(q) {
   await b.close();
 }
 (async () => {
-  await run("?demo");
+  await run("?demo&fw=0.9");
   await run("?demo&fw=1.4.1");
   U.done("qa-snd-pat");
 })().catch((e) => { console.error(e); process.exit(1); });

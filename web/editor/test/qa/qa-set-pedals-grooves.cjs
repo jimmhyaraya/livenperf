@@ -14,7 +14,7 @@ const grooveView = (p, g) => p.$$eval(`main section:nth-of-type(${g + 1}) .gr bu
 
 (async () => {
   const b = await L.launch();
-  for (const url of ["/editor/?demo&fw=1.4.1", "/editor/?demo&fw=1.4.1&board=1", "/editor/?demo"]) {
+  for (const url of ["/editor/?demo&fw=1.4.1", "/editor/?demo&fw=1.4.1&board=1", "/editor/?demo&fw=0.9"]) {
     const tag = url.includes("board=1") ? "[SMK demo]" : url.includes("fw") ? "[FM-1 1.4.1 demo]" : "[FM-1 demo]";
     const { p, errs } = await L.editor(b, url, { wait: 1800 });
     await L.tab(p, "pedals");
