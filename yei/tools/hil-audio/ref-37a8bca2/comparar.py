@@ -7,7 +7,7 @@
 Por que no analiza_audio.py --ref a secas: el alinea el primer sonido con la primera nota, y un preset de ataque lento
 (J-106 2) sale hasta 100 ms corrido. Aqui el desfase sale de correlacionar la envolvente con la del render, y se le pasa
 con --desfase. Ademas mira el nivel en tramos de 100 ms cada 50 ms: NIVEL = 6 dB o mas durante 150 ms o mas, ya igualada
-la ganancia."""
+la ganancia, y solo si se ve con la rejilla corrida 0, 12, 25 y 37 ms (un golpe seco en el borde de un tramo daba falsos)."""
 import concurrent.futures
 import importlib.util
 import os
@@ -42,9 +42,18 @@ def desfase(a, b):                          # envolventes de 1 ms -> cuantos ms 
     return int(lag[np.argmax(r[lag])])
 
 
-def nivel(x, fs, y, fy, ms):                # tramos de 100 ms cada 50 ms, con la grabacion ya corrida
+def nivel(x, fs, y, fy, ms):                # la grabacion ya corrida; lo que se ve con las cuatro rejillas
     k = int(round(abs(ms) * (fs if ms >= 0 else fy) / 1000))
     x, y = (x[k:], y) if ms >= 0 else (x, y[k:])
+    R = [tramos(x[int(fs * o / 1000):], fs, y[int(fy * o / 1000):], fy, o) for o in (0, 12, 25, 37)]
+    g, T = R[0]
+    if g is None:
+        return None, []
+    T = [t for t in T if all(any(a < t[1] and b > t[0] for a, b, _ in q[1]) for q in R[1:])]
+    return g, ["    [2] %8.1f ms  NIVEL           %+.1f dB contra el render durante %d ms" % (a + ms, d, b - a) for a, b, d in T]
+
+
+def tramos(x, fs, y, fy, o):                # (desde, hasta, dB) de 100 ms cada 50 ms
     a, b = [np.sqrt((e[:-1] ** 2 + e[1:] ** 2) / 2) for e in (env(x, fs, 0.05), env(y, fy, 0.05))]
     n = min(len(a), len(b))
     a, b = db(a[:n]), db(b[:n])
@@ -59,8 +68,7 @@ def nivel(x, fs, y, fy, ms):                # tramos de 100 ms cada 50 ms, con l
         while j < n and mal[j]:
             j += 1
         if j - i >= 2:
-            out.append("    [2] %8.1f ms  NIVEL           %+.1f dB contra el render durante %d ms"
-                       % (i * 50 + ms, np.median(d[i:j]), (j - i + 1) * 50))
+            out.append((i * 50 + o, (j + 1) * 50 + o, float(np.median(d[i:j]))))
         i = max(j, i + 1)
     return g, out
 
