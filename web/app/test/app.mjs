@@ -204,6 +204,17 @@ await test("help: 2.0 drum pages and STAGE LAYER (STATE sub 3's names) find the 
   const old = [{ n: 9, title: "DRUMS GRID", grp: "Level 2" }];   // (a 1.x annex keeps its own name)
   assert.equal(locate(old, { screen: "DRUMS GRID" }).n, 9);
 });
+await test("help (2.1): the unit's PRESETS / BANKS / BANK LIST / PLACES / BANK find the 2.1 annex, or the 2.0 one's BROWSE / SONGS / SETLIST / SOUNDS / SONG", async () => {
+  const { locate } = await import("../js/help.js");
+  const mk = (ts) => ts.map((title, i) => ({ n: i + 1, title, grp: "Level 1" }));
+  const old = mk(["STAGE", "SHOW SETLIST", "SETLIST", "SONGS", "SONG", "SOUNDS", "BROWSE"]);
+  const nw = mk(["STAGE", "SHOW BANK LIST", "BANK LIST", "BANKS", "BANK", "PLACES", "PRESETS"]);
+  for (const [scr, i] of [["SHOW BANK LIST", 2], ["BANK LIST", 3], ["BANKS", 4], ["BANK", 5], ["PLACES", 6], ["PRESETS", 7]]) {
+    assert.equal(locate(old, { screen: scr }).n, i, scr + " on the 2.0 annex"); assert.equal(locate(nw, { screen: scr }).n, i, scr + " on the 2.1 annex");
+  }
+  assert.equal(locate(mk(["SONG", "DRUMS"]), { screen: "PART DRUMS" }).n, 2, "2.1-dev's PART DRUMS: the DRUMS page");
+  assert.equal(locate(mk(["SONG", "BANK (2/6)"]), { screen: "BANK" }).n, 2, "the unit's own name, with a suffix, wins over the alias");
+});
 console.log(`app: ${n} tests passed (total)`);
 await test("STATS status: playing / SHOW known; a firmware without STATS: unknown", async () => {
   const be = demoBackend({ latency: 0 }), c = new Connection(be, fast);
@@ -616,12 +627,16 @@ await test("DISCOVER: the manual's screens, found by the unit's screen title, or
   const at = (q) => { const r = HL.locate(en, q); return r && r.n ? HL.byN(en, r.n).title : r && r.group; };
   assert.equal(at({ screen: "LIVE TIMING" }), "LIVE TIMING");
   assert.equal(at({ screen: "REMOTE MAP" }), "REMOTE MAP");
-  assert.equal(at({ screen: "BROWSE" }), "BROWSE"); assert.equal(at({ screen: "PUT ON" }), "PUT ON");
+  assert.equal(at({ screen: "ALL PRESETS" }), "ALL PRESETS"); assert.equal(at({ screen: "PUT IN BANK" }), "PUT IN BANK");
+  assert.equal(at({ screen: "BANK ORDER" }), "BANK ORDER"); assert.equal(at({ screen: "SHOW BANK ORDER" }), "SHOW BANK ORDER");
+  // (2.3 annex) a 2.0 or 2.1 unit's names find the same screens
+  for (const [u, a] of [["BROWSE", "ALL PRESETS"], ["PUT ON", "PUT IN BANK"], ["SETLIST", "BANK ORDER"], ["SHOW SETLIST", "SHOW BANK ORDER"], ["SONGS", "BANKS"], ["SONG", "BANK"], ["SOUNDS", "BANK PRESETS"],
+    ["PRESETS", "ALL PRESETS"], ["BANK LIST", "BANK ORDER"], ["SHOW BANK LIST", "SHOW BANK ORDER"], ["PLACES", "BANK PRESETS"]]) assert.equal(at({ screen: u }), a, u);
   assert.equal(at({ screen: "FILTER (FX)" }), "FILTER (FX)");
   assert.equal(at({ screen: "DRUMS GRID" }), "GRID");   // (2.0 annex: the unit still says DRUMS GRID, AP-4)
   assert.equal(at({ screen: "LAYER" }), "LAYER"); assert.equal(at({ screen: "GROOVE" }), "GROOVE");
   assert.equal(at({ stage: true, show: true }), "SHOW STAGE");
-  assert.match(at({ level: 3 }), /^Level 3/);
+  assert.match(at({ level: 2 }), /^Level 2/);   // (2.3 annex: only levels 1-2 are numbered; a 2.x unit always names its screen)
   assert.equal(HL.locate(en, { level: 0 }), null);
   // the demo answers SCREEN; an older firmware does not
   const be = demoBackend({ latency: 0 }), c = new Connection(be, fast);

@@ -1,6 +1,6 @@
 /* Editor 2.0 visual direction (UX Expert, image D): the unit's own font for labels, flat panels, 10/6 px radii */
-@font-face { font-family: LNP; src: url(../fonts/lnp.ttf?v=c7538cbe) format("truetype"); font-display: swap; }
-@font-face { font-family: LNPBig; src: url(../fonts/lnpbig.ttf?v=c7538cbe) format("truetype"); font-display: swap; }
+@font-face { font-family: LNP; src: url(../fonts/lnp.ttf?v=dc79bd64) format("truetype"); font-display: swap; }
+@font-face { font-family: LNPBig; src: url(../fonts/lnpbig.ttf?v=dc79bd64) format("truetype"); font-display: swap; }
 :root { --panel: #14110d; --well: #0a0806; }
 button, .tabs button, .sed h3, fieldset.pg legend, th, .vclab { font-family: LNP, ui-monospace, monospace; font-size: 16px; text-transform: uppercase; letter-spacing: 0; }
 button { border-radius: 6px; }
@@ -82,8 +82,9 @@ body:not([data-tab="set"]) .headHelp { display: none; }
 .libpanel select.lpname option { font: 16px/1.2 system-ui, sans-serif; background: #14110d; color: #ffe2b0; }
 
 /* (Jim 2026-12-18) notices float over the page: they never push the content down (a click would land on the wrong control) */
-#msg.toast { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 60; margin: 0; max-width: min(720px, calc(100vw - 24px));
+#msg.toast { position: fixed; left: 12px; right: 12px; bottom: 16px; width: fit-content; z-index: 60; margin: 0 auto; max-width: min(720px, calc(100vw - 24px));   /* (QW-31-T03: left 50% + translate capped the width at half the window) */
   box-shadow: 0 6px 24px rgba(0,0,0,.6); cursor: pointer; }
 #msg.toast[hidden] { display: none; }
 @media (prefers-reduced-motion: no-preference) { #msg.toast:not([hidden]) { animation: toastin 120ms ease-out; } }
-@keyframes toastin { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+@keyframes toastin { from { opacity: 0; transform: translateY(8px); } }
+body { padding-bottom: var(--toast-h, 0px); }   /* (QW-31-T02: room under a notice that stays) */

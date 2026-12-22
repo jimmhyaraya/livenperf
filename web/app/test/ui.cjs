@@ -43,15 +43,17 @@ async function run(browser, unit, dev, lang) {
     await tab("more"); await p.click("text=Español"); await p.waitForTimeout(300);
     ok(/ESCENARIO|ESCENA/.test(await p.innerText("#tabs")), "tabs in Spanish: " + (await p.innerText("#tabs")));
   });
+  const V2 = unit === "20" || unit === "21", SP = unit === "21" ? "PRESET +" : "SOUND +";   // (21: 2.0 with 2.1's words)
   await step("STAGE: the song, and (2.0) the sound card with SOUND + and DRUMS", async () => {
     await tab("stage"); await p.waitForTimeout(800);
     const h1 = await p.innerText("h1.big"); ok(h1 && h1 !== "—", "song name: " + h1);
     const card = await p.$(".card.snd");
-    if (unit === "20") {
+    if (V2) {
       ok(card, "2.0: sound card shown");
+      if (unit === "21") ok(/^PRESET/.test(await p.innerText(".snd .m")), "2.1 words: PRESET on the card");
       ok(/^01/.test(await p.innerText(".snd b")), "first sound chosen");
-      await p.click(".demo button:text-is('SOUND +')"); await p.waitForTimeout(300);
-      ok(/^02/.test(await p.innerText(".snd b")), "SOUND + -> 02: " + (await p.innerText(".snd b")));
+      await p.click(`.demo button:text-is('${SP}')`); await p.waitForTimeout(300);
+      ok(/^02/.test(await p.innerText(".snd b")), SP + " -> 02: " + (await p.innerText(".snd b")));
       await p.click(".demo button:text-is('DRUMS')"); await p.waitForTimeout(300);
       ok(await p.$(".snd .drums.muted"), "drums muted shown");
     } else ok(!card, "1.x: no sound card (the screen as before)");
@@ -67,9 +69,9 @@ async function run(browser, unit, dev, lang) {
     await p.mouse.down(); await p.mouse.move(bx.x + bx.width * 0.4, bx.y + bx.height * 0.6, { steps: 5 }); await p.mouse.up();
     const punch = await p.$("button.hold.punch"); const b = await punch.boundingBox();
     await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(200); await p.mouse.up();
-    const v2 = await p.$("button:text-is('SOUND +')");
-    ok(unit === "20" ? !!v2 : !v2, "SOUND row only on 2.0");
-    if (unit === "20") { await p.click("button:text-is('SOUND +')"); ok(await p.$("button:text-is('DRUMS')"), "DRUMS button"); }
+    const v2 = await p.$(`button:text-is('${SP}')`);
+    ok(V2 ? !!v2 : !v2, "SOUND row only on 2.0");
+    if (V2) { await p.click(`button:text-is('${SP}')`); ok(await p.$("button:text-is('DRUMS')"), "DRUMS button"); }
     await shot("perform");
   });
   await step("REC: the page shows (no microphone in the test browser)", async () => {
@@ -78,6 +80,7 @@ async function run(browser, unit, dev, lang) {
   await step("SET: the set, a song edited (BPM), SEND, the FM-1 has it", async () => {
     await tab("set"); await p.waitForTimeout(800);
     const rows = await p.$$(".row"); ok(rows.length >= 3, "set rows: " + rows.length);
+    if (unit === "21") ok(/BANK ORDER/.test(await p.innerText("main h1")) && /ORDER OF BANKS|ORDEN DE LOS BANCOS/.test(await p.innerText("main")), "2.1+ words: BANK ORDER and its subtitle");
     await rows[1].click(); await p.waitForTimeout(400);
     const bpm = await p.$("#sheet input[type=number]"); await bpm.fill("141"); await bpm.dispatchEvent("change");
     await p.click("#sheet button.small"); await p.waitForTimeout(300);
@@ -130,7 +133,10 @@ async function runEmu(browser, dir) {
     ok(!/PART [A-Z1-9]/.test(await p.innerText("#where")) && !/PART/.test(await p.innerText("main")), "no parts on a 2.0 unit (AP-2)"); await shot("stage");
   });
   await step("PERFORM SOUND + and DRUMS reach the emulator; STAGE shows it", async () => {
-    await tab("perform"); await p.click("button:text-is('SOUND +')"); await p.waitForTimeout(600);
+    await tab("perform");
+    const w21 = !!(await p.$("button:text-is('PRESET +')"));   // (a 2.1 unit: INFO's rel 21 -> the 2.1 words)
+    ok(w21 === !/2\.0$/.test(dir), (w21 ? "2.1+" : "2.0") + " words with " + dir);   // (emu-2.0: 2.0 words; emu = 2.3, 2.1+ dirs: PRESET)
+    await p.click(`button:text-is('${w21 ? "PRESET +" : "SOUND +"}')`); await p.waitForTimeout(600);
     await p.click("button:text-is('DRUMS')"); await p.waitForTimeout(600);
     await tab("stage"); await p.waitForTimeout(800);
     ok(/^02/.test(await p.innerText(".snd b")), "sound 02: " + (await p.innerText(".snd b")));
@@ -157,7 +163,8 @@ async function runEmu(browser, dir) {
   const browser = await chromium.launch();
   if (!process.env.ONLY_EMU) for (const unit of ["fm1", "141", "20"]) for (const dev of ["iPhone 13", "Pixel 7"]) await run(browser, unit, dev, "en");
   if (!process.env.ONLY_EMU) await run(browser, "20", "iPhone 13", "es");
-  for (const dir of (process.env.EMU_DIRS || "emu-2.0").split(",")) await runEmu(browser, dir);
+  if (!process.env.ONLY_EMU) { await run(browser, "21", "Pixel 7", "en"); await run(browser, "21", "iPhone 13", "es"); }   // (2.1's words)
+  for (const dir of (process.env.EMU_DIRS || "emu-2.0,emu").split(",")) await runEmu(browser, dir);
   await browser.close(); server.close();
   console.log(`app ui: ${n} passed, ${failed} failed (screenshots in ${OUT})`);
   if (failed) process.exitCode = 1;   // (publish.sh stops: a failing run is never published)

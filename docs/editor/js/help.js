@@ -7,7 +7,7 @@
 //   helpIcon("glo.click", { h, T, name: "CLICK" })  -> the button, or null when the words have no text "help.glo.click"
 // (so a tab is covered a piece at a time). The words are STR "help.<id>" in i18n.js / i18n-device.js, EN and ES, with a
 // "help.<id>$20" variant for a 2.0 unit when the 1.x wording differs (T does that).
-let pop = null, cur = null, pinned = false, tOpen = 0, tClose = 0, lastDown = 0, downBtn = null, wired = false;
+let passAt = 0, pop = null, cur = null, pinned = false, tOpen = 0, tClose = 0, lastDown = 0, downBtn = null, wired = false;
 
 function popover() {
   if (pop) return pop;
@@ -70,9 +70,15 @@ function wire() {
     e.stopPropagation();
   }, true);
   document.addEventListener("pointerdown", (e) => {
+    // (QW-31-H11) the text of a cell's "?" lies over the cells below it: a touch on it that lands on another "?" opens that one's text
+    if (cur && pinned && cur.anchor && e.target.closest && e.target.closest("#lnp-help")) {
+      const under = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.classList && n.classList.contains("hlp") && !n.closest("#lnp-help"));
+      if (under && under !== cur.btn) { e.preventDefault(); e.stopPropagation(); under.click(); passAt = Date.now(); return; }
+    }
     lastDown = e.timeStamp; downBtn = e.target.closest ? e.target.closest(".hlp") : null;
     if (cur && !e.target.closest("#lnp-help") && !(e.target.closest && e.target.closest(".hlp") === cur.btn)) close();
   }, true);
+  document.addEventListener("click", (e) => { if (passAt && Date.now() - passAt < 700) { e.preventDefault(); e.stopPropagation(); } passAt = 0; }, true);   // (the tap's own click, after the text moved)
   const again = () => { if (cur) place(); };
   window.addEventListener("resize", again);
   window.addEventListener("scroll", again, true);
@@ -127,19 +133,19 @@ function wireHosts() {
     if (cur && !pinned && cur.anchor && !/^(Tab|Shift|Escape|Control|Alt|Meta)$/.test(e.key)) close();   // (a value changed or a letter typed: the text steps aside)
   }, true);
   // (QW-31-H01) a touch screen has no hover: holding a finger on a control (0.55 s) opens its text, and the tap that follows does nothing
-  let tLong = 0, longX = 0, longY = 0, longDone = 0;
+  let tLong = 0, longX = 0, longY = 0, longDone = 0, longUp = 0;
   const longStop = () => clearTimeout(tLong);
   document.addEventListener("pointerdown", (e) => {
-    viaKey = false; clearTimeout(tHost); longStop();
+    viaKey = false; clearTimeout(tHost); longStop(); longDone = 0; longUp = 0;
     if (e.pointerType !== "touch") return;
     const h = hostOf(e.target); if (!h || (e.target.closest && e.target.closest(".hlp"))) return;
     longX = e.clientX; longY = e.clientY;
     tLong = setTimeout(() => { if (!h.isConnected) return; longDone = Date.now(); open(h, hostText(h), h.dataset.hside, true, h); }, 550);
   }, true);
   document.addEventListener("pointermove", (e) => { if (e.pointerType === "touch" && Math.hypot(e.clientX - longX, e.clientY - longY) > 10) longStop(); }, true);
-  document.addEventListener("pointerup", longStop, true); document.addEventListener("pointercancel", longStop, true);
-  document.addEventListener("contextmenu", (e) => { if (Date.now() - longDone < 1500) e.preventDefault(); }, true);
-  document.addEventListener("click", (e) => { if (Date.now() - longDone < 700) { e.preventDefault(); e.stopPropagation(); longDone = 0; } }, true);
+  document.addEventListener("pointerup", () => { longStop(); if (longDone) longUp = Date.now(); }, true); document.addEventListener("pointercancel", longStop, true);
+  document.addEventListener("contextmenu", (e) => { if (longDone) e.preventDefault(); }, true);
+  document.addEventListener("click", (e) => { if (longDone && longUp && Date.now() - longUp < 500) { e.preventDefault(); e.stopPropagation(); } longDone = 0; longUp = 0; }, true);   // (QW-312-N1: the tap that ends the hold, however long it was)
   document.addEventListener("focusin", (e) => {
     const h = hostOf(e.target);
     if (!h || !viaKey || pinned) return;

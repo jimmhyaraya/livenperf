@@ -1,0 +1,28 @@
+J-TAPE tapes for the LIVEnPERF Yei Edition (FLUTE.yeitape, STRINGS.yeitape, CHOIR.yeitape)
+
+Recordings: Bernie Kornowicz (Taijiguy), Leisureland.
+  FLUTE   = MkII Flute   (8 tapes)
+  STRINGS = MkII Violins (6 tapes)
+  CHOIR   = 8 Choir      (12 tapes)
+
+Terms: Bernie Kornowicz publicly permits the use of these recordings in freeware with
+attribution of the source, and excludes commercial, for-profit software:
+  https://www.kvraudio.com/forum/viewtopic.php?start=15&t=236629 (2008)
+  https://www.kvraudio.com/forum/viewtopic.php?p=8343564 (2021)
+
+These files are free of charge and must not be sold or included in anything sold.
+They are NOT covered by the GPL of the LIVEnPERF Yei Edition firmware and are not part
+of it: they keep their original terms. Redistribute them only free of charge, with
+this file and the credit above.
+
+Preparation: taken from mellodron by eduskii (https://github.com/eduskii/mellodron,
+commit d735089, firmware/gen/mel_tapes.h; mellodron builds on FMEL-1 by Antonio Altea),
+decoded, given one level per set and each tape's tuning measured, then re-encoded (IMA
+ADPCM, 11025 Hz) into the Yei editor's .yeitape format by tools/gen_tapes.py of the
+Yei Edition. STRINGS keeps 6 of its 12 tapes. demo-*.wav: short demos rendered from
+these files by the Yei Edition's tests (same terms as the tapes).
+Mellotron is a trademark of its owner;
+this project is not affiliated with it.
+
+Loading: Yei editor > J-TAPE's tapes > choose a .yeitape file > Load. One set at a time;
+loading replaces what the keyboard's user sample area held.

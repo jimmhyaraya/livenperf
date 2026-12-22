@@ -3,6 +3,7 @@
 // it reads the FM-1 on every connection, keeps the person's changes on the phone until SEND, backs the FM-1 up
 // automatically, and sends nothing on its own. In SHOW the firmware refuses every write (rc 6).
 import { STR } from "./i18n.js";
+import { W21, OLD } from "./words21.js";
 import { Connection } from "./conn.js";
 import { webMidiBackend } from "./midi/webmidi.js";
 import { nativeBackend } from "./midi/native.js";
@@ -23,10 +24,13 @@ import { Store } from "#core/store.js";
 import { restore } from "#core/backup.js";
 import { LNP, NOTE, SCALE, SIG, cleanName } from "#core/format.js";
 
-export const APP_VERSION = "0.6.0";
+export const APP_VERSION = "0.7.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-app-lang") || "en";      // (Jim: English by default, Spanish only when chosen)
-const T = (k, v) => { let s = STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
+// (2.1) the unit's words: PRESET / BANK / BANK ORDER with a 2.1+ unit, or when the last one seen was (kept for offline)
+let w21 = localStorage.getItem("lnp-w21") === "1";
+function setW21(on) { on = !!on; if (on !== w21) { w21 = on; localStorage.setItem("lnp-w21", on ? "1" : "0"); } }
+const T = (k, v) => { let s = (w21 ? W21[lang][k] ?? W21.en[k] : OLD[k]) ?? STR[lang][k] ?? STR.en[k] ?? k; if (v) for (const [a, b] of Object.entries(v)) s = s.split(`{${a}}`).join(b); return s; };
 function h(tag, attrs = {}, ...kids) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -99,10 +103,10 @@ function pickBackend(m) {
   if (m === "emu") return emuBackend();
   return demoBackend(demoUnit(location.search));
 }
-// the demo's unit (QA, ?unit=): fm1 (default, 9 x 3 songs), 141 (1.4.x: 2 x 14, v4), 20 (2.0: v5, lnp 2, sounds; ?v2 too)
+// the demo's unit (QA, ?unit=): fm1 (default, 9 x 3 songs), 141 (1.4.x: 2 x 14, v4), 20 (2.0: v5, lnp 2, sounds; ?v2 too), 21 (2.0 + the 2.1 words)
 export function demoUnit(q) {
   const u = (/[?&]unit=(\w+)/.exec(q) || [])[1] || (/[?&]v2\b/.test(q) ? "20" : "fm1");
-  return u === "20" ? { v2: true, mock: { s3: 5, u2: true } } : u === "141" ? { mock: { s3: 4, u2: true } } : {};
+  return u === "21" ? { v2: true, v21: true, mock: { s3: 5, u2: true } } : u === "20" ? { v2: true, mock: { s3: 5, u2: true } } : u === "141" ? { mock: { s3: 4, u2: true } } : {};
 }
 function connect(m, fromClick) {
   if (conn) { conn.stop(); conn = null; }
@@ -141,8 +145,15 @@ let needRead = false, backedConn = null;
 const STATE_KEYS = ["waitStop", "playing", "showMode", "readPlaying", "readShow"];
 let lastKey = null;
 const stateBanner = () => STATE_KEYS.includes(lastKey) && !$("banner").hidden;
+// (2.1) is this unit 2.1 or later? the demo says; a unit: see unitV21 (Core: how 2.1 tells itself)
+function unitV21(c) {
+  if (backend && backend.kind === "demo") return !!backend.v21;
+  return !!(c.info && (c.info.rel >= 21 || c.info.lnp >= 3));   // (INFO's LIVEnPERF release byte: 0 on 2.0.x and older)
+}
+const SCREENS21 = new Set(["PRESETS", "BANKS", "BANK LIST", "SHOW BANK LIST", "PLACES", "BANK", "BANK PRESETS", "ALL PRESETS", "BANK ORDER", "SHOW BANK ORDER", "PUT IN BANK"]);
 async function onReady() {
   const c = conn;
+  setW21(unitV21(c));
   banner(null);
   needRead = true;
   if (c.quiet) return readNow(c);
@@ -219,7 +230,7 @@ function viewSet() {
   const nChanged = st.source ? st.changeCount() : 0;
   const canSend = conn && conn.ready && nChanged > 0 && !busy;
   return [
-    h("h1", {}, T("setlist")), h("p", { class: "sub", id: "sub" }),
+    h("h1", {}, T("setlist")), T("setSub") ? h("p", { class: "sub" }, T("setSub")) : null, h("p", { class: "sub", id: "sub" }),
     !st.source && !conn ? h("p", { class: "muted" }, T("choose")) : null,
     conn && conn.ready && needRead && !busy ? h("button", { class: "primary", style: "width:100%;margin-bottom:12px", onclick: () => readNow(conn, true) }, T("readFm1")) : null,
     st.source && !slots.length ? h("p", { class: "muted" }, T("emptySet")) : null,
@@ -303,7 +314,7 @@ function partsShown(L) {
 }
 function songName(slot) {
   const s = slot != null && st.songs[slot];
-  return (s && s.used && s.name.trim()) || (slot != null ? "SONG " + (slot + 1) : "");
+  return (s && s.used && s.name.trim()) || (slot != null ? T("slotName", { n: slot + 1 }) : "");
 }
 function partName(slot, k) {
   const sc = slot != null && st.setobj.scn[slot] && st.setobj.scn[slot][k];
@@ -343,13 +354,13 @@ function viewStage() {
   const demo = backend && backend.kind === "demo" ? h("div", { class: "card demo" }, h("span", { class: "m" }, T("demoCtl")),
     h("div", { class: "acts" },
       h("button", { class: "small", onclick: () => (L.playing ? backend.sim.stop() : backend.sim.play()) }, L.playing ? "STOP" : "PLAY"),
-      h("button", { class: "small", onclick: () => backend.sim.nextSong() }, "SONG +"),
+      h("button", { class: "small", onclick: () => backend.sim.nextSong() }, T("demoNextSong")),
       h("button", { class: "small", onclick: () => backend.sim.toggleShow() }, L.show ? "REH" : "SHOW"),
-      L.sound !== undefined ? [h("button", { class: "small", onclick: () => backend.sim.soundStep(1) }, "SOUND +"),
+      L.sound !== undefined ? [h("button", { class: "small", onclick: () => backend.sim.soundStep(1) }, T("demoSound")),
         h("button", { class: "small", onclick: () => backend.sim.drums() }, "DRUMS")] : null)) : null;
   const view = [
     dots,
-    h("h1", { class: "big" }, sg ? sg.name || "S" + String(L.song + 1).padStart(2, "0") : "—"),
+    h("h1", { class: "big" }, sg ? sg.name || T("slotShort") + String(L.song + 1).padStart(2, "0") : "—"),
     h("p", { class: "sub" }, sg ? [partsShown(L) ? `${partName(L.song, L.part)} ${L.part + 1} / ${nParts}` : null, keyLabel(sg), SIG[sg.sig] || ""].filter(Boolean).join(" · ") : ""),
     h("div", { class: "card lyrics" }, secs.length ? secs.map((x) => h("div", { class: "sec" + (x.part === L.part ? " on" : ""), "data-part": x.part ?? "" },
       x.title ? h("div", { class: "st" }, x.title) : null, x.lines.map((l) => h("div", { class: isChordLine(l) ? "ch" : "ly" }, l || "\u00a0"))))
@@ -463,9 +474,9 @@ function viewPerform() {
     h("div", { class: "pfb" }, hold("punch", "PUNCH", L && L.punch), hold("drop", "DROP", L && L.drop)),
     h("p", { class: "hint" }, L ? "PUNCH: " + (PF.PUNCH_NAME[L.punchFx] || "?") : ""),
     h("div", { class: "pfb" }, tap("latch", "LATCH", L && L.latch), v2 ? null : tap("mute", "MUTE", L && L.mute), tap("end", "END", false)),
-    v2 ? h("div", { class: "pfb" }, tap("sndm", "SOUND −", false), tap("sndp", "SOUND +", false)) : null,
+    v2 ? h("div", { class: "pfb" }, tap("sndm", T("pfPrev"), false), tap("sndp", T("pfNext"), false)) : null,
     v2 ? h("div", { class: "pfb" }, tap("stop", "STOP ▶", L.ringing.length > 0), tap("mute", "DRUMS", L.drumsMuted)) : null,
-    missing.length ? h("p", { class: "hint" }, T("pfMissing", { list: missing.map((k) => ({ sndm: "SOUND −", sndp: "SOUND +", stop: "STOP ▶" })[k] || k.toUpperCase()).join(", ") })) : null,
+    missing.length ? h("p", { class: "hint" }, T("pfMissing", { list: missing.map((k) => ({ sndm: T("pfPrev"), sndp: T("pfNext"), stop: "STOP ▶" })[k] || k.toUpperCase()).join(", ") })) : null,
     h("p", { class: "hint" }, T("pfNote")),
   ];
 }
@@ -792,6 +803,7 @@ function helpWhere() {
 async function helpPoll() {
   if (!hp.open || !conn || !conn.ready) return;
   const t = await readScreen(conn);
+  if (t && SCREENS21.has(t) && !w21) { setW21(true); render(); }   // (only 2.1 says these)
   if (t !== hp.screen) { hp.screen = t; if (hp.open && hp.view == null) helpRender(); }
 }
 async function helpOpen(on) {

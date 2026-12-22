@@ -13,7 +13,7 @@
 // The modes follow cuerpo_modes (ratios, levels, PHYS's Q law, the Q held down under a held source); a plucked or struck
 // STRNG is PHYS's string (its loop's losses). Approximated: the modes' levels as magnitudes (no phases), a held source as
 // its harmonics through the modes' band-passes, AIR's click and the breath as a flat floor.
-import { P, FS, clamp, lerp, FREQS, freqX, noteHz, NOTE16_C4, fmtHz, timeMs, esyncMs } from "./gr-core.js?v=c7538cbe";
+import { P, FS, clamp, lerp, FREQS, freqX, noteHz, NOTE16_C4, fmtHz, timeMs, esyncMs } from "./gr-core.js?v=dc79bd64";
 
 const dB = (x) => 20 * Math.log10(Math.max(x, 1e-9));
 const VEL = 100;                                                     // the velocity the pictures play

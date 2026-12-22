@@ -20,7 +20,7 @@ const SMK_FAMILY = /^(SMK-37[ +].*|MKE-P37|STARRYKEY-37.*)$/i;
 const EX_BASE = new URL("../samples/examples/", location.href).href;
 // (Core 7a6c4b8, Jim 2026-12-12) LIVEnPERF's own FM6 voices: into the EMPTY B slots of the FM6 bank (backup object 8), never over one
 const FM6_EX = new URL("../fm6/examples/livenperf-fm6.syx", location.href).href, FM6_ID = "fm6";   // (Core's build: index.json + one slot image per set)
-const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_(9\d\d|567\d{3})$/i;   // LIVEnPERF (or SLOOP on the FM-1) running (1.1: _567XYZ)
+const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_(9\d\d|567\d{3}|568\d{3})$/i;   // LIVEnPERF (or SLOOP on the FM-1) running (1.1: _567XYZ; the Yei Edition: _568XYZ)
 
 const T = {
   en: {
@@ -33,12 +33,12 @@ const T = {
     s1: "1. Find the unit", connect: "Connect", searching: "Looking for the unit…",
     s2: "2. Model", modelHelp: "Read the model on the label under the unit or on its box.",
     s3: "3. Install",
-    go: (v, m) => `Install LIVEnPERF ${v} on the ${m}`, goResume: (m) => `Finish the interrupted update (${m})`,
+    go: (v, m) => `Install LIVEnPERF ${v} on the ${m}`, goResume: (m) => `Finish the interrupted update (${m})`, installed: "Installed",
     assisted: "Not available here yet: on this model, an install cut off halfway cannot be recovered from the browser. Install it only with assistance (see the manual).",
     soon: "only with assistance",
     betaT: "Beta testers wanted: LIVEnPERF is new firmware. Install it, play it, and tell us what you find.",
-    xiaoWarn: (m) => `Keep the ${m} connected until the install finishes. If an install on an SMK-37 is cut off halfway, recovering the keyboard needs the XIAO rescue cable (a Seeed XIAO RP2040, a few dollars): it is recommended to have one.`,
-    resumeWarn: (m) => `Keep the ${m} connected until the install finishes. If it is cut off anyway, switch the keyboard off and on: it comes back in update mode, then press Connect and Install to finish. Last resort, if it does not come back: the XIAO rescue cable.`,
+    xiaoWarn: (m) => `Keep the ${m} connected directly to the computer (no USB hub) until the install finishes. If an install on an SMK-37 is cut off halfway, recovering the keyboard needs the XIAO rescue cable (a Seeed XIAO RP2040, a few dollars): it is recommended to have one.`,
+    resumeWarn: (m) => `Keep the ${m} connected directly to the computer (no USB hub) until the install finishes. If it is cut off anyway, switch the keyboard off and on: it comes back in update mode, then press Connect and Install to finish. Last resort, if it does not come back: the XIAO rescue cable.`,
     fm1Beta: "FM-1: beta. Versions 1.1 and 1.2 have been tested on the SMK-37 Pro and Elite, not yet on a real FM-1. Back up your setup with the editor before updating, and tell us how it goes.",
     fm1NormalNote: "FM-1: this is the normal 1.0 build, not a -test one (the -test does not fit on the FM-1 yet). It has no battery log.",
     v14Note: "1.4 stores songs and USER sounds in a new format: they are converted the first time the unit starts. Going back to 1.3 or earlier afterwards leaves the songs and USER sounds empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
@@ -46,6 +46,8 @@ const T = {
     v141Note: "1.4.1 stores songs as references to their sounds, in a new format: they are converted the first time the unit starts. Going back to 1.4 or an earlier version afterwards loses them: 1.4 erases, as soon as it starts and without asking, the 27 songs and the USER sounds past U336 (FM-1) or U504 (SMK-37); 1.3 and earlier show the songs empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     olderPkg: (cur, pkg) => `The unit has ${cur}, newer than this package (${pkg}). Installing an older version can erase songs and USER sounds when the unit starts (1.4 over 1.4.1 erases all 27 songs). Save a full backup with the editor (Backup tab) first.`,
     olderAck: "I have a backup, or I accept losing the songs and USER sounds.",
+    famSwitch: (cur, pkg) => `The unit runs ${cur}. This package is ${pkg}: it replaces it, and ${cur}'s songs, USER presets and settings in that area are erased. Back them up first (the editor's Backup tab).`,
+    famAck: "I have a backup, or I accept losing that data.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
@@ -119,12 +121,12 @@ const T = {
     s1: "1. Buscar el equipo", connect: "Conectar", searching: "Buscando el equipo…",
     s2: "2. Modelo", modelHelp: "Lee el modelo en la etiqueta de abajo del equipo o en su caja.",
     s3: "3. Instalar",
-    go: (v, m) => `Instalar LIVEnPERF ${v} en el ${m}`, goResume: (m) => `Terminar la actualización interrumpida (${m})`,
+    go: (v, m) => `Instalar LIVEnPERF ${v} en el ${m}`, goResume: (m) => `Terminar la actualización interrumpida (${m})`, installed: "Instalado",
     assisted: "Todavía no disponible aquí: en este modelo, una instalación cortada a medias no se puede recuperar desde el navegador. Instálalo solo con asistencia (ver el manual).",
     soon: "solo con asistencia",
     betaT: "Se buscan beta testers: LIVEnPERF es un firmware nuevo. Instálalo, tócalo y cuéntanos lo que encuentres.",
-    xiaoWarn: (m) => `Mantén el ${m} conectado hasta que termine la instalación. Si una instalación en un SMK-37 se corta a medias, recuperar el teclado requiere el cable de rescate XIAO (una Seeed XIAO RP2040, de pocos dólares): se recomienda tener uno.`,
-    resumeWarn: (m) => `Mantén el ${m} conectado hasta que termine la instalación. Si aun así se corta, apaga y enciende el teclado: vuelve en modo de actualización; presiona Conectar e Instalar para terminar. Último recurso, si no vuelve: el cable de rescate XIAO.`,
+    xiaoWarn: (m) => `Mantén el ${m} conectado directo al computador (sin hub USB) hasta que termine la instalación. Si una instalación en un SMK-37 se corta a medias, recuperar el teclado requiere el cable de rescate XIAO (una Seeed XIAO RP2040, de pocos dólares): se recomienda tener uno.`,
+    resumeWarn: (m) => `Mantén el ${m} conectado directo al computador (sin hub USB) hasta que termine la instalación. Si aun así se corta, apaga y enciende el teclado: vuelve en modo de actualización; presiona Conectar e Instalar para terminar. Último recurso, si no vuelve: el cable de rescate XIAO.`,
     fm1Beta: "FM-1: beta. Las versiones 1.1 y 1.2 se probaron en el SMK-37 Pro y Elite, pero aún no en un FM-1 real. Respalda tu configuración con el editor antes de actualizar y cuéntanos cómo te va.",
     fm1NormalNote: "FM-1: esta es la versión 1.0 normal, no una -test (la -test aún no cabe en el FM-1). No lleva registro de batería.",
     v14Note: "La 1.4 guarda las canciones y los sonidos USER en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.3 o anterior deja las canciones y los sonidos USER vacíos. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
@@ -132,6 +134,8 @@ const T = {
     v141Note: "La 1.4.1 guarda las canciones como referencias a sus sonidos, en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.4 o a una versión anterior las pierde: la 1.4 borra, apenas arranca y sin preguntar, las 27 canciones y los sonidos USER sobre U336 (FM-1) o U504 (SMK-37); la 1.3 y anteriores muestran las canciones vacías. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     olderPkg: (cur, pkg) => `El equipo tiene ${cur}, más nueva que este paquete (${pkg}). Instalar una versión anterior puede borrar canciones y sonidos USER al arrancar (la 1.4 sobre la 1.4.1 borra las 27 canciones). Guarda antes un respaldo completo con el editor (pestaña Respaldo).`,
     olderAck: "Tengo un respaldo, o acepto perder las canciones y los sonidos USER.",
+    famSwitch: (cur, pkg) => `El equipo tiene ${cur}. Este paquete es ${pkg}: lo reemplaza, y las canciones, los presets USER y los ajustes de ${cur} en esa zona se borran. Haz antes un respaldo (pestaña Respaldo del editor).`,
+    famAck: "Tengo un respaldo, o acepto perder esos datos.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
@@ -203,7 +207,7 @@ const t = (k, ...a) => { const v = T[lang][k] ?? T.en[k]; return typeof v === "f
 let manifest = null, access = null, up = null;
 let dev = null;          // { text, model, loader } of the unit found
 let chosen = null;       // "fm1" | "pro" | "elite"
-let writing = false, wakeLock = null, blocked = false;
+let writing = false, wakeLock = null, blocked = false, finished = false;   // finished: this unit's install (and examples) ended, nothing left to press
 let lastStatus = null, lastResult = null;
 let exIndex = null, exWant = null, lastEx = null;   // the example sets (index.json), the ids ticked, the last outcome   // [key, args] to re-render on a language change
 
@@ -263,9 +267,12 @@ function devKind() {
 
 // (Auditor 1.4.1, P1) the version an identity names, as a number to compare (_567XYZ = X.Y.Z; _9XY = 0.X.Y), or -1
 function verNum(text) {
-  const m = /_(?:567(\d)(\d)(\d)|9(\d)(\d))$/.exec(text || "");
+  const m = /_(?:56[78](\d)(\d)(\d)|9(\d)(\d))$/.exec(text || "");
   return !m ? -1 : m[1] ? +m[1] * 100 + +m[2] * 10 + +m[3] : +m[4] * 10 + +m[5];
 }
+// the edition an identity belongs to: 567 LIVEnPERF, 568 the LIVEnPERF Yei Edition (their version numbers are not comparable), or null
+const famOf = (text) => { const m = /_(56[78])\d{3}$/.exec(text || ""); return m ? m[1] : null; };
+const famName = (f) => (f === "568" ? "LIVEnPERF Yei Edition" : "LIVEnPERF");
 const verText = (text) => { const n = verNum(text); return n < 0 ? text : `${Math.floor(n / 100)}.${Math.floor(n / 10) % 10}.${n % 10}`; };
 
 function renderFound() {
@@ -295,7 +302,7 @@ function renderModels() {
     const r = document.createElement("input");
     r.type = "radio"; r.name = "model"; r.value = key; r.checked = chosen === key;
     r.disabled = writing || installing || !dev || devKind() === "foreign" || (fixed && fixed !== key);
-    r.onchange = () => { chosen = key; $("other").checked = false; $("ack").checked = false; check(); };
+    r.onchange = () => { finished = false; chosen = key; $("other").checked = false; $("ack").checked = false; check(); };
     lab.append(r, document.createTextNode(m.name));
     if (!m.enabled) { const s = document.createElement("small"); s.textContent = t("soon"); lab.append(s); }
     if (r.disabled) lab.classList.add("dis");
@@ -331,8 +338,10 @@ function check() {
   if (!why && m && !m.enabled) { why = t("assisted"); warn = true; }
   const wb = $("warnBox");
   // an older package than the unit's firmware: said, and ticked before it goes on (it can erase songs and USER sounds)
-  const older = why === null && m && m.enabled && k === "ours" && m.product && verNum(dev.text) > verNum(m.product) && verNum(m.product) >= 0;
-  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || m.note || older));
+  const fd = dev && famOf(dev.text), fp = m && famOf(m.product);
+  const switched = why === null && m && m.enabled && k === "ours" && fd && fp && fd !== fp;   // (the other edition: not an older or newer version)
+  const older = why === null && m && m.enabled && k === "ours" && m.product && !switched && verNum(dev.text) > verNum(m.product) && verNum(m.product) >= 0;
+  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || m.note || older || switched));
   $("warnLink").hidden = !m || !m.warn;
   if (!wb.hidden && !m.warn) {                 // a note for this version only (packages.json "note": a key of T)
     $("ack").closest("label").hidden = true;
@@ -345,6 +354,13 @@ function check() {
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");
     if (must && !$("ack").checked) why = "";
+  }
+  if (switched) {
+    $("ack").closest("label").hidden = false;
+    const was = $("warnT").textContent;
+    $("warnT").textContent = t("famSwitch", famName(fd), famName(fp)) + (was ? "\n\n" + was : "");
+    $("ackT").textContent = t("famAck");
+    if (!$("ack").checked) why = "";
   }
   if (older) {
     $("ack").closest("label").hidden = false;
@@ -359,9 +375,9 @@ function check() {
   const ready = dev && m && why === null && !blocked;
   $("step2").classList.toggle("off", !dev);
   $("step3").classList.toggle("off", !ready);
-  go.disabled = !ready || writing || installing;
+  go.disabled = !ready || writing || installing || finished;
   renderEx();
-  go.textContent = m ? (k === "loader" ? t("goResume", m.name) : t("go", manifest.version, m.name)) : t("go", manifest ? manifest.version : "", "…");
+  go.textContent = finished ? t("installed") : m ? (k === "loader" ? t("goResume", m.name) : t("go", manifest.version, m.name)) : t("go", manifest ? manifest.version : "", "…");
   return ready;
 }
 
@@ -370,7 +386,7 @@ async function connect() {
   $("connect").disabled = true;
   showResult(null); setStatus(null); bar(0);
   const before = dev && { text: dev.text, chosen, other: $("other").checked, ack: $("ack").checked };
-  dev = null; chosen = null; $("other").checked = false; $("ack").checked = false;
+  finished = false; dev = null; chosen = null; $("other").checked = false; $("ack").checked = false;
   $("found").hidden = false; $("found").className = "msg"; $("found").textContent = t("searching");
   try {
     if (!access) {
@@ -478,6 +494,7 @@ async function install1() {
     setStatus(null);
     lock(false);
     showResult("ok", exSets.length || fm6 ? "doneEx" : "done", got);
+    finished = !(exSets.length || fm6);
     dev = { text: got, model: modelOf(got), loader: false };
     { const k = keyOf(modelOf(got)); if (k) chosen = k; }   // (QW-I3: the other models are not offered for a unit that now runs this one)
     renderFound(); renderModels();
@@ -596,6 +613,9 @@ async function exUpload(sets, fm6 = false) {
     const all = res.every((q) => q.why === "ok" || q.why === "there") && (!f6 || f6.ok);
     bar(100);
     showEx({ kind: all ? "ok" : "warn", lines, end: all ? "exUnplug" : "exLater" });
+    showResult("ok", "done", dev.text);                         // the one final message: the "keep it connected" line is replaced
+    finished = true;
+    check();
   } catch (_) {
     showEx({ msg: "exNoUnit" });
   } finally {
@@ -615,7 +635,10 @@ $("ack").onchange = check;
 $("exOn").onchange = renderEx;
 
 (async () => {
-  try { manifest = await (await fetch("packages.json", { cache: "no-cache" })).json(); } catch (_) { manifest = null; }
+  // (2.3.2, QA M-3) manifest.json, not packages.json: a page still cached from 2.3.1 or before (GitHub Pages keeps
+  // index.html ~10 min) reads packages.json, where the FM-1 is off (publish.sh): its loader check does not know the
+  // FM-1 2.3.2 loader's name (ota-FM-1_567232) and would stop half way
+  try { manifest = await (await fetch("manifest.json", { cache: "no-cache" })).json(); } catch (_) { manifest = null; }
   try {                                                        // (no index yet: no example samples offered)
     exIndex = await EX.fetchIndex(EX_BASE);
     exWant = new Set(EX.forBoard(exIndex, 0).concat(EX.forBoard(exIndex, 1)).filter((x) => EX.DEFAULT_ON.includes(x.name)).map((x) => x.id));

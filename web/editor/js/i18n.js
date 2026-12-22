@@ -10,6 +10,7 @@ export const STR = {
     notConnected: "Not connected", connectedTo: "Connected: {name}", fromFile: "From a file", demoNote: "Demo: a simulated FM-1 with a sample set. Nothing leaves this page.",
     noMidi: "This browser has no Web MIDI, so it cannot talk to the FM-1. Use Chrome or Edge on a computer, or Chrome on Android. Safari, iPhone and iPad do not have it. You can still try the Demo and work with files.",
     denied: "MIDI access was refused. Allow MIDI (with SysEx) for this site in the browser settings and try again.",
+    yeiUnit: "This unit runs the LIVEnPERF Yei Edition. Use its own editor: /yei/editor/ (the Yei installer can also return it to LIVEnPERF).",
     noDevice: "No FM-1 answered. Check the USB cable, that the FM-1 is on and runs LIVEnPERF, and close other apps that use its MIDI port.",
     firmwareOld: "This FM-1 runs firmware without the editor door (LIVEnPERF 0.5 or later is needed). Update the firmware.",
     editorOld: "The FM-1 has a newer firmware than this editor knows. Reload this page to update the editor.",
@@ -53,6 +54,7 @@ export const STR = {
     notConnected: "Sin conexión", connectedTo: "Conectado: {name}", fromFile: "Desde un archivo", demoNote: "Demo: un FM-1 simulado con un set de ejemplo. Nada sale de esta página.",
     noMidi: "Este navegador no tiene Web MIDI y no puede hablar con el FM-1. Usa Chrome o Edge en un computador, o Chrome en Android. Safari, iPhone y iPad no lo tienen. Igual puedes probar la Demo y trabajar con archivos.",
     denied: "Se rechazó el acceso MIDI. Permite MIDI (con SysEx) para este sitio en la configuración del navegador y vuelve a intentar.",
+    yeiUnit: "Este equipo tiene la LIVEnPERF Yei Edition. Usa su propio editor: /yei/editor/ (el instalador de la Yei también puede devolverlo a LIVEnPERF).",
     noDevice: "Ningún FM-1 respondió. Revisa el cable USB, que el FM-1 esté encendido con LIVEnPERF y cierra otras apps que usen su puerto MIDI.",
     firmwareOld: "Este FM-1 tiene un firmware sin la puerta del editor (se necesita LIVEnPERF 0.5 o superior). Actualiza el firmware.",
     editorOld: "El FM-1 tiene un firmware más nuevo que este editor. Recarga la página para actualizar el editor.",
@@ -122,8 +124,8 @@ Object.assign(STR.en, {
   rsChoose: "Choose a backup file", rsFile: "{name} · made {date} · {n} memory blocks", rsSetOnly: "This file has the set and the songs only (made with Save file).",
   gSongs: "Songs and setlist (parts, grooves, pedals, MIDI channels, the remote's map)",
   gSounds: "Sounds: user presets, FM6 bank, SYN kits, LIBRARY favourites", gSamples: "Samples USR1-USR3 (the slowest: can take minutes)",
-  gProjects: "SLOOP projects A-D", gGlobal: "This unit's settings: panel calibration, colours, MIDI LEARN, theme",
-  rsGlobalNote: "Leave the settings off when moving to another FM-1: the panel calibration belongs to each unit.",
+  gProjects: "SLOOP projects A-D", gGlobal: "This unit's settings: CLICK, TUNE, DUCK, key velocity, MIDI LEARN, colours, theme (and, in a backup made before 2.3, the panel calibration)",
+  rsGlobalNote: "A backup made on a 2.3 unit keeps this unit's panel calibration when the settings come back. With an older backup, leave the settings off when moving to another FM-1: its panel calibration belongs to each unit.",
   rsNone: "not in this file", rsEmpty: "empty", rsBtn: "Restore",
   rsConfirm: "Replace on the FM-1: {list}? This cannot be undone. If unsure, make a backup of the FM-1 first.",
   rsDirty: "The editor's changes not sent will be lost.", rsRunning: "Restoring... keep the FM-1 connected and stopped.",
@@ -167,8 +169,8 @@ Object.assign(STR.es, {
   rsChoose: "Elegir archivo de respaldo", rsFile: "{name} · hecho {date} · {n} bloques de memoria", rsSetOnly: "Este archivo tiene solo el set y las canciones (hecho con Guardar archivo).",
   gSongs: "Canciones y setlist (partes, grooves, pedalera, canales MIDI, mapa del remoto)",
   gSounds: "Sonidos: presets de usuario, banco FM6, kits SYN, favoritos de LIBRARY", gSamples: "Samples USR1-USR3 (lo más lento: puede tardar minutos)",
-  gProjects: "Proyectos SLOOP A-D", gGlobal: "Ajustes de este equipo: calibración del panel, colores, MIDI LEARN, tema",
-  rsGlobalNote: "Deja los ajustes sin marcar al pasar a otro FM-1: la calibración del panel es de cada equipo.",
+  gProjects: "Proyectos SLOOP A-D", gGlobal: "Ajustes de este equipo: CLICK, TUNE, DUCK, velocidad de teclas, MIDI LEARN, colores, tema (y, en un respaldo hecho antes de la 2.3, la calibración del panel)",
+  rsGlobalNote: "Un respaldo hecho en un equipo 2.3 conserva la calibración del panel de este equipo al volver los ajustes. Con un respaldo anterior, deja los ajustes sin marcar al pasar a otro FM-1: su calibración del panel es de cada equipo.",
   rsNone: "no está en este archivo", rsEmpty: "vacío", rsBtn: "Restaurar",
   rsConfirm: "¿Reemplazar en el FM-1: {list}? No se puede deshacer. Si tienes dudas, respalda antes el FM-1.",
   rsDirty: "Se perderán los cambios del editor que no enviaste.", rsRunning: "Restaurando... mantén el FM-1 conectado y detenido.",
@@ -899,7 +901,24 @@ Object.assign(STR.en, { "quant$20": "QUANT (a song asked for while playing comes
 Object.assign(STR.es, { "quant$20": "QUANT (la canción pedida mientras suena entra en el compás)" });
 Object.assign(STR.en, { noAnswer: "The unit did not answer (command {n}). Check the USB cable and that no other program (a DAW, another browser tab) is using the unit's MIDI port, then press Read to check what reached it." });
 Object.assign(STR.es, { noAnswer: "El equipo no respondió (comando {n}). Revisa el cable USB y que ningún otro programa (un DAW u otra pestaña del navegador) esté usando el puerto MIDI del equipo; luego pulsa Leer para ver qué llegó." });
-Object.assign(STR.en, { patOn5: "This place plays the pattern with the song's own arpeggiator (MODE PAT). Pick the pattern below.", patOff5: "MODE PAT is off for this place: a pattern is stored but does not sound until it is on." });
-Object.assign(STR.es, { patOn5: "Este lugar toca el patrón con el arpegiador propio de la canción (MODE PAT). Elige el patrón abajo.", patOff5: "MODE PAT está apagado en este lugar: el patrón queda guardado pero no suena hasta encenderlo." });
+Object.assign(STR.en, { armPatSong: "Shown as PAT because this place is MODE PAT in the song. The sound's own ARP MODE is not changed.", armPatSongS: "PAT: from the song", patOn5: "This place plays the pattern with the song's own arpeggiator (MODE PAT). Pick the pattern below.", patOff5: "MODE PAT is off for this place: a pattern is stored but does not sound until it is on." });
+Object.assign(STR.es, { armPatSong: "Se muestra PAT porque este lugar está en MODE PAT en la canción. El ARP MODE propio del sonido no cambia.", armPatSongS: "PAT: de la canción", patOn5: "Este lugar toca el patrón con el arpegiador propio de la canción (MODE PAT). Elige el patrón abajo.", patOff5: "MODE PAT está apagado en este lugar: el patrón queda guardado pero no suena hasta encenderlo." });
 Object.assign(STR.en, { sendSoundOpen: "Close the sound editor before sending: the unit reloads the song and the open sound would change under your edits." });
 Object.assign(STR.es, { sendSoundOpen: "Cierra el editor de sonido antes de enviar: el equipo recarga la canción y el sonido abierto cambiaría bajo tus ediciones." });
+// 0.31.5 (QA 0.31.0 leftovers)
+Object.assign(STR.en, {
+  v5NoArpPat: "Only 7 sounds of a song can use MODE PAT: the pattern is kept, but this place plays it only once MODE PAT is on (turn it off on another sound first).",
+  patOff5n: "MODE PAT is off for this place. Pick a pattern below and it turns on.",
+  grooveGrid: "Groove {n} grid",
+  noAnsDo: "The unit did not answer (command {n}: {w}). Check the USB cable and that no other program (a DAW, another browser tab) is using the unit's MIDI port, then press Read to check what reached it.",
+  noAnsW1: "reading the unit's information", noAnsW34: "listing what the unit holds", noAnsW36: "writing a song or bank", noAnsW31: "changing a sound parameter", noAnsW29: "reading a sound",
+  sedWaitSend: "Sending to the unit: your sound changes wait for it and go right after.",
+});
+Object.assign(STR.es, {
+  v5NoArpPat: "Solo 7 sonidos de una canción pueden usar MODE PAT: el patrón queda guardado, pero este lugar lo toca solo cuando MODE PAT esté encendido (apágalo antes en otro sonido).",
+  patOff5n: "MODE PAT está apagado en este lugar. Elige un patrón abajo y se enciende.",
+  grooveGrid: "Cuadrícula del Groove {n}",
+  noAnsDo: "El equipo no respondió (comando {n}: {w}). Revisa el cable USB y que ningún otro programa (un DAW u otra pestaña del navegador) esté usando el puerto MIDI del equipo; luego pulsa Leer para ver qué llegó.",
+  noAnsW1: "leyendo la información del equipo", noAnsW34: "listando lo que guarda el equipo", noAnsW36: "escribiendo una canción o un banco", noAnsW31: "cambiando un parámetro del sonido", noAnsW29: "leyendo un sonido",
+  sedWaitSend: "Enviando al equipo: tus cambios del sonido esperan y salen justo después.",
+});
