@@ -120,6 +120,8 @@ not loaded. Every address and length it gives is checked.
             On the board its DIR is /data/vibe: LIVEnPERF's files are in another one.
   Time      a block of sound that takes 0.5 s, any other call 3 s, the start 20 s: stopped (LNP_WASM_SLOW=N: N times that).
   Sound     NaN and infinity are silence.
+  Memory    the limit counts its compiled code too: with 490 MB (a 1 GB unit) 4 MB of its code compile and 8 do not, with
+            768 MB 8 do and 15 do not. What the authors give is far under that (OBERVAVE, 847 KB, runs with 100 MB).
 How it ends (exit code): 0 asked to; 70 the firmware broke or does not run here (the log says why: a trap and where, a call
 that never came back, what it imports, more than 120 s to compile, more memory than 768 MB or half the unit's); 75 it asked for
 a restart; 76 the power button; 77 back to LIVEnPERF: HOME held 1 s, SHIFT + HOME, the top left corner of the screen held 2 s,

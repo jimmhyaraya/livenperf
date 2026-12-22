@@ -93,7 +93,7 @@ X
 python3 - "$O" <<'P'
 import sys, zipfile, os
 o = sys.argv[1]; w = b'\0asm\1\0\0\0' + os.urandom(20000)
-for n, f in (('zip', 'b.wasm'), ('sub.zip', 'A-1.0/inside.wasm')):
+for n, f in (('zip', 'b.wasm'), ('sub.zip', 'My Synth 1.0/Inside.wasm')):
     with zipfile.ZipFile(o + '/' + n, 'w', zipfile.ZIP_DEFLATED) as z: z.writestr(f, w)
 b = bytearray(open(o + '/zip', 'rb').read()); b[9000] ^= 255; open(o + '/zip', 'wb').write(b)
 P

@@ -48,6 +48,8 @@ run "$B" 3 "500 sysex $S" "600 midi bf 59 41" "700 midi bf 59 41" "1500 midi 90 
 pk() { run "$B" 3 "1500 midi 90 3c 64"; sed -n 's/.*peak \([0-9.]*\).*/\1/p' "$O/log"; }   # (it starts at LIVEnPERF's MASTER)
 X="--fast --no-rt"; p1="$(pk)"; printf '\100' > "$O/master"; export LNP_MASTER="$O/master"; p2="$(pk)"; unset LNP_MASTER
 awk "BEGIN { exit !($p2 > $p1 * 0.2 && $p2 < $p1 * 0.3) }" || fail "at half MASTER: $p2, at all of it $p1"
+export LNP_MASTER="$O/none"; p2="$(pk)"; unset LNP_MASTER   # (never moved: 87 of 127, LIVEnPERF's 700 of 1023)
+awk "BEGIN { exit !($p2 > $p1 * 0.4 && $p2 < $p1 * 0.75) }" || fail "with no master.cfg: $p2, at all of it $p1"
 run "$B" 5 "1000 down 20 20" "2000 move 30 25"; [ $rc = 77 ] && has "^lnp-host: 3\.0 s" || fail "its corner held: exit $rc"
 run "$B" 5 "1000 down 20 20" "2000 up 20 20" "2100 down 200 20" ; [ $rc = 0 ] || fail "its corner tapped: exit $rc"
 run "$B" 5 "1000 down 20 20" "2000 move 120 25"; [ $rc = 0 ] || fail "slid out of its corner: exit $rc"

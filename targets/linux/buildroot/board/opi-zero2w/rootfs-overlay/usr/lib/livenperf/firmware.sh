@@ -43,7 +43,7 @@ fw_take() {
 	rm -f "$2.e"
 	case "$1" in
 	*.[zZ][iI][pP])
-		z="$(unzip -l "$1" 2>/dev/null | awk '{print $1, $NF}' | grep '^[0-9]* \([A-Za-z0-9_][A-Za-z0-9_.-]*/\)*[a-z0-9_][a-z0-9_-]*\.wasm$' | head -n 1)"
+		z="$(unzip -l "$1" 2>/dev/null | sed -n 's/^ *\([0-9][0-9]*\)  *[0-9-]*  *[0-9:]*  *\(\([A-Za-z0-9_][^][*?\\]*\/\)*[A-Za-z0-9_][^][*?\\/]*\.[wW][aA][sS][mM]\)$/\1 \2/p' | head -n 1)"
 		n="${z#* }"; s="${z%% *}"
 		[ "$z" ] || { fw_bad="NO FIRMWARE IN A .ZIP"; return 1; }
 		[ "$s" -le 16777216 ] || { fw_bad="OVER 16 MB"; return 1; }

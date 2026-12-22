@@ -615,7 +615,11 @@ static void tamed(void)
     if (all / 2 < most)
         most = all / 2;
     r.rlim_cur = r.rlim_max = most;
+#ifndef __SANITIZE_THREAD__                           /* (a sanitizer's shadow memory is far past it) */
     setrlimit(RLIMIT_DATA, &r);
+#else
+    (void)r;
+#endif
 }
 static int fw_open1(const char *path, const char *cache, int workers)
 {

@@ -1627,13 +1627,13 @@ static void fwc_out(void *u, const uint8_t *b, int n)
     midi_out_count++;
 }
 /* the volume (the controller's MASTER knob) starts where LIVEnPERF's MASTER was left ($LNP_MASTER, its master.cfg: 1-127,
- * nothing: all of it), each time: never louder than the unit was */
+ * no such file: where a LIVEnPERF never touched stands, 700 of 1023; no $LNP_MASTER: all of it), each time */
 static void fwc_open(void)
 {
     const char *p = getenv("LNP_MASTER");
-    uint8_t v = 0;
-    if (!p || read_at(p, 0, &v, 1) != 1 || v < 1 || v > 127)
-        v = 127;
+    uint8_t v = 127;
+    if (p && (read_at(p, 0, &v, 1) != 1 || v < 1 || v > 127))
+        v = 87;
     fwc.ev = fwc_ev, fwc.out = fwc_out, fwc.id = opt.id, fwc.vol = (float)(v - 1) / 126.0f;
     FWC_VOL_SET(fwc.vol);
 }
