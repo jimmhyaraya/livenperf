@@ -2,7 +2,7 @@
 // The user drum kits' page (2.5; UX Expert, ux/2.5/kits-web-es.txt; the model is store.js / kits.js). Everything is changed in the
 // working copy and goes to the unit with Send; what is not sent shows on the drum, the kit, the list and the bar below.
 import { KITS, KIT_NAMES, DRUM_LIM, kitSlots, kitName, kitDrum, kitWithDrum, kitWithName, kitShown, newKit } from "./kits.js";
-import { DRUM_LANE, cleanName } from "./format.js";
+import { DRUM_LANE, LNP, SONG5, cleanName, decodeBank } from "./format.js";
 import { hearDrum } from "./kithear.js";
 
 // c: {h, T, st, render, header, say, pHelp, slotLabel, send, busy, dev, version}
@@ -160,7 +160,11 @@ export function kitsPage(c) {
     // what Send asks before it writes, once: moved (the unit changed since it was read) first, then each kit and each bank
     askSend(moved, fell = []) {
       const ks = now(), D = st.kitsChanged(), kits = D.map((i) => { const n = users(i).length; return `${named(i, ks[i] || base(i))}: ${T(!ks[i] ? "ktDel" : !base(i) ? "ktAdd" : replaced.has(i) ? "ktRep" : "ktChg")}` + (n ? ", " + nBanks(n) : ""); });
-      const banks = D.length ? st.songsChanged().filter((s) => !fell.some((f) => f.slot === s.slot)).map((s) => { const at = st.songAt(s.slot), d = st.base.get(at.id), was = d ? d[at.i * at.size + 208] : -1; return was !== s.v5.dkit && was >= KITS.K0 && s.v5.dkit >= KITS.FAC0 && s.v5.dkit < KITS.FAC0 + KITS.NFAC ? T("ktGoes", { b: songNm(s), o: KIT_NAMES[s.v5.dkit - KITS.FAC0] }) : songNm(s); }) : [];
+      const banks = D.length ? st.songsChanged().filter((s) => !fell.some((f) => f.slot === s.slot)).map((s) => {
+        const at = st.songAt(s.slot), d = st.base.get(at.id), rec = d && d.subarray(at.i * at.size, (at.i + 1) * at.size), to = s.v5 ? s.v5.dkit - KITS.FAC0 : -1;
+        if (!s.used) return T("ktGone", { b: (rec && decodeBank(d, at.id - LNP.OBJ_SONG0, st.lay)[at.i].name) || c.slotLabel(s.slot) });   // (erased here: it has no drums, and its name is the unit's)
+        return rec && rec[SONG5.dkit] >= KITS.K0 && to >= 0 && to < KITS.NFAC ? T("ktGoes", { b: songNm(s), o: KIT_NAMES[to] }) : songNm(s);
+      }) : [];
       return ask(T("ktSendT"), [moved ? h("p", { class: "moved" }, T("ktMoved")) : "", ul(kits.concat(banks, fell.map((f) => T("ktFell", { b: f.name || c.slotLabel(f.slot), o: KIT_NAMES[f.origin], k: "K" + (f.place + 1) })))) || "", D.length ? h("p", { class: "note" }, T("ktSendP")) : ""],
         [...(moved ? [["read", T("ktReadAgain")]] : []), ["send", T("ktSendOk"), moved ? "kill" : "primary"]], moved);
     },
