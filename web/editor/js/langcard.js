@@ -84,7 +84,7 @@ export function langCard(c) {
     const all = offered(), x = own ? null : all.find((y) => y.code === pick), l = info.state === 1 ? nameOf(info.code) : "", old = info.state === 1 && info.madeFor !== info.texts;
     const newer = old && all.some((y) => y.code === info.code && y.texts === hex(info.texts));
     const inp = h("input", { type: "file", accept: ".lnplang", hidden: true, onchange: (e) => open(e.target.files[0]) });
-    return h("section", { class: "card", id: "langcard" }, h("h2", {}, T("lgTitle"), helpIcon("glo.lang", { h, T, name: T("lgTitle") })), h("p", { class: "note" }, T("lgIntro")),
+    return h("section", { class: "card", id: "langcard" }, h("h2", {}, T("lgTitle"), helpIcon("glo.lang", { h, T, name: T("lgTitle") })), h("p", { class: "note" }, T("lgIntro", c.smk() ? { g: "GLOBE", s: "K2" } : { g: "GLO", s: "SELECT" })),
       h("p", { class: info.state === 2 ? "banner warn" : "" }, h("b", {}, info.state === 2 ? T("lgBad") : info.state ? T(info.chosen ? "lgOn" : "lgOff", { l }) : T("lgNone"))),
       old ? h("p", { class: "banner warn" }, T(newer ? "lgOther" : "lgOtherNone")) : null,
       listBad ? h("p", { class: "banner err" }, T("lgNoList"), " ", h("button", { class: "small", onclick: loadList }, T("lgReload"))) : null,

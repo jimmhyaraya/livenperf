@@ -7,14 +7,14 @@
 // Rules: only into an empty slot; a set already on the unit is not written again; nothing is replaced here
 // (the person frees a slot in Library first). Used by the editor's Library and by the web installer.
 
-import { CMD, req, parse, smpWrite } from "./proto.js?v=4226ffc4";
+import { CMD, req, parse, smpWrite } from "./proto.js?v=e56c212f";
 
 export const DEFAULT_ON = ["PIANO"];                   // (PO: the set Jim's 16 songs use: first and ticked)
 
 export const boardKey = (board) => (board === 1 ? "smk" : "fm1");
 
 // the sets this unit can take, PIANO first, then the index's order
-// (Core's index: "slots" per board as USR numbers, {fm1: [1,2,3], smk: [1]}; here as slot indexes 0.. for this board)
+// (Core's index: "slots" per board as USR numbers, {fm1: [1,2,3], smk: [1, 2]}; here as slot indexes 0.. for this board)
 export function forBoard(index, board) {
   const key = boardKey(board);
   const list = (Array.isArray(index) ? index : (index && index.sets) || []).filter((x) => !x.boards || x.boards.includes(key))
