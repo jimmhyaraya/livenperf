@@ -233,6 +233,10 @@ run "LIVEnPERF 2.4: no click in a note repeated, a preset's tails, INSERT CHOR, 
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_voz25_${b%%:*}" tests/lnp_voz25_test.c -lm
     run "LIVEnPERF 2.5 (${b%%:*}): OPS4's INDEX, POLYMOD's DC, WHEEL's click in a voice given up, VOICE's TALK / VOWL jumps" "$OUT/lnp_voz25_${b%%:*}"
+run "LIVEnPERF 2.4: no click in a note repeated, a preset's tails, INSERT CHOR, PUNCH's LOOP, REWIND, ECHO, FREEZE" "$OUT/lnp_snd24_test"
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_fx25_${b%%:*}" tests/lnp_fx25_test.c -lm
+    run "LIVEnPERF 2.5: no click in LOWCUT, MONO, INSERT's knobs, MUTE, a hot FILTER, PUNCH ECHO as the BPM moves, an effect after a loop (${b%%:*})" "$OUT/lnp_fx25_${b%%:*}"
 done
 $CC -O1 -w -fsanitize=signed-integer-overflow -fno-sanitize-recover=all -Ibuild/gen -Ifirmware/src -Ifirmware/hal \
     -o "$OUT/lnp_ovf24_test" tests/lnp_ovf24_test.c -lm
