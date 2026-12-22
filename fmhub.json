@@ -18,6 +18,7 @@
   "verify": "hub-fc7f4672",
   "smk37": {
     "what": "The same firmware on the SMK-37 Pro and Elite: 16 pads in four modes (sounds, songs and tracks, stage gestures, play), pressure, two banks of assignable faders, key velocity per engine, and a footswitch for the next song.",
+    "image": "docs/home/fmhub.png",
     "install": "https://livenperf.jimmhy.band/install/",
     "guide": "https://livenperf.jimmhy.band/"
   }
