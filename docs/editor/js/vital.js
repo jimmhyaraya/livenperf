@@ -6,8 +6,8 @@
 // 6 comb 7 phaser; portamento 2^x seconds (-10 = off); oscillator transpose in semitones, tune -1..1 semitone;
 // modulation amounts -1..1 of the destination's range (cutoff: 8..136, 128 semitones). Each oscillator's wavetable
 // is read: one plain frame is named by its shape (sine, triangle, square, saw); the rest is a wavetable.
-import { buildSound } from "./synthmap.js?v=01d03973";
-import { helmName } from "./helm.js?v=01d03973";
+import { buildSound } from "./synthmap.js?v=4226ffc4";
+import { helmName } from "./helm.js?v=4226ffc4";
 
 export function parseVital(text) {
   const d = JSON.parse(typeof text === "string" ? text : new TextDecoder().decode(text));

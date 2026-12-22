@@ -13,7 +13,7 @@ import { playPanel } from "./play.js";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
 import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
-import { KITS, kitSlots, kitLabel, isUserKit } from "./kits.js";
+import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js";
 import { USER_KINDS } from "./soundfile.js";
 import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js";
 import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js";
@@ -47,7 +47,7 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.37.13";
+export const EDITOR_VERSION = "0.37.14";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1220,22 +1220,18 @@ function copyNow5(s) {
 }
 // the drums are the song's own: kit, level, pan, mute (dp) and the groove of part 1 (the setlist object's scene 1: dg = groove + 1)
 // (2.5) the user kits K1..K16 are kits 47..62: by their own names (object 100), the free places not offered
-const nKits = () => (st.kits ? KITS.K0 + KITS.N : 46);
-function kitOpts(names, cur) {
-  const us = st.kits ? kitSlots(st.kits) : [], out = names.slice(0, st.kits ? KITS.K0 : names.length).map((n, i) => [i, n || `${T("v5Kit")} ${i + 1}`]);
-  us.forEach((k, i) => { if (k) out.push([KITS.K0 + i, kitLabel(i, k)]); });
-  if (!out.some(([i]) => i === cur)) out.push([cur, userKitNm(cur) || `${T("v5Kit")} ${cur + 1}`]);
+// (the names are the firmware's own list, the same since 2.0: a unit does not answer NAMES for its drums, only for its engines)
+function kitOpts(cur) {
+  const us = st.kits ? kitSlots(st.kits) : null, out = kitList(!!us).map((k) => [k, kitNm(k)]), at = out.findIndex(([k]) => k >= KITS.USR);
+  if (us) out.splice(at, 0, ...us.map((k, i) => (k ? [KITS.K0 + i, kitLabel(i, k)] : null)).filter(Boolean));   // (the unit's order: factory, K1..K16, USR)
+  if (cur < KITS.FAC0) { const o = out.find(([k]) => k === KITS.FAC0 + GM_AS[cur]); if (o) o[0] = cur; }   // (an old sampled kit: the one that plays for it)
+  if (!out.some(([k]) => k === cur)) out.push([cur, drumKitNm(cur)]);   // (the bank's own, out of the list: never lost)
   return out;
 }
+const drumKitNm = (k) => userKitNm(k) || kitNm(k) || `${T("v5Kit")} ${k + 1}`;
 function userKitNm(k) { if (!st.kits || !isUserKit(k)) return null; const r = kitSlots(st.kits)[k - KITS.K0]; return r ? kitLabel(k - KITS.K0, r) : T("kitEmptyOpt", { n: k - KITS.K0 + 1 }); }
-let kitNm = null;                                      // {dev, names: [] | null}: the kits' names, asked once per unit
 function drumsCard5(s) {
   const v = s.v5, row0 = st.setobj.scn[s.slot][0];
-  if (dev && st.info && (!kitNm || kitNm.dev !== dev)) {
-    const kn = kitNm = { dev, names: null };
-    sq(async () => { try { kn.names = (await editorFor().presetNames(st.info.nengines)).list; } catch { kn.names = []; } render(); });
-  }
-  const names = kitNm && kitNm.dev === dev && kitNm.names && kitNm.names.length > 1 ? kitNm.names : null;
   const f = (label, input, hid) => { const q = hid ? hq("set." + hid, label) : null; return h("label", { class: q ? "f hh" : "f" }, h("span", {}, label), q, input); };
   const val = (i, lo, hi, def) => h("input", { type: "number", min: lo, max: hi, value: v.dp[i] > hi || v.dp[i] < lo ? def : v.dp[i],
     oninput: (e) => ch5(s, () => { v.dp[i] = Math.max(lo, Math.min(hi, Math.round(+e.target.value || 0))); }) });
@@ -1245,8 +1241,7 @@ function drumsCard5(s) {
     h("h2", {}, T("drums"), hq("set.drums", T("drums"))),
     h("p", { class: "note" }, T("v5DrumsNote")),
     h("div", { class: "grid" },
-      f(T("v5Kit"), names ? sel(kitOpts(names, v.dkit), v.dkit, (x) => { ch5(s, () => { v.dkit = x; }); render(); })
-        : h("input", { type: "number", min: 1, max: nKits(), value: Math.min(nKits(), v.dkit + 1), oninput: (e) => ch5(s, () => { v.dkit = Math.max(0, Math.min(nKits() - 1, Math.round(+e.target.value || 1) - 1)); }), onchange: (e) => { e.target.value = Math.min(nKits(), v.dkit + 1); } }), "kit"),
+      f(T("v5Kit"), sel(kitOpts(v.dkit), v.dkit, (x) => { ch5(s, () => { v.dkit = x; }); render(); }), "kit"),
       f(T("v5Level"), val(0, 0, 127, 104), "dlevel"),
       f(T("v5Pan"), pan, "dpan"),
       h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!v.dp[40], onchange: (e) => ch5(s, () => { v.dp[40] = e.target.checked ? 1 : 0; }) }), h("span", {}, T("v5Mute")), hq("set.dmute", T("v5Mute"))),
@@ -3937,7 +3932,7 @@ function render() {
   else if (tab === "patterns") m.append(...patternsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "backup") m.append(...backupTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "sounds" && sed && sed.slot === "U") m.append(...soundsTab().flat().filter((x) => x != null && x !== false));   // (2.0) editing: no library panel
-  else if (tab === "sounds") m.append(...libWrap({ h, T, hp, hq, st, render, undoBar, v5on, cur: () => cur, slotLabel, info5, list5, kindOfPlace, wantNames, dropOn, dragSrc, pickTake5, dropSound5, cards: () => sndCards, kitNames: () => kitNm && kitNm.names, userKit: userKitNm }, soundsTab().flat().filter((x) => x != null && x !== false)));
+  else if (tab === "sounds") m.append(...libWrap({ h, T, hp, hq, st, render, undoBar, v5on, cur: () => cur, slotLabel, info5, list5, kindOfPlace, wantNames, dropOn, dragSrc, pickTake5, dropSound5, cards: () => sndCards, kitName: drumKitNm }, soundsTab().flat().filter((x) => x != null && x !== false)));
   else if (tab === "users") m.append(...libraryTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "community") m.append(...communityTab().flat().filter((x) => x != null && x !== false));
   else m.append(helpTab());
