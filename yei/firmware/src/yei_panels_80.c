@@ -2,14 +2,14 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition: J-C80's panel (inspired by a classic 1977 eight-voice polysynth; DUAL, eng_dual.c, engine 16) on the
  * panel framework (yei_panel.h).
- *   K1..K8   LAYERS:  CHORUS (the send; Yei 0.3: the waves are the pads'), LFO DELAY, DETUNE II (cents, signed), BALANCE (I .. I+II .. II), PULSE WIDTH
+ *   K1..K8   LAYERS:  UNI DETUNE (0.6.3; CHORUS before: FX fader 4's; the waves are the pads'), LFO DELAY, DETUNE II (cents, signed), BALANCE (I .. I+II .. II), PULSE WIDTH
  *                     (P_ED_FX), PWM (LFO > SHP), TREMOLO (LFO > AMP), GLIDE
  *            FILTER:  BRILLIANCE (the low-pass cutoff), RESONANCE, HPF (the high-pass cutoff), INITIAL LEVEL (signed),
  *                     ATTACK LEVEL (ENV > FLT, signed), LFO RATE, LFO > PITCH, LFO > FILTER
  *            FX:      J-106's
  *   PADS     (Yei 0.3, ux-pads-0.3 D3) TREMOLO (0.6: LFO > AMP on / off, its depth, LAYERS K7, kept) RANGE LAYER (0.6: I+II, the preset's BALANCE -> I alone -> II alone) | I SAW, I PULSE, I SINE: layer I's
- *            waves, each on / off (one always stays on) | II SAW, II PULSE, II SINE: layer II's | UNISON (POLY <->
- *            UNISON) | CHORUS (on / off, the amount on LAYERS K1 kept) | MONO (POLY <-> LEGATO) | LFO TRIG | GLIDE
+ *            waves, each on / off (one always stays on) | II SAW, II PULSE, II SINE: layer II's | VIBRATO (0.6.3: LFO > PITCH
+ *            on / off, its depth kept) | CHORUS (on / off, the amount, FX fader 4, kept) | VOICE (0.6.3: POLY, MONO, UNISON) | LFO TRIG | GLIDE
  *            (on / off, the time on LAYERS K8 kept) | LFO WAVE: SINE -> SAW -> SQUARE -> S&H | (TAP: the
  *            framework's). The balance itself is K4's. (LAYER SWAP, SEQ PLAY's up to 0.5, mirrored it: nothing on the
  *            presets with the layers even, 17 of the 24)
@@ -31,6 +31,8 @@ static uint32_t y80_bal(const track_t *t)
     int32_t b = t->p[P_E3];
     return b <= 8 ? 0u : b >= 119 ? 1u : 2u;     /* 0 I, 1 II, 2 I+II */
 }
+static ypn_keep_t y80_vbk;                       /* the depth VIBRATO (pad 10) puts back */
+#define Y80_VIB_DEF 3                            /* .. with none kept */
 static ypn_keep_t y80_mix;                       /* the balance LAYER (pad 3) comes back to (this load's, YEI-P-13) */
 
 static void y80_press(int p)
@@ -65,13 +67,13 @@ static void y80_press(int p)
         break;
     }
     case 9:
-        ypn_unison(t);
+        ypn_switch(t, P_LD_PIT, &y80_vbk, Y80_VIB_DEF, "VIBRATO ");
         break;
     case 10:
         ypn_chorus(t);
         break;
-    case 11:                                    /* MONO: POLY (or UNISON) <-> LEGATO */
-        ypn_mono(t);
+    case 11:
+        ypn_voice(t);
         break;
     case 13:
         ypn_glide(t);
@@ -97,9 +99,9 @@ static int y80_lit(int p)
         return (DUAL_WB(t->p[P_E0]) >> (p - 3)) & 1u;
     case 6: case 7: case 8:
         return (DUAL_WB(t->p[P_E1]) >> (p - 6)) & 1u;
-    case 9: return t->p[P_VOICE] == V_UNISON;
+    case 9: return t->p[P_LD_PIT] != 0;
     case 10: return t->p[P_CHOR] != 0;
-    case 11: return ypn_mono_on(t);
+    case 11: return ypn_voice_lit(t);
     case 13: return t->p[P_GLIDE] != 0;
     case 14: return ypn_lwave_lit(t);
     default:
@@ -129,7 +131,7 @@ const yei_panel_t YEI_P80 = {
     .band2 = 0x1884u,   /* #1e1122: the band at 22 % */
     .seg = 0xB3F8u,   /* #b77fc4: the preset number, the bars' colour */
     .pg = {
-        {"LAYERS", Y80_COL0, {{"CHO", "CHORUS", P_CHOR, 0, 0}, {"DLY", "LFO DELAY", P_LFADE, 0, Y80_COLLFO},
+        {"LAYERS", Y80_COL0, {{"UNI", "UNI DETUNE", P_DETUNE, 0, 0}, {"DLY", "LFO DELAY", P_LFADE, 0, Y80_COLLFO},
                                {"DET", "DETUNE II", P_E2, 2, 0}, {"BAL", "BALANCE", P_E3, 0, 0},
                                {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"PWM", "PWM", P_LD_SHP, 0, Y80_COLLFO},
                                {"TRM", "TREMOLO", P_LD_AMP, 0, Y80_COLLFO}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
@@ -143,8 +145,8 @@ const yei_panel_t YEI_P80 = {
     .pad = {
         {"TREMOLO", Y80_PA, "TRM"}, {"RANGE", Y80_PA, "RNG"}, {"LAYER", Y80_PA, "LAY"}, {"I SAW", Y80_PA, "1 SAW"},
         {"I PULSE", Y80_PA, "1 PLS"}, {"I SINE", Y80_PA, "1 SIN"}, {"II SAW", Y80_PA, "2 SAW"},
-        {"II PULSE", Y80_PA, "2 PLS"}, {"II SINE", Y80_PA, "2 SIN"}, {"UNISON", Y80_PA, "UNI"},
-        {"CHORUS", Y80_PA, "CHO"}, {"MONO", Y80_PA, "MON"}, {"LFO TRIG", Y80_PA}, {"GLIDE", Y80_PA, "GLID"}, {"LFO WAVE", Y80_PA},
+        {"II PULSE", Y80_PA, "2 PLS"}, {"II SINE", Y80_PA, "2 SIN"}, {"VIBRATO", Y80_PA, "VIB"},
+        {"CHORUS", Y80_PA, "CHO"}, {"VOICE", Y80_PA, "VOIC"}, {"LFO TRIG", Y80_PA}, {"GLIDE", Y80_PA, "GLID"}, {"LFO WAVE", Y80_PA},
         YEI_PAD_FREE,
     },
     .pad_press = y80_press,

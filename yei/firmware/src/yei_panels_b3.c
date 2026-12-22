@@ -4,10 +4,10 @@
  * engine 17: Felucca-Engines' WHEEL with the 16 drawbar registrations), on the panel framework (yei_panel.h).
  *   K1..K8   BARS:    REGISTRATION (the 16 drawbar settings, eng_wheel.c DRW_REG 0..15), SUB 16' 5 1/3', BODY 8' 4',
  *                     TOP (2 2/3' .. 1'; -8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, INSERT
- *            ROTARY:  ROTARY (OFF SLOW FAST), VIB DEPTH (LFO > PITCH), VIB RATE, CHORUS (the send), REVERB (the send),
- *                     TREMOLO (LFO > AMP), SPREAD, TUNE
+ *            VIBRATO: LFO WAVE, VIB DEPTH (LFO > PITCH), VIB RATE, VIB DELAY, GLIDE, TREMOLO (LFO > AMP), SPREAD, TUNE.
+ *                     (0.6.3, JJ: ROTARY, pad 5's, CHORUS and REVERB, the FX faders', were here)
  *            FX:      J-106's
- *   PADS     TREMOLO (0.6: LFO > AMP on / off, its depth, ROTARY K6, kept) RANGE DRIVE (0.6: the amplifier's, BARS K7, on / off, the amount kept) | PERC (on / off, the kind kept: 2ND first) | ROTARY (OFF -> SLOW ->
+ *   PADS     TREMOLO (0.6: LFO > AMP on / off, its depth, VIBRATO K6, kept) RANGE DRIVE (0.6: the amplifier's, BARS K7, on / off, the amount kept) | PERC (on / off, the kind kept: 2ND first) | ROTARY (OFF -> SLOW ->
  *            FAST) | BASS (an octave down, MONO legato; again: back, POLY) | VIB ON | 7 registrations: FULL GOSPEL BLUES
  *            JAZZ (3BAR) ROCK SMOOTH FLUTE (each puts SUB / BODY / TOP back to 0) | CHORUS ON | (TAP: the framework's)
  *   SEQ      ROTARY SPEED, a switch: SLOW <-> FAST (from OFF: FAST) */
@@ -110,9 +110,9 @@ const yei_panel_t YEI_PB3 = {
                             {"BDY", "BODY 8' 4'", P_E2, 2, 0}, {"TOP", "TOP", P_E3, 2, 0},
                             {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
                             {"DRV", "DRIVE", P_E6, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, YB_COLFX}}},
-        {"ROTARY", YB_COL1, {{"ROT", "ROTARY", P_E7, 1, 0}, {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0},
-                              {"RTE", "VIB RATE", P_LRATE, 0, YB_COLLFO}, {"CHO", "CHORUS", P_CHOR, 0, 0},
-                              {"REV", "REVERB", P_REV, 0, YB_COLFX}, {"TRM", "TREMOLO", P_LD_AMP, 0, 0},
+        {"VIBRATO", YB_COL1, {{"WAV", "LFO WAVE", P_LWAVE, 1, YB_COLLFO}, {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0},
+                              {"RTE", "VIB RATE", P_LRATE, 0, YB_COLLFO}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
+                              {"GLI", "GLIDE", P_GLIDE, 0, 0}, {"TRM", "TREMOLO", P_LD_AMP, 0, 0},
                               {"SPR", "SPREAD", P_SPRD, 0, 0}, {"TUN", "TUNE", YEI_K_TUNE, 2, 0}}},
         YEI_FX_PAGE_C(YB_COLFX),
     },

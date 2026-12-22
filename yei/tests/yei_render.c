@@ -216,18 +216,18 @@ static void ychorus(void)
         ok &= t->p[P_CHOR] == 0;
     }
     ycheck(ok, "0.6 FX bank: fader 4 CHORUS on nine synths: picked up at its value, 0 .. 10.0, the asterisk; DRIVE untouched");
-    /* its knob lit on the page that has it: J-C80 LAYERS K1, J-FISA VIBRATO K5, J-CZ1 DCO K8; none on J-OBX's */
+    /* no page has a CHORUS knob since 0.6.3 (the fader is it): the lit knob stays where it was */
     ok = 1;
     for (k = 0; k < 4u; k++) {
-        static const uint8_t G[4] = {YEI_GE, YEI_GO, YEI_GZ, YEI_GX}, PG[4] = {0, 1, 0, 0}, H[4] = {0, 4, 7, 3};
+        static const uint8_t G[4] = {YEI_GE, YEI_GO, YEI_GZ, YEI_GX}, PG[4] = {0, 1, 0, 0};
         yload(G[k] * 64u);
         jr_draw();                                      /* (the new synth's first page, its first knob) */
         jr_page = PG[k];
         jr_hot = 3;
         jr_ffx(3, 60);
-        ok &= jr_hot == H[k];
+        ok &= jr_hot == 3;
     }
-    ycheck(ok, "0.6 FX bank: CHORUS's knob lit where the page has it (J-C80 K1, J-FISA K5, J-CZ1 K8), else none");
+    ycheck(ok, "0.6.3 FX bank: CHORUS is the fader's alone: no page's knob is lit for it");
     /* J-106: OFF I II I+II */
     yload(3u);
     jr_draw();
@@ -387,7 +387,7 @@ static void ytap(void)
 /* (0.6) pad 3, a function of each synth's: what it does, its LED, and that no other pad nor SEQ does the same */
 static void ypad3(void)
 {
-    static const char *const NM[11] = {"TOUCH", "VIBRATO", "UNISON", "CHORUS", "LAYER", "VIBRATO", "DRIVE", "LONG",
+    static const char *const NM[11] = {"TOUCH", "VIBRATO", "VOICE", "CHORUS", "LAYER", "VIBRATO", "DRIVE", "LONG",
                                        "KEY FOLLOW", "CHORUS", "VIBRATO"};
     track_t *t = TSEL;
     uint32_t g, q, pi, l0, l1, bad = 0, same = 0;
@@ -1870,7 +1870,7 @@ int main(int argc, char **argv)
     }
     {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-MINI / J-PRO TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
-        static const uint32_t NG[5] = {5, 5, 5, 4, 3};   /* (J-C80's FX K1 INSERT, the preset's) */
+        static const uint32_t NG[5] = {5, 5, 5, 5, 3};   /* (J-C80's FX K1 INSERT, the preset's) */
         uint32_t y, pg, k, n;
         int ok = 1;
         for (y = 0; y < 5u; y++) {

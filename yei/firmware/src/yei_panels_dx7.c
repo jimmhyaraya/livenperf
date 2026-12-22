@@ -9,16 +9,17 @@
  *                  steps, another family of partials), MOD TIME (the modulators' envelopes: - shorter, + longer: how
  *                  fast the brightness dies), VEL SENS (added to every operator's velocity sensitivity), DETUNE (the
  *                  carriers apart), GLIDE
- *            ENV:  ATTACK, DECAY, RELEASE (the carriers' envelopes from the patch's own: ATTACK 0 = the patch's, up:
- *                  slower; DECAY and RELEASE 5.0 = the patch's, below shorter, above longer; the four faders are the
- *                  same ATTACK DECAY SUSTAIN RELEASE), VIBRATO (the LFO to the pitch, in cents: LFO > SHP, eng_fm6.c),
- *                  LFO RATE, LFO DELAY, LFO > TIMBRE (a wah of the brightness), CHORUS (the send)
+ *            LFO:  TREMOLO (LFO > AMP: pad 15's depth), UNI DETUNE (UNISON's), TUNE (global), VIBRATO (the LFO to the
+ *                  pitch, in cents: LFO > SHP, eng_fm6.c), LFO RATE, LFO DELAY, LFO > TIMBRE (a wah of the brightness),
+ *                  SPREAD. (0.6.3, JJ: ATTACK DECAY RELEASE were here, the faders' own values, and CHORUS, FX fader 4's)
+ *            the faders: the carriers' envelopes from the patch's own: ATTACK 0 = the patch's, up: slower; DECAY and
+ *                  RELEASE 5.0 = the patch's, below shorter, above longer
  *            FX:   J-106's with INSERT first
  *   PADS     MOD TIME (0.6: FM K5's: SHORT, the brightness dies at once -> NORMAL, the sound's own -> LONG, it stays. Not
  *            FEEDBACK, FM K2's: heard on 10 of the 64 presets only) RANGE VIBRATO (0.6; SEQ PLAY up to 0.5: LFO > SHP on / off,
- *            ENV K4's depth kept) | OP 1 .. OP 6: each operator on / off (P_ED_FX's bits; the message says CARRIER or
- *            MODULATOR) | MONO (POLY <-> LEGATO) | UNISON | GLIDE (on /
- *            off, the time on FM K8 kept) | CHORUS (on / off, the amount on ENV K8 kept) | LFO WAVE | TREMOLO (LFO >
+ *            LFO K4's depth kept) | OP 1 .. OP 6: each operator on / off (P_ED_FX's bits; the message says CARRIER or
+ *            MODULATOR) | VOICE (0.6.3: POLY, MONO, UNISON) | LFO TRIG | GLIDE (on /
+ *            off, the time on FM K8 kept) | CHORUS (on / off, the amount, FX fader 4, kept) | LFO WAVE | TREMOLO (LFO >
  *            AMP on / off) | (TAP: the framework's)
  *   SEQ      BRIGHT: TIMBRE up (the modulators about 8 dB louder), a switch
  *   the mod wheel: vibrato (eng_fm6.c); velocity: the synth's VELOCITY curve (yei_velo.h) into the patch's own
@@ -55,7 +56,7 @@ static int ydx_op(const track_t *t, int n)
 static void ydx_press(int p)
 {
     track_t *t = TSEL;
-    if (ypn_common_pad(t, p, -1))
+    if (ypn_common_pad(t, p, 10))
         return;
     if (p >= 3 && p <= 8) {                     /* OP 1 .. OP 6 on / off */
         static const char *const N[6] = {"OP 1 ", "OP 2 ", "OP 3 ", "OP 4 ", "OP 5 ", "OP 6 "};
@@ -76,10 +77,7 @@ static void ydx_press(int p)
         break;
     }
     case 2: ypn_switch(t, P_LD_SHP, &ydx_vib, YDX_VIB, "VIBRATO "); break;
-    case 9:                                     /* MONO: POLY (or UNISON) <-> LEGATO */
-        ypn_mono(t);
-        break;
-    case 10: ypn_unison(t); break;
+    case 9: ypn_voice(t); break;                /* POLY, MONO, UNISON */
     case 11: ypn_glide(t); break;
     case 12: ypn_switch(t, P_CHOR, &ydx_cho, YDX_CHO_DEF, "CHORUS "); break;
     case 13: ypn_lwave(t); break;
@@ -91,7 +89,7 @@ static void ydx_press(int p)
 static int ydx_lit(int p)
 {
     const track_t *t = TSEL;
-    int c = ypn_common_lit(t, p, -1);
+    int c = ypn_common_lit(t, p, 10);
     if (c >= 0)
         return c;
     if (p >= 3 && p <= 8)
@@ -99,8 +97,7 @@ static int ydx_lit(int p)
     switch (p) {
     case 0: return ypn_step(ydx_mt(t), 3);
     case 2: return t->p[P_LD_SHP] != 0;
-    case 9: return ypn_mono_on(t);
-    case 10: return t->p[P_VOICE] == V_UNISON;
+    case 9: return ypn_voice_lit(t);
     case 11: return t->p[P_GLIDE] != 0;
     case 12: return t->p[P_CHOR] != 0;
     case 13: return ypn_lwave_lit(t);
@@ -130,16 +127,16 @@ const yei_panel_t YEI_PDX7 = {
                           {"TMB", "TIMBRE", P_E2, 2, 0}, {"RAT", "MOD RATIO", P_E3, 3, 0},
                           {"MTM", "MOD TIME", P_E4, 2, 0}, {"VEL", "VEL SENS", P_E5, 3, 0},
                           {"DTN", "DETUNE", P_E6, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
-        {"ENV", YDX_COL1, {{"ATK", "ATTACK", P_ATK, 0, 0}, {"DEC", "DECAY", P_DEC, 0, 0},
-                           {"REL", "RELEASE", P_REL, 0, 0}, {"VIB", "VIBRATO", P_LD_SHP, 0, YDX_COLLFO},
+        {"LFO", YDX_COL1, {{"TRM", "TREMOLO", P_LD_AMP, 0, YDX_COLLFO}, {"UNI", "UNI DETUNE", P_DETUNE, 0, 0},
+                           {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"VIB", "VIBRATO", P_LD_SHP, 0, YDX_COLLFO},
                            {"RTE", "LFO RATE", P_LRATE, 0, YDX_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, YDX_COLLFO},
-                           {"MOD", "LFO > TIMBRE", P_LD_FLT, 0, YDX_COLLFO}, {"CHO", "CHORUS", P_CHOR, 0, 0}}},
+                           {"MOD", "LFO > TIMBRE", P_LD_FLT, 0, YDX_COLLFO}, {"SPR", "SPREAD", P_SPRD, 0, 0}}},
         YEI_FX_PAGE_INS(YDX_COLFX),
     },
     .pad = {
         {"MOD TIME", YDX_PA}, {"RANGE", YDX_PA, "RNG"}, {"VIBRATO", YDX_PA, "VIB"}, {"OP 1", YDX_PA, "OP1"},
         {"OP 2", YDX_PA, "OP2"}, {"OP 3", YDX_PA, "OP3"}, {"OP 4", YDX_PA, "OP4"}, {"OP 5", YDX_PA, "OP5"},
-        {"OP 6", YDX_PA, "OP6"}, {"MONO", YDX_PA, "MON"}, {"UNISON", YDX_PA, "UNI"}, {"GLIDE", YDX_PA, "GLID"},
+        {"OP 6", YDX_PA, "OP6"}, {"VOICE", YDX_PA, "VOIC"}, {"LFO TRIG", YDX_PA}, {"GLIDE", YDX_PA, "GLID"},
         {"CHORUS", YDX_PA, "CHO"}, {"LFO WAVE", YDX_PA}, {"TREMOLO", YDX_PA, "TRM"}, YEI_PAD_FREE,
     },
     .pad_press = ydx_press,

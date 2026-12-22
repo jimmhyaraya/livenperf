@@ -23,19 +23,19 @@
 static const char *const KIND[] = {
     "43TTT222RRRR2TTA",   /* J-106 */
     "T4TRRRRTQQQ32T4A",   /* J-MINI */
-    "T4TRRTRRRLPPPT4A",   /* J-PRO */
+    "T43RRTRRRLPPPT4A",   /* J-PRO */
     "T4TTTbTRRRRRRRRA",   /* J-FISA */
-    "T43SSSSSSTTT2T4A",   /* J-C80 */
+    "T43SSSSSSTT32T4A",   /* J-C80 */
     "T4TRRRRRRRRbTT2A",   /* J-CZ1 */
     "T4TTbTTRRRRRRRTA",   /* J-B3 */
     "T4TDDDDDDDDDDDDA",   /* J-BEAT */
     "T4d4433324d4c3cA",   /* J-8 */
-    "34TTTTTTTTTTT4TA",   /* J-DX7 */
+    "34TTTTTTT32TT4TA",   /* J-DX7 */
     "T4TTTTTTcT2TT33A",   /* J-OBX */
 };
 _Static_assert(NELEM(KIND) == JR_LUSER, "a row per synth");
 /* pad 1's function (its first word is what it says) */
-static const char *const PAD1[JR_LUSER] = {"HPF", "DRIVE", "MONO", "TREMOLO", "TREMOLO", "CHORUS", "TREMOLO", "SNAP",
+static const char *const PAD1[JR_LUSER] = {"HPF", "DRIVE", "POLY MOD", "TREMOLO", "TREMOLO", "CHORUS", "TREMOLO", "SNAP",
                                            "CHORUS", "MOD TIME", "GLIDE"};
 static const uint8_t STEP[5][4] = {{100}, {100}, {10, 100}, {10, 39, 100}, {10, 26, 55, 100}};   /* % of the light */
 
@@ -217,6 +217,14 @@ int main(void)
                     jr_pad(p);
                     if (t->p[P_VOICE] != (int32_t)i)
                         FAIL("%s %u: UNISON on and off: voice mode %u -> %d", pn->logo, k + 1u, i, t->p[P_VOICE]);
+                }
+            for (p = 2; p < 15u; p++)                        /* VOICE three times round: the voice mode as before (0.6.3) */
+                if (!strcmp(pn->pad[p].name, "VOICE")) {
+                    load(l, k);
+                    i = (uint32_t)t->p[P_VOICE];
+                    jr_pad(p), jr_pad(p), jr_pad(p);
+                    if (t->p[P_VOICE] != (int32_t)i)
+                        FAIL("%s %u: VOICE three times: voice mode %u -> %d", pn->logo, k + 1u, i, t->p[P_VOICE]);
                 }
             /* pad 1, on every preset: heard about, and it does something */
             load(l, k);

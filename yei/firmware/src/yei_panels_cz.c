@@ -3,15 +3,15 @@
 /* Yei Edition 0.4 (JJ, Jim 2026-12-19): J-CZ1's panel (a phase-distortion synth in the spirit of the mid-80s digital
  * ones; PHASE, engine 2), on the panel framework (yei_panel.h). 0.6: the engine is eng_cz.c (the instrument's own
  * arithmetic) and the panel follows it: line 2 and the DCW envelope have their knobs; SUB, FOLD (not the instrument's;
- * a stored sound keeps them), GLIDE's time (the GLIDE pad: its default), LFO > DCW, TREMOLO, TUNE and SPREAD gave
+ * a stored sound keeps them), LFO > DCW, TREMOLO, TUNE and SPREAD gave
  * theirs up, INSERT is FX's first (as J-C80's).
  *   K1..K8   DCO:  WAVE 2 (alternates with WAVE 1 every other cycle; "-": none), DCW (the bend: dull .. bright), DCW ENV
  *                  (how far the DCW envelope opens DCW), DETUNE (line 2, in cents), LINE 2 WAVE (SAME: line 1's),
- *                  LINE 2 PITCH (semitones above line 1), LINE 2 LEVEL, CHORUS (the send)
+ *                  LINE 2 PITCH (semitones above line 1), LINE 2 LEVEL, GLIDE (0.6.3; CHORUS before: FX fader 4's)
  *            ENV:  DCW ATTACK, DECAY, SUSTAIN, RELEASE (the DCW envelope's own; the four faders are the amp's), DCW KEY
  *                  FOLLOW (0..9: duller up the keyboard), VIB DEPTH (LFO > PITCH), LFO RATE, LFO DELAY
  *            FX:   INSERT, then J-106's (0.6: LEVEL, the preset's, last)
- *   PADS     CHORUS (0.6: the send, DCO K8, on / off, its amount kept) RANGE VIBRATO (0.6: ENV K6's VIB DEPTH on / off, the depth kept) | WAVE 1: SAW SQR PULSE DSINE SAW-PULSE RES-SAW RES-TRI RES-TRAP |
+ *   PADS     CHORUS (0.6: the send, FX fader 4, on / off, its amount kept) RANGE VIBRATO (0.6: ENV K6's VIB DEPTH on / off, the depth kept) | WAVE 1: SAW SQR PULSE DSINE SAW-PULSE RES-SAW RES-TRI RES-TRAP |
  *            RING/NOISE (line 2 mixed -> ring-modulated by line 1 -> its pitch noise-modulated) | UNISON | GLIDE |
  *            DCW ENV (full: the DCW envelope is its own, the ENV page's knobs; the least: it is the amp's, the faders'; the
  *            first time on, its knobs start from the faders' values) | (TAP: the framework's)
@@ -104,7 +104,7 @@ const yei_panel_t YEI_PCZ = {
         {"DCO", YZ_COL0, {{"W2", "WAVE 2", P_E1, 1, 0}, {"DCW", "DCW", P_E2, 0, 0},
                            {"ENV", "DCW ENV", P_E3, 0, 0}, {"DTN", "DETUNE", P_E4, 1, 0},
                            {"L2W", "LINE 2 WAVE", CZ_L2W, 1, 0}, {"L2P", "LINE 2 PITCH", CZ_L2P, 1, 0},
-                           {"L2L", "LINE 2 LEVEL", CZ_L2L, 0, 0}, {"CHO", "CHORUS", P_CHOR, 0, 0}}},
+                           {"L2L", "LINE 2 LEVEL", CZ_L2L, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
         {"ENV", YZ_COL1, {{"DA", "DCW ATTACK", CZ_DA, 0, 0}, {"DD", "DCW DECAY", CZ_DD, 0, 0},
                            {"DS", "DCW SUSTAIN", CZ_DS, 0, 0}, {"DR", "DCW RELEASE", CZ_DR, 0, 0},
                            {"KF", "DCW KEY FLW", CZ_KFW, 1, 0}, {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0},

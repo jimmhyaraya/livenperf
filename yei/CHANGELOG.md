@@ -4,6 +4,17 @@
 
 - **The rotary slows down to a stop** on J-B3 and J-FISA when you switch it OFF, as a real one does: from FAST the high
   rotor takes about 2 s and the low one about 6. It was cut at once. Another preset still comes in without it.
+- **J-OBX keeps its notes together.** Its presets put one note left and the next one right, some all the way; now they
+  move a quarter as far.
+- **J-OBX's presets are brighter, its basses above all**, which had almost nothing left over their lowest harmonics. The
+  filter's resonance also gives way a little on loud sounds, as an analog filter's.
+- **No function twice.** MONO and UNISON are one pad, VOICE (POLY, MONO, UNISON), on J-PRO (pad 3), J-C80 (12) and J-DX7
+  (10). The pads this frees: POLY MOD on / off (J-PRO 1), VIBRATO (J-C80 10), LFO TRIG (J-DX7 11).
+- Knobs that repeated a fader or a pad have a function that was missing: on J-DX7 ATTACK, DECAY, RELEASE and CHORUS are now
+  TREMOLO, UNI DETUNE, TUNE and SPREAD; on J-FISA ROTARY, CHORUS and REVERB are LFO WAVE, TUNE and INSERT MIX; on J-B3 the
+  same three are LFO WAVE, VIB DELAY and GLIDE; CHORUS is UNI DETUNE on J-C80 and GLIDE on J-CZ1. The chorus's amount is
+  fader 4 of the FX bank, the reverb's fader 2, the rotary is its pad.
+- Your own saved J-OBX sounds keep their old width and filter: go BACK TO FACTORY for the new ones.
 
 ## LIVEnPERF Yei Edition 0.6.2 (beta, test) — December 2026
 

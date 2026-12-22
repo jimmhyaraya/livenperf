@@ -139,12 +139,22 @@ static void ypn_unison(track_t *t)
     yei_put(t, P_VOICE, on ? ypn_kept(&was, V_POLY + 1) - 1 : V_UNISON);
     ui_say("UNISON ", on ? "OFF" : "ON");
 }
-/* MONO on / off: POLY (or UNISON) <-> LEGATO */
 static int ypn_mono_on(const track_t *t) { return t->p[P_VOICE] == V_LEGATO || t->p[P_VOICE] == V_MONO; }
-static void ypn_mono(track_t *t)
+/* VOICE (0.6.3, JJ: MONO and UNISON were two pads for one choice): POLY -> MONO (LEGATO, or the preset's own MONO) ->
+ * UNISON, one light in three steps */
+static void ypn_voice(track_t *t)
 {
-    yei_put(t, P_VOICE, ypn_mono_on(t) ? V_POLY : V_LEGATO);
-    ui_say("MONO ", ypn_mono_on(t) ? "ON" : "OFF");
+    static const char *const N[3] = {"POLY", "MONO", "UNISON"};
+    static ypn_keep_t was;                          /* (the mono kind it had, + 1) */
+    uint32_t k = ypn_mono_on(t) ? 2u : t->p[P_VOICE] == V_UNISON ? 0u : 1u;
+    if (k == 2u)
+        ypn_keep(&was, (int16_t)(t->p[P_VOICE] + 1));
+    yei_put(t, P_VOICE, k == 0u ? V_POLY : k == 1u ? ypn_kept(&was, V_LEGATO + 1) - 1 : V_UNISON);
+    ui_say("VOICE ", N[k]);
+}
+static int ypn_voice_lit(const track_t *t)
+{
+    return ypn_step(ypn_mono_on(t) ? 1u : t->p[P_VOICE] == V_UNISON ? 2u : 0u, 3);
 }
 /* CHORUS (the send), TREMOLO (LFO > AMP) on / off, their amount on the synth's knob (or fader) kept: one for the synths
  * (as GLIDE) */

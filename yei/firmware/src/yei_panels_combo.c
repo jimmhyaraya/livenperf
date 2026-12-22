@@ -5,13 +5,14 @@
  *   K1..K8   VOICES:  SPREAD (the voices across the stereo; Yei 0.3: the registrations are the pads'), SUB 16',
  *                     BODY 8' 4', TOP
  *                     (-8..+8 on the registration's bars), PERCUSSION, KEY CLICK, DRIVE, INSERT
- *            VIBRATO: VIB DEPTH (LFO > PITCH), VIB RATE (the LFO's), ROTARY (0.4, JJ: OFF SLOW FAST, as the pad), VIB DELAY (the
+ *            VIBRATO: VIB DEPTH (LFO > PITCH), VIB RATE (the LFO's), LFO WAVE, VIB DELAY (the
  *                     LFO's fade-in),
- *                     CHORUS (the send), REVERB (the send), TREMOLO (LFO > AMP), GLIDE
+ *                     TUNE, INSERT MIX, TREMOLO (LFO > AMP), GLIDE. (0.6.3, JJ: ROTARY, pad 6's, CHORUS and REVERB, the
+ *                     FX faders', were here)
  *            FX:      J-106's
  *   Changed from the design, to what the engine has: ROT SPEED is ROTARY's SLOW / FAST (SEQ); BRIGHT is TOP
- *   (K4 of VOICES); K4 / K5 / K8 of VIBRATO are VIB DELAY, CHORUS and GLIDE.
- *   PADS     (Yei 0.3, ux-pads-0.3 D2) TREMOLO (0.6: LFO > AMP on / off, its depth, VIBRATO K7, kept) RANGE CHORUS (0.6: the send on / off, its amount, VIBRATO K5, kept) | VIB ON (LFO > PITCH on / off, the
+ *   (K4 of VOICES); K4 / K8 of VIBRATO are VIB DELAY and GLIDE.
+ *   PADS     (Yei 0.3, ux-pads-0.3 D2) TREMOLO (0.6: LFO > AMP on / off, its depth, VIBRATO K7, kept) RANGE CHORUS (0.6: the send on / off, its amount, FX fader 4, kept) | VIB ON (LFO > PITCH on / off, the
  *            depth kept) | PERC (on / off, the kind on K5 kept: 2ND first) | ROTARY (OFF -> SLOW -> FAST) | BASS (the
  *            bass manual: an octave down, MONO legato; again: back, POLY) | the 8 COMBO registrations (eng_wheel.c
  *            DRW_REG 16..23): SOLO (C-FLT), GARAGE (C-FUL), SKA (C-STR), SURF (C-RED), PSYCH (C-MIX), BRIGHT (C-248),
@@ -118,8 +119,8 @@ const yei_panel_t YEI_PCOMBO = {
                               {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
                               {"DRV", "DRIVE", P_E6, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, YC_COLFX}}},
         {"VIBRATO", YC_COL1, {{"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "VIB RATE", P_LRATE, 0, 0},
-                               {"ROT", "ROTARY", P_E7, 1, 0}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
-                               {"CHO", "CHORUS", P_CHOR, 0, 0}, {"REV", "REVERB", P_REV, 0, YC_COLFX},
+                               {"WAV", "LFO WAVE", P_LWAVE, 1, 0}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
+                               {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"IMX", "INSERT MIX", P_IMIX, 0, YC_COLFX},
                                {"TRM", "TREMOLO", P_LD_AMP, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
         YEI_FX_PAGE_C(YC_COLFX),
     },

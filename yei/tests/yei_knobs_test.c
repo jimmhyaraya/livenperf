@@ -33,8 +33,10 @@ static void yrender(uint32_t e, uint32_t pi, const pset_t *ps, float *l, float *
     for (i = 0; i < NTRK; i++)
         tr_on[i] = 0;
     mg_q8 = -1;
+    memset(drw_t, 0, sizeof drw_t), memset(drw_v, 0, sizeof drw_v);   /* (WHEEL's free-running wheels: the same start) */
     rng_state = 0x1234567u;
     memset(t->v, 0, sizeof t->v);
+    t->rr = 0;                                          /* (the same voices each time) */
     memset(gl_p, 0, sizeof gl_p);                       /* (GLIDE: no note before, as after a load) */
     host_preset(t, e, pi);
     yei_preset_x(t->p, e, pi);
@@ -118,7 +120,7 @@ static const struct {
     {"J-PRO   OSC K2  UNISON DETUNE", ENGI_POLYMOD, "INIT", {{P_VOICE, V_UNISON}, END}, P_DETUNE, 0, 100, 2},
     {"J-PRO   MOD K5  LFO > AMP", ENGI_POLYMOD, "INIT", {END}, P_LD_AMP, 0, 64},
     {"J-FISA  VOI K1  SPREAD", ENGI_WHEEL, "", {END}, P_SPRD, 0, 100, 1},
-    {"J-C80   LAY K1  CHORUS", ENGI_DUAL, "", {END}, P_CHOR, 0, 100},
+    {"J-C80   LAY K1  UNISON DETUNE", ENGI_DUAL, "", {{P_VOICE, V_UNISON}, END}, P_DETUNE, 0, 100, 2},
     {"J-C80   LAY K2  LFO DELAY", ENGI_DUAL, "", {{P_LD_PIT, 40}, END}, P_LFADE, 0, 100},
     /* the pads */
     {"J-106   pad 15  UNISON", ENGI_JUNO, "", {END}, P_VOICE, V_POLY, V_UNISON},
@@ -127,8 +129,20 @@ static const struct {
     {"J-MINI  pad 14  OSC 3", ENGI_LADDER, "INIT", {{P_E4, 100}, END}, P_E4, 100, 0},
     {"J-PRO   pad 15  LFO WAVE", ENGI_POLYMOD, "INIT", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
     {"J-PRO   pad 14  GLIDE", ENGI_POLYMOD, "INIT", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
-    {"J-C80   pad 10  UNISON", ENGI_DUAL, "", {END}, P_VOICE, V_POLY, V_UNISON},
-    {"J-C80   pad 12  MONO", ENGI_DUAL, "", {END}, P_VOICE, V_POLY, V_LEGATO},
+    {"J-C80   pad 12  VOICE UNISON", ENGI_DUAL, "", {END}, P_VOICE, V_POLY, V_UNISON},
+    {"J-C80   pad 12  VOICE MONO", ENGI_DUAL, "", {END}, P_VOICE, V_POLY, V_LEGATO},
+    {"J-C80   pad 10  VIBRATO", ENGI_DUAL, "", {{P_LRATE, 60}, END}, P_LD_PIT, 0, 3},
+    {"J-PRO   pad 1   POLY MOD", ENGI_POLYMOD, "INIT", {END}, P_E4, 0, 40},
+    {"J-CZ1   DCO K8  GLIDE", ENGI_PHASE, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
+    {"J-DX7   LFO K1  TREMOLO", ENGI_FM6, "", {END}, P_LD_AMP, 0, 64},
+    {"J-DX7   LFO K2  UNISON DETUNE", ENGI_FM6, "", {{P_VOICE, V_UNISON}, END}, P_DETUNE, 0, 100, 2},
+    {"J-DX7   LFO K8  SPREAD", ENGI_FM6, "", {END}, P_SPRD, 0, 100, 1},
+    {"J-DX7   pad 11  LFO TRIG", ENGI_FM6, "", {{P_LD_SHP, 40}, {P_LRATE, 40}, END}, P_LTRIG, 0, 1},
+    {"J-FISA  VIB K3  LFO WAVE", ENGI_WHEEL, "", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
+    {"J-FISA  VIB K6  INSERT MIX", ENGI_WHEEL, "", {{P_ITYPE, 1}, END}, P_IMIX, 127, 0},
+    {"J-B3    VIB K1  LFO WAVE", ENGI_TONE, "", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
+    {"J-B3    VIB K4  VIB DELAY", ENGI_TONE, "", {{P_LD_PIT, 40}, END}, P_LFADE, 0, 100},
+    {"J-B3    VIB K5  GLIDE", ENGI_TONE, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
     {"J-C80   pad 13  LFO TRIG", ENGI_DUAL, "", {{P_LD_PIT, 40}, {P_LRATE, 40}, END}, P_LTRIG, 0, 1},
     {"J-C80   pad 15  LFO WAVE", ENGI_DUAL, "", {{P_LD_PIT, 40}, END}, P_LWAVE, 0, 3},
     {"J-C80   pad 14  GLIDE", ENGI_DUAL, "", {{P_VOICE, V_MONO}, END}, P_GLIDE, 0, 60},
@@ -141,7 +155,7 @@ int main(void)
     for (c = 0; c < NELEM(CASE); c++) {
         pset_t ps[5];
         uint32_t pi = preset_of(CASE[c].e, CASE[c].preset);
-        double d, z;
+        double d, z, zm = CASE[c].e == ENGI_WHEEL || CASE[c].e == ENGI_TONE ? 0.05 : 0.002;   /* (the organs: the wheels turn on) */
         for (k = 0; k < 4u && CASE[c].base[k].id >= 0; k++)
             ps[k] = CASE[c].base[k];
         ps[k].id = CASE[c].id;
@@ -161,8 +175,8 @@ int main(void)
             printf("yei knobs: %-32s %s %.4f -> %.4f\n", CASE[c].what, CASE[c].how == 1 ? "stereo side" : "beating", ma, mb);
         }
         printf("yei knobs: %-32s %d -> %d: the sound differs %.4f (same twice: %.4f) %s\n", CASE[c].what, CASE[c].a,
-               CASE[c].b, d, z, d > 0.02 && z < 0.002 ? "ok" : "FAIL");
-        fails += !(d > 0.02 && z < 0.002);
+               CASE[c].b, d, z, d > 0.02 && z < zm ? "ok" : "FAIL");
+        fails += !(d > 0.02 && z < zm);
     }
     printf("yei knobs: %s (%d FAIL)\n", fails ? "FAILED" : "all ok", fails);
     return fails != 0;

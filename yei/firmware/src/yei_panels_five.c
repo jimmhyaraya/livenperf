@@ -7,8 +7,8 @@
  *            MOD+FLT: CUTOFF, RESONANCE, FILTER ENV (signed), POLY MOD (amount), LFO > AMP (0.3: the route is the PM
  *                     pads'), LFO RATE, LFO > PITCH, LFO > FILTER
  *            FX:      J-106's
- *   PADS     MONO (0.6: POLY <-> LEGATO) RANGE UNISON (0.6; SEQ PLAY up to 0.5: P_VOICE UNISON <-> as before; its spread is
- *            OSC K2's) | A SAW, A PULSE (A's wave), SYNC (A synced to B) | B SAW, B TRI, B PULSE (B's wave),
+ *   PADS     POLY MOD (0.6.3: on / off, its amount, MOD+FLT K4, kept) RANGE VOICE (0.6.3: POLY, MONO, UNISON; MONO and
+ *            UNISON were two pads; UNISON's spread is OSC K2's) | A SAW, A PULSE (A's wave), SYNC (A synced to B) | B SAW, B TRI, B PULSE (B's wave),
  *            B LO FREQ (B as a slow triangle, an LFO for POLY MOD, not heard; again: B's wave before) |
  *            PM>FREQ PM>PW PM>FILT: POLY MOD's destination. Its source: FREQ and PW take the filter envelope or B, the lit
  *            one pressed again swaps them (E>A <-> B>A, E>PW <-> B>PW); FILT is B (B>FL), pressed again B to the filter
@@ -26,6 +26,8 @@
 #define YF_COLLFO 0xF757u   /* #f3ebbc */
 #define YF_PA 0xFFD900u          /* the synth's pads */
 
+static ypn_keep_t yf_pm;                         /* POLY MOD's amount (pad 1) */
+#define YF_PM_DEF 40                             /* .. with none kept */
 static ypn_keep_t yf_wb;                         /* B's wave before LO FREQ + 1 (this load's, YEI-P-13; SAW) */
 
 static void yfive_press(int p)
@@ -37,11 +39,11 @@ static void yfive_press(int p)
     if (ypn_common_pad(t, p, -1))
         return;
     switch (p) {
-    case 0:
-        ypn_mono(t);
+    case 0:                                     /* POLY MOD on / off, its amount kept */
+        ypn_switch(t, P_E4, &yf_pm, YF_PM_DEF, "POLY MOD ");
         break;
     case 2:
-        ypn_unison(t);
+        ypn_voice(t);
         break;
     case 3: case 4:                             /* A's wave: SAW / PULSE, the sync kept (N_PM_WA: bit 0 PLS, bit 1 S) */
         yei_put(t, P_E0, (wa & 2) | (p - 3));
@@ -98,8 +100,8 @@ static int yfive_lit(int p)
     if (c >= 0)
         return c;
     switch (p) {
-    case 0: return ypn_mono_on(t);
-    case 2: return t->p[P_VOICE] == V_UNISON;
+    case 0: return t->p[P_E4] != 0;
+    case 2: return ypn_voice_lit(t);
     case 3: return !(wa & 1);
     case 4: return (wa & 1) != 0;
     case 5: return (wa & 2) != 0;
@@ -141,7 +143,7 @@ const yei_panel_t YEI_PFIVE = {
         YEI_FX_PAGE_C(YF_COLFX),
     },
     .pad = {
-        {"MONO", YF_PA, "MON"}, {"RANGE", YF_PA, "RNG"}, {"UNISON", YF_PA, "UNI"}, {"A SAW", YF_PA},
+        {"POLY MOD", YF_PA, "POLY MOD"}, {"RANGE", YF_PA, "RNG"}, {"VOICE", YF_PA, "VOIC"}, {"A SAW", YF_PA},
         {"A PULSE", YF_PA, "A PLS"}, {"SYNC", YF_PA}, {"B SAW", YF_PA}, {"B TRI", YF_PA}, {"B PULSE", YF_PA, "B PLS"},
         {"B LO FREQ", YF_PA, "B LO FRQ"}, {"PM>FREQ", YF_PA, "PM> FRQ"}, {"PM>PW", YF_PA, "PM> PW"},
         {"PM>FILT", YF_PA, "PM> FILT"}, {"GLIDE", YF_PA, "GLID"}, {"LFO WAVE", YF_PA}, YEI_PAD_FREE,

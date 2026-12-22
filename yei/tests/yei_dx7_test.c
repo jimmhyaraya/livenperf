@@ -840,6 +840,8 @@ static void check_panel(void)
                     FAIL("FX K%u: not J-106's (INSERT first)", k + 1u);
                 continue;
             }
+            if (id == YEI_K_TUNE)               /* (global: no parameter of the track) */
+                continue;
             if (id >= P_COUNT) {
                 FAIL("%s K%u (%s): parameter %u is none", P->pg[g].name, k + 1u, K->name, id);
                 continue;
