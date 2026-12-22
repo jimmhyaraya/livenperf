@@ -4018,16 +4018,16 @@ static void v_media_poll(void)
     vm_work();
     vx_poll();
 }
-/* knob B (the pages, EN_SELECT) walks GLO's pages through FILES too: the core's walk does not know it (QA, 96a20f5) */
+/* knobs A and B (the pages) walk GLO's pages through FILES too: the core's walk does not know it (QA, 96a20f5) */
 static int vx_pages(const vibe_event *e)
 {
     static float acc;
     int n;
     if (e->type != VIBE_EV_ENCODER || vg_index || !vx_open_ok() || vm_st.busy)
         return 0;
-    if (e->id != VE_B && !((e->id == VE_A || e->id == VE_DATA) && (!vm_files_on() || vx_scr == VX_TASKS)))
+    if (e->id != VE_A && e->id != VE_B && !(e->id == VE_DATA && (!vm_files_on() || vx_scr == VX_TASKS)))
         return 0;                                  /* (2.3, QA V23-03: on GLO the left wheels and DATA walk the pages,
-                                                    * never edit; inside a FILES task DATA is its KNOB 1 still) */
+                                                    * never edit; inside a FILES task A and B, DATA is its KNOB 1) */
     vg_pages();
     if (vg_fp >= vg_np || !(vg_cp + 1u == vg_fp || vg_cp == vg_fp || vg_cp == vg_fp + 1u))
         return acc = 0.0f, 0;                      /* (away from FILES: the core's own walk) */

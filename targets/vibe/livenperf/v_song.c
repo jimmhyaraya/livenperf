@@ -49,7 +49,7 @@ static const vs_key *vl_keys(void)
 #define VL_MAXT 6u
 static uint8_t vl_tab[VL_MAXT];
 static uint32_t vl_nt, vl_ct;
-static void vl_tabs(void)                          /* the level's pages, as SELECT walks them (lnp_page_walk) */
+static void vl_tabs(void)                          /* the level's pages, as the pages' wheel walks them (lnp_page_step) */
 {
     const page_t *pg = cur_page();
     uint32_t i, lv = vl_lv(pg);
@@ -523,12 +523,7 @@ static int vl_tab_touch(int x)                     /* a touch on the tab bar: th
     if (t < 0)
         return 0;
     if ((uint32_t)t != vl_ct) {
-#if LNP_V21                                        /* (2.1, UX: on the lists the pages' wheel walks rows now) */
-        if (v_in_lists())
-            lnp_page_step(t - (int)vl_ct);
-        else
-#endif
-            lnp_page_walk(t - (int)vl_ct);
+        lnp_page_step(t - (int)vl_ct);             /* (the pages themselves: a wheel's role changes with the screen) */
         ui.force = 1;
     }
     return 1;
