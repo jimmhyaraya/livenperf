@@ -866,6 +866,29 @@ static void v_env_curve(void)                      /* ENV: its shape under the f
     vg_line(x2, ys, x3, ys, 3.0f, VC_ENV);
     vg_line(x3, ys, x4, y0, 3.0f, VC_ENV);
 }
+static void v_pad_name(const char *s, int x, int y, int w, uint32_t c)   /* one line, or two where it does not fit (8 x 2) */
+{
+    char a[24];
+    const char *b = 0;
+    uint32_t k;
+    int f = vg_text_width(s, VG_MED) > w ? VG_SMALL : VG_MED;
+    str_cpy(a, s, sizeof a);
+    if (vg_text_width(s, f) > w)
+        for (k = str_len(a); k-- && !b;)
+            if (a[k] == ' ')
+                a[k] = 0, b = &a[k + 1u];
+    if (!b && vg_text_width(s, f) > w + 8)         /* (RING/NOISE, SAW-PULSE) */
+        for (k = 1; s[k] && s[k + 1u] && !b; k++)
+            if (s[k] == '/' || s[k] == '-')
+                a[k + 1u] = 0, b = &s[k + 1u];
+    if (!b) {
+        vg_text(a, x, y - 8, f, c, VG_CENTER);
+        return;
+    }
+    f = vg_text_width(a, VG_MED) > w || vg_text_width(b, VG_MED) > w ? VG_SMALL : VG_MED;
+    vg_text(a, x, y - 16, f, c, VG_CENTER);
+    vg_text(b, x, y + 2, f, c, VG_CENTER);
+}
 static void v_draw_pads(const yei_panel_t *pn)
 {
     uint32_t p;
@@ -886,8 +909,7 @@ static void v_draw_pads(const yei_panel_t *pn)
         vg_round(x + 2, y + 2, w - 4, h - 4, 6, lit ? c : VC_CELL);
         if (!lit)
             vg_frame(x + 4, y + 4, w - 8, h - 8, 1, vg_mix(0, full, 0.55f));
-        vg_text(s, x + w / 2, y + h / 2 - 8, vg_text_width(s, VG_MED) > w - 10 ? VG_SMALL : VG_MED,
-                !lit ? 0xD8D8DE : dark ? 0xFFFFFF : 0x000000, VG_CENTER);
+        v_pad_name(s, x + w / 2, y + h / 2, w - 10, !lit ? 0xD8D8DE : dark ? 0xFFFFFF : 0x000000);
         fmt_int(b, (int32_t)p + 1);
         vg_text(b, x + 8, y + 5, VG_SMALL, !lit ? VC_DIM : dark ? 0xFFFFFF : 0x000000, VG_LEFT);
         if (p == v_pcur)
@@ -1010,7 +1032,8 @@ static void v_draw_ask(void)
         vg_text(b, 240, 110, VG_BIG, VC_AMBER, VG_CENTER);
     }
     v_wrap(W[v_ask], 156, VG_MED, VC_TEXT, 0, 282);
-    vg_text(v_ask == VA_SAVE ? "DATA pushed or F1: YES     RETURN or F6: NO" : "F4: YES     RETURN or F6: NO", 240, 240, VG_BOLD, VC_DIM, VG_CENTER);
+    vg_text(v_ask == VA_SAVE ? (v_trawun ? "SAVE or F1: YES     GLO or F6: NO" : "DATA pushed or F1: YES     RETURN or F6: NO")
+                             : v_trawun ? "F4: YES     GLO or F6: NO" : "F4: YES     RETURN or F6: NO", 240, 240, VG_BOLD, VC_DIM, VG_CENTER);
 }
 static void v_softkeys(const yei_panel_t *pn)
 {
