@@ -1102,11 +1102,35 @@ static void v_column(void)
  * emulator's page reloads). Here: the erased image stored at once, the host asked to start the firmware afresh, and
  * till then the old RAM frozen (no step, no event, no later store write puts the old song back) */
 static uint8_t v_restart;
+/* Into SHOW (Auditor): what waited for a rest (settings, GLO, the set, SONG / NAME) into the flash first, since SHOW writes
+ * nothing and is where a concert's unit is switched off. In RAM here (the store's write is out of the lock): playing or
+ * not. The GRID and a preset are the core's question, NOT SAVED. Entered playing, the flash keeps the mode it had */
+static void v_show_poll(void)
+{
+    static uint8_t was = 1;                        /* (started in SHOW: nothing of before) */
+    uint8_t r0 = lnp_set.rsv[0], now = lnp_show;
+    if (now && !was && web_ui_ready && !FT_ON) {
+        sections_flush();                          /* (it sees which settings have changed) */
+        if (settings_later)
+            settings_later = 0, song_dirty = 1;
+        persist_flush_now();                       /* (and the working project: GLO's values) */
+        if (lnp_hdr_t0 && lnp_cur != LNP_NONE)
+            (void)lnp_put_hdr(lnp_cur);
+        if (lnp_set_dirty) {
+            if (lnp_setobj_xip)
+                lnp_set.rsv[0] = (uint8_t)((r0 & ~LNP_R0_SHOW) | (lnp_setobj_xip->set.rsv[0] & LNP_R0_SHOW));
+            lnp_set_save();
+            lnp_set.rsv[0] = r0;
+        }
+    }
+    was = now || !web_ui_ready;
+}
 static void v_loop_step(void)
 {
     if (v_restart)
         return;
     v_loop();
+    v_show_poll();
     if (web_rebooted()) {
         v_restart = 1;
         memcpy(v_saved, nor, sizeof nor);
