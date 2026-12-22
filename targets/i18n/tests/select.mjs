@@ -44,6 +44,8 @@ boot(); run(2.5); e.lg_test_ctl(255); btn(B.RETURN); run(0.3);
 for (const [w, key] of Object.entries(K)) { btn(key); run(1); turns(w, A, true); run(3); turns(w, BK, false); ok(said('PAGES: A'), `${w}: B says PAGES: A`); pic(w); run(3); ok(!said('PAGES: A'), `${w}: and it goes`); }
 const g = e.lg_test_lang(0); for (let i = 0; i < g; i++) { e.lg_test_lang(i); run(1); enc(BK, 1); const m = texts().find((x) => /: A$/.test(x)); ok(!!m, `language ${i}: ${m}`); pic(`lang-${i}`); run(3); } e.lg_test_lang(0);
 btn(B.SEQ); run(1); turns('GROOVE', A, true); run(3); turns('GRID', BK, false); ok(said('PAGES: A'), 'GRID: B says so'); run(3);
+turns('GRID', A, true); btn(B.ENTER); btn(B.ENTER); run(3); ok(has('MY KIT K1'), 'in a kit of the user\'s'); turns('kit SOUND', BK, false); ok(said('PAGES: A'), 'kit: B says so'); run(3);
+turns('kit SOUND', A, true); ok(has('DELETE'), 'kit: MORE'); touch(46, 54); ok(!has('DELETE'), 'a touch on SOUND'); touch(130, 54); ok(has('DELETE'), 'a touch on MORE'); btn(B.RETURN); btn(B.RETURN);
 btn(B.RETURN); btn(B.RETURN); run(0.5); btn(B.RETURN); run(3); ok(has(/^ENTER: BANK PRESETS$/), 'STAGE'); btn(B.ENTER); run(1);
 turns('BANK PRESETS', BK, true); ok(has('BANK PRESETS') && !said('PAGES: A'), 'B: the rows, nothing said'); turns('BANK PRESETS', A, true); pic('lists');
 btn(B.F1); run(1); turns('GLO', A, true); turns('GLO', BK, true); ok(!said('PAGES: A'), 'GLO: nothing said'); btn(B.F1); run(1);

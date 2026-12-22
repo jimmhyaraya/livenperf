@@ -69,7 +69,7 @@ static void vt_tab_touch(int x)
     int k = lnp_kin() - LNP_KP_SOUND, j;
     for (j = 0; j < 2; j++)
         if (x >= vd_tab_x((uint32_t)j) && x < vd_tab_x((uint32_t)j) + VD_TW && j != k)
-            vq_put(VQ_ENC, EN_SELECT, (int16_t)((j - k) * 256), 0);
+            vq_put(VQ_ENC, lnp_lists_pages_role(), (int16_t)((j - k) * 256), 0);
 }
 static int vt_differs(uint32_t i)                  /* drum i is not as in the kit it came from */
 {
