@@ -325,6 +325,7 @@ static int media_list(const char *dir, int skip, char *out, int max)
 static struct { int fd; char tmp[1200], fin[1200]; } mh[MH_MAX + 1];
 /* What is saved goes to the card; with a USB stick in, a copy goes there too, "VIBE FM/<id>/<name>" (the box's card is the
  * system's and stays inside). By itself, beside the sound: a slow stick holds nothing up. Never over a file there */
+static int stick_said, stick_busy;                       /* to tell the firmware: 1 copied, -1 not; copies under way */
 typedef struct { char from[1200], dir[1200], name[300]; } stick_job;
 static void *stick_run(void *u)
 {
@@ -355,13 +356,15 @@ static void *stick_run(void *u)
             if (!ok || rename(tmp, fin))
                 unlink(tmp), ok = 0;
             else if ((out = open(j->dir, O_RDONLY | O_DIRECTORY | O_CLOEXEC)) >= 0)
-                fsync(out), close(out);
+                ok = fsync(out) == 0 && syncfs(out) == 0, close(out);   /* (all of it on the stick before it is said) */
         }
     }
     if (in >= 0)
         close(in);
     hlog("USB stick: %s %s", ok ? "copied" : "NOT copied:", ok ? fin : j->name);
     free(j);
+    __atomic_store_n(&stick_said, ok ? 1 : -1, __ATOMIC_RELEASE);
+    __atomic_sub_fetch(&stick_busy, 1, __ATOMIC_RELEASE);
     return 0;
 }
 static void stick_copy(const char *fin)
@@ -380,8 +383,12 @@ static void stick_copy(const char *fin)
             snprintf(j->name, sizeof j->name, "%s", sl ? sl + 1 : fin);
             pthread_attr_init(&at);
             pthread_attr_setdetachstate(&at, PTHREAD_CREATE_DETACHED);
-            if (pthread_create(&th, &at, stick_run, j))
+            __atomic_add_fetch(&stick_busy, 1, __ATOMIC_RELAXED);
+            if (pthread_create(&th, &at, stick_run, j)) {
                 free(j);
+                __atomic_sub_fetch(&stick_busy, 1, __ATOMIC_RELAXED);
+                __atomic_store_n(&stick_said, -1, __ATOMIC_RELEASE);
+            }
             pthread_attr_destroy(&at);
             return;                                /* (the first stick only) */
         }
@@ -1869,6 +1876,11 @@ int main(int argc, char **argv)
             while (__atomic_load_n(&blocks, __ATOMIC_ACQUIRE) < a && !QUIT())
                 sched_yield();
         }
+        {                                              /* COPIED TO USB / USB COPY FAILED (v_media.c) */
+            int said = __atomic_exchange_n(&stick_said, 0, __ATOMIC_ACQUIRE);
+            if (said)
+                vibe_wasm_event(VIBE_EV_MEDIA, 100, said > 0, 0, 0);
+        }
         if (t >= t_media) {                            /* sticks in and out, written files */
             uint32_t s;
             int n;
@@ -1916,5 +1928,10 @@ int main(int argc, char **argv)
            BLOCKS() ? sum_block_s / (double)BLOCKS() * 1e3 : 0.0, worst_block_s * 1e3, 1000.0 * opt.period / opt.rate,
            (unsigned long long)XRUNS(), peak, (unsigned long long)frames_drawn, (unsigned long long)rows_sent,
            (unsigned long long)midi_out_count);
+    {                                                  /* (a copy to the stick under way: 10 s at most to end it) */
+        int k;
+        for (k = 0; k < 1000 && __atomic_load_n(&stick_busy, __ATOMIC_ACQUIRE) > 0; k++)
+            usleep(10000);
+    }
     return exit_code;
 }

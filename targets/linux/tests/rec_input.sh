@@ -35,4 +35,8 @@ print('rec_input: take %.2f s, peak %.3f, %.1f Hz' % (n / 48000, pk, hz))
 sys.exit(0 if 0.25 < pk < 0.35 and 430 < hz < 450 and n > 48000 else 1)
 PY
 cmp "$W" "$ST/VIBE FM/livenperf/rec 1.wav" || { grep stick "$OUT/log"; echo "rec_input: FAIL no copy on the USB stick"; exit 1; }
+# a stick that takes nothing: said, and the take is on the card all the same
+rm -rf "$ST/VIBE FM" "$OUT/data"; : > "$ST/VIBE FM"
+LNP_TEST_MEDIA="$OUT/m" HOME="$OUT" "$BIN" --data "$OUT/data" --audio lnptest --fast --seconds 12 --script "$OUT/s.txt" --no-rt -v > "$OUT/log" 2>&1 || true
+[ -s "$W" ] && grep -q "USB stick: NOT copied: rec 1.wav" "$OUT/log" || { echo "rec_input: FAIL a bad stick"; exit 1; }
 echo "rec_input: PASSED"

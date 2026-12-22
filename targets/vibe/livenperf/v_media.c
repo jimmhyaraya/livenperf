@@ -4043,6 +4043,14 @@ static int v_media_event(const vibe_event *e)
             vm_end(VM_E_GONE);
         return 1;
     }
+    if (e->id == 100) {                            /* lnp-host's own: the copy of what was saved, on the USB stick */
+        const char *m = e->down ? "COPIED TO USB" : "USB COPY FAILED, CARD OK";
+        if (vm_files_on())
+            vx_say(m, "");
+        else
+            ui_message(m);
+        return 1;
+    }
     if (e->id == VIBE_MEDIA_EV_SOURCES)
         vx_src_want = 1;                           /* (FILES' tabs) */
     if ((e->id == VIBE_MEDIA_EV_SOURCES && !e->down && vm_st.busy) || e->id == VIBE_MEDIA_EV_READY)
