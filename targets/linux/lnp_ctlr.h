@@ -317,7 +317,7 @@ static inline int ctlr_fw_in(ctlr *c, const uint8_t *b, int n)
 }
 
 /* ---- out: what the device shows ---- */
-/* (UX, ux/trawun-controladores: small line, the big one, small line; the TRAWUN's own screen is the main one) */
+/* (UX, small line, the big one, small line; the box's own screen is the main one) */
 static inline void ctlr_put(char *l, const char *a, const char *b)   /* a and b in one line, b whole, a cut */
 {
     char t[48];

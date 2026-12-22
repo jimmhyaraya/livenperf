@@ -13,7 +13,7 @@ left out on purpose: names, buttons, English words, texts never on the screen).
 lang/fm1/xx.tsv: first line "#! es ESPAÑOL" (code, the language's own name); then English text, translation: %1 %2 ..
 the arguments in the English order, {SAVE} {KNOB 2} the control as printed on the unit, variants from long to short
 between " | " (the first that fits is the one in the pack); "=": it stays in English.
-lang/xx.tsv, where it is there: the TRAWUN's translation of the same language (tools/gen_i18n.py). A text without a row
+lang/xx.tsv, where it is there: the box's translation of the same language (tools/gen_i18n.py). A text without a row
 in lang/fm1/xx.tsv takes its variant from there, if one fits: one list for both, here only what these screens need."""
 import argparse
 import re

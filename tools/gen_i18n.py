@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""lang/*.tsv -> targets/i18n/lnp_i18n_data.h: the texts and the letters of the TRAWUN's languages.
+"""lang/*.tsv -> targets/i18n/lnp_i18n_data.h: the texts and the letters of the box's languages.
 
   python3 tools/gen_i18n.py [--fonts DIR] [--out FILE]
 
-lang/catalog.tsv   key (the English text as drawn), px (the room it has on the TRAWUN: "font:px,..."), context
+lang/catalog.tsv   key (the English text as drawn), px (the room it has on the Orange Pi box: "font:px,..."), context
 lang/<code>.tsv    key, translation. A key's wildcards: %d a number, %s a name (never translated), %t another text of the
                    table; the translation may name them %1 %2 .. to change their order. "long | short | shorter": the
                    first that fits every room of the catalogue is taken. {SAVE}: a control's name (tools/lang_pack.py, the FM-1 and SMK).

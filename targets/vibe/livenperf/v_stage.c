@@ -101,7 +101,7 @@ static const char *vs_way(void)                    /* the way to the lists, by t
 /* the touch row: six keys, 80 px each */
 typedef struct { const char *cap, *sub; uint8_t act; } vs_key;
 enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA_DROP, VA_LATCH,
-       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME, VA_PADS, VA_NEW, VA_THRU, VA_PEDAL };   /* (the rows below are tables: a key's place is its index,
+       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME, VA_PADS, VA_NEW, VA_THRU, VA_PEDAL, VA_FWS };   /* (the rows below are tables: a key's place is its index,
                                                                   * F1..F6; UX Expert / Jim may move them) */
 /* (Jim 2026-12-16, via UX Expert: the screen does not repeat the VIBE's own keys. HOME is Back (RETURN), held 3 s
  * rehearsal / SHOW; SAVE is DATA pressed; PLAY STOP REC the transport; the house key the host's) */
@@ -812,7 +812,7 @@ static void vs_keys(void)
             vg_frame(a + 2, 284, 76, 34, 1, red ? VS_RE : k[i].act == VA_SAVE ? VS_HI : VS_MID);
         if (sub) {
             const char *cap = k[i].cap;
-            if (k[i].act == VA_SNDS)               /* (TRAWUN: two lines that read as one, in the language's order) */
+            if (k[i].act == VA_SNDS)               /* (i18n: two lines that read as one, in the language's order) */
                 cap = LGC("KEY1", "BANK"), sub = LGC("KEY2", "PRESETS");
             vg_text(cap, a + 40, 285, VG_BOLD, on ? 0x000000 : red ? VS_RE : VS_HI, VG_CENTER);
             vg_text(sub, a + 40, 301, VG_SMALL, on ? 0x000000 : k[i].act == VA_SNDS ? VS_HI : VS_DIM, VG_CENTER);   /* (UX V21-02: ALL / PRESETS, both lit) */

@@ -146,7 +146,7 @@ static void vp_rows(void)                          /* every page of the family: 
             int x = 88 + (int)c * 97;
             if (!vp_val(pg, c, lb, val, &r))
                 continue;
-            (void)VR(lb), (void)VR(val);           /* (TRAWUN, UX: a sound's parameters are in English everywhere) */
+            (void)VR(lb), (void)VR(val);           /* (i18n, UX: a sound's parameters are in English everywhere) */
             x += vg_text(lb, x, y + 2, VG_SMALL, cur ? VS_TCOL[c] : VS_DIM, VG_LEFT) + 5;
             vg_text(val, x, y + 2, VG_BOLD, cur ? VS_HI : VS_MID, VG_LEFT);
         }

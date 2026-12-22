@@ -1,0 +1,10 @@
+config BR2_PACKAGE_WASMTIME_C_API_IMPL
+	bool "wasmtime-c-api-impl"
+	depends on BR2_PACKAGE_HOST_RUSTC_TARGET_ARCH_SUPPORTS
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	select BR2_PACKAGE_HOST_RUSTC
+	help
+	  Wasmtime's C API (libwasmtime.so), as its crate publishes it: runs the other firmwares' .wasm in fw-host
+	  (targets/linux/LNP-HOST.txt "Other firmwares").
+
+	  https://wasmtime.dev

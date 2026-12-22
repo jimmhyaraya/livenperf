@@ -154,7 +154,7 @@ static void vk_draw(void)
         const char *sub[6] = {0, 0, 0, 0, 0, 0};
         vs_key kk[6];
         memcpy(kk, VK_K, sizeof kk);
-        kk[3].cap = LGC("KEY", "SPACE");           /* (TRAWUN: the space bar, not the SPACE macro) */
+        kk[3].cap = LGC("KEY", "SPACE");           /* (i18n: the space bar, not the SPACE macro) */
         kk[2].cap = " ";                           /* (2.5, UX) an arrow: a letter, not the kit, goes */
         vn_keys_draw(kk, sub, 0u);
         vg_tri(188, 301, 199, 293, 199, 309, vs_down == 2 ? 0x000000 : VS_HI);

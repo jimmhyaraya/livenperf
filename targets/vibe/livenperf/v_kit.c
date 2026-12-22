@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 ARAMAR SpA
- * LIVEnPERF 2.5 on VIBE and TRAWUN: the user's kits, native (UX kits-usuario-pantallas; Product Owner's specification 4).
+ * LIVEnPERF 2.5 on VIBE and the box: the user's kits, native (UX kits-usuario-pantallas; Product Owner's specification 4).
  * The core does everything (firmware/src/lnp_kit.c): this draws what it holds, and the keys and the touch are its SAVE,
  * its HOME and its KNOB 4.
  *   in the kit     SOUND and MORE: the 16 drums of v_drum.c with the kit's marks, violet (what is a kit's, not the bank's);

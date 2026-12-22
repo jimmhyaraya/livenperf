@@ -18,7 +18,7 @@ static void v_col_hook(unsigned int c, const char *lb, const char *val, const ch
     vg_col[c].ok = 1;
 }
 static uint8_t vg_isel;                  /* the INDEX open; its row */
-#include "../../i18n/lnp_i18n_page.c"             /* (TRAWUN) the LANGUAGE page: lgp_* (nothing with LNP_LANG 0) */
+#include "../../i18n/lnp_i18n_page.c"             /* (i18n) the LANGUAGE page: lgp_* (nothing with LNP_LANG 0) */
 #if __has_include("v_media.c")                     /* (Port C) FILES: a page of GLO's own, before INFO (v_media.c) */
 #define VG_FILES 1
 static int vm_files_here(void), vm_files_on(void), vm_files_sub(void);
@@ -65,9 +65,19 @@ static const vs_key *vg_keys(void)
         if (v_din)
             VG_MK[4].sub = V_THRU_N[v_thru % 3u];
         if (v_ped)
-            VG_MK[5].cap = LGC("KEY", "PEDAL"),    /* (TRAWUN: the foot's, not the hi-hat's drum) */
+            VG_MK[5].cap = LGC("KEY", "PEDAL"),    /* (i18n: the foot's, not the hi-hat's drum) */
             VG_MK[5].sub = v_pedal & 1u ? LGC("KEY", "SUSTAIN") : V_PEDAL_N[0];
         return VG_MK;
+    }
+    if (!vg_index && v_fws && cur_page()->graph == GR_LINFO
+#if LNP_LANG
+        && !lgp_on                                 /* (LANGUAGE lies over INFO) */
+#endif
+        ) {   /* (stopped only: LIVEnPERF is left) */
+        static vs_key k[6];
+        memcpy(k, VG_K, sizeof k);
+        k[5].cap = "FIRMWARE", k[5].sub = song.playing ? "STOP FIRST" : "OTHERS", k[5].act = VA_FWS;
+        return k;
     }
     return vg_index ? VG_IK : VG_K;
 }
@@ -76,7 +86,7 @@ static const vs_key *vg_keys(void)
 static uint8_t vg_pg[VG_MAXP];
 static uint32_t vg_np, vg_cp, vg_fp = VG_MAXP;      /* vg_fp: where FILES is (VG_MAXP: none) */
 #if LNP_LANG
-static uint32_t vg_lp = VG_MAXP;                    /* where LANGUAGE is, after all of them (TRAWUN) */
+static uint32_t vg_lp = VG_MAXP;                    /* where LANGUAGE is, after all of them (i18n) */
 #else
 #define vg_lp VG_MAXP
 #endif
@@ -224,7 +234,7 @@ static void vg_knobs(void)                         /* the four values as the cor
                 v[i] = (char)(v[i] >= 'a' && v[i] <= 'z' ? v[i] - 32 : v[i]);
         }
         if (vd_on() && !vr_on() && !(c == 3 && lnp_kin() == LNP_KP_MORE))   /* (2.5: NAME, COPY, DELETE are words) */
-            (void)(str_eq(vg_col[c].lb, "LEVEL") ? 0 : VR(vg_col[c].lb)), (void)VR(v);   /* (TRAWUN, UX: the drums' parameters, their names: English everywhere) */
+            (void)(str_eq(vg_col[c].lb, "LEVEL") ? 0 : VR(vg_col[c].lb)), (void)VR(v);   /* (i18n, UX: the drums' parameters, their names: English everywhere) */
         if (c == 2 && vr_on() && v_left_on()) {   /* (GROOVE: a translated controller's KNOB 3 is the tempo) */
             fmt_int(v, song.g[G_BPM]);
             vn_knob4(VS_CX[c], "BPM", v, VS_TCOL[c], 1, 0);
@@ -346,7 +356,7 @@ static void vg_rows(void)
             int vw = vg_text(v, 470, y + 2, VG_BIG, str_eq(vg_col[c].lb, "COLOR") && !str_eq(vg_col[c].val, "--") ? vs_565(vg_col[c].vc) : VS_HI, VG_RIGHT);
             if (vg_help(cur_page()->graph, (uint32_t)c, h, sizeof h)) {
                 int room = 470 - vw - 16 - 16;
-                lg_fit(h, room);                   /* (TRAWUN: in the language, then cut; else as it was) */
+                lg_fit(h, room);                   /* (i18n: in the language, then cut; else as it was) */
                 while (str_len(h) > 3u && vg_text_width(h, VG_SMALL) > room)   /* (too long: cut, with "..") */
                     h[str_len(h) - 3u] = '.', h[str_len(h) - 2u] = '.', h[str_len(h) - 1u] = 0;
                 vg_text(vg_col[c].lb, 16, y + 2, VG_BOLD, VS_TCOL[c], VG_LEFT);
@@ -479,6 +489,8 @@ static void vg_key(int i)                          /* (the control flow) */
         v_thru_set(v_thru + 1u), ui.force = 1;     /* OUT, OUT+THRU, THRU */
     else if (a == VA_PEDAL)
         v_pedal_set(v_pedal + 1u), ui.force = 1;   /* NEXT BANK, SUSTAIN */
+    else if (a == VA_FWS && !song.playing)
+        vibe_request(VIBE_REQ_FIRMWARE_MENU);      /* (the host saves as at its end, and shows them) */
 }
 static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 walks, DATA opens, Back closes (1: taken) */
 {

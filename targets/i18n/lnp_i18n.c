@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * LIVEnPERF on the TRAWUN (lnp-host, Orange Pi): the screen's languages (Jim, 2026-12-21). targets/i18n/README.txt.
+ * LIVEnPERF on the Orange Pi box (lnp-host, Orange Pi): the screen's languages (Jim, 2026-12-21). targets/i18n/README.txt.
  *
  * The firmware and the native pages stay in English inside: every comparison of texts, every fixed position and every
  * MIDI / SysEx text is as it was. A text is translated where it is DRAWN: this file stands in front of the SDK's
@@ -8,7 +8,7 @@
  * a hash, and a cache for the patterns.
  *   VR(name)       a preset's, bank's, kit's name: the person's own word, never translated (lnp_name does it itself)
  *   LGC(ctx, s)    s in a context, for an English word with two meanings (key "s@ctx" in the catalogue)
- * LNP_LANG 2 (the default, TRAWUN and the VIBE: Jim): every language. 1: only those in the Latin and Cyrillic
+ * LNP_LANG 2 (the default, the Orange Pi box and the VIBE: Jim): every language. 1: only those in the Latin and Cyrillic
  * alphabets. 0: all of this is nothing, the code compiles as before. */
 #ifndef LNP_LANG
 #define LNP_LANG 2
@@ -434,7 +434,7 @@ static void lg_fit(char *h, int room)
  * fit in the small letter */
 static void lg_controls(const char *title, const char *const *rows, int n)
 {
-    static const char *const LG_GUIDE[] = {        /* (UX, ux/2.5/guia-trawun-launchkey-es.txt) a Launchkey's quick start.. */
+    static const char *const LG_GUIDE[] = {        /* (UX) a Launchkey's quick start.. */
         "SELECT", "the preset \xC2\xB7 in lists: the rows", "SAVE", "on STAGE: bank presets, banks, all presets",
         "<  >", "the bank \xC2\xB7 in lists: the tabs \xC2\xB7 else: the pages", "HOME", "back (held 3 s: SHOW / REH)",
         "K5-K8", "the four values on screen", "K3  K4", "the preset's volume \xC2\xB7 the drums' volume",

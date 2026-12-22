@@ -149,7 +149,7 @@ static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
     LK_P(12, 48, 100), LK_P(13, 49, 101), LK_P(14, 50, 102), LK_P(15, 51, 103), \
     { CTLR_CTL, 0xB0, 6, 0x3F, CI_SHIFT, 0, CL_ANY }
 
-/* What each button is: UX's map (ux/trawun-controladores/reparto-funciones-launchkey-es.xlsx, 21-dic). The words printed on
+/* What each button is: UX's map (reparto-funciones-launchkey-es.xlsx, 21-dic). The words printed on
  * the keyboard are others: labels. EDIT and < (the Mini: EDIT and HOME) is EDIT + OCT-, back to the saved preset (the
  * octave buttons never reach the host): UX's proposal.
  * The 37 (25, 49, 61, 88 alike): 16 buttons, all of them a light [B] */
