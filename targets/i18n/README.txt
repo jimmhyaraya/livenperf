@@ -27,6 +27,7 @@ CHANGE A TEXT
 
 TESTS (tests/)
 build_census.sh, then: lang_page.mjs (the LANGUAGE page), census_i18n.mjs (walks the screens in every language),
+lk_keys.mjs (a Launchkey: no key drawn that its own button does, on any page; unplugged, they are back),
 kits.mjs (2.5: the user's kits, copied, edited, named, saved, deleted; its pictures in every language),
 check_i18n.py (its log: texts cut, over others or out of their box), compare.mjs (two builds: pictures, sound, time).
 The letters: Roboto Condensed and Noto Sans, SIL Open Font License 1.1 (OFL-1.1.txt).

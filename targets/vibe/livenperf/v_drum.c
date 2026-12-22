@@ -25,19 +25,7 @@ static const vs_key VD_KK[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE
 static const vs_key VR_K[6] = {{"GLO", 0, VA_GLO}, {"GRID", 0, VA_SNDS}, {0, 0, VA_NONE},
                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key *vt_keys(void);                /* (2.5, v_kit.c) KIT's, a user's kit's */
-static const vs_key *vd_keys(void)
-{
-    static vs_key L[6];
-    const vs_key *K = vr_on() ? VR_K : drum_page == 1u ? vt_keys() : drum_page ? VD_KK : VD_GK;
-    uint32_t i;
-    if (!v_lk())
-        return K;
-    memcpy(L, K, sizeof L);
-    for (i = 0; i < 6u; i++)
-        if (L[i].act == VA_GLO || L[i].act == VA_PGP || L[i].act == VA_PGN)
-            L[i].cap = L[i].sub = 0, L[i].act = VA_NONE;
-    return L;
-}
+static const vs_key *vd_keys(void) { return vr_on() ? VR_K : drum_page == 1u ? vt_keys() : drum_page ? VD_KK : VD_GK; }
 
 static void vd_top(const char *what, uint32_t lv)  /* the header: pick, transport, REH, what, BPM */
 {

@@ -1154,7 +1154,10 @@ void vibe_on_draw(uint16_t *fb)
         return;
     }
     vg_clear(V_BG);
-#if LNP_LANG && !defined LG_LOG                   /* (the census says which one by itself) */
+#if LNP_LANG
+#ifdef LG_LOG                                      /* (the census says which one by itself: lg_test_ctl, 255 this one) */
+    if (lg_ctl_auto)
+#endif
     lnp_i18n_ctl = !lnp_ctlh_on ? 0u : v_left_on() ? 2u : 1u;   /* (TRAWUN: the controller's names in what is drawn) */
 #endif
     if (v_help) {

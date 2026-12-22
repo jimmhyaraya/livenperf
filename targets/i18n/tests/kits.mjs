@@ -95,7 +95,7 @@ ok(has(/^THIS BANK ADDS TUNE \+3 DECAY -2$/), 'in the kit: what the bank adds');
 for (let i = 0; i < 18 && !has('16 KITS FULL'); i++) { if (has(/^MY KIT/)) touch(130, 54); btn(B.F5); if (!has('16 KITS FULL')) btn(B.ENTER); if (has('KIT NOT SAVED: AGAIN')) btn(B.ENTER); }
 ok(has('16 KITS FULL'), 'the 17th copy: full'); shot('full');
 touch(240, 240); ok(has(/^MY KIT/), 'BACK');
-btn(B.F6); btn(B.ENTER); run(0.2);
+btn(B.F6); btn(B.F1); ok(has(/^DELETE K\d+\?$/), 'F1 (a controller\'s GLO) answers nothing'); btn(B.ENTER); run(0.2);
 ok(has('KIT DELETED'), 'deleted'); shot('deleted');
 run(4); btn(B.RETURN); run(0.3); e.lg_test_hidden(); run(1); toKit();
 ok(has('NOT IN LIST') && has('ENTER: COPY TO KEEP IT'), 'a bank of a hidden kit'); shot('hidden');

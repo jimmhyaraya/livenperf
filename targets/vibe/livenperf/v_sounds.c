@@ -30,7 +30,7 @@ static void vn_keys_draw(const vs_key *K, const char *const sub[6], uint32_t dea
     for (i = 0; i < 6; i++) {
         int a = i * 80, on = vs_down == i, dd = (int)(dead >> i) & 1;
         const char *sb = sub[i] ? sub[i] : K[i].sub;
-        if (!K[i].cap)
+        if (!K[i].cap || vs_dup(&K[i]))
             continue;
         vg_rect(a + 2, 284, 76, 34, on ? VS_AM : VS_BG2);
         if (!on)

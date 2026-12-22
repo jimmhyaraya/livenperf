@@ -118,6 +118,23 @@ static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"NEW", 0, VA_NEW}, {0, 0
 static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"FAV", 0, VA_FAV}, {"PUT ON", 0, VA_PUTON},
                                    {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 #endif
+/* (2.5, UX) a Launchkey plays the panel: its own GLO, < and > (and SAVE, EDIT, HOME), not on the screen again */
+static int v_lk(void)
+{
+#if LNP_LANG
+    extern uint8_t lnp_i18n_ctl;
+    return lnp_i18n_ctl == 2u;
+#else
+    return v_left_on();
+#endif
+}
+/* 1: key k is a button of the Launchkey there: GLO, and < > where they are a page's or a bank's (the GRID's bars, a name's
+ * letters are the screen's alone). Asked at each picture and each touch: unplugged, the keys are back */
+static int vs_dup(const vs_key *k)
+{
+    return v_lk() && k->cap && (k->act == VA_GLO || k->act == VA_PREV || k->act == VA_NEXT ||
+           (k->act == VA_PGP && k->cap[1] == 'P') || (k->act == VA_PGN && k->cap[0] == 'P'));
+}
 static int8_t vs_down = -1;                        /* the key under the finger */
 
 static void vs_act(uint32_t a)                     /* (the control flow: the main loop's side) */
@@ -182,17 +199,7 @@ static void vg_key(int i), vg_touch(int x, int y);
 static int vd_on(void), vr_on(void);
 static int vt_q_on(void);                 /* (2.5, v_kit.c) a user's kit's question, over any page */
 static const vs_key *vt_q_keys(void);
-static void vt_q_do(int i), vt_q_touch(int x, int y);
-/* (2.5, UX) a Launchkey plays the panel: its own GLO, < and > (and SAVE, EDIT, HOME), not on the screen again */
-static int v_lk(void)
-{
-#if LNP_LANG
-    extern uint8_t lnp_i18n_ctl;
-    return lnp_i18n_ctl == 2u;
-#else
-    return v_left_on();
-#endif
-}
+static void vt_q_touch(int x, int y);
 static int vw_on(void), vw_pick_on(void), vw_list_on(void), vw_ask_on(void), vu_on(void), vu_drum_on(void);   /* (Port A) */
 static const vs_key *vw_keys(void), *vu_keys(void);
 static void vw_key(int i), vw_touch(int x, int y), vu_key(int i), vu_touch(int x, int y);
@@ -221,10 +228,7 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
         return 1;
     }
     if (i >= 0 && i <= 5 && vt_q_on()) {           /* (2.5) a kit's question */
-        vs_down = e->down ? (int8_t)i : (int8_t)-1;
-        if (e->down)
-            vt_q_do(i);
-        return 1;
+        return 1;                                  /* (no keys there: a controller's GLO comes as F1) */
     }
     if (i >= 0 && i <= 5 && vp_on()) {
         vp_key(i, e->down != 0);
@@ -314,6 +318,10 @@ static int vs_touch(const vibe_event *e)           /* 1: taken by the native sta
         vs_down = -1;
         if (e->id == VIBE_TOUCH_DOWN)
             vt_q_touch(x, y);
+        return 1;
+    }
+    if (y >= 282 && x >= 0 && x < 480 && vs_mode() && vs_dup(&vs_row()[x / 80])) {   /* (2.5: a key not drawn) */
+        vs_down = -1;
         return 1;
     }
     if (vw_on() || vu_on()) {                      /* (Port A) PICK / SETLIST: SHOW's keys below (vs_on's) */
@@ -767,7 +775,7 @@ static void vs_keys(void)
     for (i = 0; i < 6; i++) {
         int a = i * 80, on = vs_down == i, red = 0;
         const char *sub = k[i].sub;
-        if (!k[i].cap)
+        if (!k[i].cap || vs_dup(&k[i]))
             continue;
         switch (k[i].act) {
         case VA_PUNCH: on |= lnp_pon != 0; red = on; break;
@@ -1228,7 +1236,7 @@ static void vs_brw_keys(void)
         uint32_t ac = VS_BRW_K[i].act;
         int a = i * 80, on = vs_down == i, dead = (ac == VA_FAV || ac == VA_PUTON) && !vs_brw_row();
         const char *sub = ac == VA_PUTON ? tn : ac == VA_SAVE ? (t ? LNP_AN[t->a[lnp_act % t->n] >> 3] : "") : VS_BRW_K[i].sub;
-        if (!VS_BRW_K[i].cap)
+        if (!VS_BRW_K[i].cap || vs_dup(&VS_BRW_K[i]))
             continue;
         vg_rect(a + 2, 284, 76, 34, on ? VS_AM : VS_BG2);
         if (!on)

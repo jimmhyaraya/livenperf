@@ -391,7 +391,7 @@ static void vp_keys(void)
     for (i = 0; i < 6; i++) {
         int a = i * 80, on = vs_down == i, red = VP_K[i].act == VA_STORE && dirty;
         int dd = (VP_K[i].act == VA_PGP && !vp_cur) || (VP_K[i].act == VA_PGN && vp_cur + 1u >= vp_n);   /* (QA D4) */
-        if (!VP_K[i].cap || (VP_K[i].act == VA_STORE && !vp_store()))
+        if (!VP_K[i].cap || vs_dup(&VP_K[i]) || (VP_K[i].act == VA_STORE && !vp_store()))
             continue;                              /* (a place without an action: nothing drawn, UX Expert) */
         vg_rect(a + 2, 284, 76, 34, on ? (red ? VS_RE : VS_AM) : VS_BG2);
         if (!on)

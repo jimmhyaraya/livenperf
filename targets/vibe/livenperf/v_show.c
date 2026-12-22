@@ -168,7 +168,8 @@ static void vw_list_touch(int x, int y)           /* a song: cued, as a STAGE pa
 static void vw_ask_draw(void)
 {
     static const char *const T[3] = {"SAVE", "DISCARD", "CANCEL"}, *const S[3] = {"THEN SHOW", "THEN SHOW", "STAY HERE"},
-                             *const B[3] = {"SAVE", "EDIT", "HOME"};   /* (2.5, UX) a Launchkey: its buttons, no keys below */
+                             *const B[3] = {"SAVE", "EDIT", "HOME"};   /* (2.5, UX) a Launchkey: its buttons. No keys below:
+                                                    * the boxes are touched; the VIBE's F1 F2 F3 answer all the same */
     const uint32_t C[3] = {VS_GR, VS_RE, VS_AM};
     char nm[16], b[32];
     int i;
@@ -197,8 +198,6 @@ static void vw_ask_draw(void)
         vg_text(T[i], x + 74, VW_AY + 14, VG_BIG, C[i], VG_CENTER);
         vg_text(v_lk() ? VR(B[i]) : S[i], x + 74, VW_AY + 50, VG_BOLD, VS_DIM, VG_CENTER);
     }
-    if (!v_lk())
-        vn_keys_draw(VW_ASK_K, (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
     vn_msg();
 }
 static void vw_ask_do(int i)                       /* SAVE then SHOW / DISCARD then SHOW / CANCEL: GLO / EDIT / HOME tapped */
@@ -231,8 +230,6 @@ static void vw_touch(int x, int y)                 /* a DOWN */
     if (vw_ask_on()) {
         if (y >= VW_AY && y < VW_AY + VW_AH && x >= 10 && x < 10 + 3 * 155 && (x - 10) % 155 < 149)
             vw_ask_do((x - 10) / 155);
-        else if (y >= 282 && !v_lk())
-            vw_key(x / 80);
     } else if (vw_list_on()) {
         vw_list_touch(x, y);
     } else if (vw_pick_on()) {
