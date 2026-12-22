@@ -98,23 +98,23 @@ RANGE steps 32' 16' 8' 4'; on J-106 16' 8' 4', on J-8 16' 8' 4' 2'. LFO TRIG is 
 (0.6.3) is one pad where MONO and UNISON were two: POLY, MONO, UNISON on J-PRO (3), J-C80 (12) and J-DX7 (10). LFO
 WAVE steps SINE, SAW, SQUARE, S&H: pad 15 on J-MINI, J-PRO, J-C80 and J-OBX (there SINE, SQUARE, S&H), 14 on J-DX7, 12 on
 J-8. A pad switches, a knob sets an amount. A pad that switches something off and on again (GLIDE, VIBRATO,
-TREMOLO, CHORUS, DRIVE, J-MINI OSC 3, VIB ON, PERC, J-PRO B LO FREQ, J-OBX NOISE and TRACK) puts back the value the preset
+TREMOLO, CHORUS, DRIVE, VIB ON, PERC, J-PRO B LO FREQ, J-OBX NOISE and TRACK) puts back the value the preset
 had; after another preset is loaded, its default.
 
 **The FX page** is the same on every synth but its first knob (0.6: LEVEL is its last knob on all of them):
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| FX: J-106, J-MINI, J-PRO, J-FISA, J-B3 | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | LEVEL |
-| FX: J-C80, J-CZ1, J-BEAT, J-8, J-DX7, J-OBX | INSERT | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | LEVEL |
+| FX: J-106, J-PRO, J-FISA, J-B3 | VOLUME (G) | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | LEVEL |
+| FX: J-MINI, J-C80, J-CZ1, J-BEAT, J-8, J-DX7, J-OBX | INSERT | REV TYPE (G) | REV LEVEL | DLY TYPE (G) | DLY TIME (G) | DLY LEVEL | DRIVE | LEVEL |
 
 VOLUME is the keyboard's overall volume (on the synths without its knob: fader 1 of the FX bank); **LEVEL** is the
 preset's own, saved with it, to even out one sound against another. **INSERT** (0.6) is one more effect on the sound, the
-preset's: OFF, SOFT, HARD, FOLD, FUZZ, CRUSH (five kinds of distortion), PHASR, FLANG or CHOR. J-106, J-MINI, J-PRO,
+preset's: OFF, SOFT, HARD, FOLD, FUZZ, CRUSH (five kinds of distortion), PHASR, FLANG or CHOR. J-106, J-PRO,
 J-FISA and J-B3 have it on another page (the tables below). REV TYPE: ROOM, HALL, SPRING, PLATE, CATHEDRAL, AMBIENCE,
 STUDIO; DLY TYPE: MONO, PING-PONG, STEREO, ANALOG. The
 factory presets of J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-DX7 and J-OBX come dry (no reverb, delay or drive;
-some use the chorus); J-106's and J-8's have their own. TUNE (global) is on a knob of J-106, J-MINI, J-PRO, J-FISA, J-B3 and J-DX7, and
+some use the chorus); J-106's and J-8's have their own. TUNE (global) is on a knob of J-106, J-PRO, J-FISA, J-B3 and J-DX7, and
 in MENU > AUDIO for every synth.
 
 **FADERS ENV / FX** (0.3): the footer always shows what the four faders move (FADER BANK): ENV (white: ATTACK DECAY
@@ -165,10 +165,10 @@ MENU > VELO's setting, the keyboard's, not the preset's: no asterisk, kept when 
 
 | Page | K1 | K2 | K3 | K4 | K5 | K6 | K7 | K8 |
 |---|---|---|---|---|---|---|---|---|
-| OSC | OSC 2 WAVE | LFO DELAY | PULSE WIDTH | DETUNE | OSC 2 LEVEL | OSC 3 LEVEL | GLIDE | MIXER DRIVE |
-| FILTER | CUTOFF | EMPHASIS | CONTOUR | LFO > FILTER | LFO RATE | LFO > PITCH | TUNE (G) | INSERT |
+| OSC | OSC 2 WAVE | LFO RATE | PULSE WIDTH | DETUNE | OSC 2 LEVEL | OSC 3 LEVEL | GLIDE | MIXER DRIVE |
+| FILTER | CUTOFF | EMPHASIS | CONTOUR | LFO > FILTER | F-ATTACK | F-DECAY | F-SUSTAIN | LFO > PITCH |
 
-Pads: 1 DRIVE (the mixer's, OSC K8, on / off, its amount kept), 2 RANGE, 3 VIBRATO (LFO > PITCH on / off, its depth kept), 4 SAW, 5 TRI, 6 SQR, 7 PULSE (OSC 1's wave), 8 GLIDE, 9 OSC 2 +7, 10 OSC 2 +12, 11 OSC 2 -12, 12 VOICE (POLY -> MONO, each note retriggered -> LEGATO), 13 LFO TRIG, 14 OSC 3 (on / off, its level kept), 15 LFO WAVE, 16 TAP. OSC 2 WAVE (K1) moves its wave only (SAW TRI SQR PLS), the interval stays the pads'
+Pads: 1 DRIVE (the mixer's, OSC K8, on / off, its amount kept), 2 RANGE, 3 VIBRATO (LFO > PITCH on / off, its depth kept), 4 SAW, 5 TRI, 6 SQR, 7 PULSE (OSC 1's wave), 8 GLIDE, 9 OSC 2 INT (UNISON, +7, +12, -12), 10 OSC 3 INT (-12, UNISON, +7, +12), 11 OSC3 WAVE (SAW TRI SQR PULSE), 12 VOICE (POLY -> MONO, each note retriggered -> LEGATO), 13 LFO TRIG, 14 TRACK (the filter follows the keyboard: OFF, 1/3, 2/3, FULL), 15 LFO WAVE, 16 TAP. OSC 2 WAVE (K1) moves its wave only (SAW TRI SQR PLS), the interval stays pad 9's. F-ATTACK, F-DECAY and F-SUSTAIN (0.6.4) are the filter's own contour, CONTOUR its amount (up to 8 octaves); the faders are the volume's. Let go of a key and the filter falls with F-DECAY. A sound you saved before 0.6.4 plays as it did: its filter follows the faders until you move one of the three
 
 #### J-PRO
 
