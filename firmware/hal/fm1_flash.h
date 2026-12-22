@@ -241,6 +241,10 @@ static int fl_erase4k(uint32_t off, uint32_t *took_us)
     return rc;
 }
 
+#ifndef FL_BEGIN
+#define FL_BEGIN() ((void)0)
+#define FL_END() ((void)0)
+#endif
 static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
 {
     uint32_t took;
@@ -251,7 +255,9 @@ static int fl_write(uint32_t off, const uint8_t *src_ram, uint32_t n)
         uint32_t f;
         if (chunk > n) chunk = n;
         f = irq_save();
+        FL_BEGIN();                              /* LIVEnPERF 2.5: the USB audio stream during it (src/felucca.c) */
         rc = FL_FAR(fl_prog_ram)(off, src_ram, chunk, &took);
+        FL_END();
         irq_restore(f);
         if (rc == FL_ERR_LATE_READY) late = rc;  /* LIVEnPERF (Auditor F3): a page done late is done: the rest goes on */
         else if (rc) return rc;

@@ -848,6 +848,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   repeated keeps FOLD's DC blocker and the bend; a voice given up fades out with its bend. tests/lnp_phase25_test.c.
 - (2.4, DevOps) project.c settings_save (marked) and felucca.c: in the -test build only, the settings' write is capped, counted
   and marked as every st_save, and MARKS type 10 says what changed (lnp_test.c lnp_t_st_save3, lnp_t_set_why).
+- (2.5, QA S24-R1) hal/lnp_flash_usb.h (new): the USB audio stream goes on while the flash erases or programs, from the wait
+  loop (felucca.c FL_WAIT_IDLE, fl_usb_begin / fl_usb_end); hal/fm1_flash.h fl_write (marked): FL_BEGIN / FL_END around a
+  page. tests/lnp_flusb25_test.c.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
