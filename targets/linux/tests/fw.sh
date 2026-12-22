@@ -38,7 +38,7 @@ run "$B" 6 "2000 shot $O/c0.ppm" "2100 dev 1 b0 4a 7f" "2200 dev 1 b0 4a 00" "26
   "3100 dev 1 b0 69 7f" "3200 dev 1 b0 69 00" "3300 dev 1 99 28 64" "3400 dev 1 99 28 00" "3800 shot $O/c3.ppm"
 [ $rc = 0 ] || fail "with a Launchkey: exit $rc"
 for i in 0 1 2; do ! cmp -s "$O/c$i.ppm" "$O/c$((i + 1)).ppm" || fail "the Launchkey's control $((i + 1)) does nothing"; done
-grep -q "4f 42 45 52 56 41 56 45" "$O/dev.txt" || fail "no OBERVAVE on its screen"; grep -q "1 b0 4a 03" "$O/dev.txt" || fail "its FX button is not lit"
+grep -q "4f 42 45 52 56 41 56 45" "$O/dev.txt" || fail "no OBERVAVE on its screen"; grep -q "1 b3 4a 7f" "$O/dev.txt" || fail "its FX button is not lit"
 X="--no-rt --ctlr launchkey-mk4"; run "$B" 9 "1000 dev 1 b0 33 7f"; [ $rc = 77 ] || fail "its HOME held: exit $rc"
 S="f0 7d 4c 50 07 01 01 f7"; X="--fast --no-rt --midi-log $O/m.txt"
 run "$B" 5 "1000 sysex $S" "3000 sysex $S" "3100 midi bf 59 41"; [ $rc = 0 ] || fail "with an SMK: exit $rc"
