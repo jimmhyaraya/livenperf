@@ -230,6 +230,8 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ramp_test" tes
 run "LIVEnPERF 2.2: no click when a control moves (levels, sends, SPACE, MASTER, MUTE, DUST, FILTER, PUNCH, a scene / bank change)" "$OUT/lnp_ramp_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_snd24_test" tests/lnp_snd24_test.c -lm
 run "LIVEnPERF 2.4: no click in a note repeated, a preset's tails, INSERT CHOR, PUNCH's LOOP, REWIND, ECHO, FREEZE" "$OUT/lnp_snd24_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_phase25_test" tests/lnp_phase25_test.c -lm
+run "LIVEnPERF 2.5: no click in PHASE from its bend (a note let go, repeated, given up; attack and release)" "$OUT/lnp_phase25_test"
 $CC -O1 -w -fsanitize=signed-integer-overflow -fno-sanitize-recover=all -Ibuild/gen -Ifirmware/src -Ifirmware/hal \
     -o "$OUT/lnp_ovf24_test" tests/lnp_ovf24_test.c -lm
 for s in 0 1 2 3; do "$OUT/lnp_ovf24_test" $s 4 > "$OUT/lnp_ovf24_$s.log" 2>&1 & done; wait
