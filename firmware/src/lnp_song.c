@@ -922,15 +922,22 @@ UI_SMALL static void lnp_set_touch(void) { lnp_set_dirty = 1; lnp_set_t0 = fm1_m
 /* Robustness: a reset that is not a power-on (watchdog, fault) comes back on the song and scene it left, stopped.
  * The record lives in .noinit RAM; a power-on clears it (main.c sets lnp_warm). tries: once only, so a song that
  * resets the unit again gives the usual power-on next time. */
-#define LNP_RST_MAGIC 0x4C4B5031u
+#define LNP_RST_MAGIC 0x4C4B5032u                        /* (2.5: with the volume; ..31: 2.4's, not read) */
 #define LNP_FAC_MAGIC 0x4C4E5046u                        /* a RESET (lnp_factory_poll) just done */
-static struct { uint32_t magic; uint8_t cur, scene, show, tries; uint32_t chk; } lnp_rst __attribute__((section(".noinit")));
+static struct { uint32_t magic, cur : 8, scene : 8, show : 1, tries : 1, vol : 14, chk; } lnp_rst __attribute__((section(".noinit")));
+#if BOARD_SMK37                                          /* (2.5, QA: the SMK's volume is an endless knob and SHOW writes nothing: */
+#define LNP_RST_VOL ((uint32_t)smk_master)               /* a reset there came back at the flash's, much louder) */
+#else
+#define LNP_RST_VOL 0u
+#endif
 static uint8_t lnp_warm, lnp_resumed;
+static uint8_t lnp_cur0;                                 /* (2.5) the power-on's bank: nothing to write till another */
+_Static_assert(LNP_SONGS < 32u, "ui.c vol_put: the last bank + 1 in 5 bits");
 static uint32_t lnp_scn_count(void);
 static uint32_t lnp_rst_sum(void)
 {
     return ~(lnp_rst.magic + lnp_rst.cur + ((uint32_t)lnp_rst.scene << 8) + ((uint32_t)lnp_rst.show << 16) +
-             ((uint32_t)lnp_rst.tries << 24));
+             ((uint32_t)lnp_rst.tries << 17) + ((uint32_t)lnp_rst.vol << 18));
 }
 static int lnp_rst_ok(void) { return lnp_rst.magic == LNP_RST_MAGIC && lnp_rst.chk == lnp_rst_sum(); }
 static void lnp_pfx_set(void)                            /* PUNCH's effect as the set keeps it: rehearsal's */
@@ -943,7 +950,7 @@ static void lnp_rst_put(uint32_t tries)
     if (lnp_rst.magic == LNP_FAC_MAGIC)
         return;                                          /* (a RESET waits for its reset: kept) */
     lnp_rst.magic = LNP_RST_MAGIC;
-    lnp_rst.cur = lnp_cur, lnp_rst.scene = lnp_scene, lnp_rst.show = lnp_show, lnp_rst.tries = (uint8_t)tries;
+    lnp_rst.cur = lnp_cur, lnp_rst.scene = lnp_scene, lnp_rst.show = lnp_show & 1u, lnp_rst.tries = tries & 1u, lnp_rst.vol = LNP_RST_VOL;
     lnp_rst.chk = lnp_rst_sum();
 }
 
@@ -1098,13 +1105,15 @@ UI_SMALL static void lnp_boot(void)
         lnp_show = 1;
         lnp_stage = 1;
         lnp_load_now(lnp_set.slot[0]);
-    } else {                                             /* rehearsal: STAGE too, on the set's first song (none: the first
+    } else {                                             /* rehearsal: STAGE too, on the last bank, else the set's first song (none: the first
                                                           * song stored), not on SLOOP's screen */
         lnp_show = 0;
         lnp_stage = 1;
         for (b = 0; !lnp_set.n && b < LNP_SONGS && !lnp_used(b); b++)
             ;
-        if (lnp_set.n)
+        if (bank_last && bank_last <= LNP_SONGS && lnp_used(bank_last - 1u))
+            lnp_load_now(bank_last - 1u);                /* (2.5, Jim 2026-12-22: the bank played last) */
+        else if (lnp_set.n)
             lnp_load_now(lnp_set.slot[0]);
         else if (b < LNP_SONGS)
             lnp_load_now(b);
@@ -1113,6 +1122,10 @@ UI_SMALL static void lnp_boot(void)
 #if FELUCCA_FLASH
     if (lnp_rst.magic == LNP_FAC_MAGIC && flash_ok)      /* after a RESET: the settings as new, the buttons' and knobs' */
         settings_save();                                 /* map (panel, .noinit) kept, so a power-off loses no calibration */
+#endif
+#if BOARD_SMK37
+    if (lnp_warm && lnp_rst_ok() && lnp_rst.vol <= 1023u)
+        smk_master = (int32_t)lnp_rst.vol;               /* (as it was left, whatever comes back) */
 #endif
     if (!lnp_warm || lnp_rst.magic == LNP_FAC_MAGIC)
         lnp_rst.magic = 0;
@@ -1127,6 +1140,7 @@ UI_SMALL static void lnp_boot(void)
         lnp_resumed = 1;
         ui_say("RESUMED", "");
     }
+    lnp_cur0 = lnp_cur;
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
     if (!lnp_show && !lnp_resumed) {                     /* (0.7: the way to the sounds, 2 s at power-on (QA, 16-dic: it hid the foot); never in Show) */
         ui_message(LNP_HINT_ALLP);

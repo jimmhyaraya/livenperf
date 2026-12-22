@@ -25,7 +25,8 @@
  * frequency at ~800 Hz) that spin SLOW or FAST and ramp between the speeds (the high rotor in
  * ~1 s, the low one in ~4 s); each gives its partials an amplitude and a pitch (Doppler)
  * modulation whose depth follows its speed. All of it is folded into the per-block partial
- * gains and increments: no delay line, no per-sample cost. OFF fades it out and stops them.
+ * gains and increments: no delay line, no per-sample cost. OFF brakes them to a stop.
+ * (LIVEnPERF 2.5, Jim 2026-12-22) In stereo: each rotor swings left and right as it turns (eng_bbd.c drw_side).
  *
  * COMBO (LIVEnPERF after 1.2.3, Jim 2026-12-13): REG 16..23 are the transistor combo organ's registrations (the
  * 60s' portable organs: garage, ska, surf, psych). The same nine footages, each a soft square of 7 harmonics
@@ -118,9 +119,13 @@ typedef struct {                 /* per part, once per block (drawbar_block) */
     int32_t dg, dcomp;           /* drive gain, Q8; output compensation, Q8 (0 = no drive) */
     uint32_t rph[2];             /* rotor phases (0 high, 1 low) */
     int32_t rsp[2];              /* rotor speeds (phase increment per block) */
-    int32_t rwet;                /* rotary amount, Q15 (ramps on / off) */
+    int32_t rwet[2];             /* rotary amount, Q15 (ramps on; off: with each rotor's speed) */
+    int16_t snd[10];             /* (LIVEnPERF 2.5) the sound's other values; ROTR off as they change too, another sound: */
+    uint8_t rot, cut;            /* no brake (cut); rot: ROTR as the last block had it */
     int32_t am[2];               /* this block's amplitude, Q15, per rotor */
     int32_t fm[2];               /* this block's pitch offset, Q16 of the increment, per rotor */
+    int32_t pan[2], pan0[2];     /* (LIVEnPERF 2.5) each rotor's left / right swing, Q12: this block's, the last's */
+    int32_t xlp;                 /* the two rotors' split on the part's sound (eng_bbd.c drw_side) */
 } drw_trk_t;
 
 typedef struct {                 /* per voice */
@@ -153,7 +158,7 @@ static void drawbar_block(track_t *t)
 {
     drw_trk_t *T = &drw_of(t)->t;
     const int16_t *p = t->p;
-    uint32_t k, perc = (uint32_t)p[P_E4] % 7u, rot = (uint32_t)p[P_E7] % 3u;
+    uint32_t k, perc = (uint32_t)p[P_E4] % 7u, rot = (uint32_t)p[P_E7] % 3u, moved = 0;
     int32_t s = 0, lv[DRW_NP];
     uint32_t norm;
     for (k = 0; k < DRW_NP; k++) {
@@ -178,6 +183,13 @@ static void drawbar_block(track_t *t)
     } else {
         T->dg = 0;
     }
+    for (k = 0; k < 10u; k++) {                         /* (LIVEnPERF 2.5) another sound, or a knob? */
+        int32_t v = p[k < 7u ? P_E0 + k : k == 7u ? P_ATK : k == 8u ? P_SUS : P_REL];
+        moved += v != T->snd[k];
+        T->snd[k] = (int16_t)v;
+    }
+    T->cut = (uint8_t)(!rot && (T->cut || moved > (T->rot ? 0u : 1u)));
+    T->rot = (uint8_t)rot;
     /* rotors: each speed eases to its target (high rotor tau ~0.37 s, low ~1.5 s) */
     for (k = 0; k < 2u; k++) {
         int32_t sp, c, sn, dep;
@@ -190,10 +202,15 @@ static void drawbar_block(track_t *t)
         T->am[k] = 32767 - mulq15(dep, (32767 - c) >> 1);
         T->fm[k] = (sn * (sp >> (k ? 17 : 16))) >> 15;  /* Doppler: +-0.5 % fast (high), +-0.2 % (low) */
     }
-    T->rwet += ((rot ? 32767 : 0) - T->rwet) >> 5;      /* ~25 ms in or out */
     for (k = 0; k < 2u; k++) {
-        T->am[k] = 32767 - mulq15(T->rwet, 32767 - T->am[k]);
-        T->fm[k] = mulq15(T->fm[k], T->rwet);
+        /* ~25 ms in. LIVEnPERF 2.5 (the Yei Edition's player): OFF, a brake: each rotor slows down to a stop, heard whole
+         * down to its SLOW, then fading with its speed (it was gone in 25 ms, the rotors still at FAST); ~2 s the high one,
+         * ~6 s the low. Another sound, without it: ~25 ms, as before */
+        int32_t w = rot ? 32767 : T->cut ? 0 : clamp((T->rsp[k] >> 8) * (k ? 493 : 431) >> 7, 0, 32767);
+        T->rwet[k] += (w - T->rwet[k]) >> 5;
+        T->am[k] = 32767 - mulq15(T->rwet[k], 32767 - T->am[k]);
+        T->fm[k] = mulq15(T->fm[k], T->rwet[k]);
+        T->pan[k] = mulq15(mulq15(k ? 740 : 1640, sine_i(T->rph[k])), T->rwet[k]);   /* (LIVEnPERF 2.5: eng_bbd.c drw_side) */
     }
 }
 

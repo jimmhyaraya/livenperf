@@ -915,7 +915,7 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
                 ;
             *quiet = (uint8_t)(i < n ? 0u : *quiet + 1u);
         }
-        const int32_t *sd = lnp_side_of(t);             /* LIVEnPERF (after 1.2.3): the part's side (eng_bbd.c: DCO's chorus) */
+        const int32_t *sd = lnp_side_of(t, b);            /* LIVEnPERF (after 1.2.3): the part's side (eng_bbd.c: DCO's chorus, WHEEL's rotary) */
         int32_t lvl0, dl, gl0, dgl, gr0, dgr;          /* (2.7) LEVEL (and a new sound's trim) and PAN glide (drums.c
                                                          * mix_glide), ramped sample by sample inside the block */
         if (!t->mix_on)

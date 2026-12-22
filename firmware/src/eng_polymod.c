@@ -95,7 +95,7 @@ static const preset_t POLYMOD_PRESETS[] = {
     {"SYNC BRASS", {2, 0, 5, 0, 40, 0, 60, 20}, {10, 80, 100, 40}, 40, 0, FX(0, 20, 0, 5)},
     {"GROWL BASS", {2, 0, 7, 40, 60, 1, 76, 40}, {0, 70, 90, 20}, 50, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
     {"METAL KEYS", {1, 1, 24, 40, 80, 3, 70, 20}, {0, 70, 40, 50}, 20, 0, FX(0, 20, 0, 6)},
-    {"SWEEP LEAD", {2, 2, 12, 0, 100, 0, 70, 30}, {2, 80, 110, 36}, 30, 1, FX(0, 0, 9, 5), XP(P_GLIDE + 1, 24)},
+    {"SWEEP LEAD", {2, 2, 12, 0, 100, 0, 70, 30}, {2, 80, 110, 36}, 30, 1, FX(0, 0, 9, 5), XP(P_GLIDE + 1, 58)},
 };
 
 static void polymod_spread(track_t *t, voice_t *v, uint32_t r)

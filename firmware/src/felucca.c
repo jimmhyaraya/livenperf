@@ -117,7 +117,31 @@
 #endif
 #if FELUCCA_FLASH
 #include "lnp_flash_leds.h"            /* LIVEnPERF 1.4.2: fl_leds_keep, the LEDs' scan during an erase (Auditor M2: fl_leds_ready) */
+#if FELUCCA_UAC
+#include "lnp_flash_usb.h"             /* LIVEnPERF 2.5: fl_usb_keep, the USB audio stream during it (QA S24-R1) */
+#define FL_WAIT_IDLE() do { fl_leds_keep(); fl_usb_keep(); } while (0)
+static void fl_usb_begin(void)          /* IRQs off, just before a write: what the packets of the wait are made of */
+{
+    fl_usb.on = 0;
+    if (!usb.up || !usb.config || !uac.alt || !uac.flowing)
+        return;
+    fl_usb.buf = ep4tx, fl_usb.hold = uac.last, fl_usb.acc = uac.acc;
+    fl_usb.frames = uac.r48 ? 48u : UAC_RATE / 1000u, fl_usb.step = uac.r48 ? 0u : UAC_RATE % 1000u;
+    fl_usb.on = 1;
+}
+static void fl_usb_end(void)            /* IRQs off still */
+{
+    if (fl_usb.on)
+        uac.acc = fl_usb.acc, uac.wait = 0;
+    fl_usb.on = 0;
+}
+#define FL_BEGIN() fl_usb_begin()
+#define FL_END() fl_usb_end()
+#else
 #define FL_WAIT_IDLE() fl_leds_keep()
+#define fl_usb_begin() ((void)0)
+#define fl_usb_end() ((void)0)
+#endif
 #include "fm1_flash.h"
 static uint8_t flash_ok;                 /* JEDEC id matched at boot (persist_boot) */
 static int st_read(uint32_t off, void *dst, uint32_t n)   /* 256-byte IRQ-off windows: audio keeps up */
@@ -178,7 +202,9 @@ static int fl_erase4k_quiet(uint32_t off, uint32_t *took)
     f = irq_save();
 #endif
     audio_silence();
+    fl_usb_begin();                              /* (LIVEnPERF 2.5) */
     rc = FL_FAR(fl_erase4k_ram)(off, took);
+    fl_usb_end();
     irq_restore(f);
     lnp_er_n++;                                  /* (LIVEnPERF 1.4.3: the clock stood still meanwhile; STATS sees it) */
     if (*took > lnp_er_max)

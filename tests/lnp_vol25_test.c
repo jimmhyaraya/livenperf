@@ -2,7 +2,7 @@
 /* LIVEnPERF 2.5 (on the Yei Edition player's report): the SMK-37's volume, an endless knob that started at 724 of 1023 at
  * every power-on, kept with the settings (the side record's last three bytes, ui.c vol_put): written once, when the knob
  * is still and the unit quiet, never in SHOW; a volume turned to nothing is not kept; the other settings as they were;
- * a record of 2.4's: 724. -DBOARD_SMK37=1, ASan + UBSan */
+ * a record of 2.4's: 724. The bank played last with it (every board). -DBOARD_SMK37=1, ASan + UBSan */
 #define LNP_NO_CALIB 1
 #include <stdint.h>
 #include <stdio.h>
@@ -27,7 +27,9 @@ static void idle(uint32_t ms)                      /* the main loop's part, as m
             sections_flush();
     }
 }
-static void off_on(void) { smk_master = 724, vol_kept = 724; persist_boot(); }
+static void live(uint32_t ms) { for (; ms >= 20u; ms -= 20u) lnp_poll(), idle(20); }
+static void off_on(void) { smk_master = 724, vol_kept = 724, bank_last = bank_kept = 0; persist_boot(); }
+#define NEAR(a, b) ((a) - (b) < 4 && (b) - (a) < 4)  /* (kept to 4 of 1023) */
 
 int main(void)
 {
@@ -51,7 +53,7 @@ int main(void)
     CHECK(gen() == g + 1u, "and not again (%u)", gen() - g);
     vel_c[2] = 0, vel_lo[2] = 1, vel_hi[2] = 127;
     off_on();
-    CHECK(smk_master == v, "off and on: %d, was %d", (int)smk_master, (int)v);
+    CHECK(NEAR(smk_master, v), "off and on: %d, was %d", (int)smk_master, (int)v);
     CHECK(vel_c[2] == fc && vel_lo[2] == 9 && vel_hi[2] == 99, "the record's VELO curves as they were");
     idle(20000);
     CHECK(gen() == g + 1u, "a power-on writes nothing");
@@ -75,7 +77,7 @@ int main(void)
             CHECK(smk_master >= 256, "down to nothing, a rest of %u ms a step: back at %d", r, (int)smk_master);
         }
         smk_master = 200, idle(15000), off_on();
-        CHECK(smk_master == 256, "20 %%: kept as 25 %% (%d)", (int)smk_master);
+        CHECK(NEAR(smk_master, 256), "20 %%: kept as 25 %% (%d)", (int)smk_master);
         smk_master = 1023, idle(15000), off_on();
     }
     g = gen();
@@ -85,20 +87,76 @@ int main(void)
     lnp_show = 0, idle(15000);
     CHECK(gen() == g + 1u, "SHOW left: written");
     off_on();
-    CHECK(smk_master == v, ".. %d", (int)smk_master);
+    CHECK(NEAR(smk_master, v), ".. %d", (int)smk_master);
     song.playing = 1, g = gen(), turn(-5), idle(60000);
     CHECK(gen() == g, "not while playing");
     song.playing = 0;
+    {   /* (QA) a reset that is not a power-on: the volume as it was left, not the flash's, much louder (SHOW writes nothing) */
+        memset(&lnp_rst, 0, sizeof lnp_rst);
+        smk_master = 900, idle(15000);
+        lnp_show = 1, smk_master = 110;
+        lnp_poll();
+        CHECK(lnp_rst_ok() && lnp_rst.vol == 110u && lnp_rst.show, "SHOW: the volume in the record (%u)", (unsigned)lnp_rst.vol);
+        smk_master = 0, lnp_poll();
+        CHECK(lnp_rst_ok() && !lnp_rst.vol, "SHOW: turned to nothing too");
+        smk_master = 110, lnp_poll();
+        off_on(), lnp_warm = 1, lnp_boot();
+        CHECK(smk_master == 110, "a reset: %d", (int)smk_master);
+        off_on(), lnp_warm = 0, lnp_boot();
+        CHECK(NEAR(smk_master, 900), "a power-on: the flash's (%d)", (int)smk_master);
+        lnp_show = 1, smk_master = 110, lnp_poll();
+        lnp_rst.vol = 111u;
+        off_on(), lnp_warm = 1, lnp_boot();
+        CHECK(NEAR(smk_master, 900), "a record that does not check: the flash's (%d)", (int)smk_master);
+        lnp_show = 0, lnp_warm = 0;
+    }
+    {   /* (Jim 2026-12-22) the bank played last, not the set's first, at a power-on in rehearsal */
+        uint32_t a = LNP_NONE, b = LNP_NONE, k;
+        lnp_show = 0, lnp_warm = 0, memset(&lnp_rst, 0, sizeof lnp_rst);
+        for (k = 0; k < 3u; k++)
+            CHECK(lnp_put(k, 1) == 0, "bank %u", k + 1u);
+        lnp_set.n = 3, lnp_set.slot[0] = 1, lnp_set.slot[1] = 0, lnp_set.slot[2] = 2, lnp_set_save();
+        off_on(), lnp_boot(), live(20000);               /* (the settings an old set brings once: written) */
+        off_on(), lnp_boot();
+        a = lnp_cur;
+        for (k = 0; k < LNP_SONGS; k++)
+            if (k != a && lnp_used(k))
+                b = k;
+        CHECK(a == lnp_set.slot[0] && b != LNP_NONE, "the set's first bank at first (%u), another one (%u)", a, b);
+        g = gen();
+        live(20000);
+        CHECK(gen() == g, "a power-on: nothing written");
+        lnp_load_now(b), live(2000), lnp_load_now(a), live(20000);
+        CHECK(gen() == g, "a bank passed through: nothing written");
+        lnp_load_now(b), live(20000);
+        CHECK(gen() == g + 1u, "another bank: written once (%u)", gen() - g);
+        live(60000);
+        CHECK(gen() == g + 1u, "and not again (%u)", gen() - g);
+        off_on(), lnp_boot();
+        CHECK(lnp_cur == b && !lnp_show, "off and on: the last bank (%u of %u)", lnp_cur, b);
+        CHECK(NEAR(smk_master, 900), ".. the volume with it (%d)", (int)smk_master);
+        g = gen();
+        lnp_show = 1, lnp_load_now(a), live(60000);
+        CHECK(gen() == g && bank_last == b + 1u, "SHOW: nothing taken, nothing written");
+        lnp_show = 0, lnp_load_now(b);
+        lnp_set.rsv[0] |= LNP_R0_SHOW, lnp_set_save();
+        off_on(), lnp_boot();
+        CHECK(lnp_show && lnp_cur == lnp_set.slot[0], "switched off in SHOW: SHOW, the set's first bank (%u)", lnp_cur);
+        lnp_set.rsv[0] &= (uint8_t)~LNP_R0_SHOW, lnp_set_save();
+        off_on(), bank_last = LNP_SONGS + 3u, lnp_boot();
+        CHECK(lnp_cur == a, "a bank that is not there: the set's first (%u)", lnp_cur);
+        lnp_show = 0, off_on(), lnp_boot(), bank_last = 0;
+    }
     {   /* 2.4's record (zeros there), garbage, a sum that does not match */
         side_rec_t r;
         side_fill(&r);
         smk_master = 724, vol_kept = 724;
         memset(r.vel2 + VEL2_LEN - 3u, 0, 3), side_take(&r);
-        CHECK(smk_master == 724, "2.4's record: 724");
+        CHECK(smk_master == 724 && !bank_last, "2.4's record: 724");
         memset(r.vel2 + VEL2_LEN - 3u, 0xFF, 3), side_take(&r);
         CHECK(smk_master == 724, "an erased one: 724");
         vol_put(r.vel2 + VEL2_LEN - 3u, 300), r.vel2[VEL2_LEN - 2u] ^= 4u, side_take(&r);
-        CHECK(smk_master == 724, "a damaged one: 724");
+        CHECK(smk_master == 724 && !bank_last, "a damaged one: 724");
         CHECK(vel_c[2] == fc, "the curves read whatever is there");
     }
     printf("lnp_vol25: %s\n", fails ? "FAIL" : "ok");

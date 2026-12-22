@@ -855,7 +855,14 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.5, on the Yei Edition's player's reports) main.c (marked): the battery's reading by lnp_batt.c lnp_bt_filt (the filter
   in whole numbers stuck 31 off, as SLOOP's); its tables and thresholds 31 lower. hal/smk_input.h (marked): the pads as
   function buttons by smk__pad_fn, one press = one hit (the notes' detector as it was); smk_master kept in the settings'
-  side record, its last three bytes (ui.c vol_put, project.c sections_flush, settings_write).
+  side record, its last three bytes (ui.c vol_put, project.c sections_flush, settings_write);
+  the last bank with it, where a power-on in rehearsal comes back (lnp_song.c lnp_boot).
+- (2.5, Jim 2026-12-22) eng_drawbar.c, fx.c (lnp_side_of), eng_bbd.c drw_side: WHEEL's rotary in stereo, a mono sum as it was.
+  GLIDE of the lead presets 54..64 (it was 20..40): eng_acid, analog, chip, dco, ladder, lofi, phase,
+  polymod, supersaw, trio.
+- (2.5, QA S24-R1) hal/lnp_flash_usb.h (new): the USB audio stream goes on while the flash erases or programs, from the wait
+  loop (felucca.c FL_WAIT_IDLE, fl_usb_begin / fl_usb_end); hal/fm1_flash.h fl_write (marked): FL_BEGIN / FL_END around a
+  page. tests/lnp_flusb25_test.c.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

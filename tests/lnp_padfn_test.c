@@ -66,11 +66,11 @@ static void ramp(double a, double b, double ms, double tr_amp)
     double t;
     for (t = 0; t < ms; t += DT) put(a + (b - a) * t / ms + tremble(tr_amp));
 }
-enum { T_CLEAN, T_TREMBLE, T_LANDING, T_SPRING, T_SLOW, T_LONG, T_DOUBLE, T_DOUBLE120, T_NKIND };
+enum { T_CLEAN, T_TREMBLE, T_LANDING, T_SPRING, T_SLOW, T_LONG, T_DOUBLE, T_DOUBLE120, T_DOUBLESOFT, T_NKIND };
 static const char *const KIND[T_NKIND] = {
     "a clean press", "the finger trembles as it lets go", "a bouncy landing", "the rubber springs back after the release",
     "a slow press, a slow release", "held 0.6 s, the pressure wanders", "two taps 150..200 ms apart = two",
-    "two quick taps 120..150 ms apart = two"};
+    "two quick taps 120..150 ms apart = two", "two soft taps (80..130) 130..180 ms apart = two"};
 static double pk_lo = 180, pk_hi = 900;             /* how hard (0..1023) */
 static void tap(double peak, double ms) { ramp(0, peak, 7, 0); ramp(peak, peak * 0.8, ms - 17, peak * 0.04); ramp(peak * 0.8, 0, 10, 0); }
 static void trace(int k)                           /* one press of the kind (T_DOUBLE*: two) */
@@ -95,7 +95,7 @@ static void trace(int k)                           /* one press of the kind (T_D
     case T_SLOW: ramp(0, pk, fr(80, 200), 12); ramp(pk, 0, fr(120, 300), 12); break;
     case T_LONG: ramp(0, pk, 8, 0); for (g = 0; g < 6; g++) ramp(fr(130, pk), fr(130, pk), 100, 14); ramp(130, 0, 20, 6); break;
     default:
-        g = k == T_DOUBLE ? fr(150, 200) : fr(120, 150);
+        g = k == T_DOUBLE ? fr(150, 200) : k == T_DOUBLESOFT ? fr(130, 180) : fr(120, 150);
         tap(pk, fr(45, 75));
         while (tn * DT < 60 + g) put(0);
         tap(fr(pk_lo, pk_hi), fr(45, 90));
@@ -129,7 +129,8 @@ int main(void)
     for (k = 0; k < T_NKIND; k++) {
         uint32_t want = k >= T_DOUBLE ? 2u : 1u, lost = 0, rep = 0, wl = 0, wr = 0;
         old_t o;
-        pk_lo = k == T_SLOW ? 120 : k >= T_DOUBLE ? 130 : 90;
+        pk_hi = k == T_DOUBLESOFT ? 130 : 900;
+        pk_lo = k == T_DOUBLESOFT ? 80 : k == T_SLOW ? 120 : k >= T_DOUBLE ? 130 : 90;
         rs = 77u + k;
         for (i = 0; i < n; i++) {
             uint32_t h = 0, ho = 0;
@@ -154,6 +155,7 @@ int main(void)
         snprintf(b, sizeof b, "%s, soft to hard: %u, %u lost, %u repeated (2.4: %u, %u)", KIND[k], n, lost, rep, wl, wr);
         check(b, !lost && !rep);
     }
+    pk_hi = 900;
     check("(the traces do make the old detector repeat)", oldrep > n / 10u);
     fresh(0xFFFFu);
     idle_lv = 20;
