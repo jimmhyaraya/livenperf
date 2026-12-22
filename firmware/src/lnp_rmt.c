@@ -616,7 +616,7 @@ static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, FACTORY", 14, 4,
                                                           * no NAMES) */
 static const lnp_ghl_t LNP_GH_SET2[] = {
 #if LNP_HQ
-                                        {"SOUND: ORIGINAL AS THE FM-1", 14, 4, 2, 0},
+                                        {"SOUND: FM-1 SOUND OR HIGH QUALITY", 14, 4, 2, 0},
 #else
                                         {"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 0},
 #endif

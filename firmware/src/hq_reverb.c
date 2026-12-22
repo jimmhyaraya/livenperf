@@ -22,6 +22,11 @@ static const int32_t *hq_rev_in(const int32_t *in, float *hq, uint32_t n)
 {
     static int32_t part[CTL];
     uint32_t to = hq_want(HQB_REVERB) ? 1u : 0u, i;
+    if (!to && !hq_rev_w) {                             /* the original, at rest: nothing to split */
+        for (i = 0; hq_rev_up && i < n; i++)
+            hq[i] = 0.0f;                               /* (HQ's tail rings out) */
+        return in;
+    }
     for (i = 0; i < n; i++) {
         float x = (float)clamp(in[i], -165000, 165000);
         hq[i] = to == hq_rev_w ? (to ? x : 0.0f) : x * (float)(to ? i + 1u : n - 1u - i) / (float)n;
