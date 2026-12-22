@@ -411,6 +411,19 @@ int main(void)
          fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
          CHECK(!lnp_grv_edited() && lnp_ugr(2) && lnp_drum_grv() == LNP_NGROOVE + 3u, "QA N-1: then saved by itself, USER 3 "
                "(%u, %s)", lnp_drum_grv(), ui.msg_t ? ui.msg : ""));
+    FORK(uint32_t a = lnp_cur, b;                       /* 2.5, QA Web S-3: the bank that names the USER cleared, erased */
+         for (b = 0; b < LNP_SONGS && (b == a || !lnp_used(b)); b++) ;
+         for (i = 0; i < LNP_UGR; i++) lnp_ugr_save(i, 0);
+         lnp_load_now(b); frames(3); drums_to(1u + LNP_NGROOVE + 3u); stage(); hold(B_SAVE);
+         lnp_load_now(a); frames(3);
+         stage(); press(B_SEQ); knob(EN_K2, 2); knob(EN_K4, 2); press(B_SAVE); press(B_SAVE);
+         CHECK(!lnp_ugr(2) && lnp_ugr_in(2, LNP_NONE), "S-3: USER 3 cleared, bank %u names it (%s)", b + 1u, ui.msg);
+         stage(); press(B_SEQ); press(B_SEQ); grid_edit(); fm1_ms += 5100; frames(3);
+         CHECK(lnp_grv_edited() && lnp_ga_x, "S-3: not saved (%s)", ui.msg_t ? ui.msg : "");
+         lnp_slot = (uint8_t)b; lnp_knob_lib(2, 1); lnp_knob_lib(2, 1);
+         CHECK(!lnp_used(b) && lnp_cur == a, "S-3: the other bank erased (%s)", ui.msg_t ? ui.msg : "");
+         fm1_ms += 5100; frames(3); fm1_ms += 100; frames(3);
+         CHECK(!lnp_grv_edited() && lnp_ugr(2), "S-3: then saved by itself (%s)", ui.msg_t ? ui.msg : ""));
     FORK(uint32_t a = lnp_cur, b;                       /* 2.4, QA N-2: CLEAR of a USER other banks play says how many */
          for (b = 0; b < LNP_SONGS && (b == a || !lnp_used(b)); b++) ;
          lnp_ugr_save(2, 0);

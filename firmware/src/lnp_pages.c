@@ -4187,6 +4187,7 @@ UI_SMALL static void lnp_knob_lib(uint32_t slot, int32_t steps)
                 lnp_cue = LNP_NONE;
             lnp_set_clean();
             lnp_set_touch();
+            lnp_ga_x = 0;                                /* (2.5, QA Web S-3: its USER may be free now, as CLEAR) */
             ui_message("BANK ERASED");
         } else {
             ui_message("ERASE FAILED");
