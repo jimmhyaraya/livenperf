@@ -262,7 +262,7 @@ EMPTY: SEQ OPENS GRID,	空: {SEQ} 打开 GRID,
 EDIT IT, HOLD DATA PUSH	编辑后按住 {DATA PUSH}	
 KNOB 1: PICK A GROOVE	{KNOB 1}: 选择律动	
 GROOVE'S KNOB 1: PICK ONE	律动页 {KNOB 1}: 选择一个	
-TUNE, DECAY: THIS KIT	调音, 衰减: 仅此鼓组	
+TUNE, DECAY: THIS BANK	TUNE, DECAY: 仅此音色组	
 KIT %d  %s	鼓组 %d  %s	
 %d PRESETS	%d 个预设	
 %d PAGES	%d 页	

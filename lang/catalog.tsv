@@ -262,7 +262,7 @@ EMPTY: SEQ OPENS GRID,	0:236	lists and STAGE: a line or caption
 EDIT IT, HOLD DATA PUSH	0:220	lists and STAGE: a line or caption
 KNOB 1: PICK A GROOVE	0:236	lists and STAGE: a line or caption
 GROOVE'S KNOB 1: PICK ONE	0:466	lists and STAGE: a line or caption
-TUNE, DECAY: THIS KIT	0:274	lists and STAGE: a line or caption
+TUNE, DECAY: THIS BANK	0:274	lists and STAGE: a line or caption
 KIT %d  %s	0:154	lists and STAGE: a line or caption
 %d PRESETS	0:96	lists and STAGE: a line or caption
 %d PAGES	0:178	lists and STAGE: a line or caption

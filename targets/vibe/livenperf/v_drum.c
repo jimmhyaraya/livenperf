@@ -154,7 +154,7 @@ static void vd_bar(int d)                          /* <BAR BAR>: the bar of 16 s
 
 /* ---- KIT, SOUND: the 16 sounds as the pads ---- */
 #if LNP_V23
-#define VD_CP 33                                   /* (KIT, DRUM: a line under the pads, TUNED, "TUNE, DECAY: THIS KIT") */
+#define VD_CP 33                                   /* (KIT, DRUM: a line under the pads, TUNED, "TUNE, DECAY: THIS BANK") */
 #else
 #define VD_CP 36
 #endif
@@ -165,11 +165,11 @@ static void vd_cells(void)
     {                                              /* (Jim) this kit's TUNE / DECAY kept, in every bank; (UX) TUNED on
                                                     * the line under the pads, with air */
         int t = lnp_dtw_tuned(drum_kit()), w = t ? vg_text_width("TUNED", VG_SMALL) : 0,
-            w2 = drum_page == 2u ? vg_text_width("TUNE, DECAY: THIS KIT", VG_SMALL) : 0, x = 240 - (w + w2 + (t && w2 ? 24 : 0)) / 2;
+            w2 = drum_page == 2u ? vg_text_width("TUNE, DECAY: THIS BANK", VG_SMALL) : 0, x = 240 - (w + w2 + (t && w2 ? 24 : 0)) / 2;
         if (t)
             vg_text("TUNED", x, 204, VG_SMALL, VS_AM, VG_LEFT), x += w + 24;
         if (w2)
-            vg_text("TUNE, DECAY: THIS KIT", x, 204, VG_SMALL, VS_DIM, VG_LEFT);
+            vg_text("TUNE, DECAY: THIS BANK", x, 204, VG_SMALL, VS_DIM, VG_LEFT);
     }
 #endif
     for (i = 0; i < DRUM_LANES; i++) {

@@ -262,7 +262,7 @@ EMPTY: SEQ OPENS GRID,	ПУСТО: {SEQ} ОТКРОЕТ GRID,
 EDIT IT, HOLD DATA PUSH	ИЗМЕНИТЕ, УДЕРЖИВАЙТЕ {DATA PUSH} | ИЗМЕНИТЬ, ДЕРЖАТЬ {DATA PUSH}	
 KNOB 1: PICK A GROOVE	{KNOB 1}: ВЫБРАТЬ ГРУВ	
 GROOVE'S KNOB 1: PICK ONE	СТРАНИЦА ГРУВА, {KNOB 1}: ВЫБРАТЬ	
-TUNE, DECAY: THIS KIT	СТРОЙ, СПАД: ЭТОТ KIT	
+TUNE, DECAY: THIS BANK	TUNE, DECAY: ЭТОТ БАНК	
 KIT %d  %s	KIT %d  %s	
 %d PRESETS	ПРЕСЕТЫ: %d	
 %d PAGES	СТРАНИЦЫ: %d	
