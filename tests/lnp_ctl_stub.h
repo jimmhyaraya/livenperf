@@ -122,6 +122,7 @@ static void lnp_latch_off(void) { latch_offs++; }
 static uint32_t wheels_only;
 static uint32_t wheels_ms;                             /* (how long its screens take) */
 static void lnp_wheels_only(void) { wheels_only++, fm1_ms += wheels_ms; }   /* (2.4: SysEx 09) */
+static int lnp_kit_dirty(void) { return 0; }        /* (2.5: a kit edited, lnp_kit.c) */
 static int lnp_any_snd_edited(void) { return 0; }   /* (2.3.1: CONTROL entered over an edit says so; lnp_231s) */
 static int lnp_unsaved(void) { return 0; }
 #include "lnp_ctl.c"

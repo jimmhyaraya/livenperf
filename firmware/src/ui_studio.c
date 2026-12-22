@@ -699,7 +699,7 @@ UI_SMALL static void drum_screen_input(uint32_t pressed, uint32_t home, uint32_t
         ui.msg_t = 0;
         ui.force = 1;
     }
-    if (drum_page == 2u && notes) {                    /* SOUND (2.7): the key played picks its sound (it is heard
+    if ((drum_page == 2u || lnp_kin()) && notes) {     /* (LIVEnPERF 2.5: a user's kit too) SOUND (2.7): the key played picks its sound (it is heard
                                                         * as the keys always play it) */
         for (k = 0; k < 32u; k++)
             if ((notes >> k) & 1u) {

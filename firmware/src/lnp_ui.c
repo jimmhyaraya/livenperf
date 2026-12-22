@@ -143,6 +143,8 @@ UI_SMALL static int lnp_drum_sib(int32_t s)      /* SELECT on GROOVES or a drums
     int32_t j = clamp((int32_t)i + s, 0, 3);             /* (QA VIBE D3: a turn's detents all counted) */
     if (LNP_SEQ_UI || !s || (!on_drum_page() && (ui.home || ui.menu || lnp_stage || cur_page()->graph != GR_LGRV)))
         return 0;
+    if (lnp_kit_page(s))                                 /* (2.5: in a user's kit, its own pages) */
+        return 1;
     if (!LNP_DGRID && j == 1)                            /* (no GRID: GROOVE <-> KIT) */
         j += s > 0 ? 1 : -1;
     lnp_drum_go(i, (uint32_t)j);
@@ -248,7 +250,10 @@ UI_SMALL static int lnp_on_draw_graph(void)
     }
     if (LNP_SEQ_UI || !on_drum_page())
         return 0;
-    drum_std_pads();
+    if (lnp_kin())
+        lnp_kit_graph();
+    else
+        drum_std_pads();
     return 1;
 }
 UI_SMALL static int lnp_on_columns_top(void)
@@ -261,7 +266,10 @@ UI_SMALL static int lnp_on_columns_top(void)
     }
     if (!on_drum_page())
         return 0;
-    drum_std_cols();
+    if (lnp_kin())
+        lnp_kit_cols();
+    else
+        drum_std_cols();
     return 1;
 }
 /* a page the drum track has no use for, its second line (C1-5: FX, the drums' sends are on KIT) */
@@ -394,6 +402,8 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
         i = lnp_drum_sib_at();
         str_cpy(ti, LNP_DRUM_SIB[i], 10), *k = i + (LNP_DGRID || !i ? 1u : 0u), *n = LNP_DGRID ? 4u : 3u;
     }
+    if ((i = (uint32_t)lnp_kin()) != 0u)               /* (2.5: a user's kit, its pages) */
+        str_cpy(ti, i == 1u ? "SOUND" : i == 2u ? "MORE" : "NAME", 10), *k = i == 2u ? 2u : 1u, *n = i == 3u ? 1u : 2u;
     if (lnp_glo_page())
         ti[0] = 0;                                 /* (GLO: its name in the badge, its title left; here "k/9") */
     if (ui.home || ui.menu || lnp_spk || on_drum_page() || lnp_glo_page())
@@ -411,13 +421,15 @@ UI_SMALL static int32_t lnp_foot_badge(const track_t *t, char *en)
         p = lnp_pv_place(t);                       /* (QA QF-E08: SOUNDS browsing, the one heard: as its name) */
     if (g)
         str_cpy(en, "GLO", 4);
+    else if (lnp_kin())
+        str_cpy(en, "KIT", 4);
     else if (dr)
         str_cpy(en, "DR", 4);
     else if (p < 16u)
         fmt_int(en, (int32_t)p + 1);
     else
         str_cpy(en, "--", 4);
-    lnp_rrect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : dr ? TE_COL[TRK_DRUM] : C_AMB);
+    lnp_rrect(2, 19, text_w(&FONT_S, en) + 5, 18, g ? C_GRAY : lnp_kin() ? LNP_KIT_VIO : dr ? TE_COL[TRK_DRUM] : C_AMB);
     return cv_text(4, 20, &FONT_S, en, C_BLACK) + 2;
 }
 /* the pick (Jim, UX Expert 2026-12-05): the navigation's mark, top left on every screen at (2, 1), 11 x 14: five bars,
@@ -733,8 +745,8 @@ UI_SMALL static void drum_std_pads(void)
         drum_std_grid();
         return;
     }
-    char tt[32], tb[4 + LNP_KNM];
-    const char *tg = lnp_kit_tag(tb, sizeof tb);
+    char tt[32], tb[4 + LNP_KNM], hb[32];
+    const char *tg = lnp_kit_tag(tb, sizeof tb), *hi = drum_page == 1u ? lnp_kit_hint(hb, sizeof hb) : "";
     for (i = 0; i < DRUM_LANES; i++)
         sig = sig * 5u + (uint32_t)(drum_tune[i] + 8) * 9u + (uint32_t)(drum_dec[i] + 4) + (pad_lit[i] != 0) * 3u;
     lnp_drum_title(tt);
@@ -742,6 +754,8 @@ UI_SMALL static void drum_std_pads(void)
         sig = sig * 31u + (uint8_t)tt[i];
     for (i = 0; tg[i]; i++)
         sig = sig * 31u + (uint8_t)tg[i];
+    for (i = 0; hi[i]; i++)
+        sig = sig * 31u + (uint8_t)hi[i];
     if (!ui.force && sig == psig)
         return;
     psig = sig;
@@ -759,6 +773,8 @@ UI_SMALL static void drum_std_pads(void)
     }
     if (drum_page == 2u)                                /* (2.3, Jim: a kit's, in every bank; lnp_dtw.c) */
         cv_text(12, 106, &FONT_S, "TUNE, DECAY: THIS BANK", C_DIM);
+    else if (hi[0])                                     /* (2.5, UX: what SAVE does with this kit) */
+        cv_text(120 - (int32_t)text_w(&FONT_S, hi) / 2, 106, &FONT_S, hi, C_GRAY);
     cv_blit(0, Y_GRAPH);
 }
 
@@ -778,6 +794,17 @@ UI_SMALL static int lnp_on_draw(void)
         ui_timers();
         ui.force = 0;
         return 1;
+    }
+    if (lnp_kq) {                                        /* (2.5) a kit's question (lnp_kit.c) */
+        lnp_kq_draw();
+        ui_timers();
+        ui.force = 0;
+        return 1;
+    }
+    if (lnp_kq_was) {                                    /* back from it */
+        lnp_kq_was = 0, lnp_stage_last = 0;
+        lcd_fill(0, 0, 240, 240, C_BLACK);
+        ui.force = 1;
     }
     if (lnp_stage) {
         if (!lnp_stage_last)
@@ -882,6 +909,8 @@ UI_SMALL static int lnp_on_drum_input(uint32_t home)
         lnp_home_tap();
         return 1;
     }
+    if (lnp_kin())
+        lnp_kit_input();                                 /* (2.5: a user's kit: its knobs; the rest as the drums') */
     if (!LNP_SEQ_UI && drum_page == 2u && (s = panel_enc(EN_K4)) != 0) {   /* (2.3, UX K4: DRUM's KNOB 4 the action */
         lnp_drst = (uint8_t)clamp((int32_t)lnp_drst + s, 0, 2);   /* none, RESET, RESET ALL; not LEVEL. 2.3, QA MU-04:
                                                           * no wrap, RESET ALL never a detent left of none) */
@@ -1099,6 +1128,11 @@ UI_SMALL static int lnp_on_ui_input(uint32_t pressed, uint32_t home)
     }
     if (lnp_home_poll())
         return 1;
+    if (lnp_kq) {                                        /* (2.5: a kit's question, over RF-11's too) */
+        kb_grid = 0;
+        lnp_kq_input(pressed, home);
+        return 1;
+    }
     if (lnp_ask) {
         kb_grid = 0;
         lnp_ask_input(pressed, home);

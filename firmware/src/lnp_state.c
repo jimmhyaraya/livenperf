@@ -68,6 +68,10 @@ UI_SMALL static const char *lnp_sv_screen(void)
     uint32_t n, k;
     if (ui.menu)
         return "MENU";
+    if (lnp_kq)                                          /* (2.5: a user's kit, its questions) */
+        return lnp_kq == 1u ? "COPY KIT" : lnp_kq == 2u ? "16 KITS FULL" : lnp_kq == 3u ? "DELETE KIT" : "KIT LEAVES";
+    if ((k = (uint32_t)lnp_kin()) != 0u)
+        return k == 1u ? "KIT SOUND" : k == 2u ? "KIT MORE" : "KIT NAME";
     if (lnp_show && lnp_show_list)
         return "SHOW BANK ORDER";                        /* (2.2, Jim: was SHOW BANK LIST) */
     if (lnp_stage || lnp_show)                         /* (2.0.1, App AP-4: the screen's and the 2.0 manual's names, */

@@ -20,6 +20,7 @@
 #include "lnp_midi.c"
 #include "lnp_pages.c"
 #include "lnp_stage.c"
+#include "lnp_kit.c"              /* (2.5) the user's kits on the screen: copy, edit, delete */
 #include "lnp_play.c"             /* (2.0) the song's sounds: the one chosen, the players, the drums' mute */
 #include "lnp_rmt.c"
 #include "lnp_bk.c"

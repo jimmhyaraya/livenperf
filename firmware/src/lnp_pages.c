@@ -196,6 +196,11 @@ UI_SMALL static int lnp_foot_name(uint32_t t, char *b)
         str_cpy(b, k < NELEM(LNP_GLO_TI) ? LNP_GLO_TI[k] : "", 16);
         return 1;
     }
+    if (lnp_kin()) {                                     /* (2.5: a user's kit) */
+        str_cpy(b, "MY KIT ", 16);
+        str_cpy(b + 7, DRUM_KIT_NAMES[drum_kit()], 9);
+        return 1;
+    }
     if (!ui.home && (on_drum_page() || cur_page()->graph == GR_LGRV)) {   /* (2.3, coordinator on QA's matrix: the four
                                                           * drum pages are the bank's drums, never a preset's name) */
         str_cpy(b, "BANK DRUMS", 16);

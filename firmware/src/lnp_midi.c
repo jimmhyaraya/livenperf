@@ -320,6 +320,7 @@ UI_SMALL static void lnp_poll(void)
                                                           * no write of its own, kept with the set's next one) */
     lnp_arm_poll();                                      /* (1.4.3: a question armed and left behind: gone) */
     lnp_msg_poll();                                      /* (2.1: a notice left behind: gone) */
+    lnp_kit_poll();                                      /* (2.5: a user's kit left) */
     lnp_bw_poll();                                       /* (2.1, QA N21-01: the levels' wheel's NOT SAVED, no) */
     lnp_play_sync();                                     /* (2.0: the chosen sound, from the player the keys play) */
     lnp_vel_poll();                                      /* (1.2: VELO opens on the track's engine) */

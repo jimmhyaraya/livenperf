@@ -423,7 +423,7 @@ UI_SMALL static uint32_t lnp_on_bk_commit(uint32_t id, const uint8_t *raw, uint3
         if (id == LNP_BK_DTW)
             lnp_dtw_sane(), lnp_dtw_row = 0;
         else
-            lnp_ukt_take(n ? raw : 0);
+            (void)lnp_kit_drop(), lnp_ukt_take(n ? raw : 0);
         persist_fill(&p);
         k0 = !flash_ok || settings_write(&p);
         if (!k0)

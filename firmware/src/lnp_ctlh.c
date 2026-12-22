@@ -193,7 +193,9 @@ UI_SMALL static void lnp_ctlh_input(void)
         int32_t v = ed_master ? ((int32_t)ed_master - 1) * 127 / 126
                               : (int32_t)(lnp_ctlh_isqrt(song.master_q12 << 8) * 127u / 1023u);
         char b[8];
-        v = clamp(v + m, 0, 127);
+        for (v = clamp(v + m, 0, 127); v > 0 && v < 127 && ed_master == (uint8_t)(1 + v * 126 / 127); )
+            v += m < 0 ? -1 : 1;                         /* (2.5: 127 levels, 128 values: on to the next one, else a step
+                                                          * up at a time stayed where it was; as lnp_fader_rel) */
         ed_master_k = 0xFFFFu;
         ed_master = (uint8_t)(1 + v * 126 / 127);
         fmt_int(b, v * 100 / 127);

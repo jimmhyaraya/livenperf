@@ -127,6 +127,26 @@ static uint32_t lnp_level(const page_t *p);                     /* a SAVE page's
 static uint32_t lnp_kit_bank(void);                     /* the loaded bank's kit as stored (lnp_dtw.c) */
 static uint32_t lnp_kit_real(int32_t k);
 static int16_t lnp_kit_step(int32_t k, int32_t s);
+/* (2.5) the user's kits on the screen (lnp_kit.c) */
+static uint8_t lnp_kpg, lnp_kq, lnp_kq_was;              /* the kit's page (LNP_KP_*, 0 out); the question; it was drawn */
+#define LNP_KIT_VIO RGB(176, 112, 255)                   /* (what is a kit's, not the bank's) */
+static int lnp_kin(void);
+static int lnp_kit_dirty(void);
+static int lnp_kit_drop(void);
+static void lnp_kit_touch(uint32_t id);
+static void lnp_kit_poll(void);
+static int lnp_kit_home(void);
+static int lnp_kit_save_tap(void);
+static int lnp_kit_store(char *m, uint32_t sz);
+static int lnp_kit_leaves(uint32_t go);
+static void lnp_kit_input(void);
+static int lnp_kit_page(int32_t s);
+static void lnp_kit_cols(void);
+static void lnp_kit_graph(void);
+static const char *lnp_kit_hint(char *b, uint32_t sz);
+static void lnp_kq_draw(void);
+static void lnp_kq_input(uint32_t pressed, uint32_t home);
+static int16_t lnp_col_z;                                /* draw_column: where its gauge fills from (LEVEL: 0 dB) */
 static const char *lnp_up_name(char *nm);                       /* USER SAVE: the sound's name (Jim N8; lnp_pages.c) */
 
 /* the hooks: one call each in the interface (UPSTREAM.txt lists where) */

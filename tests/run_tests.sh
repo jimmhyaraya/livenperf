@@ -61,6 +61,10 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ukit_${b%%:*}" tests/lnp_ukit_test.c -lm; then
         run "LIVEnPERF 2.5 (${b%%:*}): the user's drum kits (each drum FROM a kit, TUNE, DECAY, LEVEL; the kits' list, names, Program Change)" "$OUT/lnp_ukit_${b%%:*}"
     fi
+    if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ukui_${b%%:*}" tests/lnp_ukui_test.c -lm; then
+        run "LIVEnPERF 2.5 (${b%%:*}): the user's kits on the screen (copy, edit, drop, save, name, delete; the power cut at each write of a delete; the questions)" "$OUT/lnp_ukui_${b%%:*}"
+    fi
 done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_bk_test" tests/lnp_bk_test.c -lm
 run "LIVEnPERF: the setlist and the songs through the editor's backup (40..51, 52.. USER, 96 NAMES)" "$OUT/lnp_bk_test"

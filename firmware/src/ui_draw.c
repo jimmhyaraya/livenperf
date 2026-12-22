@@ -186,9 +186,10 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     cv_text(x + 3, Y_VALUE - Y_LABEL, &FONT_S, u, C_DIM);
     if (ratio >= 0) {                                   /* gauge: track, fill, 1 px end line */
         int32_t gy = Y_GAUGE - Y_LABEL;
+        int32_t zx = lnp_col_z * gw / 1000;             /* (LIVEnPERF 2.5: filled from here, 0: the left end) */
         fx = ratio * gw / 1000;
         cv_rect(0, gy + 1, gw, 1, C_LINE);
-        cv_rect(0, gy, fx, 3, vc == C_DIM ? C_DIM : LNP_SEQ_UI ? TE_DIM[c & 3u] : TE_COL[c & 3u]);
+        cv_rect(fx < zx ? fx : zx, gy, fx < zx ? zx - fx : fx - zx, 3, vc == C_DIM ? C_DIM : LNP_SEQ_UI ? TE_DIM[c & 3u] : TE_COL[c & 3u]);
         cv_rect(fx, gy - 1, 1, 5, vc == C_DIM ? C_HI : vc);
     }
     cv_blit(c * 60u + 4u, Y_LABEL);

@@ -238,7 +238,7 @@ static void lnp_on_ext_pad(uint32_t k, uint32_t v)
         lnp_pp_note[p] = (uint8_t)(d + 1u), lnp_pp_drum |= (uint16_t)(1u << p);
         drum_input(d, lvl, 0, 1);
         midi_out_note(trk_midi_ch(TRK_DRUM), (uint32_t)LANE_NOTE[d], lvl_vel(lvl, 100));
-        if (lnp_grid_shown() && drum_lane != d)          /* (0.9) the GRID: the pad's sound under KNOB 1 too */
+        if ((lnp_grid_shown() || lnp_kin()) && drum_lane != d)   /* (0.9) the GRID: the pad's sound under KNOB 1 too */
             drum_lane = (uint8_t)d, ui.force = 1;
         return;
     }
@@ -291,7 +291,11 @@ UI_SMALL static void lnp_smk_play_leds(void)         /* the song's colour (2.0):
     for (p = 0; p < LNP_NPAD; p++) {
         if (LNP_PAD_DN(p))
             lnp_pad_led(p, 200, 200, 200);
-        else if (is_drum(t))
+        else if (is_drum(t) && lnp_kin()) {              /* (2.5, UX: a user's kit: the drum chosen full, one from */
+            static const uint8_t AMB[3] = {255, 160, 0}, VIO[3] = {176, 80, 255};   /* another kit violet) */
+            uint32_t d = LNP_PP_DEG(p), o = lnp_ukw[LNP_UKT_DR + 3u * d] != lnp_ukw[1];
+            lnp_smk_dim(p, o && d != drum_lane ? VIO : AMB, d == drum_lane ? 0u : o ? 1u : 3u);
+        } else if (is_drum(t))
             lnp_smk_dim(p, col, 2u);
         else
             lnp_smk_dim(p, col, scale_up(t, lnp_pp_root(t), LNP_PP_DEG(p)) % 12u == r ? 0u : 3u);
@@ -845,7 +849,7 @@ UI_SMALL static void lnp_pads_leds(const uint8_t *nl, const uint8_t *dl, const u
     uint8_t col[3];
     uint32_t w, g = 0;
     lnp_smk_scol(col);
-    lnp_pad_play = lnp_smk_play == 1u && layer_now() == LY_PLAY && !ui.menu;   /* (a layer held: its pads, as before) */
+    lnp_pad_play = (lnp_smk_play == 1u || lnp_kin()) && layer_now() == LY_PLAY && !ui.menu;   /* (a layer held: its pads, as before) */
     if (lnp_pad_play) {
         lnp_smk_play_leds();
         return;
@@ -893,6 +897,8 @@ UI_SMALL static void lnp_pads_poll(void)
     if (lnp_smk_play >= 2u && !ui.menu && layer_now() == LY_PLAY)
         st = lnp_smk_play;                               /* SOUNDS, 1.1 SONG + TRACKS, 2.0.1 ENGINE (a layer held, the
                                                           * menu: their pads, as before) */
+    if (lnp_kin())
+        st = 0;                                          /* (2.5: a user's kit: the pads its 16 drums, any mode) */
     lnp_eg_poll();
     lnp_smk_pwet();
     lnp_smk_pressure();

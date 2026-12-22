@@ -1203,10 +1203,11 @@ UI_SMALL static uint32_t lnp_scn_keep(uint32_t k)       /* the bank dropped + 1 
 UI_SMALL static void lnp_load_now(uint32_t k)
 {
     const lnp_song_t *s = lnp_song(k);
-    uint32_t i, lost = 0, pnk = 0;
+    uint32_t i, lost = 0, pnk = 0, knk;
     char nm[13];
     if (!lnp_used(k))
         return;
+    knk = (uint32_t)lnp_kit_drop();                      /* (2.5: a kit edited, not saved: gone with its bank) */
     lnp_entm = (uint16_t)(s->rsv0[0] | s->rsv0[1] << 8);
     if (lnp_hdr_t0) {                                    /* (SONG / NAME changed less than 1.5 s ago: kept first; the same
                                                          * song too, at another place of the set: Auditor P1) */
@@ -1279,6 +1280,8 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     if (lost)                                            /* (2.2, M-1: a waiting bank's edits dropped: said, not the name;
                                                           * 2.3, Auditor L3: which one, lost: 23 characters at most) */
         ui_say(str_len(nm) < 12u ? "PARTS LOST: " : "PARTS LOST ", nm);
+    else if (knk && lnp_show)
+        ui_message("KIT EDIT NOT KEPT");
     else if (pnk && lnp_show)
         ui_message(LNP_PNK_TXT);                         /* (2.5, UX: Show never asks; the bank's name is on STAGE) */
     else
@@ -1548,7 +1551,7 @@ UI_SMALL static int lnp_nsv_lost(void)                  /* what a bank change of
 {
     int u;
     lnp_cap_nobpm = 1;                                   /* (the coordinator: a tempo tapped, the usual in rehearsal, */
-    u = lnp_unsaved() || lnp_any_snd_edited();           /* does not ask; it goes as any change does; 2.1: a preset */
+    u = lnp_unsaved() || lnp_any_snd_edited() || lnp_kit_dirty();   /* does not ask; it goes as any change does; 2.1: a preset */
     lnp_cap_nobpm = 0;                                   /* edited not stored asks, V21-04) */
     return u;
 }
@@ -1648,6 +1651,7 @@ UI_SMALL static int lnp_ns_bank(uint32_t id)            /* a control that can as
 UI_SMALL static void lnp_nsv_touch(uint32_t id)
 {
     uint32_t w = lnp_nsv_key >> 16;
+    lnp_kit_touch(id);                                   /* (2.5: KIT NOT SAVED: AGAIN, the same rule) */
     if ((lnp_sh_q || lnp_sh_ok) && id != LNP_NS_BTN(panel.btn[B_HOME]))
         lnp_sh_off();                                    /* (2.5: HOME's question before Show, the same rule) */
     if (!lnp_nsv || w == id || (w == LNP_NS_CUE && lnp_ns_bank(id)))

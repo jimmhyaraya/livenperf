@@ -74,8 +74,11 @@ static void lnp_ukt_take(const uint8_t *b)    /* <- the part (0, or not one it r
             lnp_ukt_fix(lnp_ukt[k]);
     }
 }
+/* the kit under edit (lnp_kit.c): a copy in RAM, the one that sounds; lnp_uke: which, + 1 (0 none) */
+static uint8_t lnp_ukw[LNP_UKT_SZ];
+static volatile uint8_t lnp_uke;
 /* kit K(k + 1) as it plays, 0: none there (its banks play the 808) */
 static const uint8_t *lnp_ukt_at(uint32_t k)
 {
-    return k < LNP_UKT_N && lnp_ukt[k][0] == LNP_UKT_USED ? lnp_ukt[k] : 0;
+    return k >= LNP_UKT_N || lnp_ukt[k][0] != LNP_UKT_USED ? 0 : lnp_uke == k + 1u ? lnp_ukw : lnp_ukt[k];
 }

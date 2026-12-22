@@ -416,6 +416,23 @@ int main(void)
     f = last(10u);
     CHECK(f >= 0 && fr[f][5] == 0u && fr[f][7] == 0u && !strncmp((const char *)fr[f] + 8, "MASTER|", 7) &&
           !strncmp((const char *)fr[f] + 15, ui.msg + 7, strlen(ui.msg + 7)), "MASTER: VALUE, id 0, \"MASTER|n%%\"");
+    {                                                    /* (2.5) a step at a time: each one moves it, both ways */
+        uint32_t k, n;
+        ed_master = 1;
+        for (k = 0; k < 130u && ed_master < 127u; k++) {
+            n = ed_master, cc(89u, 1u), hello(), frames(1);
+            if (ed_master <= n)
+                break;
+        }
+        CHECK(ed_master == 127u, "MASTER up a step at a time: to its top (%u)", ed_master);
+        for (k = 0; k < 130u && ed_master > 1u; k++) {
+            n = ed_master, cc(89u, 127u), hello(), frames(1);
+            if (ed_master >= n)
+                break;
+        }
+        CHECK(ed_master == 1u, "MASTER down a step at a time: to its bottom (%u)", ed_master);
+        ed_master = 64;
+    }
     /* 6 */
     p0 = ui.page;
     cc(90u, 127u), cc(90u, 0u);

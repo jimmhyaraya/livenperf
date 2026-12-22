@@ -177,7 +177,9 @@ UI_SMALL static void lnp_ctl_set(uint32_t on)
         if (song.playing)
             transport_req = 2;
         lnp_latch_off();
-        if (lnp_any_snd_edited())                        /* (2.3.1, QA L231-6: what is not kept, said going in; kept in */
+        if (lnp_kit_dirty())
+            ui_message("KIT NOT SAVED");
+        else if (lnp_any_snd_edited())                   /* (2.3.1, QA L231-6: what is not kept, said going in; kept in */
             ui_message("PRESET NOT STORED");             /* RAM for SYNTH) */
         else if (lnp_unsaved())
             ui_message("BANK NOT SAVED");
