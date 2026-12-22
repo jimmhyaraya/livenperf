@@ -199,3 +199,21 @@ def pausas(presets, kits):
             L.caso("H", "%s %s" % (p, nombre), "la nota tras el silencio, a su hora", [(0, m, p)], e, t + 4600,
                    params=[(0, "REVERB", 0), (0, "DELAY", 0), (0, "CHORUS", 0)])
     return L.casos
+
+
+def guardado(presets, kits):
+    """S24-R1: 52 pausas de 2,9 a 3,7 s despues de cambiar un ajuste (se guarda a los 3 s sin voces), y 8 iguales sin cambiar nada (casos
+    014 y 015). En cada una: la nota que sigue a la pausa, 900 ms, y 1,7 s despues otra que da el retraso de esa grabacion.
+    Correr con --tope 70. Lo lee guardado24.py"""
+    L = Lista(presets, kits)
+    huecos = [2900 + 50 * (k * 7 % 17) for k in range(52)] + [3000, 3200, 3400, 3600] * 2
+    for i in range(0, 60, 4):
+        e, t = nota(48, 300, 600), 600                      # t: cuando se solto la ultima
+        for k, h in enumerate(huecos[i:i + 4]):
+            if i < 52:                                      # (por medio, 5 y de vuelta a 3; entre dos escrituras, mas de 5 s)
+                e.append((t + 100, "global", ["CH3", 3 if k % 2 else 5]))
+            e += nota(48, t + h, t + h + 900) + nota(55, t + h + 1700, t + h + 2200)
+            t += h + 2200
+        L.caso("H", "%s %02d" % ("guardado" if i < 52 else "sin cambio", i // 4 + 1), "la nota tras la pausa", [(0, "TINE", "BARK EP")],
+               e, t + 700, params=[(0, "REVERB", 0), (0, "DELAY", 0), (0, "CHORUS", 0)])
+    return L.casos

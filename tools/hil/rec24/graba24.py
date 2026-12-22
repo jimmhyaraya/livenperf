@@ -34,10 +34,10 @@ TODO_FUERA = [(c, n) for c in (0, 1, 2, 9) for n in (120, 123)]
 
 
 ECO = (3, 8, 31)
-LISTAS = {"todo": C.construye, "corta": C.corta, "marcados": C.marcados, "pausas": C.pausas}
+LISTAS = {"todo": C.construye, "corta": C.corta, "marcados": C.marcados, "pausas": C.pausas, "guardado": C.guardado}
 MARCA = {5: "ESCRIBE objeto", 6: "termino objeto", 7: "boton", 8: "tecla", 10: "cambio un ajuste, codigo"}
 TOPE = 0                                            # --tope: cuantas escrituras se dejan pasar, para medir cuanto duran
-ACID_MAX = {"todo": 99, "corta": 127, "marcados": 99, "pausas": 99}               # (corta: con el ACCENT, donde esta el pitido)
+ACID_MAX = {"todo": 99, "corta": 127, "marcados": 99, "pausas": 99, "guardado": 99}               # (corta: con el ACCENT, donde esta el pitido)
 
 
 class Toco(Exception):
@@ -394,7 +394,7 @@ def toma(e, c, cada):
     return x, r
 
 
-def marcas(t):                                          # (TEST sub 6: 16 marcas a lo mas, tambien las del MIDI que mandamos)
+def marcas(t, tipos=(5, 6, 7, 8, 10)):                                          # (TEST sub 6: 16 marcas a lo mas, tambien las del MIDI que mandamos)
     """[tipo, codigo, us]: 5 y 6 empieza y termina una escritura (codigo = objeto), 7 boton, 8 tecla, 10 que ajuste cambio"""
     v = []
     while True:
@@ -402,7 +402,7 @@ def marcas(t):                                          # (TEST sub 6: 16 marcas
         if not r or r[0] not in (0, 4) or not r[1]:
             return v
         n, b = r[1][0] & 31, r[1][1:]
-        v += [[b[8 * k], b[8 * k + 1] | b[8 * k + 2] << 7, L.r35(b, 8 * k + 3)] for k in range(n) if b[8 * k] in (5, 6, 7, 8, 10)]
+        v += [[b[8 * k], b[8 * k + 1] | b[8 * k + 2] << 7, L.r35(b, 8 * k + 3)] for k in range(n) if b[8 * k] in tipos]
         if n < 16:
             return v
 
