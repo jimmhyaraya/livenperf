@@ -75,6 +75,12 @@ firmware side exists.
                  type 3 PART     the audio side switched the part, code = part
                  type 4 SONG     a song loaded, code = slot (right after its PART 0)
                  type 5 FLASH_B / 6 FLASH_E  a flash write began / ended, code = object id
+                                 (2.4: the settings' own, object OBJ_SETTINGS, too: marked, counted and
+                                 capped as the others; before, none of the three)
+                 type 10 SETTINGS  (2.4) the settings differ from the stored ones, just before their write
+                                 (or its refusal): bit 10 the settings themselves, bits 0..9 their first word
+                                 that differs (persist_t); bit 11 the MIDI part, bit 12 the favourites and
+                                 VELO, bit 13 the kits' tunings
                  type 7 BUTTON   a button edge seen by the UI (real or injected), code = B_*
                  type 8 KEY      a key down (real or injected; the FM-1 / SMK-37 only), code = key (0..26):
                                  t_us = the scan frame that saw it (after the debounce on the FM-1, at the

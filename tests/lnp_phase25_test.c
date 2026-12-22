@@ -151,6 +151,22 @@ int main(void)
         snprintf(m, sizeof m, "%s struck again and again, ENV full: step %d, peak %d", N_PD_WAVE[p], b, a);
         check(a > 5000 && b < a / 2, m);
     }
+    for (p = 0; p < ENG_PHASE.npresets; p++) {          /* (QA S25-01) let go 20 ms, then again: the block of the hit not
+                                                         * much rougher than the sound just after (PD RESO: a chirp) */
+        double w = 0;
+        if (ENG_PHASE.presets[p].e[0] < 5)
+            continue;
+        for (k = 0; k < sizeof NOTE; k++)
+            for (i = 0; i < 24u; i++) {
+                uint32_t h;
+                load(p);
+                trk_note_on(T, NOTE[k], 100), run(548u + i), trk_note_off(T, NOTE[k]), run(27);
+                h = at, trk_note_on(T, NOTE[k], 100), run(120);
+                w = fmax(w, (double)most(h, h + 1u, 1) / (most(h + 2u, h + 120u, 1) + 1));
+            }
+        snprintf(m, sizeof m, "%s: again 20 ms after: its first block %.2f x the sound's own steps", ENG_PHASE.presets[p].name, w);
+        check(w < 3.2, m);                               /* (2ea1cc9d 2.6, the attack itself; b9c31b5c 4.0) */
+    }
     {   /* a bend that stands still: bit for bit as before */
         uint32_t h = 2166136261u, j;
         for (p = 0; p < ENG_PHASE.npresets; p++) {

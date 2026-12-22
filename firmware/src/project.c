@@ -1222,6 +1222,11 @@ UI_SMALL static void settings_save(void)
             !memcmp(lnp_dtw_kit, lnp_dtw_skit, sizeof lnp_dtw_kit) && !memcmp(lnp_dtw_v, lnp_dtw_sv, sizeof lnp_dtw_v) &&   /* (LIVEnPERF 2.3) */
             lnp_ukt_crc == lnp_ukt_sum())          /* (LIVEnPERF 2.5) */
             return;                                /* unchanged: no erase cycle */
+#if LNP_TEST && LNP_T_SET                          /* (LIVEnPERF 2.4, DevOps: which, in the -test's MARKS) */
+        lnp_t_set_why(&p, &persist_saved, sizeof p, (memcmp(mp, midi_saved, sizeof mp) ? 1u << 11 : 0u) |
+                      (fav_dirty ? 1u << 12 : 0u) | (memcmp(lnp_dtw_kit, lnp_dtw_skit, sizeof lnp_dtw_kit) ||
+                                                     memcmp(lnp_dtw_v, lnp_dtw_sv, sizeof lnp_dtw_v) ? 1u << 13 : 0u));
+#endif
     }
     if (settings_write(&p) == 0)
         persist_saved = p;

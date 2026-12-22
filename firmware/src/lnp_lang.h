@@ -39,7 +39,7 @@ typedef struct {
 _Static_assert(sizeof(lng_hdr_t) == 64u, "language pack header");
 /* this firmware's texts: lang/fm1/catalog.tsv's keys (tools/lang_pack.py --check says the number). A pack made for others is
  * used, what it lacks in English: GLO > LANGUAGE says so */
-#define LNG_CAT 0x993AC9CAu
+#define LNG_CAT 0x22745F98u
 
 static const uint8_t *lng_p;                             /* the pack in the flash, 0: none that passes lng_open */
 static uint8_t lng_want;                                 /* chosen in GLO > LANGUAGE, kept with the set (lnp_rmt.c) */
