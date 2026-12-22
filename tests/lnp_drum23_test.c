@@ -425,6 +425,21 @@ int main(void)
          CHECK(lnp_ugr(2) && msg_is("AGAIN: CLEAR, 1 BANK"), "QA N-2: asked again (%s)", ui.msg);
          press(B_SAVE);
          CHECK(!lnp_ugr(2) && msg_is("GROOVE CLEARED"), "QA N-2: SAVE again: cleared (%s)", ui.msg));
+    FORK(uint32_t a = lnp_cur, b, k, h;                  /* 2.5, QA Web S-1, S-2: STORE into a USER other banks play, or
+                                                          * one cleared they still name: asked, how many; a no writes nothing */
+         for (b = 0; b < LNP_SONGS && (b == a || !lnp_used(b)); b++) ;
+         lnp_ugr_save(2, 0);
+         lnp_load_now(b); frames(3); drums_to(1u + LNP_NGROOVE + 3u); stage(); hold(B_SAVE);
+         lnp_load_now(a); frames(3);
+         for (k = 0; k < 2u; k++) {
+             if (k) lnp_ugr_save(2, 1);
+             CHECK((lnp_ugr(2) != 0) == !k, "S-%u: USER 3", k + 1u);
+             h = lnp_ugr_hash(2);
+             stage(); press(B_SEQ); knob(EN_K2, -7); knob(EN_K2, 2); knob(EN_K4, -2); knob(EN_K4, 1); press(B_SAVE);
+             CHECK(ui.arm && msg_is(k ? "AGAIN: STORE, 2 BANKS" : "AGAIN: STORE, 1 BANK") && lnp_ugr_hash(2) == h, "S-%u: asked, the bank said (%s)", k + 1u, ui.msg);
+             press(B_SAVE);
+             CHECK(lnp_ugr(2) && msg_is("STORED IN USER 3"), "S-%u: SAVE again: stored (%s)", k + 1u, ui.msg);
+         });
 
     /* D5 */
     FORK(stage(); press(B_SEQ);

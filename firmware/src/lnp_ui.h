@@ -135,6 +135,7 @@ enum { LNP_KP_OUT, LNP_KP_SOUND, LNP_KP_MORE, LNP_KP_NAME };
 static uint8_t lnp_kpg, lnp_kq, lnp_kq_was;              /* the kit's page (LNP_KP_*, 0 out); the question; it was drawn */
 #define LNP_KIT_VIO RGB(176, 112, 255)                   /* (what is a kit's, not the bank's) */
 static int lnp_kin(void);
+static uint32_t lnp_ugr_in(uint32_t s, uint32_t skip);   /* (2.4: the banks on USER groove s, lnp_pages.c) */
 static int lnp_kit_dirty(void);
 static int lnp_kit_drop(void);
 static void lnp_kit_touch(uint32_t id);

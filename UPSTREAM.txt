@@ -821,6 +821,24 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   ui_studio.c drum_screen_input (marked): a key picks its drum in a user's kit too. The kit's pages: lnp_kit.c.
 - (2.5, UX) ui_draw.c draw_foot (marked): a page title with n = 0 draws no "k/n" (a kit's NAME, one screen of its own).
 - (2.5) ui_draw.c fit, draw_column (marked): lnp_val7, the 7-letter values drawn whole (FACTORY, DRUM's RST ALL).
+- (2.5, the Auditor's sound pass) eng_ops4.c (own) ops4_render: the INDEX in Q8 and ramped every block, not only when a
+  knob moved (its envelope fell in whole steps: a buzz at the block's rate); tests/lnp_voz25_test.c.
+- (2.5, the Auditor's sound pass) eng_polymod.c (own) polymod_render: a DC blocker a voice (s[5], ~14 Hz) when WAVA is not
+  SAW (GROWL BASS, SWEEP LEAD); tests/lnp_voz25_test.c.
+- (2.5, the Auditor's sound pass) eng_drawbar.c drawbar_render (marked): no key-release click in a voice given up (stage 4);
+  tests/lnp_voz25_test.c.
+- (2.5, the Auditor's sound pass) eng_formant.c formant_block (new, marked), formant_render: VOWL, VOWL2 and TALK's share
+  glide under a sounding voice (fmt_gl, per part); tests/lnp_voz25_test.c.
+- (2.5, the Auditor's sound pass) fx.c master_pre, master_pre_usb, mix_block (marked): LOWCUT and OUTPUT MONO fade over
+  512 samples (out_w, out_fade), LOWCUT's filter from rest; the pedal's MUTE over 8 blocks, DAC and USB FULL (mute_g).
+  tests/lnp_fx25_test.c.
+- (2.5, the Auditor's sound pass) fx.c ins_drive, ins_swept, ins_run (marked): INSERT's LEVEL and FDBK glide (ins_rmp),
+  FLANG's and CHOR's DEPTH at INS_DSTEP a block; kept in ins_t's fields the type does not use.
+- (2.5, the Auditor's sound pass) fx.c djf_process (marked): a mix past +-140000 through the master FILTER scaled down for
+  the block (djf_sh), not clipped; within it, bit for bit as before.
+- (2.5, the Auditor's sound pass) punch.c (marked): ECHO's time held as it was keyed (punch.len); WOBBLE, FLANGER and
+  OCT UP after a loop held past the ring wait, dry, for the ring's past (punch.gap, punch_past).
+- (2.5, DevOps) felucca.c: st_save3 wrapped too in the TEST build (lnp_test.c lnp_t_st_save3): the settings' writes capped.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

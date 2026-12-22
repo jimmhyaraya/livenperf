@@ -149,8 +149,17 @@ int main(void)
              CHECK(up_used(k) && user_of(TSEL) == k && TSEL->p[P_DIST] == 77, "W7.%u: stored in USER (%s)", n, ui.msg_t ? ui.msg : "");
              same_place(&was, "W7");
              press(B_HOME); press(B_HOME); stage();
-             CHECK(n || TSEL->eng_req == e, "W7.0: out: the bank's own plays");   /* (on its row SAVE keeps it, as 1.4.3) */
+             CHECK(TSEL->eng_req == e && !lnp_unsaved() && !lnp_any_snd_edited(), "W7.%u: out: the bank's own plays, nothing NOT SAVED", n);   /*
+                                                          * (2.5, QA Web G-2; 1.4.3 kept it on its row's SAVE) */
          });
+    FORK(uint32_t k = lnp_ufree(); int16_t d;             /* W10 (2.5, QA Web) the USER preset of the place, edited from ALL PRESETS */
+         stage(); track_select(0); frames(3); TSEL->p[P_DIST] = (int16_t)(TSEL->p[P_DIST] > 60 ? 20 : 90); frames(3);
+         open_family(FAM_EDIT); lnp_stage = 0, ui.home = 0; frames(3); hold(B_SAVE);
+         CHECK(user_of(TSEL) == k && !lnp_unsaved(), "W10: the place on a USER preset");
+         all_presets(); lnp_bgo(LNP_BO + k, 1); frames(4); lnp_brw_act(LA_EDIT); frames(3);
+         d = TSEL->p[P_DIST] = 55; frames(3); hold(B_SAVE); frames(3);
+         press(B_HOME); press(B_HOME); stage();
+         CHECK(user_of(TSEL) == k && TSEL->p[P_DIST] == d && !lnp_unsaved() && !lnp_any_snd_edited(), "W10: STAGE plays it as stored (%d)", TSEL->p[P_DIST]));
     FORK(lnp_song_t was; stage(); track_select(0); frames(3); was = *lnp_song(lnp_cur);   /* W8 over PUT IN BANK's places */
          all_presets(); try_rows(2); lnp_act = 0; press(B_SAVE); CHECK(lnp_pon_on(), "W8: PUT IN BANK");
          hold(B_SAVE); same_place(&was, "W8"); CHECK(!lnp_pon_on(), "W8: its places closed"));
