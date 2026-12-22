@@ -90,11 +90,13 @@ def pluck():
 
 
 def hammer():
-    """a hammer on a stretched string: slightly sharp partials, a felt thump"""
-    spec = [(n * math.sqrt(1 + 0.0004 * n * n), 1.0 / n ** 0.9, 120 / (1 + 0.25 * n)) for n in range(1, 16)]
-    s = partials(spec, 0.6)
+    """a hammer on a stretched string: slightly sharp partials, a trace of felt (2.4.1, Jim 2026-12-22: DIGI PIANO, the
+    first sound of the first bank, was dirty: 15 bright partials read with a linear interpolation, and a felt thump
+    nearly as loud as the string, which its reverb held for half a second)"""
+    spec = [(n * math.sqrt(1 + 0.0001 * n * n), 1.0 / n ** 1.4, 160 / (1 + 0.3 * n)) for n in range(1, 11)]
+    s = partials(spec, 1.0)
     k = bandnoise(5, 60.0, 900.0)
-    return [s[i] + 0.9 * k[i] * env(i, 0.3, 10) for i in range(LEN)]
+    return [s[i] + 0.06 * k[i] * env(i, 0.3, 10) for i in range(LEN)]
 
 
 def slap():
