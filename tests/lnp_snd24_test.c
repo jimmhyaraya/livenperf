@@ -170,6 +170,47 @@ static void rev_in(void)                                /* the reverb's bus alon
             y[b * CTL + i] = wl[i];
     }
 }
+/* (Auditor) ACID, a note held at velocity v: dB of what is on its harmonics (4 bins each side of 16384) over all the rest */
+#define FN 16384u
+static double acid_clean(const char *name, uint32_t note, uint32_t v)
+{
+    static double re[FN], im[FN];
+    static int32_t o[2u * CTL];
+    double f0, in = 0, out = 1;
+    uint32_t i, j, k, n = 0, len;
+    host_tracks_init();
+    preset(&trk[0], name);
+    trk[0].p[P_DIST] = trk[0].p[P_CHOR] = trk[0].p[P_DLY] = trk[0].p[P_REV] = 0;
+    song.master_q12 = 1024;                              /* (no limiter) */
+    trk_note_on(&trk[0], note, v);
+    while (n < FN) {
+        mix_block(o, CTL);
+        for (i = 0; i < CTL && n < FN; i++, n++)
+            re[n] = o[2u * i] * (0.5 - 0.5 * cos(2 * M_PI * n / FN)), im[n] = 0;
+    }
+    trk_note_off(&trk[0], note);
+    for (i = 0; i < 3000u; i++)                          /* gone before the next one */
+        mix_block(o, CTL);
+    for (i = 1, j = 0; i < FN; i++) {                    /* a plain FFT */
+        for (k = FN >> 1; j & k; k >>= 1) j ^= k;
+        j ^= k;
+        if (i < j) { double t = re[i]; re[i] = re[j], re[j] = t; }
+    }
+    for (len = 2; len <= FN; len <<= 1)
+        for (i = 0; i < FN; i += len)
+            for (j = 0; j < len / 2u; j++) {
+                double c = cos(2 * M_PI * j / len), q = -sin(2 * M_PI * j / len);
+                uint32_t p = i + j, r = p + len / 2u;
+                double tr = re[r] * c - im[r] * q, ti = re[r] * q + im[r] * c;
+                re[r] = re[p] - tr, im[r] = im[p] - ti, re[p] += tr, im[p] += ti;
+            }
+    f0 = 440.0 * pow(2, ((int)note + trk[0].p[P_TRANS] - 69) / 12.0) * FN / FS;
+    for (i = 4; i < FN / 2u; i++) {
+        double d = fabs(i - f0 * floor(i / f0 + 0.5)), e = re[i] * re[i] + im[i] * im[i];
+        *(d <= 4 ? &in : &out) += e;
+    }
+    return 10 * log10(in / out);
+}
 int main(void)
 {
     static const char *const RT[] = {"BELL MOD", "GROWL BASS", "70S STRING", "STR MACH", "FM MARIMBA", "SOFT REED",
@@ -235,6 +276,20 @@ int main(void)
     go(rev_in, 0, 400000), c = d2(10, 400);
     snprintf(m, sizeof m, "the reverb's input at 2.4 x its room: step %d, peak %d (at its room %d, %d)", c, pk(0, 400), a, b);
     check(c < 4 * a && pk(0, 400) < 2 * b, m);
+    {   /* (839c4ade .. da0e144d: the filter sang by itself, -41 dB in ACID LEAD and -57 in ACID HARD) */
+        uint32_t e2, p2, v;
+        for (e2 = 0; ENGINES[e2] != &ENG_ACID; e2++)
+            ;
+        for (p2 = 0; p2 < ENG_ACID.npresets; p2++) {
+            double w = 99;
+            for (v = 100; v < 128u; v += 27u) {
+                double x = acid_clean(ENG_ACID.presets[p2].name, 60, v), z = acid_clean(ENG_ACID.presets[p2].name, 65, v);
+                w = x < w ? x : w, w = z < w ? z : w;
+            }
+            snprintf(m, sizeof m, "%s, notes 60 65 at 100 127: %.0f dB on the note over all else", ENG_ACID.presets[p2].name, w);
+            check(w > 9, m);
+        }
+    }
     printf("snd24: %d failed\n", fails);
     return fails;
 }
