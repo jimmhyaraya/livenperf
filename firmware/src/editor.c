@@ -729,6 +729,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 #endif
 #include "editor_fm6.c"                               /* v9: the FM6 patches (68..71) */
 #include "editor_dsyn.c"                              /* v10: the SYN drum kits (72..76) */
+#include "editor_lang.c"                              /* LIVEnPERF 2.5: the language pack (102) */
 
 #if LNP_ED_SEQ
 #include "editor_live.c"                              /* v12: the LIVE page (77) */
@@ -755,6 +756,10 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         return;
     }
     if (lnp_on_ed_cmd(cmd, a, na)) {                       /* LIVEnPERF: STATS (lnp_stats.c) */
+        ed_send();
+        return;
+    }
+    if (ed_lang_handle(cmd, a, na)) {                      /* LIVEnPERF 2.5: the language pack */
         ed_send();
         return;
     }

@@ -182,6 +182,8 @@ int main(void)
     CHECK(T1(8) == 0u && lnp_t_wdt, "WDT: armed");
     lnp_t_wdt = 0;
 
+    /* FLASH (sub 14, 2.5): the chip's status and id, none on the host */
+    CHECK(T1(14) == 0u && u35(7) == 0xFFFFFFFFu && u35(12) == 0u, "FLASH: %x %x", u35(7), u35(12));
     /* LED (sub 13, 2.2): the overrides shown over the picture, nothing of the unit changed; let go: the picture again */
     {
         static song_t sg0;

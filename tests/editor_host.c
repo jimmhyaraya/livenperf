@@ -13,6 +13,7 @@
 /* the flash: a RAM image, read where it is (the XIP window) */
 static uint8_t nor[0x100000] __attribute__((aligned(4096)));
 #define SMP_USER_XIP(k) ((const uint8_t *)nor + SMP_USER_OFF((uint32_t)(k)))
+#define LNG_XIP() ((const uint8_t *)nor + LNG_OFF)   /* (LIVEnPERF 2.5: the language pack) */
 #define FM6_BANK_XIP(copy) ((const uint8_t *)nor + st_sector(OBJ_FM6BANK, copy) + ST_PAYLOAD_OFF)
 #define ST_XIP_PTR(off) ((const uint8_t *)nor + (off))
 /* (the user slots' zones are rebased onto SMP_DATA, eng_sample.c smp_user_scan: one 32-bit offset space, as the flash

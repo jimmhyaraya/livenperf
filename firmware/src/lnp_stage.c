@@ -131,8 +131,11 @@ UI_SMALL static int32_t lnp_head_marks(int stage)
         cv_rect(mx, 7, 5, 5, RGB(255, 60, 60));
     if (LNP_SMK_PLAY && !stage)                          /* (the SMK-37: its pads play / load sounds, KNOB BANK +
                                                          * FADER BANK; 2.2: on STAGE its own line, lnp_stage_padsln) */
-        mx -= 38, cv_text(mx, stage ? 2 : 1, &FONT_S, LNP_SMK_PLAY == 2u ? "PRST" : LNP_SMK_PLAY == 3u ? "BANK" :
-                          LNP_SMK_PLAY == 4u ? "ENG" : "PADS", C_AMB);   /* (2.0, QA QF-21: PADS in PLAY only; 2.0.1,
+    {
+        const char *w = LNP_SMK_PLAY == 2u ? "PRST" : LNP_SMK_PLAY == 3u ? "BANK" : LNP_SMK_PLAY == 4u ? "ENG" : "PADS";
+        int32_t n = text_w(&FONT_S, w) + 2;
+        mx -= n > 38 ? n : 38, cv_text(mx, stage ? 2 : 1, &FONT_S, w, C_AMB);   /* (2.5: BANCO is wider) */
+    }                                                    /* (2.0, QA QF-21: PADS in PLAY only; 2.0.1,
                                                          * QA P201-H-01: PADS: SONGS says SONG; ENGINE ENG; 2.1: PADS:
                                                          * PRESETS PRST, PADS: BANKS BANK) */
 #if LNP_TEST
@@ -196,7 +199,9 @@ UI_SMALL static void lnp_stage_knobs(int32_t y)
         int32_t xc = c * 60 + 4, yb = y + 16;
         cv_text(xc, y - 2, &FONT_S, KN[c], TE_COL[c]);
         if (c == 3) {
+            lng_nm = pn;                                 /* (2.5: LOW, HIGH: the effects' names) */
             cv_text(xc, y + 12, &FONT_S, pn, lnp_pon ? RGB(255, 60, 60) : C_HI);
+            lng_nm = 0;
             continue;
         }
         cv_rect(xc, yb, 52, 6, RGB(48, 32, 8));
@@ -379,8 +384,10 @@ UI_SMALL static int lnp_stage_sounds(void)
             lnp_fitn(nm, 12);
             if (LNP_VIS(LNP_SY_BAND, LNP_SY_BAND + 48)) {
                 lnp_rrect(0, LNP_SY_BAND, 240, 48, C_AMB);
+                lng_nm = nm;
                 k = lnp_kfit(nm, 232, 3);                /* (3x wide to 9 letters, 2x to 14: never cut) */
                 lnp_textk(120 - text_w(&FONT_S, nm) * (int32_t)k / 2, LNP_SY_BAND + 4, nm, C_BLACK, k ? k : 1u, 4);
+                lng_nm = 0;
             }
             eng[9] = 0;
             if (LNP_VIS(LNP_SY_ENG - 2, LNP_SY_ENG + 14))
@@ -412,18 +419,22 @@ UI_SMALL static int lnp_stage_sounds(void)
             lnp_rrect(0, 85, 240, 29, C_AMB);
             x = lnp_textk(6, y, num, C_BLACK, 2, 2) + 8;
             x = x > 30 ? x : 30;
+            lng_nm = nm;
             {                                            /* (2.2.1, QA V22-SMK-01: its own, k is the loop's end) */
                 uint32_t kf = lnp_kfit(nm, 236 - text_w(&FONT_S, "KEYS") - 6 - x, 2);   /* (narrower, then smaller:
                                                          * never cut) */
                 lnp_textk(x, kf ? y : y + 5, nm, C_BLACK, kf ? kf : 1u, kf ? 2u : 1u);
             }
+            lng_nm = 0;
             cv_text(236 - text_w(&FONT_S, "KEYS"), 92, &FONT_S, "KEYS", C_BLACK);
             continue;
         }
         if (r == 2u)
             y = 103;
         cv_text(6, y - 2, &FONT_S, num, C_DIM);
+        lng_nm = nm;
         cv_text(30, y - 2, &FONT_S, nm, C_HI);
+        lng_nm = 0;
         if (p == lay)
             cv_text(228 - text_w(&FONT_S, "+ LAYER"), y - 2, &FONT_S, "+ LAYER", RGB(190, 120, 255));
         else if (lnp_place_ringing(p))
@@ -603,12 +614,13 @@ UI_SMALL static void lnp_stage_head(int32_t at)
     }
     if (lnp_cur != LNP_NONE)                             /* the bank's name, 30 px: 3x wide to 5 letters, 2x to 8 (Show:
                                                           * 2x), then narrow; never cut */
-        lnp_name(lnp_cur, nm);
+        lnp_name(lnp_cur, nm), lng_nm = nm;
     else
         str_cpy(nm, "NO BANK", sizeof nm);
     while (!(k = lnp_kfit(nm, 236 - rw - 8 - 6, lnp_show ? 2u : 3u)) && str_len(nm) > 1u)
         LNP_CUTN(nm, str_len(nm) - 1u);
     lnp_textk(6, 19, nm, bc, k ? k : 1u, 3);
+    lng_nm = 0;
 }
 /* one part of STAGE: what lies in the canvas begun (cv_oy: its top's screen row) drawn, the rest left out (h: unused
  * since 2.2, each part drawn where its rows fall) */
@@ -2137,7 +2149,9 @@ UI_SMALL static void lnp_show_list_draw(void)
             tag[2] = 0;
             lnp_name(sl, nm);
             cv_text(10, y, &FONT_S, tag, C_GRAY);
+            lng_nm = nm;
             cv_text(40, y, &FONT_S, nm, (int32_t)i == at ? C_WHITE : (int32_t)i == cq ? C_AMB : C_HI);
+            lng_nm = 0;
             if ((int32_t)i == at)                        /* (by place: a song can be there twice) */
                 cv_text(214, y, &FONT_S, "<", C_WHITE);
             if ((int32_t)i == cq)

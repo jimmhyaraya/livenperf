@@ -24,8 +24,12 @@ import os
 import struct
 from pathlib import Path
 
-APP_SLOT = 0x8DFBC
+APP_SLOT = 0x85FBC
 FLASH_SIZE = 0x93000
+# LIVEnPERF 2.5: the app area's last 32 KiB are blank in the package: the language pack's place (hal/fm1_flash_map.h
+# FL_LNG), which the update loader then leaves as it is (loader/ldr_core.c LDR_KEEP). Until 2.4 the slot was 0x8DFBC
+# (SMK 0x97400) and cfg_tool.bin, eq_cfg_hw.bin lay there; nothing of ours reads those two
+LNG_SIZE = 0x8000                                       # (0: a package as before 2.5, tests/run_tests.sh)
 BOARD = "fm1"
 # the region descriptors after app.bin / cfg_tool.bin: (offset, size, flags, resvd, index, name16 or name).
 # The offsets are ABSOLUTE flash offsets. The 16 name bytes after the names are SDK packer fields.
@@ -43,8 +47,8 @@ REGIONS = {
               (0xF4000, 0xA000, 0x92, 0x81, 1, "USR")],
 }
 # per board: (FLASH_SIZE = PRCT = the end of what the update loader writes, APP_SLOT, default product)
-BOARDS = {"fm1": (0x93000, 0x8DFBC, "FM-1_900"),
-          "smk37": (0x9D000, 0x97400, "SMK-37 Pro_900")}   # SMK: the stock app is 0x974B8; build.py sets app.ld XIP
+BOARDS = {"fm1": (0x93000, 0x85FBC, "FM-1_900"),
+          "smk37": (0x9D000, 0x8F400, "SMK-37 Pro_900")}   # SMK: the stock app is 0x974B8; build.py sets app.ld XIP
 
 
 def set_board(board):
@@ -174,6 +178,8 @@ def flash_image(app, key):
     if 0x4000 + len(region) > FLASH_SIZE:          # (the update loader writes up to FLASH_SIZE only)
         raise SystemExit(f"app area too large: ends at 0x{0x4000 + len(region):x}, past 0x{FLASH_SIZE:x}")
     f[0x4000:0x4000 + len(region)] = region
+    if len(f) != FLASH_SIZE or (LNG_SIZE and f[-LNG_SIZE:] != b"\xFF" * LNG_SIZE):
+        raise SystemExit(f"flash.bin: {len(f):#x} B, its last {LNG_SIZE:#x} not blank: the language pack's place")
     return bytes(f)
 
 

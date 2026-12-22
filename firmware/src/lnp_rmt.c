@@ -75,6 +75,8 @@ UI_SMALL static void lnp_rmt_get(const uint8_t *r)       /* the map from the set
     lnp_multi = ok && (r[54] & 1u);                      /* two channels: CONTROL ANY is SAME, the Show channel the */
     lnp_pedset = ok && r[55] >= 1u && r[55] <= 18u ? r[55] - 1u : lnp_mch ? lnp_mch + 1u : 1u;   /* PEDAL's) */
     lnp_asoff = (uint8_t)(ok && (r[54] & LNP_RMT_NOAS));   /* (2.4, Jim: bit 5, AUTOSAVE OFF; on by default) */
+    lng_want = ok && (r[54] & LNP_RMT_LANG) ? 1u : 0u;   /* (2.5: bit 6, the loaded language; none loaded: English) */
+    lnp_lang_upd();
     lnp_mpc_off = !(ok && (r[54] & 2u));                 /* (PC: bit 1 of 54, OFF by default; rsv[2] bit 7 is AMBER's) */
 #if BOARD_SMK37
     lnp_ctl_want = (uint8_t)(ok && (r[54] & 4u));        /* (2.0: bit 2, the SMK-37 as a controller; lnp_ctl.c) */
@@ -88,7 +90,7 @@ UI_SMALL static void lnp_rmt_put(uint8_t *r)
     memset(r, 0, sizeof((lnp_setobj_t *)0)->rmt);
     r[0] = LNP_RMT_OK, r[1] = lnp_rctl, r[2] = lnp_rmode;
     r[53] = lnp_play, r[54] = (uint8_t)(lnp_multi | !lnp_mpc_off << 1 | LNP_CTL_WANT << 2 | (LNP_CTL_ABS ? LNP_RMT_CABS : 0u) |
-                                 (lnp_asoff ? LNP_RMT_NOAS : 0u)),
+                                 (lnp_asoff ? LNP_RMT_NOAS : 0u) | (lng_want ? LNP_RMT_LANG : 0u)),
     r[55] = (uint8_t)(lnp_pedset + 1u);                  /* (0 in 53, 55: a map of before) */
     for (i = 0; i < LNP_RC; i++)
         r[3u + i] = lnp_rc[i], r[3u + LNP_RC + i] = lnp_rch[i];
@@ -364,9 +366,10 @@ UI_SMALL static void lnp_knob_rmt(uint32_t g, uint32_t slot, int32_t steps)
     }
     if (slot == 2u && lnp_act_run) {                     /* INIT (SAVE twice): the factory map; the channels kept */
         if (lnp_armed(0xD9u, "FACTORY MAP")) {
-            uint8_t p = lnp_play, d = lnp_pedset, mu = lnp_multi, c = lnp_rctl, md = lnp_rmode, pc = lnp_mpc_off;
+            uint8_t p = lnp_play, d = lnp_pedset, mu = lnp_multi, c = lnp_rctl, md = lnp_rmode, pc = lnp_mpc_off, lg = lng_want;
             lnp_rmt_get(0);
             lnp_play = p, lnp_pedset = d, lnp_multi = mu, lnp_rctl = c, lnp_rmode = md, lnp_mpc_off = pc;
+            lng_want = lg, lnp_lang_upd();
             lnp_rmt_sync();
             lnp_set_touch();
             ui_message("FACTORY MAP");

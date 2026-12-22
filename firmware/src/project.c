@@ -864,6 +864,7 @@ static uint8_t lnp_dtw_kit[LNP_DTW_N], lnp_dtw_v[LNP_DTW_N][16], lnp_dtw_load;  
 static uint8_t lnp_dtw_skit[LNP_DTW_N], lnp_dtw_sv[LNP_DTW_N][16];   /* (as written last: settings_save's "unchanged") */
 static uint8_t lnp_dtw_row;                        /* the loaded bank's row + 1 (0 none), as a save writes it */
 static uint8_t lnp_dtw_new;                        /* a bank loaded: its row's values to the drums (lnp_dtw_poll) */
+static void lnp_lang_boot(void);
 static void lnp_dtw_tidy(void);                    /* (lnp_dtw.c: the rows no bank names freed, before a write) */
 static uint8_t lnp_dtw_sigk(uint32_t r, uint32_t kp)   /* row r's signature (1..255) as kit kp - 1's */
 {
@@ -956,8 +957,9 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
     irq_restore(f);
     if (!flash_ok)
         return;
-    fl_plain_window_init();                        /* flash above 0x93000 (SMK 0x9D000) reads as plaintext through XIP
+    fl_plain_window_init();                        /* flash from FL_PLAIN_LO on reads as plaintext through XIP
                                                     * (user sample sets are played from there) */
+    lnp_lang_boot();                               /* LIVEnPERF 2.5: the language pack, checked once (lnp_lng.c) */
     st_owner_check();                              /* SMK-37: never parse another firmware's store (storage.c) */
     st_stock_boot();                               /* SMK-37: the stock mapping's marker over our data: released */
     {

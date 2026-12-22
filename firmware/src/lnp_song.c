@@ -209,6 +209,7 @@ _Static_assert(P_COUNT <= 128u, "a fader's SOUND PARAM: a 7-bit argument");
 #define LNP_RMT_STOPHI 8u                        /* (2.0.1, QA MAN-2) rmt[54] bit 3: ext[7] 0xC0.. is STOP >'s NOTE 64..127 */
 #define LNP_RMT_CABS 16u                         /* (2.4) rmt[54] bit 4: the SMK-37 controller's knobs absolute (lnp_ctl.c) */
 #define LNP_RMT_NOAS 32u                         /* (2.4, Jim) rmt[54] bit 5: GLO > SETUP AUTOSAVE OFF (the bank only with SAVE held) */
+#define LNP_RMT_LANG 64u                         /* (2.5) rmt[54] bit 6: the loaded language shown, not English (lnp_lang.h) */
 static uint8_t lnp_asoff;                        /* (2.4) AUTOSAVE OFF: SONG / NAME and the GRID wait for SAVE held, NOT SAVED */
 /* phase 8: what each CC or NOTE of the Show channel does (GLO > MIDI 5). A byte an action: 0..127 that CC, 0x81..0xFF
  * NOTE 1..127 (the same code seq.c lnp_pmap uses), 0x80 OFF. SCN 1-8: a CC by its value (0..7), a NOTE n by n..n + 7 */
