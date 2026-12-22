@@ -421,7 +421,9 @@ static void web_frame(void)
     smk_faders();
     smk_wheels();
     padled_flush();
+#ifndef YEI_HOST_LOOP                     /* (targets/vibe draws its own screens, when its host asks) */
     ui_draw();
+#endif
 }
 
 #define RING 4096u
@@ -451,6 +453,11 @@ static void web_ms(void)
         }
         web_half ^= 1u;
     }
+#ifdef YEI_HOST_LOOP                       /* (targets/vibe: the audio alone here, the main loop in the host's other flow) */
+}
+static void web_loop(void)
+{
+#endif
     if (!web_booted || (int32_t)(fm1_ms - web_boot_ms) < 0)
         return;
     if (web_boot_ms) {
@@ -471,7 +478,9 @@ static void web_ms(void)
 }
 
 #undef __attribute__
+#ifndef EXPORT                            /* (targets/vibe: static, nothing exported) */
 #define EXPORT(n) __attribute__((used, export_name(#n)))
+#endif
 
 static float out_l[1024], out_r[1024];
 EXPORT(web_out_l) float *web_out_l(void) { return out_l; }
