@@ -1594,13 +1594,13 @@ int main(int argc, char **argv)
         int32_t p0, p1, p2, p3, pu;
         usb.config = 0;
         song.batt_raw = 651, p0 = jr_batt_pct();
-        song.batt_raw = 610, p1 = jr_batt_pct();
+        song.batt_raw = 579, p1 = jr_batt_pct();
         ydraw();
         yshot("batt_57");
-        song.batt_raw = 570, p2 = jr_batt_pct();
+        song.batt_raw = 539, p2 = jr_batt_pct();
         ydraw();
         yshot("batt_19");
-        song.batt_raw = 555, p3 = jr_batt_pct();
+        song.batt_raw = 524, p3 = jr_batt_pct();
         ydraw();
         yshot("batt_7");
         usb.config = 1;

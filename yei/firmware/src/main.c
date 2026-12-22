@@ -328,6 +328,7 @@ static void fm1_main(void)
     jr_old_cleared = st_owner_cleared;        /* (YEI-G-10: jr_boot says OLD DATA CLEARED, once) */
 #endif
     jr_last_on = (uint16_t)last_boot();       /* (0.6.1) the preset that was playing: yei_last.c */
+    master_boot();                            /* (0.6.2) .. and VOLUME: at once, no glide from the default */
     jr_boot();                                /* Jr-106: track 1 JUNO, the others muted, the Jr-106 screen (jr106.c) */
 #endif
     for (ms = 0; ms < 400u; ms += 10u) {      /* the splash; the pot followed (MIDI IN plays under it) */
@@ -359,8 +360,12 @@ static void fm1_main(void)
 #endif
         {
             int32_t b = fm1_adc_read(FM1_ADC_BATT);     /* battery: slow IIR */
-            if (b > 0)
-                song.batt_raw = song.batt_raw ? song.batt_raw + (b - song.batt_raw) / 32 : b;
+            static int32_t acc;                         /* x32 (0.6.2: (b - raw) / 32 in whole steps was 0 up to 31 off:
+                                                         * the first reading stayed for hours, then lagged by 31) */
+            if (b > 0) {
+                acc = song.batt_raw ? acc + b - acc / 32 : b * 32;
+                song.batt_raw = acc / 32;
+            }
         }
         master_poll();
         {   /* OCT- + OCT+ held 5 s: enter UBOOT with RAM intact (debug / update); a countdown

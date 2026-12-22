@@ -129,10 +129,15 @@ static void last_poll(void)
         last.seen[1] = (uint16_t)(LAST_VOL + (uint32_t)smk_master);
         last.t[1] = fm1_ms;
     }
-    for (i = 0, k = 2; i < 2u; i++)             /* the one to write: settled, not in the flash, the longer of the two */
-        if (last.seen[i] != YEI_NONE && (last.seen[i] != last.saved[i] || last.pos >= LAST_NEXT) &&
-            (int32_t)(fm1_ms - last.t[i]) >= (int32_t)LAST_MS && (k == 2u || (int32_t)(last.t[i] - last.t[k]) < 0))
+    if (smk_master < LAST_VMIN && last.saved[1] != YEI_NONE)
+        last.seen[1] = last.saved[1];           /* (faded out: the levels on the way down are not the one to keep) */
+#define LAST_DUE(i) (last.seen[i] != last.saved[i])
+    for (i = 0, k = 2; i < 2u; i++)             /* the one to write: settled; not in the flash first, then the longer */
+        if (last.seen[i] != YEI_NONE && (LAST_DUE(i) || last.pos >= LAST_NEXT) &&
+            (int32_t)(fm1_ms - last.t[i]) >= (int32_t)LAST_MS &&
+            (k == 2u || (LAST_DUE(i) != LAST_DUE(k) ? LAST_DUE(i) : (int32_t)(last.t[i] - last.t[k]) < 0)))
             k = i;
+#undef LAST_DUE
     if (k == 2u)
         return;
     if ((!last.on || last.pos >= LAST_NEXT) && last.bad < 3u && autosave_quiet() && snd_rest() && last_next()) {

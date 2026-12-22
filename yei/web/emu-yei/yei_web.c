@@ -401,6 +401,7 @@ static void web_power_on(void)
     autosave_boot(boot_clean);
     yei_store_init();                     /* main.c: the Yei store, then the Jr-106 framework */
     jr_last_on = (uint16_t)last_boot();
+    master_boot();
     jr_boot();
     web_boot_ms = fm1_ms + 430u;          /* main.c: 30 + 400 ms of splash */
     web_booted = 1;

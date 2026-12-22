@@ -1876,9 +1876,9 @@ static int32_t jr_draw_logo(const yei_panel_t *pn, int sig)
 
 static char jr_arp_txt[16];            /* (tests) the arpeggio's state the status bar shows */
 /* (Yei 0.4, screen B) the battery's percent, from the SMK-37's measured discharge (LIVEnPERF lnp_batt.c: {reading,
- * minutes left}, Jim's Pro 2026-12-10); -1: powered by USB, or no reading yet (the emulator) */
-static const uint16_t JR_BT[8][2] = {{651, 578}, {635, 456}, {618, 365}, {603, 304},
-                                     {589, 243}, {578, 152}, {566, 91}, {559, 60}};
+ * minutes left}, Jim's Pro 2026-12-10; 0.6.2: its readings lagged 31 behind, but the first: main.c's filter); -1: powered by USB, or no reading yet (the emulator) */
+static const uint16_t JR_BT[8][2] = {{651, 578}, {604, 456}, {587, 365}, {572, 304},
+                                     {558, 243}, {547, 152}, {535, 91}, {528, 60}};
 static int32_t jr_batt_pct(void)
 {
     int32_t r = song.batt_raw, i, m = JR_BT[7][1];

@@ -12,6 +12,8 @@
 - **The overall VOLUME is back where you left it** when you switch on (it was always 7.1). It is kept at the first short
   silence after you move it, or after 10 s if you play on; a volume under 1.0 is not kept, so the keyboard never comes back
   mute.
+- **The battery's percent moves again**: a rounding kept the number of the power-on for hours, charging or not. The
+  table it reads was corrected with it.
 
 ## LIVEnPERF Yei Edition 0.6.1 (beta, test) — December 2026
 

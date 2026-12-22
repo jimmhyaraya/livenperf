@@ -968,7 +968,29 @@ static void t_last(void)
         ok &= smk_master == (i < LAST_VMIN ? was : (int32_t)i);
     }
     CK(ok, "VOLUME 0 to 10 in 34 steps, the power off 0.6 s after each: back where it was; under 1.0 the level before it");
+    for (i = 1, ok = 1; i <= 10u; i++) {         /* QA Y62-03: faded out in 1 to 10 s, then off */
+        uint32_t q;
+        power_on();
+        smk_master = 818;
+        run(1000);
+        for (q = 0; q < 100u; q++)
+            smk_master = 818 - 818 * (int32_t)(q + 1u) / 100, run(i * 10u);
+        run(2000);
+        reboot();
+        ok &= smk_master == 818;
+    }
+    CK(ok, "VOLUME 8.0 faded to 0 in 1 to 10 s, the power off: back at 8.0, not at the last step on the way down");
+    power_on();                                  /* QA Y62-04: the log full, no rest of 3 s: a new preset still written */
+    run(600);
+    last.pos = LAST_NEXT;
+    chord(1);
+    last.t[1] = fm1_ms - 60000u;
+    jr_load_q(70, 1);
+    for (i = 0; i < 12u; i++)
+        chord(1), run(1000);
+    CK(last.saved[0] == 70u, "the log at its change of sector, no silence for it: a new preset is written all the same");
     power_on();
+    run(4000);
     chord(1);
     run(1500);
     own = rough(frames() - FS / 2, frames());
