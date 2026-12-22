@@ -392,6 +392,25 @@ static void v_img_failed(void)
     if (!(v_img_n++ % 6u))                         /* (tried each 5 s: said each 30) */
         v_img_say = 1;
 }
+/* MASTER, as a controller's endless knob or a fader left it (ed_master; there is no pot here whose place says it): kept 2 s
+ * after its last move, and at the switch-off. As the SMK-37's own: under 10 % it is not, and under 25 % it is 25 %: the next
+ * start would be all but silent, with nothing to see why */
+#define V_MST(pct) (1u + (pct) * 126u / 100u)
+static uint8_t v_mst_kept, v_mst_was;
+static uint32_t v_mst_t;
+static void v_mst_keep(int now)
+{
+    uint8_t v = ed_master;
+    if (v != v_mst_was)
+        v_mst_was = v, v_mst_t = fm1_ms;
+    if (v < V_MST(10u) || (!now && fm1_ms - v_mst_t < 2000u))
+        return;
+    v = v < V_MST(25u) ? (uint8_t)V_MST(25u) : v;
+    if (v == v_mst_kept)
+        return;
+    v_mst_kept = v;
+    vibe_store_write("master.cfg", &v, 1);
+}
 static void v_save_now(void)                       /* (only the control flow writes nor: read out of the lock is safe) */
 {
     if (!v_img_bad && !memcmp(v_saved, nor, sizeof nor))
@@ -496,6 +515,9 @@ void vibe_on_init(float sample_rate)
         for (i = 0; i + 2 < n; i++)
             if (c[i] == 'p' && c[i + 1] == 'e' && c[i + 2] == 'd')
                 v_ped = 1;
+        if (vibe_store_read("master.cfg", &v_mst_kept, 1) != 1 || v_mst_kept < V_MST(10u) || v_mst_kept > 127u)
+            v_mst_kept = 0;
+        ed_master = v_mst_was = v_mst_kept;
         if (vibe_store_read("pedal.cfg", &v_pedal, 1) != 1 || v_pedal > 1u)
             v_pedal = 0;
         if (vibe_store_read("midi-thru.cfg", &v_thru, 1) != 1 || v_thru > 2u)
@@ -1135,6 +1157,7 @@ static void v_loop_step(void)
         v_restart = 1;
         memcpy(v_saved, nor, sizeof nor);
         vibe_store_write("flash.bin", v_saved, (int)sizeof v_saved);
+        vibe_store_delete("master.cfg");
         vibe_request(VIBE_REQ_RESTART);
         vibe_log("LIVEnPERF: erased, restart asked");
     }
@@ -1168,6 +1191,7 @@ void lnp_power_off(void)
         persist_flush_now();
     }
     V_MT_LEAVE();
+    v_mst_keep(1);
     v_save_now();
 }
 static void v_on_event(const vibe_event *e);
@@ -1176,6 +1200,7 @@ void vibe_on_event(const vibe_event *e)          /* (lnp_mt.h: the core's MAIN s
     if (v_restart)
         return;
     if (e->type == VIBE_EV_SAVE && !v_mt_depth) {  /* (Auditor 2 M7) 1 MiB compared, copied and written: out of the lock */
+        v_mst_keep(1);
         v_save_now();
         return;
     }
@@ -1344,6 +1369,7 @@ void vibe_on_draw(uint16_t *fb)
     v_io_frame();                                 /* (Port B, v_io.c) FOCUS, rings, button lights: over every page */
 #endif
     V_MT_LEAVE();
+    v_mst_keep(0);
     /* the flash: a store write a moment after the last change, never from the audio */
     w = web_flash_writes_count();
     if (w != v_flash_writes) {
