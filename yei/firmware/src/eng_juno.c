@@ -23,7 +23,8 @@
  * ADSR, LFO (triangle, its DELAY as FADE) and glide: Felucca's own (vmod_t).
  * The chorus I / II / I+II lives in fx.c (juno_chorus.c): a stereo effect on the sum of the voices. On a JUNO track
  * CHO is an OFF / I / II / I+II selector (JUNO_CHO).
- * Voice state: s[0] s[1] s[4] s[5] the 4 integrators, s[6] the HPF (s[3] its remainder), s[2] the noise (note_on),
+ * Voice state: s[0] s[1] s[4] s[5] the 4 integrators, s[6] the HPF (s[3] its remainder, and in its top half its gain
+ * + 2048, 0: none yet), s[2] the noise (note_on),
  * ph[1] the sub, ph[2] the FREQ slider's glide, s[7] the level the release started from (juno_amp, the Juno-60's). */
 #include "juno_tables.h"
 #ifdef JUNO_TEST_K
@@ -52,6 +53,7 @@ static void juno_note_on(track_t *t, voice_t *v)
 {
     v->ph[1] = v->ph[0] >> 1;                         /* sub: half the DCO's phase (a flip-flop) */
     v->ph[2] = (uint32_t)(clamp(t->p[P_E4], 0, 127) << 8);   /* the FREQ glide starts at the slider */
+    v->s[3] &= 32767;                                 /* .. and the HPF at its switch */
     /* the filter keeps its states, as the hardware's (and the KR-106's) runs between notes: a self-oscillating patch
      * sounds at once, at its level, instead of growing out of the noise (slow at a low cutoff). A voice that never
      * sounded, self-oscillating: a nudge to start from */
@@ -113,7 +115,10 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
                               : clamp((p[P_E1] << 8) + m->shape - (64 << 8), 0, 127 << 8);
     uint32_t pw = 0x80000000u + (uint32_t)pwq * 59440u;      /* 50 % .. 95 % */
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc = m->inc, inc2 = m->inc >> 1;
-    int32_t s0 = v->s[0], s1 = v->s[1], s2 = v->s[4], s3 = v->s[5], hl = v->s[6], he = v->s[3], nst = v->s[2];
+    int32_t s0 = v->s[0], s1 = v->s[1], s2 = v->s[4], s3 = v->s[5], hl = v->s[6], he = v->s[3] & 32767, nst = v->s[2];
+    /* the HPF's switch moved on a sounding note: the low band's gain (Q10: + 1.88 x, 0, - 1) goes there in ~12 ms, 1/16 a
+     * block, no step (a click of up to the note's own level) */
+    int32_t hg = v->s[3] >> 16 ? (v->s[3] >> 16) - 2048 : 9999, ht = hpf == 0u ? 1925 : hpf == 1u ? 0 : -1024;
     int on_saw = wave == 0u || wave == 2u, on_pls = wave == 1u || wave == 2u;
 
     /* the block's coefficients, as the KR-106's UpdateCoeffs: g = tan(pi fc / FS) x the peak-pull compensation */
@@ -139,7 +144,10 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     /* the BA662's feedback: weakly driven through the 100K:1.5K divider; kFbScale = 4.2 x clamp(k - 2.5, 0.3, 1) */
     kfb = (clamp(k - 10240, 1229, 4096) * 17203) >> 12;   /* Q12 */
     ikfb = (int32_t)((1u << 24) / (uint32_t)kfb);      /* 1 / kFbScale, Q12 */
-    ha = hpf == 2u ? 1085 : hpf == 3u ? 3337 : hpf == 0u ? 275 : 0;   /* HPF / shelf, Q15 */
+    if (!hg && ht)
+        hl = 0;                                        /* (from flat: what it held is old) */
+    hg = hg == 9999 ? ht : hg + clamp(ht - hg, -64, 64);
+    ha = !hg && !ht ? 0 : hpf == 3u ? 3337 : hpf == 0u ? 275 : 1085;   /* HPF / shelf, Q15 */
     {   /* the filter's own noise (the OTAs' bias currents, as the KR-106): 0.01 when the filter is quiet, so a patch with
          * no oscillator and the resonance up starts to sing on its own; it fades as the signal grows (energy: the
          * states and, when an oscillator plays, its level), Q18 */
@@ -187,7 +195,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             int32_t e = (int32_t)((uint32_t)(y - hl) * (uint32_t)ha + (uint32_t)he);
             hl += e >> 15;
             he = e & 32767;
-            y = hpf ? y - hl : y + ((int32_t)((uint32_t)hl * 1925u) >> 10);   /* 0: + 1.88 x the bass (+9 dB) */
+            y += (int32_t)((uint32_t)hl * (uint32_t)hg) >> 10;   /* 0: + 1.88 x the bass (+9 dB); 2, 3: - it */
         }
         y = clamp(y, -65535, 65535);
         out[i] += voice_amp(y, m, i) * 2;          /* (YEI-A-10: not a shift of a negative) */
@@ -199,7 +207,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     v->s[4] = s2;
     v->s[5] = s3;
     v->s[6] = hl;
-    v->s[3] = he;
+    v->s[3] = he | (hg + 2048) << 16;
     v->s[2] = nst;
 }
 #undef JSTAGE

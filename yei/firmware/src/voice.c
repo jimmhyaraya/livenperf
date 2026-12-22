@@ -185,7 +185,7 @@ typedef struct {
 static vdc_t vdc[NTRK][NVOICE];
 /* the engines that start something again on a voice still sounding (their phases, a filter, a line's envelope); the
  * others go on by themselves */
-#define VDC_ENG (~(1u << ENGI_WHEEL | 1u << ENGI_TONE | 1u << ENGI_JUNO | 1u << ENGI_LADDER))
+#define VDC_ENG (~(1u << ENGI_WHEEL | 1u << ENGI_TONE | 1u << ENGI_JUNO | 1u << ENGI_LADDER | 1u << ENGI_DRUM))
 static int32_t vdc_r[NTRK][2];                          /* the steps still to be smoothed: every voice, the left ones */
 static inline vdc_t *vdc_of(const voice_t *v)
 {

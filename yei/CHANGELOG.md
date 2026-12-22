@@ -86,6 +86,11 @@
 - **No more clicks** when you change preset or synth with notes sounding (the old sound fades out in 4 ms and the new one
   starts, no note lost), when a note is struck again, when there are more notes than voices, at the end of a gated note, in
   UNISON, and when REV TYPE, DLY TYPE, DRIVE or INSERT change. The effects' tails are no longer cut after the last note.
+- **GLIDE works**: on, it could hardly be heard (an octave in about a hundredth of a second, 0.14 s with the knob at
+  its top), it needed joined notes on the mono sounds and often had nothing to glide from in POLY. Now every note glides
+  from the last one played, joined or not, in every mode; the pad's time is about 0.18 s an octave and the knob goes up to
+  3 s. The sounds with GLIDE have their times set again; **one you saved glides more slowly than in 0.5**.
+- J-106's HPF changes on a held note without a click.
 - J-PRO's SYNC sounds have no DC offset; the rotary speaker of J-FISA and J-B3 no longer breaks up on loud chords; the
   delay takes a loud chord without clipping.
 
@@ -93,7 +98,7 @@
 - **Saving no longer cuts the sound.** Writing the memory stops the audio for some 20 to 45 ms, so everything now waits
   for silence. BT with something sounding says **SAVE: WHEN QUIET**: the sound is already kept, and it says SAVED once
   written, at the first silence, or after 5 s with the output faded down for a moment if you go on playing. The
-  settings and the autosave only ever write in silence. The web editor's writes wait up to 0.6 s.
+  settings and the autosave only ever write in silence (SETTINGS: WHEN QUIET, if an arpeggio left in HOLD keeps them waiting). The web editor's writes wait up to 0.6 s.
 
 **Removed**
 - **J-TAPE** is out of the Yei: its presets sounded alike, its tapes could not be part of the firmware and only one

@@ -1274,6 +1274,15 @@ static void settings_write(void)
 static void settings_poll(void)
 {
 #if FELUCCA_FLASH
+    static uint32_t since;                         /* (when it began to wait, 0: nothing waits) */
+    if (!persist_pending)
+        since = 0;
+    else if (!since)
+        since = fm1_ms | 1u;
+    else if (since != 1u && fm1_ms - since >= 5000u && !snd_quiet() && !ui.msg_t) {
+        ui_message("SETTINGS: WHEN QUIET");        /* (an arpeggio left in HOLD: they wait as long as it plays) */
+        since = 1u;                                /* once */
+    }
     sv_poll();                                     /* the panel's saves that wait for silence (upreset.c) */
 #if FELUCCA_SLICE
     slc_store_poll();                              /* SLICE's slices edited on the SLICES page */

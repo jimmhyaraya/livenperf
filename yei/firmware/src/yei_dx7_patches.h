@@ -665,10 +665,10 @@ static const preset_t DX7_PRESETS[64] = {
 /* each preset's LEVEL (tools/yei_levels.py) and up to four more track parameters
  * (id + 1, value; 0: none), set with its patch (eng_fm6.c fm6_track_loaded) */
 static const uint8_t DX7_LV[64] = {
-    80, 76, 79, 84, 84, 81, 80, 81, 85, 86, 81, 81, 79, 84, 82, 87,
+    80, 76, 79, 84, 84, 81, 80, 81, 84, 85, 81, 81, 79, 84, 82, 87,
     77, 77, 87, 83, 88, 83, 87, 81, 84, 85, 85, 84, 83, 85, 81, 82,
     80, 83, 90, 84, 89, 81, 85, 82, 83, 84, 83, 82, 83, 83, 89, 84,
-    81, 82, 84, 84, 82, 83, 83, 83, 87, 86, 84, 84, 88, 80, 81, 86,
+    81, 82, 84, 84, 82, 82, 83, 83, 87, 86, 84, 84, 88, 80, 81, 86,
 };
 static const yei_px_t DX7_X[64] = {
     {{0}},

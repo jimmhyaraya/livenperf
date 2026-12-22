@@ -189,7 +189,7 @@ static const yei_px_t LADDER_X[NELEM(LADDER_PRESETS)] = {
     {{P_VOICE + 1, V_MONO, LADDER_LV(-17)}},                       /* FAT STAB (MONO: each note again) */
     {{P_TRANS + 1, -24, LADDER_LV(-10)}},                         /* FUNK BASS */
     {{P_TRANS + 1, -12, LADDER_LV(-22)}},                          /* SUB BASS */
-    {{LADDER_GL(40), P_TRANS + 1, -12, LADDER_LV(-11)}},           /* ACID LADR */
+    {{LADDER_GL(40), P_TRANS + 1, -12, LADDER_LV(-9)}},           /* ACID LADR */
     {{LADDER_GL(60), P_LD_PIT + 1, 1, P_LRATE + 1, 88, LADDER_LV(-30)}},   /* LUCKY LEAD */
     {{LADDER_GL(42), LADDER_LV(-26)}},                            /* FIFTH LEAD */
     {{LADDER_GL(42), LADDER_LV(-25)}},                            /* OCTAVE LD */

@@ -270,11 +270,10 @@ int main(void)
     pjump("J-MINI VIBRATO off -> on", ENGI_LADDER, "Init", 40, P_LD_PIT, 0, 3, 0);
     pjump("J-DX7 VIBRATO on -> off", ENGI_FM6, "", 52, P_LD_SHP, 8, 0, 0);
     /* (0.6) pad 1's (J-PRO's MONO and J-OBX's GLIDE: the next notes'; J-BEAT's SNAP: the next hits') */
-    /* (J-106's HPF steps in the engine, the knob's too: eng_juno.c; reported, not checked, until it fades there) */
-    pjump("J-106 HPF 0 -> 1", ENGI_JUNO, "", 40, P_E6, 0, 1, 1);
-    pjump("J-106 HPF 1 -> 2", ENGI_JUNO, "", 40, P_E6, 1, 2, 1);
-    pjump("J-106 HPF 2 -> 3", ENGI_JUNO, "", 40, P_E6, 2, 3, 1);
-    pjump("J-106 HPF 3 -> 0", ENGI_JUNO, "", 40, P_E6, 3, 0, 1);
+    pjump("J-106 HPF 0 -> 1", ENGI_JUNO, "", 40, P_E6, 0, 1, 0);
+    pjump("J-106 HPF 1 -> 2", ENGI_JUNO, "", 40, P_E6, 1, 2, 0);
+    pjump("J-106 HPF 2 -> 3", ENGI_JUNO, "", 40, P_E6, 2, 3, 0);
+    pjump("J-106 HPF 3 -> 0", ENGI_JUNO, "", 40, P_E6, 3, 0, 0);
     pjump("J-MINI DRIVE off -> on", ENGI_LADDER, "Init", 40, P_E7, 0, 64, 0);
     pjump("J-MINI DRIVE on -> off", ENGI_LADDER, "Init", 40, P_E7, 64, 0, 0);
     pjump("J-PRO MONO on, a note held", ENGI_POLYMOD, "Init", 40, P_VOICE, V_POLY, V_LEGATO, 0);

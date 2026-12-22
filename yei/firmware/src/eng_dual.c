@@ -150,7 +150,7 @@ static const yei_px_t DUAL_X[NELEM(DUAL_PRESETS)] = {
     {{DUAL_VIB(2, 84), DUAL_GL(36), DUAL_LV(-28)}},               /* SINE LEAD */
     {{DUAL_GL(72), DUAL_LV(-28)}},                                /* GLIDE LEAD */
     {{P_TRANS + 1, -12, DUAL_LV(-19)}},                           /* FAT BASS */
-    {{P_LD_SHP + 1, 20, DUAL_LV(-30)}},                           /* DUAL STRING */
+    {{P_LD_SHP + 1, 20, DUAL_LV(-32)}},                           /* DUAL STRING */
     {{P_LD_SHP + 1, 24, DUAL_VIB(1, 76), DUAL_LV(-32)}},          /* SLOW STRING */
     {{DUAL_LV(-26)}},                                             /* WARM PAD */
     {{DUAL_LV(-37)}},                                             /* GLASS PAD */
@@ -162,7 +162,7 @@ static const yei_px_t DUAL_X[NELEM(DUAL_PRESETS)] = {
     {{DUAL_LV(-22)}},                                             /* CHIME KEYS */
     {{DUAL_LV(-25)}},                                             /* DUAL PIANO */
     {{DUAL_LV(-20)}},                                             /* TOUCH CLAV */
-    {{DUAL_LV(-30)}},                                             /* PLUCK HARP */
+    {{DUAL_LV(-31)}},                                             /* PLUCK HARP */
     {{P_TRANS + 1, -24, DUAL_LV(-20)}},                           /* DEEP BASS */
     {{P_TRANS + 1, -24, P_LWAVE + 1, 4, DUAL_LV(-20)}},           /* WAH BASS */
     {{DUAL_LV(-33)}},                                             /* INIT */

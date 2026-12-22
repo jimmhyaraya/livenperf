@@ -35,14 +35,14 @@ NAMES = ("LFO_RATE LFO_DELAY LFO_WAVE VM_LFO VM_ENV VM_DEST VM_PW VM_PWMODE V1_X
 RENAME = {"JUPITER PAD": "Grand Pad", "PWM PAD": "PWM Pad", "80S STRINGS": "80s Strings", "E-PIANO": "E-Piano"}
 # each preset's LEVEL (112 = 0 dB, 0.5 dB a step): measured, written by tools/yei_levels.py
 LEVELS = [
-    89, 88, 76, 80, 89, 103, 84, 88,
-    83, 73, 86, 85, 70, 86, 83, 79,
-    81, 79, 78, 78, 82, 94, 74, 80,
+    89, 88, 76, 80, 90, 103, 84, 88,
+    83, 72, 84, 85, 70, 86, 83, 79,
+    81, 79, 78, 78, 82, 91, 74, 80,
     85, 89, 75, 88, 81, 85, 80, 84,
-    86, 87, 72, 89, 90, 91, 89, 93,
-    81, 85, 74, 83, 84, 83, 80, 75,
-    83, 81, 76, 88, 92, 88, 92, 90,
-    71, 94, 89, 76, 74, 82, 76, 91,
+    86, 87, 72, 84, 88, 89, 92, 89,
+    81, 84, 74, 82, 84, 83, 80, 75,
+    83, 81, 76, 89, 87, 86, 93, 90,
+    71, 94, 88, 76, 74, 82, 76, 91,
 ]
 V_POLY, V_MONO, V_UNISON = 0, 1, 3
 

@@ -133,18 +133,18 @@ static const yei_px_t POLYMOD_X[NELEM(POLYMOD_PRESETS)] = {
     {{POLYMOD_LV(-20)}},                                         /* BELL PAD */
     {{POLYMOD_LV(-18)}},                                          /* SYNC BRASS */
     {{P_TRANS + 1, -24, POLYMOD_LV(-6)}},                       /* GROWL BASS */
-    {{POLYMOD_LV(-6)}},                                         /* METAL KEYS */
+    {{POLYMOD_LV(-7)}},                                         /* METAL KEYS */
     {{POLYMOD_GL(38), POLYMOD_LV(-8)}},                         /* SWEEP LEAD */
     {{POLYMOD_LV(-22)}},                                         /* OCT BRASS */
     {{POLYMOD_GL(35), POLYMOD_LV(-8)}},                          /* SCREAM SYN */
     {{POLYMOD_GL(30), POLYMOD_LV(-9)}},                          /* 80S SYNC */
     {{P_LD_PIT + 1, 1, P_LRATE + 1, 84, POLYMOD_LV(-23)}},       /* STRINGS 5 */
-    {{POLYMOD_LV(-6)}},                                         /* GLASS BELL */
-    {{POLYMOD_LV(-11)}},                                          /* CLAV 5 */
+    {{POLYMOD_LV(-9)}},                                         /* GLASS BELL */
+    {{POLYMOD_LV(-12)}},                                          /* CLAV 5 */
     {{POLYMOD_LV(-16)}},                                         /* CHOIR PAD */
-    {{POLYMOD_LV(-17)}},                                          /* FIFTH STAB */
+    {{POLYMOD_LV(-19)}},                                          /* FIFTH STAB */
     {{POLYMOD_LV(-12)}},                                          /* PLUCK 5 */
-    {{P_TRANS + 1, -24, POLYMOD_LV(-1)}},                       /* WOW BASS */
+    {{P_TRANS + 1, -24, POLYMOD_LV(-3)}},                       /* WOW BASS */
     {{P_TRANS + 1, -24, POLYMOD_LV(-2)}},                       /* PULSE BASS */
     {{POLYMOD_LV(-17)}},                                          /* WAH CHORD */
 };
