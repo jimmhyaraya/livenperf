@@ -836,6 +836,7 @@ static void t_last(void)
 
     power_on();                                  /* a note played as soon as chosen: nothing written on it */
     jr_load_q(70, 1);
+    TSEL->p[P_REL] = 10;
     x = n_prog;
     run(200);
     chord(1);
