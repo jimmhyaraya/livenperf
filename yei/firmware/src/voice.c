@@ -1058,6 +1058,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #else
             if (t->engine != ENGI_JUNO)
                 m.envq15 = e->ownenv ? 0 : env;
+            if (t->engine == ENGI_POLYMOD)              /* J-PRO (0.6.4): the filter envelope, POLY MOD's too */
+                m.envq15 = polymod_fenv(t, v, m.envq15);
 #endif
 #if FELUCCA_JUNO
             if (t->engine == ENGI_JUNO && velo_get(0) == VELO_OFF)   /* Jr-106: no velocity, as the Juno-106 (every key */
