@@ -32,6 +32,10 @@ Threads
 Files
   --data DIR (./lnp-data):  store/<id>/ = the firmware's files (flash.bin: its 1 MiB flash image).
                             media/ = the "card" media source (writes go to media/VIBE FM/<id>/).
+  The firmware's files are written by a thread of their own, so a slow card holds no note back; a read, a restart and the
+  end wait for it. flash.bin not written: the firmware is told (VIBE_EV_MEDIA 101: SAVE ERROR) and gives it again.
+  At the end, once the sound has stopped, lnp_power_off() (LIVEnPERF's; another firmware: VIBE_EV_SAVE) keeps what was
+  still waiting for a rest. tests/store.sh.
   Every write goes to a temporary file, then fsync, then rename, then fsync of the folder. A power cut leaves the
   old file or the new one, never half of one. USB sticks mounted under /media or /run/media show up as sources
   "usb-<name>" (checked every second; VIBE_EV_MEDIA tells the firmware). What is saved goes to the data folder, and a
