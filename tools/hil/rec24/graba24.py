@@ -34,10 +34,10 @@ TODO_FUERA = [(c, n) for c in (0, 1, 2, 9) for n in (120, 123)]
 
 
 ECO = (3, 8, 31)
-LISTAS = {"todo": C.construye, "corta": C.corta}
+LISTAS = {"todo": C.construye, "corta": C.corta, "marcados": C.marcados, "pausas": C.pausas}
 MARCA = {5: "ESCRIBE objeto", 6: "termino objeto", 7: "boton", 8: "tecla", 10: "cambio un ajuste, codigo"}
 TOPE = 0                                            # --tope: cuantas escrituras se dejan pasar, para medir cuanto duran
-ACID_MAX = {"todo": 99, "corta": 127}               # (corta: con el ACCENT, donde esta el pitido)
+ACID_MAX = {"todo": 99, "corta": 127, "marcados": 99, "pausas": 99}               # (corta: con el ACCENT, donde esta el pitido)
 
 
 class Toco(Exception):
@@ -182,6 +182,8 @@ class Equipo:
             t.midi(0xB0 | d[2], d[0], d[1])
         elif k == "param":
             self.sx(self.param(*d))
+        elif k == "global":
+            self.sx(L.frame(3, bytes([1, C.G[d[0]]]) + v14(d[1]) + b"\0"))
         elif k == "preset":
             self.sx(L.frame(8, bytes([self.num[d[0]], d[1], 0])))
         else:

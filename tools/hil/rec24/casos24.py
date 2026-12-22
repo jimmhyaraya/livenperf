@@ -169,3 +169,33 @@ def corta(presets, kits):
         L.caso(q, n + " y G-FUNK LD", "el pico de los primeros 6 ms de la nota: Q3 igual a Q4", [(0, m, n)], e + nota(60, 3600, 4200),
                5200)
     return L.casos
+
+
+# los que solo aparecian en el teclado (22-dic, da0e144d), mas los que entraron con la referencia del SMK
+MARCADOS = ("010 013 020 027 059 062 063 065 070 091 114 115 147 151 155 168 191 204 214 219 222 227 240 260 269 273 289 290 299 310 "
+            "322 331 337 342 343 355 358").split()
+
+
+def marcados(presets, kits):
+    return [c for c in construye(presets, kits) if c["id"] in MARCADOS]
+
+
+def pausas(presets, kits):
+    """frases por MIDI con silencios, cambiando antes un ajuste que se guarda solo (GLO > MIDI > CH3, 5 y de vuelta a 3): con
+    --tope 40 se guarda de verdad. Desde 3925d0b2 espera 3 s sin voces: los silencios de 3 a 3,6 s caen encima"""
+    L = Lista(presets, kits)
+    for m, p in (("TINE", "BARK EP"), ("ACID", "ACID PLUCK"), ("SUPERSAW", "HYPER PAD")):
+        for nombre, huecos in (("cortos", (300, 500, 800, 1200, 2000, 2700)), ("a", (3020, 3080, 3140, 3200)),
+                               ("b", (3260, 3320, 3400, 3600))):
+            e, t = nota(48, 300, 800), 800
+            for k, h in enumerate(huecos):
+                e.append((t + 100, "global", ["CH3", 3 if k % 2 else 5]))
+                t += h                                      # (tras el hueco, notas sueltas 2,4 s: entre dos intentos pasan 5 s)
+                for j in range(6):
+                    e += nota(48 + 2 * j, t + 400 * j, t + 400 * j + 350)
+                t += 2350
+            if len(huecos) % 2:
+                e.append((t + 100, "global", ["CH3", 3]))
+            L.caso("H", "%s %s" % (p, nombre), "la nota tras el silencio, a su hora", [(0, m, p)], e, t + 4600,
+                   params=[(0, "REVERB", 0), (0, "DELAY", 0), (0, "CHORUS", 0)])
+    return L.casos
