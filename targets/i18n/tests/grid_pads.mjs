@@ -28,7 +28,7 @@ const midi = (a, b, c) => e.vibe_wasm_event(5, 0, 0, 0, a | b << 8 | c << 16);
 let linked = 0; const wait = (s) => { for (; s > 0; s -= 1) { if (linked) hello(); run(Math.min(s, 1)); } };
 const cc = (c, s = 0.06) => { if (linked) hello(); midi(0xBF, c, 127); run(s); midi(0xBF, c, 0); run(0.2); };
 // n: LIVEnPERF's number, 0..7 the bottom row, 8..15 the top; the VIBE's id counts from the top left
-const pad = (n, d) => { e.vibe_wasm_event(1, n ^ 8, d, 0, d ? 0.8 : 0); run(0.1); };
+const pad = (n, d) => { e.vibe_wasm_event(1, n ^ 8, d, d ? 0.8 : 0, 0); run(0.1); };
 const tap = (n) => { pad(n, 1); pad(n, 0); };
 const cell = (s) => new Uint16Array(e.memory.buffer, fb, 480 * 320)[92 * 480 + 74 + 26 * s];   // KICK's row, in the cell
 const cells = () => Array.from({ length: 16 }, (_, s) => cell(s));
@@ -40,7 +40,7 @@ boot(); run(2.5); e.lg_test_ctl(255); btn(B.RETURN); run(0.3);
 for (let i = 0; i < 6 && !(texts().includes('PADS') && texts()[texts().indexOf('PADS') + 1] === 'STAGE'); i++) btn(B.F4);
 ok(texts()[texts().indexOf('PADS') + 1] === 'STAGE', 'PADS: STAGE'); run(2);
 // (2.5) a function pad: one press, one hit; what bounces, softer, as the finger lifts is not a second one (STAGE's DRUMS)
-const hit = (v, on = 0.06, off = 0.012) => { e.vibe_wasm_event(1, 3 ^ 8, 1, 0, v); run(on); e.vibe_wasm_event(1, 3 ^ 8, 0, 0, 0); run(off); };
+const hit = (v, on = 0.06, off = 0.012) => { e.vibe_wasm_event(1, 3 ^ 8, 1, v, 0); run(on); e.vibe_wasm_event(1, 3 ^ 8, 0, 0, 0); run(off); };
 hit(0.8); hit(0.2); run(0.3); ok(has('MUTED'), 'a pad that bounces: one hit'); run(3);
 hit(0.8); run(0.3); ok(!has('MUTED'), 'again: back'); hit(0.8, 0.06, 0.15); hit(0.8, 0.06, 0.3); ok(!has('MUTED'), 'two taps: two hits'); run(3);
 btn(B.SEQ); btn(B.SEQ); run(0.5); ok(page('GRID'), 'DRUMS > GRID'); run(3);
@@ -58,7 +58,7 @@ for (const [note, st] of [[36, 9], [40, 13], [44, 1], [51, 8]]) { const press = 
 ok(e.lg_test_notes() === 0, 'no key down at the end');
 // (2.5, QA) a hit that bounces, softer, 10 ms after it was let go: the step changes once; notes end to end, as loud, every
 // one counts. The VIBE's own pads (id ^ 8) and a controller's (channel 16, note 36 + n)
-for (const [who, ev] of [["the VIBE's", (n, v) => e.vibe_wasm_event(1, n ^ 8, v ? 1 : 0, 0, v / 127)], ["a controller's", (n, v) => { hello(); midi(v ? 0x9F : 0x8F, 36 + n, v); }]]) {
+for (const [who, ev] of [["the VIBE's", (n, v) => e.vibe_wasm_event(1, n ^ 8, v ? 1 : 0, v / 127, 0)], ["a controller's", (n, v) => { hello(); midi(v ? 0x9F : 0x8F, 36 + n, v); }]]) {
   const p = (v, on, off) => { ev(12, v); run(on); ev(12, 0); if (off) run(off); }, lit5 = () => step() === '5 ON';
   p(100, 0.06, 0.4); let a = lit5();
   p(100, 0.06, 0.01); p(40, 0.03, 0.4); ok(lit5() !== a, `${who}: a bounce changes the step once`);
