@@ -44,10 +44,13 @@ S="f0 7d 4c 50 07 01 01 f7"; X="--fast --no-rt --midi-log $O/m.txt"
 run "$B" 5 "1000 sysex $S" "3000 sysex $S" "3100 midi bf 59 41"; [ $rc = 0 ] || fail "with an SMK: exit $rc"
 for c in 02 04 05 06 07 0c 0a; do grep -q "f0 7d 4c 50 $c" "$O/m.txt" || fail "nothing sent to the SMK: $c"; done
 [ "$(grep -c "f0 7d 4c 50 07" "$O/m.txt")" = 1 ] || fail "the SMK's HELLO answered more than once"
-rm -f "$O/d/volume.cfg"; run "$B" 3 "500 sysex $S" "600 midi bf 59 41" "700 midi bf 59 41" "1500 midi 90 3c 64"; has "peak 0\.000"   # (the volume at 0)
-[ ! -e "$O/d/volume.cfg" ] || fail "silence was kept"
-run "$B" 5 "500 sysex $S" "600 midi bf 59 41"; [ "$(od -An -tu1 "$O/d/volume.cfg" | tr -d ' ')" = 50 ] || fail "the volume was not kept"
-rm "$O/d/volume.cfg"
+run "$B" 3 "500 sysex $S" "600 midi bf 59 41" "700 midi bf 59 41" "1500 midi 90 3c 64"; has "peak 0\.000"   # (the volume at 0)
+pk() { run "$B" 3 "1500 midi 90 3c 64"; sed -n 's/.*peak \([0-9.]*\).*/\1/p' "$O/log"; }   # (it starts at LIVEnPERF's MASTER)
+X="--fast --no-rt"; p1="$(pk)"; printf '\100' > "$O/master"; export LNP_MASTER="$O/master"; p2="$(pk)"; unset LNP_MASTER
+awk "BEGIN { exit !($p2 > $p1 * 0.2 && $p2 < $p1 * 0.3) }" || fail "at half MASTER: $p2, at all of it $p1"
+run "$B" 5 "1000 down 20 20" "2000 move 30 25"; [ $rc = 77 ] && has "^lnp-host: 3\.0 s" || fail "its corner held: exit $rc"
+run "$B" 5 "1000 down 20 20" "2000 up 20 20" "2100 down 200 20" ; [ $rc = 0 ] || fail "its corner tapped: exit $rc"
+run "$B" 5 "1000 down 20 20" "2000 move 120 25"; [ $rc = 0 ] || fail "slid out of its corner: exit $rc"
 
 wasm targets/linux/tests/fw-bad "$O/two.wasm"; wasm targets/linux/tests/fw-bad "$O/one.wasm" -DONE_FLOW
 mkdir -p "$O/d/media"; ln -sfn /etc "$O/d/media/link"

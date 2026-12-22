@@ -82,7 +82,8 @@ run() {
 	fw=$(tr -d '\r' < "$LOG/livenperf.conf" 2>/dev/null | sed -n 's/^[[:space:]]*LNP_FW=//p' | tail -1 | tr -d "\"' ")
 	[ -n "$fw" ] && fw_id "$fw" > "$FW_RUN"
 	fw_menu_here && export LNP_FW_MENU=1       # (LIVEnPERF then shows the key: GLO > INFO, F6)
-	menu=""
+	export LNP_MASTER="$DATA/store/livenperf/master.cfg"   # (the volume another firmware starts at)
+	menu=""; chosen=""                         # (chosen: on the list, not by livenperf.conf)
 	fails=0                                    # quick exits in a row: wait longer each time (1 s .. 30 s)
 	while :; do
 		card=$(find_card)
@@ -100,23 +101,25 @@ run() {
 		[ "$fails" -ge 5 ] && { args=""; echo "safe mode: livenperf.conf not used" >> /tmp/lnp-host.log; }
 		if id=$(fw_next); then
 			echo "firmware: $id" >> /tmp/lnp-host.log
+			t=$(fw_up)
 			"$FW_HOST" --fw "$FW_DIR/$id.wasm" --data "$FW_DATA" --audio "plughw:$card" $fb ${touch_dev:+--touch $touch_dev} \
 				${key_dev:+--power-key $key_dev} $args -v >> /tmp/lnp-host.log 2>&1
 			rc=$?
 			echo "firmware: $id exited $rc" >> /tmp/lnp-host.log
 			sync
 			fw_ended "$id" "$rc" >> /tmp/lnp-host.log && { poweroff; exit 0; }
+			[ "$chosen" ] && fw_failed "$id" "$rc" $(($(fw_up) - t)) && fw_menu_here && menu=1
 			continue
 		fi
 		if [ "$menu" ]; then                       # (its choice in $FW_RUN; READ USB: again)
-			menu=""
-			fw_sticks >> /tmp/lnp-host.log 2>&1
+			chosen=1
+			fw_sticks "${menu#1}" >> /tmp/lnp-host.log 2>&1
 			"$FW_MENU" --fw menu.wasm --data "$FW_DATA" --audio none $fb ${touch_dev:+--touch $touch_dev} \
 				${key_dev:+--power-key $key_dev} $args -v >> /tmp/lnp-host.log 2>&1
-			rc=$?
+			rc=$?; menu=""
 			echo "fw-menu exited $rc" >> /tmp/lnp-host.log
 			[ "$rc" = 76 ] && { sync; poweroff; exit 0; }
-			[ "$rc" = 75 ] && menu=1
+			[ "$rc" = 75 ] && menu=12
 			continue
 		fi
 		started=$(cut -d. -f1 /proc/uptime)
@@ -129,6 +132,7 @@ run() {
 			[ -n "$load" ] && { killall lnp-power; sleep 1; lnp-power end; } 2>/dev/null
 			poweroff; exit 0
 		}
+		chosen=""
 		[ "$rc" = 77 ] && { fails=0; menu=1; continue; }
 		if [ "$rc" = 75 ] || [ $(( $(cut -d. -f1 /proc/uptime) - started )) -ge 60 ]; then
 			fails=0

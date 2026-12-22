@@ -1624,30 +1624,27 @@ static void fwc_out(void *u, const uint8_t *b, int n)
         midi_send(b, n);
     midi_out_count++;
 }
-/* the volume (the controller's MASTER knob): kept 2 s after its last turn, not near silence (LIVEnPERF's master.cfg alike) */
-static char fwc_vol_path[1100];
-static void fwc_vol(int now)
-{
-    static uint32_t t;
-    static float was = -1.0f, kept = -1.0f;
-    uint8_t v;
-    if (was < 0.0f)
-        was = kept = fwc.vol;
-    if (fwc.vol != was)
-        was = fwc.vol, t = cx_ms();
-    if (was == kept || was < 0.1f || (!now && cx_ms() - t < 2000u))
-        return;
-    kept = was, v = (uint8_t)((was < 0.25f ? 0.25f : was) * 100.0f + 0.5f);
-    store_put(fwc_vol_path, &v, 1);
-}
+/* the volume (the controller's MASTER knob) starts where LIVEnPERF's MASTER was left ($LNP_MASTER, its master.cfg: 1-127,
+ * nothing: all of it), each time: never louder than the unit was */
 static void fwc_open(void)
 {
-    uint8_t v = 100;
-    snprintf(fwc_vol_path, sizeof fwc_vol_path, "%s/volume.cfg", opt.data);
-    if (read_at(fwc_vol_path, 0, &v, 1) != 1 || v < 25 || v > 100)
-        v = 100;
-    fwc.ev = fwc_ev, fwc.out = fwc_out, fwc.id = opt.id, fwc.vol = (float)v / 100.0f;
+    const char *p = getenv("LNP_MASTER");
+    uint8_t v = 0;
+    if (!p || read_at(p, 0, &v, 1) != 1 || v < 1 || v > 127)
+        v = 127;
+    fwc.ev = fwc_ev, fwc.out = fwc_out, fwc.id = opt.id, fwc.vol = (float)(v - 1) / 126.0f;
     FWC_VOL_SET(fwc.vol);
+}
+int fw_host_ctlr(void) { return cx.p || cx_smk(); }
+/* the way back with the screen alone: its top left corner held 2 s (the firmware hears the touch too) */
+#define CORNER 64
+static uint32_t corner_t;                              /* since (0: not held) */
+static void corner_touch(int id, int x, int y)
+{
+    if (id == VIBE_TOUCH_UP || x >= CORNER || y >= CORNER)
+        corner_t = 0;
+    else if (id == VIBE_TOUCH_DOWN)
+        corner_t = cx_ms() | 1u;
 }
 static void fwc_pass(void)                             /* after each picture */
 {
@@ -1655,7 +1652,8 @@ static void fwc_pass(void)                             /* after each picture */
     fw_look(&k);
     vc_tick(&fwc, &k, cx_ms(), cx_smk() ? 33u : 0u);
     FWC_VOL_SET(fwc.vol);
-    fwc_vol(0);
+    if (corner_t && (int32_t)(cx_ms() - corner_t) >= 2000)
+        corner_t = 0, vibe_host_request(VIBE_REQ_FIRMWARE_MENU);
 }
 #endif
 
@@ -1725,6 +1723,9 @@ static void touch_event(int id, int x, int y)
 {
     x = x < 0 ? 0 : x >= VIBE_SCREEN_W ? VIBE_SCREEN_W - 1 : x;
     y = y < 0 ? 0 : y >= VIBE_SCREEN_H ? VIBE_SCREEN_H - 1 : y;
+#if LNP_WASM
+    corner_touch(id, x, y);
+#endif
     vibe_wasm_event(VIBE_EV_TOUCH, id, id != VIBE_TOUCH_UP, (float)(y * 512 + x), 0);
 }
 static void touch_open(void)
@@ -1902,7 +1903,7 @@ static int map_take(const uint8_t *m, int n)           /* 1 = it was a mapped co
 }
 
 /* ================================================================ scripted events (tests) ======================= */
-/* --script: lines "<ms> <what> ...": "midi 90 3c 64", "btn <NAME> 1|0", "enc <NAME> <detents>", "touch <x> <y>",
+/* --script: lines "<ms> <what> ...": "midi 90 3c 64", "btn <NAME> 1|0", "enc <NAME> <detents>", "touch <x> <y>" (down <x> <y>, move, up),
  * "sysex f0 .. f7", "shot <file.ppm>", "save", "quit", "dev 0|1 b0 73 7f" (--ctlr: from its keys' or controls' port). Times are milliseconds of audio (blocks rendered). */
 typedef struct { double ms; char line[600]; } sc_line;
 static sc_line *sc;
@@ -1968,6 +1969,8 @@ static void script_run(void)
         else if (!strcmp(w, "touch") && sscanf(l, "%d %d", &x, &y) == 2) {
             touch_event(VIBE_TOUCH_DOWN, x, y);
             touch_event(VIBE_TOUCH_UP, x, y);
+        } else if ((!strcmp(w, "down") || !strcmp(w, "move") || !strcmp(w, "up")) && sscanf(l, "%d %d", &x, &y) == 2) {
+            touch_event(*w == 'd' ? VIBE_TOUCH_DOWN : *w == 'm' ? VIBE_TOUCH_MOVE : VIBE_TOUCH_UP, x, y);
         } else if (!strcmp(w, "shot") && sscanf(l, "%63s", a) == 1)
             save_png_ppm(a, vibe_wasm_draw());
         else if (!strcmp(w, "save"))
@@ -2370,9 +2373,6 @@ int main(int argc, char **argv)
                 usleep(200000);
                 vibe_wasm_event(VIBE_EV_MEDIA, 101, 0, 0, 0);
             }
-#if LNP_WASM
-            fwc_vol(1);
-#endif
             if (lnp_power_off)
                 lnp_power_off();
             else
