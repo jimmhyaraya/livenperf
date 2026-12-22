@@ -140,6 +140,47 @@ static void c_punch(void)                               /* arg: the effect | blo
     punch.req = -1;
     run(100);
 }
+/* 2.6 (the sound review of 2.5): one effect held arg & 0xFF, let go, the next 0.15 s later (arg >> 8 & 0xFF).
+ * The next one's start is the mark */
+static void c_pair(void)
+{
+    track_t *t = &trk[0];
+    sine(t);
+    song.g[G_BPM] = 120;
+    run(600), trk_note_on(t, 45, 100), run(200);
+    punch.req = (int8_t)(arg & 0xFFu), run(1300), punch.req = -1, run(200);
+    y[NB * CTL] = (int32_t)at;
+    punch.req = (int8_t)(arg >> 8 & 0xFFu), run(1100), punch.req = -1, run(100);
+}
+static void c_edit(void)                                /* EDIT's knob arg & 0xFF from arg >> 8 to arg >> 16 in a block */
+{
+    track_t *t = &trk[0];
+    preset(t, nm), t->p[P_DLY] = t->p[P_REV] = t->p[P_CHOR] = 0;
+    t->p[arg & 0xFFu] = (int16_t)(arg >> 8 & 0xFFu);
+    run(400), trk_note_on(t, 36, 100), run(E - 400u);
+    t->p[arg & 0xFFu] = (int16_t)(arg >> 16), run(200);
+}
+static double tone_note(void)                           /* TONE turned down in silence: the first note over its next, dB */
+{
+    double *r = mmap(0, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0), v;
+    if (!fork()) {
+        uint32_t i, e, j;
+        double p[2] = {1, 1};
+        at = 0, host_tracks_init(), sine(&trk[0]);
+        trk_note_on(&trk[0], 84, 100), run(300), trk_note_off(&trk[0], 84), run(1500);
+        trk[0].p[P_TFLT] = -60, run(300);
+        for (i = 0; i < 2u; i++) {
+            e = at, trk_note_on(&trk[0], 84, 100), run(20);
+            for (j = e * CTL; j < at * CTL; j++)
+                p[i] += (double)y[j] * y[j];
+            trk_note_off(&trk[0], 84), run(1400);
+        }
+        r[0] = 10 * log10(p[0] / p[1]);
+        _exit(0);
+    }
+    wait(0), v = r[0], munmap(r, 4096);
+    return v;
+}
 static int go(void (*f)(void), const char *name, uint32_t a)
 {
     pid_t p;
@@ -310,6 +351,26 @@ int main(void)
     a = d2(e, e + 40u), b = d2(e - 200u, e);
     snprintf(m, sizeof m, "PUNCH FREEZE over a reverb: step %d, its own %d", a, b);
     check(a <= 2 * b + 40, m);
+    {   /* (2.6; at 9e21016c 15592, 8563, 312, 2383) */
+        static const uint8_t P[][2] = {{PX_LOOP8, PX_REV}, {PX_LOOP8, PX_ECHO}, {PX_LOOP8, PX_LOOP4}, {PX_ECHO, PX_REV}};
+        for (i = 0; i < sizeof P / sizeof P[0]; i++) {
+            e = (uint32_t)go(c_pair, 0, P[i][0] | (uint32_t)P[i][1] << 8);
+            a = d2(e, e + 1100u), b = d2(700, 800);
+            snprintf(m, sizeof m, "PUNCH %s, then %s: step %d, its own %d", PUNCH_NAME[P[i][0]], PUNCH_NAME[P[i][1]], a, b);
+            check(a < 400, m);
+        }
+        e = (uint32_t)go(c_punch, 0, PX_WOBBLE | 1200u << 8), a = d2(e + 100u, e + 1100u);   /* (187) */
+        snprintf(m, sizeof m, "PUNCH WOBBLE on a sine: step %d", a);
+        check(a < 80, m);
+        go(c_edit, "SUB BASS", P_E2 | 0u << 8 | 127u << 16), a = d2(E, E + 60u), b = d2(E + 100u, E + 190u), c = d2(E - 200u, E);
+        snprintf(m, sizeof m, "ANALOG, MIX 0 to 127 at once: step %d, its own %d, %d", a, c, b);   /* (5130) */
+        check(a < 500, m);
+        {
+            double w = tone_note();             /* (9e21016c: 24.8) */
+            snprintf(m, sizeof m, "TONE turned in silence: the first note %.1f dB over its next one", w);
+            check(fabs(w) < 1.5, m);
+        }
+    }
     go(rev_in, 0, 165000), a = d2(10, 400), b = pk(0, 400);
     go(rev_in, 0, 400000), c = d2(10, 400);
     snprintf(m, sizeof m, "the reverb's input at 2.4 x its room: step %d, peak %d (at its room %d, %d)", c, pk(0, 400), a, b);

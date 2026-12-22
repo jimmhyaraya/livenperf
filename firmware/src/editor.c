@@ -873,9 +873,13 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         break;
 #endif
     case ED_NAMES:                                         /* preset names of an engine */
-        if (na < 1u || a[0] >= NENGINES)
+        if (na < 1u)
             return;
         ed_b(a[0]);
+        if (a[0] >= NENGINES) {                            /* (LIVEnPERF 2.6: the drums, no engine: none, said) */
+            ed_b(0), ed_str("", 8), ed_str("", 8);
+            break;
+        }
         ed_b(ENGINES[a[0]]->npresets);
         for (i = 0; i < ENGINES[a[0]]->npresets; i++)
             ed_str(ENGINES[a[0]]->presets[i].name, 12);

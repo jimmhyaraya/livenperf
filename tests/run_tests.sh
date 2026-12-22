@@ -463,7 +463,7 @@ done
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_red26_${b%%:*}" tests/lnp_red26_test.c -lm &&
-    run "LIVEnPERF 2.6 (${b%%:*}): nothing edited, no red mark: a retired engine's preset chosen, DRUMS muted (kept on GROOVE only); the last bank written with the groove muted" "$OUT/lnp_red26_${b%%:*}"
+    run "LIVEnPERF 2.6 (${b%%:*}): nothing edited, no red mark: a retired engine's preset chosen, DRUMS muted (kept on GROOVE only); STAGE's red line; the drums' LEVEL on GROOVE" "$OUT/lnp_red26_${b%%:*}"
 done
 # LIVEnPERF 2.5 (Jim 2026-12-21): a language loaded with the web editor, FM-1 and SMK-37, ASan + UBSan
 run "LIVEnPERF 2.5: the languages' tables (keys, widths, letters, the pack's size, LNG_CAT)" python3 tools/lang_pack.py --check

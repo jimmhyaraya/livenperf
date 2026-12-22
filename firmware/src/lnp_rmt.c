@@ -609,10 +609,10 @@ static const lnp_ghl_t LNP_GH_SETUP[] = {{"KNOB 4, SAVE: CALIB, FACTORY", 14, 4,
 #else
                                          {"CALIB: TEACH THE CONTROLS", 14, 26, 2, 3},
 #endif
-                                         {"LIGHTS, AUDIO: NEXT PAGE", 14, 44, 2, 0xFF},
-                                         {"KNOBS: REMOTE ABS OR REL", 14, 62, 1, 0},   /* (1.4.3, QA E5) */
-                                         {"TIPS: STAGE'S HINTS", 14, 80, 1, 2},
-                                         {"SAVING: GRID, BPM, NAME", 14, 98, 1, 1}};   /* (2.4, Jim) */   /* (1.1: VELO its own page; 2.1:
+                                         {"KNOBS: REMOTE ABS OR REL", 14, 44, 1, 0},   /* (1.4.3, QA E5) */
+                                         {"TIPS: STAGE'S HINTS", 14, 62, 1, 2},
+                                         {"SAVING: GRID, BPM, NAME", 14, 80, 1, 1},
+                                         {"THE REST: HOLD SAVE", 14, 98, 1 | LNP_GH_BW, 1}};   /* (2.6, UX) */   /* (2.4, Jim) */   /* (1.1: VELO its own page; 2.1:
                                                           * no NAMES) */
 static const lnp_ghl_t LNP_GH_SET2[] = {{"LIGHTS: THE BUTTONS' LEDS", 14, 4, 2, 0},
                                         {"OUTPUT: STEREO OR MONO", 14, 22, 2, 1},

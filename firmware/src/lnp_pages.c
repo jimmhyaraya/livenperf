@@ -1350,7 +1350,10 @@ UI_SMALL static void lnp_cols_grv(void)    /* (2.3) KNOB 1 the bank's drums (OFF
     } else {
         draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
     }
-    lnp_act_cols(2);
+    lnp_pct1(val, song.g[G_DRLVL]);                      /* (2.6, UX: SEQ and KNOB 3, the drums' LEVEL, KIT's and MIX's:
+                                                          * with the bank, SAVE held) */
+    draw_column(2, "LEVEL", val, "%", VAL(2u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
+    lnp_act_cols(3);
     return;
 }
 UI_SMALL static void lnp_cols_pat(void)
@@ -1848,7 +1851,7 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LSND, 0, 6, {LA(LA_ENTER, 0), LA(LA_TO, 1), LA(LA_STORE, 5), LA(LA_CLEAR, 3), LA(LA_INIT, 6), LA(LA_ENTRY, 4)}},
                                                          /* (1.1, Jim: ENTRY, the sound's NOW or BAR) */
     {GR_LSCN2, 0, 2, {LA(LA_ENTER, 0), LA(LA_ERASE, 3)}},
-    {GR_LGRV, 4, 3, {LA(LA_NONE, 0), LA(LA_SAVE, 2), LA(LA_CLEAR, 3)}},   /* (2.3, UX D5: no ENTER, no LOAD; none
+    {GR_LGRV, 0, 3, {LA(LA_NONE, 0), LA(LA_SAVE, 2), LA(LA_CLEAR, 3)}},   /* (2.3, UX D5: no ENTER, no LOAD; none
                                                          * first: SAVE tapped says HOLD SAVE TO SAVE) */
     {GR_LPAT, 0, 2, {LA(LA_UNDO, 4), LA(LA_CLEAR, 5)}},
     {GR_LPBK, 0, 1, {LA(LA_DEL, 5)}},
@@ -3056,6 +3059,11 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
     }
     if (slot == 1u) {
         lnp_gst = (uint8_t)clamp((int32_t)lnp_gst + steps, 0, (int32_t)LNP_UGR - 1);
+        ui.arm = 0;
+        return;
+    }
+    if (slot == 2u && !lnp_act_run) {                /* (2.6, UX) KNOB 3: the drums' LEVEL (KIT's KNOB 2, MIX's) */
+        song.g[G_DRLVL] = (int16_t)clamp(song.g[G_DRLVL] + accel(EN_K1 + 2u, steps, 127), 0, 127);
         ui.arm = 0;
         return;
     }

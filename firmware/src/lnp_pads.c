@@ -44,8 +44,9 @@ static const uint8_t LNP_PAD_WHITE[LNP_NPAD] = {0, 2, 4, 6, 7, 9, 11, 12, 14, 16
 #ifndef LNP_AT
 #define LNP_AT BOARD_SMK37                               /* (voice.c perf_at: the tracks' pressure) */
 #endif
-static volatile uint16_t lnp_pad_xdn, lnp_pad_xhit, lnp_pad_xkey;   /* lnp_pad_in's: down, hit since the last frame,
-                                                          * given back as a white key (slot bits) */
+static volatile uint16_t lnp_pad_xdn, lnp_pad_xhit;      /* lnp_pad_in's: down, hit since the last frame (slot bits) */
+static uint8_t lnp_pad_xkey[LNP_NPAD];                   /* its hits given back as a white key, not let go yet (2.6, QA
+                                                          * T25-01: two, the unit's pad and a controller's at once) */
 static uint16_t lnp_pad_pick;                            /* the slots the main loop takes (no note) */
 static uint8_t lnp_pad_play;                             /* PLAY's pads now (lnp_pads_leds): lnp_pad_in's play */
 static uint8_t lnp_pad_c[LNP_NPAD][3];                   /* the colours, by slot */
@@ -797,13 +798,15 @@ static int lnp_pad_in(uint32_t n, uint32_t v)
 #if !BOARD_SMK37
         lnp_pp_v[s] = 0;
 #endif
-        if (lnp_pad_xkey & b) {
-            lnp_pad_xkey &= (uint16_t)~b;
+        if (lnp_pad_xkey[s]) {
+            lnp_pad_xkey[s]--;
             return 0;
         }
         lnp_on_ext_pad(SMK_EXT_DAW + s, 0);
         return 1;
     }
+    if (!(lnp_pad_xdn & b))
+        lnp_pad_xkey[s] = 0;                             /* (a let go lost: not counted) */
     lnp_pad_xdn |= (uint16_t)b;
     if (lnp_pad_pick & b) {
         if (lnp_bounce(&bn[s], v))
@@ -817,7 +820,8 @@ static int lnp_pad_in(uint32_t n, uint32_t v)
         lnp_on_ext_pad(SMK_EXT_DAW + s, v > 127u ? 127u : v);
         return 1;
     }
-    lnp_pad_xkey |= (uint16_t)b;                         /* (the white key n: the board's) */
+    if (lnp_pad_xkey[s] < 2u)
+        lnp_pad_xkey[s]++;                               /* (the white key n: the board's) */
     return 0;
 }
 static void lnp_pad_press(uint32_t n, uint32_t v)

@@ -88,7 +88,8 @@ UI_SMALL static void lnp_set_go(uint32_t n)
 /* the header's right end (UX Expert, Jim 2026-12-05): [a state] [unsaved] [USB] [battery], as in draw_head */
 #define LNP_HEAD_R 205u                                  /* (the text's room ends here on STAGE: the mark, the battery) */
 static int lnp_unsaved(void);
-static uint8_t lnp_dirty_c;
+static uint8_t lnp_dirty_c;                              /* 0, 1 (the bank, a kit), 2 (a preset edited) */
+static int lnp_any_snd_edited(void);
 UI_SMALL static int lnp_on_groove(void)                  /* the drums' GROOVE page on the screen */
 {
     return !lnp_stage && !lnp_show && !ui.menu && !ui.home && !on_drum_page() && cur_page()->graph == GR_LGRV;
@@ -106,10 +107,19 @@ UI_SMALL static int lnp_dirty(void)                      /* lnp_unsaved, measure
     if (fm1_ms - t >= 300u) {
         t = fm1_ms;
         lnp_dirty_c = (uint8_t)(!lnp_show && (lnp_unsaved_said() || lnp_as_late() || lnp_kit_dirty()));
+        if (lnp_dirty_c && lnp_any_snd_edited())
+            lnp_dirty_c = 2;                             /* (2.6, UX: a preset too, lnp_red_what) */
                                                          /* (2.4, UX: a preset edited, not stored, too: SHOW and a bank
                                                           * change lose it; 2.5: a kit's edit) */
     }
     return lnp_dirty_c;
+}
+/* (2.6, UX's rule of the red mark) STAGE's last line in rehearsal while there is one: what to do about it, in red, over
+ * the help and the tips (a bank cued and the presets' list first); 0: none */
+UI_SMALL static const char *lnp_red_what(void)
+{
+    uint32_t d = (uint32_t)lnp_dirty();
+    return !d || lnp_show || lnp_cur == LNP_NONE ? 0 : d == 2u ? "PRESET: SAVE, HOLD SAVE" : "NOT SAVED: HOLD SAVE";
 }
 /* the transport (stage: as the pages', at 28), the battery, USB (pages), the unsaved mark: red, left of them; its x */
 UI_SMALL static int32_t lnp_head_marks(int stage)
@@ -713,16 +723,19 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
             cv_rect(0, hy, 8, 16, C_BLACK);
         }
     } else {
+        const char *rd = listed ? 0 : lnp_red_what();
         const char *hh = lnp_show ? LNP_HINT_ORDER :     /* (2.0.1, QA BF-F-02; 2.1, QA N21-04: HOME's list of the banks;
                                                           * the SMK's HOME by its printed name, PATCH, lnp_bw) */
                          lnp_cur == LNP_NONE ? "SAVE: NEW BANK" :
                          listed ? LNP_TIP_KNOBS :        /* (2.2: the list: the wheels' roles) */
+                         rd ? rd :
                          LNP_HINT_ALLP;                  /* (2.1, Jim 2026-12-18: the way to every preset) */
         hh = lnp_bw(hh);
         if (BOARD_SMK37 && lnp_show)                     /* (the pads' mode right of it, lnp_stage_padsln) */
             cv_text(4, hy, &FONT_S, hh, C_DIM);
         else if ((int32_t)text_w(&FONT_S, hh) <= 236 - (int32_t)x)
-            cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, hy, &FONT_S, hh, C_DIM);
+            cv_text((int32_t)x + ((236 - (int32_t)x) - text_w(&FONT_S, hh)) / 2, hy, &FONT_S, hh,
+                    rd ? RGB(255, 60, 60) : C_DIM);
     }
     lnp_foot_msg(m->drum);                               /* a notice (SHOW LOCK, FIRST BANK ..) over the drums' row (2.2,
                                                           * UX 11: the bulb's line gone) */
@@ -740,6 +753,8 @@ UI_SMALL static void lnp_stage_strip(uint32_t h, int32_t at, const char *tip, ch
 UI_SMALL static void lnp_stage_draw(void)
 {
     const char *tip = lnp_tip();                         /* (1.0) */
+    if (lnp_red_what())
+        tip = 0;                                         /* (2.6, UX: not over the red line) */
     char tb[40];
     int32_t mo = 0;
     if (tip) {   /* (1.0, Jim 2026-12-09) on a band of its own; one wider moves left after 1.5 s, a pixel in 100 ms */
@@ -1923,7 +1938,8 @@ UI_SMALL static int lnp_lists_wheel(uint32_t role, int32_t s)   /* role turned s
     if (!s || !lnp_on_lists())
         return 0;
     if ((role == EN_SELECT) == !LNP_LISTS_SWAP)
-        return lnp_pon_on() ? 1 : lnp_page_step(s);     /* (the pages; 2.1, UX: not out of PUT IN BANK's places, which
+        return lnp_pon_on() || lnp_spk ? 1 : lnp_page_step(s);   /* (2.6, UX: nor ADD TO LIST's picker) */
+                                                              /* (the pages; 2.1, UX: not out of PUT IN BANK's places, which
                                                           * left for BANKS unsaid: there nothing, HOME is the way back) */
     fm1_irq_off();                                       /* (the rows: KNOB 1's steps this pass, as the remote's, */
     lnp_rmt_steps(EN_K1, s);                             /* lnp_rmt_steps) */

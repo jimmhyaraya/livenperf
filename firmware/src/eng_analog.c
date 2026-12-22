@@ -69,6 +69,12 @@ static inline __attribute__((always_inline)) void analog_body(track_t *t, voice_
     uint32_t pw = 0x80000000u + (uint32_t)((m->shape - (64 << 8)) << 15);
     int32_t m2 = mix * 258, m1 = 32767 - m2;                    /* osc mix Q15 */
     int32_t nz = noise * 200, drv = p[P_E6];
+    /* MIX, DRV turned: from the last block's to this one's over the block (they stepped); at rest the same samples */
+    int mv = pe_moved(t, P_E2) | pe_moved(t, P_E6);
+    pe_rmp_t rm, rd;
+    pe_rmp(&rm, pe_was(t, P_E2) * 258, m2), pe_rmp(&rd, pe_was(t, P_E6) * 256, drv * 256);
+    if (mv)
+        drv |= pe_was(t, P_E6);
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1];                  /* state in locals: out[] may alias v->s[] */
     int32_t ic1 = v->s[0], ic2 = v->s[1], nst = v->s[2];
     int32_t jl = v->s[3];                             /* SYNC: 1 + the step of a restart a sample ago (16 bits), 0 none */
@@ -85,6 +91,11 @@ static inline __attribute__((always_inline)) void analog_body(track_t *t, voice_
     }
     for (i = 0; i < n; i++) {
         int32_t a, b = 0, s;
+        if (mv) {
+            int32_t dq = pe_rmp_next(&rd);
+            m2 = pe_rmp_next(&rm), m1 = 32767 - m2;
+            drive = 32768 + dq * 3, dw = dq * 129 >> 7;
+        }
         switch (wave) {
         case 1:
             a = osc_pulse(ph0, inc1, 0x80000000u);

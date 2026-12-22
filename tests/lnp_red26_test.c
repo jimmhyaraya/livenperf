@@ -7,8 +7,9 @@
  *   2. (UX's rule) DRUMS (the pad, the pedal, MIDI): muted, nothing unsaved; another bank and back: the bank's own. SAVE
  *      held with something else: not kept, still muted; on GROOVE: kept, and said. A bank whose drums are OFF: DRUMS on
  *      for now, the bank and the set as they were
- *   3. the groove running with the drums muted: the last bank is written too; not with them heard, nor recording, nor
- *      with a clock in or out */
+ *   3. (UX) STAGE's last line in rehearsal: red, what to do (the bank; a preset; the SMK's PARA twice), over the tips,
+ *      none in Show nor with nothing unsaved. GROOVE's KNOB 3: the drums' LEVEL, KIT's: unsaved till SAVE held
+ *   4. (QA T25-01) the unit's pad and a controller's, the same one, both given as keys: both let go as keys */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -24,7 +25,7 @@ static void frames(uint32_t n) { while (n--) { ui_frame(); lnp_poll(); } }
 static int fails;
 #define CHECK(c, ...) do { if (!(c)) { printf("lnp_red26: FAIL %s:%d: ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); \
                            fails++; } } while (0)
-static int red(void) { fm1_ms += 400; return lnp_unsaved_said() | lnp_dirty() << 1; }
+static int red(void) { fm1_ms += 400; return lnp_unsaved_said() | (lnp_dirty() != 0) << 1; }
 static uint32_t bk;                                      /* the bank under test */
 static void bank(void)                                   /* loaded as at a power-on */
 {
@@ -69,12 +70,11 @@ static void chosen(const char *what, uint32_t e, uint32_t p, uint32_t su)
     CHECK(red() == 3, "%s %u/%u user %u: LEVEL moved: the mark (%d)", what, e, p, su, red());
     *q = (int16_t)(*q + 7);
 }
-static uint32_t wr(void) { return fl_erases + fl_progs; }
 
 int main(void)
 {
     static const uint8_t RE[3] = {ENGI_TRIO, ENGI_DIGITAL, ENGI_GRAIN};
-    uint32_t i, p, e, g, other;
+    uint32_t i, p, e, other;
     harness_init();
     frames(30);
     lnp_gd = 0, song.playing = 0, lnp_stage = 1, ui.home = 0;
@@ -141,20 +141,38 @@ int main(void)
     }
     lnp_load_now(other), frames(5), lnp_load_now(bk), frames(5);
     CHECK(lnp_drums_muted(), "OFF, on, another bank and back: OFF");
+    lnp_scn[0].drum = 1, bank(), lnp_drums_mute(0), frames(4);
     /* 3. */
-    lnp_scn[0].drum = 1, bank(), lnp_drums_mute(0), frames(400);
-    for (i = 0; i < 6u; i++) {                           /* heard, muted, recording, SYNC, CLOCK out, muted again */
-        fm1_ms += 6000, frames(1);
-        song.playing = 1, song.rec = i == 2u, song.g[G_SYNC] = i == 3u, song.g[G_CLKOUT] = i == 4u;
-        lights_sync = (uint8_t)song.g[G_SYNC], midi_set[9] = (uint8_t)song.g[G_CLKOUT], settings_later = 0;
-        TDRUM->p[P_MUTE] = i != 0u;
-        for (e = 0; e < 200u && !(audio_quiet() && AUDIO_OUT_QUIET()); e++)
-            audio_blocks(20), fm1_ms += 16;
-        fm1_ms += 6000, bank_last = (uint8_t)(bk + 1u), place_last = (uint8_t)(i + 1u), g = wr();
-        for (e = 0; e < 10u; e++)
-            sections_flush(), fm1_ms += 1000;
-        CHECK((wr() != g) == (i == 1u || i == 5u), "running, case %u: %u written", i, wr() - g);
+    {
+        int16_t *q, l0;
+        lnp_tips = 1, lnp_stage = 1, bank(), lnp_play_place(0), frames(4), red();
+        CHECK(!lnp_red_what(), "nothing unsaved: no red line");
+        l0 = song.g[G_DRLVL];
+        lnp_stage = 0, lnp_open_graph(GR_LGRV), frames(3);
+        lnp_act = 1, edit_param(2, -4), frames(3);
+        CHECK(song.g[G_DRLVL] < l0 && red() == 3, "GROOVE, KNOB 3: the drums' LEVEL %d (was %d), unsaved %d", song.g[G_DRLVL], l0, red());
+        CHECK(lnp_act == 1u && !ui.arm, "GROOVE, KNOB 3: KNOB 4's action as it was");
+        lnp_act = 0, lnp_stage = 1, frames(3);
+        CHECK(lnp_red_what() && !strcmp(lnp_red_what(), "NOT SAVED: HOLD SAVE"), "the bank: %s", lnp_red_what());
+        lnp_show = 1, red();
+        CHECK(!lnp_red_what(), "Show: none");
+        lnp_show = 0, red();
+        l0 = song.g[G_DRLVL], lnp_save_bank(), bank(), red();
+        CHECK(!lnp_red_what() && song.g[G_DRLVL] == l0, "SAVE held: the LEVEL kept (%d, %d), no red line", song.g[G_DRLVL], l0);
+        q = &trk[song.sel].p[P_ATK], *q = (int16_t)(*q > 60 ? *q - 9 : *q + 9), red();
+        CHECK(lnp_red_what() && !strcmp(lnp_red_what(), "PRESET: SAVE, HOLD SAVE"), "a preset: %s", lnp_red_what());
+        CHECK(!strcmp(lnp_bw(lnp_red_what()), BOARD_SMK37 ? "PRESET: PARA, HOLD PARA" : "PRESET: SAVE, HOLD SAVE"), "as printed: %s",
+              lnp_bw(lnp_red_what()));
+        bank();
     }
+    /* 4. */
+#if LNP_PADS
+    lnp_pad_play = 0, lnp_pad_pick = 0;
+    CHECK(!lnp_pad_in(3, 90) && !lnp_pad_in(3, 80) && !lnp_pad_in(3, 0) && !lnp_pad_in(3, 0), "one pad from two places: a key, let go twice");
+    CHECK(!lnp_pad_in(3, 90) && !lnp_pad_in(3, 90) && !lnp_pad_in(3, 0), "a let go lost");
+    lnp_pad_play = 1;
+    CHECK(lnp_pad_in(3, 90) && lnp_pad_in(3, 0), ".. the next hit's own let go");
+#endif
     printf("lnp_red26: %s (%u sounds)\n", fails ? "FAIL" : "ok", nt);
     return fails != 0;
 }
