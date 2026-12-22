@@ -53,7 +53,7 @@ const T = {
     found: (t) => `Found: <span class="dev">${t}</span>`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
     foundStock: "It runs another firmware (factory or third party). Choose the model in your hands.",
-    foundLoader: "An earlier update was interrupted: the unit is waiting in update mode. Install to finish it.",
+    foundLoader: "This update was interrupted. Finish it with LIVEnPERF first. Once the keyboard starts, you can go back to the factory firmware.",
     pickModel: "Choose the model.",
     otherSmk: (dev, want) => `The unit reports ${dev}. I checked the label: it is an ${want}. (An Elite with an older firmware reports itself as a Pro.)`,
     notFm1: (dev) => `The unit reports ${dev}: it is not an FM-1. Choose its model.`,
@@ -101,6 +101,7 @@ const T = {
     stopped: "The unit stopped answering. Plug it back in, press Connect, then Install: the update continues.",
     stopped1: "The unit stopped before writing anything. Press Connect and try again.",
     lost1: "The USB connection was lost before anything was written; the unit keeps its previous firmware. Plug it back in (same cable, straight to the computer), press Connect and try again.",
+    finish: "This update was interrupted. Finish it with LIVEnPERF first. Once the keyboard starts, you can go back to the factory firmware. Nothing was written.",
     noloader: "The unit in update mode did not appear. Unplug it, plug it back in, press Connect, then Install: it stays in update mode until it is finished.",
     noreturn: "The unit did not come back after the write. On a Mac, check for a window asking to allow the accessory and click Allow; otherwise switch the unit off and on. Then press Connect to check.",
     mismatch: (id) => `Written, but the unit reports ${id}. Press Connect to check, and ask for assistance if it repeats.`,
@@ -142,7 +143,7 @@ const T = {
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
     foundStock: "Tiene otro firmware (de fábrica o de terceros). Elige el modelo que tienes en las manos.",
-    foundLoader: "Una actualización anterior se interrumpió: el equipo espera en modo de actualización. Instala para terminarla.",
+    foundLoader: "Esta actualización se interrumpió. Termínala primero con LIVEnPERF. Cuando el teclado encienda, puedes volver al firmware de fábrica.",
     pickModel: "Elige el modelo.",
     otherSmk: (dev, want) => `El equipo dice ${dev}. Revisé la etiqueta: es un ${want}. (Un Elite con firmware antiguo se presenta como Pro.)`,
     notFm1: (dev) => `El equipo dice ${dev}: no es un FM-1. Elige su modelo.`,
@@ -190,6 +191,7 @@ const T = {
     stopped: "El equipo dejó de responder. Vuelve a conectarlo, presiona Conectar y luego Instalar: la actualización continúa.",
     stopped1: "El equipo se detuvo antes de escribir nada. Presiona Conectar y vuelve a intentarlo.",
     lost1: "Se perdió la conexión USB antes de escribir nada; el equipo conserva su firmware anterior. Vuelve a conectarlo (mismo cable, directo al computador), presiona Conectar y vuelve a intentarlo.",
+    finish: "Esta actualización se interrumpió. Termínala primero con LIVEnPERF. Cuando el teclado encienda, puedes volver al firmware de fábrica. No se escribió nada.",
     noloader: "No apareció el equipo en modo de actualización. Desconéctalo, vuelve a conectarlo, presiona Conectar y luego Instalar: se queda en modo de actualización hasta terminar.",
     noreturn: "El equipo no volvió después de escribir. En un Mac, revisa si hay una ventana que pide permitir el accesorio y presiona Permitir; si no, apaga y enciende el equipo. Luego presiona Conectar para revisar.",
     mismatch: (id) => `Escrito, pero el equipo dice ${id}. Presiona Conectar para revisar y pide asistencia si se repite.`,
@@ -477,6 +479,7 @@ async function install1() {
     };
     let got;
     if (resume) {
+      if (!OURS.test(product)) throw Object.assign(new Error("finish"), { code: "finish" });   // (2.5: a cut update of ours is never finished with another firmware's package)
       const ota = await up.find(IS_OTA, true);
       if (!ota) throw Object.assign(new Error("noloader"), { code: "noloader" });
       if (!OUR_LOADER(ota.id) || keyOf(modelOf(ota.id.text)) !== chosen) { ota.link.close(); throw Object.assign(new Error("foreign"), { code: "foreign", detail: ota.id.text }); }
