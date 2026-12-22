@@ -6,15 +6,15 @@
 <title>LIVEnPERF Editor</title>
 <!-- SPDX-License-Identifier: GPL-3.0-only. LIVEnPERF's web editor: web/editor (published as docs/editor). -->
 <link rel="icon" href="pick.svg">
-<link rel="stylesheet" href="css/editor.css?v=2f125c31">
-<link rel="stylesheet" href="css/viz2.css?v=2f125c31">
-<link rel="stylesheet" href="css/theme2.css?v=2f125c31">
-<link rel="stylesheet" href="css/sound2.css?v=2f125c31">
-<link rel="stylesheet" href="css/help.css?v=2f125c31">
+<link rel="stylesheet" href="css/editor.css?v=8fdde76c">
+<link rel="stylesheet" href="css/viz2.css?v=8fdde76c">
+<link rel="stylesheet" href="css/theme2.css?v=8fdde76c">
+<link rel="stylesheet" href="css/sound2.css?v=8fdde76c">
+<link rel="stylesheet" href="css/help.css?v=8fdde76c">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="pick.svg" alt="" width="22" height="22"><b data-t="title"></b><span class="ver">v0.34.4 · build 2f125c31</span></div>
+  <div class="brand"><img src="pick.svg" alt="" width="22" height="22"><b data-t="title"></b><span class="ver">v0.34.5 · build 8fdde76c</span></div>
   <div class="conn">
     <span id="status" class="pill" data-t="notConnected"></span>
     <button id="bUsb" data-t="connect"></button>
@@ -27,7 +27,7 @@
     <button id="bSend" class="primary" data-t="send" disabled></button>
     <button id="bSave" class="ghost" data-t="saveFile"></button>
     <label class="btn ghost"><span data-t="openFile"></span><input id="fOpen" type="file" accept=".json,application/json" hidden></label>
-    <select id="sNames" class="small" aria-label="Songs or banks"><option value="songs" data-t="namesSongs"></option><option value="banks" data-t="namesBanks"></option></select>
+    <select id="sNames" class="small" hidden aria-label="Songs or banks"><option value="songs" data-t="namesSongs"></option><option value="banks" data-t="namesBanks"></option></select>
     <button id="bLang" class="ghost small" data-tip="tipLang"></button>
   </div>
 </header>
@@ -49,6 +49,6 @@
 </nav>
 <main id="main"></main>
 <footer class="foot">LIVEnPERF · GPL-3.0 · <a href="../manual/">Manual</a> · <a href="../emu/">Emulator</a></footer>
-<script type="module" src="js/app.js?v=2f125c31"></script>
+<script type="module" src="js/app.js?v=8fdde76c"></script>
 </body>
 </html>
