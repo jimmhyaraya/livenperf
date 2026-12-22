@@ -61,6 +61,7 @@ To check on the hardware (marked [check] in the files)
   - Touch orientation: the panel is portrait (320 x 480). Use lnp-host --touch-swap / --touch-inv-x / --touch-inv-y
     in livenperf.conf on the LNPLOG partition (LNP_HOST_ARGS="..."), editable on a Mac or PC.
 
+A Launchkey's round trip, and how many lights and texts a second it takes: lnp-ping (lnp-latency runs it first).
 From the key to the sound: the command lnp-latency (serial console), or LNP_TEST=latency in livenperf.conf on LNPLOG:
 measured once at the next start, about 2 minutes, in latency.txt there (targets/linux/lnp_latency.h says what it times).
 

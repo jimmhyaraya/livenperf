@@ -13,6 +13,13 @@ for c in "" "--ctlr launchkey-mk4"; do
 done
 awk '/controller layer: a message/ { for (i = 1; i < NF; i++) if ($i == "message") v = $(i + 1) }
      END { exit !(v != "" && v < 0.5) }' "$O/r" || { echo "latency: FAIL the controller layer takes over 0.5 ms a message"; exit 1; }
+P="$(dirname "$BIN")/lnp-ping"
+if [ -x "$P" ]; then                                       # a made-up Launchkey: 1.2 ms to answer; then one that takes 450 messages a second
+    "$P" --sim 50,1.2 --out "$O/p1" & "$P" --sim 2200,1.2 --out "$O/p2"; wait $!
+    grep -q "GOOD  at rest, median  *1\.[2-9]" "$O/p1" && ! grep -q "^  BAD" "$O/p1" && grep -q "lights and texts a second  *\(150\|300\) " "$O/p2" || {
+        cat "$O/p1" "$O/p2"; echo "latency: FAIL the round trip"; exit 1; }
+    grep "GOOD\|SO-SO\|BAD" "$O/p1"
+fi
 A="$O/asound"; mkdir -p "$A/card0" "$A/card1/pcm0p"
 printf ' 0 [L37            ]: USB-Audio - Launchkey MK4 37\n                      Novation\n 1 [M2             ]: USB-Audio - MiniFuse 2\n 2 [LNPI2S         ]: x - LNPI2S\n' > "$A/cards"
 S="$(dirname "$0")/../buildroot/board/opi-zero2w/rootfs-overlay/usr/lib/livenperf/cards.sh"

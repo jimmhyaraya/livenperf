@@ -2,6 +2,7 @@
 # LIVEnPERF OS: from the key to the sound, on this board and its sound card. One command:
 #   lnp-latency        60 notes of its own, then up to 60 s for 20 notes that you play; the result on the screen and in
 #                      latency.txt on the LNPLOG partition
+# With a Launchkey connected, first its round trip (lnp-ping, about 1 minute: do not touch it while its lights change).
 # Without a console: LNP_TEST=latency in livenperf.conf (LNPLOG) does the same at the next start, once.
 # With a cable from LINE OUT to LINE IN the converters are measured too. The factory's sounds: nothing saved is touched.
 . /usr/lib/livenperf/cards.sh
@@ -17,6 +18,7 @@ rm -rf "$D"; mkdir -p "$D"
 	echo "== $(uname -r), up $(cut -d. -f1 /proc/uptime) s, card $card: $(cat "/proc/asound/card$card/id" 2>/dev/null)"
 	aconnect -i 2>/dev/null | grep "^client" | grep -v "System\|Midi Through"
 } >> "$OUT"
+aconnect -i 2>/dev/null | grep -q "'Launchkey" && lnp-ping --out "$OUT" >> /tmp/latency.log 2>&1   # (its round trip, about 1 minute)
 for m in "--latency 60 --seconds 240" "--latency-live 20 --seconds 60"; do
 	lnp-host --data "$D" --audio "plughw:$card" $fb --cpu 3 $m --latency-out "$OUT" >> /tmp/latency.log 2>&1 || \
 		echo "lnp-host failed: $(tail -1 /tmp/latency.log)" >> "$OUT"

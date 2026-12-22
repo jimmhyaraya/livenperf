@@ -116,6 +116,8 @@ Run
   In Chrome:   sh tools/build_ctlr_page.sh (after tools/build_vibe.sh): one .html, opened from the disk, with the VIBE
                build and this same layer (lnp_ctlr.h as a .wasm) on Web MIDI: the real Launchkey without the box. Not in
                it: ALSA, the Linux image, the panel, the board's audio and speed. targets/linux/web/test.cjs drives it
+  Round trip:  lnp-ping: a Launchkey asked and answered 500 times at rest and 500 under load, and the messages a second it
+               takes; the same as targets/linux/web/ping.html does in Chrome. --sim US,MS: without one. In tests/latency.sh
 
 Tested (16-dic-2026, no hardware)
   x86-64 with gcc: smoke PASSED. ARM64 (zig cc, aarch64-linux-musl, static) under qemu-aarch64: smoke PASSED, and

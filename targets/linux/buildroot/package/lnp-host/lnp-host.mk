@@ -18,6 +18,7 @@ endef
 
 define LNP_HOST_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/build/linux-br/lnp-host $(TARGET_DIR)/usr/bin/lnp-host
+	$(INSTALL) -D -m 0755 $(@D)/build/linux-br/lnp-ping $(TARGET_DIR)/usr/bin/lnp-ping
 	$(INSTALL) -D -m 0644 $(@D)/LICENSE $(TARGET_DIR)/usr/share/licenses/livenperf/LICENSE
 	$(INSTALL) -D -m 0644 $(@D)/LICENSING.md $(TARGET_DIR)/usr/share/licenses/livenperf/LICENSING.md
 	$(INSTALL) -D -m 0644 $(VIBE_FM_SDK_DIR)/sdk/LICENSE $(TARGET_DIR)/usr/share/licenses/vibe-fm-sdk/LICENSE
