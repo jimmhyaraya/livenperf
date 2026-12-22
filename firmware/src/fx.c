@@ -305,7 +305,7 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         yl += x;
         yr += x;
         /* reverb: two diffusers, then the four lines */
-        a = mulq15(rev_in[i], 13000);
+        a = mulq15(clamp(rev_in[i], -165000, 165000), 13000);   /* (LIVEnPERF 2.4: 32 bits; past it the sign turned) */
         {
             int16_t *c = rev_ap;
             for (k = 0; k < 2u; k++) {

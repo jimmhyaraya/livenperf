@@ -784,6 +784,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   filters, feedback and pickup go on when it still sounds (env or env_out), cleared only when it is silent (they were
   cleared at once: a step). engines.c swell_again / swell_fall: a swell started over falls ~4 ms first (STRINGS' CRSC,
   BLADE's SLOW, LA's SWEL). A fresh note of every preset renders as before, bit for bit.
+- (2.4, the Auditor's sound pass) fx.c fx_buses (marked): the reverb's input clamped before its gain (SPACE full and
+  several parts: past 32 bits its sign turned).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
