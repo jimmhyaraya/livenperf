@@ -170,6 +170,7 @@ static void retrig(const char *what, uint32_t e, const char *pre, int atk)
 {
     res_t r;
     int32_t a;
+    uint32_t w;
     fresh(e, pre);
     trk[0].p[P_VOICE] = V_MONO;
     if (atk >= 0)
@@ -177,15 +178,18 @@ static void retrig(const char *what, uint32_t e, const char *pre, int atk)
     trk_note_on(&trk[0], 40, 110);
     r = measure(c_retrig, 100);
     /* the sound's own: also note 52's attack from silence (an envelope's peak is louder and brighter than its
-     * sustain; Yei 0.6.4: 260 blocks, the Juno-106's ATK 20 is 170 ms) */
-    fresh(e, pre);
-    trk[0].p[P_VOICE] = V_MONO;
-    if (atk >= 0)
-        trk[0].p[P_ATK] = (int16_t)atk;
-    run(10);
-    trk_note_on(&trk[0], 52, 110);
-    a = run(260);
-    r.own = a > r.own ? a : r.own;
+     * sustain), 8 times: the free-running LFO and oscillators (0.6.4) stand elsewhere each time, an edge up to 3 x as
+     * steep; 260 blocks: the Juno-106's ATK 20 is 170 ms */
+    for (w = 0; w < 8u; w++) {
+        fresh(e, pre);
+        trk[0].p[P_VOICE] = V_MONO;
+        if (atk >= 0)
+            trk[0].p[P_ATK] = (int16_t)atk;
+        run(10 + 7 * w);
+        trk_note_on(&trk[0], 52, 110);
+        a = run(260);
+        r.own = a > r.own ? a : r.own;
+    }
     report(what, r, atk == 0);
 }
 static void steal(const char *what, uint32_t e, const char *pre)
