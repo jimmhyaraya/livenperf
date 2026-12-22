@@ -1349,23 +1349,25 @@ int main(int argc, char **argv)
         ycheck(ok, "P-03: RANGE pad lit 10 / 26 / 55 / 100 % on the four synths");
     }
 
-    /* YEI-P-04: the faders pick the value up again after the same preset is loaded again */
+    /* YEI-P-04: the faders pick the value up again after the same preset is loaded again (A12 Brass Swell: A11's
+     * ATTACK is 3 since 0.6.4, inside a fader's own catch at 1) */
     ysetup();
+    yload(1);
     {
         int32_t a0 = TSEL->p[P_ATK], v;
         for (v = 127; v >= 0; v -= 4)
             jr_fader(0, (uint32_t)v);
         jr_fader(0, 0);
         ycheck(TSEL->p[P_ATK] == 0, "P-04: fader 1 caught ATTACK, down to 0");
-        yload(0);                                       /* (PATCH to the same number, BACK TO FACTORY ..) */
+        yload(1);                                       /* (PATCH to the same number, BACK TO FACTORY ..) */
         a0 = TSEL->p[P_ATK];
         jr_fader(0, 1);
-        ycheck(TSEL->p[P_ATK] == a0 && a0 > 3, "P-04: A11 loaded again: the fader does not jump (picks it up again)");
+        ycheck(TSEL->p[P_ATK] == a0 && a0 > 6, "P-04: A12 loaded again: the fader does not jump (picks it up again)");
         jr_turn(0, 3);
         ybutton(B_REC, 2100);                           /* BACK TO FACTORY */
         a0 = TSEL->p[P_ATK];
         jr_fader(0, 2);
-        ycheck(TSEL->p[P_ATK] == a0, "P-04: BACK TO FACTORY: the fader does not jump");
+        ycheck(TSEL->p[P_ATK] == a0 && a0 > 6, "P-04: BACK TO FACTORY: the fader does not jump");
     }
 
     /* Yei 0.2: the FX fader bank (jr_ffx): 1 VOLUME, 2 REV LEVEL, 3 DLY LEVEL, 4 CHORUS (0.6) of the selected track, the
@@ -1799,7 +1801,7 @@ int main(int argc, char **argv)
         TSEL->p[P_AHOLD] = 0;
     }
     {   /* YEI-P-10: every J-106 factory patch saved unchanged and opened again: every value as it was (B27, B32, B76
-         * VCF LFO and C18 P_ED_SHP are 64: not clamped to 63) */
+         * VCF LFO and C18 P_ED_SHP are 64, 10 patches with 0.6.4's depths: not clamped to 63) */
         static int16_t f[P_COUNT];
         uint32_t i, bad = 0, n64 = 0;
         for (i = 0; i < 256u; i++) {
@@ -1817,7 +1819,7 @@ int main(int argc, char **argv)
                                       i / 8u % 8u + 1u, i % 8u + 1u, q, f[q], TSEL->p[q]);
             yei_store_reset((uint16_t)i);
         }
-        ycheck(!bad && n64 == 4u, "YEI-P-10: the 256 J-106 patches saved unchanged come back the same (the four at 64)");
+        ycheck(!bad && n64 == 10u, "YEI-P-10: the 256 J-106 patches saved unchanged come back the same (the ten at 64)");
         yload(64u + 8u + 6u);                           /* B27: K5 VCF LFO 10.0 at 64 */
         {
             char n[16], v[24];
