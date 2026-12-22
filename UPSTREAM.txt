@@ -848,6 +848,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   repeated keeps FOLD's DC blocker and the bend; a voice given up fades out with its bend. tests/lnp_phase25_test.c.
 - (2.4, DevOps) project.c settings_save (marked) and felucca.c: in the -test build only, the settings' write is capped, counted
   and marked as every st_save, and MARKS type 10 says what changed (lnp_test.c lnp_t_st_save3, lnp_t_set_why).
+- (2.4.1, Jim 2026-12-22: the factory presets came with too much reverb) every eng_*.c preset table: the FX() sends REVERB and
+  DELAY only, lower (dry or near it; pads, strings and bells keep a light one, 24 of 127 at most); preset_trim.h follows, so
+  each is as loud as in 2.4. eng_la.c: DIGI PIANO (attack, detune, chorus) and HAMR's attack (tools/gen_la_attacks.py).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
