@@ -818,6 +818,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   ui_studio.c drum_screen_input (marked): a key picks its drum in a user's kit too. The kit's pages: lnp_kit.c.
 - (2.5, UX) ui_draw.c draw_foot (marked): a page title with n = 0 draws no "k/n" (a kit's NAME, one screen of its own).
 - (2.5) ui_draw.c fit, draw_column (marked): lnp_val7, the 7-letter values drawn whole (FACTORY, DRUM's RST ALL).
+- (2.4, QA) fx.c track_dist (marked): DRIVE's ramp taken once a sample, out of MULQ12R (which takes its gain twice); mix_part_run
+  (marked): LEVEL and PAN start at the sound's own after silence, as the sends. audio.c audio_voice_look (new, main.c calls it each
+  turn): an automatic write's 10 s counted from the last voice seen.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

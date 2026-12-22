@@ -59,7 +59,9 @@ static void track_dist(track_t *t, int32_t *b, uint32_t n)
         int32_t x = b[i], y;
         t->dist_hp += (x - t->dist_hp + 64) >> 7;           /* ~55 Hz low cut: keep the bass out of the clipper */
         x = clamp(x - t->dist_hp, -230000, 230000);         /* (x >> 2) * g fits 32 bits; the clip is flat out there */
-        y = softclip(MULQ12R(x, pe_rmp_next(&rg), 2) + bias) - b0;   /* (as (x >> 2) * g >> 10 in 32 bits: no overflow
+        g = pe_rmp_next(&rg);                               /* (LIVEnPERF 2.4, QA: out of MULQ12R, which takes g twice:
+                                                             * the ramp ran at double and past its end, clicks) */
+        y = softclip(MULQ12R(x, g, 2) + bias) - b0;         /* (as (x >> 2) * g >> 10 in 32 bits: no overflow
                                                              * for loud poly; #4: rounded, no step of 4 x the drive) */
         k = pe_rmp_next(&rk);
         t->dist_lp1 += mulq15(y - t->dist_lp1, k);         /* two poles: tames the fizz */
@@ -845,6 +847,9 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
         uint8_t *rest = &snd_rest[(uint32_t)(t - trk) % NPART];
         if (!t->mix_on || *rest)                        /* (LIVEnPERF 2.2: after silence or MUTE, as it is now) */
             sl[0] = (int16_t)c, sl[1] = (int16_t)d, sl[2] = (int16_t)r;
+        if (*rest)
+            t->mix_on = 0;                              /* (LIVEnPERF 2.4, QA: LEVEL and PAN too: a preset's first note
+                                                         * began at the level of the one before, up to 14 dB off) */
         *rest = 0;
         sc0 = sl[0], sd0 = sl[1], sr0 = sl[2];
         xmax = c > d ? c : d, xmax = xmax > r ? xmax : r;

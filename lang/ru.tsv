@@ -256,7 +256,6 @@ PART %d	ЧАСТЬ %d
 + LAYER	+ СЛОЙ	
 ▶ RINGING	▶ ЗВУЧИТ	
 DRUMS OFF	УДАРНЫЕ ВЫКЛ	
-DRUMS  DR	УДАРНЫЕ	
 KEYS: NO GROOVE PLAYS	КЛАВИШИ: ГРУВ НЕ ИГРАЕТ	
 EMPTY: SEQ OPENS GRID,	ПУСТО: {SEQ} ОТКРОЕТ GRID,	
 EDIT IT, HOLD DATA PUSH	ИЗМЕНИТЕ, УДЕРЖИВАЙТЕ {DATA PUSH} | ИЗМЕНИТЬ, ДЕРЖАТЬ {DATA PUSH}	
@@ -666,13 +665,11 @@ USB COPY FAILED, CARD OK	ОШИБКА КОПИИ НА USB, КАРТА OK	?
 MY KIT %s	МОЙ KIT %1	?
 SOUND@KIT	ЗВУК	?
 MORE	ЕЩЁ	?
-EDIT@KIT	ПРАВКА	?
 COPY	КОПИЯ	?
 DELETE	УДАЛИТЬ	?
 USED IN %d BANKS	БАНКОВ: %1	?
 USED IN %d BANK	БАНКОВ: %1	?
 K%d EMPTY	K%1 ПУСТО	?
-KNOB 4: NAME COPY DELETE	{KNOB 4}: ИМЯ КОПИЯ УДАЛИТЬ	?
 THIS BANK ADDS TUNE %s	ЭТОТ БАНК: TUNE %1	?
 THIS BANK ADDS DECAY %s	ЭТОТ БАНК: DECAY %1	?
 THE KIT ITSELF: ALL ITS BANKS	САМ KIT: ВО ВСЕХ БАНКАХ	?
@@ -704,9 +701,9 @@ SOUND WILL CHANGE	ЗВУК ИЗМЕНИТСЯ	?
 THE BANK WILL PLAY %s	БАНК БУДЕТ ИГРАТЬ %1	?
 %s IS NOT IN THE LIST	%1 НЕТ В СПИСКЕ	?
 SAVE THE BANK	СОХРАНИТЬ БАНК	?
-NOT SAVED: BANK+PRESET+KIT	НЕ СОХРАНЕНО: БАНК+ПРЕСЕТ+KIT	?
-NOT SAVED: BANK + KIT	НЕ СОХРАНЕНО: БАНК + KIT	?
-NOT SAVED: BANK + PRESET	НЕ СОХРАНЕНО: БАНК + ПРЕСЕТ	?
+BANK+PRESET+KIT	БАНК+ПРЕСЕТ+KIT	?
+BANK + KIT	БАНК + KIT	?
+BANK + PRESET	БАНК + ПРЕСЕТ	?
 SAVE KEEPS THE BANK ONLY	СОХРАНИТЬ: ТОЛЬКО БАНК	?
 KIT NOT SAVED: AGAIN	KIT НЕ СОХРАНЁН: ЕЩЁ РАЗ	?
 PRESET NOT SAVED: AGAIN	ПРЕСЕТ НЕ СОХРАНЁН: ЕЩЁ РАЗ	?
@@ -729,3 +726,5 @@ BANKS PLAY %s	БАНКИ ИГРАЮТ %1	?
 AGAIN: CLEAR, %d BANKS	ЕЩЁ РАЗ: ОЧИСТИТЬ (БАНКОВ: %1)	?
 AGAIN: CLEAR, %d BANK	ЕЩЁ РАЗ: ОЧИСТИТЬ (БАНКОВ: %1)	?
 AUTO SAVE FAILED	ОШИБКА АВТОСОХРАНЕНИЯ	?
+PREVIEW NOT IN THE BANK	ПРОСЛУШАННОЕ НЕ В БАНКЕ	?
+EDITS GO TO THE COPY	ИЗМЕНЕНИЯ УЙДУТ В КОПИЮ	?

@@ -183,7 +183,16 @@ static int vd_on(void), vr_on(void);
 static int vt_q_on(void);                 /* (2.5, v_kit.c) a user's kit's question, over any page */
 static const vs_key *vt_q_keys(void);
 static void vt_q_do(int i), vt_q_touch(int x, int y);
-static int vt_tap(void);
+/* (2.5, UX) a Launchkey plays the panel: its own GLO, < and > (and SAVE, EDIT, HOME), not on the screen again */
+static int v_lk(void)
+{
+#if LNP_LANG
+    extern uint8_t lnp_i18n_ctl;
+    return lnp_i18n_ctl == 2u;
+#else
+    return v_left_on();
+#endif
+}
 static int vw_on(void), vw_pick_on(void), vw_list_on(void), vw_ask_on(void), vu_on(void), vu_drum_on(void);   /* (Port A) */
 static const vs_key *vw_keys(void), *vu_keys(void);
 static void vw_key(int i), vw_touch(int x, int y), vu_key(int i), vu_touch(int x, int y);
@@ -254,7 +263,7 @@ static int vs_fkey(const vibe_event *e)            /* 1: taken */
 }
 static int vs_mode(void)                           /* which row of keys: 0 none (the FM-1's picture) */
 {
-    return vt_q_on() ? 40 + lnp_kq : vw_on() ? 20 + 2 * vw_ask_on() + (vw_list_on() != 0) + 4 * (lnp_show != 0) : vu_on() ? 30 + vu_drum_on() : vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : vk_on() ? 7 : vl_on() ? 8 + (cur_page()->graph == GR_LSONG) : vg_on() ? 10 + vg_index : vr_on() ? 14 : vd_on() ? drum_page == 1u ? 15 + (lnp_kin() ? 3 + (lnp_kin() == LNP_KP_MORE) : vt_tap()) : 12 + (drum_page != 0) : 0;
+    return vt_q_on() ? 40 + lnp_kq : vw_on() ? 20 + 2 * vw_ask_on() + (vw_list_on() != 0) + 4 * (lnp_show != 0) : vu_on() ? 30 + vu_drum_on() : vs_on() ? 1 + (lnp_show != 0) : vs_brw_on() ? 3 : vp_on() ? 4 : vn_on() ? 5 : vo_on() ? 6 : vk_on() ? 7 : vl_on() ? 8 + (cur_page()->graph == GR_LSONG) : vg_on() ? 10 + vg_index : vr_on() ? 14 : vd_on() ? drum_page == 1u ? 15 + (lnp_kin() ? 1 + (lnp_kin() == LNP_KP_MORE) : 0) : 12 + (drum_page != 0) : 0;
 }
 static const vs_key *vs_row(void)                  /* F1-F6 now: the 6 keys of the open page, NULL = none (v_io.c reads it) */
 {

@@ -256,7 +256,6 @@ PART %d	段落 %d
 + LAYER	+ 叠加	
 ▶ RINGING	▶ 发声中	
 DRUMS OFF	鼓关闭	
-DRUMS  DR	鼓	
 KEYS: NO GROOVE PLAYS	键盘: 不播放律动	
 EMPTY: SEQ OPENS GRID,	空: {SEQ} 打开 GRID,	
 EDIT IT, HOLD DATA PUSH	编辑后按住 {DATA PUSH}	
@@ -666,13 +665,11 @@ USB COPY FAILED, CARD OK	USB 复制失败, 存储卡正常	?
 MY KIT %s	我的鼓组 %1	?
 SOUND@KIT	音色	?
 MORE	更多	?
-EDIT@KIT	编辑	?
 COPY	复制	?
 DELETE	删除	?
 USED IN %d BANKS	用于%1个音色组	?
 USED IN %d BANK	用于%1个音色组	?
 K%d EMPTY	K%1 空	?
-KNOB 4: NAME COPY DELETE	{KNOB 4}: 名称 复制 删除	?
 THIS BANK ADDS TUNE %s	此音色组另加 TUNE %1	?
 THIS BANK ADDS DECAY %s	此音色组另加 DECAY %1	?
 THE KIT ITSELF: ALL ITS BANKS	鼓组本身: 影响所有使用它的音色组	?
@@ -704,9 +701,9 @@ SOUND WILL CHANGE	声音会改变	?
 THE BANK WILL PLAY %s	音色组将使用 %1	?
 %s IS NOT IN THE LIST	%1 不在列表中	?
 SAVE THE BANK	保存音色组	?
-NOT SAVED: BANK+PRESET+KIT	未保存: 音色组+预设+鼓组	?
-NOT SAVED: BANK + KIT	未保存: 音色组+鼓组	?
-NOT SAVED: BANK + PRESET	未保存: 音色组+预设	?
+BANK+PRESET+KIT	音色组+预设+鼓组	?
+BANK + KIT	音色组+鼓组	?
+BANK + PRESET	音色组+预设	?
 SAVE KEEPS THE BANK ONLY	“保存”仅保存音色组	?
 KIT NOT SAVED: AGAIN	鼓组未保存: 再按一次	?
 PRESET NOT SAVED: AGAIN	预设未保存: 再按一次	?
@@ -729,3 +726,5 @@ BANKS PLAY %s	音色组使用 %1	?
 AGAIN: CLEAR, %d BANKS	再按一次: 清空 (%1个音色组)	?
 AGAIN: CLEAR, %d BANK	再按一次: 清空 (%1个音色组)	?
 AUTO SAVE FAILED	自动保存失败	?
+PREVIEW NOT IN THE BANK	试听的预设未存入音色组	?
+EDITS GO TO THE COPY	更改将转到副本	?

@@ -12,29 +12,14 @@ static const vs_key VT_SK[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE
                                 {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key VT_MK[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
                                 {"NAME", 0, VA_NAME}, {"COPY", 0, VA_NEW}, {"DELETE", 0, VA_STORE}};   /* (MORE's KNOB 4, a touch each) */
-static vs_key VT_KK[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
-                          {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
-static int vt_tap(void)                            /* KIT: what SAVE does with the kit there: 0 nothing, 1 copy, 2 in */
-{
-    uint32_t k = drum_kit();
-    return k >= DRUM_UKT ? 2 * (lnp_ukt_at(k - DRUM_UKT) != 0) : k < DRUM_USR && lnp_cur != LNP_NONE;
-}
+static const vs_key VT_KK[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE>", 0, VA_PGN},
+                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key *vt_keys(void)                 /* KIT's and the kit's own rows */
 {
-    int t = vt_tap();
-    if (lnp_kin())
-        return lnp_kin() == LNP_KP_MORE ? VT_MK : VT_SK;
-    VT_KK[5].cap = !t ? 0 : t == 2 ? LGC("KIT", "EDIT") : "COPY";
-    VT_KK[5].sub = t ? "KIT" : 0;
-    VT_KK[5].act = t ? VA_SAVE : VA_NONE;
-    return VT_KK;
+    return lnp_kin() ? lnp_kin() == LNP_KP_MORE ? VT_MK : VT_SK : VT_KK;   /* (KIT: the line names SAVE; UX: no key too) */
 }
 static int vt_key(uint32_t a)                      /* (the control flow) 1: taken */
 {
-    if (a == VA_SAVE) {
-        vq_put(VQ_TAP, B_SAVE, 80, 0);
-        return 1;
-    }
     if (lnp_kin() != LNP_KP_MORE || (a != VA_NAME && a != VA_NEW && a != VA_STORE))
         return 0;
     lnp_kact = a == VA_NAME ? 0u : a == VA_NEW ? 1u : 2u;
@@ -98,9 +83,9 @@ static void vt_line(void)
     const char *t = "", *h = b;
     uint32_t tc = VS_AM, hc = VS_MID;
     b[0] = 0;
-    if (lnp_kin() == LNP_KP_MORE) {
-        str_cpy(b, "KNOB 4: NAME COPY DELETE", sizeof b);
-    } else if (lnp_kin()) {
+    if (lnp_kin() == LNP_KP_MORE)                  /* (UX: its keys say it) */
+        return;
+    if (lnp_kin()) {
         int32_t tu = drum_tune[drum_lane], de = drum_dec[drum_lane];
         if (tu || de) {                            /* (the bank's own under it, DRUM) */
             str_cpy(b, "THIS BANK ADDS ", sizeof b), hc = VS_AM;
@@ -139,11 +124,9 @@ static void vt_line(void)
 #define VT_QY 204
 #define VT_QH 70
 static int vt_q_on(void) { return lnp_kq != LNP_KQ_NO; }
-static const vs_key *vt_q_keys(void)
+static const vs_key *vt_q_keys(void)               /* (UX: the boxes, ENTER and RETURN: no keys below) */
 {
-    static vs_key K[6];
-    K[0].cap = lnp_kq == LNP_KQ_COPY ? "COPY" : lnp_kq == LNP_KQ_DEL ? "DELETE" : lnp_kq == LNP_KQ_LEAVE ? "SAVE" : 0;
-    K[1].cap = lnp_kq == LNP_KQ_FULL ? "BACK" : "CANCEL";
+    static const vs_key K[6];
     return K;
 }
 static void vt_q_do(int i)
@@ -155,9 +138,7 @@ static void vt_q_do(int i)
 }
 static void vt_q_touch(int x, int y)
 {
-    if (y >= 282)
-        vt_q_do(x / 80);
-    else if (y >= VT_QY && y < VT_QY + VT_QH)
+    if (y >= VT_QY && y < VT_QY + VT_QH)
         vt_q_do(lnp_kq == LNP_KQ_FULL ? 1 : x >= 240);
 }
 static void vt_q_box(int x, const char *what, const char *key, uint32_t c)
@@ -177,7 +158,10 @@ static void vt_q_draw(void)
     if (q == LNP_KQ_COPY) {
         (void)lnp_kit_free(&left);
         str_cpy(t, k >= DRUM_UKT ? "COPY " : "COPY KIT ", sizeof t), vt_cat(t, sizeof t, tn), vt_cat(t, sizeof t, "?");
-        str_cpy(ln[n], nm, sizeof ln[n]), vt_cat(ln[n], sizeof ln[n], " STAYS AS IT IS"), n++;
+        if (k >= DRUM_UKT && lnp_kit_dirty())      /* (UX K4) */
+            str_cpy(ln[n++], "EDITS GO TO THE COPY", sizeof ln[0]);
+        else
+            str_cpy(ln[n], nm, sizeof ln[n]), vt_cat(ln[n], sizeof ln[n], " STAYS AS IT IS"), n++;
         str_cpy(ln[n++], "THIS BANK USES THE COPY", sizeof ln[0]);
         ln[n][0] = 0, vt_num(ln[n], sizeof ln[n], (int32_t)left), vt_cat(ln[n], sizeof ln[n], " OF 16 FREE"), n++;
     } else if (q == LNP_KQ_FULL) {
@@ -231,7 +215,6 @@ static void vt_q_draw(void)
         vt_q_box(10, q == LNP_KQ_COPY ? "COPY AND EDIT" : del ? "DELETE" : "SAVE THE BANK", "ENTER", del ? VS_RE : VS_GR);
         vt_q_box(244, "CANCEL", "RETURN", VS_AM);
     }
-    vn_keys_draw(vt_q_keys(), (const char *const[6]){0, 0, 0, 0, 0, 0}, 0u);
     vn_msg();
 }
 #ifdef LG_LOG                                      /* (targets/i18n/tests/kits.mjs) the bank stored with factory kit k, a hidden one */

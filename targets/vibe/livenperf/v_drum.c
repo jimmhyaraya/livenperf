@@ -25,7 +25,19 @@ static const vs_key VD_KK[6] = {{"GLO", 0, VA_GLO}, {"<PAGE", 0, VA_PGP}, {"PAGE
 static const vs_key VR_K[6] = {{"GLO", 0, VA_GLO}, {"GRID", 0, VA_SNDS}, {0, 0, VA_NONE},
                                {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 static const vs_key *vt_keys(void);                /* (2.5, v_kit.c) KIT's, a user's kit's */
-static const vs_key *vd_keys(void) { return vr_on() ? VR_K : drum_page == 1u ? vt_keys() : drum_page ? VD_KK : VD_GK; }
+static const vs_key *vd_keys(void)
+{
+    static vs_key L[6];
+    const vs_key *K = vr_on() ? VR_K : drum_page == 1u ? vt_keys() : drum_page ? VD_KK : VD_GK;
+    uint32_t i;
+    if (!v_lk())
+        return K;
+    memcpy(L, K, sizeof L);
+    for (i = 0; i < 6u; i++)
+        if (L[i].act == VA_GLO || L[i].act == VA_PGP || L[i].act == VA_PGN)
+            L[i].cap = L[i].sub = 0, L[i].act = VA_NONE;
+    return L;
+}
 
 static void vd_top(const char *what, uint32_t lv)  /* the header: pick, transport, REH, what, BPM */
 {
@@ -363,7 +375,7 @@ static void vd_draw(void)
 #if LNP_V23
         uint32_t ix = lnp_drum_ix();
         (void)n;
-        vd_top("DRUMS  DR", lnp_pick_lv());
+        vd_top("DRUMS", lnp_pick_lv());
         if (ix >= 2u) {
             str_cpy(b, "GRV ", sizeof b);
             fmt_int(b + 4, (int32_t)ix - 1);
@@ -388,7 +400,7 @@ static void vd_draw(void)
         uint32_t kit = drum_kit();
         if (lnp_kin())
             vt_mine(b, sizeof b);
-        vd_top(lnp_kin() ? b : "DRUMS  DR", lnp_pick_lv());
+        vd_top(lnp_kin() ? b : "DRUMS", lnp_pick_lv());
         if (!drum_page) {
             uint32_t len = vd_len();
             lnp_grid_title(b);
@@ -428,6 +440,8 @@ static void vd_draw(void)
     }
     vg_knobs();
     vn_keys_draw(vd_keys(), sub, !vr_on() && !drum_page && vd_len() <= 16u ? 6u : 0u);   /* (QA D4: one bar, <BAR BAR> do nothing) */
+    if (lnp_kin() == LNP_KP_MORE)                  /* (2.5, UX) what KNOB 4 has: SAVE does it */
+        vg_frame((3 + lnp_kact % 3) * 80 + 2, 284, 76, 34, 2, VT_VIO);
     vn_msg();
 }
 static void vd_key(int i)                          /* (the control flow) */

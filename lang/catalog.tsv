@@ -256,7 +256,6 @@ PART %d	0:220	lists and STAGE: a line or caption
 + LAYER	0:220	lists and STAGE: a line or caption
 ▶ RINGING	0:220	lists and STAGE: a line or caption
 DRUMS OFF	0:236	lists and STAGE: a line or caption
-DRUMS  DR	0:304	lists and STAGE: a line or caption
 KEYS: NO GROOVE PLAYS	0:236,1:466	lists and STAGE: a line or caption
 EMPTY: SEQ OPENS GRID,	0:236	lists and STAGE: a line or caption
 EDIT IT, HOLD DATA PUSH	0:220	lists and STAGE: a line or caption
@@ -666,13 +665,11 @@ USB COPY FAILED, CARD OK	1:466	white message bar, one line, centred
 MY KIT %s	1:200	the user's kits (2.5)
 SOUND@KIT	1:78	the user's kits (2.5)
 MORE	1:78	the user's kits (2.5)
-EDIT@KIT	1:74	the user's kits (2.5)
 COPY	1:74,3:121	the user's kits (2.5)
 DELETE	1:74,3:121	the user's kits (2.5)
 USED IN %d BANKS	0:140,1:460	the user's kits (2.5)
 USED IN %d BANK	0:140,1:460	the user's kits (2.5)
 K%d EMPTY	0:120	the user's kits (2.5)
-KNOB 4: NAME COPY DELETE	0:460	the user's kits (2.5)
 THIS BANK ADDS TUNE %s	0:460	the user's kits (2.5)
 THIS BANK ADDS DECAY %s	0:460	the user's kits (2.5)
 THE KIT ITSELF: ALL ITS BANKS	0:460	the user's kits (2.5)
@@ -704,9 +701,9 @@ SOUND WILL CHANGE	1:460	the user's kits (2.5)
 THE BANK WILL PLAY %s	1:460	the user's kits (2.5)
 %s IS NOT IN THE LIST	1:460	the user's kits (2.5)
 SAVE THE BANK	3:210	the user's kits (2.5)
-NOT SAVED: BANK+PRESET+KIT	1:460	the user's kits (2.5)
-NOT SAVED: BANK + KIT	1:460	the user's kits (2.5)
-NOT SAVED: BANK + PRESET	1:460	the user's kits (2.5)
+BANK+PRESET+KIT	1:460	the user's kits (2.5)
+BANK + KIT	1:460	the user's kits (2.5)
+BANK + PRESET	1:460	the user's kits (2.5)
 SAVE KEEPS THE BANK ONLY	1:460	the user's kits (2.5)
 KIT NOT SAVED: AGAIN	1:466	the user's kits (2.5)
 PRESET NOT SAVED: AGAIN	1:466	the user's kits (2.5)
@@ -729,3 +726,5 @@ BANKS PLAY %s	1:466	the user's kits (2.5)
 AGAIN: CLEAR, %d BANKS	1:466	the user's kits (2.5)
 AGAIN: CLEAR, %d BANK	1:466	the user's kits (2.5)
 AUTO SAVE FAILED	1:466	the user's kits (2.5)
+PREVIEW NOT IN THE BANK	1:466	white message bar, one line, centred
+EDITS GO TO THE COPY	1:460	the user's kits (2.5)

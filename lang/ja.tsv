@@ -256,7 +256,6 @@ PART %d	パート%d
 + LAYER	+ レイヤー	
 ▶ RINGING	▶ 発音中	
 DRUMS OFF	ドラム オフ	
-DRUMS  DR	ドラム	
 KEYS: NO GROOVE PLAYS	鍵盤: グルーヴ演奏なし	?
 EMPTY: SEQ OPENS GRID,	空: {SEQ}でGRIDを開き、	
 EDIT IT, HOLD DATA PUSH	編集して{DATA PUSH}長押し	
@@ -666,13 +665,11 @@ USB COPY FAILED, CARD OK	USBコピー失敗、カードはOK	?
 MY KIT %s	マイキット %1	?
 SOUND@KIT	サウンド	?
 MORE	その他	?
-EDIT@KIT	編集	?
 COPY	コピー	?
 DELETE	削除	?
 USED IN %d BANKS	%1バンクで使用	?
 USED IN %d BANK	%1バンクで使用	?
 K%d EMPTY	K%1 空き	?
-KNOB 4: NAME COPY DELETE	{KNOB 4}: 名前 コピー 削除	?
 THIS BANK ADDS TUNE %s	このバンクの追加分: TUNE %1	?
 THIS BANK ADDS DECAY %s	このバンクの追加分: DECAY %1	?
 THE KIT ITSELF: ALL ITS BANKS	キット本体: 使用中の全バンクに反映	?
@@ -704,9 +701,9 @@ SOUND WILL CHANGE	音が変わります	?
 THE BANK WILL PLAY %s	このバンクは %1 で鳴ります	?
 %s IS NOT IN THE LIST	%1 はリストにありません	?
 SAVE THE BANK	バンクを保存	?
-NOT SAVED: BANK+PRESET+KIT	未保存: バンク+プリセット+キット	?
-NOT SAVED: BANK + KIT	未保存: バンク+キット	?
-NOT SAVED: BANK + PRESET	未保存: バンク+プリセット	?
+BANK+PRESET+KIT	バンク+プリセット+キット	?
+BANK + KIT	バンク+キット	?
+BANK + PRESET	バンク+プリセット	?
 SAVE KEEPS THE BANK ONLY	「保存」はバンクのみ	?
 KIT NOT SAVED: AGAIN	キット未保存: もう一度	?
 PRESET NOT SAVED: AGAIN	プリセット未保存: もう一度	?
@@ -729,3 +726,5 @@ BANKS PLAY %s	バンクの音: %1	?
 AGAIN: CLEAR, %d BANKS	もう一度: クリア (%1バンク)	?
 AGAIN: CLEAR, %d BANK	もう一度: クリア (%1バンク)	?
 AUTO SAVE FAILED	自動保存失敗	?
+PREVIEW NOT IN THE BANK	試聴中のプリセットは未保存	?
+EDITS GO TO THE COPY	変更はコピーに移ります	?
