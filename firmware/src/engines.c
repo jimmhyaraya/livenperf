@@ -11,8 +11,13 @@ static inline int32_t voice_amp(int32_t s, const vmod_t *m, uint32_t i) { return
  * (voice.c track_render). An engine that takes a gain or a mix from one of them once a block ramps it from the value
  * these give to this block's, sample by sample, only in a block where it moved (pe_moved): at rest the same samples.
  * Its switches (a value with names: a WAVE, an ALG, a MODEL) are voice.c's (PE_DIP) */
-static int16_t pe_last[NTRK][8];
-static inline int32_t pe_was(const track_t *t, uint32_t id) { return pe_last[(uint32_t)(t - trk) % NTRK][(id - P_E0) & 7u]; }
+#define PE_N (8u + NPX)                                 /* (2.6: then the engine's own values, P_X0..) */
+#define PE_ID(i) ((i) < 8u ? P_E0 + (i) : P_X0 - 8u + (i))
+static int16_t pe_last[NTRK][PE_N];
+static inline int32_t pe_was(const track_t *t, uint32_t id)
+{
+    return pe_last[(uint32_t)(t - trk) % NTRK][(id < P_X0 ? id - P_E0 : id - P_X0 + 8u) % PE_N];
+}
 static inline int pe_moved(const track_t *t, uint32_t id) { return t->p[id] != pe_was(t, id); }
 /* a ramp from a (the last block's value) to b over the block (|a|, |b - a| < 2^26): pe_rmp_next once a sample gives a,
  * then on to b by CTL. a == b: b every sample (bit for bit) */
@@ -82,10 +87,10 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #include "eng_supersaw.c"       /* (after 1.2.3) SUPERSAW: seven saws a voice */
 #include "eng_la.c"             /* (after 1.3, lot B) LA: an attack over a sustain */
 #include "eng_reed.c"           /* (after 1.3) REED: accordion, bandoneon, harmonica */
-#include "eng_blade.c"          /* (after 1.3) BLADE: two layers a voice */
 #if LNP_OBX
 #include "eng_obx.c"            /* (2.6) J-OBX: the J Edition's */
 #endif
+#include "eng_blade.c"          /* (after 1.3; 2.6: the J Edition's, shared) BLADE: two layers a voice */
 #if LNP_CUERPO
 #include "eng_cuerpo.c"         /* (2.1 prototype) CUERPO: a source that excites a ringing body (PHYS's modal bank) */
 #endif
@@ -100,6 +105,7 @@ typedef union {
 #if LNP_OBX
     obx_part_t obx;                      /* (2.6) J-OBX: the part's gains, glides, LFO, noise */
 #endif
+    c80_part_t c80;                      /* (2.6) shared/engines/je_c80.c: BLADE's glides, swells and ring modulator */
 #if LNP_CUERPO
     cb_part_t cuerpo;                    /* (2.1 prototype) eng_cuerpo.c: each voice's modes and exciter */
 #endif

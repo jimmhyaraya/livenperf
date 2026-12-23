@@ -769,8 +769,8 @@ static void engine_block(track_t *t)
             return;                                     /* (2.6) FM6: the new notes wait for the preset's patch
                                                          * (eng_fm6.c fm6_poll, main loop): not a note of the old */
         t->engine = t->eng_req % NENGINES;
-        for (i = 0; i < 8u; i++)                        /* (LIVEnPERF 2.2: the new engine starts from its own values) */
-            pe_last[(uint32_t)(t - trk) % NTRK][i] = t->p[P_E0 + i];
+        for (i = 0; i < PE_N; i++)                      /* (LIVEnPERF 2.2: the new engine starts from its own values) */
+            pe_last[(uint32_t)(t - trk) % NTRK][i] = t->p[PE_ID(i)];
         pm_last[(uint32_t)(t - trk) % NTRK][4] = t->p[P_VOICE], pm_last[(uint32_t)(t - trk) % NTRK][5] = t->p[P_FTYPE];
         pe_dip[(uint32_t)(t - trk) % NTRK] = 0;
         if (t->engine != ENGI_FM6)                      /* LIVEnPERF (Felucca #315): FM6's copy made again on return */
@@ -916,7 +916,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     uint32_t at_ph;                                     /* (2.0-A) the vibrato's phase this block, once per track */
 #endif
 #endif
-    int16_t pe_new[8];
+    int16_t pe_new[PE_N];
     int16_t *pl = pe_last[(uint32_t)(t - trk) % NTRK];   /* (LIVEnPERF 2.2) the engine's values as it rendered its last block */
     int16_t *pm = pm_last[(uint32_t)(t - trk) % NTRK], pc_new[2];
     uint8_t *dip = &pe_dip[(uint32_t)(t - trk) % NTRK];
@@ -925,8 +925,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         out[i] = 0;
     if (!pe_on[(uint32_t)(t - trk) % NTRK]) {   /* (LIVEnPERF 2.2: the part's first block: as it is) */
         pe_on[(uint32_t)(t - trk) % NTRK] = 1;
-        for (i = 0; i < 8u; i++)
-            pl[i] = t->p[P_E0 + i];
+        for (i = 0; i < PE_N; i++)
+            pl[i] = t->p[PE_ID(i)];
         for (i = 0; i < 4u; i++)
             pm[i] = t->p[PM_IDS[i]];
         pm[4] = t->p[P_VOICE], pm[5] = t->p[P_FTYPE];
@@ -941,15 +941,17 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             uint32_t sw = t->p[P_VOICE] != pm[4] || t->p[P_FTYPE] != pm[5];   /* (VOICE's mode, ANALOG's TYPE: too) */
             for (i = 0; i < 8u; i++)
                 sw |= e->edit[i].names && t->p[P_E0 + i] != pl[i];
+            for (i = 0; e->xedit && i < NPX; i++)       /* (2.6: the engine's own switches: SYNC, SLOPE...) */
+                sw |= e->xedit[i].names && t->p[P_X0 + i] != pl[8u + i];
             for (i = 0; sw && i < NVOICE; i++)
                 if (t->v[i].active && t->v[i].env_out)
                     *dip = PE_DIP;
         }
         if (*dip > 1u) {                                /* (the blocks out: every value as it was) */
             held = 1;
-            for (i = 0; i < 8u; i++) {
-                pe_new[i] = t->p[P_E0 + i];
-                t->p[P_E0 + i] = pl[i];
+            for (i = 0; i < PE_N; i++) {
+                pe_new[i] = t->p[PE_ID(i)];
+                t->p[PE_ID(i)] = pl[i];
             }
             pc_new[0] = t->p[P_VOICE], pc_new[1] = t->p[P_FTYPE];
             t->p[P_VOICE] = pm[4], t->p[P_FTYPE] = pm[5];
@@ -1119,14 +1121,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     }
     if (e->post && nr)                                  /* (LIVEnPERF 1.1) the DCO's chorus, the STRINGS' ensemble */
         e->post(t, out, n);
-    for (i = 0; i < 8u; i++)                            /* (LIVEnPERF 2.2: what this block rendered with) */
-        pl[i] = t->p[P_E0 + i];
+    for (i = 0; i < PE_N; i++)                          /* (LIVEnPERF 2.2: what this block rendered with) */
+        pl[i] = t->p[PE_ID(i)];
     for (i = 0; i < 4u; i++)
         pm[i] = t->p[PM_IDS[i]];
     pm[4] = t->p[P_VOICE], pm[5] = t->p[P_FTYPE];
     if (fade || held)
-        for (i = 0; i < 8u; i++)
-            t->p[P_E0 + i] = pe_new[i];
+        for (i = 0; i < (fade ? 8u : PE_N); i++)
+            t->p[PE_ID(i)] = pe_new[i];
     if (held)
         t->p[P_VOICE] = pc_new[0], t->p[P_FTYPE] = pc_new[1];
     if (fade)

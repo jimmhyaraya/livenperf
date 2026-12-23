@@ -401,9 +401,10 @@ static const uint8_t LNP_EG_COL[6][3] = {{40, 124, 255}, {255, 98, 26}, {30, 204
                                          {150, 60, 255}};   /* (+ RESET's violet) */
 /* the steps (S: 3 or 4) and the two values (T) */
 enum { LNP_EV_P4, LNP_EV_P3, LNP_EV_DTN, LNP_EV_RES, LNP_EV_FB, LNP_EV_BI, LNP_EV_SEMI, LNP_EV_ACC, LNP_EV_SAW,
-       LNP_EV_PLS, LNP_EV_SUB, LNP_EV_BARK, LNP_EV_ON };
+       LNP_EV_PLS, LNP_EV_SUB, LNP_EV_BARK, LNP_EV_ON, LNP_EV_CT };
 static const int8_t LNP_EV[][4] = {{0, 43, 85, 127}, {0, 64, 127}, {0, 8, 25, 64}, {0, 50, 90, 127}, {0, 2, 4, 7},
-                                   {0, 21, 42, 63}, {-12, 0, 12}, {20, 110}, {0, 110}, {0, 64}, {0, 80}, {0, 100}, {0, 1}};
+                                   {0, 21, 42, 63}, {-12, 0, 12}, {20, 110}, {0, 110}, {0, 64}, {0, 80}, {0, 100}, {0, 1},
+                                   {0, 7, 15, 30}};
 /* a group: engine, first pad (1..16, the spec's: 1-8 the top row = the hardware's slots 0-7), pads, kind, E1..E8,
  * colour; R its first value, T / S its values (LNP_EV) */
 #define ENGI_ANALOG 0u                                   /* (engines.c ENGINES[]: the ones core.h does not name) */
@@ -423,7 +424,7 @@ static const lnp_eg_t LNP_EG[] = {
     EG(ACID, 9, 2, R_, 1, LNP_EC_B, 0), EG(ACID, 11, 4, S_, 3, LNP_EC_O, LNP_EV_RES), EG(ACID, 15, 1, T_, 6, LNP_EC_A, LNP_EV_ACC),
     EG(ACID, 1, 4, S_, 5, LNP_EC_A, LNP_EV_P4), EG(ACID, 5, 4, S_, 4, LNP_EC_O, LNP_EV_P4),
     EG(BLADE, 9, 4, S_, 1, LNP_EC_C, LNP_EV_P4), EG(BLADE, 13, 3, S_, 5, LNP_EC_A, LNP_EV_P3),
-    EG(BLADE, 1, 4, S_, 4, LNP_EC_B, LNP_EV_P4), EG(BLADE, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
+    EG(BLADE, 1, 4, S_, 4, LNP_EC_B, LNP_EV_CT), EG(BLADE, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
     EG(CHIP, 9, 1, R_, 1, LNP_EC_B, 0), EG(CHIP, 10, 6, R_, 1, LNP_EC_B, 2),   /* (4BIT, 8BIT .. SIDHP: 4B/2, SIDNT the knob's) */
     EG(CHIP, 1, 8, R_, 2, LNP_EC_B, 0),                                       /* (SID: TRIO's first 8; the others: LOFI's 5) */
     EG(CLAV, 9, 4, R_, 1, LNP_EC_B, 0), EG(CLAV, 13, 3, R_, 2, LNP_EC_O, 0), EG(CLAV, 1, 4, S_, 4, LNP_EC_A, LNP_EV_P4),

@@ -416,7 +416,7 @@ int main(void)
             {ENGI_ANALOG, 9, 15, "WAVE", 6}, {ENGI_ANALOG, 1, 4, "DTN", 64}, {ENGI_ANALOG, 5, 8, "DRV", 127},
             {ENGI_ACID, 9, 10, "WAVE", 1}, {ENGI_ACID, 11, 14, "RES", 127}, {ENGI_ACID, 15, 15, "ACC", 110},
             {ENGI_ACID, 1, 4, "DEC", 127}, {ENGI_ACID, 5, 8, "ENVM", 127},
-            {ENGI_BLADE, 9, 12, "BAL", 127}, {ENGI_BLADE, 13, 15, "SLOW", 127}, {ENGI_BLADE, 1, 4, "DTUN", 127},
+            {ENGI_BLADE, 9, 12, "BAL", 127}, {ENGI_BLADE, 13, 15, "SLOW", 127}, {ENGI_BLADE, 1, 4, "DTUN", 30},
             {ENGI_BLADE, 5, 8, "TCH", 127},
             {ENGI_CHIP, 9, 9, "CHIP", 0}, {ENGI_CHIP, 10, 15, "CHIP", 7}, {ENGI_CHIP, 1, 8, "WAVE", 7},
             {ENGI_CLAV, 9, 12, "PICK", 3}, {ENGI_CLAV, 13, 15, "FILT", 2}, {ENGI_CLAV, 1, 4, "DEC", 127},
