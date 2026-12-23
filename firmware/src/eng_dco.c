@@ -252,29 +252,36 @@ static const char *const N_DCO_CH[] = {"OFF", "I", "II", "I+II"};
 static const char *const N_DCO_VCA[] = {"ENV", "GATE"};
 
 static const preset_t DCO_PRESETS[] = {
-    /* name, {WAVE, PWM, SUB, NOIS, HPF, CUT, RES, CHOR}, {A D S R} (sliders), fenv, mono (HPF: 0 boost, 1 flat; P_X0: KYBD,
-     * 64 where not said) */
-    {"DCO PAD", {2, 12, 40, 0, 1, 58, 10, 2}, {22, 33, 115, 30}, 7, 0, FX(0, 0, 0, 12), XP(P_LRATE + 1, 8, P_LD_SHP + 1, 40)},
-    {"DCO BASS", {2, 39, 100, 0, 0, 34, 30, 0}, {0, 12, 60, 4}, 25, 1, FX(0, 0, 0, 0), XP(P_X0 + 1, 40)},
-    {"DCO STRING", {0, 0, 0, 0, 2, 66, 0, 1}, {9, 33, 120, 24}, 4, 0, FX(0, 0, 0, 12), XP(P_X0 + 1, 90)},
-    {"DCO BRASS", {0, 0, 50, 0, 1, 44, 20, 1}, {3, 24, 90, 10}, 22, 0, FX(0, 0, 0, 5)},
-    {"DCO KEYS", {2, 63, 30, 0, 1, 50, 16, 3}, {0, 20, 60, 12}, 18, 0, FX(0, 0, 0, 5)},
+    /* (2.6: the J Edition's list for this engine, dry; a number 2.5 had keeps a sound of its job.) name, {WAVE, PWM, SUB, NOIS,
+     * HPF, CUT, RES, CHOR}, {A D S R} (sliders), fenv, mono (HPF: 0 boost, 1 flat) */
+    {"PULSE HAZE", {1, 0, 0, 0, 2, 70, 4, 3}, {74, 60, 118, 86}, 0, 0, FX(0, 0, 0, 0),
+     XP(P_LRATE + 1, 30, P_LD_SHP + 1, 46, P_LWAVE + 1, 1)},
+    {"NASAL BASS", {1, 108, 64, 0, 1, 44, 72, 0}, {0, 54, 40, 14}, 22, 0, FX(0, 0, 0, 0),
+     XP(P_TRANS + 1, -12)},
+    {"PALE AIR", {1, 70, 0, 26, 3, 62, 98, 1}, {84, 90, 96, 102}, 6, 0, FX(0, 0, 0, 0),
+     XP(P_LRATE + 1, 26, P_LD_FLT + 1, 10, P_LWAVE + 1, 1)},
+    {"HARD STAB", {2, 60, 120, 14, 2, 38, 66, 2}, {0, 40, 20, 26}, 40, 0, FX(0, 0, 0, 0)},
+    {"REED KEYS", {1, 104, 0, 0, 2, 40, 96, 2}, {0, 66, 28, 24}, 20, 0, FX(0, 0, 0, 0)},
     {"INIT", {0, 0, 0, 0, 1, 70, 10, 1}, {0, 20, 127, 6}, 0, 0, FX(0, 0, 0, 0)},
-    /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: more factory sounds; after INIT, so the stored numbers stay) */
-    {"CHORUS PAD", {0, 0, 40, 0, 1, 60, 10, 3}, {28, 33, 115, 34}, 7, 0, FX(0, 0, 0, 12)},
-    {"WARM STR", {2, 0, 0, 0, 2, 60, 0, 3}, {14, 33, 120, 26}, 4, 0, FX(0, 0, 0, 12), XP(P_X0 + 1, 80, P_LRATE + 1, 40, P_LD_SHP + 1, 30)},
-    {"HOUSE CHRD", {0, 0, 30, 0, 1, 80, 30, 2}, {0, 18, 40, 5}, 30, 0, FX(0, 0, 0, 5)},
-    {"PULSE LEAD", {1, 29, 40, 0, 1, 66, 30, 1}, {0, 14, 110, 7}, 15, 1, FX(0, 0, 7, 5), XP(P_X0 + 1, 90, P_GLIDE + 1, 58)},
-    {"PLUCK KEYS", {2, 63, 0, 0, 1, 56, 20, 1}, {0, 15, 30, 12}, 30, 0, FX(0, 0, 0, 5)},
-    {"SQUARE BAS", {1, 0, 100, 0, 0, 30, 20, 0}, {0, 12, 90, 4}, 20, 1, FX(0, 0, 0, 0), XP(P_X0 + 1, 40, P_TRANS + 1, -24)},
-    /* (2.6: the J Edition's list, the kinds this engine lacked) */
-    {"PIPE TONE", {1, 0, 127, 10, 2, 70, 0, 2}, {8, 0, 127, 16}, 0, 0, FX(0, 0, 0, 0), XP(P_X0 + 1, 110, P_TRANS + 1, 12)},
-    {"RAIN PLUCK", {1, 86, 0, 0, 2, 20, 92, 2}, {0, 42, 0, 52}, 38, 0, FX(0, 0, 0, 0), XP(P_X0 + 1, 100, P_TRANS + 1, 12)},
-    {"STATIC SEA", {3, 0, 40, 110, 1, 44, 104, 3}, {90, 96, 110, 108}, 10, 0, FX(0, 0, 0, 0),
-     XP(P_X0 + 1, 60, P_LRATE + 1, 12, P_LD_FLT + 1, 40, P_LWAVE + 1, 1)},
+    {"SLOW DAWN", {2, 34, 34, 0, 1, 22, 48, 2}, {98, 112, 84, 98}, 30, 0, FX(0, 0, 0, 0),
+     XP(P_LRATE + 1, 20, P_LD_FLT + 1, 6, P_LWAVE + 1, 1)},
+    {"PIPE TONE", {1, 0, 127, 10, 2, 70, 0, 2}, {8, 0, 127, 16}, 0, 0, FX(0, 0, 0, 0),
+     XP(P_TRANS + 1, 12)},
+    {"RAIN PLUCK", {1, 86, 0, 0, 2, 20, 92, 2}, {0, 42, 0, 52}, 38, 0, FX(0, 0, 0, 0),
+     XP(P_TRANS + 1, 12)},
     {"SONG LEAD", {2, 94, 0, 0, 2, 46, 82, 0}, {10, 74, 90, 30}, 18, 0, FX(0, 0, 0, 0),
-     XP(P_X0 + 1, 92, P_LRATE + 1, 76, P_LFADE + 1, 54, P_LD_PIT + 1, 11)},
+     XP(P_LRATE + 1, 76, P_LFADE + 1, 54, P_LD_PIT + 1, 11, P_LWAVE + 1, 1)},
+    {"DRY PLUCK", {2, 96, 30, 0, 1, 26, 20, 0}, {0, 46, 0, 38}, 38, 0, FX(0, 0, 0, 0)},
+    {"WOOD KEYS", {1, 92, 120, 0, 1, 22, 58, 1}, {0, 54, 0, 46}, 30, 0, FX(0, 0, 0, 0)},
+    {"STATIC SEA", {3, 0, 40, 110, 1, 44, 104, 3}, {90, 96, 110, 108}, 10, 0, FX(0, 0, 0, 0),
+     XP(P_LRATE + 1, 12, P_LD_FLT + 1, 40, P_LWAVE + 1, 1)},
+    {"OWL LEAD", {3, 0, 120, 5, 1, 44, 66, 1}, {22, 40, 120, 30}, 5, 0, FX(0, 0, 0, 0),
+     XP(P_LRATE + 1, 70, P_LFADE + 1, 60, P_LD_PIT + 1, 9, P_TRANS + 1, 12)},
 };
+static const int8_t DCO_XPRE[][2] = {               /* KYBD, VCA */
+    {76, 0}, {58, 0}, {100, 0}, {64, 0}, {104, 0}, {64, 0}, {64, 0}, {110, 0}, {100, 0}, {92, 0}, {70, 0}, {90, 0}, {60, 0}, {127, 0},
+};
+_Static_assert(sizeof DCO_XPRE / sizeof DCO_XPRE[0] == sizeof DCO_PRESETS / sizeof DCO_PRESETS[0], "a row a preset");
 enum { DCO_NX = 2 };                 /* how many P_X it has */
 static const param_desc_t DCO_X[DCO_NX] = {
     {"KYBD", F_PCT, 0, 127, 64, 0, 0},
@@ -304,5 +311,5 @@ static const engine_t ENG_DCO = {
     },
     DCO_PRESETS, sizeof(DCO_PRESETS) / sizeof(DCO_PRESETS[0]), 1, dco_note_on, dco_render,
     0x4E1F, {P_E5, P_E6, P_E7, P_REL}, JUNO_POLY, dco_amp, 0, dco_block, 0, 0, dco_spread, dco_post,
-    .xedit = DCO_X, .xn = DCO_NX, .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc,
+    .xedit = DCO_X, .xn = DCO_NX, .xpre = DCO_XPRE[0], .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc,
 };
