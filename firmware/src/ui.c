@@ -876,6 +876,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_ORGAN, ENGI_FISA, "TREM ORGAN"}, {BK_ORGAN, ENGI_FISA, "FUZZ ORGAN"}, {BK_ORGAN, ENGI_FISA, "SPY THEME"},
     {BK_ORGAN, ENGI_FISA, "TEX MEX"}, {BK_ORGAN, ENGI_FISA, "CARNIVAL"}, {BK_INIT, ENGI_FISA, "INIT"},
 #endif
+    /* (2.6) J-106's new ones */
+    {BK_STAB, ENGI_DCO, "SWELL BRAS"}, {BK_ORGAN, ENGI_DCO, "GATE ORGAN"}, {BK_PAD, ENGI_DCO, "CLOSE SWEP"},
+    {BK_PAD, ENGI_DCO, "WIND PAD"},
 #if LNP_CUERPO                                       /* (2.1 prototype) REZO, last: the entries before keep their places */
     {BK_PLUCK, ENGI_CUERPO, "SHORT HARP"}, {BK_PLUCK, ENGI_CUERPO, "PSALTERY"}, {BK_PAD, ENGI_CUERPO, "BOWED STR"},
     {BK_PAD, ENGI_CUERPO, "AEOLIAN"}, {BK_PLUCK, ENGI_CUERPO, "MARIMBA LO"}, {BK_LEAD, ENGI_CUERPO, "QUENA"},
