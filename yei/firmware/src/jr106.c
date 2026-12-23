@@ -1814,9 +1814,12 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
 
 static void jr_rgb(uint32_t c, uint32_t pct, uint8_t *q)   /* 0xRRGGBB at pct % */
 {
-    q[0] = (uint8_t)(((c >> 16) & 255u) * pct / 100u);
-    q[1] = (uint8_t)(((c >> 8) & 255u) * pct / 100u);
-    q[2] = (uint8_t)((c & 255u) * pct / 100u);
+    uint32_t i, v;
+    for (i = 0; i < 3u; i++) {                          /* (rounded, and a channel the colour has never 0 while lit: the hue
+                                                         * stays at a few percent) */
+        v = (c >> (16u - 8u * i)) & 255u;
+        q[i] = (uint8_t)(v && pct ? (v * pct + 50u) / 100u ? (v * pct + 50u) / 100u : 1u : 0u);
+    }
 }
 
 /* pad p's LED (0xRRGGBB, as sent; *lit its light, 0 dark .. 100): the synth's colour at the light its pad_lit gives
@@ -1853,6 +1856,8 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
         if (!pct) {                                     /* (0.7, Jim: a pad with a function, off: dim in its colour;
                                                          * one with none, a free pad: dark) */
             off = p != JR_PAD_TAP && jr_pad_def(pn, p)->name ? YEI_PAD_OFF : 10u;
+            if (off != 10u && settings_leds == LEDS_DIM_LO)
+                off = YEI_PAD_OFF_LO;
             c = off != 10u ? c : 0;
         }
         if (pct && yei_step_n)                          /* (.. an option of several: on, full, the synth's colour; which
@@ -2248,6 +2253,8 @@ static void jr_draw_bank(const yei_panel_t *pn)
     x = jr_draw_fbank(pn->band2);
     cv_text(9, 2, &AF_S, "KNOBS", ux_mix(pn->band2, JR_WHITE, 65));
     jr_lim_text(JR_LIM_X, 2, pn->band2);
+    if (pn->pad2 && !jr_patch && !jr_write)             /* (0.7, UX / JJ) which page of pads the pads are, on a knob page too */
+        cv_text_r(JR_FB_L - 8, 2, &AF_S, jr_pp2 ? "PADS 2" : "PADS 1", ux_mix(pn->band2, JR_WHITE, 65), pn->band2);
     {
         const aafont_t *pf = text_w(&AF_P, pgn) <= 100 ? &AF_P : &AF_J, *nf = &AF_J;
         int32_t xe = cv_text(9, 41 - (int32_t)pf->asc, pf, pgn, pc) + 6, xm = JR_FB_L - 6, nw;
@@ -2289,6 +2296,13 @@ static void jr_center_knobs(const yei_panel_t *pn)
     const yei_page_t *pg = &pn->pg[jr_page % YEI_NPG];
     char n[16], v[24];
     uint32_t k;
+    const yei_psec_t *ks = pn->ksec[jr_page % YEI_NPG];
+    int32_t JR_BAR_Y_ = JR_BAR_Y + (ks ? 14 : 0), JR_BAR_H_ = JR_BAR_H - (ks ? 14 : 0);   /* (the bars shorter under the names) */
+    for (; jr_cstrip && ks && ks->name; ks++) {         /* (0.7, UX / JJ) the sections' names over their bars, a line under each */
+        int32_t x0 = JR_BAR_X + ks->a * 28 - 6, x1 = JR_BAR_X + ks->b * 28 + 18;
+        cv_text_in((x0 + x1) / 2 - 40, JR_BAR_Y - 2 - (int32_t)AF_S_CAP_Y, 80, &AF_S, ks->name, pg->col, JR_BLACK);
+        cv_rect(x0, JR_BAR_Y + 9, x1 - x0, 1, pg->col);
+    }
     for (k = 0; jr_cstrip && k < 8u; k++) {
         const yei_knob_t *kn = jr_knob(k);
         int32_t x = JR_BAR_X + (int32_t)k * 28, nv, hgt, hot = k == jr_hot;
@@ -2297,12 +2311,12 @@ static void jr_center_knobs(const yei_panel_t *pn)
             continue;                                   /* (an empty knob: no bar) */
         nv = jr_kshow(k, n, v);
         c = kn->col ? kn->col : pg->col;
-        hgt = clamp(nv, 0, 100) * (JR_BAR_H - 1) / 100;
+        hgt = clamp(nv, 0, 100) * (JR_BAR_H_ - 1) / 100;
         if (hot)                                        /* the knob touched last: framed white, 1 px outside */
-            cv_rect(x - 1, JR_BAR_Y - 1, 14, JR_BAR_H + 2, JR_WHITE);
-        cv_rect(x, JR_BAR_Y, 12, JR_BAR_H, JR_TRACK);   /* the track, 12 px; the bar 8 px in it */
+            cv_rect(x - 1, JR_BAR_Y_ - 1, 14, JR_BAR_H_ + 2, JR_WHITE);
+        cv_rect(x, JR_BAR_Y_, 12, JR_BAR_H_, JR_TRACK);   /* the track, 12 px; the bar 8 px in it */
         if (kn->show == 2u || kn->show == 3u) {         /* signed: from the middle */
-            int32_t m = JR_BAR_Y + JR_BAR_H / 2, hh = (JR_BAR_H - 1) / 2;
+            int32_t m = JR_BAR_Y_ + JR_BAR_H_ / 2, hh = (JR_BAR_H_ - 1) / 2;
             cv_rect(x + 2, m, 8, 1, JR_GRAY);
             if (hgt >= hh)
                 cv_rect(x + 2, JR_BAR_B - hgt, 8, hgt - hh + 1, c);
@@ -2521,7 +2535,8 @@ static void jr_center_pads(const yei_panel_t *pn)
     }
     {                                                   /* (0.4, QA UI-05) SEQ: the synth's; (0.6, JJ) PLAY / REC: */
         int32_t x = cv_text(6, sy, &AF_S, "SEQ", JR_GRAY) + 4;   /* the synth before / after, both: J-FAV */
-        x = cv_text(x, sy, &AF_S, pn->seq_name[0] ? pn->seq_name[0] : "-", JR_WHITE) + 12;
+        x = cv_text(x, sy, &AF_S, (pn == &YEI_PFIVE && TSEL->p[P_FM4_LEVEL] < 8 ? "WHEEL" :   /* (J-PRO with WHEEL-MOD: SEQ is the wheel, yfive_seq) */
+                                         pn->seq_name[0] ? pn->seq_name[0] : "-"), JR_WHITE) + 12;
         x = cv_text(x, sy, &AF_S, "PLAY/REC", JR_GRAY) + 4;
         cv_text(x, sy, &AF_S, "SYNTH", JR_WHITE);
     }

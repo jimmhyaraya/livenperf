@@ -339,6 +339,9 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
     }
 }
 
+static const yei_psec_t YF_KS_MOD[] = {{"POLY-MOD", 0, 1}, {"LFO", 3, 3}, {"GLIDE", 7, 7}, {0}},
+                        YF_KS_OSC[] = {{"OSC A", 0, 1}, {"OSC B", 2, 4}, {"MIXER", 5, 7}, {0}},
+                        YF_KS_FLT[] = {{"FILTER", 0, 2}, {"FILTER ENV", 4, 7}, {0}};
 static uint32_t yfive_kparam(uint32_t id)
 {
     return id == YF_KFA ? PRO_FRQA : id == YF_KFB ? P_E2 : id == YF_KPWB ? PRO_PWB : P_COUNT;
@@ -379,7 +382,7 @@ const yei_panel_t YEI_PFIVE = {
     .pg = {
         {"MOD", YF_COL1, {{"ENV", "PM FILT ENV", P_E4, 0, 0}, {"B", "PM OSC B", PRO_PMB, 0, 0}, YF_NO,
                            {"FRQ", "LFO FREQ", P_LRATE, 0, YF_COLLFO}, YF_NO, YF_NO, YF_NO,
-                           {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
+                           {"TIM", "GLIDE", P_GLIDE, 0, 0}}},
         {"OSC", YF_COL0, {{"FRQ", "A FREQUENCY", YF_KFA, 0, 0}, {"PW", "A PULSE W", P_ED_FX, 4, 0},
                            {"FRQ", "B FREQUENCY", YF_KFB, 0, 0}, {"FIN", "B FINE", PRO_FINEB, 0, 0},
                            {"PW", "B PULSE W", YF_KPWB, 0, 0}, {"A", "OSC A", PRO_MIXA, 0, YF_COLLFO},
@@ -401,4 +404,5 @@ const yei_panel_t YEI_PFIVE = {
     .kshow = yfive_kshow,
     .kturn = yfive_kturn,
     .kparam = yfive_kparam,
+    .ksec = {YF_KS_MOD, YF_KS_OSC, YF_KS_FLT, 0},
 };

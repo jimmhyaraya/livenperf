@@ -43,7 +43,8 @@ typedef struct { const char *name; uint32_t col;                  /* pad LED col
 static uint8_t yei_step_n, yei_step_k;
 /* (0.7, Jim, 23-Dec) every synth's pads: one with no function dark; with one and off, this much of its colour, %
  * (20 .. 30; the LED is linear: to be set on the keyboard); on: full, the synth's colour, also an option of several */
-#define YEI_PAD_OFF 20u
+#define YEI_PAD_OFF 6u              /* (JJ, on the keyboard: 20 was far too bright; the LED is linear, the eye is not) */
+#define YEI_PAD_OFF_LO 3u           /* .. with MENU > LEDS at DIM LO */
 typedef struct yei_psec { const char *name; uint8_t a, b; } yei_psec_t;
 typedef struct yei_opt { const char *name; const char *o[5]; } yei_opt_t;
 typedef struct yei_panel {
@@ -86,7 +87,10 @@ typedef struct yei_panel {
     /* (0.7, UX) optional, 0 = none: the sections of the pads, their names over them on the PADS page (ended by a name
      * 0): pads a .. b of the page (0 .. 14, the second page's 16 .. 30, one row); with them a label is one line */
     const struct yei_psec *psec;
-    uint32_t (*kparam)(uint32_t id);   /* (QA Y70-08) an own knob's parameter for MIDI LEARN (P_COUNT: none) */
+    uint32_t (*kparam)(uint32_t id);
+    /* (0.7, UX / JJ) optional: the sections of each knob page, their names over the bars as over the pads (knobs a .. b,
+     * 0 .. 7; ended by a name 0); a page with none: 0 */
+    const struct yei_psec *ksec[YEI_NPG];   /* (QA Y70-08) an own knob's parameter for MIDI LEARN (P_COUNT: none) */
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
