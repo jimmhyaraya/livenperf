@@ -2,8 +2,8 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* PHASE, on screen J-CZ1 (LIVEnPERF 2.6): phase distortion, the engine shared with the J Edition
  * (shared/engines/je_cz1.c). Here: where its values are, its pages, its factory sounds, and what a USER sound of the
- * engine before it (a port of CrispyZebra's oscillator, Leo Kuroshita, up to 2.5.1) becomes. The preset names and the
- * EDIT pages are that engine's */
+ * engine before it (a port of CrispyZebra's oscillator, Leo Kuroshita, up to 2.5.1) becomes. The EDIT pages are
+ * that engine's */
 static const char *const N_PD_WAVE[] = {"SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"};
 static const char *const N_PD_WAVE2[] = {"-", "SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"};
 static int32_t pd_x[NPART][2][CTL];   /* a scratch pair a part (eng_bbd.c; the parts render on both cores at once) */
@@ -44,23 +44,25 @@ static uint8_t pe_dip[NTRK];
 
 static const preset_t PHASE_PRESETS[] = {
     /* name, {WAVE, WAVE2, DCW, ENV, DTN, LINE, SUB, FOLD}, {A D S R}, fenv, mono; the rest: PHASE_X, in this order */
-    {"PD BASS", {5, 0, 14, 110, 0, 0, 40, 0}, {0, 94, 80, 26}, 0, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 36, P_TRANS + 1, -24)},
-    {"SOFT KEYS", {0, 0, 16, 84, 2, 0, 0, 0}, {0, 106, 0, 60}, 0, 0, FX(0, 30, 0, 5)},
-    {"PD STRING", {0, 0, 115, 12, 12, 0, 0, 0}, {36, 100, 120, 80}, 0, 0, FX(0, 50, 0, 10), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 87)},
-    {"RESO PLUCK", {5, 0, 10, 117, 3, 0, 0, 0}, {0, 88, 0, 60}, 0, 0, FX(0, 0, 0, 5)},
-    {"PD BRASS", {0, 0, 49, 78, 12, 0, 0, 0}, {38, 96, 118, 72}, 0, 0, FX(0, 10, 0, 5)},
-    {"PD LEAD", {4, 0, 96, 26, 8, 0, 0, 0}, {4, 90, 115, 40}, 0, 1, FX(0, 10, 0, 5), XP(P_GLIDE + 1, 58, P_LD_PIT + 1, 1, P_LRATE + 1, 92, P_LFADE + 1, 96)},
-    {"PD PAD", {0, 4, 70, 20, 9, 0, 0, 0}, {64, 100, 118, 86}, 0, 0, FX(0, 50, 0, 12)},
-    {"PD RESO", {6, 0, 12, 90, 0, 0, 0, 0}, {0, 84, 60, 44}, 0, 0, FX(0, 10, 0, 5)},
-    {"FOLD BASS", {0, 0, 0, 40, 0, 0, 40, 50}, {0, 80, 80, 46}, 0, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
-    {"FOLD LEAD", {0, 0, 50, 52, 6, 0, 0, 80}, {2, 70, 110, 46}, 0, 1, FX(0, 10, 0, 5), XP(P_GLIDE + 1, 58)},
-    {"INIT", {0, 0, 60, 64, 0, 0, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
-    /* 2.6: five of the J Edition's, dry (its INIT is eng_init_pi's, by name) */
+    /* the J Edition's (its 0.6.5), dry but the chorus. 0 .. 9: a song may name them by number, so the sound of the same job
+     * as 2.5's there; 10 INIT, as it was; the others after it */
+    {"DIGI BASS", {5, 0, 14, 110, 0, 0, 0, 0}, {0, 94, 80, 30}, 0, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
+    {"PHASE EP", {0, 0, 16, 84, 2, 0, 0, 0}, {0, 106, 0, 64}, 0, 0, FX(0, 30, 0, 0)},
+    {"WIRE PAD", {4, 7, 80, 36, 7, 0, 0, 0}, {56, 96, 105, 84}, 0, 0, FX(0, 30, 0, 0), XP(P_TRANS + 1, 12)},
+    {"DIGI HARP", {2, 5, 60, 67, 0, 0, 0, 0}, {0, 102, 0, 88}, 0, 0, FX(0, 0, 0, 0), XP(P_TRANS + 1, 12)},
+    {"DIGI BRASS", {0, 0, 49, 78, 12, 0, 0, 0}, {38, 96, 118, 72}, 0, 0, FX(0, 0, 0, 0)},
+    {"HOLLOW LD", {1, 0, 100, 20, 6, 0, 0, 0}, {6, 90, 115, 50}, 0, 1, FX(0, 0, 0, 0), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 91, P_LFADE + 1, 98)},
+    {"PHASE PAD", {0, 4, 70, 20, 9, 0, 0, 0}, {80, 100, 118, 88}, 0, 0, FX(0, 60, 0, 0), XP(P_TRANS + 1, 12, P_LD_PIT + 1, 1, P_LRATE + 1, 88, P_LFADE + 1, 100)},
     {"ICE BELL", {0, 0, 10, 50, 0, 1, 0, 0}, {0, 110, 0, 100}, 0, 0, FX(0, 0, 0, 0)},
-    {"WIRE KEYS", {2, 0, 70, 57, 0, 0, 0, 0}, {0, 88, 0, 30}, 0, 0, FX(0, 0, 0, 0)},
+    {"BRITE KEYS", {1, 0, 40, 80, 5, 0, 0, 0}, {0, 100, 50, 60}, 0, 0, FX(0, 30, 0, 0)},
+    {"RESO LEAD", {5, 0, 36, 70, 5, 0, 0, 0}, {14, 90, 115, 50}, 0, 1, FX(0, 0, 0, 0), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 92, P_LFADE + 1, 98)},
+    {"INIT", {0, 0, 60, 64, 0, 0, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
     {"DIGI ORGAN", {3, 0, 64, 0, 0, 0, 0, 0}, {0, 127, 127, 24}, 0, 0, FX(0, 45, 0, 0)},
+    {"RESO PAD", {5, 0, 16, 100, 7, 0, 0, 0}, {70, 110, 110, 92}, 0, 0, FX(0, 40, 0, 0)},
     {"AIR PAD", {6, 0, 40, 24, 0, 2, 0, 0}, {66, 100, 110, 84}, 0, 0, FX(0, 50, 0, 0)},
     {"RESO SWEEP", {7, 0, 10, 117, 4, 0, 0, 0}, {0, 112, 70, 84}, 0, 0, FX(0, 0, 0, 0)},
+    {"METAL", {6, 5, 90, 30, 0, 1, 0, 0}, {0, 98, 0, 84}, 0, 0, FX(0, 0, 0, 0)},
+    {"WIRE KEYS", {2, 0, 70, 57, 0, 0, 0, 0}, {0, 88, 0, 30}, 0, 0, FX(0, 0, 0, 0)},
 };
 #define PX(w, p, l, k, own, a, d, s, r, l1d, l2d, l2t, kfa, pt, pa) \
     {w, p, l, k, 0, 0, 0, 0, a, d, s, r, (own) ? 0 : 127, l1d, 127, l2d, l2t, kfa, pt, pa}
@@ -68,22 +70,23 @@ enum { PHASE_NX = 20 };                 /* how many P_X it has */
 static const int8_t PHASE_X[NELEM(PHASE_PRESETS)][PHASE_NX] = {
     /* LINE 2 WAVE PITCH LEVEL KEY; the DCW envelope: its own (1), A D S R; DCW's share of line 1, of line 2; line 2's
      * fade; the DCA's key follow; the pitch envelope: time, height */
-    PX(1, 0, 110, 0, 1, 0, 72, 10, 40, 127, 70, 127, 0, 0, 0),        /* PD BASS */
-    PX(4, 12, 70, 4, 1, 0, 86, 0, 60, 127, 20, 74, 5, 0, 0),          /* SOFT KEYS */
-    PX(0, 0, 127, 0, 1, 30, 100, 100, 80, 127, 127, 127, 0, 0, 0),    /* PD STRING */
-    PX(1, 0, 90, 3, 1, 0, 64, 0, 60, 127, 60, 127, 5, 0, 0),          /* RESO PLUCK */
-    PX(0, 0, 127, 1, 1, 60, 100, 28, 80, 127, 127, 127, 0, 0, 0),    /* PD BRASS */
-    PX(0, 0, 127, 3, 1, 12, 90, 60, 60, 127, 127, 127, 0, 0, 0),      /* PD LEAD */
-    PX(0, 0, 127, 3, 1, 78, 100, 80, 90, 127, 127, 127, 0, 0, 0),     /* PD PAD */
-    PX(0, 0, 127, 2, 1, 0, 78, 20, 50, 127, 127, 127, 0, 0, 0),       /* PD RESO */
-    PX(0, 0, 127, 0, 0, 0, 0, 127, 0, 127, 127, 127, 0, 0, 0),        /* FOLD BASS */
-    PX(0, 0, 127, 0, 0, 0, 0, 127, 0, 127, 127, 127, 0, 0, 0),        /* FOLD LEAD */
-    PX(0, 0, 127, 0, 0, 0, 0, 127, 0, 127, 127, 127, 0, 0, 0),        /* INIT */
+    PX(1, 0, 110, 0, 1, 0, 72, 10, 40, 127, 70, 127, 0, 0, 0),        /* DIGI BASS */
+    PX(4, 12, 70, 4, 1, 0, 86, 0, 60, 127, 20, 74, 5, 0, 0),          /* PHASE EP */
+    PX(0, 0, 127, 3, 1, 66, 100, 60, 84, 127, 127, 127, 0, 0, 0),     /* WIRE PAD */
+    PX(0, 12, 60, 4, 1, 0, 80, 0, 70, 127, 127, 90, 5, 0, 0),         /* DIGI HARP */
+    PX(0, 0, 127, 1, 1, 60, 100, 28, 80, 127, 127, 127, 0, 0, 0),     /* DIGI BRASS */
+    PX(0, 0, 127, 3, 1, 10, 88, 70, 60, 127, 127, 127, 0, 0, 0),      /* HOLLOW LD */
+    PX(0, 0, 127, 3, 1, 92, 100, 80, 90, 127, 127, 127, 0, 0, 0),     /* PHASE PAD */
     PX(1, 22, 127, 3, 1, 0, 96, 0, 90, 127, 40, 127, 4, 0, 0),        /* ICE BELL */
-    PX(5, 0, 100, 3, 1, 0, 70, 30, 30, 127, 127, 127, 4, 0, 0),       /* WIRE KEYS */
+    PX(0, 0, 127, 4, 1, 0, 78, 30, 60, 127, 127, 127, 4, 0, 0),       /* BRITE KEYS */
+    PX(1, 0, 70, 3, 1, 24, 88, 40, 60, 127, 80, 127, 0, 0, 0),        /* RESO LEAD */
+    PX(0, 0, 127, 0, 0, 0, 0, 127, 0, 127, 127, 127, 0, 0, 0),        /* INIT */
     PX(4, 7, 60, 0, 0, 0, 0, 127, 0, 127, 20, 127, 0, 0, 0),          /* DIGI ORGAN */
+    PX(1, 0, 100, 2, 1, 104, 110, 35, 96, 127, 90, 127, 0, 0, 0),     /* RESO PAD */
     PX(7, 0, 110, 0, 1, 76, 100, 60, 84, 127, 127, 127, 0, 0, 0),     /* AIR PAD */
     PX(0, 0, 127, 2, 1, 0, 108, 0, 84, 127, 127, 127, 0, 0, 0),       /* RESO SWEEP */
+    PX(8, 17, 127, 0, 1, 0, 96, 30, 80, 127, 127, 127, 3, 0, 0),      /* METAL */
+    PX(5, 0, 100, 3, 1, 0, 70, 30, 30, 127, 127, 127, 4, 0, 0),       /* WIRE KEYS */
 };
 #undef PX
 
