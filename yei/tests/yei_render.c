@@ -2230,6 +2230,7 @@ int main(int argc, char **argv)
                 memcpy(s0, host_screen, sizeof s0);
                 jr_pad(q);
                 ui_draw();
+                if (!memcmp(s0, host_screen, sizeof s0)) printf("yei: pads page not redrawn: %s\n", pn->logo);
                 redraw = redraw && memcmp(s0, host_screen, sizeof s0);
                 jr_pad(q);
             }

@@ -64,10 +64,11 @@ typedef struct yei_panel {
      * that are the synth's alone, param YEI_K_OWN ..: s detents turned */
     int  (*kshow)(const track_t *t, uint32_t param, char *v);
     void (*kturn)(track_t *t, uint32_t param, int32_t s);
-    /* (0.6.10, JJ) a pad with 2, 3 or 4 options ([0] [1] [2]): the colours of all but the last, which is the pad's own,
-     * 0xRRGGBB, every one at full light: shades of the synth's colour, not steps of its light. None (0): the steps of
+    /* (0.6.10, JJ) a pad with 2, 3 or 4 options ([0] [1] [2]): the colour of each, the first the coldest, the last
+     * the warmest, 0xRRGGBB, every one at full light: shades of the synth's colour, not steps of its light (the pad's own
+     * colour: the on / off switches'). None (0): the steps of
      * light, as up to 0.6.9 (YEI_STEP_L) */
-    uint32_t tint[3][3];
+    uint32_t tint[3][4];
     /* (0.6.10, JJ) optional, 0 = none: pad i's label on the PADS page as it stands now (the option chosen: "LFO SAW"); 0
      * from it: the table's */
     const char *(*pad_label)(int i);

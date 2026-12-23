@@ -176,7 +176,7 @@ static int yfive_lit(int p)
     const track_t *t = TSEL;
     switch (p) {
     case 0: case 1: case 2: return (int)(yf_dst(t) >> p & 1u);
-    case 3: return ypn_step(yf_lw(t) % 3u, 3);
+    case 3: return yf_lw(t) < 3u ? ypn_step(yf_lw(t), 3) : 1;   /* (a sound of before, SINE or S&H: the pad's own colour, its name on the screen) */
     case 4: return ypn_off_step(yf_wmf(t), 4);
     case 5: return ypn_off_step(yf_wmp(t), 3);
     case 6: return t->p[PRO_WM] < 8 && (t->p[PRO_WM] & 4);
@@ -293,7 +293,7 @@ static const char *yfive_label(int p)
     static const char *const LW[4] = {"LFO SAW", "LFO TRI", "LFO SQR", 0}, *const WF[4] = {0, "FRQ A", "FRQ B", "FRQ A+B"},
                       *const WP[3] = {0, "PW A", "PW A+B"};
     const track_t *t = TSEL;
-    return p == 3 ? LW[yf_lw(t)] : p == 4 ? WF[yf_wmf(t)] : p == 5 ? WP[yf_wmp(t)] : 0;
+    return p == 3 ? (yf_lw(t) < 3u ? LW[yf_lw(t)] : t->p[P_LWAVE] == 4 ? "LFO S&H" : "LFO SIN") : p == 4 ? WF[yf_wmf(t)] : p == 5 ? WP[yf_wmp(t)] : 0;
 }
 static ypn_hold_t yf_seq;
 static void yfive_seq(int which, int held)
@@ -305,7 +305,7 @@ static void yfive_seq(int which, int held)
 
 #define YF_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PFIVE = {
-    .tint = {{0xFF8800}, {0xFF5E00, 0xFF9500}, {0xFF4700, 0xFF6F00, 0xFF9F00}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
+    .tint = {{0xD1EB00, 0xFF8E00}, {0xD1EB00, 0xFFD900, 0xFF8E00}, {0xD1EB00, 0xF0DF00, 0xFFBE00, 0xFF8E00}},   /* (0.6.10, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_POLYMOD,
     .logo = "J-PRO",
     .model = "PRO",

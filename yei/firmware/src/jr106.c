@@ -1821,8 +1821,8 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
         pct = p == JR_PAD_TAP ? 1u : pn->pad_lit ? (uint32_t)pn->pad_lit((int)p) : 0u;
         if (!pct)
             c = 0;
-        if (pct > 1u && pct < 100u && yei_step_n >= 2u && yei_step_n <= 4u && yei_step_k + 1u < yei_step_n &&
-            pn->tint[yei_step_n - 2u][yei_step_k])     /* (0.6.10, JJ) an option that is not the last: its shade, full */
+        if (pct && yei_step_n >= 2u && yei_step_n <= 4u && yei_step_k < yei_step_n &&
+            pn->tint[yei_step_n - 2u][yei_step_k])     /* (0.6.10, JJ) an option of several: its shade, cold to warm, full */
             c = pn->tint[yei_step_n - 2u][yei_step_k], pct = 100u;
     }
     *lit = pct == 1u || pct > 100u ? 100u : pct;

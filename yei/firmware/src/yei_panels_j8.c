@@ -166,7 +166,7 @@ static void yj8_seq(int which, int held)
 /* (0.6.10, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t yj8_opt[] = {{"RANGE", {"RNG 16'", "RNG 8'", "RNG 4'", "RNG 2'"}}, {"KEY FOLLOW", {"KEY 33", "KEY 67", "KEY 100", "KEY 120"}}, {"V1 WAVE", {"V1 TRI", "V1 SAW", "V1 PLS", "V1 SQR"}}, {"V2 WAVE", {"V2 SIN", "V2 SAW", "V2 PLS", "V2 NOI"}}, {"V2 MODE", {"V2 NRM", "V2 SYN", "V2 LOW"}}, {"MOD DEST", {"MOD 1+2", "MOD V1", "MOD V2"}}, {"PW MODE", {"PW MAN", "PW LFO", "PW E1"}}, {"24 DB", {"12 DB", "24 DB"}}, {"VCF ENV", {"VCF E2", "VCF E1", "VCF E1-", "VCF E2-"}}, {"VCF LFO", {"VLFO 1", "VLFO 2", "VLFO 3", "VLFO 4"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO DLY", {"DLY .25", "DLY 1S", "DLY 2.5"}}, {"ASSIGN", {"POLY", "UNI", "SOLO"}}, {"GLIDE", {"GLID FAST", "GLID MID", "GLID SLO"}}, {0}};
 const yei_panel_t YEI_PJ8 = {
-    .tint = {{0xFF8E50}, {0xFFBE50, 0xFF8150}, {0xFFE250, 0xFFA950, 0xFF7850}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
+    .tint = {{0xFF5080, 0xFF8150}, {0xFF5080, 0xFF5050, 0xFF8150}, {0xFF5080, 0xFF505F, 0xFF5F50, 0xFF8150}},   /* (0.6.10, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = yj8_opt,
     .engi = ENGI_JU8,
     .logo = "J-8",

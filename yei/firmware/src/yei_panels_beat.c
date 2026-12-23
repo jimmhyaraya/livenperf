@@ -66,7 +66,7 @@ static int ybeat_lit(int p)
     if (p == 2)
         return ypn_live(&yr_long);
     if (p >= 3 && p <= 14)                       /* a drum: always lit (the middle), full for a moment on its hit */
-        return (yr_hit_on >> (p - 3) & 1u) && fm1_ms - yr_hit_ms[p - 3] < YR_FLASH_MS ? 1 : ypn_step(1, 3);
+        return (yr_hit_on >> (p - 3) & 1u) && fm1_ms - yr_hit_ms[p - 3] < YR_FLASH_MS ? 1 : 26;   /* (a step of light, not an option: no shade) */
     return 0;
 }
 
@@ -78,7 +78,7 @@ static void ybeat_seq(int which, int held)
 }
 
 const yei_panel_t YEI_PBEAT = {
-    .tint = {{0xE22DC1}, {0xCE2DE6, 0xE72DB7}, {0xC02DFF, 0xD62DD6, 0xEC2DB0}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
+    .tint = {{0xD22DB9, 0xFF2E5C}, {0xD22DB9, 0xFF2D8C, 0xFF2E5C}, {0xD22DB9, 0xF02D9B, 0xFF2D7B, 0xFF2E5C}},   /* (0.6.10, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_DRUM,
     .logo = "J-BEAT",
     .model = "BEAT",

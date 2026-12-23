@@ -131,7 +131,7 @@ static void ymono_seq(int which, int held)
 /* (0.6.10, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t ym_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"VOICE", {"POLY", "MON", "LEG"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {"OSC 2 INT", {"2 UNI", "2 +7", "2 +12", "2 -12"}}, {"OSC 3 INT", {"3 -12", "3 UNI", "3 +7", "3 +12"}}, {"OSC3 WAVE", {"3 SAW", "3 TRI", "3 SQR", "3 PLS"}}, {"TRACK", {"TRK 1/3", "TRK 2/3", "TRK FULL"}}, {0}};
 const yei_panel_t YEI_PMONO = {
-    .tint = {{0x5AFF35}, {0x98FF15, 0x49FF3E}, {0xC0FF00, 0x7DFF23, 0x3CFF45}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
+    .tint = {{0x00FFA4, 0x5AFF35}, {0x00FFA4, 0x00FF64, 0x5AFF35}, {0x00FFA4, 0x00FF78, 0x1DFF55, 0x5AFF35}},   /* (0.6.10, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = ym_opt,
     .engi = ENGI_LADDER,
     .logo = "J-MINI",

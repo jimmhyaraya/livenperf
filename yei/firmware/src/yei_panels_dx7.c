@@ -118,7 +118,7 @@ static void ydx_seq(int which, int held)
 /* (0.6.10, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t ydx_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"VOICE", {"POLY", "MON", "UNI"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {"MOD TIME", {"MOD SHRT", "MOD NRM", "MOD LNG"}}, {0}};
 const yei_panel_t YEI_PDX7 = {
-    .tint = {{0x00CFD0}, {0x00B2ED, 0x00D8C7}, {0x00A0FF, 0x00BEE1, 0x00DEC1}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
+    .tint = {{0x00D9C6, 0x24FF63}, {0x00D9C6, 0x00FFA0, 0x24FF63}, {0x00D9C6, 0x00F2AD, 0x0DFF8B, 0x24FF63}},   /* (0.6.10, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = ydx_opt,
     .engi = ENGI_FM6,
     .logo = "J-DX7",
