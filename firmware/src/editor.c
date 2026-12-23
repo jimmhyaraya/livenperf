@@ -861,7 +861,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         if (na < 2u || a[0] >= NENGINES)
             return;
         {
-            uint32_t e = a[0], p = a[1];
+            uint32_t e = a[0], p = ENGINES[e]->npresets ? a[1] % ENGINES[e]->npresets : 0u;
             org_fac_live(&e, &p);                          /* (2.6: J-B3's 9..15 are J-FISA's) */
             if (e != TSEL->eng_req)
                 set_engine(e);
