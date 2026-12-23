@@ -159,8 +159,8 @@ static inline int32_t ju8_satq(uint32_t q)
     const int32_t *a;
     if (__builtin_expect(q >= 16u << 24, 0))        /* past +-8 */
         return (int32_t)(q - JU8_OFF) < 0 ? -JU8_SAT_LIM : JU8_SAT_LIM;
-    a = JU8_SATF + (q >> 19);
-    return (int32_t)q - a[0] - (((a[1] - a[0]) * (int32_t)((q >> 7) & 4095u)) >> 12);
+    a = JU8_SATF[q >> 19];
+    return (int32_t)q - a[0] - ((a[1] * (int32_t)((q >> 7) & 4095u)) >> 12);
 }
 /* 2^(x / 2^16), x in 0..65535: 1.0 = 2^30 (the hosts' table of 1024 steps, FM6_EXP2, holds it less 1.0) */
 #define JU8_2X(k) ((1u << 30) + FM6_EXP2[k])
