@@ -238,7 +238,10 @@ static inline int64_t juno_div24(uint32_t n, uint32_t d)
  * s = 2y - s; g1 Q24 (64-bit products: the cutoff keeps its precision down to 20 Hz). Rounded with dither: at a low
  * cutoff a fixed rounding swallowed small signals and the self-oscillation never started; with dither the mean is
  * exact */
-#define JSTAGE(x, st, y, d) do { int32_t vv_ = (int32_t)(((int64_t)((x) - (st)) * g1 + (int64_t)(d)) >> 24); \
+/* a x k / 2^24 (k Q24, below 1; |a| < 2^30) as the high word of one 32 x 32 multiply, kh = k << 7. The dither's bits below
+ * the product's (its low 8 are 0) carry nothing: d, 32 bits, needs no mask */
+#define JHI(a, kh) ((int32_t)(((int64_t)(2 * (a)) * (kh)) >> 32))
+#define JSTAGE(x, st, y, d) do { int32_t vv_ = (int32_t)(((int64_t)(2 * ((x) - (st))) * g1h + (int64_t)(uint32_t)(d)) >> 32); \
                                  (y) = vv_ + (st); (st) = (y) + vv_; } while (0)
 
 /* osc_saw, its band-limited edge asked for only there (one comparison, not two) */
@@ -273,6 +276,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t cut = c0 + (((c1 - c0) * (cs & 255)) >> 8);
     int32_t k, kfb, ikfb, ha, nl;
     int64_t gq, g1, g2, G, inv;
+    int32_t g1h, gmh, invh;
     uint32_t ci;
     /* PWM: MAN = the slider (PWM, and the Juno-60's ENV through P_ED_SHP); LFO (P_LD_SHP): from 50 % up to the slider,
      * one way only, as the 106 (P_LD_SHP = half the slider; PWM plays no part) */
@@ -314,6 +318,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     g2 = (g1 * g1) >> 24;
     G = (g2 * g2) >> 24;                               /* g1^4 */
     inv = 0xFFFFFFFFu / (uint32_t)(65536 + ((k * G) >> 20));   /* 1 / (1 + k G), Q16 (k G: Q24 -> Q16) */
+    g1h = (int32_t)g1 << 7, gmh = (int32_t)((1 << 24) - g1) << 7, invh = (int32_t)inv << 15;   /* (JHI's; g1 > 0, inv < 2^16) */
     /* the BA662's feedback: weakly driven through the 100K:1.5K divider; kFbScale = 4.2 x clamp(k - 2.5, 0.3, 1) */
     kfb = (clamp(k - 10240, 1229, 4096) * 17203) >> 12;   /* Q12 */
     ikfb = (int32_t)((1u << 24) / (uint32_t)kfb);      /* 1 / kFbScale, Q12 */
@@ -357,17 +362,20 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         x = (x * JKR_IN) >> 10;   /* the KR's units, Q18 (|x| < 270000: fits) */
         x += (((int32_t)(dth >> 16) - 32768) * nl) >> 15;   /* the filter's noise (nl) */
         /* the cascade's output with no input (the zero-delay predictor), with the last stage's (1 - g1) */
-        S = s3 + (int32_t)((g1 * (s2 + (int32_t)((g1 * (s1 + (int32_t)((g1 * s0) >> 24))) >> 24))) >> 24);
-        S = (int32_t)(((int64_t)S * ((1 << 24) - g1)) >> 24);
+        S = s1 + JHI(s0, g1h);
+        S = s2 + JHI(S, g1h);
+        S = s3 + JHI(S, g1h);
+        S = JHI(S, gmh);
         /* the BA662: the input (at +IN) and the filter's output (at -IN) share the differential pair, its tanh */
         d = clamp((((x >> 3) * JKR_RATIO) >> 12) - S, -960000, 960000);
         o = (softclip(((d >> 3) * kfb) >> 12) * ikfb) >> 9;   /* (the tanh in Q15, its output back in Q18) */
         /* the filter's input node: the direct path plus the resonance's OTA current, solved with no delay */
-        u = (int32_t)(((int64_t)((((x >> 3) * JKR_DIRECT) >> 12) + ((k * (o >> 3)) >> 9)) * inv) >> 16);
-        JSTAGE(u, s0, y0, dth & 0xFFFFFFu);
-        JSTAGE(y0, s1, y1, (dth >> 2) & 0xFFFFFFu);
-        JSTAGE(y1, s2, y2, (dth >> 4) & 0xFFFFFFu);
-        JSTAGE(y2, s3, y3, (dth >> 8) & 0xFFFFFFu);
+        u = (((x >> 3) * JKR_DIRECT) >> 12) + ((k * (o >> 3)) >> 9);
+        u = JHI(u, invh);
+        JSTAGE(u, s0, y0, dth << 8);
+        JSTAGE(y0, s1, y1, dth << 6);
+        JSTAGE(y1, s2, y2, dth << 4);
+        JSTAGE(y2, s3, y3, dth);
         y = ((y3 >> 3) * (JKR_OUT >> 2)) >> 10;        /* Q18 to our units (>> 3, >> 2 first: fits) */
         if (ha) {                                      /* the 106's HPF */
             /* (the step's remainder kept: a rounded one-pole this slow stopped moving under |y - hl| < 119, a dead
@@ -396,6 +404,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     *nfp = nf;
 }
 #undef JSTAGE
+#undef JHI
 #undef JSAW
 
 /* VCA (JUNO_VCA: 0 ENV, 1 GATE): in GATE the level follows the key, the

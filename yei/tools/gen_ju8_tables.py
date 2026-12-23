@@ -50,10 +50,13 @@ def main(out):
     L.append("#define JU8_SAT_LIM %d   /* tanh(4.5) / 0.5625, Q24: past d = +-8 */" % q(math.tanh(8 * DRV) / DRV, 24))
     satf = [q((-8 + i / 32.0) - math.tanh((-8 + i / 32.0) * DRV) / DRV, 24) for i in range(514)]
     assert satf[256] == 0 and max(abs(b - a) for a, b in zip(satf, satf[1:])) * 4095 < 1 << 31
+    L += ["#if JE_TAB_RAM                                 /* a host short of flash: in RAM, filled by it before the first block, to the bit */",
+          "static int32_t JU8_SATF[512][2] __attribute__((section(\".pool\")));", "#else"]
     L.append("static const int32_t JU8_SATF[512][2] = {          /* {the value + 8.0 (ju8_satq), the step to the next} */")
     pairs = ["{%d, %d}" % (a + (8 << 24), b - a) for a, b in zip(satf[:512], satf[1:])]
     L += ["    " + ", ".join(pairs[i:i + 4]) + "," for i in range(0, 512, 4)]
-    L.append("};\n")
+    L.append("};")
+    L.append("#endif\n")
     g_l0, g_step = 2, 16
     g_n = int(math.ceil((math.log2(0.46 * FS) - g_l0) * g_step)) + 2
     gt = []
