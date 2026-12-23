@@ -31,6 +31,9 @@
 #define J8_E1S P_X10
 #define J8_E1R P_X11
 #define J8_DEST P_LD_SHP                            /* LFO DEST's third knob: VCO */
+#ifndef JU8_POLY
+#define JU8_POLY 8                                  /* its voices, as the original (a board that cannot: fewer) */
+#endif
 #define JU8_MEM(t) eng_arena_of(t, ENGI_JU8)
 #define JU8_LFO_PIT(p) clamp((p)[P_LD_PIT] * 2, -127, 127)
 #define JU8_ENV_PIT(p) clamp((p)[P_ED_PIT] * 2, -127, 127)
@@ -119,7 +122,7 @@ static const engine_t ENG_JU8 = {
     .render = ju8_render,
     .color = 0xFA8A,
     .macro = {P_E0, P_E1, P_E2, P_REL},
-    .poly = 8,
+    .poly = JU8_POLY,
     .amp = ju8_amp,
     .desc = ju8_desc,
     .block = ju8_block,

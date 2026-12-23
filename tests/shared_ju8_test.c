@@ -2,8 +2,9 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF 2.6: J-8 (shared/engines/je_j8.c, firmware/src/eng_ju8.c) on the host:
  *   1. the same values render the same samples here and in the J Edition: REF[] below, made by this file built against its
- *      sources (JU8_GEN). Exact (a hash) where only the engine makes the sound; a case with a vibrato or a pitch envelope by
- *      its level curve (voice.c's own pitch modulation is taken off to 1/4096 semitone: a fraction of a cent, not a bit);
+ *      sources (JU8_GEN). Every case was the same samples (a hash) as ported, then the shared engine was made lighter: cases 2, 4
+ *      and 6 still are; the others by their level curve (the HPF at 0, 6 Hz, is not run when nothing brings DC; the cross
+ *      modulation's product rounds elsewhere; voice.c's own pitch modulation is taken off to a fraction of a cent);
  *   2. every factory sound and random values over their whole range: the level bounded, no DC, nothing stuck;
  *   3. no click: a knob moved, a switch, a note played again on a sounding voice;
  *   4. a USER sound stored and loaded: the same values; every factory sound in its range;
@@ -156,8 +157,8 @@ static void test_ref(void)
             uint32_t d = sp[i] > REF[k].span[i] ? sp[i] - REF[k].span[i] : REF[k].span[i] - sp[i], r = d * 1000u / (REF[k].span[i] + 100u);
             worst = r > worst ? r : worst;
         }
-        if (C[k].vlfo || C[k].venv)
-            CHECK(worst < 30u, "case %u: the J Edition's level curve within 3 %% (%u.%u %%)", k, worst / 10u, worst % 10u);
+        if (!((0x54u >> k) & 1u))
+            CHECK(worst < 15u, "case %u: the J Edition's level curve within 1.5 %% (%u.%u %%)", k, worst / 10u, worst % 10u);
         else
             CHECK(h == REF[k].hash, "case %u: the J Edition's samples (%08X, %08X; level %u.%u %% off)", k, h, REF[k].hash,
                   worst / 10u, worst % 10u);

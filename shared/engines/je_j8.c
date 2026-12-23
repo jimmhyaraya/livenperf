@@ -28,7 +28,8 @@
  * CPU (the same filter, the same curves): the OTA's drive (0.5625) is folded into the tanh table, kept as what the
  * tanh takes off (32-bit interpolation, a small signal untouched); the feedback's three factors are two, computed once
  * a block; every product is the high word of a 32 x 32 multiply (coefficients Q31 / Q30); a VCO the mixer has shut and
- * the feedback's sum at RES 0 are not computed. A voice costs about what JUNO's heaviest does
+ * the feedback's sum at RES 0 are not computed. (Shared, 2026-12-23: the VCOs, the HPF and the VCF each in
+ * their own loop, the HPF left out at 0 with nothing for it to do: an eighth less, the same sound.) A voice costs about what JUNO's heaviest does
  * (the J Edition's tests), so the eight of the original fit. The knobs are smoothed (ju8_block) and the SLOPE switch
  * crosses its two taps over 3 ms: nothing clicks on a sounding note.
  *
@@ -97,6 +98,7 @@ typedef struct {                                    /* a voice */
     int16_t a0, l0, e2;                             /* ENV-2's attack: the level it started from (shaped, the ADSR's), its
                                                      * last value (ju8_amp), Q15 */
     uint8_t st1, fresh;                             /* ENV-1's stage: 0 attack, 1 decay / sustain, 2 release */
+    uint8_t hpon;                                   /* the HPF runs (since its note's start, or since it was needed) */
 } ju8_voice_t;
 typedef struct {                                    /* a part */
     ju8_voice_t v[NVOICE];
@@ -147,16 +149,15 @@ static inline int32_t ju8_sat(int32_t d)
     a = JU8_SATF[i];
     return d - a - (((JU8_SATF[i + 1u] - a) * (int32_t)((q >> 7) & 4095u)) >> 12);
 }
-/* 2^x for x in octaves Q16 -> Q16 (saturates) */
-static inline uint32_t ju8_exp2(int32_t x)
+/* inc x 2^x, x in octaves Q16 (cross modulation: under +-8), at most JU8_MAXINC */
+static inline __attribute__((always_inline)) uint32_t ju8_inc_mul(uint32_t inc, int32_t x)
 {
-    int32_t n = x >> 16;
-    uint32_t fr = (uint32_t)x & 0xFFFFu, i = fr >> 10, a = JU8_EXP2[i], v = a + (((JU8_EXP2[i + 1u] - a) * (fr & 1023u)) >> 10);
-    if (n >= 14)
-        return 0x7FFFFFFFu;
-    if (n >= 0)
-        return v << n;
-    return n <= -31 ? 0u : v >> -n;
+    int32_t n = (x >> 16) + 1;
+    uint32_t i = ((uint32_t)x >> 10) & 63u, a = JU8_EXP2[i], v = a + (((JU8_EXP2[i + 1u] - a) * ((uint32_t)x & 1023u)) >> 10);
+    v = (uint32_t)(((uint64_t)inc * (v << 15)) >> 32);          /* (half of it) */
+    if (n <= 0)
+        return v >> -n;
+    return v > JU8_MAXINC >> n ? JU8_MAXINC : v << n;
 }
 /* the phase increment of 440 Hz x 2^o (o octaves Q16) */
 static inline uint32_t ju8_inc(int32_t o)
@@ -246,6 +247,38 @@ static __attribute__((noinline)) int32_t ju8_wave_raw(int w, uint32_t ph, uint32
         return ju8_saw_plain(ph - pw) - ju8_saw_plain(ph);
     default:
         return ju8_sine(ph);
+    }
+}
+
+/* a VCO by itself (no cross modulation, no sync): n samples added to x at the mixer's gain (Q30), a loop a wave; its phase
+ * kept; -> its last sample. pw: the pulse's (dp: a sample's step) */
+static inline __attribute__((always_inline)) int32_t ju8_osc_loop(int w, uint32_t *php, uint32_t inc, uint32_t di, uint32_t pw, uint32_t dp,
+                                                                  int32_t g, int32_t *x, uint32_t n)
+{
+    uint32_t ph = *php;
+    int32_t y = 0, *e = x + n;
+    while (x < e) {
+        inc += di, ph += inc;
+        if (w == J8W_PULSE)
+            pw += dp;
+        y = ju8_wave(w, ph, inc, pw);
+        *x++ += ju8_mulh(y * 4, g);
+    }
+    *php = ph;
+    return y;
+}
+static __attribute__((noinline)) int32_t ju8_osc(int w, uint32_t *ph, uint32_t inc, uint32_t di, uint32_t pw, uint32_t dp, int32_t g,
+                                                 int32_t *x, uint32_t n)
+{
+    switch (w) {
+    case J8W_TRI:
+        return ju8_osc_loop(J8W_TRI, ph, inc, di, 0, 0, g, x, n);
+    case J8W_SAW:
+        return ju8_osc_loop(J8W_SAW, ph, inc, di, 0, 0, g, x, n);
+    case J8W_PULSE:
+        return ju8_osc_loop(J8W_PULSE, ph, inc, di, pw, dp, g, x, n);
+    default:
+        return ju8_osc_loop(J8W_SINE, ph, inc, di, 0, 0, g, x, n);
     }
 }
 
@@ -494,7 +527,7 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     pwNew = (uint32_t)clamp(32768 - pwv - (((JU8_SHAPE(t, m, lfo) - (64 << 8)) * 29) >> 4), 3277, 62259) << 16;
 
     if (s->fresh) {                                 /* a voice starting from silence: no ramp from old values */
-        s->fresh = 0;
+        s->fresh = 0, s->hpon = 0;
         s->inc1 = inc1, s->inc2 = inc2, s->g = gNew, s->a = aNew, s->b = bNew, s->hp = hpNew, s->pw = pwNew;
         s->tap = tapTo;
     }
@@ -502,120 +535,178 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     tapNew = s->tap + clamp(tapTo - s->tap, -(1 << 28), 1 << 28);
     {
         const int w1 = JU8_W1[(uint32_t)p[J8_WAV1] & 3u], w2 = JU8_W2[(uint32_t)p[J8_WAV2] & 3u];
-        const int sq1 = ((uint32_t)p[J8_WAV1] & 3u) == 3u, sync = v2md == 1u && w2 != J8W_NOISE;
+        const uint32_t pw1 = ((uint32_t)p[J8_WAV1] & 3u) == 3u ? 0x80000000u : 0u;    /* SQR: a width of its own */
         const int32_t xm = P->xm, mix2 = clamp(P->mix, 0, 65536) << 14, mix1 = (1 << 30) - mix2;   /* Q30 */
-        /* the output's tap: 0 the fourth stage, 1 the second, 2 on the way (kept in the voice, off the loop's
-         * registers: a few blocks in a session) */
-        const int xmOn = xm > 33, tapMode = tapNew != s->tap ? 2 : s->tap != 0;
-        /* what a patch does not use is not computed: a VCO the mixer has shut (VCO-2 still bends VCO-1 with XMOD on,
-         * VCO-1's phase still syncs VCO-2), the feedback's sum with the resonance at 0 (then a = 1: u = x) */
-        const int use1 = mix1 > 0, use2 = mix2 > 0 || xmOn, resOn = (bNew | s->b) != 0 || s->a != 1 << 28;
-        const int32_t vca0 = m->amp0 * JU8_VCA, dV = ((m->amp1 - m->amp0) * JU8_VCA) >> 5;
+        const int xmOn = xm > 33, sync = v2md == 1u && w2 != J8W_NOISE && mix2 > 0;
         const int32_t dI1 = ((int32_t)inc1 - (int32_t)s->inc1) >> 5, dI2 = ((int32_t)inc2 - (int32_t)s->inc2) >> 5;
-        const int32_t dG = (gNew - s->g) >> 5, dA = (aNew - s->a) >> 5, dB = (bNew - s->b) >> 5, dH = (hpNew - s->hp) >> 5;
         const uint32_t dP = (uint32_t)((int32_t)(pwNew - s->pw) >> 5);            /* unsigned: 50 % is 2^31 */
-        int32_t i1 = (int32_t)s->inc1, i2 = (int32_t)s->inc2, G = s->g, a = s->a, b = s->b, hpG = s->hp;
-        int32_t vca = vca0, o2Last = s->o2, z1 = s->z[0], z2 = s->z[1], z3 = s->z[2], z4 = s->z[3], hpz = s->hpz, nxt2 = s->nxt2;
-        uint32_t pw = s->pw, ph1 = s->ph1, ph2 = s->ph2;
+        int32_t xb[CTL + 1];                        /* the VCOs' sum, then the HPF's output */
 
-        s->dtap = (tapNew - s->tap) >> 5;
-        if (!use2)
-            nxt2 = 0;
+        for (i = 0; i <= n; i++)
+            xb[i] = 0;
+        /* the VCOs. What a patch does not use is not computed: a VCO the mixer has shut (VCO-2 still bends VCO-1 with XMOD
+         * on). With sync, both at once; else each in its own loop, which is most of what plays */
+        if (sync) {
+            int32_t i1 = (int32_t)s->inc1, i2 = (int32_t)s->inc2, o2Last = s->o2, nxt2 = s->nxt2;
+            uint32_t pw = s->pw, ph1 = s->ph1, ph2 = s->ph2;
+            for (i = 0; i < n; i++) {
+                int32_t s1, s2;
+                uint32_t incm, old;
+                i1 += dI1, i2 += dI2, pw += dP;
+
+                /* VCO-1, with cross modulation from VCO-2's last output */
+                incm = (uint32_t)i1;
+                if (xmOn)
+                    incm = ju8_inc_mul(incm, ju8_mulh(xm << 8, o2Last));
+                old = ph1;
+                ph1 += incm;
+                s1 = mix1 > 0 ? ju8_wave(w1, ph1, incm, pw1 ? pw1 : pw) : 0;
+
+                /* VCO-2, hard-synced to VCO-1; its output is one sample late so the sync's step can be corrected */
+                if (w2 == J8W_NOISE) {
+                    s2 = ju8_mulq(ju8_rand24(&s->rng), 179, 8);                       /* 0.7 */
+                    ph2 += (uint32_t)i2;
+                } else if (sync && ph1 < old) {         /* VCO-1 wrapped */
+                    uint32_t q = ph1, d = incm, sq15, ph2pre;
+                    int32_t before, dd, thisb, nextb;
+                    if (d == 0)
+                        d = 1;
+                    while (!(d & 0x80000000u)) {
+                        d <<= 1;
+                        q <<= 1;
+                    }
+                    sq15 = (q >> 1) / (d >> 16);        /* the time since the wrap, Q15 of a sample */
+                    if (sq15 > 32768u)
+                        sq15 = 32768u;
+                    ph2pre = ph2 + (uint32_t)(((uint64_t)(uint32_t)i2 * (32768u - sq15)) >> 15);
+                    before = ju8_wave_raw(w2, ph2pre, pw);
+                    dd = ju8_wave_raw(w2, 0, pw) - before;
+                    thisb = (int32_t)(((int64_t)sq15 * sq15) >> 16);                  /* 0.5 t^2, Q15 */
+                    nextb = -(int32_t)(((int64_t)(32768 - sq15) * (32768 - sq15)) >> 16);
+                    s2 = nxt2 + (int32_t)(((int64_t)dd * thisb) >> 15);
+                    ph2 = (uint32_t)(((uint64_t)(uint32_t)i2 * sq15) >> 15);
+                    nxt2 = ju8_wave_raw(w2, ph2, pw) + (int32_t)(((int64_t)dd * nextb) >> 15);
+                } else {
+                    ph2 += (uint32_t)i2;
+                    s2 = nxt2;
+                    nxt2 = ju8_wave(w2, ph2, (uint32_t)i2, pw);
+                }
+                o2Last = s2;
+
+                xb[i] = ju8_mulh(s1 * 4, mix1) + ju8_mulh(s2 * 4, mix2);
+            }
+            s->ph1 = ph1, s->ph2 = ph2, s->nxt2 = nxt2, s->o2 = o2Last;
+        } else if (xmOn) {                          /* VCO-2 first, then VCO-1 bent by it */
+            int32_t yb[CTL + 2], *y = yb, i1 = (int32_t)s->inc1;   /* VCO-2, from its sample before this block */
+            uint32_t pw = s->pw, ph1 = s->ph1;
+            for (i = 0; i < n + 2u; i++)
+                yb[i] = 0;
+            yb[0] = s->o2, yb[1] = s->nxt2;
+            if (w2 == J8W_NOISE) {
+                for (i = 1; i <= n; i++)
+                    yb[i] = ju8_mulq(ju8_rand24(&s->rng), 179, 8);
+                s->ph2 += s->inc2 * n;
+            } else {
+                ju8_osc(w2, &s->ph2, s->inc2, (uint32_t)dI2, s->pw, dP, 1 << 30, yb + 2, n);
+            }
+            for (i = 0; i < n; i++, y++) {
+                uint32_t incm;
+                i1 += dI1, pw += dP;
+                incm = ju8_inc_mul((uint32_t)i1, ju8_mulh(xm << 8, y[0]));
+                ph1 += incm;
+                xb[i] = ju8_mulh((mix1 > 0 ? ju8_wave(w1, ph1, incm, pw1 ? pw1 : pw) : 0) * 4, mix1) + ju8_mulh(y[1] * 4, mix2);
+            }
+            s->ph1 = ph1, s->o2 = yb[n], s->nxt2 = yb[n + 1u];
+        } else {
+            const uint32_t tri = n * (n + 1u) / 2u;
+            if (mix1 > 0)
+                ju8_osc(w1, &s->ph1, s->inc1, (uint32_t)dI1, pw1 ? pw1 : s->pw, pw1 ? 0u : dP, mix1, xb, n);
+            else
+                s->ph1 += s->inc1 * n + (uint32_t)dI1 * tri;
+            if (mix2 > 0 && w2 != J8W_NOISE) {      /* (a sample late, as where the sync corrects it) */
+                xb[0] += ju8_mulh(s->nxt2 * 4, mix2);
+                s->o2 = s->nxt2 = ju8_osc(w2, &s->ph2, s->inc2, (uint32_t)dI2, s->pw, dP, mix2, xb + 1, n);
+            } else {
+                s->ph2 += s->inc2 * n + (uint32_t)dI2 * tri;
+                s->nxt2 = s->o2 = 0;
+                if (mix2 > 0)
+                    for (i = 0; i < n; i++)
+                        xb[i] += ju8_mulh(ju8_mulq(ju8_rand24(&s->rng), 179, 8) * 4, mix2);             /* 0.7 */
+            }
+        }
+
         /* the products below are high words (ju8_mulh) of operands scaled up to fit: "x 2 + 1" after a Q31
          * coefficient is the result in Q24 to the nearest odd value, so a filter's state settles around 0 and not
          * below it (a truncated product pulls every state down: DC at a low cutoff) */
-        for (i = 0; i < n; i++) {
-            int32_t s1, s2, x, hv, hl, u, y, y2, vv;
-            uint32_t incm, old;
-            i1 += dI1, i2 += dI2, G += dG, a += dA, b += dB, hpG += dH, vca += dV, pw += dP;
-
-            /* VCO-1, with cross modulation from VCO-2's last output */
-            incm = (uint32_t)i1;
-            if (xmOn) {
-                uint64_t w = ((uint64_t)incm * ju8_exp2(ju8_mulq(xm, o2Last, 24))) >> 16;
-                incm = w > JU8_MAXINC ? JU8_MAXINC : (uint32_t)w;
+        /* the HPF (a one-pole TPT high-pass). At 0 (6 Hz) it is only there for the DC of a sync, a cross modulation or a
+         * slow VCO-2 (the waves carry none): a note without any runs without it, till its next start or one of them */
+        s->hpon |= P->hpf > 0 || xmOn || v2md != 0u;
+        if (s->hpon) {
+            const int32_t dH = (hpNew - s->hp) >> 5;
+            int32_t hpG = s->hp, hpz = s->hpz;
+            for (i = 0; i < n; i++) {
+                int32_t x = xb[i], hv, hl;
+                hpG += dH;
+                hv = ju8_mulh(x - hpz, hpG) * 2 + 1;
+                hl = hv + hpz;
+                hpz = hl + hv;
+                xb[i] = x - hl;
             }
-            old = ph1;
-            ph1 += incm;
-            s1 = use1 ? ju8_wave(w1, ph1, incm, sq1 ? 0x80000000u : pw) : 0;
-
-            /* VCO-2, hard-synced to VCO-1; its output is one sample late so the sync's step can be corrected */
-            if (!use2) {
-                s2 = 0;
-                ph2 += (uint32_t)i2;
-            } else if (w2 == J8W_NOISE) {
-                s2 = ju8_mulq(ju8_rand24(&s->rng), 179, 8);                       /* 0.7 */
-                ph2 += (uint32_t)i2;
-            } else if (sync && ph1 < old) {         /* VCO-1 wrapped */
-                uint32_t q = ph1, d = incm, sq15, ph2pre;
-                int32_t before, dd, thisb, nextb;
-                if (d == 0)
-                    d = 1;
-                while (!(d & 0x80000000u)) {
-                    d <<= 1;
-                    q <<= 1;
-                }
-                sq15 = (q >> 1) / (d >> 16);        /* the time since the wrap, Q15 of a sample */
-                if (sq15 > 32768u)
-                    sq15 = 32768u;
-                ph2pre = ph2 + (uint32_t)(((uint64_t)(uint32_t)i2 * (32768u - sq15)) >> 15);
-                before = ju8_wave_raw(w2, ph2pre, pw);
-                dd = ju8_wave_raw(w2, 0, pw) - before;
-                thisb = (int32_t)(((int64_t)sq15 * sq15) >> 16);                  /* 0.5 t^2, Q15 */
-                nextb = -(int32_t)(((int64_t)(32768 - sq15) * (32768 - sq15)) >> 16);
-                s2 = nxt2 + (int32_t)(((int64_t)dd * thisb) >> 15);
-                ph2 = (uint32_t)(((uint64_t)(uint32_t)i2 * sq15) >> 15);
-                nxt2 = ju8_wave_raw(w2, ph2, pw) + (int32_t)(((int64_t)dd * nextb) >> 15);
-            } else {
-                ph2 += (uint32_t)i2;
-                s2 = nxt2;
-                nxt2 = ju8_wave(w2, ph2, (uint32_t)i2, pw);
-            }
-            o2Last = s2;
-
-            /* the mixer into the HPF (a one-pole TPT high-pass); the pulses carry no DC */
-            x = ju8_mulh(s1 * 4, mix1) + ju8_mulh(s2 * 4, mix2);
-            hv = ju8_mulh(x - hpz, hpG) * 2 + 1;
-            hl = hv + hpz;
-            hpz = hl + hv;
-            x = (x - hl) >> 1;
-
-            /* the VCF: four OTA integrators in series, the feedback from the fourth with no delay */
-            u = x;
-            if (resOn) {
-                int32_t S = z4 + ju8_mulh(G, z3 + ju8_mulh(G, z2 + ju8_mulh(G, z1) * 2) * 2) * 2;
-                u = ju8_mulh(x * 16, a) - ju8_mulh(S, b) * 8;
-            }
-            vv = ju8_mulh(G, ju8_sat(u - z1)) * 2 + 1;
-            y = vv + z1;
-            z1 = y + vv;
-            vv = ju8_mulh(G, ju8_sat(y - z2)) * 2 + 1;
-            y = vv + z2;
-            z2 = y + vv;
-            y2 = y;
-            vv = ju8_mulh(G, ju8_sat(y - z3)) * 2 + 1;
-            y = vv + z3;
-            z3 = y + vv;
-            vv = ju8_mulh(G, ju8_sat(y - z4)) * 2 + 1;
-            y = vv + z4;
-            z4 = y + vv;
-            if (tapMode) {
-                if (tapMode == 1) {
-                    y = y2;
-                } else {
-                    s->tap += s->dtap;
-                    y += ju8_mulh(y2 - y, s->tap) * 4;
-                }
-            }
-            out[i] += ju8_mulh(y, vca);
+            s->hpz = hpz;
+            s->hp = hpG;
         }
-        s->ph1 = ph1, s->ph2 = ph2, s->nxt2 = nxt2, s->o2 = o2Last;
-        s->z[0] = z1, s->z[1] = z2, s->z[2] = z3, s->z[3] = z4, s->hpz = hpz;
-        if (n == CTL) {                             /* a whole block: the ramps reached the new values */
-            s->inc1 = inc1, s->inc2 = inc2, s->g = gNew, s->a = aNew, s->b = bNew, s->hp = hpNew, s->pw = pwNew;
-            s->tap = tapNew;
-        } else {                                    /* a shorter one: where they got to (the tap: in the loop) */
-            s->inc1 = (uint32_t)i1, s->inc2 = (uint32_t)i2, s->g = G, s->a = a, s->b = b, s->hp = hpG, s->pw = pw;
+
+        /* the VCF: four OTA integrators in series, the feedback from the fourth with no delay; then the VCA */
+        {
+            /* the output's tap: 0 the fourth stage, 1 the second, 2 on the way (kept in the voice, off the loop's
+             * registers: a few blocks in a session). The feedback's sum is not computed with the resonance at 0 (then
+             * a = 1: u = x) */
+            const int tapMode = tapNew != s->tap ? 2 : s->tap != 0, resOn = (bNew | s->b) != 0 || s->a != 1 << 28;
+            const int32_t dV = ((m->amp1 - m->amp0) * JU8_VCA) >> 5;
+            const int32_t dG = (gNew - s->g) >> 5, dA = (aNew - s->a) >> 5, dB = (bNew - s->b) >> 5;
+            int32_t G = s->g, a = s->a, b = s->b, vca = m->amp0 * JU8_VCA;
+            int32_t z1 = s->z[0], z2 = s->z[1], z3 = s->z[2], z4 = s->z[3];
+            s->dtap = (tapNew - s->tap) >> 5;
+            for (i = 0; i < n; i++) {
+                int32_t u = xb[i] >> 1, y, y2, vv;
+                G += dG, vca += dV;
+                if (resOn) {
+                    int32_t S = z4 + ju8_mulh(G, z3 + ju8_mulh(G, z2 + ju8_mulh(G, z1) * 2) * 2) * 2;
+                    a += dA, b += dB;
+                    u = ju8_mulh(u * 16, a) - ju8_mulh(S, b) * 8;
+                }
+                vv = ju8_mulh(G, ju8_sat(u - z1)) * 2 + 1;
+                y = vv + z1;
+                z1 = y + vv;
+                vv = ju8_mulh(G, ju8_sat(y - z2)) * 2 + 1;
+                y = vv + z2;
+                z2 = y + vv;
+                y2 = y;
+                vv = ju8_mulh(G, ju8_sat(y - z3)) * 2 + 1;
+                y = vv + z3;
+                z3 = y + vv;
+                vv = ju8_mulh(G, ju8_sat(y - z4)) * 2 + 1;
+                y = vv + z4;
+                z4 = y + vv;
+                if (tapMode) {
+                    if (tapMode == 1) {
+                        y = y2;
+                    } else {
+                        s->tap += s->dtap;
+                        y += ju8_mulh(y2 - y, s->tap) * 4;
+                    }
+                }
+                out[i] += ju8_mulh(y, vca);
+            }
+            s->z[0] = z1, s->z[1] = z2, s->z[2] = z3, s->z[3] = z4;
+            if (n == CTL)                           /* a whole block: the ramps reached the new values */
+                s->g = gNew, s->a = aNew, s->b = bNew, s->tap = tapNew;
+            else                                    /* a shorter one: where they got to (the tap: in the loop) */
+                s->g = G, s->a = a, s->b = b;
         }
+        if (n == CTL)
+            s->inc1 = inc1, s->inc2 = inc2, s->hp = hpNew, s->pw = pwNew;
+        else
+            s->inc1 += (uint32_t)(dI1 * (int32_t)n), s->inc2 += (uint32_t)(dI2 * (int32_t)n), s->pw += dP * n;
     }
 }
