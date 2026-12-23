@@ -51,7 +51,7 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define ENGI_BLADE 25u
 #define ENGI_CUERPO 26u          /* (2.1 prototype, LNP_CUERPO) */
 #ifndef LNP_JU8                  /* (2.6) built: 1 */
-#define LNP_JU8 0
+#define LNP_JU8 1
 #endif
 #ifndef LNP_OBX
 #define LNP_OBX 0
@@ -272,6 +272,8 @@ typedef struct {
                                   * (its label, names, range: P_ED_SHP, P_LD_SHP ...; "--": nothing here), 0: as every engine's */
     const uint8_t *xat;          /* an engine with more than 12 of them: 12 P_* ids it does not use, where a USER record
                                   * keeps P_X12..23 (those read back at their defaults); 0: P_X12.. are not stored */
+    uint8_t fltv;                /* (2.6) the P_* value ENV DEST's FLT shows and turns (J-8: EDIT 1's ENV; .cdesc its label,
+                                  * range), P_ED_FLT staying at 0; 0: P_ED_FLT */
 } engine_t;
 
 /* ------------------------------------------------------------ track --- */

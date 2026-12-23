@@ -390,7 +390,7 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
 /* (2.0.1, Jim 2026-12-18) ENGINE (KNOB BANK + FADER BANK, after SONGS; the Product Owner's
  * modo-engine-pads-especificacion-es.txt): the 16 pads the chosen sound's engine, its telling settings as Jr-106's
  * switches (a pad an option, dim off, full on, a colour a section): pads 9-15 (the bottom row) its main selector, pads
- * 1-4 and 5-8 two groups; pad 16 RESET (its 8 values as its preset or USER sound has them). A pad writes E1..E8 of the
+ * 1-4 and 5-8 two groups; pad 16 RESET (its values, EDIT's, as its preset or USER sound has them). A pad writes E1..E8 of the
  * player as a knob does (rehearsal: unsaved, kept by a save); in SHOW for the moment: given back at a part, a song or
  * Show's end (lnp_eg_back). The lights follow the values (a knob, a preset). Kinds: R one of several (lit: the value),
  * T two values (lit: not the first), S steps (lit: the nearest; the lit one tapped: the first). The drums, an engine
@@ -414,7 +414,10 @@ typedef struct {
     uint8_t eng, pn, ke;
     int8_t a;
 } lnp_eg_t;
-#define EG(e, p, n, k, x, c, a) {ENGI_##e, (uint8_t)(((p) - 1) | ((n) - 1) << 4), (uint8_t)((k) | ((x) - 1) << 2 | (c) << 5), (a)}
+/* (2.6) x 9..16: X1..X8 (P_X0.., EDIT 3 and 4), which follow E8: bit 7 of pn */
+_Static_assert(P_X0 == P_E0 + 8, "LNP_EG_E");
+#define EG(e, p, n, k, x, c, a) {ENGI_##e, (uint8_t)(((p) - 1) | ((n) - 1) << 4 | (((x) - 1) & 8) << 4), \
+                                (uint8_t)((k) | (((x) - 1) & 7) << 2 | (c) << 5), (a)}
 #define R_ LNP_EG_R
 #define T_ LNP_EG_T
 #define S_ LNP_EG_S
@@ -435,6 +438,10 @@ static const lnp_eg_t LNP_EG[] = {
     EG(FM6, 5, 4, S_, 5, LNP_EC_A, LNP_EV_BI),
     EG(FORMANT, 9, 4, S_, 1, LNP_EC_O, LNP_EV_P4), EG(FORMANT, 13, 3, S_, 4, LNP_EC_B, LNP_EV_SEMI),
     EG(FORMANT, 1, 4, S_, 5, LNP_EC_B, LNP_EV_P4), EG(FORMANT, 5, 4, S_, 6, LNP_EC_G, LNP_EV_P4),
+#if LNP_JU8
+    EG(JU8, 9, 4, R_, 5, LNP_EC_B, 0), EG(JU8, 13, 3, R_, 6, LNP_EC_B, 0), EG(JU8, 1, 4, S_, 9, LNP_EC_A, LNP_EV_P4),   /* (XMOD) */
+    EG(JU8, 5, 4, S_, 2, LNP_EC_O, LNP_EV_P4),
+#endif
     EG(LA, 9, 7, R_, 1, LNP_EC_B, 0), EG(LA, 1, 4, R_, 4, LNP_EC_B, 0), EG(LA, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
     EG(LADDER, 9, 4, R_, 1, LNP_EC_B, 0), EG(LADDER, 13, 3, S_, 4, LNP_EC_G, LNP_EV_P3),   /* (OSC2's level: WAV2's interval the knob's) */
     EG(LADDER, 1, 4, S_, 7, LNP_EC_O, LNP_EV_P4), EG(LADDER, 5, 4, S_, 8, LNP_EC_O, LNP_EV_P4),   /* (DRV orange as elsewhere, QA ENG-04) */
@@ -470,16 +477,17 @@ static const lnp_eg_t LNP_EG[] = {
 #undef S_
 #undef EG
 #define LNP_EG_P0(g) ((g)->pn & 15u)                     /* its first slot */
-#define LNP_EG_N(g) (((g)->pn >> 4) + 1u)
+#define LNP_EG_N(g) ((((g)->pn >> 4) & 7u) + 1u)
 #define LNP_EG_K(g) ((g)->ke & 3u)
-#define LNP_EG_E(g) (((g)->ke >> 2) & 7u)
+#define LNP_EG_E(g) (((g)->ke >> 2 & 7u) | ((g)->pn >> 7) << 3)
+#define LNP_EGV 16u                                      /* the values it keeps and resets: E1..E8, X1..X8 */
 #define LNP_EG_C(g) ((g)->ke >> 5)
 #define LNP_EG_RESET 15u                                 /* (pad 16) */
 static uint8_t lnp_eg_svm, lnp_eg_svs, lnp_eg_svp[NPART];   /* SHOW: the players whose values the pads moved, the part, */
 static uint16_t lnp_eg_svc;                              /* the song, each one's place, its sound (engine, preset, */
 static uint8_t lnp_eg_svk[NPART][2];                     /* USER), its values before */
 static uint16_t lnp_eg_svu[NPART];
-static int16_t lnp_eg_sv[NPART][8];
+static int16_t lnp_eg_sv[NPART][LNP_EGV];
 UI_SMALL static track_t *lnp_eg_trk(void)                /* the chosen sound's player, 0: the drums */
 {
     track_t *t = &trk[song.sel % NTRK];
@@ -529,22 +537,23 @@ UI_SMALL static int lnp_eg_off(const track_t *t, const lnp_eg_t *g, const param_
     return LNP_EG_K(g) == LNP_EG_R && !LNP_EG_E(g) && ENGINES[t->eng_req % NENGINES] == &ENG_SAMPLE &&
            (uint32_t)v < SMP_NSETS && smp_res((uint32_t)v) >= SMP_NALL;
 }
-/* the 8 values its sound has as saved (its USER sound's, else its preset's); 0: none to go back to */
+/* the values (LNP_EGV) its sound has as saved (its USER sound's, else its preset's); 0: none to go back to */
 UI_SMALL static int lnp_eg_saved(const track_t *t, int16_t *v8)
 {
     uint32_t u = user_of(t), i;
+    int16_t v[P_NALL];
     if (u < UP_SLOTS) {
-        int16_t v[P_NALL];
         up_cvalues(up_crec(u), v);
-        for (i = 0; i < 8u; i++)
-            v8[i] = v[P_E0 + i];
     } else {
         const engine_t *e = ENGINES[t->eng_req % NENGINES];
         if (!e->npresets || (uint32_t)(t - trk) >= NPART || lnp_smp_subbed((uint32_t)(t - trk)))
             return 0;
+        preset_x(v, t->eng_req, t->preset % e->npresets);
         for (i = 0; i < 8u; i++)
-            v8[i] = (int16_t)e->presets[t->preset % e->npresets].e[i];
+            v[P_E0 + i] = (int16_t)e->presets[t->preset % e->npresets].e[i];
     }
+    for (i = 0; i < LNP_EGV; i++)
+        v8[i] = v[P_E0 + i];
     return 1;
 }
 UI_SMALL static int lnp_eg_same(uint32_t k)             /* player k still on the sound kept */
@@ -564,7 +573,7 @@ UI_SMALL static void lnp_eg_keep(const track_t *t)       /* SHOW: its values bef
         lnp_eg_svc = (uint16_t)lnp_cur, lnp_eg_svs = lnp_scene;
     lnp_eg_svm |= (uint8_t)(1u << k), lnp_eg_svp[k] = lnp_tsnd[k];
     lnp_eg_svk[k][0] = t->eng_req, lnp_eg_svk[k][1] = t->preset, lnp_eg_svu[k] = t->user;
-    for (i = 0; i < 8u; i++) {
+    for (i = 0; i < LNP_EGV; i++) {
         lnp_eg_sv[k][i] = t->p[P_E0 + i];
 #if LNP_FADERS
         lnp_fsv_orig(k, P_E0 + i, &lnp_eg_sv[k][i]);     /* (a fader moved it first in this Show: the value before it) */
@@ -576,7 +585,7 @@ UI_SMALL static void lnp_eg_back(void)                   /* SHOW's values given 
     uint32_t k, i;
     for (k = 0; k < NPART; k++)
         if (((lnp_eg_svm >> k) & 1u) && lnp_cur == lnp_eg_svc && lnp_eg_same(k))
-            for (i = 0; i < 8u; i++)
+            for (i = 0; i < LNP_EGV; i++)
                 trk[k].p[P_E0 + i] = lnp_eg_sv[k][i];
     lnp_eg_svm = 0;
 }
@@ -651,7 +660,7 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
     track_t *t = lnp_eg_trk();
     const lnp_eg_t *g = lnp_eg_at(t, p);
     const param_desc_t *d;
-    int16_t v8[8];
+    int16_t v8[LNP_EGV];
     uint32_t i, k, e;
     int32_t v;
     ui.force = 1;
@@ -661,11 +670,11 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
     }
     if (ui.arm == LNP_EG_ARM && (p != LNP_EG_RESET || lnp_eg_ask != (uint8_t)(t - trk + 1)))
         ui.arm = 0, ui.arm_t = 0;                        /* (another pad, another player: a no) */
-    if (p == LNP_EG_RESET) {                             /* the 8 values as saved */
+    if (p == LNP_EG_RESET) {                             /* the values as saved */
         if (lnp_eg_saved(t, v8)) {
-            for (i = 0; i < 8u && t->p[P_E0 + i] == v8[i]; i++)
+            for (i = 0; i < LNP_EGV && t->p[P_E0 + i] == v8[i]; i++)
                 ;
-            if (i < 8u && !lnp_show && ui.arm != LNP_EG_ARM) {   /* (2.3, QA M3 on 2.2: rehearsal, an edit to lose:
+            if (i < LNP_EGV && !lnp_show && ui.arm != LNP_EG_ARM) {   /* (2.3, QA M3 on 2.2: rehearsal, an edit to lose:
                                                           * asked first, as SAVE twice; the same pad again resets,
                                                           * anything else is a no. Show: at once, as ever, nothing there
                                                           * is kept: lnp_eg_back) */
@@ -676,7 +685,7 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
             }
             ui.arm = 0, ui.arm_t = 0;
             lnp_eg_keep(t);
-            for (i = 0; i < 8u; i++)
+            for (i = 0; i < LNP_EGV; i++)
                 t->p[P_E0 + i] = v8[i];
         } else if (lnp_smp_subbed((uint32_t)(t - trk))) {
             ui_message("SAMPLES NOT INSTALLED");         /* (QA ENG-02: TINE EP in a SAMPLE's place, nothing to reset) */
@@ -1129,7 +1138,7 @@ static void lnp_fsv_keep(const int16_t *vp)
         int16_t v = *vp;
         uint32_t id = (uint32_t)(vp - trk[t].p);
 #if LNP_PADS
-        if (id >= P_E0 && id < P_E0 + 8u && t < NPART && ((lnp_eg_svm >> t) & 1u) && lnp_cur == lnp_eg_svc && lnp_eg_same(t))
+        if (id >= P_E0 && id < P_E0 + LNP_EGV && t < NPART && ((lnp_eg_svm >> t) & 1u) && lnp_cur == lnp_eg_svc && lnp_eg_same(t))
             v = lnp_eg_sv[t][id - P_E0];                 /* (2.0.1, QA ENG-01: an ENGINE pad moved it first in this Show) */
 #endif
         lnp_fsv[lnp_fsvn].t = (uint8_t)t, lnp_fsv[lnp_fsvn].id = (uint8_t)id,
