@@ -217,7 +217,7 @@ int main(void)
         check(e / n <= 64u, s);
     }
     /* (QA, RUIDO-03) GLO's FILTER with a mix past its room, then a quiet one: the mix scaled down for it (djf_sh) comes back
-     * whole at once; with the states 64 times finer and the old comparison it stayed down while a note sounded */
+     * whole at once (when the states were 64 times finer, the old comparison kept it down while a note sounded) */
     {
         static int32_t o[2u * CTL];
         track_t *t = start(0);

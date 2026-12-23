@@ -901,8 +901,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.6) fx.c mix_part_run: a muted track's tail with TONE to the right runs out unheard, its filter at zero after it.
 - (2.6, Jim on the FM-1) shared/engines/je_106_chorus.h: the dry and the wet mixed in 64 bits, rounded (they were cut to steps
   of 64: a hiss under a dying note). The J Edition's has the same line (its 407da673).
-- (2.6, QA RUIDO-03) fx.c djf_lp, djf_run, djf_process (marked): the FILTER's low-pass with states 6 bits finer, rounded, in 64
-  bits (dsp.c tsvf_lp as it was, for the others): no value left after a note to the left, the floor back under -90 dB.
+- (2.6, QA RUIDO-03) fx.c djf_lp, djf_run, djf_process (marked): the FILTER's low-pass keeps what its shifts cut off for the
+  next sample, in 32 bits (dsp.c tsvf_lp as it was, for the others): no value left after a note to the left, the floor back
+  under -90 dB. (The first one, with 64-bit states, took a note away on the FM-1 with the drums: DevOps, 386db657.)
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
