@@ -12,22 +12,22 @@
 #define DRV_SWEEP(p, st) ((p)[P_X0] = (int16_t)(st))
 #include "shared_obx_drv.h"
 static const uint64_t OBX_REF[DRV_N] = {
-    0xa3c764b069d348fbull, 0x4deb9298b24123e1ull, 0xee3a6839b937161bull, 0xeb0f99f84fd5c7fdull,
+    0xa3c764b069d348fbull, 0xdeff3cfbc2a91143ull, 0xee3a6839b937161bull, 0xeb0f99f84fd5c7fdull,
     0x274480f4e3671e9full, 0x941d68b65573460bull, 0x90110d4d750ef379ull, 0x2b5e56ab993e598full,
     0x34d157a4508da92dull, 0xde89aedd128e02b1ull, 0xb914dd1c75ab8757ull, 0x65659a7023b462c9ull,
     0x39a67b0b6c310affull, 0xb7fa4fab28cdf32full, 0xfa2071fe2fc48809ull, 0x8e829a44c2d9cd21ull,
     0xafa9f51cb424511dull, 0x7203eaeef71130a5ull, 0x0d49e5c9418e620dull, 0x7df38a7d5ceea6a1ull,
     0xec38dcee4651bd43ull, 0x3bb4c5fa0ff89b21ull, 0x23992c35ccddc455ull, 0x8c7899d616190f77ull,
-    0xb550b7008be22ce7ull, 0x98c761e28687bed1ull, 0x72235ba532076bd9ull, 0x012519b71569297bull,
-    0x0d89d9d1b73d85c9ull, 0x0dcb004d2523da51ull, 0x37475b8a24651bd1ull, 0x6ce054544fec7bc5ull,
+    0xb550b7008be22ce7ull, 0xb8b920c1df37478full, 0x72235ba532076bd9ull, 0xa1609d82bc9574c7ull,
+    0x0d89d9d1b73d85c9ull, 0x60d5c33e5e7f9fe5ull, 0x37475b8a24651bd1ull, 0x6ce054544fec7bc5ull,
     0x06f571f5d43a854bull, 0x4b59a017a33ca59full, 0x2dbcd4e68d6796a7ull, 0x78386d46a26837adull,
     0x3efea13f81daf7b5ull, 0x1231579e3ffe2735ull, 0xdf175bd537fb380bull, 0xbb81b94e3870496full,
     0xeb5b4ce61507d851ull, 0x32446c9c58945d21ull, 0x2833fb7fd68fb5d5ull, 0x33fa80c70a5ed1edull,
     0xcbc5c61faf3bf71bull, 0xe7484fe20050f945ull, 0x6f1d412a96603c65ull, 0x6bbe84d86f3154a9ull,
-    0xb37c97c855c9829dull, 0xc40dd81fc7916389ull, 0xc622a826209c0745ull, 0x8ef5be8ad1bc0471ull,
+    0x82bb7b0c12b912b1ull, 0xc40dd81fc7916389ull, 0xc622a826209c0745ull, 0x8ef5be8ad1bc0471ull,
     0xab656da3c9ffee7bull, 0xd0dfe03f07a01667ull, 0x851cb76b2a72243bull, 0x02a8f0d8d1c11ad3ull,
     0x11be1d8230371253ull, 0xe5cb31b5e7ddd563ull, 0x9a48eee7950a8f13ull, 0x572221fe81b12827ull,
-    0xd7ea24161b97a271ull, 0xd653f01a2d07c2e7ull, 0xf9417a024474b0e9ull, 0xc944f1f2289a81a9ull,
+    0x05a37796baf8d061ull, 0xd653f01a2d07c2e7ull, 0xf9417a024474b0e9ull, 0xc944f1f2289a81a9ull,
 };
 static int32_t rmax(track_t *t, uint32_t n)                 /* n blocks of the part alone: its peak */
 {
@@ -139,7 +139,7 @@ int main(int argc, char **argv)
 
     en.e = ENGI_OBX;                                         /* no click (lnp_ramp_test.c's measure) */
     for (n = 0; n < 4u; n++) {
-        static const char *const PN[4] = {"INIT", "SATIN PAD", "SLOW PAD", "THICK BASS"};
+        static const char *const PN[4] = {"INIT", "BREEZE PAD", "OPEN SWEEP", "BIG BASS"};
         for (i = 0; i < ENG_OBX.npresets; i++)
             if (str_eq(ENG_OBX.presets[i].name, PN[n]))
                 en.pi = i;
@@ -166,6 +166,39 @@ int main(int argc, char **argv)
     snprintf(m, sizeof m, "OBX: %d moves under a held note within the bound", eng_ok);
     check(eng_ok > 100, m);
 
+#if LNP_OBX_SIDE
+    {   /* the voices' places: in the side channel, each its own; a mono line and DIST: none */
+        int32_t o[CTL], l[NVOICE] = {0}, sm;
+        const int32_t *sd;
+        for (bad = 0, k = 0; k < NVOICE; k++) {
+            obx_load(ENG_OBX.npresets - 1u);
+            for (i = 0; i < NVOICE; i++)
+                trk_note_on(t, 48u + 3u * i, 100);
+            for (i = 0; i < NVOICE; i++)
+                t->v[i].active &= i == k;
+            rmax(t, 40);
+            for (sm = pk = 0, n = 0; n < 20u; n++) {
+                track_render(t, o, CTL);
+                sd = lnp_side_of(t, o);
+                for (i = 0; sd && i < CTL; i++)
+                    sm += abs(sd[i]) >> 4, pk += abs(o[i]) >> 4;
+            }
+            l[k] = pk > 0 ? sm * 100 / pk : -1;
+            bad += abs(l[k] - abs(OBX_PL[k]) * 100 / 32768) > 1;
+        }
+        snprintf(m, sizeof m, "OBX: the voices' places, side / middle %%: %d %d %d %d %d %d %d %d", l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]);
+        check(!bad, m);
+        obx_load(ENG_OBX.npresets - 1u);
+        t->p[P_VOICE] = V_LEGATO;
+        trk_note_on(t, 48, 100), rmax(t, 4);
+        bad = lnp_side_of(t, o) != 0;
+        obx_load(ENG_OBX.npresets - 1u);
+        t->p[P_DIST] = 60;
+        trk_note_on(t, 48, 100), rmax(t, 4), lnp_side_of(t, o), rmax(t, 1);
+        bad += lnp_side_of(t, o) != 0;
+        check(!bad, "OBX: a mono line, or DIST on: in the middle");
+    }
+#endif
     {   /* the pages */
         int16_t *vp;
         const page_t *pg = 0;

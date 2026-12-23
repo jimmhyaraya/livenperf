@@ -23,12 +23,17 @@
  *   OBX_DRIFT      0..127: a fixed offset per voice of each oscillator's pitch (full: +-8 cents) and of the cutoff (+-5
  *                  steps), and a slow wander of the pitch (+-4 cents, 0.07 .. 0.27 Hz, each its own)
  *   OBX_POLE       0: the 2-pole filter, 1: the 4-pole
- *   OBX_HW         (JE_OLD_LAW only) 1: the laws below; 0: 0.6.3's, for what the J Edition saved before
+ *   OBX_HW         (JE_OLD_LAW only) 1: the laws below; 0: 0.6.3's, for what the J Edition saved before; 2: those of 1, and
+ *                  each voice at its own place across the stereo (the host's OBX_LEFT looks at it)
  * and these macros (defaults: the J Edition's where one is given):
  *   OBX_MEM(t)       the part's memory, sizeof(obx_part_t)
  *   OBX_SWEEP(p)     the filter envelope to oscillator 2's pitch, 1/7 semitone a unit (0..254)
  *   OBX_LFO_PIT(l,d) what voice.c's LFO > PIT adds to the pitch, exactly, 1/4096 semitone (l the LFO Q15, d the depth)
  *   OBX_MW(t)        the MOD wheel, 0..127, for a vibrato made here (0: voice.c makes it)
+ *   OBX_LEFT(t)      a second buffer for each voice's own place (OBX_PL), or 0 for this sound; undefined: not built.
+ *                    out has every voice whole either way. OBX_PLACE(q): what goes there of a voice whose left part is
+ *                    q, Q15 (default q itself: the left side)
+ *   OBX_POLE_FADE    1: OBX_POLE moved under a sounding voice fades over a block here, 0: the host sees to it
  *   OBX_SOFT         1: obx_soft is the .amp hook (voice.c does not hold a level's fall back), 0: obx_amp
  * The host gives the filter no envelope of its own (engine_t.fenv 0) and no accent: the original has no velocity.
  *
@@ -42,6 +47,8 @@
  *   4-pole            nothing gives back the low end RES takes; its input is 2.15 times the 2-pole's; k 0.41 .. 3.9
  *   LFO SQUARE        a diode cuts its negative half: the filter and the pulse width go up and back, the pitch down
  *   NOISE             pink
+ *   places            the original has a pan trimmer on each voice card, set by hand: a voice has its own place, not
+ *                     left and right by turns
  * The vibrato is the engine's own sum: voice.c's LFO > PIT part is taken out again and put back squared and fine (1/256
  * semitone): 63 still an octave, 8 a fifth of a semitone, 4 five cents, so the knob's low end is a string player's
  * vibrato. The MOD wheel (OBX_MW) adds a 5.5 Hz vibrato, +-50 cents at 127.
@@ -82,6 +89,9 @@
 #ifndef OBX_SOFT
 #define OBX_SOFT 0
 #endif
+#ifndef OBX_POLE_FADE
+#define OBX_POLE_FADE 1
+#endif
 #if JE_OLD_LAW
 #define OBX_LAW(p) ((p)[OBX_HW] != 0)
 #else
@@ -118,6 +128,17 @@ static const int8_t OBX_DP1[NVOICE] = {-23, 41, 7, -52, 30, -11, 58, -37};
 static const int8_t OBX_DP2[NVOICE] = {35, -18, -49, 22, -60, 47, -5, 12};
 static const int8_t OBX_DC[NVOICE] = {18, -44, 55, -9, -30, 39, -62, 25};
 static const uint32_t OBX_WR[NVOICE] = {218162u, 380225u, 289844u, 529822u, 455024u, 641917u, 835249u, 719935u};
+
+#ifdef OBX_LEFT
+/* where each voice stands: the part of it that is on the left, Q15, 16384 (1 - x) of x = -0.8 0.9 0.45 -1.2 1.1 -1.05
+ * 1.15 -0.55, 1 being the host's own full place on the right, the voices in the order they are taken. The eight add up
+ * to 0 (UNISON; over its detune too), the middle of any 3 or 4 in a row is within 0.4; their rms is 0.94 */
+#ifndef OBX_PLACE
+#define OBX_PLACE(q) (q)
+#endif
+static const int32_t OBX_PL[NVOICE] = {OBX_PLACE(29491), OBX_PLACE(1638), OBX_PLACE(9011), OBX_PLACE(36045),
+                                       OBX_PLACE(-1638), OBX_PLACE(33587), OBX_PLACE(-2458), OBX_PLACE(25395)};
+#endif
 
 /* how far wave w's fundamental runs ahead of its phase (a turn = 2^32); pw: PW, for the pulse (its middle) */
 static uint32_t obx_lead(uint32_t w, int32_t pw)
@@ -301,20 +322,100 @@ static void obx_block(track_t *t)
     ps->mwq = (sine_i(ps->vib) * (int32_t)OBX_MW(t)) >> 15;
 }
 
-static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+/* n samples of wave w at the gain g (Q15 << 8, dg more each sample), added to b */
+static __attribute__((noinline)) void obx_run(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw, int32_t g, int32_t dg)
+{
+    uint32_t nx, x2 = inc * 2u;
+    int32_t *e = b + n, s, q;
+    if (dg) {                                           /* (MIX moving, a wave changing) */
+        for (; b < e; b++, ph += inc, g += dg)
+            *b += (obx_osc(w, ph, inc, pw) * (g >> 8)) >> 16;
+        return;
+    }
+    g >>= 8;
+    if (!g)                                             /* (MIX at an end) */
+        return;
+    if (!w) {
+        for (; b < e; b++, ph += inc)
+            *b += (osc_tri(ph) * g) >> 16;
+        return;
+    }
+    if (w == 1u) {
+        for (; b < e; b++, ph = nx) {
+            nx = ph + inc;
+            s = (int32_t)(ph >> 16) - 32768;
+            if (nx < x2)                                /* (within a sample of its wrap, on either side: dsp.c blep) */
+                s -= blep(ph, inc);
+            *b += (s * g) >> 16;
+        }
+        return;
+    }
+    w = w == 3u ? 0xFFFFFFFFu : 0u;
+    for (pw += ph; b < e; b++, ph = nx, pw += inc) {    /* the pulse: the saw less another PW behind, 1.5x */
+        nx = ph + inc;
+        s = (int32_t)(ph >> 16);
+        q = (int32_t)(pw >> 16);
+        if (nx < x2)
+            s -= blep(ph, inc);
+        if (pw + inc < x2)
+            q -= blep(pw, inc);
+        q = (s - q) >> 1;
+        *b += ((((s - 32768) & (int32_t)w) + q + (q >> 1)) * g) >> 16;
+    }
+}
+/* .. of oscillator 2 (ph1, inc2) restarted where 1 (ph0, inc1) wraps; b[-1]: the sample before */
+static __attribute__((noinline)) uint32_t obx_sync(int32_t *b, uint32_t n, uint32_t w, uint32_t ph0, uint32_t inc1, uint32_t ph1,
+                                                   uint32_t inc2, uint32_t pw, int32_t g, int32_t dg)
+{
+    uint32_t d = inc1 >> 15, i2 = inc2 >> 15, i = 0, k;
+    while (i < n) {
+        for (k = i; k < n && ph0 >= inc1; k++)          /* up to where 1 wraps */
+            ph0 += inc1;
+        if (k > i) {
+            obx_run(b + i, k - i, w, ph1, inc2, pw, g, dg);
+            ph1 += inc2 * (k - i);
+            g += dg * (int32_t)(k - i);
+            i = k;
+        }
+        if (i < n) {                                    /* oscillator 1 wrapped since the last sample: 2 restarts there */
+            uint32_t tq = d ? ph0 / d : 0u, pre, u;
+            int32_t h, o2;
+            tq = tq > 32767u ? 32767u : tq;             /* how long ago, Q15 of a sample */
+            pre = ph1 - tq * i2;                        /* where 2 was then */
+            h = obx_naive(w, 0, pw) - obx_naive(w, pre, pw);   /* the step */
+            if (ph1 >= inc2)                            /* (2 about to wrap by itself: its own BLEP is in already) */
+                b[(int32_t)i - 1] += mulq15((int32_t)(((h >> 2) * (int32_t)((tq * tq) >> 15)) >> 14), g >> 8) >> 1;
+            ph1 = tq * i2;
+            u = 32767u - tq;
+            o2 = obx_naive(w, ph1, pw) - (int32_t)(((h >> 2) * (int32_t)((u * u) >> 15)) >> 14);
+            b[i++] += mulq15(o2, g >> 8) >> 1;
+            ph0 += inc1;
+            ph1 += inc2;
+            g += dg;
+        }
+    }
+    return ph1;
+}
+
+/* a block of a voice through the 2-pole filter or (pole4) the 4-pole. By passes over the block (oscillator 1, 2, the noise,
+ * the filter, the level): few values alive in each, so a CPU of 16 registers keeps them in them */
+static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m, uint32_t pole4)
 {
     const int16_t *p = t->p;
     obx_part_t *ps = obx_part(t);
-    uint32_t vi = (uint32_t)(v - t->v) % NVOICE, i = 0, sb, nsb;
-    uint32_t w1 = ps->w[0] & 3u, w2 = ps->w[1] & 3u, sync = p[OBX_SYNC] != 0, pole4 = p[OBX_POLE] != 0, hw = OBX_LAW(p);
+    uint32_t vi = (uint32_t)(v - t->v) % NVOICE, i, sb, nsb, ns;
+    uint32_t w1 = ps->w[0] & 3u, w2 = ps->w[1] & 3u, sync = p[OBX_SYNC] != 0, hw = OBX_LAW(p);
     int32_t drift = clamp(p[OBX_DRIFT], 0, 127), dst = p[OBX_LDST], gn = clamp(p[OBX_NOISE], 0, 127) * 258;
-    int32_t fe = v->s[4], fv = fe & OBX_FE_VAL, fq, c0 = v->s[5] - 1, c1, prev = v->s[6], nst = ps->nz, nf = v->s[7];
+    int32_t fe = v->s[4], fv = fe & OBX_FE_VAL, fq, c0 = v->s[5] - 1, c1, bf[CTL + 1u], *b = bf + 1;
     int32_t s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3];
     int32_t lv = ps->lfo_used, sq = hw && p[P_LWAVE] == 3 && !p[P_LPOL] ? (lv < 0 ? lv : 0) : 0;   /* (SQUARE: its lower half) */
     int32_t lp = OBX_LFO_PIT(lv, p[P_LD_PIT]), ls = ((lv - sq) * p[P_LD_SHP]) >> 7, sh, pe, lq, f1, f2, wd;
     int32_t g1 = ps->ga[0] << 8, g2 = ps->ga[1] << 8, dg1, dg2, res = clamp(ps->resg, 0, 127 << 8);
     int32_t pit = m->pitch16 - (lp >> 8), fine = m->fine - (((lp & 255) * 3792) >> 16);   /* (voice.c's pitch less its LFO) */
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc1, inc2, pw1, pw2;
+#ifdef OBX_LEFT
+    int32_t *left = OBX_LEFT(t), pl = OBX_PL[vi];
+#endif
 
     if (c0 < 0 && p[P_VOICE] == V_UNISON) {             /* UNISON from silence: not voice.c's phases by chance (one time */
         ph0 = (vi * vi & 15u) << 28;                    /* they add up, the next they cancel) but i^2 / 16 of a turn: */
@@ -364,6 +465,7 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     if (c0 < 0)
         c0 = c1;
     nsb = (c1 - c0 > 48 || c0 - c1 > 48) && !(n & 3u) ? 4u : 1u;
+    ns = nsb == 1u ? n : n >> 2;
 
     /* the other filter's states as this one's: the output stays where it was */
     if (!(fe & OBX_FE_P4) != !pole4) {
@@ -376,9 +478,53 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     dg1 = ((ps->gb[0] << 8) - g1) / (int32_t)n;
     dg2 = ((ps->gb[1] << 8) - g2) / (int32_t)n;
 
-    for (sb = 0; sb < nsb; sb++) {
-        uint32_t end = n * (sb + 1u) / nsb, gq, gm, a1, k14 = 0, comp = 4096, nl = 0, nd = 0;
-        int32_t g = obx_g(c0 + (c1 - c0) * (int32_t)(sb + 1u) / (int32_t)nsb);
+
+    /* the oscillators, into b[0 .. n - 1]; the filter takes b[-1 .. n - 2], a sample late (SYNC's BLEP reaches back) */
+    b[-1] = v->s[6];
+    if (!sync && w1 == 1u && w2 == 1u && !(dg1 | dg2)) {   /* the two saws, as most sounds */
+        uint32_t a1 = ph0, a2 = ph1, n1, n2;
+        g1 >>= 8, g2 >>= 8;
+        for (i = 0; i < n; i++, a1 = n1, a2 = n2) {
+            int32_t o1 = (int32_t)(a1 >> 16) - 32768, o2 = (int32_t)(a2 >> 16) - 32768;
+            n1 = a1 + inc1, n2 = a2 + inc2;
+            if (n1 < inc1 * 2u)                         /* (within a sample of its wrap, on either side) */
+                o1 -= blep(a1, inc1);
+            if (n2 < inc2 * 2u)
+                o2 -= blep(a2, inc2);
+            b[i] = ((o1 * g1) >> 16) + ((o2 * g2) >> 16);
+        }
+    } else {
+        for (i = 0; i < n; i++)
+            b[i] = 0;
+        obx_run(b, n, w1, ph0, inc1, pw1, g1, dg1);
+        if (sync)
+            ph1 = obx_sync(b, n, w2, ph0, inc1, ph1, inc2, pw2, g2, dg2);
+        else
+            obx_run(b, n, w2, ph1, inc2, pw2, g2, dg2);
+    }
+    ph0 += inc1 * n;
+    if (!sync)
+        ph1 += inc2 * n;
+    if (gn) {
+        int32_t nst = ps->nz, nf = v->s[7];
+        for (i = 0; i < n; i++) {
+            int32_t w = (int32_t)(noise32(&nst) >> 17) - 16384;
+            if (hw) {                                   /* pink within 1.5 dB, 80 Hz .. 7 kHz: a low-pass at 280 Hz and */
+                nf += mulq16(w * 1178 - nf, 2560);      /* some of it as it is; the white's power */
+                w = (nf >> 8) + ((w * 157) >> 8);
+            }
+            b[i] += (w * (gn >> 1)) >> 14;
+        }
+        v->s[7] = nf;
+        ps->nz = nst;
+    }
+    if (!ps->nz)
+        ps->nz = 0x2468ACE;
+    v->s[6] = b[n - 1u];
+
+    for (b = bf, sb = 0; sb < nsb; sb++, b += ns) {
+        uint32_t gq, gm, a1, k14, comp = 8806u, nl, nd;
+        int32_t g = obx_g(nsb == 1u ? c1 : c0 + (c1 - c0) * (int32_t)(sb + 1u) / 4);
         if (pole4) {                                    /* G = g / (1 + g), 1 / (1 + k G^4), Q16 */
             uint32_t G2;
             gq = ((uint32_t)g << 6) / (((1u << 24) + (uint32_t)g) >> 10);
@@ -386,60 +532,13 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
             k14 = 6717u + (uint32_t)res * 57181u / (127u << 8);
 #if JE_OLD_LAW
             if (!hw)
-                k14 = (uint32_t)res * 58982u / (127u << 8);
+                k14 = (uint32_t)res * 58982u / (127u << 8), comp = 4096u + (k14 >> 3);
 #endif
             a1 = 0xFFFFFFFFu / (65536u + ((k14 * ((G2 * G2) >> 16)) >> 14));
-            comp = 8806u;
-#if JE_OLD_LAW
-            if (!hw)
-                comp = 4096u + (k14 >> 3);
-#endif
-            gm = 1;
-        } else {                                        /* a1 = 1 / (1 + g (g + k)), Q16; g Q16, or Q14 x 4 from 1 up */
-            uint32_t gk = (uint32_t)(g >> 10) + ((uint32_t)obx_k2(res, hw) << 2);
-            a1 = 0xFFFFFFFFu / (uint32_t)(((1 << 24) + mulq16(g, gk > 65535u ? 65535u : gk) * 4) >> 8);
-            gm = g < (1 << 24) ? 1u : 4u;
-            gq = (uint32_t)g >> (gm == 1u ? 8 : 10);
-            nl = (uint32_t)g >> 8 > 65535u ? 65535u : (uint32_t)g >> 8;
-            nd = (nl * 22151u) >> 16;
-        }
-        if (a1 > 65535u)
-            a1 = 65535u;
-        for (; i < end; i++) {
-            int32_t o1 = obx_osc(w1, ph0, inc1, pw1), o2, x, y;
-            if (sync && ph0 < inc1) {                   /* oscillator 1 wrapped since the last sample: 2 restarts there */
-                uint32_t d = inc1 >> 15, tq = d ? ph0 / d : 0u, i2 = inc2 >> 15, pre, u;
-                int32_t h;
-                tq = tq > 32767u ? 32767u : tq;         /* how long ago, Q15 of a sample */
-                pre = ph1 - tq * i2;                    /* where 2 was then */
-                h = obx_naive(w2, 0, pw2) - obx_naive(w2, pre, pw2);   /* the step */
-                if (ph1 >= inc2)                        /* (2 about to wrap by itself: its own BLEP is in already) */
-                    prev += mulq15((int32_t)(((h >> 2) * (int32_t)((tq * tq) >> 15)) >> 14), g2 >> 8) >> 1;
-                ph1 = tq * i2;
-                u = 32767u - tq;
-                o2 = obx_naive(w2, ph1, pw2) - (int32_t)(((h >> 2) * (int32_t)((u * u) >> 15)) >> 14);
-            } else {
-                o2 = obx_osc(w2, ph1, inc2, pw2);
-            }
-            ph0 += inc1;
-            ph1 += inc2;
-            x = (mulq15(o1, g1 >> 8) >> 1) + (mulq15(o2, g2 >> 8) >> 1);
-            g1 += dg1;
-            g2 += dg2;
-            if (gn) {
-                int32_t w = (int32_t)(noise32(&nst) >> 17) - 16384;
-                if (hw) {                               /* pink within 1.5 dB, 80 Hz .. 7 kHz: a low-pass at 280 Hz and */
-                    nf += mulq16(w * 1178 - nf, 2560);  /* some of it as it is; the white's power */
-                    w = (nf >> 8) + ((w * 157) >> 8);
-                }
-                x += (w * (gn >> 1)) >> 14;
-            }
-            y = prev;                                   /* (a sample late: SYNC's BLEP reaches back into it) */
-            prev = x;
-            x = softclip(y >> 1);                       /* the drive: tanh of half the mix */
-            if (pole4) {
-                int32_t S, u, vv;
-                x = ((x * (int32_t)comp) >> 12) * 128;
+            if (a1 > 65535u)
+                a1 = 65535u;
+            for (i = 0; i < ns; i++) {
+                int32_t x = ((softclip(b[i] >> 1) * (int32_t)comp) >> 12) * 128, S, u, vv;   /* (the drive: tanh of half the mix) */
                 S = s4 + mulq16(s3 + mulq16(s2 + mulq16(s1, gq), gq), gq);
                 S -= mulq16(S, gq);
                 u = mulq16(x - softclip(mulq16(S, k14) >> 5) * 128, a1);
@@ -453,16 +552,26 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
                 u = vv + s3;
                 s3 = u + vv;
                 vv = mulq16(u - s4, gq);
-                y = vv + s4;
-                s4 = y + vv;
-            } else {
-                int32_t v1;
-                x *= 128;
-                v1 = mulq16(s1 + mulq16(x - s2, gq) * (int32_t)gm, a1);
-                y = s2 + mulq16(v1, gq) * (int32_t)gm;
-                s1 = clamp(2 * v1 - s1, -(1 << 28), 1 << 28);
+                u = vv + s4;
+                s4 = u + vv;
+                b[i] = u;
+            }
+        } else {                                        /* a1 = 1 / (1 + g (g + k)), Q16; g Q16, or Q14 x 4 from 1 up */
+            uint32_t gk = (uint32_t)(g >> 10) + ((uint32_t)obx_k2(res, hw) << 2);
+            a1 = 0xFFFFFFFFu / (uint32_t)(((1 << 24) + mulq16(g, gk > 65535u ? 65535u : gk) * 4) >> 8);
+            if (a1 > 65535u)
+                a1 = 65535u;
+            gm = g < (1 << 24) ? 0u : 2u;
+            gq = (uint32_t)g >> (8u + gm);
+            nl = (uint32_t)g >> 8 > 65535u ? 65535u : (uint32_t)g >> 8;
+            nd = (nl * 22151u) >> 16;
+            for (i = 0; i < ns; i++) {                  /* (the states stay under 2^27: 2^22 in, at most 20 times it) */
+                int32_t x = softclip(b[i] >> 1) * 128, v1, y;
+                v1 = mulq16(s1 + (int32_t)((uint32_t)mulq16(x - s2, gq) << gm), a1);
+                y = s2 + (int32_t)((uint32_t)mulq16(v1, gq) << gm);
+                s1 = 2 * v1 - s1;
                 if (hw) {                               /* the diodes: nothing up to 1.9 times a saw, then a line */
-                    if (s1 > OBX_DIO || s1 < -OBX_DIO)
+                    if ((uint32_t)(s1 + OBX_DIO) > 2u * OBX_DIO)
                         s1 -= mulq16(s1 > 0 ? s1 - OBX_DIO : s1 + OBX_DIO, nd);
                 }
 #if JE_OLD_LAW
@@ -472,11 +581,26 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
                     s1 -= mulq16(s1, (uint32_t)(v1 > 24576 ? 24576 : v1) << 1);   /* .. at most 3/4: always inwards */
                 }
 #endif
-                s2 = clamp(2 * y - s2, -(1 << 28), 1 << 28);
+                s2 = 2 * y - s2;
+                b[i] = y;
             }
-            y = clamp(y >> 6, -65000, 65000);
-            out[i] += mulq15(mulq15(y, amp_at(m, i)), VOICE_FS) * 2;
         }
+    }
+    {   /* the level: dsp.c amp_at's ramp, to the bit */
+        int32_t da = m->amp1 - m->amp0, a = m->amp0 * (int32_t)CTL + (da < 0 ? (int32_t)CTL - 1 : 0), y;
+#ifdef OBX_LEFT
+        if (left)
+            for (i = 0; i < n; i++, a += da) {
+                y = mulq15(mulq15(clamp(bf[i] >> 6, -65000, 65000), a >> CTL_LOG2), VOICE_FS);
+                out[i] += y * 2;
+                left[i] += mulq15(y, pl) * 2;
+            }
+        else
+#endif
+            for (i = 0; i < n; i++, a += da) {
+                y = mulq15(mulq15(clamp(bf[i] >> 6, -65000, 65000), a >> CTL_LOG2), VOICE_FS);
+                out[i] += y * 2;
+            }
     }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
@@ -486,7 +610,31 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     v->s[3] = s4;
     v->s[4] = fv | (fe & ~OBX_FE_VAL);
     v->s[5] = c1 + 1;
-    v->s[6] = prev;
-    v->s[7] = nf;
-    ps->nz = nst ? nst : 0x2468ACE;
 }
+
+#if OBX_POLE_FADE
+/* the 4 POLE pad on a sounding voice: the block once more through the filter it had, falling, under the new one's, rising
+ * (the cut alone was a tick on the soft sounds, up to 9 dB over their own treble) */
+static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    uint32_t pole4 = t->p[OBX_POLE] != 0, was = (v->s[4] & OBX_FE_P4) != 0;
+    if (pole4 != was && m->amp0) {
+        voice_t v0 = *v;
+        vmod_t a = *m;
+        int32_t nz = obx_part(t)->nz;
+        a.amp1 = 0;
+        obx_voice(t, v, out, n, &a, was);
+        *v = v0;
+        obx_part(t)->nz = nz;
+        a.amp0 = 0, a.amp1 = m->amp1;
+        obx_voice(t, v, out, n, &a, pole4);
+    } else {
+        obx_voice(t, v, out, n, m, pole4);
+    }
+}
+#else
+static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    obx_voice(t, v, out, n, m, t->p[OBX_POLE] != 0);
+}
+#endif

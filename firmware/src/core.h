@@ -56,6 +56,9 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #ifndef LNP_OBX
 #define LNP_OBX 1
 #endif
+#ifndef LNP_OBX_SIDE            /* J-OBX: each voice at its own place in the stereo (eng_obx.c), in the part's side channel */
+#define LNP_OBX_SIDE LNP_OBX
+#endif
 #ifndef LNP_FISA
 #define LNP_FISA 1
 #endif
