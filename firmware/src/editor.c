@@ -439,6 +439,15 @@ static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id)   /* the stat
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;
         return d ? d : &e->edit[id - P_E0];
     }
+    if (id < P_COUNT && !is_drum(t)) {                   /* (2.6, Web) a common value as the engine means it: its range */
+        static const param_desc_t FIXED = {"--", F_INT, 0, 0, 0, 0, 0};
+        const engine_t *e = ENGINES[t->eng_req % NENGINES];
+        const param_desc_t *d = e->cdesc ? e->cdesc(t, id) : 0;
+        if (id == P_ED_FLT && e->fltv)                   /* (the page's FLT is that value there: this one stays 0) */
+            d = &FIXED;
+        if (d)
+            return d;
+    }
     return id < P_COUNT ? &TP[id] : track_desc(t, id);   /* (2.6: the engine's own; one it has not: min = max) */
 }
 /* descriptor and value slot of (scope, id): scope 0 = the selected track, 1 = global */
