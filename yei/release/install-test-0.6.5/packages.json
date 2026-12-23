@@ -4,7 +4,7 @@
  "models": {
   "pro": {
    "name": "SMK-37 Pro",
-   "product": "SMK-37 Pro_568064",
+   "product": "SMK-37 Pro_568065",
    "board": "smk",
    "file": "livenperf-yei-smk37-pro-0.6.5-test.fwsc",
    "src": "livenperf-yei-smk37-pro-0.6.5-test.fwsc",
@@ -15,7 +15,7 @@
   },
   "elite": {
    "name": "SMK-37 Elite",
-   "product": "SMK-37 Elite_568064",
+   "product": "SMK-37 Elite_568065",
    "board": "smk",
    "file": "livenperf-yei-smk37-elite-0.6.5-test.fwsc",
    "src": "livenperf-yei-smk37-elite-0.6.5-test.fwsc",
