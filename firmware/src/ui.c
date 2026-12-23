@@ -880,11 +880,11 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_STAB, ENGI_DCO, "SWELL BRAS"}, {BK_ORGAN, ENGI_DCO, "GATE ORGAN"}, {BK_PAD, ENGI_DCO, "CLOSE SWEP"},
     {BK_PAD, ENGI_DCO, "WIND PAD"},
 #if LNP_JU8                                          /* (2.6) */
-    {BK_STAB, ENGI_JU8, "BIG BRASS"}, {BK_PAD, ENGI_JU8, "GRAND PAD"}, {BK_PAD, ENGI_JU8, "PWM STRNG"},
-    {BK_PAD, ENGI_JU8, "VELVET PAD"}, {BK_PAD, ENGI_JU8, "TIDE PAD"}, {BK_STAB, ENGI_JU8, "SWELL HORN"},
-    {BK_LEAD, ENGI_JU8, "SYNC SOLO"}, {BK_LEAD, ENGI_JU8, "SAW SOLO"}, {BK_LEAD, ENGI_JU8, "SQUARE DUO"},
-    {BK_BASS, ENGI_JU8, "TWIN BASS"}, {BK_BASS, ENGI_JU8, "SNAP BASS"}, {BK_BASS, ENGI_JU8, "XMOD BASS"},
-    {BK_KEYS, ENGI_JU8, "SOFT POLY"}, {BK_PLUCK, ENGI_JU8, "SAW PLUCK"}, {BK_PLUCK, ENGI_JU8, "XMOD BELL"},
+    {BK_BASS, ENGI_JU8, "SYNC BASS"}, {BK_KEYS, ENGI_JU8, "E-PIANO"}, {BK_KEYS, ENGI_JU8, "FELT KEYS"},
+    {BK_ORGAN, ENGI_JU8, "ORGAN"}, {BK_PAD, ENGI_JU8, "VELVET PAD"}, {BK_PAD, ENGI_JU8, "SLOW SWEEP"},
+    {BK_PAD, ENGI_JU8, "STRINGS"}, {BK_LEAD, ENGI_JU8, "SYNC EDGE"}, {BK_LEAD, ENGI_JU8, "SQUARE LD"},
+    {BK_PLUCK, ENGI_JU8, "PIZZICATO"}, {BK_PLUCK, ENGI_JU8, "TUBULAR"}, {BK_PLUCK, ENGI_JU8, "KALIMBA"},
+    {BK_STAB, ENGI_JU8, "SOFT BRASS"}, {BK_FX, ENGI_JU8, "NOISE WIND"}, {BK_FX, ENGI_JU8, "LASER"},
     {BK_INIT, ENGI_JU8, "INIT"},
 #endif
 #if LNP_CUERPO                                       /* (2.1 prototype) REZO, last: the entries before keep their places */

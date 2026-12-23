@@ -10,6 +10,7 @@
  *   4. a USER sound stored and loaded: the same values; every factory sound in its range;
  *   5. ENV DEST's FLT is EDIT 1's ENV (engine_t.fltv); SYNC's LOW: TUN2 in Hz.
  *   gcc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o out tests/shared_ju8_test.c -lm
+ * With -DJE_OLD_LAW=1 (what the J Edition builds) cases 0..8 are the same samples; 9 and 10 with its own pitch macros.
  * REF[] again (Y: the J Edition's tree, before it took the shared engine):
  *   gcc -O2 -w -DJU8_GEN='"Y/tests/hostsim.c"' -IY/build/gen -IY/firmware/src -IY/tests -o gen tests/shared_ju8_test.c -lm; ./gen */
 #ifdef JU8_GEN
@@ -146,6 +147,11 @@ int main(void)
 static const struct { uint32_t hash, span[NSPAN]; } REF[NC] = {
 #include "shared_ju8_ref.h"
 };
+#if JE_OLD_LAW                                      /* the J Edition's build: all but the two whose pitch the host moves too */
+#define JU8_SAME 0x1FFu
+#else
+#define JU8_SAME 0x54u
+#endif
 static void test_ref(void)
 {
     uint32_t k, i, sp[NSPAN];
@@ -157,7 +163,7 @@ static void test_ref(void)
             uint32_t d = sp[i] > REF[k].span[i] ? sp[i] - REF[k].span[i] : REF[k].span[i] - sp[i], r = d * 1000u / (REF[k].span[i] + 100u);
             worst = r > worst ? r : worst;
         }
-        if (!((0x54u >> k) & 1u))
+        if (!((JU8_SAME >> k) & 1u))
             CHECK(worst < 15u, "case %u: the J Edition's level curve within 1.5 %% (%u.%u %%)", k, worst / 10u, worst % 10u);
         else
             CHECK(h == REF[k].hash, "case %u: the J Edition's samples (%08X, %08X; level %u.%u %% off)", k, h, REF[k].hash,
@@ -344,9 +350,10 @@ static void test_pages(void)
     t->p[J8_V2MD] = 2, t->p[J8_TUN2] = -12;
     d = page_desc(page_of("EDIT 2"), 2, &vp);
     param_format(d, *vp, b, &u);
-    CHECK(!strcmp(b, "1.0") && !strcmp(u, "Hz"), "LOW: TUN2 -12 is 1 Hz (%s %s)", b, u);
-    param_format(d, 24, b, &u);
-    CHECK(!strcmp(b, "64"), "LOW: TUN2 24 is 64 Hz (%s)", b);
+    CHECK(!strcmp(b, "1.00") && !strcmp(u, "Hz"), "LOW: TUN2 -12 is 1 Hz (%s %s)", b, u);
+    t->p[J8_TUN2] = 24;
+    param_format(page_desc(page_of("EDIT 2"), 2, &vp), 24, b, &u);
+    CHECK(!strcmp(b, "64.0"), "LOW: TUN2 24 is 64 Hz (%s)", b);
     set_engine_of(t, ENGI_POLYMOD);
     page_desc(page_of("ENV DEST"), 0, &vp);
     CHECK(vp == &t->p[P_ED_FLT], "another engine: ENV DEST's FLT its own");
