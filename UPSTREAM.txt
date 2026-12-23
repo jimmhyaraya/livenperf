@@ -898,6 +898,7 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.6) fx.c mix_block: the sum of the parts and the effects held at 36 times full scale (no turn past 32 bits after it).
 - (2.6) voice.c voice_alloc: a voice fading out (stage 4) taken for another note asks for room in the budget too (8 at most).
 - (2.6) punch.c: LPF, HPF and PHONE take 12 times full scale at most; GATE, AUTO-PAN and FADE OUT multiply in 64 bits.
+- (2.6) fx.c mix_part_run: a muted track's tail with TONE to the right runs out unheard, its filter at zero after it.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
