@@ -3,7 +3,7 @@
 // LIVEnPERF editor 2.0: the sound's live pictures, one per panel, from the sound's own values as the engine reads them
 // (each engine's file, gr-*.js, follows its firmware source eng_*.c). A faithful picture of what plays, not a recording.
 //
-//   import { draw, picture, panels } from "./graphs.js?v=73ebb439";
+//   import { draw, picture, panels } from "./graphs.js?v=a93d26dc";
 //   draw(canvas, engine, p, kind, opts)   engine: its name ("ANALOG") or number; p: the sound's values by firmware id
 //                                         (the editor's d.p: the engine's 8 at 64..71); kind: "osc" (EDIT page 1),
 //                                         "filter" (EDIT page 2), "env", "lfo". false when it has nothing to show.
@@ -17,40 +17,41 @@
 //                                         panel's second place) }] (gr-layout.js); ENV and LFO last unless the engine
 //                                         draws its own; draw / picture take an id of it as kind; draw returns { label }
 //                                         (the readout, for the panel's header: UX) or false
-// opts: { bpm (ENV / LFO SYNC, 120), color (the panel's), bg, animate (true: 120 ms between two pictures),
+// opts: { bpm (ENV / LFO SYNC, 120), law (an engine's own times: gr-j106.js), vals (ownOf: its own values), color (the panel's), bg, animate (true: 120 ms between two pictures),
 //   data: what the editor knows beyond the sound: { fm6Bank: [27 packed FM6 patches or null] (B1..B27, as read from
 //   the unit), samples: { [set index]: { env: [0..1 ...], loop: [a, b] } } (USR slots the editor has the audio of) } }
-import { LAYOUT } from "./gr-layout.js?v=73ebb439";
-import { P, PE0, modsOf, sameLines, envPicture, lfoPicture, clamp } from "./gr-core.js?v=73ebb439";
-import ANALOG from "./gr-e-analog.js?v=73ebb439";
-import LADDER from "./gr-e-ladder.js?v=73ebb439";
-import ACID from "./gr-e-acid.js?v=73ebb439";
-import DCO from "./gr-e-dco.js?v=73ebb439";
-import POLYMOD from "./gr-e-polymod.js?v=73ebb439";
-import SUPERSAW from "./gr-e-supersaw.js?v=73ebb439";
-import PHASE from "./gr-e-phase.js?v=73ebb439";
-import WAVE from "./gr-e-wave.js?v=73ebb439";
-import CHIP from "./gr-e-chip.js?v=73ebb439";
-import LA from "./gr-e-la.js?v=73ebb439";
-import BLADE from "./gr-e-blade.js?v=73ebb439";
-import FM6 from "./gr-e-fm6.js?v=73ebb439";
-import OPS4 from "./gr-e-ops4.js?v=73ebb439";
-import TINE from "./gr-e-tine.js?v=73ebb439";
-import CLAV from "./gr-e-clav.js?v=73ebb439";
-import WHEEL from "./gr-e-wheel.js?v=73ebb439";
-import STRINGS from "./gr-e-strings.js?v=73ebb439";
-import REED from "./gr-e-reed.js?v=73ebb439";
-import VOICE from "./gr-e-voice.js?v=73ebb439";
-import PHYS from "./gr-e-phys.js?v=73ebb439";
-import NOISE from "./gr-e-noise.js?v=73ebb439";
-import SAMPLE from "./gr-e-sample.js?v=73ebb439";
-import SLICE from "./gr-e-slice.js?v=73ebb439";
-import REZO from "./gr-e-rezo.js?v=73ebb439";
+import { LAYOUT } from "./gr-layout.js?v=a93d26dc";
+import { P, PE0, modsOf, sameLines, envPicture, lfoPicture, clamp } from "./gr-core.js?v=a93d26dc";
+import ANALOG from "./gr-e-analog.js?v=a93d26dc";
+import LADDER from "./gr-e-ladder.js?v=a93d26dc";
+import ACID from "./gr-e-acid.js?v=a93d26dc";
+import DCO from "./gr-e-dco.js?v=a93d26dc";
+import POLYMOD from "./gr-e-polymod.js?v=a93d26dc";
+import SUPERSAW from "./gr-e-supersaw.js?v=a93d26dc";
+import PHASE from "./gr-e-phase.js?v=a93d26dc";
+import WAVE from "./gr-e-wave.js?v=a93d26dc";
+import CHIP from "./gr-e-chip.js?v=a93d26dc";
+import LA from "./gr-e-la.js?v=a93d26dc";
+import BLADE from "./gr-e-blade.js?v=a93d26dc";
+import FM6, { voiceFb, voiceName } from "./gr-e-fm6.js?v=a93d26dc";
+import OPS4 from "./gr-e-ops4.js?v=a93d26dc";
+import TINE from "./gr-e-tine.js?v=a93d26dc";
+import CLAV from "./gr-e-clav.js?v=a93d26dc";
+import WHEEL from "./gr-e-wheel.js?v=a93d26dc";
+import STRINGS from "./gr-e-strings.js?v=a93d26dc";
+import REED from "./gr-e-reed.js?v=a93d26dc";
+import VOICE from "./gr-e-voice.js?v=a93d26dc";
+import PHYS from "./gr-e-phys.js?v=a93d26dc";
+import NOISE from "./gr-e-noise.js?v=a93d26dc";
+import SAMPLE from "./gr-e-sample.js?v=a93d26dc";
+import SLICE from "./gr-e-slice.js?v=a93d26dc";
+import REZO from "./gr-e-rezo.js?v=a93d26dc";
+import { JU8, JOBX } from "./gr-e-j8obx.js?v=a93d26dc";
 
 // the engine numbers of the editor protocol (gr-labels.js: params.c N_ENGNAME; "-" a retired place)
-export { ENGINE_NAMES } from "./gr-labels.js?v=73ebb439";
-import { ENGINE_NAMES } from "./gr-labels.js?v=73ebb439";
-export const ENGINES = { ANALOG, LADDER, ACID, DCO, POLYMOD, SUPERSAW, PHASE, WAVE, CHIP, LA, BLADE, FM6, OPS4, TINE, CLAV, WHEEL, STRINGS, REED, VOICE, PHYS, NOISE, SAMPLE, SLICE, REZO };   // (one file each: gr-e-<name>.js)
+export { ENGINE_NAMES } from "./gr-labels.js?v=a93d26dc";
+import { ENGINE_NAMES } from "./gr-labels.js?v=a93d26dc";
+export const ENGINES = { ANALOG, LADDER, ACID, DCO, POLYMOD, SUPERSAW, PHASE, WAVE, CHIP, LA, BLADE, FM6, OPS4, TINE, CLAV, WHEEL, STRINGS, REED, VOICE, PHYS, NOISE, SAMPLE, SLICE, REZO, "J-8": JU8, "J-OBX": JOBX };   // (one file each: gr-e-<name>.js)
 export const COLORS = { osc: "#6E9BE0", filter: "#6CBE8C", env: "#E3CF5C", lfo: "#E0664A", fx: "#B77FC4", arp: "#6FC2C9" };
 const UI = { well: "#0a0806", line: "#33291d", dim: "#8a6a3a", text: "#ffe2b0" };
 
@@ -58,6 +59,24 @@ export const engineOf = (engine) => {
   const n = typeof engine === "number" ? ENGINE_NAMES[engine] : String(engine || "").toUpperCase();
   return ENGINES[n] ? n : null;
 };
+export { voiceName };
+// (LIVEnPERF 2.6) the pictures are made for the values the engines had: a sound of the engine that took the place, said that way
+export const as25 = (name, p, data = {}) => {
+  const q = Array.from(p), e = PE0, w = p[e];
+  if (name === "J-106") { q[e] = w === 1 || w === 2 ? Math.min(127, p[e + 1] + 1) : 0; q[e + 1] = w === 0 || w === 2 ? 127 : 0; q[P.ED_FLT] = clampB(2 * p[P.ED_FLT]); q[P.LD_FLT] = Math.round(p[P.LD_FLT] / 2); }
+  else if (name === "J-C80") { for (const k of [1, 2]) q[e + k] = 1000 + p[e + k]; q[e + 3] = Math.max(0, Math.min(127, Math.round(p[e + 3] * 3.15))); }
+  else if (name === "J-FISA") q[e] = w + 16;
+  else if (name === "J-DX7") q[e + 1] = p[e + 1] - voiceFb(p[e + 7], data);
+  else if (name === "J-CZ1") q[e + 5] = p[e + 5] === 1 ? 1 : 0;
+  return q;
+};
+// what the pictures need of an engine's own values (2.6, ids 72..95): pw (of a cycle, past the half), J-MINI's oscillator 3, J-CZ1's line 2
+export const ownOf = (name, p) => (!p || p.length <= 72 ? {}
+  : name === "J-MINI" ? { pw: (-0.357 * p[73]) / 63, w3: p[72] & 3, iv3: [-12, 0, 7, 12][(p[72] >> 2) & 3] }
+  : name === "J-DX7" ? { off: p[84] & 63 }                                       // (its operators off, a bit each)
+  : name === "J-PRO" ? { pw: (0.49 * p[72]) / 63 }
+  : name === "J-CZ1" ? { l2: { wave: p[72], semi: p[73], level: p[74] / 127, level1: p[86] / 127 } } : {});
+const clampB = (v) => Math.max(-64, Math.min(63, v));
 const valuesOf = (p) => (Array.isArray(p) || ArrayBuffer.isView(p) ? p : p && p.p ? p.p : []);
 
 const COMMON = [{ id: "env", title: "ENV", page: 0, h: 132, why: "the amplitude envelope (voice.c env_tick)" },
@@ -90,9 +109,10 @@ const fnOf = (eng, kind) => {
 
 // the picture of one panel, or null
 export function picture(kind, engine, p0, opts = {}) {
-  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, name: n, data: opts.data || {} };
+  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, law: opts.law || null, vals: opts.vals || {}, name: n, data: { ...opts.data, ...(opts.vals && opts.vals.off ? { off: opts.vals.off } : {}) } };
   try {
     const e = Array.from({ length: 8 }, (_, i) => p[PE0 + i] | 0), m = modsOf(p);
+    if (ctx.vals.pw) for (const x of [m.rest, m.peak]) x.shape += Math.round(ctx.vals.pw * 131072);   // (131072: a whole cycle, pwOf)
     const own = eng && fnOf(eng, kind);
     if (kind === "env" && !own) return (eng && eng.env && eng.env(p, ctx)) || envPicture(p, ctx);
     if (kind === "lfo" && !own) return (eng && eng.lfo && eng.lfo(p, ctx)) || lfoPicture(p, ctx);

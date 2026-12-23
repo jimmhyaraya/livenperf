@@ -8,7 +8,7 @@
 //   the sound     the output wave itself, the firmware's loop run here (four TPT stages, the saturating fed back input)
 // The note played is C4 + the track's TRN (the bass presets play two octaves down), the key tracking fixed as the C.
 import { P, FS, clamp, lerp, frac, saw, tri, pulse, sampleWave, cutoffHz, svfG, fmtHz, NOTE16_C4, noteHz, ladder, flat,
-  sumDb, RESP_N, F_HI, freqX, dbY, waveLines, responseLines } from "./gr-core.js?v=73ebb439";
+  sumDb, RESP_N, F_HI, freqX, dbY, waveLines, responseLines } from "./gr-core.js?v=a93d26dc";
 
 const W = ["SAW", "TRI", "SQR", "PLS"], IV = [0, 7, 12, -12, 19, 24];
 const IVR = { 0: [1, 1], 7: [3, 2], 12: [2, 1], [-12]: [1, 2], 19: [3, 1], 24: [4, 1] };   // the just ratio it sits near
@@ -27,9 +27,10 @@ function voiceOf(e, m, ctx) {
   const v2 = Math.max(0, e[1] | 0), det = clamp(e[2] | 0, 0, 127), iv = ivOf(v2);
   const d16 = Math.trunc((det * 16) / 100), rem = det * 16 - d16 * 100;
   const r2 = !det && v2 < 4 ? 1 : Math.pow(2, (d16 + iv * 16) / 192) * (1 + Math.trunc((rem * 2367) / 16000) / 4096);
-  const r3 = Math.pow(2, (-192 - (d16 >> 1)) / 192);
+  const o = (ctx && ctx.vals) || {}, iv3 = o.iv3 === undefined ? -12 : o.iv3, w3 = o.w3 === undefined ? v2 & 3 : o.w3;   // (J-MINI's WAV3; before: 2's wave, an octave down)
+  const r3 = Math.pow(2, (iv3 * 16 - (d16 >> 1)) / 192);
   const n = Math.round(p16 / 16);
-  return { p16, f0: noteHz(p16), r2, r3, iv, det, w1: e[0] & 3, w2: v2 & 3, name: NOTES[n % 12] + (Math.floor(n / 12) - 1),
+  return { p16, f0: noteHz(p16), r2, r3, iv, det, w1: e[0] & 3, w2: v2 & 3, w3, iv3, name: NOTES[n % 12] + (Math.floor(n / 12) - 1),
     cut: clamp((e[5] << 8) + m.cutoff + ((64 * (p16 - 60 * 16)) >> 4), 0, 127 << 8), k: Math.trunc((clamp(e[6], 0, 127) * 15900) / 127) / 4096 };
 }
 // the mixer's output at osc 1's phase ph (cycles): note on puts 2 a twelfth of a turn on, 3 a sixth; drv false: undriven
@@ -38,7 +39,7 @@ function mixer(e, m, v, { drv = true, beat = 0 } = {}) {
   return (ph) => {
     let s = osc(v.w1, ph, pw) / 2;
     if (l2) s += (osc(v.w2, ph * v.r2 + 1 / 12 + beat / 2, pw) * l2) / 2;
-    if (l3) s += (osc(v.w2, ph * v.r3 + 1 / 6 - beat / 4, pw) * l3) / 2;
+    if (l3) s += (osc(v.w3, ph * v.r3 + 1 / 6 - beat / 4, pw) * l3) / 2;
     return drv ? soft(s * g) : s;
   };
 }
@@ -92,8 +93,8 @@ const resample = (y, n = 400) => Float32Array.from({ length: n + 1 }, (_, i) => 
 // EDIT 1: three lanes, each oscillator over two cycles of the first, as loud as its level (silent: a faint flat line)
 function oscs(e, m, ctx) {
   const v = voiceOf(e, m, ctx), pw = pwOf(m), lv = [1, q15(e[3]), q15(e[4])], N = 240, x0 = 0.37;
-  const rs = [1, v.r2, v.r3], ph0 = [0, 1 / 12, 1 / 6], ws = [v.w1, v.w2, v.w2], lines = [], labels = [];
-  const names = [`1 ${W[v.w1]}${v.w1 === 3 ? " " + Math.round(pw * 100) : ""}`, `2 ${W[v.w2]}${ivTxt(v.iv)}`, `3 ${W[v.w2]}-12`];
+  const rs = [1, v.r2, v.r3], ph0 = [0, 1 / 12, 1 / 6], ws = [v.w1, v.w2, v.w3], lines = [], labels = [];
+  const names = [`1 ${W[v.w1]}${v.w1 === 3 ? " " + Math.round(pw * 100) : ""}`, `2 ${W[v.w2]}${ivTxt(v.iv)}`, `3 ${W[v.w3]}${ivTxt(v.iv3)}`];
   for (let o = 0; o < 3; o++) {
     const yc = 0.86 - o * 0.36, a = 0.15 * clamp(lv[o], 0, 1.05), pts = [];
     for (let i = 0; i <= N; i++) pts.push([x0 + (i / N) * (1 - x0), yc + (a ? osc(ws[o], (i / N) * 2 * rs[o] + ph0[o], pw) * a : 0)]);
@@ -106,9 +107,9 @@ function oscs(e, m, ctx) {
 // EDIT 1: the swell of the sum over two seconds: osc 2 against 1 where their partials meet (q f2 ≈ p f1), 3 against 1
 // (an octave and half the detune down); the deeper the levels, the deeper the swell
 function beat(e, m, ctx) {
-  const v = voiceOf(e, m, ctx), pw = pwOf(m), l2 = q15(e[3]), l3 = q15(e[4]), [p, q] = IVR[v.iv];
-  const f2 = v.f0 * v.r2, f3 = v.f0 * v.r3, b2 = Math.abs(q * f2 - p * v.f0), b3 = Math.abs(2 * f3 - v.f0);
-  const a1 = harm(v.w1, p, pw), a2 = harm(v.w2, q, pw) * l2, c1 = harm(v.w1, 1, pw), c3 = harm(v.w2, 2, pw) * l3;
+  const v = voiceOf(e, m, ctx), pw = pwOf(m), l2 = q15(e[3]), l3 = q15(e[4]), [p, q] = IVR[v.iv], [p3, q3] = IVR[v.iv3];
+  const f2 = v.f0 * v.r2, f3 = v.f0 * v.r3, b2 = Math.abs(q * f2 - p * v.f0), b3 = Math.abs(q3 * f3 - p3 * v.f0);
+  const a1 = harm(v.w1, p, pw), a2 = harm(v.w2, q, pw) * l2, c1 = harm(v.w1, p3, pw), c3 = harm(v.w3, q3, pw) * l3;
   const N = 240, T = 2, raw = [];
   for (let i = 0; i <= N; i++) {
     const t = (i / N) * T;

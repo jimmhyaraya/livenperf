@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { Link, readInfo, bkWrite } from "../js/proto.js";
 import { makeMockDevice } from "../js/mock.js";
 import { capture, objectsOf, restore, moveObjects } from "../js/backup.js";
-import { UP3, anyUserBank, encodeUpBank3, encodeUserBank, userBanksFor, decodeUsers, userLayout, newerLost } from "../js/soundfile.js";
+import { UP3, anyUserBank, encodeUpBank3, encodeUserBank, userBanksFor, decodeUsers, userLayout, newerLost, recsFor } from "../js/soundfile.js";
 let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
 const rec = (name, engine, kind) => ({ engine, np: UP3.NP, name, kind, p: Array.from({ length: UP3.NP }, (_, i) => (i * 7 % 200) - 100) });
 const at = (b, k) => b.slice(4 + k * UP3.RSIZE, 4 + (k + 1) * UP3.RSIZE);
@@ -16,7 +16,7 @@ const bank26 = () => encodeUpBank3([rec("OLD ONE", 0, 4), rec("MINI", 12, 3), re
 const unit = (o = {}) => { const dev = makeMockDevice({ s3: 5, u2: true, kits: true, engines: "all", ...o }), link = new Link((d) => dev.send(d), { timeout: 200 }); dev.onmessage = (d) => link.receive(d); return { dev, rq: (r, x) => link.request(r, x) }; };
 
 await t("read: all six places taken, five of them newer, with a name and a kind to show", () => {
-  const { recs } = anyUserBank(bank()); assert.equal(recs.filter(Boolean).length, 6); assert.deepEqual(recs.slice(0, 6).map((r) => !!r.newer), [false, true, true, true, true, true]);
+  const recs = recsFor({ nengines: 26 }, anyUserBank(bank()).recs); assert.equal(recs.filter(Boolean).length, 6); assert.deepEqual(recs.slice(0, 6).map((r) => !!r.newer), [false, true, true, true, true, true]);
   assert.deepEqual(recs.slice(0, 6).map((r) => r.name), ["OLD ONE", "MINI", "J8", "VER 4", "LONG", "?"]); assert.deepEqual([recs[1].kind, recs[2].kind], [3, 5]);
 });
 await t("another preset renamed, one copied, one deleted: the rest byte for byte", () => {

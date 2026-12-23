@@ -3,17 +3,17 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=73ebb439";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=73ebb439";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=73ebb439";
-import { encodeVel, decodeVel } from "./glo.js?v=73ebb439";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=73ebb439";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=73ebb439";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=a93d26dc";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=a93d26dc";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=a93d26dc";
+import { encodeVel, decodeVel } from "./glo.js?v=a93d26dc";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=a93d26dc";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=a93d26dc";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
 let ENGS = DEMO_ENGS;                                         // (makeMockDevice({ engines: "all" }): the firmware's own 27 places, ?demo&engines=all)
-const NENGF = 26;                                            // (the firmware's NENGINES since 1.2.3: what the unit accepts)
+let NENGF = 26;                                              // (the firmware's NENGINES since 1.2.3: what the unit accepts)
 const DEMO = [   // Jim's set (2026-12-04): name, BPM, key, minor
   ["CONVERSION", 125, 11, 1], ["HUIR DE HORA", 125, 11, 1], ["PARABIEN", 123, 2, 1], ["MAMA MIRA", 118, 2, 1],
   ["JORNALERO", 100, 0, 0], ["CANSADO", 113, 2, 1], ["HACIA FINAL", 140, 0, 0], ["OPORTUNIDAD", 103, 11, 1],
@@ -236,7 +236,10 @@ const DESC0 = [[6,0,127,104,"LVL",""],[3,0,127,10,"ATK",""],[3,0,127,70,"DEC",""
 // engine 4 SAMPLE: E1 SET (two factory sets, then USR1..USR4); engine 6 FM6: E8 PTCH (F1..F8, B1..B27); the kits: USR, SYN
 const enumD = (label, names) => ({ fmt: 8, min: 0, max: names.length - 1, def: 0, label, names });
 const ENG_LABELS = ["WAVE", "SHAPE", "DETUNE", "SUB", "CUTOFF", "RESO", "ENV AMT", "DRIVE"];
+let D26 = null;                                                // (makeMockDevice({ d26 }): mock26.js, the engines of 2.6 as its firmware describes them)
+const desc26 = (a, id) => (a ? { fmt: a[0], min: a[1], max: a[2], def: a[3], label: a[4], names: a[5] ? a[5].split("|") : [], unit: a[6] } : { fmt: 0, min: 0, max: 0, def: 0, label: "--", names: [] });
 const descOf = (t, id, eng) => {
+  if (D26 && t !== 3) return desc26(D26.ENG26[eng][3][id] || (id < PE0 && D26.BASE26[id]), id);
   const en = t === 3 ? "" : ENGS[eng];                        // (the engine of the track, by name: its labels are its own)
   if (en === "SAMPLE" && id === PE0) return enumD("SET", ["PIANO", "STRINGS", "USR1", "USR2", "USR3", "USR4"]);
   if (en === "FM6" && id === PE0 + 7) return enumD("PTCH", [...Array.from({ length: 8 }, (_, i) => "F" + (i + 1)), ...Array.from({ length: 27 }, (_, i) => "B" + (i + 1))]);
@@ -249,7 +252,8 @@ const v14 = (v) => { const x = Math.max(0, Math.min(16383, v + 8192));   // (ed_
   return [x & 127, x >> 7]; };
 const str = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
 function soundSide(dev) {
-  const fresh = (t) => ({ engine: t === 3 ? 12 : t, preset: 0, p: Array.from({ length: PCOUNT }, (_, i) => descOf(t, i).def) });
+  const NP = D26 ? 96 : PCOUNT, list = (e) => D26.ENG26[e][1].split("|");
+  const fresh = (t) => ({ engine: t === 3 ? (D26 ? ENGS.length : 12) : t && D26 ? [0, 2, 12][t] : t, preset: 0, p: Array.from({ length: t === 3 ? PCOUNT : NP }, (_, i) => descOf(t, i, [0, 2, 12][t]).def) });
   dev.trk = [0, 1, 2, 3].map(fresh); dev.sel = 0;
   return (cmd, r, a, reply) => {
     const T = dev.trk;
@@ -263,21 +267,30 @@ function soundSide(dev) {
       case 27: if (a.length && a[0] < 4) dev.sel = a[0]; reply(27, [dev.sel, 4, ...T.flatMap((x) => [x.engine, x.preset, ...v14(x.p[0]), 0, 0]), 0]); return true;
       case 29: { const x = T[a[0]]; if (!x) return true; reply(29, [a[0], x.engine, x.preset, ...x.p.flatMap(v14)]); return true; }
       case 31: {
-        const x = T[a[0]], id = a[1]; if (!x || id >= PCOUNT) return true;
+        const x = T[a[0]], id = a[1]; if (!x || id >= x.p.length) return true;
         if (a.length >= 4) { const d = descOf(a[0], id, x.engine), v = (a[2] | (a[3] << 7)) - 8192; x.p[id] = Math.max(d.min, Math.min(d.max, v)); }
         reply(31, [a[0], id, ...v14(x.p[id])]); return true;
       }
       case 8: {
         const x = T[dev.sel]; if (a[0] >= ENGS.length || ENGS[a[0]] === "-" || dev.sel === 3) return true;
+        if (D26 && ENGS[a[0]] === "J-B3" && a[1] >= 9 && a[1] <= 15) a = [ENGS.indexOf("J-FISA"), a[1] - 9];   // (2.5's combos: the unit plays J-FISA's)
         const keep = [0, 39, 40, 25, 26, 27, 28, 29, 30, 31, 32, 49, 50, 51, 52].map((i) => [i, x.p[i]]);
-        x.engine = a[0]; x.preset = Math.min(a[1], 5);
-        x.p = x.p.map((_, i) => (i >= PE0 ? (x.engine * 7 + x.preset * 11 + i) % 128 : descOf(dev.sel, i).def));
+        x.engine = a[0]; x.preset = Math.min(a[1], D26 ? list(a[0]).length - 1 : 5);
+        if (D26) { x.p = x.p.map((_, i) => descOf(0, i, x.engine).def); const v = D26.ENG26[x.engine][4][x.preset]; for (let i = 0; i < v.length; i += 2) x.p[v[i]] = v[i + 1]; }
+        else x.p = x.p.map((_, i) => (i >= PE0 ? (x.engine * 7 + x.preset * 11 + i) % 128 : descOf(dev.sel, i).def));
         for (const [i, v] of keep) x.p[i] = v;
         reply(8, [x.engine, x.preset]); return true;
       }
-      case 5: { const d = descOf(dev.sel, a[1], T[dev.sel].engine); reply(5, [a[0], a[1], d.fmt, ...v14(d.min), ...v14(d.max), ...v14(d.def), ...str(d.label), 0, ...d.names.flatMap(str)]); return true; }
+      case 5: { const d = descOf(dev.sel, a[1], T[dev.sel].engine); reply(5, [a[0], a[1], d.fmt, ...v14(d.min), ...v14(d.max), ...v14(d.def), ...str(d.label), ...str(d.unit || ""), ...d.names.flatMap(str)]); return true; }
       case 10: if (a[0] >= ENGS.length) return true;            // (editor.c ED_NAMES: no answer past the engines, so none for the drums)
+        if (D26) { const E = D26.ENG26[a[0]], l = E ? list(a[0]) : []; reply(10, [a[0], l.length, ...l.flatMap(str), ...(E ? E[2] : ["", ""]).flatMap(str)]); return true; }
         reply(10, [a[0], 6, ...Array.from({ length: 6 }, (_, i) => str((dev.presets && dev.presets[a[0]] || [])[i] || `E${a[0]} PRESET ${i + 1}`)).flat(), ...str("OSC"), ...str("FLT")]); return true;
+      case 101: {                                                  // (TRACK_PUT: 96 values as they are; 72 and a byte 1, a sound of before: here its values, the engine's own at their first)
+        const x = T[a[0]]; if (!D26 || !x || a[0] === 3 || !D26.ENG26[a[1]]) return !D26 ? false : (reply(101, [a[0], 1]), true);
+        const n = (a.length - 3) >> 1, d = (i) => descOf(0, i, a[1]);
+        x.engine = a[1]; x.preset = a[2]; x.p = x.p.map((_, i) => (i < n ? (a[3 + 2 * i] | (a[4 + 2 * i] << 7)) - 8192 : d(i).def));
+        reply(101, [a[0], 0]); return true;
+      }
       case 96: { const v = new Array(35).fill(0); v[31] = dev.show ? 1 : 0; v[34] = dev.playing ? 1 : 0; reply(96, [1, 35, ...v.flatMap((x) => u35enc(x))]); return true; }
       default: return false;
     }
@@ -286,9 +299,10 @@ function soundSide(dev) {
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
-  ENGS = opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
+  D26 = opts.d26 || null; NENGF = D26 ? D26.ENG26.length : 26;
+  ENGS = D26 ? D26.ENG26.map((x) => (x ? x[0] : "-")) : opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
-  if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || (opts.engines === "all" ? NENGF : 27)) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
+  if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || (opts.engines === "all" || D26 ? NENGF : 27)) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
   if (opts.kits) { if (!objs.has(KITS.OBJ)) objs.set(KITS.OBJ, new Uint8Array(0)); if (!objs.has(TUNES.OBJ)) objs.set(TUNES.OBJ, tuneBytes([])); }   // (2.5)
   // (2.5, lnp_dtw_tidy) every write of the settings frees the rows no stored bank names
   const tidy = () => {
@@ -319,7 +333,7 @@ export function makeMockDevice(opts = {}) {
       case CMD.INFO: {
         const s = (t) => [...Array.from(t, (c) => c.charCodeAt(0)), 0];
         reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), ENGS.length, PCOUNT, 45, 64, PE0, ...ENGS.flatMap(s), 4, 12,
-          ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null ? [opts.board] : [])])]);
+          ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null || D26 ? [opts.board || 0] : []), ...(D26 ? [26] : [])])]);
         return;
       }
       case 102: {                                                  // (2.5, editor_lang.c: the loaded language)
@@ -414,7 +428,7 @@ export function makeMockDevice(opts = {}) {
           if (dev.show) { ok(6); return; }
           dev.put = null;
           if (p.pos !== p.len || crc32(p.buf) !== p.crc) { ok(2); return; }
-          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3, opts.kindX) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > dev.set54 ? "rmt[54]" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
+          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3, opts.kindX || !!D26) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > dev.set54 ? "rmt[54]" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
           if (why) { dev.lastRefusal = why; ok(2); return; }
           let buf = p.buf;
           // (contract v2: the 2.0 unit converts nothing at power-on; a v4 bank sent stays v4, a song becomes v5 when saved on the unit)

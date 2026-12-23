@@ -11,18 +11,18 @@ const FULL = {
   ESYNC: "ENV SYNC", SYNC: "SYNC", TRIG: "TRIGGER", POL: "POLARITY", AT: "AFTERTOUCH",
   SHAPE: "SHAPE", DETUNE: "DETUNE", SUB: "SUB", CUT: "CUTOFF", CUTOFF: "CUTOFF", RES: "RESONANCE", RESO: "RESONANCE", "ENV AMT": "ENV AMOUNT",
   DRIVE: "DRIVE", OSC: "OSCILLATOR", ALG: "ALGORITHM", FREQ: "FREQUENCY", FB: "FEEDBACK", MOD: "MODULATION", SPD: "SPEED", DET: "DETUNE", WID: "WIDTH",
-  MLVL: "MOD LEVEL", MRAT: "MOD RATIO", MEG: "MOD SPEED", VMOD: "VELOCITY MOD", DTUN: "DETUNE", PTCH: "PATCH",
+  MLVL: "MOD LEVEL", MRAT: "MOD RATIO", MEG: "MOD SPEED", VMOD: "VELOCITY MOD", DTUN: "DETUNE", PTCH: "PATCH", VIB: "VIBRATO",
 };
 // (RD-27) the same words in Spanish (the English word is the key); what is not here stays as it is (the unit's own short labels)
 const ES = {
   LEVEL: "NIVEL", ATTACK: "ATAQUE", DECAY: "CAÍDA", SUSTAIN: "SOSTÉN", RELEASE: "SUELTA", "TO PITCH": "A TONO", "TO SHAPE": "A FORMA", "TO AMP": "A AMP",
-  "TO FILTER": "A FILTRO", RATE: "VELOC.", WAVE: "ONDA", "WAVE A": "ONDA A", PHASE: "FASE", "FADE IN": "ENTRADA", MODE: "MODO", OCTAVES: "OCTAVAS",
+  "TO FILTER": "A FILTRO", "TO DCW": "A DCW", RATE: "VELOC.", WAVE: "ONDA", "WAVE A": "ONDA A", PHASE: "FASE", "FADE IN": "ENTRADA", MODE: "MODO", OCTAVES: "OCTAVAS",
   SWING: "SWING", ORDER: "ORDEN", SCALE: "ESCALA", QUANTIZE: "CUANTIZ", TRANSPOSE: "TRANSP", LENGTH: "LARGO", DIVISION: "DIVISIÓN", DISTORT: "DISTORS.",
   CHORUS: "CORO", DELAY: "ECO", REVERB: "REVERB", VOICE: "VOZ", GLIDE: "GLIDE", "GL MODE": "MODO GL", PRIORITY: "PRIOR.", DETUNE: "DESAF.",
   SLICER: "SLICER", PATTERN: "PATRÓN", DEPTH: "PROFUND.", CHORD: "ACORDE", FILTER: "FILTRO", INSERT: "INSERTO", TYPE: "TIPO", "ENV SYNC": "SYNC ENV",
   TRIGGER: "DISPARO", POLARITY: "POLARIDAD", AFTERTOUCH: "AFTERTOUCH", SHAPE: "FORMA", CUTOFF: "CORTE", RESONANCE: "RESONANCIA", "ENV AMOUNT": "CANT ENV",
   OSCILLATOR: "OSCILADOR", ALGORITHM: "ALGORITMO", FREQUENCY: "FRECUENCIA", FEEDBACK: "REALIM", MODULATION: "MODULACIÓN", SPEED: "VELOCIDAD", WIDTH: "ANCHO",
-  "MOD LEVEL": "NIVEL MOD", "MOD RATIO": "RATIO MOD", "MOD SPEED": "VELOC MOD", "VELOCITY MOD": "MOD VELOC", PATCH: "PARCHE", HOLD: "SOSTENER", MUTE: "MUTE",
+  "MOD LEVEL": "NIVEL MOD", "MOD RATIO": "RATIO MOD", "MOD SPEED": "RAPIDEZ MOD", "VELOCITY MOD": "MOD TOQUE", HOLD: "SOSTENER", MUTE: "MUTE",
 };
 // (RD-27) the graph tabs (an engine's picture titles) in Spanish; the rest keeps its English name
 const TABES = { FILTER: "FILTRO", "KEY TRACK": "SEGUIM.", DRIVE: "SATURAC.", BEAT: "BATIDO", SPECTRUM: "ESPECTRO", TONE: "TONO", KEYS: "TECLAS", HARMONICS: "ARMÓNICOS", WAVE: "ONDA",
@@ -34,11 +34,13 @@ export const tabLabel = (t, lang) => { const u = String(t).toUpperCase(); return
 // group: the picture class of the group ("sc-env", "sc-lfo": there FLT is the amount sent to the filter); elsewhere FLT is the filter itself
 export function fullLabel(short, group, lang) {
   const w = fullLabel0(short, group);
+  if (lang === "es" && w === "DELAY" && group === "sc-lfo") return "RETARDO";   // (the J-106 LFO's, not the echo)
   return lang === "es" && ES[w] ? ES[w] : w;
 }
 function fullLabel0(short, group) {
   const k = String(short == null ? "" : short).trim().toUpperCase();
   if (k === "FLT") return group === "sc-env" || group === "sc-lfo" ? "TO FILTER" : "FILTER";
+  if (k === "DCW" && (group === "sc-env" || group === "sc-lfo")) return "TO DCW";   // (J-CZ1)
   return FULL[k] || String(short == null ? "" : short);
 }
 // category colours (the lists, the song's places, the chips)

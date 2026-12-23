@@ -302,7 +302,7 @@ body.editing .sed .viz canvas.grc { position: absolute; inset: 0; width: 100%; h
 body.editing .sed fieldset.pg.sc-env .viz { flex-basis: 140px; height: 140px; min-height: 140px; }
 
 /* ===== 2.0 iteration 5: pictures under the cells (132 px wells), one strip of cells, tabs replaced by the back button ===== */
-.sc-voice{--sc:#E08A4A}.sc-slc{--sc:#D05470}.sc-mix{--sc:#ffb54a}.sc-at{--sc:#6E9BE0}
+.sc-more{--sc:#6E9BE0}.sc-voice{--sc:#E08A4A}.sc-slc{--sc:#D05470}.sc-mix{--sc:#ffb54a}.sc-at{--sc:#6E9BE0}
 body.editing .tabs { display: none; }
 .sedid .crumb .backbtn { padding: 2px 8px; margin-right: 4px; color: #ffb54a; border-color: #ffb54a; background: transparent; }
 .vclab, .vcval { text-overflow: clip; }
@@ -321,8 +321,7 @@ body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f { min-heigh
 .sed .sedstrip .sgrp { min-width: 0; flex: 0 0 auto; }
 .sed .sedstrip .slab { font: 16px/1.1 LNP, ui-monospace, monospace; color: var(--sc, #ffb54a); border-bottom: 2px solid var(--sc, #ffb54a); margin: 0 0 3px; text-transform: uppercase; }
 .sed .sedstrip .scells { display: flex; gap: 3px; }
-.sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { flex: 0 0 auto; width: 88px; min-height: 40px; padding: 2px 6px; gap: 1px; border-radius: 6px; }
-.sed .sedstrip .scells > .vc.vc-sel { width: 84px; }
+.sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { flex: 0 0 auto; width: 84px; min-height: 40px; padding: 2px 5px; gap: 1px; border-radius: 6px; }
 .sed .sedstrip .vcval, .sed .sedstrip .scells > label.f select { font: 16px/1.1 LNP, ui-monospace, monospace; }
 .sed .sedstrip .vcbar { height: 3px; }
 .sed .sedstrip .vclab { font-size: 16px; }
@@ -367,7 +366,8 @@ body.editing .sed .sedstrip { margin-bottom: 0; }
 
 /* ===== 2.0 UX 17-dic (2): header = [PAGE n/m] [graph tabs] ... [reading]; rows carry their page; 1280x800 ===== */
 .sed fieldset.pg .ctls.mp { grid-template-columns: 3ch repeat(4, minmax(0, 1fr)); }
-.sed fieldset.pg .ctls > .pgn { align-self: center; color: #8a6a3a; opacity: .7; font: 16px/1 LNP, ui-monospace, monospace; white-space: nowrap; }
+.sed fieldset.pg .ctls > .pgn { grid-column: 1; align-self: center; color: #8a6a3a; opacity: .7; font: 16px/1 LNP, ui-monospace, monospace; white-space: nowrap; }
+.sed fieldset.pg .ctls > .pgn .pgx { display: none; }
 .sed fieldset.pg .ctls.noenv > :not(.pgn) { opacity: .35; pointer-events: none; }
 .sed .noenvnote { color: #8a6a3a; font: 16px/1.1 LNP, ui-monospace, monospace; text-transform: uppercase; text-align: center; margin: -2px 0 0; }
 .sed fieldset.pg.sc-env .grs canvas.grc, .sed fieldset.pg.sc-lfo .grs canvas.grc, body.editing .sed fieldset.pg.sc-env .grs canvas.grc, body.editing .sed fieldset.pg.sc-lfo .grs canvas.grc { height: 104px; }
@@ -461,4 +461,15 @@ button.star .ic { width: 15px; height: 15px; }
   .sed .grh { flex-wrap: wrap; white-space: normal; }
   .sed .grro { margin-left: 0; flex: 1 1 100%; white-space: normal; min-height: 2.8em; }   /* (QW-31-H02: room for two lines: the reading grows when a cell is focused and the page must not move under the tap) */
 }
-@media (max-width: 700px) { .sed fieldset.pg .ctls.mp { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sed fieldset.pg .ctls > .pgn { grid-column: 1 / -1; } }
+@media (max-width: 700px) { .sed fieldset.pg .ctls.mp { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sed fieldset.pg .ctls > .pgn { grid-column: 1 / -1; } .sed fieldset.pg .ctls > .pgn .pgx { display: inline; } }
+
+/* (2.6) a place of the unit's page that the engine leaves empty */
+@media (max-width: 700px) { .sed .vcnone { display: none; } }
+/* (2.6) J-DX7: PATCH says its voice's name, whole: smaller, on two lines where it must */
+.sed .vc-txt .vcval, body.editing .sed .vc-txt .vcval { font: 16px/1.1 LNP, ui-monospace, monospace; white-space: normal; min-height: 30px; }
+/* (2.6) J-DX7: the six operators on and off, one cell */
+.sed .opsw { cursor: default; min-width: 236px; }
+.sed .opbs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.sed .opb { min-width: 0; min-height: 32px; padding: 0; font: 16px/1 LNP, ui-monospace, monospace; border-radius: 6px; border: 1px solid #33291d; background: #0a0806; color: #8a6a3a; }
+.sed .opb.on { background: var(--sc, #6E9BE0); border-color: var(--sc, #6E9BE0); color: #0a0806; }
+@media (pointer: coarse) { .sed .opb { min-height: 44px; } }

@@ -13,19 +13,21 @@ const v127 = (e) => e.map((v) => clamp(v | 0, 0, 127));
 const fmtS = (ms) => (ms < 1000 ? Math.round(ms) + " MS" : (ms / 1000).toFixed(1) + " S");
 // the values as blade_render reads them
 function voice(e0, m = {}) {
-  const e = v127(e0), vel = m.vel == null ? 100 : m.vel;
+  const e = v127(e0), kOf = (v, k) => (v >= 1000 ? WAVES[v - 1000] || WAVES[0] : (k * 258) / 32768), vel = m.vel == null ? 100 : m.vel;
   const b = (e[0] * 258) / 32768;                                   // g2 = BAL x 258, g1 = 32767 - g2
   const ms = 5 + Math.trunc((e[4] * e[4] * 19) / 100);              // SLOW: sw += 23774 / ms a 32-sample block ~ ms
   const at = (v) => (e[6] << 8) + (m.cutoff || 0) + (v - 64) * e[5]; // CUT + ENV/LFO + (vel - 64) x TCH, 0..127 << 8
-  return { e, g1: 1 - b, g2: b, k1: (e[1] * 258) / 32768, k2: (e[2] * 258) / 32768, r: 1 + (e[3] * 6) / 32768,
+  return { e, g1: 1 - b, g2: b, k1: kOf(e0[1], e[1]), k2: kOf(e0[2], e[2]), n1: wavName(e0[1]), n2: wavName(e0[2]), r: 1 + (e[3] * 6) / 32768,
     ms: e[4] ? ms : 0, at, cut: at(vel), vel, res: e[7] };
 }
-const bladeOsc = (ph, k) => (saw(ph) - k * saw(ph + 0.5)) / 2;     // blade_osc: the saw less k x a saw half a turn on
-const wavName = (k) => (k <= 0 ? "SAW" : k >= 127 ? "SQR" : pct(k));
+// (LIVEnPERF 2.6, J-C80) seven waves instead: [saw, pulse, sine] together, 1000 + which (graphs.js as25)
+const WAVES = [[1, 0, 0], [0, 1, 0], [1, 1, 0], [0, 0, 1], [1, 0, 1], [0, 1, 1], [1, 1, 1]], WNAME = ["SAW", "PLS", "S+P", "SIN", "S+SI", "P+SI", "ALL"];
+const bladeOsc = (ph, k) => (Array.isArray(k) ? (k[0] * bladeOsc(ph, 0) + k[1] * bladeOsc(ph, 1) - (k[2] * Math.sin(2 * Math.PI * ph)) / 2) / Math.max(1, (k[0] + k[1] + k[2]) * 0.7) : (saw(ph) - k * saw(ph + 0.5)) / 2);     // blade_osc: the saw less k x a saw half a turn on
+const wavName = (k) => (k >= 1000 ? WNAME[k - 1000] || "" : k <= 0 ? "SAW" : k >= 127 ? "SQR" : pct(k));
 // |H| of tsvf_lp at f (the bilinear prototype, exact)
 const lpMag = (f, q8, res) => { const w = Math.tan((Math.PI * Math.min(f, FS * 0.4999)) / FS) / svfG(clamp(q8, 0, 127 << 8)), k = svfK(res); return 1 / Math.hypot(1 - w * w, k * w); };
 // harmonic n of blade_osc: -(1/pi) (1 - k (-1)^n) / n (odd ones grow, even ones go as the saw turns square)
-const harm = (n, k) => (1 - k * (n & 1 ? -1 : 1)) / (Math.PI * n);
+const harm = (n, k) => (Array.isArray(k) ? (k[0] * harm(n, 0) + k[1] * harm(n, 1) + (n === 1 ? k[2] / 2 : 0)) / Math.max(1, (k[0] + k[1] + k[2]) * 0.7) : (1 - k * (n & 1 ? -1 : 1)) / (Math.PI * n));
 const NH = 24;
 
 // ---- LAYERS (page 1): each layer's wave in its own lane at its level; the ghost the same wave at full level ---------
@@ -39,7 +41,7 @@ function layers(e0) {
   lane(v.k2, v.g2, 0.24);
   const lab = (t, y, c) => ({ text: t, x: 0.01, y, align: "left", valign: "middle", color: c });
   return { lines, grid: { cols: 0, rows: 2 }, label: `BAL ${pct(v.e[0])}`,
-    labels: [lab("I", 0.88, "text"), lab(wavName(v.e[1]), 0.64), lab("II", 0.36, "text"), lab(wavName(v.e[2]), 0.12)] };
+    labels: [lab("I", 0.88, "text"), lab(v.n1, 0.64), lab("II", 0.36, "text"), lab(v.n2, 0.12)] };
 }
 
 // ---- BEAT (page 1): the sum's level over a second, layer II swelled in: DTUN beats it, BAL sets how deep -----------

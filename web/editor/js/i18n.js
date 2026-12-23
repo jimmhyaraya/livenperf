@@ -43,7 +43,7 @@ export const STR = {
     playTitle: "Play", playDemoMute: "Demo: no sound", playKeys: "Piano keyboard", playOctDn: "Octave down", playOctUp: "Octave up", playVel: "Velocity", playKeysHelp: "Computer keys: A-L (white), W-P (black), Z / X octave.", playNoBridge: "To hear it, the emulator has to be open (or connect it first).", playOpen: "Open emulator", playHere: "Sound in this page", playFramePower: "Press Power on in the small emulator below, then play.",
 
     pedHelp: { "SONG-": "previous song", "SONG+": "next song", "PART-": "previous part", "PART+": "next part", TAP: "tap tempo", "PART#": "part by value (CC 0-7) or by note (n..n+7)", "SND-": "previous sound", "SND+": "next sound", LATCH: "hold the notes", MUTE: "mute all", PUNCH: "punch-in effect while held", END: "end the song on the bar", DROP: "drop the drums while held" },
-    grooves: "User grooves", groovesNote: "8 grooves of up to 16 steps, 6 drum sounds each. Click a step: normal, hard, soft, off.",
+    grooves: "User grooves", groovesNote: "8 grooves of up to 16 steps, 6 drums each. Click a step: normal, hard, soft, off.",
     groove: "Groove {n}", steps: "Steps", div: "Step", sound: "Sound", clear: "Clear",
     help: "How it works", helpText: ["Connect: an FM-1 by USB (Chrome or Edge), the emulator in another tab, or the demo.", "Read from FM-1: the editor reads the set, the songs, the grooves and the pedal map.", "Edit here. Nothing changes on the FM-1 until you press Send.", "Send to FM-1: only what changed is written, with the music stopped. Songs first, then the set.", "Save set file keeps the set and the songs on your computer, to edit them offline or load them on another FM-1.", "Sounds (in each song): make or edit a sound while you hear it on the FM-1 or the emulator; Done leaves the FM-1 as it was, and Send stores the song with its sounds.", "Backup (tab): everything on the FM-1 in one file (sounds, samples and settings too), and restore it later to this or another FM-1."],
     lang: "ES",
@@ -89,7 +89,7 @@ export const STR = {
     playTitle: "Tocar", playDemoMute: "Demo: sin sonido", playKeys: "Teclado de piano", playOctDn: "Octava abajo", playOctUp: "Octava arriba", playVel: "Velocidad", playKeysHelp: "Teclas del ordenador: A-L (blancas), W-P (negras), Z / X octava.", playNoBridge: "Para oírlo hace falta el emulador abierto (o conectarlo antes).", playOpen: "Abrir emulador", playHere: "Sonar en esta página", playFramePower: "Pulsa Power on en el emulador pequeño de abajo y toca.",
 
     pedHelp: { "SONG-": "canción anterior", "SONG+": "canción siguiente", "PART-": "parte anterior", "PART+": "parte siguiente", TAP: "tap tempo", "PART#": "parte por valor (CC 0-7) o por nota (n..n+7)", "SND-": "sonido anterior", "SND+": "sonido siguiente", LATCH: "mantener las notas", MUTE: "silenciar todo", PUNCH: "efecto punch-in mientras se pisa", END: "terminar la canción en el compás", DROP: "sacar la batería mientras se pisa" },
-    grooves: "Grooves propios", groovesNote: "8 grooves de hasta 16 pasos, 6 sonidos de batería cada uno. Clic en un paso: normal, fuerte, suave, nada.",
+    grooves: "Grooves propios", groovesNote: "8 grooves de hasta 16 pasos, 6 tambores cada uno. Clic en un paso: normal, fuerte, suave, nada.",
     groove: "Groove {n}", steps: "Pasos", div: "Paso", sound: "Sonido", clear: "Limpiar",
     help: "Cómo funciona", helpText: ["Conecta: un FM-1 por USB (Chrome o Edge), el emulador en otra pestaña, o la demo.", "Leer del FM-1: el editor lee el set, las canciones, los grooves y la pedalera.", "Edita aquí. Nada cambia en el FM-1 hasta que presiones Enviar.", "Enviar al FM-1: se escribe solo lo que cambió, con la música detenida. Primero las canciones, después el set.", "Guardar set en archivo deja el set y las canciones en tu computador, para editarlos sin conexión o cargarlos en otro FM-1.", "Sonidos (en cada canción): crea o edita un sonido mientras lo escuchas en el FM-1 o el emulador; Listo deja el FM-1 como estaba, y Enviar guarda la canción con sus sonidos.", "Respaldo (pestaña): todo lo del FM-1 en un archivo (también sonidos, samples y ajustes), para restaurarlo después en este u otro FM-1."],
     lang: "EN",
@@ -329,9 +329,9 @@ Object.assign(STR.en, {
   importMixLost: "{n} sound(s) could not be saved as USER sounds (no free place, or no unit connected): a 1.4.1 song keeps only the preset, the level and the pan, so they will come back as the engine's preset 1. Connect the unit and free a USER place, then import again.",
   importSongOk: "{n} sound(s) added to this song: Edit to hear them, Send to keep them.",
   importNeeds: "The file says the sound uses {list} of the unit it came from: here it plays whatever this unit has there.",
-  importMayNeed: "A sound that uses a sample, a drum kit or an FM6 voice plays what this unit has in that place.",
+  importMayNeed: "A sound that uses a sample, a drum kit or a FM6 voice plays what this unit has in that place.",
   importDrumsHas: "{name}: this song already has drums.", importFull: "{n} sound(s) did not fit: no free slot.", importNoDrumsUser: "Drum sounds cannot be USER sounds: they were left out.",
-  soundBad: "{name}: damaged, left out.", soundNoEngine: "{name}: this firmware has no {engine} engine, left out.", soundNewerParams: "{name}: made with a newer firmware; parameters this one lacks were left out.",
+  soundBad: "{name}: damaged, left out.", soundNoEngine: "{name}: this firmware has no {engine} engine, left out.", soundNewerParams: "{name}: made with a newer firmware; parameters this one lacks were left out.", soundNewerEngine: "{name}: made with firmware 2.6 or later. Here it plays on {engine} without the newer settings, so it may sound different.",
   soundPressure: "Pad pressure comes from an SMK-37: kept, but the {fm1} does not use it.",
   badSound: "This file is not a LIVEnPERF sound.", soundNewer: "This sound file is from a newer editor: reload the page to update it.",
 });
@@ -354,7 +354,7 @@ Object.assign(STR.es, {
   importNeeds: "El archivo indica que el sonido usa {list} del equipo de origen: aquí suena lo que este equipo tenga en ese lugar.",
   importMayNeed: "Un sonido que usa un sample, un kit de batería o una voz FM6 suena con lo que este equipo tenga en ese lugar.",
   importDrumsHas: "{name}: esta canción ya tiene batería.", importFull: "{n} sonido(s) no cupieron: no hay espacio libre.", importNoDrumsUser: "Los sonidos de batería no pueden ser USER: se omitieron.",
-  soundBad: "{name}: dañado, se omitió.", soundNoEngine: "{name}: este firmware no tiene el motor {engine}, se omitió.", soundNewerParams: "{name}: hecho con un firmware más nuevo; se omitieron parámetros que este no tiene.",
+  soundBad: "{name}: dañado, se omitió.", soundNoEngine: "{name}: este firmware no tiene el motor {engine}, se omitió.", soundNewerParams: "{name}: hecho con un firmware más nuevo; se omitieron parámetros que este no tiene.", soundNewerEngine: "{name}: hecho con el firmware 2.6 o posterior. Aquí suena en {engine} sin los ajustes nuevos, así que puede sonar distinto.",
   soundPressure: "La presión de pads viene de un SMK-37: se conserva, pero el {fm1} no la usa.",
   badSound: "Este archivo no es un sonido de LIVEnPERF.", soundNewer: "Este archivo de sonido es de un editor más nuevo: recarga la página para actualizarlo.",
 });
@@ -364,7 +364,7 @@ Object.assign(STR.en, {
   tabUsers: "Library", exportNeeds: "They use {list} of this unit, which stays here.", exportTook: "With them: {list}.", theirs: "their samples and FM6 voices",
   attachQ: "This sound uses {list} of this unit. Put it in the file too, so whoever gets it hears the same?",
   attachNoDevice: "{from} came with the file: connect the unit to place it.", attachBad: "{from} in the file is damaged: left out.",
-  emptySlot: "(empty)", attachSkipped: "{from} was not placed: the sound plays what this unit has there.",
+  emptySlot: "(empty)", attachSkipped: "{from} was not placed: the sound plays what this unit has there.", attachToF1: "{from} was not placed: the sound plays the unit's F1 instead.",
   attachSampleQ: "The sound brings its sample {name} (it was {from}). Which USR slot does it go to?\n{list}\n\nSlot number (cancel: leave it out):",
   attachFm6Q: "The sound brings its FM6 voice {name} (it was {from}). Which bank slot (B1-B27) does it go to?\n{list}\n\nSlot number (cancel: leave it out):",
   attachReplace: "{slot} is used. Replace it with {name}?", attachPlaced: "{name} placed in {to}.",
@@ -400,7 +400,7 @@ Object.assign(STR.es, {
   tabUsers: "Biblioteca", exportNeeds: "Usan {list} de este equipo, que se queda aquí.", exportTook: "Van con ellos: {list}.", theirs: "sus samples y voces FM6",
   attachQ: "Este sonido usa {list} de este equipo. ¿Lo incluyo en el archivo, para que quien lo reciba escuche lo mismo?",
   attachNoDevice: "{from} vino con el archivo: conecta el equipo para ubicarlo.", attachBad: "{from} está dañado en el archivo: se omitió.",
-  emptySlot: "(vacío)", attachSkipped: "{from} no se ubicó: el sonido toca lo que este equipo tenga ahí.",
+  emptySlot: "(vacío)", attachSkipped: "{from} no se ubicó: el sonido toca lo que este equipo tenga ahí.", attachToF1: "{from} no se ubicó: el sonido toca la F1 del equipo en su lugar.",
   attachSampleQ: "El sonido trae su sample {name} (era {from}). ¿En qué espacio USR va?\n{list}\n\nNúmero de espacio (cancelar: omitirlo):",
   attachFm6Q: "El sonido trae su voz FM6 {name} (era {from}). ¿En qué espacio del banco (B1-B27) va?\n{list}\n\nNúmero de espacio (cancelar: omitirlo):",
   attachReplace: "{slot} está ocupado. ¿Reemplazarlo por {name}?", attachPlaced: "{name} quedó en {to}.",
@@ -609,7 +609,7 @@ Object.assign(STR.es, {
 Object.assign(STR.en, { fm6PlayedBy: "played by {list}", fm6NoUse: "no sound plays it yet", fm6Voice: "voice {v}" });
 Object.assign(STR.es, { fm6PlayedBy: "la tocan {list}", fm6NoUse: "ningún sonido la toca todavía", fm6Voice: "voz {v}" });
 Object.assign(STR.en, {
-  flowAria: "Where an FM6 voice comes from and where it is used",
+  flowAria: "Where a FM6 voice comes from and where it is used",
   flow1: "1. Source", flow1b: "a DX7 .syx file, or LIVEnPERF's own voices (a catalog, not on the unit yet)",
   flow2: "2. FM6 voice bank", flow2b: "F1-F8 built in · B1-B27 the voices you loaded (this list)",
   flow3: "3. A sound on FM6", flow3b: "a USER sound (or a song's own) picks one voice with its PTCH knob; loading makes one per voice",
@@ -818,7 +818,7 @@ Object.assign(STR.en, {
   "uToNoteFac$20": "The song plays the preset as it is; make it a USER sound to edit it.",
   "tipUToPlace$20": "A place of the song's list, or the first empty one.",
   "uToNoRoom$20": "{name} has {m} empty place(s) for {n} sounds: choose an earlier place or another song.",
-  uToFirstEmpty: "First empty place", uToNote5: "The song plays this USER sound as it is, with the level, pan and pattern of its place.",
+  preOf: "Start from a preset...", facNoSet: "{d} needs a sample set this unit does not have: install the set first (Library).", uToFirstEmpty: "First empty place", uToNote5: "The song plays this USER sound as it is, with the level, pan and pattern of its place.",
   uToOk5: "Put at position {list} of {name}. Send writes it.",
   tipImportSong5: "Add the sounds of a .lnpsound file to this song: each becomes a USER sound in a free USER place of the unit. You can also drop the file on the list.",
   v5ImportNeedsUnit: "Connect a unit (or the emulator) to add sounds from a file: each becomes a USER sound.",
@@ -848,7 +848,7 @@ Object.assign(STR.es, {
   "uToNoteFac$20": "La canción toca el preset tal cual; hazlo sonido USER para editarlo.",
   "tipUToPlace$20": "Un lugar de la lista de la canción, o el primero vacío.",
   "uToNoRoom$20": "{name} tiene {m} lugar(es) vacío(s) para {n} sonidos: elige un lugar anterior u otra canción.",
-  uToFirstEmpty: "Primer lugar vacío", uToNote5: "La canción toca este sonido USER tal como está, con el nivel, paneo y patrón de su lugar.",
+  preOf: "Partir de un preset...", facNoSet: "{d} necesita un set de samples que este equipo no tiene: instala primero el set (Biblioteca).", uToFirstEmpty: "Primer lugar vacío", uToNote5: "La canción toca este sonido USER tal como está, con el nivel, paneo y patrón de su lugar.",
   uToOk5: "Puesto en la posición {list} de {name}. Enviar lo escribe.",
   tipImportSong5: "Agrega a esta canción los sonidos de un archivo .lnpsound: cada uno queda como sonido USER en un lugar USER libre del equipo. También puedes soltar el archivo sobre la lista.",
   v5ImportNeedsUnit: "Conecta un equipo (o el emulador) para agregar sonidos desde un archivo: cada uno queda como sonido USER.",
@@ -879,11 +879,11 @@ Object.assign(STR.es, {
 });
 
 Object.assign(STR.en, { pageCap: "{t} {i}/{n} · K1 TO K{k}" });
-Object.assign(STR.en, { sgArp: "ARP", sgVoice: "VOICE", sgSlicer: "SLICER", sgFx: "EFFECTS", sgMix: "LEVEL", sgAt: "TOUCH", backTo: "◀ {w}", backSong: "SONG", dropDone: "Sound dropped.", backSet: "SET", arpModeT: "Arpeggiator mode: click to choose" });
+Object.assign(STR.en, { sgMore: "MORE", sgFenv: "ENV FLT", sgOwn: "MORE", gMore: "More", gFenv: "Filter envelope", gOwn: "More", opsOn: "OPERATORS", sgArp: "ARP", sgVoice: "VOICE", sgSlicer: "SLICER", sgFx: "EFFECTS", sgMix: "LEVEL", sgAt: "TOUCH", backTo: "◀ {w}", backSong: "SONG", dropDone: "Sound dropped.", backSet: "SET", arpModeT: "Arpeggiator mode: click to choose" });
 Object.assign(STR.en, { noEnv: "{e} USES ITS OPERATOR ENVELOPES" });
 Object.assign(STR.es, { noEnv: "{e} USA LAS ENVOLVENTES DE SUS OPERADORES" });
 Object.assign(STR.es, { pageCap: "{t} {i}/{n} · K1 A K{k}" });
-Object.assign(STR.es, { sgArp: "ARP", sgVoice: "VOZ", sgSlicer: "SLICER", sgFx: "EFECTOS", sgMix: "NIVEL", sgAt: "TOQUE", backTo: "◀ {w}", backSong: "CANCIÓN", dropDone: "Sonido soltado.", backSet: "SET", arpModeT: "Modo del arpegiador: clic para elegir" });
+Object.assign(STR.es, { sgMore: "MÁS", sgFenv: "ENV FLT", sgOwn: "MÁS", gMore: "Más", gFenv: "Envolvente del filtro", gOwn: "Más", opsOn: "OPERADORES", sgArp: "ARP", sgVoice: "VOZ", sgSlicer: "SLICER", sgFx: "EFECTOS", sgMix: "NIVEL", sgAt: "TOQUE", backTo: "◀ {w}", backSong: "CANCIÓN", dropDone: "Sonido soltado.", backSet: "SET", arpModeT: "Modo del arpegiador: clic para elegir" });
 Object.assign(STR.en, {
   lpTitle: "The song", lpSong: "Song", lpFree: "free", lpHint: "Drag a sound to a place ({n}/16).", lpDrumsT: "The drums are the song's own: set them in the song's Drums card.",
 });

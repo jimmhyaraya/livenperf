@@ -147,18 +147,20 @@ export const sameLines = (a, b) => a.length === b.length && a.every((l, i) => l.
 
 // ---- the ENV (voice.c env_tick): the attack linear to 1, the decay exponential to SUS, held, the release exponential ---
 // each stage's width on the picture grows with the square root of its time (10 s next to 1 ms stays readable)
-export function envPicture(p, { bpm = 120, own = null } = {}) {
+export function envPicture(p, { bpm = 120, own = null, law = null } = {}) {
   const sync = !!p[P.ESYNC], t = (v) => (sync ? esyncMs(v, bpm) : timeMs(v));
-  const ta = t(p[P.ATK] | 0), td = t(p[P.DEC] | 0), tr = t(p[P.REL] | 0), sus = clamp((p[P.SUS] | 0) / 127, 0, 1);
+  const j = !sync && law, fd = j && j.fall(p[P.DEC]), fr = j && j.fall(p[P.REL]), exp = (u) => Math.exp(-4.6 * u);   // (law: an engine's own times, gr-j106.js)
+  const fall = j ? fd.at : exp, rel = j ? fr.at : exp;
+  const ta = j ? j.atkMs(p[P.ATK]) : t(p[P.ATK] | 0), td = j ? fd.ms : t(p[P.DEC] | 0), tr = j ? fr.ms : t(p[P.REL] | 0), sus = clamp((p[P.SUS] | 0) / 127, 0, 1);
   const wOf = (ms) => 0.03 + Math.sqrt(ms / 10000);
   const wa = wOf(ta), wd = wOf(td), wh = 0.35, wr = wOf(tr), tot = wa + wd + wh + wr;
   const X = (u) => 0.02 + (u / tot) * 0.96, pts = [];
   for (let i = 0; i <= 24; i++) pts.push([X((i / 24) * wa), (i / 24) * 0.9]);
   // decay: env += (sus - env) * k each tick, k for "99 % of the way in td": exp(-4.6 u)
-  for (let i = 1; i <= 40; i++) { const u = i / 40; pts.push([X(wa + u * wd), 0.9 * (sus + (1 - sus) * Math.exp(-4.6 * u))]); }
-  const s = 0.9 * (sus + (1 - sus) * Math.exp(-4.6));
+  for (let i = 1; i <= 40; i++) { const u = i / 40; pts.push([X(wa + u * wd), 0.9 * (sus + (1 - sus) * fall(u))]); }
+  const s = 0.9 * (sus + (1 - sus) * fall(1));
   pts.push([X(wa + wd + wh), s]);
-  for (let i = 1; i <= 40; i++) { const u = i / 40; pts.push([X(wa + wd + wh + u * wr), s * Math.exp(-4.6 * u)]); }
+  for (let i = 1; i <= 40; i++) { const u = i / 40; pts.push([X(wa + wd + wh + u * wr), s * rel(u)]); }
   pts.push([X(tot), 0]);
   const ms = (x) => (x < 100 ? Math.round(x * 10) / 10 + " MS" : x < 10000 ? Math.round(x) + " MS" : Math.round(x / 100) / 10 + " S");
   return {
@@ -182,11 +184,12 @@ export function lfoAt(wave, ph, rnd = 0) {
     default: return sine(ph);
   }
 }
-export function lfoPicture(p, { bpm = 120, seconds = null } = {}) {
+export function lfoPicture(p, { bpm = 120, seconds = null, law: j = null } = {}) {
+                                                  // (law, J-106: its own RATE; FADE is a DELAY there: silence, then up)
   const syncK = p[P.LSYNC] | 0, wave = clamp(p[P.LWAVE] | 0, 0, 4), uni = !!p[P.LPOL];
-  const hz = syncK ? (24 / LSYNC_PULSES[clamp(syncK, 1, 10)]) * (bpm / 60) : lfoHz(p[P.LRATE] | 0);
+  const hz = syncK ? (24 / LSYNC_PULSES[clamp(syncK, 1, 10)]) * (bpm / 60) : j ? j.hz(p[P.LRATE]) : lfoHz(p[P.LRATE] | 0);
   const span = seconds || clamp(3 / hz, 0.25, 4);                             // (about three cycles, 0.25 .. 4 s)
-  const fadeMs = p[P.LFADE] ? timeMs(p[P.LFADE]) : 0, ph0 = ((p[P.LPHASE] | 0) & 127) / 128;
+  const [hold, fadeMs] = !p[P.LFADE] ? [0, 0] : j ? j.delay(p[P.LFADE]) : [0, timeMs(p[P.LFADE])], ph0 = ((p[P.LPHASE] | 0) & 127) / 128;
   const N = 480, pts = [], env = [], rn = noise(7);
   let cyc = -1, r = 0;
   for (let i = 0; i <= N; i++) {
@@ -194,7 +197,7 @@ export function lfoPicture(p, { bpm = 120, seconds = null } = {}) {
     if (c !== cyc) { cyc = c; r = rn(); }
     let v = lfoAt(wave, ph, r);
     if (uni) v = (v + 1) / 2;
-    const f = fadeMs ? clamp((tt * 1000) / fadeMs, 0, 1) : 1;
+    const f = fadeMs ? clamp((tt * 1000 - hold) / fadeMs, 0, 1) : 1;
     pts.push([i / N, uni ? 0.08 + v * f * 0.84 : 0.5 + v * f * 0.42]);
     if (fadeMs) env.push([i / N, uni ? 0.08 + f * 0.84 : 0.5 + f * 0.42]);
   }
@@ -202,5 +205,5 @@ export function lfoPicture(p, { bpm = 120, seconds = null } = {}) {
   const lines = [];
   if (fadeMs) lines.push({ pts: env, ghost: true });
   lines.push({ pts, fill: uni ? "bottom" : undefined });
-  return { lines, label: `${LFO_WAVES[wave]} · ${rate}${uni ? " · UNI" : ""}${fadeMs ? " · FADE" : ""}`, grid: { cols: 8, rows: 4 }, marks: [] };
+  return { lines, label: `${LFO_WAVES[wave]} · ${rate}${uni ? " · UNI" : ""}${fadeMs ? (j ? " · DELAY" : " · FADE") : ""}`, grid: { cols: 8, rows: 4 }, marks: [] };
 }

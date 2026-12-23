@@ -62,9 +62,12 @@ function layout(gr) {
 }
 
 // ---- the patch through the macros (eng_fm6.c fm6_slot_get + fm6_sync) ----------------------------------------------
-const NSLOT = 8 + 27, SLOT = (s) => (s < 8 ? "F" + (s + 1) : "B" + (s - 7));
+const NSLOT = 8 + 27 + 8, FAC = (s) => s < 8 || s >= 35, SLOT = (s) => (s < 8 ? "F" + (s + 1) : s < 35 ? "B" + (s - 7) : "F" + (s - 26));   // (F9..F16: 2.6)
+export const voiceFb = (s, data) => voiceOf(clamp(s | 0, 0, NSLOT - 1), data).v[135];
+// the voice at a place of PTCH, as the pictures' header says it: "F2 GLASS BELL", "B3 EMPTY"
+export const voiceName = (s, data) => { const { v, note } = voiceOf(clamp(s | 0, 0, NSLOT - 1), data); return (SLOT(s) + (note || " " + V.name(v))).trim(); };
 function voiceOf(s, data) {
-  if (s < 8) return { v: V.factory(s), note: "" };
+  if (FAC(s)) return { v: V.factory(s), note: "" };
   const bank = data && data.fm6Bank, pk = bank && bank[s - 8];
   if (pk) return { v: V.unpack(pk), note: "" };
   return { v: V.init(), note: bank && bank.length ? " EMPTY" : " NOT READ" };   // (the unit plays the init voice when empty)
@@ -83,7 +86,7 @@ function effOf(e, data) {
     for (let j = 0; j < 4; j++) o[R1 + j] = clamp(o[R1 + j] - meg, 0, 99);
     o[KVS] = clamp(o[KVS] + (e[5] | 0), 0, 7);
   }
-  const nm = s < 8 || !note ? V.name(v) : "";
+  const nm = FAC(s) || !note ? V.name(v) : "";
   return { slot: SLOT(s), name: (SLOT(s) + note + (nm ? " " + nm : "")).trim(), alg, fb, ops, car, dt,
     mlvl: clamp(e[2] | 0, -64, 63), note: clamp(NOTE + v[144] - 24, 0, 127) };
 }
@@ -210,18 +213,19 @@ function render(eff, fr, gains, fb, len, warm) {
 // ---- one analysis per sound (the pictures share it) -----------------------------------------------------------------
 const cache = new Map();
 function analyse(e, m, data) {
-  const s = clamp(e[7] | 0, 0, NSLOT - 1), pk = s >= 8 && data && data.fm6Bank ? data.fm6Bank[s - 8] : null;
-  const key = [...e, m.cutoff, m.shape, s >= 8 ? (pk ? Array.from(pk).join(",") : data && data.fm6Bank && data.fm6Bank.length ? "E" : "N") : ""].join("|");
+  const s = clamp(e[7] | 0, 0, NSLOT - 1), pk = !FAC(s) && data && data.fm6Bank ? data.fm6Bank[s - 8] : null;
+  const off = (data && data.off) | 0, mute = (gs) => { if (off) for (const g of gs) for (let k = 0; k < 6; k++) if (off & (1 << (5 - k))) g[k] = 0; return gs; };   // (g: OP6 first; off: OP1 is bit 0)
+  const key = [off, ...e, m.cutoff, m.shape, !FAC(s) ? (pk ? Array.from(pk).join(",") : data && data.fm6Bank && data.fm6Bank.length ? "E" : "N") : ""].join("|");
   if (cache.has(key)) return cache.get(key);
   const eff = effOf(e, data), fr = freqsOf(eff), ml = clamp(m.cutoff >> 8, -150, 150) * 16, fb = clamp(eff.fb + ((m.shape - (64 << 8)) >> 11), 0, 7);
   // the held part: until the carriers settle (or die), 3 s at most; then the release, until they are gone, 3 s at most
-  const N0 = 300, probe = run(eff, { hold: 3, total: 6, n: N0, modlvl: ml }), A0 = probe.map((g, i) => ampOf(eff, fr, g, (i / N0) * 6));
+  const N0 = 300, probe = mute(run(eff, { hold: 3, total: 6, n: N0, modlvl: ml })), A0 = probe.map((g, i) => ampOf(eff, fr, g, (i / N0) * 6));
   const pk0 = Math.max(...A0, 1e-9), h = N0 / 2;
   let set = A0.slice(0, h + 1).findIndex((a, i) => i > 3 && A0.slice(i, h + 1).every((b) => Math.abs(b - a) < pk0 * 0.03 || b < pk0 * 0.01));
   const hold = clamp(set < 0 ? 3 : ((set + 6) / N0) * 6, 0.2, 3);
   let gone = A0.slice(h).findIndex((a) => a < pk0 * 0.01);
   const rel = clamp(gone < 0 ? 3 : (gone / N0) * 6 + 0.1, 0.15, 3), total = hold + rel, n = 240;
-  const hard = run(eff, { hold, total, n, modlvl: ml }), soft = run(eff, { vel: 40, hold, total, n, modlvl: ml });
+  const hard = mute(run(eff, { hold, total, n, modlvl: ml })), soft = mute(run(eff, { vel: 40, hold, total, n, modlvl: ml }));
   const A = hard.map((g, i) => ampOf(eff, fr, g, (i / n) * total)), As = soft.map((g, i) => ampOf(eff, fr, g, (i / n) * total));
   const top = A.indexOf(Math.max(...A));
   const r = { eff, fr, fb, hold, total, n, hard, soft, A, As, top, pk: Math.max(...A, 1e-9) };
