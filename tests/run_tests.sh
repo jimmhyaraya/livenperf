@@ -245,7 +245,7 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lad25_test" te
 run "LIVEnPERF 2.5: no whistle from the ladder's resonance as CUT opens (LADDER, POLYMOD, ACID, WAVE, SUPERSAW, LA)" "$OUT/lnp_lad25_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_blade_test" tests/shared_blade_test.c -lm
 run "2.6: J-C80 shared: the J Edition's samples, its values' ends, no click, 2.5's sounds converted, stored and loaded, SLOW" "$OUT/shared_blade_test"
-for b in fm1: "smk:-DBOARD_SMK37=1"; do
+for b in fm1: "smk:-DBOARD_SMK37=1" "old:-DPRO_TEST_OLD"; do
     $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_pro_${b%%:*}" tests/shared_pro_test.c -lm
     run "LIVEnPERF 2.6 (${b%%:*}): J-PRO, the shared engine: the J Edition's samples, its figures, no clicks, sounds of before, the stores" "$OUT/shared_pro_${b%%:*}"
 done

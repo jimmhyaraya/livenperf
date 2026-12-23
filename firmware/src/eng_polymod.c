@@ -19,7 +19,16 @@
 #define PRO_FSUS P_X10
 #define PRO_FREL P_X11
 #define PRO_WAS(t, id) pe_was(t, id)
+#ifdef PRO_TEST_OLD                    /* (tests/shared_pro_test.c: the engine as the J Edition builds it, every law) */
+#undef JE_OLD_LAW
+#define JE_OLD_LAW 1
+#define PRO_LAW P_X12
+#endif
 #include "../../shared/engines/je_pro.c"
+#ifdef PRO_TEST_OLD
+#undef JE_OLD_LAW
+#define JE_OLD_LAW 0
+#endif
 
 static const char *const N_PM_WA[] = {"SAW", "PLS", "SAWS", "PLSS"};
 static const char *const N_PM_WB[] = {"SAW", "TRI", "PLS", "LOW"};
@@ -29,27 +38,27 @@ static const char *const N_PM_TK[] = {"OFF", "HALF", "FULL"};
 static const preset_t POLYMOD_PRESETS[] = {
     /* name, {WAVA, WAVB, TUNB, MIXB, PMOD, ROUT, CUT, RES}, {A D S R}, fenv, mono (0..11: LIVEnPERF's, with the J
      * Edition's values for the engine as it is now) */
-    {"SYNC SWEEP", {2, 0, 7, 0, 70, 0, 84, 24}, {0, 96, 94, 36}, 10, 1, FX(0, 10, 0, 5), XP(P_GLIDE + 1, 12)},
-    {"POLY BRASS", {0, 0, 7, 70, 0, 0, 52, 20}, {18, 86, 103, 46}, 22, 0, FX(0, 20, 0, 5)},
-    {"BELL MOD", {1, 1, 19, 60, 44, 3, 80, 16}, {0, 78, 64, 68}, 6, 0, FX(0, 20, 0, 12)},
-    {"WARM POLY", {0, 3, 12, 0, 18, 3, 60, 14}, {56, 94, 112, 87}, 8, 0, FX(0, 40, 0, 12)},
+    {"SYNC SWEEP", {2, 0, 7, 0, 70, 0, 100, 24}, {0, 96, 94, 36}, 10, 1, FX(0, 10, 0, 0), XP(P_GLIDE + 1, 12)},
+    {"POLY BRASS", {0, 0, 7, 70, 0, 0, 52, 20}, {18, 86, 103, 46}, 22, 0, FX(0, 20, 0, 0)},
+    {"BELL MOD", {1, 1, 19, 60, 44, 3, 80, 16}, {0, 78, 64, 68}, 6, 0, FX(0, 20, 0, 0)},
+    {"WARM POLY", {0, 3, 12, 0, 18, 3, 60, 14}, {56, 94, 112, 87}, 8, 0, FX(0, 40, 0, 0)},
     {"INIT", {0, 0, 7, 60, 0, 0, 70, 16}, {0, 64, 127, 20}, 0, 0, FX(0, 0, 0, 0)},
-    {"POLY PAD", {0, 0, 12, 50, 0, 0, 56, 8}, {66, 94, 116, 87}, 10, 0, FX(0, 40, 0, 12)},
-    {"PWM STRING", {1, 3, 0, 0, 26, 3, 64, 8}, {47, 94, 121, 77}, 5, 0, FX(0, 30, 0, 12)},
-    {"BELL PAD", {0, 1, 19, 40, 24, 4, 66, 16}, {37, 94, 103, 96}, 5, 0, FX(0, 30, 0, 12)},
-    {"SYNC BRASS", {2, 0, 5, 0, 36, 0, 60, 16}, {10, 86, 103, 46}, 18, 0, FX(0, 20, 0, 5)},
+    {"POLY PAD", {0, 0, 12, 50, 0, 0, 56, 8}, {66, 94, 116, 87}, 10, 0, FX(0, 40, 0, 0)},
+    {"PWM STRING", {1, 3, 0, 0, 26, 3, 64, 8}, {47, 94, 121, 77}, 5, 0, FX(0, 30, 0, 0)},
+    {"BELL PAD", {0, 1, 19, 40, 24, 4, 66, 16}, {37, 94, 103, 96}, 5, 0, FX(0, 30, 0, 0)},
+    {"SYNC BRASS", {2, 0, 5, 0, 36, 0, 60, 16}, {10, 86, 103, 46}, 18, 0, FX(0, 20, 0, 0)},
     {"GROWL BASS", {2, 0, 7, 40, 76, 1, 78, 32}, {0, 76, 94, 24}, 25, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
-    {"METAL KEYS", {1, 1, 24, 40, 50, 3, 70, 16}, {0, 78, 50, 58}, 10, 0, FX(0, 20, 0, 6)},
-    {"SWEEP LEAD", {2, 2, 12, 0, 84, 0, 70, 24}, {2, 86, 112, 40}, 15, 1, FX(0, 0, 0, 5), XP(P_GLIDE + 1, 58)},
-    /* (2.6) from the J Edition */
-    {"SCREAM SYN", {2, 0, 0, 0, 110, 0, 84, 36}, {0, 86, 103, 36}, 15, 1, FX(0, 0, 0, 6), XP(P_GLIDE + 1, 20)},
-    {"CLAV 5", {1, 0, 12, 40, 0, 0, 80, 24}, {0, 94, 0, 24}, 25, 0, FX(0, 0, 0, 4)},
-    {"FIFTH STAB", {0, 0, 7, 60, 0, 0, 56, 24}, {0, 78, 62, 26}, 28, 0, FX(0, 10, 0, 6)},
-    {"CHOIR PAD", {0, 3, 20, 0, 15, 4, 58, 34}, {56, 94, 112, 87}, 10, 0, FX(0, 40, 0, 12)},
+    {"METAL KEYS", {1, 1, 24, 40, 50, 3, 70, 16}, {0, 78, 50, 58}, 10, 0, FX(0, 20, 0, 0)},
+    {"SWEEP LEAD", {2, 2, 12, 0, 84, 0, 70, 24}, {2, 86, 112, 40}, 15, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 58)},
+    /* (2.6) from the J Edition's Scream Syn, Clav 5, Wow Bass, Glass Bell */
+    {"SCREAM", {2, 0, 0, 0, 110, 0, 84, 36}, {0, 86, 103, 36}, 15, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 20)},
+    {"SNAP KEYS", {1, 0, 12, 40, 0, 0, 80, 24}, {0, 94, 0, 24}, 25, 0, FX(0, 0, 0, 0)},
+    {"QUACK BASS", {0, 0, 12, 60, 0, 0, 30, 50}, {0, 70, 77, 24}, 30, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
+    {"SHARD BELL", {1, 1, 24, 30, 110, 1, 95, 8}, {0, 86, 0, 90}, 0, 0, FX(0, 20, 0, 0)},
 };
 #define PMX(pw, trk, a, d, s, r) {pw, trk, 0, 0, 0, 0, 0, 0, a, d, s, r}
 static const int8_t POLYMOD_X[][NPX] = {               /* PW TRK, ENV FLT's ATK DEC SUS REL */
-    PMX(0, 1, 0, 106, 30, 60),       /* SYNC SWEEP */
+    PMX(0, 2, 0, 102, 30, 60),       /* SYNC SWEEP (0.6.5: by two sync sounds of the original, measured) */
     PMX(0, 1, 50, 92, 86, 50),       /* POLY BRASS */
     PMX(0, 2, 0, 86, 40, 74),        /* BELL MOD */
     PMX(0, 1, 66, 98, 100, 86),      /* WARM POLY */
@@ -61,10 +70,10 @@ static const int8_t POLYMOD_X[][NPX] = {               /* PW TRK, ENV FLT's ATK 
     PMX(0, 1, 0, 86, 70, 40),        /* GROWL BASS */
     PMX(0, 2, 0, 82, 30, 60),        /* METAL KEYS */
     PMX(0, 1, 76, 112, 40, 60),      /* SWEEP LEAD */
-    PMX(0, 1, 0, 110, 50, 50),       /* SCREAM SYN */
-    PMX(40, 2, 0, 90, 0, 30),        /* CLAV 5 */
-    PMX(0, 1, 0, 84, 34, 30),        /* FIFTH STAB */
-    PMX(0, 1, 70, 98, 96, 86),       /* CHOIR PAD */
+    PMX(0, 1, 0, 110, 50, 50),       /* SCREAM */
+    PMX(40, 2, 0, 90, 0, 30),        /* SNAP KEYS */
+    PMX(0, 1, 56, 84, 60, 30),       /* QUACK BASS */
+    PMX(0, 2, 0, 90, 0, 90),         /* SHARD BELL */
 };
 #undef PMX
 _Static_assert(NELEM(POLYMOD_X) == NELEM(POLYMOD_PRESETS), "a row of P_X a preset");
