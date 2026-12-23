@@ -262,14 +262,14 @@ static const preset_t FM6_PRESETS[] = {
     {"DRAWBARS", {32, 0, 0, 0, 0, 0, 0, 6}, FE, 0, 0, FX(10, 40, 0, 5)},
     {"NYLON PICK", {5, 0, 0, 0, 0, 0, 0, 7}, FE, 0, 0, FX(0, 20, 12, 5)},
     {"CRYSTAL EP", {5, 2, 0, 0, 0, 0, 0, 35}, FE, 0, 0, FX(0, 45, 0, 0)},
-    {"SLAP BASS", {3, 4, 0, 0, 0, 0, 0, 36}, FE, 0, 0, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
+    {"FM SLAP", {3, 4, 0, 0, 0, 0, 0, 36}, FE, 0, 0, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
     {"FRETLESS", {5, 0, 0, 0, 0, 0, 0, 37}, FE, 0, 1, FX(0, 0, 0, 0),
      XP(P_TRANS + 1, -12, P_GLIDE + 1, 40, P_LD_SHP + 1, 4, P_LFADE + 1, 84)},
-    {"VIBES", {5, 0, 0, 0, 0, 0, 0, 38}, FE, 0, 0, FX(0, 0, 0, 8), XP(P_LD_AMP + 1, 36, P_LRATE + 1, 88)},
+    {"FM VIBES", {5, 0, 0, 0, 0, 0, 0, 38}, FE, 0, 0, FX(0, 0, 0, 8), XP(P_LD_AMP + 1, 36, P_LRATE + 1, 88)},
     {"STEEL DRUM", {5, 2, 0, 0, 0, 0, 0, 39}, FE, 0, 0, FX(0, 20, 0, 8)},
     {"FLUTE", {5, 7, 0, 0, 0, 0, 0, 40}, FE, 0, 0, FX(0, 0, 0, 8), XP(P_LD_SHP + 1, 4, P_LRATE + 1, 88, P_LFADE + 1, 90)},
-    {"HARMONICA", {5, 6, 0, 0, 0, 0, 0, 41}, FE, 0, 0, FX(0, 0, 0, 6), XP(P_LD_SHP + 1, 5, P_LRATE + 1, 90, P_LFADE + 1, 82)},
-    {"CHOIR AAH", {5, 5, 0, 0, 0, 0, 10, 42}, FE, 0, 0, FX(0, 60, 0, 10),
+    {"FM HARP", {5, 6, 0, 0, 0, 0, 0, 41}, FE, 0, 0, FX(0, 0, 0, 6), XP(P_LD_SHP + 1, 5, P_LRATE + 1, 90, P_LFADE + 1, 82)},
+    {"FM CHOIR", {5, 5, 0, 0, 0, 0, 10, 42}, FE, 0, 0, FX(0, 60, 0, 10),
      XP(P_LD_SHP + 1, 4, P_LRATE + 1, 88, P_LFADE + 1, 86)},
 };
 #undef FE
