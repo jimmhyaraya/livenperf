@@ -172,10 +172,27 @@ static const uint16_t MINI_G[128] = {
     13159, 13710, 14281, 14871, 15482, 16114, 16767, 17443, 18141, 18864, 19610, 20382, 21181, 22007, 22862, 23747,
     24663, 25614, 26601, 27626, 28693, 29804, 30965, 32180, 33455, 34796, 36214, 37716, 39318, 41034, 42884, 44893,
 };
-/* one of the original's waves at half scale, all as high */
-static inline int32_t mini_osc(uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw)
+/* osc_saw for inc < half a turn: one test a sample instead of two away from the wrap (the same to the last bit) */
+static inline int32_t yei_saw(uint32_t ph, uint32_t inc)
 {
-    return w >= 2u ? osc_pulse(ph, inc, w == 2u ? 0x80000000u : pw) : ladder_osc(w, ph, inc, pw) >> 1;
+    int32_t s = (int32_t)(ph >> 16) - 32768;
+    return ph + inc < inc + inc ? s - blep(ph, inc) : s;
+}
+/* one of the original's waves at half scale, all as high: n samples of it times lv (Q15, up to 32768) onto b. A loop a
+ * wave (the choice once a block, not once a sample) and few values alive in each */
+static void mini_wave(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw, int32_t lv)
+{
+    const int32_t *e = b + n;
+    if (w >= 2u) {
+        for (pw = w == 2u ? 0x80000000u : pw; b < e; ph += inc)
+            *b++ += mulq15((yei_saw(ph, inc) - yei_saw(ph + pw, inc)) >> 1, lv);
+    } else if (w) {
+        for (; b < e; ph += inc)
+            *b++ += mulq15(osc_tri(ph) >> 1, lv);
+    } else {
+        for (; b < e; ph += inc)
+            *b++ += mulq15(yei_saw(ph, inc) >> 1, lv);
+    }
 }
 /* the sounds marked MINI_LAW (0.6.4). The filter: four one-pole stages (TPT), signals Q22, EMPH's feedback solved with no
  * delay (u = (x - k S) / (1 + k G^4), S the output the states alone give), then the input pair's saturation, tanh, as in
@@ -189,7 +206,7 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t k = p[P_E6] * 34406 / 127, k0;                                    /* EMPH: 0 .. 4.2, Q13 (it sings from 4) */
     int32_t c1 = yei_cut_glide(&v->s[5], p[P_E5]) + m->cutoff + mini_track(t, v), c0;
     int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100, pwv;
-    int32_t s1, s2, s3, s4;
+    int32_t s1, s2, s3, s4, mix[CTL], amp0 = m->amp0, da = m->amp1 - amp0, ax = 0;   /* (ax: dsp.c amp_at's ramp) */
     uint32_t inc1 = m->inc, inc2, inc3, pw, ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];
     if (!(v->s[6] & MINI_FE_NEW)) {                                          /* (a voice of a sound without the mark) */
         for (i = 0; i < 4u; i++)
@@ -219,6 +236,14 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     if (!det && p[P_E1] < 4)
         inc2 = inc1;
+    for (i = 0; i < n; i++)
+        mix[i] = 0;
+    mini_wave(mix, n, w1, ph0, inc1, pw, 32768);
+    if (l2)
+        mini_wave(mix, n, w2, ph1, inc2, pw, l2);
+    if (l3)
+        mini_wave(mix, n, w3, ph2, inc3, pw, l3);
+    i = 0;
     for (sb = 0; sb < nsb; sb++) {
         int32_t c = c0 + (c1 - c0) * (int32_t)(sb + 1u) / (int32_t)nsb, ci = c >> 8;
         uint32_t end = n * (sb + 1u) / nsb, g = MINI_G[ci], g2, a1;
@@ -230,15 +255,7 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         if (a1 > 65535u)
             a1 = 65535u;
         for (; i < end; i++) {
-            int32_t s = mini_osc(w1, ph0, inc1, pw), x, vv;
-            if (l2)
-                s += mulq15(mini_osc(w2, ph1, inc2, pw), l2);
-            if (l3)
-                s += mulq15(mini_osc(w3, ph2, inc3, pw), l3);
-            ph0 += inc1;
-            ph1 += inc2;
-            ph2 += inc3;
-            s = softclip((s * drv) >> 12);                                   /* the mixer, driven */
+            int32_t s = softclip((mix[i] * drv) >> 12), x, vv;               /* the mixer, driven */
             x = s4 + mulq16(s3 + mulq16(s2 + mulq16(s1, g), g), g);
             x -= mulq16(x, g);                                               /* S */
             x = softclip(mulq16(s * 8 - (mulq16(x, (uint32_t)kq) >> 1), a1) >> 3) * 128;
@@ -254,12 +271,13 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
             vv = mulq16(x - s4, g);
             x = vv + s4;
             s4 = x + vv;
-            out[i] += mulq15(mulq15(x >> 7, amp_at(m, i)), VOICE_FS) << 1;
+            out[i] += mulq15(mulq15(x >> 7, amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)), VOICE_FS) << 1;
+            ax += da;
         }
     }
-    v->ph[0] = ph0;
-    v->ph[1] = ph1;
-    v->ph[2] = ph2;
+    v->ph[0] = ph0 + inc1 * n;
+    v->ph[1] = ph1 + inc2 * n;
+    v->ph[2] = ph2 + inc3 * n;
     v->s[0] = s1;
     v->s[1] = s2;
     v->s[2] = s3;
