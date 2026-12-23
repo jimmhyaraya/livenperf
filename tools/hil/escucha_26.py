@@ -41,7 +41,7 @@ def main():
     a.add_argument("--emulador")
     a.add_argument("--port")
     a.add_argument("--pasos", default="1,2,3,4,5,6,7", help="solo estos pasos; 8: ocho J-106 con chorus, dejando apagar la nota; "
-                   "10: TONE a la izquierda")
+                   "10: TONE a la izquierda; 11: lo mismo, cuatro presets a -40")
     a.add_argument("--graba", metavar="WAV", help="graba lo que suena por el audio USB y dice que hay en cada cola")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
@@ -144,6 +144,13 @@ def main():
                 m.filtros(tono, 0, 0)
                 print("     TONE %d" % tono, flush=True)
                 toca([[36, 43, 48]] * 2, 600, 2500)
+        if 11 in pasos:                                   # el pitido de la cola (QA, 956abb94): los presets donde mas se oia
+            m.parte(0)
+            m.filtrado = True
+            for i, nombre in enumerate(("DRY PLUCK", "VELVET PAD", "SLOW SWEEP", "GLASS BOWL")):
+                caso(i + 1, nombre, next((e for e, n in m.tabla.items() if nombre in n), 14))
+                m.filtros(-40, 0, 0)
+                toca([[36, 43, 48]] * 2, 600, 3500)
         x = m.busca("E-PIANO", 27)
         if x:
             m.q.carga(*x)
