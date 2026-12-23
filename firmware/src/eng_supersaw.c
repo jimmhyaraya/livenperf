@@ -3,7 +3,7 @@
 /* SUPERSAW (LIVEnPERF after 1.2.3, Jim 2026-12-13, lot A): the late-90s virtual-analog's trance saw. Seven saws a
  * voice (polyBLEP, dsp.c osc_saw), detuned round the note by fixed ratios (the published analysis of that synth:
  * -11 % .. +10.7 % at the top), their phases free (a note starts where they are), a high-pass that follows the note
- * (it takes away the mud under the fundamental, as there), the 4-pole low-pass (eng_ladder.c lad4).
+ * (it takes away the mud under the fundamental, as there), the 4-pole low-pass (eng_lad4.c lad4).
  *   DTUN  the detune (a curve: fine at the bottom, wide at the top)
  *   MIX   the six side saws against the centre one (the same analysis's two curves)
  *   SAWS  3, 5 or 7 (fewer: lighter, thinner)

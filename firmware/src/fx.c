@@ -277,12 +277,21 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     fbr = dly_fb_last << CTL_LOG2, dfb = fb - dly_fb_last, dmr = dly_mix_last << CTL_LOG2, ddm = dmix - dly_mix_last;
     dly_fb_last = fb, dly_mix_last = dmix;
     int32_t g = 17000 + song.g[G_RSIZE] * 104, lpk = 32767 - song.g[G_RDAMP] * 200;   /* loop gain (RT60 ~0.4..4 s), damping */
-    int32_t frnd = rev_frz ? 128 : 0;                  /* FREEZE: what is in the lines stays there (below: no
+    static uint8_t frz_on;                              /* the last block was held */
+    uint32_t frz_in = rev_frz && !frz_on;               /* (LIVEnPERF 2.6, SV26-01) FREEZE's first block: the loop goes up to the hold from its
+                                                         * gain and damping (at once: a step in the lines, a tick a
+                                                         * line later, and round for as long as it held) */
+    int32_t frnd = rev_frz && !frz_in ? 128 : 0;   /* FREEZE: what is in the lines stays there (below: no
                                                          * loss, rounded to nearest; 0: as always, bit for bit) */
     int32_t cdepth = song.g[G_CDEPTH] * 6, gq, dgq, kq, dkq;
     int32_t ca0, ca1, cb0, cb1, ma, mb, dca, dcb;
+    if (frz_in)
+        g = lpk = 32767;
+    frz_on = rev_frz;
     if (rev_g_last < 0)
         rev_g_last = g, rev_k_last = lpk, cho_d_last = cdepth;
+    cdepth = clamp(cdepth, cho_d_last - 6, cho_d_last + 6);   /* (LIVEnPERF 2.6, QA R26-01: a detent a block; the whole
+                                                         * travel in one was the reads at 24 times their speed, a click) */
     gq = rev_g_last << CTL_LOG2, dgq = g - rev_g_last, kq = rev_k_last << CTL_LOG2, dkq = lpk - rev_k_last;
     rev_g_last = g, rev_k_last = lpk;
     if (rev_frz)                                        /* (LIVEnPERF 2.6, QA FRZ-01: let go, the loop comes down from */
@@ -854,7 +863,7 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b);
  * The sound set aside per core, as part_buf is (a part may fade on each core at once) */
 static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into the set mx, through the scratch b */
 {
-    static int16_t pnew[2][P_COUNT] __attribute__((section(".lowram")));
+    static int16_t pnew[2][P_NALL] __attribute__((section(".lowram")));
     int16_t *pn = pnew[mx != &acc[0]];
     if (!(t->pold && XF_OLD(t))) {                       /* (LIVEnPERF 2.4: its tail too, voice.c xf_hold) */
         mix_part_run(t, n, mx, b);
@@ -865,6 +874,11 @@ static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into
     mix_part_run(t, n, mx, b);
     memcpy(t->p, pn, sizeof pnew[0]);
 }
+/* LIVEnPERF 2.6 (QA, TONE-01): TONE to the right, a high-pass: at its low cutoffs its few bits kept a fixed value for ever
+ * after a sound, cut to 0 with the track's last block (a tick). Faded out over the tail's last TONE_OUT blocks (93 ms) */
+#define TONE_OUT_LOG2 7u
+#define TONE_OUT (1u << TONE_OUT_LOG2)
+static uint8_t tone_left[NTRK];                         /* the fade's blocks left as the last one was (1: over), 0 not fading */
 static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
 {
     uint32_t i;
@@ -873,22 +887,40 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
     uint8_t *quiet = &xf_quiet[(uint32_t)(t - trk) % NTRK];
     if (hold == XF_HOLD_OUT)
         g1 = 0;                                         /* the old sound's tail, its last block: out */
-    if (track_render(t, b, n))
-        t->tail = t->p[P_ITYPE] ? 64 : t->p[P_TFLT] | t->p[P_DIST] ? 40 : 16, t->ins_xt = 0;              /* blocks of DIST / INSERT state to run out after the last
+    uint8_t *tl = &tone_left[(uint32_t)(t - trk) % NTRK];
+    int tone = 0;
+    if (track_render(t, b, n)) {
+        for (i = 0; *tl && i < 2u; i++) {               /* (LIVEnPERF 2.6) a note while it fades out: on from there; after: from 0 */
+            int32_t *z = &tflt[(uint32_t)(t - trk) % NTRK].z[0][i];
+            *z = *z * (int32_t)(*tl - 1u) / (int32_t)TONE_OUT;
+        }
+        *tl = 0;
+        t->tail = t->p[P_TFLT] > 0 ? TONE_OUT + 32u : t->p[P_ITYPE] ? 64 : t->p[P_TFLT] | t->p[P_DIST] ? 40 : 16, t->ins_xt = 0;              /* blocks of DIST / INSERT state to run out after the last
                                                          * voice (the INSERT's: 46 ms, a flanger's feedback; LIVEnPERF 2.4: the DRIVE's and the FILTER's 29) */
-    else if (!hold && (!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE] | t->p[P_TFLT]) || !--t->tail) && !slicer_busy(t) &&
+    } else if (!hold && (!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE] | t->p[P_TFLT] | *tl) || !--t->tail) && !slicer_busy(t) &&
              !(t->ins_run && t->ins_res > 16u && t->ins_xt < 255u && ++t->ins_xt)) {   /* (2.6: the INSERT's DC
                                                          * blocker run out first, up to 255 blocks more: no step) */
         slicer_track(t, 0, n);                          /* (the SLICER's step clock runs on) */
         if (t->ins_run && !t->p[P_ITYPE])
             ins_rest(t);                                /* TYPE OFF while silent: no fade-out left for the next note */
+        if (t->p[P_TFLT] > 0 || *tl)                    /* (LIVEnPERF 2.6: faded out, below: the next note from rest) */
+            memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
+        *tl = 0;
         snd_rest[(uint32_t)(t - trk) % NPART] = 1;
         return;
+    } else {
+        tone = t->p[P_TFLT] > 0 || *tl;                 /* (LIVEnPERF 2.6) its tail: TONE to the right, or it was as the fade began */
+        if (tone && !*tl && !hold && t->tail < TONE_OUT)
+            t->tail = TONE_OUT;                         /* (SV26-06: TONE turned there only now) */
     }
     if (!g0 && !g1) {                                   /* silent (MUTE / SOLO): the voices run, nothing is heard */
         slicer_track(t, 0, n);
         if (t->ins_run)
             ins_rest(t);                                /* (LIVEnPERF 2.4: back from MUTE without what it held before) */
+        if (tone && !hold) {                            /* (LIVEnPERF 2.6, SV26-07: TONE's tail runs out unheard too) */
+            memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
+            *tl = t->tail ? t->tail : 1u;
+        }
         snd_rest[(uint32_t)(t - trk) % NPART] = 1;
         *quiet = hold ? 2u : *quiet;
         return;
@@ -930,6 +962,14 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             djf_t *f = &tflt[(uint32_t)(t - trk) % NTRK];
             if (djf_block(f, t->p[P_TFLT], &fc, tflt_reso()))
                 tflt_run(f, &fc, b, n, 0);
+            if (tone && (hold ? *tl : t->tail <= TONE_OUT)) {   /* faded: (tail x CTL - i) / (TONE_OUT x CTL); a held tail stays */
+                int32_t g = (int32_t)((hold ? *tl - 1u : t->tail) * CTL), dg = hold ? 0 : 1;   /* where it was; 0: the INSERT */
+                for (i = 0; i < n; i++, g -= g > 0 ? dg : 0)                              /* runs out unheard (SV26-05) */
+                    b[i] = (b[i] >> (TONE_OUT_LOG2 + CTL_LOG2)) * g +
+                           (((b[i] & (int32_t)(TONE_OUT * CTL - 1u)) * g) >> (TONE_OUT_LOG2 + CTL_LOG2));
+                if (!hold)
+                    *tl = t->tail ? t->tail : 1u;
+            }
         }
         if (hold && hold != XF_HOLD_OUT) {              /* (LIVEnPERF 2.4) the tail quiet: two blocks under -60 dB */
             for (i = 0; i < n && b[i] < 24 && b[i] > -24; i++)
@@ -1509,12 +1549,16 @@ static void mix_block(int32_t *out, uint32_t n)
     punch_freeze_feed(acc[0].sr, mix_l, mix_r, n);     /* punch-in FREEZE: the whole dry mix into the held reverb */
     fx_buses(acc[0].sc, acc[0].sd, acc[0].sr, wet_l, wet_r, n);
     for (i = 0; i < n; i++) {
-        mix_l[i] += wet_l[i];
-        mix_r[i] += wet_r[i];
+        /* LIVEnPERF 2.6 (QA, OVF-01): 36 times full scale at most: DUST's drive (x 7144 / 4) and the MASTER's gain stay in
+         * 32 bits (J-CZ1's WIRE KEYS, 8 notes at 127 on 2 or 3 parts at LEVEL 127, went to 52); the output clips long before */
+        mix_l[i] = clamp(mix_l[i] + wet_l[i], -1190000, 1190000);
+        mix_r[i] = clamp(mix_r[i] + wet_r[i], -1190000, 1190000);
     }
     dust_process(mix_l, mix_r, n);
     punch_process(mix_l, mix_r, n);
     djf_process(mix_l, mix_r, n);
+    for (i = 0; i < n; i++)                             /* (LIVEnPERF 2.6, Auditor: the MASTER's x 4096 in 32 bits) */
+        mix_l[i] = clamp(mix_l[i], -2000000, 2000000), mix_r[i] = clamp(mix_r[i], -2000000, 2000000);
     mute = lnp_mute;                                    /* (LIVEnPERF 2.2: read once, for MASTER and USB alike) */
     m1 = (int32_t)song.master_q12;
     m0 = master_cur < 0 ? m1 : master_cur;

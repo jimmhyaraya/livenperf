@@ -664,7 +664,7 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
     t->p[P_REL] = e->presets[pi].env[3];
     t->p[P_ED_FLT] = e->presets[pi].fenv;
     t->p[P_ED_FX] = preset_trim(t->eng_req % NENGINES, pi);  /* level-matched (tools/level_presets.py) */
-    t->p[P_VOICE] = e->presets[pi].mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
+    t->p[P_VOICE] = PRESET_VOICE(&e->presets[pi]);   /* mono presets keep the legato feel */
     {   /* the rest of the patch: sends, arpeggiator (never a pattern: LIVE) */
         static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
         const preset_t *pr = &e->presets[pi];
@@ -675,6 +675,7 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
         }
         preset_extras(t->p, pr);                     /* glide, pitch / LFO modulation, voice mode */
     }
+    preset_x(t->p, t->eng_req % NENGINES, pi);       /* (2.6: the engine's own values) */
     fm6_track_loaded(t);                             /* FM6: the preset's patch (its PTCH) */
 }
 
@@ -694,17 +695,21 @@ UI_SMALL static void set_engine_of(track_t *t, uint32_t ei)
     t->eng_req = (uint8_t)(ei % NENGINES);
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
+    preset_x(t->p, t->eng_req, 0xFFFFu);              /* (2.6: the defaults) */
     apply_preset_to(t, 0);
     fm1_irq_on();
 }
 
 UI_SMALL static void apply_preset(uint32_t pi) { apply_preset_to(TSEL, pi); }
 UI_SMALL static void set_engine(uint32_t ei) { set_engine_of(TSEL, ei); }
-/* (LIVEnPERF 1.1, Jim 2026-12-11) SOUND INIT: the engine's INIT preset (the last of its table), else its first */
+/* (LIVEnPERF 1.1, Jim 2026-12-11) SOUND INIT: the engine's INIT preset (2.6: wherever its table has it), else its first */
 UI_SMALL static uint32_t eng_init_pi(uint32_t ei)
 {
     const engine_t *e = ENGINES[eng_live(ei) % NENGINES];
-    return e->npresets && str_eq(e->presets[e->npresets - 1u].name, "INIT") ? e->npresets - 1u : 0u;
+    uint32_t i = e->npresets;
+    while (i && !str_eq(e->presets[i - 1u].name, "INIT"))
+        i--;
+    return i ? i - 1u : 0u;
 }
 UI_SMALL static void sound_init(track_t *t)
 {
@@ -739,35 +744,35 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     /* LIVEnPERF 1.1 (2026-12-12): this table numbers the favourites (and Program Change), kept in the settings: its
      * order is 1.0.1's, append-only. A retired engine's entry (DIGITAL, GRAIN) is BK_GONE: the nearest sound now,
      * never listed (a favourite or a PC of it gets that sound); TRIO's and LOFI's are CHIP's. The list's order:
-     * bank_resolve (the INITs, then by kind) */
+     * bank_resolve (by kind, the INITs last) */
     {BK_BASS, 0, "808 BOOM"}, {BK_BASS, 0, "808 DIRTY"}, {BK_BASS, 0, "808 SLIDE"}, {BK_BASS, 0, "SUB BASS"},
     {BK_BASS, 0, "PLUGG BASS"}, {BK_BASS, 0, "REESE"}, {BK_BASS, 0, "WOBBLE"}, {BK_BASS, 0, "ACID SAW"},
-    {BK_GONE, ENGI_FM6, "ROUND BASS"}, {BK_BASS, 2, "PD BASS"}, {BK_BASS, ENGI_CHIP, "FAT BASS"},
+    {BK_GONE, ENGI_FM6, "ROUND BASS"}, {BK_BASS, 2, "DIGI BASS"}, {BK_BASS, ENGI_CHIP, "FAT BASS"},
     {BK_BASS, 0, "FUNK BASS"}, {BK_BASS, 5, "WOW BASS"}, {BK_BASS, ENGI_CHIP, "PULSE BASS"}, {BK_BASS, 4, "UP BASS"},
     {BK_BASS, 4, "DEEP BASS"}, {BK_BASS, ENGI_FM6, "ROUND BASS"}, {BK_GONE, ENGI_PHYS, "PLUCK BASS"},
     {BK_BASS, 0, "MONO BASS"}, {BK_BASS, ENGI_PHYS, "PLUCK BASS"}, {BK_BASS, ENGI_CHIP, "TRI BASS"},
-    {BK_BASS, 0, "SAW BASS"}, {BK_BASS, 0, "SUB SAW"}, {BK_BASS, 2, "FOLD BASS"}, {BK_GONE, ENGI_TINE, "STAGE EP"},
+    {BK_BASS, 0, "SAW BASS"}, {BK_BASS, 0, "SUB SAW"}, {BK_BASS, 2, "DIGI SUB"}, {BK_GONE, ENGI_TINE, "STAGE EP"},
     {BK_GONE, ENGI_FM6, "TINE EP"}, {BK_GONE, ENGI_TINE, "REED EP"}, {BK_GONE, ENGI_TINE, "BELL EP"},
     {BK_GONE, ENGI_TINE, "SUITCASE"}, {BK_KEYS, 4, "GRAND PNO"}, {BK_KEYS, 4, "DUSTY PNO"}, {BK_KEYS, 4, "LOFI KEYS"},
-    {BK_KEYS, 2, "SOFT KEYS"}, {BK_GONE, ENGI_CLAV, "FUNK CLAV"}, {BK_KEYS, ENGI_FM6, "TINE EP"},
+    {BK_KEYS, 2, "PHASE EP"}, {BK_GONE, ENGI_CLAV, "FUNK CLAV"}, {BK_KEYS, ENGI_FM6, "TINE EP"},
     {BK_GONE, ENGI_FM6, "TINE EP"}, {BK_ORGAN, 7, "SOUL ORGAN"}, {BK_ORGAN, 7, "GOSPEL"}, {BK_ORGAN, 7, "JAZZ ORGAN"},
     {BK_ORGAN, 7, "DIRTY B3"}, {BK_ORGAN, 7, "HOUSE ORGN"}, {BK_ORGAN, ENGI_FM6, "DRAWBARS"},
     {BK_ORGAN, ENGI_CHIP, "ACCORDION"}, {BK_ORGAN, 7, "ROCK ORGAN"}, {BK_ORGAN, 7, "CHAPEL"},
     {BK_ORGAN, 7, "REGGAE ORG"}, {BK_PAD, 0, "WARM PAD"}, {BK_PAD, ENGI_CHIP, "SAW PAD"},
-    {BK_GONE, ENGI_FM6, "SOFT PAD"}, {BK_PAD, 0, "DARK STR"}, {BK_PAD, 2, "PD STRING"}, {BK_PAD, 0, "ATMOS PAD"},
+    {BK_GONE, ENGI_FM6, "SOFT PAD"}, {BK_PAD, 0, "DARK STR"}, {BK_PAD, 2, "WIRE PAD"}, {BK_PAD, 0, "ATMOS PAD"},
     {BK_GONE, ENGI_SAMPLE, "LOFI KEYS"}, {BK_GONE, ENGI_PHYS, "VIBRA BAR"}, {BK_PAD, 5, "CHOIR AAH"},
     {BK_PAD, 5, "SOUL OOH"}, {BK_PAD, ENGI_FM6, "SOFT PAD"}, {BK_PAD, ENGI_CHIP, "ENSEMBLE"},
-    {BK_GONE, ENGI_STRINGS, "BIG STRING"}, {BK_GONE, ENGI_DCO, "DCO PAD"}, {BK_GONE, ENGI_PHYS, "TANPURA"},
+    {BK_GONE, ENGI_STRINGS, "BIG STRING"}, {BK_GONE, ENGI_DCO, "PULSE HAZE"}, {BK_GONE, ENGI_PHYS, "TANPURA"},
     {BK_PAD, ENGI_PHYS, "BOWED MTL"}, {BK_PAD, ENGI_NOISE, "WIND"}, {BK_PAD, ENGI_PHYS, "CELLO BOW"},
-    {BK_PAD, ENGI_PHYS, "GLASS BOWL"}, {BK_PAD, ENGI_NOISE, "OCEAN"}, {BK_PAD, 2, "PD PAD"}, {BK_PAD, 5, "VOX PAD"},
+    {BK_PAD, ENGI_PHYS, "GLASS BOWL"}, {BK_PAD, ENGI_NOISE, "OCEAN"}, {BK_PAD, 2, "PHASE PAD"}, {BK_PAD, 5, "VOX PAD"},
     {BK_GONE, ENGI_SAMPLE, "GRAND PNO"}, {BK_GONE, ENGI_SAMPLE, "HORN STAB"}, {BK_PAD, 0, "SINE PAD"},
     {BK_PAD, ENGI_CHIP, "PULSE PAD"}, {BK_LEAD, 0, "SUPERSAW"}, {BK_LEAD, 0, "G-FUNK LD"},
     {BK_LEAD, ENGI_CHIP, "SYNC LEAD"}, {BK_LEAD, ENGI_CHIP, "HOOVER"}, {BK_LEAD, 5, "TALKBOX"},
     {BK_LEAD, ENGI_CHIP, "GAME LEAD"}, {BK_LEAD, 4, "LOFI FLUTE"}, {BK_GONE, ENGI_SAMPLE, "LOFI FLUTE"},
     {BK_LEAD, 0, "FAT LEAD"}, {BK_LEAD, 0, "PAN FLUTE"}, {BK_LEAD, 5, "HARMONICA"},
-    {BK_LEAD, ENGI_NOISE, "NZ ARCADE"}, {BK_LEAD, ENGI_CHIP, "WAVE LEAD"}, {BK_LEAD, 2, "PD LEAD"},
+    {BK_LEAD, ENGI_NOISE, "NZ ARCADE"}, {BK_LEAD, ENGI_CHIP, "WAVE LEAD"}, {BK_LEAD, 2, "PHASE LEAD"},
     {BK_LEAD, 5, "ROBOT"}, {BK_LEAD, 0, "PWM LEAD"}, {BK_LEAD, ENGI_CHIP, "SQR LEAD"}, {BK_LEAD, 0, "HARD SYNC"},
-    {BK_LEAD, 2, "FOLD LEAD"}, {BK_PLUCK, 0, "TRAP PLUCK"}, {BK_PLUCK, 2, "RESO PLUCK"},
+    {BK_LEAD, 2, "RESO LEAD"}, {BK_PLUCK, 0, "TRAP PLUCK"}, {BK_PLUCK, 2, "DIGI HARP"},
     {BK_GONE, ENGI_FM6, "GLASS BELL"}, {BK_GONE, ENGI_FM6, "GLASS BELL"}, {BK_GONE, ENGI_FM6, "GLASS BELL"},
     {BK_GONE, ENGI_PHYS, "THUMB PNO"}, {BK_GONE, ENGI_PHYS, "MODAL BAR"}, {BK_PLUCK, 4, "VIBES"},
     {BK_PLUCK, ENGI_CHIP, "8BIT ARP"}, {BK_PLUCK, ENGI_FM6, "GLASS BELL"}, {BK_PLUCK, ENGI_FM6, "WOOD BARS"},
@@ -779,9 +784,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PLUCK, ENGI_PHYS, "KOTO"}, {BK_PLUCK, ENGI_PHYS, "BANJO"}, {BK_PLUCK, ENGI_PHYS, "TANPURA"},
     {BK_PLUCK, ENGI_PHYS, "CHIMES"}, {BK_PLUCK, ENGI_PHYS, "BIG BELL"}, {BK_PLUCK, ENGI_PHYS, "VIBRA BAR"},
     {BK_PLUCK, ENGI_PHYS, "STEEL PAN"}, {BK_PLUCK, ENGI_PHYS, "WOOD BLOCK"}, {BK_PLUCK, ENGI_CHIP, "1BIT BEEP"},
-    {BK_PLUCK, 2, "PD RESO"}, {BK_GONE, ENGI_PHYS, "CHIMES"}, {BK_GONE, ENGI_FM6, "NYLON PICK"},
+    {BK_PLUCK, 2, "ICE BELL"}, {BK_GONE, ENGI_PHYS, "CHIMES"}, {BK_GONE, ENGI_FM6, "NYLON PICK"},
     {BK_STAB, ENGI_CHIP, "MIN STAB"}, {BK_STAB, ENGI_CHIP, "MIN7 STAB"}, {BK_STAB, ENGI_CHIP, "RAVE STAB"},
-    {BK_STAB, ENGI_CHIP, "DUB CHORD"}, {BK_STAB, 0, "SYN BRASS"}, {BK_STAB, 2, "PD BRASS"}, {BK_STAB, 4, "HORN STAB"},
+    {BK_STAB, ENGI_CHIP, "DUB CHORD"}, {BK_STAB, 0, "SYN BRASS"}, {BK_STAB, 2, "DIGI BRASS"}, {BK_STAB, 4, "HORN STAB"},
     {BK_STAB, 4, "STRING STB"}, {BK_STAB, ENGI_FM6, "BRASS SECT"}, {BK_STAB, ENGI_CHIP, "80S POLY"},
     {BK_STAB, ENGI_CHIP, "CHIP CHORD"}, {BK_STAB, ENGI_CHIP, "POWER STAB"}, {BK_FX, 4, "SCRATCH"},
     {BK_FX, 4, "GM KIT"}, {BK_FX, ENGI_PHYS, "HAND DRUM"}, {BK_FX, ENGI_PHYS, "MEMB TOMS"},
@@ -790,11 +795,11 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_FX, ENGI_NOISE, "HISS"}, {BK_FX, ENGI_NOISE, "RISER"}, {BK_FX, ENGI_NOISE, "NZ SNARE"},
     {BK_FX, ENGI_NOISE, "BITCRUSH"}, {BK_FX, ENGI_NOISE, "RADIO"}, {BK_FX, ENGI_CHIP, "CHIP NOISE"},
     /* (LIVEnPERF 1.1: the classic engines) */
-    {BK_BASS, ENGI_LADDER, "MINI BASS"}, {BK_LEAD, ENGI_LADDER, "MINI LEAD"}, {BK_STAB, ENGI_LADDER, "FAT BRASS"},
+    {BK_BASS, ENGI_LADDER, "THICK BASS"}, {BK_LEAD, ENGI_LADDER, "FIFTH LEAD"}, {BK_GONE, ENGI_LADDER, "FAT STAB"},
     {BK_LEAD, ENGI_POLYMOD, "SYNC SWEEP"}, {BK_STAB, ENGI_POLYMOD, "POLY BRASS"},
-    {BK_PLUCK, ENGI_POLYMOD, "BELL MOD"}, {BK_PAD, ENGI_POLYMOD, "WARM POLY"}, {BK_PAD, ENGI_DCO, "DCO PAD"},
-    {BK_BASS, ENGI_DCO, "DCO BASS"}, {BK_PAD, ENGI_DCO, "DCO STRING"}, {BK_STAB, ENGI_DCO, "DCO BRASS"},
-    {BK_KEYS, ENGI_DCO, "DCO KEYS"}, {BK_BASS, ENGI_ACID, "ACID LINE"}, {BK_BASS, ENGI_ACID, "ACID SQR"},
+    {BK_KEYS, ENGI_POLYMOD, "BELL MOD"}, {BK_PAD, ENGI_POLYMOD, "CHOIR PAD"}, {BK_PAD, ENGI_DCO, "PULSE HAZE"},
+    {BK_BASS, ENGI_DCO, "NASAL BASS"}, {BK_GONE, ENGI_DCO, "PULSE HAZE"}, {BK_STAB, ENGI_DCO, "HARD STAB"},
+    {BK_KEYS, ENGI_DCO, "REED KEYS"}, {BK_BASS, ENGI_ACID, "ACID LINE"}, {BK_BASS, ENGI_ACID, "ACID SQR"},
     {BK_BASS, ENGI_ACID, "SQUELCH"}, {BK_PAD, ENGI_STRINGS, "STR MACH"}, {BK_PAD, ENGI_STRINGS, "BIG STRING"},
     {BK_PAD, ENGI_STRINGS, "VIOLINS 8"}, {BK_PAD, ENGI_STRINGS, "CELLO BASS"}, {BK_KEYS, ENGI_TINE, "STAGE EP"},
     {BK_KEYS, ENGI_TINE, "SUITCASE"}, {BK_KEYS, ENGI_TINE, "BARK EP"}, {BK_KEYS, ENGI_TINE, "BELL EP"},
@@ -814,14 +819,14 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_STAB, ENGI_OPS4, "FM BRASS"}, {BK_PLUCK, ENGI_OPS4, "TUBE BELL"}, {BK_PLUCK, ENGI_OPS4, "MUSIC BOX"},
     {BK_PLUCK, ENGI_OPS4, "FM MARIMBA"}, {BK_INIT, ENGI_OPS4, "INIT"},
     /* (after 1.2.3) the classic engines' new sounds */
-    {BK_BASS, ENGI_LADDER, "PEDAL BASS"}, {BK_BASS, ENGI_LADDER, "RUBBER BAS"}, {BK_BASS, ENGI_LADDER, "BOUNCE BAS"},
-    {BK_LEAD, ENGI_LADDER, "PROG LEAD"}, {BK_LEAD, ENGI_LADDER, "TRI LEAD"}, {BK_LEAD, ENGI_LADDER, "SOFT LEAD"},
+    {BK_BASS, ENGI_LADDER, "ACID BASS"}, {BK_BASS, ENGI_LADDER, "SNAP FUNK"}, {BK_GONE, ENGI_LADDER, "THICK BASS"},
+    {BK_LEAD, ENGI_LADDER, "PROG LEAD"}, {BK_LEAD, ENGI_LADDER, "TRI LEAD"}, {BK_LEAD, ENGI_LADDER, "WHISTLE"},
     {BK_PAD, ENGI_LADDER, "SWEEP PAD"}, {BK_STAB, ENGI_LADDER, "FAT STAB"}, {BK_PAD, ENGI_POLYMOD, "POLY PAD"},
-    {BK_PAD, ENGI_POLYMOD, "PWM STRING"}, {BK_PAD, ENGI_POLYMOD, "BELL PAD"}, {BK_STAB, ENGI_POLYMOD, "SYNC BRASS"},
-    {BK_BASS, ENGI_POLYMOD, "GROWL BASS"}, {BK_KEYS, ENGI_POLYMOD, "METAL KEYS"},
-    {BK_LEAD, ENGI_POLYMOD, "SWEEP LEAD"}, {BK_PAD, ENGI_DCO, "CHORUS PAD"}, {BK_PAD, ENGI_DCO, "WARM STR"},
-    {BK_STAB, ENGI_DCO, "HOUSE CHRD"}, {BK_LEAD, ENGI_DCO, "PULSE LEAD"}, {BK_KEYS, ENGI_DCO, "PLUCK KEYS"},
-    {BK_BASS, ENGI_DCO, "SQUARE BAS"}, {BK_BASS, ENGI_ACID, "ACID DEEP"}, {BK_BASS, ENGI_ACID, "ACID HARD"},
+    {BK_PAD, ENGI_POLYMOD, "PWM STRING"}, {BK_PAD, ENGI_POLYMOD, "BELL HAZE"}, {BK_STAB, ENGI_POLYMOD, "SYNC BRASS"},
+    {BK_BASS, ENGI_POLYMOD, "GROWL BASS"}, {BK_KEYS, ENGI_POLYMOD, "SNAP KEYS"},
+    {BK_LEAD, ENGI_POLYMOD, "SWEEP LEAD"}, {BK_GONE, ENGI_DCO, "PULSE HAZE"}, {BK_PAD, ENGI_DCO, "LOW MIST"},
+    {BK_GONE, ENGI_DCO, "HARD STAB"}, {BK_LEAD, ENGI_DCO, "SONG LEAD"}, {BK_GONE, ENGI_DCO, "WOOD KEYS"},
+    {BK_GONE, ENGI_DCO, "NASAL BASS"}, {BK_BASS, ENGI_ACID, "ACID DEEP"}, {BK_BASS, ENGI_ACID, "ACID HARD"},
     {BK_BASS, ENGI_ACID, "ACID SOFT"}, {BK_LEAD, ENGI_ACID, "ACID LEAD"}, {BK_BASS, ENGI_ACID, "RUBBER SQR"},
     {BK_BASS, ENGI_ACID, "DUB ACID"}, {BK_PLUCK, ENGI_ACID, "ACID PLUCK"}, {BK_BASS, ENGI_ACID, "TECHNO BAS"},
     {BK_PAD, ENGI_STRINGS, "SLOW STR"}, {BK_PAD, ENGI_STRINGS, "DISCO STR"}, {BK_PAD, ENGI_STRINGS, "SOFT STR"},
@@ -837,8 +842,13 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_FX, ENGI_SLICE, "JUNGLE"}, {BK_FX, ENGI_SLICE, "STUTTER"}, {BK_FX, ENGI_SLICE, "LOFI BREAK"},
     {BK_FX, ENGI_SLICE, "DUB BREAK"}, {BK_INIT, ENGI_SLICE, "INIT"},
 #endif
-    {BK_ORGAN, 7, "COMBO ORG"}, {BK_ORGAN, 7, "GARAGE ORG"}, {BK_ORGAN, 7, "SKA ORGAN"}, {BK_ORGAN, 7, "SURF ORGAN"},
-    {BK_ORGAN, 7, "PSYCH ORG"}, {BK_ORGAN, 7, "60S COMBO"}, {BK_BASS, 7, "COMBO BASS"},
+#if LNP_FISA                                         /* (2.6: J-FISA's, at their places: the favourites and Program Change keep them) */
+    {BK_ORGAN, ENGI_FISA, "COMBO ORG"}, {BK_ORGAN, ENGI_FISA, "GARAGE ORG"}, {BK_ORGAN, ENGI_FISA, "SKA ORGAN"},
+    {BK_ORGAN, ENGI_FISA, "SURF ORGAN"}, {BK_ORGAN, ENGI_FISA, "PSYCH ORG"}, {BK_ORGAN, ENGI_FISA, "60S COMBO"}, {BK_BASS, ENGI_FISA, "COMBO BASS"},
+#else
+    {BK_ORGAN, 7, "COMBO ORG"}, {BK_ORGAN, 7, "GARAGE ORG"}, {BK_ORGAN, 7, "SKA ORGAN"},
+    {BK_ORGAN, 7, "SURF ORGAN"}, {BK_ORGAN, 7, "PSYCH ORG"}, {BK_ORGAN, 7, "60S COMBO"}, {BK_BASS, 7, "COMBO BASS"},
+#endif
     {BK_PAD, ENGI_WAVE, "WAVE PAD"}, {BK_PLUCK, ENGI_WAVE, "DIGI BELL"}, {BK_LEAD, ENGI_WAVE, "SYNC WAVE"},
     {BK_PAD, ENGI_WAVE, "CHOIR WAVE"}, {BK_PAD, ENGI_WAVE, "VECTOR PAD"}, {BK_BASS, ENGI_WAVE, "RESO BASS"},
     {BK_KEYS, ENGI_WAVE, "DIGI KEYS"}, {BK_PAD, ENGI_WAVE, "SLOW PWM"}, {BK_PLUCK, ENGI_WAVE, "GLASS WAVE"},
@@ -855,9 +865,27 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_KEYS, ENGI_REED, "BANDONEON"}, {BK_KEYS, ENGI_REED, "TANGO BAND"}, {BK_LEAD, ENGI_REED, "BLUES HARP"},
     {BK_LEAD, ENGI_REED, "FOLK HARP"}, {BK_LEAD, ENGI_REED, "CLARINET"}, {BK_BASS, ENGI_REED, "BASSOON"},
     {BK_KEYS, ENGI_REED, "SHAKE ACC"}, {BK_ORGAN, ENGI_REED, "REED ORGAN"}, {BK_INIT, ENGI_REED, "INIT"},
-    {BK_STAB, ENGI_BLADE, "FILM BRASS"}, {BK_PAD, ENGI_BLADE, "BLADE PAD"}, {BK_STAB, ENGI_BLADE, "SWELL BRSS"},
-    {BK_PAD, ENGI_BLADE, "DARK STRNG"}, {BK_STAB, ENGI_BLADE, "SYNC HORNS"}, {BK_PAD, ENGI_BLADE, "HOLLOW PAD"},
-    {BK_LEAD, ENGI_BLADE, "SOLO BRASS"}, {BK_STAB, ENGI_BLADE, "EPIC CHORD"}, {BK_INIT, ENGI_BLADE, "INIT"},
+    {BK_STAB, ENGI_BLADE, "DUAL BRASS"}, {BK_PAD, ENGI_BLADE, "DARK SWEEP"}, {BK_PAD, ENGI_BLADE, "BRASS RISE"},
+    {BK_PAD, ENGI_BLADE, "DUAL STRNG"}, {BK_GONE, ENGI_BLADE, "DUAL BRASS"}, {BK_PAD, ENGI_BLADE, "GLASS PAD"},
+    {BK_LEAD, ENGI_BLADE, "TOUCH LEAD"}, {BK_GONE, ENGI_BLADE, "DUAL BRASS"}, {BK_INIT, ENGI_BLADE, "INIT"},
+    /* (2.6) J-B3's and J-FISA's from the J Edition */
+    {BK_ORGAN, 7, "FULL ORGAN"}, {BK_ORGAN, 7, "SOFT FLUTE"}, {BK_ORGAN, 7, "SLOW PERC"}, {BK_BASS, 7, "ORGAN BASS"},
+    {BK_ORGAN, 7, "GRIT ORGAN"},
+#if LNP_FISA
+    {BK_ORGAN, ENGI_FISA, "MELLOW TAB"}, {BK_ORGAN, ENGI_FISA, "FULL COMBO"}, {BK_LEAD, ENGI_FISA, "SOLO REED"},
+    {BK_ORGAN, ENGI_FISA, "TREM ORGAN"}, {BK_ORGAN, ENGI_FISA, "FUZZ ORGAN"}, {BK_ORGAN, ENGI_FISA, "SPY THEME"},
+    {BK_ORGAN, ENGI_FISA, "TEX MEX"}, {BK_ORGAN, ENGI_FISA, "CARNIVAL"}, {BK_INIT, ENGI_FISA, "INIT"},
+#endif
+    /* (2.6) J-106's new ones */
+    {BK_FX, ENGI_DCO, "STATIC SEA"},
+#if LNP_JU8                                          /* (2.6) */
+    {BK_PAD, ENGI_JU8, "STRINGS"}, {BK_LEAD, ENGI_JU8, "SAW LEAD"}, {BK_KEYS, ENGI_JU8, "E-PIANO"},
+    {BK_STAB, ENGI_JU8, "STAB BRASS"}, {BK_BASS, ENGI_JU8, "SYNC BASS"}, {BK_ORGAN, ENGI_JU8, "ORGAN"},
+    {BK_BASS, ENGI_JU8, "XMOD BASS"}, {BK_PLUCK, ENGI_JU8, "PIZZICATO"}, {BK_PAD, ENGI_JU8, "SLOW SWEEP"},
+    {BK_PLUCK, ENGI_JU8, "MALLETS"}, {BK_LEAD, ENGI_JU8, "RESO TOP"}, {BK_LEAD, ENGI_JU8, "SQUARE LD"},
+    {BK_PLUCK, ENGI_JU8, "TUBULAR"}, {BK_KEYS, ENGI_JU8, "HARPSI"}, {BK_KEYS, ENGI_JU8, "SOFT KEYS"},
+    {BK_PAD, ENGI_JU8, "VELVET PAD"}, {BK_INIT, ENGI_JU8, "INIT"},
+#endif
 #if LNP_CUERPO                                       /* (2.1 prototype) REZO, last: the entries before keep their places */
     {BK_PLUCK, ENGI_CUERPO, "SHORT HARP"}, {BK_PLUCK, ENGI_CUERPO, "PSALTERY"}, {BK_PAD, ENGI_CUERPO, "BOWED STR"},
     {BK_PAD, ENGI_CUERPO, "AEOLIAN"}, {BK_PLUCK, ENGI_CUERPO, "MARIMBA LO"}, {BK_LEAD, ENGI_CUERPO, "QUENA"},
@@ -866,6 +894,43 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_CUERPO, "GLASS HARM"}, {BK_PLUCK, ENGI_CUERPO, "SLIT DRUM"}, {BK_BASS, ENGI_CUERPO, "BOX BASS"},
     {BK_INIT, ENGI_CUERPO, "INIT"},
 #endif
+#if LNP_OBX                                          /* (2.6) J-OBX */
+    {BK_STAB, ENGI_OBX, "ARENA BRS"}, {BK_PAD, ENGI_OBX, "POLY STRGS"}, {BK_BASS, ENGI_OBX, "PICK BASS"},
+    {BK_PAD, ENGI_OBX, "OPEN SWEEP"}, {BK_BASS, ENGI_OBX, "SPLIT BASS"}, {BK_PLUCK, ENGI_OBX, "BELL TONES"},
+    {BK_LEAD, ENGI_OBX, "LOW SQUARE"}, {BK_KEYS, ENGI_OBX, "MELLOW KEY"}, {BK_PAD, ENGI_OBX, "SHINE PAD"},
+    {BK_PAD, ENGI_OBX, "WIND PAD"}, {BK_LEAD, ENGI_OBX, "SYNC CUT"}, {BK_FX, ENGI_OBX, "RANDOM"},
+    {BK_ORGAN, ENGI_OBX, "ORGAN TONE"}, {BK_BASS, ENGI_OBX, "BIG BASS"}, {BK_STAB, ENGI_OBX, "ARENA STAB"},
+    {BK_LEAD, ENGI_OBX, "UNI LEAD"}, {BK_INIT, ENGI_OBX, "INIT"},
+#endif
+    /* (2.6) J-PRO, from the J Edition */
+    {BK_LEAD, ENGI_POLYMOD, "SCREAM"},
+    {BK_PLUCK, ENGI_POLYMOD, "SHARD BELL"},
+    /* (2.6) J-C80's new ones */
+    {BK_PLUCK, ENGI_BLADE, "SOFT BELLS"}, {BK_PLUCK, ENGI_BLADE, "PLUCK HARP"},
+    {BK_FX, ENGI_BLADE, "RISE TIDE"},
+    /* (2.6) the J Edition's sounds */
+    /* 2.6: J-CZ1's from the J Edition */
+    {BK_KEYS, 2, "WIRE KEYS"}, {BK_ORGAN, 2, "DIGI ORGAN"}, {BK_LEAD, 2, "HOLLOW LD"},
+    {BK_FX, 2, "RESO SWEEP"},
+    /* 2.6: J-DX7's new ones */
+    {BK_KEYS, ENGI_FM6, "CRYSTAL EP"}, {BK_BASS, ENGI_FM6, "FM SLAP"}, {BK_BASS, ENGI_FM6, "FRETLESS"},
+    {BK_PLUCK, ENGI_FM6, "FM VIBES"}, {BK_PLUCK, ENGI_FM6, "STEEL DRUM"}, {BK_LEAD, ENGI_FM6, "FLUTE"},
+    {BK_LEAD, ENGI_FM6, "FM HARP"}, {BK_PAD, ENGI_FM6, "FM CHOIR"},
+    /* (2.6) DCO, the list of 96 */
+    {BK_LEAD, ENGI_DCO, "OWL LEAD"},
+    /* (2.6) PHASE, the list of 96 */
+    {BK_PAD, 2, "RESO PAD"}, {BK_KEYS, 2, "BRITE KEYS"},
+    /* (2.6) POLYMOD, the list of 96 */
+    {BK_LEAD, ENGI_POLYMOD, "80S SYNC"},
+    /* (2.6) BLADE, the list of 96 */
+    {BK_KEYS, ENGI_BLADE, "CHIME KEYS"}, {BK_LEAD, ENGI_BLADE, "SINE LEAD"},
+    /* (2.6) Jim's list of 104 */
+    {BK_BASS, ENGI_POLYMOD, "QUACK BASS"}, {BK_STAB, ENGI_POLYMOD, "WAH CHORD"}, {BK_ORGAN, ENGI_DCO, "PIPE TONE"},
+    {BK_BASS, ENGI_BLADE, "FILM BASS"}, {BK_PAD, ENGI_BLADE, "AIR CHOIR"},
+    {BK_PLUCK, ENGI_LADDER, "TINE BELL"}, {BK_KEYS, ENGI_DCO, "WOOD KEYS"},   /* (their places give a sound */
+    {BK_PAD, ENGI_LADDER, "HOLLOW PAD"}, {BK_PAD, ENGI_DCO, "PALE AIR"}, {BK_PAD, ENGI_DCO, "SLOW DAWN"},   /* of 2.5's kind there) */
+    {BK_PLUCK, ENGI_DCO, "RAIN PLUCK"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"}, {BK_PAD, ENGI_BLADE, "PWM ENS"},
+    {BK_PLUCK, ENGI_DCO, "DRY PLUCK"},                  /* (its place is 2.5's PLUCK KEYS: a KEYS sound) */
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */
@@ -890,11 +955,12 @@ UI_SMALL static void bank_resolve(void)
             if (str_eq(e->presets[k].name, BANK[i].name))
                 bank_pi[i] = (uint8_t)k;
     }
-    bank_n = 0;                                      /* (1.1, Jim) the INITs first, then by kind, each in BANK's order */
-    for (j = 0; j <= BK_FX + 1u; j++)
-        for (i = 0; i < NBANK; i++)
-            if (BANK[i].kind == (j ? j - 1u : BK_INIT) && bank_pi[i] != 0xFF)
-                bank_pos[i] = bank_n, bank_list[bank_n++] = (uint16_t)i;
+    bank_n = 0;                                      /* by kind, the INITs last (Jim 2026-12-23; 1.1: first); in a kind, */
+    for (j = 0; j <= BK_INIT; j++)                   /* by engine (engines.c ENG_ORDER), each one's in BANK's order */
+        for (k = 0; k < NORDER; k++)
+            for (i = 0; i < NBANK; i++)
+                if (BANK[i].kind == j && BANK[i].e == ENG_ORDER[k] && bank_pi[i] != 0xFF)
+                    bank_pos[i] = bank_n, bank_list[bank_n++] = (uint16_t)i;
     for (i = 0; i < NBANK; i++)                      /* a GONE entry: the listed one of its sound */
         if (BANK[i].kind == BK_GONE)
             for (j = 0; j < NBANK; j++)
@@ -907,6 +973,9 @@ UI_SMALL static uint32_t base_pos(uint32_t *total)            /* list index of t
     uint32_t i, cur = 0;
     if (!bank_ready)
         bank_resolve();
+    for (i = bank_n; i--;)                               /* (2.6) one not listed (eight sounds of 2.5's, kept for */
+        if (BANK[bank_list[i]].e == TSEL->eng_req)       /* the banks that have them): its engine's first */
+            cur = i;
     for (i = 0; i < bank_n; i++)
         if (BANK[bank_list[i]].e == TSEL->eng_req && bank_pi[bank_list[i]] == TSEL->preset)
             cur = i;

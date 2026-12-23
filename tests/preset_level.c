@@ -9,6 +9,7 @@
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
+#include <unistd.h>
 
 enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE, R_LOOP };
 static int has(const char *n, const char *w) { return strstr(n, w) != 0; }
@@ -17,12 +18,24 @@ static int role_of(const char *n)
     if (!strcmp(n, "INIT"))                            /* (LIVEnPERF 1.2, Jim: PHASE's INIT pressed the limiter with a
                                                         * chord) an engine as it starts is played in chords too */
         return R_HELD;
-    if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM"))
+    if (!strcmp(n, "SNAP FUNK"))                       /* (J-MINI, 2.6) a bass without the word */
         return R_BASS;
+    if (!strcmp(n, "OPEN SWEEP") || !strcmp(n, "RANDOM") || !strcmp(n, "LOW MIST"))   /* (2.6, J-OBX: chords held; chords, struck) */
+        return R_HELD;
+    if (!strcmp(n, "ARENA BRS") || !strcmp(n, "MELLOW KEY") || !strcmp(n, "ARENA STAB"))
+        return R_COMP;
+    if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM") ||
+        has(n, "FRETLESS"))
+        return R_BASS;
+    if (!strcmp(n, "RAIN PLUCK"))
+        return R_MELODY;
+    if (!strcmp(n, "WAH CHORD") || !strcmp(n, "BELL MOD") || !strcmp(n, "HARD STAB") || !strcmp(n, "HOUSE CHRD") || !strcmp(n, "EPIC CHORD"))   /* (2.6: a key a note) */
+        return R_COMP;
     if (has(n, "PAD") || has(n, "STR") || has(n, "CHOIR") || has(n, "OOH") || has(n, "ORGAN") || has(n, "ORGN") || has(n, "GOSPEL") ||
         has(n, "B3") || has(n, "CLOUD") || has(n, "HAZE") || has(n, "ATMOS") || has(n, "ENSEMBLE") || has(n, "DRONE") ||
         has(n, "SHIMMER") || has(n, "OCEAN") || has(n, "RISER") || has(n, "WIND") || has(n, "HISS") || has(n, "VINYL") ||
-        has(n, "RAIN") || has(n, "BOWL") || has(n, "BOW") || has(n, "TANPURA"))
+        has(n, "RAIN") || has(n, "BOWL") || has(n, "BOW") || has(n, "TANPURA") || has(n, "PIPE TONE") || has(n, "STATIC SEA") ||
+        has(n, "SLOW SWEEP") || has(n, "PALE AIR") || has(n, "SLOW DAWN"))
         return R_HELD;
     if ((has(n, "STAB") && !has(n, "HORN") && !has(n, "STRING")) || has(n, "CHORD"))
         return R_ONE;                                  /* TRIO stabs: one key plays the chord */
@@ -61,6 +74,20 @@ int main(int argc, char **argv)
     vfix = argc > 4 ? (uint32_t)atoi(argv[4]) : 0u;
     quiet = argc > 5 && !strcmp(argv[5], "quiet");
     wav_hdr(w, 0);
+    if (getenv("SETS")) {                                 /* (2.6, SV26-03) SAMPLE's sets are on no factory flash: SETS=piano,.. */
+        char sets[120], *q;                               /* puts docs/samples/examples' in the user slots, else it is silence */
+        uint32_t k = 0;
+        snprintf(sets, sizeof sets, "%s", getenv("SETS"));
+        for (q = strtok(sets, ","); q; q = strtok(0, ",")) {
+            char path[200];
+            snprintf(path, sizeof path, "docs/samples/examples/%s.bin", q);
+            if (access(path, R_OK)) {                     /* (else it would measure silence and say nothing) */
+                fprintf(stderr, "SETS: no %s\n", path);
+                return 1;
+            }
+            host_example(k++, path);
+        }
+    }
     for (e = 0; e < NENGINES; e++)
         for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
             const char *name = ENGINES[e]->presets[pi].name;

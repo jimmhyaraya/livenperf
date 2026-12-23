@@ -624,7 +624,7 @@ UI_SMALL static void lnp_w_sane(lnp_song_t *w)
         if ((su = lnp_su(d)) > UP_SLOTS_ANY) {
             d->kind = LNP_SND_EMPTY;
             w->pref[n] = 0, w->layer[n] = 0;
-        } else if (!su && d->engine >= NENGINES) {
+        } else if (!su && ENG_LACK(d->engine)) {
             d->engine = (uint8_t)ENGI_PHYS, d->preset = (uint8_t)eng_init_pi(ENGI_PHYS);
         }
     }

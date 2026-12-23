@@ -467,13 +467,14 @@ UI_SMALL static int lnp_snd_vals(uint32_t t, int16_t *v)   /* (2.1) track t's so
         v[P_ATK] = pr->env[0], v[P_DEC] = pr->env[1], v[P_SUS] = pr->env[2], v[P_REL] = pr->env[3];
         v[P_ED_FLT] = pr->fenv;
         v[P_ED_FX] = preset_trim(tr->eng_req % NENGINES, tr->preset % e->npresets);
-        v[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
+        v[P_VOICE] = PRESET_VOICE(pr);
         for (i = 0; i < 4u; i++) {
             v[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
             v[P_AMODE + i] = (int16_t)(pr->arp[i] ? pr->arp[i] - 1 : TP[P_AMODE + i].def);   /* (2.3: its arp,
                                                           * apply_preset_to's) */
         }
         preset_extras(v, pr);
+        preset_x(v, tr->eng_req % NENGINES, tr->preset % e->npresets);
     }
     return 1;
 }
@@ -490,15 +491,15 @@ UI_SMALL static int lnp_snd_arp_pat(uint32_t t)
 UI_SMALL static int lnp_snd_edited(uint32_t t)
 {
     const track_t *tr = &trk[t % NTRK];
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     uint32_t i, j;
     int pat;
     if (!lnp_snd_vals(t, v))
         return 0;
     pat = lnp_snd_arp_pat(t);
-    for (i = 0; i < P_COUNT; i++) {
+    for (i = 0; i < P_NALL; i++) {
         int32_t x = tr->p[i];
-        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)) || i == P_AHOLD)   /* (2.4, UX, Auditor: KBD HOLD
+        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)) || i == P_AHOLD || fm6_view(tr, i))   /* (2.4, UX, Auditor: KBD HOLD
                                                           * is playing, not an edit; the arp on or off is, QA M-1: kept
                                                           * with the sound as in 2.3.2, BANK SAVED keeps it) */
             continue;
@@ -514,20 +515,20 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
                                                           * as stored */
 {
     track_t *tr = &trk[t % NTRK];
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     uint32_t i, u = user_of(tr);
     int pat;
     if (!lnp_snd_vals(t, v))
         return;
     pat = lnp_snd_arp_pat(t);
-    if (u < UP_SLOTS && up_crec(u)->engine != tr->eng_req) {   /* (another engine: loaded, its notes cut, as ever) */
+    if (u < UP_SLOTS && up_eng(up_crec(u)) != tr->eng_req) {   /* (another engine: loaded, its notes cut, as ever) */
         up_load_to(tr, u);
         return;
     }
     fm1_irq_off();                                       /* (2.1, risks R2: the same sound, its edited values back and no
                                                           * panic, as lnp_bun_back: a note held through a bank change in
                                                           * Show is not cut for it; the ISR never sees half a sound) */
-    for (i = 0; i < P_COUNT; i++)                        /* (what lnp_snd_edited compares: the pattern's, the song's, */
+    for (i = 0; i < P_NALL; i++)                          /* (what lnp_snd_edited compares: the pattern's, the song's, */
         if (!param_kept(i) && !lnp_song_prm(i) && !(pat && arp_param(i)))   /* the bank's PAT stay; 2.3: the arp
                                                           * the sound's, back too) */
             tr->p[i] = v[i];
@@ -558,7 +559,7 @@ UI_SMALL static int lnp_snd_same(const lnp_snd_t *d, const track_t *tr)
     if (e >= NENGINES)
         return 0;
     if (su && su <= UP_SLOTS && up_used(su - 1u)) {
-        e = up_crec(su - 1u)->engine % NENGINES;
+        e = up_eng(up_crec(su - 1u)) % NENGINES;
         if (!ENG_HIDDEN(e) || e == ENGI_TRIO)
             return su == tr->user;
         return !tr->user && tr->eng_req == eng_live(e) && !tr->preset;
@@ -579,7 +580,10 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     uint32_t j;
     int32_t mute = d->kind != LNP_SND_EMPTY ? LNP_SP(d, P_MUTE) : 0;
     lnp_snd_t o = *d;
-    if (lnp_smp_cap && o.kind == LNP_SND_PART && o.engine == ENGI_SAMPLE && lnp_smp_subbed(t)) {
+    uint32_t oe = o.engine, op = o.preset;               /* (2.6, QA R251-01) GRAIN's FLUTE DUST is SAMPLE's now */
+    if (!lnp_su(&o))
+        lnp_fac_live(&oe, &op);
+    if (lnp_smp_cap && o.kind == LNP_SND_PART && oe == ENGI_SAMPLE && lnp_smp_subbed(t)) {
         for (j = 0; j < P_COUNT; j++)                    /* (the SAMPLE sound as stored, the song's own values now) */
             if (lnp_song_prm(j) && j != P_MUTE)
                 lnp_sp_set(d, j, trk[t].p[j]);
@@ -595,6 +599,8 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     d->kind = is_drum(tr) ? LNP_SND_DRUM : LNP_SND_PART;
     d->engine = tr->eng_req;
     d->preset = tr->preset;
+    if (!tr->user)
+        org_fac_keep(&d->engine, &d->preset);            /* (2.6: J-FISA's first seven as 2.5 has them) */
     lnp_su_set(d, tr->user);                             /* (1.4: past 255, in preset) */
     for (j = 0; j < 8u && nm[j]; j++)
         d->name[j] = nm[j];
@@ -766,7 +772,7 @@ UI_SMALL static int lnp_pats_unsaved(void)               /* a PAT the song's sav
 static struct {
     uint8_t on, trk, cur, scn, tsnd, plen, hush, eng, preset, pref, snd;
     uint16_t user;                                       /* (1.4: 16 bits) */
-    int16_t p[P_COUNT];
+    int16_t p[P_NALL];
     uint8_t pat[ARP_PATN];
 } lnp_pv;
 UI_SMALL static void lnp_pv_end(int give_back)
@@ -783,7 +789,7 @@ UI_SMALL static void lnp_pv_end(int give_back)
     fm1_irq_off();
     if (!is_drum(t))
         t->eng_req = lnp_pv.eng, t->preset = lnp_pv.preset;
-    for (i = 0; i < P_COUNT; i++)
+    for (i = 0; i < P_NALL; i++)
         t->p[i] = lnp_pv.p[i];
     fm1_irq_on();
     if (is_drum(t)) {
@@ -948,7 +954,7 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
  * the song's), as up_load_to does it (the old sound fades, the ISR never sees half a sound) */
 UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, int cut)   /* (1.1: 1, a synth sound put) */
 {
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     uint32_t i;
     if (is_drum(t)) {
         if (d->kind != LNP_SND_DRUM)
@@ -1026,7 +1032,7 @@ static const lnp_near_t LNP_NEAR_DIG[] = {
       * GLASS PAD, FM BASS, STEEL DRUM, GLOCKEN, CELESTA, XYLOPHONE, HARP, BASS GTR, TUBE BELL, FM PLUCK, FM GRAND */
 static const lnp_near_t LNP_NEAR_GRN[] = {
     {ENGI_SAMPLE, "LOFI KEYS"}, {ENGI_PHYS, "VIBRA BAR"}, {ENGI_SAMPLE, "LOFI FLUTE"}, {ENGI_STRINGS, "BIG STRING"},
-    {ENGI_DCO, "DCO PAD"}, {ENGI_PHYS, "TANPURA"}, {ENGI_SAMPLE, "GRAND PNO"}, {ENGI_SAMPLE, "HORN STAB"},
+    {ENGI_DCO, "PULSE HAZE"}, {ENGI_PHYS, "TANPURA"}, {ENGI_SAMPLE, "GRAND PNO"}, {ENGI_SAMPLE, "HORN STAB"},
 };   /* LOFI CLOUD, VIBE HAZE, FLUTE DUST, STR CLOUD, SHIMMER, DRONE, PNO FREEZE, HORN CLOUD */
 UI_SMALL static uint32_t lnp_preset_named(uint32_t e, const char *n)
 {
@@ -1044,6 +1050,8 @@ UI_SMALL static int lnp_fac_live(uint32_t *e, uint32_t *p)
         *p = *p < ENG_TRIO.npresets ? *p + CHIP_TRIO0 : 0u;
         return 1;
     }
+    if (org_fac_live(e, p))                              /* (2.6: J-B3's 9..15 are J-FISA's) */
+        return 1;
     if (*e == ENGI_DIGITAL)
         m = *p < NELEM(LNP_NEAR_DIG) ? &LNP_NEAR_DIG[*p] : 0;
     else if (*e == ENGI_GRAIN)
@@ -1065,6 +1073,18 @@ UI_SMALL static void lnp_retired(void)
         track_t *t = &trk[tr];
         int16_t q[8];
         e = t->eng_req % NENGINES;
+        if (org_reg_live(e, t->p[P_E0])) {               /* (2.6: engine 7 with a combo registration, J-FISA's, however it
+                                                          * came: the same sound) */
+            uint32_t pi = t->preset;
+            fm1_irq_off();
+            t->p[P_E0] -= 16;
+            e = ENGI_DRAWBAR, t->preset = (uint8_t)(org_fac_live(&e, &pi) ? pi : 0u);
+            t->eng_req = ENGI_FISA;
+            fm1_irq_on();
+            if (t == TSEL)
+                sync_reload = 1;
+            continue;
+        }
         if (!ENG_HIDDEN(e))
             continue;
         if (e == ENGI_TRIO) {
@@ -1813,17 +1833,17 @@ typedef struct {
 #define LNP_FAC_FUNK 6u
 static const lnp_fbank_t LNP_FBANK[] = {
     {"MYGIRLS",                                          /* pop: piano, strings, bass; POP on DISCO, 104 */
-     {"DIGI PIANO", "BALLAD EP", "GOSPEL", "SOFT STR", "DCO BASS", "PULSE LEAD", "POLY BRASS", "CHORUS PAD", "FM BASS",
+     {"DIGI PIANO", "BALLAD EP", "GOSPEL", "SOFT STR", "NASAL BASS", "SONG LEAD", "POLY BRASS", "SLOW DAWN", "FM BASS",
       "SUPERSAW", "SOUL OOH", "VIOLINS 8", "STEEL GTR", "MUSIC BOX", "DREAM BELL", 0},
      LNP_FAC_POP, DRUM_SAMPLED + 15u, 104},
     {"MYATUN",                                           /* (0.7's MY ATUN) EP, pad, bass; ROCK on 80S, 100 */
      {"TINE EP", "STAGE EP", /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS", "SYNC LEAD",
-      "BRASS SECT", "PD STRING", "MINI BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR", "8BIT ARP",
+      "BRASS SECT", "POLY STRGS", "THICK BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR", "8BIT ARP",
       0},                                                /* (2.0: 15 in a row, place 16 free; the drums the song's own) */
      LNP_ATUN_GRV, LNP_ATUN_KIT, 100},
     {"MYMILA",                                           /* funk: organ, lead, bass; FUNK on VINTAGE, 112 */
-     {"DIRTY B3", "FUNK CLAV", "FM EP", "MINI LEAD", "SLAP BASS", "FAT BRASS", "SYN BRASS", "PWM STRING", "RUBBER BAS",
-      "TALKBOX", "DISCO STR", "MUTED GTR", "G-FUNK LD", "HOUSE CHRD", "WAH CLAV", 0},
+     {"DIRTY B3", "FUNK CLAV", "FM EP", "PROG LEAD", "SLAP BASS", "FAT STAB", "SYN BRASS", "STRINGS", "SNAP FUNK",
+      "TALKBOX", "DISCO STR", "MUTED GTR", "G-FUNK LD", "WAH CHORD", "WAH CLAV", 0},
      LNP_FAC_FUNK, DRUM_SAMPLED + 4u, 112},
 };
 #define LNP_NFAC NELEM(LNP_FBANK)

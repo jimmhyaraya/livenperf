@@ -60,8 +60,8 @@ UI_SMALL static uint32_t cur_btn(void)                      /* the button of the
 {
     if (!ui.home && cur_page()->scope == SC_SONG)
         return B_SAVE;
-    if (!ui.home && cur_page()->scope == SC_DRUM)
-        return B_SEQ;
+    if (!ui.home && (cur_page()->scope == SC_DRUM || cur_page()->graph == GR_LGRV))   /* (LIVEnPERF 2.6, Port: GROOVE, */
+        return B_SEQ;                                       /* as GRID, KIT and DRUM beside it) */
     return FAM_BTN[cur_fam()];
 }
 
@@ -610,9 +610,16 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         project_erase((uint32_t)song.g[G_SLOT] - 1u);
         return;
     }
+    if (pg->scope == SC_TRACK && steps && id != 0xFFu) {   /* (2.6) */
+        const char *say = param_touch(TSEL, id);
+        if (say)
+            ui_message(say);
+    }
     d = page_desc(pg, slot, &vp);
     if (!d || !vp || d->max == d->min)
         return;
+    if (pg->scope != SC_GLOBAL)
+        id = (uint32_t)(vp - TSEL->p);                    /* (2.6: the value it turns, engine_t.fltv) */
     v = d->names == ESYNC_NAMES || d->names == N_IBITS || d->names == N_IRATE ? names_turn(d, *vp, steps)   /* (a name a detent) */
                                     : clamp(*vp + accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
     *vp = (int16_t)v;
@@ -933,6 +940,9 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
             *pressed &= ~eat;
         }
     }
+    if (lnp_ly_skip)
+        for (lnp_ly_skip = 0, l = LY_FX; l < LY_COUNT; l++)
+            down[l] = (fm1_in.buttons & ly_bit[l]) != 0u, used[l] = 1, t0[l] = now;
     for (l = LY_FX; l < LY_COUNT; l++) {
         uint32_t d = (fm1_in.buttons & ly_bit[l]) != 0u;
         if (d && !down[l]) {

@@ -416,17 +416,21 @@ int main(void)
             {ENGI_ANALOG, 9, 15, "WAVE", 6}, {ENGI_ANALOG, 1, 4, "DTN", 64}, {ENGI_ANALOG, 5, 8, "DRV", 127},
             {ENGI_ACID, 9, 10, "WAVE", 1}, {ENGI_ACID, 11, 14, "RES", 127}, {ENGI_ACID, 15, 15, "ACC", 110},
             {ENGI_ACID, 1, 4, "DEC", 127}, {ENGI_ACID, 5, 8, "ENVM", 127},
-            {ENGI_BLADE, 9, 12, "BAL", 127}, {ENGI_BLADE, 13, 15, "SLOW", 127}, {ENGI_BLADE, 1, 4, "DTUN", 127},
+            {ENGI_BLADE, 9, 12, "BAL", 127}, {ENGI_BLADE, 13, 15, "SLOW", 127}, {ENGI_BLADE, 1, 4, "DTUN", 30},
             {ENGI_BLADE, 5, 8, "TCH", 127},
             {ENGI_CHIP, 9, 9, "CHIP", 0}, {ENGI_CHIP, 10, 15, "CHIP", 7}, {ENGI_CHIP, 1, 8, "WAVE", 7},
             {ENGI_CLAV, 9, 12, "PICK", 3}, {ENGI_CLAV, 13, 15, "FILT", 2}, {ENGI_CLAV, 1, 4, "DEC", 127},
             {ENGI_CLAV, 5, 8, "MUTE", 127},
-            {ENGI_DCO, 9, 9, "SAW", 110}, {ENGI_DCO, 10, 10, "PLS", 64}, {ENGI_DCO, 11, 11, "SUB", 80},
+            {ENGI_DCO, 9, 10, "WAVE", 2}, {ENGI_DCO, 11, 11, "SUB", 80},
             {ENGI_DCO, 12, 15, "CHOR", 3}, {ENGI_DCO, 1, 4, "HPF", 3}, {ENGI_DCO, 5, 7, "NOIS", 127},
             {ENGI_DRAWBAR, 9, 15, "REG", 6}, {ENGI_DRAWBAR, 1, 3, "ROTR", 2}, {ENGI_DRAWBAR, 4, 8, "PERC", 4},
+            {ENGI_FISA, 9, 15, "REG", 6}, {ENGI_FISA, 1, 3, "ROTR", 2}, {ENGI_FISA, 4, 8, "PERC", 4},
             {ENGI_FM6, 9, 12, "FB", 7}, {ENGI_FM6, 13, 15, "DTUN", 127}, {ENGI_FM6, 1, 4, "MLVL", 63}, {ENGI_FM6, 5, 8, "MEG", 63},
             {ENGI_FORMANT, 9, 12, "VOWL", 127}, {ENGI_FORMANT, 13, 15, "SHIFT", 12}, {ENGI_FORMANT, 1, 4, "BUZZ", 127},
             {ENGI_FORMANT, 5, 8, "BRTH", 127},
+#if LNP_JU8                                              /* (2.6; XMOD: X1, EDIT 3's) */
+            {ENGI_JU8, 9, 12, "WAV1", 3}, {ENGI_JU8, 13, 15, "WAV2", 2}, {ENGI_JU8, 1, 4, "XMOD", 127}, {ENGI_JU8, 5, 8, "RES", 127},
+#endif
             {ENGI_LA, 9, 15, "ATK", 6}, {ENGI_LA, 1, 4, "WAVE", 3}, {ENGI_LA, 5, 8, "SWEL", 127},
             {ENGI_LADDER, 9, 12, "WAVE", 3}, {ENGI_LADDER, 13, 15, "OSC2", 127}, {ENGI_LADDER, 1, 4, "EMPH", 127},
             {ENGI_LADDER, 5, 8, "DRV", 127},
@@ -451,11 +455,12 @@ int main(void)
             {ENGI_TINE, 9, 10, "MODE", 1}, {ENGI_TINE, 11, 13, "TREM", 127}, {ENGI_TINE, 14, 14, "BARK", 100},
             {ENGI_TINE, 1, 4, "BELL", 127}, {ENGI_TINE, 5, 8, "DEC", 127},
             {ENGI_WAVE, 9, 15, "TABL", 6}, {ENGI_WAVE, 1, 4, "POS", 127}, {ENGI_WAVE, 5, 8, "VECT", 127},
+            {ENGI_OBX, 9, 12, "WAV1", 3}, {ENGI_OBX, 13, 15, "MIX", 127}, {ENGI_OBX, 1, 4, "WAV2", 3}, {ENGI_OBX, 5, 8, "RES", 127},
         };
 #define EG_TAP(sp) tap(LNP_PP_DEG((uint32_t)(sp) - 1u))  /* (the spec's pad 1..16: slot sp - 1) */
         track_t *t;
         uint32_t k, j, n, seen = 0;
-        int16_t v8[8], s8[8];
+        int16_t v8[LNP_EGV], s8[LNP_EGV];
         uint32_t e0, p0;
         lnp_show = 0, lnp_stage = 1, ui.menu = 0, ui.home = 1;
         lnp_play_place(lnp_place_of(0));
@@ -475,15 +480,16 @@ int main(void)
                   "%s pads %u-%u: a group", ENGINES[SP[k].e]->name, SP[k].p0, SP[k].p1);
             if (!g)
                 continue;
-            d = &ENGINES[SP[k].e]->edit[LNP_EG_E(g)];
+            d = LNP_EG_E(g) < 8u ? &ENGINES[SP[k].e]->edit[LNP_EG_E(g)] : &ENGINES[SP[k].e]->xedit[LNP_EG_E(g) - 8u];
             CHECK(!strcmp(d->label, SP[k].lb), "%s pads %u-%u: %s (E%u: %s)", ENGINES[SP[k].e]->name, SP[k].p0, SP[k].p1,
                   SP[k].lb, LNP_EG_E(g) + 1u, d->label);
             if (SP[k].e == ENGI_CHIP && SP[k].p0 == 1u)
                 t->p[P_E0] = 5;                          /* (CHIP's waves: SID's 8) */
-            t->p[P_E0 + LNP_EG_E(g)] = (int16_t)(LNP_EG_K(g) == LNP_EG_R ? g->a : LNP_EV[g->a][0]);
+            t->p[P_E0 + LNP_EG_E(g)] = (int16_t)(LNP_EG_K(g) == LNP_EG_R || LNP_EG_K(g) == LNP_EG_W ? g->a : LNP_EV[g->a][0]);
             frames(1);
             {
-                int32_t lv = LNP_EG_K(g) == LNP_EG_T ? LNP_EV[g->a][1] : lnp_eg_val(g, LNP_EG_N(g) - 1u);
+                int32_t lv = LNP_EG_K(g) == LNP_EG_W ? 2 :    /* (J-106: SAW on, its last pad adds PLS) */
+                             LNP_EG_K(g) == LNP_EG_T ? LNP_EV[g->a][1] : lnp_eg_val(g, LNP_EG_N(g) - 1u);
                 CHECK(lv == SP[k].v, "%s pad %u: %s %d in the table (%d)", ENGINES[SP[k].e]->name, SP[k].p1, SP[k].lb,
                       SP[k].v, lv);
             }
@@ -509,8 +515,8 @@ int main(void)
                 t->p[P_E0] = 5;
             for (j = 0; j < LNP_EG_N(g); j++) {
                 uint32_t p = LNP_EG_P0(g) + j, num = LNP_PP_DEG(p);
-                int32_t lo = LNP_EG_K(g) == LNP_EG_R ? g->a : LNP_EV[g->a][0], want;
-                want = LNP_EG_K(g) == LNP_EG_R ? g->a + (int32_t)j : LNP_EV[g->a][LNP_EG_K(g) == LNP_EG_T ? 1 : j];
+                int32_t lo = LNP_EG_K(g) == LNP_EG_W ? 3 : LNP_EG_K(g) == LNP_EG_R ? g->a : LNP_EV[g->a][0], want;
+                want = LNP_EG_K(g) == LNP_EG_R || LNP_EG_K(g) == LNP_EG_W ? g->a + (int32_t)j : LNP_EV[g->a][LNP_EG_K(g) == LNP_EG_T ? 1 : j];
                 t->p[x] = (int16_t)lo;
                 frames(1);
                 tap(num);
@@ -534,6 +540,10 @@ int main(void)
                       ENGINES[g->eng]->name, p + 1u, c[num][0], c[num][1], c[num][2]);
                 if (LNP_EG_K(g) != LNP_EG_R && (LNP_EG_K(g) == LNP_EG_T || j)) {
                     tap(num);                            /* (T: the other; S: the step lit tapped, the first) */
+                    if (g->eng == ENGI_PHASE && LNP_EG_K(g) == LNP_EG_T && LNP_EG_E(g) == 5u) {
+                        CHECK(t->p[x] == 2, "J-CZ1 LINE: NOISE after RING (%d)", t->p[x]);   /* (2.6: MIX RING NOISE) */
+                        tap(num);
+                    }
                     CHECK(t->p[x] == lo, "%s pad %u again: %d (%d)", ENGINES[g->eng]->name, p + 1u, lo, t->p[x]);
                 }
                 t->p[x] = (int16_t)want;                 /* (a knob there: its pad lit, the group's others not) */
@@ -580,13 +590,13 @@ int main(void)
         }
         /* RESET: the 8 values of the sound's preset */
         set_engine_of(t, ENGI_DCO), frames(1);
-        apply_preset_to(t, 2u), frames(1);
+        apply_preset_to(t, 16u), frames(1);
         for (k = 0; k < 8u; k++)
             s8[k] = t->p[P_E0 + k];
-        EG_TAP(15), EG_TAP(9), EG_TAP(1), EG_TAP(7);    /* (DCO STRING: CHOR I+II, SAW off, HPF 0, NOIS full) */
+        EG_TAP(15), EG_TAP(9), EG_TAP(1), EG_TAP(7);    /* (PALE AIR: CHOR I+II, SAW with the pulse, HPF 0, NOIS full) */
         for (k = 0, n = 0; k < 8u; k++)
             n += t->p[P_E0 + k] != s8[k];
-        CHECK(n == 4u && t->p[P_E7] == 3 && !t->p[P_E1] && !t->p[P_E4] && t->p[P_E3] == 127, "DCO: the pads changed %u values",
+        CHECK(n == 4u && t->p[P_E7] == 3 && t->p[P_E0] == 2 && !t->p[P_E4] && t->p[P_E3] == 127, "DCO: the pads changed %u values",
               n);
         CHECK(lnp_snd_edited(song.sel), "DCO: rehearsal, the pads' change an edit, as a knob's");
         EG_TAP(16);                                      /* (2.3, QA M3: an edit to lose, asked first; again: RESET) */
@@ -596,8 +606,8 @@ int main(void)
               n, ui.msg);
         EG_TAP(16);
         for (k = 0, n = 0; k < 8u; k++)
-            n += t->p[P_E0 + k] != (int16_t)ENG_DCO.presets[2].e[k];
-        CHECK(!n && !strcmp(ui.msg, "DCO RESET"), "DCO RESET: preset %s's 8 values (%u differ, %s)", ENG_DCO.presets[2].name,
+            n += t->p[P_E0 + k] != (int16_t)ENG_DCO.presets[16].e[k];
+        CHECK(!n && !strcmp(ui.msg, "J-106 RESET"), "DCO RESET: preset %s's 8 values (%u differ, %s)", ENG_DCO.presets[16].name,
               n, ui.msg);
         frames(1);
         CHECK(rgb(LNP_PP_DEG(15u), 150 >> 2, 60 >> 2, 255 >> 2), "RESET: violet");

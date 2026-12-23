@@ -195,7 +195,7 @@ static void slc_scan(slc_src_t *s, uint32_t len)
 }
 
 /* smp_user_scan (eng_sample.c): valid 0 = the slot changes (SLICE voices on it stop), 1 = it is valid */
-static void slc_user_scan(uint32_t k, int valid)
+UI_SMALL static void slc_user_scan(uint32_t k, int valid)
 {
     slc_src_t *s = &slc_usr[k];
     uint32_t i, j, at = 0;

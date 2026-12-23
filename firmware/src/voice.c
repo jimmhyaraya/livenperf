@@ -177,7 +177,7 @@ static void voice_kill(voice_t *v)                      /* fade out over the nex
  * fade one voice out over the next blocks (voice_kill: no click), one more each half while it lasts. A
  * single late half (a USB burst, a flash write) sheds nothing. First the quietest releasing voice; else
  * the oldest held one that is not a part's lowest POLY note nor its MONO / LEGATO / UNISON lead, as the
- * voice budget keeps them: a dense chord on a heavy engine thins out from the top, bass and lead stay. */
+ * voice budget keeps them: a dense chord on a heavy engine thins out from its oldest key, bass and lead stay. */
 static uint32_t shed_count;
 
 static void shed_voice(void)
@@ -286,7 +286,11 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
         for (i = 0; i < np; i++)                         /* oldest held, not the bass */
             if (i != low && (best == np || t->v[i].age < t->v[best].age))
                 best = i;
-    return &t->v[best == np ? 0 : best];
+    best = best == np ? 0 : best;
+    if (t->v[best].stage == 4u && voices_busy() >= NVOICE)
+        voice_room(t, 0);                                /* (LIVEnPERF 2.6, SV26-04: as the same note's above; chords on 2 or 3
+                                                         * parts at once went to 24 voices) */
+    return &t->v[best];
 }
 
 /* glide, in 1/4096 semitone a control tick (pitch_cur . pitch_frac): RATE = GLIDE is the time an octave
@@ -373,9 +377,6 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
             if (chip_sid(t))
                 v->s[1] = s1;
             v->s[4] = s4;                               /* LOFI: the low-pass; TRIO: the sample waiting for its steps */
-        } else if (e == &ENG_PHASE) {
-            v->s[0] = s0;                               /* the WAVE / WAVE2 toggles go with the phases kept */
-            v->s[1] = s1;
         } else if (e == &ENG_NOISE) {
             v->s[0] = s0;                               /* the filter and the colour poles (2.5) */
             v->s[1] = s1;
@@ -396,8 +397,6 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
      * phase (ANALOG's osc 2, TRIO's 2 and 3, DIGITAL's and FM6's operators, the subs, SAMPLE's start...) */
     if (e == &ENG_ANALOG)
         analog_spread(t, v, r);
-    else if (e == &ENG_PHASE)
-        phase_spread(t, v, r);
     else if (e == &ENG_LOFI)
         lofi_spread(t, v, r);
     else if (e == &ENG_TRIO)
@@ -743,6 +742,8 @@ static void engine_block(track_t *t)
             v->active = v->gate = 0;
             v->stage = 0;
             v->env = v->env_out = 0;
+            if (t->eng_req != t->engine)                /* (2.6: J-106's filter goes on from note to note: not from what */
+                memset(v->s, 0, sizeof v->s);           /* another engine kept in its places) */
         }
         if (!t->xf_on) {
             *hold = 0;
@@ -760,17 +761,21 @@ static void engine_block(track_t *t)
             *hold = 0, *quiet = 2;                      /* (once a change: fm6_pend may wait below) */
         if (ENG_POST_LINE(t->engine) && post_tail[(uint32_t)(t - trk) % NTRK]) {   /* (the old sound not in the new one's
                                                          * chorus) */
-            bbd_t *b = (bbd_t *)eng_arena_of(t, t->engine);
-            memset(b->line, 0, sizeof b->line);
-            b->lp = b->lp2 = b->sp = b->sp2 = 0;
+            if (t->engine == ENGI_DCO) {
+                dco_rest(t);
+            } else {
+                bbd_t *b = (bbd_t *)eng_arena_of(t, t->engine);
+                memset(b->line, 0, sizeof b->line);
+                b->lp = 0;
+            }
             post_tail[(uint32_t)(t - trk) % NTRK] = 0;
         }
         if (t->xf_on && t->eng_req == ENGI_FM6 && ((fm6_pend >> ((uint32_t)(t - trk) % NPART)) & 1u))
             return;                                     /* (2.6) FM6: the new notes wait for the preset's patch
                                                          * (eng_fm6.c fm6_poll, main loop): not a note of the old */
         t->engine = t->eng_req % NENGINES;
-        for (i = 0; i < 8u; i++)                        /* (LIVEnPERF 2.2: the new engine starts from its own values) */
-            pe_last[(uint32_t)(t - trk) % NTRK][i] = t->p[P_E0 + i];
+        for (i = 0; i < PE_N; i++)                      /* (LIVEnPERF 2.2: the new engine starts from its own values) */
+            pe_last[(uint32_t)(t - trk) % NTRK][i] = t->p[PE_ID(i)];
         pm_last[(uint32_t)(t - trk) % NTRK][4] = t->p[P_VOICE], pm_last[(uint32_t)(t - trk) % NTRK][5] = t->p[P_FTYPE];
         pe_dip[(uint32_t)(t - trk) % NTRK] = 0;
         if (t->engine != ENGI_FM6)                      /* LIVEnPERF (Felucca #315): FM6's copy made again on return */
@@ -916,7 +921,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     uint32_t at_ph;                                     /* (2.0-A) the vibrato's phase this block, once per track */
 #endif
 #endif
-    int16_t pe_new[8];
+    int16_t pe_new[PE_N];
     int16_t *pl = pe_last[(uint32_t)(t - trk) % NTRK];   /* (LIVEnPERF 2.2) the engine's values as it rendered its last block */
     int16_t *pm = pm_last[(uint32_t)(t - trk) % NTRK], pc_new[2];
     uint8_t *dip = &pe_dip[(uint32_t)(t - trk) % NTRK];
@@ -925,8 +930,8 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         out[i] = 0;
     if (!pe_on[(uint32_t)(t - trk) % NTRK]) {   /* (LIVEnPERF 2.2: the part's first block: as it is) */
         pe_on[(uint32_t)(t - trk) % NTRK] = 1;
-        for (i = 0; i < 8u; i++)
-            pl[i] = t->p[P_E0 + i];
+        for (i = 0; i < PE_N; i++)
+            pl[i] = t->p[PE_ID(i)];
         for (i = 0; i < 4u; i++)
             pm[i] = t->p[PM_IDS[i]];
         pm[4] = t->p[P_VOICE], pm[5] = t->p[P_FTYPE];
@@ -941,15 +946,17 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             uint32_t sw = t->p[P_VOICE] != pm[4] || t->p[P_FTYPE] != pm[5];   /* (VOICE's mode, ANALOG's TYPE: too) */
             for (i = 0; i < 8u; i++)
                 sw |= e->edit[i].names && t->p[P_E0 + i] != pl[i];
+            for (i = 0; i < e->xn; i++)                 /* (2.6: the engine's own switches: SYNC, SLOPE...) */
+                sw |= e->xedit[i].names && t->p[P_X0 + i] != pl[8u + i];
             for (i = 0; sw && i < NVOICE; i++)
                 if (t->v[i].active && t->v[i].env_out)
                     *dip = PE_DIP;
         }
         if (*dip > 1u) {                                /* (the blocks out: every value as it was) */
             held = 1;
-            for (i = 0; i < 8u; i++) {
-                pe_new[i] = t->p[P_E0 + i];
-                t->p[P_E0 + i] = pl[i];
+            for (i = 0; i < PE_N; i++) {
+                pe_new[i] = t->p[PE_ID(i)];
+                t->p[PE_ID(i)] = pl[i];
             }
             pc_new[0] = t->p[P_VOICE], pc_new[1] = t->p[P_FTYPE];
             t->p[P_VOICE] = pm[4], t->p[P_FTYPE] = pm[5];
@@ -1025,7 +1032,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             }
             if (e->amp)                                 /* the engine's own amplitude curve */
                 env = e->amp(t, v, env);
-            m.envq15 = e->ownenv ? 0 : env;
+            m.envq15 = e->ownenv ? 0 : e->fenv ? e->fenv(t, v, env) : env;   /* (2.6: the filter's own envelope) */
             m.amp1 = e->ownenv ? env : mulq15(env, v->vel * 258);
 #if LNP_VEL_SMK
             if (!e->ownenv)                             /* (LIVEnPERF 0.9: the velocity squared) */
@@ -1054,7 +1061,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (!env && !m.amp0 && v->stage == 2 && !eng_sampled(e))
             continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
         {   /* the pitch in 1/4096 semitone: glide, LFO, the pitch envelope; the fraction goes into the increment */
-            int32_t q = (v->pitch_cur << 8) + v->pitch_frac + ((lfo * p[P_LD_PIT] * 3) >> 7) +
+            int32_t q = (v->pitch_cur << 8) + v->pitch_frac + (lnp_b3_law(t) ? (lfo * p[P_LD_PIT] * 45) >> 12 : (lfo * p[P_LD_PIT] * 3) >> 7) +   /* (2.6: J-B3) */
                         ((v->penv * p[P_ED_PIT] * 3) >> 7) + bendq;
 #if BOARD_SMK37
             if (t == TSEL || at_v) {                    /* the wheels: bend and vibrato (LIVEnPERF: AFTERTOUCH's) */
@@ -1101,6 +1108,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
 #if LNP_AT
         m.shape += at_s;                                /* LIVEnPERF: AFTERTOUCH */
+        m.at_shp = at_s;
+#else
+        m.at_shp = 0;
 #endif
         m.cut0 = m.cutoff, m.shp0 = m.shape;            /* (LIVEnPERF 2.2) with the last block's amounts (PM_IDS) */
         if (pmv) {
@@ -1119,14 +1129,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     }
     if (e->post && nr)                                  /* (LIVEnPERF 1.1) the DCO's chorus, the STRINGS' ensemble */
         e->post(t, out, n);
-    for (i = 0; i < 8u; i++)                            /* (LIVEnPERF 2.2: what this block rendered with) */
-        pl[i] = t->p[P_E0 + i];
+    for (i = 0; i < PE_N; i++)                          /* (LIVEnPERF 2.2: what this block rendered with) */
+        pl[i] = t->p[PE_ID(i)];
     for (i = 0; i < 4u; i++)
         pm[i] = t->p[PM_IDS[i]];
     pm[4] = t->p[P_VOICE], pm[5] = t->p[P_FTYPE];
     if (fade || held)
-        for (i = 0; i < 8u; i++)
-            t->p[P_E0 + i] = pe_new[i];
+        for (i = 0; i < (fade ? 8u : PE_N); i++)
+            t->p[PE_ID(i)] = pe_new[i];
     if (held)
         t->p[P_VOICE] = pc_new[0], t->p[P_FTYPE] = pc_new[1];
     if (fade)

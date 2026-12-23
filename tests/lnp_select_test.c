@@ -183,7 +183,7 @@ int main(void)
     /* EDIT, each engine's */
     n = 0;
     for (e = 0; e < NENGINES; e++) {
-        if (e == ENGI_DIGITAL || e == ENGI_TRIO || e == ENGI_GRAIN)   /* (retired: another loads) */
+        if (e == ENGI_DIGITAL || e == ENGI_TRIO || e == ENGI_GRAIN || ENG_HIDDEN(e))   /* (retired: another loads) */
             continue;
         n++;
         FORK(host_preset(TSEL, e, 0); frames(6);

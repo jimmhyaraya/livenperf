@@ -217,7 +217,7 @@ int main(void)
     /* Q12 */
     FORK(stage(); track_select(0); frames(2);
          { track_t *t = &trk[0];
-           int16_t v8[8], e0;
+           int16_t v8[LNP_EGV], e0;
            CHECK(lnp_eg_has(t) && lnp_eg_saved(t, v8), "Q12: track 1's engine has ENGINE's pads (%u)", t->eng_req);
            lnp_eg_tap(LNP_EG_RESET); frames(2);
            CHECK(msg_is("FM6 RESET") || strstr(msg(), "RESET"), "Q12: nothing edited: RESET at once (%s)", msg());
@@ -235,7 +235,7 @@ int main(void)
                  msg()); });
     FORK(stage(); track_select(0); frames(2);           /* (Show: nothing kept there, RESET at once as ever) */
          { track_t *t = &trk[0];
-           int16_t v8[8];
+           int16_t v8[LNP_EGV];
            lnp_eg_saved(t, v8);
            lnp_show_enter(); frames(2);
            CHECK(lnp_show, "Q12: Show");

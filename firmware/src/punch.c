@@ -297,7 +297,7 @@ static void punch_freeze_feed(int32_t *rev, const int32_t *l, const int32_t *r, 
 static void punch_process(int32_t *l, int32_t *r, uint32_t n)
 {
     uint32_t i;
-    int32_t want = punch.req, pstep;
+    int32_t want = punch.req, pstep, fg0 = punch.fg;    /* (FREEZE's gain, from the last block's to this one's) */
     uint32_t beat, step, binc, fdec, wait;
     static int32_t kl[CTL], kr[CTL];                    /* (static: the ISR stack is small) */
     tsvf_t c1, c2;
@@ -372,17 +372,19 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             target = 0;
         punch_rec(m >> 3, punch_owns(fx, punch.w) || punch_owns(fx, punch.w + 64u));   /* (a held loop keeps its
                                                          * material) */
+        /* LIVEnPERF 2.6 (Auditor): the mix comes in at up to 36 times full scale (fx.c, OVF-01): the filters' input held at 12,
+         * GATE, AUTO-PAN and FADE OUT in 64 bits */
         switch (fx) {
         case PX_LPF:
-            wl = tsvf_lp(&c1, x >> 1, &punch.f1l, &punch.f2l) << 1;
-            wr = tsvf_lp(&c1, y >> 1, &punch.f1r, &punch.f2r) << 1;
+            wl = tsvf_lp(&c1, clamp(x >> 1, -200000, 200000), &punch.f1l, &punch.f2l) << 1;
+            wr = tsvf_lp(&c1, clamp(y >> 1, -200000, 200000), &punch.f1r, &punch.f2r) << 1;
             break;
         case PX_HPF:
-            wl = x - (tsvf_lp(&c1, x >> 1, &punch.f1l, &punch.f2l) << 1);
-            wr = y - (tsvf_lp(&c1, y >> 1, &punch.f1r, &punch.f2r) << 1);
+            wl = x - (tsvf_lp(&c1, clamp(x >> 1, -200000, 200000), &punch.f1l, &punch.f2l) << 1);
+            wr = y - (tsvf_lp(&c1, clamp(y >> 1, -200000, 200000), &punch.f1r, &punch.f2r) << 1);
             break;
         case PX_TEL: {
-            int32_t b = tsvf_lp(&c1, m >> 1, &punch.f1l, &punch.f2l);        /* < 2.5 kHz */
+            int32_t b = tsvf_lp(&c1, clamp(m >> 1, -200000, 200000), &punch.f1l, &punch.f2l);        /* < 2.5 kHz */
             b -= tsvf_lp(&c2, b, &punch.f3l, &punch.f4l);                   /* > 500 Hz */
             wl = wr = softclip(b << 2) >> 1;
             break;
@@ -406,8 +408,8 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
                                                          * the MIDI clock's correction moves the phase, it was a jump) */
             punch.gp = p + 1u >= step ? 0u : p + 1u;
             punch.gg = p < step / 2u ? (gg > 32767 - 512 ? 32767 : gg + 512) : gg < 512 ? 0 : gg - 512;
-            wl = ((x >> 3) * gg) >> 12;
-            wr = ((y >> 3) * gg) >> 12;
+            wl = (int32_t)(((int64_t)(x >> 3) * gg) >> 12);
+            wr = (int32_t)(((int64_t)(y >> 3) * gg) >> 12);
             break;
         }
         case PX_KLOW:
@@ -457,13 +459,15 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
             uint32_t a = (uint32_t)(((sine_i(punch.lfo) * 28000) >> 15) + 32768) << 14;   /* 0..a quarter turn */
             int32_t gl = (sine_i(a + 0x40000000u) * 46341) >> 15, gr = (sine_i(a) * 46341) >> 15;   /* x sqrt 2 */
             punch.lfo += binc;
-            wl = ((m >> 4) * gl) >> 11;                 /* (>> 4: no overflow on a hot mix, gl up to 46341) */
-            wr = ((m >> 4) * gr) >> 11;
+            wl = (int32_t)(((int64_t)(m >> 4) * gl) >> 11);                 /* (>> 4: no overflow on a hot mix, gl up to 46341) */
+            wr = (int32_t)(((int64_t)(m >> 4) * gr) >> 11);
             break;
         }
         case PX_FREEZE: {                               /* the held reverb (rev_l / rev_r), the dry mix fading under it */
             int32_t c = punch.t < PX_FRZ_CAP ? (int32_t)(punch.t << 2) : 32767;   /* PX_FRZ_CAP << 2 = 32768 */
-            int32_t fl = (rev_l[i & (CTL - 1u)] * punch.fg) >> 10, fr = (rev_r[i & (CTL - 1u)] * punch.fg) >> 10;
+            int32_t fg = fg0 + (((punch.fg - fg0) * (int32_t)i) >> CTL_LOG2);   /* (LIVEnPERF 2.6, SV26-02: a step of 1/64 a block, ticks under
+                                                         * a high-passed FILTER) */
+            int32_t fl = (rev_l[i & (CTL - 1u)] * fg) >> 10, fr = (rev_r[i & (CTL - 1u)] * fg) >> 10;
             if (!rev_frz) {                             /* (LIVEnPERF 2.4: the key's first block, not held yet) */
                 punch.fc = 0;
             } else if (want == fx) {                    /* (LIVEnPERF 2.4, Auditor) the mix's own reverb, at half since
@@ -487,8 +491,8 @@ static void punch_process(int32_t *l, int32_t *r, uint32_t n)
         case PX_FADE: {
             int32_t v = (int32_t)(punch.fv >> 8), gq = (v * v) >> 15;   /* squared: the ear hears it even */
             punch.fv = punch.fv > fdec ? punch.fv - fdec : 0u;
-            wl = ((x >> 3) * gq) >> 12;
-            wr = ((y >> 3) * gq) >> 12;
+            wl = (int32_t)(((int64_t)(x >> 3) * gq) >> 12);
+            wr = (int32_t)(((int64_t)(y >> 3) * gq) >> 12);
             break;
         }
         case PX_ECHO: {

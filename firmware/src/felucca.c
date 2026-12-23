@@ -36,6 +36,9 @@
 #include "core.h"
 #include "cpu1.h"           /* the second core's job API (defined in cpu1.c; the host tests have their own) */
 #include "engines.c"
+#if JE_TAB_RAM
+#include "tab_ram.c"         /* LIVEnPERF 2.6: two tables of the engines, rebuilt in RAM at boot */
+#endif
 #include "drums.c"
 #include "params.c"
 #include "voice.c"
@@ -283,7 +286,7 @@ static int ota_prog(uint32_t off, const void *p, uint32_t n)
     return fl_write(off, p, n);
 }
 static int ota_fread(uint32_t off, void *p, uint32_t n) { return st_read(off, p, n); }
-static void ota_show(uint32_t step, int32_t code)
+UI_SMALL static void ota_show(uint32_t step, int32_t code)
 {
     static const char *const STEP[] = {"", "PACKAGE", "CHECK HEAD", "LOADER", "CONFIRM", "RESTART"};
     char b[24];

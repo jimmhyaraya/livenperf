@@ -38,35 +38,55 @@ static int lnp_sv_cmd(const uint8_t *a, uint32_t na);
 /* (LIVEnPERF 1.4, Web Developer 2026-12-13: the editor's Hear in one message, not ~13 TRACK_PARAM one after another)
  * cmd 101 TRACK_PUT: track, engine, preset, P_COUNT x v14 -> track, rc. The whole sound on the track, in RAM, as
  * TRACK_DUMP reads it (each value clamped for that engine), every parameter, the mix too; SHOW and playing as
- * TRACK_PARAM (no flash). rc 1: the drum track, an engine there is not, a short frame */
+ * TRACK_PARAM (no flash). (2.6) Then, optional: the engine's own values, NPX x v14 (without them: its preset's); or, in
+ * their place, one byte 1: a USER sound stored before 2.6 (its record's values), converted as the unit does. rc 1: the drum track, an engine there is not, a short frame */
 #define LNP_ED_TRACK_PUT 101u
 static void ed_known(uint32_t k, uint32_t id);           /* (editor.c, after this file) */
 UI_SMALL static int lnp_track_put(const uint8_t *a, uint32_t na)
 {
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     track_t *t;
-    uint32_t i, k = na ? a[0] : 0u;
+    uint32_t i, k = na ? a[0] : 0u, e, ps;
+    int32_t reg = 0;
     ed_b(k);
     if (na < 3u + 2u * P_COUNT || k >= NTRK || is_drum(&trk[k]) || a[1] >= NENGINES) {
         ed_b(1);
         return 1;
     }
     t = &trk[k];
+    e = a[1], ps = a[2];
+    if (org_reg_live(e, (int32_t)(a[3u + 2u * P_E0] | a[4u + 2u * P_E0] << 7) - 8192)) {   /* (2.6: J-FISA's, up_eng) */
+        reg = 16;
+        if (!org_fac_live(&e, &ps))
+            e = ENGI_FISA, ps = 0;
+    }
     for (i = 0; i < P_COUNT; i++) {
-        const param_desc_t *d = up_desc(a[1], i);
-        v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192, d->min, d->max);
+        const param_desc_t *d = up_desc(e, i);
+        v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192 - (i == P_E0 ? reg : 0), d->min, d->max);
+    }
+    preset_x(v, e, ps < ENGINES[e]->npresets ? ps : 0u);
+    if (na >= 3u + 2u * P_NALL) {
+        for (; i < P_NALL; i++) {
+            const param_desc_t *d = up_desc(e, i);
+            v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192, d->min, d->max);
+        }
+    } else if (na == 4u + 2u * P_COUNT && a[3u + 2u * P_COUNT] == 1u && ENGINES[e]->from25) {
+        int16_t def[P_NALL];
+        up_defs(e, def);
+        up_xvals(e, 0, 0, v, def);
+        up_clampv(e, v);
     }
     sound_change(t);                                     /* (as up_load_to: what sounds fades with the old sound) */
     panic_req |= (uint8_t)(1u << k);
     fm1_irq_off();
-    t->eng_req = a[1];
-    for (i = 0; i < P_COUNT; i++)
+    t->eng_req = (uint8_t)e;
+    for (i = 0; i < P_NALL; i++)
         t->p[i] = v[i];
-    t->preset = (uint8_t)(a[2] < ENGINES[a[1]]->npresets ? a[2] : 0u);   /* (Auditor 1.4 M1: a preset there is) */
+    t->preset = (uint8_t)(ps < ENGINES[e]->npresets ? ps : 0u);   /* (Auditor 1.4 M1: a preset there is) */
     fm1_irq_on();
     fm6_track_loaded(t);
     t->user = 0;
-    for (i = 0; i < P_COUNT; i++)
+    for (i = 0; i < P_NALL; i++)
         ed_known(k, i);                                  /* (the editor's own: no WATCH push back) */
     if (t == TSEL)
         sync_reload = 1;

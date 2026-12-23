@@ -14,7 +14,7 @@
 #                   (tests/target_budget.txt, +10 %; exact, static).
 #   voices          the budget of 8, steal fades, MONO / LEGATO / UNISON keep their note, the VOICE cap,
 #                   no hanging notes on any MIDI / key routing.
-# FM6 (tests/fm6_test.c): the 6-operator FM engine (firmware/src/eng_fm6.c, fm6_core.c, fm6_bank.c): the 32
+# FM6 (tests/fm6_test.c): the 6-operator FM engine (firmware/src/eng_fm6.c, shared/engines/je_dx7*.c, fm6_bank.c): the 32
 #                   algorithms' carriers, the operator envelopes ending the voice, retrigger, DC / clipping, the
 #                   eight macros, the patch formats (packed, SysEx), the 6-voice cap, the patch bank on a
 #                   simulated NOR; demos in build/fm6_demo/.
@@ -28,7 +28,13 @@ OUT=build/host
 mkdir -p "$OUT"
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function"
 fail=0
-run() { echo "== $1"; shift; "$@" || fail=1; }
+# SHARD=i SHARDS=n (LIVEnPERF 2.6, release-check's four jobs): every n-th test from the i-th; all is built, none is left out over the n
+nrun=0
+run() {
+    nrun=$((nrun + 1))
+    if [ -n "$SHARD" ] && [ $((nrun % SHARDS)) -ne "$SHARD" ]; then return 0; fi
+    echo "== $1"; local what="$1"; shift; "$@" || { fail=1; echo "== FAILED: $what"; }
+}
 # an ASan + UBSan build: if it does not build, the suite fails (was skipped quietly, Auditor M3 2026-12-16)
 san_build() { "$@" && return 0; echo "== the build failed: $*"; fail=1; return 1; }
 
@@ -214,6 +220,8 @@ run "every page, HOME, REC READY: a knob turned alone changes one value (sloop-p
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/knob_walk_seq" tests/knob_walk_test.c -lm
 run "the same with SLOOP's interface (LNP_SEQ_UI=1): REC READY, the count-in, a free take" "$OUT/knob_walk_seq" "$OUT"
 
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_beat_test" tests/shared_beat_test.c -lm
+run "LIVEnPERF 2.6: J-BEAT, the shared drums: the J Edition's samples; 808 and VINTAGE play them (TUNE, DECAY, LEVEL, choke, re-strike, user kits)" "$OUT/shared_beat_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/drumkit_test" tests/drumkit_test.c -lm
 run "synthesised drum kits: every kit x sound bounded, audible, finite, levels, cost" "$OUT/drumkit_test" "$OUT/drum-kits.wav" "$OUT/drum-kits.txt"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/userkit_test" tests/userkit_test.c -lm
@@ -228,6 +236,15 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/lnp_dly_test" tests/lnp_dly_test.
 run "LIVEnPERF 1.4.3: the delay's time changed (the BPM 131 -> 141, TIME): faded, no jump in the echoes" "$OUT/lnp_dly_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ramp_test" tests/lnp_ramp_test.c -lm
 run "LIVEnPERF 2.2: no click when a control moves (levels, sends, SPACE, MASTER, MUTE, DUST, FILTER, PUNCH, a scene / bank change)" "$OUT/lnp_ramp_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_tone_test" tests/lnp_tone_test.c -lm
+run "LIVEnPERF 2.6: TONE to the right, no tick after a sound" "$OUT/lnp_tone_test"
+# LIVEnPERF 2.6: J-OBX, the engine shared with the J Edition (shared/engines/je_obx.c)
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_obx_test" tests/shared_obx_test.c -lm
+run "LIVEnPERF 2.6: J-OBX: the J Edition's samples, bounded, no clicks, a USER sound stored whole" "$OUT/shared_obx_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_106_test" tests/shared_106_test.c -lm
+run "LIVEnPERF 2.6: J-106, the engine shared with the J Edition: its samples, bounds, no click, 2.5's sounds converted" "$OUT/shared_106_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_106_old_test" tests/shared_106_old_test.c -lm
+run "LIVEnPERF 2.6: J-106 as the J Edition builds it (JE_OLD_LAW 1): its own samples, every law" "$OUT/shared_106_old_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_snd24_test" tests/lnp_snd24_test.c -lm
 run "LIVEnPERF 2.4: no click in a note repeated, a preset's tails, INSERT CHOR, PUNCH's LOOP, REWIND, ECHO, FREEZE, DRIVE turned, a preset's first note" "$OUT/lnp_snd24_test"
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
@@ -236,12 +253,24 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
 done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lad25_test" tests/lnp_lad25_test.c -lm
 run "LIVEnPERF 2.5: no whistle from the ladder's resonance as CUT opens (LADDER, POLYMOD, ACID, WAVE, SUPERSAW, LA)" "$OUT/lnp_lad25_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_blade_test" tests/shared_blade_test.c -lm
+run "2.6: J-C80 shared: the J Edition's samples, its values' ends, no click, 2.5's sounds converted, stored and loaded, SLOW" "$OUT/shared_blade_test"
+for b in fm1: "smk:-DBOARD_SMK37=1" "old:-DPRO_TEST_OLD"; do
+    $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_pro_${b%%:*}" tests/shared_pro_test.c -lm
+    run "LIVEnPERF 2.6 (${b%%:*}): J-PRO, the shared engine: the J Edition's samples, its figures, no clicks, sounds of before, the stores" "$OUT/shared_pro_${b%%:*}"
+done
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_fx25_${b%%:*}" tests/lnp_fx25_test.c -lm
     run "LIVEnPERF 2.5: no click in LOWCUT, MONO, INSERT's knobs, MUTE, a hot FILTER, PUNCH ECHO as the BPM moves, an effect after a loop (${b%%:*})" "$OUT/lnp_fx25_${b%%:*}"
 done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rotary25_test" tests/lnp_rotary25_test.c -lm
 run "LIVEnPERF 2.5: WHEEL's rotary: left and right, OFF a brake (not over another sound), no click" "$OUT/lnp_rotary25_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_organ_test" tests/shared_organ_test.c -lm
+run "LIVEnPERF 2.6: the shared organ: the J Edition's samples, no click, 2.5's combo sounds on J-FISA" "$OUT/shared_organ_test"
+$CC -O2 -w -D'ORG_LAW(t)=(t)->p[P_LPHASE]' -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_organ_old" tests/shared_organ_test.c -lm
+run "the shared organ as the J Edition builds it: its sounds saved before 0.6.5 too" "$OUT/shared_organ_old"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_cz1_test" tests/shared_cz1_test.c -lm
+run "LIVEnPERF 2.6: the shared J-CZ1: the J Edition's samples, no click, the sounds of before in range and level" "$OUT/shared_cz1_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_phase25_test" tests/lnp_phase25_test.c -lm
 run "LIVEnPERF 2.5: no click in PHASE from its bend (a note let go, repeated, given up; attack and release)" "$OUT/lnp_phase25_test"
 $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all \
@@ -251,7 +280,7 @@ $CC -O1 -w -fsanitize=signed-integer-overflow -fno-sanitize-recover=all -Ibuild/
     -o "$OUT/lnp_ovf24_test" tests/lnp_ovf24_test.c -lm
 for s in 0 1 2 3; do "$OUT/lnp_ovf24_test" $s 4 > "$OUT/lnp_ovf24_$s.log" 2>&1 & done; wait
 run "LIVEnPERF 2.4: no sum past 32 bits in the render: every preset at full, every INSERT, FX and PUNCH (4 shards)" \
-    sh -c "! grep -L '^lnp_ovf24: .* 0 failed\$' '$OUT'/lnp_ovf24_[0-3].log | grep ."
+    sh -c "cat '$OUT'/lnp_ovf24_[0-3].log; ! grep -L '^lnp_ovf24: .* 0 failed\$' '$OUT'/lnp_ovf24_[0-3].log | grep ."
 run "LIVEnPERF 2.4: an automatic write never while a voice sounds" sh tests/lnp_aq24.sh
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stuck_test" tests/lnp_stuck_test.c -lm
 run "LIVEnPERF 1.4.3: no note left sounding (LATCH off with a key held, a sound changed under the ARP and the pedal, a note again on another track)" "$OUT/lnp_stuck_test"
@@ -267,7 +296,7 @@ $UBSAN -DLNP_SEQ_UI=1 -o "$OUT/ui_pages_ub" tests/ui_pages_test.c -lm && $UBSAN 
     $UBSAN -DLNP_SEQ_UI=1 -o "$OUT/project_ub" tests/project_test.c -lm && $UBSAN -o "$OUT/soak_ub" tests/soak_test.c -lm || fail=1
 mkdir -p "$OUT/ub"
 run "no divide by zero (UBSan): UI fuzz, sequencer, projects, a minute of live use" \
-    sh -c "'$OUT/ui_pages_ub' '$OUT/ub' >/dev/null && '$OUT/seq2_ub' >/dev/null && '$OUT/project_ub' >/dev/null && '$OUT/soak_ub' 1 >/dev/null && echo 'no divide by zero'"
+    sh -c "{ '$OUT/ui_pages_ub' '$OUT/ub' > '$OUT/ub.log' || { grep -v 'ok *$' '$OUT/ub.log' | tail -20; false; }; } && '$OUT/seq2_ub' >/dev/null && '$OUT/project_ub' >/dev/null && '$OUT/soak_ub' 1 >/dev/null && echo 'no divide by zero'"
 
 # the second core's host double (tests/cpu1_host.c, firmware/src/cpu1.h): inline, a thread, a slow thread, a lost
 # job; and the thread under ThreadSanitizer (the render's shared state shows up here once it uses core 1)
@@ -301,6 +330,8 @@ fi
 $CC -o "$OUT/upreset_test" tests/upreset_test.c
 run "user presets (UP_PUT parser, bank round trip, versions)" "$OUT/upreset_test"
 
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/tab_ram_test" tests/tab_ram_test.c
+run "LIVEnPERF 2.6: the tables rebuilt in RAM at boot" "$OUT/tab_ram_test"
 $CC -o "$OUT/midi_uart_test" tests/midi_uart_test.c
 run "TRS MIDI parser" "$OUT/midi_uart_test"
 $CC -Ifirmware/hal -o "$OUT/encoder_test" tests/encoder_test.c
@@ -351,6 +382,11 @@ run "SLICER: no clicks, timing, sync with the sequencer, STUT, cost, demos" "$OU
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fm6_test" tests/fm6_test.c -lm
 mkdir -p build/fm6_demo
 run "FM6: algorithms, envelopes, retrigger, DC, clipping, macros, patch formats, voices, the bank, demos" "$OUT/fm6_test" build/fm6_demo
+# LIVEnPERF 2.6: J-DX7, shared with the J Edition: its samples, no clicks, 2.5's sounds, storage, PTCH
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_dx7_test" tests/shared_dx7_test.c -lm
+run "J-DX7: the J Edition's samples, values and keys without clicks, sounds of before 2.6, storage, PTCH and OPS" "$OUT/shared_dx7_test"
+$CC -O2 -w -DBOARD_SMK37=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_dx7_smk" tests/shared_dx7_test.c -lm
+run "J-DX7 on the SMK-37 Pro" "$OUT/shared_dx7_smk"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/noise_clock_test" tests/noise_clock_test.c -lm
 run "NOISE LFSR: the clock follows the keys past the sample rate (NZ ARCADE, clipper-fm1 #10)" "$OUT/noise_clock_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/sample_pitch_test" tests/sample_pitch_test.c -lm
@@ -360,6 +396,12 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/phys_tune_test" te
 run "PHYS: every pitched preset in tune (+-5 cents; a curved bridge +-20), notes 28..100" "$OUT/phys_tune_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/ladder_iv_test" tests/ladder_iv_test.c -lm
 run "LADDER: WAV2's oscillator 2 interval (0, +7, +12, -12, +19, +24 semitones; 0..3 as before)" "$OUT/ladder_iv_test"
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_mini_${b%%:*}" tests/shared_mini_test.c -lm
+    run "LIVEnPERF 2.6 (${b%%:*}): J-MINI, the engine shared with the J Edition: its samples, no click, 2.5's sounds converted, a USER sound kept" "$OUT/shared_mini_${b%%:*}"
+done
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_mini_old_test" tests/shared_mini_old_test.c -lm
+run "LIVEnPERF 2.6: the shared J-MINI as the J Edition builds it (JE_OLD_LAW 1): its samples, every mark" "$OUT/shared_mini_old_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/unison_level_test" tests/unison_level_test.c -lm
 run "UNISON: every engine spreads its voices' phases (no stack of voices in phase over POLY)" "$OUT/unison_level_test"
 run "the editor protocol and the other inputs (USB / TRS MIDI, damaged flash) fuzzed under ASan + UBSan, and its reproducers" sh tests/editor_fuzz.sh "${EDFZ_N:-2000}" 1
@@ -464,6 +506,12 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_red26_${b%%:*}" tests/lnp_red26_test.c -lm &&
     run "LIVEnPERF 2.6 (${b%%:*}): nothing edited, no red mark: a retired engine's preset chosen, DRUMS muted (kept on GROOVE only); STAGE's red line; the drums' LEVEL on GROOVE" "$OUT/lnp_red26_${b%%:*}"
+done
+# LIVEnPERF 2.6: J-8, the engine shared with the J Edition, FM-1 and SMK-37, ASan + UBSan
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_ju8_${b%%:*}" tests/shared_ju8_test.c -lm &&
+    run "LIVEnPERF 2.6 (${b%%:*}): J-8: the J Edition's sound, every value over its range, no click, stored and loaded, its pages" "$OUT/shared_ju8_${b%%:*}"
 done
 # LIVEnPERF 2.5 (Jim 2026-12-21): a language loaded with the web editor, FM-1 and SMK-37, ASan + UBSan
 run "LIVEnPERF 2.5: the languages' tables (keys, widths, letters, the pack's size, LNG_CAT)" python3 tools/lang_pack.py --check
@@ -578,4 +626,4 @@ run "the same without the lock: TSan sees the races (the test is able to)" \
 # runs in 2, alone it sees them; at 5000 it still missed them once under load (suite8): up to 3 runs, one that sees them
 # is enough: the check is that the test can see a race, TSan's scheduling is not deterministic)
 
-[ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }
+[ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED${SHARD:+ (part $SHARD of $SHARDS, counted from 0; $nrun tests in all)}" || { echo "HOST TESTS FAILED"; exit 1; }

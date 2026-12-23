@@ -32,6 +32,12 @@
 #define UP_BANK1_MAGIC 0x31425055u               /* "UPB1": SLOOP's bank (0.9 and before) */
 #define UP_BANK3_MAGIC 0x33425055u               /* "UPB3": 1.4's */
 #define UP_ATI 63u                               /* (1.4) the one stored value past 8 bits (P_AT): its high byte apart */
+/* (LIVEnPERF 2.6) an engine's own values (P_X0..) of a sound: in the places of the values a USER sound never brings
+ * (ui.c param_kept: the key, the scale, the pattern's, CHORD, the track's FILTER, STRUM, VLEAD, MUTE), told by the kind's
+ * top bit. A record of an engine without them, or stored before 2.6, has none: they start at its engine's defaults */
+#define UP_KIND_X 0x80u
+static const uint8_t UP_XAT[12] = {P_ROOT, P_SCALE, P_QUANT, P_SLEN, P_SDIV, P_SSWING, P_SGATE, P_CHORD, P_TFLT, P_STRUM,
+                                    P_VLEAD, P_MUTE};
 #define UP_KIND_KEEP 0xFFu                       /* up_put: the slot's kind as it is */
 typedef struct {                                 /* LIVEnPERF 1.4: the record as the code takes it (up_get, up_parse), */
     uint8_t used, ver, engine, np;               /* 1.0's in the flash (ver 2): UP_USED, UP_VER, engine, P_COUNT when stored */
@@ -90,7 +96,7 @@ UI_SMALL static int up_valid(const up_rec_t *r, uint32_t ver)  /* an old record 
 UI_SMALL static int up_cvalid(const up_crec_t *r)
 {
     return r->used == UP_USED && r->ver == UP_VER && r->engine < NENGINES && r->np >= UP_ATI + 9u &&
-           r->np <= UP_PMAX && r->name[0] && r->kind <= 8u;
+           r->np <= UP_PMAX && r->name[0] && (r->kind & ~UP_KIND_X) <= 8u;
 }
 
 UI_SMALL static int up_used(uint32_t k) { return k < UP_SLOTS && up_cvalid(up_crec(k)); }
@@ -135,11 +141,24 @@ UI_SMALL static void up_map(uint32_t np, const int16_t *w, const up_crec_t *c, i
 #define up_params(r, out, def) up_map((r)->np, (r)->p, 0, out, def)
 #define up_cparams(c, out, def) up_map((c)->np, 0, c, out, def)
 
+/* (2.6) a stored record's engine as it is now: engine 7 with a combo registration is J-FISA's (eng_drawbar.c), which
+ * up_pack stores so again: 2.5 plays it as it did */
+#ifndef UP_HOST
+UI_SMALL static uint32_t up_eng(const up_crec_t *c)
+{
+    return c->np >= 8u && c->np <= UP_PMAX && org_reg_live(c->engine, c->p[c->np - 8u]) ? ENGI_FISA : c->engine;
+}
+#endif
 /* (1.4) the stored record: engine e, the name (12, 0-padded), today's values v (each in its range: 8 bits but UP_ATI's) */
+#ifndef UP_HOST
+static uint32_t up_xn(uint32_t e) { return !ENGINES[e]->xedit ? 0u : ENGINES[e]->xat ? NPX : 12u; }
+static uint32_t up_xat(uint32_t e, uint32_t i) { return i < 12u ? UP_XAT[i] : ENGINES[e]->xat[i - 12u]; }
+#endif
 UI_SMALL static void up_pack(up_crec_t *c, uint32_t e, const char *name, const int16_t *v, uint32_t kind)
 {
     uint32_t i;
     memset(c, 0, sizeof *c);
+    kind &= ~UP_KIND_X;
     c->used = UP_USED, c->ver = UP_VER, c->engine = (uint8_t)e, c->np = P_COUNT, c->kind = (uint8_t)(kind <= 8u ? kind : 0u);
     for (i = 0; i < 12u && name[i]; i++)
         c->name[i] = name[i];
@@ -147,6 +166,15 @@ UI_SMALL static void up_pack(up_crec_t *c, uint32_t e, const char *name, const i
         c->p[i] = (int8_t)(v[i] < -128 ? -128 : v[i] > 127 ? 127 : v[i]);
     c->p[UP_ATI] = (int8_t)(uint8_t)v[UP_ATI];
     c->athi = (int8_t)((int32_t)v[UP_ATI] >> 8);
+#ifndef UP_HOST
+    if (LNP_FISA && e == ENGI_FISA)                  /* (2.6: as 2.5 kept it, up_eng) */
+        c->engine = ENGI_DRAWBAR, c->p[P_E0] = (int8_t)(v[P_E0] + 16);
+    if (e < NENGINES && ENGINES[e]->xedit) {         /* (2.6) */
+        for (i = 0; i < up_xn(e); i++)
+            c->p[up_xat(e, i)] = (int8_t)clamp(v[P_X0 + i], -128, 127);
+        c->kind |= UP_KIND_X;
+    }
+#endif
 }
 
 UI_SMALL static int up_name_ok(const uint8_t *s, uint32_t n)   /* 1..12 printable ASCII */
@@ -198,6 +226,8 @@ UI_SMALL static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_
 #ifndef UP_HOST
 UI_SMALL static const param_desc_t *up_desc(uint32_t e, uint32_t i)
 {
+    if (i >= P_X0)                                   /* (2.6) */
+        return eng_x(ENGINES[e], i - P_X0);
     return i >= P_E0 ? &ENGINES[e]->edit[i - P_E0] : &TP[i];
 }
 
@@ -220,28 +250,55 @@ UI_SMALL static int up_arp_of(uint32_t k, int16_t *a)   /* (2.7.1) its arp, MODE
 UI_SMALL static void up_clampv(uint32_t e, int16_t *v)        /* each value inside its range for engine e */
 {
     uint32_t i;
-    for (i = 0; i < P_COUNT; i++)
+    for (i = 0; i < P_NALL; i++)
         v[i] = (int16_t)clamp(v[i], up_desc(e, i)->min, up_desc(e, i)->max);
 }
 UI_SMALL static void up_defs(uint32_t e, int16_t *def)
 {
     uint32_t i;
-    for (i = 0; i < P_COUNT; i++)
+    for (i = 0; i < P_NALL; i++)
         def[i] = up_desc(e, i)->def;
 }
-UI_SMALL static void up_values(const up_rec_t *r, int16_t *v)   /* mapped and clamped for its engine */
+/* (2.6) the engine's own values: the record's (x: its kind says so), or the defaults, a sound of before made the engine's */
+UI_SMALL static void up_xvals(uint32_t e, const up_crec_t *c, const int16_t *x, int16_t *v, const int16_t *def)
 {
-    int16_t def[P_COUNT];
-    up_defs(r->engine, def);
-    up_params(r, v, def);
-    up_clampv(r->engine, v);
+    uint32_t i;
+    for (i = 0; i < NPX; i++)
+        v[P_X0 + i] = c && (c->kind & UP_KIND_X) && i < up_xn(e) ? c->p[up_xat(e, i)] : x ? x[i] : def[P_X0 + i];
+    if (c && (c->kind & UP_KIND_X))
+        for (i = 0; i < up_xn(e); i++)               /* (their places: nothing of the sound's) */
+            v[up_xat(e, i)] = def[up_xat(e, i)];
+    else if (!x && ENGINES[e]->from25)
+        ENGINES[e]->from25(v);
+    if (e == ENGI_FM6)                               /* (its bank voice may be another since it was stored) */
+        fm6_relink(v);
 }
+UI_SMALL static uint32_t up_weng(const up_rec_t *r)   /* (2.6) up_eng, of a wide record */
+{
+    return r->np >= 8u && r->np <= UP_PMAX && org_reg_live(r->engine, r->p[r->np - 8u]) ? ENGI_FISA : r->engine;
+}
+UI_SMALL static void up_valuesx(const up_rec_t *r, const int16_t *x, int16_t *v)   /* mapped and clamped for its engine */
+{
+    int16_t def[P_NALL];
+    uint32_t e = up_weng(r);
+    up_defs(e, def);
+    up_params(r, v, def);
+    if (e != r->engine)
+        v[P_E0] -= 16;
+    up_xvals(e, 0, x, v, def);
+    up_clampv(e, v);
+}
+#define up_values(r, v) up_valuesx(r, 0, v)
 UI_SMALL static void up_cvalues(const up_crec_t *r, int16_t *v) /* (1.4) the same, of a stored record */
 {
-    int16_t def[P_COUNT];
-    up_defs(r->engine, def);
+    int16_t def[P_NALL];
+    uint32_t e = up_eng(r);
+    up_defs(e, def);
     up_cparams(r, v, def);
-    up_clampv(r->engine, v);
+    if (e != r->engine)
+        v[P_E0] -= 16;
+    up_xvals(e, r, 0, v, def);
+    up_clampv(e, v);
 }
 UI_SMALL static void up_get(uint32_t k, up_rec_t *r)           /* (1.4) slot k in the wide record (used: up_used) */
 {
@@ -253,7 +310,7 @@ UI_SMALL static void up_get(uint32_t k, up_rec_t *r)           /* (1.4) slot k i
     for (i = 0; i < c->np && i < UP_PMAX; i++)
         r->p[i] = (int16_t)up_at(0, c, i);
 }
-UI_SMALL static uint32_t up_kind(uint32_t k) { return up_used(k) ? up_crec(k)->kind : 0u; }   /* (1.4) 0: UNKNOWN */
+UI_SMALL static uint32_t up_kind(uint32_t k) { return up_used(k) ? up_crec(k)->kind & ~UP_KIND_X : 0u; }   /* (1.4) 0: UNKNOWN */
 UI_SMALL static uint32_t up_kind_of(uint32_t e, uint32_t pi)   /* (1.4) a factory sound's kind, as PRESETS lists it */
 {
     uint32_t i;
@@ -277,13 +334,13 @@ UI_SMALL static uint32_t up_kind_name(uint32_t e, const char *nm)   /* (1.4) a f
     }
     return 0;
 }
-UI_SMALL static void up_enc(up_crec_t *c, const up_rec_t *r, uint32_t kind)   /* a wide record, stored as today's */
+UI_SMALL static void up_enc(up_crec_t *c, const up_rec_t *r, const int16_t *x, uint32_t kind)   /* a wide record, stored as today's */
 {
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     char nm[13] = {0};
-    up_values(r, v);
+    up_valuesx(r, x, v);
     memcpy(nm, r->name, 12);
-    up_pack(c, r->engine, nm, v, kind);
+    up_pack(c, up_weng(r), nm, v, kind);
 }
 
 /* (LIVEnPERF 1.4) slot s as 1.0 .. 1.3 kept it (24 a bank), or 0.9 (SLOOP's UPB1, slots 0..31, while 1.0's bank of
@@ -331,7 +388,7 @@ UI_SMALL static void up_boot(void)
             if (r) {
                 char nm[13] = {0};
                 memcpy(nm, r->name, 12);
-                up_enc(&nb->r[k], r, up_kind_name(r->engine, nm));
+                up_enc(&nb->r[k], r, 0, up_kind_name(up_weng(r), nm));
                 n++;
             }
         }
@@ -376,15 +433,16 @@ UI_SMALL static int up_putc(uint32_t k, const up_crec_t *c)
     return rc;
 }
 /* slot k = *r (0: erase), its kind (UP_KIND_KEEP: the slot's) */
-UI_SMALL static int up_put(uint32_t k, const up_rec_t *r, uint32_t kind)
+UI_SMALL static int up_putx(uint32_t k, const up_rec_t *r, const int16_t *x, uint32_t kind)   /* x: P_X0.., 0: a record of before 2.6 */
 {
     up_crec_t c;
     if (!r)
         return up_putc(k, 0);
-    up_enc(&c, r, kind == UP_KIND_KEEP ? up_kind(k) : kind);
+    up_enc(&c, r, x, kind == UP_KIND_KEEP ? up_kind(k) : kind);
     return up_putc(k, &c);
 }
 
+UI_SMALL static int up_put(uint32_t k, const up_rec_t *r, uint32_t kind) { return up_putx(k, r, 0, kind); }
 UI_SMALL static void up_slot_label(char *b, uint32_t k)  /* "U07", "U144" (LIVEnPERF 1.0): b holds 5 */
 {
     b[0] = 'U';
@@ -424,7 +482,7 @@ UI_SMALL static int up_store(uint32_t k, const char *name)
     }
     for (i = 0; i < P_COUNT; i++)
         r.p[i] = TSEL->p[i];
-    return up_put(k, &r, user_of(TSEL) < UP_SLOTS ? up_kind(user_of(TSEL)) : up_kind_of(TSEL->eng_req, TSEL->preset));
+    return up_putx(k, &r, &TSEL->p[P_X0], user_of(TSEL) < UP_SLOTS ? up_kind(user_of(TSEL)) : up_kind_of(TSEL->eng_req, TSEL->preset));
 }                                                        /* (1.4: the kind of what it came from) */
 
 /* slot k -> the selected part's sound: engine and every parameter except its mix (LEVEL,
@@ -434,7 +492,7 @@ UI_SMALL static int up_store(uint32_t k, const char *name)
 UI_SMALL static int up_load_to(track_t *t, uint32_t k)       /* user preset k into track t (2.6: any track, MIDI PC) */
 {
     const up_crec_t *r;
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     uint32_t i;
     int keep_arp;
     if (!up_used(k) || is_drum(t))
@@ -454,8 +512,8 @@ UI_SMALL static int up_load_to(track_t *t, uint32_t k)       /* user preset k in
         arp_keep_req |= (uint8_t)(1u << trk_index(t));  /* (2.7: its notes too) */
     panic_req |= (uint8_t)(1u << trk_index(t));
     fm1_irq_off();                                      /* the audio ISR must not see half a sound */
-    t->eng_req = r->engine;
-    for (i = 0; i < P_COUNT; i++)
+    t->eng_req = (uint8_t)up_eng(r);
+    for (i = 0; i < P_NALL; i++)
         t->p[i] = v[i];
     t->preset = 0;
     fm1_irq_on();

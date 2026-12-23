@@ -258,19 +258,29 @@ UI_SMALL static void lnp_faders(void)
 /* EDIT > PRESSURE: the sound's AFTERTOUCH (P_AT, lnp_core.h; after Felucca 1.8): KNOB 1 SENS (OFF, 1 firm .. 10 light),
  * KNOB 2 where it goes, KNOB 3 how much and which way; the pads' pressure in PLAY, its MIDI the channel aftertouch */
 static const char *const LNP_ATN[LNP_AT_NDST] = {"OFF", "PITCH", "FILTER", "SHAPE", "VIBRATO"};
+/* where it goes: OFF for FILTER and SHAPE on an engine without them (2.6, the organs: .cdesc says "--"); as stored */
+static uint32_t lnp_at_none(uint32_t d)
+{
+    return (d == LNP_AT_CUT || d == LNP_AT_SHAPE) && track_desc(TSEL, P_LD_FLT)->label[0] == '-';
+}
+static uint32_t lnp_at_dst(uint32_t v)
+{
+    uint32_t d = LNP_AT_DST(v) % LNP_AT_NDST;
+    return lnp_at_none(d) ? 0u : d;
+}
 UI_SMALL static void lnp_graph_at(void)
 {
-    uint32_t v = (uint32_t)TSEL->p[P_AT], on = LNP_AT_SENS(v) && LNP_AT_DST(v) && LNP_AT_AMT(v);
+    uint32_t v = (uint32_t)TSEL->p[P_AT], on = LNP_AT_SENS(v) && lnp_at_dst(v) && LNP_AT_AMT(v);
     static const char *const W[LNP_AT_NDST] = {"", "THE PITCH BENDS", "THE FILTER MOVES", "THE TONE CHANGES", "IT VIBRATES"};
     cv_text(14, 4, &FONT_S, "PRESS THIS PRESET HARDER:", C_HI);
-    cv_text(14, 22, &FONT_S, on ? W[LNP_AT_DST(v) % LNP_AT_NDST] : "IT STAYS AS IT IS", on ? C_HI : C_DIM);
+    cv_text(14, 22, &FONT_S, on ? W[lnp_at_dst(v)] : "IT STAYS AS IT IS", on ? C_HI : C_DIM);
     cv_text(14, 44, &FONT_S, "PADS: PLAY MODE ONLY", C_GRAY);
     cv_text(14, 62, &FONT_S, "MIDI OUT: CHANNEL AFTERTOUCH", C_GRAY);
 }
 UI_SMALL static void lnp_cols_at(void)
 {
     char v[8];
-    uint32_t p = (uint32_t)TSEL->p[P_AT], s = LNP_AT_SENS(p), d = LNP_AT_DST(p) % LNP_AT_NDST;
+    uint32_t p = (uint32_t)TSEL->p[P_AT], s = LNP_AT_SENS(p), d = lnp_at_dst(p);
     int32_t a = LNP_AT_AMT(p);
     if (s)
         fmt_int(v, (int32_t)s);
@@ -284,14 +294,16 @@ UI_SMALL static void lnp_cols_at(void)
 }
 UI_SMALL static void lnp_knob_at(uint32_t slot, int32_t steps)
 {
-    uint32_t p = (uint32_t)TSEL->p[P_AT], s = LNP_AT_SENS(p), d = LNP_AT_DST(p) % LNP_AT_NDST;
+    uint32_t p = (uint32_t)TSEL->p[P_AT], s = LNP_AT_SENS(p), d = lnp_at_dst(p);
     int32_t a = LNP_AT_AMT(p);
     if (lnp_show || is_drum(TSEL))
         return;                                          /* (SHOW: nothing edited; the drums: their pads are the lanes) */
     if (slot == 0u)
         s = (uint32_t)clamp((int32_t)s + (steps > 0 ? 1 : -1), 0, 10);
     else if (slot == 1u)
-        d = (uint32_t)clamp((int32_t)d + (steps > 0 ? 1 : -1), 0, LNP_AT_NDST - 1);
+        do
+            d = (uint32_t)clamp((int32_t)d + (steps > 0 ? 1 : -1), 0, LNP_AT_NDST - 1);
+        while (lnp_at_none(d));
     else if (slot == 2u)
         a = clamp(a + accel(EN_K1 + 2u, steps, 127), -64, 63);
     else

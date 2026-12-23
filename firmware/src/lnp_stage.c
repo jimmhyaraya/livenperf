@@ -918,6 +918,7 @@ static void lnp_eg_back(void);                          /* (lnp_pads.c, 2.0.1: E
 UI_SMALL static void lnp_show_exit(void)
 {
     lnp_show = 0;
+    lnp_ly_skip = 1;                                     /* (a button held now is not a tap: ui_input.c layers_input) */
     lnp_show_btn_off();                                  /* (FX / SEL's hold, ARP's LATCH: Show's, let go) */
     lnp_latch_off();
     lnp_kb_pick = 0;
@@ -973,6 +974,8 @@ UI_SMALL static int lnp_home_poll(void)
     /* held over MIDI: the mode only at its let-go, after 3 s and before the 5 s a stuck one is let go at (R1, lnp_rmt.c);
      * timed from the messages as they came in (lnp_rbt, lnp_rhup: the audio side), so a main loop held up by a flash
      * write does not shorten it (HW 2026-12-07, the Elite) */
+    if (down && !lnp_home_t0)                            /* (2.6, Port: before a hold over MIDI sets its own start) */
+        lnp_sh_ok = (uint8_t)(lnp_sh_q > 1u && lnp_sh_txt_on() && (int32_t)(fm1_ms - lnp_sh_q) <= LNP_NSV_MS);
     if (down && ((fm1_remote_btn >> panel.btn[B_HOME]) & 1u)) {
         if (!lnp_home_rm && lnp_rbt[B_HOME])
             lnp_home_t0 = lnp_rbt[B_HOME];
@@ -1005,10 +1008,8 @@ UI_SMALL static int lnp_home_poll(void)
         }
         return 0;
     }
-    if (!lnp_home_t0) {
+    if (!lnp_home_t0)
         lnp_home_t0 = fm1_ms | 1u;
-        lnp_sh_ok = (uint8_t)(lnp_sh_q > 1u && lnp_sh_txt_on() && (int32_t)(fm1_ms - lnp_sh_q) <= LNP_NSV_MS);
-    }
     if ((lnp_sh_ok || lnp_sh_q == 1u) && lnp_sh_txt_on())   /* (2.5: the question stays while HOME is down) */
         ui.msg_t = (uint8_t)(LNP_NSV_MS / UI_TICK_MS);
     if (lnp_home_rm && !lnp_home_hint && (int32_t)(fm1_ms - lnp_home_t0) >= (int32_t)LNP_HOLD_MS) {

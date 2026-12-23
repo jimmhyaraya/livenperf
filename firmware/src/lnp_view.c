@@ -151,7 +151,7 @@ UI_SMALL static void lnp_view_sndx(uint32_t n, uint32_t trk)
         u = su != 0u;
         e = d->engine;
         if (su && su <= UP_SLOTS && up_used(su - 1u))
-            e = up_crec(su - 1u)->engine;
+            e = up_eng(up_crec(su - 1u));
         else if (!su)
             lnp_fac_live(&e, &pp);
     }

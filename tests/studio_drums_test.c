@@ -35,7 +35,8 @@ int main(int argc,char **argv)
         }
         assert(energy[i]>10000);
         for(k=0;k<NDRUM;k++)assert(!drums.v[k].active);
-        for(k=0;k<i;k++)assert(energy[k]!=energy[i]);
+        for(k=0;k<i;k++)assert(energy[k]!=energy[i] || (k<DRUM_SAMPLED && DRUM_SAMPLED+LNP_GM_DS[k]==i));   /* (2.6: TIGHT plays
+                                                          * VINTAGE, whose J-BEAT drums sound the same every hit) */
     }
     /* LIVE metronome (seq.c click_tick): 120 BPM, 2 s = 4 beats; REC mode clicks only while a
      * track records, ON always while playing, OFF never; the first beat of the bar is louder */

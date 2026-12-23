@@ -615,6 +615,7 @@ static void show_case(uint32_t arg)
     check(st >= 0 && st <= bound, m);
 }
 
+#ifndef RAMP_NO_MAIN                                    /* (2.6: tests/shared_obx_test.c takes its measures) */
 int main(int argc, char **argv)
 {
     uint32_t fx;
@@ -698,3 +699,4 @@ int main(int argc, char **argv)
     printf("ramp: %d failed\n", fails);
     return fails;
 }
+#endif

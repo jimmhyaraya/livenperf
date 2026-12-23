@@ -793,6 +793,7 @@ UI_SMALL static void graph_big(void)
         if (ui.big_u[c][0])
             cv_text(x + 4, y0 + 34, &FONT_S, ui.big_u[c], C_GRAY);
     }
+    lnp_ops_draw();                                    /* (2.6) J-DX7's EDIT 3: the six operators (lnp_pages.c) */
 }
 
 UI_SMALL static void draw_graph(void)
@@ -931,7 +932,8 @@ UI_SMALL static void draw_foot(void)
         str_cpy(ti, "HOME", sizeof ti);
     } else {                                           /* page title + number in its family: "ENV DEST 2/2" */
         uint32_t n, k = page_pos(&n);
-        const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;   /* EDIT: the engine's */
+        const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] :   /* EDIT: the engine's */
+                         pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL ? e->xtitle[(pg->id[0] - P_X0) / 4u] : 0;
         str_cpy(ti, pt ? pt : pg->title, 10);
         if (!LNP_SEQ_UI)
             lnp_foot_title(pg, ti, &k, &n);            /* LIVEnPERF: the level's (or button's) name, not the page's */

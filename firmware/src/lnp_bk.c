@@ -302,7 +302,7 @@ UI_SMALL static void lnp_bk_reload(void)
 static uint8_t lnp_bk_gone, lnp_bk_gone_e;
 UI_SMALL static void lnp_bk_gone_eng(uint8_t *e)
 {
-    if (*e < NENGINES)
+    if (!ENG_LACK(*e))
         return;
     lnp_bk_gone_e = *e, *e = (uint8_t)ENGI_PHYS;
     lnp_bk_gone += lnp_bk_gone < 255u;
@@ -315,13 +315,13 @@ UI_SMALL static void lnp_bk_gone_songs(lnp_csong_t *s, uint32_t n)
             if (s->ver == LNP_VER5) {                    /* (2.0) a factory reference's engine: bits 8-14 */
                 lnp_pl5_t *p = &((lnp_c5song_t *)s)->pl[i];
                 uint8_t e = (uint8_t)(p->rhi & 0x7Fu);
-                if ((p->f & LNP_F5_KIND) == 1u && !(p->rhi & 0x80u) && e >= NENGINES) {
+                if ((p->f & LNP_F5_KIND) == 1u && !(p->rhi & 0x80u) && ENG_LACK(e)) {
                     lnp_bk_gone_eng(&e);
                     p->rhi = e, p->rlo = (uint8_t)eng_init_pi(ENGI_PHYS);
                 }
                 continue;
             }
-            if ((s->plc[i].kind & LNP_PL_KIND) == LNP_SND_PART && s->plc[i].engine >= NENGINES) {
+            if ((s->plc[i].kind & LNP_PL_KIND) == LNP_SND_PART && ENG_LACK(s->plc[i].engine)) {
                 lnp_bk_gone_eng(&s->plc[i].engine);
                 s->plc[i].preset = (uint8_t)eng_init_pi(ENGI_PHYS);
             }
@@ -330,11 +330,11 @@ UI_SMALL static void lnp_bk_gone_songs(lnp_csong_t *s, uint32_t n)
 UI_SMALL static void lnp_bk_gone_user(up_bank_t *ub, uint32_t n)
 {
     uint32_t k;
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     char nm[13];
     for (k = 0; n == sizeof *ub && k < UP_PER_BANK; k++) {
         up_crec_t *r = &ub->r[k];
-        if (r->used != UP_USED || r->ver != UP_VER || r->engine < NENGINES)
+        if (r->used != UP_USED || r->ver != UP_VER || !ENG_LACK(r->engine))
             continue;
         memcpy(nm, r->name, 12), nm[12] = 0;
         lnp_bk_gone_eng(&r->engine);

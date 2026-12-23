@@ -136,17 +136,21 @@ static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)
     t->p[P_REL] = p->env[3];
     t->p[P_ED_FLT] = p->fenv;
     t->p[P_ED_FX] = preset_trim(e, pi % ENGINES[e]->npresets);
-    t->p[P_VOICE] = p->mono ? V_LEGATO : V_POLY;
+    t->p[P_VOICE] = PRESET_VOICE(p);
     for (i = 0; i < 4u; i++) {
         t->p[P_DIST + i] = (int16_t)(p->fx[i] ? p->fx[i] - 1 : FX_DEF[i]);
         t->p[P_AMODE + i] = (int16_t)(p->arp[i] ? p->arp[i] - 1 : TP[P_AMODE + i].def);
     }
     preset_extras(t->p, p);
+    preset_x(t->p, e, pi % ENGINES[e]->npresets);      /* (2.6: the engine's own values) */
     fm6_track_loaded(t);                          /* FM6: the preset's patch (ui.c apply_preset_to) */
 }
 static void host_preset(track_t *t, uint32_t e, uint32_t pi)
 {
+    uint32_t i;
     host_preset_req(t, e, pi);
+    for (i = 0; i < NVOICE && t->engine != e; i++)  /* (2.6) as voice.c engine_block: another engine's state gone */
+        memset(t->v[i].s, 0, sizeof t->v[i].s);
     t->engine = (uint8_t)e;
 }
 
@@ -879,6 +883,7 @@ int main(int argc, char **argv)
         inst.p[P_ATK] = p->env[0]; inst.p[P_DEC] = p->env[1];
         inst.p[P_SUS] = p->env[2]; inst.p[P_REL] = p->env[3]; inst.p[P_ED_FLT] = p->fenv;
         preset_extras(inst.p, p);
+        preset_x(inst.p, (uint32_t)eng, (uint32_t)preset % ENGINES[eng]->npresets);
     }
     fm6_track_loaded(&inst);                            /* FM6: the preset's patch */
     inst.p[P_VOICE] = (int16_t)mono;

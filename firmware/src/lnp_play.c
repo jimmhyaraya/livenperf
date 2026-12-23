@@ -281,7 +281,7 @@ UI_SMALL static uint32_t lnp_place_info(uint32_t place, char *nm, char *eng)
     lnp_snd_label(nm, lnp_cur, place);
     e = d->engine;
     if (su && su <= UP_SLOTS && up_used(su - 1u))
-        e = up_crec(su - 1u)->engine;
+        e = up_eng(up_crec(su - 1u));
     else if (!su) {
         uint32_t p = d->preset;
         lnp_fac_live(&e, &p);                            /* (1.1: a retired engine's: the one it is now) */

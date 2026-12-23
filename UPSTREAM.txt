@@ -876,6 +876,28 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   under 127, a loop waiting for its division heard in stereo. fx.c: TONE as it is now after silence (tflt_snap), the
   filter's low-pass faded in (djf.xi). voice.c: SUS and the pressure glide (sus_g, at_g). eng_analog.c MIX, DRV and
   eng_formant.c RAND ramped over the block.
+- (2.6, Jim 2026-12-22) eng_drawbar.c's sound is shared/engines/je_organ.c now, the J Edition's eng_wheel.c (Felucca-Engines, MIT:
+  LICENSES/MIT-Felucca-Engines.txt), with the stereo rotary; J-B3 (7) and J-FISA (29, LNP_FISA). wave_tables.h's WT_COMBO is in
+  je_organ_tables.h. upreset.c up_eng, lnp_parts.c lnp_fac_live / lnp_retired, project.c, editor.c ED_PRESET: 2.5's combo sounds, read as J-FISA's.
+- (2.6, Jim 2026-12-23) DCO's voice, envelopes, LFO and chorus are the J Edition's J-106: shared/engines/je_106.c, je_106_chorus.h,
+  je_106_tables.h (its eng_juno.c, juno_env.h, juno_chorus.c; Jr-106, KR-106: GPL-3.0), one copy for both firmwares; eng_dco.c the
+  host's side (pages, the envelope in engine_t.amp / fenv, dco_from25: a 2.5 sound). Its 256 patches stay in the J Edition.
+  eng_bbd.c bbd_juno and dco_tables.h removed. tests/shared_106_test.c (shared_106_ref.h: made in the J Edition's tree).
+- (2.6, the J Edition 0.6.5, fb9549ee) shared/engines/je_organ.c DRW_LAW: J-B3 is one generator of 91 tones, always (2.5's sounds
+  too); J-FISA as it was. voice.c lnp_b3_law (marked): LFO > PITCH on J-B3 is the scanner's vibrato, 8.8 cents a step.
+- (2.6) ui_input.c cur_btn (marked): GROOVE lights SEQ, as the drum pages beside it; punch.c, fx.c (marked): FREEZE's ramps.
+- (2.6) UI_SMALL on what runs once a sound or a load (gfx.c palette_set, theme_check; params.c param_format; project.c
+  proj_apply; eng_sample.c smp_user_scan; eng_slice.c slc_user_scan; felucca.c ota_show); engines.c defines it empty for
+  the host tests. drum_beat.c LNP_NO_BEAT=1: a build without J-BEAT. tools/gen_tables.py, main.c (marked):
+  JE_TAB_RAM (tab_ram.c), FM6_EXP2 in RAM.
+- (2.6) core.h, ui.c: a factory sound's mono field 2 = UNISON (PRESET_VOICE); J-OBX's UNI LEAD.
+- (2.6) tests/run_tests.sh SHARD / SHARDS: a part of the tests (release.yml, release-check: the packages first, the suite in 4 jobs).
+- (2.6) fx.c mix_part_run: with TONE to the right the track's tail is 160 blocks and fades out over its last 128, the
+  filter's state cleared after it (the high-pass held a fixed value, cut to 0 at the end: a tick after every note).
+  tests/lnp_tone_test.c.
+- (2.6) fx.c mix_block: the sum of the parts and the effects held at 36 times full scale (no turn past 32 bits after it).
+- (2.6) voice.c voice_alloc: a voice fading out (stage 4) taken for another note asks for room in the budget too (8 at most).
+- (2.6) punch.c: LPF, HPF and PHONE take 12 times full scale at most; GATE, AUTO-PAN and FADE OUT multiply in 64 bits.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

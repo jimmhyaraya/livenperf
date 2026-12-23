@@ -12,7 +12,7 @@
  *   VECT  how much of it: 0 the first table alone, 127 the second alone
  *   MOVE  the vector's motion: 0 still; else the position and the mix go round a circle (POS +-40, VECT +-40), from
  *         ~0.05 Hz to ~2 Hz, each voice from its own place
- *   CUT   the 4-pole low-pass (eng_ladder.c lad4); RES its resonance
+ *   CUT   the 4-pole low-pass (eng_lad4.c lad4); RES its resonance
  * Voice: ph[0] the phase, ph[1] the motion's phase; s[0..4] the filter. Cost: 4 table reads a sample (8 with the
  * vector), the filter. */
 #include "wave_tables.h"

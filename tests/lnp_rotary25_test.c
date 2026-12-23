@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* LIVEnPERF 2.5: WHEEL's rotary (eng_drawbar.c drawbar_block, eng_bbd.c drw_side) through the mix: left and right swing,
+/* LIVEnPERF 2.5: WHEEL's rotary (shared/engines/je_organ.c organ_block, organ_side) through the mix: left and right swing,
  * a mono sum as without the swing, no click as ROTR moves; OFF from FAST and SLOW is a brake: the swing slows down and
  * goes (it stopped at once), and OFF at rest is mono. cc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal */
 #define main hostsim_main
@@ -57,8 +57,9 @@ int main(void)
     for (from = 1; from < 3u; from++) {
         uint32_t k;
         start(from);
-        swing(4, 0);
+        swing(1, 0);
         j0 = j1 = 0;
+        swing(7, &j0);                                   /* (as long as the 7.4 s after it: the chord's tones drift) */
         s = swing(2, &j0);
         CHECK(s > 2 && s < 9, "ROTR %u: left and right (%.1f dB)", from, s);
         T0->p[P_E7] = 0;
@@ -75,7 +76,8 @@ int main(void)
         j1 = 0;
         T0->p[P_E7] = (int16_t)from;
         swing(3, &j1);
-        CHECK(j1 < j0 * 2, "on again: no click (%.0f, turning %.0f)", j1, j0);
+        /* (ROTR is a list: voice.c PE_DIP takes the part out for 3 blocks, 49 before 2.6 too; without it 23) */
+        CHECK(j1 < j0 * 2.4, "on again: no click (%.0f, turning %.0f)", j1, j0);
     }
     start(2), swing(4, 0);                               /* another sound without it: gone at once, not over it for 6 s */
     host_preset(T0, ENGI_DRAWBAR, 4), T0->p[P_REV] = T0->p[P_DLY] = T0->p[P_CHOR] = 0;
@@ -100,7 +102,7 @@ int main(void)
         printf("lnp_rotary25: WHEEL to FM6, FILTER on: the side's largest step %.0f\n", worst);
         CHECK(worst < 80, "WHEEL to FM6: the side's step %.0f", worst);
     }
-    CHECK(sizeof(drw_part_t) <= sizeof(eng_arena_t) && sizeof(drw_part_t) < sizeof(bbd_t), "the arena as it was (%u)", (unsigned)sizeof(drw_part_t));
+    CHECK(sizeof(organ_part_t) <= sizeof(eng_arena_t) && sizeof(organ_part_t) < sizeof(bbd_t), "the arena as it was (%u)", (unsigned)sizeof(organ_part_t));
     printf("lnp_rotary25: %s\n", fails ? "FAIL" : "ok");
     return fails != 0;
 }

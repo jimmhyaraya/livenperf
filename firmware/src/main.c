@@ -228,6 +228,9 @@ UI_SMALL static void fm1_main(void)
 {
     int32_t knob = 512 * 16;
     uint32_t healthy_since;
+#if JE_TAB_RAM
+    tab_ram_make(FM6_EXP2, JU8_SATF);                   /* LIVEnPERF 2.6 (tab_ram.c) */
+#endif
     persist_boot();
 #if FELUCCA_OTA
     if (flash_ok)
