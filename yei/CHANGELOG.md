@@ -1,6 +1,6 @@
 # Changelog
 
-## LIVEnPERF Yei Edition 0.6.5 (in progress) — December 2026
+## LIVEnPERF Yei Edition 0.6.5 (beta, test) — December 2026
 
 The synths measured against recordings of the real instruments, note by note. **The sounds you saved play exactly as
 before** (go BACK TO FACTORY for the new version).
