@@ -267,6 +267,17 @@ static inline int32_t pro_plain(uint32_t pls, uint32_t ph, uint32_t w)
     return (pls ? s - ((int32_t)((ph + w) >> 16) - 32768) : s) >> 1;
 }
 
+/* s[4]: the mix's last sample and, below bit 8, PW, which goes from the last block's to this one's sample by sample. With
+ * JE_OLD_LAW the mix's alone, as 0.6.5's sounds have it: PW moves at the block's edge, and s[4] is pro_render_063's too */
+#if JE_OLD_LAW
+#define PRO_S4_MIX(s) (s)
+#define PRO_S4_PW(s, pw) (pw)
+#define PRO_S4(mix, pw) (mix)
+#else
+#define PRO_S4_MIX(s) ((s) >> 8)
+#define PRO_S4_PW(s, pw) (((s) & 255) - 128)
+#define PRO_S4(mix, pw) ((mix) * 256 + (pw) + 128)
+#endif
 /* voice state: s[0..3] the filter's stages (Q15 << 7), s[4] PW and, from bit 8, the mix's last sample (the mix runs one
  * late: SYNC's step reaches back into it), s[5] CUT's glide and, from bit 15, the last block's cutoff, s[6] the output's DC, s[7] the
  * filter envelope, ph[2] A's increment at the last block's end (POLY MOD's envelope on it) */
@@ -280,7 +291,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     int32_t off = wb == 0u || wb == 2u ? 32768 : 0;     /* B's saw and pulse: from 0 up */
     int32_t glide = v->s[5] & 32767, c0 = (int32_t)((uint32_t)v->s[5] >> 15) - 32513, c1, cc;
     uint32_t kk;
-    int32_t st[4] = {v->s[0], v->s[1], v->s[2], v->s[3]}, prev = v->s[4] >> 8, dc = v->s[6], bl;
+    int32_t st[4] = {v->s[0], v->s[1], v->s[2], v->s[3]}, prev = PRO_S4_MIX(v->s[4]), dc = v->s[6], bl;
     int32_t pw = m->shape - (64 << 8) + p[PRO_PW] * 256, pw0;
     int32_t am0 = clamp(PRO_WAS(t, PRO_PMOD), 0, 127), dmix = 0, dwm = 0, dfm = 0, dw = 0;   /* (a value turned: its ramp) */
     uint32_t k0 = (uint32_t)clamp(PRO_WAS(t, PRO_RES), 0, 127) * 312682u / 1000u;
@@ -291,7 +302,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     if (c0 == -32513)                                   /* (a fresh note: every value where it is) */
         am0 = amt, k0 = k, pw0 = pw;
     else {
-        pw0 = pw + ((v->s[4] & 255) - 128 - p[PRO_PW]) * 256;
+        pw0 = pw + (PRO_S4_PW(v->s[4], p[PRO_PW]) - p[PRO_PW]) * 256;
         if (!low && PRO_WAS(t, PRO_MIXB) != p[PRO_MIXB])
             dmix = mixb, mixb = PRO_WAS(t, PRO_MIXB) * 258, dmix = (dmix - mixb) / (int32_t)n;
     }
@@ -448,7 +459,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     v->ph[1] = pb;
     for (i = 0; i < 4u; i++)
         v->s[i] = st[i];
-    v->s[4] = prev * 256 + p[PRO_PW] + 128;
+    v->s[4] = PRO_S4(prev, p[PRO_PW]);
     v->s[6] = bl < 2 && dc > -512 && dc < 512 ? 0 : dc;
 }
 
