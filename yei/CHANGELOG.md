@@ -1,6 +1,9 @@
 # Changelog
 
-## LIVEnPERF Yei Edition 0.6.6 (beta, test) — December 2026
+## LIVEnPERF Yei Edition 0.6.6 (beta) — December 2026
+
+The first public release since 0.3: 0.4, 0.5 and 0.6 to 0.6.5, below, were test builds. What changes for a keyboard with
+0.3: `release/notes-0.6.6-en.md`.
 
 **The same engines as LIVEnPERF.** The sound of all eleven synths is now one copy of the code for both firmwares
 (`shared/engines`): what is fixed or made lighter in one is in the other. The sounds you saved, and every factory preset but
