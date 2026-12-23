@@ -46,7 +46,7 @@ LOADER_LOAD = 0x01C0A800
 LOADER_NAME = b"usb_hid_ota.bin"    # the file name the SPL looks for
 DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 CFLAGS = ["-Os", "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-function"]
-NOT_ROM = {-3822000}                # LIVEnPERF 2.6: J-OBX's -2 * OBX_DIO (je_obx.c obx_lp2), a level, not 0xFFC5AE50
+NOT_ROM = {0xFFC5AE50}              # LIVEnPERF 2.6: J-OBX's -2 * OBX_DIO (je_obx.c obx_lp2), a level of -3822000
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
@@ -300,10 +300,10 @@ def check(img, syms, dis, rt):
             continue
         for v in re.findall(r"= (-?\d+) <|call -?\d+ <[^:>]*: ([0-9a-f]+) >", mm.group(3)):
             val = (int(v[0]) & 0xFFFFFFFF) if v[0] else int(v[1], 16) & 0xFFFFFFFF
-            if v[0] and int(v[0]) in NOT_ROM:       # LIVEnPERF 2.6: a number of the engines, never a call
+            if val in NOT_ROM and "call" not in mm.group(3):       # LIVEnPERF 2.6: a number of the engines, never a call
                 continue
             if 0xFFC00000 <= val < 0xFFD00000:
-                errors.append(f"reference to ROM address {val:#010x}")
+                errors.append(f"reference to ROM address {val:#010x}: {ln.strip()}")
     if len(img) > APP_SLOT:
         errors.append(f"image {len(img)} B exceeds the app slot")
 
