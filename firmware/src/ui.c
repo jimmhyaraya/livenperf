@@ -876,6 +876,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_KEYS, ENGI_OBX, "SILK KEYS"}, {BK_PLUCK, ENGI_OBX, "SYN HARP"}, {BK_FX, ENGI_OBX, "RANDOM S+H"},
     {BK_INIT, ENGI_OBX, "INIT"},
 #endif
+    /* (2.6) J-PRO, from the J Edition */
+    {BK_LEAD, ENGI_POLYMOD, "SCREAM SYN"}, {BK_KEYS, ENGI_POLYMOD, "CLAV 5"}, {BK_STAB, ENGI_POLYMOD, "FIFTH STAB"},
+    {BK_PAD, ENGI_POLYMOD, "CHOIR PAD"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */

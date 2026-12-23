@@ -240,6 +240,10 @@ done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lad25_test" tests/lnp_lad25_test.c -lm
 run "LIVEnPERF 2.5: no whistle from the ladder's resonance as CUT opens (LADDER, POLYMOD, ACID, WAVE, SUPERSAW, LA)" "$OUT/lnp_lad25_test"
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_pro_${b%%:*}" tests/shared_pro_test.c -lm
+    run "LIVEnPERF 2.6 (${b%%:*}): J-PRO, the shared engine: the J Edition's samples, its figures, no clicks, sounds of before, the stores" "$OUT/shared_pro_${b%%:*}"
+done
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
     $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_fx25_${b%%:*}" tests/lnp_fx25_test.c -lm
     run "LIVEnPERF 2.5: no click in LOWCUT, MONO, INSERT's knobs, MUTE, a hot FILTER, PUNCH ECHO as the BPM moves, an effect after a loop (${b%%:*})" "$OUT/lnp_fx25_${b%%:*}"
 done
