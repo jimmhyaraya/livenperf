@@ -15,7 +15,7 @@ import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
 import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js";
 import { USER_KINDS } from "./soundfile.js";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js";
 import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js";
 import * as EX from "./examples.js";
 import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js";
@@ -47,7 +47,7 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.37.17";
+export const EDITOR_VERSION = "0.37.18";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -773,7 +773,7 @@ function refInfo(r) {
     return { name: facName(r.a, r.b) || `#${r.b + 1}`, eng: (st.info && engineLabel(st.info, r.a)) || "ENG " + r.a, src: T("srcPreset") };
   }
   const u = users && users.recs && users.recs[r.a];
-  return { name: u ? u.name : users && users.recs ? `${uLabel(r.a)} ${T("empty")}` : uLabel(r.a), eng: u && st.info ? engineLabel(st.info, u.engine) : "", src: uLabel(r.a) };
+  return { name: u ? u.name : users && users.recs ? `${uLabel(r.a)} ${T("empty")}` : uLabel(r.a), eng: u && st.info ? uEngine(u) : "", src: uLabel(r.a) };
 }
 // (0.18, Jim: "no hay cómo escucharlos en el editor") a place heard on the unit without sending anything: a borrowed
 // track (the one that plays it, else T1) takes it as the unit would play it (its preset, its USER sound; since 1.1 an
@@ -782,7 +782,7 @@ let hs = null;                                         // {se, t, slot, k}
 async function placeStop() { if (!hs) return; const x = hs; hs = null; try { await x.se.close(); } catch (e) { console.error(e); } say(""); }
 function placeSound(s, k) {                            // -> {engine, preset, p | null} as the unit plays place k
   const np = st.info.pcount, own = k < LNP.SND ? s.snd[k] : null, r = own ? null : s.ref[k - LNP.SND];
-  const user = (i) => { const u = users && users.recs && users.recs[i]; return u ? { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) } : null; };
+  const user = (i) => { const u = users && users.recs && users.recs[i]; return u && !u.newer ? { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) } : null; };
   const fac = (e, p) => { const lv = facLive(e, p); return { engine: lv ? lv.e : e, preset: lv ? lv.p : p, p: null }; };
   if (r) return r.kind === LNP.REF_USR ? user(r.a) : fac(r.a, r.b);
   if (own.user) { const u = user(own.user - 1); if (u) { u.p[0] = own.p[0]; u.p[39] = own.p[39]; u.p[40] = 0; } return u; }
@@ -817,7 +817,7 @@ function pickHear(s, x) {
   sq(async () => {
     const np = st.info.pcount;
     let d;
-    if (x.user != null) { const u = users && users.recs && users.recs[x.user]; if (!u) { sayK("dndNoUser", { u: uLabel(x.user) }, "warn"); return; } d = { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) }; d.p[40] = 0; }
+    if (x.user != null) { const u = users && users.recs && users.recs[x.user]; if (!u) { sayK("dndNoUser", { u: uLabel(x.user) }, "warn"); return; } if (newerU(u)) return; d = { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) }; d.p[40] = 0; }
     else d = { engine: x.e, preset: x.p, p: null };
     const u = pick && pick.k != null && !v5on(s) ? usesOf(s.slot, pick.k).find((y) => /^T\d$/.test(y)) : null, t = u ? +u[1] - 1 : 0;
     if (hs && hs.t !== t) await placeStop();
@@ -1061,7 +1061,7 @@ function pickTake50(s, k, x, dropped = false) {
 function placeSound5(s, n) {
   const x = s.v5.pl[n], np = st.info.pcount;
   let d;
-  if (x.user) { const u = users && users.recs && users.recs[x.user - 1]; if (!u) return null; d = { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) }; }
+  if (x.user) { const u = users && users.recs && users.recs[x.user - 1]; if (!u || newerU(u)) return null; d = { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) }; }
   else { const lv = facLive(x.e, x.p); d = { engine: lv ? lv.e : x.e, preset: lv ? lv.p : x.p, p: null }; }
   d.lv = x.level; d.pan = x.pan;
   if (d.p) { if (x.level != null) d.p[0] = x.level; if (x.pan != null) d.p[39] = x.pan; d.p[40] = 0; }
@@ -1334,7 +1334,7 @@ function sbEntries(f) {
   if (dev && !users && !busy) readUsers();
   const pn = pnOf(), q = (f.q || "").trim().toUpperCase(), all = [], eng = f.eng ?? "all";
   if (oU)
-    (users && users.recs ? users.recs : []).forEach((u, i) => { if (u && (eng === "all" || u.engine === eng)) all.push({ user: i, engine: u.engine, name: u.name, eng: engineLabel(st.info, u.engine) + fm6VoiceOf(u), src: uLabel(i), kind: u.kind ? USER_KINDS[u.kind - 1] : "" }); });
+    (users && users.recs ? users.recs : []).forEach((u, i) => { if (u && (eng === "all" || u.engine === eng)) all.push({ user: i, engine: u.engine, name: u.name, eng: uEngine(u) + fm6VoiceOf(u), src: uLabel(i), kind: u.kind ? USER_KINDS[u.kind - 1] : "" }); });
   if (oF)
     for (const [e, en] of choices) {
       if (eng !== "all" && eng !== e) continue;
@@ -1404,7 +1404,7 @@ function pickTake(s, k, x, dropped = false) {
   if (sed && sed.slot === s.slot && sed.k === k) { sayK("closeSoundFirst", null, "warn"); return; }
   if (pick && pick.k != null) pick = null;
   if (x.user != null) {                                // (a USER sound: its values, the song plays it by its slot)
-    const u = users.recs[x.user];
+    const u = users.recs[x.user]; if (newerU(u)) return;
     s.snd[k] = { kind: 1, engine: u.engine, preset: 0, user: x.user + 1, name: cleanName(u.name, 8), p: mapByCount(u.p, u.np, np) };
     if (old && old.kind === 1) for (const i of [0, 39]) s.snd[k].p[i] = old.p[i];   // (the level and pan the song had: kept)
     s.snd[k].p[40] = 0;                                // (P_MUTE off, as lnp_snd_user: a muted sound leaves its track silent)
@@ -2460,6 +2460,7 @@ async function buildSounds(list) {
     return { f: soundFile(out, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 }), out };
 }
 function exportSounds(list, name) {
+  if (list.some(newerU)) return;
   sq(async () => {
     const { f, out } = await buildSounds(list);
     download(JSON.stringify(f, null, 1), `${fileSafe(name)}.lnpsound`, "application/json");
@@ -2671,7 +2672,12 @@ async function writeUsers(recs2, okKey, vars) {
       const part = recs2.slice(b * per, b * per + per).map((r, i) => (r === users.recs[b * per + i] ? undefined : r));
       if (part.every((r) => r === undefined)) continue;
       await unchanged(ids[b], users.raw[b]);
-      await bkWrite(dev.rq, ids[b], encodeUserBank(users.lay, part, users.raw[b]));
+      const bytes = encodeUserBank(users.lay, part, users.raw[b]);
+      try { await bkWrite(dev.rq, ids[b], bytes); } catch (e) {   // (a unit gone back to a firmware of before refuses a bank with presets of the newer one, soundfile.js)
+        const x = e.key === "invalid" && users.lay.v === 3 ? withoutNewer(bytes, b) : null; if (!x || !x.left.length) throw e;
+        if (!confirm(T("usersNewerQ", { list: x.left.join(", ") }))) { sayK("usersNewerNo", null, "warn"); return false; }
+        await bkWrite(dev.rq, ids[b], x.b);
+      }
     }
     const reused = recs2.map((r, i) => (r && !users.recs[i] && uUsers(i).length ? uLabel(i) : null)).filter(Boolean);
     if (reused.length) say(T(okKey, vars) + " " + T("userReused", { list: reused.join(", ") }), "warn"); else sayK(okKey, vars, "ok");
@@ -2679,7 +2685,10 @@ async function writeUsers(recs2, okKey, vars) {
   } catch (e) { sayErr(e); return false; }
   finally { busy = false; await readUsers(); }
 }
-const recOut = (r) => ({ name: r.name, kind: 1, engine: r.engine, np: r.np, p: r.p.slice(0, r.np), seq: r.seq, cat: r.kind ? USER_KINDS[r.kind - 1] : "" });
+// (a USER sound of a newer firmware, soundfile.js: kept as it is; what needs its values is not done, and said)
+const newerU = (r) => { if (r && r.newer) sayK("uNewer", { name: r.name }, "warn"); return !!(r && r.newer); };
+const uEngine = (u) => engineLabel(st.info, u.engine) || "?";
+const recOut = (r) => ({ name: r.name, kind: 1, engine: r.engine, np: r.np, p: r.p.slice(0, r.np), seq: r.seq, cat: r.kind ? USER_KINDS[r.kind - 1] : "", ...(r.newer ? { newer: true } : {}) });
 // (QW-N4) the empty places no song still points at come first: a new sound must not change what an existing song plays
 function freeUsers(n) {
   const clean = [], used = [];
@@ -3199,7 +3208,7 @@ function sbCm() {
 }
 function uKindCell(r, i, card) {
   return users.lay.v === 3
-    ? hp(h("select", { class: "kindsel", title: T("tipUserKind"), "aria-label": T("kindF"), disabled: busy, onchange: (e) => { const recs2 = users.recs.slice(); recs2[i] = { ...r, kind: +e.target.value }; writeUsers(recs2, "userKindOk", { n: i + 1 }); } },
+    ? hp(h("select", { class: "kindsel", title: T("tipUserKind"), "aria-label": T("kindF"), disabled: busy || r.newer, onchange: (e) => { const recs2 = users.recs.slice(); recs2[i] = { ...r, kind: +e.target.value }; writeUsers(recs2, "userKindOk", { n: i + 1 }); } },
       ["----", ...USER_KINDS].map((k, j) => h("option", { value: j, selected: j === (r.kind || 0) }, card && j === 0 ? T("kindAdd") : k))), "snd.kindsel")
     : (r.kind ? USER_KINDS[r.kind - 1] : card ? T("kindAdd") : "----");
 }
@@ -3240,6 +3249,7 @@ const sbGet = (x) => async () => {
   if (x.user == null) return { engine: x.e, preset: x.p, name: x.name, p: null };
   const u = users && users.recs && users.recs[x.user];
   if (!u) { sayK("dndNoUser", { u: uLabel(x.user) }, "warn"); return null; }
+  if (newerU(u)) return null;
   return { engine: u.engine, name: u.name, p: mapByCount(u.p, u.np, st.info.pcount) };
 };
 // (0.22, Jim: "toda la edición de sonido debería estar en la librería de usuario") a USER sound edited in place: the
@@ -3249,7 +3259,7 @@ let uSong = null;
 function uEdit(i) {
   ed5 = null;                                            // (2.0: from a song's place, edit5 sets it again)
   const r = users && users.recs && users.recs[i];
-  if (!r) return;
+  if (!r || newerU(r)) return;
   if (sed) { sayK("closeSoundFirst", null, "warn"); return; }
   const np = st.info.pcount, d = { kind: 1, engine: r.engine, preset: 0, user: 0, name: r.name, p: mapByCount(r.p, r.np, np), np };
   d.p[40] = 0;                                           // (MUTE off: it plays while edited)
@@ -3457,7 +3467,7 @@ function libraryTab() {
 // ------------------------------------------------------------ the backup tab ---
 // what a restore or a move left out of the setlist object and the drums (backup.js restore)
 const drumsSaid = (r) => [r.setTrimmed ? T(r.setTrimmed === "lang" ? "langTrimmed" : "setTrimmed") : "", r.kitsDown.length ? T("kitsDown", { list: r.kitsDown.join(", ") }) : r.kitsGone ? T("kitsGone", { n: r.kitsGone }) : "",
-  r.kitsEmpty.length ? T("kitsEmpty", { list: r.kitsEmpty.join(", ") }) : "", r.untuned && r.written.some((id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) ? T("rsTuning") : ""].filter(Boolean);
+  r.kitsEmpty.length ? T("kitsEmpty", { list: r.kitsEmpty.join(", ") }) : "", r.untuned && r.written.some((id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) ? T("rsTuning") : "", r.usersNewer.length ? T("usersNewer", { list: r.usersNewer.join(", ") }) : ""].filter(Boolean);
 // the same of a set file's songs, opened on this unit (store.js carried)
 const carriedSaid = () => { const c = st.carried; return !c ? "" : [c.down.length ? T("kitsDown", { list: c.down.join(", ") }) : "", c.empty.length ? T("kitsEmpty", { list: c.empty.join(", ") }) : "", c.untuned.length ? T("untunedList", { list: c.untuned.join(", ") }) : "", c.left.length ? T("ktLeft", { list: c.left.join(", ") }) : "", c.stays && c.stays.length ? T("ktStays", { list: c.stays.join(", ") }) : ""].filter(Boolean).join(" "); };
 let rs = null;                                         // the backup file picked to restore: {name, f, m, sum, pick}
@@ -3690,7 +3700,7 @@ function cmRestore() {
 const cmWhy = (e) => (/row-level security|violates/.test(e.message) ? T("cmRefused") : /duplicate key.*profiles/.test(e.message) ? T("cmNameTaken") : e.message);
 // a sound from a song or from USER, to share: its file made as Export makes it (what it uses, when the person says so)
 function shareFrom(d, from = "") {
-  if (!com.ready) return;
+  if (!com.ready || newerU(d)) return;
   sq(async () => {
     const { f, out } = await buildSounds([d]);
     cm.pending = { f, name: (d.name || engName(d) || "SOUND").trim(), engine: f.sounds[0].engine, needs: out[0].needs || [], from };
@@ -3700,7 +3710,7 @@ function shareFrom(d, from = "") {
 // what can be shared from here (Marketing: without leaving the tab): the songs' sounds and the USER sounds read
 function cmSources() {
   const out = [];
-  if (users && users.recs) users.recs.forEach((r, i) => { if (r) out.push({ g: "USER", label: `${uLabel(i)} ${r.name}`, get: () => recOut(r), from: "USER " + uLabel(i) }); });
+  if (users && users.recs) users.recs.forEach((r, i) => { if (r && !r.newer) out.push({ g: "USER", label: `${uLabel(i)} ${r.name}`, get: () => recOut(r), from: "USER " + uLabel(i) }); });
   st.songs.forEach((s, i) => { if (s.used) s.snd.forEach((d, k) => { if (d.kind) out.push({ g: s.name || slotLabel(i), label: sndName(d), get: () => songSoundOut(s, k), from: s.name || `${SP()}${String(i + 1).padStart(2, "0")}` }); }); });
   return out;
 }

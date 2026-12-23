@@ -51,6 +51,9 @@ export const DEV_STR = {
     patRt: "Record live", tipPatRt: "Play on your MIDI keyboard: the notes go to the grid as you play, on the step they fall on. The count-in is one bar.",
     patRtOn: "Recording… play now. Stop with Done.", patRtNoMidi: "Live recording needs a MIDI keyboard (Web MIDI).",
     uDup: "Duplicate", tipUDup: "A copy of this USER sound in the first free USER place",
+    usersNewer: "USER presets left out, saved by a firmware newer than the unit's: {list}.",
+    usersNewerQ: "The unit's firmware is older than the one that saved these USER presets, and it does not take a change in their bank while they are there: {list}.\n\nErase them from the unit and go on? A backup made before keeps them.", usersNewerNo: "Nothing changed. Update the unit's firmware to keep those presets.",
+    uNewer: "{name} was saved by a newer firmware than this editor knows. It stays as it is: you can copy it or delete it here, not open, hear or export it.",
     uDupDone: "Copied to {slot}.", uDupFull: "No free USER place.",
     // (help icons, js/help.js: one text a control or group; the Device tab)
     "help.glo.clock": "The metronome, the tuning and where the tempo comes from. BPM and swing are not here: each song has its own, on the song page.",
@@ -149,6 +152,9 @@ export const DEV_STR = {
     patRt: "Grabar en vivo", tipPatRt: "Toca en tu teclado MIDI: las notas entran a la grilla mientras tocas, en el paso donde caen. La cuenta es de un compás.",
     patRtOn: "Grabando… toca ahora. Termina con Listo.", patRtNoMidi: "Grabar en vivo necesita un teclado MIDI (Web MIDI).",
     uDup: "Duplicar", tipUDup: "Una copia de este sonido USER en el primer lugar USER libre",
+    usersNewer: "Presets USER que quedaron fuera, guardados con un firmware más nuevo que el del equipo: {list}.",
+    usersNewerQ: "El firmware del equipo es más antiguo que el que guardó estos presets USER, y no acepta cambios en su banco mientras estén ahí: {list}.\n\n¿Borrarlos del equipo y seguir? Un respaldo hecho antes los conserva.", usersNewerNo: "No se cambió nada. Actualiza el firmware del equipo para conservar esos presets.",
+    uNewer: "{name} se guardó con un firmware más nuevo que este editor. Queda como está: aquí se puede copiar o borrar, no abrir, escuchar ni exportar.",
     uDupDone: "Copiado a {slot}.", uDupFull: "No hay lugares USER libres.",
     // (help icons, js/help.js)
     "help.glo.clock": "El metrónomo, la afinación y de dónde viene el tempo. El BPM y el swing no están aquí: cada canción tiene los suyos, en la página de la canción.",

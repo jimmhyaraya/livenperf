@@ -2,9 +2,9 @@
 // One drum of a user kit heard in the page: a LIVEnPERF of its own (the site's emulator, ../emu/livenperf.wasm, about 0.85 MB, fetched at the first
 // press) with nothing of the person's in it: the kit goes to its K1, its bank 1 plays K1, a note is rendered and played. The unit
 // connected is never touched. An emulator before 2.5 has no user kits: error "noKits".
-import { Link, splitFrames, bkList, bkRead, bkWrite } from "./proto.js?v=ceefdd3f";
-import { SONG5, LNP } from "./format.js?v=ceefdd3f";
-import { KITS, kitBytes } from "./kits.js?v=ceefdd3f";
+import { Link, splitFrames, bkList, bkRead, bkWrite } from "./proto.js?v=aaf2a54e";
+import { SONG5, LNP } from "./format.js?v=aaf2a54e";
+import { KITS, kitBytes } from "./kits.js?v=aaf2a54e";
 // the note of each drum, in the page's order (drums.c LANE_NOTE); the drums' MIDI channel as it comes: 10
 const NOTE = [36, 35, 38, 39, 42, 46, 44, 37, 40, 43, 48, 49, 51, 70, 63, 56], CH = 9, RATE = 44100, BLOCK = 512;
 let unit = null, ctx = null, held = null, last = null;

@@ -12,7 +12,7 @@
 //            seq?: {note: [16], flags: [16]} (a user preset's), needs?: ["USR1", "FM6 bank", "SYN kits"...],
 //            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=ceefdd3f";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=aaf2a54e";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -80,6 +80,7 @@ export function userLayout(items, v3hint = null) {
 // the same USER in this unit's layout: records by slot (any layout) -> Map id -> bank bytes (a slot past it: in over)
 export function userBanksFor(lay, recs) {
   const m = new Map(), over = [];
+  if (lay.v !== 3) recs = recs.map((r, k) => (r && r.newer ? (k < lay.slots && over.push(k), null) : r));   // (no such record in an older layout: said, not written wrong)
   lay.ids.forEach((id, b) => m.set(id, encodeUserBank(lay, recs.slice(b * lay.per, (b + 1) * lay.per).concat(new Array(lay.per).fill(null)).slice(0, lay.per), null)));
   recs.forEach((r, k) => { if (r && k >= lay.slots) over.push(k); });
   return { m, over };
@@ -116,6 +117,9 @@ export function encodeUpBank2(recs, raw) {
 //      (3784 B): used 0xA5, ver 3, engine, np (72), name[12], kind (0 unknown, 1..8 BASS..FX), athi (P_AT's high byte),
 //      int8 p[72] (P_AT = athi * 256 + (uint8) p[63]). Slot k: bank 52 + k / 42, record k % 42. A 3840 B bank: rc 2
 export const UP3 = { MAGIC: 0x33425055, RSIZE: 90, NSLOT: 42, BANK: 4 + 42 * 90, VER: 3, NP: 72, OBJ0: 52 };
+// A record in use that this editor does not know (a newer firmware's: a bit it does not have in kind, another version or count) is
+// {newer: true, raw: its bytes}: its place is taken, it goes back byte for byte (Send, a restore, a move, a copy), and nothing else is done with it
+const known3 = (b, o) => b[o + 1] === UP3.VER && b[o + 3] === UP3.NP && b[o + 4] && b[o + 16] <= 8;
 export const USER_KINDS = ["BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX"];
 export function decodeUpBank3(b) {
   const out = Array.from({ length: UP3.NSLOT }, () => null);
@@ -124,9 +128,10 @@ export function decodeUpBank3(b) {
   if (v.getUint32(0, true) !== UP3.MAGIC) return out;
   for (let k = 0; k < UP3.NSLOT; k++) {
     const o = 4 + k * UP3.RSIZE;
-    if (b[o] !== UP.USED || b[o + 1] !== UP3.VER || b[o + 3] !== UP3.NP || !b[o + 4] || b[o + 16] > 8) continue;
+    if (b[o] !== UP.USED) continue;
     const p = Array.from({ length: UP.PMAX }, (_, i) => (i === P_AT ? (v.getInt8(o + 17) * 256 + b[o + 18 + i]) : v.getInt8(o + 18 + i)));
     out[k] = { engine: b[o + 2], np: UP3.NP, name: asc(b, o + 4, 12), kind: b[o + 16], p };
+    if (!known3(b, o)) Object.assign(out[k], { newer: true, raw: b.slice(o, o + UP3.RSIZE), name: upName(out[k].name || "?"), kind: (b[o + 16] & 15) <= 8 ? b[o + 16] & 15 : 0 });
   }
   return out;
 }
@@ -140,6 +145,7 @@ export function encodeUpBank3(recs, raw) {
     const o = 4 + k * UP3.RSIZE;
     b.fill(0, o, o + UP3.RSIZE);
     if (!r) return;
+    if (r.newer) { b.set(r.raw, o); return; }
     const p = r.np === UP3.NP ? r.p : mapByCount(r.p, r.np || UP3.NP, UP3.NP);
     b[o] = UP.USED; b[o + 1] = UP3.VER; b[o + 2] = r.engine; b[o + 3] = UP3.NP;
     const name = upName(r.name);
@@ -151,6 +157,12 @@ export function encodeUpBank3(recs, raw) {
     }
   });
   return b;
+}
+// a bank with no record of a newer firmware: a unit of before refuses the whole bank for one of them (lnp_bk.c). -> {b, left: ["U02 NAME"]}
+export function withoutNewer(b, bank) {
+  const left = [], recs = anyUserBank(b).recs, out = Uint8Array.from(b);
+  recs.forEach((r, k) => { if (r && r.newer) { left.push(`${uLabel(bank * UP3.NSLOT + k)} ${r.name}`); out.fill(0, 4 + k * UP3.RSIZE, 4 + (k + 1) * UP3.RSIZE); } });
+  return { b: out, left };
 }
 // a USER bank of any layout -> its records, by the slot of the whole USER (0.9 16 x 192, 1.0 24 x 160, 1.4 42 x 90)
 export function anyUserBank(b) {

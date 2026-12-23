@@ -14,10 +14,10 @@
 //   99 (2.5) the banks' drum tunings and 100 the user drum kits (kits.js), with the songs. The order matters: 100 before the banks;
 //   99 after them all (every write of the settings frees the rows no stored bank names) and before anything else of the settings
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=ceefdd3f";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=ceefdd3f";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor } from "./soundfile.js?v=ceefdd3f";
-import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=ceefdd3f";
+import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=aaf2a54e";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=aaf2a54e";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer } from "./soundfile.js?v=aaf2a54e";
+import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=aaf2a54e";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
 export const songsNewer = (m, songVer) => { const F = songLayOf(m); return F.v >= 4 && (songVer || 0) < F.v; };
@@ -190,7 +190,7 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
     if (!want.has(11)) want.set(11, new Uint8Array(0));
   }
   if (want.has(51) && !want.get(51).length) want.delete(51);   // (no bank in the backup: the unit's stays)
-  const out = { written: [], skipped: [...newer], failed: [], ...drums };
+  const out = { written: [], skipped: [...newer], failed: [], usersNewer: [], ...drums };
   if (keys.includes("gSounds")) await usersFor(rq, want, out);
   const ids = ORDER.filter((k) => keys.includes(k)).flatMap((k) => GROUPS.find((g) => g.key === k).ids).filter((id) => want.has(id));
   const total = ids.reduce((s, id) => s + Math.max(0, want.get(id).length - (isSample(id) ? SMP.DATA_OFF : 0)), 0) || 1;
@@ -202,6 +202,7 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
     try {
       if (isSample(id)) await smpWrite(rq, id - 32, d, (n) => progress((done += n) / total));
       else if (id === LNP.OBJ_SETLIST) out.setTrimmed = setLeftOut(d, await bkWriteSet(rq, d, (n) => progress((done += n) / total)));
+      else if (isUserBank2(id)) await userWrite(rq, id, d, (n) => progress((done += n) / total), out);
       else await bkWrite(rq, id, d, (n) => progress((done += n) / total));
       out.written.push(id);
     } catch (e) {
@@ -214,6 +215,14 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
   }
   out.untuned = tuned && !out.written.includes(TUNES.OBJ);
   return out;
+}
+
+// a USER bank as it is; refused with presets of a newer firmware in it: without them, and which ones (out.usersNewer)
+async function userWrite(rq, id, d, progress, out) {
+  try { await bkWrite(rq, id, d, progress); } catch (e) {
+    const x = e.key === "invalid" && d.length === UP3.BANK ? withoutNewer(d, id - UP3.OBJ0) : null; if (!x || !x.left.length) throw e;
+    await bkWrite(rq, id, x.b); out.usersNewer.push(...x.left);
+  }
 }
 
 // USER on the unit this goes to (Core 2684590). 1.0 (banks 52..): an older file's 6 / 7 brought over, slot k staying k, over
@@ -232,7 +241,7 @@ async function usersFor(rq, want, out) {
     if (!v2.length) return;
     const r32 = new Array(32).fill(null);                      // (slot k of a newer file: its bank and record, by its layout)
     const fper = v2.map((id) => anyUserBank(want.get(id)).per).find(Boolean) || UP2.NSLOT, said = new Set();
-    for (const [k, r] of fileUsers(want, v2)) { if (k < 32) r32[k] = { ...r, seq: null }; else { const id = UP2.OBJ0 + Math.floor(k / fper); if (!said.has(id)) { said.add(id); out.skipped.push({ id, why: "noSlot" }); } } }
+    for (const [k, r] of fileUsers(want, v2)) { if (r.newer) out.usersNewer.push(`${uLabel(k)} ${r.name}`); else if (k < 32) r32[k] = { ...r, seq: null }; else { const id = UP2.OBJ0 + Math.floor(k / fper); if (!said.has(id)) { said.add(id); out.skipped.push({ id, why: "noSlot" }); } } }
     for (const id of v2) want.delete(id);
     want.delete(6); want.delete(7);
     if (r32.some(Boolean)) { want.set(6, encodeUpBank(r32.slice(0, 16), null)); want.set(7, encodeUpBank(r32.slice(16), null)); }
@@ -255,7 +264,7 @@ async function usersFor(rq, want, out) {
   if (lay.unsure) lay = await userLayoutOf(rq, items);
   const { m, over } = userBanksFor(lay, recs), fper = fileIds.map((id) => anyUserBank(want0.get(id)).per).find(Boolean) || lay.per;
   const said = new Set();
-  for (const k of over) { const id = UP2.OBJ0 + Math.floor(k / fper); if (!said.has(id)) { said.add(id); out.skipped.push({ id, why: "noSlot" }); } }
+  for (const k of over) { if (k < lay.slots) { out.usersNewer.push(`${uLabel(k)} ${recs[k].name}`); continue; } const id = UP2.OBJ0 + Math.floor(k / fper); if (!said.has(id)) { said.add(id); out.skipped.push({ id, why: "noSlot" }); } }
   for (const id of fileIds) if (!said.has(id) && !lay.ids.includes(id) && want0.get(id).length) { said.add(id); out.skipped.push({ id, why: "noSlot" }); }
   out.skipped.sort((a, b) => a.id - b.id);
   for (const [id, d] of m) if (lay.ids.indexOf(id) * lay.per < recs.length) want.set(id, d);   // (banks past the file's slots: as the unit has them)
