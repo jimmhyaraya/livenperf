@@ -37,6 +37,10 @@ rel = lambda k: 0 if k < 0.3 else cl(68 + 7.6 * math.log2(2.303 * TAU(k) / 0.215
 # (the manual), ours as at C4. (Until 0.7's first test builds: two octaves more open, the envelope less than half.)
 cut = lambda k, tr=0: 7.1 + 14.02 * k - 14.02 * tr / 12
 cut_off = lambda k: 14.02 * k - 26
+# PULSE WIDTH: the original's pulse is 10 % wide at 1.4, 26 .. 31 % at 3 and 90 % at 8 (measured on the harmonics of
+# single notes: Muted Clav, the two Strings and Organ With Resonance, Release-Repeat): 12 % a mark, a square at 4.7.
+# Ours: +-64 around the square, 128 the whole. (Until 0.7's first test builds: 8.2 % a mark around 5.)
+pw = lambda k: (0.12 * k - 0.56) * 128
 lfo = lambda k: cl(64 + 16 * math.log2(0.04 * 500 ** (k / 10) / 1.45))
 # FREQUENCY: the knob is not even; what each sheet's text says its notes are (tools/yei_p5_tune.txt), 12 = the key
 FQ = [(0, 0), (2.4, 12), (3, 15), (3.6, 19), (4.4, 24), (5, 30), (6, 36), (6.5, 40), (7, 43), (8, 48), (10, 60)]
@@ -75,7 +79,7 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
              P_ED_FLT=cl(r["F ENV AMT"] * 6.3, 0, 63),
              P_FM1_ATK=fatk(r["F A"]), P_FM1_DEC=rel(r["F D"]), P_FM1_SUS=cl(r["F S"] * 12.7), P_FM1_REL=rel(r["F R"]),
              P_FM2_DEC=2 if r["F KBD"] else 1, P_FM2_SUS=cl(r["MIX A"] * 12.7), P_FM2_REL=cl(r["NOISE"] * 12.7),
-             P_ED_FX=cl((r["A PW"] - 5) * 10.5, -64, 63), P_FM3_DEC=cl(64 + (r["B PW"] - 5) * 10.5, 1, 127), P_FM3_ATK=more,
+             P_ED_FX=cl(pw(r["A PW"]), -64, 63), P_FM3_DEC=cl(64 + pw(r["B PW"]), 1, 127), P_FM3_ATK=more,
              P_FM4_REL=cl(r["B FINE"] * 12.7), P_FM4_DEC=cl(a - base, 0, 48), P_FM3_REL=pmd,
              P_FM4_ATK=cl(r["PM OSC B"] * 12.7),
              P_LWAVE=2 if r["LFO SAW"] else 3 if r["LFO SQ"] else 1,   # (N_LWAVE: 1 TRI, 2 SAW, 3 SQUARE)
