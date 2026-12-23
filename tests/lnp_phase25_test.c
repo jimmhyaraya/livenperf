@@ -179,11 +179,13 @@ int main(void)
             T->p[P_REL] = 0;
             trk_note_on(T, 72, 127), run(200), trk_note_off(T, 72), run(200);
             keep = *T;
+            CZ_MEM(T)->rng = 1;                          /* (NOISE's draws go on from note to note) */
             trk_note_on(T, 48, 100), run(40);
             memcpy(z, y + (at - 40u) * CTL, sizeof z);
             *T = keep;
             bad += T->v[0].active;
             memset(T->v, 0, sizeof T->v);
+            CZ_MEM(T)->rng = 1;                          /* (NOISE's draws go on from note to note) */
             trk_note_on(T, 48, 100), run(40);
             bad += memcmp(z, y + (at - 40u) * CTL, sizeof z) != 0;
         }

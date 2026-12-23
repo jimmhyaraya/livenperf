@@ -269,9 +269,13 @@ static inline uint32_t cz_cos(uint32_t x)
     return (uint32_t)(((SINE[i] + SINE[i + (x & 1u)]) >> 1) + 32768) >> 4;
 }
 
+/* 0x400 / p of a bent phase's segment, Q16 (p 1..1024; 0 as 1): a divide of 32 bits, 0 .. 2 a block while DCW stands; a
+ * table of them is 4 KB */
+#define CZ_SLOPE(p) (0x4000000u / ((p) | !(p)))
+
 /* a line's sample as the chip's functions are written (cz_line below: the same numbers, by segments): 13 bits, signed,
  * at its level aq. pos: the phase's 11 bits; pv: the pivot (0x400 at DCW 0: every
- * function is then the plain cosine, the double sine's an octave up); the slopes by CZ_RCP (a product stays under
+ * function is then the plain cosine, the double sine's an octave up); the slopes by CZ_SLOPE (a product stays under
  * 2^27). The function's value x is the cosine's phase. */
 static inline __attribute__((always_inline)) int32_t cz_osc(const cz_line_t *l, uint32_t ph, int32_t dq, uint32_t lim,
                                                             int32_t aq)
@@ -283,21 +287,21 @@ static inline __attribute__((always_inline)) int32_t cz_osc(const cz_line_t *l, 
     pv = 0x400u - dcw;
     switch (l->w[ph >> 31]) {
     case 0:                                                  /* sawtooth: up over [0, pv), down over [pv, 0x800) */
-        x = pos < pv ? (pos * CZ_RCP[pv]) >> 16 : 0x400u + (((pos - pv) * (CZ_RCP[(0x800u - pv) >> 1] >> 1)) >> 16);
+        x = pos < pv ? (pos * CZ_SLOPE(pv)) >> 16 : 0x400u + (((pos - pv) * (CZ_SLOPE((0x800u - pv) >> 1) >> 1)) >> 16);
         break;
     case 1: {                                                /* square: up over [0, pv), held to 0x400, then again */
         uint32_t q = pos & 0x3FFu;
-        x = (q < pv ? (q * CZ_RCP[pv]) >> 16 : 0x3FFu) | (pos & 0x400u);
+        x = (q < pv ? (q * CZ_SLOPE(pv)) >> 16 : 0x3FFu) | (pos & 0x400u);
         break;
     }
     case 2:                                                  /* pulse: up and down over [0, 2 pv), then low */
-        x = pos < 2u * pv ? (pos * CZ_RCP[pv]) >> 16 : 0x7FFu;
+        x = pos < 2u * pv ? (pos * CZ_SLOPE(pv)) >> 16 : 0x7FFu;
         break;
     case 3:                                                  /* double sine: a cycle over [0, pv), one over the rest */
-        x = pos < pv ? (pos * CZ_RCP[pv]) >> 15 : ((pos - pv) * (CZ_RCP[(0x800u - pv) >> 1] >> 1)) >> 15;
+        x = pos < pv ? (pos * CZ_SLOPE(pv)) >> 15 : ((pos - pv) * (CZ_SLOPE((0x800u - pv) >> 1) >> 1)) >> 15;
         break;
     case 4:                                                  /* saw-pulse: up over half, down over pv, then low */
-        x = pos < 0x400u ? pos : pos < pv + 0x400u ? 0x400u + (((pos & 0x3FFu) * CZ_RCP[pv]) >> 16) : 0x7FFu;
+        x = pos < 0x400u ? pos : pos < pv + 0x400u ? 0x400u + (((pos & 0x3FFu) * CZ_SLOPE(pv)) >> 16) : 0x7FFu;
         break;
     default:                                                 /* resonance: the cosine at 1 + DCW / 64 times the */
         x = pos + ((pos * dcw) >> 6);                        /* pitch, restarted by the cycle */
@@ -324,7 +328,7 @@ typedef struct {
 } cz_seg_t;
 static void cz_segs(cz_seg_t *g, uint32_t w, uint32_t dcw)
 {
-    uint32_t pv = 0x400u - dcw, r = CZ_RCP[pv], q = CZ_RCP[(0x800u - pv) >> 1] >> 1;
+    uint32_t pv = 0x400u - dcw, r = w < 5u ? CZ_SLOPE(pv) : 0u, q = w && w != 3u ? 0u : CZ_SLOPE((0x800u - pv) >> 1) >> 1;
 #define SEG(n, end, slope, from, at) (g[n].e = (uint32_t)(end) << 20, g[n].k = (slope), g[n].c = ((uint32_t)(from) << 16) - (at) * (slope))
     switch (w) {
     case 0: SEG(0, pv, r, 0u, 0u), SEG(1, 0x800u, q, 0x400u, pv); break;

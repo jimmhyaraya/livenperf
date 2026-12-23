@@ -2,7 +2,8 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF 2.6: J-CZ1 (PHASE), the engine shared with the J Edition (shared/engines/je_cz1.c).
  *   a  the same values give the same samples as the J Edition's own eng_cz.c: NC sounds drawn at random, a note held and
- *      let go. HASH was printed by this file built in its tree, before the engine moved here:
+ *      let go. HASH was printed by this file built in its tree (0.6.5, 4d823bf6; je_cz1.c put
+ *      in that tree with JE_OLD_LAW 1 gives its samples too, CZ_HW 0 and 1):
  *      gcc -O2 -w -DYEI_SIDE -DJR_HOST=1 -Ibuild/gen -Ifirmware/src -Itests -o x <this file> -lm
  *   b  every value over its range, and all of them at random: the peak bounded, no DC
  *   c  no click: a value turned from one end to the other, a note let go, struck again, given up, the sound changed
@@ -239,7 +240,7 @@ int main(void)
                 if (k == 2u)
                     run(1), trk_note_on(T, 45, 100);
                 run(40);
-                own = fmax(step(300, 500), k == 2u ? step(0, 60) : 0), x = step(500, 540) / (own + 200);   /* (2: its strike) */
+                own = fmax(step(300, 500), k == 2u ? step(0, 300) : 0), x = step(500, 540) / (own + 200);   /* (2: its strike) */
                 if (getenv("V"))
                     printf("%s %u: %.2f\n", ENG_PHASE.presets[i].name, k, x);
                 w = fmax(w, x);
