@@ -34,7 +34,7 @@ static uint8_t vel_c[VEL_NE] = {[0 ... NENGINES - 1u] = VC_HARD},
                                  [3] = 52u /* CHIP */, [5] = 54u /* VOICE */, [7] = 55u /* WHEEL */, [9] = 49u /* FM6 */,
                                  [10] = 57u /* PHYS */, [11] = 53u /* NOISE */, [12] = 63u /* LADDER */,
                                  [13] = 57u /* POLYMOD */, [14] = 52u /* DCO */, [ENGI_ACID] = 87u, [16] = 54u /* STRINGS */,
-                                 [17] = 67u /* TINE */, [18] = 43u /* CLAV */, [VEL_DRUMS] = 1u},
+                                 [17] = 67u /* TINE */, [18] = 43u /* CLAV */, [28] = 63u /* J-OBX: its level only */, [VEL_DRUMS] = 1u},
 #else
 static uint8_t vel_c[VEL_NE], vel_lo[VEL_NE] = {[0 ... VEL_NE - 1u] = 1u},
 #endif

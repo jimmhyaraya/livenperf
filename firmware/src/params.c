@@ -602,6 +602,6 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &song.g[id];
         return &GP[id];
     }
-    *valp = &TSEL->p[id];
+    *valp = &TSEL->p[id == P_ED_FLT && TSEL->eng_req == ENGI_OBX ? P_E2 : id];   /* (2.6) J-OBX: ENV DEST's FLT is EDIT 1's ENV */
     return track_desc(TSEL, id);
 }

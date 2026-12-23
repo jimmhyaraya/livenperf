@@ -868,6 +868,14 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_CUERPO, "GLASS HARM"}, {BK_PLUCK, ENGI_CUERPO, "SLIT DRUM"}, {BK_BASS, ENGI_CUERPO, "BOX BASS"},
     {BK_INIT, ENGI_CUERPO, "INIT"},
 #endif
+#if LNP_OBX                                          /* (2.6) J-OBX */
+    {BK_STAB, ENGI_OBX, "BIG BRASS"}, {BK_STAB, ENGI_OBX, "SLOW BRASS"}, {BK_STAB, ENGI_OBX, "HARD STAB"},
+    {BK_PAD, ENGI_OBX, "VELVET PAD"}, {BK_PAD, ENGI_OBX, "SLOW PAD"}, {BK_PAD, ENGI_OBX, "PWM PAD"},
+    {BK_PAD, ENGI_OBX, "POLY STRNG"}, {BK_LEAD, ENGI_OBX, "SYNC SOLO"}, {BK_LEAD, ENGI_OBX, "UNI LEAD"},
+    {BK_LEAD, ENGI_OBX, "GLIDE LEAD"}, {BK_BASS, ENGI_OBX, "THICK BASS"}, {BK_BASS, ENGI_OBX, "UNI BASS"},
+    {BK_KEYS, ENGI_OBX, "SILK KEYS"}, {BK_PLUCK, ENGI_OBX, "SYN HARP"}, {BK_FX, ENGI_OBX, "RANDOM S+H"},
+    {BK_INIT, ENGI_OBX, "INIT"},
+#endif
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */

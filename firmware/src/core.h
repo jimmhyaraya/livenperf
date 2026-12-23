@@ -54,7 +54,7 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define LNP_JU8 0
 #endif
 #ifndef LNP_OBX
-#define LNP_OBX 0
+#define LNP_OBX 1
 #endif
 #ifndef LNP_FISA
 #define LNP_FISA 0
