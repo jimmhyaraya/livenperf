@@ -877,8 +877,8 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_ORGAN, ENGI_FISA, "TEX MEX"}, {BK_ORGAN, ENGI_FISA, "CARNIVAL"}, {BK_INIT, ENGI_FISA, "INIT"},
 #endif
     /* (2.6) J-106's new ones */
-    {BK_STAB, ENGI_DCO, "SWELL BRAS"}, {BK_ORGAN, ENGI_DCO, "GATE ORGAN"}, {BK_PAD, ENGI_DCO, "CLOSE SWEP"},
-    {BK_PAD, ENGI_DCO, "WIND PAD"},
+    {BK_ORGAN, ENGI_DCO, "PIPE TONE"}, {BK_PLUCK, ENGI_DCO, "RAIN PLUCK"}, {BK_FX, ENGI_DCO, "STATIC SEA"},
+    {BK_LEAD, ENGI_DCO, "SONG LEAD"},
 #if LNP_JU8                                          /* (2.6) */
     {BK_STAB, ENGI_JU8, "BIG BRASS"}, {BK_PAD, ENGI_JU8, "GRAND PAD"}, {BK_PAD, ENGI_JU8, "PWM STRNG"},
     {BK_PAD, ENGI_JU8, "VELVET PAD"}, {BK_PAD, ENGI_JU8, "TIDE PAD"}, {BK_STAB, ENGI_JU8, "SWELL HORN"},
