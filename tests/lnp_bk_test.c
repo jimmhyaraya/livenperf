@@ -1178,6 +1178,43 @@ int main(void)
             ok &= trk[1].p[i] == trk[0].p[i];
         CHECK(rx_last[4] == 101 && rx_last[5] == 1 && rx_last[6] == 0 && ok && trk[1].eng_req == trk[0].eng_req &&
                   trk[1].preset == trk[0].preset && trk[1].user == 0u, "TRACK_PUT: track 1 plays track 0's sound, in SHOW too");
+        {   /* (2.6, the Auditor's A2) an engine's own values: dumped, put, one by one, pushed; an old USER sound's converted */
+            static uint8_t a2[4 + 2 * P_NALL], b2[4];
+            int16_t def[P_NALL], w[P_NALL];
+            uint32_t e2 = ENGI_BLADE, j;
+            set_engine_of(&trk[0], e2);
+            apply_preset_to(&trk[0], 0);
+            for (i = 0; i < 400u; i++) { engine_block(&trk[0]); }
+            trk[0].p[P_X0 + 2] = (int16_t)(trk[0].p[P_X0 + 2] ? 0 : 33);
+            a2[0] = 0;
+            ed(ED_TRACK_DUMP, a2, 1);
+            memcpy(a2, rx_last + 5, 3 + 2 * P_NALL);
+            a2[0] = 1;
+            ed(101, a2, 3 + 2 * P_NALL);
+            for (ok = 1, i = 0; i < P_NALL; i++)
+                ok &= trk[1].p[i] == trk[0].p[i];
+            CHECK(rx_last[6] == 0 && ok, "TRACK_PUT: the engine's own values too");
+            ed(101, a2, 3 + 2 * P_COUNT);
+            preset_x(w, e2, 0);
+            for (ok = 1, i = P_X0; i < P_NALL; i++)
+                ok &= trk[1].p[i] == w[i];
+            CHECK(rx_last[6] == 0 && ok, "TRACK_PUT without them: its preset's");
+            a2[3 + 2 * P_COUNT] = 1;
+            ed(101, a2, 4 + 2 * P_COUNT);
+            up_defs(e2, def);
+            for (i = 0; i < P_COUNT; i++)
+                w[i] = trk[0].p[i];
+            up_xvals(e2, 0, 0, w, def);
+            up_clampv(e2, w);
+            for (ok = 1, j = i = 0; i < P_NALL; i++)
+                ok &= trk[1].p[i] == w[i], j += w[i] != trk[0].p[i];
+            CHECK(rx_last[6] == 0 && ok && j, "TRACK_PUT, a sound of before 2.6: converted as the unit does (%u differ)", (unsigned)j);
+            b2[0] = 1, b2[1] = P_X0 + 2, b2[2] = (8192 + 21) & 127, b2[3] = (8192 + 21) >> 7;
+            ed(ED_TRACK_PARAM, b2, 4);
+            CHECK(trk[1].p[P_X0 + 2] == 21, "TRACK_PARAM: one of them (%d)", trk[1].p[P_X0 + 2]);
+            b2[1] = P_NALL;
+            ed(ED_TRACK_PARAM, b2, 4);
+        }
         a1[2] = 127;                                    /* (Auditor 1.4 M1) a preset the engine has not: 0 */
         ed(101, a1, sizeof a1);
         CHECK(rx_last[6] == 0 && ENGINES[a1[1]]->npresets < 127u && trk[1].preset == 0u, "TRACK_PUT: preset 127 -> 0 (%u)",

@@ -675,7 +675,7 @@ int main(int argc, char **argv)
         static const uint32_t OUT[5] = {B_ENV, B_EDIT, B_FX, B_SEQ, B_GLO};
         for (i = 0; i < 5u; i++)
             FORK(uint32_t e = trk[0].eng_req, p = trk[0].preset, pl = lnp_place;
-                 int16_t pp[P_COUNT];
+                 int16_t pp[P_NALL];
                  track_select(0); frames(2);
                  memcpy(pp, trk[0].p, sizeof pp);
                  press(B_SAVE); knob(EN_PRESET, 2);
@@ -916,7 +916,7 @@ int main(int argc, char **argv)
          CHECK(lnp_snd_edited(t) && trk[t].p[P_ATK] == a && !lnp_su(&lnp_song(c)->snd[pl]) && lnp_tsnd[t] == pl,
                "R1 fail: the edit still there, the place as it was (place's user %u)", lnp_su(&lnp_song(c)->snd[pl])));
     FORK(uint32_t c = lnp_cur, t, pl, p2, u, d;          /* (its own USER sound: the place's write fails, then the USER's) */
-         int16_t a, v[P_COUNT];
+         int16_t a, v[P_NALL];
          edit_preset();
          t = song.sel, pl = lnp_tsnd[t], p2 = (pl + 7u) % LNP_SNDS;
          lnp_open_graph(GR_LSND); lnp_snd_sel = (uint8_t)pl; frames(2);
@@ -946,7 +946,7 @@ int main(int argc, char **argv)
     FORK(uint32_t c = lnp_cur, t, pl, p2, u, d;          /* (2.2, Auditor L1 of 2.1: its own USER sound onto another
                                                           * place: the USER sound first; the place's write fails: the
                                                           * USER sound stored, the player on it, that place as it was) */
-         int16_t a, v[P_COUNT];
+         int16_t a, v[P_NALL];
          char nm[16], q[24];
          lnp_snd_t o;
          edit_preset();

@@ -59,7 +59,7 @@ int main(void)
     (void)got;
     uint32_t n, slot = 99, i;
     int bad = 0, len, ok;
-    int16_t v[P_COUNT], def[P_COUNT];
+    int16_t v[P_NALL], def[P_NALL];
     memset(nor, 0xFF, sizeof nor);
 
     n = put_frame(a, 5, 2, "Bass One", -40);
@@ -88,7 +88,7 @@ int main(void)
         bad += check("name shown upper case", !strcmp(nm, "LOW CASE"));
     }
     {   /* (1.4) the stored record: values in 8 bits, P_AT's 16, the kind; back as they were (up_cparams) */
-        int16_t w[P_COUNT], d0[P_COUNT];
+        int16_t w[P_NALL], d0[P_NALL];
         static const int16_t AT[] = {-8192, -3000, -129, -128, -1, 0, 1, 127, 128, 255, 256, 4133, 8191};
         for (i = 0; i < P_COUNT; i++)
             w[i] = (int16_t)((int32_t)(i * 37u % 256u) - 128), d0[i] = 0;
