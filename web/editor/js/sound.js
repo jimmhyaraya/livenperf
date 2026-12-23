@@ -74,7 +74,7 @@ export class SoundEditor {
   async describe(engineByte, ids, fresh = false) {
     const out = {};
     for (const id of ids) {
-      const key = id >= this.info.pe0 ? `${engineByte}:${id}` : engineByte === this.info.nengines ? `d:${id}` : `c:${id}`;
+      const key = id >= this.info.pe0 || (is26u(this.info) && engineByte !== this.info.nengines) ? `${engineByte}:${id}` : engineByte === this.info.nengines ? `d:${id}` : `c:${id}`;
       if (fresh && id >= this.info.pe0) this.descs.delete(key);
       if (!this.descs.has(key)) this.descs.set(key, parseDesc(await this.ask(C.DESC, [0, id])));
       out[id] = this.descs.get(key);

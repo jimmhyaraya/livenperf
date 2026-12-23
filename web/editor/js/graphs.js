@@ -58,6 +58,18 @@ export const engineOf = (engine) => {
   const n = typeof engine === "number" ? ENGINE_NAMES[engine] : String(engine || "").toUpperCase();
   return ENGINES[n] ? n : null;
 };
+// (LIVEnPERF 2.6) the pictures are made for the values the engines had: a sound of the engine that took the place, said that way
+export const as25 = (name, p, data = {}) => {
+  const q = Array.from(p), e = PE0, w = p[e];
+  if (name === "J-106") { q[e] = w === 1 || w === 2 ? Math.min(127, p[e + 1] + 1) : 0; q[e + 1] = w === 0 || w === 2 ? 127 : 0; q[P.ED_FLT] = clampB(2 * p[P.ED_FLT]); q[P.LD_FLT] = Math.round(p[P.LD_FLT] / 2); }
+  else if (name === "J-C80") { for (const k of [1, 2]) q[e + k] = [0, 127, 64, 128, 128, 192, 160][p[e + k]] | 0; q[e + 3] = Math.max(0, Math.min(127, Math.round(p[e + 3] * 3.15))); }
+  else if (name === "J-FISA") q[e] = w + 16;
+  else if (name === "J-DX7") q[e + 1] = p[e + 1] - fbOf(p[e + 7], data);
+  else if (name === "J-CZ1") q[e + 5] = p[e + 5] === 1 ? 1 : 0;
+  return q;
+};
+const clampB = (v) => Math.max(-64, Math.min(63, v));
+const fbOf = (s, data) => (FM6.voiceFb ? FM6.voiceFb(s, data) : 0);
 const valuesOf = (p) => (Array.isArray(p) || ArrayBuffer.isView(p) ? p : p && p.p ? p.p : []);
 
 const COMMON = [{ id: "env", title: "ENV", page: 0, h: 132, why: "the amplitude envelope (voice.c env_tick)" },

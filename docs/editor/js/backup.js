@@ -14,10 +14,10 @@
 //   99 (2.5) the banks' drum tunings and 100 the user drum kits (kits.js), with the songs. The order matters: 100 before the banks;
 //   99 after them all (every write of the settings frees the rows no stored bank names) and before anything else of the settings
 // Not in it: 0 (the working project: the FM-1 builds it from the song it loads) and 35 (USR4's flash holds the songs).
-import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=aaf2a54e";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=aaf2a54e";
-import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer } from "./soundfile.js?v=aaf2a54e";
-import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=aaf2a54e";
+import { LNP, SONG5, encodeSetobj, decodeSetobj, keepUnitMaps, SONG_LAY, isSongId, songLayOf, convertSongs, checkSongLens } from "./format.js?v=73ebb439";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, smpWrite, crc32, DeviceError, SMP } from "./proto.js?v=73ebb439";
+import { UP2, UP3, isUserBank2, userLayout, decodeUpBank, encodeUpBank, encodeUpBank3, anyUserBank, userBanksFor, uLabel, withoutNewer, newerLost } from "./soundfile.js?v=73ebb439";
+import { KITS, TUNES, kitSlots, kitLabel, carryDrums, isUserKit, tuneRows, tuningAt } from "./kits.js?v=73ebb439";
 
 // does the file's (or move's) songs need a newer unit than songVer? (v4: 1.4.1's, v5: 2.0's; older songs go to any)
 export const songsNewer = (m, songVer) => { const F = songLayOf(m); return F.v >= 4 && (songVer || 0) < F.v; };
@@ -219,9 +219,11 @@ export async function restore(rq, m, keys, progress = () => {}, opt = {}) {
 
 // a USER bank as it is; refused with presets of a newer firmware in it: without them, and which ones (out.usersNewer)
 async function userWrite(rq, id, d, progress, out) {
+  const left = async (x) => { await bkWrite(rq, id, x.b); out.usersNewer.push(...x.left); };
+  if (newerLost(d, 0) && newerLost(d, (await readInfo(rq)).nengines)) return left(withoutNewer(d, id - UP3.OBJ0));
   try { await bkWrite(rq, id, d, progress); } catch (e) {
     const x = e.key === "invalid" && d.length === UP3.BANK ? withoutNewer(d, id - UP3.OBJ0) : null; if (!x || !x.left.length) throw e;
-    await bkWrite(rq, id, x.b); out.usersNewer.push(...x.left);
+    await left(x);
   }
 }
 
@@ -293,7 +295,7 @@ export async function userLayoutOf(rq, items) {
   const lay = userLayout(items);
   if (!lay.unsure) return lay;
   try { await bkWrite(rq, UP3.OBJ0, encodeUpBank3([])); return userLayout(items, true); }
-  catch (e) { if (e.key !== "write") throw e; return userLayout(items, false); }
+  catch (e) { if (e.key !== "write" && e.key !== "invalid") throw e; return userLayout(items, false); }
 }
 
 // "Move to another unit" (Jim 2026-12-08: set it up on the FM-1, play it on the SMK-37): what another unit's capture
