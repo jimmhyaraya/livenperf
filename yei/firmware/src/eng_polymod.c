@@ -55,13 +55,17 @@ static uint32_t yei_pro_k(const int16_t *p, uint32_t id, int rel)
 {
     uint32_t i = (uint32_t)p[id] & 127u;
     if (rel && (p[PRO_PMDST_] & 72) == 72)              /* (QA Y70-07: in any sound the pads have touched) */
-        return ENV_EXP[(p[PM_LAW] == 2 ? i * 165u / 127u : i) < 40u ? (p[PM_LAW] == 2 ? i * 165u / 127u : i) : 40u];   /* (QA Y70-14: never longer than the knob's) */
-    if (p[PM_LAW] != 2)
+        return ENV_EXP[(p[PM_LAW] >= 2 ? i * 165u / 127u : i) < 40u ? (p[PM_LAW] >= 2 ? i * 165u / 127u : i) : 40u];   /* (QA Y70-14: never longer than the knob's) */
+    if (p[PM_LAW] < 2)
         return ENV_EXP[i];
     i = i * 165u / 127u;
     return i <= 127u ? ENV_EXP[i] : yei_pro_tick & 15u ? 0u : ENV_EXP[i - 38u];
 }
 #define PRO_EXPK(p, id, rel) yei_pro_k(p, id, rel)
+/* (0.7) PM_LAW 3: the original's programs as measured on the original, a note at a time (tools/yei_p5_presets.py):
+ * its filter envelope reaches 11.2 octaves at full, 1.12 a mark of its ENV AMT; here 94 steps of them, the voice's own
+ * 63 (voice.c). (2: 9 octaves, the first test builds' programs and what was saved from them) */
+#define PRO_FENV(e, p) ((p)[PM_LAW] == 3 ? ((e) * (p)[P_ED_FLT] * 191) >> 14 : ((e) * (p)[P_ED_FLT]) >> 7)
 #define PRO_TRACK(p) ((p)[PM_TRK] == 1 ? 0 : (p)[PM_TRK] == 2 ? 2 : 1)
 #include JE_SRC(je_pro.c)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */
@@ -171,7 +175,7 @@ static void polymod_preset_x(int16_t *p, uint32_t pi)
     if (pi >= POLYMOD_OWN) {                    /* every value of the panel */
         for (i = 0; i < sizeof P5_ID; i++)
             p[P5_ID[i]] = P5_V[pi - POLYMOD_OWN][i];
-        p[PM_LAW] = 2;                          /* (the original's times: yei_pro_k) */
+        p[PM_LAW] = 3;                          /* (the original's times: yei_pro_k; its filter envelope: PRO_FENV) */
         return;
     }
     for (i = 0; i < 4u; i++)

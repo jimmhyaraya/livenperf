@@ -43,6 +43,10 @@
 #ifndef PRO_EXPK                        /* optional: the filter envelope's DECAY / RELEASE coefficient (Q16), the host's law */
 #define PRO_EXPK(p, id, rel) ENV_EXP[(p)[id] & 127]
 #endif
+#ifndef PRO_FENV                        /* the filter envelope's reach here (e: Q15), on top of the voice's own, the same:
+                                         * 9 octaves in all at 63 */
+#define PRO_FENV(e, p) (((e) * (p)[P_ED_FLT]) >> 7)
+#endif
 #ifndef PRO_WAS
 #define PRO_WAS(t, id) ((t)->p[id])
 #endif
@@ -409,7 +413,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         dw = (pw - pw0) / (int32_t)n;
     }
 
-    c1 = je_cut_glide(&glide, p[PRO_CUT]) + m->cutoff + ((m->envq15 * p[P_ED_FLT]) >> 7) +
+    c1 = je_cut_glide(&glide, p[PRO_CUT]) + m->cutoff + PRO_FENV(m->envq15, p) +
          pro_track(p, je_key16(t, v) - 60 * 16);
     if (eF)                                             /* (the original's FILT ENV to FILTER: 3.5 octaves more at full) */
         c1 += mulq15(m->envq15, amt * 99);
