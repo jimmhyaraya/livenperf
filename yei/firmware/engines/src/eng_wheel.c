@@ -137,6 +137,7 @@ typedef struct {                 /* per part, once per block (wheel_block) */
     int32_t am[2];               /* this block's amplitude, Q15, per rotor */
     int32_t fm[2];               /* this block's pitch offset, Q16 of the increment, per rotor */
     int32_t combo;               /* (LIVEnPERF after 1.2.3) a COMBO registration: WT_COMBO below DRW_CMB_LIM */
+    int32_t law, pcap;           /* (Yei 0.6.5, J-B3) TONE_LAW: one generator; the percussion's capacitor, Q30 */
 } drw_trk_t;
 
 typedef struct {                 /* per voice */
@@ -146,6 +147,8 @@ typedef struct {                 /* per voice */
     int32_t clk;                 /* click envelope, Q15 */
     int32_t nz, hp;              /* click noise state, its high-pass state */
     uint8_t gate, init;
+    uint8_t key, join;           /* (TONE_LAW) map's note + 1; 2, 1: another key on a sounding voice (tone_join) */
+    uint8_t map[DRW_NP];         /* (TONE_LAW) each bar: the bar that plays its tone | its octave + 8 << 4 (tone_map) */
 } drw_vc_t;
 
 static drw_trk_t drw_t[NPART];
@@ -170,6 +173,72 @@ static int wheel_rot_pan(const track_t *t, int32_t *p0, int32_t *p1)
     drw_pan_last[drw_part(t)] = p;
     return on || *p0 != 0;                              /* (rwet eases out and stops under 32) */
 }
+#endif
+
+#if FELUCCA_JUNO
+/* ---- Yei Edition 0.6.5 (GPL-3.0-only): J-B3's sounds marked TONE_LAW, by the original's service manual. One generator of
+ * 91 tones (1 = MIDI 24 .. 91 = MIDI 114) for every key:
+ *   - a bar plays the tempered tone nearest its harmonic (the fifths 2 cents flat, 1 3/5' 14 sharp), and past tone 91 the
+ *     one an octave down, by the KEY: a bend or a vibrato no longer throws a bar an octave
+ *   - the 16' bar's lowest octave (MIDI 36..47) repeats the octave above. Under it (BASS) the pedals' tones: 1..12 are
+ *     complex, odd harmonics (WT_COMBO)
+ *   - a tone is one wheel, whoever plays it: two bars of a key on one tone sound once, as loud as both (and cost one
+ *     partial), and a key takes the phase of the tones the others already sound: octaves add up the same every time
+ *   - the percussion is one envelope for all keys (wheel_block): every note of a rolled chord has it. A capacitor empties
+ *     from the first key (0.38 s fast, 1.55 s slow; the tube's gain taken as its voltage squared) and fills again only with
+ *     all keys up (34 ms); FAST 3.5 dB over SLOW */
+#define TONE_LAW P_FM2_ATK       /* 0: a sound saved before 0.6.5 (sample by sample as it was); 1: the above */
+#define DRW_LAW(t) ((t)->engine == ENGI_TONE && (t)->p[TONE_LAW])
+#define TONE_CAP (1 << 30)
+static const int8_t TONE_OCT[DRW_NP] = {-1, 0, 0, 1, 1, 2, 2, 2, 3};      /* a bar's tone over the 8' one: octaves */
+static const uint8_t TONE_SEM[DRW_NP] = {0, 7, 0, 0, 7, 0, 4, 7, 0};      /* .. and semitones */
+static const uint8_t TONE_DN[DRW_NP] = {0, 1, 0, 2, 1, 3, 6, 4, 5};       /* the bar an octave under it (none: itself) */
+#define TONE_TO(m, k) ((m)[k] & 15u)
+#define TONE_O(m, k) ((int32_t)((m)[k] >> 4) - 8)
+#define TONE_F(note, m, k) ((int32_t)(note) - 23 + 12 * TONE_O(m, k) + TONE_SEM[k])   /* the tone, 1 .. 91 */
+static void tone_map(drw_vc_t *V, uint32_t note)
+{
+    uint32_t k, j;
+    int32_t f, o;
+    V->key = (uint8_t)(note + 1u);
+    for (k = 0; k < DRW_NP; k++) {
+        o = TONE_OCT[k], j = k;
+        f = (int32_t)note - 23 + 12 * o + TONE_SEM[k];
+        if (!k && f < 13)
+            f += 12, o++, j = 2;
+        for (; f < 1; f += 12)
+            o++;
+        for (; f > 91; f -= 12)
+            o--, j = TONE_DN[j];
+        V->map[k] = (uint8_t)(j | (uint32_t)(o + 8) << 4);
+    }
+}
+/* v's phases from the voices that sound the same tones (between two blocks: all at the same instant) */
+static void tone_join(const track_t *t, const voice_t *v, drw_vc_t *V)
+{
+    const drw_vc_t *W = drw_v[drw_part(t)];
+    uint8_t at[92] = {0};
+    uint32_t i, k, f;
+    for (k = 0; k < DRW_NP; k++)
+        if (TONE_TO(V->map, k) == k)
+            at[TONE_F(v->note, V->map, k)] = (uint8_t)(k + 1u);
+    for (i = 0; i < NVOICE; i++, W++) {
+        uint32_t n = t->v[i].note;
+        if (W == V || !t->v[i].active || W->join || t->v[i].fine != v->fine || W->key != n + 1u)   /* (UNISON: detuned) */
+            continue;
+        for (k = 0; k < DRW_NP; k++) {
+            f = (uint32_t)TONE_F(n, W->map, k);
+            if (TONE_TO(W->map, k) == k && at[f]) {
+                V->ph[at[f] - 1u] = W->ph[k];
+                at[f] = 0;
+            }
+        }
+    }
+    for (k = 0; k < DRW_NP; k++)
+        V->ph[k] = V->ph[TONE_TO(V->map, k)];
+}
+#else
+#define DRW_LAW(t) 0
 #endif
 
 /* the bar level 0..8 of partial k: the registration plus SUB / BODY / TOP */
@@ -203,6 +272,27 @@ static void wheel_block(track_t *t)
     T->pk = perc ? (int32_t)(3u + ((perc - 1u) & 1u)) : DRW_NP;   /* 2ND: 4', 3RD: 2 2/3' */
     T->plev = perc == 3u || perc == 4u ? 12000 : 24000;
     T->pdec = perc >= 5u ? 65457u : 65219u;             /* tau 0.6 s / 0.15 s */
+    T->law = DRW_LAW(t);
+#if FELUCCA_JUNO
+    if (T->law) {
+        int32_t held = 0;
+        for (k = 0; k < NVOICE; k++) {
+            const voice_t *v = &t->v[k];
+            drw_vc_t *V = &drw_v[drw_part(t)][k];
+            held |= v->active && v->gate && v->stage != 4u;
+            if (V->join == 1u)
+                tone_join(t, v, V), V->join = 0;
+        }
+        if (perc >= 5u)
+            T->plev = 16040;                            /* SLOW: -3.5 dB */
+        if (held)
+            T->pcap -= ((T->pcap >> 10) * (perc >= 5u ? 491 : 2000)) >> 10;
+        else
+            T->pcap += ((TONE_CAP - T->pcap) >> 15) * 692;
+        k = perc >= 5u ? 65475u : 65411u;               /* (a key let go: its own share goes on down) */
+        T->pdec = (k * k) >> 16;
+    }
+#endif
     T->clk = p[P_E5] * 180;
     if (p[P_E6]) {                                      /* y = 6 / (2 + g) tanh(g x / 2) */
         T->dg = 256 + p[P_E6] * 6;                      /* 1 .. 4 */
@@ -259,6 +349,19 @@ static void wheel_note_on(track_t *t, voice_t *v)
         V->nz = 0x13579BDF + (int32_t)vi;
         V->init = 1;
     }
+#if FELUCCA_JUNO
+    if (DRW_LAW(t)) {
+        uint32_t other = 0;
+        for (k = 0; k < NVOICE; k++)
+            other |= &t->v[k] != v && t->v[k].active;
+        if (other && V->key != v->note + 1u && (v->env || v->env_out))
+            V->join = 2;                                /* sounding: down over a block, the phases, up over the next */
+        tone_map(V, v->note);
+        if (!v->env && !v->env_out)
+            tone_join(t, v, V), V->join = 0;
+        held = 1;                                       /* (its percussion: the part's, wheel_render) */
+    }
+#endif
     V->perc = held ? 0 : 32767;
     V->clk = 32767;
     V->hp = 0;
@@ -276,17 +379,47 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     for (i = 0; i < n; i++)
         acc[i] = 0;
     perc1 = (int32_t)(((uint32_t)V->perc * T->pdec) >> 16);
+#if FELUCCA_JUNO
+    int32_t g[DRW_NP];
+    if (T->law) {
+        if (v->gate)
+            perc1 = mulq15(T->pcap >> 15, T->pcap >> 15);
+        perc1 = clamp(perc1, 0, 32767);
+        if (V->key != v->note + 1u)                     /* (LEGATO: no note-on) */
+            tone_map(V, v->note);
+        for (k = 0; k < DRW_NP; k++)
+            g[k] = 0;
+        for (k = 0; k < DRW_NP && !V->join; k++)
+            g[TONE_TO(V->map, k)] += T->g[k] + ((int32_t)k == T->pk ? mulq15(T->plev, perc1) : 0);
+        V->join = V->join == 2u;
+    }
+#endif
     for (k = 0; k < DRW_NP; k++) {
         uint32_t x = m->inc, inc, ph = V->ph[k];
         int32_t g1 = T->g[k], g0 = V->gp[k], r;
         const int16_t *tb;
-        if ((int32_t)k == T->pk)
-            g1 += mulq15(T->plev, perc1);
-        while (x > DRW_FOLD_LIM[k])                     /* fold back above ~6 kHz */
-            x >>= 1;
-        inc = drw_ratio(k, x);
+#if FELUCCA_JUNO
+        if (T->law) {
+            static const uint32_t SEM[8] = {[4] = 1116352409u, [7] = 2140212599u};   /* 2^(n / 12) - 1, Q32 */
+            int32_t o = TONE_O(V->map, k);
+            x += (uint32_t)(((uint64_t)x * SEM[TONE_SEM[k]]) >> 32);
+            inc = o < 0 ? x >> -o : x << o;
+            g1 = g[k];
+        } else
+#endif
+        {
+            if ((int32_t)k == T->pk)
+                g1 += mulq15(T->plev, perc1);
+            while (x > DRW_FOLD_LIM[k])                 /* fold back above ~6 kHz */
+                x >>= 1;
+            inc = drw_ratio(k, x);
+        }
         r = inc < DRW_XOVER;                            /* 1: the low rotor */
         tb = T->combo && inc < DRW_CMB_LIM ? WT_COMBO : SINE;   /* (LIVEnPERF after 1.2.3: COMBO) */
+#if FELUCCA_JUNO
+        if (T->law)
+            tb = v->note < 36u && TONE_F(v->note, V->map, k) <= 12 ? WT_COMBO : SINE;     /* (the complex tones) */
+#endif
         g1 = mulq15(g1, T->am[r]);
         inc += (uint32_t)((int32_t)(inc >> 16) * T->fm[r]);
         V->gp[k] = g1;

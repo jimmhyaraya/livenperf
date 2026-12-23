@@ -570,6 +570,8 @@ if [ -f build/gen/felucca_tables.h ]; then
     run "Yei Edition: the sounds saved in 0.6.3 sound the same, sample by sample" "$OUT/yei_keep_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_mini_test" tests/yei_mini_test.c -lm
     run "Yei Edition: J-MINI (LADDER) by its original's service manual: the resonance in tune, the waves' heights and widths, the filter's contour, tracking, oscillator 3, free phases" "$OUT/yei_mini_test"
+    $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_b3_test" tests/yei_b3_test.c -lm
+    run "Yei Edition: J-B3 (TONE, engine 17) by the service manual: one generator of 91 tones, its foldback, the complex tones, the percussion's one envelope, the scanner's vibrato" "$OUT/yei_b3_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_c80_test" tests/yei_c80_test.c -lm
     run "Yei Edition: J-C80 (DUAL, engine 16) by the service manual: the sine past the filters, Q 0.5 .. 5, the filters' envelope, velocity and touch, the ring modulator" "$OUT/yei_c80_test"
     $CC -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o "$OUT/yei_obx_test" tests/yei_obx_test.c -lm

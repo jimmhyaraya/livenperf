@@ -164,7 +164,7 @@ static const engine_t *const ENGINES[NENGINES] = {
  * after ui.c apply_preset_to has set the preset and every other sound value to its default; the values are in range
  * (tests/yei_engines_test.c checks them against TP) */
 /* (0.4) J-CZ1's and J-B3's levels (P_LEVEL; 0.6: tools/yei_levels.py writes them, as every synth's) */
-static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {72, 77, 75, 78, 75, 72, 71, 84, 72, 72, 73, 73, 74, 72, 73, 78, 73, 78, 71, 71, 75, 70, 76, 72};
+static const uint8_t TONE_LV[NELEM(TONE_PRESETS)] = {70, 74, 70, 78, 74, 69, 69, 84, 70, 72, 71, 73, 72, 72, 71, 78, 67, 73, 71, 71, 74, 70, 73, 69};
 /* (0.5) J-BEAT's kits (0.6: the same tool; 3 LU under the others, so 4 hits at once stay clean) */
 static const uint8_t DRUM_LV[NELEM(DRUM_PRESETS)] = {73, 73, 80, 71, 81, 71, 78, 76, 73, 75, 79, 77, 74, 72, 80, 73, 73, 73, 71, 77, 77, 76, 75, 76};
 static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
@@ -184,7 +184,7 @@ static void yei_preset_x(int16_t *p, uint32_t e, uint32_t pi)
     }
     if (e == ENGI_TONE) {
         if (pi < NELEM(TONE_LV))
-            p[P_LEVEL] = TONE_LV[pi];
+            p[P_LEVEL] = TONE_LV[pi], tone_preset_x(p, pi);
         return;
     }
     if (e == ENGI_JU8) {                        /* J-8: the rest of the patch (eng_ju8.c JU8_X) */

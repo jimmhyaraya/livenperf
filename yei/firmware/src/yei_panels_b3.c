@@ -20,6 +20,7 @@
 #define YB_COLLFO 0xE677u   /* #e0ccba */
 #define YB_PA 0xFF8C1Eu          /* the synth's pads */
 #define YB_VIB_DEF 2             /* VIB ON with no depth kept */
+#define YB_VIB_V3 3              /* .. a sound marked TONE_LAW (0.6.5): the scanner's V3, +-26 cents */
 #define YB_DRV_DEF 80            /* DRIVE on with no amount kept */
 
 /* pads 8..14 (7..13): the registrations (DRW_REG): FULL GOSPEL BLUES JAZZ ROCK SMOOTH FLUTE */
@@ -55,7 +56,7 @@ static void yb3_press(int p)
         break;
     }
     case 6:                                     /* VIB ON */
-        ypn_switch(t, P_LD_PIT, &yb_vib, YB_VIB_DEF, "VIBRATO ");
+        ypn_switch(t, P_LD_PIT, &yb_vib, t->p[TONE_LAW] ? YB_VIB_V3 : YB_VIB_DEF, "VIBRATO ");
         break;
     case 14:                                    /* CHORUS ON */
         ypn_chorus(t);

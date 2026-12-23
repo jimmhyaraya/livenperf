@@ -61,8 +61,8 @@ int main(void)
             sprintf(m, "%s, ROTARY OFF from the start: in the middle (%.3f)", S[k].n, wid);
             ck(wid < 0.01, m);
             TSEL->p[P_E7] = (int16_t)from;
-            play(8), play(1);
-            w[0] = wid, t[0] = turns, own = step;
+            play(8), own = step, play(1);          /* (as long as the 8 s after it: the wheels' phases drift) */
+            w[0] = wid, t[0] = turns, own = fmax(own, step);
             TSEL->p[P_E7] = 0;
             for (i = 1; i < 9u; i++)
                 play(1), w[i] = wid, t[i] = turns, st = fmax(st, step);

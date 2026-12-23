@@ -1108,6 +1108,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
                                                          * slow vibrato; not in a sound saved before 0.6.4) */
         }
 #endif
+#if FELUCCA_JUNO
+        if (t->engine == ENGI_TONE && p[TONE_LAW] && p[P_LD_PIT]) {   /* J-B3 (0.6.5): as its scanner, 8.8 cents a step (3: V3, */
+            pitch -= (lfo * p[P_LD_PIT] * 3) >> 15;                   /* +-26), smooth (1/16 st, Q8) */
+            lfof = (((lfo * p[P_LD_PIT]) >> 7) * 360) >> 8;
+            pitch += lfof >> 8;
+            lfof = ((lfof & 255) * 948) >> 14;
+        }
+#endif
         m.pitch16 = clamp(pitch, 0, 2047);
         m.inc = pitch_inc(m.pitch16);
         fine = v->fine + tune_fine + bend_fine + lfof + ((gl_fr[ti % NTRK][i] * 237) >> 20);   /* (the glide's: 14.8 = 1/16 st) */

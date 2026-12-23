@@ -4,7 +4,8 @@
  * organ: nine drawbar partials, PERC, CLICK, DRIVE, the rotary speaker) under its own number (ENGI_TONE), so the panel
  * framework gives its sounds their own panel (jr106.c yei_panel_for: one panel an engine) while J-FISA keeps WHEEL with
  * the COMBO registrations. The same render, note-on and block as WHEEL (its per-part state is the part's, whichever of
- * the two plays it); REG here is the 16 tonewheel registrations only (DRW_REG 0..15, not the COMBO ones). Its sounds:
+ * the two plays it); (0.6.5: its sounds marked TONE_LAW play the
+ * original's one generator, eng_wheel.c.) REG here is the 16 tonewheel registrations only (DRW_REG 0..15, not the COMBO ones). Its sounds:
  * Felucca's five tonewheel presets (WHEEL_PRESETS[0..4]) and 18 more, INIT last. */
 static const preset_t TONE_PRESETS[] = {
     /* name, {REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTR}, {A D S R}, fenv, mono, FX(DIST, CHORUS, DELAY, REVERB) */
@@ -23,7 +24,7 @@ static const preset_t TONE_PRESETS[] = {
     {"Reed", {10, 0, 0, 0, 0, 20, 10, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 30)},
     {"String Bars", {11, 0, 0, 0, 0, 10, 0, 1}, {8, 64, 127, 60}, 0, 0, FX(0, 0, 10, 50)},
     {"Bright", {13, 0, 0, 0, 0, 40, 10, 2}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 30)},
-    {"Organ Bass", {14, 0, 0, 0, 0, 30, 0, 0}, {0, 64, 127, 16}, 0, 1, FX(0, 0, 0, 8)},
+    {"Organ Bass", {1, 0, 4, 0, 0, 30, 0, 0}, {0, 64, 127, 16}, 0, 1, FX(0, 0, 0, 8)},
     {"Soft Perc", {5, 0, 0, 0, 3, 30, 0, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 30)},
     {"Slow Perc", {3, 0, 0, 0, 6, 30, 0, 1}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 35)},
     {"Ballad", {3, 0, -1, 0, 0, 10, 0, 1}, {6, 64, 127, 70}, 0, 0, FX(0, 0, 10, 60)},
@@ -53,3 +54,12 @@ static const engine_t ENG_TONE = {
     .knob = {P_E0, P_E4, P_E6, P_E7},
     .block = wheel_block,
 };
+/* the rest of preset pi (engines.c yei_preset_x). 0.6.5: the original's laws (eng_wheel.c TONE_LAW); the LFO at the
+ * vibrato scanner's speed (6.87 Hz: 7.0), for VIB ON and TREMOLO */
+static void tone_preset_x(int16_t *p, uint32_t pi)
+{
+    p[TONE_LAW] = 1;
+    p[P_LRATE] = 94;
+    if (pi == 15u)                                      /* Organ Bass: the pedals, an octave under the keys (8' 4' there: */
+        p[P_TRANS] = -12;                               /* what 16' 8' were), its lowest octave the complex tones */
+}
