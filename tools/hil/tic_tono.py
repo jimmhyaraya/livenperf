@@ -4,12 +4,14 @@
 
   tic_tono.py --jim-dijo-si [--preset "9:TINE EP"] [--tono 0,-20,-40,-63]     por el audio USB
   tic_tono.py --emulador livenperf.wasm ...                                  la referencia digital
-SUENA y cambia el sonido vivo; no guarda audio, solo escribe cifras. Un salto es aislado si pasa 8 veces a todo lo que hay de
+SUENA y cambia el sonido vivo; no guarda audio (con --graba CARPETA, un WAV por caso), solo escribe cifras. Un salto es aislado si pasa 8 veces a todo lo que hay de
 1 a 15 ms antes y despues. dBFS del salto de una muestra a la otra; "ninguno" si no hay sobre 2 pasos de 16 bits.
 Cola: cuanto dura sin llegar a 0 cuando ya no pasa de 2 pasos (-84 dBFS), y ahi el tono mas fuerte entre 250 Hz y 8 kHz. Es para
 comparar dos versiones: un filtro que deja un pitido alarga esa cola y le pone su frecuencia de corte (QA, 956abb94: DRY PLUCK
 con TONE -40, 1.470 Hz a -98 dBFS). En --preset el motor se puede omitir: VELVET PAD."""
 import argparse
+import os
+import wave
 
 import numpy as np
 
@@ -51,7 +53,10 @@ def main():
     a.add_argument("--port")
     a.add_argument("--preset", default="14:DRY PLUCK,9:TINE EP,22:ANTHEM")
     a.add_argument("--tono", default="0,-20,-40,-63")
+    a.add_argument("--graba", metavar="CARPETA")
     o = a.parse_args()
+    if o.graba:
+        os.makedirs(o.graba, exist_ok=True)
     if not o.emulador and not o.jim_dijo_si:
         raise SystemExit("va a sonar: falta --jim-dijo-si")
     t = EmuTarget(o.emulador) if o.emulador else FM1Target(o.port)
@@ -85,6 +90,12 @@ def main():
                 if r is None:
                     raise SystemExit("sin audio USB")
                 r = np.asarray(r)
+                if o.graba:
+                    with wave.open(os.path.join(o.graba, "%s_%d.wav" % (n.replace(" ", "-"), tono)), "wb") as f:
+                        f.setnchannels(2)
+                        f.setsampwidth(2)
+                        f.setframerate(FS)
+                        f.writeframes(np.ascontiguousarray(r).astype("<i2").tobytes())
                 s = [salto(r[:, c]) for c in (0, 1)]
                 s = max((x for x in s if x), key=lambda x: x[1], default=None)
                 fin = np.abs(r[-8820:]).max()
