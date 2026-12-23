@@ -178,5 +178,27 @@ int main(void)
         }
     sprintf(s, "MUTE in the tail and off again: the largest step %ld, the tail left %ld", (long)worst, (long)wt);
     check(worst <= 6 && !wt, s);
+    /* (Jim on the FM-1) J-106's RAIN PLUCK, four keys held until it has died: what is left under it, through the whole mix.
+     * Its chorus left a hiss there: a mean square of 308 at this level, 6 now */
+    {
+        static int32_t o[2u * CTL];
+        track_t *t = TSEL;
+        uint64_t e = 0;
+        uint32_t n = 0;
+        for (i = 0; i < ENG_DCO.npresets && strcmp(ENG_DCO.presets[i].name, "RAIN PLUCK"); i++)
+            ;
+        host_preset(t, ENGI_DCO, i < ENG_DCO.npresets ? i : 0u);
+        for (i = 0; i < 400u; i++)
+            mix_block(o, CTL);
+        trk_note_on(t, 48, 100), trk_note_on(t, 55, 100), trk_note_on(t, 60, 100), trk_note_on(t, 64, 100);
+        for (i = 0; i < 2400u; i++) {
+            mix_block(o, CTL);
+            for (k = 0; i >= 1900u && k < CTL; k++)
+                e += (uint64_t)((int64_t)o[2u * k] * o[2u * k]), n++;
+        }
+        trk_note_off(t, 48), trk_note_off(t, 55), trk_note_off(t, 60), trk_note_off(t, 64);
+        sprintf(s, "RAIN PLUCK held until it has died: the mean square left under it %lu (64 at most: 8 rms)", (unsigned long)(e / n));
+        check(e / n <= 64u, s);
+    }
     return fails;
 }
