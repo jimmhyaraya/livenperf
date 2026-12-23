@@ -90,7 +90,7 @@
 static const uint16_t DRW_LV[9] = {0, 2920, 4125, 5827, 8231, 11627, 16423, 23198, 32767};
 
 /* the 16 registrations (and COMBO's 8), one digit (4 bits) per bar: 16' 5 1/3' 8' 4' 2 2/3' 2' 1 3/5' 1 1/3' 1' */
-static const char *const N_DRW_REG[] = {"FLUTE", "MELLOW", "HOLLOW", "SMOOTH", "3 BARS", "BLUES", "GOSPEL", "ROCK",
+static const char *const N_DRW_REG[] = {"FLUTE", "MELLOW", "HOLLOW", "SMOOTH", "888", "BLUES", "GOSPEL", "ROCK",
                                         "TOPS", "CLARNT", "REED", "STRING", "CHAPEL", "BRIGHT", "BASS", "FULL",
                                         "FLUTE", "8 4 2", "STRING", "REED", "FULL", "BASS", "MIX", "SOFT"};
 #define DRW_R(a, b, c, d, e, f, g, h, i) {a << 4 | b, c << 4 | d, e << 4 | f, g << 4 | h, i << 4}

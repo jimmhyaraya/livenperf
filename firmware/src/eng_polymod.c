@@ -31,9 +31,9 @@
 #endif
 
 static const char *const N_PM_WA[] = {"SAW", "PLS", "SAWS", "PLSS"};
-static const char *const N_PM_WB[] = {"SAW", "TRI", "PLS", "LOW"};
+static const char *const N_PM_WB[] = {"SAW", "TRI", "PLS", "LOFRQ"};
 static const char *const N_PM_RT[] = {"E>A", "B>A", "E>PW", "B>PW", "B>FL", "ALL"};
-static const char *const N_PM_TK[] = {"OFF", "HALF", "FULL"};
+static const char *const N_PM_TK[] = {"OFF", "1/2", "1/1"};
 
 static const preset_t POLYMOD_PRESETS[] = {
     /* name, {WAVA, WAVB, TUNB, MIXB, PMOD, ROUT, CUT, RES}, {A D S R}, fenv, mono. (2.6) The J Edition's, by its table;

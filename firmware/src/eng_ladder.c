@@ -34,7 +34,7 @@ static int32_t mini_accent(const track_t *t, const voice_t *v, int32_t e)
 
 static const char *const N_MINI_O3[] = {"SAW-12", "TRI-12", "SQR-12", "PLS-12", "SAW", "TRI", "SQR", "PLS",
                                         "SAW+7", "TRI+7", "SQR+7", "PLS+7", "SAW+12", "TRI+12", "SQR+12", "PLS+12"};
-static const char *const N_MINI_TRK[] = {"OFF", "1/3", "2/3", "FULL"};
+static const char *const N_MINI_TRK[] = {"OFF", "1/3", "2/3", "1/1"};
 enum { LADDER_NX = 11 };                 /* how many P_X it has */
 static const param_desc_t MINI_X[LADDER_NX] = {
     {"WAV3", F_ENUM, 0, 15, 0, N_MINI_O3, 0},

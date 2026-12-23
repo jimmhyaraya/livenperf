@@ -94,7 +94,7 @@ static const int8_t PHASE_X[NELEM(PHASE_PRESETS)][PHASE_NX] = {
 
 #define DP(l, f, a, b, d) {l, f, a, b, d, 0, 0}
 static const param_desc_t PHASE_XEDIT[PHASE_NX] = {
-    {"WAVE", F_ENUM, 0, 8, 0, N_CZ_L2W, 0}, DP("PITCH", F_SEMI, 0, 48, 0), DP("LEVEL", F_PCT, 0, 127, 127), DP("KEY", F_INT, 0, 9, 0),
+    {"WAVE", F_ENUM, 0, 8, 0, N_CZ_L2W, 0}, DP("PITCH", F_SEMI, 0, 48, 0), DP("LEVEL", F_PCT, 0, 127, 127), DP("TRK", F_INT, 0, 9, 0),
     {0}, {0}, {0}, {0},
     DP("ATK", F_TIME, 0, 127, 0), DP("DEC", F_TIME, 0, 127, 0), DP("SUS", F_PCT, 0, 127, 127), DP("REL", F_TIME, 0, 127, 0),
     DP("ENV=VOL", F_PCT, 0, 127, 127), DP("L1 DCW", F_PCT, 0, 127, 127), DP("L1 LVL", F_PCT, 0, 127, 127),
