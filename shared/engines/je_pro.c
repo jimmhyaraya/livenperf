@@ -32,6 +32,7 @@
  *               PRO_WMORE bit 0 A's other wave too, bits 1 .. 3 B's SAW, TRI, PLS added to its own
  *               PRO_PWB -64 .. 63 B's pulse width (0: the square); PRO_WMORE bit 4: B's width moves with A's (the
  *               LFO on both, the original's WHEEL MOD to PW A and PW B)
+ *               PRO_FINEB 0 .. 127 B's FINE, up to a semitone above
  *               PRO_PMDST 0: PRO_ROUT's routes; else POLY MOD as the original has it, bit 0 FREQ A, 1 PW A, 2 FILTER:
  *               PRO_PMOD is the filter envelope's amount and PRO_PMB oscillator B's, both to every destination lit
  * It gives pro_note_on, pro_fenv (engine_t.fenv: Q15), pro_amp (engine_t.amp) and pro_render. */
@@ -339,6 +340,10 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         ib = pitch_inc((uint32_t)clamp(m->pitch16 + p[PRO_TUNB] * 16, 0, 2047));
         if (m->fine)
             ib += (uint32_t)((int32_t)(ib >> 12) * m->fine);
+#ifdef PRO_MORE
+        if (p[PRO_FINEB])                               /* B's FINE: up to a semitone above (1/127 of it a step) */
+            ib += (uint32_t)((int32_t)(ib >> 12) * (clamp(p[PRO_FINEB], 0, 127) * 244 / 127));
+#endif
     }
     /* the envelope on A's pitch: 1306 x - 538 x^2 sixteenths of a semitone (768 at the top) */
     if (eA && amt) {
