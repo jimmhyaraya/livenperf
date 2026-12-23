@@ -134,7 +134,7 @@ L['en'] = dict(
     top=('<a class="on" href="./">English</a><a href="es/">Español</a><a href="quick-start-yei-en.pdf">PDF (B/W print)</a>'
          '<a href="../manual/">Manual</a><a href="../cheat/">Control sheets</a><a href="../">Yei Edition</a>'),
     img='img/', h1='LIVEnPERF Yei Edition · Quick start',
-    sub='Eleven synths in one firmware for the M-VAVE SMK-37 Pro and Elite (only these two keyboards). Version 0.6.7, a beta. 0.6.6 was measured on a real SMK-37 Elite (every preset with eight-note chords, no note lost, at most 73 % of the processor); not yet tried on an SMK-37 Pro.',
+    sub='Eleven synths in one firmware for the M-VAVE SMK-37 Pro and Elite (only these two keyboards). Version 0.6.7, a beta. 0.6.6 was measured on a real SMK-37 Elite (every preset with eight-note chords, no note lost, at most 73 % of the processor); not yet tried on an SMK-37 Pro. <b>Coming from 0.3?</b> Before you update, set SCREEN OFF to NEVER (MENU → DISPLAY in 0.3) and LEDS as you like them: this version keeps both and cannot change them.',
     what='What it is',
     what_p='The Yei Edition turns the keyboard into eleven synths. Switch it on and play: there is nothing to program first. '
            'Each synth has its own list of presets, 600 in all.',
@@ -225,7 +225,7 @@ L['es'] = dict(
     top=('<a href="../">English</a><a class="on" href="./">Español</a><a href="../quick-start-yei-es.pdf">PDF (impresión B/N)</a>'
          '<a href="../../manual/es/">Manual</a><a href="../../cheat/">Láminas de controles</a><a href="../../?lang=es">Yei Edition</a>'),
     img='../img/', h1='LIVEnPERF Yei Edition · Guía rápida',
-    sub='Once sintetizadores en un firmware para el M-VAVE SMK-37 Pro y Elite. Versión 0.6.7, beta. La 0.6.6 se midió en un SMK-37 Elite real (todos los presets con acordes de ocho notas, ninguna nota perdida, a lo más 73 % del procesador); todavía no se ha probado en un SMK-37 Pro.',
+    sub='Once sintetizadores para el M-VAVE SMK-37 Pro y Elite. Versión 0.6.7, beta. La 0.6.6 se midió en un SMK-37 Elite real (acordes de 8 notas, ninguna perdida, máx. 73 % del procesador); sin probar en un Pro. <b>¿Vienes de la 0.3?</b> Antes de actualizar, pon SCREEN OFF en NEVER y ajusta LEDS: después no se pueden cambiar.',
     what='Qué es',
     what_p='La Yei Edition convierte el teclado en once sintetizadores. Lo enciendes y tocas: no hay nada que programar antes. '
            'Cada sinte tiene su propia lista de presets, 600 en total.',
