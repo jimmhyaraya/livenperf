@@ -435,25 +435,25 @@ static void lg_fit(char *h, int room)
 static void lg_controls(const char *title, const char *const *rows, int n)
 {
     static const char *const LG_GUIDE[] = {        /* (UX) a Launchkey's quick start.. */
-        "SELECT", "the preset \xC2\xB7 lists: the rows", "SAVE", "on STAGE: bank presets, banks, all presets",
-        "<  >", "the bank \xC2\xB7 in lists: the tabs \xC2\xB7 else: the pages", "HOME", "back (held 3 s: SHOW / REH)",
+        "SELECT", "the preset \xC2\xB7 lists: the rows", "SAVE", "STAGE: bank presets \xC2\xB7 else down (held: store)",
+        "BANK", "the bank, from any screen", "PAGE", "the pages \xC2\xB7 lists: the tabs", "HOME", "back (held 3 s: SHOW / REH)",
         "K5-K8", "the four values on screen", "K3  K4", "the preset's volume \xC2\xB7 the drums' volume",
         "EDIT", "the preset, as SEL ENV LFO ARP FX \xC2\xB7 again: next page", "SEQ", "the drums \xC2\xB7 again: next page",
-        "PLAY  REC", "play, stop \xC2\xB7 tap the tempo", "SAVE held", "store the bank \xC2\xB7 on a preset's page: the preset",
+        "PLAY  REC", "play, stop \xC2\xB7 tap the tempo",
         "", "ANY BUTTON OR KNOB: START"};
     static const char *const LG_HELPK[] = {        /* ..and its help */
         "K1-K4", "master \xC2\xB7 select \xC2\xB7 preset volume \xC2\xB7 drums volume", "K5-K8", "the four values on screen",
-        "SELECT", "STAGE, SHOW: the preset \xC2\xB7 lists: the rows", "<  >", "the bank \xC2\xB7 lists: the tabs \xC2\xB7 else: the pages",
+        "BANK", "the bank, from any screen", "PAGE", "the pages \xC2\xB7 lists: the tabs",
         "EDIT", "the preset, as SEL ENV LFO ARP FX \xC2\xB7 again: next page", "SEQ", "the drums \xC2\xB7 again: next page",
-        "GLO", "the unit's settings \xC2\xB7 again: next page", "SAVE", "STAGE: bank presets \xC2\xB7 else down (held: store)",
+        "GLO", "on the screen, or EDIT held + FX: the settings", "SAVE", "STAGE: bank presets \xC2\xB7 else down (held: store)",
         "HOME", "back (held 3 s: SHOW / REH)", "PLAY  REC  PADS", "play, stop \xC2\xB7 tap the tempo \xC2\xB7 what the pads do",
-        "IN SHOW", "EDIT GLO: bank \xC2\xB7 FX: PUNCH \xC2\xB7 SEL: DROP \xC2\xB7 ARP: LATCH"};
+        "IN SHOW", "FX: PUNCH \xC2\xB7 ENV: DROP \xC2\xB7 ARP: LATCH"};
     int tw, i, nw = 0, per = 11, two, w, lk = lnp_i18n_ctl == 2u;
     if (lk)                                        /* (the title says which of the two the caller shows) */
         rows = lg_eq(title, "LIVEnPERF QUICK START") ? LG_GUIDE : LG_HELPK, n = 11;
     two = n > per, w = two ? 226 : 460;
     for (i = 0; lk && i < n; i++)
-        if (!lg_eq(rows[2 * i], "SAVE held") && !lg_eq(rows[2 * i], "IN SHOW"))
+        if (!lg_eq(rows[2 * i], "IN SHOW"))
             (void)VR(rows[2 * i]);                 /* (SAVE, EDIT: printed on the label, not words) */
 #ifndef LG_LOG
     if (!lg_lang && !lk) {

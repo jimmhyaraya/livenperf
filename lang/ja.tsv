@@ -618,7 +618,7 @@ DRUMS VOL	ドラム音量
 HOME: back	{HOME}: 戻る	
 RETURN: OUT  DATA PUSH: STORE	{RETURN}: 戻る  {DATA PUSH}: 保存	?
 IN SHOW	SHOW中	
-the bank · in lists: the tabs · else: the pages	バンク · リスト: タブ · 他: ページ	?
+the bank, from any screen	バンク、どの画面からも	?
 the four values on screen	画面の4つの値	?
 the preset's volume · the drums' volume	プリセット音量 · ドラム音量	?
 the preset, as SEL ENV LFO ARP FX · again: next page	プリセット: {SEL} {ENV} {LFO} {ARP} {FX} · もう一度: 次のページ	?
@@ -627,10 +627,10 @@ play, stop · tap the tempo	再生、停止 · テンポをタップ	?
 store the bank · on a preset's page: the preset	バンクを保存 · プリセットのページ: プリセットを保存	?
 master · select · preset volume · drums volume	マスター · 選択 · プリセット音量 · ドラム音量	?
 STAGE, SHOW: the preset · lists: the rows	STAGE、SHOW: プリセット · リスト: 行	?
-the bank · lists: the tabs · else: the pages	バンク · リスト: タブ · 他: ページ	?
-the unit's settings · again: next page	本体の設定 · もう一度: 次のページ	?
+the pages · lists: the tabs	ページ · リスト: タブ	?
+on the screen, or EDIT held + FX: the settings	画面で、または {EDIT} 長押し + {FX}: 設定	?
 play, stop · tap the tempo · what the pads do	再生、停止 · テンポをタップ · パッドの機能	?
-EDIT GLO: bank · FX: PUNCH · SEL: DROP · ARP: LATCH	{EDIT} {GLO}: バンク · {FX}: PUNCH · {SEL}: DROP · {ARP}: LATCH	?
+FX: PUNCH · ENV: DROP · ARP: LATCH	{FX}: PUNCH · {ENV}: DROP · {ARP}: LATCH	?
 HELP	ヘルプ	
 SAVE held	{SAVE} 長押し	
 RECORD SAMPLE	サンプル録音	

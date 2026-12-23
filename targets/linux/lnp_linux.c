@@ -1148,7 +1148,7 @@ static int midi_in_left;                             /* short messages this poll
  * 16 changes hands), never lets go itself (Auditor, 21-dic). This flow only */
 static int in_c = -1, in_p = -1;                     /* the ALSA port of the message in hand (-1: a script's) */
 static struct { int16_t c, p; uint8_t dn; } hn[16][128], hs[16], hb[16];   /* notes, sustain (CC 64), the pitch wheel off its centre */
-static uint8_t h16[128];                             /* channel 16's buttons (CC 23, 90-92, 102-115) */
+static uint8_t h16[128];                             /* channel 16's buttons (CC 23, 90-92, 98-99, 102-115) */
 static void held_note(const uint8_t *m, int n)
 {
     int st = m[0] & 0xF0, ch = m[0] & 15, on;
@@ -1161,7 +1161,7 @@ static void held_note(const uint8_t *m, int n)
         hs[ch].c = (int16_t)in_c, hs[ch].p = (int16_t)in_p, hs[ch].dn = m[2] >= 64;
     else if (st == 0xE0)
         hb[ch].c = (int16_t)in_c, hb[ch].p = (int16_t)in_p, hb[ch].dn = m[1] || m[2] != 64;
-    if (st == 0xB0 && ch == 15 && (m[1] == 23 || (m[1] >= 90 && m[1] <= 92) || (m[1] >= 102 && m[1] <= 115)))
+    if (st == 0xB0 && ch == 15 && (m[1] == 23 || (m[1] >= 90 && m[1] <= 92) || m[1] == 98 || m[1] == 99 || (m[1] >= 102 && m[1] <= 115)))
         h16[m[1]] = (uint8_t)on;
 }
 static void midi_in_bytes(const uint8_t *m, int n);

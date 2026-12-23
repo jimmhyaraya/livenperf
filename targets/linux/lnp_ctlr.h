@@ -26,7 +26,10 @@ enum { CB_FX, CB_SEL, CB_ENV, CB_LFO, CB_EDIT, CB_GLO, CB_HOME, CB_SAVE, CB_ARP,
 enum { CC_PAGES = 86, CC_LEVELS = 87, CC_ALGO = 88, CC_MASTER = 89, CC_PREV = 90, CC_NEXT = 91, CC_PADMODE = 92,
        CC_LEFT2 = 93, CC_LEFT3, CC_LEFT4, CC_LEFT7,   /* a translated one's second, third, fourth and seventh knob
                                                             * (livenperf.c v_left: choose, the two volumes, KNOB 3 or the tempo) */
+       CC_DO, CC_ARPSEL, CC_ENVLFO,                       /* ... and its buttons' (livenperf.c v_fn): CC_DO's value a
+                                                           * CD_*, once, as pressed; ARP and SEL, ENV and LFO on one */
        CC_KNOB1 = 116, CC_KNOB2, CC_KNOB3, CC_KNOB4, CC_FADER1 = 41, CC_PEDAL = 23, CC_BTN0 = 102, CTLR_PAD0 = 36 };
+enum { CD_BANKP = 1, CD_BANKN, CD_PAGEP, CD_PAGEN, CD_PADSP, CD_PADSN, CD_STOP, CD_GLO };   /* (livenperf.c V_CD_*) */
 enum { CTLR_KEYS = 0, CTLR_CTL = 1, CTLR_NROLE };         /* a device's MIDI ports: the keys', and the lights' and controls' */
 
 /* one rule of a profile's input: a message (role, status, channel, number) and what it is */
@@ -53,6 +56,14 @@ typedef struct { uint8_t lvl, id, layer; } ctlr_led;      /* the light of a cont
                                                            * the CC of the device's button (0..127; its light's too), or
                                                            * CTLR_LPAD + a pad that is that button; and its layer */
 #define CTLR_LPAD 128
+/* a button by what it does (a profile whose buttons change with the screen: map): one line each, and that is all there is
+ * to change. num: its CC, its light's too; reh, show: what it does in rehearsal and in SHOW; edit: with the EDIT button
+ * held, 0 the same. A CF_*: the light follows it (CF_NONE: dark). Let go, it ends what its press began */
+enum { CF_NONE, CF_FX, CF_SEL, CF_ENV, CF_LFO, CF_EDIT, CF_GLO, CF_HOME, CF_SAVE, CF_ARP, CF_SEQ, CF_PLAY, CF_REC, CF_OCTDN,
+       CF_OCTUP,                                          /* CB_* + 1: the contract's button, held as it is */
+       CF_ARPSEL, CF_ENVLFO, CF_DO, CF_BANKP = CF_DO + CD_BANKP, CF_BANKN, CF_PAGEP, CF_PAGEN, CF_PADSP, CF_PADSN, CF_STOP,
+       CF_GLOBAL };                                       /* (GLO opened, not its button: from EDIT held) */
+typedef struct { uint8_t num, reh, show, edit; } ctlr_btn;
 typedef struct { uint8_t a, b, arg; } ctlr_pair;    /* two buttons (their CC) together: a tap of the contract CC arg */
 #define CTLR_RED 0x10                                     /* with a level: PLAY while recording */
 typedef struct ctlr ctlr;
@@ -69,6 +80,7 @@ typedef struct {
     const ctlr_in *in; int nin;
     const ctlr_led *led; int nled;
     const ctlr_pair *pair; int npair;
+    const ctlr_btn *map; int nmap;                        /* its buttons, before the table in (at most 24) */
     void (*open)(ctlr *), (*close)(ctlr *);               /* enter and leave the mode where the host has the lights */
     void (*pad)(ctlr *, int pad, int r, int g, int b);    /* 0..127 each; pad 0..npad-1 */
     void (*button)(ctlr *, int id, int lvl);              /* 0 off, 1 glow, 2 mid, 3 lit (blinking comes as 0 and 3); + CTLR_RED */
@@ -92,6 +104,7 @@ struct ctlr {
     uint8_t ped, ped_dn;                                  /* the pedal (CC 64 on its keys' port): ped 0 the SMK's (the next
                                                            * bank), 1 the sustain (kept by ctlr_open); ped_dn: down, as 1 the bank's, 2 the sustain */
     uint8_t held[256];                                    /* by rule: down */
+    uint8_t mdn[24], mon[24];                             /* by line of the map: down, and the CF_* its press began */
     uint32_t btn_dn;                                      /* the contract's buttons down */
     struct { uint8_t num, on; uint32_t t; } wait[4];      /* a pair's button: on 1 pressed, not told yet; 2 eaten by the
                                                            * pair till let go; 3 told, its release at t */
@@ -127,6 +140,46 @@ static inline void ctlr_hello(ctlr *c)
 }
 
 /* ---- in: the device's messages ---- */
+static inline void ctlr_do(ctlr *c, int f, int dn)        /* a CF_* */
+{
+    if (f > CF_NONE && f <= CF_OCTUP) {
+        c->btn_dn = dn ? c->btn_dn | 1u << (f - 1) : c->btn_dn & ~(1u << (f - 1));
+        ctlr_cc(c, CC_BTN0 + f - 1, dn ? 127 : 0);
+    } else if (f == CF_ARPSEL || f == CF_ENVLFO)
+        ctlr_cc(c, f == CF_ARPSEL ? CC_ARPSEL : CC_ENVLFO, dn ? 127 : 0);
+    else if (f > CF_DO && dn)
+        ctlr_cc(c, CC_DO, f - CF_DO);
+}
+static inline int ctlr_map(ctlr *c, int num, int dn)      /* 1: a button of the map */
+{
+    int i;
+    for (i = 0; i < c->p->nmap; i++) {
+        const ctlr_btn *b = &c->p->map[i];
+        if (b->num != num)
+            continue;
+        if (dn && !c->mdn[i]) {
+            c->mon[i] = c->st[2] ? b->show : b->edit && ((c->btn_dn >> CB_EDIT) & 1u) ? b->edit : b->reh;
+            c->mdn[i] = 1;
+            ctlr_do(c, c->mon[i], 1);
+        } else if (!dn && c->mdn[i])
+            c->mdn[i] = 0, ctlr_do(c, c->mon[i], 0);
+        return 1;
+    }
+    return 0;
+}
+static inline int ctlr_map_lvl(const ctlr *c, int i, int blink)   /* its light, 0..3 */
+{
+    int f = c->st[2] ? c->p->map[i].show : c->p->map[i].reh, a, b = 0;
+    if (!c->hosted || f == CF_NONE || ((f == CF_PAGEP || f == CF_PAGEN) && !strcmp(c->txt[2], "STAGE")))
+        return 0;                                         /* (nothing to do there: STAGE has no pages) */
+    if (c->mdn[i] && c->mon[i])
+        return 3;
+    a = f <= CF_OCTUP ? c->lvl[f - 1] : f == CF_ARPSEL ? c->lvl[CB_ARP] : f == CF_ENVLFO ? c->lvl[CB_ENV] : 1;
+    b = f == CF_ARPSEL ? c->lvl[CB_SEL] : f == CF_ENVLFO ? c->lvl[CB_LFO] : 0;
+    a = b > a ? b : a;
+    a = a == 4 ? (blink ? 3 : 0) : a;
+    return a < 1 ? 1 : a;                                 /* (its label is read by its light: never dark) */
+}
 static inline int ctlr_layer(const ctlr *c, int l)
 {
     return l == CL_ANY || (l == CL_NOGRID ? strcmp(c->txt[2], "GRID") != 0 : l == CL_EDIT ? (int)(c->btn_dn >> CB_EDIT & 1u)
@@ -268,6 +321,8 @@ static inline void ctlr_dev_in(ctlr *c, int role, const uint8_t *b, int n)
     st = b[0] & 0xF0, ch = b[0] & 15, v = n > 2 ? b[2] : 0;
     if (n < 3 && st != 0xC0 && st != 0xD0)
         return;
+    if (role == CTLR_CTL && st == 0xB0 && ch == 0 && ctlr_map(c, b[1], v > 0))
+        return;
     if (role == CTLR_CTL && st == 0xB0 && ch == 0 && ctlr_wait(c, b[1], v > 0))
         return;
     if (role == CTLR_CTL && v > 0 && (st == 0xB0 || st == 0x90))
@@ -366,6 +421,8 @@ static inline void ctlr_lines(const ctlr *c, char l[3][21])
         memcpy(l[1], c->txt[3], 21);
         if ((int)strlen(l[1]) > low)
             ctlr_split(l[1], l[2], c->txt[3], low);
+        if (!strncmp(l[2], "AGAIN TO", 8) && !l[2][8 + (l[2][8] == ' ')])
+            strcpy(l[2], "AGAIN TO GO");               /* (NOT SAVED: the contract's 20 letters cut it) */
     } else if (c->st[2]) {
         snprintf(b, sizeof b, "SHOW %u", (unsigned)c->st[0] << 7 | c->st[1]);
         memcpy(l[0], b, 20);
@@ -443,6 +500,13 @@ static inline void ctlr_tick(ctlr *c, uint32_t ms)        /* the main loop's, ab
         if (c->paint || v != c->s_led[d->id])
             c->s_led[d->id] = (int8_t)v, p->button(c, d->id, v);
     }
+    for (i = 0; p->button && i < p->nmap; i++) {
+        int v = ctlr_map_lvl(c, i, blink), id = p->map[i].num;
+        if ((c->st[2] ? p->map[i].show : p->map[i].reh) == CF_PLAY && c->lvl[CTLR_PLAY_RED])
+            v |= CTLR_RED;
+        if (c->paint || v != c->s_led[id])
+            c->s_led[id] = (int8_t)v, p->button(c, id, v);
+    }
     if (p->text) {
         ctlr_lines(c, l);
         if (c->paint || memcmp(l, c->s_line, sizeof l))
@@ -472,6 +536,9 @@ static inline void ctlr_close(ctlr *c, int unplugged)     /* unplugged: nothing 
     for (i = 0; !c->p->native && i < c->p->nin; i++)
         if (c->held[i])
             ctlr_rule(c, i, 0x80, 0);                     /* (nothing stays held in the firmware) */
+    for (i = 0; i < c->p->nmap; i++)
+        if (c->mdn[i])
+            c->mdn[i] = 0, ctlr_do(c, c->mon[i], 0);
     if (c->ped_dn == 1)
         ctlr_cc(c, CC_PEDAL, 0);
     c->ped_dn = 0;                                        /* (the sustain: lnp-host's held_gone) */

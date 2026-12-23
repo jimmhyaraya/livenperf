@@ -163,28 +163,32 @@ static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
     LK_P(12, 48, 100), LK_P(13, 49, 101), LK_P(14, 50, 102), LK_P(15, 51, 103), \
     { CTLR_CTL, 0xB0, 6, 0x3F, CI_SHIFT, 0, CL_ANY }
 
-/* What each button is: UX's map (reparto-funciones-launchkey-es.xlsx, 21-dic). The words printed on
- * the keyboard are others: labels. EDIT and < (the Mini: EDIT and HOME) is EDIT + OCT-, back to the saved preset (the
- * octave buttons never reach the host): UX's proposal.
- * The 37 (25, 49, 61, 88 alike): 16 buttons, all of them a light [B] */
+/* WHAT EACH BUTTON OF THE 37 DOES (25, 49, 61, 88 alike): one line a button, nothing else to change (Jim, 23-dic-2026: a
+ * starting point, he will change it as he plays). UX's map: mapa-botones-launchkey-es.xlsx, its lines these. Each pair of
+ * arrows moves what is beside it: Track the bank, the knobs' the page, the pads' their mode. GLO is the screen's; EDIT
+ * held and FX, if the screen does not answer. The words printed on the keyboard are others: stickers.
+ * Not here: Shift, Settings, Scale, Chord Map, Arp, Fixed Chord and the octave, the keyboard's own */
+static const ctlr_btn lk37_map[] = {
+    /* its CC   in rehearsal  in SHOW    EDIT held   printed on it */
+    { 0x4A,     CF_SAVE,      CF_NONE,   0 },         /* Capture MIDI */
+    { 0x4D,     CF_HOME,      CF_HOME,   CF_OCTDN },  /* Undo; EDIT + OCT-: the preset as it was saved */
+    { 0x67,     CF_BANKP,     CF_BANKP,  0 },         /* Track < */
+    { 0x66,     CF_BANKN,     CF_BANKN,  0 },         /* Track > */
+    { 0x33,     CF_PAGEP,     CF_NONE,   0 },         /* up, by the knobs */
+    { 0x34,     CF_PAGEN,     CF_NONE,   0 },         /* down, by the knobs */
+    { 0x6A,     CF_PADSP,     CF_PADSP,  0 },         /* up, by the pads */
+    { 0x6B,     CF_PADSN,     CF_PADSN,  0 },         /* down, by the pads */
+    { 0x68,     CF_EDIT,      CF_NONE,   0 },         /* > */
+    { 0x69,     CF_FX,        CF_FX,     CF_GLOBAL }, /* Function; in SHOW: PUNCH while held */
+    { 0x4B,     CF_ARPSEL,    CF_ARP,    0 },         /* Quantise; in SHOW: LATCH */
+    { 0x4C,     CF_ENVLFO,    CF_SEL,    0 },         /* Metronome; in SHOW: SEL is DROP while held */
+    { 0x74,     CF_STOP,      CF_STOP,   0 },         /* Stop */
+    { 0x76,     CF_SEQ,       CF_SEQ,    0 },         /* Loop; in SHOW: the drums muted */
+    { 0x73,     CF_PLAY,      CF_PLAY,   0 },         /* Play */
+    { 0x75,     CF_REC,       CF_REC,    0 } };       /* Record: TAP; on GRID, record */
 static const ctlr_in lk37_in[] = {
-    LK_B(0x33, CB_HOME, CL_ANY), LK_B(0x34, CB_SAVE, CL_ANY),   /* up, down beside the knobs */
-    LK_B(0x73, CB_PLAY, CL_ANY), LK_B(0x75, CB_REC, CL_ANY),    /* Play, Record */
-    LK_B(0x6A, CB_EDIT, CL_ANY), LK_B(0x6B, CB_GLO, CL_ANY),    /* up, down beside the pads */
-    LK_B(0x76, CB_SEQ, CL_ANY), LK_B(0x68, CB_ARP, CL_ANY),     /* Loop; > beside the pads */
-    LK_B(0x4A, CB_FX, CL_ANY), LK_B(0x4D, CB_SEL, CL_ANY),      /* Capture, Undo */
-    LK_B(0x4B, CB_ENV, CL_ANY), LK_B(0x4C, CB_LFO, CL_ANY),     /* Quantise, Metronome */
-    LK_B(0x67, CB_OCTDN, CL_EDIT),
-    LK_T(0x67, CC_PREV, CL_ANY), LK_T(0x66, CC_NEXT, CL_ANY),   /* Track < > */
-    LK_T(0x69, CC_PADMODE, CL_ANY),                             /* Function */
-                                                                /* (Stop, 74: free) */
     LK_COMMON,
     LK_F(0), LK_F(1), LK_F(2), LK_F(3), LK_F(4), LK_F(5), LK_F(6), LK_F(7) };
-static const ctlr_led lk37_led[] = {
-    { CB_HOME, 0x33, CL_ANY }, { CB_SAVE, 0x34, CL_ANY }, { CB_PLAY, 0x73, CL_ANY }, { CB_REC, 0x75, CL_ANY },
-    { CB_EDIT, 0x6A, CL_ANY }, { CB_GLO, 0x6B, CL_ANY }, { CB_SEQ, 0x76, CL_ANY }, { CB_ARP, 0x68, CL_ANY },
-    { CB_FX, 0x4A, CL_ANY }, { CB_SEL, 0x4D, CL_ANY }, { CB_ENV, 0x4B, CL_ANY }, { CB_LFO, 0x4C, CL_ANY },
-    { CTLR_GLOW, 0x67, CL_ANY }, { CTLR_GLOW, 0x66, CL_ANY }, { CTLR_GLOW, 0x69, CL_ANY } };
 
 /* the Mini: 8 buttons [M]; FX SEL ENV LFO are the four pads on the right (on GRID they are steps), the pads' mode
  * two buttons together, < > knobs 2 and 3 */
@@ -205,10 +209,11 @@ static const ctlr_led lkmini_led[] = {
 static const ctlr_pair lkmini_pair[] = { { 0x6A, 0x6B, CC_PADMODE } };
 
 _Static_assert(sizeof lk37_in / sizeof lk37_in[0] <= 256 && sizeof lkmini_in / sizeof lkmini_in[0] <= 256, "ctlr.held[256]");
+_Static_assert(sizeof lk37_map / sizeof lk37_map[0] <= 24, "ctlr.mdn[24]");
 #define LK_N(a) a, (int)(sizeof a / sizeof a[0])
 static const ctlr_profile ctlr_launchkey_mk4 = {
     .id = "launchkey-mk4", .name = "Novation Launchkey MK4", .client = "Launchkey MK4", .ctl_port = "DAW", .model = 0x14,
-    .npad = 16, .cols = 16, .cols2 = 13, .in = LK_N(lk37_in), .led = LK_N(lk37_led), .open = lk_open, .close = lk_close,
+    .npad = 16, .cols = 16, .cols2 = 13, .in = LK_N(lk37_in), .map = LK_N(lk37_map), .open = lk_open, .close = lk_close,
     .pad = lk_pad, .button = lk_button, .text = lk_text, .modes = lk_modes, .raw = lk_raw };
 static const ctlr_profile ctlr_launchkey_mini_mk4 = {
     .id = "launchkey-mini-mk4", .name = "Novation Launchkey Mini MK4", .client = "Launchkey Mini MK4", .ctl_port = "DAW",

@@ -680,6 +680,7 @@ say:
     return 1;
 }
 static int v_ctl(const uint8_t *m);               /* (below: it goes in as the VIBE's own controls) */
+static int v_fn(const uint8_t *m);                /* (below: a translated controller's buttons) */
 static void v_event(const vibe_event *e)
 {
 #if V_UI_FLOW
@@ -804,7 +805,7 @@ static void v_event(const vibe_event *e)
         }
     } else if (e->type == VIBE_EV_MIDI) {
         uint8_t m[3] = { e->midi[0], e->midi[1], e->midi[2] };
-        if (!v_left(m) && !v_ctl(m))
+        if (!v_left(m) && !v_fn(m) && !v_ctl(m))
             vq_put(VQ_MIDI, 0, 0, m);
     } else if (e->type == VIBE_EV_TOUCH) {
         v_touch(e);
@@ -1028,6 +1029,124 @@ static void v_snap(void)                          /* (under the lock) */
 #define V_HAS_MEDIA 1
 #include "v_media.c"                              /* (Port C) the VIBE's media: v_media_poll() each frame, v_media_event(e) */
 #endif
+/* A translated controller's buttons (UX's map for the Launchkey 37, 2026-12-23; targets/linux/lnp_ctlr.h CD_*, CC_DO):
+ * CC 97, once as pressed, its value what to do; CC 98 ARP and SEL on one button, CC 99 ENV and LFO, held as they are.
+ * 1: taken */
+enum { V_CD_BANKP = 1, V_CD_BANKN, V_CD_PAGEP, V_CD_PAGEN, V_CD_PADSP, V_CD_PADSN, V_CD_STOP, V_CD_GLO };
+static uint8_t v_glo_due;                          /* GLO asked with EDIT held: opened once EDIT is let go (its tap opens a page) */
+static void v_send(uint32_t cc, uint32_t v)        /* as the controller would: the contract's CC */
+{
+    uint8_t m[3] = {0xBFu, (uint8_t)cc, (uint8_t)v};
+    if (!v_ctl(m))
+        vq_put(VQ_MIDI, 0, 0, m);
+}
+static int v_pair_on(void)                         /* a page of a family with a pair: 1 the first (ARP, ENV), 2 the second (SEL, LFO) */
+{
+    uint32_t f = cur_page()->fam;
+    if (lnp_stage || lnp_show || ui.home || ui.menu || vr_on() || on_drum_page())
+        return 0;
+    return f == FAM_ARP || f == FAM_ENV ? 1 : f == FAM_SCL || f == FAM_LFO ? 2 : 0;
+}
+static uint32_t v_fam_page(uint32_t fam, int last)  /* its first or last page shown; NPAGES: none */
+{
+    uint32_t i, r = NPAGES;
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].fam == fam && page_shown(&PAGES[i]) && (last || r == NPAGES))
+            r = i;
+    return r;
+}
+static void v_page_by(int d)                       /* the page or the list before / after; a pair's pages as one row, its ends the ends */
+{
+    int p = v_pair_on();
+    uint32_t f = cur_page()->fam, o = f == FAM_ARP ? FAM_SCL : f == FAM_SCL ? FAM_ARP : f == FAM_ENV ? FAM_LFO : FAM_ENV;
+    if (lnp_stage || lnp_show || lnp_ask)
+        return;
+    if (p == (d > 0 ? 1 : 2) && ui.page == v_fam_page(f, d > 0)) {
+        uint32_t t = v_fam_page(o, d < 0);
+        if (t == NPAGES)
+            return;
+        open_family(o);
+        if (cur_page()->fam == o && ui.page != t)
+            ui.page = (uint8_t)t, page_entered();
+        ui.force = 1;
+        return;
+    }
+    v_send(d > 0 ? 91u : 90u, 127), v_send(d > 0 ? 91u : 90u, 0);
+}
+static void v_bank_by(int d)                       /* the bank before / after, whatever the screen: STAGE with it; asked first as ever, */
+{                                                  /* and the screen stays while it asks (UX) */
+    uint32_t i = d > 0, was, k;
+    if (lnp_ask || lnp_kq)
+        return;
+    lnp_nsv_touch(LNP_NS_CTLH(i));
+    was = (uint32_t)lnp_cur | (uint32_t)lnp_spos << 8 | (uint32_t)lnp_cue << 16 | (uint32_t)lnp_qpos << 24;
+    lnp_nsv_src = LNP_NS_CTLH(i);
+    lnp_song_dir(d);
+    lnp_nsv_src = 0;
+    lnp_show_list = 0, ui.force = 1;
+    if (was == ((uint32_t)lnp_cur | (uint32_t)lnp_spos << 8 | (uint32_t)lnp_cue << 16 | (uint32_t)lnp_qpos << 24))
+        return;
+    vg_index = 0;
+    for (k = 0; k < 8u && !lnp_stage && !lnp_show; k++) {   /* (HOME's way up, each screen left as it leaves it) */
+        char b[sizeof ui.msg];
+        uint16_t t = (uint16_t)ui.msg_t;
+        memcpy(b, ui.msg, sizeof b);
+        lnp_home_tap();
+        memcpy(ui.msg, b, sizeof b), ui.msg_t = t; /* (what the bank said stays said) */
+    }
+}
+static int v_fn(const uint8_t *m)
+{
+    static uint8_t dn[2];                          /* the button each of the two pressed + 1: let go the same */
+    uint32_t c = m[1];
+    if (m[0] != 0xBFu || c < 97u || c > 99u || !lnp_ctlh_on)
+        return 0;
+    if (v_help && (c == 97u || m[2])) {            /* (the quick start: a button closes it; the help stays) */
+        v_help = v_help == 2 ? 0 : v_help;
+        return 1;
+    }
+    if (c != 97u) {
+        uint32_t k = c - 98u, a = k ? FAM_ENV : FAM_ARP, z = k ? FAM_LFO : FAM_SCL, f = cur_page()->fam, b;
+        int p = v_pair_on(), second;
+        if (!m[2]) {
+            if (dn[k])
+                v_send(dn[k] + 101u, 0), dn[k] = 0;
+            return 1;
+        }
+        if (lnp_show || dn[k])                     /* (SHOW has its own there; this one was on its way) */
+            return 1;
+        second = p && ((f == a && ui.page == v_fam_page(a, 1)) || (f == z && ui.page != v_fam_page(z, 1)));
+        b = k ? (second ? 3u : 2u) : second ? 1u : 8u;   /* the contract's order: FX SEL ENV LFO EDIT GLO HOME SAVE ARP */
+        dn[k] = (uint8_t)(b + 1u);
+        v_send(b + 102u, 127);
+        return 1;
+    }
+    switch (m[2]) {
+    case V_CD_BANKP: case V_CD_BANKN: v_bank_by(m[2] == V_CD_BANKN ? 1 : -1); break;
+    case V_CD_PAGEP: case V_CD_PAGEN: v_page_by(m[2] == V_CD_PAGEN ? 1 : -1); break;
+    case V_CD_PADSP: case V_CD_PADSN: lnp_pads_mode_step(m[2] == V_CD_PADSN ? 1 : -1); break;
+    case V_CD_STOP: {
+        vibe_event e;
+        memset(&e, 0, sizeof e);
+        e.type = VIBE_EV_BUTTON, e.id = VB_STOP, e.down = 1, v_event(&e);
+        e.down = 0, v_event(&e);
+        break;
+    }
+    case V_CD_GLO: v_glo_due = !lnp_show && !lnp_ask; break;
+    default: break;
+    }
+    return 1;
+}
+static void v_glo_poll(void)                       /* (v_held_rel) EDIT let go two frames ago: its own tap is done */
+{
+    static uint8_t n;
+    n = v_glo_due && !(fm1_in.buttons & 1u << panel.btn[B_EDIT]) ? (uint8_t)(n + 1u) : 0u;
+    if (n < 3u)
+        return;
+    v_glo_due = 0;
+    if (!lnp_show && !lnp_ask)
+        vg_index = 0, open_family(FAM_GLO), ui.force = 1;
+}
 /* The VIBE's own screens (the help, GLO's INDEX, FILES) are drawn over the core's page and take the VIBE's controls: a
  * controller's channel 16 goes to them as those (else its KNOB 1 changed the value of the page under the INDEX, its HOME
  * left GLO and the help could not be closed). A button pressed there has its release there too. 1: taken */
@@ -1109,6 +1228,7 @@ static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts t
 }
 static void v_held_rel(void)                      /* back in rehearsal: PUNCH / DROP let go */
 {
+    v_glo_poll();
     if (v_prt == 1u && fm1_ms - v_prt_t >= 3000u)     /* (QA VB-35) RETURN held 3 s from PICK: back to REH */
         v_prt = 2, lnp_home_mode();
     if (v_rs_dn == 1u && fm1_ms - v_rs_t >= 3000u) {   /* (QA VB-33) RETURN held 3 s there: the other mode at 3 s */

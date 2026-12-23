@@ -450,7 +450,7 @@ static void vg_draw(void)
     vg_pages();
     vn_keys_draw(vg_keys(), sub, (vg_cp ? 0u : 2u) | (vg_cp + 1u < vg_np ? 0u : 4u));   /* (QA D4: <PAGE PAGE> dim at the ends) */
     }
-    if (vs_down != 0 && !v_lk()) {                            /* GLO lit: the state it names is on (UX Expert, as LATCH ON) */
+    if (vs_down != 0) {                            /* GLO lit: the state it names is on (UX Expert, as LATCH ON) */
         vg_rect(2, 284, 76, 34, VS_AM);
         vg_text("GLO", 40, 285, VG_BOLD, 0x000000, VG_CENTER);
         vg_text("EXIT", 40, 301, VG_SMALL, 0x000000, VG_CENTER);

@@ -118,7 +118,7 @@ static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"NEW", 0, VA_NEW}, {0, 0
 static const vs_key VS_BRW_K[6] = {{"GLO", 0, VA_GLO}, {"FAV", 0, VA_FAV}, {"PUT ON", 0, VA_PUTON},
                                    {0, 0, VA_NONE}, {0, 0, VA_NONE}, {0, 0, VA_NONE}};
 #endif
-/* (2.5, UX) a Launchkey plays the panel: its own GLO, < and > (and SAVE, EDIT, HOME), not on the screen again */
+/* (2.5, UX) a Launchkey plays the panel: its own < and > (and SAVE, EDIT, HOME), not on the screen again */
 static int v_lk(void)
 {
 #if LNP_LANG
@@ -128,17 +128,17 @@ static int v_lk(void)
     return v_left_on();
 #endif
 }
-/* 1: key k is a button of the Launchkey there: GLO, and < > where they are a page's or a bank's (the GRID's bars, a name's
+/* 1: key k is a button of the Launchkey there: < > where they are a page's or a bank's (the GRID's bars, a name's
  * letters are the screen's alone); of STAGE's and SHOW's rows all of them, but PUNCH, DROP and LATCH are drawn while they
  * are on (a state is always seen; the pads' mode: vs_padm). Asked at each picture and each touch: unplugged, the keys are
  * back */
 static int vs_dup(const vs_key *k)
 {
-    if (!v_lk() || !k->cap)
+    if (!v_lk() || !k->cap || k->act == VA_GLO)     /* (GLO: the screen's alone, UX 2026-12-23) */
         return 0;
     if ((k >= VS_REH_K && k < VS_REH_K + 6) || (k >= VS_SHOW_K && k < VS_SHOW_K + 6))
         return !(k->act == VA_PUNCH ? lnp_pon != 0 : k->act == VA_DROP ? lnp_drop != 0 : k->act == VA_LATCH && lnp_latch != 0);
-    return k->act == VA_GLO || k->act == VA_PREV || k->act == VA_NEXT ||
+    return k->act == VA_PREV || k->act == VA_NEXT ||
            (k->act == VA_PGP && k->cap[1] == 'P') || (k->act == VA_PGN && k->cap[0] == 'P');
 }
 static void vs_padm(int y)                         /* (2.5, UX) a Launchkey: what a pad does, said; its button changes it */

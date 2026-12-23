@@ -1,7 +1,7 @@
 # a Launchkey MK4 (--ctlr) played against the real firmware (tests/ctlr_launchkey.sh). dev 0: its keys' port, 1: its DAW port
 # the quick start of a first run closed
-2500 dev 1 b0 33 7f
-2600 dev 1 b0 33 00
+2500 dev 1 b0 HOME 7f
+2600 dev 1 b0 HOME 00
 3000 dev 1 b0 73 7f
 3100 dev 1 b0 73 00
 4900 dev 1 b0 73 7f
@@ -18,7 +18,7 @@
 8900 dev 0 80 3c 00
 # the pads' mode
 @9000 PADS
-# Stop (free on the 37), and knob 5: still FILTER
+# Stop (nothing plays: nothing starts), and knob 5: still FILTER
 12000 dev 1 b0 74 7f
 12200 dev 1 b0 74 00
 12600 dev 1 bf 59 3f
@@ -29,26 +29,26 @@
 13000 dev 1 bf 57 3e
 13400 shot @OUT@/vol.ppm
 13500 dev 1 bf 58 3e
-14000 dev 1 b0 34 7f
-14100 dev 1 b0 34 00
+14000 dev 1 b0 SAVE 7f
+14100 dev 1 b0 SAVE 00
 15200 dev 1 bf 56 41
 15700 dev 1 bf 58 42
-16100 dev 1 b0 33 7f
-16200 dev 1 b0 33 00
+16100 dev 1 b0 HOME 7f
+16200 dev 1 b0 HOME 00
 16500 dev 1 bf 58 43
 # a page (EDIT) and back, HOME held 3 s: SHOW
-17000 dev 1 b0 6a 7f
-17200 dev 1 b0 6a 00
-18200 dev 1 b0 76 7f
-18300 dev 1 b0 76 00
+17000 dev 1 b0 EDIT 7f
+17200 dev 1 b0 EDIT 00
+18200 dev 1 b0 SEQ 7f
+18300 dev 1 b0 SEQ 00
 18700 dev 1 bf 5b 42
-19500 dev 1 b0 33 7f
-19600 dev 1 b0 33 00
-21000 dev 1 b0 33 7f
-24500 dev 1 b0 33 00
+19500 dev 1 b0 HOME 7f
+19600 dev 1 b0 HOME 00
+21000 dev 1 b0 HOME 7f
+24500 dev 1 b0 HOME 00
 # NOT SAVED (the level moved): SAVE, then SHOW
-25000 dev 1 b0 34 7f
-25100 dev 1 b0 34 00
+25000 dev 1 b0 SAVE 7f
+25100 dev 1 b0 SAVE 00
 # someone turns the knobs' mode on the unit
 27000 dev 1 b6 1e 01
 29000 shot @OUT@/end.ppm

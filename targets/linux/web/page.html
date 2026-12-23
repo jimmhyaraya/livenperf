@@ -13,29 +13,30 @@ textarea{width:100%;height:11em;font:13px/1.4 ui-monospace,monospace;background:
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 30px;align-items:start}
 </style></head><body><main>
 <h1>LIVEnPERF con el Launchkey 37</h1>
-<p class="mut">El mismo programa de la caja, corriendo en Chrome con el sonido del Mac. Pasa antes la prueba de fallas y cierra esa página: las dos usan el teclado.</p>
+<p class="mut">El mismo programa de la caja, corriendo en Chrome con el sonido del Mac. Cierra las otras páginas de prueba: usan el mismo teclado.</p>
 <section id="start"><p>Conecta el Launchkey directo al Mac, cierra Ableton y Novation Components, y usa audífonos.</p>
 <button class="main" id="go">Conectar y empezar</button><button id="alone">Abrir sin teclado</button><p class="mut">Chrome pide permiso para usar el teclado MIDI: acepta.</p></section>
 <p id="err" role="alert"></p>
 <div id="run" hidden>
-<section><p id="st" role="status"></p><p id="au" hidden><b>Chrome detuvo el sonido.</b> <button class="main" id="wake">Reanudar el sonido</button></p><canvas id="cv" width="480" height="320" aria-label="Pantalla de LIVEnPERF"></canvas><p class="mut">Es la pantalla de la caja: también responde al clic, como si la tocaras. Si parte con una guía, aprieta cualquier botón: esa guía nombra otros controles y cambia con los idiomas. <span id="last"></span></p></section>
-<section><h2>Qué hace cada control</h2><p>Los pads parten en PADS: PRESETS: no suenan, eligen el preset. Para tocarlos, aprieta Function hasta que la pantalla del teclado diga PADS: PLAY.</p><div class="two">
+<section><p id="st" role="status"></p><p id="au" hidden><b>Chrome detuvo el sonido.</b> <button class="main" id="wake">Reanudar el sonido</button></p><canvas id="cv" width="480" height="320" aria-label="Pantalla de LIVEnPERF"></canvas><p class="mut">Es la pantalla de la caja: también responde al clic, como si la tocaras. Si parte con una guía, aprieta cualquier botón. La guía usa los nombres de la columna Función de la tabla de abajo (SAVE, HOME, BANK, PAGE), no los impresos en el teclado. <span id="last"></span></p></section>
+<section><h2>Qué hace cada control</h2><p>Los pads parten en PADS: PRESETS: no suenan, eligen el preset. Para tocarlos, aprieta las flechas junto a los pads hasta que la pantalla del teclado diga PADS: PLAY.</p><div class="two">
 <table><tr><th>Perilla</th><th>Hace</th></tr><tr><td>1</td><td>Volumen general</td></tr><tr><td>2</td><td>Elegir en STAGE, SHOW y listas</td></tr><tr><td>3</td><td>Volumen del preset</td></tr><tr><td>4</td><td>Volumen de la batería</td></tr><tr><td>5 a 8</td><td>KNOB 1 a KNOB 4</td></tr></table>
 <table><tr><th>Botón del teclado</th><th>Función</th><th>En SHOW</th></tr>
-<tr><td>▲ junto a las perillas</td><td>HOME. Mantener 3 s: SHOW</td><td>Orden de los bancos. 3 s: salir</td></tr>
-<tr><td>▼ junto a las perillas</td><td>SAVE</td><td>SHOW LOCK: no guarda</td></tr>
-<tr><td>▲ junto a los pads</td><td>EDIT</td><td>Cambia de banco</td></tr>
-<tr><td>▼ junto a los pads</td><td>GLO</td><td>Cambia de banco</td></tr>
-<tr><td>&gt; junto a los pads</td><td>ARP</td><td>LATCH</td></tr>
-<tr><td>Function</td><td>Modo de los pads</td><td>Modo de los pads</td></tr>
-<tr><td>◄ ► de Track</td><td>Anterior, siguiente</td><td>Anterior, siguiente</td></tr>
-<tr><td>Capture</td><td>FX</td><td>PUNCH</td></tr>
-<tr><td>Undo</td><td>SEL</td><td>DROP</td></tr>
-<tr><td>Quantise, Metronome</td><td>ENV, LFO</td><td>Cambian de banco</td></tr>
+<tr><td>Capture</td><td>SAVE</td><td>Nada: apagado</td></tr>
+<tr><td>Undo</td><td>HOME. Mantener 3 s: SHOW</td><td>Orden de los bancos. 3 s: salir</td></tr>
+<tr><td>◄ ► de Track</td><td>Banco anterior, siguiente, desde cualquier pantalla</td><td>Banco anterior, siguiente</td></tr>
+<tr><td>▲ ▼ junto a las perillas</td><td>Página anterior, siguiente (apagadas en STAGE)</td><td>Nada: apagadas</td></tr>
+<tr><td>▲ ▼ junto a los pads</td><td>Modo de los pads: anterior, siguiente</td><td>Igual</td></tr>
+<tr><td>&gt; junto a los pads</td><td>EDIT</td><td>Nada: apagado</td></tr>
+<tr><td>Function</td><td>FX</td><td>PUNCH, mientras se mantiene</td></tr>
+<tr><td>Quantise</td><td>ARP, y luego SEL</td><td>LATCH</td></tr>
+<tr><td>Metronome</td><td>ENV, y luego LFO</td><td>DROP, mientras se mantiene</td></tr>
 <tr><td>Loop</td><td>SEQ</td><td>Silencia la batería</td></tr>
 <tr><td>Play</td><td>PLAY</td><td>PLAY</td></tr>
 <tr><td>Record</td><td>TAP: toques seguidos marcan el tempo. En GRID (Loop dos veces), graba la batería</td><td>TAP</td></tr>
-<tr><td>Stop</td><td>Nada: queda apagado</td><td>Nada</td></tr></table></div></section>
+<tr><td>Stop</td><td>Detiene; nunca parte</td><td>Detiene</td></tr>
+<tr><td>&gt; mantenido + Undo</td><td>El preset vuelve a como estaba guardado</td><td>Nada</td></tr>
+<tr><td>&gt; mantenido + Function</td><td>GLO (los ajustes). También con un toque en GLO, en la pantalla</td><td>Nada</td></tr></table></div></section>
 <section><h2>Qué mirar</h2><table id="chk"></table>
 <p>Si los pads no toman color o los botones no cambian de brillo, prueba el otro método:</p>
 <p>Pads <button data-o="1" data-v="0" class="on">A, con presión</button><button data-o="1" data-v="1">B, color exacto</button></p>
@@ -46,7 +47,7 @@ textarea{width:100%;height:11em;font:13px/1.4 ui-monospace,monospace;background:
 'use strict';
 const WASM='@@WASM@@',CTLR='@@CTLR@@',WORKLET=@@WORKLET@@,BUILD='@@BUILD@@';
 const $=i=>document.getElementById(i),hex=b=>[...b].map(x=>x.toString(16).padStart(2,'0')).join(' '),err=t=>{$('err').textContent=t};
-const CHECKS=[['luces','Los pads toman color y los botones se encienden en blanco, salvo Stop'],['pantalla','La pantalla del teclado muestra el banco y el preset'],['valor','Al girar una perilla, la pantalla del teclado muestra su nombre y su valor (la 2, el preset elegido)'],['teclas','Las teclas suenan bien y sin demora'],['pads','Los pads responden: en PADS: PRESETS eligen el preset, en PADS: PLAY suenan'],['perillas','Cada perilla cambia lo que dice la tabla'],['botones','Cada botón hace lo que dice la tabla, también en SHOW'],['pegada','Ninguna nota queda sonando sola']];
+const CHECKS=[['luces','Los pads toman color y los botones se encienden en blanco (en STAGE, las dos flechas junto a las perillas van apagadas)'],['pantalla','La pantalla del teclado muestra el banco y el preset'],['valor','Al girar una perilla, la pantalla del teclado muestra su nombre y su valor (la 2, el preset elegido)'],['teclas','Las teclas suenan bien y sin demora'],['pads','Los pads responden: en PADS: PRESETS eligen el preset, en PADS: PLAY suenan'],['perillas','Cada perilla cambia lo que dice la tabla'],['botones','Cada botón hace lo que dice la tabla, también en SHOW'],['pegada','Ninguna nota queda sonando sola']];
 const ans={},seen=new Map(),errs=[];let ctx=null,node=null,cw=null,mem=null,opt=0,midi=null,P=null,on=false,started=false,crashed='',nDev=0;
 const un=async s=>new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(s),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 /* what is saved: this browser's */

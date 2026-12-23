@@ -618,7 +618,7 @@ DRUMS VOL	VOLUMEN DE BATERÍA
 HOME: back	{HOME}: volver	
 RETURN: OUT  DATA PUSH: STORE	{RETURN}: SALIR  {DATA PUSH}: GUARDAR	
 IN SHOW	EN SHOW	
-the bank · in lists: the tabs · else: the pages	el banco · en listas: las pestañas · fuera: las páginas	
+the bank, from any screen	el banco, desde cualquier pantalla	
 the four values on screen	los cuatro valores de la pantalla	
 the preset's volume · the drums' volume	volumen del preset · volumen de la batería	
 the preset, as SEL ENV LFO ARP FX · again: next page	el preset: {SEL} {ENV} {LFO} {ARP} {FX} · otra vez: página siguiente	
@@ -627,10 +627,10 @@ play, stop · tap the tempo	tocar y parar · marcar el tempo
 store the bank · on a preset's page: the preset	guardar el banco · en la página de un preset: el preset	
 master · select · preset volume · drums volume	master · elegir · volumen del preset · volumen de batería	
 STAGE, SHOW: the preset · lists: the rows	STAGE, SHOW: el preset · listas: las filas	
-the bank · lists: the tabs · else: the pages	el banco · listas: las pestañas · fuera: las páginas	
-the unit's settings · again: next page	los ajustes del equipo · otra vez: página siguiente	
+the pages · lists: the tabs	las páginas · listas: las pestañas	
+on the screen, or EDIT held + FX: the settings	en la pantalla, o {EDIT} mantenido + {FX}: ajustes	
 play, stop · tap the tempo · what the pads do	tocar y parar · marcar el tempo · función de los pads	
-EDIT GLO: bank · FX: PUNCH · SEL: DROP · ARP: LATCH	{EDIT} {GLO}: banco · {FX}: PUNCH · {SEL}: DROP · {ARP}: LATCH	
+FX: PUNCH · ENV: DROP · ARP: LATCH	{FX}: PUNCH · {ENV}: DROP · {ARP}: LATCH	
 HELP	AYUDA	
 SAVE held	{SAVE} mantenido	
 RECORD SAMPLE	GRABAR SAMPLE	

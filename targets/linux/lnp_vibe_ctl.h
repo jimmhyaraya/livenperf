@@ -8,6 +8,8 @@
  *
  * The buttons, by the SDK's house style (HARDWARE.md): FX SEL ENV LFO ARP SEQ are K5 K1 K2 K3 K4 K6, HOME is HOME (held 1 s:
  * back to LIVEnPERF), SAVE is DATA's push, GLO is RETURN, EDIT is SHIFT, < > are LEFT RIGHT, PLAY REC OCT- OCT+ themselves.
+ * The Launchkey's own (lnp_ctlr.h CC_DO, CC_ARPSEL, CC_ENVLFO): its pairs are K4 then K1, K2 then K3; its two pairs of arrows
+ * by the knobs and Track are LEFT RIGHT, those by the pads the pads' mode, Stop STOP, EDIT held + Function RETURN.
  * The knobs: K1 this host's volume, K2 DATA, K3 A, K4 B, K5-K8 the encoders 1-4. What a controller has no button for is on
  * the pads: their mode button changes them between PADS and BUTTONS (the soft keys and the rest).
  *   PADS     above 1-8, below 9-16 (as a sequencer's steps)
@@ -42,7 +44,10 @@ typedef struct {
     uint32_t due;
     uint16_t pad_dn; uint8_t pad_as[16];              /* what each pad began: 0 a pad, 1 + the button */
     uint8_t n_dn[VB_COUNT];                           /* a button may be down twice (its own and a pad's) */
-    uint32_t cc_dn;                                   /* the contract's: bits 0-13 CC 102-115, 14 <, 15 >, 16 the pedal */
+    uint32_t cc_dn;                                   /* the contract's: bits 0-13 CC 102-115, 14 <, 15 >, 16 the pedal,
+                                                       * 17 ARP SEL, 18 ENV LFO */
+    uint8_t pair[2], tap;                             /* what those two began; a press without its release: 1 + the button */
+    uint32_t t_tap;
     uint8_t s_rgb[48], s_lvl[VC_NLVL];
     char s_txt[4][21], s_touch[24];
 } vc;
@@ -79,16 +84,29 @@ static inline void vc_cc_btn(vc *c, int bit, int dn)
     c->cc_dn ^= 1u << bit;
     if (bit == 16)
         c->ev(c->u, VIBE_EV_PEDAL, VIBE_PEDAL_SWITCH, dn, 0.0f);
-    else
+    else if (bit > 16) {                              /* the pair's first; its second when the first is the open one */
+        static const uint8_t P[2][2] = { { VB_K4, VB_K1 }, { VB_K2, VB_K3 } };
+        uint8_t *o = &c->pair[bit - 17];
+        if (dn)
+            *o = P[bit - 17][c->area == P[bit - 17][0]];
+        vc_btn(c, *o, dn);
+    } else
         vc_btn(c, bit < 14 ? VC_BTN[bit] : bit == 14 ? VB_LEFT : VB_RIGHT, dn);
+}
+static inline void vc_untap(vc *c)
+{
+    if (c->tap)
+        vc_btn(c, c->tap - 1, 0);
+    c->tap = 0;
 }
 static inline void vc_let_go(vc *c)                   /* the controller is gone: nothing stays down */
 {
     int i;
     for (i = 0; i < 16; i++)
         vc_pad(c, i, 0);
-    for (i = 0; i < 17; i++)
+    for (i = 0; i < 19; i++)
         vc_cc_btn(c, i, 0);
+    vc_untap(c);
     c->hosted = 0;
 }
 static inline int vc_in(vc *c, const uint8_t *b, int n, uint32_t ms)   /* 1: the controller's, taken */
@@ -117,7 +135,14 @@ static inline int vc_in(vc *c, const uint8_t *b, int n, uint32_t ms)   /* 1: the
         vc_cc_btn(c, 16, v > 0);
     else if (cc >= 41 && cc < 49)
         c->ev(c->u, VIBE_EV_FADER, cc - 41, 0, (float)v / 127.0f);
-    else if (cc == 92 && v)
+    else if (cc == 98 || cc == 99)
+        vc_cc_btn(c, cc - 98 + 17, v > 0);
+    else if (cc == 97 && v && v != 5 && v != 6) {     /* CD_*: < > BANK, < > PAGE, (the pads' mode), STOP, GLO */
+        static const uint8_t D[9] = { 0, VB_LEFT, VB_RIGHT, VB_LEFT, VB_RIGHT, 0, 0, VB_STOP, VB_RETURN };
+        vc_untap(c);
+        if (v < 9)                                    /* (let go by vc_tick: a firmware may look only once a picture) */
+            vc_btn(c, D[v], 1), c->tap = (uint8_t)(1 + D[v]), c->t_tap = ms | 1u;
+    } else if ((cc == 92 || cc == 97) && v)
         c->btns ^= 1, c->t_msg = ms | 1u;
     else if (v && v != 64) {                          /* a knob: steps, two's complement */
         e = cc == 87 || cc == 93 ? VE_DATA : cc == 86 || cc == 94 ? VE_A : cc == 88 || cc == 95 ? VE_B
@@ -206,6 +231,8 @@ static inline void vc_tick(vc *c, const vc_look *k, uint32_t ms, uint32_t gap)
     int i;
     if (c->hosted && ms - (c->t_hello & ~1u) >= VC_ALONE)
         vc_let_go(c);
+    if (c->tap && ms - (c->t_tap & ~1u) >= 60u)
+        vc_untap(c);
     if (!c->hosted || (gap && c->t_out && ms - (c->t_out & ~1u) < gap))
         return;
     if (ms - (c->t_all & ~1u) >= 2000u)

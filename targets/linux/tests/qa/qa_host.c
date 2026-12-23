@@ -1020,11 +1020,11 @@ static void sc_launchkey(void)
     AT(12) CHECK(!cx.p, "unplugged: let go"); lk_plug(); WAIT(3000);
     AT(13) CHECK(cx.p && cx.hosted && lk_n(LK1, 0, "9f 0c 7f") == 1, "back: DAW mode again, everything lit again");
           /* (Auditor, 21-dic) what is held when channel 16 changes hands is let go: FX and a pad, an SMK comes ... */
-          dev_send_hex(LK1, "b0 4a 7f 99 24 64"); WAIT(500);
+          dev_send_hex(LK1, "b0 69 7f 99 24 64"); WAIT(500);
     AT(14) CHECK(h16[102] && hn[15][36].dn, "FX and a pad held on the Launchkey");
           peer_cmd("m 1"); smk_client = 52; smk_read = 0; SMK = fs_plug("SMK", smk_client, 1); WAIT(4000);
     AT(15) CHECK(cx_smk() && !h16[102] && !hn[15][36].dn, "F1: an SMK takes over, they are let go");
-          dev_send_hex(LK1, "b0 4a 00 89 24 00"); dev_send_hex(SMK, "bf 66 7f"); WAIT(300);
+          dev_send_hex(LK1, "b0 69 00 89 24 00"); dev_send_hex(SMK, "bf 66 7f"); WAIT(300);
     AT(16) CHECK(h16[102], "FX held on the SMK"); fs_unplug(SMK); WAIT(200);
     AT(17) CHECK(!h16[102], "F2: its cable cut, FX is let go");
           /* ... a second Launchkey, the first one gone; a key held on a keyboard unplugged */

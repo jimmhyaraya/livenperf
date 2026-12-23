@@ -135,7 +135,9 @@ LIVEnPERF's place, and LIVEnPERF comes back; if it failed, the list first, which
 Switched on, the unit always starts LIVEnPERF. LNP_FW=<id> in livenperf.conf: that one first, for tests.
 The controls (lnp_vibe_ctl.h: it hears the SMK-37's contract, so the SMK in CONTROL and lnp_ctlr.h's Launchkey alike):
   buttons   FX SEL ENV LFO ARP SEQ = K5 K1 K2 K3 K4 K6 (the SDK's FX SOUND ENV LFO ARP SEQ); HOME = HOME, held 1 s LIVEnPERF;
-            SAVE = DATA pushed; GLO = RETURN; EDIT = SHIFT; < > PLAY REC OCT- OCT+ = theirs. The pedal = PEDAL
+            SAVE = DATA pushed; GLO = RETURN; EDIT = SHIFT; < > PLAY REC OCT- OCT+ = theirs. The pedal = PEDAL.
+            The Launchkey: Quantise = K4, again K1; Metronome = K2, again K3; Track < > and the knobs' arrows = LEFT RIGHT;
+            the pads' arrows = PADS / BUTTONS; Stop = STOP; > held + Function = RETURN
   knobs     1 this host's volume (from LIVEnPERF's MASTER at each start: $LNP_MASTER), 2 DATA, 3 A, 4 B, 5-8 the encoders 1-4; the faders FADER 1-8
   pads      PADS: above 1-8, below 9-16. Their mode button changes them to BUTTONS: above F1-F6 MENU ENTER, below OCT- OCT+ REC
             STOP PLAY SHIFT RETURN HOME
