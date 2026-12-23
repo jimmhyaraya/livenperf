@@ -628,7 +628,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <section id="engine-guide">
   <h2>6. The sound engines, one by one</h2>
   <p class="note-small"><i>Sound references are given only to describe how each engine sounds. The names are trademarks of their owners; LIVEnPERF has no connection with those companies, and its engines are its own designs, not copies or emulations.</i></p>
-  <!-- 2.6-CHECK: the 2.5 text credited open-source projects by name inside the engine texts; the 2.6 texts point to LICENSING.md instead. Confirm that this is enough for those licences -->
+  
   <p>Each sound plays on one of the 26 engines below.<!-- 2.6-CHECK: 26 = the entries of ENG_ORDER in firmware/src/engines.c at 7b036d21 that ENG_HIDDEN does not hide (27 entries; the prototype behind LNP_CUERPO, off in every build, left out). Same list in the code for the FM-1 and the SMK-37 --> This section says what each engine does, which pages it has and what every setting is for. The drums have their own kit, on the KIT and DRUM pages.</p>
   <p>Every engine except J-DX7 has an <b>INIT</b>, a plain starting point, at the end of its list. To build a preset of your own from scratch, open the <b>PRESETS</b> list, KNOB 2 (TYPE) on <b>USER</b> and KNOB 1 on <b>+ NEW PRESET</b>: it starts on the engine KNOB 3 shows (with ENGINE on ALL, a NEW screen asks for the engine on KNOB 1), and <span class="btn">SAVE</span> opens EDIT on that engine's INIT.</p>
   <p>To try another engine, open the <b>PRESETS</b> list: KNOB 3 (ENGINE) picks the engine and KNOB 1 one of its presets. <span class="btn">EDIT</span> opens the preset's pages and <span class="btn">SELECT</span> moves through them; the footer counts them (<b>EDIT 2/5</b>).</p>
@@ -765,7 +765,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
   <h3 id="eng-j-8">J-8</h3>
   <!-- 2.6-CAPTURE: J-8, EDIT 1 FILTER --> <!-- 2.6-CAPTURE: J-8, EDIT 2 OSC --> <!-- 2.6-CAPTURE: J-8, EDIT 3 MOD --> <!-- 2.6-CAPTURE: J-8, EDIT 4 MORE --> <!-- 2.6-CAPTURE: J-8, ENV 2 ENV FLT --> <!-- 2.6-CAPTURE: J-8, ENV 3 ENV TO --> <!-- 2.6-CAPTURE: J-8, LFO 3 LFO TO -->
-  <p>An eight-voice polysynth voice in the early-1980s style: two oscillators with hard sync and cross modulation, a high-pass, a 12 or 24 dB low-pass, two envelopes and an LFO. New in 2.6. Its code builds on open-source work credited in LICENSING.md, in the source code.</p>
+  <p>An eight-voice polysynth voice in the early-1980s style: two oscillators with hard sync and cross modulation, a high-pass, a 12 or 24 dB low-pass, two envelopes and an LFO. New in 2.6. Its voice builds on Mini-Ju08 by Stephane Schmitz (GPL-3.0); the full credits are in LICENSING.md, in the source code.</p>
   <p><b>How to use it.</b> Start from STRINGS or SAW LEAD. EDIT 1 is the filter: CUT, RES, how far the envelope opens it (ENV) and the balance of the two oscillators (MIX). The ENV page is the volume's envelope (ENV2); ENV FLT is a second one (ENV1), and ESRC chooses which of them moves the filter. For sync sounds set SYNC to ON, choose oscillator 2 on VCO (LFO TO) and bend it with PIT on ENV TO (presets SYNC BASS, SYNC EDGE).</p>
   <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
 <tr><td rowspan="4"><b>EDIT 1</b><br>FILTER</td><td>1</td><td><b>CUT</b></td><td>The low-pass's cutoff.</td></tr>
@@ -801,7 +801,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
   <h3 id="eng-j-106"><a id="eng-dco"></a>J-106</h3>
   <!-- 2.6-CAPTURE: J-106, EDIT 1 OSC --> <!-- 2.6-CAPTURE: J-106, EDIT 2 FLT --> <!-- 2.6-CAPTURE: J-106, EDIT 3 MORE -->
-  <p>A six-voice polysynth voice in the early-1980s style: one stable oscillator with saw and pulse, a square sub an octave down, noise, a stepped high-pass, a 4-pole filter and a stereo chorus. In 2.6 its envelope and its LFO are the engine's own. Called DCO up to 2.5. Its code builds on open-source work credited in LICENSING.md, in the source code.</p>
+  <p>A six-voice polysynth voice in the early-1980s style: one stable oscillator with saw and pulse, a square sub an octave down, noise, a stepped high-pass, a 4-pole filter and a stereo chorus. In 2.6 its envelope and its LFO are the engine's own. Called DCO up to 2.5. Its voice and chorus build on Jr-106 by Fabio Lopes Music, with constants and curves from KR-106 by Ultramaster, both under GPL-3.0; the full credits are in LICENSING.md, in the source code.</p>
   <p><b>How to use it.</b> Start from PULSE HAZE or SLOW DAWN. WAVE switches the saw and the pulse on or off, PWM sets the pulse's width, and SUB and NOIS add to them. Choose the chorus on CHOR (I, II or both) and shape the low end with HPF. On this engine ATK, DEC and REL on the ENV page, and RATE and DELAY (FADE on the other engines) on the LFO page, are sliders from 0 to 100 %, not times. For a moving pulse, send the preset's LFO to SHP.</p>
   <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Knob</th><th>Setting</th><th>What it does</th></tr></thead><tbody>
 <tr><td rowspan="4"><b>EDIT 1</b><br>OSC</td><td>1</td><td><b>WAVE</b></td><td>Which waves sound: SAW, PLS, S+P (both) or OFF (neither: only SUB and NOIS). Up to 2.5 the pulse and the saw had a knob each.</td></tr>
