@@ -136,8 +136,11 @@ static void yx_seq(int which, int held)
     ypn_momentary(&yx_vib, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], YX_VIB), held, "VIBRATO ");
 }
 
+/* (0.6.10, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
+static const yei_opt_t yx_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"F-ENV", {"FENV +12", "FENV +24", "FENV +36"}}, {"4 POLE", {"2 POLE", "4 POLE"}}, {"LFO OSC", {"LFO 1+2", "LFO 1", "LFO 2"}}, {"LFO WAVE", {"LFO SIN", "LFO SQR", "LFO S&H"}}, {0}};
 const yei_panel_t YEI_POBX = {
     .tint = {{0x9446FF}, {0xD246FF, 0x8446FF}, {0xFF46FF, 0xB646FF, 0x7946FF}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
+    .opt = yx_opt,
     .engi = ENGI_OBX,
     .logo = "J-OBX",
     .model = "OBX",

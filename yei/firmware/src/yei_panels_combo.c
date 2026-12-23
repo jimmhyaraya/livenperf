@@ -106,8 +106,11 @@ static void ycombo_seq(int which, int held)
     ypn_momentary(&yc_seq, t, P_E7, t->p[P_E7] == 2 ? 1 : 2, held, "ROTARY SPEED ");   /* (0.5: the speed flipped) */
 }
 
+/* (0.6.10, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
+static const yei_opt_t ycb_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"ROTARY", {"ROT SLO", "ROT FAST"}}, {0}};
 const yei_panel_t YEI_PCOMBO = {
     .tint = {{0xFF7418}, {0xFFA118, 0xFF6918}, {0xFFC218, 0xFF8D18, 0xFF6118}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
+    .opt = ycb_opt,
     .engi = ENGI_WHEEL,
     .logo = "J-FISA",
     .model = "FISA",

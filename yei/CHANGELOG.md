@@ -1,6 +1,7 @@
 # Changelog
 
 ## Next (in development)
+- Pads with several options show the chosen one as their label on the PADS page, on ten more synths (RNG 8', LFO SAW, V1 TRI, HPF 2 ..): a table by the pad's function (`yei_panel.h` `opt`), each line 30 px at most (`tests/yei_render.c`).
 
 - **J-PRO: the panel in the order of the original's** (JJ). Four knob pages, MOD, OSC (the one it opens on), FILTER
   and FX; the pads left to right as the original's switches: POLY-MOD's three destinations, LFO SHAPE, WHEEL-MOD's

@@ -2319,6 +2319,21 @@ static void jr_center_patch(void)
  * outline in the pad's colour; a free pad a gray outline. Its label under it (yei_pad_t.lab, else its name; two words:
  * a line each) in light gray, whatever the state. The line on top: the knob of the page the knobs edit (the one shown
  * before PADS), as on the other pages */
+/* (0.6.10, JJ) a pad of several options: the one chosen as its label (the panel's own words, or its table by the pad's name) */
+static const char *jr_pad_opt(const yei_panel_t *pn, const yei_pad_t *pd, uint32_t p)
+{
+    const yei_opt_t *o;
+    const char *s = pn->pad_label ? pn->pad_label((int)p) : 0;
+    if (s || !pn->opt || !pn->pad_lit || jr_write || jr_patch)
+        return s;
+    yei_step_n = 0;
+    if (pn->pad_lit((int)p) <= 0 || !yei_step_n || yei_step_k > 4u)
+        return 0;
+    for (o = pn->opt; o->name; o++)
+        if (str_eq(o->name, pd->name))
+            return o->o[yei_step_k];
+    return 0;
+}
 static void jr_center_pads(const yei_panel_t *pn)
 {
     uint32_t p, lit, c;
@@ -2328,7 +2343,7 @@ static void jr_center_pads(const yei_panel_t *pn)
     }
     for (p = 0; p < 16u; p++) {
         const yei_pad_t *pd = jr_pad_def(pn, p);     /* (pad 16: the framework's TAP) */
-        const char *s = pd->lab ? pd->lab : pd->name, *sl = s && p < 15u && pn->pad_label ? pn->pad_label((int)p) : 0;
+        const char *s = pd->lab ? pd->lab : pd->name, *sl = s && p < 15u ? jr_pad_opt(pn, pd, p) : 0;
         int32_t x = (int32_t)(p % 8u) * 30, y = 24 + (int32_t)(p / 8u) * 43, sp = -1, i;
         char b[12];
         uint8_t q[3];

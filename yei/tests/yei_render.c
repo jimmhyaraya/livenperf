@@ -2201,6 +2201,23 @@ int main(int argc, char **argv)
                                (int)w[p][ln]);
                     }
             }
+            {                                           /* (0.6.10) an option as the label: 30 px a line at most */
+                static const yei_opt_t FIVE[] = {{"", {"LFO SAW", "LFO TRI", "LFO SQR"}}, {"", {"FRQ A", "FRQ B", "FRQ A+B"}},
+                                                 {"", {"PW A", "PW A+B"}}, {0}};
+                const yei_opt_t *o;
+                uint32_t k;
+                for (o = pn->opt ? pn->opt : pn == &YEI_PFIVE ? FIVE : 0; o && o->name; o++)
+                    for (k = 0; k < 5u && o->o[k]; k++) {
+                        const char *s = o->o[k], *sp = strrchr(s, ' ');
+                        char a[16];
+                        snprintf(a, sizeof a, "%.*s", sp ? (int)(sp - s) : (int)strlen(s), s);
+                        if (text_w(&AF_S, a) > 30 || (sp && text_w(&AF_S, sp + 1) > 30)) {
+                            fit = 0;
+                            printf("yei: %s option label '%s': %d / %d px (30 a line)\n", pn->logo, s, (int)text_w(&AF_S, a),
+                                   sp ? (int)text_w(&AF_S, sp + 1) : 0);
+                        }
+                    }
+            }
             jr_pshown = pn;                             /* (another synth: not its first page again) */
             jr_page = 2;
             jr_pads = 1;

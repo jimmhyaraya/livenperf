@@ -41,6 +41,7 @@ typedef struct { const char *name; uint32_t col;                  /* pad LED col
  * a step of light, 2 .. 99 %; ypn_step leaves which option of how many here for the framework (jr106.c jr_pad_col), which
  * shows a shade instead where the panel has them (yei_panel_t.tint) */
 static uint8_t yei_step_n, yei_step_k;
+typedef struct yei_opt { const char *name; const char *o[5]; } yei_opt_t;
 typedef struct yei_panel {
     uint8_t engi;                   /* ENGI_xxx this panel drives */
     const char *logo;               /* "J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80" (drawn in the striped logo style) */
@@ -70,6 +71,10 @@ typedef struct yei_panel {
     /* (0.6.10, JJ) optional, 0 = none: pad i's label on the PADS page as it stands now (the option chosen: "LFO SAW"); 0
      * from it: the table's */
     const char *(*pad_label)(int i);
+    /* .. or a table, by the pad's name (its function: the pads' order is free to change), ended by a name 0: o[k] the label
+     * of its k-th lit option, in the order of its light's steps (ypn_step; an off is none of them and keeps the pad's own);
+     * two lines, split at the last space, 30 px each at most (tests/yei_panels_test.c) */
+    const struct yei_opt *opt;
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */

@@ -140,8 +140,11 @@ static void y80_seq(int which, int held)
     ypn_momentary(&y80_vib, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], 2), held, "TOUCH ");
 }
 
+/* (0.6.10, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
+static const yei_opt_t y80_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"VOICE", {"POLY", "MON", "UNI"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {"RING MOD", {"RING SLO", "RING FAST"}}, {"LAYER", {"LAY I+II", "LAY I", "LAY II"}}, {0}};
 const yei_panel_t YEI_P80 = {
     .tint = {{0x7100FF}, {0x4600FF, 0x7F00FF}, {0x3000FF, 0x5600FF, 0x8B00FF}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
+    .opt = y80_opt,
     .engi = ENGI_DUAL,
     .logo = "J-C80",
     .model = "C80",

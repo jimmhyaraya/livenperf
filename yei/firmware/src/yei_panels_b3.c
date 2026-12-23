@@ -99,8 +99,11 @@ static void yb3_seq(int which, int held)
     ypn_momentary(&yb_seq, t, P_E7, t->p[P_E7] == 2 ? 1 : 2, held, "ROTARY SPEED ");   /* (0.5: the speed flipped) */
 }
 
+/* (0.6.10, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
+static const yei_opt_t yb3_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"ROTARY", {"ROT SLO", "ROT FAST"}}, {0}};
 const yei_panel_t YEI_PB3 = {
     .tint = {{0xFFBF1E}, {0xFFE51E, 0xFFB51E}, {0xFFFF1E, 0xFFD41E, 0xFFAE1E}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
+    .opt = yb3_opt,
     .engi = ENGI_TONE,
     .logo = "J-B3",
     .model = "B3",
