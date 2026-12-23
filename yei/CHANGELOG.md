@@ -9,6 +9,7 @@ the three below, play exactly as in 0.6.5.
 - **J-8**: SYNC is cleaner, far less of a harsh noise around high notes. Heard in Sync Bass, Sync Brass and Sync Lead, and in
   any factory preset when you turn SYNC on. A sound you saved keeps the SYNC it had: load the factory preset again for the new one.
 - No clicks when you turn the DEPTH of the INSERT's FLANGER or CHORUS while a note sounds.
+- No thump when you change SPEAKER EQ while it sounds.
 
 ## LIVEnPERF Yei Edition 0.6.5 (beta, test) — December 2026
 

@@ -37,6 +37,7 @@ static double tone_db(uint32_t mode, double f)     /* gain of a -9 dB sine throu
     uint32_t i, n = FS / 2u, skip = FS / 8u;
     double in = 0, out;
     fx_lowcut = (uint8_t)mode;
+    lc_w = -1;                                   /* (the mode there at once, no fade) */
     lc_l1 = lc_l2 = lc_r1 = lc_r2 = dc_l = dc_r = dce_l = dce_r = 0;
     memset(lce, 0, sizeof lce);
     sb_lp1 = sb_lp2 = sb_lp3 = sb_lp4 = sb_env = sb_h1 = sb_h2 = sb_hl = 0;
@@ -56,6 +57,7 @@ static double tone_db(uint32_t mode, double f)     /* gain of a -9 dB sine throu
 static void master_reset(uint32_t mode)
 {
     fx_lowcut = (uint8_t)mode;
+    lc_w = -1;                                   /* (the mode there at once, no fade) */
     lc_l1 = lc_l2 = lc_r1 = lc_r2 = dc_l = dc_r = dce_l = dce_r = 0;
     memset(lce, 0, sizeof lce);
     sb_lp1 = sb_lp2 = sb_lp3 = sb_lp4 = sb_env = sb_h1 = sb_h2 = sb_hl = 0;
@@ -158,6 +160,7 @@ int main(void)
     }
     for (mode = 0; mode < 3u; mode++) {
         fx_lowcut = (uint8_t)mode;
+        lc_w = -1;                                   /* (the mode there at once, no fade) */
         lc_l1 = lc_l2 = lc_r1 = lc_r2 = 0;
         lim_env = LIM_T;
         for (i = 0; i < FS; i++) {

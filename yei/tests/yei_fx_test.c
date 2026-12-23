@@ -4,7 +4,7 @@
  *   4 the J-106 chorus rings out after the last voice, nothing of it is left for the next note; a synth change, the
  *     FLANGER's feedback too;  8 DRIVE 0 <-> 1 and any jump of it;  9 the delay's line holds a loud chord;
  *   10 INSERT CHORUS / FLANGER coming in over a sounding note, their DEPTH turned under it;  11 REV TYPE fades the old reverb out;
- *   12 DLY TYPE fades the echoes out, no block clears the 64 K line;  and the overflows (B): with UBSan.
+ *   12 DLY TYPE fades the echoes out, no block clears the 64 K line;  13 SPEAKER EQ changed;  and the overflows (B): with UBSan.
  * A click: the largest second difference |x[n] - 2 x[n-1] + x[n-2]| of the output around the change against the sound's
  * own (the larger of the settled stretches before and after it). VERBOSE=1: every case; BENCH=1: host ns a block.
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_fx_test tests/yei_fx_test.c -lm */
@@ -111,6 +111,7 @@ static const struct { const char *n; uint32_t e; uint8_t pi[3], note; } SY[] = {
 #define NSY (sizeof SY / sizeof SY[0])
 
 /* a held note on synth s, param id a -> b: the worst ratio of the event's d2 to the sound's own over the presets */
+static int jump_eq = -1, eq_a;                                      /* SPEAKER EQ eq_a -> jump_eq instead of a parameter */
 static int jump_ty;                                                 /* the INSERT under a turn of its own knobs */
 static double jump(uint32_t s, uint32_t id, int a, int b, int32_t *ev, int32_t *own, uint32_t *wp)
 {
@@ -126,12 +127,16 @@ static double jump(uint32_t s, uint32_t id, int a, int b, int32_t *ev, int32_t *
             trk[0].p[P_ITYPE] = (int16_t)jump_ty;
         }
         trk[0].p[id] = (int16_t)a;
+        if (jump_eq >= 0)
+            fx_lowcut = (uint8_t)eq_a;
         trk_note_on(&trk[0], SY[s].note, 110);
         run(MS(400));
         rn = 0;
         run(MS(100));
         t0 = rn;
         trk[0].p[id] = (int16_t)b;
+        if (jump_eq >= 0)
+            fx_lowcut = (uint8_t)jump_eq;
         run(MS(150));
         o = d2(0, t0);
         x = d2(t0 + FS * 3 / 100, rn);                              /* (settled again: 30 ms on) */
@@ -744,6 +749,15 @@ int main(void)
     t_all();
     t_reverb();
     t_dlytype();
+    for (eq_a = 0; eq_a < 3; eq_a++)
+        for (jump_eq = 0; jump_eq < 3; jump_eq++)
+            if (jump_eq != eq_a) {
+                char m[40];
+                snprintf(m, sizeof m, "13 SPEAKER EQ %d -> %d", eq_a, jump_eq);
+                jumps(m, P_DIST, 0, 0, 1.75);
+            }
+    jump_eq = -1;
+    fx_lowcut = 0;
     t_overflow();
     if (getenv("BENCH")) {
         uint32_t i;

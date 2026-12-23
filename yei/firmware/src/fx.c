@@ -284,18 +284,51 @@ static inline int32_t spk_bass(int32_t m)
     return sb_hl + (sb_hl >> 1);      /* x1.5 (#180: x3 peaked at 1.5 .. 3.5 x a full-scale kick, the limiter */
 }                                     /* pulled the mix down up to 16 dB on each hit and the buzz took over) */
 
+/* SPEAKER EQ changed while it sounds (0.6.6; LIVEnPERF 2.5's out_fade): at once it was a step of the output, up to the
+ * lows' whole peak. Each EQ fades in and out over LC_XF samples (~12 ms), LOWCUT <-> BASS+ through FLAT, and starts from
+ * rest. lc_on the one running, lc_w its share (-1: power-on, there at once); at rest the same samples */
+#define LC_XF_LOG2 9u
+#define LC_XF (1 << LC_XF_LOG2)
+static uint8_t lc_on;
+static int32_t lc_w = -1;
+static __attribute__((noinline)) void lc_fade(uint32_t want)     /* a sample of it */
+{
+    if (lc_w < 0) {
+        lc_on = (uint8_t)want;
+        lc_w = want ? LC_XF : 0;
+    } else if (lc_on == want) {
+        lc_w += want ? 1 : -lc_w;
+    } else if (lc_w > 0) {
+        lc_w--;
+    } else {
+        lc_on = (uint8_t)want;
+        lc_l1 = lc_l2 = lc_r1 = lc_r2 = 0;
+        lce[0] = lce[1] = lce[2] = lce[3] = 0;
+        sb_lp1 = sb_lp2 = sb_lp3 = sb_lp4 = sb_env = sb_h1 = sb_h2 = sb_hl = 0;
+    }
+}
+static __attribute__((noinline)) int32_t lc_mix(int32_t dry, int32_t x)
+{
+    return dry + (int32_t)(((int64_t)(x - dry) * lc_w) >> LC_XF_LOG2);
+}
+
 static inline void master_out(int32_t *l, int32_t *r)
 {
     int32_t al, ar, a;
     *l = dc_block(*l, &dc_l, &dce_l);
     *r = dc_block(*r, &dc_r, &dce_r);
-    if (fx_lowcut) {                  /* two one-pole high-passes, error feedback as dc_block (the */
-        uint32_t sh = fx_lowcut == 2u ? 5u : 6u;    /* rounded step stopped at |x - lc| < 32: an offset) */
-        int32_t b = fx_lowcut == 2u ? spk_bass((*l + *r) >> 1) : 0;
+    a = fx_lowcut;
+    if (lc_on != a || lc_w != (a ? LC_XF : 0))
+        lc_fade((uint32_t)a);
+    if (lc_on) {                      /* two one-pole high-passes, error feedback as dc_block (the */
+        uint32_t sh = lc_on == 2u ? 5u : 6u;        /* rounded step stopped at |x - lc| < 32: an offset) */
+        int32_t b = lc_on == 2u ? spk_bass((*l + *r) >> 1) : 0, dl = *l, dr = *r;
         *l = lowcut1(*l, &lc_l1, &lce[0], sh);
         *l = lowcut1(*l, &lc_l2, &lce[1], sh) + b;
         *r = lowcut1(*r, &lc_r1, &lce[2], sh);
         *r = lowcut1(*r, &lc_r2, &lce[3], sh) + b;
+        if (lc_w < LC_XF)
+            *l = lc_mix(dl, *l), *r = lc_mix(dr, *r);
     }
     al = *l < 0 ? -*l : *l;
     ar = *r < 0 ? -*r : *r;
