@@ -24,12 +24,16 @@
  * plus the decaying INITIAL LEVEL, not a separate IL / AL / A / D / R envelope; one oscillator per layer (the
  * waves mixed in fixed proportions, not each with its own level).
  * That is the law of every sound saved before Yei 0.6.4 (C80_LAW 0), sample by sample. The factory's sounds since then play
- * by the original's service manual (C80_LAW 1, dual_hw_render):
+ * by the original's service manual (C80_LAW 1 and 2, dual_hw_render; 2: the presets since the recordings below):
  *   - the sine goes past the filters, straight to the volume envelope, at a level of its own (C80_SIN)
  *   - the filters' own envelope: from INITIAL LEVEL (P_E7, below 0 as the original's) up to ATTACK LEVEL (P_ED_FLT) in
  *     C80_FA (1 ms .. 1 s), down to the knobs' cutoffs in C80_FD (its sustain is 0), and at the key-up to INITIAL LEVEL
  *     in C80_FR (both 10 ms .. 10 s). A knob's step moves the low-pass by one step, the high-pass by 0.47 (100K against 47K)
  *   - the key, the LFO, the matrix, the velocity and the touch move the low-pass 3.08 times as far as the high-pass (120K, 39K)
+ *   - C80_LAW 2: the key moves both filters an octave an octave (the filter chip has the key's voltage as an input of its
+ *     own, KV; the 120K and 39K above are the KEYBOARD CONTROL sliders', in the middle here). Measured on one CS-80's
+ *     single notes, 1.2 .. 3 octaves apart: BRASS 2 0.8, BRASS 3 1.0, BASS 1.1, STRING 1 (its high-pass) 0.95.
+ *     C80_LAW 1: 0.21 and 0.07
  *   - both filters resonate, Q 0.5 .. 5 (RES the two; C80_HR the high-pass's share more or less), and never oscillate
  *   - a hard key is brighter, a soft one darker, for the whole note (C80_VB; it takes the place of voice.c's accent); the
  *     touch adds level too (+ 3 dB) and comes in ~0.1 s (100K, 1 uF)
@@ -41,7 +45,7 @@
 
 /* the rest of the sound: the retired DIGITAL's operator values, kept by every store (as eng_obx.c); 0.6.3's sounds all
  * have their defaults (0, C80_SIN 127) */
-#define C80_LAW P_FM2_ATK              /* 0: a sound saved before 0.6.4, 1: by the service manual */
+#define C80_LAW P_FM2_ATK              /* 0: a sound saved before 0.6.4, 1: by the service manual, 2: .. the filters follow the key */
 #define C80_FA P_FM1_ATK               /* the filter envelope's ATTACK, DECAY, RELEASE */
 #define C80_FD P_FM1_DEC
 #define C80_FR P_FM1_REL
@@ -176,7 +180,7 @@ static void dual_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         v->s[6] = il - mulq16(il, ENV_EXP[p[C80_FD] ? C80_DR(p[C80_FD]) : p[P_DEC] & 127]);   /* the INITIAL LEVEL */
 }                                                      /* decays with DEC's time (F-DECAY turned: its own) */
 
-/* ---- by the service manual (C80_LAW 1) ---- */
+/* ---- by the service manual (C80_LAW 1, 2) ---- */
 /* a layer's gains: its saw and pulse into the filters, its sine past them (3 Vpp against the saw's 3.5) */
 #define C80_SGN 28086
 
@@ -268,7 +272,8 @@ static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     int32_t l1 = v->s[0], l2 = v->s[1], h1 = v->s[4], h2 = v->s[5];
     int32_t at0 = v->s[3], at = at0 + ((t->at << 8) - at0) / 138, lv, dlv;   /* (100 ms; / : it lands within half a step) */
     int32_t il = p[P_E7] * 65536, al = p[P_ED_FLT] * 65536, fe = v->s[6] >> 1, fa = v->s[6] & 1;
-    int32_t key = 4 * (yei_key16(t, v) - 60 * 16), mv, vel = v->vel, cl, ch, cl0 = ps->cl[vi] - 1, ch0 = ps->ch[vi] - 1;
+    int32_t key = yei_key16(t, v) - 60 * 16, kv = p[C80_LAW] > 1 ? (key * 299) >> 4 : 0;
+    int32_t mv, vel = v->vel, cl, ch, cl0 = ps->cl[vi] - 1, ch0 = ps->ch[vi] - 1;
     int32_t kl = dual_k(ps->res), kh = dual_k(ps->resh);
     /* the filter envelope, a block on */
     if (!v->gate) {
@@ -294,14 +299,15 @@ static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         inc1 += (uint32_t)((int32_t)(inc1 >> 15) * d);
         inc2 += (uint32_t)((int32_t)(inc2 >> 15) * d);
     }
-    /* what moves both: the LFO and the matrix (m->cutoff, less voice.c's envelope and accent), the key, the velocity
-     * (from 84, the middle of what the keys give; UNISON's is a share of it) and the touch */
+    /* what moves both: the key (C80_LAW 2: kv, as far as the note, 14.02 steps an octave); 3.08 to 1 the LFO and the
+     * matrix (m->cutoff, less voice.c's envelope and accent), C80_LAW 1's key, the velocity (from 84, the
+     * middle of what the keys give; UNISON's is a share of it) and the touch */
     mv = m->cutoff - ((m->envq15 * p[P_ED_FLT]) >> 7) - (vel > 100 ? (m->envq15 * ((vel - 100) * 8) / 9) >> 7 : 0);
     if (p[P_VOICE] == V_UNISON)
         vel = clamp(vel * 100 / 36, 1, 127);
-    mv += key + (((vel - 84) * p[C80_VB] * 115) >> 6) + ((at * 5) >> 5);
-    cl = clamp(yei_cut_glide(&v->s[7], p[P_E4]) + mv + (fe >> 8), 0, 127 << 8);
-    ch = clamp(ps->hpf + ((mv * 83) >> 8) + (((fe >> 8) * 120) >> 8), 0, 127 << 8);
+    mv += (p[C80_LAW] > 1 ? 0 : key * 4) + (((vel - 84) * p[C80_VB] * 115) >> 6) + ((at * 5) >> 5);
+    cl = clamp(yei_cut_glide(&v->s[7], p[P_E4]) + kv + mv + (fe >> 8), 0, 127 << 8);
+    ch = clamp(ps->hpf + kv + ((mv * 83) >> 8) + (((fe >> 8) * 120) >> 8), 0, 127 << 8);
     if (cl0 < 0)
         cl0 = cl, ch0 = ch;
     ps->cl[vi] = cl + 1;
@@ -350,7 +356,8 @@ static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 
 static const preset_t DUAL_PRESETS[] = {
     /* name, {WAV1, WAV2, DET, BAL, BRI, RES, HPF, INITIAL LEVEL}, {A D S R} of the volume, ATTACK LEVEL, mono, FX
-     * (0.6.4: set again for the original's filters and envelope, the rest of each in DUAL_Y)
+     * (0.6.4: set again for the original's filters and envelope, the rest of each in DUAL_Y; the filters are given for the
+     * key C4, the basses' for A0 .. A1: C80_LAW 2)
      * bank 1: brass, leads, bass */
     {"Dual Brass", {0, 0, 7, 64, 70, 26, 6, -30}, {30, 84, 112, 64}, 22, 0, FX(0, 20, 16, 48)},
     {"Brass Swell", {0, 2, 9, 64, 64, 30, 8, -40}, {50, 100, 116, 82}, 26, 0, FX(0, 24, 20, 60)},
@@ -359,7 +366,7 @@ static const preset_t DUAL_PRESETS[] = {
     {"Touch Lead", {0, 1, 6, 64, 66, 36, 4, -16}, {4, 80, 116, 44}, 18, 1, FX(0, 10, 30, 40)},
     {"Sine Lead", {3, 4, 4, 48, 54, 14, 0, 0}, {6, 80, 120, 40}, 8, 1, FX(0, 20, 34, 44)},
     {"Glide Lead", {2, 0, 12, 64, 70, 42, 8, -12}, {2, 76, 110, 40}, 34, 1, FX(0, 10, 30, 36)},
-    {"Fat Bass", {0, 1, 8, 64, 46, 36, 0, 0}, {0, 64, 90, 24}, 50, 1, FX(0, 0, 0, 8)},
+    {"Fat Bass", {0, 1, 8, 64, 71, 36, 0, 0}, {0, 64, 90, 24}, 50, 1, FX(0, 0, 0, 8)},
     /* bank 2: strings, pads, choirs, sweeps */
     {"Dual String", {0, 0, 14, 64, 66, 10, 30, -14}, {56, 90, 120, 76}, 6, 0, FX(0, 40, 16, 64)},
     {"Slow String", {1, 0, 12, 64, 62, 12, 26, -24}, {84, 100, 122, 90}, 8, 0, FX(0, 40, 20, 70)},
@@ -375,8 +382,8 @@ static const preset_t DUAL_PRESETS[] = {
     {"Dual Piano", {4, 3, 8, 50, 58, 14, 12, 0}, {0, 90, 30, 60}, 38, 0, FX(0, 30, 16, 44)},
     {"Touch Clav", {1, 0, 4, 64, 68, 40, 40, 0}, {0, 70, 30, 24}, 50, 0, FX(0, 10, 10, 30)},
     {"Pluck Harp", {0, 3, 7, 60, 52, 28, 12, 0}, {0, 84, 0, 80}, 48, 0, FX(0, 20, 24, 60)},
-    {"Deep Bass", {0, 3, 6, 56, 36, 26, 0, 0}, {0, 70, 100, 28}, 42, 1, FX(0, 0, 0, 6)},
-    {"Wah Bass", {1, 0, 10, 64, 36, 86, 0, -20}, {0, 72, 90, 28}, 56, 1, FX(0, 0, 0, 6)},
+    {"Deep Bass", {0, 3, 6, 56, 63, 26, 0, 0}, {0, 70, 100, 28}, 42, 1, FX(0, 0, 0, 6)},
+    {"Wah Bass", {1, 0, 10, 64, 63, 86, 0, -20}, {0, 72, 90, 28}, 56, 1, FX(0, 0, 0, 6)},
     {"Init", {0, 0, 7, 64, 70, 10, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
 };
 /* (0.6.4) by the service manual: the filter envelope's ATTACK (1 ms x 1000^(v/127)), DECAY and RELEASE (10 ms x ..), the
@@ -411,7 +418,7 @@ static const dual_y_t DUAL_Y[NELEM(DUAL_PRESETS)] = {
 static void dual_preset_y(int16_t *p, uint32_t pi)     /* engines.c yei_preset_x, after DUAL_X */
 {
     const dual_y_t *y = &DUAL_Y[pi % NELEM(DUAL_Y)];
-    p[C80_LAW] = 1;
+    p[C80_LAW] = 2;
     p[C80_FA] = y->fa;
     p[C80_FD] = y->fd;
     p[C80_FR] = y->fr;
@@ -427,11 +434,11 @@ static const yei_px_t DUAL_X[NELEM(DUAL_PRESETS)] = {
     {{DUAL_LV(-34)}},                                             /* DUAL BRASS */
     {{DUAL_VIB(1, 80), DUAL_LV(-37)}},                            /* BRASS SWELL */
     {{DUAL_LV(-27)}},                                             /* SOFT HORNS */
-    {{DUAL_LV(-30)}},                                             /* BRIGHT STAB */
+    {{DUAL_LV(-28)}},                                             /* BRIGHT STAB */
     {{DUAL_GL(40), DUAL_LV(-30)}},                                /* TOUCH LEAD */
     {{DUAL_VIB(2, 84), DUAL_GL(36), DUAL_LV(-30)}},               /* SINE LEAD */
     {{DUAL_GL(72), DUAL_LV(-30)}},                                /* GLIDE LEAD */
-    {{P_TRANS + 1, -12, DUAL_LV(-21)}},                           /* FAT BASS */
+    {{P_TRANS + 1, -12, DUAL_LV(-22)}},                           /* FAT BASS */
     {{P_LD_SHP + 1, 20, DUAL_LV(-34)}},                           /* DUAL STRING */
     {{P_LD_SHP + 1, 24, DUAL_VIB(1, 76), DUAL_LV(-34)}},          /* SLOW STRING */
     {{DUAL_LV(-29)}},                                             /* WARM PAD */
@@ -440,13 +447,13 @@ static const yei_px_t DUAL_X[NELEM(DUAL_PRESETS)] = {
     {{P_LD_FLT + 1, 10, P_LRATE + 1, 30, DUAL_LV(-42)}},          /* DARK SWEEP */
     {{DUAL_LV(-42)}},                                             /* RISING TIDE */
     {{P_LD_SHP + 1, 40, P_LRATE + 1, 60, DUAL_LV(-32)}},          /* PWM ENSEMBLE */
-    {{DUAL_LV(-24)}},                                             /* TINE BELLS */
-    {{DUAL_LV(-21)}},                                             /* CHIME KEYS */
-    {{DUAL_LV(-21)}},                                             /* DUAL PIANO */
-    {{DUAL_LV(-21)}},                                             /* TOUCH CLAV */
-    {{DUAL_LV(-25)}},                                             /* PLUCK HARP */
-    {{P_TRANS + 1, -24, DUAL_LV(-22)}},                           /* DEEP BASS */
-    {{P_TRANS + 1, -24, P_LWAVE + 1, 4, DUAL_LV(-24)}},           /* WAH BASS */
+    {{DUAL_LV(-26)}},                                             /* TINE BELLS */
+    {{DUAL_LV(-20)}},                                             /* CHIME KEYS */
+    {{DUAL_LV(-23)}},                                             /* DUAL PIANO */
+    {{DUAL_LV(-19)}},                                             /* TOUCH CLAV */
+    {{DUAL_LV(-24)}},                                             /* PLUCK HARP */
+    {{P_TRANS + 1, -24, DUAL_LV(-24)}},                           /* DEEP BASS */
+    {{P_TRANS + 1, -24, P_LWAVE + 1, 4, DUAL_LV(-26)}},           /* WAH BASS */
     {{DUAL_LV(-35)}},                                             /* INIT */
 };
 #undef DUAL_LV

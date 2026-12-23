@@ -5,6 +5,7 @@
  *   RES  the resonance at the cutoff, low-pass and high-pass: Q 0.5 (RES 0) .. 5 (127), and never a sound of its own
  *   ENV  the filter envelope: from INITIAL LEVEL to ATTACK LEVEL (1 ms .. 1 s), to 0 and at the key-up to INITIAL LEVEL
  *        (10 ms .. 10 s); the low-pass 2.1 times as far as the high-pass
+ *   KEY  C80_LAW 2: both filters an octave an octave; C80_LAW 1: 0.21 and 0.07 of it
  *   MOD  velocity, touch: 3.08 times as far; the touch + 3 dB in ~0.1 s
  *   RING the ring modulator: a sine times the voices (two side tones, the note gone), 0.5 .. 200 Hz, its envelope
  *   cc -O1 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_c80_test tests/yei_c80_test.c -lm
@@ -124,6 +125,9 @@ static double qof1(int hp, int res, int d)
     int pass;
     for (pass = 0; pass < 2; pass++) {
         init();
+#ifndef C80_BASE
+        T->p[C80_LAW] = 1;                              /* (the same filters; 2 would close the open one at C1) */
+#endif
         T->p[P_E5] = 0;
         if (pass) {
             T->p[P_E5] = (int16_t)res;
@@ -238,6 +242,26 @@ static void env(void)
 #endif
 }
 
+static void key(void)
+{
+#ifndef C80_BASE
+    double c[2], h[2];
+    uint32_t i, l;
+    for (l = 1; l < 3u; l++) {
+        for (i = 0; i < 2u; i++) {
+            init();
+            T->p[C80_LAW] = (int16_t)l, T->p[P_E4] = 60, T->p[P_E6] = 60;
+            trk_note_on(T, i ? 84 : 36, 100);
+            run(0, 320);
+            c[i] = cutl(), h[i] = cuth();
+        }
+        c[1] = (c[1] - c[0]) / 127 * log2(16000 / 30.0) / 4, h[1] = (h[1] - h[0]) / 127 * log2(16000 / 30.0) / 4;
+        CHK(l > 1 ? fabs(c[1] - 1) < .01 && fabs(h[1] - 1) < .01 : fabs(c[1] - .214) < .005 && fabs(h[1] - .069) < .005,
+            "KEY  law %u, C2 to C6: the low-pass %.3f octaves an octave, the high-pass %.3f", l, c[1], h[1]);
+    }
+#endif
+}
+
 static void mods(void)
 {
     double c[3], h[3], l0, l1, ms;
@@ -343,6 +367,7 @@ int main(void)
     sine_path();
     res();
     env();
+    key();
     mods();
 #ifndef C80_BASE
     ring();
