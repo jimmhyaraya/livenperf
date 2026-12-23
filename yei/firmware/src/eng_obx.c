@@ -28,7 +28,8 @@
  *              the cutoff (+-5 steps), and a slow wander of the pitch (+-4 cents, 0.07 .. 0.27 Hz, each its own)
  *   OBX_POLE   (P_FTYPE) 0: the 2-pole filter, 1: the 4-pole
  *   OBX_HW     1: the laws of the original's service manual (3rd ed., June 1982), every factory preset's from 0.6.4 on;
- *              0: 0.6.3's, for what was saved before (no store and no knob of 0.6.3 reaches this value: P_FM4_DEC)
+ *              0: 0.6.3's, for what was saved before (no store and no knob of 0.6.3 reaches this value: P_FM4_DEC);
+ *              2: those of 1, and each voice at its own place across the stereo (OBX_PL)
  * By the service manual (OBX_HW):
  *   filter envelope   its amplifier (a 3080, 104 mV at its input) flattens the top: tanh(2 e) / tanh(2). Half way
  *                     down the filter is still 79 % open, then it shuts fast. F-ENV to oscillator 2 the same
@@ -39,8 +40,11 @@
  *   4-pole            nothing gives back the low end RES takes; its input is 2.15 times the 2-pole's; k 0.41 .. 3.9
  *   LFO SQUARE        a diode cuts its negative half: the filter and the pulse width go up and back, the pitch down
  *   NOISE             pink
- * The amplitude envelope, the LFO, glide, UNISON with its detune, SPREAD (the voices left and right of PAN: the
- * original's pan trimmers) are the track's. The track's ENV > FLT plays no part here (FENV is the filter's own
+ *   SPREAD            (OBX_HW 2) the original has a pan trimmer on each voice card, set by hand: a voice has its own
+ *                     place, not left and right by turns as far each time. A recording's notes stand unevenly, from the
+ *                     middle to 1.15 times SPREAD. The two sides' sum is what it was, whatever the voice
+ * The amplitude envelope, the LFO, glide, UNISON with its detune, SPREAD (the voices left and right of PAN) are the
+ * track's. The track's ENV > FLT plays no part here (FENV is the filter's own
  * envelope) and a hard key does not open the filter (voice.c gives it no accent: no velocity on the original).
  * The vibrato is the engine's own sum: voice.c's LFO > PIT part (1/16 semitone steps, 63 = 12 semitones) is taken
  * out again and put back squared and fine (1/256 semitone): 63 still an octave, 8 a fifth of a semitone, 4 five
@@ -120,6 +124,13 @@ static const int8_t OBX_DP1[NVOICE] = {-23, 41, 7, -52, 30, -11, 58, -37};
 static const int8_t OBX_DP2[NVOICE] = {35, -18, -49, 22, -60, 47, -5, 12};
 static const int8_t OBX_DC[NVOICE] = {18, -44, 55, -9, -30, 39, -62, 25};
 static const uint32_t OBX_WR[NVOICE] = {218162u, 380225u, 289844u, 529822u, 455024u, 641917u, 835249u, 719935u};
+
+/* where each voice stands (OBX_HW 2): the part of it that is on the left, Q15 (obx_side), 16384 (1 - x) of x = -0.8 0.9
+ * 0.45 -1.2 1.1 -1.05 1.15 -0.55, 1 being SPREAD's own place on the right, the voices in the order they are taken. The
+ * eight add up to 0 (UNISON; over its detune too), the middle of any 3 or 4 in a row is within 0.4; their rms is 0.94,
+ * so a chord is 0.6 dB narrower than with 1's law */
+static const int32_t OBX_PL[NVOICE] = {29491, 1638, 9011, 36045, -1638, 33587, -2458, 25395};
+static int32_t *obx_side(const track_t *t);          /* voice.c: SPREAD's left buffer for them, 0: not this sound */
 
 /* how far wave w's fundamental runs ahead of its phase (a turn = 2^32); pw: PW, for the pulse (its middle) */
 static uint32_t obx_lead(uint32_t w, int32_t pw)
@@ -278,12 +289,13 @@ static void obx_block(track_t *t)
     ps->mwq = (sine_i(ps->vib) * (int32_t)t->mw) >> 15;
 }
 
-static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+/* a block of a voice through the 2-pole filter or (pole4) the 4-pole */
+static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m, uint32_t pole4)
 {
     const int16_t *p = t->p;
     obx_part_t *ps = obx_part(t);
     uint32_t vi = (uint32_t)(v - t->v) % NVOICE, i = 0, sb, nsb;
-    uint32_t w1 = ps->w[0] & 3u, w2 = ps->w[1] & 3u, sync = p[OBX_SYNC] != 0, pole4 = p[OBX_POLE] != 0, hw = p[OBX_HW] != 0;
+    uint32_t w1 = ps->w[0] & 3u, w2 = ps->w[1] & 3u, sync = p[OBX_SYNC] != 0, hw = p[OBX_HW] != 0;
     int32_t drift = clamp(p[OBX_DRIFT], 0, 127), dst = p[OBX_LDST], gn = clamp(p[OBX_NOISE], 0, 127) * 258;
     int32_t fe = v->s[4], fv = fe & OBX_FE_VAL, fq, c0 = v->s[5] - 1, c1, prev = v->s[6], nst = ps->nz, nf = v->s[7];
     int32_t s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3];
@@ -291,6 +303,7 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     int32_t lp = (lv * p[P_LD_PIT] * 3) >> 15, ls = ((lv - sq) * p[P_LD_SHP]) >> 7, sh, pe, lq, f1, f2, wd;
     int32_t g1 = ps->ga[0] << 8, g2 = ps->ga[1] << 8, dg1, dg2, res = clamp(ps->resg, 0, 127 << 8);
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc1, inc2, pw1, pw2;
+    int32_t *left = obx_side(t), pl = OBX_PL[vi];
 
     if (c0 < 0 && p[P_VOICE] == V_UNISON) {             /* UNISON from silence: not voice.c's phases by chance (one time */
         ph0 = (vi * vi & 15u) << 28;                    /* they add up, the next they cancel) but i^2 / 16 of a turn: */
@@ -440,7 +453,10 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
                 s2 = clamp(2 * y - s2, -(1 << 28), 1 << 28);
             }
             y = clamp(y >> 6, -65000, 65000);
-            out[i] += mulq15(mulq15(y, amp_at(m, i)), VOICE_FS) * 2;
+            y = mulq15(mulq15(y, amp_at(m, i)), VOICE_FS);
+            out[i] += y * 2;
+            if (left)
+                left[i] += mulq15(y, pl) * 2;
         }
     }
     v->ph[0] = ph0;
@@ -454,6 +470,26 @@ static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
     v->s[6] = prev;
     v->s[7] = nf;
     ps->nz = nst ? nst : 0x2468ACE;
+}
+
+/* the 4 POLE pad on a sounding voice: the block once more through the filter it had, falling, under the new one's, rising
+ * (the cut alone was a tick on the soft sounds, up to 9 dB over their own treble) */
+static void obx_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+{
+    uint32_t pole4 = t->p[OBX_POLE] != 0, was = (v->s[4] & OBX_FE_P4) != 0;
+    if (pole4 != was && m->amp0) {
+        voice_t v0 = *v;
+        vmod_t a = *m;
+        int32_t nz = obx_part(t)->nz;
+        a.amp1 = 0;
+        obx_voice(t, v, out, n, &a, was);
+        *v = v0;
+        obx_part(t)->nz = nz;
+        a.amp0 = 0, a.amp1 = m->amp1;
+        obx_voice(t, v, out, n, &a, pole4);
+    } else {
+        obx_voice(t, v, out, n, m, pole4);
+    }
 }
 
 /* the rest of a factory preset (engines.c yei_preset_x -> obx_preset_x, after ui.c apply_preset_to set the preset and
@@ -645,7 +681,7 @@ static void obx_preset_x(int16_t *p, uint32_t pi)
     p[P_GLIDE] = x->glide;
     p[P_DETUNE] = x->detune;
     p[P_SPRD] = x->spread;
-    p[OBX_HW] = 1;
+    p[OBX_HW] = 2;
     if (x->sw & OBX_X_UNI)
         p[P_VOICE] = V_UNISON;
     else if (x->sw & OBX_X_RTG)
