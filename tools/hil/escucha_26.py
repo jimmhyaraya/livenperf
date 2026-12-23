@@ -96,6 +96,9 @@ def main():
             for i, son in enumerate(("RAIN PLUCK", "WOOD KEYS", "REED KEYS", "HARD STAB", "HOUSE CHRD", "CHORUS PAD", "PULSE HAZE", "LOW MIST")):
                 caso(i + 1, son, 14)
                 toca(A[:2], 3500, 2000)
+        if 9 in pasos:
+            caso(9, "TINE EP", 9)
+            toca(A[:2], 3500, 2000)
         x = m.busca("E-PIANO", 27)
         if x:
             m.q.carga(*x)
