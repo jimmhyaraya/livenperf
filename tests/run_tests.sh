@@ -33,7 +33,7 @@ nrun=0
 run() {
     nrun=$((nrun + 1))
     if [ -n "$SHARD" ] && [ $((nrun % SHARDS)) -ne "$SHARD" ]; then return 0; fi
-    echo "== $1"; shift; "$@" || fail=1
+    echo "== $1"; local what="$1"; shift; "$@" || { fail=1; echo "== FAILED: $what"; }
 }
 # an ASan + UBSan build: if it does not build, the suite fails (was skipped quietly, Auditor M3 2026-12-16)
 san_build() { "$@" && return 0; echo "== the build failed: $*"; fail=1; return 1; }
@@ -280,7 +280,7 @@ $CC -O1 -w -fsanitize=signed-integer-overflow -fno-sanitize-recover=all -Ibuild/
     -o "$OUT/lnp_ovf24_test" tests/lnp_ovf24_test.c -lm
 for s in 0 1 2 3; do "$OUT/lnp_ovf24_test" $s 4 > "$OUT/lnp_ovf24_$s.log" 2>&1 & done; wait
 run "LIVEnPERF 2.4: no sum past 32 bits in the render: every preset at full, every INSERT, FX and PUNCH (4 shards)" \
-    sh -c "! grep -L '^lnp_ovf24: .* 0 failed\$' '$OUT'/lnp_ovf24_[0-3].log | grep ."
+    sh -c "cat '$OUT'/lnp_ovf24_[0-3].log; ! grep -L '^lnp_ovf24: .* 0 failed\$' '$OUT'/lnp_ovf24_[0-3].log | grep ."
 run "LIVEnPERF 2.4: an automatic write never while a voice sounds" sh tests/lnp_aq24.sh
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_stuck_test" tests/lnp_stuck_test.c -lm
 run "LIVEnPERF 1.4.3: no note left sounding (LATCH off with a key held, a sound changed under the ARP and the pedal, a note again on another track)" "$OUT/lnp_stuck_test"
@@ -296,7 +296,7 @@ $UBSAN -DLNP_SEQ_UI=1 -o "$OUT/ui_pages_ub" tests/ui_pages_test.c -lm && $UBSAN 
     $UBSAN -DLNP_SEQ_UI=1 -o "$OUT/project_ub" tests/project_test.c -lm && $UBSAN -o "$OUT/soak_ub" tests/soak_test.c -lm || fail=1
 mkdir -p "$OUT/ub"
 run "no divide by zero (UBSan): UI fuzz, sequencer, projects, a minute of live use" \
-    sh -c "'$OUT/ui_pages_ub' '$OUT/ub' >/dev/null && '$OUT/seq2_ub' >/dev/null && '$OUT/project_ub' >/dev/null && '$OUT/soak_ub' 1 >/dev/null && echo 'no divide by zero'"
+    sh -c "{ '$OUT/ui_pages_ub' '$OUT/ub' > '$OUT/ub.log' || { grep -v 'ok *$' '$OUT/ub.log' | tail -20; false; }; } && '$OUT/seq2_ub' >/dev/null && '$OUT/project_ub' >/dev/null && '$OUT/soak_ub' 1 >/dev/null && echo 'no divide by zero'"
 
 # the second core's host double (tests/cpu1_host.c, firmware/src/cpu1.h): inline, a thread, a slow thread, a lost
 # job; and the thread under ThreadSanitizer (the render's shared state shows up here once it uses core 1)

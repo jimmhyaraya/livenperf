@@ -1533,8 +1533,10 @@ static void mix_block(int32_t *out, uint32_t n)
     punch_freeze_feed(acc[0].sr, mix_l, mix_r, n);     /* punch-in FREEZE: the whole dry mix into the held reverb */
     fx_buses(acc[0].sc, acc[0].sd, acc[0].sr, wet_l, wet_r, n);
     for (i = 0; i < n; i++) {
-        mix_l[i] += wet_l[i];
-        mix_r[i] += wet_r[i];
+        /* LIVEnPERF 2.6 (QA, OVF-01): 36 times full scale at most: DUST's drive (x 7144 / 4) and the MASTER's gain stay in
+         * 32 bits (J-CZ1's WIRE KEYS, 8 notes at 127 on 2 or 3 parts at LEVEL 127, went to 52); the output clips long before */
+        mix_l[i] = clamp(mix_l[i] + wet_l[i], -1190000, 1190000);
+        mix_r[i] = clamp(mix_r[i] + wet_r[i], -1190000, 1190000);
     }
     dust_process(mix_l, mix_r, n);
     punch_process(mix_l, mix_r, n);

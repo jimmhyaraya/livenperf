@@ -895,6 +895,7 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.6) fx.c mix_part_run: with TONE to the right the track's tail is 160 blocks and fades out over its last 128, the
   filter's state cleared after it (the high-pass held a fixed value, cut to 0 at the end: a tick after every note).
   tests/lnp_tone_test.c.
+- (2.6) fx.c mix_block: the sum of the parts and the effects held at 36 times full scale (no turn past 32 bits after it).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
