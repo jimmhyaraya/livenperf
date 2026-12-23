@@ -7,6 +7,7 @@ import { makeUnits } from "./emu-unit.mjs";
 import { SoundEditor } from "../js/sound.js";
 import { capture, objectsOf, restore } from "../js/backup.js";
 import * as S from "../js/soundfile.js";
+import { kindOfPreset } from "../js/kinds.js";
 if (!process.argv[3]) { console.error("eng26emu: livenperf.wasm of 2.6 and of 2.5 are needed"); process.exit(2); }
 const u26 = await makeUnits(process.argv[2]), u25 = await makeUnits(process.argv[3]);
 let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
@@ -24,6 +25,29 @@ await t("the engines by their names, in the order offered, INIT at the end of ea
   const { info, se } = await start(u26), l = S.engineChoices(info).map((x) => x[1]);
   assert.ok(S.is26u(info)); assert.deepEqual(l.slice(0, 10), ["J-MINI", "J-PRO", "J-OBX", "J-8", "J-106", "J-C80", "J-B3", "J-FISA", "J-DX7", "J-CZ1"]); assert.ok(!l.includes("-")); assert.equal(new Set(l).size, l.length);
   for (const [e, nm] of S.engineChoices(info)) { const c = S.presetChoices(info, e, (await se.presetNames(e)).list), k = c.findIndex((x) => /^INIT\b/.test(x[1])); assert.ok(c.length > 1, nm); assert.ok(k < 0 || k === c.length - 1, nm + " INIT"); }
+});
+await t("2.5's sounds the unit keeps and does not list: not offered, but there and shown by name on a sound that is on one", async () => {
+  const { info, se } = await start(u26); let all = 0;
+  for (const [e, nm] of S.engineChoices(info)) {
+    const l = (await se.presetNames(e)).list, c = S.presetChoices(info, e, l), out = l.map((_, i) => i).filter((i) => !c.some((x) => x[0] === i)), want = { "J-MINI": [2, 6], "J-106": [2, 6, 8, 11], "J-C80": [4, 7], "J-B3": [9, 10, 11, 12, 13, 14, 15] }[nm] || [];
+    assert.deepEqual(out, want, nm); all += c.length; for (const [, n] of c) assert.ok(kindOfPreset(e, n), nm + " " + n);
+    for (const i of want) { const k = S.presetChoices(info, e, l, i); assert.equal(k.length, c.length + 1); assert.ok(l[i] && k.some((x) => x[0] === i && x[1] === l[i])); assert.ok(kindOfPreset(e, l[i]), l[i]); }
+  }
+  console.log("     offered:", all);
+});
+await t("what each engine makes of the common values, as the unit says it: none, DCW, VCO, the voice's own in the middle", async () => {
+  const x = await start(u26); await x.se.borrow(0);
+  const say = async (nm, ids) => { const e = at(x.info, nm); await presetOf(x, e, 0); const d = await x.se.describe(e, ids, true); return ids.map((i) => (d[i].none ? "-" : d[i].label + (d[i].mid || ""))); };
+  assert.deepEqual(await say("J-DX7", [1, 2, 3, 4, 5, 7, 15, 59]), ["ATK", "DEC64", "SUS64", "REL64", "-", "-", "VIB", "-"]);
+  assert.deepEqual(await say("J-8", [5, 6, 7, 15]), ["-", "PIT", "-", "VCO"]); assert.deepEqual(await say("J-OBX", [5, 7, 15]), ["-", "-", "SHP"]);
+  assert.deepEqual(await say("J-CZ1", [5, 7, 14, 15]), ["DCW", "-", "DCW", "-"]); assert.deepEqual(await say("J-B3", [5, 7, 14, 15]), ["-", "-", "-", "-"]); assert.deepEqual(await say("J-MINI", [5, 7, 14, 15]), ["FLT", "SHP", "FLT", "SHP"]);
+  await x.se.close();
+});
+await t("J-DX7: each operator off and on, one by one and fast (QW-26-11)", async () => {
+  const x = await start(u26); await x.se.borrow(0); const d = await presetOf(x, at(x.info, "J-DX7"), 1);
+  for (let k = 0; k < 6; k++) for (const v of [1 << k, 0]) { x.u.run(300); await x.se.set(d, 84, v); x.u.run(300); assert.equal((await x.se.dump(0)).p[84], v, `OP${k + 1} ${v}`); }
+  let v = 0; for (let k = 0; k < 6; k++) { v |= 1 << k; await x.se.set(d, 84, v); } x.u.run(500); assert.equal((await x.se.dump(0)).p[84], 63);
+  await x.se.close();
 });
 await t("each new engine: every preset opened, saved in USER, read back the same, and after a reboot", async () => {
   const x = await start(u26); await x.se.borrow(0);
@@ -99,7 +123,7 @@ await t("a SAMPLE whose set is not installed: the unit's stand-in never gets int
   const d = { kind: 1, engine: e, preset: 0, np: 72, name: "S", p }, was = p.slice();
   await x.se.open(d, 0); x.u.run(400);
   assert.notEqual((await x.se.dump(0)).engine, e, "the unit plays another here");
-  const q = await x.se.describe(e, [64, 65, 66, 67, 68, 69, 70, 71]); assert.equal(q[64].label, "SET"); assert.ok(q[64].names.length > 4);
+  const q = await x.se.describe(e, [64, 65, 66, 67, 68, 69, 70, 71]); assert.equal(q[64].label, "SET"); assert.ok(q[64].names.length > 4); { const c = await x.se.describe(e, [2, 5, 15, 59]); assert.deepEqual([2, 5, 15, 59].map((i) => [c[i].label, !!c[i].mid, !!c[i].none]), [["DEC", false, false], ["FLT", false, false], ["SHP", false, false], ["ESYNC", false, false]]); }
   await x.se.set(d, 1, 6); x.u.run(400); assert.equal(d.engine, e);
   assert.deepEqual(d.p.slice(0, 72).map((v, i) => (v === was[i] ? null : i)).filter((v) => v != null), [1]);
   await x.se.set(d, 64, 2); assert.equal(d.p[64], 2); await x.se.set(d, 64, q[64].max); x.u.run(400);

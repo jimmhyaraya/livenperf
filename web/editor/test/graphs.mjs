@@ -3,7 +3,7 @@
 // 8 values give well-formed pictures; the shared curves behave as the firmware's; a mock canvas takes every picture.
 //   node test/graphs.mjs
 import { J106_LAW } from "../js/gr-j106.js";
-import { asEngine } from "../js/sound.js";
+import { asUnit } from "../js/sound.js";
 import { voiceName, ownOf } from "../js/graphs.js";
 import assert from "node:assert/strict";
 import { picture, panels, graphs, paint, ENGINES, ENGINE_NAMES, engineOf } from "../js/graphs.js";
@@ -104,9 +104,8 @@ ok(engineOf(0) === "ANALOG" && engineOf("analog") === "ANALOG" && engineOf(1) ==
   let was = 0; for (let v = 0; v < 128; v++) { const m = J106_LAW.fall(v).ms; ok(m >= was, "J-106: a longer DECAY at " + v); was = m; }
   ok(J106_LAW.hz(0) < 0.04 && J106_LAW.hz(127) > 29 && J106_LAW.hz(127) < 31, "J-106: RATE 0.04 to 30 Hz");
   p[P.LFADE] = 60; ok(/DELAY$/.test(picture("lfo", "DCO", p, { law: J106_LAW }).label) && /FADE$/.test(picture("lfo", "DCO", p).label), "J-106: DELAY, the others FADE");
-  const q = { id: 7, min: -64, max: 63, label: "SHP" }, gone = (e, id) => { const x = asEngine(e, id, q); return x.max <= x.min; };
-  ok(gone("J-CZ1", 7) && gone("J-8", 7) && gone("J-OBX", 7) && gone("J-DX7", 59) && [5, 7, 14, 15].every((i) => gone("J-B3", i) && gone("J-FISA", i)), "2.6: a place an engine has no use for is not shown");
-  ok(asEngine("J-MINI", 7, q) === q && asEngine("J-8", 15, q).names.length === 3 && asEngine("J-DX7", 2, q).mid === 64 && asEngine("J-CZ1", 5, q).label === "DCW", "2.6: the others as the engine says them");
+  const q = { id: 7, fmt: 2, min: -64, max: 63, label: "SHP", names: [] }, no = asUnit({ id: 7, fmt: 0, min: 0, max: 0, label: "--", names: [] });
+  ok(asUnit(q) === q && no.none && no.max <= no.min && asUnit({ ...q, min: 0, max: 127 }).mid === 64 && asUnit(null) === null, "2.6: a value as the unit describes it");
   { const v = base(), g = (off) => picture("alg", "FM6", v, { vals: { off } }).boxes.map((b) => b.ghost); v[PE0 + 7] = 1; ok(!g(0)[1] && g(2)[1] && !g(2)[0], "J-DX7: an operator turned off is faint in ALGORITHM"); }
   ok(voiceName(1) === "F2 GLASS BELL" && voiceName(8, { fm6Bank: [null] }) === "B1 EMPTY", "J-DX7: PATCH by its voice's name");
 }

@@ -6,7 +6,7 @@
 // where the POLY MOD goes, how far and when it moves its target over the note, and what the ladder lets through.
 // The common ENV (amplitude and the POLY MOD's source) and LFO (PWM by SHP, the filter) stay: both matter here.
 import { P, FS, clamp, lerp, frac, saw, tri, pulse, cutoffHz, responsePicture, fmtHz, NOTE16_C4, noteHz, ladder,
-  F_HI, RESP_N, freqX, dbY, waveLines, timeMs, esyncMs } from "./gr-core.js?v=f0ed4551";
+  F_HI, RESP_N, freqX, dbY, waveLines, timeMs, esyncMs } from "./gr-core.js?v=23954dbf";
 
 // ---- the firmware's units ----------------------------------------------------------------------------------------------
 const q15 = (v) => (clamp(v, 0, 127) * 258) / 32768;                 // a value as Q15 (v * 258)
@@ -14,7 +14,7 @@ const pct = (v) => Math.round((clamp(v, 0, 127) * 100) / 127);
 const pwOf = (m) => frac(0.5 + ((m.shape - (64 << 8)) * 32768) / 4294967296);   // 0x80000000 + (shape - 64 << 8) << 15
 const f0Of = (m, st = 0) => noteHz(clamp((m.pitch16 || NOTE16_C4) + st * 16, 0, 2047));
 const ktr = (m) => (64 * ((m.pitch16 || NOTE16_C4) - 60 * 16)) >> 4;  // the fixed key tracking: nothing at C4
-const WA = ["SAW", "PLS", "SAW SYNC", "PLS SYNC"], WB = ["SAW", "TRI", "PLS", "LOW"], RT = ["E>A", "B>A", "E>PW", "B>PW", "B>FL", "ALL"];
+const WA = ["SAW", "PLS", "SAW SYNC", "PLS SYNC"], WB = ["SAW", "TRI", "PLS", "LOFRQ"], RT = ["E>A", "B>A", "E>PW", "B>PW", "B>FL", "ALL"];
 const lowHz = (v) => ((Math.trunc((v * v) / 4) + 1) * 24348 * FS) / 4294967296;   // WAVB LOW: B's rate 0.25 .. 80 Hz
 const rtOf = (e) => Math.max(0, e[5] | 0) % 6;
 // the render's switches for a ROUT: A's pitch from the ENV / from B, A's width from the ENV / from B, B in the filter

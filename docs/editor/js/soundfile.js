@@ -13,7 +13,7 @@
 //            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it),
 //            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=f0ed4551";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=23954dbf";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -233,11 +233,14 @@ export const engineAt = (info, n) => { const e = (info && info.engines) || [], i
 const ORDER26 = ["J-MINI", "J-PRO", "J-OBX", "J-8", "J-106", "J-C80", "J-B3", "J-FISA", "J-DX7", "J-CZ1", "ANALOG", "SUPERSAW", "ACID", "STRINGS", "TINE", "CLAV", "REED",
   "OPS4", "WAVE", "LA", "CHIP", "PHYS", "VOICE", "SAMPLE", "SLICE", "NOISE"];
 const ordOf = (n) => { const i = ORDER26.indexOf(n); return i < 0 ? 99 : i; };
-// a factory list as it is offered: [[its number, name]]: INIT last (2.6), and J-B3 without the combos, which are J-FISA's
-export const presetChoices = (info, e, list) => {
+// (2.6) sounds of 2.5 the unit keeps at their numbers, for the banks that have them, and does not list (ui.c BANK): by name, not to be offered
+const UNLISTED = { "J-MINI": ["FAT BRASS", "BOUNCE BAS"], "J-106": ["WIDE STRNG", "CHORUS PAD", "HOUSE CHRD", "SQUARE BAS"], "J-C80": ["SYNC HORNS", "EPIC CHORD"] };
+// a factory list as it is offered: [[its number, name]]: INIT last (2.6), J-B3 without the combos, which are J-FISA's, and the unlisted
+// ones only when the sound is on it (keep)
+export const presetChoices = (info, e, list, keep = -1) => {
   const l = list.map((n, i) => [i, n]);
   if (!is26u(info)) return l;
-  const on = l.filter(([i]) => !(info.engines[e] === "J-B3" && i >= 9 && i <= 15)), init = ([, n]) => /^\s*INIT\b/i.test(n || "");
+  const nm = info.engines[e], no = UNLISTED[nm] || [], on = l.filter(([i, n]) => i === keep || !((nm === "J-B3" && i >= 9 && i <= 15) || no.includes(String(n).trim()))), init = ([, n]) => /^\s*INIT\b/i.test(n || "");
   return [...on.filter((x) => !init(x)), ...on.filter(init)];
 };
 // the engines to offer: no retired place, except the one a sound is on (keep)

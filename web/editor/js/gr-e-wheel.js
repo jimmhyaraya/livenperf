@@ -17,12 +17,12 @@ const FT = ["16", "5.3", "8", "4", "2.7", "2", "1.6", "1.3", "1"];             /
 const RATIO = [0.5, 1.5, 1, 2, 3, 4, 5, 6, 8];
 const OCTAVE = [1, 0, 1, 1, 0, 1, 0, 0, 1];                                    // the white bars (8' octaves); 0: brown / black
 const LV = [0, 2920, 4125, 5827, 8231, 11627, 16423, 23198, 32767];           // DRW_LV: 3 dB a step, Q15
-const N_REG = ["FLUTE", "MELLO", "HOLLW", "SMOOT", "3BAR", "BLUES", "GOSPL", "ROCK", "TOPS", "CLARI", "REED", "STRNG",
-  "CHAPL", "BRITE", "BASS", "FULL", "C-FLT", "C-248", "C-STR", "C-RED", "C-FUL", "C-BAS", "C-MIX", "C-SFT"];
+const N_REG = ["FLUTE", "MELLOW", "HOLLOW", "SMOOTH", "888", "BLUES", "GOSPEL", "ROCK", "TOPS", "CLARNT", "REED", "STRING",
+  "CHAPEL", "BRIGHT", "BASS", "FULL", "FLUTE", "8 4 2", "STRING", "REED", "FULL", "BASS", "MIX", "SOFT"];
 const REG = ["008000000", "008400000", "800800000", "838000000", "888000000", "888800000", "888600006", "888000888",
   "800000888", "008080800", "008765432", "006876540", "004432000", "008888000", "858000000", "888888888",
   "008000000", "008808000", "008606060", "008080800", "808888888", "808000000", "008000888", "006400000"];
-const N_PERC = ["OFF", "2ND", "3RD", "2SOFT", "3SOFT", "2SLOW", "3SLOW"], N_ROTR = ["OFF", "SLOW", "FAST"];
+const N_PERC = ["OFF", "2ND", "3RD", "2 SOFT", "3 SOFT", "2 SLOW", "3 SLOW"], N_ROTR = ["OFF", "SLOW", "FAST"];
 const COMBO_H = [0.9156, 0.1099, 0.3022, 0.0549, 0.1831, 0.0275, 0.1282];      // WT_COMBO's harmonics (its DFT)
 const comboWave = (ph) => COMBO_H.reduce((a, h, i) => a + h * Math.sin(2 * Math.PI * (i + 1) * ph), 0);
 const FOLD = 6000, CMB_LIM = 3000, XOVER = 800;                               // Hz: fold back, combo -> sine, rotor split

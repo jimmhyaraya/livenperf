@@ -6,8 +6,8 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { OWN, hasOwn, is26u } from "./soundfile.js?v=f0ed4551";
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=f0ed4551";
+import { OWN, hasOwn, is26u } from "./soundfile.js?v=23954dbf";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=23954dbf";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96, TRACK_PUT: 101 };
 export const DRUM_TRACK = 3;
@@ -34,18 +34,9 @@ export function soundIds(kind, np, pe0 = 64) {
 }
 // the engine's own ids that are not values to set: J-DX7's OP and ON/OFF (a window on OFF, 84) and what it notes of its voice
 export const ownHidden = (engine) => (engine === "J-DX7" ? [72, 73, 85, 86] : []);
-// (2.6) what an engine makes of the common ids, as its own screen says it (each engine's cdesc in the firmware): DESC may still answer with the
-// common ones. null: it has no use for it (not shown). mid: the value that reads 0. The unit's range stays where none is given here
-const NONE = { 5: null, 7: null, 14: null, 15: null };
-export const COMMON26 = {
-  "J-CZ1": { 5: { label: "DCW" }, 7: null, 14: { label: "DCW" }, 15: null },
-  "J-DX7": { 1: { def: 0 }, 2: { mid: 64, def: 64 }, 3: { mid: 64, def: 64 }, 4: { mid: 64, def: 64 }, 5: null, 7: null, 15: { label: "VIB" }, 59: null },
-  "J-8": { 5: { min: 0 }, 7: null, 15: { label: "VCO", fmt: 8, min: 0, max: 2, def: 0, names: ["1+2", "1", "2"] } },
-  "J-106": { 12: { label: "DELAY" } }, "J-OBX": { 7: null }, "J-B3": NONE, "J-FISA": NONE };
-export const asEngine = (name, id, q) => {
-  const t = COMMON26[name];
-  return !t || !q || t[id] === undefined ? q : t[id] ? { ...q, ...t[id] } : { ...q, min: 0, max: 0, none: true };
-};
+// (2.6) a value as the unit describes it: "--", or none to choose from, is one its engine has no use for (not shown, its place on the page kept);
+// one counted in % from the middle but stored from 0 (J-DX7's DEC SUS REL) reads 0 at 64 (params.c F_BIPCT)
+export const asUnit = (q) => !q ? q : q.label.trim() === "--" ? { ...q, min: 0, max: 0, none: true } : q.fmt === 2 && !q.min && q.max === 127 ? { ...q, mid: 64 } : q;
 export function parseDesc(a) {
   if (!a || a.length < 3) return null;
   const r = new Reader(a);
@@ -87,12 +78,12 @@ export class SoundEditor {
     const out = {};
     // (QW-26-1: the values of a SAMPLE the unit plays as another: asked with a set of the user's on the track, which it always leaves)
     const c = this.cur, lent = this.t != null && this.kind === 1 && is26u(this.info) && c && c.engine === engineByte && this.info.engines[engineByte] === "SAMPLE" && this.stoodIn(c, await this.dump(this.t));
-    if (lent) { const p = c.p.slice(); p[this.info.pe0] = 127; await this.put({ ...c, p }); for (const id of ids) if (id >= this.info.pe0) this.descs.delete(`${engineByte}:${id}`); }
+    if (lent) { const p = c.p.slice(); p[this.info.pe0] = 127; await this.put({ ...c, p }); for (const id of ids) this.descs.delete(`${engineByte}:${id}`); }
     for (const id of ids) {
       const key = id >= this.info.pe0 || (is26u(this.info) && engineByte !== this.info.nengines) ? `${engineByte}:${id}` : engineByte === this.info.nengines ? `d:${id}` : `c:${id}`;
       if (fresh && id >= this.info.pe0) this.descs.delete(key);
       if (!this.descs.has(key)) this.descs.set(key, parseDesc(await this.ask(C.DESC, [0, id])));
-      out[id] = is26u(this.info) ? asEngine(this.info.engines[engineByte], id, this.descs.get(key)) : this.descs.get(key);
+      out[id] = is26u(this.info) ? asUnit(this.descs.get(key)) : this.descs.get(key);
     }
     if (lent) await this.put(c);
     return out;
