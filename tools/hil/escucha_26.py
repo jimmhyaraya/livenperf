@@ -30,11 +30,12 @@ def main():
 
     def cuenta(que):
         """lo que paso desde la cuenta anterior, y que sonaba"""
-        s, d = t.stats(clear=True), m.q.pide(DUMP) or b"\0\0"
+        s, d = t.stats(), m.q.pide(DUMP) or b"\0\0"
         e, p = d[0], d[1]
         print("     %-10s %s  pico %5.1f  voces %s  late %d  shed %d" % (
             que, (m.tabla.get(e) or {p: "?"})[p] if p < len(m.tabla.get(e, ())) else "motor %d preset %d" % (e, p),
             100 * s.get("audio_max_us", 0) / BLOQUE_US, s.get("voices"), s.get("late", 0), s.get("shed", 0)), flush=True)
+        t.stats(clear=True)                               # (con clear responde ya en cero)
 
     def toca(acordes, ms, cola=500):
         for i, x in enumerate(acordes):
