@@ -659,7 +659,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
   <div class="engshots"><figure><img src="../img/fx-sends.png" alt="FX SENDS, una página PRESET" loading="lazy"><figcaption>FX SENDS, una página PRESET</figcaption></figure></div>
   <p>En el escenario, los cambios para toda la mezcla son KNOB 1 a KNOB 4 de ESCENARIO (FILTER, SPACE, DUST, PUNCH) y FX mantenido en SHOW (PUNCH). En FX SENDS los cuatro envíos se dibujan como barras rellenas, en el color de cada perilla.</p>
   <p>Las páginas ENV, LFO, FX, SEL y ARP son iguales para todos los motores. ENV TO mueve tres cosas y LFO TO cuatro: <b>PIT</b> (la altura, en todos los motores), <b>FLT</b> y <b>SHP</b>, que cada motor conecta a sus ajustes más expresivos, como muestra la tabla, y, solo en LFO TO, <b>AMP</b> (el volumen, un trémolo).</p>
-  <p>En la 2.6 algunos motores J suman una página propia entre ENV y ENV TO: <b>ENV FLT</b>, la envolvente propia del filtro (ENV DCW en J-CZ1). Algunos también le dan un sentido propio a una perilla de ENV TO o LFO TO, o apagan una que no usan (muestra <b>--</b>). La sección de cada motor dice cuáles.</p>
+  <p>En la 2.6 algunos motores J suman una página propia entre ENV y ENV TO: <b>ENV FLT</b>, la envolvente propia del filtro (ENV DCW en J-CZ1). Algunos también le dan un sentido propio a una perilla de ENV TO o LFO TO, o apagan una que no usan (su lugar queda vacío). La sección de cada motor dice cuáles.</p>
   <h3>Qué mueven FLT y SHP, y cuántas voces</h3>
   <div class="table-wrap"><table><thead><tr><th>Motor</th><th>FLT mueve</th><th>SHP mueve</th><th>Voces por preset</th></tr></thead><tbody>
 <tr><td><a href="#mot-j-mini"><b>J-MINI</b></a></td><td>La cantidad del contorno (ENV TO); CUT (LFO TO)</td><td>Ancho de pulso</td><td>8</td></tr>
@@ -766,7 +766,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>SUS</b></td><td>El nivel que mantiene con la tecla apretada.</td></tr>
 <tr><td>4</td><td><b>REL</b></td><td>Su tiempo de relajación.</td></tr>
 </tbody></table></div>
-  <p><b>Modulación:</b> FLT en ENV TO es el ENV de EDIT 1; SHP en ENV TO muestra <b>--</b> y no se usa. En LFO TO, PIT es un vibrato, FLT mueve CUT y SHP mueve el ancho de pulso. <b>Voces por preset:</b> 8.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> ARENA BRS, POLY STRGS, PICK BASS, OPEN SWEEP, SPLIT BASS, BELL TONES, LOW SQUARE, MELLOW KEY, SHINE PAD, WIND PAD, SYNC CUT, RANDOM, ORGAN TONE.</p>
+  <p><b>Modulación:</b> FLT en ENV TO es el ENV de EDIT 1; SHP no se usa: en ENV TO su lugar queda vacío. En LFO TO, PIT es un vibrato, FLT mueve CUT y SHP mueve el ancho de pulso. <b>Voces por preset:</b> 8.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> ARENA BRS, POLY STRGS, PICK BASS, OPEN SWEEP, SPLIT BASS, BELL TONES, LOW SQUARE, MELLOW KEY, SHINE PAD, WIND PAD, SYNC CUT, RANDOM, ORGAN TONE.</p>
 
   <h3 id="mot-j-8">J-8</h3>
   <!-- 2.6-CAPTURE: J-8, EDIT 1 FILTER --> <!-- 2.6-CAPTURE: J-8, EDIT 2 OSC --> <!-- 2.6-CAPTURE: J-8, EDIT 3 MOD --> <!-- 2.6-CAPTURE: J-8, EDIT 4 MORE --> <!-- 2.6-CAPTURE: J-8, ENV 2 ENV FLT --> <!-- 2.6-CAPTURE: J-8, ENV 3 ENV TO --> <!-- 2.6-CAPTURE: J-8, LFO 3 LFO TO -->
@@ -802,7 +802,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>VCO</b></td><td>Qué osciladores mueve PIT, aquí y en ENV TO: 1+2, 1 o 2.</td></tr>
 <tr><td>4</td><td><b>AMP</b></td><td>El LFO hacia el volumen: un trémolo.</td></tr>
 </tbody></table></div>
-  <p><b>Modulación:</b> FLT en ENV TO es el ENV de EDIT 1. SHP no se usa: en ENV TO su perilla muestra <b>--</b>, y en LFO TO su lugar es VCO. El LFO mueve el ancho de pulso cuando PWM está en LFO. <b>Voces por preset:</b> 8.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> STRINGS, SAW LEAD, E-PIANO, STAB BRASS, SYNC BASS, ORGAN, SYNC EDGE, PIZZICATO, SLOW SWEEP, MALLETS, SOFT BRASS, SQUARE LD, TUBULAR, HARPSI, KALIMBA, PWM PAD.</p>
+  <p><b>Modulación:</b> FLT en ENV TO es el ENV de EDIT 1. SHP no se usa: en ENV TO su lugar queda vacío, y en LFO TO su lugar es VCO. El LFO mueve el ancho de pulso cuando PWM está en LFO. <b>Voces por preset:</b> 8.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> STRINGS, SAW LEAD, E-PIANO, STAB BRASS, SYNC BASS, ORGAN, SYNC EDGE, PIZZICATO, SLOW SWEEP, MALLETS, SOFT BRASS, SQUARE LD, TUBULAR, HARPSI, KALIMBA, PWM PAD.</p>
 
   <h3 id="mot-j-106"><a id="mot-dco"></a>J-106</h3>
   <!-- 2.6-CAPTURE: J-106, EDIT 1 OSC --> <!-- 2.6-CAPTURE: J-106, EDIT 2 FLT --> <!-- 2.6-CAPTURE: J-106, EDIT 3 MORE -->
@@ -868,7 +868,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>DRV</b></td><td>Saturación.</td></tr>
 <tr><td>4</td><td><b>ROTR</b></td><td>Parlante rotatorio: OFF, SLOW, FAST.</td></tr>
 </tbody></table></div>
-  <p><b>Modulación:</b> Ningún destino de ENV o LFO cambia su timbre: en ENV TO y LFO TO, FLT y SHP muestran <b>--</b> (los presets usan una envolvente de órgano). PIT en LFO TO es el vibrato. <b>Voces por preset:</b> 8.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> SOUL ORGAN, GOSPEL, JAZZ ORGAN, DIRTY B3, HOUSE ORGN, ROCK ORGAN, CHAPEL, REGGAE ORG, FULL ORGAN, SOFT FLUTE, SLOW PERC, ORGAN BASS, GRIT ORGAN.</p>
+  <p><b>Modulación:</b> Ningún destino de ENV o LFO cambia su timbre: en ENV TO y LFO TO, los lugares de FLT y SHP quedan vacíos (los presets usan una envolvente de órgano). PIT en LFO TO es el vibrato. <b>Voces por preset:</b> 8.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> SOUL ORGAN, GOSPEL, JAZZ ORGAN, DIRTY B3, HOUSE ORGN, ROCK ORGAN, CHAPEL, REGGAE ORG, FULL ORGAN, SOFT FLUTE, SLOW PERC, ORGAN BASS, GRIT ORGAN.</p>
 
   <h3 id="mot-j-fisa">J-FISA</h3>
   <!-- 2.6-CAPTURE: J-FISA, EDIT 1 TABS --> <!-- 2.6-CAPTURE: J-FISA, EDIT 2 TONE -->
@@ -884,7 +884,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>DRV</b></td><td>Saturación.</td></tr>
 <tr><td>4</td><td><b>ROTR</b></td><td>Parlante rotatorio: OFF, SLOW, FAST.</td></tr>
 </tbody></table></div>
-  <p><b>Modulación:</b> Ningún destino de ENV o LFO cambia su timbre: en ENV TO y LFO TO, FLT y SHP muestran <b>--</b>. PIT en LFO TO es el vibrato. <b>Voces por preset:</b> 8.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> COMBO ORG, GARAGE ORG, SKA ORGAN, SURF ORGAN, PSYCH ORG, 60S COMBO, COMBO BASS, MELLOW TAB, FULL COMBO, SOLO REED, TREM ORGAN, FUZZ ORGAN, SPY THEME, TEX MEX, CARNIVAL.</p>
+  <p><b>Modulación:</b> Ningún destino de ENV o LFO cambia su timbre: en ENV TO y LFO TO, los lugares de FLT y SHP quedan vacíos. PIT en LFO TO es el vibrato. <b>Voces por preset:</b> 8.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> COMBO ORG, GARAGE ORG, SKA ORGAN, SURF ORGAN, PSYCH ORG, 60S COMBO, COMBO BASS, MELLOW TAB, FULL COMBO, SOLO REED, TREM ORGAN, FUZZ ORGAN, SPY THEME, TEX MEX, CARNIVAL.</p>
 
   <h3 id="mot-j-dx7"><a id="mot-fm6"></a>J-DX7</h3>
   <!-- 2.6-CAPTURE: J-DX7, EDIT 1 ALG --> <!-- 2.6-CAPTURE: J-DX7, EDIT 2 PATCH --> <!-- 2.6-CAPTURE: J-DX7, EDIT 3 OPS --> <!-- 2.6-CAPTURE: J-DX7, ENV 1 ENV ADSR -->
@@ -910,7 +910,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>4</td><td><b>REL</b></td><td>Su relajación: 0 % es la del patch, hacia abajo más rápida, hacia arriba más lenta.</td></tr>
 </tbody></table></div>
   <p>F1 a F16 son los patches de fábrica. B1 a B27 son el banco propio del equipo: el editor web importa en él archivos de voces, una voz o un banco de 32 (<a href="#editor">Biblioteca → Banco FM6</a>, como todavía lo nombra el editor; ver la sección siguiente). Un B vacío carga una voz inicial simple. Un preset USER guarda su PTCH y sus perillas, no el patch.</p>
-  <p><b>Modulación:</b> FLT en LFO TO mueve MLVL. En LFO TO la perilla SHP se llama VIB: un vibrato suave (hasta la 2.5 movía la realimentación). En ENV TO solo funciona PIT: FLT, SHP y ESYNC muestran <b>--</b>. <b>Voces por preset:</b> 6.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> TINE EP, GLASS BELL, ROUND BASS, BRASS SECT, SOFT PAD, WOOD BARS, DRAWBARS, NYLON PICK, CRYSTAL EP, FM SLAP, FRETLESS, FM VIBES, STEEL DRUM, FLUTE, FM HARP, FM CHOIR.</p>
+  <p><b>Modulación:</b> FLT en LFO TO mueve MLVL. En LFO TO la perilla SHP se llama VIB: un vibrato suave (hasta la 2.5 movía la realimentación). En ENV TO solo funciona PIT: los lugares de FLT, SHP y ESYNC quedan vacíos. <b>Voces por preset:</b> 6.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> TINE EP, GLASS BELL, ROUND BASS, BRASS SECT, SOFT PAD, WOOD BARS, DRAWBARS, NYLON PICK, CRYSTAL EP, FM SLAP, FRETLESS, FM VIBES, STEEL DRUM, FLUTE, FM HARP, FM CHOIR.</p>
 
   <h3 id="voces-dx7">Cargar voces de DX7</h3>
   <p>El banco FM6, B1 a B27, recibe voces de DX7 desde archivos .syx: una voz suelta o un banco de 32. En la web se comparten miles de bancos, como la colección de cartuchos enlazada desde la página de <a href="https://asb2m10.github.io/dexed/">Dexed</a> y los bancos de dominio público de la <a href="https://homepages.abdn.ac.uk/d.j.benson/pages/html/dx7.html">página DX7 de Dave Benson</a>. Dexed, gratis para Mac, Windows y Linux, los toca y edita en el computador: CART abre su explorador de cartuchos, y SAVE guarda un banco propio con las voces elegidas, hasta 27, en el orden que se quiera.</p>
@@ -943,7 +943,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>SUS</b></td><td>El nivel que mantiene con la tecla apretada.</td></tr>
 <tr><td>4</td><td><b>REL</b></td><td>Su tiempo de relajación.</td></tr>
 </tbody></table></div>
-  <p><b>Modulación:</b> En ENV TO y LFO TO la perilla FLT se llama DCW y mueve DCW; SHP muestra <b>--</b> y no se usa. <b>Voces por preset:</b> 8.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> DIGI BASS, PHASE EP, WIRE PAD, DIGI HARP, DIGI BRASS, HOLLOW LD, PHASE PAD, ICE BELL, RESO LEAD, DIGI ORGAN, RESO PAD, AIR PAD, RESO SWEEP, METAL, WIRE KEYS, BRITE KEYS.</p>
+  <p><b>Modulación:</b> En ENV TO y LFO TO la perilla FLT se llama DCW y mueve DCW; SHP no se usa y su lugar queda vacío. <b>Voces por preset:</b> 8.<!-- 2.6-PENDING-FM1: voices per preset as built (engine_t.poly); not measured on an FM-1 --> <b>Sonidos para empezar:</b> DIGI BASS, PHASE EP, WIRE PAD, DIGI HARP, DIGI BRASS, HOLLOW LD, PHASE PAD, ICE BELL, RESO LEAD, DIGI ORGAN, RESO PAD, AIR PAD, RESO SWEEP, METAL, WIRE KEYS, BRITE KEYS.</p>
 
   <h3 id="mot-analog">ANALOG</h3>
   <div class="engshots"><figure><img src="../img/eng/analog-1.png" alt="ANALOG OSC" loading="lazy"><figcaption>EDIT 1: OSC</figcaption></figure><figure><img src="../img/eng/analog-2.png" alt="ANALOG FLT" loading="lazy"><figcaption>EDIT 2: FLT</figcaption></figure><figure><img src="../img/eng/analog-filter.png" alt="ANALOG FILTER" loading="lazy"><figcaption>FILTER</figcaption></figure></div>
