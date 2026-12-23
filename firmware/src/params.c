@@ -622,7 +622,7 @@ static int page_shown(const page_t *pg)
         return is_drum(TSEL) ? pg->id[0] < P_PK0 + 8u :   /* (the drums: two pages that say so, as EDIT 1 and EDIT 2 did) */
                (page_id(pg, 0) & page_id(pg, 1) & page_id(pg, 2) & page_id(pg, 3)) != 0xFFu;
     if (PK_ON && (is_drum(TSEL) ? pg->scope == SC_ENGINE : PK_HAS(TSEL) && (pg->scope == SC_ENGINE ||
-        (ENGINES[TSEL->eng_req % NENGINES]->panel && pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL))))
+        (ENGINES[TSEL->eng_req % NENGINES]->panel && pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_X0 + 8u))))
         return 0;                                        /* (2.7: the panel's rows are the EDIT pages) */
     if (pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL) {   /* (2.6: none of the page's four, no page) */
         const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];

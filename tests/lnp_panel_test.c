@@ -60,7 +60,7 @@ static void count(void)
 static void all_on(uint32_t e)                           /* every value of the engine's EDIT pages is on a row, once */
 {
     uint32_t i, r, k;
-    for (i = 0; i < 8u + (uint32_t)ENGINES[e]->xn; i++) {
+    for (i = 0; i < 8u + (uint32_t)ENGINES[e]->xn && i < 16u; i++) {   /* (EDIT 1 .. 4; ENV FLT and the like stay) */
         uint32_t id = i < 8u ? P_E0 + i : P_X0 + (i - 8u), on = 0;
         const char *l = i < 8u ? ENGINES[e]->edit[i].label : eng_x(ENGINES[e], i - 8u)->label;
         if (!l || !l[0] || l[0] == '-' || (i >= 8u && !ENGINES[e]->panel))

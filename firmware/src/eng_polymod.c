@@ -150,6 +150,12 @@ static const param_desc_t POLYMOD_XEDIT[POLYMOD_NX] = {
     [10] = {"SUS", F_PCT, 0, 127, 64, 0, 0}, [11] = {"REL", F_TIME, 0, 127, 50, 0, 0},
 };
 
+/* (2.7) the panel, from the shared list (lnp_panel.h) */
+#define PRO_KTRK P_X1
+static const synpanel_t POLYMOD_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_POLYMOD = {
     "J-PRO", {"OSC", "MOD+FLT"},
     {
@@ -165,4 +171,5 @@ static const engine_t ENG_POLYMOD = {
     POLYMOD_PRESETS, NELEM(POLYMOD_PRESETS), 1, pro_note_on, pro_render,
     0xE8A4, {P_E4, P_E6, P_E7, P_REL}, .amp = pro_amp, .spread = polymod_spread,
     .xedit = POLYMOD_XEDIT, .xn = POLYMOD_NX, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"},
+    .panel = &POLYMOD_PANEL,
 };
