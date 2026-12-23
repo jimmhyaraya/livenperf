@@ -5,14 +5,17 @@
   tic_tono.py --jim-dijo-si [--preset "9:TINE EP"] [--tono 0,-20,-40,-63]     por el audio USB
   tic_tono.py --emulador livenperf.wasm ...                                  la referencia digital
 SUENA y cambia el sonido vivo; no guarda audio, solo escribe cifras. Un salto es aislado si pasa 8 veces a todo lo que hay de
-1 a 15 ms antes y despues. dBFS del salto de una muestra a la otra; "ninguno" si no hay sobre 2 pasos de 16 bits."""
+1 a 15 ms antes y despues. dBFS del salto de una muestra a la otra; "ninguno" si no hay sobre 2 pasos de 16 bits.
+Cola: cuanto dura sin llegar a 0 cuando ya no pasa de 2 pasos (-84 dBFS), y ahi el tono mas fuerte entre 250 Hz y 8 kHz. Es para
+comparar dos versiones: un filtro que deja un pitido alarga esa cola y le pone su frecuencia de corte (QA, 956abb94: DRY PLUCK
+con TONE -40, 1.470 Hz a -98 dBFS). En --preset el motor se puede omitir: VELVET PAD."""
 import argparse
 
 import numpy as np
 
 from cpu_motores import SET, Equipo, s14, v14
 from medicion_26 import G_FILT, P_TFLT, TRACK, TRACK_PARAM
-from targets import EmuTarget, FM1Target, TargetError
+from targets import FS, EmuTarget, FM1Target, TargetError
 
 NOTAS = [36, 43, 48]
 
@@ -27,6 +30,18 @@ def salto(m):
         if len(cerca) > 600 and d[i] > 8 * max(1, cerca.max()):
             return int(i), int(d[i])
     return None
+
+
+def cola(m):
+    """segundos sin llegar a 0 con 2 pasos o menos, y Hz y dBFS del tono mas fuerte ahi"""
+    N = FS // 10
+    z = [m[i:i + N].astype(float) for i in range(0, len(m) - N, N)]
+    z = [x for x in z if 0 < np.abs(x).max() <= 2]
+    if not z:
+        return 0.0, 0, -180.0
+    S = sum(np.abs(np.fft.rfft((x - x.mean()) * np.hanning(N))) ** 2 for x in z) / len(z)
+    k = 25 + int(np.argmax(S[25:800]))
+    return len(z) / 10, k * 10, 10 * np.log10(S[k - 2:k + 3].sum() * 16 / 3 / N ** 2 / 32768 ** 2 + 1e-18)
 
 
 def main():
@@ -52,7 +67,11 @@ def main():
         q.pide(TRACK, bytes([0]))
         pone(SET, (1, G_FILT), 0)
         for x in o.preset.split(","):
-            e, n = x.split(":")
+            n = x.split(":")[-1].strip().upper()
+            e = x.split(":")[0] if ":" in x else next((e for e in ns if n in ns[e]), None)
+            if e is None or n not in ns[int(e)]:
+                print("NO ESTA:", x)
+                continue
             for tono in map(int, o.tono.split(",")):
                 q.carga(int(e), ns[int(e)].index(n.strip().upper()))
                 pone(TRACK_PARAM, (0, P_TFLT), tono)
@@ -69,9 +88,9 @@ def main():
                 s = [salto(r[:, c]) for c in (0, 1)]
                 s = max((x for x in s if x), key=lambda x: x[1], default=None)
                 fin = np.abs(r[-8820:]).max()
-                print("%-12s TONE %4d  %s  al final %d pasos" % (
+                print("%-12s TONE %4d  %s  al final %d pasos  cola %.1f s, %5d Hz %6.1f dBFS" % ((
                     n, tono, "salto %6.1f dBFS a los %.2f s" % (20 * np.log10(s[1] / 32768), s[0] / 44100) if s else
-                    "salto ninguno                ", fin), flush=True)
+                    "salto ninguno                ", fin) + cola(r[:, 0])), flush=True)
         pone(TRACK_PARAM, (0, P_TFLT), 0)
     finally:
         for k in NOTAS:
