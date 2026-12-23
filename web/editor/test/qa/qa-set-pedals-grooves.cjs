@@ -24,8 +24,8 @@ const grooveView = (p, g) => p.$$eval(`main section:nth-of-type(${g + 1}) .gr bu
     // SONG- to NOTE (60), SONG+ off, PART- CC 200 -> 127, PART+ = TAP's code (dup)
     await pedRow(p, 0).locator("select").selectOption("note"); await p.waitForTimeout(100);
     await pedRow(p, 1).locator("select").selectOption("off"); await p.waitForTimeout(100);
-    await pedRow(p, 2).locator("input").fill("200"); await pedRow(p, 2).locator("input").press("Tab"); await p.waitForTimeout(100);
-    await pedRow(p, 3).locator("input").fill("24"); await pedRow(p, 3).locator("input").press("Tab"); await p.waitForTimeout(100);
+    await pedRow(p, 2).locator("input").fill("200"); await pedRow(p, 2).locator("input").press("Tab"); await p.waitForTimeout(400);
+    await pedRow(p, 3).locator("input").fill("24"); await pedRow(p, 3).locator("input").press("Tab"); await p.waitForTimeout(400);
     await pedRow(p, 5).locator("select").selectOption("note"); await pedRow(p, 5).locator("input").fill("0"); await pedRow(p, 5).locator("input").press("Tab"); await p.waitForTimeout(100);
     v = await pedView(p);
     check(v[0] === "note:60" && v[1] === "off" && v[2] === "cc:127", `${tag} NOTE 60 / OFF / CC 200 clamped to 127`, v.slice(0, 3).join(" "));

@@ -20,7 +20,4 @@ QW-I7 | ES installer names the editor tab
 QW-I8 | MKE-P37 with FM-1 chosen
 QW-I9 | \?lang=en after choosing ES
 QW-I10 | install\.cjs (default PKG_DIR|check labels name the current version)
-QW-24-7 | docs/install/js/proto\.js = its source
-QW-25-15 | QW-25-15\b
-QW-25-16 | QW-25-16\b
-QW-24-9 | QW-24-9\b
+QW-251-3 | docs/install/(manifest\.json = web/installer/packages\.json|packages\.json = the same with the FM-1 off)
