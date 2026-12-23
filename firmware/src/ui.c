@@ -899,6 +899,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_STAB, ENGI_BLADE, "BRITE STAB"}, {BK_LEAD, ENGI_BLADE, "TOUCH LEAD"}, {BK_PAD, ENGI_BLADE, "GLASS PAD"},
     {BK_PAD, ENGI_BLADE, "DARK SWEEP"}, {BK_PLUCK, ENGI_BLADE, "SINE BELLS"}, {BK_BASS, ENGI_BLADE, "WAH BASS"},
     {BK_FX, ENGI_BLADE, "RING CHIME"},
+    /* (2.6) the J Edition's sounds */
+    {BK_LEAD, ENGI_LADDER, "FIFTH LEAD"}, {BK_LEAD, ENGI_LADDER, "WHISTLE LD"}, {BK_PAD, ENGI_LADDER, "MELLOW PAD"},
+    {BK_BASS, ENGI_LADDER, "ZAP BASS"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */

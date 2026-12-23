@@ -377,7 +377,8 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         *unit = "st";
         break;
     case F_ENUM:
-        str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 6);
+        str_cpy(val, d->names[v < d->min ? d->min : v > d->max ? d->max : v], 7);   /* (2.6: 6 letters, J-MINI's
+                                                  * SAW-12: it showed SAW-1) */
         if (d->unit)
             *unit = d->unit;
         break;
