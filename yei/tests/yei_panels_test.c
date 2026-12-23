@@ -27,6 +27,7 @@ static void yei_manual(void) { manual_n++; }
 static void yei_put_moment(track_t *t, uint32_t id, int32_t v) { t->p[id] = (int16_t)v; }   /* (jr106.c: no asterisk) */
 static uint8_t ypn_which;                              /* (jr106.c: SEQ 0, a pad's switch 1) */
 static uint32_t jr_load_gen = 1;                       /* (jr106.c: the framework's loads) */
+static uint8_t jr_seq_mw;                               /* (.. the wheel a SEQ holds) */
 static uint32_t jr_cur(const track_t *t) { (void)t; return 0; }   /* (jr106.c: the preset number; one here) */
 static uint32_t hits_n, hit_note;                     /* (seq.c yei_hit: J-BEAT's pads strike a drum) */
 static void yei_hit(const track_t *t, uint32_t note, uint32_t vel) { (void)t; (void)vel; hits_n++; hit_note = note; }
