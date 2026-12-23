@@ -105,6 +105,9 @@ static uint8_t layer_shown;
 UI_SMALL static uint32_t page_first(uint32_t fam)
 {
     uint32_t i;
+    for (i = 0; i < NPAGES; i++)                    /* (LIVEnPERF 2.7: the first one the sound has; EDIT starts with the */
+        if (PAGES[i].fam == fam && page_shown(&PAGES[i]))   /* synths' panels, which most engines have none of) */
+            return i;
     for (i = 0; i < NPAGES; i++)
         if (PAGES[i].fam == fam)
             return i;

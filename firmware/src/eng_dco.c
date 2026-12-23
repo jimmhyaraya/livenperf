@@ -304,6 +304,14 @@ static const param_desc_t *dco_cdesc(const track_t *t, uint32_t id)
     return id == P_ATK ? &D[0] : id == P_DEC ? &D[1] : id == P_REL ? &D[2] : id == P_LRATE ? &D[3] : id == P_LFADE ? &D[4] : 0;
 }
 
+/* (2.7) the panel, from the shared list: the values as this firmware keeps them; 0xFF: no value for it here yet */
+#define J6_CHORUS DCO_CHOR
+#define J6_RANGE P_TRANS          /* (the sound's transpose: 16', 8', 4' are -12, 0, 12) */
+#define J6_PWMLFO P_LD_SHP       /* (PWM by hand and by the LFO are two values here, both always on) */
+static const synpanel_t DCO_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_106_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_DCO = {
     "J-106", {"OSC", "FLT"},
     {
@@ -318,5 +326,5 @@ static const engine_t ENG_DCO = {
     },
     DCO_PRESETS, sizeof(DCO_PRESETS) / sizeof(DCO_PRESETS[0]), 1, dco_note_on, dco_render,
     0x4E1F, {P_E5, P_E6, P_E7, P_REL}, JUNO_POLY, dco_amp, 0, dco_block, 0, 0, dco_spread, dco_post,
-    .xedit = DCO_X, .xn = DCO_NX, .xpre = DCO_XPRE[0], .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc,
+    .xedit = DCO_X, .xn = DCO_NX, .xpre = DCO_XPRE[0], .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc, .panel = &DCO_PANEL,
 };

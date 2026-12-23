@@ -453,6 +453,15 @@ static const page_t PAGES[] = {
     {"REV/CHO", FAM_FX, SC_GLOBAL, GR_NONE, {G_RSIZE, G_RDAMP, G_CRATE, G_CDEPTH}},
     {"SEL", FAM_SCL, SC_TRACK, GR_SCALE, {P_ROOT, P_SCALE, P_QUANT, P_CHORD}},
     {"SEL 2", FAM_SCL, SC_TRACK, GR_SCALE, {P_TRANS, P_STRUM, P_VLEAD, 0xFF}},   /* (2.4: the chords played) */
+/* LIVEnPERF 2.7: the rows of a synth's panel (core.h synpanel_t), each a page */
+#define PK_ROW(n) {"PANEL", FAM_EDIT, SC_TRACK, GR_NONE, {P_PK0 + 4u * (n), P_PK0 + 4u * (n) + 1u, P_PK0 + 4u * (n) + 2u, P_PK0 + 4u * (n) + 3u}}
+#if LNP_SEQ_UI
+#define PK_ON 0
+#else
+#define PK_ON 1
+    PK_ROW(0), PK_ROW(1), PK_ROW(2), PK_ROW(3), PK_ROW(4), PK_ROW(5), PK_ROW(6), PK_ROW(7),   /* (2.7) the synth's panel,
+                                                                          * a row of four a page (page_id, page_shown) */
+#endif
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
     {"EDIT 3", FAM_EDIT, SC_TRACK, GR_NONE, {P_X0, P_X1, P_X2, P_X3}},   /* (2.6) an engine's own values (page_shown) */
@@ -583,8 +592,24 @@ static int page_for_drum(const page_t *pg)
 }
 /* a page the buttons and SELECT reach on the selected track: EDIT > FILTER (TYPE) on ANALOG only */
 static int lnp_page_hidden(const page_t *pg);       /* LIVEnPERF 2.3: GLO > PLAYER CH only with MULTI (lnp_ui.c) */
+/* (2.7) the value a page's place turns: its id, or for a row of the panel the selected track's engine's knob there
+ * (0xFF: none) */
+static uint32_t page_id(const page_t *pg, uint32_t slot)
+{
+    uint32_t id = pg->id[slot];
+    if (pg->scope == SC_TRACK && id >= P_PK0 && id < P_PK0 + P_PKN) {
+        const synpanel_t *pn = ENGINES[TSEL->eng_req % NENGINES]->panel;
+        return pn && !is_drum(TSEL) && pn->title[(id - P_PK0) / 8u] ? pn->k[id - P_PK0].id : 0xFFu;
+    }
+    return id;
+}
 static int page_shown(const page_t *pg)
 {
+    if (pg->scope == SC_TRACK && pg->id[0] >= P_PK0 && pg->id[0] < P_PK0 + P_PKN)   /* (2.7: a row with a knob) */
+        return (page_id(pg, 0) & page_id(pg, 1) & page_id(pg, 2) & page_id(pg, 3)) != 0xFFu;
+    if (PK_ON && !is_drum(TSEL) && ENGINES[TSEL->eng_req % NENGINES]->panel &&
+        (pg->scope == SC_ENGINE || (pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL)))
+        return 0;                                        /* (2.7: its panel's rows are its EDIT pages) */
     if (pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL) {   /* (2.6: none of the page's four, no page) */
         const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
         uint32_t i, n = 0;
@@ -597,7 +622,7 @@ static int page_shown(const page_t *pg)
 
 static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **valp)
 {
-    uint32_t id = pg->id[slot];
+    uint32_t id = page_id(pg, slot);
     if (id == 0xFFu || (is_drum(TSEL) && (!page_for_drum(pg) || (pg->scope == SC_GLOBAL && id == G_INITSND)))) {
         *valp = 0;
         return 0;

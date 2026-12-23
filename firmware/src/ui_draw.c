@@ -933,10 +933,13 @@ UI_SMALL static void draw_foot(void)
     } else {                                           /* page title + number in its family: "ENV DEST 2/2" */
         uint32_t n, k = page_pos(&n);
         const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] :   /* EDIT: the engine's */
-                         pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL ? e->xtitle[(pg->id[0] - P_X0) / 4u] : 0;
+                         pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL ? e->xtitle[(pg->id[0] - P_X0) / 4u] :
+                         pg->scope == SC_TRACK && pg->id[0] >= P_PK0 && pg->id[0] < P_PK0 + P_PKN && e->panel ?   /* (2.7) */
+                         e->panel->title[(pg->id[0] - P_PK0) / 8u] : 0;
         str_cpy(ti, pt ? pt : pg->title, 10);
         if (!LNP_SEQ_UI)
             lnp_foot_title(pg, ti, &k, &n);            /* LIVEnPERF: the level's (or button's) name, not the page's */
+        lnp_panel_count(pg, ti, &k, &n);               /* (2.7) a panel's two rows: one page */
         if (n > 1 || (!LNP_SEQ_UI && n)) {             /* (LIVEnPERF: always, 1/1 too: where am I, how many; 0: a kit's NAME, no number) */
             str_cpy(ti + str_len(ti), " ", 4);
             fmt_int(ti + str_len(ti), (int32_t)k);

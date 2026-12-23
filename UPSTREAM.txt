@@ -907,5 +907,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   djf_fine, tflt_run, djf_process (marked), djf_t.up: a quiet block is filtered 64 times finer, still in 32 bits (Jim on
   the FM-1, 956abb94: a low whistle as a tail ended; QA's fix: in whole steps the states rang a step at the cutoff).
 
+- (2.7) a synth's panel on the pages: params.c PAGES' PANEL rows, page_id (page_shown, page_desc through it), ui.c
+  page_first (the first page shown), ui_input.c edit_param and ui_draw.c draw_foot by page_id / lnp_panel_count, core.h
+  synpanel_t and engine_t.panel, eng_dco.c DCO_PANEL. The lists: shared/engines/je_<engine>_panel.h; lnp_panel.h, lnp_ui.c.
+
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

@@ -217,6 +217,15 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
     int32_t at_shp;              /* (2.6) AFTERTOUCH's part of shape (J-DX7: the feedback; the LFO's is its vibrato) */
 } vmod_t;
 
+/* LIVEnPERF 2.7: a synth's panel as this firmware keeps it (lnp_panel.h). title: its pages' names (0: no more pages),
+ * eight knobs a page, two rows of four; k: the value a knob turns (a track value; 0xFF: an empty place, or one this
+ * firmware has no value for yet), how it is shown (0: as 0.0 .. 10.0, else in its own words), its section (drawn once
+ * over the knobs side by side that share it) and the name under it. P_PK0 + n: the panel's knob n as a page's id
+ * (params.c page_id): past every track value, and not 0xFF */
+typedef struct { uint8_t id, show; const char *s, *n; } synknob_t;
+typedef struct synpanel { const char *title[4]; synknob_t k[32]; } synpanel_t;
+#define P_PK0 0xC0u
+#define P_PKN 32u
 typedef struct {
     const char *name;
     int8_t e[8];                 /* P_E0..P_E7 (signed: an interval below the note; every value fits) */
@@ -276,6 +285,9 @@ typedef struct {
     void (*from25)(int16_t *p);
     const char *xtitle[3];       /* the pages' titles: P_X0..3 EDIT 3, P_X4..7 EDIT 4, P_X8..11 ENV FLT (0: those); a page is
                                   * shown if any of its four has a label; P_X12.. are on no page (the web editor's) */
+    /* (LIVEnPERF 2.7; optional) the synth's panel, from the list both firmwares read (shared/engines/je_<engine>_panel.h):
+     * its knobs in the original's order, pages of eight, each shown as two rows of four (PAGES' PANEL rows, P_PK0 ..) */
+    const struct synpanel *panel;
     const param_desc_t *(*cdesc)(const struct track *t, uint32_t id);   /* a common value (not P_E0..) as this engine means it
                                   * (its label, names, range: P_ED_SHP, P_LD_SHP ...; "--": nothing here), 0: as every engine's */
     const uint8_t *xat;          /* an engine with more than 12 of them: 12 P_* ids it does not use, where a USER record

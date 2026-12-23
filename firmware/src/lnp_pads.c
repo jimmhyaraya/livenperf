@@ -1206,7 +1206,7 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
     default:
         if (!(vp = lnp_fd_ptr(i, &pd)))
             return;
-        if (d != LNP_FD_PARAM && cur_page()->scope == SC_TRACK && param_touch(TSEL, cur_page()->id[d - LNP_FD_K1]))
+        if (d != LNP_FD_PARAM && cur_page()->scope == SC_TRACK && param_touch(TSEL, page_id(cur_page(), d - LNP_FD_K1)))
             vp = lnp_fd_ptr(i, &pd);                     /* (2.6: its own from here) */
         lnp_fsv_keep(vp);
         *vp = (int16_t)(pd->min + (int32_t)v * (pd->max - pd->min) / 127);
