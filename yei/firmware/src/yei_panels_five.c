@@ -152,10 +152,6 @@ static uint32_t yf_wmd(const track_t *t)
 static void yf_set_wmd(track_t *t, uint32_t d)
 {
     yf_wm(t);
-    if (!d && t->p[PM_LAW] != 2) {                      /* (QA Y70-11) a sound of ours with none again: the wheel its vibrato, as before */
-        yei_put(t, PRO_WM, 127);
-        return;
-    }
     yei_put(t, PRO_WM, (d & 3u ? 1 : 0) | (d & 12u ? 2 : 0) | (d & 16u ? 4 : 0));
     yei_put(t, PRO_WMORE, (t->p[PRO_WMORE] & ~112) | ((d & 3u) == 1u ? 64 : (d & 3u) == 2u ? 32 : 0) | (d & 8u ? 16 : 0));
     yei_put(t, PRO_LFS, (yf_lfs(t) & ~8) | ((d & 12u) == 8u ? 8 : 0));
@@ -356,6 +352,7 @@ static void yfive_seq(int which, int held)
                                                          * wheel all the way, and back (the wheel itself moved: its own again) */
         if (held > 0) {
             t->mw = t->mw ? 0 : 127;
+            jr_seq_mw = t->mw ? (uint8_t)(1u + trk_index(t)) : 0;   /* (QA Y70-13: a load takes it back) */
             ui_say("WHEEL-MOD ", t->mw ? "ON" : "OFF");
         }
         return;

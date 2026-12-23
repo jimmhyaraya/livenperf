@@ -153,6 +153,7 @@ static const uint8_t JR_RTG[JR_NRT] = {0, 2, 1, 2, 2, 0, 0}, JR_RSZ[JR_NRT] = {6
                      JR_RDP[JR_NRT] = {70, 60, 45, 20, 40, 85, 55};
 static uint8_t jr_caught, jr_fpos[4] = {0xFF, 0xFF, 0xFF, 0xFF};   /* the faders that took over the ADSR; where they stand */
 static uint16_t jr_caught_of = 0xFFFF;                           /* .. for this patch (another one: none) */
+static uint8_t jr_seq_mw;              /* (0.7) 1 + the track whose wheel a panel's SEQ holds all the way: a load lets go of it */
 static uint32_t jr_load_gen = 1;       /* bumped by every load of the framework (the same number again too: BACK TO
                                         * FACTORY, PATCH to the patch playing, RESTORE ALL) */
 static uint32_t jr_caught_gen;         /* .. jr_caught_of's load (another load of the same number: none caught) */
@@ -761,6 +762,10 @@ static int jr_load_q(uint32_t idx, int quiet)
             jr_gl[k].on = 0;
     }
     ypn_drop();                                         /* (0.5: the SEQ switches off with the old preset) */
+    if (jr_seq_mw) {
+        trk[(jr_seq_mw - 1u) % NTRK].mw = 0;
+        jr_seq_mw = 0;
+    }
     jr_load_gen++;                                      /* (the faders pick the values up again, also from the same */
     if (idx / YEI_GSIZE != YEI_GU)                      /* number: BACK TO FACTORY, PATCH, RESTORE ALL) */
         jr_apply(idx);

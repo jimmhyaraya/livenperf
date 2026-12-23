@@ -55,7 +55,7 @@ static uint32_t yei_pro_k(const int16_t *p, uint32_t id, int rel)
 {
     uint32_t i = (uint32_t)p[id] & 127u;
     if (rel && (p[PRO_PMDST_] & 72) == 72)              /* (QA Y70-07: in any sound the pads have touched) */
-        return ENV_EXP[p[PM_LAW] != 2 && i < 40u ? i : 40u];
+        return ENV_EXP[(p[PM_LAW] == 2 ? i * 165u / 127u : i) < 40u ? (p[PM_LAW] == 2 ? i * 165u / 127u : i) : 40u];   /* (QA Y70-14: never longer than the knob's) */
     if (p[PM_LAW] != 2)
         return ENV_EXP[i];
     i = i * 165u / 127u;

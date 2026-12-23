@@ -1,6 +1,6 @@
 {
  "version": "0.7-test",
- "source": "Yei Edition 0.7 test build for beta testers (5f1280ce, CI run 51393097952); not a release; identity family 568",
+ "source": "Yei Edition 0.7 test build for beta testers (CI run of the commit in README.txt); not a release; identity family 568",
  "models": {
   "pro": {
    "name": "SMK-37 Pro",
