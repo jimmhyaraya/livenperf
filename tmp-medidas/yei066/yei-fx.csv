@@ -1,0 +1,89 @@
+motor,id,n,preset,caso,cpu,pico_max,sube_pico,audio_late,voices_shed,voices_given_up,reinicio
+J-106,13,20,Fanfare,poly+fx,70,93.4,0,0,0,0,0
+J-106,13,20,Fanfare,poly+fx+arp,72,96.3,0,0,0,0,0
+J-106,13,28,Koto,poly+fx,69,96.3,0,0,0,0,0
+J-106,13,28,Koto,poly+fx+arp,71,96.3,0,0,0,0,0
+J-106,13,38,Thud Wah,poly+fx,71,96.3,0,0,0,0,0
+J-106,13,38,Thud Wah,poly+fx+arp,73,97.4,0,0,0,0,0
+J-106,13,53,Dark Piano,poly+fx,70,97.4,0,0,0,0,0
+J-106,13,53,Dark Piano,poly+fx+arp,72,97.4,0,0,0,0,0
+LADDER,14,2,Fat Brass,poly+fx,64,97.4,0,0,0,0,0
+LADDER,14,2,Fat Brass,poly+fx+arp,32,97.4,0,0,0,0,0
+LADDER,14,6,Bounce Bass,poly+fx,66,97.4,0,0,0,0,0
+LADDER,14,6,Bounce Bass,poly+fx+arp,31,97.4,0,0,0,0,0
+LADDER,14,11,Fat Stab,poly+fx,64,97.4,0,0,0,0,0
+LADDER,14,11,Fat Stab,poly+fx+arp,31,97.4,0,0,0,0,0
+LADDER,14,12,Funk Bass,poly+fx,64,97.4,0,0,0,0,0
+LADDER,14,12,Funk Bass,poly+fx+arp,30,97.4,0,0,0,0,0
+LADDER,14,20,Brass Stab,poly+fx,64,97.4,0,0,0,0,0
+LADDER,14,20,Brass Stab,poly+fx+arp,31,97.4,0,0,0,0,0
+POLYMOD,15,0,Sync Sweep,poly+fx,51,97.4,0,0,0,0,0
+POLYMOD,15,0,Sync Sweep,poly+fx+arp,32,97.4,0,0,0,0,0
+POLYMOD,15,2,Bell Mod,poly+fx,53,97.4,0,0,0,0,0
+POLYMOD,15,2,Bell Mod,poly+fx+arp,36,97.4,0,0,0,0,0
+POLYMOD,15,6,PWM String,poly+fx,53,97.4,0,0,0,0,0
+POLYMOD,15,6,PWM String,poly+fx+arp,39,97.4,0,0,0,0,0
+POLYMOD,15,10,Metal Keys,poly+fx,53,97.4,0,0,0,0,0
+POLYMOD,15,10,Metal Keys,poly+fx+arp,33,97.4,0,0,0,0,0
+POLYMOD,15,11,Sweep Lead,poly+fx,51,97.4,0,0,0,0,0
+POLYMOD,15,11,Sweep Lead,poly+fx+arp,32,97.4,0,0,0,0,0
+WHEEL,7,0,Full Organ,poly+fx,66,97.4,0,0,0,0,0
+WHEEL,7,0,Full Organ,poly+fx+arp,36,97.4,0,0,0,0,0
+WHEEL,7,5,Garage Org,poly+fx,62,97.4,0,0,0,0,0
+WHEEL,7,5,Garage Org,poly+fx+arp,33,97.4,0,0,0,0,0
+WHEEL,7,18,Rotary Cmb,poly+fx,64,97.4,0,0,0,0,0
+WHEEL,7,18,Rotary Cmb,poly+fx+arp,35,97.4,0,0,0,0,0
+DUAL,16,10,Warm Pad,poly+fx,63,97.4,0,0,0,0,0
+DUAL,16,10,Warm Pad,poly+fx+arp,64,97.4,0,0,0,0,0
+DUAL,16,12,Air Choir,poly+fx,65,97.4,0,0,0,0,0
+DUAL,16,12,Air Choir,poly+fx+arp,58,97.4,0,0,0,0,0
+DUAL,16,15,PWM Ens.,poly+fx,64,97.4,0,0,0,0,0
+DUAL,16,15,PWM Ens.,poly+fx+arp,53,97.4,0,0,0,0,0
+DUAL,16,17,Chime Keys,poly+fx,64,97.4,0,0,0,0,0
+DUAL,16,17,Chime Keys,poly+fx+arp,44,97.4,0,0,0,0,0
+PHASE,2,5,Glass Bell,poly+fx,57,97.4,0,0,0,0,0
+PHASE,2,5,Glass Bell,poly+fx+arp,57,97.4,0,0,0,0,0
+PHASE,2,11,Air Pad,poly+fx,61,97.4,0,0,0,0,0
+PHASE,2,11,Air Pad,poly+fx+arp,48,97.4,0,0,0,0,0
+PHASE,2,21,Metal,poly+fx,55,97.4,0,0,0,0,0
+PHASE,2,21,Metal,poly+fx+arp,47,97.4,0,0,0,0,0
+TONE,17,0,Full Organ,poly+fx,67,97.4,0,0,0,0,0
+TONE,17,0,Full Organ,poly+fx+arp,38,97.4,0,0,0,0,0
+TONE,17,4,Rock Drive,poly+fx,62,97.4,0,0,0,0,0
+TONE,17,4,Rock Drive,poly+fx+arp,37,97.4,0,0,0,0,0
+TONE,17,11,Clarinet,poly+fx,51,97.4,0,0,0,0,0
+TONE,17,11,Clarinet,poly+fx+arp,34,97.4,0,0,0,0,0
+TONE,17,20,Grit,poly+fx,66,97.4,0,0,0,0,0
+TONE,17,20,Grit,poly+fx+arp,37,97.4,0,0,0,0,0
+DRUM,10,2,Dance Kit,poly+fx,50,97.4,0,0,0,0,0
+DRUM,10,2,Dance Kit,poly+fx+arp,59,97.4,0,0,0,0,0
+DRUM,10,10,House Kit,poly+fx,50,97.4,0,0,0,0,0
+DRUM,10,10,House Kit,poly+fx+arp,59,97.4,0,0,0,0,0
+DRUM,10,18,Industrial,poly+fx,51,97.4,0,0,0,0,0
+DRUM,10,18,Industrial,poly+fx+arp,61,97.4,0,0,0,0,0
+J-8,20,12,Glass Pad,poly+fx,71,97.4,0,0,0,0,0
+J-8,20,12,Glass Pad,poly+fx+arp,72,97.4,0,0,0,0,0
+J-8,20,32,E-Piano,poly+fx,65,97.4,0,0,0,0,0
+J-8,20,32,E-Piano,poly+fx+arp,42,97.4,0,0,0,0,0
+J-8,20,48,Xmod Bell,poly+fx,65,97.4,0,0,0,0,0
+J-8,20,48,Xmod Bell,poly+fx+arp,66,97.4,0,0,0,0,0
+J-8,20,59,Low Xmod,poly+fx,69,97.4,0,0,0,0,0
+J-8,20,59,Low Xmod,poly+fx+arp,45,97.4,0,0,0,0,0
+J-8,20,63,Riser,poly+fx,67,97.4,0,0,0,0,0
+J-8,20,63,Riser,poly+fx+arp,53,97.4,0,0,0,0,0
+FM6,12,0,Tine Piano,poly+fx,64,97.4,0,0,0,0,0
+FM6,12,0,Tine Piano,poly+fx+arp,46,97.4,0,0,0,0,0
+FM6,12,1,Soft Tines,poly+fx,64,97.4,0,0,0,0,0
+FM6,12,1,Soft Tines,poly+fx+arp,48,97.4,0,0,0,0,0
+FM6,12,24,FM Bass,poly+fx,66,97.4,0,0,0,0,0
+FM6,12,24,FM Bass,poly+fx+arp,40,97.4,0,0,0,0,0
+FM6,12,32,Brass Sect,poly+fx,67,97.4,0,0,0,0,0
+FM6,12,32,Brass Sect,poly+fx+arp,47,97.4,0,0,0,0,0
+OBX,19,9,Slow Sweep,poly+fx,64,97.4,0,0,0,0,0
+OBX,19,9,Slow Sweep,poly+fx+arp,62,97.4,0,0,0,0,0
+OBX,19,13,Wide Pad,poly+fx,58,97.4,0,0,0,0,0
+OBX,19,13,Wide Pad,poly+fx+arp,47,97.4,0,0,0,0,0
+OBX,19,20,Soft Strings,poly+fx,64,97.4,0,0,0,0,0
+OBX,19,20,Soft Strings,poly+fx+arp,44,97.4,0,0,0,0,0
+OBX,19,33,Uni Bass,poly+fx,61,97.4,0,0,0,0,0
+OBX,19,33,Uni Bass,poly+fx+arp,34,97.4,0,0,0,0,0

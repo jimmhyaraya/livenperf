@@ -1,0 +1,606 @@
+motor,id,n,preset,caso,cpu,pico_max,sube_pico,audio_late,voices_shed,voices_given_up,reinicio
+J-106,13,0,Brass,solo,64,75.9,0,0,0,0,0
+J-106,13,1,Brass Swell,solo,66,88.7,0,0,0,0,0
+J-106,13,2,Trumpet,solo,62,91.6,0,0,0,0,0
+J-106,13,3,Flutes,solo,62,91.6,0,0,0,0,0
+J-106,13,4,Moving Strings,solo,65,91.6,0,0,0,0,0
+J-106,13,5,Brass+Strings,solo,67,91.6,0,0,0,0,0
+J-106,13,6,Choir,solo,67,92.1,0,0,0,0,0
+J-106,13,7,Piano I,solo,60,92.1,0,0,0,0,0
+J-106,13,8,Organ I,solo,63,92.1,0,0,0,0,0
+J-106,13,9,Organ II,solo,67,92.1,0,0,0,0,0
+J-106,13,10,Combo Organ,solo,63,92.1,0,0,0,0,0
+J-106,13,11,Calliope,solo,67,92.1,0,0,0,0,0
+J-106,13,12,Donald Pluck,solo,63,92.1,0,0,0,0,0
+J-106,13,13,Celeste,solo,63,92.1,0,0,0,0,0
+J-106,13,14,E Piano I,solo,63,92.1,0,0,0,0,0
+J-106,13,15,E Piano II,solo,65,92.1,0,0,0,0,0
+J-106,13,16,Clock Chimes,solo,64,92.1,0,0,0,0,0
+J-106,13,17,Steel Drums,solo,48,92.1,0,0,0,0,0
+J-106,13,18,Xylophone,solo,63,92.1,0,0,0,0,0
+J-106,13,19,Brass III,solo,67,92.1,0,0,0,0,0
+J-106,13,20,Fanfare,solo,68,92.1,0,0,0,0,0
+J-106,13,21,Strings III,solo,65,92.9,0,0,0,0,0
+J-106,13,22,Pizzicato,solo,24,92.9,0,0,0,0,0
+J-106,13,23,High Strings,solo,67,92.9,0,0,0,0,0
+J-106,13,24,Bass Clarinet,solo,60,92.9,0,0,0,0,0
+J-106,13,25,English Horn,solo,63,92.9,0,0,0,0,0
+J-106,13,26,Brass Ens.,solo,64,92.9,0,0,0,0,0
+J-106,13,27,Guitar,solo,61,92.9,0,0,0,0,0
+J-106,13,28,Koto,solo,67,92.9,0,0,0,0,0
+J-106,13,29,Dark Pluck,solo,67,92.9,0,0,0,0,0
+J-106,13,30,Funky I,solo,67,92.9,0,0,0,0,0
+J-106,13,31,Synth Bass I,solo,64,92.9,0,0,0,0,0
+J-106,13,32,Lead I,solo,63,92.9,0,0,0,0,0
+J-106,13,33,Lead II,solo,61,92.9,0,0,0,0,0
+J-106,13,34,Lead III,solo,59,92.9,0,0,0,0,0
+J-106,13,35,Funky II,solo,64,92.9,0,0,0,0,0
+J-106,13,36,Synth Bass II,solo,62,92.9,0,0,0,0,0
+J-106,13,37,Funky III,solo,65,92.9,0,0,0,0,0
+J-106,13,38,Thud Wah,solo,69,92.9,0,0,0,0,0
+J-106,13,39,Going Up,solo,57,92.9,0,0,0,0,0
+J-106,13,40,Piano II,solo,60,92.9,0,0,0,0,0
+J-106,13,41,Clav.,solo,64,92.9,0,0,0,0,0
+J-106,13,42,Frontier Organ,solo,63,92.9,0,0,0,0,0
+J-106,13,43,Snare Drum,solo,41,92.9,0,0,0,0,0
+J-106,13,44,Tom Toms,solo,60,92.9,0,0,0,0,0
+J-106,13,45,Timpani,solo,57,92.9,0,0,0,0,0
+J-106,13,46,Shaker,solo,24,92.9,0,0,0,0,0
+J-106,13,47,Synth Pad,solo,67,92.9,0,0,0,0,0
+J-106,13,48,Sweep I,solo,66,92.9,0,0,0,0,0
+J-106,13,49,Pluck Sweep,solo,67,92.9,0,0,0,0,0
+J-106,13,50,Repeater,solo,64,92.9,0,0,0,0,0
+J-106,13,51,Sweep II,solo,67,92.9,0,0,0,0,0
+J-106,13,52,Pluck Bell,solo,67,92.9,0,0,0,0,0
+J-106,13,53,Dark Piano,solo,68,92.9,0,0,0,0,0
+J-106,13,54,Sustainer,solo,63,93.2,0,0,0,0,0
+J-106,13,55,Wah Release,solo,64,93.2,0,0,0,0,0
+J-106,13,56,Gong,solo,66,93.2,0,0,0,0,0
+J-106,13,57,Reso Funk,solo,27,93.2,0,0,0,0,0
+J-106,13,58,Drum Booms,solo,60,93.2,0,0,0,0,0
+J-106,13,59,Dust Storm,solo,57,93.2,0,0,0,0,0
+J-106,13,60,Rocket Men,solo,60,93.2,0,0,0,0,0
+J-106,13,61,Hand Claps,solo,60,93.2,0,0,0,0,0
+J-106,13,62,FX Sweep,solo,61,93.2,0,0,0,0,0
+J-106,13,63,Caverns,solo,60,93.2,0,0,0,0,0
+J-106,13,64,Strings,solo,67,93.2,0,0,0,0,0
+J-106,13,65,Violin,solo,62,93.2,0,0,0,0,0
+J-106,13,66,Chorus Vibes,solo,67,93.2,0,0,0,0,0
+J-106,13,67,Organ I,solo,67,93.2,0,0,0,0,0
+J-106,13,68,Harpsichord I,solo,63,93.2,0,0,0,0,0
+J-106,13,69,Recorder,solo,60,93.2,0,0,0,0,0
+J-106,13,70,Perc Pluck,solo,67,93.2,0,0,0,0,0
+J-106,13,71,Noise Sweep,solo,60,93.2,0,0,0,0,0
+J-106,13,72,Space Chimes,solo,46,93.2,0,0,0,0,0
+J-106,13,73,Nylon Guitar,solo,63,93.2,0,0,0,0,0
+J-106,13,74,Orchestral Pad,solo,68,93.2,0,0,0,0,0
+J-106,13,75,Bright Pluck,solo,60,93.2,0,0,0,0,0
+J-106,13,76,Organ Bell,solo,68,93.2,0,0,0,0,0
+J-106,13,77,Accordion,solo,67,93.2,0,0,0,0,0
+J-106,13,78,FX Rise 1,solo,64,93.2,0,0,0,0,0
+J-106,13,79,FX Rise 2,solo,64,93.2,0,0,0,0,0
+J-106,13,80,Brass,solo,66,93.2,0,0,0,0,0
+J-106,13,81,Helicopter,solo,67,93.2,0,0,0,0,0
+J-106,13,82,Lute,solo,63,93.2,0,0,0,0,0
+J-106,13,83,Chorus Funk,solo,67,93.2,0,0,0,0,0
+J-106,13,84,Tomita,solo,60,93.2,0,0,0,0,0
+J-106,13,85,FX Sweep 1,solo,64,93.2,0,0,0,0,0
+J-106,13,86,Sharp Reed,solo,64,93.2,0,0,0,0,0
+J-106,13,87,Bass Pluck,solo,64,93.2,0,0,0,0,0
+J-106,13,88,Resonant Rise,solo,66,93.2,0,0,0,0,0
+J-106,13,89,Harpsichord 2,solo,61,93.2,0,0,0,0,0
+J-106,13,90,Dark Ensemble,solo,68,93.2,0,0,0,0,0
+J-106,13,91,Contact Wah,solo,60,93.4,0,0,0,0,0
+J-106,13,92,Noise Sweep 2,solo,64,93.4,0,0,0,0,0
+J-106,13,93,Glassy Wah,solo,63,93.4,0,0,0,0,0
+J-106,13,94,Phase Ens.,solo,67,93.4,0,0,0,0,0
+J-106,13,95,Chorused Bell,solo,67,93.4,0,0,0,0,0
+J-106,13,96,Clav,solo,63,93.4,0,0,0,0,0
+J-106,13,97,Organ 2,solo,66,93.4,0,0,0,0,0
+J-106,13,98,Bassoon,solo,63,93.4,0,0,0,0,0
+J-106,13,99,Noise Sweep,solo,64,93.4,0,0,0,0,0
+J-106,13,100,Brass Ens.,solo,67,93.4,0,0,0,0,0
+J-106,13,101,Ethereal,solo,67,93.4,0,0,0,0,0
+J-106,13,102,Chorus Bell 2,solo,67,93.4,0,0,0,0,0
+J-106,13,103,Blizzard,solo,60,93.4,0,0,0,0,0
+J-106,13,104,E Piano Trem,solo,60,93.4,0,0,0,0,0
+J-106,13,105,Clarinet,solo,63,93.4,0,0,0,0,0
+J-106,13,106,Thunder,solo,60,93.4,0,0,0,0,0
+J-106,13,107,Reedy Organ,solo,63,93.4,0,0,0,0,0
+J-106,13,108,Flute / Horn,solo,68,93.4,0,0,0,0,0
+J-106,13,109,Toy Rhodes,solo,60,93.4,0,0,0,0,0
+J-106,13,110,Surf's Up,solo,60,93.4,0,0,0,0,0
+J-106,13,111,OW Bass,solo,64,93.4,0,0,0,0,0
+J-106,13,112,Piccolo,solo,64,93.4,0,0,0,0,0
+J-106,13,113,Melodic Taps,solo,37,93.4,0,0,0,0,0
+J-106,13,114,Meow Bass,solo,62,93.4,0,0,0,0,0
+J-106,13,115,Violin (high),solo,62,93.4,0,0,0,0,0
+J-106,13,116,High Bells,solo,60,93.4,0,0,0,0,0
+J-106,13,117,Rolling Wah,solo,63,93.4,0,0,0,0,0
+J-106,13,118,Ping Bell,solo,67,93.4,0,0,0,0,0
+J-106,13,119,Brassy Organ,solo,68,93.4,0,0,0,0,0
+J-106,13,120,Dark Strings,solo,67,93.4,0,0,0,0,0
+J-106,13,121,Picc. Trumpet,solo,62,93.4,0,0,0,0,0
+J-106,13,122,Cello,solo,62,93.4,0,0,0,0,0
+J-106,13,123,High Strings,solo,68,93.4,0,0,0,0,0
+J-106,13,124,Rocket Men,solo,64,93.4,0,0,0,0,0
+J-106,13,125,Forb. Planet,solo,67,93.4,0,0,0,0,0
+J-106,13,126,Froggy,solo,60,93.4,0,0,0,0,0
+J-106,13,127,Owgan,solo,64,93.4,0,0,0,0,0
+J-106,13,128,Strings 1,solo,63,93.4,0,0,0,0,0
+J-106,13,129,Strings 2,solo,65,93.4,0,0,0,0,0
+J-106,13,130,Strings 3,solo,65,93.4,0,0,0,0,0
+J-106,13,131,Organ 1,solo,64,93.4,0,0,0,0,0
+J-106,13,132,Organ 2,solo,64,93.4,0,0,0,0,0
+J-106,13,133,Organ 3,solo,64,93.4,0,0,0,0,0
+J-106,13,134,Brass,solo,64,93.4,0,0,0,0,0
+J-106,13,135,Phase Brass,solo,64,93.4,0,0,0,0,0
+J-106,13,136,Piano 1,solo,60,93.4,0,0,0,0,0
+J-106,13,137,Piano 2,solo,60,93.4,0,0,0,0,0
+J-106,13,138,Celesta,solo,63,93.4,0,0,0,0,0
+J-106,13,139,Mellow Piano,solo,64,93.4,0,0,0,0,0
+J-106,13,140,Harpsichord 1,solo,67,93.4,0,0,0,0,0
+J-106,13,141,Harpsichord 2,solo,67,93.4,0,0,0,0,0
+J-106,13,142,Guitar,solo,63,93.4,0,0,0,0,0
+J-106,13,143,Synth Harp,solo,63,93.4,0,0,0,0,0
+J-106,13,144,Bass 1,solo,64,93.4,0,0,0,0,0
+J-106,13,145,Bass 2,solo,65,93.4,0,0,0,0,0
+J-106,13,146,Clavichord 1,solo,64,93.4,0,0,0,0,0
+J-106,13,147,Clavichord 2,solo,63,93.4,0,0,0,0,0
+J-106,13,148,Pizzicato 1,solo,64,93.4,0,0,0,0,0
+J-106,13,149,Pizzicato 2,solo,64,93.4,0,0,0,0,0
+J-106,13,150,Xylophone,solo,59,93.4,0,0,0,0,0
+J-106,13,151,Glockenspiel,solo,63,93.4,0,0,0,0,0
+J-106,13,152,Violine,solo,62,93.4,0,0,0,0,0
+J-106,13,153,Trumpet,solo,59,93.4,0,0,0,0,0
+J-106,13,154,Horn,solo,59,93.4,0,0,0,0,0
+J-106,13,155,Tuba,solo,59,93.4,0,0,0,0,0
+J-106,13,156,Flute,solo,63,93.4,0,0,0,0,0
+J-106,13,157,Clarinet,solo,63,93.4,0,0,0,0,0
+J-106,13,158,Oboe,solo,63,93.4,0,0,0,0,0
+J-106,13,159,English Horn,solo,63,93.4,0,0,0,0,0
+J-106,13,160,Funny Cat,solo,62,93.4,0,0,0,0,0
+J-106,13,161,Wah Brass,solo,59,93.4,0,0,0,0,0
+J-106,13,162,Phase Combo,solo,65,93.4,0,0,0,0,0
+J-106,13,163,Reed 1,solo,64,93.4,0,0,0,0,0
+J-106,13,164,Popcorn,solo,59,93.4,0,0,0,0,0
+J-106,13,165,Reed 2,solo,60,93.4,0,0,0,0,0
+J-106,13,166,Reed 3,solo,57,93.4,0,0,0,0,0
+J-106,13,167,PWM Chorus,solo,64,93.4,0,0,0,0,0
+J-106,13,168,Synth Organ,solo,64,93.4,0,0,0,0,0
+J-106,13,169,Effect Sound 1,solo,65,93.4,0,0,0,0,0
+J-106,13,170,Effect Sound 2,solo,63,93.4,0,0,0,0,0
+J-106,13,171,Space Harp,solo,63,93.4,0,0,0,0,0
+J-106,13,172,Funk,solo,64,93.4,0,0,0,0,0
+J-106,13,173,Space Sound 1,solo,64,93.4,0,0,0,0,0
+J-106,13,174,Myst. Invent.,solo,61,93.4,0,0,0,0,0
+J-106,13,175,Space Sound 2,solo,65,93.4,0,0,0,0,0
+J-106,13,176,Perc Sound 1,solo,60,93.4,0,0,0,0,0
+J-106,13,177,Perc Sound 2,solo,57,93.4,0,0,0,0,0
+J-106,13,178,Whistle,solo,60,93.4,0,0,0,0,0
+J-106,13,179,Effect Sound 3,solo,57,93.4,0,0,0,0,0
+J-106,13,180,UFO,solo,61,93.4,0,0,0,0,0
+J-106,13,181,Space Sound 3,solo,61,93.4,0,0,0,0,0
+J-106,13,182,Surf,solo,57,93.4,0,0,0,0,0
+J-106,13,183,Synth Drum,solo,57,93.4,0,0,0,0,0
+J-106,13,184,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,185,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,186,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,187,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,188,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,189,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,190,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,191,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,192,Low Strings,solo,65,93.4,0,0,0,0,0
+J-106,13,193,Mid Strings,solo,64,93.4,0,0,0,0,0
+J-106,13,194,High Strings,solo,65,93.4,0,0,0,0,0
+J-106,13,195,Stac. Strings,solo,65,93.4,0,0,0,0,0
+J-106,13,196,Fanfare Brass,solo,64,93.4,0,0,0,0,0
+J-106,13,197,Synth Brass,solo,65,93.4,0,0,0,0,0
+J-106,13,198,Legato Brass,solo,63,93.4,0,0,0,0,0
+J-106,13,199,High Brass,solo,64,93.4,0,0,0,0,0
+J-106,13,200,Clav I,solo,66,93.4,0,0,0,0,0
+J-106,13,201,Clav II,solo,64,93.4,0,0,0,0,0
+J-106,13,202,Harpsichord,solo,67,93.4,0,0,0,0,0
+J-106,13,203,Honky Tonk,solo,64,93.4,0,0,0,0,0
+J-106,13,204,Chime Piano,solo,63,93.4,0,0,0,0,0
+J-106,13,205,Space Piano,solo,65,93.4,0,0,0,0,0
+J-106,13,206,Pluck I,solo,64,93.4,0,0,0,0,0
+J-106,13,207,Pluck II,solo,64,93.4,0,0,0,0,0
+J-106,13,208,B-3,solo,64,93.4,0,0,0,0,0
+J-106,13,209,C-3,solo,65,93.4,0,0,0,0,0
+J-106,13,210,B-3 #2,solo,64,93.4,0,0,0,0,0
+J-106,13,211,Drawbar Organ,solo,63,93.4,0,0,0,0,0
+J-106,13,212,Combo Org. I,solo,60,93.4,0,0,0,0,0
+J-106,13,213,Combo Org. II,solo,64,93.4,0,0,0,0,0
+J-106,13,214,Combo Org. III,solo,60,93.4,0,0,0,0,0
+J-106,13,215,Pipe Organ,solo,65,93.4,0,0,0,0,0
+J-106,13,216,Flute,solo,62,93.4,0,0,0,0,0
+J-106,13,217,Clarinet,solo,63,93.4,0,0,0,0,0
+J-106,13,218,Solo Trumpet,solo,59,93.4,0,0,0,0,0
+J-106,13,219,Oboe,solo,63,93.4,0,0,0,0,0
+J-106,13,220,Harmonica,solo,57,93.4,0,0,0,0,0
+J-106,13,221,Strum,solo,63,93.4,0,0,0,0,0
+J-106,13,222,Flamenco Gtr,solo,67,93.4,0,0,0,0,0
+J-106,13,223,Harp,solo,65,93.4,0,0,0,0,0
+J-106,13,224,Space Harp,solo,65,93.4,0,0,0,0,0
+J-106,13,225,Ethereal,solo,67,93.4,0,0,0,0,0
+J-106,13,226,Sweet Sweep,solo,65,93.4,0,0,0,0,0
+J-106,13,227,Mellow Sweep,solo,63,93.4,0,0,0,0,0
+J-106,13,228,Slow Sweep,solo,63,93.4,0,0,0,0,0
+J-106,13,229,Space Sweep,solo,65,93.4,0,0,0,0,0
+J-106,13,230,Chunky Chorus,solo,64,93.4,0,0,0,0,0
+J-106,13,231,Squonk,solo,64,93.4,0,0,0,0,0
+J-106,13,232,Synth Bass,solo,65,93.4,0,0,0,0,0
+J-106,13,233,Pedal Bass,solo,60,93.4,0,0,0,0,0
+J-106,13,234,String Bass,solo,60,93.4,0,0,0,0,0
+J-106,13,235,Funk Bass,solo,64,93.4,0,0,0,0,0
+J-106,13,236,Hammer Lead,solo,64,93.4,0,0,0,0,0
+J-106,13,237,Duke Lead,solo,64,93.4,0,0,0,0,0
+J-106,13,238,Neg Lead,solo,64,93.4,0,0,0,0,0
+J-106,13,239,Blip Lead,solo,63,93.4,0,0,0,0,0
+J-106,13,240,Wind,solo,59,93.4,0,0,0,0,0
+J-106,13,241,Space Chime,solo,60,93.4,0,0,0,0,0
+J-106,13,242,Space Swell,solo,60,93.4,0,0,0,0,0
+J-106,13,243,Chopper Chord,solo,61,93.4,0,0,0,0,0
+J-106,13,244,Lunar Landers,solo,61,93.4,0,0,0,0,0
+J-106,13,245,Martian Chord,solo,61,93.4,0,0,0,0,0
+J-106,13,246,Vulcan Turbos,solo,61,93.4,0,0,0,0,0
+J-106,13,247,The Surge,solo,61,93.4,0,0,0,0,0
+J-106,13,248,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,249,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,250,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,251,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,252,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,253,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,254,Init,solo,62,93.4,0,0,0,0,0
+J-106,13,255,Init,solo,62,93.4,0,0,0,0,0
+LADDER,14,0,Mini Bass,solo,31,93.4,0,0,0,0,0
+LADDER,14,1,Mini Lead,solo,31,93.4,0,0,0,0,0
+LADDER,14,2,Fat Brass,solo,61,93.4,0,0,0,0,0
+LADDER,14,3,Init,solo,58,93.4,0,0,0,0,0
+LADDER,14,4,Pedal Bass,solo,32,93.4,0,0,0,0,0
+LADDER,14,5,Rubber Bass,solo,32,93.4,0,0,0,0,0
+LADDER,14,6,Bounce Bass,solo,32,93.4,0,0,0,0,0
+LADDER,14,7,Prog Lead,solo,31,93.4,0,0,0,0,0
+LADDER,14,8,Tri Lead,solo,31,93.4,0,0,0,0,0
+LADDER,14,9,Soft Lead,solo,31,93.4,0,0,0,0,0
+LADDER,14,10,Sweep Pad,solo,58,93.4,0,0,0,0,0
+LADDER,14,11,Fat Stab,solo,61,93.4,0,0,0,0,0
+LADDER,14,12,Funk Bass,solo,31,93.4,0,0,0,0,0
+LADDER,14,13,Sub Bass,solo,31,93.4,0,0,0,0,0
+LADDER,14,14,Acid Ladder,solo,31,93.4,0,0,0,0,0
+LADDER,14,15,Lucky Lead,solo,31,93.4,0,0,0,0,0
+LADDER,14,16,Fifth Lead,solo,31,93.4,0,0,0,0,0
+LADDER,14,17,Octave Lead,solo,31,93.4,0,0,0,0,0
+LADDER,14,18,Whistle Ld,solo,30,93.4,0,0,0,0,0
+LADDER,14,19,Soft Brass,solo,58,93.4,0,0,0,0,0
+LADDER,14,20,Brass Stab,solo,61,93.4,0,0,0,0,0
+LADDER,14,21,Hollow Pad,solo,57,93.4,0,0,0,0,0
+LADDER,14,22,Tine Bell,solo,61,93.4,0,0,0,0,0
+LADDER,14,23,Zap Bass,solo,31,93.4,0,0,0,0,0
+POLYMOD,15,0,Sync Sweep,solo,32,93.4,0,0,0,0,0
+POLYMOD,15,1,Poly Brass,solo,42,93.4,0,0,0,0,0
+POLYMOD,15,2,Bell Mod,solo,50,93.4,0,0,0,0,0
+POLYMOD,15,3,Warm Poly,solo,41,93.4,0,0,0,0,0
+POLYMOD,15,4,Init,solo,43,93.4,0,0,0,0,0
+POLYMOD,15,5,Poly Pad,solo,42,93.4,0,0,0,0,0
+POLYMOD,15,6,PWM String,solo,50,93.4,0,0,0,0,0
+POLYMOD,15,7,Bell Pad,solo,49,93.4,0,0,0,0,0
+POLYMOD,15,8,Sync Brass,solo,48,93.4,0,0,0,0,0
+POLYMOD,15,9,Growl Bass,solo,32,93.4,0,0,0,0,0
+POLYMOD,15,10,Metal Keys,solo,50,93.4,0,0,0,0,0
+POLYMOD,15,11,Sweep Lead,solo,32,93.4,0,0,0,0,0
+POLYMOD,15,12,Oct Brass,solo,43,93.4,0,0,0,0,0
+POLYMOD,15,13,Scream Syn,solo,32,93.4,0,0,0,0,0
+POLYMOD,15,14,80s Sync,solo,32,93.4,0,0,0,0,0
+POLYMOD,15,15,Strings 5,solo,50,93.4,0,0,0,0,0
+POLYMOD,15,16,Glass Bell,solo,24,93.4,0,0,0,0,0
+POLYMOD,15,17,Clav 5,solo,31,93.4,0,0,0,0,0
+POLYMOD,15,18,Choir Pad,solo,49,93.4,0,0,0,0,0
+POLYMOD,15,19,Fifth Stab,solo,42,93.4,0,0,0,0,0
+POLYMOD,15,20,Pluck 5,solo,24,93.4,0,0,0,0,0
+POLYMOD,15,21,Wow Bass,solo,30,93.4,0,0,0,0,0
+POLYMOD,15,22,Pulse Bass,solo,31,93.4,0,0,0,0,0
+POLYMOD,15,23,Wah Chord,solo,49,93.4,0,0,0,0,0
+WHEEL,7,0,Full Organ,solo,63,93.4,0,0,0,0,0
+WHEEL,7,1,Jazz Perc,solo,53,93.4,0,0,0,0,0
+WHEEL,7,2,Gospel,solo,53,93.4,0,0,0,0,0
+WHEEL,7,3,Soft Flute,solo,46,93.4,0,0,0,0,0
+WHEEL,7,4,Rock Drive,solo,58,93.4,0,0,0,0,0
+WHEEL,7,5,Garage Org,solo,59,93.4,0,0,0,0,0
+WHEEL,7,6,Ska Organ,solo,51,93.4,0,0,0,0,0
+WHEEL,7,7,Surf Organ,solo,49,93.4,0,0,0,0,0
+WHEEL,7,8,Psych Org,solo,53,93.4,0,0,0,0,0
+WHEEL,7,9,60s Combo,solo,44,93.4,0,0,0,0,0
+WHEEL,7,10,Combo Org,solo,48,93.4,0,0,0,0,0
+WHEEL,7,11,Combo Bass,solo,30,93.4,0,0,0,0,0
+WHEEL,7,12,Mellow Tab,solo,44,93.4,0,0,0,0,0
+WHEEL,7,13,Full Combo,solo,58,93.4,0,0,0,0,0
+WHEEL,7,14,Solo Reed,solo,31,93.4,0,0,0,0,0
+WHEEL,7,15,Bright Tab,solo,54,93.4,0,0,0,0,0
+WHEEL,7,16,Perc Combo,solo,48,93.4,0,0,0,0,0
+WHEEL,7,17,Tremolo Org,solo,44,93.4,0,0,0,0,0
+WHEEL,7,18,Rotary Cmb,solo,61,93.4,0,0,0,0,0
+WHEEL,7,19,Fuzz Organ,solo,56,93.4,0,0,0,0,0
+WHEEL,7,20,Spy Theme,solo,51,93.4,0,0,0,0,0
+WHEEL,7,21,Tex Mex,solo,58,93.4,0,0,0,0,0
+WHEEL,7,22,Ballad Org,solo,46,93.4,0,0,0,0,0
+WHEEL,7,23,Dub Skank,solo,24,93.4,0,0,0,0,0
+WHEEL,7,24,Mod Organ,solo,57,93.4,0,0,0,0,0
+WHEEL,7,25,Carnival,solo,54,93.4,0,0,0,0,0
+WHEEL,7,26,Drive Solo,solo,34,93.4,0,0,0,0,0
+WHEEL,7,27,Psych Lead,solo,33,93.4,0,0,0,0,0
+WHEEL,7,28,Lo Bass,solo,30,93.4,0,0,0,0,0
+DUAL,16,0,Dual Brass,solo,54,93.4,0,0,0,0,0
+DUAL,16,1,Brass Swell,solo,56,93.4,0,0,0,0,0
+DUAL,16,2,Soft Horns,solo,58,93.4,0,0,0,0,0
+DUAL,16,3,Bright Stab,solo,56,93.4,0,0,0,0,0
+DUAL,16,4,Touch Lead,solo,33,93.4,0,0,0,0,0
+DUAL,16,5,Sine Lead,solo,33,93.4,0,0,0,0,0
+DUAL,16,6,Glide Lead,solo,33,93.4,0,0,0,0,0
+DUAL,16,7,Fat Bass,solo,32,93.4,0,0,0,0,0
+DUAL,16,8,Dual String,solo,54,93.4,0,0,0,0,0
+DUAL,16,9,Slow String,solo,57,93.4,0,0,0,0,0
+DUAL,16,10,Warm Pad,solo,60,93.4,0,0,0,0,0
+DUAL,16,11,Glass Pad,solo,58,93.4,0,0,0,0,0
+DUAL,16,12,Air Choir,solo,61,93.4,0,0,0,0,0
+DUAL,16,13,Dark Sweep,solo,56,93.4,0,0,0,0,0
+DUAL,16,14,Rising Tide,solo,56,93.4,0,0,0,0,0
+DUAL,16,15,PWM Ens.,solo,60,93.4,0,0,0,0,0
+DUAL,16,16,Tine Bells,solo,58,93.4,0,0,0,0,0
+DUAL,16,17,Chime Keys,solo,61,93.4,0,0,0,0,0
+DUAL,16,18,Dual Piano,solo,58,93.4,0,0,0,0,0
+DUAL,16,19,Touch Clav,solo,57,93.4,0,0,0,0,0
+DUAL,16,20,Pluck Harp,solo,55,93.4,0,0,0,0,0
+DUAL,16,21,Deep Bass,solo,32,93.4,0,0,0,0,0
+DUAL,16,22,Wah Bass,solo,33,93.4,0,0,0,0,0
+DUAL,16,23,Init,solo,54,93.4,0,0,0,0,0
+PHASE,2,0,PD Brass,solo,54,93.4,0,0,0,0,0
+PHASE,2,1,PD Strings,solo,53,93.4,0,0,0,0,0
+PHASE,2,2,PD E.Piano,solo,50,93.4,0,0,0,0,0
+PHASE,2,3,PD Sub Bass,solo,32,93.4,0,0,0,0,0
+PHASE,2,4,Reso Lead,solo,32,93.4,0,0,0,0,0
+PHASE,2,5,Glass Bell,solo,55,93.4,0,0,0,0,0
+PHASE,2,6,PD Organ,solo,53,93.4,0,0,0,0,0
+PHASE,2,7,Clavi,solo,47,93.4,0,0,0,0,0
+PHASE,2,8,Soft Pad,solo,54,93.4,0,0,0,0,0
+PHASE,2,9,Saw Pad,solo,53,93.4,0,0,0,0,0
+PHASE,2,10,Sweep Pad,solo,54,93.4,0,0,0,0,0
+PHASE,2,11,Air Pad,solo,59,93.4,0,0,0,0,0
+PHASE,2,12,Wire Pad,solo,55,93.4,0,0,0,0,0
+PHASE,2,13,Ring Pad,solo,54,93.4,0,0,0,0,0
+PHASE,2,14,Digi Harp,solo,53,93.4,0,0,0,0,0
+PHASE,2,15,Bright Keys,solo,54,93.4,0,0,0,0,0
+PHASE,2,16,PD Bass,solo,32,93.4,0,0,0,0,0
+PHASE,2,17,Square Bass,solo,32,93.4,0,0,0,0,0
+PHASE,2,18,PD Lead,solo,32,93.4,0,0,0,0,0
+PHASE,2,19,Sqr Lead,solo,32,93.4,0,0,0,0,0
+PHASE,2,20,Reso Sweep,solo,55,93.4,0,0,0,0,0
+PHASE,2,21,Metal,solo,56,93.4,0,0,0,0,0
+PHASE,2,22,Pluck,solo,42,93.4,0,0,0,0,0
+PHASE,2,23,Init,solo,47,93.4,0,0,0,0,0
+TONE,17,0,Full Organ,solo,64,93.4,0,0,0,0,0
+TONE,17,1,Jazz Perc,solo,55,93.4,0,0,0,0,0
+TONE,17,2,Gospel,solo,55,93.4,0,0,0,0,0
+TONE,17,3,Soft Flute,solo,48,93.4,0,0,0,0,0
+TONE,17,4,Rock Drive,solo,60,93.4,0,0,0,0,0
+TONE,17,5,Blues,solo,55,93.4,0,0,0,0,0
+TONE,17,6,Three Bars,solo,50,93.4,0,0,0,0,0
+TONE,17,7,Chapel,solo,48,93.4,0,0,0,0,0
+TONE,17,8,Smooth,solo,50,93.4,0,0,0,0,0
+TONE,17,9,Hollow,solo,48,93.4,0,0,0,0,0
+TONE,17,10,Tops,solo,55,93.4,0,0,0,0,0
+TONE,17,11,Clarinet,solo,48,93.4,0,0,0,0,0
+TONE,17,12,Reed,solo,60,93.4,0,0,0,0,0
+TONE,17,13,String Bars,solo,55,93.4,0,0,0,0,0
+TONE,17,14,Bright,solo,55,93.4,0,0,0,0,0
+TONE,17,15,Organ Bass,solo,30,93.4,0,0,0,0,0
+TONE,17,16,Soft Perc,solo,51,93.4,0,0,0,0,0
+TONE,17,17,Slow Perc,solo,52,93.4,0,0,0,0,0
+TONE,17,18,Ballad,solo,50,93.4,0,0,0,0,0
+TONE,17,19,Rotor Fast,solo,53,93.4,0,0,0,0,0
+TONE,17,20,Grit,solo,64,93.4,0,0,0,0,0
+TONE,17,21,Whisper,solo,46,93.4,0,0,0,0,0
+TONE,17,22,Church,solo,58,93.4,0,0,0,0,0
+TONE,17,23,Init,solo,50,93.4,0,0,0,0,0
+DRUM,10,0,Eighty Kit,solo,46,93.4,0,0,0,0,0
+DRUM,10,1,Boom Kit,solo,49,93.4,0,0,0,0,0
+DRUM,10,2,Dance Kit,solo,58,93.4,0,0,0,0,0
+DRUM,10,3,Mini Kit,solo,36,93.4,0,0,0,0,0
+DRUM,10,4,Studio Kit,solo,55,93.4,0,0,0,0,0
+DRUM,10,5,Pop Kit,solo,34,93.4,0,0,0,0,0
+DRUM,10,6,Analog Kit,solo,44,93.4,0,0,0,0,0
+DRUM,10,7,Deep Kit,solo,50,93.4,0,0,0,0,0
+DRUM,10,8,Trap Kit,solo,51,93.4,0,0,0,0,0
+DRUM,10,9,Hip Hop Kit,solo,50,93.4,0,0,0,0,0
+DRUM,10,10,House Kit,solo,58,93.4,0,0,0,0,0
+DRUM,10,11,Techno Kit,solo,58,93.4,0,0,0,0,0
+DRUM,10,12,Electro Kit,solo,39,93.4,0,0,0,0,0
+DRUM,10,13,Synthpop Kit,solo,34,93.4,0,0,0,0,0
+DRUM,10,14,Lo-Fi Kit,solo,56,93.4,0,0,0,0,0
+DRUM,10,15,Tight Kit,solo,39,93.4,0,0,0,0,0
+DRUM,10,16,Perc Kit,solo,45,93.4,0,0,0,0,0
+DRUM,10,17,Latin Perc,solo,43,93.4,0,0,0,0,0
+DRUM,10,18,Industrial,solo,60,93.4,0,0,0,0,0
+DRUM,10,19,Soft Kit,solo,54,93.4,0,0,0,0,0
+DRUM,10,20,Bright Kit,solo,43,93.4,0,0,0,0,0
+DRUM,10,21,Low Kit,solo,50,93.4,0,0,0,0,0
+DRUM,10,22,Crunch Kit,solo,46,93.4,0,0,0,0,0
+DRUM,10,23,Init,solo,45,93.4,0,0,0,0,0
+J-8,20,0,Deep Sub,solo,35,93.4,0,0,0,0,0
+J-8,20,1,Fat Saw,solo,34,93.4,0,0,0,0,0
+J-8,20,2,Soft Square,solo,36,93.4,0,0,0,0,0
+J-8,20,3,Reso Acid,solo,35,93.4,0,0,0,0,0
+J-8,20,4,Unison Bass,solo,61,93.4,0,0,0,0,0
+J-8,20,5,Sync Bass,solo,37,93.4,0,0,0,0,0
+J-8,20,6,Pluck Bass,solo,36,93.4,0,0,0,0,0
+J-8,20,7,Xmod Bass,solo,36,93.4,0,0,0,0,0
+J-8,20,8,Grand Pad,solo,60,93.4,0,0,0,0,0
+J-8,20,9,PWM Pad,solo,62,93.4,0,0,0,0,0
+J-8,20,10,Warm Pad,solo,59,93.4,0,0,0,0,0
+J-8,20,11,Slow Sweep,solo,61,93.4,0,0,0,0,0
+J-8,20,12,Glass Pad,solo,68,93.4,0,0,0,0,0
+J-8,20,13,Dark Pad,solo,57,93.4,0,0,0,0,0
+J-8,20,14,Air Pad,solo,60,93.4,0,0,0,0,0
+J-8,20,15,Shimmer Pad,solo,60,93.4,0,0,0,0,0
+J-8,20,16,Strings,solo,60,93.4,0,0,0,0,0
+J-8,20,17,Ensemble,solo,57,93.4,0,0,0,0,0
+J-8,20,18,Slow String,solo,57,93.4,0,0,0,0,0
+J-8,20,19,Bright Str,solo,57,93.4,0,0,0,0,0
+J-8,20,20,Cello,solo,57,93.4,0,0,0,0,0
+J-8,20,21,Pizzicato,solo,25,93.4,0,0,0,0,0
+J-8,20,22,80s Strings,solo,60,93.4,0,0,0,0,0
+J-8,20,23,High String,solo,57,93.4,0,0,0,0,0
+J-8,20,24,Brass Sect,solo,61,93.4,0,0,0,0,0
+J-8,20,25,Soft Brass,solo,61,93.4,0,0,0,0,0
+J-8,20,26,Poly Brass,solo,60,93.4,0,0,0,0,0
+J-8,20,27,Stab Brass,solo,57,93.4,0,0,0,0,0
+J-8,20,28,Swell Brass,solo,57,93.4,0,0,0,0,0
+J-8,20,29,Fat Horn,solo,61,93.4,0,0,0,0,0
+J-8,20,30,Muted Horn,solo,62,93.4,0,0,0,0,0
+J-8,20,31,Sync Brass,solo,61,93.4,0,0,0,0,0
+J-8,20,32,E-Piano,solo,62,93.4,0,0,0,0,0
+J-8,20,33,Clav,solo,25,93.4,0,0,0,0,0
+J-8,20,34,Organ,solo,62,93.4,0,0,0,0,0
+J-8,20,35,Soft Keys,solo,60,93.4,0,0,0,0,0
+J-8,20,36,Harpsi,solo,61,93.4,0,0,0,0,0
+J-8,20,37,Stab Keys,solo,57,93.4,0,0,0,0,0
+J-8,20,38,Vibes,solo,60,93.4,0,0,0,0,0
+J-8,20,39,Poly Pluck,solo,29,93.4,0,0,0,0,0
+J-8,20,40,Sync Lead,solo,36,93.4,0,0,0,0,0
+J-8,20,41,Saw Lead,solo,34,93.4,0,0,0,0,0
+J-8,20,42,Square Lead,solo,36,93.4,0,0,0,0,0
+J-8,20,43,Soft Lead,solo,35,93.4,0,0,0,0,0
+J-8,20,44,Unison Lead,solo,61,93.4,0,0,0,0,0
+J-8,20,45,Drive Lead,solo,34,93.4,0,0,0,0,0
+J-8,20,46,Reso Lead,solo,34,93.4,0,0,0,0,0
+J-8,20,47,Xmod Lead,solo,36,93.4,0,0,0,0,0
+J-8,20,48,Xmod Bell,solo,62,93.4,0,0,0,0,0
+J-8,20,49,Glass Bell,solo,62,93.4,0,0,0,0,0
+J-8,20,50,Tube Bell,solo,62,93.4,0,0,0,0,0
+J-8,20,51,Marimba,solo,26,93.4,0,0,0,0,0
+J-8,20,52,Kalimba,solo,26,93.4,0,0,0,0,0
+J-8,20,53,Music Box,solo,62,93.4,0,0,0,0,0
+J-8,20,54,Ice Pluck,solo,30,93.4,0,0,0,0,0
+J-8,20,55,Echo Pluck,solo,26,93.4,0,0,0,0,0
+J-8,20,56,Reso Sweep,solo,62,93.4,0,0,0,0,0
+J-8,20,57,Noise Wind,solo,60,93.4,0,0,0,0,0
+J-8,20,58,Ocean,solo,59,93.4,0,0,0,0,0
+J-8,20,59,Low Xmod,solo,67,93.4,0,0,0,0,0
+J-8,20,60,Siren,solo,55,93.4,0,0,0,0,0
+J-8,20,61,Laser,solo,25,93.4,0,0,0,0,0
+J-8,20,62,Robot,solo,61,93.4,0,0,0,0,0
+J-8,20,63,Riser,solo,64,93.4,0,0,0,0,0
+FM6,12,0,Tine Piano,solo,64,93.4,0,0,0,0,0
+FM6,12,1,Soft Tines,solo,64,93.4,0,0,0,0,0
+FM6,12,2,Crystal EP,solo,64,93.4,0,0,0,0,0
+FM6,12,3,Reed Piano,solo,64,93.4,0,0,0,0,0
+FM6,12,4,Stage Piano,solo,62,93.4,0,0,0,0,0
+FM6,12,5,Bright Tines,solo,64,93.4,0,0,0,0,0
+FM6,12,6,Ballad Keys,solo,64,93.4,0,0,0,0,0
+FM6,12,7,Celesta,solo,60,93.4,0,0,0,0,0
+FM6,12,8,Funk Clav,solo,63,93.4,0,0,0,0,0
+FM6,12,9,Mute Clav,solo,59,93.4,0,0,0,0,0
+FM6,12,10,Harpsichord,solo,64,93.4,0,0,0,0,0
+FM6,12,11,Full Organ,solo,64,93.4,0,0,0,0,0
+FM6,12,12,Jazz Organ,solo,55,93.4,0,0,0,0,0
+FM6,12,13,Rock Organ,solo,64,93.4,0,0,0,0,0
+FM6,12,14,Pipe Organ,solo,64,93.4,0,0,0,0,0
+FM6,12,15,Accordion,solo,64,93.4,0,0,0,0,0
+FM6,12,16,Tubular Bell,solo,64,93.4,0,0,0,0,0
+FM6,12,17,Glass Bell,solo,62,93.4,0,0,0,0,0
+FM6,12,18,Glocken,solo,53,93.4,0,0,0,0,0
+FM6,12,19,Music Box,solo,54,93.4,0,0,0,0,0
+FM6,12,20,Marimba,solo,51,93.4,0,0,0,0,0
+FM6,12,21,Vibraphone,solo,60,93.4,0,0,0,0,0
+FM6,12,22,Xylophone,solo,49,93.4,0,0,0,0,0
+FM6,12,23,Kalimba,solo,55,93.4,0,0,0,0,0
+FM6,12,24,FM Bass,solo,64,93.4,0,0,0,0,0
+FM6,12,25,Slap Bass,solo,64,93.4,0,0,0,0,0
+FM6,12,26,Rubber Bass,solo,58,93.4,0,0,0,0,0
+FM6,12,27,Pick Bass,solo,64,93.4,0,0,0,0,0
+FM6,12,28,Fretless,solo,32,93.4,0,0,0,0,0
+FM6,12,29,Sub Bass,solo,32,93.4,0,0,0,0,0
+FM6,12,30,Synth Bass,solo,33,93.4,0,0,0,0,0
+FM6,12,31,Wood Bass,solo,62,93.4,0,0,0,0,0
+FM6,12,32,Brass Sect,solo,65,93.4,0,0,0,0,0
+FM6,12,33,Soft Horns,solo,64,93.4,0,0,0,0,0
+FM6,12,34,Trumpet,solo,33,93.4,0,0,0,0,0
+FM6,12,35,Synth Brass,solo,64,93.4,0,0,0,0,0
+FM6,12,36,Flute,solo,64,93.4,0,0,0,0,0
+FM6,12,37,Clarinet,solo,64,93.4,0,0,0,0,0
+FM6,12,38,Oboe,solo,64,93.4,0,0,0,0,0
+FM6,12,39,Harmonica,solo,64,93.4,0,0,0,0,0
+FM6,12,40,Strings,solo,64,93.4,0,0,0,0,0
+FM6,12,41,Slow Strings,solo,64,93.4,0,0,0,0,0
+FM6,12,42,Warm Pad,solo,64,93.4,0,0,0,0,0
+FM6,12,43,Glass Pad,solo,64,93.4,0,0,0,0,0
+FM6,12,44,Choir Aah,solo,64,93.4,0,0,0,0,0
+FM6,12,45,Voices Ooh,solo,64,93.4,0,0,0,0,0
+FM6,12,46,Bell Pad,solo,64,93.4,0,0,0,0,0
+FM6,12,47,Sweep Pad,solo,64,93.4,0,0,0,0,0
+FM6,12,48,Harp,solo,62,93.4,0,0,0,0,0
+FM6,12,49,Nylon Guitar,solo,64,93.4,0,0,0,0,0
+FM6,12,50,Steel Guitar,solo,61,93.4,0,0,0,0,0
+FM6,12,51,Koto,solo,64,93.4,0,0,0,0,0
+FM6,12,52,Sitar,solo,64,93.4,0,0,0,0,0
+FM6,12,53,Pizzicato,solo,64,93.4,0,0,0,0,0
+FM6,12,54,Banjo,solo,58,93.4,0,0,0,0,0
+FM6,12,55,Digi Pluck,solo,64,93.4,0,0,0,0,0
+FM6,12,56,Sine Lead,solo,32,93.4,0,0,0,0,0
+FM6,12,57,Saw Lead,solo,33,93.4,0,0,0,0,0
+FM6,12,58,Square Lead,solo,32,93.4,0,0,0,0,0
+FM6,12,59,Laser Lead,solo,33,93.4,0,0,0,0,0
+FM6,12,60,Whistle,solo,55,93.4,0,0,0,0,0
+FM6,12,61,Steel Drum,solo,64,93.4,0,0,0,0,0
+FM6,12,62,Ice Chimes,solo,64,93.4,0,0,0,0,0
+FM6,12,63,Space Drone,solo,64,93.4,0,0,0,0,0
+OBX,19,0,Arena Brass,solo,51,93.4,0,0,0,0,0
+OBX,19,1,Poly Brass,solo,51,93.4,0,0,0,0,0
+OBX,19,2,Fat Brass,solo,55,93.4,0,0,0,0,0
+OBX,19,3,Soft Horns,solo,54,93.4,0,0,0,0,0
+OBX,19,4,Brass Swell,solo,52,93.4,0,0,0,0,0
+OBX,19,5,Power Stab,solo,58,93.4,0,0,0,0,0
+OBX,19,6,Oct Brass,solo,52,93.4,0,0,0,0,0
+OBX,19,7,Fifth Brass,solo,52,93.4,0,0,0,0,0
+OBX,19,8,Warm Pad,solo,51,93.4,0,0,0,0,0
+OBX,19,9,Slow Sweep,solo,62,93.4,0,0,0,0,0
+OBX,19,10,PWM Pad,solo,54,93.4,0,0,0,0,0
+OBX,19,11,Glass Pad,solo,54,93.4,0,0,0,0,0
+OBX,19,12,Dark Pad,solo,58,93.4,0,0,0,0,0
+OBX,19,13,Wide Pad,solo,55,93.4,0,0,0,0,0
+OBX,19,14,Fifth Pad,solo,51,93.4,0,0,0,0,0
+OBX,19,15,Breath Pad,solo,58,93.4,0,0,0,0,0
+OBX,19,16,Poly Strings,solo,52,93.4,0,0,0,0,0
+OBX,19,17,PWM Strings,solo,54,93.4,0,0,0,0,0
+OBX,19,18,Solo Strings,solo,52,93.4,0,0,0,0,0
+OBX,19,19,Oct Strings,solo,52,93.4,0,0,0,0,0
+OBX,19,20,Soft Strings,solo,61,93.4,0,0,0,0,0
+OBX,19,21,Phase Strngs,solo,52,93.4,0,0,0,0,0
+OBX,19,22,Ensemble,solo,55,93.4,0,0,0,0,0
+OBX,19,23,Low Strings,solo,51,93.4,0,0,0,0,0
+OBX,19,24,Sync Lead,solo,33,93.4,0,0,0,0,0
+OBX,19,25,Sync Sweep,solo,33,93.4,0,0,0,0,0
+OBX,19,26,Uni Lead,solo,52,93.4,0,0,0,0,0
+OBX,19,27,Square Lead,solo,32,93.4,0,0,0,0,0
+OBX,19,28,Soft Lead,solo,32,93.4,0,0,0,0,0
+OBX,19,29,Sync Brass,solo,56,93.4,0,0,0,0,0
+OBX,19,30,Screamer,solo,34,93.4,0,0,0,0,0
+OBX,19,31,Glide Lead,solo,32,93.4,0,0,0,0,0
+OBX,19,32,Fat Bass,solo,33,93.4,0,0,0,0,0
+OBX,19,33,Uni Bass,solo,59,93.4,0,0,0,0,0
+OBX,19,34,Pulse Bass,solo,33,93.4,0,0,0,0,0
+OBX,19,35,Rubber Bass,solo,33,93.4,0,0,0,0,0
+OBX,19,36,Sub Bass,solo,33,93.4,0,0,0,0,0
+OBX,19,37,Sync Bass,solo,34,93.4,0,0,0,0,0
+OBX,19,38,Pluck Bass,solo,23,93.4,0,0,0,0,0
+OBX,19,39,Oct Bass,solo,33,93.4,0,0,0,0,0
+OBX,19,40,Clav Keys,solo,39,93.4,0,0,0,0,0
+OBX,19,41,Soft Keys,solo,55,93.4,0,0,0,0,0
+OBX,19,42,Bell Tones,solo,53,93.4,0,0,0,0,0
+OBX,19,43,Glass Bells,solo,54,93.4,0,0,0,0,0
+OBX,19,44,Pluck Harp,solo,55,93.4,0,0,0,0,0
+OBX,19,45,Organ Tone,solo,54,93.4,0,0,0,0,0
+OBX,19,46,Sample Hold,solo,54,93.4,0,0,0,0,0
+OBX,19,47,Init,solo,50,93.4,0,0,0,0,0
