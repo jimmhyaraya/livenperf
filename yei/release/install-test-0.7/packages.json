@@ -9,7 +9,7 @@
    "file": "livenperf-yei-smk37-pro-0.7-test.fwsc",
    "src": "livenperf-yei-smk37-pro-0.7-test.fwsc",
    "size": 651566,
-   "sha256": "c7f2474ca626f6e42a08bbe1116a593eb7c79db0166ba037326e686bd87125ba",
+   "sha256": "003be5e013f9775761af97797f1183bd4c6fa92b846124d37e3d8bbd77425b1c",
    "enabled": true,
    "warn": "xiao"
   },
@@ -20,7 +20,7 @@
    "file": "livenperf-yei-smk37-elite-0.7-test.fwsc",
    "src": "livenperf-yei-smk37-elite-0.7-test.fwsc",
    "size": 651570,
-   "sha256": "0989e439cc5f9d16ab48615e8ed2796089842461d2cfbaba7463926d9f959307",
+   "sha256": "6fa0c35819bb06a254d308555dc9f7f7460564114d7cc1c11b1e339cd0d38afe",
    "enabled": true,
    "warn": "xiao"
   }
