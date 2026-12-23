@@ -38,16 +38,16 @@ With J-106 (1–256), J-MINI, J-PRO, J-C80 and J-FISA (1–24 each) that makes 6
 - **PARA** lists every parameter with its value. **GLOBE** is MIDI LEARN.
 - **SCALE** changes the arpeggiator's type and **CHORD** its rate. **HOLD** (NOTE REPEAT) works with the arpeggiator.
 - **SEQ** switches one function of each synth on and off (vibrato, rotary speed, DCW OPEN ...).
-- **The FX page** has **LEVEL** (the sound's own) and **INSERT**; seven reverbs: ROOM, HALL, SPRING, PLATE, CATHEDRAL, AMBIENCE, STUDIO. The fourth fader of the FX bank is **CHORUS**.
+- **LEVEL** (the sound's own) is the last knob of the FX page. **INSERT**, one more effect, is the first knob of the FX page, except on J-106 (DCO, knob 5), J-FISA (VOICES, knob 8) and J-B3 (BARS, knob 8). Seven reverbs: ROOM, HALL, SPRING, PLATE, CATHEDRAL, AMBIENCE, STUDIO. The fourth fader of the FX bank is **CHORUS** (on J-BEAT, DRIVE).
 - **LIM**, at the bottom of the screen, shows how many dB the output limiter takes off.
-- **MENU > VELO** adds EXTRA SOFT and EXTRA HARD, and the pitch bend range of each synth (1 to 12 semitones).
+- **MENU > VELO** adds EXTRA SOFT and EXTRA HARD, and the pitch bend range of each synth (1 to 12 semitones; J-BEAT's drums do not bend).
 
 ### Sound and saving
 
 - All the factory sounds are about as loud as each other, and four notes at full VOLUME stay clear of the limiter.
 - No clicks when you change preset or synth with notes sounding, when a note is struck again, or when an effect changes type.
 - **GLIDE** can be heard now, in every mode, up to 3 s.
-- **Saving no longer cuts the sound**: it waits for a short silence (SAVE: WHEN QUIET). BT asks for a second tap (SAVE? BT AGAIN).
+- **Saving no longer cuts the sound**: it waits for a short silence (SAVE: WHEN QUIET), or, if you go on playing, fades the sound down for a moment after 5 s. BT asks for a second tap (SAVE? BT AGAIN).
 - The keyboard comes back on the sound and the VOLUME you left.
 - New synth screen, with the battery's percent.
 
@@ -63,8 +63,9 @@ What you will notice:
 - **Some preset numbers move**: INIT is now the last of J-MINI and J-PRO, so what was J-MINI 5–24 is now 4–23, and J-PRO 6–24 is now 5–23, also for Program Change. Your versions stay with their sounds.
 - **Controls that moved**: pad 16 was SYNTH (now SEQ PLAY / SEQ REC), pad 1 was KNOBS (now KNOB BANK), pad 3 was MANUAL (gone: a fader takes over once it reaches the value).
 - **HOLD** no longer sustains without the arpeggiator.
+- **MENU has no DISPLAY tab any more.** SCREEN OFF and LEDS keep what you set in 0.3 and cannot be changed in 0.6.6: before you update, set SCREEN OFF to NEVER, and LEDS as you like. Colours, STYLE, LARGE and ANIM are fixed; CLICK and COUNT-IN are off.
 
-**Going back to 0.3**: make a backup in the web editor first. 0.3 does not know the six new synths, and saving there can lose your versions of them.
+**Going back to 0.3**: make a backup in the web editor first. 0.3 does not know the six new synths, and saving there can lose your versions of them. Saving there also puts EXTRA SOFT and EXTRA HARD back to the factory curve.
 
 ## Install
 
