@@ -3,7 +3,7 @@
 <h1 align="center">LIVEnPERF</h1>
 
 <p align="center"><b>Live-performance firmware for the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite.</b><br>
-A setlist, songs with their own sounds and a SHOW mode: the keyboard as an instrument in the band.</p>
+Sound first: your keyboard, ready for the stage. 23 carefully tested engines, tap tempo, changes on the bar and a SHOW mode that never overwrites.</p>
 
 <p align="center">
 <a href="https://livenperf.jimmhy.band/"><b>Site</b></a> ·
@@ -15,31 +15,27 @@ A setlist, songs with their own sounds and a SHOW mode: the keyboard as an instr
 </p>
 
 > [!IMPORTANT]
-> **LIVEnPERF 1.0.1 is a stable release** for the FM-1, the SMK-37 Pro and the SMK-37 Elite. It is unofficial firmware, installed at your own risk.
+> **LIVEnPERF 2.5.1 is the current release** for the FM-1, the SMK-37 Pro and the SMK-37 Elite. It is unofficial firmware, installed at your own risk.
 > With the unit connected from start to finish, the installations done on the FM-1, the Pro and the Elite have all finished well; the one failure came from unplugging the keyboard halfway through writing. Keep the unit connected until the installer says it has finished. On the SMK-37 Pro and Elite, when installing 0.8 or later (from any earlier LIVEnPERF version), if the installation is interrupted, the keyboard starts in update mode the next time it is switched on: run the installation again to finish it (tested on the Pro). The rescue cable remains the last resort.
 > It is recommended to have a rescue cable at hand (a Seeed XIAO RP2040 with [FM-1 Transporter](https://github.com/kurogedelic/FM-1-transporter)). The manual explains [how to recover a unit](https://livenperf.jimmhy.band/manual/#recovery).
 > Bug reports are welcome in [Issues](https://github.com/jimmhyaraya/livenperf/issues).
 
 ## What it is
 
-LIVEnPERF reshapes the FM-1 and the SMK-37 for playing live rather than sequencing:
+Sound first: your keyboard, ready for the stage. 23 engines, with every sound and control carefully tested to keep glitches out of your show. Tap tempo that finds the band's 1, complex riffs and arps from one key, changes on the bar, PUNCH, DROP, LATCH and a SHOW mode where nothing is overwritten. Free and open source for the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite.
 
-- **Setlist > song > sounds**, in one fixed tree. HOME goes up a level, SAVE goes in. 16 sounds per song.
-- **Optional parts.** The PART function is off from the factory, and LIVEnPERF works as if each song had a single part. It is turned on in GLO > LIVE TIMING, KNOB 3 PARTS.
-- **REH and SHOW modes.** In SHOW nothing is written to memory: every control is a performance gesture.
-- **Quantized part and song changes**, count-in, fills and endings, on the bar.
-- **Hands on stage:** PUNCH, DROP and LATCH, plus four performance knobs (FILTER, SPACE, DUST, PUNCH effect).
-- **MIDI pedalboard** (on the FM-1's TRS input, or over USB MIDI): 13 actions, each mapped to a CC or a note, with LEARN.
-- **MIDI remote:** another keyboard or controller works the unit's buttons and knobs, from the factory map or with LEARN.
-- **PAT** (riffs of fixed notes) and **LINK** (up to three tracks layered into one sound).
-- **SMK-37 Pro and Elite:** pads for setlist songs, notes or the song's sounds; faders with pickup; pad pressure per sound.
-- **Web editor** to set up the setlist, songs, sounds and pedal map from a computer, and a **Companion app**.
+- **Presets, banks, bank order.** A bank works like a song: it keeps its tempo, key, drums and up to 16 presets. A show is an order of banks.
+- **One gesture each on stage:** previous and next preset, bank changes on the bar, PUNCH, DROP, LATCH.
+- **SHOW mode,** where nothing is written to memory.
+- **Its own clock:** three taps on the band's 1.
+- **Pedals and MIDI,** and on the SMK-37 Pro and Elite, pressure pads, assignable faders and a footswitch.
+- **Web editor** to prepare the show from a computer.
 
 Everything is described in the [manual](https://livenperf.jimmhy.band/manual/), in English and Spanish.
 
 ## Status
 
-Version 1.0.1 is a stable release. It has been tested in the emulator and on real FM-1, SMK-37 Pro and SMK-37 Elite units (installation, latency, pads, faders, pressure and battery), including automatic hardware-in-the-loop tests on the FM-1 and the SMK-37 Pro. Installing is described step by step in the [manual](https://livenperf.jimmhy.band/manual/#install).
+2.5.1 is the current release. Each version passes automatic tests and a code review before release; what was measured on real units is told on the [site](https://livenperf.jimmhy.band/). Installing is described step by step in the [manual](https://livenperf.jimmhy.band/manual/#install).
 
 ## Credits and license
 
