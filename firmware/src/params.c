@@ -437,11 +437,20 @@ typedef struct {
 } page_t;
 
 /* LIVEnPERF 2.7: the words on the synths' panels (core.h JE_N_*), one list for them all */
-#define JE_NAME(t, s) s,
 static const char *const JE_NAMES[] = {
+#define JE_NAME(t, s) s,
+#define JE_NAME_K(t, s)
 #include "../../shared/engines/je_panel_names.h"
-};
 #undef JE_NAME
+#undef JE_NAME_K
+#if !LNP_PANEL_SHORT
+#define JE_NAME(t, s)
+#define JE_NAME_K(t, s) s,
+#include "../../shared/engines/je_panel_names.h"
+#undef JE_NAME
+#undef JE_NAME_K
+#endif
+};
 static const page_t PAGES[] = {
     {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
     {"ENV FLT", FAM_ENV, SC_TRACK, GR_NONE, {P_X8, P_X9, P_X10, P_X11}},   /* (2.6, UX) the filter's own envelope (page_shown) */

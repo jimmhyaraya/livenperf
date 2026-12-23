@@ -327,7 +327,11 @@ UI_SMALL static void lnp_stage_play_tri(int32_t x, int32_t y, uint16_t c)   /* "
  * 120..174 for LNP_VOL_MS, its saved one a white mark; then small, while it is not the saved one */
 #define LNP_VOL_MS 1500u
 #ifndef LNP_VOL_SMALL
-#define LNP_VOL_SMALL 1                                  /* (0: no "VOL 62" at rest: the first to go for room) */
+#if defined(BOARD_SMK37) && BOARD_SMK37
+#define LNP_VOL_SMALL 1
+#else
+#define LNP_VOL_SMALL 0                                  /* (the FM-1's room, 2.7: no "VOL 62" at rest; UX's order) */
+#endif
 #endif
 static uint32_t lnp_mix_val(uint32_t n, int32_t *pan);   /* (lnp_play.c) */
 static uint8_t lnp_vol_who;                              /* shown big: 1 the preset's, 2 the drums' */

@@ -222,13 +222,36 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
  * (drawn once over the knobs side by side that share it) and the name under it, both words of JE_NAMES (params.c).
  * An engine with none (.panel 0) shows its EDIT 1 and EDIT 2 the same way, from its own page_title and edit[].
  * P_PK0 + n: the panel's knob n as a page's id (params.c page_id): past every track value, and not 0xFF */
-#define JE_NAME(t, s) JE_N_##t,
+/* LNP_PANEL_SHORT (Jim 2026-12-23, the FM-1's room): the words only under a knob (JE_NAME_K) are not built and a knob
+ * keeps no name: under it goes the value's own short label, the one its page had (CUT for CUTOFF). The sections' names
+ * stay. The words are numbered the sections' first, so the short table is the long one's start. */
+#ifndef LNP_PANEL_SHORT
+#if defined(BOARD_SMK37) && BOARD_SMK37
+#define LNP_PANEL_SHORT 0
+#else
+#define LNP_PANEL_SHORT 1
+#endif
+#endif
 enum {
+#define JE_NAME(t, s) JE_N_##t,
+#define JE_NAME_K(t, s)
 #include "../../shared/engines/je_panel_names.h"
+#undef JE_NAME
+#undef JE_NAME_K
+    JE_N_SEC,
+    JE_N_SEC_ = JE_N_SEC - 1,
+#define JE_NAME(t, s)
+#define JE_NAME_K(t, s) JE_N_##t,
+#include "../../shared/engines/je_panel_names.h"
+#undef JE_NAME
+#undef JE_NAME_K
     JE_N_N
 };
-#undef JE_NAME
+#if LNP_PANEL_SHORT
+typedef struct { uint8_t id, s; } synknob_t;
+#else
 typedef struct { uint8_t id, s, n; } synknob_t;
+#endif
 typedef struct synpanel { uint8_t n; synknob_t k[]; } synpanel_t;
 #define P_PK0 0xC0u
 #define P_PKN 32u

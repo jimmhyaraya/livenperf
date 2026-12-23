@@ -287,7 +287,19 @@ static const char *lnp_panel_name(uint32_t i, const char **sec)
         if (i >= e->panel->n || e->panel->k[i].id == 0xFFu)
             return 0;
         *sec = JE_NAMES[e->panel->k[i].s];
+#if LNP_PANEL_SHORT
+        {                                                /* (the FM-1: the value's own short label, core.h) */
+            const param_desc_t *d;
+            int16_t *vp;
+            uint32_t p;
+            for (p = 0; p < NPAGES - 8u && PAGES[p].id[0] != P_PK0; p++)   /* (the rows: eight pages in a line) */
+                ;
+            d = page_desc(&PAGES[p + i / 4u], i & 3u, &vp);
+            return d && d->label ? d->label : "";
+        }
+#else
         return JE_NAMES[e->panel->k[i].n];
+#endif
     }
     if (i >= 8u || !e->edit[i].label || e->edit[i].label[0] == '-')
         return 0;

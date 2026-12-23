@@ -10,7 +10,9 @@
  *   5. the values as shown: 0.0 .. 10, a signed one on the same scale (-10 .. 10), words cut to four letters; RANGE is
  *      the transpose in octaves: 16', 8', 4', a detent each, from a value between to the nearest octave that way
  *   6. an engine with no list: its EDIT 1 and EDIT 2 are the two rows of one page, 0 .. 100, no value lost
- *   7. the list itself: three letters a knob, pages of eight; the words: a name under a knob at most 7 letters */
+ *   7. the list itself: three letters a knob, pages of eight; the words: a name under a knob at most 7 letters
+ *   8. LNP_PANEL_SHORT (the FM-1, Jim 2026-12-23): no name under a knob is built; there the value's own short label
+ *      (CUT); the sections' names as the list has them. Run both ways (run_tests.sh) */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -36,7 +38,11 @@ static int nlab, nbad;
 #define JE_PANEL(logo, model)
 #define JE_PAGE(t)
 #define JE_KNOB(lab, name, v, show) nlab++, nbad += strlen(lab) != 3 || !name[0] || show > 3;
-#define JE_DIAL(s, n) nbad += strlen(JE_NAMES[JE_N_##n]) > 7 || !JE_NAMES[JE_N_##s][0];
+#if LNP_PANEL_SHORT
+#define JE_DIAL(s, n) nbad += !JE_NAMES[JE_N_##s][0] || JE_N_##s >= JE_N_SEC;
+#else
+#define JE_DIAL(s, n) nbad += strlen(JE_NAMES[JE_N_##n]) > 7 || !JE_NAMES[JE_N_##s][0] || JE_N_##s >= JE_N_SEC;
+#endif
 #define JE_KNOB_NONE nlab++;
 #define JE_PAD(n, name, lab, f)
 #define JE_SEQ(name)
@@ -185,8 +191,23 @@ int main(void)
     /* 7 */
     list_check();
     CHECK(nlab == (int)pn->n && !nbad, "the list: pages of eight, names that fit (%d, %d bad)", nlab, nbad);
-    for (i = 0; i < JE_N_N; i++)
+    CHECK(sizeof JE_NAMES / sizeof JE_NAMES[0] == (LNP_PANEL_SHORT ? JE_N_SEC : JE_N_N), "the words built");
+    for (i = 0; i < sizeof JE_NAMES / sizeof JE_NAMES[0]; i++)
         CHECK(JE_NAMES[i][0] && strlen(JE_NAMES[i]) <= 10u, "the word %u (%s)", i, JE_NAMES[i]);
+    /* 8: the FM-1 (LNP_PANEL_SHORT): the sections as the list has them, under a knob the value's own short label */
+    engine(ENGI_DCO);
+    for (i = 0; i < pn->n; i++) {
+        const char *sec = 0, *nm = lnp_panel_name(i, &sec);
+        if (pn->k[i].id == 0xFFu) { CHECK(!nm, "an empty place has no name"); continue; }
+        CHECK(nm && nm[0] && sec && !strcmp(sec, JE_NAMES[pn->k[i].s]), "knob %u: a name and its section", i);
+#if LNP_PANEL_SHORT
+        CHECK(sizeof(synknob_t) == 2u && strlen(nm) <= 6u, "knob %u: the short label (%s)", i, nm);
+        if (pn->k[i].id == JUNO_CUTF) CHECK(!strcmp(nm, "CUT") && !strcmp(sec, "VCF"), "VCF's FREQ is CUT here (%s)", nm);
+#else
+        CHECK(!strcmp(nm, JE_NAMES[pn->k[i].n]), "knob %u: the list's name", i);
+        if (pn->k[i].id == JUNO_CUTF) CHECK(!strcmp(nm, "FREQ") && !strcmp(sec, "VCF"), "VCF's FREQ (%s)", nm);
+#endif
+    }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }

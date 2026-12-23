@@ -502,9 +502,11 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
     run "LIVEnPERF 2.5 (${b%%:*}): SELECT turns the pages on every screen, no wrap, nothing edited; PRESETS none (GLO apart), said once" "$OUT/lnp_select_${b%%:*}"
 done
 # LIVEnPERF 2.7 (Jim 2026-12-23): a synth's panel on the pages, from the list both firmwares read, ASan + UBSan
-san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
-    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_panel_test" tests/lnp_panel_test.c -lm &&
-run "LIVEnPERF 2.7: the J-106's panel on the pages: its rows, the knobs' values, SELECT and EDIT, no value lost" "$OUT/lnp_panel_test"
+for b in short:-DLNP_PANEL_SHORT=1 long:-DLNP_PANEL_SHORT=0; do   # (the FM-1's short names; the list's own, as the SMK-37 shows)
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_panel_${b%%:*}" tests/lnp_panel_test.c -lm &&
+    run "LIVEnPERF 2.7 (${b%%:*} names): the J-106's panel on the pages: its rows, the knobs' values, SELECT and EDIT, no value lost" "$OUT/lnp_panel_${b%%:*}"
+done
 # LIVEnPERF 2.7 (Jim 2026-12-23): SHOW's volumes by knob, FM-1 and SMK-37, ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \

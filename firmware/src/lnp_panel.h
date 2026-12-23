@@ -4,7 +4,8 @@
  * under it (the two by their number in shared/engines/je_panel_names.h). Included inside a synpanel_t's braces, with
  * JE_PANEL_LIST the list's file; the engine's file has defined the list's values before (those this firmware has no
  * value for: 0xFF, an empty place). The pages' titles, the switches (JE_PAD), the three letters, the long names and how
- * a value is shown (here: by its kind, lnp_ui.c lnp_panel_val) are dropped: no byte of them is built. */
+ * a value is shown (here: by its kind, lnp_ui.c lnp_panel_val) are dropped: no byte of them is built.
+ * LNP_PANEL_SHORT (the FM-1, Jim 2026-12-23): two bytes a knob, no name under it kept (core.h). */
 #define JE_PANEL(logo, model)
 #define JE_PAD(n, name, lab, f)
 #define JE_SEQ(name)
@@ -19,8 +20,13 @@
 #undef JE_DIAL
 #undef JE_KNOB_NONE
 #define JE_KNOB(lab, name, v, show) {(uint8_t)(v),
+#if LNP_PANEL_SHORT
+#define JE_DIAL(s, n) JE_N_##s},
+#define JE_KNOB_NONE {0xFF, 0},
+#else
 #define JE_DIAL(s, n) JE_N_##s, JE_N_##n},
 #define JE_KNOB_NONE {0xFF, 0, 0},
+#endif
 {
 #include JE_PANEL_LIST
 }
