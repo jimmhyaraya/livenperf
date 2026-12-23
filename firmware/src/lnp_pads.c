@@ -18,7 +18,7 @@
  *   lnp_pad_in(n, vel)        a pad hit (vel 1..127) or let go (0), on the audio side as the keys; 0: not taken (the
  *                             pad is the white key n, F3..G5: the board plays it as its key)
  *   lnp_pad_press(n, v)       its pressure now, 0..127 (the SMK: its own pads' from the HAL)
- *   lnp_pads_mode_next()      STAGE -> PLAY -> SOUNDS -> SONG+TRACKS -> ENGINE (the SMK: KNOB BANK + FADER BANK)
+ *   lnp_pads_mode_step(d)     STAGE -> PLAY -> SOUNDS -> SONG+TRACKS -> ENGINE (the SMK: KNOB BANK + FADER BANK)
  *   lnp_pads_poll()           the main loop, every frame
  *   lnp_pads_leds(nl, dl, bl) ui_leds' picture -> the pads' colours
  *   lnp_pads_rgb(c)           the colours by pad number, 0..255
@@ -840,17 +840,19 @@ static void lnp_pads_rgb(uint8_t c[LNP_NPAD][3])
         c[n][0] = lnp_pad_c[LNP_PP_DEG(n)][0], c[n][1] = lnp_pad_c[LNP_PP_DEG(n)][1],
         c[n][2] = lnp_pad_c[LNP_PP_DEG(n)][2];
 }
-UI_SMALL static void lnp_pads_mode_next(void)            /* STAGE -> PLAY -> SOUNDS -> SONG+TRACKS (2.0.1: said
-                                                          * "PADS: SONGS", no tracks in 2.0) -> ENGINE (2.0.1) */
+UI_SMALL static void lnp_pads_mode_step(int32_t d)        /* d 1: STAGE -> PLAY -> SOUNDS -> SONG+TRACKS (2.0.1: said
+                                                          * "PADS: SONGS", no tracks in 2.0) -> ENGINE (2.0.1),
+                                                          * round; d -1: the other way (2.6, UX, the Launchkey's) */
 {
     static const char *const M[LNP_PADS_N] = {"PADS: STAGE", "PADS: PLAY", "PADS: PRESETS", "PADS: BANKS", "PADS: ENGINE"};
     if (lnp_kin())
         return;                                          /* (2.5, UX S6: in a kit the pads are its drums) */
-    lnp_smk_play = (uint8_t)((lnp_smk_play + 1u) % LNP_PADS_N);   /* (1.1: SONG + TRACKS; 2.0.1: ENGINE) */
+    lnp_smk_play = (uint8_t)((lnp_smk_play + (d < 0 ? LNP_PADS_N - 1u : 1u)) % LNP_PADS_N);   /* (1.1: SONG + TRACKS; 2.0.1: ENGINE) */
     ui_message(M[lnp_smk_play]);
     lnp_set_touch();                                     /* (0.7: remembered, the setlist's ext[6]) */
     ui.force = 1;
 }
+static void lnp_pads_mode_next(void) { lnp_pads_mode_step(1); }
 
 /* ui_leds' picture (one byte per id, the note keys LED_KEY(k)) -> the pads: a mode's, else the white keys F3..G5, lit /
  * glowing / backlit as the FM-1's in the track's colour */
