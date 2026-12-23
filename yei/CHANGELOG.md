@@ -18,7 +18,6 @@ before** (go BACK TO FACTORY for the new version).
 - **J-OBX**: each voice has its own place between left and right, uneven as in the original, with the same total width. The
   4 POLE pad no longer clicks.
 - J-106: compared too, 25 sounds; no change was needed.
-- J-MINI and J-C80 take less of the processor, with the same sound.
 - No click when SPREAD comes in from 0 or goes with VOICE, BASS, ASSIGN or UNISON on held notes, nor when you turn J-DX7's
   FEEDBACK, or DRIVE on J-B3 and J-FISA.
 
