@@ -101,7 +101,8 @@ class Medidor:
     def corre(self, veces):
         t, q = self.t, self.q
         j106 = [("RAIN PLUCK", 14), ("LOW MIST", 14), ("HARD STAB", 14)]
-        for son, e in j106:
+        reed = [("MASTER ACC", e) for e, ns in self.tabla.items() if "MASTER ACC" in ns]   # (referencia de QA)
+        for son, e in j106 + reed:
             x = self.busca(son, e)
             for i in range(veces if x else 0):
                 q.carga(*x)
@@ -122,7 +123,7 @@ class Medidor:
             return
         for tocando in (False, True):
             self.play(tocando)
-            for son in ("OPEN SWEEP", "BELL TONES"):
+            for son in ("OPEN SWEEP", "BELL TONES", "SHINE PAD"):
                 x = self.busca(son, 28)
                 for n in (1, 2, 3) if x else ():
                     for k in range(n):
