@@ -200,6 +200,29 @@ static uint32_t eng_live(uint32_t e)
            ENG_LACK(e) ? ENGI_PHYS : e;   /* (REZO's number, never published) */
 }
 
+/* (2.6, UX, Jim 2026-12-23) the engines in the order the player meets them: ENGINE of ALL PRESETS, NEW PRESET, VELO, and
+ * each kind's rows: the classic synths, the keys, the digital ones, the rest. The numbers stay (stored) */
+static const uint8_t ENG_ORDER[] = {
+    ENGI_LADDER, ENGI_POLYMOD, ENGI_OBX, ENGI_JU8, ENGI_DCO, ENGI_BLADE, ENGI_DRAWBAR, ENGI_FISA, ENGI_FM6, 2u /* PHASE */,
+    0u /* ANALOG */, ENGI_SUPERSAW, ENGI_ACID, ENGI_STRINGS, ENGI_TINE, ENGI_CLAV, ENGI_REED, ENGI_OPS4, ENGI_WAVE, ENGI_LA,
+    ENGI_CHIP, ENGI_PHYS, 5u /* VOICE */, ENGI_SAMPLE, ENGI_SLICE, ENGI_NOISE, ENGI_CUERPO};
+#define NORDER ((uint32_t)(sizeof ENG_ORDER / sizeof ENG_ORDER[0]))
+static uint32_t eng_ord(uint32_t e)                 /* its place there (a retired one: past the end) */
+{
+    uint32_t i = 0;
+    while (i < NORDER && ENG_ORDER[i] != e)
+        i++;
+    return i;
+}
+/* the engine after place i (d 1) or before it (-1) that is offered: its place; NORDER: none that way */
+static uint32_t eng_ord_next(int32_t i, int32_t d)
+{
+    for (i += d; i >= 0 && i < (int32_t)NORDER; i += d)
+        if (!ENG_HIDDEN(ENG_ORDER[i]))
+            return (uint32_t)i;
+    return NORDER;
+}
+
 /* every factory sound as loud as the others: a level trim per preset, 1/2 dB, measured on a phrase
  * that fits the sound (tools/level_presets.py writes preset_trim.h); a track keeps it in P_ED_FX */
 #include "preset_trim.h"

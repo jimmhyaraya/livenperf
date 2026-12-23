@@ -271,9 +271,10 @@ int main(void)
         hold_edit(1100);
         encs[panel.enc[EN_K3]] += 1;
         frames(3);
-        CHECK(lnp_lib_eng == 1u && TSEL->eng_req == 0u && lnp_bsel == lnp_bnext(-1, 1),
-              "KNOB 3: ANALOG, its first row heard (eng %u, %u)", TSEL->eng_req, lnp_bsel);
-        encs[panel.enc[EN_K3]] += 6;                     /* (PHASE, CHIP, SAMPLE, VOICE, WHEEL, FM6; the retired skipped) */
+        CHECK(lnp_lib_eng == ENGI_LADDER + 1u && TSEL->eng_req == ENGI_LADDER && lnp_bsel == lnp_bnext(-1, 1),
+              "KNOB 3: J-MINI, its first row heard (eng %u, %u)", TSEL->eng_req, lnp_bsel);   /* (2.6: ENG_ORDER) */
+        for (i2 = eng_ord(ENGI_FM6); i2 != eng_ord(ENGI_LADDER); i2 = eng_ord_next((int32_t)i2, -1))
+            encs[panel.enc[EN_K3]]++;                    /* (.. J-DX7: the places offered between) */
         frames(3);
         CHECK(lnp_lib_eng == 10u && TSEL->eng_req == 9u, "KNOB 3 on: FM6 (filter %u, eng %u)", lnp_lib_eng, TSEL->eng_req);
         for (i2 = 0; i2 < 40u; i2++) {
@@ -282,9 +283,12 @@ int main(void)
             ok &= TSEL->eng_req == 9u && cur_page()->graph == GR_BROWSE && lnp_bsid(lnp_bsel) == lnp_btsid();
         }
         CHECK(ok, "KNOB 1 under FM6: FM6 sounds only, each heard");
-        encs[panel.enc[EN_K3]] += NENGINES + 1 - 10;
+        encs[panel.enc[EN_K3]] += NENGINES + 1;
         frames(3);
-        CHECK(lnp_lib_eng == 0u, "KNOB 3 past the last engine: ALL (%u)", lnp_lib_eng);
+        CHECK(lnp_lib_eng == ENGI_NOISE + 1u, "KNOB 3 past the last engine: it stays (2.6, UX: two ends) (%u)", lnp_lib_eng);
+        encs[panel.enc[EN_K3]] -= NENGINES + 1;
+        frames(3);
+        CHECK(lnp_lib_eng == 0u, "KNOB 3 back: ALL, the other end (%u)", lnp_lib_eng);
         encs[panel.enc[EN_K2]] += 2;                     /* ALL USER BASS (2.1: FAV last) */
         frames(3);
         CHECK(lnp_btype == 3u, "KNOB 2: BASS (%u)", lnp_btype);
@@ -298,20 +302,19 @@ int main(void)
         CHECK(ok, "TYPE BASS: bass sounds only");
         {   /* (UX Expert 1.4.1) the engine filter on the track's bass's engine: it stays on it, not the first row */
             uint32_t s1 = lnp_btsid(), e1 = lnp_beng(s1), x = lnp_lib_eng, n = 0;
-            while (x != e1 + 1u) {
-                x = (x + 1u) % (NENGINES + 1u);
-                if (!x || !ENG_HIDDEN(x - 1u))
-                    n++;
+            for (x = eng_ord_next(-1, 1); x < NORDER; x = eng_ord_next((int32_t)x, 1)) {   /* (2.6: those with none of
+                                                          * this TYPE are no stop) */
+                lnp_lib_eng = (uint8_t)(ENG_ORDER[x] + 1u);
+                n += lnp_bnext(-1, 1) < LNP_BN;
+                if (lnp_lib_eng == e1 + 1u)
+                    break;
             }
+            lnp_lib_eng = 0;
             encs[panel.enc[EN_K3]] += (int32_t)n;
             frames(3);
             CHECK(lnp_lib_eng == e1 + 1u && lnp_btsid() == s1 && lnp_bsid(lnp_bsel) == s1,
                   "ENGINE %s: the track's bass still selected (%u)", ENGINES[e1]->name, lnp_bsel);
-            for (x = lnp_lib_eng, n = 0; x; n++)             /* (back to ALL in one turn: still on it) */
-                do
-                    x = (x + 1u) % (NENGINES + 1u);
-                while (x && ENG_HIDDEN(x - 1u));
-            encs[panel.enc[EN_K3]] += (int32_t)n;
+            encs[panel.enc[EN_K3]] -= (int32_t)NENGINES;     /* (back to ALL in one turn: still on it) */
             frames(3);
             CHECK(!lnp_lib_eng && lnp_btsid() == s1 && lnp_bsid(lnp_bsel) == s1, "ENGINE ALL: still on it (%u)", lnp_bsel);
         }

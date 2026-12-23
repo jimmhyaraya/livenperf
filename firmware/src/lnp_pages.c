@@ -1225,10 +1225,10 @@ UI_SMALL static const char *lnp_eng_col(const char *n)
 UI_SMALL static const char *lnp_vel_name(uint32_t e) { return e >= NENGINES ? "DRUMS" : N_ENGNAME[e % NENGINES]; }
 UI_SMALL static void lnp_vel_step(int32_t s)            /* KNOB 4: the next engine (not a retired one), then DRUMS */
 {
+    uint32_t i = vel_ed < NENGINES ? eng_ord(vel_ed) : NORDER;   /* (2.6: engines.c ENG_ORDER, then DRUMS, round) */
     for (; s; s += s < 0 ? 1 : -1)
-        do
-            vel_ed = (uint8_t)(((int32_t)vel_ed + (s < 0 ? -1 : 1) + (int32_t)VEL_NE) % (int32_t)VEL_NE);
-        while (vel_ed < NENGINES && ENG_HIDDEN(vel_ed));
+        i = eng_ord_next(i >= NORDER && s > 0 ? -1 : (int32_t)i, s < 0 ? -1 : 1);
+    vel_ed = i < NORDER ? ENG_ORDER[i] : (uint8_t)VEL_DRUMS;
     ui.force = 1;
 }
 UI_SMALL static void lnp_vel_poll(void)                 /* (lnp_poll) the page opens on the selected track's engine */
@@ -1900,12 +1900,11 @@ static void lnp_bun_tried(void);
 UI_SMALL static int lnp_ldst_txt(char *v);
 UI_SMALL static void lnp_new_step(int32_t s)            /* (1.1) NEW SOUND's engine (1.4: KNOB 1 on its screen) */
 {
-    uint32_t e = lnp_new_eng();
+    uint32_t i = eng_ord(lnp_new_eng());             /* (2.6: engines.c ENG_ORDER, round) */
     for (; s; s += s < 0 ? 1 : -1)
-        do
-            e = (e + (s > 0 ? 1u : NENGINES - 1u)) % NENGINES;
-        while (ENG_HIDDEN(e));
-    lnp_new_e = (uint8_t)e;
+        if ((i = eng_ord_next((int32_t)i, s < 0 ? -1 : 1)) >= NORDER)
+            i = eng_ord_next(s < 0 ? (int32_t)NORDER : -1, s < 0 ? -1 : 1);
+    lnp_new_e = ENG_ORDER[i];
 }
 UI_SMALL static void lnp_u_new(uint32_t k, uint32_t e)  /* (1.1) NEW SOUND in slot k: engine e's INIT, then EDIT */
 {
@@ -2545,12 +2544,25 @@ UI_SMALL static void lnp_brw_knob(uint32_t k, int32_t s)  /* (lnp_ui.c lnp_on_kn
             i = (uint32_t)j;
         }
         lnp_btype = ORD[i];
+        if (lnp_lib_eng && lnp_bnext(-1, 1) >= LNP_BN)
+            lnp_lib_eng = 0;                             /* (2.6, UX: that engine has none of this type: every engine) */
         lnp_bfix(1);
-    } else if (k == 2u && s) {                           /* the engine: ALL, ANALOG .. (not a retired one, 1.1) */
-        for (; s; s -= d)
-            do
-                lnp_lib_eng = (uint8_t)(((int32_t)lnp_lib_eng + d + NENGINES + 1) % (NENGINES + 1));
-            while (lnp_lib_eng && ENG_HIDDEN(lnp_lib_eng - 1u));
+    } else if (k == 2u && s) {                           /* the engine: ALL, then ENG_ORDER's with a row of this TYPE; two */
+        int32_t i = lnp_lib_eng ? (int32_t)eng_ord(lnp_lib_eng - 1u) : -1, j = i;   /* ends, no wrap (2.6, UX) */
+        for (; s && i + d >= -1; s -= d) {
+            uint8_t was = lnp_lib_eng;
+            do {
+                j = i + d < 0 ? -1 : (int32_t)eng_ord_next(i, d);
+                if (j >= (int32_t)NORDER && d < 0)
+                    j = -1;
+                i = j;
+                lnp_lib_eng = j < 0 || j >= (int32_t)NORDER ? 0u : (uint8_t)(ENG_ORDER[j] + 1u);
+            } while (lnp_lib_eng && lnp_bnext(-1, 1) >= LNP_BN);
+            if (j >= (int32_t)NORDER) {                  /* (none after it) */
+                lnp_lib_eng = was;
+                break;
+            }
+        }
         lnp_bfix(1);
     }
     ui.force = 1;

@@ -741,7 +741,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     /* LIVEnPERF 1.1 (2026-12-12): this table numbers the favourites (and Program Change), kept in the settings: its
      * order is 1.0.1's, append-only. A retired engine's entry (DIGITAL, GRAIN) is BK_GONE: the nearest sound now,
      * never listed (a favourite or a PC of it gets that sound); TRIO's and LOFI's are CHIP's. The list's order:
-     * bank_resolve (the INITs, then by kind) */
+     * bank_resolve (by kind, the INITs last) */
     {BK_BASS, 0, "808 BOOM"}, {BK_BASS, 0, "808 DIRTY"}, {BK_BASS, 0, "808 SLIDE"}, {BK_BASS, 0, "SUB BASS"},
     {BK_BASS, 0, "PLUGG BASS"}, {BK_BASS, 0, "REESE"}, {BK_BASS, 0, "WOBBLE"}, {BK_BASS, 0, "ACID SAW"},
     {BK_GONE, ENGI_FM6, "ROUND BASS"}, {BK_BASS, 2, "PD BASS"}, {BK_BASS, ENGI_CHIP, "FAT BASS"},
@@ -892,11 +892,12 @@ UI_SMALL static void bank_resolve(void)
             if (str_eq(e->presets[k].name, BANK[i].name))
                 bank_pi[i] = (uint8_t)k;
     }
-    bank_n = 0;                                      /* (1.1, Jim) the INITs first, then by kind, each in BANK's order */
-    for (j = 0; j <= BK_FX + 1u; j++)
-        for (i = 0; i < NBANK; i++)
-            if (BANK[i].kind == (j ? j - 1u : BK_INIT) && bank_pi[i] != 0xFF)
-                bank_pos[i] = bank_n, bank_list[bank_n++] = (uint16_t)i;
+    bank_n = 0;                                      /* by kind, the INITs last (Jim 2026-12-23; 1.1: first); in a kind, */
+    for (j = 0; j <= BK_INIT; j++)                   /* by engine (engines.c ENG_ORDER), each one's in BANK's order */
+        for (k = 0; k < NORDER; k++)
+            for (i = 0; i < NBANK; i++)
+                if (BANK[i].kind == j && BANK[i].e == ENG_ORDER[k] && bank_pi[i] != 0xFF)
+                    bank_pos[i] = bank_n, bank_list[bank_n++] = (uint16_t)i;
     for (i = 0; i < NBANK; i++)                      /* a GONE entry: the listed one of its sound */
         if (BANK[i].kind == BK_GONE)
             for (j = 0; j < NBANK; j++)
