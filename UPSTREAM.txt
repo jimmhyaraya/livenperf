@@ -904,6 +904,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.6, QA RUIDO-03) fx.c djf_lp, djf_run, djf_process (marked): the FILTER's low-pass keeps what its shifts cut off for the
   next sample, in 32 bits (dsp.c tsvf_lp as it was, for the others): no value left after a note to the left, the floor back
   under -90 dB. (The first one, with 64-bit states, took a note away on the FM-1 with the drums: DevOps, 386db657.)
+  djf_run (marked), djf_t.q: a block within a step after another is silence to the low-pass (Jim on the FM-1, 956abb94:
+  a low whistle as a tail ended, the exact low-pass giving a mean under a step as bursts of 0 and 1).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

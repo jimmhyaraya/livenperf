@@ -458,6 +458,7 @@ typedef struct {
     uint8_t xi;                                         /* blocks left of the fade into the low-pass (DJF_XO) */
     int32_t z[4][2];                                    /* the SVF states, per channel */
     int32_t e[4][2];                                    /* (LIVEnPERF 2.6) djf_lp's: under a step, what its shifts left */
+    uint8_t q;                                          /* (LIVEnPERF 2.6) per channel: its last block was within a step */
 } djf_t;
 static djf_t djf, tflt[NTRK];
 
@@ -538,6 +539,7 @@ static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t 
     uint32_t i;
     int32_t *z = f->z[ch];
     int32_t s[2], e[2];                                 /* (LIVEnPERF 2.6: the states in registers for the block) */
+    uint32_t u = 0;
     if ((f->seed >> ch) & 1u) {
         f->seed &= (uint8_t)~(1u << ch);
         if (f->mode < 0 && n) {
@@ -545,9 +547,24 @@ static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t 
             z[1] = clamp(b[0], -140000, 140000);
         }
     }
+    /* (LIVEnPERF 2.6, Jim on the FM-1: a low whistle for a second as DRY PLUCK ends, TONE -40) an input within a step, the
+     * end of a tail, has a mean under a step, and djf_lp, exact in the mean, gave it as bursts of 0 and 1 at a pitch set by
+     * the cutoff. Such a block, after another, is silence to the low-pass: 0 out of it and its states at rest. Looked at
+     * only after a block that was (q): nothing more for a block that sounds than an add and an or per sample */
+    if (((f->q >> ch) & 1u) && !f->xo && !f->xi) {
+        for (i = 0; i < n && (uint32_t)(b[i] + 1) < 3u; i++)
+            ;
+        if (i == n) {
+            z[0] = z[1] = f->e[ch][0] = f->e[ch][1] = 0;
+            for (i = 0; f->mode < 0 && i < n; i++)
+                b[i] = 0;                               /* (to the right the output is the input less the low-pass: as it is) */
+            return;
+        }
+    }
     s[0] = z[0], s[1] = z[1], e[0] = f->e[ch][0], e[1] = f->e[ch][1];
     for (i = 0; i < n; i++) {
         int32_t x = clamp(b[i], -140000, 140000), y = djf_lp(c, x, &s[0], &s[1], e);
+        u |= (uint32_t)(x + 1);
         y = f->mode < 0 ? y : x - y;
         if (f->xo)                                      /* (LIVEnPERF 2.2) to the signal, sample by sample (w: 1023 ..
                                                          * 0, DJF_XO_LOG2 bits); blended with the clamped x, b[i] - x
@@ -558,6 +575,7 @@ static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t 
         b[i] = y;
     }
     z[0] = s[0], z[1] = s[1], f->e[ch][0] = e[0], f->e[ch][1] = e[1];
+    f->q = (uint8_t)((f->q & ~(1u << ch)) | ((u < 4u && n) << ch));   /* (x + 1 of 0, 1, 2 only) */
 }
 /* a track's filter on a signal at 4x its level (b >> 2 into the filter's range, back << 2) */
 static void tflt_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t ch)

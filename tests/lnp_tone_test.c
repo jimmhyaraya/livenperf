@@ -272,5 +272,35 @@ int main(void)
                 (unsigned long)(er * 1000.0), (long)left);
         check(er <= 1.0 && left <= 1, s);
     }
+    /* (Jim on the FM-1, 956abb94) J-106's DRY PLUCK, a chord of three, TONE to the left: as its tail ended, a low whistle for
+     * half a second. The input within a step came out of the exact low-pass as bursts of 0 and 1 step. From 0.7 s after
+     * the keys to the end: how many times the output moves between two samples: 1681 before, 157 now (to the right
+     * the input's own last steps pass, here and there) */
+    {
+        static const int8_t TN[3] = { -40, -63, 40 };
+        static int32_t o[2u * CTL];
+        uint32_t g, mv = 0;
+        for (g = 0; g < 3u; g++) {
+            track_t *t = TSEL;
+            int32_t pv = 0;
+            for (i = 0; i < ENG_DCO.npresets && strcmp(ENG_DCO.presets[i].name, "DRY PLUCK"); i++)
+                ;
+            host_preset(t, ENGI_DCO, i < ENG_DCO.npresets ? i : 0u);
+            t->p[P_TFLT] = TN[g];
+            for (i = 0; i < 400u; i++)
+                mix_block(o, CTL);
+            trk_note_on(t, 36, 100), trk_note_on(t, 43, 100), trk_note_on(t, 48, 100);
+            for (i = 0; i < 26460u / CTL; i++)
+                mix_block(o, CTL);
+            trk_note_off(t, 36), trk_note_off(t, 43), trk_note_off(t, 48);
+            for (i = 0; i < 61740u / CTL; i++) {
+                mix_block(o, CTL);
+                for (k = 0; k < CTL; k++)
+                    mv += i >= 30870u / CTL && o[2u * k] != pv, pv = o[2u * k];
+            }
+        }
+        sprintf(s, "DRY PLUCK's tail, TONE -40, -63 and 40: the output moves %lu times (250 at most)", (unsigned long)mv);
+        check(mv <= 250u, s);
+    }
     return fails;
 }
