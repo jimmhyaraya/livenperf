@@ -1,10 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Jimmhy Araya
- * bbd_juno: Copyright (C) 2026 Fabio Lopes Music (FLM Firmware Lab), from Jr-106's juno_chorus.c; derived from
- * Ultramaster KR-106 (GPL-3.0), Copyright (C) Karl LaRocca, David Mansfield */
+ * Copyright (C) 2026 Jimmhy Araya */
 /* The bucket-brigade effects of the classic engines (LIVEnPERF 1.1), on a part's mono block after its voices
  * (engine_t.post), its line in the part's engine arena (eng_arena_t.bbd):
- *   CHORUS (DCO): the Juno-106's, I, II, I+II (bbd_juno, after 1.2.3: Jr-106's; 1.1's own one-line chorus is gone).
  *   ENSEMBLE (STRINGS): the string machine's: three reads of the line, their LFOs a third of a turn apart, each the
  *     sum of a slow sweep (0.63 Hz) and a fast one (5.9 Hz), averaged: the chorus of many bows.
  * Linear interpolation between the line's samples; the LFOs are integer phases (Q32 a turn), stepped once a block
@@ -14,7 +11,7 @@
 typedef struct {
     int16_t line[BBD_LEN];
     uint32_t w, ph[2];
-    int32_t lp, lp2, sp, sp2;            /* the BBD's top roll-off (lp2: the Juno chorus's second pole; sp, sp2: its side's) */
+    int32_t lp;                          /* the BBD's top roll-off */
 } bbd_t;
 
 static inline int32_t mulq15l(int32_t a, int32_t b) { return (int32_t)(((int64_t)a * b) >> 15); }   /* (a part's sum) */
@@ -28,90 +25,22 @@ static inline int32_t bbd_read(const bbd_t *b, uint32_t w, int32_t d8)   /* d8: 
     int32_t a = b->line[(w - i) & (BBD_LEN - 1u)], c = b->line[(w - i - 1u) & (BBD_LEN - 1u)];
     return (a * 256 + (c - a) * (int32_t)f) >> 5;  /* back to the block's scale (<< 3) */
 }
-/* (after 1.2.3, Jim 2026-12-13) the DCO's chorus: the Juno-106's two MN3009 lines, from Jr-106's juno_chorus.c
- * (Copyright (C) 2026 Fabio Lopes Music, GPL-3.0-only; the KR-106's constants measured on hardware, Ultramaster
- * KR-106, GPL-3.0, Karl LaRocca and David Mansfield): a centre delay of 3.30 ms; I a triangle at 0.514 Hz, +-2.13 ms;
- * II a triangle at 0.842 Hz, +-1.71 ms; I+II a sine at 7.85 Hz, +-0.236 ms; the two lines' LFOs in opposition, the wet
- * through a 2-pole low-pass at ~9.6 kHz, each side 0.43 dry + 0.63 wet. The 106 puts one line left and one right; a
- * part's block is mono until its PAN: the two lines averaged go into it (+4.7 dB: their opposite sweeps cancel some of
- * the top, and so a sound's level barely moves with CHOR on or off), their half difference into the part's side
- * channel (bbd_side, Jim 2026-12-13: the chorus in stereo), which fx.c adds to the left and takes from the right after
- * the part's LEVEL, MUTE and PAN (lnp_side_of, lnp_side_mix). A mono sum (the SMK's speaker, a mono cable) cancels the
- * side: the mono chorus. */
+/* (Jim 2026-12-13: the chorus in stereo) a part's block is mono until its PAN: what an engine makes in stereo (the J-106's chorus,
+ * eng_dco.c dco_post; WHEEL's rotary, below) goes there averaged, the sides' half difference into the part's side channel
+ * (bbd_side), which fx.c adds to the left and takes from the right after the part's LEVEL, MUTE and PAN (lnp_side_of,
+ * lnp_side_mix). A mono sum (the SMK's speaker, a mono cable) cancels the side */
 #define BBD_NSIDE 4u                                  /* NTRK */
 static int32_t bbd_side[BBD_NSIDE][CTL];
-static uint8_t bbd_side_on[BBD_NSIDE];               /* this block's side written (bbd_juno), read once (lnp_side_of) */
-static void bbd_juno(bbd_t *b, int32_t *out, uint32_t n, uint32_t mode, uint32_t ti)
-{
-    static const uint32_t INC[4] = {0, 50059u, 82002u, 764528u};   /* 2^32 / FS x Hz */
-    static const int32_t DEPTH[4] = {0, 24037, 19297, 2663};       /* samples, Q8 */
-    const int32_t center = 37255;                                  /* 3.30 ms, Q8 */
-    uint32_t i, w = b->w, ph = b->ph[0], inc = INC[mode & 3u];
-    int32_t dep = DEPTH[mode & 3u], lp = b->lp, lp2 = b->lp2, sp = b->sp, sp2 = b->sp2, *sd = bbd_side[ti % BBD_NSIDE];
-    for (i = 0; i < n; i++) {
-        int32_t x = out[i], lfo, m, w0, w1;
-        b->line[w & (BBD_LEN - 1u)] = (int16_t)clamp(x >> 3, -32768, 32767);
-        ph += inc;
-        lfo = (mode & 3u) == 3u ? osc_sine(ph) : osc_tri(ph);
-        m = (lfo * dep) >> 15;
-        w0 = bbd_read(b, w, center + m);                           /* the left line */
-        w1 = bbd_read(b, w, center - m);                           /* the right line, its LFO in opposition */
-        lp += ((((w0 + w1) >> 1) - lp) >> 5) * 24445 >> 10;       /* ~9.6 kHz, two poles (the lines' mean) */
-        lp2 += ((lp - lp2) >> 5) * 24445 >> 10;
-        sp += ((((w0 - w1) >> 1) - sp) >> 5) * 24445 >> 10;       /* (and their half difference) */
-        sp2 += ((sp - sp2) >> 5) * 24445 >> 10;
-        out[i] = ((x >> 6) * 24323 + (lp2 >> 6) * 35426) >> 9;    /* 0.74 dry + 1.08 wet: CHOR on about as loud as off */
-        sd[i] = ((sp2 >> 6) * 35426) >> 9;
-        w++;
-    }
-    bbd_side_on[ti % BBD_NSIDE] = 1;
-    b->w = w;
-    b->ph[0] = ph;
-    b->lp = lp;
-    b->lp2 = lp2;
-    b->sp = sp;
-    b->sp2 = sp2;
-}
+static uint8_t bbd_side_on[BBD_NSIDE];               /* this block's side written (dco_post), read once (lnp_side_of) */
 /* LIVEnPERF 2.2 (Jim: no click from a value turned live). Off, the line goes on taking the part's sound (bbd_feed):
- * a chorus or an ensemble turned on reads what was played, not what was left in the line when it went off (a burst
- * of an old sound, a step). The DCO's CHOR moved (bbd_juno_move): the block rendered with the old mode and with the
- * new one, the output and the side crossfaded (its depth and its sweep jumped, the side came or went at once) */
+ * an ensemble turned on reads what was played, not what was left in the line when it went off (a burst of an old sound,
+ * a step) */
 static void bbd_feed(bbd_t *b, const int32_t *out, uint32_t n)
 {
     uint32_t i, w = b->w;
     for (i = 0; i < n; i++, w++)
         b->line[w & (BBD_LEN - 1u)] = (int16_t)clamp(out[i] >> 3, -32768, 32767);
     b->w = w;
-}
-static __attribute__((noinline)) void bbd_juno_move(bbd_t *b, int32_t *out, uint32_t n, uint32_t m0, uint32_t m1, uint32_t ti)
-{
-    int32_t *xa = pd_x[ti % NPART][0], *xs = pd_x[ti % NPART][1], *sd = bbd_side[ti % BBD_NSIDE];   /* (PHASE's scratch:
-                                                         * a part plays one engine) */
-    uint32_t i, w = b->w, ph = b->ph[0];
-    int32_t lp = b->lp, lp2 = b->lp2, sp = b->sp, sp2 = b->sp2;
-    if (n > CTL)
-        n = CTL;
-    for (i = 0; i < n; i++)
-        xa[i] = out[i], xs[i] = 0;
-    if (m0) {                                           /* the old mode's, its side; then the state back */
-        bbd_juno(b, xa, n, m0, ti);
-        for (i = 0; i < n; i++)
-            xs[i] = sd[i];
-        b->w = w, b->ph[0] = ph, b->lp = lp, b->lp2 = lp2, b->sp = sp, b->sp2 = sp2;
-    }
-    if (m1)
-        bbd_juno(b, out, n, m1, ti);
-    else {
-        bbd_feed(b, out, n);
-        for (i = 0; i < n; i++)
-            sd[i] = 0;
-    }
-    for (i = 0; i < n; i++) {
-        int32_t k = (int32_t)i + 1;
-        out[i] = xa[i] + (out[i] - xa[i]) * k / (int32_t)n;
-        sd[i] = xs[i] + (sd[i] - xs[i]) * k / (int32_t)n;
-    }
-    bbd_side_on[ti % BBD_NSIDE] = 1;
 }
 /* (2.5, Jim 2026-12-22) WHEEL's rotary in stereo: the part's sound after its DIST, INSERT, SLICER and FILTER (as an organ's
  * amplifier feeds its speaker), split at ~800 Hz, each rotor's half swung left and right by its turn, a quarter turn from

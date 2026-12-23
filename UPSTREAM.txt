@@ -876,6 +876,10 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   under 127, a loop waiting for its division heard in stereo. fx.c: TONE as it is now after silence (tflt_snap), the
   filter's low-pass faded in (djf.xi). voice.c: SUS and the pressure glide (sus_g, at_g). eng_analog.c MIX, DRV and
   eng_formant.c RAND ramped over the block.
+- (2.6, Jim 2026-12-23) DCO's voice, envelopes, LFO and chorus are the J Edition's J-106: shared/engines/je_106.c, je_106_chorus.h,
+  je_106_tables.h (its eng_juno.c, juno_env.h, juno_chorus.c; Jr-106, KR-106: GPL-3.0), one copy for both firmwares; eng_dco.c the
+  host's side (pages, the envelope in engine_t.amp / fenv, dco_from25: a 2.5 sound). Its 256 patches stay in the J Edition.
+  eng_bbd.c bbd_juno and dco_tables.h removed. tests/shared_106_test.c (shared_106_ref.h: made in the J Edition's tree).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

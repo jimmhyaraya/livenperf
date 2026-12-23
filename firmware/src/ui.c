@@ -860,6 +860,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_STAB, ENGI_BLADE, "FILM BRASS"}, {BK_PAD, ENGI_BLADE, "BLADE PAD"}, {BK_STAB, ENGI_BLADE, "SWELL BRSS"},
     {BK_PAD, ENGI_BLADE, "DARK STRNG"}, {BK_STAB, ENGI_BLADE, "SYNC HORNS"}, {BK_PAD, ENGI_BLADE, "HOLLOW PAD"},
     {BK_LEAD, ENGI_BLADE, "SOLO BRASS"}, {BK_STAB, ENGI_BLADE, "EPIC CHORD"}, {BK_INIT, ENGI_BLADE, "INIT"},
+    /* (2.6) J-106's new ones */
+    {BK_STAB, ENGI_DCO, "SWELL BRAS"}, {BK_ORGAN, ENGI_DCO, "GATE ORGAN"}, {BK_PAD, ENGI_DCO, "CLOSE SWEP"},
+    {BK_PAD, ENGI_DCO, "WIND PAD"},
 #if LNP_CUERPO                                       /* (2.1 prototype) REZO, last: the entries before keep their places */
     {BK_PLUCK, ENGI_CUERPO, "SHORT HARP"}, {BK_PLUCK, ENGI_CUERPO, "PSALTERY"}, {BK_PAD, ENGI_CUERPO, "BOWED STR"},
     {BK_PAD, ENGI_CUERPO, "AEOLIAN"}, {BK_PLUCK, ENGI_CUERPO, "MARIMBA LO"}, {BK_LEAD, ENGI_CUERPO, "QUENA"},

@@ -743,6 +743,8 @@ static void engine_block(track_t *t)
             v->active = v->gate = 0;
             v->stage = 0;
             v->env = v->env_out = 0;
+            if (t->eng_req != t->engine)                /* (2.6: J-106's filter goes on from note to note: not from what */
+                memset(v->s, 0, sizeof v->s);           /* another engine kept in its places) */
         }
         if (!t->xf_on) {
             *hold = 0;
@@ -760,9 +762,13 @@ static void engine_block(track_t *t)
             *hold = 0, *quiet = 2;                      /* (once a change: fm6_pend may wait below) */
         if (ENG_POST_LINE(t->engine) && post_tail[(uint32_t)(t - trk) % NTRK]) {   /* (the old sound not in the new one's
                                                          * chorus) */
-            bbd_t *b = (bbd_t *)eng_arena_of(t, t->engine);
-            memset(b->line, 0, sizeof b->line);
-            b->lp = b->lp2 = b->sp = b->sp2 = 0;
+            if (t->engine == ENGI_DCO) {
+                dco_rest(t);
+            } else {
+                bbd_t *b = (bbd_t *)eng_arena_of(t, t->engine);
+                memset(b->line, 0, sizeof b->line);
+                b->lp = 0;
+            }
             post_tail[(uint32_t)(t - trk) % NTRK] = 0;
         }
         if (t->xf_on && t->eng_req == ENGI_FM6 && ((fm6_pend >> ((uint32_t)(t - trk) % NPART)) & 1u))

@@ -395,7 +395,8 @@ UI_SMALL static void lnp_smk_st_poll(uint32_t hits)
  * Show's end (lnp_eg_back). The lights follow the values (a knob, a preset). Kinds: R one of several (lit: the value),
  * T two values (lit: not the first), S steps (lit: the nearest; the lit one tapped: the first). The drums, an engine
  * with no row: dark, "NO ENGINE" */
-enum { LNP_EG_R, LNP_EG_T, LNP_EG_S };
+enum { LNP_EG_R, LNP_EG_T, LNP_EG_S,
+       LNP_EG_W };   /* (2.6, J-106) a wave a pad, each on or off, of E = SAW PLS S+P OFF: lit those that sound */
 enum { LNP_EC_B, LNP_EC_O, LNP_EC_G, LNP_EC_C, LNP_EC_A };   /* oscillator, filter, level, chorus / layers, motion */
 static const uint8_t LNP_EG_COL[6][3] = {{40, 124, 255}, {255, 98, 26}, {30, 204, 112}, {0, 200, 200}, {255, 176, 0},
                                          {150, 60, 255}};   /* (+ RESET's violet) */
@@ -428,7 +429,7 @@ static const lnp_eg_t LNP_EG[] = {
     EG(CHIP, 1, 8, R_, 2, LNP_EC_B, 0),                                       /* (SID: TRIO's first 8; the others: LOFI's 5) */
     EG(CLAV, 9, 4, R_, 1, LNP_EC_B, 0), EG(CLAV, 13, 3, R_, 2, LNP_EC_O, 0), EG(CLAV, 1, 4, S_, 4, LNP_EC_A, LNP_EV_P4),
     EG(CLAV, 5, 4, S_, 8, LNP_EC_O, LNP_EV_P4),
-    EG(DCO, 9, 1, T_, 2, LNP_EC_B, LNP_EV_SAW), EG(DCO, 10, 1, T_, 1, LNP_EC_B, LNP_EV_PLS), EG(DCO, 11, 1, T_, 3, LNP_EC_B, LNP_EV_SUB),
+    EG(DCO, 9, 2, LNP_EG_W, 1, LNP_EC_B, 0), EG(DCO, 11, 1, T_, 3, LNP_EC_B, LNP_EV_SUB),
     EG(DCO, 12, 4, R_, 8, LNP_EC_C, 0), EG(DCO, 1, 4, R_, 5, LNP_EC_O, 0), EG(DCO, 5, 3, S_, 4, LNP_EC_G, LNP_EV_P3),
     EG(DRAWBAR, 9, 7, R_, 1, LNP_EC_B, 0), EG(DRAWBAR, 1, 3, R_, 8, LNP_EC_C, 0), EG(DRAWBAR, 4, 5, R_, 5, LNP_EC_A, 0),
     EG(FM6, 9, 4, S_, 2, LNP_EC_B, LNP_EV_FB), EG(FM6, 13, 3, S_, 7, LNP_EC_C, LNP_EV_P3), EG(FM6, 1, 4, S_, 3, LNP_EC_O, LNP_EV_BI),
@@ -474,6 +475,7 @@ static const lnp_eg_t LNP_EG[] = {
 #define LNP_EG_K(g) ((g)->ke & 3u)
 #define LNP_EG_E(g) (((g)->ke >> 2) & 7u)
 #define LNP_EG_C(g) ((g)->ke >> 5)
+#define LNP_EG_WB(v) (((uint32_t)(v) + 1u) & 3u)         /* (W) the waves on: 1 SAW, 2 PLS */
 #define LNP_EG_RESET 15u                                 /* (pad 16) */
 static uint8_t lnp_eg_svm, lnp_eg_svs, lnp_eg_svp[NPART];   /* SHOW: the players whose values the pads moved, the part, */
 static uint16_t lnp_eg_svc;                              /* the song, each one's place, its sound (engine, preset, */
@@ -504,7 +506,7 @@ UI_SMALL static int lnp_eg_has(const track_t *t)         /* its engine has a row
 /* the value pad i of g gives (S: step i) */
 UI_SMALL static int32_t lnp_eg_val(const lnp_eg_t *g, uint32_t i)
 {
-    return LNP_EG_K(g) == LNP_EG_R ? g->a + (int32_t)i : LNP_EV[g->a][i];
+    return LNP_EG_K(g) == LNP_EG_R || LNP_EG_K(g) == LNP_EG_W ? g->a + (int32_t)i : LNP_EV[g->a][i];
 }
 /* the pad of g lit now: R the value's (none: LNP_NONE), T 1 on / 0 off, S the step nearest */
 UI_SMALL static uint32_t lnp_eg_lit(const track_t *t, const lnp_eg_t *g)
@@ -622,7 +624,8 @@ UI_SMALL static void lnp_eg_leds(void)
         else if (LNP_EG_K(g) == LNP_EG_S)                /* (the steps up to the value: a bar) */
             lnp_smk_dim(p, LNP_EG_COL[LNP_EG_C(g)], i == k ? 0u : i < k ? 2u : 3u);
         else
-            lnp_smk_dim(p, LNP_EG_COL[LNP_EG_C(g)], (LNP_EG_K(g) == LNP_EG_T ? k != 0u : i == k) ? 0u : 3u);
+            lnp_smk_dim(p, LNP_EG_COL[LNP_EG_C(g)], (LNP_EG_K(g) == LNP_EG_W ? (LNP_EG_WB(t->p[P_E0 + LNP_EG_E(g)]) >> i) & 1u :
+                                                    LNP_EG_K(g) == LNP_EG_T ? k != 0u : i == k) ? 0u : 3u);
     }
 }
 UI_SMALL static void lnp_eg_say(const track_t *t, const param_desc_t *d, int32_t v)   /* "<ENGINE> <param>: <value>" */
@@ -689,7 +692,9 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
         return;
     e = LNP_EG_E(g), i = p - LNP_EG_P0(g), k = lnp_eg_lit(t, g);
     d = track_desc(t, P_E0 + e);
-    if (LNP_EG_K(g) == LNP_EG_T)
+    if (LNP_EG_K(g) == LNP_EG_W)
+        v = (int32_t)(((LNP_EG_WB(t->p[P_E0 + e]) ^ (1u << i)) - 1u) & 3u);
+    else if (LNP_EG_K(g) == LNP_EG_T)
         v = LNP_EV[g->a][k ? 0 : 1];
     else if (LNP_EG_K(g) == LNP_EG_S && i == k && t->p[P_E0 + e] == lnp_eg_val(g, i))
         v = LNP_EV[g->a][0];                             /* (the step's own value tapped: the first, OFF; near it, the

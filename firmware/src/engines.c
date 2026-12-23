@@ -70,7 +70,7 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #include "eng_noise.c"          /* NOISE: from Felucca 1.0; SLOOP 2.5 */
 #include "eng_lad4.c"           /* the ladder ACID, LA, SUPERSAW and WAVE share */
 #include "eng_ladder.c"         /* LADDER: LIVEnPERF 1.1, the first classic engine */
-#include "eng_bbd.c"            /* LIVEnPERF 1.1: the classic engines' chorus and ensemble */
+#include "eng_bbd.c"            /* LIVEnPERF 1.1: STRINGS' ensemble; the parts' side channels */
 #include "eng_polymod.c"
 #include "eng_dco.c"
 #include "eng_acid.c"
@@ -91,7 +91,8 @@ typedef union {
     drw_part_t drawbar;                  /* eng_drawbar.c: the part's wheels, percussion and rotary (sloop-lab) */
     fm6_part_t fm6;                      /* eng_fm6.c: six notes and the operator buses */
     uint32_t phys[PHYS_ARENA / 4u];      /* eng_phys.c: two SYMP slots or three small ones */
-    bbd_t bbd;                           /* (LIVEnPERF 1.1) eng_bbd.c: DCO's chorus, STRINGS' ensemble; TINE's tremolo */
+    bbd_t bbd;                           /* (LIVEnPERF 1.1) eng_bbd.c: STRINGS' ensemble; TINE's tremolo */
+    dco_part_t dco;                      /* (2.6) eng_dco.c: J-106's chorus line, LFO and envelopes */
     ssw_part_t supersaw;                 /* (after 1.2.3) eng_supersaw.c: each voice's seven phases */
     reed_part_t reed;                    /* (after 1.3) eng_reed.c: each voice's four reeds, shake and air */
 #if LNP_CUERPO
