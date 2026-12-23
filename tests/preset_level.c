@@ -9,6 +9,7 @@
 #define main hostsim_main
 #include "hostsim.c"
 #undef main
+#include <unistd.h>
 
 enum { R_BASS, R_HELD, R_COMP, R_MELODY, R_ONE, R_LOOP };
 static int has(const char *n, const char *w) { return strstr(n, w) != 0; }
@@ -73,13 +74,17 @@ int main(int argc, char **argv)
     vfix = argc > 4 ? (uint32_t)atoi(argv[4]) : 0u;
     quiet = argc > 5 && !strcmp(argv[5], "quiet");
     wav_hdr(w, 0);
-    if (getenv("SETS")) {                                 /* (2.6, SV26-03) SAMPLE's sets are on no factory flash: SETS=PIANO,.. */
+    if (getenv("SETS")) {                                 /* (2.6, SV26-03) SAMPLE's sets are on no factory flash: SETS=piano,.. */
         char sets[120], *q;                               /* puts docs/samples/examples' in the user slots, else it is silence */
         uint32_t k = 0;
         snprintf(sets, sizeof sets, "%s", getenv("SETS"));
         for (q = strtok(sets, ","); q; q = strtok(0, ",")) {
             char path[200];
             snprintf(path, sizeof path, "docs/samples/examples/%s.bin", q);
+            if (access(path, R_OK)) {                     /* (else it would measure silence and say nothing) */
+                fprintf(stderr, "SETS: no %s\n", path);
+                return 1;
+            }
             host_example(k++, path);
         }
     }
