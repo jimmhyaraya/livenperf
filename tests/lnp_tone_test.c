@@ -147,7 +147,7 @@ int main(void)
     }
     sprintf(s, "TONE turned to the right under a held note: its step at most %ld over the note's", (long)over);
     check(over <= 40, s);
-    /* SV26-07: MUTE in the tail, off 2 s later: nothing of the old sound; and the track at rest by then */
+    /* SV26-07: MUTE in the tail or (g 1, Auditor) with the key still held, off 2 s later: nothing of the old sound; and the track at rest by then */
     for (worst = 0, tone = 10; tone <= 60; tone += 10)
         for (g = 1; g < 160u; g += 9u) {
             track_t *t = start(tone);
@@ -156,6 +156,11 @@ int main(void)
             for (i = 0; i < 200u; i++)
                 blk();
             full = t->tail;
+            if (g == 1u) {
+                t->p[P_MUTE] = 1;
+                for (i = 0; i < 100u; i++)
+                    blk();
+            }
             trk_note_off(t, 36);
             for (i = 0; i < 400u && t->tail == full; i++)
                 blk();
