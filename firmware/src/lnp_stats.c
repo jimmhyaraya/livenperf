@@ -45,25 +45,32 @@ UI_SMALL static int lnp_track_put(const uint8_t *a, uint32_t na)
 {
     int16_t v[P_COUNT];
     track_t *t;
-    uint32_t i, k = na ? a[0] : 0u;
+    uint32_t i, k = na ? a[0] : 0u, e, ps;
+    int32_t reg = 0;
     ed_b(k);
     if (na < 3u + 2u * P_COUNT || k >= NTRK || is_drum(&trk[k]) || a[1] >= NENGINES) {
         ed_b(1);
         return 1;
     }
     t = &trk[k];
+    e = a[1], ps = a[2];
+    if (org_reg_live(e, (int32_t)(a[3u + 2u * P_E0] | a[4u + 2u * P_E0] << 7) - 8192)) {   /* (2.6: J-FISA's, up_eng) */
+        reg = 16;
+        if (!org_fac_live(&e, &ps))
+            e = ENGI_FISA, ps = 0;
+    }
     for (i = 0; i < P_COUNT; i++) {
-        const param_desc_t *d = up_desc(a[1], i);
-        v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192, d->min, d->max);
+        const param_desc_t *d = up_desc(e, i);
+        v[i] = (int16_t)clamp((int32_t)(a[3u + 2u * i] | a[4u + 2u * i] << 7) - 8192 - (i == P_E0 ? reg : 0), d->min, d->max);
     }
     sound_change(t);                                     /* (as up_load_to: what sounds fades with the old sound) */
     panic_req |= (uint8_t)(1u << k);
     fm1_irq_off();
-    t->eng_req = a[1];
+    t->eng_req = (uint8_t)e;
     for (i = 0; i < P_COUNT; i++)
         t->p[i] = v[i];
-    preset_x(t->p, a[1], a[2] < ENGINES[a[1]]->npresets ? a[2] : 0u);   /* (2.6: the engine's own values, its preset's) */
-    t->preset = (uint8_t)(a[2] < ENGINES[a[1]]->npresets ? a[2] : 0u);   /* (Auditor 1.4 M1: a preset there is) */
+    preset_x(t->p, e, ps < ENGINES[e]->npresets ? ps : 0u);   /* (2.6: the engine's own values, its preset's) */
+    t->preset = (uint8_t)(ps < ENGINES[e]->npresets ? ps : 0u);   /* (Auditor 1.4 M1: a preset there is) */
     fm1_irq_on();
     fm6_track_loaded(t);
     t->user = 0;

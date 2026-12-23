@@ -431,6 +431,9 @@ static const lnp_eg_t LNP_EG[] = {
     EG(DCO, 9, 1, T_, 2, LNP_EC_B, LNP_EV_SAW), EG(DCO, 10, 1, T_, 1, LNP_EC_B, LNP_EV_PLS), EG(DCO, 11, 1, T_, 3, LNP_EC_B, LNP_EV_SUB),
     EG(DCO, 12, 4, R_, 8, LNP_EC_C, 0), EG(DCO, 1, 4, R_, 5, LNP_EC_O, 0), EG(DCO, 5, 3, S_, 4, LNP_EC_G, LNP_EV_P3),
     EG(DRAWBAR, 9, 7, R_, 1, LNP_EC_B, 0), EG(DRAWBAR, 1, 3, R_, 8, LNP_EC_C, 0), EG(DRAWBAR, 4, 5, R_, 5, LNP_EC_A, 0),
+#if LNP_FISA
+    EG(FISA, 9, 7, R_, 1, LNP_EC_B, 0), EG(FISA, 1, 3, R_, 8, LNP_EC_C, 0), EG(FISA, 4, 5, R_, 5, LNP_EC_A, 0),
+#endif
     EG(FM6, 9, 4, S_, 2, LNP_EC_B, LNP_EV_FB), EG(FM6, 13, 3, S_, 7, LNP_EC_C, LNP_EV_P3), EG(FM6, 1, 4, S_, 3, LNP_EC_O, LNP_EV_BI),
     EG(FM6, 5, 4, S_, 5, LNP_EC_A, LNP_EV_BI),
     EG(FORMANT, 9, 4, S_, 1, LNP_EC_O, LNP_EV_P4), EG(FORMANT, 13, 3, S_, 4, LNP_EC_B, LNP_EV_SEMI),

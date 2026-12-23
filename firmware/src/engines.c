@@ -88,7 +88,7 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #endif
 
 typedef union {
-    drw_part_t drawbar;                  /* eng_drawbar.c: the part's wheels, percussion and rotary (sloop-lab) */
+    organ_part_t organ;                  /* eng_drawbar.c, J-B3 and J-FISA: the part's wheels, percussion and rotary */
     fm6_part_t fm6;                      /* eng_fm6.c: six notes and the operator buses */
     uint32_t phys[PHYS_ARENA / 4u];      /* eng_phys.c: two SYMP slots or three small ones */
     bbd_t bbd;                           /* (LIVEnPERF 1.1) eng_bbd.c: DCO's chorus, STRINGS' ensemble; TINE's tremolo */
@@ -184,7 +184,11 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &EN
 #endif
                                                     &ENG_RETIRED,   /* 27 ENGI_JU8 (2.6) */
                                                     &ENG_RETIRED,   /* 28 ENGI_OBX */
+#if LNP_FISA
+                                                    &ENG_FISA,      /* 29 ENGI_FISA (eng_drawbar.c) */
+#else
                                                     &ENG_RETIRED,   /* 29 ENGI_FISA */
+#endif
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");
 _Static_assert(ENGI_DIGITAL == 1u && ENGI_CHIP == 3u && ENGI_SAMPLE == 4u && ENGI_TRIO == 6u && ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI_LADDER == 12u && ENGI_POLYMOD == 13u &&

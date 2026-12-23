@@ -521,7 +521,7 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
     if (!lnp_snd_vals(t, v))
         return;
     pat = lnp_snd_arp_pat(t);
-    if (u < UP_SLOTS && up_crec(u)->engine != tr->eng_req) {   /* (another engine: loaded, its notes cut, as ever) */
+    if (u < UP_SLOTS && up_eng(up_crec(u)) != tr->eng_req) {   /* (another engine: loaded, its notes cut, as ever) */
         up_load_to(tr, u);
         return;
     }
@@ -559,7 +559,7 @@ UI_SMALL static int lnp_snd_same(const lnp_snd_t *d, const track_t *tr)
     if (e >= NENGINES)
         return 0;
     if (su && su <= UP_SLOTS && up_used(su - 1u)) {
-        e = up_crec(su - 1u)->engine % NENGINES;
+        e = up_eng(up_crec(su - 1u)) % NENGINES;
         if (!ENG_HIDDEN(e) || e == ENGI_TRIO)
             return su == tr->user;
         return !tr->user && tr->eng_req == eng_live(e) && !tr->preset;
@@ -596,6 +596,8 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     d->kind = is_drum(tr) ? LNP_SND_DRUM : LNP_SND_PART;
     d->engine = tr->eng_req;
     d->preset = tr->preset;
+    if (!tr->user)
+        org_fac_keep(&d->engine, &d->preset);            /* (2.6: J-FISA's first seven as 2.5 has them) */
     lnp_su_set(d, tr->user);                             /* (1.4: past 255, in preset) */
     for (j = 0; j < 8u && nm[j]; j++)
         d->name[j] = nm[j];
@@ -1045,6 +1047,8 @@ UI_SMALL static int lnp_fac_live(uint32_t *e, uint32_t *p)
         *p = *p < ENG_TRIO.npresets ? *p + CHIP_TRIO0 : 0u;
         return 1;
     }
+    if (org_fac_live(e, p))                              /* (2.6: J-B3's 9..15 are J-FISA's) */
+        return 1;
     if (*e == ENGI_DIGITAL)
         m = *p < NELEM(LNP_NEAR_DIG) ? &LNP_NEAR_DIG[*p] : 0;
     else if (*e == ENGI_GRAIN)
@@ -1066,6 +1070,18 @@ UI_SMALL static void lnp_retired(void)
         track_t *t = &trk[tr];
         int16_t q[8];
         e = t->eng_req % NENGINES;
+        if (org_reg_live(e, t->p[P_E0])) {               /* (2.6: engine 7 with a combo registration, J-FISA's, however it
+                                                          * came: the same sound) */
+            uint32_t pi = t->preset;
+            fm1_irq_off();
+            t->p[P_E0] -= 16;
+            e = ENGI_DRAWBAR, t->preset = (uint8_t)(org_fac_live(&e, &pi) ? pi : 0u);
+            t->eng_req = ENGI_FISA;
+            fm1_irq_on();
+            if (t == TSEL)
+                sync_reload = 1;
+            continue;
+        }
         if (!ENG_HIDDEN(e))
             continue;
         if (e == ENGI_TRIO) {

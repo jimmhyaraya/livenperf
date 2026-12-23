@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* LIVEnPERF 2.5: WHEEL's rotary (eng_drawbar.c drawbar_block, eng_bbd.c drw_side) through the mix: left and right swing,
+/* LIVEnPERF 2.5: WHEEL's rotary (shared/engines/je_organ.c organ_block, organ_side) through the mix: left and right swing,
  * a mono sum as without the swing, no click as ROTR moves; OFF from FAST and SLOW is a brake: the swing slows down and
  * goes (it stopped at once), and OFF at rest is mono. cc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal */
 #define main hostsim_main
@@ -100,7 +100,7 @@ int main(void)
         printf("lnp_rotary25: WHEEL to FM6, FILTER on: the side's largest step %.0f\n", worst);
         CHECK(worst < 80, "WHEEL to FM6: the side's step %.0f", worst);
     }
-    CHECK(sizeof(drw_part_t) <= sizeof(eng_arena_t) && sizeof(drw_part_t) < sizeof(bbd_t), "the arena as it was (%u)", (unsigned)sizeof(drw_part_t));
+    CHECK(sizeof(organ_part_t) <= sizeof(eng_arena_t) && sizeof(organ_part_t) < sizeof(bbd_t), "the arena as it was (%u)", (unsigned)sizeof(organ_part_t));
     printf("lnp_rotary25: %s\n", fails ? "FAIL" : "ok");
     return fails != 0;
 }

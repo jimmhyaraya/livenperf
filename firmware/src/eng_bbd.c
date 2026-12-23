@@ -113,28 +113,15 @@ static __attribute__((noinline)) void bbd_juno_move(bbd_t *b, int32_t *out, uint
     }
     bbd_side_on[ti % BBD_NSIDE] = 1;
 }
-/* (2.5, Jim 2026-12-22) WHEEL's rotary in stereo: the part's sound after its DIST, INSERT, SLICER and FILTER (as an organ's
- * amplifier feeds its speaker), split at ~800 Hz, each rotor's half swung left and right by its turn, a quarter turn from
- * its loudest (+-3.5 dB the high one, +-1.6 the low): added to one side, taken from the other, so a mono sum is as it was */
+/* (2.5, Jim 2026-12-22) the organ's rotary in stereo: the part's sound after its DIST, INSERT, SLICER and FILTER, each
+ * rotor's half swung left and right (shared/engines/je_organ.c organ_side) */
 static int32_t drw_last[BBD_NSIDE];                  /* its last sample: another engine takes it to 0 over a block (lnp_side_of) */
 static const int32_t *drw_side(const track_t *t, const int32_t *b)
 {
-    drw_trk_t *T = &drw_of(t)->t;
-    int32_t *sd = bbd_side[(uint32_t)(t - trk) % BBD_NSIDE], lp = T->xlp, h = T->pan0[0], l = T->pan0[1], i;
-    int32_t dh = T->pan[0] - h, dl = T->pan[1] - l;
-    if (!(h | l | T->pan[0] | T->pan[1])) {
-        drw_last[(uint32_t)(t - trk) % BBD_NSIDE] = 0;
-        return 0;
-    }
-    T->pan0[0] = T->pan[0], T->pan0[1] = T->pan[1];
-    for (i = 0; i < (int32_t)CTL; i++) {
-        int32_t x = b[i], ph = h + ((dh * i) >> CTL_LOG2), pl = l + ((dl * i) >> CTL_LOG2);
-        lp += ((x - lp) * 7) >> 6;                       /* ~800 Hz */
-        sd[i] = (((x - lp) >> 4) * ph + (lp >> 4) * pl) >> 8;
-    }
-    T->xlp = lp;
-    drw_last[(uint32_t)(t - trk) % BBD_NSIDE] = sd[CTL - 1u];
-    return sd;
+    uint32_t ti = (uint32_t)(t - trk) % BBD_NSIDE;
+    int on = organ_side(t, b, bbd_side[ti]);
+    drw_last[ti] = on ? bbd_side[ti][CTL - 1u] : 0;
+    return on ? bbd_side[ti] : 0;
 }
 /* fx.c mix_part_run: the part's side channel for this block, or 0 (none written, or the part runs it through what is
  * mono: DIST, the INSERT, the SLICER, its FILTER, which would leave the side unprocessed: then the mono chorus) */
@@ -166,7 +153,7 @@ static const int32_t *lnp_side_of(const track_t *t, const int32_t *b)   /* b: th
     const int32_t *s;
     if (!t->mix_on)
         drw_last[ti] = w = 0;                            /* (the part was silent) */
-    if (t->engine == ENGI_DRAWBAR)
+    if (ORG_IS(t->engine))
         return drw_side(t, b);
     s = bbd_side_of(t);
     if (!w)

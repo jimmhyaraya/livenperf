@@ -14,8 +14,8 @@ sample_render 126
 formant_render 314
 trio_render 341
 trio_pass 175
-drawbar_render 267
-drawbar_block 102
+organ_render 267
+organ_block 102
 slicer_track 825
 drums_mix 6153
 fm1_alnk0_irq 174

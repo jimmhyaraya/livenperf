@@ -83,7 +83,7 @@ UI_SMALL static void lnp_snd_user(lnp_snd_t *d, uint32_t u)
     up_cvalues(r, v);
     up_name(u, nm);
     memset(d, 0, sizeof *d);
-    d->kind = LNP_SND_PART, d->engine = r->engine;
+    d->kind = LNP_SND_PART, d->engine = (uint8_t)up_eng(r);
     lnp_su_set(d, u + 1u);
     for (j = 0; j < 8u && nm[j]; j++)
         d->name[j] = nm[j];
@@ -185,6 +185,7 @@ UI_SMALL static int lnp_snd_is(const track_t *t, const lnp_song_t *s, uint32_t n
     if (d->user)                                         /* (an erased slot: the preset's name) */
         return u == lnp_su(d) - 1u;
     e = d->engine, p = d->preset;
+    lnp_fac_live(&e, &p);
     return u >= UP_SLOTS && t->eng_req == e && t->preset == p;
 }
 UI_SMALL static uint32_t lnp_pv_place(const track_t *t)
@@ -2030,7 +2031,7 @@ UI_SMALL static uint32_t lnp_bsid(uint32_t v)            /* row v's sound: 0x800
 }
 UI_SMALL static uint32_t lnp_beng(uint32_t s)
 {
-    return s & 0x8000u ? up_crec(s & 0x7FFFu)->engine : BANK[bank_list[s % NBANK]].e;
+    return s & 0x8000u ? up_eng(up_crec(s & 0x7FFFu)) : BANK[bank_list[s % NBANK]].e;
 }
 UI_SMALL static int lnp_bok(uint32_t v)                  /* row v shown (TYPE, ENGINE) */
 {
@@ -3499,12 +3500,14 @@ UI_SMALL static uint32_t lnp_pon_rows(void) { return LNP_PON_NPL + 2u; }
 UI_SMALL static uint32_t lnp_pon_same(void)              /* the place that holds the sound heard already, else LNP_NONE */
 {
     const lnp_song_t *s = lnp_song(lnp_cur);
-    uint32_t m, u = TSEL->user;
-    for (m = 0; m < LNP_SNDS; m++)
+    uint32_t m, u = TSEL->user, e, p;
+    for (m = 0; m < LNP_SNDS; m++) {
+        e = s->snd[m].engine, p = s->snd[m].preset;
+        lnp_fac_live(&e, &p);                            /* (2.6: as it is now) */
         if (lnp_snd_kind(s, m) == LNP_SND_PART && (u ? lnp_su(&s->snd[m]) == u
-                                                     : !lnp_su(&s->snd[m]) && s->snd[m].engine == TSEL->eng_req &&
-                                                           s->snd[m].preset == TSEL->preset))
+                                                     : !lnp_su(&s->snd[m]) && e == TSEL->eng_req && p == TSEL->preset))
             return m;
+    }
     return LNP_NONE;
 }
 UI_SMALL static int lnp_pon_taken(uint32_t r)            /* (the VIBE's grid too) place r holds another sound */
