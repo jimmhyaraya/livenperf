@@ -47,6 +47,10 @@
                                          * 9 octaves in all at 63 */
 #define PRO_FENV(e, p) (((e) * (p)[P_ED_FLT]) >> 7)
 #endif
+#ifndef PRO_CUTX                        /* optional: more CUTOFF than the value's 127 holds, in its steps << 8 (the
+                                        * original's 8.6 .. 10 with the filter's KEYBOARD on: heard on the low keys) */
+#define PRO_CUTX(p) 0
+#endif
 #ifndef PRO_WAS
 #define PRO_WAS(t, id) ((t)->p[id])
 #endif
@@ -173,7 +177,7 @@ static void pro_render_063(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     for (i = 0; i < 5u; i++)                          /* a thump at each note's end) out, ~14 Hz, Q9; no sync: as it was */
         st[i] = v->s[i];
     v->s[5] &= 32767;                                 /* (pro_render's own part of it) */
-    cut = je_cut_glide(&v->s[5], p[PRO_CUT]) + m->cutoff + pro_track(p, je_key16(t, v) - 60 * 16);
+    cut = je_cut_glide(&v->s[5], p[PRO_CUT]) + PRO_CUTX(p) + m->cutoff + pro_track(p, je_key16(t, v) - 60 * 16);
     if (low)
         ib = (uint32_t)(p[PRO_TUNB] * p[PRO_TUNB] / 4 + 1) * 24348u;                        /* 0.25 .. 80 Hz */
     else {
@@ -413,7 +417,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         dw = (pw - pw0) / (int32_t)n;
     }
 
-    c1 = je_cut_glide(&glide, p[PRO_CUT]) + m->cutoff + PRO_FENV(m->envq15, p) +
+    c1 = je_cut_glide(&glide, p[PRO_CUT]) + PRO_CUTX(p) + m->cutoff + PRO_FENV(m->envq15, p) +
          pro_track(p, je_key16(t, v) - 60 * 16);
     if (eF)                                             /* (the original's FILT ENV to FILTER: 3.5 octaves more at full) */
         c1 += mulq15(m->envq15, amt * 99);

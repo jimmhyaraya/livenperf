@@ -43,6 +43,10 @@
 #define PRO_FRQA P_FM4_DEC
 #define PRO_LFS P_FM3_SUS              /* (0.7) 16 .. 63 (bit 4, not bit 6): bit 3 WHEEL-MOD's PW not on A; with bit 5 too the LFO's shapes summed, bits 0 SAW 1 TRI 2 SQUARE (voice.c lfo_wave); else, every store's: as before */
 #define PRO_WMIX P_FM4_SUS             /* (0.7) WHEEL-MOD's SOURCE MIX (voice.c): 1 .. 100 % noise, the rest the LFO; 0 and 127 (every store's): the LFO alone */
+#define PRO_CUTP P_FM1_LEVEL           /* (0.7) the original's programs (PM_LAW 3): CUTOFF past the value's 127, 1 .. 40 steps more
+                                        * (the sheets' 8.6 .. 10 with KEYBOARD); 0 and the rest (every store's): none */
+#define PRO_CUTN(p) ((p)[PM_LAW] == 3 && (p)[PRO_CUTP] >= 1 && (p)[PRO_CUTP] <= 40 ? (p)[PRO_CUTP] : 0)
+#define PRO_CUTX(p) (PRO_CUTN(p) << 8)
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
 int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch, when A or B does without it) */
 #define PRO_LFO16 yei_pro_lfo16

@@ -315,8 +315,12 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
     case P_LRATE: return yf_tenths(v, yf_inv(P5_T_LFO, t->p[P_LRATE]));
     case P_E6:                                          /* (PM_LAW 3: the original's CUTOFF as measured; with KEYBOARD it
                                                          * follows the key, not TRANS; before: 118 at 5.6, 14 a mark) */
-        if (t->p[PM_LAW] == 3)
-            return yf_tenths(v, yf_inv(P5_T_CUT, t->p[P_E6] + (t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6)));
+        if (t->p[PM_LAW] == 3) {
+            x = t->p[P_E6] + PRO_CUTN(t->p) + (t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6);
+            if (x >= 127)                               /* (past the table's 127: the law itself, 7.1 + 14.02 a mark) */
+                return yf_tenths(v, clamp((x * 1000 - 6399) / 1402, 0, 100));
+            return yf_tenths(v, yf_inv(P5_T_CUT, x));
+        }
         return yf_tenths(v, clamp((t->p[P_E6] + (t->p[PM_TRK] == 1 ? 28 : 0) - 40) * 5 / 7, 0, 100));
     case PM_FATK: return yf_tenths(v, yf_inv(P5_T_FATK, t->p[PM_FATK]));
     case PM_FDEC: case PM_FREL: case P_DEC: case P_REL: return yf_tenths(v, yf_rel10(t, id));

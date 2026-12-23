@@ -11,7 +11,7 @@ NAMES = ["Brass", "Low Strings", "Muted Clav", "Perc E.Piano", "Flutes", "Harpsi
 IDS = ["P_E0", "P_E1", "P_E2", "P_E3", "P_E4", "P_E5", "P_E6", "P_E7", "P_ATK", "P_DEC", "P_SUS", "P_REL", "P_ED_FLT",
        "P_FM1_ATK", "P_FM1_DEC", "P_FM1_SUS", "P_FM1_REL", "P_FM2_DEC", "P_FM2_SUS", "P_FM2_REL", "P_ED_FX", "P_FM3_DEC",
        "P_FM3_ATK", "P_FM4_REL", "P_FM4_DEC", "P_FM3_REL", "P_FM4_ATK", "P_LWAVE", "P_LRATE", "P_LD_SHP", "P_LD_PIT",
-       "P_LD_FLT", "P_FM4_LEVEL", "P_FM3_SUS", "P_FM4_SUS", "P_VOICE", "P_PRIO", "P_DETUNE", "P_GLIDE", "P_TRANS", "P_LEVEL"]
+       "P_LD_FLT", "P_FM4_LEVEL", "P_FM3_SUS", "P_FM4_SUS", "P_VOICE", "P_PRIO", "P_DETUNE", "P_GLIDE", "P_TRANS", "P_LEVEL", "P_FM1_LEVEL"]
 cl = lambda v, a=0, b=127: int(max(a, min(b, round(v))))
 # The original's time knobs: 3.2 times a mark (its service manual: 24.3K and 0.039 uF; "about 1 s" at 6, "more than
 # 20 s" at 10). Measured on the original's own programs, a note at a time, in two recordings (a rev. 2 and a rev. 3):
@@ -95,7 +95,9 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
              # UNISON as the original's (its manual, 2-7 and 2-8): the lowest key plays, every voice tuned the same. Ours
              # are exactly in tune where its five drifted a little: DETUNE 6 (about 2 cents each side; an estimate)
              P_PRIO=1, P_DETUNE=6, P_GLIDE=cl(r["GLIDE"] * 8),
-             P_TRANS=cl(base - 12, -24, 24), P_LEVEL=lv)
+             P_TRANS=cl(base - 12, -24, 24), P_LEVEL=lv,
+             # CUTOFF past the value's 127 (the sheet's 8.6 with KEYBOARD and up): the rest, PRO_CUTP (eng_polymod.c)
+             P_FM1_LEVEL=cl(cut(r["CUTOFF"], cl(base - 12, -24, 24)) - 127, 0, 40) if r["F KBD"] else 0)
     out.append((n, [v[i] for i in IDS]))
 print("/* SPDX-License-Identifier: GPL-3.0-only */")
 print("/* J-PRO: the original's factory programs as its panel had them (tools/yei_p5_presets.py; do not edit) */")

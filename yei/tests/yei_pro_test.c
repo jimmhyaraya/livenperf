@@ -297,10 +297,11 @@ static void presets(void)
     for (i = 0; i < NELEM(POLYMOD_PRESETS); i++) {
         host_tracks_init();
         load(&trk[0], i);
-        bad += trk[0].p[PM_LAW] != 1 || trk[0].p[PM_TRK] > 2;
+        bad += (trk[0].p[PM_LAW] != (i < POLYMOD_OWN ? 1 : 3)) || trk[0].p[PM_TRK] > 2;   /* (0.7: the original's programs: 3) */
         for (k = 0; k < P_COUNT; k++) {
             const param_desc_t *d = k >= P_E0 ? &ENG_POLYMOD.edit[k - P_E0] : &TP[k];
-            bad += trk[0].p[k] < d->min || trk[0].p[k] > d->max;
+            if (trk[0].p[k] < d->min || trk[0].p[k] > d->max)
+                bad++, printf("  preset %u value %u = %d (%d .. %d)\n", (unsigned)i, (unsigned)k, trk[0].p[k], d->min, d->max);
         }
     }
     CHK(!bad, "%u presets by the new laws, every value in range", (unsigned)NELEM(POLYMOD_PRESETS));

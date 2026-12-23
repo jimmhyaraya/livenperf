@@ -538,6 +538,15 @@ static void jr_gstep(uint32_t id, int32_t s, uint32_t j)
     song.g[id] = (int16_t)clamp(song.g[id] + (d->fmt == F_ENUM ? s : jr_kaccel(j, s, d->max - d->min)), d->min, d->max);
 }
 
+/* J-PRO's CUTOFF on the original's programs (PM_LAW 3): the knob goes on to the original's 10, past the value's 127
+ * (PRO_CUTP, eng_polymod.c: the steps more) */
+static void jr_pro_cut(track_t *t, int32_t s, uint32_t j)
+{
+    int32_t off = t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6, top = clamp(148 - off, 127, 167);
+    int32_t c = clamp(jr_target(t, P_E6) + PRO_CUTN(t->p) + jr_kaccel(j, s, 127), 0, top);
+    jr_put(t, PRO_CUTP, c > 127 ? c - 127 : 0);
+    jr_glide(t, P_E6, c > 127 ? 127 : c);
+}
 static void jr_turn(uint32_t j, int32_t s)
 {
     track_t *t = TSEL;
@@ -581,7 +590,9 @@ static void jr_turn(uint32_t j, int32_t s)
         return;
     }
     default:
-        if (k->param < P_COUNT)
+        if (k->param == P_E6 && eng_idx(t->eng_req) == ENGI_POLYMOD && t->p[PM_LAW] == 3)
+            jr_pro_cut(t, s, j);
+        else if (k->param < P_COUNT)
             jr_step(t, k->param, s, j, k->show);
         else if (k->param >= YEI_K_OWN && k->param < YEI_K_OWN + 16u && jr_pn() && jr_pn()->kturn)
             jr_pn()->kturn(t, k->param, s);
