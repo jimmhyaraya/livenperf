@@ -6,13 +6,33 @@
 
 SUENA y cambia el sonido vivo; no escribe presets ni bancos. La pantalla muestra el sonido de cada parte."""
 import argparse
+import time
+import wave
+
+import numpy as np
 
 from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, DUMP, NFX
 from medicion_26 import OCHO, PUNCH, Medidor
-from targets import EmuTarget, FM1Target
+from targets import FS, PORT_RE, EmuTarget, FM1Target
 
 A = [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]]
 AGUDAS = [[72], [76], [79], [84], [88], [91], [96]]
+
+
+def que_hay(r, colas):
+    """cada cola en tramos de 0,2 s: nivel, la frecuencia que mas suena y cuanto pesa en el tramo; hasta 1,5 s despues de la cola"""
+    N = FS // 5
+    for ini, son, k, ms in colas:
+        print("cola de %s, acorde %d, a los %.1f s" % (son, k, ini))
+        for i in range(ms // 200 + 7):
+            z = r[int(ini * FS) + i * N:int(ini * FS) + (i + 1) * N].mean(1)
+            if len(z) < N:
+                break
+            S = np.abs(np.fft.rfft(z * np.hanning(N))) ** 2
+            S[:4] = 0
+            f = int(np.argmax(S))
+            print("   +%.1f s  %7.1f dBFS  %6d Hz  %3d %%" % (
+                i * 0.2, 20 * np.log10(np.sqrt((z ** 2).mean()) / 32768 + 1e-9), f * FS // N, 100 * S[max(0, f - 2):f + 3].sum() / (S.sum() + 1e-9)))
 
 
 def main():
@@ -22,20 +42,32 @@ def main():
     a.add_argument("--port")
     a.add_argument("--pasos", default="1,2,3,4,5,6,7", help="solo estos pasos; 8: ocho J-106 con chorus, dejando apagar la nota; "
                    "10: TONE a la izquierda")
+    a.add_argument("--graba", metavar="WAV", help="graba lo que suena por el audio USB y dice que hay en cada cola")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
         raise SystemExit("va a sonar: falta --jim-dijo-si")
     t = EmuTarget(o.emulador) if o.emulador else FM1Target(o.port)
     m = Medidor(t, 1, "escucha-26")
     pasos = {int(x) for x in o.pasos.split(",")}
+    partes, colas, rec = [], [], None
+    if o.graba and o.emulador:                            # (el emulador entrega el audio en cada espera)
+        t.wait = lambda ms: partes.append(t.record(ms))
+    elif o.graba:
+        import sounddevice as sd
+        dev = next(k for k, d in enumerate(sd.query_devices()) if d["max_input_channels"] >= 2 and PORT_RE.search(d["name"]))
+        rec = sd.rec(int(180 * FS), samplerate=FS, channels=2, dtype="int16", device=dev)
+    t0 = time.time()
+
+    def ahora():
+        return sum(len(x) for x in partes) / FS if partes else time.time() - t0
 
     def cuenta(que):
         """lo que paso desde la cuenta anterior, y que sonaba"""
         s, d = t.stats(), m.q.pide(DUMP) or b"\0\0"
         e, p = d[0], d[1]
-        print("     %-10s %s  pico %5.1f  voces %s  late %d  shed %d" % (
+        print("     %-10s %s  pico %5.1f  voces %s  late %d  shed %d  erases %d  writes %d" % (
             que, (m.tabla.get(e) or {p: "?"})[p] if p < len(m.tabla.get(e, ())) else "motor %d preset %d" % (e, p),
-            100 * s.get("audio_max_us", 0) / BLOQUE_US, s.get("voices"), s.get("late", 0), s.get("shed", 0)), flush=True)
+            100 * s.get("audio_max_us", 0) / BLOQUE_US, s.get("voices"), s.get("late", 0), s.get("shed", 0), s.get("erases", 0), s.get("flash_writes", 0)), flush=True)
         t.stats(clear=True)                               # (con clear responde ya en cero)
 
     def toca(acordes, ms, cola=500):
@@ -43,12 +75,16 @@ def main():
             m.notas(x, 100)
             t.wait(ms)
             m.notas(x, 0)
+            colas.append((ahora(), son[0], i + 1, cola))
             t.wait(cola)
             cuenta("acorde %d" % (i + 1))
 
-    def caso(n, son, motor):
-        x = m.busca(son, motor)
-        print("%d  %s" % (n, son), flush=True)
+    son = [""]
+
+    def caso(n, nombre, motor):
+        x = m.busca(nombre, motor)
+        son[0] = "%d %s" % (n, nombre)
+        print("%d  %s" % (n, nombre), flush=True)
         t.wait(1500)
         if x:
             m.q.carga(*x)
@@ -94,8 +130,8 @@ def main():
             m.play(False)
             t.wait(1500)
         if 8 in pasos:                                    # J-106 con chorus: la nota apretada hasta apagarse, y su cola
-            for i, son in enumerate(("RAIN PLUCK", "WOOD KEYS", "REED KEYS", "HARD STAB", "HOUSE CHRD", "CHORUS PAD", "PULSE HAZE", "LOW MIST")):
-                caso(i + 1, son, 14)
+            for i, nombre in enumerate(("RAIN PLUCK", "WOOD KEYS", "REED KEYS", "HARD STAB", "HOUSE CHRD", "CHORUS PAD", "PULSE HAZE", "LOW MIST")):
+                caso(i + 1, nombre, 14)
                 toca(A[:2], 3500, 2000)
         if 9 in pasos:
             caso(9, "TINE EP", 9)
@@ -103,14 +139,28 @@ def main():
         if 10 in pasos:                                   # RUIDO-03: TONE a la izquierda, la nota se suelta y se oye su final
             m.parte(0)
             m.filtrado = True
-            for i, (son, e, tono) in enumerate((("DRY PLUCK", 14, -63), ("DRY PLUCK", 14, -40), ("TINE EP", 9, -40), ("ANTHEM", 22, -40))):
-                caso(i + 1, son, e)
+            for i, (nombre, e, tono) in enumerate((("DRY PLUCK", 14, -63), ("DRY PLUCK", 14, -40), ("TINE EP", 9, -40), ("ANTHEM", 22, -40))):
+                caso(i + 1, nombre, e)
                 m.filtros(tono, 0, 0)
                 print("     TONE %d" % tono, flush=True)
                 toca([[36, 43, 48]] * 2, 600, 2500)
         x = m.busca("E-PIANO", 27)
         if x:
             m.q.carga(*x)
+        if o.graba:
+            if rec is not None:
+                t.wait(500)
+                n = int(ahora() * FS)
+                sd.stop()
+                r = rec[:n]
+            else:
+                r = np.concatenate(partes)
+            with wave.open(o.graba, "wb") as f:
+                f.setnchannels(2)
+                f.setsampwidth(2)
+                f.setframerate(FS)
+                f.writeframes(np.ascontiguousarray(r).astype("<i2").tobytes())
+            que_hay(np.asarray(r, float), colas)
     finally:
         m.filas = []
         m.cierra()
