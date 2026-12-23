@@ -6,6 +6,7 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
+import { OWN, hasOwn, is26u } from "./soundfile.js";
 import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96, TRACK_PUT: 101 };
@@ -18,10 +19,11 @@ const MIX = [0, 39];
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 // the panel's pages, by parameter id (P_* of core.h; 0.6: P_AT 63, P_E0 64, P_COUNT 72; before: P_E0 63, P_COUNT 71)
 // at: the sound's AFTERTOUCH (P_AT, packed: the editor shows it as three fields), on the SMK-37 (its pads' pressure)
-export function groupsFor(kind, pe0 = 64, at = false) {
+// own (2.6): the engine's own values (ids 72..95): EDIT 3 and 4, ENV 2 (its filter's), and the ones only the editor shows
+export function groupsFor(kind, pe0 = 64, at = false, own = false) {
   const fx = [...range(33, 36), ...range(53, 57)];
   if (kind === 2) return [["gKit", [pe0]], ["gMix", MIX], ["gFx", fx]];
-  return [["gEngine", range(pe0, pe0 + 7)], ["gEnv", range(1, 8)], ["gLfo", [...range(9, 16), ...range(59, 62)]],
+  return [["gEngine", range(pe0, pe0 + 7)], ...(own ? [["gMore", range(72, 79)], ["gFenv", range(80, 83)], ["gOwn", range(84, 95)]] : []), ["gEnv", range(1, 8)], ["gLfo", [...range(9, 16), ...range(59, 62)]],
     ["gArp", range(17, 24)], ["gVoice", [28, 37, 38, 41, 42, 43, 44, 58]], ["gSlicer", range(45, 48)], ["gFx", fx], ["gMix", MIX],
     ...(at && pe0 > 63 ? [["gAt", [63]]] : [])];
 }
@@ -30,6 +32,8 @@ export function soundIds(kind, np, pe0 = 64) {
   if (kind === 2) return [pe0, ...MIX, ...range(33, 36), ...range(53, 57)].filter((i) => i < np);
   return range(0, np - 1).filter((i) => !KEPT.has(i));
 }
+// the engine's own ids that are not values to set: J-DX7's OP and ON/OFF (a window on OFF, 84) and what it notes of its voice
+export const ownHidden = (engine) => (engine === "J-DX7" ? [72, 73, 85, 86] : []);
 export function parseDesc(a) {
   if (!a || a.length < 3) return null;
   const r = new Reader(a);
@@ -134,8 +138,10 @@ export class SoundEditor {
   async put(d) {
     if (NO_PUT.has(this.rq) || this.t == null || this.kind !== 1) return false;
     const np = this.info.pcount, p = d.p.length >= np ? d.p : [...d.p, ...new Array(np - d.p.length).fill(0)];
+    // (2.6) a sound with its engine's own values: all of them; one of before: a byte 1, the unit makes it its engine's as it is now
+    const n = is26u(this.info) && hasOwn(p) ? OWN.ID0 + OWN.N : np, old = is26u(this.info) && n === np ? [1] : [];
     try {
-      const a = await this.rq([C.TRACK_PUT, [this.t, d.engine, d.preset, ...p.slice(0, np).flatMap((v) => v14enc(v))]], { timeout: 600, retries: 0 });
+      const a = await this.rq([C.TRACK_PUT, [this.t, d.engine, d.preset, ...p.slice(0, n).flatMap((v) => v14enc(v)), ...old]], { timeout: 600, retries: 0 });
       const rc = a.length >= 2 ? a[1] : a[0];
       if (rc) return false;
       return true;
@@ -143,6 +149,14 @@ export class SoundEditor {
   }
   async load(d) {
     const np = d.np || this.info.pcount;
+    // (2.6: in one message, all its values or a sound of before to be made the engine's; what the unit then has is the sound)
+    if (this.kind === 1 && is26u(this.info)) {
+      if (!(await this.put(d))) throw new DeviceError("write", "TRACK_PUT");
+      const now = await this.dump(this.t);
+      if (now.p[40]) now.p[40] = await this.param(40, 0);
+      d.engine = now.engine; d.preset = now.preset; d.p = now.p.slice();
+      return now;
+    }
     if (this.kind === 1) await this.ask(C.PRESET, [d.engine, d.preset, this.seq()], 1500);
     for (const id of soundIds(this.kind, np, this.info.pe0)) d.p[id] = await this.param(id, d.p[id]);
     const now = await this.dump(this.t);
@@ -156,6 +170,7 @@ export class SoundEditor {
     const now = await this.dump(this.t);
     d.engine = now.engine; d.preset = now.preset;
     for (const id of soundIds(1, d.np || this.info.pcount, this.info.pe0)) d.p[id] = now.p[id];
+    if (hasOwn(now.p)) d.p = [...d.p.slice(0, OWN.ID0), ...now.p.slice(OWN.ID0)];
     for (let k = 0; k < MIX.length; k++) d.p[MIX[k]] = await this.param(MIX[k], keep[k]);
     return now;
   }
@@ -170,7 +185,8 @@ export class SoundEditor {
       await this.select(t);
       if (b.engine < this.info.nengines) await this.ask(C.PRESET, [b.engine, b.preset, this.seq()], 1500);
       this.t = t;
-      for (const id of soundIds(b.engine < this.info.nengines ? 1 : 2, b.p.length, this.info.pe0)) await this.param(id, b.p[id]);
+      if (hasOwn(b.p) && b.engine < this.info.nengines) { this.kind = 1; await this.put({ ...b, kind: 1 }); }
+      else for (const id of soundIds(b.engine < this.info.nengines ? 1 : 2, b.p.length, this.info.pe0)) await this.param(id, b.p[id]);
       if (b.p[40] != null) await this.param(40, b.p[40]);    // (MUTE: a silent part's track stays silent; a TRACK_PUT may have set it)
       this.t = null;
       if (this.sel0 !== t) await this.select(this.sel0);
