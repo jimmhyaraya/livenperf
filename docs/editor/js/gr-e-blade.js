@@ -4,7 +4,7 @@
 // low-pass (tsvf); BAL I against II, II detuned (DTUN) and swelling in (SLOW) with its filter opening as it comes; the
 // velocity opens both filters (TCH). What a player needs to see: the two layers and their balance, the beating the
 // detune makes, how the touch moves the cutoff, the filter, and how layer II comes in over time. At C4, as the editor plays.
-import { P, FS, clamp, saw, svf, svfG, svfK, cutoffHz, responsePicture, responseLines, fmtHz, NOTE16_C4, noteHz } from "./gr-core.js?v=8ce37bbb";
+import { P, FS, clamp, saw, svf, svfG, svfK, cutoffHz, responsePicture, responseLines, fmtHz, NOTE16_C4, noteHz } from "./gr-core.js?v=ceefdd3f";
 
 const F0 = noteHz(NOTE16_C4);                                       // C4: (pitch16 - 60 x 16) keytracking is 0 there
 const PH2 = 0x6a09e667 / 4294967296;                                // blade_note_on: layer II's start phase
