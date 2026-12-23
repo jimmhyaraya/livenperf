@@ -12,7 +12,8 @@
  *   6. an engine with no list: its EDIT 1 and EDIT 2 are the two rows of one page, 0 .. 100, no value lost
  *   7. the list itself: three letters a knob, pages of eight; the words: a name under a knob at most 7 letters
  *   8. LNP_PANEL_SHORT (the FM-1, Jim 2026-12-23): no name under a knob is built; there the value's own short label
- *      (CUT); the sections' names as the list has them. Run both ways (run_tests.sh) */
+ *      (CUT); the sections' names as the list has them. Run both ways (run_tests.sh)
+ *   9. a value turned draws its own knob and the large line only */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -222,6 +223,13 @@ int main(void)
                 CHECK(!n1 || !n2 || strcmp(s1, s2) || strcmp(n1, n2), "%s: %s has two %s in a row", ENGINES[e]->name, s1, n1);
             }
     }
+    /* 9: a turn draws its knob and the large line, not the screen (the first lights the knob: all of it) */
+    engine(ENGI_DCO);
+    encs[panel.enc[EN_K1]] += 1; frames(3);
+    { uint32_t px = host_blit_px;
+      encs[panel.enc[EN_K1]] += 1; frames(2);
+      px = host_blit_px - px;
+      CHECK(px >= 240u * 28u + 60u * 62u && px < 240u * 180u / 3u, "a turn's pixels: one knob and the large line (%u)", (unsigned)px); }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }

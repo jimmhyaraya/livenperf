@@ -394,65 +394,81 @@ UI_SMALL static void lnp_panel_tick(void)                /* before a frame is dr
     if (pic != now)
         pic = (uint8_t)now, ui.force = 1;
 }
+/* Drawn in pieces (Jaime 2026-12-23, the J Edition's round knobs: a turn felt late): the large line, each row's
+ * sections, each knob in its own 60 x 62; a value that moved draws its knob and the large line, nothing else (a quarter
+ * of the screen's bytes); the row, the track, the engine or the lit knob changed, or ui.force: all of it */
 UI_SMALL static void lnp_panel_draw(int row)
 {
     static uint32_t was;
+    static int16_t val[8];
     const page_t *p0 = cur_page() - (row & 1);           /* (the page's two rows: two pages of PAGES, one after the other) */
     uint32_t pg0 = (uint32_t)row / 2u * 8u, on = (uint32_t)row & 1u, hot = on * 4u + (ui.hot_col & 3u), r, i;
     uint32_t sig = (uint32_t)row * 977u + song.sel * 131u + TSEL->eng_req * 7919u + hot * 31u + (ui.hot_t != 0) * 17u;
+    uint32_t all = ui.force || sig != was, ch = 0;
     const char *nm, *sec = 0;
     char s[12];
-    for (i = 0; i < 8u; i++) {
-        int16_t *vp;
-        if (page_desc(p0 + i / 4u, i & 3u, &vp) && vp)
-            sig = sig * 33u + (uint32_t)(uint16_t)*vp;
-    }
-    if (!ui.force && sig == was)
-        return;
     was = sig;
-    cv_begin(240, 28, C_BLACK);                          /* the knob last turned, large */
-    if ((nm = lnp_panel_name(pg0 + hot, &sec)) != 0) {
-        int32_t w;
-        lnp_panel_val(p0 + on, hot & 3u, s, 1);
-        w = (int32_t)text_w(&FONT_S, s) * 2;
-        lnp_textk(236 - w, 3, s, C_HI, 2, 2);
-        lnp_textk(5, 3, nm, TE_COL[hot & 3u], (int32_t)text_w(&FONT_S, nm) * 2 < 224 - w ? 2 : 1, 2);
+    for (i = 0; i < 8u; i++) {
+        int16_t *vp, v = 0;
+        if (page_desc(p0 + i / 4u, i & 3u, &vp) && vp)
+            v = *vp;
+        if (all || v != val[i])
+            ch |= 1u << i;
+        val[i] = v;
     }
-    cv_blit(0, 22);
+    if (!ch)
+        return;
+    if (all || (ch >> hot & 1u)) {
+        cv_begin(240, 28, C_BLACK);                      /* the knob last turned, large */
+        if ((nm = lnp_panel_name(pg0 + hot, &sec)) != 0) {
+            int32_t w;
+            lnp_panel_val(p0 + on, hot & 3u, s, 1);
+            w = (int32_t)text_w(&FONT_S, s) * 2;
+            lnp_textk(236 - w, 3, s, C_HI, 2, 2);
+            lnp_textk(5, 3, nm, TE_COL[hot & 3u], (int32_t)text_w(&FONT_S, nm) * 2 < 224 - w ? 2 : 1, 2);
+        }
+        cv_blit(0, 22);
+    }
     for (r = 0; r < 2u; r++) {
         uint32_t a4, b4;
         const char *s2;
-        cv_begin(240, 76, C_BLACK);
-        for (a4 = 0; a4 < 4u; a4 = b4 + 1u) {            /* the sections: a name and a line over the knobs that share it */
-            int32_t x0, x1;
-            b4 = a4;
-            if (!lnp_panel_name(pg0 + r * 4u + a4, &sec))
-                continue;
-            while (b4 < 3u && lnp_panel_name(pg0 + r * 4u + b4 + 1u, &s2) && str_eq(sec, s2))
-                b4++;
-            x0 = (int32_t)a4 * 60 + 3, x1 = (int32_t)b4 * 60 + 57;
-            cv_text((x0 + x1 - (int32_t)text_w(&FONT_S, sec)) / 2, -1, &FONT_S, sec, r == on ? C_AMB : C_DIM);
-            cv_rect(x0, 13, x1 - x0, 1, r == on ? C_AMB : C_LINE);
+        if (all) {
+            cv_begin(240, 14, C_BLACK);
+            for (a4 = 0; a4 < 4u; a4 = b4 + 1u) {        /* the sections: a name and a line over the knobs that share it */
+                int32_t x0, x1;
+                b4 = a4;
+                if (!lnp_panel_name(pg0 + r * 4u + a4, &sec))
+                    continue;
+                while (b4 < 3u && lnp_panel_name(pg0 + r * 4u + b4 + 1u, &s2) && str_eq(sec, s2))
+                    b4++;
+                x0 = (int32_t)a4 * 60 + 3, x1 = (int32_t)b4 * 60 + 57;
+                cv_text((x0 + x1 - (int32_t)text_w(&FONT_S, sec)) / 2, -1, &FONT_S, sec, r == on ? C_AMB : C_DIM);
+                cv_rect(x0, 13, x1 - x0, 1, r == on ? C_AMB : C_LINE);
+            }
+            cv_blit(0, 50 + (int32_t)r * 76);
         }
         for (i = 0; i < 4u; i++) {
-            int32_t x = 30 + (int32_t)i * 60, cy = 36, a, q, end;
+            int32_t x = 30, cy = 22, a, q, end;
             uint16_t c = r == on ? TE_COL[i] : C_DIM;
             int lit = r == on && r * 4u + i == hot && ui.hot_t;
-            if (!(nm = lnp_panel_name(pg0 + r * 4u + i, &sec)))
+            if (!(ch >> (r * 4u + i) & 1u))
                 continue;
-            end = lnp_panel_val(p0 + r, i, s, 0) * 768 / 1000;
-            for (a = 0; a <= 768; a += 3) {              /* the arc: 270 degrees from the lower left */
-                uint32_t t = (uint32_t)(384 + a) & 1023u;
-                int32_t co = SINE[(t + 256u) & 1023u], si = SINE[t];
-                for (q = 2 * 17; q <= 2 * 21; q++)
-                    cv_pset(x + ((co * q + 32768) >> 16), cy + ((si * q + 32768) >> 16), end > 0 && a <= end ? c : C_LINE);
+            cv_begin(60, 62, C_BLACK);
+            if ((nm = lnp_panel_name(pg0 + r * 4u + i, &sec)) != 0) {
+                end = lnp_panel_val(p0 + r, i, s, 0) * 768 / 1000;
+                for (a = 0; a <= 768; a += 3) {          /* the arc: 270 degrees from the lower left */
+                    uint32_t t = (uint32_t)(384 + a) & 1023u;
+                    int32_t co = SINE[(t + 256u) & 1023u], si = SINE[t];
+                    for (q = 2 * 17; q <= 2 * 21; q++)
+                        cv_pset(x + ((co * q + 32768) >> 16), cy + ((si * q + 32768) >> 16), end > 0 && a <= end ? c : C_LINE);
+                }
+                if (lit)
+                    te_disc(x, cy, 15, c);
+                cv_text(x - (int32_t)text_w(&FONT_S, s) / 2, cy - 7, &FONT_S, s, r == on ? (lit ? C_BLACK : C_HI) : C_GRAY);
+                cv_text(x - (int32_t)text_w(&FONT_S, nm) / 2, 45, &FONT_S, nm, r == on ? C_HI : C_GRAY);
             }
-            if (lit)
-                te_disc(x, cy, 15, c);
-            cv_text(x - (int32_t)text_w(&FONT_S, s) / 2, cy - 7, &FONT_S, s, r == on ? (lit ? C_BLACK : C_HI) : C_GRAY);
-            cv_text(x - (int32_t)text_w(&FONT_S, nm) / 2, 59, &FONT_S, nm, r == on ? C_HI : C_GRAY);
+            cv_blit((int32_t)i * 60, 64 + (int32_t)r * 76);
         }
-        cv_blit(0, 50 + (int32_t)r * 76);
     }
 }
 /* a panel's RANGE (the sound's transpose on a row): a detent an octave, to the nearest one that way from a value
