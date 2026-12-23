@@ -1,0 +1,89 @@
+grupo,sonido,caso,pico,media,voces,late,shed,given_up,erases
+ref,HARD STAB,"8 notas, vez 1",80.0,72.3,6,0,0,0,7
+ref,HARD STAB,"8 notas, vez 2",81.7,71.9,6,0,0,0,7
+ref,HARD STAB,"8 notas, vez 3",81.6,72.3,6,0,0,0,7
+ref,HARD STAB,"8 notas, vez 4",81.7,72.3,6,0,0,0,7
+ref,ANTHEM,"8 notas, bateria",89.6,70.3,5,0,1,1,7
+ref,ANTHEM,"6 notas, bateria",86.1,70.3,5,0,1,1,7
+ref,ANTHEM,"5 notas, bateria",78.9,69.9,5,0,0,0,7
+ref,ANTHEM,"4 notas, bateria",70.0,62.5,4,0,0,0,7
+ref,INIT,"8 notas, bateria",82.5,71.9,5,0,1,1,7
+ref,INIT,"6 notas, bateria",86.0,71.1,5,0,1,1,7
+ref,INIT,"5 notas, bateria",79.9,71.9,5,0,0,0,7
+ref,INIT,"4 notas, bateria",73.5,66.4,4,0,0,0,7
+ref,MASTER ACC,"8 notas, bateria",86.7,69.9,7,0,1,1,7
+ref,MASTER ACC,"6 notas, bateria",73.2,64.5,6,0,0,0,7
+ref,MASTER ACC,"5 notas, bateria",67.2,59.0,5,0,0,0,7
+ref,MASTER ACC,"4 notas, bateria",61.7,53.5,4,0,0,0,7
+ref,PULSE HAZE,"8 notas, bateria",85.6,68.8,4,0,2,2,7
+ref,PULSE HAZE,"6 notas, bateria",86.9,68.8,4,0,2,2,7
+ref,PULSE HAZE,"5 notas, bateria",79.8,68.8,4,0,1,1,7
+ref,PULSE HAZE,"4 notas, bateria",76.5,68.4,4,0,0,0,7
+ref,NASAL BASS,"8 notas, bateria",79.7,71.5,6,0,0,0,7
+ref,NASAL BASS,"6 notas, bateria",78.6,71.5,6,0,0,0,7
+ref,NASAL BASS,"5 notas, bateria",73.9,66.8,5,0,0,0,7
+ref,NASAL BASS,"4 notas, bateria",70.3,61.3,4,0,0,0,7
+ref,WIDE STRNG,"8 notas, bateria",87.3,68.8,4,0,2,2,7
+ref,WIDE STRNG,"6 notas, bateria",85.7,69.5,5,0,2,2,7
+ref,WIDE STRNG,"5 notas, bateria",80.4,68.4,4,0,1,1,7
+ref,WIDE STRNG,"4 notas, bateria",75.3,68.0,4,0,0,0,7
+ref,HARD STAB,"8 notas, bateria",91.7,69.5,4,1,2,2,7
+ref,HARD STAB,"6 notas, bateria",88.8,69.5,4,0,2,2,7
+ref,HARD STAB,"5 notas, bateria",82.4,69.9,4,0,1,1,7
+ref,HARD STAB,"4 notas, bateria",79.6,69.9,4,0,0,0,7
+ref,REED KEYS,"8 notas, bateria",87.9,68.8,4,0,2,2,7
+ref,REED KEYS,"6 notas, bateria",86.7,68.8,4,0,2,2,7
+ref,REED KEYS,"5 notas, bateria",80.2,68.4,4,0,1,1,7
+ref,REED KEYS,"4 notas, bateria",76.8,68.8,4,0,0,0,7
+ref,CHORUS PAD,"8 notas, bateria",85.3,71.9,5,0,1,1,7
+ref,CHORUS PAD,"6 notas, bateria",83.3,71.5,5,0,1,1,7
+ref,CHORUS PAD,"5 notas, bateria",79.2,71.5,5,0,0,0,7
+ref,CHORUS PAD,"4 notas, bateria",74.9,66.4,4,0,0,0,7
+ref,LOW MIST,"8 notas, bateria",84.1,69.1,4,0,2,2,7
+ref,LOW MIST,"6 notas, bateria",86.0,68.4,4,0,2,2,7
+ref,LOW MIST,"5 notas, bateria",80.4,68.8,4,0,1,1,7
+ref,LOW MIST,"4 notas, bateria",78.1,68.0,4,0,0,0,7
+ref,HOUSE CHRD,"8 notas, bateria",83.5,71.9,5,0,1,1,7
+ref,HOUSE CHRD,"6 notas, bateria",86.8,71.5,5,0,1,1,7
+ref,HOUSE CHRD,"5 notas, bateria",78.5,71.1,5,0,0,0,7
+ref,HOUSE CHRD,"4 notas, bateria",75.7,66.4,4,0,0,0,7
+ref,SONG LEAD,"8 notas, bateria",80.2,69.1,5,0,1,1,7
+ref,SONG LEAD,"6 notas, bateria",82.4,68.8,5,0,1,1,7
+ref,SONG LEAD,"5 notas, bateria",75.4,69.1,5,0,0,0,7
+ref,SONG LEAD,"4 notas, bateria",71.9,63.7,4,0,0,0,7
+ref,WOOD KEYS,"8 notas, bateria",82.9,66.8,4,0,2,2,7
+ref,WOOD KEYS,"6 notas, bateria",86.9,71.9,5,0,1,1,7
+ref,WOOD KEYS,"5 notas, bateria",79.5,72.3,5,0,0,0,7
+ref,WOOD KEYS,"4 notas, bateria",74.8,67.2,4,0,0,0,7
+ref,SQUARE BAS,"8 notas, bateria",55.4,46.5,1,0,0,0,7
+ref,SQUARE BAS,"6 notas, bateria",55.6,46.5,1,0,0,0,7
+ref,SQUARE BAS,"5 notas, bateria",53.5,46.5,1,0,0,0,7
+ref,SQUARE BAS,"4 notas, bateria",54.2,46.5,1,0,0,0,7
+ref,STATIC SEA,"8 notas, bateria",84.9,69.9,5,0,1,1,7
+ref,STATIC SEA,"6 notas, bateria",81.4,70.7,6,0,1,1,7
+ref,STATIC SEA,"5 notas, bateria",79.1,69.9,5,0,0,0,7
+ref,STATIC SEA,"4 notas, bateria",72.7,64.8,4,0,0,0,7
+ref,OWL LEAD,"8 notas, bateria",82.4,69.9,5,0,1,1,7
+ref,OWL LEAD,"6 notas, bateria",79.9,70.3,5,0,1,1,7
+ref,OWL LEAD,"5 notas, bateria",78.3,70.3,5,0,0,0,7
+ref,OWL LEAD,"4 notas, bateria",72.3,65.2,4,0,0,0,7
+ref,DRY PLUCK,"8 notas, bateria",81.6,71.5,6,0,0,0,7
+ref,DRY PLUCK,"6 notas, bateria",80.7,71.9,6,0,0,0,7
+ref,DRY PLUCK,"5 notas, bateria",75.1,66.4,5,0,0,0,7
+ref,DRY PLUCK,"4 notas, bateria",69.3,61.3,4,0,0,0,7
+ref,PIPE TONE,"8 notas, bateria",89.4,69.1,4,0,2,2,7
+ref,PIPE TONE,"6 notas, bateria",85.3,69.5,4,0,2,2,7
+ref,PIPE TONE,"5 notas, bateria",82.3,69.5,4,0,1,1,7
+ref,PIPE TONE,"4 notas, bateria",76.8,69.5,4,0,0,0,7
+ref,PALE AIR,"8 notas, bateria",89.1,69.1,4,0,2,2,7
+ref,PALE AIR,"6 notas, bateria",90.2,69.1,4,0,2,2,7
+ref,PALE AIR,"5 notas, bateria",81.9,69.9,4,0,1,1,7
+ref,PALE AIR,"4 notas, bateria",77.2,69.1,4,0,0,0,7
+ref,SLOW DAWN,"8 notas, bateria",86.4,72.3,5,0,1,1,7
+ref,SLOW DAWN,"6 notas, bateria",86.1,66.8,4,0,2,2,7
+ref,SLOW DAWN,"5 notas, bateria",81.5,67.6,4,0,1,1,7
+ref,SLOW DAWN,"4 notas, bateria",75.6,68.0,4,0,0,0,7
+ref,RAIN PLUCK,"8 notas, bateria",85.2,68.4,4,0,2,2,7
+ref,RAIN PLUCK,"6 notas, bateria",88.5,68.8,4,0,2,2,7
+ref,RAIN PLUCK,"5 notas, bateria",79.8,68.4,4,0,1,1,7
+ref,RAIN PLUCK,"4 notas, bateria",76.7,68.4,4,0,0,0,7
