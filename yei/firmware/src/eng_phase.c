@@ -20,11 +20,14 @@ static const char *const N_PD_WAVE2[] = {"-", "SAW", "SQR", "PLS", "DSIN", "SPLS
  * that kind of synth, our own. The table's eight values are E0..E7; the rest of a sound (its level, the DCW
  * envelope, line 2, key follow, the pitch envelope, the vibrato) is CZ_X, after eng_cz.c. No delay, reverb or drive
  * (jr106.c plays a factory sound dry); the chorus only where the sound is a pad's.
+ * PD Brass and PD Strings are fitted to recordings of the instrument's factory brass and strings (one saw on both
+ * lines 12 cents apart; the brass's DCW starts open and closes in ~1 s, the strings' stays open; the vibrato, the
+ * strings' only, has no delay).
  * (tools/gen_yei_names.py reads the names from this table: the first PHASE_PRESETS of the file) */
 static const preset_t PHASE_PRESETS[] = {
     /* name, {WAVE, WAVE2, DCW, ENV, DTN, LINE, SUB, FOLD}, {A D S R}, fenv, mono, FX(DIST, CHORUS, DELAY, REVERB) */
-    {"PD Brass", {0, 0, 0, 122, 6, 0, 0, 0}, {36, 96, 118, 56}, 0, 0, FX(0, 0, 0, 0)},
-    {"PD Strings", {0, 0, 106, 14, 14, 0, 0, 0}, {72, 100, 120, 80}, 0, 0, FX(0, 50, 0, 0)},
+    {"PD Brass", {0, 0, 49, 78, 12, 0, 0, 0}, {38, 96, 118, 72}, 0, 0, FX(0, 0, 0, 0)},
+    {"PD Strings", {0, 0, 115, 12, 12, 0, 0, 0}, {36, 100, 120, 80}, 0, 0, FX(0, 50, 0, 0)},
     {"PD E.Piano", {0, 0, 16, 84, 2, 0, 0, 0}, {0, 106, 0, 64}, 0, 0, FX(0, 30, 0, 0)},
     {"PD Sub Bass", {0, 0, 30, 90, 0, 0, 0, 0}, {0, 96, 100, 36}, 0, 1, FX(0, 0, 0, 0)},
     {"Reso Lead", {5, 0, 36, 70, 5, 0, 0, 0}, {14, 90, 115, 50}, 0, 1, FX(0, 0, 0, 0)},
@@ -52,8 +55,8 @@ static const preset_t PHASE_PRESETS[] = {
 static const cz_px_t CZ_X[NELEM(PHASE_PRESETS)] = {
     /* lv, RANGE, {own, DCW A D S R}, line 1's DCW, line 2 {wave, interval, level, DCW, fade}, key follow {DCW, DCA},
      * pitch {time, height}, vibrato {depth, rate, delay} */
-    {62, 0, 1, 54, 90, 108, 60, 127, 0, 0, 127, 127, 127, 4, 0, 44, 5, 1, 90, 98},      /* PD Brass */
-    {62, 0, 1, 80, 100, 100, 80, 127, 0, 0, 127, 127, 127, 4, 0, 0, 0, 1, 89, 96},      /* PD Strings */
+    {62, 0, 1, 60, 100, 28, 80, 127, 0, 0, 127, 127, 127, 1, 0, 0, 0, 0, 0, 0},         /* PD Brass */
+    {62, 0, 1, 30, 100, 100, 80, 127, 0, 0, 127, 127, 127, 0, 0, 0, 0, 1, 87, 0},       /* PD Strings */
     {77, 0, 1, 0, 86, 0, 60, 127, 4, 12, 70, 20, 74, 4, 5, 0, 0, 0, 0, 0},              /* PD E.Piano */
     {78, -12, 1, 0, 72, 30, 40, 20, 0, 12, 100, 127, 127, 0, 0, 0, 0, 0, 0, 0},         /* PD Sub Bass */
     {77, 0, 1, 24, 88, 40, 60, 127, 1, 0, 70, 80, 127, 3, 0, 0, 0, 1, 92, 98},          /* Reso Lead */
