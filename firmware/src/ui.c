@@ -702,11 +702,14 @@ UI_SMALL static void set_engine_of(track_t *t, uint32_t ei)
 
 UI_SMALL static void apply_preset(uint32_t pi) { apply_preset_to(TSEL, pi); }
 UI_SMALL static void set_engine(uint32_t ei) { set_engine_of(TSEL, ei); }
-/* (LIVEnPERF 1.1, Jim 2026-12-11) SOUND INIT: the engine's INIT preset (the last of its table), else its first */
+/* (LIVEnPERF 1.1, Jim 2026-12-11) SOUND INIT: the engine's INIT preset (2.6: wherever its table has it), else its first */
 UI_SMALL static uint32_t eng_init_pi(uint32_t ei)
 {
     const engine_t *e = ENGINES[eng_live(ei) % NENGINES];
-    return e->npresets && str_eq(e->presets[e->npresets - 1u].name, "INIT") ? e->npresets - 1u : 0u;
+    uint32_t i = e->npresets;
+    while (i && !str_eq(e->presets[i - 1u].name, "INIT"))
+        i--;
+    return i ? i - 1u : 0u;
 }
 UI_SMALL static void sound_init(track_t *t)
 {
@@ -868,6 +871,10 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_CUERPO, "GLASS HARM"}, {BK_PLUCK, ENGI_CUERPO, "SLIT DRUM"}, {BK_BASS, ENGI_CUERPO, "BOX BASS"},
     {BK_INIT, ENGI_CUERPO, "INIT"},
 #endif
+    /* (2.6) J-C80's new ones */
+    {BK_STAB, ENGI_BLADE, "BRITE STAB"}, {BK_LEAD, ENGI_BLADE, "TOUCH LEAD"}, {BK_PAD, ENGI_BLADE, "GLASS PAD"},
+    {BK_PAD, ENGI_BLADE, "DARK SWEEP"}, {BK_PLUCK, ENGI_BLADE, "SINE BELLS"}, {BK_BASS, ENGI_BLADE, "WAH BASS"},
+    {BK_FX, ENGI_BLADE, "RING CHIME"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */
