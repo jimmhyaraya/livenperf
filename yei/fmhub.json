@@ -1,5 +1,5 @@
 {
-  "what": "Five classic-inspired synths in one firmware: J-106 (80s poly), J-MINI (three-oscillator mono), J-PRO (poly-mod), J-C80 (dual-layer) and J-FISA (60s combo organ). Every parameter on screen, pads as switches, faders as the envelope, arpeggiator, saves in place. Built on Jr-106. Beta.",
+  "what": "Sound first: eleven classic-inspired synths in one firmware, with 600 presets. 80s polysynths, a three-oscillator synth, FM, phase distortion, organs and drums. Every parameter on screen, pads as switches, faders as the envelope, arpeggiator. Built on Jr-106. Beta.",
   "author": "Jimmhy Araya",
   "kinds": [
     "synth"
@@ -12,10 +12,10 @@
   "cheat": "https://livenperf.jimmhy.band/yei/quick-start/",
   "image": "docs/fmhub.png",
   "color": "#FF453A",
-  "sounds": "licensed: the J-106 groups A-D use the 80s polysynth patch data shipped in Ultramaster KR-106 and Jr-106 (GPL-3.0); the J-MINI, J-PRO, J-FISA and J-C80 presets are LIVEnPERF's own (GPL-3.0); Felucca's CC0 samples are bundled but not used. Trademarks belong to their owners.",
+  "sounds": "licensed: J-106 presets, 80s patch data from Ultramaster KR-106 and Jr-106 (GPL-3.0); J-8 presets, Mini-Ju08's patches (GPL-3.0); J-BEAT, Felucca's drum voices (GPL-3.0); the other presets are LIVEnPERF's own. The repository also has CC0 samples (Versilian Studios); this firmware does not use them.",
   "verify": "hub-7dcbbe4d",
   "smk37": {
-    "what": "Five classic-inspired synths for the SMK-37, played the same way: J-106, J-MINI, J-PRO, J-C80 and J-FISA, every parameter on screen.",
+    "what": "Sound first: eleven classic-inspired synths in one firmware, with 600 presets. 80s polysynths, a three-oscillator synth, FM, phase distortion, organs and drums. Every parameter on screen, pads as switches, faders as the envelope, arpeggiator. Built on Jr-106. Beta.",
     "install": "https://livenperf.jimmhy.band/yei/install/",
     "guide": "https://livenperf.jimmhy.band/yei/"
   }
