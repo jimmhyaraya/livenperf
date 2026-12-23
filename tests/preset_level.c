@@ -22,10 +22,9 @@ static int role_of(const char *n)
     if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM") ||
         has(n, "FRETLESS"))
         return R_BASS;
-    if (!strcmp(n, "WAH CHORD") || !strcmp(n, "BELL MOD"))   /* (2.6, J-PRO: a stab whose key plays one note; keys) */
     if (!strcmp(n, "RAIN PLUCK"))
         return R_MELODY;
-    if (!strcmp(n, "HARD STAB"))                       /* (2.6: a key a note) */
+    if (!strcmp(n, "WAH CHORD") || !strcmp(n, "BELL MOD") || !strcmp(n, "HARD STAB"))   /* (2.6: a key a note) */
         return R_COMP;
     if (has(n, "PAD") || has(n, "STR") || has(n, "CHOIR") || has(n, "OOH") || has(n, "ORGAN") || has(n, "ORGN") || has(n, "GOSPEL") ||
         has(n, "B3") || has(n, "CLOUD") || has(n, "HAZE") || has(n, "ATMOS") || has(n, "ENSEMBLE") || has(n, "DRONE") ||

@@ -95,7 +95,7 @@ static void c_set(track_t *t, uint32_t note, int a)     /* the parameter a >> 8 
 }
 int main(void)
 {
-    static const char *const OP[] = {"FM BASS", "FM MARIMBA", "INIT"}, *const PM[] = {"GROWL BASS", "SWEEP LEAD", "SYNC BRASS"};
+    static const char *const OP[] = {"FM BASS", "FM MARIMBA", "INIT"}, *const PM[] = {"QUACK BASS", "SWEEP LEAD", "SYNC BRASS"};
     static const char *const WH[] = {"SOUL ORGAN", "GOSPEL", "JAZZ ORGAN", "HOUSE ORGN", "INIT"};
     char m[160];
     uint32_t i, j;
