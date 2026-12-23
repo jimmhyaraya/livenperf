@@ -6,7 +6,7 @@ amplifier with a loudspeaker. C99, single precision, no allocation, no globals; 
 Status: in development; names and functions may still change.
 Copyright (C) 2026 ARAMAR SpA. Licensed under the Apache License, Version 2.0 (LICENSE).
 
-  sds_ladder_*   three oscillators, a mixer that saturates and a 4-pole ladder, at 8 times the rate
+  sds_ladder_*   voices of three oscillators, a mixer that saturates and a 4-pole ladder, at 8 times the rate
   sds_dec_*      back down to the rate (once for all the voices of a part)
   sds_reverb_*   16 modulated delay lines, mono in, stereo out
   sds_amp_*      three saturating stages at 8 times the rate and a loudspeaker cabinet

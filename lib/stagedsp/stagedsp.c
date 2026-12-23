@@ -103,18 +103,12 @@ static void sds_osc(uint32_t wave, uint32_t ph, uint32_t inc, uint32_t width, fl
  * Four one-pole low-passes, trapezoidal ("topology preserving": V. Zavalishin, "The Art of VA Filter Design", 2012,
  * ch. 3 and 5), the output fed back through the saturating input (R. A. Moog, "A voltage-controlled low-pass high-pass
  * filter for audio signal processing", AES 1965; A. Huovilainen, "Non-linear digital implementation of the Moog ladder
- * filter", DAFx 2004). The feedback is SDS_OS samples of the high rate late, one of the low rate: a classic digital
- * ladder's (T. Stilson and J. Smith, "Analyzing the Moog VCF with considerations for digital implementation", ICMC
- * 1996), its voice kept while nothing folds. And so a group of SDS_OS samples knows all its feedback before it
- * starts: the oscillators and both saturations run in vectors, only the four stages one sample at a time */
-void sds_ladder_reset(sds_ladder *v, float y)
+ * filter", DAFx 2004). The feedback has no delay: its linear equation is solved at each sample of the high rate, then
+ * the input saturates (Zavalishin, ch. 5 and 6), so the resonance is in tune at every cutoff and sings from k = 4.
+ * Every sample waits for the one before; so up to SDS_LANES voices go side by side, one a lane of a vector. */
+void sds_ladder_reset(sds_ladder *v)
 {
-    uint32_t j;
-    for (j = 0; j < 4u; j++)
-        v->s[j] = y;
-    for (j = 0; j < SDS_OS; j++)
-        v->y[j] = y;
-    v->g = -1.0f;
+    v->s[0] = v->s[1] = v->s[2] = v->s[3] = 0.0f;
 }
 
 static float sds_g_high(float g)                        /* tan(a) -> tan(a / SDS_OS) */
@@ -125,40 +119,77 @@ static float sds_g_high(float g)                        /* tan(a) -> tan(a / SDS
     return g;
 }
 
-void sds_ladder_run(sds_ladder *v, const sds_ladder_par *p, uint32_t ph[3], float *out, uint32_t n)
+/* L lanes, a constant where this is called: 1 or SDS_LANES (the loops over them become vectors) */
+static inline __attribute__((always_inline)) void sds_ladder_lanes(sds_ladder *const *v, const sds_ladder_par *p,
+                                                                   uint32_t c, float *out, uint32_t n, const uint32_t L)
 {
-    float s0 = v->s[0], s1 = v->s[1], s2 = v->s[2], s3 = v->s[3];
-    float g1 = sds_g_high(p->g), g, dg, amp = p->amp0, da, rn = 1.0f / (float)(n * SDS_OS);
-    uint32_t i, j;
-    g1 = g1 / (1.0f + g1);
-    g = v->g < 0.0f ? g1 : v->g;
-    dg = (g1 - g) * rn * (float)SDS_OS;
-    da = (p->amp1 - p->amp0) * rn;
+    float s0[SDS_LANES], s1[SDS_LANES], s2[SDS_LANES], s3[SDS_LANES], g[SDS_LANES], dg[SDS_LANES], k[SDS_LANES];
+    float dk[SDS_LANES], drv[SDS_LANES], amp[SDS_LANES], da[SDS_LANES], lev[3][SDS_LANES], rn = 1.0f / (float)n;
+    uint32_t i, j, l, o;
+    for (l = 0; l < L; l++) {
+        const sds_ladder_par *q = &p[l < c ? l : 0u];   /* (a lane with no voice: the first's, silent) */
+        const sds_ladder *w = v[l < c ? l : 0u];
+        float g0 = sds_g_high(q->g0), g1 = sds_g_high(q->g1);
+        g0 = g0 / (1.0f + g0), g1 = g1 / (1.0f + g1);
+        g[l] = g0, dg[l] = (g1 - g0) * rn;
+        k[l] = q->k0, dk[l] = (q->k1 - q->k0) * rn;
+        drv[l] = q->drive;
+        amp[l] = l < c ? q->amp0 : 0.0f, da[l] = l < c ? (q->amp1 - q->amp0) * (rn / (float)SDS_OS) : 0.0f;
+        s0[l] = w->s[0], s1[l] = w->s[1], s2[l] = w->s[2], s3[l] = w->s[3];
+        for (o = 0; o < 3u; o++)
+            lev[o][l] = q->level0[o];
+    }
     for (i = 0; i < n; i++, out += SDS_OS) {
-        float x[SDS_OS] = {0};
-        g += dg;                                        /* (the cutoff glides over the block: no zipper) */
-        sds_osc(p->wave1, ph[0], p->inc[0], p->width, p->level[0], x);
-        if (p->level[1] != 0.0f)
-            sds_osc(p->wave23, ph[1], p->inc[1], p->width, p->level[1], x);
-        if (p->level[2] != 0.0f)
-            sds_osc(p->wave23, ph[2], p->inc[2], p->width, p->level[2], x);
-        ph[0] += p->inc[0], ph[1] += p->inc[1], ph[2] += p->inc[2];
-        for (j = 0; j < SDS_OS; j++)
-            x[j] = sds_sat(sds_sat(x[j] * p->drive) * p->makeup - p->k * v->y[j]);
-        for (j = 0; j < SDS_OS; j++) {
-            float y = x[j], d;
-            d = (y - s0) * g, y = d + s0, s0 = y + d;
-            d = (y - s1) * g, y = d + s1, s1 = y + d;
-            d = (y - s2) * g, y = d + s2, s2 = y + d;
-            d = (y - s3) * g, y = d + s3, s3 = y + d;
-            v->y[j] = y;
+        float x[SDS_LANES][SDS_OS] = {{0}}, xt[SDS_OS][SDS_LANES], r[SDS_LANES], h[SDS_LANES], gg[SDS_LANES];
+        for (l = 0; l < L && l < c; l++) {              /* each voice's oscillators and mixer */
+            const sds_ladder_par *q = &p[l];
+            for (o = 0; o < 3u; o++) {
+                lev[o][l] += (q->level1[o] - q->level0[o]) * rn;
+                if (q->level0[o] != 0.0f || q->level1[o] != 0.0f)
+                    sds_osc(q->wave[o], v[l]->ph[o], q->inc[o], q->width, lev[o][l], x[l]);
+                v[l]->ph[o] += q->inc[o];
+            }
+            for (j = 0; j < SDS_OS; j++)
+                x[l][j] = sds_sat(x[l][j] * drv[l]);
         }
         for (j = 0; j < SDS_OS; j++)
-            out[j] += v->y[j] * (amp + da * (float)(j + 1u));
-        amp += da * (float)SDS_OS;
+            for (l = 0; l < L; l++)
+                xt[j][l] = x[l][j];
+        for (l = 0; l < L; l++) {                       /* (cutoff and feedback glide over the block: no zipper) */
+            float g2;
+            g[l] += dg[l], k[l] += dk[l];
+            gg[l] = g[l], g2 = g[l] * g[l];
+            h[l] = 1.0f - g[l];
+            r[l] = 1.0f / (1.0f + k[l] * (g2 * g2));
+        }
+        for (j = 0; j < SDS_OS; j++) {
+            float sum[SDS_LANES] = {0};
+            for (l = 0; l < L; l++) {
+                /* what the stages give with no input, then the input that agrees with the output it makes */
+                float y = s3[l] + gg[l] * (s2[l] + gg[l] * (s1[l] + gg[l] * s0[l])), d;
+                y = sds_sat((xt[j][l] - k[l] * (h[l] * y)) * r[l]);
+                d = (y - s0[l]) * gg[l], y = d + s0[l], s0[l] = y + d;
+                d = (y - s1[l]) * gg[l], y = d + s1[l], s1[l] = y + d;
+                d = (y - s2[l]) * gg[l], y = d + s2[l], s2[l] = y + d;
+                d = (y - s3[l]) * gg[l], y = d + s3[l], s3[l] = y + d;
+                amp[l] += da[l];
+                sum[l] = y * amp[l];
+            }
+            out[j] += (sum[0] + sum[1]) + (sum[2] + sum[3]);
+        }
     }
-    v->g = g1;
-    v->s[0] = s0, v->s[1] = s1, v->s[2] = s2, v->s[3] = s3;
+    for (l = 0; l < L && l < c; l++)
+        v[l]->s[0] = s0[l], v[l]->s[1] = s1[l], v[l]->s[2] = s2[l], v[l]->s[3] = s3[l];
+}
+
+void sds_ladder_run(sds_ladder *const *v, const sds_ladder_par *p, uint32_t count, float *out, uint32_t n)
+{
+    for (; count; v += SDS_LANES, p += SDS_LANES, count -= count < SDS_LANES ? count : SDS_LANES) {
+        if (count == 1u)
+            sds_ladder_lanes(v, p, 1u, out, n, 1u);
+        else
+            sds_ladder_lanes(v, p, count < SDS_LANES ? count : SDS_LANES, out, n, SDS_LANES);
+    }
 }
 
 /* ---- 2^x, log2 x, a turn's sine ---- (polynomials: for coefficients and slow modulation) */

@@ -23,27 +23,26 @@ void sds_dec_reset(sds_dec *d);
 /* n samples out from n * SDS_OS in */
 void sds_dec_run(sds_dec *d, const float *in, float *out, uint32_t n);
 
-/* ---- ladder voice: three oscillators, a mixer that saturates, a 4-pole low-pass ladder with a saturating feedback ---- */
-enum { SDS_SAW, SDS_TRI, SDS_SQUARE, SDS_PULSE };
+/* ---- ladder voice: three oscillators, a mixer that saturates, a 4-pole low-pass ladder whose feedback has no delay ---- */
+enum { SDS_SAW, SDS_TRI, SDS_SQUARE, SDS_PULSE };       /* peaks at level 1: saw, triangle +-1, square, pulse +-1/2 */
+#define SDS_LANES 4u                    /* voices worked out side by side */
 typedef struct {
     float s[4];                         /* the stages */
-    float y[SDS_OS];                    /* the outputs fed back: the last SDS_OS */
-    float g;                            /* the last block's coefficient, < 0: none yet */
+    uint32_t ph[3];                     /* the oscillators' phases, a turn = 2^32 */
 } sds_ladder;
-typedef struct {
-    uint32_t wave1, wave23;             /* SDS_SAW .. */
+typedef struct {                        /* a block's values; 0 at its start, 1 at its end */
+    uint32_t wave[3];                   /* SDS_SAW .. */
     uint32_t inc[3];                    /* a turn = 2^32, per sample at the low rate */
     uint32_t width;                     /* SDS_PULSE: the second edge, a turn = 2^32 */
-    float level[3];
+    float level0[3], level1[3];
     float drive;                        /* into the mixer's saturation, 1 = clean at low level */
-    float makeup;                       /* after it */
-    float g;                            /* cutoff: tan(pi * fc / fs), fs the low rate */
-    float k;                            /* feedback, 0 .. 4 */
-    float amp0, amp1;                   /* the voice's gain at both ends of the block */
+    float g0, g1;                       /* cutoff: tan(pi * fc / fs), fs the low rate */
+    float k0, k1;                       /* feedback, 0 ..; it sings from 4 */
+    float amp0, amp1;                   /* the voice's gain */
 } sds_ladder_par;
-void sds_ladder_reset(sds_ladder *v, float y);
-/* adds n * SDS_OS samples at the high rate to out; ph: the three phases, moved on by n samples */
-void sds_ladder_run(sds_ladder *v, const sds_ladder_par *p, uint32_t ph[3], float *out, uint32_t n);
+void sds_ladder_reset(sds_ladder *v);
+/* count voices, v[i] with p[i]: adds n * SDS_OS samples at the high rate to out */
+void sds_ladder_run(sds_ladder *const *v, const sds_ladder_par *p, uint32_t count, float *out, uint32_t n);
 
 float sds_log2(float x);                /* within 2e-6, x > 0: for coefficients */
 

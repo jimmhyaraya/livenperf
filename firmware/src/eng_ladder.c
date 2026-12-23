@@ -30,7 +30,9 @@ static int32_t mini_accent(const track_t *t, const voice_t *v, int32_t e)
 #else
 #define MINI_ACCENT(t, v, e) ((v)->vel > 110 ? ((e) * 24) >> 7 : 0)
 #endif
+#include "hq_ladder.h"            /* (HQ, targets with LNP_HQ) MINI_FINE: the same voice, oversampled */
 #include "../../shared/engines/je_mini.c"
+#include "hq_ladder.c"
 
 static const char *const N_MINI_O3[] = {"SAW-12", "TRI-12", "SQR-12", "PLS-12", "SAW", "TRI", "SQR", "PLS",
                                         "SAW+7", "TRI+7", "SQR+7", "PLS+7", "SAW+12", "TRI+12", "SQR+12", "PLS+12"};

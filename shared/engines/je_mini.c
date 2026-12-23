@@ -19,6 +19,8 @@
  * P_ED_FLT, the host's own, is the CONTOUR's amount: +-63 is 8.3 octaves.
  *   MINI_ACCENT(t, v, e)   (optional) what the host's voice.c adds to the cutoff (q8) for a hard key, for an envelope e (Q15)
  *   MINI_WAS(t, id)   (optional) the value's in the last block: OSC2 and OSC3 go from it to this block's in 4 steps
+ *   MINI_FINE(..)   (optional) a finer loop (a target with more CPU), given mini_render's block with its values ready: it
+ *              returns with ph[0..2], s[0..4], s[7] moved on, or leaves in m what this loop is to render
  *   MINI_LAW   (JE_OLD_LAW only) 0: the law of before 0.6.4, ladder_render; its O3, TRK 0 are "as before", FATK FDEC FSUS
  *              0 0 127 the volume's ADSR
  * State: v->s[0..3] the stages, Q22 (Q15 in the old law); s[4] the last EMPH; s[5] CUT's glide; s[6] the contour, Q24, and
@@ -203,7 +205,7 @@ static inline int32_t mini_osc(uint32_t w, uint32_t ph, uint32_t inc, uint32_t p
  * (u = (x - k S) / (1 + k G^4), S the output the states alone give), then the input pair's saturation, tanh. The cutoff
  * moves in steps of 8 samples while it moves (a contour of 8 octaves in 10 ms). The block's values, worked out together
  * before the loop: c0 -> c1 the cutoff (q8), k0 -> k EMPH (Q13), l20 l30 -> l2 l3 the levels (Q15), inc1 inc2 inc3, pw,
- * drv: a target with more CPU can put a finer loop in its place */
+ * drv: a target with more CPU can put a finer loop in its place (MINI_FINE) */
 static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -245,6 +247,9 @@ static void mini_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     if (!det && p[MINI_WAV2] < 4)
         inc2 = inc1;
+#ifdef MINI_FINE
+    MINI_FINE(t, v, n, m, w1, w2, w3, inc1, inc2, inc3, pw, c0, c1, k0, k, l20, l2, l30, l3, drv);
+#endif
     s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3];
     for (sb = 0; sb < nsb; sb++) {
         int32_t c = c0 + (c1 - c0) * (int32_t)(sb + 1u) / (int32_t)nsb, ci = c >> 8;
