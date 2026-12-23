@@ -32,6 +32,11 @@
 #define PRO_FSUS PM_FSUS
 #define PRO_FREL PM_FREL
 #define PRO_LAW PM_LAW
+#define PRO_MORE 1                     /* the original's mixer and waves (je_pro.c): 0 in every sound of before */
+#define PRO_MIXA P_FM2_SUS             /* (an operator's sustain: 127 in every store) */
+#define PRO_NOISE P_FM2_REL
+#define PRO_WMORE P_FM3_ATK
+#define PRO_PWB P_FM3_DEC
 #define PRO_TRACK(p) ((p)[PM_TRK] == 1 ? 0 : (p)[PM_TRK] == 2 ? 2 : 1)
 #include JE_SRC(je_pro.c)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */
