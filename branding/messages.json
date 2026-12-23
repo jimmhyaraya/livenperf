@@ -22,7 +22,7 @@
   "hub300": "Sound first: a professional-sounding instrument made for playing live. Eleven vintage-inspired synths, all tuned, most even using original service documents. Polysynths, FM, phase distortion, organs and drums. Built on Jr-106. Beta, tested on a computer."
  },
  "livenperf_vibe": {
-  "version": "2.6 (PENDING: use only once the corrected 2.6 is published for VIBE; confirm the engine count then)",
+  "version": "2.6",
   "devices": "VIBE FM",
   "hub300": "Sound first: professional sound you can trust on stage. Fine-tuned engines, carefully tested to keep clicks and noise out of your show. Three taps and you are on the band's 1, changes land on the bar, and SHOW mode never overwrites your work. 26 sound engines."
  }
