@@ -63,10 +63,10 @@ class Medidor:
         for n in ns:
             self.t.midi((0x90 if v else 0x80) | (self.q.ch if ch is None else ch), n, v)
 
-    def toca(self, grupo, caso, partes, sonido, efecto=None):
+    def toca(self, grupo, caso, partes, sonido, efecto=None, n=8):
         """partes: cuantas partes, cada una con el sonido ya cargado"""
         t = self.t
-        ns = [OCHO] if partes == 1 and grupo != "partes" else PARTES[:partes]
+        ns = [OCHO[:n]] if partes == 1 and grupo != "partes" else PARTES[:partes]
         if efecto is not None:
             self.q.cc(CC_EFECTO, (efecto * 128 + NFX - 1) // NFX)
         t.wait(60)
@@ -86,9 +86,10 @@ class Medidor:
             self.notas(x, 0, k if grupo == "partes" else None)
         f = {"grupo": grupo, "sonido": sonido, "caso": caso, "pico": round(100 * s.get("audio_max_us", 0) / BLOQUE_US, 1),
              "media": round(media, 1), "voces": voces, "late": s.get("late", 0), "shed": s.get("shed", 0),
-             "given_up": s.get("given_up", 0)}
+             "given_up": s.get("given_up", 0),
+             "erases": s.get("erases", 0)}                # (un guardado propio a mitad de la medida tambien da late)
         self.filas.append(f)
-        print("%-8s %-12s %-22s pico %5.1f  media %5.1f  voces %d  late %d  shed %d  given_up %d  %s" % (
+        print("%-8s %-12s %-22s pico %5.1f  media %5.1f  voces %d  late %d  shed %d  given_up %d  erases %d  %s" % (
             *list(f.values()), "FALLA" if f["late"] or f["shed"] else ""), flush=True)
 
     def play(self, on):
@@ -97,6 +98,27 @@ class Medidor:
             self.t.wait(3000)
         if bool((self.t.stats() or {}).get("playing")) != on:
             raise SystemExit("PLAY no respondio")
+
+    def referencia(self, veces):
+        """con el banco tocando y sin PUNCH: los pesados que la 2.5.1 ya tenia, los del J-106, y en 4 y 6 notas; antes,
+        HARD STAB cuatro veces tras 3 s callado, para ver si un late cae con un guardado propio (erases)"""
+        x = self.busca("HARD STAB", 14)
+        for i in range(4 if x else 0):
+            self.q.carga(*x)
+            self.t.wait(3000)
+            self.toca("ref", "8 notas, vez %d" % (i + 1), 1, "HARD STAB")
+        self.play(True)
+        for son, e in [("ANTHEM", 22), ("INIT", 14), ("DCO PAD", 14), ("MASTER ACC", 24)] + [(n, 14) for n in self.j106()]:
+            x = self.busca(son, e)
+            for n in (8, 6, 4) if x else ():
+                for i in range(veces):
+                    self.q.carga(*x)
+                    self.t.wait(700)
+                    self.toca("ref", "%d notas, bateria" % n, 1, son, n=n)
+        self.play(False)
+
+    def j106(self):
+        return [n for n in self.tabla.get(14, []) if n not in ("INIT", "DCO PAD")]
 
     def corre(self, veces):
         t, q = self.t, self.q
@@ -168,6 +190,7 @@ def main():
     a.add_argument("--port")
     a.add_argument("--canal", type=int, default=1)
     a.add_argument("--veces", type=int, default=2)
+    a.add_argument("--referencia", action="store_true", help="solo con bateria y sin PUNCH: los pesados de antes y los del J-106")
     a.add_argument("--salida", default="medicion-26")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
@@ -179,7 +202,7 @@ def main():
     print("%s, reposo %.1f %%" % (i["text"], s["cpu_pct"]))
     m = Medidor(t, o.canal, o.salida)
     try:
-        m.corre(o.veces)
+        m.referencia(o.veces) if o.referencia else m.corre(o.veces)
     finally:
         m.cierra()
 
