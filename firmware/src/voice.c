@@ -1057,7 +1057,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (!env && !m.amp0 && v->stage == 2 && !eng_sampled(e))
             continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
         {   /* the pitch in 1/4096 semitone: glide, LFO, the pitch envelope; the fraction goes into the increment */
-            int32_t q = (v->pitch_cur << 8) + v->pitch_frac + ((lfo * p[P_LD_PIT] * 3) >> 7) +
+            int32_t q = (v->pitch_cur << 8) + v->pitch_frac + (lnp_b3_law(t) ? (lfo * p[P_LD_PIT] * 45) >> 12 : (lfo * p[P_LD_PIT] * 3) >> 7) +   /* (2.6: J-B3) */
                         ((v->penv * p[P_ED_PIT] * 3) >> 7) + bendq;
 #if BOARD_SMK37
             if (t == TSEL || at_v) {                    /* the wheels: bend and vibrato (LIVEnPERF: AFTERTOUCH's) */

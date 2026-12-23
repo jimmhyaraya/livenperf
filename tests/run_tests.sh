@@ -257,6 +257,8 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_rotary25_test"
 run "LIVEnPERF 2.5: WHEEL's rotary: left and right, OFF a brake (not over another sound), no click" "$OUT/lnp_rotary25_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_organ_test" tests/shared_organ_test.c -lm
 run "LIVEnPERF 2.6: the shared organ: the J Edition's samples, no click, 2.5's combo sounds on J-FISA" "$OUT/shared_organ_test"
+$CC -O2 -w -D'ORG_LAW(t)=(t)->p[P_LPHASE]' -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_organ_old" tests/shared_organ_test.c -lm
+run "the shared organ as the J Edition builds it: its sounds saved before 0.6.5 too" "$OUT/shared_organ_old"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_cz1_test" tests/shared_cz1_test.c -lm
 run "LIVEnPERF 2.6: the shared J-CZ1: the J Edition's samples, no click, the sounds of before in range and level" "$OUT/shared_cz1_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_phase25_test" tests/lnp_phase25_test.c -lm

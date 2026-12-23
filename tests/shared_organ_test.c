@@ -1,10 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF 2.6: the organ both firmwares share (shared/engines/je_organ.c), J-B3 (7) and J-FISA (29).
- *  a. the same values give the J Edition's samples: 24 registrations, PERC, CLICK, DRIVE on and off, ROTR to FAST and its
- *     brake, a retrigger; the engine alone, by hand (block, note on, render), against hashes of the J Edition's own
- *     eng_wheel.c. To write them again: this file built in its tree,
-XX
+ *  a. the same values give the J Edition's samples (0.6.5, fb9549ee): the tonewheels' one generator, the combo's eight; and
+ *     as built for the J Edition (-D'ORG_LAW(t)=(t)->p[P_LPHASE]') its sounds saved before too, 24 registrations. PERC,
+ *     CLICK, DRIVE on and off, ROTR to FAST and its brake, a retrigger, a key on another's voice, LEGATO, UNISON; the
+ *     engine alone, by hand (block, note on, render), against hashes of the J Edition's own eng_wheel.c. To write them
+ *     again: this file built in its tree, -DORGAN_OF_YEI='"hostsim.c"' > shared_organ_yei.h
  *  b. every value over its range: the peak bounded, no click from a knob or a retrigger
  *  c. what was stored before 2.6 (engine 7 had the 24 registrations): factory references, USER sounds, the last session,
  *     the editor's; not marked as edited, stored as 2.5 reads it
@@ -15,13 +16,13 @@ XX
 #define BLOCK wheel_block
 #define NOTE_ON wheel_note_on
 #define RENDER wheel_render
-#define ENGI_T ENGI_WHEEL
+#define P_LAW P_FM2_ATK                                  /* its TONE_LAW */
 #else
 #include "editor_host.c"
 #define BLOCK organ_block
 #define NOTE_ON organ_note_on
 #define RENDER organ_render
-#define ENGI_T ENGI_DRAWBAR
+#define P_LAW P_LPHASE                                   /* (a value the organ does not read) */
 #endif
 #undef main
 static int fails;
@@ -40,7 +41,7 @@ static void eng_zero(void)
 static void on(uint32_t i, uint32_t note)
 {
     voice_t *v = &T0->v[i];
-    v->note = (uint8_t)note, v->gate = 1, v->stage = 0;
+    v->note = (uint8_t)(note > 124u ? 124u : note), v->gate = 1, v->stage = 0;
     NOTE_ON(T0, v);
     v->active = 1;
 }
@@ -69,30 +70,65 @@ static void blocks(uint32_t nb)          /* the notes on at 0.8 of full; a note'
             h = (h ^ (uint32_t)o[k]) * 16777619u;
     }
 }
-static uint32_t one(uint32_t c)
+/* how: 0 a sound saved before 0.6.5, the 24 registrations; 1 one generator, the 16; 2 the combo's 8 */
+static void reg(uint32_t how, uint32_t r)
 {
+#ifdef ORGAN_OF_YEI
+    T0->engine = T0->eng_req = how == 1u ? ENGI_TONE : ENGI_WHEEL;
+    T0->p[P_E0] = (int16_t)(how == 2u ? 16u + r % 8u : r);
+#else
+    T0->engine = T0->eng_req = how == 2u && LNP_FISA ? ENGI_FISA : ENGI_DRAWBAR;
+    T0->p[P_E0] = (int16_t)(how == 2u ? r % 8u + (LNP_FISA ? 0u : 16u) : r);
+#endif
+    T0->p[P_LAW] = how == 1u;
+}
+static uint32_t one(uint32_t how, uint32_t c)
+{
+    static const uint8_t NR[3] = {24, 16, 8};
     int16_t *p = T0->p;
-    uint32_t i;
+    uint32_t i, n0 = how == 1u ? 20u + 2u * c : 36u + c;    /* (1: the pedals .. the foldback at the top) */
     h = 2166136261u;
     eng_zero();
     T0->preset = 0, T0->user = 0;
     memset(p, 0, sizeof T0->p);
-    p[P_E0] = (int16_t)(c % 24u);
+    reg(how, c % NR[how]);
     p[P_E1] = (int16_t)(c % 5u) - 2, p[P_E2] = (int16_t)(c % 7u) - 3, p[P_E3] = (int16_t)(c % 4u) - 1;
     p[P_E4] = (int16_t)(c % 7u), p[P_E5] = (int16_t)(c * 37u % 128u), p[P_E6] = (int16_t)(c & 1u ? c * 29u % 128u : 0u);
     p[P_E7] = (int16_t)(c % 3u);
-    for (i = 0; i < 4u; i++)
-        on(i, 36u + c + 5u * i);
+    if (how == 1u)
+        blocks(c * 5u);                                     /* (the percussion's capacitor: from empty to full) */
+    for (i = 0; i < 4u; i++) {
+        on(i, n0 + (how == 1u && c & 1u ? 12u : 5u) * i);
+        if (how == 1u)
+            blocks(i * 7u);
+    }
     blocks(60);
     p[P_E7] = 2, p[P_E6] = p[P_E6] ? 0 : 90;                /* the rotary up, the drive on or off under the chord */
     blocks(700);
-    on(0, 72);                                              /* a voice that sounds, taken again */
+    on(0, how == 1u ? n0 + 24u : 72);                       /* a voice that sounds, taken again */
     p[P_E7] = 0;                                            /* the brake */
     blocks(900);
     T0->v[1].gate = 0, T0->v[2].gate = 0;
-    p[P_E0] = (int16_t)((c + 5u) % 24u);
+    reg(how, (c + 5u) % NR[how]);
     blocks(120);
     p[P_E7] = 2, blocks(300);
+    if (how == 1u) {
+        T0->v[0].note += 3;                                 /* LEGATO: another note, no note on */
+        blocks(40);
+        for (i = 4; i < 8u; i++)                            /* UNISON's: the same key, detuned; two alike */
+            T0->v[i].fine = (int16_t)(i > 5u ? 20 : 7 * i), on(i, n0 + 12u);
+        blocks(80);
+        for (i = 0; i < NVOICE; i++)
+            T0->v[i].gate = 0;
+        blocks(30), p[P_E4] = (int16_t)((c + 1u) % 7u);     /* all keys up, short of silence; again */
+        on(1, n0 + 7u), on(5, n0 + 19u), blocks(200);
+    }
+    if (how) {                                              /* DRIVE turned under held keys; UNISON's mode */
+        static const uint8_t D[6] = {30, 127, 60, 61, 1, 0};
+        for (i = 0; i < 6u; i++)
+            p[P_E6] = D[i], blocks(1u + (c + i) % 20u);
+        p[P_VOICE] = V_UNISON, blocks(20), p[P_VOICE] = V_POLY, blocks(20);
+    }
     T0->preset = 3, p[P_E7] = 0;                            /* another sound without it: out at once */
     blocks(200);
     return h;
@@ -101,15 +137,18 @@ static uint32_t one(uint32_t c)
 #ifdef ORGAN_OF_YEI
 int main(void)
 {
-    uint32_t c;
+    uint32_t c, how;
     T0 = &trk[0];
-    T0->engine = T0->eng_req = ENGI_T;
-    for (c = 0; c < NC; c++)
-        printf("0x%08xu,%s", one(c), c % 6u == 5u ? "\n" : " ");
+    for (how = 0; how < 3u; how++) {
+        printf("{");
+        for (c = 0; c < NC; c++)
+            printf("0x%08xu,%s", one(how, c), c % 6u == 5u ? "\n" : " ");
+        printf("},\n");
+    }
     return 0;
 }
 #else
-static const uint32_t YEI_H[NC] = {
+static const uint32_t YEI_H[3][NC] = {
 #include "shared_organ_yei.h"
 };
 /* b: the largest second difference through the mix, 4 notes held */
@@ -193,16 +232,48 @@ static double drive_turn(uint32_t reg, int32_t from, int32_t to, uint32_t at)
     double pk = 1, w = drive_bend(reg, from, to, at, &pk), a = drive_bend(reg, from, from, at, &pk), b = drive_bend(reg, to, to, at, &pk);
     return 100 * (w - (a > b ? a : b)) / pk;             /* (over the same bars at either value: their beats are the sound's) */
 }
+/* LFO > PITCH 3 on one 8' bar: +- cents, through track_render */
+static double vib(uint32_t e, uint32_t reg)
+{
+    static double z[16];
+    double lo = 1e9, hi = 0, p = 0;
+    int32_t o[CTL];
+    uint32_t b, i, n = 0;
+    host_tracks_init(), host_preset(T0, e, 0), eng_zero();
+    for (i = 0; i < 8u; i++)
+        T0->p[P_E0 + i] = 0;
+    T0->p[P_E0] = (int16_t)reg, T0->p[P_LD_PIT] = 3, T0->p[P_LRATE] = 94;
+    trk_note_on(T0, 84, 127);
+    for (b = 0; b < 3000u; b++) {
+        engine_block(T0), track_render(T0, o, CTL);
+        for (i = 0; i < CTL; p = o[i++])
+            if (p < 0 && o[i] >= 0) {
+                double x = b * CTL + i + p / (p - o[i]), f = 8 / (x - z[n % 8u]);
+                z[n++ % 8u] = x;
+                if (b > 700u)
+                    lo = f < lo ? f : lo, hi = f > hi ? f : hi;
+            }
+    }
+    return 600 * log2(hi / lo);
+}
 int main(void)
 {
     uint32_t c, e, i, k, bad = 0;
     host_tracks_init();
     T0 = &trk[0];
     /* a */
+#ifdef ORG_LAW
+    k = 0;
+#else
+    k = 1;
+#endif
+    for (; k < 3u; k++) {
+        for (bad = 0, c = 0; c < NC; c++)
+            bad += one(k, c) != YEI_H[k][c];
+        CHECK(!bad, "%s: %u of %u renders are not the J Edition's", k == 1u ? "one generator" : k ? "the combo's" : "saved before", bad, NC);
+        printf("shared_organ: %s, %u renders\n", k == 1u ? "one generator" : k ? "the combo's" : "saved before", NC);
+    }
     T0->engine = T0->eng_req = ENGI_DRAWBAR;
-    for (c = 0; c < NC; c++)
-        bad += one(c) != YEI_H[c];
-    CHECK(!bad, "%u of %u renders are not the J Edition's", bad, NC);
     {
         static const uint8_t D[7][2] = {{0, 1}, {0, 127}, {127, 0}, {1, 127}, {127, 1}, {20, 40}, {40, 44}};
         double w = 0;
@@ -214,6 +285,12 @@ int main(void)
                 }
         printf("shared_organ: DRIVE turned under held keys: %.2f %% of the peak at most\n", w);
         CHECK(w < 4, "DRIVE turned under held keys: %.1f %% of the peak", w);
+    }
+    {
+        double a = vib(ENGI_DRAWBAR, 0), b = LNP_FISA ? vib(ENGI_FISA, 0) : 56;
+        printf("shared_organ: LFO > PITCH 3: J-B3 +-%.1f cents (the scanner's V3, 26), J-FISA +-%.1f\n", a, b);
+        CHECK(fabs(a - 26) < 2 && fabs(b - 56) < 5, "the vibrato");
+        host_tracks_init();
     }
 #if LNP_FISA
     for (bad = 0, c = 16; c < 24u; c++) {                /* J-FISA's REG 0..7: 16..23 */
@@ -238,7 +315,7 @@ int main(void)
                 T0->p[P_E0 + i] = (int16_t)(k == 0 ? mx : k == 1 ? mn : k == 2 ? mx : mn), b1 = bend(40), b2 = bend(500);
                 b0 = b2 > b0 ? b2 : b0;
                 worst = b1 / (b0 + 1) > worst ? b1 / (b0 + 1) : worst;
-                if (b1 > 2 * b0 + 8)
+                if (b1 > (en->edit[i].names ? 4 : 2) * b0 + 8)   /* (a list: voice.c PE_DIP, the part out for 3 blocks) */
                     CHECK(0, "%s %s turned (%u): a click, %.0f against %.0f", en->name, en->edit[i].label, k, b1, b0);
             }
         chord(e, 1), T0->p[P_E5] = 0, T0->p[P_E4] = 0;

@@ -4,7 +4,7 @@
  *
  * From the J Edition's eng_wheel.c, that is Felucca-Engines' (its file is under the MIT licence: LICENSES/
  * MIT-Felucca-Engines.txt, "Permission is hereby granted, free of charge, ...": that notice still covers the original
- * WHEEL code here), with what LIVEnPERF's eng_drawbar.c had: the rotary in stereo, the drive's amount ramped. Both
+ * WHEEL code here), with what LIVEnPERF's eng_drawbar.c had: the rotary in stereo, the drive's amount ramped (the J Edition 0.6.5 has it too). Both
  * descend from one file. As a whole: GPL-3.0-only. */
 /* ORGAN: J-B3 (a tonewheel organ) and J-FISA (a transistor combo organ): one code, REG says which. Felucca's own design.
  *
@@ -34,6 +34,22 @@
  * gains and increments: no delay line, no per-sample cost. OFF is a brake: they are heard slowing
  * down, each at its own pace, then out.
  *
+ * One generator (the J Edition 0.6.5, by the original's service manual; DRW_LAW): the tonewheel registrations, 91 tones
+ * (1 = MIDI 24 .. 91 = MIDI 114) for every key. It overrules what is above on the partials' pitch and PERC's trigger:
+ *   - a bar plays the tempered tone nearest its harmonic (the fifths 2 cents flat, 1 3/5' 14 sharp), and past tone 91 the
+ *     one an octave down, by the KEY: a bend or a vibrato no longer throws a bar an octave
+ *   - the 16' bar's lowest octave (MIDI 36..47) repeats the octave above. Under it the pedals' tones: 1..12 are complex,
+ *     odd harmonics (WT_COMBO)
+ *   - a tone is one wheel, whoever plays it: two bars of a key on one tone sound once, as loud as both (and cost one
+ *     partial), and a key takes the phase of the tones the others already sound: octaves add up the same every time
+ *   - keys on one tone load its pickup: the tone grows as the root of the sum of their squares, not as their sum, so a big
+ *     chord is as loud beside the other synths as before (up to 5 dB over it if they just add up; the manual gives no
+ *     value). One key is not touched
+ *   - the percussion is one envelope for all keys (organ_block): every note of a rolled chord has it. A capacitor empties
+ *     from the first key (0.38 s fast, 1.55 s slow; the tube's gain taken as its voltage squared) and fills again only with
+ *     all keys up (34 ms); FAST 3.5 dB over SLOW
+ * Its vibrato is the scanner's: the track's LFO > PITCH, 8.8 cents a step (3: V3, +-26), in each host's voice.c.
+ *
  * COMBO: REG 16..23 are the transistor combo organ's registrations (the 60s' portable organs: garage, ska, surf, psych):
  * the same nine footages, each a soft square of 7 harmonics (WT_COMBO) instead of a sine, below ~3 kHz (above it the
  * sine: nothing aliases). Its vibrato is the track's LFO > PITCH. PERC, CLICK, DRIVE and ROTR as on the wheels.
@@ -49,7 +65,10 @@
  *
  * The host defines, before the include: ORGAN_MEM(t) the part's organ_part_t (zeroed when another engine had it),
  * ORG_REG(t) the registration 0..23, and the ids in t->p of ORG_SUB ORG_BODY ORG_TOP (-8..8) ORG_PERC (0..6)
- * ORG_CLICK ORG_DRIVE (0..127) ORG_ROT (0..2). */
+ * ORG_CLICK ORG_DRIVE (0..127) ORG_ROT (0..2), ORG_UNISON(t) (the part's keys are detuned
+ * voices: no tone in common). With JE_OLD_LAW also ORG_LAW(t): 0, a sound saved before the one generator
+ * (it plays as it was, sample by sample), or J-FISA's. */
+#include "je_common.h"
 #ifndef ORGAN_STEREO
 #define ORGAN_STEREO 0
 #endif
@@ -71,36 +90,36 @@
 static const uint16_t DRW_LV[9] = {0, 2920, 4125, 5827, 8231, 11627, 16423, 23198, 32767};
 
 /* the 16 registrations (and COMBO's 8), one digit per bar: 16' 5 1/3' 8' 4' 2 2/3' 2' 1 3/5' 1 1/3' 1' */
-static const char *const N_DRW_REG[] = {"FLUTE", "MELLO", "HOLLW", "SMOOT", "3BAR", "BLUES", "GOSPL", "ROCK",
-                                        "TOPS", "CLARI", "REED", "STRNG", "CHAPL", "BRITE", "BASS", "FULL",
-                                        "C-FLT", "C-248", "C-STR", "C-RED", "C-FUL", "C-BAS", "C-MIX", "C-SFT"};
+static const char *const N_DRW_REG[] = {"FLUTE", "MELLOW", "HOLLOW", "SMOOTH", "3 BARS", "BLUES", "GOSPEL", "ROCK",
+                                        "TOPS", "CLARNT", "REED", "STRING", "CHAPEL", "BRIGHT", "BASS", "FULL",
+                                        "FLUTE", "8 4 2", "STRING", "REED", "FULL", "BASS", "MIX", "SOFT"};
 static const char DRW_REG[DRW_NREG][DRW_NP + 1] = {
     "008000000", /* FLUTE  one soft flute */
-    "008400000", /* MELLO  flute and octave */
-    "800800000", /* HOLLW  sub and octave, hollow */
-    "838000000", /* SMOOT  smooth comping */
-    "888000000", /* 3BAR   the first three bars out */
+    "008400000", /* MELLOW flute and octave */
+    "800800000", /* HOLLOW sub and octave, hollow */
+    "838000000", /* SMOOTH smooth comping */
+    "888000000", /* 3 BARS the first three bars out */
     "888800000", /* BLUES  three bars and the octave */
-    "888600006", /* GOSPL  body with a little shimmer */
+    "888600006", /* GOSPEL body with a little shimmer */
     "888000888", /* ROCK   body and the top three */
     "800000888", /* TOPS   sub and the top only */
-    "008080800", /* CLARI  odd harmonics, reedy-hollow */
+    "008080800", /* CLARNT odd harmonics, reedy-hollow */
     "008765432", /* REED   a falling slope, brassy */
-    "006876540", /* STRNG  bright and thin */
-    "004432000", /* CHAPL  soft, churchy */
-    "008888000", /* BRITE  even bars, bright */
+    "006876540", /* STRING bright and thin */
+    "004432000", /* CHAPEL soft, churchy */
+    "008888000", /* BRIGHT even bars, bright */
     "858000000", /* BASS   for the left hand */
     "888888888", /* FULL   everything */
-    "008000000", /* C-FLT  COMBO: one 8' tab */
-    "008808000", /* C-248  8' 4' 2' */
-    "008606060", /* C-STR  thin and bright */
-    "008080800", /* C-RED  odd footages, reedy */
-    "808888888", /* C-FUL  all but the fifth below */
-    "808000000", /* C-BAS  16' and 8', the bass keys */
-    "008000888", /* C-MIX  8' and the mixture */
-    "006400000", /* C-SFT  soft */
+    "008000000", /* FLUTE  COMBO: one 8' tab */
+    "008808000", /* 8 4 2  8' 4' 2' */
+    "008606060", /* STRING thin and bright */
+    "008080800", /* REED   odd footages, reedy */
+    "808888888", /* FULL   all but the fifth below */
+    "808000000", /* BASS   16' and 8', the bass keys */
+    "008000888", /* MIX    8' and the mixture */
+    "006400000", /* SOFT   soft */
 };
-static const char *const N_DRW_PERC[] = {"OFF", "2ND", "3RD", "2SOFT", "3SOFT", "2SLOW", "3SLOW"};
+static const char *const N_DRW_PERC[] = {"OFF", "2ND", "3RD", "2 SOFT", "3 SOFT", "2 SLOW", "3 SLOW"};
 static const char *const N_DRW_ROTR[] = {"OFF", "SLOW", "FAST"};
 
 /* partial frequency / note frequency, as a shift-and-add of the note's increment; FOLD_LIM:
@@ -124,7 +143,6 @@ static inline uint32_t drw_ratio(uint32_t k, uint32_t x)
     }
 }
 
-#define DRW_DGL 48               /* the drive gain's glide, Q8 a block */
 /* rotor speeds as phase increments per block (CTL samples): Hz * CTL / FS * 2^32 */
 #define DRW_HZ(h) ((int32_t)((h) * 3116457.0))
 static const int32_t DRW_ROT_SPD[2][3] = {
@@ -132,6 +150,11 @@ static const int32_t DRW_ROT_SPD[2][3] = {
     {0, DRW_HZ(0.7), DRW_HZ(5.8)},   /* low rotor */
 };
 
+#if JE_OLD_LAW || defined(ORG_LAW)          /* (the second: tests/shared_organ_test.c) */
+#define DRW_LAW(t) (ORG_REG(t) % DRW_NREG < DRW_COMBO && ORG_LAW(t))
+#else
+#define DRW_LAW(t) (ORG_REG(t) % DRW_NREG < DRW_COMBO)
+#endif
 typedef struct {                 /* per part, once per block (organ_block) */
     int32_t g[DRW_NP];           /* bar gains, Q15, normalised */
     int32_t pk, plev;            /* percussion: partial (DRW_NP = off), level Q15 */
@@ -146,6 +169,10 @@ typedef struct {                 /* per part, once per block (organ_block) */
     uint32_t pre;                /* the preset last seen */
     uint8_t brk, fresh;          /* a rotary switched off: its rotors slow down heard; blocks since another preset */
     uint8_t combo;               /* a COMBO registration: WT_COMBO below DRW_CMB_LIM */
+    uint8_t law;                 /* DRW_LAW: one generator */
+    uint8_t nrob, robf[DRW_NP * NVOICE / 2u];   /* .. the tones that two keys or more share now */
+    uint16_t rob[92];            /* .. a tone's gain by the keys that share it, Q15 - 32767 (0: whole) (tone_rob) */
+    int32_t pcap;                /* .. the percussion's capacitor, Q30 */
     int32_t am[2];               /* this block's amplitude, Q15, per rotor */
     int32_t fm[2];               /* this block's pitch offset, Q16 of the increment, per rotor */
 #if ORGAN_STEREO
@@ -164,12 +191,120 @@ typedef struct {                 /* per voice */
     int32_t clk;                 /* click envelope, Q15 */
     int32_t nz, hp;              /* click noise state, its high-pass state */
     uint8_t gate, init;
+    uint8_t key, join;           /* (DRW_LAW) map's note + 1; 2, 1: another key on a sounding voice (tone_join) */
+    uint8_t map[DRW_NP];         /* (DRW_LAW) each bar: the bar that plays its tone | its octave + 8 << 4 (tone_map) */
+    uint8_t tn[DRW_NP];          /* (DRW_LAW) .. and that tone, 1 .. 91 */
 } organ_vc_t;
 
 typedef struct {
     organ_trk_t t;
     organ_vc_t v[NVOICE];
 } organ_part_t;
+/* one generator (DRW_LAW, above) */
+#define TONE_CAP (1 << 30)
+static const int8_t TONE_OCT[DRW_NP] = {-1, 0, 0, 1, 1, 2, 2, 2, 3};      /* a bar's tone over the 8' one: octaves */
+static const uint8_t TONE_SEM[DRW_NP] = {0, 7, 0, 0, 7, 0, 4, 7, 0};      /* .. and semitones */
+static const uint8_t TONE_DN[DRW_NP] = {0, 1, 0, 2, 1, 3, 6, 4, 5};       /* the bar an octave under it (none: itself) */
+#define TONE_TO(m, k) ((m)[k] & 15u)
+#define TONE_O(m, k) ((int32_t)((m)[k] >> 4) - 8)
+static void tone_map(organ_vc_t *V, uint32_t note)
+{
+    uint32_t k, j;
+    int32_t f, o;
+    V->key = (uint8_t)(note + 1u);
+    for (k = 0; k < DRW_NP; k++) {
+        o = TONE_OCT[k], j = k;
+        f = (int32_t)note - 23 + 12 * o + TONE_SEM[k];
+        if (!k && f < 13)
+            f += 12, o++, j = 2;
+        for (; f < 1; f += 12)
+            o++;
+        for (; f > 91; f -= 12)
+            o--, j = TONE_DN[j];
+        V->map[k] = (uint8_t)(j | (uint32_t)(o + 8) << 4);
+        V->tn[k] = (uint8_t)f;
+    }
+}
+/* v's phases from the voices that sound the same tones (between two blocks: all at the same instant) */
+static void tone_join(const track_t *t, const voice_t *v, organ_vc_t *V)
+{
+    const organ_vc_t *W = ORGAN_MEM(t)->v;
+    uint8_t at[92] = {0};
+    uint32_t i, k, f;
+    for (k = 0; k < DRW_NP; k++)
+        if (TONE_TO(V->map, k) == k)
+            at[V->tn[k]] = (uint8_t)(k + 1u);
+    for (i = 0; i < NVOICE; i++, W++) {
+        uint32_t n = t->v[i].note;
+        if (W == V || !t->v[i].active || W->join || t->v[i].fine != v->fine || W->key != n + 1u)   /* (UNISON: detuned) */
+            continue;
+        for (k = 0; k < DRW_NP; k++) {
+            f = W->tn[k];
+            if (TONE_TO(W->map, k) == k && at[f]) {
+                V->ph[at[f] - 1u] = W->ph[k];
+                at[f] = 0;
+            }
+        }
+    }
+    for (k = 0; k < DRW_NP; k++)
+        V->ph[k] = V->ph[TONE_TO(V->map, k)];
+}
+/* each tone's gain for the keys that sound it now: sqrt(sum a^2) / sum a, by their envelopes (it moves with them) */
+static void tone_rob(const track_t *t, organ_part_t *P)
+{
+    static const uint16_t RT[18] = {0, 8192, 11585, 14189, 16384, 18318, 20066, 21674, 23170, 24576, 25905, 27170, 28378, 29537,
+                                    30652, 31727, 32767, 32767};     /* sqrt(i / 16), Q15 */
+    organ_trk_t *T = &P->t;
+    const organ_vc_t *V = P->v;
+    uint32_t sq[92], i, j, k, f, nb = 0, nr = 0;
+    uint16_t sum[92];
+    uint8_t keys[92] = {0}, bar[DRW_NP];                /* a tone's keys: none, one, more (sum and sq are its) */
+    for (i = 0; i < T->nrob; i++)
+        T->rob[T->robf[i]] = 0;
+    T->nrob = 0;
+    if (ORG_UNISON(t))                                  /* (detuned: no tone in common) */
+        return;
+    for (k = 0; k < DRW_NP; k++)
+        if (T->g[k])
+            bar[nb++] = (uint8_t)k;
+    for (i = 0; i < NVOICE; i++, V++) {
+        const voice_t *v = &t->v[i];
+        uint32_t e = (uint32_t)clamp(v->env_out, 0, 32767) >> 7;
+        int32_t g[DRW_NP] = {0};
+        if (!v->active || !e || V->join || V->key != v->note + 1u)
+            continue;
+        for (j = 0; j < nb; j++)
+            g[TONE_TO(V->map, bar[j])] += T->g[bar[j]];
+        for (j = 0; j < nb; j++) {
+            uint32_t a;
+            k = TONE_TO(V->map, bar[j]);
+            if (!g[k])                                  /* (two bars on it: once) */
+                continue;
+            a = ((uint32_t)g[k] >> 4) * e >> 8;         /* <= 4200: 8 of them squared fit */
+            g[k] = 0;
+            f = V->tn[k];
+            if (!keys[f]) {
+                keys[f] = 1, sum[f] = (uint16_t)a, sq[f] = a * a;
+                continue;
+            }
+            if (keys[f] == 1u)
+                keys[f] = 2, T->robf[nr++] = (uint8_t)f;
+            sum[f] = (uint16_t)(sum[f] + a), sq[f] += a * a;
+        }
+    }
+    T->nrob = (uint8_t)nr;
+    for (i = 0; i < nr; i++) {
+        uint32_t q;
+        f = T->robf[i];
+        q = (uint32_t)sum[f] * sum[f];
+        if (sq[f] < q && q > 4096u) {
+            q = sq[f] / (q >> 8);                       /* Q8, 1/8 .. 1 */
+            k = q >> 4 > 16u ? 16u : q >> 4;
+            T->rob[f] = (uint16_t)(32767 - (RT[k] + (((RT[k + 1u] - RT[k]) * (int32_t)(q & 15u)) >> 4)));
+        }
+    }
+}
+
 /* the bar level 0..8 of partial k: the registration plus SUB / BODY / TOP */
 static int32_t drw_level(const track_t *t, uint32_t k)
 {
@@ -201,22 +336,39 @@ static void organ_block(track_t *t)
     T->pk = perc ? (int32_t)(3u + ((perc - 1u) & 1u)) : DRW_NP;   /* 2ND: 4', 3RD: 2 2/3' */
     T->plev = perc == 3u || perc == 4u ? 12000 : 24000;
     T->pdec = perc >= 5u ? 65457u : 65219u;             /* tau 0.6 s / 0.15 s */
+    T->law = DRW_LAW(t);
+    if (T->law) {
+        int32_t held = 0;
+        for (k = 0; k < NVOICE; k++) {
+            const voice_t *v = &t->v[k];
+            organ_vc_t *V = &ORGAN_MEM(t)->v[k];
+            held |= v->active && v->gate && v->stage != 4u;
+            if (V->join == 1u)
+                tone_join(t, v, V), V->join = 0;
+        }
+        if (perc >= 5u)
+            T->plev = 16040;                            /* SLOW: -3.5 dB */
+        if (held)
+            T->pcap -= ((T->pcap >> 10) * (perc >= 5u ? 491 : 2000)) >> 10;
+        else
+            T->pcap += ((TONE_CAP - T->pcap) >> 15) * 692;
+        k = perc >= 5u ? 65475u : 65411u;               /* (a key let go: its own share goes on down) */
+        T->pdec = (k * k) >> 16;
+        tone_rob(t, ORGAN_MEM(t));
+    }
     T->clk = p[ORG_CLICK] * 180;
-    for (k = 0; k < NVOICE && !(t->v[k].active && t->v[k].env_out); k++) {}
     T->dg0 = T->dg, T->dcomp0 = T->dcomp;
-    if (p[ORG_DRIVE]) {                                 /* y = 6 / (2 + g) tanh(g x / 2), g 1 .. 4 */
-        int32_t g = 256 + p[ORG_DRIVE] * 6;
-        /* turned under a held key its gain is the note's too (up to twice): it glides, DRW_DGL a block (the whole range
-         * in ~12 ms), each block ramped (it was a step a block, 4 to 30 % of the peak) */
-        T->dg = k == NVOICE || !T->dw ? g : T->dg + clamp(g - T->dg, -DRW_DGL, DRW_DGL);
+    if (p[ORG_DRIVE]) {                                 /* y = 6 / (2 + g) tanh(g x / 2) */
+        T->dg = 256 + p[ORG_DRIVE] * 6;                 /* 1 .. 4 */
         T->dcomp = (6 * 256 * 256) / (512 + T->dg);
     }
+    if (!T->dw && !T->ddw)
+        T->dg0 = T->dg, T->dcomp0 = T->dcomp;           /* (it was off: at once, its share comes in) */
     T->dw = clamp(T->dw + T->ddw, 0, 256);              /* switched on a sounding note: in or out in ~6 ms */
     T->ddw = clamp((p[ORG_DRIVE] ? 256 : 0) - T->dw, -32, 32);
+    for (k = 0; k < NVOICE && !(t->v[k].active && t->v[k].env_out); k++) {}
     if (k == NVOICE)                                    /* (nothing sounds: at once) */
-        T->dw = p[ORG_DRIVE] ? 256 : 0, T->ddw = 0;
-    if (k == NVOICE || !T->dw)
-        T->dg0 = T->dg, T->dcomp0 = T->dcomp;
+        T->dw = p[ORG_DRIVE] ? 256 : 0, T->ddw = 0, T->dg0 = T->dg, T->dcomp0 = T->dcomp;
     /* rotors: each speed eases to its target (high rotor tau ~0.37 s, low ~1.5 s) */
     for (k = 0; k < 2u; k++) {
         int32_t sp, c, sn, dep;
@@ -266,10 +418,52 @@ static void organ_note_on(track_t *t, voice_t *v)
         V->nz = 0x13579BDF + (int32_t)vi;
         V->init = 1;
     }
+    if (DRW_LAW(t)) {
+        uint32_t other = 0;
+        for (k = 0; k < NVOICE; k++)
+            other |= &t->v[k] != v && t->v[k].active;
+        if (other && V->key != v->note + 1u && (v->env || v->env_out))
+            V->join = 2;                                /* sounding: down over a block, the phases, up over the next */
+        tone_map(V, v->note);
+        if (!v->env && !v->env_out)
+            tone_join(t, v, V), V->join = 0;
+        held = 1;                                       /* (its percussion: the part's, organ_render) */
+    }
     V->perc = held ? 0 : 32767;
     V->clk = 32767;
     V->hp = 0;
     V->gate = v->env || v->env_out ? 2 : 1;             /* 2: a voice still sounding (its click fades in, below) */
+}
+
+/* two partials at once (one read and one write of acc for both): their gains still, or moving over the block */
+typedef struct {
+    uint32_t ph, inc;
+    int32_t g, dg;                                      /* still: Q15; moving: Q20 (<< 5) and its step */
+    const int16_t *tb;
+} organ_pt_t;
+static inline void organ_two(int32_t *acc, uint32_t n, const organ_pt_t *A, const organ_pt_t *B)
+{
+    uint32_t p0 = A->ph, p1 = B->ph, i0 = A->inc, i1 = B->inc;
+    int32_t g0 = A->g, g1 = B->g, *e = acc + n;
+    const int16_t *t0 = A->tb, *t1 = B->tb;
+    do {
+        int32_t a;
+        p0 += i0, a = (t0[p0 >> 22] * g0) >> 15;
+        p1 += i1, a += (t1[p1 >> 22] * g1) >> 15;
+        *acc++ += a;
+    } while (acc != e);
+}
+static inline void organ_two_ramp(int32_t *acc, uint32_t n, const organ_pt_t *A, const organ_pt_t *B)
+{
+    uint32_t p0 = A->ph, p1 = B->ph, i0 = A->inc, i1 = B->inc;
+    int32_t g0 = A->g, g1 = B->g, d0 = A->dg, d1 = B->dg, *e = acc + n;
+    const int16_t *t0 = A->tb, *t1 = B->tb;
+    do {
+        int32_t a;
+        p0 += i0, g0 += d0, a = (t0[p0 >> 22] * (g0 >> 5)) >> 15;
+        p1 += i1, g1 += d1, a += (t1[p1 >> 22] * (g1 >> 5)) >> 15;
+        *acc++ += a;
+    } while (acc != e);
 }
 
 static void organ_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
@@ -277,45 +471,89 @@ static void organ_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     organ_part_t *P = ORGAN_MEM(t);
     const organ_trk_t *T = &P->t;
     organ_vc_t *V = &P->v[(uint32_t)(v - t->v) % NVOICE];
-    int32_t acc[CTL], perc1, clk0, clk1;
-    uint32_t i, k;
+    int32_t acc[CTL], g[DRW_NP], perc1, clk0, clk1;
+    uint32_t i, k, x7 = 0, x4 = 0;
+    organ_pt_t C, R;                                    /* the partial that waits for a second: still, moving */
+    C.tb = R.tb = 0;
     if (n > CTL)
         n = CTL;
     for (i = 0; i < n; i++)
         acc[i] = 0;
     perc1 = (int32_t)(((uint32_t)V->perc * T->pdec) >> 16);
+    if (T->law) {
+        x7 = m->inc + (uint32_t)(((uint64_t)m->inc * 2140212599u) >> 32);     /* 2^(7 / 12), 2^(4 / 12) */
+        x4 = m->inc + (uint32_t)(((uint64_t)m->inc * 1116352409u) >> 32);
+        if (v->gate)
+            perc1 = mulq15(T->pcap >> 15, T->pcap >> 15);
+        perc1 = clamp(perc1, 0, 32767);
+        if (V->key != v->note + 1u)                     /* (LEGATO: no note-on) */
+            tone_map(V, v->note);
+        for (k = 0; k < DRW_NP; k++)
+            g[k] = 0;
+        for (k = 0; k < DRW_NP && !V->join; k++)
+            g[TONE_TO(V->map, k)] += T->g[k];
+        if (T->pk < DRW_NP && !V->join)
+            g[TONE_TO(V->map, T->pk)] += mulq15(T->plev, perc1);
+        V->join = V->join == 2u;
+    }
     for (k = 0; k < DRW_NP; k++) {
         uint32_t x = m->inc, inc, ph = V->ph[k];
-        int32_t g1 = T->g[k], g0 = V->gp[k], r;
-        const int16_t *tb;
-        if ((int32_t)k == T->pk)
-            g1 += mulq15(T->plev, perc1);
-        while (x > DRW_FOLD_LIM[k])                     /* fold back above ~6 kHz */
-            x >>= 1;
-        inc = drw_ratio(k, x);
+        int32_t g1, g0 = V->gp[k], r;
+        const int16_t *tb = SINE;
+        organ_pt_t *W, N;
+        if (T->law) {
+            int32_t o = TONE_O(V->map, k);
+            x = TONE_SEM[k] == 7u ? x7 : TONE_SEM[k] ? x4 : x;
+            inc = o < 0 ? x >> -o : x << o;
+            g1 = g[k];
+            if (g1)
+                g1 = mulq15(g1, 32767 - T->rob[V->tn[k]]);
+            if (v->note < 36u && V->tn[k] <= 12u)
+                tb = WT_COMBO;                          /* (the complex tones) */
+        } else {
+            g1 = T->g[k];
+            if ((int32_t)k == T->pk)
+                g1 += mulq15(T->plev, perc1);
+            while (x > DRW_FOLD_LIM[k])                 /* fold back above ~6 kHz */
+                x >>= 1;
+            inc = drw_ratio(k, x);
+            if (T->combo && inc < DRW_CMB_LIM)
+                tb = WT_COMBO;
+        }
         r = inc < DRW_XOVER;                            /* 1: the low rotor */
-        tb = T->combo && inc < DRW_CMB_LIM ? WT_COMBO : SINE;
-        g1 = mulq15(g1, T->am[r]);
         inc += (uint32_t)((int32_t)(inc >> 16) * T->fm[r]);
-        V->gp[k] = g1;
-        if (!g0 && !g1) {
-            V->ph[k] = ph + inc * n;
+        V->ph[k] = ph + inc * n;
+        if (!(g0 | g1))                                 /* (silent: only its phase goes on) */
+            continue;
+        V->gp[k] = g1 = mulq15(g1, T->am[r]);
+        N.ph = ph, N.inc = inc, N.tb = tb;
+        if (g0 == g1)
+            W = &C, N.g = g1, N.dg = 0;
+        else                                            /* gain ramp over the block (CTL = 32) */
+            W = &R, N.g = g0 << 5, N.dg = g1 - g0;
+        if (!W->tb) {
+            *W = N;
             continue;
         }
-        if (g0 == g1) {
-            for (i = 0; i < n; i++) {
-                ph += inc;
-                acc[i] += (tb[ph >> 22] * g1) >> 15;
-            }
-        } else {                                        /* gain ramp over the block (CTL = 32) */
-            int32_t gq = g0 << 5, dg = g1 - g0;
-            for (i = 0; i < n; i++) {
-                ph += inc;
-                gq += dg;
-                acc[i] += (tb[ph >> 22] * (gq >> 5)) >> 15;
-            }
+        if (W == &C)
+            organ_two(acc, n, W, &N);
+        else
+            organ_two_ramp(acc, n, W, &N);
+        W->tb = 0;
+    }
+    if (C.tb && R.tb) {
+        C.g <<= 5;
+        organ_two_ramp(acc, n, &C, &R);
+    } else if (C.tb || R.tb) {                          /* one left */
+        const organ_pt_t *W = C.tb ? &C : &R;
+        uint32_t ph = W->ph, inc = W->inc;
+        int32_t gq = C.tb ? W->g << 5 : W->g, dg = W->dg;
+        const int16_t *tb = W->tb;
+        for (i = 0; i < n; i++) {
+            ph += inc;
+            gq += dg;
+            acc[i] += (tb[ph >> 22] * (gq >> 5)) >> 15;
         }
-        V->ph[k] = ph;
     }
     V->perc = perc1;
     /* key click: high-passed noise, at the key contact and (half) at the release */
@@ -343,21 +581,19 @@ static void organ_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
         V->hp = hp;
     }
     V->gate = V->gate != 0;
-    if (T->ddw || (T->dw && T->dg != T->dg0)) {         /* overdrive, coming in, going out or its amount turned */
-        int32_t dg = T->dg, dcomp = T->dcomp, d0 = T->dg0, c0 = T->dcomp0, w = T->dw * 32;
+    if (T->ddw || (T->dw && T->dg != T->dg0)) {         /* overdrive, coming in, going out or its knob moving */
+        int32_t d0 = T->dg0, dd = T->dg - d0, c0 = T->dcomp0, dc = T->dcomp - c0, w = T->dw * 32;
         for (i = 0; i < n; i++) {
-            int32_t a = acc[i], y = (softclip((a * dg) >> 9) * dcomp) >> 8;
-            if (d0 != dg) {
-                int32_t y0 = (softclip((a * d0) >> 9) * c0) >> 8;
-                y = y0 + (((y - y0) * (int32_t)i) >> CTL_LOG2);
-            }
+            int32_t a = acc[i], dg = d0 + ((dd * (int32_t)(i + 1u)) >> CTL_LOG2), y;
+            y = (softclip((a * dg) >> 9) * (c0 + ((dc * (int32_t)(i + 1u)) >> CTL_LOG2))) >> 8;
             w += T->ddw;                                /* (n = 32) */
-            acc[i] = a + (((y - a) * w) >> 13);         /* (|y - a| < 2^18: no overflow) */
+            acc[i] = a + (((y - a) * w) >> 13);         /* (|y - a| < 2^18: no overflow; w 8192: y) */
         }
     } else if (T->dw) {                                 /* overdrive */
         int32_t dg = T->dg, dcomp = T->dcomp;
         for (i = 0; i < n; i++)
-            acc[i] = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
+            out[i] += voice_amp(((softclip((acc[i] * dg) >> 9) * dcomp) >> 8) >> 1, m, i) << 1;
+        return;
     }
     for (i = 0; i < n; i++)                             /* acc: Q15 with headroom to 4.0 */
         out[i] += voice_amp(acc[i] >> 1, m, i) << 1;
