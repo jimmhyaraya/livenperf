@@ -58,7 +58,8 @@ static const preset_t OBX_PRESETS[] = {
     {"RANDOM S+H", {54, 96, 10, 64, 1, 2, 0, 9}, {0, 80, 117, 61}, 0, 0, FX(0, 0, 0, 10), XP(P_LRATE + 1, 98, P_LWAVE + 1, 4, P_LTRIG + 1, 1, P_LD_FLT + 1, 30)},
     {"INIT", {70, 48, 30, 64, 1, 1, 0, 9}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 0, 0)},
 };
-static const int8_t OBX_XPRE[NELEM(OBX_PRESETS)][NPX] = {
+enum { OBX_NX = 12 };                 /* how many P_X it has */
+static const int8_t OBX_XPRE[NELEM(OBX_PRESETS)][OBX_NX] = {
     /* SWEEP SYNC PW NOIS, LFO> SLOPE TRK DRIFT, the filter's ATK DEC SUS REL */
     {0, 0, 0, 0, 0, 0, 127, 60, 0, 76, 36, 56},   /* BIG BRASS */
     {0, 0, 0, 0, 0, 0, 127, 75, 93, 96, 51, 76},   /* SLOW BRASS */
@@ -77,7 +78,7 @@ static const int8_t OBX_XPRE[NELEM(OBX_PRESETS)][NPX] = {
     {0, 0, 20, 0, 0, 0, 0, 45, 0, 70, 31, 50},   /* RANDOM S+H */
     {0, 0, 0, 0, 0, 0, 127, 45, 0, 64, 34, 30},   /* INIT */
 };
-static const param_desc_t OBX_XEDIT[NPX] = {
+static const param_desc_t OBX_XEDIT[OBX_NX] = {
     {"SWEEP", F_INT, 0, 36, 0, 0, "st"},
     {"SYNC", F_ENUM, 0, 1, 0, N_OBX_ON, 0},
     {"PW", F_BIPCT, -64, 63, 0, 0, 0},
@@ -122,8 +123,8 @@ static const engine_t ENG_OBX = {
     .amp = obx_soft,
     .block = obx_block,
     .spread = obx_spread,
-    .xedit = OBX_XEDIT,
-    .xpre = OBX_XPRE,
+    .xedit = OBX_XEDIT, .xn = OBX_NX,
+    .xpre = OBX_XPRE[0],
     .fenv = obx_nofenv,
     .xtitle = {"MOD", "MORE", 0},
     .cdesc = obx_cdesc,

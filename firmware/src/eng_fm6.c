@@ -237,7 +237,8 @@ static const param_desc_t *fm6_cdesc(const track_t *t, uint32_t id)
     return id >= P_ATK && id <= P_REL ? &D[id - P_ATK] : id == P_LD_SHP ? &D[4] :
            id == P_ED_FLT || id == P_ED_SHP || id == P_ESYNC ? &D[5] : 0;
 }
-static const param_desc_t FM6_X[NPX] = {
+enum { FM6_NX = 15 };                 /* how many P_X it has */
+static const param_desc_t FM6_X[FM6_NX] = {
     [0] = {"OP", F_INT, 1, 6, 1, 0, 0},
     [1] = {"ON/OFF", F_ONOFF, 0, 1, 1, 0, 0},
     [12] = {"OFF", F_INT, 0, 63, 0, 0, 0},
@@ -288,5 +289,5 @@ static const engine_t ENG_FM6 = {
     FM6_PRESETS, NELEM(FM6_PRESETS), -1, fm6_note_on, fm6_render,
     0x4E99, {P_E2, P_E3, P_E4, P_E7}, FM6_POLY, 0, fm6_desc, fm6_block,
     .ownenv = 1, .done = fm6_done,
-    .xedit = FM6_X, .from25 = fm6_from25, .xtitle = {"OPS"}, .cdesc = fm6_cdesc, .xat = FM6_XAT,
+    .xedit = FM6_X, .xn = FM6_NX, .from25 = fm6_from25, .xtitle = {"OPS"}, .cdesc = fm6_cdesc, .xat = FM6_XAT,
 };

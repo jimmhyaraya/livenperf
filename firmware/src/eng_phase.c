@@ -64,7 +64,8 @@ static const preset_t PHASE_PRESETS[] = {
 };
 #define PX(w, p, l, k, own, a, d, s, r, l1d, l2d, l2t, kfa, pt, pa) \
     {w, p, l, k, 0, 0, 0, 0, a, d, s, r, (own) ? 0 : 127, l1d, 127, l2d, l2t, kfa, pt, pa}
-static const int8_t PHASE_X[NELEM(PHASE_PRESETS)][NPX] = {
+enum { PHASE_NX = 20 };                 /* how many P_X it has */
+static const int8_t PHASE_X[NELEM(PHASE_PRESETS)][PHASE_NX] = {
     /* LINE 2 WAVE PITCH LEVEL KEY; the DCW envelope: its own (1), A D S R; DCW's share of line 1, of line 2; line 2's
      * fade; the DCA's key follow; the pitch envelope: time, height */
     PX(1, 0, 110, 0, 1, 0, 72, 10, 40, 127, 70, 127, 0, 0, 0),        /* PD BASS */
@@ -87,7 +88,7 @@ static const int8_t PHASE_X[NELEM(PHASE_PRESETS)][NPX] = {
 #undef PX
 
 #define DP(l, f, a, b, d) {l, f, a, b, d, 0, 0}
-static const param_desc_t PHASE_XEDIT[NPX] = {
+static const param_desc_t PHASE_XEDIT[PHASE_NX] = {
     {"WAVE", F_ENUM, 0, 8, 0, N_CZ_L2W, 0}, DP("PITCH", F_SEMI, 0, 48, 0), DP("LEVEL", F_PCT, 0, 127, 127), DP("KEY", F_INT, 0, 9, 0),
     {0}, {0}, {0}, {0},
     DP("ATK", F_TIME, 0, 127, 0), DP("DEC", F_TIME, 0, 127, 0), DP("SUS", F_PCT, 0, 127, 127), DP("REL", F_TIME, 0, 127, 0),
@@ -178,6 +179,6 @@ static const engine_t ENG_PHASE = {
     PHASE_PRESETS, NELEM(PHASE_PRESETS), 0, cz_note_on, cz_render,
     0x05DF, {P_E2, P_E3, P_E4, P_REL},
     .poly = CZ_POLY, .amp = cz_amp, .spread = phase_spread,
-    .xedit = PHASE_XEDIT, .xpre = PHASE_X, .from25 = phase_from25, .xtitle = {"LINE 2", 0, "ENV DCW"}, .cdesc = phase_cdesc,
+    .xedit = PHASE_XEDIT, .xn = PHASE_NX, .xpre = PHASE_X[0], .from25 = phase_from25, .xtitle = {"LINE 2", 0, "ENV DCW"}, .cdesc = phase_cdesc,
     .xat = PHASE_XAT, .xshow = phase_xshow, .touch = phase_touch,
 };

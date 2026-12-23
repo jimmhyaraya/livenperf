@@ -58,7 +58,8 @@ static const param_desc_t *ju8_cdesc(const track_t *t, uint32_t id)
     (void)t;
     return id == P_ED_FLT ? &D[0] : id == P_ED_SHP ? &D[1] : id == P_LD_SHP ? &D[2] : 0;
 }
-static const param_desc_t JU8_X[NPX] = {
+enum { JU8_NX = 12 };                 /* how many P_X it has */
+static const param_desc_t JU8_X[JU8_NX] = {
     {"XMOD", F_PCT, 0, 127, 0, 0, 0},  {"SYNC", F_ENUM, 0, 2, 0, N_JU8_SY, 0},
     {"PW", F_PCT, 0, 127, 0, 0, 0},    {"HPF", F_PCT, 0, 127, 0, 0, 0},
     {"PWM", F_ENUM, 0, 2, 1, N_JU8_PM, 0}, {"SLOPE", F_ENUM, 0, 1, 1, N_JU8_SL, 0},
@@ -89,7 +90,7 @@ static const preset_t JU8_PRESETS[] = {
     {"XMOD BELL", {115, 0, 0, 0, 0, 0, 24, 0}, {0, 95, 0, 90}, 0, 0, FX(0, 0, 0, 10)},
     {"INIT", {100, 0, 0, 0, 1, 1, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},   /* (the last: ui.c eng_init_pi) */
 };
-static const int8_t JU8_XPRE[][NPX] = {
+static const int8_t JU8_XPRE[][JU8_NX] = {
     /* XMOD SYNC PW HPF, PWM SLOPE TRK ESRC, ENV-1's ATK DEC SUS REL */
     {0, 0, 0, 0, 1, 1, 64, 1, 39, 72, 55, 65},      {0, 0, 0, 0, 1, 1, 64, 1, 69, 95, 45, 90},
     {0, 0, 50, 25, 0, 1, 64, 0, 0, 60, 64, 60},     {0, 0, 0, 0, 1, 1, 64, 0, 0, 60, 64, 60},
@@ -126,8 +127,8 @@ static const engine_t ENG_JU8 = {
     .amp = ju8_amp,
     .desc = ju8_desc,
     .block = ju8_block,
-    .xedit = JU8_X,
-    .xpre = JU8_XPRE,
+    .xedit = JU8_X, .xn = JU8_NX,
+    .xpre = JU8_XPRE[0],
     .xtitle = {"MOD", "MORE", 0},
     .cdesc = ju8_cdesc,
     .fltv = P_E2,

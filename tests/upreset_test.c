@@ -97,7 +97,7 @@ int main(void)
             w[P_AT] = AT[n];
             up_pack(up_crec(40), 3, "PACKED", w, 1u + n % 8u);
             up_cparams(up_crec(40), v, d0);
-            ok &= !memcmp(v, w, sizeof v) && up_used(40) && up_crec(40)->kind == 1u + n % 8u && up_crec(40)->np == P_COUNT;
+            ok &= !memcmp(v, w, P_COUNT * sizeof v[0]) && up_used(40) && up_crec(40)->kind == 1u + n % 8u && up_crec(40)->np == P_COUNT;
         }
         bad += check("pack: 8-bit values, P_AT -8192..8191, the kind", ok);
         w[0] = 300, w[1] = -300;

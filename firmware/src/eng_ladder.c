@@ -35,9 +35,10 @@ static int32_t mini_accent(const track_t *t, const voice_t *v, int32_t e)
 static const char *const N_MINI_O3[] = {"SAW-12", "TRI-12", "SQR-12", "PLS-12", "SAW", "TRI", "SQR", "PLS",
                                         "SAW+7", "TRI+7", "SQR+7", "PLS+7", "SAW+12", "TRI+12", "SQR+12", "PLS+12"};
 static const char *const N_MINI_TRK[] = {"OFF", "1/3", "2/3", "FULL"};
-static const param_desc_t MINI_X[NPX] = {
+enum { LADDER_NX = 11 };                 /* how many P_X it has */
+static const param_desc_t MINI_X[LADDER_NX] = {
     {"WAV3", F_ENUM, 0, 15, 0, N_MINI_O3, 0},
-    {"PW", F_PCT, 0, 63, 0, 0, 0},
+    {"PW", F_PW, 0, 63, 0, 0, "\016"},
     {"TRK", F_ENUM, 0, 3, 1, N_MINI_TRK, 0},
     [8] = {"ATK", F_TIME, 0, 127, 0, 0, 0},
     [9] = {"DEC", F_TIME, 0, 127, 80, 0, 0},
@@ -69,7 +70,7 @@ static const preset_t LADDER_PRESETS[] = {
 };
 #define O3(w, iv) ((w) + 4 * (iv))   /* SAW TRI SQR PLS; -12 0 +7 +12 */
 #define MX(fa, fd, fs, trk, o3) {o3, 38, trk, [8] = fa, fd, fs}   /* (PW 38: 28.6 %) */
-static const int8_t LADDER_X[][NPX] = {
+static const int8_t LADDER_X[][LADDER_NX] = {
     MX(0, 78, 30, 1, O3(0, 0)), MX(0, 84, 60, 2, O3(0, 0)), MX(56, 90, 80, 1, O3(0, 0)), MX(0, 84, 40, 1, O3(0, 0)),
     MX(0, 90, 30, 1, O3(0, 0)), MX(0, 74, 20, 1, O3(2, 0)), MX(0, 68, 20, 1, O3(0, 0)), MX(0, 88, 60, 2, O3(0, 1)),
     MX(0, 84, 60, 2, O3(1, 0)), MX(30, 90, 60, 2, O3(1, 0)), MX(108, 114, 30, 1, O3(0, 0)), MX(0, 80, 20, 1, O3(0, 0)),
@@ -131,5 +132,5 @@ static const engine_t ENG_LADDER = {
     LADDER_PRESETS, NELEM(LADDER_PRESETS), 1, mini_note_on, mini_render,
     0xFC60, {P_E5, P_E6, P_ATK, P_REL}, 0, 0, 0,
     .spread = ladder_spread,
-    .xedit = MINI_X, .xpre = LADDER_X, .from25 = ladder_from25, .xtitle = {"OSC 3"},
+    .xedit = MINI_X, .xn = LADDER_NX, .xpre = LADDER_X[0], .from25 = ladder_from25, .xtitle = {"OSC 3"},
 };

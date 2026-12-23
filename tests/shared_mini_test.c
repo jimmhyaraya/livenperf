@@ -97,7 +97,7 @@ static void t_any(void)
         rs = k * 31337u + 7u;
         for (i = 0; i < 8u; i++)
             T->p[P_E0 + i] = (int16_t)rnd(ENG_LADDER.edit[i].min, ENG_LADDER.edit[i].max);
-        for (i = 0; i < NPX; i++)
+        for (i = 0; i < LADDER_NX; i++)
             if (MINI_X[i].label)
                 T->p[P_X0 + i] = (int16_t)rnd(MINI_X[i].min, MINI_X[i].max);
         T->p[P_ED_FLT] = (int16_t)rnd(-64, 63), T->p[P_ED_SHP] = (int16_t)rnd(-64, 63), T->p[P_LD_SHP] = (int16_t)rnd(-64, 63);
@@ -187,7 +187,7 @@ static double old_level(uint32_t k, int conv)
     for (i = 0; i < 4u; i++)
         T->p[P_ATK + i] = OLD[k].env[i];
     T->p[P_ED_FLT] = OLD[k].f, T->p[P_ED_FX] = OLD[k].trim, T->p[P_TRANS] = OLD[k].trans, T->p[P_GLIDE] = 20;
-    for (i = 0; i < NPX; i++)
+    for (i = 0; i < LADDER_NX; i++)
         T->p[P_X0 + i] = MINI_X[i].def;
     if (conv)
         ladder_from25(T->p);
@@ -223,7 +223,7 @@ static void t_user(void)
         rs = k + 99u;
         for (i = 0; i < 8u; i++)
             TSEL->p[P_E0 + i] = (int16_t)rnd(ENG_LADDER.edit[i].min, ENG_LADDER.edit[i].max);
-        for (i = 0; i < NPX; i++)
+        for (i = 0; i < LADDER_NX; i++)
             if (MINI_X[i].label)
                 TSEL->p[P_X0 + i] = (int16_t)rnd(MINI_X[i].min, MINI_X[i].max);
         TSEL->p[P_ED_FLT] = (int16_t)rnd(-64, 63);

@@ -275,7 +275,8 @@ static const preset_t DCO_PRESETS[] = {
     {"SONG LEAD", {2, 94, 0, 0, 2, 46, 82, 0}, {10, 74, 90, 30}, 18, 0, FX(0, 0, 0, 0),
      XP(P_X0 + 1, 92, P_LRATE + 1, 76, P_LFADE + 1, 54, P_LD_PIT + 1, 11)},
 };
-static const param_desc_t DCO_X[NPX] = {
+enum { DCO_NX = 2 };                 /* how many P_X it has */
+static const param_desc_t DCO_X[DCO_NX] = {
     {"KYBD", F_PCT, 0, 127, 64, 0, 0},
     {"VCA", F_ENUM, 0, 1, 0, N_DCO_VCA, 0},
 };
@@ -303,5 +304,5 @@ static const engine_t ENG_DCO = {
     },
     DCO_PRESETS, sizeof(DCO_PRESETS) / sizeof(DCO_PRESETS[0]), 1, dco_note_on, dco_render,
     0x4E1F, {P_E5, P_E6, P_E7, P_REL}, JUNO_POLY, dco_amp, 0, dco_block, 0, 0, dco_spread, dco_post,
-    .xedit = DCO_X, .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc,
+    .xedit = DCO_X, .xn = DCO_NX, .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc,
 };

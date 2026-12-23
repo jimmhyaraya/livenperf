@@ -57,7 +57,8 @@ static const preset_t POLYMOD_PRESETS[] = {
     {"SHARD BELL", {1, 1, 24, 30, 110, 1, 95, 8}, {0, 86, 0, 90}, 0, 0, FX(0, 20, 0, 0)},
 };
 #define PMX(pw, trk, a, d, s, r) {pw, trk, 0, 0, 0, 0, 0, 0, a, d, s, r}
-static const int8_t POLYMOD_X[][NPX] = {               /* PW TRK, ENV FLT's ATK DEC SUS REL */
+enum { POLYMOD_NX = 12 };                 /* how many P_X it has */
+static const int8_t POLYMOD_X[][POLYMOD_NX] = {               /* PW TRK, ENV FLT's ATK DEC SUS REL */
     PMX(0, 2, 0, 102, 30, 60),       /* SYNC SWEEP (0.6.5: by two sync sounds of the original, measured) */
     PMX(0, 1, 50, 92, 86, 50),       /* POLY BRASS */
     PMX(0, 2, 0, 86, 40, 74),        /* BELL MOD */
@@ -141,8 +142,8 @@ static void polymod_from25(int16_t *p)
     p[P_ED_FX] = (int16_t)clamp(tr, -64, 63);
 }
 
-static const param_desc_t POLYMOD_XEDIT[NPX] = {
-    [0] = {"PW", F_BIPCT, -64, 63, 0, 0, 0}, [1] = {"TRK", F_ENUM, 0, 2, 1, N_PM_TK, 0},
+static const param_desc_t POLYMOD_XEDIT[POLYMOD_NX] = {
+    [0] = {"PW", F_PW, -64, 63, 0, 0, "\143"}, [1] = {"TRK", F_ENUM, 0, 2, 1, N_PM_TK, 0},
     [8] = {"ATK", F_TIME, 0, 127, 0, 0, 0}, [9] = {"DEC", F_TIME, 0, 127, 84, 0, 0},
     [10] = {"SUS", F_PCT, 0, 127, 64, 0, 0}, [11] = {"REL", F_TIME, 0, 127, 50, 0, 0},
 };
@@ -161,5 +162,5 @@ static const engine_t ENG_POLYMOD = {
     },
     POLYMOD_PRESETS, NELEM(POLYMOD_PRESETS), 1, pro_note_on, pro_render,
     0xE8A4, {P_E4, P_E6, P_E7, P_REL}, .amp = pro_amp, .spread = polymod_spread,
-    .xedit = POLYMOD_XEDIT, .xpre = POLYMOD_X, .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"},
+    .xedit = POLYMOD_XEDIT, .xn = POLYMOD_NX, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"},
 };

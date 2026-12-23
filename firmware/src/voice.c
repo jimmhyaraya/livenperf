@@ -942,7 +942,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             uint32_t sw = t->p[P_VOICE] != pm[4] || t->p[P_FTYPE] != pm[5];   /* (VOICE's mode, ANALOG's TYPE: too) */
             for (i = 0; i < 8u; i++)
                 sw |= e->edit[i].names && t->p[P_E0 + i] != pl[i];
-            for (i = 0; e->xedit && i < NPX; i++)       /* (2.6: the engine's own switches: SYNC, SLOPE...) */
+            for (i = 0; i < e->xn; i++)                 /* (2.6: the engine's own switches: SYNC, SLOPE...) */
                 sw |= e->xedit[i].names && t->p[P_X0 + i] != pl[8u + i];
             for (i = 0; sw && i < NVOICE; i++)
                 if (t->v[i].active && t->v[i].env_out)

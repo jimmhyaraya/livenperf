@@ -104,7 +104,8 @@ static const preset_t BLADE_PRESETS[] = {
     {"GLASS PAD", {72, 3, 1, 9, 0, 30, 76, 40}, {60, 96, 112, 90}, 16, 0, FX(0, 30, 0, 0)},
     {"RISE TIDE", {64, 2, 0, 10, 0, 30, 56, 76}, {90, 118, 124, 100}, 14, 0, FX(0, 30, 0, 0)},
 };
-static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][NPX] = {
+enum { BLADE_NX = 14 };                 /* how many P_X it has */
+static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][BLADE_NX] = {
     /* HPF PW SINE RING  SPEED DEPTH HRES --  F-ATK F-DEC START F-REL  R-ATK R-DEC */
     {6, 0, 100, 0, 64, 0, 44, 0, 70, 88, -30, 72, 0, 90},          /* FILM BRASS */
     {4, 0, 80, 0, 64, 0, 60, 0, 112, 106, -20, 92, 0, 90},         /* BLADE PAD */
@@ -123,9 +124,9 @@ static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][NPX] = {
     {40, 0, 90, 0, 64, 0, 84, 0, 90, 96, -10, 92, 0, 90},          /* GLASS PAD */
     {8, 0, 100, 0, 64, 0, 10, 0, 127, 112, -50, 104, 0, 90},       /* RISE TIDE */
 };
-static const param_desc_t BLADE_XD[NPX] = {
+static const param_desc_t BLADE_XD[BLADE_NX] = {
     {"HPF", F_CUTOFF, 0, 127, 0, 0, 0},
-    {"PW", F_BIPCT, -64, 63, 0, 0, 0},
+    {"PW", F_PW, -64, 63, 0, 0, "\076"},
     {"SINE", F_PCT, 0, 127, 127, 0, 0},
     {"RING", F_PCT, 0, 127, 0, 0, 0},
     {"SPEED", F_PCT, 0, 127, 64, 0, 0},
@@ -167,8 +168,8 @@ static const engine_t ENG_BLADE = {
     .block = c80_block,
     .spread = c80_spread,
     .post = blade_post,
-    .xedit = BLADE_XD,
-    .xpre = BLADE_X,
+    .xedit = BLADE_XD, .xn = BLADE_NX,
+    .xpre = BLADE_X[0],
     .from25 = blade_from25,
     .xtitle = {"COLOR", "RING MOD", 0},
     .xat = BLADE_XAT,
