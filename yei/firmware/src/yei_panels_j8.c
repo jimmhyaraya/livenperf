@@ -171,7 +171,7 @@ static const yei_psec_t YJ8_KS_1[] = {{"HPF", 0, 0}, {"VCF", 1, 3}, {"ENV-1", 4,
 static const yei_psec_t YJ8_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const YJ8_DIAL[YEI_NPG][8] = {
     {"RATE", "LFO", "ENV", "WIDTH", "X-MOD", "TUNE", "FINE", "1 - 2"},
-    {"CUTOFF", "CUTOFF", "RESO", "ENV", "ATTACK", "DECAY", "SUST", "RELEASE"},
+    {"HPF", "CUTOFF", "RESO", "ENV", "ATTACK", "DECAY", "SUST", "RELEASE"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PJ8 = {
     .tint = {{0xFF5080, 0xFF8150}, {0xFF5080, 0xFF5050, 0xFF8150}, {0xFF5080, 0xFF505F, 0xFF5F50, 0xFF8150}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
