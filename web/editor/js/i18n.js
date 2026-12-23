@@ -331,7 +331,7 @@ Object.assign(STR.en, {
   importNeeds: "The file says the sound uses {list} of the unit it came from: here it plays whatever this unit has there.",
   importMayNeed: "A sound that uses a sample, a drum kit or an FM6 voice plays what this unit has in that place.",
   importDrumsHas: "{name}: this song already has drums.", importFull: "{n} sound(s) did not fit: no free slot.", importNoDrumsUser: "Drum sounds cannot be USER sounds: they were left out.",
-  soundBad: "{name}: damaged, left out.", soundNoEngine: "{name}: this firmware has no {engine} engine, left out.", soundNewerParams: "{name}: made with a newer firmware; parameters this one lacks were left out.",
+  soundBad: "{name}: damaged, left out.", soundNoEngine: "{name}: this firmware has no {engine} engine, left out.", soundNewerParams: "{name}: made with a newer firmware; parameters this one lacks were left out.", soundNewerEngine: "{name}: made with firmware 2.6 or later. Here it plays on {engine} without the newer settings, so it may sound different.",
   soundPressure: "Pad pressure comes from an SMK-37: kept, but the {fm1} does not use it.",
   badSound: "This file is not a LIVEnPERF sound.", soundNewer: "This sound file is from a newer editor: reload the page to update it.",
 });
@@ -354,7 +354,7 @@ Object.assign(STR.es, {
   importNeeds: "El archivo indica que el sonido usa {list} del equipo de origen: aquí suena lo que este equipo tenga en ese lugar.",
   importMayNeed: "Un sonido que usa un sample, un kit de batería o una voz FM6 suena con lo que este equipo tenga en ese lugar.",
   importDrumsHas: "{name}: esta canción ya tiene batería.", importFull: "{n} sonido(s) no cupieron: no hay espacio libre.", importNoDrumsUser: "Los sonidos de batería no pueden ser USER: se omitieron.",
-  soundBad: "{name}: dañado, se omitió.", soundNoEngine: "{name}: este firmware no tiene el motor {engine}, se omitió.", soundNewerParams: "{name}: hecho con un firmware más nuevo; se omitieron parámetros que este no tiene.",
+  soundBad: "{name}: dañado, se omitió.", soundNoEngine: "{name}: este firmware no tiene el motor {engine}, se omitió.", soundNewerParams: "{name}: hecho con un firmware más nuevo; se omitieron parámetros que este no tiene.", soundNewerEngine: "{name}: hecho con el firmware 2.6 o posterior. Aquí suena en {engine} sin los ajustes nuevos, así que puede sonar distinto.",
   soundPressure: "La presión de pads viene de un SMK-37: se conserva, pero el {fm1} no la usa.",
   badSound: "Este archivo no es un sonido de LIVEnPERF.", soundNewer: "Este archivo de sonido es de un editor más nuevo: recarga la página para actualizarlo.",
 });
@@ -879,11 +879,11 @@ Object.assign(STR.es, {
 });
 
 Object.assign(STR.en, { pageCap: "{t} {i}/{n} · K1 TO K{k}" });
-Object.assign(STR.en, { sgArp: "ARP", sgVoice: "VOICE", sgSlicer: "SLICER", sgFx: "EFFECTS", sgMix: "LEVEL", sgAt: "TOUCH", backTo: "◀ {w}", backSong: "SONG", dropDone: "Sound dropped.", backSet: "SET", arpModeT: "Arpeggiator mode: click to choose" });
+Object.assign(STR.en, { sgMore: "MORE", sgFenv: "ENV FLT", sgOwn: "MORE", gMore: "More", gFenv: "Filter envelope", gOwn: "More", opsOn: "OPERATORS", sgArp: "ARP", sgVoice: "VOICE", sgSlicer: "SLICER", sgFx: "EFFECTS", sgMix: "LEVEL", sgAt: "TOUCH", backTo: "◀ {w}", backSong: "SONG", dropDone: "Sound dropped.", backSet: "SET", arpModeT: "Arpeggiator mode: click to choose" });
 Object.assign(STR.en, { noEnv: "{e} USES ITS OPERATOR ENVELOPES" });
 Object.assign(STR.es, { noEnv: "{e} USA LAS ENVOLVENTES DE SUS OPERADORES" });
 Object.assign(STR.es, { pageCap: "{t} {i}/{n} · K1 A K{k}" });
-Object.assign(STR.es, { sgArp: "ARP", sgVoice: "VOZ", sgSlicer: "SLICER", sgFx: "EFECTOS", sgMix: "NIVEL", sgAt: "TOQUE", backTo: "◀ {w}", backSong: "CANCIÓN", dropDone: "Sonido soltado.", backSet: "SET", arpModeT: "Modo del arpegiador: clic para elegir" });
+Object.assign(STR.es, { sgMore: "MÁS", sgFenv: "ENV FLT", sgOwn: "MÁS", gMore: "Más", gFenv: "Envolvente del filtro", gOwn: "Más", opsOn: "OPERADORES", sgArp: "ARP", sgVoice: "VOZ", sgSlicer: "SLICER", sgFx: "EFECTOS", sgMix: "NIVEL", sgAt: "TOQUE", backTo: "◀ {w}", backSong: "CANCIÓN", dropDone: "Sonido soltado.", backSet: "SET", arpModeT: "Modo del arpegiador: clic para elegir" });
 Object.assign(STR.en, {
   lpTitle: "The song", lpSong: "Song", lpFree: "free", lpHint: "Drag a sound to a place ({n}/16).", lpDrumsT: "The drums are the song's own: set them in the song's Drums card.",
 });

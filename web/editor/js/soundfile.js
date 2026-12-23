@@ -21,7 +21,7 @@ export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192
 // ---- (LIVEnPERF 2.6, Core claude/v26-motores: upreset.c) an engine's own values, up to 24 (ids 72..95). Here a sound that has them
 // has p[72..95]; one of 72 values is of before 2.6, and a unit of 2.6 turns it into its engine's as it is now (TRACK_PUT with a byte
 // 1, or by itself when it is a USER one). A USER record has no room for them: they take the places of values a sound never brings,
-// told by the kind's top bit. XAT: for each engine that has them, those places in order (the last twelve are the engine's own list)
+// told by the kind's top bit (a place named twice is the last one's: the other is a value that engine has not). XAT: for each engine that has them, those places in order (the last twelve are the engine's own list)
 export const OWN = { ID0: 72, N: 24, BIT: 0x80 };
 const XAT0 = [25, 26, 27, 29, 30, 31, 32, 49, 50, 51, 52, 40], X12 = (a, z) => [...XAT0, ...a, ...new Array(12 - a.length).fill(z)];
 const XAT = { 2: X12([30, 31, 32, 49, 0, 39, 58, 15, 7], 7), 9: X12([30, 31, 32, 49, 50, 51, 52, 40, 58], 58), 12: XAT0, 13: XAT0, 14: XAT0,
@@ -153,7 +153,7 @@ export function decodeUpBank3(b) {
     const p = Array.from({ length: UP.PMAX }, (_, i) => (i === P_AT ? (v.getInt8(o + 17) * 256 + b[o + 18 + i]) : v.getInt8(o + 18 + i)));
     out[k] = { engine: b[o + 2], np: UP3.NP, name: asc(b, o + 4, 12), kind: b[o + 16], p };
     if (known3(b, o) && b[o + 16] & OWN.BIT) {
-      const at = XAT[b[o + 2]], x = Array.from({ length: OWN.N }, (_, i) => (i < at.length ? v.getInt8(o + 18 + at[i]) : 0));
+      const at = XAT[b[o + 2]], x = Array.from({ length: OWN.N }, (_, i) => (at.lastIndexOf(at[i]) === i && i < at.length ? v.getInt8(o + 18 + at[i]) : 0));
       for (const i of at) p[i] = XDEF[i] || 0;
       Object.assign(out[k], { own: true, raw: b.slice(o, o + UP3.RSIZE), kind: b[o + 16] & 127, p: [...p, ...x] });
     } else if (!known3(b, o)) Object.assign(out[k], { newer: true, raw: b.slice(o, o + UP3.RSIZE), name: upName(out[k].name || "?"), kind: (b[o + 16] & 15) <= 8 ? b[o + 16] & 15 : 0 });

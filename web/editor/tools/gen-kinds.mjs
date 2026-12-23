@@ -2,16 +2,20 @@
 // Builds js/kinds.js from the firmware's preset list (firmware/src/ui.c BANK: kind, engine, name; core.h ENGI_*), so the
 // editor can filter the factory sounds by kind (BASS KEYS ORGN PAD LEAD PLCK STAB FX) as the unit's PRESETS does.
 // Usage: node web/editor/tools/gen-kinds.mjs [ui.c] [core.h]   (read only; writes web/editor/js/kinds.js)
+// The sounds of the kinds.js there is stay (a unit of before has them); one in both takes this ui.c's kind.
 import fs from "node:fs";
 const ui = fs.readFileSync(process.argv[2] || "firmware/src/ui.c", "utf8"), core = fs.readFileSync(process.argv[3] || "firmware/src/core.h", "utf8");
 const engi = {}; for (const m of core.matchAll(/#define\s+(ENGI_\w+)\s+(\d+)u?/g)) engi[m[1]] = +m[2];
 const kinds = ui.match(/BANK_KIND\[\]\s*=\s*\{([^}]*)\}/)[1].split(",").map((x) => x.trim().replace(/"/g, "")).filter(Boolean);
-const map = {};
+const map = fs.existsSync("web/editor/js/kinds.js") ? { ...(await import(process.cwd() + "/web/editor/js/kinds.js")).PRESET_KIND } : {}, was = { ...map };
+const short = { ORGAN: "ORGN", PLUCK: "PLCK" };                   // (the BK_ names that are longer than the kind's word on the unit, BANK_KIND)
+for (const k of Object.keys(map)) map[k] = was[k] = short[map[k]] || map[k];
 for (const m of ui.matchAll(/\{BK_(\w+), (\w+), "([^"]+)"\}/g)) {
   if (m[1] === "GONE") continue;
   const e = /^\d+$/.test(m[2]) ? +m[2] : engi[m[2]];
   if (e == null) throw new Error("unknown engine " + m[2]);
-  map[`${e}:${m[3]}`] = m[1];
+  const k = `${e}:${m[3]}`, kd = short[m[1]] || m[1]; if (was[k] && was[k] !== kd) console.log("changed:", k, was[k], "->", kd);
+  map[k] = kd;
 }
 const out = `// SPDX-License-Identifier: GPL-3.0-only OR MIT
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.

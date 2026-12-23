@@ -62,9 +62,10 @@ function layout(gr) {
 }
 
 // ---- the patch through the macros (eng_fm6.c fm6_slot_get + fm6_sync) ----------------------------------------------
-const NSLOT = 8 + 27, SLOT = (s) => (s < 8 ? "F" + (s + 1) : "B" + (s - 7));
+const NSLOT = 8 + 27 + 8, FAC = (s) => s < 8 || s >= 35, SLOT = (s) => (s < 8 ? "F" + (s + 1) : s < 35 ? "B" + (s - 7) : "F" + (s - 26));   // (F9..F16: 2.6)
+export const voiceFb = (s, data) => voiceOf(clamp(s | 0, 0, NSLOT - 1), data).v[135];
 function voiceOf(s, data) {
-  if (s < 8) return { v: V.factory(s), note: "" };
+  if (FAC(s)) return { v: V.factory(s), note: "" };
   const bank = data && data.fm6Bank, pk = bank && bank[s - 8];
   if (pk) return { v: V.unpack(pk), note: "" };
   return { v: V.init(), note: bank && bank.length ? " EMPTY" : " NOT READ" };   // (the unit plays the init voice when empty)
@@ -83,7 +84,7 @@ function effOf(e, data) {
     for (let j = 0; j < 4; j++) o[R1 + j] = clamp(o[R1 + j] - meg, 0, 99);
     o[KVS] = clamp(o[KVS] + (e[5] | 0), 0, 7);
   }
-  const nm = s < 8 || !note ? V.name(v) : "";
+  const nm = FAC(s) || !note ? V.name(v) : "";
   return { slot: SLOT(s), name: (SLOT(s) + note + (nm ? " " + nm : "")).trim(), alg, fb, ops, car, dt,
     mlvl: clamp(e[2] | 0, -64, 63), note: clamp(NOTE + v[144] - 24, 0, 127) };
 }
@@ -210,8 +211,8 @@ function render(eff, fr, gains, fb, len, warm) {
 // ---- one analysis per sound (the pictures share it) -----------------------------------------------------------------
 const cache = new Map();
 function analyse(e, m, data) {
-  const s = clamp(e[7] | 0, 0, NSLOT - 1), pk = s >= 8 && data && data.fm6Bank ? data.fm6Bank[s - 8] : null;
-  const key = [...e, m.cutoff, m.shape, s >= 8 ? (pk ? Array.from(pk).join(",") : data && data.fm6Bank && data.fm6Bank.length ? "E" : "N") : ""].join("|");
+  const s = clamp(e[7] | 0, 0, NSLOT - 1), pk = !FAC(s) && data && data.fm6Bank ? data.fm6Bank[s - 8] : null;
+  const key = [...e, m.cutoff, m.shape, !FAC(s) ? (pk ? Array.from(pk).join(",") : data && data.fm6Bank && data.fm6Bank.length ? "E" : "N") : ""].join("|");
   if (cache.has(key)) return cache.get(key);
   const eff = effOf(e, data), fr = freqsOf(eff), ml = clamp(m.cutoff >> 8, -150, 150) * 16, fb = clamp(eff.fb + ((m.shape - (64 << 8)) >> 11), 0, 7);
   // the held part: until the carriers settle (or die), 3 s at most; then the release, until they are gone, 3 s at most

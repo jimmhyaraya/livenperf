@@ -12,6 +12,8 @@ const pts = (a) => a.map(([x, y], i) => (i ? "L" : "M") + f1(x) + " " + f1(y)).j
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 // the value cell (editor 2.0): label, big value, a bar; drag up/down (Shift: fine), the wheel, the arrow keys; double click = back to the value the sound had when it was opened (q.orig; else the unit's default)
+// (2.6, params.c F_PW) a pulse's width as it sounds: 50 % at 0, the unit's one character the per cent at the top
+const pwText = (q, v) => { const d = v * ((q.unit || "\x05").charCodeAt(0) - 50); return clamp(50 + Math.trunc((d * 2 + (d < 0 ? -q.max : q.max)) / (q.max * 2)), 4, 96) + " %"; };
 export function knob(q, v, onChange) {
   const range = q.max - q.min, bip = q.min < 0;
   const el = document.createElement("div");
@@ -21,7 +23,7 @@ export function knob(q, v, onChange) {
   lab.className = "vclab"; val.className = "vcval"; bar.className = "vcbar"; lab.textContent = q.label;
   bar.append(fill); el.append(lab, val, bar);
   let cur = v;
-  const text = () => (q.names && q.names.length && q.names[cur - q.min] != null ? q.names[cur - q.min] : cur + (q.unit ? " " + q.unit : ""));
+  const text = () => (q.names && q.names.length && q.names[cur - q.min] != null ? q.names[cur - q.min] : q.fmt === 16 ? pwText(q, cur) : cur + (q.unit ? " " + q.unit : ""));
   const draw = () => {
     const n = range ? clamp((cur - q.min) / range, 0, 1) : 0;
     if (bip) { const z = clamp((0 - q.min) / range, 0, 1); fill.style.left = Math.min(n, z) * 100 + "%"; fill.style.width = Math.abs(n - z) * 100 + "%"; }

@@ -43,7 +43,7 @@ const mock = () => { const calls = []; const ctx = new Proxy({}, { get: (t, k) =
 const names = Object.keys(ENGINES);
 for (const name of names) {
   const eng = ENGINES[name];
-  ok(ENGINE_NAMES.includes(name), name + " has an engine number");
+  ok(eng.new26 || ENGINE_NAMES.includes(name), name + " has an engine number");
   ok(Array.isArray(eng.defaults) && eng.defaults.length === 8, name + ": its 8 defaults");
   const gl = graphs(name), kinds = [...new Set([...panels(name), ...gl.map((g) => g.id)])];
   if (eng.graphs) for (const g of eng.graphs) ok(g.id && g.title && g.why && [0, 1, 2].includes(g.page ?? 0) && eng.draw && eng.draw[g.id], `${name} ${g.id}: titled, explained, drawn`);
@@ -90,6 +90,10 @@ ok(engineOf(0) === "ANALOG" && engineOf("analog") === "ANALOG" && engineOf(1) ==
   const q = base(); q[P.LPOL] = 1; ok(picture("lfo", "ANALOG", q).lines.at(-1).pts.every(([, y]) => y >= 0.07), "LFO UNI stays above the floor");
   const r = base(); r[P.ATK] = 127; const e1 = picture("env", "ANALOG", r); r[P.ATK] = 0; const e0 = picture("env", "ANALOG", r);
   ok(e1.dots[0][0] > e0.dots[0][0], "ENV: a longer attack reaches its peak later");
+}
+{                                                                             // (2.6) the slope, an own value: 24 dB falls faster
+  const f = (name, s) => { const p = [...base().slice(0, 72), ...new Array(24).fill(0)]; [60, 0, 0, 64, 1, 1, 0, 0].forEach((v, i) => (p[PE0 + i] = v)); p[77] = s; return picture("vcf", name, p).lines.at(-1).pts[110][1]; };
+  for (const name of ["J-8", "J-OBX"]) ok(f(name, 1) < f(name, 0), name + ": SLOPE 24 under 12 past the cutoff");
 }
 const missing = ENGINE_NAMES.filter((x) => x !== "-" && !ENGINES[x]);
 console.log(`graphs ok (${n} checks, ${names.length} engines${missing.length ? "; not drawn yet: " + missing.join(" ") : ""})`);

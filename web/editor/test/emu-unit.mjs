@@ -18,7 +18,7 @@ export async function makeUnits(path) {
       const n = ex.web_sysex(d.length), out = n ? Uint8Array.from(new Uint8Array(ex.memory.buffer, ex.web_sysex_out(), n)) : [];
       setTimeout(() => { for (const f of splitFrames(out)) link.receive(f); run(20); }, 0);
     }, { timeout: 3000 });
-    u.rq = (r, o) => { if (r[0] === 36 && r[1][0] === 0) u.puts.push(r[1][1]); return link.request(r, { ...o, timeout: 3000 }); };   // (BK_PUT begin: id)
+    u.rq = (r, o) => { if (r[0] === 36 && r[1][0] === 0) u.puts.push(r[1][1]); return link.request(r, { ...o, timeout: u.wait || 3000 }); };   // (BK_PUT begin: id)
     u.get = async (id) => { const it = (await bkList(u.rq)).find((x) => x.id === id); return it && it.len ? bkRead(u.rq, it) : new Uint8Array(0); };
     u.reboot = () => { run(4000); return unit(Uint8Array.from(flash())); };
     return u;

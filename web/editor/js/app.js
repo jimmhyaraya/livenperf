@@ -15,7 +15,7 @@ import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
 import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js";
 import { USER_KINDS } from "./soundfile.js";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED, is26u, hasOwn, cutP, recsFor, engineAt, oldName, presetChoices, OWN } from "./soundfile.js";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED, is26u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js";
 import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js";
 import * as EX from "./examples.js";
 import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js";
@@ -39,8 +39,9 @@ for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (t
 import { SETLIB_STR } from "./i18n-setlib.js";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
 import { SND_STR } from "./i18n-sounds.js";
+import { ENG26_STR } from "./i18n-eng26.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
-for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
+for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k], ENG26_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
 import { KIT_STR } from "./i18n-kits.js";
 import { kitsPage } from "./kitspage.js";
 import { LANG_STR } from "./i18n-lang.js";
@@ -199,7 +200,10 @@ function bankWords1(s) {
 // (2.0) a key's "$20" variant is what a unit with sounds in places shows (no tracks, no T1..T3): the 1.x wording stays for 1.x units
 const is20 = () => !!(typeof st !== "undefined" && st && st.lay && st.lay.v === 5);
 function sy(t) { return String(t).split(/([●▶◉→–])/).filter((x) => x !== "").map((x) => (/^[●▶◉→–]$/.test(x) ? h("span", { class: "nolnp" }, x) : x)); }   // (RD-9) ● ▶ ◉ → – are not in the LNP fonts: system font
-const T = (k, vars) => { const k20 = k + "$20"; if (is20() && (STR[lang][k20] ?? STR.en[k20]) != null) k = k20; let s = unitWords((is22() && (ORDER_STR[lang] || ORDER_STR.en)[k]) || (STR[lang][k] ?? STR.en[k] ?? k)); if (!/^(names|tipNames)/.test(k)) s = bankWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
+// (2.6) the texts that name an engine: by the name the unit has for it now
+const ENG_RE = new RegExp("\\b(" + Object.keys(ALIAS).join("|") + ")\\b", "g");
+const engWords = (s) => (Array.isArray(s) ? s.map(engWords) : typeof s === "string" ? s.replace(ENG_RE, (n) => ALIAS[n]) : s);
+const T = (k, vars) => { const k20 = k + "$20"; if (is20() && (STR[lang][k20] ?? STR.en[k20]) != null) k = k20; let s = unitWords((is22() && (ORDER_STR[lang] || ORDER_STR.en)[k]) || (STR[lang][k] ?? STR.en[k] ?? k)); if (!/^(names|tipNames)/.test(k)) s = bankWords(s); if (relOf() >= 26) s = engWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 // (help, js/help.js) hp(el, "snd.edit"): the text "help.snd.edit" on any control (hover, focus; {corner: true}: a "?" in a value cell); hq: a "?" button
 const hp = (el, id, o) => hOn(el, id, { T, ...o });
 const hq = (id, name, side) => hIcon(id, { h, T, name, side });
@@ -3044,7 +3048,7 @@ const fm6Flow = () => h("div", { class: "flow", role: "img", "aria-label": T("fl
 function fm6VoiceOf(r) {
   if (!st.info || r.engine !== engineAt(st.info, "FM6")) return "";
   const v = r.p[r.np - 1];
-  if (v < FM6_B0) return " · " + T("fm6Voice", { v: "F" + (v + 1) });
+  if (v < FM6_B0 || v >= 35) return " · " + T("fm6Voice", { v: "F" + (v < FM6_B0 ? v + 1 : v - 26) });
   const pk = lib && lib.fm6 && lib.fm6.slots[v - FM6_B0];
   return " · " + T("fm6Voice", { v: "B" + (v - FM6_B0 + 1) + (pk ? " " + FM6.name(FM6.unpack(pk)) : lib && lib.fm6 ? " " + T("empty") : "") });
 }
