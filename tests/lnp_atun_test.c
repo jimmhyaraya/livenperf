@@ -624,6 +624,10 @@ int main(void)
         hold_edit(1100);
         encs[panel.enc[EN_K1]] += 9;
         frames(3);
+        for (pr = 0; pr < 9u && lnp_pon_same() != LNP_NONE; pr++) {   /* (one the song has not: BANK's order moves) */
+            encs[panel.enc[EN_K1]] += 1;
+            frames(3);
+        }
         e = TSEL->eng_req, pr = TSEL->preset;
         CHECK(!TSEL->user && (e != lnp_song(lnp_cur)->snd[s1].engine || pr != lnp_song(lnp_cur)->snd[s1].preset),
               "PUT ON: another factory sound heard (%u %u)", (unsigned)e, (unsigned)pr);

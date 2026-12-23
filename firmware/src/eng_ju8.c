@@ -47,11 +47,23 @@
 static const char *const N_JU8_SY[] = {"OFF", "SYNC", "LOW"}, *const N_JU8_PM[] = {"LFO", "MAN", "ENV"};
 static const char *const N_JU8_SL[] = {"12DB", "24DB"}, *const N_JU8_ES[] = {"ENV2", "ENV1", "INV1", "2+INV"};
 static const char *const N_JU8_DE[] = {"BOTH", "1", "2"};
-/* SYNC's LOW: TUN2 is VCO-2's rate, 0.25 .. 64 Hz (a third of an octave a name, two steps) */
-static const char *const N_JU8_HZ[] = {"0.25", "0.31", "0.40", "0.50", "0.63", "0.79", "1.0", "1.3", "1.6", "2.0", "2.5", "3.2", "4.0",
-                                       "5.0", "6.3", "8.0", "10", "13", "16", "20", "25", "32", "40", "51", "64", 0};
+/* SYNC's LOW: TUN2 is VCO-2's rate, 0.25 .. 64 Hz (a sixth of an octave a step), written here as param_format shows it */
+static char ju8_hz[8];
+static const char *const N_JU8_HZ[] = {ju8_hz, 0};
 static const param_desc_t JU8_HZ = {"TUN2", F_INT, -24, 24, 0, N_JU8_HZ, "Hz"};
-static const param_desc_t *ju8_desc(const track_t *t, uint32_t k) { return k == 6u && t->p[J8_V2MD] == 2 ? &JU8_HZ : 0; }
+static const param_desc_t *ju8_desc(const track_t *t, uint32_t k)
+{
+    uint32_t o, c;
+    if (k != 6u || t->p[J8_V2MD] != 2)
+        return 0;
+    o = (uint32_t)(clamp(t->p[J8_TUN2], -24, 24) + 24);
+    c = (25u * (JU8_2X(o % 6u * 1024u / 6u) >> 16) << (o / 6u)) >> 14;                       /* 1/100 Hz */
+    if (c < 1000u)
+        fmt_fix(ju8_hz, (int32_t)c, 2);
+    else
+        fmt_fix(ju8_hz, (int32_t)(c / 10u), 1);
+    return &JU8_HZ;
+}
 static const param_desc_t *ju8_cdesc(const track_t *t, uint32_t id)
 {
     static const param_desc_t D[3] = {{"FLT", F_PCT, 0, 127, 0, 0, 0}, {"--", F_INT, 0, 0, 0, 0, 0}, {"VCO", F_ENUM, 0, 2, 0, N_JU8_DE, 0}};
@@ -61,45 +73,47 @@ static const param_desc_t *ju8_cdesc(const track_t *t, uint32_t id)
 enum { JU8_NX = 12 };                 /* how many P_X it has */
 static const param_desc_t JU8_X[JU8_NX] = {
     {"XMOD", F_PCT, 0, 127, 0, 0, 0},  {"SYNC", F_ENUM, 0, 2, 0, N_JU8_SY, 0},
-    {"PW", F_PCT, 0, 127, 0, 0, 0},    {"HPF", F_PCT, 0, 127, 0, 0, 0},
+    {"PW", F_PW, 0, 127, 0, 0, "\005"},    {"HPF", F_PCT, 0, 127, 0, 0, 0},
     {"PWM", F_ENUM, 0, 2, 1, N_JU8_PM, 0}, {"SLOPE", F_ENUM, 0, 1, 1, N_JU8_SL, 0},
     {"TRK", F_PCT, 0, 127, 64, 0, 0},  {"ESRC", F_ENUM, 0, 3, 1, N_JU8_ES, 0},
     {"ATK", F_TIME, 0, 127, 0, 0, 0},  {"DEC", F_TIME, 0, 127, 64, 0, 0},
     {"SUS", F_PCT, 0, 127, 64, 0, 0},  {"REL", F_TIME, 0, 127, 60, 0, 0},
 };
 
-/* sixteen sounds, after Mini-Ju08's patches (the J Edition has its 64) */
+/* sixteen sounds: the J Edition's (Mini-Ju08's patches), UX's list for 2.6 */
 static const preset_t JU8_PRESETS[] = {
-    /* name, {CUT, RES, ENV, MIX, WAV1, WAV2, TUN2, FINE}, {A D S R}, 0, mono */
-    {"BIG BRASS", {55, 15, 70, 64, 1, 1, 0, 3}, {35, 65, 100, 62}, 0, 0, FX(0, 0, 0, 6)},
-    {"GRAND PAD", {67, 10, 15, 64, 1, 1, 0, 4}, {60, 60, 127, 87}, 0, 0, FX(0, 40, 0, 10), XP(P_LD_PIT + 1, 3, P_LRATE + 1, 80)},
-    {"PWM STRNG", {85, 0, 0, 64, 2, 1, 0, 3}, {64, 60, 127, 85}, 0, 0, FX(0, 40, 0, 10), XP(P_LRATE + 1, 65)},
-    {"VELVET PAD", {52, 0, 0, 50, 0, 1, 0, 3}, {74, 60, 127, 90}, 0, 0, FX(0, 40, 0, 10), XP(P_LD_PIT + 1, 3, P_LRATE + 1, 75)},
-    {"TIDE PAD", {30, 55, 60, 64, 1, 1, 0, 5}, {76, 60, 127, 97}, 0, 0, FX(0, 40, 0, 10)},
-    {"SWELL HORN", {50, 0, 75, 64, 1, 1, 0, 3}, {71, 85, 115, 72}, 0, 0, FX(0, 0, 0, 10)},
-    {"SYNC SOLO", {107, 0, 0, 127, 1, 1, 12, 0}, {0, 60, 127, 55}, 0, 1, FX(0, 0, 0, 6), XP(P_ED_PIT + 1, 27, P_LD_SHP + 1, 2)},
-    {"SAW SOLO", {85, 20, 25, 64, 1, 1, 0, 2}, {0, 60, 127, 55}, 0, 1, FX(0, 0, 0, 6),
+    /* name, {CUT, RES, ENV, MIX, WAV1, WAV2, TUN2, FINE}, {A D S R}, 0, mono; the J Edition's name where it is another */
+    {"SYNC BASS", {75, 0, 20, 100, 1, 1, 24, 0}, {0, 75, 85, 40}, 0, 1, FX(0, 0, 0, 0), XP(P_ED_PIT + 1, 22, P_LD_SHP + 1, 2)},
+    {"E-PIANO", {90, 0, 0, 25, 0, 0, 24, 0}, {0, 95, 0, 65}, 0, 0, FX(0, 48, 0, 0)},
+    {"FELT KEYS", {45, 0, 50, 50, 3, 1, 0, 2}, {0, 82, 30, 65}, 0, 0, FX(0, 0, 0, 0)}, /* Soft Keys: J-CZ1 has that name */
+    {"ORGAN", {110, 0, 0, 55, 3, 0, 12, 0}, {0, 50, 127, 25}, 0, 0, FX(0, 0, 0, 0), XP(P_LD_PIT + 1, 2, P_LRATE + 1, 87)},
+    {"VELVET PAD", {52, 0, 0, 50, 0, 1, 0, 3}, {74, 60, 127, 90}, 0, 0, FX(0, 48, 0, 0),              /* Warm Pad */
+     XP(P_LD_PIT + 1, 3, P_LRATE + 1, 75)},
+    {"SLOW SWEEP", {30, 55, 60, 64, 1, 1, 0, 5}, {76, 60, 127, 97}, 0, 0, FX(0, 48, 0, 0)},
+    {"STRINGS", {87, 5, 0, 64, 1, 1, 0, 4}, {69, 60, 127, 85}, 0, 0, FX(0, 48, 0, 0),
+     XP(P_LD_PIT + 1, 6, P_LRATE + 1, 85, P_LFADE + 1, 86)},
+    {"SYNC EDGE", {107, 0, 0, 127, 1, 1, 12, 0}, {0, 60, 127, 55}, 0, 1, FX(0, 0, 0, 0),              /* Sync Lead */
+     XP(P_ED_PIT + 1, 27, P_LD_SHP + 1, 2)},
+    {"SQUARE LD", {80, 0, 0, 64, 3, 2, 0, 3}, {0, 60, 127, 55}, 0, 1, FX(0, 0, 0, 0),
      XP(P_LD_PIT + 1, 4, P_LRATE + 1, 87, P_LFADE + 1, 94)},
-    {"SQUARE DUO", {80, 0, 0, 64, 3, 2, 0, 3}, {0, 60, 127, 55}, 0, 1, FX(0, 0, 0, 6),
-     XP(P_LD_PIT + 1, 4, P_LRATE + 1, 87, P_LFADE + 1, 94)},
-    {"TWIN BASS", {75, 25, 55, 64, 1, 1, -12, 5}, {0, 80, 100, 42}, 0, 1, FX(0, 0, 0, 0)},
-    {"SNAP BASS", {77, 0, 75, 64, 2, 1, -12, 0}, {0, 90, 70, 45}, 0, 1, FX(0, 0, 0, 0)},
-    {"XMOD BASS", {77, 0, 40, 35, 1, 0, 12, 0}, {0, 80, 90, 42}, 0, 1, FX(0, 0, 0, 0)},
-    {"SOFT POLY", {45, 0, 50, 50, 3, 1, 0, 2}, {0, 82, 30, 65}, 0, 0, FX(0, 0, 0, 6)},
-    {"SAW PLUCK", {62, 0, 75, 64, 1, 1, 0, 3}, {0, 75, 0, 65}, 0, 0, FX(0, 0, 0, 6)},
-    {"XMOD BELL", {115, 0, 0, 0, 0, 0, 24, 0}, {0, 95, 0, 90}, 0, 0, FX(0, 0, 0, 10)},
+    {"PIZZICATO", {57, 0, 60, 64, 1, 1, 0, 3}, {0, 70, 0, 50}, 0, 0, FX(0, 0, 0, 0)},
+    {"TUBULAR", {110, 0, 0, 0, 0, 0, 24, 19}, {0, 107, 0, 102}, 0, 0, FX(0, 0, 0, 0)},             /* Tube Bell */
+    {"KALIMBA", {105, 0, 0, 35, 0, 0, 0, 0}, {0, 72, 0, 65}, 0, 0, FX(0, 0, 0, 0)},
+    {"SOFT BRASS", {45, 10, 50, 64, 1, 1, 0, 2}, {46, 70, 105, 67}, 0, 0, FX(0, 0, 0, 0)},
+    {"NOISE WIND", {82, 60, 0, 127, 1, 3, 0, 0}, {78, 60, 127, 100}, 0, 0, FX(0, 0, 0, 0), XP(P_LD_FLT + 1, 9, P_LRATE + 1, 37)},
+    {"LASER", {115, 0, 0, 0, 3, 1, 0, 0}, {0, 70, 0, 50}, 0, 0, FX(0, 0, 0, 0), XP(P_ED_PIT + 1, 55)},
     {"INIT", {100, 0, 0, 0, 1, 1, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},   /* (the last: ui.c eng_init_pi) */
 };
 static const int8_t JU8_XPRE[][JU8_NX] = {
     /* XMOD SYNC PW HPF, PWM SLOPE TRK ESRC, ENV-1's ATK DEC SUS REL */
-    {0, 0, 0, 0, 1, 1, 64, 1, 39, 72, 55, 65},      {0, 0, 0, 0, 1, 1, 64, 1, 69, 95, 45, 90},
-    {0, 0, 50, 25, 0, 1, 64, 0, 0, 60, 64, 60},     {0, 0, 0, 0, 1, 1, 64, 0, 0, 60, 64, 60},
-    {0, 0, 0, 0, 1, 1, 64, 1, 94, 107, 35, 102},    {0, 0, 0, 0, 1, 1, 64, 1, 76, 90, 60, 75},
-    {0, 1, 0, 0, 1, 1, 64, 0, 0, 67, 0, 60},        {0, 0, 0, 0, 1, 1, 64, 1, 0, 70, 30, 60},
-    {0, 0, 0, 0, 1, 1, 64, 0, 0, 60, 64, 60},       {0, 0, 0, 0, 1, 1, 64, 1, 0, 65, 35, 50},
-    {0, 0, 45, 0, 1, 1, 64, 1, 0, 62, 25, 60},      {30, 0, 0, 0, 1, 1, 64, 1, 0, 65, 0, 60},
-    {0, 0, 0, 0, 1, 1, 64, 1, 0, 70, 15, 60},       {0, 0, 0, 0, 1, 1, 64, 1, 0, 62, 0, 60},
-    {60, 0, 0, 25, 1, 1, 64, 0, 0, 60, 64, 60},     {0, 0, 0, 0, 1, 1, 64, 1, 0, 64, 64, 60},
+    {0, 1, 0, 0, 1, 1, 64, 1, 0, 62, 0, 60},        {14, 0, 0, 0, 1, 1, 64, 0, 0, 60, 64, 60},
+    {0, 0, 0, 0, 1, 1, 64, 1, 0, 70, 15, 60},       {0, 0, 0, 15, 1, 1, 64, 0, 0, 60, 64, 60},
+    {0, 0, 0, 0, 1, 1, 64, 0, 0, 60, 64, 60},       {0, 0, 0, 0, 1, 1, 64, 1, 94, 107, 35, 102},
+    {0, 0, 0, 35, 1, 1, 64, 0, 0, 60, 64, 60},      {0, 1, 0, 0, 1, 1, 64, 0, 0, 67, 0, 60},
+    {0, 0, 0, 0, 1, 1, 64, 0, 0, 60, 64, 60},       {0, 0, 0, 20, 1, 1, 64, 1, 0, 62, 0, 60},
+    {45, 0, 0, 0, 1, 1, 64, 0, 0, 60, 64, 60},      {10, 0, 0, 0, 1, 1, 64, 0, 0, 60, 64, 60},
+    {0, 0, 0, 0, 1, 1, 64, 1, 51, 80, 55, 70},      {0, 0, 0, 0, 1, 1, 64, 0, 0, 60, 64, 60},
+    {0, 0, 0, 0, 1, 1, 64, 0, 0, 62, 0, 60},        {0, 0, 0, 0, 1, 1, 64, 1, 0, 64, 64, 60},
 };
 _Static_assert(NELEM(JU8_XPRE) == NELEM(JU8_PRESETS), "JU8_XPRE: a row a preset");
 
