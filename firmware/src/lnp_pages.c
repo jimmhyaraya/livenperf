@@ -77,7 +77,7 @@ UI_SMALL static int lnp_put_hdr(uint32_t k)
 UI_SMALL static void lnp_snd_user(lnp_snd_t *d, uint32_t u)
 {
     const up_crec_t *r = up_crec(u);
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     char nm[16];
     uint32_t j;
     up_cvalues(r, v);
@@ -2182,7 +2182,7 @@ static struct {
     uint8_t dirty;                                       /* (2.5, QA Web S-8) the bank's sounds were unsaved then */
     uint16_t user;
     int8_t fav;
-    int16_t p[P_COUNT];
+    int16_t p[P_NALL];
 } lnp_bun;
 UI_SMALL static void lnp_bun_take(void)
 {
@@ -3269,7 +3269,7 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
         lnp_pv.on = 1, lnp_pv.trk = (uint8_t)ti, lnp_pv.cur = lnp_cur, lnp_pv.scn = (uint8_t)lnp_scene;
         if (ti == TRK_DRUM)
             lnp_drlink();
-        for (i = 0; i < P_COUNT; i++)
+        for (i = 0; i < P_NALL; i++)
             lnp_pv.p[i] = t->p[i];
         lnp_pv.eng = t->eng_req, lnp_pv.preset = t->preset, lnp_pv.user = t->user;
         lnp_pv.tsnd = ti == TRK_DRUM ? lnp_drum_snd : lnp_tsnd[ti];

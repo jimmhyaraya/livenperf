@@ -675,6 +675,7 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
         }
         preset_extras(t->p, pr);                     /* glide, pitch / LFO modulation, voice mode */
     }
+    preset_x(t->p, t->eng_req % NENGINES, pi);       /* (2.6: the engine's own values) */
     fm6_track_loaded(t);                             /* FM6: the preset's patch (its PTCH) */
 }
 
@@ -694,6 +695,7 @@ UI_SMALL static void set_engine_of(track_t *t, uint32_t ei)
     t->eng_req = (uint8_t)(ei % NENGINES);
     for (i = 0; i < 8u; i++)
         t->p[P_E0 + i] = e->edit[i].def;
+    preset_x(t->p, t->eng_req, 0xFFFFu);              /* (2.6: the defaults) */
     apply_preset_to(t, 0);
     fm1_irq_on();
 }

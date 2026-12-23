@@ -57,6 +57,22 @@ static const int16_t *chip_trio_p(const track_t *t);
 #include "eng_formant.c"
 #include "eng_trio.c"
 #include "eng_chip.c"           /* LIVEnPERF 1.1: LOFI + TRIO */
+/* (LIVEnPERF 2.6, the Yei Edition's engines) the key the filter tracks (it follows a glide), and a knob's glide on the
+ * cutoff, q8 in a voice's state, 1 step a block: a CC's jump at a high resonance rang the filter, a click */
+static inline int32_t eng_key16(const track_t *t, const voice_t *v) { return t->p[P_GLIDE] ? v->pitch_cur : v->pitch16; }
+#define ENG_CGL 256
+static inline int32_t eng_cut_glide(int32_t *st, int32_t knob)
+{
+    int32_t c = *st + clamp((knob << 8) - *st, -ENG_CGL, ENG_CGL);
+    *st = c;
+    return c;
+}
+static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /* (Felucca-Engines dsp.c, MIT) */
+{
+    int32_t d16 = ct * 16 / 100, rem = ct * 16 - d16 * 100;          /* rem: 1/1600 semitone */
+    uint32_t inc = pitch_inc((uint32_t)clamp(pitch16 + d16, 0, 2047));
+    return inc + (uint32_t)((int32_t)(inc >> 12) * (rem * 2367 / 16000 + fine));
+}
 #include "eng_drawbar.c"
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0); SLOOP 2.4 */
 #include "eng_phys.c"           /* PHYS: physical models, from Felucca 1.0 (DaisySP, Rings: MIT); SLOOP 2.5 */
@@ -171,7 +187,11 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &EN
                                                     &ENG_LA, &ENG_REED, &ENG_BLADE,   /* 23 .. 25 (after 1.3) */
 #if LNP_CUERPO
                                                     &ENG_CUERPO,   /* 26 (2.1 prototype) */
+#else
+                                                    &ENG_RETIRED,
 #endif
+                                                    &ENG_RETIRED,   /* 27 ENGI_JU8 (2.6) */
+                                                    &ENG_RETIRED,   /* 28 ENGI_OBX */
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");
 _Static_assert(ENGI_DIGITAL == 1u && ENGI_CHIP == 3u && ENGI_SAMPLE == 4u && ENGI_TRIO == 6u && ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI_LADDER == 12u && ENGI_POLYMOD == 13u &&
@@ -183,12 +203,21 @@ _Static_assert(ENGI_DIGITAL == 1u && ENGI_CHIP == 3u && ENGI_SAMPLE == 4u && ENG
 static uint32_t eng_live(uint32_t e)
 {
     e %= NENGINES;
-    return e == ENGI_DIGITAL ? ENGI_FM6 : e == ENGI_TRIO ? ENGI_CHIP : e == ENGI_GRAIN ? ENGI_SAMPLE : e;
+    return e == ENGI_DIGITAL ? ENGI_FM6 : e == ENGI_TRIO ? ENGI_CHIP : e == ENGI_GRAIN ? ENGI_SAMPLE :
+           ENG_LACK(e) ? ENGI_PHYS : e;   /* (REZO's number, never published) */
 }
 
 /* every factory sound as loud as the others: a level trim per preset, 1/2 dB, measured on a phrase
  * that fits the sound (tools/level_presets.py writes preset_trim.h); a track keeps it in P_ED_FX */
 #include "preset_trim.h"
+/* (2.6) preset pi of engine e: its own values P_X0.. -> v[P_X0..] (0 for an engine with none) */
+static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
+{
+    const engine_t *en = ENGINES[e % NENGINES];
+    uint32_t i;
+    for (i = 0; i < NPX; i++)
+        v[P_X0 + i] = (int16_t)(en->xpre && pi < en->npresets ? en->xpre[pi][i] : en->xedit ? en->xedit[i].def : 0);
+}
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {
     return e < PT_ENGINES && pi < PT_MAX ? PRESET_TRIM[e][pi] : 0;

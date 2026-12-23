@@ -474,6 +474,7 @@ UI_SMALL static int lnp_snd_vals(uint32_t t, int16_t *v)   /* (2.1) track t's so
                                                           * apply_preset_to's) */
         }
         preset_extras(v, pr);
+        preset_x(v, tr->eng_req % NENGINES, tr->preset % e->npresets);
     }
     return 1;
 }
@@ -490,13 +491,13 @@ UI_SMALL static int lnp_snd_arp_pat(uint32_t t)
 UI_SMALL static int lnp_snd_edited(uint32_t t)
 {
     const track_t *tr = &trk[t % NTRK];
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     uint32_t i, j;
     int pat;
     if (!lnp_snd_vals(t, v))
         return 0;
     pat = lnp_snd_arp_pat(t);
-    for (i = 0; i < P_COUNT; i++) {
+    for (i = 0; i < P_NALL; i++) {
         int32_t x = tr->p[i];
         if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)) || i == P_AHOLD)   /* (2.4, UX, Auditor: KBD HOLD
                                                           * is playing, not an edit; the arp on or off is, QA M-1: kept
@@ -514,7 +515,7 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
                                                           * as stored */
 {
     track_t *tr = &trk[t % NTRK];
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     uint32_t i, u = user_of(tr);
     int pat;
     if (!lnp_snd_vals(t, v))
@@ -527,7 +528,7 @@ UI_SMALL static void lnp_snd_forget(uint32_t t)          /* (2.1, V21-05) track 
     fm1_irq_off();                                       /* (2.1, risks R2: the same sound, its edited values back and no
                                                           * panic, as lnp_bun_back: a note held through a bank change in
                                                           * Show is not cut for it; the ISR never sees half a sound) */
-    for (i = 0; i < P_COUNT; i++)                        /* (what lnp_snd_edited compares: the pattern's, the song's, */
+    for (i = 0; i < P_NALL; i++)                          /* (what lnp_snd_edited compares: the pattern's, the song's, */
         if (!param_kept(i) && !lnp_song_prm(i) && !(pat && arp_param(i)))   /* the bank's PAT stay; 2.3: the arp
                                                           * the sound's, back too) */
             tr->p[i] = v[i];
@@ -766,7 +767,7 @@ UI_SMALL static int lnp_pats_unsaved(void)               /* a PAT the song's sav
 static struct {
     uint8_t on, trk, cur, scn, tsnd, plen, hush, eng, preset, pref, snd;
     uint16_t user;                                       /* (1.4: 16 bits) */
-    int16_t p[P_COUNT];
+    int16_t p[P_NALL];
     uint8_t pat[ARP_PATN];
 } lnp_pv;
 UI_SMALL static void lnp_pv_end(int give_back)
@@ -783,7 +784,7 @@ UI_SMALL static void lnp_pv_end(int give_back)
     fm1_irq_off();
     if (!is_drum(t))
         t->eng_req = lnp_pv.eng, t->preset = lnp_pv.preset;
-    for (i = 0; i < P_COUNT; i++)
+    for (i = 0; i < P_NALL; i++)
         t->p[i] = lnp_pv.p[i];
     fm1_irq_on();
     if (is_drum(t)) {
@@ -948,7 +949,7 @@ UI_SMALL static void lnp_capture(lnp_song_t *s, uint32_t k)     /* the tracks as
  * the song's), as up_load_to does it (the old sound fades, the ISR never sees half a sound) */
 UI_SMALL static int lnp_sound_put(track_t *t, uint32_t np, const lnp_snd_t *d, int cut)   /* (1.1: 1, a synth sound put) */
 {
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     uint32_t i;
     if (is_drum(t)) {
         if (d->kind != LNP_SND_DRUM)

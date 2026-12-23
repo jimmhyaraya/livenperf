@@ -534,7 +534,7 @@ UI_SMALL static int lnp_eg_saved(const track_t *t, int16_t *v8)
 {
     uint32_t u = user_of(t), i;
     if (u < UP_SLOTS) {
-        int16_t v[P_COUNT];
+        int16_t v[P_NALL];
         up_cvalues(up_crec(u), v);
         for (i = 0; i < 8u; i++)
             v8[i] = v[P_E0 + i];
@@ -1118,7 +1118,7 @@ static void lnp_fsv_keep(const int16_t *vp)
     uint32_t t, k;
     if (!lnp_show || lnp_cur == LNP_NONE)
         return;
-    for (t = 0; t < NTRK && !(vp >= trk[t].p && vp < trk[t].p + P_COUNT); t++)
+    for (t = 0; t < NTRK && !(vp >= trk[t].p && vp < trk[t].p + P_NALL); t++)
         ;
     if (t >= NTRK)
         return;

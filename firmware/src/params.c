@@ -80,7 +80,10 @@ static const char *const N_ENGNAME[] = {"ANALOG", "-", "PHASE", "CHIP", "SAMPLE"
                                         "LA", "REED", "BLADE",   /* (after 1.3) */
 #if LNP_CUERPO
                                         "REZO",   /* (2.1 prototype) */
+#else
+                                        "-",
 #endif
+                                        "JU8", "OBX",   /* (2.6) */
 };
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}
@@ -250,10 +253,20 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return ins_desc(t->p[P_ITYPE], id - P_IA);
     if (t->p[P_ESYNC] && (id == P_ATK || id == P_DEC || id == P_REL))   /* ENV SYNC: note values */
         return &ESYNC_DESC[id == P_ATK ? 0 : id == P_DEC ? 1 : 2];
+    if (id < P_E0 && !is_drum(t) && ENGINES[t->eng_req % NENGINES]->cdesc) {   /* (2.6) as this engine means it */
+        const param_desc_t *d = ENGINES[t->eng_req % NENGINES]->cdesc(t, id);
+        if (d)
+            return d;
+    }
     if (id >= P_E0 && id <= P_E7) {                   /* the engine asked for (t->engine follows after a fade) */
         const engine_t *e = ENGINES[t->eng_req % NENGINES];
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;   /* a mode-dependent label / names */
         return d ? d : &e->edit[id - P_E0];
+    }
+    if (id >= P_X0) {                                 /* (2.6) the engine's own values past EDIT's eight */
+        static const param_desc_t NONE = {"-", F_INT, 0, 0, 0, 0, 0};
+        const engine_t *e = ENGINES[t->eng_req % NENGINES];
+        return e->xedit && id < P_NALL && e->xedit[id - P_X0].label ? &e->xedit[id - P_X0] : &NONE;
     }
     return &TP[id];
 }
@@ -419,6 +432,7 @@ typedef struct {
 
 static const page_t PAGES[] = {
     {"ENV", FAM_ENV, SC_TRACK, GR_ADSR, {P_ATK, P_DEC, P_SUS, P_REL}},
+    {"ENV FLT", FAM_ENV, SC_TRACK, GR_NONE, {P_X8, P_X9, P_X10, P_X11}},   /* (2.6, UX) the filter's own envelope (page_shown) */
     {"ENV DEST", FAM_ENV, SC_TRACK, GR_NONE, {P_ED_FLT, P_ED_PIT, P_ED_SHP, P_ESYNC}},   /* (P_ED_FX: the level trim, no
                                                                        * page); 2.6: ESYNC, ENV's times as note values */
     {"LFO", FAM_LFO, SC_TRACK, GR_LFO, {P_LRATE, P_LWAVE, P_LPHASE, P_LFADE}},
@@ -435,6 +449,8 @@ static const page_t PAGES[] = {
     {"SEL 2", FAM_SCL, SC_TRACK, GR_SCALE, {P_TRANS, P_STRUM, P_VLEAD, 0xFF}},   /* (2.4: the chords played) */
     {"EDIT 1", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E0, P_E1, P_E2, P_E3}},
     {"EDIT 2", FAM_EDIT, SC_ENGINE, GR_NONE, {P_E4, P_E5, P_E6, P_E7}},
+    {"EDIT 3", FAM_EDIT, SC_TRACK, GR_NONE, {P_X0, P_X1, P_X2, P_X3}},   /* (2.6) an engine's own values (page_shown) */
+    {"EDIT 4", FAM_EDIT, SC_TRACK, GR_NONE, {P_X4, P_X5, P_X6, P_X7}},
 #if LNP_SEQ_UI
     {"FILTER", FAM_EDIT, SC_TRACK, GR_NONE, {P_FTYPE, P_E4, P_E5, P_E7}},   /* ANALOG only (2.6, Felucca 1.5): TYPE CUT
                                                                           * RES KTR (page_shown) */
@@ -563,6 +579,11 @@ static int page_for_drum(const page_t *pg)
 static int lnp_page_hidden(const page_t *pg);       /* LIVEnPERF 2.3: GLO > PLAYER CH only with MULTI (lnp_ui.c) */
 static int page_shown(const page_t *pg)
 {
+    if (pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL) {   /* (2.6: none of the page's four, no page) */
+        const param_desc_t *x = ENGINES[TSEL->eng_req % NENGINES]->xedit;
+        uint32_t i = pg->id[0] - P_X0;
+        return !is_drum(TSEL) && x && (x[i].label || x[i + 1u].label || x[i + 2u].label || x[i + 3u].label);
+    }
     return (pg->id[0] != P_FTYPE || (!is_drum(TSEL) && TSEL->eng_req % NENGINES == 0u)) && !lnp_page_hidden(pg);
 }
 

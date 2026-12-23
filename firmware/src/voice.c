@@ -1025,7 +1025,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             }
             if (e->amp)                                 /* the engine's own amplitude curve */
                 env = e->amp(t, v, env);
-            m.envq15 = e->ownenv ? 0 : env;
+            m.envq15 = e->ownenv ? 0 : e->fenv ? e->fenv(t, v, env) : env;   /* (2.6: the filter's own envelope) */
             m.amp1 = e->ownenv ? env : mulq15(env, v->vel * 258);
 #if LNP_VEL_SMK
             if (!e->ownenv)                             /* (LIVEnPERF 0.9: the velocity squared) */
