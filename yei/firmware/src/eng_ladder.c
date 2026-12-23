@@ -27,6 +27,21 @@
 #define MINI_LAW P_FM2_ATK
 #define MINI_TRK P_FM2_DEC
 #define MINI_O3 P_FM2_REL
+/* (0.7, JJ) the original's panel, value by value: MINI_LAW 2 (je_mini.c MINI_V2). A sound of before keeps its law and its
+ * sound; mini_up() takes it there, the same to the ear, when one of these is first moved */
+#define MINI_V2(p) ((p)[MINI_LAW] == 2)
+#define MINI_S1 P_FM1_REL
+#define MINI_S2 P_FM2_SUS
+#define MINI_S3 P_FM3_ATK
+#define MINI_F2 P_FM3_DEC
+#define MINI_F3 P_FM3_SUS
+#define MINI_L1 P_FM3_REL
+#define MINI_NL P_FM4_ATK
+#define MINI_SW P_FM4_DEC
+#define MINI_SW2 P_FM4_SUS             /* bit 0 OSC. 3 CONTROL; voice.c: bit 1 the modulation's first source the filter's
+                                        * contour (off: oscillator 3), bit 2 its second the LFO (off: the noise) */
+#define MINI_MMIX P_FM4_REL            /* MODULATION MIX: 0 the first source .. 127 the second (voice.c) */
+#define MINI_MAMT P_FM4_LEVEL          /* the modulation's amount, added to the wheel's (voice.c) */
 #include JE_SRC(je_mini.c)
 
 static const preset_t LADDER_PRESETS[] = {
@@ -120,6 +135,34 @@ static void ladder_preset_x(int16_t *p, uint32_t pi)
     p[P_LD_FLT] = x->ldflt;
     p[P_LRATE] = x->lrate;
     p[P_ED_PIT] = x->edpit;
+}
+
+/* a sound of before (MINI_LAW 0 or 1) to the original's panel, MINI_LAW 2, the same sound: its waves, its intervals as
+ * RANGE and FREQUENCY, everything in the mixer on at its level, no noise, no modulation (the wheel stays a vibrato while
+ * both of its switches are off). MINI_LAW 0's own filter law has no such copy: it is left as it is */
+static int mini_up(int16_t *p)
+{
+    static const uint8_t W[4] = {2, 0, 3, 6};                                 /* SAW TRI SQR PLS */
+    static const uint8_t R2[6] = {3, 3, 4, 2, 4, 5}, F2[6] = {64, 120, 64, 64, 120, 64};   /* LADDER_IV: 0 +7 +12 -12 +19 +24 */
+    static const uint8_t R3[4] = {2, 3, 3, 4}, F3[4] = {64, 64, 120, 64};                   /* MINI_IV3: -12 0 +7 +12 */
+    uint32_t i2 = ((uint32_t)p[MINI_WAV2] >> 2) % 6u, o3 = p[MINI_O3] > 0 ? (uint32_t)(p[MINI_O3] - 1) & 15u : (uint32_t)p[MINI_WAV2] & 3u;
+    if (p[MINI_LAW] == 2)
+        return 1;
+    if (p[MINI_LAW] != 1)
+        return 0;
+    p[MINI_S1] = W[p[MINI_WAV1] & 3] + 7 * 3;
+    p[MINI_S2] = W[p[MINI_WAV2] & 3] + 7 * R2[i2];
+    p[MINI_F2] = F2[i2];
+    p[MINI_S3] = W[o3 & 3u] + 7 * R3[o3 >> 2];
+    p[MINI_F3] = F3[o3 >> 2];
+    p[MINI_L1] = 127;
+    p[MINI_NL] = 0;
+    p[MINI_SW] = 7;
+    p[MINI_SW2] = 1 | 4;
+    p[MINI_MMIX] = 127;
+    p[MINI_MAMT] = 0;
+    p[MINI_LAW] = 2;
+    return 1;
 }
 
 /* (ladder_spread: engines.c yei_uni_spread, Yei Edition: voice.c has moved ph[0] already) */

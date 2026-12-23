@@ -1032,7 +1032,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
      * voices' fine factor, no 1/16 semitone steps). The wheel at 0: nothing, the sound as before */
     /* (0.7) J-PRO with WHEEL-MOD (eng_polymod.c PRO_WM under 8): the wheel brings its LFO to the destinations chosen,
      * below, and not this vibrato */
-    if (t->mw && !(t->engine == ENGI_POLYMOD && p[P_FM4_LEVEL] < 8) && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL | 1u << ENGI_TONE |
+    if (t->mw && !(t->engine == ENGI_POLYMOD && p[P_FM4_LEVEL] < 8) && !(t->engine == ENGI_LADDER && p[P_FM2_ATK] == 2 && (p[P_FM4_DEC] & 96)) && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL | 1u << ENGI_TONE |
                                                         1u << ENGI_PHASE))) {
         static uint32_t vib_ph[NTRK];
         vib_ph[ti] += (uint32_t)(5.5 * 4294967296.0 / FS) * n;
@@ -1064,6 +1064,16 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         ld_pit = p[P_FM4_LEVEL] & 1 ? ld_pit : 0;
         ld_shp = p[P_FM4_LEVEL] & 2 ? ld_shp : 0;
         ld_flt = p[P_FM4_LEVEL] & 4 ? ld_flt : 0;
+    }
+    /* (0.7, JJ) J-MINI with the original's panel (eng_ladder.c MINI_LAW 2): the MODULATION MIX of two sources, by the
+     * wheel plus MINI_MAMT, to the oscillators and the filter where their switches say. This block's second source (the
+     * LFO, or noise: a new value a block) and the amount; the first is each voice's own, below */
+    int32_t mini_b = 0, mini_d = 0;
+    if (t->engine == ENGI_LADDER && p[P_FM2_ATK] == 2 && (p[P_FM4_DEC] & 96)) {
+        static uint32_t mn = 70001u;
+        mn = mn * 1664525u + 1013904223u;
+        mini_b = p[P_FM4_SUS] & 4 ? lfo : (int32_t)(mn >> 16) - 32768;
+        mini_d = clamp((int32_t)t->mw + p[P_FM4_LEVEL], 0, 127);
     }
 #endif
     if (T_SPREAD(t))
@@ -1138,6 +1148,18 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             continue;
         }
         pitch = v->pitch_cur + tune + bend16 + ((wlfo * ld_pit * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
+#if YEI
+        int32_t mini_m = 0;
+        if (mini_d) {                                   /* J-MINI's modulation: oscillator 3 as it is now, or the filter's contour */
+            uint32_t ph3 = v->ph[2], w3 = (uint32_t)p[P_FM3_ATK] % 7u;
+            int32_t a = p[P_FM4_SUS] & 2 ? clamp((v->s[6] & ((1 << 25) - 1)) >> 9, 0, 32767)
+                        : w3 == 0u ? osc_tri(ph3) : w3 == 1u ? 32767 - (int32_t)(ph3 >> 16) : w3 == 2u ? (int32_t)(ph3 >> 16) - 32768
+                        : ph3 < (w3 == 4u ? 0x49374BC6u : w3 == 5u ? 0x249BA5E3u : 0x80000000u) ? 32767 : -32767;
+            mini_m = (a * (127 - p[P_FM4_REL]) + mini_b * p[P_FM4_REL]) / 127 * mini_d / 127;
+            if (p[P_FM4_DEC] & 32)                      /* OSCILLATOR MODULATION: an octave either way with the wheel up (an estimate: to be measured on the original) */
+                pitch += (mini_m * 192) >> 15;
+        }
+#endif
         lfof = 0;
 #if YEI
         extern int32_t yei_pro_lfo16;
@@ -1174,6 +1196,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (fine)                                        /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * fine);
         m.cutoff = ((wlfo * ld_flt) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
+#if YEI
+        if (mini_m && (p[P_FM4_DEC] & 64))              /* FILTER MODULATION: 3 octaves either way (an estimate too) */
+            m.cutoff += (mini_m * 42) >> 7;
+#endif
 #if YEI
         /* the accent: a hard key opens the filter with the envelope, a line from velocity 100 to 127 (Felucca's step past
          * 110 made one key up to 12 dB louder than the next), up to the same 24 steps; J-OBX has none, as the original */
