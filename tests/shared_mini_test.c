@@ -148,7 +148,7 @@ static void t_click(void)
     uint32_t i, k;
     double w = 0, q, x;
     for (i = 0; i < NELEM(M); i++) {
-        static const uint8_t P[4] = {0, 3, 8, 10};       /* MINI BASS, INIT, TRI LEAD, SWEEP PAD */
+        static const uint8_t P[4] = {0, 3, 8, 10};       /* THICK BASS, INIT, TRI LEAD, SWEEP PAD */
         for (k = 0, w = 0; k < 4u; k++)
             x = moved(P[k], M[i].id, M[i].a, M[i].b, 0), w = x > w ? x : w;
         for (k = 0, q = 0; k < 4u; k++)
