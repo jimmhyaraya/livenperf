@@ -1,6 +1,6 @@
 # Changelog
 
-## LIVEnPERF Yei Edition 0.6.6 (in progress)
+## LIVEnPERF Yei Edition 0.6.6 (beta, test) — December 2026
 
 **The same engines as LIVEnPERF.** The sound of all eleven synths is now one copy of the code for both firmwares
 (`shared/engines`): what is fixed or made lighter in one is in the other. The sounds you saved, and every factory preset but
