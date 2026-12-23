@@ -127,6 +127,7 @@ typedef struct {                 /* per part, once per block (wheel_block) */
     int32_t pk, plev;            /* percussion: partial (DRW_NP = off), level Q15 */
     uint32_t pdec;               /* its decay per block, Q16 */
     int32_t clk;                 /* click level Q15 */
+    int32_t dg0, dc0;            /* dg and dcomp at this block's start: DRIVE turned is a ramp */
     int32_t dg, dcomp;           /* drive gain, Q8; output compensation, Q8 (0 = no drive) */
     int32_t dw, ddw;             /* (Yei 0.6, QA Y06-04) the drive's share, 0 .. 256, at this block's start; its step */
     uint32_t rph[2];             /* rotor phases (0 high, 1 low) */
@@ -138,6 +139,7 @@ typedef struct {                 /* per part, once per block (wheel_block) */
     int32_t fm[2];               /* this block's pitch offset, Q16 of the increment, per rotor */
     int32_t combo;               /* (LIVEnPERF after 1.2.3) a COMBO registration: WT_COMBO below DRW_CMB_LIM */
     int32_t law, pcap;           /* (Yei 0.6.5, J-B3) TONE_LAW: one generator; the percussion's capacitor, Q30 */
+    uint16_t rob[92];            /* (TONE_LAW) a tone's gain by the keys that share it, Q15 (tone_rob) */
 } drw_trk_t;
 
 typedef struct {                 /* per voice */
@@ -184,6 +186,9 @@ static int wheel_rot_pan(const track_t *t, int32_t *p0, int32_t *p1)
  *     complex, odd harmonics (WT_COMBO)
  *   - a tone is one wheel, whoever plays it: two bars of a key on one tone sound once, as loud as both (and cost one
  *     partial), and a key takes the phase of the tones the others already sound: octaves add up the same every time
+ *   - keys on one tone load its pickup: the tone grows as the root of the sum of their squares, not as their sum, so a big
+ *     chord is as loud beside the other synths as before 0.6.5 (up to 5 dB over it if they just add up; the manual gives
+ *     no value). One key is not touched
  *   - the percussion is one envelope for all keys (wheel_block): every note of a rolled chord has it. A capacitor empties
  *     from the first key (0.38 s fast, 1.55 s slow; the tube's gain taken as its voltage squared) and fills again only with
  *     all keys up (34 ms); FAST 3.5 dB over SLOW */
@@ -236,6 +241,43 @@ static void tone_join(const track_t *t, const voice_t *v, drw_vc_t *V)
     }
     for (k = 0; k < DRW_NP; k++)
         V->ph[k] = V->ph[TONE_TO(V->map, k)];
+}
+static uint32_t trk_vmode(const track_t *t);            /* voice.c */
+/* each tone's gain for the keys that sound it now: sqrt(sum a^2) / sum a, by their envelopes (it moves with them) */
+static void tone_rob(const track_t *t, drw_trk_t *T)
+{
+    static const uint16_t RT[18] = {0, 8192, 11585, 14189, 16384, 18318, 20066, 21674, 23170, 24576, 25905, 27170, 28378, 29537,
+                                    30652, 31727, 32767, 32767};     /* sqrt(i / 16), Q15 */
+    uint16_t sum[92] = {0};
+    uint32_t sq[92] = {0}, i, k, f;
+    const drw_vc_t *V = drw_v[drw_part(t)];
+    for (f = 0; f < 92u; f++)
+        T->rob[f] = 32767;
+    if (trk_vmode(t) == V_UNISON)                       /* (detuned: no tone in common) */
+        return;
+    for (i = 0; i < NVOICE; i++, V++) {
+        const voice_t *v = &t->v[i];
+        uint32_t e = (uint32_t)clamp(v->env_out, 0, 32767) >> 7;
+        int32_t g[DRW_NP] = {0};
+        if (!v->active || !e || V->join || V->key != v->note + 1u)
+            continue;
+        for (k = 0; k < DRW_NP; k++)
+            g[TONE_TO(V->map, k)] += T->g[k];
+        for (k = 0; k < DRW_NP; k++)
+            if (g[k]) {
+                uint32_t a = ((uint32_t)g[k] >> 4) * e >> 8;   /* <= 4200: 8 of them squared fit */
+                f = (uint32_t)TONE_F(v->note, V->map, k);
+                sum[f] = (uint16_t)(sum[f] + a), sq[f] += a * a;
+            }
+    }
+    for (f = 1; f < 92u; f++) {
+        uint32_t q = (uint32_t)sum[f] * sum[f];
+        if (sq[f] < q && q > 4096u) {                   /* (two keys or more) */
+            q = sq[f] / (q >> 8);                       /* Q8, 1/8 .. 1 */
+            k = q >> 4 > 16u ? 16u : q >> 4;
+            T->rob[f] = (uint16_t)(RT[k] + (((RT[k + 1u] - RT[k]) * (int32_t)(q & 15u)) >> 4));
+        }
+    }
 }
 #else
 #define DRW_LAW(t) 0
@@ -291,18 +333,22 @@ static void wheel_block(track_t *t)
             T->pcap += ((TONE_CAP - T->pcap) >> 15) * 692;
         k = perc >= 5u ? 65475u : 65411u;               /* (a key let go: its own share goes on down) */
         T->pdec = (k * k) >> 16;
+        tone_rob(t, T);
     }
 #endif
     T->clk = p[P_E5] * 180;
+    T->dg0 = T->dg, T->dc0 = T->dcomp;
     if (p[P_E6]) {                                      /* y = 6 / (2 + g) tanh(g x / 2) */
         T->dg = 256 + p[P_E6] * 6;                      /* 1 .. 4 */
         T->dcomp = (6 * 256 * 256) / (512 + T->dg);
     }
+    if (!T->dw && !T->ddw)
+        T->dg0 = T->dg, T->dc0 = T->dcomp;               /* (it was off: at once, its share comes in) */
     T->dw = clamp(T->dw + T->ddw, 0, 256);              /* switched on a sounding note: in or out in ~6 ms */
     T->ddw = clamp((p[P_E6] ? 256 : 0) - T->dw, -32, 32);
     for (k = 0; k < NVOICE && !(t->v[k].active && t->v[k].env_out); k++) {}
     if (k == NVOICE)                                    /* (nothing sounds: at once) */
-        T->dw = p[P_E6] ? 256 : 0, T->ddw = 0;
+        T->dw = p[P_E6] ? 256 : 0, T->ddw = 0, T->dg0 = T->dg, T->dc0 = T->dcomp;
     /* rotors: each speed eases to its target (high rotor tau ~0.37 s, low ~1.5 s) */
     for (k = 0; k < 2u; k++) {
         int32_t sp, c, sn, dep;
@@ -405,6 +451,8 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
             x += (uint32_t)(((uint64_t)x * SEM[TONE_SEM[k]]) >> 32);
             inc = o < 0 ? x >> -o : x << o;
             g1 = g[k];
+            if (g1)
+                g1 = mulq15(g1, T->rob[TONE_F(v->note, V->map, k)]);
         } else
 #endif
         {
@@ -469,16 +517,22 @@ static void wheel_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const
     }
     V->gate = V->gate != 0;
     if (T->ddw) {                                       /* overdrive, coming in or going out */
-        int32_t dg = T->dg, dcomp = T->dcomp, w = T->dw * 32;
+        int32_t w = T->dw * 32;
         for (i = 0; i < n; i++) {
+            int32_t dg = T->dg0 + (((T->dg - T->dg0) * (int32_t)(i + 1u)) >> 5), dcomp = T->dc0 + (((T->dcomp - T->dc0) * (int32_t)(i + 1u)) >> 5);
             int32_t y = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
             w += T->ddw;                                /* (n = 32) */
             acc[i] += (int32_t)(((int64_t)(y - acc[i]) * w) >> 13);
         }
-    } else if (T->dw) {                                 /* overdrive */
+    } else if (T->dw && T->dg0 == T->dg) {              /* overdrive */
         int32_t dg = T->dg, dcomp = T->dcomp;
         for (i = 0; i < n; i++)
             acc[i] = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
+    } else if (T->dw) {                                 /* .. its knob moving */
+        for (i = 0; i < n; i++) {
+            int32_t dg = T->dg0 + (((T->dg - T->dg0) * (int32_t)(i + 1u)) >> 5), dcomp = T->dc0 + (((T->dcomp - T->dc0) * (int32_t)(i + 1u)) >> 5);
+            acc[i] = (softclip((acc[i] * dg) >> 9) * dcomp) >> 8;
+        }
     }
     for (i = 0; i < n; i++)                             /* acc: Q15 with headroom to 4.0 */
         out[i] += voice_amp(acc[i] >> 1, m, i) << 1;

@@ -4,7 +4,7 @@
  * (track_render). Each line prints TONE_LAW 0's number too (a sound saved before):
  *   TONE  each bar on the generator's tone, MIDI 24 .. 127: 91 tones, the foldback at both ends, nothing else; tempered
  *   PEDAL tones 1 .. 12 complex: the 3rd harmonic
- *   WHEEL a tone two keys share: one phase, + 6 dB each time, also on a voice taken from another key; no step
+ *   WHEEL a tone two keys share: one phase, + 3 dB each time (tone_rob), also on a voice taken from another key; no step
  *   BEND  a bar does not change octave with the pitch
  *   PERC  every note of a rolled chord; not with a key still down; FAST and SLOW, 3.5 dB apart, their times; fills again in
  *         34 ms with all keys up; the 1' bar off; NORMAL and SOFT
@@ -122,7 +122,7 @@ static void t_wheel(void)
             lo[law] = fmin(lo[law], l), hi[law] = fmax(hi[law], l);
         }
     }
-    CHK(lo[1] > 5.8 && hi[1] < 6.2, "WHEEL C3 then C4, the tone both have: %+.1f .. %+.1f dB over one key's (before: %+.1f .. %+.1f)", lo[1], hi[1], lo[0], hi[0]);
+    CHK(lo[1] > 2.8 && hi[1] < 3.2, "WHEEL C3 then C4, the tone both have: %+.1f .. %+.1f dB over one key's (before: %+.1f .. %+.1f)", lo[1], hi[1], lo[0], hi[0]);
     init(5, 0, 1), on(60), run(0, 0.2), run(y, 0.3), a = tone(y, 12000, HZ(60));
     init(5, 0, 1);
     for (i = 0; i < 8; i++)                             /* every voice taken, C4 last: on one that sounded */
@@ -145,7 +145,7 @@ static void t_wheel(void)
         off(37 + (uint32_t)i);
     run(0, 0.6), run(y, 0.3);
     l = db(tone(y, 12000, HZ(60)) / a);
-    CHK(fabs(l - 6) < 0.3, "WHEEL the same C3 and C4 on voices taken from other keys: %+.1f dB", l);
+    CHK(fabs(l - 3) < 0.3, "WHEEL the same C3 and C4 on voices taken from other keys: %+.1f dB", l);
 }
 static void t_bend(void)
 {
