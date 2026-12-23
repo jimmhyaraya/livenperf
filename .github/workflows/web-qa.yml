@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# QA Web: the editor (docs/editor), the installer (web/installer, a simulated unit) and the emulators (docs/emu, docs/emu-2.0)
+# driven in Chromium by the QA scripts (web/editor/test/qa/run.cjs). Known open findings (web/editor/test/qa/known.txt)
+# are reported without failing the run; any other failure fails it. Runs on pushes to livenperf and on pull requests that
+# touch the web or the QA scripts.
+name: web-qa
+on:
+  push:
+    branches: ['livenperf']
+    paths: ['web/editor/**', 'web/installer/**', 'web/emu/**', 'docs/editor/**', 'docs/emu/**', 'docs/emu-2.0/**', 'docs/install/**', 'tests/qa/**', 'tests/emu_smk_ctl.cjs', '.github/workflows/web-qa.yml']
+  pull_request:
+    paths: ['web/editor/**', 'web/installer/**', 'web/emu/**', 'docs/editor/**', 'docs/emu/**', 'docs/emu-2.0/**', 'docs/install/**', 'tests/qa/**', 'tests/emu_smk_ctl.cjs', '.github/workflows/web-qa.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
+      - name: Playwright (Chromium)
+        run: |
+          npm i -g playwright@1.63.0
+          npx -y playwright@1.63.0 install --with-deps chromium
+      - name: The installer's packages (docs/install/firmware, under their packages.json names)
+        run: |
+          mkdir -p /tmp/pkg
+          node -e 'const m=require("./docs/install/packages.json"),fs=require("fs");for(const p of Object.values(m.models))fs.copyFileSync("docs/install/firmware/"+p.file,"/tmp/pkg/"+p.src)'
+      - name: QA scripts (docs/ served on :8766)
+        run: |
+          sudo mkdir -p /mnt/project-files/livenperf/qa/editor-web/capturas && sudo chmod -R a+rwx /mnt/project-files   # (the scripts' screenshots)
+          (cd docs && python3 -m http.server 8766 > /tmp/http.log 2>&1 &)
+          sleep 1
+          QA_JOBS=2 NODE_PATH=$(npm root -g) node web/editor/test/qa/run.cjs /tmp/pkg
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-web-screenshots
+          path: /mnt/project-files/livenperf/qa/editor-web/capturas/
+          if-no-files-found: ignore
