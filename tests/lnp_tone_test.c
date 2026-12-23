@@ -244,5 +244,33 @@ int main(void)
         trk_note_off(t, 60);
         song.g[G_FILT] = 0;
     }
+    /* (DevOps, 386db657) the low-pass in 32 bits again, to cost what tsvf_lp did: its precision with the states at whole steps,
+     * against the same filter in floating point. A soft tone far to the left, then silence: tsvf_lp is 130 steps rms off
+     * and leaves a value behind; djf_lp half a step, and nothing */
+    {
+        tsvf_t c;
+        int32_t z[2] = {0, 0}, e[2] = {0, 0}, left = 0, y = 0;
+        double d1 = 0, d2 = 0, er = 0, a1, a2, a3, ph = 0;
+        tsvf_coef(&c, 30 << 8, 40);
+        a1 = c.a1 / 8192.0, a2 = c.a2 / 8192.0, a3 = c.a3 / 8192.0;
+        for (i = 0; i < 60000u; i++) {
+            double w = i < 30000u ? 1.0 : i < 40000u ? (40000u - i) / 10000.0 : 0.0, v3, v1, v2, xs;
+            int32_t x;
+            ph += 220.0 / 44100.0, ph -= ph >= 1.0 ? 1.0 : 0.0;
+            xs = 300.0 * w * (ph < 0.5 ? 4.0 * ph - 1.0 : 3.0 - 4.0 * ph);
+            x = (int32_t)(xs < 0 ? xs - 0.5 : xs + 0.5);
+            v3 = x - d2, v1 = a1 * d1 + a2 * v3, v2 = d2 + a2 * d1 + a3 * v3;
+            d1 = 2 * v1 - d1, d2 = 2 * v2 - d2;
+            y = djf_lp(&c, x, &z[0], &z[1], e);
+            if (i < 40000u)
+                er += (y - v2) * (y - v2);
+            else if (i > 50000u)
+                left = (y < 0 ? -y : y) > left ? (y < 0 ? -y : y) : left;
+        }
+        er /= 40000.0;
+        sprintf(s, "the low-pass against the exact one: %lu/1000 of a step, mean square (1000 at most); left %ld",
+                (unsigned long)(er * 1000.0), (long)left);
+        check(er <= 1.0 && left <= 1, s);
+    }
     return fails;
 }
