@@ -31,7 +31,10 @@
 #define J8_DEST P_FM4_ATK         /* VCO MOD's destination: 0 both, 1 VCO-1, 2 VCO-2 (modulo 3) */
 #define J8_V2MD P_FM4_DEC         /* VCO-2: 0 normal, 1 SYNC (to VCO-1), 2 LOW FREQ (TUN2 its rate, 0.25 .. 64 Hz) */
 #define J8_FSEL P_FM4_REL         /* bit 0: the VCF follows ENV-1 (else ENV-2); bit 1: ENV-1 inverted */
-/* (P_FM3_SUS, P_FM3_LEVEL, P_FM4_SUS, P_FM4_LEVEL: free) */
+#define J8_LAW P_FM3_LEVEL        /* the sound's mark, 1: the clean SYNC (every factory preset after 0.6.5); else SYNC as
+                                   * it was up to 0.6.5, whose sounds all hold the default, 127 (nothing showed or set it) */
+#define JU8_LAW(p) ((p)[J8_LAW] == 1)
+/* (P_FM3_SUS, P_FM4_SUS, P_FM4_LEVEL: free) */
 #define JU8_MEM(t) ENG_MEM((uint32_t)((t) - trk) % NPART)
 #define JU8_WHEEL 1               /* the mod wheel is its vibrato */
 #include JE_SRC(je_j8.c)
@@ -57,6 +60,7 @@ static void ju8_preset_x(int16_t *p, uint32_t pi)
     p[J8_V2MD] = x->v2md, p[J8_FSEL] = x->fsel;
     p[P_LRATE] = x->lrate, p[P_LFADE] = x->lfade, p[P_LWAVE] = x->lwave, p[P_LD_AMP] = x->ldamp;
     p[P_LEVEL] = x->level, p[P_VOICE] = x->voice, p[P_DETUNE] = x->detune, p[P_TRANS] = x->trans;
+    p[J8_LAW] = 1;
 }
 
 static const engine_t ENG_JU8 = {
