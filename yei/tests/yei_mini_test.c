@@ -75,7 +75,7 @@ static double sing(int cut, int emph, double *amp)
     fresh(1);
     T->p[P_E0] = 1, T->p[P_E5] = (int16_t)cut, T->p[P_E6] = (int16_t)emph;
     v->gate = 1, v->vel = 100, v->pitch16 = v->pitch_cur = 960;
-    ladder_note_on(T, v);
+    mini_note_on(T, v);
     memset(&m, 0, sizeof m);
     m.shape = 64 << 8, m.amp0 = m.amp1 = 32767, m.pitch16 = 960;
     v->s[0] = 1 << 20;
