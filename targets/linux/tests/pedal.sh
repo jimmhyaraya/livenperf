@@ -6,7 +6,7 @@ set -e
 BIN="${1:-build/linux/lnp-host}"
 OUT="${KEEP:-$(mktemp -d)}"; [ -n "$KEEP" ] || trap 'rm -rf "$OUT"' EXIT
 run() { "$BIN" --data "$OUT/data" --audio none --fast --no-rt --ctlr launchkey-mk4 --ctlr-log "$OUT/$1.txt" --seconds "$2" --script "$OUT/s.txt" > "$OUT/$1.log" 2>&1; }
-{ echo "2500 dev 1 b0 4d 7f"; echo "2600 dev 1 b0 4d 00"; } > "$OUT/first"          # (the quick start closed)
+{ echo "2500 dev 1 b0 4a 7f"; echo "2600 dev 1 b0 4a 00"; } > "$OUT/first"          # (the quick start closed)
 foot() { echo "$1 dev 0 b0 40 7f"; echo "$(($1 + 100)) dev 0 b0 40 00"; }
 { cat "$OUT/first"; echo "3900 shot $OUT/a.ppm"; foot 4000; echo "7000 shot $OUT/b.ppm"; } > "$OUT/s.txt"; run one 8
 cmp -s "$OUT/a.ppm" "$OUT/b.ppm" && { echo "pedal: FAIL a press changed nothing"; exit 1; }

@@ -128,7 +128,7 @@ int main(void)
       } }
     lk_cc(0, 0x68, 127), lk_cc(0, 0x69, 127), lk_cc(0, 0x69, 0), lk_cc(0, 0x68, 0), run(90, 0);
     sprintf(x, "3:%d:1:0.00 3:%d:1:0.00 3:%d:0:0.00 3:%d:0:0.00 ", VB_SHIFT, VB_RETURN, VB_SHIFT, VB_RETURN), CHECK(said(x));
-    lk_cc(0, 0x4D, 127), evs[0] = 0, ctlr_close(&lk, 1);   /* pulled out with HOME down */
+    lk_cc(0, 0x4A, 127), evs[0] = 0, ctlr_close(&lk, 1);   /* pulled out with HOME down */
     CHECK(said("3:17:0:0.00 "));
     puts(fails ? "lnp_vibe_ctl_test: FAIL" : "lnp_vibe_ctl_test: PASSED");
     return fails != 0;

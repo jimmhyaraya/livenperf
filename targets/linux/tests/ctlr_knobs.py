@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from launchkey_sim import play
 
 BIN = sys.argv[1] if len(sys.argv) > 1 else 'build/linux/lnp-host'
-B = dict(HOME=0x4D, SAVE=0x4A, EDIT=0x68, SEQ=0x76, FX=0x69, ARP=0x4B, ENV=0x4C, NEXT=0x34)   # (ARP: ARP's pages and SEL's; ENV: and LFO's)
+B = dict(HOME=0x4A, SAVE=0x4D, EDIT=0x68, SEQ=0x76, FX=0x69, ARP=0x4B, ENV=0x4C, NEXT=0x34)   # (ARP: ARP's pages and SEL's; ENV: and LFO's)
 CHOOSES = {'stage', 'show', 'BANK PRESETS', 'BANKS', 'ALL PRESETS', 'BANK ORDER'}
 SCREENS = [('stage', []), ('show', ['SHOW']), ("show's list", ['SHOW', 'HOME']), ('BANK PRESETS', ['SAVE']), ('BANKS', ['SAVE', 'NEXT']),
            ('ALL PRESETS', ['SAVE'] + ['NEXT'] * 2), ('BANK ORDER', ['SAVE'] + ['NEXT'] * 3), ('NAME', ['SAVE', 'NEXT', (120, 300)])]
@@ -19,7 +19,7 @@ SCREENS += [('GLO %d' % i, ['GLO'] + ['NEXT'] * (i - 1)) for i in range(1, 12)]
 
 def run(a):
     name, seq = a
-    fail, t, l, at = [], 3000, ['2500 dev 1 b0 4d 7f', '2600 dev 1 b0 4d 00'], {}       # (the quick start closed)
+    fail, t, l, at = [], 3000, ['2500 dev 1 b0 4a 7f', '2600 dev 1 b0 4a 00'], {}       # (the quick start closed)
     with tempfile.TemporaryDirectory() as d:
         for b in seq:
             if isinstance(b, tuple):
@@ -63,9 +63,9 @@ def run(a):
 
 def over():
     """The VIBE's own screens take the controller: the quick start, GLO's INDEX (its KNOB 1 is not the page's under it), HELP, FILES"""
-    steps = [('start', []), ('stage', ['b0 4a 7f', 'b0 4a 00']), ('glo', ['b0 68 7f', 'b0 69 7f', 'b0 69 00', 'b0 68 00']), ('index', ['touch 280 300']),
-             ('index help', ['bf 59 50']), ('help', ['b0 4a 7f', 'b0 4a 00']), ('help knob', ['bf 59 42']), ('help back', ['b0 4d 7f', 'b0 4d 00']),
-             ('glo back', ['b0 4d 7f', 'b0 4d 00']), ('index 2', ['touch 280 300']), ('index files', ['bf 59 4a']), ('files', ['b0 4a 7f', 'b0 4a 00']),
+    steps = [('start', []), ('stage', ['b0 4d 7f', 'b0 4d 00']), ('glo', ['b0 68 7f', 'b0 69 7f', 'b0 69 00', 'b0 68 00']), ('index', ['touch 280 300']),
+             ('index help', ['bf 59 50']), ('help', ['b0 4d 7f', 'b0 4d 00']), ('help knob', ['bf 59 42']), ('help back', ['b0 4a 7f', 'b0 4a 00']),
+             ('glo back', ['b0 4a 7f', 'b0 4a 00']), ('index 2', ['touch 280 300']), ('index files', ['bf 59 4a']), ('files', ['b0 4d 7f', 'b0 4d 00']),
              ('files next', ['b0 34 7f', 'b0 34 00']), ('files again', ['b0 33 7f', 'b0 33 00']), ('edit', ['b0 68 7f', 'b0 68 00'])]
     with tempfile.TemporaryDirectory() as d:
         t, l = 2500, []
@@ -98,7 +98,7 @@ def map37():
         [('e%d' % i, tap('ENV')) for i in range(1, 6)] + [('env round', tap('ENV'))] + \
         [('edit', tap('EDIT')), ('bank', tap('BN')), ('bank back', tap('BP')),
          ('glo', [(0, '68 7f'), (60, '69 7f'), (120, '69 00'), (180, '68 00')]), ('glo home', tap('HOME')),
-         ('moved', [(0, 'K 41'), (100, 'K 41')]), ('edit 2', tap('EDIT')), ('asked', tap('BN')), ('stays', []), ('as saved', [(0, '68 7f'), (60, '4d 7f'), (120, '4d 00'), (180, '68 00')]),
+         ('moved', [(0, 'K 41'), (100, 'K 41')]), ('edit 2', tap('EDIT')), ('asked', tap('BN')), ('stays', []), ('as saved', [(0, '68 7f'), (60, '4a 7f'), (120, '4a 00'), (180, '68 00')]),
          ('home', tap('HOME')), ('home 2', tap('HOME')), ('show', hold('HOME')), ('show save', tap('SAVE')), ('show edit', tap('EDIT')), ('show pn', tap('PN')), ('show pp', tap('PP')),
          ('punch', down('FN')), ('punch off', up('FN')), ('drop', down('ENV')), ('drop off', up('ENV')), ('show bank', tap('BN')),
          ('fx held', down('FN')), ('out', hold('HOME')), ('fx off', up('FN')), ('fx', tap('FN'))]

@@ -170,8 +170,8 @@ static int lk_raw(ctlr *c, int role, const uint8_t *b, int n)
  * Not here: Shift, Settings, Scale, Chord Map, Arp, Fixed Chord and the octave, the keyboard's own */
 static const ctlr_btn lk37_map[] = {
     /* its CC   in rehearsal  in SHOW    EDIT held   printed on it */
-    { 0x4A,     CF_SAVE,      CF_NONE,   0 },         /* Capture MIDI */
-    { 0x4D,     CF_HOME,      CF_HOME,   CF_OCTDN },  /* Undo; EDIT + OCT-: the preset as it was saved */
+    { 0x4A,     CF_HOME,      CF_HOME,   CF_OCTDN },  /* Capture MIDI, left (Jim: HOME left, SAVE right); EDIT + OCT-: as saved */
+    { 0x4D,     CF_SAVE,      CF_NONE,   0 },         /* Undo */
     { 0x67,     CF_BANKP,     CF_BANKP,  0 },         /* Track < */
     { 0x66,     CF_BANKN,     CF_BANKN,  0 },         /* Track > */
     { 0x33,     CF_PAGEP,     CF_NONE,   0 },         /* up, by the knobs */
