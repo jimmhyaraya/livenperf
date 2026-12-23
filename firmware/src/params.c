@@ -603,6 +603,7 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &song.g[id];
         return &GP[id];
     }
-    *valp = &TSEL->p[id == P_ED_FLT && TSEL->eng_req == ENGI_OBX ? P_E2 : id];   /* (2.6) J-OBX: ENV DEST's FLT is EDIT 1's ENV */
+    *valp = &TSEL->p[id == P_ED_FLT && !is_drum(TSEL) && ENGINES[TSEL->eng_req % NENGINES]->fltv ?   /* (2.6: J-8's, J-OBX's ENV) */
+                         ENGINES[TSEL->eng_req % NENGINES]->fltv : id];
     return track_desc(TSEL, id);
 }

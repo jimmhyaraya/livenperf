@@ -139,7 +139,7 @@ int main(int argc, char **argv)
 
     en.e = ENGI_OBX;                                         /* no click (lnp_ramp_test.c's measure) */
     for (n = 0; n < 4u; n++) {
-        static const char *const PN[4] = {"INIT", "VELVET PAD", "SLOW PAD", "THICK BASS"};
+        static const char *const PN[4] = {"INIT", "SATIN PAD", "SLOW PAD", "THICK BASS"};
         for (i = 0; i < ENG_OBX.npresets; i++)
             if (str_eq(ENG_OBX.presets[i].name, PN[n]))
                 en.pi = i;

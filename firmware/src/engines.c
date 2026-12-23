@@ -91,6 +91,9 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #include "eng_obx.c"            /* (2.6) J-OBX: the J Edition's */
 #endif
 #include "eng_blade.c"          /* (after 1.3; 2.6: the J Edition's, shared) BLADE: two layers a voice */
+#if LNP_JU8
+#include "eng_ju8.c"            /* (2.6) J-8, shared with the J Edition */
+#endif
 #if LNP_CUERPO
 #include "eng_cuerpo.c"         /* (2.1 prototype) CUERPO: a source that excites a ringing body (PHYS's modal bank) */
 #endif
@@ -107,6 +110,9 @@ typedef union {
     obx_part_t obx;                      /* (2.6) J-OBX: the part's gains, glides, LFO, noise */
 #endif
     c80_part_t c80;                      /* (2.6) shared/engines/je_c80.c: BLADE's glides, swells and ring modulator */
+#if LNP_JU8
+    ju8_part_t ju8;                      /* (2.6) je_j8.c: each voice's oscillators, filter and ENV-1, the knobs smoothed */
+#endif
 #if LNP_CUERPO
     cb_part_t cuerpo;                    /* (2.1 prototype) eng_cuerpo.c: each voice's modes and exciter */
 #endif
@@ -195,16 +201,20 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &EN
 #else
                                                     &ENG_RETIRED,
 #endif
-                                                    &ENG_RETIRED,   /* 27 ENGI_JU8 (2.6) */
+#if LNP_JU8
+                                                    &ENG_JU8,   /* 27 (2.6) */
+#else
+                                                    &ENG_RETIRED,
+#endif
 #if LNP_OBX
-                                                    &ENG_OBX,       /* 28 ENGI_OBX */
+                                                    &ENG_OBX,   /* 28 (2.6) */
 #else
                                                     &ENG_RETIRED,
 #endif
 #if LNP_FISA
-                                                    &ENG_FISA,      /* 29 ENGI_FISA (eng_drawbar.c) */
+                                                    &ENG_FISA,   /* 29 (2.6; eng_drawbar.c) */
 #else
-                                                    &ENG_RETIRED,   /* 29 ENGI_FISA */
+                                                    &ENG_RETIRED,
 #endif
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");

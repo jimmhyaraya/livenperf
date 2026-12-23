@@ -428,6 +428,9 @@ int main(void)
             {ENGI_FM6, 9, 12, "FB", 7}, {ENGI_FM6, 13, 15, "DTUN", 127}, {ENGI_FM6, 1, 4, "MLVL", 63}, {ENGI_FM6, 5, 8, "MEG", 63},
             {ENGI_FORMANT, 9, 12, "VOWL", 127}, {ENGI_FORMANT, 13, 15, "SHIFT", 12}, {ENGI_FORMANT, 1, 4, "BUZZ", 127},
             {ENGI_FORMANT, 5, 8, "BRTH", 127},
+#if LNP_JU8                                              /* (2.6; XMOD: X1, EDIT 3's) */
+            {ENGI_JU8, 9, 12, "WAV1", 3}, {ENGI_JU8, 13, 15, "WAV2", 2}, {ENGI_JU8, 1, 4, "XMOD", 127}, {ENGI_JU8, 5, 8, "RES", 127},
+#endif
             {ENGI_LA, 9, 15, "ATK", 6}, {ENGI_LA, 1, 4, "WAVE", 3}, {ENGI_LA, 5, 8, "SWEL", 127},
             {ENGI_LADDER, 9, 12, "WAVE", 3}, {ENGI_LADDER, 13, 15, "OSC2", 127}, {ENGI_LADDER, 1, 4, "EMPH", 127},
             {ENGI_LADDER, 5, 8, "DRV", 127},
@@ -457,7 +460,7 @@ int main(void)
 #define EG_TAP(sp) tap(LNP_PP_DEG((uint32_t)(sp) - 1u))  /* (the spec's pad 1..16: slot sp - 1) */
         track_t *t;
         uint32_t k, j, n, seen = 0;
-        int16_t v8[8], s8[8];
+        int16_t v8[LNP_EGV], s8[LNP_EGV];
         uint32_t e0, p0;
         lnp_show = 0, lnp_stage = 1, ui.menu = 0, ui.home = 1;
         lnp_play_place(lnp_place_of(0));
@@ -477,7 +480,7 @@ int main(void)
                   "%s pads %u-%u: a group", ENGINES[SP[k].e]->name, SP[k].p0, SP[k].p1);
             if (!g)
                 continue;
-            d = &ENGINES[SP[k].e]->edit[LNP_EG_E(g)];
+            d = LNP_EG_E(g) < 8u ? &ENGINES[SP[k].e]->edit[LNP_EG_E(g)] : &ENGINES[SP[k].e]->xedit[LNP_EG_E(g) - 8u];
             CHECK(!strcmp(d->label, SP[k].lb), "%s pads %u-%u: %s (E%u: %s)", ENGINES[SP[k].e]->name, SP[k].p0, SP[k].p1,
                   SP[k].lb, LNP_EG_E(g) + 1u, d->label);
             if (SP[k].e == ENGI_CHIP && SP[k].p0 == 1u)

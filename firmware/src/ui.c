@@ -879,6 +879,14 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     /* (2.6) J-106's new ones */
     {BK_STAB, ENGI_DCO, "SWELL BRAS"}, {BK_ORGAN, ENGI_DCO, "GATE ORGAN"}, {BK_PAD, ENGI_DCO, "CLOSE SWEP"},
     {BK_PAD, ENGI_DCO, "WIND PAD"},
+#if LNP_JU8                                          /* (2.6) */
+    {BK_STAB, ENGI_JU8, "BIG BRASS"}, {BK_PAD, ENGI_JU8, "GRAND PAD"}, {BK_PAD, ENGI_JU8, "PWM STRNG"},
+    {BK_PAD, ENGI_JU8, "VELVET PAD"}, {BK_PAD, ENGI_JU8, "TIDE PAD"}, {BK_STAB, ENGI_JU8, "SWELL HORN"},
+    {BK_LEAD, ENGI_JU8, "SYNC SOLO"}, {BK_LEAD, ENGI_JU8, "SAW SOLO"}, {BK_LEAD, ENGI_JU8, "SQUARE DUO"},
+    {BK_BASS, ENGI_JU8, "TWIN BASS"}, {BK_BASS, ENGI_JU8, "SNAP BASS"}, {BK_BASS, ENGI_JU8, "XMOD BASS"},
+    {BK_KEYS, ENGI_JU8, "SOFT POLY"}, {BK_PLUCK, ENGI_JU8, "SAW PLUCK"}, {BK_PLUCK, ENGI_JU8, "XMOD BELL"},
+    {BK_INIT, ENGI_JU8, "INIT"},
+#endif
 #if LNP_CUERPO                                       /* (2.1 prototype) REZO, last: the entries before keep their places */
     {BK_PLUCK, ENGI_CUERPO, "SHORT HARP"}, {BK_PLUCK, ENGI_CUERPO, "PSALTERY"}, {BK_PAD, ENGI_CUERPO, "BOWED STR"},
     {BK_PAD, ENGI_CUERPO, "AEOLIAN"}, {BK_PLUCK, ENGI_CUERPO, "MARIMBA LO"}, {BK_LEAD, ENGI_CUERPO, "QUENA"},
@@ -888,9 +896,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_INIT, ENGI_CUERPO, "INIT"},
 #endif
 #if LNP_OBX                                          /* (2.6) J-OBX */
-    {BK_STAB, ENGI_OBX, "BIG BRASS"}, {BK_STAB, ENGI_OBX, "SLOW BRASS"}, {BK_STAB, ENGI_OBX, "HARD STAB"},
-    {BK_PAD, ENGI_OBX, "VELVET PAD"}, {BK_PAD, ENGI_OBX, "SLOW PAD"}, {BK_PAD, ENGI_OBX, "PWM PAD"},
-    {BK_PAD, ENGI_OBX, "POLY STRNG"}, {BK_LEAD, ENGI_OBX, "SYNC SOLO"}, {BK_LEAD, ENGI_OBX, "UNI LEAD"},
+    {BK_STAB, ENGI_OBX, "OPEN BRASS"}, {BK_STAB, ENGI_OBX, "SLOW BRASS"}, {BK_STAB, ENGI_OBX, "HARD STAB"},
+    {BK_PAD, ENGI_OBX, "SATIN PAD"}, {BK_PAD, ENGI_OBX, "SLOW PAD"}, {BK_PAD, ENGI_OBX, "PWM PAD"},
+    {BK_PAD, ENGI_OBX, "POLY STRNG"}, {BK_LEAD, ENGI_OBX, "SYNC CRY"}, {BK_LEAD, ENGI_OBX, "UNI LEAD"},
     {BK_LEAD, ENGI_OBX, "GLIDE LEAD"}, {BK_BASS, ENGI_OBX, "THICK BASS"}, {BK_BASS, ENGI_OBX, "UNI BASS"},
     {BK_KEYS, ENGI_OBX, "SILK KEYS"}, {BK_PLUCK, ENGI_OBX, "SYN HARP"}, {BK_FX, ENGI_OBX, "RANDOM S+H"},
     {BK_INIT, ENGI_OBX, "INIT"},

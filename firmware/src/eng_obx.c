@@ -41,14 +41,14 @@ static const char *const N_OBX_POLE[] = {"12DB", "24DB"};
 /* From the J Edition's 48 (CUT 14 lower in the basses: here they play an octave lower for the key) */
 static const preset_t OBX_PRESETS[] = {
     /* name, {CUT, RES, ENV, MIX, WAV1, WAV2, TUN2, FINE}, {A D S R}, 0 (its own ENV), mono */
-    {"BIG BRASS", {70, 30, 43, 64, 1, 1, 0, 20}, {0, 80, 107, 65}, 0, 0, FX(0, 0, 0, 6)},
+    {"OPEN BRASS", {70, 30, 43, 64, 1, 1, 0, 20}, {0, 80, 107, 65}, 0, 0, FX(0, 0, 0, 6)},
     {"SLOW BRASS", {40, 48, 55, 64, 1, 1, 0, 24}, {67, 90, 117, 77}, 0, 0, FX(0, 0, 0, 10), XP(P_LRATE + 1, 88, P_LFADE + 1, 90, P_LD_PIT + 1, 5)},
     {"HARD STAB", {62, 26, 62, 64, 1, 1, 0, 19}, {0, 80, 78, 59}, 0, 0, FX(0, 0, 0, 6)},
-    {"VELVET PAD", {60, 24, 16, 64, 1, 1, 0, 22}, {81, 90, 117, 101}, 0, 0, FX(0, 0, 0, 12)},
+    {"SATIN PAD", {60, 24, 16, 64, 1, 1, 0, 22}, {81, 90, 117, 101}, 0, 0, FX(0, 0, 0, 12)},
     {"SLOW PAD", {38, 76, 52, 64, 3, 1, 0, 18}, {67, 100, 121, 105}, 0, 0, FX(0, 0, 0, 12)},
     {"PWM PAD", {76, 11, 10, 64, 2, 2, 0, 14}, {73, 90, 119, 97}, 0, 0, FX(0, 0, 0, 12), XP(P_LRATE + 1, 54, P_LTRIG + 1, 1, P_LD_SHP + 1, 44)},
     {"POLY STRNG", {92, 5, 8, 64, 1, 1, 0, 24}, {67, 80, 119, 89}, 0, 0, FX(0, 0, 0, 12), XP(P_LRATE + 1, 90, P_LFADE + 1, 90, P_LTRIG + 1, 1, P_LD_PIT + 1, 5)},
-    {"SYNC SOLO", {104, 18, 0, 112, 1, 1, 19, 0}, {0, 80, 121, 51}, 0, 1, FX(0, 0, 0, 8), XP(P_LRATE + 1, 90, P_LFADE + 1, 80, P_LD_PIT + 1, 7, P_GLIDE + 1, 54)},
+    {"SYNC CRY", {104, 18, 0, 112, 1, 1, 19, 0}, {0, 80, 121, 51}, 0, 1, FX(0, 0, 0, 8), XP(P_LRATE + 1, 90, P_LFADE + 1, 80, P_LD_PIT + 1, 7, P_GLIDE + 1, 54)},
     {"UNI LEAD", {82, 48, 26, 64, 1, 1, 0, 16}, {0, 80, 117, 51}, 0, 1, FX(0, 0, 0, 8), XP(P_VOICE + 1, V_UNISON, P_LRATE + 1, 90, P_LFADE + 1, 80, P_LD_PIT + 1, 6)},
     {"GLIDE LEAD", {72, 57, 28, 50, 1, 1, 12, 9}, {2, 80, 117, 53}, 0, 1, FX(0, 0, 0, 8), XP(P_LRATE + 1, 90, P_LFADE + 1, 84, P_LD_PIT + 1, 7, P_GLIDE + 1, 78)},
     {"THICK BASS", {46, 12, 58, 64, 1, 1, 0, 13}, {0, 72, 93, 45}, 0, 1, FX(0, 0, 0, 0), XP(P_VOICE + 1, V_MONO, P_TRANS + 1, -24)},
@@ -127,4 +127,5 @@ static const engine_t ENG_OBX = {
     .fenv = obx_nofenv,
     .xtitle = {"MOD", "MORE", 0},
     .cdesc = obx_cdesc,
+    .fltv = P_E2,
 };
