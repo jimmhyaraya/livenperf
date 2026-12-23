@@ -11,7 +11,7 @@ NAMES = ["Brass", "Low Strings", "Muted Clav", "Perc E.Piano", "Flutes", "Harpsi
 IDS = ["P_E0", "P_E1", "P_E2", "P_E3", "P_E4", "P_E5", "P_E6", "P_E7", "P_ATK", "P_DEC", "P_SUS", "P_REL", "P_ED_FLT",
        "P_FM1_ATK", "P_FM1_DEC", "P_FM1_SUS", "P_FM1_REL", "P_FM2_DEC", "P_FM2_SUS", "P_FM2_REL", "P_ED_FX", "P_FM3_DEC",
        "P_FM3_ATK", "P_FM4_REL", "P_FM4_DEC", "P_FM3_REL", "P_FM4_ATK", "P_LWAVE", "P_LRATE", "P_LD_SHP", "P_LD_PIT",
-       "P_LD_FLT", "P_FM4_LEVEL", "P_VOICE", "P_GLIDE", "P_TRANS", "P_LEVEL"]
+       "P_LD_FLT", "P_FM4_LEVEL", "P_FM3_SUS", "P_VOICE", "P_GLIDE", "P_TRANS", "P_LEVEL"]
 cl = lambda v, a=0, b=127: int(max(a, min(b, round(v))))
 T = lambda k: 0.6 * 10 ** ((k - 5.8) * 0.4)                   # the original's time knobs, s (one recording: 5.8 = 0.6 s)
 atk = lambda k: 0 if k < 0.3 else cl(64 + 8 * math.log2(T(k) / 0.069))    # (measured here: 64 = 0.07 s, twice a 8)
@@ -58,6 +58,8 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
              P_FM4_REL=cl(r["B FINE"] * 12.7), P_FM4_DEC=cl(a - base, 0, 48), P_FM3_REL=pmd,
              P_FM4_ATK=cl(r["PM OSC B"] * 12.7),
              P_LWAVE=2 if r["LFO SAW"] else 3 if r["LFO SQ"] else 1,   # (N_LWAVE: 1 TRI, 2 SAW, 3 SQUARE)
+             P_FM3_SUS=48 | (1 if r["LFO SAW"] else 0) | (2 if r["LFO TRI"] else 0) | (4 if r["LFO SQ"] else 0)
+             | (8 if r["WM>PW B"] and not r["WM>PW A"] else 0),   # (the three SHAPE switches, summed; the wheel's PW on B alone)
              P_LRATE=lfo(r["LFO FREQ"]),
              # WHEEL-MOD: the LFO reaches its destinations by the wheel (voice.c); these, with the wheel all the way
              P_LD_SHP=40, P_LD_PIT=6, P_LD_FLT=30,

@@ -154,12 +154,16 @@ int main(void)
             }
         if (seen[P_LEVEL] || seen[P_ITYPE] != 1u || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL)
             FAIL("%s: LEVEL is the FX page's K8 only, INSERT on one knob (0.6)", P->logo);
-        for (k = 0; k < 16u; k++)
-            if (k == 15u ? P->pad[k].name || P->pad[k].col || P->pad[k].lab :
-                           tm(P->pad[k].name) || strlen(P->pad[k].name) > 9u || P->pad[k].col > 0xFFFFFFu ||
-                           !P->pad[k].col || (P->pad[k].lab && (tm(P->pad[k].lab) || strlen(P->pad[k].lab) > 9u)))
+        for (k = 0; k < 31u; k++) {         /* (0.6.10: a second page, where there is one; with it a pad may be free) */
+            const yei_pad_t *D = k < 16u ? &P->pad[k] : P->pad2 ? &P->pad2[k - 16u] : 0;
+            if (!D || (k != 15u && P->pad2 && !D->name && !D->col && !D->lab))
+                continue;
+            if (k == 15u ? D->name || D->col || D->lab :
+                           tm(D->name) || strlen(D->name) > 9u || D->col > 0xFFFFFFu ||
+                           !D->col || (D->lab && (tm(D->lab) || strlen(D->lab) > 9u)))
                 FAIL("%s pad %u: name '%s' / label / colour (pad 16: free)", P->logo, k + 1u,
-                     P->pad[k].name ? P->pad[k].name : "-");
+                     D->name ? D->name : "-");
+        }
         for (k = 15; k < 16u; k++) {        /* pad 16, free: even if pressed, nothing, and dark */
             int16_t before[P_COUNT];
             host_tracks_init();
@@ -170,7 +174,7 @@ int main(void)
                 FAIL("%s pad %u (free): it did something, or it is lit", P->logo, k + 1u);
         }
         for (k = 1; k < 15u; k++)           /* (0.6: no white pads; the LEDs: yei_lights_test.c) */
-            if (P->pad[k].col != P->pad[0].col)
+            if (P->pad[k].col != P->pad[0].col && !P->dim)   /* (0.6.10: on / off pads, a colour a section) */
                 FAIL("%s pad %u: not the synth's colour", P->logo, k + 1u);
         /* 2: each pad on each preset */
         for (pi = P0[y]; pi < en->npresets; pi++)
@@ -183,6 +187,8 @@ int main(void)
                 host_tracks_init();
                 load(t, P->engi, pi);
                 memcpy(before, t->p, sizeof before);
+                if (!P->pad[k].name)                    /* (0.6.10: a free pad of a panel of two pages) */
+                    continue;
                 lit0 = P->pad_lit((int)k);
                 P->pad_press((int)k);
                 lit1 = P->pad_lit((int)k);

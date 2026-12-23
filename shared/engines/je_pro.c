@@ -338,6 +338,10 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         acut = 127;
     if (more & 16u)                                     /* B's width with A's: what moves A's (the LFO), on its own */
         wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256 + m->shape - (64 << 8), -PRO_WMAX, PRO_WMAX) << 17);
+#ifdef PRO_LFS                                          /* optional: 16 .. 63 with bit 3: what moves the widths, not A's */
+    if ((p[PRO_LFS] & 0x58) == 0x18)
+        pw = p[PRO_PW] * 256;
+#endif
 #endif
     if (c0 == -32513)                                   /* (a fresh note: every value where it is) */
         am0 = amt, ab0 = ab, k0 = k, pw0 = pw;

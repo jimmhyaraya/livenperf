@@ -41,6 +41,8 @@ typedef struct { const char *name; uint32_t col;                  /* pad LED col
  * a step of light, 2 .. 99 %; ypn_step leaves which option of how many here for the framework (jr106.c jr_pad_col), which
  * shows a shade instead where the panel has them (yei_panel_t.tint) */
 static uint8_t yei_step_n, yei_step_k;
+#define YEI_PAD_OFF 20u            /* (Jim, 23-Dec: 20 .. 30 %; the LED is linear: to be set on the keyboard) */
+typedef struct yei_psec { const char *name; uint8_t a, b; } yei_psec_t;
 typedef struct yei_opt { const char *name; const char *o[5]; } yei_opt_t;
 typedef struct yei_panel {
     uint8_t engi;                   /* ENGI_xxx this panel drives */
@@ -76,6 +78,15 @@ typedef struct yei_panel {
      * of its k-th lit option, in the order of its light's steps (ypn_step; an off is none of them and keeps the pad's own);
      * two lines, split at the last space, 30 px each at most (tests/yei_panels_test.c) */
     const struct yei_opt *opt;
+    /* (0.6.10, JJ) optional, 0 = none: a second page of pads, 15 more (KNOB BANK twice: PADS 1 <-> PADS 2; pad 16 TAP on
+     * both): pad_press / pad_lit / pad_label see them as 16 .. 30 */
+    const yei_pad_t *pad2;
+    /* (0.6.10, Jim) 0 = dark, as up to 0.6.9; else the light of a pad that is off, %, in its colour (YEI_PAD_OFF): a pad
+     * with a function is never dark, a free one always is; on: full */
+    uint8_t dim;
+    /* (0.6.10, UX) optional, 0 = none: the sections of the pads, their names over them on the PADS page (ended by a name
+     * 0): pads a .. b of the page (0 .. 14, the second page's 16 .. 30, one row); with them a label is one line */
+    const struct yei_psec *psec;
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */

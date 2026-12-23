@@ -2188,7 +2188,7 @@ int main(int argc, char **argv)
             for (p = 0; p < 16u; p++) {
                 const yei_pad_t *pd = jr_pad_def(pn, p);   /* (16 TAP: the framework's) */
                 const char *s = pd->lab ? pd->lab : pd->name;
-                const char *sp = s ? strrchr(s, ' ') : 0;
+                const char *sp = s ? strchr(s, ' ') : 0;
                 char a[16] = "";
                 if (s)
                     snprintf(a, sizeof a, "%.*s", sp ? (int)(sp - s) : (int)strlen(s), s);
@@ -2208,7 +2208,7 @@ int main(int argc, char **argv)
                 uint32_t k;
                 for (o = pn->opt ? pn->opt : pn == &YEI_PFIVE ? FIVE : 0; o && o->name; o++)
                     for (k = 0; k < 5u && o->o[k]; k++) {
-                        const char *s = o->o[k], *sp = strrchr(s, ' ');
+                        const char *s = o->o[k], *sp = strchr(s, ' ');
                         char a[16];
                         snprintf(a, sizeof a, "%.*s", sp ? (int)(sp - s) : (int)strlen(s), s);
                         if (text_w(&AF_S, a) > 30 || (sp && text_w(&AF_S, sp + 1) > 30)) {
@@ -2452,15 +2452,15 @@ int main(int argc, char **argv)
         for (w = 0; w < 2u; w++) {
             yload(YEI_GP * YEI_GSIZE + 24u + (w ? 6u : 0u));
             ydraw();                                    /* (the synth's first page taken) */
-            for (pg = 0; pg < 5u; pg++) {
-                jr_page = (uint8_t)(pg < 4u ? pg : 3u), jr_pads = pg == 4u, jr_hot = 0;
+            for (pg = 0; pg < 6u; pg++) {
+                jr_page = (uint8_t)(pg < 4u ? pg : 3u), jr_pads = pg >= 4u, jr_pp2 = pg == 5u, jr_hot = 0;
                 ui.force = 1;
                 ydraw();
                 snprintf(n, sizeof n, "jpro_%s_%u", NM[w], pg + 1u);
                 yshot(n);
             }
         }
-        jr_page = jr_pads = 0;
+        jr_page = jr_pads = jr_pp2 = 0;
         yload(0);
     }
     /* ---- Auditor L-B1 / L-M3 / L-M4: the edition's name on screen, no trademark as the engine's name ---- */

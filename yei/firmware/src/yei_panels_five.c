@@ -85,106 +85,156 @@ static void yf_wm(track_t *t)
     yei_put(t, P_LD_FLT, 30);
     yei_put(t, PRO_WMORE, t->p[PRO_WMORE] & ~112);
 }
-static uint32_t yf_wmf(const track_t *t)            /* WHEEL-MOD FREQ: 0 OFF, 1 A, 2 B, 3 A+B */
-{
-    if (t->p[PRO_WM] >= 8 || !(t->p[PRO_WM] & 1))
-        return 0;
-    return t->p[PRO_WMORE] & 64 ? 1u : t->p[PRO_WMORE] & 32 ? 2u : 3u;
-}
-static uint32_t yf_wmp(const track_t *t)            /* WHEEL-MOD PW: 0 OFF, 1 A, 2 A+B */
-{
-    return t->p[PRO_WM] >= 8 || !(t->p[PRO_WM] & 2) ? 0u : t->p[PRO_WMORE] & 16 ? 2u : 1u;
-}
+/* (0.6.10, JJ) every switch of the original a pad, on or off, in its section's colour; two pages of them (KNOB BANK twice).
+ * The switches: */
+enum { YF_PMF, YF_PMP, YF_PMV, YF_LSAW, YF_LTRI, YF_LSQR, YF_WFA, YF_WFB, YF_WPA, YF_WPB, YF_WFLT, YF_ASAW, YF_APLS,
+       YF_SYNC, YF_BSAW, YF_BTRI, YF_BPLS, YF_LO, YF_UNI, YF_REL, YF_FKBD, YF_NFN, YF_NONE = 255 };
+/* .. and where each one is: the order of the pads, page 1's 15 and page 2's (the framework's 16 .. 30); a table: the
+ * order is the original's panel, left to right, as JJ reads it */
+#define YF_ORDER_1 YF_PMF, YF_PMP, YF_PMV, YF_NONE, YF_NONE, YF_LSAW, YF_LTRI, YF_LSQR, \
+                   YF_WFA, YF_WFB, YF_WPA, YF_WPB, YF_WFLT, YF_NONE, YF_NONE
+#define YF_ORDER_2 YF_ASAW, YF_APLS, YF_SYNC, YF_NONE, YF_NONE, YF_NONE, YF_NONE, YF_FKBD, \
+                   YF_BSAW, YF_BTRI, YF_BPLS, YF_LO, YF_NONE, YF_UNI, YF_REL
+static const uint8_t YF_AT[31] = {YF_ORDER_1, YF_NONE, YF_ORDER_2};
+/* (Jim, 23-Dec: on / off only, off dark, on the synth's colour, every pad the same) */
+#define YF_C_PM YF_PA
+#define YF_C_LFO YF_PA
+#define YF_C_WM YF_PA
+#define YF_C_A YF_PA
+#define YF_C_B YF_PA
+#define YF_C_GEN YF_PA
+#define YF_D_YF_PMF {"PM FREQ A", YF_C_PM, "FR A"}
+#define YF_D_YF_PMP {"PM PW A", YF_C_PM, "PW A"}
+#define YF_D_YF_PMV {"PM FILTER", YF_C_PM, "FILT"}
+#define YF_D_YF_LSAW {"LFO SAW", YF_C_LFO, "SAW"}
+#define YF_D_YF_LTRI {"LFO TRI", YF_C_LFO, "TRI"}
+#define YF_D_YF_LSQR {"LFO SQR", YF_C_LFO, "SQR"}
+#define YF_D_YF_WFA {"WM FREQ A", YF_C_WM, "FR A"}
+#define YF_D_YF_WFB {"WM FREQ B", YF_C_WM, "FR B"}
+#define YF_D_YF_WPA {"WM PW A", YF_C_WM, "PW A"}
+#define YF_D_YF_WPB {"WM PW B", YF_C_WM, "PW B"}
+#define YF_D_YF_WFLT {"WM FILTER", YF_C_WM, "FILT"}
+#define YF_D_YF_ASAW {"A SAW", YF_C_A, "SAW"}
+#define YF_D_YF_APLS {"A PULSE", YF_C_A, "PLS"}
+#define YF_D_YF_SYNC {"SYNC", YF_C_A, "SYNC"}
+#define YF_D_YF_BSAW {"B SAW", YF_C_B, "SAW"}
+#define YF_D_YF_BTRI {"B TRI", YF_C_B, "TRI"}
+#define YF_D_YF_BPLS {"B PULSE", YF_C_B, "PLS"}
+#define YF_D_YF_LO {"B LO FREQ", YF_C_B, "LO F"}
+#define YF_D_YF_UNI {"UNISON", YF_C_GEN, "UNI"}
+#define YF_D_YF_REL {"RELEASE", YF_C_GEN, "REL"}
+#define YF_D_YF_FKBD {"FLT KBD", YF_C_GEN, "KBD"}
+#define YF_D_YF_NONE YEI_PAD_FREE
+#define YF_P(f) YF_D_##f
 
-static const uint8_t YF_LW[3] = {2, 1, 3};         /* N_LWAVE: SAW, TRI, SQUARE */
-static uint32_t yf_lw(const track_t *t)             /* 0 SAW 1 TRI 2 SQUARE; 3: another (a sound of before: SINE, S&H; SAW next) */
+/* the LFO's shapes lit, bits 0 SAW 1 TRI 2 SQUARE: the switches' (PRO_LFS 48 ..), else the one of P_LWAVE (a sound of
+ * before; its SINE or S&H: none of the three, and it goes on sounding until one is pressed) */
+static uint32_t yf_lfo(const track_t *t)
 {
-    return t->p[P_LWAVE] == 2 ? 0u : t->p[P_LWAVE] == 1 ? 1u : t->p[P_LWAVE] == 3 ? 2u : 3u;
+    if ((t->p[PRO_LFS] & 0x70) == 0x30)
+        return (uint32_t)t->p[PRO_LFS] & 7u;
+    return t->p[P_LWAVE] == 2 ? 1u : t->p[P_LWAVE] == 1 ? 2u : t->p[P_LWAVE] == 3 ? 4u : 0u;
+}
+static int32_t yf_lfs(const track_t *t) { return (t->p[PRO_LFS] & 0x50) == 0x10 ? t->p[PRO_LFS] : 16; }   /* (.. as the new kind) */
+/* WHEEL-MOD's five: bits 0 FREQ A, 1 FREQ B, 2 PW A, 3 PW B, 4 FILTER */
+static uint32_t yf_wmd(const track_t *t)
+{
+    int32_t w = t->p[PRO_WM], m = t->p[PRO_WMORE];
+    uint32_t d = 0;
+    if (w >= 8)
+        return 0;
+    if (w & 1)
+        d |= m & 64 ? 1u : m & 32 ? 2u : 3u;
+    if (w & 2)
+        d |= ((t->p[PRO_LFS] & 0x58) == 0x18 ? 0u : 4u) | (m & 16 ? 8u : 0u);
+    return d | (w & 4 ? 16u : 0u);
+}
+static void yf_set_wmd(track_t *t, uint32_t d)
+{
+    yf_wm(t);
+    yei_put(t, PRO_WM, (d & 3u ? 1 : 0) | (d & 12u ? 2 : 0) | (d & 16u ? 4 : 0));
+    yei_put(t, PRO_WMORE, (t->p[PRO_WMORE] & ~112) | ((d & 3u) == 1u ? 64 : (d & 3u) == 2u ? 32 : 0) | (d & 8u ? 16 : 0));
+    yei_put(t, PRO_LFS, (yf_lfs(t) & ~8) | ((d & 12u) == 8u ? 8 : 0));
 }
 static void yfive_press(int p)
 {
     track_t *t = TSEL;
-    static const char *const DN[3] = {"POLY-MOD FREQ A ", "POLY-MOD PW A ", "POLY-MOD FILTER "};
-    static const char *const AB[4] = {"OFF", "A", "B", "A+B"};
-    uint32_t w;
-    switch (p) {
-    case 0: case 1: case 2:                     /* POLY-MOD's destinations */
+    static const char *const SAY[YF_NFN] = {"POLY-MOD FREQ A ", "POLY-MOD PW A ", "POLY-MOD FILTER ", "LFO SAW ", "LFO TRIANGLE ",
+        "LFO SQUARE ", "WHEEL-MOD FREQ A ", "WHEEL-MOD FREQ B ", "WHEEL-MOD PW A ", "WHEEL-MOD PW B ", "WHEEL-MOD FILTER ",
+        "OSC A SAW ", "OSC A PULSE ", "SYNC ", "OSC B SAW ", "OSC B TRI ", "OSC B PULSE ", "OSC B LO FREQ ", "", "RELEASE ", "FILTER KEYBOARD "};
+    uint32_t w, f = p >= 0 && p < 31 ? YF_AT[p] : YF_NONE;
+    int on = 0;
+    switch (f) {
+    case YF_PMF: case YF_PMP: case YF_PMV:      /* POLY-MOD's destinations */
         yf_new(t);
-        yei_put(t, PRO_PMDST, t->p[PRO_PMDST] ^ (1 << p));
-        ui_say(DN[p], t->p[PRO_PMDST] >> p & 1 ? "ON" : "OFF");
+        yei_put(t, PRO_PMDST, t->p[PRO_PMDST] ^ (1 << (f - YF_PMF)));
+        on = t->p[PRO_PMDST] >> (f - YF_PMF) & 1;
         break;
-    case 3: {                                   /* the LFO's SHAPE, the original's three: SAW -> TRI -> SQUARE */
-        static const char *const LN[3] = {"SAW", "TRIANGLE", "SQUARE"};
-        w = (yf_lw(t) + 1u) % 3u;
-        yei_put(t, P_LWAVE, YF_LW[w]);
-        ui_say("LFO ", LN[w]);
+    case YF_LSAW: case YF_LTRI: case YF_LSQR:   /* the LFO's SHAPE: each on / off, their sum (none: no LFO) */
+        w = yf_lfo(t) ^ (1u << (f - YF_LSAW));
+        yei_put(t, PRO_LFS, (yf_lfs(t) & 0x18) | 0x20 | (int32_t)w);
+        on = (int)(w >> (f - YF_LSAW) & 1u);
         break;
-    }
-    case 4:                                     /* WHEEL-MOD FREQ: OFF -> A -> B -> A+B */
-        w = (yf_wmf(t) + 1u) % 4u;
-        yf_wm(t);
-        yei_put(t, PRO_WM, (t->p[PRO_WM] & ~1) | (w ? 1 : 0));
-        yei_put(t, PRO_WMORE, (t->p[PRO_WMORE] & ~96) | (w == 1u ? 64 : w == 2u ? 32 : 0));
-        ui_say("WHEEL-MOD FREQ ", AB[w]);
+    case YF_WFA: case YF_WFB: case YF_WPA: case YF_WPB: case YF_WFLT:   /* WHEEL-MOD's destinations */
+        w = yf_wmd(t) ^ (1u << (f - YF_WFA));
+        yf_set_wmd(t, w);
+        on = (int)(w >> (f - YF_WFA) & 1u);
         break;
-    case 5:                                     /* WHEEL-MOD PW: OFF -> A -> A+B */
-        w = (yf_wmp(t) + 1u) % 3u;
-        yf_wm(t);
-        yei_put(t, PRO_WM, (t->p[PRO_WM] & ~2) | (w ? 2 : 0));
-        yei_put(t, PRO_WMORE, (t->p[PRO_WMORE] & ~16) | (w == 2u ? 16 : 0));
-        ui_say("WHEEL-MOD PW ", AB[w == 2u ? 3u : w]);
-        break;
-    case 6:
-        yf_wm(t);
-        yei_put(t, PRO_WM, t->p[PRO_WM] ^ 4);
-        ui_say("WHEEL-MOD FILTER ", t->p[PRO_WM] & 4 ? "ON" : "OFF");
-        break;
-    case 7:
+    case YF_UNI:
         ypn_unison(t);
+        return;
+    case YF_FKBD:                               /* the filter's KEYBOARD switch: full, or none */
+        yei_put(t, PM_TRK, t->p[PM_TRK] == 2 ? 1 : 2);
+        on = t->p[PM_TRK] == 2;
         break;
-    case 8: case 9:                             /* A's waves: each on / off */
-        w = yf_wa(t) ^ (1u << (p - 8));
+    case YF_REL:                                /* the RELEASE switch: off, the short fall whatever the knobs say */
+        yf_new(t);
+        yei_put(t, PRO_PMDST, t->p[PRO_PMDST] ^ 64);
+        on = !(t->p[PRO_PMDST] & 64);
+        break;
+    case YF_ASAW: case YF_APLS:                 /* A's waves: each on / off */
+        w = yf_wa(t) ^ (1u << (f - YF_ASAW));
         yf_new(t);
         yei_put(t, PRO_WMORE, (t->p[PRO_WMORE] & ~1) | (w == 3u));
         yei_put(t, PRO_PMDST, (t->p[PRO_PMDST] & ~16) | (w ? 0 : 16));
         yei_put(t, P_E0, (t->p[P_E0] & 2) | (w == 2u));
-        ui_say(p == 8 ? "OSC A SAW " : "OSC A PULSE ", w >> (p - 8) & 1u ? "ON" : "OFF");
+        on = (int)(w >> (f - YF_ASAW) & 1u);
         break;
-    case 10:
+    case YF_SYNC:
         yei_put(t, P_E0, (t->p[P_E0] & 3) ^ 2);
-        ui_say("SYNC ", t->p[P_E0] & 2 ? "ON" : "OFF");
+        on = (t->p[P_E0] & 2) != 0;
         break;
-    case 11: case 12: case 13: {                /* B's waves: so */
-        static const char *const WB[3] = {"OSC B SAW ", "OSC B TRI ", "OSC B PULSE "};
-        w = yf_wb(t) ^ (1u << (p - 11));
+    case YF_BSAW: case YF_BTRI: case YF_BPLS:   /* B's waves: so */
+        w = yf_wb(t) ^ (1u << (f - YF_BSAW));
         yf_set_wb(t, w, (t->p[P_E1] & 3) == 3);
-        ui_say(WB[p - 11], w >> (p - 11) & 1u ? "ON" : "OFF");
+        on = (int)(w >> (f - YF_BSAW) & 1u);
         break;
-    }
-    case 14:                                    /* LO FREQ on / off, B's waves kept */
+    case YF_LO:                                 /* LO FREQ on / off, B's waves kept */
         w = yf_wb(t);
         yf_set_wb(t, w, (t->p[P_E1] & 3) != 3);
-        ui_say("OSC B LO FREQ ", (t->p[P_E1] & 3) == 3 ? "ON" : "OFF");
+        on = (t->p[P_E1] & 3) == 3;
         break;
     default:
-        break;
+        return;
     }
+    ui_say(SAY[f], on ? "ON" : "OFF");
 }
 
 static int yfive_lit(int p)
 {
     const track_t *t = TSEL;
-    switch (p) {
-    case 0: case 1: case 2: return (int)(yf_dst(t) >> p & 1u);
-    case 3: return yf_lw(t) < 3u ? ypn_step(yf_lw(t), 3) : 1;   /* (a sound of before, SINE or S&H: the pad's own colour, its name on the screen) */
-    case 4: return ypn_off_step(yf_wmf(t), 4);
-    case 5: return ypn_off_step(yf_wmp(t), 3);
-    case 6: return t->p[PRO_WM] < 8 && (t->p[PRO_WM] & 4);
-    case 7: return t->p[P_VOICE] == V_UNISON;
-    case 8: case 9: return (int)(yf_wa(t) >> (p - 8) & 1u);
-    case 10: return (t->p[P_E0] & 2) != 0;
-    case 11: case 12: case 13: return (int)(yf_wb(t) >> (p - 11) & 1u);
-    case 14: return (t->p[P_E1] & 3) == 3;
+    uint32_t f = p >= 0 && p < 31 ? YF_AT[p] : YF_NONE;
+    switch (f) {
+    case YF_PMF: case YF_PMP: case YF_PMV: return (int)(yf_dst(t) >> (f - YF_PMF) & 1u);
+    case YF_LSAW: case YF_LTRI: case YF_LSQR: return (int)(yf_lfo(t) >> (f - YF_LSAW) & 1u);
+    case YF_WFA: case YF_WFB: case YF_WPA: case YF_WPB: case YF_WFLT: return (int)(yf_wmd(t) >> (f - YF_WFA) & 1u);
+    case YF_UNI: return t->p[P_VOICE] == V_UNISON;
+    case YF_FKBD: return t->p[PM_TRK] == 2;
+    case YF_REL: return !(t->p[PRO_PMDST] & 64) || !(t->p[PRO_PMDST] & 8);   /* (a sound of before: its release as the knob says) */
+    case YF_ASAW: case YF_APLS: return (int)(yf_wa(t) >> (f - YF_ASAW) & 1u);
+    case YF_SYNC: return (t->p[P_E0] & 2) != 0;
+    case YF_BSAW: case YF_BTRI: case YF_BPLS: return (int)(yf_wb(t) >> (f - YF_BSAW) & 1u);
+    case YF_LO: return (t->p[P_E1] & 3) == 3;
     default: return 0;
     }
 }
@@ -287,14 +337,6 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
     }
 }
 
-/* a pad of several options: the one chosen as its label */
-static const char *yfive_label(int p)
-{
-    static const char *const LW[4] = {"LFO SAW", "LFO TRI", "LFO SQR", 0}, *const WF[4] = {0, "FRQ A", "FRQ B", "FRQ A+B"},
-                      *const WP[3] = {0, "PW A", "PW A+B"};
-    const track_t *t = TSEL;
-    return p == 3 ? (yf_lw(t) < 3u ? LW[yf_lw(t)] : t->p[P_LWAVE] == 4 ? "LFO S&H" : "LFO SIN") : p == 4 ? WF[yf_wmf(t)] : p == 5 ? WP[yf_wmp(t)] : 0;
-}
 static ypn_hold_t yf_seq;
 static void yfive_seq(int which, int held)
 {
@@ -304,6 +346,13 @@ static void yfive_seq(int which, int held)
 }
 
 #define YF_NO {"", 0, YEI_K_NONE, 0, 0}
+#define YF_PADS_(a, b, c, d, e, f, g, h, i, j, k, l, m, n, o) \
+    YF_P(a), YF_P(b), YF_P(c), YF_P(d), YF_P(e), YF_P(f), YF_P(g), YF_P(h), YF_P(i), YF_P(j), YF_P(k), YF_P(l), YF_P(m), YF_P(n), YF_P(o)
+#define YF_PADS(x) YF_PADS_(x)
+/* the sections (with the order above) */
+static const yei_psec_t YF_SEC[] = {{"POLY-MOD", 0, 2}, {"LFO", 5, 7}, {"WHEEL-MOD", 8, 12},
+                                    {"OSC A", 16, 18}, {"FILT", 23, 23}, {"OSC B", 24, 27}, {0}};
+static const yei_pad_t YF_PAD2[15] = {YF_PADS(YF_ORDER_2)};
 const yei_panel_t YEI_PFIVE = {
     .tint = {{0xD1EB00, 0xFF8E00}, {0xD1EB00, 0xFFD900, 0xFF8E00}, {0xD1EB00, 0xF0DF00, 0xFFBE00, 0xFF8E00}},   /* (0.6.10, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_POLYMOD,
@@ -321,18 +370,15 @@ const yei_panel_t YEI_PFIVE = {
                            {"PW", "B PULSE W", YF_KPWB, 0, 0}, {"A", "OSC A", PRO_MIXA, 0, YF_COLLFO},
                            {"B", "OSC B", P_E3, 0, YF_COLLFO}, {"NOI", "NOISE", PRO_NOISE, 0, YF_COLLFO}}},
         {"FILTER", YF_COL1, {{"CUT", "CUTOFF", P_E6, 0, 0}, {"RES", "RESONANCE", P_E7, 0, 0},
-                              {"ENV", "ENV AMOUNT", P_ED_FLT, 0, 0}, {"KBD", "KEYBOARD", YF_KKBD, 1, 0},
+                              {"ENV", "ENV AMOUNT", P_ED_FLT, 0, 0}, YF_NO,
                               {"ATK", "F-ATTACK", PM_FATK, 0, 0}, {"DEC", "F-DECAY", PM_FDEC, 0, 0},
                               {"SUS", "F-SUSTAIN", PM_FSUS, 0, 0}, {"REL", "F-RELEASE", PM_FREL, 0, 0}}},
         YEI_FX_PAGE_INS(YF_COLFX),
     },
-    .pad = {
-        {"PM FREQ A", YF_PA, "PM FRQ"}, {"PM PW A", YF_PA, "PM PW"}, {"PM FILTER", YF_PA, "PM FILT"},
-        {"LFO SHAPE", YF_PA, "LFO SHP"}, {"WM FREQ", YF_PA, "WM FRQ"}, {"WM PW", YF_PA, "WM PW"},
-        {"WM FILTER", YF_PA, "WM FILT"}, {"UNISON", YF_PA, "UNI"}, {"A SAW", YF_PA}, {"A PULSE", YF_PA, "A PLS"},
-        {"SYNC", YF_PA}, {"B SAW", YF_PA}, {"B TRI", YF_PA}, {"B PULSE", YF_PA, "B PLS"},
-        {"B LO FREQ", YF_PA, "LO FRQ"}, YEI_PAD_FREE,
-    },
+    .pad = {YF_PADS(YF_ORDER_1), YEI_PAD_FREE},
+    .pad2 = YF_PAD2,
+    .dim = YEI_PAD_OFF,
+    .psec = YF_SEC,
     .pad_press = yfive_press,
     .pad_lit = yfive_lit,
     .seq_btn = yfive_seq,
@@ -340,5 +386,4 @@ const yei_panel_t YEI_PFIVE = {
     .page0 = 1,
     .kshow = yfive_kshow,
     .kturn = yfive_kturn,
-    .pad_label = yfive_label,
 };

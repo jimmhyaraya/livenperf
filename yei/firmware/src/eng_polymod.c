@@ -41,6 +41,7 @@
 #define PRO_PMB P_FM4_ATK
 #define PRO_FINEB P_FM4_REL
 #define PRO_FRQA P_FM4_DEC
+#define PRO_LFS P_FM3_SUS              /* (0.6.10) 16 .. 63 (bit 4, not bit 6): bit 3 WHEEL-MOD's PW not on A; with bit 5 too the LFO's shapes summed, bits 0 SAW 1 TRI 2 SQUARE (voice.c lfo_wave); else, every store's: as before */
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
 int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch, when A or B does without it) */
 #define PRO_LFO16 yei_pro_lfo16

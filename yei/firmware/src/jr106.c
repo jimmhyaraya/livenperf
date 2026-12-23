@@ -119,6 +119,11 @@ static void ypn_swap(int own);
 static void ypn_poll(void);
 static uint8_t jr_plv;                 /* (Yei 0.4, JJ) PARA: every parameter of the synth at once, its three pages in
                                         * three columns (jr_center_list); the knobs still edit jr_page's */
+static uint8_t jr_pp2;                /* (0.6.10) the second page of pads shown (yei_panel_t.pad2) */
+static uint32_t jr_kb_ms;              /* .. KNOB BANK's last press, and what was shown before it: twice in JR_KB_DBL ms */
+static uint8_t jr_kb_pads, jr_kb_page;
+#define JR_KB_DBL 300u
+#define JR_PX(pn, p) ((p) < 15u && jr_pp2 && (pn)->pad2 ? (p) + 16u : (p))   /* the pad as the panel numbers it */
 static uint8_t jr_pads;                /* (Yei 0.3) the PADS page shown, after the last knob page: the knobs still
                                         * edit jr_page's (the page shown before it) */
 static uint8_t jr_patch;               /* pads: 0 SWITCHES, 1 PATCH */
@@ -1157,7 +1162,7 @@ static void jr_tap(uint32_t now)
 static const yei_pad_t JR_PAD_FW = {"TAP", YEI_PAD_RED, "TAP"};
 static const yei_pad_t *jr_pad_def(const yei_panel_t *pn, uint32_t p)
 {
-    return p == JR_PAD_TAP ? &JR_PAD_FW : &pn->pad[p & 15u];
+    return p == JR_PAD_TAP ? &JR_PAD_FW : jr_pp2 && pn->pad2 && p < 15u ? &pn->pad2[p] : &pn->pad[p & 15u];
 }
 /* PATCH: "J-MINI 1-24", "J-106 65-128": the 64 its top row shows now (window w) */
 static void jr_say_window(uint32_t l, uint32_t w)
@@ -1257,10 +1262,10 @@ static void jr_pad(uint32_t p)
     }
     if (p == JR_PAD_TAP)                                /* (0.4, JJ) TAP TEMPO: the arpeggio's tempo from the taps (from */
         jr_tap(fm1_ms);                                 /* the pad itself: jr_poll, with the time of each) */
-    else if (!pn->pad[p & 15u].name)                    /* a free pad: nothing */
+    else if (!jr_pad_def(pn, p)->name)                  /* a free pad: nothing */
         return;
     else if (pn->pad_press)
-        pn->pad_press((int)p);
+        pn->pad_press((int)JR_PX(pn, p));
     ui.force = 1;
 }
 
@@ -1715,7 +1720,22 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     jr_buttons(pressed);
     jr_polled = 1;
     if (*kb) {                                          /* KNOB BANK: the knobs' next page */
-        jr_page_next();
+        const yei_panel_t *pn = jr_pn();
+        if (pn->pad2 && !jr_plv && jr_kb_ms && fm1_ms - jr_kb_ms < JR_KB_DBL) {
+            /* (0.6.10, JJ) twice, where there is a second page of pads: the first press acted at once (no wait on a
+             * single one); the second: back to where it was, and PADS from a knob page, the other page of pads from PADS */
+            jr_pp2 = (uint8_t)(jr_kb_pads ? !jr_pp2 : 0u);
+            jr_page = jr_kb_page;
+            jr_pads = 1;
+            jr_kb_ms = 0;
+            ui_message(jr_pp2 ? "KNOBS: PADS 2" : "KNOBS: PADS 1");
+            ui.force = 1;
+        } else {
+            jr_kb_ms = fm1_ms ? fm1_ms : 1u;
+            jr_kb_pads = jr_pads;
+            jr_kb_page = jr_page;
+            jr_page_next();
+        }
         *kb = 0;
     }
     /* < / >: the patches (not MIXER / CLOCK). Yei 0.2: a tap steps one on its release; held JR_LR_HOLD the next /
@@ -1795,7 +1815,7 @@ static void jr_rgb(uint32_t c, uint32_t pct, uint8_t *q)   /* 0xRRGGBB at pct % 
 static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
 {
     static const uint32_t PURPLE = 0x9646FF, RED = 0xFF0000;
-    uint32_t c, pct, cur = jr_cur(TSEL);
+    uint32_t c, pct, cur = jr_cur(TSEL), off = 10u;
     uint8_t q[3];
     if (jr_write) {                                     /* WRITE: red, USER's pages and the page chosen */
         c = RED;
@@ -1818,15 +1838,17 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
     } else {
         c = jr_pad_def(pn, p)->col;
         yei_step_n = 0;
-        pct = p == JR_PAD_TAP ? 1u : pn->pad_lit ? (uint32_t)pn->pad_lit((int)p) : 0u;
-        if (!pct)
-            c = 0;
+        pct = p == JR_PAD_TAP ? 1u : pn->pad_lit ? (uint32_t)pn->pad_lit((int)JR_PX(pn, p)) : 0u;
+        if (!pct) {                                     /* (0.6.10, JJ: an off pad dim in its section's colour, where the panel says) */
+            off = pn->dim && p != JR_PAD_TAP && jr_pad_def(pn, p)->name ? pn->dim : 10u;
+            c = off != 10u ? c : 0;
+        }
         if (pct && yei_step_n >= 2u && yei_step_n <= 4u && yei_step_k < yei_step_n &&
             pn->tint[yei_step_n - 2u][yei_step_k])     /* (0.6.10, JJ) an option of several: its shade, cold to warm, full */
             c = pn->tint[yei_step_n - 2u][yei_step_k], pct = 100u;
     }
     *lit = pct == 1u || pct > 100u ? 100u : pct;
-    jr_rgb(c, *lit ? *lit : 10u, q);
+    jr_rgb(c, *lit ? *lit : off, q);
     return (uint32_t)q[0] << 16 | (uint32_t)q[1] << 8 | q[2];
 }
 /* the pad LEDs (ui_input.c smk_leds) */
@@ -2137,7 +2159,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
     uint32_t idx = lay ? jr_list_at(l, jr_ppage * 8u) : cur;   /* (PATCH / WRITE: the page's first) */
     int32_t x, cx;
     const char *sub = "";
-    const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? "ENV" : jr_pads ? "PADS" :
+    const char *pgn = jr_write ? "WRITE" : jr_patch ? "PATCH" : jr_view_t && jr_view == 2 ? "ENV" : jr_pads ? (pn->pad2 ? jr_pp2 ? "PADS 2" : "PADS 1" : "PADS") :
                       pg->name;
     uint16_t pc = jr_write ? JR_LED_ON : jr_patch ? JR_PURPLE : (jr_view_t && jr_view == 2) || jr_pads ? JR_WHITE :
                   ux_mix(pg->col, JR_WHITE, 15);
@@ -2323,11 +2345,11 @@ static void jr_center_patch(void)
 static const char *jr_pad_opt(const yei_panel_t *pn, const yei_pad_t *pd, uint32_t p)
 {
     const yei_opt_t *o;
-    const char *s = pn->pad_label ? pn->pad_label((int)p) : 0;
+    const char *s = pn->pad_label ? pn->pad_label((int)JR_PX(pn, p)) : 0;
     if (s || !pn->opt || !pn->pad_lit || jr_write || jr_patch)
         return s;
     yei_step_n = 0;
-    if (pn->pad_lit((int)p) <= 0 || !yei_step_n || yei_step_k > 4u)
+    if (pn->pad_lit((int)JR_PX(pn, p)) <= 0 || !yei_step_n || yei_step_k > 4u)
         return 0;
     for (o = pn->opt; o->name; o++)
         if (str_eq(o->name, pd->name))
@@ -2344,11 +2366,11 @@ static void jr_center_pads(const yei_panel_t *pn)
     for (p = 0; p < 16u; p++) {
         const yei_pad_t *pd = jr_pad_def(pn, p);     /* (pad 16: the framework's TAP) */
         const char *s = pd->lab ? pd->lab : pd->name, *sl = s && p < 15u ? jr_pad_opt(pn, pd, p) : 0;
-        int32_t x = (int32_t)(p % 8u) * 30, y = 24 + (int32_t)(p / 8u) * 43, sp = -1, i;
+        int32_t x = (int32_t)(p % 8u) * 30, y = 24 + (int32_t)(p / 8u) * 43 + (pn->psec ? 13 : 0), sp = -1, i;
         char b[12];
         uint8_t q[3];
         c = jr_pad_col(pn, p, &lit);
-        if (!lit)
+        if (!lit && (!pn->dim || !s))
             c = pd->col ? pd->col : 0x101012u;          /* (off: the outline in its colour; free: gray) */
         for (sp = 0; sp < 3; sp++) {                    /* (the LED's light, linear, in the screen's codes: gamma 2, each channel) */
             int32_t ch = (int32_t)(c >> (16 - 8 * sp)) & 255;
@@ -2358,20 +2380,30 @@ static void jr_center_pads(const yei_panel_t *pn)
         }
         sp = -1;
         cv_rrect(x + 6, y, 18, 18, 4, RGB(q[0], q[1], q[2]), JR_BLACK);
-        if (!lit)                                       /* (0.4, QA R-03: 18 px, two label lines fit both rows) */
+        if (!lit && (!pn->dim || !s))                   /* (0.4, QA R-03: 18 px, two label lines fit both rows; 0.6.10: an off pad
+                                                         * of a panel with dim: filled, in its dim light) */
             cv_rrect(x + 7, y + 1, 16, 16, 3, JR_BLACK, JR_BLACK);
         if (!s)
             continue;                                   /* (a free pad) */
         str_cpy(b, sl ? sl : s, sizeof b);
-        for (i = 0; b[i]; i++)
+        for (i = 0; b[i] && sp < 0 && !pn->psec; i++)
             if (b[i] == ' ')
-                sp = i;                                 /* (two words: split at the last space) */
+                sp = i;                                 /* (two words: a line each; three: split at the first space, 0.6.10) */
         if (sp >= 0)
             b[sp] = 0;
         y += 20 - (int32_t)AF_S_CAP_Y;                  /* (the capitals 2 px under the square) */
         cv_text_in(x, y, 30, &AF_S, b, RGB(216, 216, 216), JR_BLACK);
         if (sp >= 0)
             cv_text_in(x, y + 10, 30, &AF_S, b + sp + 1, RGB(216, 216, 216), JR_BLACK);
+    }
+    if (pn->psec) {                                     /* (0.6.10, UX) the sections' names over their pads, a line under each */
+        const yei_psec_t *e;
+        for (e = pn->psec; e->name; e++)
+            if ((e->a >= 16u) == (jr_pp2 != 0)) {
+                int32_t a = e->a & 15, y0 = 24 + (a / 8) * 43, x0 = (a % 8) * 30 + 4, x1 = ((e->b & 15) % 8) * 30 + 26;
+                cv_text_in((x0 + x1) / 2 - 40, y0 - 3, 80, &AF_S, e->name, pn->pg[0].col, JR_BLACK);
+                cv_rect(x0, y0 + 10, x1 - x0, 1, pn->pg[0].col);
+            }
     }
     {                                                   /* (0.4, QA UI-05) SEQ: the synth's; (0.6, JJ) PLAY / REC: */
         int32_t x = cv_text(6, 113, &AF_S, "SEQ", JR_GRAY) + 4;   /* the synth before / after, both: J-FAV */
@@ -2529,6 +2561,7 @@ static void jr_draw(void)
         return;
     if (pn != jr_pshown) {                              /* (another synth: its first page; jr_poll does it too) */
         jr_pshown = pn;
+        jr_pp2 = 0;                                     /* (another synth: its first page of pads) */
         jr_page = (uint8_t)(jr_pads ? jr_fxp() : pn->page0);   /* (0.3.1: PADS stays) */
         jr_hot = jr_first_knob();
         ui.force = 1;

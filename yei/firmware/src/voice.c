@@ -13,6 +13,20 @@
 static uint32_t vage;                                   /* voice ages: one clock for every part */
 static int32_t lfo_wave(track_t *t, uint32_t ph)
 {
+#if FELUCCA_JUNO
+    /* (Yei 0.6.10, JJ) J-PRO, the original's three SHAPE switches, any of them at once: their sum (P_FM3_SUS 48 .. 63: bits 0
+     * SAW, 1 TRI, 2 SQUARE, none: no LFO; any other value, what every store had: P_LWAVE's one, as before) */
+    if (t->engine == ENGI_POLYMOD && (t->p[P_FM3_SUS] & 0x70) == 0x30) {
+        int32_t w = t->p[P_FM3_SUS], s = 0;
+        if (w & 1)
+            s += (int32_t)(ph >> 16) - 32768;
+        if (w & 2)
+            s += osc_tri(ph);
+        if (w & 4)
+            s += ph < 0x80000000u ? 32767 : -32767;
+        return clamp(s, -32767, 32767);
+    }
+#endif
     switch (t->p[P_LWAVE]) {
     case 1:
         return osc_tri(ph);
