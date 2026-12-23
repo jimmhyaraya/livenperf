@@ -37,6 +37,10 @@ typedef struct { const char *name; uint32_t col;                  /* pad LED col
 /* a free pad (pad 16 in the tables: the framework's TAP): no name, dark, pad_press never called */
 #define YEI_PAD_FREE {0, 0, 0}
 #define YEI_NPG 4u
+/* a pad's light at option k of n as pad_lit gives it (yei_panels_common.h ypn_step): the last one 1 (full), the others
+ * a step of light, 2 .. 99 %; ypn_step leaves which option of how many here for the framework (jr106.c jr_pad_col), which
+ * shows a shade instead where the panel has them (yei_panel_t.tint) */
+static uint8_t yei_step_n, yei_step_k;
 typedef struct yei_panel {
     uint8_t engi;                   /* ENGI_xxx this panel drives */
     const char *logo;               /* "J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80" (drawn in the striped logo style) */
@@ -59,6 +63,13 @@ typedef struct yei_panel {
      * that are the synth's alone, param YEI_K_OWN ..: s detents turned */
     int  (*kshow)(const track_t *t, uint32_t param, char *v);
     void (*kturn)(track_t *t, uint32_t param, int32_t s);
+    /* (0.6.10, JJ) a pad with 2, 3 or 4 options ([0] [1] [2]): the colours of all but the last, which is the pad's own,
+     * 0xRRGGBB, every one at full light: shades of the synth's colour, not steps of its light. None (0): the steps of
+     * light, as up to 0.6.9 (YEI_STEP_L) */
+    uint32_t tint[3][3];
+    /* (0.6.10, JJ) optional, 0 = none: pad i's label on the PADS page as it stands now (the option chosen: "LFO SAW"); 0
+     * from it: the table's */
+    const char *(*pad_label)(int i);
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */

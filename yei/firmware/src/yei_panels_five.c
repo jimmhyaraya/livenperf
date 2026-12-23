@@ -205,16 +205,33 @@ static int32_t yf_inv(const int8_t *tab, int32_t x)   /* the knob position (tent
         ;
     return i && x - tab[i - 1] < tab[i] - x ? i - 1 : i;
 }
-/* the two FREQUENCY knobs: semitones 0 .. 48 from the bottom of the original's (12: the key as played) */
+/* the two FREQUENCY knobs: semitones 0 .. 60 from the bottom of the original's (12: the key as played); the knob is not
+ * even (P5_FQ: what the sheets' texts give), so its tenths between the points */
+#define YF_FMAX 60
+static int32_t yf_fq10(int32_t st)
+{
+    uint32_t i;
+    st = clamp(st, 0, YF_FMAX);
+    for (i = 1; i < 10u && P5_FQ[i][1] < st; i++)
+        ;
+    return P5_FQ[i - 1u][0] + ((st - P5_FQ[i - 1u][1]) * (P5_FQ[i][0] - P5_FQ[i - 1u][0]) * 2 + (P5_FQ[i][1] - P5_FQ[i - 1u][1])) /
+                                  (2 * (P5_FQ[i][1] - P5_FQ[i - 1u][1]));
+}
+/* DECAY / RELEASE: the original's programs have their own, longer law (eng_polymod.c yei_pro_k), the table's; another
+ * sound's value is 165 / 127 of it shorter */
+static int32_t yf_rel10(const track_t *t, uint32_t id)
+{
+    return yf_inv(P5_T_REL, t->p[PM_LAW] == 2 ? t->p[id] : t->p[id] * 127 / 165);
+}
 static int32_t yf_fa(const track_t *t) { return t->p[P_TRANS] + 12 + t->p[PRO_FRQA]; }
 static int32_t yf_fb(const track_t *t) { return t->p[P_TRANS] + 12 + t->p[P_E2]; }
 static int yfive_kshow(const track_t *t, uint32_t id, char *v)
 {
     int32_t x;
     switch (id) {
-    case YF_KFA: return yf_tenths(v, (yf_fa(t) * 1000 / 48 + 5) / 10);
+    case YF_KFA: return yf_tenths(v, yf_fq10(yf_fa(t)));
     case YF_KFB:
-        return yf_tenths(v, (t->p[P_E1] & 3) == 3 ? (t->p[P_E2] * 1000 / 36 + 5) / 10 : (yf_fb(t) * 1000 / 48 + 5) / 10);
+        return yf_tenths(v, (t->p[P_E1] & 3) == 3 ? (t->p[P_E2] * 1000 / 36 + 5) / 10 : yf_fq10(yf_fb(t)));
     case YF_KPWB: return yf_tenths(v, 50 + ((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) * 200 / 21 + (t->p[PRO_PWB] >= 64 ? 5 : -5)) / 10);
     case YF_KKBD: {
         static const char *const KN[3] = {"OFF", "20 %", "FULL"};
@@ -226,20 +243,19 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
         return yf_tenths(v, 50 + (x * 200 / 21 + (x >= 0 ? 5 : -5)) / 10);
     case P_ED_FLT:
         x = t->p[P_ED_FLT];
-        if (x < 0)
-            return -1;
-        return yf_tenths(v, (x * 2000 / 63 + 10) / 20);
+        return yf_tenths(v, x < 0 ? 0 : (x * 2000 / 63 + 10) / 20);
     case P_GLIDE: return yf_tenths(v, (t->p[P_GLIDE] * 100 / 8 + 5) / 10);
     case P_LRATE: return yf_tenths(v, yf_inv(P5_T_LFO, t->p[P_LRATE]));
     case P_E6: return yf_tenths(v, yf_inv(P5_T_CUT, t->p[P_E6] + (t->p[PM_TRK] == 1 ? 28 : 0)));
     case PM_FATK: return yf_tenths(v, yf_inv(P5_T_ATK, t->p[PM_FATK]));
-    case PM_FDEC: case PM_FREL: return yf_tenths(v, yf_inv(P5_T_REL, t->p[id]));
+    case PM_FDEC: case PM_FREL: case P_DEC: case P_REL: return yf_tenths(v, yf_rel10(t, id));
+    case P_ATK: return yf_tenths(v, yf_inv(P5_T_ATK, t->p[P_ATK]));
     default: return -1;
     }
 }
 static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
 {
-    int32_t low = (t->p[P_E1] & 3) == 3, a = clamp(yf_fa(t), 0, 48), b = clamp(yf_fb(t), 0, 48), base;
+    int32_t low = (t->p[P_E1] & 3) == 3, a = clamp(yf_fa(t), 0, YF_FMAX), b = clamp(yf_fb(t), 0, YF_FMAX), base;
     switch (id) {
     case YF_KFA: case YF_KFB:
         if (id == YF_KFB && low) {                      /* (LO FREQ: B's rate, its own) */
@@ -247,11 +263,11 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
             return;
         }
         if (id == YF_KFA)
-            a = clamp(a + s, 0, 48);
+            a = clamp(a + s, 0, YF_FMAX);
         else
-            b = clamp(b + s, 0, 48);
+            b = clamp(b + s, 0, YF_FMAX);
         base = low ? a : a < b ? a : b;                 /* TRANS: the lower of the two; the other above it */
-        base = clamp(base, clamp((a > b ? a : b) - (low ? 48 : 36), 0, 48), 36);
+        base = clamp(base, clamp((a > b ? a : b) - (low ? 48 : 36), 0, 36), 36);
         yei_put(t, P_TRANS, base - 12);
         yei_put(t, PRO_FRQA, clamp(a - base, 0, 48));
         if (!low)
@@ -261,13 +277,24 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
         yei_put(t, PRO_PWB, clamp((t->p[PRO_PWB] ? t->p[PRO_PWB] : 64) + s, 1, 127));
         return;
     case YF_KKBD:
-        yei_put(t, PM_TRK, YF_TRK[clamp((int32_t)yf_trk(t) + (s > 0 ? 1 : -1), 0, 2)]);
+        if (t->p[PM_LAW] == 2)                          /* (the original's: OFF or FULL) */
+            yei_put(t, PM_TRK, s > 0 ? 2 : 1);
+        else
+            yei_put(t, PM_TRK, YF_TRK[clamp((int32_t)yf_trk(t) + (s > 0 ? 1 : -1), 0, 2)]);
         return;
     default:
         return;
     }
 }
 
+/* a pad of several options: the one chosen as its label */
+static const char *yfive_label(int p)
+{
+    static const char *const LW[4] = {"LFO SAW", "LFO TRI", "LFO SQR", 0}, *const WF[4] = {0, "WM A", "WM B", "WM A+B"},
+                      *const WP[3] = {0, "PW A", "PW A+B"};
+    const track_t *t = TSEL;
+    return p == 3 ? LW[yf_lw(t)] : p == 4 ? WF[yf_wmf(t)] : p == 5 ? WP[yf_wmp(t)] : 0;
+}
 static ypn_hold_t yf_seq;
 static void yfive_seq(int which, int held)
 {
@@ -278,6 +305,7 @@ static void yfive_seq(int which, int held)
 
 #define YF_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PFIVE = {
+    .tint = {{0xFF8800}, {0xFF5E00, 0xFF9500}, {0xFF4700, 0xFF6F00, 0xFF9F00}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
     .engi = ENGI_POLYMOD,
     .logo = "J-PRO",
     .model = "PRO",
@@ -293,7 +321,7 @@ const yei_panel_t YEI_PFIVE = {
                            {"PW", "B PULSE W", YF_KPWB, 0, 0}, {"A", "OSC A", PRO_MIXA, 0, YF_COLLFO},
                            {"B", "OSC B", P_E3, 0, YF_COLLFO}, {"NOI", "NOISE", PRO_NOISE, 0, YF_COLLFO}}},
         {"FILTER", YF_COL1, {{"CUT", "CUTOFF", P_E6, 0, 0}, {"RES", "RESONANCE", P_E7, 0, 0},
-                              {"ENV", "ENV AMOUNT", P_ED_FLT, 2, 0}, {"KBD", "KEYBOARD", YF_KKBD, 1, 0},
+                              {"ENV", "ENV AMOUNT", P_ED_FLT, 0, 0}, {"KBD", "KEYBOARD", YF_KKBD, 1, 0},
                               {"ATK", "F-ATTACK", PM_FATK, 0, 0}, {"DEC", "F-DECAY", PM_FDEC, 0, 0},
                               {"SUS", "F-SUSTAIN", PM_FSUS, 0, 0}, {"REL", "F-RELEASE", PM_FREL, 0, 0}}},
         YEI_FX_PAGE_INS(YF_COLFX),
@@ -312,4 +340,5 @@ const yei_panel_t YEI_PFIVE = {
     .page0 = 1,
     .kshow = yfive_kshow,
     .kturn = yfive_kturn,
+    .pad_label = yfive_label,
 };

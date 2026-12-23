@@ -40,6 +40,9 @@
  *               (bit 3 alone: none of them), bit 4 A, bit 5 B with no wave lit (not heard):
  *               PRO_PMOD is the filter envelope's amount and PRO_PMB oscillator B's, both to every destination lit
  * It gives pro_note_on, pro_fenv (engine_t.fenv: Q15), pro_amp (engine_t.amp) and pro_render. */
+#ifndef PRO_EXPK                        /* optional: the filter envelope's DECAY / RELEASE coefficient (Q16), the host's law */
+#define PRO_EXPK(p, id, rel) ENV_EXP[(p)[id] & 127]
+#endif
 #ifndef PRO_WAS
 #define PRO_WAS(t, id) ((t)->p[id])
 #endif
@@ -79,13 +82,13 @@ static int32_t pro_fenv(track_t *t, voice_t *v, int32_t env)
 #endif
     if (!v->gate) {
         atk = 0;
-        f -= mulq16(f, ENV_EXP[p[PRO_FREL] & 127]);
+        f -= mulq16(f, PRO_EXPK(p, PRO_FREL, 1));
     } else if (atk) {
         f = p[PRO_FATK] > 0 ? f + mulq16(PRO_FE_TOP - f, 1u + ((ENV_EXP[p[PRO_FATK] & 127] * 21u) >> 6)) : 1 << 24;
         if (f >= 1 << 24)
             f = 1 << 24, atk = 0;
     } else {
-        f += mulq16(clamp(p[PRO_FSUS], 0, 127) * 132104 - f, ENV_EXP[p[PRO_FDEC] & 127]);   /* (127: 1.0) */
+        f += mulq16(clamp(p[PRO_FSUS], 0, 127) * 132104 - f, PRO_EXPK(p, PRO_FDEC, 0));   /* (127: 1.0) */
     }
     f = clamp(f, 0, 1 << 24);
     v->s[7] = f | atk | (v->s[7] & ~(PRO_FE_ATK | PRO_FE_VAL));   /* (.. and POLY MOD > FILTER's share, pro_render) */

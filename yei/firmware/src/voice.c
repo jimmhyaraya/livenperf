@@ -268,6 +268,13 @@ static voice_t *voice_reuse(track_t *t, voice_t *v)
     return v;
 }
 
+/* GLIDE's time as the part plays it: (0.6.10) J-PRO's original programs (PM_LAW 2, eng_polymod.c) glide only in UNISON, as
+ * the original; the knob keeps its value */
+#if YEI
+#define T_GLIDE(t) ((t)->engine == ENGI_POLYMOD && (t)->p[P_FM2_ATK] == 2 && (t)->p[P_VOICE] != V_UNISON ? 0 : (t)->p[P_GLIDE])
+#else
+#define T_GLIDE(t) ((t)->p[P_GLIDE])
+#endif
 /* POLY allocation (within the engine's voice cap). DRUM: reuse its lane; other engines: the same note.
  * Else a free voice: ROTATE takes
  * the next one round-robin (release tails ring out), REUSE takes the free voice
@@ -280,7 +287,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
 {
     uint32_t i, np = trk_nvoice(t), best = np, low = np, nfree = 0;
     int32_t bd = 0x7FFFFFFF;
-    int glide = t->p[P_GLIDE] && !ENGINES[t->engine]->oneshot;
+    int glide = T_GLIDE(t) && !ENGINES[t->engine]->oneshot;
     if (t->engine == ENGI_DRUM) {
         voice_t *v = drum_reuse(t, note);
         if (v)
@@ -366,7 +373,7 @@ static void gl_put(voice_t *v, int32_t c)
 }
 static void glide_tick(const track_t *t, voice_t *v)    /* a block of it, up to the note exactly */
 {
-    int32_t c = gl_pos(v), st = v->gstep ? v->gstep : gl_rate(t->p[P_GLIDE]);
+    int32_t c = gl_pos(v), st = v->gstep ? v->gstep : gl_rate(T_GLIDE(t));
     gl_put(v, c + clamp(v->pitch16 * GL_ONE - c, -st, st));
 }
 static void glide_set(track_t *t, voice_t *v, int32_t from)   /* from: where it starts, < 0 on the note */
@@ -378,7 +385,7 @@ static void glide_set(track_t *t, voice_t *v, int32_t from)   /* from: where it 
     if (t->p[P_GLMODE]) {
         int32_t d = v->pitch16 * GL_ONE - from;
         d = ((d < 0 ? -d : d) + GL_ONE - 1) >> 16;
-        v->gstep = d * (gl_rate(t->p[P_GLIDE]) >> 4) / 12;
+        v->gstep = d * (gl_rate(T_GLIDE(t)) >> 4) / 12;
     }
 }
 static int32_t glide_from(track_t *t, uint32_t note)    /* POLY: a note-on's origin, < 0 none (counts it with GLIDE off too) */
@@ -389,7 +396,7 @@ static int32_t glide_from(track_t *t, uint32_t note)    /* POLY: a note-on's ori
         gl_p[k].age = 0;
     }
     gl_p[k].last = (uint8_t)(note + 1u);
-    return t->p[P_GLIDE] && gl_p[k].from ? (gl_p[k].from - 1) * 16 * GL_ONE : -1;
+    return T_GLIDE(t) && gl_p[k].from ? (gl_p[k].from - 1) * 16 * GL_ONE : -1;
 }
 
 #if FELUCCA_JUNO
@@ -598,9 +605,9 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         if (sounding && want == t->mono_note)
             return;                                     /* LOW / HIGH priority: this key does not win */
         if (mode == V_MONO)                             /* MONO: always retrigger, glide when GLIDE is set */
-            mono_play(t, want, vel, 1, t->p[P_GLIDE] != 0 || t->slide_glide);
+            mono_play(t, want, vel, 1, T_GLIDE(t) != 0 || t->slide_glide);
         else                                            /* LEGATO / UNISON: a held note's envelope goes on */
-            mono_play(t, want, vel, !sounding, t->p[P_GLIDE] != 0 || (sounding && t->slide_glide));
+            mono_play(t, want, vel, !sounding, T_GLIDE(t) != 0 || (sounding && t->slide_glide));
     }
 }
 
@@ -627,7 +634,7 @@ static void trk_note_off(track_t *t, uint32_t note)
         if (t->mono_note == note) {
             uint32_t next = mono_pick(t);
             if (next) {                                 /* fall back to a held note, legato */
-                mono_play(t, next, t->v[0].vel, 0, t->p[P_GLIDE] != 0);
+                mono_play(t, next, t->v[0].vel, 0, T_GLIDE(t) != 0);
             } else {
                 for (i = 0; i < nv; i++)
                     if (t->v[i].gate) {
@@ -737,7 +744,7 @@ static void engine_block(track_t *t)
 {
     uint32_t i, j, n, k = (uint32_t)(t - trk) % NTRK;
     gl_p[k].age += gl_p[k].age < 255u;
-    if (t->p[P_GLIDE] && !t->v[0].active)               /* (the mono note's glide goes on: mono_play) */
+    if (T_GLIDE(t) && !t->v[0].active)               /* (the mono note's glide goes on: mono_play) */
         glide_tick(t, &t->v[0]);
     for (i = 0; i < t->xp_n; i++)
         if (xp_go[k]) {
@@ -842,6 +849,13 @@ static __attribute__((noinline)) void esync_coef(track_t *t)   /* (not inlined: 
         T_ESYNC(t)[0] = ENV_LIN[p[P_ATK] & 127];
         T_ESYNC(t)[1] = ENV_EXP[p[P_DEC] & 127];
         T_ESYNC(t)[2] = ENV_EXP[p[P_REL] & 127];
+#if YEI
+        if (t->engine == ENGI_POLYMOD) {                /* (0.6.10) J-PRO: the original's programs' longer times */
+            yei_pro_tick++;
+            T_ESYNC(t)[1] = yei_pro_k(p, P_DEC, 0);
+            T_ESYNC(t)[2] = yei_pro_k(p, P_REL, 1);
+        }
+#endif
     }
 }
 

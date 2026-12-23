@@ -78,6 +78,7 @@ static void ybeat_seq(int which, int held)
 }
 
 const yei_panel_t YEI_PBEAT = {
+    .tint = {{0xE22DC1}, {0xCE2DE6, 0xE72DB7}, {0xC02DFF, 0xD62DD6, 0xEC2DB0}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
     .engi = ENGI_DRUM,
     .logo = "J-BEAT",
     .model = "BEAT",

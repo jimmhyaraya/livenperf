@@ -44,6 +44,23 @@
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
 int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch, when A or B does without it) */
 #define PRO_LFO16 yei_pro_lfo16
+/* (0.6.10) DECAY and RELEASE in a sound with PM_LAW 2 (the original's programs): the original's go to some 20 s, the
+ * tables' 127 a tenth of that. Its 0 .. 127 are 165 steps of the tables'; past their end the same curve 16 times
+ * slower: the table 38 steps back (a sixteenth of the time), one block in 16 (0: no step this block). RELEASE off
+ * (PRO_PMDST bit 6): the short one, the knob's value kept. id: P_DEC, P_REL or the filter envelope's */
+uint32_t yei_pro_tick;                  /* (voice.c esync_coef: the blocks of a J-PRO part) */
+#define PRO_PMDST_ P_FM3_REL
+static uint32_t yei_pro_k(const int16_t *p, uint32_t id, int rel)
+{
+    uint32_t i = (uint32_t)p[id] & 127u;
+    if (p[PM_LAW] != 2)
+        return ENV_EXP[i];
+    if (rel && (p[PRO_PMDST_] & 64))
+        return ENV_EXP[40];
+    i = i * 165u / 127u;
+    return i <= 127u ? ENV_EXP[i] : yei_pro_tick & 15u ? 0u : ENV_EXP[i - 38u];
+}
+#define PRO_EXPK(p, id, rel) yei_pro_k(p, id, rel)
 #define PRO_TRACK(p) ((p)[PM_TRK] == 1 ? 0 : (p)[PM_TRK] == 2 ? 2 : 1)
 #include JE_SRC(je_pro.c)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */
@@ -153,7 +170,7 @@ static void polymod_preset_x(int16_t *p, uint32_t pi)
     if (pi >= POLYMOD_OWN) {                    /* every value of the panel */
         for (i = 0; i < sizeof P5_ID; i++)
             p[P5_ID[i]] = P5_V[pi - POLYMOD_OWN][i];
-        p[PM_LAW] = 1;
+        p[PM_LAW] = 2;                          /* (the original's times: yei_pro_k) */
         return;
     }
     for (i = 0; i < 4u; i++)

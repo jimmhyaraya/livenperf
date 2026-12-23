@@ -161,4 +161,5 @@ const yei_panel_t YEI_P106 = {
      {"CHORUS I", J6_PA, "CHO I"}, {"CHORUS II", J6_PA, "CHO II"}, {"CHORUS I+II", J6_PA, "CHO I+II"},
      {"LFO TRIG", J6_PA}, {"GLIDE", J6_PA, "GLID"}, {"UNISON", J6_PA, "UNI"}, YEI_PAD_FREE},
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
+    .tint = {{0x00A2FF}, {0x00D1FF, 0x0095FF}, {0x00F3FF, 0x00BCFF, 0x008DFF}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
 };

@@ -107,6 +107,7 @@ static void ycombo_seq(int which, int held)
 }
 
 const yei_panel_t YEI_PCOMBO = {
+    .tint = {{0xFF7418}, {0xFFA118, 0xFF6918}, {0xFFC218, 0xFF8D18, 0xFF6118}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
     .engi = ENGI_WHEEL,
     .logo = "J-FISA",
     .model = "FISA",

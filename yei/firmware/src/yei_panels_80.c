@@ -141,6 +141,7 @@ static void y80_seq(int which, int held)
 }
 
 const yei_panel_t YEI_P80 = {
+    .tint = {{0x7100FF}, {0x4600FF, 0x7F00FF}, {0x3000FF, 0x5600FF, 0x8B00FF}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
     .engi = ENGI_DUAL,
     .logo = "J-C80",
     .model = "C80",

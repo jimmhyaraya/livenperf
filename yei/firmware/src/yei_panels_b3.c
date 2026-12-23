@@ -100,6 +100,7 @@ static void yb3_seq(int which, int held)
 }
 
 const yei_panel_t YEI_PB3 = {
+    .tint = {{0xFFBF1E}, {0xFFE51E, 0xFFB51E}, {0xFFFF1E, 0xFFD41E, 0xFFAE1E}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
     .engi = ENGI_TONE,
     .logo = "J-B3",
     .model = "B3",

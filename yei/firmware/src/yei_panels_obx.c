@@ -137,6 +137,7 @@ static void yx_seq(int which, int held)
 }
 
 const yei_panel_t YEI_POBX = {
+    .tint = {{0x9446FF}, {0xD246FF, 0x8446FF}, {0xFF46FF, 0xB646FF, 0x7946FF}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
     .engi = ENGI_OBX,
     .logo = "J-OBX",
     .model = "OBX",

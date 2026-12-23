@@ -12,6 +12,13 @@
 - **J-PRO: WHEEL-MOD.** In a sound that has it, the mod wheel brings the LFO to the destinations lit (FREQ of A, B
   or both, PW, FILTER); the noise source is not there yet. Sounds saved before keep the wheel's vibrato.
 - The original's programs: the LFO shapes were one off (SAW read as TRI, SQUARE as SAW); corrected.
+- **The original's programs: tuned as each sheet's text says.** The two FREQUENCY knobs were read as an even scale,
+  which the original's is not: 29 of the 35 programs were out of tune or had the wrong interval between A and B.
+- **J-PRO: the original's long decays and releases** (up to some 20 s) in the original's programs; RELEASE off and
+  GLIDE without UNISON keep their knob's value and do what the original does. Sounds saved before: as they were.
+- **Pads with several options show a shade of the synth's colour** at full light instead of a dimmer light, on the
+  eleven synths (JJ); J-PRO's also show the option chosen as the pad's label on the PADS page. The faders' ADSR reads
+  0.0 to 10.0 as the original's on J-PRO.
 
 - **J-PRO**: 35 of the original's factory programs, set as its panel had them, come first in its list (1 to 35); J-PRO's
   own 24 follow (36 to 59). What you saved, your favourites and the last sound played keep their sound: only the numbers moved.

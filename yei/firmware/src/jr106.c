@@ -1295,6 +1295,11 @@ static void jr_fader(uint32_t i, uint32_t v)
         jr_say10(N[i], (int32_t)p, 0, 127);
         str_cpy(jr_name + str_len(jr_name), v < p ? " UP" : " DOWN", sizeof jr_name - str_len(jr_name));
     }
+    if (jr_pn() && jr_pn()->kshow) {                    /* (0.6.10) the value in the synth's own words (J-PRO: the original's 0 .. 10) */
+        char b[24];
+        if (jr_pn()->kshow(t, P_ATK + i, b) >= 0)
+            str_cpy(jr_val, b, sizeof jr_val);
+    }
     jr_view = 2;
     jr_fhot = (uint8_t)i;
     jr_view_t = JR_VIEW_T;
@@ -1812,9 +1817,13 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
             c = 0, pct = 0;
     } else {
         c = jr_pad_def(pn, p)->col;
+        yei_step_n = 0;
         pct = p == JR_PAD_TAP ? 1u : pn->pad_lit ? (uint32_t)pn->pad_lit((int)p) : 0u;
         if (!pct)
             c = 0;
+        if (pct > 1u && pct < 100u && yei_step_n >= 2u && yei_step_n <= 4u && yei_step_k + 1u < yei_step_n &&
+            pn->tint[yei_step_n - 2u][yei_step_k])     /* (0.6.10, JJ) an option that is not the last: its shade, full */
+            c = pn->tint[yei_step_n - 2u][yei_step_k], pct = 100u;
     }
     *lit = pct == 1u || pct > 100u ? 100u : pct;
     jr_rgb(c, *lit ? *lit : 10u, q);
@@ -2319,21 +2328,26 @@ static void jr_center_pads(const yei_panel_t *pn)
     }
     for (p = 0; p < 16u; p++) {
         const yei_pad_t *pd = jr_pad_def(pn, p);     /* (pad 16: the framework's TAP) */
-        const char *s = pd->lab ? pd->lab : pd->name;
+        const char *s = pd->lab ? pd->lab : pd->name, *sl = s && p < 15u && pn->pad_label ? pn->pad_label((int)p) : 0;
         int32_t x = (int32_t)(p % 8u) * 30, y = 24 + (int32_t)(p / 8u) * 43, sp = -1, i;
         char b[12];
         uint8_t q[3];
-        (void)jr_pad_col(pn, p, &lit);
-        c = pd->col ? pd->col : 0x404046u;              /* (off: the outline in its colour; free: gray) */
-        for (i = 0; i * i < (lit ? (int32_t)lit : 100) * 100; i++)   /* (the LED's light in the screen's codes, gamma 2) */
-            ;
-        jr_rgb(c, (uint32_t)i, q);
+        c = jr_pad_col(pn, p, &lit);
+        if (!lit)
+            c = pd->col ? pd->col : 0x101012u;          /* (off: the outline in its colour; free: gray) */
+        for (sp = 0; sp < 3; sp++) {                    /* (the LED's light, linear, in the screen's codes: gamma 2, each channel) */
+            int32_t ch = (int32_t)(c >> (16 - 8 * sp)) & 255;
+            for (i = 0; i * i < ch * 255; i++)
+                ;
+            q[sp] = (uint8_t)i;
+        }
+        sp = -1;
         cv_rrect(x + 6, y, 18, 18, 4, RGB(q[0], q[1], q[2]), JR_BLACK);
         if (!lit)                                       /* (0.4, QA R-03: 18 px, two label lines fit both rows) */
             cv_rrect(x + 7, y + 1, 16, 16, 3, JR_BLACK, JR_BLACK);
         if (!s)
             continue;                                   /* (a free pad) */
-        str_cpy(b, s, sizeof b);
+        str_cpy(b, sl ? sl : s, sizeof b);
         for (i = 0; b[i]; i++)
             if (b[i] == ' ')
                 sp = i;                                 /* (two words: split at the last space) */

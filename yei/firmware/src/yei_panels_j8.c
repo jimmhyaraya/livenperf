@@ -164,6 +164,7 @@ static void yj8_seq(int which, int held)
 }
 
 const yei_panel_t YEI_PJ8 = {
+    .tint = {{0xFF8E50}, {0xFFBE50, 0xFF8150}, {0xFFE250, 0xFFA950, 0xFF7850}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
     .engi = ENGI_JU8,
     .logo = "J-8",
     .model = "8",

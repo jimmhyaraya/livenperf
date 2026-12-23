@@ -116,6 +116,7 @@ static void ydx_seq(int which, int held)
 }
 
 const yei_panel_t YEI_PDX7 = {
+    .tint = {{0x00CFD0}, {0x00B2ED, 0x00D8C7}, {0x00A0FF, 0x00BEE1, 0x00DEC1}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
     .engi = ENGI_FM6,
     .logo = "J-DX7",
     .model = "DX7",

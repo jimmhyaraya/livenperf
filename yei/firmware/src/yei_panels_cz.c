@@ -94,6 +94,7 @@ static void ycz_seq(int which, int held)
 }
 
 const yei_panel_t YEI_PCZ = {
+    .tint = {{0x008EE7}, {0x006AF2, 0x009AE3}, {0x0056F8, 0x0079ED, 0x00A2E1}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
     .engi = ENGI_PHASE,
     .logo = "J-CZ1",
     .model = "CZ1",

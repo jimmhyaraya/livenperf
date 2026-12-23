@@ -129,6 +129,7 @@ static void ymono_seq(int which, int held)
 }
 
 const yei_panel_t YEI_PMONO = {
+    .tint = {{0x5AFF35}, {0x98FF15, 0x49FF3E}, {0xC0FF00, 0x7DFF23, 0x3CFF45}},   /* (0.6.10, JJ) a pad's options: shades, the last one the pads' own */
     .engi = ENGI_LADDER,
     .logo = "J-MINI",
     .model = "MINI",
