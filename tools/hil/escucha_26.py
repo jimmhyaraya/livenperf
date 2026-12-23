@@ -7,7 +7,7 @@
 SUENA y cambia el sonido vivo; no escribe presets ni bancos. La pantalla muestra el sonido de cada parte."""
 import argparse
 
-from cpu_motores import CC_EFECTO, CC_PUNCH, NFX
+from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, DUMP, NFX
 from medicion_26 import OCHO, PUNCH, Medidor
 from targets import EmuTarget, FM1Target
 
@@ -20,19 +20,29 @@ def main():
     a.add_argument("--jim-dijo-si", action="store_true")
     a.add_argument("--emulador")
     a.add_argument("--port")
+    a.add_argument("--pasos", default="1,2,3,4,5,6,7", help="solo estos pasos")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
         raise SystemExit("va a sonar: falta --jim-dijo-si")
     t = EmuTarget(o.emulador) if o.emulador else FM1Target(o.port)
     m = Medidor(t, 1, "escucha-26")
-    t.stats(clear=True)
+    pasos = {int(x) for x in o.pasos.split(",")}
+
+    def cuenta(que):
+        """lo que paso desde la cuenta anterior, y que sonaba"""
+        s, d = t.stats(clear=True), m.q.pide(DUMP) or b"\0\0"
+        e, p = d[0], d[1]
+        print("     %-10s %s  pico %5.1f  voces %s  late %d  shed %d" % (
+            que, (m.tabla.get(e) or {p: "?"})[p] if p < len(m.tabla.get(e, ())) else "motor %d preset %d" % (e, p),
+            100 * s.get("audio_max_us", 0) / BLOQUE_US, s.get("voices"), s.get("late", 0), s.get("shed", 0)), flush=True)
 
     def toca(acordes, ms, cola=500):
-        for x in acordes:
+        for i, x in enumerate(acordes):
             m.notas(x, 100)
             t.wait(ms)
             m.notas(x, 0)
             t.wait(cola)
+            cuenta("acorde %d" % (i + 1))
 
     def caso(n, son, motor):
         x = m.busca(son, motor)
@@ -41,38 +51,46 @@ def main():
         if x:
             m.q.carga(*x)
         t.wait(1000)
+        cuenta("carga")
 
     try:
-        caso(1, "RAIN PLUCK", 14)
-        toca(A, 900)
-        caso(2, "LOW MIST", 14)
-        toca(A[:2] + [OCHO], 2200, 800)
-        caso(3, "E-PIANO", 27)
-        toca(A, 1300)
-        caso(4, "SYNC SWEEP", 13)
-        toca(AGUDAS, 700, 80)
-        caso(5, "SHINE PAD", 28)
-        toca(A[:2] + [OCHO], 2200, 800)
-        caso(6, "XMOD BASS", 27)
-        toca([[36], [36], [43], [41], [36], [48]], 450, 120)
-        caso(7, "RAIN PLUCK", 14)
-        m.play(True)
-        toca(A * 2, 1100, 200)
-        for fx in ("GATE", "AUTO-PAN", "KILL MID"):
-            print("   PUNCH", fx, flush=True)
-            m.q.cc(CC_EFECTO, (PUNCH[fx] * 128 + NFX - 1) // NFX)
-            m.notas(A[0], 100)
+        if 1 in pasos:
+            caso(1, "RAIN PLUCK", 14)
+            toca(A, 900)
+        if 2 in pasos:
+            caso(2, "LOW MIST", 14)
+            toca(A[:2] + [OCHO], 2200, 800)
+        if 3 in pasos:
+            caso(3, "E-PIANO", 27)
+            toca(A, 1300)
+        if 4 in pasos:
+            caso(4, "SYNC SWEEP", 13)
+            toca(AGUDAS, 700, 80)
+        if 5 in pasos:
+            caso(5, "SHINE PAD", 28)
+            toca(A[:2] + [OCHO], 2200, 800)
+        if 6 in pasos:
+            caso(6, "XMOD BASS", 27)
+            toca([[36], [36], [43], [41], [36], [48]], 450, 120)
+        if 7 in pasos:
+            caso(7, "RAIN PLUCK", 14)
+            m.play(True)
+            cuenta("PLAY")
+            toca(A * 2, 1100, 200)
+            for fx in ("GATE", "AUTO-PAN", "KILL MID"):
+                print("   PUNCH", fx, flush=True)
+                m.q.cc(CC_EFECTO, (PUNCH[fx] * 128 + NFX - 1) // NFX)
+                m.notas(A[0], 100)
+                t.wait(1500)
+                m.q.cc(CC_PUNCH, 127)
+                t.wait(2500)
+                m.q.cc(CC_PUNCH, 0)
+                t.wait(1500)
+                m.notas(A[0], 0)
+                t.wait(500)
+                cuenta(fx)
+            m.play(False)
             t.wait(1500)
-            m.q.cc(CC_PUNCH, 127)
-            t.wait(2500)
-            m.q.cc(CC_PUNCH, 0)
-            t.wait(1500)
-            m.notas(A[0], 0)
-            t.wait(500)
-        m.play(False)
-        t.wait(1500)
-        s = t.stats()
-        print("contadores:", {k: s.get(k) for k in ("late", "shed", "given_up", "crashes")})
         x = m.busca("E-PIANO", 27)
         if x:
             m.q.carga(*x)
