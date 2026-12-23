@@ -140,6 +140,7 @@ def main():
     a.add_argument("--nombres", default="", help="JSON {numero: nombre} para los motores nuevos")
     a.add_argument("--extremos", action="store_true")
     a.add_argument("--punch", action="store_true", help="usa CC 15 y CC 30 del canal: el mapa MIDI de fabrica")
+    a.add_argument("--bateria", action="store_true", help="con el banco tocando (PLAY por CC 112): suma su bateria")
     a.add_argument("--girar", default="", help="etiquetas de las perillas del motor, separadas por coma")
     a.add_argument("--salida", default="cpu-motores")
     o = a.parse_args()
@@ -161,6 +162,13 @@ def main():
             raise SystemExit("no contesta INFO o STATS")
         if s.get("playing") or s.get("show"):
             raise SystemExit("esta tocando o en SHOW: detener y salir de SHOW")
+        if o.bateria:
+            t.remote_button("PLAY")
+            t.wait(4000)
+            s = t.stats()
+            if not s.get("playing"):
+                raise SystemExit("PLAY no partio")
+            print("con el banco tocando")
         nr = len(info["raw"][:info["raw"].index(0)]) + 1      # INFO: el texto, NENGINES, P_COUNT, G_COUNT, NSTEP, P_E0, los nombres
         p_e0, z = info["raw"][nr + 4], nr + 5
         for e in range(info["raw"][nr]):
@@ -242,6 +250,8 @@ def main():
         q.silencio()
         if o.punch:
             q.cc(CC_PUNCH, 0)
+        if o.bateria and (t.stats() or {}).get("playing"):
+            t.remote_button("PLAY")
         t.midi(0xB0 | q.ch, 123, 0)
         t.midi(0xB0 | q.ch, 120, 0)
         t.close()
