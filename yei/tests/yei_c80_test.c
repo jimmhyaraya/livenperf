@@ -76,9 +76,9 @@ static double cutl(void)
 {
 #ifdef C80_BASE
     voice_t *v = &T->v[0];
-    return (v->s[7] + (((v->env >> 9) * T->p[P_ED_FLT]) >> 7) + (((DUAL_IL(v->s[6]) >> 9) * T->p[P_E7]) >> 7) + v->s[3] * 40) / 256.0;
+    return (v->s[7] + (((v->env >> 9) * T->p[P_ED_FLT]) >> 7) + (((C80_IL0(v->s[6]) >> 9) * T->p[P_E7]) >> 7) + v->s[3] * 40) / 256.0;
 #else
-    return (dual_part(T)->cl[0] - 1) / 256.0;
+    return (c80_part(T)->cl[0] - 1) / 256.0;
 #endif
 }
 static double cuth(void)
@@ -86,7 +86,7 @@ static double cuth(void)
 #ifdef C80_BASE
     return T->p[P_E6];
 #else
-    return (dual_part(T)->ch[0] - 1) / 256.0;
+    return (c80_part(T)->ch[0] - 1) / 256.0;
 #endif
 }
 
@@ -163,8 +163,8 @@ static void res(void)
     CHK(fabs(h1 - 5) < .5, "RES  high-pass at its cutoff, RES 127: x%.2f (Q 5)", h1);
     CHK(h0 < 1.05 && l0 < 1.05, "RES  RES 0: x%.2f, x%.2f around it, no peak (Q 0.5)", l0, h0);
 #ifndef C80_BASE
-    CHK(dual_k(0) == 65535 && dual_k(127 << 8) == 6554 && abs(dual_k(16256) - 20724) < 60,
-        "RES  Q: %.2f at 0, %.2f at 64, %.2f at 127", 65536. / 2 / dual_k(0), 65536. / 2 / dual_k(16384), 65536. / 2 / dual_k(127 << 8));
+    CHK(c80_k(0) == 65535 && c80_k(127 << 8) == 6554 && abs(c80_k(16256) - 20724) < 60,
+        "RES  Q: %.2f at 0, %.2f at 64, %.2f at 127", 65536. / 2 / c80_k(0), 65536. / 2 / c80_k(16384), 65536. / 2 / c80_k(127 << 8));
     /* never self-oscillating: both resonances full on the same cutoff, the waves gone (balance on a sine of level 0) */
     for (c = 10, t = 0; c < 128u; c += 9) {
         init();
@@ -311,7 +311,7 @@ static void ring(void)
     T->p[P_E0] = 3;
     T->p[C80_RM] = 127, T->p[C80_RS] = 127;
     trk_note_on(T, 69, 100);
-    run(0, FS), fm = dual_part(T)->rinc * (double)FS / 4294967296.0;
+    run(0, FS), fm = c80_part(T)->rinc * (double)FS / 4294967296.0;
     run(rec, 32768);
     b = tone(rec, 32768, f0 - fm), c = tone(rec, 32768, f0 + fm);
     CHK(fabs(fm - 200) < 6 && fabs(db(b / a) + 6) < .5 && fabs(db(c / a) + 6) < .5 && db(tone(rec, 32768, f0) / a) < -50,
@@ -320,9 +320,9 @@ static void ring(void)
     T->p[C80_RM] = 64, T->p[C80_RS] = 0, T->p[C80_RD] = 127, T->p[C80_RA] = 84, T->p[C80_RE] = 84;
     trk_note_on(T, 69, 100);
     run(0, 97 * FS / 1000 / CTL * CTL);
-    a = dual_part(T)->rinc * (double)FS / 4294967296.0;
+    a = c80_part(T)->rinc * (double)FS / 4294967296.0;
     run(0, 3 * FS / CTL * CTL);
-    b = dual_part(T)->rinc * (double)FS / 4294967296.0;
+    b = c80_part(T)->rinc * (double)FS / 4294967296.0;
     CHK(a > 150 && b < .6, "RING its envelope, DEPTH full: %.0f Hz after ATTACK, %.2f Hz after DECAY", a, b);
 }
 #endif

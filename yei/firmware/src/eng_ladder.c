@@ -28,10 +28,6 @@
 #define MINI_TRK P_FM2_DEC
 #define MINI_O3 P_FM2_REL
 #include JE_SRC(je_mini.c)
-/* (for eng_polymod.c, eng_dual.c) */
-#define YEI_CGL JE_CGL
-#define yei_cut_glide je_cut_glide
-#define yei_saw mini_saw
 
 static const preset_t LADDER_PRESETS[] = {
     /* name, {WAVE, WAV2, DTN, OSC2, OSC3, CUT, EMPH, DRV}, {A D S R}, CONTOUR, mono; the rest: LADDER_X. The basses and
