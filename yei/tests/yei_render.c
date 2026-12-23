@@ -2226,7 +2226,7 @@ int main(int argc, char **argv)
             yshot(N[g]);
             {   /* a pad pressed: the page drawn again (its LED changed) */
                 static uint16_t s0[240 * 240];
-                uint32_t q = g == 0u ? 4u : 3u;         /* (SAW / A SAW / VIB ON / I SAW / SAW) */
+                uint32_t q = g == 0u ? 4u : pn == &YEI_PFIVE ? 0u : 3u;   /* (SAW / PM FREQ A / VIB ON / I SAW / SAW) */
                 memcpy(s0, host_screen, sizeof s0);
                 jr_pad(q);
                 ui_draw();
@@ -2459,6 +2459,31 @@ int main(int argc, char **argv)
                 snprintf(n, sizeof n, "jpro_%s_%u", NM[w], pg + 1u);
                 yshot(n);
             }
+        }
+        {   /* (0.6.10) KNOB BANK on a synth with two pages of pads: one press acts after JR_KB_DBL, two go to the pads */
+            uint32_t kb, home = 0, pr = 0;
+            int32_t lr = 0;
+            int ok;
+            jr_page = 1, jr_pads = jr_pp2 = 0;
+            kb = 1, jr_poll(&kb, &home, &pr, &lr);
+            ok = jr_page == 1u && !jr_pads;                 /* (not yet) */
+            fm1_ms += JR_KB_DBL + 1u;
+            kb = 0, jr_poll(&kb, &home, &pr, &lr);
+            ok = ok && jr_page == 2u && !jr_pads;           /* one press: the next page, late */
+            kb = 1, jr_poll(&kb, &home, &pr, &lr);
+            fm1_ms += 100u;
+            kb = 1, jr_poll(&kb, &home, &pr, &lr);
+            ok = ok && jr_page == 2u && jr_pads && !jr_pp2; /* two: PADS 1, the knobs' page kept */
+            kb = 1, jr_poll(&kb, &home, &pr, &lr);
+            fm1_ms += 100u;
+            kb = 1, jr_poll(&kb, &home, &pr, &lr);
+            ok = ok && jr_pads && jr_pp2;                   /* two again: PADS 2 */
+            jr_pad(0);                                      /* its pad 1: A SAW, not PADS 1's POLY-MOD FREQ A */
+            ok = ok && !strncmp(ui.msg, "OSC A SAW", 9);
+            fm1_ms += JR_KB_DBL + 1u;
+            kb = 0, jr_poll(&kb, &home, &pr, &lr);
+            ok = ok && jr_pads && jr_pp2;                   /* (nothing was left waiting) */
+            ycheck(ok, "0.6.10: J-PRO, KNOB BANK twice: PADS 1, PADS 2; once: the next page after the wait");
         }
         jr_page = jr_pads = jr_pp2 = 0;
         yload(0);

@@ -1,6 +1,10 @@
 # Changelog
 
 ## Next (in development)
+- J-PRO: every switch of the original is a pad of its own, on or off, on two pages of pads split as the panel reads from the left: PADS 1 POLY-MOD, LFO, WHEEL-MOD; PADS 2 OSC A, OSC B, the filter's KEYBOARD, UNISON, RELEASE. KNOB BANK twice (within 0.35 s) shows the pads and changes their page; on J-PRO one press of KNOB BANK acts after that wait.
+- Pads' lights (J-PRO): a pad with no function is dark, one that is off glows at 20 % (`YEI_PAD_OFF`), on is full; the shades by option are gone there.
+- J-PRO's engine: the LFO's three shapes can be on together (their sum), WHEEL-MOD reaches FREQ A, FREQ B, PW A, PW B and FILTER each on its own. Saved sounds are untouched (`PRO_LFS`).
+- The PADS page of every synth: a thinner band (the preset's name and number) and footer, the pads' rows further apart, larger labels where they fit, waves drawn as on a panel, the sections' names over their pads (J-PRO).
 - Pads with several options show the chosen one as their label on the PADS page, on ten more synths (RNG 8', LFO SAW, V1 TRI, HPF 2 ..): a table by the pad's function (`yei_panel.h` `opt`), each line 30 px at most (`tests/yei_render.c`).
 
 - **J-PRO: the panel in the order of the original's** (JJ). Four knob pages, MOD, OSC (the one it opens on), FILTER
