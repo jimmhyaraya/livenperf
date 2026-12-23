@@ -888,7 +888,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.6) ui_input.c cur_btn (marked): GROOVE lights SEQ, as the drum pages beside it; punch.c, fx.c (marked): FREEZE's ramps.
 - (2.6) UI_SMALL on what runs once a sound or a load (gfx.c palette_set, theme_check; params.c param_format; project.c
   proj_apply; eng_sample.c smp_user_scan; eng_slice.c slc_user_scan; felucca.c ota_show); engines.c defines it empty for
-  the host tests. drum_beat.c LNP_NO_BEAT=1: a build without J-BEAT.
+  the host tests. drum_beat.c LNP_NO_BEAT=1: a build without J-BEAT. tools/gen_tables.py, main.c (marked):
+  JE_TAB_RAM (tab_ram.c), FM6_EXP2 in RAM.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

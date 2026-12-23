@@ -234,6 +234,10 @@ int main(void)
         CHECK(T->p[DX7_X_ON] == 0 && !lnp_snd_edited(0), "e: OP 5: off, no edit");
         T->p[DX7_X_ON] = 1, run(2);
         CHECK(T->p[DX7_OFF] == 0x05 && lnp_snd_edited(0), "e: OP 5 on: %d, an edit", T->p[DX7_OFF]);
+        T->p[DX7_OFF] = 0x15, run(2);                   /* (QW-26-11: OFF itself written, the editor's TRACK_PARAM) */
+        CHECK(T->p[DX7_OFF] == 0x15 && T->p[DX7_X_ON] == 0, "e: OFF written: %d, ON %d", T->p[DX7_OFF], T->p[DX7_X_ON]);
+        T->p[DX7_OFF] = 0x05, run(2);
+        CHECK(T->p[DX7_OFF] == 0x05 && T->p[DX7_X_ON] == 1, "e: OFF back: %d, ON %d", T->p[DX7_OFF], T->p[DX7_X_ON]);
         fm6_bank_put(2, 0), up_put(5, 0, 0);
     }
     /* e */

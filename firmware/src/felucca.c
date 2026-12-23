@@ -36,6 +36,9 @@
 #include "core.h"
 #include "cpu1.h"           /* the second core's job API (defined in cpu1.c; the host tests have their own) */
 #include "engines.c"
+#if JE_TAB_RAM
+#include "tab_ram.c"         /* LIVEnPERF 2.6: two tables of the engines, rebuilt in RAM at boot */
+#endif
 #include "drums.c"
 #include "params.c"
 #include "voice.c"

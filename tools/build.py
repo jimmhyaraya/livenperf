@@ -210,6 +210,7 @@ def build_app():
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    flags.append("-DJE_TAB_RAM=1")      # LIVEnPERF 2.6: two tables of the engines rebuilt in RAM at boot (tab_ram.c)
     flags.append("-DUI_MS_TICKS=1")     # LIVEnPERF 1.4.2: the UI's timers in ms (lnp_ui.h), not frames
     if VERSION:
         flags.append(f'-DFELUCCA_VERSION="{VERSION}"')

@@ -66,6 +66,7 @@ static const uint8_t FM6_FACTORY2[][FM6_PACKED] = {      /* F9.. */
 
 static uint8_t fm6_slot[NPART];                  /* the PTCH value last loaded (main loop); 0xFF = none */
 static uint8_t fm6_opv[NPART];                   /* the operator EDIT 3 shows, 0: not yet (fm6_ops) */
+static uint8_t fm6_offv[NPART];                  /* DX7_OFF as EDIT 3 last saw it */
 
 /* ---------------------------------------------------- the track's patch --- */
 /* the patch bank (fm6_bank.c sets it with FELUCCA_FLASH): slot k's packed record -> pk, 0 = got it */
@@ -174,12 +175,14 @@ static void fm6_ops(uint32_t tr)
 {
     int16_t *p = trk[tr].p;
     uint32_t op = (uint32_t)clamp(p[DX7_X_OP], 1, 6), bit = 1u << (op - 1u);
-    if (fm6_opv[tr] != op) {
+    if (fm6_opv[tr] != op || fm6_offv[tr] != (uint8_t)p[DX7_OFF]) {   /* (or OFF itself written: the editor, a lock) */
+        fm6_offv[tr] = (uint8_t)p[DX7_OFF];
         fm6_opv[tr] = (uint8_t)op;
         p[DX7_X_OP] = (int16_t)op;
         p[DX7_X_ON] = (int16_t)!((uint32_t)p[DX7_OFF] & bit);
     } else if (!p[DX7_X_ON] != !!((uint32_t)p[DX7_OFF] & bit)) {
         p[DX7_OFF] = (int16_t)(p[DX7_OFF] ^ (int32_t)bit);
+        fm6_offv[tr] = (uint8_t)p[DX7_OFF];
     }
 }
 /* (lnp_parts.c lnp_snd_edited) what EDIT 3 looks at is no edit: DX7_OFF is */

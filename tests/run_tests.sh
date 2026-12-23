@@ -322,6 +322,8 @@ fi
 $CC -o "$OUT/upreset_test" tests/upreset_test.c
 run "user presets (UP_PUT parser, bank round trip, versions)" "$OUT/upreset_test"
 
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/tab_ram_test" tests/tab_ram_test.c
+run "LIVEnPERF 2.6: the tables rebuilt in RAM at boot" "$OUT/tab_ram_test"
 $CC -o "$OUT/midi_uart_test" tests/midi_uart_test.c
 run "TRS MIDI parser" "$OUT/midi_uart_test"
 $CC -Ifirmware/hal -o "$OUT/encoder_test" tests/encoder_test.c

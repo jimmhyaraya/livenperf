@@ -6,6 +6,9 @@
  * ju_tables.h (https://github.com/eldontyrellcorp/Mini-Ju08, GPL-3.0-only). */
 
 #define JU8_SAT_LIM 29818801   /* tanh(4.5) / 0.5625, Q24: past d = +-8 */
+#if JE_TAB_RAM                                 /* a host short of flash: in RAM, filled by it before the first block, to the bit */
+static int32_t JU8_SATF[512][2] __attribute__((section(".pool")));
+#else
 static const int32_t JU8_SATF[512][2] = {          /* {the value + 8.0 (ju8_satq), the step to the next} */
     {29818801, 524025}, {30342826, 524015}, {30866841, 524005}, {31390846, 523996},
     {31914842, 523985}, {32438827, 523974}, {32962801, 523963}, {33486764, 523951},
@@ -136,6 +139,7 @@ static const int32_t JU8_SATF[512][2] = {          /* {the value + 8.0 (ju8_satq
     {234424741, 523951}, {234948692, 523963}, {235472655, 523974}, {235996629, 523985},
     {236520614, 523996}, {237044610, 524005}, {237568615, 524015}, {238092630, 524025},
 };
+#endif
 
 #define JU8_G_L0 2   /* log2 of the first frequency (Hz) */
 #define JU8_G_N 199
