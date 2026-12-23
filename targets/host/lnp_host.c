@@ -263,6 +263,23 @@ static void web_master_poll(void)
 }
 
 static void web_btn_merge(void);
+/* (2.5.1, UX) GROOVE is one of the drums' four pages: its light is SEQ, as GRID's, KIT's and DRUM's, not SAVE (the core's
+ * page is of SAVE's family, ui_input.c cur_btn). The FM-1's lights and a controller's both, before they are sent */
+static void web_grv_led(void)
+{
+#if !BOARD_SMK37
+    uint32_t sv = led_pos[panel.btn[B_SAVE]], sq = led_pos[panel.btn[B_SEQ]], bg = lights_lvl != 0;
+    if (ui.home || ui.menu || lnp_stage || lnp_show || ui.layer != LY_PLAY || cur_page()->graph != GR_LGRV ||
+        sv == 0xFFu || sq == 0xFFu)
+        return;
+    fm1_led[sv >> 3] &= (uint8_t)~(1u << (sv & 7u)), fm1_led[sq >> 3] |= (uint8_t)(1u << (sq & 7u));
+    fm1_led_bg[sq >> 3] &= (uint8_t)~(1u << (sq & 7u));
+    if (bg)
+        fm1_led_bg[sv >> 3] |= (uint8_t)(1u << (sv & 7u));
+    if (lnp_ctlh_on)
+        lnp_ctlh_lvl[B_SAVE] = (uint8_t)bg, lnp_ctlh_lvl[B_SEQ] = 3u;
+#endif
+}
 /* one pass of main.c's loop (what the browser has) */
 static void web_frame(void)
 {
@@ -271,6 +288,7 @@ static void web_frame(void)
     web_btn_merge();
     ui_input();
     ui_leds();
+    web_grv_led();
 #if LNP_PADS && !BOARD_SMK37
     lnp_pads_poll();                                /* (2.0, as main.c: a port's pads, lnp_pads.c) */
 #endif

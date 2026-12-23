@@ -48,7 +48,7 @@ const g = e.lg_test_lang(0); for (let i = 0; i < g; i++) { e.lg_test_lang(i); ru
 btn(B.SEQ); run(1); turns('GROOVE', A, true); run(3); turns('GRID', BK, false); ok(said('PAGES: A'), 'GRID: B says so'); run(3);
 turns('GRID', A, true); btn(B.ENTER); btn(B.ENTER); run(3); ok(has('MY KIT K1'), 'in a kit of the user\'s'); turns('kit SOUND', BK, false); ok(said('PAGES: A'), 'kit: B says so'); run(3);
 turns('kit SOUND', A, true); ok(has('DELETE'), 'kit: MORE'); touch(46, 54); ok(!has('DELETE'), 'a touch on SOUND'); touch(130, 54); ok(has('DELETE'), 'a touch on MORE'); btn(B.RETURN); btn(B.RETURN);
-btn(B.RETURN); btn(B.RETURN); run(0.5); btn(B.RETURN); run(3); ok(has(/^ENTER: BANK PRESETS$/), 'STAGE'); 
+btn(B.RETURN); btn(B.RETURN); run(0.5); btn(B.RETURN); run(3); ok(has(/^(ENTER: BANK PRESETS|NOT SAVED: HOLD DATA PUSH)$/), 'STAGE'); 
 btn(B.ENTER); run(1);
 turns('BANK PRESETS', BK, true); ok(has('BANK PRESETS') && !said('PAGES: A'), 'B: the rows, nothing said'); turns('BANK PRESETS', A, true); pic('lists');
 btn(B.F1); run(1); turns('GLO', A, true); turns('GLO', BK, true); ok(!said('PAGES: A'), 'GLO: nothing said'); btn(B.F1); run(1);

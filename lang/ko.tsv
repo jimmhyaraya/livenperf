@@ -732,3 +732,8 @@ AGAIN: STORE, %d BANKS	한 번 더: 저장 (뱅크 %1개)	?
 AGAIN: STORE, %d BANK	한 번 더: 저장 (뱅크 %1개)	?
 FIRMWARE	펌웨어	
 OTHERS	다른 펌웨어	
+NOT SAVED: HOLD DATA PUSH	저장 안 됨: {DATA PUSH} 길게	?
+PRESET: ENTER, HOLD DATA PUSH	프리셋: {ENTER}, {DATA PUSH} 길게	?
+GRID, BPM, NAME  THE REST: HOLD DATA PUSH	GRID, BPM, 이름  나머지: {DATA PUSH} 길게	?
+IT STARTS DRUMS MUTED	시작 시 드럼 뮤트	?
+IT STARTS DRUMS ON	시작 시 드럼 켜짐	?

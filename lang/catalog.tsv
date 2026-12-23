@@ -732,3 +732,8 @@ AGAIN: STORE, %d BANKS	1:466	white message bar, one line, centred
 AGAIN: STORE, %d BANK	1:466	white message bar, one line, centred
 FIRMWARE	1:74	on-screen key (72 px): GLO > INFO on the box, the other firmwares
 OTHERS	0:74	under FIRMWARE, same key: the other firmwares
+NOT SAVED: HOLD DATA PUSH	0:300	STAGE's last line, red: the bank or a kit not saved
+PRESET: ENTER, HOLD DATA PUSH	0:300	STAGE's last line, red: a preset edited (ENTER opens it, DATA PUSH held there stores it)
+GRID, BPM, NAME  THE REST: HOLD DATA PUSH	0:380	GLO, under SAVING: what saves by itself, and the rest
+IT STARTS DRUMS MUTED	1:466	white message bar: the bank saved with its drums muted
+IT STARTS DRUMS ON	1:466	white message bar: the bank saved with its drums on

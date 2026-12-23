@@ -926,6 +926,11 @@ static void vs_help_line(void)                     /* (2.2) the band's hint, sma
             vg_text(b, 240, 260, VG_BOLD, VS_AM, VG_CENTER);
         return;
     }
+    if (lnp_red_what()) {                          /* (2.5.1, UX's rule of the red mark: what to do about it, whole) */
+        vg_text(lnp_dirty() == 2 ? "PRESET: ENTER, HOLD DATA PUSH" : "NOT SAVED: HOLD DATA PUSH", v_lk() ? 10 : 240, 260,
+                VG_SMALL, VS_RE, v_lk() ? VG_LEFT : VG_CENTER);
+        return;
+    }
     if (v_lk())                                    /* (the pads' mode at its right) */
         vg_text(vs_way(), 10, 260, VG_SMALL, VS_DIM, VG_LEFT);
     else if (lnp_show)

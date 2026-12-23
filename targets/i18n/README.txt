@@ -29,6 +29,7 @@ TESTS (tests/)
 build_census.sh, then: lang_page.mjs (the LANGUAGE page), census_i18n.mjs (walks the screens in every language),
 grid_pads.mjs (the VIBE's own pads on the GRID: steps 1-8 above, their lights, no key left down),
 drums_off.mjs (a bank with its drums OFF: DRUMS OFF on STAGE, BANK and MIX, never MUTED),
+red_line.mjs (what is not saved, said in red on STAGE and under SAVING by each device's own button; GROOVE's KNOB 3 and lights),
 lk_keys.mjs (a Launchkey: no key drawn that its own button does, on any page; unplugged, they are back),
 kits.mjs (2.5: the user's kits, copied, edited, named, saved, deleted; its pictures in every language),
 check_i18n.py (its log: texts cut, over others or out of their box), compare.mjs (two builds: pictures, sound, time).

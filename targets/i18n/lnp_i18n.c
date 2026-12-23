@@ -344,15 +344,20 @@ static int lg_at(const char *s, const char *w)     /* s starts with w, as a whol
             return 0;
     return !((s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= 'a' && s[i] <= 'z') || (s[i] >= '0' && s[i] <= '9'));
 }
+static int lg_red(const char *s)                   /* what is not saved yet, and how: the SMK-37 names its PARA there (UX) */
+{
+    return lg_eq(s, "NOT SAVED: HOLD DATA PUSH") || lg_eq(s, "PRESET: ENTER, HOLD DATA PUSH") ||
+           lg_eq(s, "GRID, BPM, NAME  THE REST: HOLD DATA PUSH");
+}
 static int lg_keyed(const char *s)                 /* an English text that names the VIBE's keys (a bank's name may say ENTER) */
 {
     static const char *const K[] = {"ENTER", "RETURN", "DATA PUSH", "HOLD RETURN", "HOLD DATA PUSH", "EDIT IT, HOLD DATA PUSH",
-                                    "NO PRESETS IN THIS BANK: ENTER", "HOME", "HOLD HOME", "KEEP THE DRIVE IN"};
+                                    "NO PRESETS IN THIS BANK: ENTER", "HOME", "HOLD HOME", "KEEP THE DRIVE IN", "GRID, BPM, NAME"};
     uint32_t i;
     for (i = 0; i < sizeof K / sizeof K[0]; i++)
         if (lg_at(s, K[i]))
             return 1;
-    return 0;
+    return lg_red(s);
 }
 static int lg_saved(const char *s)                 /* .. or SAVE as a button, the core's words */
 {
@@ -364,7 +369,7 @@ static const char *lg_say(const char *s)           /* s as the screen says it: t
     static const char *const W[4][2] = {{"DATA PUSH", "ENTER"}, {"RETURN", "MENU"}, {"HOME", "MENU"}, {"SAVE", "ENTER"}};
     static char o[LG_OUT];
     const char *t;
-    uint32_t i, k, n = 0, hit = 0, key;                /* key: 1 the VIBE's keys, 2 SAVE too */
+    uint32_t i, k, n = 0, hit = 0, key;                /* key: 1 the VIBE's keys, 2 SAVE too, 3 the SMK's PARA */
     if (lnp_i18n_ctl == 2u && !lg_is_name(s)) {
         static const char *const X[][2] = {        /* (UX: the few the rule alone would say badly) */
             {"RETURN: OUT  DATA: SAVE", "RETURN: OUT  DATA PUSH: STORE"}, {"REC OR DATA PUSH: RECORD", "REC: RECORD"},
@@ -379,7 +384,7 @@ static const char *lg_say(const char *s)           /* s as the screen says it: t
     t = lg_text(s);
     if (!lnp_i18n_ctl || lg_is_name(s))
         return t;
-    key = lnp_i18n_ctl != 2u ? 0u : lg_saved(s) ? 2u : lg_keyed(s) ? 1u : 0u;
+    key = lnp_i18n_ctl != 2u ? (lg_red(s) ? 3u : 0u) : lg_saved(s) ? 2u : lg_keyed(s) ? 1u : 0u;
     for (i = 0; t[i] && n + 6u < sizeof o;) {
         int in = i && ((t[i - 1u] >= 'A' && t[i - 1u] <= 'Z') || (t[i - 1u] >= 'a' && t[i - 1u] <= 'z'));
         if (!in && t[i] == 'K' && t[i + 1u] == 'N' && t[i + 2u] == 'O' && t[i + 3u] == 'B' && t[i + 4u] == ' ' &&
@@ -387,7 +392,11 @@ static const char *lg_say(const char *s)           /* s as the screen says it: t
             o[n++] = 'K', o[n++] = (char)(t[i + 5u] + 4), i += 6u, hit = 1;
             continue;
         }
-        for (k = 0; k < 4u && !(key && !in && (k < 3u || key == 2u) && lg_at(t + i, W[k][0])); k++)
+        if (key == 3u && !in && (lg_at(t + i, "ENTER") || lg_at(t + i, "DATA PUSH"))) {
+            memcpy(o + n, "PARA", 4), n += 4u, i += t[i] == 'E' ? 5u : 9u, hit = 1;
+            continue;
+        }
+        for (k = 0; k < 4u && !(key && key != 3u && !in && (k < 3u || key == 2u) && lg_at(t + i, W[k][0])); k++)
             ;
         if (k < 4u) {
             memcpy(o + n, W[k][1], 5), n += (uint32_t)str_len(W[k][1]), i += (uint32_t)str_len(W[k][0]), hit = 1;

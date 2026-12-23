@@ -220,7 +220,7 @@ static void vt_q_draw(void)
 #ifdef LG_LOG                                      /* (targets/i18n/tests/kits.mjs) the bank stored with factory kit k, a hidden one */
 __attribute__((export_name("lg_test_notes"))) uint32_t lg_test_notes(void) { return fm1_in.notes | lnp_ctlh_kb; }   /* the keys down */
 __attribute__((export_name("lg_test_page"))) void lg_test_page(uint32_t k) { lnp_open_graph(k ? GR_TRK : GR_LSONG); }   /* BANK, or LEVELS */
-__attribute__((export_name("lg_test_mute"))) void lg_test_mute(uint32_t on) { TDRUM->p[P_MUTE] = (int16_t)(on != 0); ui.force = 1; }
+__attribute__((export_name("lg_test_mute"))) void lg_test_mute(uint32_t on) { lnp_drums_mute((int)on); ui.msg_t = 0; }   /* (as its pad does) */
 __attribute__((export_name("lg_test_hidden"))) void lg_test_hidden(void)
 {
     uint32_t k;

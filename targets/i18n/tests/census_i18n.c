@@ -17,3 +17,10 @@ __attribute__((export_name("lg_test_names"))) uint32_t lg_test_names(void)
     ui.force = 1;
     return n;
 }
+/* SEQ's and SAVE's lights, 0..3 each: the FM-1's own (bits 0, 4), a controller's (8, 12) */
+__attribute__((export_name("lg_test_grvled"))) uint32_t lg_test_grvled(void)
+{
+    uint32_t q = led_pos[panel.btn[B_SEQ]], s = led_pos[panel.btn[B_SAVE]];
+#define LG_LV(p) (fm1_led[(p) >> 3] >> ((p) & 7u) & 1u ? 3u : fm1_led_dim[(p) >> 3] >> ((p) & 7u) & 1u ? 2u : fm1_led_bg[(p) >> 3] >> ((p) & 7u) & 1u)
+    return LG_LV(q) | LG_LV(s) << 4 | (uint32_t)lnp_ctlh_lvl[B_SEQ] << 8 | (uint32_t)lnp_ctlh_lvl[B_SAVE] << 12;
+}

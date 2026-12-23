@@ -223,7 +223,7 @@ static void vg_knobs(void)                         /* the four values as the cor
     for (c = 0; c < 4; c++) {
         char v[20];
         int hid = vg_hidden((uint32_t)c) ||        /* (UX 2.5: DRUM's SAVE, nothing until KNOB 4 picks RESET) */
-                  (c == 3 && vd_on() && !vr_on() && drum_page == 2u && !vg_col[c].val[0]);
+                  (c == 3 && !vg_col[c].val[0] && ((vd_on() && !vr_on() && drum_page == 2u) || vr_on()));   /* (GROOVE too) */
         str_cpy(v, str_eq(vg_col[c].val, "CALIB") ? "---" : vg_col[c].val, sizeof v);   /* (CALIB: not a VIBE's) */
         if (((vg_col[c].un[0] >= 'A' && vg_col[c].un[0] <= 'Z') || (vd_on() && str_eq(vg_col[c].un, "dB"))) && v[0] && str_len(v) + 1u < sizeof v)
             str_cpy(v + str_len(v), " ", 2);       /* (UX 2.3: a word, "USER 3 EMPTY"; a unit stays on: "80%") */
@@ -312,6 +312,10 @@ static int vg_help(uint32_t g, uint32_t knob, char *out, uint32_t n)
             continue;
         while (*t && (*t < ' ' || *t > '~'))         /* (the FM-1 font's own marks: not here) */
             t++;
+        if (str_eq(t, "THE REST: HOLD SAVE")) {   /* (2.5.1, UX: under SAVING, whole, by the VIBE's key) */
+            str_cpy(out + l, l ? "  THE REST: HOLD DATA PUSH" : "THE REST: HOLD DATA PUSH", n - l);
+            continue;
+        }
         {
             uint32_t i;                            /* "QUANT: ..." under QUANT: the words after the name */
             for (i = 0; t[i] && i < 12u && t[i] != ':'; i++)
