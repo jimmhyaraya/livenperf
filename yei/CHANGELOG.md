@@ -1,5 +1,9 @@
 # Changelog
 
+## Next (in development)
+
+- MENU > CONTROL has LEDS and SCREEN OFF again: what you had set in 0.3 kept working in 0.6.6 and 0.6.7 with no way to change it.
+
 ## LIVEnPERF Yei Edition 0.6.7 (beta) — December 2026
 
 - **J-106**: no faint hiss behind a sound with CHORUS, the one you could hear as a note faded. The chorus mixed its two

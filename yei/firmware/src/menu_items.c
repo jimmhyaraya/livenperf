@@ -80,8 +80,9 @@ static const char *const MTAB_NAME[MTAB_COUNT] = {"CONTROL", "AUDIO", "VELO", "M
 static const char *const MTAB_NAME[MTAB_COUNT] = {"DISPLAY", "CONTROL", "AUDIO", "MIDI", "SYSTEM"};
 #endif
 static const uint8_t MI_TAB[MI_COUNT] = {
-    MTAB_DISPLAY, MTAB_DISPLAY, MTAB_DISPLAY, MTAB_DISPLAY, MTAB_DISPLAY,   /* COLOR STYLE LARGE ANIM LEDS */
-    MTAB_DISPLAY,                                                           /* SCREEN OFF (1.1.5) */
+    MTAB_DISPLAY, MTAB_DISPLAY, MTAB_DISPLAY, MTAB_DISPLAY,                 /* COLOR STYLE LARGE ANIM */
+    YEI ? MTAB_CONTROL : MTAB_DISPLAY,                                      /* LEDS (Yei, QA Y66-01: what 0.3 saved here */
+    YEI ? MTAB_CONTROL : MTAB_DISPLAY,                                      /* SCREEN OFF (1.1.5) still counts: both shown) */
 #if YEI                                                 /* (Yei 0.3.1, JJ) no scope, no Felucca HOME: not shown */
     MTAB_COUNT, MTAB_COUNT,                                                 /* SCOPE, HOME (MTAB_COUNT: no tab's) */
 #else
