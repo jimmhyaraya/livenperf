@@ -87,7 +87,7 @@ static void polymod_spread(track_t *t, voice_t *v, uint32_t r)
  * with it; FILTER ENV half as far; the feedback 3.81 at 127 (4.85 now); a pulse 6 dB under the saw's height; SHP an
  * eighth of a turn of width (a half now); POLY MOD linear, B's saw and pulse centred on 0: E>A up to an octave, B>A +-1
  * of the frequency, E>PW and B>PW a quarter of a turn, B>FL +-16 steps */
-static void polymod_from25(int16_t *p)
+UI_SMALL static void polymod_from25(int16_t *p)
 {
     int32_t wa = p[P_E0] & 3, wb = p[P_E1] & 3, pa = wa & 1, a = clamp(p[P_E4], 0, 127), i, c, tr = p[P_ED_FX];
     int32_t off = wb == 0 || wb == 2;                   /* B from 0 up now */

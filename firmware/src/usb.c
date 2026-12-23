@@ -413,7 +413,7 @@ static void rate_desc(const uint8_t **d, uint16_t *l, int cfg) { (void)d, (void)
 static int usb_rate_now(void) { return 0; }
 #endif
 
-static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)
+UI_SMALL static int get_desc(uint32_t wvalue, const uint8_t **d, uint16_t *l)
 {
     switch (wvalue >> 8) {
     case 1:

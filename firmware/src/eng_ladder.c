@@ -82,7 +82,7 @@ _Static_assert(NELEM(LADDER_X) == NELEM(LADDER_PRESETS), "J-MINI: a row of its o
  *   the square and the pulse were half as high: the other oscillators and DRV by it, oscillator 1's waves told apart
  *   the filter's envelope was the volume's, 63 steps at the most; tracking 21 %; oscillator 3 an octave down, 2's wave
  *   what EMPH gave back of the low end, and what DRV cannot go under: in the level (TRIM) */
-static void ladder_from25(int16_t *p)
+UI_SMALL static void ladder_from25(int16_t *p)
 {
     uint32_t w1 = (uint32_t)p[P_E0] & 3u, w2 = (uint32_t)p[P_E1] & 3u;
     int32_t c = clamp(p[P_E5] + ((p[P_ED_FLT] * p[P_SUS]) >> 7), 0, 127), k = p[P_E6] * 15900 / 127, trim = p[P_ED_FX];

@@ -5,6 +5,9 @@
  * 80S are not among them). A lane it lacks keeps its dsnd_t (drum_synth.c); so do every other kit and SYN1..4. A user kit's
  * drum taken FROM 808 or VINTAGE plays as there. The lanes' dsnd_t it replaces stay in DS_KITS: SYN1's default and the
  * editor's copies of a factory kit are made of them. TUNE, DECAY, LEVEL as every kit's */
+#ifndef LNP_NO_BEAT              /* 1: a build without it (its ~6 KB), 808 and VINTAGE as in 2.5 */
+#define LNP_NO_BEAT 0
+#endif
 #ifndef BEAT_OWN                 /* (tests/shared_beat_test.c takes them all) */
 #define BEAT_OWN 0
 #define BEAT_K10 0
@@ -54,7 +57,7 @@ static const dbt_lane_t DBT_MAP[2][DS_LANES] = {
 /* the drum of lane l (DS_*) of the factory kit from (DS_KITS' place), 0: its dsnd_t */
 static const dbt_lane_t *dbt_of(uint32_t from, uint32_t l)
 {
-    const dbt_lane_t *m = from == 0u ? DBT_MAP[0] : from == 4u ? DBT_MAP[1] : 0;
+    const dbt_lane_t *m = LNP_NO_BEAT ? 0 : from == 0u ? DBT_MAP[0] : from == 4u ? DBT_MAP[1] : 0;
     return m && m[l & 15u].type ? &m[l & 15u] : 0;
 }
 

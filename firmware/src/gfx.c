@@ -111,7 +111,7 @@ static int theme_apart(uint32_t c, uint32_t bg)
 /* a theme as the editor sends it and flash keeps it: its magic, its CRC, a name of printable ASCII, and the strongest
  * step and the accent standing out from the background (a screen whose values or menu cursor cannot be seen would hide
  * the way back to COLOR). A first-beta THM1 (36 bytes) is turned into a THM2 in *t */
-static int theme_check(theme_t *t)
+UI_SMALL static int theme_check(theme_t *t)
 {
     uint32_t k;
     if (t->magic == THEME_MAGIC1) {
@@ -163,7 +163,7 @@ static uint16_t te_gray(uint32_t c)
     return (uint16_t)out;
 }
 
-static void palette_set(uint32_t i)              /* built-in palette i, or the theme when it is chosen (2.7) */
+UI_SMALL static void palette_set(uint32_t i)              /* built-in palette i, or the theme when it is chosen (2.7) */
 {
     uint32_t k;
     int cu = theme_shown();

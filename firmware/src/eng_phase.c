@@ -133,7 +133,7 @@ static const char *phase_touch(track_t *t, uint32_t id)
  * the bend (SQR PLS 81 %; the resonance to 5 times the note, here 17); DSIN's went the other way, from a sine through
  * two equal ones; both ways to DCW now one; a volume's attack was a line in level, here in dB (it swells late: shorter);
  * a resonant wave was 4 dB under the others */
-static void phase_from25(int16_t *p)
+UI_SMALL static void phase_from25(int16_t *p)
 {
     static const uint8_t K[8] = {109, 104, 106, 0, 109, 32, 32, 32};   /* / 128 */
     int32_t w1 = clamp(p[CZ_W1], 0, 7), w2 = clamp(p[CZ_W2], 0, 8), k = K[w1], d = p[CZ_DCW], e = p[CZ_ENV], i;

@@ -117,7 +117,7 @@ static void fm6_relink(int16_t *p)
     p[DX7_X_ALG] = (int16_t)(bank ? alg : 0);
     p[DX7_X_FB] = (int16_t)(bank ? fb + 1 : 0);
 }
-static void fm6_from25(int16_t *p)               /* a USER sound of before 2.6: its FB an offset whatever its ALG */
+UI_SMALL static void fm6_from25(int16_t *p)               /* a USER sound of before 2.6: its FB an offset whatever its ALG */
 {
     int32_t alg = p[DX7_ALG];
     p[DX7_ALG] = 0;

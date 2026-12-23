@@ -514,7 +514,7 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
         uint32_t m = n < CTL ? n : CTL;             /* (the mix runs in blocks of CTL) */
         if (!v->active || !drums.synth[k])
             continue;
-        if (!(drums.synth[k] == 2u ? dbt_render(&drums.sv[k].bt, ds_buf, m) : ds_render(&drums.sv[k].ds, ds_buf, m)))
+        if (!(!LNP_NO_BEAT && drums.synth[k] == 2u ? dbt_render(&drums.sv[k].bt, ds_buf, m) : ds_render(&drums.sv[k].ds, ds_buf, m)))
             v->active = 0;
         for (i = 0; i < m; i++) {
             int32_t s = mulq15(ds_buf[i], dr_q[DRQ_LA][i]);

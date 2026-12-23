@@ -62,7 +62,7 @@ static void blade_post(track_t *t, int32_t *out, uint32_t n) { c80_ring(t, out, 
  * 0 .. 40 cents. The volume's envelope moved the filters: its times here, on this envelope's scale; this one has no SUS, so
  * CUT is where the sound was held (+ FLT x SUS), the attack level and START that much under it (UX) */
 #define BLADE_LVL25 (-8)               /* the old engine was 4 dB (4.2, its nine sounds, LUFS) softer: the trim, 1/2 dB */
-static void blade_from25(int16_t *p)
+UI_SMALL static void blade_from25(int16_t *p)
 {
     static const int8_t X[NPX] = {0, 0, 127, 0, 64, 0, 64};
     uint32_t i;

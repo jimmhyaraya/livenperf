@@ -200,7 +200,7 @@ static int16_t dco_decay(int32_t ms10)               /* DEC, REL: the slider tha
             b = i;
     return (int16_t)b;
 }
-static void dco_from25(int16_t *p)
+UI_SMALL static void dco_from25(int16_t *p)
 {
     int32_t pls = p[P_E0], saw = p[P_E1], sh = p[P_ED_SHP], ld = dco_abs(p[P_LD_SHP]), i, w, b;
     p[JUNO_WAVE] = (int16_t)(pls > 0 ? (saw > 0 ? 2 : 1) : saw > 0 ? 0 : 3);
