@@ -203,7 +203,9 @@ export function validObject(id, d, s3 = false, kindX = false) {
   if ((id === 6 || id === 7) && d.length && (d.length !== 3080 || v.getUint32(0, true) !== 0x31425055 || v.getUint16(4, true) !== 192 || v.getUint16(6, true) !== 16)) return "user bank";   // (editor.c: up_bank_t)
   if (s3 && id >= 52 && id < (s3 >= 4 ? 69 : 64)) {           // (1.4: "UPB3" + 42 records of 90 B)
     if (d.length !== UP3.BANK || v.getUint32(0, true) !== UP3.MAGIC) return "user bank";
-    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 2] >= NENGF || d[o + 3] !== PCOUNT || !d[o + 4] || (d[o + 16] & (kindX ? 127 : 255)) > 8)) return "user record"; }
+    // (lnp_bk_gone_user, before the check: an engine this firmware has not is made PHYS with the factory's values, and said on the screen only)
+    for (let k = 0; !kindX && k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] === 0xA5 && d[o + 1] === 3 && d[o + 2] >= NENGF) { d[o + 2] = 10; d[o + 3] = PCOUNT; d[o + 16] &= 0x7F; if (d[o + 16] > 8) d[o + 16] = 0; d.fill(0, o + 17, o + UP3.RSIZE); } }
+    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 3] !== PCOUNT || !d[o + 4] || (d[o + 16] & (kindX ? 127 : 255)) > 8)) return "user record"; }
     return null;
   }
   if (id >= 52 && id < 62) {                                   // (1.0 lnp_bk.c: 24 records of 160 B, each empty or whole)

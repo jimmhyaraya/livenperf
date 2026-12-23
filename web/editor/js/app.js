@@ -15,7 +15,7 @@ import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
 import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js";
 import { USER_KINDS } from "./soundfile.js";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js";
 import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js";
 import * as EX from "./examples.js";
 import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js";
@@ -47,7 +47,7 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.37.18";
+export const EDITOR_VERSION = "0.37.19";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -2673,10 +2673,14 @@ async function writeUsers(recs2, okKey, vars) {
       if (part.every((r) => r === undefined)) continue;
       await unchanged(ids[b], users.raw[b]);
       const bytes = encodeUserBank(users.lay, part, users.raw[b]);
+      const less = async (x) => {
+        if (!confirm(T("usersNewerQ", { list: x.left.join(", ") }))) { sayK("usersNewerNo", null, "warn"); return false; }
+        await bkWrite(dev.rq, ids[b], x.b); return true;
+      };
+      if (users.lay.v === 3 && newerLost(bytes, st.info.nengines)) { if (!(await less(withoutNewer(bytes, b)))) return false; continue; }
       try { await bkWrite(dev.rq, ids[b], bytes); } catch (e) {   // (a unit gone back to a firmware of before refuses a bank with presets of the newer one, soundfile.js)
         const x = e.key === "invalid" && users.lay.v === 3 ? withoutNewer(bytes, b) : null; if (!x || !x.left.length) throw e;
-        if (!confirm(T("usersNewerQ", { list: x.left.join(", ") }))) { sayK("usersNewerNo", null, "warn"); return false; }
-        await bkWrite(dev.rq, ids[b], x.b);
+        if (!(await less(x))) return false;
       }
     }
     const reused = recs2.map((r, i) => (r && !users.recs[i] && uUsers(i).length ? uLabel(i) : null)).filter(Boolean);

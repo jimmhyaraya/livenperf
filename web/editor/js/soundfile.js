@@ -119,7 +119,8 @@ export function encodeUpBank2(recs, raw) {
 export const UP3 = { MAGIC: 0x33425055, RSIZE: 90, NSLOT: 42, BANK: 4 + 42 * 90, VER: 3, NP: 72, OBJ0: 52 };
 // A record in use that this editor does not know (a newer firmware's: a bit it does not have in kind, another version or count) is
 // {newer: true, raw: its bytes}: its place is taken, it goes back byte for byte (Send, a restore, a move, a copy), and nothing else is done with it
-const known3 = (b, o) => b[o + 1] === UP3.VER && b[o + 3] === UP3.NP && b[o + 4] && b[o + 16] <= 8;
+const LAST_ENG = 26;                                               // (the last engine number this editor knows: REZO, a 2.1 prototype's)
+const known3 = (b, o) => b[o + 1] === UP3.VER && b[o + 3] === UP3.NP && b[o + 4] && b[o + 16] <= 8 && b[o + 2] <= LAST_ENG;
 export const USER_KINDS = ["BASS", "KEYS", "ORGN", "PAD", "LEAD", "PLCK", "STAB", "FX"];
 export function decodeUpBank3(b) {
   const out = Array.from({ length: UP3.NSLOT }, () => null);
@@ -164,6 +165,9 @@ export function withoutNewer(b, bank) {
   recs.forEach((r, k) => { if (r && r.newer) { left.push(`${uLabel(bank * UP3.NSLOT + k)} ${r.name}`); out.fill(0, 4 + k * UP3.RSIZE, 4 + (k + 1) * UP3.RSIZE); } });
   return { b: out, left };
 }
+// (QA Web QW-251-1) ... but one whose engine it does not have it takes, and makes it PHYS with the factory's values, with no word
+// (lnp_bk_gone_user, before the check): with such a record in it, the bank goes without the newer ones from the start
+export const newerLost = (b, nengines) => b.length === UP3.BANK && anyUserBank(b).recs.some((r) => r && r.newer && r.engine >= nengines);
 // a USER bank of any layout -> its records, by the slot of the whole USER (0.9 16 x 192, 1.0 24 x 160, 1.4 42 x 90)
 export function anyUserBank(b) {
   if (!b || !b.length) return { per: 0, recs: [] };
