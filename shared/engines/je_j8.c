@@ -876,7 +876,7 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
             } else if (w2 != J8W_NOISE && (mix2 > 0 || xmOn)) {
                 ju8_osc(w2, &s->ph2, s->inc2, (uint32_t)dI2, s->pw, dP, yb + 2, n);
             } else {
-                s->ph2 += s->inc2 * n + (xmOn ? 0u : (uint32_t)dI2 * tri);
+                s->ph2 += s->inc2 * n + (!JE_OLD_LAW && xmOn ? 0u : (uint32_t)dI2 * tri);
                 yb[n] = 0, yb[n + 1u] = mix2 > 0 || xmOn ? s->nxt2 : 0;
                 if (mix2 > 0 || xmOn)
                     for (i = 1; i <= n; i++)
