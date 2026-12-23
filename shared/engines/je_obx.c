@@ -322,6 +322,9 @@ static void obx_block(track_t *t)
     ps->mwq = (sine_i(ps->vib) * (int32_t)OBX_MW(t)) >> 15;
 }
 
+/* dsp.c mulq16 to the bit (k 0 .. 65535), one long multiply: the filters' loops */
+static inline int32_t obx_q16(int32_t a, uint32_t k) { return (int32_t)(((int64_t)a * (int32_t)k) >> 16); }
+
 /* n samples of wave w at the gain g (Q15 << 8, dg more each sample), added to b */
 static __attribute__((noinline)) void obx_run(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw, int32_t g, int32_t dg)
 {
@@ -539,19 +542,19 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
                 a1 = 65535u;
             for (i = 0; i < ns; i++) {
                 int32_t x = ((softclip(b[i] >> 1) * (int32_t)comp) >> 12) * 128, S, u, vv;   /* (the drive: tanh of half the mix) */
-                S = s4 + mulq16(s3 + mulq16(s2 + mulq16(s1, gq), gq), gq);
-                S -= mulq16(S, gq);
-                u = mulq16(x - softclip(mulq16(S, k14) >> 5) * 128, a1);
-                vv = mulq16(u - s1, gq);
+                S = s4 + obx_q16(s3 + obx_q16(s2 + obx_q16(s1, gq), gq), gq);
+                S -= obx_q16(S, gq);
+                u = obx_q16(x - softclip(obx_q16(S, k14) >> 5) * 128, a1);
+                vv = obx_q16(u - s1, gq);
                 u = vv + s1;
                 s1 = u + vv;
-                vv = mulq16(u - s2, gq);
+                vv = obx_q16(u - s2, gq);
                 u = vv + s2;
                 s2 = u + vv;
-                vv = mulq16(u - s3, gq);
+                vv = obx_q16(u - s3, gq);
                 u = vv + s3;
                 s3 = u + vv;
-                vv = mulq16(u - s4, gq);
+                vv = obx_q16(u - s4, gq);
                 u = vv + s4;
                 s4 = u + vv;
                 b[i] = u;
@@ -567,18 +570,18 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
             nd = (nl * 22151u) >> 16;
             for (i = 0; i < ns; i++) {                  /* (the states stay under 2^27: 2^22 in, at most 20 times it) */
                 int32_t x = softclip(b[i] >> 1) * 128, v1, y;
-                v1 = mulq16(s1 + (int32_t)((uint32_t)mulq16(x - s2, gq) << gm), a1);
-                y = s2 + (int32_t)((uint32_t)mulq16(v1, gq) << gm);
+                v1 = obx_q16(s1 + (int32_t)((uint32_t)obx_q16(x - s2, gq) << gm), a1);
+                y = s2 + (int32_t)((uint32_t)obx_q16(v1, gq) << gm);
                 s1 = 2 * v1 - s1;
                 if (hw) {                               /* the diodes: nothing up to 1.9 times a saw, then a line */
                     if ((uint32_t)(s1 + OBX_DIO) > 2u * OBX_DIO)
-                        s1 -= mulq16(s1 > 0 ? s1 - OBX_DIO : s1 + OBX_DIO, nd);
+                        s1 -= obx_q16(s1 > 0 ? s1 - OBX_DIO : s1 + OBX_DIO, nd);
                 }
 #if JE_OLD_LAW
                 else {
                     v1 = clamp(s1 >> 10, -23170, 23170);    /* the band-pass (the drive's full scale 4096): the extra */
-                    v1 = (int32_t)mulq16((v1 * v1) >> 9, nl);       /* damping, g (s1 / full)^2, Q15 .. */
-                    s1 -= mulq16(s1, (uint32_t)(v1 > 24576 ? 24576 : v1) << 1);   /* .. at most 3/4: always inwards */
+                    v1 = (int32_t)obx_q16((v1 * v1) >> 9, nl);       /* damping, g (s1 / full)^2, Q15 .. */
+                    s1 -= obx_q16(s1, (uint32_t)(v1 > 24576 ? 24576 : v1) << 1);   /* .. at most 3/4: always inwards */
                 }
 #endif
                 s2 = 2 * y - s2;
