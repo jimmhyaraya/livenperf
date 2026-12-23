@@ -883,6 +883,8 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   je_106_tables.h (its eng_juno.c, juno_env.h, juno_chorus.c; Jr-106, KR-106: GPL-3.0), one copy for both firmwares; eng_dco.c the
   host's side (pages, the envelope in engine_t.amp / fenv, dco_from25: a 2.5 sound). Its 256 patches stay in the J Edition.
   eng_bbd.c bbd_juno and dco_tables.h removed. tests/shared_106_test.c (shared_106_ref.h: made in the J Edition's tree).
+- (2.6, the J Edition 0.6.5, fb9549ee) shared/engines/je_organ.c DRW_LAW: J-B3 is one generator of 91 tones, always (2.5's sounds
+  too); J-FISA as it was. voice.c lnp_b3_law (marked): LFO > PITCH on J-B3 is the scanner's vibrato, 8.8 cents a step.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
