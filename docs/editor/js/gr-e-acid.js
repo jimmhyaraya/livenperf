@@ -10,7 +10,7 @@
 // draining at 600 a sample in Q30); k = RES * 15800 / 127 + ACC * 8 (Q12); the ladder of eng_ladder.c lad4 (four TPT
 // one-poles, the feedback through a softclip); out = softclip(y * (1 + DRV * 96 / 4096)) * (1 + ACC * 120 / 32767).
 import { P, FS, clamp, lerp, saw, pulse, svfG, cutoffHz, noteHz, ladder, RESP_N, F_HI, freqX, dbY, fmtHz,
-  responsePicture, waveLines, NOTE16_C4 } from "./gr-core.js?v=860a7ef2";
+  responsePicture, waveLines, NOTE16_C4 } from "./gr-core.js?v=f0ed4551";
 
 const soft = (u) => Math.tanh(clamp(u, -2, 2));                       // dsp.c softclip: tanh(x / 32768), held past 2
 const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];

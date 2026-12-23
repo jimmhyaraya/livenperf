@@ -1,52 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=860a7ef2";
-import { Store } from "./store.js?v=860a7ef2";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=860a7ef2";
+import { STR } from "./i18n.js?v=f0ed4551";
+import { Store } from "./store.js?v=f0ed4551";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=f0ed4551";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=860a7ef2";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=860a7ef2";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=860a7ef2";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=860a7ef2";
-import * as PT from "./transport.js?v=860a7ef2";
-import { playPanel } from "./play.js?v=860a7ef2";
-import { J106_LAW } from "./gr-j106.js?v=860a7ef2";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=f0ed4551";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=f0ed4551";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=f0ed4551";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=f0ed4551";
+import * as PT from "./transport.js?v=f0ed4551";
+import { playPanel } from "./play.js?v=f0ed4551";
+import { J106_LAW } from "./gr-j106.js?v=f0ed4551";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=860a7ef2";
-import * as BK from "./backup.js?v=860a7ef2";
-import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=860a7ef2";
-import { USER_KINDS } from "./soundfile.js?v=860a7ef2";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED, is26u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=860a7ef2";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=860a7ef2";
-import * as EX from "./examples.js?v=860a7ef2";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=860a7ef2";
-import { FM6 } from "./fm6.js?v=860a7ef2";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=860a7ef2";
+import * as PG from "./patgrid.js?v=f0ed4551";
+import * as BK from "./backup.js?v=f0ed4551";
+import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=f0ed4551";
+import { USER_KINDS } from "./soundfile.js?v=f0ed4551";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED, is26u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=f0ed4551";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=f0ed4551";
+import * as EX from "./examples.js?v=f0ed4551";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=f0ed4551";
+import { FM6 } from "./fm6.js?v=f0ed4551";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=f0ed4551";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=860a7ef2";
-import * as VZ from "./viz.js?v=860a7ef2";
-import { libWrap } from "./libpanel.js?v=860a7ef2";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=860a7ef2";
-import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=860a7ef2";
-import { Community, NOTES_MAX } from "./community.js?v=860a7ef2";
-import { COMMUNITY } from "./community-config.js?v=860a7ef2";
-import * as GL from "./glo.js?v=860a7ef2";
-import { helpIcon, helpClose } from "./help.js?v=860a7ef2";
-import { DEV_STR } from "./i18n-device.js?v=860a7ef2";
+import { SoundEditor, groupsFor } from "./sound.js?v=f0ed4551";
+import * as VZ from "./viz.js?v=f0ed4551";
+import { libWrap } from "./libpanel.js?v=f0ed4551";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=f0ed4551";
+import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=f0ed4551";
+import { Community, NOTES_MAX } from "./community.js?v=f0ed4551";
+import { COMMUNITY } from "./community-config.js?v=f0ed4551";
+import * as GL from "./glo.js?v=f0ed4551";
+import { helpIcon, helpClose } from "./help.js?v=f0ed4551";
+import { DEV_STR } from "./i18n-device.js?v=f0ed4551";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=860a7ef2";
+import { PED_STR } from "./i18n-pedals.js?v=f0ed4551";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=860a7ef2";
+import { SETLIB_STR } from "./i18n-setlib.js?v=f0ed4551";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=860a7ef2";
-import { ENG26_STR } from "./i18n-eng26.js?v=860a7ef2";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=860a7ef2";
+import { SND_STR } from "./i18n-sounds.js?v=f0ed4551";
+import { ENG26_STR } from "./i18n-eng26.js?v=f0ed4551";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=f0ed4551";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k], ENG26_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
-import { KIT_STR } from "./i18n-kits.js?v=860a7ef2";
-import { kitsPage } from "./kitspage.js?v=860a7ef2";
-import { LANG_STR } from "./i18n-lang.js?v=860a7ef2";
-import { langCard } from "./langcard.js?v=860a7ef2";
+import { KIT_STR } from "./i18n-kits.js?v=f0ed4551";
+import { kitsPage } from "./kitspage.js?v=f0ed4551";
+import { LANG_STR } from "./i18n-lang.js?v=f0ed4551";
+import { langCard } from "./langcard.js?v=f0ed4551";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
 export const EDITOR_VERSION = "0.38.0";
