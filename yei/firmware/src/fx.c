@@ -1501,7 +1501,8 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
             spr_w[k]++;
         else if (!want && spr_w[k])
             spr_w[k]--;
-        T_SPREAD(t) = spr_w[k] > 0u;
+        T_SPREAD(t) = spr_w[k] > 0u || (tr_on[k] && (tr_q8[k][TR_GLD] | tr_q8[k][TR_GRD]));   /* (.. and until the sides'
+                                                         * own gains, a quarter of the way a block, are at 0: QA Y65-01) */
         if (t->p[P_SPRD] > 0)
             spr_v[k] = (uint8_t)t->p[P_SPRD];            /* (the knob at 0: from where it was) */
     }
