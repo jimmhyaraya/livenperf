@@ -258,7 +258,7 @@ static int kits(void)
         events_block(CTL);
         mix_block(kbuf, CTL);
         for (i = 0; i < DV_NLANE; i++)
-            live += drum_kit_of(t)[i].v.live;
+            live += drum_kit_of(t)[i].b.v.live;
         ok &= live == 8u;
         trk_all_off(t);
     }

@@ -76,7 +76,7 @@ static uint32_t kick_pattern(void)
         dv_param_t p;
         int32_t y[CTL], m[CTL], pk = 1;
         dv_default(&p, type);
-        dv_setup(&c, &p);
+        dv_setup(&c, &p, 256);
         dv_init(&v, c.type);
         memset(&mb, 0, sizeof mb);
         dv_metal_tune(&mb, &c);
