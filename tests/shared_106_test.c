@@ -327,7 +327,7 @@ int main(void)
         up_defs(ENGI_DCO, p);
         for (k = 0; k < 8u; k++)
             p[P_E0 + k] = ENG_DCO.presets[i].e[k];
-        p[P_X0] = (int16_t)(i * 8u), p[P_X1] = (int16_t)(i & 1u);
+        p[P_X0] = (int16_t)(i * 8u & 127u), p[P_X1] = (int16_t)(i & 1u);
         up_pack(&c, ENGI_DCO, "T", p, 0);
         up_cvalues(&c, q);
         CHK(!memcmp(p, q, sizeof p), "stored and loaded, preset %u", i);

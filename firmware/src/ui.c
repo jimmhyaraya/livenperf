@@ -795,10 +795,10 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_FX, ENGI_NOISE, "HISS"}, {BK_FX, ENGI_NOISE, "RISER"}, {BK_FX, ENGI_NOISE, "NZ SNARE"},
     {BK_FX, ENGI_NOISE, "BITCRUSH"}, {BK_FX, ENGI_NOISE, "RADIO"}, {BK_FX, ENGI_CHIP, "CHIP NOISE"},
     /* (LIVEnPERF 1.1: the classic engines) */
-    {BK_BASS, ENGI_LADDER, "THICK BASS"}, {BK_LEAD, ENGI_LADDER, "FIFTH LEAD"}, {BK_PAD, ENGI_LADDER, "HOLLOW PAD"},
+    {BK_BASS, ENGI_LADDER, "THICK BASS"}, {BK_LEAD, ENGI_LADDER, "FIFTH LEAD"}, {BK_GONE, ENGI_LADDER, "FAT STAB"},
     {BK_LEAD, ENGI_POLYMOD, "SYNC SWEEP"}, {BK_STAB, ENGI_POLYMOD, "POLY BRASS"},
     {BK_KEYS, ENGI_POLYMOD, "BELL MOD"}, {BK_PAD, ENGI_POLYMOD, "CHOIR PAD"}, {BK_PAD, ENGI_DCO, "PULSE HAZE"},
-    {BK_BASS, ENGI_DCO, "NASAL BASS"}, {BK_PAD, ENGI_DCO, "PALE AIR"}, {BK_STAB, ENGI_DCO, "HARD STAB"},
+    {BK_BASS, ENGI_DCO, "NASAL BASS"}, {BK_GONE, ENGI_DCO, "PULSE HAZE"}, {BK_STAB, ENGI_DCO, "HARD STAB"},
     {BK_KEYS, ENGI_DCO, "REED KEYS"}, {BK_BASS, ENGI_ACID, "ACID LINE"}, {BK_BASS, ENGI_ACID, "ACID SQR"},
     {BK_BASS, ENGI_ACID, "SQUELCH"}, {BK_PAD, ENGI_STRINGS, "STR MACH"}, {BK_PAD, ENGI_STRINGS, "BIG STRING"},
     {BK_PAD, ENGI_STRINGS, "VIOLINS 8"}, {BK_PAD, ENGI_STRINGS, "CELLO BASS"}, {BK_KEYS, ENGI_TINE, "STAGE EP"},
@@ -824,8 +824,8 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_LADDER, "SWEEP PAD"}, {BK_STAB, ENGI_LADDER, "FAT STAB"}, {BK_PAD, ENGI_POLYMOD, "POLY PAD"},
     {BK_PAD, ENGI_POLYMOD, "PWM STRING"}, {BK_PAD, ENGI_POLYMOD, "BELL HAZE"}, {BK_STAB, ENGI_POLYMOD, "SYNC BRASS"},
     {BK_BASS, ENGI_POLYMOD, "GROWL BASS"}, {BK_KEYS, ENGI_POLYMOD, "SNAP KEYS"},
-    {BK_LEAD, ENGI_POLYMOD, "SWEEP LEAD"}, {BK_PAD, ENGI_DCO, "SLOW DAWN"}, {BK_PAD, ENGI_DCO, "LOW MIST"},
-    {BK_PLUCK, ENGI_DCO, "RAIN PLUCK"}, {BK_LEAD, ENGI_DCO, "SONG LEAD"}, {BK_PLUCK, ENGI_DCO, "DRY PLUCK"},
+    {BK_LEAD, ENGI_POLYMOD, "SWEEP LEAD"}, {BK_GONE, ENGI_DCO, "PULSE HAZE"}, {BK_PAD, ENGI_DCO, "LOW MIST"},
+    {BK_GONE, ENGI_DCO, "HARD STAB"}, {BK_LEAD, ENGI_DCO, "SONG LEAD"}, {BK_PLUCK, ENGI_DCO, "DRY PLUCK"},
     {BK_GONE, ENGI_DCO, "NASAL BASS"}, {BK_BASS, ENGI_ACID, "ACID DEEP"}, {BK_BASS, ENGI_ACID, "ACID HARD"},
     {BK_BASS, ENGI_ACID, "ACID SOFT"}, {BK_LEAD, ENGI_ACID, "ACID LEAD"}, {BK_BASS, ENGI_ACID, "RUBBER SQR"},
     {BK_BASS, ENGI_ACID, "DUB ACID"}, {BK_PLUCK, ENGI_ACID, "ACID PLUCK"}, {BK_BASS, ENGI_ACID, "TECHNO BAS"},
@@ -866,8 +866,8 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_LEAD, ENGI_REED, "FOLK HARP"}, {BK_LEAD, ENGI_REED, "CLARINET"}, {BK_BASS, ENGI_REED, "BASSOON"},
     {BK_KEYS, ENGI_REED, "SHAKE ACC"}, {BK_ORGAN, ENGI_REED, "REED ORGAN"}, {BK_INIT, ENGI_REED, "INIT"},
     {BK_STAB, ENGI_BLADE, "DUAL BRASS"}, {BK_PAD, ENGI_BLADE, "DARK SWEEP"}, {BK_PAD, ENGI_BLADE, "BRASS RISE"},
-    {BK_PAD, ENGI_BLADE, "DUAL STRNG"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"}, {BK_PAD, ENGI_BLADE, "GLASS PAD"},
-    {BK_LEAD, ENGI_BLADE, "TOUCH LEAD"}, {BK_PAD, ENGI_BLADE, "PWM ENS"}, {BK_INIT, ENGI_BLADE, "INIT"},
+    {BK_PAD, ENGI_BLADE, "DUAL STRNG"}, {BK_GONE, ENGI_BLADE, "DUAL BRASS"}, {BK_PAD, ENGI_BLADE, "GLASS PAD"},
+    {BK_LEAD, ENGI_BLADE, "TOUCH LEAD"}, {BK_GONE, ENGI_BLADE, "DUAL BRASS"}, {BK_INIT, ENGI_BLADE, "INIT"},
     /* (2.6) J-B3's and J-FISA's from the J Edition */
     {BK_ORGAN, 7, "FULL ORGAN"}, {BK_ORGAN, 7, "SOFT FLUTE"}, {BK_ORGAN, 7, "SLOW PERC"}, {BK_BASS, 7, "ORGAN BASS"},
     {BK_ORGAN, 7, "GRIT ORGAN"},
@@ -927,7 +927,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     /* (2.6) Jim's list of 104 */
     {BK_BASS, ENGI_POLYMOD, "QUACK BASS"}, {BK_STAB, ENGI_POLYMOD, "WAH CHORD"}, {BK_ORGAN, ENGI_DCO, "PIPE TONE"},
     {BK_BASS, ENGI_BLADE, "FILM BASS"}, {BK_PAD, ENGI_BLADE, "AIR CHOIR"},
-    {BK_PLUCK, ENGI_LADDER, "TINE BELL"}, {BK_KEYS, ENGI_DCO, "WOOD KEYS"},   /* (their places give a bass, as 2.5 had there) */
+    {BK_PLUCK, ENGI_LADDER, "TINE BELL"}, {BK_KEYS, ENGI_DCO, "WOOD KEYS"},   /* (their places give a sound */
+    {BK_PAD, ENGI_LADDER, "HOLLOW PAD"}, {BK_PAD, ENGI_DCO, "PALE AIR"}, {BK_PAD, ENGI_DCO, "SLOW DAWN"},   /* of 2.5's kind there) */
+    {BK_PLUCK, ENGI_DCO, "RAIN PLUCK"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"}, {BK_PAD, ENGI_BLADE, "PWM ENS"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */
@@ -970,8 +972,8 @@ UI_SMALL static uint32_t base_pos(uint32_t *total)            /* list index of t
     uint32_t i, cur = 0;
     if (!bank_ready)
         bank_resolve();
-    for (i = bank_n; i--;)                               /* (2.6) one not listed (two basses of 2.5's, kept for the */
-        if (BANK[bank_list[i]].e == TSEL->eng_req)       /* banks that have them: J-MINI 6, J-106 11): its engine's first */
+    for (i = bank_n; i--;)                               /* (2.6) one not listed (eight sounds of 2.5's, kept for */
+        if (BANK[bank_list[i]].e == TSEL->eng_req)       /* the banks that have them): its engine's first */
             cur = i;
     for (i = 0; i < bank_n; i++)
         if (BANK[bank_list[i]].e == TSEL->eng_req && bank_pi[bank_list[i]] == TSEL->preset)

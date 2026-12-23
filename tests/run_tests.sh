@@ -236,6 +236,8 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/lnp_dly_test" tests/lnp_dly_test.
 run "LIVEnPERF 1.4.3: the delay's time changed (the BPM 131 -> 141, TIME): faded, no jump in the echoes" "$OUT/lnp_dly_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ramp_test" tests/lnp_ramp_test.c -lm
 run "LIVEnPERF 2.2: no click when a control moves (levels, sends, SPACE, MASTER, MUTE, DUST, FILTER, PUNCH, a scene / bank change)" "$OUT/lnp_ramp_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_tone_test" tests/lnp_tone_test.c -lm
+run "LIVEnPERF 2.6: TONE to the right, no tick after a sound" "$OUT/lnp_tone_test"
 # LIVEnPERF 2.6: J-OBX, the engine shared with the J Edition (shared/engines/je_obx.c)
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_obx_test" tests/shared_obx_test.c -lm
 run "LIVEnPERF 2.6: J-OBX: the J Edition's samples, bounded, no clicks, a USER sound stored whole" "$OUT/shared_obx_test"

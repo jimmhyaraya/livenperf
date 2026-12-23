@@ -892,6 +892,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   JE_TAB_RAM (tab_ram.c), FM6_EXP2 in RAM.
 - (2.6) core.h, ui.c: a factory sound's mono field 2 = UNISON (PRESET_VOICE); J-OBX's UNI LEAD.
 - (2.6) tests/run_tests.sh SHARD / SHARDS: a part of the tests (release.yml, release-check: the packages first, the suite in 4 jobs).
+- (2.6) fx.c mix_part_run: with TONE to the right the track's tail is 160 blocks and fades out over its last 128, the
+  filter's state cleared after it (the high-pass held a fixed value, cut to 0 at the end: a tick after every note).
+  tests/lnp_tone_test.c.
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
