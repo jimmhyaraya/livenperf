@@ -3,7 +3,7 @@
 /* Yei Edition 0.6: the effects' switches and tails (fx.c, je_106_chorus.h), measured on the real mix (the Yei build):
  *   4 the J-106 chorus rings out after the last voice, nothing of it is left for the next note; a synth change, the
  *     FLANGER's feedback too;  8 DRIVE 0 <-> 1 and any jump of it;  9 the delay's line holds a loud chord;
- *   10 INSERT CHORUS / FLANGER coming in over a sounding note;  11 REV TYPE fades the old reverb out;
+ *   10 INSERT CHORUS / FLANGER coming in over a sounding note, their DEPTH turned under it;  11 REV TYPE fades the old reverb out;
  *   12 DLY TYPE fades the echoes out, no block clears the 64 K line;  and the overflows (B): with UBSan.
  * A click: the largest second difference |x[n] - 2 x[n-1] + x[n-2]| of the output around the change against the sound's
  * own (the larger of the settled stretches before and after it). VERBOSE=1: every case; BENCH=1: host ns a block.
@@ -111,6 +111,7 @@ static const struct { const char *n; uint32_t e; uint8_t pi[3], note; } SY[] = {
 #define NSY (sizeof SY / sizeof SY[0])
 
 /* a held note on synth s, param id a -> b: the worst ratio of the event's d2 to the sound's own over the presets */
+static int jump_ty;                                                 /* the INSERT under a turn of its own knobs */
 static double jump(uint32_t s, uint32_t id, int a, int b, int32_t *ev, int32_t *own, uint32_t *wp)
 {
     double w = 0;
@@ -122,6 +123,7 @@ static double jump(uint32_t s, uint32_t id, int a, int b, int32_t *ev, int32_t *
         trk[0].p[P_SUS] = 127;
         if (id != P_DIST) {
             trk[0].p[P_IA] = 40, trk[0].p[P_IB] = 96, trk[0].p[P_IC] = 64, trk[0].p[P_IMIX] = 127;
+            trk[0].p[P_ITYPE] = (int16_t)jump_ty;
         }
         trk[0].p[id] = (int16_t)a;
         trk_note_on(&trk[0], SY[s].note, 110);
@@ -734,6 +736,11 @@ int main(void)
     jumps("10 INSERT FLANG -> CHOR", P_ITYPE, IT_FLANGER, IT_CHORUS, 1.75);
     jumps("10 INSERT PHASR -> FLANG", P_ITYPE, IT_PHASER, IT_FLANGER, 1.75);
     jumps("10 INSERT CHOR -> OFF", P_ITYPE, IT_CHORUS, 0, 1.75);
+    for (jump_ty = IT_FLANGER; jump_ty <= IT_CHORUS; jump_ty++) {   /* (the read point moved at once: a click a detent) */
+        jumps(jump_ty == IT_FLANGER ? "10 FLANG DEPTH 96 -> 93" : "10 CHOR DEPTH 96 -> 93", P_IB, 96, 93, 1.75);
+        jumps(jump_ty == IT_FLANGER ? "10 FLANG DEPTH 20 -> 120" : "10 CHOR DEPTH 20 -> 120", P_IB, 20, 120, 1.75);
+    }
+    jump_ty = 0;
     t_all();
     t_reverb();
     t_dlytype();

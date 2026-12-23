@@ -978,6 +978,7 @@ typedef struct {
     uint16_t fill;                      /* .. samples to write before it is heard (a start on a sounding part) */
     int16_t v[3];                       /* A B C as it plays them: a type fading out keeps its own (Yei 0.6) */
     uint32_t ph;                        /* the sweep's phase */
+    int32_t dep;                        /* FLANG / CHOR: DEPTH now, Q12: it glides to v[1] */
     /* from here on: the sound it holds (part_rest) */
     int32_t hp, lp1, lp2, dc, hold;     /* low cut (Q8), the two low-passes, DC blocker (Q8), CRUSH's held sample */
     int32_t px[PH_ST], py[PH_ST], fb;   /* PHASR: each stage's last input and output, the fed back */
@@ -1084,11 +1085,15 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, int32_t *b, uint32_t n
     }
     {
         int32_t chorus = s->type == IT_CHORUS, fbk = c * (chorus ? 103 : 219);   /* 0 .. 0.4 / 0 .. 0.85, Q15 */
-        uint32_t dq = dep * 516u;                       /* DEPTH, Q16 */
+        int32_t dt = (int32_t)(dep << 12);
         for (i = 0; i < n; i++, s->ph += inc) {
             int32_t x = b[i], r0, r1, v, fr;
             uint32_t d;                                 /* the delay, Q16 samples */
             int32_t xl = x >> 2;
+            if (s->dep != dt) {                         /* DEPTH turned under a note (0.6.6): ~12 ms, a step of it moved the */
+                int32_t e = dt - s->dep;                /* read point at once, up to 209 samples: a click per detent */
+                s->dep += (e >> 9) + (e > 0 ? (e & 511) != 0 : 0);   /* (at least 1, so it arrives) */
+            }
             if (s->fill) {                              /* filling the line: 128 samples of ramp, still dry */
                 s->fill--;
                 fr = (int32_t)(IL_LEN - s->fill);
@@ -1097,8 +1102,9 @@ static __attribute__((noinline)) void ins_swept(ins_t *s, int32_t *b, uint32_t n
                 s->w += clamp(tw - s->w, -SL_SLOPE, SL_SLOPE);
             }
             if (chorus) {
-                d = (uint32_t)((140 << 16) + ((osc_sine(s->ph) * (int32_t)dep * 50) >> 5));   /* 3.2 +- 2.3 ms */
+                d = (uint32_t)((140 << 16) + ((osc_sine(s->ph) * (s->dep >> 8) * 25) >> 8));   /* 3.2 +- 2.3 ms */
             } else {
+                uint32_t dq = ((uint32_t)s->dep * 516u) >> 12;   /* DEPTH, Q16 */
                 uint32_t tr = pf_tri(s->ph), sw = (tr * tr) >> 16;   /* longer near the short end (perform.c) */
                 d = (11u << 16) + 209u * (((sw >> 1) * dq) >> 15);  /* 0.25 .. 5 ms */
             }
@@ -1147,6 +1153,8 @@ static __attribute__((noinline)) void track_insert(track_t *t, int32_t *b, uint3
         s->v[1] = t->p[P_IB];
         s->v[2] = t->p[P_IC];
     }
+    if (!s->w || !tr_on[(uint32_t)(t - trk) % NTRK])
+        s->dep = clamp(s->v[1], 0, 127) << 12;          /* not heard yet: no glide */
     if (s->type >= IT_PHASER)
         ins_swept(s, b, n, tw);
     else
