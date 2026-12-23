@@ -965,6 +965,9 @@ UI_SMALL static uint32_t base_pos(uint32_t *total)            /* list index of t
     uint32_t i, cur = 0;
     if (!bank_ready)
         bank_resolve();
+    for (i = bank_n; i--;)                               /* (2.6) one not listed (three basses of 2.5's, kept for the */
+        if (BANK[bank_list[i]].e == TSEL->eng_req)       /* banks that have them: J-MINI 6, J-106 11, J-CZ1 8): its engine's first */
+            cur = i;
     for (i = 0; i < bank_n; i++)
         if (BANK[bank_list[i]].e == TSEL->eng_req && bank_pi[bank_list[i]] == TSEL->preset)
             cur = i;
