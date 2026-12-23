@@ -55,6 +55,15 @@ static void yf_new(track_t *t)
         yei_put(t, P_E4, 0);
     yei_put(t, PRO_PMDST, d | 8);
 }
+/* B's KEYBOARD switch (je_pro.c: PRO_FRQA's bit 6, the other way in LO FREQ, so a sound of before is as it was) */
+static int yf_bkbd(const track_t *t) { return (t->p[P_E1] & 3) == 3 ? (t->p[PRO_FRQA] & 64) != 0 : !(t->p[PRO_FRQA] & 64); }
+/* LO FREQ by B's lit wave and B in the mixer (PRO_LOWAVE): from the first press of LO FREQ, B's KEYBOARD or one of
+ * B's waves; a sound saved before keeps the triangle until then */
+static void yf_lomark(track_t *t)
+{
+    if (t->p[PRO_CUTP] == 127)
+        yei_put(t, PRO_CUTP, 0);
+}
 /* the waves lit: A's bit 0 SAW, 1 PULSE; B's bit 0 SAW, 1 TRI, 2 PULSE (LO FREQ apart) */
 static uint32_t yf_wa(const track_t *t)
 {
@@ -95,7 +104,7 @@ enum { YF_PMF, YF_PMP, YF_PMV, YF_LSAW, YF_LTRI, YF_LSQR, YF_WFA, YF_WFB, YF_WPA
 #define YF_ORDER_1 YF_PMF, YF_PMP, YF_PMV, YF_NONE, YF_NONE, YF_LSAW, YF_LTRI, YF_LSQR, \
                    YF_WFA, YF_WFB, YF_WPA, YF_WPB, YF_WFLT, YF_NONE, YF_NONE
 #define YF_ORDER_2 YF_ASAW, YF_APLS, YF_SYNC, YF_NONE, YF_NONE, YF_NONE, YF_NONE, YF_FKBD, \
-                   YF_BSAW, YF_BTRI, YF_BPLS, YF_LO, YF_NONE, YF_UNI, YF_REL   /* (YF_BKBD in the free one, when the engine has it) */
+                   YF_BSAW, YF_BTRI, YF_BPLS, YF_LO, YF_BKBD, YF_UNI, YF_REL
 static const uint8_t YF_AT[31] = {YF_ORDER_1, YF_NONE, YF_ORDER_2};
 /* (Jim, 23-Dec: on / off only, off dark, on the synth's colour, every pad the same) */
 #define YF_C_PM YF_PA
@@ -125,7 +134,7 @@ static const uint8_t YF_AT[31] = {YF_ORDER_1, YF_NONE, YF_ORDER_2};
 #define YF_D_YF_UNI {"UNISON", YF_C_GEN, "UNI"}
 #define YF_D_YF_REL {"RELEASE", YF_C_GEN, "REL"}
 #define YF_D_YF_FKBD {"FLT KBD", YF_C_GEN, "KBD"}
-#define YF_D_YF_BKBD {"B KEYBOARD", YF_C_B, "KBD"}
+#define YF_D_YF_BKBD {"B KBD", YF_C_B, "KBD"}
 #define YF_D_YF_NONE YEI_PAD_FREE
 #define YF_P(f) YF_D_##f
 
@@ -214,12 +223,22 @@ static void yfive_press(int p)
     case YF_BSAW: case YF_BTRI: case YF_BPLS:   /* B's waves: so */
         w = yf_wb(t) ^ (1u << (f - YF_BSAW));
         yf_set_wb(t, w, (t->p[P_E1] & 3) == 3);
+        yf_lomark(t);
         on = (int)(w >> (f - YF_BSAW) & 1u);
         break;
     case YF_LO:                                 /* LO FREQ on / off, B's waves kept */
         w = yf_wb(t);
+        on = yf_bkbd(t);
         yf_set_wb(t, w, (t->p[P_E1] & 3) != 3);
+        yf_lomark(t);
+        if (yf_bkbd(t) != on)                   /* (B's KEYBOARD stays as its pad shows: the bit is the other way in LO FREQ) */
+            yei_put(t, PRO_FRQA, t->p[PRO_FRQA] ^ 64);
         on = (t->p[P_E1] & 3) == 3;
+        break;
+    case YF_BKBD:                               /* B's KEYBOARD switch: off, B at middle C's pitch (in LO FREQ: one rate) */
+        yf_lomark(t);
+        yei_put(t, PRO_FRQA, t->p[PRO_FRQA] ^ 64);
+        on = yf_bkbd(t);
         break;
     default:
         return;
@@ -242,6 +261,7 @@ static int yfive_lit(int p)
     case YF_SYNC: return (t->p[P_E0] & 2) != 0;
     case YF_BSAW: case YF_BTRI: case YF_BPLS: return (int)(yf_wb(t) >> (f - YF_BSAW) & 1u);
     case YF_LO: return (t->p[P_E1] & 3) == 3;
+    case YF_BKBD: return yf_bkbd(t);
     default: return 0;
     }
 }
@@ -280,7 +300,7 @@ static int32_t yf_rel10(const track_t *t, uint32_t id)
 {
     return yf_inv(P5_T_REL, t->p[PM_LAW] >= 2 ? t->p[id] : t->p[id] * 127 / 165);
 }
-static int32_t yf_fa(const track_t *t) { return t->p[P_TRANS] + 12 + t->p[PRO_FRQA]; }
+static int32_t yf_fa(const track_t *t) { return t->p[P_TRANS] + 12 + (t->p[PRO_FRQA] & 63); }   /* (bit 6: B's KEYBOARD) */
 static int32_t yf_fb(const track_t *t) { return t->p[P_TRANS] + 12 + t->p[P_E2]; }
 static int yfive_kshow(const track_t *t, uint32_t id, char *v)
 {
@@ -346,7 +366,7 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
         if (a - base / 12 * 12 <= 48 && (low || b - base / 12 * 12 <= 36))
             base = base / 12 * 12;                      /* (QA Y70-05) TRANS by octaves where both fit: MIDI IN, which has no TRANS, in tune */
         yei_put(t, P_TRANS, base - 12);
-        yei_put(t, PRO_FRQA, clamp(a - base, 0, 48));
+        yei_put(t, PRO_FRQA, (t->p[PRO_FRQA] & 64) | clamp(a - base, 0, 48));
         if (!low)
             yei_put(t, P_E2, clamp(b - base, 0, 36));
         return;
@@ -403,7 +423,7 @@ static void yfive_seq(int which, int held)
 #define YF_PADS(x) YF_PADS_(x)
 /* the sections (with the order above) */
 static const yei_psec_t YF_SEC[] = {{"POLY-MOD", 0, 2}, {"LFO", 5, 7}, {"WHEEL-MOD", 8, 12},
-                                    {"OSC A", 16, 18}, {"FILT", 23, 23}, {"OSC B", 24, 27}, {0}};
+                                    {"OSC A", 16, 18}, {"FILT", 23, 23}, {"OSC B", 24, 28}, {0}};
 static const yei_pad_t YF_PAD2[15] = {YF_PADS(YF_ORDER_2)};
 const yei_panel_t YEI_PFIVE = {
     .tint = {{0xD1EB00, 0xFF8E00}, {0xD1EB00, 0xFFD900, 0xFF8E00}, {0xD1EB00, 0xF0DF00, 0xFFBE00, 0xFF8E00}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */

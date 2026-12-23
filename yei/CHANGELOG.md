@@ -1,6 +1,12 @@
 # Changelog
 
 ## Next (in development)
+- J-PRO: oscillator B in LO FREQ modulates with the wave that is lit (SAW, TRI, PULSE), as the original; before it was always the triangle. Random Arp, Saw Arp and Desc PW Mod change. A sound saved before keeps the triangle until LO FREQ, B's KEYBOARD or one of B's waves is pressed.
+- J-PRO: B's KEYBOARD switch, a pad (PADS 2, OSC B).
+- J-PRO: on the original's programs CUTOFF goes on to 10 (Harpsichord and Oct Sawteeth ask for 10: brighter on the low keys).
+- J-PRO: the original's programs' UNISON plays the lowest key with the voices tuned alike (Uni Glide, Noise Sweep).
+- J-PRO: the MOD page in the panel's order (WHEEL-MOD before GLIDE), SOURCE MIX reads L5 .. 0 .. N5, FILT ENV.
+- A round knob that turns redraws its own cell only.
 
 - The knobs answer at once again (JJ: "as of rubber" with the round knobs): a round knob is drawn from a table, the same pixels at a fraction of the work, and a value no longer waits for the screen.
 

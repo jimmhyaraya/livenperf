@@ -12,6 +12,8 @@ IDS = ["P_E0", "P_E1", "P_E2", "P_E3", "P_E4", "P_E5", "P_E6", "P_E7", "P_ATK", 
        "P_FM1_ATK", "P_FM1_DEC", "P_FM1_SUS", "P_FM1_REL", "P_FM2_DEC", "P_FM2_SUS", "P_FM2_REL", "P_ED_FX", "P_FM3_DEC",
        "P_FM3_ATK", "P_FM4_REL", "P_FM4_DEC", "P_FM3_REL", "P_FM4_ATK", "P_LWAVE", "P_LRATE", "P_LD_SHP", "P_LD_PIT",
        "P_LD_FLT", "P_FM4_LEVEL", "P_FM3_SUS", "P_FM4_SUS", "P_VOICE", "P_PRIO", "P_DETUNE", "P_GLIDE", "P_TRANS", "P_LEVEL", "P_FM1_LEVEL"]
+# B's KEYBOARD switch (je_pro.c: PRO_FRQA's bit 6; the table has no column for it): the programs with LO FREQ and KEYBOARD on
+KBD_B_LO = {"Desc PW Mod"}
 cl = lambda v, a=0, b=127: int(max(a, min(b, round(v))))
 # The original's time knobs: 3.2 times a mark (its service manual: 24.3K and 0.039 uF; "about 1 s" at 6, "more than
 # 20 s" at 10). Measured on the original's own programs, a note at a time, in two recordings (a rev. 2 and a rev. 3):
@@ -80,7 +82,7 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
              P_FM1_ATK=fatk(r["F A"]), P_FM1_DEC=rel(r["F D"]), P_FM1_SUS=cl(r["F S"] * 12.7), P_FM1_REL=rel(r["F R"]),
              P_FM2_DEC=2 if r["F KBD"] else 1, P_FM2_SUS=cl(r["MIX A"] * 12.7), P_FM2_REL=cl(r["NOISE"] * 12.7),
              P_ED_FX=cl(pw(r["A PW"]), -64, 63), P_FM3_DEC=cl(64 + pw(r["B PW"]), 1, 127), P_FM3_ATK=more,
-             P_FM4_REL=cl(r["B FINE"] * 12.7), P_FM4_DEC=cl(a - base, 0, 48), P_FM3_REL=pmd,
+             P_FM4_REL=cl(r["B FINE"] * 12.7), P_FM4_DEC=cl(a - base, 0, 48) | (64 if n in KBD_B_LO else 0), P_FM3_REL=pmd,
              P_FM4_ATK=cl(r["PM OSC B"] * 12.7),
              P_LWAVE=2 if r["LFO SAW"] else 3 if r["LFO SQ"] else 1,   # (N_LWAVE: 1 TRI, 2 SAW, 3 SQUARE)
              P_FM3_SUS=48 | (1 if r["LFO SAW"] else 0) | (2 if r["LFO TRI"] else 0) | (4 if r["LFO SQ"] else 0)

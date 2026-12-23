@@ -56,6 +56,10 @@
                                         * original's 8.6 .. 10 with the filter's KEYBOARD on: heard on the low keys) */
 #define PRO_CUTX(p) 0
 #endif
+#ifndef PRO_LOWAVE                      /* optional: 0 = a sound stored before LO FREQ took B's lit wave and its place in the
+                                        * mixer: the triangle alone, out of the mixer, as it was saved */
+#define PRO_LOWAVE(p) 1
+#endif
 #ifndef PRO_WAS
 #define PRO_WAS(t, id) ((t)->p[id])
 #endif
@@ -328,7 +332,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     pro_coef_t q;
 #ifdef PRO_MORE
 #define PRO_PWBV(p) ((p)[PRO_PWB] ? (p)[PRO_PWB] - 64 : 0)   /* 1 .. 127 around 64; 0, what every store had: the middle */
-    uint32_t more = (uint32_t)p[PRO_WMORE], both = more & 1u, lw = (more >> 1) & 7u;
+    uint32_t more = (uint32_t)p[PRO_WMORE], both = more & 1u, lw = low && !PRO_LOWAVE(p) ? 0u : (more >> 1) & 7u;
     /* B's wave: its own; in LO FREQ the ones lit (the triangle if none is, as LO FREQ always was), the first of them here
      * and the others added as above */
     uint32_t we = !low ? wb : !lw || lw & 2u ? 1u : lw & 1u ? 0u : 2u, xb = lw & ~(we == 0u ? 1u : we == 1u ? 2u : 4u);
@@ -336,7 +340,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     int32_t acut = 127 - clamp(p[PRO_MIXA], 0, 127), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
     static uint32_t rng = 22222u;
     uint32_t pmn = (uint32_t)p[PRO_PMDST], pmd = pmn & 7u;   /* (pmn: POLY MOD as the original's, with no destination too) */
-    uint32_t kbd = (uint32_t)p[PRO_FRQA] & 64u, lmx = low && pmn;   /* (B's KEYBOARD the other way; LO FREQ's B in the mixer) */
+    uint32_t kbd = (uint32_t)p[PRO_FRQA] & 64u, lmx = low && pmn && PRO_LOWAVE(p);   /* (B's KEYBOARD the other way; LO FREQ's B in the mixer) */
     int32_t la = more & 96u && !(more & 32u) ? PRO_LFO16 : 0, lb = more & 96u && !(more & 64u) ? PRO_LFO16 : 0;
     int32_t ab = pmn ? clamp(p[PRO_PMB], 0, 127) : amt, ab0 = pmn ? ab : am0;
     int32_t fa = clamp(p[PRO_FRQA] & 63, 0, 48) * 16;        /* A above the key, semitones (the original's FREQUENCY of A) */

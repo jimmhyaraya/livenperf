@@ -68,7 +68,7 @@ static uint32_t hsh(track_t *t, uint32_t n)
 static track_t *lo(int wmore, int pmdst, int tun, int mixb)
 {
     track_t *t = plain(1);
-    t->p[P_E1] = 3, t->p[P_E2] = tun, t->p[P_E3] = mixb, t->p[P_FM3_ATK] = wmore, t->p[P_FM3_REL] = pmdst, t->p[P_FM4_ATK] = 100, t->p[P_E4] = 100;
+    t->p[P_E1] = 3, t->p[PRO_CUTP] = 0 /* (PRO_LOWAVE: the mark of LO FREQ by its wave) */, t->p[P_E2] = tun, t->p[P_E3] = mixb, t->p[P_FM3_ATK] = wmore, t->p[P_FM3_REL] = pmdst, t->p[P_FM4_ATK] = 100, t->p[P_E4] = 100;
     return t;
 }
 int main(void)
