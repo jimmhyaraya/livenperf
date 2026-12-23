@@ -77,13 +77,13 @@ UI_SMALL static int lnp_put_hdr(uint32_t k)
 UI_SMALL static void lnp_snd_user(lnp_snd_t *d, uint32_t u)
 {
     const up_crec_t *r = up_crec(u);
-    int16_t v[P_COUNT];
+    int16_t v[P_NALL];
     char nm[16];
     uint32_t j;
     up_cvalues(r, v);
     up_name(u, nm);
     memset(d, 0, sizeof *d);
-    d->kind = LNP_SND_PART, d->engine = r->engine;
+    d->kind = LNP_SND_PART, d->engine = (uint8_t)up_eng(r);
     lnp_su_set(d, u + 1u);
     for (j = 0; j < 8u && nm[j]; j++)
         d->name[j] = nm[j];
@@ -185,6 +185,7 @@ UI_SMALL static int lnp_snd_is(const track_t *t, const lnp_song_t *s, uint32_t n
     if (d->user)                                         /* (an erased slot: the preset's name) */
         return u == lnp_su(d) - 1u;
     e = d->engine, p = d->preset;
+    lnp_fac_live(&e, &p);
     return u >= UP_SLOTS && t->eng_req == e && t->preset == p;
 }
 UI_SMALL static uint32_t lnp_pv_place(const track_t *t)
@@ -1220,15 +1221,15 @@ UI_SMALL static void lnp_graph_song(void) /* the song loaded, large */
  * reached the next column, "POLYMODPUT IN", or were cut, "SUPERSA"); the whole name stays in the notice and the rows */
 UI_SMALL static const char *lnp_eng_col(const char *n)
 {
-    return str_eq(n, "POLYMOD") ? "POLYMD" : str_eq(n, "STRINGS") ? "STRNGS" : str_eq(n, "SUPERSAW") ? "SUPSAW" : n;
+    return str_eq(n, "STRINGS") ? "STRNGS" : str_eq(n, "SUPERSAW") ? "SUPSAW" : n;
 }
 UI_SMALL static const char *lnp_vel_name(uint32_t e) { return e >= NENGINES ? "DRUMS" : N_ENGNAME[e % NENGINES]; }
 UI_SMALL static void lnp_vel_step(int32_t s)            /* KNOB 4: the next engine (not a retired one), then DRUMS */
 {
+    uint32_t i = vel_ed < NENGINES ? eng_ord(vel_ed) : NORDER;   /* (2.6: engines.c ENG_ORDER, then DRUMS, round) */
     for (; s; s += s < 0 ? 1 : -1)
-        do
-            vel_ed = (uint8_t)(((int32_t)vel_ed + (s < 0 ? -1 : 1) + (int32_t)VEL_NE) % (int32_t)VEL_NE);
-        while (vel_ed < NENGINES && ENG_HIDDEN(vel_ed));
+        i = eng_ord_next(i >= NORDER && s > 0 ? -1 : (int32_t)i, s < 0 ? -1 : 1);
+    vel_ed = i < NORDER ? ENG_ORDER[i] : (uint8_t)VEL_DRUMS;
     ui.force = 1;
 }
 UI_SMALL static void lnp_vel_poll(void)                 /* (lnp_poll) the page opens on the selected track's engine */
@@ -1350,7 +1351,10 @@ UI_SMALL static void lnp_cols_grv(void)    /* (2.3) KNOB 1 the bank's drums (OFF
     } else {
         draw_column(1, "", "", "", C_DIM, -1, ICON_AUTO);
     }
-    lnp_act_cols(2);
+    lnp_pct1(val, song.g[G_DRLVL]);                      /* (2.6, UX: SEQ and KNOB 3, the drums' LEVEL, KIT's and MIX's:
+                                                          * with the bank, SAVE held) */
+    draw_column(2, "LEVEL", val, "%", VAL(2u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
+    lnp_act_cols(3);
     return;
 }
 UI_SMALL static void lnp_cols_pat(void)
@@ -1853,7 +1857,7 @@ static const lnp_acts_t LNP_ACTS[] = {
     {GR_LSND, 0, 6, {LA(LA_ENTER, 0), LA(LA_TO, 1), LA(LA_STORE, 5), LA(LA_CLEAR, 3), LA(LA_INIT, 6), LA(LA_ENTRY, 4)}},
                                                          /* (1.1, Jim: ENTRY, the sound's NOW or BAR) */
     {GR_LSCN2, 0, 2, {LA(LA_ENTER, 0), LA(LA_ERASE, 3)}},
-    {GR_LGRV, 4, 3, {LA(LA_NONE, 0), LA(LA_SAVE, 2), LA(LA_CLEAR, 3)}},   /* (2.3, UX D5: no ENTER, no LOAD; none
+    {GR_LGRV, 0, 3, {LA(LA_NONE, 0), LA(LA_SAVE, 2), LA(LA_CLEAR, 3)}},   /* (2.3, UX D5: no ENTER, no LOAD; none
                                                          * first: SAVE tapped says HOLD SAVE TO SAVE) */
     {GR_LPAT, 0, 2, {LA(LA_UNDO, 4), LA(LA_CLEAR, 5)}},
     {GR_LPBK, 0, 1, {LA(LA_DEL, 5)}},
@@ -1902,12 +1906,11 @@ static void lnp_bun_tried(void);
 UI_SMALL static int lnp_ldst_txt(char *v);
 UI_SMALL static void lnp_new_step(int32_t s)            /* (1.1) NEW SOUND's engine (1.4: KNOB 1 on its screen) */
 {
-    uint32_t e = lnp_new_eng();
+    uint32_t i = eng_ord(lnp_new_eng());             /* (2.6: engines.c ENG_ORDER, round) */
     for (; s; s += s < 0 ? 1 : -1)
-        do
-            e = (e + (s > 0 ? 1u : NENGINES - 1u)) % NENGINES;
-        while (ENG_HIDDEN(e));
-    lnp_new_e = (uint8_t)e;
+        if ((i = eng_ord_next((int32_t)i, s < 0 ? -1 : 1)) >= NORDER)
+            i = eng_ord_next(s < 0 ? (int32_t)NORDER : -1, s < 0 ? -1 : 1);
+    lnp_new_e = ENG_ORDER[i];
 }
 UI_SMALL static void lnp_u_new(uint32_t k, uint32_t e)  /* (1.1) NEW SOUND in slot k: engine e's INIT, then EDIT */
 {
@@ -2032,7 +2035,7 @@ UI_SMALL static uint32_t lnp_bsid(uint32_t v)            /* row v's sound: 0x800
 }
 UI_SMALL static uint32_t lnp_beng(uint32_t s)
 {
-    return s & 0x8000u ? up_crec(s & 0x7FFFu)->engine : BANK[bank_list[s % NBANK]].e;
+    return s & 0x8000u ? up_eng(up_crec(s & 0x7FFFu)) : BANK[bank_list[s % NBANK]].e;
 }
 UI_SMALL static int lnp_bok(uint32_t v)                  /* row v shown (TYPE, ENGINE) */
 {
@@ -2184,7 +2187,7 @@ static struct {
     uint8_t dirty;                                       /* (2.5, QA Web S-8) the bank's sounds were unsaved then */
     uint16_t user;
     int8_t fav;
-    int16_t p[P_COUNT];
+    int16_t p[P_NALL];
 } lnp_bun;
 UI_SMALL static void lnp_bun_take(void)
 {
@@ -2547,12 +2550,25 @@ UI_SMALL static void lnp_brw_knob(uint32_t k, int32_t s)  /* (lnp_ui.c lnp_on_kn
             i = (uint32_t)j;
         }
         lnp_btype = ORD[i];
+        if (lnp_lib_eng && lnp_bnext(-1, 1) >= LNP_BN)
+            lnp_lib_eng = 0;                             /* (2.6, UX: that engine has none of this type: every engine) */
         lnp_bfix(1);
-    } else if (k == 2u && s) {                           /* the engine: ALL, ANALOG .. (not a retired one, 1.1) */
-        for (; s; s -= d)
-            do
-                lnp_lib_eng = (uint8_t)(((int32_t)lnp_lib_eng + d + NENGINES + 1) % (NENGINES + 1));
-            while (lnp_lib_eng && ENG_HIDDEN(lnp_lib_eng - 1u));
+    } else if (k == 2u && s) {                           /* the engine: ALL, then ENG_ORDER's with a row of this TYPE; two */
+        int32_t i = lnp_lib_eng ? (int32_t)eng_ord(lnp_lib_eng - 1u) : -1, j = i;   /* ends, no wrap (2.6, UX) */
+        for (; s && i + d >= -1; s -= d) {
+            uint8_t was = lnp_lib_eng;
+            do {
+                j = i + d < 0 ? -1 : (int32_t)eng_ord_next(i, d);
+                if (j >= (int32_t)NORDER && d < 0)
+                    j = -1;
+                i = j;
+                lnp_lib_eng = j < 0 || j >= (int32_t)NORDER ? 0u : (uint8_t)(ENG_ORDER[j] + 1u);
+            } while (lnp_lib_eng && lnp_bnext(-1, 1) >= LNP_BN);
+            if (j >= (int32_t)NORDER) {                  /* (none after it) */
+                lnp_lib_eng = was;
+                break;
+            }
+        }
         lnp_bfix(1);
     }
     ui.force = 1;
@@ -3064,6 +3080,11 @@ UI_SMALL static void lnp_knob_grv(uint32_t slot, int32_t steps) /* (2.3) GROOVE:
         ui.arm = 0;
         return;
     }
+    if (slot == 2u && !lnp_act_run) {                /* (2.6, UX) KNOB 3: the drums' LEVEL (KIT's KNOB 2, MIX's) */
+        song.g[G_DRLVL] = (int16_t)clamp(song.g[G_DRLVL] + accel(EN_K1 + 2u, steps, 127), 0, 127);
+        ui.arm = 0;
+        return;
+    }
     if (steps <= 0)
         return;
     if (lnp_audio_busy() || lnp_show) {              /* (2.3, Auditor B2: STORE, CLEAR write the flash: stopped only,
@@ -3266,7 +3287,7 @@ UI_SMALL static void lnp_pv_hear(uint32_t n)
         lnp_pv.on = 1, lnp_pv.trk = (uint8_t)ti, lnp_pv.cur = lnp_cur, lnp_pv.scn = (uint8_t)lnp_scene;
         if (ti == TRK_DRUM)
             lnp_drlink();
-        for (i = 0; i < P_COUNT; i++)
+        for (i = 0; i < P_NALL; i++)
             lnp_pv.p[i] = t->p[i];
         lnp_pv.eng = t->eng_req, lnp_pv.preset = t->preset, lnp_pv.user = t->user;
         lnp_pv.tsnd = ti == TRK_DRUM ? lnp_drum_snd : lnp_tsnd[ti];
@@ -3496,12 +3517,14 @@ UI_SMALL static uint32_t lnp_pon_rows(void) { return LNP_PON_NPL + 2u; }
 UI_SMALL static uint32_t lnp_pon_same(void)              /* the place that holds the sound heard already, else LNP_NONE */
 {
     const lnp_song_t *s = lnp_song(lnp_cur);
-    uint32_t m, u = TSEL->user;
-    for (m = 0; m < LNP_SNDS; m++)
+    uint32_t m, u = TSEL->user, e, p;
+    for (m = 0; m < LNP_SNDS; m++) {
+        e = s->snd[m].engine, p = s->snd[m].preset;
+        lnp_fac_live(&e, &p);                            /* (2.6: as it is now) */
         if (lnp_snd_kind(s, m) == LNP_SND_PART && (u ? lnp_su(&s->snd[m]) == u
-                                                     : !lnp_su(&s->snd[m]) && s->snd[m].engine == TSEL->eng_req &&
-                                                           s->snd[m].preset == TSEL->preset))
+                                                     : !lnp_su(&s->snd[m]) && e == TSEL->eng_req && p == TSEL->preset))
             return m;
+    }
     return LNP_NONE;
 }
 UI_SMALL static int lnp_pon_taken(uint32_t r)            /* (the VIBE's grid too) place r holds another sound */

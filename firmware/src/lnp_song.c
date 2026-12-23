@@ -624,7 +624,7 @@ UI_SMALL static void lnp_w_sane(lnp_song_t *w)
         if ((su = lnp_su(d)) > UP_SLOTS_ANY) {
             d->kind = LNP_SND_EMPTY;
             w->pref[n] = 0, w->layer[n] = 0;
-        } else if (!su && d->engine >= NENGINES) {
+        } else if (!su && ENG_LACK(d->engine)) {
             d->engine = (uint8_t)ENGI_PHYS, d->preset = (uint8_t)eng_init_pi(ENGI_PHYS);
         }
     }
@@ -739,6 +739,8 @@ UI_SMALL static void lnp_name(uint32_t k, char *b)        /* b holds 13 */
 }
 
 static void lnp_capture(lnp_song_t *s, uint32_t k);
+static uint8_t lnp_mu_said;                      /* (2.6) lnp_put wrote the drums' mute: 1 on, 2 muted */
+static int lnp_on_groove(void);
 static void lnp_pats_commit(uint32_t k);                 /* (0.9, the pattern bank: lnp_parts.c) */
 static char lnp_nm[13];                          /* NAME: the loaded song's name under edit (lnp_nm_sync) */
 static uint8_t lnp_nm_for = LNP_NONE, lnp_nm_pos;
@@ -817,7 +819,14 @@ UI_SMALL static int lnp_put(uint32_t k, int cap)
             lnp_scn[0].snd[0] = lnp_place;               /* (2.0: the chosen sound; 1.4.x plays it on T1) */
             lnp_set_touch();
         }
-        lnp_capture(s, k);
+        {   /* (2.6, UX) the drums muted while playing: not kept with something else saved; on GROOVE it is, and said */
+            const lnp_snd_t *dr = &s->snd[LNP_PL_DRUM];
+            uint32_t om = dr->kind == LNP_SND_DRUM && LNP_SP(dr, P_MUTE);
+            lnp_capture(s, k);
+            lnp_mu_said = (uint8_t)(k == lnp_cur && lnp_on_groove() && om != lnp_drmute ? 1u + lnp_drmute : 0u);
+            if (!lnp_mu_said)
+                lnp_sp_set(&s->snd[LNP_PL_DRUM], P_MUTE, (int32_t)om);
+        }
         if (k == lnp_cur && lnp_nm_for == k) {           /* (the name under edit, not saved yet, with it) */
             lnp_nm_to(s);
             lnp_hdr_t0 = 0;
@@ -931,6 +940,7 @@ static struct { uint32_t magic, cur : 8, scene : 8, show : 1, tries : 1, vol : 1
 #define LNP_RST_VOL 0u
 #endif
 static uint8_t lnp_warm, lnp_resumed;
+static void lnp_play_place(uint32_t place);
 static uint8_t lnp_cur0;                                 /* (2.5) the power-on's bank: nothing to write till another */
 _Static_assert(LNP_SONGS < 32u, "ui.c vol_put: the last bank + 1 in 5 bits");
 static uint32_t lnp_scn_count(void);
@@ -1111,9 +1121,11 @@ UI_SMALL static void lnp_boot(void)
         lnp_stage = 1;
         for (b = 0; !lnp_set.n && b < LNP_SONGS && !lnp_used(b); b++)
             ;
-        if (bank_last && bank_last <= LNP_SONGS && lnp_used(bank_last - 1u))
+        if (bank_last && bank_last <= LNP_SONGS && lnp_used(bank_last - 1u)) {
             lnp_load_now(bank_last - 1u);                /* (2.5, Jim 2026-12-22: the bank played last) */
-        else if (lnp_set.n)
+            if (place_kept < LNP_SNDS)
+                lnp_play_place(place_kept);              /* (2.6: and its preset; one gone: the bank's first, as ever) */
+        } else if (lnp_set.n)
             lnp_load_now(lnp_set.slot[0]);
         else if (b < LNP_SONGS)
             lnp_load_now(b);
@@ -1142,6 +1154,11 @@ UI_SMALL static void lnp_boot(void)
         ui_say("RESUMED", "");
     }
     lnp_cur0 = lnp_cur;
+    place_last = place_kept;                              /* (2.6: SHOW's own first bank: the last one's as it was) */
+    if ((!lnp_show && (!bank_last || bank_last == lnp_cur + 1u)) || place_last >= LNP_SNDS)
+        place_last = lnp_place < LNP_SNDS && !lnp_show ? lnp_place : 0u;   /* (what sounds now: nothing to write) */
+    if (place_kept >= LNP_SNDS)
+        place_kept = place_last;
     lnp_ly_off = lnp_show ? 0xFEu : LNP_LY_REH;
     if (!lnp_show && !lnp_resumed) {                     /* (0.7: the way to the sounds, 2 s at power-on (QA, 16-dic: it hid the foot); never in Show) */
         ui_message(LNP_HINT_ALLP);

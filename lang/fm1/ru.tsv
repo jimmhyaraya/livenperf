@@ -261,7 +261,7 @@ SET IT IN GLO %d/%d	НАСТРОЙКА В {GLO} %1/%2
 CTRL CHANNEL: GLO %d/%d	КАНАЛ CTRL: {GLO} %1/%2
 CALIB: TEACH THE CONTROLS	КАЛИБР: РУЧКИ И КНОПКИ
 KNOB 4, SAVE: CALIB, FACTORY	{KNOB 4}, {SAVE}: КАЛИБР, ЗАВОД
-LIGHTS, AUDIO: NEXT PAGE	ПОДСВ, АУДИО: СЛЕД СТРАНИЦА
+THE REST: HOLD SAVE	ОСТАЛЬНОЕ: ДЕРЖАТЬ {SAVE}
 KNOBS: REMOTE ABS OR REL	РУЧКИ: КОНТР. ABS ИЛИ REL
 TIPS: STAGE'S HINTS	ПОДСК: ПОДСКАЗКИ НА STAGE
 SAVING: GRID, BPM, NAME	СОХР.: GRID, BPM, ИМЯ
@@ -578,3 +578,7 @@ AGAIN: STORE, %d BANKS	ЕЩЁ: СОХР. (БАНКОВ %1)
 AGAIN: STORE, %d BANK	ЕЩЁ: СОХР. (БАНКОВ %1)
 SAVE AGAIN: LEARN	{SAVE} ЕЩЁ: ОБУЧЕНИЕ
 EACH PLAYER (FULL)	КАЖДАЯ ПАРТИЯ (ПОЛН.)
+NOT SAVED: HOLD SAVE	НЕ СОХР.: {SAVE} 1 С
+PRESET: SAVE, HOLD SAVE	ПРЕСЕТ: {SAVE}, {SAVE} 1 С
+IT STARTS DRUMS MUTED	СТАРТ БЕЗ УДАРНЫХ
+IT STARTS DRUMS ON	СТАРТ С УДАРНЫМИ

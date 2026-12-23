@@ -112,7 +112,7 @@ static void vg_go(uint32_t k)
     vm_files_open(k == vg_fp);                     /* (FILES: the core on the page before it) */
 #endif
     if (t != c)
-        lnp_page_walk((int32_t)t - (int32_t)c);
+        lnp_page_step((int32_t)t - (int32_t)c);
     ui.force = 1;
 }
 /* (QA VB-09, VB-10) GLO EXIT, MENU in GLO: out of GLO, as the unit's HOME there (the top: STAGE). GLO itself, tapped

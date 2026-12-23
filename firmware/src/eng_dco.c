@@ -1,173 +1,180 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright (C) 2026 Jimmhy Araya
- * The voice (dco_note_on, dco_render, dco_amp): Copyright (C) 2026 Fabio Lopes Music (FLM Firmware Lab), from Jr-106's
- * eng_juno.c; derived from Ultramaster KR-106 (GPL-3.0), Copyright (C) Karl LaRocca, David Mansfield */
-/* DCO (LIVEnPERF 1.1, Jim 2026-12-11: the classic engines): the early-80s six-voice polysynth's sound. Since after
- * 1.2.3 (Jim 2026-12-13) its voice is Jr-106's (github.com/fabiolopesmusic/Jr-106, eng_juno.c, GPL-3.0-only,
- * Copyright (C) 2026 Fabio Lopes Music; its constants and curves from Ultramaster's KR-106, GPL-3.0, Karl LaRocca and
- * David Mansfield: dco_tables.h), adapted to LIVEnPERF's eight parameters (the same as 1.1's: a stored DCO sound loads
- * as it was), the chorus on the part after its voices (eng_bbd.c bbd_juno, engine_t.post):
- *   PLS   the pulse: 0 off, 1..127 on (+3.4 dB over the saw, as the 106), its width from 50 % to ~6 % (plus SHP)
- *   SAW   the saw's level; SUB the square an octave down and NOIS the noise, through the 106's slider curves
- *   HPF   the 106's four positions: 0 a bass boost (a shelf), 1 flat, 2 ~236 Hz, 3 ~754 Hz
- *   CUT   the VCF's FREQ through the 106's DAC curve (ENV, LFO and the keys added in slider steps, the keys at half
- *         KYBD, as Jr-106's default); RES its resonance, the 106's curve (self-oscillates from ~120)
- *   CHOR  OFF, I, II, I+II
- * The VCF: the KR-106's 4-pole TPT cascade with its feedback solved with no delay, through the BA662's tanh; the VCA:
- * the ADSR through the 106's measured curve (dco_amp); its chorus (juno_chorus.c) as eng_bbd.c bbd_juno, stereo by the part's side channel. Not
- * taken from Jr-106: the Juno-60 mode, GATE, the KYBD slider, its fx.c chorus and its changes to voice.c
- * (m->cutoff here is LIVEnPERF's, also in slider steps).
- * Voice state (Jr-106's): s[0] s[1] s[4] s[5] the 4 integrators, s[6] the HPF (s[3] its remainder), s[2] the noise,
- * ph[1] the sub, ph[2] the FREQ slider's glide. */
-#include "dco_tables.h"
-static const char *const N_DCO_HPF[] = {"0", "1", "2", "3"};
-static const char *const N_DCO_CH[] = {"OFF", "I", "II", "I+II"};
+ * Copyright (C) 2026 Jimmhy Araya */
+/* J-106 (LIVEnPERF 2.6), ENGI_DCO: the J Edition's engine (shared/engines/je_106.c: Jr-106's voice, GPL-3.0, Fabio Lopes
+ * Music; the KR-106's constants, GPL-3.0, Karl LaRocca and David Mansfield), as LIVEnPERF's pages have it (UX, 2026-12-23):
+ * EDIT 1 WAVE PWM SUB NOIS, EDIT 2 HPF CUT RES CHOR (its own chorus: P_CHOR stays the CHORUS send), EDIT 3 KYBD VCA. ATK DEC REL
+ * and the LFO's RATE and DELAY are the 106's sliders (0..100 %), not times: its envelope and LFO are its voice CPU's
+ * (ENV SYNC, LFO SYNC: note values, the common ones). voice.c keeps no part of it: the envelope is made in .amp (the filter's in .fenv),
+ * the LFO in .block over the common one's. The state is the part's arena (dco_part_t).
+ * The original's 256 factory patches stay in the J Edition. */
+#define JUNO_WAVE P_E0
+#define JUNO_PWM P_E1
+#define JUNO_SUB P_E2
+#define JUNO_NOISE P_E3
+#define JUNO_HPF P_E4
+#define JUNO_CUTF P_E5
+#define JUNO_RES P_E6
+#define DCO_CHOR P_E7
+#define JUNO_KYBD P_X0
+#define JUNO_VCA P_X1
+#define JUNO_PWM_SUM 1
+#define JUNO_POLY 6                                   /* the voices, as this engine's before 2.6 (and the 106's) */
+#define JUNO_MEM(t) eng_arena_of(t, ENGI_DCO)
+#include "../../shared/engines/je_106.c"
 
-#define DCO_CGL 64                                    /* the FREQ glide: q8 a block (32 samples) */
-#define DCO_KYBD 64                                   /* the keys' share of the cutoff (Jr-106's KYBD default) */
+typedef struct {
+    juno_part_t j;                                    /* the shared engine's (first: JUNO_MEM) */
+    int32_t lfo, now, fade, vib;                      /* this block's LFO as track_render has it, and the 106's (0 in DELAY's
+                                                       * silence); its DELAY; the vibrato to add */
+    int32_t rnd;                                      /* S&H's own noise (libc.c's rng draws stay track_lfo_tick's) */
+    int32_t fix;                                      /* a step still to smooth (juno_drain) */
+    int32_t nx[NVOICE];                               /* where each voice's last two samples point to */
+    uint16_t e[NVOICE], lev[NVOICE], ref[NVOICE];     /* each voice's envelope, its level, the level its key held */
+    uint8_t st[NVOICE], re;                           /* its stage; bit per voice: drained while it sounded */
+} dco_part_t;
+static dco_part_t *dco_of(const track_t *t) { return (dco_part_t *)eng_arena_of(t, ENGI_DCO); }
+static int32_t lfo_wave(track_t *t, uint32_t ph);     /* (voice.c) */
 
 static void dco_note_on(track_t *t, voice_t *v)
 {
-    if (!v->env && !v->env_out) {                     /* a fresh voice (a retrigger keeps its filter, as the 106) */
-        v->ph[0] = 0;
-        v->s[0] = v->s[1] = v->s[3] = v->s[4] = v->s[5] = v->s[6] = 0;
-    }
-    v->ph[1] = v->ph[0] >> 1;                         /* sub: half the DCO's phase (a flip-flop) */
-    v->ph[2] = (uint32_t)(clamp(t->p[P_E5], 0, 127) << 8);   /* the FREQ glide starts at the knob */
-    /* self-oscillating: a nudge to start from (the 106's filter runs between notes) */
-    if (!(v->s[0] | v->s[1] | v->s[4] | v->s[5]) && JUNO_K106[clamp(t->p[P_E6], 0, 127)] > 16384)
-        v->s[5] = 13107;                              /* 0.05 (Q18) */
-    if (!v->s[2])
-        v->s[2] = 0x2468ACE + (int32_t)v->age;        /* noise */
+    dco_part_t *M = dco_of(t);
+    uint32_t k = (uint32_t)(v - t->v) % NVOICE;
+    int32_t s7 = v->s[7];
+    int was = v->env || v->env_out;                   /* (it sounds: its envelope and its filter go on) */
+    juno_note_on(t, v);
+    if (was)
+        v->s[7] = s7;
+    else
+        M->lev[k] = 0;
+    M->e[k] = (uint16_t)(v->env >> 10);
+    M->st[k] = 1;
+    if (!t->lfo_fade)                                 /* (trk_note_on: the first key after none; dco_block keeps it >= 1) */
+        juno_lfo_rest(t), M->fade = 0;
+    M->re &= (uint8_t)~(1u << k);
+    if (juno_drain(t, v) && v->env_out)
+        M->re |= (uint8_t)(1u << k);
 }
 
-/* n / d in Q24 (n < d < 2^24) by 32-bit long division, 8 bits a step: no 64-bit division here (Jr-106) */
-static inline int64_t dco_div24(uint32_t n, uint32_t d)
+/* the LFO as the 106's CPU makes it, over track_lfo_tick's (its step of the phase taken back) */
+static void dco_block(track_t *t)
 {
-    uint32_t q = (n << 8) / d, rm = (n << 8) % d;
-    q = q << 8 | (rm << 8) / d;
-    rm = (rm << 8) % d;
-    return (int64_t)(q << 8 | (rm << 8) / d);
+    dco_part_t *M = dco_of(t);
+    const int16_t *p = t->p;
+    M->lfo = mulq15(M->j.loop.lfo >> 8, M->fade);
+    M->now = M->fade > 1 ? M->lfo : 0;
+    M->vib = juno_vib(M->now, p[P_LD_PIT]) - ((M->lfo * p[P_LD_PIT] * 3) >> 7);
+    juno_loop_adv(t);
+    if (!p[P_LSYNC]) {
+        uint32_t ph = t->lfo_ph - LFO_INC[p[P_LRATE] & 127];
+        t->lfo_ph = ph + (M->j.loop.tick ? juno_lfo_inc(t) : 0u);
+        if (!M->rnd || t->lfo_ph < ph) {
+            if (!M->rnd)
+                M->rnd = 0x2468ACE + (int32_t)(t - trk);
+            noise32(&M->rnd);
+        }
+        t->lfo_rnd = (uint32_t)M->rnd;
+    }
+    t->lfo_val = lfo_wave(t, t->lfo_ph);
+    if (p[P_LPOL])
+        t->lfo_val = (t->lfo_val + 32768) >> 1;
+    juno_lfo_smooth(t);
+    t->lfo_fade = M->fade;
+    juno_lfo_fade(t);
+    M->fade = t->lfo_fade += !t->lfo_fade;            /* (never 0 but by trk_note_on) */
 }
 
-/* one TPT one-pole stage (Jr-106): y = s + g1 (x - s), s = 2y - s; g1 Q24; rounded with dither (at a low cutoff a
- * fixed rounding swallowed small signals and the self-oscillation never started) */
-#define DSTAGE(x, st, y, d) do { int32_t vv_ = (int32_t)(((int64_t)((x) - (st)) * g1 + (int64_t)(d)) >> 24); \
-                                 (y) = vv_ + (st); (st) = (y) + vv_; } while (0)
-#define DKR_IN 4915                 /* our oscillator units (a saw's peak 32768) to the KR-106's, x 0.6, Q13 (>> 10: Q18) */
-#define DKR_DIRECT 4653             /* the direct input path: 0.142, Q15 */
-#define DKR_RATIO 2130              /* the input at the BA662's +IN relative to the feedback: 0.065, Q15 */
-#define DKR_OUT 12015               /* the output, Q12 */
+/* the 106's envelope in place of env_tick's (which ran: put back), through its VCA; ENV SYNC: env_tick's. Then the J Edition's
+ * limits (its voice.c voice_soft): up in no less than two blocks, down from the held level in no less than three (GATE, REL 0,
+ * the VCA's switch: no click) */
+static int32_t dco_amp(track_t *t, voice_t *v, int32_t adsr)
+{
+    dco_part_t *M = dco_of(t);
+    uint32_t k = (uint32_t)(v - t->v) % NVOICE;
+    int32_t a, a0 = M->lev[k], lo;
+    if (v->stage == 4u || (!v->active && M->st[k] == 4u)) {   /* given up: out over KILL_BLOCKS */
+        M->st[k] = 4;
+        return M->lev[k] = (uint16_t)(v->active ? a0 >> 1 : 0);
+    }
+    if (t->p[P_ESYNC]) {
+        v->s[7] = adsr << 9;
+        v->s[3] &= ~32768;
+    } else {
+        v->stage = v->gate ? (M->st[k] == 2u ? 2u : 1u) : 3u;
+        v->active = 1;
+        v->env = (int32_t)M->e[k] << 10;
+        adsr = juno_env(t, v);
+    }
+    a = juno_amp(t, v, adsr);
+    if (a > a0 + 16384)
+        a = a0 + 16384;
+    lo = a0 - (v->gate ? 16384 : M->ref[k] / 3 + 1);
+    if (a < lo)
+        a = lo;
+    if (v->gate)
+        M->ref[k] = (uint16_t)a;
+    if (a > 0 && !v->active)                          /* (its envelope is over: one more block) */
+        v->active = 1, v->stage = 3;
+    M->st[k] = v->stage;
+    M->e[k] = (uint16_t)(v->env >> 10);
+    return M->lev[k] = (uint16_t)a;
+}
+static int32_t dco_fenv(track_t *t, voice_t *v, int32_t env)   /* (the VCF follows the envelope, not the VCA: GATE too) */
+{
+    (void)t, (void)env;
+    return v->s[7] >> 9;
+}
 
 static void dco_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
+    dco_part_t *M = dco_of(t);
     const int16_t *p = t->p;
-    uint32_t i, hpf = (uint32_t)p[P_E4] & 3u;
-    int32_t ls = clamp(p[P_E1], 0, 127) * 258, on_pls = p[P_E0] > 0;
-    int32_t sub = JUNO_SUBG[clamp(p[P_E2], 0, 127)] >> 2, nz = JUNO_NZG[clamp(p[P_E3], 0, 127)] >> 2;
-    int32_t res = clamp(p[P_E6], 0, 127), cb = (int32_t)v->ph[2], cs, cut, k, kfb, ikfb, ha, nl;
-    uint32_t pw = 0x80000000u - (uint32_t)(on_pls ? p[P_E0] - 1 : 0) * 0x00E60000u +
-                  (uint32_t)((m->shape - (64 << 8)) << 15);
-    uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc = m->inc, inc2 = m->inc >> 1, ci;
-    int32_t s0 = v->s[0], s1 = v->s[1], s2 = v->s[4], s3 = v->s[5], hl = v->s[6], he = v->s[3], nst = v->s[2];
-    int64_t gq, g1, g2, G, inv;
-    /* the cutoff as the 106 makes it: the knob (gliding: its steps become a sweep), ENV / LFO and the keys added in
-     * slider steps (q8), then the DAC curve; the keys by the key (RANGE, P_TRANS, does not move the filter) */
-    cb += clamp((clamp(p[P_E5], 0, 127) << 8) - cb, -DCO_CGL, DCO_CGL);
-    v->ph[2] = (uint32_t)cb;
-    cs = clamp(cb + m->cutoff + ((DCO_KYBD * (v->pitch16 - p[P_TRANS] * 16 - 60 * 16) * 3) >> 5), 0, (127 << 8) - 1);
-    cut = JUNO_CUT[cs >> 8] + (((JUNO_CUT[(cs >> 8) + 1] - JUNO_CUT[cs >> 8]) * (cs & 255)) >> 8);
-    /* the block's coefficients, as the KR-106's UpdateCoeffs: g = tan(pi fc / FS) x the peak-pull compensation */
-    cut = clamp(cut, -20480, (127 << 8) - 1);
-    ci = (uint32_t)(cut + 20480) >> 8;
-    gq = JUNO_GQ20[ci] + ((((int64_t)JUNO_GQ20[ci + 1] - JUNO_GQ20[ci]) * ((cut + 20480) & 255)) >> 8);
-    k = JUNO_K106[res];                                /* Q12, 0 .. 4.4 */
-    if (gq > 2058000)                                  /* a peak near Nyquist folds: k fades out (0.35 .. 0.45 FS) */
-        k = gq >= 6620000 ? 0 : k * (int32_t)((6620000 - gq) >> 8) / 17820;
-    gq = (gq * JUNO_PULL106[res]) >> 12;
-    if (gq > (10 << 20))
-        gq = 10 << 20;
-    g1 = dco_div24((uint32_t)gq, (uint32_t)((1 << 20) + gq));   /* g / (1 + g), Q24 */
-    g2 = (g1 * g1) >> 24;
-    G = (g2 * g2) >> 24;                               /* g1^4 */
-    inv = 0xFFFFFFFFu / (uint32_t)(65536 + ((k * G) >> 20));   /* 1 / (1 + k G), Q16 */
-    kfb = (clamp(k - 10240, 1229, 4096) * 17203) >> 12;   /* the BA662's feedback scale, Q12 */
-    ikfb = (int32_t)((1u << 24) / (uint32_t)kfb);
-    ha = hpf == 2u ? 1085 : hpf == 3u ? 3337 : hpf == 0u ? 275 : 0;   /* HPF / shelf, Q15 */
-    {   /* the filter's own noise: 0.01 when quiet (a patch with the resonance up sings on its own), less as it fills */
-        int64_t e = (int64_t)(s0 < 0 ? -s0 : s0) + (s1 < 0 ? -s1 : s1) + (s2 < 0 ? -s2 : s2) + (s3 < 0 ? -s3 : s3) +
-                    (ls || on_pls || sub || nz ? 157286 : 0);
-        nl = (int32_t)(687080u / (262u + (uint32_t)(e > 0x3FFFFFFF ? 0x3FFFFFFF : e)));
+    uint32_t k = (uint32_t)(v - t->v) % NVOICE;
+    int32_t b0 = out[0], b1 = 2 * out[n - 1u] - out[n - 2u];
+    vmod_t q = *m;
+    /* voice.c's LFO and ENV made the 106's; what else moves the cutoff and the width (the accent, AFTERTOUCH) stays */
+    q.cutoff += juno_cut_mod(p, M->now, m->envq15) - ((M->lfo * p[P_LD_FLT]) >> 7) - ((m->envq15 * p[P_ED_FLT]) >> 7);
+    q.shape += ((M->now * p[P_LD_SHP]) >> 7) + (((M->j.loop.pwm >> 8) - M->now) * p[P_LD_SHP] >> 7) - ((M->lfo * p[P_LD_SHP]) >> 7);   /* (its PWM does not wait for DELAY) */
+    if (M->vib) {
+        int32_t f = m->fine + (((M->vib & 255) * 948) >> 14);
+        q.inc = pitch_inc((uint32_t)clamp(m->pitch16 + (M->vib >> 8), 0, 2047));
+        q.inc += (uint32_t)((int32_t)(q.inc >> 12) * f);
     }
-    for (i = 0; i < n; i++) {
-        int32_t x = 0, S, d, o, u, y0, y1, y2, y3, y;
-        uint32_t dth = noise32(&nst);
-        if (ls)
-            x += mulq15(osc_saw(ph0, inc), ls);
-        if (on_pls)
-            x += (osc_pulse(ph0, inc, pw) * 53084) >> 15;  /* +3.4 dB over the saw, as the 106 */
-        if (sub)
-            x += (osc_pulse(ph1, inc2, 0x80000000u) * sub) >> 13;
-        if (nz)
-            x += (((int32_t)(dth >> 17) - 16384) * nz) >> 13;
-        ph0 += inc;
-        ph1 += inc2;
-        x = (clamp(x, -400000, 400000) * DKR_IN) >> 10;   /* the KR's units, Q18 */
-        x += (((int32_t)(dth >> 16) - 32768) * nl) >> 15;
-        /* the cascade's output with no input (the zero-delay predictor), with the last stage's (1 - g1) */
-        S = s3 + (int32_t)((g1 * (s2 + (int32_t)((g1 * (s1 + (int32_t)((g1 * s0) >> 24))) >> 24))) >> 24);
-        S = (int32_t)(((int64_t)S * ((1 << 24) - g1)) >> 24);
-        /* the BA662: the input and the filter's output share the differential pair, its tanh */
-        d = clamp((((x >> 3) * DKR_RATIO) >> 12) - S, -960000, 960000);
-        o = (softclip(((d >> 3) * kfb) >> 12) * ikfb) >> 9;
-        u = (int32_t)(((int64_t)((((x >> 3) * DKR_DIRECT) >> 12) + ((k * (o >> 3)) >> 9)) * inv) >> 16);
-        DSTAGE(u, s0, y0, dth & 0xFFFFFFu);
-        DSTAGE(y0, s1, y1, (dth >> 2) & 0xFFFFFFu);
-        DSTAGE(y1, s2, y2, (dth >> 4) & 0xFFFFFFu);
-        DSTAGE(y2, s3, y3, (dth >> 8) & 0xFFFFFFu);
-        y = ((y3 >> 3) * (DKR_OUT >> 2)) >> 10;        /* Q18 to our units / 4 */
-        if (ha) {                                      /* the 106's HPF (the step's remainder kept: no dead zone) */
-            int32_t e = (y - hl) * ha + he;
-            hl += e >> 15;
-            he = e & 32767;
-            y = hpf ? y - hl : y + ((hl * 1925) >> 10);   /* 0: + 1.88 x the bass (+9 dB) */
-        }
-        y = clamp(y, -65535, 65535);
-        out[i] += mulq15(mulq15(y, amp_at(m, i)), VOICE_FS) << 2;
+    juno_render(t, v, out, n, &q);
+    if ((M->re >> k) & 1u) {
+        M->re &= (uint8_t)~(1u << k);
+        M->fix += M->nx[k] - (out[0] - b0);
     }
-    v->ph[0] = ph0;
-    v->ph[1] = ph1;
-    v->s[0] = s0;
-    v->s[1] = s1;
-    v->s[4] = s2;
-    v->s[5] = s3;
-    v->s[6] = hl;
-    v->s[3] = he;
-    v->s[2] = nst;
-}
-#undef DSTAGE
-
-/* the VCA: the ADSR through the 106's measured curve (KR-106 kVCATableHW): tails fall as the 106's */
-static int32_t dco_amp(track_t *t, voice_t *v, int32_t adsr)
-{
-    int32_t i, f;
-    (void)t, (void)v;
-    adsr = clamp(adsr, 0, 32767);
-    i = adsr >> 8;
-    f = adsr & 255;
-    return JUNO_VCA106[i] + (((JUNO_VCA106[i + 1] - JUNO_VCA106[i]) * f) >> 8);
+    M->nx[k] = 2 * out[n - 1u] - out[n - 2u] - b1;
 }
 
+/* the part's voices: the chorus, its two lines averaged into the part's block (mono until its PAN), their half difference into its side
+ * channel (eng_bbd.c bbd_side) */
 static void dco_post(track_t *t, int32_t *out, uint32_t n)
 {
-    uint32_t mode = (uint32_t)t->p[P_E7] & 3u, m0 = (uint32_t)pe_was(t, P_E7) & 3u;
-    bbd_t *b = (bbd_t *)eng_arena_of(t, ENGI_DCO);
-    if (m0 != mode)                                     /* LIVEnPERF 2.2: CHOR moved, a crossfade (eng_bbd.c) */
-        bbd_juno_move(b, out, n, m0, mode, (uint32_t)(t - trk));
-    else if (mode)
-        bbd_juno(b, out, n, mode, (uint32_t)(t - trk));   /* (the arena's bbd; the 106's chorus) */
-    else
-        bbd_feed(b, out, n);                            /* (LIVEnPERF 2.2: off, the line kept, for when it comes on) */
+    dco_part_t *M = dco_of(t);
+    uint32_t i, ti = (uint32_t)(t - trk) % BBD_NSIDE, mode = (uint32_t)t->p[DCO_CHOR] & 3u, on = mode | M->j.ch.pm;
+    int32_t *sd = bbd_side[ti];
+    for (i = 0; M->fix && i < n; i++) {               /* (~4 ms, as the J Edition's voice_smooth) */
+        out[i] += M->fix;
+        M->fix -= (M->fix + (M->fix > 0 ? 63 : 0)) >> 6;
+    }
+    juno_chorus(&M->j.ch, mode, 2u, out, out, sd, n);
+    if (!on)
+        return;
+    for (i = 0; i < n; i++) {
+        int32_t l = out[i], r = sd[i];
+        out[i] = (l + r) >> 1;
+        sd[i] = (l - r) >> 1;
+    }
+    bbd_side_on[ti] = 1;
+}
+static void dco_rest(track_t *t)                      /* (voice.c engine_block: the old sound not in the new one's chorus) */
+{
+    dco_part_t *M = dco_of(t);
+    memset(M->j.ch.buf, 0, sizeof M->j.ch.buf);
+    memset(M->j.ch.lp, 0, sizeof M->j.ch.lp);
+    M->j.ch.pm = 0;
+    M->fix = 0;
 }
 
 static void dco_spread(track_t *t, voice_t *v, uint32_t r)
@@ -177,35 +184,128 @@ static void dco_spread(track_t *t, voice_t *v, uint32_t r)
     v->ph[1] += r >> 1;
 }
 
+/* A USER sound of before 2.6 (PLS SAW SUB NOIS HPF CUT RES CHOR; ATK DEC REL, the LFO's RATE and FADE times). Its times to
+ * the nearest slider; what the 106 does not reach: ATK over 3.3 s, a vibrato over 4 semitones, LFO DEST FLT over half
+ * its travel, the LFO over 29.5 Hz. SAW's level goes to TRIM */
+#define DCO_TRIM(cho) ((cho) ? 7 : 10)                /* the old engine's level over the new one's, 1/2 dB */
+static int32_t dco_abs(int32_t x) { return x < 0 ? -x : x; }
+static int16_t dco_decay(int32_t ms10)               /* DEC, REL: the slider that falls to 10 % as soon (x = ln 10 / its loops) */
+{
+    int32_t x = 12777021 / ms10, m, i, b = 0;         /* (Q16) */
+    if (x > 131072)
+        x = 131072;
+    m = (int32_t)(((uint32_t)(131072 - x) << 13) / (uint32_t)((131072 + x) >> 3)) + 9;   /* e^-x, Q16; + the cut to whole numbers */
+    for (i = 1; i < 128; i++)
+        if (dco_abs(JENV_DR[i] - m) < dco_abs(JENV_DR[b] - m))
+            b = i;
+    return (int16_t)b;
+}
+static void dco_from25(int16_t *p)
+{
+    int32_t pls = p[P_E0], saw = p[P_E1], sh = p[P_ED_SHP], ld = dco_abs(p[P_LD_SHP]), i, w, b;
+    p[JUNO_WAVE] = (int16_t)(pls > 0 ? (saw > 0 ? 2 : 1) : saw > 0 ? 0 : 3);
+    w = pls > 0 ? pls - 1 : 0;
+    ld = (ld * 141 + 128) >> 8;                       /* (half) the LFO's sweep of the width, in PWM's steps: both ways round it .. */
+    p[P_LD_SHP] = (int16_t)clamp(ld > w ? w + ld : 2 * ld, 0, 63);   /* .. now up from its start */
+    p[JUNO_PWM] = (int16_t)clamp(w - ld, 0, 127);
+    p[P_ED_SHP] = (int16_t)((-sh * 141) / 256);       /* (the pulse's other side: ENV and the pressure the other way) */
+    if (LNP_AT_DST(p[P_AT]) == LNP_AT_SHAPE)
+        p[P_AT] = LNP_AT_PACK(LNP_AT_SENS(p[P_AT]), LNP_AT_SHAPE, -LNP_AT_AMT(p[P_AT]) * 141 / 256);
+    p[P_ED_FLT] = (int16_t)((p[P_ED_FLT] + (p[P_ED_FLT] > 0)) >> 1);   /* (the 106's ENV and LFO reach: twice, half) */
+    p[P_LD_FLT] = (int16_t)clamp(2 * p[P_LD_FLT], -64, 63);
+    w = dco_abs(p[P_LD_PIT]) * 768;                   /* the vibrato, 1/4096 semitone */
+    for (i = b = 0; i < 64; i++)
+        if (dco_abs(juno_vib(32767, i) - w) < dco_abs(juno_vib(32767, b) - w))
+            b = i;
+    p[P_LD_PIT] = (int16_t)(p[P_LD_PIT] < 0 ? -b : b);
+    if (!p[P_ESYNC]) {
+        w = 16383 * 42 / (int32_t)TIME_MS_X10[p[P_ATK] & 127];   /* the step a loop that takes ATK's time */
+        for (i = b = 0; i < 128; i++)
+            if (dco_abs(JENV_ATK[i] - w) < dco_abs(JENV_ATK[b] - w))
+                b = i;
+        p[P_ATK] = (int16_t)b;
+        p[P_DEC] = dco_decay((int32_t)TIME_MS_X10[p[P_DEC] & 127]);
+        p[P_REL] = dco_decay((int32_t)TIME_MS_X10[p[P_REL] & 127]);
+    }
+    w = p[P_LFADE] ? (int32_t)TIME_MS_X10[p[P_LFADE] & 127] / 84 : 0;   /* FADE: DELAY half way as soon, in loops */
+#define DCO_HALF(i) ((i ? 16384 / JENV_ATK[i] : 0) + 32640 / JLFO_RAMP[(i) >> 4])
+    for (i = b = 0; w && i < 128; i++)
+        if (dco_abs(DCO_HALF(i) - w) < dco_abs(DCO_HALF(b) - w))
+            b = i;
+#undef DCO_HALF
+    p[P_LFADE] = (int16_t)b;
+    w = 59053 / (int32_t)LFO_HZ_X1000[p[P_LRATE] & 127];
+    for (i = b = 0; i < 128; i++)
+        if (dco_abs(JLFO_PASS[i] - w) < dco_abs(JLFO_PASS[b] - w))
+            b = i;
+    p[P_LRATE] = (int16_t)b;
+    for (i = 0; saw > 0 && saw < 100 && i < 12; i++)  /* SAW's level under the whole: about 1/2 dB a step */
+        saw = saw * 271 / 256 + 1;
+    p[P_ED_FX] = (int16_t)clamp(p[P_ED_FX] + DCO_TRIM(p[DCO_CHOR]) - (p[JUNO_WAVE] == 0 ? i : 0), -64, 63);
+    p[JUNO_KYBD] = 64;
+    p[JUNO_VCA] = 0;
+}
+
+static const char *const N_DCO_WAVE[] = {"SAW", "PLS", "S+P", "OFF"};
+static const char *const N_DCO_HPF[] = {"0", "1", "2", "3"};
+static const char *const N_DCO_CH[] = {"OFF", "I", "II", "I+II"};
+static const char *const N_DCO_VCA[] = {"ENV", "GATE"};
+
 static const preset_t DCO_PRESETS[] = {
-    /* name, {PLS, SAW, SUB, NOIS, HPF, CUT, RES, CHOR}, {A D S R}, fenv, mono (HPF: 0 boost, 1 flat) */
-    {"DCO PAD", {0, 110, 40, 0, 1, 58, 10, 2}, {70, 90, 115, 80}, 14, 0, FX(0, 0, 0, 12), XP(P_LRATE + 1, 30, P_LD_SHP + 1, 30)},
-    {"DCO BASS", {40, 90, 100, 0, 0, 34, 30, 0}, {0, 60, 60, 18}, 50, 1, FX(0, 0, 0, 0)},
-    {"DCO STRING", {0, 120, 0, 0, 2, 66, 0, 1}, {50, 90, 120, 70}, 8, 0, FX(0, 0, 0, 12)},
-    {"DCO BRASS", {0, 120, 50, 0, 1, 44, 20, 1}, {14, 80, 100, 36}, 44, 0, FX(0, 0, 0, 5)},
-    {"DCO KEYS", {64, 60, 30, 0, 1, 50, 16, 3}, {0, 70, 60, 40}, 36, 0, FX(0, 0, 0, 5)},
-    {"INIT", {0, 110, 0, 0, 1, 70, 10, 1}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
+    /* name, {WAVE, PWM, SUB, NOIS, HPF, CUT, RES, CHOR}, {A D S R} (sliders), fenv, mono (HPF: 0 boost, 1 flat) */
+    {"DCO PAD", {2, 12, 40, 0, 1, 58, 10, 2}, {22, 33, 115, 30}, 7, 0, FX(0, 0, 0, 12), XP(P_LRATE + 1, 8, P_LD_SHP + 1, 40)},
+    {"DCO BASS", {2, 39, 100, 0, 0, 34, 30, 0}, {0, 12, 60, 4}, 25, 1, FX(0, 0, 0, 0)},
+    {"DCO STRING", {0, 0, 0, 0, 2, 66, 0, 1}, {9, 33, 120, 24}, 4, 0, FX(0, 0, 0, 12)},
+    {"DCO BRASS", {0, 0, 50, 0, 1, 44, 20, 1}, {3, 24, 90, 10}, 22, 0, FX(0, 0, 0, 5)},
+    {"DCO KEYS", {2, 63, 30, 0, 1, 50, 16, 3}, {0, 20, 60, 12}, 18, 0, FX(0, 0, 0, 5)},
+    {"INIT", {0, 0, 0, 0, 1, 70, 10, 1}, {0, 20, 127, 6}, 0, 0, FX(0, 0, 0, 0)},
     /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: more factory sounds; after INIT, so the stored numbers stay) */
-    {"CHORUS PAD", {0, 110, 40, 0, 1, 60, 10, 3}, {80, 90, 115, 90}, 14, 0, FX(0, 0, 0, 14)},
-    {"WARM STR", {0, 120, 0, 0, 2, 62, 0, 3}, {60, 90, 120, 70}, 8, 0, FX(0, 0, 0, 12)},
-    {"HOUSE CHRD", {0, 110, 30, 0, 1, 80, 30, 2}, {0, 80, 50, 20}, 60, 0, FX(0, 0, 0, 5)},
-    {"PULSE LEAD", {30, 0, 40, 0, 1, 66, 30, 1}, {2, 70, 110, 30}, 30, 1, FX(0, 0, 7, 5), XP(P_GLIDE + 1, 58)},
-    {"PLUCK KEYS", {64, 40, 0, 0, 1, 56, 20, 1}, {0, 70, 30, 40}, 60, 0, FX(0, 0, 0, 5)},
-    {"SQUARE BAS", {64, 0, 100, 0, 0, 30, 20, 0}, {0, 60, 90, 20}, 40, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
+    {"CHORUS PAD", {0, 0, 40, 0, 1, 60, 10, 3}, {28, 33, 115, 34}, 7, 0, FX(0, 0, 0, 12)},
+    {"WARM STR", {2, 0, 0, 0, 2, 60, 0, 3}, {14, 33, 120, 26}, 4, 0, FX(0, 0, 0, 12), XP(P_LRATE + 1, 40, P_LD_SHP + 1, 30)},
+    {"HOUSE CHRD", {0, 0, 30, 0, 1, 80, 30, 2}, {0, 18, 40, 5}, 30, 0, FX(0, 0, 0, 5)},
+    {"PULSE LEAD", {1, 29, 40, 0, 1, 66, 30, 1}, {0, 14, 110, 7}, 15, 1, FX(0, 0, 7, 5), XP(P_GLIDE + 1, 58)},
+    {"PLUCK KEYS", {2, 63, 0, 0, 1, 56, 20, 1}, {0, 15, 30, 12}, 30, 0, FX(0, 0, 0, 5)},
+    {"SQUARE BAS", {1, 0, 100, 0, 0, 30, 20, 0}, {0, 12, 90, 4}, 20, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
+    /* (2.6, the new engine's: its envelope's slow swell, the VCA's GATE, the inverted ENV, PWM's envelope) */
+    {"SWELL BRAS", {0, 0, 40, 0, 1, 40, 12, 2}, {50, 60, 100, 26}, 26, 0, FX(0, 0, 0, 8)},
+    {"GATE ORGAN", {1, 0, 70, 0, 1, 62, 60, 3}, {0, 10, 80, 0}, 6, 0, FX(0, 0, 0, 5)},
+    {"CLOSE SWEP", {2, 30, 30, 0, 1, 90, 70, 2}, {40, 60, 90, 40}, -22, 0, FX(0, 0, 0, 12)},
+    {"WIND PAD", {0, 0, 0, 70, 2, 64, 60, 3}, {44, 40, 110, 48}, 6, 0, FX(0, 0, 0, 12), XP(P_LRATE + 1, 10, P_LD_FLT + 1, 20)},
 };
+#define X_(k, g) {k, g}
+static const int8_t DCO_XPRE[][NPX] = {              /* KYBD, VCA */
+    X_(64, 0), X_(40, 0), X_(90, 0), X_(64, 0), X_(64, 0), X_(64, 0), X_(64, 0), X_(80, 0), X_(64, 0), X_(90, 0), X_(64, 0),
+    X_(40, 0), X_(64, 0), X_(127, 1), X_(64, 0), X_(100, 0),
+};
+#undef X_
+_Static_assert(sizeof DCO_XPRE / sizeof DCO_XPRE[0] == sizeof DCO_PRESETS / sizeof DCO_PRESETS[0], "a row a preset");
+static const param_desc_t DCO_X[NPX] = {
+    {"KYBD", F_PCT, 0, 127, 64, 0, 0},
+    {"VCA", F_ENUM, 0, 1, 0, N_DCO_VCA, 0},
+};
+/* the 106's sliders among the common values (their ranges and defaults as ever) */
+static const param_desc_t *dco_cdesc(const track_t *t, uint32_t id)
+{
+    static const param_desc_t D[5] = {{"ATK", F_PCT, 0, 127, 10, 0, 0}, {"DEC", F_PCT, 0, 127, 70, 0, 0},
+                                      {"REL", F_PCT, 0, 127, 60, 0, 0}, {"RATE", F_PCT, 0, 127, 60, 0, 0},
+                                      {"DELAY", F_PCT, 0, 127, 0, 0, 0}};
+    (void)t;
+    return id == P_ATK ? &D[0] : id == P_DEC ? &D[1] : id == P_REL ? &D[2] : id == P_LRATE ? &D[3] : id == P_LFADE ? &D[4] : 0;
+}
 
 static const engine_t ENG_DCO = {
-    "DCO", {"OSC", "FLT"},
+    "J-106", {"OSC", "FLT"},
     {
-        {"PLS", F_INT, 0, 127, 0, 0, 0},
-        {"SAW", F_PCT, 0, 127, 110, 0, 0},
+        {"WAVE", F_ENUM, 0, 3, 0, N_DCO_WAVE, 0},
+        {"PWM", F_PCT, 0, 127, 0, 0, 0},
         {"SUB", F_PCT, 0, 127, 0, 0, 0},
         {"NOIS", F_PCT, 0, 127, 0, 0, 0},
-        {"HPF", F_ENUM, 0, 3, 0, N_DCO_HPF, 0},
+        {"HPF", F_ENUM, 0, 3, 1, N_DCO_HPF, 0},
         {"CUT", F_CUTOFF, 0, 127, 70, 0, 0},
         {"RES", F_PCT, 0, 127, 10, 0, 0},
         {"CHOR", F_ENUM, 0, 3, 1, N_DCO_CH, 0},
     },
     DCO_PRESETS, sizeof(DCO_PRESETS) / sizeof(DCO_PRESETS[0]), 1, dco_note_on, dco_render,
-    0x4E1F, {P_E5, P_E6, P_E7, P_REL}, 6, dco_amp, 0, 0, 0, 0, dco_spread, dco_post,
+    0x4E1F, {P_E5, P_E6, P_E7, P_REL}, JUNO_POLY, dco_amp, 0, dco_block, 0, 0, dco_spread, dco_post,
+    .xedit = DCO_X, .xpre = DCO_XPRE, .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc,
 };

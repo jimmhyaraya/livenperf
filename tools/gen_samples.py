@@ -411,7 +411,7 @@ class Builder:
         import zlib
         out = Path(out)
         out.mkdir(parents=True, exist_ok=True)
-        cap = {"fm1": [80 * 1024 - 512, 80 * 1024 - 512, 76 * 1024 - 512], "smk": [80 * 1024 - 512]}
+        cap = {"fm1": [80 * 1024 - 512, 80 * 1024 - 512, 76 * 1024 - 512], "smk": [80 * 1024 - 512, 76 * 1024 - 512]}
         index = []
         for name, z0, nz in self.sets:
             zs = self.zones[z0:z0 + nz]

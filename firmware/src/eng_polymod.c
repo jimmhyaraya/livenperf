@@ -1,102 +1,73 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* POLYMOD (LIVEnPERF 1.1, Jim 2026-12-11: the classic engines): the 1978 five-voice polysynth's sound. Two oscillators,
- * A synced to B when its wave says so, and its POLY MOD: the filter envelope (the track's ENV) and oscillator B bend
- * A's pitch, A's pulse width or the filter, at audio rate (the sync sweeps, the bells, the growls), then the 4-pole
- * ladder (eng_ladder.c lad4).
- *   WAVA  oscillator A: SAW, PLS, SAWS, PLSS (S: hard-synced to B)
- *   WAVB  oscillator B: SAW, TRI, PLS, LOW (a low-frequency B: an LFO for POLY MOD, not heard)
- *   TUNB  B above A, in semitones (LOW: its rate, 0.25 .. 80 Hz)
- *   MIXB  B's level in the mix
- *   PMOD  the POLY MOD amount; ROUT where it goes: E>A (envelope to A's pitch), B>A, E>PW, B>PW, B>FL, ALL
- *   CUT   the ladder's cutoff; RES its resonance
- * PLS's width: the track's SHP (LFO > SHP for PWM). B into the filter: the coefficient every 8 samples. */
+/* J-PRO (POLYMOD, LIVEnPERF 1.1), engine 13. Since 2.6 the sound is the engine shared with the J Edition, shared/engines/
+ * je_pro.c (its description there); here the places of its values, the knobs, the factory sounds and a sound of before
+ * 2.6 made into this one's (polymod_from25). EDIT 1 and 2 as they were; EDIT 3: PW, TRK (how the cutoff follows the
+ * key); ENV FLT: the filter's own envelope, POLY MOD's too. PLS's width: PW, and the track's SHP (LFO > SHP for PWM) */
+#define PRO_WAVA P_E0
+#define PRO_WAVB P_E1
+#define PRO_TUNB P_E2
+#define PRO_MIXB P_E3
+#define PRO_PMOD P_E4
+#define PRO_ROUT P_E5
+#define PRO_CUT P_E6
+#define PRO_RES P_E7
+#define PRO_PW P_X0
+#define PRO_TRACK(p) (p)[P_X1]         /* (OFF HALF FULL) */
+#define PRO_FATK P_X8
+#define PRO_FDEC P_X9
+#define PRO_FSUS P_X10
+#define PRO_FREL P_X11
+#define PRO_WAS(t, id) pe_was(t, id)
+#include "../../shared/engines/je_pro.c"
+
 static const char *const N_PM_WA[] = {"SAW", "PLS", "SAWS", "PLSS"};
 static const char *const N_PM_WB[] = {"SAW", "TRI", "PLS", "LOW"};
 static const char *const N_PM_RT[] = {"E>A", "B>A", "E>PW", "B>PW", "B>FL", "ALL"};
-enum { PMR_EA, PMR_BA, PMR_EPW, PMR_BPW, PMR_BFL, PMR_ALL };
-
-static void polymod_note_on(track_t *t, voice_t *v)
-{
-    (void)t;
-    if (!v->env && !v->env_out) {                     /* (2.4, Auditor: the filter too; cleared in a sounding voice, a click) */
-        v->ph[0] = v->ph[1] = 0;
-        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = v->s[5] = 0;
-    }
-}
-
-static void polymod_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    const int16_t *p = t->p;
-    uint32_t wa = (uint32_t)p[P_E0] & 3u, wb = (uint32_t)p[P_E1] & 3u, rt = (uint32_t)p[P_E5] % 6u, i;
-    uint32_t sync = wa >= 2u, pls = wa & 1u, low = wb == 3u, ia = m->inc, ib, pa = v->ph[0], pb = v->ph[1];
-    uint32_t pw = 0x80000000u + (uint32_t)((m->shape - (64 << 8)) << 15);
-    int32_t mixb = low ? 0 : p[P_E3] * 258, amt = p[P_E4] * 258, k = p[P_E7] * 15600 / 127, st[5], gk, kk, dc = v->s[5];
-    int32_t env = mulq15(m->envq15, amt), cut = (p[P_E6] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
-    int sa = rt == PMR_EA || rt == PMR_ALL, sb = rt == PMR_BA || rt == PMR_ALL;   /* A's pitch from the env / B */
-    int wpe = rt == PMR_EPW, wpb = rt == PMR_BPW, fb = rt == PMR_BFL || rt == PMR_ALL;
-    for (i = 0; i < 5u; i++)
-        st[i] = v->s[i];
-    if (low)
-        ib = (uint32_t)(p[P_E2] * p[P_E2] / 4 + 1) * 24348u;                        /* 0.25 .. 80 Hz */
-    else {
-        ib = pitch_inc((uint32_t)clamp(m->pitch16 + p[P_E2] * 16, 0, 2047));
-        if (m->fine)
-            ib += (uint32_t)((int32_t)(ib >> 12) * m->fine);
-    }
-    if (wpe)
-        pw += (uint32_t)env << 15;                                                 /* (the env narrows the pulse) */
-    gk = lad_gk(cut), kk = lad_k(k, gk);
-    for (i = 0; i < n; i++) {
-        int32_t b = wb == 1u ? osc_tri(pb) : wb == 2u ? osc_pulse(pb, ib, 0x80000000u) : osc_saw(pb, ib), a, s, mq;
-        uint32_t pb0 = pb, inc = ia, w = pw;
-        if (low)
-            b = osc_tri(pb);
-        mq = mulq15(b, amt);
-        if (sa || sb) {                                                             /* A's pitch: up to an octave either way */
-            int32_t d = (sa ? env : 0) + (sb ? mq : 0);
-            inc = (uint32_t)clamp((int32_t)(((int64_t)ia * (32768 + clamp(d, -16384, 32767))) >> 15), 0, 0x7FFFFFFF);
-        }
-        if (wpb)
-            w += (uint32_t)(mq >> 1) << 16;
-        if (fb && !(i & 7u))
-            gk = lad_gk(cut + (mq >> 3)), kk = lad_k(k, gk);           /* (B in the filter: up to ~16 steps) */
-        a = pls ? osc_pulse(pa, inc, w) : osc_saw(pa, inc);
-        pa += inc;
-        pb += ib;
-        if (sync && pb < pb0)                                                       /* B wrapped: A starts over */
-            pa = 0;
-        s = (a >> 1) + (mulq15(b, mixb) >> 1);
-        s = lad4(s, st, gk, kk);
-        if (wa) {                                                                   /* (LIVEnPERF 2.5, Auditor: the DC of a */
-            dc += s - (dc >> 9);                                                    /* synced wave or a pulse's width out, */
-            s -= dc >> 9;                                                           /* ~14 Hz, as TINE's; Q9: no dead band) */
-        }
-        out[i] += mulq15(mulq15(s, amp_at(m, i)), VOICE_FS) << 1;
-    }
-    v->ph[0] = pa;
-    v->ph[1] = pb;
-    for (i = 0; i < 5u; i++)
-        v->s[i] = st[i];
-    v->s[5] = wa ? dc : 0;
-}
+static const char *const N_PM_TK[] = {"OFF", "HALF", "FULL"};
 
 static const preset_t POLYMOD_PRESETS[] = {
-    /* name, {WAVA, WAVB, TUNB, MIXB, PMOD, ROUT, CUT, RES}, {A D S R}, fenv, mono */
-    {"SYNC SWEEP", {2, 0, 7, 0, 90, 0, 84, 30}, {0, 90, 90, 30}, 20, 1, FX(0, 10, 0, 5), XP(P_GLIDE + 1, 12)},
-    {"POLY BRASS", {0, 0, 7, 70, 0, 0, 52, 26}, {18, 80, 100, 40}, 44, 0, FX(0, 20, 0, 5)},
-    {"BELL MOD", {1, 1, 19, 60, 70, 3, 80, 20}, {0, 70, 56, 60}, 10, 0, FX(0, 20, 9, 12)},
-    {"WARM POLY", {0, 3, 12, 0, 18, 3, 60, 18}, {60, 90, 110, 80}, 16, 0, FX(0, 40, 0, 16)},
-    {"INIT", {0, 0, 7, 60, 0, 0, 70, 20}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
-    /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: more factory sounds; after INIT, so the stored numbers stay) */
-    {"POLY PAD", {0, 0, 12, 50, 0, 0, 56, 10}, {70, 90, 115, 80}, 20, 0, FX(0, 40, 0, 16)},
-    {"PWM STRING", {1, 3, 0, 0, 40, 3, 64, 10}, {50, 90, 120, 70}, 10, 0, FX(0, 30, 0, 12)},
-    {"BELL PAD", {0, 1, 19, 40, 50, 4, 66, 20}, {40, 90, 100, 90}, 10, 0, FX(0, 30, 9, 16)},
-    {"SYNC BRASS", {2, 0, 5, 0, 40, 0, 60, 20}, {10, 80, 100, 40}, 40, 0, FX(0, 20, 0, 5)},
-    {"GROWL BASS", {2, 0, 7, 40, 60, 1, 76, 40}, {0, 70, 90, 20}, 50, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
-    {"METAL KEYS", {1, 1, 24, 40, 80, 3, 70, 20}, {0, 70, 40, 50}, 20, 0, FX(0, 20, 0, 6)},
-    {"SWEEP LEAD", {2, 2, 12, 0, 100, 0, 70, 30}, {2, 80, 110, 36}, 30, 1, FX(0, 0, 9, 5), XP(P_GLIDE + 1, 58)},
+    /* name, {WAVA, WAVB, TUNB, MIXB, PMOD, ROUT, CUT, RES}, {A D S R}, fenv, mono (0..11: LIVEnPERF's, with the J
+     * Edition's values for the engine as it is now) */
+    {"SYNC SWEEP", {2, 0, 7, 0, 70, 0, 84, 24}, {0, 96, 94, 36}, 10, 1, FX(0, 10, 0, 5), XP(P_GLIDE + 1, 12)},
+    {"POLY BRASS", {0, 0, 7, 70, 0, 0, 52, 20}, {18, 86, 103, 46}, 22, 0, FX(0, 20, 0, 5)},
+    {"BELL MOD", {1, 1, 19, 60, 44, 3, 80, 16}, {0, 78, 64, 68}, 6, 0, FX(0, 20, 0, 12)},
+    {"WARM POLY", {0, 3, 12, 0, 18, 3, 60, 14}, {56, 94, 112, 87}, 8, 0, FX(0, 40, 0, 12)},
+    {"INIT", {0, 0, 7, 60, 0, 0, 70, 16}, {0, 64, 127, 20}, 0, 0, FX(0, 0, 0, 0)},
+    {"POLY PAD", {0, 0, 12, 50, 0, 0, 56, 8}, {66, 94, 116, 87}, 10, 0, FX(0, 40, 0, 12)},
+    {"PWM STRING", {1, 3, 0, 0, 26, 3, 64, 8}, {47, 94, 121, 77}, 5, 0, FX(0, 30, 0, 12)},
+    {"BELL PAD", {0, 1, 19, 40, 24, 4, 66, 16}, {37, 94, 103, 96}, 5, 0, FX(0, 30, 0, 12)},
+    {"SYNC BRASS", {2, 0, 5, 0, 36, 0, 60, 16}, {10, 86, 103, 46}, 18, 0, FX(0, 20, 0, 5)},
+    {"GROWL BASS", {2, 0, 7, 40, 76, 1, 78, 32}, {0, 76, 94, 24}, 25, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
+    {"METAL KEYS", {1, 1, 24, 40, 50, 3, 70, 16}, {0, 78, 50, 58}, 10, 0, FX(0, 20, 0, 6)},
+    {"SWEEP LEAD", {2, 2, 12, 0, 84, 0, 70, 24}, {2, 86, 112, 40}, 15, 1, FX(0, 0, 0, 5), XP(P_GLIDE + 1, 58)},
+    /* (2.6) from the J Edition */
+    {"SCREAM SYN", {2, 0, 0, 0, 110, 0, 84, 36}, {0, 86, 103, 36}, 15, 1, FX(0, 0, 0, 6), XP(P_GLIDE + 1, 20)},
+    {"CLAV 5", {1, 0, 12, 40, 0, 0, 80, 24}, {0, 94, 0, 24}, 25, 0, FX(0, 0, 0, 4)},
+    {"FIFTH STAB", {0, 0, 7, 60, 0, 0, 56, 24}, {0, 78, 62, 26}, 28, 0, FX(0, 10, 0, 6)},
+    {"CHOIR PAD", {0, 3, 20, 0, 15, 4, 58, 34}, {56, 94, 112, 87}, 10, 0, FX(0, 40, 0, 12)},
 };
+#define PMX(pw, trk, a, d, s, r) {pw, trk, 0, 0, 0, 0, 0, 0, a, d, s, r}
+static const int8_t POLYMOD_X[][NPX] = {               /* PW TRK, ENV FLT's ATK DEC SUS REL */
+    PMX(0, 1, 0, 106, 30, 60),       /* SYNC SWEEP */
+    PMX(0, 1, 50, 92, 86, 50),       /* POLY BRASS */
+    PMX(0, 2, 0, 86, 40, 74),        /* BELL MOD */
+    PMX(0, 1, 66, 98, 100, 86),      /* WARM POLY */
+    PMX(0, 1, 0, 84, 64, 50),        /* INIT */
+    PMX(0, 1, 80, 102, 100, 88),     /* POLY PAD */
+    PMX(0, 1, 60, 96, 100, 78),      /* PWM STRING */
+    PMX(0, 2, 50, 100, 80, 96),      /* BELL PAD */
+    PMX(0, 1, 46, 94, 72, 50),       /* SYNC BRASS */
+    PMX(0, 1, 0, 86, 70, 40),        /* GROWL BASS */
+    PMX(0, 2, 0, 82, 30, 60),        /* METAL KEYS */
+    PMX(0, 1, 76, 112, 40, 60),      /* SWEEP LEAD */
+    PMX(0, 1, 0, 110, 50, 50),       /* SCREAM SYN */
+    PMX(40, 2, 0, 90, 0, 30),        /* CLAV 5 */
+    PMX(0, 1, 0, 84, 34, 30),        /* FIFTH STAB */
+    PMX(0, 1, 70, 98, 96, 86),       /* CHOIR PAD */
+};
+#undef PMX
+_Static_assert(NELEM(POLYMOD_X) == NELEM(POLYMOD_PRESETS), "a row of P_X a preset");
 
 static void polymod_spread(track_t *t, voice_t *v, uint32_t r)
 {
@@ -104,8 +75,71 @@ static void polymod_spread(track_t *t, voice_t *v, uint32_t r)
     v->ph[1] += uni_turns(r, v->pitch16, t->p[P_E2] * 16);
 }
 
+/* a USER sound of the POLYMOD of before 2.6. The old one, against je_pro.c: one envelope for both; the volume straight
+ * with it; FILTER ENV half as far; the feedback 3.81 at 127 (4.85 now); a pulse 6 dB under the saw's height; SHP an
+ * eighth of a turn of width (a half now); POLY MOD linear, B's saw and pulse centred on 0: E>A up to an octave, B>A +-1
+ * of the frequency, E>PW and B>PW a quarter of a turn, B>FL +-16 steps */
+static void polymod_from25(int16_t *p)
+{
+    int32_t wa = p[P_E0] & 3, wb = p[P_E1] & 3, pa = wa & 1, a = clamp(p[P_E4], 0, 127), i, c, tr = p[P_ED_FX];
+    int32_t off = wb == 0 || wb == 2;                   /* B from 0 up now */
+    for (i = 0; i < 4; i++)                             /* the filter's envelope: the volume's */
+        p[P_X8 + i] = p[P_ATK + i];
+    p[P_X0] = 0, p[P_X1] = 1;
+    p[P_ATK] = (int16_t)(p[P_ATK] - p[P_ATK] / 16);     /* the volume's by the new law, as long and as loud */
+    if (p[P_SUS] > 0)
+        p[P_SUS] = (int16_t)clamp((p[P_SUS] * 250 + 4318) / 284, 0, 127);
+    if (p[P_SUS] < 127)
+        p[P_DEC] = (int16_t)clamp(p[P_DEC] + 6, 0, 127);
+    p[P_REL] = (int16_t)clamp(p[P_REL] + 6, 0, 127);
+    p[P_ED_FLT] = (int16_t)(p[P_ED_FLT] / 2);
+    p[P_E7] = (int16_t)((p[P_E7] * 100 + 63) / 127);
+    p[P_ED_SHP] = (int16_t)(p[P_ED_SHP] / 4), p[P_LD_SHP] = (int16_t)(p[P_LD_SHP] / 4);
+    if (((p[P_AT] >> 4) & 7) == 3)                      /* (AFTERTOUCH to SHAPE: lnp_core.h LNP_AT_*, its AMOUNT) */
+        p[P_AT] = (int16_t)((p[P_AT] & 127) + (p[P_AT] >> 7) / 4 * 128);
+    if (pa)                                             /* (the pulse twice as high) */
+        tr -= 12;
+    if (pa && wb != 2)                                  /* B's level against A's */
+        p[P_E3] = (int16_t)clamp(p[P_E3] * 2, 0, 127);
+    else if (!pa && wb == 2)
+        p[P_E3] = (int16_t)(p[P_E3] / 2);
+    switch (a ? p[P_E5] : -1) {
+    case PRO_R_EA: case PRO_R_ALL:                      /* as high: 3072 log2(1 + a / 127), 1/256 semitone */
+        c = a * (171 * 128 - 44 * a) / 127 * 24 / 127;
+        for (i = 0; i < 127 && i * (4936 - 16 * i) / 30 < c; i++)
+            ;
+        a = i;
+        break;
+    case PRO_R_BA:
+        a = clamp(a * 37 / 16, 0, wa < 2 ? 72 : 127);   /* (not synced, in octaves it goes sharp: 17 cents at 72, 50 at */
+        if (off && wa < 2)                              /* 127; and from 0 up, out of tune) */
+            p[P_E1] = 1;
+        break;
+    case PRO_R_EPW: a = (a + 2) / 4; break;
+    case PRO_R_BPW:
+        if (off)
+            p[P_X0] = (int16_t)(-a * 32 / 127);
+        a = (a * 29 + 32) / 64;
+        break;
+    case PRO_R_BFL:
+        if (off)
+            p[P_E6] = (int16_t)clamp(p[P_E6] - a * 16 / 127, 0, 127);
+        a = (a * 21 + 32) / 64;
+        break;
+    default: break;
+    }
+    p[P_E4] = (int16_t)a;
+    p[P_ED_FX] = (int16_t)clamp(tr, -64, 63);
+}
+
+static const param_desc_t POLYMOD_XEDIT[NPX] = {
+    [0] = {"PW", F_BIPCT, -64, 63, 0, 0, 0}, [1] = {"TRK", F_ENUM, 0, 2, 1, N_PM_TK, 0},
+    [8] = {"ATK", F_TIME, 0, 127, 0, 0, 0}, [9] = {"DEC", F_TIME, 0, 127, 84, 0, 0},
+    [10] = {"SUS", F_PCT, 0, 127, 64, 0, 0}, [11] = {"REL", F_TIME, 0, 127, 50, 0, 0},
+};
+
 static const engine_t ENG_POLYMOD = {
-    "POLYMOD", {"OSC", "MOD+FLT"},
+    "J-PRO", {"OSC", "MOD+FLT"},
     {
         {"WAVA", F_ENUM, 0, 3, 0, N_PM_WA, 0},
         {"WAVB", F_ENUM, 0, 3, 0, N_PM_WB, 0},
@@ -114,8 +148,9 @@ static const engine_t ENG_POLYMOD = {
         {"PMOD", F_PCT, 0, 127, 0, 0, 0},
         {"ROUT", F_ENUM, 0, 5, 0, N_PM_RT, 0},
         {"CUT", F_CUTOFF, 0, 127, 70, 0, 0},
-        {"RES", F_PCT, 0, 127, 20, 0, 0},
+        {"RES", F_PCT, 0, 127, 16, 0, 0},
     },
-    POLYMOD_PRESETS, sizeof(POLYMOD_PRESETS) / sizeof(POLYMOD_PRESETS[0]), 1, polymod_note_on, polymod_render,
-    0xE8A4, {P_E4, P_E6, P_E7, P_REL}, 0, 0, 0, 0, 0, 0, polymod_spread, 0,
+    POLYMOD_PRESETS, NELEM(POLYMOD_PRESETS), 1, pro_note_on, pro_render,
+    0xE8A4, {P_E4, P_E6, P_E7, P_REL}, .amp = pro_amp, .spread = polymod_spread,
+    .xedit = POLYMOD_XEDIT, .xpre = POLYMOD_X, .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"},
 };

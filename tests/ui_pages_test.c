@@ -251,12 +251,13 @@ int main(int argc, char **argv)
             for (k = 0; k < (ENG_HIDDEN(e) ? 0u : ENGINES[e]->npresets); k++) {   /* (1.1: TRIO's place, never offered) */
                 for (hits = 0, n = 0; n < NBANK; n++)
                     hits += BANK[n].kind != BK_GONE && BANK[n].e == e && bank_pi[n] == k;
-                if (hits != 1) {
+                /* (2.6) J-B3's 9..15 are 2.5's places of J-FISA's 0..6: in the list as J-FISA's */
+                if (hits != (LNP_FISA && e == 7u && k >= 9u && k <= 15u ? 0u : 1u)) {
                     printf("ui: preset %s (engine %u) is %u times in BANK\n", ENGINES[e]->presets[k].name, e, hits);
                     fails++;
                 }
             }
-        for (n = 0; n < NOLD; n++)                   /* (1.1) the INITs: 1.2.3's last NINIT entries, first on the list */
+        for (n = 0; n < NOLD; n++)                   /* (1.1) the INITs: 1.2.3's last NINIT entries */
             if ((BANK[n].kind == BK_INIT) != (n >= NBASE)) {
                 printf("ui: BANK %s (engine %u): the INITs must be the last %u entries\n", BANK[n].name, BANK[n].e, NINIT);
                 fails++;
@@ -272,10 +273,14 @@ int main(int argc, char **argv)
             }
         for (hits = 0, n = 0; n < NBANK; n++)
             hits += BANK[n].kind == BK_INIT;
-        if (bank_list[0] != NBASE || bank_pos[NBASE] != 0 || bank_pos[0] != hits) {
-            printf("ui: the PRESETS list does not start with the INITs, then 808 BOOM\n");
-            fails++;
-        }
+        for (n = 0; n < bank_n; n++)                 /* (2.6) by kind, by ENG_ORDER in each, the INITs last */
+            if ((BANK[bank_list[n]].kind == BK_INIT) != (n >= bank_n - hits) ||
+                (n && (BANK[bank_list[n - 1u]].kind > BANK[bank_list[n]].kind ||
+                       (BANK[bank_list[n - 1u]].kind == BANK[bank_list[n]].kind &&
+                        eng_ord(BANK[bank_list[n - 1u]].e) > eng_ord(BANK[bank_list[n]].e))))) {
+                printf("ui: the PRESETS list out of order at %u (%s)\n", n, BANK[bank_list[n]].name);
+                fails++;
+            }
         for (n = 0; n < NBANK; n++)                  /* (1.1) every entry listed once, a GONE one as its sound */
             if (bank_pos[n] == BANK_NONE || (BANK[n].kind != BK_GONE && bank_list[bank_pos[n]] != n)) {
                 printf("ui: BANK %s (engine %u): not on the list\n", BANK[n].name, BANK[n].e);
@@ -1970,8 +1975,8 @@ int main(int argc, char **argv)
         ok &= total1 == total0 + 1u && !strcmp(ui.msg, "FAV REMOVED") && fav[1] == FAV_NONE && fav_dirty;
         {   /* Program Change: the n-th sound of the list without the favourites, as before */
             uint32_t kk;
-            e = preset_at(1, &kk);
-            ok &= preset_go_to(&trk[2], 0) == 0 && trk[2].eng_req == base_at(0, &kk);
+            (void)kk;                                  /* (2.6: BANK's order, whatever the list shows: 0 is 808 BOOM) */
+            ok &= preset_go_to(&trk[2], 0) == 0 && trk[2].eng_req == BANK[0].e && trk[2].preset == bank_pi[0];
         }
         {   /* (2.7.2) Bank Select: bank 1 + PC 0 loads list index 128, past the 7-bit Program Change range (pc_poll) */
             uint32_t e128, p128;

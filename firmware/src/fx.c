@@ -285,6 +285,8 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
         rev_g_last = g, rev_k_last = lpk, cho_d_last = cdepth;
     gq = rev_g_last << CTL_LOG2, dgq = g - rev_g_last, kq = rev_k_last << CTL_LOG2, dkq = lpk - rev_k_last;
     rev_g_last = g, rev_k_last = lpk;
+    if (rev_frz)                                        /* (LIVEnPERF 2.6, QA FRZ-01: let go, the loop comes down from */
+        rev_g_last = rev_k_last = 32767;                /* the hold to its gain over a block: was a step, a tick) */
     const uint32_t L0 = REV_LINE[0] + REV_MOD + 2u, B1 = L0, B2 = B1 + REV_LINE[1], B3 = B2 + REV_LINE[2];
     {   /* the chorus' two read points (Q8 samples back) and line 0's extra length, at both ends of the block */
         int32_t s0 = osc_sine(fx.cho_ph), s1, m0 = osc_sine(fx.rev_ph), m1;
@@ -445,6 +447,7 @@ typedef struct {
     int8_t mode;                                        /* -1 LP, 1 HP, 0 off */
     uint8_t seed;                                       /* (2.6) bit per channel: the LP's state from its next sample */
     uint8_t xo;                                         /* LIVEnPERF 2.2: blocks left of the fade to off (DJF_XO) */
+    uint8_t xi;                                         /* blocks left of the fade into the low-pass (DJF_XO) */
     int32_t z[4][2];                                    /* the SVF states, per channel */
 } djf_t;
 static djf_t djf, tflt[NTRK];
@@ -470,10 +473,13 @@ static int djf_block(djf_t *f, int32_t v, tsvf_t *c, int32_t reso)
     int32_t to, st;
     if (f->xo && !--f->xo)                              /* (LIVEnPERF 2.2) faded to the signal: off */
         f->mode = 0;
+    if (f->xi)
+        f->xi--;
     if (v < 0 && !f->mode) {                            /* (switching side: from off, 2.2) */
         f->mode = -1;
         f->cut = 127 << 8;
         memset(f->z, 0, sizeof f->z);
+        f->xi = DJF_XO;                                 /* (its lag, about a sample, came at once: a tick on a bass) */
         f->seed = 15;                                   /* (2.6) the low-pass starts where the signal is: from rest
                                                          * its output began at 0 under a sounding note (a click) */
     } else if (v > 0 && !f->mode) {
@@ -488,9 +494,19 @@ static int djf_block(djf_t *f, int32_t v, tsvf_t *c, int32_t reso)
                                                          * 4 times that, to open (then the fade, then the other side) */
     f->cut += clamp(to - f->cut, -st, st);
     if (!f->xo && (f->mode < 0 ? v >= 0 : v <= 0) && f->cut == to)
-        f->xo = DJF_XO;                                 /* fully open again: off, after the fade (LIVEnPERF 2.2) */
+        f->xo = (uint8_t)(DJF_XO - f->xi), f->xi = 0;   /* fully open again: off, after the fade (LIVEnPERF 2.2;
+                                                         * from the share the fade in had reached) */
     tsvf_coef(c, f->cut, reso);
     return 1;
+}
+/* the knob v taken at once, the filter from rest: for a part that starts to sound again */
+static void tflt_snap(djf_t *f, int32_t v)
+{
+    if ((f->mode < 0 ? -1 : f->mode > 0) == (v < 0 ? -1 : v > 0) && (!v || f->cut == (v < 0 ? (127 << 8) + v * 90 * 4 : v * 90 * 4)))
+        return;                                         /* already there: the same samples */
+    memset(f, 0, sizeof *f);
+    f->mode = (int8_t)(v < 0 ? -1 : v > 0);
+    f->cut = v < 0 ? (127 << 8) + v * 90 * 4 : v * 90 * 4;
 }
 /* n samples of channel ch through the filter (x within +-140000) */
 static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t ch)
@@ -511,6 +527,8 @@ static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t 
                                                          * 0, DJF_XO_LOG2 bits); blended with the clamped x, b[i] - x
                                                          * added back: no 32-bit overflow however loud b[i] is */
             y = x + (((y - x) * (int32_t)((f->xo - 1u) * CTL + CTL - 1u - i)) >> DJF_XO_LOG2) + (b[i] - x);
+        else if (f->xi)                                 /* from the signal into the low-pass (w: 0 .. 255) */
+            y = b[i] + (((y - b[i]) * (int32_t)((DJF_XO - f->xi) * CTL + i)) >> DJF_XO_LOG2);   /* (|y - b[i]| < 2^23) */
         b[i] = y;
     }
 }
@@ -842,7 +860,7 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b);
  * The sound set aside per core, as part_buf is (a part may fade on each core at once) */
 static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into the set mx, through the scratch b */
 {
-    static int16_t pnew[2][P_COUNT] __attribute__((section(".lowram")));
+    static int16_t pnew[2][P_NALL] __attribute__((section(".lowram")));
     int16_t *pn = pnew[mx != &acc[0]];
     if (!(t->pold && XF_OLD(t))) {                       /* (LIVEnPERF 2.4: its tail too, voice.c xf_hold) */
         mix_part_run(t, n, mx, b);
@@ -892,6 +910,9 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
         uint8_t *rest = &snd_rest[(uint32_t)(t - trk) % NPART];
         if (!t->mix_on || *rest)                        /* (LIVEnPERF 2.2: after silence or MUTE, as it is now) */
             sl[0] = (int16_t)c, sl[1] = (int16_t)d, sl[2] = (int16_t)r;
+        if (*rest)
+            tflt_snap(&tflt[(uint32_t)(t - trk) % NTRK], t->p[P_TFLT]);   /* (TONE turned while silent: as it is now, not
+                                                         * gliding there under the next note's attack, ~43 ms) */
         if (*rest)
             t->mix_on = 0;                              /* (LIVEnPERF 2.4, QA: LEVEL and PAN too: a preset's first note
                                                          * began at the level of the one before, up to 14 dB off) */

@@ -206,15 +206,12 @@ UI_SMALL static void lnp_ring_stop(void)         /* STOP ▶: every sound still 
     ui_message(any ? "STOPPED" : "NOTHING RINGING");
 }
 UI_SMALL static int lnp_drums_muted(void) { return TDRUM->p[P_MUTE] != 0; }
-UI_SMALL static void lnp_drums_mute(int on)      /* rehearsal: the song's (saved with it); Show: until the next song */
+/* (2.6, UX's rule: a gesture of playing is not an edit) rehearsal: till the next bank, nothing unsaved, SAVE held writes it
+ * on GROOVE only (lnp_song.c lnp_put); a bank whose drums are OFF: on for now, the bank as it was. Show: until the next song */
+UI_SMALL static void lnp_drums_mute(int on)
 {
-    if (!lnp_show) {
-        lnp_drmute = (uint8_t)(on != 0);                 /* (the song's drums record keeps it: lnp_capture) */
-        if (!on && lnp_cur != LNP_NONE && !(lnp_scn[0].drum & 1u)) {
-            lnp_scn[0].drum |= 1u;                       /* (PART 1's drums OFF: on, played on the keys, no groove) */
-            lnp_set_touch();
-        }
-    }
+    if (!lnp_show)
+        lnp_drmute = (uint8_t)(on != 0 && (lnp_scn[0].drum & 1u));
     TDRUM->p[P_MUTE] = (int16_t)(on != 0);              /* (Show: the song's own back on the next one, lnp_load_now) */
     ui_message(on ? "DRUMS MUTED" : "DRUMS ON");
     lnp_gen++;
@@ -284,7 +281,7 @@ UI_SMALL static uint32_t lnp_place_info(uint32_t place, char *nm, char *eng)
     lnp_snd_label(nm, lnp_cur, place);
     e = d->engine;
     if (su && su <= UP_SLOTS && up_used(su - 1u))
-        e = up_crec(su - 1u)->engine;
+        e = up_eng(up_crec(su - 1u));
     else if (!su) {
         uint32_t p = d->preset;
         lnp_fac_live(&e, &p);                            /* (1.1: a retired engine's: the one it is now) */

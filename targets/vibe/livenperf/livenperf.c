@@ -553,12 +553,12 @@ static void v_event(const vibe_event *e)
     if (e->type == VIBE_EV_BUTTON && vs_fkey(e))
         return;
     if (e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
-        /* (Jim 2026-12-16, aliases where the device has them) MENU = GLO; < > = the pages, as B (not on STAGE, where B
-         * is the tempo, nor MENU in SHOW, where GLO is the next song) */
+        /* (Jim 2026-12-16, aliases where the device has them) MENU = GLO (not in SHOW, where GLO is the next song);
+         * < > = the pages, by the role the core gives them (as the SMK's < >; on STAGE the presets) */
         if (e->down && e->id == VB_MENU && !lnp_show && !lnp_ask)   /* (QA VB-03: NOT SAVED takes GLO as SAVE) */
             vq_put(VQ_TAP, B_GLO, 80, 0);
-        else if (e->down && e->id != VB_MENU)       /* (2.0) on STAGE too: SELECT walks the song's sounds there */
-            vq_put(VQ_ENC, EN_SELECT, (int16_t)(e->id == VB_RIGHT ? 256 : -256), 0);
+        else if (e->down && e->id != VB_MENU)
+            vq_put(VQ_ENC, lnp_lists_pages_role(), (int16_t)(e->id == VB_RIGHT ? 256 : -256), 0);
     } else if (e->type == VIBE_EV_BUTTON && e->id == VB_STOP) {   /* STOP stops; it never starts (PLAY toggles, as the unit) */
         if (e->down && song.playing)
             vq_put(VQ_TAP, B_PLAY, 80, 0);

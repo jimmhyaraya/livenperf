@@ -23,7 +23,7 @@ static int vp_on(void)                             /* the native sound page inst
 #define VP_MAXP 8u
 static uint8_t vp_idx[VP_MAXP];
 static uint32_t vp_n, vp_cur;
-static void vp_pages(void)                         /* the family's pages as SELECT walks them (lnp_page_walk) */
+static void vp_pages(void)                         /* the family's pages as the pages' wheel walks them (lnp_page_step) */
 {
     const page_t *pg = cur_page();
     uint32_t i;
@@ -44,10 +44,10 @@ static const char *vp_title(const page_t *pg)
     const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;
     return pt ? pt : pg->title;
 }
-static void vp_go(uint32_t k)                      /* to page k of the family, as SELECT does */
+static void vp_go(uint32_t k)                      /* to page k of the family (a touch: no wheel's role) */
 {
     if (k < vp_n && k != vp_cur)
-        lnp_page_walk((int32_t)k - (int32_t)vp_cur), ui.force = 1;
+        lnp_page_step((int32_t)k - (int32_t)vp_cur), ui.force = 1;
 }
 static int vp_val(const page_t *pg, uint32_t c, char *lb, char *val, int32_t *ratio)   /* 0: an empty slot */
 {

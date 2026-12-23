@@ -845,9 +845,13 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
     case ED_PRESET:                                        /* engine, preset */
         if (na < 2u || a[0] >= NENGINES)
             return;
-        if (a[0] != TSEL->eng_req)
-            set_engine(a[0]);
-        apply_preset(a[1]);
+        {
+            uint32_t e = a[0], p = a[1];
+            org_fac_live(&e, &p);                          /* (2.6: J-B3's 9..15 are J-FISA's) */
+            if (e != TSEL->eng_req)
+                set_engine(e);
+            apply_preset(p);
+        }
         ui.force = 1;
         ed_b(ed_eng(TSEL));
         ed_b(TSEL->preset);
@@ -873,9 +877,13 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         break;
 #endif
     case ED_NAMES:                                         /* preset names of an engine */
-        if (na < 1u || a[0] >= NENGINES)
+        if (na < 1u)
             return;
         ed_b(a[0]);
+        if (a[0] >= NENGINES) {                            /* (LIVEnPERF 2.6: the drums, no engine: none, said) */
+            ed_b(0), ed_str("", 8), ed_str("", 8);
+            break;
+        }
         ed_b(ENGINES[a[0]]->npresets);
         for (i = 0; i < ENGINES[a[0]]->npresets; i++)
             ed_str(ENGINES[a[0]]->presets[i].name, 12);
@@ -973,13 +981,13 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             for (j = 0; u && j < 12u; j++)
                 nm[j] = up_crec(i)->name[j];
             ed_b(u);
-            ed_b(u ? up_crec(i)->engine : 0u);
+            ed_b(u ? up_eng(up_crec(i)) : 0u);
             ed_str(nm, 12);
         }
         break;
     }
     case ED_UP_GET: {                                      /* slot -> slot, used, engine, name, P_COUNT x v14, 16 x (note, flags) */
-        int16_t v[P_COUNT];
+        int16_t v[P_NALL];
         char nm[13] = {0};
         const up_crec_t *r;
         uint32_t u;
@@ -993,7 +1001,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             nm[i] = r->name[i];
         ed_b(a[0]);
         ed_b(u);
-        ed_b(u ? r->engine : 0u);
+        ed_b(u ? up_eng(r) : 0u);
         ed_str(nm, 12);
         for (i = 0; i < P_COUNT; i++)
             ed_v(u ? v[i] : 0);
@@ -1001,6 +1009,8 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_b(0u);                                      /* (LIVEnPERF 1.0: no pattern kept) */
             ed_b(0u);
         }
+        for (i = P_X0; i < P_NALL; i++)                     /* (LIVEnPERF 2.6) the engine's own values, NPX x v14 */
+            ed_v(u ? v[i] : 0);
         break;
     }
     case ED_UP_PUT: {                                      /* slot, engine, name, values, pattern -> slot, rc */
@@ -1010,11 +1020,18 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             return;
         rc = (uint32_t)up_parse(a, na, &r, &slot);
         if (!rc) {
-            int16_t v[P_COUNT];
-            up_values(&r, v);                              /* each value inside its range */
+            int16_t v[P_NALL];
+            const uint8_t *xa = a + na - 2u * NPX;         /* (2.6) ... and back, after the pattern: a file of before
+                                                            * has none (its sound made this engine's, up_xvals) */
+            uint32_t n0 = 0;
+            for (; a[2u + n0]; n0++)
+                ;
+            for (i = 0; i < NPX; i++)
+                v[P_X0 + i] = (int16_t)((int32_t)((xa[2u * i] & 127u) | (xa[2u * i + 1u] & 127u) << 7) - 8192);
+            up_valuesx(&r, na == 3u + n0 + 2u * P_COUNT + 32u + 2u * NPX ? &v[P_X0] : 0, v);   /* each inside its range */
             for (i = 0; i < P_COUNT; i++)
                 r.p[i] = v[i];
-            rc = ed_flash_busy() ? 3u : up_put(slot, &r, UP_KIND_KEEP) ? 2u : 0u;
+            rc = ed_flash_busy() ? 3u : up_putx(slot, &r, &v[P_X0], UP_KIND_KEEP) ? 2u : 0u;
         }
         ed_b(a[0]);
         ed_b(rc);

@@ -407,7 +407,7 @@ static void fm6_spread(track_t *t, voice_t *v, uint32_t r)
 }
 
 static const engine_t ENG_FM6 = {
-    "FM6", {"OPS", "PATCH"},
+    "J-DX7", {"OPS", "PATCH"},
     {
         {"ALG", F_INT, 0, 32, 0, N_FM6_ALG, 0},
         {"FB", F_INT, -7, 7, 0, 0, 0},

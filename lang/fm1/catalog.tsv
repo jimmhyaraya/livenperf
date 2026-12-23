@@ -366,7 +366,7 @@ REMOTE OFF	224	both	GLO help line (the label it starts with, as its column's)
 CTRL CHANNEL: GLO %d/%d	224	both	GLO help line (the label it starts with, as its column's)
 CALIB: TEACH THE CONTROLS	224	both	GLO help line (the label it starts with, as its column's)
 KNOB 4, SAVE: CALIB, FACTORY	224	both	GLO help line (the label it starts with, as its column's)
-LIGHTS, AUDIO: NEXT PAGE	224	both	GLO help line (the label it starts with, as its column's)
+THE REST: HOLD SAVE	224	both	GLO help line, under SAVING: what does not save by itself
 KNOBS: REMOTE ABS OR REL	224	both	GLO help line (the label it starts with, as its column's)
 TIPS: STAGE'S HINTS	224	both	GLO help line (the label it starts with, as its column's)
 SAVING: GRID, BPM, NAME	224	both	GLO help line (the label it starts with, as its column's)
@@ -805,3 +805,7 @@ PREVIEW NOT IN THE BANK	184	both	notice: the preset only heard is not saved with
 AGAIN: STORE, %d BANKS	184	both	question: SAVE again does it: a groove other banks play
 AGAIN: STORE, %d BANK	184	both	the same, 1 (n=1)
 SAVE AGAIN: LEARN	184	both	question: SAVE again does it
+NOT SAVED: HOLD SAVE	196	both	STAGE's last line, red: the bank or a kit not saved
+PRESET: SAVE, HOLD SAVE	196	both	STAGE's last line, red: a preset edited (SAVE opens it, HOLD SAVE there stores it)
+IT STARTS DRUMS MUTED	184	both	notice: the bank saved with its drums muted
+IT STARTS DRUMS ON	184	both	notice: the bank saved with its drums on

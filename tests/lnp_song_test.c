@@ -2518,7 +2518,7 @@ int main(void)
             dstep_set(&TDRUM->dstep[1], 13, LV_SOFT, 0);  /* (as the GRID does) a shaker on step 2 */
             CHECK(lnp_grv_edited(), "2.3: the shaker: ROCK EDITED");
             lnp_gst = 0;
-            lnp_knob(GR_LGRV, 2, 1);                     /* STORE into USER 1 (empty: at once; 2.2: a cursor on it) */
+            lnp_act_run = 1, lnp_knob(GR_LGRV, 2, 1), lnp_act_run = 0;   /* STORE into USER 1 (empty: at once; 2.2: a cursor on it) */
             CHECK((TDRUM->dstep[1].on[1] & (1u << 5)) && lnp_groove_now == LNP_NGROOVE + 1u && !lnp_grv_edited() &&
                       lnp_scn_groove(&lnp_scn[lnp_scene]) == LNP_NGROOVE + 1u && !strcmp(ui.msg, "STORED IN USER 1"),
                   "2.3: STORE: the drum steps as they are (the shaker), the part on USER 1 (%s)", ui.msg);
@@ -3980,7 +3980,7 @@ int main(void)
              * after some banks: the rest at the next power-on. And every value but P_AT fits 8 bits */
             static up_bank2_t ob[UP_NBANK];
             static const uint16_t SL[8] = {1, 23, 24, 41, 42, 100, 125, 143};
-            int16_t want[8][P_COUNT], v[P_COUNT];
+            int16_t want[8][P_NALL], v[P_NALL];           /* (2.6: an engine's own values too) */
             uint32_t i, j, b, ok = 1, e;
             for (e = 0; e < NENGINES + 1u; e++)          /* (NENGINES: the common parameters) */
                 for (j = e < NENGINES ? P_E0 : 0u; j < (e < NENGINES ? P_COUNT : P_E0); j++) {
@@ -4006,6 +4006,8 @@ int main(void)
                     r->p[j] = (int16_t)(TP[j].min + (int32_t)(i * 3u + j) % 3);
                 r->p[P_AT] = (int16_t)(i % 2u ? -3000 - (int32_t)i : 4133 + (int32_t)i * 100);
                 up_values(r, want[i]);
+                for (j = 0; j < up_xn(r->engine); j++)   /* (2.6: their places in the record: nothing of the sound's) */
+                    want[i][up_xat(r->engine, j)] = up_desc(r->engine, up_xat(r->engine, j))->def;
             }
             ob[2].r[5].used = UP_USED, ob[2].r[5].ver = 2, ob[2].r[5].np = 3;   /* (not whole: left out) */
             for (b = 0; b < UP_NBANK; b++) {
@@ -4023,8 +4025,8 @@ int main(void)
                     if (!up_used(SL[i]) || memcmp(v, want[i], sizeof v))
                         printf("  slot %u: used %d, P_AT %d / %d\n", (unsigned)SL[i], up_used(SL[i]), v[P_AT], want[i][P_AT]);
                 }
-                CHECK(ok && up_crec(24)->kind == 0u && up_crec(41)->kind == 1u + BK_BASS &&
-                          up_crec(100)->kind == 1u + BK_PAD && up_crec(1)->kind == 0u && up_crec(23)->kind == 1u + BK_BASS,
+                CHECK(ok && up_kind(24) == 0u && up_kind(41) == 1u + BK_BASS && up_kind(100) == 1u + BK_PAD && up_kind(1) == 0u &&
+                          up_kind(23) == 1u + BK_BASS,
                       "1.4: U2, U24, U25, U42, U43, U101, U126, U144 as they were; SUB BASS a bass, WARM PAD a pad, OLD unknown");
                 for (i = ok = 0; i < UP_SLOTS; i++)
                     ok += (uint32_t)up_used(i);
