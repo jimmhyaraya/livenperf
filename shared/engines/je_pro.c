@@ -35,6 +35,7 @@
  *               PRO_WMORE bits 5, 6: the LFO's vibrato not on A, not on B (the host takes it out of the pitch and
  *               gives it in PRO_LFO16, 1/16 semitones)
  *               PRO_FINEB 0 .. 127 B's FINE, up to a semitone above
+ *               PRO_FRQA 0 .. 48 A above the key, semitones
  *               PRO_PMDST 0: PRO_ROUT's routes; else POLY MOD as the original has it, bit 0 FREQ A, 1 PW A, 2 FILTER:
  *               PRO_PMOD is the filter envelope's amount and PRO_PMB oscillator B's, both to every destination lit
  * It gives pro_note_on, pro_fenv (engine_t.fenv: Q15), pro_amp (engine_t.amp) and pro_render. */
@@ -316,10 +317,11 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t pmd = (uint32_t)p[PRO_PMDST] & 7u;
     int32_t la = more & 96u && !(more & 32u) ? PRO_LFO16 : 0, lb = more & 96u && !(more & 64u) ? PRO_LFO16 : 0;
     int32_t ab = pmd ? clamp(p[PRO_PMB], 0, 127) : amt, ab0 = pmd ? ab : am0;
+    int32_t fa = clamp(p[PRO_FRQA], 0, 48) * 16;        /* A above the key, semitones (the original's FREQUENCY of A) */
     uint32_t eA = pmd ? pmd & 1u : rt == PRO_R_EA || rt == PRO_R_ALL, bA = pmd ? pmd & 1u : rt == PRO_R_BA || rt == PRO_R_ALL;
     uint32_t ePW = pmd ? pmd >> 1 & 1u : rt == PRO_R_EPW, bPW = pmd ? pmd >> 1 & 1u : rt == PRO_R_BPW, eF = pmd >> 2 & 1u;
 #else
-    enum { both = 0, xb = 0, wbw = 1u << 31, eF = 0, la = 0, lb = 0 };
+    enum { both = 0, xb = 0, wbw = 1u << 31, eF = 0, la = 0, lb = 0, fa = 0 };
     int32_t ab = amt, ab0 = am0;
     uint32_t eA = rt == PRO_R_EA || rt == PRO_R_ALL, bA = rt == PRO_R_BA || rt == PRO_R_ALL, ePW = rt == PRO_R_EPW, bPW = rt == PRO_R_BPW;
 #endif
@@ -348,14 +350,14 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             ib += (uint32_t)((int32_t)(ib >> 12) * (clamp(p[PRO_FINEB], 0, 127) * 244 / 127));
 #endif
     }
-    if (la) {                                           /* (the LFO on A's pitch alone, or on B's: the host left it out) */
-        ia = pitch_inc((uint32_t)clamp(m->pitch16 + la, 0, 2047));
+    if (la | fa) {                                           /* (the LFO on A's pitch alone, or on B's: the host left it out) */
+        ia = pitch_inc((uint32_t)clamp(m->pitch16 + la + fa, 0, 2047));
         if (m->fine)
             ia += (uint32_t)((int32_t)(ia >> 12) * m->fine);
     }
     /* the envelope on A's pitch: 1306 x - 538 x^2 sixteenths of a semitone (768 at the top) */
     if (eA && amt) {
-        int32_t e = mulq15(m->envq15, amt * (4936 - 16 * amt) / 30), f = clamp(((m->pitch16 + la) << 4) + e, 0, 2047 << 4);   /* (1/256 st) */
+        int32_t e = mulq15(m->envq15, amt * (4936 - 16 * amt) / 30), f = clamp(((m->pitch16 + la + fa) << 4) + e, 0, 2047 << 4);   /* (1/256 st) */
         ia = pitch_inc((uint32_t)f >> 4);
         ia += (uint32_t)((int32_t)(ia >> 12) * (((f & 15) * 15) >> 4));
         if (m->fine)
