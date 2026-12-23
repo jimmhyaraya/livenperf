@@ -59,6 +59,6 @@ ok(u.has(l, 'the bank, from any screen', 'el banco, desde cualquier pantalla') &
 l = u.btn(HOME); ok(u.has(l, 'ENTER: BANK PRESETS', 'ENTER: PRESETS DEL BANCO'), 'a Launchkey: its ENTER, the rest translated');
 l = u.btn(HOME); ok(u.has(l, 'IN SHOW', 'EN SHOW'), 'a Launchkey: its own help'); u.png('help-es');
 l = u.btn(HOME); u.e.lg_test_lang(0); l = u.run(0.1); ok(u.has(l, 'ENTER: BANK PRESETS', 'ENTER: BANK PRESETS'), 'a Launchkey in English: ENTER');
-u.e.lg_test_ctl(1); l = u.run(0.1); ok(u.has(l, 'ENTER: BANK PRESETS', 'ENTER: BANK PRESETS'), 'an SMK-37: ENTER stays');
+u.e.lg_test_ctl(1); l = u.run(0.1); ok(u.has(l, 'ENTER: BANK PRESETS', 'PARA: BANK PRESETS'), 'an SMK-37: PARA');
 files.set('lang.cfg', Buffer.from('\xff\xfeXX', 'latin1')); u = unit(); l = u.run(0.1); if (!l.some((c) => c[7] === 'REH')) l = u.btn(HOME); ok(u.has(l, 'REH', 'REH'), 'a damaged lang.cfg: English');
 process.exit(bad ? 1 : 0);

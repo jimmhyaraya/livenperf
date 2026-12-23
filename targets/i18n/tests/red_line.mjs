@@ -53,7 +53,7 @@ for (const c of [0, 1, 2]) {
   const v = e.lg_test_grvled(); ok((v & 15) === 3 && (v >> 4 & 15) < 3, `${w}: SEQ lit, not SAVE (${v & 15}, ${v >> 4 & 15}; the controller's ${v >> 8 & 15}, ${v >> 12 & 15})`);
   if (c) ok((v >> 8 & 15) === 3 && (v >> 12 & 15) < 3, `${w}: the controller's the same`);
   if (c === 2) { hello(); midi(0xBF, 95, 5); run(0.3); } else enc(KNOB3, -6);
-  wait(3); pic(`${w}-level`); stage();
+  wait(3); pic(`${w}-level`); if (c < 2) ok(has(/^\d+%$/), `${w}: LEVEL whole [${texts().filter((x) => /%/.test(x)).join()}]`); stage();
   ok(line() === `NOT SAVED: HOLD ${HOLD}`, `${w}: the bank: ${line()}`); pic(`${w}-red-bank`);
   save(); run(0.5); pic(`${w}-saved`); wait(5); ok(!line(), `${w}: held, saved, no red line`);
   // GLO: under SAVING, what saves by itself and the rest
@@ -63,6 +63,9 @@ for (const c of [0, 1, 2]) {
   e.lg_test_lang(0); btn(B.F1); stage();
   // a preset
   btn(B.ENV); wait(1); enc(KNOB1, 4); stage();
+  // HOME held to SHOW with it: said, and held again it goes in, at 3 s, however long it is held (UX, 23-dec)
+  const home = (s) => { if (!c) return btn(B.RETURN, s); hello(); midi(0xBF, 108, 127); wait(s); midi(0xBF, 108, 0); run(0.3); };
+  for (const s2 of [3.4, 6]) { home(3.4); ok(has('PRESET NOT SAVED: AGAIN') && !has('SHOW'), `${w}: held to SHOW: PRESET NOT SAVED: AGAIN`); home(s2); wait(3); ok(has('SHOW'), `${w}: held again ${s2} s: SHOW`); home(3.4); wait(3); ok(!has('SHOW'), `${w}: and back`); if (line() === '') { btn(B.ENV); wait(1); enc(KNOB1, 4); stage(); } }
   ok(line() === `PRESET: ${OPEN}, HOLD ${HOLD}`, `${w}: a preset: ${line()}`); pic(`${w}-red-preset`);
   for (const l of [1, 2, 3, 4, 5, 6, 7, 8, 9]) { e.lg_test_lang(l); wait(0.4); const r = said().filter((x) => x.y === 260), a = r.find((x) => x.c === RED), p = r.find((x) => x.c !== RED);
     ok(a && a.t !== a.en && a.t.includes(HOLD) && a.t.split(OPEN).length - 1 >= (OPEN === HOLD ? 2 : 1) && (c === 1 || !/SAVE|PARA/.test(a.t)) && (!p || a.x + a.w < p.x - p.w), `${w}, language ${l}: ${a && a.t}`); if (l === 2 || l === 9) pic(`${w}-red-lang${l}`); }

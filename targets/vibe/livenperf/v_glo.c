@@ -216,6 +216,14 @@ static void vg_head(void)
     vg_text(b, 440, 46, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
+static void vg_whole(char *v)                      /* "74.0%" to "74%" (UX: the drums' LEVEL) */
+{
+    char *d = v;
+    while (*d && *d != '.')
+        d++;
+    if (*d)
+        str_cpy(d, "%", 2);
+}
 static void vg_knobs(void)                         /* the four values as the core draws them */
 {
     int c;
@@ -229,6 +237,8 @@ static void vg_knobs(void)                         /* the four values as the cor
             str_cpy(v + str_len(v), " ", 2);       /* (UX 2.3: a word, "USER 3 EMPTY"; a unit stays on: "80%") */
         if (vg_col[c].un[0] && str_len(v) + str_len(vg_col[c].un) < sizeof v)
             str_cpy(v + str_len(v), vg_col[c].un, sizeof v - str_len(v));
+        if (c == 2 && (vr_on() || vd_on()) && str_eq(vg_col[c].un, "%"))
+            vg_whole(v);
         {
             uint32_t i;                            /* (the FM-1's small names, "kick": capitals here) */
             for (i = 0; vd_on() && v[i]; i++)
@@ -358,16 +368,17 @@ static void vg_rows(void)
             vg_rect(470 - vg_text_width(v, VG_BIG) - 22, y + 8, 14, 20, vs_565(vg_col[c].vc));
         {
             char h[LG_HELP];
+            const char *lb = c == 3 && str_eq(vg_col[c].lb, "SAVE") ? "ENTER" : vg_col[c].lb;   /* (as vn_knob4: one name) */
             int vw = vg_text(v, 470, y + 2, VG_BIG, str_eq(vg_col[c].lb, "COLOR") && !str_eq(vg_col[c].val, "--") ? vs_565(vg_col[c].vc) : VS_HI, VG_RIGHT);
             if (vg_help(cur_page()->graph, (uint32_t)c, h, sizeof h)) {
                 int room = 470 - vw - 16 - 16;
                 lg_fit(h, room);                   /* (i18n: in the language, then cut; else as it was) */
                 while (str_len(h) > 3u && vg_text_width(h, VG_SMALL) > room)   /* (too long: cut, with "..") */
                     h[str_len(h) - 3u] = '.', h[str_len(h) - 2u] = '.', h[str_len(h) - 1u] = 0;
-                vg_text(vg_col[c].lb, 16, y + 2, VG_BOLD, VS_TCOL[c], VG_LEFT);
+                vg_text(lb, 16, y + 2, VG_BOLD, VS_TCOL[c], VG_LEFT);
                 vg_text(h, 16, y + 19, VG_SMALL, VS_MID, VG_LEFT);
             } else {
-                vg_text(vg_col[c].lb, 16, y + 10, VG_BOLD, VS_TCOL[c], VG_LEFT);
+                vg_text(lb, 16, y + 10, VG_BOLD, VS_TCOL[c], VG_LEFT);
             }
         }
         if (c < 3)

@@ -331,11 +331,15 @@ __attribute__((export_name("lg_test_ctl"))) void lg_test_ctl(uint32_t on) { exte
 __attribute__((export_name("lg_test_lang"))) uint32_t lg_test_lang(uint32_t l) { lg_lang = (uint8_t)(l < LG_NLANG ? l : 0); memset(lg_cache, 0, sizeof lg_cache); ui.force = 1; return LG_NLANG; }
 #endif
 
-/* (UX) a controller plays the panel; the host says which (lnp_linux.c). 1: the SMK-37, its KNOB 1-4 are K5-K8. 2: the
- * Launchkey, that and the words on its label (Jim, 23-dec): MENU and ENTER; RETURN and HOME are MENU, DATA PUSH and SAVE
- * as a button ENTER (SAVE stays the verb: SAVE FAILED, SAVE THE BANK); the guide and the help are its
+/* (UX) a controller plays the panel; the host says which (lnp_linux.c). 1: the SMK-37, 2: the Launchkey. KNOB 1-4 are its
+ * K5-K8, and the words are its label's (LG_BTN): RETURN and HOME the first, DATA PUSH, ENTER and SAVE as a button the
+ * second (SAVE stays the verb: SAVE FAILED, SAVE THE BANK); the guide and the help are its
  * own (LG_GUIDE). Changed in what is drawn, after the translation: the texts stay the VIBE's, one translation each. */
 uint8_t lnp_i18n_ctl;
+/* the two buttons back and in, as each controller has them printed (UX: one table, whatever the text): the SMK-37, the
+ * Launchkey; alone, the VIBE's RETURN and ENTER / DATA PUSH as written */
+static const char *const LG_BTN[2][2] = {{"PATCH", "PARA"}, {"MENU", "ENTER"}};
+static uint8_t lg_vibe;                            /* drawing the VIBE's own guide: its keys */
 static int lg_at(const char *s, const char *w)     /* s starts with w, as a whole word */
 {
     uint32_t i;
@@ -344,20 +348,15 @@ static int lg_at(const char *s, const char *w)     /* s starts with w, as a whol
             return 0;
     return !((s[i] >= 'A' && s[i] <= 'Z') || (s[i] >= 'a' && s[i] <= 'z') || (s[i] >= '0' && s[i] <= '9'));
 }
-static int lg_red(const char *s)                   /* what is not saved yet, and how: the SMK-37 names its PARA there (UX) */
-{
-    return lg_eq(s, "NOT SAVED: HOLD DATA PUSH") || lg_eq(s, "PRESET: ENTER, HOLD DATA PUSH") ||
-           lg_eq(s, "GRID, BPM, NAME  THE REST: HOLD DATA PUSH");
-}
 static int lg_keyed(const char *s)                 /* an English text that names the VIBE's keys (a bank's name may say ENTER) */
 {
     static const char *const K[] = {"ENTER", "RETURN", "DATA PUSH", "HOLD RETURN", "HOLD DATA PUSH", "EDIT IT, HOLD DATA PUSH",
-                                    "NO PRESETS IN THIS BANK: ENTER", "HOME", "HOLD HOME", "KEEP THE DRIVE IN", "GRID, BPM, NAME"};
+                                    "NO PRESETS IN THIS BANK: ENTER", "HOME", "HOLD HOME", "KEEP THE DRIVE IN", "GRID, BPM, NAME", "NOT SAVED: HOLD DATA PUSH", "PRESET: ENTER"};
     uint32_t i;
     for (i = 0; i < sizeof K / sizeof K[0]; i++)
         if (lg_at(s, K[i]))
             return 1;
-    return lg_red(s);
+    return 0;
 }
 static int lg_saved(const char *s)                 /* .. or SAVE as a button, the core's words */
 {
@@ -366,11 +365,11 @@ static int lg_saved(const char *s)                 /* .. or SAVE as a button, th
 }
 static const char *lg_say(const char *s)           /* s as the screen says it: the language's, the controller's words */
 {
-    static const char *const W[4][2] = {{"DATA PUSH", "ENTER"}, {"RETURN", "MENU"}, {"HOME", "MENU"}, {"SAVE", "ENTER"}};
+    static const char *const W[5] = {"DATA PUSH", "ENTER", "RETURN", "HOME", "SAVE"};   /* two buttons: LG_BTN's */
     static char o[LG_OUT];
     const char *t;
-    uint32_t i, k, n = 0, hit = 0, key;                /* key: 1 the VIBE's keys, 2 SAVE too, 3 the SMK's PARA */
-    if (lnp_i18n_ctl == 2u && !lg_is_name(s)) {
+    uint32_t i, k, n = 0, hit = 0, key;                /* key: 1 the VIBE's keys, 2 SAVE too */
+    if (lnp_i18n_ctl && !lg_vibe && !lg_is_name(s)) {
         static const char *const X[][2] = {        /* (UX: the few the rule alone would say badly) */
             {"RETURN: OUT  DATA: SAVE", "RETURN: OUT  DATA PUSH: STORE"}, {"REC OR DATA PUSH: RECORD", "REC: RECORD"},
             {"HOLD DATA PUSH: SAVE", "HOLD DATA PUSH TO SAVE"}, {"HOLD SAVE TO SAVE", "HOLD DATA PUSH TO SAVE"},
@@ -382,9 +381,9 @@ static const char *lg_say(const char *s)           /* s as the screen says it: t
             }
     }
     t = lg_text(s);
-    if (!lnp_i18n_ctl || lg_is_name(s))
+    if (!lnp_i18n_ctl || lg_vibe || lg_is_name(s))
         return t;
-    key = lnp_i18n_ctl != 2u ? (lg_red(s) ? 3u : 0u) : lg_saved(s) ? 2u : lg_keyed(s) ? 1u : 0u;
+    key = lg_saved(s) ? 2u : lg_keyed(s) ? 1u : 0u;
     for (i = 0; t[i] && n + 6u < sizeof o;) {
         int in = i && ((t[i - 1u] >= 'A' && t[i - 1u] <= 'Z') || (t[i - 1u] >= 'a' && t[i - 1u] <= 'z'));
         if (!in && t[i] == 'K' && t[i + 1u] == 'N' && t[i + 2u] == 'O' && t[i + 3u] == 'B' && t[i + 4u] == ' ' &&
@@ -392,14 +391,11 @@ static const char *lg_say(const char *s)           /* s as the screen says it: t
             o[n++] = 'K', o[n++] = (char)(t[i + 5u] + 4), i += 6u, hit = 1;
             continue;
         }
-        if (key == 3u && !in && (lg_at(t + i, "ENTER") || lg_at(t + i, "DATA PUSH"))) {
-            memcpy(o + n, "PARA", 4), n += 4u, i += t[i] == 'E' ? 5u : 9u, hit = 1;
-            continue;
-        }
-        for (k = 0; k < 4u && !(key && key != 3u && !in && (k < 3u || key == 2u) && lg_at(t + i, W[k][0])); k++)
+        for (k = 0; k < 5u && !(key && !in && (k < 4u || key == 2u) && lg_at(t + i, W[k])); k++)
             ;
-        if (k < 4u) {
-            memcpy(o + n, W[k][1], 5), n += (uint32_t)str_len(W[k][1]), i += (uint32_t)str_len(W[k][0]), hit = 1;
+        if (k < 5u) {
+            const char *b = LG_BTN[lnp_i18n_ctl == 2u][k != 2u && k != 3u];
+            memcpy(o + n, b, 5), n += (uint32_t)str_len(b), i += (uint32_t)str_len(W[k]), hit = 1;
             continue;
         }
         o[n++] = t[i++];
@@ -477,6 +473,7 @@ static void lg_controls(const char *title, const char *const *rows, int n)
         return;
     }
 #endif
+    lg_vibe = lnp_i18n_ctl == 1u;                  /* (an SMK-37: these are the VIBE's keys still) */
     vg_clear(0x0B1220);
     tw = lg_draw("CONTROLS", 10, 8, VG_MED, 0xFF6A1A, VG_LEFT);
     lg_draw(title, 22 + tw, 10, VG_SMALL, 0xE6EAF2, VG_LEFT);
@@ -496,6 +493,7 @@ static void lg_controls(const char *title, const char *const *rows, int n)
         lg_draw(rows[2 * i], x + 7, y + 4, VG_SMALL, 0x8A93A6, VG_LEFT);
         lg_draw(rows[2 * i + 1], x + 7 + nw, y + 4, f, 0xE6EAF2, VG_LEFT);
     }
+    lg_vibe = 0;
 }
 
 /* ---- the choice: kept in its own file (lang.cfg: the language's code), never in the flash image ---- */

@@ -1179,26 +1179,28 @@ static int v_ctl_over(void)
 {
     return v_help || (vg_on() && (vg_index || vm_files_on()));
 }
+static uint16_t v_ctl_held;                        /* the controller's buttons held as the VIBE's own (CC 102 + bit) */
 static int v_ctl(const uint8_t *m)
 {
     static const uint8_t BT[14] = { VB_K5, VB_K1, VB_K2, VB_K3, VB_COUNT, VB_F1, VB_RETURN, VB_DATA_PUSH, VB_K4, VB_K6, VB_PLAY, VB_REC,
                                     VB_OCT_DOWN, VB_OCT_UP };   /* the contract's FX SEL ENV LFO EDIT GLO HOME SAVE ARP SEQ PLAY REC OCT */
-    static uint16_t held;
     static const uint8_t KN[4] = { VE_1, VE_2, VE_3, VE_4 };
     uint32_t c = m[1], over = (uint32_t)v_ctl_over();
     vibe_event e;
-    if (m[0] != 0xBFu || !lnp_ctlh_on)
+    if (m[0] != 0xBFu || (!lnp_ctlh_on && !(v_ctl_held && m[2] < 64u)))   /* (unplugged: v_held_rel lets them go) */
         return 0;
     memset(&e, 0, sizeof e);
     if (c >= 102u && c < 116u) {
         uint16_t b = (uint16_t)(1u << (c - 102u));
-        if (m[2] < 64u ? !(held & b) : !over)
+        /* (UX, 23-dec) HOME always as RETURN, the box's own: the core's remote one changes to SHOW only at its let-go, not
+         * after 5 s, and is not the answer to its own question (PRESET NOT SAVED: AGAIN for ever) */
+        if (m[2] < 64u ? !(v_ctl_held & b) : !over && c != 108u)
             return 0;
         if (c == 106u && !v_help) {               /* (EDIT: the preset's pages, the core's; the INDEX left) */
             vg_index = 0;
             return 0;
         }
-        held = (uint16_t)(m[2] < 64u ? held & ~b : held | b);
+        v_ctl_held = (uint16_t)(m[2] < 64u ? v_ctl_held & ~b : v_ctl_held | b);
         if (v_help == 2) {                        /* (the quick start: any button closes it and does nothing else) */
             v_help = m[2] < 64u ? v_help : 0;
             return 1;
@@ -1253,7 +1255,12 @@ static void v_touch(const vibe_event *e)          /* a tap acts at once: hosts t
 }
 static void v_held_rel(void)                      /* back in rehearsal: PUNCH / DROP let go */
 {
+    uint32_t c;
     v_glo_poll();
+    for (c = 0; !lnp_ctlh_on && v_ctl_held && c < 14u; c++) {   /* (the controller gone with a button down) */
+        uint8_t m[3] = {0xBFu, (uint8_t)(102u + c), 0};
+        v_ctl(m);
+    }
     if (v_prt == 1u && fm1_ms - v_prt_t >= 3000u)     /* (QA VB-35) RETURN held 3 s from PICK: back to REH */
         v_prt = 2, lnp_home_mode();
     if (v_rs_dn == 1u && fm1_ms - v_rs_t >= 3000u) {   /* (QA VB-33) RETURN held 3 s there: the other mode at 3 s */

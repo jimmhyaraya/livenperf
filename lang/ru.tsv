@@ -733,7 +733,7 @@ AGAIN: STORE, %d BANK	ЕЩЁ РАЗ: СОХРАНИТЬ (БАНКОВ: %1)	?
 FIRMWARE	ПРОШИВКА	
 OTHERS	ДРУГИЕ	
 NOT SAVED: HOLD DATA PUSH	НЕ СОХРАНЕНО: {DATA PUSH} 1 С	
-PRESET: ENTER, HOLD DATA PUSH	ПРЕСЕТ: {ENTER}, {DATA PUSH} 1 С	
+PRESET: ENTER, HOLD DATA PUSH	ПРЕСЕТ: {ENTER}, ЗАТЕМ ДЕРЖАТЬ {DATA PUSH}	
 GRID, BPM, NAME  THE REST: HOLD DATA PUSH	GRID, BPM, ИМЯ  ОСТАЛЬНОЕ: ДЕРЖАТЬ {DATA PUSH}	
 IT STARTS DRUMS MUTED	СТАРТ БЕЗ УДАРНЫХ	
 IT STARTS DRUMS ON	СТАРТ С УДАРНЫМИ	
