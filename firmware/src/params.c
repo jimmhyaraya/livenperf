@@ -600,15 +600,13 @@ static int page_for_drum(const page_t *pg)
 static int lnp_page_hidden(const page_t *pg);       /* LIVEnPERF 2.3: GLO > PLAYER CH only with MULTI (lnp_ui.c) */
 /* (2.7) the value a page's place turns: its id, or for a row of the panel the selected track's engine's knob there
  * (0xFF: none) */
-#define PK_HAS(t) ((t)->eng_req % NENGINES != ENGI_FM6)   /* (J-DX7: its EDIT pages draw the algorithm and the six
-                                                         * operators, lnp_pages.c lnp_alg_on; as before until UX says) */
 static uint32_t page_id(const page_t *pg, uint32_t slot)
 {
     uint32_t id = pg->id[slot];
     if (pg->scope == SC_TRACK && id >= P_PK0 && id < P_PK0 + P_PKN) {
         const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
         id -= P_PK0;
-        if (is_drum(TSEL) || !PK_HAS(TSEL))
+        if (is_drum(TSEL))
             return 0xFFu;
         if (e->panel)
             return id < e->panel->n ? e->panel->k[id].id : 0xFFu;
@@ -621,7 +619,7 @@ static int page_shown(const page_t *pg)
     if (pg->scope == SC_TRACK && pg->id[0] >= P_PK0 && pg->id[0] < P_PK0 + P_PKN)   /* (2.7: a row with a knob) */
         return is_drum(TSEL) ? pg->id[0] < P_PK0 + 8u :   /* (the drums: two pages that say so, as EDIT 1 and EDIT 2 did) */
                (page_id(pg, 0) & page_id(pg, 1) & page_id(pg, 2) & page_id(pg, 3)) != 0xFFu;
-    if (PK_ON && (is_drum(TSEL) ? pg->scope == SC_ENGINE : PK_HAS(TSEL) && (pg->scope == SC_ENGINE ||
+    if (PK_ON && (pg->scope == SC_ENGINE || (!is_drum(TSEL) &&
         (ENGINES[TSEL->eng_req % NENGINES]->panel && pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_X0 + 8u))))
         return 0;                                        /* (2.7: the panel's rows are the EDIT pages) */
     if (pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL) {   /* (2.6: none of the page's four, no page) */

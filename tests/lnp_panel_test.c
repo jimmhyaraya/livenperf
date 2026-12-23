@@ -162,7 +162,7 @@ int main(void)
     CHECK(strlen(shown(1)) <= 4u && strlen(shown(2)) <= 4u && strlen(shown(3)) <= 4u, "the switches' words: four letters");
     /* 6: every engine without a list */
     for (e = 0; e < NENGINES; e++) {
-        if (ENG_HIDDEN(e) || e == ENGI_FM6)             /* (J-DX7: its own pages still) */
+        if (ENG_HIDDEN(e))
             continue;
         if (ENGINES[e]->panel) {                         /* (a synth with a list: every value of its old pages on it) */
             press(B_HOME); engine(e); press(B_EDIT);

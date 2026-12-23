@@ -277,6 +277,12 @@ static const preset_t FM6_PRESETS[] = {
 };
 #undef FE
 
+/* (2.7) the panel, from the shared list (lnp_panel.h) */
+#define DX7_PATCH P_E7
+static const synpanel_t FM6_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_dx7_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_FM6 = {
     "J-DX7", {"ALG", "PATCH"},                           /* (EDIT 3 is OPS) */
     {
@@ -293,4 +299,5 @@ static const engine_t ENG_FM6 = {
     0x4E99, {P_E2, P_E3, P_E4, P_E7}, FM6_POLY, 0, fm6_desc, fm6_block,
     .ownenv = 1, .done = fm6_done,
     .xedit = FM6_X, .xn = FM6_NX, .from25 = fm6_from25, .xtitle = {"OPS"}, .cdesc = fm6_cdesc, .xat = FM6_XAT,
+    .panel = &FM6_PANEL,
 };

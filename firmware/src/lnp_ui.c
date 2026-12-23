@@ -248,7 +248,7 @@ UI_SMALL static const char *lnp_bw(const char *s)
 }
 UI_SMALL static int lnp_on_draw_graph(void)
 {
-    if (lnp_panel_row(cur_page()) >= 0)                  /* (2.7) the panel's rows are drawn by the columns' hook */
+    if (lnp_panel_row(cur_page()) >= 0 && !lnp_panel_pic())   /* (2.7) the panel's rows are drawn by the columns' hook */
         return 1;
     if (!LNP_SEQ_UI && lnp_pon_on())                     /* (1.4.1) PUT ON: the tracks */
         return lnp_pon_box();
@@ -276,7 +276,7 @@ UI_SMALL static int lnp_on_draw_graph(void)
 static int lnp_panel_row(const page_t *pg)               /* the row of the panel pg is, or -1 */
 {
     return !LNP_SEQ_UI && !ui.home && pg->scope == SC_TRACK && pg->id[0] >= P_PK0 && pg->id[0] < P_PK0 + P_PKN &&
-           !is_drum(TSEL) && PK_HAS(TSEL) ? (int)((pg->id[0] - P_PK0) / 4u) : -1;
+           !is_drum(TSEL) ? (int)((pg->id[0] - P_PK0) / 4u) : -1;
 }
 static uint32_t lnp_panel_pages(const synpanel_t *pn) { return pn ? (pn->n + 7u) / 8u : 1u; }
 /* knob i of the engine's panel: its section and the name under it (0: an empty place) */
@@ -299,7 +299,7 @@ static const char *lnp_panel_name(uint32_t i, const char **sec)
 UI_SMALL static void lnp_panel_count(const page_t *pg, char *ti, uint32_t *k, uint32_t *n)
 {
     uint32_t i, rows = 0, pgs = lnp_panel_pages(ENGINES[TSEL->eng_req % NENGINES]->panel);
-    if (LNP_SEQ_UI || ui.home || pg->fam != FAM_EDIT || is_drum(TSEL) || !PK_HAS(TSEL))
+    if (LNP_SEQ_UI || ui.home || pg->fam != FAM_EDIT || is_drum(TSEL))
         return;
     for (i = 0; i < NPAGES; i++)
         rows += lnp_panel_row(&PAGES[i]) >= 0 && page_shown(&PAGES[i]);
@@ -350,6 +350,32 @@ UI_SMALL static int32_t lnp_panel_val(const page_t *pg, uint32_t slot, char *s, 
         s[0] = (char)('0' + a / 10), s[1] = '.', s[2] = (char)('0' + a % 10), s[3] = 0;
     }
     return d->min < 0 ? 500 + t * 5 : t * 10;
+}
+/* a knob with a drawing of its own (a wave's shape, J-DX7's algorithm and its six operators) just turned: while its
+ * value is lit the page is drawn as every page without a graph, the knob alone and large (lnp_pages.c lnp_focus_draw);
+ * then the rows again (UX, 23-Dec) */
+UI_SMALL static int lnp_panel_pic(void)
+{
+    const page_t *pg = cur_page();
+    const char *unit;
+    char b[12];
+    int16_t *vp;
+    const param_desc_t *d;
+    uint32_t id;
+    if (!ui.hot_t || ui.hot_col > 3u || !(d = page_desc(pg, ui.hot_col, &vp)) || !vp)
+        return 0;
+    id = page_id(pg, ui.hot_col);
+    if (TSEL->eng_req % NENGINES == ENGI_FM6 && (id == P_E0 || id == P_X0 || id == P_X1))   /* (ALG; OP, ON/OFF) */
+        return 1;
+    param_format(d, *vp, b, &unit);
+    return lnp_wave_k(b) != 0u;
+}
+UI_SMALL static void lnp_panel_tick(void)                /* before a frame is drawn: from the rows to the knob's view */
+{                                                        /* or back, all of the screen again */
+    static uint8_t pic;
+    uint32_t now = !LNP_SEQ_UI && !ui.home && !lnp_stage && lnp_panel_row(cur_page()) >= 0 && lnp_panel_pic();
+    if (pic != now)
+        pic = (uint8_t)now, ui.force = 1;
 }
 UI_SMALL static void lnp_panel_draw(int row)
 {
@@ -434,6 +460,8 @@ UI_SMALL static int lnp_on_columns_top(void)
     if (LNP_SEQ_UI)
         return 0;
     if (lnp_panel_row(cur_page()) >= 0) {                /* (2.7) a row of the synth's panel: all the screen's middle */
+        if (lnp_panel_pic())
+            return 0;
         lnp_panel_draw(lnp_panel_row(cur_page()));
         return 1;
     }
@@ -961,6 +989,7 @@ UI_SMALL static void drum_std_pads(void)
 /* ui_draw: the stage screen (lnp_stage.c) up, or just left */
 UI_SMALL static int lnp_on_draw(void)
 {
+    lnp_panel_tick();                                    /* (2.7) */
 #if BOARD_SMK37
     if (LNP_CTL_ON()) {                                  /* (2.0) the SMK-37 as a controller */
         lnp_ctl_draw();

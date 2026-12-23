@@ -391,13 +391,18 @@ static void lnp_fader_free(uint32_t dr);                /* (lnp_pads.c) */
 UI_SMALL static int lnp_vol_knob(uint32_t dr, int32_t d) /* 0: no preset to turn */
 {
     char b[24];
-    int32_t sv, v = lnp_vol_get(dr, &sv), nv = clamp(v + d, 0, 127);
-    uint32_t l;
+    int32_t sv, v = lnp_vol_get(dr, &sv), nv, lv = -1;
+    uint32_t l = dr ? LNP_NONE : lnp_place_layer(lnp_place);
     if (v < 0)
         return 0;
+    if (l != LNP_NONE) {                                 /* (UX: one of the two at an end, both stop: their balance kept) */
+        lv = (int32_t)lnp_mix_val(l, &sv);
+        d = clamp(d, -(v < lv ? v : lv), 127 - (v > lv ? v : lv));
+    }
+    nv = clamp(v + d, 0, 127);
     lnp_vol_put(dr ? LNP_SNDS : lnp_place, nv);
-    if (!dr && (l = lnp_place_layer(lnp_place)) != LNP_NONE)
-        lnp_vol_put(l, clamp((int32_t)lnp_mix_val(l, &sv) + nv - v, 0, 127));
+    if (l != LNP_NONE)
+        lnp_vol_put(l, clamp(lv + nv - v, 0, 127));
 #if LNP_FADERS
     lnp_fader_free(dr);
 #endif

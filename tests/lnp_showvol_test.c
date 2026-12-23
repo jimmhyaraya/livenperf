@@ -202,6 +202,18 @@ int main(void)
              knob(EN_SELECT, 2);
              CHECK(trk[ta].p[P_LEVEL] == la - 4 && trk[tb].p[P_LEVEL] == lb - 4, "SHOW, a layer, PRESETS +2: %d and %d",
                    trk[ta].p[P_LEVEL], trk[tb].p[P_LEVEL]);
+             {   /* (UX) one of the two at the top: both stop, their difference kept */
+                 int32_t i, df = trk[ta].p[P_LEVEL] - trk[tb].p[P_LEVEL], top;
+                 for (i = 0; i < 40; i++)
+                     knob(EN_SELECT, 8);
+                 top = trk[ta].p[P_LEVEL] > trk[tb].p[P_LEVEL] ? trk[ta].p[P_LEVEL] : trk[tb].p[P_LEVEL];
+                 CHECK(top == 127 && trk[ta].p[P_LEVEL] - trk[tb].p[P_LEVEL] == df, "SHOW, a layer at the top: %d and %d, their difference %d",
+                       trk[ta].p[P_LEVEL], trk[tb].p[P_LEVEL], df);
+                 for (i = 0; i < 40; i++)
+                     knob(EN_SELECT, -8);
+                 CHECK((trk[ta].p[P_LEVEL] == 0 || trk[tb].p[P_LEVEL] == 0) && trk[ta].p[P_LEVEL] - trk[tb].p[P_LEVEL] == df,
+                       "SHOW, a layer at the bottom: %d and %d, their difference %d", trk[ta].p[P_LEVEL], trk[tb].p[P_LEVEL], df);
+             }
              lnp_show_exit(); frames(5);
              CHECK(trk[ta].p[P_LEVEL] == la && trk[tb].p[P_LEVEL] == lb, "Show left, a layer: %d and %d, were %d and %d",
                    trk[ta].p[P_LEVEL], trk[tb].p[P_LEVEL], la, lb);
