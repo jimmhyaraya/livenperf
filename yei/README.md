@@ -6,7 +6,7 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 
 ![LIVEnPERF Yei Edition](docs/fmhub.png)
 
-> **Status:** beta (v0.6.4). Tested on the SMK-37 Elite. Installing custom firmware is **at your own risk**: keep a
+> **Status:** beta (v0.6.5). Tested on the SMK-37 Elite. Installing custom firmware is **at your own risk**: keep a
 > backup of your flash and M-VAVE's stock package (V016) at hand to go back.
 
 ## The synths
@@ -209,7 +209,8 @@ Pads: 1 RING MOD (OFF -> SLOW, a tremolo -> FAST, metallic), 2 RANGE, 3 LAYER (I
 Since 0.6.4 its presets play by the original's service manual: the sines go past the filters, at their own SINE LEVEL (it does nothing in a sound with no sine: pads 6 and 9); the
 filters have their own envelope (from INITIAL LVL up to ATTACK LVL in F-ATTACK, down to BRILLIANCE in F-DECAY; the faders
 stay the volume's); both filters resonate; a harder key and the touch are brighter. A sound saved before sounds as it did
-(there F-ATTACK does nothing, F-DECAY is INITIAL LVL's time).
+(there F-ATTACK does nothing, F-DECAY is INITIAL LVL's time). Since 0.6.5 the presets' filters follow the key, an octave an
+octave.
 
 #### J-CZ1 (0.4, a new engine in 0.6)
 
@@ -237,6 +238,10 @@ and FOLD still sound but have no knob.
 | VIBRATO | LFO WAVE | VIB DEPTH | VIB RATE | VIB DELAY | GLIDE | TREMOLO | SPREAD | TUNE (G) |
 
 Pads: 1 TREMOLO (LFO > AMP on / off, its depth kept), 2 RANGE, 3 DRIVE (the amplifier's, BARS K7, on / off, its amount kept), 4 PERC, 5 ROTARY, 6 BASS, 7 VIB ON, 8-14 registrations (FULL, GOSPEL, BLUES, JAZZ, ROCK, SMOOTH, FLUTE), 15 CHORUS, 16 TAP
+
+Since 0.6.5 its presets play by the original's service manual: tones two keys share add up, the percussion waits for all
+keys up and dies away in about the original's time (FAST, louder, or SLOW), the vibrato turns at 7 Hz. A sound saved
+before plays as it did.
 
 #### J-BEAT (0.5)
 

@@ -6,6 +6,7 @@
  * J-PRO: its 24, and 22 of them with up to eleven knobs and pads moved (a user's edits) by 0.6.3's own build.
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_keep_test tests/yei_keep_test.c -lm
  * The table: on 0.6.3's own tree with -DKEEP_WRITE=0,9,18.. (preset numbers), its output > tests/yei_keep_data.h
+ * The last 50 are 0.6.4's (102f79e4), written by its own tree: J-C80, J-OBX, J-B3, J-MINI, J-PRO, J-CZ1.
  * (-DKEEP_REHASH there: the hashes of the sounds already in the table, a line each, after a change of play()) */
 #define YEI_LEVEL_LIB 1
 #include "yei_level_test.c"
@@ -116,11 +117,11 @@ int main(void)
         continue;
 #endif
         if (h != K[i].hash)
-            printf("yei keep: 0.6.3's preset %u: another sound   FAIL\n", K[i].idx + 1u), bad++;
+            printf("yei keep: preset %u as saved in %s: another sound   FAIL\n", K[i].idx + 1u, i < 122u ? "0.6.3" : "0.6.4"), bad++;
 #endif
     }
 #ifndef KEEP_WRITE
-    printf("yei keep: %u sounds saved in 0.6.3 sound the same, sample by sample: %s (%u FAIL)\n", (unsigned)NK, bad ? "FAILED" : "ok", bad);
+    printf("yei keep: %u sounds saved in 0.6.3 and 0.6.4 sound the same, sample by sample: %s (%u FAIL)\n", (unsigned)NK, bad ? "FAILED" : "ok", bad);
 #endif
     return bad != 0;
 }

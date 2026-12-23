@@ -1,6 +1,27 @@
 # Changelog
 
-## LIVEnPERF Yei Edition 0.6.4 (in progress) — December 2026
+## LIVEnPERF Yei Edition 0.6.5 (in progress) — December 2026
+
+The synths measured against recordings of the real instruments, note by note. **The sounds you saved play exactly as
+before** (go BACK TO FACTORY for the new version).
+
+- **J-C80**: both filters follow the key, an octave an octave, as the original's: high notes open up, low ones stay round.
+  Fat Bass, Deep Bass and Wah Bass have their BRILLIANCE set again for it.
+- **J-B3**: played by the original's service manual. A tone two keys share adds up, always the same; every note of a
+  rolled chord gets its percussion, which dies away as the original's capacitor and comes back once all keys are up; FAST
+  is louder than SLOW. The vibrato is half as deep, smooth, at 7 Hz. The lowest octave of the 16' bar folds back, and
+  Organ Bass plays as the pedals.
+- **J-PRO**: Sync Sweep is brighter and its filter follows the key.
+- **J-CZ1**: PD Brass and PD Strings set again: the brass opens at once and closes in a second, without vibrato; the
+  strings come in sooner and stay open.
+- **J-OBX**: each voice has its own place between left and right, uneven as in the original, with the same total width. The
+  4 POLE pad no longer clicks.
+- J-106: compared too, 25 sounds; no change was needed.
+- J-MINI and J-C80 take less of the processor, with the same sound.
+- No click when SPREAD comes in from 0 or goes with VOICE, BASS, ASSIGN or UNISON on held notes, nor when you turn J-DX7's
+  FEEDBACK.
+
+## LIVEnPERF Yei Edition 0.6.4 (beta, test) — December 2026
 
 Six synths closer to the instruments they are inspired by, from the originals' service manuals. Their factory presets are
 set again and sound different; **the sounds you saved play exactly as before** (go BACK TO FACTORY for the new version).
