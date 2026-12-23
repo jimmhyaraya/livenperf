@@ -3,6 +3,7 @@
 """Los casos de procesador de la 2.6 (FM-1, SMK-37 Pro o Elite): unos 3 minutos.
 
   medicion_26.py --jim-dijo-si [--veces 2] [--salida medicion-26]
+  medicion_26.py --jim-dijo-si --tono               la carga con TONE movido en la parte y en la bateria, y el FILTER de GLO
   medicion_26.py --emulador livenperf.wasm          prueba el guion (el emulador no mide CPU: sale 0)
 
   1 aislado   J-106 con 3 s de silencio antes de cada acorde, para que no se sume la cola del sonido anterior
@@ -18,10 +19,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, NFX, Equipo, v14  # noqa: E402
+from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, NFX, SET, Equipo, s14, v14  # noqa: E402
 from targets import EmuTarget, FM1Target, TargetError  # noqa: E402
 
 TRACK, TRACK_PARAM, P_MUTE = 27, 31, 40                   # (editor.c ED_TRACK, ED_TRACK_PARAM; core.h)
+P_TFLT, G_FILT, BATERIA = 50, 29, 3                             # (core.h: TONE de una pista, FILTER de GLO, la pista de bateria)
 RMT = bytes([0x7E, 1, 0])                                 # (el mapa remoto en el objeto 40: OK, CONTROL = PLAY, modo 0)
 OCHO = [48, 52, 55, 59, 62, 65, 69, 72]
 PARTES = [[48, 52, 55, 59, 62], [60, 64, 67, 71, 74], [36, 43, 47, 50, 53]]
@@ -31,7 +33,7 @@ PUNCH = {"LOOP 8": 1, "STUTTER": 4, "GATE": 13, "KILL MID": 17, "REWIND": 19, "A
 class Medidor:
     def __init__(self, t, canal, salida):
         self.t, self.q, self.filas, self.salida = t, Equipo(t, canal, 8), [], salida
-        self.obj40 = None
+        self.obj40, self.filtrado = None, False
         self.tabla = {e: [n.strip().upper() for n in ns] for e, ns in self.q.motores() if ns}
 
     def busca(self, nombre, motor):
@@ -117,6 +119,37 @@ class Medidor:
                     self.toca("ref", "%d notas, bateria" % n, 1, son, n=n)
         self.play(False)
 
+    def filtros(self, parte, bateria, glo):
+        """TONE de la parte 1, TONE de la bateria y FILTER de GLO, leidos de vuelta"""
+        for cmd, a, v in ((TRACK_PARAM, (0, P_TFLT), parte), (TRACK_PARAM, (BATERIA, P_TFLT), bateria), (SET, (1, G_FILT), glo)):
+            b = self.q.pide(cmd, bytes(a) + v14(v))
+            if b is None or s14(b, 2) != v:
+                raise TargetError("filtro %s: pedido %d, quedo %s" % (a, v, b and s14(b, 2)))
+
+    def tono(self, veces):
+        """el pasa bajos de RUIDO-03 (4 multiplicaciones de 64 bits por muestra y canal): cada caso contra el mismo en 0"""
+        self.parte(0)
+        juntos = [(0, 0, 0), (-40, 0, 0), (40, 0, 0), (0, -40, 0), (0, 40, 0), (0, 0, -40), (0, 0, 40),
+                  (-40, -40, -40), (40, 40, 40)]
+        sones = [("HARD STAB", 14), ("ANTHEM", 22), ("TINE EP", 9)]
+        self.filtrado = True
+        for tocando in (False, True):
+            self.play(tocando)
+            for f in juntos if tocando else ():
+                self.filtros(*f)
+                self.t.wait(700)
+                self.toca("bat sola", "TONE %d/%d GLO %d" % f, 1, "-", n=0)
+            for son, e in sones:
+                x = self.busca(son, e)
+                for n in ((8, 4) if tocando else (8,)) if x else ():
+                    for f in juntos if tocando else juntos[:3]:
+                        for i in range(veces):
+                            self.q.carga(*x)
+                            self.filtros(*f)              # (el preset repone el TONE de la parte)
+                            self.t.wait(700 if tocando else 2500)
+                            self.toca("bateria" if tocando else "sin bat", "%d n, TONE %d/%d GLO %d" % ((n,) + f), 1, son, n=n)
+        self.play(False)
+
     def j106(self):
         return [n for n in self.tabla.get(14, []) if n not in ("INIT", "DCO PAD")]
 
@@ -164,6 +197,8 @@ class Medidor:
                 self.notas(x, 0, k)
         self.parte(0)
         self.q.cc(CC_PUNCH, 0)
+        if self.filtrado:
+            self.filtros(0, 0, 0)
         if (self.t.stats() or {}).get("playing"):
             self.t.remote_button("PLAY")
         self.q.cc(123, 0)
@@ -191,6 +226,7 @@ def main():
     a.add_argument("--canal", type=int, default=1)
     a.add_argument("--veces", type=int, default=2)
     a.add_argument("--referencia", action="store_true", help="solo con bateria y sin PUNCH: los pesados de antes y los del J-106")
+    a.add_argument("--tono", action="store_true", help="solo TONE y el FILTER de GLO, unos 7 minutos con --veces 2")
     a.add_argument("--salida", default="medicion-26")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
@@ -202,7 +238,7 @@ def main():
     print("%s, reposo %.1f %%" % (i["text"], s["cpu_pct"]))
     m = Medidor(t, o.canal, o.salida)
     try:
-        m.referencia(o.veces) if o.referencia else m.corre(o.veces)
+        m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
     finally:
         m.cierra()
 
