@@ -825,7 +825,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_POLYMOD, "PWM STRING"}, {BK_PAD, ENGI_POLYMOD, "BELL HAZE"}, {BK_STAB, ENGI_POLYMOD, "SYNC BRASS"},
     {BK_BASS, ENGI_POLYMOD, "GROWL BASS"}, {BK_KEYS, ENGI_POLYMOD, "SNAP KEYS"},
     {BK_LEAD, ENGI_POLYMOD, "SWEEP LEAD"}, {BK_GONE, ENGI_DCO, "PULSE HAZE"}, {BK_PAD, ENGI_DCO, "LOW MIST"},
-    {BK_GONE, ENGI_DCO, "HARD STAB"}, {BK_LEAD, ENGI_DCO, "SONG LEAD"}, {BK_PLUCK, ENGI_DCO, "DRY PLUCK"},
+    {BK_GONE, ENGI_DCO, "HARD STAB"}, {BK_LEAD, ENGI_DCO, "SONG LEAD"}, {BK_GONE, ENGI_DCO, "WOOD KEYS"},
     {BK_GONE, ENGI_DCO, "NASAL BASS"}, {BK_BASS, ENGI_ACID, "ACID DEEP"}, {BK_BASS, ENGI_ACID, "ACID HARD"},
     {BK_BASS, ENGI_ACID, "ACID SOFT"}, {BK_LEAD, ENGI_ACID, "ACID LEAD"}, {BK_BASS, ENGI_ACID, "RUBBER SQR"},
     {BK_BASS, ENGI_ACID, "DUB ACID"}, {BK_PLUCK, ENGI_ACID, "ACID PLUCK"}, {BK_BASS, ENGI_ACID, "TECHNO BAS"},
@@ -930,6 +930,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PLUCK, ENGI_LADDER, "TINE BELL"}, {BK_KEYS, ENGI_DCO, "WOOD KEYS"},   /* (their places give a sound */
     {BK_PAD, ENGI_LADDER, "HOLLOW PAD"}, {BK_PAD, ENGI_DCO, "PALE AIR"}, {BK_PAD, ENGI_DCO, "SLOW DAWN"},   /* of 2.5's kind there) */
     {BK_PLUCK, ENGI_DCO, "RAIN PLUCK"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"}, {BK_PAD, ENGI_BLADE, "PWM ENS"},
+    {BK_PLUCK, ENGI_DCO, "DRY PLUCK"},                  /* (its place is 2.5's PLUCK KEYS: a KEYS sound) */
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */
