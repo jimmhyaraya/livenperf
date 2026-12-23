@@ -30,7 +30,7 @@
  *   optional, the original's mixer and waves, each 0 in a sound of before (the host names their places with PRO_MORE):
  *               PRO_MIXA 0 .. 127 A's level (127 in a sound of before)   PRO_NOISE 0 .. 127 white noise into the filter
  *               PRO_WMORE bit 0 A's other wave too, bits 1 .. 3 B's SAW, TRI, PLS added to its own
- *               PRO_PWB -64 .. 63 B's pulse width (0: the square); PRO_WMORE bit 4: B's width moves with A's (the
+ *               PRO_PWB 1 .. 127 B's pulse width (64, and 0: the square); PRO_WMORE bit 4: B's width moves with A's (the
  *               LFO on both, the original's WHEEL MOD to PW A and PW B)
  *               PRO_WMORE bits 5, 6: the LFO's vibrato not on A, not on B (the host takes it out of the pitch and
  *               gives it in PRO_LFO16, 1/16 semitones)
@@ -310,8 +310,9 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t w = 1u << 31, seg;
     pro_coef_t q;
 #ifdef PRO_MORE
+#define PRO_PWBV(p) ((p)[PRO_PWB] ? (p)[PRO_PWB] - 64 : 0)   /* 1 .. 127 around 64; 0, what every store had: the middle */
     uint32_t more = (uint32_t)p[PRO_WMORE], both = more & 1u, xb = low ? 0u : (more >> 1) & 7u & ~(wb == 0u ? 1u : wb == 1u ? 2u : 4u);
-    uint32_t wbw = (1u << 31) + ((uint32_t)clamp(p[PRO_PWB] * 256, -PRO_WMAX, PRO_WMAX) << 17), pa0, w0;
+    uint32_t wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256, -PRO_WMAX, PRO_WMAX) << 17), pa0, w0;
     int32_t acut = 127 - clamp(p[PRO_MIXA], 0, 127), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
     static uint32_t rng = 22222u;
     uint32_t pmd = (uint32_t)p[PRO_PMDST] & 7u;
@@ -330,7 +331,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     if (pmd)
         fp = eF && ab;
     if (more & 16u)                                     /* B's width with A's: what moves A's (the LFO), on its own */
-        wbw = (1u << 31) + ((uint32_t)clamp(p[PRO_PWB] * 256 + m->shape - (64 << 8), -PRO_WMAX, PRO_WMAX) << 17);
+        wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256 + m->shape - (64 << 8), -PRO_WMAX, PRO_WMAX) << 17);
 #endif
     if (c0 == -32513)                                   /* (a fresh note: every value where it is) */
         am0 = amt, ab0 = ab, k0 = k, pw0 = pw;

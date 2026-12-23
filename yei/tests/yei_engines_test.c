@@ -321,7 +321,8 @@ int main(void)
     for (y = 0; y < NYE; y++) {
         const engine_t *en = ENGINES[YE[y].e];
         np[y] = en->npresets - YE[y].p0;
-        if (np[y] < 16u || np[y] > 32u || np[y] % 8u)
+        /* (J-PRO: its own 24 and 35 of the original's programs; a group holds 64, and no bank is shown since 0.3) */
+        if (np[y] < 16u || np[y] > (YE[y].e == ENGI_POLYMOD ? 64u : 32u) || (np[y] % 8u && YE[y].e != ENGI_POLYMOD))
             FAIL("%s: %u presets in its group (2..4 banks of 8)", YE[y].panel, np[y]);
         for (pi = YE[y].p0; pi < en->npresets; pi++) {
             cres_t r = child(check_load, YE[y].e, pi);

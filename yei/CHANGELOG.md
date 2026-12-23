@@ -2,6 +2,12 @@
 
 ## Next (in development)
 
+- **J-PRO**: 35 of the original's factory programs, set as its panel had them, after J-PRO's own 24 (numbers 25 to 59).
+  A first reading: to be played and compared with the original, one by one. Three are left out (two need the filter to
+  sing by itself, one is a slow effect).
+- **J-PRO**'s engine has what its panel lacked: the level of A, noise, both waves of A at once, B's waves added, B's own
+  pulse width, POLY MOD with its two amounts and three destinations, B's FINE, the vibrato on A or B alone, and A's
+  FREQUENCY above the key. No control shows them yet; the sounds you saved play as before.
 - MENU > CONTROL has LEDS and SCREEN OFF again: what you had set in 0.3 kept working in 0.6.6 and 0.6.7 with no way to change it.
 
 ## LIVEnPERF Yei Edition 0.6.7 (beta) — December 2026

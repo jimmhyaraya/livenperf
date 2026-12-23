@@ -51,6 +51,7 @@ static const char *const N_PM_WA[] = {"SAW", "PLS", "SAWS", "PLSS"};
 static const char *const N_PM_WB[] = {"SAW", "TRI", "PLS", "LOW"};
 static const char *const N_PM_RT[] = {"E>A", "B>A", "E>PW", "B>PW", "B>FL", "ALL"};
 
+#include "yei_p5_patches.h"
 static const preset_t POLYMOD_PRESETS[] = {
     /* name, {WAVA, WAVB, TUNB, MIXB, PMOD, ROUT, CUT, RES}, {A D S R}, fenv, mono (LIVEnPERF's 0..11, as they were;
      * their glide and transpose: POLYMOD_X; 0.6.4: all retuned for the new laws, the envelope times a little longer
@@ -81,7 +82,10 @@ static const preset_t POLYMOD_PRESETS[] = {
     {"Wow Bass", {0, 0, 12, 60, 0, 0, 30, 50}, {0, 70, 77, 24}, 30, 1, FX(0, 0, 0, 6)},
     {"Pulse Bass", {1, 2, 12, 50, 0, 0, 40, 24}, {0, 70, 86, 20}, 20, 1, FX(0, 0, 0, 6)},
     {"Wah Chord", {0, 3, 30, 0, 30, 4, 60, 40}, {0, 64, 127, 36}, 0, 0, FX(0, 20, 16, 30)},
+    /* (the original's factory programs, from its panel: yei_p5_patches.h) */
+    P5_PRESETS
 };
+#define POLYMOD_OWN (NELEM(POLYMOD_PRESETS) - P5_N)
 #define POLYMOD_GL(g) P_GLIDE + 1, (g)   /* ms an octave (voice.c gl_rate): 30 39, 35 49, 38 56 */
 #define POLYMOD_LV(trim) P_LEVEL + 1, 104 + (trim)
 /* (Yei Edition) the rest of each preset, as LADDER_X (eng_ladder.c) */
@@ -142,6 +146,12 @@ static const uint8_t POLYMOD_FE[NELEM(POLYMOD_PRESETS)][5] = {
 static void polymod_preset_x(int16_t *p, uint32_t pi)
 {
     uint32_t i;
+    if (pi >= POLYMOD_OWN) {                    /* every value of the panel */
+        for (i = 0; i < sizeof P5_ID; i++)
+            p[P5_ID[i]] = P5_V[pi - POLYMOD_OWN][i];
+        p[PM_LAW] = 1;
+        return;
+    }
     for (i = 0; i < 4u; i++)
         p[PM_FATK + i] = POLYMOD_FE[pi][i];
     p[PM_TRK] = POLYMOD_FE[pi][4];
