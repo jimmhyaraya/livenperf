@@ -517,6 +517,18 @@ static void tflt_snap(djf_t *f, int32_t v)
     f->cut = v < 0 ? (127 << 8) + v * 90 * 4 : v * 90 * 4;
 }
 /* n samples of channel ch through the filter (x within +-140000) */
+/* LIVEnPERF 2.6 (QA, RUIDO-03): tsvf_lp with its states 6 bits finer and rounded, the products in 64 bits. tsvf_lp cut them
+ * to whole steps: to the left a value stayed in the low-pass after a note, cut at once by the track's last block (a tick, up to
+ * -36 dB under full scale at TONE -63), and on both sides the floor rose (-70 dB) */
+static inline int32_t djf_lp(const tsvf_t *c, int32_t in, int32_t *ic1, int32_t *ic2)
+{
+    int32_t v3 = (in << 6) - *ic2;
+    int32_t v1 = (int32_t)(((int64_t)c->a1 * *ic1 + (int64_t)c->a2 * v3 + 4096) >> 13);
+    int32_t v2 = *ic2 + (int32_t)(((int64_t)c->a2 * *ic1 + (int64_t)c->a3 * v3 + 4096) >> 13);
+    *ic1 = clamp(2 * v1 - *ic1, -(150000 << 6), 150000 << 6);
+    *ic2 = clamp(2 * v2 - *ic2, -(150000 << 6), 150000 << 6);
+    return (v2 + 32) >> 6;
+}
 static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t ch)
 {
     uint32_t i;
@@ -525,11 +537,11 @@ static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t 
         f->seed &= (uint8_t)~(1u << ch);
         if (f->mode < 0 && n) {
             z[0] = 0;                                   /* at rest on this input: the output is it (DC: exact) */
-            z[1] = clamp(b[0], -140000, 140000);
+            z[1] = clamp(b[0], -140000, 140000) << 6;
         }
     }
     for (i = 0; i < n; i++) {
-        int32_t x = clamp(b[i], -140000, 140000), y = tsvf_lp(c, x, &z[0], &z[1]);
+        int32_t x = clamp(b[i], -140000, 140000), y = djf_lp(c, x, &z[0], &z[1]);
         y = f->mode < 0 ? y : x - y;
         if (f->xo)                                      /* (LIVEnPERF 2.2) to the signal, sample by sample (w: 1023 ..
                                                          * 0, DJF_XO_LOG2 bits); blended with the clamped x, b[i] - x
@@ -1111,7 +1123,7 @@ static void djf_process(int32_t *l, int32_t *r, uint32_t n)
         a = r[i] < 0 ? -r[i] : r[i], pk = a > pk ? a : pk;
     }
     for (i = 0; i < 4u; i++)
-        a = djf.z[i >> 1][i & 1u], a = a < 0 ? -a : a, zk = a > zk ? a : zk;
+        a = djf.z[i >> 1][i & 1u] >> 6, a = a < 0 ? -a : a, zk = a > zk ? a : zk;   /* (LIVEnPERF 2.6: the states are 6 bits finer) */
     while (sh < 3u && (pk >> sh) > DJF_ROOM)
         sh++;
     if (sh == djf_sh && sh && (pk >> sh) < DJF_ROOM / 4 && zk < DJF_ROOM / 4)
