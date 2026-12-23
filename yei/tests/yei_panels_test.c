@@ -97,7 +97,7 @@ static int tm(const char *s)
 
 int main(void)
 {
-    uint32_t y, g, k, pi, n, seen[256];
+    uint32_t y, g, k, pi, n, np, seen[256];
     track_t *t = &trk[0];
     static const yei_page_t FXP = YEI_FX_PAGE;
     for (y = 0; y < NPN; y++) {
@@ -106,7 +106,9 @@ int main(void)
         memset(seen, 0, sizeof seen);
         if (tm(P->logo) || tm(P->model))
             FAIL("%s: a trademark in the logo / model", P->logo);
-        for (g = 0; g < 3u; g++)
+        for (np = 0; np < YEI_NPG && P->pg[np].name; np++)   /* (0.6.10: three pages or four, the last one FX) */
+            ;
+        for (g = 0; g < np; g++)
             for (k = 0; k < 8u; k++) {
                 const yei_knob_t *K = &P->pg[g].k[k];
                 uint32_t id = K->param;
@@ -117,7 +119,7 @@ int main(void)
                 }
                 if (strlen(K->lab) > 3u || strlen(K->name) > 12u || tm(K->name))
                     FAIL("%s %s K%u: label '%s' / name '%s'", P->logo, P->pg[g].name, k + 1u, K->lab, K->name);
-                if (g == 2u) {
+                if (g == np - 1u) {
                     if (id == P_ITYPE && k == 0u)       /* (0.6: INSERT first where no other page has it, J-C80) */
                         seen[id]++;
                     else if (id != FXP.k[k].param || K->show != FXP.k[k].show)
@@ -131,6 +133,10 @@ int main(void)
                 } else if (id >= YEI_K_VOLUME && id <= YEI_K_TUNE) {
                     if (id != YEI_K_TUNE)
                         FAIL("%s %s K%u: an FX-page control off the FX page", P->logo, P->pg[g].name, k + 1u);
+                } else if (id >= YEI_K_OWN && id < YEI_K_OWN + 16u) {   /* (0.6.10) the panel's own: it shows and turns them */
+                    char b[24];
+                    if (!P->kshow || !P->kturn || P->kshow(t, id, b) < 0)
+                        FAIL("%s %s K%u: its own knob, not shown or turned", P->logo, P->pg[g].name, k + 1u);
                 } else if (id >= P_COUNT) {
                     FAIL("%s %s K%u: parameter %u is none", P->logo, P->pg[g].name, k + 1u, id);
                     continue;
@@ -146,7 +152,7 @@ int main(void)
                 if (seen[id]++)
                     FAIL("%s %s K%u (%s): parameter %u on two knobs", P->logo, P->pg[g].name, k + 1u, K->name, id);
             }
-        if (seen[P_LEVEL] || seen[P_ITYPE] != 1u || P->pg[2].k[7].param != P_LEVEL)
+        if (seen[P_LEVEL] || seen[P_ITYPE] != 1u || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL)
             FAIL("%s: LEVEL is the FX page's K8 only, INSERT on one knob (0.6)", P->logo);
         for (k = 0; k < 16u; k++)
             if (k == 15u ? P->pad[k].name || P->pad[k].col || P->pad[k].lab :

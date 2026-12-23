@@ -36,7 +36,8 @@
  *               gives it in PRO_LFO16, 1/16 semitones)
  *               PRO_FINEB 0 .. 127 B's FINE, up to a semitone above
  *               PRO_FRQA 0 .. 48 A above the key, semitones
- *               PRO_PMDST 0: PRO_ROUT's routes; else POLY MOD as the original has it, bit 0 FREQ A, 1 PW A, 2 FILTER:
+ *               PRO_PMDST 0: PRO_ROUT's routes; else POLY MOD as the original has it, bit 0 FREQ A, 1 PW A, 2 FILTER
+ *               (bit 3 alone: none of them), bit 4 A, bit 5 B with no wave lit (not heard):
  *               PRO_PMOD is the filter envelope's amount and PRO_PMB oscillator B's, both to every destination lit
  * It gives pro_note_on, pro_fenv (engine_t.fenv: Q15), pro_amp (engine_t.amp) and pro_render. */
 #ifndef PRO_WAS
@@ -315,12 +316,12 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256, -PRO_WMAX, PRO_WMAX) << 17), pa0, w0;
     int32_t acut = 127 - clamp(p[PRO_MIXA], 0, 127), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
     static uint32_t rng = 22222u;
-    uint32_t pmd = (uint32_t)p[PRO_PMDST] & 7u;
+    uint32_t pmn = (uint32_t)p[PRO_PMDST], pmd = pmn & 7u;   /* (pmn: POLY MOD as the original's, with no destination too) */
     int32_t la = more & 96u && !(more & 32u) ? PRO_LFO16 : 0, lb = more & 96u && !(more & 64u) ? PRO_LFO16 : 0;
-    int32_t ab = pmd ? clamp(p[PRO_PMB], 0, 127) : amt, ab0 = pmd ? ab : am0;
+    int32_t ab = pmn ? clamp(p[PRO_PMB], 0, 127) : amt, ab0 = pmn ? ab : am0;
     int32_t fa = clamp(p[PRO_FRQA], 0, 48) * 16;        /* A above the key, semitones (the original's FREQUENCY of A) */
-    uint32_t eA = pmd ? pmd & 1u : rt == PRO_R_EA || rt == PRO_R_ALL, bA = pmd ? pmd & 1u : rt == PRO_R_BA || rt == PRO_R_ALL;
-    uint32_t ePW = pmd ? pmd >> 1 & 1u : rt == PRO_R_EPW, bPW = pmd ? pmd >> 1 & 1u : rt == PRO_R_BPW, eF = pmd >> 2 & 1u;
+    uint32_t eA = pmn ? pmd & 1u : rt == PRO_R_EA || rt == PRO_R_ALL, bA = pmn ? pmd & 1u : rt == PRO_R_BA || rt == PRO_R_ALL;
+    uint32_t ePW = pmn ? pmd >> 1 & 1u : rt == PRO_R_EPW, bPW = pmn ? pmd >> 1 & 1u : rt == PRO_R_BPW, eF = pmd >> 2 & 1u;
 #else
     enum { both = 0, xb = 0, wbw = 1u << 31, eF = 0, la = 0, lb = 0, fa = 0 };
     int32_t ab = amt, ab0 = am0;
@@ -328,8 +329,10 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 #endif
 
 #ifdef PRO_MORE
-    if (pmd)
+    if (pmn)
         fp = eF && ab;
+    if (pmn & 16u)                                      /* A with no wave lit: not heard */
+        acut = 127;
     if (more & 16u)                                     /* B's width with A's: what moves A's (the LFO), on its own */
         wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256 + m->shape - (64 << 8), -PRO_WMAX, PRO_WMAX) << 17);
 #endif
@@ -340,6 +343,10 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         if (!low && PRO_WAS(t, PRO_MIXB) != p[PRO_MIXB])
             dmix = mixb, mixb = PRO_WAS(t, PRO_MIXB) * 258, dmix = (dmix - mixb) / (int32_t)n;
     }
+#ifdef PRO_MORE
+    if (pmn & 32u)                                      /* B with no wave lit: not heard (it still bends) */
+        mixb = 0, dmix = 0;
+#endif
     if (low)
         ib = (uint32_t)(p[PRO_TUNB] * p[PRO_TUNB] / 4 + 1) * 24348u;   /* 0.25 .. 80 Hz */
     else {

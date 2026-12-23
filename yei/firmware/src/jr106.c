@@ -173,7 +173,10 @@ static const yei_panel_t *jr_pn(void)
     return yei_panel_for((uint8_t)eng_idx(TSEL->eng_req));
 }
 static int jr_track(void) { return jr_pn() != 0; }
-static void jr_fx_page(void) { jr_page = 2; jr_pads = 0; jr_plv = 0; ui.force = 1; }   /* (Yei 0.4: FX, ui_input.c) */
+static uint32_t jr_npage(const yei_panel_t *pn);
+static const yei_panel_t *jr_pn(void);
+static uint32_t jr_fxp(void) { const yei_panel_t *pn = jr_pn(); return pn ? jr_npage(pn) - 1u : 2u; }   /* FX: a panel's last page */
+static void jr_fx_page(void) { jr_page = (uint8_t)jr_fxp(); jr_pads = 0; jr_plv = 0; ui.force = 1; }   /* (Yei 0.4: FX, ui_input.c) */
 static int jr_active(void)
 {
     return jr_track() && ui.home && !ui.menu && !ui.confirm && !ui.layer && !ui.ly && !name_on();
@@ -322,13 +325,13 @@ static const yei_knob_t *jr_knob(uint32_t j)
     const yei_knob_t *k;
     if (!pn || j >= 8u)
         return 0;
-    k = &pn->pg[jr_page % 3u].k[j];
+    k = &pn->pg[jr_page % YEI_NPG].k[j];
     return k->lab && k->lab[0] ? k : 0;
 }
 static uint32_t jr_npage(const yei_panel_t *pn)
 {
     uint32_t n = 0;
-    while (n < 3u && pn->pg[n].name)
+    while (n < YEI_NPG && pn->pg[n].name)
         n++;
     return n ? n : 1u;
 }
@@ -568,6 +571,8 @@ static void jr_turn(uint32_t j, int32_t s)
     default:
         if (k->param < P_COUNT)
             jr_step(t, k->param, s, j, k->show);
+        else if (k->param >= YEI_K_OWN && k->param < YEI_K_OWN + 16u && jr_pn() && jr_pn()->kturn)
+            jr_pn()->kturn(t, k->param, s);
         return;
     }
 }
@@ -585,6 +590,8 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
     if (!k)
         return 0;
     str_cpy(n, k->name ? k->name : k->lab, 16);
+    if (jr_pn() && jr_pn()->kshow && (x = jr_pn()->kshow(t, k->param, v)) >= 0)
+        return x;
     switch (k->param) {
     case YEI_K_ENV:
         x = jr_target(t, P_ED_FLT);
@@ -1695,7 +1702,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     jr_was = 1;
     if (jr_pn() != jr_pshown) {                         /* another synth: its first page, its first knob */
         jr_pshown = jr_pn();
-        jr_page = (uint8_t)(jr_pads ? 2u : 0u);         /* (0.3.1, JJ: the PADS page stays PADS: its knobs the FX's, */
+        jr_page = (uint8_t)(jr_pads ? jr_fxp() : jr_pshown ? jr_pshown->page0 : 0u);   /* (0.3.1, JJ: the PADS page stays PADS: its knobs the FX's, */
                                                         /* as when reached from FX) */
         jr_hot = jr_first_knob();
         ui.force = 1;
@@ -2115,7 +2122,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
 {
     static uint32_t last;
     const track_t *t = TSEL;
-    const yei_page_t *pg = &pn->pg[jr_page % 3u];
+    const yei_page_t *pg = &pn->pg[jr_page % YEI_NPG];
     uint32_t cur = jr_cur(t), lay = jr_patch || jr_write, h;
     uint32_t l = jr_write ? JR_LUSER : jr_patch ? jr_plist % JR_NLIST : jr_list_cur(t), n = jr_list_len(l);
     uint32_t idx = lay ? jr_list_at(l, jr_ppage * 8u) : cur;   /* (PATCH / WRITE: the page's first) */
@@ -2187,7 +2194,7 @@ static uint8_t jr_cstrip;              /* the centre's strip being drawn (jr_dra
                                         * name and value (rows 0..22), 1 the rest (rows 23..124) */
 static void jr_center_knobs(const yei_panel_t *pn)
 {
-    const yei_page_t *pg = &pn->pg[jr_page % 3u];
+    const yei_page_t *pg = &pn->pg[jr_page % YEI_NPG];
     char n[16], v[24];
     uint32_t k;
     for (k = 0; jr_cstrip && k < 8u; k++) {
@@ -2386,7 +2393,7 @@ static void jr_draw_center(const yei_panel_t *pn)
         uint32_t keep = jr_page, pg;
         for (k = 0; k < 8u; k++)
             h = jr_hs(jr_h(h, (uint32_t)jr_kshow(k, n, s)), s);
-        for (pg = 0; v == 4u && pg < 3u; pg++) {         /* (the list: every page's) */
+        for (pg = 0; v == 4u && pg < jr_npage(pn); pg++) {   /* (the list: every page's) */
             jr_page = (uint8_t)pg;
             for (k = 0; k < 8u; k++)
                 h = jr_hs(jr_h(h, (uint32_t)jr_kshow(k, n, s)), s);
@@ -2493,7 +2500,7 @@ static void jr_draw(void)
         return;
     if (pn != jr_pshown) {                              /* (another synth: its first page; jr_poll does it too) */
         jr_pshown = pn;
-        jr_page = (uint8_t)(jr_pads ? 2u : 0u);         /* (0.3.1: PADS stays) */
+        jr_page = (uint8_t)(jr_pads ? jr_fxp() : pn->page0);   /* (0.3.1: PADS stays) */
         jr_hot = jr_first_knob();
         ui.force = 1;
     }

@@ -2,6 +2,17 @@
 
 ## Next (in development)
 
+- **J-PRO: the panel in the order of the original's** (JJ). Four knob pages, MOD, OSC (the one it opens on), FILTER
+  and FX; the pads left to right as the original's switches: POLY-MOD's three destinations, LFO SHAPE, WHEEL-MOD's
+  three destinations, UNISON, A SAW, A PULSE, SYNC, B SAW, B TRI, B PULSE, LO FREQ. RANGE, VOICE, KEY TRACK and GLIDE
+  left the pads: KEYBOARD and GLIDE are knobs, the octave is the two FREQUENCY knobs'.
+- **J-PRO: every knob reads as the original's**, 0.0 to 10.0 by its own law, so that a program's sheet can be checked
+  against the screen control by control. The mixer keeps the sheet's levels, a knob keeps its value when its switch
+  is off, and an oscillator with no wave lit is silent.
+- **J-PRO: WHEEL-MOD.** In a sound that has it, the mod wheel brings the LFO to the destinations lit (FREQ of A, B
+  or both, PW, FILTER); the noise source is not there yet. Sounds saved before keep the wheel's vibrato.
+- The original's programs: the LFO shapes were one off (SAW read as TRI, SQUARE as SAW); corrected.
+
 - **J-PRO**: 35 of the original's factory programs, set as its panel had them, come first in its list (1 to 35); J-PRO's
   own 24 follow (36 to 59). What you saved, your favourites and the last sound played keep their sound: only the numbers moved.
   A Program Change follows the list: 0 is now Brass, and Sync Sweep, 0 before, is 35. If you wrote an order of your own

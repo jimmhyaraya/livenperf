@@ -1002,7 +1002,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     /* Yei 0.3: the mod wheel is vibrato on J-MINI, J-PRO, J-FISA and J-C80 too (J-106's comes from its LFO, below): a
      * sine of its own at 5.5 Hz, +-50 cents at 127, added to the bend (q8 semitones: the fine part goes through the
      * voices' fine factor, no 1/16 semitone steps). The wheel at 0: nothing, the sound as before */
-    if (t->mw && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL | 1u << ENGI_TONE |
+    /* (0.6.10) J-PRO with WHEEL-MOD (eng_polymod.c PRO_WM under 8): the wheel brings its LFO to the destinations chosen,
+     * below, and not this vibrato */
+    if (t->mw && !(t->engine == ENGI_POLYMOD && p[P_FM4_LEVEL] < 8) && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL | 1u << ENGI_TONE |
                                                         1u << ENGI_PHASE))) {
         static uint32_t vib_ph[NTRK];
         vib_ph[ti] += (uint32_t)(5.5 * 4294967296.0 / FS) * n;
@@ -1021,6 +1023,15 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         out[i] = 0;
     if (MOD(t).on && MOD(t).ldep < 32767)                     /* the matrix's DEPTH (mod.c) */
         lfo = mulq15(lfo, MOD(t).ldep);
+    int32_t ld_pit = p[P_LD_PIT], ld_flt = p[P_LD_FLT], ld_shp = p[P_LD_SHP], wlfo = lfo;   /* the LFO's depths; J-PRO's WHEEL-MOD: */
+#if YEI
+    if (t->engine == ENGI_POLYMOD && p[P_FM4_LEVEL] < 8) {                                  /* by the wheel, where its switches say */
+        wlfo = lfo * (int32_t)t->mw / 127;
+        ld_pit = p[P_FM4_LEVEL] & 1 ? ld_pit : 0;
+        ld_shp = p[P_FM4_LEVEL] & 2 ? ld_shp : 0;
+        ld_flt = p[P_FM4_LEVEL] & 4 ? ld_flt : 0;
+    }
+#endif
     if (T_SPREAD(t))
         SPREAD_CLEAR(t);
 #if FELUCCA_CPU2
@@ -1092,13 +1103,13 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             d->re = 0;
             continue;
         }
-        pitch = v->pitch_cur + tune + bend16 + ((lfo * p[P_LD_PIT] * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
+        pitch = v->pitch_cur + tune + bend16 + ((wlfo * ld_pit * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
         lfof = 0;
 #if YEI
         extern int32_t yei_pro_lfo16;
         yei_pro_lfo16 = 0;
         if (t->engine == ENGI_POLYMOD && (p[P_FM3_ATK] & 96)) {   /* J-PRO: the vibrato on one oscillator (je_pro.c) */
-            yei_pro_lfo16 = (lfo * p[P_LD_PIT] * 3) >> 15;
+            yei_pro_lfo16 = (wlfo * ld_pit * 3) >> 15;
             pitch -= yei_pro_lfo16;
         }
 #endif
@@ -1128,7 +1139,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.fine = fine;
         if (fine)                                        /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * fine);
-        m.cutoff = ((lfo * p[P_LD_FLT]) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
+        m.cutoff = ((wlfo * ld_flt) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
 #if YEI
         /* the accent: a hard key opens the filter with the envelope, a line from velocity 100 to 127 (Felucca's step past
          * 110 made one key up to 12 dB louder than the next), up to the same 24 steps; J-OBX has none, as the original */
@@ -1142,7 +1153,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (t->engine == ENGI_JUNO)                     /* Jr-106: as the 106, in slider steps (q8): ENV up to 2 x P_ED_FLT */
             m.cutoff = juno_cut_mod(p, lfo, m.envq15);  /* steps, the LFO up to P_LD_FLT / 2 (saved before 0.6.4: / 4) */
 #endif
-        m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
+        m.shape = (64 << 8) + ((wlfo * ld_shp) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
 #if FELUCCA_JUNO
         if (t->engine == ENGI_JUNO && (p[P_ED_FX] & 2))   /* (its PWM does not wait for the LFO's DELAY) */
             m.shape += ((juno_pwm_lfo(t) - lfo) * p[P_LD_SHP]) >> 7;

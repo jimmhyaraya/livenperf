@@ -36,12 +36,13 @@ typedef struct { const char *name; uint32_t col;                  /* pad LED col
 } yei_pad_t;
 /* a free pad (pad 16 in the tables: the framework's TAP): no name, dark, pad_press never called */
 #define YEI_PAD_FREE {0, 0, 0}
+#define YEI_NPG 4u
 typedef struct yei_panel {
     uint8_t engi;                   /* ENGI_xxx this panel drives */
     const char *logo;               /* "J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80" (drawn in the striped logo style) */
     const char *model;              /* bottom band text: NO trademarks (the per-group text below) */
     uint16_t band, band2, seg;      /* RGB565: preset band, bottom band, 7-segment digits */
-    yei_page_t pg[3];
+    yei_page_t pg[YEI_NPG];         /* (0.6.10: up to four, the last one FX; a synth with three leaves the fourth empty) */
     yei_pad_t pad[16];
     void (*pad_press)(int i);       /* pads 1..16 as 0..15 in the SWITCHES layer (15 TAP is the framework's, never
                                      * passed) */
@@ -52,6 +53,12 @@ typedef struct yei_panel {
     /* (added) optional, 0 = none: a short state on the status bar left of the page name (J-106: the chorus) */
     const char *(*status)(void);
     const char *seq_name[2];        /* (Yei 0.4, QA UI-05) what SEQ does, on the PADS page ([1]: SEQ PLAY's up to 0.5, none) */
+    uint8_t page0;                  /* (0.6.10) the page it opens on (J-PRO: OSC, its second, as the panel reads from the left) */
+    /* (0.6.10) optional, 0 = none: a knob's value in the synth's own words (J-PRO: as the original's knob reads, 0.0 .. 10.0
+     * by its law): the text into v (24), the bar's 0 .. 100 returned; -1: not this one, the framework's. And the knobs
+     * that are the synth's alone, param YEI_K_OWN ..: s detents turned */
+    int  (*kshow)(const track_t *t, uint32_t param, char *v);
+    void (*kturn)(track_t *t, uint32_t param, int32_t s);
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
@@ -64,6 +71,7 @@ const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */
 #define YEI_K_TUNE    0xF4u        /* fine tune, global, in cents (G_TUNE) */
 #define YEI_K_ENV     0xF5u        /* P_ED_FLT's amount 0.0 .. 10.0; its sign is a pad's (yei_env_flip): "ENV -" */
 #define YEI_K_PWM     0xF6u        /* J-106: the pulse width (P_E1, MAN) or its LFO depth (P_LD_SHP, LFO): pad PWM */
+#define YEI_K_OWN     0xE0u        /* .. 0xEF: a panel's own knobs (its kshow / kturn) */
 #define YEI_K_W2      0xF7u        /* J-MINI (Yei 0.3): OSC 2's wave alone (P_E1's bits 0-1, eng_ladder.c WAV2: SAW TRI SQR
                                     * PLS), its interval (the bits above: pads 9..11) kept */
 

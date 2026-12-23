@@ -1876,7 +1876,7 @@ int main(int argc, char **argv)
         uint32_t y, pg, k, n;
         int ok = 1;
         for (y = 0; y < 5u; y++) {
-            for (n = 0, pg = 0; pg < 3u; pg++)
+            for (n = 0, pg = 0; pg < jr_npage(PN[y]); pg++)
                 for (k = 0; k < 8u; k++) {
                     const yei_knob_t *kn = &PN[y]->pg[pg].k[k];
                     if (jr_kglobal(kn)) {
@@ -1884,7 +1884,7 @@ int main(int argc, char **argv)
                         ok &= kn->param >= YEI_K_VOLUME && kn->param <= YEI_K_TUNE;
                     } else {
                         ok &= kn->param < P_COUNT || kn->param == YEI_K_ENV || kn->param == YEI_K_PWM ||
-                              kn->param == YEI_K_W2 || !kn->lab || !kn->lab[0];
+                              kn->param == YEI_K_W2 || (kn->param >= YEI_K_OWN && kn->param < YEI_K_OWN + 16u) || !kn->lab || !kn->lab[0];
                     }
                 }
             if (n != NG[y])
@@ -1906,15 +1906,15 @@ int main(int argc, char **argv)
             }
             for (w = 0; w < y; w++)
                 ok &= yei_panel_for(VELO_ENG[w]) != pn;
-            for (pg = 0; pg < 3u; pg++)
+            for (pg = 0; pg < jr_npage(pn); pg++)
                 for (k = 0; k < 8u; k++) {
                     const yei_knob_t *kn = &pn->pg[pg].k[k];
                     if (kn->lab && kn->lab[0])
                         nl += kn->param == P_LEVEL, ni += kn->param == P_ITYPE;
                 }
-            fx = &pn->pg[2].k[7];
+            fx = &pn->pg[jr_npage(pn) - 1u].k[7];
             if (nl != 1u || fx->param != P_LEVEL || strcmp(fx->name, "LEVEL") || strcmp(fx->lab, "LVL") || fx->show ||
-                strcmp(pn->pg[2].name, "FX"))
+                strcmp(pn->pg[jr_npage(pn) - 1u].name, "FX"))
                 ok = 0, printf("yei: %s: FX K8 is %s, LEVEL on %u knobs\n", pn->logo, fx->name, nl);
             if (ni != 1u)
                 one = 0, printf("yei: %s: INSERT on %u knobs\n", pn->logo, ni);
@@ -2427,6 +2427,24 @@ int main(int argc, char **argv)
     }
     draw_splash();
     yshot("splash");
+    {   /* (0.6.10) J-PRO as the original's panel: its four pages and the pads, on two of the original's programs */
+        static const char *const NM[2] = {"brass", "sync1"};
+        uint32_t w, pg;
+        char n[40];
+        for (w = 0; w < 2u; w++) {
+            yload(YEI_GP * YEI_GSIZE + 24u + (w ? 6u : 0u));
+            ydraw();                                    /* (the synth's first page taken) */
+            for (pg = 0; pg < 5u; pg++) {
+                jr_page = (uint8_t)(pg < 4u ? pg : 3u), jr_pads = pg == 4u, jr_hot = 0;
+                ui.force = 1;
+                ydraw();
+                snprintf(n, sizeof n, "jpro_%s_%u", NM[w], pg + 1u);
+                yshot(n);
+            }
+        }
+        jr_page = jr_pads = 0;
+        yload(0);
+    }
     /* ---- Auditor L-B1 / L-M3 / L-M4: the edition's name on screen, no trademark as the engine's name ---- */
     ycheck(str_eq(ENGINES[ENGI_JUNO]->name, "J-106") && str_eq(N_ENGNAME[ENGI_JUNO], "J-106"),
            "L-M4: engine 13 shows as J-106 (ENGINES name, engine menu), ENGI_JUNO kept");

@@ -247,6 +247,8 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return juno_desc(id);                         /* (YEI-P-10: up to 64, the factory set's) */
     if (eng_idx(t->eng_req) == ENGI_PHASE && cz_desc(id))
         return cz_desc(id);                           /* (0.6) J-CZ1: the DCW envelope, line 2, key follow (eng_phase.c) */
+    if (eng_idx(t->eng_req) == ENGI_POLYMOD && pro_desc(id))
+        return pro_desc(id);                          /* (0.6.10) J-PRO: A's FREQUENCY, B's width (eng_polymod.c) */
 #endif
     if (id >= P_IA && id <= P_IC)                     /* the INSERT's values as its TYPE names them */
         return ins_desc(t->p[P_ITYPE], id - P_IA);
@@ -264,6 +266,8 @@ static const param_desc_t *param_desc_of(uint32_t e, uint32_t id)
         return juno_desc(id);
     if (e == ENGI_PHASE && cz_desc(id))             /* (0.6, as track_desc) */
         return cz_desc(id);
+    if (e == ENGI_POLYMOD && pro_desc(id))
+        return pro_desc(id);
 #endif
     return id >= P_E0 ? &ENGINES[e]->edit[id - P_E0] : &TP[id];
 }

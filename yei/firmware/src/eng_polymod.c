@@ -41,12 +41,16 @@
 #define PRO_PMB P_FM4_ATK
 #define PRO_FINEB P_FM4_REL
 #define PRO_FRQA P_FM4_DEC
+#define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
 int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch, when A or B does without it) */
 #define PRO_LFO16 yei_pro_lfo16
 #define PRO_TRACK(p) ((p)[PM_TRK] == 1 ? 0 : (p)[PM_TRK] == 2 ? 2 : 1)
 #include JE_SRC(je_pro.c)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */
 enum { PMR_EA = PRO_R_EA, PMR_BA = PRO_R_BA, PMR_EPW = PRO_R_EPW, PMR_BPW = PRO_R_BPW, PMR_BFL = PRO_R_BFL, PMR_ALL = PRO_R_ALL };   /* (yei_panels_five.c) */
+/* the values above as the knobs and a load see them (params.c track_desc) */
+static const param_desc_t PRO_PD_FRQA = {"FRQA", F_INT, 0, 48, 0, 0, "st"}, PRO_PD_PWB = {"PWB", F_PCT, 0, 63, 0, 0, 0};
+static const param_desc_t *pro_desc(uint32_t id) { return id == PRO_FRQA ? &PRO_PD_FRQA : id == PRO_PWB ? &PRO_PD_PWB : 0; }
 static const char *const N_PM_WA[] = {"SAW", "PLS", "SAWS", "PLSS"};
 static const char *const N_PM_WB[] = {"SAW", "TRI", "PLS", "LOW"};
 static const char *const N_PM_RT[] = {"E>A", "B>A", "E>PW", "B>PW", "B>FL", "ALL"};
