@@ -793,6 +793,7 @@ UI_SMALL static void graph_big(void)
         if (ui.big_u[c][0])
             cv_text(x + 4, y0 + 34, &FONT_S, ui.big_u[c], C_GRAY);
     }
+    lnp_ops_draw();                                    /* (2.6) J-DX7's EDIT 3: the six operators (lnp_pages.c) */
 }
 
 UI_SMALL static void draw_graph(void)

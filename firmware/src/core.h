@@ -209,6 +209,7 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
                                   * fraction (1/4096); FM6 reads it (the others take inc) */
     int32_t cut0, shp0;          /* LIVEnPERF 2.2: cutoff and shape with the last block's ENV / LFO amounts (voice.c:
                                   * cutoff and shape themselves unless one moved; an engine ramps from them) */
+    int32_t at_shp;              /* (2.6) AFTERTOUCH's part of shape (J-DX7: the feedback; the LFO's is its vibrato) */
 } vmod_t;
 
 typedef struct {

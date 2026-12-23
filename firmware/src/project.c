@@ -1030,8 +1030,9 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
             }
     }
     dsu_boot();                                    /* SLOOP 2.5: the SYN kits (after the settings) */
+    fm6_bank_boot();                               /* the FM6 patch bank (fm6_bank.c); (2.6) before the user presets: one
+                                                    * of before 2.6 reads its voice's ALG and FB (eng_fm6.c fm6_relink) */
     up_boot();                                     /* user presets */
-    fm6_bank_boot();                               /* the FM6 patch bank (fm6_bank.c) */
 #endif
 }
 

@@ -62,7 +62,7 @@ if len(sys.argv) > 1:                                  # (Jim 2026-12-13: the fl
     for k, d in pre.items():
         pre[k] = max(d.items(), key=lambda x: x[1])[0]
     # helpers that belong to one engine
-    HELP = {"fm6_core.c": "eng_fm6.c", "fm6_bank.c": "eng_fm6.c", "phys_dsp.c": "eng_phys.c", "phys_symp.c": "eng_phys.c"}
+    HELP = {"je_dx7.c": "eng_fm6.c", "je_dx7_core.c": "eng_fm6.c", "fm6_bank.c": "eng_fm6.c", "phys_dsp.c": "eng_phys.c", "phys_symp.c": "eng_phys.c"}
     tot, other = {}, 0
     for s_, k, n in uniq:
         f = owner.get(n.split(".")[0]) or pre.get(n.split("_")[0].lower())

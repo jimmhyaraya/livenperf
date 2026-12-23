@@ -499,7 +499,7 @@ UI_SMALL static int lnp_snd_edited(uint32_t t)
     pat = lnp_snd_arp_pat(t);
     for (i = 0; i < P_NALL; i++) {
         int32_t x = tr->p[i];
-        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)) || i == P_AHOLD)   /* (2.4, UX, Auditor: KBD HOLD
+        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)) || i == P_AHOLD || fm6_view(tr, i))   /* (2.4, UX, Auditor: KBD HOLD
                                                           * is playing, not an edit; the arp on or off is, QA M-1: kept
                                                           * with the sound as in 2.3.2, BANK SAVED keeps it) */
             continue;

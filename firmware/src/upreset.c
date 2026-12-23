@@ -261,6 +261,8 @@ UI_SMALL static void up_xvals(uint32_t e, const up_crec_t *c, const int16_t *x, 
             v[up_xat(e, i)] = def[up_xat(e, i)];
     else if (!x && ENGINES[e]->from25)
         ENGINES[e]->from25(v);
+    if (e == ENGI_FM6)                               /* (its bank voice may be another since it was stored) */
+        fm6_relink(v);
 }
 UI_SMALL static void up_valuesx(const up_rec_t *r, const int16_t *x, int16_t *v)   /* mapped and clamped for its engine */
 {

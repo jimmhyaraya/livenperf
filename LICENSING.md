@@ -14,7 +14,7 @@ Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments
 ## What is code (GPL-3.0-only)
 
 Every file in this tree that carries an `SPDX-License-Identifier: GPL-3.0-only` header (one source file
-carries another: `firmware/src/fm6_core.c`, msfa, Apache-2.0, below; the firmware built with it is
+carries another: `shared/engines/je_dx7_core.c`, msfa, Apache-2.0, below; the firmware built with it is
 GPL-3.0-only as a whole):
 
 - the firmware: `firmware/` (app, HAL, update loader)
@@ -62,7 +62,7 @@ Copyright (C) 2026 ARAMAR SpA and licensed under GPL-3.0-only, like the rest of 
 | Snoop37 by genkigenki (M. Geisler) (<https://github.com/genkigenki/sloop-fm1>, branch snoop37): the SMK-37 Pro board support (inputs, LCD wiring, pad LEDs, wheels, velocity, TRS MIDI OUT, flash map, packaging) | GPL-3.0 | `firmware/hal/smk_*.h`, `firmware/src/smk_*.h`, the SMK parts of `firmware/hal/fm1_lcd_hw.h`, `fm1_flash_map.h`, `tools/` |
 | Jr-106 by Fabio Lopes Music (FLM Firmware Lab) (<https://github.com/fabiolopesmusic/Jr-106>): the DCO engine's voice (its oscillator mix, filter, high-pass and VCA, from Jr-106's `eng_juno.c`, adapted to LIVEnPERF's parameters) and its chorus (from `juno_chorus.c`); the Juno-60 mode and the factory patches are not used. Its constants and curves are derived from Ultramaster KR-106 by Karl LaRocca and David Mansfield (<https://github.com/kayrockscreenprinting/ultramaster_kr106>, GPL-3.0) | GPL-3.0 | `firmware/src/eng_dco.c`, `firmware/src/dco_tables.h`, `firmware/src/eng_bbd.c` (bbd_juno) |
 | klattsch by Tony Gies (<https://github.com/tgies/klattsch>): design reference for the VOICE (formant) engine; no code copied. Formant data from Klatt (1980) / Hillenbrand et al. (1995) | MIT (klattsch) | credit only |
-| msfa by Google Inc. and Pascal Gauthier, from Dexed (<https://github.com/asb2m10/dexed>): the FM6 engine's synthesis (SLOOP 2.4), ported to integer C for Felucca 1.0 by Leo Kuroshita (Dexed itself is GPL-3.0; only msfa is used; the FM6 factory patches are Felucca's own) | Apache-2.0 | `firmware/src/fm6_core.c`, `LICENSES/Apache-2.0-msfa.txt` |
+| msfa by Google Inc. and Pascal Gauthier, from Dexed (<https://github.com/asb2m10/dexed>): the J-DX7 (FM6) engine's synthesis (SLOOP 2.4), ported to integer C for Felucca 1.0 by Leo Kuroshita (Dexed itself is GPL-3.0; only msfa is used; the FM6 factory patches are Felucca's own) | Apache-2.0 | `shared/engines/je_dx7_core.c`, `LICENSES/Apache-2.0-msfa.txt` |
 | DaisySP (Electrosmith, Emilie Gillet) and Rings' sympathetic strings (Emilie Gillet): the PHYS engine's models (SLOOP 2.5, from Felucca 1.0, ported to fixed point by Leo Kuroshita) | MIT | `firmware/src/phys_dsp.c`, `firmware/src/phys_symp.c` (the notice is in each file) |
 | JieLi AC79 SDK: `uboot.boot`, `cfg_tool.bin`, `eq_cfg_hw.bin` are read from your SDK checkout at build time and placed in the package; no SDK files are in this tree | Apache-2.0 | <https://gitee.com/Jieli-Tech/fw-AC79_AIoT_SDK> |
 

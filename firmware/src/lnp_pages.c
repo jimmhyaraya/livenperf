@@ -719,7 +719,7 @@ UI_SMALL static int32_t lnp_wave_y(uint32_t k, uint32_t p)
 }
 /* (2.0, Jim 2026-12-17) FM6's algorithm drawn, as the web editor draws it: the carriers filled on the bottom row, each
  * modulator over what it modulates, a line to each, the feedback a bracket; the operators numbered (a 3x5 digit).
- * From fm6_core.c's FM6_ALG (bus in / out / add / feedback per operator, the sixth first): an operator reading a bus
+ * From je_dx7_core.c's FM6_ALG (bus in / out / add / feedback per operator, the sixth first): an operator reading a bus
  * modulates the operators that wrote it before. ALG = PAT: the patch's own (fm6_patch, the part's). */
 static const uint16_t LNP_DIG35[6] = {0x749Au, 0x73E7u, 0x79E7u, 0x49EDu, 0x79CFu, 0x7BCFu};   /* 1..6, 3x5: bit row * 3 + column, top left first */
 UI_SMALL static int lnp_alg_on(void)                     /* FM6's page 1 (ALG FB MLVL MRAT) on a synth sound */
@@ -733,6 +733,11 @@ UI_SMALL static uint32_t lnp_alg_now(uint32_t *pat)       /* the algorithm drawn
     int32_t e = TSEL->p[P_E0];
     *pat = !(e >= 1 && e <= 32);
     return *pat ? fm6_patch[TSEL - trk][FP_ALG] & 31u : (uint32_t)e - 1u;
+}
+UI_SMALL static int lnp_ops_on(void)                     /* (2.6) J-DX7's EDIT 3 (OP, ON/OFF): the six under them */
+{
+    return !LNP_SEQ_UI && !ui.home && !is_drum(TSEL) && TSEL->eng_req % NENGINES == ENGI_FM6 && cur_page()->scope == SC_TRACK &&
+           cur_page()->id[0] == DX7_X_OP;
 }
 #ifdef LNP_ALG_TEST
 static uint8_t lnp_alg_t_cx[6], lnp_alg_t_dep[6], lnp_alg_t_tg[6];   /* (tests/lnp_alg_test.c: the last layout) */
@@ -812,6 +817,9 @@ UI_SMALL static void lnp_alg_draw(uint32_t a, int32_t x0, int32_t y0, int32_t w,
     for (k = 0; k < 6u; k++) {
         int32_t bx = LNP_AX(k) - bw / 2, by = LNP_AY(k), car = !dep[k];
         uint32_t d = LNP_DIG35[5u - k], b;
+        uint16_t line = col, col = ((uint32_t)TSEL->p[DX7_OFF] >> (5u - k)) & 1u ? C_DIM : line;   /* (2.6: an operator off, grey) */
+        if (lnp_ops_on() && TSEL->p[DX7_X_OP] == (int32_t)(6u - k))
+            cv_rect(bx - 2, by - 2, bw + 4, bh + 4, C_WHITE), cv_rect(bx - 1, by - 1, bw + 2, bh + 2, C_BLACK);   /* (KNOB 1's) */
         cv_rect(bx, by, bw, bh, col);
         if (!car)
             cv_rect(bx + 1, by + 1, bw - 2, bh - 2, C_BLACK);
@@ -845,6 +853,12 @@ UI_SMALL static int lnp_alg_cell(uint32_t c, int32_t x0, int32_t y0)
     lnp_alg_draw(a, x0, y0 + 15, 110, 46, TE_COL[0]);
     return 1;
 }
+UI_SMALL static void lnp_ops_draw(void)                  /* (2.6) J-DX7's EDIT 3: the six under OP and ON/OFF */
+{
+    uint32_t pat;
+    if (lnp_ops_on())
+        lnp_alg_draw(lnp_alg_now(&pat), 6, 68, 228, 48, TE_COL[0]);
+}
 UI_SMALL static int lnp_focus_draw(void)
 {
     uint32_t c = lnp_fk, k, x;
@@ -864,6 +878,10 @@ UI_SMALL static int lnp_focus_draw(void)
         cv_text(8, 30, &FONT_L, pat ? "PAT" : b, vc);
         if (pat)
             cv_text(8, 70, &FONT_S, b, C_GRAY);
+        lnp_alg_draw(a, 100, 10, 132, 84, col);
+    } else if (lnp_ops_on()) {                           /* (2.6) OP, ON/OFF: the six beside it */
+        uint32_t pat, a = lnp_alg_now(&pat);
+        cv_text(8, 30, &FONT_L, ui.big_v[c], vc);
         lnp_alg_draw(a, 100, 10, 132, 84, col);
     } else if (k) {                                             /* a wave: its name, two cycles of it */
         cv_text(8, 30, &FONT_L, ui.big_v[c], vc);
