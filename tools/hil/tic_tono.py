@@ -11,6 +11,7 @@ comparar dos versiones: un filtro que deja un pitido alarga esa cola y le pone s
 con TONE -40, 1.470 Hz a -98 dBFS). En --preset el motor se puede omitir: VELVET PAD."""
 import argparse
 import os
+import threading
 import wave
 
 import numpy as np
@@ -54,7 +55,10 @@ def main():
     a.add_argument("--preset", default="14:DRY PLUCK,9:TINE EP,22:ANTHEM")
     a.add_argument("--tono", default="0,-20,-40,-63")
     a.add_argument("--graba", metavar="CARPETA")
+    a.add_argument("--entera", action="store_true", help="graba desde antes de tocar: el instante de soltar queda dentro")
     o = a.parse_args()
+    if o.entera and o.emulador:                             # (el puente pierde audio al recibir MIDI: daria saltos falsos)
+        raise SystemExit("--entera es solo por USB")
     if o.graba:
         os.makedirs(o.graba, exist_ok=True)
     if not o.emulador and not o.jim_dijo_si:
@@ -81,12 +85,19 @@ def main():
                 q.carga(int(e), ns[int(e)].index(n.strip().upper()))
                 pone(TRACK_PARAM, (0, P_TFLT), tono)
                 t.wait(1500)
+                partes, hilo = [], None
+                if o.entera:
+                    hilo = threading.Thread(target=lambda: partes.append(t.record(8000)))
+                    hilo.start()
+                    t.wait(1000)
                 for k in NOTAS:
                     t.midi(0x90, k, 110)
                 t.wait(600)
                 for k in NOTAS:
                     t.midi(0x80, k, 0)
-                r = t.record(6000)
+                if hilo:
+                    hilo.join()
+                r = (partes[0] if partes else None) if hilo else t.record(6000)
                 if r is None:
                     raise SystemExit("sin audio USB")
                 r = np.asarray(r)
@@ -96,6 +107,12 @@ def main():
                         f.setsampwidth(2)
                         f.setframerate(FS)
                         f.writeframes(np.ascontiguousarray(r).astype("<i2").tobytes())
+                if o.entera:                                # (tambien el paso mas grande, aislado o no, y sus muestras)
+                    d = np.abs(np.diff(r.astype(np.int64), axis=0))
+                    i, c = np.unravel_index(int(np.argmax(d)), d.shape)
+                    print("  paso mayor %.1f dBFS en la muestra %d (%.3f s), canal %d; suena desde %d; %s" % (
+                        20 * np.log10(max(1, d[i, c]) / 32768), i, i / FS, c, int(np.argmax(np.abs(r).max(1) > 2)),
+                        r[max(0, i - 20):i + 21, c].tolist()), flush=True)
                 s = [salto(r[:, c]) for c in (0, 1)]
                 s = max((x for x in s if x), key=lambda x: x[1], default=None)
                 fin = np.abs(r[-8820:]).max()

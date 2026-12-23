@@ -11,7 +11,8 @@ import lnp_proto as P
 
 # limits (the plan's numbers; a run can change them with --limits FILE.json)
 LIMITS = {"cpu_pct_max": 85.0, "late_max": 0, "shed_max": 0, "stack_min": 256, "flash_ms_max": 80,
-          "usb_stalls_max": 0, "latency_ms_max": 20.0, "keylat_ms_max": 15.0}
+          "usb_stalls_max": 0, "latency_ms_max": 20.0, "keylat_ms_max": 15.0,
+          "latency_song_ms_max": 120.0}   # (1.0: the parts hidden, LFO / ENV change the song: its load in the time)
 WHITE_KEYS = [0, 2, 4, 6, 7, 9, 11, 12, 14, 16, 18, 19, 21, 23, 24, 26]   # the FM-1's white keys (fm1_in.notes bits)
 
 
@@ -40,6 +41,12 @@ def test(name, needs=(), doc=""):
 def to_rehearsal_stopped(c):
     s = c.t.stats()
     if s and s["playing"]:
+        c.t.remote_button("PLAY")
+        c.t.wait(800)
+        # (1.0.1: STOP while playing leaves the background clock running, and PLAY then waits for the 1 (WAIT 1); PLAY
+        # again while waiting turns it off (CLOCK OFF). With an external clock: PLAY plays, PLAY stops. Stopped either way)
+        c.t.remote_button("PLAY")
+        c.t.wait(300)
         c.t.remote_button("PLAY")
         c.t.wait(800)
     s = c.t.stats()
@@ -84,8 +91,8 @@ def t_identity(c):
         return FAIL("no answer to INFO: is this an FM-1 with LIVEnPERF?")
     s = c.t.stats()
     c.info = i
-    if i["lnp_proto"] != 1:
-        return FAIL("INFO without LIVEnPERF's contract 1 (%r)" % i["lnp_proto"], text=i["text"])
+    if i["lnp_proto"] not in (1, 2):                    # (2.0: contract 2, the songs v5; lnp_bk.c LNP_PROTO)
+        return FAIL("INFO without LIVEnPERF's contract 1 or 2 (%r)" % i["lnp_proto"], text=i["text"])
     if not s or s["ver"] != 1:
         return FAIL("no STATS (firmware before 0.5?)", text=i["text"])
     return PASS("%s, songs v%d, setlist v%d%s" % (i["text"][:40], i["song_ver"], i["set_ver"],
@@ -148,14 +155,28 @@ def t_remote_play(c):
     to_rehearsal_stopped(c)
     if c.t.stats()["song"] == 255:
         return SKIP("no song loaded (an empty unit): load one, or run --fixture on the emulator")
-    c.t.remote_button("PLAY")
-    c.t.wait(1000)
-    p1 = c.t.stats()["playing"]
+    guide = 0
+    for attempt in range(2):
+        c.t.remote_button("PLAY")
+        c.t.wait(1000)
+        p1 = c.t.stats()["playing"]
+        for _ in range(8):                              # (1.0.1: a background clock left running: PLAY waits for the 1)
+            if p1:
+                break
+            c.t.wait(500)
+            p1 = c.t.stats()["playing"]
+        if p1 or attempt:
+            break
+        # (up to 1.3: the first-use welcome, open at every power-on of a unit as new, takes every button, the remote's
+        # too; HOME tapped closes it until the next power-on. From after 1.3 PLAY closes it and plays)
+        c.t.remote_button("HOME")
+        c.t.wait(500)
+        guide = 1
     c.t.remote_button("PLAY")
     c.t.wait(800)
     p0 = c.t.stats()["playing"]
     if p1 and not p0:
-        return PASS("plays and stops")
+        return PASS("plays and stops" + (" (the first-use welcome was open: closed with HOME)" if guide else ""))
     return FAIL("PLAY over MIDI: playing %d then %d. GLO > REMOTE 2: CONTROL ANY and the factory map?" % (p1, p0))
 
 
@@ -175,18 +196,27 @@ def t_show_parts(c):
         missed = 0
     press(c, "PLAY")
     c.t.wait(1000)
-    seen, p = [], c.t.stats()["part"]
+    s0 = c.t.stats()
+    seen, songs, p = [], [], s0["part"]
     for b in ("LFO", "LFO", "ENV", "ENV"):
         press(c, b)
         c.t.wait(4500)                                  # (QUANT: up to a bar or more at the song's tempo)
         s = c.t.stats()
         seen.append(s["part"])
+        songs.append(s["song"])
         if not s["playing"]:
             return FAIL("the music stopped after %s" % b, parts=seen)
     press(c, "PLAY")
     c.t.wait(800)
     to_rehearsal_stopped(c)
     moved = len(set(seen + [p])) > 1
+    smoved = len(set(songs + [s0["song"]])) > 1         # (1.0, DevOps: the parts hidden (GLO > PLAY > PARTS, off from
+    if not moved and smoved:                            # 0.7): LFO / ENV change the set's song instead)
+        return (PASS if not missed else WARN)("parts hidden: LFO / ENV changed the song %s (from %d)%s" % (
+            songs, s0["song"], "; HOME held over MIDI missed SHOW once" if missed else ""), songs=songs)
+    if not moved and not smoved:                        # (1.0.1, DevOps: PARTS on, a song of one part: nothing to move to)
+        return WARN("neither the part nor the song moved (%s): a song of one part? load one with two or more" % seen,
+                    parts=seen)
     return (PASS if moved and not missed else WARN if moved else FAIL)(
         "parts %s (from %d)%s" % (seen, p, "; HOME held over MIDI missed SHOW once" if missed else ""), parts=seen)
 
@@ -242,8 +272,21 @@ def _show_run(c, seconds, label):
         import numpy as np
         a = np.concatenate(rec)
         an = audio.analyse(a)
+        # (2.1 HIL, DevOps 2026-12-18) the 4 s captures are joined end to end: a join is a cut in the recording, not
+        # in the unit's sound, and the click finder flags it (Elite: 15 of 20 clicks within 2 ms of a join). Gaps
+        # and clicks within 5 ms of a join are dropped, and counted apart
+        joins, t = [], 0.0
+        for r in rec[:-1]:
+            t += len(r) / audio.FS
+            joins.append(t)
+
+        def off_join(ts):
+            return [x for x in ts if all(abs(x - j) > 0.005 for j in joins)]
+        gaps, clicks = off_join(an["gaps"]), off_join(an["clicks"])
+        m["at_joins"] = len(an["gaps"]) + len(an["clicks"]) - len(gaps) - len(clicks)
+        an["gaps"], an["clicks"] = gaps, clicks
         m.update({"peak_dbfs": round(an["peak_dbfs"], 1), "gaps": an["gaps"][:20], "clicks": len(an["clicks"]),
-                  "clipped": an["clipped"]})
+                  "click_times": an["clicks"][:20], "clipped": an["clipped"]})
         if an["gaps"]:
             bad.append("%d audio gap(s) at %s s" % (len(an["gaps"]), an["gaps"][:5]))
         if an["gaps"] or an["clicks"]:
@@ -283,35 +326,46 @@ def t_test_unlock(c):
 
 @test("latency", needs=("test", "marks"))
 def t_latency(c):
-    """a part change over MIDI: from the message (ISR) to the UI's action and the audio side's switch (MARKS)"""
+    """a part change over MIDI: from the message (ISR) to the switch (MARKS: PART, or SONG with the parts hidden)"""
     unlock(c)
     to_rehearsal_stopped(c)
     to_show(c)
     press(c, "PLAY")
     c.t.wait(500)
-    lat = []
+    lat, song0, songs, moves, shown = [], c.t.stats()["song"], False, 0, []
     for i in range(8):
         c.t.test(6)
         c.t.remote_button("LFO" if i % 2 == 0 else "ENV")
         c.t.wait(300)
+        songs |= c.t.stats()["song"] != song0           # (1.0.1, DevOps: LFO then ENV comes back to the same song)
         r = c.t.test(6)
         mk = P.parse_marks(r[1]) if r and r[0] == 0 else []
-        tin = tact = None                     # (a tap acts on its release: from the last message before the action,
+        tin = tsw = tbt = None                # (a tap acts on its release: from the last message before the action,
         for m in mk:                          # the release's, not the press's; HW 2026-12-07, the Elite)
-            if m["type"] == "MIDI_IN":
+            if m["type"] == "MIDI_IN" and tsw is None:
                 tin = m["t_us"]
-            elif m["type"] in ("ACTION", "BUTTON") and tin is not None:   # (a pedal: ACTION; the remote: BUTTON)
-                tact = m["t_us"]
-                break
-        if tin is not None and tact is not None:
-            lat.append(P.us_diff(tin, tact) / 1000.0)          # (t_us wraps every ~179 s)
-    press(c, "PLAY")
+            elif m["type"] in ("PART", "SONG") and tin is not None and tsw is None:
+                tsw = m["t_us"]               # (1.0.1, the FM-1's HIL: the switch itself. BUTTON is marked after
+            elif m["type"] in ("ACTION", "BUTTON") and tin is not None and tbt is None:   # the frame's drawing (lnp_poll),
+                tbt = m["t_us"]               # ~77 ms on the FM-1's 12 MHz screen: the action and its redraw)
+        if tin is not None and tsw is not None:
+            lat.append(P.us_diff(tin, tsw) / 1000.0)           # (t_us wraps every ~179 s)
+            moves += 1
+        elif tin is not None and tbt is not None:
+            shown.append(P.us_diff(tin, tbt) / 1000.0)
+    press(c, "PLAY")                                    # (1.0, DevOps: the parts hidden, LFO / ENV change the song: the
+                                                        # load is in the time; its own limit, and said)
     to_rehearsal_stopped(c)
+    if not lat and shown:                               # (a song of one part, PARTS on: FIRST / LAST PART only)
+        return WARN("no part or song to switch to (a song of one part?): the button and its screen %.1f ms mean, "
+                    "%.1f max (%d presses); load one with two or more" % (sum(shown) / len(shown), max(shown), len(shown)),
+                    shown_ms=shown)
     if not lat:
         return SKIP("no MARKS from this build")
-    mx = max(lat)
-    return (PASS if mx <= LIMITS["latency_ms_max"] else FAIL)(
-        "MIDI to action: max %.1f ms, mean %.1f ms (%d presses)" % (mx, sum(lat) / len(lat), len(lat)),
+    mx, lim = max(lat), LIMITS["latency_song_ms_max" if songs else "latency_ms_max"]
+    return (PASS if mx <= lim else FAIL)(
+        "MIDI to the switch%s: max %.1f ms, mean %.1f ms (%d presses)" % (
+            " (parts hidden: a song change, its load)" if songs else "", mx, sum(lat) / len(lat), len(lat)),
         latency_ms=lat)
 
 
@@ -427,7 +481,8 @@ def screen_walk(c, t):
         for b in seq:
             k = P.BUTTONS.index(b)
             t.test(2, P.u35(1 << k)); t.wait(80); t.test(2, P.u35(0)); t.wait(250)
-        t.test(5, b"\x00")
+        t.wait(1400)                                     # (2.0.1: a button's message, 1.5 s, gone before the hash: on
+        t.test(5, b"\x00")                               # a unit its timing moved it in or out of the walk's hash)
         t.wait(400)
         r = t.test(5, b"\x01")
         ok = r and r[0] in (0, 4)
@@ -446,7 +501,7 @@ def t_screens(c):
     with open(os.path.join(c.out, "screens.json"), "w") as f:
         json.dump(mine, f, indent=1)
     full = [a["buttons"] for a in mine if a["full"]]
-    if c.t.kind != "FM-1":
+    if c.t.kind != "FM-1" or getattr(c, "smk", False):   # (an SMK-37: no emulator of its screens; walked twice)
         again = screen_walk(c, c.t)
         moved = [a["buttons"] for a, b in zip(mine, again) if a["crc"] != b["crc"] and a["buttons"] not in MOVING]
         return (PASS if not moved else WARN)("%d screens hashed; %s (screens.json)" % (
@@ -456,8 +511,9 @@ def t_screens(c):
         return WARN("%d screens hashed (screens.json); no emulator to compare with (--ref-wasm)" % len(mine))
     if not c.ref.draw_crc:
         return SKIP("the emulator has no draw hash yet (web_draw_crc): the unit's hashes saved in screens.json")
-    for oid, crc in sorted(c.backup.items()):            # (the emulator given the unit's objects)
-        if oid in (1,) or 40 <= oid <= 49:
+    for oid, crc in sorted(c.backup.items()):            # (the emulator given the unit's objects; 2.0: a song v5 holds
+        if oid in (1,) or oid >= 40:                    # references, so also the favourites, patterns, user presets,
+                                                        # NAMES and VELO: 50.., 96, 97 (lnp_bk.c LNP_BK_IDS))
             with open(os.path.join(c.out, "backup", "obj%03d.bin" % oid), "rb") as f:
                 d = f.read()
             if d:                                       # (an empty bank: empty in a new emulator already)
@@ -482,6 +538,8 @@ def t_watchdog(c):
     """a reset by the watchdog: the unit comes back, says why, the data intact"""
     unlock(c)
     s0 = c.t.stats()
+    rc, before = c.t.bk_list()                # (1.0, DevOps: compared with the data just before, not the run's start:
+    before = {it["id"]: it["crc"] for it in items_or_empty(before)}   # the tests before change the state and the set)
     c.t.test(8)
     time.sleep(12)                            # (main.c fm1_wdt_arm(0x0D): ~8 s unfed, then the reset; HW 2026-12-07 8.5 s)
     s1 = None
@@ -493,8 +551,8 @@ def t_watchdog(c):
             break
         time.sleep(4)
     rc, items = c.t.bk_list()
-    same = all(c.backup.get(it["id"]) == it["crc"] for it in items if it["id"] in c.backup)
-    ok = s1["boots"] == s0["boots"] + 1 and same
+    same = all(before.get(it["id"]) == it["crc"] for it in items_or_empty(items) if it["id"] in before and it["id"] != 0)
+    ok = s1["boots"] == s0["boots"] + 1 and same   # (object 0: the unit's state, written at each boot)
     return (PASS if ok else FAIL)("boots %d -> %d, reset source %d, prev %d, data %s" % (
         s0["boots"], s1["boots"], s1["rst_src"], s1["prev_rst"], "intact" if same else "CHANGED"))
 
@@ -581,6 +639,10 @@ def _smk(c):
     return st if st and "smk" in st and st["title"] == "STAGE" else None
 
 
+def items_or_empty(items):
+    return items or []
+
+
 def _state(c):
     r = c.t.test(7)
     if r is None:                             # (REH: a flash write after an edit (autosave, a fader's level) holds
@@ -608,10 +670,13 @@ def _fader(c, n, v, wait=150):
     c.t.wait(wait)
 
 
+LNP_PADS_N = 5  # the pads' modes (firmware/src/lnp_ui.h LNP_PADS_N, 2.0.1: + ENGINE)
+
+
 def _smk_play(c, on):
-    """the pads' mode: 0 STAGE, 1 PLAY, 2 SOUNDS (KNOB BANK + FADER BANK steps through them)"""
+    """the pads' mode: 0 STAGE, 1 PLAY, 2 SOUNDS, 3 SONGS, 4 ENGINE (2.0.1; KNOB BANK + FADER BANK steps through them)"""
     st = _state(c)
-    for _ in range(3):
+    for _ in range(LNP_PADS_N):
         if not st or st["smk"]["play"] == on:
             break
         _sbtn(c, ["KNOB BANK", "FADER BANK"])
@@ -621,23 +686,51 @@ def _smk_play(c, on):
 
 @test("smk_pads", needs=("test", "smk"))
 def t_smk_pads(c):
-    """the stage pads: a part pad cues / plays its part, a track pad selects it, PUNCH's pressure sets its depth"""
+    """the stage pads: a part pad cues / plays its part, DRUMS mutes the drums and back (2.0: the bottom row SOUND-
+    SOUND+ STOP DRUMS, no track pads; 2.1: PRESET- PRESET+ TAP DRUMS), TAP taps the tempo (not STOP >), PUNCH's
+    pressure sets its depth"""
     st = _smk(c)
     if st is None:
         return SKIP("not an SMK-37 Pro")
     if not _smk_play(c, 0):
         return FAIL("the pads stay in PLAY (KNOB BANK + FADER BANK)")
     bad = []
-    part0 = st["part"]
-    _pads(c, 1 << 1); _pads(c, 0, wait=400)                     # (top row, 2nd pad: part 2)
+    part0, song0, note = st["part"], st["song"], ""
+    _pads(c, 1 << 1); _pads(c, 0, wait=400)                     # (top row, 2nd pad: part 2, or the set's 2nd song)
     st = _state(c)
-    if st["part"] != 1 and st["smk"]["cued"] != 1:
+    if st["part"] == 1 or st["smk"]["cued"] == 1:
+        pass
+    elif st["song"] == song0 and st["part"] == part0:           # (1.1: the parts hidden, the top row is the set's
+        note = ", top pad 2: no 2nd song in the set (not tested)"   # songs: none there, the unit's set too short)
+    elif st["song"] == song0:
         bad.append("part pad 2: part %d, cued %d" % (st["part"], st["smk"]["cued"]))
     _pads(c, 1 << 0); _pads(c, 0, wait=400)                     # (back to part 1)
-    _pads(c, 1 << 9); _pads(c, 0, wait=200)                     # (bottom row, 2nd pad: T2)
-    if _state(c)["smk"]["sel"] != 1:
-        bad.append("track pad T2: sel %d" % _state(c)["smk"]["sel"])
-    _pads(c, 1 << 8); _pads(c, 0, wait=200)
+    dr0 = _state(c)["smk"]["mutedr"]
+    _pads(c, 1 << 11); _pads(c, 0, wait=300)                    # (bottom row, 4th pad: DRUMS, the drums' mute)
+    dr1 = _state(c)["smk"]["mutedr"]
+    _pads(c, 1 << 11); _pads(c, 0, wait=300)                    # (and back: the song as it was)
+    dr2 = _state(c)["smk"]["mutedr"]
+    if dr1 == dr0 or dr2 != dr0:
+        bad.append("DRUMS pad: mute %d -> %d -> %d" % (dr0, dr1, dr2))
+    # (2.1, Jim 2026-12-18) bottom row, 3rd pad: TAP (was STOP >, which always says NOTHING RINGING or STOPPED). The
+    # tempo is not in TEST STATE: what is checked is that nothing else moves; then the background clock it started off
+    t0 = _state(c)
+    for _ in range(4):
+        _pads(c, 1 << 10, wait=60); _pads(c, 0, wait=420)
+    t1 = _state(c)
+    if t1["message"] in ("NOTHING RINGING", "STOPPED"):
+        bad.append("TAP pad: still STOP > (%s)" % t1["message"])
+    if (t1["song"], t1["part"], t1["playing"], t1["smk"]["mutedr"]) != (t0["song"], t0["part"], t0["playing"],
+                                                                     t0["smk"]["mutedr"]):
+        bad.append("TAP pad: song %d part %d playing %d drums %d -> %d %d %d %d" % (
+            t0["song"], t0["part"], t0["playing"], t0["smk"]["mutedr"], t1["song"], t1["part"], t1["playing"],
+            t1["smk"]["mutedr"]))
+    if not t0["playing"]:                                       # (PLAY: on the clock's next 1; then STOP, and PLAY
+        c.t.remote_button("PLAY")                               # twice: WAIT 1, CLOCK OFF, as to_rehearsal_stopped,
+        c.t.wait(2500)                                          # staying in SHOW if it was)
+        for w in (800, 300, 800):
+            c.t.remote_button("PLAY")
+            c.t.wait(w)
     _pads(c, 1 << 12, press=0, wait=200)                        # (PUNCH held, touched)
     lo = _state(c)["smk"]["pwet"]
     _pads(c, 1 << 12, press=127, wait=200)                      # (pressed hard)
@@ -647,7 +740,7 @@ def t_smk_pads(c):
     if not (lo < hi and hi == rel["pdepth"] and rel["pwet"] == rel["pdepth"]):
         bad.append("PUNCH pressure: touched %d, hard %d, let go %d (depth %d)" % (lo, hi, rel["pwet"], rel["pdepth"]))
     c.t.test(1)
-    return FAIL("; ".join(bad)) if bad else PASS("part, track, PUNCH %d..%d of %d" % (lo, hi, rel["pdepth"]),
+    return FAIL("; ".join(bad)) if bad else PASS("part, DRUMS, TAP, PUNCH %d..%d of %d%s" % (lo, hi, rel["pdepth"], note),
                                                   part_from=part0)
 
 
@@ -775,6 +868,123 @@ def t_smk_leds(c):
     return PASS("steady, seen by a person") if a else FAIL("the person saw flicker or a pad wrong")
 
 
+# ------------------------------------------------------------ 1.1: the engines' CPU ---
+ED_PRESET, ED_DESC, ED_TRACK, ED_TRACK_DUMP, ED_TRACK_PARAM = 8, 5, 27, 29, 31   # (editor.c ED_*)
+P_VOICE, P_ITYPE, P_IMIX = 37, 53, 57    # (core.h, the same from 1.0.1 to 1.1; checked by their DESC labels below)
+P_AMODE, P_AHOLD, P_CHORD, P_STRUM = 17, 23, 49, 51   # (1.1: the track's ARP / chord off for the chord held: an ARP
+                                                      # left on, as on the Elite 2026-12-12, played 1 voice at a time)
+TRK_DRUM = 3
+P_SLC_MODE = 68                          # (P_E4: SLICE's MODE; LOOP = 2, or ONE's slices end before the reading)
+CHORD = [48, 52, 55, 59, 60, 64, 67, 72]               # 8 notes: every voice of the part
+# (name, engine, preset, [(param, value)] after the preset): POLY forced, so each holds all 8 voices
+CPU_CASES = [
+    ("ANALOG WARM PAD", 0, 13, []), ("ANALOG SUPERSAW", 0, 12, []),
+    ("ANALOG WARM PAD + SOFT", 0, 13, [(P_ITYPE, 1), (P_IMIX, 127)]),
+    ("ANALOG WARM PAD + FOLD", 0, 13, [(P_ITYPE, 3), (P_IMIX, 127)]),
+    ("PHASE PD PAD", 2, 6, []), ("PHASE PD RESO", 2, 7, []),
+    ("DRAWBAR DIRTY B3", 7, 3, []), ("FM6 TINE EP", 9, 0, []),
+    ("PHYS CELLO BOW", 10, 15, []), ("PHYS TANPURA", 10, 16, []),
+    ("LADDER MINI BASS", 12, 0, []), ("LADDER MINI LEAD", 12, 1, []), ("LADDER FAT BRASS", 12, 2, []),
+    # (after 1.2.3, lot A: the new engines' heaviest on the host; DCO caps at 6 voices, the Juno chorus in stereo)
+    ("DCO PAD (CHOR II)", 14, 0, []), ("DCO KEYS (CHOR I+II)", 14, 4, []), ("DCO PLUCK KEYS", 14, 10, []),
+    ("OPS4 FM EP", 19, 3, []), ("SLICE REVERSE", 20, 2, [(P_SLC_MODE, 2)]), ("SLICE BREAK 16", 20, 0, [(P_SLC_MODE, 2)]),
+    ("WAVE CHOIR WAVE", 21, 3, []), ("WAVE VECTOR PAD", 21, 4, []), ("WAVE SLOW PWM", 21, 7, []),
+    ("SUPERSAW ANTHEM", 22, 3, []), ("SUPERSAW HYPER PAD", 22, 2, []), ("DRAWBAR COMBO ORG", 7, 9, []),
+]
+
+
+def _v14(v):
+    u = max(-8192, min(8191, v)) + 8192
+    return bytes([u & 127, u >> 7])
+
+
+def _tparam(c, tr, pid, v):
+    c.t.sysex(P.frame(ED_TRACK_PARAM, bytes([tr, pid]) + _v14(v)), ED_TRACK_PARAM)
+
+
+def _all_off(c):
+    c.t.midi(0xB0, 123, 0)
+    for n in CHORD:
+        c.t.midi(0x80, n, 0)
+
+
+@test("cpu_engines")
+def t_cpu_engines(c):
+    """1.1: CPU with 8 voices held, one preset of each engine (LADDER, PHASE, the drives); the track put back after"""
+    to_rehearsal_stopped(c)
+    f = c.t.sysex(P.frame(ED_TRACK), ED_TRACK)
+    if not f:
+        return SKIP("no TRACK reply")
+    sel0 = f[5]
+    tr = 0      # (track 1 always: the last synth part renders on the second core (fx.c units_split), out of cpu_q8)
+    for pid, lab in ((P_VOICE, "VCE"), (P_ITYPE, "TYPE"), (P_IMIX, "WET"), (P_AMODE, "MODE"), (P_AHOLD, "HOLD"),
+                     (P_CHORD, "CHORD"), (P_STRUM, "STRUM")):
+        g = c.t.sysex(P.frame(ED_DESC, bytes([0, pid])), ED_DESC)
+        lb = bytes((g or b"\0" * 15)[14:-1]).split(b"\0")[0]          # (ed_str: up to 8 characters, 0-ended)
+        got = lb.decode("ascii", "replace").strip()
+        if got != lab:
+            return SKIP("parameter %d is %r here, not %s: this build's numbers differ (update suites.py)" % (pid, got, lab))
+    if tr != sel0:
+        c.t.sysex(P.frame(ED_TRACK, bytes([tr])), ED_TRACK)
+    d = c.t.sysex(P.frame(ED_TRACK_DUMP, bytes([tr])), ED_TRACK_DUMP)
+    if not d:
+        return SKIP("no TRACK_DUMP reply")
+    eng0, pre0 = d[6], d[7]
+    vals0 = [(d[8 + 2 * i] | d[9 + 2 * i] << 7) - 8192 for i in range((len(d) - 9) // 2)]
+    rows = []
+    _all_off(c)
+    c.t.wait(3000)
+    idle = c.t.stats()
+    for name, e, pi, extra in CPU_CASES:
+        c.t.sysex(P.frame(ED_PRESET, bytes([e, pi])), ED_PRESET)
+        c.t.wait(150)
+        t = c.t.sysex(P.frame(ED_TRACK), ED_TRACK)
+        if not t or t[7 + 6 * tr] != e:
+            rows.append({"case": name, "skip": "engine %d not in this build" % e})
+            continue
+        for pid in (P_VOICE, P_AMODE, P_AHOLD, P_CHORD, P_STRUM):
+            _tparam(c, tr, pid, 0)
+        for pid, v in extra:
+            _tparam(c, tr, pid, v)
+        c.t.wait(200)
+        c.t.stats(clear=True)
+        for n in CHORD:
+            c.t.midi(0x90, n, 100)
+        c.t.wait(800)
+        cpu, c1, nv = [], [], []
+        for _ in range(6):
+            c.t.wait(500)
+            s = c.t.stats()
+            cpu.append(s["cpu_pct"])
+            c1.append(s["c1_busy_q8"] * 100.0 / 256.0)
+            nv.append(s.get("voices", -1))
+        _all_off(c)
+        last = c.t.stats()
+        rows.append({"case": name, "cpu_mean": round(sum(cpu) / len(cpu), 1), "cpu_max": round(max(cpu), 1),
+                     "c1_mean": round(sum(c1) / len(c1), 1), "voices": max(nv), "audio_max_us": last["audio_max_us"],
+                     "late": last["late"], "shed": last["shed"]})
+        c.t.wait(2500)                                      # (the releases and the FX tails)
+    # the track as it was: its preset, then every value of the dump
+    c.t.sysex(P.frame(ED_PRESET, bytes([eng0, pre0])), ED_PRESET)
+    for i, v in enumerate(vals0):
+        _tparam(c, tr, i, v)
+    if tr != sel0:
+        c.t.sysex(P.frame(ED_TRACK, bytes([sel0])), ED_TRACK)
+    path = os.path.join(c.out, "cpu_engines.json")
+    with open(path, "w") as fo:
+        json.dump({"idle_cpu": idle["cpu_pct"] if idle else None, "rows": rows}, fo, indent=1)
+    lines = ["%-26s %5.1f %% mean, %5.1f max, core1 %4.1f, voices %s, block %d us, late %d, shed %d" % (
+        r["case"], r["cpu_mean"], r["cpu_max"], r["c1_mean"], r["voices"] if r["voices"] >= 0 else "?",
+        r["audio_max_us"], r["late"], r["shed"])
+        if "skip" not in r else "%-26s skipped: %s" % (r["case"], r["skip"]) for r in rows]
+    print("\n".join(["  idle %.1f %%" % (idle["cpu_pct"] if idle else -1)] + ["  " + l for l in lines]))
+    bad = [r["case"] for r in rows if "skip" not in r and (r["late"] or r["shed"] or
+                                                          r["cpu_max"] > LIMITS["cpu_pct_max"])]
+    return (WARN if bad else PASS)("%d cases, idle %.1f %%%s (%s)" % (
+        len(rows), idle["cpu_pct"] if idle else -1, "; over the limit, late or shed: " + ", ".join(bad) if bad else "",
+        path), rows=rows)
+
+
 SUITES = {
     "quick": ["identity", "backup", "health", "remote_play"],
     "full": ["identity", "backup", "health", "remote_play", "show_parts", "show_load", "test_unlock", "latency",
@@ -782,5 +992,6 @@ SUITES = {
     "keylat": ["identity", "health", "keylat", "keylat_play", "health"],
     "install": ["identity", "backup", "health", "install", "install_emu", "health"],
     "soak": ["identity", "backup", "health", "soak", "health"],
+    "cpu": ["identity", "health", "cpu_engines", "health"],
     "smk": ["identity", "health", "smk_pads", "smk_faders", "smk_play", "smk_leds", "padlat", "keylat", "health"],
 }
