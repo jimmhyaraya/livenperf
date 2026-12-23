@@ -1,5 +1,10 @@
 # Changelog
 
+## LIVEnPERF Yei Edition 0.6.7 (beta) — December 2026
+
+- **J-106**: no faint hiss behind a sound with CHORUS, the one you could hear as a note faded. The chorus mixed its two
+  signals with too few bits; the sound itself is the same, in the factory presets and in what you saved.
+
 ## LIVEnPERF Yei Edition 0.6.6 (beta) — December 2026
 
 The first public release since 0.3: 0.4, 0.5 and 0.6 to 0.6.5, below, were test builds. What changes for a keyboard with
