@@ -865,9 +865,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_KEYS, ENGI_REED, "BANDONEON"}, {BK_KEYS, ENGI_REED, "TANGO BAND"}, {BK_LEAD, ENGI_REED, "BLUES HARP"},
     {BK_LEAD, ENGI_REED, "FOLK HARP"}, {BK_LEAD, ENGI_REED, "CLARINET"}, {BK_BASS, ENGI_REED, "BASSOON"},
     {BK_KEYS, ENGI_REED, "SHAKE ACC"}, {BK_ORGAN, ENGI_REED, "REED ORGAN"}, {BK_INIT, ENGI_REED, "INIT"},
-    {BK_STAB, ENGI_BLADE, "FILM BRASS"}, {BK_PAD, ENGI_BLADE, "BLADE PAD"}, {BK_STAB, ENGI_BLADE, "SWELL BRSS"},
-    {BK_PAD, ENGI_BLADE, "DARK STRNG"}, {BK_STAB, ENGI_BLADE, "SYNC HORNS"}, {BK_PAD, ENGI_BLADE, "HOLLOW PAD"},
-    {BK_LEAD, ENGI_BLADE, "SOLO BRASS"}, {BK_STAB, ENGI_BLADE, "EPIC CHORD"}, {BK_INIT, ENGI_BLADE, "INIT"},
+    {BK_STAB, ENGI_BLADE, "DUAL BRASS"}, {BK_PAD, ENGI_BLADE, "DARK SWEEP"}, {BK_PAD, ENGI_BLADE, "BRASS RISE"},
+    {BK_PAD, ENGI_BLADE, "AIR CHOIR"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"}, {BK_PAD, ENGI_BLADE, "GLASS PAD"},
+    {BK_LEAD, ENGI_BLADE, "TOUCH LEAD"}, {BK_PAD, ENGI_BLADE, "PWM ENS"}, {BK_INIT, ENGI_BLADE, "INIT"},
     /* (2.6) J-B3's and J-FISA's from the J Edition */
     {BK_ORGAN, 7, "FULL ORGAN"}, {BK_ORGAN, 7, "SOFT FLUTE"}, {BK_ORGAN, 7, "SLOW PERC"}, {BK_BASS, 7, "ORGAN BASS"},
     {BK_ORGAN, 7, "GRIT ORGAN"},
@@ -905,8 +905,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_LEAD, ENGI_POLYMOD, "SCREAM"},
     {BK_PLUCK, ENGI_POLYMOD, "SHARD BELL"},
     /* (2.6) J-C80's new ones */
-    {BK_BASS, ENGI_BLADE, "DUSK BASS"}, {BK_KEYS, ENGI_BLADE, "TOUCH KEYS"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"},
-    {BK_PLUCK, ENGI_BLADE, "SOFT BELLS"}, {BK_PLUCK, ENGI_BLADE, "PLUCK HARP"}, {BK_PAD, ENGI_BLADE, "GLASS PAD"},
+    {BK_PLUCK, ENGI_BLADE, "SOFT BELLS"}, {BK_PLUCK, ENGI_BLADE, "PLUCK HARP"},
     {BK_FX, ENGI_BLADE, "RISE TIDE"},
     /* (2.6) the J Edition's sounds */
     /* 2.6: J-CZ1's from the J Edition */
@@ -922,6 +921,8 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, 2, "RESO PAD"}, {BK_FX, 2, "METAL"},
     /* (2.6) POLYMOD, the list of 96 */
     {BK_LEAD, ENGI_POLYMOD, "80S SYNC"},
+    /* (2.6) BLADE, the list of 96 */
+    {BK_KEYS, ENGI_BLADE, "CHIME KEYS"}, {BK_LEAD, ENGI_BLADE, "SINE LEAD"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */
