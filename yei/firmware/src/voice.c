@@ -285,7 +285,7 @@ static voice_t *voice_reuse(track_t *t, voice_t *v)
 /* GLIDE's time as the part plays it: (0.7) J-PRO's original programs (PM_LAW 2, eng_polymod.c) glide only in UNISON, as
  * the original; the knob keeps its value */
 #if YEI
-#define T_GLIDE(t) ((t)->engine == ENGI_POLYMOD && (t)->p[P_FM2_ATK] >= 2 && (t)->p[P_VOICE] != V_UNISON ? 0 : (t)->p[P_GLIDE])
+#define T_GLIDE(t) ((t)->engine == ENGI_POLYMOD && (t)->p[P_FM2_ATK] == 2 && (t)->p[P_VOICE] != V_UNISON ? 0 : (t)->p[P_GLIDE])
 #else
 #define T_GLIDE(t) ((t)->p[P_GLIDE])
 #endif

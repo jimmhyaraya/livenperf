@@ -158,9 +158,7 @@ static void check_raw(uint32_t e, uint32_t pi, cres_t *res)
         if (pk > (r < 7u ? LIM_RAW : 8 * LIM_RAW))
             FAIL("%s/%u %s: engine output %d past its headroom (%s)", en->name, pi, en->presets[pi].name, pk,
                  r < 7u ? "one note" : "chord");
-        if (pk < 200 && NOTE[r % 7u] <= 84u &&  /* (a dark patch may be all but silent at the very top; J-PRO's original
-                                                 * programs without KEYBOARD, as the original: from 84) */
-            !(e == ENGI_POLYMOD && t->p[P_FM2_ATK] == 3 && t->p[P_FM2_DEC] == 1 && NOTE[r % 7u] >= 84u))
+        if (pk < 200 && NOTE[r % 7u] <= 84u)    /* (a dark patch may be all but silent at the very top) */
             FAIL("%s/%u %s: engine silent at note %u (peak %d)", en->name, pi, en->presets[pi].name,
                  r < 7u ? NOTE[r] : 0u, pk);
         if (ab && (sum < 0 ? -sum : sum) * 2 > ab)   /* the mean over half the mean level: mostly DC (the master's DC
@@ -237,7 +235,7 @@ static void check_mix(uint32_t e, uint32_t pi, cres_t *res)
             break;
     }
     /* (0.7: J-PRO's original programs, PM_LAW 2, have the original's releases, up to some 20 s) */
-    if (!pass && !freed && !(e == ENGI_POLYMOD && t->p[P_FM2_ATK] >= 2))
+    if (!pass && !freed && !(e == ENGI_POLYMOD && t->p[P_FM2_ATK] == 2))
         FAIL("%s/%u %s: voices not free 12 s after the note-offs", en->name, pi, en->presets[pi].name);
     if (!pass)
         best = w4[0] = w4[1] = w4[2] = w4[3] = 0;
