@@ -53,11 +53,15 @@ def run(e):
                             '--ctlr', 'launchkey-mk4', '--ctlr-log', d + '/dev'], capture_output=True, text=True)
         if r.returncode:
             return name, ['lnp-host: ' + r.stderr[-300:]], []
-        base, seen = None, {}
+        seen = {}
         for tt, w, title, k in at:
             s = play(d + '/dev', False, tt).screen()
             if k is None:
-                base = s; vals.append((name, title, 'page', *s)); continue
+                vals.append((name, title, 'page', *s))
+                said = title if title[:3] in ('ENV', 'LFO') else 'EDIT %d' % (1 + [p.split(': ')[0] for p in edit].index(title))
+                if s[0] != said:
+                    bad.append('%s: the keys say %s, not %s' % (title, s[0], said))
+                continue
             seen.setdefault((title, k, w), []).append(s)
         for (title, k, w), ss in seen.items():
             vals.append((name, title, 'K%d' % (k + 5), ss[0][0], ' '.join(s[1] for s in ss), ''))

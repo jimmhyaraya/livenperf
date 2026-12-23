@@ -289,6 +289,8 @@ static void vu_drum_draw(void)
             vg_frame((int)x, 42, (int)tw, 25, 1, VS_SEP), vg_text(t, (int)(x + tw / 2u), 46, VG_BOLD, VS_MID, VG_CENTER);
         x += tw + 6u;
     }
+    if (k < vp_n && x <= 466u)
+        vg_text(">", (int)x + 2, 46, VG_BOLD, VS_MID, VG_LEFT);
     vg_rect(0, 68, 480, 1, VS_SEP);
     str_cpy(b, vp_n ? vp_title(&PAGES[vp_idx[0]]) : cur_page()->title, sizeof b);
     str_cpy(b + str_len(b), " IS FOR T1, T2 AND T3", sizeof b - str_len(b));

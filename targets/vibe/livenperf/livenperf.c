@@ -332,6 +332,22 @@ static void v_sx_flush(void)
         v_sx_qn -= i;
     }
 }
+/* (2.6, UX) a controller's TEXT 2, the screen's name, on ENV's and LFO's pages: the title drawn here (vp_title: "ENV TO", J-CZ1's
+ * "ENV DCW"), not the core's PAGES name; the frame's length in q, 0: not one of them */
+static const char *vp_title(const page_t *pg);
+static uint32_t v_sx_title(uint8_t *q, const uint8_t *f, uint32_t n)
+{
+    static const uint8_t H[6] = {0xF0u, 0x7Du, 0x4Cu, 0x50u, 5u, 2u};
+    const page_t *pg = cur_page();
+    uint32_t l = pg->fam == FAM_ENV || pg->fam == FAM_LFO ? str_len(pg->title) : 0u;
+    if (!l || n != l + 7u || memcmp(f, H, sizeof H) || memcmp(f + 6, pg->title, l))
+        return 0;
+    memcpy(q, H, sizeof H);
+    str_cpy((char *)q + 6, vp_title(pg), 21);
+    l = str_len((char *)q + 6);
+    q[6u + l] = 0xF7u;
+    return l + 7u;
+}
 static void v_sx_send(uint32_t n)
 {
     const uint8_t *o = web_sysex_out();
@@ -346,8 +362,12 @@ static void v_sx_send(uint32_t n)
         if (j >= n)
             break;                                 /* (no end: not sent) */
         if (j - i + 1u <= 256u && v_sx_qn + (j - i + 1u) <= sizeof v_sx_q) {
-            memcpy(v_sx_q + v_sx_qn, o + i, j - i + 1u);
-            v_sx_qn += j - i + 1u;
+            uint8_t t[32];
+            uint32_t l = v_sx_title(t, o + i, j - i + 1u);
+            if (l && v_sx_qn + l <= sizeof v_sx_q)
+                memcpy(v_sx_q + v_sx_qn, t, l), v_sx_qn += l;
+            else
+                memcpy(v_sx_q + v_sx_qn, o + i, j - i + 1u), v_sx_qn += j - i + 1u;
         } else if (j - i + 1u > 256u && j - i >= 4u) {   /* (Auditor 2 M1) longer than the SDK's 256: in pieces */
             /* F0 h0 h1 h2 7E seq last <up to 249 bytes of what followed the header> F7; the editor joins them into
              * F0 h0 h1 h2 <the bytes> F7 (web/editor/PROTOCOL.txt, "VIBE: long replies in pieces") */

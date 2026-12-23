@@ -43,6 +43,13 @@ static const char *vp_title(const page_t *pg)
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
     const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] :   /* (as ui_draw.c) */
                      pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL ? e->xtitle[(pg->id[0] - P_X0) / 4u] : 0;
+    /* (2.6, UX) ENV's and LFO's pages by the FM-1's names (lnp_ui.c lnp_foot_title), here and on a controller's screen */
+    static const char *const T[][2] = {{"ENV", "ENV ADSR"}, {"ENV DEST", "ENV TO"}, {"LFO", "LFO RATE"}, {"LFO 2", "LFO SYNC"},
+                                       {"LFO DEST", "LFO TO"}};
+    uint32_t i;
+    for (i = 0; !pt && (pg->fam == FAM_ENV || pg->fam == FAM_LFO) && i < NELEM(T); i++)
+        if (str_eq(pg->title, T[i][0]))
+            return T[i][1];
     return pt ? pt : pg->title;
 }
 static void vp_go(uint32_t k)                      /* to page k of the family (a touch: no wheel's role) */
@@ -138,7 +145,8 @@ static void vp_head(void)
         if (x + w + 22u <= 430u)
             vg_text(t, (int)x + 2, 46, VG_SMALL, VS_MID, VG_LEFT), x += w + 8u;
         vg_text(">", (int)x + 2, 46, VG_SMALL, VS_MID, VG_LEFT);
-    }
+    } else if (k < vp_n)                           /* (2.6, UX) more of them than fit: a touch there, the next one */
+        vg_text(">", (int)x + 2, 46, VG_BOLD, VS_MID, VG_LEFT);
     (void)e;
     if (v_left_on())                               /* (its pages go by the button again and by PAGE: which one of how many) */
         v_nth(vp_cur, vp_n);
@@ -161,13 +169,13 @@ static void vp_rows(void)                          /* every page of the family: 
         vg_text(vp_title(pg), 12, y + 2, VG_SMALL, cur ? VS_HI : VS_DIM, VG_LEFT);
         if (pg->graph == GR_LPAT || pg->graph == GR_LPBK)   /* (no values of their own: what opening them shows, UX) */
             vg_text(pg->graph == GR_LPAT ? "PATTERN EDITOR" : "PATTERN BANK", 88, y + 2, VG_SMALL, VS_DIM, VG_LEFT);
-        if (pg->id[0] == P_X0 && TSEL->eng_req == ENGI_FM6)   /* (2.6) J-DX7's OPS: the six, KNOB 1's framed, one off dim */
+        if (pg->id[0] == P_X0 && TSEL->eng_req == ENGI_FM6)   /* (2.6) J-DX7's OPS: the six, KNOB 1's framed, one off a dash */
             for (c = 1; c <= 6u; c++) {
                 char n[2] = {(char)('0' + c), 0};
                 int x = 290 + (int)c * 24, sel = vp_p(DX7_X_OP) == (int32_t)c, off = (vp_p(DX7_OFF) >> (c - 1u)) & 1;
                 if (sel)
                     vg_frame(x - 9, y - 1, 18, 21, 1, cur ? VS_HI : VS_DIM);
-                vg_text(n, x, y + 2, VG_BOLD, off ? VS_SEP : cur ? VS_TCOL[0] : VS_MID, VG_CENTER);
+                vg_text(off ? "-" : n, x, y + 2, VG_BOLD, off ? (cur ? VS_MID : VS_DIM) : cur ? VS_TCOL[0] : VS_MID, VG_CENTER);
             }
         for (c = 0; c < 4u; c++) {
             int x = 88 + (int)c * 97;
