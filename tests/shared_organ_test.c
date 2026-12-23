@@ -175,6 +175,9 @@ static void chord(uint32_t e, uint32_t pi)
     uint32_t i;
     host_tracks_init();
     host_preset(T0, e, pi);
+#ifdef ORG_LAW
+    T0->p[P_LAW] = 1;                                        /* (as the J Edition marks its presets) */
+#endif
     memset(T0->v, 0, sizeof T0->v);
     eng_arena_own[0] = 0;
     song.sel = 0, song.master_q12 = 600;
