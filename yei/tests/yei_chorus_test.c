@@ -3,7 +3,7 @@
 /* Yei 0.6.1 (JJ: the J-106's chorus made its presets quieter): how loud the chorus is against OFF, the same preset and
  * the same notes, on yei_level_test.c's meter: K-weighted, in stereo and with both sides summed (the keyboard's speaker,
  * a mono cable). Two signals that do not hang together would add up to 3.7 dB with the original's
- * gains (juno_chorus.c); low notes, whose phase turns little in 3.3 ms, to less.
+ * gains (je_106_chorus.h); low notes, whose phase turns little in 3.3 ms, to less.
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_chorus_test tests/yei_chorus_test.c -lm */
 #define YEI_LEVEL_LIB 1
 #include "yei_level_test.c"

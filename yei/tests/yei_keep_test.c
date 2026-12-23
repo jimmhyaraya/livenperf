@@ -31,7 +31,8 @@ static void put(uint32_t idx, const int16_t *p)
     *TSEL = t0;                                         /* (the free-running phases as at power-on) */
     TSEL->engine = e, TSEL->eng_req = er;
     memcpy(TSEL->p, p, sizeof TSEL->p);
-    memset(jch, 0, sizeof jch);
+    for (j = 0; j < NTRK; j++)
+        memset(&juno_part[j].ch, 0, sizeof juno_part[j].ch);
     vage = 0;
     for (j = 0; j < NTRK; j++)                          /* (the other parts' LFOs draw from the same generator) */
         if (&trk[j] != TSEL)

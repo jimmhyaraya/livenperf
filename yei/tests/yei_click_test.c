@@ -337,7 +337,7 @@ int main(void)
     pload("J-C80 -> J-MINI (another synth: the engine switch's fade)", ENGI_DUAL, "Dual Brass", ENGI_LADDER, "Mini Lead");
     if (getenv("BENCH")) {                        /* host ns: the chorus's line written while OFF, a switching block */
         static int32_t in[CTL], l[CTL], r[CTL];
-        juno_chorus_t *c = &jch[3];
+        juno_chorus_t *c = &juno_part[3].ch;
         double best[3] = {1e30, 1e30, 1e30};
         uint32_t k, m, i, nb = 20000;
         for (i = 0; i < CTL; i++)

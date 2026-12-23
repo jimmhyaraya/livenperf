@@ -58,9 +58,7 @@ static __attribute__((noinline)) uint32_t lfo_sync_inc(const track_t *t)   /* (n
     return q * CTL + (r * CTL + CTL) / cyc;
 }
 
-#if FELUCCA_JUNO
-#include "juno_env.h"                                 /* J-106: the Juno-106's own envelope and LFO (Yei 0.6.4) */
-#else
+#if !FELUCCA_JUNO
 #define juno_native(t) 0
 #endif
 #if FELUCCA_CPU2
@@ -1099,7 +1097,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #if FELUCCA_JUNO
         if (t->engine == ENGI_JUNO) {                   /* Jr-106: the MOD wheel is the bender lever pushed: vibrato from */
             lfof = (t->lfo_val * (int32_t)t->mw * 3) >> 12;   /* the LFO, past its DELAY; full: +-0.75 st (1/16 st, Q8) */
-            if (p[P_ED_FX] & 2) {                       /* .. and the LFO's own depth, the 106's (juno_env.h) */
+            if (p[P_ED_FX] & 2) {                       /* .. and the LFO's own depth, the 106's (je_106.c) */
                 pitch -= (lfo * p[P_LD_PIT] * 3) >> 15;
                 lfof += juno_vib(lfo, p[P_LD_PIT]);
             }
@@ -1134,8 +1132,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
 #if FELUCCA_JUNO
         if (t->engine == ENGI_JUNO)                     /* Jr-106: as the 106, in slider steps (q8): ENV up to 2 x P_ED_FLT */
-            m.cutoff = ((m.envq15 * p[P_ED_FLT]) >> 6) +                  /* steps, the LFO up to P_LD_FLT / 2 (+-3.5 */
-                       ((lfo * p[P_LD_FLT]) >> (p[P_ED_FX] & 2 ? 8 : 9));   /* octaves at 64, service manual; saved before 0.6.4: / 4) */
+            m.cutoff = juno_cut_mod(p, lfo, m.envq15);  /* steps, the LFO up to P_LD_FLT / 2 (saved before 0.6.4: / 4) */
 #endif
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
 #if FELUCCA_JUNO

@@ -24,7 +24,7 @@ LIVEnPERF Yei Edition is not affiliated with them or endorsed by them.
 ## Jr-106
 
 Jr-106 (Copyright (C) 2026 Fabio Lopes Music, FLM Firmware Lab) is licensed under **GPL-3.0-only**, like Felucca, which it is built on.
-Its own files (`firmware/src/eng_juno.c`, `juno_chorus.c`, `juno_tables.h`, `juno_patches.h`, `jr106.c`,
+Its own files (`firmware/src/eng_juno.c`, the shared `je_106.c`, `je_106_chorus.h`, `je_106_tables.h`, `juno_patches.h`, `jr106.c`,
 `tools/gen_jr_logo.py`) are GPL-3.0-only; they derive from the Ultramaster KR-106 (GPL-3.0, Karl LaRocca and
 David Mansfield). The SMK-37 port (M. Geisler, genkigenki) is GPL-3.0-only.
 

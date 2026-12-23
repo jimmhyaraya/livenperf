@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition 0.6: the effects' switches and tails (fx.c, juno_chorus.c), measured on the real mix (the Yei build):
+/* Yei Edition 0.6: the effects' switches and tails (fx.c, je_106_chorus.h), measured on the real mix (the Yei build):
  *   4 the J-106 chorus rings out after the last voice, nothing of it is left for the next note; a synth change, the
  *     FLANGER's feedback too;  8 DRIVE 0 <-> 1 and any jump of it;  9 the delay's line holds a loud chord;
  *   10 INSERT CHORUS / FLANGER coming in over a sounding note;  11 REV TYPE fades the old reverb out;

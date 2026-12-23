@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""J-106: the Juno-106's envelope and LFO tables (firmware/src/juno_env_tables.h), from the KR-106 (GPL-3.0,
+"""J-106: the Juno-106's envelope and LFO tables (shared/engines/je_106_tables.h holds the same values, packed), from the KR-106 (GPL-3.0,
 KR106ADSR.h / KR106LFO.h: AttackIncFromSlider, GenerateDecRelTable, kLfoSpeedTbl, kLfoRampTable, kLoopPeriodMs).
-usage: gen_env.py <kr106>/Source/DSP > firmware/src/juno_env_tables.h"""
+usage: gen_env.py <kr106>/Source/DSP > tables.h"""
 import math
 import re
 import sys

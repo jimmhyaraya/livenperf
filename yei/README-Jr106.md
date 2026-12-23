@@ -276,8 +276,8 @@ cd Jr-106
 FELUCCA_SLICE=0 FELUCCA_JUNO=1 BOARD=smk37 ./build.sh
 ```
 
-The Jr-106 sources are `firmware/src/eng_juno.c` (the voice), `firmware/src/juno_chorus.c` (the chorus),
-`firmware/src/juno_tables.h`, `firmware/src/juno_patches.h` (the patches) and `firmware/src/jr106.c`
+The Jr-106 sources are `firmware/src/eng_juno.c` (the pages and patches), `shared/engines/je_106.c` (the voice,
+its envelope and LFO), `je_106_chorus.h` (the chorus), `je_106_tables.h`, `firmware/src/juno_patches.h` (the patches) and `firmware/src/jr106.c`
 (the panel and the screen). `tools/jr106/gen_patches.cpp` generates `juno_patches.h` from the KR-106's presets
 (with `j6map.txt` and `level_fix.txt`); `tools/gen_jr_panel.py` draws the panel guide above. Everything else is Felucca, with
 the changes listed in [NOTICE-JR106.md](NOTICE-JR106.md).
