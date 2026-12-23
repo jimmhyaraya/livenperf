@@ -940,6 +940,9 @@ UI_SMALL static int layers_input(uint32_t note_edges, uint32_t *pressed, uint32_
             *pressed &= ~eat;
         }
     }
+    if (lnp_ly_skip)
+        for (lnp_ly_skip = 0, l = LY_FX; l < LY_COUNT; l++)
+            down[l] = (fm1_in.buttons & ly_bit[l]) != 0u, used[l] = 1, t0[l] = now;
     for (l = LY_FX; l < LY_COUNT; l++) {
         uint32_t d = (fm1_in.buttons & ly_bit[l]) != 0u;
         if (d && !down[l]) {

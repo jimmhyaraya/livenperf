@@ -57,7 +57,7 @@ static inline int pro_own(const int16_t *p)
 }
 #endif
 /* a block of the filter envelope, before the voice's modulation is made; env: the volume's. Q15 */
-static int32_t pro_fenv(const track_t *t, voice_t *v, int32_t env)
+static int32_t pro_fenv(track_t *t, voice_t *v, int32_t env)
 {
     const int16_t *p = t->p;
     int32_t f = v->s[7] & PRO_FE_VAL, atk = v->s[7] & PRO_FE_ATK;

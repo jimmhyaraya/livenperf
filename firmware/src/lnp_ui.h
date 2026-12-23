@@ -26,6 +26,8 @@ static void lnp_bun_back(void);                                 /* (1.4.3) BROWS
 static uint8_t lnp_newnm;                                       /* (1.2.3, Jim) NAME opened for a song just made: ENTER saves, back on the set */
 static uint8_t lnp_fx_back;                                     /* (1.2.2, Jim) FX opened from a sound's page: 1 + that page, HOME goes back there */
 static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
+static uint8_t lnp_ly_skip;                                     /* 2.6 (UX): Show just left: a button still held since then is
+                                                                 * not a tap when let go (layers_input; FX opened its page) */
 static int16_t lnp_bpm_mom = -1;                                /* (2.0, E28, the coordinator) the tempo ALGORITHM or TAP
                                                                  * left: momentary, not "unsaved" while it stands (lnp_cap_crc);
                                                                  * SAVE keeps it. -1: none (a song loaded) */
