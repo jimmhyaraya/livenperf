@@ -2081,6 +2081,8 @@ static void load_run(double t)                         /* (t: seconds of audio) 
     for (i = 0; i < cx.p->nled; i++)
         if (cx.p->led[i].id < CTLR_LPAD)
             cx.p->button(&cx, cx.p->led[i].id, 3);
+    for (i = 0; i < cx.p->nmap; i++)
+        cx.p->button(&cx, cx.p->map[i].num, 3);
 }
 
 /* ================================================================ main ========================================== */

@@ -55,7 +55,7 @@ u.btn(RIGHT); for (let i = 0; i < 12; i++) l = u.enc(0, -1);
 ok(u.has(l, 'EN') && !u.has(l, 'KNOB 1 LEFT: ENGLISH'), 'KNOB 1 all the way left: English');
 l = u.btn(MENU); ok(code() === 'en' && u.has(l, 'REH', 'REH'), 'out of GLO: English, written');
 files.clear(); files.set('lang.cfg', Buffer.from('es')); u = unit(); u.e.lg_test_ctl(2); l = u.run(0.1);
-ok(u.has(l, 'SAVE held', 'SAVE mantenido') && u.has(l, 'HOME: back', 'HOME: volver') && !l.some((c) => c[8] === 'GUARDAR') && l.length > 22, 'a Launchkey: its own quick start'); u.png('guide-es');
+ok(u.has(l, 'the bank, from any screen', 'el banco, desde cualquier pantalla') && u.has(l, 'HOME: back', 'HOME: volver') && !l.some((c) => c[8] === 'GUARDAR') && l.length > 22, 'a Launchkey: its own quick start'); u.png('guide-es');
 l = u.btn(HOME); ok(u.has(l, 'ENTER: BANK PRESETS', 'SAVE: PRESETS DEL BANCO'), 'a Launchkey: ENTER is SAVE, the rest translated');
 l = u.btn(HOME); ok(u.has(l, 'IN SHOW', 'EN SHOW'), 'a Launchkey: its own help'); u.png('help-es');
 l = u.btn(HOME); u.e.lg_test_lang(0); l = u.run(0.1); ok(u.has(l, 'ENTER: BANK PRESETS', 'SAVE: BANK PRESETS'), 'a Launchkey in English: SAVE');

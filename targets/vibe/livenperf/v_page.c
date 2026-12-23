@@ -122,7 +122,7 @@ static void vp_head(void)
         x += tw + 6u;
     }
     (void)e;
-    if (v_left_on())                               /* (its pages go by the button again and by < >: which one of how many) */
+    if (v_left_on())                               /* (its pages go by the button again and by PAGE: which one of how many) */
         v_nth(vp_cur, vp_n);
     else
         vg_text(vp_famkey(), 470, 46, VG_SMALL, VS_MID, VG_RIGHT);
