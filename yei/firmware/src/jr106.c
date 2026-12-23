@@ -1842,13 +1842,14 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
         c = jr_pad_def(pn, p)->col;
         yei_step_n = 0;
         pct = p == JR_PAD_TAP ? 1u : pn->pad_lit ? (uint32_t)pn->pad_lit((int)JR_PX(pn, p)) : 0u;
-        if (!pct) {                                     /* (0.6.10, JJ: an off pad dim in its section's colour, where the panel says) */
-            off = pn->dim && p != JR_PAD_TAP && jr_pad_def(pn, p)->name ? pn->dim : 10u;
+        if (!pct) {                                     /* (0.6.10, Jim: a pad with a function, off: dim in its colour;
+                                                         * one with none, a free pad: dark) */
+            off = p != JR_PAD_TAP && jr_pad_def(pn, p)->name ? YEI_PAD_OFF : 10u;
             c = off != 10u ? c : 0;
         }
-        if (pct && yei_step_n >= 2u && yei_step_n <= 4u && yei_step_k < yei_step_n &&
-            pn->tint[yei_step_n - 2u][yei_step_k])     /* (0.6.10, JJ) an option of several: its shade, cold to warm, full */
-            c = pn->tint[yei_step_n - 2u][yei_step_k], pct = 100u;
+        if (pct && yei_step_n)                          /* (.. an option of several: on, full, the synth's colour; which
+                                                         * one: its label on the screen. No steps of light, no shades) */
+            pct = 100u;
     }
     *lit = pct == 1u || pct > 100u ? 100u : pct;
     jr_rgb(c, *lit ? *lit : off, q);
@@ -2430,25 +2431,33 @@ static void jr_center_pads(const yei_panel_t *pn)
     uint32_t p, lit, c;
     int32_t cm = jr_cmp(), top = cm ? JR_PADS_TOP : 24, pitch = cm ? JR_PADS_PITCH : 43, sq = 18;
     int32_t sx = (30 - sq) / 2, sy = cm ? 142 : 113, big = cm;
-    for (p = 0; big && p < 15u; p++) {                  /* (the labels a size up where every one of the page fits its pad) */
-        const yei_pad_t *pd = jr_pad_def(pn, p);
-        const char *s = pd->lab ? pd->lab : pd->name, *o = s ? jr_pad_opt(pn, pd, p) : 0;
-        char *q;
-        char b[12];
-        if (!s)
-            continue;
-        str_cpy(b, o ? o : s, sizeof b);
-        for (q = b; *q && *q != ' '; q++)
-            ;
-        if (*q) {
-            *q = 0;
-            big = text_w(&AF_M, q + 1) <= 29;
-        }
-        big = big && (jr_wave(0, -99, b) || text_w(&AF_M, b) <= 29);
-    }
     if (!jr_cstrip) {
         jr_center_knobs(pn);
         return;
+    }
+    {   /* (UX) the labels a size up (AF_M) where none touches its neighbour's: half of one and half of the other 29 px at
+         * most (a free pad: nothing; a wave drawn: 17), and 30 at the screen's edges */
+        int32_t w[16][2], ln;
+        for (p = 0; p < 16u; p++) {
+            const yei_pad_t *pd = jr_pad_def(pn, p);
+            const char *s = pd->lab ? pd->lab : pd->name, *o = s && p < 15u ? jr_pad_opt(pn, pd, p) : 0;
+            char b[12], *q;
+            w[p][0] = w[p][1] = 0;
+            if (!s)
+                continue;
+            str_cpy(b, o ? o : s, sizeof b);
+            for (q = b; *q && *q != ' '; q++)
+                ;
+            if (*q) {
+                *q = 0;
+                w[p][1] = text_w(&AF_M, q + 1);
+            }
+            w[p][0] = jr_wave(0, -99, b) ? 17 : text_w(&AF_M, b);   /* (its ink, the edge's 2 px apart) */
+        }
+        for (p = 0; big && p < 16u; p++)
+            for (ln = 0; ln < 2; ln++)
+                big = big && (p % 8u == 7u ? w[p][ln] <= 30 : (w[p][ln] + w[p + 1u][ln] + 1) / 2 <= 29) &&
+                      (p % 8u || w[p][ln] <= 30);
     }
     for (p = 0; p < 16u; p++) {
         const yei_pad_t *pd = jr_pad_def(pn, p);     /* (pad 16: the framework's TAP) */
@@ -2457,7 +2466,7 @@ static void jr_center_pads(const yei_panel_t *pn)
         char b[12];
         uint8_t q[3];
         c = jr_pad_col(pn, p, &lit);
-        if (!lit && (!pn->dim || !s))
+        if (!lit && !s)
             c = pd->col ? pd->col : 0x101012u;          /* (off: the outline in its colour; free: gray) */
         for (sp = 0; sp < 3; sp++) {                    /* (the LED's light, linear, in the screen's codes: gamma 2, each channel) */
             int32_t ch = (int32_t)(c >> (16 - 8 * sp)) & 255;
@@ -2467,7 +2476,7 @@ static void jr_center_pads(const yei_panel_t *pn)
         }
         sp = -1;
         cv_rrect(x + sx, y, sq, sq, 4, RGB(q[0], q[1], q[2]), JR_BLACK);
-        if (!lit && (!pn->dim || !s))                   /* (0.4, QA R-03: 18 px, two label lines fit both rows; 0.6.10: an off pad
+        if (!lit && !s)                                 /* (0.4, QA R-03: 18 px, two label lines fit both rows; 0.6.10: an off pad
                                                          * of a panel with dim: filled, in its dim light) */
             cv_rrect(x + sx + 1, y + 1, sq - 2, sq - 2, 3, JR_BLACK, JR_BLACK);
         if (!s)
@@ -2482,7 +2491,7 @@ static void jr_center_pads(const yei_panel_t *pn)
             continue;
         if (cm) {
             const aafont_t *lf = big ? &AF_M : &AF_S;
-            int32_t cy = big ? (int32_t)AF_M_CAP_Y : (int32_t)AF_S_CAP_Y, bx = big ? 5 : 0;
+            int32_t cy = big ? (int32_t)AF_M_CAP_Y : (int32_t)AF_S_CAP_Y, bx = big && p % 8u && p % 8u != 7u ? 8 : 0;
             cv_text_in(x - bx, y + 21 - cy, 30 + 2 * bx, lf, b, JR_WHITE, JR_BLACK);
             if (sp >= 0)
                 cv_text_in(x - bx, y + 33 - cy, 30 + 2 * bx, lf, b + sp + 1, JR_WHITE, JR_BLACK);

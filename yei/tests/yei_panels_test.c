@@ -174,7 +174,7 @@ int main(void)
                 FAIL("%s pad %u (free): it did something, or it is lit", P->logo, k + 1u);
         }
         for (k = 1; k < 15u; k++)           /* (0.6: no white pads; the LEDs: yei_lights_test.c) */
-            if (P->pad[k].col != P->pad[0].col && !P->dim)   /* (0.6.10: on / off pads, a colour a section) */
+            if (P->pad[k].col != P->pad[0].col)
                 FAIL("%s pad %u: not the synth's colour", P->logo, k + 1u);
         /* 2: each pad on each preset */
         for (pi = P0[y]; pi < en->npresets; pi++)

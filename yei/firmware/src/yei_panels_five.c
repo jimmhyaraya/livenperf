@@ -377,7 +377,6 @@ const yei_panel_t YEI_PFIVE = {
     },
     .pad = {YF_PADS(YF_ORDER_1), YEI_PAD_FREE},
     .pad2 = YF_PAD2,
-    .dim = YEI_PAD_OFF,
     .psec = YF_SEC,
     .pad_press = yfive_press,
     .pad_lit = yfive_lit,
