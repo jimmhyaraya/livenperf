@@ -271,7 +271,7 @@ static int32_t yf_fq10(int32_t st)
  * sound's value is 165 / 127 of it shorter */
 static int32_t yf_rel10(const track_t *t, uint32_t id)
 {
-    return yf_inv(P5_T_REL, t->p[PM_LAW] == 2 ? t->p[id] : t->p[id] * 127 / 165);
+    return yf_inv(P5_T_REL, t->p[PM_LAW] >= 2 ? t->p[id] : t->p[id] * 127 / 165);
 }
 static int32_t yf_fa(const track_t *t) { return t->p[P_TRANS] + 12 + t->p[PRO_FRQA]; }
 static int32_t yf_fb(const track_t *t) { return t->p[P_TRANS] + 12 + t->p[P_E2]; }
@@ -296,8 +296,12 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
         return yf_tenths(v, x < 0 ? 0 : (x * 2000 / 63 + 10) / 20);
     case P_GLIDE: return yf_tenths(v, (t->p[P_GLIDE] * 100 / 8 + 5) / 10);
     case P_LRATE: return yf_tenths(v, yf_inv(P5_T_LFO, t->p[P_LRATE]));
-    case P_E6: return yf_tenths(v, yf_inv(P5_T_CUT, t->p[P_E6] + (t->p[PM_TRK] == 1 ? 28 : 0)));
-    case PM_FATK: return yf_tenths(v, yf_inv(P5_T_ATK, t->p[PM_FATK]));
+    case P_E6:                                          /* (PM_LAW 3: the original's CUTOFF as measured; with KEYBOARD it
+                                                         * follows the key, not TRANS; before: 118 at 5.6, 14 a mark) */
+        if (t->p[PM_LAW] == 3)
+            return yf_tenths(v, yf_inv(P5_T_CUT, t->p[P_E6] + (t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6)));
+        return yf_tenths(v, clamp((t->p[P_E6] + (t->p[PM_TRK] == 1 ? 28 : 0) - 40) * 5 / 7, 0, 100));
+    case PM_FATK: return yf_tenths(v, yf_inv(P5_T_FATK, t->p[PM_FATK]));
     case PM_FDEC: case PM_FREL: case P_DEC: case P_REL: return yf_tenths(v, yf_rel10(t, id));
     case P_ATK: return yf_tenths(v, yf_inv(P5_T_ATK, t->p[P_ATK]));
     default: return -1;
@@ -329,7 +333,7 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
         yei_put(t, PRO_PWB, clamp((t->p[PRO_PWB] ? t->p[PRO_PWB] : 64) + s, 1, 127));
         return;
     case YF_KKBD:
-        if (t->p[PM_LAW] == 2)                          /* (the original's: OFF or FULL) */
+        if (t->p[PM_LAW] >= 2)                          /* (the original's: OFF or FULL) */
             yei_put(t, PM_TRK, s > 0 ? 2 : 1);
         else
             yei_put(t, PM_TRK, YF_TRK[clamp((int32_t)yf_trk(t) + (s > 0 ? 1 : -1), 0, 2)]);
