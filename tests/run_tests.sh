@@ -360,6 +360,10 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/phys_tune_test" te
 run "PHYS: every pitched preset in tune (+-5 cents; a curved bridge +-20), notes 28..100" "$OUT/phys_tune_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/ladder_iv_test" tests/ladder_iv_test.c -lm
 run "LADDER: WAV2's oscillator 2 interval (0, +7, +12, -12, +19, +24 semitones; 0..3 as before)" "$OUT/ladder_iv_test"
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_mini_${b%%:*}" tests/shared_mini_test.c -lm
+    run "LIVEnPERF 2.6 (${b%%:*}): J-MINI, the engine shared with the J Edition: its samples, no click, 2.5's sounds converted, a USER sound kept" "$OUT/shared_mini_${b%%:*}"
+done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/unison_level_test" tests/unison_level_test.c -lm
 run "UNISON: every engine spreads its voices' phases (no stack of voices in phase over POLY)" "$OUT/unison_level_test"
 run "the editor protocol and the other inputs (USB / TRS MIDI, damaged flash) fuzzed under ASan + UBSan, and its reproducers" sh tests/editor_fuzz.sh "${EDFZ_N:-2000}" 1

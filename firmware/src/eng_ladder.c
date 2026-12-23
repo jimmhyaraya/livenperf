@@ -1,115 +1,118 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* LADDER (LIVEnPERF 1.1, Jim 2026-12-11: the classic engines; the first one, a prototype to measure the CPU): the
- * classic American monophonic synthesizer's sound. Three band-limited oscillators (the third an octave below), a mixer
- * that saturates (DRV), and a 4-pole (24 dB) transistor ladder low-pass: four one-pole stages, the output fed back
- * (EMPH) through a saturating input stage, so a high EMPH loses some low end and sings (self-oscillates near the top)
- * instead of clipping. The filter's envelope is the track's ENV > FLT, its key tracking fixed (as ANALOG's KTR 64).
- *   WAVE  oscillator 1: SAW, TRI, SQR, PLS (PLS: the track's SHP moves its width)
- *   WAV2  oscillators 2 and 3: the wave (bits 0-1) and, in the bits above (1.4.1, Jim 2026-12-14), oscillator 2's
- *         interval: 0, +7, +12, -12, +19, +24 semitones ("SAW+7" .. "PLS+24"; 0..3 as before)
- *   DTN   oscillator 2 above 1, in cents (3 a little below its octave down, by half of it)
- *   OSC2  oscillator 2's level; OSC3 oscillator 3's (an octave down)
- *   CUT   the ladder's cutoff; EMPH its resonance (emphasis); DRV the mixer's drive
- * Fixed point as ANALOG: Q15 signals, the stages' coefficient Q16 (1 - its pole, from SVF_G's tan, once a block). */
-static const char *const N_LADDER_WAVE[] = {"SAW", "TRI", "SQR", "PLS"};
-static const char *const N_LADDER_WAV2[] = {"SAW", "TRI", "SQR", "PLS", "SAW+7", "TRI+7", "SQR+7", "PLS+7",
-                                            "SAW+12", "TRI+12", "SQR+12", "PLS+12", "SAW-12", "TRI-12", "SQR-12", "PLS-12",
-                                            "SAW+19", "TRI+19", "SQR+19", "PLS+19", "SAW+24", "TRI+24", "SQR+24", "PLS+24"};
-static const int8_t LADDER_IV[6] = {0, 7, 12, -12, 19, 24};   /* oscillator 2's interval, semitones (WAV2 >> 2) */
-
-static void ladder_note_on(track_t *t, voice_t *v)
+/* J-MINI (LADDER, number 12; LIVEnPERF 1.1's own until 2.5): since 2.6 the J Edition's, shared/engines/je_mini.c: its
+ * values here, the pages, the factory sounds, a USER sound of before made this engine's. */
+#define MINI_WAV1 P_E0
+#define MINI_WAV2 P_E1
+#define MINI_DTN P_E2
+#define MINI_OSC2 P_E3
+#define MINI_OSC3 P_E4
+#define MINI_CUT P_E5
+#define MINI_EMPH P_E6
+#define MINI_DRV P_E7
+#define MINI_O3 P_X0             /* 0..15 (WAV3) */
+#define MINI_PW P_X1
+#define MINI_TRK P_X2            /* 0..3 */
+#define MINI_FATK P_X8           /* ENV FLT */
+#define MINI_FDEC P_X9
+#define MINI_FSUS P_X10
+#define MINI_O3_V(p) ((p)[MINI_O3] + 1)
+#define MINI_TRK_V(p) ((p)[MINI_TRK] + 1)
+#define MINI_WAS(t, id) pe_was(t, id)
+#if LNP_VEL_SMK                  /* voice.c's accent (its m.cutoff) */
+static uint32_t lnp_vel_played(const track_t *t, const voice_t *v);
+static int32_t mini_accent(const track_t *t, const voice_t *v, int32_t e)
 {
-    (void)t;
-    if (!v->env && !v->env_out)
-        v->ph[0] = 0;                                 /* a fresh note: from phase 0 */
-    v->ph[1] = v->ph[0] + 0x15555555u;
-    v->ph[2] = v->ph[0] + 0x2AAAAAAAu;
-    if (!v->env && !v->env_out)                       /* (2.4, Auditor: cleared in a sounding voice they were a click) */
-        v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = 0;   /* the four stages, the fed back output */
+    int32_t pv = (int32_t)lnp_vel_played(t, v);
+    return pv > 64 ? (e * 24 * (pv - 64)) / (63 << 7) : 0;
 }
+#define MINI_ACCENT(t, v, e) mini_accent(t, v, e)
+#else
+#define MINI_ACCENT(t, v, e) ((v)->vel > 110 ? ((e) * 24) >> 7 : 0)
+#endif
+#include "../../shared/engines/je_mini.c"
 
-static void ladder_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
-{
-    const int16_t *p = t->p;
-    uint32_t w1 = (uint32_t)p[P_E0] & 3u, w2 = (uint32_t)p[P_E1] & 3u, i;
-    int32_t det = p[P_E2], l2 = p[P_E3] * 258, l3 = p[P_E4] * 258;            /* levels Q15 */
-    int32_t cut = (p[P_E5] << 8) + m->cutoff + ((64 * (v->pitch16 - 60 * 16)) >> 4);
-    int32_t k = p[P_E6] * 15900 / 127;                                        /* EMPH: 0 .. 3.88, Q12 */
-    int32_t drv = 4096 + p[P_E7] * 160;                                       /* DRV: 1x .. ~6x, Q12 */
-    int32_t d16 = det * 16 / 100, rem = det * 16 - d16 * 100, gk, comp;
-    uint32_t inc1 = m->inc, inc2, inc3;
-    uint32_t pw = 0x80000000u + (uint32_t)((m->shape - (64 << 8)) << 15);
-    uint32_t ph0 = v->ph[0], ph1 = v->ph[1], ph2 = v->ph[2];                 /* state in locals: out[] may alias v->s[] */
-    int32_t s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3], y4 = v->s[4];
-    inc2 = pitch_inc((uint32_t)clamp(m->pitch16 + d16 + LADDER_IV[((uint32_t)p[P_E1] >> 2) % 6u] * 16, 0, 2047));
-    inc2 += (uint32_t)((int32_t)(inc2 >> 12) * (rem * 2367 / 16000));
-    inc3 = pitch_inc((uint32_t)clamp(m->pitch16 - 192 - (d16 >> 1), 0, 2047));
-    if (m->fine) {
-        inc2 += (uint32_t)((int32_t)(inc2 >> 12) * m->fine);
-        inc3 += (uint32_t)((int32_t)(inc3 >> 12) * m->fine);
-    }
-    if (!det && p[P_E1] < 4)
-        inc2 = inc1;
-    gk = lad_gk(cut);
-    k = lad_k(k, gk);
-    comp = 4096 + (k >> 2);                                                   /* a quarter of the low end back */
-    for (i = 0; i < n; i++) {
-        int32_t s = ladder_osc(w1, ph0, inc1, pw) >> 1, x, vv;
-        if (l2)
-            s += mulq15(ladder_osc(w2, ph1, inc2, pw), l2) >> 1;
-        if (l3)
-            s += mulq15(ladder_osc(w2, ph2, inc3, pw), l3) >> 1;
-        ph0 += inc1;
-        ph1 += inc2;
-        ph2 += inc3;
-        s = softclip((s * drv) >> 12);                                       /* the mixer, driven */
-        x = softclip(((s * comp) >> 12) - ((k * y4) >> 12));                 /* the input stage: EMPH fed back */
-        vv = mulq16(x - s1, (uint32_t)gk);                                    /* four one-pole stages (TPT) */
-        x = vv + s1;
-        s1 = x + vv;
-        vv = mulq16(x - s2, (uint32_t)gk);
-        x = vv + s2;
-        s2 = x + vv;
-        vv = mulq16(x - s3, (uint32_t)gk);
-        x = vv + s3;
-        s3 = x + vv;
-        vv = mulq16(x - s4, (uint32_t)gk);
-        y4 = vv + s4;
-        s4 = y4 + vv;
-        out[i] += mulq15(mulq15(y4, amp_at(m, i)), VOICE_FS) << 1;
-    }
-    v->ph[0] = ph0;
-    v->ph[1] = ph1;
-    v->ph[2] = ph2;
-    v->s[0] = s1;
-    v->s[1] = s2;
-    v->s[2] = s3;
-    v->s[3] = s4;
-    v->s[4] = y4;
-}
-
-static const preset_t LADDER_PRESETS[] = {
-    /* name, {WAVE, WAV2, DTN, OSC2, OSC3, CUT, EMPH, DRV}, {A D S R}, fenv, mono */
-    {"MINI BASS", {0, 0, 6, 100, 90, 40, 50, 40}, {0, 64, 70, 20}, 50, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 20, P_TRANS + 1, -24)},
-    {"MINI LEAD", {0, 2, 8, 110, 0, 62, 70, 50}, {2, 70, 110, 30}, 40, 1, FX(0, 0, 7, 5), XP(P_GLIDE + 1, 62)},
-    {"FAT BRASS", {0, 0, 12, 127, 60, 46, 30, 30}, {14, 80, 100, 34}, 44, 0, FX(0, 20, 0, 5)},
-    {"INIT", {0, 0, 8, 100, 0, 70, 30, 20}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
-    /* (LIVEnPERF after 1.2.3, Jim 2026-12-13: more factory sounds; after INIT, so the stored numbers stay) */
-    {"PEDAL BASS", {0, 2, 0, 100, 80, 30, 20, 30}, {0, 90, 90, 30}, 30, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 10, P_TRANS + 1, -24)},
-    {"RUBBER BAS", {2, 2, 4, 90, 0, 50, 40, 30}, {0, 50, 40, 16}, 60, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 24, P_TRANS + 1, -24)},
-    {"BOUNCE BAS", {2, 0, 5, 100, 60, 44, 60, 40}, {0, 50, 50, 12}, 60, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
-    {"PROG LEAD", {0, 0, 10, 120, 0, 70, 60, 60}, {4, 80, 110, 40}, 30, 1, FX(0, 0, 9, 5), XP(P_GLIDE + 1, 64)},
-    {"TRI LEAD", {1, 1, 3, 100, 0, 80, 40, 10}, {6, 80, 110, 40}, 10, 1, FX(0, 0, 7, 5), XP(P_GLIDE + 1, 60)},
-    {"SOFT LEAD", {1, 2, 6, 80, 0, 56, 20, 10}, {10, 80, 110, 50}, 20, 1, FX(0, 10, 9, 5), XP(P_GLIDE + 1, 62)},
-    {"SWEEP PAD", {0, 0, 14, 127, 0, 30, 60, 20}, {80, 100, 110, 90}, 50, 0, FX(0, 20, 0, 14)},
-    {"FAT STAB", {0, 0, 12, 127, 80, 56, 30, 40}, {0, 70, 30, 20}, 60, 0, FX(0, 10, 0, 5)},
+static const char *const N_MINI_O3[] = {"SAW-12", "TRI-12", "SQR-12", "PLS-12", "SAW", "TRI", "SQR", "PLS",
+                                        "SAW+7", "TRI+7", "SQR+7", "PLS+7", "SAW+12", "TRI+12", "SQR+12", "PLS+12"};
+static const char *const N_MINI_TRK[] = {"OFF", "1/3", "2/3", "FULL"};
+static const param_desc_t MINI_X[NPX] = {
+    {"WAV3", F_ENUM, 0, 15, 0, N_MINI_O3, 0},
+    {"PW", F_PCT, 0, 63, 0, 0, 0},
+    {"TRK", F_ENUM, 0, 3, 1, N_MINI_TRK, 0},
+    [8] = {"ATK", F_TIME, 0, 127, 0, 0, 0},
+    [9] = {"DEC", F_TIME, 0, 127, 80, 0, 0},
+    [10] = {"SUS", F_PCT, 0, 127, 40, 0, 0},
 };
+
+/* The J Edition's sounds (its eng_ladder.c 0.6.4: the basses close while the note holds, the brass opens after the volume),
+ * dry or nearly; 0..11 the places and names of before 2.6. GLIDE by this host's law (voice.c): the same ms */
+static const preset_t LADDER_PRESETS[] = {
+    /* name, {WAVE, WAV2, DTN, OSC2, OSC3, CUT, EMPH, DRV}, {A D S R}, CONTOUR, mono */
+    {"MINI BASS", {0, 0, 6, 100, 100, 61, 32, 28}, {0, 80, 104, 24}, 22, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 46, P_TRANS + 1, -24)},
+    {"MINI LEAD", {0, 2, 8, 110, 0, 84, 54, 34}, {2, 70, 110, 30}, 11, 1, FX(0, 0, 0, 8), XP(P_GLIDE + 1, 61)},
+    {"FAT BRASS", {0, 0, 12, 127, 60, 59, 24, 14}, {14, 80, 100, 34}, 18, 0, FX(0, 20, 0, 8)},
+    {"INIT", {0, 0, 8, 100, 0, 70, 30, 8}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
+    {"PEDAL BASS", {0, 2, 0, 100, 80, 53, 16, 16}, {0, 90, 100, 30}, 11, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 42, P_TRANS + 1, -24)},
+    {"RUBBER BAS", {2, 2, 4, 90, 0, 54, 40, 16}, {0, 72, 90, 20}, 27, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 52, P_TRANS + 1, -24)},
+    {"BOUNCE BAS", {2, 0, 5, 100, 70, 57, 42, 26}, {0, 70, 84, 16}, 28, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
+    {"PROG LEAD", {0, 0, 10, 120, 90, 85, 48, 30}, {4, 80, 110, 40}, 10, 1, FX(0, 0, 0, 10), XP(P_GLIDE + 1, 64)},
+    {"TRI LEAD", {1, 1, 3, 100, 0, 75, 34, 4}, {6, 80, 110, 40}, 4, 1, FX(0, 0, 0, 10), XP(P_GLIDE + 1, 58)},
+    {"SOFT LEAD", {1, 2, 6, 80, 0, 60, 18, 4}, {10, 80, 110, 50}, 8, 1, FX(0, 10, 0, 10), XP(P_GLIDE + 1, 54)},
+    {"SWEEP PAD", {0, 0, 14, 127, 0, 56, 56, 10}, {80, 100, 110, 90}, 18, 0, FX(0, 20, 0, 12)},
+    {"FAT STAB", {0, 0, 12, 127, 80, 55, 28, 18}, {0, 84, 40, 24}, 31, 0, FX(0, 10, 0, 6)},
+    /* (2.6) more of the J Edition's */
+    {"FIFTH LEAD", {0, 4, 0, 100, 0, 91, 44, 24}, {2, 80, 110, 30}, 7, 1, FX(0, 0, 0, 10), XP(P_GLIDE + 1, 58)},
+    {"WHISTLE LD", {1, 1, 0, 0, 0, 44, 118, 0}, {6, 80, 120, 40}, 5, 1, FX(0, 0, 0, 12),
+     XP(P_GLIDE + 1, 62, P_LD_PIT + 1, 1, P_LRATE + 1, 90)},
+    {"MELLOW PAD", {1, 9, 8, 100, 0, 61, 28, 4}, {70, 100, 110, 90}, 6, 0, FX(0, 40, 0, 12), XP(P_LD_FLT + 1, 6, P_LRATE + 1, 50)},
+    {"ZAP BASS", {2, 2, 0, 100, 0, 52, 66, 24}, {0, 66, 40, 12}, 36, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12, P_ED_PIT + 1, 40)},
+};
+#define O3(w, iv) ((w) + 4 * (iv))   /* SAW TRI SQR PLS; -12 0 +7 +12 */
+#define MX(fa, fd, fs, trk, o3) {o3, 38, trk, [8] = fa, fd, fs}   /* (PW 38: 28.6 %) */
+static const int8_t LADDER_X[][NPX] = {
+    MX(0, 78, 30, 1, O3(0, 0)), MX(0, 84, 60, 2, O3(0, 0)), MX(56, 90, 80, 1, O3(0, 0)), MX(0, 84, 40, 1, O3(0, 0)),
+    MX(0, 90, 30, 1, O3(0, 0)), MX(0, 74, 20, 1, O3(2, 0)), MX(0, 68, 20, 1, O3(0, 0)), MX(0, 88, 60, 2, O3(0, 1)),
+    MX(0, 84, 60, 2, O3(1, 0)), MX(30, 90, 60, 2, O3(1, 0)), MX(108, 114, 30, 1, O3(0, 0)), MX(0, 80, 20, 1, O3(0, 0)),
+    MX(0, 84, 50, 2, O3(0, 0)), MX(0, 66, 0, 3, O3(1, 0)), MX(98, 110, 40, 1, O3(1, 0)), MX(0, 68, 10, 1, O3(2, 0)),
+};
+#undef MX
+#undef O3
+_Static_assert(NELEM(LADDER_X) == NELEM(LADDER_PRESETS), "J-MINI: a row of its own values a preset");
+
+/* a USER sound of LIVEnPERF 1.1 .. 2.5's ladder. CUT and the steps are the same; the rest as near as it gets:
+ *   the feedback: held 5 % under where it sang, a sample late (eng_lad4.c lad_k), so by its share of it (here 4.0 sings)
+ *   the square and the pulse were half as high: the other oscillators and DRV by it, oscillator 1's waves told apart
+ *   the filter's envelope was the volume's, 63 steps at the most; tracking 21 %; oscillator 3 an octave down, 2's wave
+ *   what EMPH gave back of the low end, and what DRV cannot go under: in the level (TRIM) */
+static void ladder_from25(int16_t *p)
+{
+    uint32_t w1 = (uint32_t)p[P_E0] & 3u, w2 = (uint32_t)p[P_E1] & 3u;
+    int32_t c = clamp(p[P_E5] + ((p[P_ED_FLT] * p[P_SUS]) >> 7), 0, 127), k = p[P_E6] * 15900 / 127, trim = p[P_ED_FX];
+    int32_t gk = lad_gk(c << 8), ks = LAD_KM[gk >> 12], g1 = w1 >= 2u ? 2 : 1, h2 = w2 >= 2u ? 1 : 2;
+    k = lad_k(k, gk);
+    trim += ((k * 4) >> 12) - ((k >> 6) * (k >> 6) >> 14);            /* 40 log10(1 + k / 4), 1/2 dB */
+    p[P_E6] = (int16_t)(k * 115 / ks);
+    p[P_E3] = (int16_t)clamp(p[P_E3] * g1 * h2 / 2, 0, 127);
+    p[P_E4] = (int16_t)clamp(p[P_E4] * g1 * h2 / 2, 0, 127);
+    if (g1 == 2) {
+        if (p[P_E7] < 26)
+            trim -= (26 - p[P_E7]) * 8 / 26;
+        p[P_E7] = (int16_t)clamp((p[P_E7] - 26) / 2, 0, 127);
+    }
+    p[P_ED_FX] = (int16_t)clamp(trim, -64, 63);
+    p[P_ED_FLT] = (int16_t)(p[P_ED_FLT] * 35 / 64);                   /* (116 steps at 63, not 63) */
+    p[P_ED_SHP] = (int16_t)(p[P_ED_SHP] * 11 / 32);                   /* (the width's scale: 95088 a step, not 32768) */
+    p[P_LD_SHP] = (int16_t)(p[P_LD_SHP] * 11 / 32);
+    p[MINI_O3] = (int16_t)w2;
+    p[MINI_PW] = 0;
+    p[MINI_TRK] = 1;
+    p[MINI_FATK] = p[P_ATK], p[MINI_FDEC] = p[P_DEC], p[MINI_FSUS] = p[P_SUS];
+}
 
 static void ladder_spread(track_t *t, voice_t *v, uint32_t r)
 {
     v->ph[0] += r;
-    v->ph[1] += uni_turns(r, v->pitch16, t->p[P_E2] * 16 / 100);
+    v->ph[1] += uni_turns(r, v->pitch16, t->p[MINI_DTN] * 16 / 100);
     v->ph[2] += r >> 1;
 }
 
@@ -125,7 +128,8 @@ static const engine_t ENG_LADDER = {
         {"EMPH", F_PCT, 0, 127, 30, 0, 0},
         {"DRV", F_PCT, 0, 127, 20, 0, 0},
     },
-    LADDER_PRESETS, sizeof(LADDER_PRESETS) / sizeof(LADDER_PRESETS[0]), 1, ladder_note_on, ladder_render,
+    LADDER_PRESETS, NELEM(LADDER_PRESETS), 1, mini_note_on, mini_render,
     0xFC60, {P_E5, P_E6, P_ATK, P_REL}, 0, 0, 0,
+    .spread = ladder_spread,
+    .xedit = MINI_X, .xpre = LADDER_X, .from25 = ladder_from25, .xtitle = {"OSC 3"},
 };
-
