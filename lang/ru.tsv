@@ -576,9 +576,9 @@ LOAD DX7 BANK	ЗАГРУЗИТЬ БАНК DX7
 EVERYTHING ON THIS VIBE, IN ONE FILE	ВСЁ ИЗ ЭТОГО VIBE В ОДНОМ ФАЙЛЕ	
 BANKS, PRESETS OR SAMPLES FROM A BACKUP	БАНКИ, ПРЕСЕТЫ ИЛИ СЭМПЛЫ ИЗ РЕЗЕРВНОЙ КОПИИ	
 A WAV OR AIFF INTO USR1, USR2 OR USR3	WAV ИЛИ AIFF В USR1, USR2 ИЛИ USR3	
-VOICES FROM A .SYX BANK INTO FM6	ТЕМБРЫ ИЗ БАНКА .SYX В FM6	
+VOICES FROM A .SYX BANK INTO J-DX7	ТЕМБРЫ ИЗ БАНКА .SYX В J-DX7	
 BANKS, BANK LIST AND PATTERNS	БАНКИ, СПИСОК БАНКОВ И ПАТТЕРНЫ	
-USER PRESETS, FM6 VOICES, KITS	ПРЕСЕТЫ USER, ТЕМБРЫ FM6, KIT	
+USER PRESETS, J-DX7 VOICES, KITS	ПРЕСЕТЫ USER, ТЕМБРЫ J-DX7, KIT	
 MIDI, PEDAL AND REMOTE MAPS OF THAT UNIT	НАЗНАЧЕНИЯ MIDI, ПЕДАЛЕЙ И КОНТРОЛЛЕРА ИЗ КОПИИ	
 NOT IN THIS FILE	НЕТ В ЭТОМ ФАЙЛЕ	
 BACKUP	РЕЗЕРВНАЯ КОПИЯ	
@@ -587,7 +587,7 @@ READING	ЧТЕНИЕ
 CHECKING	ПРОВЕРКА	
 WRITING	ЗАПИСЬ	
 WRITING %s	ЗАПИСЬ: %s	
-WRITING FM6 BANK	ЗАПИСЬ БАНКА FM6	
+WRITING J-DX7 BANK	ЗАПИСЬ БАНКА J-DX7	
 WORKING	ОБРАБОТКА	
 DO	ЗАДАЧА	
 CARD	КАРТА	

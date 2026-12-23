@@ -576,9 +576,9 @@ LOAD DX7 BANK	1:226	FILES: task name (bold line; also the header)
 EVERYTHING ON THIS VIBE, IN ONE FILE	0:395	FILES: what the task does, or what a group holds
 BANKS, PRESETS OR SAMPLES FROM A BACKUP	0:395	FILES: what the task does, or what a group holds
 A WAV OR AIFF INTO USR1, USR2 OR USR3	0:395	FILES: what the task does, or what a group holds
-VOICES FROM A .SYX BANK INTO FM6	0:395	FILES: what the task does, or what a group holds
+VOICES FROM A .SYX BANK INTO J-DX7	0:395	FILES: what the task does, or what a group holds
 BANKS, BANK LIST AND PATTERNS	0:395	FILES: what the task does, or what a group holds
-USER PRESETS, FM6 VOICES, KITS	0:395	FILES: what the task does, or what a group holds
+USER PRESETS, J-DX7 VOICES, KITS	0:395	FILES: what the task does, or what a group holds
 MIDI, PEDAL AND REMOTE MAPS OF THAT UNIT	0:395	FILES: what the task does, or what a group holds
 NOT IN THIS FILE	0:395	FILES: what the task does, or what a group holds
 BACKUP	3:330	FILES: progress, big
@@ -587,7 +587,7 @@ READING	3:330	FILES: progress, big
 CHECKING	3:330	FILES: progress, big
 WRITING	3:330	FILES: progress, big
 WRITING %s	3:330	FILES: progress, big
-WRITING FM6 BANK	3:330	FILES: progress, big
+WRITING J-DX7 BANK	3:330	FILES: progress, big
 WORKING	3:330	FILES: progress, big
 DO	1:100	FILES: knob label or value, tab, row
 CARD	1:100	FILES: knob label or value, tab, row

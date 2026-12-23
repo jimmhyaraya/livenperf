@@ -41,7 +41,8 @@ static void vp_pages(void)                         /* the family's pages as the 
 static const char *vp_title(const page_t *pg)
 {
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
-    const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] : 0;
+    const char *pt = pg->scope == SC_ENGINE ? e->page_title[pg->id[0] != P_E0] :   /* (as ui_draw.c) */
+                     pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL ? e->xtitle[(pg->id[0] - P_X0) / 4u] : 0;
     return pt ? pt : pg->title;
 }
 static void vp_go(uint32_t k)                      /* to page k of the family (a touch: no wheel's role) */
@@ -145,6 +146,7 @@ static void vp_head(void)
         vg_text(vp_famkey(), 470, 46, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
+static int32_t vp_p(uint32_t id) { return TSEL->p[id]; }
 static void vp_rows(void)                          /* every page of the family: its name, its four values */
 {
     uint32_t k, c;
@@ -159,6 +161,14 @@ static void vp_rows(void)                          /* every page of the family: 
         vg_text(vp_title(pg), 12, y + 2, VG_SMALL, cur ? VS_HI : VS_DIM, VG_LEFT);
         if (pg->graph == GR_LPAT || pg->graph == GR_LPBK)   /* (no values of their own: what opening them shows, UX) */
             vg_text(pg->graph == GR_LPAT ? "PATTERN EDITOR" : "PATTERN BANK", 88, y + 2, VG_SMALL, VS_DIM, VG_LEFT);
+        if (pg->id[0] == P_X0 && TSEL->eng_req == ENGI_FM6)   /* (2.6) J-DX7's OPS: the six, KNOB 1's framed, one off dim */
+            for (c = 1; c <= 6u; c++) {
+                char n[2] = {(char)('0' + c), 0};
+                int x = 290 + (int)c * 24, sel = vp_p(DX7_X_OP) == (int32_t)c, off = (vp_p(DX7_OFF) >> (c - 1u)) & 1;
+                if (sel)
+                    vg_frame(x - 9, y - 1, 18, 21, 1, cur ? VS_HI : VS_DIM);
+                vg_text(n, x, y + 2, VG_BOLD, off ? VS_SEP : cur ? VS_TCOL[0] : VS_MID, VG_CENTER);
+            }
         for (c = 0; c < 4u; c++) {
             int x = 88 + (int)c * 97;
             if (!vp_val(pg, c, lb, val, &r))
@@ -169,7 +179,6 @@ static void vp_rows(void)                          /* every page of the family: 
         }
     }
 }
-static int32_t vp_p(uint32_t id) { return TSEL->p[id]; }
 static void vp_env(void)                           /* ATK DEC SUS REL at full width: each time as its share (a floor of 14, so 0 stays readable) */
 {
     float x0 = 22.0f, y0 = 190.0f, h = 110.0f, a = (float)vp_p(P_ATK) + 14.0f, d = (float)vp_p(P_DEC) + 14.0f, s = (float)vp_p(P_SUS) / 127.0f,

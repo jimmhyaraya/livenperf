@@ -2319,11 +2319,7 @@ static int v_media_dx7_commit(int first, int slot, int count, int mkuser)   /* t
  * defaults, ALG..DTUN 0 (the voice as it is), PTCH = B(slot+1); in the first free USER slots. Returns how many. */
 static uint32_t vm_fm6_engine(void)
 {
-    uint32_t e;
-    for (e = 0; e < NENGINES; e++)
-        if (ENGINES[e] && ENGINES[e]->name && !strcmp(ENGINES[e]->name, "FM6"))
-            return e;
-    return NENGINES;
+    return ENGINES[ENGI_FM6] ? ENGI_FM6 : NENGINES;   /* (by its number: 2.6 calls it J-DX7) */
 }
 static uint32_t vm_dx7_users_(uint32_t first, uint32_t slot, uint32_t n);
 static uint32_t vm_dx7_users(uint32_t first, uint32_t slot, uint32_t n)   /* (under the core's lock: up_put) */
@@ -2341,6 +2337,7 @@ static uint32_t vm_dx7_users_(uint32_t first, uint32_t slot, uint32_t n)
         return 0;
     for (i = 0; i < n; i++) {
         up_rec_t r;
+        int16_t def[P_NALL];
         while (k < UP_SLOTS && up_used(k))
             k++;
         if (k >= UP_SLOTS)
@@ -2354,7 +2351,8 @@ static uint32_t vm_dx7_users_(uint32_t first, uint32_t slot, uint32_t n)
             r.name[j] = (char)vm_vox[first + i][118 + j];
         for (j = 10; j > 0 && r.name[j - 1u] == ' '; j--)
             r.name[j - 1u] = 0;
-        up_defs(e, r.p);
+        up_defs(e, def);                           /* (2.6: longer than the record: the engine's own values, up_put's) */
+        memcpy(r.p, def, P_COUNT * sizeof r.p[0]);
         for (j = 0; j < 7u; j++)
             r.p[P_E0 + j] = 0;
         r.p[P_E7] = (int16_t)(8u + slot + i);
@@ -2448,7 +2446,7 @@ static void vm_dx7_step(void)
         vm_bank[8] = (uint8_t)used, vm_bank[9] = (uint8_t)(used >> 8), vm_bank[10] = (uint8_t)(used >> 16);
         vm_bank[11] = (uint8_t)(used >> 24);
         crc = ~vm_crc(~0u, vm_bank, VM_FM6_OBJ);
-        vm_what("WRITING FM6 BANK", -1);
+        vm_what("WRITING J-DX7 BANK", -1);
         rc = vm_bk_put(0, 8, VM_FM6_OBJ, crc, 0, 0);
         for (i = 0; !rc && i < VM_FM6_OBJ; i += 256u)
             rc = vm_bk_put(1, 8, i, 0, vm_bank + i, VM_FM6_OBJ - i > 256u ? 256u : VM_FM6_OBJ - i);
@@ -2945,7 +2943,7 @@ static void vx_draw_tasks(void)
                                         {"RESTORE FROM FILE", VT("SONGS, SOUNDS OR SAMPLES FROM A BACKUP", "BANKS, PRESETS OR SAMPLES FROM A BACKUP")},
                                         {"LOAD SAMPLE", "A WAV OR AIFF INTO USR1, USR2 OR USR3"},
                                         {"RECORD SAMPLE", "FROM THE AUDIO INPUT INTO USR1, USR2 OR USR3"},
-                                        {"LOAD DX7 BANK", "VOICES FROM A .SYX BANK INTO FM6"}};
+                                        {"LOAD DX7 BANK", "VOICES FROM A .SYX BANK INTO J-DX7"}};
     uint32_t k;
     char v[12];
     for (k = 0; k < VX_NT; k++) {
@@ -3246,7 +3244,7 @@ static void vx_draw_restore(void)
         else if (g == 0u)
             vm_scpy(v, VT("SONGS, SETLIST AND PATTERNS", "BANKS, BANK LIST AND PATTERNS"), sizeof v);
         else if (g == 1u)
-            vm_scpy(v, VT("USER SOUNDS, FM6 VOICES, KITS", "USER PRESETS, FM6 VOICES, KITS"), sizeof v);
+            vm_scpy(v, VT("USER SOUNDS, J-DX7 VOICES, KITS", "USER PRESETS, J-DX7 VOICES, KITS"), sizeof v);
         else if (g == 3u)
             vm_scpy(v, "MIDI, PEDAL AND REMOTE MAPS OF THAT UNIT", sizeof v);
         else {
