@@ -58,6 +58,22 @@ int main(void)
         }
     sprintf(s, "after the sound, the largest step: %ld (TONE %ld)", (long)worst, (long)wt);
     check(worst <= 6, s);
+    /* (QA, RUIDO-03) to the left too: the low-pass kept a value after the note, cut by the track's last block */
+    for (worst = 0, tone = -63; tone <= -1; tone++)
+        for (k = 0; k < 4u; k++) {
+            track_t *t = start(tone);
+            trk_note_on(t, NOTE[k], 110);
+            for (i = 0; i < 200u; i++)
+                blk();
+            trk_note_off(t, NOTE[k]);
+            for (i = 0; i < 700u; i++) {
+                int32_t d = blk();
+                if (t->tail <= 8u && d > worst)
+                    worst = d, wt = tone;
+            }
+        }
+    sprintf(s, "to the left, after the sound, the largest step: %ld (TONE %ld)", (long)worst, (long)wt);
+    check(worst <= 6, s);
     for (tone = 1; tone <= 40; tone += 13) {
         int32_t in = 0, rest = 0;
         for (g = 1; g < 260u; g += 7u) {
