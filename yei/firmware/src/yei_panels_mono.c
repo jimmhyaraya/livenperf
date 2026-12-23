@@ -130,11 +130,13 @@ static void ymono_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t ym_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"VOICE", {"POLY", "MON", "LEG"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {"OSC 2 INT", {"2 UNI", "2 +7", "2 +12", "2 -12"}}, {"OSC 3 INT", {"3 -12", "3 UNI", "3 +7", "3 +12"}}, {"OSC3 WAVE", {"3 SAW", "3 TRI", "3 SQR", "3 PLS"}}, {"TRACK", {"TRK 1/3", "TRK 2/3", "TRK FULL"}}, {0}};
-/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
-static const yei_psec_t YM_KS0[] = {{"OSCILLATORS", 0, 3}, {"MIXER", 4, 5}, {"GLIDE", 6, 6}, {"DRIVE", 7, 7}, {0}}, YM_KS1[] = {{"FILTER", 0, 3}, {"CONTOUR", 4, 6}, {"LFO", 7, 7}, {0}};
+/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
+static const yei_psec_t YM_KS_0[] = {{"CONTROL", 0, 0}, {"MODULATION", 1, 3}, {"OSCILLATORS", 4, 5}, {"MIXER", 6, 7}, {0}};
+static const yei_psec_t YM_KS_1[] = {{"MIXER", 0, 0}, {"FILTER", 1, 3}, {"FILTER CONTOUR", 4, 6}, {"EXTRA", 7, 7}, {0}};
+static const yei_psec_t YM_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const YM_DIAL[YEI_NPG][8] = {
-    {"WAVE 2", "RATE", "WIDTH", "DETUNE", "OSC 2", "OSC 3", "GLIDE", "DRIVE"},
-    {"CUTOFF", "EMPH", "CONTOUR", "LFO", "ATTACK", "DECAY", "SUST", "VIBRATO"},
+    {"GLIDE", "RATE", "PITCH", "FILTER", "WAVE 2", "DETUNE", "OSC 2", "OSC 3"},
+    {"DRIVE", "CUTOFF", "EMPH", "AMT", "ATTACK", "DECAY", "SUST", "WIDTH"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PMONO = {
     .tint = {{0x00FFA4, 0x5AFF35}, {0x00FFA4, 0x00FF64, 0x5AFF35}, {0x00FFA4, 0x00FF78, 0x1DFF55, 0x5AFF35}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
@@ -146,14 +148,14 @@ const yei_panel_t YEI_PMONO = {
     .band2 = 0x08E2u,   /* #0e1f16: the band at 22 % */
     .seg = 0x6DF1u,   /* #6cbe8c: the preset number, the bars' colour */
     .pg = {
-        {"OSC", YM_COL0, {{"W2", "OSC 2 WAVE", YEI_K_W2, 1, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YM_COLLFO},
-                           {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"DTN", "DETUNE", P_E2, 0, 0},
-                           {"O2", "OSC 2 LEVEL", P_E3, 0, 0}, {"O3", "OSC 3 LEVEL", P_E4, 0, 0},
-                           {"GLI", "GLIDE", P_GLIDE, 0, 0}, {"DRV", "MIXER DRIVE", P_E7, 0, 0}}},
-        {"FILTER", YM_COL1, {{"CUT", "CUTOFF", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
-                              {"ENV", "CONTOUR", P_ED_FLT, 2, 0}, {"MOD", "LFO > FILTER", P_LD_FLT, 0, 0},
-                              {"F-A", "F-ATTACK", MINI_FATK, 0, 0}, {"F-D", "F-DECAY", MINI_FDEC, 0, 0},
-                              {"F-S", "F-SUSTAIN", MINI_FSUS, 0, 0}, {"VIB", "LFO > PITCH", P_LD_PIT, 0, YM_COLLFO}}},
+        {"OSC", YM_COL0, {{"GLI", "GLIDE", P_GLIDE, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YM_COLLFO},
+            {"VIB", "LFO > PITCH", P_LD_PIT, 0, YM_COLLFO}, {"MOD", "LFO > FILTER", P_LD_FLT, 0, 0},
+            {"W2", "OSC 2 WAVE", YEI_K_W2, 1, 0}, {"DTN", "DETUNE", P_E2, 0, 0},
+            {"O2", "OSC 2 LEVEL", P_E3, 0, 0}, {"O3", "OSC 3 LEVEL", P_E4, 0, 0}}},
+        {"FILTER", YM_COL1, {{"DRV", "MIXER DRIVE", P_E7, 0, 0}, {"CUT", "CUTOFF", P_E5, 0, 0},
+            {"EMP", "EMPHASIS", P_E6, 0, 0}, {"ENV", "CONTOUR", P_ED_FLT, 2, 0},
+            {"F-A", "F-ATTACK", MINI_FATK, 0, 0}, {"F-D", "F-DECAY", MINI_FDEC, 0, 0},
+            {"F-S", "F-SUSTAIN", MINI_FSUS, 0, 0}, {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}}},
         YEI_FX_PAGE_INS(YM_COLFX),
     },
     .pad = {
@@ -166,6 +168,6 @@ const yei_panel_t YEI_PMONO = {
     .pad_lit = ymono_lit,
     .seq_btn = ymono_seq,
     .seq_name = {"GLIDE"},
-    .ksec = {YM_KS0, YM_KS1, YEI_KS_FXI},
+    .ksec = {YM_KS_0, YM_KS_1, YM_KS_FX},
     .kdial = YM_DIAL,
 };

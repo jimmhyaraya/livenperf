@@ -77,9 +77,11 @@ static void ybeat_seq(int which, int held)
     ypn_momentary(&yr_drv, t, P_E7, ypn_more(t->p[P_E7], 90), held, "DRIVE ");
 }
 
-/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
-static const yei_psec_t YR_KS0[] = {{"KIT", 0, 7}, {0}}, YR_KS1[] = {{"LEVELS", 0, 7}, {0}};
-static const char *const YR_DIAL[YEI_NPG][8] = {
+/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
+static const yei_psec_t YBEAT_KS_0[] = {{"KIT", 0, 3}, {"SOUND", 4, 7}, {0}};
+static const yei_psec_t YBEAT_KS_1[] = {{"LEVEL", 0, 7}, {0}};
+static const yei_psec_t YBEAT_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const char *const YBEAT_DIAL[YEI_NPG][8] = {
     {"KIT", "TUNE", "TONE", "DECAY", "SNAP", "ACCENT", "KICK", "DRIVE"},
     {"KICK", "SNARE", "CLAP", "HAT CL", "HAT OP", "TOM", "RIM", "BELL"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
@@ -93,13 +95,13 @@ const yei_panel_t YEI_PBEAT = {
     .seg = 0xC352u,   /* #c76a95: the preset number, the bars' colour */
     .pg = {
         {"KIT", YR_COL0, {{"KIT", "KIT", P_E0, 1, 0}, {"TUN", "TUNE", P_E1, 0, 0},
-                           {"TON", "TONE", P_E2, 0, 0}, {"DEC", "DECAY", P_E3, 0, 0},
-                           {"SNP", "SNAP", P_E4, 0, 0}, {"ACC", "ACCENT", P_E5, 0, 0},
-                           {"KCK", "KICK", P_E6, 1, 0}, {"DRV", "DRIVE", P_E7, 0, 0}}},
+            {"TON", "TONE", P_E2, 0, 0}, {"DEC", "DECAY", P_E3, 0, 0},
+            {"SNP", "SNAP", P_E4, 0, 0}, {"ACC", "ACCENT", P_E5, 0, 0},
+            {"KCK", "KICK", P_E6, 1, 0}, {"DRV", "DRIVE", P_E7, 0, 0}}},
         {"MIX", YR_COL1, {{"BD", "KICK LEVEL", P_LN0, 0, 0}, {"SD", "SNARE LEVEL", P_LN1, 0, 0},
-                           {"CP", "CLAP LEVEL", P_LN2, 0, 0}, {"CH", "HAT CL LEVEL", P_LN3, 0, 0},
-                           {"OH", "HAT OP LEVEL", P_LN4, 0, 0}, {"TM", "TOM LEVEL", P_LN5, 0, 0},
-                           {"RS", "RIM LEVEL", P_LN6, 0, 0}, {"CB", "BELL/CYM LVL", P_LN7, 0, 0}}},
+            {"CP", "CLAP LEVEL", P_LN2, 0, 0}, {"CH", "HAT CL LEVEL", P_LN3, 0, 0},
+            {"OH", "HAT OP LEVEL", P_LN4, 0, 0}, {"TM", "TOM LEVEL", P_LN5, 0, 0},
+            {"RS", "RIM LEVEL", P_LN6, 0, 0}, {"CB", "BELL/CYM LVL", P_LN7, 0, 0}}},
         YEI_FX_PAGE_INS(YR_COLFX),
     },
     .pad = {
@@ -112,6 +114,6 @@ const yei_panel_t YEI_PBEAT = {
     .pad_lit = ybeat_lit,
     .seq_btn = ybeat_seq,
     .seq_name = {"DRIVE"},
-    .ksec = {YR_KS0, YR_KS1, YEI_KS_FXI},
-    .kdial = YR_DIAL,
+    .ksec = {YBEAT_KS_0, YBEAT_KS_1, YBEAT_KS_FX},
+    .kdial = YBEAT_DIAL,
 };

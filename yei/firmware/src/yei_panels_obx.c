@@ -138,11 +138,13 @@ static void yx_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t yx_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"F-ENV", {"FENV +12", "FENV +24", "FENV +36"}}, {"4 POLE", {"2 POLE", "4 POLE"}}, {"LFO OSC", {"LFO 1+2", "LFO 1", "LFO 2"}}, {"LFO WAVE", {"LFO SIN", "LFO SQR", "LFO S&H"}}, {0}};
-/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
-static const yei_psec_t YX_KS0[] = {{"OSCILLATORS", 0, 4}, {"LFO", 5, 6}, {"GLIDE", 7, 7}, {0}}, YX_KS1[] = {{"FILTER", 0, 3}, {"FILTER ENV", 4, 7}, {0}};
+/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
+static const yei_psec_t YX_KS_0[] = {{"CONTROL", 0, 1}, {"MOD", 2, 4}, {"OSCILLATORS", 5, 6}, {"EXTRA", 7, 7}, {0}};
+static const yei_psec_t YX_KS_1[] = {{"FILTER", 0, 3}, {"FILTER ENV", 4, 7}, {0}};
+static const yei_psec_t YX_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const YX_DIAL[YEI_NPG][8] = {
-    {"OSC 2", "DETUNE", "WIDTH", "PWM", "MIX", "RATE", "VIBRATO", "GLIDE"},
-    {"CUTOFF", "RESO", "ENV", "LFO", "ATTACK", "DECAY", "SUST", "RELEASE"},
+    {"PORTA", "DETUNE", "RATE", "OSC", "PWM", "WIDTH", "FREQ 2", "MIX 1-2"},
+    {"FREQ", "RESO", "ENV", "LFO", "ATTACK", "DECAY", "SUST", "RELEASE"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_POBX = {
     .tint = {{0x2E60FF, 0x8346FF}, {0x2E60FF, 0x4646FF, 0x8346FF}, {0x2E60FF, 0x3E4EFF, 0x5946FF, 0x8346FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
@@ -154,14 +156,14 @@ const yei_panel_t YEI_POBX = {
     .band2 = 0x1085u,   /* #101028: the band at 22 % */
     .seg = 0x8C5Eu,   /* #8888f2: the preset number, the bars' colour */
     .pg = {
-        {"OSC", YX_COL0, {{"FRQ", "OSC 2 FREQ", P_E2, 3, 0}, {"DET", "DETUNE", P_E3, 0, 0},
-                           {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"PWM", "PWM", P_LD_SHP, 0, YX_COLLFO},
-                           {"MIX", "MIX 1-2", P_E6, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YX_COLLFO},
-                           {"VIB", "LFO > PITCH", P_LD_PIT, 0, YX_COLLFO}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
+        {"OSC", YX_COL0, {{"GLI", "GLIDE", P_GLIDE, 0, 0}, {"DET", "DETUNE", P_E3, 0, 0},
+            {"RTE", "LFO RATE", P_LRATE, 0, YX_COLLFO}, {"VIB", "LFO > PITCH", P_LD_PIT, 0, YX_COLLFO},
+            {"PWM", "PWM", P_LD_SHP, 0, YX_COLLFO}, {"PW", "PULSE WIDTH", P_ED_FX, 0, 0},
+            {"FRQ", "OSC 2 FREQ", P_E2, 3, 0}, {"MIX", "MIX 1-2", P_E6, 0, 0}}},
         {"FILTER", YX_COL1, {{"CUT", "CUTOFF", P_E4, 0, 0}, {"RES", "RESONANCE", P_E5, 0, 0},
-                              {"ENV", "FILTER ENV", P_E7, 2, 0}, {"MOD", "LFO > FILTER", P_LD_FLT, 0, YX_COLLFO},
-                              {"F-A", "F-ATTACK", OBX_FATK, 0, 0}, {"F-D", "F-DECAY", OBX_FDEC, 0, 0},
-                              {"F-S", "F-SUSTAIN", OBX_FSUS, 0, 0}, {"F-R", "F-RELEASE", OBX_FREL, 0, 0}}},
+            {"ENV", "FILTER ENV", P_E7, 2, 0}, {"MOD", "LFO > FILTER", P_LD_FLT, 0, YX_COLLFO},
+            {"F-A", "F-ATTACK", OBX_FATK, 0, 0}, {"F-D", "F-DECAY", OBX_FDEC, 0, 0},
+            {"F-S", "F-SUSTAIN", OBX_FSUS, 0, 0}, {"F-R", "F-RELEASE", OBX_FREL, 0, 0}}},
         YEI_FX_PAGE_INS(YX_COLFX),
     },
     .pad = {
@@ -175,7 +177,7 @@ const yei_panel_t YEI_POBX = {
     .pad_lit = yx_lit,
     .seq_btn = yx_seq,
     .seq_name = {"VIBRATO"},
-    .ksec = {YX_KS0, YX_KS1, YEI_KS_FXI},
+    .ksec = {YX_KS_0, YX_KS_1, YX_KS_FX},
     .kdial = YX_DIAL,
 };
 #endif

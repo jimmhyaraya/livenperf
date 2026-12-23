@@ -2380,6 +2380,10 @@ static void jr_center_dials(const yei_panel_t *pn)
         word = !((v[0] >= '0' && v[0] <= '9') || v[0] == '-' || v[0] == '+');
         if (word)
             jr_cut4(v, text_w(&AF_S, v) > 30);          /* (a long word: its first four letters) */
+        else if (text_w(&AF_M, v) > 32) {               /* (UX: "-12st", "3BARREL": the small letters, four of a word) */
+            word = 1;
+            jr_cut4(v, jr_knob(k)->show == 1u && text_w(&AF_S, v) > 30);
+        }
         jr_dial_draw(x, y, 22, nv, pg->col, in);
         cv_text_in(x - 20, y - (word ? 4 + (int32_t)AF_S_CAP_Y : 5 + (int32_t)AF_M_CAP_Y), 40, word ? &AF_S : &AF_M, v,
                    hot ? JR_BLACK : JR_WHITE, in);

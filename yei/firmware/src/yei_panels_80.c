@@ -142,11 +142,13 @@ static void y80_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t y80_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"VOICE", {"POLY", "MON", "UNI"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {"RING MOD", {"RING SLO", "RING FAST"}}, {"LAYER", {"LAY I+II", "LAY I", "LAY II"}}, {0}};
-/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
-static const yei_psec_t Y80_KS0[] = {{"LAYERS", 0, 7}, {0}}, Y80_KS1[] = {{"FILTER", 0, 2}, {"FILTER ENV", 3, 6}, {"LFO", 7, 7}, {0}};
+/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
+static const yei_psec_t Y80_KS_0[] = {{"PORTA", 0, 0}, {"PITCH II", 1, 1}, {"SUB OSC", 2, 4}, {"VCO", 5, 6}, {"VCF", 7, 7}, {0}};
+static const yei_psec_t Y80_KS_1[] = {{"VCF", 0, 0}, {"VCF ENV", 1, 4}, {"VCA", 5, 5}, {"MIX", 6, 6}, {"OVERALL", 7, 7}, {0}};
+static const yei_psec_t Y80_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const Y80_DIAL[YEI_NPG][8] = {
-    {"SINE", "RATE", "DETUNE", "MIX", "WIDTH", "PWM", "VIBRATO", "GLIDE"},
-    {"BRILL", "RESO", "HPF", "INIT", "PEAK", "ATTACK", "DECAY", "LFO"},
+    {"TIME", "DETUNE", "SPEED", "VCO", "VCF", "PWM", "WIDTH", "HPF"},
+    {"RESO", "INITIAL", "ATT LVL", "ATTACK", "DECAY", "SINE", "I - II", "BRILL"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_P80 = {
     .tint = {{0x8F00FF, 0xEC00B2}, {0x8F00FF, 0xCF00FF, 0xEC00B2}, {0x8F00FF, 0xB800FF, 0xD900E4, 0xEC00B2}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
@@ -158,15 +160,14 @@ const yei_panel_t YEI_P80 = {
     .band2 = 0x1884u,   /* #1e1122: the band at 22 % */
     .seg = 0xB3F8u,   /* #b77fc4: the preset number, the bars' colour */
     .pg = {
-        {"LAYERS", Y80_COL0, {{"SIN", "SINE LEVEL", C80_SIN, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, Y80_COLLFO},
-                               {"DET", "DETUNE II", P_E2, 2, 0}, {"BAL", "BALANCE", P_E3, 0, 0},
-                               {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"PWM", "PWM", P_LD_SHP, 0, Y80_COLLFO},
-                               {"VIB", "LFO > PITCH", P_LD_PIT, 0, Y80_COLLFO}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
-        {"FILTER", Y80_COL1, {{"BRI", "BRILLIANCE", P_E4, 0, 0}, {"RES", "RESONANCE", P_E5, 0, 0},
-                               {"HPF", "HPF", P_E6, 0, 0}, {"IL", "INITIAL LVL", P_E7, 2, 0},
-                               {"AL", "ATTACK LVL", P_ED_FLT, 2, 0}, {"F-A", "F-ATTACK", C80_FA, 0, 0},
-                               {"F-D", "F-DECAY", C80_FD, 0, 0},
-                               {"MOD", "LFO > FILTER", P_LD_FLT, 0, Y80_COLLFO}}},
+        {"VCO", Y80_COL0, {{"GLI", "GLIDE", P_GLIDE, 0, 0}, {"DET", "DETUNE II", P_E2, 2, 0},
+            {"RTE", "LFO RATE", P_LRATE, 0, Y80_COLLFO}, {"VIB", "LFO > PITCH", P_LD_PIT, 0, Y80_COLLFO},
+            {"MOD", "LFO > FILTER", P_LD_FLT, 0, Y80_COLLFO}, {"PWM", "PWM", P_LD_SHP, 0, Y80_COLLFO},
+            {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, {"HPF", "HPF", P_E6, 0, 0}}},
+        {"VCF", Y80_COL1, {{"RES", "RESONANCE", P_E5, 0, 0}, {"IL", "INITIAL LVL", P_E7, 2, 0},
+            {"AL", "ATTACK LVL", P_ED_FLT, 2, 0}, {"F-A", "F-ATTACK", C80_FA, 0, 0},
+            {"F-D", "F-DECAY", C80_FD, 0, 0}, {"SIN", "SINE LEVEL", C80_SIN, 0, 0},
+            {"BAL", "BALANCE", P_E3, 0, 0}, {"BRI", "BRILLIANCE", P_E4, 0, 0}}},
         YEI_FX_PAGE_INS(Y80_COLFX),                    /* (0.6: LEVEL last, INSERT first) */
     },
     .pad = {
@@ -180,6 +181,6 @@ const yei_panel_t YEI_P80 = {
     .pad_lit = y80_lit,
     .seq_btn = y80_seq,
     .seq_name = {"TOUCH"},
-    .ksec = {Y80_KS0, Y80_KS1, YEI_KS_FXI},
+    .ksec = {Y80_KS_0, Y80_KS_1, Y80_KS_FX},
     .kdial = Y80_DIAL,
 };

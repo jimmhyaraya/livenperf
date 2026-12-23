@@ -145,24 +145,26 @@ static const char *j6_status(void)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t j6_opt[] = {{"HPF", {"HPF 0", "HPF 1", "HPF 2", "HPF 3"}}, {"RANGE", {"RNG 16'", "RNG 8'", "RNG 4'"}}, {"PWM", {"PWM MAN", "PWM LFO"}}, {"ENV +/-", {"ENV -", "ENV +"}}, {"VCA", {"VCA GATE", "VCA ENV"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {0}};
-/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
-static const yei_psec_t J6_KS0[] = {{"VCF", 0, 4}, {"HPF", 5, 5}, {"LFO", 6, 7}, {0}}, J6_KS1[] = {{"DCO", 0, 3}, {"FX", 4, 4}, {"PLAY", 5, 6}, {0}};
+/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
+static const yei_psec_t J6_KS_0[] = {{"LFO", 0, 1}, {"DCO", 2, 6}, {"PORTA", 7, 7}, {0}};
+static const yei_psec_t J6_KS_1[] = {{"HPF", 0, 0}, {"VCF", 1, 5}, {0}};
+static const yei_psec_t J6_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const J6_DIAL[YEI_NPG][8] = {
-    {"FREQ", "RES", "ENV", "KYBD", "LFO", "HPF", "RATE", "DELAY"},
-    {"LFO", "PWM", "SUB", "NOISE", "INSERT", "PORTA", "TUNE", 0},
-    {"VOLUME", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
+    {"RATE", "DELAY", "LFO", "PWM", "SUB", "NOISE", "TUNE", "TIME"},
+    {"HPF", "FREQ", "RESO", "ENV", "LFO", "KYBD", 0, 0},
+    {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_P106 = {
     ENGI_JUNO, "J-106", "106", RGB(63, 109, 184), RGB(14, 24, 40), J6_COL0,   /* band #3f6db8, bottom #0e1828 */
     {
-        {"VCF", J6_COL0,
-         {{"FRQ", "FREQ", P_E4, 0, 0}, {"RES", "RES", P_E5, 0, 0}, {"ENV", "ENV", YEI_K_ENV, 0, 0},
-          {"KYB", "KYBD", P_E7, 0, 0}, {"LFO", "VCF LFO", P_LD_FLT, 0, 0}, {"HPF", "HPF", P_E6, 1, 0},
-          {"RTE", "LFO RATE", P_LRATE, 0, J6_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, J6_COLLFO}}},
-        {"DCO", J6_COL1,
-         {{"LFO", "DCO LFO", P_LD_PIT, 0, 0}, {"PWM", "PWM", YEI_K_PWM, 0, 0}, {"SUB", "SUB", P_E2, 0, 0},
-          {"NOI", "NOISE", P_E3, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, J6_COLFX}, {"POR", "PORTA", P_GLIDE, 0, 0},
-          {"TUN", "TUNE", YEI_K_TUNE, 0, 0}, {"", "", 0, 0, 0}}},
-        {"FX", J6_COLFX, YEI_FX_KNOBS},
+        {"DCO", J6_COL0, {{"RTE", "LFO RATE", P_LRATE, 0, J6_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, J6_COLLFO},
+            {"LFO", "DCO LFO", P_LD_PIT, 0, 0}, {"PWM", "PWM", YEI_K_PWM, 0, 0},
+            {"SUB", "SUB", P_E2, 0, 0}, {"NOI", "NOISE", P_E3, 0, 0},
+            {"TUN", "TUNE", YEI_K_TUNE, 0, 0}, {"POR", "PORTA", P_GLIDE, 0, 0}}},
+        {"VCF", J6_COL1, {{"HPF", "HPF", P_E6, 1, 0}, {"FRQ", "FREQ", P_E4, 0, 0},
+            {"RES", "RES", P_E5, 0, 0}, {"ENV", "ENV", YEI_K_ENV, 0, 0},
+            {"LFO", "VCF LFO", P_LD_FLT, 0, 0}, {"KYB", "KYBD", P_E7, 0, 0},
+            {"", "", 0, 0, 0}, {"", "", 0, 0, 0}}},   /* (VCA LEVEL: the FX page's LEVEL, the one on every synth) */
+        YEI_FX_PAGE_INS(J6_COLFX),
     },
     {{"HPF", J6_PA}, {"RANGE", J6_PA, "RNG"}, {"TOUCH", J6_PA, "TCH"}, {"PULSE", J6_PA, "PULS"}, {"SAW", J6_PA},
      {"PWM", J6_PA}, {"ENV +/-", J6_PA}, {"VCA", J6_PA}, {"CHORUS OFF", J6_PA, "CHO OFF"},
@@ -171,6 +173,6 @@ const yei_panel_t YEI_P106 = {
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
     .tint = {{0x0095FF, 0x2756FF}, {0x0095FF, 0x0065FF, 0x2756FF}, {0x0095FF, 0x0074FF, 0x0D60FF, 0x2756FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = j6_opt,
-    .ksec = {J6_KS0, J6_KS1, YEI_KS_FXC},
+    .ksec = {J6_KS_0, J6_KS_1, J6_KS_FX},
     .kdial = J6_DIAL,
 };

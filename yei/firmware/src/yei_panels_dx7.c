@@ -117,11 +117,13 @@ static void ydx_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t ydx_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"VOICE", {"POLY", "MON", "UNI"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {"MOD TIME", {"MOD SHRT", "MOD NRM", "MOD LNG"}}, {0}};
-/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
-static const yei_psec_t YDX_KS0[] = {{"FM", 0, 7}, {0}}, YDX_KS1[] = {{"PLAY", 0, 2}, {"LFO", 3, 6}, {"STEREO", 7, 7}, {0}};
+/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
+static const yei_psec_t YDX_KS_0[] = {{"ALGORITHM", 0, 1}, {"OSCILLATOR", 2, 3}, {"MODULATORS", 4, 6}, {"PORTA", 7, 7}, {0}};
+static const yei_psec_t YDX_KS_1[] = {{"LFO", 0, 4}, {"EXTRA", 5, 7}, {0}};
+static const yei_psec_t YDX_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const YDX_DIAL[YEI_NPG][8] = {
-    {"ALGO", "FEEDBK", "TIMBRE", "RATIO", "TIME", "VEL", "DETUNE", "GLIDE"},
-    {"TREM", "UNISON", "TUNE", "VIBRATO", "RATE", "DELAY", "MOD", "SPREAD"},
+    {"NUM", "FEEDBK", "RATIO", "DETUNE", "LEVEL", "TIME", "VELOC", "TIME"},
+    {"SPEED", "DELAY", "PITCH", "AMP", "TIMBRE", "UNISON", "SPREAD", "TUNE"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PDX7 = {
     .tint = {{0x00D9C6, 0x24FF63}, {0x00D9C6, 0x00FFA0, 0x24FF63}, {0x00D9C6, 0x00F2AD, 0x0DFF8B, 0x24FF63}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
@@ -134,13 +136,13 @@ const yei_panel_t YEI_PDX7 = {
     .seg = 0x5EB4u,     /* #5ed4a1: the preset number, the bars' colour */
     .pg = {
         {"FM", YDX_COL0, {{"ALG", "ALGORITHM", P_E0, 1, 0}, {"FB", "FEEDBACK", P_E1, 1, 0},
-                          {"TMB", "TIMBRE", P_E2, 2, 0}, {"RAT", "MOD RATIO", P_E3, 3, 0},
-                          {"MTM", "MOD TIME", P_E4, 2, 0}, {"VEL", "VEL SENS", P_E5, 3, 0},
-                          {"DTN", "DETUNE", P_E6, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
-        {"LFO", YDX_COL1, {{"TRM", "TREMOLO", P_LD_AMP, 0, YDX_COLLFO}, {"UNI", "UNI DETUNE", P_DETUNE, 0, 0},
-                           {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"VIB", "VIBRATO", P_LD_SHP, 0, YDX_COLLFO},
-                           {"RTE", "LFO RATE", P_LRATE, 0, YDX_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, YDX_COLLFO},
-                           {"MOD", "LFO > TIMBRE", P_LD_FLT, 0, YDX_COLLFO}, {"SPR", "SPREAD", P_SPRD, 0, 0}}},
+            {"RAT", "MOD RATIO", P_E3, 3, 0}, {"DTN", "DETUNE", P_E6, 0, 0},
+            {"TMB", "TIMBRE", P_E2, 2, 0}, {"MTM", "MOD TIME", P_E4, 2, 0},
+            {"VEL", "VEL SENS", P_E5, 3, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
+        {"LFO", YDX_COL1, {{"RTE", "LFO RATE", P_LRATE, 0, YDX_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, YDX_COLLFO},
+            {"VIB", "VIBRATO", P_LD_SHP, 0, YDX_COLLFO}, {"TRM", "TREMOLO", P_LD_AMP, 0, YDX_COLLFO},
+            {"MOD", "LFO > TIMBRE", P_LD_FLT, 0, YDX_COLLFO}, {"UNI", "UNI DETUNE", P_DETUNE, 0, 0},
+            {"SPR", "SPREAD", P_SPRD, 0, 0}, {"TUN", "TUNE", YEI_K_TUNE, 2, 0}}},
         YEI_FX_PAGE_INS(YDX_COLFX),
     },
     .pad = {
@@ -153,6 +155,6 @@ const yei_panel_t YEI_PDX7 = {
     .pad_lit = ydx_lit,
     .seq_btn = ydx_seq,
     .seq_name = {"BRIGHT"},
-    .ksec = {YDX_KS0, YDX_KS1, YEI_KS_FXI},
+    .ksec = {YDX_KS_0, YDX_KS_1, YDX_KS_FX},
     .kdial = YDX_DIAL,
 };

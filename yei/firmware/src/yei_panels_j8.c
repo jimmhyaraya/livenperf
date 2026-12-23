@@ -165,11 +165,13 @@ static void yj8_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t yj8_opt[] = {{"RANGE", {"RNG 16'", "RNG 8'", "RNG 4'", "RNG 2'"}}, {"KEY FOLLOW", {"KEY 33", "KEY 67", "KEY 100", "KEY 120"}}, {"V1 WAVE", {"V1 TRI", "V1 SAW", "V1 PLS", "V1 SQR"}}, {"V2 WAVE", {"V2 SIN", "V2 SAW", "V2 PLS", "V2 NOI"}}, {"V2 MODE", {"V2 NRM", "V2 SYN", "V2 LOW"}}, {"MOD DEST", {"MOD 1+2", "MOD V1", "MOD V2"}}, {"PW MODE", {"PW MAN", "PW LFO", "PW E1"}}, {"24 DB", {"12 DB", "24 DB"}}, {"VCF ENV", {"VCF E2", "VCF E1", "VCF E1-", "VCF E2-"}}, {"VCF LFO", {"VLFO 1", "VLFO 2", "VLFO 3", "VLFO 4"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO DLY", {"DLY .25", "DLY 1S", "DLY 2.5"}}, {"ASSIGN", {"POLY", "UNI", "SOLO"}}, {"GLIDE", {"GLID FAST", "GLID MID", "GLID SLO"}}, {0}};
-/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
-static const yei_psec_t YJ8_KS0[] = {{"VCO MOD", 0, 2}, {"VCO-2", 3, 4}, {"SOURCE", 5, 6}, {"LFO", 7, 7}, {0}}, YJ8_KS1[] = {{"VCF", 0, 3}, {"ENV-1", 4, 7}, {0}};
+/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
+static const yei_psec_t YJ8_KS_0[] = {{"LFO", 0, 0}, {"VCO MODULATOR", 1, 3}, {"VCO-1", 4, 4}, {"VCO-2", 5, 6}, {"MIX", 7, 7}, {0}};
+static const yei_psec_t YJ8_KS_1[] = {{"HPF", 0, 0}, {"VCF", 1, 3}, {"ENV-1", 4, 7}, {0}};
+static const yei_psec_t YJ8_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const YJ8_DIAL[YEI_NPG][8] = {
-    {"LFO", "ENV", "X-MOD", "TUNE", "FINE", "MIX", "WIDTH", "RATE"},
-    {"CUTOFF", "RESO", "ENV", "HPF", "ATTACK", "DECAY", "SUST", "RELEASE"},
+    {"RATE", "LFO", "ENV", "WIDTH", "X-MOD", "TUNE", "FINE", "1 - 2"},
+    {"CUTOFF", "CUTOFF", "RESO", "ENV", "ATTACK", "DECAY", "SUST", "RELEASE"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PJ8 = {
     .tint = {{0xFF5080, 0xFF8150}, {0xFF5080, 0xFF5050, 0xFF8150}, {0xFF5080, 0xFF505F, 0xFF5F50, 0xFF8150}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
@@ -181,14 +183,14 @@ const yei_panel_t YEI_PJ8 = {
     .band2 = 0x2061u,   /* #240c0c: the band at 22 % */
     .seg = 0xDB0Cu,   /* #df6262: the preset number, the bars' colour */
     .pg = {
-        {"VCO", YJ8_COL0, {{"LFO", "VCO MOD LFO", J8_VLFO, 0, YJ8_COLLFO}, {"ENV", "VCO MOD ENV-1", J8_VENV, 0, 0},
-                           {"XMD", "CROSS MOD", J8_XMOD, 0, 0}, {"TN2", "VCO-2 TUNE", J8_TUN2, 3, 0},
-                           {"FIN", "VCO-2 FINE", J8_FINE, 3, 0}, {"MIX", "SOURCE MIX", J8_MIX, 0, 0},
-                           {"PW", "PULSE WIDTH", J8_PW, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YJ8_COLLFO}}},
-        {"VCF", YJ8_COL1, {{"CUT", "CUTOFF", J8_CUT, 0, 0}, {"RES", "RESONANCE", J8_RES, 0, 0},
-                           {"ENV", "VCF ENV", J8_FENV, 0, 0}, {"HPF", "HPF", J8_HPF, 0, 0},
-                           {"A1", "ENV-1 ATTACK", J8_E1A, 0, 0}, {"D1", "ENV-1 DECAY", J8_E1D, 0, 0},
-                           {"S1", "ENV-1 SUSTAIN", J8_E1S, 0, 0}, {"R1", "ENV-1 RELEASE", J8_E1R, 0, 0}}},
+        {"VCO", YJ8_COL0, {{"RTE", "LFO RATE", P_LRATE, 0, YJ8_COLLFO}, {"LFO", "VCO MOD LFO", J8_VLFO, 0, YJ8_COLLFO},
+            {"ENV", "VCO MOD ENV-1", J8_VENV, 0, 0}, {"PW", "PULSE WIDTH", J8_PW, 0, 0},
+            {"XMD", "CROSS MOD", J8_XMOD, 0, 0}, {"TN2", "VCO-2 TUNE", J8_TUN2, 3, 0},
+            {"FIN", "VCO-2 FINE", J8_FINE, 3, 0}, {"MIX", "SOURCE MIX", J8_MIX, 0, 0}}},
+        {"VCF", YJ8_COL1, {{"HPF", "HPF", J8_HPF, 0, 0}, {"CUT", "CUTOFF", J8_CUT, 0, 0},
+            {"RES", "RESONANCE", J8_RES, 0, 0}, {"ENV", "VCF ENV", J8_FENV, 0, 0},
+            {"A1", "ENV-1 ATTACK", J8_E1A, 0, 0}, {"D1", "ENV-1 DECAY", J8_E1D, 0, 0},
+            {"S1", "ENV-1 SUSTAIN", J8_E1S, 0, 0}, {"R1", "ENV-1 RELEASE", J8_E1R, 0, 0}}},
         YEI_FX_PAGE_INS(YJ8_COLFX),
     },
     .pad = {
@@ -202,7 +204,7 @@ const yei_panel_t YEI_PJ8 = {
     .pad_lit = yj8_lit,
     .seq_btn = yj8_seq,
     .seq_name = {"VIBRATO"},
-    .ksec = {YJ8_KS0, YJ8_KS1, YEI_KS_FXI},
+    .ksec = {YJ8_KS_0, YJ8_KS_1, YJ8_KS_FX},
     .kdial = YJ8_DIAL,
 };
 #endif /* ENGI_JU8 */

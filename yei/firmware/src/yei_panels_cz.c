@@ -95,11 +95,13 @@ static void ycz_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t ycz_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"RING/NOISE", {"L2 RING", "L2 NOIS"}}, {"DCW ENV", {"DCW AMP", "DCW OWN"}}, {0}};
-/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
-static const yei_psec_t YZ_KS0[] = {{"LINE 1", 0, 3}, {"LINE 2", 4, 6}, {"GLIDE", 7, 7}, {0}}, YZ_KS1[] = {{"DCW ENV", 0, 4}, {"VIBRATO", 5, 7}, {0}};
-static const char *const YZ_DIAL[YEI_NPG][8] = {
-    {"WAVE 2", "DCW", "ENV", "DETUNE", "WAVE", "PITCH", "LEVEL", "GLIDE"},
-    {"ATTACK", "DECAY", "SUST", "RELEASE", "KEY FLW", "DEPTH", "RATE", "DELAY"},
+/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
+static const yei_psec_t YCZ_KS_0[] = {{"PORTA", 0, 0}, {"VIBRATO", 1, 3}, {"LINE 1", 4, 4}, {"DCW", 5, 7}, {0}};
+static const yei_psec_t YCZ_KS_1[] = {{"DCW ENVELOPE", 0, 3}, {"LINE 2", 4, 7}, {0}};
+static const yei_psec_t YCZ_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const char *const YCZ_DIAL[YEI_NPG][8] = {
+    {"TIME", "RATE", "DELAY", "DEPTH", "WAVE 2", "DEPTH", "ENV", "KEY"},
+    {"ATTACK", "DECAY", "SUST", "RELEASE", "DETUNE", "WAVE", "PITCH", "LEVEL"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PCZ = {
     .tint = {{0x009FE2, 0x00DC92}, {0x009FE2, 0x00D2D2, 0x00DC92}, {0x009FE2, 0x00C0D7, 0x00D5BC, 0x00DC92}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
@@ -111,14 +113,14 @@ const yei_panel_t YEI_PCZ = {
     .band2 = 0x08E3u,   /* #0e1f1f: the band at 22 % */
     .seg = 0x6DF7u,   /* #6cbebe: the preset number, the bars' colour */
     .pg = {
-        {"DCO", YZ_COL0, {{"W2", "WAVE 2", P_E1, 1, 0}, {"DCW", "DCW", P_E2, 0, 0},
-                           {"ENV", "DCW ENV", P_E3, 0, 0}, {"DTN", "DETUNE", P_E4, 1, 0},
-                           {"L2W", "LINE 2 WAVE", CZ_L2W, 1, 0}, {"L2P", "LINE 2 PITCH", CZ_L2P, 1, 0},
-                           {"L2L", "LINE 2 LEVEL", CZ_L2L, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
-        {"ENV", YZ_COL1, {{"DA", "DCW ATTACK", CZ_DA, 0, 0}, {"DD", "DCW DECAY", CZ_DD, 0, 0},
-                           {"DS", "DCW SUSTAIN", CZ_DS, 0, 0}, {"DR", "DCW RELEASE", CZ_DR, 0, 0},
-                           {"KF", "DCW KEY FLW", CZ_KFW, 1, 0}, {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0},
-                           {"RTE", "LFO RATE", P_LRATE, 0, YZ_COLLFO}, {"DLY", "LFO DELAY", P_LFADE, 0, YZ_COLLFO}}},
+        {"DCO", YZ_COL0, {{"GLI", "GLIDE", P_GLIDE, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YZ_COLLFO},
+            {"DLY", "LFO DELAY", P_LFADE, 0, YZ_COLLFO}, {"VIB", "VIB DEPTH", P_LD_PIT, 0, 0},
+            {"W2", "WAVE 2", P_E1, 1, 0}, {"DCW", "DCW", P_E2, 0, 0},
+            {"ENV", "DCW ENV", P_E3, 0, 0}, {"KF", "DCW KEY FLW", CZ_KFW, 1, 0}}},
+        {"DCW", YZ_COL1, {{"DA", "DCW ATTACK", CZ_DA, 0, 0}, {"DD", "DCW DECAY", CZ_DD, 0, 0},
+            {"DS", "DCW SUSTAIN", CZ_DS, 0, 0}, {"DR", "DCW RELEASE", CZ_DR, 0, 0},
+            {"DTN", "DETUNE", P_E4, 1, 0}, {"L2W", "LINE 2 WAVE", CZ_L2W, 1, 0},
+            {"L2P", "LINE 2 PITCH", CZ_L2P, 1, 0}, {"L2L", "LINE 2 LEVEL", CZ_L2L, 0, 0}}},
         YEI_FX_PAGE_INS(YZ_COLFX),
     },
     .pad = {
@@ -132,6 +134,6 @@ const yei_panel_t YEI_PCZ = {
     .pad_lit = ycz_lit,
     .seq_btn = ycz_seq,
     .seq_name = {"DCW OPEN"},
-    .ksec = {YZ_KS0, YZ_KS1, YEI_KS_FXI},
-    .kdial = YZ_DIAL,
+    .ksec = {YCZ_KS_0, YCZ_KS_1, YCZ_KS_FX},
+    .kdial = YCZ_DIAL,
 };

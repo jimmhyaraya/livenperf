@@ -108,12 +108,14 @@ static void ycombo_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t ycb_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"ROTARY", {"ROT SLO", "ROT FAST"}}, {0}};
-/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
-static const yei_psec_t YC_KS0[] = {{"VOICES", 0, 3}, {"PERCUSSION", 4, 5}, {"AMP", 6, 7}, {0}}, YC_KS1[] = {{"VIBRATO", 0, 3}, {"PLAY", 4, 7}, {0}};
-static const char *const YC_DIAL[YEI_NPG][8] = {
-    {"SPREAD", "SUB", "BODY", "TOP", "PERC", "CLICK", "DRIVE", "INSERT"},
-    {"DEPTH", "RATE", "WAVE", "DELAY", "TUNE", "INS MIX", "TREMOLO", "GLIDE"},
-    {"VOLUME", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
+/* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
+static const yei_psec_t YCB_KS_0[] = {{"VIBRATO", 0, 3}, {"EXTRA", 4, 7}, {0}};
+static const yei_psec_t YCB_KS_1[] = {{"VOICES", 0, 3}, {"PERCUSSION", 4, 5}, {"INSERT", 6, 7}, {0}};
+static const yei_psec_t YCB_KS_FX[] = {{"OVERALL", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
+static const char *const YCB_DIAL[YEI_NPG][8] = {
+    {"DEPTH", "RATE", "WAVE", "DELAY", "TUNE", "GLIDE", "TREM", "SPREAD"},
+    {"SUB", "BODY", "TOP", "DRIVE", "TYPE", "CLICK", "TYPE", "MIX"},
+    {"VOL", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PCOMBO = {
     .tint = {{0xFF3C40, 0xFF6618}, {0xFF3C40, 0xFF3C18, 0xFF6618}, {0xFF3C40, 0xFF3C24, 0xFF4918, 0xFF6618}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = ycb_opt,
@@ -124,14 +126,14 @@ const yei_panel_t YEI_PCOMBO = {
     .band2 = 0x2881u,   /* #2a100b: the band at 22 % */
     .seg = 0xE329u,   /* #e0664a: the preset number, the bars' colour */
     .pg = {
-        {"VOICES", YC_COL0, {{"SPR", "SPREAD", P_SPRD, 0, 0}, {"SUB", "SUB 16'", P_E1, 2, 0},
-                              {"BDY", "BODY 8' 4'", P_E2, 2, 0}, {"TOP", "TOP", P_E3, 2, 0},
-                              {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
-                              {"DRV", "DRIVE", P_E6, 0, 0}, {"INS", "INSERT", P_ITYPE, 1, YC_COLFX}}},
-        {"VIBRATO", YC_COL1, {{"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "VIB RATE", P_LRATE, 0, 0},
-                               {"WAV", "LFO WAVE", P_LWAVE, 1, 0}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
-                               {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"IMX", "INSERT MIX", P_IMIX, 0, YC_COLFX},
-                               {"TRM", "TREMOLO", P_LD_AMP, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
+        {"VIB", YC_COL1, {{"VIB", "VIB DEPTH", P_LD_PIT, 0, 0}, {"RTE", "VIB RATE", P_LRATE, 0, 0},
+            {"WAV", "LFO WAVE", P_LWAVE, 1, 0}, {"DLY", "VIB DELAY", P_LFADE, 0, 0},
+            {"TUN", "TUNE", YEI_K_TUNE, 2, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0},
+            {"TRM", "TREMOLO", P_LD_AMP, 0, 0}, {"SPR", "SPREAD", P_SPRD, 0, 0}}},
+        {"VOICES", YC_COL0, {{"SUB", "SUB 16'", P_E1, 2, 0}, {"BDY", "BODY 8' 4'", P_E2, 2, 0},
+            {"TOP", "TOP", P_E3, 2, 0}, {"DRV", "DRIVE", P_E6, 0, 0},
+            {"PRC", "PERCUSSION", P_E4, 1, 0}, {"CLK", "KEY CLICK", P_E5, 0, 0},
+            {"INS", "INSERT", P_ITYPE, 1, YC_COLFX}, {"IMX", "INSERT MIX", P_IMIX, 0, YC_COLFX}}},
         YEI_FX_PAGE_C(YC_COLFX),
     },
     .pad = {
@@ -144,6 +146,7 @@ const yei_panel_t YEI_PCOMBO = {
     .pad_lit = ycombo_lit,
     .seq_btn = ycombo_seq,
     .seq_name = {"ROTARY SPEED"},
-    .ksec = {YC_KS0, YC_KS1, YEI_KS_FXC},
-    .kdial = YC_DIAL,
+    .ksec = {YCB_KS_0, YCB_KS_1, YCB_KS_FX},
+    .kdial = YCB_DIAL,
+    .page0 = 1,
 };

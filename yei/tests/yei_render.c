@@ -967,7 +967,9 @@ int main(int argc, char **argv)
 
     /* BT tap: SAVE in place (EDITED); SEQ REC held 2 s: back to factory; BT held 2 s: WRITE */
     ysetup();
-    jr_turn(0, 3);
+    jr_page = 1;                                        /* (0.7: VCF, the second page; FREQ its K2) */
+    jr_turn(1, 3);
+    jr_page = 0;
     jr_glide_run();
     ycheck(jr_dirty && jr_target(TSEL, P_E4) != JUNO_PRESETS[0].e[4], "K1 turned: FREQ moves, the patch marked changed *");
     ybutton(B_SAVE, 100);
@@ -1558,12 +1560,13 @@ int main(int argc, char **argv)
     {
         char nm[16], v[24];
         uint32_t k;
-        jr_page = 0;
+        jr_page = 1;
         TSEL->p[P_ED_FLT] = 63;
-        jr_kshow(2, nm, v);
+        jr_kshow(3, nm, v);
         ycheck(str_eq(v, "10.0"), "P-09: J-106 ENV + at its maximum: 10.0");
         TSEL->p[P_ED_FLT] = -64;
-        jr_kshow(2, nm, v);
+        jr_kshow(3, nm, v);
+        jr_page = 0;
         ycheck(str_eq(v, "10.0"), "P-09: ENV - at its maximum: 10.0");
         jr_page = 2;
         for (k = 0; k < 8u && !(jr_knob(k) && jr_knob(k)->param == YEI_K_DLYTYPE); k++)
@@ -1750,11 +1753,11 @@ int main(int argc, char **argv)
         jr_page = 0;
         TSEL->p[P_E1] = 2 * 4 + 1;                      /* (TRI +12) */
         for (i = 0; i < 5; i++)
-            jr_turn(0, -1);
+            jr_turn(4, -1);
         for (i = 0; i < 4; i++) {
-            jr_kshow(0, n, v);
+            jr_kshow(4, n, v);
             ok &= !strcmp(n, "OSC 2 WAVE") && !strcmp(v, W[i]) && TSEL->p[P_E1] == 2 * 4 + i;
-            jr_turn(0, 1);
+            jr_turn(4, 1);
         }
         ok &= TSEL->p[P_E1] == 2 * 4 + 3;               /* (the last: it stays) */
         ycheck(ok, "Yei 0.3: J-MINI K1 OSC 2 WAVE: SAW TRI SQR PLS, the interval (+12) kept");
@@ -1872,7 +1875,7 @@ int main(int argc, char **argv)
     }
     {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-FISA TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
-        static const uint32_t NG[5] = {5, 3, 3, 5, 3};   /* (J-MINI's, J-PRO's and J-C80's FX K1 INSERT, the preset's; no TUNE on the first two: 0.6.4) */
+        static const uint32_t NG[5] = {4, 3, 3, 5, 3};   /* (J-MINI's, J-PRO's and J-C80's FX K1 INSERT, the preset's; no TUNE on the first two: 0.6.4) */
         uint32_t y, pg, k, n;
         int ok = 1;
         for (y = 0; y < 5u; y++) {

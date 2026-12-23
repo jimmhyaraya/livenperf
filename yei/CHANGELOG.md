@@ -1,7 +1,7 @@
 # Changelog
 
 ## Next (in development)
-- Round knobs, four over four with the value inside and the sections' names, on every synth's knob pages (J-PRO had them): J-106, J-MINI, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7 and J-OBX. The knobs and their order are the same.
+- Round knobs, four over four with the value inside and the sections' names, on every synth's knob pages (J-PRO had them): J-106, J-MINI, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7 and J-OBX. Their knobs are now in the order of each original's panel, left to right (UX's table); J-B3 and J-FISA open on BARS and VOICES; J-106's INSERT is the FX page's first knob, as on the others (VOLUME stays on the FX faders). No value or sound changes.
 - QA's review of the round knobs: EDITED and J-FAV show on the thin band, left of the number (they were gone from the round knobs' and the PADS pages); a delay TYPE of ANALOG reads ANLG where only four letters fit; the round knobs draw with fewer square roots, the same picture.
 - J-PRO's knob pages are eight round knobs, four over four (JJ): each with its value inside, its whole name under it and its section's name over it; the knob moved last is filled in the synth's colour. The band and the footer are the thin ones of the PADS page. MOD's LFO FREQ and GLIDE move to knobs 3 and 4 (the top row). The other synths keep their bars for now.
 - J-PRO's knob pages: the sections' names over the bars, a line under each, as over the pads (MOD: POLY-MOD, LFO, GLIDE; OSC: OSC A, OSC B, MIXER; FILTER: FILTER, FILTER ENV), and which page of pads is up (PADS 1 / PADS 2) in the footer. The pads' line says SEQ WHEEL where SEQ is the wheel.
