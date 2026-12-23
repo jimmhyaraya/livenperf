@@ -370,7 +370,7 @@ static const preset_t POLYMOD_PRESETS[] = {
     /* name, {WAVA, WAVB, TUNB, MIXB, PMOD, ROUT, CUT, RES}, {A D S R}, fenv, mono (LIVEnPERF's 0..11, as they were;
      * their glide and transpose: POLYMOD_X; 0.6.4: all retuned for the new laws, the envelope times a little longer
      * for the volume's, FILTER ENV half, RES for the same feedback) */
-    {"Sync Sweep", {2, 0, 7, 0, 70, 0, 84, 24}, {0, 96, 94, 36}, 10, 1, FX(0, 10, 24, 24)},                  /* P11 */
+    {"Sync Sweep", {2, 0, 7, 0, 70, 0, 100, 24}, {0, 96, 94, 36}, 10, 1, FX(0, 10, 24, 24)},                  /* P11 */
     {"Poly Brass", {0, 0, 7, 70, 0, 0, 52, 20}, {18, 86, 103, 46}, 22, 0, FX(0, 20, 12, 30)},
     {"Bell Mod", {1, 1, 19, 60, 44, 3, 80, 16}, {0, 78, 64, 68}, 6, 0, FX(0, 20, 30, 50)},
     {"Warm Poly", {0, 3, 12, 0, 18, 3, 60, 14}, {56, 94, 112, 87}, 8, 0, FX(0, 40, 20, 60)},
@@ -428,7 +428,8 @@ static const yei_px_t POLYMOD_X[NELEM(POLYMOD_PRESETS)] = {
 };
 /* (0.6.4) .. and its filter envelope, POLY MOD's (PM_FATK DEC SUS REL), and KEY TRACK (PM_TRK) */
 static const uint8_t POLYMOD_FE[NELEM(POLYMOD_PRESETS)][5] = {
-    {0, 106, 30, 60, 0},       /* SYNC SWEEP */
+    {0, 102, 30, 60, 2},       /* SYNC SWEEP: as two sync sounds of the original, measured (A from +2.0 octaves over B
+                                * down to +0.5 in 0.8 s; the cutoff follows the key, ~18 times the note) */
     {50, 92, 86, 50, 0},       /* POLY BRASS */
     {0, 86, 40, 74, 2},        /* BELL MOD */
     {66, 98, 100, 86, 0},      /* WARM POLY */

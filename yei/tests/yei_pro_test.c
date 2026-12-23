@@ -402,6 +402,7 @@ static void route(void)
 {
     uint32_t pi, k, at = 0;
     double w = 0, a;
+    route_1(0, 0);                      /* (not counted: preset 0 glides, and its first note came from the last test's) */
     for (pi = 0; pi < 24u; pi++)
         for (k = 0; k < 12u; k++) {
             a = route_1(pi, k);
