@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Yei Edition 0.6.6 quick start: writes ../index.html (EN) and ../es/index.html (ES).
+"""Yei Edition 0.6.7 quick start: writes ../index.html (EN) and ../es/index.html (ES).
 
 The SMK-37 drawing is LIVEnPERF's own quick-start drawing (docs/quick-start, smk-body.svgpart: body, wheels, screen,
 knobs, faders, buttons, keys) with the Yei splash on the screen and Yei's numbered markers.
-Content from the 0.6.6 README, release notes and CHANGELOG. Each synth's pages, pads and SEQ come from
+Content from the 0.6.7 README, release notes and CHANGELOG. Each synth's pages, pads and SEQ come from
 ../../cheat/src/syn_data.py (shared with the control sheets).
 Run: python3 build.py ; then the PDFs: node build-pdf.cjs (see that file).
 """
@@ -134,7 +134,7 @@ L['en'] = dict(
     top=('<a class="on" href="./">English</a><a href="es/">Español</a><a href="quick-start-yei-en.pdf">PDF (B/W print)</a>'
          '<a href="../manual/">Manual</a><a href="../cheat/">Control sheets</a><a href="../">Yei Edition</a>'),
     img='img/', h1='LIVEnPERF Yei Edition · Quick start',
-    sub='Eleven synths in one firmware for the M-VAVE SMK-37 Pro and Elite (only these two keyboards). Version 0.6.6, a beta: measured on a real SMK-37 Elite (every preset with eight-note chords, no note lost, at most 73 % of the processor); not yet tried on an SMK-37 Pro.',
+    sub='Eleven synths in one firmware for the M-VAVE SMK-37 Pro and Elite (only these two keyboards). Version 0.6.7, a beta. 0.6.6 was measured on a real SMK-37 Elite (every preset with eight-note chords, no note lost, at most 73 % of the processor); not yet tried on an SMK-37 Pro.',
     what='What it is',
     what_p='The Yei Edition turns the keyboard into eleven synths. Switch it on and play: there is nothing to program first. '
            'Each synth has its own list of presets, 600 in all.',
@@ -217,7 +217,7 @@ L['en'] = dict(
     mod_all='Mod wheel: vibrato on every synth but J-BEAT. Pitch wheel: MENU → VELO → BEND, 1–12 semitones per synth (J-BEAT does not bend).',
     velo_off='factory: OFF (same level); pad 3 TOUCH turns it on', velo_hard='factory: HARD, MIN %d',
     fad_all='F1–F4: ATTACK, DECAY, SUSTAIN, RELEASE. FADER BANK: ENV ↔ FX (VOLUME, REV LEVEL, DLY LEVEL, CHORUS; J-BEAT: DRIVE). Velocity per synth: MENU → VELO: CURVE (OFF, EXTRA SOFT, SOFT, LINEAR, S, HARD, EXTRA HARD), MIN, MAX.',
-    foot='LIVEnPERF Yei Edition is unofficial firmware, free (GPL-3.0-only) and without warranty. Beta 0.6.6. M-VAVE and SMK-37 are trademarks of their owners. Built on Jr-106 (FLM Firmware Lab), on Felucca (Leo Kuroshita) and its SMK-37 port (genkigenki).',
+    foot='LIVEnPERF Yei Edition is unofficial firmware, free (GPL-3.0-only) and without warranty. Beta 0.6.7. M-VAVE and SMK-37 are trademarks of their owners. Built on Jr-106 (FLM Firmware Lab), on Felucca (Leo Kuroshita) and its SMK-37 port (genkigenki).',
 )
 
 L['es'] = dict(
@@ -225,7 +225,7 @@ L['es'] = dict(
     top=('<a href="../">English</a><a class="on" href="./">Español</a><a href="../quick-start-yei-es.pdf">PDF (impresión B/N)</a>'
          '<a href="../../manual/es/">Manual</a><a href="../../cheat/">Láminas de controles</a><a href="../../?lang=es">Yei Edition</a>'),
     img='../img/', h1='LIVEnPERF Yei Edition · Guía rápida',
-    sub='Once sintetizadores en un firmware para el M-VAVE SMK-37 Pro y Elite. Versión 0.6.6, beta: medida en un SMK-37 Elite real (todos los presets con acordes de ocho notas, ninguna nota perdida, a lo más 73 % del procesador); todavía no se ha probado en un SMK-37 Pro.',
+    sub='Once sintetizadores en un firmware para el M-VAVE SMK-37 Pro y Elite. Versión 0.6.7, beta. La 0.6.6 se midió en un SMK-37 Elite real (todos los presets con acordes de ocho notas, ninguna nota perdida, a lo más 73 % del procesador); todavía no se ha probado en un SMK-37 Pro.',
     what='Qué es',
     what_p='La Yei Edition convierte el teclado en once sintetizadores. Lo enciendes y tocas: no hay nada que programar antes. '
            'Cada sinte tiene su propia lista de presets, 600 en total.',
@@ -308,7 +308,7 @@ L['es'] = dict(
     mod_all='Rueda de modulación: vibrato en todos los sintes menos J-BEAT. Rueda de pitch: MENU → VELO → BEND, 1–12 semitonos por sinte (J-BEAT no se dobla).',
     velo_off='de fábrica: OFF (mismo nivel); el pad 3 TOUCH la activa', velo_hard='de fábrica: HARD, MIN %d',
     fad_all='F1–F4: ATTACK, DECAY, SUSTAIN, RELEASE. FADER BANK: ENV ↔ FX (VOLUME, REV LEVEL, DLY LEVEL, CHORUS; J-BEAT: DRIVE). Velocity por sinte: MENU → VELO: CURVE (OFF, EXTRA SOFT, SOFT, LINEAR, S, HARD, EXTRA HARD), MIN, MAX.',
-    foot='LIVEnPERF Yei Edition es un firmware no oficial, gratuito (GPL-3.0-only) y sin garantía. Beta 0.6.6. M-VAVE y SMK-37 son marcas de sus dueños. Hecho sobre Jr-106 (FLM Firmware Lab) y Felucca (Leo Kuroshita; port al SMK-37 de genkigenki).',
+    foot='LIVEnPERF Yei Edition es un firmware no oficial, gratuito (GPL-3.0-only) y sin garantía. Beta 0.6.7. M-VAVE y SMK-37 son marcas de sus dueños. Hecho sobre Jr-106 (FLM Firmware Lab) y Felucca (Leo Kuroshita; port al SMK-37 de genkigenki).',
 )
 
 PRESETS = {'J-106': '1–256', 'J-8': '1–64', 'J-DX7': '1–64', 'J-OBX': '1–48'}

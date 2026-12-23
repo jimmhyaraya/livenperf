@@ -1,5 +1,5 @@
 # Per-synth data for the manual's panel guide, the quick start and the control sheets.
-# Source: README-yei.md 0.6.6 ("The knobs and pads of each synth"). A knob is name or (name, en, es); '*' = global (G).
+# Source: README-yei.md 0.6.7 ("The knobs and pads of each synth"). A knob is name or (name, en, es); '*' = global (G).
 FX_V = ['VOLUME*', 'REV TYPE*', 'REV LEVEL', 'DLY TYPE*', 'DLY TIME*', 'DLY LEVEL', 'DRIVE', 'LEVEL']
 FX_I = ['INSERT', 'REV TYPE*', 'REV LEVEL', 'DLY TYPE*', 'DLY TIME*', 'DLY LEVEL', 'DRIVE', 'LEVEL']
 

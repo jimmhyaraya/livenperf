@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds docs/yei/cheat/index.html: one landscape control sheet per Yei synth, EN + ES in one file.
-Version 0.6.6. The synth data (knob pages, pads, SEQ) is syn_data.py, written from the 0.6.6 README
+Version 0.6.7. The synth data (knob pages, pads, SEQ) is syn_data.py, written from the 0.6.7 README
 ("The knobs and pads of each synth"); the manual and the quick start use the same data.
 Screens: docs/yei/manual/img (captures of the final build, v066-cebc1f7f): each synth's first knob page.
 The SMK-37 drawing is the one in docs/quick-start/index.html (its base geometry is read from there).
@@ -13,7 +13,7 @@ OUT = os.path.join(DOCS, 'yei', 'cheat', 'index.html')
 sys.path.insert(0, HERE)
 from syn_data import SYN as DATA, FX_V
 
-VERSION = '0.6.6'
+VERSION = '0.6.7'
 qs = open(os.path.join(DOCS, 'quick-start', 'index.html'), encoding='utf-8').read()
 svgs = re.findall(r'<svg[^>]*viewBox="-12 -12 1064 408".*?</svg>', qs, re.S)
 base = svgs[0]
@@ -369,7 +369,7 @@ page = f'''<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Yei Edition · control sheets</title>
-<meta name="description" content="One printable control sheet per synth of LIVEnPERF Yei Edition for the M-VAVE SMK-37 Pro and Elite: J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7 and J-OBX. Beta 0.6.6.">
+<meta name="description" content="One printable control sheet per synth of LIVEnPERF Yei Edition for the M-VAVE SMK-37 Pro and Elite: J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7 and J-OBX. Beta 0.6.7.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=IBM+Plex+Sans:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
 <!-- Version 0.6.6 (beta). Built from the 0.6.6 README (the knobs and pads of each synth) by cheat/src/build.py. Print: A4 landscape, background graphics on. -->

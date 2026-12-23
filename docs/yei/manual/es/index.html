@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Yei Edition · Manual de uso</title>
-<meta name="description" content="Manual de uso de LIVEnPERF Yei Edition 0.6.6, un firmware con once sintetizadores para el M-VAVE SMK-37 Pro y Elite (beta).">
+<meta name="description" content="Manual de uso de LIVEnPERF Yei Edition 0.6.7, un firmware con once sintetizadores para el M-VAVE SMK-37 Pro y Elite (beta).">
 <link rel="alternate" hreflang="en" href="../">
 <style>
 :root{--bg:#0d0a08;--ink:#f6ead8;--dim:#bfae98;--amber:#ffb54a;--line:#3a2e24;--card:#17120e}
@@ -60,9 +60,9 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </div>
 
 <!-- 0.6.6: manual actualizado para el firmware 0.6.6 desde README-yei.md, notes-0.6.6-en.md y CHANGELOG-yei.md; aún sin revisar. Todas las capturas de pantalla son de la versión final (v066-cebc1f7f). YEI-CAPTURE marca una pantalla que espera una captura de la versión final; YEI-CHECK marca un detalle que las tres fuentes no confirman. -->
-<h1>LIVEnPERF Yei Edition<small>Manual de uso · firmware para el M-VAVE SMK-37 Pro y Elite · versión 0.6.6 (beta)</small></h1>
+<h1>LIVEnPERF Yei Edition<small>Manual de uso · firmware para el M-VAVE SMK-37 Pro y Elite · versión 0.6.7 (beta)</small></h1>
 
-<div class="beta"><b>Beta.</b> La versión 0.6.6 fue medida en un SMK-37 Elite real: todos los presets tocados con acordes de ocho notas, ninguna nota perdida, a lo más 73&nbsp;% del procesador. <b>Todavía no se ha probado en un SMK-37 Pro</b>, y la actualización desde 0.3 no se ha probado en un teclado. Instálala bajo tu propia responsabilidad, guarda un respaldo y <b>prueba tus sonidos antes de tocar en vivo</b>.</div>
+<div class="beta"><b>Beta.</b> La 0.6.7 es la 0.6.6 con un arreglo (J-106: ya no queda un soplido leve detrás de un sonido con CHORUS). La versión 0.6.6 fue medida en un SMK-37 Elite real: todos los presets tocados con acordes de ocho notas, ninguna nota perdida, a lo más 73&nbsp;% del procesador. La 0.6.7 se revisó en computador y todavía no en un SMK-37. <b>Todavía no se ha probado en un SMK-37 Pro</b>, y la actualización desde 0.3 no se ha probado en un teclado. Instálala bajo tu propia responsabilidad, guarda un respaldo y <b>prueba tus sonidos antes de tocar en vivo</b>.</div>
 
 <div class="box">
 <h3>Las tres cosas que hay que recordar</h3>
@@ -1126,7 +1126,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>Toca <kbd>PATCH</kbd>. Toca: ahora el nivel sigue tu toque tal cual, de MIN a MAX.</li>
 </ol>
 <p>Abajo, cada pestaña con sus filas.</p>
-<p class="note" id="m-display"><b>MENU no tiene pestaña DISPLAY.</b> SCREEN OFF y LEDS quedan como estaban en 0.3 y 0.6.6 no puede cambiarlos: si vienes de 0.3, pon SCREEN OFF en NEVER antes de actualizar (ve <a href="#from03">si vienes de 0.3</a>).</p>
+<p class="note" id="m-display"><b>MENU no tiene pestaña DISPLAY.</b> SCREEN OFF y LEDS quedan como estaban en 0.3 y 0.6.7 no puede cambiarlos: si vienes de 0.3, pon SCREEN OFF en NEVER antes de actualizar (ve <a href="#from03">si vienes de 0.3</a>).</p>
 
 <h3 id="m-control">CONTROL</h3>
 <div class="wrap"><table>
@@ -1255,10 +1255,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3>Antes de instalar</h3>
 <ul>
 <li>Actualiza el teclado al firmware de fábrica de M-VAVE <b>V016</b> con el actualizador de M-VAVE (M-UPGRADE). Guarda ese paquete V016: es tu camino de vuelta.</li>
-<li>Usa el paquete de tu modelo: <code>livenperf-yei-smk37-pro-0.6.6.fwsc</code> en un Pro, <code>livenperf-yei-smk37-elite-0.6.6.fwsc</code> en un Elite. Cada uno lleva el nombre de tu modelo, así que el instalador solo acepta el paquete hecho para el modelo conectado.</li>
+<li>Usa el paquete de tu modelo: <code>livenperf-yei-smk37-pro-0.6.7.fwsc</code> en un Pro, <code>livenperf-yei-smk37-elite-0.6.7.fwsc</code> en un Elite. Cada uno lleva el nombre de tu modelo, así que el instalador solo acepta el paquete hecho para el modelo conectado.</li>
 <li>Respalda primero la memoria flash del teclado. Si ya usas la Yei Edition, respalda también tus sonidos en el <a href="../../editor/">editor web</a>.</li>
 <li>Mantén el cable USB conectado (directo, sin hub) hasta que el teclado se reinicie. Si se corta una actualización desde 0.2 o posterior, vuelve a encender el teclado: regresa al modo de actualización y el instalador puede terminar.</li>
-<li><b>Si vienes de 0.3:</b> antes de actualizar, pon SCREEN OFF en NEVER (MENU → DISPLAY de 0.3) y deja LEDS a tu gusto. 0.6.6 conserva los dos y no tiene cómo cambiarlos (ve <a href="#from03">si vienes de 0.3</a>).</li>
+<li><b>Si vienes de 0.3:</b> antes de actualizar, pon SCREEN OFF en NEVER (MENU → DISPLAY de 0.3) y deja LEDS a tu gusto. 0.6.7 conserva los dos y no tiene cómo cambiarlos (ve <a href="#from03">si vienes de 0.3</a>).</li>
 <li>Si vienes del firmware de fábrica o de otro, el primer inicio borra los ajustes y sonidos que ese firmware guardaba (OLD DATA CLEARED).</li>
 </ul>
 <h3>Instalar</h3>
@@ -1269,7 +1269,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3>Modo de actualización</h3>
 <p>Mantén <kbd>OCT−</kbd> y <kbd>OCT+</kbd> juntos 5 s: el teclado queda esperando una actualización. Suelta antes del final para cancelar. Úsalo solo cuando un instalador te lo pida. A los 2 s la pantalla empieza una cuenta regresiva; a los 5 s el teclado entra en modo de actualización. Si sueltas antes, la pantalla dice <b>UPDATE CANCELLED</b> y no cambia nada.</p>
 <h3 id="from03">Si vienes de 0.3</h3>
-<p>0.6.6 es la primera versión pública desde 0.3. <b>Lo que guardaste se mantiene</b>: tus presets editados, tus sonidos USER (ahora J-FAV), el orden de presets que fijaste en el editor web y tus ajustes de velocity se leen todos en 0.6.6. Esto se revisó en un computador con una memoria escrita por 0.3. La actualización desde 0.3 no se ha probado en un teclado, así que <b>haz primero un respaldo en el editor web</b>.</p>
+<p>0.6.6 fue la primera versión pública desde 0.3. La 0.6.7 es la 0.6.6 con un arreglo (J-106: ya no queda un soplido leve detrás de un sonido con CHORUS). <b>Lo que guardaste se mantiene</b>: tus presets editados, tus sonidos USER (ahora J-FAV), el orden de presets que fijaste en el editor web y tus ajustes de velocity se leen todos en 0.6.7. Esto se revisó en un computador con una memoria escrita por 0.3. La actualización desde 0.3 no se ha probado en un teclado, así que <b>haz primero un respaldo en el editor web</b>.</p>
 <p>Lo que vas a notar:</p>
 <ul>
 <li><b>Seis sintes más</b>: J-CZ1, J-B3, J-BEAT, J-8, J-DX7 y J-OBX. USER ahora se llama J-FAV.</li>
@@ -1280,7 +1280,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><b>Un sonido guardado con GLIDE se desliza más lento.</b></li>
 <li><b>Un sonido que guardaste conserva su carácter anterior.</b> Para tener la versión nueva de un preset, mantén <kbd>SEQ REC</kbd> 2 s (BACK TO FACTORY): borra tu versión de ese preset.</li>
 <li><b>Algunos números de preset cambian.</b> INIT ahora es el último de J-MINI y de J-PRO, así que lo que era J-MINI 5–24 ahora es 4–23, y J-PRO 6–24 ahora es 5–23, también para Program Change. Tus versiones se quedan con sus sonidos.</li>
-<li><b>MENU ya no tiene la pestaña DISPLAY.</b> SCREEN OFF y LEDS quedan como los dejaste en 0.3, y 0.6.6 no puede cambiarlos. <b>Antes de actualizar, en 0.3, pon SCREEN OFF en NEVER</b> y deja LEDS a tu gusto. Los colores, STYLE, LARGE y ANIM son fijos; CLICK y COUNT-IN están apagados.</li>
+<li><b>MENU ya no tiene la pestaña DISPLAY.</b> SCREEN OFF y LEDS quedan como los dejaste en 0.3, y 0.6.7 no puede cambiarlos. <b>Antes de actualizar, en 0.3, pon SCREEN OFF en NEVER</b> y deja LEDS a tu gusto. Los colores, STYLE, LARGE y ANIM son fijos; CLICK y COUNT-IN están apagados.</li>
 <li><b>MENU es más corto.</b> Solo tiene lo que usa un sinte. El teclado siempre vuelve al sonido que estabas tocando. MIDI CHANNEL es el único canal que escucha el sinte.</li>
 </ul>
 <p><b>Volver a 0.3</b>: haz primero un respaldo en el editor web. 0.3 no conoce los seis sintes nuevos, y guardar ahí puede hacerte perder tus versiones de ellos. Guardar ahí también devuelve EXTRA SOFT y EXTRA HARD a la curva de fábrica.</p>
@@ -1293,7 +1293,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Esto todavía no se ha probado con la Yei Edition.</p>
 <h3 id="limits">Límites conocidos</h3>
 <ul>
-<li>Beta: medida en un SMK-37 Elite real: todos los presets tocados con acordes de ocho notas, ninguna nota perdida, a lo más 73&nbsp;% del procesador. Todavía no se ha probado en un SMK-37 Pro. La actualización desde 0.3 no se ha probado en un teclado.</li>
+<li>0.6.7: J-106 con CHORUS ya no deja un soplido leve detrás del sonido. Nada más cambia respecto de la 0.6.6.</li>
+<li>Beta: la 0.6.6 se midió en un SMK-37 Elite real: todos los presets tocados con acordes de ocho notas, ninguna nota perdida, a lo más 73&nbsp;% del procesador. Todavía no se ha probado en un SMK-37 Pro. La actualización desde 0.3 no se ha probado en un teclado.</li>
 <li>J-B3 y J-DX7 pueden dar un tic leve en dos casos: el Organ Bass de J-B3 al volver a una nota sostenida, y el FEEDBACK de J-DX7 movido de un extremo al otro de una vez.</li>
 <li>J-MINI en POLY puede llegar al limitador con un acorde fuerte: baja su LEVEL.</li>
 <li>Hasta 128 presets editados y 32 favoritos.</li>
@@ -1308,7 +1309,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <dt><b>Estoy atrapado en una página y no sé cómo volver.</b></dt>
 <dd>Suelta todos los botones y toca <kbd>PATCH</kbd>. Ve <a href="#lost">Si te pierdes</a>.</dd>
 <dt><b>La pantalla se apaga después de un rato y no encuentro el ajuste.</b></dt>
-<dd>Es SCREEN OFF, que quedó como estaba en 0.3. MENU ya no tiene la pestaña DISPLAY, así que 0.6.6 no puede cambiarlo. Cualquier control del panel enciende la pantalla de nuevo (MENU → MIDI → SCREEN WAKE decide si las notas MIDI también). Ve <a href="#from03">si vienes de 0.3</a>.</dd>
+<dd>Es SCREEN OFF, que quedó como estaba en 0.3. MENU ya no tiene la pestaña DISPLAY, así que 0.6.7 no puede cambiarlo. Cualquier control del panel enciende la pantalla de nuevo (MENU → MIDI → SCREEN WAKE decide si las notas MIDI también). Ve <a href="#from03">si vienes de 0.3</a>.</dd>
 <dt><b>¿Cómo cambio de sinte? El pad 16 ya no lo hace.</b></dt>
 <dd><kbd>SEQ REC</kbd> pasa al sinte siguiente y <kbd>SEQ PLAY</kbd> al anterior. El pad 16 ahora es TAP (tempo).</dd>
 <dt><b>¿Cómo cambio la página de perillas? El pad 1 ya no lo hace.</b></dt>
@@ -1437,7 +1438,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Código fuente: <a href="https://github.com/jimmhyaraya/livenperf-yei">github.com/jimmhyaraya/livenperf-yei</a>.</p>
 <p class="note">Roland, Juno, Moog, Minimoog, Sequential, Prophet, Yamaha, CS-80 y Farfisa son marcas de sus dueños, usadas solo para describir qué inspiró cada sinte, igual que cualquier otro nombre de fabricante en estos documentos. LIVEnPERF Yei Edition no está afiliada a ellas, ni a M-VAVE.</p>
 
-<footer>LIVEnPERF Yei Edition · manual de uso · 0.6.6 beta · <a href="../" hreflang="en" lang="en">English</a> · <a href="../../?lang=es">Yei Edition</a></footer>
+<footer>LIVEnPERF Yei Edition · manual de uso · 0.6.7 beta · <a href="../" hreflang="en" lang="en">English</a> · <a href="../../?lang=es">Yei Edition</a></footer>
 </main>
 </body>
 </html>

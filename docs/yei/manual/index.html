@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Yei Edition · User manual</title>
-<meta name="description" content="User manual of LIVEnPERF Yei Edition 0.6.6, a firmware with eleven synths for the M-VAVE SMK-37 Pro and Elite (beta).">
+<meta name="description" content="User manual of LIVEnPERF Yei Edition 0.6.7, a firmware with eleven synths for the M-VAVE SMK-37 Pro and Elite (beta).">
 <link rel="alternate" hreflang="es" href="es/">
 <style>
 :root{--bg:#0d0a08;--ink:#f6ead8;--dim:#bfae98;--amber:#ffb54a;--line:#3a2e24;--card:#17120e}
@@ -60,9 +60,9 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </div>
 
 <!-- 0.6.6: manual updated for firmware 0.6.6 from README-yei.md, notes-0.6.6-en.md and CHANGELOG-yei.md; not yet reviewed. Every screenshot is from the captures of the final build (v066-cebc1f7f). YEI-CAPTURE marks a screen that waits for a capture of the final build; YEI-CHECK marks a detail the three sources do not confirm. -->
-<h1>LIVEnPERF Yei Edition<small>User manual · firmware for the M-VAVE SMK-37 Pro and Elite · version 0.6.6 (beta)</small></h1>
+<h1>LIVEnPERF Yei Edition<small>User manual · firmware for the M-VAVE SMK-37 Pro and Elite · version 0.6.7 (beta)</small></h1>
 
-<div class="beta"><b>Beta.</b> Version 0.6.6 was measured on a real SMK-37 Elite: every preset played with eight-note chords, no note lost, at most 73&nbsp;% of the processor. It is <b>not yet tried on an SMK-37 Pro</b>, and updating from 0.3 has not been tried on a keyboard. Install it at your own risk, keep a backup, and <b>test your sounds before you play live</b>.</div>
+<div class="beta"><b>Beta.</b> 0.6.7 is 0.6.6 with one fix (J-106: no faint hiss behind a sound with CHORUS). Version 0.6.6 was measured on a real SMK-37 Elite: every preset played with eight-note chords, no note lost, at most 73&nbsp;% of the processor. 0.6.7 has been checked on a computer and not yet on an SMK-37. It is <b>not yet tried on an SMK-37 Pro</b>, and updating from 0.3 has not been tried on a keyboard. Install it at your own risk, keep a backup, and <b>test your sounds before you play live</b>.</div>
 
 <div class="box">
 <h3>The three things to remember</h3>
@@ -1126,7 +1126,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li>Tap <kbd>PATCH</kbd>. Play: the level now follows your touch as it is, from MIN to MAX.</li>
 </ol>
 <p>Below, each tab with its rows.</p>
-<p class="note" id="m-display"><b>MENU has no DISPLAY tab.</b> SCREEN OFF and LEDS stay as they were set in 0.3 and 0.6.6 cannot change them: coming from 0.3, set SCREEN OFF to NEVER before you update (see <a href="#from03">coming from 0.3</a>).</p>
+<p class="note" id="m-display"><b>MENU has no DISPLAY tab.</b> SCREEN OFF and LEDS stay as they were set in 0.3 and 0.6.7 cannot change them: coming from 0.3, set SCREEN OFF to NEVER before you update (see <a href="#from03">coming from 0.3</a>).</p>
 
 <h3 id="m-control">CONTROL</h3>
 <div class="wrap"><table>
@@ -1255,10 +1255,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3>Before you install</h3>
 <ul>
 <li>Update the keyboard to M-VAVE's stock firmware <b>V016</b> with M-VAVE's updater (M-UPGRADE). Keep that V016 package: it is your way back.</li>
-<li>Use the package for your model: <code>livenperf-yei-smk37-pro-0.6.6.fwsc</code> on a Pro, <code>livenperf-yei-smk37-elite-0.6.6.fwsc</code> on an Elite. Each one carries your model's name, so the installer only takes the package made for the connected model.</li>
+<li>Use the package for your model: <code>livenperf-yei-smk37-pro-0.6.7.fwsc</code> on a Pro, <code>livenperf-yei-smk37-elite-0.6.7.fwsc</code> on an Elite. Each one carries your model's name, so the installer only takes the package made for the connected model.</li>
 <li>Back up the keyboard's flash first. If you already use the Yei Edition, also back up your sounds in the <a href="../editor/">web editor</a>.</li>
 <li>Keep the USB cable connected (directly, without a hub) until the keyboard restarts. If an update from 0.2 or later is cut, power the keyboard on again: it returns to update mode and the installer can finish.</li>
-<li><b>Coming from 0.3:</b> before you update, set SCREEN OFF to NEVER (MENU → DISPLAY in 0.3) and LEDS as you like them. 0.6.6 keeps both and has no way to change them (see <a href="#from03">coming from 0.3</a>).</li>
+<li><b>Coming from 0.3:</b> before you update, set SCREEN OFF to NEVER (MENU → DISPLAY in 0.3) and LEDS as you like them. 0.6.7 keeps both and has no way to change them (see <a href="#from03">coming from 0.3</a>).</li>
 <li>Coming from the stock firmware or another one, the first start clears the settings and sounds that firmware kept (OLD DATA CLEARED).</li>
 </ul>
 <h3>Install</h3>
@@ -1269,7 +1269,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3>Update mode</h3>
 <p>Hold <kbd>OCT−</kbd> and <kbd>OCT+</kbd> together for 5 s: the keyboard waits for an update. Let go before the end to cancel. Use it only when an installer asks for it. After 2 s the screen counts down; at 5 s the keyboard goes into update mode. If you let go before that, the screen says <b>UPDATE CANCELLED</b> and nothing changes.</p>
 <h3 id="from03">Coming from 0.3</h3>
-<p>0.6.6 is the first public version since 0.3. <b>What you saved stays</b>: your edited presets, your USER sounds (now J-FAV), the preset order you set in the web editor and your velocity settings are all read by 0.6.6. This was checked on a computer with a memory written by 0.3. Updating from 0.3 has not been tried on a keyboard, so <b>make a backup in the web editor first</b>.</p>
+<p>0.6.6 was the first public version since 0.3, and 0.6.7 is 0.6.6 with one fix (J-106: no faint hiss behind a sound with CHORUS). <b>What you saved stays</b>: your edited presets, your USER sounds (now J-FAV), the preset order you set in the web editor and your velocity settings are all read by 0.6.7. This was checked on a computer with a memory written by 0.3. Updating from 0.3 has not been tried on a keyboard, so <b>make a backup in the web editor first</b>.</p>
 <p>What you will notice:</p>
 <ul>
 <li><b>Six more synths</b>: J-CZ1, J-B3, J-BEAT, J-8, J-DX7 and J-OBX. USER is now called J-FAV.</li>
@@ -1280,7 +1280,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><b>A saved sound with GLIDE glides more slowly.</b></li>
 <li><b>A sound you saved keeps its older character.</b> For the new version of a preset, hold <kbd>SEQ REC</kbd> 2 s (BACK TO FACTORY): it deletes your version of that preset.</li>
 <li><b>Some preset numbers move.</b> INIT is now the last of J-MINI and J-PRO, so what was J-MINI 5–24 is now 4–23, and J-PRO 6–24 is now 5–23, also for Program Change. Your versions stay with their sounds.</li>
-<li><b>MENU has no DISPLAY tab any more.</b> SCREEN OFF and LEDS stay as you set them in 0.3, and 0.6.6 cannot change them. <b>Before you update, in 0.3, set SCREEN OFF to NEVER</b> and LEDS as you like them. The colours, STYLE, LARGE and ANIM are fixed; CLICK and COUNT-IN are off.</li>
+<li><b>MENU has no DISPLAY tab any more.</b> SCREEN OFF and LEDS stay as you set them in 0.3, and 0.6.7 cannot change them. <b>Before you update, in 0.3, set SCREEN OFF to NEVER</b> and LEDS as you like them. The colours, STYLE, LARGE and ANIM are fixed; CLICK and COUNT-IN are off.</li>
 <li><b>MENU is shorter.</b> It only has what a synth uses. The keyboard always comes back on the sound you were playing. MIDI CHANNEL is the one channel the synth listens to.</li>
 </ul>
 <p><b>Going back to 0.3</b>: make a backup in the web editor first. 0.3 does not know the six new synths, and saving there can lose your versions of them. Saving there also puts EXTRA SOFT and EXTRA HARD back to the factory curve.</p>
@@ -1293,7 +1293,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>This has not been tried yet with the Yei Edition.</p>
 <h3 id="limits">Known limits</h3>
 <ul>
-<li>Beta: measured on a real SMK-37 Elite: every preset played with eight-note chords, no note lost, at most 73&nbsp;% of the processor. Not yet tried on an SMK-37 Pro. Updating from 0.3 has not been tried on a keyboard.</li>
+<li>0.6.7: J-106 with CHORUS no longer leaves a faint hiss behind the sound. Nothing else changes from 0.6.6.</li>
+<li>Beta: 0.6.6 was measured on a real SMK-37 Elite: every preset played with eight-note chords, no note lost, at most 73&nbsp;% of the processor. Not yet tried on an SMK-37 Pro. Updating from 0.3 has not been tried on a keyboard.</li>
 <li>J-B3 and J-DX7 can give a faint tick in two cases: J-B3's Organ Bass going back to a held note, and J-DX7's FEEDBACK moved from end to end at once.</li>
 <li>J-MINI in POLY can reach the limiter with a loud chord: lower its LEVEL.</li>
 <li>Up to 128 edited presets and 32 favourites.</li>
@@ -1308,7 +1309,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <dt><b>I am stuck on a page and do not know how to get back.</b></dt>
 <dd>Let go of every button and tap <kbd>PATCH</kbd>. See <a href="#lost">If you get lost</a>.</dd>
 <dt><b>The screen goes dark after a while and I cannot find the setting.</b></dt>
-<dd>That is SCREEN OFF, which stayed as it was in 0.3. MENU has no DISPLAY tab any more, so 0.6.6 cannot change it. Any control on the panel lights the screen again (MENU → MIDI → SCREEN WAKE decides whether MIDI notes do too). See <a href="#from03">coming from 0.3</a>.</dd>
+<dd>That is SCREEN OFF, which stayed as it was in 0.3. MENU has no DISPLAY tab any more, so 0.6.7 cannot change it. Any control on the panel lights the screen again (MENU → MIDI → SCREEN WAKE decides whether MIDI notes do too). See <a href="#from03">coming from 0.3</a>.</dd>
 <dt><b>How do I change synth? Pad 16 does not do it any more.</b></dt>
 <dd><kbd>SEQ REC</kbd> goes to the next synth and <kbd>SEQ PLAY</kbd> to the one before. Pad 16 is now TAP (tempo).</dd>
 <dt><b>How do I change the knob page? Pad 1 does not do it any more.</b></dt>
@@ -1437,7 +1438,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Source code: <a href="https://github.com/jimmhyaraya/livenperf-yei">github.com/jimmhyaraya/livenperf-yei</a>.</p>
 <p class="note">Roland, Juno, Moog, Minimoog, Sequential, Prophet, Yamaha, CS-80 and Farfisa are trademarks of their owners, used only to describe what inspired each synth, as are any other makers' names in these documents. LIVEnPERF Yei Edition is not affiliated with them, nor with M-VAVE.</p>
 
-<footer>LIVEnPERF Yei Edition · user manual · 0.6.6 beta · <a href="es/" hreflang="es" lang="es">Español</a> · <a href="../?lang=en">Yei Edition</a></footer>
+<footer>LIVEnPERF Yei Edition · user manual · 0.6.7 beta · <a href="es/" hreflang="es" lang="es">Español</a> · <a href="../?lang=en">Yei Edition</a></footer>
 </main>
 </body>
 </html>
