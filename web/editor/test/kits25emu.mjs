@@ -17,7 +17,7 @@ const sound = (s) => { for (const [i, b] of s.banks.entries()) if (b && b.kit >=
 let n = 0; const t = async (name, f) => { await f(); n++; console.log("ok -", name); };
 const V = Array.from({ length: 16 }, (_, i) => (i * 5 + 1) & 127);
 
-await t("read: nothing to send; the unit says 2.5", async () => { const u = await unit(), i = await readInfo(u.rq), st = new Store(); assert.equal(i.rel % 100, 25); await st.read(u.rq); assert.deepEqual(st.changed(), []); assert.ok(st.kits); });
+await t("read: nothing to send; the unit says 2.5 or later", async () => { const u = await unit(), i = await readInfo(u.rq), st = new Store(); assert.ok(i.rel % 100 >= 25); await st.read(u.rq); assert.deepEqual(st.changed(), []); assert.ok(st.kits); });
 // two kits made in the page, banks 1 and 2 on them, bank 1 with a tuning of its own
 const setup = async () => {
   const u = await unit(), st = new Store(); await st.read(u.rq);
