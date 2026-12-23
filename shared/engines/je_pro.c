@@ -38,6 +38,11 @@
  *               PRO_FRQA 0 .. 48 A above the key, semitones
  *               PRO_PMDST 0: PRO_ROUT's routes; else POLY MOD as the original has it, bit 0 FREQ A, 1 PW A, 2 FILTER
  *               (bit 3 alone: none of them), bit 4 A, bit 5 B with no wave lit (not heard):
+ *               PRO_FRQA bit 6 (64; the semitones are its low six bits): B's KEYBOARD the other way from what a sound
+ *               of before has: B at middle C's pitch whatever the key; in LO FREQ (PRO_WAVB 3) B's rate follows the key,
+ *               an octave an octave from middle C (the host's switch: on = bit 6 in LO FREQ, bit 6 clear out of it)
+ *               LO FREQ's wave: PRO_WMORE's bits 1 .. 3, SAW, TRI, PLS, summed if more than one; none lit: the triangle
+ *               (what LO FREQ always was). With POLY MOD as the original has it, LO FREQ's B is in the mixer at PRO_MIXB
  *               PRO_PMOD is the filter envelope's amount and PRO_PMB oscillator B's, both to every destination lit
  * It gives pro_note_on, pro_fenv (engine_t.fenv: Q15), pro_amp (engine_t.amp) and pro_render. */
 #ifndef PRO_EXPK                        /* optional: the filter envelope's DECAY / RELEASE coefficient (Q16), the host's law */
@@ -323,18 +328,23 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     pro_coef_t q;
 #ifdef PRO_MORE
 #define PRO_PWBV(p) ((p)[PRO_PWB] ? (p)[PRO_PWB] - 64 : 0)   /* 1 .. 127 around 64; 0, what every store had: the middle */
-    uint32_t more = (uint32_t)p[PRO_WMORE], both = more & 1u, xb = low ? 0u : (more >> 1) & 7u & ~(wb == 0u ? 1u : wb == 1u ? 2u : 4u);
+    uint32_t more = (uint32_t)p[PRO_WMORE], both = more & 1u, lw = (more >> 1) & 7u;
+    /* B's wave: its own; in LO FREQ the ones lit (the triangle if none is, as LO FREQ always was), the first of them here
+     * and the others added as above */
+    uint32_t we = !low ? wb : !lw || lw & 2u ? 1u : lw & 1u ? 0u : 2u, xb = lw & ~(we == 0u ? 1u : we == 1u ? 2u : 4u);
     uint32_t wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256, -PRO_WMAX, PRO_WMAX) << 17), pa0, w0;
     int32_t acut = 127 - clamp(p[PRO_MIXA], 0, 127), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
     static uint32_t rng = 22222u;
     uint32_t pmn = (uint32_t)p[PRO_PMDST], pmd = pmn & 7u;   /* (pmn: POLY MOD as the original's, with no destination too) */
+    uint32_t kbd = (uint32_t)p[PRO_FRQA] & 64u, lmx = low && pmn;   /* (B's KEYBOARD the other way; LO FREQ's B in the mixer) */
     int32_t la = more & 96u && !(more & 32u) ? PRO_LFO16 : 0, lb = more & 96u && !(more & 64u) ? PRO_LFO16 : 0;
     int32_t ab = pmn ? clamp(p[PRO_PMB], 0, 127) : amt, ab0 = pmn ? ab : am0;
-    int32_t fa = clamp(p[PRO_FRQA], 0, 48) * 16;        /* A above the key, semitones (the original's FREQUENCY of A) */
+    int32_t fa = clamp(p[PRO_FRQA] & 63, 0, 48) * 16;        /* A above the key, semitones (the original's FREQUENCY of A) */
     uint32_t eA = pmn ? pmd & 1u : rt == PRO_R_EA || rt == PRO_R_ALL, bA = pmn ? pmd & 1u : rt == PRO_R_BA || rt == PRO_R_ALL;
     uint32_t ePW = pmn ? pmd >> 1 & 1u : rt == PRO_R_EPW, bPW = pmn ? pmd >> 1 & 1u : rt == PRO_R_BPW, eF = pmd >> 2 & 1u;
 #else
-    enum { both = 0, xb = 0, wbw = 1u << 31, eF = 0, la = 0, lb = 0, fa = 0 };
+    enum { both = 0, xb = 0, wbw = 1u << 31, eF = 0, la = 0, lb = 0, fa = 0, lmx = 0, kbd = 0 };
+    uint32_t we = wb;
     int32_t ab = amt, ab0 = am0;
     uint32_t eA = rt == PRO_R_EA || rt == PRO_R_ALL, bA = rt == PRO_R_BA || rt == PRO_R_ALL, ePW = rt == PRO_R_EPW, bPW = rt == PRO_R_BPW;
 #endif
@@ -342,6 +352,9 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 #ifdef PRO_MORE
     if (pmn)
         fp = eF && ab;
+    off = we == 0u || we == 2u ? 32768 : 0;
+    if (lmx)                                            /* LO FREQ: B is in the mixer all the same, at its level */
+        mixb = p[PRO_MIXB] * 258;
     if (pmn & 16u)                                      /* A with no wave lit: not heard */
         acut = 127;
     if (more & 16u)                                     /* B's width with A's: what moves A's (the LFO), on its own */
@@ -355,17 +368,23 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         am0 = amt, ab0 = ab, k0 = k, pw0 = pw;
     else {
         pw0 = pw + (PRO_S4_PW(v->s[4], p[PRO_PW]) - p[PRO_PW]) * 256;
-        if (!low && PRO_WAS(t, PRO_MIXB) != p[PRO_MIXB])
+        if ((!low || lmx) && PRO_WAS(t, PRO_MIXB) != p[PRO_MIXB])
             dmix = mixb, mixb = PRO_WAS(t, PRO_MIXB) * 258, dmix = (dmix - mixb) / (int32_t)n;
     }
 #ifdef PRO_MORE
     if (pmn & 32u)                                      /* B with no wave lit: not heard (it still bends) */
         mixb = 0, dmix = 0;
 #endif
-    if (low)
+    if (low) {
         ib = (uint32_t)(p[PRO_TUNB] * p[PRO_TUNB] / 4 + 1) * 24348u;   /* 0.25 .. 80 Hz */
-    else {
-        ib = pitch_inc((uint32_t)clamp(m->pitch16 + p[PRO_TUNB] * 16 + lb, 0, 2047));
+        if (kbd) {                                      /* KEYBOARD on: that at middle C, an octave an octave from it */
+            int32_t d = m->pitch16 - 60 * 16 + 192 * 8, o = d / 192 - 8;
+            uint64_t x = pro_exp(ib, (d % 192) * 512 / 3);
+            x = o < 0 ? x >> -o : x << o;
+            ib = x > 0x7FFFFFFFu ? 0x7FFFFFFFu : (uint32_t)x;
+        }
+    } else {
+        ib = pitch_inc((uint32_t)clamp((kbd ? 60 * 16 : m->pitch16) + p[PRO_TUNB] * 16 + lb, 0, 2047));   /* (KEYBOARD off: middle C's) */
         if (m->fine)
             ib += (uint32_t)((int32_t)(ib >> 12) * m->fine);
 #ifdef PRO_MORE
@@ -443,13 +462,13 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             mix[i + 1u] = 0;
     } else {
         uint32_t ph = pb;
-        if (wb == 0u) {
+        if (we == 0u) {
             for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
                 int32_t b = pro_saw(ph, ib);
                 mix[i + 1u] = mulq15(b, mixb) >> 1;
                 bb[i] = b + off;
             }
-        } else if (wb == 2u) {
+        } else if (we == 2u) {
             for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
                 int32_t b = (pro_saw(ph, ib) - pro_saw(ph + wbw, ib)) >> 1;
                 mix[i + 1u] = mulq15(b, mixb);
