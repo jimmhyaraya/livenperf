@@ -82,7 +82,7 @@ static const preset_t OBX_PRESETS[] = {
 };
 enum { OBX_NX = 12 };                 /* how many P_X it has */
 static const int8_t OBX_XPRE[NELEM(OBX_PRESETS)][OBX_NX] = {
-    /* SWEEP SYNC PW NOIS, LFO> SLOPE TRK DRIFT, the filter's ATK DEC SUS REL */
+    /* SWEEP SYNC PW NOIS, VCO SLOPE TRK DRIFT, the filter's ATK DEC SUS REL */
     {0, 0, 0, 0, 0, 0, 127, 60, 0, 76, 36, 56},   /* ARENA BRS */
     {0, 0, 0, 0, 0, 0, 127, 90, 70, 90, 76, 84},   /* POLY STRGS */
     {0, 0, 0, 0, 0, 0, 127, 45, 0, 63, 0, 46},   /* PICK BASS */
@@ -103,7 +103,7 @@ static const param_desc_t OBX_XEDIT[OBX_NX] = {
     {"SYNC", F_ENUM, 0, 1, 0, N_OBX_ON, 0},
     {"PW", F_PW, -64, 63, 0, 0, "\143"},                /* (50 + 0.78 a step, 4 .. 96 %: obx_pw) */
     {"NOIS", F_PCT, 0, 127, 0, 0, 0},
-    {"LFO>", F_ENUM, 0, 2, 0, N_OBX_LD, 0},
+    {"VCO", F_ENUM, 0, 2, 0, N_OBX_LD, 0},
     {"SLOPE", F_ENUM, 0, 1, 0, N_OBX_POLE, 0},
     {"TRK", F_PCT, 0, 127, 127, 0, 0},
     {"DRIFT", F_PCT, 0, 127, 45, 0, 0},

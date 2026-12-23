@@ -113,16 +113,24 @@ static const preset_t FISA_PRESETS[] = {
         {"DRV", F_PCT, 0, 127, 0, 0, 0}, \
         {"ROTR", F_ENUM, 0, 2, 1, N_DRW_ROTR, 0}, \
     }
+/* no filter and no SHAPE in an organ: ENV DEST's and LFO DEST's FLT, SHP have nothing to move (nor the pressure:
+ * lnp_smk.c lnp_at_dst) */
+static const param_desc_t *organ_cdesc(const track_t *t, uint32_t id)
+{
+    static const param_desc_t NO = {"--", F_INT, 0, 0, 0, 0, 0};
+    (void)t;
+    return id == P_ED_FLT || id == P_ED_SHP || id == P_LD_FLT || id == P_LD_SHP ? &NO : 0;
+}
 static const engine_t ENG_DRAWBAR = {
     "J-B3", {"BARS", "TONE"}, ORG_EDIT(N_DRW_REG, ORG_NREG_B3, 4),
     DRAWBAR_PRESETS, sizeof(DRAWBAR_PRESETS) / sizeof(DRAWBAR_PRESETS[0]), -1, organ_note_on, organ_render,
-    0xBC1F, {P_E0, P_E4, P_E6, P_E7}, 0, 0, 0, organ_block,
+    0xBC1F, {P_E0, P_E4, P_E6, P_E7}, 0, 0, 0, organ_block, .cdesc = organ_cdesc,
 };
 #if LNP_FISA
 static const engine_t ENG_FISA = {
     "J-FISA", {"TABS", "TONE"}, ORG_EDIT(&N_DRW_REG[16], 8u, 1),
     FISA_PRESETS, sizeof(FISA_PRESETS) / sizeof(FISA_PRESETS[0]), -1, organ_note_on, organ_render,
-    0xF980, {P_E0, P_E4, P_E6, P_E7}, 0, 0, 0, organ_block,
+    0xF980, {P_E0, P_E4, P_E6, P_E7}, 0, 0, 0, organ_block, .cdesc = organ_cdesc,
 };
 #endif
 _Static_assert(sizeof(DRAWBAR_PRESETS) / sizeof(DRAWBAR_PRESETS[0]) == ORG_FAC0 + ORG_NFAC + 5u, "J-B3's presets: 9..15 J-FISA's");

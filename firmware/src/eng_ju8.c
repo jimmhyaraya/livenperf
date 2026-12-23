@@ -44,9 +44,9 @@
 #define JU8_SHAPE(t, m, lfo) ((m)->shape - (((lfo) * (t)->p[P_LD_SHP]) >> 7))
 #include "../../shared/engines/je_j8.c"
 
-static const char *const N_JU8_SY[] = {"OFF", "SYNC", "LOW"}, *const N_JU8_PM[] = {"LFO", "MAN", "ENV"};
+static const char *const N_JU8_SY[] = {"OFF", "ON", "LOW"}, *const N_JU8_PM[] = {"LFO", "MAN", "ENV"};
 static const char *const N_JU8_SL[] = {"12DB", "24DB"}, *const N_JU8_ES[] = {"ENV2", "ENV1", "INV1", "2+INV"};
-static const char *const N_JU8_DE[] = {"BOTH", "1", "2"};
+static const char *const N_JU8_DE[] = {"1+2", "1", "2"};
 /* SYNC's LOW: TUN2 is VCO-2's rate, 0.25 .. 64 Hz (a sixth of an octave a step), written here as param_format shows it */
 static char ju8_hz[8];
 static const char *const N_JU8_HZ[] = {ju8_hz, 0};

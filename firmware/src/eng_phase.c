@@ -5,7 +5,7 @@
  * engine before it (a port of CrispyZebra's oscillator, Leo Kuroshita, up to 2.5.1) becomes. The EDIT pages are
  * that engine's */
 static const char *const N_PD_WAVE[] = {"SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"};
-static const char *const N_PD_WAVE2[] = {"-", "SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"};
+static const char *const N_PD_WAVE2[] = {"OFF", "SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"};
 static int32_t pd_x[NPART][2][CTL];   /* a scratch pair a part (eng_bbd.c; the parts render on both cores at once) */
 
 #define CZ_W1 P_E0                    /* EDIT 1 */
