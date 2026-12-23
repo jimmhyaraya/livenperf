@@ -7,7 +7,7 @@
  *   EDIT 1 CUT RES ENV MIX      EDIT 2 WAV1 WAV2 TUN2 FINE      EDIT 3 XMOD SYNC PW HPF      EDIT 4 PWM SLOPE TRK ESRC
  *   ENV FLT: ENV-1. ENV DEST: FLT is EDIT 1's ENV (engine_t.fltv), PIT bends the VCOs by ENV-1. LFO DEST: PIT the VCOs,
  *   VCO which of them (PIT of ENV DEST too), FLT the host's, AMP the VCA.
- *   ESRC what ENV moves the filter with: ENV2 (the volume's), ENV1, INV1 (ENV-1 upside down), 2+INV (ENV2; ENV-1 upside
+ *   ESRC what ENV moves the filter with: ADSR (the volume's), FLT (ENV-1), -FLT (it upside down), A-FLT (ADSR; ENV-1 upside
  *   down, for PIT and PWM's ENV)
  * The LFO's and ENV-1's depth on the VCOs: the engine's laws, twice the common value (+-64): a small vibrato has steps */
 #define J8_CUT P_E0
@@ -45,7 +45,7 @@
 #include "../../shared/engines/je_j8.c"
 
 static const char *const N_JU8_SY[] = {"OFF", "ON", "LOFRQ"}, *const N_JU8_PM[] = {"LFO", "MAN", "ENV"};
-static const char *const N_JU8_SL[] = {"12DB", "24DB"}, *const N_JU8_ES[] = {"ENV2", "ENV1", "INV1", "2+INV"};
+static const char *const N_JU8_SL[] = {"12DB", "24DB"}, *const N_JU8_ES[] = {"ADSR", "FLT", "-FLT", "A-FLT"};
 static const char *const N_JU8_DE[] = {"1+2", "1", "2"};
 /* SYNC's LOW: TUN2 is VCO-2's rate, 0.25 .. 64 Hz (a sixth of an octave a step), written here as param_format shows it */
 static char ju8_hz[8];
