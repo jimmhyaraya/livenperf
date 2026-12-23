@@ -72,8 +72,8 @@
  *                back. The feedback saturates (0.6.3: tanh), so a loud resonance does not run away from the note
  *   cutoff       tan(pi fc / FS) by the pitch table (30 Hz .. 16 kHz) and tan's series (obx_g); when it moves, four
  *                times a block (every 8 samples), in between the blocks' values
- * Voice state: ph[0] ph[1] the oscillators, ph[2] OBX_SOFT's levels; s[0..3] the filter (12 dB: s[0] s[1]; kept over a
- * retrigger), s[4] the filter envelope (Q24) and two flags, s[5] the last block's cutoff + 1 (0: none), s[6] the mix's
+ * Voice state: ph[0] ph[1] the oscillators, ph[2] OBX_SOFT's levels; s[0..3] the filter, doubled (12 dB: s[0] s[1];
+ * kept over a retrigger), s[4] the filter envelope (Q24) and two flags, s[5] the last block's cutoff + 1 (0: none), s[6] the mix's
  * last sample, s[7] the pink noise's low-pass. The part's state (the gains' ramps, the knobs' glides, the LFO as voice.c
  * used it, the drift's clock, the noise) in OBX_MEM. */
 
@@ -119,7 +119,12 @@ typedef struct {
     uint32_t vib;                      /* the MOD wheel's vibrato: its sine's phase */
     int32_t mwq;                       /* .. its depth now (1/256 semitone) */
     int32_t nz;                        /* the noise */
-    int32_t k[2];                      /* RES this block: the 2-pole's damping (Q14), the 4-pole's feedback (Q14) */
+    /* what the voices share this block (obx_block) */
+    int32_t k[2];                      /* RES: the 2-pole's damping (Q14), the 4-pole's feedback (Q14) */
+    int32_t pit[2], fin[2], pe2;       /* each oscillator's pitch over the voice's: 1/16 semitones, 1/4096ths; and 2's in
+                                        * 1/256 semitones, the sweep to be added */
+    int32_t pw[2];                     /* .. its pulse's width over m->shape */
+    int32_t cut, sweep, trk, drift;    /* CUT with the LFO's law; OBX_SWEEP; TRK x 151; DRIFT */
 } obx_part_t;
 static inline obx_part_t *obx_part(const track_t *t) { return (obx_part_t *)OBX_MEM(t); }
 
@@ -289,13 +294,14 @@ static int32_t obx_soft(track_t *t, voice_t *v, int32_t adsr)
 #endif
 
 /* once a block, before the part's voices: the oscillators' gains (MIX, and a change of wave: the old one down, then
- * the new one up), the knobs' glides, the LFO's value voice.c made this block's pitch and shape with */
+ * the new one up), the knobs' glides, the LFO's value voice.c made this block's pitch and shape with, and all that is
+ * the same for every voice */
 static void obx_block(track_t *t)
 {
     static const int16_t WG[4] = {32767, 32767, 32767, 21000};   /* (S+P: the two at 0.64) */
     obx_part_t *ps = obx_part(t);
     const int16_t *p = t->p;
-    int32_t bal = clamp(p[OBX_MIX], 0, 127), res;
+    int32_t bal = clamp(p[OBX_MIX], 0, 127), dst = p[OBX_LDST], det = clamp(p[OBX_DET], 0, 60) * 16, res, lv, lp, lq, ls, sq = 0, pe;
     uint32_t k;
     for (k = 0; k < 2u; k++) {
         uint32_t r = (uint32_t)p[k ? OBX_WAV2 : OBX_WAV1] & 3u;
@@ -335,6 +341,31 @@ static void obx_block(track_t *t)
     ps->lfo = mulq15(t->lfo_val, t->lfo_fade);
     ps->vib += OBX_VIB;
     ps->mwq = (sine_i(ps->vib) * (int32_t)OBX_MW(t)) >> 15;
+
+    /* the pitches (1/256 semitone over voice.c's, less its own LFO part: 1/16 semitone steps there): the LFO's vibrato
+     * (lq: LFO > PITCH squared, 63 an octave, 8 a fifth of a semitone) on the oscillators it reaches, the MOD wheel's on
+     * both, oscillator 2's interval and detune */
+    lv = ps->lfo_used;
+    lp = OBX_LFO_PIT(lv, p[P_LD_PIT]);
+    if (OBX_LAW(p) && p[P_LWAVE] == 3 && !p[P_LPOL])
+        sq = lv < 0 ? lv : 0;                           /* (SQUARE: its lower half) */
+    ls = ((lv - sq) * p[P_LD_SHP]) >> 7;
+    if (OBX_LAW(p) && p[P_LWAVE] == 3 && !p[P_LPOL])
+        lv = sq - lv;                                   /* (0 or down) */
+    lq = (lv * ((p[P_LD_PIT] * (p[P_LD_PIT] < 0 ? -p[P_LD_PIT] : p[P_LD_PIT]) * 793) >> 10)) >> 15;
+    pe = ps->mwq + (dst == 2 ? 0 : lq);
+    ps->pe2 = ps->mwq + (dst == 1 ? 0 : lq);
+    ps->pit[0] = (pe >> 4) - (lp >> 8);
+    ps->fin[0] = (((pe & 15) * 15) >> 4) - (((lp & 255) * 3792) >> 16);
+    ps->pit[1] = p[OBX_FRQ2] * 16 + det / 100 - (lp >> 8);
+    ps->fin[1] = det % 100 * 2367 / 16000 - (((lp & 255) * 3792) >> 16);   /* (engines.c cents_inc) */
+    ps->sweep = OBX_SWEEP(p);
+    ps->pw[0] = ps->pw[1] = p[OBX_PW] * 256 - ((sq * p[P_LD_SHP]) >> 7);
+    if (dst == 1 || dst == 2)
+        ps->pw[2 - dst] -= ls;
+    ps->cut = ps->cutg - ((sq * p[P_LD_FLT]) >> 7);
+    ps->trk = clamp(p[OBX_TRK], 0, 127) * 151;
+    ps->drift = clamp(p[OBX_DRIFT], 0, 127);
 }
 
 /* dsp.c softclip to the bit, the sign without a branch */
@@ -380,12 +411,10 @@ static __attribute__((noinline)) void obx_run(int32_t *b, uint32_t n, uint32_t w
                 return;
         }
         m = (uint32_t)(e - b);
-        k = obx_far(ph, inc);
+        k = obx_far(w != 1u && pw > ph ? pw : ph, inc); /* (the first to wrap) */
         m = k < m ? k : m;
         c = -32768;
         if (w != 1u) {                                  /* (PW has no bits under 2^16: the two saws' distance is one value) */
-            k = obx_far(pw, inc);
-            m = k < m ? k : m;
             q = ((int32_t)(ph >> 16) - (int32_t)(pw >> 16)) >> 1;
             q += q >> 1;
             c = w == 3u ? q - 32768 : q;
@@ -393,8 +422,8 @@ static __attribute__((noinline)) void obx_run(int32_t *b, uint32_t n, uint32_t w
         f = b + m;
         k = ph, ph += inc * m, pw += inc * m;
         if (dg) {                                       /* (MIX moving, a wave changing) */
-            for (; b < f; b++, k += inc, g += dg)
-                *b += (((w == 2u ? 0 : (int32_t)(k >> 16)) + c) * (g >> 8)) >> 16;
+            for (q = w == 2u ? 0 : -1; b < f; b++, k += inc, g += dg)
+                *b += ((((int32_t)(k >> 16) & q) + c) * (g >> 8)) >> 16;
         } else if (w == 2u) {
             for (c = (c * (g >> 8)) >> 16; b < f; b++)
                 *b += c;
@@ -450,13 +479,10 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
     obx_part_t *ps = obx_part(t);
     uint32_t vi = (uint32_t)(v - t->v) % NVOICE, i, j, sb, nsb, ns;
     uint32_t w1 = ps->w[0] & 3u, w2 = ps->w[1] & 3u, sync = p[OBX_SYNC] != 0, hw = OBX_LAW(p);
-    int32_t drift = clamp(p[OBX_DRIFT], 0, 127), dst = p[OBX_LDST], gn = clamp(p[OBX_NOISE], 0, 127) * 258;
+    int32_t drift = ps->drift, gn = clamp(p[OBX_NOISE], 0, 127) * 258;
     int32_t fe = v->s[4], fv = fe & OBX_FE_VAL, fq, c0 = v->s[5] - 1, c1, bf[CTL + 1u], *b = bf + 1;
     int32_t s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3], k = ps->k[pole4], comp = 8806;
-    int32_t lv = ps->lfo_used, sq = hw && p[P_LWAVE] == 3 && !p[P_LPOL] ? (lv < 0 ? lv : 0) : 0;   /* (SQUARE: its lower half) */
-    int32_t lp = OBX_LFO_PIT(lv, p[P_LD_PIT]), ls = ((lv - sq) * p[P_LD_SHP]) >> 7, sh, pe, lq, f1, f2, wd;
-    int32_t g1 = ps->ga[0] << 8, g2 = ps->ga[1] << 8, dg1, dg2;
-    int32_t pit = m->pitch16 - (lp >> 8), fine = m->fine - (((lp & 255) * 3792) >> 16);   /* (voice.c's pitch less its LFO) */
+    int32_t g1 = ps->ga[0] << 8, g2 = ps->ga[1] << 8, dg1 = 0, dg2 = 0, pe, f1, f2, wd;
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc1, inc2, pw1, pw2;
 #ifdef OBX_LEFT
     int32_t *left = OBX_LEFT(t), pl = OBX_PL[vi];
@@ -482,29 +508,20 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
     fv = clamp(fv, 0, 1 << 24);
     fq = fv >> 9;                                                                              /* Q15 */
     if (hw)
-        fq = clamp((softclip(2 * fq) * 531) >> 9, 0, 32767);                                   /* tanh(2 e) / tanh(2) */
+        fq = clamp((obx_clip(2 * fq) * 531) >> 9, 0, 32767);                                   /* tanh(2 e) / tanh(2) */
 
-    /* the pitches (1/256 semitone over voice.c's, less its own LFO part: 1/16 semitone steps there): the LFO's vibrato
-     * (lq: LFO > PITCH squared, 63 an octave, 8 a fifth of a semitone) on the oscillators it reaches, the MOD wheel's on
-     * both, oscillator 2's interval, detune and the filter envelope's sweep; the voice's own offsets and wander */
+    /* the pitches: the part's (obx_block), the voice's own offsets and wander, the filter envelope's sweep of 2 */
     wd = (int32_t)(ps->tick * OBX_WR[vi]);
     f1 = ((OBX_DP1[vi] * drift * 19) >> 13) + ((((sine_i((uint32_t)wd) * drift) >> 7) * 9) >> 15);
     f2 = ((OBX_DP2[vi] * drift * 19) >> 13) + ((((sine_i((uint32_t)wd + 0x50000000u) * drift) >> 7) * 9) >> 15);
-    if (hw && p[P_LWAVE] == 3 && !p[P_LPOL])
-        lv = sq - lv;                                   /* (0 or down) */
-    lq = (lv * ((p[P_LD_PIT] * (p[P_LD_PIT] < 0 ? -p[P_LD_PIT] : p[P_LD_PIT]) * 793) >> 10)) >> 15;
-    pe = ps->mwq + (dst == 2 ? 0 : lq);
-    inc1 = cents_inc(pit + (pe >> 4), 0, fine + f1 + (((pe & 15) * 15) >> 4));
-    pe = ps->mwq + (dst == 1 ? 0 : lq) + ((((fq * OBX_SWEEP(p)) >> 8) * 9362) >> 15);
-    inc2 = cents_inc(pit + p[OBX_FRQ2] * 16 + (pe >> 4), clamp(p[OBX_DET], 0, 60),
-                     fine + f2 + (((pe & 15) * 15) >> 4));
-    sh = m->shape + p[OBX_PW] * 256 - ((sq * p[P_LD_SHP]) >> 7);
-    pw1 = obx_pw(dst == 2 ? sh - ls : sh);
-    pw2 = obx_pw(dst == 1 ? sh - ls : sh);
+    pe = ps->pe2 + ((((fq * ps->sweep) >> 8) * 9362) >> 15);
+    inc1 = cents_inc(m->pitch16 + ps->pit[0], 0, m->fine + ps->fin[0] + f1);
+    inc2 = cents_inc(m->pitch16 + ps->pit[1] + (pe >> 4), 0, m->fine + ps->fin[1] + f2 + (((pe & 15) * 15) >> 4));
+    pw1 = obx_pw(m->shape + ps->pw[0]);
+    pw2 = obx_pw(m->shape + ps->pw[1]);
 
     /* the cutoff (q8): the knob, the track's LFO > FLT, the filter envelope, the key, the voice */
-    c1 = ps->cutg + m->cutoff - ((sq * p[P_LD_FLT]) >> 7) + ((fq * ps->feg * 3) >> 16) +
-         (((v->pitch_cur - p[P_TRANS] * 16 - 60 * 16) * clamp(p[OBX_TRK], 0, 127) * 151) >> 10) +
+    c1 = ps->cut + m->cutoff + ((fq * ps->feg * 3) >> 16) + (((v->pitch_cur - p[P_TRANS] * 16 - 60 * 16) * ps->trk) >> 10) +
          ((OBX_DC[vi] * drift * 1280) >> 13);
     c1 = clamp(c1, 0, 127 << 8);
     if (c0 < 0)
@@ -520,8 +537,10 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
             s2 = s4, s1 = 0;
         fe ^= OBX_FE_P4;
     }
-    dg1 = ((ps->gb[0] << 8) - g1) / (int32_t)n;
-    dg2 = ((ps->gb[1] << 8) - g2) / (int32_t)n;
+    if (ps->gb[0] != ps->ga[0])
+        dg1 = ((ps->gb[0] << 8) - g1) / (int32_t)n;
+    if (ps->gb[1] != ps->ga[1])
+        dg2 = ((ps->gb[1] << 8) - g2) / (int32_t)n;
 
     /* the oscillators, into b[0 .. n - 1]; the filter takes b[-1 .. n - 2], a sample late (SYNC's BLEP reaches back) */
     b[-1] = v->s[6];
@@ -569,9 +588,8 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
         ps->nz = 0x2468ACE;
     v->s[6] = b[n - 1u];
 
-    /* the filter: its states doubled in here (obx_hi), and what it leaves in b (they stay under 2^27: the input 2^22, at
+    /* the filter: its states are kept doubled (obx_hi), and what it leaves in b (they stay under 2^28: the input 2^23, at
      * most 20 times it) */
-    s1 *= 2, s2 *= 2, s3 *= 2, s4 *= 2;
 #if JE_OLD_LAW
     if (!hw)
         comp = 4096 + (k >> 3);
@@ -632,7 +650,6 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
             }
         }
     }
-    s1 >>= 1, s2 >>= 1, s3 >>= 1, s4 >>= 1;
     {   /* the level: dsp.c amp_at's ramp, to the bit */
         int32_t da = m->amp1 - m->amp0, x, a = m->amp0 * (int32_t)CTL + (da < 0 ? (int32_t)CTL - 1 : 0), y;
 #ifdef OBX_LEFT
