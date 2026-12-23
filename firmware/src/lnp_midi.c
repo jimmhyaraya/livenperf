@@ -368,12 +368,13 @@ UI_SMALL static void lnp_poll(void)
     lnp_drlink();
     {                                                    /* (2.5, Jim 2026-12-22) the bank played last, 4 s on it, kept
                                                           * with the settings when quiet (ui.c vol_put); not in SHOW */
-        static uint8_t at = LNP_NONE;
+        static uint8_t at = LNP_NONE, pl;                /* (2.6: and its preset, 4 s on it) */
         static uint32_t t0;
-        if (at != lnp_cur || lnp_show)
-            at = lnp_cur, t0 = fm1_ms;
-        else if (at < LNP_SONGS && fm1_ms - t0 >= 4000u && (bank_last ? bank_last != at + 1u : at != lnp_cur0))
-            bank_last = (uint8_t)(at + 1u);
+        if (at != lnp_cur || pl != lnp_place || lnp_show)
+            at = lnp_cur, pl = lnp_place, t0 = fm1_ms;
+        else if (at < LNP_SONGS && fm1_ms - t0 >= 4000u &&
+                 ((bank_last ? bank_last != at + 1u : at != lnp_cur0) || (pl < LNP_SNDS && pl != place_last)))
+            bank_last = (uint8_t)(at + 1u), place_last = pl < LNP_SNDS ? pl : 0u;
     }
     if (lnp_rst.cur != lnp_cur || lnp_rst.scene != lnp_scene || lnp_rst.show != lnp_show || lnp_rst.vol != LNP_RST_VOL ||
         (lnp_rst.tries && fm1_ms >= 10000u) || !lnp_rst_ok())

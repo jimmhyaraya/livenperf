@@ -101,7 +101,7 @@ static void formant_note_on(track_t *t, voice_t *v)
 /* LIVEnPERF 2.5 (Auditor: a pop): TALK to 0 took a held vowel from VOWL2 back to VOWL in a block, a big VOWL jump the
  * same, while the resonators still rang at the old ones. Per part, once a block: the vowels go at most 2 steps a block
  * (~15 ms for 40; a knob's own steps as ever), TALK's share in or out over ~15 ms; no voice sounding: as set */
-static struct { int16_t v0, v1; int32_t w; } fmt_gl[NTRK];   /* VOWL, VOWL2 << 8; TALK's share, Q15 */
+static struct { int16_t v0, v1, r; int32_t w; } fmt_gl[NTRK];   /* VOWL, VOWL2, RAND << 8; TALK's share, Q15 */
 static void formant_block(track_t *t)
 {
     int32_t i, sv = 127 << 8, sw = 32768, x0, x1;
@@ -112,6 +112,7 @@ static void formant_block(track_t *t)
     x0 = fmt_gl[k].v0, x1 = fmt_gl[k].v1;
     fmt_gl[k].v0 = (int16_t)(x0 + clamp((t->p[P_E0] << 8) - x0, -sv, sv));
     fmt_gl[k].v1 = (int16_t)(x1 + clamp((t->p[P_E1] << 8) - x1, -sv, sv));
+    fmt_gl[k].r = (int16_t)(fmt_gl[k].r + clamp((t->p[P_E7] << 8) - fmt_gl[k].r, -sv, sv));   /* (RAND moves them too) */
     fmt_gl[k].w += clamp((t->p[P_E2] ? 32768 : 0) - fmt_gl[k].w, -sw, sw);
 }
 
@@ -139,8 +140,9 @@ static void formant_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     }
     {   /* RAND: both vowels move towards this note's random vowel (0 = off, 127 = fully random) */
         int32_t rv = (int32_t)(((uint32_t)v->s[7] >> 25) << 8), v0 = fmt_gl[gl].v0, v1 = fmt_gl[gl].v1;
-        v0 += ((rv - v0) * p[P_E7] * 258) >> 15;
-        v1 += ((rv - v1) * p[P_E7] * 258) >> 15;
+        int32_t ra = (fmt_gl[gl].r * 258) >> 8;         /* (Q15; at rest RAND * 258, as it was) */
+        v0 += ((rv - v0) * ra) >> 15;
+        v1 += ((rv - v1) * ra) >> 15;
         vowel_at(v0 + m->cutoff, fa, ba);
         vowel_at(v1 + m->cutoff, fb, bb);
     }

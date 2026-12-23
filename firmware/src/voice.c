@@ -31,6 +31,20 @@ static volatile int32_t perf_modw;
 #endif
 static volatile uint8_t perf_at[NTRK];         /* LIVEnPERF 0.6: each track's pressure now, 0..127 (lnp_smk.c: the pads;
                                                 * 2.0-A, not the SMK: a MIDI keyboard's pressure, lnp_seq.c lnp_on_at_msg) */
+static int16_t at_g[NTRK];                      /* the pressure gliding (Q4, ~6 ms): let go at once, no step of the sound */
+static uint32_t lnp_no_voice(const track_t *t)  /* (nothing sounds on it: what glides is taken as it is) */
+{
+    uint32_t i;
+    for (i = 0; i < NVOICE && !t->v[i].active; i++)
+        ;
+    return i == NVOICE;
+}
+static uint32_t lnp_at_glide(const track_t *t, uint32_t ti)   /* (once a block a track) */
+{
+    int32_t to = perf_at[ti] * 16, d = to - at_g[ti];
+    at_g[ti] = (int16_t)((d <= 8 && d >= -8) || lnp_no_voice(t) ? to : at_g[ti] + d / 8);
+    return (uint32_t)at_g[ti] >> 4;
+}
 #if !BOARD_SMK37
 static uint32_t at_vph[NTRK];                   /* (the vibrato's phase per track: 2^32/44100 a Hz-sample) */
 #endif
@@ -786,6 +800,9 @@ static void engine_block(track_t *t)
  * below a block) takes the tables' 0, as with SYNC OFF. OFF: the tables' values, as before (looked up once a block here
  * instead of once a voice in env_tick: the same numbers) */
 _Static_assert(CTL == 32, "esync_one: 4.6 CTL in Q16 is 9646899");
+static int32_t sus_g[NTRK] = {-1, -1, -1, -1};      /* SUS as the envelopes see it, Q15: gliding (mix_glide, ~3 ms), or with a
+                                     * short DEC a turn of SUS was a step of the level in one block (-1: none yet) */
+_Static_assert(NTRK == 4u, "sus_g: a -1 a track");
 static uint32_t esync_k[NTRK][3];   /* ATK's step, DEC's and REL's coefficient (Q16): the part's, this block (env_tick);
                                      * per track (dualcore: a part renders on each core at once) */
 static uint32_t esync_one(uint32_t quarter, int32_t v, uint32_t i)
@@ -809,6 +826,8 @@ static __attribute__((noinline)) void esync_coef(const track_t *t)   /* (not inl
 {
     const int16_t *p = t->p;
     uint32_t *ek = esync_k[(uint32_t)(t - trk) % NTRK];
+    int32_t *sg = &sus_g[(uint32_t)(t - trk) % NTRK], s1 = (int32_t)p[P_SUS] << 8;
+    *sg = *sg < 0 || lnp_no_voice(t) ? s1 : mix_glide(*sg, s1);
     if (p[P_ESYNC]) {
         uint32_t q = (uint32_t)FS * 60u / (uint32_t)clamp(song.g[G_BPM], 20, 300);   /* a beat (a quarter), samples */
         ek[0] = esync_one(q, p[P_ATK], 0);
@@ -841,8 +860,7 @@ static uint32_t lnp_vel_played(const track_t *t, const voice_t *v)
 static int32_t env_tick(track_t *t, voice_t *v)
 {
     const uint32_t *ek = esync_k[(uint32_t)(t - trk) % NTRK];   /* the part's steps (esync_coef) */
-    const int16_t *p = t->p;
-    int32_t sus = (int32_t)p[P_SUS] << 17;              /* Q24 */
+    int32_t sus = sus_g[(uint32_t)(t - trk) % NTRK] << 9;   /* Q24 */
     switch (v->stage) {
     case 1:
         v->env += (int32_t)ek[0];                       /* ATK's step (esync_coef: the table's, or ENV SYNC's) */
@@ -949,7 +967,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #if LNP_AT
     {   /* LIVEnPERF 0.6 AFTERTOUCH (the sound's P_AT, lnp_core.h): the track's pressure by SENS, to PITCH, CUT, SHAPE or
          * a vibrato of its own, AMOUNT either way; this block's */
-        uint32_t ti = (uint32_t)(t - trk), a = ti < NTRK ? perf_at[ti] : 0u, s = LNP_AT_SENS(p[P_AT]);
+        uint32_t ti = (uint32_t)(t - trk), a = ti < NTRK ? lnp_at_glide(t, ti) : 0u, s = LNP_AT_SENS(p[P_AT]);
         int32_t amt = LNP_AT_AMT(p[P_AT]);
         at_q = at_c = at_s = at_v = 0;
         if (a && s && amt) {

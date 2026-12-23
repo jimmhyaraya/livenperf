@@ -172,7 +172,7 @@ UI_SMALL static void lnp_view_head(lnp_vhead_t *h)
     b = (uint32_t)lnp_at(lnp_cur, lnp_spos);
     h->song_pos = b < lnp_set.n ? (uint8_t)b : 0xFFu, h->set_n = lnp_set.n;
     h->cue = lnp_cue < LNP_SONGS ? lnp_cue : 0xFFu;
-    h->unsaved = (uint8_t)lnp_dirty(), h->learn = mlu.on || lnp_plearn || lnp_rlrn, h->pat_rec = arp_prec != 0;
+    h->unsaved = lnp_dirty() != 0, h->learn = mlu.on || lnp_plearn || lnp_rlrn, h->pat_rec = arp_prec != 0;
     h->octave = (int8_t)song.octave, h->punch_fx = lnp_pfx;
     str_cpy(h->screen, lnp_sv_screen(), sizeof h->screen);
     str_cpy(h->msg, ui.msg_t ? ui.msg : "", sizeof h->msg);

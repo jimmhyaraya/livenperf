@@ -510,6 +510,9 @@ int main(int argc, char **argv)
                "MIX: PRESET 1/n, not a name squeezed (%s %s)", col_val(0, 0), col_val(0, 2)));
     FORK(press(B_SAVE); knob(EN_PRESET, 3); knob(EN_SELECT, 10); press(B_SAVE);
          CHECK(lnp_spk && foot_is("ADD TO LIST", lnp_view.k, lnp_view.n), "ADD: the picker, ADD TO LIST (%s)",
+               lnp_view.title);
+         knob(EN_PRESET, 1), knob(EN_PRESET, -1), knob(EN_PRESET, -3);
+         CHECK(lnp_spk && foot_is("ADD TO LIST", lnp_view.k, lnp_view.n), "2.6: the banks' wheel stays in the picker (%s)",
                lnp_view.title));
     {
         int knobs = 0, algo = 0, seq = 0, song = 0, old = 0;

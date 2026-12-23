@@ -2518,7 +2518,7 @@ int main(void)
             dstep_set(&TDRUM->dstep[1], 13, LV_SOFT, 0);  /* (as the GRID does) a shaker on step 2 */
             CHECK(lnp_grv_edited(), "2.3: the shaker: ROCK EDITED");
             lnp_gst = 0;
-            lnp_knob(GR_LGRV, 2, 1);                     /* STORE into USER 1 (empty: at once; 2.2: a cursor on it) */
+            lnp_act_run = 1, lnp_knob(GR_LGRV, 2, 1), lnp_act_run = 0;   /* STORE into USER 1 (empty: at once; 2.2: a cursor on it) */
             CHECK((TDRUM->dstep[1].on[1] & (1u << 5)) && lnp_groove_now == LNP_NGROOVE + 1u && !lnp_grv_edited() &&
                       lnp_scn_groove(&lnp_scn[lnp_scene]) == LNP_NGROOVE + 1u && !strcmp(ui.msg, "STORED IN USER 1"),
                   "2.3: STORE: the drum steps as they are (the shaker), the part on USER 1 (%s)", ui.msg);

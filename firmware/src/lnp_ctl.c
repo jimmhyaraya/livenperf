@@ -636,7 +636,7 @@ UI_SMALL static void lnp_ctl_draw(void)
     char b[24], nm[13], vt[13], xb[40];
     const char *ex = lnp_ctl_x0 && fm1_ms - (lnp_ctl_x0 & ~1u) < 5000u ? xb : LNP_CTL_EXIT;   /* (2.5: at
                                                           * power-on only) */
-    uint32_t us = (uint32_t)lnp_dirty(), ms = ui.msg_t != 0;   /* (2.5, UX S2: something not saved here; a message) */
+    uint32_t us = lnp_dirty() != 0, ms = ui.msg_t != 0;   /* (2.5, UX S2: something not saved here; a message) */
     int32_t bar = -1;
     uint32_t ccl = 0, cv = lnp_ctl_cview(nm, vt, &bar, &ccl);
     uint32_t h = lnp_ctl_hosted(), sig, i, t = lnp_ctl_touch_t && fm1_ms - (lnp_ctl_touch_t & ~1u) < 2000u &&

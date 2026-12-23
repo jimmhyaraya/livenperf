@@ -445,7 +445,7 @@ int main(void)
          });
     FORK(uint32_t us, h;                                /* 2.5, QA Web S-5: STORE: the bank on its USER in the flash */
          stage(); press(B_SEQ); knob(EN_K2, 2); knob(EN_K4, 1);
-         lnp_knob_grv(2, 1);                            /* (STORE itself: no frame after, the power cut) */
+         lnp_act_run = 1, lnp_knob_grv(2, 1), lnp_act_run = 0;                            /* (STORE itself: no frame after, the power cut) */
          CHECK(msg_is("STORED IN USER 3") && !lnp_set_dirty, "S-5: STORE (%s)", ui.msg);
          h = lnp_ugr_hash(2);
          lnp_boot(); frames(5);
