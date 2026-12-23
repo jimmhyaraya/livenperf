@@ -134,8 +134,8 @@ export function emuMidi(bytes) {
   return true;
 }
 
-export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false, engines, presets } = {}) {
-  const dev = makeMockDevice({ latency: 3, board, u2, s3, vel, engines, presets });
+export function openDemo({ onPush, board = 0, u2 = false, s3 = false, vel = false, engines, presets, kits = false } = {}) {
+  const dev = makeMockDevice({ latency: 3, board, u2, s3, vel, engines, presets, kits });
   const { link, rq } = linked((d) => dev.send(d), onPush);
   dev.onmessage = (d) => link.receive(d);
   globalThis.__lnpDemo = dev;                                    // (the tests look at the demo unit)

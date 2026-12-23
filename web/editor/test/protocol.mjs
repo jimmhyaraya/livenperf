@@ -386,7 +386,7 @@ await t("0.9: the FM-1's USR3 is 76 KiB (SMP_USER_LEN): the editor cuts to it; t
   await P.smpWrite(rq, 2, a.img);
   await assert.rejects(P.smpWrite(rq, 2, b.img));
   await P.smpWrite(rq, 1, b.img);
-  assert.equal(B.GROUPS[0].ids[0], 51);
+  assert.deepEqual(B.GROUPS[0].ids.slice(0, 3), [100, 51, 41]);   // (2.5: the user kits, the patterns, then the songs that name them)
 });
 await t("move to another unit: an FM-1's set and sounds onto an SMK-37; its faders, pedals and remote stay; USR2 has no slot there", async () => {
   const P = await import("../js/proto.js"), B = await import("../js/backup.js"), S = await import("../js/samples.js"), F = await import("../js/format.js");

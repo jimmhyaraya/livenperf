@@ -5,6 +5,7 @@
 // check is the emulator (docs/emu), which runs the firmware itself.
 import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js";
 import { UP3, encodeUpBank3 } from "./soundfile.js";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js";
 import { encodeVel, decodeVel } from "./glo.js";
 import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js";
 import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js";
@@ -196,6 +197,8 @@ export function validObject(id, d, s3 = false) {
     for (let g = 0; g < LNP.UGR; g++) { const p = S.ugr + g * LNP.UGR_SIZE; if (d[p] >= 1 && d[p] <= 16 && d[p + 1] >= SDIV.length) return "groove div"; }
     return null;
   }
+  if (id === KITS.OBJ) return !d.length || (d.length === KITS.SIZE && String.fromCharCode(...d.subarray(0, 4)) === "UKT1" && d[4] === KITS.N && d[5] === KITS.REC) ? null : "user kits";   // (2.5 spec, point 7)
+  if (id === TUNES.OBJ) return d.length === TUNES.SIZE && String.fromCharCode(...d.subarray(0, 4)) === "DTW2" ? null : "tunings";
   if (id === 50) return d.length === 32 ? null : "favourites length";
   if ((id === 6 || id === 7) && d.length && (d.length !== 3080 || v.getUint32(0, true) !== 0x31425055 || v.getUint16(4, true) !== 192 || v.getUint16(6, true) !== 16)) return "user bank";   // (editor.c: up_bank_t)
   if (s3 && id >= 52 && id < (s3 >= 4 ? 69 : 64)) {           // (1.4: "UPB3" + 42 records of 90 B)
@@ -271,7 +274,8 @@ function soundSide(dev) {
         reply(8, [x.engine, x.preset]); return true;
       }
       case 5: { const d = descOf(dev.sel, a[1], T[dev.sel].engine); reply(5, [a[0], a[1], d.fmt, ...v14(d.min), ...v14(d.max), ...v14(d.def), ...str(d.label), 0, ...d.names.flatMap(str)]); return true; }
-      case 10: reply(10, [a[0], 6, ...Array.from({ length: 6 }, (_, i) => str((dev.presets && dev.presets[a[0]] || [])[i] || `E${a[0]} PRESET ${i + 1}`)).flat(), ...str("OSC"), ...str("FLT")]); return true;
+      case 10: if (a[0] >= ENGS.length) return true;            // (editor.c ED_NAMES: no answer past the engines, so none for the drums)
+        reply(10, [a[0], 6, ...Array.from({ length: 6 }, (_, i) => str((dev.presets && dev.presets[a[0]] || [])[i] || `E${a[0]} PRESET ${i + 1}`)).flat(), ...str("OSC"), ...str("FLT")]); return true;
       case 96: { const v = new Array(35).fill(0); v[31] = dev.show ? 1 : 0; v[34] = dev.playing ? 1 : 0; reply(96, [1, 35, ...v.flatMap((x) => u35enc(x))]); return true; }
       default: return false;
     }
@@ -283,7 +287,24 @@ export function makeMockDevice(opts = {}) {
   ENGS = opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
   if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || (opts.engines === "all" ? NENGF : 27)) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
-  const dev = { presets: opts.presets, objs, set54: opts.set54 ?? 127, playing: false, writes: 0, onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
+  if (opts.kits) { if (!objs.has(KITS.OBJ)) objs.set(KITS.OBJ, new Uint8Array(0)); if (!objs.has(TUNES.OBJ)) objs.set(TUNES.OBJ, tuneBytes([])); }   // (2.5)
+  // (2.5, lnp_dtw_tidy) every write of the settings frees the rows no stored bank names
+  const tidy = () => {
+    const rows = tuneRows(objs.get(TUNES.OBJ)), L = SONG_LAY[5], named = new Set();
+    for (const id of [41, 42]) for (let o = 0, d = objs.get(id); d && o + L.size <= d.length; o += L.size) {
+      const f = { kit: d[o + SONG5.dkit], row: d[o + TUNES.ROW], sig: d[o + TUNES.SIG] };
+      if (d[o] === LNP.USED && d[o + 1] === 5 && tuningAt(f, rows)) named.add(f.row - 1);
+    }
+    objs.set(TUNES.OBJ, tuneBytes(rows.map((x, r) => (named.has(r) ? x : null))));
+  };
+  if (opts.kits === "demo") {                                  // (?demo&fw=2.5: two user kits, song 1 on K3 with a tuning of its own, song 2 on K1)
+    const kit = (name, from) => { const r = new Uint8Array(KITS.REC); r.set([KITS.USED, from, 1]); for (let i = 0; i < name.length; i++) r[4 + i] = name.charCodeAt(i); for (let i = 0; i < 16; i++) r[12 + i * 3] = from; return r; };
+    objs.set(KITS.OBJ, kitBytes(Array.from({ length: KITS.N }, (_, i) => (i === 0 ? kit("BOOMY", 6) : i === 2 ? kit("909MIX", 1) : null))));
+    const b = objs.get(41), L = SONG_LAY[5].size, v = new Array(16).fill(0); v[0] = 3;
+    b[SONG5.dkit] = KITS.K0 + 2; b[TUNES.ROW] = 1; b[TUNES.SIG] = tuneSig(KITS.K0 + 2, v); b[L + SONG5.dkit] = KITS.K0;
+    objs.set(TUNES.OBJ, tuneBytes([{ kit: KITS.K0 + 2, v }]));
+  }
+  const dev = { presets: opts.presets, objs, set54: opts.set54 ?? 127, playing: false, writes: 0, order: [], onmessage: null, put: null, log: [], g: { 2: 0, 3: 0, 12: 0, 13: 0, 24: 10, 28: 0, 33: 1, 34: 2, 35: 3, 44: 2, 46: 0, 48: 0 } };
   const reply = (cmd, args) => setTimeout(() => dev.onmessage && dev.onmessage(Uint8Array.from(frame(cmd, args))), opts.latency ?? 2);
   const sound = soundSide(dev);
   dev.send = (bytes) => {
@@ -298,6 +319,29 @@ export function makeMockDevice(opts = {}) {
         reply(CMD.INFO, [...s("FELUCCA SLOOP 2.8.5"), ENGS.length, PCOUNT, 45, 64, PE0, ...ENGS.flatMap(s), 4, 12,
           ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null ? [opts.board] : [])])]);
         return;
+      }
+      case 102: {                                                  // (2.5, editor_lang.c: the loaded language)
+        if (!opts.kits) return;
+        const n7 = (v, n) => Array.from({ length: n }, (_, i) => Math.floor(v / 2 ** (7 * i)) & 127), L = dev.lang ??= { file: null, on: false, at: 0, buf: null, texts: 0xB25E848C, bad: false }, op = f.a[0], stop = dev.playing ? 3 : dev.show ? 6 : 0;
+        const u32 = (o) => new DataView(L.file.buffer).getUint32(o, true);
+        if (op === 0) { reply(102, [0, L.file ? 1 : L.bad ? 2 : 0, L.on ? 1 : 0, 32, ...n7(L.texts, 5), ...(L.file ? [...L.file.subarray(24, 28).filter((c) => c), 0, ...n7(L.file.length, 3), ...n7(u32(12), 5), ...n7(u32(60), 5)] : [])]); return; }
+        if (op === 2) {
+          const off = f.a[1] | (f.a[2] << 7) | (f.a[3] << 14), d = unpack7(f.a.slice(4)), rc = stop || (!L.at || off !== L.at ? 5 : off + d.length > 32768 ? 1 : 0);
+          L.at = 0; if (!rc) { L.buf.set(d, off); L.at = off + d.length; }
+          if (dev.langDrop && dev.langDrop-- === 1) return;          // (a test: this reply is lost)
+          reply(102, [2, ...f.a.slice(1, 4), rc]); return;
+        }
+        let rc = stop;
+        if (!rc && (op === 1 || op === 4)) { L.file = null; L.on = L.bad = false; L.at = op === 1 ? 256 : 0; L.buf = new Uint8Array(32768); }
+        else if (!rc && op === 3) {
+          if (!L.at) rc = 5;
+          else {
+            L.buf.set(unpack7(f.a.slice(1)), 0); const b = L.buf.slice(0, L.at), v = new DataView(b.buffer); L.at = 0;
+            rc = v.getUint32(0, true) !== 0x474E4C4C || v.getUint32(8, true) !== b.length ? 8 : v.getUint32(12, true) !== crc32(b.subarray(64)) ? 7 : 0;
+            if (!rc) { L.file = b; L.on = true; }
+          }
+        } else if (rc) L.at = 0;
+        reply(102, [op, rc]); return;
       }
       case CMD.PING: reply(CMD.PING, [0]); return;
       case 69: dev.fm6put = (dev.fm6put || 0) + 1; reply(69, [f.a[0], f.a[1], f.a.length === 130 ? 0 : 1]); return;   // (FM6_PUT; the bank goes by BK_PUT)
@@ -349,7 +393,7 @@ export function makeMockDevice(opts = {}) {
       case CMD.BK_PUT: {
         const op = r.b(), id = r.b(), ok = (rc) => reply(CMD.BK_PUT, [op, id, rc]);
         if (op === 0) {
-          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + (opts.s3 >= 4 ? 2 : opts.s3 ? 7 : LNP.BANKS)) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.s3 >= 4 && id === 96) || (opts.vel && id === 97) || (opts.u2 && id >= 52 && id < (opts.s3 >= 4 ? (opts.board === 1 ? 69 : 65) : opts.s3 ? 64 : 62))) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
+          if (!(id === LNP.OBJ_SETLIST || (id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + (opts.s3 >= 4 ? 2 : opts.s3 ? 7 : LNP.BANKS)) || ((id >= 1 && id <= 11 || id === 50 || id === 51 || (opts.s3 >= 4 && id === 96) || (opts.vel && id === 97) || (opts.kits && (id === KITS.OBJ || id === TUNES.OBJ)) || (opts.u2 && id >= 52 && id < (opts.s3 >= 4 ? (opts.board === 1 ? 69 : 65) : opts.s3 ? 64 : 62))) && !(opts.noIds || []).includes(id)))) { ok(5); return; }
           if (dev.show) { ok(6); return; }
           if (id >= 52 && id < 64 && !objs.has(id)) { ok(5); return; }
           const len = u35dec(r), crc = u35dec(r);
@@ -368,11 +412,11 @@ export function makeMockDevice(opts = {}) {
           if (dev.show) { ok(6); return; }
           dev.put = null;
           if (p.pos !== p.len || crc32(p.buf) !== p.crc) { ok(2); return; }
-          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > dev.set54 ? "rmt[54]" : null);   // (set54: the highest rmt[54] this unit takes: 7 before 2.4, 63 on it)   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
+          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > dev.set54 ? "rmt[54]" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
           if (why) { dev.lastRefusal = why; ok(2); return; }
           let buf = p.buf;
           // (contract v2: the 2.0 unit converts nothing at power-on; a v4 bank sent stays v4, a song becomes v5 when saved on the unit)
-          objs.set(id, buf); dev.writes++; ok(0); return;
+          objs.set(id, buf); dev.writes++; dev.order.push(id); if (opts.kits && [1, 9, 10, KITS.OBJ, TUNES.OBJ].includes(id)) tidy(); ok(0); return;
         }
         dev.put = null; ok(0); return;
       }

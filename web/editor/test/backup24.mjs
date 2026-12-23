@@ -2,6 +2,7 @@
 // The full backup against the 2.4 firmware (the emulators' wasm): 2.4 -> a fresh 2.4, 2.3.2 / 2.3 / 2.2 -> 2.4, 2.4 -> 2.3.2 / 2.3 / 2.2,
 // and the normal path (read, edit, send). What was written is read back, and again after a reboot (the NOR image kept).
 //   node backup24.mjs [--js DIR] --w24 A.wasm [--w232 B.wasm] [--w23 C.wasm] [--w22 D.wasm]     (or env JS_DIR, W24, W232, W23, W22)
+// --w24 also takes a 2.5: it always lists 99 (tunings) and 100 (user kits), which the older ones do not have, and keeps a user kit.
 // A line per check: "ok" / "FAIL"; "info" is behaviour noted, not judged. Exit 1 with any FAIL.
 import { readFileSync } from "node:fs";
 import { resolve, join, dirname } from "node:path";
@@ -66,6 +67,7 @@ const where = (a, b) => {
 // every object of `want` against `got`; skip: ids not compared
 function same(title, want, got, skip = []) {
   const diff = [], filled = [];
+  if (want.has(99) !== got.has(99)) skip = [...skip, 99, 100];             // (a 2.5 against an older one: only the 2.5 has them)
   for (const [id, d] of want) {
     if (skip.includes(id)) continue;
     const g = got.get(id), blank = (x) => x && (!x.length || x.length === UP3.BANK && Array.from({ length: UP3.NSLOT }, (_, k) => x[4 + k * UP3.RSIZE]).every((c) => !c));
@@ -201,7 +203,10 @@ for (const v of [0, 8, 16, 32, 40, 47]) {                        // rmt[54] alon
   let u = await unit("2.4"); const r = await restore(u.rq, m, ["gSongs"]); const x = (await objs(u)).get(40)[R54]; u = await u.reboot(); const y = (await objs(u)).get(40)[R54];
   say(!r.failed.length && x === v && y === v, `rmt[54] = ${v}`, `${x}, rebooted ${y}`);
 }
-{ const m = new Map([[40, Uint8Array.from(A.get(40))]]); m.get(40)[R54] = 64; const u = await unit("2.4"); const r = await restore(u.rq, m, ["gSongs"]); say(r.failed.some((f) => f.id === 40), "rmt[54] = 64 is refused", res(r)); }
+{ const m = new Map([[40, Uint8Array.from(A.get(40))]]); m.get(40)[R54] = 64; const u = await unit("2.4"); let e = null; try { await bkWrite(u.rq, 40, m.get(40)); } catch (er) { e = er; }
+  const takes = !e, r = await restore(u.rq, m, ["gSongs"]), x = (await objs(u)).get(40)[R54];      // (a 2.5 with languages takes the bit)
+  if (takes) say((await objs(u)).has(99) && !r.failed.length && x === 64 && !r.setTrimmed, "rmt[54] = 64 (the language) is taken by a 2.5, and restored", `${x}; ${res(r)}`);
+  else { say(e.key === "invalid", "rmt[54] = 64 (2.5's language) is refused by the unit", e.key); say(!r.failed.length && x === 0 && r.setTrimmed === "lang", "and restored without it, said", res(r)); } }
 
 console.log("\n== a2) the tuning bytes (song record 199, 200) on a unit without that row");
 {
@@ -297,5 +302,22 @@ for (const v of ["2.4", "2.3.2", "2.2"]) {
   say(g[R54] === (v === "2.4" ? 63 : 7) && g[S.ped + 1] === 44 && t.setTrimmed === (v !== "2.4") && !t.changed().length, `${v}: sent, ${v === "2.4" ? "whole" : "without the bits it refuses, said"}, nothing left to send`, `rmt[54] = ${g[R54]}, trimmed ${t.setTrimmed}, left ${t.changed()}`);
 }
 { const x = await unit("2.2"); let e = null; try { await bkWrite(x.rq, 98, Uint8Array.from([0x47, 1, 3, 0, 0, 0, 0, 0, 0, 0])); } catch (er) { e = er; } say(e && e.key === "objectUnknown", "2.2: object 98 refused at its begin (rc 1) is said as unknown to that firmware", e && e.key); }
+// ------------------------------------------------------------------ f ---
+console.log("\n== f) what a 2.5 would save (user kits 100, tunings 99, the language bit) onto the units of today");
+for (const v of ["2.4", "2.3.2"]) {
+  const K = await imp("kits.js"), m = new Map([...A].map(([id, d]) => [id, Uint8Array.from(d)])), kit = new Uint8Array(60);
+  kit.set([0xA5, 9, 1]); txt(kit, 4, 8, "MIO"); const tune = TUNE, b = m.get(41);
+  b[208] = 48; b[199] = 1; b[200] = K.tuneSig(48, tune); m.get(40)[R54] = 64 + 36;
+  m.set(100, K.kitBytes(Array.from({ length: 16 }, (_, i) => (i === 2 ? kit : null)))); m.set(99, K.tuneBytes([{ kit: 48, v: tune }]));
+  let u = await unit(v); const r = await restore(u.rq, m, ALL, () => {}, { slots: 3, songVer: 5 });
+  const own = (await objs(u)).has(99), lang = r.setTrimmed !== "lang";      // (own: a 2.5; one with no languages yet refuses the bit)
+  say(!r.failed.length && (own ? !r.kitsDown.length && !r.kitsGone && !r.untuned && (!lang || !r.setTrimmed) : r.kitsDown.length === 1 && r.kitsGone === 1 && r.untuned && r.setTrimmed === (v === "2.4" ? "lang" : true)), `${v}${own ? " (a 2.5)" : ""}: all taken, ${own ? "nothing lost" : "said"}`, `${res(r)}; down ${r.kitsDown}; trimmed ${r.setTrimmed}`);
+  for (const w of ["read back", "rebooted"]) {
+    const g = await objs(u), b41 = g.get(41), bit = g.get(40)[R54];
+    if (own) say(b41[208] === 48 && b41[199] === 1 && b41[200] === m.get(41)[200] && !where(m.get(99), g.get(99)) && !where(m.get(100), g.get(100)) && bit === (lang ? 100 : 36), `${v} (a 2.5): ${w}: the bank on its user kit with its tuning, the language ${lang ? "kept" : "off"}`, `kit ${b41[208]}, row ${b41[199]}, rmt[54] ${bit}`);
+    else say(b41[208] === 14 && !b41[199] && bit === (v === "2.4" ? 36 : 4), `${v}: ${w}: the bank on the kit its own came from, the language off`, `kit ${b41[208]}, rmt[54] ${bit}`);
+    if (w === "read back") u = await u.reboot();
+  }
+}
 console.log(bad ? `\nbackup24: ${bad} FAIL` : "\nbackup24: OK");
 process.exit(bad ? 1 : 0);

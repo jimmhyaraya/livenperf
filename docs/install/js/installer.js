@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=be9e9467";
-import { checkPackage, modelOf } from "./pkg.js?v=be9e9467";
-import * as EX from "./examples.js?v=be9e9467";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=be9e9467";
-import { FM6 } from "./fm6.js?v=be9e9467";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=35a3955d";
+import { checkPackage, modelOf } from "./pkg.js?v=35a3955d";
+import * as EX from "./examples.js?v=35a3955d";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=35a3955d";
+import { FM6 } from "./fm6.js?v=35a3955d";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,6 +43,7 @@ const T = {
     fm1NormalNote: "FM-1: this is the normal 1.0 build, not a -test one (the -test does not fit on the FM-1 yet). It has no battery log.",
     v14Note: "1.4 stores songs and USER sounds in a new format: they are converted the first time the unit starts. Going back to 1.3 or earlier afterwards leaves the songs and USER sounds empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     usr3Note: "FM-1 from 0.8: user sample slot USR3 is now 76 KB (its last 4 KB keep the pattern bank). A USR3 sample longer than about 7 seconds stops playing after the update: back it up with the editor first and send it again shorter.",
+    v25Note: "2.5 adds your own drum kits and room for one more language. Going back to 2.4 or earlier erases the user kits and the drum tuning of the banks that use them: save a full backup with the editor first. Coming from 2.3 or earlier: TUNE and DECAY now belong to each bank, and tunings made per kit are not carried over.",
     v24Note: "Since 2.4 the drums' TUNE and DECAY belong to each bank. Tunings made per kit in 2.3 are not carried over: write them down first if you need them, and set them again in each bank.",
     v141Note: "1.4.1 stores songs as references to their sounds, in a new format: they are converted the first time the unit starts. Going back to 1.4 or an earlier version afterwards loses them: 1.4 erases, as soon as it starts and without asking, the 27 songs and the USER sounds past U336 (FM-1) or U504 (SMK-37); 1.3 and earlier show the songs empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     olderPkg: (cur, pkg) => `The unit has ${cur}, newer than this package (${pkg}). Installing an older version can erase banks and USER presets when the unit starts (1.4 over 1.4.1 erases all 27 banks). Save a full backup with the editor (Backup tab) first.`,
@@ -53,7 +54,7 @@ const T = {
     found: (t) => `Found: <span class="dev">${t}</span>`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
     foundStock: "It runs another firmware (factory or third party). Choose the model in your hands.",
-    foundLoader: "An earlier update was interrupted: the unit is waiting in update mode. Install to finish it.",
+    foundLoader: "This update was interrupted. Finish it with LIVEnPERF first. Once the keyboard starts, you can go back to the factory firmware.",
     pickModel: "Choose the model.",
     otherSmk: (dev, want) => `The unit reports ${dev}. I checked the label: it is an ${want}. (An Elite with an older firmware reports itself as a Pro.)`,
     notFm1: (dev) => `The unit reports ${dev}: it is not an FM-1. Choose its model.`,
@@ -101,6 +102,7 @@ const T = {
     stopped: "The unit stopped answering. Plug it back in, press Connect, then Install: the update continues.",
     stopped1: "The unit stopped before writing anything. Press Connect and try again.",
     lost1: "The USB connection was lost before anything was written; the unit keeps its previous firmware. Plug it back in (same cable, straight to the computer), press Connect and try again.",
+    finish: "This update was interrupted. Finish it with LIVEnPERF first. Once the keyboard starts, you can go back to the factory firmware. Nothing was written.",
     noloader: "The unit in update mode did not appear. Unplug it, plug it back in, press Connect, then Install: it stays in update mode until it is finished.",
     noreturn: "The unit did not come back after the write. On a Mac, check for a window asking to allow the accessory and click Allow; otherwise switch the unit off and on. Then press Connect to check.",
     mismatch: (id) => `Written, but the unit reports ${id}. Press Connect to check, and ask for assistance if it repeats.`,
@@ -132,6 +134,7 @@ const T = {
     fm1NormalNote: "FM-1: esta es la versión 1.0 normal, no una -test (la -test aún no cabe en el FM-1). No lleva registro de batería.",
     v14Note: "La 1.4 guarda las canciones y los sonidos USER en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.3 o anterior deja las canciones y los sonidos USER vacíos. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     usr3Note: "FM-1 desde la 0.8: el espacio de sample USR3 ahora es de 76 KB (sus últimos 4 KB guardan el banco de patrones). Un sample en USR3 de más de unos 7 segundos deja de sonar tras actualizar: respáldalo antes con el editor y vuelve a enviarlo más corto.",
+    v25Note: "La 2.5 agrega kits de batería propios y espacio para un idioma más. Volver a la 2.4 o anterior borra los kits de usuario y la afinación de batería de los bancos que los usan: guarda antes un respaldo completo con el editor. Si vienes de la 2.3 o anterior: TUNE y DECAY ahora son de cada banco, y las afinaciones hechas por kit no se conservan.",
     v24Note: "Desde la 2.4, TUNE y DECAY de la batería pertenecen a cada banco. Las afinaciones por kit hechas en la 2.3 no se conservan: anótalas antes si las necesitas y vuelve a ajustarlas en cada banco.",
     v141Note: "La 1.4.1 guarda las canciones como referencias a sus sonidos, en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.4 o a una versión anterior las pierde: la 1.4 borra, apenas arranca y sin preguntar, las 27 canciones y los sonidos USER sobre U336 (FM-1) o U504 (SMK-37); la 1.3 y anteriores muestran las canciones vacías. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     olderPkg: (cur, pkg) => `El equipo tiene ${cur}, más nueva que este paquete (${pkg}). Instalar una versión anterior puede borrar bancos y presets USER al arrancar (la 1.4 sobre la 1.4.1 borra los 27 bancos). Guarda antes un respaldo completo con el editor (pestaña Respaldo).`,
@@ -142,7 +145,7 @@ const T = {
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
     foundStock: "Tiene otro firmware (de fábrica o de terceros). Elige el modelo que tienes en las manos.",
-    foundLoader: "Una actualización anterior se interrumpió: el equipo espera en modo de actualización. Instala para terminarla.",
+    foundLoader: "Esta actualización se interrumpió. Termínala primero con LIVEnPERF. Cuando el teclado encienda, puedes volver al firmware de fábrica.",
     pickModel: "Elige el modelo.",
     otherSmk: (dev, want) => `El equipo dice ${dev}. Revisé la etiqueta: es un ${want}. (Un Elite con firmware antiguo se presenta como Pro.)`,
     notFm1: (dev) => `El equipo dice ${dev}: no es un FM-1. Elige su modelo.`,
@@ -190,6 +193,7 @@ const T = {
     stopped: "El equipo dejó de responder. Vuelve a conectarlo, presiona Conectar y luego Instalar: la actualización continúa.",
     stopped1: "El equipo se detuvo antes de escribir nada. Presiona Conectar y vuelve a intentarlo.",
     lost1: "Se perdió la conexión USB antes de escribir nada; el equipo conserva su firmware anterior. Vuelve a conectarlo (mismo cable, directo al computador), presiona Conectar y vuelve a intentarlo.",
+    finish: "Esta actualización se interrumpió. Termínala primero con LIVEnPERF. Cuando el teclado encienda, puedes volver al firmware de fábrica. No se escribió nada.",
     noloader: "No apareció el equipo en modo de actualización. Desconéctalo, vuelve a conectarlo, presiona Conectar y luego Instalar: se queda en modo de actualización hasta terminar.",
     noreturn: "El equipo no volvió después de escribir. En un Mac, revisa si hay una ventana que pide permitir el accesorio y presiona Permitir; si no, apaga y enciende el equipo. Luego presiona Conectar para revisar.",
     mismatch: (id) => `Escrito, pero el equipo dice ${id}. Presiona Conectar para revisar y pide asistencia si se repite.`,
@@ -477,6 +481,7 @@ async function install1() {
     };
     let got;
     if (resume) {
+      if (!OURS.test(product)) throw Object.assign(new Error("finish"), { code: "finish" });   // (2.5: a cut update of ours is never finished with another firmware's package)
       const ota = await up.find(IS_OTA, true);
       if (!ota) throw Object.assign(new Error("noloader"), { code: "noloader" });
       if (!OUR_LOADER(ota.id) || keyOf(modelOf(ota.id.text)) !== chosen) { ota.link.close(); throw Object.assign(new Error("foreign"), { code: "foreign", detail: ota.id.text }); }
