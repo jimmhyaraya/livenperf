@@ -491,7 +491,7 @@ static void jr_glide_run(void)                          /* every pass of jr_poll
             jr_gl[k].on = 0;
         return;
     }
-    jr_gl_acc = clamp(jr_gl_acc + (int32_t)(now - jr_gl_ms) * JR_GLR, 0, 8 << 8);
+    jr_gl_acc = clamp(jr_gl_acc + (int32_t)(now - jr_gl_ms) * JR_GLR, 0, 40 << 8);   /* (0.7: 8 before: a slow pass, the screen drawn, held the value back) */
     jr_gl_ms = now;
     n = jr_gl_acc >> 8;
     if (!n)
@@ -523,8 +523,10 @@ static void jr_step(track_t *t, uint32_t id, int32_t s, uint32_t j, uint32_t sho
             return;
         jr_put(t, id, v);
     }
-    else if (id == P_ED_FX && t->engine == ENGI_POLYMOD)   /* (0.7, JJ: A's PULSE WIDTH came half a second late, B's at once) the
-        jr_put(t, id, v);                               * engine takes the width there sample by sample: no glide here */
+    /* (0.7, JJ: J-PRO's A PULSE WIDTH came up to half a second late, B's at once) the engine takes the width there
+     * sample by sample: no glide here */
+    else if (id == P_ED_FX && t->engine == ENGI_POLYMOD)
+        jr_put(t, id, v);
     else
         jr_glide(t, id, v);
 }
@@ -2320,39 +2322,91 @@ static void jr_cut4(char *v, int cut)
 }
 /* a round knob (JJ, UX): the arc from 135 to 405 degrees, 4.5 px, lit in c up to v (0 .. 100), the rest grey; the disc
  * inside in `in`. Whole numbers: distances in 1/16 px, the arc's end by a sine */
+/* (0.7, JJ: the knobs answered late, "as of rubber": the page was drawn again at each step of a turn, and a knob cost a
+ * square root a pixel) the same pixels from a table: a quarter of the radius 22's circle, the ring's cover (0 .. 16) and
+ * the disc's (17: all of it), and each colour's 16 shades mixed once a knob */
+#define JR_DIAL_R 22
+static const uint8_t JR_DIAL_KR[24 * 24] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16, 16, 16, 16, 8, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16, 16, 16, 16, 8, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 16, 16, 16, 16, 7, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 16, 16, 16, 16, 5, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 16, 16, 16, 16, 3, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 16, 16, 16, 15, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 16, 16, 16, 16, 11, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 16, 16, 16, 16, 6, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 16, 16, 16, 16, 1, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 16, 16, 16, 16, 10, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 16, 16, 16, 16, 16, 3, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 12, 16, 16, 16, 16, 9, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 16, 16, 16, 16, 14, 1, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11, 16, 16, 16, 16, 16, 5, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 12, 16, 16, 16, 16, 16, 8, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 16, 16, 16, 16, 16, 16, 10, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 1, 7, 14, 16, 16, 16, 16, 16, 16, 10, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 1, 4, 7, 11, 16, 16, 16, 16, 16, 16, 16, 16, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 14, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 9, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    16, 16, 16, 16, 16, 16, 16, 16, 16, 10, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    16, 16, 16, 16, 16, 15, 11, 6, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    8, 8, 7, 5, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static const uint8_t JR_DIAL_KD[24 * 24] = {
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 16, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 16, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 15, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 12, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 9, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 4, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 14, 0, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 8, 0, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 12, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 17, 17, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 17, 17, 15, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    17, 17, 17, 17, 17, 17, 14, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    16, 16, 15, 12, 9, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 static void jr_dial_draw(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t c, uint16_t in)
 {
     const uint16_t off = RGB(62, 64, 72);
     uint32_t ph = (uint32_t)((135 + 27 * clamp(v, 0, 100) / 10) % 360) * 11930465u;   /* (2^32 / 360) */
     int32_t ex = osc_sine(ph + 0x40000000u), ey = osc_sine(ph), x, y, big = v * 27 / 10 > 180;
-    if (cy + cv_oy + r + 2 < 0 || cy + cv_oy - r - 2 >= (int32_t)cv_h)
+    uint16_t mc[17], mo[17], mi[17];
+    uint32_t i;
+    (void)r;                                            /* (JR_DIAL_R: the table's) */
+    if (cy + cv_oy + JR_DIAL_R + 2 < 0 || cy + cv_oy - JR_DIAL_R - 2 >= (int32_t)cv_h)
         return;                                         /* (not in this strip) */
-    for (y = -r - 1; y <= r + 1; y++)
-        for (x = -r - 1; x <= r + 1; x++) {
-            uint32_t q = (uint32_t)(x * x + y * y) << 8, d = 0, b;
-            int32_t k;
-            if (q >= (uint32_t)((r * 16 + 8) * (r * 16 + 8)))
-                continue;                               /* (QA Y70-22: outside; inside the disc: no root needed) */
-            if (q < (uint32_t)((r * 16 - 96) * (r * 16 - 96))) {
+    for (i = 1; i <= 16u; i++) {
+        mc[i] = ux_mix(JR_BLACK, c, i * 100u / 16u);
+        mo[i] = ux_mix(JR_BLACK, off, i * 100u / 16u);
+        mi[i] = ux_mix(JR_BLACK, in, i * 100u / 16u);
+    }
+    for (y = -JR_DIAL_R - 1; y <= JR_DIAL_R + 1; y++) {
+        if (cy + y + cv_oy < 0 || cy + y + cv_oy >= (int32_t)cv_h)
+            continue;                                   /* (a row of another strip) */
+        for (x = -JR_DIAL_R - 1; x <= JR_DIAL_R + 1; x++) {
+            uint32_t at = (uint32_t)((y < 0 ? -y : y) * 24 + (x < 0 ? -x : x)), k = JR_DIAL_KR[at], kd = JR_DIAL_KD[at];
+            if (kd == 17u) {
                 cv_pset(cx + x, cy + y, in);
-                continue;
-            }
-            for (b = 1u << 10; b; b >>= 1)              /* d = sqrt(q): 1/16 px */
-                if ((d | b) * (d | b) <= q)
-                    d |= b;
-            k = clamp(r * 16 + 8 - (int32_t)d, 0, 16);
-            if ((int32_t)d - (r * 16 - 72) + 8 < k)
-                k = (int32_t)d - (r * 16 - 72) + 8;
-            if (k > 0 && !(y > 0 && y > (x < 0 ? -x : x))) {   /* the arc (not the gap at the bottom) */
+            } else if (k && !(y > 0 && y > (x < 0 ? -x : x))) {   /* the arc (not the gap at the bottom) */
                 int32_t s = -x - y, e = x * ey - y * ex;        /* past the start (135), before the end */
                 int lit = v > 0 && (big ? s >= 0 || e >= 0 : s >= 0 && e >= 0);
-                cv_pset(cx + x, cy + y, ux_mix(JR_BLACK, lit ? c : off, (uint32_t)k * 100u / 16u));
-            } else {
-                k = clamp(r * 16 - 88 - (int32_t)d + 8, 0, 16);   /* the disc: 5.5 px in */
-                if (k > 0)
-                    cv_pset(cx + x, cy + y, ux_mix(JR_BLACK, in, (uint32_t)k * 100u / 16u));
+                cv_pset(cx + x, cy + y, lit ? mc[k] : mo[k]);
+            } else if (kd) {
+                cv_pset(cx + x, cy + y, mi[kd]);
             }
         }
+    }
 }
 /* the knob page as eight round knobs, four over four (154 rows): a section's name at 4 and its line at 14, the circle's
  * centre at 41 (radius 22) with the value inside, the knob's name at 62; the lower row 77 below. The knob moved last:

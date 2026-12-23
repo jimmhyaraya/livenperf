@@ -2,6 +2,8 @@
 
 ## Next (in development)
 
+- The knobs answer at once again (JJ: "as of rubber" with the round knobs): a round knob is drawn from a table, the same pixels at a fraction of the work, and a value no longer waits for the screen.
+
 - J-MINI as the original's panel (JJ): four knob pages in its order (CONTROLLERS, OSCILLATOR BANK, MIXER, MODIFIERS) and FX; each oscillator its RANGE (LO to 2') and its six waves, oscillator 1's volume, NOISE white or pink, the MODULATION MIX of two sources to the oscillators and the filter; the pads a switch each. A sound saved before sounds the same.
 - J-106: the pads a button of the original's panel each (POLY 1 2, RANGE 16' 8' 4', PWM LFO, PULSE, SAW, VCF INV, VCA ENV, CHORUS OFF I II, PORTA), in groups with their names. HPF is the VCF page's knob; TOUCH is MENU > VELO.
 - J-PRO: oscillator A's PULSE WIDTH knob answers at once (it came up to half a second late).
