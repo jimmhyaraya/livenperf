@@ -418,7 +418,9 @@ int main(void)
             {ENGI_ACID, 1, 4, "DEC", 127}, {ENGI_ACID, 5, 8, "ENVM", 127},
             {ENGI_BLADE, 9, 12, "BAL", 127}, {ENGI_BLADE, 13, 15, "SLOW", 127}, {ENGI_BLADE, 1, 4, "DTUN", 30},
             {ENGI_BLADE, 5, 8, "TCH", 127},
+#if LNP_CHIP                     /* (2.7: CHIP retired; its pads with it) */
             {ENGI_CHIP, 9, 9, "CHIP", 0}, {ENGI_CHIP, 10, 15, "CHIP", 7}, {ENGI_CHIP, 1, 8, "WAVE", 7},
+#endif
             {ENGI_CLAV, 9, 12, "PICK", 3}, {ENGI_CLAV, 13, 15, "FILT", 2}, {ENGI_CLAV, 1, 4, "DEC", 127},
             {ENGI_CLAV, 5, 8, "MUTE", 127},
             {ENGI_DCO, 9, 10, "WAVE", 2}, {ENGI_DCO, 11, 11, "SUB", 80},
@@ -562,6 +564,7 @@ int main(void)
                 }
             }
         }
+#if LNP_CHIP
         /* CHIP: LOFI's chips have 5 waves, the pads past them dark and taking nothing */
         set_engine_of(t, ENGI_CHIP), frames(1);
         EG_TAP(9);
@@ -572,6 +575,10 @@ int main(void)
         CHECK(t->p[P_E1] == 1 && rgb(LNP_PP_DEG(7u), 0, 0, 0), "CHIP 4BIT, pad 8: dark, nothing (%d)", t->p[P_E1]);
         EG_TAP(5);
         CHECK(t->p[P_E1] == 4 && !strcmp(ui.msg, "CHIP WAVE: WRAM"), "CHIP 4BIT, pad 5: WRAM (%d, %s)", t->p[P_E1], ui.msg);
+#else
+        for (k = 0; k < NELEM(LNP_EG); k++)
+            CHECK(LNP_EG[k].eng != ENGI_CHIP, "2.7: no pads for CHIP, retired");
+#endif
         {   /* (2.0.1, QA ENG-03) SAMPLE: a set not installed, its pad dark and taking nothing (not TINE EP under it) */
             uint32_t v, miss = SMP_NSETS;
             for (k = 0; k < NENGINES && ENGINES[k] != &ENG_SAMPLE; k++)

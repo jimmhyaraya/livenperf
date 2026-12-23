@@ -628,7 +628,7 @@ UI_SMALL static void lnp_foot_title(const page_t *pg, char *ti, uint32_t *k, uin
         str_cpy(ti, "GLO", 10);
     } else if (pg->fam == FAM_FX && str_eq(pg->title, "FILTER")) {
         str_cpy(ti, "FX TONE", 10);                  /* (the DJ filter; EDIT's FILTER is the engine's) */
-    } else if (pg->scope == SC_ENGINE && str_eq(ti, "MOTN") && TSEL->p[P_E0] >= CHIP_SID) {
+    } else if (LNP_CHIP && pg->scope == SC_ENGINE && str_eq(ti, "MOTN") && TSEL->p[P_E0] >= 5 /* CHIP_SID */) {
         str_cpy(ti, "FILT", 10);                     /* (2.0, UX: CHIP's SID page 2 is DTN CUT RES PW, a filter) */
     } else {
         for (i = 0; i < NELEM(PGN); i++)

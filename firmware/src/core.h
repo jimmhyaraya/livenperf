@@ -31,7 +31,13 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define ENGI_CHIP 3u             /* CHIP takes LOFI's number (a LOFI sound is a CHIP sound) */
 #define ENGI_TRIO 6u
 #define ENGI_SAMPLE 4u
-#define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN || \
+/* (2.7, Jim 2026-12-23: CHIP leaves, with the TRIO it plays, for the room the classic synths need: its sounds become
+ * the nearest of another engine, lnp_parts.c lnp_retired; the numbers, the favourites and the Program Changes stay.
+ * 1 brings it back as it was) */
+#ifndef LNP_CHIP
+#define LNP_CHIP 0
+#endif
+#define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN || (!LNP_CHIP && (e) == ENGI_CHIP) || \
                        (!LNP_CUERPO && (e) == ENGI_CUERPO) || ((e) >= ENGI_JU8 && !LNP_NEW26(e)) || (!FELUCCA_SLICE && (e) == ENGI_SLICE))   /* never offered (engines.c) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u

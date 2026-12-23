@@ -428,8 +428,10 @@ static const lnp_eg_t LNP_EG[] = {
     EG(ACID, 1, 4, S_, 5, LNP_EC_A, LNP_EV_P4), EG(ACID, 5, 4, S_, 4, LNP_EC_O, LNP_EV_P4),
     EG(BLADE, 9, 4, S_, 1, LNP_EC_C, LNP_EV_P4), EG(BLADE, 13, 3, S_, 5, LNP_EC_A, LNP_EV_P3),
     EG(BLADE, 1, 4, S_, 4, LNP_EC_B, LNP_EV_CT), EG(BLADE, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
+#if LNP_CHIP
     EG(CHIP, 9, 1, R_, 1, LNP_EC_B, 0), EG(CHIP, 10, 6, R_, 1, LNP_EC_B, 2),   /* (4BIT, 8BIT .. SIDHP: 4B/2, SIDNT the knob's) */
     EG(CHIP, 1, 8, R_, 2, LNP_EC_B, 0),                                       /* (SID: TRIO's first 8; the others: LOFI's 5) */
+#endif
     EG(CLAV, 9, 4, R_, 1, LNP_EC_B, 0), EG(CLAV, 13, 3, R_, 2, LNP_EC_O, 0), EG(CLAV, 1, 4, S_, 4, LNP_EC_A, LNP_EV_P4),
     EG(CLAV, 5, 4, S_, 8, LNP_EC_O, LNP_EV_P4),
     EG(DCO, 9, 2, LNP_EG_W, 1, LNP_EC_B, 0), EG(DCO, 11, 1, T_, 3, LNP_EC_B, LNP_EV_SUB),

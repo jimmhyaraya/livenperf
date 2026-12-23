@@ -171,7 +171,7 @@ if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -
 fi
 # Felucca #321 (TRIO retrigger) and Felucca-Engines #4 (LOFI tone filter), which SLOOP carries its own way
 if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w -Ibuild/gen \
-    -Ifirmware/src -o "$OUT/lnp_upstream_test" tests/lnp_upstream_test.c -lm; then
+    -Ifirmware/src -DLNP_CHIP=1 -o "$OUT/lnp_upstream_test" tests/lnp_upstream_test.c -lm; then
     run "TRIO retrigger keeps its filter, LOFI's WAVE under a note: no overflow (ASan + UBSan)" \
         env ASAN_OPTIONS=detect_leaks=0 "$OUT/lnp_upstream_test"
 fi
@@ -181,9 +181,12 @@ $CC -O2 -Wall -Wno-unused-function -o "$OUT/lnp_vel_test" tests/lnp_vel_test.c
 run "1.1 GLO > VELO: the curves, MIN / MAX, FIXED, the side record's bytes" "$OUT/lnp_vel_test"
 $CC -O2 -Wall -Wno-unused-function -DBOARD_SMK37=1 -o "$OUT/lnp_vel_smk" tests/lnp_vel_test.c
 run "1.2 GLO > VELO on the SMK-37: HARD from the factory, a MIN per engine" "$OUT/lnp_vel_smk"
-$CC -O1 -g -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_chip_test" tests/lnp_chip_test.c -lm
+$CC -O1 -g -w -DLNP_CHIP=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_chip_test" tests/lnp_chip_test.c -lm
 run "LIVEnPERF 1.1: CHIP plays TRIO's sounds as they were; retired engines' sounds to the nearest; none offered" \
     "$OUT/lnp_chip_test"
+$CC -O1 -g -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_nochip_test" tests/lnp_nochip_test.c -lm
+run "LIVEnPERF 2.7: CHIP retired: its 23 sounds and TRIO's to the nearest, the bank's numbers kept, offered nowhere" \
+    "$OUT/lnp_nochip_test"
 
 $CC -o "$OUT/recovery_test" tests/recovery_test.c
 run "application USB recovery and boot-loop guard" "$OUT/recovery_test"

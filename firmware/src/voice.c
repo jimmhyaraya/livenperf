@@ -372,11 +372,13 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
         if (e == &ENG_ANALOG) {
             v->s[0] = s0;
             v->s[1] = s1;
+#if LNP_CHIP
         } else if (e == &ENG_CHIP) {                    /* (LIVEnPERF 1.1: LOFI, TRIO; DIGITAL retired) */
             v->s[0] = s0;                               /* LOFI: the held sample; TRIO: the filter */
             if (chip_sid(t))
                 v->s[1] = s1;
             v->s[4] = s4;                               /* LOFI: the low-pass; TRIO: the sample waiting for its steps */
+#endif
         } else if (e == &ENG_NOISE) {
             v->s[0] = s0;                               /* the filter and the colour poles (2.5) */
             v->s[1] = s1;
@@ -397,10 +399,12 @@ static void unison_spread(track_t *t, voice_t *v, uint32_t r)
      * phase (ANALOG's osc 2, TRIO's 2 and 3, DIGITAL's and FM6's operators, the subs, SAMPLE's start...) */
     if (e == &ENG_ANALOG)
         analog_spread(t, v, r);
+#if LNP_CHIP
     else if (e == &ENG_LOFI)
         lofi_spread(t, v, r);
     else if (e == &ENG_TRIO)
         trio_spread(t, v, r);
+#endif
     else if (e == &ENG_NOISE)
         noise_spread(t, v, r);
     else if (e == &ENG_FM6)

@@ -262,7 +262,8 @@ int main(int argc, char **argv)
                 }
             }
         for (n = 0; n < NOLD; n++)                   /* (1.1) the INITs: 1.2.3's last NINIT entries */
-            if ((BANK[n].kind == BK_INIT) != (n >= NBASE)) {
+            if ((BANK[n].kind == BK_INIT || (n >= NBASE && BANK[n].kind == BK_GONE)) != (n >= NBASE)) {   /* (2.7: a retired
+                                                      * engine's INIT keeps its place there, GONE: CHIP's is ANALOG's) */
                 printf("ui: BANK %s (engine %u): the INITs must be the last %u entries\n", BANK[n].name, BANK[n].e, NINIT);
                 fails++;
             }
@@ -1079,7 +1080,8 @@ int main(int argc, char **argv)
                 uint8_t er = t->eng_req;
                 t->eng_req = (uint8_t)eng;
                 apply_preset_to(t, pi);
-                ok &= eng < NENGINES && t->p[P_AMODE] == 1 && t->p[P_ARATE] == 2;
+                /* (2.7: CHIP retired, and 8BIT ARP was the one factory sound with an arp of its own: with LNP_CHIP) */
+                ok &= eng < NENGINES ? t->p[P_AMODE] == 1 && t->p[P_ARATE] == 2 : !LNP_CHIP;
                 t->eng_req = er;
                 t->p[P_AMODE] = 0, t->p[P_AHOLD] = 0, t->nheld = 0;
                 apply_preset_to(t, 0);
