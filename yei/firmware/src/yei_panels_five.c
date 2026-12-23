@@ -33,6 +33,7 @@
 #define YF_KFB (YEI_K_OWN + 1u)    /* OSC B FREQUENCY */
 #define YF_KPWB (YEI_K_OWN + 2u)   /* OSC B PULSE WIDTH */
 #define YF_KKBD (YEI_K_OWN + 3u)   /* the filter's KEYBOARD */
+#define YF_KMIX (YEI_K_OWN + 4u)   /* WHEEL-MOD's SOURCE MIX: LFO .. NOISE */
 
 /* KEY TRACK's positions as PM_TRK keeps them (0: what every sound before 0.6.4 has) */
 static const uint8_t YF_TRK[3] = {1, 0, 2};
@@ -286,6 +287,7 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
         if (t->p[PM_LAW] == 3)                          /* (the original's pulse as measured: 12 % a mark, a square at 4.7) */
             return yf_tenths(v, clamp((((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) + 72) * 125 + 96) / 192, 0, 100));
         return yf_tenths(v, 50 + ((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) * 200 / 21 + (t->p[PRO_PWB] >= 64 ? 5 : -5)) / 10);
+    case YF_KMIX: return yf_tenths(v, t->p[PRO_WMIX] > 100 ? 0 : t->p[PRO_WMIX]);
     case YF_KKBD: {
         static const char *const KN[3] = {"OFF", "20 %", "FULL"};
         str_cpy(v, KN[yf_trk(t)], 24);
@@ -334,6 +336,9 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
         if (!low)
             yei_put(t, P_E2, clamp(b - base, 0, 36));
         return;
+    case YF_KMIX:
+        yei_put(t, PRO_WMIX, clamp((t->p[PRO_WMIX] > 100 ? 0 : t->p[PRO_WMIX]) + s, 0, 100));
+        return;
     case YF_KPWB:
         yei_put(t, PRO_PWB, clamp((t->p[PRO_PWB] ? t->p[PRO_PWB] : 64) + s, 1, 127));
         return;
@@ -348,18 +353,18 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
     }
 }
 
-static const yei_psec_t YF_KS_MOD[] = {{"POLY-MOD", 0, 1}, {"LFO", 2, 2}, {"GLIDE", 3, 3}, {0}},
+static const yei_psec_t YF_KS_MOD[] = {{"POLY-MOD", 0, 1}, {"LFO", 2, 2}, {"GLIDE", 3, 3}, {"WHEEL-MOD", 4, 4}, {0}},
                         YF_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}},
                         YF_KS_OSC[] = {{"OSC A", 0, 1}, {"OSC B", 2, 4}, {"MIXER", 5, 7}, {0}},
                         YF_KS_FLT[] = {{"FILTER", 0, 2}, {"FILTER ENV", 4, 7}, {0}};
 static const char *const YF_DIAL[YEI_NPG][8] = {
-    {"FLT ENV", "OSC B", "FREQ", "TIME"},
+    {"FLT ENV", "OSC B", "FREQ", "TIME", "MIX"},
     {"FREQ", "WIDTH", "FREQ", "FINE", "WIDTH", "OSC A", "OSC B", "NOISE"},
     {"CUTOFF", "RESO", "ENV AMT", 0, "ATTACK", "DECAY", "SUST", "RELEASE"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 static uint32_t yfive_kparam(uint32_t id)
 {
-    return id == YF_KFA ? PRO_FRQA : id == YF_KFB ? P_E2 : id == YF_KPWB ? PRO_PWB : P_COUNT;
+    return id == YF_KFA ? PRO_FRQA : id == YF_KFB ? P_E2 : id == YF_KPWB ? PRO_PWB : id == YF_KMIX ? PRO_WMIX : P_COUNT;
 }
 static ypn_hold_t yf_seq;
 static void yfive_seq(int which, int held)
@@ -397,7 +402,7 @@ const yei_panel_t YEI_PFIVE = {
     .pg = {
         {"MOD", YF_COL1, {{"ENV", "PM FILT ENV", P_E4, 0, 0}, {"B", "PM OSC B", PRO_PMB, 0, 0},
                            {"FRQ", "LFO FREQ", P_LRATE, 0, YF_COLLFO}, {"TIM", "GLIDE", P_GLIDE, 0, 0},
-                           YF_NO, YF_NO, YF_NO, YF_NO}},   /* (JJ, UX: four knobs, the top row) */
+                           {"MIX", "SOURCE MIX", YF_KMIX, 0, 0}, YF_NO, YF_NO, YF_NO}},   /* (JJ, UX: four knobs, the top row) */
         {"OSC", YF_COL0, {{"FRQ", "A FREQUENCY", YF_KFA, 0, 0}, {"PW", "A PULSE W", P_ED_FX, 4, 0},
                            {"FRQ", "B FREQUENCY", YF_KFB, 0, 0}, {"FIN", "B FINE", PRO_FINEB, 0, 0},
                            {"PW", "B PULSE W", YF_KPWB, 0, 0}, {"A", "OSC A", PRO_MIXA, 0, YF_COLLFO},
