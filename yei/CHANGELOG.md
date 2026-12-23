@@ -4,6 +4,8 @@
 
 - **J-PRO**: 35 of the original's factory programs, set as its panel had them, come first in its list (1 to 35); J-PRO's
   own 24 follow (36 to 59). What you saved, your favourites and the last sound played keep their sound: only the numbers moved.
+  A Program Change follows the list: 0 is now Brass, and Sync Sweep, 0 before, is 35. If you wrote an order of your own
+  with the web editor, J-PRO still opens on Sync Sweep: Reset order and Write order there give the new one.
   A first reading: to be played and compared with the original, one by one. Three are left out (two need the filter to
   sing by itself, one is a slow effect).
 - **J-PRO**'s engine has what its panel lacked: the level of A, noise, both waves of A at once, B's waves added, B's own
