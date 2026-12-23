@@ -20,7 +20,8 @@ def main():
     a.add_argument("--jim-dijo-si", action="store_true")
     a.add_argument("--emulador")
     a.add_argument("--port")
-    a.add_argument("--pasos", default="1,2,3,4,5,6,7", help="solo estos pasos; 8: ocho J-106 con chorus, dejando apagar la nota")
+    a.add_argument("--pasos", default="1,2,3,4,5,6,7", help="solo estos pasos; 8: ocho J-106 con chorus, dejando apagar la nota; "
+                   "10: TONE a la izquierda")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
         raise SystemExit("va a sonar: falta --jim-dijo-si")
@@ -99,6 +100,14 @@ def main():
         if 9 in pasos:
             caso(9, "TINE EP", 9)
             toca(A[:2], 3500, 2000)
+        if 10 in pasos:                                   # RUIDO-03: TONE a la izquierda, la nota se suelta y se oye su final
+            m.parte(0)
+            m.filtrado = True
+            for i, (son, e, tono) in enumerate((("DRY PLUCK", 14, -63), ("DRY PLUCK", 14, -40), ("TINE EP", 9, -40), ("ANTHEM", 22, -40))):
+                caso(i + 1, son, e)
+                m.filtros(tono, 0, 0)
+                print("     TONE %d" % tono, flush=True)
+                toca([[36, 43, 48]] * 2, 600, 2500)
         x = m.busca("E-PIANO", 27)
         if x:
             m.q.carga(*x)
