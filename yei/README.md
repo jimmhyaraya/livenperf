@@ -113,8 +113,7 @@ preset's own, saved with it, to even out one sound against another. **INSERT** (
 preset's: OFF, SOFT, HARD, FOLD, FUZZ, CRUSH (five kinds of distortion), PHASR, FLANG or CHOR. J-106,
 J-FISA and J-B3 have it on another page (the tables below). REV TYPE: ROOM, HALL, SPRING, PLATE, CATHEDRAL, AMBIENCE,
 STUDIO; DLY TYPE: MONO, PING-PONG, STEREO, ANALOG. The
-factory presets of J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-DX7 and J-OBX come dry (no reverb, delay or drive;
-some use the chorus); J-106's and J-8's have their own. TUNE (global) is on a knob of J-106, J-FISA, J-B3 and J-DX7, and
+factory presets come dry (no reverb, delay or drive); some use the chorus. TUNE (global) is on a knob of J-106, J-FISA, J-B3 and J-DX7, and
 in MENU > AUDIO for every synth.
 
 **FADERS ENV / FX** (0.3): the footer always shows what the four faders move (FADER BANK): ENV (white: ATTACK DECAY
