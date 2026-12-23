@@ -93,6 +93,7 @@ static uint32_t lnp_sig(void) { return 0; }
 static int lnp_focus_draw(void) { return 0; }   /* (the knob's view: lnp_song_test runs the real one) */
 static int lnp_alg_cell(uint32_t c, int32_t x0, int32_t y0) { (void)c; (void)x0; (void)y0; return 0; }   /* (2.0: lnp_alg_test) */
 static void lnp_ops_draw(void) {}                       /* (2.6: J-DX7 OPS, lnp_pages.c) */
+static uint32_t lnp_wave_k(const char *v) { (void)v; return 0; }   /* (2.7: a wave's shape, lnp_pages.c; lnp_song_test the real one) */
 static void lnp_fx_tag(void) {}
 static uint32_t lnp_focus_sig(void) { return 0; }
 static void lnp_graph(uint32_t g) { (void)g; }
