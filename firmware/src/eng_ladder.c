@@ -46,35 +46,30 @@ static const param_desc_t MINI_X[LADDER_NX] = {
 };
 
 /* The J Edition's sounds (its eng_ladder.c 0.6.4: the basses close while the note holds, the brass opens after the volume),
- * dry (UX's list: no delay, no reverb); 0..11 the places and names of before 2.6. GLIDE by this host's law (voice.c): the same ms */
+ * dry (UX's list: no delay, no reverb); 0..11 are 2.5's numbers, the banks'
+ * (what was there: in brackets where it is another sound). GLIDE by this host's law (voice.c): the same ms */
 static const preset_t LADDER_PRESETS[] = {
     /* name, {WAVE, WAV2, DTN, OSC2, OSC3, CUT, EMPH, DRV}, {A D S R}, CONTOUR, mono */
-    {"MINI BASS", {0, 0, 6, 100, 100, 61, 32, 28}, {0, 80, 104, 24}, 22, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 46, P_TRANS + 1, -24)},
-    {"MINI LEAD", {0, 2, 8, 110, 0, 84, 54, 34}, {2, 70, 110, 30}, 11, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 61)},
-    {"FAT BRASS", {0, 0, 12, 127, 60, 59, 24, 14}, {14, 80, 100, 34}, 18, 0, FX(0, 20, 0, 0)},
+    {"THICK BASS", {0, 0, 6, 100, 100, 61, 32, 28}, {0, 80, 104, 24}, 22, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 46, P_TRANS + 1, -24)},
+    {"FIFTH LEAD", {0, 4, 0, 100, 0, 91, 44, 24}, {2, 80, 110, 30}, 7, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 58)},   /* (MINI LEAD) */
+    {"HOLLOW PAD", {1, 9, 8, 100, 0, 61, 28, 4}, {70, 100, 110, 90}, 6, 0, FX(0, 40, 0, 0), XP(P_LD_FLT + 1, 6, P_LRATE + 1, 50)},   /* (FAT BRASS) */
     {"INIT", {0, 0, 8, 100, 0, 70, 30, 8}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
-    {"PEDAL BASS", {0, 2, 0, 100, 80, 53, 16, 16}, {0, 90, 100, 30}, 11, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 42, P_TRANS + 1, -24)},
-    {"RUBBER BAS", {2, 2, 4, 90, 0, 54, 40, 16}, {0, 72, 90, 20}, 27, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 52, P_TRANS + 1, -24)},
-    {"BOUNCE BAS", {2, 0, 5, 100, 70, 57, 42, 26}, {0, 70, 84, 16}, 28, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
+    {"ACID BASS", {0, 0, 0, 100, 0, 51, 100, 30}, {0, 70, 80, 14}, 32, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 57, P_TRANS + 1, -12)},   /* (PEDAL BASS) */
+    {"SNAP FUNK", {3, 2, 4, 100, 0, 55, 52, 24}, {0, 66, 74, 16}, 34, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},   /* (RUBBER BAS) */
+    {"TINE BELL", {2, 18, 0, 90, 0, 83, 18, 0}, {0, 80, 0, 72}, 14, 0, FX(0, 20, 0, 0)},   /* (BOUNCE BAS) */
     {"PROG LEAD", {0, 0, 10, 120, 90, 85, 48, 30}, {4, 80, 110, 40}, 10, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 64)},
     {"TRI LEAD", {1, 1, 3, 100, 0, 75, 34, 4}, {6, 80, 110, 40}, 4, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 58)},
-    {"SOFT LEAD", {1, 2, 6, 80, 0, 60, 18, 4}, {10, 80, 110, 50}, 8, 1, FX(0, 10, 0, 0), XP(P_GLIDE + 1, 54)},
+    {"WHISTLE", {1, 1, 0, 0, 0, 44, 118, 0}, {6, 80, 120, 40}, 5, 1, FX(0, 0, 0, 0),   /* (SOFT LEAD) */
+     XP(P_GLIDE + 1, 62, P_LD_PIT + 1, 1, P_LRATE + 1, 90)},
     {"SWEEP PAD", {0, 0, 14, 127, 0, 56, 56, 10}, {80, 100, 110, 90}, 18, 0, FX(0, 20, 0, 0)},
     {"FAT STAB", {0, 0, 12, 127, 80, 55, 28, 18}, {0, 84, 40, 24}, 31, 0, FX(0, 10, 0, 0)},
-    /* (2.6) more of the J Edition's */
-    {"TINE BELL", {2, 18, 0, 90, 0, 83, 18, 0}, {0, 80, 0, 72}, 14, 0, FX(0, 20, 0, 0)},
-    {"WHISTLE", {1, 1, 0, 0, 0, 44, 118, 0}, {6, 80, 120, 40}, 5, 1, FX(0, 0, 0, 0),
-     XP(P_GLIDE + 1, 62, P_LD_PIT + 1, 1, P_LRATE + 1, 90)},
-    {"MELLOW PAD", {1, 9, 8, 100, 0, 61, 28, 4}, {70, 100, 110, 90}, 6, 0, FX(0, 40, 0, 0), XP(P_LD_FLT + 1, 6, P_LRATE + 1, 50)},
-    {"ZAP BASS", {2, 2, 0, 100, 0, 52, 66, 24}, {0, 66, 40, 12}, 36, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12, P_ED_PIT + 1, 40)},
 };
 #define O3(w, iv) ((w) + 4 * (iv))   /* SAW TRI SQR PLS; -12 0 +7 +12 */
 #define MX(fa, fd, fs, trk, o3) {o3, 38, trk, [8] = fa, fd, fs}   /* (PW 38: 28.6 %) */
 static const int8_t LADDER_X[][LADDER_NX] = {
-    MX(0, 78, 30, 1, O3(0, 0)), MX(0, 84, 60, 2, O3(0, 0)), MX(56, 90, 80, 1, O3(0, 0)), MX(0, 84, 40, 1, O3(0, 0)),
-    MX(0, 90, 30, 1, O3(0, 0)), MX(0, 74, 20, 1, O3(2, 0)), MX(0, 68, 20, 1, O3(0, 0)), MX(0, 88, 60, 2, O3(0, 1)),
-    MX(0, 84, 60, 2, O3(1, 0)), MX(30, 90, 60, 2, O3(1, 0)), MX(108, 114, 30, 1, O3(0, 0)), MX(0, 80, 20, 1, O3(0, 0)),
-    MX(0, 84, 0, 2, O3(2, 0)), MX(0, 66, 0, 3, O3(1, 0)), MX(98, 110, 40, 1, O3(1, 0)), MX(0, 68, 10, 1, O3(2, 0)),
+    MX(0, 78, 30, 1, O3(0, 0)), MX(0, 84, 50, 2, O3(0, 0)), MX(98, 110, 40, 1, O3(1, 0)), MX(0, 84, 40, 1, O3(0, 0)),
+    MX(0, 68, 10, 1, O3(0, 0)), MX(0, 72, 15, 1, O3(2, 0)), MX(0, 84, 0, 2, O3(2, 0)), MX(0, 88, 60, 2, O3(0, 1)),
+    MX(0, 84, 60, 2, O3(1, 0)), MX(0, 66, 0, 3, O3(1, 0)), MX(108, 114, 30, 1, O3(0, 0)), MX(0, 80, 20, 1, O3(0, 0)),
 };
 #undef MX
 #undef O3
