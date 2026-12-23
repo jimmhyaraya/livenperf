@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* DRUM: a drum kit of 8 lanes (drum_voice.c, Felucca's own): KICK, SNARE, CLAP, HAT CL, HAT OP, TOM, RIM,
- * BELL. Before 1.0 it was PHYS's MODEL DRUM; projects and user presets saved then load as this engine
+/* DRUM (J-BEAT): a drum kit of 8 lanes: KICK, SNARE, CLAP, HAT CL, HAT OP, TOM, RIM, BELL. The drums are
+ * shared/engines/je_beat.c, one copy for LIVEnPERF and the Yei Edition; here, the keys, the kits, the lanes and the sounds. Before 1.0 it was PHYS's MODEL DRUM; projects and user presets saved then load as this engine
  * (drum_from_phys in core.h).
  *
  * Keys and notes: the keys play the General MIDI drum map with the kick on the first C (C KICK, C# RIM,
@@ -11,7 +11,7 @@
  * load as this engine, core.h drum_from_perc).
  *
  * Parameters: KIT the kit: STD (Felucca's own: TOM RIM BELL on lanes 6..8, other GM notes their congas, claves,
- * cymbals) or a model kit (80 10 66 55 77, 1.5.6 DEEP TIGHT PERC: every lane that kit's own piece, drum_voice.c DV_KIT; KICK does not
+ * cymbals) or a model kit (80 10 66 55 77, 1.5.6 DEEP TIGHT PERC: every lane that kit's own piece, je_beat.c; KICK does not
  * apply). Its stored values 1..3 were HAND CYM H+CYM (STD with CONGA CLAVE / CYM on lanes 6..8) until 1.0.4: they
  * play 66 10 77 now (DK_PLAYS), and whatever stores them lands there (params.c enum_orig, param_fit: the knob
  * steps over them, the editor's SET, projects, user presets, motion). KICK the kick (PUNCH, ROUND). TUNE (64: as
@@ -34,9 +34,10 @@
  *
  * State: 8 lanes per part in the part's engine memory (engines.c eng_mem; drum_kit_of: the parameters, coefficients, voice and metal
  * source of each lane). */
-#include "drum_voice.c"
+#include "je.h"
+#include JE_SRC(je_beat.c)
 
-/* 1.5.6 (Discussion #216): DEEP TIGHT PERC (9..11), kits put together from the five's pieces (drum_voice.c DV_KIT),
+/* 1.5.6 (Discussion #216): DEEP TIGHT PERC (9..11), kits put together from the five's pieces (je_beat.c),
  * appended. Firmware before 1.5.6 clamps 9..11 to 8 (77) when it loads them (param_fit) */
 enum { DK_STD, DK_HAND, DK_CYM, DK_HCYM, DK_80, DK_10, DK_66, DK_55, DK_77, DK_DEEP, DK_TIGHT, DK_PERC, DK_COUNT };   /* (stored values) */
 /* the kit a stored KIT value plays: HAND CYM H+CYM (retired after 1.0.4) -> 66 (a conga on TOM), 10 (a cymbal on
@@ -52,15 +53,10 @@ static const uint8_t DV_TYPE_LANE[DVT_COUNT] = {
 };
 
 typedef struct {
-    dv_param_t key;              /* the parameters the coefficients were set up with */
-    dv_coef_t c;
-    dv_voice_t v;
-    dv_metal_t mb;
+    beat_t b;                    /* the drum (je_beat.c) */
     uint8_t owner;               /* the voice playing the lane: index + 1, 0 = none */
     uint8_t role;                /* the drum struck (DVT_*) */
     int8_t st;                   /* its semitones from the designed pitch (the GM map) */
-    uint8_t drv;                 /* Yei 0.5 (QA A5-02): the DRV the last block played (was a pad byte) */
-    int32_t tail, fade;          /* Yei 0.5 (QA A-01): the lane's last output sample; a re-strike's fading step */
 } drum_lane_t;
 
 ENG_MEM_FITS("DRUM", sizeof(drum_lane_t) * DV_NLANE);
@@ -227,9 +223,8 @@ static void drum_note_on(track_t *t, voice_t *v)
     if (L->owner == i + 1u)                              /* this voice played another lane: it stops there */
         L->owner = 0;
     L = &K[lane];
-    if (L->role != role || L->v.type != dv_run_type(role)) {   /* another drum on this lane: from rest */
-        dv_init(&L->v, role);
-        L->key.type = 0xFF;
+    if (L->role != role || L->b.v.type != dv_run_type(role)) {   /* another drum on this lane: from rest */
+        beat_init(&L->b, role);
         L->role = (uint8_t)role;
     }
     L->st = (int8_t)st;
@@ -239,9 +234,9 @@ static void drum_note_on(track_t *t, voice_t *v)
     v->env = 1 << 24;                                    /* the ADSR held at full from here, not from drum_amp:
                                                           * a key-off before the first block (zero-length MIDI
                                                           * notes) would end a fresh voice at env 0 in env_tick */
-    dv_trigger(&L->v);
-    if (lane == DV_HATC && K[DV_HATO].v.live)            /* a closed hat chokes the open one */
-        dv_choke(&K[DV_HATO].v);
+    dv_trigger(&L->b.v);
+    if (lane == DV_HATC && K[DV_HATO].b.v.live)            /* a closed hat chokes the open one */
+        dv_choke(&K[DV_HATO].b.v);
 }
 
 /* the voice's amplitude: the hit, not the ADSR (which still runs, held at full so a release never ends
@@ -252,7 +247,7 @@ static int32_t drum_amp(track_t *t, voice_t *v, int32_t adsr)
     (void)adsr;
     if (!v->active)                                      /* (taken for another part: env_tick ended it) */
         return 0;
-    if (!L || (!L->v.live && !L->v.trig)) {
+    if (!L || (!L->b.v.live && !L->b.v.trig)) {
         v->active = v->gate = 0;
         v->stage = 0;
         v->env = 0;
@@ -267,9 +262,10 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     const int16_t *p = t->p;
     drum_lane_t *L = drum_lane_of(t, v);
     dv_param_t k;
-    int32_t y[CTL], mb[CTL], acc = clamp(p[P_E5] * v->vel * 4, 0, 65536), drv = p[P_E7], g = 0, mk = 0;   /* acc Q16 */
-    int32_t lv = clamp(p[P_LN0 + ((uint32_t)v->s[0] & (DV_NLANE - 1u))], 0, 127), tail, g0 = 0, mk0 = 0, x = 0;
-    uint32_t i, r, ring;
+    int32_t y[CTL], acc = clamp(p[P_E5] * v->vel * 4, 0, 65536);   /* acc Q16 */
+    int32_t lv = clamp(p[P_LN0 + ((uint32_t)v->s[0] & (DV_NLANE - 1u))], 0, 127);
+    uint32_t i;
+    uint8_t drv;
     vmod_t ml;                                           /* (only its amplitude ramp is read: voice_amp) */
     if (!L)
         return;
@@ -282,63 +278,24 @@ static void drum_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     }
     if (n > CTL)
         n = CTL;
-    r = L->role;
-    dv_default(&k, r);                                   /* the knobs move every lane from its design (64) */
+    dv_default(&k, L->role);                             /* the knobs move every lane from its design (64) */
     k.decay = (uint8_t)clamp(k.decay + p[P_E3] - 64, 0, 127);
     k.tone = (uint8_t)clamp(k.tone + p[P_E2] - 64, 0, 127);
     k.extra = (uint8_t)clamp(k.extra + p[P_E4] - 64, 0, 127);
     k.accent = (uint8_t)clamp(acc >> 9, 0, 127);         /* (Q16 -> 0..127) */
     k.tune = (int16_t)(L->st * 16 + (p[P_E1] - 64) * 3);   /* +-12 semitones */
-    if (((const uint32_t *)&k)[0] != ((const uint32_t *)&L->key)[0] ||
-        ((const uint32_t *)&k)[1] != ((const uint32_t *)&L->key)[1]) {
-        dv_setup(&L->c, &k);                             /* (a parameter moved) */
-        L->key = k;
-        if (dv_uses_metal(L->c.type))
-            dv_metal_tune(&L->mb, &L->c);
-    }
-    if (dv_uses_metal(L->c.type) && (L->v.live || L->v.trig))
-        dv_metal_run(&L->mb, mb, n);
-    if (L->v.trig)                                       /* a lane struck again while it rings: its last */
-        L->fade = L->v.live ? L->fade + L->tail : 0;     /* sample fades out, not a step to 0 */
-    tail = L->fade;
-    ring = L->v.live && !L->v.trig;                      /* (a fresh hit takes DRV as it is) */
-    dv_run(&L->c, &L->v, mb, y, n);
+    drv = L->b.drv;
+    beat_run(&L->b, &k, 256, p[P_E7], y, n);
     if ((drum_mute[(uint32_t)(t - trk) % NPART] >> ((uint32_t)v->s[0] & (DV_NLANE - 1u))) & 1u) {
-        L->tail = L->fade = 0;
+        L->b.tail = L->b.fade = 0;
+        L->b.drv = drv;                                  /* (the DRV last heard) */
         return;                                          /* (a muted lane rings on unheard) */
     }
-    drv = clamp(drv, 0, 127);
-    if (drv > 0) {                                       /* DRV: x1..x4 into the soft clip, the level kept (Q12) */
-        g = 4096 + drv * 3 * 4096 / 127;
-        mk = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * g) >> 12));
-    }
-    if (ring && L->drv != drv && n) {                    /* Yei 0.5 (QA A5-02): DRV moved on a ringing drum: the */
-        x = 1;                                           /* old drive crossfades to the new over the block */
-        if (L->drv) {
-            g0 = 4096 + L->drv * 3 * 4096 / 127;
-            mk0 = (int32_t)((19661u << 15) / (uint32_t)softclip((19661 * g0) >> 12));
-        }
-    }
-    L->drv = (uint8_t)drv;
-    for (i = 0; i < n; i++) {                            /* x1.25 and the knee below, in 32 bits */
-        int32_t s = y[i];
-        if (x) {
-            int32_t a = g0 ? (softclip((s * g0) >> 12) * mk0) >> 15 : s, b = g ? (softclip((s * g) >> 12) * mk) >> 15 : s;
-            s = a + (b - a) * (int32_t)(i + 1u) / (int32_t)n;
-        } else if (g) {
-            s = (softclip((s * g) >> 12) * mk) >> 15;
-        }
-        s = voice_amp(soft_knee(s + (s >> 2), 24000), m, i) * 2;
-        L->tail = s;                                     /* (QA A5-05: the voice's own sample, not the fade's) */
-        if (tail) {                                      /* Yei 0.5 (QA A-01): ~1.5 ms (1/64 a sample) */
-            s += tail;
-            tail -= tail >> 6;
-            if (tail > -64 && tail < 64)
-                tail = 0;
-        }
-        out[i] += s;
-    }
-    L->fade = tail;
+    for (i = 0; i < n; i++)
+        y[i] = voice_amp(y[i], m, i) * 2;
+    beat_tail(&L->b, y, n);
+    for (i = 0; i < n; i++)
+        out[i] += y[i];
 }
 
 /* the GM drum map, the first C (key 7) is the kick (C2, 36) */
@@ -349,7 +306,7 @@ static int32_t drum_keys(const track_t *t, uint32_t k)
 }
 
 #if FELUCCA_JUNO
-/* Yei Edition 0.5 (Jim 2026-12-20): J-BEAT's kits, group R: electronic drums, every hit synthesized (drum_voice.c),
+/* Yei Edition 0.5 (Jim 2026-12-20): J-BEAT's kits, group R: electronic drums, every hit synthesized (je_beat.c),
  * three banks of 8 (the classic machines' pieces, styles, colours), INIT last as the other synths'. No pattern
  * (the Yei has no sequencer); REV / DLY / DRIVE 0 as every Yei factory sound (jr106.c jr_apply) */
 static const preset_t DRUM_PRESETS[] = {

@@ -33,7 +33,7 @@ static void yrender(uint32_t e, uint32_t pi, const pset_t *ps, float *l, float *
     for (i = 0; i < NTRK; i++)
         tr_on[i] = 0;
     mg_q8 = -1;
-    memset(drw_t, 0, sizeof drw_t), memset(drw_v, 0, sizeof drw_v);   /* (WHEEL's free-running wheels: the same start) */
+    memset(organ_mem, 0, sizeof organ_mem);   /* (WHEEL's free-running wheels: the same start) */
     rng_state = 0x1234567u;
     vage = 0;                                           /* (J-MINI's free-running phases go by it) */
     memset(t->v, 0, sizeof t->v);

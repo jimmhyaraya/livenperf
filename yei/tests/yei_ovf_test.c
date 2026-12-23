@@ -53,7 +53,7 @@ static void one(uint32_t idx, uint32_t cf)
     static int32_t o[2 * CTL];
     track_t *t = TSEL;
     int16_t *p = t->p;
-    uint32_t b, i, w = drw_part(t), in = cf >= 6u && cf < 14u ? cf - 5u : 0u;
+    uint32_t b, i, w = (uint32_t)(t - trk) % NPART, in = cf >= 6u && cf < 14u ? cf - 5u : 0u;
     if (!jr_load_q(idx, 1))
         return;
     for (b = 0; b < 12u; b++)
@@ -79,8 +79,8 @@ static void one(uint32_t idx, uint32_t cf)
         t->mw = (uint8_t)(cf & 1u ? 127 : 0);
         if (t->eng_req == ENGI_WHEEL || t->eng_req == ENGI_TONE) {   /* the rotary: at once, its rotors an eighth on */
             p[P_E7] = (int16_t)(1u + (cf & 1u));
-            drw_t[w].rwet[0] = drw_t[w].rwet[1] = 32767;
-            drw_t[w].rph[0] = cf * 0x20000000u, drw_t[w].rph[1] = cf * 0x60000000u;
+            organ_mem[w].t.rwet[0] = organ_mem[w].t.rwet[1] = 32767;
+            organ_mem[w].t.rph[0] = cf * 0x20000000u, organ_mem[w].t.rph[1] = cf * 0x60000000u;
         }
         if (cf >= 16u && cf < 18u)
             perf_held = cf == 16u ? PF_BIT(PF_RTHR) | PF_BIT(PF_ETHR) | PF_BIT(PF_FLG) | PF_BIT(PF_PHS)

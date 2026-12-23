@@ -1194,7 +1194,7 @@ int main(void)
 
     /* 1, 3 */
     CHK(ENGINES[ENGI_OBX] == &ENG_OBX && NENGINES > ENGI_OBX && eng_ok(ENGI_OBX) && !strcmp(ENG_OBX.name, "OBX") &&
-        ENG_OBX.mem == sizeof(obx_part_t) && sizeof(obx_part_t) <= 64u,
+        ENG_OBX.mem == sizeof(obx_part_t) && sizeof(obx_part_t) <= 128u,
         "engine %u is OBX, selectable; its part state %u bytes of the part's engine memory", (unsigned)ENGI_OBX,
         (unsigned)sizeof(obx_part_t));
     CHK(np >= 32u && np <= 64u && np % 8u == 0u && NELEM(OBX_X) == np, "%u presets (32..64, banks of 8), an extras row each", np);

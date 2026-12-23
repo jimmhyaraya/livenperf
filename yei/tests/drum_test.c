@@ -60,7 +60,7 @@ static void render(const dv_param_t *p, uint32_t n, uint32_t at, buf_t *b)
     static dv_metal_t mb;
     uint32_t i, k;
     int32_t y[CTL], m[CTL];
-    dv_setup(&c, p);
+    dv_setup(&c, p, 256);
     dv_init(&v, c.type);
     memset(&mb, 0, sizeof mb);
     dv_metal_tune(&mb, &c);
@@ -507,7 +507,7 @@ static void choke(void)
     double before, after;
     uint32_t ok;
     dv_default(&p, DVT_HATO);
-    dv_setup(&c, &p);
+    dv_setup(&c, &p, 256);
     dv_init(&v, DVT_HATO);
     memset(&mb, 0, sizeof mb);
     dv_metal_tune(&mb, &c);
@@ -541,8 +541,8 @@ static void choke(void)
         int32_t o[2 * CTL];
         mix_block(o, CTL);
     }
-    ok = drum_kit_of(&trk[0])[DV_HATO].role == DVT_HATO && drum_kit_of(&trk[0])[DV_HATO].v.choke && drum_kit_of(&trk[0])[DV_HATO].v.q[0] < DV_QUIET &&
-         drum_kit_of(&trk[0])[DV_HATC].v.live;
+    ok = drum_kit_of(&trk[0])[DV_HATO].role == DVT_HATO && drum_kit_of(&trk[0])[DV_HATO].b.v.choke && drum_kit_of(&trk[0])[DV_HATO].b.v.q[0] < DV_QUIET &&
+         drum_kit_of(&trk[0])[DV_HATC].b.v.live;
     printf("drum_test: choke in the DRUM engine (note 42 after 46): the open hat's lane choked and silent: %s\n",
            ok ? "ok" : "FAIL");
     fails += !ok;
@@ -747,7 +747,7 @@ static void engine(void)
     nv = voices_on(&trk[0]);
     for (k = 0; k < DV_NLANE; k++) {
         const drum_lane_t *L = &drum_kit_of(&trk[0])[k];
-        live += L->v.live;
+        live += L->b.v.live;
         own += L->owner && trk[0].v[L->owner - 1u].active && (uint32_t)trk[0].v[L->owner - 1u].s[0] == k;
     }
     if (quiet || nv != 8u || live != 8u || own != 8u || pk < 1000) {
@@ -777,7 +777,7 @@ static void engine(void)
     blocks_peak(1);
     trk_note_off(&trk[0], 49);
     pk = blocks_peak(FS / 2u / CTL);
-    k = voices_on(&trk[0]) == 1u && drum_kit_of(&trk[0])[DV_BELL].v.live && blocks_peak(4) > 50;
+    k = voices_on(&trk[0]) == 1u && drum_kit_of(&trk[0])[DV_BELL].b.v.live && blocks_peak(4) > 50;
     for (i = 0; i < 20u * FS / CTL && voices_on(&trk[0]); i++)
         blocks_peak(1);
     printf("drum_test: engine: a crash 0.5 s after its key-off still rings (ADSR SUS 0 REL 0), its voice free after "
@@ -821,7 +821,7 @@ static void engine(void)
     trk_note_on(&trk[0], 36, 110);
     trk_note_on(&trk[0], 38, 110);
     blocks_peak(2);
-    k = voices_on(&trk[0]) == 2u && drum_kit_of(&trk[0])[DV_KICK].v.live && drum_kit_of(&trk[0])[DV_SNARE].v.live;
+    k = voices_on(&trk[0]) == 2u && drum_kit_of(&trk[0])[DV_KICK].b.v.live && drum_kit_of(&trk[0])[DV_SNARE].b.v.live;
     printf("drum_test: engine: VOICE MONO and GLIDE set: kick and snare still sound together: %s\n", k ? "ok" : "FAIL");
     bad += !k;
     fails += bad != 0;
@@ -850,7 +850,7 @@ static double voice_cost(uint32_t t, int with_metal)
     uint32_t i, live = 0, nb = FS * 4u / CTL;
     uint64_t i0;
     dv_default(&p, t < DVT_COUNT ? t : DVT_HATC);
-    dv_setup(&c, &p);
+    dv_setup(&c, &p, 256);
     dv_init(&v, c.type);
     dv_metal_tune(&mb, &c);
     i0 = instr_now();
@@ -1054,7 +1054,7 @@ static void kit_keys(void)
         pk = blocks_peak(2);
         nv = voices_on(&trk[0]);
         for (i = 0; i < DV_NLANE; i++)
-            live += drum_kit_of(&trk[0])[i].v.live;
+            live += drum_kit_of(&trk[0])[i].b.v.live;
         if (quiet || nv != 8u || live != 8u || pk < 1000) {
             printf("drum_test: KIT %s engine FAIL: %u lanes silent alone, %u voices, %u lanes live, peak %d\n", KITN[k], quiet,
                    nv, live, pk);
@@ -1098,7 +1098,7 @@ static double kit_cost(uint32_t k)
     for (l = 0; l < DV_NLANE; l++) {
         dv_param_t p;
         dv_default(&p, DV_KTYPE(k + 1u, l));
-        dv_setup(&c[l], &p);
+        dv_setup(&c[l], &p, 256);
         dv_init(&v[l], c[l].type);
         dv_metal_tune(&mb[l], &c[l]);
     }

@@ -1,12 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei Edition 0.4 (JJ, Jim 2026-12-19): TONE, J-B3's engine: the WHEEL engine (eng_wheel.c, Felucca-Engines' tonewheel
- * organ: nine drawbar partials, PERC, CLICK, DRIVE, the rotary speaker) under its own number (ENGI_TONE), so the panel
- * framework gives its sounds their own panel (jr106.c yei_panel_for: one panel an engine) while J-FISA keeps WHEEL with
- * the COMBO registrations. The same render, note-on and block as WHEEL (its per-part state is the part's, whichever of
- * the two plays it); (0.6.5: its sounds marked TONE_LAW play the
- * original's one generator, eng_wheel.c.) REG here is the 16 tonewheel registrations only (DRW_REG 0..15, not the COMBO ones). Its sounds:
- * Felucca's five tonewheel presets (WHEEL_PRESETS[0..4]) and 18 more, INIT last. */
+/* TONE (Yei Edition, ENGI_TONE): J-B3, the organ of eng_wheel.c (shared/engines/je_organ.c) under its own number, so its
+ * sounds have their own panel (jr106.c yei_panel_for: one panel an engine) while J-FISA keeps WHEEL with the COMBO
+ * registrations. The same render, note-on and block, and the part's same state, whichever of the two plays it; its sounds
+ * marked TONE_LAW play the original's one generator. REG here is the 16 tonewheel registrations only (0..15). Its sounds:
+ * Felucca's five tonewheel presets (WHEEL_PRESETS[0..4]) and 19 more, INIT last. */
 static const preset_t TONE_PRESETS[] = {
     /* name, {REG, SUB, BODY, TOP, PERC, CLICK, DRIVE, ROTR}, {A D S R}, fenv, mono, FX(DIST, CHORUS, DELAY, REVERB) */
     {"Full Organ", {15, 0, 0, 0, 0, 30, 20, 1}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 10, 35)},
@@ -38,21 +36,21 @@ static const engine_t ENG_TONE = {
     .name = "TONE",
     .page_title = {"BARS", "TONE"},
     .edit = {
-        {"REG", F_ENUM, 0, DRW_COMBO - 1u, 4, N_DRW_REG, 0},   /* (the 16 tonewheel registrations) */
+        {"REG", F_ENUM, 0, DRW_COMBO - 1u, 4, N_YEI_REG, 0},   /* (the 16 tonewheel registrations) */
         {"SUB", F_INT, -8, 8, 0, 0, 0},
         {"BODY", F_INT, -8, 8, 0, 0, 0},
         {"TOP", F_INT, -8, 8, 0, 0, 0},
-        {"PERC", F_ENUM, 0, 6, 0, N_DRW_PERC, 0},
+        {"PERC", F_ENUM, 0, 6, 0, N_YEI_PERC, 0},
         {"CLICK", F_PCT, 0, 127, 40, 0, 0},
         {"DRV", F_PCT, 0, 127, 0, 0, 0},
         {"ROTR", F_ENUM, 0, 2, 1, N_DRW_ROTR, 0},
     },
     .presets = TONE_PRESETS,
     .npresets = NELEM(TONE_PRESETS),
-    .note_on = wheel_note_on,
-    .render = wheel_render,
+    .note_on = organ_note_on,
+    .render = organ_render,
     .knob = {P_E0, P_E4, P_E6, P_E7},
-    .block = wheel_block,
+    .block = organ_block,
 };
 /* the rest of preset pi (engines.c yei_preset_x). 0.6.5: the original's laws (eng_wheel.c TONE_LAW); the LFO at the
  * vibrato scanner's speed (6.87 Hz: 7.0), for VIB ON and TREMOLO */
