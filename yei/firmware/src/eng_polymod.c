@@ -40,6 +40,8 @@
 #define PRO_PMDST P_FM3_REL
 #define PRO_PMB P_FM4_ATK
 #define PRO_FINEB P_FM4_REL
+int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch, when A or B does without it) */
+#define PRO_LFO16 yei_pro_lfo16
 #define PRO_TRACK(p) ((p)[PM_TRK] == 1 ? 0 : (p)[PM_TRK] == 2 ? 2 : 1)
 #include JE_SRC(je_pro.c)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */

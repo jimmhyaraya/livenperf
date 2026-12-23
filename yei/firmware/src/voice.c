@@ -1094,6 +1094,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         }
         pitch = v->pitch_cur + tune + bend16 + ((lfo * p[P_LD_PIT] * 3) >> 15) + ((m.envq15 * p[P_ED_PIT] * 3) >> 15);
         lfof = 0;
+#if YEI
+        extern int32_t yei_pro_lfo16;
+        yei_pro_lfo16 = 0;
+        if (t->engine == ENGI_POLYMOD && (p[P_FM3_ATK] & 96)) {   /* J-PRO: the vibrato on one oscillator (je_pro.c) */
+            yei_pro_lfo16 = (lfo * p[P_LD_PIT] * 3) >> 15;
+            pitch -= yei_pro_lfo16;
+        }
+#endif
 #if FELUCCA_JUNO
         if (t->engine == ENGI_JUNO) {                   /* Jr-106: the MOD wheel is the bender lever pushed: vibrato from */
             lfof = (t->lfo_val * (int32_t)t->mw * 3) >> 12;   /* the LFO, past its DELAY; full: +-0.75 st (1/16 st, Q8) */
