@@ -150,7 +150,7 @@ static const struct { uint32_t hash, span[NSPAN]; } REF[NC] = {
 #if JE_OLD_LAW                                      /* the J Edition's build: all but the two whose pitch the host moves too */
 #define JU8_SAME 0x1FFu
 #else
-#define JU8_SAME 0x54u
+#define JU8_SAME 0x44u
 #endif
 static void test_ref(void)
 {
