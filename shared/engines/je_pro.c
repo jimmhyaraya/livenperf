@@ -30,7 +30,10 @@
  *   optional, the original's mixer and waves, each 0 in a sound of before (the host names their places with PRO_MORE):
  *               PRO_MIXA 0 .. 127 A's level (127 in a sound of before)   PRO_NOISE 0 .. 127 white noise into the filter
  *               PRO_WMORE bit 0 A's other wave too, bits 1 .. 3 B's SAW, TRI, PLS added to its own
- *               PRO_PWB -64 .. 63 B's pulse width (0: the square)
+ *               PRO_PWB -64 .. 63 B's pulse width (0: the square); PRO_WMORE bit 4: B's width moves with A's (the
+ *               LFO on both, the original's WHEEL MOD to PW A and PW B)
+ *               PRO_PMDST 0: PRO_ROUT's routes; else POLY MOD as the original has it, bit 0 FREQ A, 1 PW A, 2 FILTER:
+ *               PRO_PMOD is the filter envelope's amount and PRO_PMB oscillator B's, both to every destination lit
  * It gives pro_note_on, pro_fenv (engine_t.fenv: Q15), pro_amp (engine_t.amp) and pro_render. */
 #ifndef PRO_WAS
 #define PRO_WAS(t, id) ((t)->p[id])
@@ -307,12 +310,24 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t wbw = (1u << 31) + ((uint32_t)clamp(p[PRO_PWB] * 256, -PRO_WMAX, PRO_WMAX) << 17), pa0, w0;
     int32_t acut = 127 - clamp(p[PRO_MIXA], 0, 127), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
     static uint32_t rng = 22222u;
+    uint32_t pmd = (uint32_t)p[PRO_PMDST] & 7u;
+    int32_t ab = pmd ? clamp(p[PRO_PMB], 0, 127) : amt, ab0 = pmd ? ab : am0;
+    uint32_t eA = pmd ? pmd & 1u : rt == PRO_R_EA || rt == PRO_R_ALL, bA = pmd ? pmd & 1u : rt == PRO_R_BA || rt == PRO_R_ALL;
+    uint32_t ePW = pmd ? pmd >> 1 & 1u : rt == PRO_R_EPW, bPW = pmd ? pmd >> 1 & 1u : rt == PRO_R_BPW, eF = pmd >> 2 & 1u;
 #else
-    enum { both = 0, xb = 0, wbw = 1u << 31 };
+    enum { both = 0, xb = 0, wbw = 1u << 31, eF = 0 };
+    int32_t ab = amt, ab0 = am0;
+    uint32_t eA = rt == PRO_R_EA || rt == PRO_R_ALL, bA = rt == PRO_R_BA || rt == PRO_R_ALL, ePW = rt == PRO_R_EPW, bPW = rt == PRO_R_BPW;
 #endif
 
+#ifdef PRO_MORE
+    if (pmd)
+        fp = eF && ab;
+    if (more & 16u)                                     /* B's width with A's: what moves A's (the LFO), on its own */
+        wbw = (1u << 31) + ((uint32_t)clamp(p[PRO_PWB] * 256 + m->shape - (64 << 8), -PRO_WMAX, PRO_WMAX) << 17);
+#endif
     if (c0 == -32513)                                   /* (a fresh note: every value where it is) */
-        am0 = amt, k0 = k, pw0 = pw;
+        am0 = amt, ab0 = ab, k0 = k, pw0 = pw;
     else {
         pw0 = pw + (PRO_S4_PW(v->s[4], p[PRO_PW]) - p[PRO_PW]) * 256;
         if (!low && PRO_WAS(t, PRO_MIXB) != p[PRO_MIXB])
@@ -326,7 +341,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             ib += (uint32_t)((int32_t)(ib >> 12) * m->fine);
     }
     /* the envelope on A's pitch: 1306 x - 538 x^2 sixteenths of a semitone (768 at the top) */
-    if ((rt == PRO_R_EA || rt == PRO_R_ALL) && amt) {
+    if (eA && amt) {
         int32_t e = mulq15(m->envq15, amt * (4936 - 16 * amt) / 30), f = clamp((m->pitch16 << 4) + e, 0, 2047 << 4);   /* (1/256 st) */
         ia = pitch_inc((uint32_t)f >> 4);
         ia += (uint32_t)((int32_t)(ia >> 12) * (((f & 15) * 15) >> 4));
@@ -343,18 +358,18 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     } else {
         v->ph[2] = 0;
     }
-    if (rt == PRO_R_BA || rt == PRO_R_ALL)
-        sb = amt * 161;                                 /* 0.624 octave (Q15) */
-    if (rt == PRO_R_EPW)
+    if (bA)
+        sb = ab * 161;                                 /* 0.624 octave (Q15) */
+    if (ePW)
         pw += mulq15(m->envq15, amt * 258), pw0 += mulq15(m->envq15, am0 * 258);   /* (the envelope narrows the pulse: */
-    if (rt == PRO_R_BPW && pls)                         /* a whole turn) */
-        wm = am0 * 142, dwm = (amt - am0) * 142 / (int32_t)n;   /* 0.55 of a turn */
+    if (bPW && (pls || both))                           /* a whole turn) */
+        wm = ab0 * 142, dwm = (ab - ab0) * 142 / (int32_t)n;   /* 0.55 of a turn */
     i = (uint32_t)v->s[7] >> 26;                        /* (QA Y64-03) the filter's share, 0 .. 60: a pad brings it in and */
     i = c0 == -32513 ? (fp ? 60u : 0u) : fp ? (i < 60u ? i + 4u : 60u) : i ? i - 4u : 0u;   /* out in 11 ms, no step */
     v->s[7] = (int32_t)((uint32_t)(v->s[7] & (PRO_FE_ATK | PRO_FE_VAL)) | i << 26);
-    fm = amt * 99 * (int32_t)i / 60;                    /* 12573: 3.5 octaves (q8 steps) */
-    if (amt != am0 && i)
-        dfm = fm, fm = am0 * 99 * (int32_t)i / 60, dfm = (dfm - fm) / (int32_t)n;
+    fm = ab * 99 * (int32_t)i / 60;                     /* 12573: 3.5 octaves (q8 steps) */
+    if (ab != ab0 && i)
+        dfm = fm, fm = ab0 * 99 * (int32_t)i / 60, dfm = (dfm - fm) / (int32_t)n;
     bl = sync || fm || dfm ? 2 : dc != 0;               /* a synced A has DC, and so has a filter that B moves: out (~14 Hz) */
     if (!wm && !dwm) {
         pw = clamp(pw, -PRO_WMAX, PRO_WMAX), pw0 = clamp(pw0, -PRO_WMAX, PRO_WMAX);
@@ -366,6 +381,8 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 
     c1 = je_cut_glide(&glide, p[PRO_CUT]) + m->cutoff + ((m->envq15 * p[P_ED_FLT]) >> 7) +
          pro_track(p, je_key16(t, v) - 60 * 16);
+    if (eF)                                             /* (the original's FILT ENV to FILTER: 3.5 octaves more at full) */
+        c1 += mulq15(m->envq15, amt * 99);
     c1 = clamp(c1, -(127 << 8), 254 << 8);
     if (c0 == -32513)                                   /* (a fresh note) */
         c0 = c1;

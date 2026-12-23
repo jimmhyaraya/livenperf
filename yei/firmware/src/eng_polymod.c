@@ -37,6 +37,8 @@
 #define PRO_NOISE P_FM2_REL
 #define PRO_WMORE P_FM3_ATK
 #define PRO_PWB P_FM3_DEC
+#define PRO_PMDST P_FM3_REL
+#define PRO_PMB P_FM4_ATK
 #define PRO_TRACK(p) ((p)[PM_TRK] == 1 ? 0 : (p)[PM_TRK] == 2 ? 2 : 1)
 #include JE_SRC(je_pro.c)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */
