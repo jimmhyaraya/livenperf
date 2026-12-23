@@ -137,6 +137,7 @@ def main():
     a.add_argument("--notas", type=int, default=8)
     a.add_argument("--rapido", type=int, default=0)
     a.add_argument("--motor", default="", help="numeros o nombres (--nombres), separados por coma")
+    a.add_argument("--preset", default="", help="solo los presets con estos nombres, separados por coma")
     a.add_argument("--nombres", default="", help="JSON {numero: nombre} para los motores nuevos")
     a.add_argument("--extremos", action="store_true")
     a.add_argument("--punch", action="store_true", help="usa CC 15 y CC 30 del canal: el mapa MIDI de fabrica")
@@ -151,6 +152,7 @@ def main():
     nom = {}
     if o.nombres:
         nom.update({int(k): v for k, v in json.loads(o.nombres).items()})
+    solo = {x.strip().upper() for x in o.preset.split(",") if x.strip()}
     quiere = {x.strip().upper() for x in o.motor.split(",") if x.strip()}
     t = EmuTarget(o.emulador) if o.emulador else FM1Target(o.port)
     q = Equipo(t, o.canal, o.notas)
@@ -185,6 +187,8 @@ def main():
                 continue
             peor = None
             for p in reparte(len(ps), o.rapido):
+                if solo and ps[p].strip().upper() not in solo:
+                    continue
                 if not q.carga(e, p):
                     break                                 # (retirado)
                 t.wait(120)
