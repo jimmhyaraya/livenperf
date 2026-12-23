@@ -64,7 +64,7 @@ static const menu_credit_t MENU_CREDITS[] = {
     {"https://github.com/kayrockscreenprinting/ultramaster_kr106", MC_URL},
     {"", MC_TEXT},
 #if YEI
-    {"MAME UPD933", MC_TITLE},                /* (Yei Edition 0.6) J-CZ1's engine (eng_cz.c) follows the sound chip's
+    {"MAME UPD933", MC_TITLE},                /* (Yei Edition 0.6) J-CZ1's engine (je_cz1.c) follows the sound chip's
                                                * arithmetic as MAME's upd933.cpp documents it */
     {"Devin Acker / BSD-3-Clause: the arithmetic of J-CZ1's oscillator", MC_TEXT},
     {"https://github.com/mamedev/mame", MC_URL},

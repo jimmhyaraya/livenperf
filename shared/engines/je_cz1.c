@@ -143,11 +143,18 @@ static int32_t cz_amp1(track_t *t, voice_t *v, int32_t adsr)
     const int16_t *p = t->p;
     int32_t l = v->s[0], w = v->s[1], f = v->s[3], kf, st, tg;
     const uint32_t *ek = CZ_ENVK(t);
-    int own = p[CZ_DLINK] < 64, legacy = (f & CZ_F_LEG) != 0;
+    int own = p[CZ_DLINK] < 64;
+#if JE_OLD_LAW
+    int legacy = p[CZ_SUB] > 0 || p[CZ_FOLD] > 0;
+#else
+    int legacy = (f & CZ_F_LEG) != 0;
+#endif
     if (!v->active)                                     /* the host ended it (given up for another part) */
         return 0;
+#if !JE_OLD_LAW                                         /* (the J Edition: its host puts the stage back and fades it) */
     if (v->stage == 4u)                                 /* given up: as it is, by the host's fade (its pinned value falling) */
         return mulq15(cz_exp(l), clamp(f & CZ_F_ATK ? adsr << 4 : adsr, 0, 32767));
+#endif
     if ((f & CZ_AGE) < CZ_AGE)
         f++;
     kf = cz_kfa(p, v->note);
@@ -230,15 +237,20 @@ static void cz_note_on(track_t *t, voice_t *v)
 {
     int again = v->env || v->env_out;                    /* still sounding: the levels, the blocker, the last DCW and waves */
     v->s[3] = (v->s[3] & CZ_F_LEG) | CZ_F_ATK | CZ_F_WATK;   /* go on; both attacks and the note's age start over (the pitch */
+#if !JE_OLD_LAW                                          /* (the J Edition: its host puts back what goes on, engine_t.keep) */
     if (again) {                                         /* envelope, line 2's fade); the host keeps the phases */
         v->s[3] |= CZ_F_RE;
         return;
     }
+#endif
     v->ph[0] = 0;                /* the phase counters start at 0 with a note, as the instrument's; the level starts at */
     v->ph[1] = 0;                /* nothing, so no step */
     v->ph[2] = 0;
     v->s[0] = 0;                 /* the DCA's level and the DCW envelope */
     v->s[1] = 0;
+#if JE_OLD_LAW
+    if (!again)
+#endif
     v->s[2] = t->p[CZ_DCW] << 8; /* the DCW knob, gliding */
     v->s[4] = 0;                 /* the DC blocker */
     v->s[5] = 0;
@@ -522,6 +534,7 @@ static void cz_levels(const int16_t *p, int32_t e, int32_t age, int32_t *a)
     a[1] = ((e * (l2 + (l2 >> 6))) >> 7) << 5;
 }
 
+#if !JE_OLD_LAW
 /* the DC blocker's state (the last input, the output) from the lines' path, at the voice's level lv, to FOLD / SUB's, at
  * full, or back: the output goes on where it was (a wave's DC would step). 22370: a line's gain there over here */
 static void cz_path(voice_t *v, int32_t lv, int to_full)
@@ -533,6 +546,7 @@ static void cz_path(voice_t *v, int32_t lv, int to_full)
         v->s[i] = i == 4 ? k : k * 256;
     }
 }
+#endif
 
 static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
@@ -557,6 +571,9 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
         z->sub = sub, z->fold = fold;
         z->g = 32768;
     }
+#if JE_OLD_LAW
+    z->sub = sub, z->fold = fold;                            /* (SUB and FOLD at the knobs, always) */
+#endif
     sub0 = z->sub, fold0 = z->fold;
     z->sub = sub = sub0 + clamp(sub - sub0, -CZ_SWG, CZ_SWG);
     z->fold = fold = fold0 + clamp(fold - fold0, -CZ_SWG, CZ_SWG);
@@ -657,15 +674,25 @@ static void cz_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vm
     }
     if ((v->s[3] & CZ_F_LEG) != (legacy ? CZ_F_LEG : 0)) {    /* the other path */
         v->s[3] ^= CZ_F_LEG;
+#if JE_OLD_LAW
+        v->s[4] = v->s[5] = 0;                               /* (the blocker starts afresh) */
+#else
         cz_path(v, m->amp0, legacy);
+#endif
     }
     if (!legacy) {                                           /* the output's AC coupling: y += x - x' - y / 512 */
         int32_t x1 = v->s[4], y = v->s[5];
-        int32_t g = z->g, gd = 32768;                        /* a cut voice: the host's fade, of the level held (Q15); */
-        if (cut)                                             /* one taken back: up to full again in a block */
+#if JE_OLD_LAW                                              /* a cut voice: the host's fade, of the level held (Q15) */
+        int32_t g = cut && z->lv > 0 ? clamp((m->amp0 << 15) / z->lv, 0, 32768) : 32768, gd = 32768;
+#else                                                       /* .. from the last block's; one taken back: up to full */
+        int32_t g = z->g, gd = 32768;                       /* again in a block */
+#endif
+        if (cut)
             gd = z->lv > 0 ? clamp((m->amp1 << 15) / z->lv, 0, 32768) : v->active ? 32768 : 0;
         z->g = gd;
+#if !JE_OLD_LAW
         cut = (g & gd) != 32768;
+#endif
         gd = (gd - g) >> CTL_LOG2;
         for (i = 0; i < n; i++) {
             yo = ((buf[i] - x1) << 8) - (y >> 9);            /* (|x| <= 98304: Q8 fits, its difference x 11 too) */

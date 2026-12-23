@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* LIVEnPERF Yei Edition 0.6: J-CZ1's engine (firmware/src/eng_cz.c) on the host.
+/* LIVEnPERF Yei Edition 0.6: J-CZ1's engine (shared/engines/je_cz1.c) on the host.
  *   CZ-1  the oscillator against the sound chip's published arithmetic (the uPD933 as MAME's upd933.cpp documents it:
  *         the transfer functions with their divisions, the chip's own cosine table, the windows, the volume before
  *         the centring), written out here on its own: every wave at four DCW values, a wave pair under one window,

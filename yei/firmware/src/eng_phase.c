@@ -13,12 +13,12 @@
 static const char *const N_PD_WAVE[] = {"SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"};
 static const char *const N_PD_WAVE2[] = {"-", "SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"};
 #if FELUCCA_JUNO
-/* Yei Edition (J-CZ1, group Z): the Yei's PHASE is eng_cz.c, the mid-80s phase-distortion sound generator's own
- * arithmetic (0.6; up to 0.6 it was Felucca's engine below with a few changes: against recordings of the instrument it
+/* Yei Edition (J-CZ1, group Z): the Yei's PHASE is the mid-80s phase-distortion sound generator's own
+ * arithmetic (0.6; shared with LIVEnPERF: shared/engines/je_cz1.c; up to 0.6 it was Felucca's engine below with a few changes: against recordings of the instrument it
  * sounded noticeably different). Felucca's PHASE, below, is the other builds'.
  * J-CZ1's sounds: three banks of 8 (classic, pads, bass / lead), INIT last as the other synths'; classic patches of
  * that kind of synth, our own. The table's eight values are E0..E7; the rest of a sound (its level, the DCW
- * envelope, line 2, key follow, the pitch envelope, the vibrato) is CZ_X, after eng_cz.c. No delay, reverb or drive
+ * envelope, line 2, key follow, the pitch envelope, the vibrato) is CZ_X. No delay, reverb or drive
  * (jr106.c plays a factory sound dry); the chorus only where the sound is a pad's.
  * PD Brass and PD Strings are fitted to recordings of the instrument's factory brass and strings (one saw on both
  * lines 12 cents apart; the brass's DCW starts open and closes in ~1 s, the strings' stays open; the vibrato, the
@@ -51,7 +51,74 @@ static const preset_t PHASE_PRESETS[] = {
     {"Pluck", {5, 0, 10, 117, 3, 0, 0, 0}, {0, 88, 0, 60}, 0, 0, FX(0, 0, 0, 0)},
     {"Init", {0, 0, 60, 64, 0, 0, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 0, 0)},
 };
-#include "eng_cz.c"
+#include "je.h"
+/* where the engine's values are: E0..E7 as Felucca's PHASE (LINE gained NOISE); the rest in the track's OP ENV / OP LEVEL
+ * values (P_FM1.. P_FM4: DIGITAL's, unused in the Yei), whose defaults are what J-CZ1 did before (a sound stored with 0.6
+ * or earlier has them all at their defaults) */
+#define CZ_W1 P_E0
+#define CZ_W2 P_E1
+#define CZ_DCW P_E2
+#define CZ_ENV P_E3
+#define CZ_DTN P_E4
+#define CZ_LINE P_E5
+#define CZ_SUB P_E6
+#define CZ_FOLD P_E7
+#define CZ_DA P_FM1_ATK          /* the DCW envelope (0 0 127 0) */
+#define CZ_DD P_FM1_DEC
+#define CZ_DS P_FM1_SUS
+#define CZ_DR P_FM1_REL
+#define CZ_DLINK P_FM1_LEVEL     /* >= 64: it is the amp's (ATK DEC SUS REL, the faders) */
+#define CZ_L2W P_FM2_ATK         /* line 2: wave, interval, level, share of DCW, fade */
+#define CZ_L2P P_FM2_DEC
+#define CZ_L2L P_FM2_SUS
+#define CZ_L2D P_FM2_LEVEL
+#define CZ_L2T P_FM3_SUS
+#define CZ_L1L P_FM3_LEVEL       /* line 1's level and share of DCW */
+#define CZ_L1D P_FM4_LEVEL
+#define CZ_KFW P_FM2_REL         /* key follow: DCW, DCA */
+#define CZ_KFA P_FM3_ATK
+#define CZ_HW P_FM4_DEC          /* 1: the output's treble, the instrument's (the factory sounds; before 0.6.4: 0) */
+#define CZ_PT P_FM3_DEC          /* the pitch envelope: time, height */
+#define CZ_PA P_FM3_REL
+#define CZ_MEM(t) ((cz_part_t *)ENG_MEM((uint32_t)((t) - trk) % NPART))
+/* the volume's steps: the tables' (ENV SYNC does not reach J-CZ1) */
+#define CZ_ENVK(t) ((const uint32_t[3]){ENV_LIN[(t)->p[P_ATK] & 127], ENV_EXP[(t)->p[P_DEC] & 127], ENV_EXP[(t)->p[P_REL] & 127]})
+#define CZ_SYNCED(t) 0
+#define CZ_FADING(t) 0
+#define CZ_SOFT_REL 0
+#include JE_SRC(je_cz1.c)
+ENG_MEM_FITS("CZ", sizeof(cz_part_t));
+#define YEI_SWG CZ_SWG           /* Q8 a block: a switched value's glide in an engine (eng_dual.c's BALANCE too) */
+
+/* the track's values above as the knobs, the editor and a load see them on a J-CZ1 track (params.c track_desc,
+ * param_desc_of): TP's ranges or narrower, TP's defaults */
+static const param_desc_t CZ_PD[15] = {
+    {"DATK", F_TIME, 0, 127, 0, 0, 0}, {"DDEC", F_TIME, 0, 127, 0, 0, 0}, {"DSUS", F_PCT, 0, 127, 127, 0, 0},
+    {"DREL", F_TIME, 0, 127, 0, 0, 0}, {"DAMP", F_PCT, 0, 127, 127, 0, 0},
+    {"L2W", F_ENUM, 0, 8, 0, N_CZ_L2W, 0}, {"L2P", F_SEMI, 0, 48, 0, 0, 0}, {"L2L", F_PCT, 0, 127, 127, 0, 0},
+    {"KFW", F_INT, 0, 9, 0, 0, 0}, {"L2D", F_PCT, 0, 127, 127, 0, 0},
+    {"KFA", F_INT, 0, 9, 0, 0, 0}, {"PTIM", F_TIME, 0, 127, 0, 0, 0}, {"L2T", F_TIME, 0, 127, 127, 0, 0},
+    {"PENV", F_INT, 0, 127, 0, 0, 0}, {"L1L", F_PCT, 0, 127, 127, 0, 0},
+};
+static const param_desc_t CZ_PD_L1D = {"L1D", F_PCT, 0, 127, 127, 0, 0};
+static const param_desc_t *cz_desc(uint32_t id)     /* 0: the common one */
+{
+    return id >= P_FM1_ATK && id <= P_FM3_LEVEL ? &CZ_PD[id - P_FM1_ATK] : id == P_FM4_LEVEL ? &CZ_PD_L1D : 0;
+}
+
+/* ---------------------------------------------------------------- the factory sounds' rest --- */
+/* what a J-CZ1 preset sets past Felucca's preset_t (engines.c yei_preset_x -> cz_preset_x): its level, the DCW
+ * envelope, line 2, the key follows, the pitch envelope and the vibrato */
+typedef struct {
+    uint8_t lv;                  /* LEVEL (tools/yei_levels.py writes it) */
+    int8_t tr;                   /* RANGE (P_TRANS): -12 = 16' */
+    uint8_t own, da, dd, ds, dr; /* the DCW envelope: own = 1 its A D S R, 0 the faders' */
+    uint8_t l1d;                 /* line 1's share of DCW */
+    uint8_t l2w, l2p, l2l, l2d, l2t;   /* line 2: wave (0 line 1's), semitones up, level, share of DCW, fade (127 none) */
+    uint8_t kfw, kfa;            /* key follow: DCW, DCA */
+    uint8_t pt, pa;              /* the pitch envelope: time, height */
+    uint8_t vib, rate, dly;      /* LFO > PITCH, the LFO's rate and delay (0 0 0: the track's defaults) */
+} cz_px_t;
 static const cz_px_t CZ_X[NELEM(PHASE_PRESETS)] = {
     /* lv, RANGE, {own, DCW A D S R}, line 1's DCW, line 2 {wave, interval, level, DCW, fade}, key follow {DCW, DCA},
      * pitch {time, height}, vibrato {depth, rate, delay} */
@@ -129,7 +196,7 @@ static const engine_t ENG_PHASE = {
     .note_on = cz_note_on,
     .render = cz_render,
     .amp = cz_amp,
-    .mem = sizeof(cz_vst_t) * NVOICE,
+    .mem = sizeof(cz_part_t),
     .keep = 0xF3,                /* a retrigger goes on from the envelopes' levels, FOLD's blocker, the last DCW and
                                   * waves (s[2], s[3]: cz_note_on) */
     .knob = {P_E2, P_E3, P_E4, P_REL},

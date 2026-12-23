@@ -1,4 +1,4 @@
-J-CZ1's engine (firmware/src/eng_cz.c, firmware/src/cz_tables.h, tools/gen_cz_tables.py) follows the arithmetic of
+J-CZ1's engine (shared/engines/je_cz1.c, je_cz1_tables.h, tools/gen_cz_tables.py) follows the arithmetic of
 the phase-distortion sound chip as documented by MAME's emulation of it, src/devices/sound/upd933.cpp
 (https://github.com/mamedev/mame), whose header reads:
 

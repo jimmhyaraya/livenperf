@@ -19,7 +19,7 @@ parameters, four renamed). Thank you.
 ([Apache-2.0](LICENSES/Apache-2.0-msfa.txt)), in Felucca's FM6 engine. Its 64 patches were written for the edition: no
 voice of any ROM, cartridge or third-party bank. Thank you.
 
-**J-CZ1**'s engine (0.6, `firmware/src/eng_cz.c`) was written for the edition after the phase-distortion sound chip's
+**J-CZ1**'s engine (0.6, `shared/engines/je_cz1.c`) was written for the edition after the phase-distortion sound chip's
 arithmetic as [MAME](https://github.com/mamedev/mame)'s emulation documents it (`src/devices/sound/upd933.cpp` by
 **Devin Acker**, [BSD-3-Clause](LICENSES/BSD-3-Clause-MAME-upd933.txt)): the eight waves' transfer functions, the
 resonance windows, the volume law, ring and noise modulation. Thank you. (Felucca's own PHASE engine, credited below,
