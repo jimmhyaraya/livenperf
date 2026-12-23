@@ -90,7 +90,10 @@ typedef struct yei_panel {
     uint32_t (*kparam)(uint32_t id);
     /* (0.7, UX / JJ) optional: the sections of each knob page, their names over the bars as over the pads (knobs a .. b,
      * 0 .. 7; ended by a name 0); a page with none: 0 */
-    const struct yei_psec *ksec[YEI_NPG];   /* (QA Y70-08) an own knob's parameter for MIDI LEARN (P_COUNT: none) */
+    const struct yei_psec *ksec[YEI_NPG];
+    /* (0.7, JJ) optional: the knob pages as eight round knobs, four over four, each with its value inside and this name
+     * under it (a word of up to ~58 px of AF_M; 0: an empty knob), its sections' names over them; 0: the bars */
+    const char *const (*kdial)[8];   /* (QA Y70-08) an own knob's parameter for MIDI LEARN (P_COUNT: none) */
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Next (in development)
+- J-PRO's knob pages are eight round knobs, four over four (JJ): each with its value inside, its whole name under it and its section's name over it; the knob moved last is filled in the synth's colour. The band and the footer are the thin ones of the PADS page. MOD's LFO FREQ and GLIDE move to knobs 3 and 4 (the top row). The other synths keep their bars for now.
 - J-PRO's knob pages: the sections' names over the bars, a line under each, as over the pads (MOD: POLY-MOD, LFO, GLIDE; OSC: OSC A, OSC B, MIXER; FILTER: FILTER, FILTER ENV), and which page of pads is up (PADS 1 / PADS 2) in the footer. The pads' line says SEQ WHEEL where SEQ is the wheel.
 - Pads: one that is off glows at 6 % (3 % with MENU > LEDS at DIM LO), it was 20 %: far too bright on the keyboard; the colour is rounded so its hue stays.
 - QA's review of the 0.7 test build (J-PRO): a saved sound keeps OSC B's pulse width above the middle (it came back at the middle; sounds saved with the 0.6.8 test build too); A PULSE W turns below 5.0; SEQ on a sound with WHEEL-MOD is the wheel all the way (it said VIBRATO and did nothing); PARA lists the four pages; the original's programs are in tune by MIDI IN (TRANS by octaves); the RELEASE pad works in every sound; MIDI LEARN takes A FREQUENCY, B FREQUENCY and B PULSE W; KNOB BANK followed by MENU no longer changes the page on the way back.

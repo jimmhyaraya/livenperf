@@ -1910,7 +1910,10 @@ static void jr_pad_leds(void)
 #define JR_FOOT_HC 30
 #define JR_PADS_PITCH 61               /* .. its two rows of pads: a section's name at 22, its line at 32, the pads at 36, */
 #define JR_PADS_TOP 36                 /* their labels a size up (AF_M) 21 and 33 under the pad's top; SEQ's line at 142 */
-static int jr_cmp(void) { return jr_pads && !jr_patch && !jr_write && !jr_plv && !(jr_view_t && jr_view == 2); }
+static const yei_panel_t *jr_pn(void);
+/* (0.7, JJ) the knob page shown as round knobs (yei_panel_t.kdial) */
+static int jr_dial(void) { return jr_pn() && jr_pn()->kdial && !jr_pads && !jr_patch && !jr_write && !jr_plv && !(jr_view_t && jr_view == 2); }
+static int jr_cmp(void) { return (jr_pads && !jr_patch && !jr_write && !jr_plv && !(jr_view_t && jr_view == 2)) || jr_dial(); }
 #define JR_BH (jr_cmp() ? JR_BAND_HC : JR_BAND_H)
 #define JR_FH (jr_cmp() ? JR_FOOT_HC : JR_FOOT_H)
 #define JR_CH (240 - JR_HEAD_H - JR_BH - JR_FH)
@@ -2291,8 +2294,76 @@ static int jr_kglobal(const yei_knob_t *k)
 #define JR_GLOBAL_COL JR_TEAL
 static uint8_t jr_cstrip;              /* the centre's strip being drawn (jr_draw_center): 0 the line of the knob's
                                         * name and value (rows 0..22), 1 the rest (rows 23..124) */
+/* a round knob (JJ, UX): the arc from 135 to 405 degrees, 4.5 px, lit in c up to v (0 .. 100), the rest grey; the disc
+ * inside in `in`. Whole numbers: distances in 1/16 px, the arc's end by a sine */
+static void jr_dial_draw(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t c, uint16_t in)
+{
+    const uint16_t off = RGB(62, 64, 72);
+    uint32_t ph = (uint32_t)((135 + 27 * clamp(v, 0, 100) / 10) % 360) * 11930465u;   /* (2^32 / 360) */
+    int32_t ex = osc_sine(ph + 0x40000000u), ey = osc_sine(ph), x, y, big = v * 27 / 10 > 180;
+    if (cy + cv_oy + r + 2 < 0 || cy + cv_oy - r - 2 >= (int32_t)cv_h)
+        return;                                         /* (not in this strip) */
+    for (y = -r - 1; y <= r + 1; y++)
+        for (x = -r - 1; x <= r + 1; x++) {
+            uint32_t q = (uint32_t)(x * x + y * y) << 8, d = 0, b;
+            int32_t k;
+            for (b = 1u << 10; b; b >>= 1)              /* d = sqrt(q): 1/16 px */
+                if ((d | b) * (d | b) <= q)
+                    d |= b;
+            k = clamp(r * 16 + 8 - (int32_t)d, 0, 16);
+            if ((int32_t)d - (r * 16 - 72) + 8 < k)
+                k = (int32_t)d - (r * 16 - 72) + 8;
+            if (k > 0 && !(y > 0 && y > (x < 0 ? -x : x))) {   /* the arc (not the gap at the bottom) */
+                int32_t s = -x - y, e = x * ey - y * ex;        /* past the start (135), before the end */
+                int lit = v > 0 && (big ? s >= 0 || e >= 0 : s >= 0 && e >= 0);
+                cv_pset(cx + x, cy + y, ux_mix(JR_BLACK, lit ? c : off, (uint32_t)k * 100u / 16u));
+            } else {
+                k = clamp(r * 16 - 88 - (int32_t)d + 8, 0, 16);   /* the disc: 5.5 px in */
+                if (k > 0)
+                    cv_pset(cx + x, cy + y, ux_mix(JR_BLACK, in, (uint32_t)k * 100u / 16u));
+            }
+        }
+}
+/* the knob page as eight round knobs, four over four (154 rows): a section's name at 4 and its line at 14, the circle's
+ * centre at 41 (radius 22) with the value inside, the knob's name at 62; the lower row 77 below. The knob moved last:
+ * its disc in the synth's colour, the value black. A section that goes on in the lower row: its name again there */
+static void jr_center_dials(const yei_panel_t *pn)
+{
+    const yei_page_t *pg = &pn->pg[jr_page % YEI_NPG];
+    const yei_psec_t *ks = pn->ksec[jr_page % YEI_NPG];
+    char n[16], v[24];
+    uint32_t k;
+    for (; ks && ks->name; ks++) {
+        uint32_t row;
+        for (row = ks->a / 4u; row <= ks->b / 4u && row < 2u; row++) {
+            int32_t a = row == ks->a / 4u ? ks->a % 4 : 0, b = row == ks->b / 4u ? ks->b % 4 : 3;
+            int32_t x0 = a * 60 + (row == ks->a / 4u ? 3 : 0), x1 = b * 60 + (row == ks->b / 4u ? 57 : 60), y0 = 4 + (int32_t)row * 77;
+            cv_text_in((x0 + x1) / 2 - 50, y0 - (int32_t)AF_S_CAP_Y, 100, &AF_S, ks->name, pg->col, JR_BLACK);
+            cv_rect(x0, y0 + 10, x1 - x0, 1, pg->col);
+        }
+    }
+    for (k = 0; k < 8u; k++) {
+        const char *nm = pn->kdial[jr_page % YEI_NPG][k];
+        int32_t x = 30 + (int32_t)(k % 4u) * 60, y = 41 + (int32_t)(k / 4u) * 77, nv, hot = k == jr_hot, word;
+        uint16_t in = hot ? pg->col : RGB(30, 32, 38);
+        if (!nm || !jr_knob(k))
+            continue;
+        nv = jr_kshow(k, n, v);
+        word = !((v[0] >= '0' && v[0] <= '9') || v[0] == '-' || v[0] == '+');
+        if (word)
+            v[text_w(&AF_S, v) > 30 ? 4 : 23] = 0;      /* (a long word: its first four letters) */
+        jr_dial_draw(x, y, 22, nv, pg->col, in);
+        cv_text_in(x - 20, y - (word ? 4 + (int32_t)AF_S_CAP_Y : 5 + (int32_t)AF_M_CAP_Y), 40, word ? &AF_S : &AF_M, v,
+                   hot ? JR_BLACK : JR_WHITE, in);
+        cv_text_in(x - 32, y + 21 - (int32_t)AF_M_CAP_Y, 64, &AF_M, nm, jr_kglobal(jr_knob(k)) ? JR_GLOBAL_COL : hot ? JR_WHITE : RGB(216, 216, 216), JR_BLACK);
+    }
+}
 static void jr_center_knobs(const yei_panel_t *pn)
 {
+    if (jr_dial()) {
+        jr_center_dials(pn);
+        return;
+    }
     const yei_page_t *pg = &pn->pg[jr_page % YEI_NPG];
     char n[16], v[24];
     uint32_t k;
@@ -2607,6 +2678,8 @@ static void jr_draw_center(const yei_panel_t *pn)
     for (k = 0; k < 3u; k++) {                          /* (0.7: the PADS page's taller centre: the rest in two) */
         int32_t rest = JR_CH - (JR_BAR_Y - 1), h1 = rest > 124 ? rest / 2 : rest;
         int32_t y0 = k == 0u ? 0 : k == 1u ? JR_BAR_Y - 1 : JR_BAR_Y - 1 + h1, hh = k == 0u ? JR_BAR_Y - 1 : k == 1u ? h1 : rest - h1;
+        if (v == 0u && jr_dial())                       /* (the round knobs: strips that cut no text: 0, 17, 77) */
+            y0 = k == 0u ? 0 : k == 1u ? 17 : 77, hh = k == 0u ? 17 : k == 1u ? 60 : JR_CH - 77;
         if (hh <= 0)
             break;
         cv_begin(240, (uint32_t)hh, JR_BLACK);
