@@ -1965,8 +1965,21 @@ int main(int argc, char **argv)
             jr_para_btn(&pressed, 1);
             ok &= jr_plv && !pressed && !strcmp(ui.msg, "PARA: ALL PARAMETERS");
             ui.msg_t = 0;
+            if (g == 3u)                                /* (QA Y70-19: ANALOG in four letters) */
+                song.g[G_DRLVL] = 3;
             ydraw();
             yshot(SH[g]);
+            if (g == 3u) {                              /* (QA Y70-20: EDITED on the round knobs' thin band) */
+                pressed = 1u << panel.btn[B_EDIT];
+                jr_para_btn(&pressed, 1);
+                jr_page = 3;
+                yei_store_save(344);
+                ydraw();
+                yshot("jpro_edited_fx");
+                song.g[G_DRLVL] = 0;
+                pressed = 1u << panel.btn[B_EDIT];
+                jr_para_btn(&pressed, 1);
+            }
         }
         pressed = 1u << panel.btn[B_EDIT];
         jr_para_btn(&pressed, 1);

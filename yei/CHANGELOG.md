@@ -1,6 +1,7 @@
 # Changelog
 
 ## Next (in development)
+- QA's review of the round knobs: EDITED and J-FAV show on the thin band, left of the number (they were gone from the round knobs' and the PADS pages); a delay TYPE of ANALOG reads ANLG where only four letters fit; the round knobs draw with fewer square roots, the same picture.
 - J-PRO's knob pages are eight round knobs, four over four (JJ): each with its value inside, its whole name under it and its section's name over it; the knob moved last is filled in the synth's colour. The band and the footer are the thin ones of the PADS page. MOD's LFO FREQ and GLIDE move to knobs 3 and 4 (the top row). The other synths keep their bars for now.
 - J-PRO's knob pages: the sections' names over the bars, a line under each, as over the pads (MOD: POLY-MOD, LFO, GLIDE; OSC: OSC A, OSC B, MIXER; FILTER: FILTER, FILTER ENV), and which page of pads is up (PADS 1 / PADS 2) in the footer. The pads' line says SEQ WHEEL where SEQ is the wheel.
 - Pads: one that is off glows at 6 % (3 % with MENU > LEDS at DIM LO), it was 20 %: far too bright on the keyboard; the colour is rounded so its hue stays.

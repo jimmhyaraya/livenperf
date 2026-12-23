@@ -2071,14 +2071,17 @@ static void jr_draw_name(const yei_panel_t *pn)
     uint32_t cur = jr_cur(t);
     int dirty = jr_dirty && jr_dirty_of == cur;
     char b[24];
-    uint32_t h;
+    uint32_t h, tag;
     if (cur == YEI_NONE)
         str_cpy(b, ENGINES[eng_idx(t->eng_req)]->presets && ENGINES[eng_idx(t->eng_req)]->npresets ?
                    ENGINES[eng_idx(t->eng_req)]->presets[t->preset % ENGINES[eng_idx(t->eng_req)]->npresets].name : "-",
                 sizeof b);
     else
         jr_name_of(cur, b);
-    h = jr_h(jr_h(jr_h(jr_hs(jr_h(2166136261u, cur), b), (uint32_t)dirty), pn->band), (uint32_t)jr_cmp());
+    /* (QA Y70-20) the thin band has the footer's tag too: EDITED (the user's version plays), else J-FAV */
+    tag = cur != YEI_NONE && cur / YEI_GSIZE != YEI_GU && yei_store_edited((uint16_t)cur) ? 1 :
+          jr_list_cur(t) == JR_LUSER ? 2 : 0;
+    h = jr_h(jr_h(jr_h(jr_hs(jr_h(2166136261u, cur), b), (uint32_t)dirty | tag << 1), pn->band), (uint32_t)jr_cmp());
     if (h == last && !ui.force)
         return;
     last = h;
@@ -2094,12 +2097,22 @@ static void jr_draw_name(const yei_panel_t *pn)
         else
             fmt_int(nb, (int32_t)jr_lin(cur) + 1);
         w = text_w(&AF_J, nb);
+        if (tag) {                                      /* .. small, left of the number: EDITED in a white pill */
+            const char *ts = tag == 1u ? "EDITED" : "J-FAV";
+            int32_t tw = text_w(&AF_S, ts) + 8, tx = 231 - w - 6 - tw;
+            if (tag == 1u) {
+                cv_rrect(tx, (JR_BAND_HC - 13) / 2, tw, 13, 3, JR_WHITE, pn->band);
+                cv_text_in(tx, (JR_BAND_HC - 13) / 2 + CAP_IN(S, 13), tw, &AF_S, ts, pn->band, JR_WHITE);
+            } else
+                cv_text_in(tx, (JR_BAND_HC - 13) / 2 + CAP_IN(S, 13), tw, &AF_S, ts, ux_mix(pn->band, JR_WHITE, 65), pn->band);
+            w += tw + 6;
+        }
         if (text_w(&AF_J, b) <= 222 - w) {
             cv_text(7, CAP_IN(J, JR_BAND_HC), &AF_J, b, JR_WHITE);
             cv_text(8, CAP_IN(J, JR_BAND_HC), &AF_J, b, JR_WHITE);
         } else
             cv_text(7, CAP_IN(M, JR_BAND_HC), &AF_M, b, JR_WHITE);
-        cv_text(231 - w, CAP_IN(J, JR_BAND_HC), &AF_J, nb, ux_mix(pn->band, JR_WHITE, 85));
+        cv_text(231 - text_w(&AF_J, nb), CAP_IN(J, JR_BAND_HC), &AF_J, nb, ux_mix(pn->band, JR_WHITE, 85));
         cv_blit(0, JR_HEAD_H);
         return;
     }
@@ -2294,6 +2307,15 @@ static int jr_kglobal(const yei_knob_t *k)
 #define JR_GLOBAL_COL JR_TEAL
 static uint8_t jr_cstrip;              /* the centre's strip being drawn (jr_draw_center): 0 the line of the knob's
                                         * name and value (rows 0..22), 1 the rest (rows 23..124) */
+/* a value's word in four letters where there is no room for more (QA Y70-19: ANALOG reads ANLG) */
+static void jr_cut4(char *v, int cut)
+{
+    if (!cut)
+        return;
+    if (v[0] == 'A' && v[1] == 'N' && v[2] == 'A' && v[3] == 'L')
+        v[2] = 'L', v[3] = 'G';
+    v[4] = 0;
+}
 /* a round knob (JJ, UX): the arc from 135 to 405 degrees, 4.5 px, lit in c up to v (0 .. 100), the rest grey; the disc
  * inside in `in`. Whole numbers: distances in 1/16 px, the arc's end by a sine */
 static void jr_dial_draw(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t c, uint16_t in)
@@ -2307,6 +2329,12 @@ static void jr_dial_draw(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t 
         for (x = -r - 1; x <= r + 1; x++) {
             uint32_t q = (uint32_t)(x * x + y * y) << 8, d = 0, b;
             int32_t k;
+            if (q >= (uint32_t)((r * 16 + 8) * (r * 16 + 8)))
+                continue;                               /* (QA Y70-22: outside; inside the disc: no root needed) */
+            if (q < (uint32_t)((r * 16 - 96) * (r * 16 - 96))) {
+                cv_pset(cx + x, cy + y, in);
+                continue;
+            }
             for (b = 1u << 10; b; b >>= 1)              /* d = sqrt(q): 1/16 px */
                 if ((d | b) * (d | b) <= q)
                     d |= b;
@@ -2351,7 +2379,7 @@ static void jr_center_dials(const yei_panel_t *pn)
         nv = jr_kshow(k, n, v);
         word = !((v[0] >= '0' && v[0] <= '9') || v[0] == '-' || v[0] == '+');
         if (word)
-            v[text_w(&AF_S, v) > 30 ? 4 : 23] = 0;      /* (a long word: its first four letters) */
+            jr_cut4(v, text_w(&AF_S, v) > 30);          /* (a long word: its first four letters) */
         jr_dial_draw(x, y, 22, nv, pg->col, in);
         cv_text_in(x - 20, y - (word ? 4 + (int32_t)AF_S_CAP_Y : 5 + (int32_t)AF_M_CAP_Y), 40, word ? &AF_S : &AF_M, v,
                    hot ? JR_BLACK : JR_WHITE, in);
@@ -2634,7 +2662,10 @@ static void jr_center_list(const yei_panel_t *pn)
             if (!kn)
                 continue;
             jr_kshow(k, n, v);
-            v[np > 3u ? 4 : 8] = 0;                     /* (a long name: its first 8 letters; 4 in four columns) */
+            if (np > 3u)                                /* (a long name: its first 8 letters; 4 in four columns) */
+                jr_cut4(v, 1);
+            else
+                v[8] = 0;
             cv_text(x + (np > 3u ? 2 : 4), y, &AF_S, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
             cv_text_r(x + cw - (np > 3u ? 2 : 4), y, &AF_S, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
         }
