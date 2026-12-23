@@ -1,0 +1,187 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Los casos de procesador de la 2.6 (FM-1, SMK-37 Pro o Elite): unos 3 minutos.
+
+  medicion_26.py --jim-dijo-si [--veces 2] [--salida medicion-26]
+  medicion_26.py --emulador livenperf.wasm          prueba el guion (el emulador no mide CPU: sale 0)
+
+  1 aislado   J-106 con 3 s de silencio antes de cada acorde, para que no se sume la cola del sonido anterior
+  2 bateria   J-106 y J-8 E-PIANO con el banco tocando, solos y con PUNCH; la medida incluye apretarlo y soltarlo
+  3 partes    J-OBX en 1, 2 y 3 partes, 5 notas cada una, sin y con el banco tocando; las 8 voces se reparten entre las
+              partes, asi que ahi given_up sube por diseno y no cuenta como falla
+SUENA y cambia el sonido vivo de las partes; no escribe presets ni bancos. Para el grupo 3 enciende MULTI (canales 1, 2 y 3:
+objeto 40, un bit) y al final deja ese objeto con sus bytes de antes, guardados tambien en SALIDA-obj40.bin.
+FALLA: late o shed."""
+import argparse
+import csv
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cpu_motores import BLOQUE_US, CC_EFECTO, CC_PUNCH, NFX, Equipo, v14  # noqa: E402
+from targets import EmuTarget, FM1Target, TargetError  # noqa: E402
+
+TRACK, TRACK_PARAM, P_MUTE = 27, 31, 40                   # (editor.c ED_TRACK, ED_TRACK_PARAM; core.h)
+RMT = bytes([0x7E, 1, 0])                                 # (el mapa remoto en el objeto 40: OK, CONTROL = PLAY, modo 0)
+OCHO = [48, 52, 55, 59, 62, 65, 69, 72]
+PARTES = [[48, 52, 55, 59, 62], [60, 64, 67, 71, 74], [36, 43, 47, 50, 53]]
+PUNCH = {"LOOP 8": 1, "STUTTER": 4, "GATE": 13, "KILL MID": 17, "REWIND": 19, "AUTO-PAN": 22, "FADE OUT": 26}
+
+
+class Medidor:
+    def __init__(self, t, canal, salida):
+        self.t, self.q, self.filas, self.salida = t, Equipo(t, canal, 8), [], salida
+        self.obj40 = None
+        self.tabla = {e: [n.strip().upper() for n in ns] for e, ns in self.q.motores() if ns}
+
+    def busca(self, nombre, motor):
+        if nombre not in self.tabla.get(motor, []):
+            print("NO ESTA: %s en el motor %d" % (nombre, motor))
+            return None
+        return motor, self.tabla[motor].index(nombre)
+
+    def parte(self, k):
+        self.q.pide(TRACK, bytes([k]))
+
+    def multi(self):
+        it = [x for x in self.t.bk_list()[1] if x["id"] == 40][0]
+        d = self.t.bk_read(it)
+        i = d.rfind(RMT)
+        if i < 0 or len(d) - i < 56 or d[i + 53] not in (0, 2):
+            print("MULTI: mapa MIDI que no es el de fabrica; se salta el grupo partes")
+            return False
+        with open(self.salida + "-obj40.bin", "wb") as f:
+            f.write(d)
+        n = bytearray(d)
+        n[i + 54] |= 1
+        rc = self.t.bk_write(40, bytes(n))
+        self.obj40 = d
+        self.t.wait(2000)
+        return rc == 0
+
+    def notas(self, ns, v, ch=None):
+        for n in ns:
+            self.t.midi((0x90 if v else 0x80) | (self.q.ch if ch is None else ch), n, v)
+
+    def toca(self, grupo, caso, partes, sonido, efecto=None):
+        """partes: cuantas partes, cada una con el sonido ya cargado"""
+        t = self.t
+        ns = [OCHO] if partes == 1 and grupo != "partes" else PARTES[:partes]
+        if efecto is not None:
+            self.q.cc(CC_EFECTO, (efecto * 128 + NFX - 1) // NFX)
+        t.wait(60)
+        t.stats(clear=True)                               # (desde antes del ataque: el pico del acorde cuenta)
+        for k, x in enumerate(ns):
+            self.notas(x, 100, k if grupo == "partes" else None)
+        media = voces = 0
+        for i in range(5):
+            if efecto is not None and i in (1, 4):
+                self.q.cc(CC_PUNCH, 127 if i == 1 else 0)
+            t.wait(250)
+            s = t.stats()
+            if s is None:
+                raise TargetError("STATS no responde")
+            media, voces = max(media, s["cpu_pct"]), max(voces, s.get("voices", 0))
+        for k, x in enumerate(ns):
+            self.notas(x, 0, k if grupo == "partes" else None)
+        f = {"grupo": grupo, "sonido": sonido, "caso": caso, "pico": round(100 * s.get("audio_max_us", 0) / BLOQUE_US, 1),
+             "media": round(media, 1), "voces": voces, "late": s.get("late", 0), "shed": s.get("shed", 0),
+             "given_up": s.get("given_up", 0)}
+        self.filas.append(f)
+        print("%-8s %-12s %-22s pico %5.1f  media %5.1f  voces %d  late %d  shed %d  given_up %d  %s" % (
+            *list(f.values()), "FALLA" if f["late"] or f["shed"] else ""), flush=True)
+
+    def play(self, on):
+        if bool((self.t.stats() or {}).get("playing")) != on:
+            self.t.remote_button("PLAY")
+            self.t.wait(3000)
+        if bool((self.t.stats() or {}).get("playing")) != on:
+            raise SystemExit("PLAY no respondio")
+
+    def corre(self, veces):
+        t, q = self.t, self.q
+        j106 = [("RAIN PLUCK", 14), ("LOW MIST", 14), ("HARD STAB", 14)]
+        for son, e in j106:
+            x = self.busca(son, e)
+            for i in range(veces if x else 0):
+                q.carga(*x)
+                t.wait(3000)
+                self.toca("aislado", "8 notas, vez %d" % (i + 1), 1, son)
+        self.play(True)
+        for son, e in j106[:1] + [("E-PIANO", 27)]:
+            x = self.busca(son, e)
+            if not x:
+                continue
+            for caso, fx in [("sin PUNCH", None)] + list(PUNCH.items()):
+                for i in range(veces):
+                    q.carga(*x)
+                    t.wait(700)
+                    self.toca("bateria", caso, 1, son, fx)
+        self.play(False)
+        if not self.multi():
+            return
+        for tocando in (False, True):
+            self.play(tocando)
+            for son in ("OPEN SWEEP", "BELL TONES"):
+                x = self.busca(son, 28)
+                for n in (1, 2, 3) if x else ():
+                    for k in range(n):
+                        self.parte(k)
+                        t.wait(300)                       # (el mismo pedido dos veces en 250 ms: un eco, no contesta)
+                        if not q.carga(*x):
+                            raise TargetError("la parte %d no cargo %s" % (k + 1, son))
+                        q.pide(TRACK_PARAM, bytes([k, P_MUTE]) + v14(0))
+                    for i in range(veces):
+                        t.wait(1500)
+                        self.toca("partes", "%d x 5 notas%s" % (n, ", bateria" if tocando else ""), n, son)
+
+    def cierra(self):
+        for k in range(3):
+            for x in PARTES + [OCHO]:
+                self.notas(x, 0, k)
+        self.parte(0)
+        self.q.cc(CC_PUNCH, 0)
+        if (self.t.stats() or {}).get("playing"):
+            self.t.remote_button("PLAY")
+        self.q.cc(123, 0)
+        self.t.wait(2500)
+        if self.obj40:
+            rc = self.t.bk_write(40, self.obj40)
+            self.t.wait(1500)
+            it = [x for x in self.t.bk_list()[1] if x["id"] == 40][0]
+            print("objeto 40 repuesto: rc %d, igual al de antes: %s" % (rc, self.t.bk_read(it) == self.obj40))
+        s = self.t.stats() or {}
+        print("\nfinal: voces %s, playing %s, reinicios %s" % (s.get("voices"), s.get("playing"), s.get("crashes")))
+        self.t.close()
+        if self.filas:
+            with open(self.salida + ".csv", "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, list(self.filas[0]))
+                w.writeheader()
+                w.writerows(self.filas)
+
+
+def main():
+    a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    a.add_argument("--jim-dijo-si", action="store_true")
+    a.add_argument("--emulador")
+    a.add_argument("--port")
+    a.add_argument("--canal", type=int, default=1)
+    a.add_argument("--veces", type=int, default=2)
+    a.add_argument("--salida", default="medicion-26")
+    o = a.parse_args()
+    if not o.emulador and not o.jim_dijo_si:
+        raise SystemExit("va a sonar y cambia el sonido vivo: falta --jim-dijo-si")
+    t = EmuTarget(o.emulador) if o.emulador else FM1Target(o.port)
+    s, i = t.stats(), t.info()
+    if not s or not i or s.get("playing") or s.get("show"):
+        raise SystemExit("no contesta, esta tocando o en SHOW")
+    print("%s, reposo %.1f %%" % (i["text"], s["cpu_pct"]))
+    m = Medidor(t, o.canal, o.salida)
+    try:
+        m.corre(o.veces)
+    finally:
+        m.cierra()
+
+
+if __name__ == "__main__":
+    main()
