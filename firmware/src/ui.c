@@ -751,7 +751,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_BASS, 0, "FUNK BASS"}, {BK_BASS, 5, "WOW BASS"}, {BK_BASS, ENGI_CHIP, "PULSE BASS"}, {BK_BASS, 4, "UP BASS"},
     {BK_BASS, 4, "DEEP BASS"}, {BK_BASS, ENGI_FM6, "ROUND BASS"}, {BK_GONE, ENGI_PHYS, "PLUCK BASS"},
     {BK_BASS, 0, "MONO BASS"}, {BK_BASS, ENGI_PHYS, "PLUCK BASS"}, {BK_BASS, ENGI_CHIP, "TRI BASS"},
-    {BK_BASS, 0, "SAW BASS"}, {BK_BASS, 0, "SUB SAW"}, {BK_KEYS, 2, "BRITE KEYS"}, {BK_GONE, ENGI_TINE, "STAGE EP"},
+    {BK_BASS, 0, "SAW BASS"}, {BK_BASS, 0, "SUB SAW"}, {BK_BASS, 2, "DIGI SUB"}, {BK_GONE, ENGI_TINE, "STAGE EP"},
     {BK_GONE, ENGI_FM6, "TINE EP"}, {BK_GONE, ENGI_TINE, "REED EP"}, {BK_GONE, ENGI_TINE, "BELL EP"},
     {BK_GONE, ENGI_TINE, "SUITCASE"}, {BK_KEYS, 4, "GRAND PNO"}, {BK_KEYS, 4, "DUSTY PNO"}, {BK_KEYS, 4, "LOFI KEYS"},
     {BK_KEYS, 2, "PHASE EP"}, {BK_GONE, ENGI_CLAV, "FUNK CLAV"}, {BK_KEYS, ENGI_FM6, "TINE EP"},
@@ -770,7 +770,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_LEAD, ENGI_CHIP, "SYNC LEAD"}, {BK_LEAD, ENGI_CHIP, "HOOVER"}, {BK_LEAD, 5, "TALKBOX"},
     {BK_LEAD, ENGI_CHIP, "GAME LEAD"}, {BK_LEAD, 4, "LOFI FLUTE"}, {BK_GONE, ENGI_SAMPLE, "LOFI FLUTE"},
     {BK_LEAD, 0, "FAT LEAD"}, {BK_LEAD, 0, "PAN FLUTE"}, {BK_LEAD, 5, "HARMONICA"},
-    {BK_LEAD, ENGI_NOISE, "NZ ARCADE"}, {BK_LEAD, ENGI_CHIP, "WAVE LEAD"}, {BK_LEAD, 2, "HOLLOW LD"},
+    {BK_LEAD, ENGI_NOISE, "NZ ARCADE"}, {BK_LEAD, ENGI_CHIP, "WAVE LEAD"}, {BK_LEAD, 2, "PHASE LEAD"},
     {BK_LEAD, 5, "ROBOT"}, {BK_LEAD, 0, "PWM LEAD"}, {BK_LEAD, ENGI_CHIP, "SQR LEAD"}, {BK_LEAD, 0, "HARD SYNC"},
     {BK_LEAD, 2, "RESO LEAD"}, {BK_PLUCK, 0, "TRAP PLUCK"}, {BK_PLUCK, 2, "DIGI HARP"},
     {BK_GONE, ENGI_FM6, "GLASS BELL"}, {BK_GONE, ENGI_FM6, "GLASS BELL"}, {BK_GONE, ENGI_FM6, "GLASS BELL"},
@@ -822,9 +822,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_BASS, ENGI_LADDER, "ACID BASS"}, {BK_BASS, ENGI_LADDER, "SNAP FUNK"}, {BK_PLUCK, ENGI_LADDER, "TINE BELL"},
     {BK_LEAD, ENGI_LADDER, "PROG LEAD"}, {BK_LEAD, ENGI_LADDER, "TRI LEAD"}, {BK_LEAD, ENGI_LADDER, "WHISTLE"},
     {BK_PAD, ENGI_LADDER, "SWEEP PAD"}, {BK_STAB, ENGI_LADDER, "FAT STAB"}, {BK_PAD, ENGI_POLYMOD, "POLY PAD"},
-    {BK_STAB, ENGI_POLYMOD, "WAH CHORD"}, {BK_PAD, ENGI_POLYMOD, "BELL HAZE"}, {BK_STAB, ENGI_POLYMOD, "SYNC BRASS"},
-    {BK_BASS, ENGI_POLYMOD, "QUACK BASS"}, {BK_KEYS, ENGI_POLYMOD, "SNAP KEYS"},
-    {BK_LEAD, ENGI_POLYMOD, "SWEEP LEAD"}, {BK_PAD, ENGI_DCO, "SLOW DAWN"}, {BK_ORGAN, ENGI_DCO, "PIPE TONE"},
+    {BK_PAD, ENGI_POLYMOD, "PWM STRING"}, {BK_PAD, ENGI_POLYMOD, "BELL HAZE"}, {BK_STAB, ENGI_POLYMOD, "SYNC BRASS"},
+    {BK_BASS, ENGI_POLYMOD, "GROWL BASS"}, {BK_KEYS, ENGI_POLYMOD, "SNAP KEYS"},
+    {BK_LEAD, ENGI_POLYMOD, "SWEEP LEAD"}, {BK_PAD, ENGI_DCO, "SLOW DAWN"}, {BK_PAD, ENGI_DCO, "LOW MIST"},
     {BK_PLUCK, ENGI_DCO, "RAIN PLUCK"}, {BK_LEAD, ENGI_DCO, "SONG LEAD"}, {BK_PLUCK, ENGI_DCO, "DRY PLUCK"},
     {BK_KEYS, ENGI_DCO, "WOOD KEYS"}, {BK_BASS, ENGI_ACID, "ACID DEEP"}, {BK_BASS, ENGI_ACID, "ACID HARD"},
     {BK_BASS, ENGI_ACID, "ACID SOFT"}, {BK_LEAD, ENGI_ACID, "ACID LEAD"}, {BK_BASS, ENGI_ACID, "RUBBER SQR"},
@@ -866,7 +866,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_LEAD, ENGI_REED, "FOLK HARP"}, {BK_LEAD, ENGI_REED, "CLARINET"}, {BK_BASS, ENGI_REED, "BASSOON"},
     {BK_KEYS, ENGI_REED, "SHAKE ACC"}, {BK_ORGAN, ENGI_REED, "REED ORGAN"}, {BK_INIT, ENGI_REED, "INIT"},
     {BK_STAB, ENGI_BLADE, "DUAL BRASS"}, {BK_PAD, ENGI_BLADE, "DARK SWEEP"}, {BK_PAD, ENGI_BLADE, "BRASS RISE"},
-    {BK_PAD, ENGI_BLADE, "AIR CHOIR"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"}, {BK_PAD, ENGI_BLADE, "GLASS PAD"},
+    {BK_PAD, ENGI_BLADE, "DUAL STRNG"}, {BK_KEYS, ENGI_BLADE, "DUAL PIANO"}, {BK_PAD, ENGI_BLADE, "GLASS PAD"},
     {BK_LEAD, ENGI_BLADE, "TOUCH LEAD"}, {BK_PAD, ENGI_BLADE, "PWM ENS"}, {BK_INIT, ENGI_BLADE, "INIT"},
     /* (2.6) J-B3's and J-FISA's from the J Edition */
     {BK_ORGAN, 7, "FULL ORGAN"}, {BK_ORGAN, 7, "SOFT FLUTE"}, {BK_ORGAN, 7, "SLOW PERC"}, {BK_BASS, 7, "ORGAN BASS"},
@@ -910,7 +910,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_FX, ENGI_BLADE, "RISE TIDE"},
     /* (2.6) the J Edition's sounds */
     /* 2.6: J-CZ1's from the J Edition */
-    {BK_KEYS, 2, "WIRE KEYS"}, {BK_ORGAN, 2, "DIGI ORGAN"}, {BK_LEAD, 2, "PHASE LEAD"},
+    {BK_KEYS, 2, "WIRE KEYS"}, {BK_ORGAN, 2, "DIGI ORGAN"}, {BK_LEAD, 2, "HOLLOW LD"},
     {BK_FX, 2, "RESO SWEEP"},
     /* 2.6: J-DX7's new ones */
     {BK_KEYS, ENGI_FM6, "CRYSTAL EP"}, {BK_BASS, ENGI_FM6, "FM SLAP"}, {BK_BASS, ENGI_FM6, "FRETLESS"},
@@ -919,14 +919,14 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     /* (2.6) DCO, the list of 96 */
     {BK_LEAD, ENGI_DCO, "OWL LEAD"},
     /* (2.6) PHASE, the list of 96 */
-    {BK_PAD, 2, "RESO PAD"}, {BK_BASS, 2, "DIGI SUB"},
+    {BK_PAD, 2, "RESO PAD"}, {BK_KEYS, 2, "BRITE KEYS"},
     /* (2.6) POLYMOD, the list of 96 */
     {BK_LEAD, ENGI_POLYMOD, "80S SYNC"},
     /* (2.6) BLADE, the list of 96 */
     {BK_KEYS, ENGI_BLADE, "CHIME KEYS"}, {BK_LEAD, ENGI_BLADE, "SINE LEAD"},
     /* (2.6) Jim's list of 104 */
-    {BK_BASS, ENGI_POLYMOD, "GROWL BASS"}, {BK_PAD, ENGI_POLYMOD, "PWM STRING"}, {BK_PAD, ENGI_DCO, "LOW MIST"},
-    {BK_BASS, ENGI_BLADE, "FILM BASS"}, {BK_PAD, ENGI_BLADE, "DUAL STRNG"},
+    {BK_BASS, ENGI_POLYMOD, "QUACK BASS"}, {BK_STAB, ENGI_POLYMOD, "WAH CHORD"}, {BK_ORGAN, ENGI_DCO, "PIPE TONE"},
+    {BK_BASS, ENGI_BLADE, "FILM BASS"}, {BK_PAD, ENGI_BLADE, "AIR CHOIR"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */
@@ -969,8 +969,8 @@ UI_SMALL static uint32_t base_pos(uint32_t *total)            /* list index of t
     uint32_t i, cur = 0;
     if (!bank_ready)
         bank_resolve();
-    for (i = bank_n; i--;)                               /* (2.6) one not listed (three basses of 2.5's, kept for the */
-        if (BANK[bank_list[i]].e == TSEL->eng_req)       /* banks that have them: J-MINI 6, J-106 11, J-CZ1 8): its engine's first */
+    for (i = bank_n; i--;)                               /* (2.6) one not listed (two basses of 2.5's, kept for the */
+        if (BANK[bank_list[i]].e == TSEL->eng_req)       /* banks that have them: J-MINI 6, J-106 11): its engine's first */
             cur = i;
     for (i = 0; i < bank_n; i++)
         if (BANK[bank_list[i]].e == TSEL->eng_req && bank_pi[bank_list[i]] == TSEL->preset)
