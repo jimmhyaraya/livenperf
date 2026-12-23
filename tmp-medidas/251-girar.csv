@@ -1,8 +1,0 @@
-motor,nombre,preset,sonido,caso,media,pico,late,shed,given_up
-0,ANALOG,0,808 BOOM,preset,25.8,31.9,0,0,0
-0,ANALOG,5,PLUGG BASS,preset,25.8,31.7,0,0,0
-0,ANALOG,10,TRAP PLUCK,preset,53.5,59.9,0,0,0
-0,ANALOG,14,DARK STR,preset,50.4,56.5,0,0,0
-0,ANALOG,19,PWM LEAD,preset,26.6,32.5,0,0,0
-0,ANALOG,24,INIT,preset,50.0,56.2,0,0,0
-0,ANALOG,10,TRAP PLUCK,GIRANDO DRV+MIX,52.7,59.9,0,0,0
