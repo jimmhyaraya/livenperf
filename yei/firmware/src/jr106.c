@@ -376,10 +376,11 @@ static void jr_put(track_t *t, uint32_t id, int32_t v)
     (void)motion_capture(t, id, (int16_t)v);
     jr_dirty = 1;
     jr_dirty_of = (uint16_t)jr_cur(t);
-    ui.force = 1;
+    /* (0.7, JJ: the knobs felt late) no ui.force here: every part of the screen draws again when what it shows
+     * changes (its own hash), and a round knob's value redraws its cell alone (jr_draw_center) */
 }
 /* (the panels' pads: yei_panels_*.c) a track parameter set, the patch marked changed */
-static void yei_put(track_t *t, uint32_t id, int32_t v) { jr_put(t, id, v); }
+static void yei_put(track_t *t, uint32_t id, int32_t v) { jr_put(t, id, v); ui.force = 1; }
 /* (the panels' momentary SEQ / SEQ PLAY functions) a value held for a moment: not an edit of the patch (no asterisk,
  * nothing recorded), the value before back on the release */
 static void yei_put_moment(track_t *t, uint32_t id, int32_t v)
@@ -2411,13 +2412,15 @@ static void jr_dial_draw(int32_t cx, int32_t cy, int32_t r, int32_t v, uint16_t 
 /* the knob page as eight round knobs, four over four (154 rows): a section's name at 4 and its line at 14, the circle's
  * centre at 41 (radius 22) with the value inside, the knob's name at 62; the lower row 77 below. The knob moved last:
  * its disc in the synth's colour, the value black. A section that goes on in the lower row: its name again there */
+static uint8_t jr_dmask = 0xFF;        /* the knobs jr_center_dials draws: all, or one cell alone (jr_draw_center) */
+static int32_t jr_dx;                  /* and that cell's left edge (the canvas is the cell) */
 static void jr_center_dials(const yei_panel_t *pn)
 {
     const yei_page_t *pg = &pn->pg[jr_page % YEI_NPG];
     const yei_psec_t *ks = pn->ksec[jr_page % YEI_NPG];
     char n[16], v[24];
     uint32_t k;
-    for (; ks && ks->name; ks++) {
+    for (; jr_dmask == 0xFFu && ks && ks->name; ks++) {
         uint32_t row;
         for (row = ks->a / 4u; row <= ks->b / 4u && row < 2u; row++) {
             int32_t a = row == ks->a / 4u ? ks->a % 4 : 0, b = row == ks->b / 4u ? ks->b % 4 : 3;
@@ -2428,9 +2431,9 @@ static void jr_center_dials(const yei_panel_t *pn)
     }
     for (k = 0; k < 8u; k++) {
         const char *nm = pn->kdial[jr_page % YEI_NPG][k];
-        int32_t x = 30 + (int32_t)(k % 4u) * 60, y = 41 + (int32_t)(k / 4u) * 77, nv, hot = k == jr_hot, word;
+        int32_t x = 30 + (int32_t)(k % 4u) * 60 - jr_dx, y = 41 + (int32_t)(k / 4u) * 77, nv, hot = k == jr_hot, word;
         uint16_t in = hot ? pg->col : RGB(30, 32, 38);
-        if (!nm || !jr_knob(k))
+        if (!nm || !jr_knob(k) || !(jr_dmask >> k & 1u))
             continue;
         nv = jr_kshow(k, n, v);
         word = !((v[0] >= '0' && v[0] <= '9') || v[0] == '-' || v[0] == '+');
@@ -2737,14 +2740,27 @@ static void jr_center_list(const yei_panel_t *pn)
 
 static void jr_draw_center(const yei_panel_t *pn)
 {
-    static uint32_t last;
+    static uint32_t last, dlast, dsig[8];
+    static uint8_t dok;                                 /* the round knobs are on the screen, drawn whole, as dlast / dsig say */
     uint32_t v = jr_patch || jr_write ? 3u : jr_view_t && jr_view == 2u ? 2u : jr_plv ? 4u : jr_pads ? 1u : 0u, h, k, l;
+    uint32_t dial = v == 0u && jr_dial(), dh = 0, ds[8] = { 0 }, dfit = 1;
     h = jr_h(jr_h(jr_h(jr_h(jr_h(2166136261u, v), jr_page), jr_hot), (uint32_t)(uintptr_t)pn), (uint32_t)jr_cmp());
     if (v <= 1u || v == 4u) {                           /* the bars (PADS: its knob's line): what they show */
         char n[16], s[24];
         uint32_t keep = jr_page, pg;
-        for (k = 0; k < 8u; k++)
-            h = jr_hs(jr_h(h, (uint32_t)jr_kshow(k, n, s)), s);
+        for (k = 0; k < 8u; k++) {
+            uint32_t nv = (uint32_t)jr_kshow(k, n, s);
+            h = jr_hs(jr_h(h, nv), s);
+            if (dial) {                                 /* (a cell: its knob, name, value, and if it was moved last) */
+                const char *nm = pn->kdial[jr_page % YEI_NPG][k];
+                ds[k] = jr_hs(jr_h(jr_h(jr_h(2166136261u, nv), (uint32_t)(k == jr_hot) | (jr_knob(k) ? 2u : 0u)),
+                                   (uint32_t)(uintptr_t)nm), s);
+                if (nm && text_w(&AF_M, nm) > 60)       /* (a name wider than its cell: the page whole, always) */
+                    dfit = 0;
+            }
+        }
+        if (dial)                                       /* (and what is not a cell's: the synth, the page) */
+            dh = jr_h(jr_h(2166136261u, jr_page), (uint32_t)(uintptr_t)pn);
         for (pg = 0; v == 4u && pg < jr_npage(pn); pg++) {   /* (the list: every page's) */
             jr_page = (uint8_t)pg;
             for (k = 0; k < 8u; k++)
@@ -2764,6 +2780,31 @@ static void jr_draw_center(const yei_panel_t *pn)
     if (h == last && !ui.force)
         return;
     last = h;
+    if (dial && dok && dfit && dh == dlast && !ui.force) {
+        /* (0.7, JJ: the knobs felt late; as LIVEnPERF 2.7's lnp_panel_draw) the same page of round knobs and only
+         * values moved: each cell that changed, alone: 60 x 60 from the strip's top (17, 94), the circle, the value
+         * in it and the name under it; the sections' names and lines are over the cells and stay */
+        for (k = 0; k < 8u; k++) {
+            int32_t y0 = 17 + (int32_t)(k / 4u) * 77;
+            if (ds[k] == dsig[k])
+                continue;
+            dsig[k] = ds[k];
+            cv_begin(60, 60, JR_BLACK);
+            cv_oy = -y0;
+            jr_dmask = (uint8_t)(1u << k);
+            jr_dx = (int32_t)(k % 4u) * 60;
+            jr_center_dials(pn);
+            jr_dmask = 0xFF;
+            jr_dx = 0;
+            cv_oy = 0;
+            cv_blit((k % 4u) * 60u, (uint32_t)(JR_HEAD_H + JR_BH + y0));
+        }
+        return;
+    }
+    dok = (uint8_t)dial;
+    dlast = dh;
+    for (k = 0; k < 8u; k++)
+        dsig[k] = ds[k];
     /* 125 rows, more than the canvas (CV_MAX, 124): two strips, the line of the knob's name and value (rows 0..22)
      * and the rest from the bars' white frame down; each drawn whole, cv_oy moving it up (nothing crosses row 23) */
     for (k = 0; k < 3u; k++) {                          /* (0.7: the PADS page's taller centre: the rest in two) */
