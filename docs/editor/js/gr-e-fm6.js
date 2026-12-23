@@ -10,8 +10,8 @@
 // Modelled: the algorithms' buses, feedback, the operators' msfa envelopes (rates, levels, rate and level key scaling,
 // velocity with LIVEnPERF's carrier floor), ratios / fixed / detune, the macros as fm6_sync applies them, DTUN's beating.
 // Simplified: the pitch envelope and the patch's own LFO are left out; the note is C4 (plus the patch's TRANSPOSE).
-import { P, FS, clamp, frac, noteHz, NOTE16_C4 } from "./gr-core.js?v=63d84aa5";
-import { FM6 as V } from "./fm6.js?v=63d84aa5";
+import { P, FS, clamp, frac, noteHz, NOTE16_C4 } from "./gr-core.js?v=86dae061";
+import { FM6 as V } from "./fm6.js?v=86dae061";
 
 const TAU = 2 * Math.PI, NOTE = NOTE16_C4 / 16;
 const msTxt = (x) => (x < 1000 ? Math.round(x) + " MS" : Math.round(x / 100) / 10 + " S");
@@ -64,6 +64,8 @@ function layout(gr) {
 // ---- the patch through the macros (eng_fm6.c fm6_slot_get + fm6_sync) ----------------------------------------------
 const NSLOT = 8 + 27 + 8, FAC = (s) => s < 8 || s >= 35, SLOT = (s) => (s < 8 ? "F" + (s + 1) : s < 35 ? "B" + (s - 7) : "F" + (s - 26));   // (F9..F16: 2.6)
 export const voiceFb = (s, data) => voiceOf(clamp(s | 0, 0, NSLOT - 1), data).v[135];
+// the voice at a place of PTCH, as the pictures' header says it: "F2 GLASS BELL", "B3 EMPTY"
+export const voiceName = (s, data) => { const { v, note } = voiceOf(clamp(s | 0, 0, NSLOT - 1), data); return (SLOT(s) + (note || " " + V.name(v))).trim(); };
 function voiceOf(s, data) {
   if (FAC(s)) return { v: V.factory(s), note: "" };
   const bank = data && data.fm6Bank, pk = bank && bank[s - 8];

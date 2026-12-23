@@ -34,6 +34,18 @@ export function soundIds(kind, np, pe0 = 64) {
 }
 // the engine's own ids that are not values to set: J-DX7's OP and ON/OFF (a window on OFF, 84) and what it notes of its voice
 export const ownHidden = (engine) => (engine === "J-DX7" ? [72, 73, 85, 86] : []);
+// (2.6) what an engine makes of the common ids, as its own screen says it (each engine's cdesc in the firmware): DESC may still answer with the
+// common ones. null: it has no use for it (not shown). mid: the value that reads 0. The unit's range stays where none is given here
+const NONE = { 5: null, 7: null, 14: null, 15: null };
+export const COMMON26 = {
+  "J-CZ1": { 5: { label: "DCW" }, 7: null, 14: { label: "DCW" }, 15: null },
+  "J-DX7": { 1: { def: 0 }, 2: { mid: 64, def: 64 }, 3: { mid: 64, def: 64 }, 4: { mid: 64, def: 64 }, 5: null, 7: null, 15: { label: "VIB" }, 59: null },
+  "J-8": { 5: { min: 0 }, 7: null, 15: { label: "VCO", fmt: 8, min: 0, max: 2, def: 0, names: ["1+2", "1", "2"] } },
+  "J-106": { 12: { label: "DELAY" } }, "J-OBX": { 7: null }, "J-B3": NONE, "J-FISA": NONE };
+export const asEngine = (name, id, q) => {
+  const t = COMMON26[name];
+  return !t || !q || t[id] === undefined ? q : t[id] ? { ...q, ...t[id] } : { ...q, min: 0, max: 0 };
+};
 export function parseDesc(a) {
   if (!a || a.length < 3) return null;
   const r = new Reader(a);
@@ -77,7 +89,7 @@ export class SoundEditor {
       const key = id >= this.info.pe0 || (is26u(this.info) && engineByte !== this.info.nengines) ? `${engineByte}:${id}` : engineByte === this.info.nengines ? `d:${id}` : `c:${id}`;
       if (fresh && id >= this.info.pe0) this.descs.delete(key);
       if (!this.descs.has(key)) this.descs.set(key, parseDesc(await this.ask(C.DESC, [0, id])));
-      out[id] = this.descs.get(key);
+      out[id] = is26u(this.info) ? asEngine(this.info.engines[engineByte], id, this.descs.get(key)) : this.descs.get(key);
     }
     return out;
   }

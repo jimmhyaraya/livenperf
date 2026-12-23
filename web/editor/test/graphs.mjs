@@ -2,6 +2,9 @@
 // The sound's live pictures (js/graphs.js, gr-*.js): every engine, its defaults, its examples and a sweep of each of its
 // 8 values give well-formed pictures; the shared curves behave as the firmware's; a mock canvas takes every picture.
 //   node test/graphs.mjs
+import { J106_LAW } from "../js/gr-j106.js";
+import { asEngine } from "../js/sound.js";
+import { voiceName } from "../js/graphs.js";
 import assert from "node:assert/strict";
 import { picture, panels, graphs, paint, ENGINES, ENGINE_NAMES, engineOf } from "../js/graphs.js";
 import { svf, cutoffHz, timeMs, lfoHz, FREQS, P, PE0, esyncMs, ladder } from "../js/gr-core.js";
@@ -94,6 +97,17 @@ ok(engineOf(0) === "ANALOG" && engineOf("analog") === "ANALOG" && engineOf(1) ==
 {                                                                             // (2.6) the slope, an own value: 24 dB falls faster
   const f = (name, s) => { const p = [...base().slice(0, 72), ...new Array(24).fill(0)]; [60, 0, 0, 64, 1, 1, 0, 0].forEach((v, i) => (p[PE0 + i] = v)); p[77] = s; return picture("vcf", name, p).lines.at(-1).pts[110][1]; };
   for (const name of ["J-8", "J-OBX"]) ok(f(name, 1) < f(name, 0), name + ": SLOPE 24 under 12 past the cutoff");
+}
+{                                                                             // (2.6) the J-106's own times; what each engine makes of the common ids
+  const p = base(), at = (a, d, r) => { p[P.ATK] = a; p[P.DEC] = d; p[P.REL] = r; return picture("env", "DCO", p, { law: J106_LAW }).label; };
+  ok(/^A 4\.2 MS/.test(at(0, 64, 64)) && /^A 3306 MS/.test(at(127, 64, 64)), "J-106: ATTACK from a loop to 3.3 s");
+  let was = 0; for (let v = 0; v < 128; v++) { const m = J106_LAW.fall(v).ms; ok(m >= was, "J-106: a longer DECAY at " + v); was = m; }
+  ok(J106_LAW.hz(0) < 0.04 && J106_LAW.hz(127) > 29 && J106_LAW.hz(127) < 31, "J-106: RATE 0.04 to 30 Hz");
+  p[P.LFADE] = 60; ok(/DELAY$/.test(picture("lfo", "DCO", p, { law: J106_LAW }).label) && /FADE$/.test(picture("lfo", "DCO", p).label), "J-106: DELAY, the others FADE");
+  const q = { id: 7, min: -64, max: 63, label: "SHP" }, gone = (e, id) => { const x = asEngine(e, id, q); return x.max <= x.min; };
+  ok(gone("J-CZ1", 7) && gone("J-8", 7) && gone("J-OBX", 7) && gone("J-DX7", 59) && [5, 7, 14, 15].every((i) => gone("J-B3", i) && gone("J-FISA", i)), "2.6: a place an engine has no use for is not shown");
+  ok(asEngine("J-MINI", 7, q) === q && asEngine("J-8", 15, q).names.length === 3 && asEngine("J-DX7", 2, q).mid === 64 && asEngine("J-CZ1", 5, q).label === "DCW", "2.6: the others as the engine says them");
+  ok(voiceName(1) === "F2 GLASS BELL" && voiceName(8, { fm6Bank: [null] }) === "B1 EMPTY", "J-DX7: PATCH by its voice's name");
 }
 const missing = ENGINE_NAMES.filter((x) => x !== "-" && !ENGINES[x]);
 console.log(`graphs ok (${n} checks, ${names.length} engines${missing.length ? "; not drawn yet: " + missing.join(" ") : ""})`);

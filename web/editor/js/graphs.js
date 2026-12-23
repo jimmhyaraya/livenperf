@@ -17,7 +17,7 @@
 //                                         panel's second place) }] (gr-layout.js); ENV and LFO last unless the engine
 //                                         draws its own; draw / picture take an id of it as kind; draw returns { label }
 //                                         (the readout, for the panel's header: UX) or false
-// opts: { bpm (ENV / LFO SYNC, 120), color (the panel's), bg, animate (true: 120 ms between two pictures),
+// opts: { bpm (ENV / LFO SYNC, 120), law (an engine's own times: gr-j106.js), color (the panel's), bg, animate (true: 120 ms between two pictures),
 //   data: what the editor knows beyond the sound: { fm6Bank: [27 packed FM6 patches or null] (B1..B27, as read from
 //   the unit), samples: { [set index]: { env: [0..1 ...], loop: [a, b] } } (USR slots the editor has the audio of) } }
 import { LAYOUT } from "./gr-layout.js";
@@ -33,7 +33,7 @@ import WAVE from "./gr-e-wave.js";
 import CHIP from "./gr-e-chip.js";
 import LA from "./gr-e-la.js";
 import BLADE from "./gr-e-blade.js";
-import FM6, { voiceFb } from "./gr-e-fm6.js";
+import FM6, { voiceFb, voiceName } from "./gr-e-fm6.js";
 import OPS4 from "./gr-e-ops4.js";
 import TINE from "./gr-e-tine.js";
 import CLAV from "./gr-e-clav.js";
@@ -59,6 +59,7 @@ export const engineOf = (engine) => {
   const n = typeof engine === "number" ? ENGINE_NAMES[engine] : String(engine || "").toUpperCase();
   return ENGINES[n] ? n : null;
 };
+export { voiceName };
 // (LIVEnPERF 2.6) the pictures are made for the values the engines had: a sound of the engine that took the place, said that way
 export const as25 = (name, p, data = {}) => {
   const q = Array.from(p), e = PE0, w = p[e];
@@ -102,7 +103,7 @@ const fnOf = (eng, kind) => {
 
 // the picture of one panel, or null
 export function picture(kind, engine, p0, opts = {}) {
-  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, name: n, data: opts.data || {} };
+  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, law: opts.law || null, name: n, data: opts.data || {} };
   try {
     const e = Array.from({ length: 8 }, (_, i) => p[PE0 + i] | 0), m = modsOf(p);
     const own = eng && fnOf(eng, kind);

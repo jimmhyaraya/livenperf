@@ -64,6 +64,8 @@ function layout(gr) {
 // ---- the patch through the macros (eng_fm6.c fm6_slot_get + fm6_sync) ----------------------------------------------
 const NSLOT = 8 + 27 + 8, FAC = (s) => s < 8 || s >= 35, SLOT = (s) => (s < 8 ? "F" + (s + 1) : s < 35 ? "B" + (s - 7) : "F" + (s - 26));   // (F9..F16: 2.6)
 export const voiceFb = (s, data) => voiceOf(clamp(s | 0, 0, NSLOT - 1), data).v[135];
+// the voice at a place of PTCH, as the pictures' header says it: "F2 GLASS BELL", "B3 EMPTY"
+export const voiceName = (s, data) => { const { v, note } = voiceOf(clamp(s | 0, 0, NSLOT - 1), data); return (SLOT(s) + (note || " " + V.name(v))).trim(); };
 function voiceOf(s, data) {
   if (FAC(s)) return { v: V.factory(s), note: "" };
   const bank = data && data.fm6Bank, pk = bank && bank[s - 8];

@@ -15,18 +15,18 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // (2.6, params.c F_PW) a pulse's width as it sounds: 50 % at 0, the unit's one character the per cent at the top
 const pwText = (q, v) => { const d = v * ((q.unit || "\x05").charCodeAt(0) - 50); return clamp(50 + Math.trunc((d * 2 + (d < 0 ? -q.max : q.max)) / (q.max * 2)), 4, 96) + " %"; };
 export function knob(q, v, onChange) {
-  const range = q.max - q.min, bip = q.min < 0;
+  const range = q.max - q.min, mid = q.mid || 0, bip = q.min < mid;                 // (mid: the value that is 0 in the middle, J-DX7's 64; q.text: its own words)
   const el = document.createElement("div");
-  el.className = "vc"; el.tabIndex = 0; el.setAttribute("role", "slider");
+  el.className = "vc" + (q.text ? " vc-txt" : ""); el.tabIndex = 0; el.setAttribute("role", "slider");
   el.setAttribute("aria-label", q.label); el.setAttribute("aria-valuemin", q.min); el.setAttribute("aria-valuemax", q.max);
   const lab = document.createElement("div"), val = document.createElement("div"), bar = document.createElement("div"), fill = document.createElement("i");
   lab.className = "vclab"; val.className = "vcval"; bar.className = "vcbar"; lab.textContent = q.label;
   bar.append(fill); el.append(lab, val, bar);
   let cur = v;
-  const text = () => (q.names && q.names.length && q.names[cur - q.min] != null ? q.names[cur - q.min] : q.fmt === 16 ? pwText(q, cur) : cur + (q.unit ? " " + q.unit : ""));
+  const text = () => (q.text ? q.text(cur) : mid ? (cur > mid ? "+" : "") + (cur - mid) : q.names && q.names.length && q.names[cur - q.min] != null ? q.names[cur - q.min] : q.fmt === 16 ? pwText(q, cur) : cur + (q.unit ? " " + q.unit : ""));
   const draw = () => {
     const n = range ? clamp((cur - q.min) / range, 0, 1) : 0;
-    if (bip) { const z = clamp((0 - q.min) / range, 0, 1); fill.style.left = Math.min(n, z) * 100 + "%"; fill.style.width = Math.abs(n - z) * 100 + "%"; }
+    if (bip) { const z = clamp((mid - q.min) / range, 0, 1); fill.style.left = Math.min(n, z) * 100 + "%"; fill.style.width = Math.abs(n - z) * 100 + "%"; }
     else { fill.style.left = "0"; fill.style.width = n * 100 + "%"; }
     val.textContent = text();
     el.setAttribute("aria-valuenow", cur); el.setAttribute("aria-valuetext", text());
@@ -43,7 +43,7 @@ export function knob(q, v, onChange) {
     const st = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: Math.max(1, range / 10), PageDown: -Math.max(1, range / 10) }[e.key];
     if (st) { e.preventDefault(); set(cur + st); } else if (e.key === "Home") set(q.min); else if (e.key === "End") set(q.max);
   });
-  el.addEventListener("dblclick", () => { if (el.getAttribute("aria-disabled") === "true") return; set(q.orig != null ? q.orig : q.def != null ? q.def : bip ? 0 : q.min); });
+  el.addEventListener("dblclick", () => { if (el.getAttribute("aria-disabled") === "true") return; set(q.orig != null ? q.orig : q.def != null ? q.def : bip ? mid : q.min); });
   draw();
   return el;
 }

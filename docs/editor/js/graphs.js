@@ -3,7 +3,7 @@
 // LIVEnPERF editor 2.0: the sound's live pictures, one per panel, from the sound's own values as the engine reads them
 // (each engine's file, gr-*.js, follows its firmware source eng_*.c). A faithful picture of what plays, not a recording.
 //
-//   import { draw, picture, panels } from "./graphs.js?v=63d84aa5";
+//   import { draw, picture, panels } from "./graphs.js?v=86dae061";
 //   draw(canvas, engine, p, kind, opts)   engine: its name ("ANALOG") or number; p: the sound's values by firmware id
 //                                         (the editor's d.p: the engine's 8 at 64..71); kind: "osc" (EDIT page 1),
 //                                         "filter" (EDIT page 2), "env", "lfo". false when it has nothing to show.
@@ -17,40 +17,40 @@
 //                                         panel's second place) }] (gr-layout.js); ENV and LFO last unless the engine
 //                                         draws its own; draw / picture take an id of it as kind; draw returns { label }
 //                                         (the readout, for the panel's header: UX) or false
-// opts: { bpm (ENV / LFO SYNC, 120), color (the panel's), bg, animate (true: 120 ms between two pictures),
+// opts: { bpm (ENV / LFO SYNC, 120), law (an engine's own times: gr-j106.js), color (the panel's), bg, animate (true: 120 ms between two pictures),
 //   data: what the editor knows beyond the sound: { fm6Bank: [27 packed FM6 patches or null] (B1..B27, as read from
 //   the unit), samples: { [set index]: { env: [0..1 ...], loop: [a, b] } } (USR slots the editor has the audio of) } }
-import { LAYOUT } from "./gr-layout.js?v=63d84aa5";
-import { P, PE0, modsOf, sameLines, envPicture, lfoPicture, clamp } from "./gr-core.js?v=63d84aa5";
-import ANALOG from "./gr-e-analog.js?v=63d84aa5";
-import LADDER from "./gr-e-ladder.js?v=63d84aa5";
-import ACID from "./gr-e-acid.js?v=63d84aa5";
-import DCO from "./gr-e-dco.js?v=63d84aa5";
-import POLYMOD from "./gr-e-polymod.js?v=63d84aa5";
-import SUPERSAW from "./gr-e-supersaw.js?v=63d84aa5";
-import PHASE from "./gr-e-phase.js?v=63d84aa5";
-import WAVE from "./gr-e-wave.js?v=63d84aa5";
-import CHIP from "./gr-e-chip.js?v=63d84aa5";
-import LA from "./gr-e-la.js?v=63d84aa5";
-import BLADE from "./gr-e-blade.js?v=63d84aa5";
-import FM6, { voiceFb } from "./gr-e-fm6.js?v=63d84aa5";
-import OPS4 from "./gr-e-ops4.js?v=63d84aa5";
-import TINE from "./gr-e-tine.js?v=63d84aa5";
-import CLAV from "./gr-e-clav.js?v=63d84aa5";
-import WHEEL from "./gr-e-wheel.js?v=63d84aa5";
-import STRINGS from "./gr-e-strings.js?v=63d84aa5";
-import REED from "./gr-e-reed.js?v=63d84aa5";
-import VOICE from "./gr-e-voice.js?v=63d84aa5";
-import PHYS from "./gr-e-phys.js?v=63d84aa5";
-import NOISE from "./gr-e-noise.js?v=63d84aa5";
-import SAMPLE from "./gr-e-sample.js?v=63d84aa5";
-import SLICE from "./gr-e-slice.js?v=63d84aa5";
-import REZO from "./gr-e-rezo.js?v=63d84aa5";
-import { JU8, JOBX } from "./gr-e-j8obx.js?v=63d84aa5";
+import { LAYOUT } from "./gr-layout.js?v=86dae061";
+import { P, PE0, modsOf, sameLines, envPicture, lfoPicture, clamp } from "./gr-core.js?v=86dae061";
+import ANALOG from "./gr-e-analog.js?v=86dae061";
+import LADDER from "./gr-e-ladder.js?v=86dae061";
+import ACID from "./gr-e-acid.js?v=86dae061";
+import DCO from "./gr-e-dco.js?v=86dae061";
+import POLYMOD from "./gr-e-polymod.js?v=86dae061";
+import SUPERSAW from "./gr-e-supersaw.js?v=86dae061";
+import PHASE from "./gr-e-phase.js?v=86dae061";
+import WAVE from "./gr-e-wave.js?v=86dae061";
+import CHIP from "./gr-e-chip.js?v=86dae061";
+import LA from "./gr-e-la.js?v=86dae061";
+import BLADE from "./gr-e-blade.js?v=86dae061";
+import FM6, { voiceFb, voiceName } from "./gr-e-fm6.js?v=86dae061";
+import OPS4 from "./gr-e-ops4.js?v=86dae061";
+import TINE from "./gr-e-tine.js?v=86dae061";
+import CLAV from "./gr-e-clav.js?v=86dae061";
+import WHEEL from "./gr-e-wheel.js?v=86dae061";
+import STRINGS from "./gr-e-strings.js?v=86dae061";
+import REED from "./gr-e-reed.js?v=86dae061";
+import VOICE from "./gr-e-voice.js?v=86dae061";
+import PHYS from "./gr-e-phys.js?v=86dae061";
+import NOISE from "./gr-e-noise.js?v=86dae061";
+import SAMPLE from "./gr-e-sample.js?v=86dae061";
+import SLICE from "./gr-e-slice.js?v=86dae061";
+import REZO from "./gr-e-rezo.js?v=86dae061";
+import { JU8, JOBX } from "./gr-e-j8obx.js?v=86dae061";
 
 // the engine numbers of the editor protocol (gr-labels.js: params.c N_ENGNAME; "-" a retired place)
-export { ENGINE_NAMES } from "./gr-labels.js?v=63d84aa5";
-import { ENGINE_NAMES } from "./gr-labels.js?v=63d84aa5";
+export { ENGINE_NAMES } from "./gr-labels.js?v=86dae061";
+import { ENGINE_NAMES } from "./gr-labels.js?v=86dae061";
 export const ENGINES = { ANALOG, LADDER, ACID, DCO, POLYMOD, SUPERSAW, PHASE, WAVE, CHIP, LA, BLADE, FM6, OPS4, TINE, CLAV, WHEEL, STRINGS, REED, VOICE, PHYS, NOISE, SAMPLE, SLICE, REZO, "J-8": JU8, "J-OBX": JOBX };   // (one file each: gr-e-<name>.js)
 export const COLORS = { osc: "#6E9BE0", filter: "#6CBE8C", env: "#E3CF5C", lfo: "#E0664A", fx: "#B77FC4", arp: "#6FC2C9" };
 const UI = { well: "#0a0806", line: "#33291d", dim: "#8a6a3a", text: "#ffe2b0" };
@@ -59,6 +59,7 @@ export const engineOf = (engine) => {
   const n = typeof engine === "number" ? ENGINE_NAMES[engine] : String(engine || "").toUpperCase();
   return ENGINES[n] ? n : null;
 };
+export { voiceName };
 // (LIVEnPERF 2.6) the pictures are made for the values the engines had: a sound of the engine that took the place, said that way
 export const as25 = (name, p, data = {}) => {
   const q = Array.from(p), e = PE0, w = p[e];
@@ -102,7 +103,7 @@ const fnOf = (eng, kind) => {
 
 // the picture of one panel, or null
 export function picture(kind, engine, p0, opts = {}) {
-  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, name: n, data: opts.data || {} };
+  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, law: opts.law || null, name: n, data: opts.data || {} };
   try {
     const e = Array.from({ length: 8 }, (_, i) => p[PE0 + i] | 0), m = modsOf(p);
     const own = eng && fnOf(eng, kind);
