@@ -60,8 +60,8 @@ UI_SMALL static uint32_t cur_btn(void)                      /* the button of the
 {
     if (!ui.home && cur_page()->scope == SC_SONG)
         return B_SAVE;
-    if (!ui.home && cur_page()->scope == SC_DRUM)
-        return B_SEQ;
+    if (!ui.home && (cur_page()->scope == SC_DRUM || cur_page()->graph == GR_LGRV))   /* (LIVEnPERF 2.6, Port: GROOVE, */
+        return B_SEQ;                                       /* as GRID, KIT and DRUM beside it) */
     return FAM_BTN[cur_fam()];
 }
 

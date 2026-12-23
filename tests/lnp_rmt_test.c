@@ -198,6 +198,31 @@ int main(void)
         frames(1);
     CHECK(!(remote_lbl & 3u) && i > 200u && i < 400u, "rehearsal: FX and SEL let go 5 s after Show left (%u frames)",
           (unsigned)i);
+    {   /* (2.6, Port) a preset edited, not stored: HOME held over MIDI asks, held again Show, as the unit's own */
+        int16_t v0 = TSEL->p[P_DIST];
+        uint32_t k;
+        TSEL->p[P_DIST] = (int16_t)(v0 > 20 ? v0 - 9 : v0 + 9);
+        frames(3);
+        for (k = 0; k < 2u; k++) {
+            CHECK(!lnp_show, "HOME over MIDI, a preset edited: not in yet (%u)", (unsigned)k);
+            midi(0xB0u, 108u, 127u);
+            for (i = 0; i < 220u; i++)
+                frames(1);
+            midi(0xB0u, 108u, 0u);
+            frames(5);
+            if (!k)
+                CHECK(!lnp_show && !strcmp(ui.msg, LNP_SH_TXT), "HOME over MIDI, a preset edited: asked (%s)", ui.msg);
+        }
+        CHECK(lnp_show, "HOME over MIDI held again: Show");
+        midi(0xB0u, 108u, 127u);
+        for (i = 0; i < 220u; i++)
+            frames(1);
+        midi(0xB0u, 108u, 0u);
+        frames(5);
+        TSEL->p[P_DIST] = v0;
+        CHECK(!lnp_show, "and back to rehearsal");
+        frames(5);
+    }
     /* HW 2026-12-07 (the Elite): HOME over MIDI held 3.4 s while the main loop was held 0.7 s (a flash write) when it
      * came: timed from the messages, Show all the same */
     midi_in_q[mi_w % MQ] = 0xBu | 0xB0u << 8 | 108u << 16 | 127u << 24;
