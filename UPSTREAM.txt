@@ -886,9 +886,9 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
 - (2.6, the J Edition 0.6.5, fb9549ee) shared/engines/je_organ.c DRW_LAW: J-B3 is one generator of 91 tones, always (2.5's sounds
   too); J-FISA as it was. voice.c lnp_b3_law (marked): LFO > PITCH on J-B3 is the scanner's vibrato, 8.8 cents a step.
 - (2.6) ui_input.c cur_btn (marked): GROOVE lights SEQ, as the drum pages beside it; punch.c, fx.c (marked): FREEZE's ramps.
-
-To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
-same function, apply it by hand, add a test that fails without it, and add a line to this section.
 - (2.6) UI_SMALL on what runs once a sound or a load (gfx.c palette_set, theme_check; params.c param_format; project.c
   proj_apply; eng_sample.c smp_user_scan; eng_slice.c slc_user_scan; felucca.c ota_show); engines.c defines it empty for
   the host tests. drum_beat.c LNP_NO_BEAT=1: a build without J-BEAT.
+
+To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
+same function, apply it by hand, add a test that fails without it, and add a line to this section.
