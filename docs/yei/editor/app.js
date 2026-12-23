@@ -3,7 +3,7 @@
 // LIVEnPERF Yei Edition: the preset editor page (index.html). Web MIDI SysEx with the Yei commands 82..89
 // (yei-proto.js). Preset number (the device's key) = group * 64 + bank * 8 + n; groups A B C D M P O E U (names.js,
 // generated from the firmware sources by tools/gen_yei_names.py). Yei 0.3: the player sees no groups or banks: each
-// synth's presets numbered 1..N in a row (J-106: A B C D, 1..256), the user's slots USER 1..32, as the keyboard shows them
+// synth's presets numbered 1..N in a row (J-106: A B C D, 1..256), the favourites J-FAV 1..32 (0.6; USER before), as the keyboard shows them
 // (jr106.c jr_lin); the list shows the synth and that number.
 import { YEI_NAMES } from "./names.js";
 import { Link, YeiDevice, rcText } from "./yei-proto.js";
@@ -11,19 +11,31 @@ import { Link, YeiDevice, rcText } from "./yei-proto.js";
 const $ = (id) => document.getElementById(id);
 const GS = YEI_NAMES.gsize, GROUPS = YEI_NAMES.groups;
 const SYNTH_COLOR = { "J-106": "var(--g106)", "J-MINI": "var(--gmono)", "J-PRO": "var(--gfive)", "J-FISA": "var(--gcombo)",
-  "J-C80": "var(--g80)", USER: "var(--guser)" };
+  "J-C80": "var(--g80)", "J-CZ1": "var(--gcz1)", "J-B3": "var(--gb3)", "J-BEAT": "var(--gbeat)", "J-8": "var(--gj8)",
+  "J-DX7": "var(--gdx7)", "J-OBX": "var(--gobx)", "J-FAV": "var(--guser)" };   // (0.6: USER is J-FAV, the favourites)
 const BACKUP_FORMAT = "livenperf-yei-backup";
 
 /* ---- the presets (the firmware's numbering) ---- */
 const grp = (p) => GROUPS[Math.floor(p / GS)];
 const exists = (p) => p >= 0 && p < GROUPS.length * GS && (p % GS) < grp(p).names.length;
 const factoryName = (p) => grp(p).names[p % GS] || "";
+// (Yei 0.3.1) the natural order as the firmware's (yei_store.h yei_nat_at): J-MINI's and J-PRO's INIT from their
+// 4th / 5th place to their 24th, the ones after it one up (the keys stay)
+const NAT_INIT = { 4: 3, 5: 4 }, NAT_N = 24;
+const natAt = (k) => {
+  const g = Math.floor(k / GS), n = k % GS, i = NAT_INIT[g];
+  if (i === undefined || n < i || n >= NAT_N) return k;
+  return g * GS + (n === NAT_N - 1 ? i : n + 1);
+};
 const NATURAL = [];
-for (let p = 0; p < GROUPS.length * GS; p++) if (exists(p)) NATURAL.push(p);
+// (0.4) the groups in the keyboard's list order: J-CZ1 (Z), J-B3 (H) and (0.5) J-BEAT (R) come after U in the numbers,
+// USER stays last
+const GORDER = GROUPS.map((g, i) => i).sort((a, b) => (GROUPS[a].letter === "U") - (GROUPS[b].letter === "U"));
+for (const g of GORDER) for (let n = 0; n < GS; n++) { const p = natAt(g * GS + n); if (exists(p)) NATURAL.push(p); }
 const LIN = new Map();                            // preset -> its number in its synth's list, 1..N (USER: its slot)
 { const n = {}; for (const p of NATURAL) { const s = grp(p).synth; n[s] = (n[s] || 0) + 1; LIN.set(p, n[s]); } }
 const num = (p) => LIN.get(p);
-const label = (p) => `${grp(p).synth} ${num(p)}`;  // "J-106 12", "J-MINI 3", "USER 14"
+const label = (p) => `${grp(p).synth} ${num(p)}`;  // "J-106 12", "J-MINI 3", "J-FAV 14"
 
 /* ---- state ---- */
 let access = null, dev = null, link = null, port = null;
@@ -104,7 +116,7 @@ function rowFor(p, i) {
     if (factoryName(p)) nm.append(Object.assign(document.createElement("span"), { className: "fac", textContent: "factory: " + factoryName(p) }));
   } else if (g.letter === "U") {
     nm.classList.add("empty");
-    nm.textContent = "User slot " + num(p);
+    nm.textContent = "Favourite slot " + num(p) + " (save one on the keyboard: BT held 2 s)";
   } else nm.textContent = factoryName(p);
   const acts = document.createElement("span");
   acts.className = "acts";
@@ -203,6 +215,11 @@ async function readOrder() {
   deviceOrder = r.order;
   deviceCustom = r.custom;
   const seen = new Set();
+  if (!deviceCustom) {                            // (0.4) no order of the user's: the natural one, USER last
+    saved = NATURAL.slice();
+    order = saved.slice();
+    return;
+  }
   saved = deviceOrder.filter((p) => exists(p) && !seen.has(p) && seen.add(p));
   for (const p of NATURAL) if (!seen.has(p)) saved.push(p);   // (a short order: the rest after it, natural)
   order = saved.slice();

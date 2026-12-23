@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
 """Builds docs/yei/cheat/index.html: one landscape control sheet per Yei synth, EN + ES in one file.
-Sources: firmware 0.3 (85179ed): yei/firmware/src/yei_panels_*.c, jr106.c, menu_items.c, yei/README.md and yei/CHANGELOG.md.
-Screens: docs/yei/img (the 0.3 captures).
-The SMK-37 drawing is the one in docs/quick-start/index.html (its base geometry is read from there)."""
-import html, re, sys
+Version 0.6.7. The synth data (knob pages, pads, SEQ) is syn_data.py, written from the 0.6.7 README
+("The knobs and pads of each synth"); the manual and the quick start use the same data.
+Screens: docs/yei/manual/img (captures of the final build, v066-cebc1f7f): each synth's first knob page.
+The SMK-37 drawing is the one in docs/quick-start/index.html (its base geometry is read from there).
+run: python3 docs/yei/cheat/src/build.py && node docs/yei/cheat/src/render.js   (render.js: the two PDFs)"""
+import html, os, re, sys
 
-REPO = '/home/user/lnp'
-OUT = REPO + '/docs/yei/cheat/index.html'
-# run: python3 docs/yei/cheat/src/build.py && node docs/yei/cheat/src/render.js  (render.js: the PDFs and /tmp/cs PNGs)
+HERE = os.path.dirname(os.path.abspath(__file__))
+DOCS = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+OUT = os.path.join(DOCS, 'yei', 'cheat', 'index.html')
+sys.path.insert(0, HERE)
+from syn_data import SYN as DATA, FX_V
 
-qs = open(REPO + '/docs/quick-start/index.html').read()
+VERSION = '0.6.7'
+qs = open(os.path.join(DOCS, 'quick-start', 'index.html'), encoding='utf-8').read()
 svgs = re.findall(r'<svg[^>]*viewBox="-12 -12 1064 408".*?</svg>', qs, re.S)
 base = svgs[0]
 base = base[base.index('>') + 1: base.index('<rect x="250" y="84"')]   # the body, wheels, screen, knobs, faders, buttons, keys
@@ -17,168 +22,69 @@ base = re.sub(r'<text[^>]*>(REH|STAGE)</text>', '', base)
 assert base.count('ece8e2') == 22
 
 E = html.escape
+U = html.unescape
+TAPRED = '#ff3b30'
 
 
 def L(en, es):
     return f'<span lang="en">{en}</span><span lang="es">{es}</span>'
 
 
-G = 'G'   # marks a global knob
-FX = ('FX', '#5696ff', ['VOLUME*', 'REV TYPE*', 'REV LEVEL', 'DLY TYPE*', 'DLY TIME*', 'DLY LEVEL', 'DRIVE', 'INSERT'])
+# per synth: the sheet's colour (the knob page's, as on screen), the pads' colour, the screen capture (None: none that is valid).
+# J-106 .. J-B3: the colours of the 0.4 sheets. J-BEAT, J-8, J-OBX: read off the 0.6 captures. J-DX7: read off the final captures.
+LOOK = {
+    'j106': ('#6e9be0', '#0065ff', 'j106_vcf.png'),
+    'jmono': ('#6cbe8c', '#00ff64', 'page_jmini_1.png'),
+    'jfive': ('#e3cf5c', '#ffd900', 'page_jpro_1.png'),
+    'jcombo': ('#e0664a', '#ff3000', 'page_jfisa_1.png'),
+    'j80': ('#b77fc4', '#cf00ff', 'page_jc80_1.png'),
+    'jcz1': ('#6cbebe', '#00d2d2', 'page_jcz1_1.png'),
+    'jb3': ('#be926c', '#ff8c1e', 'page_jb3_1.png'),
+    'jbeat': ('#c66994', '#e0287f', 'jbeat_kit.png'),
+    'j8': ('#de6163', '#d13a3a', 'j8_vco.png'),
+    'jdx7': ('#62d6a9', '#00ffa5', 'page_jdx7_1.png'),
+    'jobx': ('#8584e0', '#4245ff', 'page_jobx_1.png'),
+}
+PRESETS = {'j106': '1–256', 'j8': '1–64', 'jdx7': '1–64', 'jobx': '1–48'}
+EXTRA = {
+    'j106': ('1–128: its 128 factory sounds (106 in the footer) · 129–256: 128 sounds of its earlier sibling (60) · MIDI 129–256: CC 0 = 1 first',
+             '1–128: sus 128 sonidos de fábrica (106 en el pie) · 129–256: 128 sonidos de su hermano anterior (60) · MIDI 129–256: CC 0 = 1 primero'),
+    'jbeat': ('each preset is a kit · the keys play the General MIDI drum map', 'cada preset es un kit · las teclas tocan el mapa de batería General MIDI'),
+    'jdx7': ('written for this edition', 'escritos para esta edición'),
+}
 
-# pad: (name, colour, en, es). Names and colours: yei_panels_*.c .pad; texts: the manual / the panels' comments.
-COMMON3 = lambda pages, rng_en, rng_es: [
-    ('KNOBS', None, f'pages: {pages} → PADS', f'páginas: {pages} → PADS'),
-    ('RANGE', None, rng_en, rng_es),
-    ('MANUAL', None, 'ADSR from where the faders stand', 'ADSR desde donde están los faders'),
-]
-SYNTH = ('SYNTH', 'SYNTH', 'next synth (J-106 → … → J-C80 → USER)', 'sinte siguiente (J-106 → … → J-C80 → USER)')
-GLIDE = lambda c, k: ('GLIDE', c, f'glide on / off (the time on {k} is kept)', f'glide sí / no (el tiempo en {k} se guarda)')
-LWAVE = lambda c: ('LFO WAVE', c, 'SINE → SAW → SQUARE → S&amp;H', 'SINE → SAW → SQUARE → S&amp;H')
-R4 = ("32' → 16' → 8' → 4'", "32' → 16' → 8' → 4'")
 
-SYN = [
-    dict(
-        id='j106', name='J-106', col='#4fa3d9', img='../img/j106_vcf.png',
-        tag_en="An 80s six-voice poly with its chorus", tag_es="Un polifónico de seis voces de los 80, con su chorus",
-        groups_en='Presets <b>1–256</b>: a 1984 six-voice poly\'s factory sounds, its 1982 sibling\'s, then INIT · MIDI 129–256: CC 0 = 1 first',
-        groups_es='Presets <b>1–256</b>: los de fábrica de un polifónico de seis voces de 1984, de su hermano de 1982 e INIT · MIDI 129–256: CC 0 = 1',
-        pages=[('VCF', '#ff7a45', ['FREQ', 'RES', 'ENV', 'KYBD', 'VCF LFO', 'HPF', 'LFO RATE', 'LFO DELAY']),
-               ('DCO', '#ff4848', ['DCO LFO', 'PWM', 'SUB', 'NOISE', 'VCA LEVEL', 'PORTA', 'TUNE*', '—']), FX],
-        pads=COMMON3('VCF → DCO → FX', "16' → 8' → 4'", "16' → 8' → 4'") + [
-            ('PULSE', '#2878ff', 'pulse wave on / off', 'onda pulso sí / no'),
-            ('SAW', '#2878ff', 'sawtooth on / off', 'diente de sierra sí / no'),
-            ('PWM', '#2878ff', 'LFO (lit) / MAN: K2 of DCO sets the width', 'LFO (encendido) / MAN: K2 de DCO fija el ancho'),
-            ('ENV +/-', '#ff500a', 'filter envelope polarity: + lit, − dim', 'polaridad de la envolvente del filtro: + encendido, − tenue'),
-            ('VCA', '#3cdc3c', 'ENV (lit) / GATE (dim)', 'ENV (encendido) / GATE (tenue)'),
-            ('CHORUS OFF', '#00c8aa', 'chorus off', 'chorus apagado'),
-            ('CHORUS I', '#00c8aa', 'chorus I', 'chorus I'),
-            ('CHORUS II', '#00c8aa', 'chorus II', 'chorus II'),
-            ('CHORUS I+II', '#00c8aa', 'chorus I+II', 'chorus I+II'),
-            ('LFO TRIG', '#ffa000', 'LFO: NOTE (dim) / FREE (lit)', 'LFO: NOTE (tenue) / FREE (encendido)'),
-            GLIDE('#2878ff', 'PORTA'),
-            ('UNISON', '#2878ff', 'POLY ↔ UNISON', 'POLY ↔ UNISON'),
-            SYNTH],
-        sys='#9646ff', first3=['#2878ff', '#2878ff', '#9646ff'], hapr=['#9646ff'] * 3,
-        seq_en='chorus OFF → I → II → I+II · hold: OFF', seq_es='chorus OFF → I → II → I+II · mantener: OFF',
-        play_en='next arpeggio mode · hold: ARP OFF', play_es='siguiente modo del arpegio · mantener: ARP OFF',
-    ),
-    dict(
-        id='jmono', name='J-MINI', col='#4fae7c', img='../img/jmono.png',
-        tag_en='A classic three-oscillator mono synth, 24 dB ladder filter', tag_es='Un monofónico clásico de tres osciladores, filtro escalera de 24 dB',
-        groups_en='Presets <b>1–24</b> · always mono: legato or retriggered',
-        groups_es='Presets <b>1–24</b> · siempre mono: legato o redisparado',
-        pages=[('OSC', '#f4c27a', ['OSC 2 WAVE', 'LFO DELAY', 'PULSE WIDTH', 'DETUNE', 'OSC 2 LEVEL', 'OSC 3 LEVEL', 'GLIDE', 'MIXER DRIVE']),
-               ('FILTER', '#ff8c3a', ['CUTOFF', 'EMPHASIS', 'CONTOUR ±', 'LFO > FILTER', 'LFO RATE', 'LFO > PITCH', 'TUNE*', 'LEVEL']), FX],
-        pads=COMMON3('OSC → FILTER → FX', *R4) + [
-            ('SAW', '#f4c27a', 'OSC 1 wave: saw', 'onda de OSC 1: sierra'),
-            ('TRI', '#f4c27a', 'OSC 1 wave: triangle', 'onda de OSC 1: triángulo'),
-            ('SQR', '#f4c27a', 'OSC 1 wave: square', 'onda de OSC 1: cuadrada'),
-            ('PULSE', '#f4c27a', 'OSC 1 wave: pulse', 'onda de OSC 1: pulso'),
-            ('GLIDE', '#c98a4b', 'glide on / off (the time is kept)', 'glide sí / no (el tiempo se guarda)'),
-            ('OSC 2 +7', '#c98a4b', 'OSC 2 a fifth up · tap the lit one again: unison', 'OSC 2 una quinta arriba · toca de nuevo el encendido: unísono'),
-            ('OSC 2 +12', '#c98a4b', 'OSC 2 an octave up (again: unison)', 'OSC 2 una octava arriba (de nuevo: unísono)'),
-            ('OSC 2 -12', '#c98a4b', 'OSC 2 an octave down (again: unison)', 'OSC 2 una octava abajo (de nuevo: unísono)'),
-            ('LEGATO', '#c98a4b', 'on: legato · off: every note retriggers', 'sí: legato · no: cada nota redispara'),
-            ('LFO TRIG', '#ffb020', 'LFO: NOTE (dim) / FREE (lit)', 'LFO: NOTE (tenue) / FREE (encendido)'),
-            ('OSC 3', '#c98a4b', 'OSC 3 on / off (its level on K6 is kept)', 'OSC 3 sí / no (su nivel en K6 se guarda)'),
-            LWAVE('#ffb020'),
-            SYNTH],
-        first3=['#ff8c3a', '#c98a4b', '#7a4a2a'], hapr=['#8c5ad8'] * 3,
-        seq_en='hold: glide the other way (a portamento pedal)', seq_es='mantener: glide al revés (como un pedal de portamento)',
-        play_en='hold: vibrato', play_es='mantener: vibrato',
-    ),
-    dict(
-        id='jfive', name='J-PRO', col='#d9b13f', img='../img/jfive.png',
-        tag_en='A classic five-voice poly with two oscillators and POLY MOD', tag_es='Un polifónico clásico de cinco voces, dos osciladores y POLY MOD',
-        groups_en='Presets <b>1–24</b> · UNISON: SEQ PLAY, its spread: UNI DETUNE', groups_es='Presets <b>1–24</b> · UNISON: SEQ PLAY, su apertura: UNI DETUNE',
-        pages=[('OSC', '#f2c94c', ['LFO DELAY', 'UNI DETUNE', 'OSC B TUNE', 'OSC B LEVEL', 'PULSE WIDTH', 'GLIDE', 'TUNE*', 'LEVEL']),
-               ('MOD+FLT', '#ff9a52', ['CUTOFF', 'RESONANCE', 'FILTER ENV ±', 'POLY MOD', 'LFO > AMP', 'LFO RATE', 'LFO > PITCH', 'LFO > FILTER']), FX],
-        pads=COMMON3('OSC → MOD+FLT → FX', *R4) + [
-            ('A SAW', '#f2c94c', 'OSC A wave: saw', 'onda de OSC A: sierra'),
-            ('A PULSE', '#f2c94c', 'OSC A wave: pulse', 'onda de OSC A: pulso'),
-            ('SYNC', '#f2c94c', 'A synced to B', 'A sincronizado a B'),
-            ('B SAW', '#e0b24a', 'OSC B wave: saw', 'onda de OSC B: sierra'),
-            ('B TRI', '#e0b24a', 'OSC B wave: triangle', 'onda de OSC B: triángulo'),
-            ('B PULSE', '#e0b24a', 'OSC B wave: pulse', 'onda de OSC B: pulso'),
-            ('B LO FREQ', '#e0b24a', 'B becomes a slow LFO for POLY MOD (not heard)', 'B pasa a ser un LFO lento para POLY MOD (no suena)'),
-            ('PM>FREQ', '#ff9a52', "POLY MOD to A's pitch · again: source ENV ↔ B", 'POLY MOD a la afinación de A · de nuevo: fuente ENV ↔ B'),
-            ('PM>PW', '#ff9a52', "POLY MOD to A's pulse width · again: ENV ↔ B", 'POLY MOD al ancho de pulso de A · de nuevo: ENV ↔ B'),
-            ('PM>FILT', '#ff9a52', 'B to the filter · again: ALL', 'B al filtro · de nuevo: ALL'),
-            GLIDE('#f2c94c', 'K6'),
-            LWAVE('#ff9a52'),
-            SYNTH],
-        first3=['#ff9a52', '#b8902f', '#b8902f'], hapr=['#8c5ad8'] * 3,
-        seq_en='hold: vibrato', seq_es='mantener: vibrato',
-        play_en='UNISON on / off', play_es='UNISON sí / no',
-    ),
-    dict(
-        id='j80', name='J-C80', col='#a96bbb', img='../img/j80_layers.png',
-        tag_en='A dual-layer poly: two layers per voice, BRILLIANCE and touch', tag_es='Un polifónico de dos capas: dos capas por voz, BRILLIANCE y presión',
-        groups_en='Presets <b>1–24</b> · each layer: high-pass + resonant low-pass',
-        groups_es='Presets <b>1–24</b> · cada capa: pasa-altos + pasa-bajos resonante',
-        pages=[('LAYERS', '#c8486a', ['CHORUS', 'LFO DELAY', 'DETUNE II ±', 'BALANCE', 'PULSE WIDTH', 'PWM', 'TREMOLO', 'GLIDE']),
-               ('FILTER', '#f08a5d', ['BRILLIANCE', 'RESONANCE', 'HPF', 'INITIAL LVL ±', 'ATTACK LVL ±', 'LFO RATE', 'LFO > PITCH', 'LFO > FILTER']), FX],
-        pads=COMMON3('LAYERS → FILTER → FX', *R4) + [
-            ('I SAW', '#c8486a', 'layer I: saw on / off', 'capa I: sierra sí / no'),
-            ('I PULSE', '#c8486a', 'layer I: pulse on / off', 'capa I: pulso sí / no'),
-            ('I SINE', '#c8486a', 'layer I: sine on / off (one wave always stays on)', 'capa I: seno sí / no (siempre queda una onda)'),
-            ('II SAW', '#c8486a', 'layer II: saw on / off', 'capa II: sierra sí / no'),
-            ('II PULSE', '#c8486a', 'layer II: pulse on / off', 'capa II: pulso sí / no'),
-            ('II SINE', '#c8486a', 'layer II: sine on / off', 'capa II: seno sí / no'),
-            ('UNISON', '#e0526e', 'POLY ↔ UNISON', 'POLY ↔ UNISON'),
-            ('CHORUS', '#e0526e', 'chorus on / off (the amount on K1 is kept)', 'chorus sí / no (la cantidad en K1 se guarda)'),
-            ('MONO', '#e0526e', 'POLY ↔ LEGATO', 'POLY ↔ LEGATO'),
-            ('LFO TRIG', '#f08a5d', 'LFO: NOTE (dim) / FREE (lit)', 'LFO: NOTE (tenue) / FREE (encendido)'),
-            GLIDE('#c8486a', 'K8'),
-            LWAVE('#f08a5d'),
-            SYNTH],
-        first3=['#f08a5d', '#8b1e3f', '#8b1e3f'], hapr=['#8c5ad8'] * 3,
-        seq_en='hold: TOUCH, full pressure (filter opens, vibrato)', seq_es='mantener: TOUCH, presión máxima (abre el filtro, vibrato)',
-        play_en='swap the balance, I ↔ II', play_es='invierte el balance, I ↔ II',
-    ),
-    dict(
-        id='jcombo', name='J-FISA', col='#de5a3a', img='../img/jcombo.png',
-        tag_en='A 60s transistor combo organ', tag_es='Un órgano combo a transistores de los 60',
-        groups_en='Presets <b>1–24</b> · the eight registrations: pads 8–15',
-        groups_es='Presets <b>1–24</b> · los ocho registros: pads 8–15',
-        pages=[('VOICES', '#ff6b5a', ['SPREAD', "SUB 16' ±", "BODY 8' 4' ±", 'TOP ±', 'PERCUSSION', 'KEY CLICK', 'DRIVE', 'LEVEL']),
-               ('VIBRATO', '#ffd34d', ['VIB DEPTH', 'VIB RATE', '—', 'VIB DELAY', 'CHORUS', 'REVERB', 'TREMOLO', 'GLIDE']), FX],
-        pads=COMMON3('VOICES → VIBRATO → FX', *R4) + [
-            ('VIB ON', '#ffd34d', 'vibrato on / off (depth kept; rate: VIBRATO K2)', 'vibrato sí / no (profundidad guardada; velocidad: VIBRATO K2)'),
-            ('PERC', '#ff6b5a', 'percussion on / off', 'percusión sí / no'),
-            ('ROTARY', '#ff6b5a', 'OFF → SLOW → FAST', 'OFF → SLOW → FAST'),
-            ('BASS', '#ff6b5a', 'bass manual: an octave down, mono legato · again: back', 'manual de bajos: una octava abajo, mono legato · de nuevo: vuelve'),
-            ('SOLO', '#e8d9b5', 'registration SOLO', 'registro SOLO'),
-            ('GARAGE', '#e8d9b5', 'registration GARAGE', 'registro GARAGE'),
-            ('SKA', '#e8d9b5', 'registration SKA', 'registro SKA'),
-            ('SURF', '#e8d9b5', 'registration SURF', 'registro SURF'),
-            ('PSYCH', '#e8d9b5', 'registration PSYCH', 'registro PSYCH'),
-            ('BRIGHT', '#e8d9b5', 'registration BRIGHT', 'registro BRIGHT'),
-            ('DEEP', '#e8d9b5', "registration DEEP (16' and 8')", "registro DEEP (16' y 8')"),
-            ('MELLOW', '#e8d9b5', 'registration MELLOW', 'registro MELLOW'),
-            SYNTH],
-        first3=['#ff6b5a', '#d62828', '#d62828'], hapr=None,
-        note_en='A registration pad puts SUB, BODY and TOP back to 0. No LFO TRIG pad.',
-        note_es='Un pad de registro deja SUB, BODY y TOP en 0. No hay pad LFO TRIG.',
-        seq_en='hold: ROTARY FAST while held', seq_es='mantener: ROTARY FAST mientras se mantiene',
-        play_en='ROTARY SLOW ↔ FAST', play_es='ROTARY SLOW ↔ FAST',
-    ),
-]
-SYN = [SYN[i] for i in (0, 1, 2, 4, 3)]
-assert all(len(x['pads']) == 16 for x in SYN)   # the unit's synth order: J-106 J-MINI J-PRO J-FISA J-C80
+def mix(c, to, k):
+    a = [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(to[i:i + 2], 16) for i in (1, 3, 5)]
+    return '#%02x%02x%02x' % tuple(round(x + (y - x) * k) for x, y in zip(a, b))
+
+
+def kname(k):
+    return U(k if isinstance(k, str) else k[0])
+
+
+NOTES = {'jfive': 1}   # how many of the synth's notes fit under its pads (default: all, 3 at most)
+SYN = []
+for d in DATA:
+    col, pa, img = LOOK[d['id']]
+    fx = d['fx']
+    SYN.append(dict(
+        id=d['id'], name=d['name'], col=col, pa=pa, img=img,
+        tag_en=d['t_en'][0].upper() + d['t_en'][1:], tag_es=d['t_es'][0].upper() + d['t_es'][1:],
+        presets=PRESETS.get(d['id'], '1–24'), extra=EXTRA.get(d['id']),
+        pages=[(d['p'][0][0], col, [kname(k) for k in d['p'][0][1]]),
+               (d['p'][1][0], mix(col, '#ffffff', .3), [kname(k) for k in d['p'][1][1]]),
+               ('FX', mix(col, '#000000', .18), [kname(k) for k in fx])],
+        pads=[(U(p[0]), p[1], p[2]) for p in d['pads']],
+        seq=d['seq'], volfirst=(fx is FX_V), note=(' '.join(d['n_en'][:NOTES.get(d['id'], 3)]), ' '.join(d['n_es'][:NOTES.get(d['id'], 3)])),
+    ))
+assert [s['name'] for s in SYN] == ['J-106', 'J-MINI', 'J-PRO', 'J-FISA', 'J-C80', 'J-CZ1', 'J-B3', 'J-BEAT', 'J-8', 'J-DX7', 'J-OBX']
+assert all(len(x['pads']) == 16 and x['pads'][15][0] == 'TAP' and x['pads'][1][0] == 'RANGE' for x in SYN)
 
 
 def pad_colours(s):
-    cols = []
-    for i, p in enumerate(s['pads']):
-        c = s['col'] if p[1] == 'SYNTH' else p[1]
-        if i < 3:
-            c = s['first3'][i]
-        elif c is None:
-            c = s.get('sys') or '#8c5ad8'
-        cols.append(c)
-    return cols
+    return [s['pa']] * 15 + [TAPRED]   # a synth's pads are its one colour; only TAP is red
 
 
 def wrap(name):
@@ -200,7 +106,7 @@ def t(x, y, s, size, fill='#fff', weight=700, anchor='middle', fam='IBM Plex San
             f'font-size="{size}" fill="{fill}"{extra}>{s}</text>')
 
 
-HOT = {'PATCH', 'BT', 'SEQ', 'SEQ PLAY', 'SEQ REC', 'ARP', 'HOLD', 'FX', 'SCALE', 'GLOBE'}
+HOT = {'PATCH', 'BT', 'SEQ', 'SEQ PLAY', 'SEQ REC', 'ARP', 'HOLD', 'FX', 'PARA', 'SCALE', 'CHORD', 'GLOBE'}
 RIGHT = [['ARP', 'HOLD', 'SCALE', 'CHORD', 'GLOBE', 'BT'], ['PATCH', 'PARA', 'FX', 'SEQ', 'SEQ PLAY', 'SEQ REC']]
 LEFT = [['KNOB BANK', 'FADER BANK'], ['&lt;', '&gt;'], ['OCT−', 'OCT+']]
 
@@ -211,7 +117,11 @@ def drawing(s):
     o.append(f'<title>M-VAVE SMK-37 Pro / Elite: {s["name"]}</title>')
     o.append(base)
     # the screen: the synth's own capture
-    o.append(f'<image href="{s["img"]}" x="121" y="25" width="110" height="110" preserveAspectRatio="xMidYMid slice"/>')
+    if s['img']:
+        o.append(f'<image href="../manual/img/{s["img"]}" x="121" y="25" width="110" height="110" preserveAspectRatio="xMidYMid slice"/>')
+    else:   # no valid capture of this synth yet: its name only
+        o.append(f'<rect x="121" y="25" width="110" height="110" fill="#000400"/>')
+        o.append(t(176, 86, s['name'], 17, s['col'], 700))
     # wheels
     o.append(t(38, 64, 'PITCH', 9, '#bfa78a', 600))
     o.append(t(83, 64, 'MOD', 9, '#bfa78a', 600))
@@ -269,8 +179,8 @@ def knob_cell(n):
     n = n.rstrip('*')
     if g:
         return f'<td class="g">{E(n)}<sup>G</sup></td>'
-    if n == '—':
-        return '<td class="none">—</td>'
+    if n in ('—', '-'):
+        return '<td class="none">-</td>'
     return f'<td>{E(n)}</td>'
 
 
@@ -289,66 +199,83 @@ def pads(s):
     rows = []
     for i, p in enumerate(s['pads']):
         rows.append(f'<tr><td class="n">{i + 1}</td><td class="pn"><i style="background:{cols[i]}"></i>{E(p[0])}</td>'
-                    f'<td>{L(p[2], p[3])}</td></tr>')
+                    f'<td>{L(p[1], p[2])}</td></tr>')
     a = '<table class="pads">' + ''.join(rows[:8]) + '</table>'
     b = '<table class="pads">' + ''.join(rows[8:]) + '</table>'
     return a + b
 
 
+ORDER = 'J-106 → J-MINI → J-PRO → J-FISA → J-C80 → J-CZ1 → J-B3 → J-BEAT → J-8 → J-DX7 → J-OBX → J-FAV'
+
+
 def sheet(s, n):
-    note = ''
-    if s.get('note_en'):
-        note = f'<p class="pnote">{L(s["note_en"], s["note_es"])}</p>'
+    beat = s['id'] == 'jbeat'
+    note = f'<p class="pnote">{L(*s["note"])}</p>'
+    grp_en = f'Presets <b>{s["presets"]}</b>' + (' · ' + s['extra'][0] if s['extra'] else '')
+    grp_es = f'Presets <b>{s["presets"]}</b>' + (' · ' + s['extra'][1] if s['extra'] else '')
+    if s['img']:
+        cap = L('schematic; the screen shows this synth', 'esquema; la pantalla muestra este sinte')
+        capc = ''
+    else:
+        cap = L('schematic', 'esquema')
+        capc = f'<!-- YEI-CAPTURE: {s["name"]}: first knob page of the final build, for the screen of the drawing (file ../manual/img/, 480x480) -->'
+    vol_en = 'K1 of the FX page' if s['volfirst'] else 'fader 1 of the FX bank'
+    vol_es = 'K1 de la página FX' if s['volfirst'] else 'fader 1 del banco FX'
+    f4 = 'DRIVE' if beat else 'CHORUS'
+    whe_en = 'do nothing on J-BEAT' if beat else 'PITCH: bend · MOD: vibrato'
+    whe_es = 'no hacen nada en J-BEAT' if beat else 'PITCH: bend · MOD: vibrato'
+    velo_en = 'MENU → VELO: CURVE, MIN, MAX' + ('' if beat else ', BEND (1–12 semitones)') + ', per synth'
+    velo_es = 'MENU → VELO: CURVE, MIN, MAX' + ('' if beat else ', BEND (1–12 semitonos)') + ', por sinte'
     return f'''
 <section class="sheet" id="{s["id"]}" style="--c:{s["col"]}">
   <header class="sh">
     <div class="ttl"><h1>{s["name"]}</h1><p class="tagl">{L(s["tag_en"], s["tag_es"])}</p></div>
-    <div class="meta"><b>LIVEnPERF</b> Yei Edition<br>{L("Control sheet", "Hoja de controles")} · {n}/5 · <span class="beta">{L("beta v0.3", "beta v0.3")}</span></div>
+    <div class="meta"><b>LIVEnPERF</b> Yei Edition<br>{L("Control sheet", "Hoja de controles")} · {n}/{len(SYN)} · <span class="beta">beta v{VERSION}</span></div>
   </header>
   <div class="row1">
-    <figure class="drw">{drawing(s)}
-      <figcaption><b>M-VAVE SMK-37 Pro / Elite</b> · {L("schematic; the screen shows this synth", "esquema; la pantalla muestra este sinte")} · {L("amber outline: buttons with a Yei function", "borde ámbar: botones con función en Yei")}</figcaption>
+    <figure class="drw">{drawing(s)}{capc}
+      <figcaption><b>M-VAVE SMK-37 Pro / Elite</b> · {cap} · {L("pads in the synth's colour, TAP red", "pads en el color del sinte, TAP rojo")}</figcaption>
     </figure>
     <aside class="box presets">
-      <h2>{L("Presets", "Presets")}</h2>
-      <p class="grp">{L(s["groups_en"], s["groups_es"])}</p>
+      <h2>{L("Presets and synths", "Presets y sintes")}</h2>
+      <p class="grp">{L(grp_en, grp_es)}</p>
       <dl>
-        <dt>&lt; / &gt;</dt><dd>{L("previous / next preset of this synth · held: previous / next synth", "preset anterior / siguiente de este sinte · mantener: otro sinte")}</dd>
-        <dt>PATCH</dt><dd>{L("tap: top row a <b>page</b> of 8, bottom row the <b>preset</b>; OCT− / OCT+: 64 back / on", "toca: arriba una <b>página</b> de 8, abajo el <b>preset</b>; OCT− / OCT+: 64 atrás / adelante")}</dd>
-        <dt>{L("pad 16", "pad 16")}</dt><dd>{L("SYNTH: next synth · not saved: tap twice", "SYNTH: sinte siguiente · sin guardar: toca dos veces")}</dd>
+        <dt>&lt; / &gt;</dt><dd>{L("previous / next preset of this synth; after the last, the first", "preset anterior / siguiente de este sinte; tras el último, el primero")}</dd>
+        <dt>PATCH</dt><dd>{L("tap: top row a <b>page</b> of 8, bottom row the <b>preset</b>; OCT− / OCT+: 64 back / on · held about 1 s: MENU", "toca: arriba una <b>página</b> de 8, abajo el <b>preset</b>; OCT− / OCT+: 64 atrás / adelante · mantener cerca de 1 s: MENU")}</dd>
+        <dt>SEQ REC</dt><dd>{L("the next synth", "el sinte siguiente")}: {ORDER}</dd>
+        <dt>SEQ PLAY</dt><dd>{L("the synth before · with SEQ REC, both together: J-FAV, your favourites", "el sinte anterior · con SEQ REC, los dos juntos: J-FAV, tus favoritos")}</dd>
       </dl>
       <h2>{L("Save", "Guardar")}</h2>
       <dl>
-        <dt>BT</dt><dd>{L("tap: save over this preset (SAVED, then the EDITED tag). <b>*</b> after the name = changed, not saved", "toca: guarda sobre este preset (SAVED, luego la etiqueta EDITED). <b>*</b> tras el nombre = cambiado, sin guardar")}</dd>
-        <dt>{L("BT hold 2 s", "BT 2 s")}</dt><dd>{L("WRITE as a USER sound: top = page, bottom = slot. USED: tap again. BT or PATCH cancels", "WRITE como sonido USER: arriba página, abajo lugar. USED: toca otra vez. BT o PATCH cancela")}</dd>
-        <dt>{L("SEQ REC hold 2 s", "SEQ REC 2 s")}</dt><dd>{L("this preset back to factory", "este preset vuelve a fábrica")}</dd>
-        <dt>MENU</dt><dd>{L("(hold PATCH) SYSTEM → RESTORE ALL: all to factory (OCT+ yes, OCT− no)", "(mantén PATCH) SYSTEM → RESTORE ALL: todo a fábrica (OCT+ sí, OCT− no)")}</dd>
+        <dt>BT</dt><dd>{L("tap twice (SAVE? BT AGAIN, then within 3 s): save over this preset (SAVED, EDITED tag). <b>*</b> after the name = changed, not saved", "toca dos veces (SAVE? BT AGAIN, luego antes de 3 s): guarda sobre este preset (SAVED, etiqueta EDITED). <b>*</b> tras el nombre = cambiado, sin guardar")}</dd>
+        <dt>{L("BT held 2 s", "BT 2 s")}</dt><dd>{L("save as a favourite (J-FAV, 1–32): red pads, top row the page, bottom row the slot", "guarda como favorito (J-FAV, 1–32): pads rojos, arriba la página, abajo el lugar")}</dd>
+        <dt>{L("SEQ REC 2 s", "SEQ REC 2 s")}</dt><dd>{L("this preset back to factory", "este preset vuelve a fábrica")}</dd>
+        <dt>MENU</dt><dd>{L("SYSTEM → RESTORE ALL: every edited preset back to factory (OCT+ yes, OCT− no)", "SYSTEM → RESTORE ALL: todos los presets editados vuelven a fábrica (OCT+ sí, OCT− no)")}</dd>
       </dl>
     </aside>
   </div>
   <div class="row2">
-    <h2>{L("Knobs · 3 pages", "Perillas · 3 páginas")} <small>{L("pad 1 KNOBS or KNOB BANK changes the page; a 4th page, PADS, shows the pads · values 0.0–10.0 · ± = centre is 0 · <span class=gk>G</span> = global: belongs to the keyboard, not saved with the preset", "pad 1 KNOBS o KNOB BANK cambia la página; una 4.ª página, PADS, muestra los pads · valores 0.0–10.0 · ± = el centro es 0 · <span class=gk>G</span> = global: es del teclado, no se guarda en el preset")}</small></h2>
+    <h2>{L("Knobs · 3 pages", "Perillas · 3 páginas")} <small>{L("KNOB BANK turns the pages: 1 → 2 → FX → PADS (the 16 pads on screen) · FX button: straight to FX · PARA: every knob with its value · <span class=gk>G</span> = a keyboard setting: it stays when you change preset", "KNOB BANK pasa las páginas: 1 → 2 → FX → PADS (los 16 pads en pantalla) · botón FX: directo a FX · PARA: todas las perillas con su valor · <span class=gk>G</span> = ajuste del teclado: se mantiene al cambiar de preset")}</small></h2>
     {knobs(s)}
   </div>
   <div class="row3">
     <div class="padbox">
-      <h2>{L("Pads", "Pads")} <small>{L("lit = on, dim = off · top row 1–8, bottom row 9–16 · 1–3 and 16 the same on every synth", "encendido = sí, tenue = no · fila de arriba 1–8, de abajo 9–16 · 1–3 y 16 iguales en todos los sintes")}</small></h2>
+      <h2>{L("Pads", "Pads")} <small>{L("full light = on, dark = off, steps in between for more options · top row 1–8, bottom row 9–16 · 2 RANGE and 16 TAP on every synth", "luz completa = sí, apagado = no, pasos intermedios para más opciones · fila de arriba 1–8, de abajo 9–16 · 2 RANGE y 16 TAP en todos los sintes")}</small></h2>
       <div class="padcols">{pads(s)}</div>
       {note}
     </div>
     <aside class="box btns">
       <h2>{L("Buttons", "Botones")}</h2>
       <dl>
-        <dt>SEQ</dt><dd>{L(s["seq_en"], s["seq_es"])}</dd>
-        <dt>SEQ PLAY</dt><dd>{L(s["play_en"], s["play_es"])}</dd>
-        <dt>F1–F4</dt><dd>{L("A D S R; acts once it reaches the value (▲ ▼)", "A D S R; actúa al llegar al valor (▲ ▼)")}</dd>
-        <dt>FADER BANK</dt><dd>{L("ENV ↔ FX (VOLUME, REV, DLY, DRIVE)", "ENV ↔ FX (VOLUME, REV, DLY, DRIVE)")}</dd>
-        <dt>ARP</dt><dd>{L("on / off · held 0.6 s: settings", "sí / no · mantener 0,6 s: ajustes")}</dd>
-        <dt>HOLD</dt><dd>{L("(NOTE REPEAT) holds the notes", "(NOTE REPEAT) sostiene las notas")}</dd>
-        <dt>OCT− / OCT+</dt><dd>{L("octave · HOLD on: the held chord", "octava · con HOLD: el acorde")}</dd>
-        <dt>FX · SCALE</dt><dd>{L("settings; PATCH back · GLOBE + D4: MIDI LEARN", "ajustes; PATCH vuelve · GLOBE + D4: MIDI LEARN")}</dd>
-        <dt>{L("Wheels", "Ruedas")}</dt><dd>{L("PITCH: bend · MOD: vibrato", "PITCH: bend · MOD: vibrato")}</dd>
-        <dt>VELO</dt><dd>{L("MENU → VELO: CURVE, MIN, MAX", "MENU → VELO: CURVE, MIN, MAX")}</dd>
+        <dt>SEQ</dt><dd><b>{U(s["seq"][0])}</b>: {L(s["seq"][1], s["seq"][2])} · {L("on / off; played, not saved", "sí / no; se toca, no se guarda")}</dd>
+        <dt>F1–F4</dt><dd>{L("ATTACK, DECAY, SUSTAIN, RELEASE; a fader acts once it reaches the value (▲ ▼)", "ATTACK, DECAY, SUSTAIN, RELEASE; un fader actúa al llegar al valor (▲ ▼)")}</dd>
+        <dt>FADER BANK</dt><dd>ENV ↔ FX: VOLUME, REV LEVEL, DLY LEVEL, {f4}</dd>
+        <dt>{L("Volume", "Volumen")}</dt><dd>{L(vol_en, vol_es)}</dd>
+        <dt>ARP</dt><dd>{L("arpeggiator on / off · held 0.6 s: its settings", "arpegiador sí / no · mantener 0,6 s: sus ajustes")}</dd>
+        <dt>HOLD</dt><dd>{L("(NOTE REPEAT) keeps the arpeggio going; only with ARP on", "(NOTE REPEAT) mantiene el arpegio; solo con ARP activo")}</dd>
+        <dt>SCALE · CHORD</dt><dd>{L("the arpeggio's type · its rate", "el tipo de arpegio · su velocidad")}</dd>
+        <dt>{L("Wheels", "Ruedas")}</dt><dd>{L(whe_en, whe_es)}</dd>
+        <dt>{L("Velocity", "Velocity")}</dt><dd>{L(velo_en, velo_es)}</dd>
       </dl>
     </aside>
   </div>
@@ -378,9 +305,9 @@ h2 small{font:400 7pt "IBM Plex Sans",sans-serif;color:var(--mute);text-transfor
 .meta{text-align:right;font-size:8pt;color:var(--mute);line-height:1.35}
 .meta b{font-family:"Big Shoulders Display",sans-serif;font-weight:900;font-size:11pt;color:var(--ink)}
 .beta{font-family:VT323,monospace;font-size:10.5pt;color:var(--amb)}
-.row1{display:grid;grid-template-columns:186mm 1fr;gap:4mm;align-items:start}
+.row1{display:grid;grid-template-columns:150mm 1fr;gap:4mm;align-items:start}
 figure{margin:0}
-svg.dev{display:block;width:186mm;height:auto}
+svg.dev{display:block;width:150mm;height:auto}
 figcaption{font-size:7pt;color:var(--mute);margin-top:.6mm}
 figcaption b{color:var(--ink);font-size:8pt}
 .box{background:var(--bg2);border:1px solid var(--line);border-radius:2mm;padding:2.2mm 2.8mm}
@@ -400,15 +327,15 @@ table{border-collapse:collapse;width:100%}
 sup{font-size:5.5pt;color:var(--teal);margin-left:.4mm;font-weight:700}
 .gk{color:var(--teal);font-weight:700}
 .knobs td.none{color:#5a4d40}
-.row3{display:grid;grid-template-columns:1fr 84mm;gap:4mm;min-height:0}
+.row3{display:grid;grid-template-columns:1fr 86mm;gap:4mm;min-height:0}
 .padcols{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
-.pads{font-size:7.9pt;line-height:1.22}
-.pads td{border-bottom:1px solid var(--line);padding:.95mm 1mm;vertical-align:top}
+.pads{font-size:7.5pt;line-height:1.2}
+.pads td{border-bottom:1px solid var(--line);padding:.7mm 1mm;vertical-align:top}
 .pads td.n{width:5mm;color:var(--mute);text-align:right;font-weight:600}
 .pads td.pn{width:24mm;font-weight:700;white-space:nowrap}
 .pads i{display:inline-block;width:1.8mm;height:1.8mm;border-radius:.4mm;margin-right:1.2mm}
 .pnote{font-size:7.6pt;color:var(--mute);margin:1.2mm 0 0}
-.btns dl{font-size:7.9pt;gap:1mm 2.2mm}
+.btns dl{font-size:7.5pt;gap:.8mm 2.2mm}
 @page{size:A4 landscape;margin:0}
 @media print{
   html,body{background:var(--bg)}
@@ -442,10 +369,10 @@ page = f'''<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LIVEnPERF Yei Edition · control sheets</title>
-<meta name="description" content="One printable control sheet per synth of LIVEnPERF Yei Edition for the M-VAVE SMK-37 Pro and Elite: J-106, J-MINI, J-PRO, J-FISA and J-C80. Beta.">
+<meta name="description" content="One printable control sheet per synth of LIVEnPERF Yei Edition for the M-VAVE SMK-37 Pro and Elite: J-106, J-MINI, J-PRO, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7 and J-OBX. Beta 0.6.7.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;900&family=IBM+Plex+Sans:wght@400;500;600;700&family=VT323&display=swap" rel="stylesheet">
-<!-- Version 0.3 (beta). Built from firmware 0.3, 85179ed (yei/README.md, yei/CHANGELOG.md, yei/firmware/src/yei_panels_*.c, jr106.c). Print: A4 landscape, background graphics on. -->
+<!-- Version 0.6.6 (beta). Built from the 0.6.6 README (the knobs and pads of each synth) by cheat/src/build.py. Print: A4 landscape, background graphics on. -->
 <style>{CSS}</style>
 </head>
 <body>

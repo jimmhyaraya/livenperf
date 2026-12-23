@@ -119,10 +119,12 @@ export class YeiDevice {
     const rec = r.slice(3);
     return { preset: u14(r, 0), used: !!r[2], engine: rec[0], name: str(rec, 1)[0], rec };
   }
-  /** P_COUNT (the record's number of values), from the YEI_GET of a preset that holds no user's version (the last
-   *  number of the key space: a U slot, never stored): engine 0, name "", P_COUNT x v14, 16 x 2, kind 0, category */
+  /** P_COUNT (the record's number of values), from the YEI_GET of a number that never holds a user's version: the last
+   *  of J-FAV's group U (512..575; 448..511 in a key space of 512), which the store refuses in every version. (Not the
+   *  key space's last: 1023 is J-DX7's 64th preset since 0.6.) Its record: engine 0, name "", P_COUNT x v14, 16 x 2,
+   *  kind 0, category */
   async pcount(keySpace = 576) {
-    const g = await this.get(keySpace - 1);
+    const g = await this.get(Math.min(keySpace, 576) - 1);
     const n = (g.rec.length - 2 - 34) / 2;
     if (g.used || !Number.isInteger(n) || n < 1) throw new Error("cannot tell the record size (YEI_GET)");
     return (this.P = n);

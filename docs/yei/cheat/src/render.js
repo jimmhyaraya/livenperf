@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');
 const {execFileSync}=require('child_process');
-const base='file:///home/user/lnp/docs/yei/cheat/index.html';
-const out='/home/user/lnp/docs/yei/cheat/';
+const base='http://localhost:8931/yei/cheat/index.html';
+const out='/home/user/wt-yei066/docs/yei/cheat/';
 const cache={};
 function get(url){ if(!cache[url]) cache[url]=execFileSync('curl',['-s','-A','Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36',url],{maxBuffer:1<<26}); return cache[url]; }
 (async()=>{
@@ -20,7 +20,7 @@ function get(url){ if(!cache[url]) cache[url]=execFileSync('curl',['-s','-A','Mo
     await p.emulateMedia({media:'print'});
     await p.pdf({path:out+'yei-cheat-'+lang+'.pdf',format:'A4',landscape:true,printBackground:true,preferCSSPageSize:true});
     await p.emulateMedia({media:'screen'});
-    const ss=await p.$$('.sheet'); for (let i=0;i<ss.length;i++) await ss[i].screenshot({path:`/tmp/yei-cheat-${lang}-${i+1}.png`});
+    const ss=await p.$$('.sheet'); for (let i=0;i<ss.length;i++) await ss[i].screenshot({path:`/tmp/yei066work/cheat-${lang}-${i+1}.png`});
     await p.close();
   }
   await b.close();

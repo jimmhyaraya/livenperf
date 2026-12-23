@@ -1,0 +1,29 @@
+{
+ "_about": "The one message of each product. Every published description is a copy of one of these. Change it here first, then run tools/check_messages.py.",
+ "livenperf": {
+  "version": "2.5.1",
+  "devices": "M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite",
+  "short160": "Sound first: your keyboard, ready for the stage. 23 carefully tested engines, tap tempo, changes on the bar and a SHOW mode that never overwrites.",
+  "hub300": "Sound first: your keyboard, ready for the stage. 23 engines, with every sound and control carefully tested to keep glitches out of your show. Tap tempo that finds the band's 1, riffs and arps from one key, changes on the bar, PUNCH, DROP, LATCH and a SHOW mode.",
+  "hub300_smk37": "Sound first: your SMK-37, ready for the stage. 23 carefully tested engines, tap tempo that finds the band's 1, riffs and arps from one key, changes on the bar, 16 pressure pads in five modes, assignable faders and a footswitch.",
+  "long": "Sound first: your keyboard, ready for the stage. 23 engines, with every sound and control carefully tested to keep glitches out of your show. Tap tempo that finds the band's 1, complex riffs and arps from one key, changes on the bar, PUNCH, DROP, LATCH and a SHOW mode where nothing is overwritten. Free and open source for the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite."
+ },
+ "yei": {
+  "version": "0.6.6",
+  "devices": "M-VAVE SMK-37 Pro and SMK-37 Elite",
+  "short160": "Sound first: a professional-sounding instrument made for playing live. Eleven vintage-inspired synths, all tuned, most even using original service documents.",
+  "hub300": "Sound first: a professional-sounding instrument made for playing live. Eleven vintage-inspired synths, all tuned, most even using original service documents. 600 presets, every parameter on screen: polysynths, FM, organs and drums. Beta.",
+  "long": "Sound first: a professional-sounding instrument made for playing live. Eleven vintage-inspired synths, all tuned, most even using original service documents. 600 factory presets: polysynths, FM, phase distortion, organs and drums, all played the same way, with every parameter on screen. Built on Jr-106. Free and open source. Beta."
+ },
+ "yei_vibe": {
+  "version": "0.6.7",
+  "devices": "VIBE FM",
+  "short160": "Sound first: a professional-sounding instrument made for playing live. Eleven vintage-inspired synths, all tuned, most even using original service documents.",
+  "hub300": "Sound first: a professional-sounding instrument made for playing live. Eleven vintage-inspired synths, all tuned, most even using original service documents. Polysynths, FM, phase distortion, organs and drums. Built on Jr-106. Beta, tested on a computer."
+ },
+ "livenperf_vibe": {
+  "version": "2.6",
+  "devices": "VIBE FM",
+  "hub300": "Sound first: professional sound you can trust on stage. Fine-tuned engines, carefully tested to keep clicks and noise out of your show. Three taps and you are on the band's 1, changes land on the bar, and SHOW mode never overwrites your work. 26 sound engines."
+ }
+}
