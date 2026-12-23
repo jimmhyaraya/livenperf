@@ -1,5 +1,5 @@
 {
-  "what": "Sound first: eleven classic-inspired synths in one firmware, with 600 presets. 80s polysynths, a three-oscillator synth, FM, phase distortion, organs and drums. Every parameter on screen, pads as switches, faders as the envelope, arpeggiator. Built on Jr-106. Beta.",
+  "what": "Sound first: a professional-sounding instrument made for playing live. Eleven vintage-inspired synths, all tuned, most even using original service documents. 600 presets, every parameter on screen: polysynths, FM, organs and drums. Beta.",
   "author": "Jimmhy Araya",
   "kinds": [
     "synth"
@@ -15,7 +15,7 @@
   "sounds": "licensed: J-106 presets, 80s patch data from Ultramaster KR-106 and Jr-106 (GPL-3.0); J-8 presets, Mini-Ju08's patches (GPL-3.0); J-BEAT, Felucca's drum voices (GPL-3.0); the other presets are LIVEnPERF's own. The repository also has CC0 samples (Versilian Studios); this firmware does not use them.",
   "verify": "hub-7dcbbe4d",
   "smk37": {
-    "what": "Sound first: eleven classic-inspired synths in one firmware, with 600 presets. 80s polysynths, a three-oscillator synth, FM, phase distortion, organs and drums. Every parameter on screen, pads as switches, faders as the envelope, arpeggiator. Built on Jr-106. Beta.",
+    "what": "Sound first: a professional-sounding instrument made for playing live. Eleven vintage-inspired synths, all tuned, most even using original service documents. 600 presets, every parameter on screen: polysynths, FM, organs and drums. Beta.",
     "install": "https://livenperf.jimmhy.band/yei/install/",
     "guide": "https://livenperf.jimmhy.band/yei/"
   }

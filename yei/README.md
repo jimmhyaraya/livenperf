@@ -1,6 +1,6 @@
 # LIVEnPERF Yei Edition
 
-**Eleven classic-inspired synths for the M-VAVE SMK-37 Pro and Elite**, by Jimmhy Araya — free, open-source custom
+**Sound first: a professional-sounding instrument made for playing live. Eleven vintage-inspired synths, all tuned, most even using original service documents.** For the M-VAVE SMK-37 Pro and Elite, by Jimmhy Araya — free, open-source custom
 firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr-106) by FLM Firmware Lab
 (Fabio Lopes Music).
 

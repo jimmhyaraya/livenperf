@@ -1,6 +1,6 @@
 # LIVEnPERF Yei Edition 0.6.7 (beta)
 
-**Eleven synths in one firmware for the M-VAVE SMK-37 Pro and Elite, all played the same way — built on Jr-106 by FLM Firmware Lab (Fabio Lopes Music).**
+**Sound first: a professional-sounding instrument made for playing live. Eleven vintage-inspired synths, all tuned, most even using original service documents.** For the M-VAVE SMK-37 Pro and Elite — built on Jr-106 by FLM Firmware Lab (Fabio Lopes Music).
 
 0.6.7 is 0.6.6 with one fix.
 
