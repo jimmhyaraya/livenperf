@@ -236,27 +236,30 @@ static void ranges(void)
     CHK(!bad && pk > 1000 && pk < 8 * 48000, "6000 random sounds and notes: the peak of eight voices %.0f, the states in range", pk);
 }
 /* a value turned at once under a held note: the largest step from a sample to the next in the blocks after it, over the
- * largest of the sound's own, before and once it is there */
+ * largest of the sound's own: before, once it is there, and in those same blocks with the value there from the start (an
+ * envelope still falls) */
 static double step(uint32_t pi, uint32_t k, uint32_t id, int32_t from, int32_t to, int32_t rt)
 {
     track_t *t = &trk[0];
     double own = 200, w = 0;
-    uint32_t i;
-    load(t, pi);
-    t->p[P_SUS] = 127, t->p[id] = (int16_t)from;
-    if (rt >= 0)
-        t->p[P_E5] = (int16_t)rt;
-    trk_note_on(t, 48 - t->p[P_TRANS], 100);
-    render(t, 0, (400u + 7u * k) * CTL);
-    render(t, buf, 4096u);
-    t->p[id] = (int16_t)to;
-    render(t, buf + 4096, 16384u);
-    for (i = 1; i < 20480u; i++) {
-        double d = fabs(buf[i] - buf[i - 1u]);
-        if (i < 4096u || i >= 12288u)
-            own = fmax(own, d);
-        else if (i < 4096u + 512u)
-            w = fmax(w, d);
+    uint32_t i, r;
+    for (r = 0; r < 2u; r++) {
+        load(t, pi);
+        t->p[P_SUS] = 127, t->p[id] = (int16_t)(r ? to : from);
+        if (rt >= 0)
+            t->p[P_E5] = (int16_t)rt;
+        trk_note_on(t, 48 - t->p[P_TRANS], 100);
+        render(t, 0, (400u + 7u * k) * CTL);
+        render(t, buf, 4096u);
+        t->p[id] = (int16_t)to;
+        render(t, buf + 4096, 16384u);
+        for (i = 1; i < 20480u; i++) {
+            double d = fabs(buf[i] - buf[i - 1u]);
+            if (r || i < 4096u || i >= 12288u)
+                own = fmax(own, d);
+            else if (i < 4096u + 512u)
+                w = fmax(w, d);
+        }
     }
     return w / own;
 }
@@ -277,7 +280,7 @@ static void clicks(void)
                         w = a, at = pi;
                 }
         }
-        CHK(w < 1.7, "%s%s%s over its whole range at once under a held note: its largest step %.2f of the sound's own (%s)",
+        CHK(w < 1.6, "%s%s%s over its whole range at once under a held note: its largest step %.2f of the sound's own (%s)",
             q->label, K[i].rt < 0 ? "" : " ", K[i].rt < 0 ? "" : N_PM_RT[K[i].rt], w, POLYMOD_PRESETS[at].name);
     }
     {   /* a note again over itself (MONO): no step over the sound's own */
