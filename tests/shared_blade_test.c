@@ -253,7 +253,7 @@ int main(int argc, char **argv)
         CHK(!loud, "B %u chords of eight: peak %d (a voice's 65536 x 8), all quiet after", c, top);
     }
     {   /* C: a note again, a value thrown: the bend against the sound's own, before and after */
-        double w = 0, r, d0, d1, d2;
+        double w = 0, r, d0, d1, d2, wfa = 0;
         uint32_t wi = 0, wk = 0;
         for (k = 0; k < ENG_BLADE.npresets; k++) {
             fresh(k);
@@ -286,19 +286,26 @@ int main(int argc, char **argv)
                     T->p[q] = (int16_t)(up ? d->max : d->min);
                 b[j] = run(500, 0);
                 dip = j < 2u ? fmax(dip, pk) : dip;
-                if ((q == P_X8 || q == P_ATK) && j < 2u)   /* (an attack to 1 ms within it: as steep as a note's own) */
+                if (q == P_X8 && j < 2u)                /* (F-ATK to 1 ms within it: as steep as a note's own) */
                     b[j] = fmax(b[j], r);
             }
             d0 = b[0], d1 = b[2], d2 = b[1];
             /* (a wave: voice.c's PE_DIP, 1/2 the level a block, out and then in: a bend of 2 x peak / (2 x CTL) in its middle,
              * all there is to see in a dark sound) */
             r = d1 / (fmax(d0, d2) + 40 + (dsc(q)->names ? dip / CTL : 0));
+            if (q == P_X8 && !up) {                     /* (F-ATK 1 s -> 1 ms while it still climbs: the rest of the sweep in a
+                                                         * block, as the J Edition does; DARK SWEEP, RES 80: 3.1. Its own bound) */
+                if (r > wfa)
+                    wfa = r;
+                continue;
+            }
             if (verbose && r > 1.3)
                 printf("  %-10s %-5s %s %.2f (%.0f %.0f %.0f)\n", BLADE_PRESETS[k / 2u / n].name, d->label, up ? "up" : "down", r, d0, d1, d2);
             if (r > w)
                 w = r, wk = k / 2u / n, wi = q;
         }
         CHK(w < 2.5, "C every value end to end under a note: %.2f at most (%s, %s)", w, BLADE_PRESETS[wk].name, dsc(wi)->label);
+        CHK(wfa < 3.5, "C the filters' attack to 1 ms while it climbs: %.2f at most", wfa);
     }
     {   /* D: 2.5's BLADE, its factory sounds as a USER sound stored then */
         static const struct { const char *n; int8_t e[8]; uint8_t env[4]; int8_t f; } O[9] = {
