@@ -19,7 +19,7 @@ function wav() {
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   const answers = [];                                  // (prompts answered in order; confirms: OK)
   p.on("dialog", (d) => d.accept(d.type() === "prompt" ? (answers.shift() ?? d.defaultValue()) : undefined));
-  await p.goto("http://localhost:8766/editor/?demo"); await p.waitForTimeout(1200);
+  await p.goto("http://localhost:8766/editor/?demo&fw=0.9"); await p.waitForTimeout(1200);
   await p.click('button[data-tab="users"]'); await p.waitForTimeout(800);
   const msg = () => p.textContent("#msg");
   // a sample to USR2

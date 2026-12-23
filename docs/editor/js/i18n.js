@@ -10,6 +10,7 @@ export const STR = {
     notConnected: "Not connected", connectedTo: "Connected: {name}", fromFile: "From a file", demoNote: "Demo: a simulated FM-1 with a sample set. Nothing leaves this page.",
     noMidi: "This browser has no Web MIDI, so it cannot talk to the FM-1. Use Chrome or Edge on a computer, or Chrome on Android. Safari, iPhone and iPad do not have it. You can still try the Demo and work with files.",
     denied: "MIDI access was refused. Allow MIDI (with SysEx) for this site in the browser settings and try again.",
+    yeiUnit: "This unit runs the LIVEnPERF Yei Edition. Use its own editor: /yei/editor/ (the Yei installer can also return it to LIVEnPERF).",
     noDevice: "No FM-1 answered. Check the USB cable, that the FM-1 is on and runs LIVEnPERF, and close other apps that use its MIDI port.",
     firmwareOld: "This FM-1 runs firmware without the editor door (LIVEnPERF 0.5 or later is needed). Update the firmware.",
     editorOld: "The FM-1 has a newer firmware than this editor knows. Reload this page to update the editor.",
@@ -18,6 +19,8 @@ export const STR = {
     changedOnDevice: "The FM-1 changed since the editor read it (something was saved on it). OK: overwrite it with the editor's version. Cancel: read the FM-1 again (your changes not sent are lost).",
     partial: "Sending stopped: {why} Written: {done}. Not written: {left}. The FM-1 is consistent; press Send again.",
     unreadable: "(unreadable)", fileMaps: "The file includes a pedal map and a MIDI remote map. OK: use the file's. Cancel: keep this FM-1's maps (the songs, parts and grooves still come from the file).", setObj: "the set (order, parts, grooves, pedals and play)", badObjects: "Some memory blocks have a size this editor does not know ({list}): they are left as they are on the FM-1 and are not sent. Update the editor (reload the page).",
+    setTrimmed: "This firmware (before 2.4) does not take three options, left out: STOP on a NOTE from 64 up (it goes back to CC 80), the controller's KNOBS ABS and SAVING MANUAL.", rsTuning: "The drum tuning of a bank is kept in the unit, not in the backup: on another unit its drums may play untuned. Check them.", objectUnknown: "This unit's firmware does not have this setting. Update the firmware to use it.",
+    langTrimmed: "The unit's language was left out: this firmware (before 2.5) is in English only.", kitsDown: "This firmware (before 2.5) has no user drum kits. These now play the factory kit theirs was copied from, without its changes: {list}.", kitsGone: "User drum kits left out: {n}.", kitsEmpty: "The backup has no kit for these, and this unit has none in that place: their drums play the 808 until you choose another. {list}.", kitsFull: "This unit's 16 user drum kits are all in use and the file brings another. Nothing changed: delete one on the unit and try again.", kitsReplQ: "The user drum kits of {to} are replaced. These are lost: {list}.", untunedList: "Drum tuning not carried, their drums play untuned: {list}.", oKits: "user drum kits", oTunes: "drum tuning", kitEmptyOpt: "K{n} EMPTY",
     invalid: "The FM-1 refused the data as invalid. Nothing was changed on it. Please report this.",
     stale: "The FM-1 changed while reading. Read again.", staleSend: "The FM-1 changed while sending (it saved something, or went into SHOW). Nothing more was written; check it and send again.", read_: "Reading failed: {d}", write: "Sending failed: {d}",
     popup: "The browser blocked the emulator's tab. Allow pop-ups for this site.", emuClosed: "The emulator tab was closed.",
@@ -34,7 +37,7 @@ export const STR = {
     selectSong: "Pick a song in the setlist or the library.", sounds: "Sounds", soundsNote: "A song has up to 7 sounds; its parts choose which sound each track plays. Edit a sound and you hear it on the FM-1 while you change it; Done puts the FM-1 back as it was. Send writes the song with its sounds.",
     kind: ["empty", "synth", "drums"], parts: "Parts", addPart: "Add part", delPart: "Delete", part: "Part",
     track: "Track {n}", drums: "Drums", silent: "silent", own: "sound's own", arp: "Arp", noFx: "No FX", link: "Link", fill: "Fill", colour: "Colour", auto: "auto",
-    pedals: "Pedal map and MIDI channels", chPlay: "PLAY channel (notes)", chPedal: "PEDAL channel (this map)", chCtrl: "CONTROL channel (the remote)", chMulti: "MULTI: each player (3 sounds + the drums) on its own channel", same: "SAME as PLAY", sameCtrl: "SAME as CONTROL", chOnDevice: "The MIDI channels are set on the FM-1 (GLO > MIDI): this FM-1's firmware is older than the editor's channels page.", off: "OFF", pcOn: "Program Change picks the song", action: "Action", code: "Pedal sends",
+    pedals: "Pedal map and MIDI channels", chPlay: "PLAY channel (notes)", chPedal: "PEDAL channel (this map)", chCtrl: "CONTROL channel (the remote)", chMulti: "MULTI: each player (3 sounds + the drums) on its own channel", same: "SAME as PLAY", sameCtrl: "SAME as CONTROL", chNoDev: "Connect a device and press Read to see and change its MIDI channels.", chOnDevice: "The MIDI channels are set on the FM-1 (GLO > MIDI): this FM-1's firmware is older than the editor's channels page.", off: "OFF", pcOn: "Program Change picks the song", action: "Action", code: "Pedal sends",
     play: "Play", quant: "QUANT (parts and songs change on)", countIn: "COUNT IN", output: "Output", stereo: "STEREO", mono: "MONO",
     tipStar: "Star it (kept in this browser).", tipStarOnly: "Show only the starred sounds.", starsOnly: "Starred", viewCards: "Cards", viewList: "List", tipCards: "Switch between the list and the cards.",
     playTitle: "Play", playDemoMute: "Demo: no sound", playKeys: "Piano keyboard", playOctDn: "Octave down", playOctUp: "Octave up", playVel: "Velocity", playKeysHelp: "Computer keys: A-L (white), W-P (black), Z / X octave.", playNoBridge: "To hear it, the emulator has to be open (or connect it first).", playOpen: "Open emulator", playHere: "Sound in this page", playFramePower: "Press Power on in the small emulator below, then play.",
@@ -53,6 +56,7 @@ export const STR = {
     notConnected: "Sin conexión", connectedTo: "Conectado: {name}", fromFile: "Desde un archivo", demoNote: "Demo: un FM-1 simulado con un set de ejemplo. Nada sale de esta página.",
     noMidi: "Este navegador no tiene Web MIDI y no puede hablar con el FM-1. Usa Chrome o Edge en un computador, o Chrome en Android. Safari, iPhone y iPad no lo tienen. Igual puedes probar la Demo y trabajar con archivos.",
     denied: "Se rechazó el acceso MIDI. Permite MIDI (con SysEx) para este sitio en la configuración del navegador y vuelve a intentar.",
+    yeiUnit: "Este equipo tiene la LIVEnPERF Yei Edition. Usa su propio editor: /yei/editor/ (el instalador de la Yei también puede devolverlo a LIVEnPERF).",
     noDevice: "Ningún FM-1 respondió. Revisa el cable USB, que el FM-1 esté encendido con LIVEnPERF y cierra otras apps que usen su puerto MIDI.",
     firmwareOld: "Este FM-1 tiene un firmware sin la puerta del editor (se necesita LIVEnPERF 0.5 o superior). Actualiza el firmware.",
     editorOld: "El FM-1 tiene un firmware más nuevo que este editor. Recarga la página para actualizar el editor.",
@@ -61,6 +65,8 @@ export const STR = {
     changedOnDevice: "El FM-1 cambió desde que el editor lo leyó (se guardó algo en él). Aceptar: sobrescribirlo con lo del editor. Cancelar: volver a leer el FM-1 (se pierden tus cambios sin enviar).",
     partial: "El envío se detuvo: {why} Escrito: {done}. Sin escribir: {left}. El FM-1 queda coherente; presiona Enviar de nuevo.",
     unreadable: "(ilegible)", fileMaps: "El archivo incluye un mapa de pedalera y uno de control remoto. Aceptar: usar los del archivo. Cancelar: conservar los de este FM-1 (las canciones, partes y grooves igual vienen del archivo).", setObj: "el set (orden, partes, grooves, pedalera y play)", badObjects: "Algunos bloques de memoria tienen un tamaño que este editor no conoce ({list}): quedan como están en el FM-1 y no se envían. Actualiza el editor (recarga la página).",
+    setTrimmed: "Este firmware (anterior a la 2.4) no acepta tres opciones, que quedaron fuera: STOP en una NOTE de 64 o más (vuelve a CC 80), KNOBS ABS del modo controlador y SAVING MANUAL.", rsTuning: "La afinación de batería de un banco se guarda en el equipo, no en el respaldo: en otro equipo su batería puede sonar sin afinar. Revísala.", objectUnknown: "El firmware de este equipo no tiene este ajuste. Actualiza el firmware para usarlo.",
+    langTrimmed: "El idioma del equipo quedó fuera: este firmware (anterior a la 2.5) solo está en inglés.", kitsDown: "Este firmware (anterior a la 2.5) no tiene kits de batería de usuario. Estos ahora tocan el kit de fábrica del que se copió el suyo, sin sus cambios: {list}.", kitsGone: "Kits de batería de usuario que quedaron fuera: {n}.", kitsEmpty: "El respaldo no trae el kit de estos y este equipo no tiene ninguno en ese lugar: su batería toca el 808 hasta que elijas otro. {list}.", kitsFull: "Los 16 kits de batería de usuario de este equipo están ocupados y el archivo trae otro. No cambió nada: borra uno en el equipo y prueba de nuevo.", kitsReplQ: "Se reemplazan los kits de batería de usuario de {to}. Estos se pierden: {list}.", untunedList: "Afinación de batería que no pasó, su batería suena sin afinar: {list}.", oKits: "kits de batería de usuario", oTunes: "afinación de batería", kitEmptyOpt: "K{n} VACÍO",
     invalid: "El FM-1 rechazó los datos por inválidos. No se cambió nada en él. Por favor avísalo.",
     stale: "El FM-1 cambió mientras se leía. Vuelve a leer.", staleSend: "El FM-1 cambió durante el envío (guardó algo o entró a SHOW). No se escribió nada más; revísalo y vuelve a enviar.", read_: "Falló la lectura: {d}", write: "Falló el envío: {d}",
     popup: "El navegador bloqueó la pestaña del emulador. Permite ventanas emergentes para este sitio.", emuClosed: "Se cerró la pestaña del emulador.",
@@ -77,7 +83,7 @@ export const STR = {
     selectSong: "Elige una canción del setlist o de la biblioteca.", sounds: "Sonidos", soundsNote: "Los sonidos se hacen en el FM-1 (SOUNDS). Aquí puedes renombrarlos. Una canción nueva parte con los sonidos de la canción elegida; si no hay ninguna, usa lo que el FM-1 esté tocando hasta que la guardes ahí.",
     kind: ["vacío", "sinte", "batería"], parts: "Partes", addPart: "Agregar parte", delPart: "Borrar", part: "Parte",
     track: "Pista {n}", drums: "Batería", silent: "en silencio", own: "la del sonido", arp: "Arp", noFx: "Sin FX", link: "Link", fill: "Fill", colour: "Color", auto: "auto",
-    pedals: "Pedalera y canales MIDI", chPlay: "Canal PLAY (notas)", chPedal: "Canal PEDAL (este mapa)", chCtrl: "Canal CONTROL (el remoto)", chMulti: "MULTI: cada reproductor (3 sonidos + la batería) en su propio canal", same: "IGUAL que PLAY", sameCtrl: "IGUAL que CONTROL", chOnDevice: "Los canales MIDI se ajustan en el FM-1 (GLO > MIDI): el firmware de este FM-1 es anterior a la página de canales del editor.", off: "OFF", pcOn: "Program Change elige la canción", action: "Acción", code: "El pedal manda",
+    pedals: "Pedalera y canales MIDI", chPlay: "Canal PLAY (notas)", chPedal: "Canal PEDAL (este mapa)", chCtrl: "Canal CONTROL (el remoto)", chMulti: "MULTI: cada reproductor (3 sonidos + la batería) en su propio canal", same: "IGUAL que PLAY", sameCtrl: "IGUAL que CONTROL", chNoDev: "Conecta un equipo y aprieta Leer para ver y cambiar sus canales MIDI.", chOnDevice: "Los canales MIDI se ajustan en el FM-1 (GLO > MIDI): el firmware de este FM-1 es anterior a la página de canales del editor.", off: "OFF", pcOn: "Program Change elige la canción", action: "Acción", code: "El pedal manda",
     play: "Play", quant: "QUANT (partes y canciones cambian en)", countIn: "COUNT IN", output: "Salida", stereo: "STEREO", mono: "MONO",
     tipStar: "Márcalo con estrella (se guarda en este navegador).", tipStarOnly: "Mostrar solo los sonidos con estrella.", starsOnly: "Con estrella", viewCards: "Tarjetas", viewList: "Lista", tipCards: "Cambiar entre lista y tarjetas.",
     playTitle: "Tocar", playDemoMute: "Demo: sin sonido", playKeys: "Teclado de piano", playOctDn: "Octava abajo", playOctUp: "Octava arriba", playVel: "Velocidad", playKeysHelp: "Teclas del ordenador: A-L (blancas), W-P (negras), Z / X octava.", playNoBridge: "Para oírlo hace falta el emulador abierto (o conectarlo antes).", playOpen: "Abrir emulador", playHere: "Sonar en esta página", playFramePower: "Pulsa Power on en el emulador pequeño de abajo y toca.",
@@ -122,8 +128,8 @@ Object.assign(STR.en, {
   rsChoose: "Choose a backup file", rsFile: "{name} · made {date} · {n} memory blocks", rsSetOnly: "This file has the set and the songs only (made with Save file).",
   gSongs: "Songs and setlist (parts, grooves, pedals, MIDI channels, the remote's map)",
   gSounds: "Sounds: user presets, FM6 bank, SYN kits, LIBRARY favourites", gSamples: "Samples USR1-USR3 (the slowest: can take minutes)",
-  gProjects: "SLOOP projects A-D", gGlobal: "This unit's settings: panel calibration, colours, MIDI LEARN, theme",
-  rsGlobalNote: "Leave the settings off when moving to another FM-1: the panel calibration belongs to each unit.",
+  gProjects: "SLOOP projects A-D", gGlobal: "This unit's settings: CLICK, TUNE, DUCK, key velocity, MIDI LEARN, colours, theme (and, in a backup made before 2.3, the panel calibration)",
+  rsGlobalNote: "A backup made on a 2.3 unit keeps this unit's panel calibration when the settings come back. With an older backup, leave the settings off when moving to another FM-1: its panel calibration belongs to each unit.",
   rsNone: "not in this file", rsEmpty: "empty", rsBtn: "Restore",
   rsConfirm: "Replace on the FM-1: {list}? This cannot be undone. If unsure, make a backup of the FM-1 first.",
   rsDirty: "The editor's changes not sent will be lost.", rsRunning: "Restoring... keep the FM-1 connected and stopped.",
@@ -167,8 +173,8 @@ Object.assign(STR.es, {
   rsChoose: "Elegir archivo de respaldo", rsFile: "{name} · hecho {date} · {n} bloques de memoria", rsSetOnly: "Este archivo tiene solo el set y las canciones (hecho con Guardar archivo).",
   gSongs: "Canciones y setlist (partes, grooves, pedalera, canales MIDI, mapa del remoto)",
   gSounds: "Sonidos: presets de usuario, banco FM6, kits SYN, favoritos de LIBRARY", gSamples: "Samples USR1-USR3 (lo más lento: puede tardar minutos)",
-  gProjects: "Proyectos SLOOP A-D", gGlobal: "Ajustes de este equipo: calibración del panel, colores, MIDI LEARN, tema",
-  rsGlobalNote: "Deja los ajustes sin marcar al pasar a otro FM-1: la calibración del panel es de cada equipo.",
+  gProjects: "Proyectos SLOOP A-D", gGlobal: "Ajustes de este equipo: CLICK, TUNE, DUCK, velocidad de teclas, MIDI LEARN, colores, tema (y, en un respaldo hecho antes de la 2.3, la calibración del panel)",
+  rsGlobalNote: "Un respaldo hecho en un equipo 2.3 conserva la calibración del panel de este equipo al volver los ajustes. Con un respaldo anterior, deja los ajustes sin marcar al pasar a otro FM-1: su calibración del panel es de cada equipo.",
   rsNone: "no está en este archivo", rsEmpty: "vacío", rsBtn: "Restaurar",
   rsConfirm: "¿Reemplazar en el FM-1: {list}? No se puede deshacer. Si tienes dudas, respalda antes el FM-1.",
   rsDirty: "Se perderán los cambios del editor que no enviaste.", rsRunning: "Restaurando... mantén el FM-1 conectado y detenido.",
@@ -768,7 +774,7 @@ Object.assign(STR.en, {
   v5AddFor: "Add a sound to the song", v5ChangeFor: "Change this sound", v5PickNote: "Pick a sound for this place: Use puts it there (its level, pan and pattern stay). Hear plays it on the unit first.",
   v5CatNote: "Drag a sound onto the list to add it, or onto a sound to replace it. Hear plays it on the unit first.", v5CopyDrums: "The drums too",
   v5DrumsNote: "The song's own drums: their kit, level, pan and mute are saved with the song. The groove is the one the song starts with.",
-  v5Kit: "Kit", v5Groove: "Groove", v5NoGroove: "none", tipV5Groove: "The drum pattern the song plays.", v5GrooveEdit: "Edit grooves...", tipV5GrooveEdit: "Opens the Grooves tab: your USER 1-8 grooves are made there.",
+  v5Kit: "Kit", v5Groove: "Groove", v5Keys: "KEYS (no groove)", tipV5Groove: "The drum pattern the song plays.", v5GrooveEdit: "Edit grooves...", tipV5GrooveEdit: "Opens the Grooves tab: your USER 1-8 grooves are made there.",
 });
 Object.assign(STR.es, {
   v5Add: "Agregar sonido", tipV5Add: "Elige un sonido (un preset o un sonido USER) y lo pone en el primer lugar vacío de la canción.",
@@ -785,7 +791,7 @@ Object.assign(STR.es, {
   v5AddFor: "Agregar un sonido a la canción", v5ChangeFor: "Cambiar este sonido", v5PickNote: "Elige un sonido para este lugar: Usar lo pone ahí (su nivel, paneo y patrón se quedan). Escuchar lo toca antes en el equipo.",
   v5CatNote: "Arrastra un sonido a la lista para agregarlo, o sobre un sonido para reemplazarlo. Escuchar lo toca antes en el equipo.", v5CopyDrums: "También la batería",
   v5DrumsNote: "La batería propia de la canción: su kit, nivel, paneo y mute se guardan con la canción. El groove es con el que parte la canción.",
-  v5Kit: "Kit", v5Groove: "Groove", v5NoGroove: "ninguno", tipV5Groove: "El ritmo de batería que toca la canción.", v5GrooveEdit: "Editar grooves...", tipV5GrooveEdit: "Abre la pestaña Grooves: ahí se hacen tus grooves USER 1-8.",
+  v5Kit: "Kit", v5Groove: "Groove", v5Keys: "KEYS (sin groove)", tipV5Groove: "El ritmo de batería que toca la canción.", v5GrooveEdit: "Editar grooves...", tipV5GrooveEdit: "Abre la pestaña Grooves: ahí se hacen tus grooves USER 1-8.",
 });
 
 // (2.0) sounds in places: the words of the 2.0 song view and its flows (a "$20" key replaces its 1.x namesake on a 2.0 unit: no tracks)
@@ -899,7 +905,24 @@ Object.assign(STR.en, { "quant$20": "QUANT (a song asked for while playing comes
 Object.assign(STR.es, { "quant$20": "QUANT (la canción pedida mientras suena entra en el compás)" });
 Object.assign(STR.en, { noAnswer: "The unit did not answer (command {n}). Check the USB cable and that no other program (a DAW, another browser tab) is using the unit's MIDI port, then press Read to check what reached it." });
 Object.assign(STR.es, { noAnswer: "El equipo no respondió (comando {n}). Revisa el cable USB y que ningún otro programa (un DAW u otra pestaña del navegador) esté usando el puerto MIDI del equipo; luego pulsa Leer para ver qué llegó." });
-Object.assign(STR.en, { patOn5: "This place plays the pattern with the song's own arpeggiator (MODE PAT). Pick the pattern below.", patOff5: "MODE PAT is off for this place: a pattern is stored but does not sound until it is on." });
-Object.assign(STR.es, { patOn5: "Este lugar toca el patrón con el arpegiador propio de la canción (MODE PAT). Elige el patrón abajo.", patOff5: "MODE PAT está apagado en este lugar: el patrón queda guardado pero no suena hasta encenderlo." });
+Object.assign(STR.en, { armPatSong: "Shown as PAT because this place is MODE PAT in the song. The sound's own ARP MODE is not changed.", armPatSongS: "PAT: from the song", patOn5: "This place plays the pattern with the song's own arpeggiator (MODE PAT). Pick the pattern below.", patOff5: "MODE PAT is off for this place: a pattern is stored but does not sound until it is on." });
+Object.assign(STR.es, { armPatSong: "Se muestra PAT porque este lugar está en MODE PAT en la canción. El ARP MODE propio del sonido no cambia.", armPatSongS: "PAT: de la canción", patOn5: "Este lugar toca el patrón con el arpegiador propio de la canción (MODE PAT). Elige el patrón abajo.", patOff5: "MODE PAT está apagado en este lugar: el patrón queda guardado pero no suena hasta encenderlo." });
 Object.assign(STR.en, { sendSoundOpen: "Close the sound editor before sending: the unit reloads the song and the open sound would change under your edits." });
 Object.assign(STR.es, { sendSoundOpen: "Cierra el editor de sonido antes de enviar: el equipo recarga la canción y el sonido abierto cambiaría bajo tus ediciones." });
+// 0.31.5 (QA 0.31.0 leftovers)
+Object.assign(STR.en, {
+  v5NoArpPat: "Only 7 sounds of a song can use MODE PAT: the pattern is kept, but this place plays it only once MODE PAT is on (turn it off on another sound first).",
+  patOff5n: "MODE PAT is off for this place. Pick a pattern below and it turns on.",
+  grooveGrid: "Groove {n} grid",
+  noAnsDo: "The unit did not answer (command {n}: {w}). Check the USB cable and that no other program (a DAW, another browser tab) is using the unit's MIDI port, then press Read to check what reached it.",
+  noAnsW1: "reading the unit's information", noAnsW34: "listing what the unit holds", noAnsW36: "writing a song or bank", noAnsW31: "changing a sound parameter", noAnsW29: "reading a sound",
+  sedWaitSend: "Sending to the unit: your sound changes wait for it and go right after.",
+});
+Object.assign(STR.es, {
+  v5NoArpPat: "Solo 7 sonidos de una canción pueden usar MODE PAT: el patrón queda guardado, pero este lugar lo toca solo cuando MODE PAT esté encendido (apágalo antes en otro sonido).",
+  patOff5n: "MODE PAT está apagado en este lugar. Elige un patrón abajo y se enciende.",
+  grooveGrid: "Cuadrícula del Groove {n}",
+  noAnsDo: "El equipo no respondió (comando {n}: {w}). Revisa el cable USB y que ningún otro programa (un DAW u otra pestaña del navegador) esté usando el puerto MIDI del equipo; luego pulsa Leer para ver qué llegó.",
+  noAnsW1: "leyendo la información del equipo", noAnsW34: "listando lo que guarda el equipo", noAnsW36: "escribiendo una canción o un banco", noAnsW31: "cambiando un parámetro del sonido", noAnsW29: "leyendo un sonido",
+  sedWaitSend: "Enviando al equipo: tus cambios del sonido esperan y salen justo después.",
+});

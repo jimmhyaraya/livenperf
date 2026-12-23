@@ -1,41 +1,44 @@
 {
- "version": "2.0.1",
- "source": "release/v2.0.1 7144742, tag v2.0.1, CI 50248488457 (normal packages, never -test)",
+ "version": "2.5.1",
+ "source": "release/v2.5.1 75c9df75, CI run 51210550009 (normal packages, never -test)",
  "models": {
   "fm1": {
    "name": "FM-1",
-   "product": "FM-1_567201",
+   "product": "FM-1_567251",
    "board": "fm1",
-   "file": "livenperf-fm1-2.0.1.fwsc",
-   "src": "felucca-2.0.1.fwsc",
-   "size": 610607,
-   "sha256": "1af70a25d382d33235658e8944e9c8f8eebf3349a2f53cc02a669027a1dd4a7f",
-   "enabled": true
+   "file": "livenperf-fm1-2.5.1.fwsc",
+   "src": "livenperf-fm1-2.5.1.fwsc",
+   "size": 610645,
+   "sha256": "28afa36211c2ac3bba9f5e6fffdae6f281889a7519d17e640000367bac4aacfc",
+   "enabled": false,
+   "note": "v25Note"
   },
   "pro": {
    "name": "SMK-37 Pro",
-   "product": "SMK-37 Pro_567201",
+   "product": "SMK-37 Pro_567251",
    "board": "smk",
-   "file": "livenperf-smk37-pro-2.0.1.fwsc",
-   "src": "livenperf-smk37-2.0.1.fwsc",
-   "size": 651972,
-   "sha256": "906df4d9a0d9040f2e7444c8b34892cdf3261d5cff0eebbd138f8b01ea44435b",
+   "file": "livenperf-smk37-pro-2.5.1.fwsc",
+   "src": "livenperf-smk37-2.5.1.fwsc",
+   "size": 651998,
+   "sha256": "7ab8970cf388877adf7f04f9366f4f3d0e55869be252d0a5163bcf79b737aae4",
    "enabled": true,
-   "warn": "resume"
+   "warn": "resume",
+   "note": "v25Note"
   },
   "elite": {
    "name": "SMK-37 Elite",
-   "product": "SMK-37 Elite_567201",
+   "product": "SMK-37 Elite_567251",
    "board": "smk",
-   "file": "livenperf-smk37-elite-2.0.1.fwsc",
-   "src": "livenperf-smk37-elite-2.0.1.fwsc",
-   "size": 651972,
-   "sha256": "5c1cf4d324bf0239e21efcf33a5883a8f687d9dd771aebdc6aff746c6d780bfd",
+   "file": "livenperf-smk37-elite-2.5.1.fwsc",
+   "src": "livenperf-smk37-elite-2.5.1.fwsc",
+   "size": 652002,
+   "sha256": "1b6d3623a07f64be3dfef96fb77c8e609cd5bc04868d3ee63849e2df8e3dfecf",
    "enabled": true,
-   "warn": "resume"
+   "warn": "resume",
+   "note": "v25Note"
   }
  },
- "beta": true,
+ "beta": false,
  "recovery": {
   "en": "../manual/#recovery",
   "es": "../manual/es/#recovery"

@@ -13,8 +13,9 @@ import { playPanel } from "./play.js";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
 import * as PG from "./patgrid.js";
 import * as BK from "./backup.js";
+import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js";
 import { USER_KINDS } from "./soundfile.js";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED } from "./soundfile.js";
 import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js";
 import * as EX from "./examples.js";
 import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js";
@@ -26,7 +27,7 @@ import { SoundEditor, groupsFor } from "./sound.js";
 import * as VZ from "./viz.js";
 import { libWrap } from "./libpanel.js";
 import { fullLabel, tabLabel, KCOL } from "./labels.js";
-import { KINDS, kindOfPreset } from "./kinds.js";
+import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js";
 import { Community, NOTES_MAX } from "./community.js";
 import { COMMUNITY } from "./community-config.js";
 import * as GL from "./glo.js";
@@ -40,8 +41,13 @@ for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);  
 import { SND_STR } from "./i18n-sounds.js";
 import { helpOn as hOn, helpIcon as hIcon } from "./help.js";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
+import { KIT_STR } from "./i18n-kits.js";
+import { kitsPage } from "./kitspage.js";
+import { LANG_STR } from "./i18n-lang.js";
+import { langCard } from "./langcard.js";
+for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.31.4";
+export const EDITOR_VERSION = "0.37.19";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -59,9 +65,8 @@ function unitWords(s) {
 // bank, the setlist the bank list, S01 B01 (the firmware's lnp_names.h: whole words, where drawn). Chosen in the header
 let names = localStorage.getItem("lnp-ed-names") === "banks" ? "banks" : "songs";
 const BW = {
-  en: [[/\bSetlist\b/g, "Bank list"], [/\bsetlist\b/g, "bank list"], [/\bSETLIST\b/g, "BANK LIST"], [/\bSet list\b/g, "Bank list"], [/\bset list\b/g, "bank list"],
-    [/\bSongs\b/g, "Banks"], [/\bsongs\b/g, "banks"], [/\bSONGS\b/g, "BANKS"], [/\bSong\b/g, "Bank"], [/\bsong\b/g, "bank"], [/\bSONG\b/g, "BANK"],
-    [/\bSet & songs\b/g, "Banks"]],
+  en: [[/\bSet & songs\b/g, "Banks"], [/\bSetlist\b/g, "Bank list"], [/\bsetlist\b/g, "bank list"], [/\bSETLIST\b/g, "BANK LIST"], [/\bSet list\b/g, "Bank list"], [/\bset list\b/g, "bank list"],
+    [/\bSongs\b/g, "Banks"], [/\bsongs\b/g, "banks"], [/\bSONGS\b/g, "BANKS"], [/\bSong\b/g, "Bank"], [/\bsong\b/g, "bank"], [/\bSONG\b/g, "BANK"]],
   es: [[/\b[Ll]a canción\b/g, (m) => (m[0] === "L" ? "El banco" : "el banco")], [/\b[Ll]as canciones\b/g, (m) => (m[0] === "L" ? "Los bancos" : "los bancos")],
     [/\b[Uu]na canción\b/g, (m) => (m[0] === "U" ? "Un banco" : "un banco")], [/\b[Ee]sta canción\b/g, (m) => (m[0] === "E" ? "Este banco" : "este banco")],
     [/\bninguna canción\b/g, "ningún banco"], [/\bcanción nueva\b/g, "banco nuevo"], [/\bnueva canción\b/g, "nuevo banco"], [/\b[Dd]e la canción\b/g, (m) => (m[0] === "D" ? "Del banco" : "del banco")],
@@ -72,11 +77,13 @@ const BW = {
 };
 // (1.4.1, Core 23b2467) the unit says it: BK object 96, 4 B [0x4E, 0 SONGS / 1 BANKS, 0, 0], live. Read with the songs; the
 // header's choice written back to it (an older unit has none: the choice stays this browser's)
+const DEMO_PRESETS = {};                                // the demo's factory presets by engine: six real names of each (js/kinds.js)
+for (const k of Object.keys(PRESET_KIND)) { const [e, n] = [k.slice(0, k.indexOf(":")), k.slice(k.indexOf(":") + 1)], l = (DEMO_PRESETS[e] ??= []); if (l.length < 6 && n !== "INIT") l.push(n); }
 const NAMES_ID = 96;
 let namesOnUnit = false;
 async function namesRead() {
   namesOnUnit = false;
-  if (!dev) return;
+  if (!dev || is21()) return;
   try {
     const it = (await bkList(dev.rq)).find((x) => x.id === NAMES_ID);
     if (!it || it.len !== 4) return;
@@ -86,17 +93,105 @@ async function namesRead() {
   } catch (e) { console.warn("NAMES", e); }
 }
 async function namesWrite() {
-  if (!dev || !namesOnUnit) return;
+  if (!dev || !namesOnUnit || is21()) return;
   try { await bkWrite(dev.rq, NAMES_ID, Uint8Array.from([0x4E, names === "banks" ? 1 : 0, 0, 0])); }
   catch (e) { sayErr(e); }
 }
-function bankWords(s) {
-  if (names !== "banks") return s;
-  if (Array.isArray(s)) return s.map(bankWords);
+// (2.1, Jim 2026-12-18: "the presets first") the unit says PRESET (before: sound), BANK (song), BANK LIST (setlist): one word, no SETUP NAMES.
+// A unit of 2.1 or later (its identity, FM-1_5672nn with nn >= 10) is always in the bank words and in the preset words
+// (2.4, Jim) with no unit connected (the first visit, a file opened) the words are those of the published firmware, never 1.x's: a unit
+// that says it is older keeps its own while it is connected and after (lastRel). major * 10 + minor
+const PUBLISHED = 25;
+let lastRel = PUBLISHED;
+const relOf = () => {
+  if (typeof dev === "undefined" || !dev) return lastRel;
+  const info = typeof st !== "undefined" && st && st.info;
+  if (info && info.rel) return (lastRel = info.rel % 100);   // (INFO's last byte: the firmware's own word; 100 + it on a development build)
+  if (dev.id && dev.id.version) return (lastRel = dev.id.version >= 567000 ? Math.floor((dev.id.version % 1000) / 10) : 10);   // (its identity, FM-1_567nnn; _9xx: 1.0 or before)
+  if (!info) return lastRel;                                 // (connected, not read yet)
+  const m = /^(\d+)\.(\d+)/.exec(info.version || "");   // (the emulator and a dev build: INFO's version)
+  return (lastRel = m ? +m[1] * 10 + +m[2] : 10);
+};
+const is21 = () => relOf() >= 21;
+// (2.2, Core: the page BANK LIST is BANK ORDER; BANK PRESETS, BANKS and ALL PRESETS are the other lists) a unit that says 2.2 or later
+const is22 = () => relOf() >= 22;
+// (2.4, Core: PEDAL action 5 is BANK#) a unit that says 2.4 or later
+const is24 = () => relOf() >= 24;
+// (2.5) the loaded language: asked only of a unit that says 2.5 or later, and not of a port (board 2: no reply)
+const is25 = () => {
+  if (!dev || !is24() || !st.info || st.info.board === 2) return false;
+  if (st.info.rel) return st.info.rel % 100 >= 25;
+  return !!(dev.id && dev.id.version >= 567250);
+};
+const ORDER = {
+  en: [[/\bBank list\b/g, "Bank order"], [/\bbank list\b/g, "bank order"], [/\bBANK LIST\b/g, "BANK ORDER"],
+    [/\b(reads|keeps) the set\b/g, "$1 the bank order"], [/\bthen the set\b/g, "then the bank order"], [/\bbanks and set\b/g, "banks and bank order"], [/\bset file\b/g, "banks file"], [/^set place\b/, "bank order place"], [/\(Set tab >/g, "(Banks tab >"], [/\bGoes back to the set\b/g, "Goes back to the banks"],
+    [/\bbanks, parts and grooves\b/g, "banks and grooves"], [/\(parts, grooves/g, "(grooves"], [/, (S01|B01)\.\.\. or B01\.\.\. in Banks mode/g, ", from B01"], [/\bbank, (sound|preset) or bank\b/g, "bank or preset"], [/ "\(copy\)" \(units before 1\.1 only\).*$/, ""]],
+  es: [[/\bde la lista de bancos\b/g, "del orden de bancos"], [/\bDe la lista de bancos\b/g, "Del orden de bancos"], [/\b([Ll])a lista de bancos\b/g, (m, c) => c + "a" === "La" ? "El orden de bancos" : "el orden de bancos"],
+    [/\b([Uu])na lista de bancos\b/g, (m, c) => (c === "U" ? "Un" : "un") + " orden de bancos"], [/\b[Ll]ista de bancos\b/g, (m) => (m[0] === "L" ? "Orden de bancos" : "orden de bancos")], [/\bLISTA DE BANCOS\b/g, "ORDEN DE BANCOS"],
+    [/\blee el set\b/g, "lee el orden de bancos"], [/\bdespués el set\b/g, "después el orden de bancos"], [/\bGuardar set en archivo deja el set\b/g, "Guardar archivo deja el orden de bancos"], [/\bbancos y su set\b/g, "bancos y su orden"], [/\barchivo de set\b/g, "archivo de bancos"], [/^lugar del set\b/, "lugar del orden de bancos"], [/\(pestaña Set >/g, "(pestaña Bancos >"], [/\bVuelve al set\b/g, "Vuelve a los bancos"], [/ "\(copia\)" \(solo equipos anteriores a 1\.1\).*$/, ""]],
+};
+// (2.2 on) the texts that called the bank order "the set": as the unit says it. By key, whole: "set" is also a verb and a set of samples
+const ORDER_STR = {
+  en: { tagline: "Set up your show on the computer, then send it to the FM-1.", saveFile: "Save banks file", openFile: "Open banks file", demoNote: "Demo: a simulated FM-1 with sample banks. Nothing leaves this page.",
+    setObj: "the bank order (order, grooves, pedals, settings)", readOk: "Read: {songs} banks, {set} in the bank order.", tabSet: "Banks", setEmpty: "The bank order is empty. Add banks from the library.",
+    add: "Add to bank order", remove: "Remove from bank order", eraseQ: "Erase bank {name}? It leaves the bank order too.",
+    rsSetOnly: "This file has the banks and their order only (made with Save banks file). To bring them to the unit: Open banks file, then Send. A full backup is made with the button above.",
+    uToNoSong: "There are no banks yet: make one in the Banks tab.", setRemoved: "{name} left the bank order.",
+    tipTabSet: "Your banks, the order you play them in (bank order), and each bank's presets and drums.", tipSave: "Save the banks and the bank order you see here in a .json file on this computer, to keep working later or to share them. Presets, samples and settings are not in it: for everything, use Backup." },
+  es: { tagline: "Arma tu show en el computador y envíalo al FM-1.", demoNote: "Demo: un FM-1 simulado con bancos de ejemplo. Nada sale de esta página.",
+    setObj: "el orden de bancos (orden, grooves, pedalera, ajustes)", readOk: "Leído: {songs} bancos, {set} en el orden.", tabSet: "Bancos", setEmpty: "El orden de bancos está vacío. Agrega bancos desde la biblioteca.",
+    add: "Agregar al orden de bancos", remove: "Quitar del orden de bancos", eraseQ: "¿Borrar el banco {name}? También sale del orden de bancos.",
+    rsSetOnly: "Este archivo tiene solo los bancos y su orden (hecho con Guardar archivo). Para llevarlos al equipo: Abrir archivo y después Enviar. El respaldo completo se hace con el botón de arriba.",
+    uToNoSong: "Aún no hay bancos: crea uno en la pestaña Bancos.", setRemoved: "{name} salió del orden de bancos.",
+    tipTabSet: "Tus bancos, el orden en que los tocas (orden de bancos) y los presets y la batería de cada uno.", tipSave: "Guarda los bancos y el orden de bancos que ves aquí en un archivo .json en este computador, para seguir después o compartirlos. No lleva presets, samples ni ajustes: para todo, usa Respaldo." },
+};
+// (2.2 on, es) what agreed with "canción" and is not beside the word: by phrase, after the words are changed
+const AGREE_ES = [["Banco nueva", "Banco nuevo"], ["banco pedida", "banco pedido"], ["en que las tocas", "en que los tocas"], ["de cada una", "de cada uno"], ["todas los bancos", "todos los bancos"], ["Las otros bancos", "Los otros bancos"],
+  ["las otros bancos", "los otros bancos"], ["Esa banco", "Ese banco"], ["esa banco", "ese banco"], ["guardada por un LIVEnPERF", "guardado por un LIVEnPERF"], ["y la saca del", "y lo saca del"], ["X la saca", "X lo saca"], ["la trae de vuelta", "lo trae de vuelta"], ["una versión de ella", "una versión de él"],
+  ["diferenciarlas", "diferenciarlos"], ["(0 = la primera)", "(0 = el primero)"], ["para editarla", "para editarlo"], ["Arrástrala", "Arrástralo"], ["marca las que están en", "marca los que están en"], ["crea una ahí", "crea uno ahí"], ["y la abre", "y lo abre"], ["tenías elegida", "tenías elegido"], ["batería de la que", "batería del que"],
+  ["El equipo la recibe", "El equipo lo recibe"], ["a otras. 1)", "a otros. 1)"], ["todas las demás con contenido", "todos los demás con contenido"], ["bancos marcadas", "bancos marcados"], ["una puede usar un kit de rock y la siguiente", "uno puede usar un kit de rock y el siguiente"],
+  ["después de la siguiente", "después del siguiente"], ["Deshacer la devuelve", "Deshacer lo devuelve"], ["Elige otra para soltar presets en ella", "Elige otro para soltar presets en él"], ["(su preset o preset USER)", "(de fábrica o USER)"], ["este preset o preset USER", "este preset"], ["otro preset o preset USER", "otro preset"],
+  ["(hasta 27, B01... o B01... en modo Bancos)", "(hasta 27, desde B01)"], ["los bancos, partes y grooves", "los bancos y grooves"], ["(partes, grooves", "(grooves"], ["banco, preset o banco", "banco o preset"]];
+const PED24 = { "PART#": "BANK#" }, PED21 = { "SONG-": "BANK-", "SONG+": "BANK+", "SND-": "PRST-", "SND+": "PRST+" }, PADS21 = { SOUNDS: "PRESETS", "SONG+TRACKS": "BANKS" };
+const PW = {
+  en: [[/\bSounds\b/g, "Presets"], [/\bsounds\b/g, "presets"], [/\bSOUNDS\b/g, "PRESETS"], [/\bSound\b/g, "Preset"], [/\bsound\b/g, "preset"], [/\bSOUND\b/g, "PRESET"]],
+  es: [[/\bSonidos\b/g, "Presets"], [/\bsonidos\b/g, "presets"], [/\bSONIDOS\b/g, "PRESETS"], [/\bSonido\b/g, "Preset"], [/\bsonido\b/g, "preset"], [/\bSONIDO\b/g, "PRESET"]],
+};
+PW.en.unshift([/\(a preset or a USER sound\)/g, "(a factory preset or a USER preset)"], [/\bsound presets\b/g, "presets"]);   // (2.1: "a sound (a preset or a USER sound)", "your sound presets")
+PW.es.unshift([/\bSOUNDS\b/g, "PRESETS"], [/\bLibrary > USER sounds\b/g, "Biblioteca > presets USER"], [/\(un preset o un sonido USER\)/g, "(un preset de fábrica o un preset USER)"], [/\bpresets de sonido\b/g, "presets"]);
+for (const l of ["en", "es"]) PW[l].unshift([/\bSOUND-/g, "PRST-"], [/\bSOUND\+(?!\w)/g, "PRST+"]), PW[l].push([/\bSND-/g, "PRST-"], [/\bSND\+/g, "PRST+"]);
+function presetWords(s) {
+  if (!is21()) return s;
+  if (Array.isArray(s)) return s.map(presetWords);
+  if (s && typeof s === "object") return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, presetWords(v)]));   // (pedHelp: {action: text})
   if (typeof s !== "string") return s;
+  s = s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
+  if (lang === "es" && is22()) for (const [a, b] of AGREE_ES) s = s.replaceAll(a, b);
+  return s;
+}
+function bankWords(s) {
+  if (names !== "banks" && !is21()) return presetWords(s);
+  if (names !== "banks" || is21()) s = bankWords1(s);
+  return presetWords(s);
+}
+// (es: "canción" is feminine, "banco" masculine: what agrees with it follows, "una canción nueva" -> "un banco nuevo")
+const FEM2MASC = { una: "un", unas: "unos", la: "el", las: "los", esta: "este", estas: "estos", otra: "otro", otras: "otros", toda: "todo", todas: "todos", mismas: "mismos", misma: "mismo", nuevas: "nuevos", nueva: "nuevo", ninguna: "ningún" };
+function bancoGender(x) {
+  x = x.replace(/\b(una|unas|las|esta|estas|otra|otras|toda|todas|ninguna)(\s+(?:las\s+)?(?:mismas?\s+)?(?:nuevas?\s+)?)(bancos?)\b/gi, (m, a, mid, b) => (FEM2MASC[a.toLowerCase()] ? (a[0] === a[0].toUpperCase() ? FEM2MASC[a.toLowerCase()][0].toUpperCase() + FEM2MASC[a.toLowerCase()].slice(1) : FEM2MASC[a.toLowerCase()]) : a) + mid.replace(/\b(mismas?|nuevas?)\b/g, (w) => FEM2MASC[w]).replace(/\blas\b/, "los") + b);
+  x = x.replace(/\b(bancos?)(\s+)(nuevas?|elegidas?|abiertas?|vacías?|guardadas?|seleccionadas?|propias?|mismas?|actuales)\b/g, (m, b, sp, a) => b + sp + (a === "actuales" ? a : a.replace(/a(s?)$/, "o$1").replace(/ías?$/, (z) => "ío" + (z.endsWith("s") ? "s" : ""))));
+  return x.replace(/\bde el banco\b/g, "del banco").replace(/\ba el banco\b/g, "al banco");
+}
+function bankWords1(s) {
+  if (Array.isArray(s)) return s.map(bankWords);
+  if (s && typeof s === "object") return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, bankWords(v)]));
+  if (typeof s !== "string") return s;
+  if (is21()) s = s.replace(/SONG\+TRACKS/g, "BANKS");
   return s.split(/(\{[^}]*\})/).map((x) => {           // (the {placeholders} as they are)
     if (x[0] === "{") return x;
     for (const [a, b] of BW[lang] || BW.en) x = x.replace(a, b);
+    if (lang === "es") x = bancoGender(x);
+    if (is22()) for (const [a, b] of ORDER[lang] || ORDER.en) x = x.replace(a, b);
     return x.replace(/\bS(\d\d)\b/g, "B$1");
   }).join("");
 }
@@ -104,7 +199,7 @@ function bankWords(s) {
 // (2.0) a key's "$20" variant is what a unit with sounds in places shows (no tracks, no T1..T3): the 1.x wording stays for 1.x units
 const is20 = () => !!(typeof st !== "undefined" && st && st.lay && st.lay.v === 5);
 function sy(t) { return String(t).split(/([●▶◉→–])/).filter((x) => x !== "").map((x) => (/^[●▶◉→–]$/.test(x) ? h("span", { class: "nolnp" }, x) : x)); }   // (RD-9) ● ▶ ◉ → – are not in the LNP fonts: system font
-const T = (k, vars) => { const k20 = k + "$20"; if (is20() && (STR[lang][k20] ?? STR.en[k20]) != null) k = k20; let s = unitWords(STR[lang][k] ?? STR.en[k] ?? k); if (!/^(names|tipNames)/.test(k)) s = bankWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
+const T = (k, vars) => { const k20 = k + "$20"; if (is20() && (STR[lang][k20] ?? STR.en[k20]) != null) k = k20; let s = unitWords((is22() && (ORDER_STR[lang] || ORDER_STR.en)[k]) || (STR[lang][k] ?? STR.en[k] ?? k)); if (!/^(names|tipNames)/.test(k)) s = bankWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 // (help, js/help.js) hp(el, "snd.edit"): the text "help.snd.edit" on any control (hover, focus; {corner: true}: a "?" in a value cell); hq: a "?" button
 const hp = (el, id, o) => hOn(el, id, { T, ...o });
 const hq = (id, name, side) => hIcon(id, { h, T, name, side });
@@ -137,38 +232,63 @@ const opt = (v, label, sel) => h("option", { value: v, selected: v === sel }, la
 const sel = (vals, cur, onchange, attrs = {}) => h("select", { onchange: (e) => onchange(+e.target.value), ...attrs }, vals.map(([v, l]) => opt(v, l, cur)));
 
 const st = new Store();
+st.lay = SONG_LAY[5]; st.setObjects(new Map(), st.lay);                  // (nothing read yet: the banks as 2.x has them)
 let dev = null, tab = "set", cur = null, busy = false;   // cur: the song shown (slot)
+const unitBusy = () => busy;                           // (a Read / Send runs; the sound page has its own "busy")
 const keyLabel = (s) => NOTE[s.root] + (s.scale === 2 ? "m" : s.scale === 1 ? "" : " " + SCALE[s.scale]);
-const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS ? `S${String((id - LNP.OBJ_SONG0) * st.lay.perBank + 1).padStart(2, "0")}-S${String(Math.min(LNP.SONGS, (id - LNP.OBJ_SONG0 + 1) * st.lay.perBank)).padStart(2, "0")}`
+const objName = (id) => (id === LNP.OBJ_SETLIST ? T("setObj") : id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS ? `${SP()}${String((id - LNP.OBJ_SONG0) * st.lay.perBank + 1).padStart(2, "0")}-${SP()}${String(Math.min(LNP.SONGS, (id - LNP.OBJ_SONG0 + 1) * st.lay.perBank)).padStart(2, "0")}`
   : id === 1 ? T("oSettings") : id <= 5 ? T("oProject", { x: "ABCD"[id - 2] }) : id <= 7 ? T("oPresets", { n: id - 5 }) : id === 8 ? T("oFm6") : id === 9 ? T("oSyn")
-  : id === 10 ? T("oMidi") : id === 11 ? T("oTheme") : id === 50 ? T("oFav") : id === 51 ? T("oPat")
+  : id === 99 ? T("oTunes") : id === 100 ? T("oKits") : id === 96 ? "NAMES" : id === 97 ? "VELO" : id === 98 ? "GLO" : id === 10 ? T("oMidi") : id === 11 ? T("oTheme") : id === 50 ? T("oFav") : id === 51 ? T("oPat")
   : id >= 52 && id < 64 ? `USER ${uLabel((id - 52) * uPer())}-${uLabel((id - 52) * uPer() + uPer() - 1)}` : "USR" + (id - 31));
 const uPer = () => (users && users.lay && users.lay.per) || 24;   // (USER records a bank: 24 on 1.0..1.3, 42 on 1.4)
 // the firmware's version in its identity: _9XY (up to 1.0.x) or, from 1.1, _567XYZ (Core 4a1f655)
 const lnpVersion = (n) => (n >= 567000 && n <= 567999 ? ` · LIVEnPERF ${Math.floor(n / 100) % 10}.${Math.floor(n / 10) % 10}.${n % 10}`
   : n >= 900 && n <= 999 ? ` · LIVEnPERF ${Math.floor((n % 100) / 10)}.${n % 10}` : "");
-const slotLabel = (k) => (names === "banks" ? "B" : "S") + String(k + 1).padStart(2, "0");
+const SP = () => (names === "banks" || is21() ? "B" : "S");   // (the slot letter: S01 song, B01 bank)
+const slotLabel = (k) => SP() + String(k + 1).padStart(2, "0");
 
 // ------------------------------------------------------------- messages ---
 let said = null;                                       // (the last message, said again in the other language)
 let sayTimer = 0;
 // (Jim 2026-12-18) the notices float (css #msg: fixed, bottom centre) and never push the page: a click on one closes it; ok and info fade after 7 s, errors and warnings stay
+let oldErr = false;                                      // (QW-24-4) the error on screen is from before the person's last action: what that one says takes its place
+let heldOk = null;                                       // (QW-31-T04) an ok / info notice that came while an error or warning was still showing: said when that one is closed
 function say(text, kind = "", again) {
-  const m = $("msg"); said = again || null; m.textContent = text; m.className = "banner toast " + kind; m.hidden = !text;
-  m.setAttribute("role", kind === "err" || kind === "warn" ? "alert" : "status");
-  clearTimeout(sayTimer); m.onclick = () => { m.hidden = true; }; m.tabIndex = 0; m.onkeydown = (e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); m.hidden = true; } };
+  const m = $("msg");
+  const showing = !oldErr && !m.hidden && /\b(err|warn)\b/.test(m.className) && !/\bwait\b/.test(m.className);   // ("warn wait": something under way; what comes of it takes its place, QW-24-1)
+  if (showing && text && (kind === "ok" || kind === "")) { heldOk = [text, kind, again]; return; }   // (the error stays until it is read or closed)
+  heldOk = null; oldErr = false;
+  said = again || null; m.textContent = text; m.className = "banner toast " + kind; m.hidden = !text;
+  m.setAttribute("role", /^(err|warn)/.test(kind) ? "alert" : "status");
+  clearTimeout(sayTimer); const close = () => { m.hidden = true; const k = heldOk; heldOk = null; if (k) say(...k); };
+  m.onclick = close; m.tabIndex = 0; m.onkeydown = (e) => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") { e.preventDefault(); close(); } };
   m.onmouseenter = () => clearTimeout(sayTimer);
   m.onmouseleave = () => { if (text && (kind === "ok" || kind === "") && !m.hidden) { clearTimeout(sayTimer); sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 3000); } };   // (QW-312-N2)
   if (text && (kind === "ok" || kind === "")) sayTimer = setTimeout(() => { if (m.textContent === text) m.hidden = true; }, 7000);
 }
+// (QW-24-4) an action begun by the person: any button but the tabs, the language and the "?"; a file chosen. Those that may end with
+// nothing to say (the top bar, a file) close the old error at once; an error nobody answered with an action stays, as before
+const topActs = new Set(["bUsb", "bEmu", "bDemo", "bRead", "bSend", "bSave"]);
+function acted(e) {
+  const t = e.target.closest && e.target.closest("button, input[type=file]"), m = $("msg");
+  if (!t || t.id === "bLang" || t.closest("#tabs, #lnp-help, .hlp") || (e.type === "change") !== (t.type === "file")) return;
+  if (m.hidden || !/\b(err|warn)\b/.test(m.className) || /\bwait\b/.test(m.className)) return;
+  oldErr = true; heldOk = null;
+  if (t.type === "file" || topActs.has(t.id)) say("");
+}
+document.addEventListener("click", acted, true); document.addEventListener("change", acted, true);
+// (QW-31-T02) an error / warning stays until it is closed: the page gets room under it (scroll up to reach what it covers)
+new MutationObserver(() => { const m = $("msg"), on = !m.hidden && /\b(err|warn)\b/.test(m.className); document.documentElement.style.setProperty("--toast-h", on ? m.offsetHeight + 28 + "px" : "0px"); })
+  .observe($("msg"), { attributes: true, attributeFilter: ["hidden", "class"], childList: true, characterData: true, subtree: true });
+const noAns = (n) => (STR.en["noAnsW" + n] ? T("noAnsDo", { n, w: T("noAnsW" + n) }) : T("noAnswer", { n }));   // (QW-31-S5: says what was being done)
 const sayK = (k, vars, kind = "") => say(T(k, vars), kind, () => sayK(k, vars, kind));
 function sayErr(e) {
   console.error(e);
   const k = e && e.key;
   const na = e && /^no answer to command (\d+)/.exec(e.message || "");
-  if (k === "read") say(na ? T("noAnswer", { n: na[1] }) : T("read_", { d: e.message }), "err");
+  if (k === "read") say(na ? noAns(na[1]) : T("read_", { d: e.message }), "err");
   else if (k && STR.en[k]) sayK(k, { d: e.message }, k === "playing" || k === "showMode" ? "warn" : "err");
-  else if (e && /^no answer to command (\d+)/.test(e.message || "")) say(T("noAnswer", { n: /(\d+)/.exec(e.message)[1] }), "err");
+  else if (e && /^no answer to command (\d+)/.test(e.message || "")) say(noAns(/(\d+)/.exec(e.message)[1]), "err");
   else say(T("write", { d: (e && e.message) || e }), "err");
 }
 function progress(f) { const p = $("prog"); p.hidden = f == null; if (f != null) p.firstChild.style.width = Math.round(f * 100) + "%"; }
@@ -193,6 +313,7 @@ function header() {
   for (const e of document.querySelectorAll("[data-t]")) e.textContent = T(e.dataset.t);
   for (const e of document.querySelectorAll("[data-tip]")) e.title = T(e.dataset.tip);   // (Jim: what each button is for)
   $("bLang").textContent = T("lang");
+  $("sNames").hidden = is21(); if ($("sNames").previousElementSibling && $("sNames").previousElementSibling.classList.contains("hlp")) $("sNames").previousElementSibling.hidden = is21();   // (2.1: one word, no SETUP NAMES)
   for (const a of document.querySelectorAll("footer.foot a")) if (/emu/.test(a.getAttribute("href"))) a.textContent = T("emu");   // (QW-31-H09)
   const s = $("status");
   s.textContent = dev ? T("connectedTo", { name: dev.label || dev.name }) : st.source === "file" ? T("fromFile") : T("notConnected");
@@ -217,9 +338,16 @@ async function connect(how) {
     const onLost = () => { dev = null; glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0"].includes(new URLSearchParams(location.search).get("fw")), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5 }[new URLSearchParams(location.search).get("fw")] || 0, vel: new URLSearchParams(location.search).get("fw") === "2.0", engines: new URLSearchParams(location.search).get("engines") });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
-    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
-    if (how === "demo" && new URLSearchParams(location.search).get("fw") === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
+    const demoFw = new URLSearchParams(location.search).get("fw") || "2.5";   // (the demo is the published firmware; ?demo&fw=0.9 and on: an older one)
+    const demo2 = parseFloat(demoFw) >= 2.4;                  // (its engines and preset names are the firmware's)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn wait"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2", "2.4", "2.5"].includes(demoFw), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5, "2.4": 5, "2.5": 5 }[demoFw] || 0, kits: demoFw === "2.5" && "demo", vel: ["2.0", "2.1", "2.2", "2.4", "2.5"].includes(demoFw), engines: new URLSearchParams(location.search).get("engines") || (demo2 ? "all" : null), presets: demo2 ? DEMO_PRESETS : null });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    if (how === "demo" && (demoFw === "2.5" || demoFw === "2.4")) { const m = new URLSearchParams(location.search).get("board") === "1" ? "SMK-37" : "FM-1", v = demoFw === "2.5" ? 567250 : 567240; dev.id = { text: m + "_" + v, model: m, version: v }; }   // (2.4: BANK#; 2.5: the user drum kits)
+    if (how === "demo" && demoFw === "2.2") dev.id = { text: "FM-1_567220", model: "FM-1", version: 567220 };   // (2.2: BANK ORDER)
+    if (how === "demo" && demoFw === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
+    if (how === "demo" && demoFw === "1.1") dev.id = { text: "FM-1_567110", model: "FM-1", version: 567110 };
+    if (how === "demo" && demoFw === "1.2.3") dev.id = { text: "FM-1_567123", model: "FM-1", version: 567123 };   // (16 patterns of 104)   // (?demo&fw=1.1: a song keeps only the mix)
+    // (the Yei Edition has its own editor: identity _568XYZ, or "Yei" in the port name)
+    if (dev.id && ((dev.id.version >= 568000 && dev.id.version <= 568999) || /yei/i.test(dev.id.text || ""))) { const d0 = dev; dev = null; try { d0.close(); } catch {} busy = false; say(T("yeiUnit"), "err"); header(); return; }
     if (how === "demo") sayK("demoNote", null, "ok"); else say("");
     busy = false;
     await read(true, st.dirty && !confirm(T("confirmRead")));   // (keep: changes not sent stay, compared with this device)
@@ -231,7 +359,7 @@ async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
   await sq(soundClose1);
-  undo = null; glo = null;                                // (QW-D2: the Device tab reads the unit again too)
+  undo = null; glo = null; if (langC) langC.forget();                                // (QW-D2: the Device tab reads the unit again too)
   busy = true; header(); sayK("reading"); progress(0);
   try {
     await st.read(dev.rq, progress, keep);
@@ -241,30 +369,45 @@ async function read(force, keep = false) {
     dev.label = dev.id ? unitName + v : dev.name.includes(unitName) ? dev.name : `${unitName} · ${dev.name}`;
     const used = st.songs.filter((s) => s.used).length;
     if (st.bad.size) sayK("badObjects", { list: [...st.bad].map(objName).join(", ") }, "err");
+    else if (st.carried) { const n = st.setobj.set.slot.length, again = () => say(T("readOk", { songs: used, set: n }) + " " + carriedSaid(), "warn", again); again(); }
     else sayK("readOk", { songs: used, set: st.setobj.set.slot.length }, "ok");
     if (cur == null || !st.songs[cur].used) cur = st.setobj.set.slot[0] ?? st.songs.findIndex((s) => s.used);
     if (cur < 0) cur = null;
   } catch (e) { if (!e.key) e.key = "read"; sayErr(e); }   // (QA: a read that fails is said as a read, not a send)
   finally { busy = false; progress(null); render(); }
 }
+let kitsPg = null;                                       // (js/kitspage.js, made at its first use)
+const KP = () => (kitsPg ??= kitsPage({ h, T, st, render, header, say, pHelp, slotLabel, send, busy: () => busy, dev: () => dev, version: () => { const r = st.info && st.info.rel % 100, v = dev && dev.id && dev.id.version; return r ? `${Math.floor(r / 10)}.${r % 10}` : v >= 567100 && v <= 567999 ? `${Math.floor(v / 100) % 10}.${Math.floor(v / 10) % 10}` : null; } }));
 async function send() {
   if (!dev || busy) return;
   if (sed) { sayK("sendSoundOpen", null, "warn"); return; }   // the unit reloads the song on Send: a sound open on a track would change under the edits
   undo = null;                                           // (RD-40) what was sent cannot be undone from here
+  const kc = st.kitsChanged().length, bare = kc ? KP().nameless() : -1;
+  if (bare >= 0) { tab = "kits"; render(); sayK("ktNoName", { k: "K" + (bare + 1) }, "err"); return; }
   busy = true; header(); sayK("sending"); progress(0);
   try {
+    // (UX 2.5: one question before a Send, and only when a user kit changes or the unit changed since it was read)
     const n = st.changeCount();
-    let ids;
-    try { ids = await st.send(dev.rq, progress); }
-    catch (e) {
-      if (e.key !== "changedOnDevice") throw e;
-      progress(null);
-      if (!confirm(T("changedOnDevice"))) { busy = false; await read(true); return; }   // (cancel: read again)
-      ids = await st.send(dev.rq, progress, true);
+    let ids = null, moved = false, fell = [];
+    if (kc) {
+      const s = await editorFor().state();
+      if (s && (s.show || s.playing)) { sayK(s.show ? "ktShow" : "ktPlay", null, "warn"); return; }
     }
-    ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
+    try { ids = await st.send(dev.rq, progress, false, !!kc); }
+    catch (e) { if (e.key !== "changedOnDevice") throw e; moved = true; fell = e.fell; }
+    if (kc || moved) {
+      progress(null); say("");
+      const a = await KP().askSend(moved, fell);
+      if (!dev || a !== "send" && a !== "read") return;       // (cancelled: everything stays, not sent)
+      if (a === "read") { busy = false; await read(true); return; }
+      sayK("sending"); progress(0);
+      ids = await st.send(dev.rq, progress, moved);
+    }
+    KP().sent();
+    const left = [st.setTrimmed && (st.setTrimmed === "lang" ? "langTrimmed" : "setTrimmed"), st.untuned && "rsTuning"].filter(Boolean), said1 = () => say([T("sendOk", { n }), ...left.map((k) => T(k))].join(" "), "warn", said1);   // (what stayed out: until it is read, QW-24-2 / -3)
+    left.length ? said1() : ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
   } catch (e) {
-    if (e.done && e.done.length) sayK("partial", { done: e.done.map(objName).join(", "), left: e.left.map(objName).join(", "), why: /^no answer to command (\d+)/.test(e.message || "") ? T("noAnswer", { n: /(\d+)/.exec(e.message)[1] }) : T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message }) }, "err");
+    if (e.done && e.done.length) sayK("partial", { done: e.done.map(objName).join(", "), left: e.left.map(objName).join(", "), why: /^no answer to command (\d+)/.test(e.message || "") ? noAns(/(\d+)/.exec(e.message)[1]) : T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message }) }, "err");
     else sayErr(e);
   }
   finally { busy = false; progress(null); render(); }
@@ -282,8 +425,9 @@ async function openFile(file) {
     st.fromFile(f, st.source === "device" && !confirm(T("fileMaps")));
     undo = null;
     cur = st.setobj.set.slot[0] ?? null;
-    sayK(f.kind === "full" ? "fileFull" : "fileOk", null, "ok");
-  } catch (e) { console.error(e); sayK(e.key === "fileSongsNewer" || e.key === "badFile" ? e.key : "badFile", { fw: e.fw || "1.4.1" }, "err"); }
+    if (st.carried) { const again = () => say(T(f.kind === "full" ? "fileFull" : "fileOk") + " " + carriedSaid(), "warn", again); again(); }
+    else sayK(f.kind === "full" ? "fileFull" : "fileOk", null, "ok");
+  } catch (e) { console.error(e); sayK(["fileSongsNewer", "badFile", "kitsFull"].includes(e.key) ? e.key : "badFile", { fw: e.fw || "1.4.1" }, "err"); }
   render();
 }
 
@@ -297,18 +441,19 @@ function undoBar(where) {
   if (!undo || undo.where !== where) return null;
   return h("p", { class: "note undo" }, undo.text, " ", hp(h("button", { class: "small", onclick: () => { const u = undo; undo = null; u.fn(); touched(); render(); } }, T("undoIt")), "snd.undo"));
 }
+let dragFrom = null;                                   // the BANK ORDER row being dragged; out of the card, that is drawn again while the presets load
+const ROW = "text/x-lnp-row";                           // (what is dropped says it is a row: a file dropped here moves nothing)
 function setlistCard() {
   const slots = st.setobj.set.slot;
-  let dragFrom = null;
   const move = (i, j) => { if (j < 0 || j >= slots.length) return; const [x] = slots.splice(i, 1); slots.splice(j, 0, x); render(); };
   const items = slots.map((k, i) => {
     const s = st.songs[k];
     return h("li", { class: k === cur ? "sel" : "", draggable: true, onclick: () => { cur = k; render(); showSong(); },
-      ondragstart: (e) => { dragFrom = i; e.currentTarget.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; },
+      ondragstart: (e) => { dragFrom = i; e.currentTarget.classList.add("drag"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData(ROW, String(i)); },
       ondragend: (e) => e.currentTarget.classList.remove("drag"),
       ondragover: (e) => { if (drag) { if (drag.type === "snd" && drag.slot !== k) { e.preventDefault(); e.currentTarget.classList.add("dropok"); } return; } e.preventDefault(); e.currentTarget.classList.add("over"); },
       ondragleave: (e) => e.currentTarget.classList.remove("over", "dropok"),
-      ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove("over", "dropok"); if (drag) { const d = drag; drag = null; if (d.type === "snd" && d.slot !== k) dropSound(st.songs[d.slot], d.k, st.songs[k], v5on(st.songs[k]) ? -1 : d.k); return; } if (dragFrom != null) move(dragFrom, i); } },
+      ondrop: (e) => { e.preventDefault(); e.currentTarget.classList.remove("over", "dropok"); if (drag) { const d = drag; drag = null; if (d.type === "snd" && d.slot !== k) dropSound(st.songs[d.slot], d.k, st.songs[k], v5on(st.songs[k]) ? -1 : d.k); return; } const f = dragFrom; dragFrom = null; if (f != null && e.dataTransfer.types.includes(ROW)) move(f, i); } },
     h("span", { class: "n" }, i + 1), h("span", { class: "nm", "data-k": k }, s.name || slotLabel(k)), h("span", { class: "meta" }, `${s.bpm} · ${keyLabel(s)}`),
     h("span", { class: "ctl" },
       h("button", { title: T("tipSlUp"), "aria-label": T("up"), onclick: (e) => { e.stopPropagation(); move(i, i - 1); } }, ic("up")),
@@ -457,7 +602,7 @@ async function soundClose1() {
 // the rest is its preset's or USER sound's as they are now (lnp_parts.c lnp_song_prm). Units before 1.1 keep it all
 const AM_PAT = 15;
 const noParts = () => mixOnly();                       // (the same firmware: 1.1 has no parts and keeps only the mix)
-const mixOnly = () => !!(dev && ((dev.id && dev.id.version >= 567000 && dev.id.version <= 599999) || (st.info && ((st.info.engines || []).includes("-") || st.info.songVer >= 3))));   // (1.4: songs of 784 B, songVer 3)   // (the emulator: no identity; 1.1's retired engines say it)
+const mixOnly = () => !!(dev && ((dev.id && dev.id.version >= 567000 && dev.id.version <= 567999) || (st.info && ((st.info.engines || []).includes("-") || st.info.songVer >= 3))));   // (1.4: songs of 784 B, songVer 3)   // (the emulator: no identity; 1.1's retired engines say it)
 const songKeeps = (i, p) => i === 0 || i === 39 || i === 40 || (i >= 17 && i <= 24 && p[17] === AM_PAT);
 const lostEdits = (x) => x.d.kind === 1 && ((!!x.edited && [...x.edited].some((i) => !songKeeps(i, x.d.p)))
   || (!x.d.user && x.snap && x.d.name !== x.snap.name));   // (Jim 2026-12-13: a factory sound renamed is no longer the factory's: saved as USER)
@@ -628,7 +773,7 @@ function refInfo(r) {
     return { name: facName(r.a, r.b) || `#${r.b + 1}`, eng: (st.info && engineLabel(st.info, r.a)) || "ENG " + r.a, src: T("srcPreset") };
   }
   const u = users && users.recs && users.recs[r.a];
-  return { name: u ? u.name : users && users.recs ? `${uLabel(r.a)} ${T("empty")}` : uLabel(r.a), eng: u && st.info ? engineLabel(st.info, u.engine) : "", src: uLabel(r.a) };
+  return { name: u ? u.name : users && users.recs ? `${uLabel(r.a)} ${T("empty")}` : uLabel(r.a), eng: u && st.info ? uEngine(u) : "", src: uLabel(r.a) };
 }
 // (0.18, Jim: "no hay cómo escucharlos en el editor") a place heard on the unit without sending anything: a borrowed
 // track (the one that plays it, else T1) takes it as the unit would play it (its preset, its USER sound; since 1.1 an
@@ -637,7 +782,7 @@ let hs = null;                                         // {se, t, slot, k}
 async function placeStop() { if (!hs) return; const x = hs; hs = null; try { await x.se.close(); } catch (e) { console.error(e); } say(""); }
 function placeSound(s, k) {                            // -> {engine, preset, p | null} as the unit plays place k
   const np = st.info.pcount, own = k < LNP.SND ? s.snd[k] : null, r = own ? null : s.ref[k - LNP.SND];
-  const user = (i) => { const u = users && users.recs && users.recs[i]; return u ? { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) } : null; };
+  const user = (i) => { const u = users && users.recs && users.recs[i]; return u && !u.newer ? { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) } : null; };
   const fac = (e, p) => { const lv = facLive(e, p); return { engine: lv ? lv.e : e, preset: lv ? lv.p : p, p: null }; };
   if (r) return r.kind === LNP.REF_USR ? user(r.a) : fac(r.a, r.b);
   if (own.user) { const u = user(own.user - 1); if (u) { u.p[0] = own.p[0]; u.p[39] = own.p[39]; u.p[40] = 0; } return u; }
@@ -672,7 +817,7 @@ function pickHear(s, x) {
   sq(async () => {
     const np = st.info.pcount;
     let d;
-    if (x.user != null) { const u = users && users.recs && users.recs[x.user]; if (!u) { sayK("dndNoUser", { u: uLabel(x.user) }, "warn"); return; } d = { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) }; d.p[40] = 0; }
+    if (x.user != null) { const u = users && users.recs && users.recs[x.user]; if (!u) { sayK("dndNoUser", { u: uLabel(x.user) }, "warn"); return; } if (newerU(u)) return; d = { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) }; d.p[40] = 0; }
     else d = { engine: x.e, preset: x.p, p: null };
     const u = pick && pick.k != null && !v5on(s) ? usesOf(s.slot, pick.k).find((y) => /^T\d$/.test(y)) : null, t = u ? +u[1] - 1 : 0;
     if (hs && hs.t !== t) await placeStop();
@@ -726,7 +871,7 @@ const browseBtns = (tag) => (dev && st.info ? h("span", { class: "brw" },
   hp(h("button", { class: "small", title: T("tipBrwUp"), "aria-label": T("tipBrwUp"), onclick: () => browseStep(-1, tag) }, ic("up")), "snd.brwUp"),
   hp(h("button", { class: "small", title: T("tipBrwDn"), "aria-label": T("tipBrwDn"), onclick: () => browseStep(1, tag) }, ic("dn")), "snd.brwDn")) : null);
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { const m = $("msg"); if (m && !m.hidden && !document.querySelector(".hlp-pop:not([hidden])")) { m.hidden = true; clearTimeout(sayTimer); } }   // (QW-31-T02)
+  if (e.key === "Escape") { const m = $("msg"); if (m && !m.hidden && !document.querySelector(".hlp-pop:not([hidden])")) { clearTimeout(sayTimer); m.onclick ? m.onclick() : (m.hidden = true); } }   // (QW-31-T02)
   if (undo && undo.ok && !undo.ok()) undo = null;
   if ((e.key === "z" || e.key === "Z") && (e.ctrlKey || e.metaKey) && !e.shiftKey && !sed && undo && undo.where === "drop") {   // (RD-25: Ctrl+Z undoes the last drop; a text field keeps its own)
     const tn = e.target && e.target.tagName;
@@ -850,13 +995,13 @@ const list5 = (s) => s.v5.pl.map((x, n) => (x.on ? n : -1)).filter((n) => n >= 0
 const info5 = (x) => refInfo(x.user ? { kind: LNP.REF_USR, a: x.user - 1, b: 0 } : { kind: LNP.REF_FAC, a: x.e, b: x.p });
 const arpIx5 = (s, n) => s.v5.arp.findIndex((a) => a && a[0] === n + 1);
 const unArp5 = (s, n) => { const j = arpIx5(s, n); if (j >= 0) s.v5.arp[j] = new Array(9).fill(0); };
-function setMpat5(s, n, on) {                                          // MODE PAT: the song keeps this place's arp (at most 8 places)
+function setMpat5(s, n, on, noKey = "v5NoArp") {                       // MODE PAT: the song keeps this place's arp (at most 7 places: NARP)
   const x = s.v5.pl[n];
   if (!on) { x.mpat = false; unArp5(s, n); return true; }
   let j = arpIx5(s, n);
   if (j < 0) {
     j = s.v5.arp.findIndex((a) => !a || !a[0]);
-    if (j < 0) { sayK("v5NoArp", null, "warn"); return false; }
+    if (j < 0) { sayK(noKey, null, "warn"); return false; }
     const tpl = s.v5.arp.find((a) => a && a[0] && a[1] === 15);
     s.v5.arp[j] = [n + 1, ...(tpl ? tpl.slice(1) : [15, 2, 1, 64, 0, 127, 0, 0])];   // template: RATE 2, OCT 1, GATE 64, PROB 127 (a PROB 0 arp stays silent)
   }
@@ -916,7 +1061,7 @@ function pickTake50(s, k, x, dropped = false) {
 function placeSound5(s, n) {
   const x = s.v5.pl[n], np = st.info.pcount;
   let d;
-  if (x.user) { const u = users && users.recs && users.recs[x.user - 1]; if (!u) return null; d = { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) }; }
+  if (x.user) { const u = users && users.recs && users.recs[x.user - 1]; if (!u || newerU(u)) return null; d = { engine: u.engine, preset: 0, p: mapByCount(u.p, u.np, np) }; }
   else { const lv = facLive(x.e, x.p); d = { engine: lv ? lv.e : x.e, preset: lv ? lv.p : x.p, p: null }; }
   d.lv = x.level; d.pan = x.pan;
   if (d.p) { if (x.level != null) d.p[0] = x.level; if (x.pan != null) d.p[39] = x.pan; d.p[40] = 0; }
@@ -1018,7 +1163,7 @@ function soundsCard5(s) {
       h("td", {}, num(() => x.level, 0, 127, (v) => { x.level = v; }, T("v5Own"))),
       h("td", {}, num(() => x.pan, -64, 63, (v) => { x.pan = v; }, T("v5Own"))),
       h("td", { class: "c" }, h("input", { type: "checkbox", "aria-label": T("v5Mute"), checked: x.mute, onchange: (e) => ch5(s, () => { x.mute = e.target.checked; }) })),
-      h("td", {}, sel([[0, "—"], ...Array.from({ length: 24 }, (_, j) => [j + 1, "P" + String(j + 1).padStart(2, "0")])], x.pat, (v) => { ch5(s, () => { x.pat = v; if (v && !x.mpat) setMpat5(s, n, true); else if (!v && x.mpat) setMpat5(s, n, false); }); render(); }, { "aria-label": T("v5Pat"), title: T("tipV5Pat") })),
+      h("td", {}, sel([[0, "—"], ...Array.from({ length: 24 }, (_, j) => [j + 1, "P" + String(j + 1).padStart(2, "0")])], x.pat, (v) => { ch5(s, () => { x.pat = v; if (v && !x.mpat) setMpat5(s, n, true, "v5NoArpPat"); else if (!v && x.mpat) setMpat5(s, n, false); }); render(); }, { "aria-label": T("v5Pat"), title: T("tipV5Pat") })),
       h("td", {}, sel(layers, x.layer, (v) => { ch5(s, () => { setLayer5(s, n, v); }); render(); }, { "aria-label": T("v5Layer"), title: T("tipV5Layer") })),
       h("td", { class: "c" }, h("input", { type: "checkbox", "aria-label": T("v5ModePat"), title: T("tipV5ModePat"), checked: x.mpat, onchange: (e) => { if (setMpat5(s, n, e.target.checked)) { proj5(s); touched(); } render(); } })),
       h("td", { class: "r" },
@@ -1074,14 +1219,19 @@ function copyNow5(s) {
   say(T("copyOk", { n: done }) + (skip.length ? " " + T("copySkip", { list: skip.join(", ") }) : ""), skip.length ? "warn" : "ok");
 }
 // the drums are the song's own: kit, level, pan, mute (dp) and the groove of part 1 (the setlist object's scene 1: dg = groove + 1)
-let kitNm = null;                                      // {dev, names: [] | null}: the kits' names, asked once per unit
+// (2.5) the user kits K1..K16 are kits 47..62: by their own names (object 100), the free places not offered
+// (the names are the firmware's own list, the same since 2.0: a unit does not answer NAMES for its drums, only for its engines)
+function kitOpts(cur) {
+  const us = st.kits ? kitSlots(st.kits) : null, out = kitList(!!us).map((k) => [k, kitNm(k)]), at = out.findIndex(([k]) => k >= KITS.USR);
+  if (us) out.splice(at, 0, ...us.map((k, i) => (k ? [KITS.K0 + i, kitLabel(i, k)] : null)).filter(Boolean));   // (the unit's order: factory, K1..K16, USR)
+  if (cur < KITS.FAC0) { const o = out.find(([k]) => k === KITS.FAC0 + GM_AS[cur]); if (o) o[0] = cur; }   // (an old sampled kit: the one that plays for it)
+  if (!out.some(([k]) => k === cur)) out.push([cur, drumKitNm(cur)]);   // (the bank's own, out of the list: never lost)
+  return out;
+}
+const drumKitNm = (k) => userKitNm(k) || kitNm(k) || `${T("v5Kit")} ${k + 1}`;
+function userKitNm(k) { if (!st.kits || !isUserKit(k)) return null; const r = kitSlots(st.kits)[k - KITS.K0]; return r ? kitLabel(k - KITS.K0, r) : T("kitEmptyOpt", { n: k - KITS.K0 + 1 }); }
 function drumsCard5(s) {
   const v = s.v5, row0 = st.setobj.scn[s.slot][0];
-  if (dev && st.info && (!kitNm || kitNm.dev !== dev)) {
-    const kn = kitNm = { dev, names: null };
-    sq(async () => { try { kn.names = (await editorFor().presetNames(st.info.nengines)).list; } catch { kn.names = []; } render(); });
-  }
-  const names = kitNm && kitNm.dev === dev && kitNm.names && kitNm.names.length > 1 ? kitNm.names : null;
   const f = (label, input, hid) => { const q = hid ? hq("set." + hid, label) : null; return h("label", { class: q ? "f hh" : "f" }, h("span", {}, label), q, input); };
   const val = (i, lo, hi, def) => h("input", { type: "number", min: lo, max: hi, value: v.dp[i] > hi || v.dp[i] < lo ? def : v.dp[i],
     oninput: (e) => ch5(s, () => { v.dp[i] = Math.max(lo, Math.min(hi, Math.round(+e.target.value || 0))); }) });
@@ -1091,12 +1241,12 @@ function drumsCard5(s) {
     h("h2", {}, T("drums"), hq("set.drums", T("drums"))),
     h("p", { class: "note" }, T("v5DrumsNote")),
     h("div", { class: "grid" },
-      f(T("v5Kit"), names ? sel([...names.map((n, i) => [i, n || `${T("v5Kit")} ${i + 1}`]), ...(v.dkit >= names.length ? [[v.dkit, `${T("v5Kit")} ${v.dkit + 1}`]] : [])], v.dkit, (x) => { ch5(s, () => { v.dkit = x; }); render(); })
-        : h("input", { type: "number", min: 1, max: 46, value: Math.min(46, v.dkit + 1), oninput: (e) => ch5(s, () => { v.dkit = Math.max(0, Math.min(45, Math.round(+e.target.value || 1) - 1)); }), onchange: (e) => { e.target.value = Math.min(46, v.dkit + 1); } }), "kit"),
+      f(T("v5Kit"), sel(kitOpts(v.dkit), v.dkit, (x) => { ch5(s, () => { v.dkit = x; }); render(); }), "kit"),
       f(T("v5Level"), val(0, 0, 127, 104), "dlevel"),
       f(T("v5Pan"), pan, "dpan"),
       h("label", { class: "f row" }, h("input", { type: "checkbox", checked: !!v.dp[40], onchange: (e) => ch5(s, () => { v.dp[40] = e.target.checked ? 1 : 0; }) }), h("span", {}, T("v5Mute")), hq("set.dmute", T("v5Mute"))),
-      f(T("v5Groove"), sel([[0, "— " + T("v5NoGroove")], ...Array.from({ length: GROOVE_NM.length + LNP.UGR }, (_, i) => [i + 1, grooveNm(i + 1)])], row0.dg, (g) => { row0.dg = g; if (g) row0.drum = 1; touched(); render(); } ), "groove"),
+      // the unit's own list (lnp_drum_pick): OFF (drums muted), KEYS (on, no groove: played on the keys), the grooves
+      f(T("v5Groove"), sel([[0, "OFF"], [1, T("v5Keys")], ...Array.from({ length: GROOVE_NM.length + LNP.UGR }, (_, i) => [i + 2, grooveNm(i + 1)])], row0.drum ? row0.dg + 1 : 0, (g) => { row0.drum = g ? 1 : 0; row0.dg = g > 1 ? g - 1 : 0; touched(); render(); }), "groove"),
       h("span", { class: "row" }, h("button", { class: "small", title: T("tipV5GrooveEdit"), onclick: () => { tab = "grooves"; render(); } }, T("v5GrooveEdit")), hq("set.grooveedit", T("v5GrooveEdit")))));
 }
 // (0.17, Jim: "¿puedo usar el mismo set de sonidos para todas mis canciones?") song s's sounds, the places ticked, into
@@ -1184,7 +1334,7 @@ function sbEntries(f) {
   if (dev && !users && !busy) readUsers();
   const pn = pnOf(), q = (f.q || "").trim().toUpperCase(), all = [], eng = f.eng ?? "all";
   if (oU)
-    (users && users.recs ? users.recs : []).forEach((u, i) => { if (u && (eng === "all" || u.engine === eng)) all.push({ user: i, engine: u.engine, name: u.name, eng: engineLabel(st.info, u.engine) + fm6VoiceOf(u), src: uLabel(i), kind: u.kind ? USER_KINDS[u.kind - 1] : "" }); });
+    (users && users.recs ? users.recs : []).forEach((u, i) => { if (u && (eng === "all" || u.engine === eng)) all.push({ user: i, engine: u.engine, name: u.name, eng: uEngine(u) + fm6VoiceOf(u), src: uLabel(i), kind: u.kind ? USER_KINDS[u.kind - 1] : "" }); });
   if (oF)
     for (const [e, en] of choices) {
       if (eng !== "all" && eng !== e) continue;
@@ -1254,7 +1404,7 @@ function pickTake(s, k, x, dropped = false) {
   if (sed && sed.slot === s.slot && sed.k === k) { sayK("closeSoundFirst", null, "warn"); return; }
   if (pick && pick.k != null) pick = null;
   if (x.user != null) {                                // (a USER sound: its values, the song plays it by its slot)
-    const u = users.recs[x.user];
+    const u = users.recs[x.user]; if (newerU(u)) return;
     s.snd[k] = { kind: 1, engine: u.engine, preset: 0, user: x.user + 1, name: cleanName(u.name, 8), p: mapByCount(u.p, u.np, np) };
     if (old && old.kind === 1) for (const i of [0, 39]) s.snd[k].p[i] = old.p[i];   // (the level and pan the song had: kept)
     s.snd[k].p[40] = 0;                                // (P_MUTE off, as lnp_snd_user: a muted sound leaves its track silent)
@@ -1300,7 +1450,7 @@ const patL = () => (new URLSearchParams(location.search).get("pl") === "16x104" 
 const decodePats = (b) => decodePats0(b, patL()), putPat = (b, i, ev) => putPat0(b, i, ev, patL());
 const patNext = (i) => patNext0(st.pbank, i, patL()), setPatNext = (i, j) => { st.pbank = setPatNext0(st.pbank, i, j, patL()); };
 // (1.2.3, Core 8c19442) a song keeps no notes of its own: only pref. Before, the first 16 too (lnp_pat_to needs them)
-const patInSong = () => !(dev && dev.id && dev.id.version >= 567123 && dev.id.version <= 599999);
+const patInSong = () => !(dev && dev.id && dev.id.version >= 567123 && dev.id.version <= 567999);
 const patBankOk = () => !!(dev && st.pbankOn && !st.bad.has(51));
 const pLabel = (i) => "P" + String(i + 1).padStart(2, "0");
 const prefOf = (s, k) => (s.raw && k < LNP.SND ? s.raw[24 + k] : 0);
@@ -1323,7 +1473,7 @@ function patBankSave(slot, ev) {                          // the bank's slot now
   touched();
   return true;
 }
-const usesText = (slot) => patUses(slot).map((u) => `S${String(u.s.slot + 1).padStart(2, "0")} ${u.s.name || ""} · ${T("soundN", { n: u.k + 1 })}`.trim());
+const usesText = (slot) => patUses(slot).map((u) => `${SP()}${String(u.s.slot + 1).padStart(2, "0")} ${u.s.name || ""} · ${T("soundN", { n: u.k + 1 })}`.trim());
 // the grid of one pattern: c = { key, get() its events, save(ev) (false: refused), opts() for the preview, rate }
 function patGrid(c) {
   const ps = patSt.get(c.key) || { rec: false, cur: 0, step: 1, base: null, kbd: 60, msg: "", hist: [], id: null };
@@ -1547,17 +1697,33 @@ const patSummary = (ev) => { const g = PG.decode(ev); return T("patSum", { n: ev
 // (2.0, Jim 2026-12-18) a place of a v5 song keeps its pattern in the song (pl[n].pat) and plays it only with MODE PAT (the song's arp for that
 // place): the sound page of a song's place assigns both. A USER sound opened from the Sounds tab keeps no pattern.
 const v5Place = () => (is20() && ed5 && st.songs[ed5.slot] && st.songs[ed5.slot].v5 && st.songs[ed5.slot].v5.pl[ed5.n] ? { s: st.songs[ed5.slot], n: ed5.n, x: st.songs[ed5.slot].v5.pl[ed5.n] } : null);
+// (QW-31-P2) the sound page of a song's place remembers the pattern and MODE PAT the place had when it opened (first change only):
+// "Undo changes" and "Discard" put them back
+function pat5Save(song, n) {
+  if (!sed || sed.pat5) return;
+  const x = song.v5.pl[n], j = arpIx5(song, n);
+  sed.pat5 = { slot: song.slot, n, pat: x.pat, mpat: !!x.mpat, arp: j >= 0 ? song.v5.arp[j].slice() : null };
+}
+function pat5Restore() {
+  const p = sed && sed.pat5, song = p && st.songs[p.slot];
+  if (!song || !song.v5 || !song.v5.pl[p.n]) { if (sed) sed.pat5 = null; return; }
+  ch5(song, () => {
+    song.v5.pl[p.n].pat = p.pat;
+    if (p.mpat) { if (setMpat5(song, p.n, true) && p.arp) { const j = arpIx5(song, p.n); if (j >= 0) song.v5.arp[j] = p.arp.slice(); } } else setMpat5(song, p.n, false);
+  });
+  sed.pat5 = null;
+}
 function patEditor(s, k, d) {
   const v5 = v5Place();
   if (s.slot === "U" && !v5) return null;                // (a USER sound keeps no pattern: only songs do)
   if (v5) {
     const song = v5.s, n = v5.n, x = v5.x, on = !!x.mpat;
     const head5 = [h("legend", {}, T("patTitle"), hq("sed.pat", T("patTitle"))),
-      on ? h("p", { class: "note" }, T("patOn5")) : h("p", { class: "note warn" }, T("patOff5"), " ",
-        hp(h("button", { class: "small primary", onclick: () => { ch5(song, () => { setMpat5(song, n, true); }); render(); } }, T("patUse")), "sed.patUse"))];
+      on ? h("p", { class: "note" }, T("patOn5")) : h("p", { class: "note warn" }, T(x.pat ? "patOff5" : "patOff5n"), " ",
+        hp(h("button", { class: "small primary", onclick: () => { pat5Save(song, n); ch5(song, () => { setMpat5(song, n, true); }); render(); } }, T("patUse")), "sed.patUse"))];
     if (!patBankOk()) return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head5, h("p", { class: "note warn" }, T("patNoBank")));
     const bank = decodePats(st.pbank), slot = x.pat ? x.pat - 1 : -1;
-    const point = (v) => { ch5(song, () => { x.pat = v >= 0 ? v + 1 : 0; setMpat5(song, n, v >= 0); }); render(); };
+    const point = (v) => { ch5(song, () => { pat5Save(song, n); x.pat = v >= 0 ? v + 1 : 0; setMpat5(song, n, v >= 0, "v5NoArpPat"); }); render(); };
     const pick = (v) => { if (v === -2) { const f = patFree5(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } point(f); } else point(v); };
     const msg = patSt.get("sndmsg"); patSt.delete("sndmsg");
     return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head5,
@@ -1576,7 +1742,9 @@ function patEditor(s, k, d) {
   if (k >= LNP.SND) return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head, h("p", { class: "note" }, T("patRefSound")));
   const bank = decodePats(st.pbank), pref = prefOf(s, k), slot = pref ? pref - 1 : -1;
   const others = slot >= 0 ? patUses(slot).filter((u) => !(u.s === s && u.k === k)) : [];
-  const pick = (v) => { if (v === -2) { const f = patFree(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } patPoint(s, k, f); } else patPoint(s, k, v); touched(); render(); };
+  const pick = (v) => { if (v === -2) { const f = patFree(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } patPoint(s, k, f); } else patPoint(s, k, v);
+    if (v !== -1 && d.p[17] !== AM_PAT) { d.p[17] = AM_PAT; sedLive(17, AM_PAT); }      // (QW-31-P5: a pattern chosen here plays: ARP MODE goes to PAT as in 2.0)
+    touched(); render(); };
   const copy = () => { const f = patFree(); if (f < 0) { patSt.set("sndmsg", T("patBankFull")); render(); return; } st.pbank = putPat(st.pbank, f, bank[slot] || []); patPoint(s, k, f); touched(); render(); };
   const msg = patSt.get("sndmsg"); patSt.delete("sndmsg");
   return h("fieldset", { class: "pg pat" + (on ? "" : " off") }, head,
@@ -1657,15 +1825,17 @@ const selCell = (label, vals, cur, onchange) => {
 function soundEditor(s) {
   const d = sed.d, se = sed.se, busy = sed.busy;
   if (busy || !sed.desc) return h("div", { class: "sed" }, h("p", { class: "note" }, T("soundLoading")));
+  sed.waitEl = h("p", { class: "note sedwait", role: "status", hidden: !(unitBusy() && sed.fly && sed.fly.size) }, T("sedWaitSend"));
   const live = (id, v) => {                              // the latest value of a control goes to the FM-1 (as you move it)
     sed.want = sed.want || {}; sed.fly = sed.fly || new Set();
     sed.want[id] = v; (sed.edited = sed.edited || new Set()).add(id);
+    if (unitBusy() && sed.waitEl) sed.waitEl.hidden = false;   // (QW-31-S5: a Send / Read is running: these changes wait for it)
     if (sed.fly.has(id)) return;
     sed.fly.add(id);
     const x = sed;
     sq(async () => {
       try { while (x.want[id] !== undefined) { const w = x.want[id]; delete x.want[id]; await x.se.set(x.d, id, w); } }
-      finally { x.fly.delete(id); }                        // (QW-31-S3: a control whose write got no answer must not stay "in flight")
+      finally { x.fly.delete(id); if (!x.fly.size && x.waitEl) x.waitEl.hidden = true; }                        // (QW-31-S3: a control whose write got no answer must not stay "in flight")
       touched(); redrawViz(x);
       if (x.d.kind !== 1 || id < st.info.pe0 || sed !== x) return;   // an engine id: the engine may rename or hide its others
       const ids = Array.from({ length: 8 }, (_, i) => st.info.pe0 + i), nd = await x.se.describe(x.d.engine, ids, true);
@@ -1830,7 +2000,7 @@ function soundEditor(s) {
     const goEdit = () => sq(async () => { await soundClose1(); tab = "sounds"; render(); uEdit(ui); });
     return h("div", { class: "sed sedmix" },
       h("h3", {}, T("soundN", { n: sed.k + 1 }), " ", sndName(d), " ", origBadge(d)),
-      h("p", { class: "note live" }, st.lay.v === 5 ? T("v5Live") : T("soundLive", { t: sed.t + 1 })),
+      h("p", { class: "note live" }, st.lay.v === 5 ? T("v5Live") : T("soundLive", { t: sed.t + 1 })), sed.waitEl,
       h("p", { class: "note" }, T(ur ? "songOnlyUser" : "songOnlyFac", { u: ui >= 0 ? uLabel(ui) : "", name: facName(d.engine, d.preset) || d.name })),
       h("div", { class: "row" },
         ur ? hp(h("button", { class: "primary", title: T("tipSongEditUser"), onclick: goEdit }, T("songEditUser", { u: uLabel(ui) })), "sed.songEditUser")
@@ -1839,11 +2009,11 @@ function soundEditor(s) {
       h("fieldset", { class: "pg" }, h("legend", {}, T("songMix")), h("div", { class: "ctls" }, [0, 39].flatMap((id) => ctl(id) || []))),
       ((ag) => (d.p[17] === AM_PAT && ag ? arpPanel(T(ag[0]), ag[1], ctl, d, s) : patEditor(s, sed.k, d)))(groupsFor(d.kind, st.info.pe0, AT_UI && st.info.board === 1).find(([, ids]) => ids[0] === 17)),
       h("div", { class: "row" },
-        hp(h("button", { class: "small", title: T("tipRevert"), onclick: () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); }) }, T("revert")), "sed.revert"),
+        hp(h("button", { class: "small", title: T("tipRevert"), onclick: () => reload(async () => { pat5Restore(); Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); }) }, T("revert")), "sed.revert"),
         hp(h("button", { class: "small primary", title: T("tipDone"), onclick: soundClose }, T("done")), "sed.done")));
   }
   const isU = s.slot === "U", ur = isU && users && users.recs ? users.recs[s.ui] : null;
-  const revert = () => reload(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); });
+  const revert = () => reload(async () => { pat5Restore(); Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); });
   const sndHead = () => {                                // (2.0) the sound's header: crumb, the name (click to edit), chips, actions
     const cat = isU ? (ur && ur.kind ? USER_KINDS[ur.kind - 1] : "") : catOfSongSound(d);
     const fromSet = isU && !!ed5, sSong = fromSet ? st.songs[ed5.slot] : null;
@@ -1859,7 +2029,7 @@ function soundEditor(s) {
         cat ? h("span", { class: "chip cat", style: KCOL[cat] ? "border-color:" + KCOL[cat] + ";color:" + KCOL[cat] : "" }, cat) : null)),
       h("div", { class: "sedact" },
         hp(h("button", { class: "small", title: T("tipRevert"), onclick: revert }, T("revert")), "sed.revert"),
-        isU ? hp(h("button", { class: "small ghost", title: T("tipUEdDiscard"), onclick: () => sq(async () => { Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await soundClose1(); uSong = null; render(); }) }, T("uEdDiscard")), "sed.discard") : null,
+        isU ? hp(h("button", { class: "small ghost", title: T("tipUEdDiscard"), onclick: () => sq(async () => { pat5Restore(); Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await soundClose1(); uSong = null; render(); }) }, T("uEdDiscard")), "sed.discard") : null,
         hp(h("button", { class: "small primary", title: T(isU ? "tipUEdSave" : "tipDone"), onclick: soundClose }, isU ? T("uEdSave", { u: uLabel(s.ui) }) : T("done")), isU ? "sed.save" : "sed.done")));
   };
   const help = [isU ? uEdUses(s.ui) : d.kind === 1 ? T(d.user ? "origUserEd" : mixOnly() ? "origFacEd" : "origOwnEd", { u: d.user ? uLabel(d.user - 1) : "", name: facName(d.engine, d.preset) || "" }) : "",
@@ -1869,7 +2039,9 @@ function soundEditor(s) {
   const arpCells = (ids) => {
     const q = sed.desc[17];
     if (!q || !q.names.length) return ids.flatMap((i) => ctl(i) || []);
-    const mode = selCell(fullLabel(q.label.trim(), "", lang), q.names.map((n, i) => [q.min + i, n]), d.p[17], (x) => { d.p[17] = x; sedLive(17, x); if (x !== AM_PAT) patPrev.stop(); render(); });
+    const v5p = v5Place(), songPat = !!(v5p && v5p.x.mpat);   // (P4: the song's place is MODE PAT: the cell SHOWS PAT, but nothing is written to the sound)
+    const mode = selCell(fullLabel(q.label.trim(), "", lang), q.names.map((n, i) => [q.min + i, n]), songPat ? AM_PAT : d.p[17], (x) => { d.p[17] = x; sedLive(17, x); if (x !== AM_PAT) patPrev.stop(); render(); });
+    if (songPat) { mode.dataset.songPat = "1"; mode.querySelector("select").title = T("armPatSong"); mode.append(h("span", { class: "vcnote", title: T("armPatSong"), style: "display:block;font-size:10px;opacity:.8" }, T("armPatSongS"))); }
     hp(mode, "sed.id.17", { corner: true });
     return [mode, ...(d.p[17] === 0 ? [] : ids.filter((i) => i > 17).flatMap((i) => ctl(i) || []))];
   };
@@ -1906,7 +2078,7 @@ function soundEditor(s) {
     return [[scc, h("fieldset", { class: "pg" + (wells ? " vzp" : "") + (gr ? " grp" : "") + (scc ? " " + scc : "") }, gr ? gr.head : h("legend", {}, cap, pgHelp(scc, cap)),
       ...(SFIRST.has(scc) && !gr ? [ctls, wells] : [wells, ctls, nenote]))]];
   }).map(([scc, el]) => [scc, [].concat(el).filter(Boolean)]);
-  return h("div", { class: "sed" }, sndHead(),
+  return h("div", { class: "sed" }, sndHead(), sed.waitEl,
     h("div", { class: "sedgrid" }, parts.filter(([c]) => MAIN.includes(c)).flatMap(([, el]) => el)),
     h("div", { class: "sedstrip" }, parts.filter(([c]) => !MAIN.includes(c) && c !== "arppat").flatMap(([, el]) => el),
       // (2.0) the keyboard is folded in the editor too: its button ends the strip, the keys open below it
@@ -1954,7 +2126,7 @@ function partsCard(k) {
 // tracks' own channels. Kept in the remote's map: a setlist object without it (an older FM-1) shows them as set there
 function midiChannels(so) {
   const m = so.midi, ch = (from) => Array.from({ length: 16 }, (_, i) => [from + i, "CH " + (i + 1)]);
-  if (!m || !m.ok) return [h("p", { class: "note" }, T("chOnDevice"))];
+  if (!m || !m.ok) return [h("p", { class: "note" }, T(dev ? "chOnDevice" : "chNoDev"))];
   const f = (label, input, hid) => pField(label, input, hid);
   return [
     f(T("chPlay"), sel([[1, T("off")], ...ch(2)], m.play, (v) => { m.play = v; render(); }), "ped.chPlay"),
@@ -2007,20 +2179,26 @@ function fadersCard(so) {
     h("table", { class: "ped fad" }, h("thead", {}, h("tr", {}, th("fadPos", "fad.thPos"), th("fadDest", "fad.thDest"), th("fadTrack", "fad.thTrack"), th("fadArg", "fad.thArg"), h("th", {}, ""))),
       h("tbody", {}, rows)));
 }
+const partGone = new WeakMap();                          // (QW-24-5) setobj -> {2 / 3: {by: the action whose code took PART- / PART+'s, code}}
 function pedalsTab() {
   const so = st.setobj;
   const codeEditor = (i) => {
     const OFF = i >= 13 ? 0 : LNP.PED_OFF;                  // (STOP and ALL MUTE: 0 is OFF, and they take a CC only)
     const c = so.ped[i], kind = c === OFF ? "off" : c < 128 ? "cc" : "note", val = c === OFF ? 0 : c & 127;
-    const set = (k, v) => { so.ped[i] = k === "off" ? OFF : k === "cc" ? Math.max(0, Math.min(127, v)) : 0x80 + Math.max(1, Math.min(127, v)); render(); };
+    const set = (k, v) => { so.ped[i] = k === "off" ? OFF : k === "cc" ? Math.max(0, Math.min(127, v)) : 0x80 + Math.max(1, Math.min(127, v));
+      const gone = partGone.get(so) || {}; partGone.set(so, gone);
+      // (QW-24-5: a code only passed through, stepping with the arrows, is given back)
+      for (const k2 of [2, 3]) { const g = gone[k2]; if (g && g.by === i && so.ped[i] !== g.code) { delete gone[k2]; if (so.ped[k2] === LNP.PED_OFF && !so.ped.includes(g.code)) so.ped[k2] = g.code; } }
+      if (is24() && so.ped[i] !== OFF) for (const k2 of [2, 3]) if (k2 !== i && so.ped[k2] === so.ped[i]) { gone[k2] = { by: i, code: so.ped[k2] }; so.ped[k2] = LNP.PED_OFF; }   // (2.4: PART- / PART+ not shown but still answered: a code given to another action is let go there, as LEARN does)
+      render(); };
     return h("div", { class: "code" },
       h("select", { onchange: (e) => set(e.target.value, e.target.value === "note" ? 60 : 20 + i) },
         opt("off", T("off"), kind), opt("cc", "CC", kind), i < 13 ? opt("note", "NOTE", kind) : null),
       kind === "off" ? null : h("input", { type: "number", min: kind === "cc" ? 0 : 1, max: 127, value: val, onchange: (e) => set(kind, +e.target.value) }));
   };
   const dup = new Set(so.ped.filter((c, i) => c !== LNP.PED_OFF && so.ped.indexOf(c) !== i));
-  const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => is20() || i < 13);   // (a 1.x unit has 13 actions; 9 is its MUTE)
-  const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, a), pHelp("ped.act." + a, a)), h("td", {}, codeEditor(i)),
+  const acts = PED_ACTION.map((a, i) => [a, i]).filter(([, i]) => (is20() || i < 13) && !(is24() && (i === 2 || i === 3)));   // (2.4: PART- / PART+ are not listed, as on the unit; a pedal already on them still steps the banks; the map's indexes stay)   // (a 1.x unit has 13 actions; 9 is its MUTE)
+  const rows = acts.map(([a0, i]) => { const a = !is20() && i === 9 ? "MUTE" : a0; return h("tr", { class: dup.has(so.ped[i]) ? "dup" : "" }, h("td", {}, h("b", {}, is24() && PED24[a] || is21() && PED21[a] || a), pHelp("ped.act." + a, is24() && PED24[a] || is21() && PED21[a] || a)), h("td", {}, codeEditor(i)),
     h("td", { class: "h" }, dup.has(so.ped[i]) ? h("span", { class: "dupw" }, "⚠ " + T("pedDup")) : T("pedHelp")[a] || "")); });
   return [
     h("section", { class: "card" }, h("h2", {}, T("pedals"), pHelp("ped.card", T("pedals"))),
@@ -2123,6 +2301,8 @@ function velCard() {
     h("div", { class: "tablewrap dev" }, h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloEngine")), h("th", {}, T("gloVelCurve"), hv("velcurve", T("gloVelCurve"))), h("th", {}, T("gloVelMin"), hv("velmin", T("gloVelMin"))), h("th", {}, "MAX", hv("velmax", "MAX")))), h("tbody", {}, rows))),
     h("p", {}, hp(h("button", { class: dirty ? "primary" : "", disabled: !dirty, title: T("tipGloVelApply"), onclick: gloVelApply }, T("gloApply")), "dev.velApply")));
 }
+let langC = null;                                        // (js/langcard.js, made at its first use)
+const LC = () => (langC ??= langCard({ h, T, render, say, sayK, progress, dev: () => dev, smk: () => !!st.info && st.info.board === 1, run: (f) => sq(async () => { await soundClose1(); busy = true; header(); try { await f(); } finally { busy = false; progress(null); render(); } }) }));
 function deviceTab() {
   if (!dev) return [h("section", { class: "card" }, h("h2", {}, T("tabDevice")), h("p", { class: "note" }, T("gloConnect")))];
   gloLoad(false);
@@ -2146,7 +2326,7 @@ function deviceTab() {
   const remRow = (r, i) => {
     const kind = r.code === 0x80 ? "off" : r.code < 128 ? "cc" : "note", val = r.code === 0x80 ? 0 : r.code & 127;
     const put = (code, ch) => { GL.setRemote(raw, i, code, ch); touched(); render(); };
-    return h("tr", { class: clash.has(i) ? "dup" : "" }, h("td", {}, h("b", {}, r.name)),
+    return h("tr", { class: clash.has(i) ? "dup" : "" }, h("td", {}, h("b", {}, is21() ? ({ PAGES: "PRESET", LEVELS: "BANK" }[r.name] || r.name) : r.name)),   // (2.1: the two wheels are PRESET and BANK; same codes)
       h("td", {}, h("div", { class: "code" },
         h("select", { onchange: (e) => put(e.target.value === "off" ? 0x80 : e.target.value === "cc" ? GL.remoteDefault(i) & 127 : 0x80 + 60, r.ch) },
           opt("off", T("off"), kind), opt("cc", "CC", kind), opt("note", "NOTE", kind)),
@@ -2181,13 +2361,14 @@ function deviceTab() {
         bit("tap8", "TAP", ["BEAT", "8THS"], T("tipGloTap"), "tap"),
         bit("punch", "PUNCH (KNOB 4)", GL.PUNCH, T("tipGloPunch"), "punch"),
         f(T("output"), sel([[0, T("stereo")], [1, T("mono")]], so.mono, (v) => { so.mono = v; touched(); }), "", "output"),
-        smk ? bit("lr", "< >", GL.LR, "", "lr") : null,
+        smk ? bit("lr", "< >", is21() ? GL.LR.map((x) => (x === "SONGS" ? "BANKS" : x)) : GL.LR, "", "lr") : null,
         smk ? bit("mode", "MODE", GL.MODE, T("tipGloMode"), "mode") : null,
-        smk ? bit("pads", "PADS", GL.PADS, T("tipGloPads"), "pads") : null) : h("p", { class: "note" }, T("gloNoSet"))),
+        smk ? bit("pads", "PADS", is21() ? GL.PADS.map((x) => PADS21[x] || x) : GL.PADS, T("tipGloPads"), "pads") : null) : h("p", { class: "note" }, T("gloNoSet"))),
     rem ? h("section", { class: "card" }, h("h2", {}, T("gloRemTitle"), helpIcon("glo.remote", { h, T, name: "REMOTE" })), h("p", { class: "note" }, T("gloRemNote")),
       clash.size ? h("p", { class: "banner err" }, "⚠ " + T("gloRemClash")) : null,
       h("div", { class: "tablewrap dev" }, h("table", { class: "ped" }, h("thead", {}, h("tr", {}, h("th", {}, T("gloRemCtl"), hi("remctl", T("gloRemCtl"))), h("th", {}, T("gloRemSends"), hi("remmsg", T("gloRemSends"))), h("th", {}, T("gloRemCh"), hi("remch", T("gloRemCh"))), h("th", {}, ""))),
         h("tbody", {}, rem.map(remRow))))) : null,
+    is25() ? LC().view() : null,
     velCard(),
   ];
 }
@@ -2198,7 +2379,7 @@ function groovesTab() {
   const stepTip = (i, v) => T("grStepTip", { s: i + 1, v: T("grV" + v), nx: T("grV" + cycle[(cycle.indexOf(v) + 1) % 4]) });   // (what the step is and what a click does)
   const LANES0 = [0, 2, 4, 5, 3, 7];                             // a new groove: KICK SNARE HAT OPEN HAT CLAP RIM
   const cards = st.setobj.ugr.map((g, gi) => {
-    const fresh = !g.len && g.row.every((x) => !x) && g.lane.every((x) => !x);   // (shown with LANES0, kept at the first step)
+    const fresh = !g.len && g.row.every((x) => !x) && (g.lane.every((x) => !x) || g.lane[0] === 0xA7);   // (2.4: len 0 with lane[0] 0xA7 = a USER groove named by its origin, lane[1] = the factory groove: kept as it came until a step is edited; shown with LANES0, kept at the first step)
     const lane = fresh ? LANES0 : g.lane;
     const len = g.len || 16;
     const rows = [0, 1, 2, 3, 4, 5].map((r) => h("tr", {},
@@ -2224,7 +2405,7 @@ function groovesTab() {
           if (was.len || was.row.some((x) => x)) undo = { where: "groove" + gi, text: T("grooveCleared", { n: gi + 1 }), fn: () => { g.len = was.len; g.row = was.row; if (was.lane) g.lane = was.lane; } };
           render(); } }, T("clear")), pHelp("gr.clear", T("clear"))),
       undoBar("groove" + gi),
-      h("div", { class: "gr hg" }, pHelp("gr.grid", T("groove", { n: gi + 1 })), h("table", {}, h("tbody", {}, rows))));
+      h("div", { class: "gr hg" }, pHelp("gr.grid", T("grooveGrid", { n: gi + 1 })), h("table", {}, h("tbody", {}, rows))));
   });
   return [h("p", { class: "note" }, T("groovesNote")), ...cards];
 }
@@ -2279,6 +2460,7 @@ async function buildSounds(list) {
     return { f: soundFile(out, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 }), out };
 }
 function exportSounds(list, name) {
+  if (list.some(newerU)) return;
   sq(async () => {
     const { f, out } = await buildSounds(list);
     download(JSON.stringify(f, null, 1), `${fileSafe(name)}.lnpsound`, "application/json");
@@ -2490,7 +2672,16 @@ async function writeUsers(recs2, okKey, vars) {
       const part = recs2.slice(b * per, b * per + per).map((r, i) => (r === users.recs[b * per + i] ? undefined : r));
       if (part.every((r) => r === undefined)) continue;
       await unchanged(ids[b], users.raw[b]);
-      await bkWrite(dev.rq, ids[b], encodeUserBank(users.lay, part, users.raw[b]));
+      const bytes = encodeUserBank(users.lay, part, users.raw[b]);
+      const less = async (x) => {
+        if (!confirm(T("usersNewerQ", { list: x.left.join(", ") }))) { sayK("usersNewerNo", null, "warn"); return false; }
+        await bkWrite(dev.rq, ids[b], x.b); return true;
+      };
+      if (users.lay.v === 3 && newerLost(bytes, st.info.nengines)) { if (!(await less(withoutNewer(bytes, b)))) return false; continue; }
+      try { await bkWrite(dev.rq, ids[b], bytes); } catch (e) {   // (a unit gone back to a firmware of before refuses a bank with presets of the newer one, soundfile.js)
+        const x = e.key === "invalid" && users.lay.v === 3 ? withoutNewer(bytes, b) : null; if (!x || !x.left.length) throw e;
+        if (!(await less(x))) return false;
+      }
     }
     const reused = recs2.map((r, i) => (r && !users.recs[i] && uUsers(i).length ? uLabel(i) : null)).filter(Boolean);
     if (reused.length) say(T(okKey, vars) + " " + T("userReused", { list: reused.join(", ") }), "warn"); else sayK(okKey, vars, "ok");
@@ -2498,7 +2689,10 @@ async function writeUsers(recs2, okKey, vars) {
   } catch (e) { sayErr(e); return false; }
   finally { busy = false; await readUsers(); }
 }
-const recOut = (r) => ({ name: r.name, kind: 1, engine: r.engine, np: r.np, p: r.p.slice(0, r.np), seq: r.seq, cat: r.kind ? USER_KINDS[r.kind - 1] : "" });
+// (a USER sound of a newer firmware, soundfile.js: kept as it is; what needs its values is not done, and said)
+const newerU = (r) => { if (r && r.newer) sayK("uNewer", { name: r.name }, "warn"); return !!(r && r.newer); };
+const uEngine = (u) => engineLabel(st.info, u.engine) || "?";
+const recOut = (r) => ({ name: r.name, kind: 1, engine: r.engine, np: r.np, p: r.p.slice(0, r.np), seq: r.seq, cat: r.kind ? USER_KINDS[r.kind - 1] : "", ...(r.newer ? { newer: true } : {}) });
 // (QW-N4) the empty places no song still points at come first: a new sound must not change what an existing song plays
 function freeUsers(n) {
   const clean = [], used = [];
@@ -3018,7 +3212,7 @@ function sbCm() {
 }
 function uKindCell(r, i, card) {
   return users.lay.v === 3
-    ? hp(h("select", { class: "kindsel", title: T("tipUserKind"), "aria-label": T("kindF"), disabled: busy, onchange: (e) => { const recs2 = users.recs.slice(); recs2[i] = { ...r, kind: +e.target.value }; writeUsers(recs2, "userKindOk", { n: i + 1 }); } },
+    ? hp(h("select", { class: "kindsel", title: T("tipUserKind"), "aria-label": T("kindF"), disabled: busy || r.newer, onchange: (e) => { const recs2 = users.recs.slice(); recs2[i] = { ...r, kind: +e.target.value }; writeUsers(recs2, "userKindOk", { n: i + 1 }); } },
       ["----", ...USER_KINDS].map((k, j) => h("option", { value: j, selected: j === (r.kind || 0) }, card && j === 0 ? T("kindAdd") : k))), "snd.kindsel")
     : (r.kind ? USER_KINDS[r.kind - 1] : card ? T("kindAdd") : "----");
 }
@@ -3059,6 +3253,7 @@ const sbGet = (x) => async () => {
   if (x.user == null) return { engine: x.e, preset: x.p, name: x.name, p: null };
   const u = users && users.recs && users.recs[x.user];
   if (!u) { sayK("dndNoUser", { u: uLabel(x.user) }, "warn"); return null; }
+  if (newerU(u)) return null;
   return { engine: u.engine, name: u.name, p: mapByCount(u.p, u.np, st.info.pcount) };
 };
 // (0.22, Jim: "toda la edición de sonido debería estar en la librería de usuario") a USER sound edited in place: the
@@ -3068,7 +3263,7 @@ let uSong = null;
 function uEdit(i) {
   ed5 = null;                                            // (2.0: from a song's place, edit5 sets it again)
   const r = users && users.recs && users.recs[i];
-  if (!r) return;
+  if (!r || newerU(r)) return;
   if (sed) { sayK("closeSoundFirst", null, "warn"); return; }
   const np = st.info.pcount, d = { kind: 1, engine: r.engine, preset: 0, user: 0, name: r.name, p: mapByCount(r.p, r.np, np), np };
   d.p[40] = 0;                                           // (MUTE off: it plays while edited)
@@ -3274,6 +3469,11 @@ function libraryTab() {
 }
 
 // ------------------------------------------------------------ the backup tab ---
+// what a restore or a move left out of the setlist object and the drums (backup.js restore)
+const drumsSaid = (r) => [r.setTrimmed ? T(r.setTrimmed === "lang" ? "langTrimmed" : "setTrimmed") : "", r.kitsDown.length ? T("kitsDown", { list: r.kitsDown.join(", ") }) : r.kitsGone ? T("kitsGone", { n: r.kitsGone }) : "",
+  r.kitsEmpty.length ? T("kitsEmpty", { list: r.kitsEmpty.join(", ") }) : "", r.untuned && r.written.some((id) => id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + LNP.BANKS) ? T("rsTuning") : "", r.usersNewer.length ? T("usersNewer", { list: r.usersNewer.join(", ") }) : ""].filter(Boolean);
+// the same of a set file's songs, opened on this unit (store.js carried)
+const carriedSaid = () => { const c = st.carried; return !c ? "" : [c.down.length ? T("kitsDown", { list: c.down.join(", ") }) : "", c.empty.length ? T("kitsEmpty", { list: c.empty.join(", ") }) : "", c.untuned.length ? T("untunedList", { list: c.untuned.join(", ") }) : "", c.left.length ? T("ktLeft", { list: c.left.join(", ") }) : "", c.stays && c.stays.length ? T("ktStays", { list: c.stays.join(", ") }) : ""].filter(Boolean).join(" "); };
 let rs = null;                                         // the backup file picked to restore: {name, f, m, sum, pick}
 async function backupAll() {
   if (!dev || busy) return;
@@ -3305,8 +3505,9 @@ async function restoreNow() {
   const list = keys.map((k) => (k === "gSongs" && newer ? T("gSongsNotSongs") : T(k))).join("; ");
   let overQ = "";
   try { const ov = keys.includes("gSounds") ? await BK.userOver(dev.rq, rs.m) : []; if (ov.length) overQ = "\n\n" + T("userOverQ", { n: ov.length, first: ov[0], last: ov[ov.length - 1], to: unitName }); } catch (_) {}
+  try { const kr = keys.includes("gSongs") && !newer ? await BK.kitsReplaced(dev.rq, rs.m) : []; if (kr.length) overQ += "\n\n" + T("kitsReplQ", { list: kr.join(", "), to: unitName }); } catch (_) {}
   if (!confirm(T("rsConfirm", { list }) + overQ + (newer ? "\n\n" + T("rsSongsNewerQ", { fw: songFw(rs.m) }) : keys.includes("gSongs") && st.dirty ? "\n\n" + T("rsDirty") : ""))) return;
-  busy = true; header(); sayK("rsRunning", null, "warn"); progress(0);
+  busy = true; header(); sayK("rsRunning", null, "warn wait"); progress(0);
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;                                      // (a function: said again in the other language)
   try {
@@ -3318,13 +3519,14 @@ async function restoreNow() {
       const ns = r.skipped.filter((x) => x.why === "noSlot" && rs.m.get(x.id).length);
       if (ns.length) parts.push(T("rsNoSlot", { list: names(ns) }));
       if (r.failed.length) parts.push(T("rsFailed", { list: names(r.failed) }));
+      parts.push(...drumsSaid(r));
       if (r.skipped.some((x) => x.why === "songsFailed")) parts.push(T("rsSetSkipped"));
       if (r.skipped.some((x) => x.why === "songsNewer")) parts.push(T("rsSongsNewer", { fw: songFw(rs.m) }));
       if (r.skipped.some((x) => x.why === "badSongs")) parts.push(T("rsBadSongs"));
       if (r.skipped.some((x) => x.why === "settingsNewer")) parts.push(T("rsSettingsNewer"));
       return parts.join(" ");
     };
-    kind = r.failed.length ? "err" : "ok";
+    kind = r.failed.length ? "err" : drumsSaid(r).length ? "warn" : "ok";
   } catch (e) {
     console.error(e);
     const k = e.key === "playing" ? "rsPlaying" : e.key === "showMode" ? "rsShow" : e.key;   // (QA RB-3: restore's words)
@@ -3365,9 +3567,10 @@ async function moveSend() {
   const q = [T("mvConfirm", { from: mv.from, to: unitName }), T(mv.maps ? "mvMapsFrom" : "mvMapsKept", { from: mv.from, to: unitName })];
   if (lost.length) q.push(T("mvLost", { list: lost.join(", "), to: unitName }));
   try { const ov = await BK.userOver(dev.rq, plan.m); if (ov.length) q.push(T("userOverQ", { n: ov.length, first: ov[0], last: ov[ov.length - 1], to: unitName })); } catch (_) {}
+  try { const kr = await BK.kitsReplaced(dev.rq, plan.m); if (kr.length) q.push(T("kitsReplQ", { list: kr.join(", "), to: unitName })); } catch (_) {}
   if (st.dirty) q.push(T("rsDirty"));
   if (!confirm(q.join("\n\n"))) return;
-  busy = true; header(); sayK("mvSending", { to: unitName }, "warn"); progress(0);
+  busy = true; header(); sayK("mvSending", { to: unitName }, "warn wait"); progress(0);
   const names = (a) => a.map((x) => objName(x.id ?? x)).join(", ");
   let text, kind;
   try {
@@ -3375,8 +3578,9 @@ async function moveSend() {
     text = () => [T("mvOk", { to: unitName, list: names(r.written) || T("rsNothing") }),
       r.skipped.some((x) => x.why === "notHere") ? T("rsSkipped", { list: names(r.skipped.filter((x) => x.why === "notHere")) }) : "",
       r.skipped.some((x) => x.why === "noSlot") ? T("rsNoSlot", { list: names(r.skipped.filter((x) => x.why === "noSlot")) }) : "",
+      ...drumsSaid(r),
       r.failed.length ? T("rsFailed", { list: names(r.failed) }) : "", r.skipped.some((x) => x.why === "songsNewer") ? T("rsSongsNewer", { fw: songFw(plan.m) }) : "", r.skipped.some((x) => x.why === "badSongs") ? T("rsBadSongs") : "", r.skipped.some((x) => x.why === "settingsNewer") ? T("rsSettingsNewer") : "", lost.length ? T("mvLostDone", { list: lost.join(", ") }) : ""].filter(Boolean).join(" ");
-    kind = r.failed.length ? "err" : "ok";
+    kind = r.failed.length ? "err" : drumsSaid(r).length ? "warn" : "ok";
   } catch (e) {
     console.error(e);
     const k = e.key === "playing" ? "rsPlaying" : e.key === "showMode" ? "rsShow" : e.key;
@@ -3500,7 +3704,7 @@ function cmRestore() {
 const cmWhy = (e) => (/row-level security|violates/.test(e.message) ? T("cmRefused") : /duplicate key.*profiles/.test(e.message) ? T("cmNameTaken") : e.message);
 // a sound from a song or from USER, to share: its file made as Export makes it (what it uses, when the person says so)
 function shareFrom(d, from = "") {
-  if (!com.ready) return;
+  if (!com.ready || newerU(d)) return;
   sq(async () => {
     const { f, out } = await buildSounds([d]);
     cm.pending = { f, name: (d.name || engName(d) || "SOUND").trim(), engine: f.sounds[0].engine, needs: out[0].needs || [], from };
@@ -3510,8 +3714,8 @@ function shareFrom(d, from = "") {
 // what can be shared from here (Marketing: without leaving the tab): the songs' sounds and the USER sounds read
 function cmSources() {
   const out = [];
-  if (users && users.recs) users.recs.forEach((r, i) => { if (r) out.push({ g: "USER", label: `${uLabel(i)} ${r.name}`, get: () => recOut(r), from: "USER " + uLabel(i) }); });
-  st.songs.forEach((s, i) => { if (s.used) s.snd.forEach((d, k) => { if (d.kind) out.push({ g: s.name || slotLabel(i), label: sndName(d), get: () => songSoundOut(s, k), from: s.name || `S${String(i + 1).padStart(2, "0")}` }); }); });
+  if (users && users.recs) users.recs.forEach((r, i) => { if (r && !r.newer) out.push({ g: "USER", label: `${uLabel(i)} ${r.name}`, get: () => recOut(r), from: "USER " + uLabel(i) }); });
+  st.songs.forEach((s, i) => { if (s.used) s.snd.forEach((d, k) => { if (d.kind) out.push({ g: s.name || slotLabel(i), label: sndName(d), get: () => songSoundOut(s, k), from: s.name || `${SP()}${String(i + 1).padStart(2, "0")}` }); }); });
   return out;
 }
 // (0.18, Jim: USER sounds too, and several at once) every sound that can be shared, ticked in a list; "Share N" makes
@@ -3730,22 +3934,29 @@ function render() {
   const inner = (el) => [...el.querySelectorAll(".tablewrap")].map((e, i) => [`${(e.closest("section") || {}).id || ""}#${i}`, e]);
   const keep = new Map(inner(m).map(([k, e]) => [k, e.scrollTop]));
   helpClose();
+  const ka = tab === "kits" ? document.activeElement : null, kk = ka && ka.dataset.kk;   // (the kits' page drawn again by something else: the keyboard stays where it was)
+  const at = ka && ka.type === "text" ? [ka.selectionStart, ka.selectionEnd] : null;
   m.replaceChildren();
   if (tab === "set" && sed && sed.slot === "U" && uSong && ed5) m.append(...soundsTab().flat().filter((x) => x != null && x !== false));   // (RD-22: from a place of the Set: the sound's own view; back returns to the Set)
   else if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
   else if (tab === "pedals") m.append(...pedalsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "device") m.append(...deviceTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "grooves") m.append(...groovesTab().flat().filter((x) => x != null && x !== false));
+  else if (tab === "kits") m.append(...KP().view());
   else if (tab === "patterns") m.append(...patternsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "backup") m.append(...backupTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "sounds" && sed && sed.slot === "U") m.append(...soundsTab().flat().filter((x) => x != null && x !== false));   // (2.0) editing: no library panel
-  else if (tab === "sounds") m.append(...libWrap({ h, T, hp, hq, st, render, undoBar, v5on, cur: () => cur, slotLabel, info5, list5, kindOfPlace, wantNames, dropOn, dragSrc, pickTake5, dropSound5, cards: () => sndCards, kitNames: () => kitNm && kitNm.names }, soundsTab().flat().filter((x) => x != null && x !== false)));
+  else if (tab === "sounds") m.append(...libWrap({ h, T, hp, hq, st, render, undoBar, v5on, cur: () => cur, slotLabel, info5, list5, kindOfPlace, wantNames, dropOn, dragSrc, pickTake5, dropSound5, cards: () => sndCards, kitName: drumKitNm }, soundsTab().flat().filter((x) => x != null && x !== false)));
   else if (tab === "users") m.append(...libraryTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "community") m.append(...communityTab().flat().filter((x) => x != null && x !== false));
   else m.append(helpTab());
   markCards(m);
   sedBar();
   for (const [k, e] of inner(m)) if (keep.get(k)) e.scrollTop = keep.get(k);
+  if (kk) {
+    const e = m.querySelector(`[data-kk="${kk}"]`); if (e) e.focus({ preventScroll: true });
+    if (e && ka.type === "text" && ka.dataset.k === e.dataset.k) { e.value = ka.value; e.setSelectionRange(...at); }   // (a name half typed: its letters and the cursor stay)
+  }
   window.scrollTo(0, y);
   hearInView();
 }
@@ -3760,8 +3971,8 @@ $("bSave").onclick = saveFile;
 $("fOpen").onchange = (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; };
 $("sNames").onchange = (e) => { names = e.target.value === "banks" ? "banks" : "songs"; localStorage.setItem("lnp-ed-names", names); namesWrite(); if (said) said(); render(); };
 $("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.setItem("lnp-ed-lang", lang); if (said) said(); render(); };
-$("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { if (undo && undo.where === "drop") undo = null; tab = t; render(); } };
-window.addEventListener("beforeunload", (e) => { if (dev && st.dirty) { e.preventDefault(); e.returnValue = T("unsaved"); } });
+$("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { if (undo && undo.where === "drop") undo = null; tab = t; render(); if (t === "device" && langC && !busy) langC.again(); } };
+window.addEventListener("beforeunload", (e) => { if (dev && (st.dirty || langC && langC.busy())) { e.preventDefault(); e.returnValue = T("unsaved"); } });
 if (new URLSearchParams(location.search).has("demo")) connect("demo");
 if (com.takeHash(location.hash)) { history.replaceState(null, "", location.pathname + location.search); tab = "community"; }   // (back from Google)
 if (cmRestore()) tab = "community";                          // (the sound picked before signing in)

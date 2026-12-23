@@ -7,7 +7,7 @@
 //   helpIcon("glo.click", { h, T, name: "CLICK" })  -> the button, or null when the words have no text "help.glo.click"
 // (so a tab is covered a piece at a time). The words are STR "help.<id>" in i18n.js / i18n-device.js, EN and ES, with a
 // "help.<id>$20" variant for a 2.0 unit when the 1.x wording differs (T does that).
-let pop = null, cur = null, pinned = false, tOpen = 0, tClose = 0, lastDown = 0, downBtn = null, wired = false;
+let passAt = 0, pop = null, cur = null, pinned = false, tOpen = 0, tClose = 0, lastDown = 0, downBtn = null, wired = false;
 
 function popover() {
   if (pop) return pop;
@@ -70,9 +70,15 @@ function wire() {
     e.stopPropagation();
   }, true);
   document.addEventListener("pointerdown", (e) => {
+    // (QW-31-H11) the text of a cell's "?" lies over the cells below it: a touch on it that lands on another "?" opens that one's text
+    if (cur && pinned && cur.anchor && e.target.closest && e.target.closest("#lnp-help")) {
+      const under = document.elementsFromPoint(e.clientX, e.clientY).find((n) => n.classList && n.classList.contains("hlp") && !n.closest("#lnp-help"));
+      if (under && under !== cur.btn) { e.preventDefault(); e.stopPropagation(); under.click(); passAt = Date.now(); return; }
+    }
     lastDown = e.timeStamp; downBtn = e.target.closest ? e.target.closest(".hlp") : null;
     if (cur && !e.target.closest("#lnp-help") && !(e.target.closest && e.target.closest(".hlp") === cur.btn)) close();
   }, true);
+  document.addEventListener("click", (e) => { if (passAt && Date.now() - passAt < 700) { e.preventDefault(); e.stopPropagation(); } passAt = 0; }, true);   // (the tap's own click, after the text moved)
   const again = () => { if (cur) place(); };
   window.addEventListener("resize", again);
   window.addEventListener("scroll", again, true);

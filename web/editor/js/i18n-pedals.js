@@ -111,7 +111,7 @@ export const PED_STR = {
     "help.bk.pick.gSongs": "The songs and the setlist, with the grooves, pedal map, MIDI channels, remote map and the pattern bank.",
     "help.bk.pick.gSounds": "Your USER sounds, the FM6 voice bank, the SYN kits and the LIBRARY favourites.",
     "help.bk.pick.gSamples": "The samples in USR1-USR3. The slowest group: it can take minutes.",
-    "help.bk.pick.gGlobal": "The unit's own settings, such as the panel calibration. Off by default: the calibration belongs to each unit, so leave it off when moving to another one.",
+    "help.bk.pick.gGlobal": "The unit's own settings, such as the panel calibration. A backup made on a 2.3 unit has it ticked, and the panel calibration stays the unit's. Older backups come unticked: their calibration belongs to each unit, so leave it off when moving to another one.",
     "help.bk.restore": "Writes the ticked groups to the connected unit now (after a confirmation), replacing what it has, empty slots included. It cannot be undone: back up first if in doubt. Music stopped, not in SHOW. It does not wait for Send.",
     // ---- other words (column heads, titles that say more than the name)
     patThPat: "Pattern", patThContent: "Content", patThUsed: "Played by", patThActs: "Actions",
@@ -225,7 +225,7 @@ export const PED_STR = {
     "help.bk.pick.gSongs": "Las canciones y el setlist, con los grooves, la pedalera, los canales MIDI, el mapa del remoto y el banco de patrones.",
     "help.bk.pick.gSounds": "Tus sonidos USER, el banco de voces FM6, los kits SYN y los favoritos de LIBRARY.",
     "help.bk.pick.gSamples": "Los samples de USR1-USR3. El grupo más lento: puede tardar minutos.",
-    "help.bk.pick.gGlobal": "Los ajustes propios del equipo, como la calibración del panel. Viene sin marcar: la calibración es de cada equipo, así que déjalo sin marcar al pasar a otro.",
+    "help.bk.pick.gGlobal": "Los ajustes propios del equipo, como la calibración del panel. Un respaldo hecho en un equipo 2.3 lo trae marcado y la calibración del panel se queda en el equipo. Los respaldos anteriores vienen sin marcar: su calibración es de cada equipo, así que déjalo sin marcar al pasar a otro.",
     "help.bk.restore": "Escribe ahora en el equipo conectado los grupos marcados (después de una confirmación) y reemplaza lo que tiene, incluidos los espacios vacíos. No se puede deshacer: ante la duda, respalda antes. Música detenida y fuera de SHOW. No espera a Enviar.",
     // ---- otras palabras
     patThPat: "Patrón", patThContent: "Contenido", patThUsed: "Lo tocan", patThActs: "Acciones",

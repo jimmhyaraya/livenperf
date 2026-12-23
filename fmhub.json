@@ -1,5 +1,5 @@
 {
-  "what": "Live-performance firmware: a setlist of songs with 16 sounds each, a Show mode where nothing is saved, PUNCH, DROP and LATCH, song changes on the bar, tap tempo, MIDI pedal and remote. 23 sound engines with velocity tuned per engine, and DX7 voices from any library.",
+  "what": "Sound first: your keyboard, ready for the stage. 23 engines, with every sound and control carefully tested to keep glitches out of your show. Tap tempo that finds the band's 1, riffs and arps from one key, changes on the bar, PUNCH, DROP, LATCH and a SHOW mode.",
   "author": "Jimmhy Araya",
   "kinds": [
     "synth"
@@ -15,9 +15,10 @@
   "image": "docs/home/fmhub.png",
   "color": "#FFB54A",
   "sounds": "licensed: built-in samples CC0 (VCSL, VSCO-2 CE, Sonic Pi), the SLICE break included; the optional hip-hop pack from SLOOP is CC0 (VSCO-2 CE, VCSL, Sonic Pi) plus Greg Sullivan's Wurlitzer EP200 samples, CC BY 3.0, credited; the FM6 example bank is LIVEnPERF's own voices (GPL-3.0)",
-  "verify": "hub-a8eafb52",
+  "verify": "hub-fc7f4672",
   "smk37": {
-    "what": "The same firmware on the SMK-37 Pro and Elite: 16 pads in four modes (sounds, songs and tracks, stage gestures, play), pressure, two banks of assignable faders, key velocity per engine, and a footswitch for the next song.",
+    "what": "Sound first: your SMK-37, ready for the stage. 23 carefully tested engines, tap tempo that finds the band's 1, riffs and arps from one key, changes on the bar, 16 pressure pads in five modes, assignable faders and a footswitch.",
+    "image": "docs/home/fmhub.png",
     "install": "https://livenperf.jimmhy.band/install/",
     "guide": "https://livenperf.jimmhy.band/"
   }

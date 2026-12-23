@@ -14,7 +14,10 @@ const IS_OTA = (id) => /^ota-/i.test(id.model);
 // the update loader of SLOOP / Felucca packages ("ota-FM-1_9XX"). A device left in the update mode of another
 // firmware (the stock updater's loader) is never written: its loader may lay the image out differently.
 // LIVEnPERF (DevOps 2026-12-08): the SMK-37 Pro and Elite packages' loaders too.
-export const OUR_LOADER = (id) => /^ota-(FM-1|SMK-37 (Pro|Elite))_9\d\d$/i.test(id.text);
+// (LIVEnPERF 2.3.2, The Firmware Hub) an FM-1 release's loader is "ota-" + its identity, ota-FM-1_567XYZ; up to 2.3.1
+// ota-FM-1_900, as Felucca's: both are ours (a unit on 2.3.1 updating starts its new package's loader)
+const OUR_APP = /^(FM-1|SMK-37 (Pro|Elite))_(9\d\d|56[78]\d{3})$/i;     // (SLOOP, LIVEnPERF, its Yei Edition)
+export const OUR_LOADER = (id) => /^ota-(FM-1|SMK-37 (Pro|Elite))_(9\d\d|567\d{3})$/i.test(id.text);
 // the MIDI ports the installer may probe (never other gear): the FM-1 under SLOOP / Felucca ("Felucca"), under
 // CLIPPER ("Clipper", its sister firmware), under a firmware named after itself ("SLOOP"), the update loaders, and
 // the names Windows / macOS give the stock firmware
@@ -271,6 +274,12 @@ export class Updater {
   async resume(image, onStep, opts = {}) {
     const ota = await this.find(IS_OTA, true);
     if (!ota) return false;
+    // (LIVEnPERF 2.5, DevOps) one of ours waits: finished with ours, never with the official firmware, that covers the place
+    // of the loaded language. By any loader of ours, not by its version: an SMK-37's says _900 in every one
+    if (OUR_LOADER(ota.id) && opts.product && !OUR_APP.test(opts.product)) {
+      ota.link.close();
+      throw fail("finish", `the device is in LIVEnPERF's update mode (${ota.id.text}): finish that update with LIVEnPERF first; nothing was written`, ota.id.text);
+    }
     // (Auditor 3 M2) opts.model: the model of this package; the loader of another one is not written (OUR_LOADER takes the SMK-37's too)
     if (!opts.product && opts.model && ota.id.text.replace(/^ota-/i, "").split("_")[0].toLowerCase() !== opts.model.toLowerCase()) {
       ota.link.close();

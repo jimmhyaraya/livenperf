@@ -6,15 +6,16 @@
 <title>LIVEnPERF Editor</title>
 <!-- SPDX-License-Identifier: GPL-3.0-only. LIVEnPERF's web editor: web/editor (published as docs/editor). -->
 <link rel="icon" href="pick.svg">
-<link rel="stylesheet" href="css/editor.css?v=0d2b63b9">
-<link rel="stylesheet" href="css/viz2.css?v=0d2b63b9">
-<link rel="stylesheet" href="css/theme2.css?v=0d2b63b9">
-<link rel="stylesheet" href="css/sound2.css?v=0d2b63b9">
-<link rel="stylesheet" href="css/help.css?v=0d2b63b9">
+<link rel="stylesheet" href="css/editor.css?v=73ebb439">
+<link rel="stylesheet" href="css/viz2.css?v=73ebb439">
+<link rel="stylesheet" href="css/theme2.css?v=73ebb439">
+<link rel="stylesheet" href="css/sound2.css?v=73ebb439">
+<link rel="stylesheet" href="css/help.css?v=73ebb439">
+<link rel="stylesheet" href="css/kits.css?v=73ebb439">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img src="pick.svg" alt="" width="22" height="22"><b data-t="title"></b><span class="ver">v0.31.4 · build 0d2b63b9</span></div>
+  <div class="brand"><img src="pick.svg" alt="" width="22" height="22"><b data-t="title"></b><span class="ver">v0.37.19 · build 73ebb439</span></div>
   <div class="conn">
     <span id="status" class="pill" data-t="notConnected"></span>
     <button id="bUsb" data-t="connect"></button>
@@ -27,7 +28,7 @@
     <button id="bSend" class="primary" data-t="send" disabled></button>
     <button id="bSave" class="ghost" data-t="saveFile"></button>
     <label class="btn ghost"><span data-t="openFile"></span><input id="fOpen" type="file" accept=".json,application/json" hidden></label>
-    <select id="sNames" class="small" aria-label="Songs or banks"><option value="songs" data-t="namesSongs"></option><option value="banks" data-t="namesBanks"></option></select>
+    <select id="sNames" class="small" hidden aria-label="Songs or banks"><option value="songs" data-t="namesSongs"></option><option value="banks" data-t="namesBanks"></option></select>
     <button id="bLang" class="ghost small" data-tip="tipLang"></button>
   </div>
 </header>
@@ -41,6 +42,7 @@
   <button data-tab="pedals" data-t="tabPedals" data-tip="tipTabPedals"></button>
   <button data-tab="device" data-t="tabDevice" data-tip="tipTabDevice"></button>
   <button data-tab="grooves" data-t="tabGrooves" data-tip="tipTabGrooves"></button>
+  <button data-tab="kits" data-t="tabKits" data-tip="tipTabKits"></button>
   <button data-tab="patterns" data-t="tabPatterns" data-tip="tipTabPatterns"></button>
   <button data-tab="users" data-t="tabUsers" data-tip="tipTabUsers"></button>
   <button data-tab="backup" data-t="tabBackup" data-tip="tipTabBackup"></button>
@@ -49,6 +51,6 @@
 </nav>
 <main id="main"></main>
 <footer class="foot">LIVEnPERF · GPL-3.0 · <a href="../manual/">Manual</a> · <a href="../emu/">Emulator</a></footer>
-<script type="module" src="js/app.js?v=0d2b63b9"></script>
+<script type="module" src="js/app.js?v=73ebb439"></script>
 </body>
 </html>

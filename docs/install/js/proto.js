@@ -131,7 +131,7 @@ export const parse = {
     const r = new Reader(a);
     const o = { version: r.s(), nengines: r.b(), pcount: r.b(), gcount: r.b(), nstep: r.b(), pe0: r.b() };
     o.engines = Array.from({ length: o.nengines }, () => r.s());
-    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer", "board"]) o[k] = r.more ? r.b() : 0;   // (board: 0 FM-1, 1 SMK-37, 2 VIBE)
+    for (const k of ["ntrk", "proto", "lnp", "songVer", "setVer", "board", "rel"]) o[k] = r.more ? r.b() : 0;   // (board: 0 FM-1, 1 SMK-37, 2 VIBE; rel: the release, major*10+minor, 21 = 2.1; 0 = 2.0.x or older)
     return o;
   },
   [CMD.BK_LIST](a) {
@@ -271,9 +271,34 @@ export async function bkWrite(rq, id, d, progress = () => {}) {
   try { return await bkWrite1(rq, id, d, progress); }
   catch (e) { if (e.key !== "restart") throw e; return bkWrite1(rq, id, d, progress); }
 }
+// the setlist (object 40) on a unit older than 2.4: it takes rmt[54] up to 7 and refuses the whole object above that (STOP on
+// NOTE 64..127, KNOBS ABS, SAVING MANUAL). Refused so, it is written again without them. -> the bytes the unit has now
+// what was left out of it: "lang" (only 2.5's language, on a 2.4), true (2.4's options, on an older unit)
+export const setLeftOut = (d, on) => (d === on ? false : (d[3826] & 63) === on[3826] ? "lang" : true);
+export async function bkWriteSet(rq, d, progress = () => {}) {
+  try { await bkWrite(rq, 40, d, progress); return d; }
+  catch (e) {
+    if (e.key !== "invalid") throw e;
+    let s = d;
+    if (d.length > 3826 && d[3826] & 64) {              // (2.5: bit 6, the language; a 2.4 takes up to 63)
+      s = Uint8Array.from(d); s[3826] &= 63;
+      try { await bkWrite(rq, 40, s); return s; } catch (e2) { if (e2.key !== "invalid") throw e2; }
+    }
+    s = setForOld(s);
+    if (!s) throw e;
+    await bkWrite(rq, 40, s);
+    return s;
+  }
+}
+const SET_RMT54 = 3772 + 54;                             // (format.js LNP.SETOBJ.rmt + 54)
+export function setForOld(d) {
+  if (d.length <= SET_RMT54 || d[SET_RMT54] < 8 || d[SET_RMT54] > 63) return null;
+  const s = Uint8Array.from(d); s[SET_RMT54] &= 7;
+  return s;
+}
 async function bkWrite1(rq, id, d, progress) {
   let r = parse[CMD.BK_PUT](await rq(req.bkBegin(id, d.length, crc32(d)), { timeout: 1500, retries: 1 }));
-  if (r.rc) throw new DeviceError(r.rc === 3 ? "playing" : r.rc === 6 ? "showMode" : r.rc === 5 ? "firmwareOld" : "write", `begin ${id} rc ${r.rc}`);
+  if (r.rc) throw new DeviceError(r.rc === 3 ? "playing" : r.rc === 6 ? "showMode" : r.rc === 5 || (r.rc === 1 && id > 11) ? "objectUnknown" : "write", `begin ${id} rc ${r.rc}`);
   for (let off = 0; off < d.length; off += 256) {
     r = parse[CMD.BK_PUT](await rq(req.bkData(id, off, d.subarray(off, off + 256)), { timeout: 1500, retries: 1 }));
     if (r.rc) throw new DeviceError(r.rc === 5 ? "restart" : "write", `data ${id}+${off} rc ${r.rc}`);
