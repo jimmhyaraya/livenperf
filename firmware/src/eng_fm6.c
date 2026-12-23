@@ -237,7 +237,8 @@ static const param_desc_t *fm6_cdesc(const track_t *t, uint32_t id)
     return id >= P_ATK && id <= P_REL ? &D[id - P_ATK] : id == P_LD_SHP ? &D[4] :
            id == P_ED_FLT || id == P_ED_SHP || id == P_ESYNC ? &D[5] : 0;
 }
-static const param_desc_t FM6_X[NPX] = {
+enum { FM6_NX = 15 };                 /* how many P_X it has */
+static const param_desc_t FM6_X[FM6_NX] = {
     [0] = {"OP", F_INT, 1, 6, 1, 0, 0},
     [1] = {"ON/OFF", F_ONOFF, 0, 1, 1, 0, 0},
     [12] = {"OFF", F_INT, 0, 63, 0, 0, 0},
@@ -261,14 +262,14 @@ static const preset_t FM6_PRESETS[] = {
     {"DRAWBARS", {32, 0, 0, 0, 0, 0, 0, 6}, FE, 0, 0, FX(10, 40, 0, 5)},
     {"NYLON PICK", {5, 0, 0, 0, 0, 0, 0, 7}, FE, 0, 0, FX(0, 20, 12, 5)},
     {"CRYSTAL EP", {5, 2, 0, 0, 0, 0, 0, 35}, FE, 0, 0, FX(0, 45, 0, 0)},
-    {"SLAP BASS", {3, 4, 0, 0, 0, 0, 0, 36}, FE, 0, 0, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
+    {"FM SLAP", {3, 4, 0, 0, 0, 0, 0, 36}, FE, 0, 0, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
     {"FRETLESS", {5, 0, 0, 0, 0, 0, 0, 37}, FE, 0, 1, FX(0, 0, 0, 0),
      XP(P_TRANS + 1, -12, P_GLIDE + 1, 40, P_LD_SHP + 1, 4, P_LFADE + 1, 84)},
-    {"VIBES", {5, 0, 0, 0, 0, 0, 0, 38}, FE, 0, 0, FX(0, 0, 0, 8), XP(P_LD_AMP + 1, 36, P_LRATE + 1, 88)},
+    {"FM VIBES", {5, 0, 0, 0, 0, 0, 0, 38}, FE, 0, 0, FX(0, 0, 0, 8), XP(P_LD_AMP + 1, 36, P_LRATE + 1, 88)},
     {"STEEL DRUM", {5, 2, 0, 0, 0, 0, 0, 39}, FE, 0, 0, FX(0, 20, 0, 8)},
     {"FLUTE", {5, 7, 0, 0, 0, 0, 0, 40}, FE, 0, 0, FX(0, 0, 0, 8), XP(P_LD_SHP + 1, 4, P_LRATE + 1, 88, P_LFADE + 1, 90)},
-    {"HARMONICA", {5, 6, 0, 0, 0, 0, 0, 41}, FE, 0, 0, FX(0, 0, 0, 6), XP(P_LD_SHP + 1, 5, P_LRATE + 1, 90, P_LFADE + 1, 82)},
-    {"CHOIR AAH", {5, 5, 0, 0, 0, 0, 10, 42}, FE, 0, 0, FX(0, 60, 0, 10),
+    {"FM HARP", {5, 6, 0, 0, 0, 0, 0, 41}, FE, 0, 0, FX(0, 0, 0, 6), XP(P_LD_SHP + 1, 5, P_LRATE + 1, 90, P_LFADE + 1, 82)},
+    {"FM CHOIR", {5, 5, 0, 0, 0, 0, 10, 42}, FE, 0, 0, FX(0, 60, 0, 10),
      XP(P_LD_SHP + 1, 4, P_LRATE + 1, 88, P_LFADE + 1, 86)},
 };
 #undef FE
@@ -288,5 +289,5 @@ static const engine_t ENG_FM6 = {
     FM6_PRESETS, NELEM(FM6_PRESETS), -1, fm6_note_on, fm6_render,
     0x4E99, {P_E2, P_E3, P_E4, P_E7}, FM6_POLY, 0, fm6_desc, fm6_block,
     .ownenv = 1, .done = fm6_done,
-    .xedit = FM6_X, .from25 = fm6_from25, .xtitle = {"OPS"}, .cdesc = fm6_cdesc, .xat = FM6_XAT,
+    .xedit = FM6_X, .xn = FM6_NX, .from25 = fm6_from25, .xtitle = {"OPS"}, .cdesc = fm6_cdesc, .xat = FM6_XAT,
 };

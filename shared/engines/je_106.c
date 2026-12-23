@@ -98,17 +98,17 @@ static void juno_env_step(const track_t *t, voice_t *v)
     uint32_t e = (uint32_t)v->env >> 10, sus = (uint32_t)clamp(t->p[P_SUS], 0, 127) << 7;
     switch (v->stage) {
     case 1:
-        e += JENV_ATK[t->p[P_ATK] & 127];
+        e += jenv_atk(t->p[P_ATK] & 127);
         if (e >= 0x3FFFu) {
             e = 0x3FFFu;
             v->stage = 2;
         }
         break;
     case 2:
-        e = e > sus ? sus + juno_mul(e - sus, JENV_DR[t->p[P_DEC] & 127]) : sus;
+        e = e > sus ? sus + juno_mul(e - sus, jenv_dr(t->p[P_DEC] & 127)) : sus;
         break;
     case 3:
-        e = juno_mul(e, JENV_DR[t->p[P_REL] & 127]);
+        e = juno_mul(e, jenv_dr(t->p[P_REL] & 127));
         if (!e) {
             v->stage = 0;
             v->active = 0;
@@ -167,11 +167,11 @@ static void juno_lfo_rest(track_t *t)
     j->hold = j->ramp = 0;
 }
 /* RATE's step of the loop: a quarter of a cycle takes a whole number of loops */
-static uint32_t juno_lfo_inc(const track_t *t) { return (1u << 30) / JLFO_PASS[t->p[P_LRATE] & 127]; }
+static uint32_t juno_lfo_inc(const track_t *t) { return (1u << 30) / jlfo_pass(t->p[P_LRATE] & 127); }
 static void juno_lfo_fade(track_t *t)
 {
     juno_loop_t *j = JLOOP(t);
-    uint32_t d = (uint32_t)t->p[P_LFADE] & 127u, a = JENV_ATK[d];
+    uint32_t d = (uint32_t)t->p[P_LFADE] & 127u, a = jenv_atk(d);
     if (!j->tick)
         return;
     if (a < 0x3FFFu && j->hold < 0x4000u) {
@@ -241,6 +241,9 @@ static inline int64_t juno_div24(uint32_t n, uint32_t d)
 #define JSTAGE(x, st, y, d) do { int32_t vv_ = (int32_t)(((int64_t)((x) - (st)) * g1 + (int64_t)(d)) >> 24); \
                                  (y) = vv_ + (st); (st) = (y) + vv_; } while (0)
 
+/* osc_saw, its band-limited edge asked for only there (one comparison, not two) */
+#define JSAW(ph, inc) ((ph) + (inc) > 2u * (inc) ? (int32_t)((ph) >> 16) - 32768 : osc_saw(ph, inc))
+
 /* the filter's levels: the KR-106's units (an oscillator's saw peaks at 0.6) in Q18 (the states' resolution: at a
  * low cutoff a one-pole's rounding noise grows as 1 / sqrt(g); Q15 left the passband ~50 dB over it) */
 #define JKR_IN 4915                 /* our oscillator units (a saw's peak 32768) to the KR's, x 0.6, Q13 (>> 10: Q18) */
@@ -292,8 +295,9 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
 
     /* the block's coefficients, as the KR-106's UpdateCoeffs: g = tan(pi fc / FS) x the peak-pull compensation */
     cut = clamp(cut, -20480, (127 << 8) - 1);
-    ci = (uint32_t)(cut + 20480) >> 8;                 /* JUNO_GQ20: tan(pi fc / FS), Q20 */
-    gq = JUNO_GQ20[ci] + ((((int64_t)JUNO_GQ20[ci + 1] - JUNO_GQ20[ci]) * ((cut + 20480) & 255)) >> 8);
+    ci = (uint32_t)(cut + 20480) >> 8;                 /* tan(pi fc / FS), Q20 */
+    gq = juno_gq(ci);
+    gq += (((int64_t)juno_gq(ci + 1u) - gq) * ((cut + 20480) & 255)) >> 8;
 #ifdef JUNO_TEST_K
     k = juno_test_k >= 0 ? juno_test_k : (JUNO_KT(t))[res];
 #else
@@ -330,12 +334,16 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     for (i = 0; i < n; i++) {
         int32_t x = 0, S, d, o, u, y0, y1, y2, y3, y;
         uint32_t dth;
-        if (on_saw)
-            x += osc_saw(ph0, inc);
-        if (on_pls)
-            x += (osc_pulse(ph0, inc, pw) * 53084) >> 15;  /* +3.4 dB over the saw, as the 106 */
+        if (on_saw || on_pls) {
+            int32_t a = JSAW(ph0, inc);
+            if (on_saw)
+                x = a;
+            if (on_pls)                                    /* (osc_pulse, its first saw this one) */
+                x += (((a - JSAW(ph0 + pw, inc)) >> 1) * 53084) >> 15;   /* +3.4 dB over the saw, as the 106 */
+        }
         if (sub)
-            x += (osc_pulse(ph1, inc2, 0x80000000u) * sub) >> 13;
+            x += ((ph1 + inc2) & 0x7FFFFFFFu) > inc ? (ph1 >> 31 ? 2 * sub : -2 * sub)   /* (away from its edges: flat) */
+                                                    : (osc_pulse(ph1, inc2, 0x80000000u) * sub) >> 13;
         {
             uint32_t r = noise32(&nst);
             dth = r;
@@ -346,7 +354,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
         }
         ph0 += inc;
         ph1 += inc2;
-        x = (clamp(x, -400000, 400000) * JKR_IN) >> 10;   /* the KR's units, Q18 */
+        x = (x * JKR_IN) >> 10;   /* the KR's units, Q18 (|x| < 270000: fits) */
         x += (((int32_t)(dth >> 16) - 32768) * nl) >> 15;   /* the filter's noise (nl) */
         /* the cascade's output with no input (the zero-delay predictor), with the last stage's (1 - g1) */
         S = s3 + (int32_t)((g1 * (s2 + (int32_t)((g1 * (s1 + (int32_t)((g1 * s0) >> 24))) >> 24))) >> 24);
@@ -388,6 +396,7 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     *nfp = nf;
 }
 #undef JSTAGE
+#undef JSAW
 
 /* VCA (JUNO_VCA: 0 ENV, 1 GATE): in GATE the level follows the key, the
  * VCF keeps the ADSR (as the 106) */

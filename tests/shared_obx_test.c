@@ -123,7 +123,7 @@ int main(int argc, char **argv)
         }
     for (drv_s = 77u, n = 0; n < 400u; n++) {                /* .. and at random, keys and all */
         if (!(n % 20u))
-            obx_load((uint32_t)drv_r(0, 15));
+            obx_load((uint32_t)drv_r(0, ENG_OBX.npresets - 1));
         drv_vals(t->p, n % 3u != 0u);
         t->p[P_VOICE] = (int16_t)drv_r(0, 3), t->p[P_REL] = (int16_t)drv_r(0, 90), t->p[P_ATK] = (int16_t)drv_r(0, 60);
         k = (uint32_t)drv_r(12, 115);
@@ -139,7 +139,7 @@ int main(int argc, char **argv)
 
     en.e = ENGI_OBX;                                         /* no click (lnp_ramp_test.c's measure) */
     for (n = 0; n < 4u; n++) {
-        static const char *const PN[4] = {"INIT", "BREEZE PAD", "OPEN SWEEP", "BIG BASS"};
+        static const char *const PN[4] = {"INIT", "WIND PAD", "OPEN SWEEP", "SPLIT BASS"};
         for (i = 0; i < ENG_OBX.npresets; i++)
             if (str_eq(ENG_OBX.presets[i].name, PN[n]))
                 en.pi = i;
@@ -222,9 +222,9 @@ int main(int argc, char **argv)
         up_crec_t c;
         int16_t v[P_NALL], w[P_NALL];
         for (bad = 0, n = 0; n < 200u; n++) {
-            obx_load(n % 16u);
+            obx_load(n % ENG_OBX.npresets);
             drv_s = 99u + n * 31u;
-            if (n >= 16u)
+            if (n >= ENG_OBX.npresets)
                 drv_vals(t->p, 0);
             memcpy(v, t->p, sizeof v);
             up_pack(&c, ENGI_OBX, "X", v, 0);

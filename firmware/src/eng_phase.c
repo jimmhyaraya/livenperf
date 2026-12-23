@@ -46,48 +46,49 @@ static const preset_t PHASE_PRESETS[] = {
     /* name, {WAVE, WAVE2, DCW, ENV, DTN, LINE, SUB, FOLD}, {A D S R}, fenv, mono; the rest: PHASE_X, in this order */
     {"PD BASS", {5, 0, 14, 110, 0, 0, 40, 0}, {0, 94, 80, 26}, 0, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 36, P_TRANS + 1, -24)},
     {"SOFT KEYS", {0, 0, 16, 84, 2, 0, 0, 0}, {0, 106, 0, 60}, 0, 0, FX(0, 30, 0, 5)},
-    {"PD STRING", {0, 0, 106, 14, 14, 0, 0, 0}, {58, 100, 120, 78}, 0, 0, FX(0, 50, 0, 10), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 89, P_LFADE + 1, 96)},
+    {"PD STRING", {0, 0, 115, 12, 12, 0, 0, 0}, {36, 100, 120, 80}, 0, 0, FX(0, 50, 0, 10), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 87)},
     {"RESO PLUCK", {5, 0, 10, 117, 3, 0, 0, 0}, {0, 88, 0, 60}, 0, 0, FX(0, 0, 0, 5)},
-    {"PD BRASS", {0, 0, 0, 122, 6, 0, 0, 0}, {30, 96, 118, 50}, 0, 0, FX(0, 10, 0, 5), XP(P_LD_PIT + 1, 1, P_LRATE + 1, 90, P_LFADE + 1, 98)},
+    {"PD BRASS", {0, 0, 49, 78, 12, 0, 0, 0}, {38, 96, 118, 72}, 0, 0, FX(0, 10, 0, 5)},
     {"PD LEAD", {4, 0, 96, 26, 8, 0, 0, 0}, {4, 90, 115, 40}, 0, 1, FX(0, 10, 0, 5), XP(P_GLIDE + 1, 58, P_LD_PIT + 1, 1, P_LRATE + 1, 92, P_LFADE + 1, 96)},
     {"PD PAD", {0, 4, 70, 20, 9, 0, 0, 0}, {64, 100, 118, 86}, 0, 0, FX(0, 50, 0, 12)},
     {"PD RESO", {6, 0, 12, 90, 0, 0, 0, 0}, {0, 84, 60, 44}, 0, 0, FX(0, 10, 0, 5)},
     {"FOLD BASS", {0, 0, 0, 40, 0, 0, 40, 50}, {0, 80, 80, 46}, 0, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
     {"FOLD LEAD", {0, 0, 50, 52, 6, 0, 0, 80}, {2, 70, 110, 46}, 0, 1, FX(0, 10, 0, 5), XP(P_GLIDE + 1, 58)},
     {"INIT", {0, 0, 60, 64, 0, 0, 0, 0}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
-    /* 2.6: five of the J Edition's (its INIT is eng_init_pi's, by name) */
-    {"GLASS BELL", {0, 0, 10, 50, 0, 1, 0, 0}, {0, 110, 0, 100}, 0, 0, FX(0, 0, 0, 8)},
-    {"PD CLAV", {2, 0, 70, 57, 0, 0, 0, 0}, {0, 88, 0, 30}, 0, 0, FX(0, 0, 0, 0)},
-    {"PD ORGAN", {3, 0, 64, 0, 0, 0, 0, 0}, {0, 127, 127, 24}, 0, 0, FX(0, 45, 0, 0)},
-    {"DIGI HARP", {2, 5, 60, 67, 0, 0, 0, 0}, {0, 102, 0, 88}, 0, 0, FX(0, 0, 0, 8), XP(P_TRANS + 1, 12)},
-    {"RESO SWEEP", {7, 0, 10, 117, 4, 0, 0, 0}, {0, 112, 70, 84}, 0, 0, FX(0, 0, 0, 8)},
+    /* 2.6: five of the J Edition's, dry (its INIT is eng_init_pi's, by name) */
+    {"ICE BELL", {0, 0, 10, 50, 0, 1, 0, 0}, {0, 110, 0, 100}, 0, 0, FX(0, 0, 0, 0)},
+    {"WIRE KEYS", {2, 0, 70, 57, 0, 0, 0, 0}, {0, 88, 0, 30}, 0, 0, FX(0, 0, 0, 0)},
+    {"DIGI ORGAN", {3, 0, 64, 0, 0, 0, 0, 0}, {0, 127, 127, 24}, 0, 0, FX(0, 45, 0, 0)},
+    {"AIR PAD", {6, 0, 40, 24, 0, 2, 0, 0}, {66, 100, 110, 84}, 0, 0, FX(0, 50, 0, 0)},
+    {"RESO SWEEP", {7, 0, 10, 117, 4, 0, 0, 0}, {0, 112, 70, 84}, 0, 0, FX(0, 0, 0, 0)},
 };
 #define PX(w, p, l, k, own, a, d, s, r, l1d, l2d, l2t, kfa, pt, pa) \
     {w, p, l, k, 0, 0, 0, 0, a, d, s, r, (own) ? 0 : 127, l1d, 127, l2d, l2t, kfa, pt, pa}
-static const int8_t PHASE_X[NELEM(PHASE_PRESETS)][NPX] = {
+enum { PHASE_NX = 20 };                 /* how many P_X it has */
+static const int8_t PHASE_X[NELEM(PHASE_PRESETS)][PHASE_NX] = {
     /* LINE 2 WAVE PITCH LEVEL KEY; the DCW envelope: its own (1), A D S R; DCW's share of line 1, of line 2; line 2's
      * fade; the DCA's key follow; the pitch envelope: time, height */
     PX(1, 0, 110, 0, 1, 0, 72, 10, 40, 127, 70, 127, 0, 0, 0),        /* PD BASS */
     PX(4, 12, 70, 4, 1, 0, 86, 0, 60, 127, 20, 74, 5, 0, 0),          /* SOFT KEYS */
-    PX(0, 0, 127, 4, 1, 66, 100, 100, 80, 127, 127, 127, 0, 0, 0),    /* PD STRING */
+    PX(0, 0, 127, 0, 1, 30, 100, 100, 80, 127, 127, 127, 0, 0, 0),    /* PD STRING */
     PX(1, 0, 90, 3, 1, 0, 64, 0, 60, 127, 60, 127, 5, 0, 0),          /* RESO PLUCK */
-    PX(0, 0, 127, 4, 1, 48, 90, 108, 60, 127, 127, 127, 0, 44, 5),    /* PD BRASS */
+    PX(0, 0, 127, 1, 1, 60, 100, 28, 80, 127, 127, 127, 0, 0, 0),    /* PD BRASS */
     PX(0, 0, 127, 3, 1, 12, 90, 60, 60, 127, 127, 127, 0, 0, 0),      /* PD LEAD */
     PX(0, 0, 127, 3, 1, 78, 100, 80, 90, 127, 127, 127, 0, 0, 0),     /* PD PAD */
     PX(0, 0, 127, 2, 1, 0, 78, 20, 50, 127, 127, 127, 0, 0, 0),       /* PD RESO */
     PX(0, 0, 127, 0, 0, 0, 0, 127, 0, 127, 127, 127, 0, 0, 0),        /* FOLD BASS */
     PX(0, 0, 127, 0, 0, 0, 0, 127, 0, 127, 127, 127, 0, 0, 0),        /* FOLD LEAD */
     PX(0, 0, 127, 0, 0, 0, 0, 127, 0, 127, 127, 127, 0, 0, 0),        /* INIT */
-    PX(1, 22, 127, 3, 1, 0, 96, 0, 90, 127, 40, 127, 4, 0, 0),        /* GLASS BELL */
-    PX(5, 0, 100, 3, 1, 0, 70, 30, 30, 127, 127, 127, 4, 0, 0),       /* PD CLAV */
-    PX(4, 7, 60, 0, 0, 0, 0, 127, 0, 127, 20, 127, 0, 0, 0),          /* PD ORGAN */
-    PX(0, 12, 60, 4, 1, 0, 80, 0, 70, 127, 127, 90, 5, 0, 0),         /* DIGI HARP */
+    PX(1, 22, 127, 3, 1, 0, 96, 0, 90, 127, 40, 127, 4, 0, 0),        /* ICE BELL */
+    PX(5, 0, 100, 3, 1, 0, 70, 30, 30, 127, 127, 127, 4, 0, 0),       /* WIRE KEYS */
+    PX(4, 7, 60, 0, 0, 0, 0, 127, 0, 127, 20, 127, 0, 0, 0),          /* DIGI ORGAN */
+    PX(7, 0, 110, 0, 1, 76, 100, 60, 84, 127, 127, 127, 0, 0, 0),     /* AIR PAD */
     PX(0, 0, 127, 2, 1, 0, 108, 0, 84, 127, 127, 127, 0, 0, 0),       /* RESO SWEEP */
 };
 #undef PX
 
 #define DP(l, f, a, b, d) {l, f, a, b, d, 0, 0}
-static const param_desc_t PHASE_XEDIT[NPX] = {
+static const param_desc_t PHASE_XEDIT[PHASE_NX] = {
     {"WAVE", F_ENUM, 0, 8, 0, N_CZ_L2W, 0}, DP("PITCH", F_SEMI, 0, 48, 0), DP("LEVEL", F_PCT, 0, 127, 127), DP("KEY", F_INT, 0, 9, 0),
     {0}, {0}, {0}, {0},
     DP("ATK", F_TIME, 0, 127, 0), DP("DEC", F_TIME, 0, 127, 0), DP("SUS", F_PCT, 0, 127, 127), DP("REL", F_TIME, 0, 127, 0),
@@ -178,6 +179,6 @@ static const engine_t ENG_PHASE = {
     PHASE_PRESETS, NELEM(PHASE_PRESETS), 0, cz_note_on, cz_render,
     0x05DF, {P_E2, P_E3, P_E4, P_REL},
     .poly = CZ_POLY, .amp = cz_amp, .spread = phase_spread,
-    .xedit = PHASE_XEDIT, .xpre = PHASE_X, .from25 = phase_from25, .xtitle = {"LINE 2", 0, "ENV DCW"}, .cdesc = phase_cdesc,
+    .xedit = PHASE_XEDIT, .xn = PHASE_NX, .xpre = PHASE_X[0], .from25 = phase_from25, .xtitle = {"LINE 2", 0, "ENV DCW"}, .cdesc = phase_cdesc,
     .xat = PHASE_XAT, .xshow = phase_xshow, .touch = phase_touch,
 };

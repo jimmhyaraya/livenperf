@@ -2,101 +2,22 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* LIVEnPERF 2.6: J-MINI, the engine shared with the J Edition (shared/engines/je_mini.c), in LIVEnPERF's host:
  *   a. the same values, the same samples as the J Edition's own source: 72 voices of values all over their ranges, played
- *      block by block (the note, a retrigger, CUT and EMPH moved, let go), a hash each. The table is that source's:
- *        in yei/:  gcc -O2 -w -DSHARED_REF -Ibuild/gen -Ifirmware/src -Itests -o ref <here>/tests/shared_mini_test.c -lm
+ *      block by block (the note, a retrigger, CUT and EMPH moved, let go), a hash each (0.6.5: 4d823bf6; tests/
+ *      shared_mini_ref.c prints them there). The laws of before, JE_OLD_LAW 1: tests/shared_mini_old_test.c
  *   b. any values: bounded, no click from a retrigger nor from a value moved under a held note
  *   c. each factory sound of 2.5's LADDER, converted (engine_t.from25): in range, audible, the level it had within 3 dB
  *   d. a USER sound stored and loaded: the same values; one stored before 2.6: converted once
  *   e. by its original's service manual (from the J Edition's tests/yei_mini_test.c): sings on CUT, CONTOUR's octaves,
  *      TRK's, each factory sound in range and audible
  * Exit status: the failed checks */
-#ifdef SHARED_REF
-#define JR_HOST 1
-#define main hostsim_main
-#include "hostsim.c"
-#undef main
-#define SETO3(p, x) ((p)[MINI_O3] = (int16_t)((x) + 1))
-#define SETTRK(p, x) ((p)[MINI_TRK] = (int16_t)((x) + 1), (p)[MINI_LAW] = 1)
-#define MINI_PW P_ED_FX
-#define MINI_CUT P_E5
-#define MINI_EMPH P_E6
-#define mini_note_on ladder_note_on
-#else
 #include "editor_host.c"
+#include <math.h>
 #define SETO3(p, x) ((p)[MINI_O3] = (int16_t)(x))
 #define SETTRK(p, x) ((p)[MINI_TRK] = (int16_t)(x))
-#endif
-#include <math.h>
-#define NCASE 72u
-static uint32_t rs;
-static int32_t rnd(int32_t lo, int32_t hi)               /* lo .. hi */
-{
-    rs = rs * 1664525u + 1013904223u;
-    return lo + (int32_t)((rs >> 8) % (uint32_t)(hi - lo + 1));
-}
-static uint32_t voice_hash(uint32_t k)
-{
-    static track_t tt;
-    track_t *t = &trk[0];
-    voice_t *v = &t->v[0];
-    vmod_t m;
-    int32_t o[CTL], env = 0;
-    uint32_t b, i, h = 2166136261u;
-    rs = k * 7919u + 12345u;
-    *t = tt;
-    for (i = 0; i < 8u; i++)
-        t->p[P_E0 + i] = (int16_t)rnd(0, i == 0u ? 3 : i == 1u ? 23 : 127);
-    SETO3(t->p, rnd(0, 15));
-    SETTRK(t->p, rnd(0, 3));
-    t->p[MINI_PW] = (int16_t)rnd(0, 63);
-    t->p[MINI_FATK] = (int16_t)(rnd(0, 1) ? rnd(0, 90) : 0), t->p[MINI_FDEC] = (int16_t)rnd(0, 110);
-    t->p[MINI_FSUS] = (int16_t)rnd(0, 127), t->p[P_ED_FLT] = (int16_t)rnd(-64, 63);
-    t->p[P_GLIDE] = (int16_t)(k & 1u ? 40 : 0);
-    if (k == 0u)
-        for (i = 2; i < 8u; i++)
-            t->p[P_E0 + i] = 127;                         /* everything at its top */
-    v->age = k + 1u, v->vel = 100, v->gate = 1, v->active = 1, v->pitch16 = rnd(28, 96) * 16;
-    v->pitch_cur = v->pitch16 - (int32_t)(k & 1u) * 100;
-    mini_note_on(t, v);
-    memset(&m, 0, sizeof m);
-    for (b = 0; b < 400u; b++) {
-        if (b == 120u)
-            mini_note_on(t, v);
-        if (b == 160u)
-            t->p[MINI_CUT] = (int16_t)rnd(0, 127), t->p[MINI_EMPH] = (int16_t)rnd(0, 127);
-        if (b == 300u)
-            v->gate = 0;
-        env += v->gate ? (32767 - env) >> 4 : -(env >> 5);
-        v->env = env << 9;
-        m.envq15 = env;
-        m.pitch16 = v->pitch16 + (int32_t)(b & 7u);
-        m.inc = pitch_inc((uint32_t)m.pitch16);
-        m.fine = (int32_t)(b % 13u) - 6;
-        m.inc += (uint32_t)((int32_t)(m.inc >> 12) * m.fine);
-        m.cutoff = ((env * t->p[P_ED_FLT]) >> 7) + (int32_t)(b % 50u) * 16;
-        m.shape = (64 << 8) + (int32_t)(b % 40u) * 100;
-        m.amp0 = m.amp1, m.amp1 = env, v->env_out = env;
-#ifndef SHARED_REF
-        m.cut0 = m.cutoff, m.shp0 = m.shape;
-        for (i = 0; i < 8u; i++)
-            pe_last[0][i] = t->p[P_E0 + i];               /* (as voice.c leaves them, no ramp: the J Edition has none) */
-#endif
-        memset(o, 0, sizeof o);
-        (*ENGINES[ENGI_LADDER]).render(t, v, o, CTL, &m);
-        for (i = 0; i < CTL; i++)
-            h = (h ^ (uint32_t)o[i]) * 16777619u;
-    }
-    return h;
-}
-#ifdef SHARED_REF
-int main(void)
-{
-    uint32_t k;
-    for (k = 0; k < NCASE; k++)
-        printf("0x%08xu,%s", (unsigned)voice_hash(k), k % 6u == 5u ? "\n" : " ");
-    return 0;
-}
-#else
+#define SETLAW(p, x) (void)0
+#define DRIVE_ON mini_note_on
+#define DRIVE_RENDER mini_render
+#include "shared_mini_drive.h"
 static const uint32_t REF[NCASE] = {
     0x89fdff41u, 0xf0048d55u, 0x600b546du, 0xae7736d7u, 0x722fb1dfu, 0xec5b446bu,
     0xa1c41cf9u, 0xa3e9802bu, 0xb05245c3u, 0x84411ab5u, 0x760c8c13u, 0xefade8efu,
@@ -176,7 +97,7 @@ static void t_any(void)
         rs = k * 31337u + 7u;
         for (i = 0; i < 8u; i++)
             T->p[P_E0 + i] = (int16_t)rnd(ENG_LADDER.edit[i].min, ENG_LADDER.edit[i].max);
-        for (i = 0; i < NPX; i++)
+        for (i = 0; i < LADDER_NX; i++)
             if (MINI_X[i].label)
                 T->p[P_X0 + i] = (int16_t)rnd(MINI_X[i].min, MINI_X[i].max);
         T->p[P_ED_FLT] = (int16_t)rnd(-64, 63), T->p[P_ED_SHP] = (int16_t)rnd(-64, 63), T->p[P_LD_SHP] = (int16_t)rnd(-64, 63);
@@ -266,7 +187,7 @@ static double old_level(uint32_t k, int conv)
     for (i = 0; i < 4u; i++)
         T->p[P_ATK + i] = OLD[k].env[i];
     T->p[P_ED_FLT] = OLD[k].f, T->p[P_ED_FX] = OLD[k].trim, T->p[P_TRANS] = OLD[k].trans, T->p[P_GLIDE] = 20;
-    for (i = 0; i < NPX; i++)
+    for (i = 0; i < LADDER_NX; i++)
         T->p[P_X0 + i] = MINI_X[i].def;
     if (conv)
         ladder_from25(T->p);
@@ -302,7 +223,7 @@ static void t_user(void)
         rs = k + 99u;
         for (i = 0; i < 8u; i++)
             TSEL->p[P_E0 + i] = (int16_t)rnd(ENG_LADDER.edit[i].min, ENG_LADDER.edit[i].max);
-        for (i = 0; i < NPX; i++)
+        for (i = 0; i < LADDER_NX; i++)
             if (MINI_X[i].label)
                 TSEL->p[P_X0 + i] = (int16_t)rnd(MINI_X[i].min, MINI_X[i].max);
         TSEL->p[P_ED_FLT] = (int16_t)rnd(-64, 63);
@@ -411,7 +332,7 @@ int main(void)
 {
     uint32_t k, bad = 0;
     for (k = 0; k < NCASE; k++)
-        bad += voice_hash(k) != REF[k];
+        bad += voice_hash(k, 1) != REF[k];
     CHECK(!bad, "%u of %u voices differ from the J Edition's source", (unsigned)bad, NCASE);
     host_tracks_init();
     t_any();
@@ -423,4 +344,3 @@ int main(void)
     printf("shared_mini: %s (%d failures)\n", fails ? "FAIL" : "ok", fails);
     return fails != 0;
 }
-#endif

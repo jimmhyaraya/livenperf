@@ -208,7 +208,8 @@ UI_SMALL static uint32_t ed_eng(const track_t *t) { return is_drum(t) ? NENGINES
  * track was selected (v3: RELOAD and STEP_CHANGED carry the selected track). Pushes
  * go out only into a half-empty SysEx ring, so they never wait. */
 #define ED_PUSH_MAX 4u                                   /* frames per pass */
-#define ED_NV (P_COUNT + G_COUNT)
+#define ED_NV (P_COUNT + G_COUNT + NPX)                  /* (LIVEnPERF 2.6: then the engine's own values, scope 0 ids P_X0..) */
+#define ED_IX(scope, id) ((scope) ? P_COUNT + (id) : (id) < P_COUNT ? (id) : G_COUNT + (id))
 /* v4: the parameters of the tracks that are not selected which TRACK_CHANGED follows (the mixer) */
 static const uint8_t ED_TIDS[3] = {P_LEVEL, P_PAN, P_MUTE};
 #define ED_NT (NTRK * 3u)
@@ -226,7 +227,10 @@ static struct {
     uint32_t tpos;
 } ed_w;
 
-UI_SMALL static int16_t *ed_val(uint32_t i) { return i < P_COUNT ? &TSEL->p[i] : &song.g[i - P_COUNT]; }
+UI_SMALL static int16_t *ed_val(uint32_t i) 
+{
+    return i < P_COUNT ? &TSEL->p[i] : i < P_COUNT + G_COUNT ? &song.g[i - P_COUNT] : &TSEL->p[i - G_COUNT];
+}
 #if LNP_ED_SEQ
 UI_SMALL static uint32_t ed_step_sig(const track_t *t, uint32_t i)   /* all 10 bytes (a drum step's lanes too), v7: + its nudge and locks, v8: + its condition */
 {
@@ -345,7 +349,7 @@ UI_SMALL static void ed_known(uint32_t k, uint32_t id)            /* the editor'
 {
     uint32_t j;
     if (k == song.sel) {
-        ed_w.v[id] = trk[k].p[id];
+        ed_w.v[ED_IX(0, id)] = trk[k].p[id];
         return;
     }
     for (j = 0; j < 3u; j++)
@@ -399,8 +403,8 @@ UI_SMALL static void ed_sync(void)                                /* main loop *
         ed_w.v[k] = v;
         ed_w.t[k] = (uint16_t)now;
         ed_begin(ED_CHANGED);
-        ed_b(k < P_COUNT ? 0u : 1u);
-        ed_b(k < P_COUNT ? k : k - P_COUNT);
+        ed_b(k < P_COUNT || k >= P_COUNT + G_COUNT ? 0u : 1u);
+        ed_b(k < P_COUNT ? k : k < P_COUNT + G_COUNT ? k - P_COUNT : k - G_COUNT);
         ed_v(v);
         ed_send();
         n++;
@@ -435,12 +439,12 @@ static const param_desc_t *ed_tdesc(const track_t *t, uint32_t id)   /* the stat
         const param_desc_t *d = e->desc ? e->desc(t, id - P_E0) : 0;
         return d ? d : &e->edit[id - P_E0];
     }
-    return &TP[id];
+    return id < P_COUNT ? &TP[id] : track_desc(t, id);   /* (2.6: the engine's own; one it has not: min = max) */
 }
 /* descriptor and value slot of (scope, id): scope 0 = the selected track, 1 = global */
 UI_SMALL static const param_desc_t *ed_desc(uint32_t scope, uint32_t id, int16_t **vp)
 {
-    if (scope == 0 && id < P_COUNT) {
+    if (scope == 0 && id < P_NALL) {
         *vp = &TSEL->p[id];
         return ed_tdesc(TSEL, id);
     }
@@ -795,7 +799,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
                 *vp = (int16_t)clamp(ed_rv(a + 2), d->min, d->max);
             }
             ui.force = 1;
-            ed_w.v[a[0] ? P_COUNT + a[1] : a[1]] = *vp;   /* the editor's own change: no push */
+            ed_w.v[ED_IX(a[0], a[1])] = *vp;   /* the editor's own change: no push */
         }
         ed_b(a[0]);
         ed_b(a[1]);
@@ -810,6 +814,8 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             ed_v(TSEL->p[i]);
         for (i = 0; i < G_COUNT; i++)
             ed_v(song.g[i]);
+        for (i = P_X0; i < P_NALL; i++)                   /* (LIVEnPERF 2.6) */
+            ed_v(TSEL->p[i]);
         break;
     case ED_DESC:
         if (na < 2u || !(d = ed_desc(a[0], a[1], &vp)))
@@ -1121,13 +1127,13 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
         break;
     }
 #endif
-    case ED_TRACK_DUMP:                                    /* track -> track, engine, preset, P_COUNT x v14 */
+    case ED_TRACK_DUMP:                                    /* track -> track, engine, preset, P_COUNT x v14 (LIVEnPERF 2.6: P_NALL) */
         if (na < 1u || a[0] >= NTRK)
             return;
         ed_b(a[0]);
         ed_b(ed_eng(&trk[a[0]]));
         ed_b(trk[a[0]].preset);
-        for (i = 0; i < P_COUNT; i++)
+        for (i = 0; i < P_NALL; i++)
             ed_v(trk[a[0]].p[i]);
         break;
 #if LNP_ED_SEQ
@@ -1183,7 +1189,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
 #endif
     case ED_TRACK_PARAM: {                                 /* track, id [, v14] -> track, id, v14 */
         track_t *t;
-        if (na < 2u || a[0] >= NTRK || a[1] >= P_COUNT)
+        if (na < 2u || a[0] >= NTRK || a[1] >= P_NALL)
             return;
         t = &trk[a[0]];
         d = ed_tdesc(t, a[1]);

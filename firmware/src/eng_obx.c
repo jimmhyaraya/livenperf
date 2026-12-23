@@ -61,50 +61,47 @@ static const char *const N_OBX_ON[] = {"OFF", "ON"};
 static const char *const N_OBX_LD[] = {"1+2", "1", "2"};
 static const char *const N_OBX_POLE[] = {"12DB", "24DB"};
 
-/* From the J Edition's 48, dry (UX's list, 2026-12-23; CUT 14 lower in the basses: here they play an octave lower for the
+/* From the J Edition's 48, dry (Jim's and UX's list, 2026-12-23; CUT 14 lower in the basses: here they play an octave lower for the
  * key) */
 static const preset_t OBX_PRESETS[] = {
     /* name, {CUT, RES, ENV, MIX, WAV1, WAV2, TUN2, FINE}, {A D S R}, 0 (its own ENV), mono */
-    {"ARENA STAB", {62, 26, 62, 64, 1, 1, 0, 19}, {0, 80, 78, 59}, 0, 0, FX(0, 0, 0, 0)},  /* Power Stab */
-    {"5TH BRASS", {66, 35, 51, 58, 1, 1, 7, 6}, {4, 80, 104, 61}, 0, 0, FX(0, 0, 0, 0)},  /* Fifth Brass */
-    {"OPEN SWEEP", {26, 76, 52, 64, 3, 1, 0, 18}, {67, 100, 121, 105}, 0, 0, FX(0, 0, 0, 0)},  /* Slow Sweep */
-    {"SHINE PAD", {72, 94, 8, 60, 2, 1, 12, 9}, {57, 96, 110, 105}, 0, 0, FX(0, 0, 0, 0), XP(P_LRATE + 1, 46, P_LTRIG + 1, 1, P_LD_FLT + 1, 4)},  /* Glass Pad */
-    {"BREEZE PAD", {54, 80, 12, 50, 0, 1, 0, 11}, {75, 96, 114, 101}, 0, 0, FX(0, 0, 0, 0), XP(P_LRATE + 1, 40, P_LTRIG + 1, 1, P_LD_FLT + 1, 8)},  /* Breath Pad */
+    {"ARENA BRS", {70, 30, 43, 64, 1, 1, 0, 20}, {0, 80, 107, 65}, 0, 0, FX(0, 0, 0, 0)},  /* Arena Brass */
     {"POLY STRGS", {92, 5, 8, 64, 1, 1, 0, 24}, {67, 80, 119, 89}, 0, 0, FX(0, 0, 0, 0), XP(P_LRATE + 1, 90, P_LFADE + 1, 90, P_LTRIG + 1, 1, P_LD_PIT + 1, 5)},  /* Poly Strings */
-    {"SYNC CUT", {104, 18, 0, 112, 1, 1, 19, 0}, {0, 80, 121, 51}, 0, 1, FX(0, 0, 0, 0), XP(P_LRATE + 1, 90, P_LFADE + 1, 80, P_LD_PIT + 1, 7, P_GLIDE + 1, 54)},  /* Sync Lead */
-    {"UNI LEAD", {82, 48, 26, 64, 1, 1, 0, 16}, {0, 80, 117, 51}, 0, 1, FX(0, 0, 0, 0), XP(P_VOICE + 1, V_UNISON, P_LRATE + 1, 90, P_LFADE + 1, 80, P_LD_PIT + 1, 6)},  /* Uni Lead */
-    {"LOW SQUARE", {88, 53, 16, 44, 2, 2, -12, 6}, {2, 80, 119, 51}, 0, 1, FX(0, 0, 0, 0), XP(P_LRATE + 1, 90, P_LFADE + 1, 84, P_LD_PIT + 1, 7, P_GLIDE + 1, 54)},  /* Square Lead */
-    {"BIG BASS", {46, 12, 58, 64, 1, 1, 0, 13}, {0, 72, 93, 45}, 0, 1, FX(0, 0, 0, 0), XP(P_VOICE + 1, V_MONO, P_TRANS + 1, -24)},  /* Fat Bass */
-    {"SPLIT BASS", {40, 16, 55, 50, 2, 1, -12, 6}, {0, 70, 89, 43}, 0, 1, FX(0, 0, 0, 0), XP(P_VOICE + 1, V_MONO, P_TRANS + 1, -24)},  /* Pulse Bass */
     {"PICK BASS", {52, 68, 62, 64, 1, 1, 0, 9}, {0, 85, 0, 55}, 0, 1, FX(0, 0, 0, 0), XP(P_VOICE + 1, V_MONO, P_TRANS + 1, -24)},  /* Pluck Bass */
-    {"MELLOW KEY", {68, 24, 26, 40, 0, 2, 12, 6}, {0, 101, 51, 69}, 0, 0, FX(0, 0, 0, 0)},  /* Soft Keys */
+    {"OPEN SWEEP", {26, 76, 52, 64, 3, 1, 0, 18}, {67, 100, 121, 105}, 0, 0, FX(0, 0, 0, 0)},  /* Slow Sweep */
+    {"SPLIT BASS", {40, 16, 55, 50, 2, 1, -12, 6}, {0, 70, 89, 43}, 0, 1, FX(0, 0, 0, 0), XP(P_VOICE + 1, V_MONO, P_TRANS + 1, -24)},  /* Pulse Bass */
     {"BELL TONES", {88, 68, 20, 56, 0, 0, 19, 0}, {0, 109, 0, 103}, 0, 0, FX(0, 0, 0, 0)},  /* Bell Tones */
+    {"LOW SQUARE", {88, 53, 16, 44, 2, 2, -12, 6}, {2, 80, 119, 51}, 0, 1, FX(0, 0, 0, 0), XP(P_LRATE + 1, 90, P_LFADE + 1, 84, P_LD_PIT + 1, 7, P_GLIDE + 1, 54)},  /* Square Lead */
+    {"MELLOW KEY", {68, 24, 26, 40, 0, 2, 12, 6}, {0, 101, 51, 69}, 0, 0, FX(0, 0, 0, 0)},  /* Soft Keys */
+    {"SHINE PAD", {72, 94, 8, 60, 2, 1, 12, 9}, {57, 96, 110, 105}, 0, 0, FX(0, 0, 0, 0), XP(P_LRATE + 1, 46, P_LTRIG + 1, 1, P_LD_FLT + 1, 4)},  /* Glass Pad */
+    {"WIND PAD", {54, 80, 12, 50, 0, 1, 0, 11}, {75, 96, 114, 101}, 0, 0, FX(0, 0, 0, 0), XP(P_LRATE + 1, 40, P_LTRIG + 1, 1, P_LD_FLT + 1, 8)},  /* Breath Pad */
+    {"SYNC CUT", {104, 18, 0, 112, 1, 1, 19, 0}, {0, 80, 121, 51}, 0, 1, FX(0, 0, 0, 0), XP(P_LRATE + 1, 90, P_LFADE + 1, 80, P_LD_PIT + 1, 7, P_GLIDE + 1, 54)},  /* Sync Lead */
     {"RANDOM", {54, 96, 10, 64, 1, 2, 0, 9}, {0, 80, 117, 61}, 0, 0, FX(0, 0, 0, 0), XP(P_LRATE + 1, 98, P_LWAVE + 1, 4, P_LTRIG + 1, 1, P_LD_FLT + 1, 30)},  /* Sample Hold */
+    {"ORGAN TONE", {80, 11, 0, 52, 2, 0, 12, 0}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 0, 0)},  /* Organ Tone */
     {"INIT", {70, 48, 30, 64, 1, 1, 0, 9}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 0, 0)},
 };
-static const int8_t OBX_XPRE[NELEM(OBX_PRESETS)][NPX] = {
+enum { OBX_NX = 12 };                 /* how many P_X it has */
+static const int8_t OBX_XPRE[NELEM(OBX_PRESETS)][OBX_NX] = {
     /* SWEEP SYNC PW NOIS, LFO> SLOPE TRK DRIFT, the filter's ATK DEC SUS REL */
-    {0, 0, 0, 0, 0, 1, 127, 60, 0, 80, 18, 54},   /* ARENA STAB */
-    {0, 0, 0, 0, 0, 0, 127, 60, 30, 78, 28, 56},   /* 5TH BRASS */
-    {0, 0, 20, 0, 0, 1, 0, 36, 113, 112, 20, 100},   /* OPEN SWEEP */
-    {0, 0, 40, 0, 0, 0, 127, 75, 70, 100, 45, 100},   /* SHINE PAD */
-    {0, 0, 0, 46, 0, 0, 127, 75, 84, 100, 53, 96},   /* BREEZE PAD */
+    {0, 0, 0, 0, 0, 0, 127, 60, 0, 76, 36, 56},   /* ARENA BRS */
     {0, 0, 0, 0, 0, 0, 127, 90, 70, 90, 76, 84},   /* POLY STRGS */
-    {20, 1, 0, 0, 0, 0, 127, 30, 0, 84, 18, 50},   /* SYNC CUT */
-    {0, 0, 0, 0, 0, 0, 127, 90, 0, 76, 38, 46},   /* UNI LEAD */
-    {0, 0, 0, 0, 0, 0, 127, 45, 0, 76, 38, 46},   /* LOW SQUARE */
-    {0, 0, 0, 0, 0, 1, 127, 45, 0, 67, 14, 40},   /* BIG BASS */
-    {0, 0, 30, 0, 0, 1, 127, 45, 0, 65, 17, 38},   /* SPLIT BASS */
     {0, 0, 0, 0, 0, 0, 127, 45, 0, 63, 0, 46},   /* PICK BASS */
-    {0, 0, 0, 0, 0, 0, 127, 45, 0, 76, 15, 60},   /* MELLOW KEY */
+    {0, 0, 20, 0, 0, 1, 0, 36, 113, 112, 20, 100},   /* OPEN SWEEP */
+    {0, 0, 30, 0, 0, 1, 127, 45, 0, 65, 17, 38},   /* SPLIT BASS */
     {0, 0, 0, 0, 0, 0, 127, 30, 0, 84, 0, 90},   /* BELL TONES */
+    {0, 0, 0, 0, 0, 0, 127, 45, 0, 76, 38, 46},   /* LOW SQUARE */
+    {0, 0, 0, 0, 0, 0, 127, 45, 0, 76, 15, 60},   /* MELLOW KEY */
+    {0, 0, 40, 0, 0, 0, 127, 75, 70, 100, 45, 100},   /* SHINE PAD */
+    {0, 0, 0, 46, 0, 0, 127, 75, 84, 100, 53, 96},   /* WIND PAD */
+    {20, 1, 0, 0, 0, 0, 127, 30, 0, 84, 18, 50},   /* SYNC CUT */
     {0, 0, 20, 0, 0, 0, 0, 45, 0, 70, 31, 50},   /* RANDOM */
+    {0, 0, 0, 0, 0, 0, 127, 30, 0, 0, 127, 0},   /* ORGAN TONE */
     {0, 0, 0, 0, 0, 0, 127, 45, 0, 64, 34, 30},   /* INIT */
 };
-static const param_desc_t OBX_XEDIT[NPX] = {
+static const param_desc_t OBX_XEDIT[OBX_NX] = {
     {"SWEEP", F_INT, 0, 36, 0, 0, "st"},
     {"SYNC", F_ENUM, 0, 1, 0, N_OBX_ON, 0},
-    {"PW", F_BIPCT, -64, 63, 0, 0, 0},
+    {"PW", F_PW, -64, 63, 0, 0, "\143"},                /* (50 + 0.78 a step, 4 .. 96 %: obx_pw) */
     {"NOIS", F_PCT, 0, 127, 0, 0, 0},
     {"LFO>", F_ENUM, 0, 2, 0, N_OBX_LD, 0},
     {"SLOPE", F_ENUM, 0, 1, 0, N_OBX_POLE, 0},
@@ -151,8 +148,8 @@ static const engine_t ENG_OBX = {
     .block = obx_block,
 #endif
     .spread = obx_spread,
-    .xedit = OBX_XEDIT,
-    .xpre = OBX_XPRE,
+    .xedit = OBX_XEDIT, .xn = OBX_NX,
+    .xpre = OBX_XPRE[0],
     .fenv = obx_nofenv,
     .xtitle = {"MOD", "MORE", 0},
     .cdesc = obx_cdesc,

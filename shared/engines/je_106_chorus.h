@@ -84,7 +84,7 @@ static void juno_chorus(juno_chorus_t *c, uint32_t mode, uint32_t hw, const int3
         c->sin += (sin - c->sin) >> JCH_GLIDE;
         c->on = c->on < end ? (c->on + JCH_FADE < end ? c->on + JCH_FADE : end)
                             : (c->on - JCH_FADE > end ? c->on - JCH_FADE : end);
-        lfo = (osc_tri(c->ph) * (c->tri >> 8) + osc_sine(c->ph) * (c->sin >> 8)) >> 15;   /* Q8 samples */
+        lfo = (osc_tri(c->ph) * (c->tri >> 8) + (c->sin >> 8 ? osc_sine(c->ph) * (c->sin >> 8) : 0)) >> 15;   /* Q8 samples */
         kd = hw ? 16384 : 16384 - ((16384 - JCH_DRY) * c->on >> 14);
         kw = (hw ? JCH_WET_HW : JCH_WET) * c->on >> 14;
         for (tap = 0; tap < 2; tap++) {

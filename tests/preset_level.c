@@ -19,7 +19,7 @@ static int role_of(const char *n)
         return R_HELD;
     if (!strcmp(n, "OPEN SWEEP") || !strcmp(n, "RANDOM"))   /* (2.6, J-OBX: chords held; chords, struck) */
         return R_HELD;
-    if (!strcmp(n, "ARENA STAB") || !strcmp(n, "MELLOW KEY"))
+    if (!strcmp(n, "ARENA BRS") || !strcmp(n, "MELLOW KEY"))
         return R_COMP;
     if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM") ||
         has(n, "FRETLESS"))
@@ -27,7 +27,8 @@ static int role_of(const char *n)
     if (has(n, "PAD") || has(n, "STR") || has(n, "CHOIR") || has(n, "OOH") || has(n, "ORGAN") || has(n, "ORGN") || has(n, "GOSPEL") ||
         has(n, "B3") || has(n, "CLOUD") || has(n, "HAZE") || has(n, "ATMOS") || has(n, "ENSEMBLE") || has(n, "DRONE") ||
         has(n, "SHIMMER") || has(n, "OCEAN") || has(n, "RISER") || has(n, "WIND") || has(n, "HISS") || has(n, "VINYL") ||
-        has(n, "RAIN") || has(n, "BOWL") || has(n, "BOW") || has(n, "TANPURA"))
+        has(n, "RAIN") || has(n, "BOWL") || has(n, "BOW") || has(n, "TANPURA") || has(n, "PIPE TONE") || has(n, "STATIC SEA") ||
+        has(n, "SLOW SWEEP"))
         return R_HELD;
     if ((has(n, "STAB") && !has(n, "HORN") && !has(n, "STRING")) || has(n, "CHORD"))
         return R_ONE;                                  /* TRIO stabs: one key plays the chord */

@@ -3,7 +3,7 @@
 /* BLADE's number (25), J-C80 on screen: since 2.6 the engine it shares with the J Edition (shared/engines/je_c80.c).
  * Here: where its values are, its pages, its sounds, and the USER sounds of the BLADE of before made its own.
  *   EDIT 1 LAYERS  BAL WAV1 WAV2 DTUN     EDIT 2 TOUCH  SLOW TCH CUT RES
- *   EDIT 3 COLOR   HPF PW SINE RING       EDIT 4 RING   SPEED DEPTH HRES --
+ *   EDIT 3 COLOR   HPF PW SINE RING       EDIT 4 RING MOD  SPEED DEPTH HRES --
  *   ENV FLT        ATK DEC START REL      (ENV DEST's FLT: the level its attack reaches)
  * The pressure comes by the sound's AFTERTOUCH (voice.c, P_AT), not by the engine's own touch. */
 #define C80_BAL P_E0
@@ -59,12 +59,14 @@ static inline int32_t blade_accent(const track_t *t, const voice_t *v, const vmo
 static void blade_post(track_t *t, int32_t *out, uint32_t n) { c80_ring(t, out, 0, n); }
 
 /* a USER sound of before 2.6 (BAL WAV1 WAV2 DTUN SLOW TCH CUT RES as they were): the waves went from saw to square, DTUN
- * 0 .. 40 cents, the volume's envelope moved the filters (its times here, on this envelope's scale; it has no SUS) */
-#define BLADE_LVL25 (-8)               /* the old engine was 4 dB (3.9, its nine sounds, LUFS) softer: the trim, 1/2 dB */
+ * 0 .. 40 cents. The volume's envelope moved the filters: its times here, on this envelope's scale; this one has no SUS, so
+ * CUT is where the sound was held (+ FLT x SUS), the attack level and START that much under it (UX) */
+#define BLADE_LVL25 (-8)               /* the old engine was 4 dB (4.2, its nine sounds, LUFS) softer: the trim, 1/2 dB */
 static void blade_from25(int16_t *p)
 {
     static const int8_t X[NPX] = {0, 0, 127, 0, 64, 0, 64};
     uint32_t i;
+    int32_t d;
     for (i = 0; i < 2u; i++)
         p[P_E1 + i] = p[P_E1 + i] < 43 ? 0 : p[P_E1 + i] < 85 ? 2 : 1;      /* SAW, S+P, PLS */
     p[P_E3] = (int16_t)((p[P_E3] * 317 + 500) / 1000);
@@ -73,6 +75,11 @@ static void blade_from25(int16_t *p)
     p[P_X8] = (int16_t)clamp((p[P_ATK] * 127 + 47) / 95, 0, 127);
     p[P_X9] = (int16_t)clamp(((p[P_DEC] - 32) * 127 + 47) / 95, 0, 127);
     p[P_X11] = (int16_t)clamp(((p[P_REL] - 32) * 127 + 47) / 95, 0, 127);
+    d = p[P_ED_FLT] * p[P_SUS] / 127;
+    d = clamp(p[P_E6] + d, 0, 127) - p[P_E6];
+    p[P_E6] = (int16_t)(p[P_E6] + d);
+    p[P_ED_FLT] = (int16_t)(p[P_ED_FLT] - d);
+    p[P_X10] = (int16_t)clamp(-d, -64, 63);
     p[P_ED_FX] = (int16_t)clamp(p[P_ED_FX] + BLADE_LVL25, -64, 63);
 }
 
@@ -88,16 +95,17 @@ static const preset_t BLADE_PRESETS[] = {
     {"SOLO BRASS", {58, 0, 2, 6, 12, 64, 58, 32}, {8, 88, 112, 42}, 34, 1, FX(0, 0, 0, 10), XP(P_GLIDE + 1, 20)},
     {"EPIC CHORD", {64, 0, 0, 13, 44, 45, 66, 22}, {12, 92, 112, 72}, 26, 0, FX(0, 30, 0, 12)},
     {"INIT", {64, 0, 0, 7, 0, 0, 70, 10}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},
-    /* 2.6, the J Edition's */
-    {"BRITE STAB", {64, 0, 2, 11, 0, 60, 62, 34}, {0, 66, 60, 40}, 40, 0, FX(0, 10, 0, 10)},
-    {"TOUCH LEAD", {64, 0, 1, 6, 0, 60, 66, 36}, {4, 80, 116, 44}, 18, 1, FX(0, 10, 0, 10), XP(P_GLIDE + 1, 30)},
-    {"GLASS PAD", {72, 3, 1, 9, 0, 30, 76, 40}, {60, 96, 112, 90}, 16, 0, FX(0, 30, 0, 12)},
-    {"DARK SWEEP", {64, 0, 2, 16, 0, 30, 36, 80}, {40, 118, 110, 90}, 44, 0, FX(0, 30, 0, 12), XP(P_LD_FLT + 1, 10, P_LRATE + 1, 30)},
-    {"SINE BELLS", {64, 3, 4, 50, 0, 50, 84, 16}, {0, 96, 0, 92}, 20, 0, FX(0, 20, 0, 12)},
-    {"WAH BASS", {64, 1, 0, 10, 0, 50, 36, 86}, {0, 72, 90, 28}, 56, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
-    {"RING CHIME", {56, 3, 5, 12, 0, 50, 72, 20}, {0, 92, 20, 80}, 24, 0, FX(0, 20, 0, 12)},
+    /* 2.6, the J Edition's (UX's list: no delay, no reverb) */
+    {"DUSK BASS", {56, 0, 3, 6, 0, 50, 63, 26}, {0, 70, 100, 28}, 42, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},   /* its Deep Bass */
+    {"TOUCH KEYS", {64, 1, 0, 4, 0, 60, 68, 40}, {0, 70, 30, 24}, 50, 0, FX(0, 10, 0, 0)},
+    {"DUAL PIANO", {50, 4, 3, 8, 0, 60, 58, 14}, {0, 90, 30, 60}, 38, 0, FX(0, 30, 0, 0)},
+    {"SOFT BELLS", {64, 3, 4, 50, 0, 50, 84, 16}, {0, 96, 0, 92}, 20, 0, FX(0, 20, 0, 0)},
+    {"PLUCK HARP", {60, 0, 3, 7, 0, 50, 52, 28}, {0, 84, 0, 80}, 48, 0, FX(0, 20, 0, 0)},
+    {"GLASS PAD", {72, 3, 1, 9, 0, 30, 76, 40}, {60, 96, 112, 90}, 16, 0, FX(0, 30, 0, 0)},
+    {"RISE TIDE", {64, 2, 0, 10, 0, 30, 56, 76}, {90, 118, 124, 100}, 14, 0, FX(0, 30, 0, 0)},
 };
-static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][NPX] = {
+enum { BLADE_NX = 14 };                 /* how many P_X it has */
+static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][BLADE_NX] = {
     /* HPF PW SINE RING  SPEED DEPTH HRES --  F-ATK F-DEC START F-REL  R-ATK R-DEC */
     {6, 0, 100, 0, 64, 0, 44, 0, 70, 88, -30, 72, 0, 90},          /* FILM BRASS */
     {4, 0, 80, 0, 64, 0, 60, 0, 112, 106, -20, 92, 0, 90},         /* BLADE PAD */
@@ -108,17 +116,17 @@ static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][NPX] = {
     {6, 0, 100, 0, 64, 0, 44, 0, 54, 84, -22, 60, 0, 90},          /* SOLO BRASS */
     {8, 0, 100, 0, 64, 0, 50, 0, 58, 96, -20, 78, 0, 90},          /* EPIC CHORD */
     {0, 0, 127, 0, 64, 0, 64, 0, 0, 70, 0, 60, 0, 90},             /* INIT */
-    {14, 0, 100, 0, 64, 0, 50, 0, 20, 62, -10, 50, 0, 90},         /* BRITE STAB */
-    {4, 0, 100, 0, 64, 0, 44, 0, 50, 84, -16, 60, 0, 90},          /* TOUCH LEAD */
+    {0, 0, 110, 0, 64, 0, 50, 0, 0, 68, 0, 44, 0, 90},             /* DUSK BASS */
+    {40, 0, 100, 0, 64, 0, 70, 0, 0, 58, 0, 40, 0, 90},            /* TOUCH KEYS */
+    {12, 0, 90, 0, 64, 0, 60, 0, 0, 78, 0, 66, 0, 90},             /* DUAL PIANO */
+    {30, 0, 100, 0, 64, 0, 64, 0, 0, 90, 0, 96, 0, 90},            /* SOFT BELLS */
+    {12, 0, 90, 0, 64, 0, 60, 0, 0, 66, 0, 84, 0, 90},             /* PLUCK HARP */
     {40, 0, 90, 0, 64, 0, 84, 0, 90, 96, -10, 92, 0, 90},          /* GLASS PAD */
-    {4, 0, 100, 0, 64, 0, 10, 0, 122, 118, -10, 104, 0, 90},       /* DARK SWEEP */
-    {30, 0, 100, 0, 64, 0, 64, 0, 0, 90, 0, 96, 0, 90},            /* SINE BELLS */
-    {0, 0, 100, 0, 64, 0, 10, 0, 56, 68, -20, 44, 0, 90},          /* WAH BASS */
-    {20, 0, 110, 100, 107, 16, 60, 0, 0, 84, 0, 80, 40, 90},       /* RING CHIME */
+    {8, 0, 100, 0, 64, 0, 10, 0, 127, 112, -50, 104, 0, 90},       /* RISE TIDE */
 };
-static const param_desc_t BLADE_XD[NPX] = {
+static const param_desc_t BLADE_XD[BLADE_NX] = {
     {"HPF", F_CUTOFF, 0, 127, 0, 0, 0},
-    {"PW", F_BIPCT, -64, 63, 0, 0, 0},
+    {"PW", F_PW, -64, 63, 0, 0, "\076"},
     {"SINE", F_PCT, 0, 127, 127, 0, 0},
     {"RING", F_PCT, 0, 127, 0, 0, 0},
     {"SPEED", F_PCT, 0, 127, 64, 0, 0},
@@ -160,9 +168,9 @@ static const engine_t ENG_BLADE = {
     .block = c80_block,
     .spread = c80_spread,
     .post = blade_post,
-    .xedit = BLADE_XD,
-    .xpre = BLADE_X,
+    .xedit = BLADE_XD, .xn = BLADE_NX,
+    .xpre = BLADE_X[0],
     .from25 = blade_from25,
-    .xtitle = {"COLOR", "RING", 0},
+    .xtitle = {"COLOR", "RING MOD", 0},
     .xat = BLADE_XAT,
 };

@@ -2,11 +2,12 @@
  * Copyright (C) 2026 Jimmhy Araya */
 /* The same J-PRO notes in either firmware's host: pd_case(c) plays case c on the engine's own functions (no mix, no
  * voice.c) and gives a hash of its samples and their peak. tests/shared_pro_test.c holds the hashes of the J Edition's
- * own source (0.6.4, before the engine was shared); to make them again: in the J Edition's folder,
+ * own source (0.6.5, 4d823bf6); to make them again: in the J Edition's folder,
  *   cc -O2 -w -DPD_YEI -Ibuild/gen -Ifirmware/src -Itests -o x LIVENPERF/tests/shared_pro_drive_yei.c -lm && ./x */
-#ifndef PD_LAW                   /* (0, with JE_OLD_LAW: the laws of before 0.6.4) */
+#ifndef PD_LAW                   /* (0: the laws of before 0.6.4) */
 #define PD_LAW 1
 #endif
+static int pd_law = PD_LAW;
 #ifdef PD_YEI
 static const uint8_t PD_ID[15] = {P_E0, P_E1, P_E2, P_E3, P_E4, P_E5, P_E6, P_E7, P_ED_FX, PM_TRK, PM_FATK, PM_FDEC, PM_FSUS, PM_FREL, P_ED_FLT};
 #define PD_NOTE_ON polymod_note_on
@@ -37,11 +38,11 @@ static uint32_t pd_case(uint32_t c, int32_t *peak)
     if (c < 24u)
         t->p[PD_ID[0]] = c & 3u, t->p[PD_ID[5]] = c >> 2;   /* (every WAVA by every ROUT) */
 #ifdef PD_YEI
-    t->p[PM_LAW] = PD_LAW;
+    t->p[PM_LAW] = pd_law;
     t->p[PM_TRK] = (int16_t)(t->p[PM_TRK] == 0 ? 1 : t->p[PM_TRK] == 1 ? 0 : 2);   /* (OFF HALF FULL, as kept there) */
 #else
-#if JE_OLD_LAW
-    t->p[PRO_LAW] = PD_LAW;
+#ifdef PRO_TEST_OLD
+    t->p[PRO_LAW] = pd_law;
 #endif
     memset(pe_last[0], 0, sizeof pe_last[0]);
     for (i = 0; i < 8u; i++)

@@ -302,6 +302,12 @@ int main(void)
          CHECK(song.playing && put98(2, 0, 0) == 3u, "98 PUT playing: rc 3"));
 #endif
 
+    /* (2.6, UX on the VIBE) FX held in Show, Show left, FX let go before 1 s: still STAGE, no FX page; a tap later is one */
+    FORK(stage(); lnp_show_enter(); frames(5); bdown(B_FX); frames(4); lnp_show_exit(); frames(4); bup(B_FX); frames(4);
+         CHECK(lnp_stage && !lnp_show, "FX let go after Show: STAGE");
+         stage(); press(B_FX);
+         CHECK(!lnp_stage && cur_page()->fam == FAM_FX, "FX tapped in rehearsal: its page"));
+
     printf(fails ? "lnp_231a: %d FAILED\n" : "lnp_231a: ok\n", fails);
     return fails ? 1 : 0;
 }

@@ -258,13 +258,22 @@ static uint32_t eng_ord_next(int32_t i, int32_t d)
 /* every factory sound as loud as the others: a level trim per preset, 1/2 dB, measured on a phrase
  * that fits the sound (tools/level_presets.py writes preset_trim.h); a track keeps it in P_ED_FX */
 #include "preset_trim.h"
+/* (2.6) engine e's own value P_X0 + i (names 0, a range of nothing: it has none there) */
+static const param_desc_t *eng_x(const engine_t *e, uint32_t i)
+{
+    static const param_desc_t NONE = {"-", F_INT, 0, 0, 0, 0, 0};
+    return i < e->xn && e->xedit[i].label ? &e->xedit[i] : &NONE;
+}
 /* (2.6) preset pi of engine e: its own values P_X0.. -> v[P_X0..] (0 for an engine with none) */
 static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
 {
     const engine_t *en = ENGINES[e % NENGINES];
     uint32_t i;
     for (i = 0; i < NPX; i++)
-        v[P_X0 + i] = (int16_t)(en->xpre && pi < en->npresets ? en->xpre[pi][i] : en->xedit ? en->xedit[i].def : 0);
+        v[P_X0 + i] = (int16_t)(en->xpre && pi < en->npresets && i < en->xn ? en->xpre[pi * en->xn + i] : eng_x(en, i)->def);
+    for (i = 0; !en->xpre && pi < en->npresets && i < 8u; i += 2u)   /* (few of them: among the preset's own pairs, XP) */
+        if (en->presets[pi].x[i] > (int32_t)P_X0)
+            v[en->presets[pi].x[i] - 1] = en->presets[pi].x[i + 1u];
 }
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {
