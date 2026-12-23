@@ -918,6 +918,7 @@ static void lnp_eg_back(void);                          /* (lnp_pads.c, 2.0.1: E
 UI_SMALL static void lnp_show_exit(void)
 {
     lnp_show = 0;
+    lnp_ly_skip = 1;                                     /* (a button held now is not a tap: ui_input.c layers_input) */
     lnp_show_btn_off();                                  /* (FX / SEL's hold, ARP's LATCH: Show's, let go) */
     lnp_latch_off();
     lnp_kb_pick = 0;

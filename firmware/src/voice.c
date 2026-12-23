@@ -942,7 +942,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             uint32_t sw = t->p[P_VOICE] != pm[4] || t->p[P_FTYPE] != pm[5];   /* (VOICE's mode, ANALOG's TYPE: too) */
             for (i = 0; i < 8u; i++)
                 sw |= e->edit[i].names && t->p[P_E0 + i] != pl[i];
-            for (i = 0; e->xedit && i < NPX; i++)       /* (2.6: the engine's own switches: SYNC, SLOPE...) */
+            for (i = 0; i < e->xn; i++)                 /* (2.6: the engine's own switches: SYNC, SLOPE...) */
                 sw |= e->xedit[i].names && t->p[P_X0 + i] != pl[8u + i];
             for (i = 0; sw && i < NVOICE; i++)
                 if (t->v[i].active && t->v[i].env_out)
@@ -1058,7 +1058,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (!env && !m.amp0 && v->stage == 2 && !eng_sampled(e))
             continue;                                   /* held at a silent sustain (SUS 0): nothing to render */
         {   /* the pitch in 1/4096 semitone: glide, LFO, the pitch envelope; the fraction goes into the increment */
-            int32_t q = (v->pitch_cur << 8) + v->pitch_frac + ((lfo * p[P_LD_PIT] * 3) >> 7) +
+            int32_t q = (v->pitch_cur << 8) + v->pitch_frac + (lnp_b3_law(t) ? (lfo * p[P_LD_PIT] * 45) >> 12 : (lfo * p[P_LD_PIT] * 3) >> 7) +   /* (2.6: J-B3) */
                         ((v->penv * p[P_ED_PIT] * 3) >> 7) + bendq;
 #if BOARD_SMK37
             if (t == TSEL || at_v) {                    /* the wheels: bend and vibrato (LIVEnPERF: AFTERTOUCH's) */
@@ -1105,6 +1105,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
 #if LNP_AT
         m.shape += at_s;                                /* LIVEnPERF: AFTERTOUCH */
+        m.at_shp = at_s;
+#else
+        m.at_shp = 0;
 #endif
         m.cut0 = m.cutoff, m.shp0 = m.shape;            /* (LIVEnPERF 2.2) with the last block's amounts (PM_IDS) */
         if (pmv) {

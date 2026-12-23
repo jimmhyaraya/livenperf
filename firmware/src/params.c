@@ -275,9 +275,7 @@ static const param_desc_t *track_desc(const track_t *t, uint32_t id)
         return d ? d : &e->edit[id - P_E0];
     }
     if (id >= P_X0) {                                 /* (2.6) the engine's own values past EDIT's eight */
-        static const param_desc_t NONE = {"-", F_INT, 0, 0, 0, 0, 0};
-        const engine_t *e = ENGINES[t->eng_req % NENGINES];
-        return e->xedit && id < P_NALL && e->xedit[id - P_X0].label ? &e->xedit[id - P_X0] : &NONE;
+        return eng_x(ENGINES[t->eng_req % NENGINES], id - P_X0);
     }
     return &TP[id];
 }
@@ -315,7 +313,14 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
             *unit = "%";
         }
         break;
+    case F_PW:                                        /* (2.6) */
+        v *= d->unit[0] - 50;
+        fmt_int(val, clamp(50 + (v * 2 + (v < 0 ? -d->max : d->max)) / (d->max * 2), 4, 96));
+        *unit = "%";
+        break;
     case F_BIPCT:
+        if (!d->min)                                  /* (2.6) 0..127, the middle 0 %: J-DX7's DEC SUS REL */
+            v -= 64;
         fmt_int(val, v * 100 / 64);
         if (v > 0) {
             char t[8];
@@ -592,9 +597,11 @@ static int lnp_page_hidden(const page_t *pg);       /* LIVEnPERF 2.3: GLO > PLAY
 static int page_shown(const page_t *pg)
 {
     if (pg->scope == SC_TRACK && pg->id[0] >= P_X0 && pg->id[0] < P_NALL) {   /* (2.6: none of the page's four, no page) */
-        const param_desc_t *x = ENGINES[TSEL->eng_req % NENGINES]->xedit;
-        uint32_t i = pg->id[0] - P_X0;
-        return !is_drum(TSEL) && x && (x[i].label || x[i + 1u].label || x[i + 2u].label || x[i + 3u].label);
+        const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+        uint32_t i, n = 0;
+        for (i = 0; i < 4u; i++)
+            n |= eng_x(e, pg->id[0] - P_X0 + i)->label[0] != '-';
+        return !is_drum(TSEL) && n;
     }
     return (pg->id[0] != P_FTYPE || (!is_drum(TSEL) && TSEL->eng_req % NENGINES == 0u)) && !lnp_page_hidden(pg);
 }

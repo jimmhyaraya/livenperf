@@ -499,7 +499,7 @@ UI_SMALL static int lnp_snd_edited(uint32_t t)
     pat = lnp_snd_arp_pat(t);
     for (i = 0; i < P_NALL; i++) {
         int32_t x = tr->p[i];
-        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)) || i == P_AHOLD)   /* (2.4, UX, Auditor: KBD HOLD
+        if (param_kept(i) || lnp_song_prm(i) || (pat && arp_param(i)) || i == P_AHOLD || fm6_view(tr, i))   /* (2.4, UX, Auditor: KBD HOLD
                                                           * is playing, not an edit; the arp on or off is, QA M-1: kept
                                                           * with the sound as in 2.3.2, BANK SAVED keeps it) */
             continue;
@@ -1032,7 +1032,7 @@ static const lnp_near_t LNP_NEAR_DIG[] = {
       * GLASS PAD, FM BASS, STEEL DRUM, GLOCKEN, CELESTA, XYLOPHONE, HARP, BASS GTR, TUBE BELL, FM PLUCK, FM GRAND */
 static const lnp_near_t LNP_NEAR_GRN[] = {
     {ENGI_SAMPLE, "LOFI KEYS"}, {ENGI_PHYS, "VIBRA BAR"}, {ENGI_SAMPLE, "LOFI FLUTE"}, {ENGI_STRINGS, "BIG STRING"},
-    {ENGI_DCO, "DCO PAD"}, {ENGI_PHYS, "TANPURA"}, {ENGI_SAMPLE, "GRAND PNO"}, {ENGI_SAMPLE, "HORN STAB"},
+    {ENGI_DCO, "PULSE HAZE"}, {ENGI_PHYS, "TANPURA"}, {ENGI_SAMPLE, "GRAND PNO"}, {ENGI_SAMPLE, "HORN STAB"},
 };   /* LOFI CLOUD, VIBE HAZE, FLUTE DUST, STR CLOUD, SHIMMER, DRONE, PNO FREEZE, HORN CLOUD */
 UI_SMALL static uint32_t lnp_preset_named(uint32_t e, const char *n)
 {
@@ -1833,17 +1833,17 @@ typedef struct {
 #define LNP_FAC_FUNK 6u
 static const lnp_fbank_t LNP_FBANK[] = {
     {"MYGIRLS",                                          /* pop: piano, strings, bass; POP on DISCO, 104 */
-     {"DIGI PIANO", "BALLAD EP", "GOSPEL", "SOFT STR", "DCO BASS", "PULSE LEAD", "POLY BRASS", "CHORUS PAD", "FM BASS",
+     {"DIGI PIANO", "BALLAD EP", "GOSPEL", "SOFT STR", "NASAL BASS", "SONG LEAD", "POLY BRASS", "SLOW DAWN", "FM BASS",
       "SUPERSAW", "SOUL OOH", "VIOLINS 8", "STEEL GTR", "MUSIC BOX", "DREAM BELL", 0},
      LNP_FAC_POP, DRUM_SAMPLED + 15u, 104},
     {"MYATUN",                                           /* (0.7's MY ATUN) EP, pad, bass; ROCK on 80S, 100 */
      {"TINE EP", "STAGE EP", /* (1.1: no sample in the template) */ "SOUL ORGAN", "WARM PAD", "SUB BASS", "SYNC LEAD",
-      "BRASS SECT", "PD STRING", "MINI BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR", "8BIT ARP",
+      "BRASS SECT", "POLY STRGS", "THICK BASS", "ACID SAW", "CHOIR AAH", "80S POLY", "BIG STRING", "NYLON GTR", "8BIT ARP",
       0},                                                /* (2.0: 15 in a row, place 16 free; the drums the song's own) */
      LNP_ATUN_GRV, LNP_ATUN_KIT, 100},
     {"MYMILA",                                           /* funk: organ, lead, bass; FUNK on VINTAGE, 112 */
-     {"DIRTY B3", "FUNK CLAV", "FM EP", "MINI LEAD", "SLAP BASS", "FAT BRASS", "SYN BRASS", "PWM STRING", "RUBBER BAS",
-      "TALKBOX", "DISCO STR", "MUTED GTR", "G-FUNK LD", "HOUSE CHRD", "WAH CLAV", 0},
+     {"DIRTY B3", "FUNK CLAV", "FM EP", "PROG LEAD", "SLAP BASS", "FAT STAB", "SYN BRASS", "STRINGS", "SNAP FUNK",
+      "TALKBOX", "DISCO STR", "MUTED GTR", "G-FUNK LD", "WAH CHORD", "WAH CLAV", 0},
      LNP_FAC_FUNK, DRUM_SAMPLED + 4u, 112},
 };
 #define LNP_NFAC NELEM(LNP_FBANK)

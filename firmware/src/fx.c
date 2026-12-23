@@ -283,6 +283,8 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     int32_t ca0, ca1, cb0, cb1, ma, mb, dca, dcb;
     if (rev_g_last < 0)
         rev_g_last = g, rev_k_last = lpk, cho_d_last = cdepth;
+    cdepth = clamp(cdepth, cho_d_last - 6, cho_d_last + 6);   /* (LIVEnPERF 2.6, QA R26-01: a detent a block; the whole
+                                                         * travel in one was the reads at 24 times their speed, a click) */
     gq = rev_g_last << CTL_LOG2, dgq = g - rev_g_last, kq = rev_k_last << CTL_LOG2, dkq = lpk - rev_k_last;
     rev_g_last = g, rev_k_last = lpk;
     if (rev_frz)                                        /* (LIVEnPERF 2.6, QA FRZ-01: let go, the loop comes down from */

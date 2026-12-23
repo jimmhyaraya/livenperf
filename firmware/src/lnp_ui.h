@@ -26,6 +26,8 @@ static void lnp_bun_back(void);                                 /* (1.4.3) BROWS
 static uint8_t lnp_newnm;                                       /* (1.2.3, Jim) NAME opened for a song just made: ENTER saves, back on the set */
 static uint8_t lnp_fx_back;                                     /* (1.2.2, Jim) FX opened from a sound's page: 1 + that page, HOME goes back there */
 static uint8_t lnp_show;                                        /* LIVEnPERF: Show mode (lnp_song.c): no edits, no writes */
+static uint8_t lnp_ly_skip;                                     /* 2.6 (UX): Show just left: a button still held since then is
+                                                                 * not a tap when let go (layers_input; FX opened its page) */
 static int16_t lnp_bpm_mom = -1;                                /* (2.0, E28, the coordinator) the tempo ALGORITHM or TAP
                                                                  * left: momentary, not "unsaved" while it stands (lnp_cap_crc);
                                                                  * SAVE keeps it. -1: none (a song loaded) */
@@ -109,6 +111,7 @@ static void lnp_knob_map(uint32_t slot);
 static uint8_t lnp_spk;                                        /* (1.2.1, Jim: SETLIST > ADD SONG, the songs to pick from: lnp_pages.c) */
 static int16_t lnp_big_r[4];                                    /* (Jim 2026-12-12) the columns' gauges, for the knob's view */
 static int lnp_focus_draw(void); static int lnp_alg_cell(uint32_t c, int32_t x0, int32_t y0); static void lnp_fx_tag(void);                                /* a page without a graph: the knob turned, large (lnp_pages.c) */
+static void lnp_ops_draw(void);
 static uint32_t lnp_focus_sig(void);
 static char lnp_menu_ti[12];                                    /* (the setup menu's footer title, "SETUP 2/5": ui_menu.c, Jim N5) */
 static void drum_std_cols(void);                               /* the drums' pages in the pages' frame (lnp_ui.c) */

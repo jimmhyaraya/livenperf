@@ -593,10 +593,10 @@ int main(void)
         apply_preset_to(t, 2u), frames(1);
         for (k = 0; k < 8u; k++)
             s8[k] = t->p[P_E0 + k];
-        EG_TAP(15), EG_TAP(9), EG_TAP(1), EG_TAP(7);    /* (DCO STRING: CHOR I+II, WAVE OFF, HPF 0, NOIS full) */
+        EG_TAP(15), EG_TAP(9), EG_TAP(1), EG_TAP(7);    /* (PALE AIR: CHOR I+II, SAW with the pulse, HPF 0, NOIS full) */
         for (k = 0, n = 0; k < 8u; k++)
             n += t->p[P_E0 + k] != s8[k];
-        CHECK(n == 4u && t->p[P_E7] == 3 && t->p[P_E0] == 3 && !t->p[P_E4] && t->p[P_E3] == 127, "DCO: the pads changed %u values",
+        CHECK(n == 4u && t->p[P_E7] == 3 && t->p[P_E0] == 2 && !t->p[P_E4] && t->p[P_E3] == 127, "DCO: the pads changed %u values",
               n);
         CHECK(lnp_snd_edited(song.sel), "DCO: rehearsal, the pads' change an edit, as a knob's");
         EG_TAP(16);                                      /* (2.3, QA M3: an edit to lose, asked first; again: RESET) */

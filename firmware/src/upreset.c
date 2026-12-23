@@ -226,9 +226,8 @@ UI_SMALL static int up_parse(const uint8_t *a, uint32_t na, up_rec_t *r, uint32_
 #ifndef UP_HOST
 UI_SMALL static const param_desc_t *up_desc(uint32_t e, uint32_t i)
 {
-    static const param_desc_t NONE = {"-", F_INT, 0, 0, 0, 0, 0};
     if (i >= P_X0)                                   /* (2.6) */
-        return ENGINES[e]->xedit && i < P_NALL && ENGINES[e]->xedit[i - P_X0].label ? &ENGINES[e]->xedit[i - P_X0] : &NONE;
+        return eng_x(ENGINES[e], i - P_X0);
     return i >= P_E0 ? &ENGINES[e]->edit[i - P_E0] : &TP[i];
 }
 
@@ -271,6 +270,8 @@ UI_SMALL static void up_xvals(uint32_t e, const up_crec_t *c, const int16_t *x, 
             v[up_xat(e, i)] = def[up_xat(e, i)];
     else if (!x && ENGINES[e]->from25)
         ENGINES[e]->from25(v);
+    if (e == ENGI_FM6)                               /* (its bank voice may be another since it was stored) */
+        fm6_relink(v);
 }
 UI_SMALL static uint32_t up_weng(const up_rec_t *r)   /* (2.6) up_eng, of a wide record */
 {

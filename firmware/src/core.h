@@ -56,6 +56,9 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #ifndef LNP_OBX
 #define LNP_OBX 1
 #endif
+#ifndef LNP_OBX_SIDE            /* J-OBX: each voice at its own place in the stereo (eng_obx.c), in the part's side channel */
+#define LNP_OBX_SIDE LNP_OBX
+#endif
 #ifndef LNP_FISA
 #define LNP_FISA 1
 #endif
@@ -95,7 +98,8 @@ enum {
     F_INT, F_PCT, F_BIPCT, F_TIME, F_LFOHZ, F_CUTOFF, F_DB, F_SEMI, F_ENUM, F_BPM, F_NOTE,
     F_ONOFF, F_OCT, F_STEPS,
     F_SWING,                    /* 0..100: MPC swing, 50 % (straight) .. 75 % */
-    F_FILT                      /* -64..63: the DJ filter, LP <- OFF -> HP */
+    F_FILT,                     /* -64..63: the DJ filter, LP <- OFF -> HP */
+    F_PW                        /* (LIVEnPERF 2.6) a pulse's width as it sounds: 50 % (square) at 0, unit[0] % at max */
 };
 
 typedef struct {
@@ -210,6 +214,7 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
                                   * fraction (1/4096); FM6 reads it (the others take inc) */
     int32_t cut0, shp0;          /* LIVEnPERF 2.2: cutoff and shape with the last block's ENV / LFO amounts (voice.c:
                                   * cutoff and shape themselves unless one moved; an engine ramps from them) */
+    int32_t at_shp;              /* (2.6) AFTERTOUCH's part of shape (J-DX7: the feedback; the LFO's is its vibrato) */
 } vmod_t;
 
 typedef struct {
@@ -260,11 +265,12 @@ typedef struct {
      * unison_spread), and the part's block after its voices (the DCO's chorus, the STRINGS' ensemble: eng_bbd.c) */
     void (*spread)(struct track *t, voice_t *v, uint32_t r);
     void (*post)(struct track *t, int32_t *out, uint32_t n);
-    /* (LIVEnPERF 2.6; optional) P_X0..: the descriptors (NPX of them; a label of 0: none), each preset's values (NPX a
+    /* (LIVEnPERF 2.6; optional) P_X0..: the descriptors (xn of them; a label of 0: none), each preset's values (xn a
      * preset; 0: the defaults), the envelope the filter gets in place of the amplitude's (voice.c: v's, this block, Q15),
      * and a USER sound stored for this engine before 2.6 (p: P_NALL values, P_X* at the defaults) made this engine's */
     const param_desc_t *xedit;
-    const int8_t (*xpre)[NPX];
+    const int8_t *xpre;
+    uint8_t xn;
     int32_t (*fenv)(struct track *t, voice_t *v, int32_t env);
     void (*from25)(int16_t *p);
     const char *xtitle[3];       /* the pages' titles: P_X0..3 EDIT 3, P_X4..7 EDIT 4, P_X8..11 ENV FLT (0: those); a page is

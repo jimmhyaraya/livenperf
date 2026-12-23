@@ -57,7 +57,7 @@ static inline int pro_own(const int16_t *p)
 }
 #endif
 /* a block of the filter envelope, before the voice's modulation is made; env: the volume's. Q15 */
-static int32_t pro_fenv(const track_t *t, voice_t *v, int32_t env)
+static int32_t pro_fenv(track_t *t, voice_t *v, int32_t env)
 {
     const int16_t *p = t->p;
     int32_t f = v->s[7] & PRO_FE_VAL, atk = v->s[7] & PRO_FE_ATK;
@@ -104,7 +104,7 @@ static inline int32_t pro_track(const int16_t *p, int32_t d)
 }
 
 /* one TPT one-pole stage (LIVEnPERF 1.1's ladder) */
-static inline int32_t pro_tpt(int32_t x, int32_t *s, int32_t gk)
+static inline __attribute__((always_inline)) int32_t pro_tpt(int32_t x, int32_t *s, int32_t gk)
 {
     int32_t v = mulq16(x - *s, (uint32_t)gk), y = v + *s;
     *s = y + v;
@@ -229,7 +229,7 @@ static inline void pro_coef(pro_coef_t *q, int32_t c, uint32_t k)
     q->ks = (((k * (65536u - g)) >> 16) * g2) >> 16;
 }
 /* a sample of it: the stages st[0..3] Q15 << 7, the first one's input through tanh */
-static inline int32_t pro_filter(int32_t x, int32_t *st, const pro_coef_t *q)
+static inline __attribute__((always_inline)) int32_t pro_filter(int32_t x, int32_t *st, const pro_coef_t *q)
 {
     uint32_t g = q->g;
     int32_t S = st[3] + mulq16(st[2] + mulq16(st[1] + mulq16(st[0], g), g), g);
@@ -247,10 +247,16 @@ static inline uint32_t pro_exp(uint32_t inc, int32_t d)
     f = (int32_t)((3u << 29) >> d);
     return (uint32_t)(r > f ? f : r) << d;
 }
+/* osc_saw for inc < half a turn: one test a sample instead of two away from the wrap (the same to the last bit) */
+static inline int32_t pro_saw(uint32_t ph, uint32_t inc)
+{
+    int32_t s = (int32_t)(ph >> 16) - 32768;
+    return ph + inc < inc + inc ? s - blep(ph, inc) : s;
+}
 /* oscillator A, band-limited, and plain (SYNC's step is measured on that): the saw at half scale, the pulse as high */
 static inline int32_t pro_osc(uint32_t pls, uint32_t ph, uint32_t inc, uint32_t w)
 {
-    return pls ? osc_pulse(ph, inc, w) : osc_saw(ph, inc) >> 1;
+    return pls ? (pro_saw(ph, inc) - pro_saw(ph + w, inc)) >> 1 : pro_saw(ph, inc) >> 1;
 }
 static inline int32_t pro_plain(uint32_t pls, uint32_t ph, uint32_t w)
 {
@@ -275,7 +281,8 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     int32_t pw = m->shape - (64 << 8) + p[PRO_PW] * 256, pw0;
     int32_t am0 = clamp(PRO_WAS(t, PRO_PMOD), 0, 127), dmix = 0, dwm = 0, dfm = 0, dw = 0;   /* (a value turned: its ramp) */
     uint32_t k0 = (uint32_t)clamp(PRO_WAS(t, PRO_RES), 0, 127) * 312682u / 1000u;
-    uint32_t w = 1u << 31;
+    int32_t mix[CTL + 1], bb[CTL], amp0 = m->amp0, da = m->amp1 - amp0, ax = 0;   /* (ax: dsp.c amp_at's ramp) */
+    uint32_t w = 1u << 31, seg;
     pro_coef_t q;
 
     if (c0 == -32513)                                   /* (a fresh note: every value where it is) */
@@ -314,7 +321,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         sb = amt * 161;                                 /* 0.624 octave (Q15) */
     if (rt == PRO_R_EPW)
         pw += mulq15(m->envq15, amt * 258), pw0 += mulq15(m->envq15, am0 * 258);   /* (the envelope narrows the pulse: */
-    if (rt == PRO_R_BPW)                                /* a whole turn) */
+    if (rt == PRO_R_BPW && pls)                         /* a whole turn) */
         wm = am0 * 142, dwm = (amt - am0) * 142 / (int32_t)n;   /* 0.55 of a turn */
     i = (uint32_t)v->s[7] >> 26;                        /* (QA Y64-03) the filter's share, 0 .. 60: a pad brings it in and */
     i = c0 == -32513 ? (fp ? 60u : 0u) : fp ? (i < 60u ? i + 4u : 60u) : i ? i - 4u : 0u;   /* out in 11 ms, no step */
@@ -344,66 +351,95 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     kk = k0;
     pro_coef(&q, cc, kk);
 
-    for (i = 0; i < n; i++) {
-        int32_t b, a, x, y;
-        uint32_t inc = ia;
+    /* a loop for each part of it, few values alive in each: B (its share of the mix in mix[], itself, from 0 up, in bb[]),
+     * A, the filter. mix[] runs a sample late */
+    mix[0] = prev;
+    if (!(mixb | dmix | sb | wm | dwm | fm | dfm)) {    /* (B not heard, bends nothing) */
+        for (i = 0; i < n; i++)
+            mix[i + 1u] = 0;
+    } else {
+        uint32_t ph = pb;
         if (wb == 0u) {
-            b = osc_saw(pb, ib);
-            x = mulq15(b, mixb) >> 1;
+            for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
+                int32_t b = pro_saw(ph, ib);
+                mix[i + 1u] = mulq15(b, mixb) >> 1;
+                bb[i] = b + off;
+            }
         } else if (wb == 2u) {
-            b = osc_pulse(pb, ib, 1u << 31);
-            x = mulq15(b, mixb);
-            b *= 2;
+            for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
+                int32_t b = (pro_saw(ph, ib) - pro_saw(ph + (1u << 31), ib)) >> 1;
+                mix[i + 1u] = mulq15(b, mixb);
+                bb[i] = b * 2 + off;
+            }
         } else {
-            b = osc_tri(pb);
-            x = mulq15(b, mixb) >> 1;
+            for (i = 0; i < n; i++, ph += ib, mixb += dmix) {
+                int32_t b = osc_tri(ph);
+                mix[i + 1u] = mulq15(b, mixb) >> 1;
+                bb[i] = b;
+            }
         }
-        mixb += dmix;
-        b += off;
-        if (sb)
-            inc = pro_exp(ia, mulq15(b, sb));
-        ia += (uint32_t)dia;
-        if (wm | dwm) {
-            w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(b, wm), -PRO_WMAX, PRO_WMAX) << 17);
-            pw0 += dw, wm += dwm;
+    }
+    if (!(sync | (uint32_t)(sb | wm | dwm | dia))) {    /* A by itself */
+        if (pls) {
+            for (i = 0; i < n; i++, pa += ia)
+                w += (uint32_t)dw, mix[i + 1u] += (pro_saw(pa, ia) - pro_saw(pa + w, ia)) >> 1;
         } else {
-            w += (uint32_t)dw;
+            for (i = 0; i < n; i++, pa += ia)
+                mix[i + 1u] += pro_saw(pa, ia) >> 1;
         }
-        if (sync && pb < ib) {                          /* B wrapped since the last sample: A starts over there */
-            uint32_t d = ib >> 15, tq = d ? pb / d : 0u, i2 = inc >> 15, pre, u;
-            int32_t h;
-            tq = tq > 32767u ? 32767u : tq;             /* how long ago, Q15 of a sample */
-            pre = pa - tq * i2;                         /* where A was then */
-            h = pro_plain(pls, 0, w) - pro_plain(pls, pre, w);   /* the step */
-            if (pa >= inc)                              /* (A about to wrap by itself: its own is in already) */
-                prev += ((h >> 2) * (int32_t)((tq * tq) >> 15)) >> 14;
-            pa = tq * i2;
-            u = 32767u - tq;
-            a = pro_plain(pls, pa, w) - (((h >> 2) * (int32_t)((u * u) >> 15)) >> 14);
-        } else {
-            a = pro_osc(pls, pa, inc, w);
+        pb += ib * n;
+    } else {
+        for (i = 0; i < n; i++) {
+            uint32_t inc = sb ? pro_exp(ia, mulq15(bb[i], sb)) : ia;
+            int32_t a;
+            ia += (uint32_t)dia;
+            if (wm | dwm) {
+                w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(bb[i], wm), -PRO_WMAX, PRO_WMAX) << 17);
+                pw0 += dw, wm += dwm;
+            } else {
+                w += (uint32_t)dw;
+            }
+            if (sync && pb < ib) {                      /* B wrapped since the last sample: A starts over there */
+                uint32_t d = ib >> 15, tq = d ? pb / d : 0u, i2 = inc >> 15, pre, u;
+                int32_t h;
+                tq = tq > 32767u ? 32767u : tq;         /* how long ago, Q15 of a sample */
+                pre = pa - tq * i2;                     /* where A was then */
+                h = pro_plain(pls, 0, w) - pro_plain(pls, pre, w);   /* the step */
+                if (pa >= inc)                          /* (A about to wrap by itself: its own is in already) */
+                    mix[i] += ((h >> 2) * (int32_t)((tq * tq) >> 15)) >> 14;
+                pa = tq * i2;
+                u = 32767u - tq;
+                a = pro_plain(pls, pa, w) - (((h >> 2) * (int32_t)((u * u) >> 15)) >> 14);
+            } else {
+                a = pro_osc(pls, pa, inc, w);
+            }
+            pa += inc;
+            pb += ib;
+            mix[i + 1u] += a;
         }
-        pa += inc;
-        pb += ib;
-        x += a;
-        y = prev;
-        prev = x;
-        x = y;
+    }
+    prev = mix[n];
+    seg = fm | dfm ? 2u : c0 != c1 || k0 != k ? 8u : n;
+    for (i = 0; i < n;) {
+        uint32_t end = i + seg;
         if ((c0 != c1 || k0 != k) && !(i & 7u)) {       /* a cutoff that moves: four times a block */
             cc = c0 + ((c1 - c0) * (int32_t)(i + 8u)) / (int32_t)n;
             kk = k0 + (uint32_t)((int32_t)(k - k0) * (int32_t)(i + 8u) / (int32_t)n);
-            if (!(fm | dfm))
+            if (seg != 2u)
                 pro_coef(&q, cc, kk);
         }
-        if ((fm | dfm) && !(i & 1u))
-            pro_coef(&q, cc + mulq15(b, fm), kk), fm += dfm * 2;
-        x = pro_filter(x, st, &q);
-        if (bl) {
-            int32_t d = dc >> 9;
-            dc += bl == 2 ? x - d : -d;                    /* (just off: it lets go) */
-            x = clamp(x - d, -65000, 65000);
+        if (seg == 2u)
+            pro_coef(&q, cc + mulq15(bb[i], fm), kk), fm += dfm * 2;
+        for (; i < end; i++) {
+            int32_t x = pro_filter(mix[i], st, &q);
+            if (bl) {
+                int32_t d = dc >> 9;
+                dc += bl == 2 ? x - d : -d;             /* (just off: it lets go) */
+                x = clamp(x - d, -65000, 65000);
+            }
+            out[i] += mulq15(mulq15(x, amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)), VOICE_FS) << 1;
+            ax += da;
         }
-        out[i] += mulq15(mulq15(x, amp_at(m, i)), VOICE_FS) << 1;
     }
     v->ph[0] = pa;
     v->ph[1] = pb;

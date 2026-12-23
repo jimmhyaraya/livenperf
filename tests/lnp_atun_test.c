@@ -624,6 +624,11 @@ int main(void)
         hold_edit(1100);
         encs[panel.enc[EN_K1]] += 9;
         frames(3);
+        for (pr = 0; pr < 9u && lnp_pon_same() != LNP_NONE; pr++) {   /* (one the song has not: BANK's order moves) */
+            encs[panel.enc[EN_K1]] += 1;
+            frames(3);
+        }
+        uint32_t se, sp;
         e = TSEL->eng_req, pr = TSEL->preset;
         CHECK(!TSEL->user && (e != lnp_song(lnp_cur)->snd[s1].engine || pr != lnp_song(lnp_cur)->snd[s1].preset),
               "PUT ON: another factory sound heard (%u %u)", (unsigned)e, (unsigned)pr);
@@ -641,8 +646,9 @@ int main(void)
         lnp_lbl_n = 12;                                  /* (the message says the whole name) */
         lnp_snd_label(nm, lnp_cur, 1);
         lnp_lbl_n = 8;
-        CHECK(!lnp_pon_src && lnp_place == 1u && lnp_tsnd[song.sel] == 1u && lnp_song(lnp_cur)->snd[1].engine == e &&
-                  lnp_song(lnp_cur)->snd[1].preset == pr && fl_erases != fe && !strncmp(ui.msg, "2: ", 3) &&
+        se = lnp_song(lnp_cur)->snd[1].engine, sp = lnp_song(lnp_cur)->snd[1].preset;
+        org_fac_live(&se, &sp);                          /* (2.6: J-FISA's combos of 2.5 are kept by WHEEL's numbers) */
+        CHECK(!lnp_pon_src && lnp_place == 1u && lnp_tsnd[song.sel] == 1u && se == e && sp == pr && fl_erases != fe && !strncmp(ui.msg, "2: ", 3) &&
                   !strcmp(ui.msg + 3, nm),
               "SAVE again: into place 2 of the song, chosen, said (%s)", ui.msg);
         CHECK(trk[song.sel].eng_req == e && trk[song.sel].preset == pr && cur_page()->graph == GR_BROWSE,

@@ -83,7 +83,7 @@ An absent status byte retains the original reply format.
 | --- | --- | --- |
 | 27 TRACK | — (query), or track (select it) | selected track, NTRK, then per track: engine byte, preset, level v14, mute (0/1), armed (0/1, live recording) |
 | 28 TRACK_MIX | track (get), or track, level v14 (0..127), mute (set) | track, level v14, mute. The drum track's level is global `G_DRLVL` (GLO > DRUMS LEVEL); mute is the track's `P_MUTE` |
-| 29 TRACK_DUMP | track | track, engine byte, preset, P_COUNT × v14 (that track's parameters; no globals) |
+| 29 TRACK_DUMP | track | track, engine byte, preset, P_COUNT × v14 (that track's parameters; no globals); LIVEnPERF 2.6: then the engine's own values, ids 72..95 (24 × v14); GET, SET, DESC, CHANGED and TRACK_PARAM take those ids too (scope 0), DUMP ends with them |
 | 30 TRACK_STEP | track, index (get), or track, index, n, note0..3, time, flags, vel [, lvl, hi, rat] (set) | track, index, n, note0..3, time, flags, vel, then (v5) lvl, hi, rat |
 
 | cmd (v4) | Request args | Reply args |
@@ -142,9 +142,12 @@ All little endian.
 | 3 | TIME | 8 | ENUM | 13 | STEPS |
 | 4 | LFOHZ | 9 | BPM | 14 | SWING |
 | | | | | 15 | FILT |
+| | | | | 16 | PW (2.6) |
 
 v5 formats: **SWING** 0..100 shown as the MPC swing, 50 % (straight) + value / 4 (so 75 % at 100);
 **FILT** −64..63: 0 OFF, below 0 a low-pass closing (LP 1..100 %), above 0 a high-pass (HP 1..100 %).
+**PW** (2.6): a pulse's width in %, 50 (square) at 0; `unit` is one byte, not text: the width at max (it may be below
+50). Shown: 50 + value × (unit − 50) / max, kept within 4..96.
 **PCT** is the share of the range: value × 100 / max (rounded).
 
 The editor should show the value with the unit; formatting it exactly like the device does

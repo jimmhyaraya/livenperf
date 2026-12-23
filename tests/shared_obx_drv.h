@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* J-OBX driven by hand, the same in every host (tests/shared_obx_test.c: LIVEnPERF's; the J Edition's: this file after
- * its hostsim.c with main renamed, printing obx_drv's hashes: how OBX_REF was made, from yei/firmware/src/eng_obx.c as
- * it was before the engine was shared). Everything voice.c gives the engine is made here, so only the engine is compared.
+ * its hostsim.c with main renamed, printing obx_drv's hashes: how OBX_REF was made, from yei/firmware/src/eng_obx.c in
+ * its 0.6.5, 4d823bf6; -DDRV_HW=0, 1 and 2: its three marks. -DDRV_FADE: SLOPE moved
+ * under a sound, which LIVEnPERF's voice.c brings down first). Everything voice.c gives the engine is made here, so
+ * only the engine is compared.
  * The values by the engine's own names; the sweep in even semitones (the J Edition's is 2/7 semitone a step) */
 #ifndef OBX_LFO_PIT
 #define OBX_LFO_PIT(l, d) ((((l) * (d) * 3) >> 15) * 256)
@@ -11,6 +13,9 @@
 #define DRV_SWEEP(p, st) ((p)[OBX_PENV] = (int16_t)((st) * 7 / 2))
 #endif
 #define DRV_N 64u
+#ifndef DRV_HW
+#define DRV_HW 2
+#endif
 static uint32_t drv_s;
 static int32_t drv_r(int32_t lo, int32_t hi)
 {
@@ -47,7 +52,7 @@ static uint64_t obx_drv(uint32_t sc, int32_t *peak)          /* scenario sc: 3 v
     drv_vals(t->p, 0);
     t->p[P_VOICE] = sc % 5u == 4u ? V_UNISON : V_POLY;
 #ifdef OBX_HW
-    t->p[OBX_HW] = 1;
+    t->p[OBX_HW] = DRV_HW;
 #endif
     t->lfo_val = 0, t->lfo_fade = 32767;
     for (i = 0; i < 3u; i++) {
@@ -60,8 +65,14 @@ static uint64_t obx_drv(uint32_t sc, int32_t *peak)          /* scenario sc: 3 v
     *peak = 0;
     for (b = 0; b < 300u; b++) {
         int32_t lf = mulq15(t->lfo_val, t->lfo_fade), d;
-        if (b % 40u == 39u)
+        if (b % 40u == 39u) {
+            int32_t pole = t->p[OBX_POLE];
             drv_vals(t->p, 1);
+#ifndef DRV_FADE
+            for (i = 0; i < 3u && pole != t->p[OBX_POLE]; i++)
+                t->v[i].env_out = 0;                     /* (as after LIVEnPERF's PE_DIP) */
+#endif
+        }
         d = OBX_LFO_PIT(lf, t->p[P_LD_PIT]);
         lfo += 900;
         t->lfo_val = t->p[P_LWAVE] == 3 ? ((lfo >> 14) & 1 ? 32767 : -32767) : (lfo & 0xFFFF) - 32768;
@@ -69,6 +80,9 @@ static uint64_t obx_drv(uint32_t sc, int32_t *peak)          /* scenario sc: 3 v
             t->lfo_val = (t->lfo_val + 32768) >> 1;
         obx_block(t);
         memset(out, 0, sizeof out);
+#ifdef DRV_LEFT
+        memset(DRV_LEFT(t), 0, sizeof out);
+#endif
         for (i = 0; i < 3u; i++) {
             voice_t *v = &t->v[i];
             vmod_t m;
@@ -91,6 +105,9 @@ static uint64_t obx_drv(uint32_t sc, int32_t *peak)          /* scenario sc: 3 v
             int32_t a = out[j] < 0 ? -out[j] : out[j];
             *peak = a > *peak ? a : *peak;
             h = (h ^ (uint32_t)out[j]) * 1099511628211ull;
+#ifdef DRV_LEFT
+            h = (h ^ (uint32_t)DRV_LEFT(t)[j]) * 1099511628211ull;
+#endif
         }
     }
     return h;
