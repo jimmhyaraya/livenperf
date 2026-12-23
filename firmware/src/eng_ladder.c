@@ -114,7 +114,7 @@ static void ladder_spread(track_t *t, voice_t *v, uint32_t r)
 }
 
 static const engine_t ENG_LADDER = {
-    "LADDER", {"OSC", "MIX+FLT"},
+    "J-MINI", {"OSC", "MIX+FLT"},
     {
         {"WAVE", F_ENUM, 0, 3, 0, N_LADDER_WAVE, 0},
         {"WAV2", F_ENUM, 0, 23, 0, N_LADDER_WAV2, 0},

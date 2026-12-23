@@ -23,7 +23,7 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #ifndef LNP_CUERPO               /* (2.1 prototype, Core 4) the CUERPO engine (eng_cuerpo.c), 26: off in every build until it ships */
 #define LNP_CUERPO 0
 #endif
-#define NENGINES 29u               /* (LIVEnPERF 2.6: 26 REZO's place, empty without LNP_CUERPO; JU8 27, OBX 28. 1.1: + LADDER 12, POLYMOD .. CLAV 13 .. 18; after 1.2.3: OPS4 19,
+#define NENGINES 30u               /* (LIVEnPERF 2.6: 26 REZO's place, empty without LNP_CUERPO; JU8 27, OBX 28, FISA 29. 1.1: + LADDER 12, POLYMOD .. CLAV 13 .. 18; after 1.2.3: OPS4 19,
                                   * SLICE 20 (stored from now: a build without it keeps its place, empty), WAVE 21,
                                   * SUPERSAW 22; after 1.3: LA 23, REED 24, BLADE 25) */
 #define ENGI_GRAIN 8u            /* GRAIN, PHYS, NOISE (SLOOP 2.5, appended after FM6: the stores keep the numbers) */
@@ -56,11 +56,15 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #ifndef LNP_OBX
 #define LNP_OBX 0
 #endif
-#define LNP_NEW26(e) ((e) == ENGI_JU8 ? LNP_JU8 : (e) == ENGI_OBX && LNP_OBX)
+#ifndef LNP_FISA
+#define LNP_FISA 0
+#endif
+#define LNP_NEW26(e) ((e) == ENGI_JU8 ? LNP_JU8 : (e) == ENGI_OBX ? LNP_OBX : (e) == ENGI_FISA && LNP_FISA)
 #define ENG_LACK(e) ((e) >= NENGINES || (!LNP_CUERPO && (e) == ENGI_CUERPO) || ((e) >= ENGI_JU8 && !LNP_NEW26(e)))   /* a number this
                                   * build has no engine for: its sounds are PHYS's (lnp_bk.c) */
 #define ENGI_JU8 27u             /* (2.6, Jim 2026-12-22: the Yei Edition's tuned engines) J-8's */
 #define ENGI_OBX 28u             /* J-OBX's */
+#define ENGI_FISA 29u            /* J-FISA's: the organ engine's combo registrations (7, J-B3, has the tonewheels') */
 #define ENGI_FM6 9u              /* the FM6 engine's index (eng_fm6.c, the stores: append-only) */
 #ifndef LNP_AT                   /* (2.0-A, capabilities not boards) the sound's AFTERTOUCH (P_AT) in voice.c: the SMK-37's pads,
                                   * and a MIDI keyboard's channel or poly pressure (2.0, coordinator, QA MIDI M6: on every

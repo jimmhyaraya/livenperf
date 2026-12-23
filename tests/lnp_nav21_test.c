@@ -1197,7 +1197,7 @@ int main(int argc, char **argv)
              knob(EN_K3, 1);
          CHECK(!strcmp(col_val(2, 0), "SUPSAW"), "M21-15: ENGINE SUPERSAW's column: %s", col_val(2, 0));
          lnp_lib_eng = ENGI_POLYMOD + 1u;
-         CHECK(!strcmp(col_val(2, 0), "POLYMD"), "M21-15: POLYMOD: %s", col_val(2, 0));
+         CHECK(!strcmp(col_val(2, 0), "J-PRO"), "M21-15: J-PRO: %s", col_val(2, 0));
          lnp_lib_eng = ENGI_STRINGS + 1u;
          CHECK(!strcmp(col_val(2, 0), "STRNGS"), "M21-15: STRINGS: %s", col_val(2, 0));
          lnp_lib_eng = ENGI_TINE + 1u;

@@ -1220,7 +1220,7 @@ UI_SMALL static void lnp_graph_song(void) /* the song loaded, large */
  * reached the next column, "POLYMODPUT IN", or were cut, "SUPERSA"); the whole name stays in the notice and the rows */
 UI_SMALL static const char *lnp_eng_col(const char *n)
 {
-    return str_eq(n, "POLYMOD") ? "POLYMD" : str_eq(n, "STRINGS") ? "STRNGS" : str_eq(n, "SUPERSAW") ? "SUPSAW" : n;
+    return str_eq(n, "STRINGS") ? "STRNGS" : str_eq(n, "SUPERSAW") ? "SUPSAW" : n;
 }
 UI_SMALL static const char *lnp_vel_name(uint32_t e) { return e >= NENGINES ? "DRUMS" : N_ENGNAME[e % NENGINES]; }
 UI_SMALL static void lnp_vel_step(int32_t s)            /* KNOB 4: the next engine (not a retired one), then DRUMS */

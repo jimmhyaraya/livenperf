@@ -195,7 +195,7 @@ static const preset_t DCO_PRESETS[] = {
 };
 
 static const engine_t ENG_DCO = {
-    "DCO", {"OSC", "FLT"},
+    "J-106", {"OSC", "FLT"},
     {
         {"PLS", F_INT, 0, 127, 0, 0, 0},
         {"SAW", F_PCT, 0, 127, 110, 0, 0},

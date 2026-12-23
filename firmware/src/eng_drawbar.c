@@ -344,7 +344,7 @@ static const preset_t DRAWBAR_PRESETS[] = {
 };
 
 static const engine_t ENG_DRAWBAR = {
-    "WHEEL", {"BARS", "TONE"},
+    "J-B3", {"BARS", "TONE"},
     {
         {"REG", F_ENUM, 0, DRW_NREG - 1u, 4, N_DRW_REG, 0},   /* (LIVEnPERF after 1.2.3: + COMBO) */
         {"SUB", F_INT, -8, 8, 0, 0, 0},

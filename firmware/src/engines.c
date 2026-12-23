@@ -184,6 +184,7 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &EN
 #endif
                                                     &ENG_RETIRED,   /* 27 ENGI_JU8 (2.6) */
                                                     &ENG_RETIRED,   /* 28 ENGI_OBX */
+                                                    &ENG_RETIRED,   /* 29 ENGI_FISA */
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");
 _Static_assert(ENGI_DIGITAL == 1u && ENGI_CHIP == 3u && ENGI_SAMPLE == 4u && ENGI_TRIO == 6u && ENGI_GRAIN == 8u && ENGI_PHYS == 10u && ENGI_NOISE == 11u && ENGI_LADDER == 12u && ENGI_POLYMOD == 13u &&

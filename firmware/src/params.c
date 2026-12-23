@@ -66,10 +66,10 @@ static const char *const N_SLCR[] = {"OFF", "GATE", "REPT"};   /* SL_OFF .. SL_S
 static const char *const N_SLDIV[] = {"1/8", "1/16", "1/32", "8T", "16T", "32T"};   /* SL_DEN */
 static const char *const N_CHORD[] = {"OFF", "TRIAD", "7TH", "9TH", "SUS4", "POWER"};   /* seq.c CHORD_DEG */
 static const char *const N_ROLL[] = {"1/8", "1/16", "1/32", "32T", "1/64"};   /* seq.c ROLL_DEN */
-static const char *const N_ENGNAME[] = {"ANALOG", "-", "PHASE", "CHIP", "SAMPLE", "VOICE", "-", "WHEEL", "-",   /* (LIVEnPERF 1.1:
+static const char *const N_ENGNAME[] = {"ANALOG", "-", "J-CZ1", "CHIP", "SAMPLE", "VOICE", "-", "J-B3", "-",   /* (LIVEnPERF 1.1:
                                         * DIGITAL, TRIO, GRAIN retired; LOFI + TRIO = CHIP) */
-                                        "FM6", "PHYS", "NOISE", "LADDER",   /* (LIVEnPERF 1.1) */
-                                        "POLYMOD", "DCO", "ACID", "STRINGS", "TINE", "CLAV",
+                                        "J-DX7", "PHYS", "NOISE", "J-MINI",   /* (LIVEnPERF 1.1) */
+                                        "J-PRO", "J-106", "ACID", "STRINGS", "TINE", "CLAV",
                                         "OPS4",   /* (LIVEnPERF after 1.2.3) */
 #if FELUCCA_SLICE
                                              "SLICE",
@@ -77,13 +77,13 @@ static const char *const N_ENGNAME[] = {"ANALOG", "-", "PHASE", "CHIP", "SAMPLE"
                                              "-",
 #endif
                                         "WAVE", "SUPERSAW",   /* (after 1.2.3) */
-                                        "LA", "REED", "BLADE",   /* (after 1.3) */
+                                        "LA", "REED", "J-C80",   /* (after 1.3) */
 #if LNP_CUERPO
                                         "REZO",   /* (2.1 prototype) */
 #else
                                         "-",
 #endif
-                                        "JU8", "OBX",   /* (2.6) */
+                                        "J-8", "J-OBX", "J-FISA",   /* (2.6; Jim 2026-12-23: the J Edition's names) */
 };
 
 #define PD(l, f, mn, mx, df) {l, f, mn, mx, df, 0, 0}

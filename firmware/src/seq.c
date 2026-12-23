@@ -3199,9 +3199,9 @@ static int __attribute__((noinline)) midi_learned(uint32_t cc, uint32_t value)
 static uint32_t cc74_slot(const engine_t *e)      /* 0..7, or 8: none */
 {
     static const struct { const char *name; uint8_t slot; } T[] = {
-        {"ANALOG", 4}, {"PHASE", 2}, {"LOFI", 7}, {"SAMPLE", 4}, {"TRIO", 5}, {"GRAIN", 7}, {"FM6", 2}, {"PHYS", 2},
+        {"ANALOG", 4}, {"J-CZ1", 2}, {"LOFI", 7}, {"SAMPLE", 4}, {"TRIO", 5}, {"GRAIN", 7}, {"J-DX7", 2}, {"PHYS", 2},
         {"NOISE", 2}, {"SLICE", 7},
-        {"LADDER", 5}, {"POLYMOD", 6}, {"DCO", 5}, {"ACID", 1}, {"STRINGS", 4}, {"TINE", 6}, {"CLAV", 2}};   /* (LIVEnPERF 1.1) */
+        {"J-MINI", 5}, {"J-PRO", 6}, {"J-106", 5}, {"ACID", 1}, {"STRINGS", 4}, {"TINE", 6}, {"CLAV", 2}};   /* (LIVEnPERF 1.1) */
     uint32_t i;
     for (i = 0; i < NELEM(T); i++)
         if (str_eq(e->name, T[i].name) && e->edit[T[i].slot].max > e->edit[T[i].slot].min &&

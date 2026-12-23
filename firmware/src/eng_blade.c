@@ -90,7 +90,7 @@ static const preset_t BLADE_PRESETS[] = {
 };
 
 static const engine_t ENG_BLADE = {
-    "BLADE", {"LAYERS", "TOUCH"},
+    "J-C80", {"LAYERS", "TOUCH"},
     {
         {"BAL", F_PCT, 0, 127, 64, 0, 0},
         {"WAV1", F_PCT, 0, 127, 0, 0, 0},
