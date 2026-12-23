@@ -273,7 +273,7 @@ int main(int argc, char **argv)
         for (w = 0, k = 0; k < ENG_BLADE.npresets * n * 2u; k++) {
             const param_desc_t *d = dsc(id[k / 2u % n]);
             uint32_t q = id[k / 2u % n], up = k & 1u, j;
-            double b[3];
+            double b[3], dip = 0;
             for (j = 0; j < 3u; j++) {                  /* the value at one end, at the other, thrown at block 500 */
                 fresh(k / 2u / n);
                 T->p[P_ATK] = 0, T->p[P_SUS] = 127;
@@ -281,16 +281,18 @@ int main(int argc, char **argv)
                 z1 = z2 = 0;
                 trk_note_on(T, 48, 100);
                 r = run(500, 0);
+                pk = 0;
                 if (j == 2u)
                     T->p[q] = (int16_t)(up ? d->max : d->min);
                 b[j] = run(500, 0);
-                if (q == P_X8 && j < 2u)                /* (F-ATK to 1 ms within it: as steep as a note's own) */
+                dip = j < 2u ? fmax(dip, pk) : dip;
+                if ((q == P_X8 || q == P_ATK) && j < 2u)   /* (an attack to 1 ms within it: as steep as a note's own) */
                     b[j] = fmax(b[j], r);
             }
             d0 = b[0], d1 = b[2], d2 = b[1];
-            if (dsc(q)->names)                          /* (a wave: voice.c's dip, PE_DIP: 2.9 ms out and in) */
-                d1 /= 2;
-            r = d1 / (fmax(d0, d2) + 40);
+            /* (a wave: voice.c's PE_DIP, 1/2 the level a block, out and then in: a bend of 2 x peak / (2 x CTL) in its middle,
+             * all there is to see in a dark sound) */
+            r = d1 / (fmax(d0, d2) + 40 + (dsc(q)->names ? dip / CTL : 0));
             if (verbose && r > 1.3)
                 printf("  %-10s %-5s %s %.2f (%.0f %.0f %.0f)\n", BLADE_PRESETS[k / 2u / n].name, d->label, up ? "up" : "down", r, d0, d1, d2);
             if (r > w)
