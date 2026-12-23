@@ -177,7 +177,7 @@ static void voice_kill(voice_t *v)                      /* fade out over the nex
  * fade one voice out over the next blocks (voice_kill: no click), one more each half while it lasts. A
  * single late half (a USB burst, a flash write) sheds nothing. First the quietest releasing voice; else
  * the oldest held one that is not a part's lowest POLY note nor its MONO / LEGATO / UNISON lead, as the
- * voice budget keeps them: a dense chord on a heavy engine thins out from the top, bass and lead stay. */
+ * voice budget keeps them: a dense chord on a heavy engine thins out from its oldest key, bass and lead stay. */
 static uint32_t shed_count;
 
 static void shed_voice(void)
