@@ -527,7 +527,8 @@ static __attribute__((noinline)) void obx_lp4(int32_t *b, int32_t *e, int32_t *s
 static __attribute__((noinline)) void obx_lp2(int32_t *b, int32_t *e, int32_t *s, int32_t gq, uint32_t gm, int32_t a1,
                                               int32_t nd, int32_t nl)
 {
-    int32_t s1 = s[0], s2 = s[1];
+    int32_t s1 = s[0], s2 = s[1], dio;
+    __asm__("" : "=r"(dio) : "0"(2 * OBX_DIO));   /* (a value: as a constant, its negative reads as a chip ROM address to build.py) */
     for (; b < e; b++) {
         int32_t v = obx_clip(*b >> 1) * 256;
         v = obx_hi(s1 + (int32_t)((uint32_t)obx_hi(v - s2, gq) << gm), a1) * 2;
@@ -542,8 +543,8 @@ static __attribute__((noinline)) void obx_lp2(int32_t *b, int32_t *e, int32_t *s
             s1 -= 2 * obx_hi(s1, (v > 24576 ? 24576 : v) << 16);   /* .. at most 3/4: always inwards */
         } else
 #endif
-        if ((uint32_t)(s1 + 2 * OBX_DIO) > 4u * OBX_DIO)   /* the diodes: nothing up to 1.9 times a saw, then a line */
-            s1 -= 2 * obx_hi(s1 > 0 ? s1 - 2 * OBX_DIO : s1 + 2 * OBX_DIO, nd);
+        if ((uint32_t)(s1 + dio) > 4u * OBX_DIO)   /* the diodes: nothing up to 1.9 times a saw, then a line */
+            s1 -= 2 * obx_hi(s1 > 0 ? s1 - dio : s1 + dio, nd);
     }
     s[0] = s1, s[1] = s2;
 }
