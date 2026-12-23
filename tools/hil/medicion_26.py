@@ -100,7 +100,7 @@ class Medidor:
             raise SystemExit("PLAY no respondio")
 
     def referencia(self, veces):
-        """con el banco tocando y sin PUNCH: los pesados que la 2.5.1 ya tenia, los del J-106, y en 4 y 6 notas; antes,
+        """con el banco tocando y sin PUNCH: los pesados que la 2.5.1 ya tenia, los del J-106, en 8 a 4 notas; antes,
         HARD STAB cuatro veces tras 3 s callado, para ver si un late cae con un guardado propio (erases)"""
         x = self.busca("HARD STAB", 14)
         for i in range(4 if x else 0):
@@ -110,7 +110,7 @@ class Medidor:
         self.play(True)
         for son, e in [("ANTHEM", 22), ("INIT", 14), ("DCO PAD", 14), ("MASTER ACC", 24)] + [(n, 14) for n in self.j106()]:
             x = self.busca(son, e)
-            for n in (8, 6, 4) if x else ():
+            for n in (8, 6, 5, 4) if x else ():
                 for i in range(veces):
                     self.q.carga(*x)
                     self.t.wait(700)
