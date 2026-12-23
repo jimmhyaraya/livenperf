@@ -71,6 +71,16 @@ footer p{max-width:none}
 .st{align-self:flex-start;font:600 12px "IBM Plex Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;border-radius:20px;padding:3px 10px}
 .st.now{background:var(--amb);color:var(--bg)}.st.next{border:1px solid var(--mute);color:var(--mute)}
 .sub{font-family:"Big Shoulders Display",sans-serif;font-weight:700;font-size:26px;text-transform:uppercase;color:var(--pale);margin:34px 0 14px}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:22px 0}
+.team div{border:1px solid rgba(255,226,176,.16);border-radius:12px;padding:12px 16px}
+.team b{display:block;color:var(--amb);font-size:16px}
+.team span{font-size:15px;color:var(--mute)}
+.people{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:22px 0}
+.people div{border:1px solid var(--amb);border-radius:12px;padding:18px 20px;background:var(--bg)}
+.people b{display:block;font:900 30px/1.1 "Big Shoulders Display",sans-serif;text-transform:uppercase;color:var(--ink)}
+.people i{display:block;font-style:normal;color:var(--amb);font-weight:600;margin:4px 0 8px}
+.small{font-size:15px;color:var(--mute);max-width:80ch}
+.honest{padding-left:20px;max-width:70ch}.honest li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -101,7 +111,7 @@ footer p{max-width:none}
 <section class="band warm">
   <div class="wrap">
     <h2><span lang="en">Sound first</span><span lang="es">Primero el sonido</span></h2>
-    <p><span lang="en">The Yei Edition is made with a professional keyboard player, co-creator of the edition, who plays each build and sends back what he hears. Each synth is inspired by a classic instrument, and we keep going back over every engine: we study how those instruments work, their service documentation and circuit values, measure our engines against that with our own programs, and adjust them one by one.</span><span lang="es">La Yei Edition se hace junto a un tecladista profesional, cocreador de la edición, que toca cada versión y nos devuelve lo que escucha. Cada sintetizador se inspira en un instrumento clásico, y volvemos una y otra vez sobre cada motor: estudiamos cómo funcionan esos instrumentos, su documentación de servicio y los valores de sus circuitos, medimos nuestros motores contra eso con programas propios y los ajustamos uno por uno.</span></p>
+    <p><span lang="en">The Yei Edition is made with Jaime, a professional keyboard player and co-creator of the edition, who plays each build and sends back what he hears. Each synth is inspired by a classic instrument, and we keep going back over every engine: we study how those instruments work, their service documentation and circuit values, measure our engines against that with our own programs, and adjust them one by one.</span><span lang="es">La Yei Edition se hace junto a Jaime, tecladista profesional y cocreador de la edición, que toca cada versión y nos devuelve lo que escucha. Cada sintetizador se inspira en un instrumento clásico, y volvemos una y otra vez sobre cada motor: estudiamos cómo funcionan esos instrumentos, su documentación de servicio y los valores de sus circuitos, medimos nuestros motores contra eso con programas propios y los ajustamos uno por uno.</span></p>
     <div class="nums">
       <div><b>11</b><span lang="en">synths in the version in testing</span><span lang="es">sintetizadores en la versión en pruebas</span></div>
       <div><b>7</b><span lang="en">instruments studied from their service documentation</span><span lang="es">instrumentos estudiados desde su documentación de servicio</span></div>
@@ -251,11 +261,39 @@ footer p{max-width:none}
   </div>
 </section>
 
+<section class="band">
+  <div class="wrap">
+    <h2><span lang="en">Why it exists</span><span lang="es">Por qué existe</span></h2>
+    <p><span lang="en">The Yei Edition started with a request from Jaime, a professional keyboard player. He liked how Jr-106 plays: every parameter as a bar on screen, the pads as the panel switches, ready to play. He wanted the other synths he uses most to work the same way.</span><span lang="es">La Yei Edition nació de un pedido de Jaime, tecladista profesional. Le gustaba cómo se toca Jr-106: cada parámetro como una barra en pantalla, los pads como los interruptores del panel, listo para tocar. Quería que los otros sintes que más usa funcionaran igual.</span></p>
+    <p><span lang="en">So that way of playing was extended, synth by synth, to the instruments a keyboard player reaches for most. The idea is plug and play: switch it on and play, with no show to program beforehand. It shares its mission with <a href="../">LIVEnPERF</a>: stage-grade sound and tools on very affordable keyboards, as open source.</span><span lang="es">Por eso esa forma de tocar se extendió, sinte por sinte, a los instrumentos que un tecladista más usa. La idea es plug and play: lo enciendes y tocas, sin programar un show antes. Comparte su misión con <a href="../?lang=es">LIVEnPERF</a>: sonido y herramientas de escenario en teclados muy accesibles, como código abierto.</span></p>
+  </div>
+</section>
+
+<section class="band warm" id="team">
+  <div class="wrap">
+    <h2><span lang="en">Who makes it</span><span lang="es">Quiénes la hacen</span></h2>
+    <p><span lang="en">Two musicians, working with a team of AI agents.</span><span lang="es">Dos músicos, trabajando con un equipo de agentes de inteligencia artificial.</span></p>
+    <div class="people">
+      <div><b>Jimmhy Araya</b><i><span lang="en">Creator of LIVEnPERF</span><span lang="es">Creador de LIVEnPERF</span></i><span lang="en">Decides what it does, approves every release and tests it on real units.</span><span lang="es">Decide qué hace, aprueba cada versión y la prueba en equipos reales.</span></div>
+      <div><b>Jaime</b><i><span lang="en">Co-creator · keyboard player</span><span lang="es">Cocreador · tecladista</span></i><span lang="en">The key user of the edition. He brings the vision of the product, reviews the decisions and plays each build; his requests and his tests gave the Yei Edition its shape.</span><span lang="es">El usuario clave de la edición. Aporta la visión del producto, revisa las decisiones y toca cada versión; sus pedidos y sus pruebas le dieron forma a la Yei Edition.</span></div>
+    </div>
+    <p><span lang="en">The work is done with Claude, the AI made by Anthropic, as a team of agents, one role each. It is the same team that builds LIVEnPERF.</span><span lang="es">El trabajo se hace con Claude, la IA de Anthropic, como un equipo de agentes, uno por rol. Es el mismo equipo que hace LIVEnPERF.</span></p>
+    <div class="team" data-lnp-team></div>
+    <p class="small" data-lnp-team-note></p>
+    <ul class="honest">
+      <li><span lang="en"><b>Open source.</b> Every line is on GitHub under the GPL-3.0, with its history.</span><span lang="es"><b>Código abierto.</b> Cada línea está en GitHub bajo GPL-3.0, con su historia.</span></li>
+      <li><span lang="en"><b>Tested at every build.</b> Each build goes through automatic tests before a musician plays it.</span><span lang="es"><b>Probada en cada compilación.</b> Cada versión pasa pruebas automáticas antes de que un músico la toque.</span></li>
+      <li><span lang="en"><b>Said as it is.</b> What is not finished or not yet tried is written down as such.</span><span lang="es"><b>Dicho como es.</b> Lo que no está terminado o todavía no se prueba queda escrito así.</span></li>
+    </ul>
+  </div>
+</section>
+
 <footer>
   <p><span lang="en">LIVEnPERF Yei Edition is built on <a href="https://github.com/fabiolopesmusic/Jr-106">Jr-106</a> by FLM Firmware Lab (Fabio Lopes Music), on Felucca by Leo Kuroshita (Hügelton Instruments) and its SMK-37 port by M. Geisler (genkigenki), with the voice model of Ultramaster KR-106. The LADDER and POLYMOD engines come from <a href="../">LIVEnPERF</a>. Free software under GPL-3.0-only.</span><span lang="es">LIVEnPERF Yei Edition está hecho sobre <a href="https://github.com/fabiolopesmusic/Jr-106">Jr-106</a> de FLM Firmware Lab (Fabio Lopes Music), sobre Felucca de Leo Kuroshita (Hügelton Instruments) y su port al SMK-37 de M. Geisler (genkigenki), con el modelo de voz de Ultramaster KR-106. Los motores LADDER y POLYMOD vienen de <a href="../">LIVEnPERF</a>. Software libre bajo GPL-3.0-only.</span></p>
   <p><span lang="en">All trademarks belong to their owners. LIVEnPERF Yei Edition is an independent project, not affiliated with or endorsed by M-VAVE or any synthesizer maker.</span><span lang="es">Todas las marcas pertenecen a sus dueños. LIVEnPERF Yei Edition es un proyecto independiente, sin afiliación ni respaldo de M-VAVE ni de ningún fabricante de sintetizadores.</span></p>
 </footer>
 
+<script src="../home/team.js"></script>
 <script>
 {
   const root = document.documentElement;

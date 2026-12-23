@@ -492,27 +492,9 @@ footer .wrap{display:flex;gap:24px;flex-wrap:wrap;justify-content:space-between}
   <h2><span lang="en">How it's built</span><span lang="es">Cómo está hecho</span></h2>
   <p class="lede2"><span lang="en">LIVEnPERF is made by one musician working with a team of AI agents.</span><span lang="es">LIVEnPERF lo hace un músico trabajando con un equipo de agentes de inteligencia artificial.</span></p>
   <p><span lang="en">Jimmhy Araya decides what it does, approves every release and tests it on real units. The work is done with Claude, Anthropic's AI, as a team of agents, one role each.</span><span lang="es">Jimmhy Araya decide qué hace, aprueba cada versión y la prueba en equipos reales. El trabajo se hace con Claude, la IA de Anthropic, como un equipo de agentes, uno por rol.</span></p>
-  <div class="team">
-   <div><b>Chief of Technology Operations</b><span lang="en">coordinates the team every day: keeps the plan and passes each task to the right agent</span><span lang="es">coordina al equipo cada día: lleva el plan y pasa cada tarea al agente que corresponde</span></div>
-   <div><b>Chief of Engineering</b><span lang="en">called in for the hardest engineering questions: gives a second opinion or settles the approach</span><span lang="es">se le consulta en las dudas de ingeniería más difíciles: da una segunda opinión o define el camino</span></div>
-   <div><b>Chief of Product Development</b><span lang="en">called in when a product decision is complex: weighs the options and gives direction</span><span lang="es">se le consulta cuando una decisión de producto es compleja: compara las opciones y da la dirección</span></div>
-   <div><b>Chief of Sales</b><span lang="en">called in for the complex questions of costs, pricing and how the project reaches musicians</span><span lang="es">se le consulta en las dudas complejas de costos, precios y cómo llega el proyecto a los músicos</span></div>
-   <div><b>Product Owner</b><span lang="en">turns ideas from the stage into features, with their memory cost</span><span lang="es">convierte ideas del escenario en funciones, con su costo en memoria</span></div>
-   <div><b>UX Expert</b><span lang="en">designs the navigation so the unit never gets in the way</span><span lang="es">diseña la navegación para que el equipo nunca estorbe</span></div>
-   <div><b>Core Developer</b><span lang="en">writes the firmware in C and builds each package</span><span lang="es">escribe el firmware en C y compila cada paquete</span></div>
-   <div><b>Port Developer</b><span lang="en">brings the same firmware to the VIBE FM</span><span lang="es">lleva el mismo firmware a la VIBE FM</span></div>
-   <div><b>Yei Developer</b><span lang="en">builds the Yei Edition, the vintage synths for the SMK-37</span><span lang="es">hace la Yei Edition, los sintetizadores clásicos para el SMK-37</span></div>
-   <div><b>Sound Engineer</b><span lang="en">listens, measures and cleans each engine and preset</span><span lang="es">escucha, mide y limpia cada motor y cada preset</span></div>
-   <div><b>QA Expert</b><span lang="en">tests every build of the firmware and of the web tools, automatic and by hand</span><span lang="es">prueba cada compilación del firmware y de las herramientas web, automática y manualmente</span></div>
-   <div><b>Slow Inspector</b><span lang="en">after each version, turns knobs for hours and records the result, hunting clicks, level jumps, distortion and edge cases</span><span lang="es">el inspector lento: tras cada versión mueve perillas durante horas y graba el resultado, buscando clics, saltos de nivel, distorsión y casos de borde</span></div>
-   <div><b>Auditor</b><span lang="en">reviews the code and its memory use before each version</span><span lang="es">revisa el código y su uso de memoria antes de cada versión</span></div>
-   <div><b>Web Developer</b><span lang="en">the web editor, the emulator and the installer</span><span lang="es">el editor web, el emulador y el instalador</span></div>
-   <div><b>App Developer</b><span lang="en">the Companion app</span><span lang="es">la app Companion</span></div>
-   <div><b>DevOps Engineer</b><span lang="en">installation, recovery and tests on real units</span><span lang="es">instalación, recuperación y pruebas en equipos reales</span></div>
-   <div><b>Marketing</b><span lang="en">the manual in English and Spanish, this site, the release notes</span><span lang="es">el manual en inglés y español, este sitio, las notas de versión</span></div>
-   <div><b>Public Relations</b><span lang="en">the messages to other makers, the community and the press</span><span lang="es">los mensajes a otros creadores, a la comunidad y a la prensa</span></div>
-  </div>
-  <p class="small"><span lang="en">The Chief of Technology Operations coordinates the daily work. The other three Chiefs run on the most advanced Claude models and are not part of it: they are consulted, and they direct, give an opinion or decide, only in the most complex situations.</span><span lang="es">El Chief of Technology Operations coordina el trabajo de cada día. Los otros tres Chiefs usan los modelos de Claude más avanzados y no participan de él: se les consulta, y dirigen, opinan o deciden, solo en las situaciones más complejas.</span></p>
+  <div class="team" data-lnp-team></div>
+  <p class="small" data-lnp-team-note></p>
+  <script src="home/team.js"></script>
   <h3><span lang="en">What keeps it honest</span><span lang="es">Lo que lo hace confiable</span></h3>
   <ul class="honest">
    <li><span lang="en"><b>Open source.</b> Every line is on GitHub under the GPL-3.0, with its history.</span><span lang="es"><b>Código abierto.</b> Cada línea está en GitHub bajo GPL-3.0, con su historial.</span></li>
