@@ -21,9 +21,10 @@ GPL-3.0-only, as Felucca is.
 
 ## New files (Jr-106), November–December 2026
 
-- `firmware/src/eng_juno.c` — the JUNO engine (DCO, VCF, HPF, VCA)
-- `firmware/src/juno_chorus.c` — the Juno-106 chorus I / II / I+II
-- `firmware/src/juno_tables.h` — the engine's curves (resonance, VCF FREQ, VCA...)
+- `firmware/src/eng_juno.c` — the JUNO engine's pages and patches; its sound is in `shared/engines/` (one copy for this firmware
+  and LIVEnPERF), derived from it: `je_106.c` (DCO, VCF, HPF, VCA, envelope, LFO)
+- `shared/engines/je_106_chorus.h` — the Juno-106 chorus I / II / I+II
+- `shared/engines/je_106_tables.h` — the engine's curves (resonance, VCF FREQ, VCA...)
 - `firmware/src/juno_patches.h` — the 256 factory patches, generated from the KR-106's presets
 - `firmware/src/jr106.c` — the panel map and the screens
 - `tools/gen_jr_logo.py` — the logo

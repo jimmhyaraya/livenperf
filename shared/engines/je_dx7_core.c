@@ -563,9 +563,13 @@ static int fm6_note_compute(fm6_note_t *n, const uint8_t *p, int32_t *out, int32
             level = 0;
         n->op[k].level_in = level < 0 ? 0 : level > (17 << 24) ? 17 << 24 : level;
     }
+#if JE_OLD_LAW                                          /* (the J Edition: its host smooths another feedback's step) */
+    return fm6_core_render(out, bus, n->op, alg, n->fb, fb ? 8 - fb : 16, fb ? 8 - fb : 16);
+#else
     k = n->penv.fb;
     n->penv.fb = (uint8_t)fb;
     return fm6_core_render(out, bus, n->op, alg, n->fb, fb ? 8 - fb : 16, k > 7u ? (fb ? 8 - fb : 16) : k ? 8 - (int32_t)k : 16);
+#endif
 }
 
 /* the note can be dropped: every carrier silent for good (released and done, or held at a silent

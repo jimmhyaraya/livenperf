@@ -34,7 +34,7 @@ int main(){
     int cut, hpf, env, ldflt;
     float dco = s(5); if(!j6) dco = Voice<float>::dcoLfoDepth106_inverseTaper(dco);
     float dst = ParamValue::dcoLfoSemitones(dco,j6);
-    int ldpit = 0;                                     /* half the byte the 106's curve (juno_env.h juno_vib) needs */
+    int ldpit = 0;                                     /* half the byte the 106's curve (je_106.c juno_vib) needs */
     if(!j6) ldpit = cl((v[5]+1)/2,0,63);
     else { float be=1e9; for(int a=0;a<64;a++){ int i=2*a, c=i<3?0:i<64?i-2:i<96?2*i-66:std::min(255,4*i-256); float e=fabsf(c*4.f/255.f-dst); if(e<be){be=e;ldpit=a;} } }
     if(!j6){
@@ -60,7 +60,7 @@ int main(){
       pwm=0; ldshp=0; edshp=0; sub=100; noise=0; cut=95; res=0; hpf=1; kbd=127; env=0; ldflt=0; ldpit=0;
       a=1.f; d=1.f; r=60.f; sus=127;
     }
-    int lrate=j6?lidx(ParamValue::lfoRateHz(s(3),j6)):v[3];   /* (A/B: the sliders' bytes, juno_env.h) */
+    int lrate=j6?lidx(ParamValue::lfoRateHz(s(3),j6)):v[3];   /* (A/B: the sliders' bytes, je_106.c) */
     float dl=ParamValue::lfoDelayMs(s(4)); int lfade = !j6?v[4]:dl<1.f?0:std::max(1,tidx(dl));
     int level = cl((j6?78: 78+(int)lrintf(2.f*ParamValue::vcaLevelDb(s(15))))+LFIX[k],1,127);   /* 78: -9 dB (6 voices fit) */
     int trans=(cl(v[29],0,2)-1)*12;

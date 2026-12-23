@@ -1373,8 +1373,7 @@ static const uint16_t ENG_VCOST[NENGINES] = {163, FELUCCA_FM4 ? 181 : 0, 162, 67
 #endif
 
 #if FELUCCA_JUNO
-#include "juno_chorus.c"         /* Jr-106: the Juno-106 chorus (stereo) */
-static juno_chorus_t jch[NTRK] __attribute__((section(".pool")));
+static int32_t jch_out[NTRK][2][CTL] __attribute__((section(".pool")));   /* J-106's chorus: its block, left and right */
 static inline uint32_t juno_cho_mode(int32_t c) { return c <= 0 ? 0u : c <= 3 ? (uint32_t)c : 2u; }   /* (a send from another engine: II) */
 #endif
 
@@ -1391,7 +1390,7 @@ static uint16_t ring_n[NTRK];                           /* blocks the INSERT ran
 static uint32_t part_jch(const track_t *t)              /* J-106's chorus runs (or fades out) */
 {
 #if FELUCCA_JUNO
-    return t->engine == ENGI_JUNO ? juno_cho_mode(t->p[P_CHOR]) | jch[(uint32_t)(t - trk) % NTRK].pm : 0u;
+    return t->engine == ENGI_JUNO ? juno_cho_mode(t->p[P_CHOR]) | juno_part[(uint32_t)(t - trk) % NTRK].ch.pm : 0u;
 #else
     (void)t;
     return 0;
@@ -1418,8 +1417,8 @@ static __attribute__((noinline)) void part_rest(track_t *t)
     uint32_t k = (uint32_t)(t - trk) % NTRK;
     t->dist_hp = t->dist_lp1 = t->dist_lp2 = 0;
 #if FELUCCA_JUNO
-    memset(jch[k].buf, 0, sizeof jch[k].buf);
-    memset(jch[k].lp, 0, sizeof jch[k].lp);
+    memset(juno_part[k].ch.buf, 0, sizeof juno_part[k].ch.buf);
+    memset(juno_part[k].ch.lp, 0, sizeof juno_part[k].ch.lp);
 #endif
     if (t->ins_run)                                     /* the INSERT's sound (its share, TYPE and sweep go on with the
                                                          * next note) */
@@ -1555,26 +1554,26 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         t->tail++;                                      /* (the FLANGER's feedback: until it is down) */
 #if FELUCCA_JUNO
     if (t->engine == ENGI_JUNO && !jc)
-        jch_feed(&jch[k], b, n);                        /* chorus OFF: its line still written (Yei 0.2) */
+        jch_feed(&juno_part[k].ch, b, n);               /* chorus OFF: its line still written (Yei 0.2) */
     if (jc) {                                           /* Jr-106: the 106's chorus, stereo (and the block it fades out:
                                                          * Yei 0.2) */
-        juno_chorus_t *js = &jch[k];
+        int32_t *jl = jch_out[k][0], *jr = jch_out[k][1];
         int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN];
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
         int32_t d = t->p[P_DLY] * 258, r = t->p[P_REV] * 258, pk = t->peak;
         int32_t xmax = 0x7FFFFFFF / ((d > r ? d : r) | 1);
         int32_t g[TR_N] = {lvl, gl, gr, 0, d, r, 0, 0}, gd[TR_N];
         mlim_t ml = mlim(lvl), mll = mlim(gl), mlr = mlim(gr);
-        juno_chorus(js, juno_cho_mode(t->p[P_CHOR]), (uint32_t)t->p[P_ED_FX] & 2u, b, js->l, js->r, n);
+        juno_chorus(&juno_part[k].ch, juno_cho_mode(t->p[P_CHOR]), (uint32_t)t->p[P_ED_FX] & 2u, b, jl, jr, n);
         if (g1 < 65536u) {
-            part_fade(js->l, n, g0, g1);
-            part_fade(js->r, n, g0, g1);
+            part_fade(jl, n, g0, g1);
+            part_fade(jr, n, g0, g1);
         }
         if (tr_begin((uint32_t)(t - trk), g, gd, n))   /* a gain moving: the ramped loop (tr_begin) */
-            mix_stereo_ramp(t, js->l, js->r, n, g, gd SM_ARG(sm));
+            mix_stereo_ramp(t, jl, jr, n, g, gd SM_ARG(sm));
         else
         for (i = 0; i < n; i++) {
-            int32_t xl = (mlx(js->l[i] >> 2, ml) * lvl) >> 10, xr = (mlx(js->r[i] >> 2, ml) * lvl) >> 10;
+            int32_t xl = (mlx(jl[i] >> 2, ml) * lvl) >> 10, xr = (mlx(jr[i] >> 2, ml) * lvl) >> 10;
             int32_t xs = clamp((xl + xr) >> 1, -xmax, xmax), a = xl < 0 ? -xl : xl, ar = xr < 0 ? -xr : xr;
             if (ar > a)
                 a = ar;
@@ -1694,10 +1693,10 @@ static void part_fx_rest(track_t *t)
     if (t->engine == ENGI_JUNO) {
         uint32_t i;
         for (i = 0; i < JCH_LEN; i++)
-            jch[k].buf[i] = 0;
+            juno_part[k].ch.buf[i] = 0;
         for (i = 0; i < 6u; i++)
-            jch[k].lp[i] = 0;
-        jch[k].pm = 0;
+            juno_part[k].ch.lp[i] = 0;
+        juno_part[k].ch.pm = 0;
     }
 #endif
 }

@@ -18,7 +18,7 @@ firmware (GPL-3.0-only), built on [Jr-106](https://github.com/fabiolopesmusic/Jr
 | J-PRO | a classic five-voice polysynth with poly-mod | POLYMOD (LIVEnPERF) |
 | J-FISA | a 60s transistor combo organ | WHEEL, combo registrations |
 | J-C80 | a classic eight-voice dual-layer polysynth | DUAL |
-| J-CZ1 | the 1980s phase-distortion digital synths | PHASE, on its own new engine since 0.6 (`eng_cz.c`) |
+| J-CZ1 | the 1980s phase-distortion digital synths | PHASE, on its own new engine since 0.6 (`je_cz1.c`, shared with LIVEnPERF) |
 | J-B3 | a classic tonewheel organ with a rotary speaker | TONE (WHEEL, tonewheel registrations) |
 | J-BEAT | electronic drums after the classic drum machines, every hit synthesized | DRUM (Felucca) |
 | J-8 (0.6) | a classic eight-voice, two-oscillator polysynth of 1981 | JU8 (the voice of Mini-Ju08) |

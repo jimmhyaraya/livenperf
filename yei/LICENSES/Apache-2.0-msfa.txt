@@ -1,4 +1,4 @@
-msfa (the synthesis core of Dexed), ported to C as firmware/src/fm6_core.c
+msfa (the synthesis core of Dexed), ported to C as shared/engines/je_dx7_core.c (and firmware/src/fm6_core.c)
 
 Copyright 2012 Google Inc.
 Copyright 2016-2025 Pascal Gauthier
@@ -7,7 +7,7 @@ C port for Felucca (integer only), 2026: Leo Kuroshita (@kurogedelic), Hügelton
 Changes: no float (the start-up tables precomputed by tools/gen_tables.py), Felucca's sine table, 32-sample
 blocks; no portamento, controllers, MPE or microtuning (see the head of src/fm6_core.c).
 
-msfa is licensed under the Apache License, Version 2.0 (below); src/fm6_core.c keeps that licence.
+msfa is licensed under the Apache License, Version 2.0 (below); both files keep that licence.
 Dexed as a whole is GPL-3.0; Felucca (GPL-3.0-only) takes only msfa from it. Apache-2.0 code may be
 combined into a GPL-3.0 work; the firmware built with it is GPL-3.0-only as a whole.
 

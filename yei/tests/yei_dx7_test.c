@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF) */
-/* LIVEnPERF Yei Edition: host tests of J-DX7 (FM6, engine 12: eng_fm6.c around fm6_core.c, its Yei patches and presets
+/* LIVEnPERF Yei Edition: host tests of J-DX7 (FM6, engine 12: eng_fm6.c, shared/engines/je_dx7.c, its Yei patches and presets
  * yei_dx7_patches.h, its panel yei_panels_dx7.c), with the same sources as the firmware (through hostsim.c, as
  * yei_engines_test.c):
  *   1. the engine is in the table with the Yei's voices; the 64 presets, eight banks of eight: each loads as ui.c

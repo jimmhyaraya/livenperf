@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya (LIVEnPERF) */
 /* LIVEnPERF Yei Edition: J-DX7's panel (a six-operator FM synth in the spirit of the mid-80s digital ones; FM6,
- * eng_fm6.c, engine 12: Felucca's FM6 around fm6_core.c, the msfa core of Dexed, Apache-2.0; the Yei's own patches and
+ * eng_fm6.c, engine 12: Felucca's FM6 (je_dx7.c) around the msfa core of Dexed, Apache-2.0; the Yei's own patches and
  * presets, yei_dx7_patches.h), on the panel framework (yei_panel.h). A preset is a whole six-operator patch; the panel
  * plays it through macros (eng_fm6.c fm6_sync), as an FM synth with eight knobs is played, not programmed:
  *   K1..K8   FM:   ALGORITHM (1..32: how the six operators are wired), FEEDBACK (0..7), TIMBRE (the level of every
