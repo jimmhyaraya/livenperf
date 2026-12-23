@@ -8,7 +8,7 @@
  * A port of the voice of Mini-Ju08 (https://github.com/eldontyrellcorp/Mini-Ju08, GPL-3.0-only, by Stephane Schmitz:
  * firmware/src/ju_dsp.c, itself his fixed-point port of his jupiter8_esp32 for the FM-1). What is his, kept as he
  * wrote it: the oscillators (polyBLEP sawtooth, the pulse as two sawtooths so it carries no DC, the triangle, the
- * shaped sine, noise), the hard sync with its one-sample-late correction, the exponential cross modulation, the
+ * shaped sine, noise), the hard sync with its one-sample-late correction (its edges near a reset: below), the exponential cross modulation, the
  * mixer, the one-pole TPT high-pass, the filter (four TPT integrators, each through an OTA's tanh, the feedback
  * solved with no delay, 1 + 0.35 k of passband back, the 12 dB tap after the second stage), the resonance and depth
  * curves, the pulse width's three modes, the voices' tolerances and slow drift, every per-block value ramped sample by
@@ -36,8 +36,10 @@
  * crosses its two taps over 3 ms: nothing clicks on a sounding note.
  *
  * JE_OLD_LAW 1 (the J Edition): its samples to the bit, for all it has saved: the HPF always on and the cross modulation's
- * exponential by a line between 64 points; there is one law, no mark. 0: neither (inaudible, and lighter). Both need the
+ * exponential by a line between 64 points; no mark for those two. 0: neither (inaudible, and lighter). Both need the
  * host's FM6_EXP2 (felucca_tables.h).
+ * JU8_LAW(p), a sound's mark, with JE_OLD_LAW 1 only: 0 (or not defined) saved up to 0.6.5, SYNC as it was (ju8_sync_065);
+ * else, and always with JE_OLD_LAW 0, the clean one (ju8_sync: 11 to 21 dB less noise with a saw at the octave). Without SYNC they are the same.
  *
  * What the host defines before the include: JU8_MEM(t), the part's memory (ju8_part_t: zeroed when the engine takes it),
  * and where each value lives in t->p:
@@ -82,6 +84,10 @@
 #endif
 #ifndef JU8_WHEEL                                   /* 1: t->mw, the mod wheel, is the engine's vibrato (else the host's) */
 #define JU8_WHEEL 0
+#endif
+
+#ifndef JU8_LAW                                     /* (JE_OLD_LAW 1 only) the sound's mark; a host without one: 0 for all */
+#define JU8_LAW(p) (!JE_OLD_LAW)
 #endif
 
 #define JU8_ONE24 (1 << 24)
@@ -408,9 +414,59 @@ static __attribute__((noinline)) void ju8_xbell(ju8_voice_t *s, uint32_t di1, ui
     s->ph1 = ph1, s->ph2 = ph2, s->o2 = o2, s->nxt2 = y;
 }
 
-/* VCO-2 at a wrap of VCO-1 (its phase now ph1, its step incm), hard-synced: i2, pw its own at this sample; -> its output,
- * a sample late so the sync's step can be corrected; *nxt2 the next one */
-static inline __attribute__((always_inline)) int32_t ju8_sync(int w2, uint32_t ph1, uint32_t incm, uint32_t i2, uint32_t pw, uint32_t *ph2, int32_t *nxt2)
+/* VCO-2 hard-synced: VCO-1 wrapped since the last sample (its phase is now ph1, its step incm). i2, pw: VCO-2's own at this
+ * sample. y[0], the sample before (VCO-2 runs one late, for this), y[1] this one. Every step between the two is
+ * corrected on both, each at its own moment: the reset's; an edge of VCO-2's just before the reset,
+ * whose second half the reset would have cut; one that y[0] was getting ready for and the reset left out (at an octave
+ * they fall together: every cycle has one or the other); the pulse's falling edge just after it */
+static __attribute__((noinline)) void ju8_sync(int w, uint32_t ph1, uint32_t incm, uint32_t i2, uint32_t pw, uint32_t *ph2, int32_t *y)
+{
+    uint32_t q = ph1, d = incm ? incm : 1u, t, u, nw, end = *ph2 + i2, old;
+    int32_t dd, y0 = y[0], y1;
+    while (!(d & 0x80000000u)) {
+        d <<= 1;
+        q <<= 1;
+    }
+    t = (q >> 1) / (d >> 16);                       /* the time since the reset, Q15 of a sample */
+    if (t > 32768u)
+        t = 32768u;
+    u = 32768u - t;
+    nw = (uint32_t)(((uint64_t)i2 * t) >> 15);      /* its phase now; at the reset, before it */
+    old = end - nw;
+    *ph2 = nw;
+    dd = -ju8_wave_raw(w, old, pw);
+    y1 = ju8_wave_raw(w, nw, pw);
+    dd += ju8_wave_raw(w, 0, pw);
+    if (w != J8W_SINE) {                            /* (the sine has no edges) */
+        int32_t r;
+        if (w == J8W_PULSE) {
+            uint32_t e = end - pw;
+            if (e < i2) {                           /* its falling edge: before the reset, or no more */
+                if (e >= nw)
+                    y1 -= ju8_blep(e, i2);
+                else
+                    y0 += ju8_blep(e - i2, i2);
+            }
+            e = nw - pw;                            /* the new cycle's: to come, or past already */
+            if (nw >= pw || e >= i2)
+                y1 -= ju8_blep(e, i2);
+            if (nw >= pw)
+                y0 -= ju8_blep(e - i2, i2);
+        }
+        if (end < i2) {                             /* its wrap: the same (the pulse's rising edge: upside down) */
+            if (end >= nw)
+                r = ju8_blep(end, i2), y1 += w == J8W_PULSE ? r : -r;
+            else
+                r = ju8_blep(end - i2, i2), y0 += w == J8W_PULSE ? -r : r;
+        }
+    }
+    y[0] = y0 + ju8_mulq(dd, (int32_t)((t * t) >> 16), 15);                                         /* 0.5 t^2 */
+    y[1] = y1 - ju8_mulq(dd, (int32_t)((u * u) >> 16), 15);
+}
+
+#if JE_OLD_LAW
+/* .. as it was up to 0.6.5 (JU8_LAW 0): the reset's step alone, whatever edge of VCO-2's own was near; -> y[0], *nxt2 y[1] */
+static __attribute__((noinline)) int32_t ju8_sync_065(int w2, uint32_t ph1, uint32_t incm, uint32_t i2, uint32_t pw, uint32_t *ph2, int32_t *nxt2)
 {
     uint32_t q = ph1, d = incm ? incm : 1u, sq15;
     int32_t dd, s2;
@@ -427,13 +483,15 @@ static inline __attribute__((always_inline)) int32_t ju8_sync(int w2, uint32_t p
     *nxt2 = ju8_wave_raw(w2, *ph2, pw) + (int32_t)(((int64_t)dd * -(int32_t)(((32768u - sq15) * (32768u - sq15)) >> 16)) >> 15);
     return s2;
 }
+#endif
 
-/* cross modulation and sync, each VCO bending the other: both at once, n samples to x. pw1: SQR's width, else 0 */
+/* cross modulation and sync, each VCO bending the other: both at once, n samples to x. pw1: SQR's width, else 0; law: JU8_LAW */
 static __attribute__((noinline)) void ju8_xsync(int w1, int w2, ju8_voice_t *s, int32_t di1, int32_t di2, uint32_t pw1, uint32_t dp, int32_t xm,
-                                                int32_t g, int32_t g2, int32_t *x, uint32_t n)
+                                                int32_t g, int32_t g2, int32_t *x, uint32_t n, int law)
 {
     int32_t s2 = s->o2, nxt2 = s->nxt2, *e = x + n;
     uint32_t i1 = s->inc1, i2 = s->inc2, pw = s->pw, ph1 = s->ph1, ph2 = s->ph2;
+    (void)law;
     xm <<= 8;
     while (x < e) {
         uint32_t incm;
@@ -444,9 +502,14 @@ static __attribute__((noinline)) void ju8_xsync(int w1, int w2, ju8_voice_t *s, 
         s1 = ju8_mulh(ju8_wave(w1, ph1, incm, pw1 ? pw1 : pw) * 4, g);
         if (ph1 < incm) {                           /* VCO-1 wrapped */
             uint32_t p = ph2;                       /* (copies: the loop's stay in registers) */
-            int32_t y = nxt2;
-            s2 = ju8_sync(w2, ph1, incm, i2, pw, &p, &y);
-            ph2 = p, nxt2 = y;
+            int32_t y[2] = {nxt2, 0};
+#if JE_OLD_LAW
+            if (!law)
+                y[1] = y[0], y[0] = ju8_sync_065(w2, ph1, incm, i2, pw, &p, &y[1]);
+            else
+#endif
+            ju8_sync(w2, ph1, incm, i2, pw, &p, y);
+            ph2 = p, s2 = y[0], nxt2 = y[1];
         } else {
             ph2 += i2;
             s2 = nxt2;
@@ -776,7 +839,7 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         /* the VCOs. What a patch does not use is not computed: a VCO the mixer has shut (VCO-2 still bends VCO-1 with XMOD
          * on). With sync and cross modulation, both at once; else each in its own loop */
         if (sync && xmOn) {
-            ju8_xsync(w1, w2, s, dI1, dI2, pw1, dP, xm, mix1, mix2, xb, n);
+            ju8_xsync(w1, w2, s, dI1, dI2, pw1, dP, xm, mix1, mix2, xb, n, JU8_LAW(p));
         } else if (!sync && !xmOn && w1 == w2 && !pw1 && mix1 > 0 && mix2 > 0) {
             ju8_osc2(w1, s, (uint32_t)dI1, (uint32_t)dI2, dP, mix1, mix2, xb, n);
         } else if (xmOn && w1 == J8W_TRI && w2 == J8W_SINE && !sync &&               /* (VCO-2 under +-2.0, whatever its wave just was) */
@@ -803,8 +866,12 @@ static void ju8_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
                     if (i >= n)
                         break;
                     a = i + 1u;
-                    yb[a + 1u] = yb[a];
-                    yb[a] = ju8_sync(w2, ph1, i1, s->inc2 + (uint32_t)dI2 * a, s->pw + dP * a, &s->ph2, &yb[a + 1u]);
+#if JE_OLD_LAW
+                    if (!JU8_LAW(p))
+                        yb[a + 1u] = yb[a], yb[a] = ju8_sync_065(w2, ph1, i1, s->inc2 + (uint32_t)dI2 * a, s->pw + dP * a, &s->ph2, &yb[a + 1u]);
+                    else
+#endif
+                    ju8_sync(w2, ph1, i1, s->inc2 + (uint32_t)dI2 * a, s->pw + dP * a, &s->ph2, yb + a);
                 }
             } else if (w2 != J8W_NOISE && (mix2 > 0 || xmOn)) {
                 ju8_osc(w2, &s->ph2, s->inc2, (uint32_t)dI2, s->pw, dP, yb + 2, n);
