@@ -16,7 +16,7 @@ export const SND_STR = {
     "help.snd.title": "Every sound you can use: the unit's factory presets and your USER sounds. Hear one before you choose it, filter by type, engine or origin, and put it in a song. Drop a .lnpsound file on this card to import it.",
     "help.snd.stars": "Shows only the sounds you starred. The stars are kept in this browser, not on the unit.",
     "help.snd.view": "Switches between cards (one tile per sound, with its type and a ▶ to hear it) and a list with columns (type, engine, origin, songs that use it). The editor remembers your choice.",
-    "help.snd.import": "Reads a .lnpsound file and puts its sounds in free USER places of the unit. If a sound needs a sample or an FM6 voice, the file carries it and the editor asks where to put it. Off when no USER place is free.",
+    "help.snd.import": "Reads a .lnpsound file and puts its sounds in free USER places of the unit. If a sound needs a sample or a FM6 voice, the file carries it and the editor asks where to put it. Off when no USER place is free.",
     "help.snd.reload": "Reads the list of USER sounds from the unit again, for example after you changed something on the unit itself.",
     "help.snd.acts": "Actions on the sounds you selected: click a card or tick a row (Ctrl or Cmd adds one, Shift takes a range). Edit and Share need exactly one USER sound; the other buttons act on the whole selection.",
     "help.snd.edit": "Opens the sound editor for this USER sound. It plays on track 1 of the unit while you edit. Save writes it back to its USER place, and every song that plays it follows the change.",

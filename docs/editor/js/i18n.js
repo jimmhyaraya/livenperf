@@ -329,7 +329,7 @@ Object.assign(STR.en, {
   importMixLost: "{n} sound(s) could not be saved as USER sounds (no free place, or no unit connected): a 1.4.1 song keeps only the preset, the level and the pan, so they will come back as the engine's preset 1. Connect the unit and free a USER place, then import again.",
   importSongOk: "{n} sound(s) added to this song: Edit to hear them, Send to keep them.",
   importNeeds: "The file says the sound uses {list} of the unit it came from: here it plays whatever this unit has there.",
-  importMayNeed: "A sound that uses a sample, a drum kit or an FM6 voice plays what this unit has in that place.",
+  importMayNeed: "A sound that uses a sample, a drum kit or a FM6 voice plays what this unit has in that place.",
   importDrumsHas: "{name}: this song already has drums.", importFull: "{n} sound(s) did not fit: no free slot.", importNoDrumsUser: "Drum sounds cannot be USER sounds: they were left out.",
   soundBad: "{name}: damaged, left out.", soundNoEngine: "{name}: this firmware has no {engine} engine, left out.", soundNewerParams: "{name}: made with a newer firmware; parameters this one lacks were left out.", soundNewerEngine: "{name}: made with firmware 2.6 or later. Here it plays on {engine} without the newer settings, so it may sound different.",
   soundPressure: "Pad pressure comes from an SMK-37: kept, but the {fm1} does not use it.",
@@ -609,7 +609,7 @@ Object.assign(STR.es, {
 Object.assign(STR.en, { fm6PlayedBy: "played by {list}", fm6NoUse: "no sound plays it yet", fm6Voice: "voice {v}" });
 Object.assign(STR.es, { fm6PlayedBy: "la tocan {list}", fm6NoUse: "ningún sonido la toca todavía", fm6Voice: "voz {v}" });
 Object.assign(STR.en, {
-  flowAria: "Where an FM6 voice comes from and where it is used",
+  flowAria: "Where a FM6 voice comes from and where it is used",
   flow1: "1. Source", flow1b: "a DX7 .syx file, or LIVEnPERF's own voices (a catalog, not on the unit yet)",
   flow2: "2. FM6 voice bank", flow2b: "F1-F8 built in · B1-B27 the voices you loaded (this list)",
   flow3: "3. A sound on FM6", flow3b: "a USER sound (or a song's own) picks one voice with its PTCH knob; loading makes one per voice",
