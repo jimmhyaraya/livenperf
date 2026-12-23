@@ -79,13 +79,13 @@ static double st_of(double turns) { return 69.0 + 12.0 * log2(turns / 4294967296
 static double ring(int law, int32_t cut, int32_t res, double *hz)
 {
     int32_t st[5] = {0}, i, y, py = 0, gk = lad_gk(cut), k = res * 15600 / 127;
-    pm_coef_t q;
+    pro_coef_t q;
     double pk = 0, first = 0, last = 0;
     uint32_t n = 0;
-    pm_coef(&q, cut, (uint32_t)res * 312682u / 1000u);
+    pro_coef(&q, cut, (uint32_t)res * 312682u / 1000u);
     for (i = 0; i < 6 * (int32_t)FS; i++) {
         int32_t x = i < 400 ? 16000 : 0;
-        y = law ? pm_filter(x, st, &q) : lad4(x, st, gk, k);
+        y = law ? pro_filter(x, st, &q) : lad4(x, st, gk, k);
         if (i > 4 * (int32_t)FS) {
             pk = abs(y) > pk ? abs(y) : pk;
             if (py < 0 && y >= 0) {
@@ -159,8 +159,8 @@ static void polym(void)
             printf("yei pro:   (0.6.3 at %d: %+.1f)\n", E[i].am, d);
     }
     {
-        double u = 12 * log2(pm_exp(1u << 24, mulq15(32767, 127 * 161)) / 16777216.0), l = 12 * log2(pm_exp(1u << 24, mulq15(-32768, 127 * 161)) / 16777216.0),
-               s = 12 * log2(pm_exp(1u << 24, mulq15(65535, 127 * 161)) / 16777216.0), f = mulq15(32767, 127 * 99) / 256.0 / 127 * 9.0588;
+        double u = 12 * log2(pro_exp(1u << 24, mulq15(32767, 127 * 161)) / 16777216.0), l = 12 * log2(pro_exp(1u << 24, mulq15(-32768, 127 * 161)) / 16777216.0),
+               s = 12 * log2(pro_exp(1u << 24, mulq15(65535, 127 * 161)) / 16777216.0), f = mulq15(32767, 127 * 99) / 256.0 / 127 * 9.0588;
         CHK(u > 7 && u < 8 && l < -7 && l > -8 && s > 13 && s < 16, "POLY MOD 10, B to A: a triangle %+.1f .. %+.1f semitones (+-7 .. 8), a saw 0 .. %+.1f (13 .. 16)", l, u, s);
         CHK(f > 3.2 && f < 3.8, "POLY MOD 10, B to the filter: a triangle +-%.2f octaves (3.2 .. 3.8), a saw 0 .. %.1f", f, 2 * f);
     }
@@ -287,9 +287,9 @@ static void fenv(void)
     CHK(fabs(c0 - c1 - 4.5) < 0.1 && a > 25000, "FILTER ENV 5: %.2f octaves, over while the volume is held (4.5; 0.6.3: 2.3)", c0 - c1);
     t = plain(0);                                       /* a sound of before: the faders', until an F- knob is touched */
     t->p[PM_TRK] = 0;
-    CHK(!polymod_own(t->p) && polymod_fenv(t, vo(t), 12345) == 12345, "a sound of before: the filter follows the volume's envelope");
+    CHK(!pro_own(t->p) && pro_fenv(t, vo(t), 12345) == 12345, "a sound of before: the filter follows the volume's envelope");
     t->p[PM_FDEC] = 90;
-    CHK(polymod_own(t->p), ".. and its own once F-DECAY is turned");
+    CHK(pro_own(t->p), ".. and its own once F-DECAY is turned");
 }
 static void presets(void)
 {
