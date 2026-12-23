@@ -282,10 +282,7 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
     case YF_KFA: return yf_tenths(v, yf_fq10(yf_fa(t)));
     case YF_KFB:
         return yf_tenths(v, (t->p[P_E1] & 3) == 3 ? (t->p[P_E2] * 1000 / 36 + 5) / 10 : yf_fq10(yf_fb(t)));
-    case YF_KPWB:
-        if (t->p[PM_LAW] == 3)                          /* (the original's pulse as measured: 12 % a mark, a square at 4.7) */
-            return yf_tenths(v, clamp((((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) + 72) * 125 + 96) / 192, 0, 100));
-        return yf_tenths(v, 50 + ((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) * 200 / 21 + (t->p[PRO_PWB] >= 64 ? 5 : -5)) / 10);
+    case YF_KPWB: return yf_tenths(v, 50 + ((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) * 200 / 21 + (t->p[PRO_PWB] >= 64 ? 5 : -5)) / 10);
     case YF_KKBD: {
         static const char *const KN[3] = {"OFF", "20 %", "FULL"};
         str_cpy(v, KN[yf_trk(t)], 24);
@@ -293,8 +290,6 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
     }
     case P_ED_FX:
         x = t->p[P_ED_FX];
-        if (t->p[PM_LAW] == 3)
-            return yf_tenths(v, clamp(((x + 72) * 125 + 96) / 192, 0, 100));
         return yf_tenths(v, 50 + (x * 200 / 21 + (x >= 0 ? 5 : -5)) / 10);
     case P_ED_FLT:
         x = t->p[P_ED_FLT];
