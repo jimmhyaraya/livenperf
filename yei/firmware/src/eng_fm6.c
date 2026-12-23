@@ -410,6 +410,7 @@ static void fm6_sync(const track_t *t)
 #endif
         fm6_eff[tr].alg = (uint8_t)alg;
 #if YEI_LEAN
+        fm6_alg_new[tr] |= fm6_eff[tr].ok && (uint32_t)clamp(e[1], 0, 7) != fm6_eff[tr].fb;   /* (FEEDBACK too) */
         fm6_eff[tr].fb = (uint8_t)clamp(e[1], 0, 7);
 #else
         fm6_eff[tr].fb = (uint8_t)clamp(p[FP_FB] + e[1], 0, 7);

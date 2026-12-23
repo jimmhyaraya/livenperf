@@ -1300,11 +1300,18 @@ static __attribute__((noinline)) void part_fade(int32_t *b, uint32_t n, uint32_t
         b[i] = mulq16(b[i], g += (uint32_t)d);
 }
 
+#if YEI
+#define SPR_WN 32u                                      /* blocks: ~23 ms */
+static uint8_t spr_w[NTRK], rot_w[NTRK], spr_v[NTRK];
+#endif
 static __attribute__((noinline)) void mix_spread(track_t *t, int32_t *b, uint32_t n, uint32_t g0, uint32_t g1 SM_DECL)
 {
     int32_t *d = SPREAD_BUF(t);
     uint32_t i;
     int32_t lvl = LEVEL_Q12[t->p[P_LEVEL] & 127], pan = t->p[P_PAN], s = (t->p[P_SPRD] + 1) >> 1;
+#if YEI
+    s = ((spr_v[(uint32_t)(t - trk) % NTRK] + 1) * spr_w[(uint32_t)(t - trk) % NTRK]) / (int32_t)(2u * SPR_WN);
+#endif
     int32_t pa = clamp(pan - s, -64, 63), pb = clamp(pan + s, -64, 63);
     int32_t gla = 4096 - (pa > 0 ? pa * 64 : 0), gra = 4096 + (pa < 0 ? pa * 64 : 0);
     int32_t glb = 4096 - (pb > 0 ? pb * 64 : 0), grb = 4096 + (pb < 0 ? pb * 64 : 0);
@@ -1477,6 +1484,28 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         ins_rest(t);                                    /* another TYPE while silent: no fade-out left for the next
                                                          * note */
     T_SPREAD(t) = t->p[P_SPRD] > 0 && (trk_vmode(t) == V_POLY || trk_vmode(t) == V_UNISON);   /* (SPREAD, mix_spread) */
+#if YEI
+    /* SPREAD comes and goes with a ramp (spr_w) whatever switched it (the knob from 0, VOICE / BASS to MONO), and
+     * the rotary's pan, which it excludes, is turned down before it and up again after it (rot_w) */
+    {
+        int want = T_SPREAD(t);
+        if (!tr_on[k]) {                                     /* nothing sounds: there at once, no ramp under the next note */
+            spr_w[k] = want ? SPR_WN : 0u;
+            rot_w[k] = want ? SPR_WN : 0u;
+        }
+        if (want ? rot_w[k] < SPR_WN : spr_w[k] == 0u && rot_w[k] > 0u)
+            rot_w[k] = (uint8_t)(want ? rot_w[k] + 1u : rot_w[k] - 1u);
+        if (!((t->engine == ENGI_WHEEL || t->engine == ENGI_TONE) && t->p[P_E7] > 0))
+            rot_w[k] = want ? SPR_WN : 0u;               /* (no rotary: nothing to turn down) */
+        if (want && rot_w[k] == SPR_WN && spr_w[k] < SPR_WN)
+            spr_w[k]++;
+        else if (!want && spr_w[k])
+            spr_w[k]--;
+        T_SPREAD(t) = spr_w[k] > 0u;
+        if (t->p[P_SPRD] > 0)
+            spr_v[k] = (uint8_t)t->p[P_SPRD];            /* (the knob at 0: from where it was) */
+    }
+#endif
     jc = part_jch(t);
     if (jc)
         T_SPREAD(t) = 0;                                /* Jr-106: the chorus is the stereo already (and its fade out) */
@@ -1569,6 +1598,13 @@ static void mix_part(track_t *t, uint32_t n SM_DECL)
         int32_t gl = 4096 - (pan > 0 ? pan * 64 : 0), gr = 4096 + (pan < 0 ? pan * 64 : 0);
         int32_t g[TR_N] = {lvl, gl, gr, t->p[P_CHOR] * 258, t->p[P_DLY] * 258, t->p[P_REV] * 258, 0, 0}, gd[TR_N];
         static int32_t bl[CTL], br[CTL];                /* (one part at a time: no second core in the Yei) */
+        {   /* (from the last block's share of it to this one's) */
+            static uint8_t was[NTRK];
+            uint32_t q = (uint32_t)(t - trk) % NTRK;
+            rp0 = rp0 * (int32_t)(SPR_WN - was[q]) / (int32_t)SPR_WN;
+            rp1 = rp1 * (int32_t)(SPR_WN - rot_w[q]) / (int32_t)SPR_WN;
+            was[q] = rot_w[q];
+        }
         pm = rp0 << 8;
         dp = n ? ((rp1 - rp0) << 8) / (int32_t)n : 0;
         for (i = 0; i < n; i++) {
