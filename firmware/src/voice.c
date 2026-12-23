@@ -1104,6 +1104,9 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         m.shape = (64 << 8) + ((lfo * p[P_LD_SHP]) >> 7) + ((m.envq15 * p[P_ED_SHP]) >> 7);
 #if LNP_AT
         m.shape += at_s;                                /* LIVEnPERF: AFTERTOUCH */
+        m.at_shp = at_s;
+#else
+        m.at_shp = 0;
 #endif
         m.cut0 = m.cutoff, m.shp0 = m.shape;            /* (LIVEnPERF 2.2) with the last block's amounts (PM_IDS) */
         if (pmv) {

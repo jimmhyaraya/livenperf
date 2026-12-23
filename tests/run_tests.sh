@@ -14,7 +14,7 @@
 #                   (tests/target_budget.txt, +10 %; exact, static).
 #   voices          the budget of 8, steal fades, MONO / LEGATO / UNISON keep their note, the VOICE cap,
 #                   no hanging notes on any MIDI / key routing.
-# FM6 (tests/fm6_test.c): the 6-operator FM engine (firmware/src/eng_fm6.c, fm6_core.c, fm6_bank.c): the 32
+# FM6 (tests/fm6_test.c): the 6-operator FM engine (firmware/src/eng_fm6.c, shared/engines/je_dx7*.c, fm6_bank.c): the 32
 #                   algorithms' carriers, the operator envelopes ending the voice, retrigger, DC / clipping, the
 #                   eight macros, the patch formats (packed, SysEx), the 6-voice cap, the patch bank on a
 #                   simulated NOR; demos in build/fm6_demo/.
@@ -368,6 +368,11 @@ run "SLICER: no clicks, timing, sync with the sequencer, STUT, cost, demos" "$OU
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/fm6_test" tests/fm6_test.c -lm
 mkdir -p build/fm6_demo
 run "FM6: algorithms, envelopes, retrigger, DC, clipping, macros, patch formats, voices, the bank, demos" "$OUT/fm6_test" build/fm6_demo
+# LIVEnPERF 2.6: J-DX7, shared with the J Edition: its samples, no clicks, 2.5's sounds, storage, PTCH
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_dx7_test" tests/shared_dx7_test.c -lm
+run "J-DX7: the J Edition's samples, values and keys without clicks, sounds of before 2.6, storage, PTCH and OPS" "$OUT/shared_dx7_test"
+$CC -O2 -w -DBOARD_SMK37=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_dx7_smk" tests/shared_dx7_test.c -lm
+run "J-DX7 on the SMK-37 Pro" "$OUT/shared_dx7_smk"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/noise_clock_test" tests/noise_clock_test.c -lm
 run "NOISE LFSR: the clock follows the keys past the sample rate (NZ ARCADE, clipper-fm1 #10)" "$OUT/noise_clock_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/sample_pitch_test" tests/sample_pitch_test.c -lm

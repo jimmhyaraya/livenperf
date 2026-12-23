@@ -82,7 +82,7 @@ def main(path):
     print(f"tables: {path}")
 
 
-# FM6 (src/fm6_core.c, a C port of msfa, Apache-2.0): the tables msfa built with double math at start-up,
+# FM6 (shared/engines/je_dx7_core.c, a C port of msfa, Apache-2.0): the tables msfa built with double math at start-up,
 # precomputed here so the firmware needs no float. CTL-sample blocks at 44.1 kHz.
 FM6_LFO_SOURCE = [   # msfa lfo.cc: the LFO rates 0..99 (Hz)
     0.062541, 0.125031, 0.312393, 0.437120, 0.624610, 0.750694, 0.936330, 1.125302, 1.249609, 1.436782,
@@ -98,7 +98,7 @@ FM6_LFO_SOURCE = [   # msfa lfo.cc: the LFO rates 0..99 (Hz)
 
 
 def fm6_tables():
-    L = ["/* FM6 (fm6_core.c): msfa's start-up tables, precomputed */",
+    L = ["/* FM6 (je_dx7_core.c): msfa's start-up tables, precomputed */",
          f"#define FM6_LFO_UNIT {int(CTL * 25190424 / FS + 0.5)}     /* msfa Lfo::unit_ */",
          f"#define FM6_PENV_UNIT {int(CTL * (1 << 24) / (21.3 * FS) + 0.5)}    /* msfa PitchEnv::unit_ */",
          f"#define FM6_FREQ_R {int(round(2 ** 40 / FS))}u   /* 2^40 / FS: the Q30 mantissa -> a Q24 phase increment (fm6_freq) */",

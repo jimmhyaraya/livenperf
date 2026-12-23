@@ -70,7 +70,7 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
     return inc + (uint32_t)((int32_t)(inc >> 12) * (rem * 2367 / 16000 + fine));
 }
 #include "eng_drawbar.c"
-#include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0); SLOOP 2.4 */
+#include "eng_fm6.c"            /* FM6: J-DX7, 6-operator FM (shared/engines/je_dx7.c; msfa, Apache-2.0) */
 #include "eng_phys.c"           /* PHYS: physical models, from Felucca 1.0 (DaisySP, Rings: MIT); SLOOP 2.5 */
 #include "eng_noise.c"          /* NOISE: from Felucca 1.0; SLOOP 2.5 */
 #include "eng_lad4.c"           /* the ladder ACID, LA, SUPERSAW and WAVE share */

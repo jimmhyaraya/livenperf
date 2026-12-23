@@ -17,7 +17,8 @@ static int role_of(const char *n)
     if (!strcmp(n, "INIT"))                            /* (LIVEnPERF 1.2, Jim: PHASE's INIT pressed the limiter with a
                                                         * chord) an engine as it starts is played in chords too */
         return R_HELD;
-    if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM"))
+    if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM") ||
+        has(n, "FRETLESS"))
         return R_BASS;
     if (has(n, "PAD") || has(n, "STR") || has(n, "CHOIR") || has(n, "OOH") || has(n, "ORGAN") || has(n, "ORGN") || has(n, "GOSPEL") ||
         has(n, "B3") || has(n, "CLOUD") || has(n, "HAZE") || has(n, "ATMOS") || has(n, "ENSEMBLE") || has(n, "DRONE") ||

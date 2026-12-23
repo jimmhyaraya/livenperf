@@ -584,6 +584,7 @@ static void proj_apply(const project_t *p, int all)
             t->p[P_AHOLD] = 0;                          /* (2.7) saved before 2.7: HOLD with the arp OFF did nothing then; it
                                                          * is KBD HOLD now, so it starts OFF (no note held by surprise) */
         t->preset = (uint8_t)(ENGINES[e]->npresets ? pi % ENGINES[e]->npresets : 0u);
+        preset_x(t->p, e, t->preset);                   /* (2.6: the engine's own values, not kept here: its preset's) */
         memcpy(t->step, s->step, sizeof t->step);
         memset(t->fill, 0, sizeof t->fill);
         for (i = 0; i < NSTEP; i++) {                   /* the nudges and conditions (3 means normal: 0) */
@@ -1036,8 +1037,9 @@ UI_SMALL static void persist_boot(void)                    /* before settings_in
             }
     }
     dsu_boot();                                    /* SLOOP 2.5: the SYN kits (after the settings) */
+    fm6_bank_boot();                               /* the FM6 patch bank (fm6_bank.c); (2.6) before the user presets: one
+                                                    * of before 2.6 reads its voice's ALG and FB (eng_fm6.c fm6_relink) */
     up_boot();                                     /* user presets */
-    fm6_bank_boot();                               /* the FM6 patch bank (fm6_bank.c) */
 #endif
 }
 

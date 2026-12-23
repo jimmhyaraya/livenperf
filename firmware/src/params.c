@@ -305,6 +305,8 @@ static void param_format(const param_desc_t *d, int32_t v, char *val, const char
         }
         break;
     case F_BIPCT:
+        if (!d->min)                                  /* (2.6) 0..127, the middle 0 %: J-DX7's DEC SUS REL */
+            v -= 64;
         fmt_int(val, v * 100 / 64);
         if (v > 0) {
             char t[8];
