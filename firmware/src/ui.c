@@ -911,7 +911,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_BLADE, "DARK SWEEP"}, {BK_PLUCK, ENGI_BLADE, "SINE BELLS"}, {BK_BASS, ENGI_BLADE, "WAH BASS"},
     {BK_FX, ENGI_BLADE, "RING CHIME"},
     /* (2.6) the J Edition's sounds */
-    {BK_LEAD, ENGI_LADDER, "FIFTH LEAD"}, {BK_LEAD, ENGI_LADDER, "WHISTLE LD"}, {BK_PAD, ENGI_LADDER, "MELLOW PAD"},
+    {BK_PLUCK, ENGI_LADDER, "TINE BELL"}, {BK_LEAD, ENGI_LADDER, "WHISTLE"}, {BK_PAD, ENGI_LADDER, "MELLOW PAD"},
     {BK_BASS, ENGI_LADDER, "ZAP BASS"},
     /* 2.6: J-CZ1's from the J Edition */
     {BK_PLUCK, 2, "GLASS BELL"}, {BK_KEYS, 2, "PD CLAV"}, {BK_ORGAN, 2, "PD ORGAN"}, {BK_PLUCK, 2, "DIGI HARP"},
