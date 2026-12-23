@@ -3,7 +3,7 @@
 // LIVEnPERF editor 2.0: the sound's live pictures, one per panel, from the sound's own values as the engine reads them
 // (each engine's file, gr-*.js, follows its firmware source eng_*.c). A faithful picture of what plays, not a recording.
 //
-//   import { draw, picture, panels } from "./graphs.js?v=b84b3aa6";
+//   import { draw, picture, panels } from "./graphs.js?v=bcff4bda";
 //   draw(canvas, engine, p, kind, opts)   engine: its name ("ANALOG") or number; p: the sound's values by firmware id
 //                                         (the editor's d.p: the engine's 8 at 64..71); kind: "osc" (EDIT page 1),
 //                                         "filter" (EDIT page 2), "env", "lfo". false when it has nothing to show.
@@ -20,37 +20,37 @@
 // opts: { bpm (ENV / LFO SYNC, 120), law (an engine's own times: gr-j106.js), vals (ownOf: its own values), color (the panel's), bg, animate (true: 120 ms between two pictures),
 //   data: what the editor knows beyond the sound: { fm6Bank: [27 packed FM6 patches or null] (B1..B27, as read from
 //   the unit), samples: { [set index]: { env: [0..1 ...], loop: [a, b] } } (USR slots the editor has the audio of) } }
-import { LAYOUT } from "./gr-layout.js?v=b84b3aa6";
-import { P, PE0, modsOf, sameLines, envPicture, lfoPicture, clamp } from "./gr-core.js?v=b84b3aa6";
-import ANALOG from "./gr-e-analog.js?v=b84b3aa6";
-import LADDER from "./gr-e-ladder.js?v=b84b3aa6";
-import ACID from "./gr-e-acid.js?v=b84b3aa6";
-import DCO from "./gr-e-dco.js?v=b84b3aa6";
-import POLYMOD from "./gr-e-polymod.js?v=b84b3aa6";
-import SUPERSAW from "./gr-e-supersaw.js?v=b84b3aa6";
-import PHASE from "./gr-e-phase.js?v=b84b3aa6";
-import WAVE from "./gr-e-wave.js?v=b84b3aa6";
-import CHIP from "./gr-e-chip.js?v=b84b3aa6";
-import LA from "./gr-e-la.js?v=b84b3aa6";
-import BLADE from "./gr-e-blade.js?v=b84b3aa6";
-import FM6, { voiceFb, voiceName } from "./gr-e-fm6.js?v=b84b3aa6";
-import OPS4 from "./gr-e-ops4.js?v=b84b3aa6";
-import TINE from "./gr-e-tine.js?v=b84b3aa6";
-import CLAV from "./gr-e-clav.js?v=b84b3aa6";
-import WHEEL from "./gr-e-wheel.js?v=b84b3aa6";
-import STRINGS from "./gr-e-strings.js?v=b84b3aa6";
-import REED from "./gr-e-reed.js?v=b84b3aa6";
-import VOICE from "./gr-e-voice.js?v=b84b3aa6";
-import PHYS from "./gr-e-phys.js?v=b84b3aa6";
-import NOISE from "./gr-e-noise.js?v=b84b3aa6";
-import SAMPLE from "./gr-e-sample.js?v=b84b3aa6";
-import SLICE from "./gr-e-slice.js?v=b84b3aa6";
-import REZO from "./gr-e-rezo.js?v=b84b3aa6";
-import { JU8, JOBX } from "./gr-e-j8obx.js?v=b84b3aa6";
+import { LAYOUT } from "./gr-layout.js?v=bcff4bda";
+import { P, PE0, modsOf, sameLines, envPicture, lfoPicture, clamp } from "./gr-core.js?v=bcff4bda";
+import ANALOG from "./gr-e-analog.js?v=bcff4bda";
+import LADDER from "./gr-e-ladder.js?v=bcff4bda";
+import ACID from "./gr-e-acid.js?v=bcff4bda";
+import DCO from "./gr-e-dco.js?v=bcff4bda";
+import POLYMOD from "./gr-e-polymod.js?v=bcff4bda";
+import SUPERSAW from "./gr-e-supersaw.js?v=bcff4bda";
+import PHASE from "./gr-e-phase.js?v=bcff4bda";
+import WAVE from "./gr-e-wave.js?v=bcff4bda";
+import CHIP from "./gr-e-chip.js?v=bcff4bda";
+import LA from "./gr-e-la.js?v=bcff4bda";
+import BLADE from "./gr-e-blade.js?v=bcff4bda";
+import FM6, { voiceFb, voiceName } from "./gr-e-fm6.js?v=bcff4bda";
+import OPS4 from "./gr-e-ops4.js?v=bcff4bda";
+import TINE from "./gr-e-tine.js?v=bcff4bda";
+import CLAV from "./gr-e-clav.js?v=bcff4bda";
+import WHEEL from "./gr-e-wheel.js?v=bcff4bda";
+import STRINGS from "./gr-e-strings.js?v=bcff4bda";
+import REED from "./gr-e-reed.js?v=bcff4bda";
+import VOICE from "./gr-e-voice.js?v=bcff4bda";
+import PHYS from "./gr-e-phys.js?v=bcff4bda";
+import NOISE from "./gr-e-noise.js?v=bcff4bda";
+import SAMPLE from "./gr-e-sample.js?v=bcff4bda";
+import SLICE from "./gr-e-slice.js?v=bcff4bda";
+import REZO from "./gr-e-rezo.js?v=bcff4bda";
+import { JU8, JOBX } from "./gr-e-j8obx.js?v=bcff4bda";
 
 // the engine numbers of the editor protocol (gr-labels.js: params.c N_ENGNAME; "-" a retired place)
-export { ENGINE_NAMES } from "./gr-labels.js?v=b84b3aa6";
-import { ENGINE_NAMES } from "./gr-labels.js?v=b84b3aa6";
+export { ENGINE_NAMES } from "./gr-labels.js?v=bcff4bda";
+import { ENGINE_NAMES } from "./gr-labels.js?v=bcff4bda";
 export const ENGINES = { ANALOG, LADDER, ACID, DCO, POLYMOD, SUPERSAW, PHASE, WAVE, CHIP, LA, BLADE, FM6, OPS4, TINE, CLAV, WHEEL, STRINGS, REED, VOICE, PHYS, NOISE, SAMPLE, SLICE, REZO, "J-8": JU8, "J-OBX": JOBX };   // (one file each: gr-e-<name>.js)
 export const COLORS = { osc: "#6E9BE0", filter: "#6CBE8C", env: "#E3CF5C", lfo: "#E0664A", fx: "#B77FC4", arp: "#6FC2C9" };
 const UI = { well: "#0a0806", line: "#33291d", dim: "#8a6a3a", text: "#ffe2b0" };

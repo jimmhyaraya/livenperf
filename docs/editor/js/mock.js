@@ -3,12 +3,12 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=b84b3aa6";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=b84b3aa6";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=b84b3aa6";
-import { encodeVel, decodeVel } from "./glo.js?v=b84b3aa6";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=b84b3aa6";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=b84b3aa6";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=bcff4bda";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=bcff4bda";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=bcff4bda";
+import { encodeVel, decodeVel } from "./glo.js?v=bcff4bda";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=bcff4bda";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=bcff4bda";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
@@ -236,6 +236,7 @@ const DESC0 = [[6,0,127,104,"LVL",""],[3,0,127,10,"ATK",""],[3,0,127,70,"DEC",""
 // engine 4 SAMPLE: E1 SET (two factory sets, then USR1..USR4); engine 6 FM6: E8 PTCH (F1..F8, B1..B27); the kits: USR, SYN
 const enumD = (label, names) => ({ fmt: 8, min: 0, max: names.length - 1, def: 0, label, names });
 const ENG_LABELS = ["WAVE", "SHAPE", "DETUNE", "SUB", "CUTOFF", "RESO", "ENV AMT", "DRIVE"];
+const PHYS_INIT = 5;                                           // (the simulated unit's; a real one's is its own number)
 let D26 = null;                                                // (makeMockDevice({ d26 }): mock26.js, the engines of 2.6 as its firmware describes them)
 const desc26 = (a, id) => (a ? { fmt: a[0], min: a[1], max: a[2], def: a[3], label: a[4], names: a[5] ? a[5].split("|") : [], unit: a[6] } : { fmt: 0, min: 0, max: 0, def: 0, label: "--", names: [] });
 const descOf = (t, id, eng) => {
@@ -428,6 +429,11 @@ export function makeMockDevice(opts = {}) {
           if (dev.show) { ok(6); return; }
           dev.put = null;
           if (p.pos !== p.len || crc32(p.buf) !== p.crc) { ok(2); return; }
+          // (QW-26-22) a factory preset of an engine this firmware lacks, in any bank of the object: PHYS INIT (lnp_bk_gone_songs)
+          if (opts.s3 >= 5 && id >= LNP.OBJ_SONG0 && id < LNP.OBJ_SONG0 + 2) for (let i = 0; i < SONG_LAY[5].perBank; i++) {
+            const L = SONG_LAY[5], F = SONG5, c = p.buf.subarray(i * L.size, (i + 1) * L.size); if (c[0] !== LNP.USED || c[OFF.song.ver] !== 5) continue;
+            for (let n = 0; n < F.NPL; n++) { const q = F.place + n * F.PL; if ((c[q] & 3) === 1 && !(c[q + 2] & 128) && c[q + 2] >= NENGF) { c[q + 1] = PHYS_INIT; c[q + 2] = 10; } }
+          }
           const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3, opts.kindX || !!D26) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > dev.set54 ? "rmt[54]" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
           if (why) { dev.lastRefusal = why; ok(2); return; }
           let buf = p.buf;
