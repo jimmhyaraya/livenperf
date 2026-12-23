@@ -165,7 +165,8 @@ static void t_waves(void)
     for (w = 0; w < 4u; w++) {
         int32_t lo = 1 << 30, hi = -(1 << 30);
         for (i = 0, ph = 0; i < 4000u; i++, ph += 10000000u) {
-            int32_t s = mini_osc(w, ph, 10000000u, 0x80000000u);
+            int32_t s = 0;
+            mini_wave(&s, 1, w, ph, 10000000u, 0x80000000u, 32768);
             lo = s < lo ? s : lo, hi = s > hi ? s : hi;
         }
         CHK(hi - lo > 32000 && hi - lo < 33500, "%s: %.2f of the saw's height (before: SQR PLS 0.50)", N[w], (hi - lo) / 32768.0);

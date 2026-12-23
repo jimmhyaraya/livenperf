@@ -254,6 +254,29 @@ static inline void dual_coef(dual_f_t *c, int32_t cut, int32_t k)
     c->g = g >> c->sh;
 }
 
+/* n samples of a layer's saw and pulse (bits b, as dual_osc) times g onto s; .. and of its sine, its gain g (Q8) ramped.
+ * Each in a loop of its own: the choice of waves once a block, few values alive in each */
+static void dual_wave(int32_t *s, uint32_t n, uint32_t b, uint32_t ph, uint32_t inc, uint32_t pw, int32_t g)
+{
+    const int32_t *e = s + n;
+    if (b == 1u) {
+        for (; s < e; ph += inc)
+            *s++ += mulq15(yei_saw(ph, inc), g);
+    } else if (b) {
+        for (b &= 1u; s < e; ph += inc) {
+            int32_t a = yei_saw(ph, inc), x = (a - yei_saw(ph + pw, inc)) >> 1;
+            *s++ += mulq15(b ? a + x : x, g);
+        }
+    }
+}
+static void dual_sine(int32_t *s, uint32_t n, uint32_t ph, uint32_t inc, int32_t g, int32_t dg)
+{
+    const int32_t *e = s + n;
+    if (g | dg)
+        for (; s < e; ph += inc)
+            *s++ += mulq15(sine_i(ph), (g += dg) >> 8);
+}
+
 static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     static const int16_t MIXG[4] = {0, 32767, 32767, 20000};
@@ -270,6 +293,7 @@ static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     int32_t il = p[P_E7] * 65536, al = p[P_ED_FLT] * 65536, fe = v->s[6] >> 1, fa = v->s[6] & 1;
     int32_t key = 4 * (yei_key16(t, v) - 60 * 16), mv, vel = v->vel, cl, ch, cl0 = ps->cl[vi] - 1, ch0 = ps->ch[vi] - 1;
     int32_t kl = dual_k(ps->res), kh = dual_k(ps->resh);
+    int32_t mix[CTL], sines[CTL], amp0 = m->amp0, da = m->amp1 - amp0, ax = 0;   /* (ax: dsp.c amp_at's ramp) */
     /* the filter envelope, a block on */
     if (!v->gate) {
         fe += mulq16(il - fe, ENV_EXP[C80_DR(p[C80_FR])]);
@@ -307,18 +331,24 @@ static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     ps->cl[vi] = cl + 1;
     ps->ch[vi] = ch + 1;
     nsb = cl - cl0 > 48 || cl0 - cl > 48 || ch - ch0 > 48 || ch0 - ch > 48 ? 4u : 1u;   /* (no steps: every 8 samples) */
+    for (i = 0; i < n; i++)
+        mix[i] = sines[i] = 0;
+    if (g1)
+        dual_wave(mix, n, b1 & 3u, pa, inc1, pw, g1);
+    if (g2)
+        dual_wave(mix, n, b2 & 3u, pb, inc2, pw, g2);
+    if (sn) {
+        dual_sine(sines, n, pa, inc1, s1, ds1);
+        dual_sine(sines, n, pb, inc2, s2, ds2);
+    }
+    i = 0;
     for (sb = 1; sb <= nsb; sb++) {
         uint32_t end = n * sb / nsb;
         dual_f_t lp, hp;
         dual_coef(&hp, ch0 + (ch - ch0) * (int32_t)sb / (int32_t)nsb, kh);
         dual_coef(&lp, cl0 + (cl - cl0) * (int32_t)sb / (int32_t)nsb, kl);
         for (; i < end; i++) {
-            int32_t s = 0, v1, v2, v3;
-            if (g1)
-                s = mulq15(dual_osc(b1 & 3u, pa, inc1, pw, 0), g1);
-            if (g2)
-                s += mulq15(dual_osc(b2 & 3u, pb, inc2, pw, 0), g2);
-            s <<= 6;                                   /* (half of it, << 7) */
+            int32_t s = mix[i] << 6, v1, v2, v3;       /* (half of it, << 7) */
             v3 = s - h2;                               /* the high-pass: the input less the band and the low */
             v1 = mulq16(h1, hp.a1) + mulq16(v3, hp.a2);
             v2 = h2 + mulq16(v1 * (1 << hp.sh), hp.g);
@@ -330,17 +360,13 @@ static void dual_hw_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             v2 = l2 + mulq16(v1 * (1 << lp.sh), lp.g);
             l1 = 2 * v1 - l1;
             l2 = 2 * v2 - l2;
-            s = v2 >> 7;
-            if (sn)                                    /* the sines, past the filters */
-                s += (mulq15(sine_i(pa), (s1 += ds1) >> 8) + mulq15(sine_i(pb), (s2 += ds2) >> 8)) >> 1;
-            pa += inc1;
-            pb += inc2;
-            s = clamp(s, -62000, 62000);
-            out[i] += mulq15(mulq15(s, amp_at(m, i)), (lv += dlv) >> 8) * 2;
+            s = clamp((v2 >> 7) + (sines[i] >> 1), -62000, 62000);   /* (the sines, past the filters) */
+            out[i] += mulq15(mulq15(s, amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)), (lv += dlv) >> 8) * 2;
+            ax += da;
         }
     }
-    v->ph[0] = pa;
-    v->ph[1] = pb;
+    v->ph[0] = pa + inc1 * n;
+    v->ph[1] = pb + inc2 * n;
     v->s[0] = l1;
     v->s[1] = l2;
     v->s[4] = h1;
