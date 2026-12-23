@@ -57,16 +57,7 @@ static const int16_t *chip_trio_p(const track_t *t);
 #include "eng_formant.c"
 #include "eng_trio.c"
 #include "eng_chip.c"           /* LIVEnPERF 1.1: LOFI + TRIO */
-/* (LIVEnPERF 2.6, the Yei Edition's engines) the key the filter tracks (it follows a glide), and a knob's glide on the
- * cutoff, q8 in a voice's state, 1 step a block: a CC's jump at a high resonance rang the filter, a click */
-static inline int32_t eng_key16(const track_t *t, const voice_t *v) { return t->p[P_GLIDE] ? v->pitch_cur : v->pitch16; }
-#define ENG_CGL 256
-static inline int32_t eng_cut_glide(int32_t *st, int32_t knob)
-{
-    int32_t c = *st + clamp((knob << 8) - *st, -ENG_CGL, ENG_CGL);
-    *st = c;
-    return c;
-}
+#include "../../shared/engines/je_common.h"   /* (2.6) the engines shared with the J Edition */
 static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /* (Felucca-Engines dsp.c, MIT) */
 {
     int32_t d16 = ct * 16 / 100, rem = ct * 16 - d16 * 100;          /* rem: 1/1600 semitone */
@@ -77,6 +68,7 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0); SLOOP 2.4 */
 #include "eng_phys.c"           /* PHYS: physical models, from Felucca 1.0 (DaisySP, Rings: MIT); SLOOP 2.5 */
 #include "eng_noise.c"          /* NOISE: from Felucca 1.0; SLOOP 2.5 */
+#include "eng_lad4.c"           /* the ladder ACID, LA, SUPERSAW and WAVE share */
 #include "eng_ladder.c"         /* LADDER: LIVEnPERF 1.1, the first classic engine */
 #include "eng_bbd.c"            /* LIVEnPERF 1.1: the classic engines' chorus and ensemble */
 #include "eng_polymod.c"
