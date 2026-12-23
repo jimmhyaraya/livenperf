@@ -20,4 +20,3 @@ QW-I7 | ES installer names the editor tab
 QW-I8 | MKE-P37 with FM-1 chosen
 QW-I9 | \?lang=en after choosing ES
 QW-I10 | install\.cjs (default PKG_DIR|check labels name the current version)
-QW-251-3 | docs/install/(manifest\.json = web/installer/packages\.json|packages\.json = the same with the FM-1 off)
