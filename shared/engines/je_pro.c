@@ -103,10 +103,13 @@ static inline int32_t pro_track(const int16_t *p, int32_t d)
     return !k ? 0 : k == 2u ? (d * 4786) >> 8 : (64 * d) >> 4;   /* (14.02 steps an octave) */
 }
 
+/* mulq16 for a k under 2^16 (these): one 64-bit product, not two and their sum; the same result */
+static inline __attribute__((always_inline)) int32_t pro_mul(int32_t a, uint32_t k) { return (int32_t)(((int64_t)a * (int32_t)k) >> 16); }
+
 /* one TPT one-pole stage (LIVEnPERF 1.1's ladder) */
 static inline __attribute__((always_inline)) int32_t pro_tpt(int32_t x, int32_t *s, int32_t gk)
 {
-    int32_t v = mulq16(x - *s, (uint32_t)gk), y = v + *s;
+    int32_t v = pro_mul(x - *s, (uint32_t)gk), y = v + *s;
     *s = y + v;
     return y;
 }
@@ -232,8 +235,8 @@ static inline void pro_coef(pro_coef_t *q, int32_t c, uint32_t k)
 static inline __attribute__((always_inline)) int32_t pro_filter(int32_t x, int32_t *st, const pro_coef_t *q)
 {
     uint32_t g = q->g;
-    int32_t S = st[3] + mulq16(st[2] + mulq16(st[1] + mulq16(st[0], g), g), g);
-    x = softclip(((x * q->a1) >> 14) - (mulq16(S, q->ks) >> 4)) * 128;
+    int32_t S = st[3] + pro_mul(st[2] + pro_mul(st[1] + pro_mul(st[0], g), g), g);
+    x = softclip(((x * q->a1) >> 14) - (pro_mul(S, q->ks) >> 4)) * 128;
     x = pro_tpt(x, &st[0], (int32_t)g);
     x = pro_tpt(x, &st[1], (int32_t)g);
     x = pro_tpt(x, &st[2], (int32_t)g);
@@ -242,7 +245,7 @@ static inline __attribute__((always_inline)) int32_t pro_filter(int32_t x, int32
 /* inc up d octaves (Q15, -1 .. 1.99), at most 3/8 of a turn a sample: 2^f by a parabola, exact at whole octaves */
 static inline uint32_t pro_exp(uint32_t inc, int32_t d)
 {
-    int32_t f = d & 32767, r = mulq16((int32_t)inc, (uint32_t)(32768 + ((f * (21512 + ((f * 11256) >> 15))) >> 15)));
+    int32_t f = d & 32767, r = pro_mul((int32_t)inc, (uint32_t)(32768 + ((f * (21512 + ((f * 11256) >> 15))) >> 15)));
     d = (d >> 15) + 1;                                  /* (r: half of it) */
     f = (int32_t)((3u << 29) >> d);
     return (uint32_t)(r > f ? f : r) << d;
