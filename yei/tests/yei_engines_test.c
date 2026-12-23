@@ -234,7 +234,7 @@ static void check_mix(uint32_t e, uint32_t pi, cres_t *res)
         if (freed && f > freed + FS)
             break;
     }
-    /* (0.6.10: J-PRO's original programs, PM_LAW 2, have the original's releases, up to some 20 s) */
+    /* (0.7: J-PRO's original programs, PM_LAW 2, have the original's releases, up to some 20 s) */
     if (!pass && !freed && !(e == ENGI_POLYMOD && t->p[P_FM2_ATK] == 2))
         FAIL("%s/%u %s: voices not free 12 s after the note-offs", en->name, pi, en->presets[pi].name);
     if (!pass)

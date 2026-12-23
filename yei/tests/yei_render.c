@@ -2201,7 +2201,7 @@ int main(int argc, char **argv)
                                (int)w[p][ln]);
                     }
             }
-            {                                           /* (0.6.10) an option as the label: 30 px a line at most */
+            {                                           /* (0.7) an option as the label: 30 px a line at most */
                 static const yei_opt_t FIVE[] = {{"", {"LFO SAW", "LFO TRI", "LFO SQR"}}, {"", {"FRQ A", "FRQ B", "FRQ A+B"}},
                                                  {"", {"PW A", "PW A+B"}}, {0}};
                 const yei_opt_t *o;
@@ -2445,7 +2445,7 @@ int main(int argc, char **argv)
     }
     draw_splash();
     yshot("splash");
-    {   /* (0.6.10) J-PRO as the original's panel: its four pages and the pads, on two of the original's programs */
+    {   /* (0.7) J-PRO as the original's panel: its four pages and the pads, on two of the original's programs */
         static const char *const NM[2] = {"brass", "sync1"};
         uint32_t w, pg;
         char n[40];
@@ -2460,7 +2460,7 @@ int main(int argc, char **argv)
                 yshot(n);
             }
         }
-        {   /* (0.6.10) KNOB BANK on a synth with two pages of pads: one press acts after JR_KB_DBL, two go to the pads */
+        {   /* (0.7) KNOB BANK on a synth with two pages of pads: one press acts after JR_KB_DBL, two go to the pads */
             uint32_t kb, home = 0, pr = 0;
             int32_t lr = 0;
             int ok;
@@ -2483,7 +2483,7 @@ int main(int argc, char **argv)
             fm1_ms += JR_KB_DBL + 1u;
             kb = 0, jr_poll(&kb, &home, &pr, &lr);
             ok = ok && jr_pads && jr_pp2;                   /* (nothing was left waiting) */
-            ycheck(ok, "0.6.10: J-PRO, KNOB BANK twice: PADS 1, PADS 2; once: the next page after the wait");
+            ycheck(ok, "0.7: J-PRO, KNOB BANK twice: PADS 1, PADS 2; once: the next page after the wait");
         }
         jr_page = jr_pads = jr_pp2 = 0;
         yload(0);

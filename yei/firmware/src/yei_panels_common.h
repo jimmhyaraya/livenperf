@@ -60,7 +60,7 @@ static void ypn_keep(ypn_keep_t *k, int16_t v) { k->gen = jr_load_gen; k->v = v;
 static int ypn_step(uint32_t k, uint32_t n)
 {
     static const uint8_t L[4][4] = {{10}, {10, 39}, {10, 26, 55}, {10, 21, 39, 65}};
-    yei_step_n = (uint8_t)n, yei_step_k = (uint8_t)k;   /* (jr106.c jr_pad_col: a shade of the colour instead, 0.6.10) */
+    yei_step_n = (uint8_t)n, yei_step_k = (uint8_t)k;   /* (jr106.c jr_pad_col: a shade of the colour instead, 0.7) */
     return k + 1u >= n ? 1 : L[clamp((int32_t)n - 2, 0, 3)][k & 3u];
 }
 /* a pad that steps a value through st[0..n-1] (rising; st[0] 0 = its off): the position nearest to v, never the off for

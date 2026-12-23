@@ -78,7 +78,7 @@ static void ybeat_seq(int which, int held)
 }
 
 const yei_panel_t YEI_PBEAT = {
-    .tint = {{0xD22DB9, 0xFF2E5C}, {0xD22DB9, 0xFF2D8C, 0xFF2E5C}, {0xD22DB9, 0xF02D9B, 0xFF2D7B, 0xFF2E5C}},   /* (0.6.10, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
+    .tint = {{0xD22DB9, 0xFF2E5C}, {0xD22DB9, 0xFF2D8C, 0xFF2E5C}, {0xD22DB9, 0xF02D9B, 0xFF2D7B, 0xFF2E5C}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_DRUM,
     .logo = "J-BEAT",
     .model = "BEAT",

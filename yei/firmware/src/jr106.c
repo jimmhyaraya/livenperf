@@ -119,7 +119,7 @@ static void ypn_swap(int own);
 static void ypn_poll(void);
 static uint8_t jr_plv;                 /* (Yei 0.4, JJ) PARA: every parameter of the synth at once, its three pages in
                                         * three columns (jr_center_list); the knobs still edit jr_page's */
-static uint8_t jr_pp2;                /* (0.6.10) the second page of pads shown (yei_panel_t.pad2) */
+static uint8_t jr_pp2;                /* (0.7) the second page of pads shown (yei_panel_t.pad2) */
 static uint32_t jr_kb_ms;              /* .. KNOB BANK's last press, and what was shown before it: twice in JR_KB_DBL ms */
 #define JR_KB_DBL 350u
 #define JR_PX(pn, p) ((p) < 15u && jr_pp2 && (pn)->pad2 ? (p) + 16u : (p))   /* the pad as the panel numbers it */
@@ -1299,7 +1299,7 @@ static void jr_fader(uint32_t i, uint32_t v)
         jr_say10(N[i], (int32_t)p, 0, 127);
         str_cpy(jr_name + str_len(jr_name), v < p ? " UP" : " DOWN", sizeof jr_name - str_len(jr_name));
     }
-    if (jr_pn() && jr_pn()->kshow) {                    /* (0.6.10) the value in the synth's own words (J-PRO: the original's 0 .. 10) */
+    if (jr_pn() && jr_pn()->kshow) {                    /* (0.7) the value in the synth's own words (J-PRO: the original's 0 .. 10) */
         char b[24];
         if (jr_pn()->kshow(t, P_ATK + i, b) >= 0)
             str_cpy(jr_val, b, sizeof jr_val);
@@ -1718,7 +1718,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     }
     jr_buttons(pressed);
     jr_polled = 1;
-    /* KNOB BANK: the knobs' next page. (0.6.10, Jim) Where the synth has a second page of pads, twice within JR_KB_DBL: the
+    /* KNOB BANK: the knobs' next page. (0.7, Jim) Where the synth has a second page of pads, twice within JR_KB_DBL: the
      * pads' page, PADS from a knob page, the other one from PADS; so one press waits that long before it acts (as
      * LIVEnPERF's buttons with a second use, SHOW_MS: nothing flashes in between). The other synths: at once, as before */
     if (jr_kb_ms && fm1_ms - jr_kb_ms >= JR_KB_DBL) {
@@ -1842,7 +1842,7 @@ static uint32_t jr_pad_col(const yei_panel_t *pn, uint32_t p, uint32_t *lit)
         c = jr_pad_def(pn, p)->col;
         yei_step_n = 0;
         pct = p == JR_PAD_TAP ? 1u : pn->pad_lit ? (uint32_t)pn->pad_lit((int)JR_PX(pn, p)) : 0u;
-        if (!pct) {                                     /* (0.6.10, Jim: a pad with a function, off: dim in its colour;
+        if (!pct) {                                     /* (0.7, Jim: a pad with a function, off: dim in its colour;
                                                          * one with none, a free pad: dark) */
             off = p != JR_PAD_TAP && jr_pad_def(pn, p)->name ? YEI_PAD_OFF : 10u;
             c = off != 10u ? c : 0;
@@ -1891,7 +1891,7 @@ static void jr_pad_leds(void)
 #define JR_BAND_H 40                   /* the preset's band: rows 28..67 */
 #define JR_FOOT_H 45                   /* the footer: rows 195..239 */
 #define JR_CTR_H (240 - JR_HEAD_H - JR_BAND_H - JR_FOOT_H)   /* the centre: rows 68..194 (127) */
-/* (0.6.10, Jim: what the pads do before the preset's name) the PADS page: the band and the footer thinner, the centre
+/* (0.7, Jim: what the pads do before the preset's name) the PADS page: the band and the footer thinner, the centre
  * that much taller (rows 52..211, 160); UX's measures, here alone */
 #define JR_BAND_HC 28
 #define JR_FOOT_HC 30
@@ -2069,7 +2069,7 @@ static void jr_draw_name(const yei_panel_t *pn)
     if (dirty)                                          /* changed: the asterisk (the Juno's MANUAL) */
         str_cpy(b + str_len(b), "*", sizeof b - str_len(b));
     cv_begin(240, (uint32_t)JR_BH, pn->band);
-    if (jr_cmp()) {                                     /* (0.6.10) the PADS page: the thin band, the name a size down
+    if (jr_cmp()) {                                     /* (0.7) the PADS page: the thin band, the name a size down
                                                          * (AF_J, bold), the preset's number at its right */
         char nb[12];
         int32_t w;
@@ -2126,7 +2126,7 @@ static int32_t jr_draw_fbank(uint16_t bg)              /* -> the pill's left */
 #define JR_LIM_HOLD 1000u
 #define JR_LIM_X 56                    /* in the footer's first row, between KNOBS and the preset's EDITED / 106 */
 #define JR_LIM_W 64
-#define JR_LIMC_X 84                   /* (0.6.10) .. on the PADS page's thin footer: after the page's name */
+#define JR_LIMC_X 84                   /* (0.7) .. on the PADS page's thin footer: after the page's name */
 #define JR_LIMC_Y (11 - (int32_t)AF_S_CAP_Y)
 #define JR_LIMC_W 50
 static struct { uint32_t t, hold; uint16_t db, pk, drawn; } jr_lm;   /* the number shown (tenths of a dB), the peak since t */
@@ -2221,7 +2221,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
     if (h == last && !ui.force)
         return;
     last = h;
-    if (jr_cmp()) {                                     /* (0.6.10) the PADS page's thin footer, one line: PADS 1, LIM,
+    if (jr_cmp()) {                                     /* (0.7) the PADS page's thin footer, one line: PADS 1, LIM,
                                                          * FADERS and their bank in a small pill (the number: in the band) */
         const char *fs = smk_fbank ? "FX" : "ENV";
         uint16_t fc = smk_fbank ? YEI_FX_COL : RGB(235, 235, 235);
@@ -2394,7 +2394,7 @@ static void jr_center_patch(void)
  * outline in the pad's colour; a free pad a gray outline. Its label under it (yei_pad_t.lab, else its name; two words:
  * a line each) in light gray, whatever the state. The line on top: the knob of the page the knobs edit (the one shown
  * before PADS), as on the other pages */
-/* (0.6.10, JJ) a pad of several options: the one chosen as its label (the panel's own words, or its table by the pad's name) */
+/* (0.7, JJ) a pad of several options: the one chosen as its label (the panel's own words, or its table by the pad's name) */
 static const char *jr_pad_opt(const yei_panel_t *pn, const yei_pad_t *pd, uint32_t p)
 {
     const yei_opt_t *o;
@@ -2409,7 +2409,7 @@ static const char *jr_pad_opt(const yei_panel_t *pn, const yei_pad_t *pd, uint32
             return o->o[yei_step_k];
     return 0;
 }
-/* (0.6.10, UX) a wave's label as the panel draws it, 21 x 11, 2 px thick: 1 if s names one (y -99: only asked) */
+/* (0.7, UX) a wave's label as the panel draws it, 21 x 11, 2 px thick: 1 if s names one (y -99: only asked) */
 static int jr_wave(int32_t x, int32_t y, const char *s)
 {
     int32_t i, k = str_eq(s, "SAW") ? 1 : str_eq(s, "TRI") ? 2 : str_eq(s, "PLS") || str_eq(s, "SQR") ? 3 : 0;
@@ -2476,7 +2476,7 @@ static void jr_center_pads(const yei_panel_t *pn)
         }
         sp = -1;
         cv_rrect(x + sx, y, sq, sq, 4, RGB(q[0], q[1], q[2]), JR_BLACK);
-        if (!lit && !s)                                 /* (0.4, QA R-03: 18 px, two label lines fit both rows; 0.6.10: an off pad
+        if (!lit && !s)                                 /* (0.4, QA R-03: 18 px, two label lines fit both rows; 0.7: an off pad
                                                          * of a panel with dim: filled, in its dim light) */
             cv_rrect(x + sx + 1, y + 1, sq - 2, sq - 2, 3, JR_BLACK, JR_BLACK);
         if (!s)
@@ -2484,7 +2484,7 @@ static void jr_center_pads(const yei_panel_t *pn)
         str_cpy(b, sl ? sl : s, sizeof b);
         for (i = 0; b[i] && sp < 0; i++)
             if (b[i] == ' ')
-                sp = i;                                 /* (two words: a line each; three: split at the first space, 0.6.10) */
+                sp = i;                                 /* (two words: a line each; three: split at the first space, 0.7) */
         if (sp >= 0)
             b[sp] = 0;
         if (cm && jr_wave(x + 5, y + 22, b))            /* (a wave: drawn, as on the panel) */
@@ -2502,7 +2502,7 @@ static void jr_center_pads(const yei_panel_t *pn)
         if (sp >= 0)
             cv_text_in(x, y + 10, 30, &AF_S, b + sp + 1, RGB(216, 216, 216), JR_BLACK);
     }
-    if (pn->psec) {                                     /* (0.6.10, UX) the sections' names over their pads, a line under each */
+    if (pn->psec) {                                     /* (0.7, UX) the sections' names over their pads, a line under each */
         const yei_psec_t *e;
         for (e = pn->psec; e->name; e++)
             if ((e->a >= 16u) == (jr_pp2 != 0)) {
@@ -2581,7 +2581,7 @@ static void jr_draw_center(const yei_panel_t *pn)
     last = h;
     /* 125 rows, more than the canvas (CV_MAX, 124): two strips, the line of the knob's name and value (rows 0..22)
      * and the rest from the bars' white frame down; each drawn whole, cv_oy moving it up (nothing crosses row 23) */
-    for (k = 0; k < 3u; k++) {                          /* (0.6.10: the PADS page's taller centre: the rest in two) */
+    for (k = 0; k < 3u; k++) {                          /* (0.7: the PADS page's taller centre: the rest in two) */
         int32_t rest = JR_CH - (JR_BAR_Y - 1), h1 = rest > 124 ? rest / 2 : rest;
         int32_t y0 = k == 0u ? 0 : k == 1u ? JR_BAR_Y - 1 : JR_BAR_Y - 1 + h1, hh = k == 0u ? JR_BAR_Y - 1 : k == 1u ? h1 : rest - h1;
         if (hh <= 0)

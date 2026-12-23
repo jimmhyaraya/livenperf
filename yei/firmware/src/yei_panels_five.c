@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition: J-PRO's panel (the five-voice polysynth with POLY MOD; POLYMOD, eng_polymod.c, engine 15), on the panel
- * framework (yei_panel.h). (0.6.10, JJ) In the order of the original's panel, left to right, so that who knows it finds
+ * framework (yei_panel.h). (0.7, JJ) In the order of the original's panel, left to right, so that who knows it finds
  * every control where it is, and a knob reads as the original's does: 0.0 .. 10.0 by its own law (yfive_kshow; the laws:
  * tools/yei_p5_presets.py, their tables in yei_p5_patches.h), a program's sheet readable against the screen.
  *   K1..K8   MOD:     POLY-MOD's two amounts, FILT ENV and OSC B | LFO FREQUENCY | (WHEEL-MOD's SOURCE MIX: no noise
@@ -85,7 +85,7 @@ static void yf_wm(track_t *t)
     yei_put(t, P_LD_FLT, 30);
     yei_put(t, PRO_WMORE, t->p[PRO_WMORE] & ~112);
 }
-/* (0.6.10, JJ) every switch of the original a pad, on or off, in its section's colour; two pages of them (KNOB BANK twice).
+/* (0.7, JJ) every switch of the original a pad, on or off, in its section's colour; two pages of them (KNOB BANK twice).
  * The switches: */
 enum { YF_PMF, YF_PMP, YF_PMV, YF_LSAW, YF_LTRI, YF_LSQR, YF_WFA, YF_WFB, YF_WPA, YF_WPB, YF_WFLT, YF_ASAW, YF_APLS,
        YF_SYNC, YF_BSAW, YF_BTRI, YF_BPLS, YF_LO, YF_UNI, YF_REL, YF_FKBD, YF_NFN, YF_NONE = 255 };
@@ -354,7 +354,7 @@ static const yei_psec_t YF_SEC[] = {{"POLY-MOD", 0, 2}, {"LFO", 5, 7}, {"WHEEL-M
                                     {"OSC A", 16, 18}, {"FILT", 23, 23}, {"OSC B", 24, 27}, {0}};
 static const yei_pad_t YF_PAD2[15] = {YF_PADS(YF_ORDER_2)};
 const yei_panel_t YEI_PFIVE = {
-    .tint = {{0xD1EB00, 0xFF8E00}, {0xD1EB00, 0xFFD900, 0xFF8E00}, {0xD1EB00, 0xF0DF00, 0xFFBE00, 0xFF8E00}},   /* (0.6.10, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
+    .tint = {{0xD1EB00, 0xFF8E00}, {0xD1EB00, 0xFFD900, 0xFF8E00}, {0xD1EB00, 0xF0DF00, 0xFFBE00, 0xFF8E00}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_POLYMOD,
     .logo = "J-PRO",
     .model = "PRO",

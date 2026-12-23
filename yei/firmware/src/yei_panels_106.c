@@ -143,7 +143,7 @@ static const char *j6_status(void)
     return CH[clamp(TSEL->p[P_CHOR], 0, 3)];
 }
 
-/* (0.6.10, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
+/* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t j6_opt[] = {{"HPF", {"HPF 0", "HPF 1", "HPF 2", "HPF 3"}}, {"RANGE", {"RNG 16'", "RNG 8'", "RNG 4'"}}, {"PWM", {"PWM MAN", "PWM LFO"}}, {"ENV +/-", {"ENV -", "ENV +"}}, {"VCA", {"VCA GATE", "VCA ENV"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {0}};
 const yei_panel_t YEI_P106 = {
     ENGI_JUNO, "J-106", "106", RGB(63, 109, 184), RGB(14, 24, 40), J6_COL0,   /* band #3f6db8, bottom #0e1828 */
@@ -163,6 +163,6 @@ const yei_panel_t YEI_P106 = {
      {"CHORUS I", J6_PA, "CHO I"}, {"CHORUS II", J6_PA, "CHO II"}, {"CHORUS I+II", J6_PA, "CHO I+II"},
      {"LFO TRIG", J6_PA}, {"GLIDE", J6_PA, "GLID"}, {"UNISON", J6_PA, "UNI"}, YEI_PAD_FREE},
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
-    .tint = {{0x0095FF, 0x2756FF}, {0x0095FF, 0x0065FF, 0x2756FF}, {0x0095FF, 0x0074FF, 0x0D60FF, 0x2756FF}},   /* (0.6.10, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
+    .tint = {{0x0095FF, 0x2756FF}, {0x0095FF, 0x0065FF, 0x2756FF}, {0x0095FF, 0x0074FF, 0x0D60FF, 0x2756FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = j6_opt,
 };

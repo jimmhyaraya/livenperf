@@ -41,7 +41,7 @@ typedef struct { const char *name; uint32_t col;                  /* pad LED col
  * a step of light, 2 .. 99 %; ypn_step leaves which option of how many here for the framework (jr106.c jr_pad_col), which
  * shows a shade instead where the panel has them (yei_panel_t.tint) */
 static uint8_t yei_step_n, yei_step_k;
-/* (0.6.10, Jim, 23-Dec) every synth's pads: one with no function dark; with one and off, this much of its colour, %
+/* (0.7, Jim, 23-Dec) every synth's pads: one with no function dark; with one and off, this much of its colour, %
  * (20 .. 30; the LED is linear: to be set on the keyboard); on: full, the synth's colour, also an option of several */
 #define YEI_PAD_OFF 20u
 typedef struct yei_psec { const char *name; uint8_t a, b; } yei_psec_t;
@@ -51,7 +51,7 @@ typedef struct yei_panel {
     const char *logo;               /* "J-106", "J-MINI", "J-PRO", "J-FISA", "J-C80" (drawn in the striped logo style) */
     const char *model;              /* bottom band text: NO trademarks (the per-group text below) */
     uint16_t band, band2, seg;      /* RGB565: preset band, bottom band, 7-segment digits */
-    yei_page_t pg[YEI_NPG];         /* (0.6.10: up to four, the last one FX; a synth with three leaves the fourth empty) */
+    yei_page_t pg[YEI_NPG];         /* (0.7: up to four, the last one FX; a synth with three leaves the fourth empty) */
     yei_pad_t pad[16];
     void (*pad_press)(int i);       /* pads 1..16 as 0..15 in the SWITCHES layer (15 TAP is the framework's, never
                                      * passed) */
@@ -62,28 +62,28 @@ typedef struct yei_panel {
     /* (added) optional, 0 = none: a short state on the status bar left of the page name (J-106: the chorus) */
     const char *(*status)(void);
     const char *seq_name[2];        /* (Yei 0.4, QA UI-05) what SEQ does, on the PADS page ([1]: SEQ PLAY's up to 0.5, none) */
-    uint8_t page0;                  /* (0.6.10) the page it opens on (J-PRO: OSC, its second, as the panel reads from the left) */
-    /* (0.6.10) optional, 0 = none: a knob's value in the synth's own words (J-PRO: as the original's knob reads, 0.0 .. 10.0
+    uint8_t page0;                  /* (0.7) the page it opens on (J-PRO: OSC, its second, as the panel reads from the left) */
+    /* (0.7) optional, 0 = none: a knob's value in the synth's own words (J-PRO: as the original's knob reads, 0.0 .. 10.0
      * by its law): the text into v (24), the bar's 0 .. 100 returned; -1: not this one, the framework's. And the knobs
      * that are the synth's alone, param YEI_K_OWN ..: s detents turned */
     int  (*kshow)(const track_t *t, uint32_t param, char *v);
     void (*kturn)(track_t *t, uint32_t param, int32_t s);
-    /* (0.6.10, JJ) a pad with 2, 3 or 4 options ([0] [1] [2]): the colour of each, the first the coldest, the last
+    /* (0.7, JJ) a pad with 2, 3 or 4 options ([0] [1] [2]): the colour of each, the first the coldest, the last
      * the warmest, 0xRRGGBB, every one at full light: shades of the synth's colour, not steps of its light (the pad's own
      * colour: the on / off switches'). None (0): the steps of
      * light, as up to 0.6.9 (YEI_STEP_L) */
     uint32_t tint[3][4];
-    /* (0.6.10, JJ) optional, 0 = none: pad i's label on the PADS page as it stands now (the option chosen: "LFO SAW"); 0
+    /* (0.7, JJ) optional, 0 = none: pad i's label on the PADS page as it stands now (the option chosen: "LFO SAW"); 0
      * from it: the table's */
     const char *(*pad_label)(int i);
     /* .. or a table, by the pad's name (its function: the pads' order is free to change), ended by a name 0: o[k] the label
      * of its k-th lit option, in the order of its light's steps (ypn_step; an off is none of them and keeps the pad's own);
      * two lines, split at the last space, 30 px each at most (tests/yei_panels_test.c) */
     const struct yei_opt *opt;
-    /* (0.6.10, JJ) optional, 0 = none: a second page of pads, 15 more (KNOB BANK twice: PADS 1 <-> PADS 2; pad 16 TAP on
+    /* (0.7, JJ) optional, 0 = none: a second page of pads, 15 more (KNOB BANK twice: PADS 1 <-> PADS 2; pad 16 TAP on
      * both): pad_press / pad_lit / pad_label see them as 16 .. 30 */
     const yei_pad_t *pad2;
-    /* (0.6.10, UX) optional, 0 = none: the sections of the pads, their names over them on the PADS page (ended by a name
+    /* (0.7, UX) optional, 0 = none: the sections of the pads, their names over them on the PADS page (ended by a name
      * 0): pads a .. b of the page (0 .. 14, the second page's 16 .. 30, one row); with them a label is one line */
     const struct yei_psec *psec;
 } yei_panel_t;

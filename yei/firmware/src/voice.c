@@ -14,7 +14,7 @@ static uint32_t vage;                                   /* voice ages: one clock
 static int32_t lfo_wave(track_t *t, uint32_t ph)
 {
 #if FELUCCA_JUNO
-    /* (Yei 0.6.10, JJ) J-PRO, the original's three SHAPE switches, any of them at once: their sum (P_FM3_SUS 48 .. 63: bits 0
+    /* (Yei 0.7, JJ) J-PRO, the original's three SHAPE switches, any of them at once: their sum (P_FM3_SUS 48 .. 63: bits 0
      * SAW, 1 TRI, 2 SQUARE, none: no LFO; any other value, what every store had: P_LWAVE's one, as before) */
     if (t->engine == ENGI_POLYMOD && (t->p[P_FM3_SUS] & 0x70) == 0x30) {
         int32_t w = t->p[P_FM3_SUS], s = 0;
@@ -282,7 +282,7 @@ static voice_t *voice_reuse(track_t *t, voice_t *v)
     return v;
 }
 
-/* GLIDE's time as the part plays it: (0.6.10) J-PRO's original programs (PM_LAW 2, eng_polymod.c) glide only in UNISON, as
+/* GLIDE's time as the part plays it: (0.7) J-PRO's original programs (PM_LAW 2, eng_polymod.c) glide only in UNISON, as
  * the original; the knob keeps its value */
 #if YEI
 #define T_GLIDE(t) ((t)->engine == ENGI_POLYMOD && (t)->p[P_FM2_ATK] == 2 && (t)->p[P_VOICE] != V_UNISON ? 0 : (t)->p[P_GLIDE])
@@ -864,7 +864,7 @@ static __attribute__((noinline)) void esync_coef(track_t *t)   /* (not inlined: 
         T_ESYNC(t)[1] = ENV_EXP[p[P_DEC] & 127];
         T_ESYNC(t)[2] = ENV_EXP[p[P_REL] & 127];
 #if YEI
-        if (t->engine == ENGI_POLYMOD) {                /* (0.6.10) J-PRO: the original's programs' longer times */
+        if (t->engine == ENGI_POLYMOD) {                /* (0.7) J-PRO: the original's programs' longer times */
             yei_pro_tick++;
             T_ESYNC(t)[1] = yei_pro_k(p, P_DEC, 0);
             T_ESYNC(t)[2] = yei_pro_k(p, P_REL, 1);
@@ -1030,7 +1030,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     /* Yei 0.3: the mod wheel is vibrato on J-MINI, J-PRO, J-FISA and J-C80 too (J-106's comes from its LFO, below): a
      * sine of its own at 5.5 Hz, +-50 cents at 127, added to the bend (q8 semitones: the fine part goes through the
      * voices' fine factor, no 1/16 semitone steps). The wheel at 0: nothing, the sound as before */
-    /* (0.6.10) J-PRO with WHEEL-MOD (eng_polymod.c PRO_WM under 8): the wheel brings its LFO to the destinations chosen,
+    /* (0.7) J-PRO with WHEEL-MOD (eng_polymod.c PRO_WM under 8): the wheel brings its LFO to the destinations chosen,
      * below, and not this vibrato */
     if (t->mw && !(t->engine == ENGI_POLYMOD && p[P_FM4_LEVEL] < 8) && ((1u << t->engine) & (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_WHEEL | 1u << ENGI_DUAL | 1u << ENGI_TONE |
                                                         1u << ENGI_PHASE))) {

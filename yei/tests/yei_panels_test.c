@@ -106,7 +106,7 @@ int main(void)
         memset(seen, 0, sizeof seen);
         if (tm(P->logo) || tm(P->model))
             FAIL("%s: a trademark in the logo / model", P->logo);
-        for (np = 0; np < YEI_NPG && P->pg[np].name; np++)   /* (0.6.10: three pages or four, the last one FX) */
+        for (np = 0; np < YEI_NPG && P->pg[np].name; np++)   /* (0.7: three pages or four, the last one FX) */
             ;
         for (g = 0; g < np; g++)
             for (k = 0; k < 8u; k++) {
@@ -133,7 +133,7 @@ int main(void)
                 } else if (id >= YEI_K_VOLUME && id <= YEI_K_TUNE) {
                     if (id != YEI_K_TUNE)
                         FAIL("%s %s K%u: an FX-page control off the FX page", P->logo, P->pg[g].name, k + 1u);
-                } else if (id >= YEI_K_OWN && id < YEI_K_OWN + 16u) {   /* (0.6.10) the panel's own: it shows and turns them */
+                } else if (id >= YEI_K_OWN && id < YEI_K_OWN + 16u) {   /* (0.7) the panel's own: it shows and turns them */
                     char b[24];
                     if (!P->kshow || !P->kturn || P->kshow(t, id, b) < 0)
                         FAIL("%s %s K%u: its own knob, not shown or turned", P->logo, P->pg[g].name, k + 1u);
@@ -154,7 +154,7 @@ int main(void)
             }
         if (seen[P_LEVEL] || seen[P_ITYPE] != 1u || np < 3u || P->pg[np - 1u].k[7].param != P_LEVEL)
             FAIL("%s: LEVEL is the FX page's K8 only, INSERT on one knob (0.6)", P->logo);
-        for (k = 0; k < 31u; k++) {         /* (0.6.10: a second page, where there is one; with it a pad may be free) */
+        for (k = 0; k < 31u; k++) {         /* (0.7: a second page, where there is one; with it a pad may be free) */
             const yei_pad_t *D = k < 16u ? &P->pad[k] : P->pad2 ? &P->pad2[k - 16u] : 0;
             if (!D || (k != 15u && P->pad2 && !D->name && !D->col && !D->lab))
                 continue;
@@ -174,7 +174,7 @@ int main(void)
                 FAIL("%s pad %u (free): it did something, or it is lit", P->logo, k + 1u);
         }
         for (k = 1; k < 15u; k++)           /* (0.6: no white pads; the LEDs: yei_lights_test.c) */
-            if (P->pad[k].col != P->pad[0].col)
+            if (P->pad[k].name && P->pad[k].col != P->pad[0].col)   /* (0.7: a free pad of a panel of two pages) */
                 FAIL("%s pad %u: not the synth's colour", P->logo, k + 1u);
         /* 2: each pad on each preset */
         for (pi = P0[y]; pi < en->npresets; pi++)
@@ -187,7 +187,7 @@ int main(void)
                 host_tracks_init();
                 load(t, P->engi, pi);
                 memcpy(before, t->p, sizeof before);
-                if (!P->pad[k].name)                    /* (0.6.10: a free pad of a panel of two pages) */
+                if (!P->pad[k].name)                    /* (0.7: a free pad of a panel of two pages) */
                     continue;
                 lit0 = P->pad_lit((int)k);
                 P->pad_press((int)k);

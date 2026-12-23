@@ -41,11 +41,11 @@
 #define PRO_PMB P_FM4_ATK
 #define PRO_FINEB P_FM4_REL
 #define PRO_FRQA P_FM4_DEC
-#define PRO_LFS P_FM3_SUS              /* (0.6.10) 16 .. 63 (bit 4, not bit 6): bit 3 WHEEL-MOD's PW not on A; with bit 5 too the LFO's shapes summed, bits 0 SAW 1 TRI 2 SQUARE (voice.c lfo_wave); else, every store's: as before */
+#define PRO_LFS P_FM3_SUS              /* (0.7) 16 .. 63 (bit 4, not bit 6): bit 3 WHEEL-MOD's PW not on A; with bit 5 too the LFO's shapes summed, bits 0 SAW 1 TRI 2 SQUARE (voice.c lfo_wave); else, every store's: as before */
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
 int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch, when A or B does without it) */
 #define PRO_LFO16 yei_pro_lfo16
-/* (0.6.10) DECAY and RELEASE in a sound with PM_LAW 2 (the original's programs): the original's go to some 20 s, the
+/* (0.7) DECAY and RELEASE in a sound with PM_LAW 2 (the original's programs): the original's go to some 20 s, the
  * tables' 127 a tenth of that. Its 0 .. 127 are 165 steps of the tables'; past their end the same curve 16 times
  * slower: the table 38 steps back (a sixteenth of the time), one block in 16 (0: no step this block). RELEASE off
  * (PRO_PMDST bit 6): the short one, the knob's value kept. id: P_DEC, P_REL or the filter envelope's */

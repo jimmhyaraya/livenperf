@@ -93,10 +93,10 @@ static void ycz_seq(int which, int held)
     ypn_momentary(&ycz_seq_h, TSEL, P_E2, 127, held, "DCW OPEN ");
 }
 
-/* (0.6.10, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
+/* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t ycz_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"RING/NOISE", {"L2 RING", "L2 NOIS"}}, {"DCW ENV", {"DCW AMP", "DCW OWN"}}, {0}};
 const yei_panel_t YEI_PCZ = {
-    .tint = {{0x009FE2, 0x00DC92}, {0x009FE2, 0x00D2D2, 0x00DC92}, {0x009FE2, 0x00C0D7, 0x00D5BC, 0x00DC92}},   /* (0.6.10, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
+    .tint = {{0x009FE2, 0x00DC92}, {0x009FE2, 0x00D2D2, 0x00DC92}, {0x009FE2, 0x00C0D7, 0x00D5BC, 0x00DC92}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = ycz_opt,
     .engi = ENGI_PHASE,
     .logo = "J-CZ1",
