@@ -2786,7 +2786,11 @@ async function importToUsers(f) {
 async function facValues(e, k) {
   const np = st.info.pcount, se = new SoundEditor(dev.rq, st.info);
   let now;
-  try { await se.borrow(0); await se.ask(CMD.PRESET, [e, k, se.seq()], 1500); now = await se.dump(0); } finally { await se.close(); }
+  try {
+    await se.borrow(0);
+    // (QW-26-18: the unit changes to the other a moment after it has the preset's values: read again when that came first)
+    for (let i = 0; i < 4 && !(now && now.engine === e); i++) { await se.ask(CMD.PRESET, [e, k, se.seq()], 1500); now = await se.dump(0); }
+  } finally { await se.close(); }
   if (is26u(st.info) && now.engine !== e) throw new DeviceError("facNoSet", facName(e, k) || `#${k + 1}`);
   return mapByCount(now.p, np, np);
 }
