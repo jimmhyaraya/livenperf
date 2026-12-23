@@ -73,6 +73,16 @@ int main(int argc, char **argv)
     vfix = argc > 4 ? (uint32_t)atoi(argv[4]) : 0u;
     quiet = argc > 5 && !strcmp(argv[5], "quiet");
     wav_hdr(w, 0);
+    if (getenv("SETS")) {                                 /* (2.6, SV26-03) SAMPLE's sets are on no factory flash: SETS=PIANO,.. */
+        char sets[120], *q;                               /* puts docs/samples/examples' in the user slots, else it is silence */
+        uint32_t k = 0;
+        snprintf(sets, sizeof sets, "%s", getenv("SETS"));
+        for (q = strtok(sets, ","); q; q = strtok(0, ",")) {
+            char path[200];
+            snprintf(path, sizeof path, "docs/samples/examples/%s.bin", q);
+            host_example(k++, path);
+        }
+    }
     for (e = 0; e < NENGINES; e++)
         for (pi = 0; pi < ENGINES[e]->npresets; pi++) {
             const char *name = ENGINES[e]->presets[pi].name;
