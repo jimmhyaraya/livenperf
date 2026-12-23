@@ -523,6 +523,8 @@ static void jr_step(track_t *t, uint32_t id, int32_t s, uint32_t j, uint32_t sho
             return;
         jr_put(t, id, v);
     }
+    else if (id == P_ED_FX && t->engine == ENGI_POLYMOD)   /* (0.7, JJ: A's PULSE WIDTH came half a second late, B's at once) the
+        jr_put(t, id, v);                               * engine takes the width there sample by sample: no glide here */
     else
         jr_glide(t, id, v);
 }

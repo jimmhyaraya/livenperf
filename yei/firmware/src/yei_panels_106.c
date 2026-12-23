@@ -25,47 +25,28 @@
 static void j6_wave(int saw, int pls) { yei_put(TSEL, P_E0, saw && pls ? 2 : saw ? 0 : pls ? 1 : 3); }
 static int32_t j6_range(const track_t *t) { return t->p[P_TRANS] <= -12 ? 0 : t->p[P_TRANS] >= 12 ? 2 : 1; }
 
-/* (0.6) pad 3, TOUCH: J-106's VELOCITY curve (MENU > VELO, yei_velo.h) from OFF, as the Juno-106, to the last one it had
- * since power-on (none: HARD, the other synths'), and back. The keyboard's setting, not the preset's: no asterisk, kept
- * with the settings (written in silence, project.c settings_poll) */
-static void j6_touch(void)
-{
-    static uint8_t crv = VELO_HARD;
-    uint32_t c = velo_get(0);
-    if (c != VELO_OFF)
-        crv = (uint8_t)c;
-    velo_set(0, c == VELO_OFF ? crv : VELO_OFF);
-    velo_export(favorites.factory);
-    settings_later();
-    ui_say("TOUCH ", c == VELO_OFF ? "ON" : "OFF");
-}
-
+/* (0.7, JJ) the pads: a button of the original's panel each, on or off (UX's drawing): 0 1 POLY 1 and 2 (the assign mode:
+ * 1 alone POLY, 2 alone MONO, the nearest we have to its second mode, both UNISON), 2 3 4 RANGE 16' 8' 4', 5 PWM's LFO
+ * (off: MAN), 6 PULSE, 7 SAW, 8 the VCF's ENV inverted, 9 the VCA by its ENV (off: GATE), 10 11 12 CHORUS OFF I II (both:
+ * I+II), 14 PORTAMENTO. HPF is a knob (VCF page); TOUCH is MENU > VELO's */
 static void j6_pad(int p)
 {
     track_t *t = TSEL;
     int32_t w = t->p[P_E0];
     int saw = w == 0 || w == 2, pls = w == 1 || w == 2;
     switch (p) {
-    case 0:                                             /* HPF: 0 (the bass boost) -> 1 (flat) -> 2 -> 3 */
-        yei_put(t, P_E6, (t->p[P_E6] + 1) & 3);
-        ui_say("HPF ", N_JUNO_HPF[t->p[P_E6] & 3]);
-        break;
-    case 1: {                                           /* RANGE: 16' -> 8' -> 4' -> 16' */
-        int32_t r = (j6_range(t) + 1) % 3;
-        yei_put(t, P_TRANS, r == 0 ? -12 : r == 1 ? 0 : 12);
-        ui_say("RANGE ", r == 0 ? "16'" : r == 1 ? "8'" : "4'");
+    case 0: case 1: {
+        static const char *const N[4] = {"", "POLY 1", "POLY 2", "POLY 1+2 UNISON"};
+        uint32_t m = t->p[P_VOICE] == V_UNISON ? 3u : t->p[P_VOICE] == V_POLY ? 1u : 2u, k = m ^ (p ? 2u : 1u);
+        if (!k)                                         /* (one of the two stays on) */
+            k = p ? 2u : 1u;
+        yei_put(t, P_VOICE, k == 3u ? V_UNISON : k == 1u ? V_POLY : V_MONO);
+        ui_say("ASSIGN ", N[k]);
         break;
     }
-    case 2:
-        j6_touch();
-        break;
-    case 3:
-        j6_wave(saw, !pls);
-        ui_say("PULSE ", !pls ? "ON" : "OFF");
-        break;
-    case 4:
-        j6_wave(!saw, pls);
-        ui_say("SAW ", !saw ? "ON" : "OFF");
+    case 2: case 3: case 4:
+        yei_put(t, P_TRANS, (p - 3) * 12);
+        ui_say("RANGE ", p == 2 ? "16'" : p == 3 ? "8'" : "4'");
         break;
     case 5: {                                           /* PWM: LFO <-> MAN, the value carried over */
         int lfo = jr_pwm_lfo(t);
@@ -77,28 +58,34 @@ static void j6_pad(int p)
         ui_say("PWM ", lfo ? "MAN" : "LFO");
         break;
     }
-    case 6: {                                           /* (0.6) the amount at 0 (61 presets): + <-> the least -, so the */
-        int32_t e = t->p[P_ED_FLT];                     /* pad does something: the light, the knob's way (it did nothing) */
+    case 6:
+        j6_wave(saw, !pls);
+        ui_say("PULSE ", !pls ? "ON" : "OFF");
+        break;
+    case 7:
+        j6_wave(!saw, pls);
+        ui_say("SAW ", !saw ? "ON" : "OFF");
+        break;
+    case 8: {                                           /* (the amount at 0: + <-> the least -, so the pad does something) */
+        int32_t e = t->p[P_ED_FLT];
         yei_put(t, P_ED_FLT, e == 0 ? -1 : e == -1 ? 0 : clamp(-e, -64, 63));
-        ui_say("ENV ", t->p[P_ED_FLT] < 0 ? "-" : "+");
+        ui_say("VCF ENV ", t->p[P_ED_FLT] < 0 ? "INVERTED" : "NORMAL");
         break;
     }
-    case 7:
+    case 9:
         yei_put(t, P_FTYPE, !t->p[P_FTYPE]);
         ui_say("VCA ", t->p[P_FTYPE] ? "GATE" : "ENV");
         break;
-    case 8: case 9: case 10: case 11:
-        yei_put(t, P_CHOR, (int32_t)(p - 8));
-        ui_say("CHORUS ", N_JUNO_CHO[p - 8]);
+    case 10:
+        yei_put(t, P_CHOR, 0);
+        ui_say("CHORUS ", N_JUNO_CHO[0]);
         break;
-    case 12:
-        ypn_common_pad(t, 12, 12);                      /* LFO TRIG */
-        break;
-    case 13:
-        ypn_glide(t);
+    case 11: case 12:
+        yei_put(t, P_CHOR, (t->p[P_CHOR] & 3) ^ (p - 10));
+        ui_say("CHORUS ", N_JUNO_CHO[t->p[P_CHOR] & 3]);
         break;
     case 14:
-        ypn_unison(t);
+        ypn_glide(t);
         break;
     default:
         break;
@@ -110,18 +97,17 @@ static int j6_lit(int p)
     const track_t *t = TSEL;
     int32_t w = t->p[P_E0];
     switch (p) {
-    case 0: return ypn_step((uint32_t)t->p[P_E6] & 3u, 4);
-    case 1: return ypn_step((uint32_t)j6_range(t), 3);  /* 16' 8' 4' */
-    case 2: return velo_get(0) != VELO_OFF;
-    case 3: return w == 1 || w == 2;
-    case 4: return w == 0 || w == 2;
-    case 5: return ypn_step(jr_pwm_lfo(t) != 0, 2);     /* MAN, LFO: two options, none an off: the least, full */
-    case 6: return ypn_step(t->p[P_ED_FLT] >= 0, 2);    /* -, + */
-    case 7: return ypn_step(!t->p[P_FTYPE], 2);         /* GATE, ENV */
-    case 8: case 9: case 10: case 11: return t->p[P_CHOR] == (int32_t)(p - 8);
-    case 12: return ypn_common_lit(t, 12, 12);
-    case 13: return t->p[P_GLIDE] != 0;
-    case 14: return t->p[P_VOICE] == V_UNISON;
+    case 0: return t->p[P_VOICE] == V_POLY || t->p[P_VOICE] == V_UNISON;
+    case 1: return t->p[P_VOICE] != V_POLY;
+    case 2: case 3: case 4: return j6_range(t) == p - 2;
+    case 5: return jr_pwm_lfo(t) != 0;
+    case 6: return w == 1 || w == 2;
+    case 7: return w == 0 || w == 2;
+    case 8: return t->p[P_ED_FLT] < 0;
+    case 9: return !t->p[P_FTYPE];
+    case 10: return !(t->p[P_CHOR] & 3);
+    case 11: case 12: return ((t->p[P_CHOR] & 3) & (p - 10)) != 0;
+    case 14: return t->p[P_GLIDE] != 0;
     default: return 0;
     }
 }
@@ -144,7 +130,7 @@ static const char *j6_status(void)
 }
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t j6_opt[] = {{"HPF", {"HPF 0", "HPF 1", "HPF 2", "HPF 3"}}, {"RANGE", {"RNG 16'", "RNG 8'", "RNG 4'"}}, {"PWM", {"PWM MAN", "PWM LFO"}}, {"ENV +/-", {"ENV -", "ENV +"}}, {"VCA", {"VCA GATE", "VCA ENV"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {0}};
+static const yei_psec_t J6_PSEC[] = {{"POLY", 0, 1}, {"DCO", 2, 7}, {"VCF", 8, 8}, {"VCA", 9, 9}, {"CHORUS", 10, 12}, {"PORTA", 14, 14}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
 static const yei_psec_t J6_KS_0[] = {{"LFO", 0, 1}, {"DCO", 2, 6}, {"PORTA", 7, 7}, {0}};
 static const yei_psec_t J6_KS_1[] = {{"HPF", 0, 0}, {"VCF", 1, 5}, {0}};
@@ -166,13 +152,13 @@ const yei_panel_t YEI_P106 = {
             {"", "", 0, 0, 0}, {"", "", 0, 0, 0}}},   /* (VCA LEVEL: the FX page's LEVEL, the one on every synth) */
         YEI_FX_PAGE_INS(J6_COLFX),
     },
-    {{"HPF", J6_PA}, {"RANGE", J6_PA, "RNG"}, {"TOUCH", J6_PA, "TCH"}, {"PULSE", J6_PA, "PULS"}, {"SAW", J6_PA},
-     {"PWM", J6_PA}, {"ENV +/-", J6_PA}, {"VCA", J6_PA}, {"CHORUS OFF", J6_PA, "CHO OFF"},
-     {"CHORUS I", J6_PA, "CHO I"}, {"CHORUS II", J6_PA, "CHO II"}, {"CHORUS I+II", J6_PA, "CHO I+II"},
-     {"LFO TRIG", J6_PA}, {"GLIDE", J6_PA, "GLID"}, {"UNISON", J6_PA, "UNI"}, YEI_PAD_FREE},
+    {{"POLY 1", J6_PA, "1"}, {"POLY 2", J6_PA, "2"}, {"16'", J6_PA}, {"8'", J6_PA}, {"4'", J6_PA}, {"PWM LFO", J6_PA, "LFO"},
+     {"PULSE", J6_PA, "PULS"}, {"SAW", J6_PA}, {"VCF INV", J6_PA, "INV"}, {"VCA ENV", J6_PA, "ENV"},
+     {"CHORUS OFF", J6_PA, "OFF"}, {"CHORUS I", J6_PA, "I"}, {"CHORUS II", J6_PA, "II"}, YEI_PAD_FREE,
+     {"PORTA", J6_PA, "POR"}, YEI_PAD_FREE},
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
     .tint = {{0x0095FF, 0x2756FF}, {0x0095FF, 0x0065FF, 0x2756FF}, {0x0095FF, 0x0074FF, 0x0D60FF, 0x2756FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
-    .opt = j6_opt,
+    .psec = J6_PSEC,
     .ksec = {J6_KS_0, J6_KS_1, J6_KS_FX},
     .kdial = J6_DIAL,
 };

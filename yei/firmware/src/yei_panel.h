@@ -36,7 +36,7 @@ typedef struct { const char *name; uint32_t col;                  /* pad LED col
 } yei_pad_t;
 /* a free pad (pad 16 in the tables: the framework's TAP): no name, dark, pad_press never called */
 #define YEI_PAD_FREE {0, 0, 0}
-#define YEI_NPG 4u
+#define YEI_NPG 5u
 /* a pad's light at option k of n as pad_lit gives it (yei_panels_common.h ypn_step): the last one 1 (full), the others
  * a step of light, 2 .. 99 %; ypn_step leaves which option of how many here for the framework (jr106.c jr_pad_col), which
  * shows a shade instead where the panel has them (yei_panel_t.tint) */

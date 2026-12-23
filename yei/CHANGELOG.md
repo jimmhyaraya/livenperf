@@ -2,6 +2,10 @@
 
 ## Next (in development)
 
+- J-MINI as the original's panel (JJ): four knob pages in its order (CONTROLLERS, OSCILLATOR BANK, MIXER, MODIFIERS) and FX; each oscillator its RANGE (LO to 2') and its six waves, oscillator 1's volume, NOISE white or pink, the MODULATION MIX of two sources to the oscillators and the filter; the pads a switch each. A sound saved before sounds the same.
+- J-106: the pads a button of the original's panel each (POLY 1 2, RANGE 16' 8' 4', PWM LFO, PULSE, SAW, VCF INV, VCA ENV, CHORUS OFF I II, PORTA), in groups with their names. HPF is the VCF page's knob; TOUCH is MENU > VELO.
+- J-PRO: oscillator A's PULSE WIDTH knob answers at once (it came up to half a second late).
+
 - J-PRO: SOURCE MIX, the knob of WHEEL-MOD that goes from the LFO to noise, on the MOD page. Sounds saved before keep the LFO alone.
 - Round knobs, four over four with the value inside and the sections' names, on every synth's knob pages (J-PRO had them): J-106, J-MINI, J-FISA, J-C80, J-CZ1, J-B3, J-BEAT, J-8, J-DX7 and J-OBX. Their knobs are now in the order of each original's panel, left to right (UX's table); J-B3 and J-FISA open on BARS and VOICES; J-106's INSERT is the FX page's first knob, as on the others (VOLUME stays on the FX faders). No value or sound changes.
 - J-PRO, the original's 35 programs: their times and their filter as measured on the original, a note at a time, in two recordings (they were calibrated on one phrase with chords). ATTACK 0.28 ms x 3.2 per mark (10 to 90 %), DECAY and RELEASE a tau of 0.145 ms x 3.2 per mark: three to six times shorter than before; the filter envelope's ATTACK by its own curve; CUTOFF with KEYBOARD two and a half octaves lower and following the key, not TRANS; without KEYBOARD from 8.2 Hz; ENV AMT 1.12 octaves a mark (`PM_LAW` 3; it was 0.9). PULSE WIDTH 12 % a mark with the square at 4.7 (it was 8.2 % around 5). Their levels again. A sound saved from these programs in a 0.7 test build keeps its law (`PM_LAW` 2) and its sound; the 24 own sounds are unchanged. The panel shows ATTACK, DECAY, RELEASE, F-ATTACK and CUTOFF by the new laws.

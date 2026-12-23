@@ -27,96 +27,163 @@
 #define YM_COLLFO 0xBF19u   /* #bae0c9 */
 #define YM_PA 0x00FF64u          /* the synth's pads */
 
-static ypn_keep_t ym_vib;                        /* the depth VIBRATO (pad 3) puts back (this load's, YEI-P-13) */
-#define YM_VIB_DEF 3                             /* .. with none kept */
-static ypn_keep_t ym_drv;                        /* .. the amount DRIVE (pad 1) does */
-#define YM_DRV_DEF 64
+/* (0.7, JJ) the original's panel (UX: ux/yei-controles/cruce-con-los-originales/): the knobs in its order, four pages
+ * and FX; a pad a switch. A sound of before 0.7 goes to the engine's MINI_LAW 2 (eng_ladder.c mini_up, the same sound)
+ * when one of the new controls is first moved; a sound of before 0.6.4 (MINI_LAW 0) has no such copy: they stay still */
+#define YM_KR1 (YEI_K_OWN + 0u)    /* OSC-1 RANGE */
+#define YM_KW1 (YEI_K_OWN + 1u)    /* OSC-1 WAVEFORM */
+#define YM_KR2 (YEI_K_OWN + 2u)
+#define YM_KF2 (YEI_K_OWN + 3u)    /* OSC-2 FREQUENCY */
+#define YM_KW2 (YEI_K_OWN + 4u)
+#define YM_KR3 (YEI_K_OWN + 5u)
+#define YM_KF3 (YEI_K_OWN + 6u)
+#define YM_KW3 (YEI_K_OWN + 7u)
+#define YM_KL1 (YEI_K_OWN + 8u)    /* the mixer's OSC 1 VOLUME */
+#define YM_KNL (YEI_K_OWN + 9u)    /* .. NOISE VOLUME */
+#define YM_KMIX (YEI_K_OWN + 10u)  /* MODULATION MIX */
+#define YM_KMOD (YEI_K_OWN + 11u)  /* the modulation's amount (the wheel adds to it) */
+static const char *const YM_RN[6] = {"LO", "32'", "16'", "8'", "4'", "2'"};
+static const char *const YM_WN[7] = {"TRI", "SHARK", "SAW", "SQR", "WIDE", "NARR", "PULSE"};
+static const char *const YM_W3N[7] = {"TRI", "R.SAW", "SAW", "SQR", "WIDE", "NARR", "PULSE"};
 
-/* OSC 2's interval on its pad (eng_ladder.c LADDER_IV: unison +7 +12 -12; a preset's +19 +24 count as +12) */
-static uint32_t ym_iv2(const track_t *t)
+/* the values of the original's panel as they are, or as mini_up would make them (a sound not yet there: a copy) */
+static const int16_t *ym_v2(const track_t *t)
 {
-    uint32_t iv = (uint32_t)t->p[P_E1] >> 2;
-    return iv > 3u ? 2u : iv;
+    static int16_t c[P_COUNT];
+    uint32_t i;
+    if (t->p[MINI_LAW] == 2)
+        return t->p;
+    for (i = 0; i < P_COUNT; i++)
+        c[i] = t->p[i];
+    mini_up(c);
+    return c;
 }
-/* OSC 3 (MINI_O3 - 1: its wave + 4 x its interval, MINI_IV3); as before 0.6.4 (0): OSC 2's wave, -12 */
-static uint32_t ym_o3(const track_t *t)
+static uint32_t ym_place(uint32_t id)
 {
-    return t->p[MINI_O3] > 0 ? (uint32_t)(t->p[MINI_O3] - 1) & 15u : (uint32_t)t->p[P_E1] & 3u;
+    static const uint8_t PL[12] = {MINI_S1, MINI_S1, MINI_S2, MINI_F2, MINI_S2, MINI_S3, MINI_F3, MINI_S3,
+                                   MINI_L1, MINI_NL, MINI_MMIX, MINI_MAMT};
+    return id >= YM_KR1 && id <= YM_KMOD ? PL[id - YM_KR1] : P_COUNT;
 }
-/* TRACK's position: none 1/3 2/3 full (as before 0.6.4, 21 %: next to 1/3) */
+static int ym_tenths(char *v, int32_t x)
+{
+    x = clamp(x, 0, 100);
+    fmt_int(v, x / 10);
+    v += str_len(v);
+    *v++ = '.', *v++ = (char)('0' + x % 10), *v = 0;
+    return (int)x;
+}
+static int ymono_kshow(const track_t *t, uint32_t id, char *v)
+{
+    const int16_t *q = ym_v2(t);
+    int32_t x = id >= YM_KR1 && id <= YM_KMOD ? q[ym_place(id)] : 0;
+    if (q[MINI_LAW] != 2 && id >= YM_KR1 && id <= YM_KMOD) {   /* (a sound of before 0.6.4) */
+        str_cpy(v, "--", 24);
+        return 0;
+    }
+    switch (id) {
+    case YM_KR1: case YM_KR2: case YM_KR3:
+        str_cpy(v, YM_RN[(x / 7) % 6], 24);
+        return (x / 7) % 6 * 20;
+    case YM_KW1: case YM_KW2: case YM_KW3:
+        str_cpy(v, (id == YM_KW3 ? YM_W3N : YM_WN)[x % 7], 24);
+        return x % 7 * 100 / 6;
+    case YM_KF2: case YM_KF3: {                         /* semitones, signed, a decimal */
+        int32_t d = (x - 64) * 10 / 8, n = d < 0 ? -d : d;
+        char *w = v;
+        *w++ = d < 0 ? '-' : '+';
+        fmt_int(w, n / 10);
+        w += str_len(w);
+        *w++ = '.', *w++ = (char)('0' + n % 10), *w = 0;
+        return clamp((x - 8) * 100 / 112, 0, 100);
+    }
+    case YM_KL1: case YM_KNL: case YM_KMIX: case YM_KMOD:
+        return ym_tenths(v, (x * 100 + 63) / 127);
+    }
+    return -1;
+}
+static void ymono_kturn(track_t *t, uint32_t id, int32_t s)
+{
+    uint32_t pl = ym_place(id);
+    int32_t x;
+    if (pl >= P_COUNT || !mini_up(t->p))
+        return;
+    x = t->p[pl];
+    switch (id) {
+    case YM_KR1: case YM_KR2: case YM_KR3:
+        yei_put(t, pl, x % 7 + 7 * clamp(x / 7 + s, 0, 5));
+        break;
+    case YM_KW1: case YM_KW2: case YM_KW3:
+        yei_put(t, pl, x / 7 * 7 + clamp(x % 7 + s, 0, x % 7 == 6 ? 6 : 5));   /* (PULSE, a sound of before's: left, not come back to) */
+        break;
+    case YM_KF2: case YM_KF3:
+        yei_put(t, pl, clamp(x + s, 8, 120));
+        break;
+    default:
+        yei_put(t, pl, clamp(x + s, 0, 127));
+    }
+}
+static uint32_t ymono_kparam(uint32_t id) { return ym_place(id); }
+
+/* the pads: 0 FLT EG, 1 LFO (the modulation's two sources: off, OSC 3 and NOISE), 2 GLIDE, 3 DECAY, 4 OSC MOD, 5 OSC 3
+ * KEYB, 6 7 8 9 the mixer's OSC 1 2 3 NOISE, 10 PINK, 11 FILTER MOD, 12 13 KEYBOARD CONTROL 1 and 2 (1/3 and 2/3, summed),
+ * 14 VOICE (ours: POLY MONO LEGATO) */
+static const struct { uint8_t sw2, bit; const char *say; } YM_SW[15] = {
+    {1, 2, "MOD SRC FLT EG "}, {1, 4, "MOD SRC LFO "}, {2, 0, 0}, {2, 0, 0}, {0, 32, "OSC MOD "}, {1, 1, "OSC 3 KEYB "},
+    {0, 1, "OSC 1 "}, {0, 2, "OSC 2 "}, {0, 4, "OSC 3 "}, {0, 8, "NOISE "}, {0, 16, "PINK "}, {0, 64, "FILTER MOD "},
+    {2, 0, 0}, {2, 0, 0}, {2, 0, 0}};
 static uint32_t ym_trk(const track_t *t) { return t->p[MINI_TRK] > 0 ? (uint32_t)clamp(t->p[MINI_TRK] - 1, 0, 3) : 1u; }
+static ypn_keep_t ym_rel;                        /* the release DECAY (pad 4) puts back */
 
 static void ymono_press(int p)
 {
     track_t *t = TSEL;
-    static const char *const W[4] = {"SAW", "TRI", "SQR", "PULSE"};
-    if (ypn_common_pad(t, p, 12))
+    if (p < 0 || p > 14)
         return;
-    if (p == 0) {
-        ypn_switch(t, P_E7, &ym_drv, YM_DRV_DEF, "DRIVE ");
+    if (YM_SW[p].sw2 < 2u) {
+        uint32_t pl = YM_SW[p].sw2 ? MINI_SW2 : MINI_SW;
+        if (!mini_up(t->p))
+            return;
+        yei_put(t, pl, t->p[pl] ^ YM_SW[p].bit);
+        ui_say(YM_SW[p].say, t->p[pl] & YM_SW[p].bit ? "ON" : "OFF");
     } else if (p == 2) {
-        ypn_switch(t, P_LD_PIT, &ym_vib, YM_VIB_DEF, "VIBRATO ");
-    } else if (p >= 3 && p <= 6) {              /* OSC 1's wave */
-        yei_put(t, P_E0, p - 3);
-        ui_say("OSC 1 ", W[p - 3]);
-    } else if (p == 7) {                        /* GLIDE: off keeps its time for on */
         ypn_glide(t);
-    } else if (p == 8) {
-        static const char *const N[4] = {"UNISON", "+7", "+12", "-12"};
-        uint32_t k = (ym_iv2(t) + 1u) % 4u;
-        yei_put(t, P_E1, (int32_t)(((uint32_t)t->p[P_E1] & 3u) + k * 4u));
-        ui_say("OSC 2 ", N[k]);
-    } else if (p == 9) {
-        static const char *const N[4] = {"-12", "UNISON", "+7", "+12"};
-        uint32_t o = ym_o3(t), k = ((o >> 2) + 1u) % 4u;
-        yei_put(t, MINI_O3, (int32_t)(1u + (o & 3u) + k * 4u));
-        ui_say("OSC 3 ", N[k]);
-    } else if (p == 10) {
-        uint32_t o = ym_o3(t), w = (o + 1u) % 4u;
-        yei_put(t, MINI_O3, (int32_t)(1u + (o & 12u) + w));
-        ui_say("OSC 3 ", W[w]);
-    } else if (p == 11) {                       /* VOICE: POLY, MONO (each note again), LEGATO */
+    } else if (p == 3) {                        /* DECAY: the note let go falls with the decay; off, at once */
+        if (t->p[P_REL] > 8) {
+            ypn_keep(&ym_rel, t->p[P_REL]);
+            yei_put(t, P_REL, 4);
+        } else {
+            yei_put(t, P_REL, ypn_more(t->p[P_DEC], ypn_kept(&ym_rel, 9)));
+        }
+        ui_say("DECAY ", t->p[P_REL] > 8 ? "ON" : "OFF");
+    } else if (p == 12 || p == 13) {            /* KEYBOARD CONTROL 1: a third; 2: two thirds; both: all of it */
+        static const char *const N[4] = {"OFF", "1/3", "2/3", "FULL"};
+        uint32_t k = ym_trk(t) ^ (p == 12 ? 1u : 2u);
+        yei_put(t, MINI_TRK, (int32_t)k + 1);
+        ui_say("KEYB CONTROL ", N[k]);
+    } else {                                    /* VOICE: POLY, MONO (each note again), LEGATO */
         static const char *const VN[3] = {"POLY", "MONO", "LEGATO"};
         int32_t v = t->p[P_VOICE] >= V_LEGATO ? V_POLY : t->p[P_VOICE] + 1;
         yei_put(t, P_VOICE, v);
         ui_say("VOICE ", VN[v]);
-    } else if (p == 13) {
-        static const char *const N[4] = {"OFF", "1/3", "2/3", "FULL"};
-        uint32_t k = (ym_trk(t) + 1u) % 4u;
-        yei_put(t, MINI_TRK, (int32_t)k + 1);
-        ui_say("TRACK ", N[k]);
-    } else if (p == 14) {
-        ypn_lwave(t);
     }
 }
 
 static int ymono_lit(int p)
 {
     const track_t *t = TSEL;
-    int c = ypn_common_lit(t, p, 12);
-    if (c >= 0)
-        return c;
-    if (p == 0)
-        return t->p[P_E7] != 0;
+    if (p < 0 || p > 14)
+        return 0;
+    if (YM_SW[p].sw2 < 2u)
+        return (ym_v2(t)[YM_SW[p].sw2 ? MINI_SW2 : MINI_SW] & YM_SW[p].bit) != 0;
     if (p == 2)
-        return t->p[P_LD_PIT] != 0;
-    if (p >= 3 && p <= 6)
-        return (t->p[P_E0] & 3) == p - 3;
-    if (p == 7)
         return t->p[P_GLIDE] != 0;
-    if (p == 8)
-        return ypn_step(ym_iv2(t), 4);
-    if (p == 9)
-        return ypn_step(ym_o3(t) >> 2, 4);
-    if (p == 10)
-        return ypn_step(ym_o3(t) & 3u, 4);
-    if (p == 11)
-        return ypn_step((uint32_t)clamp(t->p[P_VOICE], V_POLY, V_LEGATO), 3);
+    if (p == 3)
+        return t->p[P_REL] > 8;
+    if (p == 12)
+        return ym_trk(t) & 1u;
     if (p == 13)
-        return ypn_off_step(ym_trk(t), 4);
-    if (p == 14)
-        return ypn_lwave_lit(t);
-    return 0;
+        return (ym_trk(t) >> 1) & 1u;
+    return ypn_step((uint32_t)clamp(t->p[P_VOICE], V_POLY, V_LEGATO), 3);
 }
 
 static ypn_hold_t ym_seq;
@@ -128,16 +195,22 @@ static void ymono_seq(int which, int held)
                   "GLIDE SWITCH ");         /* (QA: was "GLIDE OFF: OFF") */
 }
 
-/* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
-static const yei_opt_t ym_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"VOICE", {"POLY", "MON", "LEG"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {"OSC 2 INT", {"2 UNI", "2 +7", "2 +12", "2 -12"}}, {"OSC 3 INT", {"3 -12", "3 UNI", "3 +7", "3 +12"}}, {"OSC3 WAVE", {"3 SAW", "3 TRI", "3 SQR", "3 PLS"}}, {"TRACK", {"TRK 1/3", "TRK 2/3", "TRK FULL"}}, {0}};
+static const yei_opt_t ym_opt[] = {{"VOICE", {"POLY", "MON", "LEG"}}, {0}};
+static const yei_psec_t YM_PSEC[] = {{"MOD SRC", 0, 1}, {"PLAY", 2, 3}, {"OSC BANK", 4, 5}, {"MIXER", 6, 7}, {"MIXER", 8, 10},
+                                     {"MODIFIERS", 11, 13}, {"VOICE", 14, 14}, {0}};
 /* (UX) the knob pages in the order of the original panel, eight round knobs: sections and names */
-static const yei_psec_t YM_KS_0[] = {{"CONTROL", 0, 0}, {"MODULATION", 1, 3}, {"OSCILLATORS", 4, 5}, {"MIXER", 6, 7}, {0}};
-static const yei_psec_t YM_KS_1[] = {{"MIXER", 0, 0}, {"FILTER", 1, 3}, {"FILTER CONTOUR", 4, 6}, {"EXTRA", 7, 7}, {0}};
+static const yei_psec_t YM_KS_0[] = {{"CONTROLLERS", 0, 2}, {"LFO", 3, 3}, {"WHEEL", 4, 4}, {0}};
+static const yei_psec_t YM_KS_1[] = {{"OSC-1", 0, 1}, {"OSC-2", 2, 3}, {"OSC-2", 4, 4}, {"OSC-3", 5, 7}, {0}};
+static const yei_psec_t YM_KS_2[] = {{"MIXER", 0, 3}, {"EXTRA", 4, 5}, {0}};
+static const yei_psec_t YM_KS_3[] = {{"FILTER", 0, 2}, {"FILTER CONTOUR", 4, 6}, {0}};
 static const yei_psec_t YM_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 static const char *const YM_DIAL[YEI_NPG][8] = {
-    {"GLIDE", "RATE", "PITCH", "FILTER", "WAVE 2", "DETUNE", "OSC 2", "OSC 3"},
-    {"DRIVE", "CUTOFF", "EMPH", "AMT", "ATTACK", "DECAY", "SUST", "WIDTH"},
+    {"TUNE", "GLIDE", "MOD MIX", "RATE", "MOD"},
+    {"RANGE", "WAVE", "RANGE", "FREQ", "WAVE", "RANGE", "FREQ", "WAVE"},
+    {"OSC 1", "OSC 2", "OSC 3", "NOISE", "DRIVE", "WIDTH"},
+    {"CUTOFF", "EMPH", "AMOUNT", 0, "ATTACK", "DECAY", "SUST"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
+#define YM_NO {"", 0, YEI_K_NONE, 0, 0}
 const yei_panel_t YEI_PMONO = {
     .tint = {{0x00FFA4, 0x5AFF35}, {0x00FFA4, 0x00FF64, 0x5AFF35}, {0x00FFA4, 0x00FF78, 0x1DFF55, 0x5AFF35}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = ym_opt,
@@ -148,26 +221,35 @@ const yei_panel_t YEI_PMONO = {
     .band2 = 0x08E2u,   /* #0e1f16: the band at 22 % */
     .seg = 0x6DF1u,   /* #6cbe8c: the preset number, the bars' colour */
     .pg = {
-        {"OSC", YM_COL0, {{"GLI", "GLIDE", P_GLIDE, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YM_COLLFO},
-            {"VIB", "LFO > PITCH", P_LD_PIT, 0, YM_COLLFO}, {"MOD", "LFO > FILTER", P_LD_FLT, 0, 0},
-            {"W2", "OSC 2 WAVE", YEI_K_W2, 1, 0}, {"DTN", "DETUNE", P_E2, 0, 0},
-            {"O2", "OSC 2 LEVEL", P_E3, 0, 0}, {"O3", "OSC 3 LEVEL", P_E4, 0, 0}}},
-        {"FILTER", YM_COL1, {{"DRV", "MIXER DRIVE", P_E7, 0, 0}, {"CUT", "CUTOFF", P_E5, 0, 0},
-            {"EMP", "EMPHASIS", P_E6, 0, 0}, {"ENV", "CONTOUR", P_ED_FLT, 2, 0},
-            {"F-A", "F-ATTACK", MINI_FATK, 0, 0}, {"F-D", "F-DECAY", MINI_FDEC, 0, 0},
-            {"F-S", "F-SUSTAIN", MINI_FSUS, 0, 0}, {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}}},
+        {"CTRL", YM_COL0, {{"TUN", "TUNE", YEI_K_TUNE, 0, 0}, {"GLI", "GLIDE", P_GLIDE, 0, 0},
+            {"MIX", "MOD MIX", YM_KMIX, 0, 0}, {"RTE", "LFO RATE", P_LRATE, 0, YM_COLLFO},
+            {"MOD", "MOD AMOUNT", YM_KMOD, 0, 0}, YM_NO, YM_NO, YM_NO}},
+        {"OSC", YM_COL0, {{"RNG", "OSC-1 RANGE", YM_KR1, 0, 0}, {"WAV", "OSC-1 WAVE", YM_KW1, 0, 0},
+            {"RNG", "OSC-2 RANGE", YM_KR2, 0, 0}, {"FRQ", "OSC-2 FREQ", YM_KF2, 0, 0},
+            {"WAV", "OSC-2 WAVE", YM_KW2, 0, 0}, {"RNG", "OSC-3 RANGE", YM_KR3, 0, 0},
+            {"FRQ", "OSC-3 FREQ", YM_KF3, 0, 0}, {"WAV", "OSC-3 WAVE", YM_KW3, 0, 0}}},
+        {"MIXER", YM_COL1, {{"O1", "OSC 1 VOLUME", YM_KL1, 0, 0}, {"O2", "OSC 2 VOLUME", P_E3, 0, 0},
+            {"O3", "OSC 3 VOLUME", P_E4, 0, 0}, {"NOI", "NOISE VOLUME", YM_KNL, 0, 0},
+            {"DRV", "MIXER DRIVE", P_E7, 0, 0}, {"PW", "PULSE WIDTH", P_ED_FX, 0, 0}, YM_NO, YM_NO}},
+        {"FILTER", YM_COL1, {{"CUT", "CUTOFF", P_E5, 0, 0}, {"EMP", "EMPHASIS", P_E6, 0, 0},
+            {"ENV", "CONTOUR", P_ED_FLT, 2, 0}, YM_NO, {"F-A", "F-ATTACK", MINI_FATK, 0, 0},
+            {"F-D", "F-DECAY", MINI_FDEC, 0, 0}, {"F-S", "F-SUSTAIN", MINI_FSUS, 0, 0}, YM_NO}},
         YEI_FX_PAGE_INS(YM_COLFX),
     },
+    .page0 = 1,
     .pad = {
-        {"DRIVE", YM_PA, "DRV"}, {"RANGE", YM_PA, "RNG"}, {"VIBRATO", YM_PA, "VIB"}, {"SAW", YM_PA}, {"TRI", YM_PA},
-        {"SQR", YM_PA}, {"PULSE", YM_PA, "PULS"}, {"GLIDE", YM_PA, "GLID"}, {"OSC 2 INT", YM_PA, "2 INT"},
-        {"OSC 3 INT", YM_PA, "3 INT"}, {"OSC3 WAVE", YM_PA, "3 WAV"}, {"VOICE", YM_PA, "VOIC"},
-        {"LFO TRIG", YM_PA}, {"TRACK", YM_PA, "TRK"}, {"LFO WAVE", YM_PA}, YEI_PAD_FREE,
+        {"FLT EG", YM_PA}, {"LFO", YM_PA}, {"GLIDE", YM_PA, "GLID"}, {"DECAY", YM_PA, "DEC"}, {"OSC MOD", YM_PA},
+        {"OSC3 KEYB", YM_PA, "3 KB"}, {"OSC 1", YM_PA}, {"OSC 2", YM_PA}, {"OSC 3", YM_PA}, {"NOISE", YM_PA, "NOIS"},
+        {"PINK", YM_PA}, {"FLT MOD", YM_PA}, {"KB 1", YM_PA}, {"KB 2", YM_PA}, {"VOICE", YM_PA, "VOIC"}, YEI_PAD_FREE,
     },
+    .psec = YM_PSEC,
+    .kshow = ymono_kshow,
+    .kturn = ymono_kturn,
+    .kparam = ymono_kparam,
     .pad_press = ymono_press,
     .pad_lit = ymono_lit,
     .seq_btn = ymono_seq,
     .seq_name = {"GLIDE"},
-    .ksec = {YM_KS_0, YM_KS_1, YM_KS_FX},
+    .ksec = {YM_KS_0, YM_KS_1, YM_KS_2, YM_KS_3, YM_KS_FX},
     .kdial = YM_DIAL,
 };
