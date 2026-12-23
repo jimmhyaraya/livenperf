@@ -38,7 +38,7 @@
    "note": "v25Note"
   }
  },
- "beta": true,
+ "beta": false,
  "recovery": {
   "en": "../manual/#recovery",
   "es": "../manual/es/#recovery"
