@@ -610,6 +610,11 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         project_erase((uint32_t)song.g[G_SLOT] - 1u);
         return;
     }
+    if (pg->scope == SC_TRACK && steps && id != 0xFFu) {   /* (2.6) */
+        const char *say = param_touch(TSEL, id);
+        if (say)
+            ui_message(say);
+    }
     d = page_desc(pg, slot, &vp);
     if (!d || !vp || d->max == d->min)
         return;

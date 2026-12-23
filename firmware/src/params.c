@@ -602,6 +602,15 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &song.g[id];
         return &GP[id];
     }
-    *valp = &TSEL->p[id];
+    if (id >= P_X0 && ENGINES[TSEL->eng_req % NENGINES]->xshow)   /* (2.6: a value that follows another shows it) */
+        *valp = &TSEL->p[ENGINES[TSEL->eng_req % NENGINES]->xshow(TSEL, id)];
+    else
+        *valp = &TSEL->p[id];
     return track_desc(TSEL, id);
+}
+/* (2.6) the player is about to turn value id of t (engine_t.touch): what to say, 0 nothing */
+static const char *param_touch(track_t *t, uint32_t id)
+{
+    const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    return id >= P_X0 && id < P_NALL && e->touch && !is_drum(t) ? e->touch(t, id) : 0;
 }

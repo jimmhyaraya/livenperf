@@ -62,6 +62,7 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define LNP_NEW26(e) ((e) == ENGI_JU8 ? LNP_JU8 : (e) == ENGI_OBX ? LNP_OBX : (e) == ENGI_FISA && LNP_FISA)
 #define ENG_LACK(e) ((e) >= NENGINES || (!LNP_CUERPO && (e) == ENGI_CUERPO) || ((e) >= ENGI_JU8 && !LNP_NEW26(e)))   /* a number this
                                   * build has no engine for: its sounds are PHYS's (lnp_bk.c) */
+#define ENGI_PHASE 2u            /* (2.6) J-CZ1's (eng_phase.c) */
 #define ENGI_JU8 27u             /* (2.6, Jim 2026-12-22: the Yei Edition's tuned engines) J-8's */
 #define ENGI_OBX 28u             /* J-OBX's */
 #define ENGI_FISA 29u            /* J-FISA's: the organ engine's combo registrations (7, J-B3, has the tonewheels') */
@@ -272,6 +273,10 @@ typedef struct {
                                   * (its label, names, range: P_ED_SHP, P_LD_SHP ...; "--": nothing here), 0: as every engine's */
     const uint8_t *xat;          /* an engine with more than 12 of them: 12 P_* ids it does not use, where a USER record
                                   * keeps P_X12..23 (those read back at their defaults); 0: P_X12.. are not stored */
+    /* (2.6, J-CZ1's DCW envelope, the volume's until it is touched) P_X id: the value it shows now (itself, or another's
+     * it follows), and before the player turns it (a knob, a fader): made its own, what to say (0: it is) */
+    uint32_t (*xshow)(const struct track *t, uint32_t id);
+    const char *(*touch)(struct track *t, uint32_t id);
 } engine_t;
 
 /* ------------------------------------------------------------ track --- */

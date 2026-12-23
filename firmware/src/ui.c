@@ -706,7 +706,10 @@ UI_SMALL static void set_engine(uint32_t ei) { set_engine_of(TSEL, ei); }
 UI_SMALL static uint32_t eng_init_pi(uint32_t ei)
 {
     const engine_t *e = ENGINES[eng_live(ei) % NENGINES];
-    return e->npresets && str_eq(e->presets[e->npresets - 1u].name, "INIT") ? e->npresets - 1u : 0u;
+    uint32_t k = e->npresets;
+    while (k && !str_eq(e->presets[k - 1u].name, "INIT"))   /* (2.6: presets came after it) */
+        k--;
+    return k ? k - 1u : 0u;
 }
 UI_SMALL static void sound_init(track_t *t)
 {
@@ -868,6 +871,9 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_CUERPO, "GLASS HARM"}, {BK_PLUCK, ENGI_CUERPO, "SLIT DRUM"}, {BK_BASS, ENGI_CUERPO, "BOX BASS"},
     {BK_INIT, ENGI_CUERPO, "INIT"},
 #endif
+    /* 2.6: J-CZ1's from the J Edition */
+    {BK_PLUCK, 2, "GLASS BELL"}, {BK_KEYS, 2, "PD CLAV"}, {BK_ORGAN, 2, "PD ORGAN"}, {BK_PLUCK, 2, "DIGI HARP"},
+    {BK_PAD, 2, "RESO SWEEP"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */
