@@ -1,9 +1,5 @@
 # Changelog
 
-## Next (in development)
-
-- MENU > CONTROL has LEDS and SCREEN OFF again: what you had set in 0.3 kept working in 0.6.6 with no way to change it.
-
 ## LIVEnPERF Yei Edition 0.6.6 (beta) — December 2026
 
 The first public release since 0.3: 0.4, 0.5 and 0.6 to 0.6.5, below, were test builds. What changes for a keyboard with
