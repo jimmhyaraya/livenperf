@@ -7,6 +7,7 @@
  *   every value over its range: bounded; a value turned, or a note again over itself: no click;
  *   a sound of before 2.6 (from25): every one in range and heard, the factory's as loud as they were (+-2.5 dB);
  *   a USER sound stored and read: the same values.
+ *   -DPRO_TEST_OLD: the engine with JE_OLD_LAW 1 (the J Edition's build), the sounds of before 0.6.4 too.
  *   gcc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o out tests/shared_pro_test.c -lm */
 #include "editor_host.c"
 #include <math.h>
@@ -30,10 +31,36 @@ static const uint32_t YEI[120] = {
     0x1B14CB1Bu, 0x45BC6FA3u, 0x3F497CFFu, 0x6B0FF9BFu, 0x5949A25Fu, 0x6D68D4F5u, 0x74ED948Bu, 0xEC5DAD91u,
     0xCFC6355Fu, 0x2F85EC37u, 0x1951D30Bu, 0xD5694DFDu, 0xE157C6D7u, 0xF8AD271Fu, 0x635F19A5u, 0xA350D681u,
 };
+#ifdef PRO_TEST_OLD
+static const uint32_t YEI0[120] = {                     /* (the sounds saved before 0.6.4) */
+    0x8073E8FFu, 0xB8A80EDFu, 0x1D76186Du, 0x8F898CCBu, 0x8E303E09u, 0xEF5DC3C9u, 0x77775F11u, 0x797D5E17u,
+    0x962D4363u, 0x71E0EA2Bu, 0xB87C4659u, 0xE51FD111u, 0xED680077u, 0x68E7904Bu, 0x4241F591u, 0x449CED15u,
+    0xEF745827u, 0x0AB771B7u, 0xF3CCCE99u, 0x39B572A7u, 0xEE844663u, 0x2F418CE9u, 0x89058977u, 0x873A48D7u,
+    0x97608463u, 0x825A1EB9u, 0x72B8EF9Fu, 0x38DB374Fu, 0x18FC3E1Du, 0x45F90E59u, 0x1FC2E813u, 0xEC03D9B7u,
+    0xF5D7A04Fu, 0xBFE3AD01u, 0x5277F12Bu, 0x77DFD939u, 0xF817244Fu, 0x7DE0593Fu, 0x0F493B8Fu, 0x0C913D8Fu,
+    0x7A15C04Fu, 0x93E41CD9u, 0xA4330241u, 0xABCAEC9Fu, 0x275E6ADFu, 0x8D262F4Fu, 0xE96088DBu, 0x2C613035u,
+    0xBC17901Bu, 0x1B4A2B43u, 0xE1A6FCB3u, 0x50F07C17u, 0x687CBF87u, 0xE196FEE7u, 0xEBEAEDD3u, 0x4C05B39Bu,
+    0xBB956F29u, 0xB0401943u, 0x58A65E39u, 0xFA519F83u, 0x201D61B1u, 0xE0335D2Fu, 0x03405071u, 0x1170CE5Du,
+    0xC03A76C9u, 0x0F32A3E1u, 0xFC2FCF1Bu, 0x8E503BF7u, 0x0E493C2Fu, 0xB00371A9u, 0xCB56FFBFu, 0x668F2E1Bu,
+    0x6607761Bu, 0x6946AA8Du, 0x271DDF97u, 0x6EA18029u, 0xF11F9905u, 0xD2212F27u, 0x8851E1DDu, 0xA14CA65Du,
+    0xF0E00D0Bu, 0xBD068215u, 0x9300F1CDu, 0x412160A7u, 0xF959C891u, 0x58635843u, 0x026DB45Du, 0x0657AD1Bu,
+    0x430F3CAFu, 0xA84729FDu, 0xBCD6E5DBu, 0x79C8915Bu, 0x5248C5DFu, 0xE8551CBFu, 0x17F9A44Fu, 0xA964F971u,
+    0x71D01F07u, 0x91B1FF2Du, 0xF281111Du, 0xCEC3B9A5u, 0xF8A8BBEFu, 0x8D58B4F1u, 0x8C04AD8Du, 0x3FF29BADu,
+    0x6043349Du, 0x913C2B6Bu, 0x5E169C43u, 0x5B2CDB03u, 0xE8DA2407u, 0x457F1AD9u, 0x0AD6BC37u, 0xE75CCC4Du,
+    0xDF0A6F1Fu, 0x9F4F66C9u, 0x5FF9A88Fu, 0x2BDB7953u, 0x2DFF5D87u, 0x0E714BBFu, 0xDB154BB1u, 0x68F4AD9Fu,
+};
+#endif
 static void same(void)
 {
     uint32_t c, bad = 0;
     int32_t pk, mx = 0;
+#ifdef PRO_TEST_OLD
+    host_tracks_init();
+    for (pd_law = 0, c = 0; c < 120u; c++)
+        bad += pd_case(c, &pk) != YEI0[c];
+    CHK(!bad, "JE_OLD_LAW 1, 120 sounds saved before 0.6.4: %u differ", (unsigned)bad);
+    pd_law = 1, bad = 0;
+#endif
     host_tracks_init();
     for (c = 0; c < 120u; c++) {
         bad += pd_case(c, &pk) != YEI[c];
@@ -400,6 +427,10 @@ static void factory(void)
 int main(void)
 {
     same();
+#ifdef PRO_TEST_OLD                                     /* (the rest: LIVEnPERF's own, without the mark) */
+    printf("pro: %s (%d FAIL)\n", fails ? "FAILED" : "all ok", fails);
+    return fails != 0;
+#endif
     figures();
     factory();
     ranges();
