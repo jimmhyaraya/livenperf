@@ -25,6 +25,8 @@ const TABS = (p) => p.$$eval("#tabs button[data-tab]", (x) => x.filter((e) => e.
 const real = (errs) => errs.filter((e) => !/net::ERR_|Failed to fetch/.test(e));
 // (a .mid file has tracks: that word is its own)
 const FINE = /\.mid\b/;
+// (QW-26-6) the drums of a kit are "drum sounds", not presets: taken out before a text is looked at
+const DRUMS = /\bdrum sounds?\b|\bsonidos? de batería/gi;
 const names = (p) => p.evaluate(() => [...document.querySelectorAll("#tabs button")].slice(0, 2).map((e) => e.textContent.trim()).join(" | "));
 
 (async () => {
@@ -34,7 +36,7 @@ const names = (p) => p.evaluate(() => [...document.querySelectorAll("#tabs butto
   const one = async ([tag, q, lang, width]) => {
     const T = `[${tag}, ${lang}, ${width} px]`, { ctx, p, errs } = await open(q, { lang, viewport: { width, height: 900 } });
     const old = new Set(), fem = new Set(), tabs = await TABS(p);
-    const look = (t, list) => { for (const s of list) { if (OLD[lang].test(s) && !FINE.test(s)) old.add(`${t}: ${s.slice(0, 110)}`); if (lang === "es" && FEM.test(s)) fem.add(`${t}: ${s.match(FEM)[0]}`); } };
+    const look = (t, list) => { for (const s of list) { if (OLD[lang].test(s.replace(DRUMS, "")) && !FINE.test(s)) old.add(`${t}: ${s.slice(0, 110)}`); if (lang === "es" && FEM.test(s)) fem.add(`${t}: ${s.match(FEM)[0]}`); } };
     check(tabs.length >= 9, `${T} its tabs are there`, String(tabs));
     for (const t of tabs) {
       await L.tab(p, t); await p.waitForTimeout(450); look(t, await texts(p));
