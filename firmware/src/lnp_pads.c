@@ -1223,6 +1223,8 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
     fmt_int(b + str_len(b), (int32_t)v * 100 / 127);
     str_cpy(b + str_len(b), "%", 2);
     ui_message(b);
+    if (lnp_show && d == LNP_FD_LEVEL && !lnp_show_list)   /* (2.7: Show's volume, big on STAGE; the list: said) */
+        ui.msg_t = 0, lnp_vol_view(t != 0u);
 }
 
 /* (2.0) a fader at v (0..127), slot i (0..7, bank A 0-3, B 4-7), the main loop; from the SMK's own (lnp_smk.c
@@ -1306,6 +1308,14 @@ UI_SMALL static int32_t lnp_fader_rel(uint32_t i, int32_t s)
     lnp_flast[i] = (uint8_t)v;
     lnp_fd_set(i, (uint32_t)v);
     return v;
+}
+/* (2.7) SHOW's knob moved the chosen preset's level (dr: the drums'): a fader on it catches it again, no jump back */
+UI_SMALL static void lnp_fader_free(uint32_t dr)
+{
+    uint32_t i;
+    for (i = 0; i < 8u; i++)
+        if (lnp_fd_dest(i) == LNP_FD_LEVEL && !lnp_fd_trk(i) == !dr)
+            lnp_fcaught &= (uint8_t)~(1u << i);
 }
 
 /* GLO > FADERS: the 8 slots, KNOB 1 the slot, 2 the destination, 3 the track (or the CC), 4 the parameter */

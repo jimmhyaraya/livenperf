@@ -505,6 +505,12 @@ done
 san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
     -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_panel_test" tests/lnp_panel_test.c -lm &&
 run "LIVEnPERF 2.7: the J-106's panel on the pages: its rows, the knobs' values, SELECT and EDIT, no value lost" "$OUT/lnp_panel_test"
+# LIVEnPERF 2.7 (Jim 2026-12-23): SHOW's volumes by knob, FM-1 and SMK-37, ASan + UBSan
+for b in fm1: "smk:-DBOARD_SMK37=1"; do
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_showvol_${b%%:*}" tests/lnp_showvol_test.c -lm &&
+    run "LIVEnPERF 2.7 (${b%%:*}): SHOW: PRESETS the preset's volume, ALGORITHM the drums', given back leaving Show" "$OUT/lnp_showvol_${b%%:*}"
+done
 # LIVEnPERF 2.6 (Jim on the Pro): the red mark only for what was edited, FM-1 and SMK-37, ASan + UBSan
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
     san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \

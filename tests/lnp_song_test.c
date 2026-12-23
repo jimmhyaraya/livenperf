@@ -1872,13 +1872,17 @@ int main(void)
             wheel(-1);
             CHECK(lnp_place == p0, "Show: and back (%u)", (unsigned)lnp_place);
             s0 = song.sel;
-            encs[panel.enc[EN_ALGO]] += 1;
-            frames(2);
-            CHECK(song.g[G_BPM] > b0 && song.sel == s0 && strcmp(ui.msg, "SHOW LOCK") != 0,
-                  "Show: ALGORITHM, the tempo (2.0; %d -> %d)", b0, song.g[G_BPM]);
-            encs[panel.enc[EN_ALGO]] -= 1;
-            frames(2);
-            song.g[G_BPM] = b0;
+            {                                            /* (2.7, Jim 2026-12-23: the drums' volume; 2.0: the tempo) */
+                int16_t d0 = song.g[G_DRLVL];
+                encs[panel.enc[EN_ALGO]] -= 1;
+                frames(2);
+                CHECK(song.g[G_DRLVL] == d0 - 1 && song.g[G_BPM] == b0 && song.sel == s0 && strcmp(ui.msg, "SHOW LOCK") != 0,
+                      "Show: ALGORITHM, the drums' volume (2.7; %d -> %d, the tempo %d -> %d)", d0, song.g[G_DRLVL], b0,
+                      song.g[G_BPM]);
+                encs[panel.enc[EN_ALGO]] += 1;
+                frames(2);
+                CHECK(song.g[G_DRLVL] == d0, "Show: ALGORITHM back (%d, was %d)", song.g[G_DRLVL], d0);
+            }
             CHECK(song.sel == s0 && fl_erases + fl_progs == w, "Show: the sound kept, nothing written");
             hold_btn(B_FX, 1);                           /* (UX Expert, Jim 2026-12-05) FX held: PUNCH */
             frames(2);
@@ -1896,7 +1900,7 @@ int main(void)
             CHECK(lnp_latch && ((lnp_latch >> 8) & 3u) == s0, "Show: ARP, LATCH on the chosen sound's player");
             encs[panel.enc[EN_ALGO]] += 1;
             frames(2);
-            CHECK(lnp_latch && ((lnp_latch >> 8) & 3u) == s0 && song.sel == s0, "Show: ALGORITHM (the tempo), LATCH stays");
+            CHECK(lnp_latch && ((lnp_latch >> 8) & 3u) == s0 && song.sel == s0, "Show: ALGORITHM (2.7: the drums' volume), LATCH stays");
             encs[panel.enc[EN_ALGO]] -= 1;
             frames(2);
             press(B_ARP);
@@ -2728,15 +2732,19 @@ int main(void)
         CHECK(lnp_scene == 1, "no scene after the last");
         lnp_show_enter();
         e1 = fl_erases + fl_progs;
-        {                                                /* (2.0) SELECT in Show: the song's sounds (the tempo: ALGORITHM) */
+        {                                                /* (2.7, Jim 2026-12-23) the presets' wheel in Show: the preset's
+                                                          * volume (2.0: the song's sounds; they are the banks' wheel's) */
             uint8_t p0 = lnp_place;
+            int16_t l0 = trk[song.sel].p[P_LEVEL];
             ui.msg[0] = 0;
-            encs[panel.enc[EN_SELECT]] += 1;
-            frames(2);
-            CHECK((lnp_nsounds() < 2u || lnp_place != p0) && strcmp(ui.msg, "SHOW LOCK") != 0,
-                  "2.0: Show: SELECT, the next sound (%u -> %u)", (unsigned)p0, (unsigned)lnp_place);
             encs[panel.enc[EN_SELECT]] -= 1;
             frames(2);
+            CHECK(lnp_place == p0 && trk[song.sel].p[P_LEVEL] == l0 - 1 && strcmp(ui.msg, "SHOW LOCK") != 0,
+                  "2.7: Show: PRESETS, the preset's volume (%d -> %d, the preset %u -> %u)", l0, trk[song.sel].p[P_LEVEL],
+                  (unsigned)p0, (unsigned)lnp_place);
+            encs[panel.enc[EN_SELECT]] += 1;
+            frames(2);
+            CHECK(trk[song.sel].p[P_LEVEL] == l0, "2.7: Show: PRESETS back (%d, was %d)", trk[song.sel].p[P_LEVEL], l0);
         }
         press(B_ENV);
         CHECK(lnp_scene == 0 && trk[0].eng_req == ENGI_TINE, "Show: ENV, the previous scene");

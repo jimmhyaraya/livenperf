@@ -1276,6 +1276,7 @@ UI_SMALL static void lnp_load_now(uint32_t k)
     lnp_latch_off();                                     /* (8: the pedal's LATCH let go with the song) */
     lnp_lay_k = 0, lnp_lay_cp = LNP_NONE;               /* (2.0, E7: a LAYER not saved: gone, as the levels) */
     lnp_mix_k = 0;                                       /* (2.0, E30: the levels kept, gone with the song) */
+    lnp_vol_k = 0;                                       /* (2.7: Show's volumes: this bank's as loaded) */
     lnp_ccm_off(0), lnp_ccm_off(1), lnp_ccm_off(2), lnp_ccm_off(TRK_DRUM);   /* (2.0, QA Web M2: MIDI's, with it) */
     if (lnp_set_dirty) {                                 /* (the scenes edited of the song before: kept) */
         if (!lnp_audio_busy() && !lnp_show)
