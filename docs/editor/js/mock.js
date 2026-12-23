@@ -3,12 +3,12 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=5bda3adf";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=5bda3adf";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=5bda3adf";
-import { encodeVel, decodeVel } from "./glo.js?v=5bda3adf";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=5bda3adf";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=5bda3adf";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=3c6045bd";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=3c6045bd";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=3c6045bd";
+import { encodeVel, decodeVel } from "./glo.js?v=3c6045bd";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=3c6045bd";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=3c6045bd";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
@@ -273,6 +273,7 @@ function soundSide(dev) {
       }
       case 8: {
         const x = T[dev.sel]; if (a[0] >= ENGS.length || ENGS[a[0]] === "-" || dev.sel === 3) return true;
+        if (D26 && ENGS[a[0]] === "J-B3" && a[1] >= 9 && a[1] <= 15) a = [ENGS.indexOf("J-FISA"), a[1] - 9];   // (2.5's combos: the unit plays J-FISA's)
         const keep = [0, 39, 40, 25, 26, 27, 28, 29, 30, 31, 32, 49, 50, 51, 52].map((i) => [i, x.p[i]]);
         x.engine = a[0]; x.preset = Math.min(a[1], D26 ? list(a[0]).length - 1 : 5);
         if (D26) { x.p = x.p.map((_, i) => descOf(0, i, x.engine).def); const v = D26.ENG26[x.engine][4][x.preset]; for (let i = 0; i < v.length; i += 2) x.p[v[i]] = v[i + 1]; }

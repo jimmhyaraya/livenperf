@@ -37,7 +37,9 @@ export const recsFor = (info, recs) => recs.map((r) => (!r ? r : r.own && !is26u
   : is26u(info) && !r.newer && r.engine === ORGAN && r.np === 72 && r.p[REG] >= 16 ? { ...r, engine: FISA, p: r.p.map((v, i) => (i === REG ? v - 16 : v)) } : r));
 
 // p (np values, by count) -> np2 values: the first np - 8 stay where they are, the engine's 8 go last, the rest defaults
+// (QW-26-13: a track of 2.6 answers 96: its np are 72 all the same, the engine's own come after)
 export function mapByCount(p, np, np2, def = (i) => (i === P_AT ? P_AT_DEF : 0)) {
+  np = Math.min(np, OWN.ID0);
   const out = new Array(LNP.UP_PMAX).fill(0), nc = np - 8, nc2 = np2 - 8;
   for (let i = 0; i < nc2; i++) out[i] = i < nc ? p[i] : def(i);
   for (let k = 0; k < 8; k++) out[nc2 + k] = p[nc + k];

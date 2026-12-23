@@ -13,7 +13,7 @@
 //            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it),
 //            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=5bda3adf";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=3c6045bd";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -37,7 +37,9 @@ export const recsFor = (info, recs) => recs.map((r) => (!r ? r : r.own && !is26u
   : is26u(info) && !r.newer && r.engine === ORGAN && r.np === 72 && r.p[REG] >= 16 ? { ...r, engine: FISA, p: r.p.map((v, i) => (i === REG ? v - 16 : v)) } : r));
 
 // p (np values, by count) -> np2 values: the first np - 8 stay where they are, the engine's 8 go last, the rest defaults
+// (QW-26-13: a track of 2.6 answers 96: its np are 72 all the same, the engine's own come after)
 export function mapByCount(p, np, np2, def = (i) => (i === P_AT ? P_AT_DEF : 0)) {
+  np = Math.min(np, OWN.ID0);
   const out = new Array(LNP.UP_PMAX).fill(0), nc = np - 8, nc2 = np2 - 8;
   for (let i = 0; i < nc2; i++) out[i] = i < nc ? p[i] : def(i);
   for (let k = 0; k < 8; k++) out[nc2 + k] = p[nc + k];

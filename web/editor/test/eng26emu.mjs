@@ -49,6 +49,14 @@ await t("J-DX7: each operator off and on, one by one and fast (QW-26-11)", async
   let v = 0; for (let k = 0; k < 6; k++) { v |= 1 << k; await x.se.set(d, 84, v); } x.u.run(500); assert.equal((await x.se.dump(0)).p[84], 63);
   await x.se.close();
 });
+await t("a track's 96 values as a sound's 72 and its own (QW-26-13); 2.5's combos asked for as J-B3's are J-FISA's (QW-26-14)", async () => {
+  const x = await start(u26); await x.se.borrow(0);
+  for (const [e, k, e2, k2] of [[12, 0, 12, 0], [0, 13, 0, 13], ...Array.from({ length: 7 }, (_, i) => [7, 9 + i, 29, i])]) {
+    x.u.run(300); await x.se.ask(8, [e, k, x.se.seq()]); const d = await x.se.dump(0); assert.deepEqual([d.engine, d.preset], [e2, k2]);
+    assert.deepEqual(S.mapByCount(d.p, 96, 72), d.p); assert.deepEqual(S.mapByCount(d.p, 72, 72), d.p);
+  }
+  await x.se.close();
+});
 await t("each new engine: every preset opened, saved in USER, read back the same, and after a reboot", async () => {
   const x = await start(u26); await x.se.borrow(0);
   const src = [];

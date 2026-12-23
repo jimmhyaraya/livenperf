@@ -273,6 +273,7 @@ function soundSide(dev) {
       }
       case 8: {
         const x = T[dev.sel]; if (a[0] >= ENGS.length || ENGS[a[0]] === "-" || dev.sel === 3) return true;
+        if (D26 && ENGS[a[0]] === "J-B3" && a[1] >= 9 && a[1] <= 15) a = [ENGS.indexOf("J-FISA"), a[1] - 9];   // (2.5's combos: the unit plays J-FISA's)
         const keep = [0, 39, 40, 25, 26, 27, 28, 29, 30, 31, 32, 49, 50, 51, 52].map((i) => [i, x.p[i]]);
         x.engine = a[0]; x.preset = Math.min(a[1], D26 ? list(a[0]).length - 1 : 5);
         if (D26) { x.p = x.p.map((_, i) => descOf(0, i, x.engine).def); const v = D26.ENG26[x.engine][4][x.preset]; for (let i = 0; i < v.length; i += 2) x.p[v[i]] = v[i + 1]; }
