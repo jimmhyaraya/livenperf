@@ -89,13 +89,13 @@ static void yf_wm(track_t *t)
 /* (0.7, JJ) every switch of the original a pad, on or off, in its section's colour; two pages of them (KNOB BANK twice).
  * The switches: */
 enum { YF_PMF, YF_PMP, YF_PMV, YF_LSAW, YF_LTRI, YF_LSQR, YF_WFA, YF_WFB, YF_WPA, YF_WPB, YF_WFLT, YF_ASAW, YF_APLS,
-       YF_SYNC, YF_BSAW, YF_BTRI, YF_BPLS, YF_LO, YF_UNI, YF_REL, YF_FKBD, YF_NFN, YF_NONE = 255 };
+       YF_SYNC, YF_BSAW, YF_BTRI, YF_BPLS, YF_LO, YF_UNI, YF_REL, YF_FKBD, YF_BKBD, YF_NFN, YF_NONE = 255 };
 /* .. and where each one is: the order of the pads, page 1's 15 and page 2's (the framework's 16 .. 30); a table: the
  * order is the original's panel, left to right, as JJ reads it */
 #define YF_ORDER_1 YF_PMF, YF_PMP, YF_PMV, YF_NONE, YF_NONE, YF_LSAW, YF_LTRI, YF_LSQR, \
                    YF_WFA, YF_WFB, YF_WPA, YF_WPB, YF_WFLT, YF_NONE, YF_NONE
 #define YF_ORDER_2 YF_ASAW, YF_APLS, YF_SYNC, YF_NONE, YF_NONE, YF_NONE, YF_NONE, YF_FKBD, \
-                   YF_BSAW, YF_BTRI, YF_BPLS, YF_LO, YF_NONE, YF_UNI, YF_REL
+                   YF_BSAW, YF_BTRI, YF_BPLS, YF_LO, YF_NONE, YF_UNI, YF_REL   /* (YF_BKBD in the free one, when the engine has it) */
 static const uint8_t YF_AT[31] = {YF_ORDER_1, YF_NONE, YF_ORDER_2};
 /* (Jim, 23-Dec: on / off only, off dark, on the synth's colour, every pad the same) */
 #define YF_C_PM YF_PA
@@ -125,6 +125,7 @@ static const uint8_t YF_AT[31] = {YF_ORDER_1, YF_NONE, YF_ORDER_2};
 #define YF_D_YF_UNI {"UNISON", YF_C_GEN, "UNI"}
 #define YF_D_YF_REL {"RELEASE", YF_C_GEN, "REL"}
 #define YF_D_YF_FKBD {"FLT KBD", YF_C_GEN, "KBD"}
+#define YF_D_YF_BKBD {"B KEYBOARD", YF_C_B, "KBD"}
 #define YF_D_YF_NONE YEI_PAD_FREE
 #define YF_P(f) YF_D_##f
 
@@ -162,7 +163,7 @@ static void yfive_press(int p)
     track_t *t = TSEL;
     static const char *const SAY[YF_NFN] = {"POLY-MOD FREQ A ", "POLY-MOD PW A ", "POLY-MOD FILTER ", "LFO SAW ", "LFO TRIANGLE ",
         "LFO SQUARE ", "WHEEL-MOD FREQ A ", "WHEEL-MOD FREQ B ", "WHEEL-MOD PW A ", "WHEEL-MOD PW B ", "WHEEL-MOD FILTER ",
-        "OSC A SAW ", "OSC A PULSE ", "SYNC ", "OSC B SAW ", "OSC B TRI ", "OSC B PULSE ", "OSC B LO FREQ ", "", "RELEASE ", "FILTER KEYBOARD "};
+        "OSC A SAW ", "OSC A PULSE ", "SYNC ", "OSC B SAW ", "OSC B TRI ", "OSC B PULSE ", "OSC B LO FREQ ", "", "RELEASE ", "FILTER KEYBOARD ", "OSC B KEYBOARD "};
     uint32_t w, f = p >= 0 && p < 31 ? YF_AT[p] : YF_NONE;
     int on = 0;
     switch (f) {
@@ -183,6 +184,11 @@ static void yfive_press(int p)
         break;
     case YF_UNI:
         ypn_unison(t);
+        if (t->p[PM_LAW] == 3 && t->p[P_VOICE] == V_UNISON) {   /* (the original's programs: its UNISON, the lowest
+                                                                 * key and every voice tuned the same, yei_p5_presets.py) */
+            yei_put(t, P_PRIO, 1);
+            yei_put(t, P_DETUNE, 6);
+        }
         return;
     case YF_FKBD:                               /* the filter's KEYBOARD switch: full, or none */
         yei_put(t, PM_TRK, t->p[PM_TRK] == 2 ? 1 : 2);
@@ -287,7 +293,11 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
         if (t->p[PM_LAW] == 3)                          /* (the original's pulse as measured: 12 % a mark, a square at 4.7) */
             return yf_tenths(v, clamp((((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) + 72) * 125 + 96) / 192, 0, 100));
         return yf_tenths(v, 50 + ((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) * 200 / 21 + (t->p[PRO_PWB] >= 64 ? 5 : -5)) / 10);
-    case YF_KMIX: return yf_tenths(v, t->p[PRO_WMIX] > 100 ? 0 : t->p[PRO_WMIX]);
+    case YF_KMIX:                                       /* (the original's dial: 5 LFO .. 0 .. 5 NOISE) */
+        x = t->p[PRO_WMIX] > 100 ? 0 : t->p[PRO_WMIX];
+        v[0] = x < 50 ? 'L' : 'N';
+        yf_tenths(v + (x != 50), x < 50 ? 50 - x : x - 50);
+        return x;
     case YF_KKBD: {
         static const char *const KN[3] = {"OFF", "20 %", "FULL"};
         str_cpy(v, KN[yf_trk(t)], 24);
@@ -353,12 +363,12 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
     }
 }
 
-static const yei_psec_t YF_KS_MOD[] = {{"POLY-MOD", 0, 1}, {"LFO", 2, 2}, {"GLIDE", 3, 3}, {"WHEEL-MOD", 4, 4}, {0}},
+static const yei_psec_t YF_KS_MOD[] = {{"POLY-MOD", 0, 1}, {"LFO", 2, 2}, {"WHEEL-MOD", 4, 5}, {"GLIDE", 6, 6}, {0}},
                         YF_KS_FX[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}},
                         YF_KS_OSC[] = {{"OSC A", 0, 1}, {"OSC B", 2, 4}, {"MIXER", 5, 7}, {0}},
                         YF_KS_FLT[] = {{"FILTER", 0, 2}, {"FILTER ENV", 4, 7}, {0}};
 static const char *const YF_DIAL[YEI_NPG][8] = {
-    {"FLT ENV", "OSC B", "FREQ", "TIME", "MIX"},
+    {"FILT ENV", "OSC B", "FREQ", 0, "SOURCE", 0, "TIME", 0},
     {"FREQ", "WIDTH", "FREQ", "FINE", "WIDTH", "OSC A", "OSC B", "NOISE"},
     {"CUTOFF", "RESO", "ENV AMT", 0, "ATTACK", "DECAY", "SUST", "RELEASE"},
     {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
@@ -401,8 +411,8 @@ const yei_panel_t YEI_PFIVE = {
     .seg = 0xE66Bu,   /* #e3cf5c: the preset number, the bars' colour */
     .pg = {
         {"MOD", YF_COL1, {{"ENV", "PM FILT ENV", P_E4, 0, 0}, {"B", "PM OSC B", PRO_PMB, 0, 0},
-                           {"FRQ", "LFO FREQ", P_LRATE, 0, YF_COLLFO}, {"TIM", "GLIDE", P_GLIDE, 0, 0},
-                           {"MIX", "SOURCE MIX", YF_KMIX, 0, 0}, YF_NO, YF_NO, YF_NO}},   /* (JJ, UX: four knobs, the top row) */
+                           {"FRQ", "LFO FREQ", P_LRATE, 0, YF_COLLFO}, YF_NO,
+                           {"MIX", "SOURCE MIX", YF_KMIX, 0, 0}, YF_NO, {"TIM", "GLIDE", P_GLIDE, 0, 0}, YF_NO}},   /* (JJ, UX: four knobs, the top row) */
         {"OSC", YF_COL0, {{"FRQ", "A FREQUENCY", YF_KFA, 0, 0}, {"PW", "A PULSE W", P_ED_FX, 4, 0},
                            {"FRQ", "B FREQUENCY", YF_KFB, 0, 0}, {"FIN", "B FINE", PRO_FINEB, 0, 0},
                            {"PW", "B PULSE W", YF_KPWB, 0, 0}, {"A", "OSC A", PRO_MIXA, 0, YF_COLLFO},

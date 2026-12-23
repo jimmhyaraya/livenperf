@@ -11,7 +11,7 @@ NAMES = ["Brass", "Low Strings", "Muted Clav", "Perc E.Piano", "Flutes", "Harpsi
 IDS = ["P_E0", "P_E1", "P_E2", "P_E3", "P_E4", "P_E5", "P_E6", "P_E7", "P_ATK", "P_DEC", "P_SUS", "P_REL", "P_ED_FLT",
        "P_FM1_ATK", "P_FM1_DEC", "P_FM1_SUS", "P_FM1_REL", "P_FM2_DEC", "P_FM2_SUS", "P_FM2_REL", "P_ED_FX", "P_FM3_DEC",
        "P_FM3_ATK", "P_FM4_REL", "P_FM4_DEC", "P_FM3_REL", "P_FM4_ATK", "P_LWAVE", "P_LRATE", "P_LD_SHP", "P_LD_PIT",
-       "P_LD_FLT", "P_FM4_LEVEL", "P_FM3_SUS", "P_FM4_SUS", "P_VOICE", "P_GLIDE", "P_TRANS", "P_LEVEL"]
+       "P_LD_FLT", "P_FM4_LEVEL", "P_FM3_SUS", "P_FM4_SUS", "P_VOICE", "P_PRIO", "P_DETUNE", "P_GLIDE", "P_TRANS", "P_LEVEL"]
 cl = lambda v, a=0, b=127: int(max(a, min(b, round(v))))
 # The original's time knobs: 3.2 times a mark (its service manual: 24.3K and 0.039 uF; "about 1 s" at 6, "more than
 # 20 s" at 10). Measured on the original's own programs, a note at a time, in two recordings (a rev. 2 and a rev. 3):
@@ -91,7 +91,10 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
              P_FM4_LEVEL=(1 if r["WM>FREQ A"] or r["WM>FREQ B"] else 0) | (2 if r["WM>PW A"] or r["WM>PW B"] else 0)
              | (4 if r["WM>FILT"] else 0),
              P_FM4_SUS=cl(r["WM MIX"] * 10, 0, 100) if r["WM MIX"] else 127,   # SOURCE MIX: this much noise in the wheel's modulation
-             P_VOICE=3 if r["UNISON"] else 0, P_GLIDE=cl(r["GLIDE"] * 8),
+             P_VOICE=3 if r["UNISON"] else 0,
+             # UNISON as the original's (its manual, 2-7 and 2-8): the lowest key plays, every voice tuned the same. Ours
+             # are exactly in tune where its five drifted a little: DETUNE 6 (about 2 cents each side; an estimate)
+             P_PRIO=1, P_DETUNE=6, P_GLIDE=cl(r["GLIDE"] * 8),
              P_TRANS=cl(base - 12, -24, 24), P_LEVEL=lv)
     out.append((n, [v[i] for i in IDS]))
 print("/* SPDX-License-Identifier: GPL-3.0-only */")
