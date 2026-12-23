@@ -892,6 +892,7 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   JE_TAB_RAM (tab_ram.c), FM6_EXP2 in RAM.
 
 core.h, ui.c (2.6): a factory sound's mono field 2 = UNISON (PRESET_VOICE); J-OBX's UNI LEAD.
+- (2.6) tests/run_tests.sh SHARD / SHARDS: a part of the tests (release.yml, release-check: the packages first, the suite in 4 jobs).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.

@@ -28,7 +28,13 @@ OUT=build/host
 mkdir -p "$OUT"
 CC="${CC:-cc} -O1 -Wall -Wno-unused-function"
 fail=0
-run() { echo "== $1"; shift; "$@" || fail=1; }
+# SHARD=i SHARDS=n (LIVEnPERF 2.6, release-check's four jobs): every n-th test from the i-th; all is built, none is left out over the n
+nrun=0
+run() {
+    nrun=$((nrun + 1))
+    if [ -n "$SHARD" ] && [ $((nrun % SHARDS)) -ne "$SHARD" ]; then return 0; fi
+    echo "== $1"; shift; "$@" || fail=1
+}
 # an ASan + UBSan build: if it does not build, the suite fails (was skipped quietly, Auditor M3 2026-12-16)
 san_build() { "$@" && return 0; echo "== the build failed: $*"; fail=1; return 1; }
 
@@ -618,4 +624,4 @@ run "the same without the lock: TSan sees the races (the test is able to)" \
 # runs in 2, alone it sees them; at 5000 it still missed them once under load (suite8): up to 3 runs, one that sees them
 # is enough: the check is that the test can see a race, TSan's scheduling is not deterministic)
 
-[ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED" || { echo "HOST TESTS FAILED"; exit 1; }
+[ $fail -eq 0 ] && echo "ALL HOST TESTS PASSED${SHARD:+ (part $SHARD of $SHARDS, counted from 0; $nrun tests in all)}" || { echo "HOST TESTS FAILED"; exit 1; }
