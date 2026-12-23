@@ -303,6 +303,18 @@ int main(void)
         er /= n;
         sprintf(s, "a track's filter under single steps: %lu/1000 from the exact one, mean square (400 at most)", (unsigned long)(er * 1000.0));
         check(er <= 0.4, s);
+        /* the scale itself: finer under that quiet input, whole steps again with the first loud block, the states
+         * taken along (a level held through the change comes out as it went in) */
+        k = F.up[0];
+        for (i = 0; i < 400u; i++) {
+            uint32_t j;
+            for (j = 0; j < CTL; j++)
+                b[j] = 8000;
+            tflt_run(&F, &c, b, CTL, 0);
+        }
+        sprintf(s, "its scale: finer under the quiet input (%lu), whole steps under a loud one (%lu), 8000 held comes out %ld",
+                (unsigned long)k, (unsigned long)F.up[0], (long)b[CTL - 1u]);
+        check(k == 1u && !F.up[0] && b[CTL - 1u] >= 7996 && b[CTL - 1u] <= 8004, s);
     }
     return fails;
 }
