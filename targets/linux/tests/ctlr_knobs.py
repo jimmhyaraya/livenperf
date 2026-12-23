@@ -100,7 +100,8 @@ def map37():
          ('glo', [(0, '68 7f'), (60, '69 7f'), (120, '69 00'), (180, '68 00')]), ('glo home', tap('HOME')),
          ('moved', [(0, 'K 41'), (100, 'K 41')]), ('edit 2', tap('EDIT')), ('asked', tap('BN')), ('stays', []), ('as saved', [(0, '68 7f'), (60, '4d 7f'), (120, '4d 00'), (180, '68 00')]),
          ('home', tap('HOME')), ('home 2', tap('HOME')), ('show', hold('HOME')), ('show save', tap('SAVE')), ('show edit', tap('EDIT')), ('show pn', tap('PN')), ('show pp', tap('PP')),
-         ('punch', down('FN')), ('punch off', up('FN')), ('drop', down('ENV')), ('drop off', up('ENV')), ('show bank', tap('BN'))]
+         ('punch', down('FN')), ('punch off', up('FN')), ('drop', down('ENV')), ('drop off', up('ENV')), ('show bank', tap('BN')),
+         ('fx held', down('FN')), ('out', hold('HOME')), ('fx off', up('FN')), ('fx', tap('FN'))]
     with tempfile.TemporaryDirectory() as d:
         t, l, at = 2500, [], {}
         for n, s in S:
@@ -135,7 +136,9 @@ def map37():
          (p['show save'] == p['show edit'] == p['show pn'] == p['show pp'], 'SHOW: SAVE, EDIT and the pages do nothing'),
          (p['punch'] != p['show pp'] and p['punch off'] == p['show pp'], 'SHOW: Function is PUNCH while held'),
          (p['drop'] != p['show pp'] and p['drop off'] == p['show pp'], 'SHOW: Metronome is DROP while held'),
-         (w['show bank'] != w['show'], 'SHOW: Track changes the bank')]
+         (w['show bank'] != w['show'], 'SHOW: Track changes the bank'),
+         (name('out') == name('fx off') and name('fx') == 'FX', 'FX pressed in SHOW and let go in rehearsal opens nothing: %s' % [w[n] for n in ('out', 'fx off', 'fx')]),
+         (all(led['home 2'].get(k) == 1 for k in (0x4A, 0x4D, 0x4B, 0x4C, 0x68, 0x69, 0x76)), 'STAGE: no page is open, no button is full: %s' % led['home 2'])]
     return [x for ok, x in c if not ok]
 
 bad = 0

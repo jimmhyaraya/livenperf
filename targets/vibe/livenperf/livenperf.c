@@ -374,6 +374,21 @@ static void v_sx_send(uint32_t n)
 }
 static void v_par_sync(void);
 static uint8_t v_img_say;                          /* (below, v_save_now) */
+static void v_btn_off(void)                        /* (UX, 23-dec) a button pressed in SHOW opens nothing in rehearsal: FX held */
+{                                                  /* through HOME's 3 s was a tap there when let go */
+    static uint8_t show;
+    uint32_t b = web_btn | fm1_remote_btn, l;
+    web_btn_off = lnp_show ? 0 : web_btn_off & b;
+    for (l = LY_FX; show && !lnp_show && l < LY_COUNT; l++)
+        web_btn_off |= b & ly_bit[l];
+    for (l = 0; web_btn_off && l < NB; l++)        /* (held over MIDI: remote_poll waits to see it down, and here it is not) */
+        if ((remote_up >> l & 1u) && (web_btn_off & 1u << panel.btn[l])) {
+            fm1_irq_off();
+            remote_lbl &= ~(1u << l), remote_up &= ~(1u << l);
+            fm1_irq_on();
+        }
+    show = lnp_show != 0;
+}
 static void v_loop(void)
 {
 #if V_UI_FLOW
@@ -383,6 +398,7 @@ static void v_loop(void)
         v_img_say = 0, ui_message("SAVE ERROR");
     v_rel_poll();
     v_sx_flush();                                  /* (what the SDK could not take yet) */
+    v_btn_off();
     if (fm1_ms - web_last_frame >= 15u) {
         web_last_frame = fm1_ms;
         if (!audio_quiet())
@@ -630,6 +646,14 @@ static int vu_event(const vibe_event *e);          /* (Port A, v_user.c) */
  * preset that sounds, the fourth the drums'. Never by GLO > FADERS. CC 96: its seventh, KNOB 3, and on GROOVE, where
  * KNOB 3 is nobody's, the tempo. 1: taken. An SMK-37 sends 86-89 as ever */
 static int v_left_on(void) { return v_trl && lnp_ctlh_on; }
+static uint8_t v_pairs;                            /* it has ARP and SEL, ENV and LFO on one button each (v_fn heard) */
+static const char *v_pair_to(int next)             /* the family after / before this one on that button, or 0 */
+{
+    uint32_t f = cur_page()->fam;
+    if (!v_pairs || !v_left_on())
+        return 0;
+    return next ? (f == FAM_ARP ? "SEL" : f == FAM_ENV ? "LFO" : 0) : f == FAM_SCL ? "ARP" : f == FAM_LFO ? "ENV" : 0;
+}
 static void v_event(const vibe_event *e);
 static int v_left(uint8_t *m)
 {
@@ -1101,6 +1125,7 @@ static int v_fn(const uint8_t *m)
     uint32_t c = m[1];
     if (m[0] != 0xBFu || c < 97u || c > 99u || !lnp_ctlh_on)
         return 0;
+    v_pairs = 1;
     if (v_help && (c == 97u || m[2])) {            /* (the quick start: a button closes it; the help stays) */
         v_help = v_help == 2 ? 0 : v_help;
         return 1;

@@ -371,10 +371,11 @@ EXPORT void web_boot(void)
 }
 
 /* input by printed label: buttons bit b = B_FX .. B_OCTUP, keys bit k = key k (F3 .. G5), encoders by role */
+static uint32_t web_btn_off;                             /* held, but not told (targets/vibe v_btn_off) */
 static uint32_t web_btn;                                 /* the page's buttons (matrix ids); the MIDI remote's join them */
 static void web_btn_merge(void)                          /* (fm1_input.h: a button held over MIDI reads as closed) */
 {
-    uint32_t m = web_btn | fm1_remote_btn, old = fm1_in.buttons;
+    uint32_t m = (web_btn | fm1_remote_btn) & ~web_btn_off, old = fm1_in.buttons;
     edges_btn |= m & ~old;
     if (m & ~old)
         fm1_press_ms = fm1_ms;                           /* (1.0.1: TAP's press, as the input's scan has it) */

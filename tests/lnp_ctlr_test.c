@@ -157,7 +157,7 @@ int main(void)
     rgb[0] = 127, rgb[8 * 3 + 2] = 127;
     text(2, "STAGE"), text(0, "MY VERY LONG BANK"), text(1, "DIGI PIANO"), text(4, "3/9"), frame(4, lvl, 15), frame(2, rgb, 48), frame(6, st, 8);
     dv[0] = 0, run(600);
-    CHECK(HAS(" b3 4d 0c|") && HAS(" b3 69 7f|") && HAS(" b3 73 7f|") && HAS(" b3 73 0c|") && !HAS(" b0 73|") && HAS(" 99 24 05|") && HAS(" 99 28 2d|"));
+    CHECK(HAS(" b3 4d 0c|") && HAS(" b3 69 0c|") && HAS(" b3 73 7f|") && HAS(" b3 73 0c|") && !HAS(" b0 73|") && HAS(" 99 24 05|") && HAS(" 99 28 2d|"));
     CHECK(HAS(" b3 67 0c|"));                             /* (the bank: glows, the firmware is there) */
     CHECK(HAS(" b3 74 0c|") && !HAS(" b3 33 0c|"));      /* (Stop too; STAGE has no pages: their arrows dark) */
     ctlr_lines(&c, l);

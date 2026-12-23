@@ -178,6 +178,8 @@ static inline int ctlr_map_lvl(const ctlr *c, int i, int blink)   /* its light, 
     b = f == CF_ARPSEL ? c->lvl[CB_SEL] : f == CF_ENVLFO ? c->lvl[CB_LFO] : 0;
     a = b > a ? b : a;
     a = a == 4 ? (blink ? 3 : 0) : a;
+    if (f != CF_PLAY && f != CF_REC && !c->st[2] && !strcmp(c->txt[2], "STAGE"))
+        a = 1;                                            /* (full: its page is open; STAGE is none's) */
     return a < 1 ? 1 : a;                                 /* (its label is read by its light: never dark) */
 }
 static inline int ctlr_layer(const ctlr *c, int l)

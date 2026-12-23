@@ -70,11 +70,16 @@ static const char *vp_famkey(void)                 /* the physical key that open
     return f == FAM_ENV ? "K2 ENV" : f == FAM_LFO ? "K3 LFO" : f == FAM_SCL ? "K1 SEL" : f == FAM_ARP ? "K4 ARP" :
            f == FAM_FX ? "K5 FX" : ENGINES[TSEL->eng_req % NENGINES]->name;
 }
+static uint32_t vp_tabx(void)                      /* where the tabs begin: after "< ARP" on SEL's (one button for both) */
+{
+    const char *t = v_pair_to(0);
+    return 10u + (t ? (uint32_t)vg_text_width(t, VG_SMALL) + 22u : 0u);
+}
 static uint32_t vp_tab0(void)                      /* the first tab drawn: the current one fits in 400 px */
 {
     uint32_t f, k, x;
     for (f = 0; f < vp_cur; f++) {
-        for (k = f, x = 10; k <= vp_cur; k++)
+        for (k = f, x = vp_tabx(); k <= vp_cur; k++)
             x += (uint32_t)vg_text_width(vp_title(&PAGES[vp_idx[k]]), VG_BOLD) + 26u;
         if (x <= 406u)
             break;
@@ -110,7 +115,12 @@ static void vp_head(void)
     if (lnp_dirty() && !lnp_show)
         vg_rect(474 - (int)w - 46, 14, 6, 10, VS_RE);
     vg_rect(0, 37, 480, 1, VS_SEP);
-    for (k = vp_tab0(), x = 10; k < vp_n; k++) {   /* the tabs (from the first that lets the current show) */
+    {
+        const char *t = v_pair_to(0);
+        if (t)
+            vg_text("<", 8, 46, VG_SMALL, VS_MID, VG_LEFT), vg_text(t, 20, 46, VG_SMALL, VS_MID, VG_LEFT);
+    }
+    for (k = vp_tab0(), x = vp_tabx(); k < vp_n; k++) {   /* the tabs (from the first that lets the current show) */
         const char *t = vp_title(&PAGES[vp_idx[k]]);
         uint32_t tw = (uint32_t)vg_text_width(t, VG_BOLD) + 20u;
         if (x + tw > 400u)
@@ -120,6 +130,13 @@ static void vp_head(void)
         else
             vg_frame((int)x, 42, (int)tw, 25, 1, VS_SEP), vg_text(t, (int)(x + tw / 2u), 46, VG_BOLD, VS_MID, VG_CENTER);
         x += tw + 6u;
+    }
+    if (k == vp_n && v_pair_to(1)) {               /* and "SEL >" after ARP's last; ">" alone where it does not fit */
+        const char *t = v_pair_to(1);
+        w = (uint32_t)vg_text_width(t, VG_SMALL);
+        if (x + w + 22u <= 430u)
+            vg_text(t, (int)x + 2, 46, VG_SMALL, VS_MID, VG_LEFT), x += w + 8u;
+        vg_text(">", (int)x + 2, 46, VG_SMALL, VS_MID, VG_LEFT);
     }
     (void)e;
     if (v_left_on())                               /* (its pages go by the button again and by PAGE: which one of how many) */
@@ -475,7 +492,7 @@ static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (E
         return;
     }
     if (y >= 40 && y < 68) {
-        for (k = vp_tab0(), tx = 10; k < vp_n; k++) {
+        for (k = vp_tab0(), tx = vp_tabx(); k < vp_n; k++) {
             uint32_t tw = (uint32_t)vg_text_width(vp_title(&PAGES[vp_idx[k]]), VG_BOLD) + 20u;
             if ((uint32_t)x >= tx && (uint32_t)x < tx + tw) {
                 vp_go(k);
