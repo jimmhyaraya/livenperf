@@ -9,7 +9,7 @@ allocation, no library calls), written for a small 32-bit microcontroller at 44.
 | ANALOG | `src/eng_analog.c` | Two band-limited oscillators (saw, square, triangle, sine, PWM; hard sync and a sub oscillator), noise, drive, a trapezoidal state-variable filter (low-, band- or high-pass) |
 | LOFI | `src/eng_lofi.c` | A chip voice: pulse, triangle, saw, shift-register noise and a 32 x 4-bit wave memory (16 tables), bit depth, sample hold, pitch sweep, arpeggio, a stepped volume envelope |
 | TRIO | `src/eng_trio.c` | Three oscillators with ring modulation, hard sync and combined (AND) waves into a 12 dB/oct multimode filter |
-| WHEEL | `src/eng_wheel.c` | A tonewheel-style additive organ: nine drawbar partials, 16 registrations (+ 8 COMBO ones, Yei Edition: from LIVEnPERF, GPL-3.0-only, `src/wt_combo.h`), percussion, key click, drive and a rotary effect |
+| WHEEL | `src/eng_wheel.c` | A tonewheel-style additive organ: nine drawbar partials, 16 registrations (+ 8 COMBO ones, Yei Edition: from LIVEnPERF, GPL-3.0-only, `shared/engines/je_organ_tables.h`), percussion, key click, drive and a rotary effect |
 | NOISE | `src/eng_noise.c` | White / pink / brown noise, random impulses and shift-register noise through a resonant filter, with drift and a bit crusher |
 
 Shared:
@@ -82,5 +82,5 @@ Changes to these files are welcome as pull requests here, under the MIT licence.
 **In the LIVEnPERF Yei Edition** (this vendored copy, 2026-12-18): `src/eng_wheel.c` now also holds GPL-3.0-only code
 (the COMBO registrations, the WT_COMBO tone, the COMBO presets and WHEEL_X, Copyright (C) 2026 Jimmhy Araya), so
 that file is distributed here under GPL-3.0-only (`SPDX-License-Identifier: GPL-3.0-only AND MIT`: its original
-WHEEL code keeps the MIT notice above), and `src/wt_combo.h` is GPL-3.0-only. Every other file in this folder is
+WHEEL code keeps the MIT notice above); the sound itself is `shared/engines/je_organ.c`, under the same terms. Every other file in this folder is
 MIT as published. Provenance: `yei/UPSTREAM-YEI.txt`.

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
-/* Drum voice test (src/drum_voice.c, and the DRUM engine around it: src/eng_drum.c) on the Mac, through
+/* Drum voice test (shared/engines/je_beat.c, and the DRUM engine around it: src/eng_drum.c) on the Mac, through
  * hostsim.c as regress.c.
  *   build/host/drum_test [DEMODIR]          (run_tests.sh: build/drum_demo)
  * 1. targets: every voice (the 12 types: the 8 lanes and their variants) at its designed parameters, one hit:

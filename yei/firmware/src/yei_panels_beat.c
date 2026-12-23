@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
 /* Yei Edition 0.5 (Jim 2026-12-20: "an electronic drum synth, an 808 kind of thing"): J-BEAT's panel (DRUM,
- * eng_drum.c, engine 10: Felucca's 8-lane kit, every hit synthesized, drum_voice.c; no samples, no patterns, no
+ * eng_drum.c, engine 10: Felucca's 8-lane kit, every hit synthesized, je_beat.c; no samples, no patterns, no
  * sequencer), on the panel framework (yei_panel.h). The keys play the General MIDI drum map (the kick on the first C,
  * eng_drum.c drum_keys); the pads strike the drums too.
  *   K1..K8   KIT:   KIT (STD or a classic machine's pieces: 80 10 66 55 77, DEEP TIGHT PERC), TUNE (5.0 as designed, +-12 st),

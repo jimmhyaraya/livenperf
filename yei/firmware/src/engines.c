@@ -79,13 +79,13 @@ static void phys_legacy(int16_t *e) { (void)e; }   /* (old PHYS records: PHYS is
 #else
 #include "eng_phys.c"           /* PHYS: DaisySP physical models (phys_dsp.c, MIT) */
 #endif
-#include "eng_drum.c"           /* DRUM: the 8-lane kit (drum_voice.c) */
+#include "eng_drum.c"           /* DRUM: the 8-lane kit (shared je_beat.c) */
 #if YEI_LEAN
 YEI_GONE(ENG_NOISE);
 #else
 #include "../engines/src/eng_noise.c"
 #endif
-#include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (fm6_core.c, Apache-2.0) */
+#include "eng_fm6.c"            /* FM6: 6-operator FM, msfa ported (shared je_dx7_core.c, Apache-2.0) */
 #include "fm4_convert.c"        /* DIGITAL's tables, and its sounds -> FM6 */
 #if FELUCCA_FM4
 #include "eng_digital.c"        /* DIGITAL: four-operator FM (retired; FELUCCA_FM4=1 builds it) */
@@ -101,8 +101,8 @@ static inline int32_t yei_key16(const track_t *t, const voice_t *v) { return t->
 #include JE_SRC(je_common.h)     /* the engines shared with LIVEnPERF (shared/engines, one copy for both) */
 #include "eng_juno.c"           /* JUNO: the Juno-106 (Jr-106; the KR-106's constants, GPL-3.0) */
 #include "eng_ladder.c"         /* Yei Edition: LADDER (J-MINI), from LIVEnPERF (GPL-3.0-only) */
-#include "eng_polymod.c"        /* Yei Edition: POLYMOD (J-PRO), from LIVEnPERF; uses eng_ladder.c's lad4 */
-#include "eng_dual.c"           /* Yei Edition: DUAL (J-C80); uses eng_ladder.c's ladder_shape */
+#include "eng_polymod.c"        /* Yei Edition: POLYMOD (J-PRO), from LIVEnPERF; its sound: shared je_pro.c */
+#include "eng_dual.c"           /* Yei Edition: DUAL (J-C80); its sound: shared je_c80.c */
 #include "eng_tone.c"           /* Yei Edition 0.4: TONE (J-B3), WHEEL's organ under its own number */
 #include "eng_ju8.c"            /* Yei Edition: JU8 (J-8), the voice of Mini-Ju08 (GPL-3.0-only, Stephane Schmitz) */
 #include "eng_obx.c"            /* Yei Edition: OBX (J-OBX) */
@@ -138,9 +138,9 @@ static const engine_t *const ENGINES[NENGINES] = {
     &ENG_GRAIN,                  /* 8 */
     &ENG_PHYS,                   /* 9 (ENGI_PHYS) */
 #if YEI_LEAN
-    &ENG_DRUM,                   /* 10 (ENGI_DRUM; Yei 0.5: J-BEAT, the electronic drums, synthesized: drum_voice.c) */
+    &ENG_DRUM,                   /* 10 (ENGI_DRUM; Yei 0.5: J-BEAT, the electronic drums, synthesized: je_beat.c) */
     &ENG_NOISE,                  /* 11 */
-    &ENG_FM6,                    /* 12 (ENGI_FM6; Yei: J-DX7, six-operator FM, fm6_core.c) */
+    &ENG_FM6,                    /* 12 (ENGI_FM6; Yei: J-DX7, six-operator FM, je_dx7_core.c) */
 #else
     &ENG_DRUM,                   /* 10 (ENGI_DRUM) */
     &ENG_NOISE,                  /* 11 */
