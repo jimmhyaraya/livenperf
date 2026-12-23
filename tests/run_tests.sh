@@ -214,6 +214,8 @@ run "every page, HOME, REC READY: a knob turned alone changes one value (sloop-p
 $CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/knob_walk_seq" tests/knob_walk_test.c -lm
 run "the same with SLOOP's interface (LNP_SEQ_UI=1): REC READY, the count-in, a free take" "$OUT/knob_walk_seq" "$OUT"
 
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_beat_test" tests/shared_beat_test.c -lm
+run "LIVEnPERF 2.6: J-BEAT, the shared drums: the J Edition's samples; 808 and VINTAGE play them (TUNE, DECAY, LEVEL, choke, re-strike, user kits)" "$OUT/shared_beat_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/drumkit_test" tests/drumkit_test.c -lm
 run "synthesised drum kits: every kit x sound bounded, audible, finite, levels, cost" "$OUT/drumkit_test" "$OUT/drum-kits.wav" "$OUT/drum-kits.txt"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/userkit_test" tests/userkit_test.c -lm

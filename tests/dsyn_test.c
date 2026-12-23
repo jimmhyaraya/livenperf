@@ -152,11 +152,11 @@ int main(void)
         TDRUM->p[P_E0] = (int16_t)(DRUM_SYN + 2u);
         drum_on(38, 100);
         for (i = 0; i < NDRUM; i++)
-            act += drums.v[i].active && drums.synth[i] && drums.ds[i].d == &dsu.k[2].s[1] && drums.kit[i] == DRUM_SYN + 2u;
+            act += drums.v[i].active && drums.synth[i] && drums.sv[i].ds.d == &dsu.k[2].s[1] && drums.kit[i] == DRUM_SYN + 2u;
         TDRUM->p[P_E0] = (int16_t)(DRUM_SAMPLED + 5u);
         drum_on(38, 100);
         for (i = 0; i < NDRUM; i++)
-            act += drums.v[i].active && drums.synth[i] && drums.ds[i].d == &DS_KITS[5].s[1];
+            act += drums.v[i].active && drums.synth[i] && drums.sv[i].ds.d == &DS_KITS[5].s[1];
         check(act == 2u, "KIT = SYN3 plays its own sounds (RAM); the factory kits theirs");
     }
     /* the editor's commands */

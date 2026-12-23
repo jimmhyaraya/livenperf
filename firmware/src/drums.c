@@ -17,6 +17,7 @@
 #define DRUM_VOICE_GR(k, g) (g)
 #endif
 #include "drum_synth.c"       /* synthesised kits (DS_KITS) */
+#include "drum_beat.c"        /* LIVEnPERF 2.6: 808's and VINTAGE's drums, the J Edition's (J-BEAT) */
 /* P_E0 was unused on the drum track: it holds the kit. 0..4: the GM sample kit and its four
  * treatments (as before: old projects keep their kit), 5..: the synthesised kits, then (2.4) USR1..USR4:
  * a user sample slot as a kit (the web editor's DRUM KIT: a sound per lane, zone lo..hi = the lane's note),
@@ -81,8 +82,8 @@ static struct {
     uint8_t kit[NDRUM];
     int32_t filter[NDRUM], env[NDRUM], denv[NDRUM];   /* denv (2.7): the DECAY's fade, Q15 */
     uint16_t dk[NDRUM];          /* (2.7) its factor a sample (DECAY_K), 0: none */
-    uint8_t synth[NDRUM];        /* the voice plays a synthesised kit (ds[]) */
-    dsv_t ds[NDRUM];
+    uint8_t synth[NDRUM];        /* the voice plays a synthesised kit: 1 .ds, 2 (LIVEnPERF 2.6) J-BEAT's, .bt */
+    union { dsv_t ds; dbv_t bt; } sv[NDRUM];
     volatile uint16_t hits;      /* bit per lane hit since the UI last looked (pads, key LEDs) */
     volatile uint8_t kick;       /* a kick was hit (fx.c DUCK) */
     int32_t a0, a1;              /* the drum track's mute / solo attenuation over this block (fx.c), Q15, 0 = heard */
@@ -283,20 +284,32 @@ static voice_t *drum_pick(uint32_t note)
 }
 /* a synthesised voice: note on the 16 sounds snd (a factory kit, SYN1..4), the oldest voice stolen */
 static void __attribute__((noinline)) drum_synth_on(uint32_t note, uint32_t vel, uint32_t kit, const dsnd_t *snd, uint32_t crush,
-                                                    int tweak, const uint8_t *ud)   /* (LIVEnPERF 2.5) ud: a user kit's
-                                                    * drum (lnp_ukt.h: its TUNE and DECAY under the bank's, its LEVEL) */
+                                                    int tweak, const uint8_t *ud, uint32_t from)   /* (LIVEnPERF 2.5) ud: a
+                                                    * user kit's drum (lnp_ukt.h: its TUNE and DECAY under the bank's, its
+                                                    * LEVEL); (2.6) from: snd's place in DS_KITS, DS_NKITS none (SYN) */
 {
+    int32_t semi;
+    const dbt_lane_t *bl = dbt_of(from, ds_lane(note, &semi));
+    int on = 0;
     int32_t tu = 0, de = 0;
     voice_t *v = &drums.v[0];
     uint32_t i;
     if (note == 42u || note == 44u)                 /* hi-hat choke */
         for (i = 0; i < NDRUM; i++)
             if (drums.v[i].active && drums.v[i].note == 46u) {
+                if (drums.synth[i] == 2u) {
+                    dv_choke(&drums.sv[i].bt.b.v);     /* (J-BEAT's own: 1.5 ms) */
+                    continue;
+                }
                 drums.v[i].active = 0;
                 drums.tail += drums.v[i].s[7];
             }
     v = drum_pick(note);
-    if (v->active)
+    if (bl)                                         /* (2.6) J-BEAT's drums: one voice a sound, a hit starts it over */
+        for (i = 0; i < NDRUM; i++)
+            if (drums.v[i].active && drums.synth[i] == 2u && drums.v[i].note == note)
+                v = &drums.v[i], on = 1;
+    if (v->active && !on)
         drums.tail += v->s[7];
     i = (uint32_t)(v - drums.v);
     v->note = (uint8_t)note;
@@ -304,7 +317,7 @@ static void __attribute__((noinline)) drum_synth_on(uint32_t note, uint32_t vel,
     v->active = 1;
     v->s[7] = 0;
     v->age = ++drums.age;
-    drums.synth[i] = 1;
+    drums.synth[i] = bl ? 2 : 1;
     drums.kit[i] = (uint8_t)kit;
     {
         uint32_t ln = lane_of_note(note);
@@ -315,9 +328,15 @@ static void __attribute__((noinline)) drum_synth_on(uint32_t note, uint32_t vel,
             tu = clamp(tu + (int32_t)((ud[1] & 15u) ^ 8u) - 8, DRUM_TUNE_MIN, DRUM_TUNE_MAX);
             de = clamp(de + (int32_t)(((ud[1] >> 4) & 7u) ^ 4u) - 4, DRUM_DEC_MIN, DRUM_DEC_MAX);
         }
-        ds_on(&drums.ds[i], snd, crush, note, vel, tu * 16, (uint32_t)(de + 4));
+        if (bl) {
+            dbt_on(&drums.sv[i].bt, bl, on, semi, vel, tu * 16, (uint32_t)(de + 4));
+            if (ud && ud[2])
+                drums.sv[i].bt.lg = ds_lg((int32_t)bl->level + 4 * clamp((int8_t)ud[2], -12, 6));
+            return;
+        }
+        ds_on(&drums.sv[i].ds, snd, crush, note, vel, tu * 16, (uint32_t)(de + 4));
         if (ud && ud[2])
-            drums.ds[i].lg = ds_lg((int32_t)drums.ds[i].d->level + 4 * clamp((int8_t)ud[2], -12, 6));
+            drums.sv[i].ds.lg = ds_lg((int32_t)drums.sv[i].ds.d->level + 4 * clamp((int8_t)ud[2], -12, 6));
     }
 }
 /* the editor's audition (editor_dsyn.c DSYN_PLAY): queued, played by the audio ISR (drum_audition_poll) */
@@ -330,7 +349,7 @@ static void drum_audition_poll(void)
     dsu_aud_vel = 0;
     {
         const dsu_kit_t *u = dsu_kit(dsu_aud_k);
-        drum_synth_on(DS_LANE_NOTE[dsu_aud_lane % DS_LANES], vel, DRUM_SYN + dsu_aud_k % DSU_N, u->s, u->crush, 0, 0);   /* (as designed) */
+        drum_synth_on(DS_LANE_NOTE[dsu_aud_lane % DS_LANES], vel, DRUM_SYN + dsu_aud_k % DSU_N, u->s, u->crush, 0, 0, DS_NKITS);   /* (as designed) */
     }
 }
 
@@ -346,13 +365,14 @@ static void drum_on(uint32_t note, uint32_t vel)
     if (kit >= DRUM_UKT) {                          /* LIVEnPERF 2.5, K1..K16: each drum the FROM kit's, all its notes; none
                                                      * there: the 808 */
         const uint8_t *u = lnp_ukt_at(kit - DRUM_UKT), *d = u ? u + LNP_UKT_DR + 3u * lane_of_note(note) : 0;
-        const dkit_t *f = &DS_KITS[d ? d[0] % LNP_UKT_FROM : 0u];
-        drum_synth_on(note, vel, kit, f->s, f->crush, 1, d);
+        uint32_t from = d ? d[0] % LNP_UKT_FROM : 0u;
+        const dkit_t *f = &DS_KITS[from];
+        drum_synth_on(note, vel, kit, f->s, f->crush, 1, d, from);
         return;
     }
     if (kit >= DRUM_SYN) {                          /* SYN1..SYN4: your synthesised kit */
         const dsu_kit_t *u = dsu_kit(kit - DRUM_SYN);
-        drum_synth_on(note, vel, kit, u->s, u->crush, 1, 0);
+        drum_synth_on(note, vel, kit, u->s, u->crush, 1, 0, DS_NKITS);
         return;
     }
     if (kit >= DRUM_USR) {                          /* a user kit: the lane's sound, as its note (the hat choke) */
@@ -369,7 +389,7 @@ static void drum_on(uint32_t note, uint32_t vel)
         if (zid < 0)
             return;                                 /* (an empty slot, or no sound on this lane) */
     } else if (kit >= DRUM_SAMPLED) {               /* synthesised kit */
-        drum_synth_on(note, vel, kit, DS_KITS[kit - DRUM_SAMPLED].s, DS_KITS[kit - DRUM_SAMPLED].crush, 1, 0);
+        drum_synth_on(note, vel, kit, DS_KITS[kit - DRUM_SAMPLED].s, DS_KITS[kit - DRUM_SAMPLED].crush, 1, 0, kit - DRUM_SAMPLED);
         return;
     }
     if (zid < 0)                                    /* (LIVEnPERF 1.1: no GM sample kit, drum_kit) */
@@ -494,7 +514,7 @@ static inline void drums_mix(int32_t *ml, int32_t *mr, int32_t *rev, int32_t *dl
         uint32_t m = n < CTL ? n : CTL;             /* (the mix runs in blocks of CTL) */
         if (!v->active || !drums.synth[k])
             continue;
-        if (!ds_render(&drums.ds[k], ds_buf, m))
+        if (!(drums.synth[k] == 2u ? dbt_render(&drums.sv[k].bt, ds_buf, m) : ds_render(&drums.sv[k].ds, ds_buf, m)))
             v->active = 0;
         for (i = 0; i < m; i++) {
             int32_t s = mulq15(ds_buf[i], dr_q[DRQ_LA][i]);
