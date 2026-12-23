@@ -17,7 +17,7 @@ await test("the words: the same ones in both languages", () => assert.deepEqual(
 await test("a 2.4: no reply, null", async () => assert.equal(await langInfo(unit({}).rq), null));
 await test("sent, read back, replaced, removed", async () => {
   const u = unit(); assert.equal((await langInfo(u.rq)).state, 0);
-  for (const x of index) { const b = file(x.file), p = []; const d = await langSend(u.rq, b, (v) => p.push(v)); assert.deepEqual([d.state, d.chosen, d.code, d.len, d.madeFor], [1, true, x.code, b.length, d.texts]); assert.deepEqual(u.m.lang.file, b); assert.equal(p.at(-1), 1); }
+  for (const x of index) { const b = file(x.file), p = []; u.m.lang.texts = parseInt(x.texts, 16); const d = await langSend(u.rq, b, (v) => p.push(v)); assert.deepEqual([d.state, d.chosen, d.code, d.len, d.madeFor], [1, true, x.code, b.length, d.texts]); assert.deepEqual(u.m.lang.file, b); assert.equal(p.at(-1), 1); }
   await langErase(u.rq); assert.equal((await langInfo(u.rq)).state, 0);
 });
 await test("playing or in SHOW: refused, the one there stays", async () => {

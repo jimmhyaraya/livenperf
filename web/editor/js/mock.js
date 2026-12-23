@@ -109,7 +109,7 @@ function check5(c) {
 }
 const printable = (b, o, n) => { let i = 0; for (; i < n && b[o + i]; i++) if (b[o + i] < 32 || b[o + i] > 126) return false; for (; i < n; i++) if (b[o + i]) return false; return true; };
 // the firmware's structural checks (rc 2), contract 7a
-export function validObject(id, d, s3 = false) {
+export function validObject(id, d, s3 = false, kindX = false) {
   const v = new DataView(d.buffer, d.byteOffset, d.byteLength);
   if (id === 97) return decodeVel(d) ? null : "VELO";          // (2.0: marked, n, the sum, the ranges)
   if (id === 51) {                             // (0.9) the pattern bank, as lnp_bk_pats_ok checks it
@@ -203,7 +203,9 @@ export function validObject(id, d, s3 = false) {
   if ((id === 6 || id === 7) && d.length && (d.length !== 3080 || v.getUint32(0, true) !== 0x31425055 || v.getUint16(4, true) !== 192 || v.getUint16(6, true) !== 16)) return "user bank";   // (editor.c: up_bank_t)
   if (s3 && id >= 52 && id < (s3 >= 4 ? 69 : 64)) {           // (1.4: "UPB3" + 42 records of 90 B)
     if (d.length !== UP3.BANK || v.getUint32(0, true) !== UP3.MAGIC) return "user bank";
-    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 2] >= NENGF || d[o + 3] !== PCOUNT || !d[o + 4] || d[o + 16] > 8)) return "user record"; }
+    // (lnp_bk_gone_user, before the check: an engine this firmware has not is made PHYS with the factory's values, and said on the screen only)
+    for (let k = 0; !kindX && k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] === 0xA5 && d[o + 1] === 3 && d[o + 2] >= NENGF) { d[o + 2] = 10; d[o + 3] = PCOUNT; d[o + 16] &= 0x7F; if (d[o + 16] > 8) d[o + 16] = 0; d.fill(0, o + 17, o + UP3.RSIZE); } }
+    for (let k = 0; k < UP3.NSLOT; k++) { const o = 4 + k * UP3.RSIZE; if (d[o] && (d[o] !== 0xA5 || d[o + 1] !== 3 || d[o + 3] !== PCOUNT || !d[o + 4] || (d[o + 16] & (kindX ? 127 : 255)) > 8)) return "user record"; }
     return null;
   }
   if (id >= 52 && id < 62) {                                   // (1.0 lnp_bk.c: 24 records of 160 B, each empty or whole)
@@ -412,7 +414,7 @@ export function makeMockDevice(opts = {}) {
           if (dev.show) { ok(6); return; }
           dev.put = null;
           if (p.pos !== p.len || crc32(p.buf) !== p.crc) { ok(2); return; }
-          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > dev.set54 ? "rmt[54]" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
+          const why = opts.u2 && (id === 6 || id === 7 || (id >= 2 && id <= 5)) ? "1.0: SLOOP's" : validObject(id, p.buf, opts.s3, opts.kindX) || (opts.panel5 && id === 1 && p.buf.length >= 20 && p.buf[16] === 0x36 && p.buf[17] === 0x4E ? "1.4.1 FM-1: panel PAN6" : null) || (id === LNP.OBJ_SETLIST && p.buf[3826] > dev.set54 ? "rmt[54]" : null);   // (Core 1.4.2: settings_restore of a 1.4.1 FM-1 wants PAN5)
           if (why) { dev.lastRefusal = why; ok(2); return; }
           let buf = p.buf;
           // (contract v2: the 2.0 unit converts nothing at power-on; a v4 bank sent stays v4, a song becomes v5 when saved on the unit)

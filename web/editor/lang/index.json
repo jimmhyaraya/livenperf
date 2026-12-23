@@ -1,4 +1,10 @@
 [
+ {"file": "es-251.lnplang", "code": "es", "name": "Español", "texts": "B0E1C27A", "checked": true},
+ {"file": "pt-251.lnplang", "code": "pt", "name": "Português", "texts": "B0E1C27A", "checked": false},
+ {"file": "it-251.lnplang", "code": "it", "name": "Italiano", "texts": "B0E1C27A", "checked": false},
+ {"file": "fr-251.lnplang", "code": "fr", "name": "Français", "texts": "B0E1C27A", "checked": false},
+ {"file": "de-251.lnplang", "code": "de", "name": "Deutsch", "texts": "B0E1C27A", "checked": false},
+ {"file": "ru-251.lnplang", "code": "ru", "name": "Русский", "texts": "B0E1C27A", "checked": false},
  {"file": "es.lnplang", "code": "es", "name": "Español", "texts": "B25E848C", "checked": true},
  {"file": "pt.lnplang", "code": "pt", "name": "Português", "texts": "B25E848C", "checked": false},
  {"file": "it.lnplang", "code": "it", "name": "Italiano", "texts": "B25E848C", "checked": false},
