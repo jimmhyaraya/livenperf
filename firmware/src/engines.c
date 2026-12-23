@@ -265,6 +265,9 @@ static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
     uint32_t i;
     for (i = 0; i < NPX; i++)
         v[P_X0 + i] = (int16_t)(en->xpre && pi < en->npresets ? en->xpre[pi][i] : en->xedit ? en->xedit[i].def : 0);
+    for (i = 0; !en->xpre && pi < en->npresets && i < 8u; i += 2u)   /* (few of them: among the preset's own pairs, XP) */
+        if (en->presets[pi].x[i] > (int32_t)P_X0)
+            v[en->presets[pi].x[i] - 1] = en->presets[pi].x[i + 1u];
 }
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {
