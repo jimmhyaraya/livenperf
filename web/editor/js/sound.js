@@ -44,7 +44,7 @@ export const COMMON26 = {
   "J-106": { 12: { label: "DELAY" } }, "J-OBX": { 7: null }, "J-B3": NONE, "J-FISA": NONE };
 export const asEngine = (name, id, q) => {
   const t = COMMON26[name];
-  return !t || !q || t[id] === undefined ? q : t[id] ? { ...q, ...t[id] } : { ...q, min: 0, max: 0 };
+  return !t || !q || t[id] === undefined ? q : t[id] ? { ...q, ...t[id] } : { ...q, min: 0, max: 0, none: true };
 };
 export function parseDesc(a) {
   if (!a || a.length < 3) return null;

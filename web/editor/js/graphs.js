@@ -73,6 +73,7 @@ export const as25 = (name, p, data = {}) => {
 // what the pictures need of an engine's own values (2.6, ids 72..95): pw (of a cycle, past the half), J-MINI's oscillator 3, J-CZ1's line 2
 export const ownOf = (name, p) => (!p || p.length <= 72 ? {}
   : name === "J-MINI" ? { pw: (-0.357 * p[73]) / 63, w3: p[72] & 3, iv3: [-12, 0, 7, 12][(p[72] >> 2) & 3] }
+  : name === "J-DX7" ? { off: p[84] & 63 }                                       // (its operators off, a bit each)
   : name === "J-PRO" ? { pw: (0.49 * p[72]) / 63 }
   : name === "J-CZ1" ? { l2: { wave: p[72], semi: p[73], level: p[74] / 127, level1: p[86] / 127 } } : {});
 const clampB = (v) => Math.max(-64, Math.min(63, v));
@@ -108,7 +109,7 @@ const fnOf = (eng, kind) => {
 
 // the picture of one panel, or null
 export function picture(kind, engine, p0, opts = {}) {
-  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, law: opts.law || null, vals: opts.vals || {}, name: n, data: opts.data || {} };
+  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, law: opts.law || null, vals: opts.vals || {}, name: n, data: { ...opts.data, ...(opts.vals && opts.vals.off ? { off: opts.vals.off } : {}) } };
   try {
     const e = Array.from({ length: 8 }, (_, i) => p[PE0 + i] | 0), m = modsOf(p);
     if (ctx.vals.pw) for (const x of [m.rest, m.peak]) x.shape += Math.round(ctx.vals.pw * 131072);   // (131072: a whole cycle, pwOf)

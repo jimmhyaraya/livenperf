@@ -107,6 +107,7 @@ ok(engineOf(0) === "ANALOG" && engineOf("analog") === "ANALOG" && engineOf(1) ==
   const q = { id: 7, min: -64, max: 63, label: "SHP" }, gone = (e, id) => { const x = asEngine(e, id, q); return x.max <= x.min; };
   ok(gone("J-CZ1", 7) && gone("J-8", 7) && gone("J-OBX", 7) && gone("J-DX7", 59) && [5, 7, 14, 15].every((i) => gone("J-B3", i) && gone("J-FISA", i)), "2.6: a place an engine has no use for is not shown");
   ok(asEngine("J-MINI", 7, q) === q && asEngine("J-8", 15, q).names.length === 3 && asEngine("J-DX7", 2, q).mid === 64 && asEngine("J-CZ1", 5, q).label === "DCW", "2.6: the others as the engine says them");
+  { const v = base(), g = (off) => picture("alg", "FM6", v, { vals: { off } }).boxes.map((b) => b.ghost); v[PE0 + 7] = 1; ok(!g(0)[1] && g(2)[1] && !g(2)[0], "J-DX7: an operator turned off is faint in ALGORITHM"); }
   ok(voiceName(1) === "F2 GLASS BELL" && voiceName(8, { fm6Bank: [null] }) === "B1 EMPTY", "J-DX7: PATCH by its voice's name");
 }
 {                                                                             // (QW-26-5) the oscillator 3 and the line 2 that 2.6 has of their own

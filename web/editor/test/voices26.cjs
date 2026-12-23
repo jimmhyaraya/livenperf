@@ -10,6 +10,6 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
   const f = { format: "livenperf-sound", version: 1, from: { firmware: "2.6", board: 0, pcount: 72, pe0: 64 }, sounds: [{ name: "ELEVEN", kind: 1, engine: "J-DX7", np: 72, p: v, x: new Array(24).fill(0) }] };
   const put = async () => { said.length = 0; await p.locator("#sb input[type=file]").first().setInputFiles({ name: "a.lnpsound", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(f)) }); await p.waitForTimeout(2500); return p.textContent("#msg"); };
   const m1 = await put(); assert.ok(said.some((x) => /F11/.test(x) && /B1-B27/.test(x)), said.join("|")); assert.match(m1, /B20/);
-  slot = ""; const m2 = await put(); assert.match(m2, /F11/);
+  slot = ""; const m2 = await put(); assert.match(m2, /F11/); assert.match(m2, /F1 instead/);
   console.log("voices26: OK"); await b.close();
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1,52 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=a7ed3451";
-import { Store } from "./store.js?v=a7ed3451";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=a7ed3451";
+import { STR } from "./i18n.js?v=860a7ef2";
+import { Store } from "./store.js?v=860a7ef2";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=860a7ef2";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=a7ed3451";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=a7ed3451";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=a7ed3451";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=a7ed3451";
-import * as PT from "./transport.js?v=a7ed3451";
-import { playPanel } from "./play.js?v=a7ed3451";
-import { J106_LAW } from "./gr-j106.js?v=a7ed3451";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=860a7ef2";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=860a7ef2";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=860a7ef2";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=860a7ef2";
+import * as PT from "./transport.js?v=860a7ef2";
+import { playPanel } from "./play.js?v=860a7ef2";
+import { J106_LAW } from "./gr-j106.js?v=860a7ef2";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=a7ed3451";
-import * as BK from "./backup.js?v=a7ed3451";
-import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=a7ed3451";
-import { USER_KINDS } from "./soundfile.js?v=a7ed3451";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED, is26u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=a7ed3451";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=a7ed3451";
-import * as EX from "./examples.js?v=a7ed3451";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=a7ed3451";
-import { FM6 } from "./fm6.js?v=a7ed3451";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=a7ed3451";
+import * as PG from "./patgrid.js?v=860a7ef2";
+import * as BK from "./backup.js?v=860a7ef2";
+import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=860a7ef2";
+import { USER_KINDS } from "./soundfile.js?v=860a7ef2";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED, is26u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=860a7ef2";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=860a7ef2";
+import * as EX from "./examples.js?v=860a7ef2";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=860a7ef2";
+import { FM6 } from "./fm6.js?v=860a7ef2";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=860a7ef2";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=a7ed3451";
-import * as VZ from "./viz.js?v=a7ed3451";
-import { libWrap } from "./libpanel.js?v=a7ed3451";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=a7ed3451";
-import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=a7ed3451";
-import { Community, NOTES_MAX } from "./community.js?v=a7ed3451";
-import { COMMUNITY } from "./community-config.js?v=a7ed3451";
-import * as GL from "./glo.js?v=a7ed3451";
-import { helpIcon, helpClose } from "./help.js?v=a7ed3451";
-import { DEV_STR } from "./i18n-device.js?v=a7ed3451";
+import { SoundEditor, groupsFor } from "./sound.js?v=860a7ef2";
+import * as VZ from "./viz.js?v=860a7ef2";
+import { libWrap } from "./libpanel.js?v=860a7ef2";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=860a7ef2";
+import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=860a7ef2";
+import { Community, NOTES_MAX } from "./community.js?v=860a7ef2";
+import { COMMUNITY } from "./community-config.js?v=860a7ef2";
+import * as GL from "./glo.js?v=860a7ef2";
+import { helpIcon, helpClose } from "./help.js?v=860a7ef2";
+import { DEV_STR } from "./i18n-device.js?v=860a7ef2";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=a7ed3451";
+import { PED_STR } from "./i18n-pedals.js?v=860a7ef2";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=a7ed3451";
+import { SETLIB_STR } from "./i18n-setlib.js?v=860a7ef2";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=a7ed3451";
-import { ENG26_STR } from "./i18n-eng26.js?v=a7ed3451";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=a7ed3451";
+import { SND_STR } from "./i18n-sounds.js?v=860a7ef2";
+import { ENG26_STR } from "./i18n-eng26.js?v=860a7ef2";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=860a7ef2";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k], ENG26_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
-import { KIT_STR } from "./i18n-kits.js?v=a7ed3451";
-import { kitsPage } from "./kitspage.js?v=a7ed3451";
-import { LANG_STR } from "./i18n-lang.js?v=a7ed3451";
-import { langCard } from "./langcard.js?v=a7ed3451";
+import { KIT_STR } from "./i18n-kits.js?v=860a7ef2";
+import { kitsPage } from "./kitspage.js?v=860a7ef2";
+import { LANG_STR } from "./i18n-lang.js?v=860a7ef2";
+import { langCard } from "./langcard.js?v=860a7ef2";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
 export const EDITOR_VERSION = "0.38.0";
@@ -163,19 +163,22 @@ const PW = {
 PW.en.unshift([/\(a preset or a USER sound\)/g, "(a factory preset or a USER preset)"], [/\bsound presets\b/g, "presets"]);   // (2.1: "a sound (a preset or a USER sound)", "your sound presets")
 PW.es.unshift([/\bSOUNDS\b/g, "PRESETS"], [/\bLibrary > USER sounds\b/g, "Biblioteca > presets USER"], [/\(un preset o un sonido USER\)/g, "(un preset de fábrica o un preset USER)"], [/\bpresets de sonido\b/g, "presets"]);
 for (const l of ["en", "es"]) PW[l].unshift([/\bSOUND-/g, "PRST-"], [/\bSOUND\+(?!\w)/g, "PRST+"]), PW[l].push([/\bSND-/g, "PRST-"], [/\bSND\+/g, "PRST+"]);
+// (QW-26-6) where "sound" is not the thing with a name but a verb, or how something sounds: left as it is (odd pieces of a split by these)
+const KEEP = { en: /(\{[^}]*\}|\b(?:will|may|not|note|voices|reeds) sounds?\b|\bwhat sounds\b|\bdrum sounds\b(?! cannot)|\bset sounds natural\b|\bsound effects\b)/, es: /(\{[^}]*\}|\bsonidos de batería\b(?! no)|\befectos de sonido\b)/ };
+const TONE = /^help\.sed\.(p|pg|gt|sg|id|m|at|kit)\b/;     // (the help of the engines, pages, pictures: how it sounds)
 function presetWords(s) {
   if (!is21()) return s;
   if (Array.isArray(s)) return s.map(presetWords);
   if (s && typeof s === "object") return Object.fromEntries(Object.entries(s).map(([k, v]) => [k, presetWords(v)]));   // (pedHelp: {action: text})
   if (typeof s !== "string") return s;
-  s = s.split(/(\{[^}]*\})/).map((x) => { if (x[0] === "{") return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
+  s = s.split(KEEP[lang] || KEEP.en).map((x, i) => { if (i & 1) return x; for (const [a, b] of PW[lang] || PW.en) x = x.replace(a, b); return x; }).join("");
   if (lang === "es" && is22()) for (const [a, b] of AGREE_ES) s = s.replaceAll(a, b);
   return s;
 }
-function bankWords(s) {
-  if (names !== "banks" && !is21()) return presetWords(s);
+function bankWords(s, tone = false) {
+  if (names !== "banks" && !is21()) return tone ? s : presetWords(s);
   if (names !== "banks" || is21()) s = bankWords1(s);
-  return presetWords(s);
+  return tone ? s : presetWords(s);
 }
 // (es: "canción" is feminine, "banco" masculine: what agrees with it follows, "una canción nueva" -> "un banco nuevo")
 const FEM2MASC = { una: "un", unas: "unos", la: "el", las: "los", esta: "este", estas: "estos", otra: "otro", otras: "otros", toda: "todo", todas: "todos", mismas: "mismos", misma: "mismo", nuevas: "nuevos", nueva: "nuevo", ninguna: "ningún" };
@@ -204,7 +207,7 @@ function sy(t) { return String(t).split(/([●▶◉→–])/).filter((x) => x !
 // (2.6) the texts that name an engine: by the name the unit has for it now
 const ENG_RE = new RegExp("\\b(" + Object.keys(ALIAS).join("|") + ")\\b", "g");
 const engWords = (s) => (Array.isArray(s) ? s.map(engWords) : typeof s === "string" ? s.replace(ENG_RE, (n) => ALIAS[n]) : s);
-const T = (k, vars) => { const k20 = k + "$20"; if (is20() && (STR[lang][k20] ?? STR.en[k20]) != null) k = k20; let s = unitWords((is22() && (ORDER_STR[lang] || ORDER_STR.en)[k]) || (STR[lang][k] ?? STR.en[k] ?? k)); if (!/^(names|tipNames)/.test(k)) s = bankWords(s); if (relOf() >= 26) s = engWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
+const T = (k, vars) => { const k20 = k + "$20"; if (is20() && (STR[lang][k20] ?? STR.en[k20]) != null) k = k20; let s = unitWords((is22() && (ORDER_STR[lang] || ORDER_STR.en)[k]) || (STR[lang][k] ?? STR.en[k] ?? k)); if (!/^(names|tipNames)/.test(k)) s = bankWords(s, TONE.test(k)); if (relOf() >= 26) s = engWords(s); if (vars && typeof s === "string") for (const [a, b] of Object.entries(vars)) s = s.split(`{${a}}`).join(b); return s; };
 // (help, js/help.js) hp(el, "snd.edit"): the text "help.snd.edit" on any control (hover, focus; {corner: true}: a "?" in a value cell); hq: a "?" button
 const hp = (el, id, o) => hOn(el, id, { T, ...o });
 const hq = (id, name, side) => hIcon(id, { h, T, name, side });
@@ -1892,7 +1895,7 @@ function soundEditor(s) {
           h("input", { type: "range", min: -64, max: 63, value: a.amt, oninput: (e) => { e.target.previousSibling.lastChild.textContent = e.target.value; put({ amt: +e.target.value }); } })), "sed.at.amt")];
     }
     const q = sed.desc[id];
-    if (!q || !q.label || q.max <= q.min) return null;
+    if (!q || !q.label || q.max <= q.min) return q && q.none ? h("span", { class: "vcnone", "aria-hidden": "true" }) : null;   // (its place on the unit's page stays, empty)
     if (eName === "J-DX7" && id >= OWN.ID0) {              // (OP and ON/OFF are the unit's window on OFF, a bit an operator: here the six at once)
       if (id !== OWN.ID0 + 12) return null;
       return [cellHelp(h("div", { class: "vc opsw", role: "group", "aria-label": T("opsOn") }, h("span", { class: "vclab" }, T("opsOn")), h("span", { class: "opbs" }, range6.map((k) => {
@@ -2537,8 +2540,9 @@ function ownVoices(r) {
   if (st.info.nengines < 30) for (const d of r.sounds) {
     const id = d.np - 1, v = d.p[id];
     if (d.kind !== 1 || d.engine !== fm || v < 35 || v > 42) continue;
-    const n = v - 26;                                      // (F9..F16; value: what makes relink give Bk's)
-    d.p[id] = 0; d.attach.push({ type: "fm6", from: "F" + n, id, value: FM6_B0 - 1 + n, data: b64(Uint8Array.from(FM6.pack(FM6.factory(v)))) });
+    const n = v - 26;                                      // (skip: what the notice says if it is left out)
+                                                           // (F9..F16; value: what makes relink give Bk's)
+    d.p[id] = 0; d.attach.push({ type: "fm6", from: "F" + n, id, value: FM6_B0 - 1 + n, skip: "attachToF1", data: b64(Uint8Array.from(FM6.pack(FM6.factory(v)))) });
   }
   return r;
 }
@@ -2565,9 +2569,9 @@ async function placeAttachments(sounds, notes) {
     const free = slots.find((x) => !x.name), what = isS ? slotInfo(data).name : FM6.name(FM6.unpack(data));
     const ans = prompt(T(isS ? "attachSampleQ" : "attachFm6Q", { name: what, from: a.from, list: slots.map(label).join("\n") }), String(((free || slots[0]).k) + 1));
     const k = ans == null ? -1 : (+String(ans).replace(/\D/g, "") || 0) - 1;
-    if (!slots[k]) { notes.push(T("attachSkipped", { from: a.from })); continue; }
+    if (!slots[k]) { notes.push(T(a.skip || "attachSkipped", { from: a.from })); continue; }
     if (isS && data.length > slotLen(k, st.info.board)) { notes.push(T("attachTooBig", { name: what, to: "USR" + (k + 1) })); continue; }
-    if (slots[k].name && !confirm(T("attachReplace", { slot: label(slots[k]), name: what }))) { notes.push(T("attachSkipped", { from: a.from })); continue; }
+    if (slots[k].name && !confirm(T("attachReplace", { slot: label(slots[k]), name: what }))) { notes.push(T(a.skip || "attachSkipped", { from: a.from })); continue; }
     if (isS) await smpWrite(dev.rq, k, data, () => {});
     else { const b = await readFm6(); b.slots[k] = FM6.pack(FM6.unpack(data)); await bkWrite(dev.rq, 8, FM6.bankObj(b.slots)); }
     const to = (isS ? "USR" : "B") + (k + 1);

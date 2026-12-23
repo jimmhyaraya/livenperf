@@ -321,7 +321,7 @@ body.editing .sed .vc, body.editing .sed fieldset.pg .ctls > label.f { min-heigh
 .sed .sedstrip .sgrp { min-width: 0; flex: 0 0 auto; }
 .sed .sedstrip .slab { font: 16px/1.1 LNP, ui-monospace, monospace; color: var(--sc, #ffb54a); border-bottom: 2px solid var(--sc, #ffb54a); margin: 0 0 3px; text-transform: uppercase; }
 .sed .sedstrip .scells { display: flex; gap: 3px; }
-.sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { flex: 0 0 auto; width: 84px; min-height: 40px; padding: 2px 6px; gap: 1px; border-radius: 6px; }
+.sed .sedstrip .scells > .vc, .sed .sedstrip .scells > label.f { flex: 0 0 auto; width: 84px; min-height: 40px; padding: 2px 5px; gap: 1px; border-radius: 6px; }
 .sed .sedstrip .vcval, .sed .sedstrip .scells > label.f select { font: 16px/1.1 LNP, ui-monospace, monospace; }
 .sed .sedstrip .vcbar { height: 3px; }
 .sed .sedstrip .vclab { font-size: 16px; }
@@ -463,6 +463,8 @@ button.star .ic { width: 15px; height: 15px; }
 }
 @media (max-width: 700px) { .sed fieldset.pg .ctls.mp { grid-template-columns: repeat(2, minmax(0, 1fr)); } .sed fieldset.pg .ctls > .pgn { grid-column: 1 / -1; } .sed fieldset.pg .ctls > .pgn .pgx { display: inline; } }
 
+/* (2.6) a place of the unit's page that the engine leaves empty */
+@media (max-width: 700px) { .sed .vcnone { display: none; } }
 /* (2.6) J-DX7: PATCH says its voice's name, whole: smaller, on two lines where it must */
 .sed .vc-txt .vcval, body.editing .sed .vc-txt .vcval { font: 16px/1.1 LNP, ui-monospace, monospace; white-space: normal; min-height: 30px; }
 /* (2.6) J-DX7: the six operators on and off, one cell */

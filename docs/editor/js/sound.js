@@ -6,8 +6,8 @@
 // FM-1 took it, so the song gets exactly what the FM-1 would have stored. Closing puts back what that track had.
 // Commands (web/EDITOR_PROTOCOL.md): INFO, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, PRESET 8, DESC 5, NAMES 10,
 // STATS 96 (LIVEnPERF, read only: index 31 SHOW, 34 playing).
-import { OWN, hasOwn, is26u } from "./soundfile.js?v=a7ed3451";
-import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=a7ed3451";
+import { OWN, hasOwn, is26u } from "./soundfile.js?v=860a7ef2";
+import { Reader, v14enc, v14dec, u35dec, DeviceError } from "./proto.js?v=860a7ef2";
 
 const C = { PRESET: 8, DESC: 5, NAMES: 10, TRACK: 27, TRACK_DUMP: 29, TRACK_PARAM: 31, FM6_PUT: 69, STATS: 96, TRACK_PUT: 101 };
 export const DRUM_TRACK = 3;
@@ -44,7 +44,7 @@ export const COMMON26 = {
   "J-106": { 12: { label: "DELAY" } }, "J-OBX": { 7: null }, "J-B3": NONE, "J-FISA": NONE };
 export const asEngine = (name, id, q) => {
   const t = COMMON26[name];
-  return !t || !q || t[id] === undefined ? q : t[id] ? { ...q, ...t[id] } : { ...q, min: 0, max: 0 };
+  return !t || !q || t[id] === undefined ? q : t[id] ? { ...q, ...t[id] } : { ...q, min: 0, max: 0, none: true };
 };
 export function parseDesc(a) {
   if (!a || a.length < 3) return null;
