@@ -147,5 +147,31 @@ int main(void)
     }
     sprintf(s, "TONE turned to the right under a held note: its step at most %ld over the note's", (long)over);
     check(over <= 40, s);
+    /* SV26-07: MUTE in the tail, off 2 s later: nothing of the old sound; and the track at rest by then */
+    for (worst = 0, tone = 10; tone <= 60; tone += 10)
+        for (g = 1; g < 160u; g += 9u) {
+            track_t *t = start(tone);
+            uint32_t full;
+            trk_note_on(t, 36, 110);
+            for (i = 0; i < 200u; i++)
+                blk();
+            full = t->tail;
+            trk_note_off(t, 36);
+            for (i = 0; i < 400u && t->tail == full; i++)
+                blk();
+            for (i = 0; i < g; i++)
+                blk();
+            t->p[P_MUTE] = 1;
+            for (i = 0; i < 2700u; i++)
+                blk();
+            wt = t->tail > wt ? t->tail : g == 1u && tone == 10 ? t->tail : wt;
+            t->p[P_MUTE] = 0;
+            for (i = 0; i < 300u; i++) {
+                int32_t d = blk();
+                worst = d > worst ? d : worst;
+            }
+        }
+    sprintf(s, "MUTE in the tail and off again: the largest step %ld, the tail left %ld", (long)worst, (long)wt);
+    check(worst <= 6 && !wt, s);
     return fails;
 }

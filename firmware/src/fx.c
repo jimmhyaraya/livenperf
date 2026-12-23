@@ -917,6 +917,10 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
         slicer_track(t, 0, n);
         if (t->ins_run)
             ins_rest(t);                                /* (LIVEnPERF 2.4: back from MUTE without what it held before) */
+        if (tone && !hold) {                            /* (LIVEnPERF 2.6, SV26-07: TONE's tail runs out unheard too) */
+            memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
+            *tl = t->tail ? t->tail : 1u;
+        }
         snd_rest[(uint32_t)(t - trk) % NPART] = 1;
         *quiet = hold ? 2u : *quiet;
         return;
