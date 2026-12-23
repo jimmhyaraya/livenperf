@@ -20,7 +20,7 @@ def main():
     a.add_argument("--jim-dijo-si", action="store_true")
     a.add_argument("--emulador")
     a.add_argument("--port")
-    a.add_argument("--pasos", default="1,2,3,4,5,6,7", help="solo estos pasos")
+    a.add_argument("--pasos", default="1,2,3,4,5,6,7", help="solo estos pasos; 8: ocho J-106 con chorus, dejando apagar la nota")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
         raise SystemExit("va a sonar: falta --jim-dijo-si")
@@ -92,6 +92,10 @@ def main():
                 cuenta(fx)
             m.play(False)
             t.wait(1500)
+        if 8 in pasos:                                    # J-106 con chorus: la nota apretada hasta apagarse, y su cola
+            for i, son in enumerate(("RAIN PLUCK", "WOOD KEYS", "REED KEYS", "HARD STAB", "HOUSE CHRD", "CHORUS PAD", "PULSE HAZE", "LOW MIST")):
+                caso(i + 1, son, 14)
+                toca(A[:2], 3500, 2000)
         x = m.busca("E-PIANO", 27)
         if x:
             m.q.carga(*x)
