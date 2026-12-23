@@ -18,12 +18,12 @@ textarea{width:100%;height:11em;font:13px/1.4 ui-monospace,monospace;background:
 <button class="main" id="go">Conectar y empezar</button><button id="alone">Abrir sin teclado</button><p class="mut">Chrome pide permiso para usar el teclado MIDI: acepta.</p></section>
 <p id="err" role="alert"></p>
 <div id="run" hidden>
-<section><p id="st" role="status"></p><p id="au" hidden><b>Chrome detuvo el sonido.</b> <button class="main" id="wake">Reanudar el sonido</button></p><canvas id="cv" width="480" height="320" aria-label="Pantalla de LIVEnPERF"></canvas><p class="mut">Es la pantalla de la caja: también responde al clic, como si la tocaras. Si parte con una guía, aprieta cualquier botón. La guía usa los nombres de la columna Función de la tabla de abajo (SAVE, HOME, BANK, PAGE), no los impresos en el teclado. <span id="last"></span></p></section>
+<section><p id="st" role="status"></p><p id="au" hidden><b>Chrome detuvo el sonido.</b> <button class="main" id="wake">Reanudar el sonido</button></p><canvas id="cv" width="480" height="320" aria-label="Pantalla de LIVEnPERF"></canvas><p class="mut">Es la pantalla de la caja: también responde al clic, como si la tocaras. Si parte con una guía, aprieta cualquier botón. La guía usa los nombres de la columna Función de la tabla de abajo (MENU, ENTER, BANK, PAGE), no los impresos en el teclado. <span id="last"></span></p></section>
 <section><h2>Qué hace cada control</h2><p>Los pads parten en PADS: PRESETS: no suenan, eligen el preset. Para tocarlos, aprieta las flechas junto a los pads hasta que la pantalla del teclado diga PADS: PLAY.</p><div class="two">
 <table><tr><th>Perilla</th><th>Hace</th></tr><tr><td>1</td><td>Volumen general</td></tr><tr><td>2</td><td>Elegir en STAGE, SHOW y listas</td></tr><tr><td>3</td><td>Volumen del preset</td></tr><tr><td>4</td><td>Volumen de la batería</td></tr><tr><td>5 a 8</td><td>KNOB 1 a KNOB 4</td></tr></table>
 <table><tr><th>Botón del teclado</th><th>Función</th><th>En SHOW</th></tr>
-<tr><td>Capture</td><td>HOME. Mantener 3 s: SHOW</td><td>Orden de los bancos. 3 s: salir</td></tr>
-<tr><td>Undo</td><td>SAVE</td><td>Nada: apagado</td></tr>
+<tr><td>Capture</td><td>MENU: volver. Mantener 3 s: SHOW</td><td>Orden de los bancos. 3 s: salir</td></tr>
+<tr><td>Undo</td><td>ENTER: entrar. Mantener: guarda</td><td>Nada: apagado</td></tr>
 <tr><td>◄ ► de Track</td><td>Banco anterior, siguiente, desde cualquier pantalla</td><td>Banco anterior, siguiente</td></tr>
 <tr><td>▲ ▼ junto a las perillas</td><td>Página anterior, siguiente (apagadas en STAGE)</td><td>Nada: apagadas</td></tr>
 <tr><td>▲ ▼ junto a los pads</td><td>Modo de los pads: anterior, siguiente</td><td>Igual</td></tr>

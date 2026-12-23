@@ -170,7 +170,7 @@ static void vw_list_touch(int x, int y)           /* a song: cued, as a STAGE pa
 static void vw_ask_draw(void)
 {
     static const char *const T[3] = {"SAVE", "DISCARD", "CANCEL"}, *const S[3] = {"THEN SHOW", "THEN SHOW", "STAY HERE"},
-                             *const B[3] = {"SAVE", "EDIT", "HOME"};   /* (2.5, UX) a Launchkey: its buttons. No keys below:
+                             *const B[3] = {"ENTER", "EDIT", "MENU"};   /* (2.5, UX) a Launchkey: its buttons. No keys below:
                                                     * the boxes are touched; the VIBE's F1 F2 F3 answer all the same */
     const uint32_t C[3] = {VS_GR, VS_RE, VS_AM};
     char nm[16], b[32];

@@ -400,9 +400,22 @@ static inline void ctlr_split(char *a, char *b, const char *s, int cols)   /* at
     memcpy(a, s, (size_t)(q - s)), a[q - s] = 0;
     memmove(b, q + (*q == ' '), strlen(q + (*q == ' ')) + 1);
 }
+static inline void ctlr_say(const ctlr *c, char o[32], const char *s)   /* a message with its buttons' names: a profile with a map
+                                                           * has MENU and ENTER (Jim), the firmware's HOME and SAVE (the verb stays) */
+{
+    static const char *const W[][2] = { { "HOLD HOME", "HOLD MENU" }, { "HOME:", "MENU:" }, { "HOLD SAVE", "HOLD ENTER" },
+                                        { "SAVE AGAIN", "ENTER AGAIN" }, { "SAVE:", "ENTER:" } };
+    int i;
+    for (i = 0; c->p && c->p->nmap && i < 5; i++)
+        if (!strncmp(s, W[i][0], strlen(W[i][0]))) {
+            snprintf(o, 32, "%s%s", W[i][1], s + strlen(W[i][0]));
+            return;
+        }
+    snprintf(o, 32, "%s", s);
+}
 static inline void ctlr_lines(const ctlr *c, char l[3][21])
 {
-    char b[24] = { 0 };
+    char b[32] = { 0 };
     int cols = c->p && c->p->cols ? c->p->cols : 20, low = c->p && c->p->cols2 ? c->p->cols2 : cols;
     memset(l, 0, 3 * 21);
     if (c->old) {                                         /* (before all: its knobs do nothing until then) */
@@ -420,9 +433,11 @@ static inline void ctlr_lines(const ctlr *c, char l[3][21])
                 l[2][k] = k * 100 < pc * low ? '=' : '-';
     } else if (c->txt[3][0]) {                              /* a message of the firmware's */
         memcpy(l[0], c->txt[2], 21);
-        memcpy(l[1], c->txt[3], 21);
-        if ((int)strlen(l[1]) > low)
-            ctlr_split(l[1], l[2], c->txt[3], low);
+        ctlr_say(c, b, c->txt[3]);
+        if ((int)strlen(b) > low)
+            ctlr_split(l[1], l[2], b, low);
+        else
+            memcpy(l[1], b, 21);
         if (!strncmp(l[2], "AGAIN TO", 8) && !l[2][8 + (l[2][8] == ' ')])
             strcpy(l[2], "AGAIN TO GO");               /* (NOT SAVED: the contract's 20 letters cut it) */
     } else if (c->st[2]) {

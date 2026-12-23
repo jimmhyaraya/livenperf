@@ -141,6 +141,8 @@ The controls (lnp_vibe_ctl.h: it hears the SMK-37's contract, so the SMK in CONT
   knobs     1 this host's volume (from LIVEnPERF's MASTER at each start: $LNP_MASTER), 2 DATA, 3 A, 4 B, 5-8 the encoders 1-4; the faders FADER 1-8
   pads      PADS: above 1-8, below 9-16. Their mode button changes them to BUTTONS: above F1-F6 MENU ENTER, below OCT- OCT+ REC
             STOP PLAY SHIFT RETURN HOME
+  names     on a Launchkey HOME says MENU and SAVE says ENTER, on LIVEnPERF's screen and on its own (lnp_i18n.c lg_say, lnp_ctlr.h
+            ctlr_say); inside they stay HOME and SAVE
   back      the pads' colours and the buttons' lights, the firmware's id and page, and the knob in the hand (its name and value)
             where the firmware says them (SDK 24 vibe_link_*; an older one's page: the caption of the last K)
   keys      as MIDI, channel 1. A pad's pressure: the SDK has none

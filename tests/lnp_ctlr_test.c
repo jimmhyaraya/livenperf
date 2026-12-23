@@ -174,6 +174,9 @@ int main(void)
     text(5, "PRESET VOL 50%"), ctlr_lines(&c, l), CHECK(!strcmp(l[0], "PRESET VOL") && !strcmp(l[1], "50%") && !strcmp(l[2], "=======------"));
     run(1500), frame(4, lvl, 15), run(600), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "DIGI PIANO"));
     text(3, "PADS: PRESETS"), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "PADS: PRESETS"));
+    text(3, "HOLD HOME 3 S: SHOW"), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "HOLD MENU 3") && !strcmp(l[2], "S: SHOW"));   /* (its names) */
+    text(3, "SAVE AGAIN: LOAD"), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "ENTER AGAIN:") && !strcmp(l[2], "LOAD"));
+    text(3, "SAVE FAILED"), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "SAVE FAILED"));
     text(3, "ONE LONGER MESSAGE 1"), ctlr_lines(&c, l), CHECK(!strcmp(l[1], "ONE LONGER") && !strcmp(l[2], "MESSAGE 1"));
     text(3, "ABCDEFGHIJKLMNOPQRST"), run(15);             /* (no space at all: the profile cuts it) */
     text(3, ""), ctlr_lines(&c, l), CHECK(!strcmp(l[2], "PADS: PRESETS"));

@@ -149,7 +149,7 @@ static void vk_draw(void)
     if (vk_kit())
         vn_knob4(VS_CX[3], "SAVE", "DONE", VS_TCOL[3], 1, 1);
     else
-        vn_knob4(VS_CX[3], "SAVE", t ? LNP_AN[t->a[0] >> 3] : "", VS_TCOL[3], t != 0, 1);
+        vn_knob4(VS_CX[3], "SAVE", t ? vt_act(LNP_AN[t->a[0] >> 3]) : "", VS_TCOL[3], t != 0, 1);
     {
         const char *sub[6] = {0, 0, 0, 0, 0, 0};
         vs_key kk[6];

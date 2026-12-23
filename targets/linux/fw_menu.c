@@ -147,7 +147,7 @@ void vibe_on_audio(const float *in, float *l, float *r, int frames)
 void vibe_on_draw(uint16_t *fb)
 {
     static const char *const K[6] = { "BACK", "", "DELETE", "", "READ USB", "RUN" };
-    const char *back = fw_host_ctlr() ? "TO COME BACK: HOLD HOME 1 S" : "TO COME BACK: HOLD THE TOP LEFT CORNER 2 S";
+    const char *back = fw_host_ctlr() == 2 ? "TO COME BACK: HOLD MENU 1 S" : fw_host_ctlr() ? "TO COME BACK: HOLD HOME 1 S" : "TO COME BACK: HOLD THE TOP LEFT CORNER 2 S";
     char b[48];
     int i;
     (void)fb;

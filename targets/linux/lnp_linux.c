@@ -1642,7 +1642,7 @@ static void fwc_open(void)
     fwc.ev = fwc_ev, fwc.out = fwc_out, fwc.id = opt.id, fwc.vol = (float)(v - 1) / 126.0f;
     FWC_VOL_SET(fwc.vol);
 }
-int fw_host_ctlr(void) { return cx.p || cx_smk(); }
+int fw_host_ctlr(void) { return cx.p && cx.p->nmap ? 2 : cx.p || cx_smk(); }
 /* the way back with the screen alone: its top left corner held 2 s (the firmware hears the touch too) */
 #define CORNER 64
 static uint32_t corner_t;                              /* since (0: not held) */
