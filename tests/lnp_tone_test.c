@@ -216,5 +216,33 @@ int main(void)
         sprintf(s, "RAIN PLUCK held until it has died: the mean square left under it %lu (64 at most: 8 rms)", (unsigned long)(e / n));
         check(e / n <= 64u, s);
     }
+    /* (QA, RUIDO-03) GLO's FILTER with a mix past its room, then a quiet one: the mix scaled down for it (djf_sh) comes back
+     * whole at once; with the states 64 times finer and the old comparison it stayed down while a note sounded */
+    {
+        static int32_t o[2u * CTL];
+        track_t *t = start(0);
+        uint32_t up = 0, n;
+        song.g[G_FILT] = -40;
+        t->p[P_LEVEL] = 127;
+        for (k = 0; k < 8u; k++)
+            trk_note_on(t, 36u + 4u * k, 127);
+        for (i = 0; i < 400u; i++)
+            mix_block(o, CTL), up = djf_sh > up ? djf_sh : up;
+        for (k = 0; k < 8u; k++)
+            trk_note_off(t, 36u + 4u * k);
+        for (i = 0; i < 300u; i++)
+            mix_block(o, CTL);
+        for (k = 0; k < 3u; k++)
+            trk_note_on(t, 48u + 7u * k, 110);
+        for (i = n = 0; i < 400u; i++)
+            mix_block(o, CTL), n += djf_sh != 0;
+        for (k = 0; k < 3u; k++)
+            trk_note_off(t, 48u + 7u * k);
+        sprintf(s, "GLO's FILTER: the loud mix scaled down by %lu bits, a chord within its room after it for %lu blocks of 400 (60 at most)",
+                (unsigned long)up, (unsigned long)n);
+        check(up && n <= 60u, s);
+        trk_note_off(t, 60);
+        song.g[G_FILT] = 0;
+    }
     return fails;
 }
