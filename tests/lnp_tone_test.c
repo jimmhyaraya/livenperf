@@ -2,7 +2,8 @@
 /* LIVEnPERF 2.6 (QA, TONE-01): the track's FILTER (TONE) to the right is a high-pass; at its low cutoffs it kept a fixed
  * value after a sound, and the track's last block cut it to 0: a tick after every note. Every TONE 1..63, four notes: once
  * the sound is over, no step over 6 LSB between two samples; and a note played again anywhere in the tail starts without
- * a step larger than from silence. Exit status: the number of failed checks. */
+ * a step larger than from silence. Then with every INSERT on every
+ * engine (SV26-05), TONE turned in the tail (SV26-06) and under a held note. Exit status: the number of failed checks. */
 #include "editor_host.c"
 
 static int fails;
@@ -86,5 +87,65 @@ int main(void)
     }
     sprintf(s, "a note again in the tail: its step at most %ld over one from silence (TONE %ld)", (long)over, (long)ot);
     check(over <= 12, s);
+    /* SV26-05: every INSERT with it; SV26-06: TONE turned in the tail, over the centre too; and under a held note (its state
+     * is not the fade's): no step past the held note's own */
+    for (worst = 0, k = 1; k < NELEM(N_ITYPE); k++)
+        for (g = 0; g < NENGINES; g++) {
+            track_t *t;
+            if (ENGINES[g] == &ENG_RETIRED || g == ENGI_SAMPLE || g == ENGI_SLICE)
+                continue;
+            t = start(30);
+            host_preset(t, g, k % ENGINES[g]->npresets);
+            t->p[P_CHOR] = t->p[P_DLY] = t->p[P_REV] = 0, t->p[P_TFLT] = 30, t->p[P_LEVEL] = 100;
+            t->p[P_REL] = (int16_t)(t->p[P_REL] > 40 ? 40 : t->p[P_REL]);
+            t->p[P_ITYPE] = (int16_t)k, t->p[P_IA] = 80, t->p[P_IB] = 90, t->p[P_IC] = 100, t->p[P_IMIX] = 127;
+            trk_note_on(t, 48, 100), trk_note_on(t, 60, 100);
+            for (i = 0; i < 300u; i++)
+                blk();
+            trk_note_off(t, 48), trk_note_off(t, 60);
+            for (i = 0; i < 3000u; i++) {
+                int32_t d = blk();
+                if (t->tail <= 8u && d > worst)
+                    worst = d, wt = (int32_t)(k * 100u + g);
+            }
+        }
+    sprintf(s, "with an INSERT, the largest step after: %ld (TYPE x 100 + engine %ld)", (long)worst, (long)wt);
+    check(worst <= 12, s);
+    for (over = 0, k = 0; k < 6u; k++)
+        for (g = 1; g < 200u; g += 6u) {
+            static const int8_t FR[6] = { 20, 20, 0, -20, 50, 0 }, TO[6] = { 0, -20, 20, 20, 1, 60 };
+            track_t *t = start(FR[k]);
+            int32_t ref = 0, m = 0, d;
+            uint32_t full;
+            trk_note_on(t, 36, 110);
+            for (i = 0; i < 200u; i++)
+                d = blk(), ref = i > 60u && d > ref ? d : ref;
+            full = t->tail;
+            trk_note_off(t, 36);
+            for (i = 0; i < 400u && t->tail == full; i++)
+                blk();
+            for (i = 0; i < g; i++)
+                blk();
+            t->p[P_TFLT] = TO[k];
+            for (i = 0; i < 400u; i++)
+                d = blk(), m = d > m ? d : m;
+            if (m - ref / 4 > over)
+                over = m - ref / 4, ot = (int32_t)(k * 1000u + g);
+        }
+    sprintf(s, "TONE turned in the tail: its step at most %ld over a quarter of the note's (case x 1000 + block %ld)", (long)over, (long)ot);
+    check(over <= 200, s);                              /* (568 before; 162: from 50 to 1 at once, the filter opening) */
+    for (over = 0, k = 0; k < 2u; k++) {
+        track_t *t = start(k ? 0 : -20);
+        int32_t ref = 0, m = 0, d;
+        trk_note_on(t, 36, 110);
+        for (i = 0; i < 200u; i++)
+            d = blk(), ref = i > 60u && d > ref ? d : ref;
+        t->p[P_TFLT] = 20;
+        for (i = 0; i < 100u; i++)
+            d = blk(), m = d > m ? d : m;
+        over = m - ref > over ? m - ref : over;
+    }
+    sprintf(s, "TONE turned to the right under a held note: its step at most %ld over the note's", (long)over);
+    check(over <= 40, s);
     return fails;
 }

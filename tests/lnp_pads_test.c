@@ -590,7 +590,7 @@ int main(void)
         }
         /* RESET: the 8 values of the sound's preset */
         set_engine_of(t, ENGI_DCO), frames(1);
-        apply_preset_to(t, 2u), frames(1);
+        apply_preset_to(t, 16u), frames(1);
         for (k = 0; k < 8u; k++)
             s8[k] = t->p[P_E0 + k];
         EG_TAP(15), EG_TAP(9), EG_TAP(1), EG_TAP(7);    /* (PALE AIR: CHOR I+II, SAW with the pulse, HPF 0, NOIS full) */
@@ -606,8 +606,8 @@ int main(void)
               n, ui.msg);
         EG_TAP(16);
         for (k = 0, n = 0; k < 8u; k++)
-            n += t->p[P_E0 + k] != (int16_t)ENG_DCO.presets[2].e[k];
-        CHECK(!n && !strcmp(ui.msg, "J-106 RESET"), "DCO RESET: preset %s's 8 values (%u differ, %s)", ENG_DCO.presets[2].name,
+            n += t->p[P_E0 + k] != (int16_t)ENG_DCO.presets[16].e[k];
+        CHECK(!n && !strcmp(ui.msg, "J-106 RESET"), "DCO RESET: preset %s's 8 values (%u differ, %s)", ENG_DCO.presets[16].name,
               n, ui.msg);
         frames(1);
         CHECK(rgb(LNP_PP_DEG(15u), 150 >> 2, 60 >> 2, 255 >> 2), "RESET: violet");

@@ -286,7 +286,11 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
         for (i = 0; i < np; i++)                         /* oldest held, not the bass */
             if (i != low && (best == np || t->v[i].age < t->v[best].age))
                 best = i;
-    return &t->v[best == np ? 0 : best];
+    best = best == np ? 0 : best;
+    if (t->v[best].stage == 4u && voices_busy() >= NVOICE)
+        voice_room(t, 0);                                /* (LIVEnPERF 2.6, SV26-04: as the same note's above; chords on 2 or 3
+                                                         * parts at once went to 24 voices) */
+    return &t->v[best];
 }
 
 /* glide, in 1/4096 semitone a control tick (pitch_cur . pitch_frac): RATE = GLIDE is the time an octave

@@ -148,6 +148,33 @@ int main(void)
         blocks(2000);
         CHECK(sounding(t) == 0u, "LEARN: a note learned while it sounds: nothing left (%u)", (unsigned)sounding(t));
     }
+    /* LIVEnPERF 2.6 (SV26-04): the budget of 8 voices holds with chords on 2 or 3 parts at once, a few blocks apart; then all
+     * let go: nothing left. (A voice fading out taken for a new note did not ask for room: 24) */
+    {
+        uint32_t np, n, k, i, c, top, rs = 7u;
+        for (np = 1; np <= 3u; np++) {
+            for (top = 0, c = 0; c < 400u; c++) {
+                uint32_t lo = 30u + (rs = rs * 1664525u + 1013904223u, rs >> 27), gap = (rs >> 12) % 4u;
+                for (i = 0; i < 8u; i++) {
+                    for (k = 0; k < np; k++)
+                        trk_note_on(&trk[k], lo + i * 5u + k, 100);
+                    if (gap && i % gap == 0)
+                        blocks(1);
+                    n = voices_busy(), top = n > top ? n : top;
+                }
+                blocks(1 + (rs >> 20) % 9u);
+                n = voices_busy(), top = n > top ? n : top;
+                for (i = 0; i < 8u; i++)
+                    for (k = 0; k < np; k++)
+                        trk_note_off(&trk[k], lo + i * 5u + k);
+            }
+            blocks(6000);
+            CHECK(top <= NVOICE, "chords on %u part(s) at once: at most %u voices (%u)", (unsigned)np, (unsigned)NVOICE, (unsigned)top);
+            for (n = k = 0; k < np; k++)
+                n += sounding(&trk[k]);
+            CHECK(n == 0u, "chords on %u part(s): all let go, nothing left (%u)", (unsigned)np, (unsigned)n);
+        }
+    }
     printf("lnp_stuck: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

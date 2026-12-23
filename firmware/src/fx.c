@@ -878,6 +878,7 @@ static void mix_part(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)   /* into
  * after a sound, cut to 0 with the track's last block (a tick). Faded out over the tail's last TONE_OUT blocks (93 ms) */
 #define TONE_OUT_LOG2 7u
 #define TONE_OUT (1u << TONE_OUT_LOG2)
+static uint8_t tone_left[NTRK];                         /* the fade's blocks left as the last one was (1: over), 0 not fading */
 static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
 {
     uint32_t i;
@@ -886,24 +887,31 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
     uint8_t *quiet = &xf_quiet[(uint32_t)(t - trk) % NTRK];
     if (hold == XF_HOLD_OUT)
         g1 = 0;                                         /* the old sound's tail, its last block: out */
+    uint8_t *tl = &tone_left[(uint32_t)(t - trk) % NTRK];
+    int tone = 0;
     if (track_render(t, b, n)) {
-        if (t->p[P_TFLT] > 0 && t->tail && t->tail <= TONE_OUT)   /* (LIVEnPERF 2.6) a note while it fades out: on from there */
-            for (i = 0; i < 2u; i++) {
-                int32_t *z = &tflt[(uint32_t)(t - trk) % NTRK].z[0][i];
-                *z = *z * (int32_t)(t->tail - 1u) / (int32_t)TONE_OUT;
-            }
+        for (i = 0; *tl && i < 2u; i++) {               /* (LIVEnPERF 2.6) a note while it fades out: on from there; after: from 0 */
+            int32_t *z = &tflt[(uint32_t)(t - trk) % NTRK].z[0][i];
+            *z = *z * (int32_t)(*tl - 1u) / (int32_t)TONE_OUT;
+        }
+        *tl = 0;
         t->tail = t->p[P_TFLT] > 0 ? TONE_OUT + 32u : t->p[P_ITYPE] ? 64 : t->p[P_TFLT] | t->p[P_DIST] ? 40 : 16, t->ins_xt = 0;              /* blocks of DIST / INSERT state to run out after the last
                                                          * voice (the INSERT's: 46 ms, a flanger's feedback; LIVEnPERF 2.4: the DRIVE's and the FILTER's 29) */
-    } else if (!hold && (!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE] | t->p[P_TFLT]) || !--t->tail) && !slicer_busy(t) &&
+    } else if (!hold && (!t->tail || !(t->p[P_DIST] | t->p[P_ITYPE] | t->p[P_TFLT] | *tl) || !--t->tail) && !slicer_busy(t) &&
              !(t->ins_run && t->ins_res > 16u && t->ins_xt < 255u && ++t->ins_xt)) {   /* (2.6: the INSERT's DC
                                                          * blocker run out first, up to 255 blocks more: no step) */
         slicer_track(t, 0, n);                          /* (the SLICER's step clock runs on) */
         if (t->ins_run && !t->p[P_ITYPE])
             ins_rest(t);                                /* TYPE OFF while silent: no fade-out left for the next note */
-        if (t->p[P_TFLT] > 0)                           /* (LIVEnPERF 2.6: faded out, below: the next note from rest) */
+        if (t->p[P_TFLT] > 0 || *tl)                    /* (LIVEnPERF 2.6: faded out, below: the next note from rest) */
             memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
+        *tl = 0;
         snd_rest[(uint32_t)(t - trk) % NPART] = 1;
         return;
+    } else {
+        tone = t->p[P_TFLT] > 0 || *tl;                 /* (LIVEnPERF 2.6) its tail: TONE to the right, or it was as the fade began */
+        if (tone && !*tl && !hold && t->tail < TONE_OUT)
+            t->tail = TONE_OUT;                         /* (SV26-06: TONE turned there only now) */
     }
     if (!g0 && !g1) {                                   /* silent (MUTE / SOLO): the voices run, nothing is heard */
         slicer_track(t, 0, n);
@@ -950,10 +958,14 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             djf_t *f = &tflt[(uint32_t)(t - trk) % NTRK];
             if (djf_block(f, t->p[P_TFLT], &fc, tflt_reso()))
                 tflt_run(f, &fc, b, n, 0);
-            if (t->p[P_TFLT] > 0 && t->tail && t->tail <= TONE_OUT)
-                for (i = 0; i < n; i++)
-                    b[i] = (b[i] >> (TONE_OUT_LOG2 + CTL_LOG2)) * (int32_t)(t->tail * CTL - i) +
-                           (((b[i] & (int32_t)(TONE_OUT * CTL - 1u)) * (int32_t)(t->tail * CTL - i)) >> (TONE_OUT_LOG2 + CTL_LOG2));
+            if (tone && (hold ? *tl : t->tail <= TONE_OUT)) {   /* faded: (tail x CTL - i) / (TONE_OUT x CTL); a held tail stays */
+                int32_t g = (int32_t)((hold ? *tl - 1u : t->tail) * CTL), dg = hold ? 0 : 1;   /* where it was; 0: the INSERT */
+                for (i = 0; i < n; i++, g -= g > 0 ? dg : 0)                              /* runs out unheard (SV26-05) */
+                    b[i] = (b[i] >> (TONE_OUT_LOG2 + CTL_LOG2)) * g +
+                           (((b[i] & (int32_t)(TONE_OUT * CTL - 1u)) * g) >> (TONE_OUT_LOG2 + CTL_LOG2));
+                if (!hold)
+                    *tl = t->tail ? t->tail : 1u;
+            }
         }
         if (hold && hold != XF_HOLD_OUT) {              /* (LIVEnPERF 2.4) the tail quiet: two blocks under -60 dB */
             for (i = 0; i < n && b[i] < 24 && b[i] > -24; i++)
