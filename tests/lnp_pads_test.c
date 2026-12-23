@@ -58,6 +58,10 @@ int main(void)
             lnp_pads_mode_next();
             CHECK(lnp_smk_play == (3u + i) % 5u && !strcmp(ui.msg, W[i]), "step %u: mode %u (%s)", i, lnp_smk_play, ui.msg);
         }
+        for (i = 0; i < 5u; i++) {                       /* (2.6) and back */
+            lnp_pads_mode_step(-1);
+            CHECK(lnp_smk_play == (6u - i) % 5u && !strcmp(ui.msg, W[(8u - i) % 5u]), "step back %u: mode %u (%s)", i, lnp_smk_play, ui.msg);
+        }
     }
     CHECK(lnp_smk_play == 2u && !strcmp(ui.msg, "PADS: PRESETS"), "five steps: round (%u, %s)", lnp_smk_play, ui.msg);
     lnp_smk_play = 4;                                    /* (2.0.1: ENGINE kept in the setlist object, 0xA4) */
