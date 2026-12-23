@@ -1,27 +1,26 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* LIVEnPERF 2.7: a synth's panel from the list both firmwares read (shared/engines/je_<engine>_panel.h), as this
- * firmware keeps it: the pages' titles, each knob's value and its section and the name under it. Included inside a
- * synpanel_t's braces, with JE_PANEL_LIST the list's file; the engine's file has defined the list's values before (those
- * this firmware has no value for: 0xFF, an empty place). The switches (JE_PAD), the three letters and the long names
- * are dropped here: no byte of them is built. */
+ * firmware keeps it (core.h synpanel_t): how many knobs, then three bytes a knob: its value, its section, the name
+ * under it (the two by their number in shared/engines/je_panel_names.h). Included inside a synpanel_t's braces, with
+ * JE_PANEL_LIST the list's file; the engine's file has defined the list's values before (those this firmware has no
+ * value for: 0xFF, an empty place). The pages' titles, the switches (JE_PAD), the three letters, the long names and how
+ * a value is shown (here: by its kind, lnp_ui.c lnp_panel_val) are dropped: no byte of them is built. */
 #define JE_PANEL(logo, model)
 #define JE_PAD(n, name, lab, f)
 #define JE_SEQ(name)
-#define JE_PAGE(t) t,
-#define JE_KNOB(lab, name, v, show)
+#define JE_PAGE(t)
 #define JE_DIAL(s, n)
-#define JE_KNOB_NONE
-{
+#define JE_KNOB(lab, name, v, show) 1 +
+#define JE_KNOB_NONE 1 +
+(uint8_t)(
 #include JE_PANEL_LIST
-},
-#undef JE_PAGE
+0),
 #undef JE_KNOB
 #undef JE_DIAL
 #undef JE_KNOB_NONE
-#define JE_PAGE(t)
-#define JE_KNOB(lab, name, v, show) {(uint8_t)(v), show,
-#define JE_DIAL(s, n) s, n},
-#define JE_KNOB_NONE {0xFF, 0, 0, 0},
+#define JE_KNOB(lab, name, v, show) {(uint8_t)(v),
+#define JE_DIAL(s, n) JE_N_##s, JE_N_##n},
+#define JE_KNOB_NONE {0xFF, 0, 0},
 {
 #include JE_PANEL_LIST
 }

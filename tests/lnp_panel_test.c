@@ -7,8 +7,10 @@
  *   2. KNOB 1-4 turn the lit row's values, the list's; a place the list leaves empty turns nothing
  *   3. SELECT goes a row on and back, stopping at the ends; EDIT again goes on and comes round to the first
  *   4. every value of the engine's old pages is on the panel (none is lost with them)
- *   5. an engine with no list keeps its pages: EDIT 1 first
- *   6. the list itself: three letters, a name under the knob of at most 7, a section for each */
+ *   5. the values as shown: 0.0 .. 10, a signed one on the same scale (-10 .. 10), words cut to four letters; RANGE is
+ *      the transpose in octaves: 16', 8', 4', a detent each, from a value between to the nearest octave that way
+ *   6. an engine with no list: its EDIT 1 and EDIT 2 are the two rows of one page, 0 .. 100, no value lost
+ *   7. the list itself: three letters a knob, pages of eight; the words: a name under a knob at most 7 letters */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -34,7 +36,7 @@ static int nlab, nbad;
 #define JE_PANEL(logo, model)
 #define JE_PAGE(t)
 #define JE_KNOB(lab, name, v, show) nlab++, nbad += strlen(lab) != 3 || !name[0] || show > 3;
-#define JE_DIAL(s, n) nbad += !n[0] || strlen(n) > 7 || !s[0];
+#define JE_DIAL(s, n) nbad += strlen(JE_NAMES[JE_N_##n]) > 7 || !JE_NAMES[JE_N_##s][0];
 #define JE_KNOB_NONE nlab++;
 #define JE_PAD(n, name, lab, f)
 #define JE_SEQ(name)
@@ -42,41 +44,55 @@ static void list_check(void)
 {
 #include "../shared/engines/je_106_panel.h"
 }
+static uint32_t rowpg[8], rows, npages;                  /* the panel's rows shown (PAGES' places), EDIT's pages in all */
+static void count(void)
+{
+    uint32_t i;
+    rows = npages = 0;
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].fam == FAM_EDIT && page_shown(&PAGES[i])) {
+            npages++;
+            CHECK(PAGES[i].scope != SC_ENGINE, "no old EDIT page left (%s)", PAGES[i].title);
+            if (PAGES[i].id[0] >= P_PK0 && PAGES[i].id[0] < P_PK0 + P_PKN)
+                rowpg[rows++] = i;
+        }
+}
+static void all_on(uint32_t e)                           /* every value of the engine's EDIT pages is on a row, once */
+{
+    uint32_t i, r, k;
+    for (i = 0; i < 8u + (uint32_t)ENGINES[e]->xn; i++) {
+        uint32_t id = i < 8u ? P_E0 + i : P_X0 + (i - 8u), on = 0;
+        const char *l = i < 8u ? ENGINES[e]->edit[i].label : eng_x(ENGINES[e], i - 8u)->label;
+        if (!l || !l[0] || l[0] == '-' || (i >= 8u && !ENGINES[e]->panel))
+            continue;
+        for (r = 0; r < rows; r++)
+            for (k = 0; k < 4u; k++)
+                on += page_id(&PAGES[rowpg[r]], k) == id;
+        CHECK(on == 1u, "%s: its value %s is on the panel once (%u)", ENGINES[e]->name, l, on);
+    }
+}
+static const char *shown(uint32_t slot) { static char s[16]; lnp_panel_val(cur_page(), slot, s, 0); return s; }
 
 int main(void)
 {
     const synpanel_t *pn = ENGINES[ENGI_DCO]->panel;
-    uint32_t i, k, n, rows = 0, first = 0xFF, seen = 0;
+    uint32_t i, k, e;
     int r0;
     harness_init();
     frames(10);
     engine(ENGI_DCO);
-    CHECK(pn && lnp_panel_pages(pn) >= 1u, "the J-106 has a panel");
+    CHECK(pn && pn->n && pn->n % 8u == 0u, "the J-106 has a panel");
     press(B_EDIT);
     /* 1 */
-    for (i = 0; i < P_PKN / 4u; i++) {
-        uint32_t any = 0;
-        for (k = 0; k < 4u; k++)
-            any |= pn->title[i / 2u] && pn->k[i * 4u + k].id != 0xFFu;
-        if (any && first == 0xFFu)
-            first = i;
-        rows += any;
-    }
-    CHECK(row() == (int)first, "EDIT: the first row with a knob (%d, %u)", row(), first);
-    for (i = 0, n = 0; i < NPAGES; i++)
-        if (PAGES[i].fam == FAM_EDIT && page_shown(&PAGES[i])) {
-            n++;
-            CHECK(PAGES[i].scope != SC_ENGINE && !(PAGES[i].id[0] >= P_X0 && PAGES[i].id[0] < P_NALL),
-                  "no old EDIT page left (%s)", PAGES[i].title);
-            seen += PAGES[i].id[0] >= P_PK0 && PAGES[i].id[0] < P_PK0 + P_PKN;
-        }
-    CHECK(seen == rows, "a page a row with a knob (%u pages, %u rows)", seen, rows);
+    count();
+    CHECK(rows && cur_page() == &PAGES[rowpg[0]] && row() >= 0, "EDIT: the first row with a knob (%d)", row());
+    CHECK(rows > lnp_panel_pages(pn) - 1u && rows <= 2u * lnp_panel_pages(pn), "its rows (%u, %u pages)", rows, lnp_panel_pages(pn));
     lnp_view_foot_now();
-    CHECK(!strcmp(lnp_view.title, "EDIT") && lnp_view.k == 1u && lnp_view.n == lnp_panel_pages(pn) + n - rows,
-          "the footer: EDIT 1/%u (%s %u/%u)", lnp_panel_pages(pn) + n - rows, lnp_view.title, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
+    CHECK(!strcmp(lnp_view.title, "EDIT") && lnp_view.k == 1u && lnp_view.n == lnp_panel_pages(pn) + npages - rows,
+          "the footer: EDIT 1/%u (%s %u/%u)", lnp_panel_pages(pn) + npages - rows, lnp_view.title, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
     /* 2 */
     for (k = 0; k < 4u; k++) {
-        uint32_t id = pn->k[first * 4u + k].id, h = sum();
+        uint32_t id = page_id(cur_page(), k), h = sum();
         int16_t v0 = id != 0xFFu ? TSEL->p[id] : 0;
         knob(EN_K1 + k, TSEL->p[id != 0xFFu ? id : 0] > 60 ? -3 : 3);
         if (id == 0xFFu)
@@ -96,11 +112,11 @@ int main(void)
         knob(EN_PRESET, 1);
         CHECK(row() > was, "SELECT: the next row (%d after %d)", row(), was);
     }
-    if (n > rows) {                                      /* (the pages every sound has follow: VOICE ...) */
+    if (npages > rows) {                                 /* (the pages every sound has follow: VOICE ...) */
         knob(EN_PRESET, 1);
         fm1_ms += 3000; frames(2); ui.msg_t = 0; ui.force = 1; frames(3);
         lnp_view_foot_now();
-        CHECK(row() < 0 && lnp_view.k == lnp_panel_pages(pn) + 1u && lnp_view.n == lnp_panel_pages(pn) + n - rows,
+        CHECK(row() < 0 && lnp_view.k == lnp_panel_pages(pn) + 1u && lnp_view.n == lnp_panel_pages(pn) + npages - rows,
               "after the panel: the next page, counted on (%s %u/%u)", lnp_view.title, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
         knob(EN_PRESET, -1);
     }
@@ -109,25 +125,68 @@ int main(void)
     CHECK(row() == r0, "SELECT back to the first row (%d)", row());
     knob(EN_PRESET, -1);
     CHECK(row() == r0, "SELECT stops at the first row");
-    for (i = 0; i < n; i++) {
+    for (i = 0; i < npages; i++) {
         int was = row();
         press(B_EDIT);
-        CHECK(i + 1u < rows ? row() > was : i + 1u < n ? row() < 0 : row() == r0, "EDIT: the next page, round to the first (%d after %d)", row(), was);
+        CHECK(i + 1u < rows ? row() > was : i + 1u < npages ? row() < 0 : row() == r0, "EDIT: the next page, round to the first (%d after %d)", row(), was);
     }
     /* 4 */
-    for (i = 0; i < 8u + (uint32_t)ENGINES[ENGI_DCO]->xn; i++) {
-        uint32_t id = i < 8u ? P_E0 + i : P_X0 + (i - 8u), on = 0;
-        for (k = 0; k < P_PKN; k++)
-            on |= pn->k[k].id == id;
-        CHECK(on, "the engine's value %u is on the panel", id);
+    all_on(ENGI_DCO);
+    /* 5 (the first row: LFO RATE, LFO DELAY, DCO LFO, PWM; the last: RANGE, WAVE, VCA, CHORUS) */
+    CHECK(page_id(cur_page(), 0) == P_LRATE && page_id(cur_page(), 2) == P_LD_PIT, "the first row: RATE .. LFO");
+    TSEL->p[P_LRATE] = 0; CHECK(!strcmp(shown(0), "0.0"), "0 is 0.0 (%s)", shown(0));
+    TSEL->p[P_LRATE] = 127; CHECK(!strcmp(shown(0), "10"), "the top is 10 (%s)", shown(0));
+    TSEL->p[P_LRATE] = 64; CHECK(!strcmp(shown(0), "5.0"), "the middle is 5.0 (%s)", shown(0));
+    { const param_desc_t *d = track_desc(TSEL, P_LD_PIT);
+      CHECK(d->min < 0, "DCO LFO is signed");
+      TSEL->p[P_LD_PIT] = 0; CHECK(!strcmp(shown(2), "0.0"), "a signed one: 0 is 0.0 (%s)", shown(2));
+      TSEL->p[P_LD_PIT] = d->max; CHECK(!strcmp(shown(2), "10"), "its top is 10 (%s)", shown(2));
+      TSEL->p[P_LD_PIT] = d->min; CHECK(!strcmp(shown(2), "-10"), "its bottom is -10 (%s)", shown(2));
+      TSEL->p[P_LD_PIT] = (int16_t)(d->min / 2); CHECK(shown(2)[0] == '-' && shown(2)[1] >= '4' && shown(2)[1] <= '5' && shown(2)[2] == '.', "half way down: -5 (%s)", shown(2)); }
+    for (i = 1; i < rows; i++)
+        knob(EN_PRESET, 1);
+    CHECK(page_id(cur_page(), 0) == P_TRANS, "the last row: RANGE first");
+    { static const int8_t FROM[6] = {0, 12, 0, -12, 5, -5}, STEP[6] = {1, 1, -1, -1, 1, -1}, TO[6] = {12, 12, -12, -12, 12, -12};
+      static const char *const FT[3] = {"16'", "8'", "4'"};
+      for (i = 0; i < 6u; i++) {
+          TSEL->p[P_TRANS] = FROM[i];
+          knob(EN_K1, STEP[i] * 3);
+          CHECK(TSEL->p[P_TRANS] == TO[i], "RANGE: from %d a turn of %d: %d (%d)", FROM[i], STEP[i], TO[i], TSEL->p[P_TRANS]);
+          CHECK(!strcmp(shown(0), FT[TO[i] / 12 + 1]), "RANGE %d is %s (%s)", TO[i], FT[TO[i] / 12 + 1], shown(0));
+      }
+      TSEL->p[P_TRANS] = 5; knob(EN_K1, -1); CHECK(TSEL->p[P_TRANS] == 0, "RANGE: from 5 down: 8' (%d)", TSEL->p[P_TRANS]);
+      TSEL->p[P_TRANS] = 19; CHECK(!strcmp(shown(0), "+19") || !strcmp(shown(0), "19"), "another value: in semitones (%s)", shown(0));
+      knob(EN_K1, 1); CHECK(TSEL->p[P_TRANS] == 19, "RANGE: no further than the sound is (%d)", TSEL->p[P_TRANS]);
+      knob(EN_K1, -1); CHECK(TSEL->p[P_TRANS] == 12, "RANGE: from 19 down: 4' (%d)", TSEL->p[P_TRANS]);
+      TSEL->p[P_TRANS] = 0; }
+    CHECK(strlen(shown(1)) <= 4u && strlen(shown(2)) <= 4u && strlen(shown(3)) <= 4u, "the switches' words: four letters");
+    /* 6: every engine without a list */
+    for (e = 0; e < NENGINES; e++) {
+        if (ENG_HIDDEN(e) || e == ENGI_FM6)             /* (J-DX7: its own pages still) */
+            continue;
+        if (ENGINES[e]->panel) {                         /* (a synth with a list: every value of its old pages on it) */
+            press(B_HOME); engine(e); press(B_EDIT);
+            count();
+            CHECK(row() >= 0 && rows >= lnp_panel_pages(ENGINES[e]->panel), "%s: its panel's rows (%u)", ENGINES[e]->name, rows);
+            all_on(e);
+            continue;
+        }
+        press(B_HOME);
+        engine(e);
+        press(B_EDIT);
+        count();
+        CHECK(rows >= 1u && rows <= 2u && row() == 0 && page_id(cur_page(), 0) == P_E0, "%s: EDIT 1 is the first row (%u rows, %d)", ENGINES[e]->name, rows, row());
+        all_on(e);
+        lnp_view_foot_now();
+        CHECK(!strcmp(lnp_view.title, "EDIT") && lnp_view.k == 1u && lnp_view.n == 1u + npages - rows, "%s: EDIT 1/%u (%u/%u)", ENGINES[e]->name, 1u + npages - rows, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
+        { const param_desc_t *d = &ENGINES[e]->edit[0];
+          if (!d->names && d->fmt == F_PCT && d->min == 0) { TSEL->p[P_E0] = d->max; CHECK(!strcmp(shown(0), "100"), "%s: 0 .. 100 (%s)", ENGINES[e]->name, shown(0)); } }
     }
-    /* 5 */
-    engine(0);                                           /* (ANALOG) */
-    press(B_HOME); press(B_EDIT);
-    CHECK(row() < 0 && cur_page()->scope == SC_ENGINE && cur_page()->id[0] == P_E0, "ANALOG: EDIT 1 first (%s)", cur_page()->title);
-    /* 6 */
+    /* 7 */
     list_check();
-    CHECK(nlab % 8 == 0 && nlab / 8 == (int)lnp_panel_pages(pn) && !nbad, "the list: pages of eight, names that fit (%d, %d bad)", nlab, nbad);
-    printf(fails ? "FAILED: %d\n" : "PASS: the J-106's panel on the pages\n", fails);
+    CHECK(nlab == (int)pn->n && !nbad, "the list: pages of eight, names that fit (%d, %d bad)", nlab, nbad);
+    for (i = 0; i < JE_N_N; i++)
+        CHECK(JE_NAMES[i][0] && strlen(JE_NAMES[i]) <= 10u, "the word %u (%s)", i, JE_NAMES[i]);
+    printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }

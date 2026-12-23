@@ -3422,6 +3422,11 @@ int main(void)
         host_preset(&trk[0], 0, 0);                      /* (ANALOG, engine 0) */
         open_family(FAM_EDIT);
         frames(2);
+        while (lnp_panel_row(cur_page()) >= 0 || page_id(cur_page(), 3) == 0xFFu) {   /* (2.7: EDIT's first pages are the
+                                                         * panel's rows; the first page after with four knobs: VOICE) */
+            open_family(FAM_EDIT);
+            frames(2);
+        }
         CHECK(big_page(cur_page()) && lnp_fk == 0xFFu && !lnp_focus_draw(), "knob view: an EDIT page, the 2 x 2 first");
         memcpy(g4, screen + 240 * Y_GRAPH, sizeof g4);
         encs[panel.enc[EN_K3]] += 1;
@@ -3432,7 +3437,8 @@ int main(void)
         CHECK(lnp_fk == 2u, "knob view: it stays after the white is gone");
         encs[panel.enc[EN_K1]] += 1;
         frames(2);
-        CHECK(lnp_fk == 0u && lnp_wave_k(ui.big_v[0]) != 0u, "knob view: KNOB 1, the wave (%s, a shape)", ui.big_v[0]);
+        CHECK(lnp_fk == 0u, "knob view: KNOB 1, it alone (%s)", ui.big_v[0]);   /* (2.7: the wave's shape was EDIT 1's
+                                                         * WAVE, now a knob of the panel) */
         encs[panel.enc[EN_PRESET]] += 1;
         frames(2);
         CHECK(lnp_fk == 0xFFu, "knob view: another page, the 2 x 2 again");

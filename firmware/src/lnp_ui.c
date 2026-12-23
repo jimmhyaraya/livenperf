@@ -268,33 +268,41 @@ UI_SMALL static int lnp_on_draw_graph(void)
         drum_std_pads();
     return 1;
 }
-/* (2.7) A SYNTH'S PANEL. The engine's list (core.h synpanel_t, from shared/engines/je_<engine>_panel.h) is pages of
- * eight knobs; here a page is two rows of four round knobs and each row is a page of PAGES (params.c PK_ROW): KNOB 1-4
- * turn the lit row, SELECT and EDIT go to the next. Both rows are drawn, the other one dim; over them, large, the knob
- * last turned. UX's drawing (ux/edicion-de-motores-comun). */
+/* (2.7) A SYNTH'S PANEL. A page is two rows of four round knobs and each row is a page of PAGES (params.c PK_ROW): KNOB
+ * 1-4 turn the lit row, SELECT and EDIT go to the next. Both rows are drawn, the other one dim; over them, large, the
+ * knob last turned. The knobs: the engine's list (core.h synpanel_t, from shared/engines/je_<engine>_panel.h), or with
+ * none its EDIT 1 and EDIT 2 as they are (their titles the sections, their labels the names). UX's drawing and rules
+ * (ux/edicion-de-motores-comun). */
 static int lnp_panel_row(const page_t *pg)               /* the row of the panel pg is, or -1 */
 {
     return !LNP_SEQ_UI && !ui.home && pg->scope == SC_TRACK && pg->id[0] >= P_PK0 && pg->id[0] < P_PK0 + P_PKN &&
-           !is_drum(TSEL) && ENGINES[TSEL->eng_req % NENGINES]->panel ? (int)((pg->id[0] - P_PK0) / 4u) : -1;
+           !is_drum(TSEL) && PK_HAS(TSEL) ? (int)((pg->id[0] - P_PK0) / 4u) : -1;
 }
-static uint32_t lnp_panel_pages(const synpanel_t *pn)
+static uint32_t lnp_panel_pages(const synpanel_t *pn) { return pn ? (pn->n + 7u) / 8u : 1u; }
+/* knob i of the engine's panel: its section and the name under it (0: an empty place) */
+static const char *lnp_panel_name(uint32_t i, const char **sec)
 {
-    uint32_t n = 0;
-    while (n < 4u && pn->title[n])
-        n++;
-    return n;
+    const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+    if (e->panel) {
+        if (i >= e->panel->n || e->panel->k[i].id == 0xFFu)
+            return 0;
+        *sec = JE_NAMES[e->panel->k[i].s];
+        return JE_NAMES[e->panel->k[i].n];
+    }
+    if (i >= 8u || !e->edit[i].label || e->edit[i].label[0] == '-')
+        return 0;
+    *sec = e->page_title[i / 4u];
+    return e->edit[i].label;
 }
-/* the footer on EDIT of a synth with a panel: its rows are counted as the panel's pages (two rows, one page: EDIT 1/5),
- * the pages after them (VOICE ...) follow; a row's title is EDIT, its own names are over its knobs */
+/* the footer on EDIT: the panel's rows are counted as its pages (two rows, one page: EDIT 1/5), the pages after them
+ * (VOICE ...) follow; a row's title is EDIT, its own names are over its knobs */
 UI_SMALL static void lnp_panel_count(const page_t *pg, char *ti, uint32_t *k, uint32_t *n)
 {
-    const synpanel_t *pn = ENGINES[TSEL->eng_req % NENGINES]->panel;
-    uint32_t i, rows = 0, pgs;
-    if (LNP_SEQ_UI || ui.home || pg->fam != FAM_EDIT || is_drum(TSEL) || !pn)
+    uint32_t i, rows = 0, pgs = lnp_panel_pages(ENGINES[TSEL->eng_req % NENGINES]->panel);
+    if (LNP_SEQ_UI || ui.home || pg->fam != FAM_EDIT || is_drum(TSEL) || !PK_HAS(TSEL))
         return;
     for (i = 0; i < NPAGES; i++)
         rows += lnp_panel_row(&PAGES[i]) >= 0 && page_shown(&PAGES[i]);
-    pgs = lnp_panel_pages(pn);
     if (rows < pgs || *n < rows)
         return;
     *n -= rows - pgs;
@@ -304,77 +312,92 @@ UI_SMALL static void lnp_panel_count(const page_t *pg, char *ti, uint32_t *k, ui
     } else if (*k > rows)
         *k -= rows - pgs;
 }
-/* knob k's value as the panel shows it: s the short text in the knob, the arc's part of 1000 returned (-1: none);
- * full: the engine's whole word (the large line) */
-UI_SMALL static int32_t lnp_panel_val(const synknob_t *k, const page_t *pg, uint32_t slot, char *s, int full)
+/* the value of a row's knob as the panel shows it: s the short text in the knob (four letters), the arc's part of
+ * 1000 returned (-1: none, a switch); full: the whole word (the large line). A synth with a list: 0.0 .. 10, a signed
+ * one -10 .. 10 on the same scale; the others 0 .. 100. Words, semitones and short counts as they are; the sound's
+ * transpose on a panel is the RANGE: 16', 8', 4' */
+UI_SMALL static int32_t lnp_panel_val(const page_t *pg, uint32_t slot, char *s, int full)
 {
     const char *unit;
     char b[12];
     int16_t *vp;
     const param_desc_t *d = page_desc(pg, slot, &vp);
-    int32_t v, q;
+    int32_t v, t, r, a;
     s[0] = 0;
     if (!d || !vp)
         return -1;
-    v = *vp, q = RATIO(d, v);
-    if (!k->show && d->min >= 0 && q >= 0) {             /* 0.0 .. 10.0 */
-        int32_t t = (q + 5) / 10;
-        fmt_int(s, t / 10);
-        b[0] = '.', b[1] = (char)('0' + t % 10), b[2] = 0;
-        str_cpy(s + str_len(s), b, 3);
-        return q;
+    v = *vp, r = d->max - d->min;
+    if (page_id(pg, slot) == P_TRANS && (v == 0 || v == 12 || v == -12)) {
+        str_cpy(s, v ? v > 0 ? "4'" : "16'" : "8'", 4);
+        return -1;
     }
-    param_format(d, (int16_t)v, b, &unit);
-    str_cpy(s, b, full ? 12 : 5);                        /* (in the knob: four letters) */
-    return k->show == 1u ? -1 : q;
+    if (d->names || d->fmt == F_ENUM || d->fmt == F_ONOFF || d->fmt == F_SEMI || (d->fmt == F_INT && r <= 64)) {
+        param_format(d, (int16_t)v, b, &unit);
+        str_cpy(s, b, full ? 12 : 5);
+        for (a = (int32_t)str_len(s); !full && a > 1 && (s[a - 1] == '-' || s[a - 1] == ' '); a--)
+            s[a - 1] = 0;
+        return d->names || d->fmt != F_SEMI ? (d->fmt == F_INT && !d->names ? RATIO(d, v) : -1) : RATIO(d, v);
+    }
+    if (r <= 0)
+        return -1;
+    t = d->min < 0 ? v * 100 / (v < 0 ? -d->min : d->max) : (v * 100 + d->max / 2) / d->max;   /* -100 .. 100 */
+    a = t < 0 ? -t : t;
+    if (t < 0)
+        *s++ = '-';
+    if (!ENGINES[TSEL->eng_req % NENGINES]->panel || a == 100)
+        fmt_int(s, ENGINES[TSEL->eng_req % NENGINES]->panel ? 10 : a);
+    else {
+        s[0] = (char)('0' + a / 10), s[1] = '.', s[2] = (char)('0' + a % 10), s[3] = 0;
+    }
+    return d->min < 0 ? 500 + t * 5 : t * 10;
 }
 UI_SMALL static void lnp_panel_draw(int row)
 {
     static uint32_t was;
-    const synpanel_t *pn = ENGINES[TSEL->eng_req % NENGINES]->panel;
     const page_t *p0 = cur_page() - (row & 1);           /* (the page's two rows: two pages of PAGES, one after the other) */
     uint32_t pg0 = (uint32_t)row / 2u * 8u, on = (uint32_t)row & 1u, hot = on * 4u + (ui.hot_col & 3u), r, i;
     uint32_t sig = (uint32_t)row * 977u + song.sel * 131u + TSEL->eng_req * 7919u + hot * 31u + (ui.hot_t != 0) * 17u;
+    const char *nm, *sec = 0;
     char s[12];
-    for (i = 0; i < 8u; i++)
-        if (pn->k[pg0 + i].id != 0xFFu)
-            sig = sig * 33u + (uint32_t)(uint16_t)TSEL->p[pn->k[pg0 + i].id];
+    for (i = 0; i < 8u; i++) {
+        int16_t *vp;
+        if (page_desc(p0 + i / 4u, i & 3u, &vp) && vp)
+            sig = sig * 33u + (uint32_t)(uint16_t)*vp;
+    }
     if (!ui.force && sig == was)
         return;
     was = sig;
     cv_begin(240, 28, C_BLACK);                          /* the knob last turned, large */
-    if (pn->k[pg0 + hot].id != 0xFFu) {
-        const synknob_t *k = &pn->k[pg0 + hot];
+    if ((nm = lnp_panel_name(pg0 + hot, &sec)) != 0) {
         int32_t w;
-        lnp_panel_val(k, p0 + on, hot & 3u, s, 1);
+        lnp_panel_val(p0 + on, hot & 3u, s, 1);
         w = (int32_t)text_w(&FONT_S, s) * 2;
         lnp_textk(236 - w, 3, s, C_HI, 2, 2);
-        lnp_textk(5, 3, k->n, TE_COL[hot & 3u], (int32_t)text_w(&FONT_S, k->n) * 2 < 224 - w ? 2 : 1, 2);
+        lnp_textk(5, 3, nm, TE_COL[hot & 3u], (int32_t)text_w(&FONT_S, nm) * 2 < 224 - w ? 2 : 1, 2);
     }
     cv_blit(0, 22);
     for (r = 0; r < 2u; r++) {
-        const synknob_t *k4 = &pn->k[pg0 + r * 4u];
         uint32_t a4, b4;
+        const char *s2;
         cv_begin(240, 76, C_BLACK);
         for (a4 = 0; a4 < 4u; a4 = b4 + 1u) {            /* the sections: a name and a line over the knobs that share it */
             int32_t x0, x1;
             b4 = a4;
-            if (k4[a4].id == 0xFFu)
+            if (!lnp_panel_name(pg0 + r * 4u + a4, &sec))
                 continue;
-            while (b4 < 3u && k4[b4 + 1u].id != 0xFFu && str_eq(k4[a4].s, k4[b4 + 1u].s))
+            while (b4 < 3u && lnp_panel_name(pg0 + r * 4u + b4 + 1u, &s2) && str_eq(sec, s2))
                 b4++;
             x0 = (int32_t)a4 * 60 + 3, x1 = (int32_t)b4 * 60 + 57;
-            cv_text((x0 + x1 - (int32_t)text_w(&FONT_S, k4[a4].s)) / 2, -1, &FONT_S, k4[a4].s, r == on ? C_AMB : C_DIM);
+            cv_text((x0 + x1 - (int32_t)text_w(&FONT_S, sec)) / 2, -1, &FONT_S, sec, r == on ? C_AMB : C_DIM);
             cv_rect(x0, 13, x1 - x0, 1, r == on ? C_AMB : C_LINE);
         }
         for (i = 0; i < 4u; i++) {
-            const synknob_t *k = &pn->k[pg0 + r * 4u + i];
             int32_t x = 30 + (int32_t)i * 60, cy = 36, a, q, end;
             uint16_t c = r == on ? TE_COL[i] : C_DIM;
             int lit = r == on && r * 4u + i == hot && ui.hot_t;
-            if (k->id == 0xFFu)
+            if (!(nm = lnp_panel_name(pg0 + r * 4u + i, &sec)))
                 continue;
-            end = lnp_panel_val(k, p0 + r, i, s, 0) * 768 / 1000;
+            end = lnp_panel_val(p0 + r, i, s, 0) * 768 / 1000;
             for (a = 0; a <= 768; a += 3) {              /* the arc: 270 degrees from the lower left */
                 uint32_t t = (uint32_t)(384 + a) & 1023u;
                 int32_t co = SINE[(t + 256u) & 1023u], si = SINE[t];
@@ -384,10 +407,27 @@ UI_SMALL static void lnp_panel_draw(int row)
             if (lit)
                 te_disc(x, cy, 15, c);
             cv_text(x - (int32_t)text_w(&FONT_S, s) / 2, cy - 7, &FONT_S, s, r == on ? (lit ? C_BLACK : C_HI) : C_GRAY);
-            cv_text(x - (int32_t)text_w(&FONT_S, k->n) / 2, 59, &FONT_S, k->n, r == on ? C_HI : C_GRAY);
+            cv_text(x - (int32_t)text_w(&FONT_S, nm) / 2, 59, &FONT_S, nm, r == on ? C_HI : C_GRAY);
         }
         cv_blit(0, 50 + (int32_t)r * 76);
     }
+}
+/* a panel's RANGE (the sound's transpose on a row): a detent an octave, to the nearest one that way from a value
+ * between; 16' .. 4', and no further from them than the sound already is */
+UI_SMALL static int lnp_panel_range(const page_t *pg, uint32_t slot, int32_t steps)
+{
+    int32_t v, to;
+    const char *say;
+    if (lnp_panel_row(pg) < 0 || page_id(pg, slot) != P_TRANS || !steps)
+        return 0;
+    v = TSEL->p[P_TRANS];
+    to = steps > 0 ? (v + 24) / 12 * 12 - 12 : (v + 35) / 12 * 12 - 36;   /* (v -24 .. 24: the octave above, below) */
+    to = clamp(to, v < -12 ? v : -12, v > 12 ? v : 12);
+    if ((say = param_touch(TSEL, P_TRANS)) != 0)
+        ui_message(say);
+    TSEL->p[P_TRANS] = (int16_t)to;
+    ml_knob(TSEL, P_TRANS);
+    return 1;
 }
 UI_SMALL static int lnp_on_columns_top(void)
 {
@@ -1184,6 +1224,8 @@ UI_SMALL static int lnp_on_tracks_knob(uint32_t *slot, int32_t steps)
 /* edit_param: KNOB 4 is ACTION, SAVE runs it (lnp_pages.c); its pages' knobs */
 UI_SMALL static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t steps)
 {
+    if (lnp_panel_range(pg, slot, steps))                /* (2.7) */
+        return 1;
     if (!LNP_SEQ_UI && lnp_act_knob(slot, steps))
         return 1;
     if (!LNP_SEQ_UI && pg->fam == FAM_GLO && pg->graph == GR_NONE && steps &&

@@ -217,13 +217,19 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
     int32_t at_shp;              /* (2.6) AFTERTOUCH's part of shape (J-DX7: the feedback; the LFO's is its vibrato) */
 } vmod_t;
 
-/* LIVEnPERF 2.7: a synth's panel as this firmware keeps it (lnp_panel.h). title: its pages' names (0: no more pages),
- * eight knobs a page, two rows of four; k: the value a knob turns (a track value; 0xFF: an empty place, or one this
- * firmware has no value for yet), how it is shown (0: as 0.0 .. 10.0, else in its own words), its section (drawn once
- * over the knobs side by side that share it) and the name under it. P_PK0 + n: the panel's knob n as a page's id
- * (params.c page_id): past every track value, and not 0xFF */
-typedef struct { uint8_t id, show; const char *s, *n; } synknob_t;
-typedef struct synpanel { const char *title[4]; synknob_t k[32]; } synpanel_t;
+/* LIVEnPERF 2.7: a synth's panel as this firmware keeps it (lnp_panel.h): n knobs, eight a page, two rows of four; a
+ * knob: the value it turns (a track value; 0xFF: an empty place, or one this firmware has no value for yet), its section
+ * (drawn once over the knobs side by side that share it) and the name under it, both words of JE_NAMES (params.c).
+ * An engine with none (.panel 0) shows its EDIT 1 and EDIT 2 the same way, from its own page_title and edit[].
+ * P_PK0 + n: the panel's knob n as a page's id (params.c page_id): past every track value, and not 0xFF */
+#define JE_NAME(t, s) JE_N_##t,
+enum {
+#include "../../shared/engines/je_panel_names.h"
+    JE_N_N
+};
+#undef JE_NAME
+typedef struct { uint8_t id, s, n; } synknob_t;
+typedef struct synpanel { uint8_t n; synknob_t k[]; } synpanel_t;
 #define P_PK0 0xC0u
 #define P_PKN 32u
 typedef struct {
