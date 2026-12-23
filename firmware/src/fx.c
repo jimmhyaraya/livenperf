@@ -457,8 +457,8 @@ typedef struct {
     uint8_t xo;                                         /* LIVEnPERF 2.2: blocks left of the fade to off (DJF_XO) */
     uint8_t xi;                                         /* blocks left of the fade into the low-pass (DJF_XO) */
     int32_t z[4][2];                                    /* the SVF states, per channel */
+    uint8_t up[4];                                      /* (LIVEnPERF 2.6) per channel: its states 64 times finer (djf_fine) */
     int32_t e[4][2];                                    /* (LIVEnPERF 2.6) djf_lp's: under a step, what its shifts left */
-    uint8_t q;                                          /* (LIVEnPERF 2.6) per channel: its last block was within a step */
 } djf_t;
 static djf_t djf, tflt[NTRK];
 
@@ -539,7 +539,6 @@ static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t 
     uint32_t i;
     int32_t *z = f->z[ch];
     int32_t s[2], e[2];                                 /* (LIVEnPERF 2.6: the states in registers for the block) */
-    uint32_t u = 0;
     if ((f->seed >> ch) & 1u) {
         f->seed &= (uint8_t)~(1u << ch);
         if (f->mode < 0 && n) {
@@ -547,24 +546,9 @@ static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t 
             z[1] = clamp(b[0], -140000, 140000);
         }
     }
-    /* (LIVEnPERF 2.6, Jim on the FM-1: a low whistle for a second as DRY PLUCK ends, TONE -40) an input within a step, the
-     * end of a tail, has a mean under a step, and djf_lp, exact in the mean, gave it as bursts of 0 and 1 at a pitch set by
-     * the cutoff. Such a block, after another, is silence to the low-pass: 0 out of it and its states at rest. Looked at
-     * only after a block that was (q): nothing more for a block that sounds than an add and an or per sample */
-    if (((f->q >> ch) & 1u) && !f->xo && !f->xi) {
-        for (i = 0; i < n && (uint32_t)(b[i] + 1) < 3u; i++)
-            ;
-        if (i == n) {
-            z[0] = z[1] = f->e[ch][0] = f->e[ch][1] = 0;
-            for (i = 0; f->mode < 0 && i < n; i++)
-                b[i] = 0;                               /* (to the right the output is the input less the low-pass: as it is) */
-            return;
-        }
-    }
     s[0] = z[0], s[1] = z[1], e[0] = f->e[ch][0], e[1] = f->e[ch][1];
     for (i = 0; i < n; i++) {
         int32_t x = clamp(b[i], -140000, 140000), y = djf_lp(c, x, &s[0], &s[1], e);
-        u |= (uint32_t)(x + 1);
         y = f->mode < 0 ? y : x - y;
         if (f->xo)                                      /* (LIVEnPERF 2.2) to the signal, sample by sample (w: 1023 ..
                                                          * 0, DJF_XO_LOG2 bits); blended with the clamped x, b[i] - x
@@ -575,12 +559,35 @@ static void djf_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t 
         b[i] = y;
     }
     z[0] = s[0], z[1] = s[1], f->e[ch][0] = e[0], f->e[ch][1] = e[1];
-    f->q = (uint8_t)((f->q & ~(1u << ch)) | ((u < 4u && n) << ch));   /* (x + 1 of 0, 1, 2 only) */
+}
+/* LIVEnPERF 2.6 (QA, Jim on the FM-1: a whistle as DRY PLUCK ends, TONE -40): in whole steps the states never came to rest
+ * under a quiet signal and rang at the cutoff, +-1 step. A quiet block is filtered 64 times finer. pk: the block's peak in
+ * the filter's range; 1: finer (in << 6, out >> 6), the states taken there and back with it */
+static int djf_fine(djf_t *f, uint32_t ch, int32_t pk)
+{
+    int32_t *z = f->z[ch], a = z[0] < 0 ? -z[0] : z[0], k = z[1] < 0 ? -z[1] : z[1];
+    a = k > a ? k : a;
+    if (f->up[ch] && (pk > 500 || a > 100000))          /* louder: whole steps again (a: well inside djf_lp's +-150000) */
+        z[0] = (z[0] + 32) >> 6, z[1] = (z[1] + 32) >> 6, f->up[ch] = 0;
+    else if (!f->up[ch] && pk < 250 && a < 1000)
+        z[0] = z[0] * 64 + (f->e[ch][0] >> 7), z[1] = z[1] * 64 + (f->e[ch][1] >> 7), f->up[ch] = 1;
+    return f->up[ch];
 }
 /* a track's filter on a signal at 4x its level (b >> 2 into the filter's range, back << 2) */
 static void tflt_run(djf_t *f, const tsvf_t *c, int32_t *b, uint32_t n, uint32_t ch)
 {
     uint32_t i;
+    int32_t pk = 0, a;
+    for (i = 0; i < n; i++)
+        a = b[i] < 0 ? -b[i] : b[i], pk = a > pk ? a : pk;
+    if (djf_fine(f, ch, pk >> 2)) {
+        for (i = 0; i < n; i++)
+            b[i] *= 16;
+        djf_run(f, c, b, n, ch);
+        for (i = 0; i < n; i++)
+            b[i] = (b[i] + 8) >> 4;
+        return;
+    }
     for (i = 0; i < n; i++)
         b[i] >>= 2;
     djf_run(f, c, b, n, ch);
@@ -1146,6 +1153,21 @@ static void djf_process(int32_t *l, int32_t *r, uint32_t n)
     for (i = 0; i < n; i++) {
         a = l[i] < 0 ? -l[i] : l[i], pk = a > pk ? a : pk;
         a = r[i] < 0 ? -r[i] : r[i], pk = a > pk ? a : pk;
+    }
+    if (!djf_sh) {                                      /* (both channels together: the louder one's peak) */
+        uint32_t up = (uint32_t)djf_fine(&djf, 0, pk) | (uint32_t)djf_fine(&djf, 1, pk) << 1;
+        if (up == 3u) {
+            for (i = 0; i < n; i++)
+                l[i] *= 64, r[i] *= 64;
+            djf_run(&djf, &c, l, n, 0);
+            djf_run(&djf, &c, r, n, 1);
+            for (i = 0; i < n; i++)
+                l[i] = (l[i] + 32) >> 6, r[i] = (r[i] + 32) >> 6;
+            return;
+        }
+        for (i = 0; i < 2u; i++)                        /* (one of the two not yet: neither) */
+            if (up >> i & 1u)
+                djf.z[i][0] = (djf.z[i][0] + 32) >> 6, djf.z[i][1] = (djf.z[i][1] + 32) >> 6, djf.up[i] = 0;
     }
     for (i = 0; i < 4u; i++)
         a = djf.z[i >> 1][i & 1u], a = a < 0 ? -a : a, zk = a > zk ? a : zk;

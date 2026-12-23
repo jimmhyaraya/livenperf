@@ -272,37 +272,37 @@ int main(void)
                 (unsigned long)(er * 1000.0), (long)left);
         check(er <= 1.0 && left <= 1, s);
     }
-    /* (Jim on the FM-1, 956abb94) J-106's DRY PLUCK, a chord of three, TONE to the left: as its tail ended, a low whistle for
-     * half a second. The input within a step came out of the exact low-pass as bursts of 0 and 1 step. From 0.7 s after
-     * the keys to the end: how many times the output moves between two samples: 1681 before, 157 now (to the right
-     * the input's own last steps pass, here and there) */
+    /* (Jim on the FM-1, 956abb94: a low whistle for a second as J-106's DRY PLUCK ends with TONE at -40; QA: in two other
+     * presets too) the end of a tail reaches a track's filter within a step or two, and in whole steps the states never came
+     * to rest: bursts of 0 and 1 step at a pitch set by the cutoff. A quiet block is filtered 64 times finer (djf_fine).
+     * A track's filter on such an input, sparse single steps, against the exact filter: the mean square of the difference,
+     * at the track's level (4.4 in whole steps) */
     {
-        static const int8_t TN[3] = { -40, -63, 40 };
-        static int32_t o[2u * CTL];
-        uint32_t g, mv = 0, ml = 0;
-        for (g = 0; g < 3u; g++) {
-            track_t *t = TSEL;
-            int32_t pv = 0;
-            for (i = 0; i < ENG_DCO.npresets && strcmp(ENG_DCO.presets[i].name, "DRY PLUCK"); i++)
-                ;
-            host_preset(t, ENGI_DCO, i < ENG_DCO.npresets ? i : 0u);
-            t->p[P_TFLT] = TN[g];
-            for (i = 0; i < 400u; i++)
-                mix_block(o, CTL);
-            trk_note_on(t, 36, 100), trk_note_on(t, 43, 100), trk_note_on(t, 48, 100);
-            for (i = 0; i < 26460u / CTL; i++)
-                mix_block(o, CTL);
-            trk_note_off(t, 36), trk_note_off(t, 43), trk_note_off(t, 48);
-            for (i = 0; i < 61740u / CTL; i++) {
-                mix_block(o, CTL);
-                for (k = 0; k < CTL; k++)
-                    mv += i >= 30870u / CTL && o[2u * k] != pv, ml += g < 2u && i >= 30870u / CTL && o[2u * k] != pv, pv = o[2u * k];
+        static djf_t F;
+        static int32_t b[CTL];
+        tsvf_t c;
+        double d1 = 0, d2 = 0, er = 0, a1, a2, a3;
+        uint32_t r = 12345u, n = 0;
+        memset(&F, 0, sizeof F);
+        F.mode = -1;
+        tsvf_coef(&c, (127 << 8) - 40 * 360, 40);
+        a1 = c.a1 / 8192.0, a2 = c.a2 / 8192.0, a3 = c.a3 / 8192.0;
+        for (i = 0; i < 3000u; i++) {
+            double ref[CTL];
+            for (k = 0; k < CTL; k++) {
+                double v3, v1, v2;
+                r = r * 1664525u + 1013904223u;
+                b[k] = (r >> 24) < (i < 1500u ? 64u : 24u) ? -4 : 0;    /* (a step of the filter's, one sample in 4, then in 10) */
+                v3 = b[k] - d2, v1 = a1 * d1 + a2 * v3, v2 = d2 + a2 * d1 + a3 * v3;
+                d1 = 2 * v1 - d1, d2 = 2 * v2 - d2, ref[k] = v2;
             }
+            tflt_run(&F, &c, b, CTL, 0);
+            for (k = 0; i >= 200u && k < CTL; k++)
+                er += (b[k] - ref[k]) * (b[k] - ref[k]), n++;
         }
-        sprintf(s, "DRY PLUCK's tail, TONE -40, -63 and 40: the output moves %lu times (250 at most)", (unsigned long)mv);
-        check(mv <= 250u, s);
-        sprintf(s, "of them to the left, where the low-pass is all of the output: %lu (80 at most)", (unsigned long)ml);
-        check(ml <= 80u, s);
+        er /= n;
+        sprintf(s, "a track's filter under single steps: %lu/1000 from the exact one, mean square (400 at most)", (unsigned long)(er * 1000.0));
+        check(er <= 0.4, s);
     }
     return fails;
 }
