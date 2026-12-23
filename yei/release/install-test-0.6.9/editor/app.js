@@ -21,11 +21,14 @@ const exists = (p) => p >= 0 && p < GROUPS.length * GS && (p % GS) < grp(p).name
 const factoryName = (p) => grp(p).names[p % GS] || "";
 // (Yei 0.3.1) the natural order as the firmware's (yei_store.h yei_nat_at): J-MINI's and J-PRO's INIT from their
 // 4th / 5th place to their 24th, the ones after it one up (the keys stay)
-const NAT_INIT = { 4: 3, 5: 4 }, NAT_N = 24;
+// (0.6.9) J-PRO: the original's 35 programs (presets 24 .. 58 of its group) first, then its own 24
+const NAT_INIT = { 4: 3, 5: 4 }, NAT_N = 24, NAT_P5 = 35;
+const natOwn = (i, n) => (n < i ? n : n === NAT_N - 1 ? i : n + 1);
 const natAt = (k) => {
   const g = Math.floor(k / GS), n = k % GS, i = NAT_INIT[g];
-  if (i === undefined || n < i || n >= NAT_N) return k;
-  return g * GS + (n === NAT_N - 1 ? i : n + 1);
+  if (g === 5 && n < NAT_P5 + NAT_N) return g * GS + (n < NAT_P5 ? NAT_N + n : natOwn(i, n - NAT_P5));
+  if (i === undefined || n >= NAT_N) return k;
+  return g * GS + natOwn(i, n);
 };
 const NATURAL = [];
 // (0.4) the groups in the keyboard's list order: J-CZ1 (Z), J-B3 (H) and (0.5) J-BEAT (R) come after U in the numbers,
