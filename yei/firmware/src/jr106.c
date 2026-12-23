@@ -242,6 +242,7 @@ static int jr_name_of(uint32_t idx, char *b)
  * player sees and steps through changed. (JR_LIST_G / JR_LIST_G1 below) */
 #define JR_NLIST 12u
 _Static_assert(NELEM(jr_last) == JR_NLIST, "one last-played preset a list");
+_Static_assert(P5_N == YEI_NAT_P5 && NELEM(POLYMOD_PRESETS) == YEI_NAT_P5 + YEI_NAT_N, "J-PRO: the original's programs first (yei_store.h)");
 enum { JR_L106, JR_LMINI, JR_LPRO, JR_LFISA, JR_LC80, JR_LCZ1, JR_LB3, JR_LBEAT, JR_LJ8, JR_LDX7, JR_LOBX, JR_LUSER };   /* (JR_LUSER: J-FAV) */
 /* list l: the groups JR_LIST_G[l] .. JR_LIST_G1[l] - 1 (0.4: J-CZ1's Z and J-B3's H come after U in the numbers, before
  * USER in the lists) */

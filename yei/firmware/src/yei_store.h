@@ -28,20 +28,35 @@
  * 24th, the ones after it one up. The keys (the user's versions) stay: only the order and the numbers shown move.
  * yei_nat_at(k): the preset at natural place k; yei_nat_pos(p): preset p's natural place (the same space 0..575) */
 #define YEI_NAT_N 24u
+/* (0.6.9, JJ) J-PRO: the original's programs first, 1 .. YEI_NAT_P5 (the presets YEI_NAT_N .. of its table, added after
+ * its own); then its own 24 as before, INIT last. The keys stay, so what was saved or made a favourite is the same sound */
+#define YEI_NAT_P5 35u
 static inline uint32_t yei_nat_init(uint32_t g) { return g == 4u ? 3u : g == 5u ? 4u : 0xFFu; }
+static inline uint32_t yei_nat_own(uint32_t i, uint32_t n)        /* place n of a list of 24 -> its preset */
+{
+    return n < i ? n : n == YEI_NAT_N - 1u ? i : n + 1u;
+}
+static inline uint32_t yei_nat_ownp(uint32_t i, uint32_t n)       /* .. and back */
+{
+    return n < i ? n : n == i ? YEI_NAT_N - 1u : n - 1u;
+}
 static inline uint16_t yei_nat_at(uint32_t k)
 {
     uint32_t g = k / 64u, n = k % 64u, i = yei_nat_init(g);
-    if (i == 0xFFu || n < i || n >= YEI_NAT_N)
+    if (g == 5u && n < YEI_NAT_P5 + YEI_NAT_N)
+        return (uint16_t)(g * 64u + (n < YEI_NAT_P5 ? YEI_NAT_N + n : yei_nat_own(i, n - YEI_NAT_P5)));
+    if (i == 0xFFu || n >= YEI_NAT_N)
         return (uint16_t)k;
-    return (uint16_t)(g * 64u + (n == YEI_NAT_N - 1u ? i : n + 1u));
+    return (uint16_t)(g * 64u + yei_nat_own(i, n));
 }
 static inline uint16_t yei_nat_pos(uint32_t p)
 {
     uint32_t g = p / 64u, n = p % 64u, i = yei_nat_init(g);
-    if (i == 0xFFu || n < i || n >= YEI_NAT_N)
+    if (g == 5u && n < YEI_NAT_P5 + YEI_NAT_N)
+        return (uint16_t)(g * 64u + (n >= YEI_NAT_N ? n - YEI_NAT_N : YEI_NAT_P5 + yei_nat_ownp(i, n)));
+    if (i == 0xFFu || n >= YEI_NAT_N)
         return (uint16_t)p;
-    return (uint16_t)(g * 64u + (n == i ? YEI_NAT_N - 1u : n - 1u));
+    return (uint16_t)(g * 64u + yei_nat_ownp(i, n));
 }
 #define YEI_STORE_MAX 128u               /* edited presets (user's versions) the store holds at most */
 
