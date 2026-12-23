@@ -7,6 +7,11 @@
   cpu_motores.py --jim-dijo-si --motor PHASE,WHEEL,SUPERSAW --extremos
                                                y en el preset mas pesado de cada uno, cada perilla del motor al minimo y al maximo,
                                                y al final todas juntas en su lado mas pesado (PEOR JUNTO)
+  cpu_motores.py --jim-dijo-si --rapido 1 --punch
+                                               los 27 efectos PUNCH sobre el sonido mas pesado, y el efecto mas pesado sobre el
+                                               mas pesado de cada motor
+  cpu_motores.py --jim-dijo-si --motor ANALOG --girar MIX,DRV
+                                               esas perillas girando mientras suena el acorde
   cpu_motores.py --emulador livenperf.wasm     prueba el guion sin equipo (el emulador no mide CPU: sale 0)
 
 Sirve con la version normal, 2.4 o posterior, y con motores nuevos: los pregunta con NAMES hasta que el equipo no contesta mas.
@@ -28,6 +33,7 @@ from targets import EmuTarget, FM1Target, TargetError  # noqa: E402
 GET, SET, DUMP, DESC, PRESET, NAMES = 2, 3, 4, 5, 8, 10
 BLOQUE_US = 256 * 1e6 / 44100                             # (audio.c: HALF_FRAMES / FS)
 ACORDE = [48, 52, 55, 59, 62, 65, 69, 72, 76, 79]
+CC_EFECTO, CC_PUNCH, NFX = 15, 30, 27                      # (los de fabrica: REMOTE PUNCH elige, PEDAL PUNCH mantiene; punch.c)
 PRUEBA_E = 8                                              # las 8 perillas del motor: P_E0 .. P_E7
 
 
@@ -76,19 +82,37 @@ class Equipo:
         for n in self.notas:
             self.t.midi(0x80 | self.ch, n, 0)
 
-    def mide(self):
+    def cc(self, c, v):
+        self.t.midi(0xB0 | self.ch, c, v)
+
+    def mide(self, efecto=None, girar=()):
+        """efecto: el PUNCH mantenido desde antes de medir; girar: [(perilla, minimo, maximo)] a la vez"""
         for n in self.notas:
             self.t.midi(0x90 | self.ch, n, 100)
         self.t.wait(350)
+        if efecto is not None:
+            self.cc(CC_EFECTO, (efecto * 128 + NFX - 1) // NFX)
+            self.t.wait(60)
+            self.cc(CC_PUNCH, 127)
+            self.t.wait(250)
         self.t.stats(clear=True)
         media = 0.0
-        for _ in range(3):
-            self.t.wait(200)
+        for v in range(3 if not girar else 8):
+            if girar:
+                for i in range(12):
+                    x = abs((v * 12 + i) % 24 - 12) / 12
+                    for k, lo, hi in girar:
+                        self.pide(SET, bytes([0, k]) + v14(round(lo + x * (hi - lo))))
+            else:
+                self.t.wait(200)
             s = self.t.stats()
             if s is None:
                 raise TargetError("STATS no responde")
             media = max(media, s["cpu_pct"])
         self.silencio()
+        if efecto is not None:
+            self.cc(CC_PUNCH, 0)
+            self.t.wait(150)
         self.t.wait(60)
         return {"media": round(media, 1), "pico": round(100 * s.get("audio_max_us", 0) / BLOQUE_US, 1), "late": s.get("late", 0),
                 "shed": s.get("shed", 0), "given_up": s.get("given_up", 0)}
@@ -115,16 +139,15 @@ def main():
     a.add_argument("--motor", default="", help="numeros o nombres (--nombres), separados por coma")
     a.add_argument("--nombres", default="", help="JSON {numero: nombre} para los motores nuevos")
     a.add_argument("--extremos", action="store_true")
-    a.add_argument("--p-e0", type=int, default=64, help="el numero de P_E0 (64 hasta la 2.5)")
+    a.add_argument("--punch", action="store_true", help="usa CC 15 y CC 30 del canal: el mapa MIDI de fabrica")
+    a.add_argument("--girar", default="", help="etiquetas de las perillas del motor, separadas por coma")
     a.add_argument("--salida", default="cpu-motores")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
         raise SystemExit("va a sonar y cambia el sonido vivo: falta --jim-dijo-si")
     if not 1 <= o.notas <= len(ACORDE):
         raise SystemExit("--notas 1..%d" % len(ACORDE))
-    nom = dict(enumerate(["ANALOG", "", "PHASE", "CHIP", "SAMPLE", "VOICE", "", "WHEEL", "", "FM6", "PHYS", "NOISE", "LADDER",
-                          "POLYMOD", "DCO", "ACID", "STRINGS", "TINE", "CLAV", "OPS4", "SLICE", "WAVE", "SUPERSAW", "LA", "REED",
-                          "BLADE"]))
+    nom = {}
     if o.nombres:
         nom.update({int(k): v for k, v in json.loads(o.nombres).items()})
     quiere = {x.strip().upper() for x in o.motor.split(",") if x.strip()}
@@ -138,6 +161,14 @@ def main():
             raise SystemExit("no contesta INFO o STATS")
         if s.get("playing") or s.get("show"):
             raise SystemExit("esta tocando o en SHOW: detener y salir de SHOW")
+        nr = len(info["raw"][:info["raw"].index(0)]) + 1      # INFO: el texto, NENGINES, P_COUNT, G_COUNT, NSTEP, P_E0, los nombres
+        p_e0, z = info["raw"][nr + 4], nr + 5
+        for e in range(info["raw"][nr]):
+            f = info["raw"].index(0, z)
+            nom.setdefault(e, bytes(info["raw"][z:f]).decode("ascii", "replace"))
+            z = f + 1
+        gira = {x.strip().upper() for x in o.girar.split(",") if x.strip()}
+        peores = []
         print("%s, reposo %.1f %%" % (info["text"], s["cpu_pct"]))
         ini = q.pide(DUMP)
         for e, ps in q.motores():
@@ -156,7 +187,7 @@ def main():
             if o.extremos and peor:
                 junto = []
                 for k in range(PRUEBA_E):
-                    d = q.pide(DESC, bytes([0, o.p_e0 + k]))
+                    d = q.pide(DESC, bytes([0, p_e0 + k]))
                     if not d:
                         continue
                     lo, hi = s14(d, 3), s14(d, 5)
@@ -164,7 +195,7 @@ def main():
                     lados = []
                     for v in sorted({lo, hi}):
                         q.carga(e, peor["preset"])
-                        q.pide(SET, bytes([0, o.p_e0 + k]) + v14(v))
+                        q.pide(SET, bytes([0, p_e0 + k]) + v14(v))
                         t.wait(120)
                         filas.append(dict(motor=e, nombre=n, preset=peor["preset"], sonido=peor["sonido"], caso="%s=%d" % (et, v),
                                           **q.mide()))
@@ -172,17 +203,45 @@ def main():
                     junto.append((k, max(lados)[2]))
                 q.carga(e, peor["preset"])
                 for k, v in junto:
-                    q.pide(SET, bytes([0, o.p_e0 + k]) + v14(v))
+                    q.pide(SET, bytes([0, p_e0 + k]) + v14(v))
                 t.wait(120)
                 filas.append(dict(motor=e, nombre=n, preset=peor["preset"], sonido=peor["sonido"], caso="PEOR JUNTO", **q.mide()))
             if peor:
+                peores.append(peor)
+                if gira:
+                    q.carga(e, peor["preset"])
+                    g = []
+                    for k in range(PRUEBA_E):
+                        d = q.pide(DESC, bytes([0, p_e0 + k]))
+                        if d and bytes(d[9:d.index(0, 9)]).decode("ascii", "replace").upper() in gira:
+                            g.append((p_e0 + k, s14(d, 3), s14(d, 5)))
+                    if g:
+                        filas.append(dict(motor=e, nombre=n, preset=peor["preset"], sonido=peor["sonido"],
+                                          caso="GIRANDO " + "+".join(sorted(gira)), **q.mide(girar=g)))
                 w = max((f for f in filas if f["motor"] == e), key=lambda f: (f["pico"], f["media"]))
                 print("%2d %-9s pico %5.1f %%  media %5.1f %%  %-12s %-10s %s" % (e, n, w["pico"], w["media"], w["sonido"], w["caso"],
                                                                                marca(w)), flush=True)
+        if o.punch and peores:
+            def con(b, fx):
+                q.carga(b["motor"], b["preset"])
+                t.wait(120)
+                filas.append(dict(b, caso="PUNCH %d" % (fx + 1), **q.mide(efecto=fx)))
+                return filas[-1]
+            b = max(peores, key=lambda f: (f["pico"], f["media"]))
+            fx = [con(b, i) for i in range(NFX)]
+            w = max(range(NFX), key=lambda i: (fx[i]["pico"], fx[i]["media"]))
+            print("PUNCH sobre %s %s: el mas pesado es el %d, pico %.1f %%, media %.1f %%" % (b["nombre"], b["sonido"], w + 1,
+                                                                                          fx[w]["pico"], fx[w]["media"]))
+            for c in peores:
+                m = con(c, w)
+                print("%2d %-9s con PUNCH %-2d pico %5.1f %%  media %5.1f %%  %s" % (c["motor"], c["nombre"], w + 1, m["pico"],
+                                                                                   m["media"], marca(m)), flush=True)
         if ini:
             q.carga(ini[0], ini[1])
     finally:
         q.silencio()
+        if o.punch:
+            q.cc(CC_PUNCH, 0)
         t.midi(0xB0 | q.ch, 123, 0)
         t.midi(0xB0 | q.ch, 120, 0)
         t.close()
