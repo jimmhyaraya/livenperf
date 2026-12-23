@@ -7,8 +7,9 @@ made by /mnt/project-files/livenperf/splash/final/compose.py), into firmware/src
   tools/gen_lnp_splash.py [png] [out.h]
 
 Rows 0..H-1 (the scene and the wordmark; the lines under it are text, splash.c): the scene quantized to 64 - k colours
-(PIL FASTOCTREE, no dither), the wordmark's k colours kept as they are. Each row: runs of one colour, a byte idx << 2 | n
-for n 1..3, idx << 2 then a byte n for longer ones (rows never run into the next). The palette RGB565."""
+(PIL FASTOCTREE, no dither), the wordmark's k colours kept as they are. Lossless (2.6: 6 KB; runs per row took 15.8 KB):
+a pixel is "as the one left?", else "as the one above?", else its 6 bits of colour, each an adaptive bit in a binary range
+coder (12-bit chances, shift 4), the first two by which of the pixels around are alike. The palette RGB565."""
 import sys
 from pathlib import Path
 from PIL import Image
@@ -30,19 +31,67 @@ pal = sorted({c for _, c in full.getcolors(1 << 16)})
 assert len(pal) <= 64, len(pal)
 ix = {c: i for i, c in enumerate(pal)}
 px = full.load()
-data = bytearray()
-for y in range(H):
-    x = 0
-    while x < W:
-        p = px[x, y]
-        n = 1
-        while x + n < W and px[x + n, y] == p:
-            n += 1
-        if n <= 3:
-            data.append(ix[p] << 2 | n)
+px = [[ix[px[x, y]] for x in range(W)] for y in range(H)]
+
+
+class Coder:
+    """the encoder of splash.c's lnp_spl_bit"""
+    def __init__(self):
+        self.p, self.low, self.rng, self.out = [2048] * 192, 0, 0xFFFFFFFF, bytearray()
+
+    def carry(self):
+        if self.low >> 32:
+            self.low &= 0xFFFFFFFF
+            i = len(self.out) - 1
+            while self.out[i] == 255:
+                self.out[i] = 0
+                i -= 1
+            self.out[i] += 1
+
+    def bit(self, c, b):
+        bound = (self.rng >> 12) * self.p[c]
+        if b:
+            self.low += bound
+            self.rng -= bound
+            self.p[c] -= self.p[c] >> 4
         else:
-            data += bytes((ix[p] << 2, n))
-        x += n
+            self.rng = bound
+            self.p[c] += (4096 - self.p[c]) >> 4
+        self.carry()
+        while self.rng < 1 << 24:
+            self.out.append(self.low >> 24)
+            self.low = self.low << 8 & 0xFFFFFFFF
+            self.rng <<= 8
+
+    def end(self):
+        for _ in range(4):
+            self.out.append(self.low >> 24)
+            self.low = self.low << 8 & 0xFFFFFFFF
+        return self.out
+
+
+def at(y, x):
+    return px[y][x] if y >= 0 and 0 <= x < W else 0
+
+
+co = Coder()
+for y in range(H):
+    for x in range(W):
+        v, l, u, ul = px[y][x], at(y, x - 1), at(y - 1, x), at(y - 1, x - 1)
+        c = (l == u) | (l == ul) << 1 | (u == ul) << 2 | (u == at(y - 1, x + 1)) << 3 | (l == at(y, x - 2)) << 4 | \
+            (u == at(y - 2, x)) << 5
+        co.bit(c, v == l)
+        if v == l:
+            continue
+        if u != l:
+            co.bit(64 + c, v == u)
+            if v == u:
+                continue
+        m = 1
+        for i in range(5, -1, -1):
+            co.bit(128 + m, v >> i & 1)
+            m = m * 2 + (v >> i & 1)
+data = co.end()
 
 
 def rgb565(c):
