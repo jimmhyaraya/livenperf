@@ -2,7 +2,7 @@
 
 **Eleven synths in one firmware for the M-VAVE SMK-37 Pro and Elite, all played the same way — built on Jr-106 by FLM Firmware Lab (Fabio Lopes Music).**
 
-> **Beta.** 0.6.6 has been tested on a computer, running the firmware's own code; it has not been tried on a keyboard yet, so the processor's load with big chords is not measured. Installing custom firmware is at your own risk: back up your keyboard's flash and keep M-VAVE's stock V016 package for your model at hand.
+> **Beta.** 0.6.6 has been measured on an SMK-37 Elite: every preset of the eleven synths with an 8-note chord, no late audio and no note dropped, 73 % of the processor at most. The SMK-37 Pro package is the same firmware but has not been tried on a Pro yet. Installing custom firmware is at your own risk: back up your keyboard's flash and keep M-VAVE's stock V016 package for your model at hand.
 
 This is the first public release since 0.3: everything prepared in 0.4, 0.5 and 0.6 comes with it.
 
@@ -53,7 +53,7 @@ With J-106 (1–256), J-MINI, J-PRO, J-C80 and J-FISA (1–24 each) that makes 6
 
 ## Coming from 0.3
 
-**What you saved stays.** Your edited presets, your USER sounds (now J-FAV), the preset order you set in the web editor and your velocity settings are all read by 0.6.6. We checked it on a computer with a memory written by 0.3: 100 edited presets, 25 USER sounds and a custom order came back with every value the same. It has not been tried on a keyboard, so **make a backup in the web editor first**.
+**What you saved stays.** Your edited presets, your USER sounds (now J-FAV), the preset order you set in the web editor and your velocity settings are all read by 0.6.6. We checked it on a computer with a memory written by 0.3: 100 edited presets, 25 USER sounds and a custom order came back with every value the same. Updating from 0.3 has not been tried on a keyboard, so **make a backup in the web editor first**.
 
 What you will notice:
 
