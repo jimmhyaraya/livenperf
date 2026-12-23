@@ -29,6 +29,9 @@
 #define YEI_C_LFO 0xFE89u         /* #ffd34d: the LFO knobs */
 /* the FX page, J-106's (jr106.c JR_NF and jr_turn's FX case): (0.6, JJ) the preset's LEVEL is its last knob on every
  * synth, and on no other page */
+/* (0.7) the FX page's sections over its round knobs (yei_panel.h ksec) */
+static const yei_psec_t YEI_KS_FXI[] = {{"INSERT", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}},
+                        YEI_KS_FXC[] = {{"MASTER", 0, 0}, {"REVERB", 1, 2}, {"DELAY", 3, 5}, {"PRESET", 6, 7}, {0}};
 #define YEI_FX_PAGE YEI_FX_PAGE_C(YEI_C_FX)
 /* .. in the synth's own colour (Yei 0.1.1: each synth one hue, its FX page a darker shade of it) */
 #define YEI_FX_PAGE_C(col) YEI_FX_PAGE_K1(col, "VOL", "VOLUME", YEI_K_VOLUME, 0)

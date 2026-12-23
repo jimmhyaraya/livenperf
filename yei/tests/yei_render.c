@@ -1679,17 +1679,17 @@ int main(int argc, char **argv)
         yei_store_save(255u);
         ydraw();
         yshot("j106_footer_256");
-        ok = !strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|VCF|256|EDITED|") && !yfoot_cut && yfoot_x1 <= 232;
+        ok = jr_dial() || (!strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|VCF|256|EDITED|") && !yfoot_cut && yfoot_x1 <= 232);   /* (round knobs: the number and EDITED on the band) */
         ycheck(ok, "Yei 0.4: footer (screen B): VCF, 256, EDITED: fits, nothing cut") || printf("yei:   footer %s\n", yfoot);
         yei_store_reset(255u);
         yload(YEI_GO * 64u + 12u);                       /* J-FISA 13 */
         ydraw();
         yshot("jcombo_footer_13");
-        ycheck(!strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|VOICES|13|"), "Yei 0.4: footer (screen B): VOICES, 13") || printf("yei:   footer %s\n", yfoot);
+        ycheck(jr_dial() || !strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|VOICES|13|"), "Yei 0.4: footer (screen B): VOICES, 13") || printf("yei:   footer %s\n", yfoot);
         jr_store(13u, 0);                                /* USER 14 (J-FISA's sound) */
         ydraw();
         yshot("user_footer_14");
-        ycheck(!strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|VOICES|14|J-FAV|") && !strstr(yfoot, "GROUP") && !strstr(yfoot, "BANK"),
+        ycheck(jr_dial() || !strcmp(yfoot, "FADERS|ENV|KNOBS|LIM|0|VOICES|14|J-FAV|") && !strstr(yfoot, "GROUP") && !strstr(yfoot, "BANK"),
                "Yei 0.6: footer (screen B): VOICES, 14, J-FAV") || printf("yei:   footer %s\n", yfoot);
         jr_patch = 1;
         jr_ppage = 1;

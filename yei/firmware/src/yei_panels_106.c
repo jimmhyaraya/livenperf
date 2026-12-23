@@ -145,6 +145,12 @@ static const char *j6_status(void)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t j6_opt[] = {{"HPF", {"HPF 0", "HPF 1", "HPF 2", "HPF 3"}}, {"RANGE", {"RNG 16'", "RNG 8'", "RNG 4'"}}, {"PWM", {"PWM MAN", "PWM LFO"}}, {"ENV +/-", {"ENV -", "ENV +"}}, {"VCA", {"VCA GATE", "VCA ENV"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {0}};
+/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
+static const yei_psec_t J6_KS0[] = {{"VCF", 0, 4}, {"HPF", 5, 5}, {"LFO", 6, 7}, {0}}, J6_KS1[] = {{"DCO", 0, 3}, {"FX", 4, 4}, {"PLAY", 5, 6}, {0}};
+static const char *const J6_DIAL[YEI_NPG][8] = {
+    {"FREQ", "RES", "ENV", "KYBD", "LFO", "HPF", "RATE", "DELAY"},
+    {"LFO", "PWM", "SUB", "NOISE", "INSERT", "PORTA", "TUNE", 0},
+    {"VOLUME", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_P106 = {
     ENGI_JUNO, "J-106", "106", RGB(63, 109, 184), RGB(14, 24, 40), J6_COL0,   /* band #3f6db8, bottom #0e1828 */
     {
@@ -165,4 +171,6 @@ const yei_panel_t YEI_P106 = {
     j6_pad, j6_lit, j6_seq, j6_status, {"VIBRATO"},
     .tint = {{0x0095FF, 0x2756FF}, {0x0095FF, 0x0065FF, 0x2756FF}, {0x0095FF, 0x0074FF, 0x0D60FF, 0x2756FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = j6_opt,
+    .ksec = {J6_KS0, J6_KS1, YEI_KS_FXC},
+    .kdial = J6_DIAL,
 };

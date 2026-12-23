@@ -130,6 +130,12 @@ static void ymono_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t ym_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"VOICE", {"POLY", "MON", "LEG"}}, {"LFO WAVE", {"LFO SIN", "LFO SAW", "LFO SQR", "LFO S&H"}}, {"LFO TRIG", {"TRIG NOTE", "TRIG FREE"}}, {"OSC 2 INT", {"2 UNI", "2 +7", "2 +12", "2 -12"}}, {"OSC 3 INT", {"3 -12", "3 UNI", "3 +7", "3 +12"}}, {"OSC3 WAVE", {"3 SAW", "3 TRI", "3 SQR", "3 PLS"}}, {"TRACK", {"TRK 1/3", "TRK 2/3", "TRK FULL"}}, {0}};
+/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
+static const yei_psec_t YM_KS0[] = {{"OSCILLATORS", 0, 3}, {"MIXER", 4, 5}, {"GLIDE", 6, 6}, {"DRIVE", 7, 7}, {0}}, YM_KS1[] = {{"FILTER", 0, 3}, {"CONTOUR", 4, 6}, {"LFO", 7, 7}, {0}};
+static const char *const YM_DIAL[YEI_NPG][8] = {
+    {"WAVE 2", "RATE", "WIDTH", "DETUNE", "OSC 2", "OSC 3", "GLIDE", "DRIVE"},
+    {"CUTOFF", "EMPH", "CONTOUR", "LFO", "ATTACK", "DECAY", "SUST", "VIBRATO"},
+    {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PMONO = {
     .tint = {{0x00FFA4, 0x5AFF35}, {0x00FFA4, 0x00FF64, 0x5AFF35}, {0x00FFA4, 0x00FF78, 0x1DFF55, 0x5AFF35}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = ym_opt,
@@ -160,4 +166,6 @@ const yei_panel_t YEI_PMONO = {
     .pad_lit = ymono_lit,
     .seq_btn = ymono_seq,
     .seq_name = {"GLIDE"},
+    .ksec = {YM_KS0, YM_KS1, YEI_KS_FXI},
+    .kdial = YM_DIAL,
 };

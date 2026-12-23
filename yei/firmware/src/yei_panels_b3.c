@@ -101,6 +101,12 @@ static void yb3_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t yb3_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"ROTARY", {"ROT SLO", "ROT FAST"}}, {0}};
+/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
+static const yei_psec_t YB_KS0[] = {{"DRAWBARS", 0, 3}, {"PERCUSSION", 4, 5}, {"AMP", 6, 7}, {0}}, YB_KS1[] = {{"VIBRATO", 0, 3}, {"PLAY", 4, 7}, {0}};
+static const char *const YB_DIAL[YEI_NPG][8] = {
+    {"REGIST", "SUB", "BODY", "TOP", "PERC", "CLICK", "DRIVE", "INSERT"},
+    {"WAVE", "DEPTH", "RATE", "DELAY", "GLIDE", "TREMOLO", "SPREAD", "TUNE"},
+    {"VOLUME", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PB3 = {
     .tint = {{0xFFB51E, 0xFF5D1E}, {0xFFB51E, 0xFF8C1E, 0xFF5D1E}, {0xFFB51E, 0xFF991E, 0xFF7B1E, 0xFF5D1E}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = yb3_opt,
@@ -131,4 +137,6 @@ const yei_panel_t YEI_PB3 = {
     .pad_lit = yb3_lit,
     .seq_btn = yb3_seq,
     .seq_name = {"ROTARY SPEED"},
+    .ksec = {YB_KS0, YB_KS1, YEI_KS_FXC},
+    .kdial = YB_DIAL,
 };

@@ -77,6 +77,12 @@ static void ybeat_seq(int which, int held)
     ypn_momentary(&yr_drv, t, P_E7, ypn_more(t->p[P_E7], 90), held, "DRIVE ");
 }
 
+/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
+static const yei_psec_t YR_KS0[] = {{"KIT", 0, 7}, {0}}, YR_KS1[] = {{"LEVELS", 0, 7}, {0}};
+static const char *const YR_DIAL[YEI_NPG][8] = {
+    {"KIT", "TUNE", "TONE", "DECAY", "SNAP", "ACCENT", "KICK", "DRIVE"},
+    {"KICK", "SNARE", "CLAP", "HAT CL", "HAT OP", "TOM", "RIM", "BELL"},
+    {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PBEAT = {
     .tint = {{0xD22DB9, 0xFF2E5C}, {0xD22DB9, 0xFF2D8C, 0xFF2E5C}, {0xD22DB9, 0xF02D9B, 0xFF2D7B, 0xFF2E5C}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .engi = ENGI_DRUM,
@@ -106,4 +112,6 @@ const yei_panel_t YEI_PBEAT = {
     .pad_lit = ybeat_lit,
     .seq_btn = ybeat_seq,
     .seq_name = {"DRIVE"},
+    .ksec = {YR_KS0, YR_KS1, YEI_KS_FXI},
+    .kdial = YR_DIAL,
 };

@@ -95,6 +95,12 @@ static void ycz_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t ycz_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"RING/NOISE", {"L2 RING", "L2 NOIS"}}, {"DCW ENV", {"DCW AMP", "DCW OWN"}}, {0}};
+/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
+static const yei_psec_t YZ_KS0[] = {{"LINE 1", 0, 3}, {"LINE 2", 4, 6}, {"GLIDE", 7, 7}, {0}}, YZ_KS1[] = {{"DCW ENV", 0, 4}, {"VIBRATO", 5, 7}, {0}};
+static const char *const YZ_DIAL[YEI_NPG][8] = {
+    {"WAVE 2", "DCW", "ENV", "DETUNE", "WAVE", "PITCH", "LEVEL", "GLIDE"},
+    {"ATTACK", "DECAY", "SUST", "RELEASE", "KEY FLW", "DEPTH", "RATE", "DELAY"},
+    {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_PCZ = {
     .tint = {{0x009FE2, 0x00DC92}, {0x009FE2, 0x00D2D2, 0x00DC92}, {0x009FE2, 0x00C0D7, 0x00D5BC, 0x00DC92}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = ycz_opt,
@@ -126,4 +132,6 @@ const yei_panel_t YEI_PCZ = {
     .pad_lit = ycz_lit,
     .seq_btn = ycz_seq,
     .seq_name = {"DCW OPEN"},
+    .ksec = {YZ_KS0, YZ_KS1, YEI_KS_FXI},
+    .kdial = YZ_DIAL,
 };

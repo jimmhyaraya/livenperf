@@ -138,6 +138,12 @@ static void yx_seq(int which, int held)
 
 /* (0.7, JJ) the pads of several options: the one chosen as the label (yei_panel.h opt) */
 static const yei_opt_t yx_opt[] = {{"RANGE", {"RNG 32'", "RNG 16'", "RNG 8'", "RNG 4'"}}, {"F-ENV", {"FENV +12", "FENV +24", "FENV +36"}}, {"4 POLE", {"2 POLE", "4 POLE"}}, {"LFO OSC", {"LFO 1+2", "LFO 1", "LFO 2"}}, {"LFO WAVE", {"LFO SIN", "LFO SQR", "LFO S&H"}}, {0}};
+/* (0.7, JJ) the knob pages as round knobs, four over four: each knob's name and the sections' (yei_panel.h kdial, ksec) */
+static const yei_psec_t YX_KS0[] = {{"OSCILLATORS", 0, 4}, {"LFO", 5, 6}, {"GLIDE", 7, 7}, {0}}, YX_KS1[] = {{"FILTER", 0, 3}, {"FILTER ENV", 4, 7}, {0}};
+static const char *const YX_DIAL[YEI_NPG][8] = {
+    {"OSC 2", "DETUNE", "WIDTH", "PWM", "MIX", "RATE", "VIBRATO", "GLIDE"},
+    {"CUTOFF", "RESO", "ENV", "LFO", "ATTACK", "DECAY", "SUST", "RELEASE"},
+    {"TYPE", "TYPE", "LEVEL", "TYPE", "TIME", "LEVEL", "DRIVE", "LEVEL"}};
 const yei_panel_t YEI_POBX = {
     .tint = {{0x2E60FF, 0x8346FF}, {0x2E60FF, 0x4646FF, 0x8346FF}, {0x2E60FF, 0x3E4EFF, 0x5946FF, 0x8346FF}},   /* (0.7, JJ) a pad's options, cold to warm within the synth's colour, its own in the middle */
     .opt = yx_opt,
@@ -169,5 +175,7 @@ const yei_panel_t YEI_POBX = {
     .pad_lit = yx_lit,
     .seq_btn = yx_seq,
     .seq_name = {"VIBRATO"},
+    .ksec = {YX_KS0, YX_KS1, YEI_KS_FXI},
+    .kdial = YX_DIAL,
 };
 #endif
