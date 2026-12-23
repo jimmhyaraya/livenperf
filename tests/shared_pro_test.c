@@ -425,7 +425,7 @@ static void factory(void)
         for (j = 0; j < P_NALL; j++)
             bad += c[j] != trk[0].p[j];
     }
-    CHK(!bad && i <= 16u, "%u factory sounds, every value in range", (unsigned)i);
+    CHK(!bad && i <= 17u, "%u factory sounds (16 and INIT at most), every value in range", (unsigned)i);
 }
 int main(void)
 {

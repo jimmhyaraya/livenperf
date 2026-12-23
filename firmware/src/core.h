@@ -222,7 +222,7 @@ typedef struct {
     int8_t e[8];                 /* P_E0..P_E7 (signed: an interval below the note; every value fits) */
     uint8_t env[4];              /* ATK DEC SUS REL */
     int8_t fenv;                 /* ENV -> FILTER amount (-64..63) */
-    uint8_t mono;                /* 1 = MONO (bass / lead), 0 = POLY */
+    uint8_t mono;                /* 1 = MONO (bass / lead), 0 = POLY, 2 = UNISON (LIVEnPERF 2.6) */
     /* the rest of the patch; each value is stored + 1, 0 = the default */
     uint8_t fx[4];               /* DIST, CHORUS, DELAY, REVERB sends */
     uint8_t arp[4];              /* MODE, RATE, OCT, GATE */
@@ -230,6 +230,7 @@ typedef struct {
     int8_t x[8];                 /* more of the patch: up to 4 (track parameter id + 1, value) pairs, 0 = none
                                   * (glide, pitch / LFO modulation, voice mode...: preset_extras) */
 } preset_t;
+#define PRESET_VOICE(p) ((p)->mono == 2 ? V_UNISON : (p)->mono ? V_LEGATO : V_POLY)   /* LIVEnPERF 2.6 */
 #define FX(d, c, dl, r) .fx = {(d) + 1, (c) + 1, (dl) + 1, (r) + 1}
 #define ARP(m, rt, o, g) .arp = {(m) + 1, (rt) + 1, (o) + 1, (g) + 1}
 #define PAT(n) .pat = (n)

@@ -78,6 +78,9 @@ static const preset_t OBX_PRESETS[] = {
     {"SYNC CUT", {104, 18, 0, 112, 1, 1, 19, 0}, {0, 80, 121, 51}, 0, 1, FX(0, 0, 0, 0), XP(P_LRATE + 1, 90, P_LFADE + 1, 80, P_LD_PIT + 1, 7, P_GLIDE + 1, 54)},  /* Sync Lead */
     {"RANDOM", {54, 96, 10, 64, 1, 2, 0, 9}, {0, 80, 117, 61}, 0, 0, FX(0, 0, 0, 0), XP(P_LRATE + 1, 98, P_LWAVE + 1, 4, P_LTRIG + 1, 1, P_LD_FLT + 1, 30)},  /* Sample Hold */
     {"ORGAN TONE", {80, 11, 0, 52, 2, 0, 12, 0}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 0, 0)},  /* Organ Tone */
+    {"BIG BASS", {46, 12, 58, 64, 1, 1, 0, 13}, {0, 72, 93, 45}, 0, 1, FX(0, 0, 0, 0), XP(P_VOICE + 1, V_MONO, P_TRANS + 1, -24)},  /* Fat Bass */
+    {"ARENA STAB", {62, 26, 62, 64, 1, 1, 0, 19}, {0, 80, 78, 59}, 0, 0, FX(0, 0, 0, 0)},  /* Power Stab */
+    {"UNI LEAD", {82, 48, 26, 64, 1, 1, 0, 16}, {0, 80, 117, 51}, 0, 2, FX(0, 0, 0, 0), XP(P_LRATE + 1, 90, P_LFADE + 1, 80, P_LD_PIT + 1, 6, P_GLIDE + 1, 61)},  /* Uni Lead */
     {"INIT", {70, 48, 30, 64, 1, 1, 0, 9}, {0, 64, 127, 35}, 0, 0, FX(0, 0, 0, 0)},
 };
 enum { OBX_NX = 12 };                 /* how many P_X it has */
@@ -96,6 +99,9 @@ static const int8_t OBX_XPRE[NELEM(OBX_PRESETS)][OBX_NX] = {
     {20, 1, 0, 0, 0, 0, 127, 30, 0, 84, 18, 50},   /* SYNC CUT */
     {0, 0, 20, 0, 0, 0, 0, 45, 0, 70, 31, 50},   /* RANDOM */
     {0, 0, 0, 0, 0, 0, 127, 30, 0, 0, 127, 0},   /* ORGAN TONE */
+    {0, 0, 0, 0, 0, 1, 127, 45, 0, 67, 14, 40},   /* BIG BASS */
+    {0, 0, 0, 0, 0, 1, 127, 60, 0, 80, 18, 54},   /* ARENA STAB */
+    {0, 0, 0, 0, 0, 0, 127, 90, 0, 76, 38, 46},   /* UNI LEAD */
     {0, 0, 0, 0, 0, 0, 127, 45, 0, 64, 34, 30},   /* INIT */
 };
 static const param_desc_t OBX_XEDIT[OBX_NX] = {

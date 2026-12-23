@@ -19,9 +19,9 @@ static int role_of(const char *n)
         return R_HELD;
     if (!strcmp(n, "SNAP FUNK"))                       /* (J-MINI, 2.6) a bass without the word */
         return R_BASS;
-    if (!strcmp(n, "OPEN SWEEP") || !strcmp(n, "RANDOM"))   /* (2.6, J-OBX: chords held; chords, struck) */
+    if (!strcmp(n, "OPEN SWEEP") || !strcmp(n, "RANDOM") || !strcmp(n, "LOW MIST"))   /* (2.6, J-OBX: chords held; chords, struck) */
         return R_HELD;
-    if (!strcmp(n, "ARENA BRS") || !strcmp(n, "MELLOW KEY"))
+    if (!strcmp(n, "ARENA BRS") || !strcmp(n, "MELLOW KEY") || !strcmp(n, "ARENA STAB"))
         return R_COMP;
     if (has(n, "BASS") || has(n, "808") || has(n, "ACID") || has(n, "REESE") || has(n, "WOBBLE") || has(n, "SUB") || has(n, "BOOM") ||
         has(n, "FRETLESS"))

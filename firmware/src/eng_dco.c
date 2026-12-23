@@ -278,9 +278,11 @@ static const preset_t DCO_PRESETS[] = {
     {"OWL LEAD", {3, 0, 120, 5, 1, 44, 66, 1}, {22, 40, 120, 30}, 5, 0, FX(0, 0, 0, 0),
      XP(P_LRATE + 1, 70, P_LFADE + 1, 60, P_LD_PIT + 1, 9, P_TRANS + 1, 12)},
     {"DRY PLUCK", {2, 96, 30, 0, 1, 26, 20, 0}, {0, 46, 0, 38}, 38, 0, FX(0, 0, 0, 0)},
+    {"LOW MIST", {2, 40, 127, 12, 1, 40, 36, 2}, {66, 96, 104, 100}, 4, 0, FX(0, 0, 0, 0),
+     XP(P_LRATE + 1, 16, P_LD_FLT + 1, 12, P_LD_SHP + 1, 24, P_LWAVE + 1, 1)},
 };
 static const int8_t DCO_XPRE[][2] = {               /* KYBD, VCA */
-    {76, 0}, {58, 0}, {100, 0}, {64, 0}, {104, 0}, {64, 0}, {64, 0}, {110, 0}, {100, 0}, {92, 0}, {90, 0}, {40, 0}, {60, 0}, {127, 0}, {70, 0},
+    {76, 0}, {58, 0}, {100, 0}, {64, 0}, {104, 0}, {64, 0}, {64, 0}, {110, 0}, {100, 0}, {92, 0}, {90, 0}, {40, 0}, {60, 0}, {127, 0}, {70, 0}, {30, 0},
 };
 _Static_assert(sizeof DCO_XPRE / sizeof DCO_XPRE[0] == sizeof DCO_PRESETS / sizeof DCO_PRESETS[0], "a row a preset");
 enum { DCO_NX = 2 };                 /* how many P_X it has */

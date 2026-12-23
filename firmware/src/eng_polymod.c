@@ -54,6 +54,8 @@ static const preset_t POLYMOD_PRESETS[] = {
     {"SCREAM", {2, 0, 0, 0, 110, 0, 84, 36}, {0, 86, 103, 36}, 15, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 54)},
     {"SHARD BELL", {1, 1, 24, 30, 110, 1, 95, 8}, {0, 86, 0, 90}, 0, 0, FX(0, 20, 0, 0)},
     {"80S SYNC", {2, 2, 0, 40, 64, 0, 80, 16}, {2, 78, 94, 36}, 10, 1, FX(0, 10, 0, 0), XP(P_GLIDE + 1, 50)},
+    {"GROWL BASS", {2, 0, 7, 40, 76, 1, 78, 32}, {0, 76, 94, 24}, 25, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
+    {"PWM STRING", {1, 3, 0, 0, 26, 3, 64, 8}, {47, 94, 121, 77}, 5, 0, FX(0, 30, 0, 0)},
 };
 #define PMX(pw, trk, a, d, s, r) {pw, trk, 0, 0, 0, 0, 0, 0, a, d, s, r}
 enum { POLYMOD_NX = 12 };                 /* how many P_X it has */
@@ -73,6 +75,8 @@ static const int8_t POLYMOD_X[][POLYMOD_NX] = {               /* PW TRK, ENV FLT
     PMX(0, 1, 0, 110, 50, 50),       /* SCREAM */
     PMX(0, 2, 0, 90, 0, 90),         /* SHARD BELL */
     PMX(0, 1, 0, 98, 0, 50),         /* 80S SYNC */
+    PMX(0, 1, 0, 86, 70, 40),        /* GROWL BASS */
+    PMX(0, 1, 60, 96, 100, 78),      /* PWM STRING */
 };
 #undef PMX
 _Static_assert(NELEM(POLYMOD_X) == NELEM(POLYMOD_PRESETS), "a row of P_X a preset");

@@ -263,7 +263,7 @@ UI_SMALL static int lnp_snd_poly(const lnp_snd_t *d)
         if (e >= NENGINES || p >= ENGINES[e]->npresets)
             return 0;
         pr = &ENGINES[e]->presets[p];
-        v = pr->mono ? V_LEGATO : V_POLY;
+        v = PRESET_VOICE(pr);
         for (i = 0; i + 1u < 8u; i += 2u)                /* (as apply_preset_to: its extras) */
             if (pr->x[i] - 1 == P_VOICE)
                 v = pr->x[i + 1u];

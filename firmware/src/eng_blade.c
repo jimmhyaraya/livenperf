@@ -102,6 +102,8 @@ static const preset_t BLADE_PRESETS[] = {
     {"PLUCK HARP", {60, 0, 3, 7, 0, 50, 52, 28}, {0, 84, 0, 80}, 48, 0, FX(0, 20, 0, 0)},
     {"SOFT BELLS", {64, 3, 4, 50, 0, 50, 84, 16}, {0, 96, 0, 92}, 20, 0, FX(0, 20, 0, 0)},
     {"RISE TIDE", {64, 2, 0, 10, 0, 30, 56, 76}, {90, 118, 124, 100}, 14, 0, FX(0, 30, 0, 0)},
+    {"FILM BASS", {64, 0, 1, 8, 0, 50, 71, 36}, {0, 64, 90, 24}, 50, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
+    {"DUAL STRNG", {64, 0, 0, 14, 0, 25, 66, 10}, {56, 90, 120, 76}, 6, 0, FX(0, 40, 0, 0), XP(P_LD_SHP + 1, 20)},
 };
 enum { BLADE_NX = 14 };                 /* how many P_X it has */
 static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][BLADE_NX] = {
@@ -120,6 +122,8 @@ static const int8_t BLADE_X[NELEM(BLADE_PRESETS)][BLADE_NX] = {
     {12, 0, 90, 0, 64, 0, 60, 0, 0, 66, 0, 84, 0, 90},             /* PLUCK HARP */
     {30, 0, 100, 0, 64, 0, 64, 0, 0, 90, 0, 96, 0, 90},            /* SOFT BELLS */
     {8, 0, 100, 0, 64, 0, 10, 0, 127, 112, -50, 104, 0, 90},       /* RISE TIDE */
+    {0, 0, 100, 0, 64, 0, 34, 0, 0, 66, 0, 40, 0, 90},             /* FILM BASS */
+    {30, 0, 100, 0, 64, 0, 64, 0, 96, 100, -14, 84, 0, 90},        /* DUAL STRNG */
 };
 static const param_desc_t BLADE_XD[BLADE_NX] = {
     {"HPF", F_CUTOFF, 0, 127, 0, 0, 0},

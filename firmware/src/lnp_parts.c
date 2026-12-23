@@ -467,7 +467,7 @@ UI_SMALL static int lnp_snd_vals(uint32_t t, int16_t *v)   /* (2.1) track t's so
         v[P_ATK] = pr->env[0], v[P_DEC] = pr->env[1], v[P_SUS] = pr->env[2], v[P_REL] = pr->env[3];
         v[P_ED_FLT] = pr->fenv;
         v[P_ED_FX] = preset_trim(tr->eng_req % NENGINES, tr->preset % e->npresets);
-        v[P_VOICE] = pr->mono ? V_LEGATO : V_POLY;
+        v[P_VOICE] = PRESET_VOICE(pr);
         for (i = 0; i < 4u; i++) {
             v[P_DIST + i] = (int16_t)(pr->fx[i] ? pr->fx[i] - 1 : FX_DEF[i]);
             v[P_AMODE + i] = (int16_t)(pr->arp[i] ? pr->arp[i] - 1 : TP[P_AMODE + i].def);   /* (2.3: its arp,

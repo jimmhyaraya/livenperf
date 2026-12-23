@@ -664,7 +664,7 @@ UI_SMALL static void apply_preset_to(track_t *t, uint32_t pi)
     t->p[P_REL] = e->presets[pi].env[3];
     t->p[P_ED_FLT] = e->presets[pi].fenv;
     t->p[P_ED_FX] = preset_trim(t->eng_req % NENGINES, pi);  /* level-matched (tools/level_presets.py) */
-    t->p[P_VOICE] = e->presets[pi].mono ? V_LEGATO : V_POLY;   /* mono presets keep the legato feel */
+    t->p[P_VOICE] = PRESET_VOICE(&e->presets[pi]);   /* mono presets keep the legato feel */
     {   /* the rest of the patch: sends, arpeggiator (never a pattern: LIVE) */
         static const uint8_t FX_DEF[4] = {0, 24, 28, 36};
         const preset_t *pr = &e->presets[pi];
@@ -881,10 +881,10 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
 #if LNP_JU8                                          /* (2.6) */
     {BK_PAD, ENGI_JU8, "STRINGS"}, {BK_LEAD, ENGI_JU8, "SAW LEAD"}, {BK_KEYS, ENGI_JU8, "E-PIANO"},
     {BK_STAB, ENGI_JU8, "STAB BRASS"}, {BK_BASS, ENGI_JU8, "SYNC BASS"}, {BK_ORGAN, ENGI_JU8, "ORGAN"},
-    {BK_LEAD, ENGI_JU8, "SYNC EDGE"}, {BK_PLUCK, ENGI_JU8, "PIZZICATO"}, {BK_PAD, ENGI_JU8, "SLOW SWEEP"},
-    {BK_PLUCK, ENGI_JU8, "MALLETS"}, {BK_STAB, ENGI_JU8, "SOFT BRASS"}, {BK_LEAD, ENGI_JU8, "SQUARE LD"},
-    {BK_PLUCK, ENGI_JU8, "TUBULAR"}, {BK_KEYS, ENGI_JU8, "HARPSI"}, {BK_PLUCK, ENGI_JU8, "KALIMBA"},
-    {BK_PAD, ENGI_JU8, "PWM PAD"}, {BK_INIT, ENGI_JU8, "INIT"},
+    {BK_BASS, ENGI_JU8, "XMOD BASS"}, {BK_PLUCK, ENGI_JU8, "PIZZICATO"}, {BK_PAD, ENGI_JU8, "SLOW SWEEP"},
+    {BK_PLUCK, ENGI_JU8, "MALLETS"}, {BK_LEAD, ENGI_JU8, "RESO TOP"}, {BK_LEAD, ENGI_JU8, "SQUARE LD"},
+    {BK_PLUCK, ENGI_JU8, "TUBULAR"}, {BK_KEYS, ENGI_JU8, "HARPSI"}, {BK_KEYS, ENGI_JU8, "SOFT KEYS"},
+    {BK_PAD, ENGI_JU8, "VELVET PAD"}, {BK_INIT, ENGI_JU8, "INIT"},
 #endif
 #if LNP_CUERPO                                       /* (2.1 prototype) REZO, last: the entries before keep their places */
     {BK_PLUCK, ENGI_CUERPO, "SHORT HARP"}, {BK_PLUCK, ENGI_CUERPO, "PSALTERY"}, {BK_PAD, ENGI_CUERPO, "BOWED STR"},
@@ -899,7 +899,8 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_PAD, ENGI_OBX, "OPEN SWEEP"}, {BK_BASS, ENGI_OBX, "SPLIT BASS"}, {BK_PLUCK, ENGI_OBX, "BELL TONES"},
     {BK_LEAD, ENGI_OBX, "LOW SQUARE"}, {BK_KEYS, ENGI_OBX, "MELLOW KEY"}, {BK_PAD, ENGI_OBX, "SHINE PAD"},
     {BK_PAD, ENGI_OBX, "WIND PAD"}, {BK_LEAD, ENGI_OBX, "SYNC CUT"}, {BK_FX, ENGI_OBX, "RANDOM"},
-    {BK_ORGAN, ENGI_OBX, "ORGAN TONE"}, {BK_INIT, ENGI_OBX, "INIT"},
+    {BK_ORGAN, ENGI_OBX, "ORGAN TONE"}, {BK_BASS, ENGI_OBX, "BIG BASS"}, {BK_STAB, ENGI_OBX, "ARENA STAB"},
+    {BK_LEAD, ENGI_OBX, "UNI LEAD"}, {BK_INIT, ENGI_OBX, "INIT"},
 #endif
     /* (2.6) J-PRO, from the J Edition */
     {BK_LEAD, ENGI_POLYMOD, "SCREAM"},
@@ -909,7 +910,7 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_FX, ENGI_BLADE, "RISE TIDE"},
     /* (2.6) the J Edition's sounds */
     /* 2.6: J-CZ1's from the J Edition */
-    {BK_KEYS, 2, "WIRE KEYS"}, {BK_ORGAN, 2, "DIGI ORGAN"}, {BK_PAD, 2, "AIR PAD"},
+    {BK_KEYS, 2, "WIRE KEYS"}, {BK_ORGAN, 2, "DIGI ORGAN"}, {BK_LEAD, 2, "PHASE LEAD"},
     {BK_FX, 2, "RESO SWEEP"},
     /* 2.6: J-DX7's new ones */
     {BK_KEYS, ENGI_FM6, "CRYSTAL EP"}, {BK_BASS, ENGI_FM6, "FM SLAP"}, {BK_BASS, ENGI_FM6, "FRETLESS"},
@@ -918,11 +919,14 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     /* (2.6) DCO, the list of 96 */
     {BK_LEAD, ENGI_DCO, "OWL LEAD"},
     /* (2.6) PHASE, the list of 96 */
-    {BK_PAD, 2, "RESO PAD"}, {BK_FX, 2, "METAL"},
+    {BK_PAD, 2, "RESO PAD"}, {BK_BASS, 2, "DIGI SUB"},
     /* (2.6) POLYMOD, the list of 96 */
     {BK_LEAD, ENGI_POLYMOD, "80S SYNC"},
     /* (2.6) BLADE, the list of 96 */
     {BK_KEYS, ENGI_BLADE, "CHIME KEYS"}, {BK_LEAD, ENGI_BLADE, "SINE LEAD"},
+    /* (2.6) Jim's list of 104 */
+    {BK_BASS, ENGI_POLYMOD, "GROWL BASS"}, {BK_PAD, ENGI_POLYMOD, "PWM STRING"}, {BK_PAD, ENGI_DCO, "LOW MIST"},
+    {BK_BASS, ENGI_BLADE, "FILM BASS"}, {BK_PAD, ENGI_BLADE, "DUAL STRNG"},
 };
 #define NBANK (sizeof BANK / sizeof BANK[0])
 #define NINIT 15u                                    /* (LIVEnPERF 1.1) the INIT entries at the end of 1.2.3's BANK */
