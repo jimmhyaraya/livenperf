@@ -580,7 +580,10 @@ UI_SMALL static void lnp_snd_from(lnp_snd_t *d, uint32_t t)
     uint32_t j;
     int32_t mute = d->kind != LNP_SND_EMPTY ? LNP_SP(d, P_MUTE) : 0;
     lnp_snd_t o = *d;
-    if (lnp_smp_cap && o.kind == LNP_SND_PART && o.engine == ENGI_SAMPLE && lnp_smp_subbed(t)) {
+    uint32_t oe = o.engine, op = o.preset;               /* (2.6, QA R251-01) GRAIN's FLUTE DUST is SAMPLE's now */
+    if (!lnp_su(&o))
+        lnp_fac_live(&oe, &op);
+    if (lnp_smp_cap && o.kind == LNP_SND_PART && oe == ENGI_SAMPLE && lnp_smp_subbed(t)) {
         for (j = 0; j < P_COUNT; j++)                    /* (the SAMPLE sound as stored, the song's own values now) */
             if (lnp_song_prm(j) && j != P_MUTE)
                 lnp_sp_set(d, j, trk[t].p[j]);
