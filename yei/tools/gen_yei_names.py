@@ -54,6 +54,8 @@ def main():
     juno = table("src/juno_patches.h", "JUNO_PRESETS")
     mono = table("src/eng_ladder.c", "LADDER_PRESETS")
     five = table("src/eng_polymod.c", "POLYMOD_PRESETS")
+    # (.. and the original's programs, a macro in that table: yei_p5_patches.h)
+    five += re.findall(r'^    \{"([^"]*)",', open(os.path.join(SRC, "src/yei_p5_patches.h"), encoding="utf-8").read(), re.M)
     combo = table("engines/src/eng_wheel.c", "WHEEL_PRESETS")
     j80 = table("src/eng_dual.c", "DUAL_PRESETS")
     cz = table("src/eng_phase.c", "PHASE_PRESETS")     # (the Yei table: the first in the file)
