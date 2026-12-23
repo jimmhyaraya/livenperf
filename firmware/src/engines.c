@@ -100,6 +100,7 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 
 typedef union {
     organ_part_t organ;                  /* eng_drawbar.c, J-B3 and J-FISA: the part's wheels, percussion and rotary */
+    cz_part_t cz1;                       /* (2.6) eng_phase.c: where each voice's lines ended their last block */
     fm6_part_t fm6;                      /* eng_fm6.c: six notes and the operator buses */
     uint32_t phys[PHYS_ARENA / 4u];      /* eng_phys.c: two SYMP slots or three small ones */
     bbd_t bbd;                           /* (LIVEnPERF 1.1) eng_bbd.c: STRINGS' ensemble; TINE's tremolo */

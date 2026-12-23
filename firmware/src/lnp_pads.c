@@ -409,7 +409,6 @@ static const int8_t LNP_EV[][4] = {{0, 43, 85, 127}, {0, 64, 127}, {0, 8, 25, 64
 /* a group: engine, first pad (1..16, the spec's: 1-8 the top row = the hardware's slots 0-7), pads, kind, E1..E8,
  * colour; R its first value, T / S its values (LNP_EV) */
 #define ENGI_ANALOG 0u                                   /* (engines.c ENGINES[]: the ones core.h does not name) */
-#define ENGI_PHASE 2u
 #define ENGI_FORMANT 5u
 _Static_assert(ENGI_DRAWBAR == 7u, "ENGINES[]");
 typedef struct {
@@ -712,7 +711,8 @@ UI_SMALL static void lnp_eg_tap(uint32_t p)
     if (LNP_EG_K(g) == LNP_EG_W)
         v = (int32_t)(((LNP_EG_WB(t->p[P_E0 + e]) ^ (1u << i)) - 1u) & 3u);
     else if (LNP_EG_K(g) == LNP_EG_T)
-        v = LNP_EV[g->a][k ? 0 : 1];
+        v = d->names && d->max > 1 ? (t->p[P_E0 + e] >= d->max ? 0 : t->p[P_E0 + e] + 1)   /* (2.6: J-CZ1's LINE, round) */
+                                   : LNP_EV[g->a][k ? 0 : 1];
     else if (LNP_EG_K(g) == LNP_EG_S && i == k && t->p[P_E0 + e] == lnp_eg_val(g, i))
         v = LNP_EV[g->a][0];                             /* (the step's own value tapped: the first, OFF; near it, the
                                                           * step's value: coordinator on QA VIBE, ANALOG DTN 10 ct, 8) */
@@ -1206,6 +1206,8 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
     default:
         if (!(vp = lnp_fd_ptr(i, &pd)))
             return;
+        if (d != LNP_FD_PARAM && cur_page()->scope == SC_TRACK && param_touch(TSEL, cur_page()->id[d - LNP_FD_K1]))
+            vp = lnp_fd_ptr(i, &pd);                     /* (2.6: its own from here) */
         lnp_fsv_keep(vp);
         *vp = (int16_t)(pd->min + (int32_t)v * (pd->max - pd->min) / 127);
         str_cpy(b, pd->label, sizeof b);

@@ -540,6 +540,10 @@ int main(void)
                       ENGINES[g->eng]->name, p + 1u, c[num][0], c[num][1], c[num][2]);
                 if (LNP_EG_K(g) != LNP_EG_R && (LNP_EG_K(g) == LNP_EG_T || j)) {
                     tap(num);                            /* (T: the other; S: the step lit tapped, the first) */
+                    if (g->eng == ENGI_PHASE && LNP_EG_K(g) == LNP_EG_T && LNP_EG_E(g) == 5u) {
+                        CHECK(t->p[x] == 2, "J-CZ1 LINE: NOISE after RING (%d)", t->p[x]);   /* (2.6: MIX RING NOISE) */
+                        tap(num);
+                    }
                     CHECK(t->p[x] == lo, "%s pad %u again: %d (%d)", ENGINES[g->eng]->name, p + 1u, lo, t->p[x]);
                 }
                 t->p[x] = (int16_t)want;                 /* (a knob there: its pad lit, the group's others not) */

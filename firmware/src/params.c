@@ -603,7 +603,20 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = &song.g[id];
         return &GP[id];
     }
-    *valp = &TSEL->p[id == P_ED_FLT && !is_drum(TSEL) && ENGINES[TSEL->eng_req % NENGINES]->fltv ?   /* (2.6: J-8's, J-OBX's ENV) */
-                         ENGINES[TSEL->eng_req % NENGINES]->fltv : id];
+    {   /* (2.6) ENV DEST's FLT of J-8 and J-OBX is EDIT 1's ENV; a value that follows another shows it */
+        const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+        uint32_t v = id;
+        if (!is_drum(TSEL) && id == P_ED_FLT && e->fltv)
+            v = e->fltv;
+        else if (!is_drum(TSEL) && id >= P_X0 && e->xshow)
+            v = e->xshow(TSEL, id);
+        *valp = &TSEL->p[v];
+    }
     return track_desc(TSEL, id);
+}
+/* (2.6) the player is about to turn value id of t (engine_t.touch): what to say, 0 nothing */
+static const char *param_touch(track_t *t, uint32_t id)
+{
+    const engine_t *e = ENGINES[t->eng_req % NENGINES];
+    return id >= P_X0 && id < P_NALL && e->touch && !is_drum(t) ? e->touch(t, id) : 0;
 }

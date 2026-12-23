@@ -8,7 +8,7 @@
 # are in FUNCS without a budget yet: the engine was ported on a host without the pi32v2 toolchain; the
 # next ./build.sh + BUDGET_UPDATE=1 adds their lines (until then they print "no budget", not a failure).
 analog_render 638
-phase_render 79
+cz_render 79
 lofi_render 128
 sample_render 126
 formant_render 314
