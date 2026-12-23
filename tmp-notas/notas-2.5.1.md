@@ -29,7 +29,7 @@ Twelve fixes from the sound review of 2.5. A bank can sound slightly different w
 - GATE and TEMPO effects: no click at the edges.
 - DEPTH at full: no jump in level. CRUSH still changes in steps, by design.
 - STUTTER started together with PLAY: clean.
-- SUS with DEC at 0, pad pressure, and FREEZE on release: no click.
+- SUS with DEC at 0 and pad pressure: no click. FREEZE on release: a fainter one (see Known).
 
 ## Tested
 - On a computer and in the emulator: the full regression; 80 random sessions with 4,800 actions (drums mute, notes, presets, banks, PLAY) with no false NOT SAVED and no write while playing; 430 power cuts, one at every memory step of a save, never leaving anything but the data from before or the data from after; the twelve sound fixes measured on all the presets involved.
