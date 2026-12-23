@@ -7,6 +7,7 @@
  * Before 2.6 engine 7 had the 24. What is stored keeps saying so, so 2.5 still plays it: a USER record of J-FISA is
  * engine 7 with REG 16..23 (upreset.c up_eng, up_pack), a bank's place on one of the seven combo presets of then is
  * engine 7, preset 9..15 (lnp_parts.c lnp_fac_live, lnp_fac_keep). They are read as J-FISA's; nothing is rewritten.
+ * J-B3 plays the J Edition 0.6.5's one generator, 2.5's sounds too; J-FISA is 2.5's COMBO as it was.
  * J-B3's presets 9..15 are therefore J-FISA's first seven, never listed nor given to others: new ones from 16 on. */
 #define ENGI_DRAWBAR 7u                 /* ENGINES[] (engines.c) */
 #define ORG_FAC0 9u                     /* J-B3's presets ORG_FAC0 .. + ORG_NFAC - 1: J-FISA's 0 .. */
@@ -29,9 +30,12 @@
 #define ORG_CLICK P_E5
 #define ORG_DRIVE P_E6
 #define ORG_ROT P_E7
+#define ORG_UNISON(t) ((t)->p[P_VOICE] == V_UNISON)
 #define ORGAN_STEREO 1                  /* (eng_bbd.c lnp_side_of) */
 #define ORGAN_MEM(t) ((organ_part_t *)eng_arena_of(t, ORG_ENG(t)))   /* the part's own: the two cores render parts at once */
 #include "../../shared/engines/je_organ.c"
+/* (voice.c) t plays the tonewheels: LFO > PITCH is their vibrato scanner's, 8.8 cents a step (18.75 elsewhere) */
+static inline int lnp_b3_law(const track_t *t) { return t->engine == ENGI_DRAWBAR && ORG_REG(t) < DRW_COMBO; }
 
 /* a factory sound (e, p) as stored -> as it is now (1: it moved), and back */
 static int org_fac_live(uint32_t *e, uint32_t *p)
@@ -58,25 +62,28 @@ static int org_reg_live(uint32_t e, int32_t reg) { return LNP_FISA && e == ENGI_
     {"PSYCH ORG", {ORG_C(6), 0, 0, 0, 0, 30, 30, 2}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 5), XP(P_LD_PIT + 1, 3, P_LRATE + 1, 94)}, \
     {"60S COMBO", {ORG_C(0), 0, 0, 0, 0, 10, 0, 0}, {0, 64, 127, 30}, 0, 0, FX(0, 0, 0, 5), XP(P_LD_PIT + 1, 2, P_LRATE + 1, 90)}, \
     {"COMBO BASS", {ORG_C(5), 0, 0, 0, 0, 30, 20, 0}, {0, 64, 127, 16}, 0, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12)},
+/* (2.6) the LFO at the vibrato scanner's speed, 6.87 Hz: LFO > PITCH 3 is its V3 (voice.c) */
+#define B3_VIB XP(P_LRATE + 1, 94)
 static const preset_t DRAWBAR_PRESETS[] = {
-    {"SOUL ORGAN", {3, 0, 0, 0, 0, 25, 10, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 5)},
-    {"GOSPEL", {6, 0, 0, 0, 1, 60, 40, 2}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 5)},
-    {"JAZZ ORGAN", {4, 0, 0, 0, 2, 50, 8, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 5)},
-    {"DIRTY B3", {5, 0, 0, 0, 0, 60, 90, 2}, {0, 64, 127, 40}, 0, 0, FX(30, 0, 0, 5)},
-    {"HOUSE ORGN", {13, 2, 0, 1, 1, 80, 22, 0}, {0, 60, 96, 22}, 0, 0, FX(0, 10, 0, 5)},
-    {"ROCK ORGAN", {7, 0, 0, 0, 0, 50, 80, 2}, {0, 64, 127, 40}, 0, 0, FX(20, 0, 0, 5)},
-    {"CHAPEL", {12, 0, 0, 0, 0, 10, 0, 1}, {20, 64, 127, 60}, 0, 0, FX(0, 0, 0, 12)},
-    {"REGGAE ORG", {2, 0, 0, 0, 0, 60, 10, 0}, {0, 52, 0, 24}, 0, 0, FX(0, 0, 0, 0)},
-    {"INIT", {4, 0, 0, 0, 0, 40, 0, 1}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0)},   /* (LIVEnPERF 1.1, Jim: INIT, the engine as it starts) */
+    {"SOUL ORGAN", {3, 0, 0, 0, 0, 25, 10, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 5), B3_VIB},
+    {"GOSPEL", {6, 0, 0, 0, 1, 60, 40, 2}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 5), B3_VIB},
+    {"JAZZ ORGAN", {4, 0, 0, 0, 2, 50, 8, 1}, {0, 64, 127, 40}, 0, 0, FX(0, 0, 0, 5), B3_VIB},
+    {"DIRTY B3", {5, 0, 0, 0, 0, 60, 90, 2}, {0, 64, 127, 40}, 0, 0, FX(30, 0, 0, 5), B3_VIB},
+    {"HOUSE ORGN", {13, 2, 0, 1, 1, 80, 22, 0}, {0, 60, 96, 22}, 0, 0, FX(0, 10, 0, 5), B3_VIB},
+    {"ROCK ORGAN", {7, 0, 0, 0, 0, 50, 80, 2}, {0, 64, 127, 40}, 0, 0, FX(20, 0, 0, 5), B3_VIB},
+    {"CHAPEL", {12, 0, 0, 0, 0, 10, 0, 1}, {20, 64, 127, 60}, 0, 0, FX(0, 0, 0, 12), B3_VIB},
+    {"REGGAE ORG", {2, 0, 0, 0, 0, 60, 10, 0}, {0, 52, 0, 24}, 0, 0, FX(0, 0, 0, 0), B3_VIB},
+    {"INIT", {4, 0, 0, 0, 0, 40, 0, 1}, {0, 64, 127, 16}, 0, 0, FX(0, 0, 0, 0), B3_VIB},   /* (LIVEnPERF 1.1, Jim: INIT, the engine as it starts) */
 #define ORG_C(r) (16 + (r))
     ORG_COMBO7   /* 9 .. 15: J-FISA's (above) */
 #undef ORG_C
     /* (2.6) the J Edition's (eng_tone.c) */
-    {"FULL ORGAN", {15, 0, 0, 0, 0, 30, 20, 1}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 8)},
-    {"SOFT FLUTE", {1, 0, -2, 0, 0, 10, 0, 1}, {0, 64, 127, 55}, 0, 0, FX(0, 10, 0, 12)},
-    {"SLOW PERC", {3, 0, 0, 0, 6, 30, 0, 1}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 5)},
-    {"ORGAN BASS", {14, 0, 0, 0, 0, 30, 0, 0}, {0, 64, 127, 16}, 0, 1, FX(0, 0, 0, 0)},
-    {"GRIT ORGAN", {7, 1, 0, 1, 0, 70, 110, 2}, {0, 64, 127, 35}, 0, 0, FX(40, 0, 0, 5)},
+    {"FULL ORGAN", {15, 0, 0, 0, 0, 30, 20, 1}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 8), B3_VIB},
+    {"SOFT FLUTE", {1, 0, -2, 0, 0, 10, 0, 1}, {0, 64, 127, 55}, 0, 0, FX(0, 10, 0, 12), B3_VIB},
+    {"SLOW PERC", {3, 0, 0, 0, 6, 30, 0, 1}, {0, 64, 127, 45}, 0, 0, FX(0, 0, 0, 5), B3_VIB},
+    /* the pedals, an octave under the keys: 8' 4' there, its lowest octave the complex tones */
+    {"ORGAN BASS", {1, 0, 4, 0, 0, 30, 0, 0}, {0, 64, 127, 16}, 0, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -12, P_LRATE + 1, 94)},
+    {"GRIT ORGAN", {7, 1, 0, 1, 0, 70, 110, 2}, {0, 64, 127, 35}, 0, 0, FX(40, 0, 0, 5), B3_VIB},
 };
 #if LNP_FISA
 static const preset_t FISA_PRESETS[] = {
