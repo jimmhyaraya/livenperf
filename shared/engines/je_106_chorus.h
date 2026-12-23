@@ -100,8 +100,8 @@ static void juno_chorus(juno_chorus_t *c, uint32_t mode, uint32_t hw, const int3
                 z[1] += ((z[0] - z[1]) >> 5) * 24445 >> 10;
                 wet = z[1];
             }
-            /* (LIVEnPERF 2.6, Jim on the FM-1: in 64 bits, rounded. >> 6 first left both in steps of 64: a hiss, -53 dB under
-             * full scale at any level, bare as a note died) */
+            /* 64 bits, rounded: (x >> 6) * kd + (wet >> 6) * kw >> 8 threw six bits away before the gain, a hiss
+             * under the note, heard as its tail fades (Yei 0.6.7, LIVEnPERF 2.6) */
             wet = (int32_t)(((int64_t)x * kd + (int64_t)wet * kw + 8192) >> 14);
             if (tap)
                 r[i] = wet;
