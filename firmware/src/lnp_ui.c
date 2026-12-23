@@ -286,8 +286,12 @@ static const char *lnp_panel_name(uint32_t i, const char **sec)
     if (e->panel) {
         if (i >= e->panel->n || e->panel->k[i].id == 0xFFu)
             return 0;
-        *sec = JE_NAMES[e->panel->k[i].s];
 #if LNP_PANEL_SHORT
+        *sec = JE_NAMES[e->panel->k[i].s & 63u];
+        if (e->panel->k[i].s >> 6)
+            return JE_NAMES[e->panel->k[i].s >> 6 == 1u ? JE_N_ENV : e->panel->k[i].s >> 6 == 2u ? JE_N_LFO : JE_N_DEPTH];
+        if (e->panel->k[i].id == P_LD_SHP)
+            return "PWLFO";
         {                                                /* (the FM-1: the value's own short label, core.h) */
             const param_desc_t *d;
             int16_t *vp;
@@ -298,6 +302,7 @@ static const char *lnp_panel_name(uint32_t i, const char **sec)
             return d && d->label ? d->label : "";
         }
 #else
+        *sec = JE_NAMES[e->panel->k[i].s];
         return JE_NAMES[e->panel->k[i].n];
 #endif
     }

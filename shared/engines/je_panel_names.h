@@ -3,7 +3,8 @@
  * the lists (je_<engine>_panel.h) give them to JE_DIAL by TOKEN. One list for all the synths, so a word many panels
  * carry (RATE, ATTACK, FREQ) is kept once and a knob's entry can be a number. A name under a knob: at most 7 letters.
  * JE_NAME_K: a word no panel has as a section's name, only under a knob (a firmware short of room may leave those
- * out and show its own short name of the value there: LIVEnPERF on the FM-1). A word that becomes a section's: JE_NAME.
+ * out and show its own short name of the value there: LIVEnPERF on the FM-1, which still needs ENV, LFO and DEPTH:
+ * those three stay JE_NAME). A word that becomes a section's: JE_NAME.
  * Add at the end; a firmware may number them in this order, the JE_NAME ones first. */
 JE_NAME(CONTROL, "CONTROL")
 JE_NAME(GLIDE, "GLIDE")
@@ -47,7 +48,7 @@ JE_NAME_K(FREQ_2, "FREQ 2")
 JE_NAME(EXTRA, "EXTRA")
 JE_NAME_K(MIX_1_2, "MIX 1-2")
 JE_NAME_K(FREQ, "FREQ")
-JE_NAME_K(ENV, "ENV")
+JE_NAME(ENV, "ENV")
 JE_NAME_K(SWEEP, "SWEEP")
 JE_NAME_K(DRIFT, "DRIFT")
 JE_NAME_K(NOISE, "NOISE")
@@ -94,7 +95,7 @@ JE_NAME_K(I_II, "I - II")
 JE_NAME(TOUCH, "TOUCH")
 JE_NAME_K(BRILL, "BRILL")
 JE_NAME(RING_MOD, "RING MOD")
-JE_NAME_K(DEPTH, "DEPTH")
+JE_NAME(DEPTH, "DEPTH")
 JE_NAME_K(SLOW, "SLOW")
 JE_NAME_K(WAVE_I, "WAVE I")
 JE_NAME_K(WAVE_II, "WAVE II")

@@ -199,14 +199,28 @@ int main(void)
     for (i = 0; i < pn->n; i++) {
         const char *sec = 0, *nm = lnp_panel_name(i, &sec);
         if (pn->k[i].id == 0xFFu) { CHECK(!nm, "an empty place has no name"); continue; }
-        CHECK(nm && nm[0] && sec && !strcmp(sec, JE_NAMES[pn->k[i].s]), "knob %u: a name and its section", i);
+        CHECK(nm && nm[0] && sec && !strcmp(sec, JE_NAMES[pn->k[i].s & (LNP_PANEL_SHORT ? 63u : 255u)]), "knob %u: a name and its section", i);
 #if LNP_PANEL_SHORT
         CHECK(sizeof(synknob_t) == 2u && strlen(nm) <= 6u, "knob %u: the short label (%s)", i, nm);
         if (pn->k[i].id == JUNO_CUTF) CHECK(!strcmp(nm, "CUT") && !strcmp(sec, "VCF"), "VCF's FREQ is CUT here (%s)", nm);
+        if (pn->k[i].id == P_ED_FLT) CHECK(!strcmp(nm, "ENV"), "VCF's ENV, not the label's FLT (%s)", nm);
+        if (pn->k[i].id == P_LD_FLT) CHECK(!strcmp(nm, "LFO"), "VCF's LFO, not the label's FLT (%s)", nm);
+        if (pn->k[i].id == P_LD_SHP) CHECK(!strcmp(nm, "PWLFO"), "PWM LFO (%s)", nm);
 #else
         CHECK(!strcmp(nm, JE_NAMES[pn->k[i].n]), "knob %u: the list's name", i);
         if (pn->k[i].id == JUNO_CUTF) CHECK(!strcmp(nm, "FREQ") && !strcmp(sec, "VCF"), "VCF's FREQ (%s)", nm);
 #endif
+    }
+    for (e = 0; e < NENGINES; e++) {                     /* (UX) in a row no section has two knobs of one name */
+        const synpanel_t *q = ENGINES[e]->panel;
+        if (!q)
+            continue;
+        engine(e);
+        for (i = 0; i < q->n; i++)
+            for (k = i + 1u; k < q->n && k / 4u == i / 4u; k++) {
+                const char *s1 = 0, *s2 = 0, *n1 = lnp_panel_name(i, &s1), *n2 = lnp_panel_name(k, &s2);
+                CHECK(!n1 || !n2 || strcmp(s1, s2) || strcmp(n1, n2), "%s: %s has two %s in a row", ENGINES[e]->name, s1, n1);
+            }
     }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;

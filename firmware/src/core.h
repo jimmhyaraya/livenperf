@@ -248,6 +248,11 @@ enum {
     JE_N_N
 };
 #if LNP_PANEL_SHORT
+/* (UX 2026-12-23) a short label that would say the wrong thing, or the same as its neighbour's (J-106's VCF: ENV and LFO
+ * both FLT): the section's two high bits, from the list's own name, put one of three words there instead */
+#define JE_NC(n) ((n) == JE_N_ENV || (n) == JE_N_ENV_AMT || (n) == JE_N_AMOUNT ? 0x40 : (n) == JE_N_LFO ? 0x80 : \
+                  (n) == JE_N_DEPTH || (n) == JE_N_ATT_LVL ? 0xC0 : 0)
+_Static_assert(JE_N_SEC <= 64, "a section's number: six bits");
 typedef struct { uint8_t id, s; } synknob_t;
 #else
 typedef struct { uint8_t id, s, n; } synknob_t;

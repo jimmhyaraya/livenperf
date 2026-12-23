@@ -21,7 +21,7 @@
 #undef JE_KNOB_NONE
 #define JE_KNOB(lab, name, v, show) {(uint8_t)(v),
 #if LNP_PANEL_SHORT
-#define JE_DIAL(s, n) JE_N_##s},
+#define JE_DIAL(s, n) (uint8_t)(JE_N_##s | JE_NC(JE_N_##n))},
 #define JE_KNOB_NONE {0xFF, 0},
 #else
 #define JE_DIAL(s, n) JE_N_##s, JE_N_##n},
