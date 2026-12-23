@@ -57,7 +57,7 @@ Every file in this tree that carries an `SPDX-License-Identifier: GPL-3.0-only` 
 
 Three source files are ports and keep the licence of their originals:
 `firmware/src/phys_dsp.c` (DaisySP, MIT), `firmware/src/phys_symp.c` (Rings, MIT) and
-`firmware/src/fm6_core.c` (msfa, Apache-2.0). The firmware built with them is GPL-3.0-only as
+`shared/engines/je_dx7_core.c` (msfa, Apache-2.0; `firmware/src/fm6_core.c` in the builds that are not the Yei's). The firmware built with them is GPL-3.0-only as
 a whole.
 
 Five engines and the code they share are under the MIT licence, not the GPL. They are

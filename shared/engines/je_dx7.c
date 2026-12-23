@@ -243,6 +243,9 @@ static void fm6_sync(const track_t *t)
         uint32_t alg = e[0] >= 1 && e[0] <= 32 ? (uint32_t)e[0] - 1u : p[FP_ALG] & 31u;
         fm6_alg_new[tr] |= fm6_eff[tr].ok && alg != fm6_eff[tr].alg;
         fm6_eff[tr].alg = (uint8_t)alg;
+#if JE_OLD_LAW                                          /* (the J Edition: another feedback at once, smoothed by the host) */
+        fm6_alg_new[tr] |= fm6_eff[tr].ok && (uint32_t)clamp(e[1], 0, 7) != fm6_eff[tr].fb;
+#endif
         fm6_eff[tr].fb = (uint8_t)clamp(e[1], 0, 7);
         car = fm6_carriers(alg);
         meg = clamp(e[4], -64, 63) * 40 / 64;               /* MEG: rate steps (+ slower) */

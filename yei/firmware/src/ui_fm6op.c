@@ -94,7 +94,7 @@ static void fop_dec(char *s, uint32_t w, uint32_t frac, uint32_t digits)
     *s = 0;
 }
 /* the operator's frequency (op: its 21 bytes): "x1.50" (ratio: COARSE, 0 = 0.50, x (1 + FINE / 100)) or "440 HZ"
- * (fixed: 10 ^ (COARSE & 3 + FINE / 100) Hz, as fm6_core.c fm6_op_freq); s holds 12 */
+ * (fixed: 10 ^ (COARSE & 3 + FINE / 100) Hz, as je_dx7_core.c fm6_op_freq); s holds 12 */
 static void fop_freq(const uint8_t *op, char *s)
 {
     uint32_t c = op[FP_FC] & 31u, f = op[FP_FF] % 100u, m = 1000u, k;
