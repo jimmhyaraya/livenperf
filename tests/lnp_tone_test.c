@@ -279,7 +279,7 @@ int main(void)
     {
         static const int8_t TN[3] = { -40, -63, 40 };
         static int32_t o[2u * CTL];
-        uint32_t g, mv = 0;
+        uint32_t g, mv = 0, ml = 0;
         for (g = 0; g < 3u; g++) {
             track_t *t = TSEL;
             int32_t pv = 0;
@@ -296,11 +296,13 @@ int main(void)
             for (i = 0; i < 61740u / CTL; i++) {
                 mix_block(o, CTL);
                 for (k = 0; k < CTL; k++)
-                    mv += i >= 30870u / CTL && o[2u * k] != pv, pv = o[2u * k];
+                    mv += i >= 30870u / CTL && o[2u * k] != pv, ml += g < 2u && i >= 30870u / CTL && o[2u * k] != pv, pv = o[2u * k];
             }
         }
         sprintf(s, "DRY PLUCK's tail, TONE -40, -63 and 40: the output moves %lu times (250 at most)", (unsigned long)mv);
         check(mv <= 250u, s);
+        sprintf(s, "of them to the left, where the low-pass is all of the output: %lu (80 at most)", (unsigned long)ml);
+        check(ml <= 80u, s);
     }
     return fails;
 }
