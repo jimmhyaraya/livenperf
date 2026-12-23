@@ -3,7 +3,7 @@
 <h1 align="center">LIVEnPERF</h1>
 
 <p align="center"><b>Live-performance firmware for the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite.</b><br>
-Sound first: your keyboard, ready for the stage. 23 carefully tested engines, tap tempo, changes on the bar and a SHOW mode that never overwrites.</p>
+Sound first: your keyboard, ready for the stage. 26 carefully tested engines, tap tempo, changes on the bar and a SHOW mode that never overwrites.</p>
 
 <p align="center">
 <a href="https://livenperf.jimmhy.band/"><b>Site</b></a> ·
@@ -22,7 +22,7 @@ Sound first: your keyboard, ready for the stage. 23 carefully tested engines, ta
 
 ## What it is
 
-Sound first: your keyboard, ready for the stage. 23 engines, with every sound and control carefully tested to keep glitches out of your show. Tap tempo that finds the band's 1, complex riffs and arps from one key, changes on the bar, PUNCH, DROP, LATCH and a SHOW mode where nothing is overwritten. Free and open source for the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite.
+Sound first: your keyboard, ready for the stage. 26 engines, with every sound and control carefully tested to keep glitches out of your show. Tap tempo that finds the band's 1, complex riffs and arps from one key, changes on the bar, PUNCH, DROP, LATCH and a SHOW mode where nothing is overwritten. Free and open source for the M-VAVE FM-1, SMK-37 Pro and SMK-37 Elite.
 
 - **Presets, banks, bank order.** A bank works like a song: it keeps its tempo, key, drums and up to 16 presets. A show is an order of banks.
 - **One gesture each on stage:** previous and next preset, bank changes on the bar, PUNCH, DROP, LATCH.
