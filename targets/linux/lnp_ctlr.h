@@ -111,7 +111,7 @@ struct ctlr {
     char padmode[21];                                     /* "PADS: STAGE", the last the firmware said */
     uint16_t pads_dn;                                     /* the contract's pads down */
     uint8_t rgb[16][3], lvl[CTLR_NLVL], st[8];            /* as the firmware said */
-    char txt[6][21];
+    char txt[6][21], val[21];                             /* val: VALUE's, "PERC|2 SOFT": where TEXT 5's name ends */
     uint8_t s_rgb[16][3]; int8_t s_led[128];              /* as the device has them */
     char s_line[3][21];
     uint32_t n_dev;                                       /* messages sent to the device (tests: the traffic) */
@@ -367,12 +367,17 @@ static inline int ctlr_fw_in(ctlr *c, const uint8_t *b, int n)
         for (i = 0; i < 20 && i + 1 < n; i++)
             t[i] = (char)(b[i + 1] >= 0x20 && b[i + 1] < 0x7F ? b[i + 1] : ' ');
         t[i] = 0;
-        if (b[0] == 5)
-            c->t_touch = c->ms | 1u;
+        if (b[0] == 5)                                    /* (a page's place without a value, "-- 0": nothing to say) */
+            c->t_touch = t[0] == '-' && (t[1] == ' ' || t[1] == '-') ? (t[0] = 0, 0u) : c->ms | 1u;
         if (b[0] == 3 && !strncmp(t, "PADS: ", 6))
             memcpy(c->padmode, t, 21);
     } else if (b[-1] == 6 && n >= 8)
         memcpy(c->st, b, 8);
+    else if (b[-1] == 10 && n >= 4) {
+        for (i = 0; i < 20 && i + 3 < n; i++)
+            c->val[i] = (char)b[i + 3];
+        c->val[i] = 0;
+    }
     return 1;
 }
 
@@ -427,7 +432,13 @@ static inline void ctlr_lines(const ctlr *c, char l[3][21])
         strcpy(l[1], "CONNECTING");
     } else if (c->t_touch && c->ms - (c->t_touch & ~1u) < 2000u && c->txt[5][0]) {
         int pc = 0, k;
-        ctlr_split(l[0], l[1], c->txt[5], cols);          /* the control touched, 2 s: its name, its value, a bar of a % */
+        const char *v = strchr(c->val, '|');              /* the control touched, 2 s: its name, its value, a bar of a % */
+        int nn = v ? (int)(v - c->val) : 0;
+        if (nn && nn <= cols && !strncmp(c->txt[5], c->val, (size_t)nn) && c->txt[5][nn] == ' ' &&
+            !strncmp(c->txt[5] + nn + 1, v + 1, strlen(c->txt[5] + nn + 1)))
+            memcpy(l[0], c->val, (size_t)nn), strcpy(l[1], v + 1);   /* (a value of more than a word: "8 4 2", "2 SOFT") */
+        else
+            ctlr_split(l[0], l[1], c->txt[5], cols);
         if (sscanf(l[1], "%3d%1[%]", &pc, b) == 2 && pc >= 0 && pc <= 100)
             for (k = 0; k < low; k++)
                 l[2][k] = k * 100 < pc * low ? '=' : '-';
