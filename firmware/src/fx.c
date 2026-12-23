@@ -277,10 +277,17 @@ static void fx_buses(const int32_t *cho_in, const int32_t *dly_in, const int32_t
     fbr = dly_fb_last << CTL_LOG2, dfb = fb - dly_fb_last, dmr = dly_mix_last << CTL_LOG2, ddm = dmix - dly_mix_last;
     dly_fb_last = fb, dly_mix_last = dmix;
     int32_t g = 17000 + song.g[G_RSIZE] * 104, lpk = 32767 - song.g[G_RDAMP] * 200;   /* loop gain (RT60 ~0.4..4 s), damping */
-    int32_t frnd = rev_frz ? 128 : 0;                  /* FREEZE: what is in the lines stays there (below: no
+    static uint8_t frz_on;                              /* the last block was held */
+    uint32_t frz_in = rev_frz && !frz_on;               /* (LIVEnPERF 2.6, SV26-01) FREEZE's first block: the loop goes up to the hold from its
+                                                         * gain and damping (at once: a step in the lines, a tick a
+                                                         * line later, and round for as long as it held) */
+    int32_t frnd = rev_frz && !frz_in ? 128 : 0;   /* FREEZE: what is in the lines stays there (below: no
                                                          * loss, rounded to nearest; 0: as always, bit for bit) */
     int32_t cdepth = song.g[G_CDEPTH] * 6, gq, dgq, kq, dkq;
     int32_t ca0, ca1, cb0, cb1, ma, mb, dca, dcb;
+    if (frz_in)
+        g = lpk = 32767;
+    frz_on = rev_frz;
     if (rev_g_last < 0)
         rev_g_last = g, rev_k_last = lpk, cho_d_last = cdepth;
     cdepth = clamp(cdepth, cho_d_last - 6, cho_d_last + 6);   /* (LIVEnPERF 2.6, QA R26-01: a detent a block; the whole
