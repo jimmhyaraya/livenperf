@@ -304,7 +304,12 @@ static void organ_block(track_t *t)
     T->pk = perc ? (int32_t)(3u + ((perc - 1u) & 1u)) : DRW_NP;   /* 2ND: 4', 3RD: 2 2/3' */
     T->plev = perc == 3u || perc == 4u ? 12000 : 24000;
     T->pdec = perc >= 5u ? 65457u : 65219u;             /* tau 0.6 s / 0.15 s */
-    T->law = DRW_LAW(t);
+    k = DRW_LAW(t);
+#if JE_OLD_LAW
+    if (T->law != k)                                    /* (the mark changed under a held note: rob is of before) */
+        T->moved |= 2u;
+#endif
+    T->law = (uint8_t)k;
     for (k = 0; k < NVOICE; k++) {
         const voice_t *v = &t->v[k];
         organ_vc_t *V = &P->v[k];
