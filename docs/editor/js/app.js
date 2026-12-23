@@ -1,52 +1,52 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // LIVEnPERF editor: the page. One working copy (js/store.js), drawn again after each structural change.
-import { STR } from "./i18n.js?v=86dae061";
-import { Store } from "./store.js?v=86dae061";
-import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=86dae061";
+import { STR } from "./i18n.js?v=a7ed3451";
+import { Store } from "./store.js?v=a7ed3451";
+import { patDur, patSteps, songToNp, P_AT, AT_DEST, atPack, atUnpack, PBANK, PBANK_L, decodePats as decodePats0, putPat as putPat0, patNext as patNext0, setPatNext as setPatNext0 } from "./format.js?v=a7ed3451";
 const songFw = (m) => (songLayOf(m).v >= 5 ? "2.0" : "1.4.1");
-import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=86dae061";
-import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=86dae061";
-import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=86dae061";   // (2.0: the v5 song)
-import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=86dae061";
-import * as PT from "./transport.js?v=86dae061";
-import { playPanel } from "./play.js?v=86dae061";
-import { J106_LAW } from "./gr-j106.js?v=86dae061";
+import { decodeBank, songLayOf, LNP, NOTE, SCALE, SIG, AMODE, SDIV, SCOL, SCOLN, DRUM_LANE, PED_ACTION, QUANT, defaultScene, emptySong, cleanName } from "./format.js?v=a7ed3451";
+import { FAD_DEST, FAD_GLOBAL, FAD_SOUND, FAD_CC, fadFactory } from "./format.js?v=a7ed3451";
+import { encode5, decodeSong, songUnpack, songUnpack4, song5to4, emptyPlace, defaultDrums, SONG_LAY } from "./format.js?v=a7ed3451";   // (2.0: the v5 song)
+import { hasWebMidi, openUsb, openEmu, openDemo } from "./transport.js?v=a7ed3451";
+import * as PT from "./transport.js?v=a7ed3451";
+import { playPanel } from "./play.js?v=a7ed3451";
+import { J106_LAW } from "./gr-j106.js?v=a7ed3451";
 let GR = null;                                          // (2.0) graphs.js, loaded (import()) when a sound is opened for editing
-import * as PG from "./patgrid.js?v=86dae061";
-import * as BK from "./backup.js?v=86dae061";
-import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=86dae061";
-import { USER_KINDS } from "./soundfile.js?v=86dae061";
-import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED, is26u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=86dae061";
-import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=86dae061";
-import * as EX from "./examples.js?v=86dae061";
-import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=86dae061";
-import { FM6 } from "./fm6.js?v=86dae061";
-import { parseJuno, junoParams, junoLabel } from "./juno.js?v=86dae061";
+import * as PG from "./patgrid.js?v=a7ed3451";
+import * as BK from "./backup.js?v=a7ed3451";
+import { KITS, kitSlots, kitLabel, isUserKit, kitList, kitNm, GM_AS } from "./kits.js?v=a7ed3451";
+import { USER_KINDS } from "./soundfile.js?v=a7ed3451";
+import { UP, soundFile, readSoundFile, soundLinks, linkNeeds, attachable, slotOf, b64, unb64, relink, userLayout, decodeUsers, encodeUserBank, withoutNewer, newerLost, uLabel, mapByCount, upName, engineLabel, engineChoices, RETIRED, is26u, hasOwn, cutP, recsFor, engineAt, oldName, ALIAS, presetChoices, OWN } from "./soundfile.js?v=a7ed3451";
+import { bkList, bkRead, bkWrite, smpWrite, req, parse, CMD, SMP as SMP_P, crc32, DeviceError } from "./proto.js?v=a7ed3451";
+import * as EX from "./examples.js?v=a7ed3451";
+import { SMP, decodeAudio, slotImage, slotInfo, slotSeconds, slotLen, rootFromName } from "./samples.js?v=a7ed3451";
+import { FM6 } from "./fm6.js?v=a7ed3451";
+import { parseJuno, junoParams, junoLabel } from "./juno.js?v=a7ed3451";
 const SMP_SLOTS = SMP_P.SLOTS;
 const P_TRANS = 28;                 // (the sound's TRANS, semitones; core.h P_TRANS)
-import { SoundEditor, groupsFor } from "./sound.js?v=86dae061";
-import * as VZ from "./viz.js?v=86dae061";
-import { libWrap } from "./libpanel.js?v=86dae061";
-import { fullLabel, tabLabel, KCOL } from "./labels.js?v=86dae061";
-import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=86dae061";
-import { Community, NOTES_MAX } from "./community.js?v=86dae061";
-import { COMMUNITY } from "./community-config.js?v=86dae061";
-import * as GL from "./glo.js?v=86dae061";
-import { helpIcon, helpClose } from "./help.js?v=86dae061";
-import { DEV_STR } from "./i18n-device.js?v=86dae061";
+import { SoundEditor, groupsFor } from "./sound.js?v=a7ed3451";
+import * as VZ from "./viz.js?v=a7ed3451";
+import { libWrap } from "./libpanel.js?v=a7ed3451";
+import { fullLabel, tabLabel, KCOL } from "./labels.js?v=a7ed3451";
+import { KINDS, PRESET_KIND, kindOfPreset } from "./kinds.js?v=a7ed3451";
+import { Community, NOTES_MAX } from "./community.js?v=a7ed3451";
+import { COMMUNITY } from "./community-config.js?v=a7ed3451";
+import * as GL from "./glo.js?v=a7ed3451";
+import { helpIcon, helpClose } from "./help.js?v=a7ed3451";
+import { DEV_STR } from "./i18n-device.js?v=a7ed3451";
 for (const k of Object.keys(DEV_STR)) Object.assign(STR[k], DEV_STR[k]);   // (the Device tab's words, kept apart)
-import { PED_STR } from "./i18n-pedals.js?v=86dae061";
+import { PED_STR } from "./i18n-pedals.js?v=a7ed3451";
 for (const k of Object.keys(PED_STR)) Object.assign(STR[k], PED_STR[k]);   // (the words of Pedals, Grooves, Patterns, Backup, the top bar: kept apart)
-import { SETLIB_STR } from "./i18n-setlib.js?v=86dae061";
+import { SETLIB_STR } from "./i18n-setlib.js?v=a7ed3451";
 for (const k of Object.keys(SETLIB_STR)) Object.assign(STR[k], SETLIB_STR[k]);   // (the help words of Set & songs, Library and Community, kept apart)
-import { SND_STR } from "./i18n-sounds.js?v=86dae061";
-import { ENG26_STR } from "./i18n-eng26.js?v=86dae061";
-import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=86dae061";
+import { SND_STR } from "./i18n-sounds.js?v=a7ed3451";
+import { ENG26_STR } from "./i18n-eng26.js?v=a7ed3451";
+import { helpOn as hOn, helpIcon as hIcon } from "./help.js?v=a7ed3451";
 for (const k of Object.keys(SND_STR)) Object.assign(STR[k], SND_STR[k], ENG26_STR[k]);   // (the Sounds tab's and the sound editor's help words, kept apart)
-import { KIT_STR } from "./i18n-kits.js?v=86dae061";
-import { kitsPage } from "./kitspage.js?v=86dae061";
-import { LANG_STR } from "./i18n-lang.js?v=86dae061";
-import { langCard } from "./langcard.js?v=86dae061";
+import { KIT_STR } from "./i18n-kits.js?v=a7ed3451";
+import { kitsPage } from "./kitspage.js?v=a7ed3451";
+import { LANG_STR } from "./i18n-lang.js?v=a7ed3451";
+import { langCard } from "./langcard.js?v=a7ed3451";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
 export const EDITOR_VERSION = "0.38.0";
@@ -1864,7 +1864,8 @@ function soundEditor(s) {
       if (x.fly.size || document.querySelector(".sed :active")) { settle(x); return; }
       sq(async () => {
         if (sed !== x) return;
-        const p = (await x.se.dump(x.t)).p;
+        const now = await x.se.dump(x.t), p = now.p;
+        if (now.engine !== x.d.engine) return;                // (QW-26-1: the unit plays another in its place: not this sound's values)
         if (sed !== x || x.fly.size || p.length <= OWN.ID0) return;
         const ch = p.map((v, i) => i).filter((i) => p[i] !== x.d.p[i] && i !== 40);
         if (ch.length) { for (const i of ch) x.d.p[i] = p[i]; touched(); render(); }
@@ -1966,7 +1967,7 @@ function soundEditor(s) {
         const on = shown.includes(w.g.id);
         w.cv.style.display = on ? "" : "none";
         if (!on) return;
-        const r = GR.draw(w.cv, en, eName === en ? d.p : GR.as25(eName, d.p, gdata()), w.g.id, { data: gdata(), color: col, law: eName === "J-106" ? J106_LAW : null });
+        const r = GR.draw(w.cv, en, eName === en ? d.p : GR.as25(eName, d.p, gdata()), w.g.id, { data: gdata(), color: col, law: eName === "J-106" ? J106_LAW : null, vals: GR.ownOf(eName, d.p) });
         if (r && r.label) rd.push(String(r.label).toUpperCase());
       });
       grid.style.gridTemplateColumns = shown.length > 1 ? "1fr 1fr" : "1fr";
@@ -2529,9 +2530,21 @@ function soundFilePicker(label, take, disabled = false, tip = "", hid = "") {
         let f; try { f = JSON.parse(await file.text()); } catch { sayK("badSound", null, "err"); return; }
         take(f); } })), hid || "snd.importOther");
 }
+// (QW-26-4) J-DX7's voices F9..F16 are 2.6's: on a unit of before, such a sound brings its voice with it, to a place of the bank the
+// person picks (left out: F1, never what the bank has at another number)
+function ownVoices(r) {
+  const fm = engineAt(st.info, "FM6");
+  if (st.info.nengines < 30) for (const d of r.sounds) {
+    const id = d.np - 1, v = d.p[id];
+    if (d.kind !== 1 || d.engine !== fm || v < 35 || v > 42) continue;
+    const n = v - 26;                                      // (F9..F16; value: what makes relink give Bk's)
+    d.p[id] = 0; d.attach.push({ type: "fm6", from: "F" + n, id, value: FM6_B0 - 1 + n, data: b64(Uint8Array.from(FM6.pack(FM6.factory(v)))) });
+  }
+  return r;
+}
 function readSounds(f) {                               // -> {sounds, warnings} or null (said)
   if (!st.info) { sayK("soundNeedsDevice", null, "warn"); return null; }
-  try { return readSoundFile(f, st.info); }
+  try { return ownVoices(readSoundFile(f, st.info)); }
   catch (e) { sayK(e.message === "soundNewer" ? "soundNewer" : "badSound", null, "err"); return null; }
 }
 function importNotes(r, extra = []) {                  // the warnings, in the person's language

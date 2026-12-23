@@ -111,31 +111,33 @@ function dcwTime(e, m, { p, bpm }) {
 // ---- the voice's output: line 1, line 2 (DTN cents up, 250 ms in) mixed or ring-modulated, FOLD, SUB -------------------
 const FOLD_G0 = 163;
 const foldGain = (fold, hz = F0) => { if (!fold) return 0; let ext = Math.floor((fold * ((2048 - FOLD_G0) << 4)) / 127); if (hz > 440) ext = ext * 440 / hz; return (FOLD_G0 + (ext >> 4)) / 256; };
-function lines2(e, m, p) {
-  const sus = susOf(p), l1 = line1(bendsAt(e, depthAt(e, m, p, sus))), det = e[4], ring = !!e[5], two = det !== 0 || ring;
-  const r2 = Math.pow(2, det / 1200), off = LATER * F0 * (r2 - 1);
-  const mix = (ph) => { let s = l1(ph); if (two) { const s2 = l1(ph * r2 + off); s = ring ? s * s2 : (s + s2) / 2; } return s; };
-  return { l1, mix, two, ring, det };
+function lines2(e, m, p, o = null) {                       // (o: J-CZ1's own line 2: its wave, semitones, and the two levels)
+  const sus = susOf(p), dp = depthAt(e, m, p, sus), l1 = line1(bendsAt(e, dp)), det = e[4], ring = !!e[5], semi = o ? o.semi : 0;
+  const own2 = !!o && (o.wave > 0 || semi !== 0 || o.level !== 1), two = (det !== 0 || ring || own2) && !(o && !o.level && !ring), a1 = o ? o.level1 : 1, a2 = o ? o.level : 1;
+  const l2 = o && o.wave ? line1(bendsAt([o.wave - 1, 0, ...e.slice(2)], dp)) : l1;
+  const r2 = Math.pow(2, semi / 12 + det / 1200), off = LATER * F0 * (r2 - 1);
+  const mix = (ph) => { let s = l1(ph) * a1; if (two) { const s2 = l2(ph * r2 + off) * a2; s = ring ? s * s2 : (s + s2) / 2; } return s; };
+  return { l1, mix, two, ring, det, semi };
 }
-function out(e, m, { p }) {
-  const { l1, mix, two, ring, det } = lines2(e, m, p), g = foldGain(e[7]), sub = (e[6] * 200) / 32768;
+function out(e, m, { p, vals }) {
+  const { l1, mix, two, ring, det, semi } = lines2(e, m, p, vals && vals.l2), g = foldGain(e[7]), sub = (e[6] * 200) / 32768;
   let y = sample((ph) => (g ? Math.sin((Math.PI / 2) * mix(ph) * g) : mix(ph)), 2, g ? 640 : 320);
   if (g) { const mu = y.reduce((a, v) => a + v, 0) / y.length; y = y.map((v) => v - mu); }   // FOLD's DC blocker
   if (sub) y = y.map((v, i) => v + sine(i / (y.length - 1)) * sub);                       // an octave down
   const plain = sample(l1, 2, y.length - 1), k = 0.44 / Math.max(1, peakOf(y), peakOf(plain));
   const pts = (a) => Array.from(a, (v, i) => [i / (a.length - 1), clamp(0.5 + v * k, 0, 1)]);
   const lines = [...(same(y, plain) ? [] : [ln(pts(plain), { ghost: true })]), ln(pts(y), { fill: "mid" })];
-  const beat = det ? F0 * (Math.pow(2, det / 1200) - 1) : 0;
-  const parts = [two ? (ring ? "RING" : "MIX") + (det ? " " + det + " CT" : "") : "ONE LINE", sub ? "SUB" : "", g ? "FOLD" : ""].filter(Boolean);
+  const beat = two && det && semi % 12 === 0 ? F0 * Math.pow(2, semi / 12) * (Math.pow(2, det / 1200) - 1) : 0;
+  const parts = [two ? (ring ? "RING" : "MIX") + (semi ? " +" + semi : "") + (det ? " " + det + " CT" : "") : "ONE LINE", sub ? "SUB" : "", g ? "FOLD" : ""].filter(Boolean);
   return { lines, label: parts.join(" · "), grid: { cols: 8, rows: 4 },
     labels: beat ? [{ text: `BEAT ${beat < 10 ? beat.toFixed(1) : Math.round(beat)} HZ`, x: 0.02, y: 0.02 }] : [] };
 }
 
 // ---- FOLD: sin(pi/2 x gain), the input -1..1 across, the output up; marks where the lines' mix reaches -----------------
-function fold(e, m, { p }) {
+function fold(e, m, { p, vals }) {
   const g = foldGain(e[7]), gHi = foldGain(e[7], noteHz(84 * 16)), N = 240;   // at C4, and at C6 (folds less up there)
   const curve = (gg) => Array.from({ length: N + 1 }, (_, i) => { const x = (i / N) * 2 - 1; return [i / N, 0.5 + (gg ? Math.sin((Math.PI / 2) * x * gg) : x) * 0.44]; });
-  const { mix } = lines2(e, m, p), pk = Math.min(1, peakOf(sample(mix, 2, 240)));
+  const { mix } = lines2(e, m, p, vals && vals.l2), pk = Math.min(1, peakOf(sample(mix, 2, 240)));
   const lines = [];
   if (g && Math.abs(gHi - g) > 0.01) lines.push(ln(curve(gHi), { ghost: true }));
   lines.push(ln(curve(g)));

@@ -1864,7 +1864,8 @@ function soundEditor(s) {
       if (x.fly.size || document.querySelector(".sed :active")) { settle(x); return; }
       sq(async () => {
         if (sed !== x) return;
-        const p = (await x.se.dump(x.t)).p;
+        const now = await x.se.dump(x.t), p = now.p;
+        if (now.engine !== x.d.engine) return;                // (QW-26-1: the unit plays another in its place: not this sound's values)
         if (sed !== x || x.fly.size || p.length <= OWN.ID0) return;
         const ch = p.map((v, i) => i).filter((i) => p[i] !== x.d.p[i] && i !== 40);
         if (ch.length) { for (const i of ch) x.d.p[i] = p[i]; touched(); render(); }
@@ -1966,7 +1967,7 @@ function soundEditor(s) {
         const on = shown.includes(w.g.id);
         w.cv.style.display = on ? "" : "none";
         if (!on) return;
-        const r = GR.draw(w.cv, en, eName === en ? d.p : GR.as25(eName, d.p, gdata()), w.g.id, { data: gdata(), color: col, law: eName === "J-106" ? J106_LAW : null });
+        const r = GR.draw(w.cv, en, eName === en ? d.p : GR.as25(eName, d.p, gdata()), w.g.id, { data: gdata(), color: col, law: eName === "J-106" ? J106_LAW : null, vals: GR.ownOf(eName, d.p) });
         if (r && r.label) rd.push(String(r.label).toUpperCase());
       });
       grid.style.gridTemplateColumns = shown.length > 1 ? "1fr 1fr" : "1fr";
@@ -2529,9 +2530,21 @@ function soundFilePicker(label, take, disabled = false, tip = "", hid = "") {
         let f; try { f = JSON.parse(await file.text()); } catch { sayK("badSound", null, "err"); return; }
         take(f); } })), hid || "snd.importOther");
 }
+// (QW-26-4) J-DX7's voices F9..F16 are 2.6's: on a unit of before, such a sound brings its voice with it, to a place of the bank the
+// person picks (left out: F1, never what the bank has at another number)
+function ownVoices(r) {
+  const fm = engineAt(st.info, "FM6");
+  if (st.info.nengines < 30) for (const d of r.sounds) {
+    const id = d.np - 1, v = d.p[id];
+    if (d.kind !== 1 || d.engine !== fm || v < 35 || v > 42) continue;
+    const n = v - 26;                                      // (F9..F16; value: what makes relink give Bk's)
+    d.p[id] = 0; d.attach.push({ type: "fm6", from: "F" + n, id, value: FM6_B0 - 1 + n, data: b64(Uint8Array.from(FM6.pack(FM6.factory(v)))) });
+  }
+  return r;
+}
 function readSounds(f) {                               // -> {sounds, warnings} or null (said)
   if (!st.info) { sayK("soundNeedsDevice", null, "warn"); return null; }
-  try { return readSoundFile(f, st.info); }
+  try { return ownVoices(readSoundFile(f, st.info)); }
   catch (e) { sayK(e.message === "soundNewer" ? "soundNewer" : "badSound", null, "err"); return null; }
 }
 function importNotes(r, extra = []) {                  // the warnings, in the person's language

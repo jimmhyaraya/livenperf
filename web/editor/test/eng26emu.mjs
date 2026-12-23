@@ -93,4 +93,25 @@ await t("a full backup of 2.6: back on 2.6 the same bank; on 2.5 the ones it has
   const o = await start(u25), q = await restore(o.u.rq, m, ["gSounds"]), b = S.decodeUpBank3(await (await o.u.reboot()).get(52)); console.log("     left out:", JSON.stringify(q.usersNewer));
   assert.deepEqual(b.slice(0, 5).map((z) => z && z.name), ["E0 P1", null, null, "E29 P1", null]); assert.equal(q.usersNewer.length, 3);
 });
+await t("a SAMPLE whose set is not installed: the unit's stand-in never gets into it, and its values keep their names (QW-26-1)", async () => {
+  const x = await start(u26), e = at(x.info, "SAMPLE"); x.u.wait = 0;
+  const p = new Array(72).fill(0); [p[2], p[3], p[4], p[37], p[64], p[65]] = [70, 90, 40, 1, 1, 64];
+  const d = { kind: 1, engine: e, preset: 0, np: 72, name: "S", p }, was = p.slice();
+  await x.se.open(d, 0); x.u.run(400);
+  assert.notEqual((await x.se.dump(0)).engine, e, "the unit plays another here");
+  const q = await x.se.describe(e, [64, 65, 66, 67, 68, 69, 70, 71]); assert.equal(q[64].label, "SET"); assert.ok(q[64].names.length > 4);
+  await x.se.set(d, 1, 6); x.u.run(400); assert.equal(d.engine, e);
+  assert.deepEqual(d.p.slice(0, 72).map((v, i) => (v === was[i] ? null : i)).filter((v) => v != null), [1]);
+  await x.se.set(d, 64, 2); assert.equal(d.p[64], 2); await x.se.set(d, 64, q[64].max); x.u.run(400);
+  assert.equal((await x.se.dump(0)).engine, e, "a set the unit has: SAMPLE again"); await x.se.close();
+});
+await t("the same value again after Undo, or after the engine moved it, is written (QW-26-2); a lost answer is asked again (QW-26-3)", async () => {
+  const x = await start(u26); await x.se.borrow(0);   // (run 300: what comes twice within 250 ms is an echo to the unit)
+  const d = await presetOf(x, at(x.info, "J-MINI"), 0), snap = structuredClone(d), w = (d.p[65] + 5) % 20;
+  await x.se.set(d, 65, w); await x.se.load(Object.assign(d, structuredClone(snap))); x.u.run(300); await x.se.set(d, 65, w);
+  assert.equal(d.p[65], w); assert.equal((await x.se.dump(0)).p[65], w);
+  const f = await presetOf(x, at(x.info, "J-DX7"), 0); await x.se.set(f, 64, 9); await x.se.set(f, 71, 3); x.u.run(300); await x.se.set(f, 64, 9); assert.equal((await x.se.dump(0)).p[64], 9);
+  const rq = x.se.rq; let lost = 1; x.se.rq = (r, o) => (r[0] === 101 && lost-- > 0 ? Promise.reject(new Error("no answer")) : rq(r, o));
+  await assert.rejects(x.se.load(d)); await x.se.load(d); assert.deepEqual((await x.se.dump(0)).p.slice(64, 72), d.p.slice(64, 72)); await x.se.close();
+});
 console.log(`eng26emu: OK (${n})`);

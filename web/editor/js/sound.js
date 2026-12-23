@@ -85,12 +85,16 @@ export class SoundEditor {
   // shows E1 as SYNC, SUB shows E2 as SUB), so after a change of an engine id the cache of its 8 is stale
   async describe(engineByte, ids, fresh = false) {
     const out = {};
+    // (QW-26-1: the values of a SAMPLE the unit plays as another: asked with a set of the user's on the track, which it always leaves)
+    const c = this.cur, lent = this.t != null && this.kind === 1 && is26u(this.info) && c && c.engine === engineByte && this.info.engines[engineByte] === "SAMPLE" && this.stoodIn(c, await this.dump(this.t));
+    if (lent) { const p = c.p.slice(); p[this.info.pe0] = 127; await this.put({ ...c, p }); for (const id of ids) if (id >= this.info.pe0) this.descs.delete(`${engineByte}:${id}`); }
     for (const id of ids) {
       const key = id >= this.info.pe0 || (is26u(this.info) && engineByte !== this.info.nengines) ? `${engineByte}:${id}` : engineByte === this.info.nengines ? `d:${id}` : `c:${id}`;
       if (fresh && id >= this.info.pe0) this.descs.delete(key);
       if (!this.descs.has(key)) this.descs.set(key, parseDesc(await this.ask(C.DESC, [0, id])));
       out[id] = is26u(this.info) ? asEngine(this.info.engines[engineByte], id, this.descs.get(key)) : this.descs.get(key);
     }
+    if (lent) await this.put(c);
     return out;
   }
   async dump(t) { return parseDump(await this.ask(C.TRACK_DUMP, [t])); }
@@ -105,6 +109,7 @@ export class SoundEditor {
       a = await this.ask(C.TRACK_PARAM, [this.t, id]);     // no answer: read the value back with a GET (its reply never looks like an echo)
     }
     const r = a.length >= 4 ? v14dec(a[2], a[3]) : v;
+    if (id >= this.info.pe0 && is26u(this.info)) last.clear();   // (2.6: a value of the engine can move others: J-DX7's PATCH brings ALG and FB)
     last.set(k, r);
     return r;
   }
@@ -140,6 +145,7 @@ export class SoundEditor {
   // after the preset, or the last sound heard), not one request per parameter
   async hear(d, base, fresh) {
     if (await this.put(d)) return 0;                           // (1.4: the whole sound in one message)
+    if (is26u(this.info)) throw new DeviceError("write", "TRACK_PUT");
     if (fresh || !base) { await this.ask(C.PRESET, [d.engine, d.preset, this.seq()], 1500); base = (await this.dump(this.t)).p; }
     let n = 0;
     for (const id of soundIds(1, d.np || this.info.pcount, this.info.pe0)) if (d.p[id] !== base[id]) { await this.param(id, d.p[id]); n++; }
@@ -152,20 +158,29 @@ export class SoundEditor {
     const np = this.info.pcount, p = d.p.length >= np ? d.p : [...d.p, ...new Array(np - d.p.length).fill(0)];
     // (2.6) a sound with its engine's own values: all of them; one of before: a byte 1, the unit makes it its engine's as it is now
     const n = is26u(this.info) && hasOwn(p) ? OWN.ID0 + OWN.N : np, old = is26u(this.info) && n === np ? [1] : [];
+    this._last = null;                                      // (QW-26-2: Undo puts all the values: none is what was confirmed before)
+    const p26 = is26u(this.info);
     try {
-      const a = await this.rq([C.TRACK_PUT, [this.t, d.engine, d.preset, ...p.slice(0, n).flatMap((v) => v14enc(v)), ...old]], { timeout: 600, retries: 0 });
+      const a = await this.rq([C.TRACK_PUT, [this.t, d.engine, d.preset, ...p.slice(0, n).flatMap((v) => v14enc(v)), ...old]], p26 ? { timeout: 1000, retries: 2 } : { timeout: 600, retries: 0 });
       const rc = a.length >= 2 ? a[1] : a[0];
       if (rc) return false;
       return true;
-    } catch { NO_PUT.add(this.rq); return false; }
+    } catch { if (!p26) NO_PUT.add(this.rq); return false; }   // (QW-26-3: 2.6 always has it: a lost answer is only that)
   }
+  // (QW-26-1) a SAMPLE whose set is not installed: the unit plays J-DX7's TINE EP in its place (lnp_parts.c lnp_smp_fb), and the track
+  // answers as that. The sound stays what it is: nothing of the stand-in's is taken
+  stoodIn(d, now) { this.subbed = this.kind === 1 && is26u(this.info) && this.info.engines[d.engine] === "SAMPLE" && now.engine !== d.engine; return this.subbed; }
+  // another set of such a sound: the whole sound again, so the unit looks for it
+  async setSample(d, id, v) { d.p[id] = v; if (!(await this.put(d))) throw new DeviceError("write", "TRACK_PUT"); return v; }
   async load(d) {
     const np = d.np || this.info.pcount;
+    this.cur = d; this.subbed = false;
     // (2.6: in one message, all its values or a sound of before to be made the engine's; what the unit then has is the sound)
     if (this.kind === 1 && is26u(this.info)) {
       if (!(await this.put(d))) throw new DeviceError("write", "TRACK_PUT");
       const now = await this.dump(this.t);
       if (now.p[40]) now.p[40] = await this.param(40, 0);
+      if (this.stoodIn(d, now)) return now;
       d.engine = now.engine; d.preset = now.preset; d.p = now.p.slice();
       return now;
     }
@@ -180,13 +195,18 @@ export class SoundEditor {
     const keep = MIX.map((id) => d.p[id]);
     await this.ask(C.PRESET, [engine, preset, this.seq()], 1500);
     const now = await this.dump(this.t);
+    this.cur = d; this.subbed = false;
     d.engine = now.engine; d.preset = now.preset;
     for (const id of soundIds(1, d.np || this.info.pcount, this.info.pe0)) d.p[id] = now.p[id];
     if (hasOwn(now.p)) d.p = [...d.p.slice(0, OWN.ID0), ...now.p.slice(OWN.ID0)];
     for (let k = 0; k < MIX.length; k++) d.p[MIX[k]] = await this.param(MIX[k], keep[k]);
     return now;
   }
-  async set(d, id, v) { d.p[id] = await this.param(id, v); return d.p[id]; }
+  async set(d, id, v) {
+    if (this.kind === 1 && id >= this.info.pe0 && is26u(this.info) && this.info.engines[d.engine] === "SAMPLE" && (this.subbed || this.stoodIn(d, await this.dump(this.t)))) return this.setSample(d, id, v);
+    d.p[id] = await this.param(id, v);
+    return d.p[id];
+  }
   // the track as it was before open, and the selection
   async close() {
     if (this.t == null) return;

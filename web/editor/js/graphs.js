@@ -17,7 +17,7 @@
 //                                         panel's second place) }] (gr-layout.js); ENV and LFO last unless the engine
 //                                         draws its own; draw / picture take an id of it as kind; draw returns { label }
 //                                         (the readout, for the panel's header: UX) or false
-// opts: { bpm (ENV / LFO SYNC, 120), law (an engine's own times: gr-j106.js), color (the panel's), bg, animate (true: 120 ms between two pictures),
+// opts: { bpm (ENV / LFO SYNC, 120), law (an engine's own times: gr-j106.js), vals (ownOf: its own values), color (the panel's), bg, animate (true: 120 ms between two pictures),
 //   data: what the editor knows beyond the sound: { fm6Bank: [27 packed FM6 patches or null] (B1..B27, as read from
 //   the unit), samples: { [set index]: { env: [0..1 ...], loop: [a, b] } } (USR slots the editor has the audio of) } }
 import { LAYOUT } from "./gr-layout.js";
@@ -70,6 +70,11 @@ export const as25 = (name, p, data = {}) => {
   else if (name === "J-CZ1") q[e + 5] = p[e + 5] === 1 ? 1 : 0;
   return q;
 };
+// what the pictures need of an engine's own values (2.6, ids 72..95): pw (of a cycle, past the half), J-MINI's oscillator 3, J-CZ1's line 2
+export const ownOf = (name, p) => (!p || p.length <= 72 ? {}
+  : name === "J-MINI" ? { pw: (-0.357 * p[73]) / 63, w3: p[72] & 3, iv3: [-12, 0, 7, 12][(p[72] >> 2) & 3] }
+  : name === "J-PRO" ? { pw: (0.49 * p[72]) / 63 }
+  : name === "J-CZ1" ? { l2: { wave: p[72], semi: p[73], level: p[74] / 127, level1: p[86] / 127 } } : {});
 const clampB = (v) => Math.max(-64, Math.min(63, v));
 const valuesOf = (p) => (Array.isArray(p) || ArrayBuffer.isView(p) ? p : p && p.p ? p.p : []);
 
@@ -103,9 +108,10 @@ const fnOf = (eng, kind) => {
 
 // the picture of one panel, or null
 export function picture(kind, engine, p0, opts = {}) {
-  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, law: opts.law || null, name: n, data: opts.data || {} };
+  const p = valuesOf(p0), n = engineOf(engine), eng = n ? ENGINES[n] : null, ctx = { p, bpm: opts.bpm || 120, law: opts.law || null, vals: opts.vals || {}, name: n, data: opts.data || {} };
   try {
     const e = Array.from({ length: 8 }, (_, i) => p[PE0 + i] | 0), m = modsOf(p);
+    if (ctx.vals.pw) for (const x of [m.rest, m.peak]) x.shape += Math.round(ctx.vals.pw * 131072);   // (131072: a whole cycle, pwOf)
     const own = eng && fnOf(eng, kind);
     if (kind === "env" && !own) return (eng && eng.env && eng.env(p, ctx)) || envPicture(p, ctx);
     if (kind === "lfo" && !own) return (eng && eng.lfo && eng.lfo(p, ctx)) || lfoPicture(p, ctx);

@@ -4,7 +4,7 @@
 //   node test/graphs.mjs
 import { J106_LAW } from "../js/gr-j106.js";
 import { asEngine } from "../js/sound.js";
-import { voiceName } from "../js/graphs.js";
+import { voiceName, ownOf } from "../js/graphs.js";
 import assert from "node:assert/strict";
 import { picture, panels, graphs, paint, ENGINES, ENGINE_NAMES, engineOf } from "../js/graphs.js";
 import { svf, cutoffHz, timeMs, lfoHz, FREQS, P, PE0, esyncMs, ladder } from "../js/gr-core.js";
@@ -108,6 +108,13 @@ ok(engineOf(0) === "ANALOG" && engineOf("analog") === "ANALOG" && engineOf(1) ==
   ok(gone("J-CZ1", 7) && gone("J-8", 7) && gone("J-OBX", 7) && gone("J-DX7", 59) && [5, 7, 14, 15].every((i) => gone("J-B3", i) && gone("J-FISA", i)), "2.6: a place an engine has no use for is not shown");
   ok(asEngine("J-MINI", 7, q) === q && asEngine("J-8", 15, q).names.length === 3 && asEngine("J-DX7", 2, q).mid === 64 && asEngine("J-CZ1", 5, q).label === "DCW", "2.6: the others as the engine says them");
   ok(voiceName(1) === "F2 GLASS BELL" && voiceName(8, { fm6Bank: [null] }) === "B1 EMPTY", "J-DX7: PATCH by its voice's name");
+}
+{                                                                             // (QW-26-5) the oscillator 3 and the line 2 that 2.6 has of their own
+  const p = [...base().slice(0, 72), ...new Array(24).fill(0)], pic = (k, e, nm) => picture(k, e, p, { vals: ownOf(nm, p) });
+  [0, 2, 8, 100, 90, 84, 0, 0].forEach((v, i) => (p[PE0 + i] = v)); const w3 = (v) => { p[72] = v; return pic("oscs", "LADDER", "J-MINI").labels.map((l) => l.text).find((x) => /^3 /.test(x)); };
+  ok(w3(0) === "3 SAW-12" && w3(6) === "3 SQR" && w3(11) === "3 PLS+7", "J-MINI: WAV3 as its cell says: " + w3(0));
+  [0, 0, 16, 84, 2, 0, 0, 0].forEach((v, i) => (p[PE0 + i] = v)); p[72] = 4; p[73] = 12; p[74] = 70; p[86] = 127;
+  ok(/MIX \+12 2 CT/.test(pic("out", "PHASE", "J-CZ1").label), "J-CZ1: line 2 an octave up");
 }
 const missing = ENGINE_NAMES.filter((x) => x !== "-" && !ENGINES[x]);
 console.log(`graphs ok (${n} checks, ${names.length} engines${missing.length ? "; not drawn yet: " + missing.join(" ") : ""})`);
