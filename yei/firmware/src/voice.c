@@ -927,6 +927,14 @@ static __attribute__((noinline)) void spread_sum(int32_t *out)
 }
 #endif
 
+#if FELUCCA_JUNO
+/* J-OBX's voices each at a place of its own (eng_obx.c OBX_PL): it adds a voice to out whole, and its left part here */
+static int32_t *obx_side(const track_t *t)
+{
+    return T_SPREAD(t) && t->engine == ENGI_OBX && t->p[P_FM4_DEC] > 1 ? SPREAD_BUF(t) : 0;
+}
+#endif
+
 /* a voice started again in the middle of its sound (the same note again, a steal, UNISON) goes on from where it was:
  * what its engine set back (phases, filters, gains) is a step, taken out here and let go of in ~4 ms */
 static __attribute__((noinline)) void voice_smooth(int32_t *r, int32_t *out, uint32_t n)
@@ -1006,6 +1014,11 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     bend16 = bend >= 0 ? bend / 16 : -((-bend + 15) / 16);
     bend_fine = (bend - bend16 * 16) * 2367 / 2560;
     uint32_t nr = 0;
+#if FELUCCA_JUNO
+    int placed = obx_side(t) != 0;
+#else
+    const int placed = 0;
+#endif
     for (i = 0; i < n; i++)
         out[i] = 0;
     if (MOD(t).on && MOD(t).ldep < 32767)                     /* the matrix's DEPTH (mod.c) */
@@ -1123,12 +1136,17 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
         if (MOD(t).on)                                  /* the modulation matrix (mod.c) */
             mod_voice(t, v, &m, fine);
-        vb = T_SPREAD(t) > v->side ? SPREAD_BUF(t) : out;   /* (SPREAD: the left ones) */
+        vb = T_SPREAD(t) > v->side && !placed ? SPREAD_BUF(t) : out;   /* (SPREAD: the left ones) */
         b0 = vb[0];
         b1 = 2 * vb[n - 1u] - vb[n - 2u];
         e->render(t, v, vb, n, &m);
-        if (d->re)                                      /* started again while it sounded: from where it was */
+        if (d->re) {                                    /* started again while it sounded: from where it was */
             vdc_r[ti % NTRK][vb != out] += d->next - (vb[0] - b0);
+#if FELUCCA_JUNO
+            if (placed)
+                vdc_r[ti % NTRK][1] += mulq15((d->next - (vb[0] - b0)) >> 2, OBX_PL[i]) * 4;
+#endif
+        }
         d->re = 0;
         d->next = 2 * vb[n - 1u] - vb[n - 2u] - b1;
         nr++;
@@ -1141,7 +1159,7 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
     if (t->engine == ENGI_DUAL)                         /* J-C80's ring modulator, on the sum of its voices */
         dual_ring(t, out, T_SPREAD(t) ? SPREAD_BUF(t) : 0, n);
 #endif
-    if (T_SPREAD(t))
+    if (T_SPREAD(t) && !placed)
         SPREAD_SUM(out, t);                /* out: every voice; spread_buf: the left ones */
     return nr;
 }

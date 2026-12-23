@@ -425,7 +425,7 @@ static void check_manual(uint32_t u, cres_t *res)
     for (k = 0, i = 1; i < ENG_OBX.npresets; i++) {
         track_t *q = &trk[0];
         load(q, i);
-        k += q->p[OBX_HW] != 1;
+        k += q->p[OBX_HW] != 2;
     }
     CHK(!k && !TP[OBX_HW].def, "every preset has the manual's laws; a sound without the mark has 0.6.3's");
     /* the filter envelope: tanh(2 e) / tanh(2), read off the voice's cutoff at the sustain */
@@ -774,6 +774,57 @@ static void check_voices(uint32_t u, cres_t *res)
         nu += t->v[i].active != 0;
     CHK(t->p[P_VOICE] == V_UNISON && nu >= 2u && sl > 0 && sqrt(sd / sl) > 0.05,
         "UNISON (Uni Lead): one key, %u voices; SPREAD: left and right differ (%.2f)", nu, sl > 0 ? sqrt(sd / sl) : 0.0);
+}
+
+/* (OBX_HW 2) each voice at its own place: the two sides' sum the same as with 1's law, note after note, and over the
+ * eight as wide within 1 dB; the places all differ and no note stands further out than 1.25 times 1's */
+static void check_place(uint32_t u, cres_t *res)
+{
+    track_t *t;
+    uint32_t i, f;
+    static int32_t mono[2][8 * 512];
+    double w[2][8], q[2] = {0, 0}, mx = 0, bal = 0;
+    uint32_t h, k, same = 0, eq = 0;
+    (void)u, (void)res;
+    for (h = 0; h < 2u; h++) {
+        host_tracks_init();
+        t = &trk[0];
+        load(t, preset_of("Arena Brass"));
+        t->p[P_REV] = t->p[P_DLY] = t->p[P_CHOR] = 0;
+        t->p[OBX_HW] = (int16_t)(h + 1u);
+        *obx_part(t) = (obx_part_t){0};                 /* (the drift's clock from the same time) */
+        for (k = 0; k < 8u; k++) {
+            double m2 = 0, sm = 0;
+            trk_note_on(t, 60, 100);
+            for (f = 0; f < 512u; f += CTL) {
+                int32_t o[2 * CTL];
+                mix_block(o, CTL);
+                for (i = 0; i < CTL; i++) {
+                    double l = mix_l[i], r = mix_r[i];
+                    mono[h][k * 512u + f + i] = mix_l[i] + mix_r[i];
+                    m2 += (l + r) * (l + r), sm += (r - l) * (l + r);
+                }
+            }
+            trk_note_off(t, 60);
+            for (f = 0; f < 2u * FS; f += CTL) {
+                int32_t o[2 * CTL];
+                mix_block(o, CTL);
+            }
+            w[h][k] = sm / m2;
+            q[h] += w[h][k] * w[h][k];
+        }
+    }
+    for (i = 0; i < NELEM(mono[0]); i++)
+        same += abs(mono[0][i] - mono[1][i]) > 2;
+    for (k = 0; k < 8u; k++) {
+        mx = fabs(w[1][k]) > mx ? fabs(w[1][k]) : mx;
+        bal += w[1][k];
+        for (i = 0; i < k; i++)
+            eq += fabs(w[1][k] - w[1][i]) < 0.004;
+    }
+    CHK(!same && !eq && fabs(10.0 * log10(q[1] / q[0])) < 1.0 && mx < 1.25 * sqrt(q[0] / 8.0) && fabs(bal) < 0.01,
+        "each voice's own place: the sum as before, the eight %+.2f dB against by turns, the furthest %.2fx, balance %.3f",
+        10.0 * log10(q[1] / q[0]), mx / sqrt(q[0] / 8.0), bal);
 }
 
 /* any sound at all: every sound parameter anywhere in its range (the panel's, a CC's or a stored one's reach), changed
@@ -1164,6 +1215,7 @@ int main(void)
     fails += child(check_sync, 0).fails;
     fails += child(check_lfo, 0).fails;
     fails += child(check_voices, 0).fails;
+    fails += child(check_place, 0).fails;
     fails += child(check_clicks, 0).fails;
     fails += child(check_fuzz, 0).fails;
     /* 6: the mix (the loudness itself, against the other synths': tests/yei_level_test.c) */
