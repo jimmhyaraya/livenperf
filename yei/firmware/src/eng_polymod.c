@@ -67,7 +67,7 @@ static uint32_t yei_pro_k(const int16_t *p, uint32_t id, int rel)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */
 enum { PMR_EA = PRO_R_EA, PMR_BA = PRO_R_BA, PMR_EPW = PRO_R_EPW, PMR_BPW = PRO_R_BPW, PMR_BFL = PRO_R_BFL, PMR_ALL = PRO_R_ALL };   /* (yei_panels_five.c) */
 /* the values above as the knobs and a load see them (params.c track_desc) */
-static const param_desc_t PRO_PD_FRQA = {"FRQA", F_INT, 0, 48, 0, 0, "st"}, PRO_PD_PWB = {"PWB", F_PCT, 0, 63, 0, 0, 0};
+static const param_desc_t PRO_PD_FRQA = {"FRQA", F_INT, 0, 48, 0, 0, "st"}, PRO_PD_PWB = {"PWB", F_PCT, 0, 127, 0, 0, 0}   /* (QA Y70-01: 1 .. 127 around 64; a load is fitted to this range) */;
 static const param_desc_t *pro_desc(uint32_t id) { return id == PRO_FRQA ? &PRO_PD_FRQA : id == PRO_PWB ? &PRO_PD_PWB : 0; }
 static const char *const N_PM_WA[] = {"SAW", "PLS", "SAWS", "PLSS"};
 static const char *const N_PM_WB[] = {"SAW", "TRI", "PLS", "LOW"};
