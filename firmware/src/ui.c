@@ -914,8 +914,8 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_LEAD, ENGI_LADDER, "FIFTH LEAD"}, {BK_LEAD, ENGI_LADDER, "WHISTLE LD"}, {BK_PAD, ENGI_LADDER, "MELLOW PAD"},
     {BK_BASS, ENGI_LADDER, "ZAP BASS"},
     /* 2.6: J-CZ1's from the J Edition */
-    {BK_PLUCK, 2, "GLASS BELL"}, {BK_KEYS, 2, "PD CLAV"}, {BK_ORGAN, 2, "PD ORGAN"}, {BK_PLUCK, 2, "DIGI HARP"},
-    {BK_PAD, 2, "RESO SWEEP"},
+    {BK_PLUCK, 2, "ICE BELL"}, {BK_KEYS, 2, "WIRE KEYS"}, {BK_ORGAN, 2, "DIGI ORGAN"}, {BK_PAD, 2, "AIR PAD"},
+    {BK_FX, 2, "RESO SWEEP"},
     /* 2.6: J-DX7's new ones */
     {BK_KEYS, ENGI_FM6, "CRYSTAL EP"}, {BK_BASS, ENGI_FM6, "SLAP BASS"}, {BK_BASS, ENGI_FM6, "FRETLESS"},
     {BK_PLUCK, ENGI_FM6, "VIBES"}, {BK_PLUCK, ENGI_FM6, "STEEL DRUM"}, {BK_LEAD, ENGI_FM6, "FLUTE"},
