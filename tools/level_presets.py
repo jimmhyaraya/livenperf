@@ -37,7 +37,8 @@ SKIP |= {"VIBES", "BELL"}                      # (REZO, 2.1 prototype: struck pl
 # for a chord): half the difference taken off, dB. (engine, name)
 HELD = {(3, "CHIP CHORD"): -2.5, (3, "MIN STAB"): -2.0, (10, "SITAR"): -2.5, (16, "CELLO BASS"): -3.0, (20, "STUTTER"): -4.0,
         (23, "DREAM BELL"): -6.0, (24, "BANDONEON"): -2.0, (24, "BASSOON"): -3.0, (25, "SWELL BRSS"): -4.0,
-        (25, "EPIC CHORD"): -4.0}
+        (25, "EPIC CHORD"): -4.0,
+        (25, "SOLO BRASS"): -4.3}               # (2.6: a mono sound, measured by its name with chords)
 
 FLAGGED = {26: "LNP_CUERPO"}                   # (2.1 prototype) an engine behind its flag: its row too, so a build
                                                # without it keeps its table (and its .bin) as before
