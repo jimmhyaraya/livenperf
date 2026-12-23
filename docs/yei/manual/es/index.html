@@ -140,7 +140,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Sigue estos pasos una vez, en orden. Cada paso dice qué presionar y qué muestra la pantalla. Nada de esto puede dañar tus sonidos: el último paso muestra cómo deshacer lo guardado.</p>
 <ol class="steps">
 <li><b>Enciende.</b> Espera unos segundos.
-  <span class="see">la imagen de LIVEnPERF con "Yei Edition" y luego la pantalla del sinte: el nombre del sinte arriba a la izquierda (J-106) con la batería arriba a la derecha, el nombre del preset en grande en una franja de color, ocho barras, y abajo KNOBS VCF con el número pequeño de LIM, el número del preset y FADERS ENV.</span> <!-- YEI-CHECK: qué preset abre en el primer encendido después de instalar (el borrador 0.4 decía J-106 1 Brass); confirmar en una unidad recién instalada --></li>
+  <span class="see">la imagen de LIVEnPERF con "Yei Edition" y luego la pantalla del sinte: el nombre del sinte arriba a la izquierda (J-106) con la batería arriba a la derecha, el nombre del preset en grande en una franja de color, ocho barras, y abajo KNOBS VCF con el número pequeño de LIM, el número del preset y FADERS ENV.</span> <span class="see">En un teclado sin datos guardados, el primer encendido abre J-106, preset 1, Brass.</span></li>
 <li><b>Toca.</b> Toca las teclas. Si no escuchas nada, ve <a href="#nosound">Sin sonido</a>. En J-106 el volumen está en la página FX: presiona <kbd>FX</kbd> y gira <b>K1</b> (VOLUME). Presiona <kbd>KNOB BANK</kbd> dos veces para volver a la página 1 (en el camino pasas por PADS, un dibujo de los 16 pads).
   <span class="see">las barras cambian con cada página, y el nombre de la página aparece grande abajo a la izquierda, bajo KNOBS (VCF, DCO, FX, PADS en J-106).</span></li>
 <li><b>Cambia de preset.</b> Toca <kbd>&gt;</kbd>. Toca <kbd>&lt;</kbd> para volver.
@@ -333,7 +333,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><b>*</b> (asterisco después del nombre): cambiado, sin guardar.</li>
 <li><b>EDITED</b> (sobre el número del preset en el pie de pantalla): este preset tiene tu versión guardada en vez de la de fábrica.</li>
 </ul>
-<p>Hasta 128 presets pueden tener una versión editada al mismo tiempo. Cuando los 128 están usados, devuelve algunos a fábrica primero, o deja el sonido como favorito. <!-- YEI-CHECK: el mensaje cuando los 128 presets editados están llenos (0.4: SAVE: 128 EDITED: FULL), y si BT dos veces en un favorito guarda otra vez su lugar de J-FAV --></p>
+<p>Hasta 128 presets pueden tener una versión editada al mismo tiempo. Cuando los 128 están usados, devuelve algunos a fábrica primero, o deja el sonido como favorito. Ahí la pantalla dice <b>SAVE: 128 EDITED: FULL</b>.</p>
+<p>En un favorito, <kbd>BT</kbd> dos veces funciona igual: guarda el sonido otra vez en su mismo lugar de J-FAV.</p>
 
 <div class="figs">
 <figure><img src="../img/j106_changed.png" alt="Nombre del preset con asterisco" width="480" height="480" loading="lazy"><figcaption>Cambiado, sin guardar: el asterisco.</figcaption></figure>
@@ -341,24 +342,25 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </div>
 <h3 id="write">Guardar como favorito (mantener BT)</h3>
 <ol>
-<li>Toca el sonido que quieres conservar. Mantén <kbd>BT</kbd> 2 s. Los pads se ponen rojos y la pantalla muestra los lugares de J-FAV. El pie de pantalla dice WRITE, con J-FAV y los números de la página.</li>
-<li><b>Fila de arriba</b>: la página (pad 1: 1–8, pad 2: 9–16, pad 3: 17–24, pad 4: 25–32).</li>
-<li><b>Fila de abajo</b> (pads 9–16): el lugar. El sonido se guarda ahí con su nombre.</li>
-<li>Un lugar que ya tiene un sonido pide un segundo toque del mismo pad antes de reemplazarlo.</li>
+<li>Toca el sonido que quieres conservar. Mantén <kbd>BT</kbd> 2 s. A los 0,6 s la pantalla dice <b>HOLD: SAVE AS</b>: sigue manteniendo. A los 2 s dice <b>WRITE: FAV PAGE, NUMBER</b>, los pads se ponen rojos y la pantalla muestra los lugares de J-FAV. El pie de pantalla dice WRITE, con J-FAV y los números de la página.</li>
+<li><b>Fila de arriba</b>: la página (pad 1: 1–8, pad 2: 9–16, pad 3: 17–24, pad 4: 25–32). La pantalla dice la página que elegiste, por ejemplo <b>WRITE TO FAV 9-16</b>.</li>
+<li><b>Fila de abajo</b> (pads 9–16): el lugar. El sonido se guarda ahí con su nombre y la pantalla dice, por ejemplo, <b>WRITTEN FAV 14</b>. Si algo está sonando dice <b>WRITE: WHEN QUIET</b> y el favorito se escribe en el primer silencio.</li>
+<li>Un lugar que ya tiene un sonido pide un segundo toque del mismo pad antes de reemplazarlo: <b>FAV 14 USED: TAP AGAIN</b>.</li>
 </ol>
-<p>El favorito es una copia del sonido tal como está ahora, con tus cambios sin guardar. <!-- YEI-CHECK: los mensajes en pantalla al guardar un favorito (0.4: HOLD: SAVE AS, WRITE: USER PAGE NUMBER, USER 23 USED: TAP AGAIN, WRITTEN USER 23, WRITE CANCELLED) y cómo cancelar (0.4: BT o PATCH); el README solo describe los pasos --></p>
+<p><b>Para cancelar</b>, toca <kbd>BT</kbd> o <kbd>PATCH</kbd> antes de elegir un lugar. Con <kbd>BT</kbd> la pantalla dice <b>WRITE CANCELLED</b>. No se guarda nada.</p>
+<p>El favorito es una copia del sonido tal como está ahora, con tus cambios sin guardar.</p>
 
 <figure><img src="../img/j106_write.png" alt="Guardando un favorito: los lugares de J-FAV" width="480" height="480" loading="lazy"><figcaption>Guardando un favorito: página 1 de J-FAV, lugares 1–8, todos vacíos.</figcaption></figure>
 <h3 id="factory">Volver a fábrica</h3>
 <ul>
-<li><b>Un preset</b>: en ese preset, mantén <kbd>SEQ REC</kbd> 2 s. La pantalla dice <b>BACK TO FACTORY</b>, tu versión se borra y carga el sonido de fábrica. Un toque corto de <kbd>SEQ REC</kbd> cambia de sinte, así que no lo sueltes antes. <!-- YEI-CHECK: mensajes mientras se mantiene SEQ REC y al soltarlo antes de tiempo (0.4: HOLD: BACK TO FACTORY, HOLD 2 S: TO FACTORY), y qué dice en un favorito (0.4: USER: NO FACTORY SOUND) --></li>
+<li><b>Un preset</b>: en ese preset, mantén <kbd>SEQ REC</kbd> 2 s. La pantalla dice <b>BACK TO FACTORY</b>, tu versión se borra y carga el sonido de fábrica. Un toque corto de <kbd>SEQ REC</kbd> cambia de sinte, así que no lo sueltes antes. Mientras lo mantienes, desde los 0,6 s, la pantalla dice <b>HOLD: BACK TO FACTORY</b>. Si lo sueltas antes de 2 s dice <b>HOLD 2 S: TO FACTORY</b> y no cambia nada. En un favorito dice <b>FAV: NO FACTORY SOUND</b>: un favorito no tiene sonido de fábrica.</li>
 <li><b>Todos los presets</b>:
   <ol>
   <li>Mantén <kbd>PATCH</kbd> 1 s aprox.: se abre MENU.</li>
   <li>Gira K3 hasta que la pestaña SYSTEM esté roja.</li>
   <li>Gira K4 (o presiona <kbd>&gt;</kbd>) hasta que <b>RESTORE ALL</b> esté naranja.</li>
   <li>Presiona <kbd>OCT+</kbd>. MENU se cierra y la pantalla pregunta <b>RESTORE ALL PRESETS?</b></li>
-  <li><kbd>OCT+</kbd> = YES (sí), <kbd>OCT−</kbd> = NO.</li>
+  <li><kbd>OCT+</kbd> = YES (sí), <kbd>OCT−</kbd> = NO. Después de YES la pantalla dice <b>ALL PRESETS: FACTORY</b>.</li>
   </ol></li>
 </ul>
 <p>Un sonido que guardaste conserva su carácter anterior cuando se actualiza el firmware. Volver a fábrica te da el preset como lo trae la versión nueva.</p>
@@ -1044,9 +1046,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td></td><td>K8</td><td>GATE</td><td>duración de la nota, 1–100 %</td></tr>
 <tr><td>ARP 2 2/2</td><td>K5</td><td>SWG</td><td>swing 0–100 %</td></tr>
 <tr><td></td><td>K6</td><td>PROB</td><td>probabilidad de que suene un paso, 0–100 %</td></tr>
+<tr><td></td><td>K7</td><td>HOLD</td><td>OFF, ON</td></tr>
 <tr><td></td><td>K8</td><td>ORD</td><td>NOTE (por altura), PLAY (en el orden en que tocaste)</td></tr>
 </table></div>
-<!-- YEI-CHECK: las páginas de ajustes del arpegiador están como en el borrador 0.4 (nombres, valores, K5–K8, la lista de modos, una fila HOLD en la página 2, K2 = tempo 40–240 BPM); el README solo dice "mode, rate, octaves, gate .." -->
+
 
 <!-- YEI-CAPTURE: the arpeggiator's two settings pages (ARP held 0.6 s); the old pictures were 0.3 renders -->
 <h3 id="hold">HOLD (el botón NOTE REPEAT)</h3>
@@ -1070,7 +1073,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3 id="tempo">Tempo y TAP</h3>
 <p>El <b>pad 16 (TAP)</b> fija el tempo del arpegiador y del delay: tócalo a tiempo. Desde el tercer toque fija el tempo, el promedio de tus últimos cuatro toques, al BPM más cercano (40 a 240). Es rojo y está siempre encendido, en todos los sintes.</p>
 <p>TAP funciona como un botón: un toque suave y uno fuerte cuentan igual, desde el momento en que baja el dedo. El tempo es un ajuste del teclado, no del preset.</p>
-<!-- YEI-CHECK: los mensajes en pantalla de TAP (0.4: TAP . / TAP . . / TAP 120 BPM / TAP: CLK IS EXT con un reloj MIDI externo) -->
+
+<p>La pantalla sigue tus toques: <b>TAP .</b> en el primero, <b>TAP . .</b> en el segundo y luego el tempo, por ejemplo <b>TAP 120 BPM</b>. Mientras el tempo sigue un reloj MIDI externo, TAP no lo fija y la pantalla dice <b>TAP: CLK IS EXT</b>.</p>
 
 <span id="scale"></span>
 <h2 id="other">12. Los otros botones</h2>
@@ -1196,7 +1200,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3 id="about">INFO y ABOUT</h3>
 <p>Selecciona la fila con K4 y presiona <kbd>OCT+</kbd> para abrirla. <kbd>OCT−</kbd> vuelve a la lista.</p>
 <p><b>INFO</b> muestra tres filas: FIRMWARE (la versión), USB (OFF, WAIT, BUS, ENUM o MIDI: MIDI significa que el computador está hablando con el teclado) y CPU (qué tan ocupado está el motor de sonido, en %).</p>
-<p><b>ABOUT</b> muestra LIVEnPERF, "Yei Edition, by Jimmhy Araya", la versión y la fecha de compilación, luego los proyectos sobre los que se construye, la licencia y los créditos. K4 desplaza el texto. <!-- YEI-CHECK: las pantallas INFO y ABOUT están como en el borrador 0.4; confirmar sus filas en 0.6.6 --></p>
+<p><b>ABOUT</b> muestra LIVEnPERF, "Yei Edition, by Jimmhy Araya", la versión y la fecha de compilación, luego los proyectos sobre los que se construye, la licencia y los créditos. K4 desplaza el texto. <!-- YEI-CHECK: la pantalla ABOUT está como en el borrador 0.4; confirmar sus filas en 0.6.6 (INFO está confirmada) --></p>
 
 
 <h2 id="midi">14. MIDI y USB</h2>
@@ -1217,10 +1221,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>10</td><td>paneo</td></tr>
 <tr><td>11</td><td>expresión</td></tr>
 <tr><td>64</td><td>pedal de sustain</td></tr>
-<tr><td>71</td><td>resonancia</td></tr>
+<tr><td>71</td><td>resonancia en J-106, J-MINI (EMPHASIS), J-PRO, J-C80, J-8 y J-OBX; en los otros cinco sintes no hace nada</td></tr>
 <tr><td>72</td><td>release</td></tr>
 <tr><td>73</td><td>attack</td></tr>
-<tr><td>74</td><td>brillo (el corte del filtro; en J-CZ1, DCW)</td></tr>
+<tr><td>74</td><td>brillo: el corte del filtro en J-106, J-MINI, J-PRO, J-8 y J-OBX; BRILLIANCE en J-C80; DCW en J-CZ1; TONE en J-BEAT; TIMBRE en J-DX7. En J-FISA y J-B3 no hace nada</td></tr>
 <tr><td>75</td><td>decay</td></tr>
 <tr><td>91</td><td>REV LEVEL</td></tr>
 <tr><td>93</td><td>chorus (J-106: el modo de chorus)</td></tr>
@@ -1228,7 +1232,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>120, 123</td><td>all sound off, all notes off</td></tr>
 <tr><td>121</td><td>reinicio de controladores</td></tr>
 </table></div>
-<!-- YEI-CHECK: esta tabla de CC es la del borrador 0.4; a qué perillas llegan CC 71 y CC 74 en J-BEAT, J-8, J-DX7 y J-OBX, y en los órganos, no está en las tres fuentes -->
+
 <p class="note">Un CC que cambia el sonido agrega el asterisco, como una perilla; <kbd>BT</kbd> lo guarda.</p>
 <h3 id="learn">MIDI LEARN</h3>
 <p>MIDI LEARN une una perilla del panel con un control de tu propio equipo MIDI.</p>
@@ -1263,7 +1267,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><a href="../../emu/">Emulador en el navegador</a>: prueba los sintes en tu navegador antes de instalar.</li>
 </ul>
 <h3>Modo de actualización</h3>
-<p>Mantén <kbd>OCT−</kbd> y <kbd>OCT+</kbd> juntos 5 s: el teclado queda esperando una actualización. Suelta antes del final para cancelar. Úsalo solo cuando un instalador te lo pida. <!-- YEI-CHECK: los mensajes de la cuenta regresiva del modo de actualización (0.4: UPDATE MODE IN 3, 2, 1 a los 2 s; UBOOT a los 5 s; UPDATE CANCELLED) --></p>
+<p>Mantén <kbd>OCT−</kbd> y <kbd>OCT+</kbd> juntos 5 s: el teclado queda esperando una actualización. Suelta antes del final para cancelar. Úsalo solo cuando un instalador te lo pida. A los 2 s la pantalla empieza una cuenta regresiva; a los 5 s el teclado entra en modo de actualización. Si sueltas antes, la pantalla dice <b>UPDATE CANCELLED</b> y no cambia nada.</p>
 <h3 id="from03">Si vienes de 0.3</h3>
 <p>0.6.6 es la primera versión pública desde 0.3. <b>Lo que guardaste se mantiene</b>: tus presets editados, tus sonidos USER (ahora J-FAV), el orden de presets que fijaste en el editor web y tus ajustes de velocity se leen todos en 0.6.6. Esto se revisó en un computador con una memoria escrita por 0.3. La actualización desde 0.3 no se ha probado en un teclado, así que <b>haz primero un respaldo en el editor web</b>.</p>
 <p>Lo que vas a notar:</p>
@@ -1339,7 +1343,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <dd>Solo se mantienen los sonidos guardados. Guarda con <kbd>BT</kbd> (dos toques) antes de cambiar de preset o de sinte, o de apagar. <kbd>&lt;</kbd>, <kbd>&gt;</kbd>, <kbd>SEQ PLAY</kbd> y <kbd>SEQ REC</kbd> no avisan.</dd>
 <dt><b>Quiero el sonido de fábrica de vuelta.</b></dt>
 <dd>Mantén <kbd>SEQ REC</kbd> 2 s en ese preset, o usa MENU → SYSTEM → RESTORE ALL para todos.</dd>
-<dt><b>No puedo guardar: los 128 presets editados están usados.</b></dt>
+<dt><b>No puedo guardar: los 128 presets editados están usados (SAVE: 128 EDITED: FULL).</b></dt>
 <dd>Devuelve algunos presets a fábrica, o deja el sonido como favorito (mantén <kbd>BT</kbd> 2 s).</dd>
 <dt><b>Las teclas suenan en la octava equivocada.</b></dt>
 <dd>Revisa <kbd>OCT−</kbd>/<kbd>OCT+</kbd> y RANGE (pad 2). En J-FISA revisa BASS (pad 7); en J-B3, BASS (pad 6).</dd>
@@ -1370,17 +1374,34 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>SAVE: WHEN QUIET</td><td>el sonido ya quedó guardado; se escribe en el primer silencio</td></tr>
 <tr><td>SAVED</td><td>el sonido quedó escrito</td></tr>
 <tr><td>SETTINGS: WHEN QUIET</td><td>los ajustes esperan un silencio para escribirse (por ejemplo mientras un arpegio queda en HOLD)</td></tr>
+<tr><td>SAVE: 128 EDITED: FULL</td><td>los 128 presets editados están usados: devuelve algunos a fábrica, o deja el sonido como favorito</td></tr>
+<tr><td>HOLD: SAVE AS</td><td>BT mantenido 0,6 s: sigue manteniendo para guardar el sonido como favorito</td></tr>
+<tr><td>WRITE: FAV PAGE, NUMBER</td><td>BT mantenido 2 s: elige la página en la fila de arriba y luego el lugar en la fila de abajo</td></tr>
+<tr><td>WRITE TO FAV 9-16</td><td>ya elegiste una página de favoritos: ahora toca el lugar</td></tr>
+<tr><td>FAV 14 USED: TAP AGAIN</td><td>ese lugar ya tiene un sonido: toca el mismo pad otra vez para reemplazarlo</td></tr>
+<tr><td>WRITTEN FAV 14</td><td>el favorito quedó escrito</td></tr>
+<tr><td>WRITE: WHEN QUIET</td><td>el favorito ya quedó guardado; se escribe en el primer silencio</td></tr>
+<tr><td>WRITE CANCELLED</td><td>BT tocado mientras elegías un lugar: no se guarda nada</td></tr>
+<tr><td>HOLD: BACK TO FACTORY</td><td>SEQ REC mantenido 0,6 s: sigue manteniendo para recuperar el sonido de fábrica</td></tr>
+<tr><td>HOLD 2 S: TO FACTORY</td><td>SEQ REC soltado antes de 2 s: no cambió nada; mantenlo los 2 s completos</td></tr>
+<tr><td>FAV: NO FACTORY SOUND</td><td>SEQ REC mantenido en un favorito: un favorito no tiene sonido de fábrica</td></tr>
 <tr><td>BACK TO FACTORY</td><td>SEQ REC mantenido 2 s: volvió el sonido de fábrica</td></tr>
+<tr><td>ALL PRESETS: FACTORY</td><td>RESTORE ALL terminó: cada preset vuelve a ser el de fábrica</td></tr>
 <tr><td>RESTORE ALL PRESETS?</td><td>pregunta: OCT+ YES (sí), OCT− NO</td></tr>
 <tr><td>HOLD: ARP IS OFF</td><td>HOLD solo funciona con el arpegiador: toca ARP primero</td></tr>
+<tr><td>TAP . / TAP . .</td><td>TAP, primer y segundo toque: sigue tocando</td></tr>
+<tr><td>TAP 120 BPM</td><td>TAP, desde el tercer toque: el tempo nuevo</td></tr>
+<tr><td>TAP: CLK IS EXT</td><td>el tempo sigue un reloj MIDI externo: TAP no lo fija</td></tr>
 <tr><td>FX: VOL REV DLY CHO</td><td>FADER BANK: los cuatro faders en FX (J-BEAT: DRV en vez de CHO)</td></tr>
 <tr><td>DLY LEVEL 10.0 UP</td><td>un fader de FX que todavía no llega: súbelo (DOWN: bájalo)</td></tr>
 <tr><td>CHORUS II</td><td>J-106, fader 4 en FX: el modo de chorus</td></tr>
 <tr><td>CARRIER / MODULATOR</td><td>J-DX7, un pad de operador: qué es ese operador en este algoritmo</td></tr>
 <tr><td>LEARN</td><td>MIDI LEARN está activo (GLOBE)</td></tr>
+<tr><td>UPDATE CANCELLED</td><td>OCT− y OCT+ soltados antes de 5 s: no hay modo de actualización</td></tr>
 <tr><td>OLD DATA CLEARED</td><td>primer inicio después de otro firmware</td></tr>
 </table></div>
-<!-- YEI-CHECK: esta tabla solo tiene los mensajes que confirman el README, las notas de la versión, el CHANGELOG y las capturas 0.6 válidas. El borrador 0.4 tenía muchos más (PADS: PATCH / PADS: SWITCHES, KNOBS: VCF, PARA: ALL PARAMETERS, FX PAGE, FADER BANK ENV A D S R, TAP 120 BPM, SAVE: 128 EDITED: FULL, SAVE FAILED, NOTHING TO SAVE, los mensajes de WRITE, HOLD: BACK TO FACTORY, ALL PRESETS: FACTORY, los mensajes de estado de los pads, LEARN CLEARED, UPDATE MODE IN 3…1): volver a agregarlos con su texto de 0.6.6 -->
+
+<!-- YEI-CHECK: esta tabla tiene los mensajes confirmados para 0.6.6. El borrador 0.4 tenía más que todavía no están confirmados (PADS: PATCH / PADS: SWITCHES, KNOBS: VCF, PARA: ALL PARAMETERS, FX PAGE, FADER BANK ENV A D S R, SAVE FAILED, NOTHING TO SAVE, los mensajes de estado de los pads, LEARN CLEARED, el texto de la cuenta regresiva de actualización): volver a agregarlos con su texto de 0.6.6 -->
 
 <h2 id="presets">18. Listas de presets</h2>
 <p>Los nombres de los 600 presets están en la pantalla, en el navegador PATCH y en el <a href="../../editor/">editor de presets</a>. Toca <kbd>PATCH</kbd> y usa <kbd>OCT−</kbd> / <kbd>OCT+</kbd> para recorrer todas las listas sin salir del navegador.</p>

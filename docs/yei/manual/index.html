@@ -140,7 +140,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <p>Follow these steps once, in order. Each step says what to press and what the screen shows. Nothing here can harm your sounds: the last step shows how to undo a save.</p>
 <ol class="steps">
 <li><b>Switch on.</b> Wait a few seconds.
-  <span class="see">the LIVEnPERF picture with "Yei Edition", then the synth screen: the synth's name at the top left (J-106) with the battery at the top right, the preset's name large in a coloured band, eight bars, and at the bottom KNOBS VCF with the small LIM number, the preset's number and FADERS ENV.</span> <!-- YEI-CHECK: which preset opens at the first power-on after install (the 0.4 draft said J-106 1 Brass); confirm on a fresh unit --></li>
+  <span class="see">the LIVEnPERF picture with "Yei Edition", then the synth screen: the synth's name at the top left (J-106) with the battery at the top right, the preset's name large in a coloured band, eight bars, and at the bottom KNOBS VCF with the small LIM number, the preset's number and FADERS ENV.</span> <span class="see">On a keyboard with no saved data, the first power-on opens J-106, preset 1, Brass.</span></li>
 <li><b>Play.</b> Play the keys. If you hear nothing, see <a href="#nosound">No sound</a>. On J-106 the volume is on the FX page: press <kbd>FX</kbd>, then turn <b>K1</b> (VOLUME). Press <kbd>KNOB BANK</kbd> twice to get back to page 1 (on the way you pass PADS, a picture of the 16 pads).
   <span class="see">the bars change with each page, and the page's name shows big at the bottom left, under KNOBS (VCF, DCO, FX, PADS on J-106).</span></li>
 <li><b>Change preset.</b> Tap <kbd>&gt;</kbd>. Tap <kbd>&lt;</kbd> to go back.
@@ -333,7 +333,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><b>*</b> (asterisk after the name): changed, not saved.</li>
 <li><b>EDITED</b> (above the preset's number in the footer): this preset holds your saved version instead of the factory one.</li>
 </ul>
-<p>Up to 128 presets can hold an edited version at the same time. When all 128 are used, put some back to factory first, or keep the sound as a favourite. <!-- YEI-CHECK: the message when 128 edited presets are full (0.4: SAVE: 128 EDITED: FULL), and whether BT twice on a favourite saves its J-FAV slot again --></p>
+<p>Up to 128 presets can hold an edited version at the same time. When all 128 are used, put some back to factory first, or keep the sound as a favourite. The screen then says <b>SAVE: 128 EDITED: FULL</b>.</p>
+<p>On a favourite, <kbd>BT</kbd> twice works the same way: it saves the sound again into its same J-FAV slot.</p>
 
 <div class="figs">
 <figure><img src="img/j106_changed.png" alt="Preset name with an asterisk" width="480" height="480" loading="lazy"><figcaption>Changed, not saved: the asterisk.</figcaption></figure>
@@ -341,24 +342,25 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 </div>
 <h3 id="write">Save as a favourite (hold BT)</h3>
 <ol>
-<li>Play the sound you want to keep. Hold <kbd>BT</kbd> for 2 s. The pads turn red and the screen lists the J-FAV slots. The footer says WRITE, with J-FAV and the numbers of the page.</li>
-<li><b>Top row</b>: the page (pad 1: 1–8, pad 2: 9–16, pad 3: 17–24, pad 4: 25–32).</li>
-<li><b>Bottom row</b> (pads 9–16): the slot. The sound is saved there with its name.</li>
-<li>A slot that already holds a sound asks for a second tap of the same pad before it is replaced.</li>
+<li>Play the sound you want to keep. Hold <kbd>BT</kbd> for 2 s. At 0.6 s the screen says <b>HOLD: SAVE AS</b>: keep holding. At 2 s it says <b>WRITE: FAV PAGE, NUMBER</b>, the pads turn red and the screen lists the J-FAV slots. The footer says WRITE, with J-FAV and the numbers of the page.</li>
+<li><b>Top row</b>: the page (pad 1: 1–8, pad 2: 9–16, pad 3: 17–24, pad 4: 25–32). The screen says the page you chose, for example <b>WRITE TO FAV 9-16</b>.</li>
+<li><b>Bottom row</b> (pads 9–16): the slot. The sound is saved there with its name and the screen says, for example, <b>WRITTEN FAV 14</b>. If something is sounding it says <b>WRITE: WHEN QUIET</b> and the favourite is written at the first silence.</li>
+<li>A slot that already holds a sound asks for a second tap of the same pad before it is replaced: <b>FAV 14 USED: TAP AGAIN</b>.</li>
 </ol>
-<p>The favourite is a copy of the sound as it is now, with your unsaved changes. <!-- YEI-CHECK: the on-screen messages while saving a favourite (0.4: HOLD: SAVE AS, WRITE: USER PAGE NUMBER, USER 23 USED: TAP AGAIN, WRITTEN USER 23, WRITE CANCELLED) and how to cancel (0.4: BT or PATCH); the README only describes the steps --></p>
+<p><b>To cancel</b>, tap <kbd>BT</kbd> or <kbd>PATCH</kbd> before you choose a slot. With <kbd>BT</kbd> the screen says <b>WRITE CANCELLED</b>. Nothing is saved.</p>
+<p>The favourite is a copy of the sound as it is now, with your unsaved changes.</p>
 
 <figure><img src="img/j106_write.png" alt="Saving a favourite: the J-FAV slots" width="480" height="480" loading="lazy"><figcaption>Saving a favourite: J-FAV page 1, slots 1–8, all empty.</figcaption></figure>
 <h3 id="factory">Back to factory</h3>
 <ul>
-<li><b>One preset</b>: on that preset, hold <kbd>SEQ REC</kbd> for 2 s. The screen says <b>BACK TO FACTORY</b>, your version is deleted and the factory sound loads. A short tap of <kbd>SEQ REC</kbd> changes synth instead, so keep it down. <!-- YEI-CHECK: messages while SEQ REC is held and when it is let go too soon (0.4: HOLD: BACK TO FACTORY, HOLD 2 S: TO FACTORY), and what it says on a favourite (0.4: USER: NO FACTORY SOUND) --></li>
+<li><b>One preset</b>: on that preset, hold <kbd>SEQ REC</kbd> for 2 s. The screen says <b>BACK TO FACTORY</b>, your version is deleted and the factory sound loads. A short tap of <kbd>SEQ REC</kbd> changes synth instead, so keep it down. While you hold, from 0.6 s, the screen says <b>HOLD: BACK TO FACTORY</b>. If you let go before 2 s it says <b>HOLD 2 S: TO FACTORY</b> and nothing changes. On a favourite it says <b>FAV: NO FACTORY SOUND</b>: a favourite has no factory sound.</li>
 <li><b>All presets</b>:
   <ol>
   <li>Hold <kbd>PATCH</kbd> about 1 s: MENU opens.</li>
   <li>Turn K3 until the SYSTEM tab is red.</li>
   <li>Turn K4 (or press <kbd>&gt;</kbd>) until <b>RESTORE ALL</b> is orange.</li>
   <li>Press <kbd>OCT+</kbd>. MENU closes and the screen asks <b>RESTORE ALL PRESETS?</b></li>
-  <li><kbd>OCT+</kbd> = YES, <kbd>OCT−</kbd> = NO.</li>
+  <li><kbd>OCT+</kbd> = YES, <kbd>OCT−</kbd> = NO. After YES the screen says <b>ALL PRESETS: FACTORY</b>.</li>
   </ol></li>
 </ul>
 <p>A sound you saved keeps its older character when the firmware is updated. Back to factory gives you the preset as the new version ships it.</p>
@@ -1044,9 +1046,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td></td><td>K8</td><td>GATE</td><td>note length, 1–100 %</td></tr>
 <tr><td>ARP 2 2/2</td><td>K5</td><td>SWG</td><td>swing 0–100 %</td></tr>
 <tr><td></td><td>K6</td><td>PROB</td><td>chance that a step plays, 0–100 %</td></tr>
+<tr><td></td><td>K7</td><td>HOLD</td><td>OFF, ON</td></tr>
 <tr><td></td><td>K8</td><td>ORD</td><td>NOTE (by pitch), PLAY (in the order you played)</td></tr>
 </table></div>
-<!-- YEI-CHECK: the arpeggiator's settings pages are as in the 0.4 draft (names, values, K5–K8, the list of modes, a HOLD row on page 2, K2 = tempo 40–240 BPM); the README only says "mode, rate, octaves, gate .." -->
+
 
 <!-- YEI-CAPTURE: the arpeggiator's two settings pages (ARP held 0.6 s); the old pictures were 0.3 renders -->
 <h3 id="hold">HOLD (the NOTE REPEAT button)</h3>
@@ -1070,7 +1073,8 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3 id="tempo">Tempo and TAP</h3>
 <p><b>Pad 16 (TAP)</b> sets the tempo of the arpeggiator and the delay: tap it in time. From the third tap it sets the tempo, the average of your last four taps, to the nearest BPM (40 to 240). It is red and always lit, on every synth.</p>
 <p>TAP works as a button: a soft tap and a hard one count alike, from the moment your finger comes down. The tempo is a keyboard setting, not part of the preset.</p>
-<!-- YEI-CHECK: the on-screen messages of TAP (0.4: TAP . / TAP . . / TAP 120 BPM / TAP: CLK IS EXT with an external MIDI clock) -->
+
+<p>The screen follows your taps: <b>TAP .</b> at the first, <b>TAP . .</b> at the second, then the tempo, for example <b>TAP 120 BPM</b>. While the tempo follows an external MIDI clock, TAP does not set it and the screen says <b>TAP: CLK IS EXT</b>.</p>
 
 <span id="scale"></span>
 <h2 id="other">12. The other buttons</h2>
@@ -1196,7 +1200,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <h3 id="about">INFO and ABOUT</h3>
 <p>Select the row with K4, then press <kbd>OCT+</kbd> to open it. <kbd>OCT−</kbd> goes back to the list.</p>
 <p><b>INFO</b> shows three rows: FIRMWARE (the version), USB (OFF, WAIT, BUS, ENUM or MIDI: MIDI means the computer is talking to the keyboard) and CPU (how busy the sound engine is, in %).</p>
-<p><b>ABOUT</b> shows LIVEnPERF, "Yei Edition, by Jimmhy Araya", the version and the build date, then the projects it is built on, the licence and the credits. K4 scrolls. <!-- YEI-CHECK: the INFO and ABOUT screens are as in the 0.4 draft; confirm their rows in 0.6.6 --></p>
+<p><b>ABOUT</b> shows LIVEnPERF, "Yei Edition, by Jimmhy Araya", the version and the build date, then the projects it is built on, the licence and the credits. K4 scrolls. <!-- YEI-CHECK: the ABOUT screen is as in the 0.4 draft; confirm its rows in 0.6.6 (INFO is confirmed) --></p>
 
 
 <h2 id="midi">14. MIDI and USB</h2>
@@ -1217,10 +1221,10 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>10</td><td>pan</td></tr>
 <tr><td>11</td><td>expression</td></tr>
 <tr><td>64</td><td>sustain pedal</td></tr>
-<tr><td>71</td><td>resonance</td></tr>
+<tr><td>71</td><td>resonance on J-106, J-MINI (EMPHASIS), J-PRO, J-C80, J-8 and J-OBX; on the other five synths it does nothing</td></tr>
 <tr><td>72</td><td>release</td></tr>
 <tr><td>73</td><td>attack</td></tr>
-<tr><td>74</td><td>brightness (the filter's cutoff; on J-CZ1, DCW)</td></tr>
+<tr><td>74</td><td>brightness: the filter's cutoff on J-106, J-MINI, J-PRO, J-8 and J-OBX; BRILLIANCE on J-C80; DCW on J-CZ1; TONE on J-BEAT; TIMBRE on J-DX7. On J-FISA and J-B3 it does nothing</td></tr>
 <tr><td>75</td><td>decay</td></tr>
 <tr><td>91</td><td>REV LEVEL</td></tr>
 <tr><td>93</td><td>chorus (J-106: the chorus mode)</td></tr>
@@ -1228,7 +1232,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>120, 123</td><td>all sound off, all notes off</td></tr>
 <tr><td>121</td><td>reset controllers</td></tr>
 </table></div>
-<!-- YEI-CHECK: this CC table is the 0.4 draft's; which knobs CC 71 and CC 74 reach on J-BEAT, J-8, J-DX7 and J-OBX, and on the organs, is not in the three sources -->
+
 <p class="note">A CC that changes the sound adds the asterisk, as a knob does; <kbd>BT</kbd> saves it.</p>
 <h3 id="learn">MIDI LEARN</h3>
 <p>MIDI LEARN ties a knob of the panel to a controller of your own MIDI gear.</p>
@@ -1263,7 +1267,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <li><a href="../emu/">Browser emulator</a>: try the synths in your browser before you install.</li>
 </ul>
 <h3>Update mode</h3>
-<p>Hold <kbd>OCT−</kbd> and <kbd>OCT+</kbd> together for 5 s: the keyboard waits for an update. Let go before the end to cancel. Use it only when an installer asks for it. <!-- YEI-CHECK: the countdown messages of update mode (0.4: UPDATE MODE IN 3, 2, 1 after 2 s; UBOOT at 5 s; UPDATE CANCELLED) --></p>
+<p>Hold <kbd>OCT−</kbd> and <kbd>OCT+</kbd> together for 5 s: the keyboard waits for an update. Let go before the end to cancel. Use it only when an installer asks for it. After 2 s the screen counts down; at 5 s the keyboard goes into update mode. If you let go before that, the screen says <b>UPDATE CANCELLED</b> and nothing changes.</p>
 <h3 id="from03">Coming from 0.3</h3>
 <p>0.6.6 is the first public version since 0.3. <b>What you saved stays</b>: your edited presets, your USER sounds (now J-FAV), the preset order you set in the web editor and your velocity settings are all read by 0.6.6. This was checked on a computer with a memory written by 0.3. Updating from 0.3 has not been tried on a keyboard, so <b>make a backup in the web editor first</b>.</p>
 <p>What you will notice:</p>
@@ -1339,7 +1343,7 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <dd>Only saved sounds stay. Save with <kbd>BT</kbd> (two taps) before you change preset or synth, or switch off. <kbd>&lt;</kbd>, <kbd>&gt;</kbd>, <kbd>SEQ PLAY</kbd> and <kbd>SEQ REC</kbd> do not warn.</dd>
 <dt><b>I want the factory sound back.</b></dt>
 <dd>Hold <kbd>SEQ REC</kbd> 2 s on that preset, or use MENU → SYSTEM → RESTORE ALL for every preset.</dd>
-<dt><b>I cannot save: all 128 edited presets are used.</b></dt>
+<dt><b>I cannot save: all 128 edited presets are used (SAVE: 128 EDITED: FULL).</b></dt>
 <dd>Put some presets back to factory, or keep the sound as a favourite (hold <kbd>BT</kbd> 2 s).</dd>
 <dt><b>The keys play the wrong octave.</b></dt>
 <dd>Check <kbd>OCT−</kbd>/<kbd>OCT+</kbd> and RANGE (pad 2). On J-FISA check BASS (pad 7); on J-B3, BASS (pad 6).</dd>
@@ -1370,17 +1374,34 @@ footer{margin-top:48px;border-top:1px solid var(--line);padding-top:14px;font-si
 <tr><td>SAVE: WHEN QUIET</td><td>the sound is kept; it is written at the first silence</td></tr>
 <tr><td>SAVED</td><td>the sound is written</td></tr>
 <tr><td>SETTINGS: WHEN QUIET</td><td>the settings wait for a silence to be written (for example while an arpeggio is left on HOLD)</td></tr>
+<tr><td>SAVE: 128 EDITED: FULL</td><td>all 128 edited presets are used: put some back to factory, or keep the sound as a favourite</td></tr>
+<tr><td>HOLD: SAVE AS</td><td>BT held 0.6 s: keep holding to save the sound as a favourite</td></tr>
+<tr><td>WRITE: FAV PAGE, NUMBER</td><td>BT held 2 s: choose the page on the top row, then the slot on the bottom row</td></tr>
+<tr><td>WRITE TO FAV 9-16</td><td>a page of favourites is chosen: now tap the slot</td></tr>
+<tr><td>FAV 14 USED: TAP AGAIN</td><td>that slot already holds a sound: tap the same pad again to replace it</td></tr>
+<tr><td>WRITTEN FAV 14</td><td>the favourite is written</td></tr>
+<tr><td>WRITE: WHEN QUIET</td><td>the favourite is kept; it is written at the first silence</td></tr>
+<tr><td>WRITE CANCELLED</td><td>BT tapped while choosing a slot: nothing is saved</td></tr>
+<tr><td>HOLD: BACK TO FACTORY</td><td>SEQ REC held 0.6 s: keep holding to get the factory sound back</td></tr>
+<tr><td>HOLD 2 S: TO FACTORY</td><td>SEQ REC let go before 2 s: nothing changed; hold it the full 2 s</td></tr>
+<tr><td>FAV: NO FACTORY SOUND</td><td>SEQ REC held on a favourite: a favourite has no factory sound</td></tr>
 <tr><td>BACK TO FACTORY</td><td>SEQ REC held 2 s: the factory sound is back</td></tr>
 <tr><td>RESTORE ALL PRESETS?</td><td>question: OCT+ YES, OCT− NO</td></tr>
+<tr><td>ALL PRESETS: FACTORY</td><td>RESTORE ALL is done: every preset is the factory one again</td></tr>
 <tr><td>HOLD: ARP IS OFF</td><td>HOLD works only with the arpeggiator: tap ARP first</td></tr>
+<tr><td>TAP . / TAP . .</td><td>TAP, first and second tap: keep tapping</td></tr>
+<tr><td>TAP 120 BPM</td><td>TAP, from the third tap: the new tempo</td></tr>
+<tr><td>TAP: CLK IS EXT</td><td>the tempo follows an external MIDI clock: TAP does not set it</td></tr>
 <tr><td>FX: VOL REV DLY CHO</td><td>FADER BANK: the four faders on FX (J-BEAT: DRV in place of CHO)</td></tr>
 <tr><td>DLY LEVEL 10.0 UP</td><td>an FX fader not there yet: move it up (DOWN: move it down)</td></tr>
 <tr><td>CHORUS II</td><td>J-106, fader 4 on FX: the chorus mode</td></tr>
 <tr><td>CARRIER / MODULATOR</td><td>J-DX7, an operator pad: what that operator is in this algorithm</td></tr>
 <tr><td>LEARN</td><td>MIDI LEARN is on (GLOBE)</td></tr>
+<tr><td>UPDATE CANCELLED</td><td>OCT− and OCT+ let go before 5 s: no update mode</td></tr>
 <tr><td>OLD DATA CLEARED</td><td>first start after another firmware</td></tr>
 </table></div>
-<!-- YEI-CHECK: this table has only the messages the README, the release notes, the CHANGELOG and the valid 0.6 captures confirm. The 0.4 draft listed many more (PADS: PATCH / PADS: SWITCHES, KNOBS: VCF, PARA: ALL PARAMETERS, FX PAGE, FADER BANK ENV A D S R, TAP 120 BPM, SAVE: 128 EDITED: FULL, SAVE FAILED, NOTHING TO SAVE, the WRITE messages, HOLD: BACK TO FACTORY, ALL PRESETS: FACTORY, the pads' state messages, LEARN CLEARED, UPDATE MODE IN 3…1): add them back with their 0.6.6 wording -->
+
+<!-- YEI-CHECK: this table has the messages confirmed for 0.6.6. The 0.4 draft listed more that are still not confirmed (PADS: PATCH / PADS: SWITCHES, KNOBS: VCF, PARA: ALL PARAMETERS, FX PAGE, FADER BANK ENV A D S R, SAVE FAILED, NOTHING TO SAVE, the pads' state messages, LEARN CLEARED, the wording of the update countdown): add them back with their 0.6.6 wording -->
 
 <h2 id="presets">18. Preset lists</h2>
 <p>The names of all 600 presets are on the screen, in the PATCH browser and in the <a href="../editor/">preset editor</a>. Tap <kbd>PATCH</kbd> and use <kbd>OCT−</kbd> / <kbd>OCT+</kbd> to read through every list without leaving the browser.</p>
