@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Jimmhy Araya */
-/* Yei 0.6.3 (Jaime: ROTARY from FAST to OFF was cut dead): J-B3 and J-FISA, a chord held, the rotary FAST and then OFF:
+/* Yei 0.6.3 (JJ: ROTARY from FAST to OFF was cut dead): J-B3 and J-FISA, a chord held, the rotary FAST and then OFF:
  * the sound still turns between left and right, slower and less, until it stands still in the middle; no step in the
  * output; another preset with no rotary comes in still, at once; OFF from the start is as mono as ever.
  *   cc -O2 -w -Ibuild/gen -Ifirmware/src -Itests -o build/host/yei_rotary_test tests/yei_rotary_test.c -lm */

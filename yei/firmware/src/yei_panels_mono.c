@@ -12,7 +12,7 @@
  *   eng_ladder.c ladder_shape: the PULSE wave's width: 0.0 the square; 0.6.4: 6.0 28.6 %, 10.0 14.3 %).
  *   PADS     DRIVE (0.6: the mixer's, OSC K8, on / off, the amount kept) RANGE VIBRATO (0.6: LFO > PITCH on / off, the depth kept) | SAW TRI SQR PULSE (OSC 1's wave) | GLIDE (on / off, the time kept) |
  *            OSC 2 INT (its interval: UNISON -> +7 -> +12 -> -12; three pads before 0.6.4) | OSC 3 INT (-12 -> UNISON -> +7
- *            -> +12) | OSC 3 WAVE (SAW TRI SQR PULSE; its level, K6, also turns it off) | VOICE (0.6.2, Jaime; LEGATO before:
+ *            -> +12) | OSC 3 WAVE (SAW TRI SQR PULSE; its level, K6, also turns it off) | VOICE (0.6.2, JJ; LEGATO before:
  *            POLY -> MONO, each note retriggered -> LEGATO) |
  *            LFO TRIG | TRACK (the filter follows the keyboard: none, 1/3, 2/3, full) | LFO WAVE (SINE SAW SQUARE S&H) |
  *            (TAP: the framework's)

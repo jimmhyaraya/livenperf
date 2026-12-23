@@ -32,7 +32,7 @@
 static const preset_t LADDER_PRESETS[] = {
     /* name, {WAVE, WAV2, DTN, OSC2, OSC3, CUT, EMPH, DRV}, {A D S R}, CONTOUR, mono; the rest: LADDER_X. The basses and
      * leads are mono (LEGATO), the brass, pads, stabs, the bell and INIT POLY, as in LIVEnPERF (Yei 0.1 to 0.6.1 had all
-     * of them mono; Jaime, 0.6.2: back). 0.6.4: tuned again for the filter's own contour and the original's levels: the
+     * of them mono; JJ, 0.6.2: back). 0.6.4: tuned again for the filter's own contour and the original's levels: the
      * basses close while the note holds, the brass opens after the volume */
     {"Mini Bass", {0, 0, 6, 100, 100, 61, 32, 28}, {0, 80, 104, 24}, 22, 1, FX(0, 0, 0, 4)},                /* M11 */
     {"Mini Lead", {0, 2, 8, 110, 0, 84, 54, 34}, {2, 70, 110, 30}, 11, 1, FX(0, 0, 26, 20)},

@@ -10,7 +10,7 @@
  * record cut short by the power is skipped); the last good one of the newer sector is the preset. From LAST_NEXT records
  * on the other sector is erased and takes over, after 3 s of silence (snd_rest): one erase per ~770 presets. The two sectors are
  * Felucca's project 4 (OBJ_PROJECT0 + 3), which this edition never writes; something else there is not taken for a log.
- * 0.6.2 (Jaime: the overall VOLUME was back at 7.1 at every power-on): VOLUME the same way, in the same log: LAST_VOL + the
+ * 0.6.2 (JJ: the overall VOLUME was back at 7.1 at every power-on): VOLUME the same way, in the same log: LAST_VOL + the
  * level (0..1023), the last good one of each kind counts (0.6.1 takes a level's record for a bad one). A level under
  * LAST_VMIN is not kept, the one before it stays: faded out and switched off, the keyboard would come back mute.
  * main.c calls last_poll, last_boot before jr106.c jr_boot. */

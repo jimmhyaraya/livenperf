@@ -1504,7 +1504,7 @@ int main(int argc, char **argv)
         yei_store_reset(YEI_GM * YEI_GSIZE);
     }
 
-    /* (0.6.2, Jaime) J-MINI's brass, pads, stabs, bell and INIT are POLY as in LIVEnPERF, the basses and leads mono */
+    /* (0.6.2, JJ) J-MINI's brass, pads, stabs, bell and INIT are POLY as in LIVEnPERF, the basses and leads mono */
     ysetup();
     {
         static const char *const PO[8] = {"Fat Brass", "Init", "Sweep Pad", "Fat Stab", "Soft Brass", "Brass Stab", "Hollow Pad", "Tine Bell"};

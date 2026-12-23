@@ -958,7 +958,7 @@ static void t_last(void)
         CK(ok && n_erase <= x + 1u, "a preset, %u s, a global value: written within 12 s; 40 presets after it: %u erases", (unsigned)(WAIT[i] / 1000u), (unsigned)(n_erase - x));
     }
 
-    /* 0.6.2 (Jaime): VOLUME comes back too */
+    /* 0.6.2 (JJ): VOLUME comes back too */
     power_on();
     for (i = 0, ok = 1; i < 1024u; i += 31u) {
         int32_t was = smk_master;
