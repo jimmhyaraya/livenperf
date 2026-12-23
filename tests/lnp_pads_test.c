@@ -424,6 +424,7 @@ int main(void)
             {ENGI_DCO, 9, 9, "SAW", 110}, {ENGI_DCO, 10, 10, "PLS", 64}, {ENGI_DCO, 11, 11, "SUB", 80},
             {ENGI_DCO, 12, 15, "CHOR", 3}, {ENGI_DCO, 1, 4, "HPF", 3}, {ENGI_DCO, 5, 7, "NOIS", 127},
             {ENGI_DRAWBAR, 9, 15, "REG", 6}, {ENGI_DRAWBAR, 1, 3, "ROTR", 2}, {ENGI_DRAWBAR, 4, 8, "PERC", 4},
+            {ENGI_FISA, 9, 15, "REG", 6}, {ENGI_FISA, 1, 3, "ROTR", 2}, {ENGI_FISA, 4, 8, "PERC", 4},
             {ENGI_FM6, 9, 12, "FB", 7}, {ENGI_FM6, 13, 15, "DTUN", 127}, {ENGI_FM6, 1, 4, "MLVL", 63}, {ENGI_FM6, 5, 8, "MEG", 63},
             {ENGI_FORMANT, 9, 12, "VOWL", 127}, {ENGI_FORMANT, 13, 15, "SHIFT", 12}, {ENGI_FORMANT, 1, 4, "BUZZ", 127},
             {ENGI_FORMANT, 5, 8, "BRTH", 127},

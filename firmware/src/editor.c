@@ -845,9 +845,13 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
     case ED_PRESET:                                        /* engine, preset */
         if (na < 2u || a[0] >= NENGINES)
             return;
-        if (a[0] != TSEL->eng_req)
-            set_engine(a[0]);
-        apply_preset(a[1]);
+        {
+            uint32_t e = a[0], p = a[1];
+            org_fac_live(&e, &p);                          /* (2.6: J-B3's 9..15 are J-FISA's) */
+            if (e != TSEL->eng_req)
+                set_engine(e);
+            apply_preset(p);
+        }
         ui.force = 1;
         ed_b(ed_eng(TSEL));
         ed_b(TSEL->preset);
@@ -977,7 +981,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             for (j = 0; u && j < 12u; j++)
                 nm[j] = up_crec(i)->name[j];
             ed_b(u);
-            ed_b(u ? up_crec(i)->engine : 0u);
+            ed_b(u ? up_eng(up_crec(i)) : 0u);
             ed_str(nm, 12);
         }
         break;
@@ -997,7 +1001,7 @@ UI_SMALL static void ed_handle(const uint8_t *f, uint32_t n)   /* f: the bytes b
             nm[i] = r->name[i];
         ed_b(a[0]);
         ed_b(u);
-        ed_b(u ? r->engine : 0u);
+        ed_b(u ? up_eng(r) : 0u);
         ed_str(nm, 12);
         for (i = 0; i < P_COUNT; i++)
             ed_v(u ? v[i] : 0);

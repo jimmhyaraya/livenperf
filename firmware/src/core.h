@@ -57,7 +57,7 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define LNP_OBX 1
 #endif
 #ifndef LNP_FISA
-#define LNP_FISA 0
+#define LNP_FISA 1
 #endif
 #define LNP_NEW26(e) ((e) == ENGI_JU8 ? LNP_JU8 : (e) == ENGI_OBX ? LNP_OBX : (e) == ENGI_FISA && LNP_FISA)
 #define ENG_LACK(e) ((e) >= NENGINES || (!LNP_CUERPO && (e) == ENGI_CUERPO) || ((e) >= ENGI_JU8 && !LNP_NEW26(e)))   /* a number this

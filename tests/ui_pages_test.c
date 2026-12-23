@@ -251,7 +251,8 @@ int main(int argc, char **argv)
             for (k = 0; k < (ENG_HIDDEN(e) ? 0u : ENGINES[e]->npresets); k++) {   /* (1.1: TRIO's place, never offered) */
                 for (hits = 0, n = 0; n < NBANK; n++)
                     hits += BANK[n].kind != BK_GONE && BANK[n].e == e && bank_pi[n] == k;
-                if (hits != 1) {
+                /* (2.6) J-B3's 9..15 are 2.5's places of J-FISA's 0..6: in the list as J-FISA's */
+                if (hits != (LNP_FISA && e == 7u && k >= 9u && k <= 15u ? 0u : 1u)) {
                     printf("ui: preset %s (engine %u) is %u times in BANK\n", ENGINES[e]->presets[k].name, e, hits);
                     fails++;
                 }

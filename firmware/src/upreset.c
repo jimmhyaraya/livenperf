@@ -141,6 +141,14 @@ UI_SMALL static void up_map(uint32_t np, const int16_t *w, const up_crec_t *c, i
 #define up_params(r, out, def) up_map((r)->np, (r)->p, 0, out, def)
 #define up_cparams(c, out, def) up_map((c)->np, 0, c, out, def)
 
+/* (2.6) a stored record's engine as it is now: engine 7 with a combo registration is J-FISA's (eng_drawbar.c), which
+ * up_pack stores so again: 2.5 plays it as it did */
+#ifndef UP_HOST
+UI_SMALL static uint32_t up_eng(const up_crec_t *c)
+{
+    return c->np >= 8u && c->np <= UP_PMAX && org_reg_live(c->engine, c->p[c->np - 8u]) ? ENGI_FISA : c->engine;
+}
+#endif
 /* (1.4) the stored record: engine e, the name (12, 0-padded), today's values v (each in its range: 8 bits but UP_ATI's) */
 #ifndef UP_HOST
 static uint32_t up_xn(uint32_t e) { return !ENGINES[e]->xedit ? 0u : ENGINES[e]->xat ? NPX : 12u; }
@@ -159,6 +167,8 @@ UI_SMALL static void up_pack(up_crec_t *c, uint32_t e, const char *name, const i
     c->p[UP_ATI] = (int8_t)(uint8_t)v[UP_ATI];
     c->athi = (int8_t)((int32_t)v[UP_ATI] >> 8);
 #ifndef UP_HOST
+    if (LNP_FISA && e == ENGI_FISA)                  /* (2.6: as 2.5 kept it, up_eng) */
+        c->engine = ENGI_DRAWBAR, c->p[P_E0] = (int8_t)(v[P_E0] + 16);
     if (e < NENGINES && ENGINES[e]->xedit) {         /* (2.6) */
         for (i = 0; i < up_xn(e); i++)
             c->p[up_xat(e, i)] = (int8_t)clamp(v[P_X0 + i], -128, 127);
@@ -262,22 +272,32 @@ UI_SMALL static void up_xvals(uint32_t e, const up_crec_t *c, const int16_t *x, 
     else if (!x && ENGINES[e]->from25)
         ENGINES[e]->from25(v);
 }
+UI_SMALL static uint32_t up_weng(const up_rec_t *r)   /* (2.6) up_eng, of a wide record */
+{
+    return r->np >= 8u && r->np <= UP_PMAX && org_reg_live(r->engine, r->p[r->np - 8u]) ? ENGI_FISA : r->engine;
+}
 UI_SMALL static void up_valuesx(const up_rec_t *r, const int16_t *x, int16_t *v)   /* mapped and clamped for its engine */
 {
     int16_t def[P_NALL];
-    up_defs(r->engine, def);
+    uint32_t e = up_weng(r);
+    up_defs(e, def);
     up_params(r, v, def);
-    up_xvals(r->engine, 0, x, v, def);
-    up_clampv(r->engine, v);
+    if (e != r->engine)
+        v[P_E0] -= 16;
+    up_xvals(e, 0, x, v, def);
+    up_clampv(e, v);
 }
 #define up_values(r, v) up_valuesx(r, 0, v)
 UI_SMALL static void up_cvalues(const up_crec_t *r, int16_t *v) /* (1.4) the same, of a stored record */
 {
     int16_t def[P_NALL];
-    up_defs(r->engine, def);
+    uint32_t e = up_eng(r);
+    up_defs(e, def);
     up_cparams(r, v, def);
-    up_xvals(r->engine, r, 0, v, def);
-    up_clampv(r->engine, v);
+    if (e != r->engine)
+        v[P_E0] -= 16;
+    up_xvals(e, r, 0, v, def);
+    up_clampv(e, v);
 }
 UI_SMALL static void up_get(uint32_t k, up_rec_t *r)           /* (1.4) slot k in the wide record (used: up_used) */
 {
@@ -319,7 +339,7 @@ UI_SMALL static void up_enc(up_crec_t *c, const up_rec_t *r, const int16_t *x, u
     char nm[13] = {0};
     up_valuesx(r, x, v);
     memcpy(nm, r->name, 12);
-    up_pack(c, r->engine, nm, v, kind);
+    up_pack(c, up_weng(r), nm, v, kind);
 }
 
 /* (LIVEnPERF 1.4) slot s as 1.0 .. 1.3 kept it (24 a bank), or 0.9 (SLOOP's UPB1, slots 0..31, while 1.0's bank of
@@ -367,7 +387,7 @@ UI_SMALL static void up_boot(void)
             if (r) {
                 char nm[13] = {0};
                 memcpy(nm, r->name, 12);
-                up_enc(&nb->r[k], r, 0, up_kind_name(r->engine, nm));
+                up_enc(&nb->r[k], r, 0, up_kind_name(up_weng(r), nm));
                 n++;
             }
         }
@@ -491,7 +511,7 @@ UI_SMALL static int up_load_to(track_t *t, uint32_t k)       /* user preset k in
         arp_keep_req |= (uint8_t)(1u << trk_index(t));  /* (2.7: its notes too) */
     panic_req |= (uint8_t)(1u << trk_index(t));
     fm1_irq_off();                                      /* the audio ISR must not see half a sound */
-    t->eng_req = r->engine;
+    t->eng_req = (uint8_t)up_eng(r);
     for (i = 0; i < P_NALL; i++)
         t->p[i] = v[i];
     t->preset = 0;
