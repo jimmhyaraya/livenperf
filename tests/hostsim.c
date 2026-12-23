@@ -147,7 +147,10 @@ static void host_preset_req(track_t *t, uint32_t e, uint32_t pi)
 }
 static void host_preset(track_t *t, uint32_t e, uint32_t pi)
 {
+    uint32_t i;
     host_preset_req(t, e, pi);
+    for (i = 0; i < NVOICE && t->engine != e; i++)  /* (2.6) as voice.c engine_block: another engine's state gone */
+        memset(t->v[i].s, 0, sizeof t->v[i].s);
     t->engine = (uint8_t)e;
 }
 
