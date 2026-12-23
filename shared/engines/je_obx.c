@@ -62,7 +62,7 @@
  *                voice: the old one down to 0 in a block, the new one up in the next (no click)
  *   drive        tanh of half the mix: the two saws' peaks a little rounder, one oscillator all but clean
  *   12 dB        the trapezoidal (zero-delay) state-variable filter, its low-pass output: v1 = a1 (ic1 + g v3),
- *                v2 = ic2 + g v1 (Simper). Coefficients Q16 on signals << 7 (mulq16): a slow sweep at a low cutoff
+ *                v2 = ic2 + g v1 (Simper). Coefficients Q16 on signals << 7, held doubled (obx_hi): a slow sweep at a low cutoff
  *                neither steps nor sticks. Damping 1.8 .. 0.12 (Q 0.55 .. 8), exponential in RES, and more of it the
  *                louder the band-pass is (0.6.3: + 0.5 at the drive's full scale, with its square; the original's
  *                transconductance amplifiers giving way): two oscillators round and hold back the resonance one alone
@@ -192,19 +192,6 @@ static inline int32_t obx_naive(uint32_t w, uint32_t ph, uint32_t pw)
     q += q >> 1;
     return w == 2u ? q : s + q;
 }
-/* .. band-limited: the saw, the pulse (two saws, 1.5x), both, or the triangle */
-static inline int32_t obx_osc(uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw)
-{
-    int32_t s, q;
-    if (!w)
-        return osc_tri(ph);
-    s = osc_saw(ph, inc);
-    if (w == 1u)
-        return s;
-    q = (s - osc_saw(ph + pw, inc)) >> 1;
-    q += q >> 1;
-    return w == 2u ? q : s + q;
-}
 /* the pulse's width of a shape (0..127 << 8, 64 << 8 the square): 4 % .. 96 % */
 static inline uint32_t obx_pw(int32_t sh)
 {
@@ -301,7 +288,8 @@ static void obx_block(track_t *t)
     static const int16_t WG[4] = {32767, 32767, 32767, 21000};   /* (S+P: the two at 0.64) */
     obx_part_t *ps = obx_part(t);
     const int16_t *p = t->p;
-    int32_t bal = clamp(p[OBX_MIX], 0, 127), dst = p[OBX_LDST], det = clamp(p[OBX_DET], 0, 60) * 16, res, lv, lp, lq, ls, sq = 0, pe;
+    int32_t bal = clamp(p[OBX_MIX], 0, 127), dst = p[OBX_LDST], det = clamp(p[OBX_DET], 0, 60) * 16;
+    int32_t res, lv, lp, lq, ls, sq = 0, pe;
     uint32_t k;
     for (k = 0; k < 2u; k++) {
         uint32_t r = (uint32_t)p[k ? OBX_WAV2 : OBX_WAV1] & 3u;
@@ -386,8 +374,23 @@ static inline int32_t obx_clip(int32_t x)
  * after it (ph < inc). The steps from ph to the first of those, CTL at most (the divide only when a wrap is near) */
 static inline uint32_t obx_far(uint32_t ph, uint32_t inc) { return ~ph >> CTL_LOG2 >= inc ? CTL : ~ph / inc; }
 
+/* dsp.c osc_saw to the bit, for a phase that may be at its corner (inc >= 2^15: any note's) */
+static inline int32_t obx_saw(uint32_t ph, uint32_t inc)
+{
+    int32_t s = (int32_t)(ph >> 16) - 32768, x;
+    if (ph + inc >= inc * 2u)
+        return s;
+    if (ph < inc) {
+        x = (int32_t)(ph / (inc >> 15));
+        return s - x - x + ((x * x) >> 15) + 32768;
+    }
+    x = (int32_t)(~ph / (inc >> 15));
+    return s + x + x - ((x * x) >> 15) - 32768;
+}
+
 /* n samples of wave w at the gain g (Q15 << 8, dg more each sample), added to b */
-static __attribute__((noinline)) void obx_run(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw, int32_t g, int32_t dg)
+static __attribute__((noinline)) void obx_run(int32_t *b, uint32_t n, uint32_t w, uint32_t ph, uint32_t inc, uint32_t pw,
+                                              int32_t g, int32_t dg)
 {
     uint32_t x2 = inc * 2u, m, k;
     int32_t *e = b + n, *f, c = -32768, q;
@@ -400,9 +403,9 @@ static __attribute__((noinline)) void obx_run(int32_t *b, uint32_t n, uint32_t w
     }
     for (pw += ph; b < e;) {                            /* the pulse: the saw less another PW behind, 1.5x */
         while (ph + inc < x2 || (w != 1u && pw + inc < x2)) {   /* at a corner */
-            c = osc_saw(ph, inc);
+            c = obx_saw(ph, inc);
             if (w != 1u) {
-                q = (c - osc_saw(pw, inc)) >> 1;
+                q = (c - obx_saw(pw, inc)) >> 1;
                 c = (w == 3u ? c : 0) + q + (q >> 1);
             }
             *b++ += (c * (g >> 8)) >> 16;
@@ -471,22 +474,116 @@ static __attribute__((noinline)) uint32_t obx_sync(int32_t *b, uint32_t n, uint3
     return ph1;
 }
 
+/* two saws at steady gains, as most sounds: b set, not added to */
+static __attribute__((noinline)) void obx_saws(int32_t *b, uint32_t n, uint32_t a1, uint32_t inc1, int32_t g1, uint32_t a2,
+                                               uint32_t inc2, int32_t g2)
+{
+    int32_t *e = b + n, *f;
+    uint32_t k, m;
+    while (b < e) {
+        if (a1 + inc1 < inc1 * 2u || a2 + inc2 < inc2 * 2u) {   /* a corner of either */
+            *b++ = ((obx_saw(a1, inc1) * g1) >> 16) + ((obx_saw(a2, inc2) * g2) >> 16);
+            a1 += inc1, a2 += inc2;
+            continue;
+        }
+        k = obx_far(a1, inc1);
+        m = obx_far(a2, inc2);
+        m = m < k ? m : k;
+        k = (uint32_t)(e - b);
+        for (f = b + (m < k ? m : k); b < f; b++, a1 += inc1, a2 += inc2)
+            *b = ((((int32_t)(a1 >> 16) - 32768) * g1) >> 16) + ((((int32_t)(a2 >> 16) - 32768) * g2) >> 16);
+    }
+}
+
+/* the filters, b .. e - 1 in place; s: the states, and the coefficients << 15 (obx_hi). Their own functions, as the
+ * level's: a CPU of 16 registers keeps all of a loop in them */
+static __attribute__((noinline)) void obx_lp4(int32_t *b, int32_t *e, int32_t *s, int32_t gq, int32_t a1, int32_t k,
+                                              int32_t comp)
+{
+    int32_t s1 = s[0], s2 = s[1], s3 = s[2], s4 = s[3];
+    for (; b < e; b++) {
+        int32_t x = (obx_clip(*b >> 1) * comp) >> 12, v;  /* (the drive: tanh of half the mix) */
+        v = obx_hi(s2 + 2 * obx_hi(s1, gq), gq);      /* where the output would go with nothing in */
+        v = s4 + 2 * obx_hi(s3 + 2 * v, gq);
+        v -= 2 * obx_hi(v, gq);
+        x = 2 * obx_hi((x - obx_clip(obx_hi(v, k))) * 256, a1);
+        v = 2 * obx_hi(x - s1, gq);
+        x = s1 + v;
+        s1 = x + v;
+        v = 2 * obx_hi(x - s2, gq);
+        x = s2 + v;
+        s2 = x + v;
+        v = 2 * obx_hi(x - s3, gq);
+        x = s3 + v;
+        s3 = x + v;
+        v = 2 * obx_hi(x - s4, gq);
+        x = s4 + v;
+        s4 = x + v;
+        *b = x;
+    }
+    s[0] = s1, s[1] = s2, s[2] = s3, s[3] = s4;
+}
+/* nd: the diodes' line; nl (JE_OLD_LAW): g for the old law's damping in their place, below 0: the diodes */
+static __attribute__((noinline)) void obx_lp2(int32_t *b, int32_t *e, int32_t *s, int32_t gq, uint32_t gm, int32_t a1,
+                                              int32_t nd, int32_t nl)
+{
+    int32_t s1 = s[0], s2 = s[1];
+    for (; b < e; b++) {
+        int32_t v = obx_clip(*b >> 1) * 256;
+        v = obx_hi(s1 + (int32_t)((uint32_t)obx_hi(v - s2, gq) << gm), a1) * 2;
+        s1 = 2 * v - s1;
+        v = s2 + (int32_t)((uint32_t)obx_hi(v, gq) << gm);
+        s2 = 2 * v - s2;
+        *b = v;
+#if JE_OLD_LAW
+        if (nl >= 0) {
+            v = clamp(s1 >> 11, -23170, 23170);         /* the band-pass (the drive's full scale 4096): the extra */
+            v = (int32_t)(((uint32_t)((v * v) >> 9) * (uint32_t)nl) >> 16);   /* damping, g (s1 / full)^2, Q15 .. */
+            s1 -= 2 * obx_hi(s1, (v > 24576 ? 24576 : v) << 16);   /* .. at most 3/4: always inwards */
+        } else
+#endif
+        if ((uint32_t)(s1 + 2 * OBX_DIO) > 4u * OBX_DIO)   /* the diodes: nothing up to 1.9 times a saw, then a line */
+            s1 -= 2 * obx_hi(s1 > 0 ? s1 - 2 * OBX_DIO : s1 + 2 * OBX_DIO, nd);
+    }
+    s[0] = s1, s[1] = s2;
+}
+/* the voice into out, and its place's part into left (0: none): dsp.c amp_at's ramp, to the bit */
+static inline int32_t obx_amped(int32_t x, int32_t a)
+{
+    x >>= 7;
+    if (__builtin_expect((uint32_t)(x + 65000) > 130000u, 0))   /* (hardly ever: no work for the rest) */
+        x = x < 0 ? -65000 : 65000;
+    return mulq15(mulq15(x, a >> CTL_LOG2), VOICE_FS);
+}
+static __attribute__((noinline)) void obx_level(const int32_t *b, uint32_t n, const vmod_t *m, int32_t *out, int32_t *left,
+                                                int32_t pl)
+{
+    int32_t da = m->amp1 - m->amp0, a = m->amp0 * (int32_t)CTL + (da < 0 ? (int32_t)CTL - 1 : 0), y;
+    const int32_t *e = b + n;
+    if (left)
+        for (; b < e; a += da) {
+            y = obx_amped(*b++, a);
+            *out++ += y * 2;
+            *left++ += mulq15(y, pl) * 2;
+        }
+    else
+        for (; b < e; a += da)
+            *out++ += obx_amped(*b++, a) * 2;
+}
+
 /* a block of a voice through the 2-pole filter or (pole4) the 4-pole. By passes over the block (oscillator 1, 2, the noise,
  * the filter, the level): few values alive in each, so a CPU of 16 registers keeps them in them */
 static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m, uint32_t pole4)
 {
     const int16_t *p = t->p;
     obx_part_t *ps = obx_part(t);
-    uint32_t vi = (uint32_t)(v - t->v) % NVOICE, i, j, sb, nsb, ns;
+    uint32_t vi = (uint32_t)(v - t->v) % NVOICE, i, sb, nsb, ns;
     uint32_t w1 = ps->w[0] & 3u, w2 = ps->w[1] & 3u, sync = p[OBX_SYNC] != 0, hw = OBX_LAW(p);
     int32_t drift = ps->drift, gn = clamp(p[OBX_NOISE], 0, 127) * 258;
     int32_t fe = v->s[4], fv = fe & OBX_FE_VAL, fq, c0 = v->s[5] - 1, c1, bf[CTL + 1u], *b = bf + 1;
-    int32_t s1 = v->s[0], s2 = v->s[1], s3 = v->s[2], s4 = v->s[3], k = ps->k[pole4], comp = 8806;
+    int32_t *s = v->s, k = ps->k[pole4], comp = 8806;
     int32_t g1 = ps->ga[0] << 8, g2 = ps->ga[1] << 8, dg1 = 0, dg2 = 0, pe, f1, f2, wd;
     uint32_t ph0 = v->ph[0], ph1 = v->ph[1], inc1, inc2, pw1, pw2;
-#ifdef OBX_LEFT
-    int32_t *left = OBX_LEFT(t), pl = OBX_PL[vi];
-#endif
 
     if (c0 < 0 && p[P_VOICE] == V_UNISON) {             /* UNISON from silence: not voice.c's phases by chance (one time */
         ph0 = (vi * vi & 15u) << 28;                    /* they add up, the next they cancel) but i^2 / 16 of a turn: */
@@ -532,9 +629,9 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
     /* the other filter's states as this one's: the output stays where it was */
     if (!(fe & OBX_FE_P4) != !pole4) {
         if (pole4)
-            s1 = s3 = s4 = s2;
+            s[0] = s[2] = s[3] = s[1];
         else
-            s2 = s4, s1 = 0;
+            s[1] = s[3], s[0] = 0;
         fe ^= OBX_FE_P4;
     }
     if (ps->gb[0] != ps->ga[0])
@@ -544,21 +641,8 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
 
     /* the oscillators, into b[0 .. n - 1]; the filter takes b[-1 .. n - 2], a sample late (SYNC's BLEP reaches back) */
     b[-1] = v->s[6];
-    if (!sync && w1 == 1u && w2 == 1u && !(dg1 | dg2)) {   /* the two saws, as most sounds */
-        uint32_t a1 = ph0, a2 = ph1, k;
-        g1 >>= 8, g2 >>= 8;
-        for (i = 0; i < n;) {
-            if (a1 + inc1 < inc1 * 2u || a2 + inc2 < inc2 * 2u) {   /* a corner of either */
-                b[i++] = ((osc_saw(a1, inc1) * g1) >> 16) + ((osc_saw(a2, inc2) * g2) >> 16);
-                a1 += inc1, a2 += inc2;
-                continue;
-            }
-            k = obx_far(a1, inc1);
-            j = obx_far(a2, inc2);
-            j = j < k ? j : k;
-            for (j = j < n - i ? i + j : n; i < j; i++, a1 += inc1, a2 += inc2)
-                b[i] = ((((int32_t)(a1 >> 16) - 32768) * g1) >> 16) + ((((int32_t)(a2 >> 16) - 32768) * g2) >> 16);
-        }
+    if (!sync && w1 == 1u && w2 == 1u && !(dg1 | dg2)) {
+        obx_saws(b, n, ph0, inc1, g1 >> 8, ph1, inc2, g2 >> 8);
     } else {
         for (i = 0; i < n; i++)
             b[i] = 0;
@@ -594,7 +678,7 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
     if (!hw)
         comp = 4096 + (k >> 3);
 #endif
-    for (b = bf, sb = 0; sb < nsb; sb++) {
+    for (b = bf, sb = 0; sb < nsb; sb++, b += ns) {
         int32_t g = obx_g(nsb == 1u ? c1 : c0 + (c1 - c0) * (int32_t)(sb + 1u) / 4), *e = b + ns, gq, a1;
         if (pole4) {                                    /* G = g / (1 + g), 1 / (1 + k G^4), Q16 */
             uint32_t G2;
@@ -603,81 +687,23 @@ static __attribute__((noinline)) void obx_voice(track_t *t, voice_t *v, int32_t 
             G2 = 0xFFFFFFFFu / (65536u + (((uint32_t)k * ((G2 * G2) >> 16)) >> 14));
             a1 = (int32_t)(G2 > 65535u ? 65535u : G2) << 15;
             gq <<= 15;
-            for (; b < e; b++) {
-                int32_t x = (obx_clip(*b >> 1) * comp) >> 12, v;   /* (the drive: tanh of half the mix) */
-                v = obx_hi(s2 + 2 * obx_hi(s1, gq), gq);   /* where the output would go with nothing in */
-                v = s4 + 2 * obx_hi(s3 + 2 * v, gq);
-                v -= 2 * obx_hi(v, gq);
-                x = 2 * obx_hi((x - obx_clip(obx_hi(v, k << 10))) * 256, a1);
-                v = 2 * obx_hi(x - s1, gq);
-                x = s1 + v;
-                s1 = x + v;
-                v = 2 * obx_hi(x - s2, gq);
-                x = s2 + v;
-                s2 = x + v;
-                v = 2 * obx_hi(x - s3, gq);
-                x = s3 + v;
-                s3 = x + v;
-                v = 2 * obx_hi(x - s4, gq);
-                x = s4 + v;
-                s4 = x + v;
-                *b = x;
-            }
+            obx_lp4(b, e, s, gq, a1, k << 10, comp);
         } else {                                        /* a1 = 1 / (1 + g (g + k)), Q16; g Q16, or Q14 x 4 from 1 up */
             uint32_t gk = (uint32_t)(g >> 10) + (uint32_t)k, gm = g < (1 << 24) ? 1u : 3u;
             int32_t nl = g >> 8 > 65535 ? 65535 : g >> 8, nd = (int32_t)(((uint32_t)nl * 22151u) >> 16) << 15;
             gk = 0xFFFFFFFFu / (uint32_t)(((1 << 24) + mulq16(g, gk > 65535u ? 65535u : gk) * 4) >> 8);
             a1 = (int32_t)(gk > 65535u ? 65535u : gk) << 15;
             gq = (g >> (7u + gm)) << 15;
-            for (; b < e; b++) {
-                int32_t v = obx_clip(*b >> 1) * 256;
-                v = obx_hi(s1 + (int32_t)((uint32_t)obx_hi(v - s2, gq) << gm), a1) * 2;
-                s1 = 2 * v - s1;
-                v = s2 + (int32_t)((uint32_t)obx_hi(v, gq) << gm);
-                s2 = 2 * v - s2;
-                *b = v;
-                if (hw) {                               /* the diodes: nothing up to 1.9 times a saw, then a line */
-                    if ((uint32_t)(s1 + 2 * OBX_DIO) > 4u * OBX_DIO)
-                        s1 -= 2 * obx_hi(s1 > 0 ? s1 - 2 * OBX_DIO : s1 + 2 * OBX_DIO, nd);
-                }
-#if JE_OLD_LAW
-                else {
-                    v = clamp(s1 >> 11, -23170, 23170);     /* the band-pass (the drive's full scale 4096): the extra */
-                    v = (int32_t)(((uint32_t)((v * v) >> 9) * (uint32_t)nl) >> 16);   /* damping, g (s1 / full)^2, Q15 .. */
-                    s1 -= 2 * obx_hi(s1, (v > 24576 ? 24576 : v) << 16);   /* .. at most 3/4: always inwards */
-                }
-#endif
-            }
+            obx_lp2(b, e, s, gq, gm, a1, nd, hw ? -1 : nl);
         }
     }
-    {   /* the level: dsp.c amp_at's ramp, to the bit */
-        int32_t da = m->amp1 - m->amp0, x, a = m->amp0 * (int32_t)CTL + (da < 0 ? (int32_t)CTL - 1 : 0), y;
 #ifdef OBX_LEFT
-        if (left)
-            for (i = 0; i < n; i++, a += da) {
-                x = bf[i] >> 7;
-                if (__builtin_expect((uint32_t)(x + 65000) > 130000u, 0))   /* (hardly ever: no work for the rest) */
-                    x = x < 0 ? -65000 : 65000;
-                y = mulq15(mulq15(x, a >> CTL_LOG2), VOICE_FS);
-                out[i] += y * 2;
-                left[i] += mulq15(y, pl) * 2;
-            }
-        else
+    obx_level(bf, n, m, out, OBX_LEFT(t), OBX_PL[vi]);
+#else
+    obx_level(bf, n, m, out, 0, 0);
 #endif
-            for (i = 0; i < n; i++, a += da) {
-                x = bf[i] >> 7;
-                if (__builtin_expect((uint32_t)(x + 65000) > 130000u, 0))   /* (hardly ever: no work for the rest) */
-                    x = x < 0 ? -65000 : 65000;
-                y = mulq15(mulq15(x, a >> CTL_LOG2), VOICE_FS);
-                out[i] += y * 2;
-            }
-    }
     v->ph[0] = ph0;
     v->ph[1] = ph1;
-    v->s[0] = s1;
-    v->s[1] = s2;
-    v->s[2] = s3;
-    v->s[3] = s4;
     v->s[4] = fv | (fe & ~OBX_FE_VAL);
     v->s[5] = c1 + 1;
 }
