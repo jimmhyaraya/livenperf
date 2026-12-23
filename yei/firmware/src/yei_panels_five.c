@@ -290,7 +290,7 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
 /* a pad of several options: the one chosen as its label */
 static const char *yfive_label(int p)
 {
-    static const char *const LW[4] = {"LFO SAW", "LFO TRI", "LFO SQR", 0}, *const WF[4] = {0, "WM A", "WM B", "WM A+B"},
+    static const char *const LW[4] = {"LFO SAW", "LFO TRI", "LFO SQR", 0}, *const WF[4] = {0, "FRQ A", "FRQ B", "FRQ A+B"},
                       *const WP[3] = {0, "PW A", "PW A+B"};
     const track_t *t = TSEL;
     return p == 3 ? LW[yf_lw(t)] : p == 4 ? WF[yf_wmf(t)] : p == 5 ? WP[yf_wmp(t)] : 0;
