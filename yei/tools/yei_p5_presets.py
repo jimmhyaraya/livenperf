@@ -36,6 +36,8 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
     low = r["LO FREQ"] or not r["B KBD"] or tn[1] < 0
     a, b = tn[0], max(tn[1], 0)
     base = a if low else max(min(a, b), max(a, b) - 36)
+    if a - base // 12 * 12 <= 48 and (low or b - base // 12 * 12 <= 36):
+        base = base // 12 * 12                  # (QA Y70-05) TRANS by octaves: MIDI IN has no TRANS
     more = (1 if r["A SAW"] and r["A PLS"] else 0) | sum(2 << k for k in bw) | (16 if r["WM>PW B"] else 0)
     if (r["WM>FREQ A"] or r["WM>FREQ B"]) and not r["WM>FREQ A"]:
         more |= 32

@@ -27,7 +27,7 @@
 typedef struct { const char *lab;   /* 3-letter label under the bar, e.g. "FRQ" */
                  const char *name;  /* long name, e.g. "VCF LFO" */
                  uint8_t param;     /* P_xxx index of the track parameter it edits (P_E0..P_E7 or a track param) */
-                 uint8_t show;      /* 0: 0.0-10.0 value, 1: the engine's enum names (desc), 2: signed, 3: signed in the engine's words */
+                 uint8_t show;      /* 0: 0.0-10.0 value, 1: the engine's enum names (desc), 2: signed, 3: signed in the engine's words, 4: 0.0-10.0 over all of [min, max] */
                  uint16_t col;      /* RGB565 bar colour, 0 = the page's */ } yei_knob_t;
 typedef struct { const char *name; uint16_t col; yei_knob_t k[8]; } yei_page_t;
 typedef struct { const char *name; uint32_t col;                  /* pad LED colour 0xRRGGBB: the synth's (YEI_PAD_RED: TAP's alone) */
@@ -86,6 +86,7 @@ typedef struct yei_panel {
     /* (0.7, UX) optional, 0 = none: the sections of the pads, their names over them on the PADS page (ended by a name
      * 0): pads a .. b of the page (0 .. 14, the second page's 16 .. 30, one row); with them a label is one line */
     const struct yei_psec *psec;
+    uint32_t (*kparam)(uint32_t id);   /* (QA Y70-08) an own knob's parameter for MIDI LEARN (P_COUNT: none) */
 } yei_panel_t;
 extern const yei_panel_t YEI_P106, YEI_PMONO, YEI_PFIVE, YEI_PCOMBO, YEI_P80, YEI_PCZ, YEI_PB3, YEI_PBEAT, YEI_PJ8, YEI_PDX7, YEI_POBX;   /* yei_panels_*.c */
 const yei_panel_t *yei_panel_for(uint8_t engi);   /* 0 = not a Yei synth */

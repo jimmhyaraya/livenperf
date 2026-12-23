@@ -45,7 +45,7 @@
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
 int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch, when A or B does without it) */
 #define PRO_LFO16 yei_pro_lfo16
-/* (0.7) DECAY and RELEASE in a sound with PM_LAW 2 (the original's programs): the original's go to some 20 s, the
+/* (0.7) DECAY and RELEASE in a sound with PM_LAW 2 (the original's programs): the original's knob at 10 is some 30 s to a tenth (one recording: 5.8 = 0.6 s, x 2.5 a step), the
  * tables' 127 a tenth of that. Its 0 .. 127 are 165 steps of the tables'; past their end the same curve 16 times
  * slower: the table 38 steps back (a sixteenth of the time), one block in 16 (0: no step this block). RELEASE off
  * (PRO_PMDST bit 6): the short one, the knob's value kept. id: P_DEC, P_REL or the filter envelope's */
@@ -54,10 +54,10 @@ uint32_t yei_pro_tick;                  /* (voice.c esync_coef: the blocks of a 
 static uint32_t yei_pro_k(const int16_t *p, uint32_t id, int rel)
 {
     uint32_t i = (uint32_t)p[id] & 127u;
+    if (rel && (p[PRO_PMDST_] & 72) == 72)              /* (QA Y70-07: in any sound the pads have touched) */
+        return ENV_EXP[p[PM_LAW] != 2 && i < 40u ? i : 40u];
     if (p[PM_LAW] != 2)
         return ENV_EXP[i];
-    if (rel && (p[PRO_PMDST_] & 64))
-        return ENV_EXP[40];
     i = i * 165u / 127u;
     return i <= 127u ? ENV_EXP[i] : yei_pro_tick & 15u ? 0u : ENV_EXP[i - 38u];
 }

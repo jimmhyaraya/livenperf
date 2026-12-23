@@ -507,7 +507,7 @@ static void jr_glide_run(void)                          /* every pass of jr_poll
 
 /* the range a knob turns a track parameter through: show 2 (signed) the whole; else from 0 (a depth, signed
  * underneath, one way only) */
-static int32_t jr_lo(const param_desc_t *d, uint32_t show) { return show >= 2u || d->min > 0 ? d->min : 0; }
+static int32_t jr_lo(const param_desc_t *d, uint32_t show) { return show >= 2u || d->min > 0 ? d->min : 0; }   /* (4 too: QA Y70-02) */
 
 /* a track parameter: s detents (accelerated, knob j); a continuous one glides there */
 static void jr_step(track_t *t, uint32_t id, int32_t s, uint32_t j, uint32_t show)
@@ -542,6 +542,8 @@ static void jr_turn(uint32_t j, int32_t s)
     jr_view_t = 0;                                      /* (the bars again, at once) */
     if (k->param < P_COUNT)
         ml_knob(t, k->param);                           /* (MIDI LEARN: the knob's parameter picked) */
+    else if (k->param >= YEI_K_OWN && k->param < YEI_K_OWN + 16u && jr_pn() && jr_pn()->kparam)
+        ml_knob(t, jr_pn()->kparam(k->param));          /* (QA Y70-08: a panel's own knob, by the parameter it says) */
     switch (k->param) {
     case YEI_K_ENV: {                                   /* ENV: the amount; its sign is the ENV +/- pad */
         int32_t e = jr_target(t, P_ED_FLT), neg = e < 0, m = neg ? -e : e;
@@ -652,7 +654,7 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
         jr_fmt10s(v, x, lo, d->max);
     else
         jr_fmt10(v, x, lo, d->max);
-    if (k->show >= 2u && lo < 0 && d->max > 0)          /* signed: 50 at 0 */
+    if ((k->show == 2u || k->show == 3u) && lo < 0 && d->max > 0)   /* signed: 50 at 0 */
         return x >= 0 ? 50 + x * 50 / d->max : 50 - x * 50 / lo;
     return d->max > lo ? (x - lo) * 100 / (d->max - lo) : 0;
 }
@@ -1695,6 +1697,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
             jr_patch = jr_write = 0;
         jr_was = 0;
         jr_lr_d = 0;                                    /* (a < / > held: not the panel's any more) */
+        jr_kb_ms = 0;                                   /* (QA Y70-09: nor a KNOB BANK waiting for its second press) */
         jr_bt[0].t0 = 0;                                /* (SEQ REC, SEQ, SEQ PLAY: jr_seq_guard, on any screen) */
         if (*home == BT_TAP && jr_track() && !ui.home && !ui.menu && !ui.confirm && !ui.layer && !ui.ly &&
             !name_on()) {                               /* on one of Felucca's pages (MIXER, CLOCK ..) of a Yei */
@@ -2293,7 +2296,7 @@ static void jr_center_knobs(const yei_panel_t *pn)
         if (hot)                                        /* the knob touched last: framed white, 1 px outside */
             cv_rect(x - 1, JR_BAR_Y - 1, 14, JR_BAR_H + 2, JR_WHITE);
         cv_rect(x, JR_BAR_Y, 12, JR_BAR_H, JR_TRACK);   /* the track, 12 px; the bar 8 px in it */
-        if (kn->show >= 2u) {                           /* signed: from the middle */
+        if (kn->show == 2u || kn->show == 3u) {         /* signed: from the middle */
             int32_t m = JR_BAR_Y + JR_BAR_H / 2, hh = (JR_BAR_H - 1) / 2;
             cv_rect(x + 2, m, 8, 1, JR_GRAY);
             if (hgt >= hh)
@@ -2531,7 +2534,7 @@ static void jr_center_list(const yei_panel_t *pn)
         return;
     }
     for (pg = 0; pg < np; pg++) {
-        int32_t x = (int32_t)pg * 80;
+        int32_t cw = np > 3u ? 60 : 80, x = (int32_t)pg * cw;   /* (QA Y70-04: four pages, four columns) */
         uint16_t pc = pn->pg[pg].col;
         jr_page = (uint8_t)pg;
         for (k = 0; k < 8u; k++) {
@@ -2540,9 +2543,9 @@ static void jr_center_list(const yei_panel_t *pn)
             if (!kn)
                 continue;
             jr_kshow(k, n, v);
-            v[8] = 0;                                   /* (a long name: its first 8 letters) */
-            cv_text(x + 4, y, &AF_S, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
-            cv_text_r(x + 76, y, &AF_S, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
+            v[np > 3u ? 4 : 8] = 0;                     /* (a long name: its first 8 letters; 4 in four columns) */
+            cv_text(x + (np > 3u ? 2 : 4), y, &AF_S, kn->lab, hot ? JR_WHITE : cur ? pc : JR_GRAY);
+            cv_text_r(x + cw - (np > 3u ? 2 : 4), y, &AF_S, v, hot || cur ? JR_WHITE : JR_GRAY, JR_BLACK);
         }
         if (pg)
             cv_rect(x, JR_BAR_Y + 2, 1, 8 * JR_LV_ROW - 2, JR_TRACK);

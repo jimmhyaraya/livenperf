@@ -152,6 +152,10 @@ static uint32_t yf_wmd(const track_t *t)
 static void yf_set_wmd(track_t *t, uint32_t d)
 {
     yf_wm(t);
+    if (!d && t->p[PM_LAW] != 2) {                      /* (QA Y70-11) a sound of ours with none again: the wheel its vibrato, as before */
+        yei_put(t, PRO_WM, 127);
+        return;
+    }
     yei_put(t, PRO_WM, (d & 3u ? 1 : 0) | (d & 12u ? 2 : 0) | (d & 16u ? 4 : 0));
     yei_put(t, PRO_WMORE, (t->p[PRO_WMORE] & ~112) | ((d & 3u) == 1u ? 64 : (d & 3u) == 2u ? 32 : 0) | (d & 8u ? 16 : 0));
     yei_put(t, PRO_LFS, (yf_lfs(t) & ~8) | ((d & 12u) == 8u ? 8 : 0));
@@ -318,6 +322,8 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
             b = clamp(b + s, 0, YF_FMAX);
         base = low ? a : a < b ? a : b;                 /* TRANS: the lower of the two; the other above it */
         base = clamp(base, clamp((a > b ? a : b) - (low ? 48 : 36), 0, 36), 36);
+        if (a - base / 12 * 12 <= 48 && (low || b - base / 12 * 12 <= 36))
+            base = base / 12 * 12;                      /* (QA Y70-05) TRANS by octaves where both fit: MIDI IN, which has no TRANS, in tune */
         yei_put(t, P_TRANS, base - 12);
         yei_put(t, PRO_FRQA, clamp(a - base, 0, 48));
         if (!low)
@@ -337,11 +343,23 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
     }
 }
 
+static uint32_t yfive_kparam(uint32_t id)
+{
+    return id == YF_KFA ? PRO_FRQA : id == YF_KFB ? P_E2 : id == YF_KPWB ? PRO_PWB : P_COUNT;
+}
 static ypn_hold_t yf_seq;
 static void yfive_seq(int which, int held)
 {
     track_t *t = TSEL;
     (void)which;
+    if (t->p[PRO_WM] < 8) {                             /* (QA Y70-03) WHEEL-MOD: its LFO comes by the wheel alone: SEQ is the
+                                                         * wheel all the way, and back (the wheel itself moved: its own again) */
+        if (held > 0) {
+            t->mw = t->mw ? 0 : 127;
+            ui_say("WHEEL-MOD ", t->mw ? "ON" : "OFF");
+        }
+        return;
+    }
     ypn_momentary(&yf_seq, t, P_LD_PIT, ypn_more(t->p[P_LD_PIT], 3), held, "VIBRATO ");
 }
 
@@ -365,7 +383,7 @@ const yei_panel_t YEI_PFIVE = {
         {"MOD", YF_COL1, {{"ENV", "PM FILT ENV", P_E4, 0, 0}, {"B", "PM OSC B", PRO_PMB, 0, 0}, YF_NO,
                            {"FRQ", "LFO FREQ", P_LRATE, 0, YF_COLLFO}, YF_NO, YF_NO, YF_NO,
                            {"GLI", "GLIDE", P_GLIDE, 0, 0}}},
-        {"OSC", YF_COL0, {{"FRQ", "A FREQUENCY", YF_KFA, 0, 0}, {"PW", "A PULSE W", P_ED_FX, 0, 0},
+        {"OSC", YF_COL0, {{"FRQ", "A FREQUENCY", YF_KFA, 0, 0}, {"PW", "A PULSE W", P_ED_FX, 4, 0},
                            {"FRQ", "B FREQUENCY", YF_KFB, 0, 0}, {"FIN", "B FINE", PRO_FINEB, 0, 0},
                            {"PW", "B PULSE W", YF_KPWB, 0, 0}, {"A", "OSC A", PRO_MIXA, 0, YF_COLLFO},
                            {"B", "OSC B", P_E3, 0, YF_COLLFO}, {"NOI", "NOISE", PRO_NOISE, 0, YF_COLLFO}}},
@@ -385,4 +403,5 @@ const yei_panel_t YEI_PFIVE = {
     .page0 = 1,
     .kshow = yfive_kshow,
     .kturn = yfive_kturn,
+    .kparam = yfive_kparam,
 };

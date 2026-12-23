@@ -1953,11 +1953,11 @@ int main(int argc, char **argv)
     jr_page = 0;
     {                                                   /* (0.4, JJ) PARA: every parameter at once */
         uint32_t pressed = 1u << panel.btn[B_EDIT], g;
-        static const uint32_t G[3] = {YEI_GA, YEI_GM, YEI_GH};
-        static const char *const SH[3] = {"para_j106", "para_jmini", "para_jb3"};
+        static const uint32_t G[4] = {YEI_GA * YEI_GSIZE, YEI_GM * YEI_GSIZE, YEI_GH * YEI_GSIZE, 344};   /* (J-PRO: four pages) */
+        static const char *const SH[4] = {"para_j106", "para_jmini", "para_jb3", "para_jpro"};
         int ok = 1;
-        for (g = 0; g < 3u; g++) {
-            yload(G[g] * YEI_GSIZE);
+        for (g = 0; g < 4u; g++) {
+            yload(G[g]);
             jr_page = 1;
             jr_hot = 2;
             jr_plv = 0;                                 /* (it stays across loads: off for each) */
