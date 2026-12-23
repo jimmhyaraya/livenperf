@@ -83,6 +83,9 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #include "eng_la.c"             /* (after 1.3, lot B) LA: an attack over a sustain */
 #include "eng_reed.c"           /* (after 1.3) REED: accordion, bandoneon, harmonica */
 #include "eng_blade.c"          /* (after 1.3) BLADE: two layers a voice */
+#if LNP_OBX
+#include "eng_obx.c"            /* (2.6) J-OBX: the J Edition's */
+#endif
 #if LNP_CUERPO
 #include "eng_cuerpo.c"         /* (2.1 prototype) CUERPO: a source that excites a ringing body (PHYS's modal bank) */
 #endif
@@ -94,6 +97,9 @@ typedef union {
     bbd_t bbd;                           /* (LIVEnPERF 1.1) eng_bbd.c: DCO's chorus, STRINGS' ensemble; TINE's tremolo */
     ssw_part_t supersaw;                 /* (after 1.2.3) eng_supersaw.c: each voice's seven phases */
     reed_part_t reed;                    /* (after 1.3) eng_reed.c: each voice's four reeds, shake and air */
+#if LNP_OBX
+    obx_part_t obx;                      /* (2.6) J-OBX: the part's gains, glides, LFO, noise */
+#endif
 #if LNP_CUERPO
     cb_part_t cuerpo;                    /* (2.1 prototype) eng_cuerpo.c: each voice's modes and exciter */
 #endif
@@ -183,7 +189,11 @@ static const engine_t *const ENGINES[NENGINES] = {&ENG_ANALOG, &ENG_RETIRED, &EN
                                                     &ENG_RETIRED,
 #endif
                                                     &ENG_RETIRED,   /* 27 ENGI_JU8 (2.6) */
-                                                    &ENG_RETIRED,   /* 28 ENGI_OBX */
+#if LNP_OBX
+                                                    &ENG_OBX,       /* 28 ENGI_OBX */
+#else
+                                                    &ENG_RETIRED,
+#endif
                                                     &ENG_RETIRED,   /* 29 ENGI_FISA */
 };
 _Static_assert(ENGI_FM6 == 9u, "ENGINES[ENGI_FM6] is FM6");

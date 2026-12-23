@@ -32,4 +32,5 @@ static const int8_t PRESET_TRIM[PT_ENGINES][PT_MAX] = {
 #if LNP_CUERPO
     {/* 26.0 SHORT HARP */ 0, /* 26.1 PSALTERY */ 17, /* 26.2 BOWED STR */ 0, /* 26.3 AEOLIAN */ 7, /* 26.4 MARIMBA LO */ -11, /* 26.5 QUENA */ 9, /* 26.6 REED PIPE */ 4, /* 26.7 HARP BELL */ -10, /* 26.8 VIBES */ -7, /* 26.9 BELL */ 1, /* 26.10 WOOD BAR */ 23, /* 26.11 SAW BLADE */ 3, /* 26.12 GLASS HARM */ 0, /* 26.13 SLIT DRUM */ 8, /* 26.14 BOX BASS */ 14, /* 26.15 INIT */ 20},
 #endif
+    [28] = {/* 28.0 BIG BRASS */ -9, /* 28.1 SLOW BRASS */ 9, /* 28.2 HARD STAB */ 6, /* 28.3 VELVET PAD */ -12, /* 28.4 SLOW PAD */ -8, /* 28.5 PWM PAD */ -17, /* 28.6 POLY STRNG */ -17, /* 28.7 SYNC SOLO */ -2, /* 28.8 UNI LEAD */ -3, /* 28.9 GLIDE LEAD */ 0, /* 28.10 THICK BASS */ 2, /* 28.11 UNI BASS */ 2, /* 28.12 SILK KEYS */ -6, /* 28.13 SYN HARP */ 11, /* 28.14 RANDOM S+H */ -10, /* 28.15 INIT */ -17},
 };

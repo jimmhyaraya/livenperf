@@ -447,6 +447,7 @@ int main(void)
             {ENGI_TINE, 9, 10, "MODE", 1}, {ENGI_TINE, 11, 13, "TREM", 127}, {ENGI_TINE, 14, 14, "BARK", 100},
             {ENGI_TINE, 1, 4, "BELL", 127}, {ENGI_TINE, 5, 8, "DEC", 127},
             {ENGI_WAVE, 9, 15, "TABL", 6}, {ENGI_WAVE, 1, 4, "POS", 127}, {ENGI_WAVE, 5, 8, "VECT", 127},
+            {ENGI_OBX, 9, 12, "WAV1", 3}, {ENGI_OBX, 13, 15, "MIX", 127}, {ENGI_OBX, 1, 4, "WAV2", 3}, {ENGI_OBX, 5, 8, "RES", 127},
         };
 #define EG_TAP(sp) tap(LNP_PP_DEG((uint32_t)(sp) - 1u))  /* (the spec's pad 1..16: slot sp - 1) */
         track_t *t;
