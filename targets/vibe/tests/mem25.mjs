@@ -42,10 +42,10 @@ console.log(`     ${fac.size} factory sounds in the banks, ${ch.length} are anot
 { const un = new Set(a.U.map((l) => l.split(' ')[3]).filter((x) => ![2, 7, 9, 12, 13, 14, 25].includes(+x))); let n = 0, bad = 0; a.U.forEach((l, i) => { if (un.has(l.split(' ')[3])) { n++; if (l.split(' | ')[1] !== b.U[i].split(' | ')[1]) { bad++; if (bad < 4) console.log('    ', l.slice(-420), '\n    ', b.U[i].slice(-420)); } } }); ok(!bad, `${n} USER sounds of the engines kept: the same values (${bad} not)`); }
 // each USER sound heard
 const mute = [], loud = []; const N = e.m_users();
-for (let k = 0; k < N; k++) { e.m_load(k); run(0.03); midi(0x90, 60, 100); const p = run(0.35); midi(0x80, 60, 0); run(0.1); if (p < 0.002) mute.push(k); if (!(p <= 1.0)) loud.push(k); }
+for (let k = 0; k < N; k++) { e.m_load(k); run(0.03); midi(0x90, 60, 100); let p = run(0.35); if (p < 0.002) p = run(0.65); midi(0x80, 60, 0); run(0.1); if (p < 0.002) mute.push(k);   /* (a slow attack: M13122, a CZ-1, 0.0018 then 0.05) */ if (!(p <= 1.0)) loud.push(k); }
 const quiet = (W) => { files.clear(); for (const [k, v] of img) files.set(k, Buffer.from(v)); boot(W); return mute.filter((k) => { e.m_load(k); run(0.03); midi(0x90, 60, 100); const p = run(0.35); midi(0x80, 60, 0); run(0.1); return p >= 0.002; }); };
 const was = quiet(oldW), nm = (k) => `${k + 1}:${a.U[k].split(' | ')[0].split(' ').slice(3).join(' ')}`;
-ok(!was.length, `${N} USER sounds played: ${mute.length} silent in 0.35 s, ${was.length} of them heard in the old one [${was.slice(0, 12).map(nm)}]`); ok(!loud.length, `none past full scale [${loud.slice(0, 5)}]`);
+ok(!was.length, `${N} USER sounds played: ${mute.length} silent in 1 s, ${was.length} of them heard in the old one [${was.slice(0, 12).map(nm)}]`); ok(!loud.length, `none past full scale [${loud.slice(0, 5)}]`);
 // the new one writes, starts again
 files.clear(); for (const [k, v] of img) files.set(k, Buffer.from(v)); boot(newW); btn(16); e.m_load(10); run(0.2); ok(e.m_store(11) === 0, 'the new one: a USER sound stored'); e.m_open_bank(3); run(1); e.m_save(77); run(8); boot(newW); const c = tell();
 const du = c.U.map((l, i) => raw(l) !== raw(a.U[i]) ? i : -1).filter((i) => i >= 0), db = c.B.map((l, i) => l !== a.B[i] ? i : -1).filter((i) => i >= 0);

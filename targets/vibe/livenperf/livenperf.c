@@ -338,6 +338,7 @@ static void v_sx_flush(void)
 /* (2.6, UX) a controller's TEXT 2, the screen's name, on ENV's and LFO's pages (2.7: a synth's panel): the title drawn here (vp_title: "ENV TO", J-CZ1's
  * "ENV DCW"), not the core's PAGES name; the frame's length in q, 0: not one of them */
 static const char *vp_title(const page_t *pg);
+static const char *vp_rtitle(uint32_t row);
 static int vp_prow(const page_t *pg);
 static uint32_t v_sx_title(uint8_t *q, const uint8_t *f, uint32_t n)
 {
@@ -347,7 +348,7 @@ static uint32_t v_sx_title(uint8_t *q, const uint8_t *f, uint32_t n)
     if (!l || n != l + 7u || memcmp(f, H, sizeof H) || memcmp(f + 6, pg->title, l))
         return 0;
     memcpy(q, H, sizeof H);
-    str_cpy((char *)q + 6, vp_title(pg), 21);
+    str_cpy((char *)q + 6, vp_prow(pg) >= 0 && !is_drum(TSEL) ? vp_rtitle((uint32_t)vp_prow(pg)) : vp_title(pg), 21);
     l = str_len((char *)q + 6);
     q[6u + l] = 0xF7u;
     return l + 7u;

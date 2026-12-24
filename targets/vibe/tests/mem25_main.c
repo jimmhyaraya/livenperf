@@ -167,3 +167,7 @@ MX(m_save) uint32_t m_save(uint32_t lv) { trk[TRK_DRUM].p[P_LEVEL] = (int16_t)lv
 MX(m_busy) uint32_t m_busy(void) { return lnp_flash_rc() | (uint32_t)flash_ok << 8; }
 /* (panel27.mjs) track t's level */
 MX(m_level) uint32_t m_level(uint32_t t) { return (uint32_t)trk[t % NTRK].p[P_LEVEL]; }
+/* (pro27.mjs) value i of the track heard; the values a USER record gives are m_uval's */
+MX(m_val) int32_t m_val(uint32_t i) { return i < P_NALL ? TSEL->p[i] : 0; }
+MX(m_nval) uint32_t m_nval(void) { return P_NALL; }
+MX(m_uval) int32_t m_uval(uint32_t k, uint32_t i) { static int16_t v[256]; if (!i) up_cvalues(up_crec(k), v); return v[i]; }

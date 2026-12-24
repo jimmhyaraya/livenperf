@@ -74,6 +74,24 @@ static const char *vp_ptitle(uint32_t row)
     }
     return o[0] ? o : "EDIT";
 }
+/* a panel's row on a controller's screen, 16 letters: its own sections, those that fit ("OSC B", "ENV-1 LFO") */
+static const char *vp_rtitle(uint32_t row)
+{
+    static char o[20];
+    const char *s, *was = 0;
+    uint32_t c, n;
+    o[0] = 0;
+    for (c = 0; c < 4u; c++) {
+        if (!lnp_panel_name(row * 4u + c, &s) || !s || !s[0] || (was && str_eq(s, was)))
+            continue;
+        was = s, n = str_len(o);
+        if (n && n + 1u + str_len(s) > 16u)
+            break;
+        str_cpy(o + n, n ? " " : "", 2);
+        str_cpy(o + str_len(o), s, 17);
+    }
+    return o[0] ? o : "EDIT";
+}
 static const char *vp_title(const page_t *pg)
 {
     const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
