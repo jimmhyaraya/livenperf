@@ -293,6 +293,28 @@ int main(void)
          CHECK(plv() == l0, "Show left, a fader and the knob: %d, was %d", plv(), l0));
 #endif
 
+#if LNP_VOL_SMALL
+    /* 8 (QA S27-01). the engine's line with a layer's name, the count, the volume at 100 and OCT: all of it inside the
+     * screen: nothing amber at the edge, and what is amber there is both the volume and OCT (more than either alone) */
+    { uint32_t ly;
+      for (ly = 0; ly < 2u; ly++)
+          FORK(uint32_t a = lnp_place_of(0), b = lnp_place_of(1), v0, v1, o1;
+               if (ly) layer_on(a, b);
+               show();
+               knob_now(EN_SELECT, 127);
+               rest();
+               v0 = count(0, 240, 103, 119, C_AMB);
+               song.octave = 1; ui.force = 1; frames(3);
+               v1 = count(0, 240, 103, 119, C_AMB);
+               CHECK(plv() == 127 && v0 > 15u, "%s: the volume at 100 on the engine's line (%u px)", ly ? "a layer" : "no layer", v0);
+               CHECK(v1 > v0 + 15u || v1 > 60u, "%s: OCT beside it (%u px, %u the volume alone)", ly ? "a layer" : "no layer", v1, v0);
+               CHECK(!count(237, 240, 103, 119, C_AMB), "%s: nothing at the screen's edge", ly ? "a layer" : "no layer");
+               knob_now(EN_SELECT, -127); rest();
+               o1 = count(0, 240, 103, 119, C_AMB);
+               CHECK(o1 > 30u && !count(237, 240, 103, 119, C_AMB), "%s: the volume at 0 and OCT: inside too (%u px)", ly ? "a layer" : "no layer", o1));
+    }
+#endif
+
     if (fails)
         printf("lnp_showvol %s: FAIL (%d cases)\n", BOARD_SMK37 ? "smk" : "fm1", fails);
     else

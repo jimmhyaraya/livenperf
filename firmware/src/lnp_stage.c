@@ -450,40 +450,61 @@ UI_SMALL static int lnp_vol_small(uint32_t dr, char *b)  /* "VOL 62" while it is
  * (y: the capitals') */
 UI_SMALL static void lnp_stage_engl(uint32_t sel, uint32_t n, const char *eng, uint32_t lay, int32_t y, int st)
 {
-    char b[24], e2[10];
-    int32_t x = 6, w;
-    uint16_t rc = C_DIM;
+    char b[24], e2[10], cb[8], vb[8], ob[8];
+    int32_t x = 6, w, fit, vx = 0;
+    uint16_t rc = C_DIM, lc = C_DIM;
     y -= 2;
-    if (st || lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (something waits for the bar: the engine left out,
-                                                          * the room for what waits) */
-        x = 6 - 16;
-    } else if (lay != LNP_NONE && lay < LNP_SNDS) {             /* (2.0: the layer, in its purple) */
-        lnp_lbl_n = 12;
-        str_cpy(b, "+ LAYER ", sizeof b);
-        w = (int32_t)lnp_place_info(lay, b + 8, e2);
-        lnp_lbl_n = 8;
-        if (w)
-            x = cv_text(x, y, &FONT_S, b, RGB(190, 120, 255));
-    }
-    if (x == 6) {
-        str_cpy(b, eng, 10);
-        x = cv_text(x, y, &FONT_S, b, C_DIM);
-    }
-    if (lnp_show && !st) {                                      /* (13: "WHEEL  3/12", the counter left the header) */
-        fmt_int(b, (int32_t)sel + 1);
-        str_cpy(b + str_len(b), "/", 2);
-        fmt_int(b + str_len(b), (int32_t)n);
-        x = cv_text(x + 16, y, &FONT_S, b, C_DIM);
-    }
+    /* (QA S27-01) the line's left side, in forms each shorter until it fits the screen: as it was; the volume its number
+     * alone; a layer "+ NAME" without the word; OCT its number alone. Measured, then drawn */
+    for (fit = 0;; fit++) {
+        b[0] = cb[0] = vb[0] = ob[0] = 0;
+        if (st || lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (something waits for the bar: the engine left
+                                                          * out, the room for what waits) */
+            x = 6 - 16;
+        } else {
+            x = 6;
+            if (lay != LNP_NONE && lay < LNP_SNDS) {            /* (2.0: the layer, in its purple) */
+                lnp_lbl_n = 12;
+                str_cpy(b, fit >= 2 ? "+ " : "+ LAYER ", sizeof b);
+                w = (int32_t)lnp_place_info(lay, b + str_len(b), e2);
+                lnp_lbl_n = 8;
+                lc = RGB(190, 120, 255);
+                if (!w)
+                    b[0] = 0;
+            }
+            if (!b[0])
+                str_cpy(b, eng, 10), lc = C_DIM;
+            x += (int32_t)text_w(&FONT_S, b);
+        }
+        if (lnp_show && !st) {                                  /* (13: "WHEEL  3/12", the counter left the header) */
+            fmt_int(cb, (int32_t)sel + 1);
+            str_cpy(cb + str_len(cb), "/", 2);
+            fmt_int(cb + str_len(cb), (int32_t)n);
+            x += 16 + (int32_t)text_w(&FONT_S, cb);
+        }
 #if LNP_VOL_SMALL
-    if (!st && lnp_vol_small(0, b))                      /* (2.7: Show's preset volume turned, amber, from x 82) */
-        x = cv_text(x + 8 > 82 ? x + 8 : 82, y, &FONT_S, b, C_AMB);
+        if (!st && lnp_vol_small(0, vb)) {               /* (2.7: Show's preset volume turned, amber, from x 82) */
+            if (fit >= 1)
+                str_cpy(vb, vb + 4, 4);
+            vx = x + 8 > 82 ? x + 8 : 82;
+            x = vx + (int32_t)text_w(&FONT_S, vb);
+        }
 #endif
-    if (song.octave) {                                   /* (the keys' octave, when moved: was on the beat's line) */
-        str_cpy(b, song.octave > 0 ? "OCT +" : "OCT -", sizeof b);
-        fmt_int(b + 5, song.octave > 0 ? song.octave : -song.octave);
-        x = cv_text(x + 16, y, &FONT_S, b, C_AMB);
+        if (song.octave) {                               /* (the keys' octave, when moved: was on the beat's line) */
+            str_cpy(ob, fit >= 3 ? song.octave > 0 ? "+" : "-" : song.octave > 0 ? "OCT +" : "OCT -", sizeof ob);
+            fmt_int(ob + str_len(ob), song.octave > 0 ? song.octave : -song.octave);
+            x += (fit >= 3 ? 8 : 16) + (int32_t)text_w(&FONT_S, ob);
+        }
+        if (x <= 236 || fit >= 3)
+            break;
     }
+    x = b[0] ? cv_text(6, y, &FONT_S, b, lc) : 6 - 16;
+    if (cb[0])
+        x = cv_text(x + 16, y, &FONT_S, cb, C_DIM);
+    if (vb[0])
+        x = cv_text(vx, y, &FONT_S, vb, C_AMB);
+    if (ob[0])
+        x = cv_text(x + (fit >= 3 ? 8 : 16), y, &FONT_S, ob, C_AMB);
     b[0] = 0;
     if (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (v0.3) what waits for the bar, blinking */
         int e = lnp_end_s != LNP_S_NONE;
