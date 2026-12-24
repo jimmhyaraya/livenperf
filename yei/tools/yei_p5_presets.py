@@ -76,6 +76,12 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
     P2 = {"Elec Piano": 0.9, "Noise Sweep": 4.3, "Slow Sync": 4.3, "Muted Clav": 4.7, "Flutes": 2.1, "Echo Repeat": 2.0}
     if n in P2:
         r["CUTOFF"] = P2[n]
+    # (0.7.7) a second round by ear (Jim's answers): the rev. 2's electric piano shows no sweep of the filter, and its
+    # noise sweep reaches higher (the sheet: FILTER ENV AMT 3.0; CUTOFF 3.0 and POLY-MOD OSC B 6.8)
+    if n == "Elec Piano":
+        r["F ENV AMT"], r["CUTOFF"] = 0.0, 3.4
+    if n == "Noise Sweep":
+        r["CUTOFF"], r["PM OSC B"] = 5.8, 10.0
     bw = [k for k, w in enumerate(("B SAW", "B TRI", "B PLS")) if r[w]]
     aw = r["A SAW"] or r["A PLS"]
     low = r["LO FREQ"] or not r["B KBD"] or tn[1] < 0
