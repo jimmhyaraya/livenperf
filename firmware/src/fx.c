@@ -1262,7 +1262,7 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
 
 /* ---- LIVEnPERF: a part's VOICES over the two cores. The units above give core 1 whole parts and the drums; with one
  * sound and the drums this core has every voice and all the buses, and core 1 the drums alone. Here the first part this
- * core renders, when its engine allows it (the J-106: eng_dco.c dco_vs_ok), is rendered in two halves (mix_part_run_x):
+ * core renders, when its engine allows it (engine_t.vs_render, core.h), is rendered in two halves (mix_part_run_x):
  *   before the hand-off  its block up to the voices: each voice's envelope and modulation, this core's voices rendered
  *                        into b0, the others' vmod_t kept in m[]
  *   core 1's job         after its units: the kept voices into b1 (vs_run)
@@ -1277,6 +1277,7 @@ static void mix_drums(uint32_t n, mixacc_t *mx)
 #endif
 static struct {
     track_t *t;                                         /* the part, 0: none this block */
+    const engine_t *e;                                  /* its engine */
     uint8_t take, nq, keep, kept;                       /* its first half is running; voices kept for core 1; this core's */
     uint8_t vi[NVOICE];
     vmod_t m[NVOICE];
@@ -1288,7 +1289,7 @@ static int lnp_vs_take(track_t *t, voice_t *v, const vmod_t *m)
 {
     if (!vsp.take || t != vsp.t)
         return 0;
-    if (vsp.kept < vsp.keep || !dco_vs_ok(t, v)) {
+    if (vsp.kept < vsp.keep || (vsp.e->vs_ok && !vsp.e->vs_ok(t, v))) {
         vsp.kept++;
         return 0;
     }
@@ -1302,10 +1303,10 @@ static void vs_run(uint32_t n)                          /* the kept voices into 
     for (i = 0; i < n; i++)
         vsp.b1[i] = 0;
     for (i = 0; i < vsp.nq; i++)
-        dco_render_x(vsp.t, &vsp.t->v[vsp.vi[i]], vsp.b1, n, &vsp.m[i], 1);
+        vsp.e->vs_render(vsp.t, &vsp.t->v[vsp.vi[i]], vsp.b1, n, &vsp.m[i]);
 }
 /* the part whose voices are shared this block and how many this core keeps: the first part of this core (c1: core 1's
- * units), a J-106 with nothing fading (an engine or a preset going out renders with its old values: mix_part), a whole
+ * units), of an engine with vs_render, with nothing fading (an engine or a preset going out renders with its old values: mix_part), a whole
  * block. 0: none */
 static track_t *vs_pick(uint32_t c1, uint32_t n)
 {
@@ -1318,7 +1319,7 @@ static track_t *vs_pick(uint32_t c1, uint32_t n)
     if (k >= NPART)
         return 0;
     t = &trk[k];
-    if (ENGINES[t->engine] != &ENG_DCO || XF_OLD(t) || t->xf_on || t->pold)
+    if (!ENGINES[t->engine]->vs_render || XF_OLD(t) || t->xf_on || t->pold)
         return 0;
     for (i = 0; i < NVOICE; i++)
         nv += t->v[i].active != 0;
@@ -1326,6 +1327,7 @@ static track_t *vs_pick(uint32_t c1, uint32_t n)
     if (!give)
         return 0;
     vsp.keep = (uint8_t)(nv - give);
+    vsp.e = ENGINES[t->engine];
     return t;
 }
 

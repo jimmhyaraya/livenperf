@@ -154,6 +154,7 @@ static int dco_vs_ok(const track_t *t, const voice_t *v)
 {
     return !((dco_of(t)->re >> ((uint32_t)(v - t->v) % NVOICE)) & 1u);
 }
+static void dco_render_vs(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m) { dco_render_x(t, v, out, n, m, 1); }
 
 /* the part's voices: the chorus, its two lines averaged into the part's block (mono until its PAN), their half difference into its side
  * channel (eng_bbd.c bbd_side) */
@@ -327,4 +328,5 @@ static const engine_t ENG_DCO = {
     DCO_PRESETS, sizeof(DCO_PRESETS) / sizeof(DCO_PRESETS[0]), 1, dco_note_on, dco_render,
     0x4E1F, {P_E5, P_E6, P_E7, P_REL}, JUNO_POLY, dco_amp, 0, dco_block, 0, 0, dco_spread, dco_post,
     .xedit = DCO_X, .xn = DCO_NX, .xpre = DCO_XPRE[0], .fenv = dco_fenv, .from25 = dco_from25, .xtitle = {"MORE", 0, 0}, .cdesc = dco_cdesc,
+    .vs_render = dco_render_vs, .vs_ok = dco_vs_ok,   /* (LIVEnPERF: fx.c vsp) */
 };
