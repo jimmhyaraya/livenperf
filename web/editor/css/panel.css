@@ -34,7 +34,7 @@
 .panel .prow { display: flex; justify-content: space-evenly; align-items: flex-start; gap: 4px 0; flex-wrap: wrap; }
 .panel .prow + .prow { margin-top: 10px; }
 .prcap { flex: 0 0 100%; text-align: center; font: 10px/1.2 system-ui, sans-serif; letter-spacing: .1em; color: #b9b4a8; }
-.panel .vc.pcell { background: none; border: 0; padding: 0; width: 66px; min-width: 0; min-height: 0; flex: 0 1 66px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; position: relative; }
+.panel .vc.pcell { background: none; border: 0; padding: 0; width: 66px; min-width: 0; min-height: 0; flex: 0 1 66px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; position: relative; } .panel .pcell > * { pointer-events: none; }
 .panel .pcell .vclab, .pcap, .psw span { font: 10.5px/1.2 system-ui, sans-serif; letter-spacing: .02em; color: var(--ink); text-align: center; text-transform: none; white-space: normal; }
 .panel .pcell .vclab { height: 13px; white-space: nowrap; overflow: visible; }
 .panel .pcell .vcval { font: 13px/1.2 LNP, monospace; color: #ffb54a; text-align: center; margin: 0; white-space: nowrap; }
