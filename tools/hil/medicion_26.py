@@ -38,7 +38,7 @@ def nucleo1(s):
 class Medidor:
     def __init__(self, t, canal, salida):
         self.t, self.q, self.filas, self.salida = t, Equipo(t, canal, 8), [], salida
-        self.obj40, self.filtrado = None, False
+        self.obj40, self.filtrado, self.ajustes = None, False, None
         self.tabla = {e: [n.strip().upper() for n in ns] for e, ns in self.q.motores() if ns}
 
     def busca(self, nombre, motor):
@@ -200,6 +200,50 @@ class Medidor:
         print("segundo nucleo, %s: " % cuando + "  ".join("%s %s" % (k, s.get(k, "?")) for k in (
             "c1_state", "c1_gave_up", "c1_timeouts", "c1_busy_q8", "c1_wait_q8", "stack_c1", "crashes")), flush=True)
 
+    def segundo(self, on):
+        """2ND CORE en ON u OFF: el bit 26 de la palabra de luces de los ajustes (panel.c lights_word), que LIVEnPERF no deja
+        cambiar en pantalla. Rige desde el bloque siguiente, sin reiniciar: en OFF el segundo nucleo queda en marcha y quieto"""
+        d = bytearray(self.ajustes)
+        i = len(d) - (20 if self.smk else 4)              # (project.c persist_t: en la SMK-37 van despues las ruedas, 16 bytes)
+        d[i + 3] = d[i + 3] & ~4 | (0 if on else 4)
+        rc = self.t.bk_write(1, bytes(d))
+        self.t.wait(2500)
+        if rc:
+            raise TargetError("2ND CORE: rc %d" % rc)
+
+    def objeto(self, i):
+        return self.t.bk_read([x for x in self.t.bk_list()[1] if x["id"] == i][0])
+
+    def nucleos(self, veces):
+        """la bateria sola y el J-106 con el banco, con el segundo nucleo en ON y en OFF, alternados: si dos versiones solo
+        se separan en ON, los dos nucleos se estorban; si se separan igual en OFF, es donde quedo el codigo"""
+        self.smk = "SMK" in self.t.info()["text"]
+        a = self.objeto(1)
+        if len(a) != (104 if self.smk else 88):
+            raise TargetError("ajustes de %d bytes: no son los de esta version" % len(a))
+        self.ajustes = a
+        for i in range(veces):
+            for on in (True, False) if i % 2 == 0 else (False, True):
+                g = "2 nucleos" if on else "1 nucleo"
+                self.segundo(on)
+                self.play(True)
+                self.q.carga(*self.busca("INIT", 14))
+                self.t.wait(2500)
+                for j in range(4):
+                    self.toca(g, "bateria sola", 1, "-", n=0)
+                for son in ["INIT", "DCO PAD"] + self.j106():
+                    for n in (6, 4, 2):
+                        self.q.carga(*self.busca(son, 14))
+                        self.t.wait(700)
+                        self.toca(g, "%d notas, bateria" % n, 1, son, n=n)
+                self.play(False)
+        for c in dict.fromkeys(f["caso"] for f in self.filas):
+            for g in ("2 nucleos", "1 nucleo"):
+                v = [f for f in self.filas if f["caso"] == c and f["grupo"] == g]
+                print("%-17s %-9s " % (c, g) + "  ".join("%s %.1f" % (k, sum(f[k] for f in v) / len(v)) for k in (
+                    "pico", "media", "c1_busy", "c1_wait")) + "  shed %d  late %d" % (
+                    sum(f["shed"] for f in v), sum(f["late"] for f in v)))
+
     def estado(self):
         """la parte elegida, el motor y el sonido de cada pista y todos los valores de la bateria: lo que PLAY hara sonar"""
         b, d = self.q.pide(TRACK), self.q.pide(TRACK_DUMP, bytes([BATERIA]))
@@ -323,6 +367,10 @@ class Medidor:
             self.t.wait(1500)
             it = [x for x in self.t.bk_list()[1] if x["id"] == 40][0]
             print("objeto 40 repuesto: rc %d, igual al de antes: %s" % (rc, self.t.bk_read(it) == self.obj40))
+        if self.ajustes:
+            rc = self.t.bk_write(1, self.ajustes)
+            self.t.wait(2500)
+            print("ajustes repuestos: rc %d, iguales a los de antes: %s" % (rc, self.objeto(1) == self.ajustes))
         s = self.t.stats() or {}
         print("\nfinal: voces %s, playing %s, reinicios %s" % (s.get("voices"), s.get("playing"), s.get("crashes")))
         self.t.close()
@@ -345,6 +393,7 @@ def main():
     a.add_argument("--pantallas", action="store_true", help="la carga con STAGE y con EDIT a la vista, unos 5 minutos con --veces 2")
     a.add_argument("--ataque", action="store_true", help="el pico del ataque contra el del sostenido, unos 3 minutos con --veces 6")
     a.add_argument("--curva", action="store_true", help="de 1 a 8 notas sin bateria, unos 2 minutos con --veces 3")
+    a.add_argument("--nucleos", action="store_true", help="con el segundo nucleo en ON y en OFF, unos 5 minutos con --veces 2")
     a.add_argument("--motores", metavar="13,27", help="todos los sonidos de esos motores, con bateria, en 6 y 4 notas")
     a.add_argument("--salida", default="medicion-26")
     o = a.parse_args()
@@ -359,7 +408,7 @@ def main():
     m.estado()
     m.nucleo("al partir")
     try:
-        m.curva(o.veces) if o.curva else m.ataque(o.veces) if o.ataque else m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
+        m.curva(o.veces) if o.curva else m.nucleos(o.veces) if o.nucleos else m.ataque(o.veces) if o.ataque else m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
     finally:
         try:
             m.nucleo("al terminar")
