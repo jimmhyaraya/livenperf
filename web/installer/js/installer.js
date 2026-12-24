@@ -24,7 +24,7 @@ const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_(9\d\d|567\d{3}|568\d{3})$/i;   //
 
 const T = {
   en: {
-    other: "Español", title: "Install LIVEnPERF", rename26: "Important for version 2.6. Until 2.7, do not change the name or the TYPE (USER > NAME) of USER sounds made with a J engine (J-MINI, J-PRO, J-106, J-CZ1, J-C80, J-DX7, J-8 or J-OBX): the sound is changed permanently, even though the screen says NAME SAVED. It is recommended to make a full backup with the web editor. A sound already renamed can be recovered from a backup made before.", lead: "Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite, from this page. The package is checked byte by byte before anything is sent.",
+    other: "Español", title: "Install LIVEnPERF", rename26: "Version 2.6.1 fixes a fault of 2.6: changing the name or the TYPE of a USER sound made with a J engine changed the sound permanently. A sound already renamed is not repaired; it can be recovered from a backup made before.", lead: "Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite, from this page. The package is checked byte by byte before anything is sent.",
     beforeT: "Before you start",
     b1: "Use Chrome or Edge on a computer, or Chrome on Android.",
     b2: "Connect the unit with a USB data cable straight to the computer: no hub, no adapter chain.",
@@ -43,7 +43,6 @@ const T = {
     fm1NormalNote: "FM-1: this is the normal 1.0 build, not a -test one (the -test does not fit on the FM-1 yet). It has no battery log.",
     v14Note: "1.4 stores songs and USER sounds in a new format: they are converted the first time the unit starts. Going back to 1.3 or earlier afterwards leaves the songs and USER sounds empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     usr3Note: "FM-1 from 0.8: user sample slot USR3 is now 76 KB (its last 4 KB keep the pattern bank). A USR3 sample longer than about 7 seconds stops playing after the update: back it up with the editor first and send it again shorter.",
-    rename27: "Fixed in 2.7: changing the name or the TYPE (USER > NAME) of a USER sound made with a J engine no longer changes the sound. In 2.6 it did, permanently. 2.7 does not repair the sounds already changed: they can only be recovered from a backup made before.",
     v27Note: "2.7 edits each J engine on its own panel. Your banks and USER presets stay. CHIP and OPS4 are retired: a preset made with either one plays a near preset of another engine, and the web editor converts your USER ones (Presets tab). In SHOW, PRESETS sets the preset's volume and ALGORITHM the drums' (on the SMK-37, K3 and K4). Going back to 2.6: J-PRO USER presets saved in 2.7 show as empty and return when you install 2.7 again, unless something is saved over them.",
     v26Note: "2.6 renews the sound engines: seven are replaced by new ones (LADDER by J-MINI, DCO by J-106, FM6 by J-DX7, WHEEL by J-B3 and J-FISA...) and two are added, J-8 and J-OBX. Your banks and USER presets stay, and are converted as they play: many of them will sound different, so listen to yours before a show. Going back to 2.5.1 or earlier: USER presets saved in 2.6 with J-MINI, J-PRO, J-106, J-C80, J-DX7, J-CZ1, J-8 or J-OBX show as empty, and return when you install 2.6 again. Those of J-B3 and J-FISA stay, as WHEEL. Do not save on 2.5.1 after using 2.6: a USER preset saved over a hidden one replaces it, a bank with factory presets of J-8, J-OBX or J-FISA loses them if you save it there, and sending any bank from the editor can erase them from your other banks too. Save a full backup with the editor first. Going back to 2.4 or earlier also erases the user drum kits. Coming from 2.3 or earlier: TUNE and DECAY now belong to each bank, and tunings made per kit are not carried over.",
     v25Note: "2.5 adds your own drum kits and room for one more language. Going back to 2.4 or earlier erases the user kits and the drum tuning of the banks that use them: save a full backup with the editor first. Coming from 2.3 or earlier: TUNE and DECAY now belong to each bank, and tunings made per kit are not carried over. If your keyboard has a language you loaded with 2.5, send it again from the editor (Device tab): until then a few new texts show in English.",
@@ -120,7 +119,7 @@ const T = {
     credits: "Based on SLOOP by isod89 and Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, no warranty. M-VAVE, FM-1 and SMK-37 are trademarks of their owners.",
   },
   es: {
-    other: "English", title: "Instalar LIVEnPERF", rename26: "Importante para la versión 2.6. Hasta la 2.7, no cambies el nombre ni el TYPE (USER > NAME) de los sonidos USER hechos con un motor J (J-MINI, J-PRO, J-106, J-CZ1, J-C80, J-DX7, J-8 o J-OBX): el sonido cambia de forma permanente, aunque la pantalla diga NAME SAVED. Se recomienda hacer un respaldo completo con el editor web. Un sonido ya renombrado se puede recuperar desde un respaldo anterior.", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
+    other: "English", title: "Instalar LIVEnPERF", rename26: "La versión 2.6.1 corrige una falla de la 2.6: cambiar el nombre o el TYPE de un sonido USER hecho con un motor J cambiaba el sonido de forma permanente. Un sonido ya renombrado no se repara; se puede recuperar desde un respaldo anterior.", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
     beforeT: "Antes de empezar",
     b1: "Usa Chrome o Edge en un computador, o Chrome en Android.",
     b2: "Conecta el equipo con un cable USB de datos directo al computador: sin hub ni cadenas de adaptadores.",
@@ -139,7 +138,6 @@ const T = {
     fm1NormalNote: "FM-1: esta es la versión 1.0 normal, no una -test (la -test aún no cabe en el FM-1). No lleva registro de batería.",
     v14Note: "La 1.4 guarda las canciones y los sonidos USER en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.3 o anterior deja las canciones y los sonidos USER vacíos. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     usr3Note: "FM-1 desde la 0.8: el espacio de sample USR3 ahora es de 76 KB (sus últimos 4 KB guardan el banco de patrones). Un sample en USR3 de más de unos 7 segundos deja de sonar tras actualizar: respáldalo antes con el editor y vuelve a enviarlo más corto.",
-    rename27: "Corregido en la 2.7: cambiar el nombre o el TYPE (USER > NAME) de un sonido USER hecho con un motor J ya no cambia el sonido. En la 2.6 lo cambiaba de forma permanente. La 2.7 no repara los sonidos ya cambiados: solo se recuperan desde un respaldo hecho antes.",
     v27Note: "La 2.7 edita cada motor J en su propio panel. Tus bancos y presets USER se conservan. CHIP y OPS4 se retiran: un preset hecho con uno de ellos toca uno cercano de otro motor, y el editor web convierte los tuyos de USER (pestaña Presets). En SHOW, PRESETS ajusta el volumen del preset y ALGORITHM el de la batería (en el SMK-37, K3 y K4). Si vuelves a la 2.6: los presets USER del J-PRO guardados en la 2.7 se ven vacíos y vuelven al instalar la 2.7 otra vez, salvo que guardes algo encima.",
     v26Note: "La 2.6 renueva los motores de sonido: siete se reemplazan por otros nuevos (LADDER por J-MINI, DCO por J-106, FM6 por J-DX7, WHEEL por J-B3 y J-FISA...) y se agregan dos, J-8 y J-OBX. Tus bancos y presets USER se conservan y se convierten al tocarlos: muchos van a sonar distinto, así que escucha los tuyos antes de un show. Si vuelves a la 2.5.1 o anterior: los presets USER guardados en la 2.6 con J-MINI, J-PRO, J-106, J-C80, J-DX7, J-CZ1, J-8 o J-OBX se ven vacíos, y vuelven al instalar la 2.6 otra vez. Los de J-B3 y J-FISA se mantienen, como WHEEL. No guardes en la 2.5.1 después de usar la 2.6: un preset USER guardado sobre uno oculto lo reemplaza, un banco con presets de fábrica de J-8, J-OBX o J-FISA los pierde si lo guardas ahí, y enviar cualquier banco desde el editor puede borrarlos también de tus otros bancos. Guarda antes un respaldo completo con el editor. Volver a la 2.4 o anterior borra además los kits de batería de usuario. Si vienes de la 2.3 o anterior: TUNE y DECAY ahora son de cada banco, y las afinaciones hechas por kit no se conservan.",
     v25Note: "La 2.5 agrega kits de batería propios y espacio para un idioma más. Volver a la 2.4 o anterior borra los kits de usuario y la afinación de batería de los bancos que los usan: guarda antes un respaldo completo con el editor. Si vienes de la 2.3 o anterior: TUNE y DECAY ahora son de cada banco, y las afinaciones hechas por kit no se conservan. Si tu teclado tiene un idioma cargado con la 2.5, envíalo de nuevo desde el editor (pestaña Equipo): hasta entonces algunos textos nuevos salen en inglés.",
@@ -230,7 +228,6 @@ let exIndex = null, exWant = null, lastEx = null;   // the example sets (index.j
 function render() {
   document.documentElement.lang = lang;
   $("lang").textContent = t("other");
-  const n26 = $("note26"), pv = manifest && /^(\d+)\.(\d+)/.exec(manifest.version), fixed = !!pv && +pv[1] * 100 + +pv[2] >= 207; if (n26) { n26.dataset.t = fixed ? "rename27" : "rename26"; n26.className = fixed ? "msg" : "msg warn"; }   // (2.6's USER > NAME: from the 2.7 package on, that it is fixed)
   for (const el of document.querySelectorAll("[data-t]")) el.textContent = t(el.dataset.t);
   if (manifest) $("ver").textContent = "v" + manifest.version;
   $("betaBox").hidden = !(manifest && manifest.beta);
@@ -363,9 +360,12 @@ function check() {
   const fd = dev && famOf(dev.text), fp = m && famOf(m.product);
   const switched = why === null && m && m.enabled && k === "ours" && fd && fp && fd !== fp;   // (the other edition: not an older or newer version)
   const older = why === null && m && m.enabled && k === "ours" && m.product && !switched && verNum(dev.text) > verNum(m.product) && verNum(m.product) >= 0;
-  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || m.note || older || switched));
   const from = k === "ours" && fd === "567" ? verNum(dev.text) : -1;
-  const note = m && m.note && !switched ? t(m.note) + (m.note === "v27Note" && from < 260 ? "\n\n" + t("v26Note") : "") : "";   // (a version's note is for who updates: "your presets stay" is not so from the other edition)
+  // the version's note tells what changes from an earlier X.Y: not to a unit that already has it (QA I261-2: 2.6 to 2.6.1),
+  // nor to the other edition ("your presets stay" is not so from there)
+  const had = k === "ours" && fd && fd === fp && Math.floor(verNum(dev.text) / 10) === Math.floor(verNum(m.product) / 10);
+  const note = m && m.note && !had && !switched ? t(m.note) + (m.note === "v27Note" && from < 260 ? "\n\n" + t("v26Note") : "") : "";
+  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || note || older || switched));
   $("warnLink").hidden = !m || !m.warn;
   $("famBox").hidden = !switched;
   if (!wb.hidden && !m.warn) {                 // a note for this version only (packages.json "note": a key of T)
@@ -374,7 +374,7 @@ function check() {
   } else if (!wb.hidden) {
     const must = m.warn === "xiao";            // "resume" (0.8): a cut install comes back by itself; the XIAO is the last resort
     $("ack").closest("label").hidden = !must;
-    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (note && "\n\n" + note);   // (1.4: the version's note too)
+    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (note ? "\n\n" + note : "");   // (1.4: the version's note too)
     $("warnLink").textContent = t("xiaoLink");
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");
