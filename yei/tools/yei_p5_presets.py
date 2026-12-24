@@ -57,6 +57,9 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
     if n in SKIP:
         continue
     r = {a: (b or 0) for a, b in zip(h, row)}
+    if n == "Muted Clav":       # (the one value not the sheet's drawing's, Jim's yes: its AMPLIFIER has DECAY 0 and
+        r["V D"] = 7.5          # SUSTAIN 0, a click, and its own text a sound that dies slowly; the rev. 2's falls
+                                # 10 dB in 0.8 s; JJ, by ear on the keyboard, set 7.7)
     bw = [k for k, w in enumerate(("B SAW", "B TRI", "B PLS")) if r[w]]
     aw = r["A SAW"] or r["A PLS"]
     low = r["LO FREQ"] or not r["B KBD"] or tn[1] < 0

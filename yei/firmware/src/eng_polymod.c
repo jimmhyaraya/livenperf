@@ -55,6 +55,17 @@
 /* (.. and B on A's pulse width 0.4 of what it was: at its most the original's pulse gets narrow and never closes: the
  * same note, 4 to 6 dB down at the end of the saw and no silence; ours was silent over half of it) */
 #define PRO_BPW(p) (PRO_WFULL(p) ? 57 : 142)
+/* (.. and LO FREQ's rate as the original's knob has it, a pitch like any other: 0.53 Hz at 0 and twice that every two marks
+ * of B's FREQUENCY knob (measured on the rev. 2: Sawtooth Arpeggiator, FREQUENCY 0, a saw every 1.9 s; Random
+ * Arpeggiator, 4, about 2 Hz; ours ran 0.25 Hz at 0 and 36 Hz at 4, a square law) */
+static inline uint32_t yei_pro_lo(int32_t t)
+{
+    static const uint16_t st[12] = { 32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386, 61858 };
+    t = t < 0 ? 0 : t > 43 ? 43 : t;                    /* (LO FREQ's value: 3.6 a mark of the knob; the knob: 6 semitones) */
+    t = (t * 5 + 1) / 3;
+    return (uint32_t)(((uint64_t)51617u * st[t % 12]) >> 15) << (t / 12);
+}
+#define PRO_LORATE(p, t) (PRO_WFULL(p) ? yei_pro_lo(t) : (uint32_t)((t) * (t) / 4 + 1) * 24348u)
 #define PRO_CUTN(p) ((p)[PM_LAW] == 3 && (p)[P_E6] == 127 && (p)[PRO_CUTP] >= 1 && (p)[PRO_CUTP] <= 40 ? (p)[PRO_CUTP] : 0)   /* (QA Y70-29: only over a CUTOFF at its top: a CC that brings it down drops the steps more) */
 #define PRO_CUTX(p) (PRO_CUTN(p) << 8)
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */

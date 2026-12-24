@@ -598,7 +598,12 @@ static void jr_turn(uint32_t j, int32_t s)
         else if (k->param < P_COUNT)
             jr_step(t, k->param, s, j, k->show);
         else if (k->param >= YEI_K_OWN && k->param < YEI_K_OWN + 16u && jr_pn() && jr_pn()->kturn)
-            jr_pn()->kturn(t, k->param, s);
+        {                                               /* (JJ: WHEEL-MOD's MIX took many turns: a panel's own knob over a
+                                                         * wide value turns as the others do, faster when turned fast) */
+            uint32_t q = jr_pn()->kparam ? jr_pn()->kparam(k->param) : P_COUNT;
+            const param_desc_t *d = q < P_COUNT ? param_desc_of(t->eng_req % NENGINES, q) : 0;
+            jr_pn()->kturn(t, k->param, d && d->max - d->min >= 64 ? jr_kaccel(j, s, d->max - d->min) : s);
+        }
         return;
     }
 }

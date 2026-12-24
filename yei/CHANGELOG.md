@@ -1,6 +1,9 @@
 # Changelog
 
 ## Next (in development)
+- J-PRO, the original's programs: LO FREQ's rate follows the knob as a pitch (0.5 Hz at 0, twice every two marks); oscillator B moves A's pulse width and the filter less; DECAY and RELEASE past 7.5 are shorter; Muted Clav has a DECAY (its sheet's drawing has none).
+- J-PRO: the MIX and B PULSE W knobs turn as fast as the others; PULSE W's ends read 0.0 and 10.0.
+- J-PRO engine: two or three of B's waves with POLY-MOD at its most no longer overflow.
 - Test builds are numbered (0.7.1-test, 0.7.2-test ..), in INFO and in the unit's name; the test page says which build the unit has and if the page's is the same one.
 - J-PRO: a sound saved before keeps its sound when CUTOFF is turned below its old top; a CC on CUTOFF drops the steps past the top.
 - Round knobs: a page with a name wider than its cell (MOD MIX, CUTOFF pages) redraws by cell too.

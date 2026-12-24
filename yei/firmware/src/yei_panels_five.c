@@ -311,7 +311,7 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
         return yf_tenths(v, (t->p[P_E1] & 3) == 3 ? (t->p[P_E2] * 1000 / 36 + 5) / 10 : yf_fq10(yf_fb(t)));
     case YF_KPWB:
         if (t->p[PM_LAW] == 3)                          /* (the original's pulse as measured: 12 % a mark, a square at 4.7) */
-            return yf_tenths(v, clamp((((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) + 72) * 125 + 96) / 192, 0, 100));
+            return yf_tenths(v, t->p[PRO_PWB] >= 127 ? 100 : t->p[PRO_PWB] == 1 ? 0 : clamp((((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) + 72) * 125 + 96) / 192, 0, 100));
         return yf_tenths(v, 50 + ((t->p[PRO_PWB] ? t->p[PRO_PWB] - 64 : 0) * 200 / 21 + (t->p[PRO_PWB] >= 64 ? 5 : -5)) / 10);
     case YF_KMIX:                                       /* (the original's dial: 5 LFO .. 0 .. 5 NOISE) */
         x = t->p[PRO_WMIX] > 100 ? 0 : t->p[PRO_WMIX];
@@ -326,7 +326,7 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
     case P_ED_FX:
         x = t->p[P_ED_FX];
         if (t->p[PM_LAW] == 3)
-            return yf_tenths(v, clamp(((x + 72) * 125 + 96) / 192, 0, 100));
+            return yf_tenths(v, x >= 63 ? 100 : x <= -64 ? 0 : clamp(((x + 72) * 125 + 96) / 192, 0, 100));   /* (JJ: the knob's ends read 10.0 and 0.0: past 8.8 the original's pulse is closed too) */
         return yf_tenths(v, 50 + (x * 200 / 21 + (x >= 0 ? 5 : -5)) / 10);
     case P_ED_FLT:
         x = t->p[P_ED_FLT];
