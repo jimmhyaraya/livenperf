@@ -55,6 +55,21 @@ create table if not exists obs.images (
   data bytea not null check (octet_length(data) between 1 and 1500000)
 );
 create index if not exists images_item on obs.images (item, id);
+-- voice: of the observation itself (note is null) or of a comment. text is what it says, written later or by hand
+create table if not exists obs.audios (
+  id int generated always as identity primary key,
+  cid uuid not null unique,
+  item int not null references obs.items (id) on delete cascade,
+  note int references obs.notes (id) on delete cascade,
+  author int not null references obs.people (id),
+  at timestamptz not null default now(),
+  mime text not null check (mime in ('audio/mp4', 'audio/webm', 'audio/ogg')),
+  secs int not null check (secs between 0 and 600),
+  data bytea not null check (octet_length(data) between 1 and 4000000),
+  text text not null default '' check (char_length(text) <= 6000)
+);
+create index if not exists audios_item on obs.audios (item, id);
+alter table obs.audios enable row level security;
 alter table obs.people enable row level security;
 alter table obs.items enable row level security;
 alter table obs.notes enable row level security;
@@ -74,7 +89,9 @@ create or replace function obs.item_json(i obs.items) returns jsonb language sql
     'updated_by', (select name from obs.people where id = i.updated_by),
     'notes', coalesce((select jsonb_agg(jsonb_build_object('id', n.id, 'author', p.name, 'at', n.at, 'kind', n.kind, 'body', n.body) order by n.id)
                        from obs.notes n join obs.people p on p.id = n.author where n.item = i.id), '[]'),
-    'images', coalesce((select jsonb_agg(g.id order by g.id) from obs.images g where g.item = i.id), '[]'))
+    'images', coalesce((select jsonb_agg(g.id order by g.id) from obs.images g where g.item = i.id), '[]'),
+    'audios', coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'note', u.note, 'secs', u.secs, 'text', u.text) order by u.id)
+                        from obs.audios u where u.item = i.id), '[]'))
 $$;
 
 -- everything the page shows, without the images themselves
@@ -168,11 +185,56 @@ begin
   return obs.item_json(i);
 end $$;
 
+-- as_note: the voice is a comment of its own, with body beside it; otherwise it belongs to the observation
+create or replace function public.obs_audio_add(k text, id int, cid uuid, mime text, secs int, b64 text, as_note boolean, body text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k); i obs.items; n int;
+begin
+  perform 1 from obs.items t where t.id = obs_audio_add.id and not t.deleted for update;
+  if not found then raise exception 'no existe' using errcode = 'P0002'; end if;
+  if not exists (select 1 from obs.audios u where u.cid = obs_audio_add.cid) then
+    if (select coalesce(sum(octet_length(u.data)), 0) from obs.audios u) > 200000000 then raise exception 'sin espacio' using errcode = '53100'; end if;
+    if as_note then
+      insert into obs.notes (item, author, body) values (obs_audio_add.id, me.id, coalesce(nullif(trim(left(obs_audio_add.body, 4000)), ''), 'Nota de voz')) returning notes.id into n;
+    end if;
+    insert into obs.audios (cid, item, note, author, mime, secs, data)
+      values (obs_audio_add.cid, obs_audio_add.id, n, me.id, obs_audio_add.mime, obs_audio_add.secs, decode(b64, 'base64'));
+    update obs.items t set rev = t.rev + 1, updated_at = now(), updated_by = me.id where t.id = obs_audio_add.id;
+  end if;
+  select * into i from obs.items t where t.id = obs_audio_add.id;
+  return obs.item_json(i);
+end $$;
+
+create or replace function public.obs_audio(k text, id int) returns jsonb language plpgsql stable security definer set search_path = '' as $$
+declare r jsonb;
+begin
+  perform obs.who(k);
+  select jsonb_build_object('mime', u.mime, 'b64', translate(encode(u.data, 'base64'), E'\n', '')) into r
+    from obs.audios u join obs.items i on i.id = u.item where u.id = obs_audio.id and not i.deleted;
+  return r;
+end $$;
+
+-- what the voice says. An empty text only fills in; was: the text the caller read, so that two corrections do not cross
+create or replace function public.obs_audio_text(k text, id int, was text, body text) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare me obs.people := obs.who(k); n int; i obs.items;
+begin
+  update obs.audios u set text = trim(obs_audio_text.body) where u.id = obs_audio_text.id and u.text = obs_audio_text.was returning u.item into n;
+  if n is null then
+    select t.* into i from obs.items t join obs.audios u on u.item = t.id where u.id = obs_audio_text.id;
+    if not found then raise exception 'no existe' using errcode = 'P0002'; end if;
+    return jsonb_build_object('conflict', true, 'item', obs.item_json(i));
+  end if;
+  update obs.items t set rev = t.rev + 1, updated_at = now(), updated_by = me.id where t.id = n returning * into i;
+  return jsonb_build_object('item', obs.item_json(i));
+end $$;
+
 revoke all on all functions in schema obs from public, anon, authenticated;
 revoke all on function public.obs_list(text), public.obs_add(text, uuid, jsonb), public.obs_edit(text, int, int, jsonb),
   public.obs_note(text, int, uuid, text), public.obs_image_add(text, int, uuid, text, text), public.obs_image(text, int),
-  public.obs_image_del(text, int) from public, authenticated;
+  public.obs_image_del(text, int), public.obs_audio_add(text, int, uuid, text, int, text, boolean, text), public.obs_audio(text, int),
+  public.obs_audio_text(text, int, text, text) from public, authenticated;
 grant execute on function public.obs_list(text), public.obs_add(text, uuid, jsonb), public.obs_edit(text, int, int, jsonb),
   public.obs_note(text, int, uuid, text), public.obs_image_add(text, int, uuid, text, text), public.obs_image(text, int),
-  public.obs_image_del(text, int) to anon;
+  public.obs_image_del(text, int), public.obs_audio_add(text, int, uuid, text, int, text, boolean, text), public.obs_audio(text, int),
+  public.obs_audio_text(text, int, text, text) to anon;
 notify pgrst, 'reload schema';
