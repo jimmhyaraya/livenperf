@@ -7,7 +7,7 @@
 // modulators, moved by MDEC and by the envelope (ENV > FLT, SHP); J-DX7 has an envelope of four rates and levels an operator.
 // Its limits: FDBK with a low INDEX (a DX7 operator feeds back what it puts out, and no more), and an LFO moving a closed INDEX.
 // Measured on the firmware (test/conv27.mjs), the Community's sounds one by one: the ones more than 8 dB away are marked (FAR).
-import { FM6 } from "./fm6.js?v=10a9be3f";
+import { FM6 } from "./fm6.js?v=5c1e3b94";
 
 const FS = 44100, BLK = 32, N = 4200;                              // (a block: 32 samples; 3 s of a held note)
 const RATIO = [.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16];

@@ -2,10 +2,10 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5, SONG5 } from "./format.js?v=10a9be3f";
-import { userLayout } from "./soundfile.js?v=10a9be3f";
-import { KITS, TUNES, kitSlots, kitBytes, kitName, tuneRows, tuneBytes, tuningAt, tuningOf, carryDrums, kitBack } from "./kits.js?v=10a9be3f";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, crc32, DeviceError } from "./proto.js?v=10a9be3f";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5, SONG5 } from "./format.js?v=5c1e3b94";
+import { userLayout } from "./soundfile.js?v=5c1e3b94";
+import { KITS, TUNES, kitSlots, kitBytes, kitName, tuneRows, tuneBytes, tuningAt, tuningOf, carryDrums, kitBack } from "./kits.js?v=5c1e3b94";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, crc32, DeviceError } from "./proto.js?v=5c1e3b94";
 
 const PATS = 51;                        // (0.9) the pattern bank: read and sent with the songs (before them) when the unit has it
 // the objects of a layout's unit (1.4: songs in 41..47; before, 41..49)

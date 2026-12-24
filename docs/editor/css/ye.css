@@ -26,3 +26,8 @@ body.ye .tabs button:not([data-tab="ye"], [data-tab="backup"], [data-tab="commun
 .abctl { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; }
 .abctl button.on, .pview button.on { background: #ffb54a; color: #1a1206; border-color: #ffb54a; }
 .abctl .abn { color: #8a6a3a; min-width: 9ch; }
+.keeplist li, .yeask li { list-style: none; margin: 6px 0; }
+.keeplist li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.keeplist li span { flex: 1 1 220px; }
+.keeplist ul, .yeask ul { padding: 0; margin: 8px 0; }
+.yeask { border-left: 4px solid #F2C94C; }

@@ -22,7 +22,7 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
     } ok("Yei Edition to LIVEnPERF and back, five synths: value by value as it was");
     // the other way: saved in J-FAV, opened again after a reload
     await l.bringToFront(); const ex = JSON.parse(fs.readFileSync(path.join(__dirname, "data", "lnp-jpro.lnpsound"), "utf8")); const { out } = await inUser(l, ex, ex.sounds[0].name); const a = await out(); assert.ok(!a.sounds[0].ye);
-    await y.bringToFront(); await y.locator(".yelist input[type=file]").setInputFiles(up(a)); await y.waitForSelector(".yehead .crumb:has-text('not saved')"); await y.locator(".yehead button.primary").click(); await said(y, "saved in J-FAV 1"); await synth(y, "J-MINI"); await named(y, "Mini Bass"); await synth(y, "J-FAV"); await named(y, a.sounds[0].name); const c = await give(y);
+    await y.bringToFront(); await y.locator(".yelist input[type=file]").setInputFiles(up(a)); await named(y, a.sounds[0].name); await y.waitForSelector(".yehead .crumb:has-text('not saved')"); await y.locator(".yehead button.primary").click(); await said(y, "saved in J-FAV 1"); await synth(y, "J-MINI"); await named(y, "Mini Bass"); await synth(y, "J-FAV"); await named(y, a.sounds[0].name); const c = await give(y);
     assert.deepEqual([c.sounds[0].engine, c.sounds[0].p, c.sounds[0].x], [a.sounds[0].engine, a.sounds[0].p, a.sounds[0].x]); ok("LIVEnPERF to the Yei Edition's J-FAV and back: as it was");
     assert.deepEqual(errs, []); console.log(`transfer: ${n} OK`);
   } finally { await b.close(); }

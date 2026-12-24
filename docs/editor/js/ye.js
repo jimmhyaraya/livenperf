@@ -21,8 +21,8 @@ const DEF = { P_LEVEL: 104, P_ATK: 10, P_DEC: 70, P_SUS: 90, P_REL: 60, P_LRATE:
 export const yeNamed = (p) => Object.fromEntries(YE_NAMES.map((n, i) => [n, p[i]]));
 export const yeValues = (o) => YE_NAMES.map((n) => (o[n] ?? DEF[n] ?? 0));
 
-import { J106_LAW } from "./gr-j106.js?v=10a9be3f";
-import { FM6 } from "./fm6.js?v=10a9be3f";
+import { J106_LAW } from "./gr-j106.js?v=5c1e3b94";
+import { FM6 } from "./fm6.js?v=5c1e3b94";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(v))), LNP_LEVEL = 104, AT0 = 2085, X = (k) => 72 + k;
 const near = (f, want, a, b) => { let r = a; for (let i = a; i <= b; i++) if (Math.abs(Math.log(f(i) / want)) < Math.abs(Math.log(f(r) / want)) - 1e-9) r = i; return r; };
 // GLIDE, ms an octave: the YE's twice every 15.4 steps (voice.c gl_rate), LIVEnPERF's TIME_MS (tools/gen_tables.py)
@@ -282,6 +282,16 @@ const voiceOf = (f) => { const u = ptchVoice(f.p[71]), a = (f.attach || []).find
 // ---- the exchange file's sound (js/soundfile.js: {name, kind, engine, np, p: 72, x: 24}) with its ye
 const snd = (s, name, p, cat) => ({ name, kind: 1, ...(cat ? { cat } : {}), engine: s.lnp, np: s.np, p: p.slice(0, 72), x: p.slice(72) });
 export const FILE = (sounds) => ({ format: "livenperf-sound", version: 1, from: { firmware: "2.7", board: 1, pcount: 72, pe0: 64 }, sounds });
+// a sound of a file as the editor takes it, null when it is damaged. A ye that is not whole is left out: the sound is its 96 values
+export function soundOf(x) {
+  const int = (a, n, lo, hi) => Array.isArray(a) && a.length === n && a.every((v) => Number.isInteger(v) && v >= lo && v <= hi), v14 = (a, n) => int(a, n, -8192, 8191), few = (a) => a == null || (Array.isArray(a) && a.length <= 16 && int(a, a.length, 0, 127));
+  const voice = (t) => { try { return typeof t === "string" && bin(t).length === 128; } catch { return false; } };
+  if (!x || typeof x !== "object" || !SYNTHS[x.engine] || !v14(x.p, 72) || (x.x != null && !v14(x.x, 24))) return null;
+  const f = { ...x, x: x.x || new Array(24).fill(0), name: (typeof x.name === "string" ? x.name : "").replace(/[^\x20-\x7e]/g, "").trim().slice(0, 12) || x.engine }, y = x.ye;
+  if (x.attach != null) { f.attach = Array.isArray(x.attach) ? x.attach.filter((q) => q && (q.type !== "fm6" || voice(q.data))) : []; if (!f.attach.length) delete f.attach; }
+  if (y != null && !((y.home === "ye" || y.home === "lnp") && y.engine === SYNTHS[x.engine].ye && y.values && typeof y.values === "object" && Object.entries(y.values).every(([k, v]) => YE_NAMES.includes(k) && v14([v], 1)) && v14(y.made, 96) && few(y.note) && few(y.flags) && (y.cat == null || int([y.cat], 1, 0, 127)) && (y.voice == null || voice(y.voice)))) delete f.ye;
+  return f;
+}
 // r: the YE's record {engine, name, p, note, flags, cat, voice: J-DX7's, base64 of its 128 bytes}
 export function fileFromYe(r) {
   const s = synthOf(r.engine); if (!s) return null; const values = yeNamed(r.p), c = toLnp(s, values), v = s.voice && r.voice ? bring(c.p, r.voice) : {};

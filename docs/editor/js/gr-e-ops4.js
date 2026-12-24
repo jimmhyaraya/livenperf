@@ -6,7 +6,7 @@
 // (at the strike and held), the INDEX over time beside the loudness, and op 4's own wave under its FEEDBACK.
 // (Ideas, not designs, from the 4-op editors' habits: the TX81Z / Reface DX algorithm chart with the ratio by each
 // operator, the opsix's spectrum view, the DX-family "brightness decays faster than the level" teaching.)
-import { P, FS, clamp, frac, timeMs, esyncMs, noteHz, NOTE16_C4 } from "./gr-core.js?v=10a9be3f";
+import { P, FS, clamp, frac, timeMs, esyncMs, noteHz, NOTE16_C4 } from "./gr-core.js?v=5c1e3b94";
 
 const TAU = 2 * Math.PI, F0 = noteHz(NOTE16_C4);                          // C4, the pictures' note
 const RAT = [0.5, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16], RN = [".5", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "14", "16"];

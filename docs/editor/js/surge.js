@@ -8,8 +8,8 @@
 //   the rest, poly low-pass -> DCO. Band / high-pass, notch, comb and effect filters are left out (ANALOG has no
 //   filter type yet), as are vocoder, MPE, split and two-scene patches.
 // Surge's values: times 2^v seconds; cutoff v semitones from A 440; envmod in semitones; levels 0..1.
-import { helmName } from "./helm.js?v=10a9be3f";
-import { buildSound } from "./synthmap.js?v=10a9be3f";
+import { helmName } from "./helm.js?v=5c1e3b94";
+import { buildSound } from "./synthmap.js?v=5c1e3b94";
 
 const P = { LEVEL: 0, ATK: 1, DEC: 2, SUS: 3, REL: 4, ED_FLT: 5, LRATE: 9, LWAVE: 10, LD_PIT: 13, LD_FLT: 14, LD_AMP: 16,
   TRANS: 28, DIST: 33, CHOR: 34, DLY: 35, REV: 36, VOICE: 37, GLIDE: 38 };

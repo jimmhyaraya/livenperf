@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The editor with a Yei Edition (js/yeunit.js), against its real firmware (ye-sysex.c's wasm).   node yeunit.mjs yei-sysex.wasm
 import assert from "node:assert/strict"; import * as U from "../js/yeunit.js"; import * as Y from "../js/ye.js"; import { makeUnits } from "./emu-unit.mjs"; import { openDemo } from "../js/transport.js"; import * as d26 from "../js/mock26.js"; import { groupsFor } from "../js/sound.js";
-const W = process.argv[2]; if (!W) { console.log("yeunit: skipped (no wasm)"); process.exit(0); } let n = 0; const t = async (w, f) => { await f(); n++; console.log("ok -", w); };
+const W = process.argv[2]; if (!W) { console.log("yeunit: skipped (no wasm)"); process.exit(0); } const parseO = (x) => { const o = U.parseRec(x.rec.match(/../g).map((h) => parseInt(h, 16))); return o; }; let n = 0; const t = async (w, f) => { await f(); n++; console.log("ok -", w); };
 const x = await (await makeUnits(W))(), y = await new U.YeUnit({ rq: x.rq }).open(), S = await U.YeSound.make(y, await openDemo({ d26, d27: true, u2: true, s3: 5 })), key = (s, k) => U.GROUPS.findIndex((G) => G.synth === s) * 64 + k;
 await t("its synths and presets by name, in the unit's order", () => { assert.deepEqual(U.SYNTHS.map((s) => y.list(s).length), [256, 24, 59, 24, 24, 24, 24, 64, 48, 64, 24]); assert.equal(y.nameOf(y.list("J-MINI").at(-1)), "Init"); assert.equal(y.numOf(y.list("J-MINI")[3]), 4); assert.ok(y.can); });
 const T1 = { "J-MINI": 70, "J-8": 64, "J-OBX": 71, "J-C80": 70, "J-CZ1": 66, "J-DX7": 66, "J-B3": 69, "J-FISA": 69, "J-PRO": 71, "J-106": 68 };
@@ -23,6 +23,22 @@ await t("the order; a backup, everything back to the factory's, and the backup b
   const l = y.order.slice(); l.unshift(l.splice(300, 1)[0]); await y.writeOrder(l); assert.deepEqual(y.order, l); assert.ok(y.custom);
   for (const s of ["J-PRO", "J-8"]) { const d = await S.openPreset(key(s, 2)); await S.set(d, 1, 33); d.name = "KEEP"; await y.write(key(s, 2), await S.record(d)); }
   const b = JSON.parse(JSON.stringify(await y.backup())); assert.equal(b.edited.length, 2); await y.resetAll(); await y.writeOrder([]); assert.equal(y.edited.size, 0); assert.ok(!y.custom);
-  assert.deepEqual(await y.restore(b, true), { ok: 2, failed: [] }); assert.deepEqual(y.order, l); assert.deepEqual((await y.backup()).edited, b.edited); assert.throws(() => y.parseBackup({ ...b, pcount: 99 }), (q) => q.key === "yeOther"); assert.throws(() => y.parseBackup({ format: "x" }));
+  assert.deepEqual(await y.restore(b, { all: true }), { ok: 2, same: 0, moved: [], left: [], failed: [] }); assert.deepEqual(y.order, l); assert.deepEqual((await y.backup()).edited, b.edited); assert.throws(() => y.parseBackup({ ...b, pcount: 99 }), (q) => q.key === "yeOther"); assert.throws(() => y.parseBackup({ format: "x" }));
+});
+await t("a backup back never takes the place of another without a yes: J-FAV's go to a free place, a version and the order are asked", async () => {
+  await y.resetAll(); await y.writeOrder([]); const make = async (p, from, name, v) => { const d = await S.openPreset(from); await S.set(d, 1, v); d.name = name; await y.write(p, await S.record(d)); }, F = U.FAV, PRO = key("J-PRO", 2), names = () => [...y.fav].map(([p, f]) => `${p - F} ${f.name}`);
+  await make(F, PRO, "OLD ONE", 20); await make(F + 1, PRO, "OLD TWO", 21); await make(PRO, PRO, "OLD PRO", 22); const l = y.order.slice(); l.unshift(l.splice(300, 1)[0]); await y.writeOrder(l); const b = JSON.parse(JSON.stringify(await y.backup()));
+  await y.resetAll(); await y.writeOrder([]); for (const p of [F, F + 1]) await y.ask(21, [p - F]); await make(F, PRO, "NEW ONE", 40); await make(PRO, PRO, "NEW PRO", 41); const m = y.order.slice(); m.unshift(m.splice(200, 1)[0]); await y.writeOrder(m);
+  const pl = await y.plan(b); assert.deepEqual(pl.recs.map((r) => [r.name, r.state, r.to]), [["OLD PRO", "clash", PRO], ["OLD ONE", "new", F + 2], ["OLD TWO", "new", F + 1]]); assert.ok(pl.orderClash);
+  assert.deepEqual(await y.restore(b), { ok: 2, same: 0, moved: ["OLD ONE"], left: ["OLD PRO"], failed: [] }); assert.deepEqual(names(), ["0 NEW ONE", "1 OLD TWO", "2 OLD ONE"]); assert.equal(y.nameOf(PRO), "NEW PRO"); assert.deepEqual(y.order, m);
+  assert.deepEqual(await y.restore(b), { ok: 0, same: 2, moved: [], left: ["OLD PRO"], failed: [] }); assert.equal(y.fav.size, 3);
+  assert.deepEqual(await y.restore(b, { replace: new Set([PRO]), order: true }), { ok: 1, same: 2, moved: [], left: [], failed: [] }); assert.equal(y.nameOf(PRO), "OLD PRO"); assert.deepEqual(y.order, l);
+  assert.deepEqual((await y.restore(b, { all: true })).failed, []); assert.deepEqual(names(), ["0 OLD ONE", "1 OLD TWO"]);
+  for (let k = 0; k < 32; k++) if (!y.fav.has(F + k)) await y.write(F + k, { ...parseO(b.fav[0]), name: "FULL " + k }); await y.write(F, { ...parseO(b.fav[0]), name: "NOT THAT" }); assert.equal((await y.plan(b)).recs.find((r) => r.name === "OLD ONE").state, "clash"); assert.deepEqual((await y.restore(b)).left, ["OLD ONE"]); assert.equal(y.nameOf(F), "NOT THAT");
+});
+await t("a damaged sound of a file is not taken; one whose ye is not whole goes by its 96 values", () => {
+  const p = new Array(72).fill(0), g = { name: "A", kind: 1, engine: "J-PRO", np: 72, p }; assert.ok(Y.soundOf(g)); for (const q of [{ ...g, p: [1] }, { ...g, p: p.map(() => "x") }, { ...g, x: new Array(10).fill(0) }, { ...g, p: p.map(() => 9999) }, null, {}]) assert.equal(Y.soundOf(q), null);
+  assert.equal(Y.soundOf({ ...g, name: null }).name, "J-PRO"); assert.equal(Y.soundOf({ ...g, name: "\u{1F600}" }).name, "J-PRO"); assert.ok(!("ye" in Y.soundOf({ ...g, ye: { home: "ye", values: { NOPE: 1 } } }))); assert.ok(!("attach" in Y.soundOf({ ...g, engine: "J-DX7", attach: [{ type: "fm6", data: "%%%" }] })));
+  const f = Y.fileFromYe(S.r), { notes, ...h } = f; assert.deepEqual(Y.soundOf(JSON.parse(JSON.stringify(h))).ye, JSON.parse(JSON.stringify(h.ye)));
 });
 console.log(`yeunit: ${n} tests OK`); process.exit(0);
