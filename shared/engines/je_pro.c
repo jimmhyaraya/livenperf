@@ -90,8 +90,9 @@
 #ifndef PRO_LORATE                      /* optional: LO FREQ's rate for B's FREQUENCY t (semitones), a phase step a sample */
 #define PRO_LORATE(p, t) ((uint32_t)((t) * (t) / 4 + 1) * 24348u)
 #endif
-#ifndef PRO_EPWX                        /* optional: how many whole turns FILT ENV at its most moves A's pulse width (1) */
-#define PRO_EPWX(p) 1
+#ifndef PRO_EPWX                        /* optional: how far FILT ENV at its most moves A's pulse width, in 16ths of a
+                                         * whole turn (16: one turn) */
+#define PRO_EPWX(p) 16
 #endif
 #ifndef PRO_BPW                         /* optional: B's most on A's pulse width, a unit of its amount (142: 0.55 of a turn) */
 #define PRO_BPW(p) 142
@@ -455,7 +456,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     if (bA)
         sb = ab * 161;                                 /* 0.624 octave (Q15) */
     if (ePW)
-        pw += mulq15(m->envq15, amt * 258) * PRO_EPWX(p), pw0 += mulq15(m->envq15, am0 * 258) * PRO_EPWX(p);   /* (the envelope narrows the pulse: */
+        pw += mulq15(m->envq15, amt * 258) * PRO_EPWX(p) / 16, pw0 += mulq15(m->envq15, am0 * 258) * PRO_EPWX(p) / 16;   /* (the envelope narrows the pulse: */
     if (bPW && (pls || both))                           /* a whole turn) */
         wm = ab0 * PRO_BPW(p), dwm = (ab - ab0) * PRO_BPW(p) / (int32_t)n;   /* 0.55 of a turn */
     i = (uint32_t)v->s[7] >> 26;                        /* (QA Y64-03) the filter's share, 0 .. 60: a pad brings it in and */

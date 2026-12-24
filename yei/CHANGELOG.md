@@ -1,6 +1,7 @@
 # Changelog
 
 ## Next 
+- (0.7.7) J-PRO engine: on the original's programs POLY-MOD FILT ENV now pushes A's pulse width far past its end, as measured on the original (Delayed Harmonic: the harmonic comes in half a second late; Release-Repeat changes with it). Amounts under about 4 sound as before. The law between the two measured points is an estimate.
 - (0.7.7) Every key hint names the control as printed on the SMK-37 (PATCH, K3, K4, K5-8, PARA, BT, GLOBE ...), and so does HARDWARE CALIBRATION (JJ).
 - (0.7.7) MENU > CONTROL: LEDS is now LIGHTS, with OFF, LOW and HIGH (a stored INV reads as HIGH). SCREEN OFF and SCREEN WAKE are gone: the screen never goes dark (JJ).
 - (0.7.7) Pad 16 keeps beating the tempo for 5 seconds after the last turn of TEMPO (it was 3; JJ).

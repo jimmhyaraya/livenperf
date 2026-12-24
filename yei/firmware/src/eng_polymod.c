@@ -63,7 +63,7 @@
 /* (.. and B on A's pulse width 0.4 of what it was: at its most the original's pulse gets narrow and never closes: the
  * same note, 4 to 6 dB down at the end of the saw and no silence; ours was silent over half of it) */
 #define PRO_BPW(p) (PRO_WFULL(p) ? JE_PRO_BPW : 142)
-#define PRO_EPWX(p) (PRO_WFULL(p) ? JE_PRO_EPWX : 1)
+#define PRO_EPWX(p) (PRO_WFULL(p) ? je_pro_epwx(clamp((p)[PRO_PMOD], 0, 127)) : 16)
 /* (.. and LO FREQ's rate as the original's knob has it. (0.7.5) Measured on the rev. 2, on the sidebands B leaves around
  * a held note: FREQUENCY 0, 0.53 Hz (Sawtooth Arpeggiator: a saw every 1.9 s); 3, 7.75 Hz (Pulse Width Mod); 4, 12.5 Hz
  * (Random Arpeggiator); 5.5, 25.25 Hz (Sweeping Harmonics): 8.2 semitones a mark from 3 up, and so past 5.5 (not
