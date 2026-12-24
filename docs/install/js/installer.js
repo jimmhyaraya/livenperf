@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=dfaea838";
-import { checkPackage, modelOf } from "./pkg.js?v=dfaea838";
-import * as EX from "./examples.js?v=dfaea838";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=dfaea838";
-import { FM6 } from "./fm6.js?v=dfaea838";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=8fde14bb";
+import { checkPackage, modelOf } from "./pkg.js?v=8fde14bb";
+import * as EX from "./examples.js?v=8fde14bb";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=8fde14bb";
+import { FM6 } from "./fm6.js?v=8fde14bb";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -24,7 +24,7 @@ const OURS = /^(FM-1|SMK-37 Pro|SMK-37 Elite)_(9\d\d|567\d{3}|568\d{3})$/i;   //
 
 const T = {
   en: {
-    other: "Español", title: "Install LIVEnPERF", rename26: "Important for version 2.6. Until 2.7, do not change the name or the TYPE (USER > NAME) of USER sounds made with a J engine (J-MINI, J-PRO, J-106, J-CZ1, J-C80, J-DX7, J-8 or J-OBX): the sound is changed permanently, even though the screen says NAME SAVED. It is recommended to make a full backup with the web editor. A sound already renamed can be recovered from a backup made before.", lead: "Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite, from this page. The package is checked byte by byte before anything is sent.",
+    other: "Español", title: "Install LIVEnPERF", rename26: "Version 2.6.1 fixes a fault of 2.6: changing the name or the TYPE of a USER sound made with a J engine changed the sound permanently. A sound already renamed is not repaired; it can be recovered from a backup made before.", lead: "Install or update LIVEnPERF on an M-VAVE FM-1, SMK-37 Pro or SMK-37 Elite, from this page. The package is checked byte by byte before anything is sent.",
     beforeT: "Before you start",
     b1: "Use Chrome or Edge on a computer, or Chrome on Android.",
     b2: "Connect the unit with a USB data cable straight to the computer: no hub, no adapter chain.",
@@ -116,7 +116,7 @@ const T = {
     credits: "Based on SLOOP by isod89 and Felucca by Leo Kuroshita (@kurogedelic), Hügelton Instruments. GPL-3.0, no warranty. M-VAVE, FM-1 and SMK-37 are trademarks of their owners.",
   },
   es: {
-    other: "English", title: "Instalar LIVEnPERF", rename26: "Importante para la versión 2.6. Hasta la 2.7, no cambies el nombre ni el TYPE (USER > NAME) de los sonidos USER hechos con un motor J (J-MINI, J-PRO, J-106, J-CZ1, J-C80, J-DX7, J-8 o J-OBX): el sonido cambia de forma permanente, aunque la pantalla diga NAME SAVED. Se recomienda hacer un respaldo completo con el editor web. Un sonido ya renombrado se puede recuperar desde un respaldo anterior.", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
+    other: "English", title: "Instalar LIVEnPERF", rename26: "La versión 2.6.1 corrige una falla de la 2.6: cambiar el nombre o el TYPE de un sonido USER hecho con un motor J cambiaba el sonido de forma permanente. Un sonido ya renombrado no se repara; se puede recuperar desde un respaldo anterior.", lead: "Instala o actualiza LIVEnPERF en un M-VAVE FM-1, SMK-37 Pro o SMK-37 Elite desde esta página. El paquete se revisa byte por byte antes de enviar nada.",
     beforeT: "Antes de empezar",
     b1: "Usa Chrome o Edge en un computador, o Chrome en Android.",
     b2: "Conecta el equipo con un cable USB de datos directo al computador: sin hub ni cadenas de adaptadores.",
@@ -349,15 +349,18 @@ function check() {
   const fd = dev && famOf(dev.text), fp = m && famOf(m.product);
   const switched = why === null && m && m.enabled && k === "ours" && fd && fp && fd !== fp;   // (the other edition: not an older or newer version)
   const older = why === null && m && m.enabled && k === "ours" && m.product && !switched && verNum(dev.text) > verNum(m.product) && verNum(m.product) >= 0;
-  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || m.note || older || switched));
+  // the version's note tells what changes from an earlier X.Y: not to a unit that already has it (QA I261-2: 2.6 to 2.6.1)
+  const had = k === "ours" && fd && fd === fp && Math.floor(verNum(dev.text) / 10) === Math.floor(verNum(m.product) / 10);
+  const note = m && m.note && !had ? t(m.note) : "";
+  wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || note || older || switched));
   $("warnLink").hidden = !m || !m.warn;
   if (!wb.hidden && !m.warn) {                 // a note for this version only (packages.json "note": a key of T)
     $("ack").closest("label").hidden = true;
-    $("warnT").textContent = m.note ? t(m.note) : "";
+    $("warnT").textContent = note;
   } else if (!wb.hidden) {
     const must = m.warn === "xiao";            // "resume" (0.8): a cut install comes back by itself; the XIAO is the last resort
     $("ack").closest("label").hidden = !must;
-    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (m.note ? "\n\n" + t(m.note) : "");   // (1.4: the version's note too)
+    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (note ? "\n\n" + note : "");   // (1.4: the version's note too)
     $("warnLink").textContent = t("xiaoLink");
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");

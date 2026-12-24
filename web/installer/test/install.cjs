@@ -274,6 +274,18 @@ async function exampleFiles() {
       "a version note (FM-1 USR3 76 KB): shown before Install, nothing to tick");
     await ctx.close();
   }
+  {   /* (QA I261-2) the note tells what an earlier X.Y changes into: not to a unit of the same X.Y; the resume warning stays */
+    const pre = (k) => base.models[k].product.slice(0, -1) + "0";
+    const a = await open("noted", [{ ...FM1, identity: pre("fm1"), name: "LIVEnPERF FM-1" }]);
+    await connect(a.page);
+    const fm = await a.page.isHidden("#warnBox") && !(await a.page.isDisabled("#go"));
+    await a.ctx.close();
+    const b = await open("base", [{ ...PRO, identity: pre("pro"), name: "LIVEnPERF SMK-37 Pro" }]);
+    await connect(b.page);
+    const w = await text(b.page, "#warnBox");
+    ok(fm && !/renews the sound engines/.test(w) && /switch the keyboard off and on/.test(w), `${pre("fm1")}, ${pre("pro")}: the version's note is not repeated, the SMK's own warning is`);
+    await b.ctx.close();
+  }
   {   /* an FM-1 with an SMK model chosen: refused */
     const { page, ctx } = await open("all", [{ ...FM1, identity: "FM-1_015", name: "FM-1" }]);
     await connect(page);
