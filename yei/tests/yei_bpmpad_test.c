@@ -691,8 +691,9 @@ int main(void)
         if (padled_rgb[15]!=(255u<<8)) bad++, printf("%u: external clock, 60 BPM: dark 200 ms into its beat\n",g);
         song.playing=0; beat_pos=0; jr_pad_leds(); if (padled_rgb[15]!=0) bad++, printf("%u: external clock stopped: red\n",g);
         song.g[G_CLOCK]=0; midi_beat_samples=0;
-        fm1_ms=t0+3001; jr_pad_leds(); if (padled_rgb[15]!=own) bad++, printf("%u: pad 16 not back after 3 s\n",g);
-        jr_turn(k,-1); jr_patch=1; jr_pad_leds(); if (padled_rgb[15]==(255u<<8)) {} jr_patch=0; fm1_ms+=4000; jr_pad_leds();
+        fm1_ms=t0+4000; beat_pos=0; jr_pad_leds(); if (padled_rgb[15]!=(255u<<8)) bad++, printf("%u: pad 16 gone before 5 s\n",g);
+        fm1_ms=t0+5001; jr_pad_leds(); if (padled_rgb[15]!=own) bad++, printf("%u: pad 16 not back after 5 s\n",g);
+        jr_turn(k,-1); jr_patch=1; jr_pad_leds(); if (padled_rgb[15]==(255u<<8)) {} jr_patch=0; fm1_ms+=6000; jr_pad_leds();
     }
     printf("bpm pad: 11 synths, bad %u\n",bad);
     return bad!=0;

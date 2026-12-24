@@ -161,7 +161,7 @@ static uint16_t jr_caught_of = 0xFFFF;                           /* .. for this 
 static uint8_t jr_seq_mw;              /* (0.7) 1 + the track whose wheel a panel's SEQ holds all the way: a load lets go of it */
 static uint32_t jr_bpm_ms;             /* (0.7.6, JJ) the BPM knob's last turn: pad 16 blinks red on the beat until 3 s after it */
 static uint8_t jr_bpm_on;
-#define JR_BPM_SHOW_MS 3000u
+#define JR_BPM_SHOW_MS 5000u                            /* (0.7.7, JJ: 5 s after the last turn; it was 3) */
 static uint32_t jr_load_gen = 1;       /* bumped by every load of the framework (the same number again too: BACK TO
                                         * FACTORY, PATCH to the patch playing, RESTORE ALL) */
 static uint32_t jr_caught_gen;         /* .. jr_caught_of's load (another load of the same number: none caught) */
