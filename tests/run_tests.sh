@@ -189,6 +189,8 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pro27_${b%%:*}" tests/lnp_pro27_test.c -lm &&
     run "LIVEnPERF 2.7 (${b%%:*}): J-PRO's new controls through the voice (A's level, NOISE, A's FREQUENCY, CUTOFF past 10, B's KEYBOARD, the LFO's SHAPE switches, WHEEL-MOD by the wheel, SOURCE MIX, the vibrato off A; 300 at random bounded)" "$OUT/lnp_pro27_${b%%:*}"
 done
+san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_glide_test" tests/lnp_glide_test.c -lm &&
+run "LIVEnPERF 2.8: GLIDE: a J- as the Yei Edition (the knob's time, every note from the one before, a chord from one note, none after a load, J-PRO's original laws only in UNISON, three parts each its own); the others as before" "$OUT/lnp_glide_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/lnp_xpack_test" tests/lnp_xpack_test.c -lm
 run "LIVEnPERF 2.7: an engine's own values packed in a USER record (J-PRO: every value at its ends, 20000 at random, the layout by the spec, records of 2.6 as 2.6 read them, damaged records in range)" "$OUT/lnp_xpack_test"
 $CC -O1 -g -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_nochip_test" tests/lnp_nochip_test.c -lm

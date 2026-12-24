@@ -176,6 +176,7 @@ static void fresh(uint32_t pi)
     T->lfo_val = 0, T->lfo_ph = 0;
     host_preset(T, ENGI_BLADE, pi);
     memset(eng_arena_of(T, ENGI_BLADE), 0, sizeof(c80_part_t));
+    je_gl_reset(&lnp_glp[(uint32_t)(T - trk) % NTRK]);  /* (2.8) as a load: the sound's first note does not glide (voice.c) */
 }
 static double z1, z2;                                   /* the last two samples */
 static int32_t pk;

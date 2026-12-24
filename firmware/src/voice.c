@@ -240,6 +240,49 @@ static int voice_room(track_t *t, int soft)
     return 1;
 }
 
+/* LIVEnPERF 2.8: the Yei Edition's GLIDE for its engines (the J-: the same number, the same glide on either firmware;
+ * shared/engines/je_glide.h). The others keep this file's: the knob's law of before and, in LEGATO and UNISON, only
+ * between tied notes. J-PRO with the original's laws glides only in UNISON, as the Yei's (its T_GLIDE).
+ * A J- voice's position: pitch_cur and lnp_glf (the rest, 1/16 semitone / 65536; pitch_frac its top byte, which
+ * track_render adds to the pitch); gstep in je_glide.h's unit. lnp_glo: where the note being started glides from */
+#include "../../shared/engines/je_glide.h"
+#define LNP_JGL_ENGS (1u << ENGI_LADDER | 1u << ENGI_POLYMOD | 1u << ENGI_OBX | 1u << ENGI_JU8 | 1u << ENGI_DCO | 1u << ENGI_BLADE | \
+                      1u << ENGI_DRAWBAR | 1u << ENGI_FISA | 1u << ENGI_FM6 | 1u << ENGI_PHASE)
+static je_glide_t lnp_glp[NTRK];
+static uint16_t lnp_glf[NTRK][NVOICE];
+static int32_t lnp_glo[NTRK];
+static inline int lnp_jgl(const track_t *t) { return (int)((LNP_JGL_ENGS >> (t->engine & 31u)) & 1u); }
+static inline int32_t lnp_jgl_g(const track_t *t)       /* GLIDE as the part plays it */
+{
+    return t->engine == ENGI_POLYMOD && LNP_PRO_ORIG(t->p) && t->p[P_VOICE] != V_UNISON ? 0 : t->p[P_GLIDE];
+}
+static inline uint16_t *lnp_jgl_fr(const voice_t *v)
+{
+    uint32_t k = (uint32_t)((const uint8_t *)v - (const uint8_t *)trk) / (uint32_t)sizeof(track_t) % NTRK;
+    return &lnp_glf[k][(uint32_t)(v - trk[k].v) % NVOICE];
+}
+static int32_t lnp_jgl_pos(const voice_t *v) { return v->pitch_cur * JE_GL_ONE + *lnp_jgl_fr(v); }
+static void lnp_jgl_put(voice_t *v, int32_t c)
+{
+    v->pitch_cur = c >> 16;
+    *lnp_jgl_fr(v) = (uint16_t)c;
+    v->pitch_frac = (uint8_t)((uint32_t)c >> 8);
+}
+static void lnp_jgl_tick(const track_t *t, voice_t *v)
+{
+    lnp_jgl_put(v, je_gl_tick(lnp_jgl_pos(v), v->pitch16, v->gstep ? v->gstep : je_gl_rate(lnp_jgl_g(t))));
+}
+static void lnp_jgl_set(track_t *t, voice_t *v)         /* from lnp_glo: < 0 on the note */
+{
+    int32_t from = lnp_glo[(uint32_t)(t - trk) % NTRK];
+    v->gstep = 0;
+    if (from < 0)
+        from = v->pitch16 * JE_GL_ONE;
+    lnp_jgl_put(v, from);
+    if (t->p[P_GLMODE])
+        v->gstep = je_gl_tstep(from, v->pitch16, je_gl_rate(lnp_jgl_g(t)));
+}
+
 /* POLY allocation (within the engine's voice cap). Same note: reuse its voice. Else a free voice: ROTATE takes
  * the next one round-robin (release tails ring out), REUSE (or any GLIDE) takes
  * the free voice whose last pitch is closest, so poly portamento moves each
@@ -251,8 +294,9 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
 {
     uint32_t i, np = trk_nvoice(t), best = np, low = np, nfree = 0;
     int32_t bd = 0x7FFFFFFF;
+    int jg = lnp_jgl(t) && lnp_jgl_g(t);   /* (2.8: every note from the one before, no voice's own way) */
     for (i = 0; i < np; i++) {
-        if (t->v[i].active && t->v[i].note == note) {
+        if (t->v[i].active && t->v[i].note == note && (t->v[i].gate || !jg)) {
             if (t->v[i].stage == 4u && voices_busy() >= NVOICE)
                 voice_room(t, 0);                       /* (2.8.3) a voice fading out (given up) sounds again: within the
                                                          * budget of NVOICE, as a new one (after Melodee's voice_reuse) */
@@ -268,7 +312,7 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
         if (k < NVOICE)
             voice_kill(&vp->v[k]);
     }
-    if (t->p[P_ALLOC] || t->p[P_GLIDE]) {
+    if (lnp_jgl(t) ? t->p[P_ALLOC] && !jg : t->p[P_ALLOC] || t->p[P_GLIDE]) {
         for (i = 0; i < np; i++) {
             int32_t d = t->v[i].pitch_cur - (int32_t)note * 16;
             if (t->v[i].active)
@@ -320,6 +364,15 @@ static int32_t glide_ticks(int32_t g)                    /* control ticks of TIM
 static void glide_set(track_t *t, voice_t *v, int glide)
 {
     int32_t d, ticks;
+    if (lnp_jgl(t)) {                                    /* (LIVEnPERF 2.8: the Yei's) */
+        lnp_jgl_set(t, v);
+        if (!lnp_jgl_g(t) && (v->pitch_cur != v->pitch16 || v->pitch_frac)) {   /* a SLIDE with GLIDE off: this */
+            d = v->pitch16 * JE_GL_ONE - lnp_jgl_pos(v);                        /* firmware's, SLIDE_T whatever the */
+            d = (d < 0 ? -d : d) / glide_ticks(SLIDE_T);                        /* interval (the Yei's: 4 ms an octave) */
+            v->gstep = d > 0 ? d : 1;
+        }
+        return;
+    }
     if (!glide || !v->pitch_cur) {
         v->pitch_cur = v->pitch16;
         v->pitch_frac = 0;
@@ -444,8 +497,11 @@ static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int g
 {
     uint32_t mode = (uint32_t)t->p[P_VOICE], nv = mode == V_UNISON ? trk_nvoice(t) : 1u, i;
     int32_t fx = 32767, fy = 0;                     /* (LIVEnPERF) the voices' fundamentals summed, Q15 (voice 0 at 0) */
+    uint32_t gk = (uint32_t)(t - trk) % NTRK;       /* (2.8) a J-'s glide: from where the part's pitch is */
+    int32_t from0 = lnp_jgl(t) ? je_gl_mono(&lnp_glp[gk], note, glide, t->v[0].active, t->v[0].note, lnp_jgl_pos(&t->v[0])) : -1;
     for (i = 0; i < nv; i++) {
         voice_t *v = &t->v[i];
+        lnp_glo[gk] = glide && v->active && lnp_jgl(t) ? lnp_jgl_pos(v) : from0;
         int32_t k = 2 * (int32_t)i - (int32_t)(nv - 1u);   /* -7 .. 7 */
         if (nv > 1u && nv < NVOICE)
             k = k * (NVOICE - 1) / (int32_t)(nv - 1u);      /* fewer voices: the outer ones as wide */
@@ -552,6 +608,8 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         t->nmono = 0;                                   /* no stale mono stack after a mode change */
         t->mono_note = 0;
         v->fine = 0;
+        if (lnp_jgl(t))                                 /* (2.8) from the last note before the chord */
+            lnp_glo[(uint32_t)(t - trk) % NTRK] = je_gl_poly(&lnp_glp[(uint32_t)(t - trk) % NTRK], note, lnp_jgl_g(t) != 0);
         voice_start(t, v, note, vel, t->p[P_GLIDE] != 0);
         return;
     }
@@ -564,7 +622,9 @@ static void trk_note_on(track_t *t, uint32_t note, uint32_t vel)
         want = mono_pick(t);
         if (sounding && want == t->mono_note)
             return;                                     /* LOW / HIGH priority: this key does not win */
-        if (mode == V_MONO)                             /* MONO: always retrigger, glide when GLIDE is set */
+        if (lnp_jgl(t))                                 /* (2.8) a J-: joined or not (a SLIDE: only joined) */
+            mono_play(t, want, vel, mode == V_MONO || !sounding, lnp_jgl_g(t) != 0 || ((mode == V_MONO || sounding) && t->slide_glide));
+        else if (mode == V_MONO)                        /* MONO: always retrigger, glide when GLIDE is set */
             mono_play(t, want, vel, 1, t->p[P_GLIDE] != 0 || t->slide_glide);
         else                                            /* LEGATO / UNISON: glide only between held notes */
             mono_play(t, want, vel, !sounding, sounding && (t->p[P_GLIDE] != 0 || t->slide_glide));
@@ -602,7 +662,7 @@ static void trk_note_off(track_t *t, uint32_t note)
         if (t->mono_note == note) {
             uint32_t next = mono_pick(t);
             if (next) {                                 /* fall back to a held note, legato */
-                mono_play(t, next, t->v[0].vel, 0, t->p[P_GLIDE] != 0);
+                mono_play(t, next, t->v[0].vel, 0, (lnp_jgl(t) ? lnp_jgl_g(t) : t->p[P_GLIDE]) != 0);
             } else {
                 for (i = 0; i < nv; i++)
                     if (t->v[i].gate) {
@@ -743,6 +803,9 @@ static void engine_block(track_t *t)
 {
     uint32_t i, any = 0;
     uint8_t *hold = &xf_hold[(uint32_t)(t - trk) % NTRK], *quiet = &xf_quiet[(uint32_t)(t - trk) % NTRK];
+    je_gl_block(&lnp_glp[(uint32_t)(t - trk) % NTRK]);   /* (LIVEnPERF 2.8) a J-'s glide: the chord's age, and the */
+    if (lnp_jgl(t) && lnp_jgl_g(t) && !t->v[0].active)   /* mono note's goes on after its voice */
+        lnp_jgl_tick(t, &t->v[0]);
     if (t->xf_on || t->eng_req != t->engine || t->pold) {
         if (!t->xf_on) {
             for (i = 0; i < NVOICE; i++)
@@ -804,6 +867,7 @@ static void engine_block(track_t *t)
         *hold = *quiet = 0;
         t->nmono = 0;
         t->mono_note = 0;
+        je_gl_reset(&lnp_glp[(uint32_t)(t - trk) % NTRK]);   /* (2.8: the new sound's first note does not glide) */
         {
             uint32_t n = t->xp_n;
             t->xp_n = 0;
@@ -1112,7 +1176,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
             m.amp0 = v->env_out;
             v->env_out = m.amp1;
         }
-        if (v->pitch_cur != v->pitch16 || v->pitch_frac) {   /* glide, in 1/4096 semitone */
+        if (lnp_jgl(t)) {                               /* (LIVEnPERF 2.8) a J-: the Yei's glide */
+            if (v->pitch_cur != v->pitch16 || *lnp_jgl_fr(v))
+                lnp_jgl_tick(t, v);
+        } else if (v->pitch_cur != v->pitch16 || v->pitch_frac) {   /* glide, in 1/4096 semitone */
             int32_t q = (v->pitch_cur << 8) + v->pitch_frac, d = (v->pitch16 << 8) - q;
             int32_t st = v->gstep ? v->gstep : (int32_t)((ENV_LIN[p[P_GLIDE] & 127] * 3u) >> 10);   /* RATE: an octave in GLIDE */
             if (st < 1)

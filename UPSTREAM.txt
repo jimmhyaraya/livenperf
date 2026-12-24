@@ -91,6 +91,9 @@ seq.c         ext_keys_block      lnp_on_ext_pad()              SMK-37 only: the
 seq.c         (end)               #include "lnp_seq.c"          the sequencer's hooks
 voice.c       trk_note_on         lnp_hush test                 a part change: no new notes on a ringing track
 voice.c       engine_block        fm6_eff_drop()                Felucca #315 port: FM6's copy made again on return
+voice.c       voice_alloc, glide_set, mono_play, trk_note_on, trk_note_off, engine_block, track_render (2.8, GLIDE) a J- engine
+  glides as on the Yei Edition (lnp_jgl_*, before voice_alloc; shared/engines/je_glide.h): the knob's time, every note
+  from the one before. The other engines as before. A SLIDE with GLIDE off keeps this firmware's 50 ms. tests/lnp_glide_test.c.
 ui.c          (after protos)      #include "lnp_ui.h"           the interface's LIVEnPERF state and names
 ui.c          open_family         lnp_on_open_family(),         a page over STAGE; a button opens its first page (from STAGE too)
                                   lnp_on_family_opened()        (Jim N6); the drums' first page (C1-5)
