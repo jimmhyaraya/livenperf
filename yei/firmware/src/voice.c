@@ -368,18 +368,13 @@ static voice_t *voice_alloc(track_t *t, uint32_t note)
  * part, gl_fr the rest (track_render adds it to the fine factor).
  * With GLIDE on every note starts from the one before, joined or not: MONO / LEGATO / UNISON from where the part's pitch
  * is (it goes on after the key-up and the voice's end, as the Minimoog's: engine_block); POLY from the last note played
- * before the chord (keys within GL_CHORD blocks are one, all from the same note). None after a load */
-#define GL_CHORD 55u                                    /* 40 ms */
-#define GL_ONE 65536                                    /* 1/16 semitone */
+ * before the chord (keys within JE_GL_CHORD blocks are one, all from the same note). None after a load */
+#include "je.h"
+#include JE_SRC(je_glide.h)             /* (0.7.7) the law, a block's step and a note's origin: one code with LIVEnPERF */
+#define GL_ONE JE_GL_ONE                                /* 1/16 semitone */
 static uint16_t gl_fr[NTRK][NVOICE];
-static struct {
-    uint8_t last, from;                                 /* the last note played, the chord's origin: + 1, 0 none */
-    uint8_t age;                                        /* blocks since the chord's first key (up to 255) */
-} gl_p[NTRK];
-static int32_t gl_rate(int32_t g)                       /* a block's step; 0: a SLIDE (seq.c) with GLIDE off, as ever */
-{
-    return g ? (int32_t)(pitch_inc((uint32_t)(1954 - (g & 127) * 25 / 2)) >> 10) : (int32_t)(ENV_LIN[40] >> 14) * GL_ONE;
-}
+static je_glide_t gl_p[NTRK];
+#define gl_rate je_gl_rate                              /* a block's step; 0: a SLIDE (seq.c) with GLIDE off, as ever */
 static inline uint16_t *gl_frac(const voice_t *v)
 {
     uint32_t k = (uint32_t)((const uint8_t *)v - (const uint8_t *)trk) / (uint32_t)sizeof(track_t) % NTRK;
@@ -394,7 +389,7 @@ static void gl_put(voice_t *v, int32_t c)
 static void glide_tick(const track_t *t, voice_t *v)    /* a block of it, up to the note exactly */
 {
     int32_t c = gl_pos(v), st = v->gstep ? v->gstep : gl_rate(T_GLIDE(t));
-    gl_put(v, c + clamp(v->pitch16 * GL_ONE - c, -st, st));
+    gl_put(v, je_gl_tick(c, v->pitch16, st));
 }
 static void glide_set(track_t *t, voice_t *v, int32_t from)   /* from: where it starts, < 0 on the note */
 {
@@ -402,21 +397,12 @@ static void glide_set(track_t *t, voice_t *v, int32_t from)   /* from: where it 
     if (from < 0)
         from = v->pitch16 * GL_ONE;
     gl_put(v, from);
-    if (t->p[P_GLMODE]) {
-        int32_t d = v->pitch16 * GL_ONE - from;
-        d = ((d < 0 ? -d : d) + GL_ONE - 1) >> 16;
-        v->gstep = d * (gl_rate(T_GLIDE(t)) >> 4) / 12;
-    }
+    if (t->p[P_GLMODE])
+        v->gstep = je_gl_tstep(from, v->pitch16, gl_rate(T_GLIDE(t)));
 }
 static int32_t glide_from(track_t *t, uint32_t note)    /* POLY: a note-on's origin, < 0 none (counts it with GLIDE off too) */
 {
-    uint32_t k = (uint32_t)(t - trk) % NTRK;
-    if (gl_p[k].age > GL_CHORD) {
-        gl_p[k].from = gl_p[k].last;
-        gl_p[k].age = 0;
-    }
-    gl_p[k].last = (uint8_t)(note + 1u);
-    return T_GLIDE(t) && gl_p[k].from ? (gl_p[k].from - 1) * 16 * GL_ONE : -1;
+    return je_gl_poly(&gl_p[(uint32_t)(t - trk) % NTRK], note, T_GLIDE(t) != 0);
 }
 
 #if FELUCCA_JUNO
@@ -479,14 +465,8 @@ static void voice_start(track_t *t, voice_t *v, uint32_t note, uint32_t vel, int
 static void mono_play(track_t *t, uint32_t note, uint32_t vel, int retrig, int glide)
 {
     uint32_t mode = (uint32_t)t->p[P_VOICE], nv = mode == V_UNISON ? trk_nvoice(t) : 1u, i;
-    uint32_t k = (uint32_t)(t - trk) % NTRK, last = gl_p[k].last;
-    int32_t from0 = -1;                                 /* a glide starts where the first voice's pitch is (its last note */
-    if (glide && (t->v[0].active || (last && t->v[0].note + 1u == last)))   /* the part's), else on the last note */
-        from0 = gl_pos(&t->v[0]);
-    else if (glide && last)
-        from0 = (int32_t)(last - 1u) * 16 * GL_ONE;
-    gl_p[k].last = (uint8_t)(note + 1u);
-    gl_p[k].age = 255u;                                 /* (POLY next: this one its origin) */
+    /* a glide starts where the first voice's pitch is (its last note the part's), else on the last note (je_gl_mono) */
+    int32_t from0 = je_gl_mono(&gl_p[(uint32_t)(t - trk) % NTRK], note, glide, t->v[0].active, t->v[0].note, gl_pos(&t->v[0]));
     for (i = 0; i < nv; i++) {
         voice_t *v = &t->v[i];
         int32_t from = glide && v->active ? gl_pos(v) : from0;
@@ -763,7 +743,7 @@ static void trk_load_held(track_t *t)                   /* .. and what waits now
 static void engine_block(track_t *t)
 {
     uint32_t i, j, n, k = (uint32_t)(t - trk) % NTRK;
-    gl_p[k].age += gl_p[k].age < 255u;
+    je_gl_block(&gl_p[k]);
     if (T_GLIDE(t) && !t->v[0].active)               /* (the mono note's glide goes on: mono_play) */
         glide_tick(t, &t->v[0]);
     for (i = 0; i < t->xp_n; i++)
@@ -791,8 +771,7 @@ static void engine_block(track_t *t)
         }
         t->nmono = 0;
         t->mono_note = 0;
-        gl_p[k].last = gl_p[k].from = 0;                /* (the new sound's first note does not glide) */
-        gl_p[k].age = 255u;
+        je_gl_reset(&gl_p[k]);                          /* (the new sound's first note does not glide) */
         part_fx_rest(t);
         vdc_r[k][0] = vdc_r[k][1] = 0;
         snd_snap[k] = 0;
