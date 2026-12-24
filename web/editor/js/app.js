@@ -59,7 +59,7 @@ import { keeper, EDITIONS } from "./keep.js";
 import { unitVers, stamp, newer } from "./soundver.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.41.0";
+export const EDITOR_VERSION = "0.42.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
