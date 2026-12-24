@@ -90,6 +90,11 @@
 #ifndef PRO_LORATE                      /* optional: LO FREQ's rate for B's FREQUENCY t (semitones), a phase step a sample */
 #define PRO_LORATE(p, t) ((uint32_t)((t) * (t) / 4 + 1) * 24348u)
 #endif
+#ifndef PRO_PMODC                       /* optional: POLY-MOD FILT ENV's reach on A's pitch for the amount a (0 .. 127), 1/256
+                                         * semitone at the envelope's top; a host may give it between two amounts (a knob
+                                         * turned: no steps) */
+#define PRO_PMODC(t, p, a) ((a) * (4936 - 16 * (a)) / 30)
+#endif
 #ifndef PRO_EPWX                        /* optional: how far FILT ENV at its most moves A's pulse width, in 16ths of a
                                          * whole turn (16: one turn) */
 #define PRO_EPWX(p) 16
@@ -440,8 +445,8 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             ia += (uint32_t)((int32_t)(ia >> 12) * m->fine);
     }
     /* the envelope on A's pitch: 1306 x - 538 x^2 sixteenths of a semitone (768 at the top) */
-    if (eA && amt) {
-        int32_t e = mulq15(m->envq15, amt * (4936 - 16 * amt) / 30), f = clamp(((m->pitch16 + la + fa) << 4) + e, 0, 2047 << 4);   /* (1/256 st) */
+    if (eA && (amt || PRO_PMODC(t, p, amt))) {
+        int32_t e = mulq15(m->envq15, PRO_PMODC(t, p, amt)), f = clamp(((m->pitch16 + la + fa) << 4) + e, 0, 2047 << 4);   /* (1/256 st) */
         ia = pitch_inc((uint32_t)f >> 4);
         ia += (uint32_t)((int32_t)(ia >> 12) * (((f & 15) * 15) >> 4));
         if (m->fine)

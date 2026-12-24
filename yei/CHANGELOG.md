@@ -2,6 +2,7 @@
 
 ## Next 
 
+- (0.7.8) J-PRO: POLY-MOD's FILT ENV turned while a synced sound plays (Slow Sync Sweep) moved A's pitch in steps of up to 0.64 semitone; the amount now follows the knob 35 ms behind, between two values (engine hook PRO_PMODC; at rest every sound bit for bit as before) (JJ).
 - (0.7.8) PATCH's list: the eight names in larger white letters (a long one whole, in the small ones) and, over them, the pages of 8 as the top row of pads has them, the one shown filled (JJ, UX).
 - (0.7.8) The FX page's last section, DRIVE and LEVEL, is titled OUTPUT (it was PRESET) on the eleven synths (JJ, UX).
 - (0.7.7) J-PRO Delayed Harmonic, by ear on a third page and measured against the video: A 39 semitones over B, B a triangle alone, a narrower pulse and CUTOFF 6.1; its level set again.

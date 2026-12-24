@@ -64,6 +64,18 @@
  * same note, 4 to 6 dB down at the end of the saw and no silence; ours was silent over half of it) */
 #define PRO_BPW(p) (PRO_WFULL(p) ? JE_PRO_BPW : 142)
 #define PRO_EPWX(p) (PRO_WFULL(p) ? je_pro_epwx(clamp((p)[PRO_PMOD], 0, 127)) : 16)
+/* (0.7.8, JJ 30: Slow Sync Sweep, POLY-MOD's FILT ENV turned: the sweep moved in steps) the amount as the envelope's
+ * reach on A's pitch takes it: after the knob, 35 ms behind (Q12; yei_pro_block moves it once a block), so a step
+ * of the knob, up to 0.64 semitone of a synced A, is a short glide. At rest: the amount itself, bit for bit. A part
+ * that is silent, or a jump of more than 32 (another sound): there at once */
+static int32_t yei_pmq[NTRK];
+static int32_t yei_pro_pmodc(const track_t *t)
+{
+    int32_t q = yei_pmq[(uint32_t)(t - trk) % NTRK], a = q >> 12, f = q & 4095;
+    int32_t c0 = a * (4936 - 16 * a) / 30, c1 = (a + 1) * (4936 - 16 * (a + 1)) / 30;
+    return c0 + (((c1 - c0) * f) >> 12);
+}
+#define PRO_PMODC(t, p, a) yei_pro_pmodc(t)
 /* (.. and LO FREQ's rate as the original's knob has it. (0.7.5) Measured on the rev. 2, on the sidebands B leaves around
  * a held note: FREQUENCY 0, 0.53 Hz (Sawtooth Arpeggiator: a saw every 1.9 s); 3, 7.75 Hz (Pulse Width Mod); 4, 12.5 Hz
  * (Random Arpeggiator); 5.5, 25.25 Hz (Sweeping Harmonics): 8.2 semitones a mark from 3 up, and so past 5.5 (not
@@ -118,6 +130,9 @@ static void yei_pro_block(uint32_t ti, const int16_t *p, int sounding)
     int32_t d = (p[P_ED_FLT] << 8) - pro_fa[ti], r = (d < 0 ? -d : d) >> 5;
     if (r < 5)
         r = 5;
+    int32_t g = clamp(p[PRO_PMOD], 0, 127) << 12, e = g - yei_pmq[ti];
+    yei_pmq[ti] = !(sounding && pro_fa_on[ti]) || e > (32 << 12) || e < -(32 << 12) || (e > -48 && e < 48) ? g
+                  : yei_pmq[ti] + e / 48;              /* (0.7.8: POLY-MOD's FILT ENV amount on A's pitch, above) */
     pro_fa[ti] = sounding && pro_fa_on[ti] ? pro_fa[ti] + clamp(d, -r, r) : p[P_ED_FLT] << 8;
     pro_fa_on[ti] = (uint8_t)sounding;
     pro_fa_now = pro_fa[ti];
