@@ -6,11 +6,11 @@
 // Commands (web/EDITOR_PROTOCOL.md, "Yei Edition"): INFO 1, PRESET 8, NAMES 10, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, FM6_GET 68,
 // FM6_PUT 69, YEI_INFO 82 .. YEI_RESET_ALL 89; from format 2 YEI_LOAD 90, YEI_STORE 91, YEI_NOW 92, SOUND_VER 103. J-FAV's 32 places (numbers
 // 512..543, a sound of any synth) are the unit's user presets: UP_LIST 16, UP_GET 17, UP_PUT 18.
-import { Reader, parse, v14enc, v14dec, DeviceError } from "./proto.js?v=7bffa944";
-import { SoundEditor } from "./sound.js?v=7bffa944";
-import * as Y from "./ye.js?v=7bffa944";
-import { FM6 } from "./fm6.js?v=7bffa944";
-import { J106 } from "./yenames.js?v=7bffa944";
+import { Reader, parse, v14enc, v14dec, DeviceError } from "./proto.js?v=10a9be3f";
+import { SoundEditor } from "./sound.js?v=10a9be3f";
+import * as Y from "./ye.js?v=10a9be3f";
+import { FM6 } from "./fm6.js?v=10a9be3f";
+import { J106 } from "./yenames.js?v=10a9be3f";
 
 export const isYei = (id) => !!id && ((id.version >= 568000 && id.version <= 568999) || /yei/i.test(id.text || ""));
 export const yeiVersion = (n) => (n >= 568000 && n <= 568999 ? `${Math.floor(n / 100) % 10}.${Math.floor(n / 10) % 10}.${n % 10}` : "");

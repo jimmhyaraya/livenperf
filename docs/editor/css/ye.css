@@ -24,5 +24,5 @@ body.ye .tabs button:not([data-tab="ye"], [data-tab="backup"], [data-tab="commun
 .yehint { padding: 40px 12px; text-align: center; }
 @media (max-width: 860px) { .yebody { grid-template-columns: minmax(0, 1fr); } .yelist ol { max-height: 34vh; } }
 .abctl { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; }
-.abctl button.on { background: #ffb54a; color: #1a1206; border-color: #ffb54a; }
+.abctl button.on, .pview button.on { background: #ffb54a; color: #1a1206; border-color: #ffb54a; }
 .abctl .abn { color: #8a6a3a; min-width: 9ch; }
