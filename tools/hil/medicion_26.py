@@ -361,8 +361,10 @@ def main():
     try:
         m.curva(o.veces) if o.curva else m.ataque(o.veces) if o.ataque else m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
     finally:
-        m.cierra()
-        m.nucleo("al terminar")
+        try:
+            m.nucleo("al terminar")
+        finally:                                          # (si no contesta, igual se callan las notas y se cierra)
+            m.cierra()
 
 
 if __name__ == "__main__":
