@@ -1067,6 +1067,49 @@ static void t_last(void)
     printf("yei quiet: (the autosave alone: chosen, 30 s played, switched off 8 s after: %s)\n", at() == 70u ? "back" : "lost");
 }
 
+/* (0.7.6) the editor's 90 YEI_LOAD, 91 YEI_STORE, 92 YEI_NOW and 102 SOUND_VER */
+static void t_ed76(void)
+{
+    uint8_t a[20];
+    int rc;
+    uint32_t u = YEI_GU * YEI_GSIZE + 3u;
+    a[0] = 200 & 127, a[1] = 200 >> 7;
+    ask(ED_YEI_LOAD, a, 2, &rc);
+    CK(rc == 0 && jr_cur(TSEL) == 200u, "90 YEI_LOAD 200 (a J-106 preset past 127): rc %d, plays %u", rc, (unsigned)jr_cur(TSEL));
+    a[0] = 321 & 127, a[1] = 321 >> 7;
+    ask(ED_YEI_LOAD, a, 2, &rc);
+    CK(rc == 0 && jr_cur(TSEL) == 321u, "90 YEI_LOAD 321 (J-PRO): rc %d, plays %u", rc, (unsigned)jr_cur(TSEL));
+    ask(ED_YEI_NOW, a, 0, &rc);
+    CK(rc == 0, "92 YEI_NOW: unchanged (%d)", rc);
+    TSEL->p[P_TST] = (int16_t)(TSEL->p[P_TST] ^ 5);
+    jr_dirty = 1, jr_dirty_of = 321;
+    ask(ED_YEI_NOW, a, 0, &rc);
+    CK(rc == 1, "92 YEI_NOW: changed (%d)", rc);
+    a[0] = 322 & 127, a[1] = 322 >> 7, a[2] = 0;
+    ask(ED_YEI_STORE, a, 3, &rc);
+    CK(rc == 1 && !yei_store_edited(322), "91 YEI_STORE on a preset it does not play: rc 1 (%d), nothing written", rc);
+    a[0] = 321 & 127, a[1] = 321 >> 7, a[2] = 'E', a[3] = 'D', a[4] = 0;
+    ask(ED_YEI_STORE, a, 5, &rc);
+    {
+        char n[16] = "";
+        uint32_t i;
+        for (i = 0; i < 4000u && !yei_store_edited(321); i++)
+            pass();
+        yei_store_load(321, 0, n);
+        CK(rc == 0 && yei_store_edited(321) && !strcmp(n, "ED") && !jr_dirty, "91 YEI_STORE 321 \"ED\": rc %d, edited %d, name %s, the asterisk gone", rc, yei_store_edited(321), n);
+    }
+    a[0] = (uint8_t)(u & 127u), a[1] = (uint8_t)(u >> 7), a[2] = 'F', a[3] = 0;
+    ask(ED_YEI_STORE, a, 4, &rc);
+    CK(rc == 0 && TSEL->user == 4 && jr_cur(TSEL) == u, "91 YEI_STORE on J-FAV 4: rc %d, the track plays it (%u)", rc, (unsigned)jr_cur(TSEL));
+    a[0] = (uint8_t)((u + 17u) & 127u), a[1] = (uint8_t)((u + 17u) >> 7);
+    ask(ED_YEI_LOAD, a, 2, &rc);
+    CK(rc == 1 && jr_cur(TSEL) == u, "90 YEI_LOAD of an empty J-FAV: rc 1 (%d), the sound stays", rc);
+    ask(ED_SOUND_VER, a, 0, &rc);
+    CK(rc == 1, "102 SOUND_VER answers, the last engine's version 1 (%d)", rc);
+    ask(ED_YEI_INFO, a, 0, &rc);
+    a[0] = 321 & 127, a[1] = 321 >> 7;
+    ask(ED_YEI_RESET, a, 2, &rc);
+}
 int main(void)
 {
     host_tracks_init();
@@ -1093,6 +1136,7 @@ int main(void)
 #else
     CK(0, "several saves waiting, power cuts: not in this firmware");
 #endif
+    t_ed76();
     printf("yei quiet: %s (%d FAIL)\n", bad ? "FAILED" : "all ok", bad);
     return bad != 0;
 }

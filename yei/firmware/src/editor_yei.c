@@ -5,7 +5,9 @@
  * back to factory (one, all). A preset number is two 7-bit bytes, LSB first (0..1023). Large frames: handled in place
  * (editor.c ed_service: every cmd from 11 up). */
 enum { ED_YEI_INFO = 82, ED_YEI_ORDER_GET, ED_YEI_ORDER_SET, ED_YEI_LIST, ED_YEI_GET, ED_YEI_PUT, ED_YEI_RESET,
-       ED_YEI_RESET_ALL };
+       ED_YEI_RESET_ALL, ED_YEI_LOAD, ED_YEI_STORE, ED_YEI_NOW,   /* (0.7.6, format 2) 90 .. 92: only where jr106.c is built */
+       ED_SOUND_VER = 102 };                                        /* (0.7.6) the engines' sound versions: LIVEnPERF's too */
+#include JE_SRC(je_sound_ver.h)
 
 static uint32_t ed_yei_u14(const uint8_t *a) { return (uint32_t)(a[0] & 127u) | (uint32_t)(a[1] & 127u) << 7; }
 static void ed_yei_b14(uint32_t v) { ed_b(v); ed_b(v >> 7); }
@@ -21,7 +23,11 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
     case ED_YEI_INFO:                                      /* -> format, presets, key space, capacity, edited, custom */
         if (na)
             return 0;
+#ifdef JR_ED
+        ed_b(2);                                           /* (0.7.6: with 90 .. 92 and 102) */
+#else
         ed_b(1);
+#endif
         ed_yei_b14(YEI_NPRESETS);
         ed_yei_b14(YEI_PRESET_MAX);
         ed_yei_b14(YEI_STORE_MAX);
@@ -175,6 +181,50 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
         if (na)
             return 0;
         ed_b(ed_flash_stop() ? 4u : ed_yei_rc(yei_store_reset_all()));
+        return 1;
+#ifdef JR_ED
+    case ED_YEI_LOAD: {                                    /* preset -> preset, rc (1: no such preset, an empty J-FAV) */
+        uint32_t p;
+        if (na != 2u)
+            return 0;
+        p = ed_yei_u14(a);
+        ed_yei_b14(p);
+        ed_b(jr_ed_load(p) ? 0u : 1u);
+        return 1;
+    }
+    case ED_YEI_STORE: {                                   /* preset, name\0 ("": the name it has) -> preset, rc: what the
+                                                            * selected track plays, as BT saves it (preset: the one it
+                                                            * plays, or a J-FAV slot) */
+        char n[13];
+        uint32_t p;
+        if (na < 3u || na > 15u || a[na - 1u])
+            return 0;
+        p = ed_yei_u14(a);
+        for (i = 0; i + 2u < na; i++)
+            n[i] = (char)a[i + 2u];
+        ed_yei_b14(p);
+        ed_b(jr_ed_store(p, n));
+        return 1;
+    }
+    case ED_YEI_NOW: {                                     /* -> preset (16383: none), 1: changed since it was loaded */
+        uint32_t d, p;
+        if (na)
+            return 0;
+        p = jr_ed_now(&d);
+        ed_yei_b14(p == YEI_NONE ? 16383u : p);
+        ed_b(d);
+        return 1;
+    }
+#endif
+    case ED_SOUND_VER:                                     /* -> 1, n, n x (name\0, version 1..127) */
+        if (na)
+            return 0;
+        ed_b(1);
+        ed_b(sizeof JE_SOUND_VER / sizeof JE_SOUND_VER[0]);
+        for (i = 0; i < sizeof JE_SOUND_VER / sizeof JE_SOUND_VER[0]; i++) {
+            ed_str(JE_SOUND_VER[i].name, 8);
+            ed_b(JE_SOUND_VER[i].ver);
+        }
         return 1;
     default:
         return 0;

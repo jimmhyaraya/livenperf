@@ -3037,6 +3037,64 @@ static void jr_draw(void)
         jr_view = 0;
     ui.force = 0;
 }
+
+/* (0.7.6) the editor's commands 90 .. 92 (editor_yei.c): a preset loaded as < and > load it (the user's version, its
+ * voice), what the selected track plays saved as BT saves it, and which preset that is */
+#define JR_ED 1
+static int jr_ed_load(uint32_t idx) { return jr_load_q(idx, 1); }
+static uint32_t jr_ed_now(uint32_t *dirty)
+{
+    uint32_t c = jr_cur(TSEL);
+    *dirty = c != YEI_NONE && jr_dirty && jr_dirty_of == c;
+    return c;
+}
+static uint32_t jr_ed_store(uint32_t idx, const char *name)   /* the reply's rc: 0 ok, 1 arguments, 2 flash, 3 full, 4 stop */
+{
+    track_t *t = TSEL;
+    uint32_t cur = jr_cur(t), k = idx % YEI_GSIZE;
+    int rc;
+    if (idx >= YEI_NPRESET || cur == YEI_NONE || (idx / YEI_GSIZE == YEI_GU ? k >= JR_NUSER : idx != cur))
+        return 1;                                       /* (a preset's version: the one it plays; else a J-FAV slot) */
+    jr_stop_first();
+    if (transport_busy())
+        return 4;
+    jr_seq_cancel_all();
+    jr_glide_flush(t);
+    ypn_swap(1);
+    st_defer = 1;
+    if (idx / YEI_GSIZE == YEI_GU) {
+        char n[17];
+        if (!name[0]) {
+            jr_name_of(cur, n);
+            n[12] = 0;
+            name = n;
+        }
+        rc = up_store(k, name);
+        st_defer = 0;
+        if (rc == 0 || rc == 3 || rc == UP_LATER) {
+            t->user = (uint8_t)(k + 1u);
+            jr_caught_of = (uint16_t)jr_cur(t);
+            jr_caught_gen = jr_load_gen;
+            jr_plist = JR_LUSER;
+            jr_ppage = (uint8_t)(k / 8u);
+            jr_last[JR_LUSER] = (uint16_t)(idx + 1u);
+            rc = 0;
+        } else {
+            rc = rc == 1 ? -1 : -2;
+        }
+    } else {
+        rc = yei_store_save_named((uint16_t)idx, name[0] ? name : 0);
+        st_defer = 0;
+        rc = rc >= YEI_OK ? 0 : rc == YEI_EARG ? -1 : rc == YEI_EFULL ? -3 : rc == YEI_EBUSY ? -4 : -2;
+    }
+    ypn_swap(0);
+    jr_write = 0;
+    jr_save_of = 0;
+    if (!rc)
+        jr_dirty = 0;
+    ui.force = 1;
+    return (uint32_t)-rc;
+}
 #else
 #define JR106 0
 #endif

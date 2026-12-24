@@ -1,6 +1,7 @@
 # Changelog
 
 ## Next 
+- (0.7.6) Editor protocol: YEI_LOAD (90), YEI_STORE (91) and YEI_NOW (92) load a preset as < and > do, save what plays as BT does and tell which preset plays; SOUND_VER (102) gives each J- engine's sound version. YEI_INFO answers format 2.
 - (0.7.6) J-PRO, its own sounds: POLY-MOD's FILT ENV and OSC B knobs act from the first turn (OSC B did nothing until a POLY-MOD pad had been pressed, and that pad then dropped what had been turned; QA Y75-3). The sound is the same until a knob moves.
 - (0.7.6) J-PRO: Random Arpeggiator at the others' level (half a dB up; QA Y75-2).
 - (0.7.6) TUNE on the panels' knob pages turns faster when turned fast, as the other knobs (J-106, J-MINI, J-FISA, J-B3, J-DX7; QA Y70-36).
