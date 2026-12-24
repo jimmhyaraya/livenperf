@@ -342,6 +342,46 @@ int main(void)
                 CHECK(!n1 || !n2 || strcmp(s1, s2) || strcmp(n1, n2), "%s: %s has two %s in a row", ENGINES[e]->name, s1, n1);
             }
     }
+    /* (2.8, UX 24-Dec) ENV DEST and the LFO's pages of a synth with a panel: no value the panel has is there too; the
+     * pages stay; an empty place turns nothing; a synth without a panel keeps every place */
+    for (e = 0; e < NENGINES; e++) {
+        const synpanel_t *q = ENGINES[e]->panel;
+        uint32_t pgs = 0, left = 0;
+        if (ENG_HIDDEN(e) || !ENGINES[e]->npresets)
+            continue;
+        engine(e);
+        for (i = 0; i < NPAGES; i++) {
+            const page_t *pg = &PAGES[i];
+            if (pg->scope != SC_TRACK || !(pg->fam == FAM_LFO || (pg->fam == FAM_ENV && pg->id[0] == P_ED_FLT)))
+                continue;
+            pgs += page_shown(pg) != 0;
+            for (k = 0; k < 4u; k++) {
+                uint32_t id = page_id(pg, k), v = id == P_ED_FLT && ENGINES[e]->fltv ? ENGINES[e]->fltv : id, j;
+                if (!q) {
+                    CHECK(id == pg->id[k], "%s has no panel: %s keeps its place %u", ENGINES[e]->name, pg->title, (unsigned)k);
+                    continue;
+                }
+                left += id != 0xFFu;
+                for (j = 0; id != 0xFFu && j < q->n; j++)
+                    CHECK(q->k[j].id != v, "%s: %s shows a value its panel has (place %u, id %u)", ENGINES[e]->name, pg->title, (unsigned)k, (unsigned)id);
+                if (id == 0xFFu && pg->id[k] != 0xFFu) {
+                    int16_t *vp = 0;
+                    CHECK(!page_desc(pg, k, &vp) && !vp, "%s: %s's empty place %u has no value to turn", ENGINES[e]->name, pg->title, (unsigned)k);
+                }
+            }
+        }
+        CHECK(pgs == 4u, "%s: ENV DEST and the LFO's three pages are all there (%u)", ENGINES[e]->name, (unsigned)pgs);
+        CHECK(!q || left >= 4u, "%s: places are left on them (%u)", ENGINES[e]->name, (unsigned)left);
+    }
+    engine(ENGI_POLYMOD);
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].scope == SC_TRACK && PAGES[i].fam == FAM_LFO && PAGES[i].id[1] == P_LWAVE)
+            CHECK(page_id(&PAGES[i], 1) == 0xFFu && page_id(&PAGES[i], 0) == 0xFFu && page_id(&PAGES[i], 2) == P_LPHASE,
+                  "J-PRO: the LFO page has no WAVE (the panel's SHAPE switches) and no RATE, PHASE stays");
+    engine(ENGI_JU8);
+    for (i = 0; i < NPAGES; i++)
+        if (PAGES[i].scope == SC_TRACK && PAGES[i].fam == FAM_ENV && PAGES[i].id[0] == P_ED_FLT)
+            CHECK(page_id(&PAGES[i], 0) == 0xFFu, "J-8: ENV DEST's FLT is the panel's ENV (.fltv): not there too");
     /* 9: a turn draws its knob and the large line, not the screen (the first lights the knob: all of it) */
     engine(ENGI_DCO);
     encs[panel.enc[EN_K1]] += 1; frames(3);

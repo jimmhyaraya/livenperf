@@ -643,6 +643,16 @@ static uint32_t page_id(const page_t *pg, uint32_t slot)
             return id < e->panel->n ? e->panel->k[id].id : 0xFFu;
         return id < 8u && e->edit[id].label && e->edit[id].label[0] != '-' ? P_E0 + id : 0xFFu;   /* (its EDIT 1, EDIT 2) */
     }
+    /* (LIVEnPERF 2.8, UX 24-Dec) ENV DEST and the LFO's pages of a synth with a panel: a value its panel has is not here
+     * too (the place is empty; the page stays). ENV DEST's FLT of J-8 and J-OBX is their own value (.fltv); J-PRO's LFO
+     * wave is the panel's SHAPE switches */
+    if (pg->scope == SC_TRACK && id < P_NALL && !is_drum(TSEL) && (pg->fam == FAM_LFO || (pg->fam == FAM_ENV && pg->id[0] == P_ED_FLT))) {
+        const engine_t *e = ENGINES[TSEL->eng_req % NENGINES];
+        uint32_t i, v = id == P_ED_FLT && e->fltv ? e->fltv : id;
+        for (i = 0; e->panel && i < e->panel->n; i++)
+            if (e->panel->k[i].id == v || (id == P_LWAVE && TSEL->eng_req % NENGINES == ENGI_POLYMOD && e->panel->k[i].id == P_SW0 + PRO_SW_LFO))
+                return 0xFFu;
+    }
     return id;
 }
 static int page_shown(const page_t *pg)
