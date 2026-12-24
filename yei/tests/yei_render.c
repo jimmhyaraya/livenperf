@@ -1947,6 +1947,33 @@ int main(int argc, char **argv)
             }
             ycheck(ok && !bad, "YEI-P-13: J-PRO B LO FREQ: on / off keeps B's waves and KEYBOARD on the 59 sounds, a load its own");
         }
+        {   /* (0.7.6, QA Y76-1) J-PRO's two POLY-MOD amounts, FILT ENV (MOD K1) and OSC B (K2), on the 59 sounds: before
+             * any turn each knob shows the amount it has (a sound of before keeps one amount and a route: the route's
+             * source shows it, the other 0.0), so the first click of one never changes the other's number */
+            uint32_t n = yg_count(YEI_GP), bad = 0, own = 0, w;
+            for (i = 0; i < n; i++)
+                for (w = 0; w < 2u; w++) {
+                    char nm[16], a0[24], b0[24], a1[24], b1[24];
+                    yload(YEI_GP * YEI_GSIZE + i);
+                    jr_page = 0;
+                    jr_kshow(0, nm, a0);
+                    if (strcmp(nm, "PM FILT ENV"))
+                        bad++;
+                    jr_kshow(1, nm, b0);
+                    if (strcmp(nm, "PM OSC B"))
+                        bad++;
+                    own += !w && !TSEL->p[PRO_PMDST] && strcmp(b0, "0.0");
+                    fm1_ms += 500u;
+                    jr_turn(w, 1);
+                    jr_glide_flush(TSEL);
+                    jr_kshow(0, nm, a1), jr_kshow(1, nm, b1);
+                    if (strcmp(w ? a0 : b0, w ? a1 : b1))
+                        bad++, printf("yei:   J-PRO %u: a click of %s: the other %s -> %s\n", i, w ? "OSC B" : "FILT ENV",
+                                      w ? a0 : b0, w ? a1 : b1);
+                }
+            ycheck(!bad && own == 10u, "0.7.6 (Y76-1): J-PRO FILT ENV and OSC B show their own amount before a turn, a click of one leaves the other")
+                || printf("yei:   %u bad, %u sounds of before with OSC B's amount\n", bad, own);
+        }
         yload(0);
     }
     {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-FISA TUNE */

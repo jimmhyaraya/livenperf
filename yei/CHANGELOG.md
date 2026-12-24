@@ -2,6 +2,8 @@
 
 ## Next 
 - ARP held: the arpeggiator's eight controls are now one page of round knobs in the synth's own panel and colour (ARP: MODE, RATE, OCT, GATE; FEEL: SWING, PROB; KEYS: HOLD, ORDER), instead of the two older pages. KNOB BANK, FX, PATCH or ARP held again go back. A short press of ARP still turns the arpeggio on and off.
+- (0.7.6) J-PRO, the original's programs: Sync I, Sync II and Organ With Resonance follow the rev. 2 of the video where its sound and the patch sheet's numbers part, chosen by ear on the listening page (Sync I: POLY-MOD FILT ENV 3.9, filter DECAY 7.0; Sync II: 3.6 and 7.8; Organ With Resonance: CUTOFF 2.1, and its level to match). A saved version of these three keeps what it had.
+- (0.7.6) J-PRO, its own sounds: before any turn, POLY-MOD's FILT ENV and OSC B knobs each show the amount they have (ten sounds showed OSC B's amount on FILT ENV until one was turned; the sound was right; QA Y76-1).
 - (0.7.6) Editor protocol: YEI_LOADSTAT (93) reads the processor's load, the longest audio buffer and the notes let go since its last reset, for measuring how many notes each synth holds (`tools/yei_load.py`, over USB-MIDI; nothing is saved).
 - (0.7.6) J-MINI: the RANGE and WAVE selectors of the three oscillators move one position a click however fast they turn (a quick turn jumped from the first position to the last).
 - (0.7.6) LIM on the pages of round knobs and PADS: a reduction of 10 dB or more is drawn whole (its last digit was cut on redraw and reached FADERS).

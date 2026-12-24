@@ -60,6 +60,16 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
     if n == "Muted Clav":       # (the one value not the sheet's drawing's, Jim's yes: its AMPLIFIER has DECAY 0 and
         r["V D"] = 7.5          # SUSTAIN 0, a click, and its own text a sound that dies slowly; the rev. 2's falls
                                 # 10 dB in 0.8 s; JJ, by ear on the keyboard, set 7.7)
+    # (0.7.6, 24-Dec) three more, chosen by ear on the listening page against the rev. 2 of the video, the sheet's value
+    # and the one fitted to the video side by side (Jim's answers): the rev. 2's sweep of the slave is longer and
+    # shallower than the sheets' numbers give with our laws, and its organ's filter lower. No law was found that fits
+    # these and leaves Brass and Octave Sawteeth where they match (measured: medir-contra-original), so they are values
+    if n == "Sync I":
+        r["PM FILT ENV"], r["F D"] = 3.9, 7.0           # (the sheet: 6.2 and 6.0)
+    if n == "Sync II":
+        r["PM FILT ENV"], r["F D"] = 3.6, 7.8           # (the sheet: 7.0 and 7.0)
+    if n == "Organ Res":
+        r["CUTOFF"] = 2.1                               # (the sheet: 3.4)
     bw = [k for k, w in enumerate(("B SAW", "B TRI", "B PLS")) if r[w]]
     aw = r["A SAW"] or r["A PLS"]
     low = r["LO FREQ"] or not r["B KBD"] or tn[1] < 0

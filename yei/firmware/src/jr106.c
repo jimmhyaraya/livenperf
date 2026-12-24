@@ -742,6 +742,11 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
         break;
     }
     x = clamp(jr_target(t, id), lo, d->max);
+    if ((id == P_E4 || id == PRO_PMB) && eng_idx(t->eng_req) == ENGI_POLYMOD) {
+        int16_t nf[3];                                  /* (0.7.6, QA Y76-1) a sound of before the two POLY-MOD knobs: */
+        if (pro_newform(t->p, nf))                      /* each shows the amount it will have at its first turn (the */
+            x = clamp(id == P_E4 ? nf[1] : nf[0], lo, d->max);   /* source the sound's route names), nothing written */
+    }
     if (d->fmt == F_ENUM || k->show == 1u || k->show == 3u) {   /* the engine's names (3: signed, e.g. -7 ST) */
         param_format(d, x, v, &unit);
         str_cpy(v + str_len(v), unit, 24 - str_len(v));
