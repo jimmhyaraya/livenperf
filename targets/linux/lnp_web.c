@@ -144,7 +144,14 @@ static long load_dir(const char *root, const char *rel, int deep)   /* bytes tak
                 h = (h ^ q->d[i]) * 1099511628211ull;
             snprintf(q->tag, sizeof q->tag, "\"%016llx\"", (unsigned long long)h);
             q->path = strdup(r), q->type = (char *)type_of(r);
-            nfiles++;
+            for (i = 0; i < (size_t)nfiles && strcmp(files[i].path, r); i++) {}
+            if (i < (size_t)nfiles) {                  /* (x and x.gz: the small one) */
+                file t = files[i];
+                if (q->gz)
+                    files[i] = *q, *q = t;
+                free(q->d), free(q->path);
+            } else
+                nfiles++;
         }
     }
     closedir(d);

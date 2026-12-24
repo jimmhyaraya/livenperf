@@ -940,6 +940,7 @@ static void *audio_null(void *u)                     /* no device: real-time pac
 {
     int16_t pcm[2 * VIBE_MAX_BLOCK];
     double t0 = now_s(), per = (double)opt.period / opt.rate;
+    int late = 0;
     (void)u;
     set_rt(70);
     while (!QUIT()) {
@@ -954,7 +955,9 @@ static void *audio_null(void *u)                     /* no device: real-time pac
             if (w > 0) {
                 struct timespec ts = { 0, (long)(w * 1e9) };
                 nanosleep(&ts, 0);
-            }
+                late = 0;
+            } else if (w < -per * (opt.periods - 1) && !late)   /* (a card with this buffer would have run dry: once each time) */
+                late = 1, __atomic_fetch_add(&xruns, 1, __ATOMIC_RELAXED);
         }
     }
     return 0;

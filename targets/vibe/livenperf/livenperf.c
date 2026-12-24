@@ -1705,6 +1705,7 @@ void vibe_on_draw(uint16_t *fb)
     v_io_frame();                                 /* (Port B, v_io.c) FOCUS, rings, button lights: over every page */
 #endif
     V_MT_LEAVE();
+    vwf_late();
     v_mst_keep(0);
     /* the flash: a store write a moment after the last change, never from the audio */
     w = web_flash_writes_count();

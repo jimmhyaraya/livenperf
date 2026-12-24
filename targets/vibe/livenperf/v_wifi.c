@@ -20,6 +20,7 @@
 #define vwf_touch(x, y) ((void)0)
 #define vwf_flip() ((void)0)
 #define vwf_poll() ((void)0)
+#define vwf_late() ((void)0)
 #define vwf_run 0
 #else
 #define QR_N 29u                                    /* version 3, level L: 53 bytes, the two texts fit */
@@ -216,12 +217,17 @@ static void vwf_ask(int on)
     vwf_err[0] = 0, vwf_st = on ? 2 : 0, vwf_ms = fm1_ms, ui.force = 1;
 }
 static int vwf_here(void) { return v_web; }
-static void vwf_poll(void)                          /* each frame: off in SHOW; how it goes, 4 times a second while it matters */
+static void vwf_poll(void)                          /* each frame, under the core's lock: off in SHOW */
 {
     if (!v_web)
         return;
     if (vwf_run && lnp_show)
         vwf_ask(0);
+}
+static void vwf_late(void)                          /* and out of the lock (the sound never waits for the codes): how it goes, */
+{                                                   /* 4 times a second while it matters */
+    if (!v_web)
+        return;
     if ((vwf_on || vwf_run) && fm1_ms - vwf_ms >= 250u) {
         uint8_t was = vwf_st;
         vwf_ms = fm1_ms;
