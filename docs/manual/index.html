@@ -666,7 +666,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td><a href="#eng-j-mini"><b>J-MINI</b></a></td><td>The contour's amount (ENV TO); CUT (LFO TO)</td><td>Pulse width</td><td>8</td></tr>
 <tr><td><a href="#eng-j-pro"><b>J-PRO</b></a></td><td>The filter envelope's amount (ENV TO); CUT (LFO TO)</td><td>Pulse width</td><td>8</td></tr>
 <tr><td><a href="#eng-j-obx"><b>J-OBX</b></a></td><td>The filter’s ENV (ENV TO); CUT (LFO TO)</td><td>Pulse width (LFO TO only)</td><td>8</td></tr>
-<tr><td><a href="#eng-j-8"><b>J-8</b></a></td><td>The filter’s ENV (ENV TO); CUT (LFO TO)</td><td>– (on LFO TO its knob is VCO, shown as PWLFO)</td><td>8</td></tr>
+<tr><td><a href="#eng-j-8"><b>J-8</b></a></td><td>The filter’s ENV (ENV TO); CUT (LFO TO)</td><td>– (on LFO TO its knob is VCO)</td><td>8</td></tr>
 <tr><td><a href="#eng-j-106"><b>J-106</b></a></td><td>CUT</td><td>Pulse width</td><td>6</td></tr>
 <tr><td><a href="#eng-j-c80"><b>J-C80</b></a></td><td>The level the filter envelope's attack reaches (ENV TO); the cutoffs (LFO TO)</td><td>Pulse width</td><td>8</td></tr>
 <tr><td><a href="#eng-j-b3"><b>J-B3</b></a></td><td>–</td><td>–</td><td>8</td></tr>
@@ -805,7 +805,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 
   <h3 id="eng-j-8">J-8</h3>
   <div class="engshots"><figure><img src="img/eng/j-8-edit1.png" alt="J-8 EDIT 1" loading="lazy"><figcaption>EDIT 1: LFO, VCO MOD, VCO-1, VCO-2, MIX</figcaption></figure><figure><img src="img/eng/j-8-edit2.png" alt="J-8 EDIT 2" loading="lazy"><figcaption>EDIT 2: HPF, VCF, ENV-1</figcaption></figure><figure><img src="img/eng/j-8-edit3.png" alt="J-8 EDIT 3" loading="lazy"><figcaption>EDIT 3: LFO, VCF, PORTA, VCO MOD, VCO-1, VCO-2</figcaption></figure><figure><img src="img/eng/j-8-edit4.png" alt="J-8 EDIT 4" loading="lazy"><figcaption>EDIT 4: VCO-2, VCF</figcaption></figure><figure><img src="img/eng/j-8-env2.png" alt="J-8 ENV FLT" loading="lazy"><figcaption>ENV 2: ENV FLT</figcaption></figure></div><p>An eight-voice polysynth voice in the early-1980s style: two oscillators with hard sync and cross modulation, a high-pass, a 12 or 24 dB low-pass, two envelopes and an LFO. New in 2.6. Its voice builds on Mini-Ju08 by Stephane Schmitz (GPL-3.0); the full credits are in LICENSING.md, in the source code.</p>
-  <p><b>How to use it.</b> Start from STRINGS or SAW LEAD. EDIT 2 is the filter: HPF, CUT, RES, how far the envelope opens it (ENV) and ENV-1; MIX, on EDIT 1, balances the two oscillators. The ENV page is the volume's envelope (ADSR on ESRC); ENV FLT is ENV-1 (FLT on ESRC), and ESRC, on EDIT 4, chooses which of them moves the filter. For sync sounds set SYNC to ON, choose oscillator 2 on PWLFO (VCO) and bend it with ENV on EDIT 1 (preset SYNC BASS).</p>
+  <p><b>How to use it.</b> Start from STRINGS or SAW LEAD. EDIT 2 is the filter: HPF, CUT, RES, how far the envelope opens it (ENV) and ENV-1; MIX, on EDIT 1, balances the two oscillators. The ENV page is the volume's envelope (ADSR on ESRC); ENV FLT is ENV-1 (FLT on ESRC), and ESRC, on EDIT 4, chooses which of them moves the filter. For sync sounds set SYNC to ON, choose oscillator 2 on VCO and bend it with ENV on EDIT 1 (preset SYNC BASS).</p>
   <div class="table-wrap"><table class="eng"><thead><tr><th>Page</th><th>Section</th><th>Name</th><th>What it does</th></tr></thead><tbody>
 <tr><td rowspan="8"><b>EDIT 1</b></td><td>LFO</td><td><b>RATE</b></td><td>Speed of the LFO.</td></tr>
 <tr><td>VCO MOD</td><td><b>LFO</b></td><td>LFO to the pitch of the oscillators.</td></tr>
@@ -827,7 +827,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>VCF</td><td><b>LFO</b></td><td>LFO to the cutoff.</td></tr>
 <tr><td>VCF</td><td><b>TRK</b></td><td>How much the cutoff follows the keyboard.</td></tr>
 <tr><td>PORTA</td><td><b>GLD</b></td><td>Glide time between notes.</td></tr>
-<tr><td>VCO MOD</td><td><b>PWLFO</b></td><td>Which oscillators the LFO reaches (VCO): 1+2, 1 or 2.</td></tr>
+<tr><td>VCO MOD</td><td><b>VCO</b></td><td>Which oscillators the LFO reaches: 1+2, 1 or 2.</td></tr>
 <tr><td>VCO MOD</td><td><b>PWM</b></td><td>What moves the pulse width: LFO, MAN or ENV.</td></tr>
 <tr><td>VCO-1</td><td><b>WAV1</b></td><td>Oscillator 1: TRI, SAW, PLS or SQR.</td></tr>
 <tr><td>VCO-2</td><td><b>SYNC</b></td><td>OFF, ON (hard sync) or LOFRQ (oscillator 2 as a slow modulator).</td></tr>
@@ -849,7 +849,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>3</td><td><b>VCO</b></td><td>Which oscillators PIT moves, here and on ENV TO: 1+2, 1 or 2.</td></tr>
 <tr><td>4</td><td><b>AMP</b></td><td>The LFO to the volume: a tremolo.</td></tr>
 </tbody></table></div>
-  <p><b>Modulation:</b> FLT on ENV TO is the filter’s ENV knob. SHP is not used: on ENV TO its place is empty, and on LFO TO its place is PWLFO (VCO). The LFO moves the pulse width when PWM is on LFO. <b>Voices per preset:</b> 8. <b>Sounds to start from:</b> SYNC BASS, XMOD BASS, E-PIANO, HARPSI, SOFT KEYS, ORGAN, STRINGS, SLOW SWEEP, VELVET PAD, SAW LEAD, RESO TOP, SQUARE LD, PIZZICATO, MALLETS, TUBULAR, STAB BRASS.</p>
+  <p><b>Modulation:</b> FLT on ENV TO is the filter’s ENV knob. SHP is not used: on ENV TO its place is empty, and on LFO TO its place is VCO. The LFO moves the pulse width when PWM is on LFO. <b>Voices per preset:</b> 8. <b>Sounds to start from:</b> SYNC BASS, XMOD BASS, E-PIANO, HARPSI, SOFT KEYS, ORGAN, STRINGS, SLOW SWEEP, VELVET PAD, SAW LEAD, RESO TOP, SQUARE LD, PIZZICATO, MALLETS, TUBULAR, STAB BRASS.</p>
 
   <h3 id="eng-j-106"><a id="eng-dco"></a>J-106</h3>
   <div class="engshots"><figure><img src="img/eng/j-106-edit1.png" alt="J-106 EDIT 1" loading="lazy"><figcaption>EDIT 1: LFO, DCO, PORTA</figcaption></figure><figure><img src="img/eng/j-106-edit2.png" alt="J-106 EDIT 2" loading="lazy"><figcaption>EDIT 2: HPF, VCF, VCA</figcaption></figure><figure><img src="img/eng/j-106-edit3.png" alt="J-106 EDIT 3" loading="lazy"><figcaption>EDIT 3: DCO, VCA, CHORUS</figcaption></figure></div><p>A six-voice polysynth voice in the early-1980s style: one stable oscillator with saw and pulse, a square sub an octave down, noise, a stepped high-pass, a 4-pole filter and a stereo chorus. In 2.6 its envelope and its LFO are the engine's own. Called DCO up to 2.5. Its voice and chorus build on Jr-106 by Fabio Lopes Music, with constants and curves from KR-106 by Ultramaster, both under GPL-3.0; the full credits are in LICENSING.md, in the source code.</p>
@@ -970,7 +970,7 @@ header h1 .logo { width: 33px; height: 42px; margin-right: 14px; vertical-align:
 <tr><td>VOICE</td><td><b>PTCH</b></td><td>The patch: F1 to F8, B1 to B27, then F9 to F16.</td></tr>
 <tr><td rowspan="8"><b>EDIT 2</b></td><td>LFO</td><td><b>RATE</b></td><td>Speed of the LFO.</td></tr>
 <tr><td>LFO</td><td><b>FADE</b></td><td>Its delay.</td></tr>
-<tr><td>LFO</td><td><b>PWLFO</b></td><td>A smooth vibrato (pitch).</td></tr>
+<tr><td>LFO</td><td><b>VIB</b></td><td>A smooth vibrato (pitch).</td></tr>
 <tr><td>LFO</td><td><b>AMP</b></td><td>LFO to the volume.</td></tr>
 <tr><td>LFO</td><td><b>FLT</b></td><td>LFO to the brightness.</td></tr>
 <tr><td>PORTA</td><td><b>GLD</b></td><td>Glide time between notes.</td></tr>
