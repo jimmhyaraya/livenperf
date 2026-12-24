@@ -60,9 +60,17 @@
  * measured, an estimate. (0.7.3's "a third at 2" came
  * from a 3.6 Hz sway that is not B's: B runs 25 Hz there) */
 #define PRO_BFILT(p) (!PRO_WFULL(p) ? 99 : ((p)[P_E1] & 3) == 3 ? je_pro_bfilt_lo((p)[PRO_PMB]) : JE_PRO_BFILT_AUDIO)
-/* (.. and B on A's pulse width 0.4 of what it was: at its most the original's pulse gets narrow and never closes: the
- * same note, 4 to 6 dB down at the end of the saw and no silence; ours was silent over half of it) */
-#define PRO_BPW(p) (PRO_WFULL(p) ? JE_PRO_BPW : 142)
+/* (.. and B on A's pulse width: a triangle narrows it and never closes it; a saw closes it for most of its ramp, see
+ * JE_PRO_BPW_SAW in shared/engines/je_pro_laws.h. 0.7.2 read "never silent" on a chord whose voices take turns) */
+#define PRO_BPW(p) (!PRO_WFULL(p) ? 142 : ((p)[P_E1] & 3) == 0 || ((p)[PRO_WMORE] & 2) ? JE_PRO_BPW_SAW : JE_PRO_BPW)
+/* (0.7.9) LO FREQ on the same programs: a voice that starts from silence finds B where it would be had it never stopped,
+ * each voice somewhere else (the original's oscillators run on: Sawtooth Arpeggiator's chord sounds a note at a time) */
+static inline uint32_t yei_pro_loph(uint32_t i)        /* i: the voice's place in its part */
+{
+    extern uint32_t yei_pro_tick;
+    return (i + 1u) * 0x9E3779B9u + yei_pro_tick * 0x00C6EF37u;
+}
+#define PRO_LOPH(t, v) (PRO_WFULL((t)->p) && ((t)->p[P_E1] & 3) == 3 ? yei_pro_loph((uint32_t)((v) - (t)->v)) : 0u)
 #define PRO_EPWX(p) (PRO_WFULL(p) ? je_pro_epwx(clamp((p)[PRO_PMOD], 0, 127)) : 16)
 /* (0.7.8, JJ 30: Slow Sync Sweep, POLY-MOD's FILT ENV turned: the sweep moved in steps) the amount as the envelope's
  * reach on A's pitch takes it: after the knob, 35 ms behind (Q12; yei_pro_block moves it once a block), so a step

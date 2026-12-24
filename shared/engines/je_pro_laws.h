@@ -38,8 +38,13 @@ static inline uint32_t je_pro_lomod(uint32_t r, int32_t l)
  * (0 .. 127) under it (Flutes at 2.1 leaves no sideband on the rev. 2; between 2 and 10 an estimate) */
 #define JE_PRO_BFILT_AUDIO 160
 static inline int32_t je_pro_bfilt_lo(int32_t pmb) { return 50 * pmb * pmb / 16129; }
-/* B on A's pulse width (PRO_BPW): at its most the original's pulse gets narrow and never closes */
+/* B on A's pulse width (PRO_BPW), per unit of B's wave at POLY-MOD OSC B's most. B's triangle: the pulse gets narrow and
+ * never closes (Pulse-Width Mod on the rev. 2: 0.5 to ~0.1 and back, 0.4 of a turn). B's saw: 1.66 turns over its ramp
+ * (Sawtooth Arpeggiator, a voice followed by its harmonics' nulls: the width 1/2 at the saw's start, 1/3 0.18 s on, 1/4,
+ * 1/5, 1/7, shut 0.6 s on and silent the 1.3 s left of the 1.9 s). 0.7.2 took the triangle's for both, from the whole
+ * chord's level, which never falls: its voices take turns. B's pulse: not measured, the triangle's */
 #define JE_PRO_BPW 57
+#define JE_PRO_BPW_SAW (-214)            /* (it narrows: the width goes through 1/2 just after the saw starts) */
 /* FILT ENV on A's pulse width (PRO_EPWX), in 16ths of a whole turn at the envelope's most, for POLY-MOD's amount a
  * (0 .. 127). Measured on the original's Delayed Harmonic (amount 5): A's pulse stays shut for 0.52 s of the filter's
  * decay and then opens, which takes 16 turns there; at Trumpet's amount (2.4) the pulse never shuts, so one turn there

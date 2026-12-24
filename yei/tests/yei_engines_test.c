@@ -155,6 +155,17 @@ static void check_raw(uint32_t e, uint32_t pi, cres_t *res)
                 nn++;
             }
         }
+        if (pk < 200 && e == ENGI_POLYMOD && (t->p[P_E1] & 3) == 3)     /* (0.7.9) J-PRO with B in LO FREQ: B may hold
+                                                 * A's pulse shut for most of a ramp (Sawtooth Arpeggiator: 1.3 of
+                                                 * 1.9 s, as the original): a whole slow cycle more before "silent" */
+            for (b = 0; b < 2u * FS / CTL; b++) {
+                engine_block(t);
+                track_render(t, o, CTL);
+                for (i = 0; i < CTL; i++) {
+                    int32_t a = o[i] < 0 ? -o[i] : o[i];
+                    pk = a > pk ? a : pk;
+                }
+            }
         if (pk > (r < 7u ? LIM_RAW : 8 * LIM_RAW))
             FAIL("%s/%u %s: engine output %d past its headroom (%s)", en->name, pi, en->presets[pi].name, pk,
                  r < 7u ? "one note" : "chord");

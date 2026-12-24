@@ -412,6 +412,57 @@ static void route(void)
         }
     CHK(w < 0.2, "POLY MOD > FILTER on or off under a held note: at most %.2f of its peak in a sample (preset %u)", w, (unsigned)at);
 }
+/* (0.7.9) B in LO FREQ never stops in the original, so each voice of a chord finds it somewhere else: Sawtooth
+ * Arpeggiator (video: a held chord whose notes sound one at a time, about a third of B's 1.9 s ramp each, because
+ * the saw narrows A's pulse until it shuts). Hypothesis: a voice from silence starts B at its own phase, and B's
+ * saw shuts the pulse for over half of its ramp. Elsewhere (B at audio rate) the phase still starts at 0. */
+static void lovoice(void)
+{
+    static const uint8_t N[4] = { 56, 60, 63, 67 };
+    track_t *t = &trk[0];
+    uint32_t i, j, k, n = 0, quiet = 0, fr = 0;
+    uint32_t ph[4];
+    double mn = 1.0, pk = 0, e[80];
+    host_tracks_init();
+    memset(t->v, 0, sizeof t->v);
+    load(t, 54);
+    for (i = 0; i < 4u; i++)
+        trk_note_on(t, N[i], 100);
+    for (i = 0; i < NVOICE && n < 4u; i++)
+        if (t->v[i].active)
+            ph[n++] = t->v[i].ph[1];
+    for (i = 0; i < n; i++)
+        for (j = i + 1u; j < n; j++) {
+            double d = fabs((double)(int32_t)(ph[i] - ph[j])) / 4294967296.0;
+            mn = d < mn ? d : mn;
+        }
+    CHK(n == 4u && mn > 0.05, "Saw Arp, a chord of 4: every voice starts B somewhere else (nearest two %.2f of a turn apart)", mn);
+    host_tracks_init();
+    memset(t->v, 0, sizeof t->v);
+    load(t, 54);
+    trk_note_on(t, 60, 100);
+    for (k = 0; k < 2u; k++) {                  /* 4 s: two of B's ramps */
+        render(t, buf, 2 * FS);
+        for (i = 0; i < 40u; i++, fr++) {
+            double m = 0;
+            for (j = 0; j < FS / 20u; j++) {
+                double a = fabs(buf[i * (FS / 20u) + j]);
+                m = a > m ? a : m;
+            }
+            e[fr] = m, pk = m > pk ? m : pk;
+        }
+    }
+    for (i = 0; i < fr; i++)
+        quiet += e[i] < pk * 0.05;
+    CHK(pk > 200 && quiet * 100u > fr * 50u && quiet * 100u < fr * 85u,
+        "Saw Arp, one note 4 s: B's saw shuts A's pulse for most of its ramp (silent %u %% of the time, peak %.0f)",
+        (unsigned)(quiet * 100u / fr), pk);
+    host_tracks_init();
+    memset(t->v, 0, sizeof t->v);
+    load(t, 4);
+    trk_note_on(t, 60, 100);
+    CHK(vo(t)->ph[1] == 0, "a program with B at audio rate: a voice from silence still starts B at 0");
+}
 int main(void)
 {
     filter();
@@ -423,6 +474,7 @@ int main(void)
     fenv();
     presets();
     route();
+    lovoice();
     fuzz();
     if (getenv("CPU"))
         cpu();

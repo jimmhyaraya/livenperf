@@ -102,12 +102,18 @@
 #ifndef PRO_BPW                         /* optional: B's most on A's pulse width, a unit of its amount (142: 0.55 of a turn) */
 #define PRO_BPW(p) 142
 #endif
+#ifndef PRO_LOPH                        /* optional: where B is when a silent voice starts (its phase). The original's
+                                         * oscillators never stop, so in LO FREQ each voice of a chord is somewhere else
+                                         * along B's wave (Sawtooth Arpeggiator: the notes take turns) */
+#define PRO_LOPH(t, v) 0u
+#endif
 enum { PRO_R_EA, PRO_R_BA, PRO_R_EPW, PRO_R_BPW, PRO_R_BFL, PRO_R_ALL };   /* E>A B>A E>PW B>PW B>FL ALL */
 
 static void pro_note_on(track_t *t, voice_t *v)
 {
     if (!v->env && !v->env_out) {                     /* (Yei 0.2: the ladder's states too, as eng_ladder.c) */
-        v->ph[0] = v->ph[1] = 0;
+        v->ph[0] = 0;
+        v->ph[1] = PRO_LOPH(t, v);
         v->s[0] = v->s[1] = v->s[2] = v->s[3] = v->s[4] = v->s[6] = 0;
         v->s[5] = t->p[PRO_CUT] << 8;                    /* (eng_ladder.c je_cut_glide: from the knob) */
         v->s[7] = 0;
