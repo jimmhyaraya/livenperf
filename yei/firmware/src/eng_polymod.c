@@ -47,6 +47,7 @@
                                         * (the sheets' 8.6 .. 10 with KEYBOARD); 0 and the rest (every store's): none */
 #define PRO_LOWAVE(p) ((p)[PRO_CUTP] != 127)   /* (.. and the mark of LO FREQ by B's lit wave, B in the mixer: any value but
                                                 * every store's 127; the pads set it, yei_panels_five.c) */
+#include JE_SRC(je_pro_laws.h)             /* (the original's laws: one code with LIVEnPERF) */
 #define PRO_WFULL(p) ((p)[PM_LAW] == 3 && (p)[PRO_CUTP] != 127)   /* (the original's programs, from this build on) */
 /* (0.7.2) the same programs: B on the filter 1.8 octaves each way at its most, not 3.5 (measured on the rev. 2: Sawtooth
  * Arpeggiator's slow saw takes the filter from a note's 8th harmonic to its first and the note never goes silent;
@@ -58,41 +59,19 @@
  * the square of the amount, over je_pro.c's own in proportion: the whole at 10, a twentieth at 2.1; between them not
  * measured, an estimate. (0.7.3's "a third at 2" came
  * from a 3.6 Hz sway that is not B's: B runs 25 Hz there) */
-#define PRO_BFILT(p) (!PRO_WFULL(p) ? 99 : ((p)[P_E1] & 3) == 3 ? 50 * (p)[PRO_PMB] * (p)[PRO_PMB] / 16129 : 160)
+#define PRO_BFILT(p) (!PRO_WFULL(p) ? 99 : ((p)[P_E1] & 3) == 3 ? je_pro_bfilt_lo((p)[PRO_PMB]) : JE_PRO_BFILT_AUDIO)
 /* (.. and B on A's pulse width 0.4 of what it was: at its most the original's pulse gets narrow and never closes: the
  * same note, 4 to 6 dB down at the end of the saw and no silence; ours was silent over half of it) */
-#define PRO_BPW(p) (PRO_WFULL(p) ? 57 : 142)
+#define PRO_BPW(p) (PRO_WFULL(p) ? JE_PRO_BPW : 142)
 /* (.. and LO FREQ's rate as the original's knob has it. (0.7.5) Measured on the rev. 2, on the sidebands B leaves around
  * a held note: FREQUENCY 0, 0.53 Hz (Sawtooth Arpeggiator: a saw every 1.9 s); 3, 7.75 Hz (Pulse Width Mod); 4, 12.5 Hz
  * (Random Arpeggiator); 5.5, 25.25 Hz (Sweeping Harmonics): 8.2 semitones a mark from 3 up, and so past 5.5 (not
  * measured there, nor between 0 and 3: a straight line in semitones). 0.7.2 to 0.7.4 had 0.53 Hz doubling every two
  * marks, from a wrong reading of the Random Arpeggiator (its pattern's 0.4 s for B's period): 2.1 Hz at 4 */
-static inline uint32_t yei_pro_lo(int32_t t)
-{
-    static const uint16_t st[13] = { 32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386, 61858, 65535 };
-    static const int16_t K[5][2] = { {0, 0}, {110, 745}, {140, 878}, {200, 1072}, {430, 1908} };   /* (the value x 10, as the sheets store 3, 4 and 5.5: 3.6 a mark; 1/16 semitones over 0.526 Hz) */
-    int32_t n, i = 1;
-    uint32_t m;
-    t = (t < 0 ? 0 : t > 43 ? 43 : t) * 10;
-    while (i < 4 && t > K[i][0])
-        i++;
-    n = K[i - 1][1] + (K[i][1] - K[i - 1][1]) * (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]);
-    m = st[n % 192 / 16] + ((uint32_t)(st[n % 192 / 16 + 1] - st[n % 192 / 16]) * (uint32_t)(n % 16)) / 16u;
-    return (uint32_t)(((uint64_t)51227u * m) >> 15) << (n / 192);
-}
-#define PRO_LORATE(p, t) (PRO_WFULL(p) ? yei_pro_lo(t) : (uint32_t)((t) * (t) / 4 + 1) * 24348u)
+#define PRO_LORATE(p, t) (PRO_WFULL(p) ? je_pro_lo(t) : (uint32_t)((t) * (t) / 4 + 1) * 24348u)
 /* (0.7.5, QA Y74-4) WHEEL-MOD's FREQ B with B in LO FREQ: the LFO moves B's rate as it moves its pitch (the original's
  * B is one oscillator, LO FREQ its range; Random Arpeggiator: the wheel did nothing). l: 1/16 semitones */
-static inline uint32_t yei_pro_lomod(uint32_t r, int32_t l)
-{
-    static const uint16_t st[13] = { 32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386, 61858, 65535 };
-    int32_t n = clamp(l, -768, 768) + 768, o = n / 192, s = n % 192;
-    uint32_t m = st[s / 16] + ((uint32_t)(st[s / 16 + 1] - st[s / 16]) * (uint32_t)(s % 16)) / 16u;
-    uint64_t x = ((uint64_t)r * m) >> 15;
-    x = o >= 4 ? x << (o - 4) : x >> (4 - o);
-    return x > 0x7FFFFFFFu ? 0x7FFFFFFFu : (uint32_t)x;
-}
-#define PRO_LOMOD(p, r, l) (PRO_WFULL(p) && (l) ? yei_pro_lomod(r, l) : (r))
+#define PRO_LOMOD(p, r, l) (PRO_WFULL(p) && (l) ? je_pro_lomod(r, l) : (r))
 #define PRO_CUTN(p) ((p)[PM_LAW] == 3 && (p)[P_E6] == 127 && (p)[PRO_CUTP] >= 1 && (p)[PRO_CUTP] <= 40 ? (p)[PRO_CUTP] : \
     (p)[PM_LAW] == 3 && (p)[P_E6] == 0 && (p)[PRO_CUTP] >= 41 && (p)[PRO_CUTP] <= 80 ? 40 - (p)[PRO_CUTP] : 0)   /* (0.7.4: 41 .. 80, the steps under a CUTOFF at 0, to the original's 0.0) */ \
       /* (QA Y70-29: only over a CUTOFF at its top: a CC that brings it down drops the steps more) */
@@ -113,8 +92,7 @@ static uint32_t yei_pro_k(const int16_t *p, uint32_t id, int rel)
         return ENV_EXP[(p[PM_LAW] >= 2 ? i * 165u / 127u : i) < 40u ? (p[PM_LAW] >= 2 ? i * 165u / 127u : i) : 40u];   /* (QA Y70-14: never longer than the knob's) */
     if (p[PM_LAW] < 2)
         return ENV_EXP[i];
-    i = i * 165u / 127u;
-    return i <= 127u ? ENV_EXP[i] : yei_pro_tick & 15u ? 0u : ENV_EXP[i - 38u];
+    return je_pro_envk(i, yei_pro_tick);                /* (shared/engines/je_pro_laws.h) */
 }
 #define PRO_EXPK(p, id, rel) yei_pro_k(p, id, rel)
 /* (0.7.4) F-ATTACK past the value's 127, to 154 (the original's knob from 8.4 to 10; yei_p5_patches.h P5_T_FATK): the same
@@ -123,13 +101,7 @@ static uint32_t yei_pro_k(const int16_t *p, uint32_t id, int rel)
  * its 0, 127 (every store's) and the rest: none. An older build opens such a sound at 8.4 */
 #define PRO_FAP P_FM2_LEVEL
 #define PRO_FAX(p) ((p)[PM_FATK] + ((p)[PM_FATK] == 127 && (p)[PRO_FAP] >= 1 && (p)[PRO_FAP] <= 27 ? (p)[PRO_FAP] : 0))
-static inline uint32_t yei_pro_fa(const int16_t *p)
-{
-    int32_t x = PRO_FAX(p);
-    if (x <= 127)
-        return 1u + ((ENV_EXP[x & 127] * 21u) >> 6);
-    return yei_pro_tick & 15u ? 0u : 1u + ((ENV_EXP[(x > 154 ? 154 : x) - 39] * 21u) >> 6);
-}
+static inline uint32_t yei_pro_fa(const int16_t *p) { return je_pro_fatk(PRO_FAX(p), yei_pro_tick); }
 #define PRO_FATKK(p) yei_pro_fa(p)
 /* (0.7) PM_LAW 3: the original's programs as measured on the original, a note at a time (tools/yei_p5_presets.py):
  * its filter envelope reaches 11.2 octaves at full, 1.12 a mark of its ENV AMT; here 94 steps of them, the voice's own
@@ -149,7 +121,7 @@ static void yei_pro_block(uint32_t ti, const int16_t *p, int sounding)
     pro_fa_on[ti] = (uint8_t)sounding;
     pro_fa_now = pro_fa[ti];
 }
-#define PRO_FENV(e, p) ((p)[PM_LAW] == 3 ? (int32_t)(((int64_t)(e) * pro_fa_now * 191) >> 22) : (int32_t)(((int64_t)(e) * pro_fa_now) >> 15))
+#define PRO_FENV(e, p) ((p)[PM_LAW] == 3 ? JE_PRO_FENV(e, pro_fa_now) : (int32_t)(((int64_t)(e) * pro_fa_now) >> 15))
 #define PRO_TRACK(p) ((p)[PM_TRK] == 1 ? 0 : (p)[PM_TRK] == 2 ? 2 : 1)
 #include JE_SRC(je_pro.c)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */
