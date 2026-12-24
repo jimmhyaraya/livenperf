@@ -56,10 +56,14 @@ jobs:
           case "$M" in [0-9].[0-9].[1-9]) ;; *) echo "measure: X.Y.Z, one digit each, Z 1..9"; exit 1 ;; esac
           # (the version it shows is X.Y, as long as the release's: Z is in the identity alone, tools/build.py LNP_ID_Z)
           export LNP_ID_Z="${M##*.}"; M="${M%.*}"
-          LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$M" && syms smk37-test &&
+          # the two that are measured first, and they must build; a -test image that does not fit is said and is not
+          # the run's failure (40a3d6cf: the SMK-37's -test was 1,216 B over, and nothing came out of that run)
           BOARD=smk37 sh ./build.sh --release "$M" && syms smk37 &&
-          LNP_TEST=1 sh ./build.sh --release "$M" && syms fm1-test &&
           sh ./build.sh --release "$M" && syms fm1 || exit 1
+          for b in smk37 fm1; do
+            if LNP_TEST=1 BOARD=$b sh ./build.sh --release "$M" > /tmp/lnp_mt.log 2>&1; then syms $b-test
+            else echo "measure: the $b -test package did not build"; tail -20 /tmp/lnp_mt.log; fi
+          done
           for f in build/*.fwsc; do mv "$f" "${f%.fwsc}-MEDIDA-$(echo "$GITHUB_SHA" | cut -c1-8).fwsc"; done
           exit 0
         fi
