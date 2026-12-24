@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=ce2a3263";
-import { checkPackage, modelOf } from "./pkg.js?v=ce2a3263";
-import * as EX from "./examples.js?v=ce2a3263";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ce2a3263";
-import { FM6 } from "./fm6.js?v=ce2a3263";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=ce2a3265";
+import { checkPackage, modelOf } from "./pkg.js?v=ce2a3265";
+import * as EX from "./examples.js?v=ce2a3265";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ce2a3265";
+import { FM6 } from "./fm6.js?v=ce2a3265";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -46,7 +46,8 @@ const T = {
     v141Note: "1.4.1 stores songs as references to their sounds, in a new format: they are converted the first time the unit starts. Going back to 1.4 or an earlier version afterwards loses them: 1.4 erases, as soon as it starts and without asking, the 27 songs and the USER sounds past U336 (FM-1) or U504 (SMK-37); 1.3 and earlier show the songs empty. Before updating, save a full backup with the editor (Backup tab): it opens on any version.",
     olderPkg: (cur, pkg) => `The unit has ${cur}, newer than this package (${pkg}). Installing an older version can erase songs and USER sounds when the unit starts (1.4 over 1.4.1 erases all 27 songs). Save a full backup with the editor (Backup tab) first.`,
     olderAck: "I have a backup, or I accept losing the songs and USER sounds.",
-    famSwitch: (cur, pkg) => `The unit runs ${cur}. This package is ${pkg}: it replaces it, and ${cur}'s songs, USER presets and settings in that area are erased. Back them up first (the editor's Backup tab).`,
+    famSwitch: (cur, pkg) => `The unit runs ${cur}. This package is ${pkg}. The first time it starts, ${pkg} erases what you saved with ${cur}: presets and settings. Save a backup first. That backup only loads in ${cur}: keep it for when you go back.`,
+    famLink: (cur) => `Open the ${cur} editor`,
     famAck: "I have a backup, or I accept losing that data.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
@@ -134,7 +135,8 @@ const T = {
     v141Note: "La 1.4.1 guarda las canciones como referencias a sus sonidos, en un formato nuevo: se convierten la primera vez que el equipo arranca. Volver después a la 1.4 o a una versión anterior las pierde: la 1.4 borra, apenas arranca y sin preguntar, las 27 canciones y los sonidos USER sobre U336 (FM-1) o U504 (SMK-37); la 1.3 y anteriores muestran las canciones vacías. Antes de actualizar, guarda un respaldo completo con el editor (pestaña Respaldo): se abre en cualquier versión.",
     olderPkg: (cur, pkg) => `El equipo tiene ${cur}, más nueva que este paquete (${pkg}). Instalar una versión anterior puede borrar canciones y sonidos USER al arrancar (la 1.4 sobre la 1.4.1 borra las 27 canciones). Guarda antes un respaldo completo con el editor (pestaña Respaldo).`,
     olderAck: "Tengo un respaldo, o acepto perder las canciones y los sonidos USER.",
-    famSwitch: (cur, pkg) => `El equipo tiene ${cur}. Este paquete es ${pkg}: lo reemplaza, y las canciones, los presets USER y los ajustes de ${cur} en esa zona se borran. Haz antes un respaldo (pestaña Respaldo del editor).`,
+    famSwitch: (cur, pkg) => `El equipo tiene ${cur}. Este paquete es ${pkg}. Al arrancar por primera vez, ${pkg} borra lo que guardaste con ${cur}: presets y ajustes. Guarda antes un respaldo. Ese respaldo solo se carga en ${cur}: guárdalo para cuando vuelvas.`,
+    famLink: (cur) => `Abrir el editor de ${cur}`,
     famAck: "Tengo un respaldo, o acepto perder esos datos.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
@@ -270,8 +272,9 @@ function verNum(text) {
   const m = /_(?:56[78](\d)(\d)(\d)|9(\d)(\d))$/.exec(text || "");
   return !m ? -1 : m[1] ? +m[1] * 100 + +m[2] * 10 + +m[3] : +m[4] * 10 + +m[5];
 }
-// the edition an identity belongs to: 567 LIVEnPERF, 568 the LIVEnPERF Yei Edition (their version numbers are not comparable), or null
-const famOf = (text) => { const m = /_(56[78])\d{3}$/.exec(text || ""); return m ? m[1] : null; };
+// the edition an identity belongs to: 567 LIVEnPERF (and _9XY: 1.0 or earlier), 568 the LIVEnPERF Yei Edition (their version numbers are not comparable), or null
+const famOf = (text) => { const m = /_(?:(56[78])\d{3}|9\d\d)$/.exec(text || ""); return m ? m[1] || "567" : null; };
+const famEditor = (f) => (f === "568" ? "https://livenperf.jimmhy.band/yei/editor/" : "https://livenperf.jimmhy.band/editor/");   // (a backup is made with the editor of what is on the unit)
 const famName = (f) => (f === "568" ? "LIVEnPERF Yei Edition" : "LIVEnPERF");
 const verText = (text) => { const n = verNum(text); return n < 0 ? text : `${Math.floor(n / 100)}.${Math.floor(n / 10) % 10}.${n % 10}`; };
 
@@ -342,14 +345,16 @@ function check() {
   const switched = why === null && m && m.enabled && k === "ours" && fd && fp && fd !== fp;   // (the other edition: not an older or newer version)
   const older = why === null && m && m.enabled && k === "ours" && m.product && !switched && verNum(dev.text) > verNum(m.product) && verNum(m.product) >= 0;
   wb.hidden = !(why === null && m && m.enabled && (m.warn === "xiao" || m.warn === "resume" || m.note || older || switched));
+  const note = m && m.note && !switched ? t(m.note) : "";   // (a version's note is for who updates: "your presets stay" is not so from the other edition)
   $("warnLink").hidden = !m || !m.warn;
+  $("famBox").hidden = !switched;
   if (!wb.hidden && !m.warn) {                 // a note for this version only (packages.json "note": a key of T)
     $("ack").closest("label").hidden = true;
-    $("warnT").textContent = m.note ? t(m.note) : "";
+    $("warnT").textContent = note;
   } else if (!wb.hidden) {
     const must = m.warn === "xiao";            // "resume" (0.8): a cut install comes back by itself; the XIAO is the last resort
     $("ack").closest("label").hidden = !must;
-    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (m.note ? "\n\n" + t(m.note) : "");   // (1.4: the version's note too)
+    $("warnT").textContent = t(must ? "xiaoWarn" : "resumeWarn", m.name) + (note && "\n\n" + note);   // (1.4: the version's note too)
     $("warnLink").textContent = t("xiaoLink");
     $("warnLink").href = (manifest.recovery || {})[lang] || "../manual/";
     $("ackT").textContent = t("xiaoAck");
@@ -357,8 +362,9 @@ function check() {
   }
   if (switched) {
     $("ack").closest("label").hidden = false;
-    const was = $("warnT").textContent;
-    $("warnT").textContent = t("famSwitch", famName(fd), famName(fp)) + (was ? "\n\n" + was : "");
+    $("famT").textContent = t("famSwitch", famName(fd), famName(fp));
+    $("famLink").textContent = t("famLink", famName(fd));
+    $("famLink").href = famEditor(fd);
     $("ackT").textContent = t("famAck");
     if (!$("ack").checked) why = "";
   }
