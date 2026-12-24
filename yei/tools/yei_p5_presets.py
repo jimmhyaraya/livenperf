@@ -65,7 +65,7 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
     # shallower than the sheets' numbers give with our laws, and its organ's filter lower. No law was found that fits
     # these and leaves Brass and Octave Sawteeth where they match (measured: medir-contra-original), so they are values
     if n == "Sync I":
-        r["PM FILT ENV"], r["F D"] = 3.9, 7.0           # (the sheet: 6.2 and 6.0)
+        r["PM FILT ENV"], r["F D"], r["CUTOFF"] = 3.9, 7.0, 6.5   # (the sheet: 6.2, 6.0 and 5.5)
     if n == "Sync II":
         r["PM FILT ENV"], r["F D"] = 3.6, 7.8           # (the sheet: 7.0 and 7.0)
     if n == "Organ Res":
