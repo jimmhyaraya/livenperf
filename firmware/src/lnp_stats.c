@@ -41,6 +41,12 @@ static int lnp_sv_cmd(const uint8_t *a, uint32_t na);
  * TRACK_PARAM (no flash). (2.6) Then, optional: the engine's own values, NPX x v14 (without them: its preset's); or, in
  * their place, one byte 1: a USER sound stored before 2.6 (its record's values), converted as the unit does. rc 1: the drum track, an engine there is not, a short frame */
 #define LNP_ED_TRACK_PUT 101u
+/* (2.8, the ecosystem: Jim 24-Dec) 103, no argument -> 1, n, n x (name\0, version): the J- engines' sound versions, the same
+ * command and the same list as the Yei Edition's (shared/engines/je_sound_ver.h; 102 is the language's). The editor asks
+ * before it moves a preset to a keyboard whose engine is older */
+#define LNP_ED_SOUND_VER 103u
+static void ed_str(const char *s, uint32_t max);          /* (editor.c) */
+#include "../../shared/engines/je_sound_ver.h"
 static void ed_known(uint32_t k, uint32_t id);           /* (editor.c, after this file) */
 UI_SMALL static int lnp_track_put(const uint8_t *a, uint32_t na)
 {
@@ -102,6 +108,15 @@ UI_SMALL static int lnp_on_ed_cmd(uint32_t cmd, const uint8_t *a, uint32_t na)  
         return lnp_sv_cmd(a, na);
     if (cmd == LNP_ED_TRACK_PUT)
         return lnp_track_put(a, na);
+    if (cmd == LNP_ED_SOUND_VER) {
+        if (na)
+            return 0;
+        ed_b(1);
+        ed_b(NELEM(JE_SOUND_VER));
+        for (i = 0; i < NELEM(JE_SOUND_VER); i++)
+            ed_str(JE_SOUND_VER[i].name, 8), ed_b(JE_SOUND_VER[i].ver);
+        return 1;
+    }
 #if LNP_TEST
     if (cmd == LNP_ED_TEST)
         return lnp_t_cmd(a, na);

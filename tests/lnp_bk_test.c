@@ -1325,5 +1325,29 @@ int main(void)
     }
 
     printf("lnp_bk: %s\n", fails ? "FAILED" : "ok");
+    /* (2.8) SOUND_VER (103): the ten J- engines by name, each one this firmware has, the Yei Edition's numbers; an
+     * argument: not answered */
+    {
+        uint32_t p = 7, n, e, got = 0;
+        ed(103, 0, 0);
+        CHECK(rx_n > 8 && rx_last[4] == 103 && rx_last[5] == 1 && rx_last[6] == 10, "SOUND_VER answers ten engines (%u %u %u)",
+              (unsigned)rx_last[4], (unsigned)rx_last[5], (unsigned)rx_last[6]);
+        for (n = 0; n < rx_last[6] && p < rx_n; n++) {
+            const char *nm = (const char *)rx_last + p;
+            for (e = 0; e < NENGINES && strcmp(ENGINES[e]->name, nm); e++)
+                ;
+            CHECK(e < NENGINES, "SOUND_VER: %s is an engine of this firmware", nm);
+            p += (uint32_t)strlen(nm) + 1u;
+            CHECK(rx_last[p] == JE_SOUND_VER[n].ver && rx_last[p] >= 1u, "SOUND_VER: %s is at %u", nm, (unsigned)rx_last[p]);
+            p++, got++;
+        }
+        CHECK(got == 10u && rx_last[p] == 0xF7, "SOUND_VER: ten read, the frame ends after them (%u)", (unsigned)got);
+        {
+            uint8_t one = 0;
+            rx_n = 0;
+            ed(103, &one, 1);
+            CHECK(!rx_n || rx_last[4] != 103 || rx_last[5] != 1, "SOUND_VER with an argument is not answered as a list");
+        }
+    }
     return fails ? 1 : 0;
 }
