@@ -1028,9 +1028,11 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         int32_t wl = lfo;                               /* (QA S27-07: the wheel's source apart: SOURCE MIX's noise went with
                                                          * the LFO to LFO > AMP too, the wheel at 0 or not) */
         if (p[P_X15] > 0) {
-            static uint32_t wn = 90001u;
+            static uint32_t wns[NTRK];                  /* (QA S27-06: a part's each, as je_pro.c's noise; kept ^ its seed) */
+            uint32_t wk = 90001u + ((uint32_t)(t - trk) % NTRK) * 0x9E3779B9u, wn = wns[(uint32_t)(t - trk) % NTRK] ^ wk;
             int32_t mix = clamp(p[P_X15], 0, 100);
             wn = wn * 1664525u + 1013904223u;
+            wns[(uint32_t)(t - trk) % NTRK] = wn ^ wk;
             wl = (lfo * (100 - mix) + ((int32_t)(wn >> 16) - 32768) * mix) / 100;
         }
         lnp_wm = p[P_X16];

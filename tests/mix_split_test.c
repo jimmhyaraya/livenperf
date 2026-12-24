@@ -21,7 +21,8 @@
  *              FREEZE, a pitch bend, live drum mutes, the metronome
  *   jpro3      (LIVEnPERF 2.7, Auditor A1) three J-PRO parts, each with its own ENV AMOUNT, CUTOFF past 10, filter
  *              ATTACK past 127 and the LFO kept off oscillator A; ENV AMOUNT turned under the notes (the glides and
- *              the attack's count are a part's each: one copy for all, two cores mixed them)
+ *              the attack's count are a part's each: one copy for all, two cores mixed them); NOISE and the wheel's
+ *              SOURCE MIX on every part (QA S27-06: a noise generator a part)
  * Runs under every mode of the host double of core 1 (tests/cpu1_host.c: CORES, CHAOS, CPU1_TIMEOUT_AT) and
  * under ThreadSanitizer (tests/cpu1_modes.sh). Prints the jobs handed to core 1, to show the split happened.
  *   build/host/mix_split_test [QUICK]       QUICK: the splits 0, 15 and -1 only (the TSan run) */
@@ -81,6 +82,9 @@ static void scene_setup(uint32_t s)
             trk[k].p[P_X8] = 127, trk[k].p[P_X18] = (int16_t)(9 * k), trk[k].p[P_X10] = 100;
             trk[k].p[P_X3] = (int16_t)(k == 2u ? 64 : 32), trk[k].p[P_LD_PIT] = (int16_t)(20 + 10 * k);
             trk[k].p[P_LRATE] = (int16_t)(90 + 9 * k);
+            trk[k].p[P_X2] = (int16_t)(40 + 30 * k);     /* (QA S27-06) NOISE on every part, and the wheel's SOURCE MIX */
+            trk[k].p[P_X16] = 8 | 4, trk[k].p[P_X15] = 50;
+            trk[k].p[P_X5] = 8 | 4;                      /* (the original's kind: the render with NOISE) */
             chords(&trk[k], k, 4, 48 + 5 * k);
         }
         break;
