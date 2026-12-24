@@ -568,7 +568,11 @@ static void draw_column_tall(uint32_t c, const char *label, const char *val, con
     uint16_t lc = hot ? T_ACCENT : mot ? T_THEME : T_MID;
     const aafont_t *lf = &AF_M, *vf = &AF_L;
     int32_t ly = LG_LY, vy, lw = 0, mw;
+#if BOARD_SMK37 && FELUCCA_JUNO                       /* (Yei 0.7.3, JJ) on the SMK-37 these pages' four knobs are K5 .. K8 */
+    char k[3] = {'K', (char)('5' + c), 0};
+#else
     char k[3] = {'K', (char)('1' + c), 0};
+#endif
     uint32_t ic = mot ? ICON_X_MOTION : icon, isz = 16u;
     cv_begin(COL_W, LG_CARD_H, T_BG);
     cv_rrect(0, 0, COL_W, LG_CARD_H, 4, T_SURF, T_BG);

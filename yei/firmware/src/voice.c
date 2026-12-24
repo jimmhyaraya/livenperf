@@ -1026,6 +1026,14 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         midi_bend_q8[ti] += d > 0 ? (d < 4 ? d : (d + 3) / 4) : (d > -4 ? d : (d - 3) / 4);
     }
     bend = midi_bend_q8[ti];
+#ifdef YEI_PRO_BLOCK
+    if (t->engine == ENGI_POLYMOD) {                    /* (0.7.3: J-PRO's ENV AMOUNT glides, eng_polymod.c) */
+        int on = 0;
+        for (i = 0; i < NVOICE && !on; i++)
+            on = t->v[i].active && ((uint32_t)t->v[i].s[5] >> 15);   /* (a voice past its first block: je_pro.c) */
+        yei_pro_block(ti, p, on);
+    }
+#endif
 #if YEI
     /* Yei 0.3: the mod wheel is vibrato on J-MINI, J-PRO, J-FISA and J-C80 too (J-106's comes from its LFO, below): a
      * sine of its own at 5.5 Hz, +-50 cents at 127, added to the bend (q8 semitones: the fine part goes through the
@@ -1196,6 +1204,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         if (fine)                                        /* residual below 1/16 semitone */
             m.inc += (uint32_t)((int32_t)(m.inc >> 12) * fine);
         m.cutoff = ((wlfo * ld_flt) >> 7) + ((m.envq15 * p[P_ED_FLT]) >> 7);
+#ifdef YEI_PRO_BLOCK
+        if (t->engine == ENGI_POLYMOD)                  /* (.. its ENV AMOUNT, gliding: the same number at rest) */
+            m.cutoff = ((wlfo * ld_flt) >> 7) + (int32_t)(((int64_t)m.envq15 * pro_fa_now) >> 15);
+#endif
 #if YEI
         if (mini_m && (p[P_FM4_DEC] & 64))              /* FILTER MODULATION: 3 octaves either way (an estimate too) */
             m.cutoff += (mini_m * 42) >> 7;

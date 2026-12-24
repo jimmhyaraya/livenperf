@@ -51,7 +51,9 @@
 /* (0.7.2) the same programs: B on the filter 1.8 octaves each way at its most, not 3.5 (measured on the rev. 2: Sawtooth
  * Arpeggiator's slow saw takes the filter from a note's 8th harmonic to its first and the note never goes silent;
  * Random Arpeggiator's pulse jumps it 1.9 octaves) */
-#define PRO_BFILT(p) (PRO_WFULL(p) ? 50 : 99)
+/* (0.7.3) .. and less than in proportion at a low amount (Flutes, POLY-MOD OSC B at 2: the rev. 2's level sways 1.5 to
+ * 2 dB at 3.6 Hz; in proportion ours swayed 7.4): a third at 2, the whole at 10 */
+#define PRO_BFILT(p) (PRO_WFULL(p) ? 50 * ((p)[PRO_PMB] + 13) / 140 : 99)
 /* (.. and B on A's pulse width 0.4 of what it was: at its most the original's pulse gets narrow and never closes: the
  * same note, 4 to 6 dB down at the end of the saw and no silence; ours was silent over half of it) */
 #define PRO_BPW(p) (PRO_WFULL(p) ? 57 : 142)
@@ -91,7 +93,22 @@ static uint32_t yei_pro_k(const int16_t *p, uint32_t id, int rel)
 /* (0.7) PM_LAW 3: the original's programs as measured on the original, a note at a time (tools/yei_p5_presets.py):
  * its filter envelope reaches 11.2 octaves at full, 1.12 a mark of its ENV AMT; here 94 steps of them, the voice's own
  * 63 (voice.c). (2: 9 octaves, the first test builds' programs and what was saved from them) */
-#define PRO_FENV(e, p) ((p)[PM_LAW] == 3 ? ((e) * (p)[P_ED_FLT] * 191) >> 14 : ((e) * (p)[P_ED_FLT]) >> 7)
+/* (0.7.3, JJ: ENV AMOUNT turned was a staircase, 1.5 semitones a step with the envelope up) its amount glides like the
+ * cutoff's knob, a block at a time for the whole part (voice.c track_render: yei_pro_block; a part that is silent: at the
+ * knob at once, so a note after a load starts where the sound has it). At rest the same number as before */
+#define YEI_PRO_BLOCK 1
+static int32_t pro_fa[NTRK], pro_fa_now;               /* q8 */
+static uint8_t pro_fa_on[NTRK];                        /* the part sounded in the block before */
+static void yei_pro_block(uint32_t ti, const int16_t *p, int sounding)
+{
+    int32_t d = (p[P_ED_FLT] << 8) - pro_fa[ti], r = (d < 0 ? -d : d) >> 5;
+    if (r < 5)
+        r = 5;
+    pro_fa[ti] = sounding && pro_fa_on[ti] ? pro_fa[ti] + clamp(d, -r, r) : p[P_ED_FLT] << 8;
+    pro_fa_on[ti] = (uint8_t)sounding;
+    pro_fa_now = pro_fa[ti];
+}
+#define PRO_FENV(e, p) ((p)[PM_LAW] == 3 ? (int32_t)(((int64_t)(e) * pro_fa_now * 191) >> 22) : (int32_t)(((int64_t)(e) * pro_fa_now) >> 15))
 #define PRO_TRACK(p) ((p)[PM_TRK] == 1 ? 0 : (p)[PM_TRK] == 2 ? 2 : 1)
 #include JE_SRC(je_pro.c)
 #define polymod_fenv pro_fenv          /* (voice.c track_render) */

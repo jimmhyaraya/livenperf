@@ -542,6 +542,14 @@ static void ui_leds(void)
 #if BOARD_SMK37
     if (song.playing || (seq_counting() && cin_pos < click_beat_len() / 4u))   /* (no green LED: PLAY itself) */
         led_put(nl, panel.btn[B_PLAY], 1);
+#if FELUCCA_JUNO
+    if (jr_track()) {                                   /* (Yei 0.7.3, JJ) SEQ PLAY and SEQ REC step the synths: always lit, to be
+                                                         * found without reading; while something plays or records, breathing */
+        int busy = song.playing || seq_counting() || song.rec != 0u;
+        led_put(nl, panel.btn[B_PLAY], !busy), led_put(nl, panel.btn[B_REC], !busy);
+        led_put(nb, panel.btn[B_PLAY], busy), led_put(nb, panel.btn[B_REC], busy);
+    }
+#endif
     smk_leds(nl, nb, nm, og, sg);
 #else
     if (song.playing || (seq_counting() && cin_pos < click_beat_len() / 4u))   /* counting in: green on each beat */

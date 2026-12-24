@@ -338,6 +338,8 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
     case P_E6:                                          /* (PM_LAW 3: the original's CUTOFF as measured; with KEYBOARD it
                                                          * follows the key, not TRANS; before: 118 at 5.6, 14 a mark) */
         if (t->p[PM_LAW] == 3) {
+            if (t->p[P_E6] <= 0)                        /* (JJ: "stuck at 1.9" with KEYBOARD off) the knob's bottom reads 0.0: */
+                return yf_tenths(v, 0);                 /* the filter is shut there (30 Hz), whatever the original's number */
             x = t->p[P_E6] + PRO_CUTN(t->p) + (t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6);
             if (x >= 127)                               /* (past the table's 127: the law itself, 7.1 + 14.02 a mark) */
                 return yf_tenths(v, clamp((x * 1000 - 6399) / 1402, 0, 100));
@@ -452,7 +454,7 @@ const yei_panel_t YEI_PFIVE = {
                            {"PW", "B PULSE W", YF_KPWB, 0, 0}, {"A", "OSC A", PRO_MIXA, 0, YF_COLLFO},
                            {"B", "OSC B", P_E3, 0, YF_COLLFO}, {"NOI", "NOISE", PRO_NOISE, 0, YF_COLLFO}}},
         {"FILTER", YF_COL1, {{"CUT", "CUTOFF", P_E6, 0, 0}, {"RES", "RESONANCE", P_E7, 0, 0},
-                              {"ENV", "ENV AMOUNT", P_ED_FLT, 0, 0}, YF_NO,
+                              {"ENV", "ENVELOPE AMT", P_ED_FLT, 0, 0}, YF_NO,
                               {"ATK", "F-ATTACK", PM_FATK, 0, 0}, {"DEC", "F-DECAY", PM_FDEC, 0, 0},
                               {"SUS", "F-SUSTAIN", PM_FSUS, 0, 0}, {"REL", "F-RELEASE", PM_FREL, 0, 0}}},
         YEI_FX_PAGE_INS(YF_COLFX),
