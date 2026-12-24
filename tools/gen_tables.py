@@ -14,8 +14,12 @@ FS = 44100
 CTL = 32
 
 
+HOT = ("TANH_Q15",)   # LIVEnPERF 2.7: read every sample by the audio: next to its code in the image (app.ld, LNP_TAB_HOT)
+
+
 def arr(name, ctype, vals, per=12):
-    out = [f"static const {ctype} {name}[{len(vals)}] = {{"]
+    out = ["#ifndef LNP_TAB_HOT", "#define LNP_TAB_HOT", "#endif"] if name in HOT else []
+    out += [f"static const {ctype} {name}[{len(vals)}]{' LNP_TAB_HOT' if name in HOT else ''} = {{"]
     for i in range(0, len(vals), per):
         out.append("    " + ", ".join(str(v) for v in vals[i:i + per]) + ",")
     out.append("};")

@@ -939,3 +939,7 @@ app.ld        .text               *(.text.lnp_a) .. (.text.lnp_d) (2.7, the J-10
   First in the list, the functions a block of audio was counted to run on the host (firmware/lnp_hot.txt, made by
   tools/lnp_hot.py): the common ones together, then each engine's own (DevOps, test A: the same code moved 2.9 KB changed
   the load on the SMK-37 Pro).
+- firmware/app.ld, tools/build.py, tools/gen_tables.py  (LIVEnPERF 2.7, the Auditor's three gaps in that order) the
+  tables the audio reads every sample or block (TANH_Q15, the J-106's three) in .rodata.lnp_hot, before its code
+  (LNP_TAB_HOT, the builds' flag; app.ld's line after crt0). The order now has the 10 kHz interrupt nested in the
+  render and the SMK-37's scan, and what two cores and the 808 kit run (tools/lnp_hot.py).

@@ -6,8 +6,12 @@
  * Everything a retune touches in here: JUNO_CUT with JUNO_PULL106 (fitted together), JUNO_K106, JUNO_SUBG, JUNO_NZG, JUNO_VCA106 */
 #ifndef JE_106_TABLES_H
 #define JE_106_TABLES_H
+#ifndef LNP_TAB_HOT      /* LIVEnPERF 2.7: a host that orders its image names a place for the three tables every voice
+                          * reads each block (its build's flag); nothing anywhere else */
+#define LNP_TAB_HOT
+#endif
 /* the VCF's feedback gain k by RES, Q12 (KR106VCF_OPTIMIZED.h ResK_J106, fitted on hardware; self-oscillates from ~120) */
-static const uint16_t JUNO_K106[128] = {
+static const uint16_t JUNO_K106[128] LNP_TAB_HOT = {
     0, 150, 303, 457, 614, 772, 932, 1093, 1256, 1420, 1586, 1753, 1921, 2090, 2260, 2431,
     2602, 2775, 2948, 3121, 3295, 3469, 3643, 3818, 3992, 4167, 4341, 4516, 4690, 4864, 5037, 5210,
     5383, 5555, 5726, 5897, 6067, 6236, 6404, 6571, 6737, 6903, 7067, 7230, 7391, 7552, 7711, 7869,
@@ -18,7 +22,7 @@ static const uint16_t JUNO_K106[128] = {
     15272, 15293, 15313, 15523, 15741, 15957, 16173, 16387, 16599, 16811, 17021, 17229, 17436, 17642, 17847, 18050,
 };
 /* the cascade's peak-pull compensation, on g by RES, Q12: fitted on the KR-106's renders with the JUNO_CUT below */
-static const uint16_t JUNO_PULL106[128] = {
+static const uint16_t JUNO_PULL106[128] LNP_TAB_HOT = {
     4092, 4124, 4155, 4187, 4219, 4252, 4284, 4316, 4349, 4381, 4413, 4445, 4477, 4509, 4541, 4572,
     4604, 4635, 4666, 4696, 4727, 4757, 4786, 4815, 4844, 4858, 4852, 4845, 4838, 4831, 4825, 4818,
     4812, 4806, 4801, 4797, 4792, 4787, 4781, 4777, 4772, 4767, 4762, 4757, 4753, 4748, 4744, 4739,
@@ -31,7 +35,7 @@ static const uint16_t JUNO_PULL106[128] = {
 /* the VCF FREQ slider (0..127) -> the cutoff, 3589 an octave, 30 Hz at 0: the KR-106's measured DAC curve (J106DACHzTable.h
  * kV4Hz, every 128th code), + JUNO_CUT0 */
 #define JUNO_CUT0 (-8568)
-static const uint16_t JUNO_CUT[128] = {
+static const uint16_t JUNO_CUT[128] LNP_TAB_HOT = {
     0, 400, 800, 1200, 1600, 2001, 2402, 2803, 3203, 3601, 3999, 4397, 4795, 5195, 5595, 5995,
     6395, 6792, 7189, 7586, 7983, 8384, 8784, 9184, 9584, 9981, 10378, 10775, 11172, 11569, 11966, 12363,
     12746, 13142, 13538, 13934, 14330, 14728, 15127, 15526, 15924, 16321, 16718, 17115, 17511, 17910, 18309, 18708,
