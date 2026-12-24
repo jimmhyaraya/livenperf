@@ -51,9 +51,11 @@
 /* (0.7.2) the same programs: B on the filter 1.8 octaves each way at its most, not 3.5 (measured on the rev. 2: Sawtooth
  * Arpeggiator's slow saw takes the filter from a note's 8th harmonic to its first and the note never goes silent;
  * Random Arpeggiator's pulse jumps it 1.9 octaves) */
-/* (0.7.3) .. and less than in proportion at a low amount (Flutes, POLY-MOD OSC B at 2: the rev. 2's level sways 1.5 to
- * 2 dB at 3.6 Hz; in proportion ours swayed 7.4): a third at 2, the whole at 10 */
-#define PRO_BFILT(p) (PRO_WFULL(p) ? 50 * ((p)[PRO_PMB] + 13) / 140 : 99)
+/* (0.7.3) .. in LO FREQ, and there less than in proportion at a low amount (Flutes, POLY-MOD OSC B at 2: the rev. 2's
+ * level sways 1.5 to 2 dB at 3.6 Hz; in proportion ours swayed 7.4): a third at 2, the whole at 10. With B at audio rate
+ * it is the other way, 5.7 octaves: Filter Modulation and Echo-Repeat against the rev. 2, in third octaves, are 19 and
+ * 14 dB (rms) off with 1.8 octaves, 14 and 5 with 3.5, 3 and 4 with 5.7 (their highs come from it) */
+#define PRO_BFILT(p) (!PRO_WFULL(p) ? 99 : ((p)[P_E1] & 3) == 3 ? 50 * ((p)[PRO_PMB] + 13) / 140 : 160)
 /* (.. and B on A's pulse width 0.4 of what it was: at its most the original's pulse gets narrow and never closes: the
  * same note, 4 to 6 dB down at the end of the saw and no silence; ours was silent over half of it) */
 #define PRO_BPW(p) (PRO_WFULL(p) ? 57 : 142)
