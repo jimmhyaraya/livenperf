@@ -51,6 +51,9 @@ const T = {
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
+    foundYei: (cur) => `The unit has the Yei Edition ${cur}.`,
+    yeiSame: (pkg) => `This page has the same one, ${pkg}: there is nothing new to install.`,
+    yeiOther: (pkg) => `This page has ${pkg}.`,
     foundStock: "It runs another firmware (factory or third party). Choose the model in your hands.",
     foundLoader: "An earlier update was interrupted: the unit is waiting in update mode. Install to finish it.",
     pickModel: "Choose the model.",
@@ -139,6 +142,9 @@ const T = {
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
+    foundYei: (cur) => `El equipo tiene la Yei Edition ${cur}.`,
+    yeiSame: (pkg) => `Esta página tiene la misma, la ${pkg}: no hay nada nuevo que instalar.`,
+    yeiOther: (pkg) => `Esta página tiene la ${pkg}.`,
     foundStock: "Tiene otro firmware (de fábrica o de terceros). Elige el modelo que tienes en las manos.",
     foundLoader: "Una actualización anterior se interrumpió: el equipo espera en modo de actualización. Instala para terminarla.",
     pickModel: "Elige el modelo.",
@@ -281,7 +287,13 @@ function renderFound() {
   f.hidden = false;
   const k = devKind();
   f.className = "msg" + (k === "foreign" ? " err" : "");
-  const note = k === "foreign" ? t("foreign", dev.text) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
+  let note = k === "foreign" ? t("foreign", dev.text) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
+  if (k === "ours" && famOf(dev.text) === "568") {     // (JJ: which build the unit has, and if the page's is another one)
+    const km = keyOf(modelOf(dev.text)), pm = km && manifest && manifest.models[km];
+    note = t("foundYei", verText(dev.text));
+    if (pm && famOf(pm.product) === "568")
+      note += " " + t(verNum(pm.product) === verNum(dev.text) ? "yeiSame" : "yeiOther", verText(pm.product));
+  }
   f.innerHTML = t("found", dev.text.replace(/</g, "&lt;")) + "<br>";
   f.append(note);
 }
