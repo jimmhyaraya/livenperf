@@ -861,6 +861,11 @@ static __attribute__((noinline)) void esync_coef(const track_t *t)   /* (not inl
         ek[0] = ENV_LIN[p[P_ATK] & 127];
         ek[1] = ENV_EXP[p[P_DEC] & 127];
         ek[2] = ENV_EXP[p[P_REL] & 127];
+        if (t->engine == ENGI_POLYMOD && LNP_PRO_ORIG(p)) {   /* (LIVEnPERF, after 2.7: J-PRO with the original's laws, its
+                                                              * longer DECAY and RELEASE; eng_polymod.c) */
+            ek[1] = lnp_pro_envk(p, P_DEC, (uint32_t)(t - trk) % NTRK);
+            ek[2] = lnp_pro_envk(p, P_REL, (uint32_t)(t - trk) % NTRK);
+        }
     }
 }
 

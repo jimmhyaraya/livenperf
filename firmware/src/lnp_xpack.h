@@ -23,8 +23,8 @@
 #define LNP_XPK_OVER(y) (-128 + (y))    /* (a min under -100: no value has one) */
 #define LNP_XPK_ISOVER(min) ((min) < -100)
 
-/* J-PRO (engine 13, eng_polymod.c): 117 bits; of the 3 free, 2 are kept for the RELEASE switch and the pulse that
- * closes, lines at the END when they come. P_X2 .. 7 are 0 in a 2.6 record: 0 is "as before" in each */
+/* J-PRO (engine 13, eng_polymod.c): 119 bits, 1 free. The last line's two: the original's laws (the pulse that closes
+ * with them) and the RELEASE switch's place. P_X2 .. 7 are 0 in a 2.6 record: 0 is "as before" in each */
 #define LNP_XPK_PRO(XPK) \
     XPK(0, 7, -64)  /* PW A */                  XPK(1, 2, 0)   /* the filter's KEYBOARD: OFF 1/2 1/1 */ \
     XPK(8, 8, LNP_XPK_OVER(18))                 /* the filter envelope's ATTACK, with P_X18's steps past 127: 0..154 */ \
@@ -40,7 +40,8 @@
     XPK(14, 6, 0)   /* the LFO's shapes (0: the sound's LFO as before) */ \
     XPK(15, 7, 0)   /* WHEEL-MOD's SOURCE MIX, noise 0..100 */ \
     XPK(16, 4, 0)   /* WHEEL-MOD: 0 the wheel a vibrato (before); 8 + bit 0 FREQ, 1 PW, 2 FILTER */ \
-    XPK(17, 7, 0)   /* CUTOFF's steps past its value: 1..40 over a 127, 41..80 under a 0 (40 - them) */
+    XPK(17, 7, 0)   /* CUTOFF's steps past its value: 1..40 over a 127, 41..80 under a 0 (40 - them) */ \
+    XPK(19, 2, 0)   /* (after 2.7) bit 0: the original's laws (eng_polymod.c LNP_PRO_ORIG); bit 1 kept for the RELEASE switch */
 
 /* an engine's list as engine_t.xpk wants it: {x, bits, min} each, then -1 */
 #define LNP_XPK_ROW(x, bits, min) x, bits, min,

@@ -304,6 +304,41 @@ static void yei074(void)
             lnp_pro_block(i & 1u, p, 0), m[i & 1u] += lnp_pro_fak(p, i & 1u) != 0;
         CHK(m[0] == 2 && m[1] == 2, "two J-PRO parts, the attack past 127: each moves one block in 16 (%d and %d of 32)", m[0], m[1]);
     }
+    {   /* (after 2.7) the original's laws, a sound's own mark (P_X19's bit 0): one code with the Yei Edition
+         * (shared/engines/je_pro_laws.h). Without the mark every time is the table's own, as in 2.7 */
+        int16_t q[sizeof t->p / sizeof t->p[0]];
+        uint32_t d, bad = 0, mv = 0;
+        int32_t fe0, fe1;
+        memset(q, 0, sizeof q);
+        for (d = 0; d < 128u; d++) {
+            q[P_DEC] = q[P_REL] = (int16_t)d;
+            bad += lnp_pro_envk(q, P_DEC, 2) != ENV_EXP[d] || lnp_pro_envk(q, P_REL, 2) != ENV_EXP[d];
+        }
+        CHK(!bad, "no mark: DECAY and RELEASE by the table, every value (%u differ)", bad);
+        q[P_X19] = 1;
+        for (bad = 0, d = 0; d < 128u; d++) {
+            uint32_t ix = d * 165u / 127u, k;
+            q[P_DEC] = (int16_t)d;
+            for (mv = 0, i = 0; i < 16u; i++)
+                lnp_pro_block(2, q, 0), k = lnp_pro_envk(q, P_DEC, 2), mv += k != 0,
+                bad += k != 0 && k != (ix <= 127u ? ENV_EXP[ix] : ENV_EXP[ix - 38u]);
+            bad += mv != (ix <= 127u ? 16u : 1u);
+        }
+        CHK(!bad, "the mark: the original's times, the knob's top a third 16 times slower, one block in 16 (%u differ)", bad);
+        q[P_DEC] = 127;
+        {
+            uint32_t m[2] = {0, 0};
+            for (i = 0; i < 64u; i++)
+                lnp_pro_block(i & 1u, q, 0), m[i & 1u] += lnp_pro_envk(q, P_DEC, i & 1u) != 0;
+            CHK(m[0] == 2 && m[1] == 2, "the mark, two J-PRO parts: each has its one block in 16 (%u and %u of 32)", m[0], m[1]);
+        }
+        fe0 = (int32_t)(((int64_t)32767 * 1280) >> 15), fe1 = JE_PRO_FENV(32767, 1280);
+        CHK(fe1 > fe0 && PRO_BPW(q) == JE_PRO_BPW && PRO_WFULL(q) && PRO_BFILT(q) == JE_PRO_BFILT_AUDIO,
+            "the mark: the filter envelope reaches further (%d over %d), the pulse goes all the way, B's own reach", fe1, fe0);
+        q[P_X19] = 0;
+        CHK(!PRO_WFULL(q) && PRO_BPW(q) == 142 && PRO_BFILT(q) == 99 && PRO_LORATE(q, 40) == (uint32_t)(40 * 40 / 4 + 1) * 24348u,
+            "no mark: the pulse, B's reach and LO FREQ's rate of 2.7");
+    }
     memset(t->p, 0, sizeof t->p);
     t->engine = ENGI_POLYMOD;
     for (w = 0; w < 3; w++) {

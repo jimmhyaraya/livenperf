@@ -62,16 +62,28 @@ static void lnp_pro_block(uint32_t ti, const int16_t *p, int sounding)
  * steps more are P_X18's 1 .. 27, over an F-ATTACK at 127; its 0, every sound's of before: none. The knob: PRO_FATKD */
 #define PRO_FAP P_X18
 static inline int32_t lnp_pro_fax(const int16_t *p) { return p[P_X8] + (p[P_X8] == 127 ? clamp(p[PRO_FAP], 0, 27) : 0); }
-static inline uint32_t lnp_pro_fak(const int16_t *p, uint32_t ti)
-{
-    int32_t x = lnp_pro_fax(p);
-    if (x <= 127)
-        return 1u + ((ENV_EXP[x & 127] * 21u) >> 6);
-    return lnp_pro_tk[ti] & 15u ? 0u : 1u + ((ENV_EXP[x - 39] * 21u) >> 6);
-}
+#include "../../shared/engines/je_pro_laws.h"           /* (the original's laws: one code with the Yei Edition) */
+static inline uint32_t lnp_pro_fak(const int16_t *p, uint32_t ti) { return je_pro_fatk(lnp_pro_fax(p), lnp_pro_tk[ti]); }
 #define PRO_FATKK(p) lnp_pro_fak(p, PRO_TI)
 #define PRO_CUTX(p) lnp_pro_g[PRO_TI][1]
-#define PRO_FENV(e, p) ((int32_t)(((int64_t)(e) * lnp_pro_g[PRO_TI][0]) >> 15))
+/* (after 2.7) the original's laws, a sound's own mark: P_X19's bit 0 (0 in every sound of 2.7 and before: those play as
+ * they did). With it the sound is one of the original's programs as the Yei Edition plays it (its PM_LAW 3 with
+ * PRO_CUTP set): the pulse's width goes all the way and closes, B in LO FREQ runs at the original knob's rates and the
+ * LFO on B moves that rate, B reaches the filter and A's pulse width as measured, the envelopes' DECAY and RELEASE are
+ * the original's times (voice.c esync_coef for the amplifier's) and the filter envelope reaches 11.2 octaves. A sound
+ * brought over from the Yei Edition has it; nothing on the unit sets it yet */
+#define LNP_PRO_ORIG(p) ((p)[P_X19] & 1)
+#define PRO_WFULL(p) LNP_PRO_ORIG(p)
+#define PRO_BFILT(p) (!LNP_PRO_ORIG(p) ? 99 : ((p)[P_E1] & 3) == 3 ? je_pro_bfilt_lo((p)[P_X6]) : JE_PRO_BFILT_AUDIO)
+#define PRO_BPW(p) (LNP_PRO_ORIG(p) ? JE_PRO_BPW : 142)
+#define PRO_LORATE(p, t) (LNP_PRO_ORIG(p) ? je_pro_lo(t) : (uint32_t)((t) * (t) / 4 + 1) * 24348u)
+#define PRO_LOMOD(p, r, l) (LNP_PRO_ORIG(p) && (l) ? je_pro_lomod(r, l) : (r))
+static inline uint32_t lnp_pro_envk(const int16_t *p, uint32_t id, uint32_t ti)
+{
+    return LNP_PRO_ORIG(p) ? je_pro_envk((uint32_t)p[id], lnp_pro_tk[ti]) : ENV_EXP[p[id] & 127];
+}
+#define PRO_EXPK(p, id, rel) lnp_pro_envk(p, id, PRO_TI)
+#define PRO_FENV(e, p) (LNP_PRO_ORIG(p) ? JE_PRO_FENV(e, lnp_pro_g[PRO_TI][0]) : (int32_t)(((int64_t)(e) * lnp_pro_g[PRO_TI][0]) >> 15))
 #define LNP_PRO_WM(p) ((p)[P_X16] >= 8)
 #define PRO_NOISE P_X2
 #define PRO_WMORE P_X3
@@ -224,6 +236,7 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
     [5] = {"DEST", F_INT, 0, 63, 0, 0, 0}, [6] = {"OSCB", F_PCT, 0, 127, 0, 0, 0}, [7] = {"FINB", F_PCT, 0, 127, 0, 0, 0},
     [12] = {"ACUT", F_PCT, 0, 127, 0, 0, 0}, [13] = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, [14] = {"LFS", F_INT, 0, 63, 0, 0, 0},
     [15] = {"MIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 80, 0, 0, 0}, [18] = {"ATK+", F_INT, 0, 27, 0, 0, 0},
+    [19] = {"ORIG", F_INT, 0, 1, 0, 0, 0},              /* (LNP_PRO_ORIG: the original's laws) */
 };
 
 /* (2.7, UX 24-Dec) the original's switches as groups, a knob each (shared/engines/je_pro_sw.h: what each means in the
