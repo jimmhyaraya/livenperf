@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-only OR MIT
+// The log end to end: schema.sql on a local PostgreSQL 16 behind a stand-in for the REST API, and the page in a phone
+// and on a desktop. Needs postgres and Playwright; run as root: NODE_PATH=$(npm root -g) node web/bitacora/test/run.cjs [shots dir]
+const { execFileSync: X, execFile } = require("child_process"), http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto");
+const { chromium } = require("playwright"), D = "/tmp/bitacora-pg", PG = "/usr/lib/postgresql/16/bin", P = "5497", shots = process.argv[2];
+const su = c => X("su", ["postgres", "-c", c], { stdio: ["ignore", "ignore", "inherit"] });
+const psql = (sql, u = "postgres") => new Promise((ok, no) => { const c = execFile("psql", ["-h", D, "-p", P, "-U", u, "-qtA", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose", "-d", "postgres"], { maxBuffer: 1 << 26 }, (e, o, r) => e ? no(new Error(r)) : ok(o.trim())); c.stdin.end(sql); });
+let n = 0; const t = (ok, m) => { if (!ok) throw new Error("FAIL - " + m); n++; console.log("ok - " + m); };
+const K = { jim: "k-uno", ja: "k-dos", cl: "k-tres" }, q = v => v === null ? "null" : "$q$" + (typeof v === "object" ? JSON.stringify(v) : v) + "$q$";
+let down = false;
+const srv = http.createServer((req, res) => {
+  const m = req.url.match(/^\/rest\/v1\/rpc\/(\w+)/);
+  if (!m) { res.setHeader("Content-Type", "text/html"); return res.end(fs.readFileSync(path.join(__dirname, "../../../docs/bitacora/index.html"), "utf8").replace("<script type=\"module\">", "<script>window.BITACORA_DB={url:location.origin,key:'x'}</script><script type=\"module\">")); }
+  let b = ""; req.on("data", d => b += d).on("end", async () => {
+    if (down) return req.socket.destroy();
+    try { const a = JSON.parse(b), o = await psql(`select public.${m[1]}(${Object.entries(a).map(([k, v]) => `${k} => ${q(v)}`).join(", ")})`, "anon"); res.setHeader("Content-Type", "application/json"); res.end(o || "null"); }
+    catch (e) { res.statusCode = 400; res.end(JSON.stringify({ code: (e.message.match(/ERROR:\s+(\w{5})/) || [])[1] })); }
+  });
+});
+const call = async (fn, a) => { const r = await fetch("http://localhost:8798/rest/v1/rpc/" + fn, { method: "POST", body: JSON.stringify(a) }), j = await r.json(); if (!r.ok) throw new Error(j.code); return j; };
+const denied = async (p, code) => { try { await p; return false; } catch (e) { return e.message.includes(code); } };
+(async () => {
+  X("rm", ["-rf", D]); fs.mkdirSync(D); X("chown", ["postgres", D]);
+  su(`${PG}/initdb -D ${D}/d -A trust && ${PG}/pg_ctl -w -D ${D}/d -o '-k ${D} -p ${P} -c listen_addresses=' -l ${D}/log start`);
+  let br;
+  try {
+    // as Supabase does: new functions and tables in public are open to anon unless they are closed
+    await psql("create role anon login; create role authenticated; alter default privileges in schema public grant execute on functions to anon, authenticated; alter default privileges grant all on tables to anon");
+    const sql = fs.readFileSync(path.join(__dirname, "../schema.sql"), "utf8"); await psql(sql); await psql(sql);
+    for (const [name, k, role] of [["Jim", K.jim, "user"], ["Ana", K.ja, "user"], ["Claude", K.cl, "claude"]]) await psql(`insert into obs.people (name, role, key_hash) values ('${name}','${role}','\\x${crypto.createHash("sha256").update(k).digest("hex")}')`);
+    await new Promise(r => srv.listen(8798, r));
+    t(await denied(call("obs_list", { k: "otra" }), "42501"), "a wrong key gets nothing");
+    t(await denied(call("obs_add", { k: "", cid: crypto.randomUUID(), d: { body: "x" } }), "42501"), "no key cannot write");
+    for (const [f, a] of [["obs_edit", { id: 1, rev: 1, d: {} }], ["obs_note", { id: 1, cid: crypto.randomUUID(), body: "x" }], ["obs_image", { id: 1 }], ["obs_image_del", { id: 1 }], ["obs_image_add", { id: 1, cid: crypto.randomUUID(), mime: "image/png", b64: "AA==" }]]) t(await denied(call(f, { k: "otra", ...a }), "42501"), f + " needs a key");
+    t(await denied(psql("select * from obs.items", "anon"), "42501") && await denied(psql("select obs.who('k-uno')", "anon"), "42501"), "the tables are not reachable directly");
+    const cid = crypto.randomUUID(), a = await call("obs_add", { k: K.ja, cid, d: { product: "Yei Edition", version: "0.7.5", synth: "J-PRO", sound: "Flutes", body: "El <b>trino</b> baja" } });
+    t((await call("obs_add", { k: K.ja, cid, d: { body: "otra" } })).id === a.id, "a repeated send adds one row");
+    const e1 = await call("obs_edit", { k: K.cl, id: a.id, rev: a.rev, d: { answer: "Lo reviso", status: "revision" } });
+    t(e1.item.answer === "Lo reviso" && e1.item.author === "Ana" && e1.item.updated_by === "Claude", "an answer keeps who wrote what");
+    t((await call("obs_edit", { k: K.jim, id: a.id, rev: a.rev, d: { answer: "pisa" } })).conflict && (await call("obs_list", { k: K.jim })).items[0].answer === "Lo reviso", "an old revision changes nothing");
+    t(await denied(call("obs_edit", { k: K.jim, id: a.id, rev: 2, d: { status: "rara" } }), "23514"), "only the known states");
+    br = await chromium.launch(); const errs = [];
+    const page = async (o, k) => { const c = await br.newContext({ locale: "es-CL", ...o }), p = await c.newPage(); p.on("pageerror", e => errs.push(e.message)); p.setDefaultTimeout(8000); await p.goto("http://localhost:8798/bitacora/" + (k ? "#k=" + k : "")); return p; };
+    const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
+    const no = await page(phone); await no.waitForSelector("#msg:not([hidden])"); t((await no.textContent("#msg")).includes("enlace personal"), "without a link it says how to get in");
+    const bad = await page(phone, "mala"); await bad.waitForSelector("#msg:not([hidden])"); t((await bad.textContent("#msg")).includes("no da acceso") && await bad.isHidden("#new"), "a bad link shows nothing");
+    const p = await page(phone, K.ja); await p.waitForSelector(".item");
+    t((await p.textContent(".body")).includes("<b>trino</b>"), "text is shown as text, never as HTML");
+    await p.click("#new"); await p.fill("[name=version]", "0.7.5"); await p.fill("[name=synth]", "J-8"); await p.fill("[name=sound]", "Brass 1"); await p.fill("[name=body]", "Suena un clic al soltar la tecla.\nEsperaba que se apagara suave.");
+    const png = await p.evaluate(() => { const c = document.createElement("canvas"); c.width = 3000; c.height = 2000; const g = c.getContext("2d"); g.fillStyle = "#6cbe8c"; g.fillRect(0, 0, 3000, 2000); g.fillStyle = "#1a0f02"; g.font = "400px sans-serif"; g.fillText("J-8 Brass", 300, 1100); return c.toDataURL().split(",")[1]; });
+    const file = { name: "foto.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") };
+    let ch = p.waitForEvent("filechooser"); await p.click("#addimg"); await (await ch).setFiles([file]); await p.waitForSelector("#pend img");
+    if (shots) await p.screenshot({ path: shots + "/form.png" });
+    down = true; await p.click("#send"); await p.waitForSelector("#fmsg:not([hidden])"); t((await p.inputValue("[name=body]")).includes("clic"), "without a connection the text stays"); down = false;
+    await p.click("#send"); await p.waitForSelector("#dlg", { state: "hidden" }); await p.waitForSelector(".item .imgs img");
+    t(await p.locator(".item").count() === 2 && (await p.locator(".item").first().textContent()).includes("Brass 1"), "a new observation with a picture, from a phone");
+    const st = await psql("select octet_length(data) from obs.images"); t(+st < 400000, "the picture is reduced (" + st + " bytes)");
+    await p.click(".item .imgs button"); await p.waitForSelector("#view img"); t(await p.evaluate(() => document.querySelector("#view img").naturalWidth) === 1600, "the picture opens large"); await p.click("#vclose");
+    const d = await page({ viewport: { width: 1280, height: 860 } }, K.jim); await d.waitForSelector(".item");
+    const c2 = d.locator(".item", { hasText: "Brass 1" });
+    await c2.getByText("Responder", { exact: true }).click(); await c2.locator("textarea").fill("Encontrado: se corrige en la próxima."); await c2.locator("form input").fill("0.7.6");
+    await call("obs_note", { k: K.cl, id: 2 + (await call("obs_list", { k: K.cl })).items[0].id - 2, cid: crypto.randomUUID(), body: "Medido: el clic dura 3 ms." });
+    await c2.getByText("Guardar", { exact: true }).click(); await c2.getByText("Queda en la versión 0.7.6").waitFor();
+    t((await c2.textContent()).includes("3 ms"), "a comment that arrived meanwhile does not block the answer");
+    await c2.locator("select").selectOption("corregida"); await d.getByText("Resueltas 1").click(); t(await d.locator(".item").count() === 1, "anyone changes the state");
+    await d.locator(".item").getByText("Editar respuesta").click(); await d.locator(".item textarea").fill("Texto de Jim");
+    const cur = (await call("obs_list", { k: K.cl })).items[0]; await call("obs_edit", { k: K.cl, id: cur.id, rev: cur.rev, d: { answer: "Texto de Claude" } });
+    await d.locator(".item").getByText("Guardar", { exact: true }).click(); await d.waitForSelector("#msg:not([hidden])");
+    t((await d.textContent("#msg")).includes("Texto de Claude") && await d.locator(".item textarea").inputValue() === "Texto de Jim", "two answers at once: it warns and keeps what was typed");
+    await d.locator(".item").getByText("Guardar", { exact: true }).click(); await d.locator(".item .ans .body", { hasText: "Texto de Jim" }).waitFor();
+    await d.locator(".item").getByText("Ver cambios").click(); t((await d.locator(".item").textContent()).includes("Antes: Texto de Claude"), "what was there before is kept in the trail");
+    await p.reload(); await p.getByText("Resueltas 1").click(); t(await p.locator(".fresh").count() === 1, "the other person sees it marked as new"); await p.getByText("Marcar como visto").click(); t(await p.locator(".fresh").count() === 0, "and can clear the mark");
+    t(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing wider than the phone");
+    await p.locator(".item").getByText("Comentar", { exact: true }).click(); await p.locator(".item textarea").fill("Ahora sí"); await p.locator(".item").getByText("Guardar", { exact: true }).click(); await p.locator(".notes", { hasText: "Ahora sí" }).waitFor(); t(true, "a comment from the phone");
+    await p.getByText("Todas 2").click(); if (shots) await p.screenshot({ path: shots + "/phone.png" });
+    await d.getByText("Todas 2").click(); if (shots) await d.screenshot({ path: shots + "/desk.png" });
+    await d.locator(".item", { hasText: "trino" }).getByText("Eliminar").click(); await d.getByText("Sí, eliminar").click(); await d.getByText("Todas 1").waitFor(); t(await psql("select count(*) from obs.items where deleted") === "1", "a deleted one leaves the list and stays in the database");
+    await p.goto("http://localhost:8798/bitacora/"); await p.waitForSelector("#app:not([hidden])"); t(true, "the phone remembers the link");
+    t(!errs.length, "no script errors " + errs.join("; ")); console.log("bitacora: " + n + " tests OK");
+  } catch (e) { console.error(e); process.exitCode = 1; }
+  finally { if (br) await br.close(); srv.close(); srv.closeAllConnections(); su(`${PG}/pg_ctl -D ${D}/d stop -m fast`); }
+})();
