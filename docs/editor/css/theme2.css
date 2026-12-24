@@ -1,6 +1,6 @@
 /* Editor 2.0 visual direction (UX Expert, image D): the unit's own font for labels, flat panels, 10/6 px radii */
-@font-face { font-family: LNP; src: url(../fonts/lnp.ttf?v=bcff4bda) format("truetype"); font-display: swap; }
-@font-face { font-family: LNPBig; src: url(../fonts/lnpbig.ttf?v=bcff4bda) format("truetype"); font-display: swap; }
+@font-face { font-family: LNP; src: url(../fonts/lnp.ttf?v=8b87567a) format("truetype"); font-display: swap; }
+@font-face { font-family: LNPBig; src: url(../fonts/lnpbig.ttf?v=8b87567a) format("truetype"); font-display: swap; }
 :root { --panel: #14110d; --well: #0a0806; }
 button, .tabs button, .sed h3, fieldset.pg legend, th, .vclab { font-family: LNP, ui-monospace, monospace; font-size: 16px; text-transform: uppercase; letter-spacing: 0; }
 button { border-radius: 6px; }

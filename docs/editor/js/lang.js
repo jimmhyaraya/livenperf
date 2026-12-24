@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // The language loaded in the unit's flash (2.5): cmd 102 and the .lnplang file, web/editor/PROTOCOL.txt 11.
-import { pack7, crc32, u35dec, Reader, DeviceError } from "./proto.js?v=bcff4bda";
+import { pack7, crc32, u35dec, Reader, DeviceError } from "./proto.js?v=8b87567a";
 
 export const LANG = Object.freeze({ CMD: 102, INFO: 0, BEGIN: 1, WRITE: 2, END: 3, ERASE: 4, HEAD: 256, HDR: 64, MAGIC: 0x474E4C4C /* "LLNG" */ });
 const RC = { 2: "lgFlash", 3: "playing", 4: "lgFlash", 5: "lgCut", 6: "showMode", 7: "lgCrc", 8: "lgNotRead" };

@@ -4,7 +4,7 @@
 // CZ manuals draw it: the phase read through a bent line (DCW the bend) and the cosine that comes out of it, WAVE then
 // WAVE2 every other cycle; DCW over the note (the engine's ENV is the amp ADSR's shape, added to DCW); the two lines,
 // SUB and FOLD as the voice puts them out; FOLD's sine transfer. At C4, the bends exactly as pd_setup / pd_wave.
-import { P, clamp, frac, sine, timeMs, esyncMs, NOTE16_C4, noteHz } from "./gr-core.js?v=bcff4bda";
+import { P, clamp, frac, sine, timeMs, esyncMs, NOTE16_C4, noteHz } from "./gr-core.js?v=8b87567a";
 
 const F0 = noteHz(NOTE16_C4), LATER = 0.25;                                // line 2 drawn 250 ms into the note
 const WAVES = ["SAW", "SQR", "PLS", "DSIN", "SPLS", "RSAW", "RTRI", "RTRP"];

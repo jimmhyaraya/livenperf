@@ -2,10 +2,10 @@
 // Copyright (C) 2026 ARAMAR SpA. Dual licence: see LICENSING-APP.txt at the root of the repository.
 // LIVEnPERF editor: the working copy. READ everything from the FM-1 -> edit -> SEND only what changed (banks first,
 // the setlist last: contract v1 section 3). A file on the computer holds the same objects.
-import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5, SONG5 } from "./format.js?v=bcff4bda";
-import { userLayout } from "./soundfile.js?v=bcff4bda";
-import { KITS, TUNES, kitSlots, kitBytes, kitName, tuneRows, tuneBytes, tuningAt, tuningOf, carryDrums, kitBack } from "./kits.js?v=bcff4bda";
-import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, crc32, DeviceError } from "./proto.js?v=bcff4bda";
+import { keepUnitMaps, LNP, PBANK, decodeBank, encodeBank, decodeSetobj, encodeSetobj, USER_SLOTS, SONG_LAY, songIds, isSongId, songLayOf, convertSongs, checkSongLens, encode5, SONG5 } from "./format.js?v=8b87567a";
+import { userLayout } from "./soundfile.js?v=8b87567a";
+import { KITS, TUNES, kitSlots, kitBytes, kitName, tuneRows, tuneBytes, tuningAt, tuningOf, carryDrums, kitBack } from "./kits.js?v=8b87567a";
+import { readInfo, bkList, bkRead, bkWrite, bkWriteSet, setLeftOut, crc32, DeviceError } from "./proto.js?v=8b87567a";
 
 const PATS = 51;                        // (0.9) the pattern bank: read and sent with the songs (before them) when the unit has it
 // the objects of a layout's unit (1.4: songs in 41..47; before, 41..49)
@@ -429,7 +429,9 @@ export class Store {
         try {
           on = await bkRead(rq, (await bkList(rq)).find((x) => x.id === id));
           const got = decodeBank(on, id - LNP.OBJ_SONG0, this.lay); this.songs = this.songs.slice(); for (const s of got) this.songs[s.slot] = s;
-        } catch (e) { written.push(id); e.done = written; e.left = blobs.slice(q + 1).map(([x]) => x); throw e; }
+        } catch (e) {                                             // (QW-26-26: written, only not seen; the next Send finds that the unit has something else, and asks)
+          this.base.set(id, d); this.devCrc.set(id, crc32(d)); this.devRaw.set(id, d); written.push(id); e.done = written; e.left = blobs.slice(q + 1).map(([x]) => x); throw e;
+        }
         this.base.set(id, this.objectBytes(id));
       } else this.base.set(id, on);
       this.devCrc.set(id, crc32(on)); this.devRaw.set(id, on);

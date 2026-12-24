@@ -50,5 +50,11 @@ await t("not asked: a change elsewhere, those places given another preset, and a
 await t("with force (the unit changed since the read) it is still asked", async () => {
   const { u, st } = await open(); st.songs[0].bpm = 121; await assert.rejects(st.send(u.rq, () => {}, true), (e) => e.key === "enginesGone");
 });
+await t("the link lost when what the unit made is read back (QW-26-26): written, not sent twice; the next Send finds the unit changed", async () => {
+  const { u, st } = await open(); st.songs[0].bpm = 121; let wrote = false;
+  const rq = async (r, x) => { if (wrote && r[0] !== 36) throw new Error("no answer to command " + r[0]); const a = await u.rq(r, x); if (r[0] === 36 && r[1][0] === 2) wrote = true; return a; };
+  const e = await st.send(rq, () => {}, false, false, true).then(() => null, (x) => x); assert.deepEqual(e && e.done, [ID]); assert.deepEqual(st.changed(), []);
+  st.songs[0].bpm = 122; await assert.rejects(st.send(u.rq), (x) => x.key === "changedOnDevice");
+});
 console.log(`gone26: ${n} tests OK`);
 if (W25) process.exit(0);

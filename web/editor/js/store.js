@@ -429,7 +429,9 @@ export class Store {
         try {
           on = await bkRead(rq, (await bkList(rq)).find((x) => x.id === id));
           const got = decodeBank(on, id - LNP.OBJ_SONG0, this.lay); this.songs = this.songs.slice(); for (const s of got) this.songs[s.slot] = s;
-        } catch (e) { written.push(id); e.done = written; e.left = blobs.slice(q + 1).map(([x]) => x); throw e; }
+        } catch (e) {                                             // (QW-26-26: written, only not seen; the next Send finds that the unit has something else, and asks)
+          this.base.set(id, d); this.devCrc.set(id, crc32(d)); this.devRaw.set(id, d); written.push(id); e.done = written; e.left = blobs.slice(q + 1).map(([x]) => x); throw e;
+        }
         this.base.set(id, this.objectBytes(id));
       } else this.base.set(id, on);
       this.devCrc.set(id, crc32(on)); this.devRaw.set(id, on);

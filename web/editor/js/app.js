@@ -49,7 +49,7 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.38.2";
+export const EDITOR_VERSION = "0.38.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -387,16 +387,16 @@ async function read(force, keep = false) {
 }
 let kitsPg = null;                                       // (js/kitspage.js, made at its first use)
 const KP = () => (kitsPg ??= kitsPage({ h, T, st, render, header, say, pHelp, slotLabel, send, busy: () => busy, dev: () => dev, version: () => { const r = st.info && st.info.rel % 100, v = dev && dev.id && dev.id.version; return r ? `${Math.floor(r / 10)}.${r % 10}` : v >= 567100 && v <= 567999 ? `${Math.floor(v / 100) % 10}.${Math.floor(v / 10) % 10}` : null; } }));
-// the banks with presets of engines the unit does not have, as said: "MYMILA (J-8, J-FISA)", the first ten
+// the banks with presets of engines the unit does not have, as said: "MYMILA (J-8, J-FISA)", the first three (a browser's question has little room)
 const NEW_ENG = { 27: "J-8", 28: "J-OBX", 29: "J-FISA" };
 function goneList(l) {
-  const t = l.slice(0, 10).map((g) => `${g.name || slotLabel(g.slot)} (${[...new Set(g.engines)].map((e) => NEW_ENG[e] || "ENG " + e).join(", ")})`);
-  return t.join(", ") + (l.length > 10 ? " " + T("goneMore", { n: l.length - 10 }) : "");
+  const t = l.slice(0, 3).map((g) => `${g.name || slotLabel(g.slot)} (${[...new Set(g.engines)].map((e) => NEW_ENG[e] || "ENG " + e).join(", ")})`);
+  return t.join(", ") + (l.length > 3 ? " " + T("goneMore", { n: l.length - 3 }) : "");
 }
 async function send() {
   if (!dev || busy) return;
   if (sed) { sayK("sendSoundOpen", null, "warn"); return; }   // the unit reloads the song on Send: a sound open on a track would change under the edits
-  undo = null;                                           // (RD-40) what was sent cannot be undone from here
+  const undo0 = undo; undo = null;                       // (RD-40) what was sent cannot be undone from here (QW-26-24: cancelled, it can)
   const kc = st.kitsChanged().length, bare = kc ? KP().nameless() : -1;
   if (bare >= 0) { tab = "kits"; render(); sayK("ktNoName", { k: "K" + (bare + 1) }, "err"); return; }
   busy = true; header(); sayK("sending"); progress(0);
@@ -409,8 +409,8 @@ async function send() {
       try { return await st.send(dev.rq, progress, force); }
       catch (e) {
         if (e.key !== "enginesGone") throw e;
-        progress(null); say(""); gone = goneList(e.gone);
-        if (!confirm(T("goneQ", { list: gone }))) { sayK("goneNo", null, "warn"); return null; }
+        progress(null); say(""); gone = e.gone;
+        if (!confirm(T("goneQ", { list: goneList(gone) }))) { undo = undo0; sayK("goneNo", null, "warn"); return null; }
         sayK("sending"); progress(0);
         return st.send(dev.rq, progress, force, false, true);
       }
@@ -424,13 +424,13 @@ async function send() {
     if (kc || moved) {
       progress(null); say("");
       const a = await KP().askSend(moved, fell);
-      if (!dev || a !== "send" && a !== "read") return;       // (cancelled: everything stays, not sent)
+      if (!dev || a !== "send" && a !== "read") { undo = undo0; return; }       // (cancelled: everything stays, not sent)
       if (a === "read") { busy = false; await read(true); return; }
       sayK("sending"); progress(0);
       ids = await go(moved); if (!ids) return;
     }
     KP().sent();
-    const left = [st.setTrimmed && (st.setTrimmed === "lang" ? "langTrimmed" : "setTrimmed"), st.untuned && "rsTuning", gone && "goneDone"].filter(Boolean), said1 = () => say([T("sendOk", { n }), ...left.map((k) => T(k, { list: gone }))].join(" "), "warn", said1);   // (what stayed out: until it is read, QW-24-2 / -3)
+    const left = [st.setTrimmed && (st.setTrimmed === "lang" ? "langTrimmed" : "setTrimmed"), st.untuned && "rsTuning", gone && "goneDone"].filter(Boolean), said1 = () => say([T("sendOk", { n }), ...left.map((k) => T(k, { list: gone ? goneList(gone) : "" }))].join(" "), "warn", said1);   // (what stayed out: until it is read, QW-24-2 / -3)
     left.length ? said1() : ids.length ? sayK("sendOk", { n }, "ok") : sayK("nothingToSend", null, "ok");
   } catch (e) {
     if (e.done && e.done.length) sayK("partial", { done: e.done.map(objName).join(", "), left: e.left.map(objName).join(", "), why: /^no answer to command (\d+)/.test(e.message || "") ? noAns(/(\d+)/.exec(e.message)[1]) : T(e.key && STR.en[e.key] ? e.key : "write", { d: e.message }) }, "err");
