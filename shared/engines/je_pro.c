@@ -84,6 +84,9 @@
                                          * steps a unit of its amount: 99 = 3.5 octaves each way (what it was) */
 #define PRO_BFILT(p) 99
 #endif
+#ifndef PRO_LOMOD                       /* optional: the LFO on B (l: PRO_LFO16, 0 when it is not on B) on LO FREQ's rate r */
+#define PRO_LOMOD(p, r, l) (r)
+#endif
 #ifndef PRO_LORATE                      /* optional: LO FREQ's rate for B's FREQUENCY t (semitones), a phase step a sample */
 #define PRO_LORATE(p, t) ((uint32_t)((t) * (t) / 4 + 1) * 24348u)
 #endif
@@ -403,7 +406,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
         mixb = 0, dmix = 0;
 #endif
     if (low) {
-        ib = PRO_LORATE(p, p[PRO_TUNB]);                /* 0.25 .. 80 Hz */
+        ib = PRO_LOMOD(p, PRO_LORATE(p, p[PRO_TUNB]), lb);                /* 0.25 .. 80 Hz */
         if (kbd) {                                      /* KEYBOARD on: that at middle C, an octave an octave from it */
             int32_t d = m->pitch16 - 60 * 16 + 192 * 8, o = d / 192 - 8;
             uint64_t x = pro_exp(ib, (d % 192) * 512 / 3);

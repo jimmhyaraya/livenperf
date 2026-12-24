@@ -70,6 +70,18 @@ static inline uint32_t yei_pro_lo(int32_t t)
     return (uint32_t)(((uint64_t)51617u * st[t % 12]) >> 15) << (t / 12);
 }
 #define PRO_LORATE(p, t) (PRO_WFULL(p) ? yei_pro_lo(t) : (uint32_t)((t) * (t) / 4 + 1) * 24348u)
+/* (0.7.5, QA Y74-4) WHEEL-MOD's FREQ B with B in LO FREQ: the LFO moves B's rate as it moves its pitch (the original's
+ * B is one oscillator, LO FREQ its range; Random Arpeggiator: the wheel did nothing). l: 1/16 semitones */
+static inline uint32_t yei_pro_lomod(uint32_t r, int32_t l)
+{
+    static const uint16_t st[13] = { 32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386, 61858, 65535 };
+    int32_t n = clamp(l, -768, 768) + 768, o = n / 192, s = n % 192;
+    uint32_t m = st[s / 16] + ((uint32_t)(st[s / 16 + 1] - st[s / 16]) * (uint32_t)(s % 16)) / 16u;
+    uint64_t x = ((uint64_t)r * m) >> 15;
+    x = o >= 4 ? x << (o - 4) : x >> (4 - o);
+    return x > 0x7FFFFFFFu ? 0x7FFFFFFFu : (uint32_t)x;
+}
+#define PRO_LOMOD(p, r, l) (PRO_WFULL(p) && (l) ? yei_pro_lomod(r, l) : (r))
 #define PRO_CUTN(p) ((p)[PM_LAW] == 3 && (p)[P_E6] == 127 && (p)[PRO_CUTP] >= 1 && (p)[PRO_CUTP] <= 40 ? (p)[PRO_CUTP] : \
     (p)[PM_LAW] == 3 && (p)[P_E6] == 0 && (p)[PRO_CUTP] >= 41 && (p)[PRO_CUTP] <= 80 ? 40 - (p)[PRO_CUTP] : 0)   /* (0.7.4: 41 .. 80, the steps under a CUTOFF at 0, to the original's 0.0) */ \
       /* (QA Y70-29: only over a CUTOFF at its top: a CC that brings it down drops the steps more) */

@@ -1,6 +1,8 @@
 # Changelog
 
 ## Next 
+- (0.7.5) J-PRO, the original's programs: WHEEL-MOD's FREQ B with B in LO FREQ moves B's rate (Random Arpeggiator: the wheel did nothing).
+
 - J-PRO, the original's programs: the LFO's square and sawtooth go one way, up from the note and back to it, as the original's (its manual: they "generate only positive values"); a trill went a semitone under the key played as well. The triangle stays about the centre. Heard with the wheel up: Flutes, Slow Sync Sweep (square), Descending PW Mod (sawtooth).
 
 - FX also turns the four faders to their FX bank (REVERB, DELAY, CHORUS, DRIVE), as FADER BANK would.
