@@ -227,11 +227,11 @@ class Medidor:
                 g = "2 nucleos" if on else "1 nucleo"
                 self.segundo(on)
                 self.play(True)
-                self.q.carga(*self.busca("INIT", 14))
+                self.q.carga(14, 0)
                 self.t.wait(2500)
                 for j in range(4):
                     self.toca(g, "bateria sola", 1, "-", n=0)
-                for son in ["INIT", "DCO PAD"] + self.j106():
+                for son in self.tabla[14][:8]:
                     for n in (6, 4, 2):
                         self.q.carga(*self.busca(son, 14))
                         self.t.wait(700)
