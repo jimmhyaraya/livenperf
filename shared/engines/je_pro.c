@@ -336,6 +336,10 @@ static inline int32_t pro_plain(uint32_t pls, uint32_t ph, uint32_t w)
 /* voice state: s[0..3] the filter's stages (Q15 << 7), s[4] PW and, from bit 8, the mix's last sample (the mix runs one
  * late: SYNC's step reaches back into it), s[5] CUT's glide and, from bit 15, the last block's cutoff, s[6] the output's DC, s[7] the
  * filter envelope, ph[2] A's increment at the last block's end (POLY MOD's envelope on it) */
+/* the noise: a generator a part (one for all, two parts with NOISE drew from one sequence, and on two cores at once:
+ * QA S27-06). Kept as the state ^ its seed, so a part starts at its seed with no table: the first part's 22222 and
+ * sequence are what they always were */
+static uint32_t pro_rngs[NTRK];
 static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     const int16_t *p = t->p;
@@ -361,7 +365,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t we = !low ? wb : !lw || lw & 2u ? 1u : lw & 1u ? 0u : 2u, xb = lw & ~(we == 0u ? 1u : we == 1u ? 2u : 4u);
     uint32_t wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256, -PRO_WLIM(p), PRO_WLIM(p)) << 17), pa0, w0;
     int32_t acut = PRO_ACUT(p), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
-    static uint32_t rng = 22222u;
+    uint32_t rk = 22222u + (uint32_t)((t - trk) % NTRK) * 0x9E3779B9u, rng = pro_rngs[(t - trk) % NTRK] ^ rk;
     uint32_t pmn = (uint32_t)p[PRO_PMDST], pmd = pmn & 7u;   /* (pmn: POLY MOD as the original's, with no destination too) */
     uint32_t kbd = (uint32_t)p[PRO_FRQA] & 64u, lmx = low && pmn && PRO_LOWAVE(p);   /* (B's KEYBOARD the other way; LO FREQ's B in the mixer) */
     int32_t la = more & 96u && !(more & 32u) ? PRO_LFO16 : 0, lb = more & 96u && !(more & 64u) ? PRO_LFO16 : 0;
@@ -605,6 +609,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             rng = rng * 1664525u + 1013904223u;
             mix[i + 1u] += mulq15((int32_t)(rng >> 16) - 32768, nl) >> 1;
         }
+        pro_rngs[(t - trk) % NTRK] = rng ^ rk;
     }
 #endif
     prev = mix[n];

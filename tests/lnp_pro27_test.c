@@ -318,6 +318,39 @@ static void yei074(void)
         w = lfo_wave(t, ph), x = w < x ? w : x;
     CHK(x < -32000, "a sound of before, LFO > WAVE's saw: both ways, as it was (%d)", x);
 }
+/* (QA S27-06) a noise generator a part: part 2's noise is the same whether part 1 plays noise beside it or not, and
+ * part 1's is the sequence it always was (seed 22222, a draw a sample) */
+static void noises(void)
+{
+    static int32_t X[2][N];
+    int32_t o[CTL];
+    uint32_t r, k, f, i, s = 22222u;
+    for (r = 0; r < 2u; r++) {
+        host_tracks_init();
+        memset(pro_rngs, 0, sizeof pro_rngs);
+        for (k = 0; k < 2u; k++) {
+            track_t *t = &trk[k];
+            memset(t->v, 0, sizeof t->v);
+            host_preset(t, ENGI_POLYMOD, 4);
+            t->p[P_AMODE] = 0, t->p[P_X5] = 8, t->p[P_X2] = 100, t->p[P_X12] = 127, t->p[P_E6] = 127;
+            if (k >= r)
+                trk_note_on(t, 57 - t->p[P_TRANS], 100);
+        }
+        for (f = 0; f < N; f += CTL) {
+            for (k = 0; k < 2u; k++) {
+                track_render(&trk[k], o, CTL);
+                for (i = 0; i < CTL && k; i++)
+                    X[r][f + i] = o[i];
+            }
+        }
+        if (!r)
+            for (i = 0; i < N; i++)
+                s = s * 1664525u + 1013904223u;
+        if (!r)
+            CHK((pro_rngs[0] ^ 22222u) == s && pro_rngs[1] && rms(X[0]) > 200, "part 1's noise: seed 22222, a draw a sample, as it was (rms %.0f)", rms(X[0]));
+    }
+    CHK(same(X[0], X[1]), "part 2's noise with and without part 1's beside it: the same samples (%.4f apart)", dif(X[0], X[1]));
+}
 static uint32_t rs = 2727u;
 static uint32_t rnd(uint32_t n) { return ((rs = rs * 1664525u + 1013904223u) >> 12) % n; }
 static void bounded(void)
@@ -358,6 +391,7 @@ int main(void)
     switches();
     glides();
     yei074();
+    noises();
     bounded();
     printf(fails ? "pro27: %d FAILED\n" : "pro27: passed\n", fails);
     return fails != 0;
