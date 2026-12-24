@@ -13,8 +13,8 @@
 //            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it),
 //            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=4370282f";
-import { XPK } from "./xpack.js?v=4370282f";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=28a60150";
+import { XPK } from "./xpack.js?v=28a60150";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -239,7 +239,7 @@ export const upName = (s) => {
 // ---- engines retired in 1.1 (Core 3a0eb69): their places stay, named "-" (DIGITAL 1, TRIO 6, GRAIN 8); LOFI's place 3
 // is CHIP (LOFI + TRIO). The unit turns a sound of a retired engine into a factory one when it loads it (lnp_retired)
 // 2.7 (Core df63738b, 5db1fd81; Jim 2026-12-23) retires CHIP, with the TRIO it played, and OPS4, the same way
-export const RETIRED = { 1: "DIGITAL", 3: "CHIP", 6: "TRIO", 8: "GRAIN", 19: "OPS4", 21: "WAVE" };   // (after 2.7, Jim 2026-12-24: WAVE too, on the FM-1 only; the SMK-37 has it)
+export const RETIRED = { 1: "DIGITAL", 3: "CHIP", 6: "TRIO", 8: "GRAIN", 19: "OPS4", 21: "WAVE" };   // (after 2.7, Jim 2026-12-24: WAVE too, on the FM-1 and the SMK-37)
 const isRetired = (info, i) => (info.engines || [])[i] === "-";
 // their factory presets, as the unit plays them now, by name (lnp_parts.c LNP_NEAR_CHIP, LNP_NEAR_OPS4) CHIP's 23, TRIO's from 8 on, and OPS4's 11; a number past them: the last
 const near = (e, l) => l.split("|").map((x) => (x.includes(":") ? x.split(":") : [e, x]));
