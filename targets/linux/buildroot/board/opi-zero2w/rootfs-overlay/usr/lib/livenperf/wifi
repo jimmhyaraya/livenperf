@@ -26,7 +26,7 @@ end() {                                       # the program whose number is in $
 	return 0
 }
 down() {
-	end udhcpd; end hostapd
+	end udhcpd; end hostapd; killall hostapd udhcpd    # (stopped half way: no number written yet; nobody else runs them here)
 	w=$(wlan 0) && { ip addr flush dev "$w"; ip link set "$w" down; }
 	for m in $CHIP uwe5622_bsp_sdio $USB; do modprobe -r "$m"; done
 	umount "$FW"

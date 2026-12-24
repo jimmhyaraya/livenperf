@@ -24,7 +24,7 @@ cat > "$T/bin/udhcpd" <<X
 #!/bin/sh
 echo "udhcpd \$*" >> $T/log; cp "\$2" $T/dhcp.conf; echo 78 > "$T/run/udhcpd.pid"
 X
-for c in ip mount umount; do printf '#!/bin/sh\necho "%s $*" >> %s/log\n' "$c" "$T" > "$T/bin/$c"; done
+for c in ip mount umount killall; do printf '#!/bin/sh\necho "%s $*" >> %s/log\n' "$c" "$T" > "$T/bin/$c"; done
 printf '#!/bin/sh\n' > "$T/bin/sleep"; chmod +x "$T/bin/"*
 w() { LNP_SSID="${N-LIVEnPERF-1A2B}" LNP_KEY="${K-ABCDE23456}" RUN="$T/run" SYS="$T/sys" FW="$T/fw" CARD="$T/card" PROC="$T/proc" PATH="$T/bin:$PATH" ${SH:-sh} "$S" "$1" 2> "$T/err"; }
 no() { echo "wifi_hook: FAIL $*"; cat "$T/log" "$T/err"; exit 1; }

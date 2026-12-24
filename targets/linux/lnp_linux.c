@@ -1611,6 +1611,7 @@ static void thru_apply(void) {}
 #endif
 static int web_lfd = -1, web_fd = -1, web_on;
 static char web_st[256];
+static uint8_t web_n;                                 /* the last ask's number: a state that answers an older one is not heard */
 static uint64_t web_in_n, web_out_n, web_lost;
 static void web_open(void)
 {
@@ -1642,7 +1643,9 @@ static void web_ask(int on)
     if (web_on != on && web_fd >= 0)
         hlog("web: Wi-Fi %s", on ? "on" : "off");
     web_on = on;
-    web_put(on ? 'U' : 'D', 0, 0);
+    web_n = web_n == 255 ? 1 : (uint8_t)(web_n + 1);
+    web_put(on ? 'U' : 'D', &web_n, 1);
+    snprintf(web_st, sizeof web_st, on ? "st=wait\n" : "st=off\n");
 }
 static int web_state(char *o, int n)
 {
@@ -1703,13 +1706,13 @@ static void web_poll(void)
     if (web_fd < 0) {
         if ((web_fd = accept4(web_lfd, 0, 0, SOCK_NONBLOCK | SOCK_CLOEXEC)) < 0)
             return;
-        web_st[0] = 0;
+        web_st[0] = 0, web_n = 0;
         web_put('I', (const uint8_t *)"LIVEnPERF\t" LNP_VERSION, (int)sizeof "LIVEnPERF\t" LNP_VERSION - 1);
         if (web_on)
             web_on = 0;                              /* (it fell while on: off, till asked again) */
     }
     for (k = 0; k < WEB_PASS; k++) {
-        ssize_t n = recv(web_fd, b, sizeof b, 0);
+        ssize_t n = recv(web_fd, b, sizeof b - 1, 0);
         if (n < 0 && (errno == EAGAIN || errno == EINTR))
             return;
         if (n <= 0) {
@@ -1719,7 +1722,9 @@ static void web_poll(void)
         }
         if (b[0] == 'N') {
             size_t l = (size_t)n - 1 < sizeof web_st - 1 ? (size_t)n - 1 : sizeof web_st - 1;
-            memcpy(web_st, b + 1, l), web_st[l] = 0;
+            b[n] = 0;
+            if (!strncmp((char *)b + 1, "ask=", 4) && atoi((char *)b + 5) == web_n)
+                memcpy(web_st, b + 1, l), web_st[l] = 0;
         } else if (b[0] == 'G') {
             web_gone();
         } else if (b[0] == 'S' && web_on && n > 3 && (lnp_rt_kind(b + 1, (int)n - 1) == 2 || (n == 4 && b[1] >= 0x80 && b[1] < 0xC0 && (b[1] & 15) != 15))) {

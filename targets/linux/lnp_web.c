@@ -10,8 +10,8 @@
  * Off until lnp-host says so (GLO > WI-FI), off when it says so (SHOW), when it ends, and when this ends.
  *
  * Packets with lnp-host, the first byte what they are:
- *   to it    'H' hello; 'N' <the network's state, lines k=v>; 'S' <a frame>; 'G' the editor went (its pushes have no reader)
- *   from it  'I' <model>\t<version>; 'U' up; 'D' down; 'S' <a frame>
+ *   to it    'H' hello; 'N' <the network's state, lines k=v; ask= the last 'U' or 'D' it is the answer of>; 'S' <a frame>; 'G' the editor went (its pushes have no reader)
+ *   from it  'I' <model>\t<version>; 'U' up, 'D' down (the second byte: its number); 'S' <a frame>
  * The WebSocket (/ws): binary = one frame, or a note or CC of 3 bytes; text = JSON (web/editor: openBox). Built with nothing but libc. */
 #define _GNU_SOURCE
 #include <stdio.h>
@@ -754,11 +754,24 @@ static void net_names(void)                            /* the network's name and
             wlog("%s not kept (%s)", t, strerror(errno));
     }
 }
+static uint8_t ask;                                    /* the number of lnp-host's last ask */
+static int let_go(void)                                /* while the network is being made: does lnp-host want it off (or is it gone)? */
+{
+    uint8_t b[2];
+    ssize_t k;
+    while (host >= 0 && (k = recv(host, b, sizeof b, MSG_DONTWAIT | MSG_PEEK)) >= 0) {
+        if (k == 0 || b[0] == 'D')
+            return 1;                                  /* (left there: the main loop takes it) */
+        (void)!recv(host, b, sizeof b, MSG_DONTWAIT);  /* (a frame for a page that is not there) */
+    }
+    return 0;
+}
 static int hook(const char *what, char *out, size_t n)   /* the network's script; its first line of words */
 {
     int p[2], st, k;
     size_t l = 0;
     pid_t c;
+    int off = !strcmp(what, "down");
     double till = now_s() + 25;
     if (n)
         out[0] = 0;
@@ -775,7 +788,11 @@ static int hook(const char *what, char *out, size_t n)   /* the network's script
     close(p[1]);
     while (c > 0 && now_s() < till) {
         struct pollfd q = {p[0], POLLIN, 0};
-        k = poll(&q, 1, 200);
+        if (!off && (quit || let_go())) {              /* (SHOW: not a second more of radio) */
+            kill(-c, SIGTERM);
+            break;
+        }
+        k = poll(&q, 1, 100);
         if (k > 0) {
             char b[256];
             ssize_t r = read(p[0], b, sizeof b);
@@ -810,7 +827,7 @@ static void say(void)                                  /* the state, for the scr
     int n;
     if (host < 0)
         return;
-    n = snprintf(b, sizeof b, "Nst=%s\nssid=%s\nkey=%s\nip=%s\npin=%s\nerr=%s\n", net.on == 1 ? "on" : net.on ? "wait" : "off",
+    n = snprintf(b, sizeof b, "Nask=%d\nst=%s\nssid=%s\nkey=%s\nip=%s\npin=%s\nerr=%s\n", ask, net.on == 1 ? "on" : net.on ? "wait" : "off",
                  net.ssid, net.key, net.ip, net.pin, net.err);
     (void)!send(host, b, (size_t)n, MSG_NOSIGNAL | MSG_DONTWAIT);
 }
@@ -842,8 +859,10 @@ static void up(void)
     char ip[64];
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((uint16_t)opt.port)};
     int l = -1, sp[2], one = 1, k;
-    if (net.on == 1)
+    if (net.on == 1) {
+        say();
         return;
+    }
     net.err[0] = 0, net.on = 2;
     net_names();
     say();
@@ -943,6 +962,10 @@ int main(int argc, char **argv)
         return 1;
     }
     wlog("%d files, %ld KB", nfiles, sum >> 10);
+    {
+        char x[8];
+        hook("down", x, sizeof x);                     /* (one killed before it could: its network off) */
+    }
     while (!quit) {
         struct pollfd p[2];
         uint8_t b[PKT_MAX + 64];
@@ -958,6 +981,7 @@ int main(int argc, char **argv)
                 continue;
             }
             (void)!send(host, "H", 1, MSG_NOSIGNAL);
+            ask = 0;
             net.err[0] = 0;
             say();
         }
@@ -972,6 +996,8 @@ int main(int argc, char **argv)
                 down();
                 continue;
             }
+            if (k >= 2 && (b[0] == 'U' || b[0] == 'D'))
+                ask = b[1];
             if (k >= 1 && b[0] == 'U')
                 up();
             else if (k >= 1 && b[0] == 'D')

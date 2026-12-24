@@ -219,9 +219,12 @@ static void vwf_ask(int on)
 static int vwf_here(void) { return v_web; }
 static void vwf_poll(void)                          /* each frame, under the core's lock: off in SHOW */
 {
+    static uint8_t was;
+    uint8_t in = lnp_show && !was;
+    was = lnp_show != 0;
     if (!v_web)
         return;
-    if (vwf_run && lnp_show)
+    if (lnp_show && (vwf_run || in))                /* (going in: said whatever this page believes) */
         vwf_ask(0);
 }
 static void vwf_late(void)                          /* and out of the lock (the sound never waits for the codes): how it goes, */

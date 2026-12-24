@@ -8,7 +8,7 @@ const B = process.argv[2] || "build/linux", WWW = process.argv[3] || "web/editor
 const T = fs.mkdtempSync(path.join(os.tmpdir(), "lnpweb-")), PORT = 18000 + process.pid % 2000, HOST = "127.0.0.1:" + PORT;
 const HERE = path.dirname(new URL(import.meta.url).pathname), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0; const ok = (c, m) => { console.log((c ? "ok    " : "FAIL  ") + m); if (!c) bad++; };
-fs.writeFileSync(T + "/net", `#!/bin/sh\necho "$1 $LNP_SSID $LNP_KEY" >> ${T}/net.log\n[ -f ${T}/broken ] && [ "$1" = up ] && { echo "NO WI-FI HERE"; exit 1; }\n[ "$1" = up ] && echo 127.0.0.1\nexit 0\n`, { mode: 0o755 });
+fs.writeFileSync(T + "/net", `#!/bin/sh\necho "$1 $LNP_SSID $LNP_KEY" >> ${T}/net.log\n[ -f ${T}/slow ] && sleep $(cat ${T}/slow)\necho "$1 done" >> ${T}/net.log\n[ -f ${T}/broken ] && [ "$1" = up ] && { echo "NO WI-FI HERE"; exit 1; }\n[ "$1" = up ] && echo 127.0.0.1\nexit 0\n`, { mode: 0o755 });
 if (process.getuid && !process.getuid()) fs.chmodSync(T, 0o755);
 const run = (cmd, args, log) => { const p = spawn(cmd, args, { stdio: ["ignore", fs.openSync(log, "a"), fs.openSync(log, "a")] }); p.done = new Promise((r) => p.on("exit", r)); return p; };
 const web = () => run(B + "/lnp-web", ["--sock", T + "/s", "--www", WWW, "--hook", T + "/net", "--keep", T + "/keep", "--port", "" + PORT, "--pin", "123456"], T + "/web.log");
@@ -91,7 +91,7 @@ const login = async (o = {}) => { const w = await WS.open(); await w.next(); w.j
     // it falls: the sound goes on, the page says so
     process.kill(+kids[0], "SIGKILL"); await wait(700); ok(await get("/").then(() => 0, () => 1) && H.exitCode === null, "the server killed: off, and the music's program goes on"); }
   H.kill("SIGTERM"); await H.done; W.kill("SIGTERM"); await W.done;
-  const log = fs.readFileSync(T + "/net.log", "utf8").trim().split("\n"); ok(log[0].startsWith("up LIVEnPERF-") && log.some((l) => l.startsWith("down")), "the network's script: " + log.map((l) => l.split(" ")[0]).join(" "));
+  const log = fs.readFileSync(T + "/net.log", "utf8").trim().split("\n"); ok(log[0].startsWith("down") && log[2].startsWith("up LIVEnPERF-") && log.some((l) => l.startsWith("down")), "the network's script: " + log.map((l) => l.split(" ")[0]).join(" "));
   if (PIC) for (const f of ["off", "on"]) fs.copyFileSync(T + `/${f}.ppm`, PIC + `/wifi-${f}.ppm`);
 }
 { // ---- the page's keys sound, and are let go when it leaves; the same name and key as before; SHOW: off
@@ -104,7 +104,7 @@ const login = async (o = {}) => { const w = await WS.open(); await w.next(); w.j
   ok(bye && bye.why === "off", "SHOW: the page is told, off"); await wait(400);
   ok(await get("/").then(() => 0, () => 1), "SHOW: nothing listens");
   await H.done; W.kill("SIGTERM"); await W.done;
-  ok(fs.readFileSync(T + "/net.log", "utf8").split("\n").filter((l) => l).every((l) => l.includes(key.trim())), "the same name and key at each start");
+  ok(fs.readFileSync(T + "/net.log", "utf8").split("\n").filter((l) => l.startsWith("up L")).every((l) => l.includes(key.trim())), "the same name and key at each start");
   const wav = fs.readFileSync(T + "/k.wav"), s = new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) >> 1), pk = (a, b) => { let m = 0; for (let i = a * 96000 | 0; i < Math.min(s.length, b * 96000); i++) m = Math.max(m, Math.abs(s[i])); return m; };
   let first = 0; while (first < s.length && Math.abs(s[first]) < 200) first++; first /= 96000;
   ok(first > tap - 0.6 && first < tap + 0.6, `a tap whose on and off come together sounds (${tap.toFixed(1)} s, heard at ${first.toFixed(1)} s)`);
@@ -114,6 +114,14 @@ const login = async (o = {}) => { const w = await WS.open(); await w.next(); w.j
   fs.writeFileSync(T + "/broken", ""); const W = web(), H = host(GLO + "2700 touch 360 300\n4000 shot " + T + "/err.ppm\n", ["--seconds", "4.5"], "data2");   // (another folder: the last one was left in SHOW)
   await H.done; ok(fs.readFileSync(T + "/web.log", "utf8").includes("NO WI-FI HERE"), "no adapter: said"); W.kill("SIGTERM"); await W.done;
   if (PIC) fs.copyFileSync(T + "/err.ppm", PIC + "/wifi-err.ppm");
+}
+{ // ---- (QA AB-01, 03) a slow network: on, off, on, and SHOW: off whatever the page believed; SHOW while it is being made: cut short, not waited for
+  fs.rmSync(T + "/broken"); const hold = "btn RETURN 1\n", rel = "btn RETURN 0\n", log = () => fs.readFileSync(T + "/net.log", "utf8").trim().split("\n").map((l) => l.replace(/ L.*/, ""));
+  for (const [slow, script, what] of [["0.4", "2700 touch 360 300\n3900 touch 360 300\n4000 touch 360 300\n4500 btn RETURN 1\n4550 btn RETURN 0\n5000 " + hold + "8600 " + rel, "on, off, on and SHOW: off"], ["8", "2700 touch 360 300\n2900 btn RETURN 1\n2950 btn RETURN 0\n3100 " + hold + "6700 " + rel, "SHOW while it starts: cut short"]]) {
+    fs.writeFileSync(T + "/net.log", ""); const W = web(); await wait(300); fs.writeFileSync(T + "/slow", slow); const H = host(GLO + script, ["--seconds", "9.6"], "d" + slow); let t = 0, seen = 0; const t0 = Date.now();
+    while (Date.now() - t0 < 9000) { const l = log(); if (l.includes("up")) seen = 1; if (seen && !t && l.at(-1) === "down") t = Date.now() - t0; if (l.at(-1) === "up done") t = 0; await wait(50); }
+    ok(seen && t && t < 8700 && !(await get("/").then(() => 1, () => 0)) && (slow !== "8" || !log().includes("up done")), `${what} (${log().join(", ")}; ${(t / 1000).toFixed(1)} s)`); fs.rmSync(T + "/slow"); await H.done; W.kill("SIGTERM"); await W.done;
+  }
 }
 console.log(bad ? `web: ${bad} FAILED (${T})` : "web: PASSED"); if (!bad) fs.rmSync(T, { recursive: true });
 process.exit(bad ? 1 : 0);
