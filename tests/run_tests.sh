@@ -95,7 +95,7 @@ run "LIVEnPERF: a whole set in SHOW (pedal, PC, scenes, STOP / PLAY), then the S
 $CC -O2 -Wall -Wno-unused-function -Ifirmware/src -o "$OUT/lnp_ctl_test" tests/lnp_ctl_test.c
 run "LIVEnPERF 2.0: the SMK-37 as a MIDI controller (what each control sends, the receiver's lights and text, NO HOST, SYNTH again)" "$OUT/lnp_ctl_test"
 if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
-    -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pads_test" tests/lnp_pads_test.c -lm; then
+    -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pads_test" tests/lnp_pads_test.c -lm; then
     run "LIVEnPERF 2.0: the pads' four modes and the faders on a port (STAGE, SOUNDS, PLAY, SONG+TRACKS, pickup), ASan + UBSan" "$OUT/lnp_pads_test"
 fi
 if san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w \
@@ -258,7 +258,7 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
     $CC -O2 -w ${b#*:} -DLNP_OPS4=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_voz25_${b%%:*}" tests/lnp_voz25_test.c -lm
     run "LIVEnPERF 2.5 (${b%%:*}): OPS4's INDEX, POLYMOD's DC, WHEEL's click in a voice given up, VOICE's TALK / VOWL jumps" "$OUT/lnp_voz25_${b%%:*}"
 done
-$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lad25_test" tests/lnp_lad25_test.c -lm
+$CC -O2 -w -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_lad25_test" tests/lnp_lad25_test.c -lm
 run "LIVEnPERF 2.5: no whistle from the ladder's resonance as CUT opens (LADDER, POLYMOD, ACID, WAVE, SUPERSAW, LA)" "$OUT/lnp_lad25_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/shared_blade_test" tests/shared_blade_test.c -lm
 run "2.6: J-C80 shared: the J Edition's samples, its values' ends, no click, 2.5's sounds converted, stored and loaded, SLOW" "$OUT/shared_blade_test"
@@ -436,13 +436,13 @@ $CC -O2 -DBOARD_SMK37=1 -Ifirmware/hal -Ifirmware/src -o "$OUT/ldr_mirror_test" 
 run "SMK update loader: an older app's update record copied to the stock 016 place (0xBEF00)" "$OUT/ldr_mirror_test"
 $CC -O2 -w -DLNP_VEL_SMK=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/vel_curve" tests/vel_curve.c -lm
 run "SMK velocity (0.9): no preset brightens in one step over 110, the level follows the velocity" "$OUT/vel_curve"
-$CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
+$CC -O2 -w -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
 # the CPU budget: counted by the kernel on macOS; elsewhere under callgrind when valgrind is there (exact, ~45 s;
 # SKIP_CPU_VALGRIND=1 to time instead, which is only a rough check)
 if [ -z "$SKIP_CPU_VALGRIND" ] && command -v valgrind >/dev/null 2>&1; then export CPU_VALGRIND=1; fi
 run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
 # SLOOP's step sequencer (song/4track_mix, slicer/song_gate_stut): rendered only with LNP_SEQ_UI=1 (CPU timed here)
-$CC -O2 -w -DLNP_SEQ_UI=1 -Ibuild/gen -Ifirmware/src -o "$OUT/regress_seq" tests/regress.c -lm
+$CC -O2 -w -DLNP_SEQ_UI=1 -DLNP_WAVE=1 -Ibuild/gen -Ifirmware/src -o "$OUT/regress_seq" tests/regress.c -lm
 run "regression with SLOOP's sequencer (LNP_SEQ_UI=1): the same golden file, its 2 song renders too" \
     env -u CPU_VALGRIND SKIP_CPU_VALGRIND=1 "$OUT/regress_seq" tests/golden.txt tests/cpu_baseline.txt
 # SLICE (tests/slice_test.c; LIVEnPERF after 1.2.3: built by default): a user-style loop (tests/slice_loop.py) as a
@@ -513,7 +513,8 @@ for b in fm1: "smk:-DBOARD_SMK37=1"; do
 done
 # LIVEnPERF 2.7 (Jim 2026-12-23): a synth's panel on the pages, from the list both firmwares read, ASan + UBSan
 for b in short:-DLNP_PANEL_SHORT=1 long:-DLNP_PANEL_SHORT=0; do   # (the FM-1's short names; the list's own, as the SMK-37 shows)
-    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+    [ "${b%%:*}" = long ] && pw=-DLNP_WAVE=1 || pw=   # (after 2.7: the long names' board has WAVE, the FM-1 does not)
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} $pw \
         -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_panel_${b%%:*}" tests/lnp_panel_test.c -lm &&
     run "LIVEnPERF 2.7 (${b%%:*} names): the J-106's panel on the pages: its rows, the knobs' values, SELECT and EDIT, no value lost" "$OUT/lnp_panel_${b%%:*}"
 done

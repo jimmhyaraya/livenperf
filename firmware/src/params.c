@@ -76,7 +76,7 @@ static const char *const N_ENGNAME[] = {"ANALOG", "-", "J-CZ1", LNP_CHIP ? "CHIP
 #else
                                              "-",
 #endif
-                                        "WAVE", "SUPERSAW",   /* (after 1.2.3) */
+                                        LNP_WAVE ? "WAVE" : "-" /* (after 2.7: off the FM-1) */, "SUPERSAW",   /* (after 1.2.3) */
                                         "LA", "REED", "J-C80",   /* (after 1.3) */
 #if LNP_CUERPO
                                         "REZO",   /* (2.1 prototype) */

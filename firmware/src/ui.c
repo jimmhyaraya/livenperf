@@ -743,6 +743,11 @@ UI_SMALL static void select_engine(uint32_t e)
  * engine's preset table may change order; tests/ui_pages_test.c checks every preset is here once */
 enum { BK_BASS, BK_KEYS, BK_ORGAN, BK_PAD, BK_LEAD, BK_PLUCK, BK_STAB, BK_FX, BK_INIT, BK_GONE };
 /* (2.7: CHIP retired) a CHIP entry and what it is now: the nearest sound of another engine (lnp_parts.c LNP_NEAR_CHIP) */
+#if LNP_WAVE                      /* (after 2.7: WAVE off the FM-1: the nearest there, lnp_parts.c LNP_NEAR_WAVE) */
+#define BKW(k, n, e2, n2) {k, ENGI_WAVE, n}
+#else
+#define BKW(k, n, e2, n2) {BK_GONE, e2, n2}
+#endif
 #if LNP_OPS4                      /* (2.7: OPS4 retired: J-DX7's nearest) */
 #define BKO(k, n, n2) {k, ENGI_OPS4, n}
 #else
@@ -863,10 +868,10 @@ static const struct { uint8_t kind, e; const char *name; } BANK[] = {
     {BK_ORGAN, 7, "COMBO ORG"}, {BK_ORGAN, 7, "GARAGE ORG"}, {BK_ORGAN, 7, "SKA ORGAN"},
     {BK_ORGAN, 7, "SURF ORGAN"}, {BK_ORGAN, 7, "PSYCH ORG"}, {BK_ORGAN, 7, "60S COMBO"}, {BK_BASS, 7, "COMBO BASS"},
 #endif
-    {BK_PAD, ENGI_WAVE, "WAVE PAD"}, {BK_PLUCK, ENGI_WAVE, "DIGI BELL"}, {BK_LEAD, ENGI_WAVE, "SYNC WAVE"},
-    {BK_PAD, ENGI_WAVE, "CHOIR WAVE"}, {BK_PAD, ENGI_WAVE, "VECTOR PAD"}, {BK_BASS, ENGI_WAVE, "RESO BASS"},
-    {BK_KEYS, ENGI_WAVE, "DIGI KEYS"}, {BK_PAD, ENGI_WAVE, "SLOW PWM"}, {BK_PLUCK, ENGI_WAVE, "GLASS WAVE"},
-    {BK_INIT, ENGI_WAVE, "INIT"},
+    BKW(BK_PAD, "WAVE PAD", 2, "PHASE PAD"), BKW(BK_PLUCK, "DIGI BELL", ENGI_LA, "DREAM BELL"), BKW(BK_LEAD, "SYNC WAVE", 2, "RESO LEAD"),
+    BKW(BK_PAD, "CHOIR WAVE", ENGI_LA, "VOX PAD"), BKW(BK_PAD, "VECTOR PAD", 2, "RESO PAD"), BKW(BK_BASS, "RESO BASS", 2, "DIGI BASS"),
+    BKW(BK_KEYS, "DIGI KEYS", ENGI_LA, "GLASS KEYS"), BKW(BK_PAD, "SLOW PWM", ENGI_DCO, "SLOW DAWN"), BKW(BK_PLUCK, "GLASS WAVE", 2, "ICE BELL"),
+    BKW(BK_INIT, "INIT", 2, "INIT"),
     {BK_LEAD, ENGI_SUPERSAW, "TRANCE LD"}, {BK_PLUCK, ENGI_SUPERSAW, "EDM PLUCK"}, {BK_PAD, ENGI_SUPERSAW, "HYPER PAD"},
     {BK_LEAD, ENGI_SUPERSAW, "ANTHEM"}, {BK_STAB, ENGI_SUPERSAW, "SAW STAB"}, {BK_BASS, ENGI_SUPERSAW, "SUPER BASS"},
     {BK_LEAD, ENGI_SUPERSAW, "DETUNE LD"}, {BK_PAD, ENGI_SUPERSAW, "WARM SAWS"}, {BK_INIT, ENGI_SUPERSAW, "INIT"},

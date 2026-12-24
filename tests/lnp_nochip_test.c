@@ -86,6 +86,48 @@ int main(void)
         lnp_retired();
         CHECK(trk[0].eng_req == ENGI_FM6 && trk[0].preset == 0, "a USER sound of OPS4: J-DX7's first sound");
     }
+#if !LNP_WAVE
+    {   /* (after 2.7, Jim 2026-12-24) WAVE off the FM-1: its 10 by name to the nearest there is, a USER sound to J-CZ1's
+         * INIT, the same rules; with -DLNP_WAVE=1 (the SMK-37) it is there as it was: the golden renders */
+        static const char *const W[10][2] = {
+            {"WAVE PAD", "PHASE PAD"}, {"DIGI BELL", "DREAM BELL"}, {"SYNC WAVE", "RESO LEAD"}, {"CHOIR WAVE", "VOX PAD"},
+            {"VECTOR PAD", "RESO PAD"}, {"RESO BASS", "DIGI BASS"}, {"DIGI KEYS", "GLASS KEYS"}, {"SLOW PWM", "SLOW DAWN"},
+            {"GLASS WAVE", "ICE BELL"}, {"INIT", "INIT"},
+        };
+        static const uint8_t WE[10] = {2, ENGI_LA, 2, ENGI_LA, 2, 2, ENGI_LA, ENGI_DCO, 2, 2};
+        int16_t v[P_NALL];
+        CHECK(ENG_HIDDEN(ENGI_WAVE) && !strcmp(ENGINES[ENGI_WAVE]->name, "-") && eng_live(ENGI_WAVE) == 2u && !strcmp(N_ENGNAME[ENGI_WAVE], "-"),
+              "WAVE: its place empty, never offered, its sounds J-CZ1's");
+        for (k = 0, bad = 0; k < NORDER; k++)
+            bad += ENG_ORDER[k] == ENGI_WAVE;
+        for (i = 0; i < NBANK; i++)
+            bad += BANK[i].e == ENGI_WAVE;
+        CHECK(!bad, "WAVE in no list: the engines' order, the bank");
+        for (k = 0; k < 10u; k++) {
+            const preset_t *pr;
+            host_tracks_init();
+            ui.msg[0] = 0;
+            trk[0].eng_req = ENGI_WAVE, trk[0].preset = (uint8_t)k, trk[0].user = 0;
+            lnp_retired();
+            e = trk[0].eng_req, pr = &ENGINES[e]->presets[trk[0].preset % ENGINES[e]->npresets];
+            snprintf(b, sizeof b, "%s (WAS WAVE)", W[k][1]);
+            CHECK(e == WE[k] && !strcmp(pr->name, W[k][1]) && !strcmp(ui.msg, b) && strlen(b) <= 23u,
+                  "WAVE %s: a part on it plays %s %s, said (%s, %s)", W[k][0], ENGINES[WE[k]]->name, W[k][1], pr->name, ui.msg);
+            e = ENGI_WAVE, p = k;
+            CHECK(lnp_fac_live(&e, &p) && e == WE[k] && !strcmp(ENGINES[e]->presets[p].name, W[k][1]), ".. and a song's reference to it");
+        }
+        host_tracks_init();
+        trk[0].eng_req = ENGI_WAVE, trk[0].preset = 5, trk[0].user = 3;
+        lnp_retired();
+        CHECK(trk[0].eng_req == 2u && !strcmp(ENGINES[2]->presets[trk[0].preset].name, "INIT"), "a USER sound of WAVE: J-CZ1's INIT (%s)",
+              ENGINES[2]->presets[trk[0].preset % ENGINES[2]->npresets].name);
+        memset(v, 0, sizeof v);                         /* what is stored stays as stored: the SMK-37 plays it again */
+        for (i = 0; i < 8u; i++) v[P_E0 + i] = (int16_t)(10 + i * 7);
+        up_clampv(ENGI_WAVE, v);
+        for (i = 0, bad = 0; i < 8u; i++) bad += v[P_E0 + i] != (int16_t)(10 + i * 7);
+        CHECK(!bad, "a stored sound of WAVE read: its eight values kept (%u lost)", bad);
+    }
+#endif
     e = ENGI_CHIP, p = 200;
     CHECK(lnp_fac_live(&e, &p) && !ENG_HIDDEN(e) && p < ENGINES[e]->npresets, "a CHIP number past its sounds: a sound all the same");
     /* the bank: the same length, CHIP's 23 entries GONE, each at a listed sound */

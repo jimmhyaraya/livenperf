@@ -41,8 +41,18 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #ifndef LNP_OPS4
 #define LNP_OPS4 0
 #endif
+/* (after 2.7, Jim 2026-12-24: WAVE leaves the FM-1, for the room the classic synths and the panels need there: 10 KB,
+ * most of it its tables. The SMK-37 keeps it. On the FM-1 its sounds become the nearest of another engine as CHIP's did
+ * (lnp_parts.c); a USER sound or a song's keeps what it had stored. A port with the room: -DLNP_WAVE=1) */
+#ifndef LNP_WAVE
+#if defined(BOARD_SMK37) && BOARD_SMK37
+#define LNP_WAVE 1
+#else
+#define LNP_WAVE 0
+#endif
+#endif
 #define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN || (!LNP_CHIP && (e) == ENGI_CHIP) || \
-                       (!LNP_OPS4 && (e) == 19u /* ENGI_OPS4 */) || \
+                       (!LNP_OPS4 && (e) == 19u /* ENGI_OPS4 */) || (!LNP_WAVE && (e) == 21u /* ENGI_WAVE */) || \
                        (!LNP_CUERPO && (e) == ENGI_CUERPO) || ((e) >= ENGI_JU8 && !LNP_NEW26(e)) || (!FELUCCA_SLICE && (e) == ENGI_SLICE))   /* never offered (engines.c) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u
