@@ -343,6 +343,12 @@ typedef struct {
      * it follows), and before the player turns it (a knob, a fader): made its own, what to say (0: it is) */
     uint32_t (*xshow)(const struct track *t, uint32_t id);
     const char *(*touch)(struct track *t, uint32_t id);
+    /* LIVEnPERF (fx.c vsp, a part's voices over the two cores): this engine's voice as the second core may render it while
+     * this core renders the part's others, 0: none of its voices go. The rule: it writes its own voice_t and what is its
+     * own by the voice's index alone, ADDS into the buffer it is given, and reads nothing another voice writes. vs_ok: a
+     * voice that may go this block (0: every one) */
+    void (*vs_render)(struct track *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m);
+    int (*vs_ok)(const struct track *t, const voice_t *v);
 } engine_t;
 
 /* ------------------------------------------------------------ track --- */

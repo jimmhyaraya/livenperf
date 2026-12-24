@@ -150,6 +150,7 @@ static const engine_t ENG_JU8 = {
     .amp = ju8_amp,
     .desc = ju8_desc,
     .block = ju8_block,
+    .vs_render = ju8_render,                            /* (LIVEnPERF: fx.c vsp; a voice writes its own ju8_voice_t alone) */
     .xedit = JU8_X, .xn = JU8_NX,
     .xpre = JU8_XPRE[0],
     .xtitle = {"MOD", "MORE", 0},

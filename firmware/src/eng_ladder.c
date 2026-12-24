@@ -135,6 +135,7 @@ static const engine_t ENG_LADDER = {
     LADDER_PRESETS, NELEM(LADDER_PRESETS), 1, mini_note_on, mini_render,
     0xFC60, {P_E5, P_E6, P_ATK, P_REL}, 0, 0, 0,
     .spread = ladder_spread,
+    .vs_render = mini_render,                           /* (LIVEnPERF: fx.c vsp) */
     .xedit = MINI_X, .xn = LADDER_NX, .xpre = LADDER_X[0], .from25 = ladder_from25, .xtitle = {"OSC 3"},
     .panel = &LADDER_PANEL,
 };
