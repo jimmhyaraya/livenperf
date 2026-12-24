@@ -393,9 +393,9 @@ static void check_panel(uint32_t e, uint32_t pi0, cres_t *res)
             }
         }
     }
-    if (strcmp(pn->pg[2].name, "FX") || pn->pg[2].k[2].param != P_REV || pn->pg[2].k[5].param != P_DLY ||
-        pn->pg[2].k[6].param != P_DIST)
-        FAIL("panel: page 3 is not the FX page (REV K3, DLY K6, DRV K7: jr106.c's FX faders)");
+    if (strcmp(pn->pg[2].name, "FX") || pn->pg[2].k[2].param != YEI_K_REVTIME || pn->pg[2].k[3].param != P_REV ||
+        pn->pg[2].k[6].param != P_DLY)          /* (0.7.9, JJ: the reverb's TIME where DRIVE was, the delay one along) */
+        FAIL("panel: page 3 is not the FX page (REV TIME K3, REV K4, DLY K7)");
     if (pn->pad[15].name || strcmp(pn->pad[0].name, "CHORUS") || strcmp(pn->pad[1].name, "RANGE"))
         FAIL("panel: pads 1 2 16 (CHORUS since 0.6, RANGE, the framework's)");
     for (p = 0; p < 15; p++)

@@ -1194,6 +1194,16 @@ int main(void)
     CK(0, "several saves waiting, power cuts: not in this firmware");
 #endif
     t_ed76();
+    {   /* (0.7.9) REV TIME moves G_RSIZE under a REV TYPE: the type shown must stay the one chosen at every size,
+         * so no two types of one model may share their damping */
+        int32_t r, sz, nb = 0;
+        for (r = 0; r < JR_NRT; r++)
+            for (sz = 0; sz < 128; sz++) {
+                song.g[G_RTYPE] = JR_RTG[r], song.g[G_RDAMP] = JR_RDP[r], song.g[G_RSIZE] = (int16_t)sz;
+                nb += jr_rtype() != r;
+            }
+        CK(nb == 0, "REV TYPE keeps its name at every REV TIME (8 types x 128 sizes):");
+    }
     printf("yei quiet: %s (%d FAIL)\n", bad ? "FAILED" : "all ok", bad);
     return bad != 0;
 }

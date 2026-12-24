@@ -11,6 +11,7 @@
  *   YEI_K_RTYPE   REV TYPE: ROOM HALL SPRING (G_RTYPE with its size and damping, jr106.c JR_RTG / JR_RSZ / JR_RDP)
  *   YEI_K_DTYPE   DLY TYPE (G_JDTYPE)          YEI_K_DTIME  DLY TIME (G_JDTIME)
  *   YEI_K_TUNE    TUNE (G_TUNE, global, in cents, signed: as J-106's DCO K7)
+ *   YEI_K_RTIME   REV TIME: the reverb's length (G_RSIZE; REV TYPE loads its own)
  *   YEI_K_NONE    an empty knob
  * show: 0 = 0.0 .. 10.0 over the parameter's range (LFO depths P_LD_*: from 0, as jr106.c jr_step), 1 = the value as the
  * parameter formats it (param_format: enum names, or a number with its unit: OSC B TUNE "7st"), 2 = signed (P_ED_FLT:
@@ -23,6 +24,7 @@
 #define YEI_K_DTYPE 0xF2u
 #define YEI_K_DTIME 0xF3u
 #define YEI_K_TUNE 0xF4u
+#define YEI_K_RTIME 0xF9u
 #define YEI_K_NONE 0xFFu
 
 #define YEI_C_FX 0x4D1Fu          /* #4aa3ff: the FX page */
@@ -37,9 +39,9 @@
 #define YEI_FX_PAGE_INS(col) YEI_FX_PAGE_K1(col, "BPM", "TEMPO", YEI_K_BPM, 0)
 #define YEI_FX_PAGE_K1(col, lab, name, id, show)                                                       \
     {"FX", col, {{lab, name, id, show, 0}, {"RTY", "REV TYPE", YEI_K_RTYPE, 1, 0},                \
-                      {"REV", "REV LEVEL", P_REV, 0, 0}, {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0},     \
-                      {"DTM", "DLY TIME", YEI_K_DTIME, 0, 0}, {"DLY", "DLY LEVEL", P_DLY, 0, 0},     \
-                      {"DRV", "DRIVE", P_DIST, 0, 0}, {"LVL", "LEVEL", P_LEVEL, 0, 0}}}
+                      {"RTM", "REV TIME", YEI_K_RTIME, 0, 0}, {"REV", "REV LEVEL", P_REV, 0, 0},     \
+                      {"DTY", "DLY TYPE", YEI_K_DTYPE, 1, 0}, {"DTM", "DLY TIME", YEI_K_DTIME, 0, 0}, \
+                      {"DLY", "DLY LEVEL", P_DLY, 0, 0}, {"LVL", "LEVEL", P_LEVEL, 0, 0}}}
 
 /* the framework's (the panel framework that replaces jr106.c): a track parameter set as a knob or a pad sets it (jr106.c
  * jr_put: the value, motion_capture, the patch marked changed, the screen redrawn) */

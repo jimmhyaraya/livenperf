@@ -1190,9 +1190,9 @@ int main(int argc, char **argv)
     ycheck(jr_pads && jr_page == 2u && jr_hot == 4u, "Yei 0.3: KNOB BANK after FX: the PADS page (FX's knob kept)");
     {
         int32_t r = TSEL->p[P_DLY];
-        jr_turn(5, 3);
+        jr_turn(6, 3);
         jr_glide_flush(TSEL);
-        ycheck(jr_pads && TSEL->p[P_DLY] != r, "Yei 0.3: PADS page: the knobs edit the page before it (FX K6 DLY)");
+        ycheck(jr_pads && TSEL->p[P_DLY] != r, "Yei 0.3: PADS page: the knobs edit the page before it (FX K7 DLY)");
     }
     jr_page_next();
     ycheck(jr_page == 0u && !jr_pads, "KNOB BANK x3: FX, PADS, VCF again");
@@ -1462,7 +1462,7 @@ int main(int argc, char **argv)
         jr_fader(0, 4);
         ycheck(t->p[P_ATK] == 4, "ENV bank: a fast first push from the bottom past ATTACK 0 takes it over (YEI-F-01)");
         jr_ffx(1, 41);
-        ycheck(jr_hot == 2u, "FX bank: fader 2: REV LEVEL's knob lit");
+        ycheck(jr_hot == 3u, "FX bank: fader 2: REV LEVEL's knob lit");
         smk_fbank = 1;                                  /* (the footer: FADERS FX, as main.c's fader path has it) */
         ydraw();
         yshot("j106_fx_fader");                         /* the FX page, REV LEVEL lit */
@@ -1979,7 +1979,7 @@ int main(int argc, char **argv)
     {   /* YEI-P-14: the global knobs (not the preset's) are marked: FX VOL RTY DTY TIM, J-106 / J-FISA TUNE */
         static const yei_panel_t *const PN[5] = {&YEI_P106, &YEI_PMONO, &YEI_PFIVE, &YEI_PCOMBO, &YEI_P80};
         /* (0.7.3: FX K1 is TEMPO on every synth, the song's; TUNE on J-106's DCO, J-MINI's CTRL and J-FISA's) */
-        static const uint32_t NG[5] = {5, 5, 4, 5, 4};
+        static const uint32_t NG[5] = {6, 6, 5, 6, 5};
         uint32_t y, pg, k, n;
         int ok = 1;
         for (y = 0; y < 5u; y++) {
@@ -1988,7 +1988,7 @@ int main(int argc, char **argv)
                     const yei_knob_t *kn = &PN[y]->pg[pg].k[k];
                     if (jr_kglobal(kn)) {
                         n++;
-                        ok &= (kn->param >= YEI_K_VOLUME && kn->param <= YEI_K_TUNE) || kn->param == YEI_K_BPM;
+                        ok &= (kn->param >= YEI_K_VOLUME && kn->param <= YEI_K_TUNE) || kn->param == YEI_K_BPM || kn->param == YEI_K_REVTIME;
                     } else {
                         ok &= kn->param < P_COUNT || kn->param == YEI_K_ENV || kn->param == YEI_K_PWM ||
                               kn->param == YEI_K_W2 || (kn->param >= YEI_K_OWN && kn->param < YEI_K_OWN + 16u) || !kn->lab || !kn->lab[0];

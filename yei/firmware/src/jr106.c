@@ -232,7 +232,7 @@ static int32_t jr_rtype(void)          /* JR_RTN's: the one set (model, size, da
             continue;
         if (first < 0)
             first = r;
-        if (song.g[G_RSIZE] == JR_RSZ[r] && song.g[G_RDAMP] == JR_RDP[r])
+        if (song.g[G_RDAMP] == JR_RDP[r])     /* (REV TIME moves the size: the damping tells them apart) */
             return r;
     }
     return first < 0 ? 0 : first;
@@ -625,6 +625,7 @@ static void jr_turn(uint32_t j, int32_t s)
         song.g[G_RDAMP] = JR_RDP[r];
         return;
     }
+    case YEI_K_REVTIME: jr_gstep(G_RSIZE, s, j); return;
     case YEI_K_DLYTYPE: jr_gstep(G_JDTYPE, s > 0 ? 1 : -1, j); return;
     case YEI_K_DLYTIME: jr_gstep(G_JDTIME, s, j); return;
     case YEI_K_BPM:                                     /* BPM: the tempo; an external clock leads, said so */
@@ -710,8 +711,8 @@ static int32_t jr_kshow(uint32_t j, char *n, char *v)
     case YEI_K_REVTYPE:
         str_cpy(v, JR_RTN[jr_rtype()], 24);
         return jr_rtype() * 100 / (JR_NRT - 1);
-    case YEI_K_DLYTYPE: case YEI_K_DLYTIME: case YEI_K_TUNE:
-        id = k->param == YEI_K_DLYTYPE ? G_JDTYPE : k->param == YEI_K_DLYTIME ? G_JDTIME : G_TUNE;
+    case YEI_K_DLYTYPE: case YEI_K_DLYTIME: case YEI_K_REVTIME: case YEI_K_TUNE:
+        id = k->param == YEI_K_REVTIME ? G_RSIZE : k->param == YEI_K_DLYTYPE ? G_JDTYPE : k->param == YEI_K_DLYTIME ? G_JDTIME : G_TUNE;
         d = &GP[id];
         x = clamp(song.g[id], d->min, d->max);
         if (d->fmt == F_ENUM && d->names) {
@@ -2456,7 +2457,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
 static int jr_kglobal(const yei_knob_t *k)
 {
     return k && (k->param == YEI_K_VOLUME || k->param == YEI_K_BPM || k->param == YEI_K_REVTYPE || k->param == YEI_K_DLYTYPE ||
-                 k->param == YEI_K_DLYTIME || k->param == YEI_K_TUNE);
+                 k->param == YEI_K_DLYTIME || k->param == YEI_K_REVTIME || k->param == YEI_K_TUNE);
 }
 /* .. its label's colour: teal (a G after the long name when it is the one shown); the preset's own: gray / white hot */
 #define JR_GLOBAL_COL JR_TEAL
