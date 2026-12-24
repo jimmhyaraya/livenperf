@@ -32,15 +32,6 @@ static void draw_about_qr(int32_t x, int32_t y)
 /* All notices are in flash. Wrap at the font's actual width, without dropping URL
  * characters; the same layout computes the scroll limit and draws clipped bands.
  * Mixed case here (long text); S throughout, the title in L. */
-#if YEI                                 /* (0.7.7, JJ) the SMK-37's own names: K3 the tabs, K4 the rows (jr106.c ROLE) */
-#define MENU_KC_TAB KC_K3
-#define MENU_KC_ROW KC_K4
-#define MENU_KC_CLOSE KC_PATCH
-#else
-#define MENU_KC_TAB KC_ALGO
-#define MENU_KC_ROW KC_PRESETS
-#define MENU_KC_CLOSE KC_HOME
-#endif
 #define MENU_DOC_H 196                                /* the document: screen rows 24..220 */
 enum { MC_TEXT, MC_TITLE, MC_URL };
 typedef struct { const char *text; uint8_t kind; } menu_credit_t;
@@ -241,9 +232,9 @@ static void menu_head(void)
         cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_OCTDN, w, 1, T_BG);
         draw_rec_mark(x - 20, T_BG);
     } else {
-        int32_t x = 232 - (12 + (int32_t)(MTAB_COUNT - 1u) * 8) - 8 - kh_w(MENU_KC_CLOSE, "CLOSE");   /* (menu_dots' left) */
+        int32_t x = 232 - (12 + (int32_t)(MTAB_COUNT - 1u) * 8) - 8 - kh_w(KC_HOME, "CLOSE");   /* (menu_dots' left) */
         GFX_HOOK_ALIGN(0, 0, 0, H_HEAD, AL_V, "header text on its middle");
-        cv_key_hint(x, HALF_UP(H_HEAD - KC_H), MENU_KC_CLOSE, "CLOSE", 1, T_BG);
+        cv_key_hint(x, HALF_UP(H_HEAD - KC_H), KC_HOME, "CLOSE", 1, T_BG);
         draw_rec_mark(x - 20, T_BG);
         menu_dots();
     }
@@ -488,9 +479,9 @@ static uint32_t menu_split(uint32_t n)
 }
 static void draw_menu(void)
 {
-    static const khint_t KEYS[3][3] = {{{MENU_KC_TAB, "TAB"}, {MENU_KC_ROW, "ROW"}, {KC_OCTPM, "VALUE"}},
-                                       {{MENU_KC_TAB, "TAB"}, {MENU_KC_ROW, "ROW"}, {KC_OCTUP, "OPEN"}},
-                                       {{MENU_KC_TAB, "TAB"}, {MENU_KC_ROW, "ROW"}, {KC_OCTUP, "CLEAR"}}};
+    static const khint_t KEYS[3][3] = {{{KC_ALGO, "TAB"}, {KC_PRESETS, "ROW"}, {KC_OCTPM, "VALUE"}},
+                                       {{KC_ALGO, "TAB"}, {KC_PRESETS, "ROW"}, {KC_OCTUP, "OPEN"}},
+                                       {{KC_ALGO, "TAB"}, {KC_PRESETS, "ROW"}, {KC_OCTUP, "CLEAR"}}};
     uint32_t pass, k, n, split, sig;
     int32_t pos0 = mt.pos;
     if (ui.menu == 1)
@@ -549,7 +540,7 @@ static void draw_menu(void)
             cv_blit(0, H_HEAD + pass * 124u);
         }
         cv_begin(240, 240 - (H_HEAD + MENU_DOC_H), T_BG);
-        cv_key_hint(8, 4, MENU_KC_ROW, "SCROLL", 1, T_BG);
+        cv_key_hint(8, 4, KC_PRESETS, "SCROLL", 1, T_BG);
         cv_blit(0, H_HEAD + MENU_DOC_H);
         return;
     }

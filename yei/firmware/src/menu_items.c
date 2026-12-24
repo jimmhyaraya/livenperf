@@ -45,7 +45,7 @@ static int menu_valued(uint32_t row) { return row < MI_VALUES && row != MI_LCLEA
 #define MI_PROJECT(row) ((row) == MI_TUNE || ((row) >= MI_MIDIIN && (row) <= MI_TCH4))   /* the project's values (song.g,
                                                                                          * song.mch), not settings */
 #define MI_TCH(row) ((row) >= MI_TCH1 && (row) <= MI_TCH4)   /* 1.5.5 (#202): T1..T4 CHANNEL, MIDI IN TRACK's */
-static const char *const MI_NAME[MI_COUNT] = {"COLOR", "STYLE", "LARGE", "ANIM", "LEDS", "SCREEN OFF", "SCOPE", "HOME", "HOLD", "KNOB ACCEL",
+static const char *const MI_NAME[MI_COUNT] = {"COLOR", "STYLE", "LARGE", "ANIM", YEI ? "LIGHTS" : "LEDS", "SCREEN OFF", "SCOPE", "HOME", "HOLD", "KNOB ACCEL",
                                               "FX LATCH", "BPM LOCK", "SCALE LEDS", "STEP PREVIEW", "CHORD ENTRY", "SELECT",
                                               "SPEAKER EQ", "USB LEVEL", "CLICK", "CLICK LEVEL", "COUNT-IN", "TUNE",
 #if YEI
@@ -82,7 +82,7 @@ static const char *const MTAB_NAME[MTAB_COUNT] = {"DISPLAY", "CONTROL", "AUDIO",
 static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_DISPLAY, MTAB_DISPLAY, MTAB_DISPLAY, MTAB_DISPLAY,                 /* COLOR STYLE LARGE ANIM */
     YEI ? MTAB_CONTROL : MTAB_DISPLAY,                                      /* LEDS (Yei, QA Y66-01: what 0.3 saved here */
-    YEI ? MTAB_CONTROL : MTAB_DISPLAY,                                      /* SCREEN OFF (1.1.5) still counts: both shown) */
+    YEI ? MTAB_COUNT : MTAB_DISPLAY,                                        /* SCREEN OFF: none (JJ 24) */
 #if YEI                                                 /* (Yei 0.3.1, JJ) no scope, no Felucca HOME: not shown */
     MTAB_COUNT, MTAB_COUNT,                                                 /* SCOPE, HOME (MTAB_COUNT: no tab's) */
 #else
@@ -123,7 +123,7 @@ static const uint8_t MI_TAB[MI_COUNT] = {
     MTAB_MIDI, MTAB_MIDI, MTAB_MIDI, MTAB_MIDI,                             /* T1..T4 CHANNEL (1.5.5) */
     MTAB_MIDI,                                                              /* AUTO SELECT (1.5.5) */
 #endif
-    MTAB_MIDI,                                                              /* SCREEN WAKE (1.5.5: DISPLAY is full) */
+    YEI ? MTAB_COUNT : MTAB_MIDI,                                           /* SCREEN WAKE (1.5.5: DISPLAY is full) */
     MTAB_MIDI,                                                              /* LEARN CLEAR (1.5) */
 #if YEI                                 /* (0.4, QA) RESTORE LAST: Felucca's project autosave (the Yei starts its own
                                          * way, jr_boot); no second core */
@@ -256,7 +256,7 @@ static const menu_flag_t *menu_flag(uint32_t row)
 /* MENU > LEDS's values: the stored modes in the menu's order (LEDS_MENU: OFF DIM LO DIM HI INV), then 1.5.6's INV LO and
  * INV HI (#212, ui.c ui_leds_inv), appended so that the editor's values 0..3 keep their meaning */
 #define LEDS_ROWS (LEDS_COUNT + 2u)
-static const char *const LEDS_ROW_N[LEDS_ROWS] = {"OFF", "DIM LO", "DIM HI", "INV", "INV LO", "INV HI"};
+static const char *const LEDS_ROW_N[LEDS_ROWS] = {"OFF", YEI ? "LOW" : "DIM LO", YEI ? "HIGH" : "DIM HI", "INV", "INV LO", "INV HI"};
 
 /* MENU > CONTROL > SELECT (ui.c sel_mode): BPM, PAGE (1.5.5, #188), MODW, VEL (1.5.6, #84), append-only */
 static const char *const SELECT_N[SEL_N] = {"BPM", "PAGE", "MODW", "VEL"};
@@ -290,7 +290,7 @@ static uint32_t menu_n(uint32_t row)
                velo_at_bend(velo_pick % VELO_NSYN) ? 12u : 1u;   /* BEND 1..12; J-BEAT's drums take none: "-") */
 #endif
     return row == MI_COLOR ? palette_n() : row == MI_LOWCUT || (row >= MI_CLICK && row <= MI_COUNTIN) ? 3u :
-           row == MI_HOLD ? 4u : row == MI_LEDS ? LEDS_ROWS : row == MI_SCROFF ? NELEM(SCROFF_N) :
+           row == MI_HOLD ? 4u : row == MI_LEDS ? (YEI ? 3u : LEDS_ROWS) : row == MI_SCROFF ? NELEM(SCROFF_N) :
            row == MI_TUNE ? TUNE_N : row == MI_MIDIIN ? NELEM(N_ROUTE) : MI_TCH(row) ? MCH_N - (YEI ? 1u : 0u) : row == MI_ANIM ? 3u : row == MI_HOME ? HV_COUNT :
            row == MI_SELECT ? SEL_N : 2u;
 }
@@ -430,7 +430,7 @@ static void menu_put(uint32_t row, uint32_t v)
         ui_prefs2 = (uint8_t)((ui_prefs2 & ~((PREF_SEL_PAGE | PREF_SEL_HI) >> 16)) | (v & 1u) << 4 | (v & 2u) << 5);
         break;
     case MI_LEDS:                                      /* (INV LO / INV HI: INV and its level, ui.c ui_leds_inv) */
-        settings_leds = LEDS_MENU[v < LEDS_COUNT ? v : LEDS_COUNT - 1u];
+        settings_leds = LEDS_MENU[v < (YEI ? 3u : LEDS_COUNT) ? v : (YEI ? 2u : LEDS_COUNT - 1u)];   /* (Yei 0.7.7: no INV) */
         ui_leds_inv = (uint8_t)(v < LEDS_COUNT ? 0u : v - (LEDS_COUNT - 1u));
         break;
     case MI_CLICK: case MI_CLKLVL: case MI_COUNTIN: rp_put(row - MI_CLICK, v); break;   /* (at once: click.c, seq.c) */

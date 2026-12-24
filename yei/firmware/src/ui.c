@@ -274,6 +274,9 @@ static struct {
 } scrn;
 static uint32_t scr_get(void)                          /* the MENU's value: 0 NEVER .. 4 60 MIN */
 {
+#if YEI                                 /* (0.7.7, JJ: the screen never goes dark; whatever was stored or the editor sends) */
+    return 0;
+#endif
     return ui_scr < NELEM(SCR_DEC) ? SCR_DEC[ui_scr] : SCR_DEF;
 }
 static void scr_put(uint32_t v)                        /* (the time counts from the change: the editor's too) */

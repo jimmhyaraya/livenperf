@@ -13,6 +13,15 @@ static const char *const B_NAME[NB] = {"FX", "SCL", "ENV", "LFO", "EDIT", "GLO",
                                         "ARP", "SEQ", "PLAY", "REC", "OCT-", "OCT+"};
 static const char *const E_NAME[NE] = {"SELECT", "ALGORITHM", "PRESETS", "KNOB 1", "KNOB 2",
                                         "KNOB 3", "KNOB 4"};
+#if YEI                                 /* (0.7.7, JJ) HARDWARE CALIBRATION asks for each control by the name printed on
+                                         * the SMK-37 where the factory map has it (PANEL_DEFAULT), not the FM-1's */
+static const char *const B_CAL[NB] = {"FX", "SCALE", "CHORD", "NOTE REPEAT", "PARA", "GLOBE", "PATCH", "BT",
+                                       "ARP", "SEQ", "SEQ PLAY", "SEQ REC", "OCTAVE-", "OCTAVE+"};
+static const char *const E_CAL[NE] = {"K2", "K3", "K4", "K5", "K6", "K7", "K8"};
+#else
+#define B_CAL B_NAME
+#define E_CAL E_NAME
+#endif
 #ifndef FM1_NBTN                        /* (host tests without a HAL: the FM-1's buttons and encoders) */
 #define FM1_NBTN 14u
 #endif

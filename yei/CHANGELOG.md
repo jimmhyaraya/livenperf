@@ -1,7 +1,8 @@
 # Changelog
 
 ## Next 
-- (0.7.7) MENU: its hints name the SMK-37's own controls (PATCH closes, K3 the tabs, K4 the rows; JJ).
+- (0.7.7) Every key hint names the control as printed on the SMK-37 (PATCH, K3, K4, K5-8, PARA, BT, GLOBE ...), and so does HARDWARE CALIBRATION (JJ).
+- (0.7.7) MENU > CONTROL: LEDS is now LIGHTS, with OFF, LOW and HIGH (a stored INV reads as HIGH). SCREEN OFF and SCREEN WAKE are gone: the screen never goes dark (JJ).
 - (0.7.7) Pad 16 keeps beating the tempo for 5 seconds after the last turn of TEMPO (it was 3; JJ).
 - (0.7.7) Pads: a pad with no function shows the page of pads too (JJ); it changes nothing in the sound.
 - (0.7.7) J-PRO, the original's programs: seven more follow the rev. 2 of the video by ear (a second listening page, Jim's and JJ's answers), CUTOFF alone: Electric Piano 0.9 (the sheet: 2.4), Noise Sweep 4.3 (3.0), Slow Sync 4.3 (3.3), Muted Clav 4.7 (5.4), Flutes 2.1 (2.6), Echo-Repeat 2.0 (3.0), Organ With Resonance 2.4 (0.7.6: 2.1); Electric Piano, Flutes and Organ With Resonance levelled again. A saved version keeps what it had.

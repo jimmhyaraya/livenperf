@@ -76,6 +76,10 @@ static int settings_import(persist_t *p, int n)
     settings.zoom = p->zoom;
     settings_hold = (uint8_t)hold_from_stored(p->bold);
     settings_leds = (uint8_t)leds_from_stored(p->zoom);
+#if YEI                                 /* (0.7.7, JJ: LIGHTS is OFF, LOW or HIGH; a stored INV reads as HIGH) */
+    if (settings_leds == LEDS_INV)
+        settings_leds = LEDS_DIM;
+#endif
 #ifdef FELUCCA_FAVORITES
     memcpy(&favorites, &p->favorites, sizeof favorites);
     favorites.filter = favorites.filter == 1u;
