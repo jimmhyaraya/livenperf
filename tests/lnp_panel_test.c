@@ -640,6 +640,49 @@ int main(void)
     press(B_LFO);
     CHECK(cur_page()->fam == FAM_LFO && cur_page()->id[0] == P_LSYNC, "ANALOG: again, LFO 2 (%s)", cur_page()->title);
     press(B_HOME); press(B_HOME);
+    /* (2.8, UX) HOME after LFO: back to where LFO was pressed. From STAGE, after one press and after two; from another
+     * row of EDIT: where HOME went from that row without LFO */
+    {
+        static const uint8_t EJ[2] = {ENGI_DCO, ENGI_FM6};
+        uint32_t n, st[3];
+        for (e = 0; e < 2u; e++) {
+            for (n = 1; n <= 2u; n++) {
+                for (k = 0; k < 6u && !lnp_stage; k++)
+                    press(B_HOME);
+                engine(EJ[e]);
+                CHECK(lnp_stage, "%s: on STAGE", ENGINES[EJ[e]]->name);
+                for (k = 0; k < n; k++)
+                    press(B_LFO);
+                CHECK(!lnp_stage && cur_page()->fam == (n == 1u ? FAM_EDIT : FAM_LFO), "%s: STAGE, LFO x %u: %s", ENGINES[EJ[e]]->name, (unsigned)n, cur_page()->title);
+                press(B_HOME);
+                CHECK(lnp_stage, "%s: STAGE, LFO x %u, HOME: STAGE again", ENGINES[EJ[e]]->name, (unsigned)n);
+            }
+            for (n = 0; n < 2u; n++) {                   /* EDIT's last row (not RATE's), HOME; the same with LFO between */
+                const page_t *row = 0;
+                for (k = 0; k < 6u && !lnp_stage; k++)
+                    press(B_HOME);
+                engine(EJ[e]);
+                press(B_EDIT);
+                for (k = 0; k < 12u; k++) {
+                    const page_t *pg = cur_page();
+                    uint32_t j, has = 0;
+                    for (j = 0; j < 4u; j++)
+                        has |= page_id(pg, j) == P_LRATE;
+                    if (pg->fam == FAM_EDIT && lnp_panel_row(pg) >= 0 && !has)
+                        row = pg;
+                    if (row)
+                        break;
+                    press(B_EDIT);
+                }
+                CHECK(row != 0, "%s: a row of EDIT without RATE", ENGINES[EJ[e]]->name);
+                if (n)
+                    press(B_LFO);
+                press(B_HOME);
+                st[n] = (uint32_t)lnp_stage << 8 | (uint32_t)ui.home;   /* (the screen: STAGE keeps the last page under it, here RATE's row) */
+            }
+            CHECK(st[0] == st[1], "%s: EDIT's other row, LFO, HOME: where HOME went from that row (%x, %x)", ENGINES[EJ[e]]->name, (unsigned)st[0], (unsigned)st[1]);
+        }
+    }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }
