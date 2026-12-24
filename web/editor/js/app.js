@@ -1921,7 +1921,7 @@ function soundEditor(s) {
     sq(async () => {
       try { while (x.want[id] !== undefined) { const w = x.want[id]; delete x.want[id]; await x.se.set(x.d, id, w); } }
       finally { x.fly.delete(id); if (!x.fly.size && x.waitEl) x.waitEl.hidden = true; }                        // (QW-31-S3: a control whose write got no answer must not stay "in flight")
-      touched(); redrawViz(x);
+      touched(); redrawViz(x); if (sed === x && x.abn) x.abn();
       if (ownOn(x.d)) settle(x);
       if (x.d.kind !== 1 || id < st.info.pe0 || sed !== x) return;   // an engine id: the engine may rename or hide its others
       const ids = [...Array.from({ length: 8 }, (_, i) => st.info.pe0 + i), ...(ownOn(x.d) ? Object.keys(x.desc).map(Number).filter((i) => i >= OWN.ID0 && x.desc[i] && x.desc[i].max > x.desc[i].min) : [])], nd = await x.se.describe(x.d.engine, ids, true);
@@ -2151,6 +2151,19 @@ function soundEditor(s) {
   }
   const isU = s.slot === "U", ur = isU && users && users.recs ? users.recs[s.ui] : null;
   const revert = () => reload(async () => { pat5Restore(); Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await se.load(d); });
+  // (Jim, 24-dic) A and B: two versions of the sound at hand. B starts as it was opened; the one shown is the one that plays, is edited and is saved
+  const ab = (sed.ab = sed.ab || { on: "A", other: structuredClone(sed.snap || d) });
+  const abGo = () => reload(async () => {
+    const now = structuredClone(d), to = ab.other, keep = { name: d.name, at: d.at }; pat5Restore(); for (const k of Object.keys(d)) delete d[k];
+    Object.assign(d, to, keep); if (keep.at === undefined) delete d.at; ab.other = now; ab.on = ab.on === "A" ? "B" : "A"; if (sed.edited) d.p.forEach((v, i) => { if (v !== now.p[i]) sed.edited.add(i); });
+    await se.load(d); touched();
+  });
+  const abCtl = () => {
+    const o = ab.on === "A" ? "B" : "A", abn = h("span", { class: "abn" });
+    (sed.abn = () => { const n = d.engine !== ab.other.engine ? -1 : d.p.filter((v, i) => v !== ab.other.p[i]).length; abn.textContent = T(n < 0 ? "abEng" : n > 1 ? "abN" : n ? "ab1" : "abSame", { n }); })();
+    return h("div", { class: "abctl", role: "group", "aria-label": T("abT"), title: T("abT") }, ["A", "B"].map((x) => h("button", { class: "small" + (x === ab.on ? " on" : ""), "aria-pressed": x === ab.on ? "true" : "false", onclick: () => { if (x !== ab.on) abGo(); } }, x)),
+      h("button", { class: "small ghost", title: T("abCopyT", { a: ab.on, b: o }), onclick: () => { ab.other = structuredClone(d); say(T("abCopied", { a: ab.on, b: o }), "ok"); render(); } }, `${ab.on} > ${o}`), abn);
+  };
   const sndHead = () => {                                // (2.0) the sound's header: crumb, the name (click to edit), chips, actions
     const cat = isU ? (ur && ur.kind ? USER_KINDS[ur.kind - 1] : "") : catOfSongSound(d);
     const fromSet = isU && !!ed5, sSong = fromSet ? st.songs[ed5.slot] : null;
@@ -2165,7 +2178,7 @@ function soundEditor(s) {
         d.kind === 1 && st.lay.v !== 5 ? hp(h("select", { class: "chipsel on", "aria-label": T("playsOn"), title: T("playsOn"), onchange: (e) => { const t = +e.target.value, k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); } }, [0, 1, 2].map((t) => opt(t, T("track", { n: t + 1 }), sed.t))), "sed.playsOn") : null,
         cat ? h("span", { class: "chip cat", style: KCOL[cat] ? "border-color:" + KCOL[cat] + ";color:" + KCOL[cat] : "" }, cat) : null)),
       h("div", { class: "sedact" },
-        hp(h("button", { class: "small", title: T("tipRevert"), onclick: revert }, T("revert")), "sed.revert"),
+        abCtl(), hp(h("button", { class: "small", title: T("tipRevert"), onclick: revert }, T("revert")), "sed.revert"),
         isU ? hp(h("button", { class: "small ghost", title: T("tipUEdDiscard"), onclick: () => sq(async () => { pat5Restore(); Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await soundClose1(); uSong = null; render(); }) }, T("uEdDiscard")), "sed.discard") : null,
         hp(h("button", { class: "small primary", title: T(isU ? "tipUEdSave" : "tipDone"), onclick: soundClose }, isU ? T("uEdSave", { u: uLabel(s.ui) }) : T("done")), isU ? "sed.save" : "sed.done")));
   };
@@ -2226,7 +2239,7 @@ function soundEditor(s) {
     return [[scc, h("fieldset", { class: "pg" + (wells ? " vzp" : "") + (gr ? " grp" : "") + (scc ? " " + scc : "") }, gr ? gr.head : h("legend", {}, cap, pgHelp(scc, cap)),
       ...(SFIRST.has(scc) && !gr ? [ctls, wells] : [wells, ctls, nenote]))]];
   }).map(([scc, el]) => [scc, [].concat(el).filter(Boolean)]);
-  return h("div", { class: "sed" }, s.slot === "YE" ? ye.head(d, revert) : sndHead(), sed.waitEl,
+  return h("div", { class: "sed" }, s.slot === "YE" ? ye.head(d, revert, abCtl()) : sndHead(), sed.waitEl,
     h("div", { class: "sedgrid" }, parts.filter(([c]) => MAIN.includes(c)).flatMap(([, el]) => el)),
     h("div", { class: "sedstrip" }, parts.filter(([c]) => !MAIN.includes(c) && c !== "arppat").flatMap(([, el]) => el),
       // (2.0) the keyboard is folded in the editor too: its button ends the strip, the keys open below it

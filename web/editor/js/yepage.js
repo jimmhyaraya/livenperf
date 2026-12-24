@@ -83,7 +83,7 @@ export async function yePage(c, dev) {
   const factory = (p) => { if (!confirm(T("yeFactoryQ", { name: unit.nameOf(p), f: unit.factory(p) }))) return; sq(async () => { await unit.reset(p); await show(await se.openPreset(p), p); sayK("yeFactoryOk", null, "ok"); }); };
 
   // ---- the header over the panel
-  function head(d, revert) {
+  function head(d, revert, ab) {
     const p = d.at, l = p == null ? [] : unit.list(synth).filter((q) => unit.opens(q)), i = l.indexOf(p), fav = p != null && p >= FAV && p < FAV + NFAV;
     const step = (k) => h("button", { class: "small", disabled: i < 0 || !l[i + k], "aria-label": T(k < 0 ? "yePrev" : "yeNext"), title: T(k < 0 ? "yePrev" : "yeNext"), onclick: () => pick(l[i + k]) }, k < 0 ? "<" : ">");
     const notes = heard(d.base.f.notes), eng = se.info.engines[d.engine], v = eng === "J-DX7" ? se.voice(d) : 0;
@@ -92,7 +92,7 @@ export async function yePage(c, dev) {
       h("div", { class: "chips" }, h("span", { class: "chip eng" }, eng),
         eng === "J-DX7" ? h("select", { class: "chipsel pre", "aria-label": T("yeVoice_"), onchange: (e) => { const k = +e.target.value; sq(async () => { const n = d.name; await se.setVoice(d, k); d.name = n; render(); }); } }, v >= 64 ? h("option", { value: 64, selected: true }, T("yeOwnVoice")) : null, unit.names[15].map((n, k) => h("option", { value: k, selected: k === v }, `${k + 1} ${n}`))) : null,
         h("span", { class: "chip" + (notes.length ? " yediff" : ""), title: notes.length ? notes.map(why).join("\n") : T("yeSameVal") }, T(notes.length ? "yeLnpN" : "yeLnp0", { n: notes.length })))),
-      h("div", { class: "sedact" }, h("button", { class: "small", onclick: revert }, T("revert")),
+      h("div", { class: "sedact" }, ab, h("button", { class: "small", onclick: revert }, T("revert")),
         !fav && unit.edited.has(p) ? h("button", { class: "small", onclick: () => factory(p) }, T("yeFactory")) : null,
         h("button", { class: "small", title: T("yeGiveT"), onclick: () => give(d) }, T("yeGive")),
         p != null && !fav ? h("button", { class: "small", title: T("yeToFavT"), onclick: () => save(freeFav()) }, T("yeToFav")) : null,
