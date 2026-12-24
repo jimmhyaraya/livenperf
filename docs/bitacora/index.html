@@ -54,6 +54,12 @@ h1{font:900 46px/.95 "Big Shoulders Display",Impact,sans-serif;text-transform:up
 .imgs button{width:92px;height:92px;padding:0;overflow:hidden;background:var(--bg);color:var(--mute);font-size:14px}
 .imgs img{width:100%;height:100%;object-fit:cover;display:block}
 .acts{display:flex;gap:4px 14px;flex-wrap:wrap}
+.rec{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.rec audio,.aud audio{width:100%;max-width:420px;height:44px;display:block}
+.rec .on{border-color:#ff8d70;color:#ffe3d9;background:#4a1f14}
+.rec .on::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:#ff8d70;margin-right:9px}
+.aud{margin:6px 0 10px}
+.aud p{margin:6px 0 0;white-space:pre-wrap}
 .notes{margin:12px 0 0;padding:0;list-style:none}
 .notes li{border-top:1px solid var(--line);padding:9px 0;white-space:pre-wrap}
 .notes small{color:var(--mute);font-size:14px;display:block}
@@ -84,8 +90,8 @@ dialog h2{font:900 34px/1 "Big Shoulders Display",Impact,sans-serif;text-transfo
 <label>Versión<input name="version" maxlength="40" placeholder="0.7.5" autocomplete="off"></label></div>
 <div class="two"><label>Sinte<input name="synth" list="synths" maxlength="40" placeholder="J-PRO" autocomplete="off"></label>
 <label>Sonido o pantalla<input name="sound" maxlength="80" autocomplete="off"></label></div>
-<label>¿Qué pasó?<textarea name="body" maxlength="4000" required placeholder="Qué hiciste, qué sonó o se vio, y qué esperabas"></textarea></label>
-<div id="pick"><div class="imgs" id="pend"></div><button type="button" id="addimg">Agregar imagen</button></div>
+<label>¿Qué pasó?<textarea name="body" maxlength="4000" placeholder="Escríbelo o grábalo: qué hiciste, qué sonó o se vio, y qué esperabas"></textarea></label>
+<div id="pick"><div id="recbox" style="margin-bottom:12px"></div><div class="imgs" id="pend"></div><button type="button" id="addimg">Agregar imagen</button></div>
 <p class="msg" id="fmsg" role="alert" hidden></p>
 <div class="row"><button class="main" id="send">Guardar</button><button type="button" id="cancel">Cancelar</button></div></form></dialog>
 <dialog id="view" aria-label="Imagen"><img alt="Imagen de la observación"><div class="row"><button class="main" id="vclose">Cerrar</button><button id="vdel">Quitar imagen</button></div></dialog>
@@ -111,15 +117,15 @@ let key = readKey();
 let items = [], me = "", tab = "abiertas", seen = null, editing = 0, busy = false;
 const open = new Set(), thumbs = new Map();
 
-async function rpc(fn, args) {
+async function rpc(fn, args, ms = 45000) {
   let r;
-  try { r = await fetch(DB.url + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: DB.key, "Content-Type": "application/json" }, body: JSON.stringify({ k: key, ...args }), signal: AbortSignal.timeout(45000) }); }
+  try { r = await fetch(DB.url + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: DB.key, "Content-Type": "application/json" }, body: JSON.stringify({ k: key, ...args }), signal: AbortSignal.timeout(ms) }); }
   catch { throw new Error("Sin conexión. Lo escrito sigue aquí; intenta de nuevo."); }
   if (r.ok) return r.json();
   const e = await r.json().catch(() => ({}));
   if (e.code === "42501") throw Object.assign(new Error("Este enlace no da acceso. Pide uno nuevo a Jim."), { denied: true });
   if (e.code === "P0002") throw new Error("Esa observación ya no existe.");
-  if (e.code === "53100") throw new Error("No queda espacio para más imágenes.");
+  if (e.code === "53100") throw new Error("No queda espacio para más imágenes o audios.");
   throw new Error("No se pudo completar (" + (e.code || r.status) + "). Intenta de nuevo.");
 }
 function say(t) { $("msg").textContent = t || ""; $("msg").hidden = !t; if (t) $("msg").scrollIntoView({ block: "nearest" }); }
@@ -162,11 +168,11 @@ async function edit(base, d) {
   throw new Error("Otra persona está escribiendo aquí mismo. Intenta de nuevo.");
 }
 // a small form inside a card; it keeps what was typed if saving fails
-function inline(at, value, label, save, extra) {
+function inline(at, value, label, save, extra, gone) {
   const ta = h("textarea", { value, maxLength: 4000, "aria-label": label }), ok = h("button", { className: "main" }, "Guardar"), no = h("button", { type: "button" }, "Cancelar");
   const f = h("form", {}, ta, extra || null, h("div", { className: "row" }, ok, no)), old = [...at.childNodes];
   editing++;
-  no.onclick = () => { editing--; at.replaceChildren(...old); if (!editing) draw(); };
+  no.onclick = () => { gone?.(); editing--; at.replaceChildren(...old); if (!editing) draw(); };
   f.onsubmit = async ev => { ev.preventDefault(); if (await act(ok, () => save(ta.value.trim()))) { editing--; if (editing) at.replaceChildren(...old); else draw(); } };
   at.replaceChildren(f); ta.focus();
 }
@@ -191,6 +197,65 @@ function view(i, id, src) {
     await act(del, async () => { const r = await rpc("obs_image_del", { id }); if (r) { put(r); mark(r); } }); v.close(); if (!editing) draw();
   };
 }
+// voice. The recording stays in the page until it is saved, so a bad connection does not lose it
+const MAX = 180, clock = s => (s / 60 | 0) + ":" + String(s % 60).padStart(2, "0");
+const b64of = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1]); r.onerror = no; r.readAsDataURL(b); });
+let recording = null;
+function recorder(warn) {
+  const box = h("div", { className: "rec" }), R = { box, clip: null, busy: () => recording === R, done: Promise.resolve() };
+  const idle = () => { const b = h("button", { type: "button" }, "Grabar voz"); b.onclick = () => start(b); box.replaceChildren(b); };
+  async function start(b) {
+    if (recording) return warn("Ya hay una grabación en curso. Detenla primero.");
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return warn("Este navegador no permite grabar. Abre el enlace en Safari o en Chrome.");
+    warn(""); b.disabled = true; recording = R;
+    let st, mr; const parts = [];
+    try {
+      st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });   // (a synth played beside the phone is heard too)
+      if (recording !== R) { st.getTracks().forEach(t => t.stop()); return; }                                                                      // (closed while it asked)
+      // mp4 first: every phone plays it, whichever recorded it
+      const mimeType = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"].find(m => MediaRecorder.isTypeSupported(m));
+      mr = new MediaRecorder(st, { ...mimeType && { mimeType }, audioBitsPerSecond: 48000 });
+    } catch (e) {
+      st?.getTracks().forEach(t => t.stop()); recording = null; idle();
+      return warn(e.name === "NotAllowedError" ? "El micrófono está bloqueado. Permítelo para este sitio en los ajustes del navegador." : "No se pudo usar el micrófono. Ciérralo en otras aplicaciones e intenta de nuevo.");
+    }
+    const t0 = Date.now(), secs = () => Math.min(MAX, Math.round((Date.now() - t0) / 1000)), stop = h("button", { type: "button", className: "on" });
+    let lock, end, len = 0; R.done = new Promise(ok => end = ok);
+    navigator.wakeLock?.request("screen").then(l => { lock = l; if (mr.state === "inactive") l.release(); }).catch(() => {});                      // (a dark screen would cut it)
+    const tick = () => { stop.textContent = `Detener ${clock(secs())} de ${clock(MAX)}`; if (Date.now() - t0 >= MAX * 1000) R.stop(); }, iv = setInterval(tick, 250);
+    R.stop = () => { if (mr.state !== "inactive") { len = secs(); mr.stop(); } return R.done; };
+    stop.onclick = R.stop; tick(); box.replaceChildren(stop);
+    mr.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
+    mr.onstop = () => {
+      clearInterval(iv); lock?.release(); st.getTracks().forEach(t => t.stop()); recording = null;
+      const type = /webm/.test(mr.mimeType) ? "audio/webm" : /ogg/.test(mr.mimeType) ? "audio/ogg" : "audio/mp4", blob = new Blob(parts, { type });
+      if (R.dead) { end(); return; }
+      if (!blob.size) { idle(); warn("No se grabó nada. Intenta de nuevo."); end(); return; }
+      R.clip = { cid: uuid(), blob, mime: type, secs: len || secs() };
+      const no = h("button", { type: "button" }, "Quitar audio"); no.onclick = () => { R.clip = null; idle(); };
+      box.replaceChildren(h("audio", { controls: true, src: URL.createObjectURL(blob) }), no); end();
+    };
+    mr.start(1000);                                                                                                                               // (in pieces: a call that interrupts keeps what there was)
+  }
+  R.kill = () => { R.dead = true; R.clip = null; if (recording === R) { R.stop?.(); recording = null; } };
+  R.send = async (id, as_note, body) => { const c = R.clip, r = await rpc("obs_audio_add", { id, cid: c.cid, mime: c.mime, secs: c.secs, b64: await b64of(c.blob), as_note, body }, 150000); R.clip = null; return r; };
+  idle(); return R;
+}
+function voice(i, u) {
+  const box = h("div", { className: "aud" }), say1 = h("p", { className: u.text ? "" : "none" }, u.text || "Aún sin pasar a texto."), b = h("button", { type: "button" }, "Escuchar " + clock(u.secs));
+  b.onclick = () => act(b, async () => {
+    const r = await rpc("obs_audio", { id: u.id }, 150000); if (!r) throw new Error("Ese audio ya no existe.");
+    const bin = Uint8Array.from(atob(r.b64), c => c.charCodeAt(0)), a = h("audio", { controls: true, src: URL.createObjectURL(new Blob([bin], { type: r.mime })) });
+    a.onerror = () => say("Este teléfono no puede reproducir ese audio. Prueba en un computador."); b.replaceWith(a); a.play().catch(() => {});
+  });
+  const fix = h("button", { type: "button", className: "link" }, u.text ? "Corregir texto" : "Escribir texto"), tb = h("div", {}, say1, fix); let was = u.text;
+  fix.onclick = () => inline(tb, u.text, "Texto del audio", async body => {
+    const r = await rpc("obs_audio_text", { id: u.id, was, body }); put(r.item);
+    if (r.conflict) { was = r.item.audios.find(x => x.id === u.id).text; throw new Error(`Alguien cambió este texto mientras escribías. Ahora dice: «${was}». Si guardas otra vez, queda lo tuyo.`); }
+    mark(r.item);
+  });
+  box.append(b, tb); return box;
+}
 function card(i) {
   const left = h("div"), ansBox = h("div"), noteBox = h("div"), fresh = isNew(i);
   const meta = h("div", { className: "meta" }, fresh ? h("span", { className: "fresh" }, "Novedad") : null, h("b", {}, "N° " + i.id),
@@ -200,7 +265,7 @@ function card(i) {
     if (b.textContent === "Eliminar") { b.textContent = "Sí, eliminar"; return; }
     if (await act(b, async () => { await rpc("obs_edit", { id: i.id, rev: cur().rev, d: { deleted: true } }).then(r => { if (r.conflict) { put(r.item); throw new Error("Alguien acaba de cambiar esta observación. Revísala antes de eliminarla."); } }); items = items.filter(x => x.id !== i.id); }) || true) if (!editing) draw();
   });
-  left.append(meta, h("p", { className: "body" }, i.body), pics(i) || "", h("div", { className: "acts" },
+  left.append(meta, h("p", { className: "body" }, i.body), ...i.audios.filter(u => !u.note).map(u => voice(i, u)), pics(i) || "", h("div", { className: "acts" },
     btn("Agregar imagen", b => choose(async fs => { await act(b, async () => { for (const f of fs) { const r = await rpc("obs_image_add", { id: i.id, cid: uuid(), ...await shrink(f) }); put(r); mark(r); } }); if (!editing) draw(); })),
     btn("Editar", () => form(cur())), del));
   const cur = () => items.find(x => x.id === i.id) || i;
@@ -209,11 +274,15 @@ function card(i) {
   const st = h("div", { className: "st" }, sel, i.fixed_in ? h("span", {}, "Queda en la versión " + i.fixed_in) : null); st.style.setProperty("--c", `var(--${i.status})`);
   ansBox.append(i.answer ? h("p", { className: "body" }, i.answer) : h("p", { className: "none" }, "Todavía sin respuesta."));
   const notes = i.notes.filter(n => n.kind === "nota"), log = i.notes.filter(n => n.kind === "cambio");
-  const li = n => n.kind === "nota" ? h("li", {}, h("small", {}, n.author + ", " + when(n.at)), n.body)
+  const li = n => n.kind === "nota" ? h("li", {}, h("small", {}, n.author + ", " + when(n.at)), n.body, i.audios.filter(u => u.note === n.id).map(u => voice(i, u)))
     : h("li", { className: "ch" }, h("small", {}, n.author + ", " + when(n.at)), (([f, ...v]) => { v = v.join(": "); return `Cambió ${FIELD[f] || f}. Antes: ${f === "status" ? ST[v] || v : v || "vacío"}`; })(n.body.split(": ")));
   const ul = h("ul", { className: "notes" }, (open.has(i.id) ? i.notes : notes).map(li)); if (!ul.children.length) ul.hidden = true;
   noteBox.append(h("div", { className: "acts" },
-    btn("Comentar", () => { const cid = uuid(); inline(noteBox, "", "Comentario", async t => { if (!t) throw new Error("Escribe el comentario antes de guardar."); const r = await rpc("obs_note", { id: i.id, cid, body: t }); put(r); mark(r); }); }),
+    btn("Comentar", () => { const cid = uuid(), R = recorder(say); inline(noteBox, "", "Comentario", async t => {
+      if (R.busy()) await R.stop();
+      if (!t && !R.clip) throw new Error("Escribe o graba el comentario antes de guardar.");
+      const r = R.clip ? await R.send(i.id, true, t) : await rpc("obs_note", { id: i.id, cid, body: t }); put(r); mark(r);
+    }, R.box, R.kill); }),
     btn(i.answer ? "Editar respuesta" : "Responder", () => { const b = { i: cur() }, v = h("input", { value: b.i.fixed_in, maxLength: 40, placeholder: "Queda en la versión (opcional)", "aria-label": "Queda en la versión" }); inline(ansBox, b.i.answer, "Respuesta", t => edit(b, { answer: t, fixed_in: v.value }), v); }),
     log.length ? btn(open.has(i.id) ? "Ocultar cambios" : "Ver cambios", () => { if (editing) return say("Guarda o cancela lo que estás escribiendo."); open.has(i.id) ? open.delete(i.id) : open.add(i.id); draw(); }) : null,
     fresh ? btn("Marcar como visto", () => { mark(i); if (!editing) draw(); }) : null));
@@ -222,7 +291,7 @@ function card(i) {
 function draw() {
   $("tabs").replaceChildren(...Object.entries(TABS).map(([k, [t, s]]) => { const b = h("button", { type: "button", "aria-pressed": String(k === tab) }, `${t} ${items.filter(i => s.includes(i.status)).length}`);
     b.onclick = () => { if (editing) return say("Guarda o cancela lo que estás escribiendo."); tab = k; draw(); }; return b; }));
-  const q = $("q").value.trim().toLowerCase(), hit = i => !q || [i.id, i.product, i.version, i.synth, i.sound, i.body, i.answer, i.author, ...i.notes.map(n => n.body)].join(" ").toLowerCase().includes(q);
+  const q = $("q").value.trim().toLowerCase(), hit = i => !q || [i.id, i.product, i.version, i.synth, i.sound, i.body, i.answer, i.author, ...i.notes.map(n => n.body), ...i.audios.map(u => u.text)].join(" ").toLowerCase().includes(q);
   const l = items.filter(i => TABS[tab][1].includes(i.status) && hit(i)).sort((a, b) => isNew(b) - isNew(a) || b.id - a.id);
   $("list").replaceChildren(...l.length ? l.map(card) : [h("p", { className: "none" }, q ? "Nada coincide con la búsqueda en esta lista." : tab === "abiertas" ? "No hay observaciones abiertas." : "No hay observaciones aquí.")]);
   $("synths").replaceChildren(...[...new Set([...SYNTHS, ...items.map(i => i.synth)])].filter(Boolean).map(value => h("option", { value })));
@@ -244,13 +313,13 @@ async function shrink(file) {
 }
 function choose(fn) { const f = $("file"); f.value = ""; f.onchange = () => f.files.length && fn([...f.files]); f.click(); }
 
-let pend = [], editItem = null, sending = null;
+let pend = [], editItem = null, sending = null, R = null;
 const F = $("f").elements;
 function drawPend() { $("pend").replaceChildren(...pend.map(p => { const b = h("button", { type: "button", "aria-label": "Quitar esta imagen" }, h("img", { src: "data:" + p.mime + ";base64," + p.b64, alt: "" })); b.onclick = () => { pend = pend.filter(x => x !== p); drawPend(); }; return b; })); }
 function ferr(t) { $("fmsg").textContent = t || ""; $("fmsg").hidden = !t; }
 async function addPend(fs) { ferr(""); for (const f of fs) try { pend.push({ cid: uuid(), ...await shrink(f) }); drawPend(); } catch (e) { ferr(e.message); } }
 function form(i) {
-  editItem = i ? { i } : null; sending = null; pend = []; drawPend(); ferr(""); $("pick").hidden = !!i;
+  editItem = i ? { i } : null; sending = null; pend = []; drawPend(); ferr(""); R = recorder(ferr); $("recbox").replaceChildren(R.box); $("pick").hidden = !!i;
   $("dt").textContent = i ? "Editar N° " + i.id : "Nueva observación";
   let d = i; if (!i) { try { d = JSON.parse(mem.get("draft")) || {}; } catch { d = {}; } }
   for (const n of ["product", "version", "synth", "sound", "body"]) F[n].value = d[n] || "";
@@ -259,13 +328,14 @@ function form(i) {
 }
 const vals = () => Object.fromEntries(["product", "version", "synth", "sound", "body"].map(n => [n, F[n].value.trim()]));
 $("f").oninput = () => { if (!editItem && !sending?.id) mem.set("draft", JSON.stringify(vals())); };
-$("dlg").addEventListener("close", () => { editing--; if (!editing) draw(); });
+$("dlg").addEventListener("close", () => { R.kill(); editing--; if (!editing) draw(); });
 $("dlg").addEventListener("cancel", e => { if ($("send").disabled) e.preventDefault(); });
 $("cancel").onclick = () => $("dlg").close();
 $("addimg").onclick = () => choose(addPend);
 document.addEventListener("paste", e => { const fs = [...e.clipboardData?.files || []].filter(f => f.type.startsWith("image/")); if ($("dlg").open && !editItem && fs.length) { e.preventDefault(); addPend(fs); } });
 $("f").onsubmit = async ev => {
-  ev.preventDefault(); const d = vals(); if (!d.body) return ferr("Escribe qué pasó antes de guardar.");
+  ev.preventDefault(); if (R.busy()) await R.stop();
+  const d = vals(); if (!d.body) { if (!R.clip && !sending?.id || editItem) return ferr("Escribe o graba qué pasó antes de guardar."); d.body = "Observación de voz"; }
   $("send").disabled = $("cancel").disabled = true; $("send").textContent = "Guardando…"; ferr("");
   try {
     if (editItem) { const c = Object.fromEntries(Object.entries(d).filter(([n, v]) => v !== editItem.i[n])); if (Object.keys(c).length) await edit(editItem, c); }
@@ -273,16 +343,18 @@ $("f").onsubmit = async ev => {
       sending ||= { cid: uuid() };                       // the same number on every retry: it is saved once
       if (!sending.id) { const r = await rpc("obs_add", { cid: sending.cid, d }); sending.id = r.id; sending.i = r; put(r); mark(r); mem.set("draft", JSON.stringify({ product: d.product, version: d.version })); }
       else { const c = Object.fromEntries(Object.entries(d).filter(([n, v]) => v !== sending.i[n])); if (Object.keys(c).length) { await edit(sending, c); } }
+      if (R.clip) { const r = await R.send(sending.id, false, ""); put(r); mark(r); sending.i = r; }
       while (pend.length) { const r = await rpc("obs_image_add", { id: sending.id, ...pend[0] }); put(r); mark(r); sending.i = r; pend.shift(); drawPend(); }
       tab = "abiertas"; $("q").value = "";
     }
     $("dlg").close();
-  } catch (e) { ferr(sending?.id && !editItem ? "La observación se guardó, pero falta una imagen. " + e.message : e.message); }
+  } catch (e) { ferr(sending?.id && !editItem ? "La observación se guardó, pero falta subir el audio o una imagen. Presiona Guardar otra vez. " + e.message : e.message); }
   finally { $("send").disabled = $("cancel").disabled = false; $("send").textContent = "Guardar"; }
 };
 $("new").onclick = () => form();
 addEventListener("hashchange", () => { key = readKey(); seen = null; load(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && key) load(true); });
+addEventListener("beforeunload", e => { if (recording || R?.clip) e.preventDefault(); });
 setInterval(() => { if (!document.hidden && key && !editing) load(true); }, 60000);
 if (key) load(); else { $("list").replaceChildren(); say("Para entrar, abre el enlace personal que te enviaron."); }
 </script>

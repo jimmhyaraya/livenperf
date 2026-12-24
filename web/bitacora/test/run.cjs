@@ -6,7 +6,7 @@ const { chromium } = require("playwright"), D = "/tmp/bitacora-pg", PG = "/usr/l
 const su = c => X("su", ["postgres", "-c", c], { stdio: ["ignore", "ignore", "inherit"] });
 const psql = (sql, u = "postgres") => new Promise((ok, no) => { const c = execFile("psql", ["-h", D, "-p", P, "-U", u, "-qtA", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose", "-d", "postgres"], { maxBuffer: 1 << 26 }, (e, o, r) => e ? no(new Error(r)) : ok(o.trim())); c.stdin.end(sql); });
 let n = 0; const t = (ok, m) => { if (!ok) throw new Error("FAIL - " + m); n++; console.log("ok - " + m); };
-const K = { jim: "k-uno", ja: "k-dos", cl: "k-tres" }, q = v => v === null ? "null" : "$q$" + (typeof v === "object" ? JSON.stringify(v) : v) + "$q$";
+const K = { jim: "k-uno", ja: "k-dos", cl: "k-tres" }, q = v => typeof v === "boolean" || v === null ? String(v) : "$q$" + (typeof v === "object" ? JSON.stringify(v) : v) + "$q$";
 let down = false;
 const srv = http.createServer((req, res) => {
   const m = req.url.match(/^\/rest\/v1\/rpc\/(\w+)/);
@@ -31,7 +31,7 @@ const denied = async (p, code) => { try { await p; return false; } catch (e) { r
     await new Promise(r => srv.listen(8798, r));
     t(await denied(call("obs_list", { k: "otra" }), "42501"), "a wrong key gets nothing");
     t(await denied(call("obs_add", { k: "", cid: crypto.randomUUID(), d: { body: "x" } }), "42501"), "no key cannot write");
-    for (const [f, a] of [["obs_edit", { id: 1, rev: 1, d: {} }], ["obs_note", { id: 1, cid: crypto.randomUUID(), body: "x" }], ["obs_image", { id: 1 }], ["obs_image_del", { id: 1 }], ["obs_image_add", { id: 1, cid: crypto.randomUUID(), mime: "image/png", b64: "AA==" }]]) t(await denied(call(f, { k: "otra", ...a }), "42501"), f + " needs a key");
+    for (const [f, a] of [["obs_edit", { id: 1, rev: 1, d: {} }], ["obs_note", { id: 1, cid: crypto.randomUUID(), body: "x" }], ["obs_image", { id: 1 }], ["obs_image_del", { id: 1 }], ["obs_audio", { id: 1 }], ["obs_audio_text", { id: 1, was: "", body: "x" }], ["obs_audio_add", { id: 1, cid: crypto.randomUUID(), mime: "audio/mp4", secs: 1, b64: "AA==", as_note: true, body: "" }], ["obs_image_add", { id: 1, cid: crypto.randomUUID(), mime: "image/png", b64: "AA==" }]]) t(await denied(call(f, { k: "otra", ...a }), "42501"), f + " needs a key");
     t(await denied(psql("select * from obs.items", "anon"), "42501") && await denied(psql("select obs.who('k-uno')", "anon"), "42501"), "the tables are not reachable directly");
     const cid = crypto.randomUUID(), a = await call("obs_add", { k: K.ja, cid, d: { product: "Yei Edition", version: "0.7.5", synth: "J-PRO", sound: "Flutes", body: "El <b>trino</b> baja" } });
     t((await call("obs_add", { k: K.ja, cid, d: { body: "otra" } })).id === a.id, "a repeated send adds one row");
@@ -39,7 +39,7 @@ const denied = async (p, code) => { try { await p; return false; } catch (e) { r
     t(e1.item.answer === "Lo reviso" && e1.item.author === "Ana" && e1.item.updated_by === "Claude", "an answer keeps who wrote what");
     t((await call("obs_edit", { k: K.jim, id: a.id, rev: a.rev, d: { answer: "pisa" } })).conflict && (await call("obs_list", { k: K.jim })).items[0].answer === "Lo reviso", "an old revision changes nothing");
     t(await denied(call("obs_edit", { k: K.jim, id: a.id, rev: 2, d: { status: "rara" } }), "23514"), "only the known states");
-    br = await chromium.launch(); const errs = [];
+    br = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] }); const errs = [];
     const page = async (o, k) => { const c = await br.newContext({ locale: "es-CL", ...o }), p = await c.newPage(); p.on("pageerror", e => errs.push(e.message)); p.setDefaultTimeout(8000); await p.goto("http://localhost:8798/bitacora/" + (k ? "#k=" + k : "")); return p; };
     const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true };
     const no = await page(phone); await no.waitForSelector("#msg:not([hidden])"); t((await no.textContent("#msg")).includes("enlace personal"), "without a link it says how to get in");
@@ -74,7 +74,20 @@ const denied = async (p, code) => { try { await p; return false; } catch (e) { r
     await p.locator(".item").getByText("Comentar", { exact: true }).click(); await p.locator(".item textarea").fill("Ahora sí"); await p.locator(".item").getByText("Guardar", { exact: true }).click(); await p.locator(".notes", { hasText: "Ahora sí" }).waitFor(); t(true, "a comment from the phone");
     await p.getByText("Todas 2").click(); if (shots) await p.screenshot({ path: shots + "/phone.png" });
     await d.getByText("Todas 2").click(); if (shots) await d.screenshot({ path: shots + "/desk.png" });
-    await d.locator(".item", { hasText: "trino" }).getByText("Eliminar").click(); await d.getByText("Sí, eliminar").click(); await d.getByText("Todas 1").waitFor(); t(await psql("select count(*) from obs.items where deleted") === "1", "a deleted one leaves the list and stays in the database");
+    // voice
+    await p.click("#new"); await p.fill("[name=synth]", "J-B3"); await p.fill("[name=body]", ""); await p.getByText("Grabar voz").click(); await p.getByText("Detener 0:02").waitFor(); if (shots) await p.screenshot({ path: shots + "/rec.png" });
+    await p.getByText("Detener").click(); await p.waitForSelector("#recbox audio"); down = true; await p.click("#send"); await p.waitForSelector("#fmsg:not([hidden])"); t(await p.locator("#recbox audio").count() === 1, "without a connection the recording stays"); down = false;
+    await p.click("#send"); await p.waitForSelector("#dlg", { state: "hidden" }); const v = p.locator(".item", { hasText: "J-B3" }); await v.getByText("Escuchar 0:02").waitFor(); t((await v.textContent()).includes("Observación de voz"), "an observation only by voice");
+    t(+await psql("select octet_length(data) from obs.audios") > 2000, "the sound is stored"); await v.getByText("Escuchar").click(); await v.locator("audio").waitFor();
+    t(await v.locator("audio").evaluate(async a => { for (let n = 0; n < 40 && !(a.currentTime > .2); n++) await new Promise(r => setTimeout(r, 100)); return a.currentTime > .2; }), "and it plays");
+    await v.getByText("Comentar", { exact: true }).click(); await v.getByText("Grabar voz").click(); await v.getByText("Detener 0:01").waitFor(); await v.getByText("Guardar", { exact: true }).click(); await v.locator(".notes", { hasText: "Nota de voz" }).getByText("Escuchar").waitFor(); t(await v.locator(".notes").getByText("Escuchar").count() === 1, "a comment by voice; saving stops the recording");
+    const vi = (await call("obs_list", { k: K.cl })).items[0]; await call("obs_audio_text", { k: K.cl, id: vi.audios[0].id, was: "", body: "Suena un zumbido en el órgano" });
+    t((await call("obs_audio_text", { k: K.jim, id: vi.audios[0].id, was: "", body: "pisa" })).conflict, "a text already written is not overwritten blindly");
+    await p.reload(); await v.getByText("Suena un zumbido en el órgano").waitFor(); await v.getByText("Corregir texto").click(); await v.locator("textarea").fill("Suena un zumbido en el J-B3"); await v.getByText("Guardar", { exact: true }).click(); await v.getByText("Suena un zumbido en el J-B3").waitFor(); t(true, "the text appears and can be corrected");
+    await p.fill("#q", "zumbido"); await p.waitForFunction(() => document.querySelectorAll(".item").length === 1); t(true, "the search finds what was said"); await p.fill("#q", "");
+    await p.click("#new"); await p.getByText("Grabar voz").click(); await p.getByText("Detener").waitFor(); await p.click("#cancel"); await p.waitForTimeout(300); t(await psql("select count(*) from obs.audios") === "2", "cancelling throws the recording away"); await p.click("#new"); await p.getByText("Grabar voz").waitFor(); await p.click("#cancel");
+    if (shots) await p.screenshot({ path: shots + "/voice.png" });
+    await d.locator(".item", { hasText: "trino" }).getByText("Eliminar").click(); await d.getByText("Sí, eliminar").click(); await d.waitForFunction(() => ![...document.querySelectorAll(".item")].some(x => x.textContent.includes("trino"))); t(await psql("select count(*) from obs.items where deleted") === "1", "a deleted one leaves the list and stays in the database");
     await p.goto("http://localhost:8798/bitacora/"); await p.waitForSelector("#app:not([hidden])"); t(true, "the phone remembers the link");
     t(!errs.length, "no script errors " + errs.join("; ")); console.log("bitacora: " + n + " tests OK");
   } catch (e) { console.error(e); process.exitCode = 1; }
