@@ -165,3 +165,5 @@ MX(m_engine) uint32_t m_engine(uint32_t e)
 MX(m_kept) uint32_t m_kept(uint32_t i) { return i < P_COUNT && param_kept(i); }   /* the bank's, not the sound's */
 MX(m_save) uint32_t m_save(uint32_t lv) { trk[TRK_DRUM].p[P_LEVEL] = (int16_t)lv; lnp_save_bank(); return lnp_dirty(); }
 MX(m_busy) uint32_t m_busy(void) { return lnp_flash_rc() | (uint32_t)flash_ok << 8; }
+/* (panel27.mjs) track t's level */
+MX(m_level) uint32_t m_level(uint32_t t) { return (uint32_t)trk[t % NTRK].p[P_LEVEL]; }

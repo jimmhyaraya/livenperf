@@ -498,9 +498,9 @@ TESTERS: %s	ТЕСТИРОВАЛИ: %s
 the preset · lists: the rows	пресет · списки: строки	
 on STAGE: bank presets, banks, all presets	на STAGE: пресеты банка, банки, все пресеты	
 STAGE: bank presets · else down (held: store)	STAGE: пресеты банка · иначе вглубь (долго: сохранить) | STAGE: пресеты банка · вглубь (долго: сохранить) | STAGE: пресеты · вглубь (долго: сохранить)	
-the bank · elsewhere: the pages	банк · в других местах: страницы	
+the bank · SHOW: preset volume · else: the pages	банк · SHOW: громкость PRESET · иначе: страницы | банк · SHOW: громк. PRESET · иначе: стр.	
 back (held 3 s: SHOW / REH)	назад (удерживать 3 с: SHOW / РЕПЕТ.)	
-tempo on STAGE · elsewhere: KNOB 1	темп на STAGE · в других местах: {KNOB 1}	
+tempo · SHOW: drums volume · else: KNOB 1	темп · SHOW: громкость ударных · иначе: {KNOB 1} | темп · SHOW: громк. ударных · иначе: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: правка пресета · {SEQ}: ударные	
 the bank plays	банк играет	
 store the bank	сохранить банк	

@@ -498,9 +498,9 @@ TESTERS: %s	テスター: %s
 the preset · lists: the rows	プリセット · リスト: 行	
 on STAGE: bank presets, banks, all presets	STAGE: バンクプリセット、バンク、全プリセット	
 STAGE: bank presets · else down (held: store)	STAGE: バンクプリセット · 他: 下へ(長押し: 保存)	
-the bank · elsewhere: the pages	バンク · 他: ページ	
+the bank · SHOW: preset volume · else: the pages	バンク · SHOW: PRESETの音量 · 他: ページ	
 back (held 3 s: SHOW / REH)	戻る(3秒長押し: SHOW / リハ)	
-tempo on STAGE · elsewhere: KNOB 1	STAGE: テンポ · 他: {KNOB 1}	
+tempo · SHOW: drums volume · else: KNOB 1	テンポ · SHOW: ドラムの音量 · 他: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: プリセット編集 · {SEQ}: ドラム	
 the bank plays	バンクを演奏	
 store the bank	バンクを保存	

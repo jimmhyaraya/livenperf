@@ -46,6 +46,7 @@
 #define LNP_NO_BATT 1             /* (2.0) no battery nor USB in the FM-1 picture's header: not a VIBE's (UX Expert) */
 static void v_col_hook(unsigned int c, const char *lb, const char *val, const char *un, unsigned int vc);   /* (v_glo.c) */
 #define LNP_COL_HOOK(c, lb, val, un, vc) v_col_hook((c), (lb), (val), (un), (vc))   /* (the core's columns, for GLO) */
+#define LNP_PANEL_SHORT 0         /* (2.7) the synths' panels with their long names (v_page.c vp_panel) */
 #define LNP_BOARD_ID 2            /* INFO's board byte: the editor reads BK_GET in 192 B pieces (frames <= 256 B) */
 #define RING_PUBLISH() __atomic_thread_fence(__ATOMIC_RELEASE)   /* (A3) the two flows may run on two cores (Orange Pi) */
 #define LNP_VIEW 1                      /* (2.0-A A5) the page model, lnp_view (firmware/src/lnp_view.h) */
@@ -180,7 +181,9 @@ static int8_t ve_role(uint32_t ve)                /* VIBE encoder -> FM-1 encode
     case VE_A: return v_in_lists() ? EN_SELECT : EN_PRESET;
     case VE_B: return v_in_lists() ? EN_PRESET : EN_SELECT;
 #else
-    case VE_A: return EN_PRESET; case VE_B: return EN_SELECT;
+    /* (2.7) SHOW: the core's PRESETS is the preset's volume and its SELECT the presets; here B is the preset in both
+     * modes (a knob keeps its use, Jim 2026-12-21; the Launchkey's second too, v_left) and A, SHOW's spare one, the volume */
+    case VE_A: return lnp_show ? EN_SELECT : EN_PRESET; case VE_B: return lnp_show ? EN_PRESET : EN_SELECT;
 #endif
     case VE_DATA: return EN_ALGO;                   /* (Jim 2026-12-15: levels left, pages right, as the SMK) */
     default: return -1;
@@ -332,14 +335,15 @@ static void v_sx_flush(void)
         v_sx_qn -= i;
     }
 }
-/* (2.6, UX) a controller's TEXT 2, the screen's name, on ENV's and LFO's pages: the title drawn here (vp_title: "ENV TO", J-CZ1's
+/* (2.6, UX) a controller's TEXT 2, the screen's name, on ENV's and LFO's pages (2.7: a synth's panel): the title drawn here (vp_title: "ENV TO", J-CZ1's
  * "ENV DCW"), not the core's PAGES name; the frame's length in q, 0: not one of them */
 static const char *vp_title(const page_t *pg);
+static int vp_prow(const page_t *pg);
 static uint32_t v_sx_title(uint8_t *q, const uint8_t *f, uint32_t n)
 {
     static const uint8_t H[6] = {0xF0u, 0x7Du, 0x4Cu, 0x50u, 5u, 2u};
     const page_t *pg = cur_page();
-    uint32_t l = pg->fam == FAM_ENV || pg->fam == FAM_LFO ? str_len(pg->title) : 0u;
+    uint32_t l = pg->fam == FAM_ENV || pg->fam == FAM_LFO || vp_prow(pg) >= 0 ? str_len(pg->title) : 0u;
     if (!l || n != l + 7u || memcmp(f, H, sizeof H) || memcmp(f + 6, pg->title, l))
         return 0;
     memcpy(q, H, sizeof H);
@@ -609,8 +613,8 @@ void vibe_on_init(float sample_rate)
 static uint32_t v_help_sw[4];                       /* (VB-08) the buttons whose release the help swallows */
 static const char *const V_HELP[] = {
 #if LNP_V21                                        /* (2.1, UX: the quick start's words; ENTER, not the FM-1's SAVE) */
-    "ENCODERS 1-4", "the page's knobs 1-4", "A", "the bank \xC2\xB7 elsewhere: the pages",
-    "B", "the preset \xC2\xB7 lists: the rows", "DATA", "tempo on STAGE \xC2\xB7 elsewhere: KNOB 1",
+    "ENCODERS 1-4", "the page's knobs 1-4", "A", "the bank \xC2\xB7 SHOW: preset volume \xC2\xB7 else: the pages",
+    "B", "the preset \xC2\xB7 lists: the rows", "DATA", "tempo \xC2\xB7 SHOW: drums volume \xC2\xB7 else: KNOB 1",
     "K1-K6", "SEL ENV LFO ARP FX: edit the preset \xC2\xB7 SEQ: drums", "RETURN", "back (held 3 s: SHOW / REH)",
     "DATA PUSH / ENTER", "STAGE: bank presets \xC2\xB7 else down (held: store)", "ENTER held", "FOCUS: DATA walks, ENTER presses",
     "PLAY  STOP  REC  OCT", "transport; REC: TAP; OCT: octave", "F1-F6", "the row on screen",
@@ -629,8 +633,8 @@ static const char *const V_HELP[] = {
 static const char *const V_QUICK[] = {
 #if LNP_V21                                        /* (2.1, UX: the most used first; what ENTER gives, not "down") */
     "B", "the preset \xC2\xB7 lists: the rows", "DATA PUSH / ENTER", "on STAGE: bank presets, banks, all presets",
-    "A", "the bank \xC2\xB7 elsewhere: the pages", "RETURN", "back (held 3 s: SHOW / REH)",
-    "DATA", "tempo on STAGE \xC2\xB7 elsewhere: KNOB 1", "K1-K6", "SEL ENV LFO ARP FX: edit the preset \xC2\xB7 SEQ: drums",
+    "A", "the bank \xC2\xB7 SHOW: preset volume \xC2\xB7 else: the pages", "RETURN", "back (held 3 s: SHOW / REH)",
+    "DATA", "tempo \xC2\xB7 SHOW: drums volume \xC2\xB7 else: KNOB 1", "K1-K6", "SEL ENV LFO ARP FX: edit the preset \xC2\xB7 SEQ: drums",
     "PLAY", "the bank plays", "DATA PUSH held", "store the bank",
     "F1-F6 / TOUCH", "the row on screen, rows and tabs", "HOME", "every control, any time",
     "", "ANY BUTTON OR KNOB: START"};
@@ -657,6 +661,74 @@ static const char *v_pair_to(int next)             /* the family after / before 
     if (!v_pairs || !v_left_on())
         return 0;
     return next ? (f == FAM_ARP ? "SEL" : f == FAM_ENV ? "LFO" : 0) : f == FAM_SCL ? "ARP" : f == FAM_LFO ? "ENV" : 0;
+}
+/* (2.7) SHOW's volume just turned (the core's lnp_vol_view: the unit's knob, a fader, v_left): said as v_left's, large on
+ * STAGE and in words on a controller */
+static void v_show_vol(void)
+{
+    char b[24];
+    int32_t sv;
+    uint32_t w = lnp_vol_on();
+    if (!w)
+        return;
+    lnp_vol_t = 0;
+    str_cpy(b, w == 2u ? "DRUMS VOL " : "PRESET VOL ", sizeof b);
+    fmt_int(b + str_len(b), clamp(lnp_vol_get(w == 2u, &sv), 0, 127) * 100 / 127);
+    str_cpy(b + str_len(b), "%", 2);
+    ui_message(b);
+    ui.force = 1;
+}
+/* (2.7) a controller's KNOB 1-4 on a synth's panel: TEXT 5 and VALUE with the names and values the screen shows (the
+ * core's have the value's short label, and none for a switch or a dial over several values). v_pt: its touch, taken
+ * from the core; the value moves a pass later: looked at for 1.5 s, sent when its text changes */
+static uint32_t v_pt, v_pt_said;
+static void v_panel_say(void)
+{
+    uint32_t t = lnp_ctlh_touch, c, g;
+    int row = vp_prow(cur_page());
+    const char *sec, *nm;
+    char b[21], v[14], n[26];
+    int16_t *vp;
+    const param_desc_t *d;
+    const synsw_t *sw;
+    int32_t r;
+    int bi;
+    if (row < 0 || lnp_stage || lnp_show || ui.home || ui.menu || is_drum(TSEL)) {
+        v_pt = 0;
+        return;
+    }
+    if (t && t >> 24 >= EN_K1 && t >> 24 <= EN_K1 + 3u)
+        v_pt = t, lnp_ctlh_touch = 0;
+    if (!v_pt || LNP_CH_AGO(v_pt) > 1500u) {
+        v_pt = 0;
+        return;
+    }
+    c = (v_pt >> 24) - EN_K1;
+    if (!(nm = lnp_panel_name((uint32_t)row * 4u + c, &sec)))
+        return;
+    r = lnp_panel_val(cur_page(), c, v, 1);
+    d = page_desc(cur_page(), c, &vp);
+    bi = r >= 0 && d && d->min < 0;
+    if ((sw = lnp_panel_sw(cur_page(), c, &g)) != 0 && sw->n) {
+        const char *old;
+        r = ENGINES[TSEL->eng_req % NENGINES]->sw->v(TSEL->p, g, -1, &old) * 1000 / ((1 << sw->n) - 1);
+    } else if (r < 0 && d && vp) {
+        r = d->max > d->min ? (*vp - d->min) * 1000 / (d->max - d->min) : 0;
+    }
+    str_cpy(n, sec, 13);                          /* "VCF FREQ"; too long for its line: "CUTOFF" */
+    str_cpy(n + str_len(n), " ", 2);
+    str_cpy(n + str_len(n), nm, 12);
+    if (str_eq(sec, nm) || str_len(n) > 12u || str_len(n) + 1u + str_len(v) > 20u)
+        str_cpy(n, nm, 13);
+    str_cpy(b, n, sizeof b);
+    str_cpy(b + str_len(b), " ", 2);
+    str_cpy(b + str_len(b), v, sizeof b - str_len(b));
+    if (str_eq(b, lnp_ctlh_msg5) && v_pt == v_pt_said)
+        return;
+    v_pt_said = v_pt;
+    str_cpy(lnp_ctlh_msg5, b, sizeof lnp_ctlh_msg5);
+    lnp_ctlh_m5d = 1;
+    lnp_ctlh_val(EN_K1 + c + 1u, bi ? r - 500 : r, bi ? -500 : 0, bi ? 500 : 1000, n, v);
 }
 static void v_event(const vibe_event *e);
 static int v_left(uint8_t *m)
@@ -695,6 +767,14 @@ static int v_left(uint8_t *m)
         t = &trk[i];
     }
     lnp_on_touch(0, 1);                           /* (a no to a question, as a fader) */
+    if (lnp_show) {                               /* (2.7) SHOW's own volumes: the layer with it, all given back at its end */
+        lnp_vol_sync();
+        if (lnp_vol_knob(k == 2u, accel(k == 2u ? EN_ALGO : EN_SELECT, n, 64))) {
+            v_show_vol();
+            ui.msg_t = UI_MSG_T * 4 / 3;
+            goto said;
+        }
+    }
     lnp_fsv_keep(&t->p[P_LEVEL]);                 /* (SHOW: given back at its end) */
     t->p[P_LEVEL] = (int16_t)clamp(t->p[P_LEVEL] + accel(k == 2u ? EN_ALGO : EN_SELECT, n, 64), 0, 127);
     str_cpy(b, k == 2u ? "DRUMS VOL " : "PRESET VOL ", sizeof b);
@@ -703,6 +783,7 @@ static int v_left(uint8_t *m)
 say:
     ui_message(b);
     ui.msg_t = UI_MSG_T * 4 / 3;                  /* (2 s, as on the controller's screen) */
+said:
     ui.force = 1;
     lnp_ctlh_touch = ((fm1_ms | 1u) & 0xFFFFFFu) | 0xFEu << 24;   /* (said on the controller's screen too) */
     return 1;
@@ -1348,7 +1429,9 @@ static void v_loop_step(void)
 {
     if (v_restart)
         return;
+    v_panel_say();
     v_loop();
+    v_show_vol();
     v_show_poll();
     if (web_rebooted()) {
         v_restart = 1;

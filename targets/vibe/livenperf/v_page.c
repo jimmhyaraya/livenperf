@@ -20,14 +20,28 @@ static int vp_on(void)                             /* the native sound page inst
             pg->graph == GR_LPBK) && pg->scope != SC_STEP &&
            !lnp_pon_on() && !lnp_usub_on() && !lnp_lconf && !lnp_urn_on();
 }
-#define VP_MAXP 8u
+#define VP_MAXP 16u                                /* (2.7: J-PRO's panel, eight rows, then FILTER, VOICE ..) */
 static uint8_t vp_idx[VP_MAXP];
-static uint32_t vp_n, vp_cur;
+static uint32_t vp_n, vp_cur, vp_np;               /* vp_np: how many of them, the first ones, are a panel's rows */
+static int vp_prow(const page_t *pg)               /* (2.7) the row of the synth's panel pg is, or -1; the drums': 0, 1 */
+{
+    return pg->scope == SC_TRACK && pg->id[0] >= P_PK0 && pg->id[0] < P_PK0 + P_PKN ? (int)((pg->id[0] - P_PK0) / 4u) : -1;
+}
+static int vp_tab(uint32_t k) { return vp_prow(&PAGES[vp_idx[k]]) < 1 || !(vp_prow(&PAGES[vp_idx[k]]) & 1); }   /* it has a
+                                                    * tab: a panel's page is two rows, one tab (lnp_ui.c lnp_panel_draw) */
+static uint32_t vp_tcur(void) { return vp_cur && !vp_tab(vp_cur) ? vp_cur - 1u : vp_cur; }   /* the current one's */
+static uint32_t vp_nth(uint32_t end)               /* how many tabs before place end */
+{
+    uint32_t k, n = 0;
+    for (k = 0; k < end; k++)
+        n += (uint32_t)vp_tab(k);
+    return n;
+}
 static void vp_pages(void)                         /* the family's pages as the pages' wheel walks them (lnp_page_step) */
 {
     const page_t *pg = cur_page();
     uint32_t i;
-    vp_n = vp_cur = 0;
+    vp_n = vp_cur = vp_np = 0;
     for (i = 0; i < NPAGES && vp_n < VP_MAXP; i++) {
         uint32_t o = i;
         if (PAGES[o].fam != pg->fam || PAGES[o].scope == SC_SONG || PAGES[o].scope == SC_DRUM ||
@@ -35,8 +49,30 @@ static void vp_pages(void)                         /* the family's pages as the 
             continue;
         if (o == ui.page)
             vp_cur = vp_n;
+        vp_np += vp_prow(&PAGES[o]) >= 0;
         vp_idx[vp_n++] = (uint8_t)o;
     }
+}
+/* a panel's page by its first two sections ("VCF VCA", J-PRO's "OSC A OSC B"); a synth without a list, its EDIT 1 and 2 */
+static const char *vp_ptitle(uint32_t row)
+{
+    static char b[4][28];
+    static uint32_t n;
+    char *o = b[n++ & 3u];
+    const char *s, *was = 0;
+    uint32_t i, k = 0;
+    o[0] = 0;
+    if (is_drum(TSEL))
+        return "EDIT";
+    for (i = row / 2u * 8u; i < row / 2u * 8u + 8u && k < 2u; i++) {
+        if (!lnp_panel_name(i, &s) || !s || !s[0] || (was && str_eq(s, was)))
+            continue;
+        if (k++)
+            str_cpy(o + str_len(o), " ", 2);
+        str_cpy(o + str_len(o), s, 13);
+        was = s;
+    }
+    return o[0] ? o : "EDIT";
 }
 static const char *vp_title(const page_t *pg)
 {
@@ -47,6 +83,8 @@ static const char *vp_title(const page_t *pg)
     static const char *const T[][2] = {{"ENV", "ENV ADSR"}, {"ENV DEST", "ENV TO"}, {"LFO", "LFO RATE"}, {"LFO 2", "LFO SYNC"},
                                        {"LFO DEST", "LFO TO"}};
     uint32_t i;
+    if (vp_prow(pg) >= 0)
+        return vp_ptitle((uint32_t)vp_prow(pg));
     for (i = 0; !pt && (pg->fam == FAM_ENV || pg->fam == FAM_LFO) && i < NELEM(T); i++)
         if (str_eq(pg->title, T[i][0]))
             return T[i][1];
@@ -57,11 +95,21 @@ static void vp_go(uint32_t k)                      /* to page k of the family (a
     if (k < vp_n && k != vp_cur)
         lnp_page_step((int32_t)k - (int32_t)vp_cur), ui.force = 1;
 }
+static int32_t vp_p(uint32_t id) { return TSEL->p[id]; }
 static int vp_val(const page_t *pg, uint32_t c, char *lb, char *val, int32_t *ratio)   /* 0: an empty slot */
 {
     int16_t *vp;
-    const char *unit;
+    const char *unit, *nm, *sec;
     const param_desc_t *d = page_desc(pg, c, &vp);
+    if (vp_prow(pg) >= 0) {                        /* (2.7) a panel's knob: its name there, its value as it shows it */
+        uint32_t g;
+        if (is_drum(TSEL) || !(nm = lnp_panel_name((uint32_t)vp_prow(pg) * 4u + c, &sec)) ||
+            (!(d && vp) && !lnp_panel_sw(pg, c, &g)))
+            return 0;
+        str_cpy(lb, nm, 8);
+        *ratio = lnp_panel_val(pg, c, val, 1);
+        return 1;
+    }
     if (!d || !d->label || d->label[0] == '-' || !vp)
         return 0;
     str_cpy(lb, d->label, 8);
@@ -85,18 +133,22 @@ static uint32_t vp_tabx(void)                      /* where the tabs begin: afte
 }
 static uint32_t vp_tab0(void)                      /* the first tab drawn: the current one fits in 400 px */
 {
-    uint32_t f, k, x;
-    for (f = 0; f < vp_cur; f++) {
-        for (k = f, x = vp_tabx(); k <= vp_cur; k++)
-            x += (uint32_t)vg_text_width(vp_title(&PAGES[vp_idx[k]]), VG_BOLD) + 26u;
+    uint32_t f, k, x, cur = vp_tcur();
+    for (f = 0; f < cur; f++) {
+        if (!vp_tab(f))
+            continue;
+        for (k = f, x = vp_tabx(); k <= cur; k++)
+            x += vp_tab(k) ? (uint32_t)vg_text_width(vp_title(&PAGES[vp_idx[k]]), VG_BOLD) + 26u : 0u;
         if (x <= 406u)
             break;
     }
     return f;
 }
-static uint32_t vp_row0(void)                      /* the first summary row: the current one among the 6 shown */
+static uint32_t vp_row0(void)                      /* the first summary row: the current one among the 6 shown (2.7: a panel's
+                                                    * rows are drawn as its panel, not here) */
 {
-    return vp_n <= 6u || vp_cur < 3u ? 0u : vp_cur + 3u > vp_n ? vp_n - 6u : vp_cur - 2u;
+    uint32_t n = vp_n - vp_np, c = vp_cur > vp_np ? vp_cur - vp_np : 0u;
+    return vp_np + (n <= 6u || c < 3u ? 0u : c + 3u > n ? n - 6u : c - 2u);
 }
 static int vp_store(void)                          /* STORE only when what is edited is the sound's (UX Expert) */
 {
@@ -131,9 +183,11 @@ static void vp_head(void)
     for (k = vp_tab0(), x = vp_tabx(); k < vp_n; k++) {   /* the tabs (from the first that lets the current show) */
         const char *t = vp_title(&PAGES[vp_idx[k]]);
         uint32_t tw = (uint32_t)vg_text_width(t, VG_BOLD) + 20u;
+        if (!vp_tab(k))
+            continue;
         if (x + tw > 400u)
             break;
-        if (k == vp_cur)
+        if (k == vp_tcur())
             vg_rect((int)x, 42, (int)tw, 25, VS_AM), vg_text(t, (int)(x + tw / 2u), 46, VG_BOLD, 0x000000, VG_CENTER);
         else
             vg_frame((int)x, 42, (int)tw, 25, 1, VS_SEP), vg_text(t, (int)(x + tw / 2u), 46, VG_BOLD, VS_MID, VG_CENTER);
@@ -149,16 +203,15 @@ static void vp_head(void)
         vg_text(">", (int)x + 2, 46, VG_BOLD, VS_MID, VG_LEFT);
     (void)e;
     if (v_left_on())                               /* (its pages go by the button again and by PAGE: which one of how many) */
-        v_nth(vp_cur, vp_n);
+        v_nth(vp_nth(vp_tcur()), vp_nth(vp_n));
     else
         vg_text(vp_famkey(), 470, 46, VG_SMALL, VS_MID, VG_RIGHT);
     vg_rect(0, 68, 480, 1, VS_SEP);
 }
-static int32_t vp_p(uint32_t id) { return TSEL->p[id]; }
 static void vp_rows(void)                          /* every page of the family: its name, its four values */
 {
     uint32_t k, c;
-    char lb[8], val[12];
+    char lb[10], val[14];
     int32_t r;
     uint32_t k0 = vp_row0();
     for (k = k0; k < vp_n && k < k0 + 6u; k++) {
@@ -169,14 +222,6 @@ static void vp_rows(void)                          /* every page of the family: 
         vg_text(vp_title(pg), 12, y + 2, VG_SMALL, cur ? VS_HI : VS_DIM, VG_LEFT);
         if (pg->graph == GR_LPAT || pg->graph == GR_LPBK)   /* (no values of their own: what opening them shows, UX) */
             vg_text(pg->graph == GR_LPAT ? "PATTERN EDITOR" : "PATTERN BANK", 88, y + 2, VG_SMALL, VS_DIM, VG_LEFT);
-        if (pg->id[0] == P_X0 && TSEL->eng_req == ENGI_FM6)   /* (2.6) J-DX7's OPS: the six, KNOB 1's framed, one off a dash */
-            for (c = 1; c <= 6u; c++) {
-                char n[2] = {(char)('0' + c), 0};
-                int x = 290 + (int)c * 24, sel = vp_p(DX7_X_OP) == (int32_t)c, off = (vp_p(DX7_OFF) >> (c - 1u)) & 1;
-                if (sel)
-                    vg_frame(x - 9, y - 1, 18, 21, 1, cur ? VS_HI : VS_DIM);
-                vg_text(off ? "-" : n, x, y + 2, VG_BOLD, off ? (cur ? VS_MID : VS_DIM) : cur ? VS_TCOL[0] : VS_MID, VG_CENTER);
-            }
         for (c = 0; c < 4u; c++) {
             int x = 88 + (int)c * 97;
             if (!vp_val(pg, c, lb, val, &r))
@@ -184,6 +229,93 @@ static void vp_rows(void)                          /* every page of the family: 
             (void)VR(lb), (void)VR(val);           /* (i18n, UX: a sound's parameters are in English everywhere) */
             x += vg_text(lb, x, y + 2, VG_SMALL, cur ? VS_TCOL[c] : VS_DIM, VG_LEFT) + 5;
             vg_text(val, x, y + 2, VG_BOLD, cur ? VS_HI : VS_MID, VG_LEFT);
+        }
+    }
+}
+/* (2.7) A SYNTH'S PANEL as the FM-1's (lnp_ui.c lnp_panel_draw, UX's edicion-de-motores-comun): a page's two rows of
+ * four, over the knobs their sections' names, the row KNOB 1-4 turn lit, the other one dim (a touch: that one). A knob:
+ * its arc, its name, its value; a word (a wave, a mode): no arc; J-PRO's switches: a lamp each. The words and values
+ * are the core's (lnp_panel_name, lnp_panel_val, lnp_panel_sw) */
+#define VP_PY 70
+#define VP_PH 74
+static void vp_arc(int cx, int cy, int32_t r, uint32_t c)   /* 270 degrees from the lower left, r of 1000 lit */
+{
+    int32_t a;
+    float px = 0, py = 0;
+    for (a = 0; a <= 30; a++) {
+        uint32_t t = (uint32_t)(384 + a * 768 / 30) & 1023u;
+        float x = (float)cx + (float)SINE[(t + 256u) & 1023u] * 15.0f / 32768.0f, y = (float)cy + (float)SINE[t] * 15.0f / 32768.0f;
+        if (a)
+            vg_line(px, py, x, y, 3.0f, r > 0 && a * 1000 <= r * 30 + 500 ? c : VS_SEP);
+        px = x, py = y;
+    }
+}
+static void vp_lamps(int x, int y, const char *const *w, uint32_t n, uint32_t m, int on, uint32_t c, const char *old)
+{
+    int i, lw;
+    if (old)
+        n = 1, m = 1;
+    lw = n == 1u ? 40 : (112 - 2 * ((int)n - 1)) / (int)n;
+    for (i = 0; i < (int)n; i++, x += lw + 2) {
+        int lit = (int)(m >> i & 1u);
+        if (lit)
+            vg_rect(x, y, lw, 22, on ? c : VS_DIM);
+        else
+            vg_frame(x, y, lw, 22, 1, on ? VS_MID : VS_SEP);
+        vg_text(VR(old ? old : n == 1u ? lit ? "ON" : "OFF" : w[i]), x + lw / 2, y + 4, VG_SMALL,
+                lit ? 0x000000 : on ? VS_MID : VS_DIM, VG_CENTER);
+    }
+}
+static void vp_panel(void)
+{
+    uint32_t row = (uint32_t)vp_prow(cur_page()), on = row & 1u, r, i, j, g;
+    const page_t *p0 = cur_page() - on;
+    const char *sec, *s2, *nm, *old;
+    const synsw_t *sw;
+    char lb[10], val[14];
+    int32_t ra;
+    for (r = 0; r < 2u; r++) {
+        int y = VP_PY + (int)r * VP_PH, lit = r == on;
+        uint32_t k0 = (row / 2u * 2u + r) * 4u;
+        if (lit)
+            vg_rect(4, y, 472, VP_PH - 1, 0x1A1206), vg_frame(4, y, 472, VP_PH - 1, 1, VS_AM);
+        for (i = 0; i < 4u; i = j) {               /* the sections: a name, a line over the knobs that share it */
+            j = i + 1u;
+            if (!lnp_panel_name(k0 + i, &sec))
+                continue;
+            while (j < 4u && lnp_panel_name(k0 + j, &s2) && str_eq(sec, s2))
+                j++;
+            vg_text(VR(sec), (VS_CX[i] + VS_CX[j - 1u] + 111) / 2, y + 1, VG_SMALL, lit ? VS_AM : VS_DIM, VG_CENTER);
+            vg_rect(VS_CX[i] + 2, y + 17, VS_CX[j - 1u] - VS_CX[i] + 105, 1, lit ? VS_MID : VS_SEP);
+        }
+        for (i = 0; i < 4u; i++) {
+            int x = VS_CX[i] + 2;
+            uint32_t c = lit ? VS_TCOL[i] : VS_DIM;
+            if (!vp_val(p0 + r, i, lb, val, &ra) || !(nm = lnp_panel_name(k0 + i, &sec)))
+                continue;
+            if ((sw = lnp_panel_sw(p0 + r, i, &g)) != 0 && sw->n) {
+                uint32_t m = (uint32_t)ENGINES[TSEL->eng_req % NENGINES]->sw->v(TSEL->p, g, -1, &old);
+                vg_text(VR(nm), x, y + 21, VG_SMALL, lit ? VS_HI : VS_MID, VG_LEFT);
+                vp_lamps(x, y + 41, sw->w, sw->n, m, lit, c, old);
+                continue;
+            }
+            if (TSEL->eng_req == ENGI_FM6 && page_id(p0 + r, i) == DX7_X_ON) {   /* J-DX7's six operators: the one of */
+                vg_text(VR(nm), x, y + 21, VG_SMALL, lit ? VS_HI : VS_MID, VG_LEFT);   /* OPERATOR framed, one off a dash */
+                for (g = 1; g <= 6u; g++) {
+                    char n[2] = {(char)('0' + g), 0};
+                    int ox = x + (int)g * 18 - 9, off = (vp_p(DX7_OFF) >> (g - 1u)) & 1;
+                    if (vp_p(DX7_X_OP) == (int32_t)g)
+                        vg_frame(ox - 9, y + 41, 18, 22, 1, lit ? VS_HI : VS_DIM);
+                    vg_text(off ? "-" : n, ox, y + 44, VG_BOLD, off ? VS_DIM : lit ? c : VS_MID, VG_CENTER);
+                }
+                continue;
+            }
+            if (ra >= 0) {
+                vp_arc(x + 18, y + 45, ra, c);
+                x += 41;
+            }
+            vg_text(VR(nm), x, y + 26, VG_SMALL, lit ? VS_HI : VS_MID, VG_LEFT);
+            vg_text(VR(val), x, y + 43, VG_BOLD, lit ? VS_HI : VS_MID, VG_LEFT);
         }
     }
 }
@@ -396,7 +528,7 @@ static void vp_pbk(void)
 }
 static void vp_knobs(void)
 {
-    char lb[8], val[12];
+    char lb[10], val[14];
     int32_t r;
     uint32_t c;
     vg_rect(0, 220, 480, 1, VS_SEP);
@@ -406,7 +538,7 @@ static void vp_knobs(void)
             if (cur_page()->graph != GR_LPAT && cur_page()->graph != GR_LPBK)
                 (void)VR(lb), (void)VR(val);       /* (as the rows; the patterns' pages: words) */
             vg_text(lb, x + 4, 224, VG_BOLD, VS_TCOL[c], VG_LEFT);
-            vg_text(val, x + 4, 238, VG_BIG, c == ui.hot_col && ui.hot_t ? 0xFFFFFF : VS_HI, VG_LEFT);
+            vg_text(val, x + 4, 238, vg_text_width(val, VG_BIG) > 106 ? VG_BOLD : VG_BIG, c == ui.hot_col && ui.hot_t ? 0xFFFFFF : VS_HI, VG_LEFT);
             vg_rect(x + 4, 266, 100, 4, VS_SEP);
             if (r >= 0)
                 vg_rect(x + 4, 266, (int)(r * 100 / 1000) + 1, 4, VS_TCOL[c]);
@@ -498,7 +630,7 @@ static void vp_key(int i, int down)                /* (the control flow) F1-F6 o
 static int vp_summary(void)                         /* the middle is the family's rows (no graph of its own) */
 {
     uint32_t g = cur_page()->graph;
-    return g != GR_ADSR && g != GR_LFO && g != GR_SCALE && g != GR_LPAT && g != GR_LPBK;
+    return g != GR_ADSR && g != GR_LFO && g != GR_SCALE && g != GR_LPAT && g != GR_LPBK && vp_prow(cur_page()) < 0;
 }
 static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (EDIT's summary) */
 {
@@ -510,6 +642,8 @@ static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (E
     }
     if (y >= 40 && y < 68) {
         for (k = vp_tab0(), tx = vp_tabx(); k < vp_n; k++) {
+            if (!vp_tab(k))
+                continue;
             uint32_t tw = (uint32_t)vg_text_width(vp_title(&PAGES[vp_idx[k]]), VG_BOLD) + 20u;
             if ((uint32_t)x >= tx && (uint32_t)x < tx + tw) {
                 vp_go(k);
@@ -522,6 +656,10 @@ static void vp_touch(int x, int y)                 /* a DOWN: a tab, or a row (E
         k = k < vp_pbk_n && (y - 72) / 24 < 5 ? vp_pbk_k[k] : LNP_NPAT;
         if (k < LNP_NPAT && k != lnp_pbk_sel)
             lnp_knob(GR_LPBK, 0, (int32_t)k - (int32_t)lnp_pbk_sel), ui.force = 1;
+    } else if (y >= VP_PY && y < VP_PY + 2 * VP_PH && vp_prow(cur_page()) >= 0) {
+        k = vp_tcur() + (uint32_t)(y >= VP_PY + VP_PH);   /* (2.7) the panel's other row, if it has knobs */
+        if (k < vp_np)
+            vp_go(k);
     } else if (y >= 72 && y < 216 && vp_summary()) {
         k = vp_row0() + (uint32_t)(y - 72) / 24u;
         vp_go(k);
@@ -541,6 +679,8 @@ static void vp_draw(void)
         vp_pat();
     else if (cur_page()->graph == GR_LPBK)
         vp_pbk();
+    else if (vp_prow(cur_page()) >= 0)
+        vp_panel();
     else
         vp_rows();
     if (LNP_PAGE(cur_page()))

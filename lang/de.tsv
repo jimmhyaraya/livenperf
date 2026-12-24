@@ -498,9 +498,9 @@ TESTERS: %s	TESTER: %s
 the preset · lists: the rows	das Preset · Listen: die Zeilen	
 on STAGE: bank presets, banks, all presets	auf STAGE: Bank-Presets, Bänke, alle Presets	
 STAGE: bank presets · else down (held: store)	STAGE: Bank-Presets · sonst runter (halten: sichern)	
-the bank · elsewhere: the pages	die Bank · sonst: die Seiten	
+the bank · SHOW: preset volume · else: the pages	die Bank · SHOW: PRESET-Lautstärke · sonst: Seiten | Bank · SHOW: PRESET-Pegel · sonst: Seiten	
 back (held 3 s: SHOW / REH)	zurück (3 s halten: SHOW / PROBE)	
-tempo on STAGE · elsewhere: KNOB 1	Tempo auf STAGE · sonst: {KNOB 1}	
+tempo · SHOW: drums volume · else: KNOB 1	Tempo · SHOW: Drums-Lautstärke · sonst: {KNOB 1} | Tempo · SHOW: Drums-Pegel · sonst: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: Preset ändern · {SEQ}: Drums	
 the bank plays	die Bank spielt	
 store the bank	die Bank sichern	

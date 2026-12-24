@@ -884,6 +884,11 @@ static int vs_vol_msg(int draw, int y)             /* "PRESET VOL 80%", "DRUMS V
     vg_text(b, 468, y + 1, VG_BIG | VG_X2, 0x000000, VG_RIGHT);
     vg_rect(12, y + 50, 456, 10, 0xC0C0C0);
     vg_rect(12, y + 50, v * 456 / 100, 10, 0x000000);
+    {                                              /* (2.7) SHOW gives it back at its end: where it is saved, a red mark */
+        int32_t sv;
+        if (lnp_show && lnp_vol_get((uint32_t)dr, &sv) >= 0)
+            vg_rect(11 + sv * 456 / 127, y + 47, 3, 16, VS_RE);
+    }
     return 1;
 }
 #if LNP_V22
@@ -963,6 +968,15 @@ static void vs_draw(void)
         vg_text(nm, 10, 40, f, lnp_cur != LNP_NONE ? vs_565(LNP_SCOL[lnp_song_col(lnp_cur)]) : VS_DIM, VG_LEFT);
     }
     vs_sounds();
+    if (lnp_show) {                                /* (2.7, UX's show-volumen) the preset's volume while it is not the saved */
+        int32_t sv, v = lnp_vol_get(0, &sv);       /* one; the drums' has its bar in their strip */
+        if (v >= 0 && v != sv) {
+            str_cpy(nm, "VOL ", sizeof nm);
+            fmt_int(nm + 4, v * 100 / 127);
+            str_cpy(nm + str_len(nm), "%", 2);
+            vg_text(nm, 384, 46, VG_BOLD, VS_AM, VG_RIGHT);
+        }
+    }
     vs_banks();
     vs_help_line();
 #elif LNP_VIEW_SOUNDS
@@ -1071,7 +1085,7 @@ static void vs_brw_rows(void)
         }
         if (own) {
             up_name(s & 0x7FFFu, nm);
-            str_cpy(tag, lnp_u_kind(up_crec(s & 0x7FFFu)->kind), sizeof tag);
+            str_cpy(tag, lnp_u_kind(up_kind(s & 0x7FFFu)), sizeof tag);
             up_slot_label(org, s & 0x7FFFu);
         } else {
             b = bank_list[s % NBANK];

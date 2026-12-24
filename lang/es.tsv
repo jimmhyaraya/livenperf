@@ -498,9 +498,9 @@ TESTERS: %s	PRUEBAS: %s
 the preset · lists: the rows	el preset · listas: las filas	
 on STAGE: bank presets, banks, all presets	en STAGE: presets del banco, bancos, todos los presets | en STAGE: presets del banco, bancos, todos	
 STAGE: bank presets · else down (held: store)	STAGE: presets del banco · si no: entrar (mantener: guardar) | STAGE: presets banco · si no: entrar (mantener: guardar) | STAGE: presets banco · si no: entrar (mant: guardar)	
-the bank · elsewhere: the pages	el banco · fuera: las páginas	
+the bank · SHOW: preset volume · else: the pages	el banco · SHOW: volumen del PRESET · fuera: páginas | banco · SHOW: volumen PRESET · fuera: páginas	
 back (held 3 s: SHOW / REH)	volver (mantener 3 s: SHOW / ENSAYO)	
-tempo on STAGE · elsewhere: KNOB 1	tempo en STAGE · fuera: {KNOB 1}	
+tempo · SHOW: drums volume · else: KNOB 1	tempo · SHOW: volumen de batería · fuera: {KNOB 1} | tempo · SHOW: vol. batería · fuera: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: editar el preset · {SEQ}: batería | {SEL} {ENV} {LFO} {ARP} {FX}: editar preset · {SEQ}: batería	
 the bank plays	toca el banco	
 store the bank	guardar el banco	

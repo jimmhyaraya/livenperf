@@ -498,9 +498,9 @@ TESTERS: %s	测试人员: %s
 the preset · lists: the rows	预设 · 列表: 选择行	
 on STAGE: bank presets, banks, all presets	在 STAGE: 音色组预设, 音色组, 全部预设	
 STAGE: bank presets · else down (held: store)	STAGE: 音色组预设 · 其他: 向下 (按住: 保存)	
-the bank · elsewhere: the pages	音色组 · 其他页面: 翻页	
+the bank · SHOW: preset volume · else: the pages	音色组 · SHOW: PRESET 音量 · 其他: 翻页	
 back (held 3 s: SHOW / REH)	返回 (按住 3 秒: SHOW / 排练)	
-tempo on STAGE · elsewhere: KNOB 1	STAGE 中调速度 · 其他页面: {KNOB 1}	
+tempo · SHOW: drums volume · else: KNOB 1	速度 · SHOW: 鼓音量 · 其他: {KNOB 1}	
 SEL ENV LFO ARP FX: edit the preset · SEQ: drums	{SEL} {ENV} {LFO} {ARP} {FX}: 编辑预设 · {SEQ}: 鼓	
 the bank plays	播放音色组	
 store the bank	保存音色组	

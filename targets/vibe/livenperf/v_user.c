@@ -281,9 +281,11 @@ static void vu_drum_draw(void)
     for (k = vp_tab0(), x = 10; k < vp_n; k++) {   /* (the family's tabs, as on its native page) */
         const char *t = vp_title(&PAGES[vp_idx[k]]);
         uint32_t tw = (uint32_t)vg_text_width(t, VG_BOLD) + 20u;
+        if (!vp_tab(k))
+            continue;
         if (x + tw > 470u)
             break;
-        if (k == vp_cur)
+        if (k == vp_tcur())
             vg_rect((int)x, 42, (int)tw, 25, VS_AM), vg_text(t, (int)(x + tw / 2u), 46, VG_BOLD, 0x000000, VG_CENTER);
         else
             vg_frame((int)x, 42, (int)tw, 25, 1, VS_SEP), vg_text(t, (int)(x + tw / 2u), 46, VG_BOLD, VS_MID, VG_CENTER);
