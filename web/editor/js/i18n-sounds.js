@@ -13,6 +13,7 @@
 // The settings of the engines come from the manual 2.0 (docs/manual, section 6); a setting the unit does not use ("-") has none.
 export const SND_STR = {
   en: {
+    "help.snd.conv": "This unit's firmware dropped two engines. This turns your USER presets made with them into presets of J-DX7 (OPS4) and ANALOG (CHIP). Press HEAR on each one first; those marked DIFFERENT are not like the original. OPS4 ones use a place of the J-DX7 voice bank, which has 27. Save the originals to a file if you also have a unit on firmware 2.6.",
     "help.snd.title": "Every sound you can use: the unit's factory presets and your USER sounds. Hear one before you choose it, filter by type, engine or origin, and put it in a song. Drop a .lnpsound file on this card to import it.",
     "help.snd.stars": "Shows only the sounds you starred. The stars are kept in this browser, not on the unit.",
     "help.snd.view": "Switches between cards (one tile per sound, with its type and a ▶ to hear it) and a list with columns (type, engine, origin, songs that use it). The editor remembers your choice.",
@@ -579,6 +580,7 @@ export const SND_STR = {
     "help.sed.gt.REZO.pos": "Shows where the body is struck, plucked or bowed, and which partial that point silences.",
   },
   es: {
+    "help.snd.conv": "El firmware de este equipo quitó dos motores. Esto pasa tus presets USER hechos con ellos a presets del J-DX7 (OPS4) y de ANALOG (CHIP). Escucha cada uno antes; los que dicen DISTINTO no suenan como el original. Los de OPS4 ocupan un lugar del banco de voces del J-DX7, que tiene 27. Guarda los originales en un archivo si también tienes un equipo con el firmware 2.6.",
     "help.snd.title": "Todos los sonidos que puedes usar: los presets de fábrica del equipo y tus sonidos USER. Escucha uno antes de elegirlo, filtra por tipo, motor u origen y ponlo en una canción. Suelta un archivo .lnpsound en esta tarjeta para importarlo.",
     "help.snd.stars": "Muestra solo los sonidos que marcaste con estrella. Las estrellas se guardan en este navegador, no en el equipo.",
     "help.snd.view": "Cambia entre tarjetas (una por sonido, con su tipo y un ▶ para escucharlo) y una lista con columnas (tipo, motor, origen, canciones que lo usan). El editor recuerda tu elección.",

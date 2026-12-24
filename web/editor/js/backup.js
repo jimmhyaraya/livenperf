@@ -222,7 +222,7 @@ async function userWrite(rq, id, d, progress, out) {
   const left = async (x) => { await bkWrite(rq, id, x.b); out.usersNewer.push(...x.left); };
   if (newerLost(d, 0) && newerLost(d, (await readInfo(rq)).nengines)) return left(withoutNewer(d, id - UP3.OBJ0));
   try { await bkWrite(rq, id, d, progress); } catch (e) {
-    const x = e.key === "invalid" && d.length === UP3.BANK ? withoutNewer(d, id - UP3.OBJ0) : null; if (!x || !x.left.length) throw e;
+    const x = e.key === "invalid" && d.length === UP3.BANK ? withoutNewer(d, id - UP3.OBJ0, await readInfo(rq)) : null; if (!x || !x.left.length) throw e;
     await left(x);
   }
 }

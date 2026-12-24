@@ -305,6 +305,7 @@ svg.vz .vt.vcart { fill: #1a1206; font-weight: 600; }
 .orig.fac { color: #9fb6d9; }
 .orig.user { color: #f2b544; }
 .orig.own, .orig.kit { color: #a9a39a; }
+.orig.cvfar { color: #f2b544; margin-left: 6px; }
 h3 .orig { vertical-align: middle; margin-left: 6px; }
 /* (0.21.9) the sound heard, ↑ ↓ */
 tr.hearing > td, .cmRow.hearing { background: rgba(242, 181, 68, .16); }
