@@ -54,7 +54,7 @@ export async function yePage(c, dev) {
       const { notes, ...o } = Y.yeOfFile(f); if (s.voice) o.p[110] = o.voice ? await unit.voiceNo(o.voice) : 0;
       let d = se.shown({ at: null, tail: null, ...o }); const file = f.ye && f.ye.home ? f : bare(Y.fileFromLnp({ ...f, p: [...f.p, ...f.x] })); let near = false; const r = await se.record(d); await unit.play(r);
       if (unit.sent.some((v, i) => v !== r.p[i] && !(s.voice && i === 110))) near = true, d = se.shown({ ...r, p: unit.sent.map((v, i) => (s.voice && i === 110 ? r.p[i] : v)) });   // (a value out of the unit's range: what it took)
-      d.base.file = file; await show(d, null); said("yeBrought", f.name, notes, [near ? T("yeNear") : "", s.voice && r.p[110] >= 64 && unit.info.format < 2 ? T("yeVoiceAhead") : ""]);
+      d.base.file = file; await show(d, null); said("yeBrought", f.name, notes, [near ? T("yeNear") : ""]);
     });
   };
 

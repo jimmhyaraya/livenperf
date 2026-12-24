@@ -10,7 +10,7 @@
 //   BELLOWS   one held note's loudness over 1.5 s: the pressure swelling in (BELW), the reeds' beating (DTUN) and the
 //             bellows shaken (SHKE); the pressure itself faint
 // A faithful approximation played at C4, velocity 100: the same register table, widths, gains and follower as the C.
-import { P, FS, clamp, pulse, frac, noise, sampleWave, waveLines, svf, cutoffHz, fmtHz, FREQS, RESP_N, dbY, freqX, NOTE16_C4, noteHz } from "./gr-core.js?v=5c1e3b94";
+import { P, FS, clamp, pulse, frac, noise, sampleWave, waveLines, svf, cutoffHz, fmtHz, FREQS, RESP_N, dbY, freqX, NOTE16_C4, noteHz } from "./gr-core.js?v=2d0700d2";
 
 const F0 = noteHz(NOTE16_C4);                                    // C4, 261.6 Hz
 const CTL = 32;                                                  // dsp.c: samples a block (the follower's step)

@@ -2,11 +2,11 @@
 // Copyright (C) 2026 ARAMAR SpA
 // The page of a unit with the Yei Edition (YE): it opens on a synth's panel. A row of synths, the presets of the one chosen in the unit's
 // order, and the same sound editor as LIVEnPERF's (app.js soundEditor) over js/yeunit.js. Nothing is saved on the unit but by Save.
-import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js?v=5c1e3b94";
-import * as Y from "./ye.js?v=5c1e3b94";
-import * as PASS from "./passport.js?v=5c1e3b94";
-import { keeper, EDITIONS } from "./keep.js?v=5c1e3b94";
-import { newer } from "./soundver.js?v=5c1e3b94";
+import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js?v=2d0700d2";
+import * as Y from "./ye.js?v=2d0700d2";
+import * as PASS from "./passport.js?v=2d0700d2";
+import { keeper, EDITIONS } from "./keep.js?v=2d0700d2";
+import { newer } from "./soundver.js?v=2d0700d2";
 export { isYei, yeiVersion };
 
 const COLORS = { "J-106": "#ff6e14", "J-MINI": "#c98a4b", "J-PRO": "#f2c94c", "J-FISA": "#e05252", "J-C80": "#d0627f", "J-CZ1": "#00d2d2", "J-B3": "#ff8c1e", "J-8": "#ff5050", "J-OBX": "#9696ff", "J-DX7": "#50ffb4", "J-BEAT": "#ff2d8c", "J-FAV": "#e8e8ea" };
@@ -54,7 +54,7 @@ export async function yePage(c, dev) {
       const { notes, ...o } = Y.yeOfFile(f); if (s.voice) o.p[110] = o.voice ? await unit.voiceNo(o.voice) : 0;
       let d = se.shown({ at: null, tail: null, ...o }); const file = f.ye && f.ye.home ? f : bare(Y.fileFromLnp({ ...f, p: [...f.p, ...f.x] })); let near = false; const r = await se.record(d); await unit.play(r);
       if (unit.sent.some((v, i) => v !== r.p[i] && !(s.voice && i === 110))) near = true, d = se.shown({ ...r, p: unit.sent.map((v, i) => (s.voice && i === 110 ? r.p[i] : v)) });   // (a value out of the unit's range: what it took)
-      d.base.file = file; await show(d, null); said("yeBrought", f.name, notes, [near ? T("yeNear") : "", s.voice && r.p[110] >= 64 && unit.info.format < 2 ? T("yeVoiceAhead") : ""]);
+      d.base.file = file; await show(d, null); said("yeBrought", f.name, notes, [near ? T("yeNear") : ""]);
     });
   };
 

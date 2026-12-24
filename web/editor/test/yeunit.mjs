@@ -36,6 +36,13 @@ await t("a backup back never takes the place of another without a yes: J-FAV's g
   assert.deepEqual((await y.restore(b, { all: true })).failed, []); assert.deepEqual(names(), ["0 OLD ONE", "1 OLD TWO"]);
   for (let k = 0; k < 32; k++) if (!y.fav.has(F + k)) await y.write(F + k, { ...parseO(b.fav[0]), name: "FULL " + k }); await y.write(F, { ...parseO(b.fav[0]), name: "NOT THAT" }); assert.equal((await y.plan(b)).recs.find((r) => r.name === "OLD ONE").state, "clash"); assert.deepEqual((await y.restore(b)).left, ["OLD ONE"]); assert.equal(y.nameOf(F), "NOT THAT");
 });
+await t("J-DX7: a voice that is none of the unit's 64 is saved in J-FAV, opened again, backed up and brought back with it", async () => {
+  for (const p of [...y.fav.keys()]) await y.ask(21, [p - U.FAV]); await y.resetAll(); const E7 = Y.YE_NAMES.indexOf("P_E7"), src = await S.openPreset(key("J-DX7", 5)), want = [];
+  for (let k = 0; k < 8; k++) { const { ye, attach, notes, ...f } = src.base.f, g = { ...f, name: "F" + (k + 1), p: f.p.slice(), x: f.x.slice() }; g.p[71] = k; g.x[21] = g.x[22] = 0; await y.read(key("J-DX7", 9)); const { notes: _, ...o } = Y.yeOfFile(g); assert.equal(await y.voiceNo(o.voice), 64); await y.play(o); await y.write(U.FAV + k, o); want.push(o); }
+  const same = async () => { for (const [k, o] of want.entries()) { await y.read(key("J-DX7", 20)); const r = await y.read(U.FAV + k); assert.deepEqual([r.name, r.voice, r.p], [o.name, o.voice, o.p]); assert.equal(r.p[E7], 64); } }; await same();
+  const b = JSON.parse(JSON.stringify(await y.backup())); assert.equal(b.fav.filter((q) => q.voice && !q.noVoice).length, 8); for (let k = 0; k < 8; k++) await y.ask(21, [k]); assert.equal((await y.restore(b)).ok, 8); await same(); assert.equal((await y.restore(b)).same, 8);
+  await y.write(U.FAV, { ...want[0], voice: want[1].voice }); assert.deepEqual((await y.restore(b)).moved, ["F1"]);   // (only the voice differs: another sound)
+});
 await t("a damaged sound of a file is not taken; one whose ye is not whole goes by its 96 values", () => {
   const p = new Array(72).fill(0), g = { name: "A", kind: 1, engine: "J-PRO", np: 72, p }; assert.ok(Y.soundOf(g)); for (const q of [{ ...g, p: [1] }, { ...g, p: p.map(() => "x") }, { ...g, x: new Array(10).fill(0) }, { ...g, p: p.map(() => 9999) }, null, {}]) assert.equal(Y.soundOf(q), null);
   assert.equal(Y.soundOf({ ...g, name: null }).name, "J-PRO"); assert.equal(Y.soundOf({ ...g, name: "\u{1F600}" }).name, "J-PRO"); assert.ok(!("ye" in Y.soundOf({ ...g, ye: { home: "ye", values: { NOPE: 1 } } }))); assert.ok(!("attach" in Y.soundOf({ ...g, engine: "J-DX7", attach: [{ type: "fm6", data: "%%%" }] })));

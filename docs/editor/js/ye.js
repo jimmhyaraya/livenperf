@@ -21,8 +21,8 @@ const DEF = { P_LEVEL: 104, P_ATK: 10, P_DEC: 70, P_SUS: 90, P_REL: 60, P_LRATE:
 export const yeNamed = (p) => Object.fromEntries(YE_NAMES.map((n, i) => [n, p[i]]));
 export const yeValues = (o) => YE_NAMES.map((n) => (o[n] ?? DEF[n] ?? 0));
 
-import { J106_LAW } from "./gr-j106.js?v=5c1e3b94";
-import { FM6 } from "./fm6.js?v=5c1e3b94";
+import { J106_LAW } from "./gr-j106.js?v=2d0700d2";
+import { FM6 } from "./fm6.js?v=2d0700d2";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(v))), LNP_LEVEL = 104, AT0 = 2085, X = (k) => 72 + k;
 const near = (f, want, a, b) => { let r = a; for (let i = a; i <= b; i++) if (Math.abs(Math.log(f(i) / want)) < Math.abs(Math.log(f(r) / want)) - 1e-9) r = i; return r; };
 // GLIDE, ms an octave: the YE's twice every 15.4 steps (voice.c gl_rate), LIVEnPERF's TIME_MS (tools/gen_tables.py)
