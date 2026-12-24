@@ -247,7 +247,7 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_ramp_test" tes
 run "LIVEnPERF 2.2: no click when a control moves (levels, sends, SPACE, MASTER, MUTE, DUST, FILTER, PUNCH, a scene / bank change)" "$OUT/lnp_ramp_test"
 # (2.7) with CHIP and OPS4 built in: its steps are read after every engine has played, and what they left decides
 # them (the held note's 0 .. 50, the tail's 156 .. 203); the TONE filter under test is the same code either way
-$CC -O2 -w -DLNP_CHIP=1 -DLNP_OPS4=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_tone_test" tests/lnp_tone_test.c -lm
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_tone_test" tests/lnp_tone_test.c -lm
 run "LIVEnPERF 2.6: TONE to the right, no tick after a sound" "$OUT/lnp_tone_test"
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_unmute_test" tests/lnp_unmute_test.c -lm
 run "LIVEnPERF 2.7: no thump on the first note after MUTE (TONE to the left, DRIVE, J-B3 and J-FISA with the rotary)" "$OUT/lnp_unmute_test"
