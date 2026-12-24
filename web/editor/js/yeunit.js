@@ -103,6 +103,8 @@ export class YeUnit {
       const got = v14dec(a[2], a[3]); if (got === v || k > 2 || (was !== undefined && got !== was)) return got; await new Promise((r) => setTimeout(r, 260));
     }
   }
+  // the track with the values of a saved preset's record
+  async asSaved(r) { const now = await this.dump(); for (let i = 0; i < NP; i++) if (now.p[i] !== r.p[i]) await this.put1(i, r.p[i]); }
   async raw(p) {
     if (isFav(p)) { const a = await this.ask(C.UP_GET, [p - FAV]); return { used: !!a[1], ...(a[1] ? parseRec(a.slice(2), this.fw.pcount) : {}), bytes: a.slice(2) }; }
     const a = await this.ask(C.GET, b14(p)); return { used: !!a[2], ...(a[2] ? parseRec(a.slice(3), this.fw.pcount) : {}), bytes: a.slice(3) }; }
@@ -124,11 +126,12 @@ export class YeUnit {
   async read(p, keep = false) {
     if (!this.opens(p)) throw new DeviceError("yeNoOpen", String(p));
     const fav = isFav(p), G = fav ? { synth: this.synthAt(p), first: -(p % GS) } : groupOf(p), r = fav || this.edited.has(p) ? await this.raw(p) : null, mine = r && r.used ? r : null, e = fav ? mine.engine : this.engineOf(p >> 6); this.t = (await this.ask(C.TRACK))[0]; this.cur = null;
-    if (keep) { /* as it is */ } else if (this.info.format >= 2) { const a = await this.ask(C.LOAD, b14(p), slow); if (a[2]) throw fail(a[2]); if (this.synthAt(p) === "J-DX7") await new Promise((r) => setTimeout(r, 60)); }   // (its voice is on the track some ms after the answer)
+    if (keep) { /* as it is */ } else if (this.info.format >= 2) { const a = await this.ask(C.LOAD, b14(p), slow); if (a[2]) throw fail(a[2]); if (this.synthAt(p) === "J-DX7") await new Promise((r) => setTimeout(r, 60));   // (its voice is on the track some ms after the answer)
+      if (mine) await this.asSaved(mine); }                // (QW-28-08: a load keeps the keyboard's own of some values, SCALE: the preset's are its record's)
     else {
       await this.ask(C.PRESET, [e, G.first + p % GS], slow); if (G.dry) for (const i of DRY) await this.put1(i, 0);
       const own = fav ? await this.savedVoice(p, mine) : null; if (own) { const a = await this.ask(C.FM6_PUT, [0, this.t, ...bin(own)], slow); if (a[2]) throw fail(2); }   // (before its values: SLOT is OWN from here)
-      if (mine) { const now = await this.dump(); for (let i = 0; i < NP; i++) if (now.p[i] !== mine.p[i]) await this.put1(i, mine.p[i]); }
+      if (mine) await this.asSaved(mine);
     }
     const now = await this.dump(), o = { at: p, engine: now.engine, name: this.nameOf(p), p: now.p, note: mine ? mine.note : [], flags: mine ? mine.flags : [], tail: mine ? mine.tail : null, cat: mine ? mine.cat : 0 };
     if (now.engine !== e) throw new DeviceError("yeNoOpen", String(p));

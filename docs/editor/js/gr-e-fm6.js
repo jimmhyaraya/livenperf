@@ -10,8 +10,8 @@
 // Modelled: the algorithms' buses, feedback, the operators' msfa envelopes (rates, levels, rate and level key scaling,
 // velocity with LIVEnPERF's carrier floor), ratios / fixed / detune, the macros as fm6_sync applies them, DTUN's beating.
 // Simplified: the pitch envelope and the patch's own LFO are left out; the note is C4 (plus the patch's TRANSPOSE).
-import { P, FS, clamp, frac, noteHz, NOTE16_C4 } from "./gr-core.js?v=bdb0ba67";
-import { FM6 as V } from "./fm6.js?v=bdb0ba67";
+import { P, FS, clamp, frac, noteHz, NOTE16_C4 } from "./gr-core.js?v=c56fb4b4";
+import { FM6 as V } from "./fm6.js?v=c56fb4b4";
 
 const TAU = 2 * Math.PI, NOTE = NOTE16_C4 / 16;
 const msTxt = (x) => (x < 1000 ? Math.round(x) + " MS" : Math.round(x / 100) / 10 + " S");

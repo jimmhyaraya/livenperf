@@ -380,8 +380,8 @@ async function yeOpen() {
   const YP = await import("./yepage.js" + q), id = dev.id;
   ye = await YP.yePage({ model: unitOf(dev, { board: 1 }), h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor: soundEditor, sed: () => sed, busy: (b) => { busy = b; header(); }, close: soundClose1,
     openDemo: async () => PT.openDemo({ d26: await import("./mock26.js" + q), d27: true, u2: true, s3: 5 }),
-    open: async (s, se) => {
-      patStop(); const d = s.snd[0]; st.info = se.info; sed = { slot: "YE", k: 0, d, t: se.t, se, busy: true, gshow: sed && sed.d.engine === d.engine ? sed.gshow : undefined }; render(); await soundMeta(); sed.snap = structuredClone(d); sed.busy = false; if (tab !== "ye") tab = "ye"; render();
+    open: async (s, se, stay) => {                         // (stay: nobody asked for it, what the keyboard plays on connecting: the page the person went to meanwhile is left as it is)
+      patStop(); const d = s.snd[0]; st.info = se.info; sed = { slot: "YE", k: 0, d, t: se.t, se, busy: true, gshow: sed && sed.d.engine === d.engine ? sed.gshow : undefined }; render(); await soundMeta(); sed.snap = structuredClone(d); sed.busy = false; if (!stay) tab = "ye"; render();
     } }, dev);
   st.info = ye.info; unitName = unitOf(dev, { board: 1 }); dev.label = `${unitName} · Yei Edition ${YP.yeiVersion(id.version)}`.trim(); tab = "ye"; busy = false; say(""); render(); await ye.start();
 }

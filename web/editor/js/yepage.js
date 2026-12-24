@@ -32,12 +32,12 @@ export async function yePage(c, dev) {
   const unit = await new YeUnit(dev).open(), se = await YeSound.make(unit, await c.openDemo());
   let synth = "J-PRO", find = "", inbox = [], moved = null;
   const song = { slot: "YE", used: true, np: 72, ref: null, pat: [[]] };
-  const dirty = () => { const x = c.sed(); return !!x && (x.d.name !== x.snap.name || x.d.at == null || x.d.base !== x.snap.base && JSON.stringify(x.d.base.r) !== JSON.stringify(x.snap.base.r) || x.d.p.some((v, i) => v !== x.snap.p[i])); };
+  const dirty = () => { const x = c.sed(); return !!x && !!x.snap && (x.d.name !== x.snap.name || x.d.at == null || x.d.base !== x.snap.base && JSON.stringify(x.d.base.r) !== JSON.stringify(x.snap.base.r) || x.d.p.some((v, i) => v !== x.snap.p[i])); };
   const leave = () => !dirty() || confirm(T("yeLeave", { name: c.sed().d.name }));
   const label = (p) => (p == null ? "" : `${p >= FAV && p < FAV + NFAV ? "J-FAV" : unit.synthAt(p)} ${unit.numOf(p) ?? ""}`);
   const freeFav = () => { for (let k = 0; k < NFAV; k++) if (!unit.fav.has(FAV + k)) return FAV + k; return -1; };
 
-  const show = (d, at) => { d.at = at; synth = at != null && at >= FAV && at < FAV + NFAV ? "J-FAV" : se.info.engines[d.engine]; song.snd = [d]; return c.open(song, se); };
+  const show = (d, at, stay) => { d.at = at; synth = at != null && at >= FAV && at < FAV + NFAV ? "J-FAV" : se.info.engines[d.engine]; song.snd = [d]; return c.open(song, se, stay); };
   // the preset on the unit and here. keep: it is what the unit plays now, maybe edited there
   const open = (p, keep) => sq(async () => { if (!unit.opens(p)) { sayK(unit.synthAt(p) === "J-BEAT" ? "yeBeat" : "yeNoOpen", null, "warn"); return; } const d = await se.openPreset(p, keep); d.base.file = PASS.get(PASS.yeKey(d.base.r)); await show(d, p); if (keep && c.sed()) c.sed().snap.name = c.sed().d.name; });
   const pick = (p) => { if (!leave()) return; open(p); };
@@ -154,7 +154,7 @@ export async function yePage(c, dev) {
 
   // the first view: what the unit plays, when it can say so (its format 2); before, nothing is loaded over what is on it until a preset is chosen
   function start() {
-    return sq(async () => { const n = await unit.now(); if (n && n.p != null && unit.opens(n.p)) { await show(await se.openPreset(n.p, true), n.p); if (n.changed) c.sed().d.touched = true; } else { const t = await unit.dump(), s = unit.synthName(t.engine); if (s) synth = s; render(); } });
+    return sq(async () => { const n = await unit.now(); if (n && n.p != null && unit.opens(n.p)) { await show(await se.openPreset(n.p, true), n.p, true); if (n.changed) c.sed().d.touched = true; } else { const t = await unit.dump(), s = unit.synthName(t.engine); if (s) synth = s; render(); } });
   }
   // the preset open, for the Community: LIVEnPERF's file, which both editions take
   const sharing = () => { const x = c.sed(); return x && { name: x.d.name, get: async () => { const { notes, ...f } = await lnpFile(x.d); return { f: Y.FILE([f]), name: x.d.name, engine: f.engine, needs: [] }; } }; };

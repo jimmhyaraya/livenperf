@@ -15,9 +15,14 @@ await t("a preset of each of the ten: opened, not a value touched on the unit; o
     await y.reset(p); assert.ok(!y.edited.has(p)); await S.openPreset(p); assert.deepEqual((await y.dump()).p, was, s);
   }
 });
-await t("J-DX7: another voice of the unit's own sounds and is saved; one that is none of its own is not, and it says why (its format 1)", async () => {
+await t("J-DX7: another voice of the unit's own sounds and is saved; one that is none of its own is saved from format 2 on; in format 1 it is not, and it says why", async () => {
   const p = key("J-DX7", 5), d = await S.openPreset(p), v = await (async () => { const q = await S.openPreset(key("J-DX7", 9)); const a = S.r.voice; await S.openPreset(p); return a; })(); const o = await S.record(d); o.voice = v; o.p[Y.YE_NAMES.indexOf("P_E7")] = await y.voiceNo(v); await y.play(o); assert.equal(o.p.at(-1), 9); await y.write(p, { ...o, p: (await y.dump()).p }); await y.reset(p);
-  await S.openPreset(p); const e = S.shown(S.r); await S.set(e, 71, 3); const r = await S.record(e); assert.equal(r.p.at(-1), 64); await assert.rejects(y.write(p, r), (q) => q.key === "yeVoiceSave");
+  await S.openPreset(p); const e = S.shown(S.r); await S.set(e, 71, 3); const r = await S.record(e); assert.equal(r.p.at(-1), 64); if (y.info.format < 2) await assert.rejects(y.write(p, r), (q) => q.key === "yeVoiceSave");
+  else { await y.write(p, r); await S.openPreset(key("J-DX7", 6)); await S.openPreset(p); const q = await S.record(S.shown(S.r)); assert.deepEqual([q.p, q.voice], [r.p, r.voice]); await y.reset(p); }
+});
+await t("QW-28-08: a saved preset opens with its record's values, the ones a load leaves as the keyboard has them too (SCALE)", async () => {
+  const k = Y.YE_NAMES.indexOf("P_SCALE"); for (const p of [U.FAV, key("J-PRO", 4)]) { const d = await S.openPreset(key("J-PRO", 4)), o = await S.record(d); o.p[k] = 1; await y.write(p, o); await S.openPreset(key("J-PRO", 6)); await y.put1(k, 0); const r = await y.read(p); assert.deepEqual(r.p, o.p); assert.equal((await y.dump()).p[k], 1); }
+  await y.reset(key("J-PRO", 4)); await y.ask(21, [0]).catch(() => 0); await y.readFav();
 });
 await t("the order; a backup, everything back to the factory's, and the backup back: as it was", async () => {
   const l = y.order.slice(); l.unshift(l.splice(300, 1)[0]); await y.writeOrder(l); assert.deepEqual(y.order, l); assert.ok(y.custom);
