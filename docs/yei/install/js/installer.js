@@ -5,11 +5,11 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=ce2a3266";
-import { checkPackage, modelOf } from "./pkg.js?v=ce2a3266";
-import * as EX from "./examples.js?v=ce2a3266";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ce2a3266";
-import { FM6 } from "./fm6.js?v=ce2a3266";
+import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=ce2a3267";
+import { checkPackage, modelOf } from "./pkg.js?v=ce2a3267";
+import * as EX from "./examples.js?v=ce2a3267";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=ce2a3267";
+import { FM6 } from "./fm6.js?v=ce2a3267";
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -51,7 +51,7 @@ const T = {
     famAck: "I have a backup, or I accept losing that data.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
-    foundFam: (cur, pkg) => `It runs ${cur}. This page installs ${pkg}: read the notice below.`,
+    found1: (cur) => `It runs ${cur}.`, onlySmk: "The Yei Edition is only for the SMK-37 Pro and the SMK-37 Elite. For an FM-1, install LIVEnPERF: ", foundFam: (cur, pkg) => `It runs ${cur}. This page installs ${pkg}: read the notice below.`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
     foundStock: "It runs another firmware (factory or third party). Choose the model in your hands.",
     foundLoader: "An earlier update was interrupted: the unit is waiting in update mode. Install to finish it.",
@@ -141,7 +141,7 @@ const T = {
     famAck: "Tengo un respaldo, o acepto perder esos datos.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
-    foundFam: (cur, pkg) => `Tiene ${cur}. Esta página instala ${pkg}: lee el aviso de más abajo.`,
+    found1: (cur) => `Tiene ${cur}.`, onlySmk: "La Yei Edition es solo para SMK-37 Pro y SMK-37 Elite. Para un FM-1, instala LIVEnPERF: ", foundFam: (cur, pkg) => `Tiene ${cur}. Esta página instala ${pkg}: lee el aviso de más abajo.`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
     foundStock: "Tiene otro firmware (de fábrica o de terceros). Elige el modelo que tienes en las manos.",
     foundLoader: "Una actualización anterior se interrumpió: el equipo espera en modo de actualización. Instala para terminarla.",
@@ -287,11 +287,13 @@ function renderFound() {
   const k = devKind();
   f.className = "msg" + (k === "foreign" ? " err" : "");
   const fd = famOf(dev.text), fp = famOf(((manifest && Object.values(manifest.models).find((m) => m.product)) || {}).product);   // (this page's edition)
-  const note = k === "foreign" ? t("foreign", dev.text) : k === "ours" && fd && fp && fd !== fp ? t("foundFam", famName(fd), famName(fp)) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
+  const note = k === "foreign" ? t("foreign", dev.text) : noFm1() ? t("found1", famName(fd)) : k === "ours" && fd && fp && fd !== fp ? t("foundFam", famName(fd), famName(fp)) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
   f.innerHTML = t("found", dev.text.replace(/</g, "&lt;")) + "<br>";
   f.append(note);
 }
 
+// (QW-27-10) an FM-1 with our firmware on the page of the edition that has no package for it
+const noFm1 = () => !!(dev && manifest && !manifest.models.fm1 && devKind() !== "foreign" && modelOf(dev.text) === "FM-1");
 // the model the unit decides by itself (our firmware or our loader), or null (ask)
 function fixedModel() {
   const k = devKind();
@@ -332,6 +334,7 @@ function check() {
   const k = devKind();
   if (!dev || blocked) why = null;
   else if (k === "foreign") why = t("foreign", dev.text);
+  else if (noFm1()) why = t("onlySmk");
   else if (!m) why = t("pickModel");
   else if (chosen === "fm1" && dm !== "FM-1") why = SMK_FAMILY.test(dm) ? t("notFm1", dm) : t("unknownModel", dm);
   else if (chosen !== "fm1" && dm === "FM-1") why = t("fm1NotSmk");
@@ -381,6 +384,7 @@ function check() {
   msg.hidden = !why;
   msg.className = "msg" + (warn ? " warn" : " err");
   msg.textContent = why || "";
+  if (why && noFm1()) { const a = document.createElement("a"); a.href = a.textContent = "https://livenperf.jimmhy.band/install/"; msg.append(a); }
   const ready = dev && m && why === null && !blocked;
   $("step2").classList.toggle("off", !dev);
   $("step3").classList.toggle("off", !ready);
