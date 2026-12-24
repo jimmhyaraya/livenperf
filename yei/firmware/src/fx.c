@@ -40,10 +40,20 @@ static inline int32_t RV_TZ(int32_t a, int32_t b, uint32_t sh)
 }
 #endif
 #define RV_CLAMP(v) clamp((v), -RV_LIM - 1, RV_LIM)
-static rv_t rev_comb[1116 + 1188 + 1277 + 1356] __attribute__((section(".pool")));
+#if YEI
+#define PL_N 16002u                     /* PLATE's tank, int16 samples (PL_LEN's sum + the two swaying allpasses' room) */
+#endif
+static union {                          /* ROOM's combs; HALL's lines; PLATE's tank (int16) */
+    rv_t comb[1116 + 1188 + 1277 + 1356];
+#if YEI
+    int16_t pl[PL_N];
+#endif
+} rev_cu __attribute__((section(".pool")));
+#define rev_comb (rev_cu.comb)
 static union {                          /* ROOM's allpasses; SPRING's allpass chain (int32: no clamps) */
     rv_t ap[556 + 441];
     int32_t sp[(556 + 441) / 2];
+    int16_t pl[107 + 79 + 281 + 211];    /* PLATE's input diffusers */
 } rev_u __attribute__((section(".pool")));
 #define rev_ap (rev_u.ap)
 static struct {
@@ -646,10 +656,139 @@ static __attribute__((noinline)) void rev_hall(const int32_t *rev_in, int32_t *o
     hl.side = 1;
 }
 
+
+#if YEI
+/* PLATE (G_RTYPE 3; Yei 0.7.8, JJ: one reverb that sounds better, as a studio plate): the plate reverberator of
+ * Jon Dattorro, "Effect Design, Part 1: Reverberator and Other Filters", J. Audio Eng. Soc. 45 (9), 1997, figure 1,
+ * written here from the paper: the send through four allpass diffusers into a tank of two halves that feed each
+ * other (a figure of eight), each half an allpass whose length sways slowly, a delay, a low-pass (DAMP), the decay
+ * gain (SIZE), a second allpass and a second delay; the outputs are sums of seven taps of the tank each, left and
+ * right from different places. At half the rate, as HALL (22.05 kHz: the paper's lengths, given at 29.761 kHz,
+ * x 0.741, then to primes), sample by sample (the tank's shortest way round is longer than a block). Its lines are
+ * int16 in ROOM's buffers (rev_cu.pl: 16 002 samples, 12.3 KB more than the combs; the diffusers in rev_u.pl); the
+ * arithmetic int32, every gain's product rounded towards zero (the tail ends in exact silence). */
+enum { PL_A1, PL_D1, PL_A2, PL_D2, PL_B1, PL_D3, PL_B2, PL_D4, PL_NLN };
+static const uint16_t PL_LEN[PL_NLN] = {499 + 8, 3299, 1327, 2753, 673 + 8, 3121, 1973, 2341};
+static const uint16_t PL_IN[4] = {107, 79, 281, 211};
+_Static_assert(499 + 8 + 3299 + 1327 + 2753 + 673 + 8 + 3121 + 1973 + 2341 == PL_N, "PLATE's tank");
+#define PL_GI1 24576                    /* the input diffusers' gains (Q15): 0.75, 0.75, 0.625, 0.625 */
+#define PL_GI2 20480
+#define PL_GD1 22938                    /* the tank's swaying allpasses: 0.70 */
+#define PL_GD2 16384                    /* .. its second ones: 0.50 */
+#define PL_SWAY 6                       /* samples each way */
+#define PL_G 6                          /* the tank's level over ROOM's: its lines are int16, and at ROOM's level their
+                                         * rounding was heard as a hiss over the tail (Jim, the first listening page: 12 dB
+                                         * over HALL's at 8 .. 11 kHz; at 8 times: HALL's). Eight notes held with the send
+                                         * all the way reach 3 300 at 1: 19 800 of 32 767 at 6 */
+#define PL_OUT 10                       /* the outputs' gain (/ 4): the level of HALL's tail */
+_Static_assert(262143LL * (2580 * PL_G / 2) < 0x7FFFFFFFLL && PL_G % 2 == 0, "PLATE: the send's product in 32 bits");
+static struct {
+    uint16_t w[PL_NLN], iw[4];
+    int32_t lp[2];
+    uint32_t ph, ph2;                   /* the two sways' phases (each its own: 1 Hz, 0.7 Hz) */
+} pl __attribute__((section(".pool")));
+static void pl_reset(void)
+{
+    uint32_t i;
+    for (i = 0; i < PL_NLN; i++)
+        pl.w[i] = 0;
+    for (i = 0; i < 4u; i++)
+        pl.iw[i] = 0;
+    pl.lp[0] = pl.lp[1] = 0;
+}
+/* a gain's product (Q15): rounded to the nearest while the sample is loud (the tail decays as it should), towards
+ * zero once it is quiet (it ends in exact silence: no limit cycle), as HALL's */
+static inline int32_t PL_TZ(int32_t a, int32_t g)
+{
+    return a > 24 || a < -24 ? (a * g + 16384) >> 15 : RV_TZ(a, g, 15);
+}
+#ifdef PLDBG
+static int32_t pl_max, pl_clip;
+static inline int16_t PL_S16(int32_t v) { int32_t a = v < 0 ? -v : v; if (a > pl_max) pl_max = a; if (a > 32767) pl_clip++; return (int16_t)clamp(v, -32768, 32767); }
+#else
+#define PL_S16(v) ((int16_t)clamp((v), -32768, 32767))
+#endif
+/* line k's sample d back (1 .. its length) */
+#define PL_TAP(k, d) (B[k][pl.w[k] >= (d) ? pl.w[k] - (d) : pl.w[k] + PL_LEN[k] - (d)])
+#define PL_PUT(k, v) (B[k][pl.w[k]] = PL_S16(v), pl.w[k] = pl.w[k] + 1u >= PL_LEN[k] ? 0u : pl.w[k] + 1u)
+static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *out, uint32_t n)
+{
+    int16_t *B[PL_NLN], *a;
+    uint32_t i, k;
+    int32_t sz = RV_SIZE, kd = 32767 - RV_DAMP * 150;   /* DAMP: none at 0 .. ~1.5 kHz at 127 */
+    int32_t g = 12124 + sz * 152;                       /* SIZE: the decay gain, 0.37 .. 0.96 (the paper's range) */
+    int32_t xp = hl.x, hp = hl.hp, he = hl.he, mp = hl.m, sp = hl.s, sw[2];
+    (void)n;
+    for (k = 0, a = rev_cu.pl; k < PL_NLN; a += PL_LEN[k++])
+        B[k] = a;
+    pl.ph += (uint32_t)(1.0 * CTL / FS * 4294967296.0); /* the sway: 1 Hz and 0.7 Hz triangles, Q8 samples */
+    pl.ph2 += (uint32_t)(0.7 * CTL / FS * 4294967296.0);
+    for (k = 0; k < 2u; k++) {
+        uint32_t p = k ? pl.ph2 + 0x40000000u : pl.ph;
+        int32_t t = (int32_t)(p >> 15) & 0x1FFFF;       /* 0 .. 131071 */
+        t = t > 65535 ? 131071 - t : t;                 /* 0 .. 65535 */
+        sw[k] = ((8 + PL_SWAY) << 8) - ((t * (2 * PL_SWAY)) >> 8);   /* 2 .. 14 samples short of its end */
+    }
+    for (i = 0; i < HL_NC; i++) {
+        int32_t x = (xp + 2 * rev_in[2u * i] + rev_in[2u * i + 1u]) >> 2, v, y, ea, eb, l, r, mm, ss;
+        xp = rev_in[2u * i + 1u];
+        x = mulq15(clamp(x, -262143, 262143), 2580 * PL_G / 2) * 2;   /* (ROOM's level, PL_G times; the product in 32 bits) */
+        v = x - hp + he;                                /* the low cut, its step's remainder kept */
+        he = v & 31;
+        hp += v >> 5;
+        x -= hp;
+        for (k = 0, a = rev_u.pl; k < 4u; a += PL_IN[k++]) {   /* the input diffusers */
+            int32_t gi = k < 2u ? PL_GI1 : PL_GI2;
+            y = a[pl.iw[k]];
+            v = x - PL_TZ(y, gi);
+            a[pl.iw[k]] = PL_S16(v);
+            pl.iw[k] = pl.iw[k] + 1u >= PL_IN[k] ? 0u : pl.iw[k] + 1u;
+            x = y + PL_TZ(v, gi);
+        }
+        ea = PL_TAP(PL_D4, PL_LEN[PL_D4]);              /* the halves' ends, into each other */
+        eb = PL_TAP(PL_D2, PL_LEN[PL_D2]);
+        for (k = 0; k < 2u; k++) {                      /* half k: lines 4 k .. 4 k + 3 */
+            uint32_t q = 4u * k, d = PL_LEN[q] - (uint32_t)(sw[k] >> 8);
+            int32_t f = sw[k] & 255, y0, y1;
+            v = x + PL_TZ(k ? eb : ea, g);
+            y0 = PL_TAP(q, d), y1 = PL_TAP(q, d - 1u);  /* the swaying allpass: between two samples */
+            y = y0 + (((y1 - y0) * f) >> 8);
+            v += PL_TZ(y, PL_GD1);
+            PL_PUT(q, v);
+            v = y - PL_TZ(PL_S16(v), PL_GD1);
+            y = PL_TAP(q + 1u, PL_LEN[q + 1u]);         /* the first delay, its low-pass, the decay */
+            PL_PUT(q + 1u, v);
+            pl.lp[k] += PL_TZ(y - pl.lp[k], kd);
+            v = PL_TZ(pl.lp[k], g);
+            y = PL_TAP(q + 2u, PL_LEN[q + 2u]);         /* the second allpass */
+            v -= PL_TZ(y, PL_GD2);
+            PL_PUT(q + 2u, v);
+            v = y + PL_TZ(PL_S16(v), PL_GD2);
+            PL_PUT(q + 3u, v);                          /* the second delay */
+        }
+        l = PL_TAP(PL_D3, 197u) + PL_TAP(PL_D3, 2203u) - PL_TAP(PL_B2, 1417u) + PL_TAP(PL_D4, 1479u)
+            - PL_TAP(PL_D1, 1474u) - PL_TAP(PL_A2, 139u) - PL_TAP(PL_D2, 790u);
+        r = PL_TAP(PL_D1, 262u) + PL_TAP(PL_D1, 2687u) - PL_TAP(PL_A2, 910u) + PL_TAP(PL_D2, 1980u)
+            - PL_TAP(PL_D3, 1564u) - PL_TAP(PL_B2, 248u) - PL_TAP(PL_D4, 90u);
+        mm = ((l + r) * PL_OUT / PL_G) >> 2, ss = ((l - r) * PL_OUT / PL_G) >> 2;
+        out[2u * i] += (mp + mm) >> 1;                  /* back to 44.1 kHz, between samples */
+        out[2u * i + 1u] += mm;
+        rev_side[2u * i] = (sp + ss) >> 1;
+        rev_side[2u * i + 1u] = ss;
+        mp = mm;
+        sp = ss;
+    }
+    hl.x = xp, hl.hp = hp, hl.he = he;
+    hl.m = mp, hl.s = sp;
+    hl.side = 1;
+}
+#endif
+
 /* the reverb's buffers and states to silence (the model changed), RV_CLR samples a call: 0 once it is all done */
 #define RV_CLR 1024u
 #define RV_NCOMB (sizeof rev_comb / sizeof rev_comb[0])
-#define RV_NBUF (RV_NCOMB + sizeof rev_u.ap / sizeof rev_u.ap[0])   /* (rev_ap: odd, the int32 view misses one) */
+#define RV_NBUF (RV_NCOMB + sizeof rev_u.ap / sizeof rev_u.ap[0])
+#define RV_NCU (sizeof rev_cu / sizeof(int32_t))   /* (rev_ap: odd, the int32 view misses one) */
 static __attribute__((noinline)) uint32_t rev_clear_part(uint32_t p)
 {
     uint32_t e = p + RV_CLR < RV_NBUF ? p + RV_CLR : RV_NBUF, i;
@@ -661,6 +800,11 @@ static __attribute__((noinline)) uint32_t rev_clear_part(uint32_t p)
             rev_ap[p - RV_NCOMB] = 0;
     if (p < RV_NBUF)
         return p;
+#if YEI
+    for (i = RV_NCOMB * sizeof(rv_t) / sizeof(int32_t); i < RV_NCU; i++)   /* (PLATE's lines past the combs: 3 K words) */
+        ((int32_t *)(void *)&rev_cu)[i] = 0;
+    pl_reset();
+#endif
     for (i = 0; i < 4u; i++)
         fx.comb_lp[i] = 0;
     for (i = 0; i < HL_NL; i++)
@@ -715,6 +859,11 @@ static int32_t part_buf[CTL];                            /* a part's block (mix_
 #define RV_IN 128                                       /* 11.6 ms */
 static void rev_run(const int32_t *in, int32_t *out, uint32_t n)
 {
+#if YEI
+    if (fx.rtype == 3u)
+        rev_plate(in, out, n);
+    else
+#endif
     if (fx.rtype == 2u)
         rev_hall(in, out, n);
     else if (fx.rtype)
@@ -726,7 +875,7 @@ static __attribute__((noinline)) void rev_bus(int32_t *in, int32_t *wet, uint32_
 {
     int32_t rt = song.g[G_RTYPE], *t = part_buf, a = fx.rv_a, sig = 0;
     uint32_t i;
-    rt = rt == 1 || rt == 2 ? rt : 0;
+    rt = rt == 1 || rt == 2 || (YEI && rt == 3) ? rt : 0;
     hl.side = 0;
     if (fx.rv_clr) {                                    /* the old one is out: its buffers */
         fx.rv_clr = (uint16_t)rev_clear_part(fx.rv_clr - 1u);

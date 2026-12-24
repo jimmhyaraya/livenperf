@@ -152,10 +152,10 @@ static const yei_panel_t *jr_force;    /* (tests/yei_render.c: a panel drawn wha
 #define JR_VIEW_T 67u                  /* ~2 s of the envelope view (0.3.1, JJ; 0.3: 50, ~1.5 s), then the bars again */
 /* REV TYPE: ROOM HALL SPRING (G_RTYPE 0, 2, 1), each with its size and damping fixed (as the System-8's types) */
 /* REV TYPE (0.5, JJ: more types): the three models (G_RTYPE 0 ROOM, 1 SPRING, 2 HALL) with their size and damping set */
-#define JR_NRT 7
-static const char *const JR_RTN[JR_NRT] = {"ROOM", "HALL", "SPRING", "PLATE", "CATHEDRAL", "AMBIENCE", "STUDIO"};
-static const uint8_t JR_RTG[JR_NRT] = {0, 2, 1, 2, 2, 0, 0}, JR_RSZ[JR_NRT] = {60, 85, 70, 50, 127, 28, 42},
-                     JR_RDP[JR_NRT] = {70, 60, 45, 20, 40, 85, 55};
+#define JR_NRT 8
+static const char *const JR_RTN[JR_NRT] = {"ROOM", "HALL", "SPRING", "PLATE", "CATHEDRAL", "AMBIENCE", "STUDIO", "PLATE II"};
+static const uint8_t JR_RTG[JR_NRT] = {0, 2, 1, 2, 2, 0, 0, 3}, JR_RSZ[JR_NRT] = {60, 85, 70, 50, 127, 28, 42, 25},
+                     JR_RDP[JR_NRT] = {70, 60, 45, 20, 40, 85, 55, 60};   /* (PLATE II: fx.c rev_plate, a prototype) */
 static uint8_t jr_caught, jr_fpos[4] = {0xFF, 0xFF, 0xFF, 0xFF};   /* the faders that took over the ADSR; where they stand */
 static uint16_t jr_caught_of = 0xFFFF;                           /* .. for this patch (another one: none) */
 static uint8_t jr_seq_mw;              /* (0.7) 1 + the track whose wheel a panel's SEQ holds all the way: a load lets go of it */

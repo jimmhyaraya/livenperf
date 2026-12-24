@@ -53,7 +53,11 @@ static const char *const N_MIDI_INPUT[] = {"USB", "TRS"};
 static const char *const N_ROUTE[] = {"CH1-4", "SEL", "CH5-8", "CH9-12", "CH13-16", "TRACK"};
 static const char *const N_NOTE[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
 static const char *const N_DASH[] = {"--"};
-static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL"};   /* G_RTYPE: the reverb bus's model (fx.c) */
+#if YEI
+static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL", "PLATE"};
+#else
+static const char *const N_RTYPE[] = {"ROOM", "SPRING", "HALL"};
+#endif   /* G_RTYPE: the reverb bus's model (fx.c) */
 #if FELUCCA_JUNO
 static const char *const N_JDTYPE[] = {"MONO", "PING-PONG", "STEREO", "ANALOG"};   /* Jr-106: G_JDTYPE */
 #endif
