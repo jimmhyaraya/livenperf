@@ -192,8 +192,12 @@ UI_SMALL static void up_pack(up_crec_t *c, uint32_t e, const char *name, const i
             uint32_t at = 0;
             for (i = 0; i < sizeof UP_PKAT; i++)
                 c->p[UP_PKAT[i]] = 0;
-            for (; k[0] >= 0; at += (uint32_t)k[1], k += 3)
-                up_pk_bits(c->p, at, (uint32_t)k[1], clamp(v[P_X0 + k[0]] - k[2], 0, (1 << k[1]) - 1));
+            for (; k[0] >= 0; at += (uint32_t)k[1], k += 3) {
+                int32_t x = v[P_X0 + k[0]] - k[2];
+                if (LNP_XPK_ISOVER(k[2]))            /* (a value and what another adds past its 127: one number) */
+                    x = clamp(v[P_X0 + k[0]], 0, 127), x += x == 127 ? clamp(v[P_X0 + k[2] + 128], 0, 127) : 0;
+                up_pk_bits(c->p, at, (uint32_t)k[1], clamp(x, 0, (1 << k[1]) - 1));
+            }
             c->kind |= UP_KIND_PK;
         } else
         for (i = 0; i < up_xn(e); i++)
@@ -299,8 +303,14 @@ UI_SMALL static void up_xvals(uint32_t e, const up_crec_t *c, const int16_t *x, 
         uint32_t at = 0;
         for (i = 0; i < NPX; i++)
             v[P_X0 + i] = def[P_X0 + i];
-        for (; k && k[0] >= 0; at += (uint32_t)k[1], k += 3)
-            v[P_X0 + k[0]] = (int16_t)(k[2] + (int32_t)up_pk_bits((int8_t *)c->p, at, (uint32_t)k[1], -1));   /* (-1: read only) */
+        for (; k && k[0] >= 0; at += (uint32_t)k[1], k += 3) {
+            int32_t x = (int32_t)up_pk_bits((int8_t *)c->p, at, (uint32_t)k[1], -1);   /* (-1: read only) */
+            if (LNP_XPK_ISOVER(k[2]))
+                v[P_X0 + k[2] + 128] = (int16_t)(x > 127 ? x - 127 : 0), x = x > 127 ? 127 : x;
+            else
+                x += k[2];
+            v[P_X0 + k[0]] = (int16_t)x;
+        }
         for (i = 0; i < sizeof UP_PKAT; i++)
             v[UP_PKAT[i]] = def[UP_PKAT[i]];
     } else {

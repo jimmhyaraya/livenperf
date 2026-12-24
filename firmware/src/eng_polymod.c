@@ -35,11 +35,18 @@ static int32_t lnp_pro_lfo16;
 static int32_t lnp_pro_g[NTRK][2], lnp_pro_fa, lnp_pro_cx;   /* q8: ENV AMOUNT, CUT + */
 static uint8_t lnp_pro_gon[NTRK];                      /* the part sounded in the block before */
 static uint8_t lnp_pro_tk[NTRK], lnp_pro_tick;         /* the part's blocks counted (F-ATTACK past 127, below) */
+/* (the Yei Edition's 0.7.4) CUTOFF's steps past its value, P_X17: 1 .. 40 over a CUTOFF at 127; 41 .. 80 under one at 0,
+ * to the original's 0.0; anywhere else none (a CC that brings the cutoff down drops them) */
+static inline int32_t lnp_pro_cutn(const int16_t *p)
+{
+    int32_t n = p[P_X17];
+    return p[P_E6] == 127 && n >= 1 && n <= 40 ? n : p[P_E6] == 0 && n >= 41 && n <= 80 ? 40 - n : 0;
+}
 static void lnp_pro_block(uint32_t ti, const int16_t *p, int sounding)
 {
     int32_t to[2], d, r;
     uint32_t i;
-    to[0] = p[P_ED_FLT] << 8, to[1] = clamp(p[P_X17], 0, 40) << 8;
+    to[0] = p[P_ED_FLT] << 8, to[1] = lnp_pro_cutn(p) << 8;
     for (i = 0; i < 2u; i++) {
         d = to[i] - lnp_pro_g[ti][i], r = (d < 0 ? -d : d) >> 5;
         if (r < JE_CGL_MIN)
@@ -216,12 +223,12 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
     [2] = {"NOIS", F_PCT, 0, 127, 0, 0, 0}, [3] = {"WAV+", F_INT, 0, 127, 0, 0, 0}, [4] = {"PWB", F_PCT, 0, 127, 0, 0, 0},
     [5] = {"DEST", F_INT, 0, 63, 0, 0, 0}, [6] = {"OSCB", F_PCT, 0, 127, 0, 0, 0}, [7] = {"FINB", F_PCT, 0, 127, 0, 0, 0},
     [12] = {"ACUT", F_PCT, 0, 127, 0, 0, 0}, [13] = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, [14] = {"LFS", F_INT, 0, 63, 0, 0, 0},
-    [15] = {"MIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 40, 0, 0, 0}, [18] = {"ATK+", F_INT, 0, 27, 0, 0, 0},
+    [15] = {"MIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 80, 0, 0, 0}, [18] = {"ATK+", F_INT, 0, 27, 0, 0, 0},
 };
 
 /* (2.7, UX 24-Dec) the original's switches as groups, a knob each (shared/engines/je_pro_sw.h: what each means in the
  * values above). WHEEL-MOD is on from PRO_WM 8; the filter's KEYBOARD: TRK's FULL and OFF, its 1/2 a sound of before.
- * Two dials over more than a value: the cutoff, PRO_CUT and PRO_CUTP as one 0 .. 167 (the sound is their sum), and A's
+ * Two dials over more than a value: the cutoff, PRO_CUT and PRO_CUTP as one 0 .. 207 (40 steps under the value's 0, 40 over its 127), and A's
  * FREQUENCY, PRO_FRQA without the bit of B's KEYBOARD; and the two WIDTHs, 0.0 .. 10 with the square at 5.0 both. No RELEASE switch yet (it comes with the original's envelope
  * laws) */
 #define PRO_SW_WMON(p) ((p)[PRO_WM] >= 8)
@@ -258,11 +265,11 @@ _Static_assert(PRO_FATKD < P_SW0 + P_SWN, "the groups' ids");
 UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const char **old)
 {
     if (g == PRO_CUTALL - P_SW0) {
-        int32_t v = set < 0 ? clamp(p[PRO_CUT], 0, 127) + clamp(p[PRO_CUTP], 0, 40) : set;
+        int32_t v = set < 0 ? clamp(p[PRO_CUT], 0, 127) + lnp_pro_cutn(p) : set - 40;   /* (-40 .. 167, the knob's 0 .. 207) */
         *old = 0;
         if (set >= 0)
-            p[PRO_CUT] = (int16_t)(v > 127 ? 127 : v), p[PRO_CUTP] = (int16_t)(v > 127 ? v - 127 : 0);
-        return v;
+            p[PRO_CUT] = (int16_t)clamp(v, 0, 127), p[PRO_CUTP] = (int16_t)(v > 127 ? v - 127 : v < 0 ? 40 - v : 0);
+        return v + 40;
     }
     if (g == PRO_FATKD - P_SW0) {                        /* (the filter's ATTACK, 0 .. 154 over its value and PRO_FAP) */
         *old = 0;
@@ -301,7 +308,7 @@ UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const c
 static const synsws_t POLYMOD_SW = {polymod_swv, {
 #define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
 #include "lnp_panel_sw.h"
-    [PRO_SW_N] = PRO_DIAL(167, "CUT"), PRO_DIAL(48, "FRQA"), PRO_DIAL(127, "PW"), PRO_DIAL(127, "PWB"), PRO_DIAL(127, "MIXA"), PRO_DIAL(154, "FATK"),
+    [PRO_SW_N] = PRO_DIAL(207, "CUT"), PRO_DIAL(48, "FRQA"), PRO_DIAL(127, "PW"), PRO_DIAL(127, "PWB"), PRO_DIAL(127, "MIXA"), PRO_DIAL(154, "FATK"),
 }};
 /* (2.7) the panel, from the shared list (lnp_panel.h) */
 static const synpanel_t POLYMOD_PANEL = {

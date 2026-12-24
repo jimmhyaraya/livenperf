@@ -390,12 +390,15 @@ int main(void)
         CHECK(k == 0u && page_id(cur_page(), 3) == 0xFFu && px > 200u, "the large line over an empty place: the row's first knob (%u px)", (unsigned)px); }
       /* the two dials */
       k = go(PRO_CUTALL);
-      p[P_E6] = 100, p[P_X17] = 10; frames(2);
-      CHECK(k < 4u && !strcmp(shown(k), "6.5"), "the cutoff: 100 and 10 past it, 110 of 167: 6.5 (%s)", shown(k));
-      knob(EN_K1 + k, 1); CHECK(p[P_E6] == 111 && p[P_X17] == 0, "a detent: 111, all in CUT (%d, %d)", p[P_E6], p[P_X17]);
-      for (i = 0; i < 80u; i++) knob(EN_K1 + k, 1);
+      p[P_E6] = 100, p[P_X17] = 10; frames(2);            /* (steps away from the ends: none) */
+      CHECK(k < 4u && !strcmp(shown(k), "6.7"), "the cutoff: 100, 140 of the dial's 207: 6.7 (%s)", shown(k));
+      knob(EN_K1 + k, 1); CHECK(p[P_E6] == 101 && p[P_X17] == 0, "a detent: 101, all in CUT (%d, %d)", p[P_E6], p[P_X17]);
+      for (i = 0; i < 90u; i++) knob(EN_K1 + k, 1);
       CHECK(p[P_E6] == 127 && p[P_X17] == 40 && !strcmp(shown(k), "10"), "to its end: 127 and 40 more, 10 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
       knob(EN_K1 + k, -1); CHECK(p[P_E6] == 127 && p[P_X17] == 39, "one back: past CUT's end first (%d, %d)", p[P_E6], p[P_X17]);
+      for (i = 0; i < 260u; i++) knob(EN_K1 + k, -1);
+      frames(2);
+      CHECK(p[P_E6] == 0 && p[P_X17] == 80 && !strcmp(shown(k), "0.0"), "to its start: 0 and 40 under, 0.0 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
       k = go(PRO_FRQAK);
       p[P_X13] = 64 | 5; frames(2);
       CHECK(k < 4u && !strcmp(shown(k), "5"), "A's FREQUENCY: its semitones (%s)", shown(k));

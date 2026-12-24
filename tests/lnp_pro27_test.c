@@ -16,7 +16,7 @@
 static int fails;
 #define CHK(ok, ...) do { int ok_ = (ok); printf("pro27: "); printf(__VA_ARGS__); printf("  %s\n", ok_ ? "ok" : "FAIL"); fails += !ok_; } while (0)
 enum { N = 16384 };
-static int32_t A[N], B[N], C[N];
+static int32_t A[N], B[N], C[N], D27[N];
 static int32_t wheel;                                   /* the mod wheel for the next render (the SMK-37's) */
 static uint8_t mid_id; static int16_t mid_v;            /* a value set in the middle of the next render (N / 2), 0: none */
 static void (*after)(int16_t *p);                       /* run on the sound once its settings are in, for the next render */
@@ -90,7 +90,9 @@ static void mixer(void)
 {
     static const set_t S0[] = {END}, A127[] = {{P_X12, 0}, END}, A0[] = {{P_X12, 127}, END}, A60[] = {{P_X12, 67}, END};   /* (kept as 127 - level) */
     static const set_t NZ[] = {{P_X12, 127}, {P_X2, 100}, END}, F12[] = {{P_X13, 12}, END};
-    static const set_t CP[] = {{P_E6, 90}, {P_X1, 2}, END}, CP40[] = {{P_E6, 90}, {P_X1, 2}, {P_X17, 40}, END};
+    static const set_t CP[] = {{P_E6, 127}, {P_ED_FLT, -40}, {P_X10, 127}, {P_E7, 100}, END}, CP40[] = {{P_E6, 127}, {P_ED_FLT, -40}, {P_X10, 127}, {P_E7, 100}, {P_X17, 40}, END};
+    static const set_t C0[] = {{P_E6, 0}, {P_ED_FLT, 40}, {P_X10, 127}, END}, C0D[] = {{P_E6, 0}, {P_ED_FLT, 40}, {P_X10, 127}, {P_X17, 80}, END};
+    static const set_t CM[] = {{P_E6, 60}, END}, CMX[] = {{P_E6, 60}, {P_X17, 30}, END}, CMY[] = {{P_E6, 60}, {P_X17, 70}, END};
     double r0, r;
     play(A, S0), play(B, S0);
     r0 = rms(A);
@@ -110,7 +112,11 @@ static void mixer(void)
     play(B, F12);
     CHK(ups(B) > ups(A) * 19 / 10 && ups(B) < ups(A) * 21 / 10, "A's FREQUENCY 12: an octave up (%u crossings, %u)", (unsigned)ups(B), (unsigned)ups(A));
     play(A, CP), play(B, CP40);
-    CHK(!same(A, B) && dif(A, B) > 0.002, "CUTOFF's 40 steps more: a brighter sound (%.4f apart)", dif(A, B));
+    CHK(!same(A, B) && dif(A, B) > 0.002, "CUTOFF's 40 steps over its 127: another sound (%.4f apart)", dif(A, B));
+    play(A, C0), play(B, C0D);
+    CHK(!same(A, B) && rms(B) < rms(A), "its 40 steps under its 0 (the Yei Edition's 0.7.4): darker (rms %.0f, %.0f)", rms(A), rms(B));
+    play(A, CM), play(B, CMX), play(C, CMY);
+    CHK(same(A, B) && same(A, C), "the steps away from the knob's ends: nothing");
 }
 static void lfo(void)
 {
@@ -206,16 +212,26 @@ static void switches(void)
     CHK(!bad, "a sound of before made the original's kind: the same samples, every route but ALL and every wave of B (%u of 20 differ)", bad);
     CHK(!bad2, "every group set to what it shows: the same samples (%u of 20 differ)", bad2);
     CHK(!bad3, "LO FREQ on and off again: the same samples (%u of 20 differ)", bad3);
-    { const set_t s[] = {{P_E6, 100}, {P_X17, 10}, END}, s2[] = {{P_E6, 110}, END};
-      play(A, s); after = sw_cut, play(B, s); play(C, s2);
-      CHK(same(A, B) && same(A, C), "the cutoff as one dial: 100 and 10 more is 110 (%.4f)", dif(A, C)); }
+    { const set_t s[] = {{P_E6, 127}, {P_X17, 10}, END}, s0[] = {{P_E6, 0}, {P_X17, 50}, END};
+      int16_t p[P_NALL];
+      const char *o;
+      play(A, s); after = sw_cut, play(B, s);
+      play(C, s0); after = sw_cut, play(D27, s0);
+      CHK(same(A, B) && same(C, D27), "the cutoff's dial set to what it shows, over 127 and under 0: the same samples");
+      memset(p, 0, sizeof p);
+      polymod_swv(p, PRO_CUTALL - P_SW0, 0, &o);
+      CHK(p[P_E6] == 0 && p[P_X17] == 80 && polymod_swv(p, PRO_CUTALL - P_SW0, -1, &o) == 0, "the dial at 0: CUTOFF 0 and 40 steps under (%d, %d)", p[P_E6], p[P_X17]);
+      polymod_swv(p, PRO_CUTALL - P_SW0, 40, &o);
+      CHK(p[P_E6] == 0 && p[P_X17] == 0, "at 40: the value's 0, no steps (%d, %d)", p[P_E6], p[P_X17]);
+      polymod_swv(p, PRO_CUTALL - P_SW0, 207, &o);
+      CHK(p[P_E6] == 127 && p[P_X17] == 40 && polymod_swv(p, PRO_CUTALL - P_SW0, -1, &o) == 207, "at 207: 127 and 40 over (%d, %d)", p[P_E6], p[P_X17]); }
 }
 /* (the Yei Edition's 0.7.3) ENV AMOUNT and CUTOFF past 10 turned while a note sounds: a glide, not a step. The block
  * after the turn is still nearly the sound it was; later it is the other sound; a silent part takes the knob at once */
 static void glides(void)
 {
     static const set_t S[] = {{P_E6, 60}, {P_E7, 90}, {P_X10, 127}, {P_ED_FLT, 0}, END};
-    static const set_t S2[] = {{P_E6, 70}, {P_E7, 90}, END};
+    static const set_t S2[] = {{P_E6, 127}, {P_ED_FLT, -40}, {P_X10, 127}, {P_E7, 100}, END};
     int32_t g, last = 0, n, mono = 1, most = 0;
     int16_t p[P_NALL];
     double d0, d1;
@@ -229,7 +245,7 @@ static void glides(void)
     CHK(d1 > 0.05 && d0 < d1 / 3, "CUTOFF past 10 in a note: the same (%.4f, %.2f)", d0, d1);
     memset(p, 0, sizeof p);
     lnp_pro_block(1, p, 0);
-    p[P_ED_FLT] = 127, p[P_X17] = 40;
+    p[P_ED_FLT] = 127, p[P_E6] = 127, p[P_X17] = 40;
     lnp_pro_block(1, p, 0);
     CHK(lnp_pro_fa == 127 << 8 && lnp_pro_cx == 40 << 8, "a silent part: at the knobs at once (%d, %d)", lnp_pro_fa, lnp_pro_cx);
     lnp_pro_block(1, p, 1);                             /* (its first block sounding: still as loaded) */

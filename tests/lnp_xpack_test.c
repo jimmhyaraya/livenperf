@@ -27,6 +27,18 @@ static int kept(uint32_t i)
             return 1;
     return 0;
 }
+/* (a line with LNP_XPK_OVER: the other value counts only over a 127, and is kept only there: under it, 0) */
+static void norm(int16_t *v)
+{
+    const int8_t *k;
+    for (k = ENGINES[E]->xpk; k[0] >= 0; k += 3)
+        if (LNP_XPK_ISOVER(k[2]) && v[P_X0 + k[0]] != 127)
+            v[P_X0 + k[2] + 128] = 0;
+}
+static int32_t held(const int16_t *v, const int8_t *k)  /* the number a line's bits hold, by the spec */
+{
+    return LNP_XPK_ISOVER(k[2]) ? v[P_X0 + k[0]] + v[P_X0 + k[2] + 128] : v[P_X0 + k[0]] - k[2];
+}
 static void rand_sound(int16_t *v, int mode)            /* mode 0 random, 1 every value at its least, 2 at its most */
 {
     uint32_t j;
@@ -34,6 +46,7 @@ static void rand_sound(int16_t *v, int mode)            /* mode 0 random, 1 ever
         const param_desc_t *d = up_desc(E, j);
         v[j] = (int16_t)(mode == 1 ? d->min : mode == 2 ? d->max : d->min + (int32_t)rnd((uint32_t)(d->max - d->min + 1)));
     }
+    norm(v);
 }
 static uint32_t diff(const int16_t *v, const int16_t *r, const int16_t *def)   /* a sound's values, and the places */
 {
@@ -60,6 +73,12 @@ static void list(void)
         const param_desc_t *d = up_desc(E, P_X0 + (uint32_t)k[0]);
         bad += (seen >> k[0]) & 1u;
         seen |= 1u << k[0];
+        if (LNP_XPK_ISOVER(k[2])) {                     /* (the value's 0 .. 127 and the other's most over it, in the bits) */
+            const param_desc_t *o = up_desc(E, P_X0 + (uint32_t)(k[2] + 128));
+            bad += (seen >> (k[2] + 128)) & 1u;
+            seen |= 1u << (k[2] + 128);
+            bad += d->label[0] == '-' || o->label[0] == '-' || d->min != 0 || d->max != 127 || o->min != 0 || 127 + o->max > (1 << k[1]) - 1;
+        } else
         bad += d->label[0] == '-' || d->min != k[2] || d->max - d->min > (1 << k[1]) - 1;
         bits += (uint32_t)k[1];
     }
@@ -82,6 +101,10 @@ static void ends(void)
             up_defs(E, v);
             v[P_X0 + k[0]] = (int16_t)(i ? d->max : d->min);
             bad += trip(v);
+            if (LNP_XPK_ISOVER(k[2]) && i) {            /* .. and the other at its most over it, and one step over it */
+                v[P_X0 + k[2] + 128] = up_desc(E, P_X0 + (uint32_t)(k[2] + 128))->max, bad += trip(v);
+                v[P_X0 + k[2] + 128] = 1, bad += trip(v);
+            }
         }
     CHK(!bad, "each value at each end, the rest at their defaults: %u values changed", (unsigned)bad);
     rand_sound(v, 1), bad = trip(v);
@@ -92,6 +115,24 @@ static void ends(void)
         bad += trip(v);
     }
     CHK(!bad, "20000 sounds at random stored and read: %u values changed", (unsigned)bad);
+}
+/* a value over 127's other, under a value that is not at 127: not kept (it does nothing there), read back 0 */
+static void over(void)
+{
+    const int8_t *k;
+    uint32_t n = 0, bad = 0;
+    for (k = ENGINES[E]->xpk; k[0] >= 0; k += 3)
+        if (LNP_XPK_ISOVER(k[2])) {
+            int16_t v[P_NALL], r[P_NALL];
+            up_crec_t c;
+            up_defs(E, v);
+            v[P_X0 + k[0]] = 126, v[P_X0 + k[2] + 128] = 5;
+            up_pack(&c, E, "TEST", v, 3);
+            up_cvalues(&c, r);
+            bad += r[P_X0 + k[0]] != 126 || r[P_X0 + k[2] + 128] != 0;
+            n++;
+        }
+    CHK(n == 1u && !bad, "%u value past its 127 in another: under 127 the other reads 0 (%u wrong)", (unsigned)n, (unsigned)bad);
 }
 static void layout(void)                                /* by the spec: value - min, LSB first, no gaps, over the 15 places */
 {
@@ -106,7 +147,7 @@ static void layout(void)                                /* by the spec: value - 
         up_pack(&c, E, "TEST", v, 1);
         for (k = ENGINES[E]->xpk; k[0] >= 0; k += 3)
             for (b = 0; b < (uint32_t)k[1]; b++, at++)
-                if (((uint32_t)(v[P_X0 + k[0]] - k[2]) >> b) & 1u)
+                if (((uint32_t)held(v, k) >> b) & 1u)
                     want[at >> 3] |= (uint8_t)(1u << (at & 7u));
         for (j = 0; j < 15u; j++)
             bad += (uint8_t)c.p[AT[j]] != want[j];
@@ -186,6 +227,7 @@ int main(void)
 {
     list();
     ends();
+    over();
     layout();
     from26();
     damaged();

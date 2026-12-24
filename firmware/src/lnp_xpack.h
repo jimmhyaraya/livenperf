@@ -13,14 +13,22 @@
  * Each value is kept as (value - min) in its bits; read back, it is clamped to its range (engine_t.xedit): a damaged
  * record gives values in range, never others. A value not listed is not stored: it reads at its default.
  *
+ * A line with LNP_XPK_OVER(y) for its min: a value that goes past its 127 in another, P_X<y> (which counts only over a
+ * 127): the bits hold the two as one number, value + what y adds; read back, the value is 127 at most and y the rest.
+ * y has no line of its own.
+ *
  * XPK(x, bits, min): P_X<x>; the lines of an engine in the order they are packed. To add a value: a line at the END (a
  * record stored before has 0 there: min, so make min what a sound of before has, or 0 mean it). */
 #define LNP_XPK_BITS 120
+#define LNP_XPK_OVER(y) (-128 + (y))    /* (a min under -100: no value has one) */
+#define LNP_XPK_ISOVER(min) ((min) < -100)
 
-/* J-PRO (engine 13, eng_polymod.c): 115 bits, 5 free. P_X2 .. 7 are 0 in a 2.6 record: 0 is "as before" in each */
+/* J-PRO (engine 13, eng_polymod.c): 117 bits; of the 3 free, 2 are kept for the RELEASE switch and the pulse that
+ * closes, lines at the END when they come. P_X2 .. 7 are 0 in a 2.6 record: 0 is "as before" in each */
 #define LNP_XPK_PRO(XPK) \
     XPK(0, 7, -64)  /* PW A */                  XPK(1, 2, 0)   /* the filter's KEYBOARD: OFF 1/2 1/1 */ \
-    XPK(8, 7, 0) XPK(9, 7, 0) XPK(10, 7, 0) XPK(11, 7, 0)   /* the filter envelope's A D S R */ \
+    XPK(8, 8, LNP_XPK_OVER(18))                 /* the filter envelope's ATTACK, with P_X18's steps past 127: 0..154 */ \
+    XPK(9, 7, 0) XPK(10, 7, 0) XPK(11, 7, 0)    /* .. its D S R */ \
     XPK(2, 7, 0)    /* NOISE */ \
     XPK(3, 7, 0)    /* waves: bit 0 A's other, 1..3 B's, 4 PW B with A, 5 6 the LFO not on A, B */ \
     XPK(4, 7, 0)    /* PW B (0, 64: the square) */ \
@@ -32,8 +40,7 @@
     XPK(14, 6, 0)   /* the LFO's shapes (0: the sound's LFO as before) */ \
     XPK(15, 7, 0)   /* WHEEL-MOD's SOURCE MIX, noise 0..100 */ \
     XPK(16, 4, 0)   /* WHEEL-MOD: 0 the wheel a vibrato (before); 8 + bit 0 FREQ, 1 PW, 2 FILTER */ \
-    XPK(17, 6, 0)   /* CUTOFF past 10 of the dial, steps 0..40 */ \
-    XPK(18, 5, 0)   /* the filter's ATTACK past 127, steps 0..27 */
+    XPK(17, 7, 0)   /* CUTOFF's steps past its value: 1..40 over a 127, 41..80 under a 0 (40 - them) */
 
 /* an engine's list as engine_t.xpk wants it: {x, bits, min} each, then -1 */
 #define LNP_XPK_ROW(x, bits, min) x, bits, min,
