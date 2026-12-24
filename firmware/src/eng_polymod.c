@@ -92,6 +92,7 @@ static inline uint32_t lnp_pro_fak(const int16_t *p, uint32_t ti)
 #define JE_OLD_LAW 1
 #define PRO_LAW P_X23                  /* (no value of the engine's here) */
 #endif
+#define JE_PRO_RENDER_AT LNP_HOT_RAM     /* (2.7: its voice's loop from RAM, core.h) */
 #include "../../shared/engines/je_pro.c"
 #ifdef PRO_TEST_OLD
 #undef JE_OLD_LAW

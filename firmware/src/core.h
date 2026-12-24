@@ -6,6 +6,13 @@
  * pattern and the pattern parameters of its track_t). The parts share one budget of
  * NVOICE sounding voices (voice.c). */
 #include <stdint.h>
+/* LIVEnPERF 2.7: a voice's loop run from RAM (app.ld .hot_text; tools/build.py passes LNP_HOT=1): called through a
+ * pointer only, and it calls nothing (the build stops otherwise). The tests and the emulator: where the compiler puts it */
+#if defined(LNP_HOT) && LNP_HOT
+#define LNP_HOT_RAM __attribute__((section(".hot_text"), noinline))
+#else
+#define LNP_HOT_RAM
+#endif
 #define NVOICE 8                 /* voices per part, and the budget shared by all parts */
 #define NPOLY 8
 #define NPART 3                  /* synth parts: tracks 1..3 */

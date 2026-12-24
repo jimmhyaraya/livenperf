@@ -212,10 +212,10 @@ SECTIONS
     _rt_load = LOADADDR(.ram_text);
     .c1_text : { _c1_start = .; KEEP(*(.c1_text*)) . = ALIGN(4); _c1_end = .; } > RAMTEXT AT > XIP
     _c1_load = LOADADDR(.c1_text);
-    /* LIVEnPERF 2.7: the inner loops of a block of audio, run from RAM: the flash's cache is not asked for them, so
-     * where the rest of the code falls in the flash no longer moves the load. Which: the "ram:" line of
-     * firmware/lnp_hot.txt; tools/build.py renames their sections .text.NAME to .hot_text.NAME before the link. main.c
-     * copies them at boot as it does the two above; they call into the flash and are called from it */
+    /* LIVEnPERF 2.7: the J-106's and the J-PRO's voice loops run from RAM: the flash's cache is not asked for them. They
+     * are marked LNP_HOT_RAM (core.h); main.c copies them at boot as it does the two above. This far from the flash no
+     * direct call reaches (hal/fm1_flash.h FL_FAR): they are called through the engine's pointer and call nothing, and
+     * tools/build.py stops the build otherwise (QA S27-14) */
     .hot_text : { . = ALIGN(4); _ht_start = .; *(.hot_text*) . = ALIGN(4); _ht_end = .; } > RAMTEXT AT > XIP
     _ht_load = LOADADDR(.hot_text);
     _rt_end = _ht_end;                  /* the guard's RAM code window covers the three (fm1_cpu1.h) */

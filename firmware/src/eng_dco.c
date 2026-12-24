@@ -124,7 +124,7 @@ static int32_t dco_fenv(track_t *t, voice_t *v, int32_t env)   /* (the VCF follo
     return v->s[7] >> 9;
 }
 
-static void dco_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+LNP_HOT_RAM static void dco_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
     dco_part_t *M = dco_of(t);
     const int16_t *p = t->p;

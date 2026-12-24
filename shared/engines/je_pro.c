@@ -312,7 +312,7 @@ static inline int32_t pro_saw(uint32_t ph, uint32_t inc)
     return ph + inc < inc + inc ? s - blep(ph, inc) : s;
 }
 /* oscillator A, band-limited, and plain (SYNC's step is measured on that): the saw at half scale, the pulse as high */
-static inline int32_t pro_osc(uint32_t pls, uint32_t ph, uint32_t inc, uint32_t w)
+static inline __attribute__((always_inline)) int32_t pro_osc(uint32_t pls, uint32_t ph, uint32_t inc, uint32_t w)
 {
     return pls ? (pro_saw(ph, inc) - pro_saw(ph + w, inc)) >> 1 : pro_saw(ph, inc) >> 1;
 }
@@ -638,7 +638,10 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     v->s[6] = bl < 2 && dc > -512 && dc < 512 ? 0 : dc;
 }
 
-static void pro_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+#ifndef JE_PRO_RENDER_AT            /* (a host that places the voice's loop: LIVEnPERF runs it from RAM; nothing: as it was) */
+#define JE_PRO_RENDER_AT
+#endif
+JE_PRO_RENDER_AT static void pro_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
 {
 #if JE_OLD_LAW
     if (!t->p[PRO_LAW]) {

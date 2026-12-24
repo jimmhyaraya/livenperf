@@ -46,6 +46,7 @@ LOADER_LOAD = 0x01C0A800
 LOADER_NAME = b"usb_hid_ota.bin"    # the file name the SPL looks for
 DOCKER_IMAGE = os.environ.get("JIELI_DOCKER_IMAGE", "debian:bookworm-slim")
 CFLAGS = ["-Os", "-ffunction-sections", "-fno-builtin", "-Wall", "-Wno-unused-function"]
+HOT_RAM = ("dco_render", "pro_render")       # LIVEnPERF 2.7: the functions run from RAM (core.h LNP_HOT_RAM, app.ld)
 LINE = re.compile(r"^\s*([0-9a-f]+):\s+((?:[0-9a-f]{2} )+)\s*\t(.*)$")
 
 # SDK files of AC79NN_SDK_V1.2.1_2023-12-13 (the tested version)
@@ -210,6 +211,7 @@ def build_app():
         if v in ("0", "1"):
             flags.append(f"-D{flag}={v}")
     flags.append(f'-DFELUCCA_ID="{PRODUCT}"')
+    flags.append("-DLNP_HOT=1")         # LIVEnPERF 2.7: the J-106's and J-PRO's voice loops in RAM (core.h LNP_HOT_RAM)
     flags.append("-DJE_TAB_RAM=1")      # LIVEnPERF 2.6: two tables of the engines rebuilt in RAM at boot (tab_ram.c)
     flags.append("-DUI_MS_TICKS=1")     # LIVEnPERF 1.4.2: the UI's timers in ms (lnp_ui.h), not frames
     if VERSION:
@@ -223,13 +225,6 @@ def build_app():
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
            ("cc", "-c", FW / "hal" / "fm1_cpu1.S", "-o", OUT / "fm1_cpu1.o"),
            ("cc", *flags, "-c", FW / "src" / "felucca.c", "-o", OUT / "felucca.o"))
-    # LIVEnPERF 2.7: the functions of firmware/lnp_hot.txt's "ram:" line go to .hot_text (app.ld: run from RAM). Their
-    # sections are renamed in the object, so no source says where it runs; a name the compiler inlined away is no section
-    # and nothing happens
-    hot_ram = [n for l in (FW / "lnp_hot.txt").read_text().splitlines() if l.startswith("ram:") for n in l[4:].split()]
-    if hot_ram:
-        tc("common/bin/objcopy", *[a for n in hot_ram for a in ("--rename-section", f".text.{n}=.hot_text.{n}")],
-           OUT / "felucca.o")
     elf = OUT / "felucca.elf"
     ld = FW / "app.ld"
     if APP_SLOT != 0x85FBC:          # another board's app slot (SMK-37 Pro): the same script, its XIP length
@@ -251,6 +246,19 @@ def build_app():
                                ("common/bin/objdump", "-d", elf),
                                ("common/bin/objdump", "-d", "-j", ".ram_text", elf))
     (OUT / "felucca.dis").write_text(dis)
+    # LIVEnPERF 2.7 (QA S27-14, S27-16): .hot_text is 4 MB and more from the flash, beyond a direct call (hal/fm1_flash.h
+    # FL_FAR). What is there is called through a pointer only (an engine's .render) and calls nothing: the build stops
+    # on a call in it, on a direct call to one of its functions, and on a function of HOT_RAM that is not there
+    hot = tc("common/bin/objdump", "-d", "-j", ".hot_text", elf)
+    hot_fn = set(re.findall(r"^[0-9a-f]+ .{7} \.hot_text\s+[0-9a-f]+ (\w+)$", syms, re.M))
+    bad = [ln.strip() for ln in hot.splitlines() if re.search(r"\bcall\b", ln)]
+    bad += [ln.strip() for ln in dis.splitlines() if re.search(r"\bcall\b", ln) and
+            any(re.search(r"\b" + n + r"\b", ln) for n in hot_fn)]
+    bad += [f"{n} is not in .hot_text" for n in HOT_RAM if n not in hot_fn]
+    bad += [f"{n} is in .hot_text and not in HOT_RAM" for n in sorted(hot_fn - set(HOT_RAM))]
+    if bad:
+        raise SystemExit(f".hot_text: {bad[:6]}")
+    print(f"  ok    .hot_text: {sorted(hot_fn)}, {len([ln for ln in hot.splitlines() if LINE.match(ln)])} insns, no calls")
 
     def symv(name):
         return int(re.search(r"^([0-9a-f]+) .*\s" + name + r"$", syms, re.M).group(1), 16)
