@@ -602,7 +602,7 @@ static void jr_turn(uint32_t j, int32_t s)
                                                          * wide value turns as the others do, faster when turned fast) */
             uint32_t q = jr_pn()->kparam ? jr_pn()->kparam(k->param) : P_COUNT;
             const param_desc_t *d = q < P_COUNT ? param_desc_of(t->eng_req % NENGINES, q) : 0;
-            jr_pn()->kturn(t, k->param, d && d->max - d->min >= 64 ? jr_kaccel(j, s, d->max - d->min) : s);
+            jr_pn()->kturn(t, k->param, d && d->max - d->min >= 48 ? jr_kaccel(j, s, d->max - d->min) : s);
         }
         return;
     }

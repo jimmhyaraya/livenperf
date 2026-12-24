@@ -220,7 +220,7 @@ static const engine_t ENG_POLYMOD = {
     .edit = {
         {"WAVA", F_ENUM, 0, 3, 0, N_PM_WA, 0},
         {"WAVB", F_ENUM, 0, 3, 0, N_PM_WB, 0},
-        {"TUNB", F_INT, 0, 36, 7, 0, "st"},
+        {"TUNB", F_INT, 0, 60, 7, 0, "st"},
         {"MIXB", F_PCT, 0, 127, 60, 0, 0},
         {"PMOD", F_PCT, 0, 127, 0, 0, 0},
         {"ROUT", F_ENUM, 0, 5, 0, N_PM_RT, 0},

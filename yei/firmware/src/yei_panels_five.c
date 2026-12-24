@@ -280,6 +280,8 @@ static int32_t yf_inv(const int8_t *tab, int32_t x)   /* the knob position (tent
     int32_t i;
     for (i = 0; i < 100 && tab[i] < x; i++)
         ;
+    if (x >= 127)
+        return 100;                                     /* (JJ) the knob's top reads 10.0, also where the table ends before it */
     return i && x - tab[i - 1] < tab[i] - x ? i - 1 : i;
 }
 /* the two FREQUENCY knobs: semitones 0 .. 60 from the bottom of the original's (12: the key as played); the knob is not
@@ -361,14 +363,22 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
             a = clamp(a + s, 0, YF_FMAX);
         else
             b = clamp(b + s, 0, YF_FMAX);
-        base = low ? a : a < b ? a : b;                 /* TRANS: the lower of the two; the other above it */
-        base = clamp(base, clamp((a > b ? a : b) - (low ? 48 : 36), 0, 36), 36);
-        if (a - base / 12 * 12 <= 48 && (low || b - base / 12 * 12 <= 36))
-            base = base / 12 * 12;                      /* (QA Y70-05) TRANS by octaves where both fit: MIDI IN, which has no TRANS, in tune */
+        base = low ? a : a < b ? a : b;                 /* TRANS: the lower of the two, by octaves (QA Y70-05: MIDI IN, which has no
+                                                         * TRANS, in tune); the other above it, up to the knob's whole way (QA
+                                                         * Y70-16, JJ: B at its top no longer drags A up) */
+        base = clamp(base, 0, 36) / 12 * 12;
+        if (t->p[PM_LAW] == 3 && t->p[PM_TRK] != 1 && base - 12 != t->p[P_TRANS]) {   /* (QA Y70-34) the filter follows the key, not
+                                                         * these two knobs: what TRANS moves it, CUTOFF takes back (14 steps an octave) */
+            int32_t n = t->p[PRO_CUTP], c = t->p[P_E6] + (t->p[P_E6] == 127 && n >= 1 && n <= 40 ? n : 0);
+            c = clamp(c - (base - 12 - t->p[P_TRANS]) * 7 / 6, 0, 167);
+            if (c > 127 || n != 127)
+                yei_put(t, PRO_CUTP, c > 127 ? c - 127 : 0);
+            yei_put(t, P_E6, c > 127 ? 127 : c);
+        }
         yei_put(t, P_TRANS, base - 12);
-        yei_put(t, PRO_FRQA, (t->p[PRO_FRQA] & 64) | clamp(a - base, 0, 48));
+        yei_put(t, PRO_FRQA, (t->p[PRO_FRQA] & 64) | clamp(a - base, 0, YF_FMAX));
         if (!low)
-            yei_put(t, P_E2, clamp(b - base, 0, 36));
+            yei_put(t, P_E2, clamp(b - base, 0, YF_FMAX));
         return;
     case YF_KMIX:
         yei_put(t, PRO_WMIX, clamp((t->p[PRO_WMIX] > 100 ? 0 : t->p[PRO_WMIX]) + s, 0, 100));

@@ -1,6 +1,7 @@
 # Changelog
 
-## Next (in development)
+## Next - J-PRO: the two FREQUENCY knobs no longer move each other (each goes its whole way over the other; B up to 60 semitones over the transposition), nor the CUTOFF of a sound whose filter follows the keyboard; B FREQUENCY is accelerated like A; F-ATTACK's top reads 10.0. (JJ: every knob is swept end to end before a build; QA Y70-16, 32, 33, 34.)
+(in development)
 - J-PRO, the original's programs: LO FREQ's rate follows the knob as a pitch (0.5 Hz at 0, twice every two marks); oscillator B moves A's pulse width and the filter less; DECAY and RELEASE past 7.5 are shorter; Muted Clav has a DECAY (its sheet's drawing has none).
 - J-PRO: the MIX and B PULSE W knobs turn as fast as the others; PULSE W's ends read 0.0 and 10.0.
 - J-PRO engine: two or three of B's waves with POLY-MOD at its most no longer overflow.
