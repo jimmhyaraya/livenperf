@@ -3,7 +3,7 @@
 // (2.7) J-PRO's panel: the original's switches read and set in the sound's values, as the unit does it (shared/engines/je_pro_sw.h
 // and eng_polymod.c polymod_swv, whose logic this is), and its cells in the unit's order and words (je_pro_panel.h).
 // p: the sound's 96 values. A sound of before shows what it has in these words; the first switch set makes it the original's kind.
-const WAVA = 64, WAVB = 65, TUNB = 66, MIXB = 67, PMOD = 68, ROUT = 69, CUT = 70, RES = 71, LWAVE = 10, LD_PIT = 13, LD_FLT = 14, LD_SHP = 15;
+const ED_FLT = 5, WAVA = 64, WAVB = 65, TUNB = 66, MIXB = 67, PMOD = 68, ROUT = 69, CUT = 70, RES = 71, LWAVE = 10, LD_PIT = 13, LD_FLT = 14, LD_SHP = 15;
 const PW = 72, TRK = 73, NOISE = 74, WMORE = 75, PWB = 76, DST = 77, PMB = 78, FINEB = 79, ACUT = 84, FRQA = 85, LFS = 86, WMIX = 87, WM = 88, CUTP = 89, FATK = 80, FATP = 90;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), low = (p) => (p[WAVB] & 3) === 3;
 
@@ -53,14 +53,38 @@ const G = {
 // CUTOFF's steps past its value: 1 .. 40 over a 127, 41 .. 80 under a 0 (40 - them); anywhere else they do not count
 const cutn = (p) => { const n = p[CUTP]; return p[CUT] === 127 && n >= 1 && n <= 40 ? n : p[CUT] === 0 && n >= 41 && n <= 80 ? 40 - n : 0; };
 // a dial over more than one value, or over one kept another way: {min (0), max, get, set, text}
-const ten = (v) => (v * 10 / 127).toFixed(1);
+// (what they say is what the unit's panel says: 0.0 .. 10 of the whole turn, lnp_ui.c lnp_panel_val; the values themselves stay inside)
+const tenths = (a) => (a === 100 ? "10" : a === -100 ? "-10" : (a < 0 ? "-" : "") + Math.trunc(Math.abs(a) / 10) + "." + Math.abs(a) % 10);
+const ten = (min, max) => (v) => tenths(Math.trunc((v - min) * 100 / (max - min)));
+// a value's knob on that panel: counts and semitones as they are; the rest 0.0 .. 10, a signed one -10 .. 10
+export function panelText(q, v) {
+  if (q.max - q.min <= 64 && [0, 7].includes(q.fmt)) return v + (q.unit ? " " + q.unit.toUpperCase() : "");
+  return tenths(q.min < 0 ? Math.trunc(v * 100 / (v < 0 ? -q.min : q.max)) : Math.trunc((v * 100 + (q.max >> 1)) / q.max));
+}
+// the values with a knob on the panel that this editor has in its common groups, by the panel's names
+export const ONPANEL = { 9: "RATE", 38: "GLIDE", 81: "DECAY", 82: "SUSTAIN", 83: "RELEASE" };
+// any other value, on the unit's common pages (params.c param_format): ms and s, Hz, %, dB. null: as the editor shows every engine's
+const fix = (n, d) => (n / 10 ** d).toFixed(d).replace(/^(-?)0\./, "$1."), expo = (a, b, v) => a * b ** (v / 127);
+export function unitText(q, v) {
+  if (q.names && q.names.length) return null;
+  const pct = (a) => (a > 0 ? "+" : "") + a + " %";
+  switch (q.fmt) {
+    case 1: return (q.max > 0 ? Math.trunc((v * 100 + (q.max >> 1)) / q.max) : v) + " %";
+    case 2: return pct(Math.trunc((q.min ? v : v - 64) * 100 / 64));
+    case 3: { const t = Math.round(expo(1, 10000, v) * 10); return t < 100 ? fix(t, 1) + " ms" : t < 10000 ? Math.trunc((t + 5) / 10) + " ms" : t < 100000 ? fix(Math.trunc(t / 100), 2) + " s" : fix(Math.trunc(t / 1000), 1) + " s"; }
+    case 4: { const h = Math.round(expo(0.05, 800, v) * 1000); return (h < 1000 ? fix(h, 3) : h < 9995 ? fix(Math.trunc((h + 5) / 10), 2) : fix(Math.trunc((h + 50) / 100), 1)) + " Hz"; }
+    case 6: { const x = (v - 112) * 5; return v <= 0 ? "OFF" : (x > -100 ? fix(x, 1) : String(Math.trunc((x - 5) / 10))) + " dB"; }
+    case 15: return !v ? "OPEN" : v < 0 ? "LP" + Math.trunc((-v * 100 + 32) / 64) + " %" : "HP" + Math.trunc((v * 100 + 31) / 63) + " %";
+    default: return null;
+  }
+}
 const D = {
-  cut: { min: -40, max: 167, get: (p) => clamp(p[CUT], 0, 127) + cutn(p), set: (p, v) => { p[CUT] = clamp(v, 0, 127); p[CUTP] = v > 127 ? v - 127 : v < 0 ? 40 - v : 0; } },
-  fatk: { max: 154, get: (p) => p[FATK] + (p[FATK] === 127 ? clamp(p[FATP], 0, 27) : 0), set: (p, v) => { p[FATK] = Math.min(v, 127); p[FATP] = Math.max(v - 127, 0); } },
+  cut: { min: -40, max: 167, get: (p) => clamp(p[CUT], 0, 127) + cutn(p), set: (p, v) => { p[CUT] = clamp(v, 0, 127); p[CUTP] = v > 127 ? v - 127 : v < 0 ? 40 - v : 0; }, text: ten(-40, 167) },
+  fatk: { max: 154, get: (p) => p[FATK] + (p[FATK] === 127 ? clamp(p[FATP], 0, 27) : 0), set: (p, v) => { p[FATK] = Math.min(v, 127); p[FATP] = Math.max(v - 127, 0); }, text: ten(0, 154) },
   frqa: { max: 48, get: (p) => clamp(p[FRQA] & 63, 0, 48), set: (p, v) => { p[FRQA] = (p[FRQA] & 64) | v; }, text: (v) => v + " ST" },
-  pwa: { max: 127, get: (p) => clamp(p[PW] + 64, 0, 127), set: (p, v) => { p[PW] = v - 64; }, text: ten, def: 64 },
-  pwb: { max: 127, get: (p) => (p[PWB] ? clamp(p[PWB], 1, 127) : 64), set: (p, v) => { p[PWB] = Math.max(v, 1); }, text: ten, def: 64 },
-  mixa: { max: 127, get: (p) => 127 - clamp(p[ACUT], 0, 127), set: (p, v) => { p[ACUT] = 127 - v; }, def: 127 },
+  pwa: { max: 127, get: (p) => clamp(p[PW] + 64, 0, 127), set: (p, v) => { p[PW] = v - 64; }, text: ten(0, 127), def: 64 },
+  pwb: { max: 127, get: (p) => (p[PWB] ? clamp(p[PWB], 1, 127) : 64), set: (p, v) => { p[PWB] = Math.max(v, 1); }, text: ten(0, 127), def: 64 },
+  mixa: { max: 127, get: (p) => 127 - clamp(p[ACUT], 0, 127), set: (p, v) => { p[ACUT] = 127 - v; }, text: ten(0, 127), def: 127 },
 };
 export const SW = G, DIAL = D;
 // the cells, rows of four: [key, label, help]: a group's or a dial's key, or a value's id; null: an empty place. wheel: the unit has one (SMK-37)
@@ -69,7 +93,7 @@ export const ROWS = {
     ["B", [TUNB, "FREQ B"], ["wb", "WAVE B"], ["pwb", "WIDTH B"], [FINEB, "FINE B"]],
     ["MIX", ["mode", "OSC B MODE"], ["mixa", "OSC A"], [MIXB, "OSC B"], [NOISE, "NOISE"]]],
   flt: [["P-M", [PMOD, "FILT ENV"], [PMB, "OSC B"], ["dst", "DEST"], ["shape", "LFO SHAPE"]],
-    ["FLT", ["cut", "CUTOFF"], [RES, "RESONANCE"], ["kbd", "KEYBOARD"], null]],
+    ["FLT", ["cut", "CUTOFF"], [RES, "RESONANCE"], [ED_FLT, "ENV AMOUNT"], ["kbd", "KEYBOARD"]]],
   wheel: [[WMIX, "SOURCE MIX"], ["wmF", "WHEEL FREQ"], ["wmR", "WHEEL DEST"]],
 };
 // LFO > WAVE's one wave and the switches are one thing here: the wave as a word when the switches say none or several, and one chosen as the common value

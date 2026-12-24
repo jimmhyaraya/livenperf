@@ -52,7 +52,7 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.40.2";
+export const EDITOR_VERSION = "0.40.3";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -1930,9 +1930,9 @@ function soundEditor(s) {
   const jpSet = (f) => { const p = d.p.slice(); f(p); let n = 0; p.forEach((v, i) => { if (v !== d.p[i]) { d.p[i] = v; live(i, v); n++; } }); if (n) redrawViz(sed); return n; };
   const jpCell = ([key, label]) => {
     const tip = (el, k) => el.classList.remove("vc-txt") || hp(el, "sed.jp." + k, { corner: true });
-    if (typeof key === "number") { const q = sed.desc[key]; return q && q.max > q.min ? tip(VZ.knob({ ...q, label, short: label, orig: sed.snap && sed.snap.p ? sed.snap.p[key] : undefined }, d.p[key], (x) => { d.p[key] = x; live(key, x); redrawViz(sed); }), key) : h("span", { class: "vcnone", "aria-hidden": "true" }); }
+    if (typeof key === "number") { const q = sed.desc[key]; return q && q.max > q.min ? tip(VZ.knob({ ...q, text: (x) => JP.panelText(q, x), label, short: label, orig: sed.snap && sed.snap.p ? sed.snap.p[key] : undefined }, d.p[key], (x) => { d.p[key] = x; live(key, x); redrawViz(sed); }), key) : h("span", { class: "vcnone", "aria-hidden": "true" }); }
     const dl = JP.DIAL[key], sw = JP.SW[key];
-    if (dl) return tip(VZ.knob({ min: dl.min || 0, max: dl.max, mid: dl.min, names: [], label, short: label, def: dl.def, text: dl.text || String, orig: sed.snap && sed.snap.p ? dl.get(sed.snap.p) : undefined }, dl.get(d.p), (x) => jpSet((p) => dl.set(p, x))), key);
+    if (dl) return tip(VZ.knob({ min: dl.min || 0, max: dl.max, mid: dl.min, names: [], label, short: label, def: dl.def, text: dl.text, orig: sed.snap && sed.snap.p ? dl.get(sed.snap.p) : undefined }, dl.get(d.p), (x) => jpSet((p) => dl.set(p, x))), key);
     const m = sw.get(d.p), old = sw.old && sw.old(d.p);
     return tip(h("div", { class: "vc jpsw", role: "group", "aria-label": label, "data-jp": key }, h("span", { class: "vclab" }, label + (old ? " " + old : "")), h("span", { class: "opbs", style: `grid-template-columns:repeat(${sw.n.length},1fr)` }, sw.n.map((n, i) => {
       const on = !!(m >> i & 1), w = sw.n.length === 1 ? (old || (on ? "ON" : "OFF")) : n;
@@ -1942,6 +1942,7 @@ function soundEditor(s) {
   const ctl = (id, scc) => {
     if (id && id.jp !== undefined) return id.jp ? jpCell(id.jp) : h("span", { class: "vcnone", "aria-hidden": "true" });
     if (id === P_FTYPE && d.kind === 1 && d.engine !== 0) return null;   // (QW-27-06: the filter's TYPE is ANALOG's; no other engine reads it)
+    if (jp && id === 5) return null;                       // (ENV AMOUNT: with the filter's, as on the unit's panel)
     if (jp && id === 10) {                                 // (WAVE: the common one or, set by SHAPE, the switches': one cell says which)
       const w = JP.lfoWord(d.p), q = sed.desc[id], cur = w ? w.wave ?? -1 : d.p[id];
       return [cellHelp(selCell(fullLabel(q.label, scc, lang), [...(cur === -1 ? [[-1, w.word]] : []), ...q.names.map((n, i) => [q.min + i, n])], cur, (x) => { if (x >= 0 && jpSet((p) => JP.setWave(p, x))) render(); }), id)];
@@ -1965,6 +1966,10 @@ function soundEditor(s) {
     const v = d.p[id], full = id >= 54 && id <= 56 && q.label.trim().toUpperCase() === "INS" ? "INS " + "ABC"[id - 54] : fullLabel(q.label, scc, lang), tip = (el) => { el.title = q.label.trim(); return cellHelp(el, id); };   // (2.0: plain words; the "?" in its corner says what it does: help.sed.*)
     if (q.fmt === 8 && q.names.length) return tip(selCell(full, q.names.map((n, i) => [q.min + i, n]), v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));
     const text = eName === "J-DX7" && id === st.info.pe0 + 7 && GR ? (x) => GR.voiceName(x, gdata()) : undefined;   // (its voice by its name)
+    if (jp) {                                              // (what the unit says: its panel's 0.0 .. 10, or its common pages' ms, Hz, %. Not the INSERT's three, which its TYPE names, nor the times in notes of ENV SYNC)
+      const on = JP.ONPANEL[id], say = on ? (x) => JP.panelText(q, x) : (id >= 54 && id <= 56) || (d.p[59] && [1, 2, 4].includes(id)) || JP.unitText(q, v) === null ? undefined : (x) => JP.unitText(q, x);
+      const el = tip(VZ.knob({ ...q, text: say, label: on || full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); })); el.classList.remove("vc-txt"); return el;
+    }
     return tip(VZ.knob({ ...q, text, label: full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));   // (0.19: knobs, the pictures follow them)
   };
   // (0.21.4, Jim: "where do I set how high or low it plays") TRANSPOSE / OCTAVE at the top of every engine's sound:
