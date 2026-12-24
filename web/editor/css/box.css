@@ -59,7 +59,7 @@ body.ye .mfiles #bRead, body.ye .mfiles #bSave, body.ye .mfiles label { display:
   .syrail button { flex: none; min-height: 40px; padding: 0 12px; font-size: 15px; border-radius: 20px; }
   .syn .psec, .syn .sgrp, .syn .sedgrid > fieldset { scroll-margin-top: calc(var(--toph, 48px) + 58px); }
 }
-@media (max-width: 860px) and (min-height: 481px) {
+@media (max-width: 699px) and (min-height: 481px) and (orientation: portrait) {
   /* the panel, a section under another, its knobs for a finger */
   .yesed .panel { padding: 0 8px; margin: 0 -6px 12px; } .yesed .panel .pface { padding: 8px; }
   .yesed .plines { flex-direction: row; flex-wrap: wrap; } .yesed .plines .pline { display: contents; } .yesed .plines .psec { flex: 1 1 auto !important; max-width: 100%; min-width: 84px; }
@@ -114,7 +114,7 @@ body.box.ye .yecard .hlpc, body.box.ye .yecard .slab .hlp, body.box.ye .yecard .
   .synhead .sysave { flex: none; height: 56px; min-width: 72px; padding: 0 12px; margin: 0; }
   .sydots { font: 20px/1 system-ui, sans-serif !important; letter-spacing: 1px; } .sydots[aria-expanded="true"] { background: var(--amber); color: #1a1206; }
 }
-@media (max-width: 860px) and (min-height: 481px) {
+@media (max-width: 699px) and (min-height: 481px) and (orientation: portrait) {
   .syrail { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; position: sticky; top: var(--toph, 48px); z-index: 4; margin: 0 -12px 6px; padding: 4px 12px; min-height: 52px; background: #0e0c0a; } .syrail::-webkit-scrollbar { display: none; }
   .syrail button { min-height: 44px; } .syrail button.on { background: var(--amber); color: #1a1206; border-color: var(--amber); } .syrail .sydots { position: sticky; left: 0; z-index: 1; min-width: 52px; background: #1d1812; box-shadow: 8px 0 10px #0e0c0a; } .syrail .sydots[aria-expanded="true"] { background: var(--amber); }
 }
@@ -122,15 +122,19 @@ body.box.ye .yecard .hlpc, body.box.ye .yecard .slab .hlp, body.box.ye .yecard .
 .synhead.tight .sytools { display: none; position: absolute; z-index: 25; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 14px; background: #1b1713; border: 1px solid #4a3a26; border-radius: 12px; box-shadow: 0 10px 30px #000c; } .synhead.tight .sytools.open { display: flex; }
 .synhead.tight .sytools button, .synhead.tight .sytools select, .synhead.tight .sytools .chip { min-height: 44px; font-size: 16px; } .synhead.tight .sytools button { padding: 0 14px; } .synhead.tight .sytools :is(.pview, .abctl) { margin: 0; gap: 6px; } .synhead.tight .sytools .chip { height: auto; display: inline-flex; align-items: center; } .synhead.tight .sytools .chip.trans button { min-width: 44px; padding: 0; border: 0; font-size: 20px; } .synhead.tight .sytools .abn { min-width: 0; }
 .synhead.tight { flex-wrap: nowrap !important; } .synhead.tight .syname { flex: 1 1 auto !important; } .synhead.tight .sydots { display: block; min-width: 48px; min-height: 44px; }
-@media (max-width: 860px) and (min-height: 481px) { .synhead.tight .sydots { display: none; } .synhead.tight .sytools { top: calc(100% + 58px); } }
+@media (max-width: 699px) and (min-height: 481px) and (orientation: portrait) { .synhead.tight .sydots { display: none; } .synhead.tight .sytools { top: calc(100% + 58px); } }
 .sywh { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .synhead .syname { min-width: 200px; }
 /* the VIBE's window: small, and what it is connected to needs no saying */
 body.box.on-vibe[data-tab="synth"] .top { display: none; } body.box.on-vibe[data-tab="synth"] { --toph: 0px !important; }
+/* the panel whole, to the window's size */
+body.box .yesed .sypg .panel.scaled { container-type: normal; margin: 0 0 12px; padding: 0 14px; box-sizing: border-box; } .sypg .scaled .pline { flex-wrap: nowrap; } .sypg .scaled .pface { padding: 8px 6px; gap: 6px; } .sypg .scaled .pline { gap: 6px; } .sypg .scaled .psec { padding: 0 3px 5px; }
+.sypg .scaled :is(.pcell .vclab, .pcap, .psw span) { font-size: calc(10.2px * var(--lz, 1)); letter-spacing: 0; line-height: 1.1; } .sypg .scaled .pcell .vcval { font-size: calc(12.2px * var(--lz, 1)); } .sypg .scaled .psec h4, .sypg .scaled .prcap { font-size: calc(10.5px * var(--lz, 1)); letter-spacing: .04em; }
+.sypg .scaled .pcell { width: max-content !important; max-width: calc(62px * var(--lz, 1)); min-width: 52px; flex: 0 0 auto !important; padding: 2px; } .sypg .scaled .pcell.pfad { min-width: 42px; } .sypg .scaled .pcell .vclab { height: auto; min-height: calc(12px * var(--lz, 1)); white-space: normal; overflow-wrap: normal; word-break: normal; padding: 0; } .sypg .scaled .prow { align-items: flex-end; } .sypg .scaled .pgrp { align-self: center; } .sypg .scaled .pcell > * { margin-left: auto; margin-right: auto; } .sypg .scaled .psw { min-width: 26px; padding: 0 1px; } .sypg .scaled .psws { gap: 3px; } .sypg .scaled .pgap { width: 52px; flex: 0 0 52px; }
 /* upright: a section a screen */
-@media (max-width: 860px) and (min-height: 481px) and (orientation: portrait) {
+@media (max-width: 699px) and (min-height: 481px) and (orientation: portrait) {
   .sypg { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; align-items: flex-start; } .sypg::-webkit-scrollbar { display: none; }
   body.box .yesed .sypg :is(.panel, .pface, .plines, .pline, .sedstrip, .sedgrid) { display: contents !important; }
-  body.box .yesed .sypg :is(.psec, .sgrp, .sedgrid > fieldset) { box-sizing: border-box; flex: 0 0 100% !important; width: 100%; max-width: 100%; min-width: 0; margin: 0; min-height: var(--sec, 0); scroll-snap-align: center; scroll-snap-stop: always; }
+  body.box .yesed .sypg :is(.psec, .sgrp, .sedgrid > fieldset) { box-sizing: border-box; flex: 0 0 100% !important; width: 100%; max-width: 100%; min-width: 0; margin: 0; min-height: var(--sec, 0); scroll-snap-align: start; scroll-snap-stop: always; } body.box .yesed .sypg .psec.part { flex: 0 0 var(--part) !important; width: var(--part); } body.box .yesed .sypg .psec.next { scroll-snap-align: none; }
   body.box .yesed .sypg .psec { display: flex; flex-direction: column; color: var(--ink); background: linear-gradient(90deg, var(--side), var(--side2) 4px, var(--side) 8px, transparent 9px, transparent calc(100% - 9px), var(--side) calc(100% - 8px), var(--side2) calc(100% - 4px), var(--side)), linear-gradient(var(--face), var(--face2)); border-radius: 6px; padding: 0 8px; } body.box .yesed .sypg .p-j-mini .vc.pcell { width: 76px; flex-basis: 76px; } body.box .yesed .sypg .psec h4 { margin: 8px 0 0; border-radius: 4px; }
   body.box .yesed .sypg .prows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; } body.box .yesed .sypg .prcap { display: none; } .sypg .prow { row-gap: 12px; }
   body.box .yesed .sypg .sgrp { background: #14110d; border: 1px solid #2a2218; border-radius: 6px; padding: 10px; } body.box .yesed .sypg .sgrp .scells { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -142,9 +146,12 @@ body.box.on-vibe[data-tab="synth"] .top { display: none; } body.box.on-vibe[data
   body.box[data-tab="synth"] #tabs, body.box.ye[data-tab="ye"] #tabs, body.box .yesed .playbox, body.box .yesyn { display: none; } body.box[data-tab="synth"] main, body.box.ye[data-tab="ye"] main { padding: 4px max(8px, env(safe-area-inset-right, 0px)) 4px max(8px, env(safe-area-inset-left, 0px)) !important; }
   .synhead { margin: 0 0 4px; } .synhead .syname .stp, .synhead .sysave { height: 44px; } .synm { display: flex; align-items: center; gap: 12px; } .synhead input.sedname { font-size: 22px; width: 8.5em; flex: none; } .sywh { white-space: nowrap; }
   .syrows { display: flex; gap: 4px; } .syrows button { min-width: 44px; min-height: 44px; font-size: 17px; } .syrows button.on { background: var(--amber); color: #1a1206; }
-  .sypg { overflow: hidden; } .box .yesed .sedstrip .sgrp { max-width: 100%; } .box .yesed .sedstrip .vclab { font-size: 14px; } .box .yesed .sedstrip .scells { flex-wrap: wrap; } .box .yesed .sedstrip .scells > :is(.vc, label.f) { min-height: 72px; width: 77px; } body.box .yesed .sypg .panel { container-type: normal; margin: 0; padding: 0 14px; box-sizing: border-box; } body.box .yesed .sypg .offpg { display: none !important; } body.box .yesed .sypg .plines .pline { flex-wrap: nowrap; }
+  .sypg { overflow: hidden; } .box .yesed .sypg :is(.panel.scaled, .sedstrip, .sedgrid) { margin-bottom: 0; } .box .yesed .sypg .sgrp { margin-bottom: 0; } .box .yesed .sedstrip .scells > :is(.vc, label.f) { min-height: 72px; } body.box .yesed .sypg .offpg { display: none !important; }
 }
 @media (hover: none) { .syrail button:not(.on):hover, .syrows button:not(.on):hover, .box .yesyn button:not(.on):hover { border-color: #3a3027; } }
 @media (max-height: 480px) and (max-width: 800px) and (orientation: landscape) { .synm { display: block; } .synhead input.sedname { font-size: 20px; width: 100%; } .sywh { min-height: 0; padding: 0; } }
 .yehint button { display: block; margin: 12px 0 0; min-height: 44px; }
 .box .yesed .sedstrip .sgrp { max-width: 100%; } .box .yesed .sedstrip .scells { flex-wrap: wrap; }
+@media (min-width: 700px), (max-height: 480px) { .box .yesed .sedstrip .scells > :is(.vc, label.f) { width: 88px; } .box .yesed .sedstrip :is(.vclab, label.f > span) { font-size: 15px; overflow-wrap: normal; word-break: normal; } }
+.sypg .scaled.p-j-pro .pface { grid-template-columns: repeat(24, auto); }
+.sypg .scaled.bare .pdup { display: none; } .sypg .scaled.bare .prow + .prow { margin-top: 4px; } .sypg .scaled.p-j-pro[data-part="top"] .pface { grid-template: "pm a flt" "pm b flt" / auto auto auto; } .sypg .scaled.p-j-pro[data-part="low"] .pface { display: flex; } .sypg .scaled.p-j-pro[data-part="low"] .psec { flex: 1 1 auto; } .sypg .scaled[data-part] .prow { flex-wrap: nowrap; } .sypg .scaled[data-part] .prow:has(> .prcap) { flex-wrap: wrap; }

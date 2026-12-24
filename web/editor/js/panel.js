@@ -110,7 +110,7 @@ export function draw(e, c) {
     return x.hi ? c.turn(x.label, x.words, x.hi.indexOf(hi), (k) => { const w = c.get(id) - q.min; c.put(id, q.min + x.hi[k] * x.of + (w % x.of), true); }) : c.turn(x.label, x.words, lo, (k) => { const w = c.get(id) - q.min; c.put(id, q.min + w - (w % x.of) + k, true); });
   };
   const sec = (s) => h("section", { class: "psec", style: s.area ? `grid-area:${s.area}` : `flex:${s.w} 1 auto`, "aria-label": s.title }, h("h4", {}, s.title), h("div", { class: "prows" },
-    s.rows.map((r) => h("div", { class: "prow" }, r.cap ? h("span", { class: "prcap" }, r.cap) : null, r.cells.map((x) => cell(s.title, x))))));
+    s.rows.map((r) => h("div", { class: "prow" }, r.cap ? h("span", { class: "prcap" + (/^\u00a0$|^OSCILLATOR/.test(r.cap) ? " pdup" : "") }, r.cap) : null, r.cells.map((x) => cell(s.title, x))))));
   const body = P.rows ? P.rows.map((r) => h("div", { class: "pline" }, r.map(sec))) : P.filter((s) => !s.wheel || c.wheel).map(sec);
   return h("div", { class: `panel p-${e.toLowerCase()}` + (c.wheel ? "" : " nowheel") }, h("div", { class: "pface" + (P.rows ? " plines" : "") }, body));
 }

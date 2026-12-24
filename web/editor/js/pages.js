@@ -2,15 +2,16 @@
 // Copyright (C) 2026 ARAMAR SpA
 // On board, how a preset's panel fits the window, the SYNTH page's (js/synth.js) and the Yei Edition's (js/yepage.js):
 //   a phone upright: a section a screen, in the instrument's order, from one to the next sideways or by the chips; up and down only turns the
-//     control under the finger. What is taller than the room left by the keys goes on in one more screen;
+//     control under the finger. Small neighbours share a screen; what is taller than the room left by the keys goes on in one more screen;
 //   a phone on its side: two rows of the panel at a time, whole, as large as fits;
+//   a tablet, or a window its panel does not fit side by side: the panel whole, to the window's width;
 //   anything larger: the panel as it is.
 // And the one row over it: previous, name, next, Save; the rest in "···" where there is no room.
 const mq = (q) => (globalThis.matchMedia ? matchMedia(q) : { matches: false, addEventListener() {} });
-const up = mq("(max-width: 860px) and (min-height: 481px) and (orientation: portrait)"), side = mq("(max-height: 480px) and (orientation: landscape)");
+const up = mq("(max-width: 699px) and (min-height: 481px) and (orientation: portrait)"), side = mq("(max-height: 480px) and (orientation: landscape)");
 export const shape = () => (side.matches ? "side" : up.matches ? "up" : "wide");
 const GAP = 8, FOLD = "lnp-keys-fold";
-const folded = () => { const v = localStorage.getItem(FOLD); return v ? v === "1" : innerHeight <= 620; };
+const folded = () => { const v = localStorage.getItem(FOLD); return v ? v === "1" : innerHeight <= 700; };
 
 // c: {h, T, render}
 export function boardPages(c) {
@@ -55,41 +56,64 @@ export function boardPages(c) {
     for (const r of box.querySelectorAll(":scope > .prow")) if (!r.querySelector(".pcell, .psw")) r.remove();
   }
 
-  const LIST = ".psec, .sedgrid > fieldset, .sgrp", word = (e) => e.getAttribute("aria-label") || (() => { const t = e.querySelector(".grt, legend, .slab"); return t ? (t.firstChild.nodeType === 3 ? t.firstChild.textContent : t.textContent).trim() : ""; })();
+  // (.bare: the caps over a row that say nothing its labels do not)
+  const LIST = ".psec, .sedgrid > fieldset, .sgrp", word = (e) => e.getAttribute("aria-label") || (() => { const t = e.querySelector(".grt, legend, .slab"); return t ? (t.firstChild.nodeType === 3 ? t.firstChild.textContent : t.textContent).trim().toUpperCase() : ""; })();
   const bottom = () => { const l = [document.getElementById("tabs"), now && now.querySelector(".playbox")].filter((e) => e && getComputedStyle(e).position === "fixed"); return l.reduce((s, e) => s + e.offsetHeight, 0); };
   function rail(ed) {
-    const nav = ed.querySelector(".syrail"), pg = ed.querySelector(".sypg"), secs = [...pg.querySelectorAll(LIST)].filter((e) => word(e)), slide = shape() === "up", still = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
-    const lit = (i) => { const l = [...nav.querySelectorAll("[data-i]")]; l.forEach((b, k) => { b.classList.toggle("on", k === i); if (k === i) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); }); const b = l[i]; if (b) nav.scrollLeft = b.offsetLeft - nav.clientWidth / 2 + b.offsetWidth / 2; };
-    nav.replaceChildren(dots(), ...secs.map((e, i) => h("button", { type: "button", "data-i": String(i), onclick: () => { if (slide) pg.scrollTo({ left: i * (pg.clientWidth + GAP), behavior: still }); else e.scrollIntoView({ block: "start", behavior: still }); } }, word(e))));
-    if (!slide) { pg.onscroll = null; return; }
-    at = Math.min(at, secs.length - 1); pg.scrollLeft = at * (pg.clientWidth + GAP); lit(at);
+    const nav = ed.querySelector(".syrail"), pg = ed.querySelector(".sypg"), secs = [...pg.querySelectorAll(LIST)].filter((e) => word(e)), still = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+    const heads = secs.filter((e) => !e.classList.contains("next")), of = secs.map((e) => { let k = secs.indexOf(e); while (secs[k].classList.contains("next")) k--; return heads.indexOf(secs[k]); }), left = (i) => heads[i].getBoundingClientRect().left - pg.getBoundingClientRect().left + pg.scrollLeft;
+    const lit = (i) => { const l = [...nav.querySelectorAll("[data-i]")]; l.forEach((b, k) => { b.classList.toggle("on", of[k] === i); if (of[k] === i) b.setAttribute("aria-current", "true"); else b.removeAttribute("aria-current"); }); const b = l[of.indexOf(i)]; if (b) nav.scrollLeft = b.offsetLeft - nav.clientWidth / 2 + b.offsetWidth / 2; };
+    nav.replaceChildren(dots(), ...secs.map((e, i) => h("button", { type: "button", "data-i": String(i), onclick: () => pg.scrollTo({ left: left(of[i]), behavior: still }) }, word(e))));
+    at = Math.min(at, heads.length - 1); pg.scrollLeft = left(at); lit(at);
     pg.onscroll = () => { const i = Math.round(pg.scrollLeft / (pg.clientWidth + GAP)); if (i !== at) { at = i; lit(i); } };
+  }
+  // what the panel does not have, by a name of its own when the panel has a section of that kind
+  function names(ed) {
+    const P = ed.querySelector(".panel"), has = (re) => !!P && [...P.querySelectorAll(".psec")].some((e) => re.test(e.getAttribute("aria-label")));
+    for (const [c, w, re] of [["sc-env", "ENV", /ENV|AMPLIFIER|VCA|VOLUME|DCA|KEYS|CONTOUR/], ["sc-lfo", "LFO", /^LFO$/]]) for (const e of ed.querySelectorAll(`.sedstrip .sgrp.${c} .slab`)) if (has(re)) e.firstChild.textContent = w + " +";
+  }
+  // small sections side by side in one screen, in their order: what each needs, by the widest line of its controls
+  function share(pg) {
+    const W = pg.clientWidth, need = (e) => { const l = lines(e), t = e.querySelector("h4"); return Math.max(t.textContent.length * 9.5 + 16, ...l.map((x) => x.els.reduce((n, k) => n + k.offsetWidth + 4, 0))) + 22; }; let on = [], sum = 0;
+    const close = () => { if (on.length > 1) { const free = (W - GAP * (on.length - 1) - sum) / on.length; on.forEach(([e, n], i) => { e.style.setProperty("--part", n + free + "px"); e.classList.add("part"); if (i) e.classList.add("next"); }); } on = []; sum = 0; };
+    for (const e of pg.querySelectorAll(".psec")) { const n = need(e); if (on.length && sum + n + GAP * on.length > W) close(); on.push([e, n]); sum += n; } close();
+  }
+  // the panel in W x H, whole: its words stay readable (10 px on the glass, its values 12) whatever its size
+  function scale(P, W, H) {
+    P.classList.add("scaled"); P.style.zoom = ""; P.style.width = "max-content"; let lo = 0.2, hi = 1.3;
+    for (let i = 0; i < 7; i++) { const z = i ? (lo + hi) / 2 : hi; P.style.setProperty("--lz", String(1 / z)); if (P.offsetWidth * z <= W && P.offsetHeight * z <= H) { lo = z; if (!i) break; } else hi = z; }
+    P.style.setProperty("--lz", String(1 / lo)); P.style.zoom = String(lo); P.style.width = W / lo + "px"; return lo;
   }
 
   function fit(ed) {
     const hd = ed.querySelector(".synhead"); if (shape() === "wide") { hd.classList.remove("tight"); const t = hd.querySelector(".sytools"), n = hd.querySelector(".syname"); if (innerHeight <= 560 || t.offsetHeight > 60 || n.offsetWidth < 260) hd.classList.add("tight"); } else hd.classList.add("tight");
     const pg = ed.querySelector(".sypg"), s = shape(), root = document.documentElement.style; root.setProperty("--kb", bottom() + "px"); if (s !== "side") for (const e of pg.querySelectorAll(".offpg")) e.classList.remove("offpg");
-    const room = () => Math.max(230, innerHeight - (pg.getBoundingClientRect().top + scrollY) - bottom() - 12);
+    const room = () => Math.max(230, innerHeight - (pg.getBoundingClientRect().top + scrollY) - bottom() - (side.matches ? 18 : 12));
     if (s === "up") {
-      if (!pg.dataset.cut) { pg.dataset.cut = "1"; pg.style.setProperty("--sec", "0px"); const H = room(); for (const e of [...pg.querySelectorAll(LIST)]) if (e.offsetHeight > H) split(e, H); }
+      if (!pg.dataset.cut) { pg.dataset.cut = "1"; pg.style.setProperty("--sec", "0px"); const H = room(); for (const e of [...pg.querySelectorAll(LIST)]) if (e.offsetHeight > H) split(e, H); share(pg); }
       pg.style.setProperty("--sec", room() + "px"); rail(ed);
     } else if (s === "side") {
       const P = pg.querySelector(".panel"), strip = pg.querySelector(".sedstrip"), nav = ed.querySelector(".syrows"), grid = pg.querySelector(".sedgrid"); for (const e of pg.querySelectorAll(".offpg")) e.classList.remove("offpg");
       let rows = [], pages = [], groups = [];
-      if (P) { rows = [...P.querySelectorAll(".pline")]; for (let i = 0; i < rows.length; i += 2) pages.push(rows.slice(i, i + 2)); if (!rows.length) pages.push([P]); } else if (grid) pages.push([grid]);
+      if (P) {   // two rows a part, or the whole of a panel in one piece; fewer where they would be too small for a finger
+        const H = room(), W = pg.clientWidth, fits = (l) => { for (const e of rows) e.classList.toggle("offpg", !l.includes(e)); return scale(P, W, H) >= 0.62; };
+        rows = [...P.querySelectorAll(".pline")]; if (rows.length > 1) { for (let i = 0; i < rows.length; i += 2) { const two = rows.slice(i, i + 2); if (two.length < 2 || fits(two)) pages.push(two); else pages.push(...two.map((r) => [r])); } }
+        else { rows = [...P.querySelectorAll(".psec")]; if (fits(rows)) pages.push(rows); else { for (const e of rows) e.classList.remove("offpg"); const low = Math.max(...rows.map((e) => e.offsetTop)), last = rows.filter((e) => e.offsetTop > low - 12), half = rows.reduce((n, e) => n + e.offsetWidth, 0) / 2; let n = 0; const right = last.length < rows.length ? last : rows.filter((e) => (n += e.offsetWidth) > half + e.offsetWidth / 2); pages.push(rows.filter((e) => !right.includes(e)), right); } }
+        for (const e of rows) e.classList.remove("offpg");
+      } else if (grid) pages.push([grid]);
       // what the panel does not have, by its lines, as many as fit
       if (strip) { groups = [...strip.querySelectorAll(".sgrp")]; let y0 = null, p = null; const H = room(); for (const e of groups) { if (!p || e.offsetTop + e.offsetHeight - y0 > H) { p = []; pages.push(p); y0 = e.offsetTop; } p.push(e); } } at = Math.min(at, pages.length - 1);
-      const all = [...new Set([...rows, ...pages.flat()])].filter((e) => e !== P);
-      const go = (i) => { at = i; for (const e of all) e.classList.toggle("offpg", !pages[i].includes(e)); if (P) { const on = pages[i].includes(P) || rows.includes(pages[i][0]); P.classList.toggle("offpg", !on); if (on) { P.style.zoom = ""; P.style.width = "max-content"; const w = P.offsetWidth, hh = P.offsetHeight, W = pg.clientWidth, z = Math.min(1.3, W / w, room() / hh); P.style.zoom = String(z); P.style.width = W / z + "px"; } } nav.querySelectorAll("button").forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-pressed", String(k === i)); }); };
+      const all = [...new Set([...rows, ...pages.flat()])];
+      const go = (i) => { at = i; for (const e of all) e.classList.toggle("offpg", !pages[i].includes(e)); if (P) { const on = rows.includes(pages[i][0]); P.classList.toggle("offpg", !on); if (on) { delete P.dataset.part; if (rows[0].matches(".psec") && pages[i].length < rows.length) P.dataset.part = i ? "low" : "top"; P.classList.remove("bare"); if (scale(P, pg.clientWidth, room()) < 0.62) { P.classList.add("bare"); scale(P, pg.clientWidth, room()); } } } nav.querySelectorAll("button").forEach((b, k) => { b.classList.toggle("on", k === i); b.setAttribute("aria-pressed", String(k === i)); }); };
       nav.replaceChildren(...(pages.length > 1 ? pages.map((_, i) => h("button", { type: "button", class: "small", "aria-label": T("syPart", { n: i + 1, m: pages.length }), title: T("syPart", { n: i + 1, m: pages.length }), onclick: () => go(i) }, String(i + 1))) : [])); go(at);
-    } else rail(ed);
+    } else { const P = pg.querySelector(".panel"); if (P) { P.classList.remove("scaled", "bare"); delete P.dataset.part; P.style.zoom = P.style.width = ""; if (pg.clientWidth <= 860) scale(P, pg.clientWidth, 1e4); } }
   }
 
   // ed: what soundEditor made, before it is on the page; k: another panel begins at its first section
   function mount(ed, k) {
     if (k !== key) { key = k; at = 0; } now = ed; ed.classList.add("board");
     const hd = ed.querySelector(".sedhead"), pg = h("div", { class: "sypg" }), nav = h("nav", { class: "syrail", "aria-label": T("sySections") }), kb = ed.querySelector(".playbox");
-    const mid = [...ed.querySelectorAll(":scope > .panel, :scope > .sedgrid, :scope > .sedstrip")]; if (!hd || !mid.length) return; mid[0].before(pg); pg.append(...mid); hd.after(nav);
+    const mid = [...ed.querySelectorAll(":scope > .panel, :scope > .sedgrid, :scope > .sedstrip")]; if (!hd || !mid.length) return; mid[0].before(pg); pg.append(...mid); hd.after(nav); names(ed);
     if (kb) { kb.setCollapsed(folded()); const f = kb.querySelector(".pkb"); f.onclick = () => { const on = kb.classList.contains("collapsed"); localStorage.setItem(FOLD, on ? "1" : "0"); render(); }; }
     requestAnimationFrame(() => { if (ed.isConnected && now === ed) fit(ed); });
   }
