@@ -46,13 +46,19 @@ jobs:
           LNP_TEST=1 BOARD=smk37 MODEL=elite sh ./build.sh --release "$V" &&
           LNP_TEST=1 sh ./build.sh --release "$V"; exit $?
         fi
+        # (2.6.1, the J-106's load on the SMK-37 Pro) where each function lies in a package's image, in the run's log: the
+        # artifact has the packages alone, and what a block of audio costs goes with where its code is (app.ld)
+        syms() { echo "::group::lnp_syms $1"
+                 "${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump" -t build/felucca.elf | grep -E ' (\.text|\.ram_text|\.c1_text)[[:space:]]' | sort > /tmp/lnp_syms.txt || true
+                 cat /tmp/lnp_syms.txt; echo "::endgroup::"; }
         case "$GITHUB_REF_NAME" in
         release/v*) V="${GITHUB_REF_NAME#release/v}"
-                    LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$V" && BOARD=smk37 sh ./build.sh --release "$V" &&
+                    LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$V" && syms smk37-test &&
+                    BOARD=smk37 sh ./build.sh --release "$V" && syms smk37 &&
                     LNP_TEST=1 BOARD=smk37 MODEL=elite sh ./build.sh --release "$V" &&
                     BOARD=smk37 MODEL=elite sh ./build.sh --release "$V" &&
-                    LNP_TEST=1 sh ./build.sh --release "$V" &&   # (0.9.1, Jim 2026-12-09: the FM-1's -test fits again)
-                    sh ./build.sh --release "$V"; exit $? ;;
+                    LNP_TEST=1 sh ./build.sh --release "$V" && syms fm1-test &&   # (0.9.1, Jim 2026-12-09: the FM-1's -test fits again)
+                    sh ./build.sh --release "$V" && syms fm1; exit $? ;;
         esac
         if [ "$GITHUB_REF_NAME" = release-check ]; then
           LNP_TEST=1 BOARD=smk37 sh ./build.sh --release 0.0 && BOARD=smk37 sh ./build.sh --release 0.0 &&

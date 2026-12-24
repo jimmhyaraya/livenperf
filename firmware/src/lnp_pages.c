@@ -1966,7 +1966,8 @@ UI_SMALL static void lnp_urn_save(void)
     r = *up_crec(k);
     memset(r.name, 0, sizeof r.name);
     memcpy(r.name, lnp_urn_nm, n);
-    r.kind = lnp_urn_k;                                  /* (1.4: and its kind) */
+    r.kind = (uint8_t)(lnp_urn_k | (r.kind & UP_KIND_X));   /* (1.4: and its kind; 2.6.1, QA S27-08: the record's mark
+                                                          * stays: without it a J- engine's own values read as 2.5's) */
     lnp_urn = 0, lnp_act = 0;
     ui_message(up_putc(k, &r) ? "SAVE FAILED" : "NAME SAVED");
 }
@@ -2061,7 +2062,7 @@ UI_SMALL static int lnp_bok(uint32_t v)                  /* row v shown (TYPE, E
     } else if (v < LNP_BF) {
         if (t == 1u || !up_used(v - LNP_BO))
             return 0;
-        kd = up_crec(v - LNP_BO)->kind;
+        kd = up_kind(v - LNP_BO);                        /* (2.6.1: without the record's mark) */
         if (t >= 3u && kd != (t == 11u ? 0u : t - 2u))
             return 0;
     } else if (v >= LNP_BN || v - LNP_BF >= bank_n || (t && (t < 3u || t > 10u || BANK[bank_list[v - LNP_BF]].kind != t - 3u))) {
@@ -2551,7 +2552,7 @@ UI_SMALL static void lnp_brw_knob(uint32_t k, int32_t s)  /* (lnp_ui.c lnp_on_kn
         uint32_t i = 0, u, none = 1;
         int32_t n = s < 0 ? -s : s, j;
         for (u = 0; u < UP_SLOTS && none; u++)           /* (2.1, QA F21-04: ---- is a USER preset with no type; */
-            none = !up_used(u) || up_crec(u)->kind != 0u;   /* with none, not a stop of its own: 0/0 there said nothing) */
+            none = !up_used(u) || up_kind(u) != 0u;   /* with none, not a stop of its own: 0/0 there said nothing) */
         while (i < 11u && ORD[i] != lnp_btype)
             i++;
         for (; n > 0; n--) {
@@ -2648,7 +2649,7 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
         }
         if (s & 0x8000u) {
             up_name(s & 0x7FFFu, nm);
-            str_cpy(tag, lnp_u_kind(up_crec(s & 0x7FFFu)->kind), sizeof tag);
+            str_cpy(tag, lnp_u_kind(up_kind(s & 0x7FFFu)), sizeof tag);
         } else {
             b = bank_list[s % NBANK];
             str_cpy(nm, ENGINES[BANK[b].e]->presets[bank_pi[b]].name, 13);
