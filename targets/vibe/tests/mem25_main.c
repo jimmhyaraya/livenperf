@@ -168,8 +168,16 @@ MX(m_busy) uint32_t m_busy(void) { return lnp_flash_rc() | (uint32_t)flash_ok <<
 /* (panel27.mjs) track t's level */
 MX(m_level) uint32_t m_level(uint32_t t) { return (uint32_t)trk[t % NTRK].p[P_LEVEL]; }
 /* the row of the synth's panel on the screen, or -1 (panel27.mjs) */
+#ifdef UP_KIND_FL                                        /* (2.7; a tree before it has no panels) */
 MX(m_prow) int m_prow(void) { return vp_prow(cur_page()); }
+#endif
 /* (pro27.mjs) value i of the track heard; the values a USER record gives are m_uval's */
 MX(m_val) int32_t m_val(uint32_t i) { return i < P_NALL ? TSEL->p[i] : 0; }
 MX(m_nval) uint32_t m_nval(void) { return P_NALL; }
 MX(m_uval) int32_t m_uval(uint32_t k, uint32_t i) { static int16_t v[256]; if (!i) up_cvalues(up_crec(k), v); return v[i]; }
+/* (rename27.mjs) USER > NAME on sound k, its TYPE set too, SAVE; 0: written */
+MX(m_rename) uint32_t m_rename(uint32_t k, uint32_t kind)
+{
+    lnp_urn_start(k), lnp_urn_nm[0] = 'X', lnp_urn_k = (uint8_t)kind, lnp_urn_save();
+    return up_kind(k) != kind;
+}
