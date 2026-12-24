@@ -116,7 +116,7 @@ body.box.ye .yecard .hlpc, body.box.ye .yecard .slab .hlp, body.box.ye .yecard .
 }
 @media (max-width: 699px) and (min-height: 481px) and (orientation: portrait) {
   .syrail { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; position: sticky; top: var(--toph, 48px); z-index: 4; margin: 0 -12px 6px; padding: 4px 12px; min-height: 52px; background: #0e0c0a; } .syrail::-webkit-scrollbar { display: none; }
-  .syrail button { min-height: 44px; } .syrail button.on { background: var(--amber); color: #1a1206; border-color: var(--amber); } .syrail .sydots { position: sticky; left: 0; z-index: 1; min-width: 52px; background: #1d1812; box-shadow: 8px 0 10px #0e0c0a; } .syrail .sydots[aria-expanded="true"] { background: var(--amber); }
+  .syrail button { min-height: 44px; } .syrail button.on { background: var(--amber); color: #1a1206; border-color: var(--amber); } .syrail .sydots { position: sticky; left: 0; z-index: 1; min-width: 52px; background: #1d1812; box-shadow: 0 0 0 7px #0e0c0a, -14px 0 0 7px #0e0c0a, 10px 0 10px #0e0c0a; } .syrail .sydots[aria-expanded="true"] { background: var(--amber); }
 }
 /* what does not fit beside the name (js/pages.js: .tight) waits in "···" */
 .synhead.tight .sytools { display: none; position: absolute; z-index: 25; left: 0; right: 0; top: calc(100% + 6px); margin: 0; padding: 14px; background: #1b1713; border: 1px solid #4a3a26; border-radius: 12px; box-shadow: 0 10px 30px #000c; } .synhead.tight .sytools.open { display: flex; }
