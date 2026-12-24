@@ -2,7 +2,7 @@
 // Copyright (C) 2026 ARAMAR SpA
 // (2.7) What a sound's knob says, and its name, as the unit's screens do (lnp_ui.c lnp_panel_val, params.c param_format): the values
 // themselves stay inside. The panels: js/panels27.js.
-import { PANELS } from "./panels27.js?v=c56fb4b4";
+import { PANELS } from "./panels27.js?v=5eebef51";
 // (what they say is what the unit's panel says: 0.0 .. 10 of the whole turn, lnp_ui.c lnp_panel_val; the values themselves stay inside)
 const tenths = (a) => (a === 100 ? "10" : a === -100 ? "-10" : (a < 0 ? "-" : "") + Math.trunc(Math.abs(a) / 10) + "." + Math.abs(a) % 10);
 export const ten = (min, max) => (v) => tenths(Math.trunc((v - min) * 100 / (max - min)));
