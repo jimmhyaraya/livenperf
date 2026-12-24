@@ -680,9 +680,17 @@ int main(void)
         song.g[G_BPM]=120; jr_pad_leds(); own=padled_rgb[15];
         fm1_ms+=5000; jr_pad_leds(); if (padled_rgb[15]!=own) bad++, printf("%u: pad 16 changed with no turn\n",g);
         jr_turn(k,1); t0=fm1_ms;
-        for (ms=0; ms<2990; ms++) { uint32_t c; fm1_ms=t0+ms; jr_pad_leds(); c=padled_rgb[15];
+        for (ms=0; ms<2990; ms++) { uint32_t c; fm1_ms=t0+ms; beat_pos=(uint32_t)((uint64_t)ms*FS/1000u)%beat_samples(); jr_pad_leds(); c=padled_rgb[15];
             if (c==(255u<<8)) { on++; rise+=!was; was=1; } else if (c==0) was=0; else other++; }
         if (other || rise<5 || rise>7 || on<600 || on>900) bad++, printf("%u: blink wrong: red %u ms, %u beats, other %u (bpm %d)\n",g,on,rise,other,song.g[G_BPM]);
+        /* (0.7.7, QA Y76-2) the song's beat: red as a beat starts and dark at its half, whatever the ms clock says;
+         * an external clock that leads: its beat while it runs, dark while it does not */
+        fm1_ms=t0+2991; beat_pos=0; jr_pad_leds(); if (padled_rgb[15]!=(255u<<8)) bad++, printf("%u: not red on the beat\n",g);
+        beat_pos=beat_samples()/2u; jr_pad_leds(); if (padled_rgb[15]!=0) bad++, printf("%u: red at half a beat\n",g);
+        song.g[G_CLOCK]=1; midi_beat_samples=FS; song.playing=1; beat_pos=FS/5u; jr_pad_leds();
+        if (padled_rgb[15]!=(255u<<8)) bad++, printf("%u: external clock, 60 BPM: dark 200 ms into its beat\n",g);
+        song.playing=0; beat_pos=0; jr_pad_leds(); if (padled_rgb[15]!=0) bad++, printf("%u: external clock stopped: red\n",g);
+        song.g[G_CLOCK]=0; midi_beat_samples=0;
         fm1_ms=t0+3001; jr_pad_leds(); if (padled_rgb[15]!=own) bad++, printf("%u: pad 16 not back after 3 s\n",g);
         jr_turn(k,-1); jr_patch=1; jr_pad_leds(); if (padled_rgb[15]==(255u<<8)) {} jr_patch=0; fm1_ms+=4000; jr_pad_leds();
     }

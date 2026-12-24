@@ -2028,7 +2028,10 @@ static void jr_pad_leds(void)
                                                          * red on every beat, a quarter of it (the pad's own light, INS
                                                          * of a sound with an INSERT, is back after it; its press is the
                                                          * same all along) */
-        uint32_t beat = 60000u / (uint32_t)clamp(song.g[G_BPM], 40, 240), on = fm1_ms % beat < (beat / 4u > 60u ? beat / 4u : 60u);
+        /* (0.7.7, QA Y76-2) the song's own beat (seq.c beat_pos: from the top at PLAY, the external clock's while it
+         * leads; dark with an external clock that is not running), not a clock of its own */
+        uint32_t beat = beat_samples(), q = (uint32_t)FS * 60u / 1000u;
+        uint32_t on = beat_pos < (beat / 4u > q ? beat / 4u : q) && !(song.g[G_CLOCK] && !song.playing);
         padled_set(JR_PAD_TAP, on ? 255u : 0u, 0u, 0u);
     }
     fm1_led[SMK_BTN_KNOB_BANK] = jr_page != 0u || (jr_pads && !jr_pk);   /* KNOB BANK lit: a page other than the first */
