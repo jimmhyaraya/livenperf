@@ -2,7 +2,7 @@
 // Copyright (C) 2026 ARAMAR SpA
 // An engine's panel drawn as the original instrument's: its sections where the player's hands know them, knobs with their marks and
 // switches with their lamp. No maker's name nor logo. The values are the ones of the cells (soundEditor): here only how they are shown.
-import * as VZ from "./viz.js?v=5eebef51";
+import * as VZ from "./viz.js?v=591ab227";
 
 const NS = "http://www.w3.org/2000/svg", R = 270, polar = (a, r) => { const t = ((a - 90) * Math.PI) / 180; return `${(32 + r * Math.cos(t)).toFixed(1)} ${(32 + r * Math.sin(t)).toFixed(1)}`; };
 const MARKS = Array.from({ length: 11 }, (_, i) => { const a = -R / 2 + (R * i) / 10; return `<path d="M${polar(a, 24)} L${polar(a, i % 5 ? 27 : 30)}"/>`; }).join("");
@@ -45,33 +45,34 @@ export const PANELS = {
     { area: "amp", title: "AMPLIFIER", rows: [{ cells: [["ATTACK", 1], ["DECAY", 2], ["SUSTAIN", 3], ["RELEASE", 4]] }] },
   ],
   "J-106": { skin: "f", rows: [
-    [S("LFO", 2, [["RATE", 9], ["DELAY", 12]]), S("DCO", 8, [{ at: 28, label: "RANGE", n: ["16'", "8'", "4'"], v: [-12, 0, 12] }, ["LFO", 13], ["PWM LFO", 15], ["PWM", 65], { bits: 64, label: "WAVE", n: ["PULSE", "SAW"], ic: ["sqr", "saw"], map: [2, 1, 3, 0] }, ["SUB", 66], ["NOISE", 67]]), S("HPF", 1.2, [["FREQ", 68]])],
-    [S("VCF", 5, [["FREQ", 69], ["RES", 70], ["ENV", 5], ["LFO", 14], ["KYBD", 72]]), S("VCA", 2, [{ pick: 73, n: ["ENV", "GATE"] }, ["LEVEL", 0]]), S("ENV", 4, ADSR(1)), S("CHORUS", 2.4, [{ pick: 71, n: ["OFF", "I", "II", "I+II"] }]), S("PORTA", 1.6, [["TIME", 38]])]] },
+    [S("PORTA", 1.2, [["TIME", 38]]), S("LFO", 2, [["RATE", 9], ["DELAY", 12]]), S("DCO", 8, [{ at: 28, label: "RANGE", n: ["16'", "8'", "4'"], v: [-12, 0, 12] }, ["LFO", 13], ["PWM", 65], ["PWM LFO", 15], { bits: 64, label: "WAVE", n: ["PULSE", "SAW"], ic: ["sqr", "saw"], map: [2, 1, 3, 0] }, ["SUB", 66], ["NOISE", 67]]), S("HPF", 1.2, [["FREQ", 68]])],
+    [S("VCF", 5, [["FREQ", 69], ["RES", 70], ["ENV", 5], ["LFO", 14], ["KYBD", 72]]), S("VCA", 2, [{ pick: 73, n: ["ENV", "GATE"] }, ["LEVEL", 0]]), S("ENV", 4, ADSR(1)), S("CHORUS", 2.4, [{ pick: 71, n: ["OFF", "I", "II", "I+II"] }])]] },
   "J-MINI": { rows: [
-    [S("CONTROLLERS", 4, [["GLIDE", 38], ["MOD RATE", 9]], [["MOD PITCH", 13], ["MOD FILTER", 14]]), S("OSCILLATOR BANK", 7, [wave("OSC 1", 64), ["WIDTH", 73]], [pitch("OSC 2 RANGE", 65, [3, 0, 1, 2, 4, 5], ["-12", "0", "+7", "+12", "+19", "+24"]), ["OSC 2 TUNE", 66], wave("OSC 2", 65)], [pitch("OSC 3 RANGE", 72, [0, 1, 2, 3], ["-12", "0", "+7", "+12"]), wave("OSC 3", 72)]),
-      S("MIXER", 3, [["OSC 2", 67]], [["OSC 3", 68]], [["DRIVE", 71]]), S("FILTER", 7, [["CUTOFF", 69], ["EMPHASIS", 70], ["CONTOUR", 5]], [["ATTACK", 80], ["DECAY", 81], ["SUSTAIN", 82]], [{ pick: 74, label: "KEYBOARD", n: ["OFF", "1/3", "2/3", "FULL"] }])],
-    [S("CONTROL", 4, [{ voice: "UNISON" }]), S("LOUDNESS CONTOUR", 10, ADSR(1))]] },
+    [S("CONTROLLERS", 3, [["GLIDE", 38], ["LFO RATE", 9]], [["OSC MOD", 13], ["FILTER MOD", 14]], [{ voice: "UNISON" }]),
+      { title: "OSCILLATOR BANK", w: 5, rows: [{ cap: "OSCILLATOR 1", cells: [{ gap: 1 }, ["WIDTH", 73], wave("WAVE 1", 64)] }, { cap: "OSCILLATOR 2", cells: [pitch("RANGE 2", 65, [3, 0, 1, 2, 4, 5], ["-12", "0", "+7", "+12", "+19", "+24"]), ["FREQ 2", 66], wave("WAVE 2", 65)] }, { cap: "OSCILLATOR 3", cells: [pitch("RANGE 3", 72, [0, 1, 2, 3], ["-12", "0", "+7", "+12"]), { gap: 1 }, wave("WAVE 3", 72)] }] },
+      { title: "MIXER", w: 3, rows: [{ cap: "\u00a0", cells: [{ gap: 1 }, ["DRIVE", 71]] }, { cap: "\u00a0", cells: [["OSC 2", 67], { gap: 1 }] }, { cap: "\u00a0", cells: [["OSC 3", 68], { gap: 1 }] }] },
+      { title: "MODIFIERS", w: 6, rows: [{ cap: "FILTER", cells: [{ bits: 74, label: "KEYBOARD", n: ["1", "2"], map: [0, 1, 2, 3] }, ["CUTOFF", 69], ["EMPHASIS", 70], ["CONTOUR", 5]] }, { cap: "\u00a0", cells: [{ gap: 1 }, ["ATTACK", 80], ["DECAY", 81], ["SUSTAIN", 82]] }, { cap: "LOUDNESS CONTOUR", cells: ADSR(1) }] }]] },
   "J-8": { skin: "f", rows: [
-    [S("LFO", 5, [["RATE", 9], ["DELAY", 12], { pick: 10, n: WV }]), S("VCO MOD", 7, [["LFO", 13], ["ENV", 6], { pick: 15, label: "FREQ MOD", n: ["1+2", "1", "2"] }, ["PWM", 74], { pick: 76, label: "PWM", n: ["LFO", "MAN", "ENV"] }])],
-    [S("VCO-1", 5, [["CROSS MOD", 72], { pick: 68, label: "WAVE", n: ["TRI", "SAW", "PULSE", "SQR"], ic: ["tri", "saw", "sqr", "sqr"] }]), S("VCO-2", 9, [{ pick: 73, label: "SYNC", n: ["OFF", "ON", "LO FRQ"] }, ["RANGE", 70], ["FINE", 71], { pick: 69, label: "WAVE", n: ["SINE", "SAW", "PULSE", "NOISE"] }]), S("MIX", 1.6, [["1 - 2", 67]])],
-    [S("HPF", 1.6, [["CUTOFF", 75]]), S("VCF", 11, [["CUTOFF", 64], ["RES", 65], { pick: 77, label: "SLOPE", n: ["12 DB", "24 DB"] }, ["ENV", 66], { pick: 79, label: "ENV FROM", n: ["ENV-2", "ENV-1", "INV", "BOTH"] }, ["LFO", 14], ["KEYBD", 78]])], [S("ENV-1", 5, ADSR(80)), S("ENV-2", 5, ADSR(1)), S("PORTA", 1.8, [["TIME", 38]])]] },
+    [S("LFO", 5, [["RATE", 9], ["DELAY", 12], { pick: 10, n: WV }]), S("VCO MODULATOR", 7, [["LFO", 13], ["ENV", 6], { at: 15, label: "FREQ MOD", n: ["VCO-1", "BOTH", "VCO-2"], v: [1, 0, 2] }, ["PWM", 74], { pick: 76, label: "PWM", n: ["LFO", "MAN", "ENV"] }])],
+    [S("VCO-1", 5, [["CROSS MOD", 72], { pick: 68, label: "WAVE", n: ["TRI", "SAW", "PULSE", "SQR"], ic: ["tri", "saw", "sqr", "sqr"] }]), S("VCO-2", 9, [{ pick: 73, label: "SYNC", n: ["OFF", "ON", "LO FRQ"] }, ["RANGE", 70], ["FINE", 71], { pick: 69, label: "WAVE", n: ["SINE", "SAW", "PULSE", "NOISE"] }])],
+    [S("MIX", 1.4, [["1 - 2", 67]]), S("HPF", 1.4, [["CUTOFF", 75]]), S("VCF", 11, [["CUTOFF", 64], ["RES", 65], { pick: 77, label: "SLOPE", n: ["12 DB", "24 DB"] }, ["ENV", 66], { pick: 79, label: "ENV FROM", n: ["ENV-2", "ENV-1", "INV", "BOTH"] }, ["LFO", 14], ["KEYBD", 78]]), S("VCA", 2.4, [["LEVEL", 0], ["LFO", 16]])], [S("PORTA", 1.8, [["TIME", 38]]), S("ENV-1", 5, ADSR(80)), S("ENV-2", 5, ADSR(1))]] },
   "J-OBX": { rows: [
-    [S("CONTROL", 5, [["PORTAMENTO", 38], ["DETUNE", 71], { voice: "UNISON" }]), S("MODULATION", 10, [["RATE", 9], { pick: 10, label: "WAVE", n: WV }, ["OSC", 13], { pick: 76, label: "TO OSC", n: ["1+2", "1", "2"] }, ["PWM", 15]])],
-    [S("OSCILLATORS", 12, [{ bits: 68, label: "OSC 1", n: ["SAW", "PULSE"], ic: ["saw", "sqr"], map: [0, 1, 2, 3] }, ["WIDTH", 74], { pick1: 73, n: ["SYNC"] }, ["FREQ 2", 70], { bits: 69, label: "OSC 2", n: ["SAW", "PULSE"], ic: ["saw", "sqr"], map: [0, 1, 2, 3] }, ["SWEEP", 72], ["DRIFT", 79]]), S("MIX", 2, [["1 - 2", 67]])],
-    [S("FILTER", 11, [["FREQUENCY", 64], ["RESONANCE", 65], ["MODULATION", 66], ["LFO", 14], ["NOISE", 75], ["KEYBOARD", 78], { pick: 77, label: "POLE", n: ["2", "4"] }])], [S("FILTER ENVELOPE", 5, ADSR(80)), S("LOUDNESS ENVELOPE", 5, ADSR(1))]] },
+    [S("CONTROL", 4, [["PORTAMENTO", 38], { voice: "UNISON" }, ["DETUNE", 71]]), S("MODULATION", 11, [["RATE", 9], { pick: 10, label: "WAVE", n: WV }, ["FREQUENCY", 13], { bits: 76, label: "TO", n: ["OSC 1", "OSC 2"], map: [3, 1, 2] }, ["PULSE W", 15], ["FILTER", 14]])],
+    [S("OSCILLATORS", 12, [{ bits: 68, label: "OSC 1", n: ["SAW", "PULSE"], ic: ["saw", "sqr"], map: [0, 1, 2, 3] }, ["WIDTH", 74], { pick1: 73, n: ["SYNC"] }, ["F-ENV", 72], ["FREQ 2", 70], { bits: 69, label: "OSC 2", n: ["SAW", "PULSE"], ic: ["saw", "sqr"], map: [0, 1, 2, 3] }, ["DRIFT", 79]])],
+    [S("FILTER", 11, [["FREQUENCY", 64], ["RESONANCE", 65], ["MODULATION", 66], ["OSC 1 - 2", 67], ["NOISE", 75], { pick1: 77, n: ["4 POLE"] }, ["TRACK", 78]])], [S("FILTER ENVELOPE", 5, ADSR(80)), S("LOUDNESS ENVELOPE", 5, ADSR(1))]] },
   "J-C80": { skin: "f", rows: [
-    [S("SUB OSCILLATOR", 6, [{ pick: 10, n: WV }, ["SPEED", 9], ["VCO", 13], ["VCF", 14]]), S("VCO I", 4, [{ bits: 65, n: ["SAW", "PULSE", "SINE"], map: [1, 2, 3, 4, 5, 6, 7] }]), S("VCO II", 5, [{ bits: 66, n: ["SAW", "PULSE", "SINE"], map: [1, 2, 3, 4, 5, 6, 7] }, ["DETUNE", 67]]), S("PULSE", 3, [["PWM", 15], ["WIDTH", 73]]), S("MIX", 1.6, [["I - II", 64]])],
-    [S("VCF", 6, [["HPF", 72], ["RES H", 78], ["LPF", 70], ["RES L", 71], ["SLOW", 68]]), S("VCF ENVELOPE", 6, [["INITIAL", 82], ["ATT LVL", 5], ["ATTACK", 80], ["DECAY", 81], ["RELEASE", 83]]), S("VCA", 6, [["SINE", 74], ...ADSR(1)])],
-    [S("RING MODULATOR", 6, [["ATTACK", 84], ["DECAY", 85], ["DEPTH", 77], ["SPEED", 76], ["MIX", 75]]), S("TOUCH", 1.6, [["BRILL", 69]]), S("PORTA", 1.8, [["TIME", 38]])]] },
+    [S("PORTA", 1.2, [["TIME", 38]]), S("PULSE", 2.4, [["PWM", 15], ["WIDTH", 73]]), S("VCO I", 3, [{ bits: 65, n: ["PULSE", "SAW", "SINE"], map: [2, 1, 3, 4, 6, 5, 7] }]), S("VCO II", 3, [{ bits: 66, n: ["PULSE", "SAW", "SINE"], map: [2, 1, 3, 4, 6, 5, 7] }]), S("VCF", 6, [["HPF", 72], ["RES H", 78], ["LPF", 70], ["RES L", 71], ["SLOW", 68]])],
+    [S("VCF ENVELOPE", 6, [["INITIAL", 82], ["ATT LVL", 5], ["ATTACK", 80], ["DECAY", 81], ["RELEASE", 83]]), S("VCA", 6, [["SINE", 74], ...ADSR(1)]), S("TOUCH", 1.2, [["BRILL", 69]])],
+    [S("DETUNE", 1.4, [["CH II", 67]]), S("RING MODULATOR", 5, [["ATTACK", 84], ["DECAY", 85], ["DEPTH", 77], ["SPEED", 76], ["MODUL", 75]]), S("SUB OSCILLATOR", 6, [{ pick: 10, n: WV }, ["SPEED", 9], ["VCO", 13], ["VCF", 14]]), S("MIX", 1.2, [["I - II", 64]])]] },
   "J-CZ1": { skin: "f", rows: [
-    [S("LINE SELECT", 3, [{ pick: 69, n: ["1+2", "RING", "NOISE"] }]), S("LINE 1", 4, [["WAVE", 64, "k"], ["WAVE 2", 65, "k"]]), S("LINE 2", 7, [["WAVE", 72, "k"], ["PITCH", 73], ["DETUNE", 68], ["LEVEL", 74]]), S("VIBRATO", 7, [{ pick: 10, n: WV }, ["RATE", 9], ["DELAY", 12], ["DEPTH", 13]])],
-    [S("DCW", 8, [["DEPTH", 66], ["ENV", 67], ["KEY", 75], ...ADSR(80)]), S("DCA", 5, ADSR(1)), S("COLOR", 2.6, [["SUB", 70], ["FOLD", 71]]), S("PORTA", 1.8, [["TIME", 38]])]] },
+    [S("PORTA", 1.4, [["TIME", 38]]), S("VIBRATO", 7, [{ pick: 10, n: WV }, ["DELAY", 12], ["RATE", 9], ["DEPTH", 13]]), S("DCO 1", 3, [["FIRST", 64, "k"], ["SECOND", 65, "k"]]), S("DCO 2", 1.6, [["FIRST", 72, "k"]]), S("DETUNE", 2.4, [["PITCH", 73], ["FINE", 68]]), S("LINE SELECT", 2.4, [{ pick: 69, n: ["1+2", "RING", "NOISE"] }])],
+    [S("DCW", 7, [["KEY", 75], ["DEPTH", 66], ["ENV", 67], ...ADSR(80)]), S("DCA", 5, [...ADSR(1), ["LINE 2", 74]]), S("COLOR", 2.6, [["SUB", 70], ["FOLD", 71]])]] },
   "J-B3": { skin: "b", rows: [
     [S("DRAWBARS", 7, [["PRESET", 64, "k"], ["SUB", 65], ["BODY", 66], ["TOP", 67]]), S("PERCUSSION", 4, [["TYPE", 68, "k"], ["CLICK", 69, "k"]]), S("ROTOR", 4, [{ pick: 71, label: "SPEED", n: ["OFF", "SLOW", "FAST"] }])],
     [S("VIBRATO", 6, [["RATE", 9, "k"], ["DELAY", 12, "k"], ["DEPTH", 13, "k"]]), S("AMPLIFIER", 2, [["DRIVE", 70, "k"]]), S("KEYS", 7, ADSR(1).map((x) => [...x, "k"]))]] },
   "J-FISA": { skin: "b", rows: [
-    [S("VOICES", 12, [{ pick: 64, n: ["FLUTE", "8 4 2", "STRING", "REED", "FULL", "BASS", "MIX", "SOFT"], tab: true }, ["BASS", 65], ["MIDDLE", 66], ["TREBLE", 67]])],
-    [S("PERCUSSION", 4, [["TYPE", 68, "k"], ["CLICK", 69, "k"]]), S("VIBRATO", 6, [["RATE", 9, "k"], ["DELAY", 12, "k"], ["DEPTH", 13, "k"]]), S("ROTOR", 4, [{ pick: 71, n: ["OFF", "SLOW", "FAST"] }]), S("AMP", 2, [["DRIVE", 70, "k"]])]] },
+    [S("PERCUSSION", 4, [["TYPE", 68, "k"], ["CLICK", 69, "k"]]), S("VIBRATO", 6, [["RATE", 9, "k"], ["DEPTH", 13, "k"], ["DELAY", 12, "k"]]), S("ROTOR", 4, [{ pick: 71, n: ["OFF", "SLOW", "FAST"] }]), S("AMP", 2, [["DRIVE", 70, "k"]])],
+    [S("VOICES", 12, [["BASS", 65], ["MIDDLE", 66], ["TREBLE", 67], { pick: 64, n: ["FLUTE", "8 4 2", "STRING", "REED", "FULL", "BASS", "MIX", "SOFT"], tab: true }])]] },
   "J-DX7": { skin: "f", rows: [
     [S("ALGORITHM", 4, [["SELECT", 64, "k"], ["FEEDBACK", 65, "k"]]), S("OPERATOR ON / OFF", 7, [{ ops: 84 }]), S("LFO", 9, [{ pick: 10, n: WV }, ["SPEED", 9], ["DELAY", 12], ["PITCH", 13], ["AMP", 16]])],
     [S("MODULATORS", 7, [["LEVEL", 66], ["TIME", 68], ["VELOCITY", 69], ["TIMBRE", 14]]), S("OSCILLATOR", 4, [["RATIO", 67], ["DETUNE", 70], ["PITCH EG", 15]]), S("ENVELOPE", 6, ADSR(1)), S("PORTA", 1.8, [["TIME", 38]])]] },
@@ -91,6 +92,7 @@ export function draw(e, c) {
     return h("div", { class: "pgrp" + (x.tab ? " ptabs" : ""), role: "group", "aria-label": `${t} ${x.label || ""}`.trim() }, h("span", { class: "pcap" }, (x.label || "") + (old ? " " + old : "")), h("div", { class: "psws" }, b));
   };
   const cell = (t, x) => {
+    if (x.gap) return h("div", { class: "pgap" });
     if (Array.isArray(x)) return c.cell(x[0], x[1], x[2] || skin);
     if (x.voice) { const v = c.voice(); return h("div", { class: "pgrp" }, h("span", { class: "pcap" }, v.word || ""), h("div", { class: "psws" }, lamp(h, x.voice, v.on, v.flip))); }
     if (x.sw) { const g = c.sw(x.sw); return lamps(t, x, g.mask, g.flip, g.old); }
