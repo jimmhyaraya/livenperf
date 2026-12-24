@@ -3,7 +3,7 @@
 // J-8's and J-OBX's pictures (LIVEnPERF 2.6; shared/engines/je_j8.c, je_obx.c): both are two oscillators, a mix and a low-pass of 12 or
 // 24 dB with an envelope of its own, and both have the FILTER on EDIT 1 and the OSC on EDIT 2. What a player needs to see: the filter with
 // its slope, the high-pass before it (J-8) and where its envelope takes it; and what the two oscillators make together, each alone behind.
-import { P, PE0, FREQS, clamp, frac, tri, noise, sampleWave, waveLines, responsePicture, onePole, ladder, cutoffHz, fmtHz } from "./gr-core.js?v=2648a8ad";
+import { P, PE0, FREQS, clamp, frac, tri, noise, sampleWave, waveLines, responsePicture, onePole, ladder, cutoffHz, fmtHz } from "./gr-core.js?v=3eece782";
 
 const X = PE0 + 8, OCT_OBX = Math.log2(16000 / 30) / 127;             // (the own values' first id; J-OBX's cutoff: octaves a step)
 const own = (ctx, k, def) => (ctx.p.length > X + k ? ctx.p[X + k] | 0 : def);   // (a sound with no own values: the engine's defaults)

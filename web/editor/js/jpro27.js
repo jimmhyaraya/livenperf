@@ -4,7 +4,7 @@
 // and eng_polymod.c polymod_swv, whose logic this is), and its cells in the unit's order and words (je_pro_panel.h).
 // p: the sound's 96 values. A sound of before shows what it has in these words; the first switch set makes it the original's kind.
 const WAVA = 64, WAVB = 65, TUNB = 66, MIXB = 67, PMOD = 68, ROUT = 69, CUT = 70, RES = 71, LWAVE = 10, LD_PIT = 13, LD_FLT = 14, LD_SHP = 15;
-const PW = 72, TRK = 73, NOISE = 74, WMORE = 75, PWB = 76, DST = 77, PMB = 78, FINEB = 79, ACUT = 84, FRQA = 85, LFS = 86, WMIX = 87, WM = 88, CUTP = 89;
+const PW = 72, TRK = 73, NOISE = 74, WMORE = 75, PWB = 76, DST = 77, PMB = 78, FINEB = 79, ACUT = 84, FRQA = 85, LFS = 86, WMIX = 87, WM = 88, CUTP = 89, FATK = 80, FATP = 90;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), low = (p) => (p[WAVB] & 3) === 3;
 
 const dst = (p) => (p[DST] ? p[DST] & 7 : p[PMOD] ? [1, 1, 2, 2, 4, 5][p[ROUT] % 6] : 0);   // bit 0 FREQ A, 1 PW A, 2 FILTER
@@ -50,10 +50,13 @@ const G = {
   mode: { n: ["LO FRQ", "KBD"], get: (p) => (low(p) ? 1 : 0) | (bKbd(p) ? 2 : 0), set: (p, m) => { if (low(p) !== !!(m & 1)) setWb(p, wb(p), m & 1); if (bKbd(p) !== !!(m & 2)) p[FRQA] ^= 64; } },
   kbd: { n: ["KBD"], get: (p) => (p[TRK] === 2 ? 1 : 0), set: (p, m) => { p[TRK] = m ? 2 : 0; }, old: (p) => (p[TRK] === 1 ? "1/2" : "") },
 };
-// a dial over more than one value, or over one kept another way: {max, get, set, text}
+// CUTOFF's steps past its value: 1 .. 40 over a 127, 41 .. 80 under a 0 (40 - them); anywhere else they do not count
+const cutn = (p) => { const n = p[CUTP]; return p[CUT] === 127 && n >= 1 && n <= 40 ? n : p[CUT] === 0 && n >= 41 && n <= 80 ? 40 - n : 0; };
+// a dial over more than one value, or over one kept another way: {min (0), max, get, set, text}
 const ten = (v) => (v * 10 / 127).toFixed(1);
 const D = {
-  cut: { max: 167, get: (p) => clamp(p[CUT], 0, 127) + clamp(p[CUTP], 0, 40), set: (p, v) => { p[CUT] = Math.min(v, 127); p[CUTP] = Math.max(v - 127, 0); } },
+  cut: { min: -40, max: 167, get: (p) => clamp(p[CUT], 0, 127) + cutn(p), set: (p, v) => { p[CUT] = clamp(v, 0, 127); p[CUTP] = v > 127 ? v - 127 : v < 0 ? 40 - v : 0; } },
+  fatk: { max: 154, get: (p) => p[FATK] + (p[FATK] === 127 ? clamp(p[FATP], 0, 27) : 0), set: (p, v) => { p[FATK] = Math.min(v, 127); p[FATP] = Math.max(v - 127, 0); } },
   frqa: { max: 48, get: (p) => clamp(p[FRQA] & 63, 0, 48), set: (p, v) => { p[FRQA] = (p[FRQA] & 64) | v; }, text: (v) => v + " ST" },
   pwa: { max: 127, get: (p) => clamp(p[PW] + 64, 0, 127), set: (p, v) => { p[PW] = v - 64; }, text: ten, def: 64 },
   pwb: { max: 127, get: (p) => (p[PWB] ? clamp(p[PWB], 1, 127) : 64), set: (p, v) => { p[PWB] = Math.max(v, 1); }, text: ten, def: 64 },
@@ -78,5 +81,5 @@ export function picture(p) {
   return { pro: {
     env: nk ? { hz: !!(d & 1), pw: !!(d & 2), fl: !!(d & 4) } : null, amtE: clamp(p[PMOD], 0, 127), amtB: nk ? clamp(p[PMB], 0, 127) : clamp(p[PMOD], 0, 127),
     a: wa(p), b: w, low: l, lowB: l && nk, semi: D.frqa.get(p), fine: clamp(p[FINEB], 0, 127) / 127, levelA: D.mixa.get(p) / 127, noise: clamp(p[NOISE], 0, 127) / 127,
-    pwb: (0.49 * (D.pwb.get(p) - 64)) / 63, cutx: clamp(p[CUTP], 0, 40) }, lfoMix: lfsOn(p) ? p[LFS] & 7 : null };
+    pwb: (0.49 * (D.pwb.get(p) - 64)) / 63, cutx: cutn(p) }, lfoMix: lfsOn(p) ? p[LFS] & 7 : null };
 }

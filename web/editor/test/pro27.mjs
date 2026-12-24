@@ -8,7 +8,8 @@ const [W27, W26] = process.argv.slice(2); let n = 0; const t = async (name, f) =
 const E = 13, L = XPK["J-PRO"], AT = [25, 26, 27, 29, 30, 31, 32, 49, 50, 51, 52, 40, 0, 39, 58], DEF = { 0: 104, 29: 16, 30: 2, 32: 64 };   // (ROOT SCALE QUANT SLEN SDIV SSWING SGATE CHORD TFLT STRUM VLEAD MUTE LEVEL PAN FTYPE)
 let seed = 27; const rnd = (a, b) => a + (seed = (seed * 1664525 + 1013904223) >>> 0) % (b - a + 1);
 const i27 = { nengines: 30, pcount: 72, pe0: 64, engines: Array.from({ length: 30 }, (_, i) => (i === E ? "J-PRO" : [3, 6, 19].includes(i) ? "-" : "E" + i)) }, i26 = { ...i27, engines: i27.engines.map((x, i) => (i === 3 ? "CHIP" : x)) };
-const sound = (f) => { const p = Array.from({ length: 96 }, (_, i) => (i === 63 ? rnd(-8192, 8191) : i < 72 ? (i % 3 ? rnd(0, 63) : rnd(-60, 60)) : 0)); for (const i of AT) p[i] = DEF[i] || 0; L.forEach(([k, , min, max, def]) => { p[72 + k] = f(k, min, max, def); }); return p; };
+const sound = (f) => { const p = Array.from({ length: 96 }, (_, i) => (i === 63 ? rnd(-8192, 8191) : i < 72 ? (i % 3 ? rnd(0, 63) : rnd(-60, 60)) : 0)); for (const i of AT) p[i] = DEF[i] || 0; L.forEach(([k, , min, max, def, y, ymax]) => { p[72 + k] = f(k, min, max, def); if (y) p[72 + y] = p[72 + k] === max ? f(y, 0, ymax, 0) : 0; }); return p; };
+const own = (p) => L.flatMap(([k, , , , , y]) => [p[72 + k], ...(y ? [p[72 + y]] : [])]);
 const bank = (l) => S.encodeUpBank3(Array.from({ length: 42 }, (_, i) => l[i] || null), null), rec = (p, kind = 3) => ({ engine: E, np: 72, name: "TEST", kind, p, seq: null }), at = (b, k) => b.subarray(4 + 90 * k, 94 + 90 * k);
 // records as 2.6 (6a7dcd53) stored them, and the 96 values it read (R26, V26: two of the eight)
 const R26 = [[165,3,13,72,82,50,54,32,51,0,0,0,0,0,0,0,132,24,76,89,23,49,21,242,40,250,253,84,4,62,103,200,237,254,74,14,5,2,78,62,7,1,0,200,1,0,248,0,0,0,0,108,18,11,28,2,38,247,76,0,2,0,79,1,14,3,34,0,95,37,79,3,19,55,83,74,0,0,9,0,1,78,0,3,29,111,24,4,32,77],
@@ -18,11 +19,20 @@ const V26 = [[76,89,23,49,21,-14,40,-6,-3,84,4,62,103,-56,-19,-2,74,14,5,2,78,62
 
 await t("the bits where the spec says; each sound read back the same, at its ends and 2000 at random", () => {
   for (let i = 0; i < 2000; i++) {
-    const p = sound((k, min, max) => (i === 0 ? min : i === 1 ? max : rnd(min, max))); if (i === 0) p[72 + 2] = 1;
+    const p = sound((k, min, max) => (i === 0 ? min : i === 1 || (k === 8 && i % 3 === 0) ? max : rnd(min, max))); if (i === 0) p[72 + 2] = 1;
     const b = bank([rec(p)]), r = at(b, 0), want = new Uint8Array(15); let o = 0;
-    for (const [k, bits, min] of L) for (let j = 0; j < bits; j++, o++) if ((p[72 + k] - min) >> j & 1) want[o >> 3] |= 1 << (o & 7);
+    for (const [k, bits, min] of L) for (let j = 0; j < bits; j++, o++) if ((k === 8 ? p[80] + p[90] : p[72 + k] - min) >> j & 1) want[o >> 3] |= 1 << (o & 7);
     assert.equal(r[16], 0xC3); assert.deepEqual(AT.map((id) => r[18 + id]), [...want]); const d = S.decodeUpBank3(b)[0]; assert.deepEqual(d.p, p); assert.deepEqual([d.kind, d.own, d.pk, !!d.newer], [3, true, true, false]);
   }
+});
+await t("the frozen form (a141198c): 117 bits, F-ATTACK and ATK+ as one number from bit 9, CUT+ the last 7; ATK+ alone asks for it, and counts only over a 127", () => {
+  assert.equal(L.reduce((s, r) => s + r[1], 0), 117); const bit = (r, at, n) => Array.from({ length: n }, (_, i) => (r[18 + AT[(at + i) >> 3]] >> ((at + i) & 7) & 1) << i).reduce((a, b) => a | b);
+  const p = sound((k, min, max, def) => def), q = (f, c = 0) => { const x = p.slice(); x[80] = Math.min(f, 127); x[90] = Math.max(f - 127, 0); x[89] = c; return x; };
+  for (let f = 0; f <= 154; f++) { const b = bank([rec(q(f))]), r = at(b, 0), d = S.decodeUpBank3(b)[0]; assert.equal(r[16], f > 127 ? 0xC3 : 0x83, "ATTACK " + f); if (f > 127) assert.equal(bit(r, 9, 8), f); assert.deepEqual([d.p[80], d.p[90]], [Math.min(f, 127), Math.max(f - 127, 0)]); }
+  for (let c = 1; c <= 80; c++) { const b = bank([rec(q(154, c))]); assert.equal(bit(at(b, 0), 110, 7), c); assert.equal(S.decodeUpBank3(b)[0].p[89], c); }
+  const x = q(60, 3); x[90] = 9; assert.deepEqual([...S.decodeUpBank3(bank([rec(x)]))[0].p.slice(80, 91)].filter((_, i) => i === 0 || i === 10), [60, 0]);
+  const b = bank([rec(q(154))]); for (let i = 9; i < 17; i++) at(b, 0)[18 + AT[i >> 3]] |= 1 << (i & 7); const d = S.decodeUpBank3(b)[0]; assert.deepEqual([d.p[80], d.p[90]], [127, 27], "damaged: in range");
+  assert.deepEqual([S.fit26(E, q(154), i26)[80], S.fit26(E, q(154), i26)[90]], [127, 0]); assert.equal(S.fit26(E, q(154), i27)[90], 27);
 });
 await t("what 2.6 stored: its values, the new ones at 0; and one with nothing of 2.7's is written as 2.6 does", () => {
   const b = bank([]); R26.forEach((x, i) => b.set(x, 4 + 90 * i)); const d = S.decodeUpBank3(b);
@@ -44,12 +54,12 @@ if (W27) {
   const u = await (await makeUnits(W27))(), info = await readInfo(u.rq), se = new SoundEditor(u.rq, info), lay = SONG_LAY[5], b0 = decodeBank(await u.get(LNP.OBJ_SONG0), 0, lay);
   const load = async (user) => { Object.assign(b0[0].v5.pl[0], { on: true, user, e: 12, p: 0 }); await bkWrite(u.rq, LNP.OBJ_SONG0, encodeBank(b0, lay)); u.run(600); return se.dump(0); };
   await t("real 2.7: its own values, by name and range, are the list's", async () => {
-    await se.borrow(0); await se.ask(8, [E, 0, se.seq()], 1500); await se.describe(E, L.map(([k]) => 72 + k));
-    for (const [k, , min, max, def] of L) { const q = se.descs.get(`${E}:${72 + k}`); assert.ok(q && q.label !== "-", "P_X" + k); assert.deepEqual([q.min, q.max, q.def], [min, max, def], "P_X" + k); }
+    await se.borrow(0); await se.ask(8, [E, 0, se.seq()], 1500); await se.describe(E, [...L.map(([k]) => 72 + k), 90]);
+    for (const [k, , min, max, def] of [...L, ...L.filter((r) => r[5]).map((r) => [r[5], 0, 0, r[6], 0])]) { const q = se.descs.get(`${E}:${72 + k}`); assert.ok(q && q.label !== "-", "P_X" + k); assert.deepEqual([q.min, q.max, q.def], [min, max, def], "P_X" + k); }
   });
   await t("real 2.7: a USER the editor packs loads with every value; one that 2.6 stored, too", async () => {
-    for (let i = 0; i < 12; i++) { const p = sound((k, a, z) => (i === 0 ? a : i === 1 ? z : rnd(a, z))), b = bank([rec(p)]); if (i === 11) b.set(R26[0], 4);
-      await bkWrite(u.rq, S.UP3.OBJ0, b); await load(0); const d = await load(1); assert.equal(d.engine, E); const w = S.decodeUpBank3(b)[0].p; assert.deepEqual(L.map(([k]) => d.p[72 + k]), L.map(([k]) => w[72 + k]), "sound " + i);
+    for (let i = 0; i < 12; i++) { const p = sound((k, a, z) => (i === 0 ? a : i === 1 || (k === 8 && i % 2) ? z : rnd(a, z))), b = bank([rec(p)]); if (i === 11) b.set(R26[0], 4);
+      await bkWrite(u.rq, S.UP3.OBJ0, b); await load(0); const d = await load(1); assert.equal(d.engine, E); const w = S.decodeUpBank3(b)[0].p; assert.deepEqual(own(d.p), own(w), "sound " + i);
       assert.deepEqual([...await bkRead(u.rq, (await bkList(u.rq)).find((x) => x.id === S.UP3.OBJ0))], [...b]); }
   });
 }

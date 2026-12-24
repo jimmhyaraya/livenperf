@@ -13,8 +13,8 @@
 //            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it),
 //            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=2648a8ad";
-import { XPK } from "./xpack.js?v=2648a8ad";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=3eece782";
+import { XPK } from "./xpack.js?v=3eece782";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -33,15 +33,15 @@ const XDEF = { 0: 104, 29: 16, 30: 2, 32: 64 };                   // (those plac
 const PK = { BIT: 0x40, AT: [25, 26, 27, 29, 30, 31, 32, 49, 50, 51, 52, 40, 0, 39, 58], E: { 13: XPK["J-PRO"] } };
 function unpack27(e, b, o) {
   const x = new Array(OWN.N).fill(0); let at = 0;
-  for (const [k, bits, min, max] of PK.E[e]) { let v = 0; for (let i = 0; i < bits; i++, at++) v |= (b[o + 18 + PK.AT[at >> 3]] >> (at & 7) & 1) << i; x[k] = Math.min(max, min + v); }
+  for (const [k, bits, min, max, , y, ymax] of PK.E[e]) { let v = 0; for (let i = 0; i < bits; i++, at++) v |= (b[o + 18 + PK.AT[at >> 3]] >> (at & 7) & 1) << i; x[k] = Math.min(max, min + v); if (y !== undefined) x[y] = Math.max(0, Math.min(ymax, min + v - max)); }
   return x;
 }
 function pack27(e, x, b, o) {
   for (const id of PK.AT) b[o + 18 + id] = 0; let at = 0;
-  for (const [k, bits, min, max] of PK.E[e]) { const v = Math.max(min, Math.min(max, x[k] | 0)) - min; for (let i = 0; i < bits; i++, at++) b[o + 18 + PK.AT[at >> 3]] |= (v >> i & 1) << (at & 7); }
+  for (const [k, bits, min, max, , y, ymax] of PK.E[e]) { const v = Math.max(min, Math.min(max, x[k] | 0)) - min + (y !== undefined && x[k] >= max ? Math.max(0, Math.min(ymax, x[y] | 0)) : 0); for (let i = 0; i < bits; i++, at++) b[o + 18 + PK.AT[at >> 3]] |= (v >> i & 1) << (at & 7); }
 }
 // does this sound need the packed form? (the same sound without: 2.6 reads it too)
-const needs27 = (e, p) => !!PK.E[e] && PK.E[e].some(([k, , , , def]) => ![0, 1, 8, 9, 10, 11].includes(k) && (p[OWN.ID0 + k] | 0) !== def);
+const needs27 = (e, p) => !!PK.E[e] && PK.E[e].some(([k, , , max, def, y]) => (![0, 1, 8, 9, 10, 11].includes(k) && (p[OWN.ID0 + k] | 0) !== def) || (y !== undefined && p[OWN.ID0 + k] >= max && p[OWN.ID0 + y] > 0));
 export const is27u = (info) => !!info && is26u(info) && (info.engines || [])[3] === "-";
 export const hasOwn = (p) => !!p && p.length > OWN.ID0;
 export const cutP = (p, np) => [...p.slice(0, np), ...p.slice(OWN.ID0)];   // (p's np values, and its engine's own when it has them)
@@ -299,7 +299,7 @@ const before26 = (name, e) => (name === "J-106" ? { 0: e[0] === 1 || e[0] === 2 
   : name === "J-CZ1" ? { 5: e[5] > 1 ? 0 : e[5] } : {});
 
 // a J-PRO sound as this unit can have it: of before 2.7, with 2.6's own values only
-export const fit26 = (e, p, info) => { if (is27u(info) || !PK.E[e] || !hasOwn(p)) return p; const q = p.slice(); PK.E[e].forEach(([k, , , , def]) => { if (![0, 1, 8, 9, 10, 11].includes(k)) q[OWN.ID0 + k] = def; }); return q; };
+export const fit26 = (e, p, info) => { if (is27u(info) || !PK.E[e] || !hasOwn(p)) return p; const q = p.slice(); PK.E[e].forEach(([k, , , , def, y]) => { if (![0, 1, 8, 9, 10, 11].includes(k)) q[OWN.ID0 + k] = def; if (y !== undefined) q[OWN.ID0 + y] = 0; }); return q; };
 // ---- the file
 // sounds: [{name, kind, engine (index), np, p, pat?, seq?, needs?, credit?, license?}] (credit: who made it and where it
 // comes from, as its license asks, e.g. "Matt Tytel - Helm factory preset 'X' - adapted"; license: an SPDX id, none = CC-BY-4.0); info: the unit's INFO (engine names)

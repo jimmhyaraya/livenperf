@@ -27,8 +27,10 @@ const { chromium } = require("playwright"), assert = require("node:assert/strict
     const want = p26.slice(), did = async (k, i) => { await press(k, i); J.SW[k].set(want, J.SW[k].get(want) ^ 1 << i); assert.equal(await on(k), J.SW[k].get(want), k); };
     await did("dst", 2); await did("wa", 1); await did("wb", 2); await did("shape", 0); await did("shape", 2); await did("mode", 0); await did("sync", 0); await did("kbd", 0); if (wheel) { await did("wmF", 0); await did("wmR", 2); }
     assert.match((await sed.locator(".grro").allInnerTexts()).join(" "), /A FREQ\+FILTER[\s\S]*SAW\+SQR/i); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + w + ".png" });
-    const cut = sed.locator(".vc", { has: p.locator(".vclab", { hasText: /^CUTOFF$/ }) }); await cut.focus(); await cut.press("End"); J.DIAL.cut.set(want, 167); await p.waitForTimeout(900);
-    const ids = [10, 13, 14, 15, ...Array.from({ length: 26 }, (_, i) => 64 + i)], live = await p.evaluate(() => globalThis.__lnpDemo.trk[0].p.slice()); assert.deepEqual(ids.map((i) => live[i]), ids.map((i) => want[i]), "the unit has them");
+    const cut = sed.locator(".vc", { has: p.locator(".vclab", { hasText: /^CUTOFF$/ }) }); await cut.focus(); await cut.press("End"); J.DIAL.cut.set(want, 167); await p.waitForTimeout(900); assert.match(await cut.locator(".vcval").innerText(), /^167$/);
+    const att = sed.locator('.vc:has(.vclab:text-is("ATTACK"))').last(); await att.focus(); await att.press("End"); J.DIAL.fatk.set(want, 154); assert.match(await att.locator(".vcval").innerText(), /^154$/); await p.waitForTimeout(500);
+    if (wheel) { await cut.focus(); await cut.press("Home"); J.DIAL.cut.set(want, -40); assert.match(await cut.locator(".vcval").innerText(), /^-40$/); await p.waitForTimeout(500); }
+    const ids = [10, 13, 14, 15, ...Array.from({ length: 27 }, (_, i) => 64 + i)], live = await p.evaluate(() => globalThis.__lnpDemo.trk[0].p.slice()); assert.deepEqual(ids.map((i) => live[i]), ids.map((i) => want[i]), "the unit has them");
     await p.locator(".sed button", { hasText: /^Save to U01/i }).click(); await p.waitForTimeout(1800); const r = S.decodeUpBank3(Uint8Array.from(await p.evaluate(() => [...globalThis.__lnpDemo.objs.get(52)])))[0]; assert.ok(r.pk); assert.deepEqual(ids.map((i) => r.p[i]), ids.map((i) => want[i]), "saved");
     await open("AN A"); assert.equal(await p.locator(".sed .slab", { hasText: "VOICE" }).locator("..").locator(".vclab", { hasText: /^TYPE$/i }).count(), 1); await p.close(); console.log("ok -", w);
   }

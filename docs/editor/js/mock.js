@@ -3,13 +3,13 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { XPK } from "./xpack.js?v=2648a8ad";
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=2648a8ad";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=2648a8ad";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=2648a8ad";
-import { encodeVel, decodeVel } from "./glo.js?v=2648a8ad";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=2648a8ad";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=2648a8ad";
+import { XPK } from "./xpack.js?v=3eece782";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=3eece782";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=3eece782";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=3eece782";
+import { encodeVel, decodeVel } from "./glo.js?v=3eece782";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=3eece782";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=3eece782";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)
@@ -301,7 +301,7 @@ function soundSide(dev) {
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
-  D26 = opts.d26 && opts.d27 ? { ...opts.d26, ENG26: opts.d26.ENG26.map((x) => (x && /^(CHIP|OPS4)$/.test(x[0]) ? null : x && XPK[x[0]] ? [...x.slice(0, 3), { ...Object.fromEntries(XPK[x[0]].map(([k, , min, max, def]) => [72 + k, [0, min, max, def, "X" + k, "", ""]])), ...x[3] }, ...x.slice(4)] : x)) } : opts.d26 || null; NENGF = D26 ? D26.ENG26.length : 26;
+  D26 = opts.d26 && opts.d27 ? { ...opts.d26, ENG26: opts.d26.ENG26.map((x) => (x && /^(CHIP|OPS4)$/.test(x[0]) ? null : x && XPK[x[0]] ? [...x.slice(0, 3), { ...Object.fromEntries(XPK[x[0]].flatMap(([k, , min, max, def, y, ymax]) => [[72 + k, [0, min, max, def, "X" + k, "", ""]], ...(y === undefined ? [] : [[72 + y, [0, 0, ymax, 0, "X" + y, "", ""]]])])), ...x[3] }, ...x.slice(4)] : x)) } : opts.d26 || null; NENGF = D26 ? D26.ENG26.length : 26;
   ENGS = D26 ? D26.ENG26.map((x) => (x ? x[0] : "-")) : opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
   if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || (opts.engines === "all" || D26 ? NENGF : 27)) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)

@@ -9,7 +9,7 @@
 //   KEYS     (EDIT 2)  FREQ over the keyboard: TRK's slope around C4 (the faint line: a semitone a semitone)
 //   DRIFT    (EDIT 2)  DRFT's slow random wander of FREQ (and the clock) over 8 s, the reach it may go to
 // ENV and LFO stay (graphs.js): a noise sound is mostly its envelope (hats, snares, risers), the LFO on FLT its sweep.
-import { FS, clamp, lerp, FREQS, RESP_N, freqX, cutoffHz, noteHz, NOTE16_C4, fmtHz, dbY, noise } from "./gr-core.js?v=2648a8ad";
+import { FS, clamp, lerp, FREQS, RESP_N, freqX, cutoffHz, noteHz, NOTE16_C4, fmtHz, dbY, noise } from "./gr-core.js?v=3eece782";
 
 const dB = (m) => 20 * Math.log10(Math.max(m, 1e-6));
 const hzOf = (m) => noteHz(m && m.pitch16 ? m.pitch16 : NOTE16_C4);

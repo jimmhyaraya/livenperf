@@ -301,7 +301,7 @@ function soundSide(dev) {
 
 // -> {send(bytes), onmessage}: a MIDI port pair in one object
 export function makeMockDevice(opts = {}) {
-  D26 = opts.d26 && opts.d27 ? { ...opts.d26, ENG26: opts.d26.ENG26.map((x) => (x && /^(CHIP|OPS4)$/.test(x[0]) ? null : x && XPK[x[0]] ? [...x.slice(0, 3), { ...Object.fromEntries(XPK[x[0]].map(([k, , min, max, def]) => [72 + k, [0, min, max, def, "X" + k, "", ""]])), ...x[3] }, ...x.slice(4)] : x)) } : opts.d26 || null; NENGF = D26 ? D26.ENG26.length : 26;
+  D26 = opts.d26 && opts.d27 ? { ...opts.d26, ENG26: opts.d26.ENG26.map((x) => (x && /^(CHIP|OPS4)$/.test(x[0]) ? null : x && XPK[x[0]] ? [...x.slice(0, 3), { ...Object.fromEntries(XPK[x[0]].flatMap(([k, , min, max, def, y, ymax]) => [[72 + k, [0, min, max, def, "X" + k, "", ""]], ...(y === undefined ? [] : [[72 + y, [0, 0, ymax, 0, "X" + y, "", ""]]])])), ...x[3] }, ...x.slice(4)] : x)) } : opts.d26 || null; NENGF = D26 ? D26.ENG26.length : 26;
   ENGS = D26 ? D26.ENG26.map((x) => (x ? x[0] : "-")) : opts.engines === "all" ? ENGINE_NAMES.slice(0, NENGF) : DEMO_ENGS;   // (2.0: no REZO, the 2.1 prototype; LNP_CUERPO 0)
   const objs = opts.objects || demoObjects(opts.board, opts.u2, opts.s3);
   if (opts.vel && !objs.has(97)) objs.set(97, encodeVel(Array.from({ length: (opts.nengines || (opts.engines === "all" || D26 ? NENGF : 27)) + 1 }, (_, i) => ({ curve: i % 5, min: 1 + i, max: 127 }))));   // (2.0: GLO > VELO)
