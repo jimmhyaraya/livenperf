@@ -15,7 +15,7 @@ export const OWN_PANELS = {
     [S("FILTER", 10, [{ pick: 58, label: "TYPE", n: ["LP", "BP", "HP"] }, ["CUTOFF", 68], ["RESONANCE", 69], ["ENV", 5], ["KEYBOARD", 71], ["DRIVE", 70]]), ENV()],
     [LFO(9, PITCH, FILT, SHAPE, AMP), S("ENV TO", 4, [["PITCH", 6], ["SHAPE", 7]]), GLIDE]] },
   SUPERSAW: { skin: "f", rows: [
-    [S("SUPER SAW", 8, [{ pick: 66, label: "SAWS", n: ["3", "5", "7"] }, ["DETUNE", 64], ["MIX", 65], ["SUB", 67]]), S("FILTER", 8, [["HPF", 68], ["CUTOFF", 69], ["RESO", 70], ["ENV", 5], ["DRIVE", 71]])],
+    [S("SUPER SAW", 8, [{ pick: 66, label: "SAWS", n: ["3", "5", "7"] }, ["DETUNE", 64], ["MIX", 65], ["SUB", 67]]), S("FILTER", 8, [["HPF", 68], ["CUTOFF", 69], ["RESONANCE", 70], ["ENV", 5], ["DRIVE", 71]])],
     [ENV(), LFO(9, PITCH, FILT, AMP), GLIDE]] },
   ACID: { rows: [
     [S("BASS LINE", 12, [["TUNING", 71], ["CUTOFF", 65], ["RESONANCE", 66], ["ENV MOD", 67], ["DECAY", 68], ["ACCENT", 69]])],
@@ -31,7 +31,7 @@ export const OWN_PANELS = {
     [S("STRIKE", 8, [["BRIGHT", 66], ["DECAY", 67], ["SNAP", 68], ["VELOCITY", 70]]), S("AMP", 2, [["DRIVE", 69]]), ENV(6)]] },
   REED: { skin: "f", rows: [
     [S("REGISTERS", 12, [{ pick: 64, n: ["8'", "16'", "16+8", "MUSETTE", "MASTER", "BANDO", "HARM"], tab: true }]), S("REEDS", 5, [["DETUNE", 65], ["BRIGHT", 66], ["AIR", 67]])],
-    [S("BELLOWS", 4, [["PRESSURE", 68], ["SHAKE", 69]]), S("CABINET", 4, [["CUTOFF", 70], ["RESO", 71]]), ENV(5)]] },
+    [S("BELLOWS", 4, [["PRESSURE", 68], ["SHAKE", 69]]), S("CABINET", 4, [["CUTOFF", 70], ["RESONANCE", 71]]), ENV(5)]] },
   WAVE: { rows: [
     [S("WAVETABLE A", 9, [{ pick: 64, n: ["BASIC", "RESO", "PWM", "SYNC", "VOCAL", "ORGAN", "BELL", "DIGI"], tab: true }]), S("SCAN", 5, [["POSITION", 65], ["ENV", 66], ["LFO", 15]])],
     [S("WAVETABLE B", 9, [{ pick: 67, n: ["BASIC", "RESO", "PWM", "SYNC", "VOCAL", "ORGAN", "BELL", "DIGI"], tab: true }]), S("VECTOR", 5, [["A - B", 68], ["MOTION", 69]])],
@@ -48,7 +48,7 @@ export const OWN_PANELS = {
     [S("VOICE SOURCE", 5, [["BUZZ", 68], ["BREATH", 69]]), S("CHOIR", 2.4, [["SPREAD", 71]]), ENV(6)], [LFO(9, PITCH, SHAPE, AMP), GLIDE]] },
   NOISE: { rows: [
     [S("SOURCE", 10, [{ pick: 64, label: "MODE", n: ["ANALOG", "DUST", "LFSR", "METAL"] }, ["COLOR", 65], ["", 69], ["", 71]])],
-    [S("FILTER", 7, [["FREQUENCY", 66], ["RESONANCE", 67], ["KEYBOARD", 68], ["ENV", 5]]), S("MOTION", 2, [["DRIFT", 70]]), ENV()], [LFO(9, PITCH, FILT, AMP)]] },
+    [S("FILTER", 7, [["CUTOFF", 66], ["RESONANCE", 67], ["ENV", 5], ["KEYBOARD", 68]]), S("MOTION", 2, [["DRIFT", 70]]), ENV()], [LFO(9, PITCH, FILT, AMP)]] },
   SAMPLE: { rows: [
     [S("SAMPLE", 7, [["SET", 64], ["TUNE", 65], { pick1: 67, n: ["LOOP"] }]), S("TONE", 6, [["CUTOFF", 68], ["BITS", 66], ["DRIVE", 70]])], [ENV(6), LFO(9, PITCH, FILT, AMP)]] },
   SLICE: { rows: [

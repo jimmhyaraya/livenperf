@@ -32,9 +32,11 @@ export function knob(q, v, onChange) {
     el.setAttribute("aria-valuenow", cur); el.setAttribute("aria-valuetext", text());
   };
   const set = (x) => { x = clamp(Math.round(x), q.min, q.max); if (x === cur) return; cur = x; draw(); onChange(x); };
+  // a finger takes the control after 8 px up or down: before that it may be going sideways, to the next section, or only resting
   let drag = null;
-  el.addEventListener("pointerdown", (e) => { if (e.button) return; el.setPointerCapture(e.pointerId); drag = { y: e.clientY, v: cur }; el.classList.add("on"); el.focus(); e.preventDefault(); });
-  el.addEventListener("pointermove", (e) => { if (!drag) return; const k = e.shiftKey ? 600 : 160; set(drag.v + ((drag.y - e.clientY) * Math.max(range, 1)) / k); });
+  const take = (e) => { drag.on = true; drag.y = e.clientY; el.setPointerCapture(e.pointerId); el.classList.add("on"); el.focus({ preventScroll: true }); };
+  el.addEventListener("pointerdown", (e) => { if (e.button) return; drag = { y: e.clientY, v: cur, on: false }; if (e.pointerType !== "touch") take(e); e.preventDefault(); });
+  el.addEventListener("pointermove", (e) => { if (!drag) return; if (!drag.on) { if (Math.abs(e.clientY - drag.y) < 8) return; take(e); } const k = e.shiftKey ? 600 : 160; set(drag.v + ((drag.y - e.clientY) * Math.max(range, 1)) / k); });
   const up = () => { drag = null; el.classList.remove("on"); };
   el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
   el.addEventListener("wheel", (e) => { if (document.activeElement !== el && !e.ctrlKey) return; e.preventDefault(); set(cur + (e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 1 : Math.max(1, Math.round(range / 64)))); }, { passive: false });

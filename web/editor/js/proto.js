@@ -163,6 +163,7 @@ export function replyMatches(cmd, args, a) { return (echoes[cmd] || []).every(([
 // ------------------------------------------------------------ the queue ---
 // One request on the wire at a time (the device answers each with exactly one reply, or none when it does not know
 // the command): each waits its turn, is sent, and is retried after its timeout as many times as asked.
+// wide: how many may be on the wire (a host that hands the replies over every 50 ms, the VIBE's window: one at a time is slow).
 export class Link {
   constructor(send, opts = {}) {
     this.sendRaw = send;
@@ -170,31 +171,32 @@ export class Link {
     this.onPush = opts.onPush || (() => {});
     this.closed = false;
     this.waiting = [];                                    // requests not sent yet
-    this.active = null;                                   // the one on the wire
+    this.wide = opts.wide || 1;
+    this.active = [];                                     // the ones on the wire, in the order they went
   }
   request([cmd, args], opt = {}) {
     if (this.closed) return Promise.reject(new Error("closed"));
     return new Promise((resolve, reject) => {
       this.waiting.push({ cmd, args, resolve, reject, wait: opt.timeout || this.timeout, tries: 1 + (opt.retries ?? 1) });
-      if (!this.active) this.next();
+      this.next();
     });
   }
   next() {
-    this.active = this.closed ? null : this.waiting.shift() || null;
-    if (this.active) this.transmit(this.active);
+    while (!this.closed && this.waiting.length && this.active.length < this.wide) { const job = this.waiting.shift(); this.active.push(job); this.transmit(job); }
   }
   transmit(job) {
     job.tries--;
     try { this.sendRaw(frame(job.cmd, job.args)); }
     catch (e) { this.settle(job, e); return; }
     job.timer = setTimeout(() => {
-      if (this.active !== job) return;
+      if (!this.active.includes(job)) return;
       if (job.tries > 0) this.transmit(job);
       else this.settle(job, new Error(`no answer to command ${job.cmd}`));
     }, job.wait);
   }
   settle(job, err, value) {
-    if (this.active !== job) return;
+    if (!this.active.includes(job)) return;
+    this.active.splice(this.active.indexOf(job), 1);
     clearTimeout(job.timer);
     if (err) job.reject(err); else job.resolve(value);
     this.next();
@@ -208,8 +210,8 @@ export class Link {
       return;
     }
     if (PUSH.has(f.cmd)) { this.onPush(f); return; }
-    const job = this.active;
-    if (job && job.cmd === f.cmd && replyMatches(job.cmd, job.args, f.a)) this.settle(job, null, f.a);
+    const job = this.active.find((j) => j.cmd === f.cmd && replyMatches(j.cmd, j.args, f.a));
+    if (job) this.settle(job, null, f.a);
   }
   // F0 7D 46 4C 7E seq last <bytes> F7, seq 0, 1, 2... (last 1 on the final one) -> F0 7D 46 4C <the bytes joined> F7;
   // a piece out of order drops what was gathered (the request then times out and is retried, as a lost reply)
@@ -227,9 +229,9 @@ export class Link {
   }
   close() {
     this.closed = true;
-    const all = [this.active, ...this.waiting].filter(Boolean);
-    if (this.active) clearTimeout(this.active.timer);
-    this.active = null; this.waiting = [];
+    const all = [...this.active, ...this.waiting];
+    for (const job of this.active) clearTimeout(job.timer);
+    this.active = []; this.waiting = [];
     for (const job of all) job.reject(new Error("closed"));
   }
 }
@@ -254,15 +256,16 @@ export async function bkList(rq) {
 let getStep = 256;
 export const readStep = () => getStep;
 export async function bkRead(rq, it, progress = () => {}) {
-  const data = new Uint8Array(it.len);
-  for (let off = 0; off < it.len; off += getStep) {
+  const data = new Uint8Array(it.len), wide = rq.wide || 1;
+  const piece = async (off) => {
     const n = Math.min(getStep, it.len - off);
     const g = parse[CMD.BK_GET](await rq(req.bkGet(it.id, off, n), { timeout: 1500, retries: 2 }));
     if (g.rc) throw new DeviceError(g.rc === 5 ? "stale" : "read", `GET ${it.id}+${off} rc ${g.rc}`);
     if (g.data.length !== n) throw new DeviceError("read", `GET ${it.id}+${off}: ${g.data.length} bytes`);
     data.set(g.data, off);
     progress(n);
-  }
+  };
+  for (let off = 0; off < it.len; off += getStep * wide) await Promise.all(Array.from({ length: wide }, (_, i) => off + i * getStep).filter((x) => x < it.len).map(piece));
   if (crc32(data) !== it.crc) throw new DeviceError("stale", `object ${it.id}: CRC`);
   return data;
 }

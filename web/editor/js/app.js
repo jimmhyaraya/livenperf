@@ -2296,7 +2296,7 @@ function soundEditor(s) {
     return [[scc, h("fieldset", { class: "pg" + (wells ? " vzp" : "") + (gr ? " grp" : "") + (scc ? " " + scc : "") }, gr ? gr.head : h("legend", {}, cap, pgHelp(scc, cap)),
       ...(SFIRST.has(scc) && !gr ? [ctls, wells] : [wells, ctls, nenote]))]];
   }).map(([scc, el]) => [scc, [].concat(el).filter(Boolean)]);
-  return h("div", { class: "sed" }, s.slot === "YE" ? ye.head(d, revert, [viewCtl(), abCtl()]) : sed.syn ? SY.head(d, revert, { view: viewCtl(), ab: abCtl(), tr: transCtl(), turn: hasPanel ? () => { localStorage.setItem("lnp-ed-panel", panelOn ? "0" : "1"); render(); } : null, on: panelOn }) : sndHead(), sed.waitEl,
+  return h("div", { class: "sed" }, s.slot === "YE" ? ye.head(d, revert, [viewCtl(), abCtl()]) : sed.syn ? SY.head(d, revert, { view: viewCtl(), ab: abCtl(), tr: transCtl() }) : sndHead(), sed.waitEl,
     panelOn ? panel() : h("div", { class: "sedgrid" }, parts.filter(([c]) => MAIN.includes(c)).flatMap(([, el]) => el)),
     h("div", { class: "sedstrip" }, parts.filter(([c]) => (panelOn || !MAIN.includes(c)) && c !== "arppat").flatMap(([, el]) => el),
       // (2.0) the keyboard is folded in the editor too: its button ends the strip, the keys open below it
@@ -3657,13 +3657,13 @@ let playLang = null;
 const playSend = (b) => (ONBOARD && BX.boxMidi(b)) || PT.usbMidi(b) || PT.emuMidi(b) || !!(dev && dev.mock);   // (the unit on USB, else the emulator tab; the Demo only pretends)
 const playBox = () => {
   if (playEl && playLang !== lang) { playEl.detach(); playEl = null; }   // (the panel's texts are built once: new language, new panel)
-  if (!playEl) { playEl = playPanel({ h, T, send: playSend, channel: () => 0, demo: () => !!(dev && dev.mock) }); playLang = lang; }
+  if (!playEl) { playEl = playPanel({ h, T, send: playSend, channel: () => 0, demo: () => !!(dev && dev.mock), ...(ONBOARD ? { collapsed: false } : {}) }); playLang = lang; }
   playEl.setConnected(!!dev);
   return playEl;
 };
 const nolnp = (t) => (/[^\x20-\x7e]/.test(String(t)) ? " nolnp" : "");   // (the LNP fonts are ASCII only: other text goes in the system font)
 // (2.0) the Sounds tab: the keyboard folded into one line until it is asked for (or a sound is heard)
-let kbOpen = ONBOARD && innerHeight > 620;
+let kbOpen = ONBOARD;                                    // (on board always there, folded or not: js/pages.js)
 const kbBox = () => h("div", { class: "kbfold" + (kbOpen ? " open" : "") }, hp(h("button", { class: "small kbtn", "aria-expanded": kbOpen ? "true" : "false", title: T("tipKb"), onclick: () => { kbOpen = !kbOpen; render(); } }, ic(kbOpen ? "dn" : "rt"), " " + T("kbBtn")), "snd.kb"), kbOpen ? playBox() : null);
 // (2.0) the type filter as pills coloured by category (BASS, KEYS...), ALL first; again on the lit one = all
 const kindChips = (f) => h("div", { class: "kindchips", role: "group", "aria-label": T("kindF") }, hq("snd.chips", T("kindF")),
@@ -4340,7 +4340,7 @@ $("bLang").onclick = () => { lang = lang === "es" ? "en" : "es"; localStorage.se
 $("tabs").onclick = (e) => { const t = e.target.dataset.tab; if (t) { if (undo && undo.where === "drop") undo = null; tab = t; render(); if (t === "synth") SY.back(); if (t === "device" && langC && !busy) langC.again(); } };
 window.addEventListener("beforeunload", (e) => { if (dev && (st.dirty || SY.dirty() || SY.waiting || langC && langC.busy())) { e.preventDefault(); e.returnValue = T("unsaved"); } });
 // ---------------------------------------------------------------- on board ---
-const SY = synthPage({ h, T, sq, ask, say, sayK, render, info: () => st.info, users: () => users && users.recs, ready: () => !!(dev && st.info && users && !users.err), sed: () => sed, abLost, uLabel, upName, kinds: USER_KINDS, colors: KCOL, uses: uEdUses,
+const SY = synthPage({ library: () => { tab = "users"; render(); scrollTo(0, 0); }, h, T, sq, ask, say, sayK, render, info: () => st.info, users: () => users && users.recs, ready: () => !!(dev && st.info && users && !users.err), sed: () => sed, abLost, uLabel, upName, kinds: USER_KINDS, colors: KCOL, uses: uEdUses,
   names: (e) => { const l = pnOf().map.get(e); if (!l) wantNames([e]); return l || null; }, nameOf: async (e, p) => { await facNameNow(e, p); return facName(e, p); }, kind: (e, n) => kindOfPreset(e, n) || "", kindOf: async (e, p) => kindOfPreset(e, facName(e, p) || "") || "",
   choices: () => engineChoices(st.info).filter(([, n]) => n && n !== "-"), presets: (e, l) => presetChoices(st.info, e, l), usable: (r) => !newerU(r) && !goneU(r), record: (r) => mapByCount(r.p, r.np, st.info.pcount), mix: new Set([0, 39, 40]),
   open: synOpen, editor: () => soundEditor(uSong), write: writeUsers, free: () => freeUsers(1)[0] ?? null,

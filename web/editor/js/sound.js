@@ -79,10 +79,12 @@ export class SoundEditor {
     // (QW-26-1: the values of a SAMPLE the unit plays as another: asked with a set of the user's on the track, which it always leaves)
     const c = this.cur, lent = this.t != null && this.kind === 1 && is26u(this.info) && c && c.engine === engineByte && this.info.engines[engineByte] === "SAMPLE" && this.stoodIn(c, await this.dump(this.t));
     if (lent) { const p = c.p.slice(); p[this.info.pe0] = 127; await this.put({ ...c, p }); for (const id of ids) this.descs.delete(`${engineByte}:${id}`); }
+    const keyOf = (id) => id >= this.info.pe0 || (is26u(this.info) && engineByte !== this.info.nengines) ? `${engineByte}:${id}` : engineByte === this.info.nengines ? `d:${id}` : `c:${id}`;
+    if (fresh) for (const id of ids) if (id >= this.info.pe0) this.descs.delete(keyOf(id));
+    const miss = [...new Set(ids)].filter((id) => !this.descs.has(keyOf(id))), n = this.rq.wide || 1;
+    for (let i = 0; i < miss.length; i += n) await Promise.all(miss.slice(i, i + n).map(async (id) => { this.descs.set(keyOf(id), parseDesc(await this.ask(C.DESC, [0, id]))); }));
     for (const id of ids) {
-      const key = id >= this.info.pe0 || (is26u(this.info) && engineByte !== this.info.nengines) ? `${engineByte}:${id}` : engineByte === this.info.nengines ? `d:${id}` : `c:${id}`;
-      if (fresh && id >= this.info.pe0) this.descs.delete(key);
-      if (!this.descs.has(key)) this.descs.set(key, parseDesc(await this.ask(C.DESC, [0, id])));
+      const key = keyOf(id);
       out[id] = is26u(this.info) ? asUnit(this.descs.get(key)) : this.descs.get(key);
     }
     if (lent) await this.put(c);

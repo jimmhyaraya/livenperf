@@ -8,11 +8,11 @@ import { Link, splitFrames } from "./proto.js";
 
 export const BOX_PROTO = 1;
 const BEAT = 5000, DEAD = 15000;
-let out = null, note = null;                             // (the open way's raw send; how a note goes, where it is not by that)
+let out = null, note = null;                             // (the open way's raw send; how a note goes, where it is not by that: its loudness 0 to 1)
 const err = (key, more) => Object.assign(new Error(key), { key }, more);
 // identity from what the box says: its firmware "2.7" (or "2.7.1") as the USB's 567270
 export const boxId = (m) => { const v = /^(\d+)\.(\d+)(?:\.(\d+))?/.exec(m.fw || ""), ye = /yei/i.test(m.model || ""), n = v ? (ye ? 568000 : 567000) + v[1] * 100 + v[2] * 10 + +(v[3] || 0) : 0; return { text: `${m.model}_${n}`, model: String(m.model || ""), version: n }; };
-const slow = (link) => (r, o = {}) => link.request(r, { ...o, timeout: Math.max(1500, o.timeout || 0) });   // (TCP loses nothing: asked again only when it really did not answer)
+const slow = (link) => Object.assign((r, o = {}) => link.request(r, { ...o, timeout: Math.max(1500, o.timeout || 0) }), { wide: link.wide });   // (TCP loses nothing: asked again only when it really did not answer)
 
 // onLost(why): "cut" (the network, the phone asleep) or the box's bye
 export function openBox({ pin = "", take = false, url, onPush, onLost, WS = globalThis.WebSocket } = {}) {
@@ -39,13 +39,13 @@ export function openBox({ pin = "", take = false, url, onPush, onLost, WS = glob
 }
 
 export async function openVibe({ onPush, vibe = globalThis.vibe } = {}) {
-  if (!vibe || !vibe.send || !vibe.onData) throw err("bxNo");
-  const send = (b) => vibe.send(Uint8Array.from(b)), link = new Link(send, { timeout: 1500, onPush }); vibe.onData((d) => { for (const f of splitFrames(d instanceof ArrayBuffer ? new Uint8Array(d) : d)) link.receive(f); });   // (several replies may come in one)
-  await link.request([1, []], { retries: 3 }).catch((e) => { link.close(); throw Object.assign(e, { key: "bxNo" }); }); out = send; note = vibe.note ? (n, v) => vibe.note(n, v) : null;
+  if (!vibe || !vibe.send || !vibe.onData) throw err("bxNoVibe");
+  const send = (b) => vibe.send(Uint8Array.from(b)), link = new Link(send, { timeout: 1500, onPush, wide: 8 }); vibe.onData((d) => { for (const f of splitFrames(d instanceof ArrayBuffer ? new Uint8Array(d) : d)) link.receive(f); });   // (several replies may come in one)
+  await link.request([1, []], { retries: 3 }).catch((e) => { link.close(); throw Object.assign(e, { key: "bxNoVibe" }); }); out = send; note = vibe.note ? (n, v) => vibe.note(n, v) : null;
   return { name: "VIBE", id: null, rq: slow(link), close: () => { link.close(); if (out === send) out = note = null; } };
 }
 // one channel message to the instrument, while there is a way open
-export function boxMidi(b) { if (!out || b.length !== 3 || (b[0] & 15) === 15) return false; const k = b[0] & 0xF0; try { if (!note) out(b); else if (k === 0x90 || k === 0x80) note(b[1], k === 0x90 ? b[2] : 0); else return false; return true; } catch { return false; } }
+export function boxMidi(b) { if (!out || b.length !== 3 || (b[0] & 15) === 15) return false; const k = b[0] & 0xF0; try { if (!note) out(b); else if (k === 0x90 || k === 0x80) note(b[1], k === 0x90 ? b[2] / 127 : 0); else return false; return true; } catch { return false; } }
 
 // ---------------------------------------------------------------- the shell ---
 // c: {h, T, connect(o), tab(), go(tab), host, sed()}
@@ -62,8 +62,8 @@ export function shell(c) {
 
   // a knob under the finger: its name and value over it
   const bub = h("div", { class: "bub", hidden: true }, h("b"), h("span")); document.body.append(bub); let at = null;
-  const tell = () => { if (!at || !at.isConnected) { bub.hidden = true; at = null; return; } const r = at.getBoundingClientRect(), w = bub.offsetWidth; bub.firstChild.textContent = at.getAttribute("aria-label") || ""; bub.lastChild.textContent = at.getAttribute("aria-valuetext") || ""; bub.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + "px"; bub.style.top = Math.max(6, r.top - bub.offsetHeight - 14) + "px"; };
-  document.addEventListener("pointerdown", (e) => { const k = e.pointerType !== "mouse" && e.target.closest && !e.target.closest(".hlp, .hlpc") && e.target.closest(".vc[role=slider]"); if (k) { at = k; bub.hidden = false; tell(); } });
+  const tell = () => { if (!at || !at.isConnected) { bub.hidden = true; at = null; return; } if (bub.hidden) { if (!at.classList.contains("on")) return; bub.hidden = false; } const r = at.getBoundingClientRect(), w = bub.offsetWidth; bub.firstChild.textContent = at.getAttribute("aria-label") || ""; bub.lastChild.textContent = at.getAttribute("aria-valuetext") || ""; bub.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + "px"; bub.style.top = Math.max(6, r.top - bub.offsetHeight - 14) + "px"; };
+  document.addEventListener("pointerdown", (e) => { const k = e.pointerType !== "mouse" && e.target.closest && !e.target.closest(".hlp, .hlpc") && e.target.closest(".vc[role=slider]"); if (k) at = k; });
   document.addEventListener("pointermove", () => { if (at) requestAnimationFrame(tell); }); for (const n of ["pointerup", "pointercancel"]) document.addEventListener(n, () => { at = null; bub.hidden = true; });
 
   // a question in the page itself: the browser's own box stops everything, and a window inside another program may not have it

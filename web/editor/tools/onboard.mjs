@@ -21,7 +21,8 @@ let html = rd("index.html"); const sheets = [...html.matchAll(/<link rel="styles
 let css = sheets.map(rd).join("\n").replace(/url\(\.\.\/fonts\/([a-z]+\.ttf)[^)]*\)/g, (_, f) => (vibe ? `url(data:font/ttf;base64,${b64(f)})` : `url(fonts/${f})`));
 const build8 = createHash("sha256").update(js + css + html).digest("hex").slice(0, 8);
 html = html.replace(/<link rel="stylesheet"[^>]*>\n/g, "").replace("</head>", `<link rel="stylesheet" href="editor.css?v=${build8}">\n</head>`).replace(/<script type="module"[^>]*><\/script>/, `<script src="editor.js?v=${build8}"></script>`).replace(/@VERSION@/g, version).replace(/@BUILD@/g, build8).replace(/<footer[\s\S]*?<\/footer>\n/, "");
-if (vibe) { const pick = "data:image/svg+xml;base64," + readFileSync(path.join(dir, "pick.svg")).toString("base64"); html = html.replaceAll('"pick.svg"', `"${pick}"`).replace(/\?v=[0-9a-f]{8}/g, ""); }
+// (vibe-editor.js is the program's own, put beside this page by it: it makes window.vibe)
+if (vibe) { html = html.replace('<script src="editor.js', '<script src="vibe-editor.js"></script>\n<script src="editor.js'); const pick = "data:image/svg+xml;base64," + readFileSync(path.join(dir, "pick.svg")).toString("base64"); html = html.replaceAll('"pick.svg"', `"${pick}"`).replace(/\?v=[0-9a-f]{8}/g, ""); }
 rmSync(out, { recursive: true, force: true }); mkdirSync(out, { recursive: true }); const wr = (f, t) => { mkdirSync(path.dirname(path.join(out, f)), { recursive: true }); writeFileSync(path.join(out, f), t); };
 wr("index.html", html); wr("editor.css", css); wr("editor.js", vibe ? js.replaceAll('"pick.svg"', `"data:image/svg+xml;base64,${readFileSync(path.join(dir, "pick.svg")).toString("base64")}"`) : js);
 if (!vibe) { copyFileSync(path.join(dir, "pick.svg"), path.join(out, "pick.svg")); for (const d of ["fonts", "lang"]) for (const f of readdirSync(path.join(dir, d))) { if (statSync(path.join(dir, d, f)).isFile()) wr(`${d}/${f}`, readFileSync(path.join(dir, d, f))); } }

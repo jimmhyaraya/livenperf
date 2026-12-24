@@ -2,6 +2,7 @@
 // Copyright (C) 2026 ARAMAR SpA
 // The page of a unit with the Yei Edition (YE): it opens on a synth's panel. A row of synths, the presets of the one chosen in the unit's
 // order, and the same sound editor as LIVEnPERF's (app.js soundEditor) over js/yeunit.js. Nothing is saved on the unit but by Save.
+import { boardPages } from "./pages.js";
 import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js";
 import * as Y from "./ye.js";
 import * as PASS from "./passport.js";
@@ -86,21 +87,23 @@ export async function yePage(c, dev) {
   const factory = async (p) => { if (!(await c.ask(T("yeFactoryQ", { name: unit.nameOf(p), f: unit.factory(p) })))) return; sq(async () => { await unit.reset(p); await show(await se.openPreset(p), p); sayK("yeFactoryOk", null, "ok"); }); };
 
   // ---- the header over the panel
-  let shown = false;                                       // (on board, a phone: the presets are a sheet over the panel)
+  const PG = c.onboard ? boardPages({ h, T, render }) : null; let shown = false;                                       // (on board, a phone: the presets are a sheet over the panel)
   function head(d, revert, ab) {
     const p = d.at, l = p == null ? [] : unit.list(synth).filter((q) => unit.opens(q)), i = l.indexOf(p), fav = p != null && p >= FAV && p < FAV + NFAV;
     const step = (k) => h("button", { class: "small", disabled: i < 0 || !l[i + k], "aria-label": T(k < 0 ? "yePrev" : "yeNext"), title: T(k < 0 ? "yePrev" : "yeNext"), onclick: () => pick(l[i + k]) }, k < 0 ? "<" : ">");
     const notes = heard(d.base.f.notes), eng = se.info.engines[d.engine], v = eng === "J-DX7" ? se.voice(d) : 0;
-    return h("header", { class: "sedhead yehead" }, h("div", { class: "sedid" }, h("h3", { class: "crumb" }, step(-1), step(1), " ", c.onboard ? h("button", { class: "sywh", type: "button", "aria-expanded": String(shown), onclick: () => { shown = !shown; render(); } }, p == null ? T("yeFromFile") : label(p), " ", h("span", { class: "sych", "aria-hidden": "true" })) : p == null ? T("yeFromFile") : label(p), unit.edited.has(p) ? h("span", { class: "chip" }, T("yeEdited")) : null),
+    const voice = eng === "J-DX7" ? h("select", { class: "chipsel pre", "aria-label": T("yeVoice_"), onchange: (e) => { const k = +e.target.value; sq(async () => { const n = d.name; await se.setVoice(d, k); d.name = n; render(); }); } }, v >= 64 ? h("option", { value: 64, selected: true }, T("yeOwnVoice")) : null, unit.names[15].map((n, k) => h("option", { value: k, selected: k === v }, `${k + 1} ${n}`))) : null;
+    const lnp = h("span", { class: "chip" + (notes.length ? " yediff" : ""), title: notes.length ? notes.map(why).join("\n") : T("yeSameVal") }, T(notes.length > 1 ? "yeLnpN" : notes.length ? "yeLnp1" : "yeLnp0", { n: notes.length }));
+    const acts = [h("button", { class: "small", onclick: revert }, T("revert")),
+      !fav && unit.edited.has(p) ? h("button", { class: "small", onclick: () => factory(p) }, T("yeFactory")) : null,
+      h("button", { class: "small", title: T("yeGiveT"), onclick: () => give(d) }, T("yeGive")),
+      p != null && !fav ? h("button", { class: "small", title: T("yeToFavT"), onclick: () => save(FREE) }, T("yeToFav")) : null], sv = [p == null ? T("yeSaveFav") : T("yeSave"), () => save()];
+    if (PG) { const go = (k) => (i < 0 || !l[i + k] ? null : () => pick(l[i + k])); return PG.head({ prev: go(-1), next: go(1), prevT: T("yePrev"), nextT: T("yeNext"), d, clean: (t) => t.replace(/[^\x20-\x7e]/g, ""), open: shown, list: () => { shown = !shown; render(); }, where: [h("i", { class: "sydot", style: `--s:${COLORS[eng] || "#ffb54a"}` }), ((w) => (w.startsWith(eng) ? w : `${eng} · ${w}`))(p == null ? T("yeFromFile") : label(p)), " ", unit.edited.has(p) ? h("span", { class: "syst" }, T("yeEdited")) : null], tools: [...[].concat(ab), voice, lnp, ...acts], save: sv }); }
+    return h("header", { class: "sedhead yehead" }, h("div", { class: "sedid" }, h("h3", { class: "crumb" }, step(-1), step(1), " ", p == null ? T("yeFromFile") : label(p), unit.edited.has(p) ? h("span", { class: "chip" }, T("yeEdited")) : null),
       h("input", { type: "text", class: "sedname", "aria-label": T("name"), maxLength: 12, value: d.name, oninput: (e) => { d.name = e.target.value.replace(/[^\x20-\x7e]/g, ""); }, onchange: (e) => { e.target.value = d.name; } }),
       h("div", { class: "chips" }, h("span", { class: "chip eng" }, eng),
-        eng === "J-DX7" ? h("select", { class: "chipsel pre", "aria-label": T("yeVoice_"), onchange: (e) => { const k = +e.target.value; sq(async () => { const n = d.name; await se.setVoice(d, k); d.name = n; render(); }); } }, v >= 64 ? h("option", { value: 64, selected: true }, T("yeOwnVoice")) : null, unit.names[15].map((n, k) => h("option", { value: k, selected: k === v }, `${k + 1} ${n}`))) : null,
-        h("span", { class: "chip" + (notes.length ? " yediff" : ""), title: notes.length ? notes.map(why).join("\n") : T("yeSameVal") }, T(notes.length > 1 ? "yeLnpN" : notes.length ? "yeLnp1" : "yeLnp0", { n: notes.length })))),
-      h("div", { class: "sedact" }, ab, h("button", { class: "small", onclick: revert }, T("revert")),
-        !fav && unit.edited.has(p) ? h("button", { class: "small", onclick: () => factory(p) }, T("yeFactory")) : null,
-        h("button", { class: "small", title: T("yeGiveT"), onclick: () => give(d) }, T("yeGive")),
-        p != null && !fav ? h("button", { class: "small", title: T("yeToFavT"), onclick: () => save(FREE) }, T("yeToFav")) : null,
-        h("button", { class: "small primary", onclick: () => save() }, p == null ? T("yeSaveFav") : T("yeSave"))));
+        voice, lnp)),
+      h("div", { class: "sedact" }, ab, acts, h("button", { class: "small primary", onclick: sv[1] }, sv[0])));
   }
 
   // ---- the presets of the synth, in the unit's order
@@ -117,10 +120,11 @@ export async function yePage(c, dev) {
       h("label", { class: "btn small", title: T("yeOpenT") }, h("span", {}, T("yeOpen")), h("input", { type: "file", accept: ".lnpsound,.json,application/json", hidden: true, onchange: (e) => { if (e.target.files[0]) openFile(e.target.files[0]); e.target.value = ""; } })),
       inbox.length ? h("div", { class: "yein" }, h("b", {}, T("yeInbox", { n: inbox.length })), inbox.map((f) => h("button", { class: "small", onclick: () => bring(f) }, `${f.engine} · ${f.name}`))) : null);
   }
+  const paged = (ed, x) => { if (PG && !x.busy) PG.mount(ed, `${x.d.engine} ${!!ed.querySelector(".panel")}`); return ed; };
   function view() {
     const x = c.sed();
     return [ask ? asking() : keep.bar(), h("section", { class: "card yecard" }, h("div", { class: "yesyn", role: "group", "aria-label": T("yeSynths") }, [...SYNTHS, "J-FAV"].map((s) => h("button", { type: "button", class: s === synth ? "on" : "", style: `--s:${COLORS[s]}`, "aria-pressed": s === synth ? "true" : "false", onclick: () => goSynth(s) }, s))),
-      h("div", { class: "yebody" }, list(), h("div", { class: "yesed" }, x ? c.editor(song) : h("p", { class: "note yehint" }, T(synth === "J-BEAT" ? "yeBeat" : unit.can ? "yePickOne" : "yeOldFw")))))];
+      h("div", { class: "yebody" }, list(), h("div", { class: "yesed" }, x ? paged(c.editor(song), x) : h("p", { class: "note yehint" }, T(synth === "J-BEAT" ? "yeBeat" : unit.can ? "yePickOne" : "yeOldFw")))))];
   }
 
   // ---- backup
