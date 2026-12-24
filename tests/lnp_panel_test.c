@@ -731,6 +731,21 @@ int main(void)
             }
         CHECK(top >= 1u, "the square's top is drawn (%u long lines above the centre)", (unsigned)top);
     }
+    {   /* (QA S262-2) J-8's TUN2 with SYNC at LOFRQ: its "list" is one name, the value's own text in Hz: a detent a step,
+         * not a name (S27-04's rule took it for a list of one: a detent either way put it at -24 and held it there) */
+        int16_t *p;
+        uint32_t k;
+        press(B_HOME); engine(ENGI_JU8);
+        p = TSEL->p, p[J8_V2MD] = 2, p[J8_TUN2] = 0; frames(4);
+        k = go(J8_TUN2);
+        CHECK(k < 4u, "J-8's TUN2 found (%u)", k);
+        knob(EN_K1 + k, 1);
+        CHECK(p[J8_TUN2] == 1, "LOFRQ, TUN2: a detent up, a step (%d)", p[J8_TUN2]);
+        knob(EN_K1 + k, 1); knob(EN_K1 + k, 1);
+        CHECK(p[J8_TUN2] == 3, "two more: 3 (%d)", p[J8_TUN2]);
+        knob(EN_K1 + k, -1);
+        CHECK(p[J8_TUN2] == 2, "and one down: 2 (%d)", p[J8_TUN2]);
+    }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }
