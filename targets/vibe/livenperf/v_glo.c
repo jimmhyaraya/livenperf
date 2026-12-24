@@ -19,6 +19,7 @@ static void v_col_hook(unsigned int c, const char *lb, const char *val, const ch
 }
 static uint8_t vg_isel;                  /* the INDEX open; its row */
 #include "../../i18n/lnp_i18n_page.c"             /* (i18n) the LANGUAGE page: lgp_* (nothing with LNP_LANG 0) */
+#include "v_wifi.c"                                /* the editor on the box: vwf_* (nothing on a host without it) */
 #if __has_include("v_media.c")                     /* (Port C) FILES: a page of GLO's own, before INFO (v_media.c) */
 #define VG_FILES 1
 static int vm_files_here(void), vm_files_on(void), vm_files_sub(void);
@@ -39,6 +40,7 @@ static int vg_on(void)
 #if LNP_LANG
         lgp_open(0);
 #endif
+        vwf_open(0);
         return vg_index = 0, 0;
     }
     return 1;
@@ -69,6 +71,12 @@ static const vs_key *vg_keys(void)
             VG_MK[5].sub = v_pedal & 1u ? LGC("KEY", "SUSTAIN") : V_PEDAL_N[0];
         return VG_MK;
     }
+    if (!vg_index && vwf_on) {
+        static vs_key k[6];
+        memcpy(k, VG_K, sizeof k);
+        k[4].cap = "WI-FI", k[4].sub = vwf_run ? "ON" : "OFF", k[4].act = VA_WIFI;
+        return k;
+    }
     if (!vg_index && v_fws && cur_page()->graph == GR_LINFO
 #if LNP_LANG
         && !lgp_on                                 /* (LANGUAGE lies over INFO) */
@@ -83,7 +91,7 @@ static const vs_key *vg_keys(void)
 }
 
 #define VG_NS_FWS (0xA00u << 16)                    /* FIRMWARE's question (lnp_seq.h LNP_NS_*: whose NOT SAVED it is) */
-#define VG_MAXP 14u
+#define VG_MAXP 15u
 static uint8_t vg_pg[VG_MAXP];
 static uint32_t vg_np, vg_cp, vg_fp = VG_MAXP;      /* vg_fp: where FILES is (VG_MAXP: none) */
 #if LNP_LANG
@@ -91,6 +99,7 @@ static uint32_t vg_lp = VG_MAXP;                    /* where LANGUAGE is, after 
 #else
 #define vg_lp VG_MAXP
 #endif
+static uint32_t vg_wp = VG_MAXP;                    /* where WI-FI is, before LANGUAGE (VG_MAXP: none) */
 static void vg_pages(void)                         /* GLO's pages, as SELECT walks them */
 {
     uint32_t i;
@@ -122,6 +131,12 @@ static void vg_pages(void)                         /* GLO's pages, as SELECT wal
         }
     }
 #endif
+    vg_wp = VG_MAXP;
+    if (vwf_here() && vg_np && vg_np < VG_MAXP) {  /* (as LANGUAGE: the core stays on the last of its own) */
+        vg_pg[vg_np] = (uint8_t)VG_FP, vg_wp = vg_np++;
+        if (vwf_on)
+            vg_cp = vg_wp;
+    }
 #if LNP_LANG
     vg_lp = VG_MAXP;
     if (vg_np && vg_np < VG_MAXP) {                /* the last; the core stays on the page before it */
@@ -131,12 +146,14 @@ static void vg_pages(void)                         /* GLO's pages, as SELECT wal
     }
 #endif
 }
-static uint32_t vg_core(uint32_t k) { k = k == vg_lp ? k - 1u : k; return k > vg_fp ? k - 1u : k; }   /* list position -> the core's walk */
+static uint32_t vg_core(uint32_t k) { k = k == vg_lp ? k - 1u : k; k = k == vg_wp ? k - 1u : k; return k > vg_fp ? k - 1u : k; }   /* list position -> the core's walk */
 static const char *vg_title(uint32_t k)            /* page k's (0..) title, as the footer names it */
 {
     const char *t;
     if (k == vg_fp)
         return "FILES";
+    if (k == vg_wp)
+        return "WI-FI";
     if (k == vg_lp)
         return "LANGUAGE";
 #if LNP_V23
@@ -159,6 +176,7 @@ static void vg_go(uint32_t k)
     vm_files_open(k == vg_fp);                     /* (FILES: the core on the page before it) */
 #endif
     lgp_open(k == vg_lp);
+    vwf_open(k == vg_wp);
     if (t != c)
         lnp_page_step((int32_t)t - (int32_t)c);
     ui.force = 1;
@@ -405,7 +423,7 @@ static void vg_info(void)
 /* the INDEX (two columns; 7 rows a little closer with FILES's 13th page) */
 static uint32_t vg_in(void) { return vg_np + (v_left_on() && !lnp_show); }   /* (its last: HELP, where the controller's HOME is Back; UX) */
 static uint32_t vg_ir(void) { return vg_in() > 12u ? (vg_in() + 1u) / 2u : 6u; }
-static int vg_ih(void) { return vg_ir() > 6u ? 21 : 24; }
+static int vg_ih(void) { return vg_ir() > 7u ? 18 : vg_ir() > 6u ? 21 : 24; }
 static void vg_idx_draw(void)
 {
     uint32_t k, r = vg_ir();
@@ -415,6 +433,7 @@ static void vg_idx_draw(void)
         if (on)
             vg_rect(x, y, 228, vg_ih() - 1, VS_AM);
         fmt_int(b, (int32_t)k + 1);
+        y -= vg_ih() < 20 ? 3 : 0;                 /* (16 of them: closer) */
         vg_text(b, x + 22, y + 4, VG_BOLD, on ? 0x000000 : VS_MID, VG_RIGHT);
         vg_text(k < vg_np ? vg_title(k) : "HELP", x + 32, y + 4, VG_MED, on ? 0x000000 : k == vg_cp ? VS_AM : VS_HI, VG_LEFT);
     }
@@ -451,6 +470,8 @@ static void vg_draw(void)
     vg_head();
     if (vg_index) {
         vg_idx_draw();
+    } else if (vwf_on) {
+        vwf_draw();
     } else if (lgp_on) {
         lgp_draw();
     } else {
@@ -503,6 +524,8 @@ static void vg_key(int i)                          /* (the control flow) */
         vg_index = 1, vg_isel = (uint8_t)vg_cp, ui.force = 1;
     else if (a == VA_THRU)
         v_thru_set(v_thru + 1u), ui.force = 1;     /* OUT, OUT+THRU, THRU */
+    else if (a == VA_WIFI)
+        vwf_flip();
     else if (a == VA_PEDAL)
         v_pedal_set(v_pedal + 1u), ui.force = 1;   /* NEXT BANK, SUSTAIN */
     else if (a == VA_FWS && !song.playing) {
@@ -516,7 +539,7 @@ static void vg_key(int i)                          /* (the control flow) */
 }
 static int vg_event(const vibe_event *e)           /* the INDEX's own: KNOB 1 walks, DATA opens, Back closes (1: taken) */
 {
-    if (vg_on() && lgp_event(e))
+    if (vg_on() && (lgp_event(e) || vwf_event(e)))
         return 1;
     if (vg_on() && e->type == VIBE_EV_BUTTON && (e->id == VB_MENU || e->id == VB_LEFT || e->id == VB_RIGHT)) {
         if (e->down && e->id == VB_MENU)          /* (QA VB-09/VB-10) in GLO: MENU out, < > GLO's pages with FILES */
@@ -568,6 +591,8 @@ static void vg_touch(int x, int y)
         ui.force = 1;
     } else if (y >= 282) {
         vg_key(x / 80);
+    } else if (vwf_on && !vg_index) {
+        vwf_touch(x, y);
     } else if (lgp_on && !vg_index) {
         lgp_touch(x, y);
     } else if (vg_index && y >= 220 && y < 280 && x >= VS_CX[3]) {

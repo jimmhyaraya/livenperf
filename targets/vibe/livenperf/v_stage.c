@@ -101,7 +101,7 @@ static const char *vs_way(void)                    /* the way to the lists, by t
 /* the touch row: six keys, 80 px each */
 typedef struct { const char *cap, *sub; uint8_t act; } vs_key;
 enum { VA_NONE, VA_MODE, VA_TAP, VA_PREV, VA_NEXT, VA_GLO, VA_SAVE, VA_PUNCH, VA_DROP, VA_LATCH,
-       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME, VA_PADS, VA_NEW, VA_THRU, VA_PEDAL, VA_FWS };   /* (the rows below are tables: a key's place is its index,
+       VA_HOMEK, VA_FAV, VA_PUTON, VA_PGP, VA_PGN, VA_STORE, VA_SNDS, VA_NAME, VA_PADS, VA_NEW, VA_THRU, VA_PEDAL, VA_FWS, VA_WIFI };   /* (the rows below are tables: a key's place is its index,
                                                                   * F1..F6; UX Expert / Jim may move them) */
 /* (Jim 2026-12-16, via UX Expert: the screen does not repeat the VIBE's own keys. HOME is Back (RETURN), held 3 s
  * rehearsal / SHOW; SAVE is DATA pressed; PLAY STOP REC the transport; the house key the host's) */

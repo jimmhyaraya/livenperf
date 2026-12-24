@@ -36,6 +36,8 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include <linux/fb.h>
 #include <linux/input.h>
 #include <linux/gpio.h>
@@ -71,7 +73,7 @@ typedef struct { uint32_t heard_lo, heard_hi, latency_out, latency_in, flags, pa
 
 /* ---- options ---- */
 static struct {
-    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio, *ctlr, *ctlr_log, *latency_out;
+    const char *data, *id, *audio_dev, *fb_dev, *touch_dev, *wav, *shot, *script, *map, *key_dev, *midi_log, *thru_gpio, *ctlr, *ctlr_log, *latency_out, *web;
     int rate, period, periods, seconds, fast, window, rt, verbose, touch_swap, touch_inv_x, touch_inv_y, cpu, no_input, ctlr_opt, ctlr_light, load, card_test;
 #if LNP_WASM
     const char *fw;
@@ -87,6 +89,8 @@ static struct {
 static int thru_mode, din_c = -1, din_p = -1, thru_fd = -1;   /* DIN MIDI THRU (its section, below MIDI) */
 static void thru_set(int m);
 static void pedal_set(int m);
+static void web_ask(int on);                          /* the editor on the box (its section, below MIDI) */
+static int web_state(char *o, int n);
 static volatile sig_atomic_t quit;
 static int exit_code;
 #define QUIT() __atomic_load_n(&quit, __ATOMIC_ACQUIRE)          /* control and signals write, audio reads */
@@ -606,11 +610,13 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
     case 0:                                          /* read */
         if (len == 13 && !memcmp(name, "lnp-host.caps", 13)) {   /* (what this host has: the firmware asks) */
             char caps[16];                          /* (tests: LNP_TEST_DIN) */
-            snprintf(caps, sizeof caps, "%s,ped%s", din_c >= 0 || thru_fd >= 0 || getenv("LNP_TEST_DIN") ? "din" : "-", getenv("LNP_FW_MENU") ? ",fw" : "");
+            snprintf(caps, sizeof caps, "%s,ped%s%s", din_c >= 0 || thru_fd >= 0 || getenv("LNP_TEST_DIN") ? "din" : "-", getenv("LNP_FW_MENU") ? ",fw" : "", opt.web ? ",web" : "");
             int l = (int)strlen(caps) < n ? (int)strlen(caps) : n;
             memcpy(data, caps, (size_t)l);
             return l;
         }
+        if (len == 10 && !memcmp(name, "wifi.state", 10))    /* (v_wifi.c) no file: the network now; -1 without lnp-web */
+            return web_state(data, n);
         if (store_path(p, sizeof p, name, len))
             return -1;
         store_wait(p);
@@ -618,6 +624,10 @@ int vibe_host_store(int op, const char *name, int len, void *data, int n)
             return -1;
         return read_at(p, 0, data, n < sz ? n : (int)sz);
     case 1:                                          /* write */
+        if (len == 8 && !memcmp(name, "wifi.run", 8)) {      /* (never kept: each start is with the Wi-Fi off) */
+            web_ask(n >= 1 && ((const uint8_t *)data)[0] == 1);
+            return 0;
+        }
         if (store_path(p, sizeof p, name, len) || mkdirs(p, 0) || store_put(p, data, n))
             return -1;
         if (len == 13 && !memcmp(name, "midi-thru.cfg", 13) && n >= 1)
@@ -1146,6 +1156,7 @@ static void midi_drain(void);
 static int midi_in_left;                             /* short messages this poll may still pass (see midi_poll) */
 /* What is down in the firmware and whose it is: a keyboard unplugged, or a controller that stops being the one (channel
  * 16 changes hands), never lets go itself (Auditor, 21-dic). This flow only */
+static lnp_route seq_route = {{-1, -1}, {-1, -1}, 0};                           /* (main flow only: midi_poll, midi_send, web_poll) */
 static int in_c = -1, in_p = -1;                     /* the ALSA port of the message in hand (-1: a script's) */
 static struct { int16_t c, p; uint8_t dn; } hn[16][128], hs[16], hb[16];   /* notes, sustain (CC 64), the pitch wheel off its centre */
 static uint8_t h16[128];                             /* channel 16's buttons (CC 23, 90-92, 98-99, 102-115) */
@@ -1301,7 +1312,6 @@ static void lat_direct(const uint8_t *b, int n)        /* --latency without a se
 static snd_seq_t *seq;
 static int seq_port;
 static snd_midi_event_t *seq_dec, *seq_enc;
-static lnp_route seq_route;                           /* (main flow only: midi_poll, midi_send) */
 static int cx_smk(void)
 {
     return seq_route.ctl.c >= 0 && (uint32_t)(now_s() * 1000.0) - seq_route.ctl_ms < 5000u;
@@ -1588,6 +1598,110 @@ static void midi_send(const uint8_t *b, int n) { (void)b; (void)n; }
 static void lat_send(const uint8_t *b, int n) { lat.nostamp = 1; lat_direct(b, n); }
 static void thru_apply(void) {}
 #endif
+/* ---- the editor on the box: lnp-web (lnp_web.c), another program, comes to this socket (--web PATH). What it brings are
+ * the editor's frames and the page's notes, as from one more MIDI port (WEB_C); the replies go back by lnp_route.h. This
+ * flow only, and never waits: a few messages a pass. */
+#define WEB_C 0x7000                                  /* (no ALSA client: those are 0-191) */
+#define WEB_PASS 8
+#ifndef LNP_VERSION
+#define LNP_VERSION "0"
+#endif
+static int web_lfd = -1, web_fd = -1, web_on;
+static char web_st[256];
+static uint64_t web_in_n, web_out_n, web_lost;
+static void web_open(void)
+{
+    struct sockaddr_un u = {.sun_family = AF_UNIX};
+    if (!opt.web)
+        return;
+    snprintf(u.sun_path, sizeof u.sun_path, "%s", opt.web);
+    unlink(opt.web);
+    web_lfd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (web_lfd < 0 || bind(web_lfd, (struct sockaddr *)&u, sizeof u) || chmod(opt.web, 0600) || listen(web_lfd, 1)) {
+        hlog("web: %s: %s", opt.web, strerror(errno));
+        if (web_lfd >= 0)
+            close(web_lfd);
+        web_lfd = -1;
+    }
+}
+static int web_put(int what, const uint8_t *b, int n)
+{
+    uint8_t p[600];
+    if (web_fd < 0 || n + 1 > (int)sizeof p)
+        return -1;
+    p[0] = (uint8_t)what;
+    if (n)
+        memcpy(p + 1, b, (size_t)n);
+    return send(web_fd, p, (size_t)n + 1, MSG_DONTWAIT | MSG_NOSIGNAL) < 0 ? -1 : 0;
+}
+static void web_ask(int on)
+{
+    if (web_on != on && web_fd >= 0)
+        hlog("web: Wi-Fi %s", on ? "on" : "off");
+    web_on = on;
+    web_put(on ? 'U' : 'D', 0, 0);
+}
+static int web_state(char *o, int n)
+{
+    int l = (int)strlen(web_st);
+    if (web_fd < 0)
+        return -1;
+    l = l < n ? l : n;
+    memcpy(o, web_st, (size_t)l);
+    return l;
+}
+static void web_gone(void)                            /* the page went: its keys let go, no reader for the pushes */
+{
+    held_gone(WEB_C, -1);
+    lnp_route_gone(&seq_route, WEB_C, -1);
+}
+static void web_poll(void)
+{
+    uint8_t b[1100];
+    int k;
+    if (web_lfd < 0)
+        return;
+    if (web_fd < 0) {
+        if ((web_fd = accept4(web_lfd, 0, 0, SOCK_NONBLOCK | SOCK_CLOEXEC)) < 0)
+            return;
+        web_st[0] = 0;
+        web_put('I', (const uint8_t *)"LIVEnPERF\t" LNP_VERSION, (int)sizeof "LIVEnPERF\t" LNP_VERSION - 1);
+        if (web_on)
+            web_on = 0;                              /* (it fell while on: off, till asked again) */
+    }
+    for (k = 0; k < WEB_PASS; k++) {
+        ssize_t n = recv(web_fd, b, sizeof b, 0);
+        if (n < 0 && (errno == EAGAIN || errno == EINTR))
+            return;
+        if (n <= 0) {
+            close(web_fd), web_fd = -1, web_st[0] = 0, web_on = 0;
+            web_gone();
+            return;
+        }
+        if (b[0] == 'N') {
+            size_t l = (size_t)n - 1 < sizeof web_st - 1 ? (size_t)n - 1 : sizeof web_st - 1;
+            memcpy(web_st, b + 1, l), web_st[l] = 0;
+        } else if (b[0] == 'G') {
+            web_gone();
+        } else if (b[0] == 'S' && web_on && n > 3 && (lnp_rt_kind(b + 1, (int)n - 1) == 2 || (n == 4 && b[1] >= 0x80 && b[1] < 0xC0 && (b[1] & 15) != 15))) {
+            in_c = WEB_C, in_p = 0;
+            lnp_route_in(&seq_route, b + 1, (int)n - 1, WEB_C, 0, (uint32_t)(now_s() * 1000.0));
+            midi_in_bytes(b + 1, (int)n - 1);
+            in_c = in_p = -1;
+            web_in_n++;
+        }
+    }
+}
+static int web_send(const uint8_t *b, int n)          /* 1: it was for the page */
+{
+    if (lnp_rt_kind(b, n) != 2 || seq_route.ed.c != WEB_C)
+        return 0;
+    if (web_put('S', b, n))
+        web_lost++;
+    else
+        web_out_n++;
+    return 1;
+}
 static uint64_t midi_out_count;
 static FILE *midi_log;                                 /* --midi-log: each message out, before routing (tests) */
 static void midi_log_line(const uint8_t *b, int n)
@@ -1607,7 +1721,7 @@ static void midi_drain(void)                           /* the firmware's MIDI ou
         if (m->st == 0xF0 && m->len == 0) {
             if (midi_log)
                 midi_log_line(q->sysex, (int)q->sysex_len);
-            if (cx_smk() || !ctlr_fw_in(&cx, q->sysex, (int)q->sysex_len))
+            if (!web_send(q->sysex, (int)q->sysex_len) && (cx_smk() || !ctlr_fw_in(&cx, q->sysex, (int)q->sysex_len)))
                 midi_send(q->sysex, (int)q->sysex_len);
             __atomic_store_n(&q->sysex_len, 0u, __ATOMIC_RELEASE);
         } else {
@@ -2103,6 +2217,7 @@ static void usage(void)
           "  --ctlr ID  --ctlr-log FILE   a virtual one, played by --script's \"dev\"; what it is sent (tests)\n"
           "  --ctlr-opt N      Launchkey: 1 the pads in DAW mode (any colour), not Drum (pressure); 2 the lights by the palette; 3 both\n"
           "  --ctlr-light N    Launchkey: its lights at most this bright, 1-100 % (less current from a battery; the unit keeps it)\n"
+          "  --web PATH        the editor on the box: the socket lnp-web comes to (GLO > WI-FI turns the network on)\n"
           "  --latency N       N notes of its own, from the note to the sound, then quits (lnp_latency.h)\n"
           "  --latency-live N  the same with the notes played on a keyboard    --latency-out FILE   added to it\n"
           "  --card-test N     how long the card takes to keep 1 MiB, N times (what is saved: flash.bin)\n"
@@ -2136,6 +2251,7 @@ int main(int argc, char **argv)
         else if (ARG("--fb")) opt.fb_dev = v;
         else if (ARG("--touch")) opt.touch_dev = v;
         else if (ARG("--map")) opt.map = v;
+        else if (ARG("--web")) opt.web = v;
         else if (ARG("--cpu")) opt.cpu = atoi(v);
         else if (ARG("--thru-gpio")) opt.thru_gpio = v;
         else if (ARG("--power-key")) opt.key_dev = v;
@@ -2244,6 +2360,7 @@ int main(int argc, char **argv)
     if (opt.window && sdl_open())
         return 1;
 #endif
+    web_open();
     pin_cpu();
 #if LNP_WASM
     {
@@ -2282,7 +2399,7 @@ int main(int argc, char **argv)
     while (!QUIT()) {                                    /* the control flow */
         double t = now_s(), wait = t_frame - t;
 #if LNP_ALSA
-        struct pollfd pf[8];
+        struct pollfd pf[10];
         int full = seq && !midi_in_budget();      /* (MIDI waiting for the audio: don't spin on its descriptor) */
         int npf = seq && !full ? snd_seq_poll_descriptors(seq, pf, 6, POLLIN) : 0;
         if (full && wait > 0.001)
@@ -2291,6 +2408,8 @@ int main(int argc, char **argv)
             pf[npf].fd = touch_fd, pf[npf].events = POLLIN, npf++;
         if (key_fd >= 0)
             pf[npf].fd = key_fd, pf[npf].events = POLLIN, npf++;
+        if (web_lfd >= 0)
+            pf[npf].fd = web_fd >= 0 ? web_fd : web_lfd, pf[npf].events = POLLIN, npf++;
         if (wait > 0)
             poll(pf, (nfds_t)npf, opt.fast ? 0 : (int)(wait * 1000.0) + 1);   /* (wakes at once for MIDI in) */
         midi_poll();
@@ -2300,6 +2419,7 @@ int main(int argc, char **argv)
             nanosleep(&ts, 0);
         }
 #endif
+        web_poll();
         touch_poll();
         key_poll();
 #if LNP_SDL
@@ -2419,5 +2539,10 @@ int main(int argc, char **argv)
            (unsigned long long)XRUNS(), peak, (unsigned long long)frames_drawn, (unsigned long long)rows_sent,
            (unsigned long long)midi_out_count);
     media_end();
+    if (web_lfd >= 0) {
+        if (web_in_n || web_lost)
+            hlog("web: %llu in, %llu out, %llu not taken", (unsigned long long)web_in_n, (unsigned long long)web_out_n, (unsigned long long)web_lost);
+        unlink(opt.web);
+    }
     return exit_code;
 }

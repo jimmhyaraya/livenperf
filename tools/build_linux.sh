@@ -37,4 +37,6 @@ if [ -n "$WASMTIME" ]; then
   $CC -o "$OUT/fw-host" "$T/fw/linux.o" "$T/fw/wasm.o" $LIBS -L"$WASMTIME/lib" -lwasmtime -Wl,-rpath,"${WASMTIME_RPATH:-$WASMTIME/lib}"
 fi
 $CC $CF -Wall $HF -o "$OUT/lnp-ping" targets/linux/lnp_ping.c $LIBS
+# lnp-web: the editor on the box (LNP-HOST.txt); nothing but libc
+$CC -O2 -g -Wall -Wextra $CFLAGS_EXTRA ${SAN:+-fsanitize=$SAN} -o "$OUT/lnp-web" targets/linux/lnp_web.c
 echo "linux: $OUT/lnp-host (version $VER, ALSA=$ALSA SDL=$SDL $CC)"

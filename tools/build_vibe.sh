@@ -36,9 +36,18 @@ if sys.argv[3]:
 open(sys.argv[2], "w").write(json.dumps(m, ensure_ascii=False) + "\n")
 PY
 [ -f "$DIR/icon.png" ] && cp "$DIR/icon.png" "$OUT/livenperf.png"
+# (SDK 16) our Editor page, shown by VIBE FM VST and the emulator, never by a VIBE: VIBE_EDITOR=<its folder>; none: no page
+rm -rf "$OUT/livenperf.editor"
+if [ -n "$VIBE_EDITOR" ]; then
+  [ -f "$VIBE_EDITOR/index.html" ] || { echo "vibe: $VIBE_EDITOR has no index.html"; exit 1; }
+  cp -r "$VIBE_EDITOR" "$OUT/livenperf.editor"
+  KB=$(du -sk --apparent-size "$OUT/livenperf.editor" | cut -f1); [ "$KB" -le 2048 ] || { echo "vibe: the Editor page is $KB KB, 2048 at most"; exit 1; }
+fi
 (cd "$OUT" && rm -f livenperf.zip && python3 -c "
 import zipfile, os
 z = zipfile.ZipFile('livenperf.zip', 'w', zipfile.ZIP_DEFLATED)
 for f in ('livenperf.wasm', 'livenperf.json', 'livenperf.png'):
-    os.path.exists(f) and z.write(f)")
+    os.path.exists(f) and z.write(f)
+for d, _, fs in sorted(os.walk('livenperf.editor')):
+    for f in sorted(fs): z.write(os.path.join(d, f))")
 echo "vibe: $OUT/livenperf.wasm ($(( $(wc -c < "$OUT/livenperf.wasm") / 1024 )) KB) + livenperf.zip, version ${VER:-dev (json as is)}"

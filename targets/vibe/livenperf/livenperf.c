@@ -320,10 +320,35 @@ static uint32_t v_sx_dropped;
 #define V_SX_PIECE 248u                            /* (8 bytes around it: 256 a piece) */
 static uint8_t v_sx_q[4096];                       /* frames still to go: the SDK takes one SysEx at a time, until */
 static uint32_t v_sx_qn;                           /* the host has taken it (vibe_midi_send_sysex -1 meanwhile) */
+static uint8_t v_ed_page;                          /* the last one to ask was our Editor page (SDK 16: VIBE FM VST, the emulator) */
+static uint32_t v_ed_ms;                           /* when it last took something */
+static uint32_t v_sx_page(uint32_t i)              /* the editor's frames from i on, as one message to it: its length, 0 none, */
+{                                                  /* 0xFFFFFFFF: it has not taken the last one yet */
+    uint32_t n = 0, j;
+    while (i + n + 4u < v_sx_qn && v_sx_q[i + n + 2u] == 0x46u) {
+        for (j = i + n; j < v_sx_qn && v_sx_q[j] != 0xF7u; j++)
+            ;
+        n = j + 1u - i;
+    }
+    if (n && vibe_editor_post(v_sx_q + i, (int)n) < 0) {
+        if (fm1_ms - v_ed_ms < 1000u)
+            return 0xFFFFFFFFu;
+        v_ed_page = 0;                             /* (closed: these go nowhere, and hold nobody else's back) */
+        return n;
+    }
+    v_ed_ms = fm1_ms;
+    return n;
+}
 static void v_sx_flush(void)
 {
     uint32_t i = 0, j;
     while (i < v_sx_qn) {
+        if (v_ed_page && (j = v_sx_page(i)) != 0u) {
+            if (j == 0xFFFFFFFFu)
+                break;
+            i += j;
+            continue;
+        }
         for (j = i + 1u; j < v_sx_qn && v_sx_q[j] != 0xF7u; j++)
             ;
         if (vibe_midi_send_sysex(v_sx_q + i, (int)(j - i + 1u)) < 0)
@@ -557,6 +582,7 @@ static volatile int v_help;                        /* HOME (the VIBE's): what ev
  * this writes. The SDK's hosts have no DIN and no thru: there the key is not shown. GLO > MIDI pages, F5 (v_glo.c). */
 static uint8_t v_din, v_thru;
 static uint8_t v_fws;                              /* the host has a list of other firmwares (lnp-host in the box): GLO > INFO, F6 */
+static uint8_t v_web;                              /* the host has the editor and a Wi-Fi for it (lnp-web in the box): GLO > WI-FI */
 static uint8_t v_ped, v_pedal;                     /* a Launchkey's pedal: 0 the next bank (as the SMK's), 1 the sustain (pedal.cfg) */
 static const char *const V_PEDAL_N[2] = {"NEXT BANK", "SUSTAIN"};
 static void v_pedal_set(uint32_t m)
@@ -584,6 +610,9 @@ void vibe_on_init(float sample_rate)
         for (i = 0; i + 2 < n; i++)
             if (c[i] == ',' && c[i + 1] == 'f' && c[i + 2] == 'w')
                 v_fws = 1;
+        for (i = 0; i + 2 < n; i++)
+            if (c[i] == 'w' && c[i + 1] == 'e' && c[i + 2] == 'b')
+                v_web = 1;
         if (vibe_store_read("master.cfg", &v_mst_kept, 1) != 1 || v_mst_kept < V_MST(25u) || v_mst_kept > 127u)
             v_mst_kept = 0;
         ed_master = v_mst_was = v_mst_kept;
@@ -837,6 +866,19 @@ static void v_event(const vibe_event *e)
         const uint8_t *b = vibe_sysex_in();
         uint32_t n = (uint32_t)e->value;
         if (b && n >= 3u && n <= 1024u) {
+            if (n >= 5u && b[1] == 0x7Du && b[2] == 0x46u && b[3] == 0x4Cu)
+                v_ed_page = 0;                     /* (the editor's: its replies back the same way) */
+            memcpy(web_sysex_buf(), b, n);
+            v_sx_send(web_sysex(n));
+        }
+        return;
+    }
+    if (e->type == VIBE_EV_EDITOR_DATA) {          /* our Editor page (the zip's editor/): one of the editor's frames, as by USB */
+        const uint8_t *b = vibe_editor_data();
+        uint32_t n = (uint32_t)e->value;
+        if (n >= 6u && n <= 1024u && b[0] == 0xF0u && b[1] == 0x7Du && b[2] == 0x46u && b[3] == 0x4Cu && b[n - 1u] == 0xF7u) {
+            if (!v_ed_page)
+                v_ed_page = 1, v_ed_ms = fm1_ms;
             memcpy(web_sysex_buf(), b, n);
             v_sx_send(web_sysex(n));
         }
@@ -1617,6 +1659,9 @@ void vibe_on_draw(uint16_t *fb)
     if (lgp_on)
         (void)vg_on();                            /* (out of GLO by any way: LANGUAGE closes, the choice is written) */
 #endif
+    if (vwf_on)
+        (void)vg_on();
+    vwf_poll();
     vs_vol = vs_vol_msg(0, 0);
     if (vt_q_on()) {
         vt_q_draw(), v_view = 12;                 /* (2.5) a user's kit's question */
