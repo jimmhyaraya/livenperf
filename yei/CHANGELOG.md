@@ -1,6 +1,8 @@
 # Changelog
 
-## Next - (0.7.3-test, JJ) The pages with four knobs (ARP held, ..) name them K5 .. K8, the knobs that turn them on the SMK-37 (they said K1 .. K4).
+## Next 
+- A pad pressed from a knob page shows its page of pads at once (the screen only: the knobs keep editing their page, and the first knob turned, or KNOB BANK, shows that page again). The pad acts on that first press.
+- (0.7.3-test, JJ) The pages with four knobs (ARP held, ..) name them K5 .. K8, the knobs that turn them on the SMK-37 (they said K1 .. K4).
 - (0.7.3-test, JJ) A cutoff knob turned slowly is no longer a staircase (J-PRO, J-MINI, J-C80: a step of the knob was a semitone, applied at once; now a ramp of ~37 ms, and a fast turn lands sooner than before), nor J-PRO's ENVELOPE AMT (1.5 to 2.5 semitones a step).
 - J-PRO, the original's programs: POLY-MOD's OSC B on the filter, in LO FREQ, less than in proportion at a low amount (Flutes: the original's sway is 1.5 to 2 dB at 3.6 Hz, ours was 7.4), and with B at audio rate 5.7 octaves, not 1.8 (Filter Modulation and Echo-Repeat against the original, in third octaves: 19 and 14 dB off before, 3 and 4 now); CUTOFF's bottom reads 0.0 also with KEYBOARD off (it read 1.9).
 - SEQ PLAY and SEQ REC are always lit (they step the synths); breathing while something plays or records.

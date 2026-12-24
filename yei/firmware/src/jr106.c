@@ -125,6 +125,8 @@ static uint32_t jr_kb_ms;              /* .. KNOB BANK's last press, and what wa
 #define JR_PX(pn, p) ((p) < 15u && jr_pp2 && (pn)->pad2 ? (p) + 16u : (p))   /* the pad as the panel numbers it */
 static uint8_t jr_pads;                /* (Yei 0.3) the PADS page shown, after the last knob page: the knobs still
                                         * edit jr_page's (the page shown before it) */
+static uint8_t jr_pk;                  /* (0.7.4, JJ) the PADS page is shown because a pad was pressed (jr_pad): the knobs
+                                        * still edit jr_page, and the first one turned, or KNOB BANK, shows it again */
 static uint8_t jr_patch;               /* pads: 0 SWITCHES, 1 PATCH */
 static uint8_t jr_write;               /* 1: WRITE (BT held) is choosing the U slot */
 static uint8_t jr_wr_arm;              /* WRITE: 1 + the occupied U slot tapped once (tapped again: replaced) */
@@ -181,7 +183,7 @@ static int jr_track(void) { return jr_pn() != 0; }
 static uint32_t jr_npage(const yei_panel_t *pn);
 static const yei_panel_t *jr_pn(void);
 static uint32_t jr_fxp(void) { const yei_panel_t *pn = jr_pn(); return pn ? jr_npage(pn) - 1u : 2u; }   /* FX: a panel's last page */
-static void jr_fx_page(void) { jr_page = (uint8_t)jr_fxp(); jr_pads = 0; jr_plv = 0; ui.force = 1; }   /* (Yei 0.4: FX, ui_input.c) */
+static void jr_fx_page(void) { jr_page = (uint8_t)jr_fxp(); jr_pads = 0; jr_pk = 0; jr_plv = 0; ui.force = 1; }   /* (Yei 0.4: FX, ui_input.c) */
 static int jr_active(void)
 {
     return jr_track() && ui.home && !ui.menu && !ui.confirm && !ui.layer && !ui.ly && !name_on();
@@ -557,6 +559,8 @@ static void jr_turn(uint32_t j, int32_t s)
     if (!k)
         return;                                         /* (an empty knob) */
     jr_hot = (uint8_t)j;
+    if (jr_pk)                                          /* (0.7.4: the pads shown by a pad: the knob's page again) */
+        jr_pk = jr_pads = 0, ui.force = 1;
     jr_view_t = 0;                                      /* (the bars again, at once) */
     if (k->param < P_COUNT)
         ml_knob(t, k->param);                           /* (MIDI LEARN: the knob's parameter picked) */
@@ -734,6 +738,8 @@ static void jr_page_next(void)
         ui.force = 1;
         return;
     }
+    if (jr_pk)                                          /* (0.7.4: the pads shown by a pad: KNOB BANK as from its own page) */
+        jr_pk = jr_pads = 0;
     if (!jr_pads && jr_page + 1u >= jr_npage(pn)) {
         jr_pads = 1;
         jr_plv = 0;
@@ -1321,6 +1327,10 @@ static void jr_pad(uint32_t p)
         return;
     else if (pn->pad_press)
         pn->pad_press((int)JR_PX(pn, p));
+    if (!jr_pads && !jr_plv) {                          /* (0.7.4, JJ) a pad shows its page of pads at once: the screen only */
+        jr_pads = jr_pk = 1;
+        jr_view_t = 0;
+    }
     ui.force = 1;
 }
 
@@ -1634,7 +1644,7 @@ static void jr_para_btn(uint32_t *pressed, int ok)
         return;
     *pressed &= ~bit;
     jr_plv = !jr_plv;
-    jr_pads = 0;
+    jr_pads = jr_pk = 0;
     ui_message(jr_plv ? "PARA: ALL PARAMETERS" : "PARA: OFF");
     ui.force = 1;
 }
@@ -1768,6 +1778,8 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
     jr_was = 1;
     if (jr_pn() != jr_pshown) {                         /* another synth: its first page, its first knob */
         jr_pshown = jr_pn();
+        if (jr_pk)
+            jr_pk = jr_pads = 0;
         jr_page = (uint8_t)(jr_pads ? jr_fxp() : jr_pshown ? jr_pshown->page0 : 0u);   /* (0.3.1, JJ: the PADS page stays PADS: its knobs the FX's, */
                                                         /* as when reached from FX) */
         jr_hot = jr_first_knob();
@@ -1791,6 +1803,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
             jr_kb_ms = 0;
             jr_pp2 = (uint8_t)(jr_pads ? !jr_pp2 : jr_pp2);
             jr_pads = 1;
+            jr_pk = 0;
             ui_message(jr_pp2 ? "KNOBS: PADS 2" : "KNOBS: PADS 1");
             ui.force = 1;
         } else {
@@ -1928,7 +1941,7 @@ static void jr_pad_leds(void)
         c = jr_pad_col(pn, p, &l);
         padled_set(p, (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c);
     }
-    fm1_led[SMK_BTN_KNOB_BANK] = jr_page != 0u || jr_pads;   /* KNOB BANK lit: a page other than the first */
+    fm1_led[SMK_BTN_KNOB_BANK] = jr_page != 0u || (jr_pads && !jr_pk);   /* KNOB BANK lit: a page other than the first */
 }
 
 /* ------------------------------------------------------------------ the screen --- */
@@ -2960,6 +2973,8 @@ static void jr_draw(void)
     if (pn != jr_pshown) {                              /* (another synth: its first page; jr_poll does it too) */
         jr_pshown = pn;
         jr_pp2 = 0;                                     /* (another synth: its first page of pads) */
+        if (jr_pk)
+            jr_pk = jr_pads = 0;
         jr_page = (uint8_t)(jr_pads ? jr_fxp() : pn->page0);   /* (0.3.1: PADS stays) */
         jr_hot = jr_first_knob();
         ui.force = 1;
