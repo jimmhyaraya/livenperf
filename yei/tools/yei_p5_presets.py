@@ -66,6 +66,11 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
     # and 7: if more programs say so, the law is to be corrected and these two go back to the sheet
     if n in ("Sync I", "Sync II"):
         r["F D"] = 7.3 if n == "Sync I" else 8.2
+    # (0.7.6) Descending Bells: CUTOFF as the rev. 2 plays it, not the sheet's 2: its spectrum, band by band on seven
+    # notes, is ours with the filter 1.8 octaves more open (the modulation's depth is the same); ours was a dull
+    # rumble where the original is a bright, clean tone (JJ). The same note as above: one program, not a law
+    if n == "Desc Bells":
+        r["CUTOFF"] = 3.8
     bw = [k for k, w in enumerate(("B SAW", "B TRI", "B PLS")) if r[w]]
     aw = r["A SAW"] or r["A PLS"]
     low = r["LO FREQ"] or not r["B KBD"] or tn[1] < 0

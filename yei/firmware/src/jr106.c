@@ -61,7 +61,9 @@ static uint8_t smk_fbank_new;
 #define JR_FADER(i) jr_host_fader[i]
 #define fm1__lock() 0u
 #define fm1__unlock(k) ((void)(k))
+#ifndef padled_set                      /* (a host test may keep the LEDs: tests/yei_bpmpad_test.c) */
 #define padled_set(...) ((void)0)
+#endif
 #else
 #define JR_FADER(i) fm1_in.fader[i]
 #endif
@@ -157,6 +159,9 @@ static const uint8_t JR_RTG[JR_NRT] = {0, 2, 1, 2, 2, 0, 0}, JR_RSZ[JR_NRT] = {6
 static uint8_t jr_caught, jr_fpos[4] = {0xFF, 0xFF, 0xFF, 0xFF};   /* the faders that took over the ADSR; where they stand */
 static uint16_t jr_caught_of = 0xFFFF;                           /* .. for this patch (another one: none) */
 static uint8_t jr_seq_mw;              /* (0.7) 1 + the track whose wheel a panel's SEQ holds all the way: a load lets go of it */
+static uint32_t jr_bpm_ms;             /* (0.7.6, JJ) the BPM knob's last turn: pad 16 blinks red on the beat until 3 s after it */
+static uint8_t jr_bpm_on;
+#define JR_BPM_SHOW_MS 3000u
 static uint32_t jr_load_gen = 1;       /* bumped by every load of the framework (the same number again too: BACK TO
                                         * FACTORY, PATCH to the patch playing, RESTORE ALL) */
 static uint32_t jr_caught_gen;         /* .. jr_caught_of's load (another load of the same number: none caught) */
@@ -600,6 +605,7 @@ static void jr_turn(uint32_t j, int32_t s)
             ui_message("CLOCK IS EXT");
         else
             song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + jr_kaccel(j, s, 200), GP[G_BPM].min, GP[G_BPM].max);
+        jr_bpm_ms = fm1_ms, jr_bpm_on = 1;              /* (0.7.6, JJ) pad 16 beats the tempo for a while: jr_pad_leds */
         return;
     case YEI_K_TUNE:                                    /* TUNE: global, in cents */
         song.g[G_TUNE] = (int16_t)clamp(song.g[G_TUNE] + jr_kaccel(j, s, 100), GP[G_TUNE].min, GP[G_TUNE].max);
@@ -1962,9 +1968,20 @@ static void jr_pad_leds(void)
     uint32_t p, c, l;
     if (!pn)
         return;
+    if (jr_bpm_on && fm1_ms - jr_bpm_ms >= JR_BPM_SHOW_MS)
+        jr_bpm_on = 0;
     for (p = 0; p < 16u; p++) {
+        if (p == JR_PAD_TAP && jr_bpm_on && !jr_write && !jr_patch)
+            continue;                                   /* (below: one write a pass, never its own light in between) */
         c = jr_pad_col(pn, p, &l);
         padled_set(p, (uint8_t)(c >> 16), (uint8_t)(c >> 8), (uint8_t)c);
+    }
+    if (jr_bpm_on && !jr_write && !jr_patch) {          /* (0.7.6, JJ) the tempo seen while its knob turns: the last pad
+                                                         * red on every beat, a quarter of it (the pad's own light, INS
+                                                         * of a sound with an INSERT, is back after it; its press is the
+                                                         * same all along) */
+        uint32_t beat = 60000u / (uint32_t)clamp(song.g[G_BPM], 40, 240), on = fm1_ms % beat < (beat / 4u > 60u ? beat / 4u : 60u);
+        padled_set(JR_PAD_TAP, on ? 255u : 0u, 0u, 0u);
     }
     fm1_led[SMK_BTN_KNOB_BANK] = jr_page != 0u || (jr_pads && !jr_pk);   /* KNOB BANK lit: a page other than the first */
 }
