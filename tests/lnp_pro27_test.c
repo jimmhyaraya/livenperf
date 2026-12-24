@@ -304,6 +304,24 @@ static void yei074(void)
             lnp_pro_block(i & 1u, p, 0), m[i & 1u] += lnp_pro_fak(p, i & 1u) != 0;
         CHK(m[0] == 2 && m[1] == 2, "two J-PRO parts, the attack past 127: each moves one block in 16 (%d and %d of 32)", m[0], m[1]);
     }
+    {   /* (after 2.7) the original's five voices, as the Yei Edition: POLY holds five notes, UNISON stacks five */
+        track_t *tt = &trk[0];
+        int32_t o[CTL];
+        uint32_t j, na, md;
+        for (md = 0; md < 2u; md++) {
+            host_tracks_init();
+            memset(tt->v, 0, sizeof tt->v);
+            host_preset(tt, ENGI_POLYMOD, 4);
+            song.sel = 0;
+            tt->p[P_VOICE] = (int16_t)(md ? V_UNISON : V_POLY);
+            for (j = 0; j < (md ? 1u : 8u); j++)
+                trk_note_on(tt, 48 + j * 3, 100);
+            track_render(tt, o, CTL);
+            for (na = 0, j = 0; j < NVOICE; j++)
+                na += tt->v[j].active && tt->v[j].gate;
+            CHK(na == 5u, "%s: five voices held (%u)", md ? "UNISON, a note" : "POLY, eight notes", na);
+        }
+    }
     {   /* (after 2.7) the original's laws, a sound's own mark (P_X19's bit 0): one code with the Yei Edition
          * (shared/engines/je_pro_laws.h). Without the mark every time is the table's own, as in 2.7 */
         int16_t q[sizeof t->p / sizeof t->p[0]];

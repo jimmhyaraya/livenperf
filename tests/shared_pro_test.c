@@ -387,11 +387,11 @@ static void chord(void)
                     on++;
                     break;
                 }
-        bad += on != 8u;
+        bad += on != 5u;                                 /* (after 2.7: the original's five voices, as the Yei Edition) */
         for (i = 0; i < 22016u; i++)
             pk = fmax(pk, fabs(buf[i]));
     }
-    CHK(!bad && !ENG_POLYMOD.poly, "a chord of eight notes, every factory sound: all eight sound (peak %.0f; %u without)", pk, (unsigned)bad);
+    CHK(!bad && ENG_POLYMOD.poly == 5, "a chord of eight notes, every factory sound: five sound, the original's voices (peak %.0f; %u otherwise)", pk, (unsigned)bad);
 }
 static void store(void)
 {

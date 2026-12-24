@@ -352,4 +352,5 @@ static const engine_t ENG_POLYMOD = {
     0xE8A4, {P_E4, P_E6, P_E7, P_REL}, .amp = pro_amp, .spread = polymod_spread,
     .xedit = POLYMOD_XEDIT, .xn = NPX, .xpw = POLYMOD_NX, .xpk = POLYMOD_XPK, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"}, .sw = &POLYMOD_SW,
     .panel = &POLYMOD_PANEL,
+    .poly = 5,                     /* (after 2.7: the original's five voices, POLY and UNISON, as the Yei Edition) */
 };
