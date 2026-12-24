@@ -188,10 +188,31 @@ static const yei_panel_t *jr_pn(void)
 static int jr_track(void) { return jr_pn() != 0; }
 static uint32_t jr_npage(const yei_panel_t *pn);
 static const yei_panel_t *jr_pn(void);
+/* (0.7.6, UX) ARP held: the arpeggiator's eight knobs as a page of round knobs in the synth's panel and colour (it was
+ * Felucca's ARP and ARP 2 pages): MODE RATE OCT GATE, SWING PROB, HOLD ORDER, the values in the arpeggio's own words.
+ * Not a preset's: kept across presets, as the ARP button's on / off. KNOB BANK, FX, PATCH or ARP held again: the page
+ * as before; a pad shows PADS and a knob turned the arpeggio's again */
+static uint8_t jr_arpg;
+static yei_page_t jr_arp_pg = {"ARP", 0, {{"MOD", "MODE", P_AMODE, 1, 0}, {"RTE", "RATE", P_ARATE, 1, 0},
+                                          {"OCT", "OCTAVES", P_AOCT, 1, 0}, {"GAT", "GATE", P_AGATE, 1, 0},
+                                          {"SWG", "SWING", P_ASWING, 1, 0}, {"PRB", "PROBABILITY", P_APROB, 1, 0},
+                                          {"HLD", "HOLD", P_AHOLD, 1, 0}, {"ORD", "ORDER", P_AORDER, 1, 0}}};
+static const yei_psec_t JR_ARP_KS[] = {{"ARP", 0, 3}, {"FEEL", 4, 5}, {"KEYS", 6, 7}, {0, 0, 0}};
+static const char *const JR_ARP_KD[8] = {"MODE", "RATE", "OCT", "GATE", "SWING", "PROB", "HOLD", "ORDER"};
+static const yei_page_t *jr_pgp(const yei_panel_t *pn)  /* the page of knobs shown */
+{
+    if (!jr_arpg)
+        return &pn->pg[jr_page % YEI_NPG];
+    jr_arp_pg.col = pn->pg[0].col;
+    return &jr_arp_pg;
+}
+static const yei_psec_t *jr_ksp(const yei_panel_t *pn) { return jr_arpg ? JR_ARP_KS : pn->ksec[jr_page % YEI_NPG]; }
+static const char *jr_kdp(const yei_panel_t *pn, uint32_t k) { return jr_arpg ? JR_ARP_KD[k] : pn->kdial[jr_page % YEI_NPG][k]; }
 static uint32_t jr_fxp(void) { const yei_panel_t *pn = jr_pn(); return pn ? jr_npage(pn) - 1u : 2u; }   /* FX: a panel's last page */
 static void jr_fx_page(void)                            /* (Yei 0.4: FX, ui_input.c) */
 {
     jr_page = (uint8_t)jr_fxp();
+    jr_arpg = 0;
     jr_pads = 0;
     jr_pk = 0;
     jr_plv = 0;
@@ -347,7 +368,7 @@ static const yei_knob_t *jr_knob(uint32_t j)
     const yei_knob_t *k;
     if (!pn || j >= 8u)
         return 0;
-    k = &pn->pg[jr_page % YEI_NPG].k[j];
+    k = &jr_pgp(pn)->k[j];
     return k->lab && k->lab[0] ? k : 0;
 }
 static uint32_t jr_npage(const yei_panel_t *pn)
@@ -581,6 +602,12 @@ static void jr_turn(uint32_t j, int32_t s)
         ml_knob(t, k->param);                           /* (MIDI LEARN: the knob's parameter picked) */
     else if (k->param >= YEI_K_OWN && k->param < YEI_K_OWN + 16u && jr_pn() && jr_pn()->kparam)
         ml_knob(t, jr_pn()->kparam(k->param));          /* (QA Y70-08: a panel's own knob, by the parameter it says) */
+    if (jr_arpg) {                                      /* (0.7.6) the arpeggio's: not the preset's (no EDITED), at once */
+        const param_desc_t *d = track_desc(t, k->param);
+        int32_t r = d->max - d->min;
+        yei_put_moment(t, k->param, clamp(t->p[k->param] + (r >= 48 ? jr_kaccel(j, s, r) : s > 0 ? 1 : -1), d->min, d->max));
+        return;
+    }
     switch (k->param) {
     case YEI_K_ENV: {                                   /* ENV: the amount; its sign is the ENV +/- pad */
         int32_t e = jr_target(t, P_ED_FLT), neg = e < 0, m = neg ? -e : e;
@@ -759,6 +786,14 @@ static uint8_t jr_first_knob(void)
 static void jr_page_next(void)
 {
     const yei_panel_t *pn = jr_pn();
+    if (jr_arpg) {                                      /* (0.7.6) the arpeggio's page: KNOB BANK, the page as before */
+        jr_arpg = 0;
+        jr_pads = jr_pk = 0;
+        jr_hot = jr_first_knob();
+        ui_say("KNOBS: ", pn->pg[jr_page].name);
+        ui.force = 1;
+        return;
+    }
     if (jr_plv) {                                       /* (0.5, JJ) PARA's list stays: KNOB BANK picks the page the knobs
                                                          * edit, highlighted in it, 1 -> 2 -> FX -> 1 (no PADS); PARA,
                                                          * PATCH or SYNTH close it */
@@ -1634,7 +1669,14 @@ static void jr_arp_btn(uint32_t *pressed, int ok)
     if (fm1_in.buttons & bit) {
         if (!jr_arp_fired && fm1_ms - (jr_arp_t0 & ~1u) >= JR_LR_HOLD) {
             jr_arp_fired = 1;
-            open_family(FAM_ARP);
+            if (!jr_patch && !jr_write) {               /* (0.7.6, UX: its page of round knobs; it was open_family(FAM_ARP)) */
+                jr_arpg ^= 1u;
+                jr_pads = jr_pk = jr_plv = 0;
+                jr_view_t = 0;
+                jr_hot = jr_first_knob();
+                ui_message(jr_arpg ? "KNOBS: ARP" : "KNOBS");
+                ui.force = 1;
+            }
         }
         return;
     }
@@ -1873,6 +1915,7 @@ static int jr_poll(uint32_t *kb, uint32_t *home, uint32_t *pressed, int32_t *lr)
             ui_message("LEARN DONE");
         } else {
             jr_patch ^= 1u;
+            jr_arpg = 0;
             jr_plv = 0;                                 /* (0.5, JJ: PATCH closes PARA's list; PATCH again: the bars) */
             if (jr_patch) {                             /* (the list played, the page of the preset playing) */
                 uint32_t c = jr_cur(TSEL);
@@ -2324,7 +2367,7 @@ static void jr_draw_bank(const yei_panel_t *pn)
 {
     static uint32_t last;
     const track_t *t = TSEL;
-    const yei_page_t *pg = &pn->pg[jr_page % YEI_NPG];
+    const yei_page_t *pg = jr_pgp(pn);
     uint32_t cur = jr_cur(t), lay = jr_patch || jr_write, h;
     uint32_t l = jr_write ? JR_LUSER : jr_patch ? jr_plist % JR_NLIST : jr_list_cur(t), n = jr_list_len(l);
     uint32_t idx = lay ? jr_list_at(l, jr_ppage * 8u) : cur;   /* (PATCH / WRITE: the page's first) */
@@ -2515,8 +2558,8 @@ static uint8_t jr_dmask = 0xFF;        /* the knobs jr_center_dials draws: all, 
 static int32_t jr_dx;                  /* and that cell's left edge (the canvas is the cell) */
 static void jr_center_dials(const yei_panel_t *pn)
 {
-    const yei_page_t *pg = &pn->pg[jr_page % YEI_NPG];
-    const yei_psec_t *ks = pn->ksec[jr_page % YEI_NPG];
+    const yei_page_t *pg = jr_pgp(pn);
+    const yei_psec_t *ks = jr_ksp(pn);
     char n[16], v[24];
     uint32_t k;
     for (; jr_dmask == 0xFFu && ks && ks->name; ks++) {
@@ -2529,7 +2572,7 @@ static void jr_center_dials(const yei_panel_t *pn)
         }
     }
     for (k = 0; k < 8u; k++) {
-        const char *nm = pn->kdial[jr_page % YEI_NPG][k];
+        const char *nm = jr_kdp(pn, k);
         int32_t x = 30 + (int32_t)(k % 4u) * 60 - jr_dx, y = 41 + (int32_t)(k / 4u) * 77, nv, hot = k == jr_hot, word;
         uint16_t in = hot ? pg->col : RGB(30, 32, 38);
         if (!nm || !jr_knob(k) || !(jr_dmask >> k & 1u))
@@ -2554,10 +2597,10 @@ static void jr_center_knobs(const yei_panel_t *pn)
         jr_center_dials(pn);
         return;
     }
-    const yei_page_t *pg = &pn->pg[jr_page % YEI_NPG];
+    const yei_page_t *pg = jr_pgp(pn);
     char n[16], v[24];
     uint32_t k;
-    const yei_psec_t *ks = pn->ksec[jr_page % YEI_NPG];
+    const yei_psec_t *ks = jr_ksp(pn);
     int32_t JR_BAR_Y_ = JR_BAR_Y + (ks ? 14 : 0), JR_BAR_H_ = JR_BAR_H - (ks ? 14 : 0);   /* (the bars shorter under the names) */
     for (; jr_cstrip && ks && ks->name; ks++) {         /* (0.7, UX / JJ) the sections' names over their bars, a line under each */
         int32_t x0 = JR_BAR_X + ks->a * 28 - 6, x1 = JR_BAR_X + ks->b * 28 + 18;
@@ -2844,7 +2887,7 @@ static void jr_draw_center(const yei_panel_t *pn)
     static uint8_t dok;                                 /* the round knobs are on the screen, drawn whole, as dlast / dsig say */
     uint32_t v = jr_patch || jr_write ? 3u : jr_view_t && jr_view == 2u ? 2u : jr_plv ? 4u : jr_pads ? 1u : 0u, h, k, l;
     uint32_t dial = v == 0u && jr_dial(), dh = 0, ds[8] = { 0 };
-    h = jr_h(jr_h(jr_h(jr_h(jr_h(2166136261u, v), jr_page), jr_hot), (uint32_t)(uintptr_t)pn), (uint32_t)jr_cmp());
+    h = jr_h(jr_h(jr_h(jr_h(jr_h(2166136261u, v), jr_page | (uint32_t)jr_arpg << 7), jr_hot), (uint32_t)(uintptr_t)pn), (uint32_t)jr_cmp());
     if (v <= 1u || v == 4u) {                           /* the bars (PADS: its knob's line): what they show */
         char n[16], s[24];
         uint32_t keep = jr_page, pg;
@@ -2852,13 +2895,13 @@ static void jr_draw_center(const yei_panel_t *pn)
             uint32_t nv = (uint32_t)jr_kshow(k, n, s);
             h = jr_hs(jr_h(h, nv), s);
             if (dial) {                                 /* (a cell: its knob, name, value, and if it was moved last) */
-                const char *nm = pn->kdial[jr_page % YEI_NPG][k];
+                const char *nm = jr_kdp(pn, k);
                 ds[k] = jr_hs(jr_h(jr_h(jr_h(2166136261u, nv), (uint32_t)(k == jr_hot) | (jr_knob(k) ? 2u : 0u)),
                                    (uint32_t)(uintptr_t)nm), s);
             }
         }
         if (dial)                                       /* (and what is not a cell's: the synth, the page) */
-            dh = jr_h(jr_h(2166136261u, jr_page), (uint32_t)(uintptr_t)pn);
+            dh = jr_h(jr_h(2166136261u, jr_page | (uint32_t)jr_arpg << 7), (uint32_t)(uintptr_t)pn);
         for (pg = 0; v == 4u && pg < jr_npage(pn); pg++) {   /* (the list: every page's) */
             jr_page = (uint8_t)pg;
             for (k = 0; k < 8u; k++)
@@ -2884,7 +2927,7 @@ static void jr_draw_center(const yei_panel_t *pn)
          * in it and the name under it; the sections' names and lines are over the cells and stay */
         uint32_t ch = 0;
         for (k = 0; k < 8u; k++) {
-            const char *nm = pn->kdial[jr_page % YEI_NPG][k];
+            const char *nm = jr_kdp(pn, k);
             if (ds[k] == dsig[k])
                 continue;
             ch |= 1u << k;
