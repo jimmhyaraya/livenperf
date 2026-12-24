@@ -602,7 +602,7 @@ static void jr_turn(uint32_t j, int32_t s)
             song.g[G_BPM] = (int16_t)clamp(song.g[G_BPM] + jr_kaccel(j, s, 200), GP[G_BPM].min, GP[G_BPM].max);
         return;
     case YEI_K_TUNE:                                    /* TUNE: global, in cents */
-        song.g[G_TUNE] = (int16_t)clamp(song.g[G_TUNE] + s, GP[G_TUNE].min, GP[G_TUNE].max);
+        song.g[G_TUNE] = (int16_t)clamp(song.g[G_TUNE] + jr_kaccel(j, s, 100), GP[G_TUNE].min, GP[G_TUNE].max);
         return;
     case YEI_K_PWM:                                     /* PWM: the width (MAN) or the LFO depth (LFO) */
         jr_step(t, jr_pwm_lfo(t) ? P_LD_SHP : P_E1, s, j, 0);
