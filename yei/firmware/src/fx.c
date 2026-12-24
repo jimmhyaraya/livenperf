@@ -716,7 +716,8 @@ static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *
     int16_t *B[PL_NLN], *a;
     uint32_t i, k;
     int32_t sz = RV_SIZE, kd = 32767 - RV_DAMP * 150;   /* DAMP: none at 0 .. ~1.5 kHz at 127 */
-    int32_t g = 12124 + sz * 152;                       /* SIZE: the decay gain, 0.37 .. 0.96 (the paper's range) */
+    int32_t g = 12124 + sz * 130;                       /* SIZE: the decay gain, 0.37 .. 0.87 (the paper's goes to 0.96:
+                                                         * 26 s at 127; this way ~8 s, as HALL's longest) */
     int32_t xp = hl.x, hp = hl.hp, he = hl.he, mp = hl.m, sp = hl.s, sw[2];
     (void)n;
     for (k = 0, a = rev_cu.pl; k < PL_NLN; a += PL_LEN[k++])

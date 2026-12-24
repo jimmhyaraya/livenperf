@@ -154,7 +154,7 @@ static const yei_panel_t *jr_force;    /* (tests/yei_render.c: a panel drawn wha
 /* REV TYPE (0.5, JJ: more types): the three models (G_RTYPE 0 ROOM, 1 SPRING, 2 HALL) with their size and damping set */
 #define JR_NRT 8
 static const char *const JR_RTN[JR_NRT] = {"ROOM", "HALL", "SPRING", "PLATE", "CATHEDRAL", "AMBIENCE", "STUDIO", "PLATE II"};
-static const uint8_t JR_RTG[JR_NRT] = {0, 2, 1, 2, 2, 0, 0, 3}, JR_RSZ[JR_NRT] = {60, 85, 70, 50, 127, 28, 42, 25},
+static const uint8_t JR_RTG[JR_NRT] = {0, 2, 1, 2, 2, 0, 0, 3}, JR_RSZ[JR_NRT] = {60, 85, 70, 50, 127, 28, 42, 29},
                      JR_RDP[JR_NRT] = {70, 60, 45, 20, 40, 85, 55, 60};   /* (PLATE II: fx.c rev_plate, a prototype) */
 static uint8_t jr_caught, jr_fpos[4] = {0xFF, 0xFF, 0xFF, 0xFF};   /* the faders that took over the ADSR; where they stand */
 static uint16_t jr_caught_of = 0xFFFF;                           /* .. for this patch (another one: none) */
