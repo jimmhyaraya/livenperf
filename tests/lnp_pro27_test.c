@@ -8,8 +8,8 @@
  *   WHEEL-MOD: on, the LFO goes only where it is lit and only by the wheel (a keyboard without one, or a part not
  *   selected: none); with the wheel up, what the LFO alone does; SOURCE MIX: noise in it; the wheel no vibrato then;
  *   the vibrato kept off A;
- *   300 sounds with every new value at random: bounded. (Not under UBSan: with two or three of B's waves lit and POLY MOD
- *   deep, je_pro.c's pro_exp and mulq15 go past their ranges: the shared engine's, reported to the Yei Edition.)
+ *   300 sounds with every new value at random: bounded, and under UBSan nothing past its range (B's waves summed with
+ *   POLY MOD deep went past 32 bits until the Yei Edition's 2b2d250c).
  *   gcc -O2 -w [-DBOARD_SMK37=1] -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o out tests/lnp_pro27_test.c -lm */
 #include "editor_host.c"
 #include <math.h>

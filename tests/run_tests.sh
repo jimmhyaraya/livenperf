@@ -185,7 +185,8 @@ $CC -O1 -g -w -DLNP_CHIP=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/ln
 run "LIVEnPERF 1.1: CHIP plays TRIO's sounds as they were; retired engines' sounds to the nearest; none offered" \
     "$OUT/lnp_chip_test"
 for b in fm1: "smk:-DBOARD_SMK37=1"; do
-    $CC -O2 -w ${b#*:} -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pro27_${b%%:*}" tests/lnp_pro27_test.c -lm
+    san_build $CC -O1 -g -fsanitize=address,undefined -fno-sanitize=shift-base -fno-sanitize-recover=all -w ${b#*:} \
+        -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_pro27_${b%%:*}" tests/lnp_pro27_test.c -lm &&
     run "LIVEnPERF 2.7 (${b%%:*}): J-PRO's new controls through the voice (A's level, NOISE, A's FREQUENCY, CUTOFF past 10, B's KEYBOARD, the LFO's SHAPE switches, WHEEL-MOD by the wheel, SOURCE MIX, the vibrato off A; 300 at random bounded)" "$OUT/lnp_pro27_${b%%:*}"
 done
 $CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/lnp_xpack_test" tests/lnp_xpack_test.c -lm
