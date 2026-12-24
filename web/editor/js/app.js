@@ -853,7 +853,7 @@ async function goneSound(e) {
 }
 const goneU = (r) => { const u = r && !r.newer && userNow(st.info, r.engine); if (u) sayK(RETIRED[r.engine] === "WAVE" ? "uGoneEditW" : "uGoneEdit", { name: r.name, e: engineLabel(st.info, r.engine), as: `${u.eng} ${u.name}` }, "warn"); return !!u; };
 // ... asked before such sounds are written to the unit: the question first, the list last and short (a native box: QW-26-23)
-// (after 2.7: WAVE left the FM-1 only, and its presets are not converted: no other engine has its tables)
+// (after 2.7: WAVE left too, and its presets are not converted: no other engine has its tables)
 const goneUQ = (l) => T(l.every((x) => x.engine === "WAVE") ? "uGoneQW" : l.some((x) => x.engine === "WAVE") ? "uGoneQ2" : "uGoneQ", { list: l.slice(0, 3).map((x) => `${uLabel(x.slot)} ${x.name} (${x.engine})`).join(", ") + (l.length > 3 ? " " + T("goneMore", { n: l.length - 3 }) : "") });
 // a reference's {name, eng, src}
 // (0.21.7, Jim: "I can't tell a factory preset from a USER sound") where a place's sound comes from, as a badge
@@ -3731,7 +3731,7 @@ function soundsTab() {
   // Community: its own block, after the table (the server's search, pages of 40)
   let cmBlock = null;
   if (sbCom()) {
-    if (cm.list === null && !cm.busy && !cm.err) sbCm();
+    if ((cm.list === null && !cm.busy && !cm.err) || cmStale()) sbCm();
     browseReg("sbc", (cm.list || []).map((x) => x.id), (id) => { const x = cm.list.find((y) => y.id === id); if (x) libHear("sbc", id, cmGetFor(x)); });
     const crow = (x) => h("tr", { class: (hearingTag("sbc") === x.id ? "hearing " : "") + kindClass(x.cat), "data-hk": "sbc:" + x.id },
       h("td", {}), h("td", {}, starBtn("c:" + x.id), h("b", {}, x.name)), h("td", { class: "note kindc" }, x.cat || "----"), h("td", { class: "note" }, ...cmEng(x)),
@@ -3739,7 +3739,7 @@ function soundsTab() {
       h("td", { class: "r" }, libHearBtn("sbc", x.id, cmGetFor(x)),
         hp(h("button", { class: "small", title: T("tipCmUser"), disabled: busy || cm.busy, onclick: () => cmToUser(x) }, T("toUser")), "snd.c.touser"),
         hp(h("button", { class: "small", title: T("tipCmDownload"), onclick: () => cmDownload(x) }, ".lnpsound"), "snd.c.dl")));
-    cmBlock = h("div", { class: "sbcom" }, h("h3", {}, T("sbComTitle")), h("p", { class: "note" }, T("sbComNote")),
+    cmBlock = h("div", { class: "sbcom" }, h("h3", {}, T("sbComTitle")), h("p", { class: "note" }, T("sbComNote")), cmOut(),
       cm.err ? h("p", { class: "note" }, cmMsg(cm.err)) : cm.list === null || (cm.busy && !cm.list.length) ? h("p", { class: "note" }, T("cmLoading"))
         : cm.list.length ? h("table", { class: "snd" + (sndCards ? " cards" : "") }, h("tbody", {}, cm.list.map(crow))) : h("p", { class: "note" }, T("cmEmpty")),
       cm.more ? hp(h("button", { class: "small", disabled: cm.busy, onclick: () => cmLoad(true) }, T("cmMore")), "snd.c.more") : null);
@@ -4026,12 +4026,19 @@ function renderLists() {
 // ------------------------------------------------------------ the community tab ---
 // (Jim 2026-12-11) sounds shared by anyone signed in (Google): user name, sound name, engine, notes up to 300 characters.
 const com = new Community(COMMUNITY);
-const cm = { me: undefined, list: null, q: "", engine: "", mine: false, hidden: false, more: false, pending: null, notes: "", busy: false, err: null, name: "" };
+const cm = { me: undefined, list: null, q: "", engine: "", mine: false, hidden: false, more: false, pending: null, notes: "", busy: false, err: null, name: "", without: "", out: 0 };
+// (after 2.7) a unit without WAVE: Community's sounds of WAVE would all be one there, J-CZ1 INIT. They are left out of the list, and it says how many;
+// without a unit, or with one that has it, all are there, and one's own always (to take them down)
+const cmWithout = () => (dev && st.info && !ye && userNow(st.info, 21) && !cm.mine && !cm.hidden ? "WAVE" : "");
+const cmStale = () => cm.list !== null && !cm.busy && !cm.err && cm.without !== cmWithout();
+const cmOut = () => (cm.without && cm.out ? h("p", { class: "note cmOut" }, T(cm.out === 1 ? "cmOut1" : "cmOut", { n: cm.out, e: cm.without })) : null);
 async function cmLoad(more = false) {
   cm.busy = true; render();
   try {
     if (cm.me === undefined) cm.me = await com.me();
-    const page = await com.list({ q: cm.q, engine: cm.engine || (ye ? ye.synths : ""), cat: cm.cat || "", mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 });
+    const without = cmWithout(); if (without && cm.engine === without) cm.engine = "";
+    const o = { q: cm.q, engine: cm.engine || (ye ? ye.synths : ""), not: without, cat: cm.cat || "", mine: cm.mine, hidden: cm.hidden, offset: more && cm.list ? cm.list.length : 0 }, page = await com.list(o);
+    if (!more) cm.out = without && !o.engine ? await com.count(o, without).catch(() => 0) : 0; cm.without = without;
     cm.list = more && cm.list ? cm.list.concat(page) : page; cm.more = page.length >= 40; cm.err = null;
   } catch (e) { console.error(e); cm.err = e; }
   finally { cm.busy = false; render(); }
@@ -4198,7 +4205,7 @@ function packCard() {
 function communityTab() {
   const card = (title, ...body) => h("section", { class: "card" }, h("h2", {}, title), ...body);
   if (!com.ready) return [card(T("cmTitle"), h("p", { class: "note" }, T("cmSoon")))];
-  if (cm.list === null && !cm.busy && !cm.err) { cm.busy = true; setTimeout(() => { cm.busy = false; cmLoad(); }, 0); }   // (after this render: cmLoad renders too)
+  if ((cm.list === null && !cm.busy && !cm.err) || cmStale()) { cm.busy = true; setTimeout(() => { cm.busy = false; cmLoad(); }, 0); }   // (after this render: cmLoad renders too)
   const me = cm.me;
   const p = cm.pending;
   const signIn = h("span", { class: "row" }, h("button", { class: "primary", title: T("tipSignIn"), onclick: cmSignIn }, T(p ? "cmSignInShare" : "cmSignIn")), hq("com.signin", T("cmSignIn")));
@@ -4254,7 +4261,7 @@ function communityTab() {
     me && me.admin ? packCard() : null,
     h("section", { class: "card" }, h("h2", {}, T("cmListTitle"), hq("com.list", T("cmListTitle")), h("span", { class: "sp" }),
       h("button", { class: "small ghost", title: T("tipCmReload"), disabled: cm.busy, onclick: () => cmLoad() }, T("reload")), hq("com.reload", T("reload"))),
-      search,
+      search, cmOut(),
       cm.err ? h("p", { class: "note" }, cmMsg(cm.err)) : cm.list === null ? h("p", { class: "note" }, T("cmLoading"))
         : rows.length ? h("div", { class: "cmList", "data-hg": "1" }, rows) : h("p", { class: "note" }, T("cmEmpty")),
       cm.more ? hp(h("button", { class: "small", disabled: cm.busy, onclick: () => cmLoad(true) }, T("cmMore")), "snd.c.more") : null),

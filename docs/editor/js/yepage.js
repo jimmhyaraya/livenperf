@@ -2,11 +2,11 @@
 // Copyright (C) 2026 ARAMAR SpA
 // The page of a unit with the Yei Edition (YE): it opens on a synth's panel. A row of synths, the presets of the one chosen in the unit's
 // order, and the same sound editor as LIVEnPERF's (app.js soundEditor) over js/yeunit.js. Nothing is saved on the unit but by Save.
-import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js?v=c56fb4b4";
-import * as Y from "./ye.js?v=c56fb4b4";
-import * as PASS from "./passport.js?v=c56fb4b4";
-import { keeper, EDITIONS } from "./keep.js?v=c56fb4b4";
-import { newer } from "./soundver.js?v=c56fb4b4";
+import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js?v=4803f62b";
+import * as Y from "./ye.js?v=4803f62b";
+import * as PASS from "./passport.js?v=4803f62b";
+import { keeper, EDITIONS } from "./keep.js?v=4803f62b";
+import { newer } from "./soundver.js?v=4803f62b";
 export { isYei, yeiVersion };
 
 const COLORS = { "J-106": "#ff6e14", "J-MINI": "#c98a4b", "J-PRO": "#f2c94c", "J-FISA": "#e05252", "J-C80": "#d0627f", "J-CZ1": "#00d2d2", "J-B3": "#ff8c1e", "J-8": "#ff5050", "J-OBX": "#9696ff", "J-DX7": "#50ffb4", "J-BEAT": "#ff2d8c", "J-FAV": "#e8e8ea" };
@@ -33,7 +33,7 @@ export async function yePage(c, dev) {
   let synth = "J-PRO", find = "", inbox = [], moved = null;
   const song = { slot: "YE", used: true, np: 72, ref: null, pat: [[]] };
   const dirty = () => { const x = c.sed(); return !!x && !!x.snap && (x.d.name !== x.snap.name || x.d.at == null || x.d.base !== x.snap.base && JSON.stringify(x.d.base.r) !== JSON.stringify(x.snap.base.r) || x.d.p.some((v, i) => v !== x.snap.p[i])); };
-  const leave = () => !dirty() || confirm(T("yeLeave", { name: c.sed().d.name }));
+  const leave = () => { const x = c.sed(), v = c.abLost(x), name = x && x.d.name; return dirty() ? confirm(T("yeLeave", { name }) + (v ? "\n\n" + T("abNotKept", { v }) : "")) : !v || confirm(T("abLeave", { v, name })); };
   const label = (p) => (p == null ? "" : `${p >= FAV && p < FAV + NFAV ? "J-FAV" : unit.synthAt(p)} ${unit.numOf(p) ?? ""}`);
   const freeFav = () => { for (let k = 0; k < NFAV; k++) if (!unit.fav.has(FAV + k)) return FAV + k; return -1; };
 
@@ -94,7 +94,7 @@ export async function yePage(c, dev) {
       h("input", { type: "text", class: "sedname", "aria-label": T("name"), maxLength: 12, value: d.name, oninput: (e) => { d.name = e.target.value.replace(/[^\x20-\x7e]/g, ""); }, onchange: (e) => { e.target.value = d.name; } }),
       h("div", { class: "chips" }, h("span", { class: "chip eng" }, eng),
         eng === "J-DX7" ? h("select", { class: "chipsel pre", "aria-label": T("yeVoice_"), onchange: (e) => { const k = +e.target.value; sq(async () => { const n = d.name; await se.setVoice(d, k); d.name = n; render(); }); } }, v >= 64 ? h("option", { value: 64, selected: true }, T("yeOwnVoice")) : null, unit.names[15].map((n, k) => h("option", { value: k, selected: k === v }, `${k + 1} ${n}`))) : null,
-        h("span", { class: "chip" + (notes.length ? " yediff" : ""), title: notes.length ? notes.map(why).join("\n") : T("yeSameVal") }, T(notes.length ? "yeLnpN" : "yeLnp0", { n: notes.length })))),
+        h("span", { class: "chip" + (notes.length ? " yediff" : ""), title: notes.length ? notes.map(why).join("\n") : T("yeSameVal") }, T(notes.length > 1 ? "yeLnpN" : notes.length ? "yeLnp1" : "yeLnp0", { n: notes.length })))),
       h("div", { class: "sedact" }, ab, h("button", { class: "small", onclick: revert }, T("revert")),
         !fav && unit.edited.has(p) ? h("button", { class: "small", onclick: () => factory(p) }, T("yeFactory")) : null,
         h("button", { class: "small", title: T("yeGiveT"), onclick: () => give(d) }, T("yeGive")),
@@ -158,5 +158,5 @@ export async function yePage(c, dev) {
   }
   // the preset open, for the Community: LIVEnPERF's file, which both editions take
   const sharing = () => { const x = c.sed(); return x && { name: x.d.name, get: async () => { const { notes, ...f } = await lnpFile(x.d); return { f: Y.FILE([f]), name: x.d.name, engine: f.engine, needs: [] }; } }; };
-  return { synths: SYNTHS.filter((s) => s !== "J-BEAT"), take, sharing, info: se.info, unit, se, view, head, backupTab, start, dirty, list };
+  return { synths: SYNTHS.filter((s) => s !== "J-BEAT"), take, sharing, info: se.info, unit, se, view, head, backupTab, start, dirty: () => dirty() || !!c.abLost(c.sed()), list };
 }

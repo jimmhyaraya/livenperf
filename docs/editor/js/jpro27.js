@@ -3,7 +3,7 @@
 // (2.7) J-PRO's panel: the original's switches read and set in the sound's values, as the unit does it (shared/engines/je_pro_sw.h
 // and eng_polymod.c polymod_swv, whose logic this is), and its cells in the unit's order and words (je_pro_panel.h).
 // p: the sound's 96 values. A sound of before shows what it has in these words; the first switch set makes it the original's kind.
-import { ten, panelText, unitText } from "./say27.js?v=c56fb4b4"; export { panelText, unitText };
+import { ten, panelText, unitText } from "./say27.js?v=4803f62b"; export { panelText, unitText };
 const ED_FLT = 5, WAVA = 64, WAVB = 65, TUNB = 66, MIXB = 67, PMOD = 68, ROUT = 69, CUT = 70, RES = 71, LWAVE = 10, LD_PIT = 13, LD_FLT = 14, LD_SHP = 15;
 const PW = 72, TRK = 73, NOISE = 74, WMORE = 75, PWB = 76, DST = 77, PMB = 78, FINEB = 79, ACUT = 84, FRQA = 85, LFS = 86, WMIX = 87, WM = 88, CUTP = 89, FATK = 80, FATP = 90, LAWS = 91;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), low = (p) => (p[WAVB] & 3) === 3;

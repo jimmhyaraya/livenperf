@@ -2,7 +2,7 @@
 // LIVEnPERF editor: PLAY (P2), an on-screen piano to hear sounds without the unit.
 //
 // Wiring (app.js):
-//   import { playPanel, attachKeyboard } from "./play.js?v=c56fb4b4";   // transport.js now also exports emuMidi(bytes)
+//   import { playPanel, attachKeyboard } from "./play.js?v=4803f62b";   // transport.js now also exports emuMidi(bytes)
 //   const el = playPanel({ h, T, send: (b) => PT.emuMidi(b) || (conn && conn.mock ? (conn.mock.send?.(b), true) : false),
 //                          channel: () => 0 /* optional: 0-15, e.g. the selected sound's channel */,
 //                          onOpen: () => openEmu-flow /* optional: default window.open of ../emu/?editor=1 in the
@@ -67,7 +67,7 @@ export function attachKeyboard(sendFn, active) {   // active(): optional, the ke
 const panels = new Set();                                 // (setters of the panels, for the exported setCollapsed)
 export function setCollapsed(b) { panels.forEach((f) => f(!!b)); }
 // opts.collapsed (optional): true/false adds a "KEYBOARD" toggle; true starts as a single-line bar. Absent: always open.
-import { helpOn } from "./help.js?v=c56fb4b4";
+import { helpOn } from "./help.js?v=4803f62b";
 export function playPanel({ h, T, send, channel, onOpen, collapsed, demo }) {
   core.chFn = channel || (() => 0);
   let frame = null, ok = false, connected = null;

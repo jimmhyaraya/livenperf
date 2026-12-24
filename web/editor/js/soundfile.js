@@ -239,7 +239,7 @@ export const upName = (s) => {
 // ---- engines retired in 1.1 (Core 3a0eb69): their places stay, named "-" (DIGITAL 1, TRIO 6, GRAIN 8); LOFI's place 3
 // is CHIP (LOFI + TRIO). The unit turns a sound of a retired engine into a factory one when it loads it (lnp_retired)
 // 2.7 (Core df63738b, 5db1fd81; Jim 2026-12-23) retires CHIP, with the TRIO it played, and OPS4, the same way
-export const RETIRED = { 1: "DIGITAL", 3: "CHIP", 6: "TRIO", 8: "GRAIN", 19: "OPS4", 21: "WAVE" };   // (after 2.7, Jim 2026-12-24: WAVE too, on the FM-1 only; the SMK-37 has it)
+export const RETIRED = { 1: "DIGITAL", 3: "CHIP", 6: "TRIO", 8: "GRAIN", 19: "OPS4", 21: "WAVE" };   // (after 2.7, Jim 2026-12-24: WAVE too, on the FM-1 and the SMK-37)
 const isRetired = (info, i) => (info.engines || [])[i] === "-";
 // their factory presets, as the unit plays them now, by name (lnp_parts.c LNP_NEAR_CHIP, LNP_NEAR_OPS4) CHIP's 23, TRIO's from 8 on, and OPS4's 11; a number past them: the last
 const near = (e, l) => l.split("|").map((x) => (x.includes(":") ? x.split(":") : [e, x]));
