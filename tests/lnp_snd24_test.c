@@ -292,7 +292,7 @@ static double acid_clean(const char *name, uint32_t note, uint32_t v)
 }
 int main(void)
 {
-    static const char *const RT[] = {"BELL MOD", "QUACK BASS", "70S STRING", "STR MACH", "FM MARIMBA", "SOFT REED",
+    static const char *const RT[] = {"BELL MOD", "QUACK BASS", "70S STRING", "STR MACH", LNP_OPS4 ? "FM MARIMBA" : "WOOD BARS" /* (2.7: OPS4 retired, J-DX7's nearest) */, "SOFT REED",
                                      "BARK EP", "BELL HAZE", "MUSETTE"};
     static const char *const CH[] = {"PULSE HAZE", "PALE AIR", "HARD STAB", "STR MACH", "DIRTY B3", "ROCK ORGAN", "DIRTY CLAV"};
     char m[160];
