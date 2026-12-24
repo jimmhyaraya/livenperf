@@ -53,6 +53,7 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 import { YE_STR } from "./i18n-ye.js";
 import * as PASS from "./passport.js";
+import { keeper } from "./keep.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
 
 export const EDITOR_VERSION = "0.41.0";
@@ -350,7 +351,7 @@ async function connect(how) {
   if (busy) return;
   busy = true; header();
   try {
-    const onLost = () => { dev = null; const was = !!ye; yeGone(); if (was) render(); glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
+    const onLost = () => { dev = null; kp = null; const was = !!ye; yeGone(); if (was) render(); glo = null; unitName = null; smpN = null; say(T("noDevice"), "err"); header(); };
     users = null;
     smpN = null;
     const fw0 = new URLSearchParams(location.search).get("fw") || "2.6", d27 = fw0 === "2.7", demoFw = d27 ? "2.6" : fw0;   // (2.7: 2.6's demo without CHIP and OPS4)
@@ -375,7 +376,7 @@ let ye = null;
 async function yeOpen() {
   const q = new URL(import.meta.url).search; sayK("reading"); st.clear();
   const YP = await import("./yepage.js" + q), id = dev.id;
-  ye = await YP.yePage({ h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor: soundEditor, sed: () => sed, busy: (b) => { busy = b; header(); }, close: soundClose1,
+  ye = await YP.yePage({ model: unitOf(dev, { board: 1 }), h, T, sq, say, sayK, sayErr, render, download, fileSafe, editor: soundEditor, sed: () => sed, busy: (b) => { busy = b; header(); }, close: soundClose1,
     openDemo: async () => PT.openDemo({ d26: await import("./mock26.js" + q), d27: true, u2: true, s3: 5 }),
     open: async (s, se) => {
       patStop(); const d = s.snd[0]; st.info = se.info; sed = { slot: "YE", k: 0, d, t: se.t, se, busy: true, gshow: sed && sed.d.engine === d.engine ? sed.gshow : undefined }; render(); await soundMeta(); sed.snap = structuredClone(d); sed.busy = false; if (tab !== "ye") tab = "ye"; render();
@@ -383,7 +384,7 @@ async function yeOpen() {
   st.info = ye.info; unitName = unitOf(dev, st.info); dev.label = `${unitName} · Yei Edition ${YP.yeiVersion(id.version)}`.trim(); tab = "ye"; busy = false; say(""); render(); await ye.start();
 }
 function yeGone() { if (!ye) return; ye = null; sed = null; st.clear(); st.lay = SONG_LAY[5]; st.setObjects(new Map(), st.lay); tab = "set"; }
-function disconnect() { if (ye && ye.dirty() && !confirm(T("unsaved"))) return; if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; yeGone(); unitName = null; smpN = null; fadNames = null; users = null; ex = null; namesOnUnit = false; say(""); render(); }
+function disconnect() { if (ye && ye.dirty() && !confirm(T("unsaved"))) return; if (dev && st.dirty && !confirm(T("unsaved"))) return; const d0 = dev; sq(async () => { await soundClose1(); await fxStop(); await junoStop(); await placeStop(); if (d0) d0.close(); }); dev = null; kp = null; yeGone(); unitName = null; smpN = null; fadNames = null; users = null; ex = null; namesOnUnit = false; say(""); render(); }
 async function read(force, keep = false) {
   if (!dev || busy) return;
   if (!force && st.dirty && !confirm(T("confirmRead"))) return;
@@ -402,8 +403,20 @@ async function read(force, keep = false) {
     else sayK("readOk", { songs: used, set: st.setobj.set.slot.length }, "ok");
     if (cur == null || !st.songs[cur].used) cur = st.setobj.set.slot[0] ?? st.songs.findIndex((s) => s.used);
     if (cur < 0) cur = null;
+    await keepOn();
   } catch (e) { if (!e.key) e.key = "read"; sayErr(e); }   // (QA: a read that fails is said as a read, not a send)
   finally { busy = false; progress(null); render(); }
+}
+// (an SMK-37 that goes to the Yei Edition and comes back: js/keep.js)
+let kp = null;
+async function keepOn() {
+  kp = null; if (!dev || !dev.id || !st.info || st.info.board !== 1) return;
+  const x = keeper({ h, T, ed: "lnp", model: unitOf(dev, st.info), busy: () => busy, say, render, download: (t, n) => download(t, n, "application/json"),
+    run: async (f) => { if (busy || (st.dirty && !confirm(T("bkDirty")))) return; busy = true; header(); sayK("bkReading"); progress(0); try { await f(); } catch (e) { sayErr(e); } finally { busy = false; progress(null); render(); } },
+    capture: async () => ({ file: await BK.capture(dev.rq, st.info, progress), what: T("kpBanks", { n: st.songs.filter((s) => s.used).length }) }),
+    // (the same restore as from a file: what goes is ticked, and asked)
+    back: (f, done) => { const m = BK.objectsOf(f), sum = BK.summary(m); rs = { name: "livenperf-backup.json", f, m, sum, pick: new Set(sum.filter((g) => g.ids.length).map((g) => g.key)), done }; tab = "backup"; render(); inView(".restore"); } });
+  await x.seen(); kp = x;
 }
 let kitsPg = null;                                       // (js/kitspage.js, made at its first use)
 const KP = () => (kitsPg ??= kitsPage({ h, T, st, render, header, say, pHelp, slotLabel, send, busy: () => busy, dev: () => dev, version: () => { const r = st.info && st.info.rel % 100, v = dev && dev.id && dev.id.version; return r ? `${Math.floor(r / 10)}.${r % 10}` : v >= 567100 && v <= 567999 ? `${Math.floor(v / 100) % 10}.${Math.floor(v / 10) % 10}` : null; } }));
@@ -3775,6 +3788,7 @@ async function restoreNow() {
       return parts.join(" ");
     };
     kind = r.failed.length ? "err" : drumsSaid(r).length ? "warn" : "ok";
+    if (!r.failed.length && rs.done) await rs.done();   // (the kept backup is back on its unit)
   } catch (e) {
     console.error(e);
     const k = e.key === "playing" ? "rsPlaying" : e.key === "showMode" ? "rsShow" : e.key;   // (QA RB-3: restore's words)
@@ -3887,6 +3901,7 @@ function backupTab() {
       onchange: (e) => { e.target.checked ? rs.pick.add(g.key) : rs.pick.delete(g.key); render(); } }),
     h("span", {}, T(g.key), " ", h("span", { class: "note" }, g.ids.length ? `(${g.used ? Math.max(1, Math.round(g.bytes / 1024)) + "\u00a0KB" : T("rsEmpty")})` : `(${T("rsNone")})`)), pHelp("bk.pick." + g.key, T(g.key)));
   return [
+    kp && kp.card(),
     moveCard(),
     h("section", { class: "card" }, h("h2", {}, T("bkTitle")), h("p", {}, T("bkText")),
       h("button", { class: "primary", disabled: !dev || busy, onclick: backupAll }, T("bkBtn")), pHelp("bk.full", T("bkBtn")),
@@ -4187,9 +4202,9 @@ function render() {
   const at = ka && ka.type === "text" ? [ka.selectionStart, ka.selectionEnd] : null;
   m.replaceChildren();
   if (tab === "set" && sed && sed.slot === "U" && uSong && ed5) m.append(...soundsTab().flat().filter((x) => x != null && x !== false));   // (RD-22: from a place of the Set: the sound's own view; back returns to the Set)
-  else if (ye && tab === "ye") m.append(...ye.view());
+  else if (ye && tab === "ye") m.append(...ye.view().filter(Boolean));
   else if (ye && tab === "backup") m.append(...ye.backupTab());
-  else if (tab === "set") m.append(h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
+  else if (tab === "set") m.append(kp ? kp.bar() || "" : "", h("div", { class: "cols" }, h("div", { id: "lists" }, setlistCard(), libraryCard()), h("div", { id: "song" }, songCard())));
   else if (tab === "pedals") m.append(...pedalsTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "device") m.append(...deviceTab().flat().filter((x) => x != null && x !== false));
   else if (tab === "grooves") m.append(...groovesTab().flat().filter((x) => x != null && x !== false));

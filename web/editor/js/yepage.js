@@ -5,6 +5,7 @@
 import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js";
 import * as Y from "./ye.js";
 import * as PASS from "./passport.js";
+import { keeper } from "./keep.js";
 export { isYei, yeiVersion };
 
 const COLORS = { "J-106": "#ff6e14", "J-MINI": "#c98a4b", "J-PRO": "#f2c94c", "J-FISA": "#e05252", "J-C80": "#d0627f", "J-CZ1": "#00d2d2", "J-B3": "#ff8c1e", "J-8": "#ff5050", "J-OBX": "#9696ff", "J-DX7": "#50ffb4", "J-BEAT": "#ff2d8c", "J-FAV": "#e8e8ea" };
@@ -113,18 +114,22 @@ export async function yePage(c, dev) {
   }
   function view() {
     const x = c.sed();
-    return [h("section", { class: "card yecard" }, h("div", { class: "yesyn", role: "group", "aria-label": T("yeSynths") }, [...SYNTHS, "J-FAV"].map((s) => h("button", { type: "button", class: s === synth ? "on" : "", style: `--s:${COLORS[s]}`, "aria-pressed": s === synth ? "true" : "false", onclick: () => goSynth(s) }, s))),
+    return [keep.bar(), h("section", { class: "card yecard" }, h("div", { class: "yesyn", role: "group", "aria-label": T("yeSynths") }, [...SYNTHS, "J-FAV"].map((s) => h("button", { type: "button", class: s === synth ? "on" : "", style: `--s:${COLORS[s]}`, "aria-pressed": s === synth ? "true" : "false", onclick: () => goSynth(s) }, s))),
       h("div", { class: "yebody" }, list(), h("div", { class: "yesed" }, x ? c.editor(song) : h("p", { class: "note yehint" }, T(synth === "J-BEAT" ? "yeBeat" : unit.can ? "yePickOne" : "yeOldFw")))))];
   }
 
   // ---- backup
+  const working = (f) => sq(async () => { c.busy(true); try { await c.close(); await f(); } catch (e) { c.sayErr(e); } finally { c.busy(false); render(); } });
+  const keep = keeper({ h, T, ed: "ye", model: c.model, busy: () => false, run: working, say, render, capture: async () => { const file = await unit.backup(); return { file, what: T("kpPresets", { n: file.edited.length + file.fav.length }) }; }, download: (t, n) => c.download(t, n, "application/json"),
+    back: (file, done) => working(async () => { const r = await unit.restore(file); await unit.readOrder(); if (r.failed.length) say(T("yeRsSome", { n: r.ok, list: r.failed.slice(0, 5).join(", ") }), "err"); else { say(T("yeRsOk", { n: r.ok }), "ok"); await done(); } }) });
+  await keep.seen();
   let rest = null;
   const stamp = () => new Date().toISOString().slice(0, 10);
   const backup = () => sq(async () => { c.busy(true); try { await c.close(); const b = await unit.backup(); c.download(JSON.stringify(b, null, 1), `livenperf-yei-backup-${stamp()}.json`, "application/json"); say(T("yeBkOk", { n: b.edited.length + b.fav.length }) + (b.fav.concat(b.edited).some((q) => q.noVoice) ? " " + T("yeBkVoice") : ""), "ok"); } finally { c.busy(false); render(); } });
   async function pickRestore(file) { let d; try { d = JSON.parse(await file.text()); unit.parseBackup(d); } catch (e) { rest = null; c.sayErr(e.key ? e : Object.assign(e, { key: "badFile" })); render(); return; } rest = { d, name: file.name, n: d.edited.length + (d.fav || []).length }; render(); }
   const restore = (all) => sq(async () => { c.busy(true); try { await c.close(); const r = await unit.restore(rest.d, all); await unit.readOrder(); if (r.failed.length) say(T("yeRsSome", { n: r.ok, list: r.failed.slice(0, 5).join(", ") }), "err"); else say(T("yeRsOk", { n: r.ok }), "ok"); rest = null; } finally { c.busy(false); render(); } });
   function backupTab() {
-    return [h("section", { class: "card" }, h("h2", {}, T("bkTitle")), h("p", {}, T("yeBkText", { n: unit.edited.size, f: unit.fav.size })), h("button", { class: "primary", onclick: backup }, T("bkBtn"))),
+    return [keep.card(), h("section", { class: "card" }, h("h2", {}, T("bkTitle")), h("p", {}, T("yeBkText", { n: unit.edited.size, f: unit.fav.size })), h("button", { class: "primary", onclick: backup }, T("bkBtn"))),
       h("section", { class: "card" }, h("h2", {}, T("rsTitle")), h("p", {}, T("yeRsText")), h("label", { class: "btn ghost" }, h("span", {}, T("rsChoose")), h("input", { type: "file", accept: ".json,application/json", hidden: true, onchange: (e) => { if (e.target.files[0]) pickRestore(e.target.files[0]); e.target.value = ""; } })),
         rest ? h("div", { class: "restore" }, h("p", { class: "note" }, T("rsFile", { name: rest.name, date: String(rest.d.created || "?").slice(0, 10), n: rest.n })), h("div", { class: "row" }, h("button", { class: "primary", onclick: () => restore(false) }, T("yeRsAdd")), h("button", { class: "ghost", onclick: () => { if (confirm(T("yeRsAllQ"))) restore(true); } }, T("yeRsAll")))) : null)];
   }

@@ -20,5 +20,6 @@ body.ye .tabs button:not([data-tab="ye"], [data-tab="backup"], [data-tab="help"]
 .yehead .crumb button { padding: 2px 10px; }
 .yehead .crumb .chip { margin-left: 6px; }
 .sedhead .chip.yediff { color: #ffc800; border-color: #ffc800; }
+.keepbar { border-left: 4px solid #6CBE8C; }
 .yehint { padding: 40px 12px; text-align: center; }
 @media (max-width: 860px) { .yebody { grid-template-columns: minmax(0, 1fr); } .yelist ol { max-height: 34vh; } }
