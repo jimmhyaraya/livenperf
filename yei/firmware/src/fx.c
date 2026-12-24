@@ -2027,8 +2027,10 @@ static void mix_block(int32_t *out, uint32_t n)
             send_r[i] += sm->v[i];
         }
     }
+#if !YEI                                                /* (the Yei: in track_render, voice.c) */
     for (i = 0; i < NPART; i++)                         /* the LFOs' blocks, part by part (voice.c) */
         track_lfo_end(&trk[i]);
+#endif
 #else
     for (i = 0; i < NPART; i++)                         /* (one core: as 1.6) */
         part_block(&trk[i], n);

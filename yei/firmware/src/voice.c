@@ -1078,9 +1078,10 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
 #endif
     if (T_SPREAD(t))
         SPREAD_CLEAR(t);
-#if FELUCCA_CPU2
+#if FELUCCA_CPU2 && !YEI
     track_lfo_adv(t);                                   /* (the rest of its block after the parts: fx.c mix_block) */
-#else
+#else                                                   /* (the Yei's two cores share voices, not parts: the LFO's whole
+                                                         * block here, as with one core; J-106 reads it in its render) */
     track_lfo_tick(t);
 #endif
     esync_coef(t);                                      /* this block's envelope steps for env_tick (ENV SYNC) */
