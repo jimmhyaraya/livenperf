@@ -446,7 +446,7 @@ int main(void)
             {ENGI_PHYS, 9, 12, "MODEL", 3}, {ENGI_PHYS, 13, 15, "EXC", 127}, {ENGI_PHYS, 1, 4, "DAMP", 127},
             {ENGI_PHYS, 5, 8, "BRIT", 127},
             {ENGI_POLYMOD, 9, 12, "WAVA", 3}, {ENGI_POLYMOD, 13, 15, "WAVB", 2}, {ENGI_POLYMOD, 1, 4, "ROUT", 3},
-            {ENGI_POLYMOD, 5, 8, "PMOD", 127},
+            {ENGI_POLYMOD, 5, 8, "FENV", 127},
             {ENGI_REED, 9, 15, "REG", 6}, {ENGI_REED, 1, 4, "SHKE", 127}, {ENGI_REED, 5, 8, "BELW", 127},
             {ENGI_SAMPLE, 9, 15, "SET", 6}, {ENGI_SAMPLE, 1, 1, "LOOP", 1}, {ENGI_SAMPLE, 2, 4, "BITS", 127},
             {ENGI_SAMPLE, 5, 8, "DRV", 127},

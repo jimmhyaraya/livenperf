@@ -648,8 +648,9 @@ static const param_desc_t *page_desc(const page_t *pg, uint32_t slot, int16_t **
         *valp = 0;
         return 0;
     }
-    if (pg->scope == SC_STEP || pg->scope == SC_TRK) {
-        *valp = 0;
+    if (pg->scope == SC_STEP || pg->scope == SC_TRK ||
+        (pg->scope == SC_TRACK && id >= P_SW0 && id < P_SW0 + P_SWN)) {   /* (2.7: a panel's group of switches: no one */
+        *valp = 0;                                       /* value, lnp_ui.c lnp_panel_sw) */
         return 0;
     }
     if (pg->scope == SC_GLOBAL) {

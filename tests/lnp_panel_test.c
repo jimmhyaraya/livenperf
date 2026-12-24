@@ -14,7 +14,13 @@
  *   8. LNP_PANEL_SHORT (the FM-1, Jim 2026-12-23): no name under a knob is built; there the value's own short label
  *      (CUT); the sections' names as the list has them. Run both ways (run_tests.sh)
  *   9. a value turned draws its own knob and the large line only
- *  10. .. and every knob whose words changed with it: the pieces drawn are what the whole screen drawn again gives */
+ *  10. .. and every knob whose words changed with it: the pieces drawn are what the whole screen drawn again gives
+ *  11. (UX 24-Dec) J-PRO's switches as groups, a knob each: looking changes no value; a sound of 2.6 shows what it has in
+ *      the groups' words; a detent walks none, each alone, two, all, and the ends hold; the first one set makes the
+ *      sound the original's kind; a word of before (the LFO's SINE, the filter's KEYBOARD 1/2) stays until the group is
+ *      turned; LO FREQ leaves B's KEYBOARD as it shows; the cutoff one dial over CUT and what is past it, A's FREQUENCY
+ *      without the bit of B's KEYBOARD; no group of WHEEL-MOD on the FM-1 (no wheel). A value no knob has is one a
+ *      group moves (4), ROUT apart: the destinations stand in its place */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -46,6 +52,7 @@ static int nlab, nbad;
 #define JE_DIAL(s, n) nbad += strlen(JE_NAMES[JE_N_##n]) > 7 || !JE_NAMES[JE_N_##s][0] || JE_N_##s >= JE_N_SEC;
 #endif
 #define JE_KNOB_NONE nlab++;
+#define JE_SW(lab, name, g, n, ...) nlab++, nbad += strlen(lab) != 3 || !name[0] || n < 1 || n > 3;
 #define JE_PAD(n, name, lab, f)
 #define JE_SEQ(name)
 static void list_check(void)
@@ -65,9 +72,32 @@ static void count(void)
                 rowpg[rows++] = i;
         }
 }
+/* the values an engine's groups move: each group on its panel set to every state from the sound as it is */
+static uint8_t reach[P_NALL];
+static void reached(uint32_t e)
+{
+    const synpanel_t *q = ENGINES[e]->panel;
+    uint32_t i, j;
+    int32_t s;
+    int16_t keep[P_NALL];
+    const char *old;
+    memset(reach, 0, sizeof reach);
+    memcpy(keep, TSEL->p, sizeof keep);
+    for (i = 0; q && ENGINES[e]->sw && i < q->n; i++)
+        if (q->k[i].id >= P_SW0 && q->k[i].id < P_SW0 + P_SWN) {
+            const synsw_t *w = &ENGINES[e]->sw[q->k[i].id - P_SW0];
+            for (s = 0; s <= (w->n ? (1 << w->n) - 1 : w->top); s++) {
+                ENGINES[e]->swv(TSEL->p, q->k[i].id - P_SW0, s, &old);
+                for (j = 0; j < P_NALL; j++)
+                    reach[j] |= TSEL->p[j] != keep[j];
+            }
+            memcpy(TSEL->p, keep, sizeof keep);
+        }
+}
 static void all_on(uint32_t e)                           /* every value of the engine's EDIT pages is on a row, once */
 {
     uint32_t i, r, k;
+    reached(e);
     for (i = 0; i < 8u + (uint32_t)ENGINES[e]->xn && i < 16u; i++) {   /* (EDIT 1 .. 4; ENV FLT and the like stay) */
         uint32_t id = i < 8u ? P_E0 + i : P_X0 + (i - 8u), on = 0;
         const char *l = i < 8u ? ENGINES[e]->edit[i].label : eng_x(ENGINES[e], i - 8u)->label;
@@ -76,10 +106,26 @@ static void all_on(uint32_t e)                           /* every value of the e
         for (r = 0; r < rows; r++)
             for (k = 0; k < 4u; k++)
                 on += page_id(&PAGES[rowpg[r]], k) == id;
-        CHECK(on == 1u, "%s: its value %s is on the panel once (%u)", ENGINES[e]->name, l, on);
+        CHECK(on == 1u || (!on && (reach[id] || (e == ENGI_POLYMOD && id == P_E5))),
+              "%s: its value %s is on the panel once, or in a group (%u)", ENGINES[e]->name, l, on);
     }
 }
 static const char *shown(uint32_t slot) { static char s[16]; lnp_panel_val(cur_page(), slot, s, 0); return s; }
+/* to the row of the selected sound's panel with the place id; its KNOB there (0 .. 3), 9: no such place */
+static uint32_t go(uint32_t id)
+{
+    uint32_t r, k;
+    press(B_HOME); press(B_EDIT);
+    count();
+    for (r = 0; r < rows; r++) {
+        for (k = 0; k < 4u; k++)
+            if (page_id(cur_page(), k) == id)
+                return k;
+        knob(EN_PRESET, 1);
+    }
+    return 9u;
+}
+static int32_t grp(uint32_t g) { const char *o; return ENGINES[ENGI_POLYMOD]->swv(TSEL->p, g, -1, &o); }
 
 int main(void)
 {
@@ -234,7 +280,7 @@ int main(void)
     /* 10 (QA S27-02): drawn in pieces, the screen is what all of it drawn again gives: a knob whose words hang on
      * another's value (PHYS's STRC is ROOT with MODEL at SYMP, NOISE's DENS by its MODE) is drawn again with it.
      * Every engine, every row, each value to its least and its most */
-    { uint32_t bad = 0, n = 0;
+    { uint32_t bad = 0, n = 0, ngrp = 0;
       static uint16_t was[240 * 240];
       for (e = 0; e < NENGINES; e++) {
           uint32_t r;
@@ -247,6 +293,22 @@ int main(void)
                   uint32_t id = page_id(cur_page(), k & 3u), id2;
                   int16_t *vp, keep;
                   const param_desc_t *d = page_desc(cur_page(), k & 3u, &vp);
+                  if (id >= P_SW0 && id < P_SW0 + P_SWN && ENGINES[e]->sw) {   /* (11: a group, none lit and all) */
+                      const synsw_t *w = &ENGINES[e]->sw[id - P_SW0];
+                      const char *old;
+                      int16_t all[P_NALL];
+                      memcpy(all, TSEL->p, sizeof all);
+                      ENGINES[e]->swv(TSEL->p, id - P_SW0, k < 4u ? 0 : w->n ? (1 << w->n) - 1 : w->top, &old);
+                      frames(2);
+                      memcpy(was, screen, sizeof was);
+                      ui.force = 1; frames(2);
+                      if (memcmp(was + 22 * 240, screen + 22 * 240, 196u * 240u * sizeof was[0]) && bad++ < 6u)
+                          printf("   %s row %u group %u: the pieces are not the whole\n", ENGINES[e]->name, r, k & 3u);
+                      n++, ngrp++;
+                      memcpy(TSEL->p, all, sizeof all);
+                      frames(2);
+                      continue;
+                  }
                   if (id == 0xFFu || !d || !vp)
                       continue;
                   keep = *vp;
@@ -267,7 +329,66 @@ int main(void)
                   knob(EN_PRESET, 1);
           }
       }
-      CHECK(!bad && n > 300u, "drawn in pieces: the screen all of it drawn again gives (%u of %u turns differ)", bad, n); }
+      CHECK(!bad && n > 300u && ngrp >= 16u, "drawn in pieces: the screen all of it drawn again gives (%u of %u turns differ; %u of groups)", bad, n, ngrp); }
+    /* 11 */
+    { uint32_t h, wk, seq[9], ok = 1;
+      static const uint8_t WALK[8] = {1, 2, 4, 3, 5, 6, 7, 7};
+      int16_t *p = TSEL->p;
+      press(B_HOME); engine(ENGI_POLYMOD);                /* SYNC SWEEP: A's saw with SYNC, B's saw, POLY MOD E>A 70 */
+      h = sum();
+      k = go(0xFEu);                                      /* (every row looked at) */
+      CHECK(k == 9u && sum() == h, "J-PRO: its rows looked at, no value changed");
+      k = go(P_SW0 + PRO_SW_PMDST); CHECK(k < 4u && !strcmp(shown(k), "FRQ A"), "a sound of 2.6, its route E>A: FRQ A (%s)", k < 4u ? shown(k) : "-");
+      k = go(P_SW0 + PRO_SW_WAVA); CHECK(k < 4u && !strcmp(shown(k), "SAW"), "A's wave: SAW (%s)", shown(k));
+      k = go(P_SW0 + PRO_SW_SYNC); CHECK(k < 4u && !strcmp(shown(k), "ON"), "SYNC: ON (%s)", shown(k));
+      k = go(P_SW0 + PRO_SW_BMODE); CHECK(k < 4u && !strcmp(shown(k), "KBD"), "B's mode: KBD alone (%s)", shown(k));
+      CHECK(sum() == h, ".. and still no value changed");
+      wk = go(P_SW0 + PRO_SW_WAVB);
+      CHECK(wk < 4u && grp(PRO_SW_WAVB) == 1 && !strcmp(shown(wk), "SAW"), "B's wave: SAW (%s)", shown(wk));
+      for (i = 0; i < 8u; i++) { knob(EN_K1 + wk, 1); seq[i] = (uint32_t)grp(PRO_SW_WAVB); ok &= seq[i] == WALK[i + 1u > 7u ? 7u : i + 1u]; }
+      CHECK(ok, "a detent a step: each alone, two, all, and the end holds (%u %u %u %u %u %u %u %u)", seq[0], seq[1], seq[2], seq[3], seq[4], seq[5], seq[6], seq[7]);
+      CHECK(!strcmp(shown(wk), "ALL"), "all three lit: ALL (%s)", shown(wk));
+      CHECK(p[P_X5] == (1 | 8) && p[P_X6] == 0 && p[P_E4] == 70, "the first one set: the original's kind, its route the destination (%d, %d, %d)", p[P_X5], p[P_X6], p[P_E4]);
+      for (i = 0; i < 9u; i++) knob(EN_K1 + wk, -1);
+      CHECK(grp(PRO_SW_WAVB) == 0 && !strcmp(shown(wk), "NONE") && (p[P_X5] & 32), "back to none lit, and it holds: NONE, B not heard (%s, %d)", shown(wk), p[P_X5]);
+      knob(EN_K1 + wk, 1);
+      /* LO FREQ: B's KEYBOARD as it shows */
+      k = go(P_SW0 + PRO_SW_BMODE);
+      knob(EN_K1 + k, 1);
+      CHECK(grp(PRO_SW_BMODE) == 3 && (p[P_E1] & 3) == 3 && (p[P_X13] & 64), "LO FRQ on: KBD still lit, its bit the other way (%d, %d, %d)", grp(PRO_SW_BMODE), p[P_E1], p[P_X13]);
+      knob(EN_K1 + k, -1);
+      CHECK(grp(PRO_SW_BMODE) == 2 && (p[P_E1] & 3) == 0 && !(p[P_X13] & 64) && grp(PRO_SW_WAVB) == 1, "and off: B's saw again (%d, %d)", grp(PRO_SW_BMODE), p[P_E1]);
+      /* the words of before */
+      k = go(P_SW0 + PRO_SW_FKBD);
+      p[P_X1] = 1; frames(2);
+      CHECK(k < 4u && !strcmp(shown(k), "1/2"), "the filter's KEYBOARD of before: 1/2 (%s)", shown(k));
+      knob(EN_K1 + k, -1); CHECK(p[P_X1] == 0 && !strcmp(shown(k), "OFF"), "turned left: OFF (%d)", p[P_X1]);
+      p[P_X1] = 1; knob(EN_K1 + k, 1); CHECK(p[P_X1] == 2 && !strcmp(shown(k), "ON"), "turned right: ON (%d)", p[P_X1]);
+      k = go(P_SW0 + PRO_SW_LFO);
+      p[P_LWAVE] = 0, p[P_X14] = 0; frames(2);
+      h = sum();
+      CHECK(k < 4u && !strcmp(shown(k), "SINE"), "the LFO's wave of before: SINE (%s)", shown(k));
+      knob(EN_K1 + k, -1); CHECK(sum() == h, "turned left: as it is");
+      knob(EN_K1 + k, 1); CHECK(p[P_X14] == (0x30 | 1) && !strcmp(shown(k), "SAW"), "turned right: SAW, the switches' (%d, %s)", p[P_X14], shown(k));
+      /* the two dials */
+      k = go(PRO_CUTALL);
+      p[P_E6] = 100, p[P_X17] = 10; frames(2);
+      CHECK(k < 4u && !strcmp(shown(k), "6.5"), "the cutoff: 100 and 10 past it, 110 of 167: 6.5 (%s)", shown(k));
+      knob(EN_K1 + k, 1); CHECK(p[P_E6] == 111 && p[P_X17] == 0, "a detent: 111, all in CUT (%d, %d)", p[P_E6], p[P_X17]);
+      for (i = 0; i < 80u; i++) knob(EN_K1 + k, 1);
+      CHECK(p[P_E6] == 127 && p[P_X17] == 40 && !strcmp(shown(k), "10"), "to its end: 127 and 40 more, 10 (%d, %d, %s)", p[P_E6], p[P_X17], shown(k));
+      knob(EN_K1 + k, -1); CHECK(p[P_E6] == 127 && p[P_X17] == 39, "one back: past CUT's end first (%d, %d)", p[P_E6], p[P_X17]);
+      k = go(PRO_FRQAK);
+      p[P_X13] = 64 | 5; frames(2);
+      CHECK(k < 4u && !strcmp(shown(k), "5"), "A's FREQUENCY: its semitones (%s)", shown(k));
+      for (i = 0; i < 60u; i++) knob(EN_K1 + k, 1);
+      CHECK(p[P_X13] == (64 | 48), "to its end: 48, B's KEYBOARD bit kept (%d)", p[P_X13]);
+#if !BOARD_SMK37
+      CHECK(go(P_SW0 + PRO_SW_WMFREQ) == 9u && go(P_SW0 + PRO_SW_WMREST) == 9u && go(P_X15) == 9u, "the FM-1: no place of WHEEL-MOD's");
+#else
+      CHECK(go(P_SW0 + PRO_SW_WMFREQ) < 4u && go(P_SW0 + PRO_SW_WMREST) < 4u && go(P_X15) < 4u, "the SMK-37: WHEEL-MOD's three places");
+#endif
+      CHECK(go(P_SW0 + PRO_SW_REL) == 9u, "no RELEASE switch yet"); }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }

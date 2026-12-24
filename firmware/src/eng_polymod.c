@@ -176,13 +176,68 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
     [8] = {"ATK", F_TIME, 0, 127, 0, 0, 0}, [9] = {"DEC", F_TIME, 0, 127, 84, 0, 0},
     [10] = {"SUS", F_PCT, 0, 127, 64, 0, 0}, [11] = {"REL", F_TIME, 0, 127, 50, 0, 0},
     [2] = {"NOIS", F_PCT, 0, 127, 0, 0, 0}, [3] = {"WAV+", F_INT, 0, 127, 0, 0, 0}, [4] = {"PWB", F_PCT, 0, 127, 0, 0, 0},
-    [5] = {"DEST", F_INT, 0, 63, 0, 0, 0}, [6] = {"PMB", F_PCT, 0, 127, 0, 0, 0}, [7] = {"FINB", F_PCT, 0, 127, 0, 0, 0},
-    [12] = {"LVLA", F_PCT, 0, 127, 127, 0, 0}, [13] = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, [14] = {"LFS", F_INT, 0, 63, 0, 0, 0},
-    [15] = {"SMIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 40, 0, 0, 0},
+    [5] = {"DEST", F_INT, 0, 63, 0, 0, 0}, [6] = {"OSCB", F_PCT, 0, 127, 0, 0, 0}, [7] = {"FINB", F_PCT, 0, 127, 0, 0, 0},
+    [12] = {"MIXA", F_PCT, 0, 127, 127, 0, 0}, [13] = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, [14] = {"LFS", F_INT, 0, 63, 0, 0, 0},
+    [15] = {"MIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 40, 0, 0, 0},
 };
 
+/* (2.7, UX 24-Dec) the original's switches as groups, a knob each (shared/engines/je_pro_sw.h: what each means in the
+ * values above). WHEEL-MOD is on from PRO_WM 8; the filter's KEYBOARD: TRK's FULL and OFF, its 1/2 a sound of before.
+ * Two dials over more than a value: the cutoff, PRO_CUT and PRO_CUTP as one 0 .. 167 (the sound is their sum), and A's
+ * FREQUENCY, PRO_FRQA without the bit of B's KEYBOARD. No RELEASE switch yet (it comes with the original's envelope
+ * laws) */
+#define PRO_SW_WMON(p) ((p)[PRO_WM] >= 8)
+#define PRO_SW_WM0 8
+#define PRO_SW_TRK P_X1
+#define PRO_SW_TRK_ON 2
+#define PRO_SW_TRK_OFF 0
+/* (a sound of before in LO FREQ: B was not in the mixer; the original's kind has it there at its level: that level
+ * to 0, the same sound) */
+#define PRO_SW_ONNEW(p) do { if (((p)[PRO_WAVB] & 3) == 3) (p)[PRO_MIXB] = 0; } while (0)
+#include "../../shared/engines/je_pro_sw.h"
+#define PRO_NO_REL 1
+enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK };
+_Static_assert(PRO_FRQAK < P_SW0 + P_SWN, "the groups' ids");
+#if LNP_PANEL_SHORT
+#define PRO_DIAL(top, lab) {0, top, lab, {0}}
+#else
+#define PRO_DIAL(top, lab) {0, top, {0}}
+#endif
+#define PRO_SW_PMDST_LAB "DEST"         /* (the FM-1: the names under them) */
+#define PRO_SW_LFO_LAB "SHAPE"
+#define PRO_SW_WMFREQ_LAB "FREQ"
+#define PRO_SW_WMREST_LAB "PWFLT"
+#define PRO_SW_WAVA_LAB "WAVE"
+#define PRO_SW_SYNC_LAB "SYNC"
+#define PRO_SW_WAVB_LAB "WAVE"
+#define PRO_SW_BMODE_LAB "MODE"
+#define PRO_SW_FKBD_LAB "KBD"
+#define PRO_SW_REL_LAB "REL"
+static const synsw_t POLYMOD_SW[] = {
+#define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
+#include "lnp_panel_sw.h"
+    [PRO_SW_N] = PRO_DIAL(167, "CUT"), PRO_DIAL(48, "FRQA"),
+};
+UI_SMALL static int32_t polymod_swv(int16_t *p, uint32_t g, int32_t set, const char **old)
+{
+    if (g == PRO_CUTALL - P_SW0) {
+        int32_t v = set < 0 ? clamp(p[PRO_CUT], 0, 127) + clamp(p[PRO_CUTP], 0, 40) : set;
+        *old = 0;
+        if (set >= 0)
+            p[PRO_CUT] = (int16_t)(v > 127 ? 127 : v), p[PRO_CUTP] = (int16_t)(v > 127 ? v - 127 : 0);
+        return v;
+    }
+    if (g == PRO_FRQAK - P_SW0) {
+        *old = 0;
+        if (set >= 0)
+            p[PRO_FRQA] = (int16_t)((p[PRO_FRQA] & 64) | set);
+        return clamp(p[PRO_FRQA] & 63, 0, 48);
+    }
+    if (set >= 0)
+        pro_sw_set(p, g, (uint32_t)set);
+    return (int32_t)pro_sw_get(p, g, old);
+}
 /* (2.7) the panel, from the shared list (lnp_panel.h) */
-#define PRO_KTRK P_X1
 static const synpanel_t POLYMOD_PANEL = {
 #define JE_PANEL_LIST "../../shared/engines/je_pro_panel.h"
 #include "lnp_panel.h"
@@ -194,13 +249,13 @@ static const engine_t ENG_POLYMOD = {
         {"WAVB", F_ENUM, 0, 3, 0, N_PM_WB, 0},
         {"TUNB", F_INT, 0, 36, 7, 0, "st"},
         {"MIXB", F_PCT, 0, 127, 60, 0, 0},
-        {"PMOD", F_PCT, 0, 127, 0, 0, 0},
+        {"FENV", F_PCT, 0, 127, 0, 0, 0},              /* (2.7, UX: the FM-1 shows these under the knobs) */
         {"ROUT", F_ENUM, 0, 5, 0, N_PM_RT, 0},
         {"CUT", F_CUTOFF, 0, 127, 70, 0, 0},
         {"RES", F_PCT, 0, 127, 16, 0, 0},
     },
     POLYMOD_PRESETS, NELEM(POLYMOD_PRESETS), 1, pro_note_on, pro_render,
     0xE8A4, {P_E4, P_E6, P_E7, P_REL}, .amp = pro_amp, .spread = polymod_spread,
-    .xedit = POLYMOD_XEDIT, .xn = NPX, .xpw = POLYMOD_NX, .xpk = POLYMOD_XPK, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"},
+    .xedit = POLYMOD_XEDIT, .xn = NPX, .xpw = POLYMOD_NX, .xpk = POLYMOD_XPK, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"}, .sw = POLYMOD_SW, .swv = polymod_swv,
     .panel = &POLYMOD_PANEL,
 };

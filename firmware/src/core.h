@@ -272,6 +272,18 @@ typedef struct { uint8_t id, s, n; } synknob_t;
 typedef struct synpanel { uint8_t n; synknob_t k[]; } synpanel_t;
 #define P_PK0 0xC0u
 #define P_PKN 32u
+/* (2.7, UX 24-Dec) a knob of a panel that is no single value: a group of the original's switches (its n lamps, their
+ * words; one switch: ON / OFF), or with n 0 a dial 0 .. top over more than one value. Its id on the panel: P_SW0 + its
+ * number in the engine's table (engine_t.sw, .swv); no page reads a value by such an id (params.c page_desc: none) */
+#define P_SW0 0x60u
+#define P_SWN 16u
+typedef struct {
+    uint8_t n, top;
+#if LNP_PANEL_SHORT
+    const char *lab;                                     /* (the FM-1: the name under it) */
+#endif
+    const char *w[3];
+} synsw_t;
 typedef struct {
     const char *name;
     int8_t e[8];                 /* P_E0..P_E7 (signed: an interval below the note; every value fits) */
@@ -334,6 +346,10 @@ typedef struct {
     /* (LIVEnPERF 2.7; optional) the synth's panel, from the list both firmwares read (shared/engines/je_<engine>_panel.h):
      * its knobs in the original's order, pages of eight, each shown as two rows of four (PAGES' PANEL rows, P_PK0 ..) */
     const struct synpanel *panel;
+    /* (2.7) the panel's groups of switches and dials over several values (synsw_t). swv: group g of the sound p read
+     * (set < 0), or set to `set`; old: a word a sound of before shows in the group's place until it is set (0: none) */
+    const synsw_t *sw;
+    int32_t (*swv)(int16_t *p, uint32_t g, int32_t set, const char **old);
     const param_desc_t *(*cdesc)(const struct track *t, uint32_t id);   /* a common value (not P_E0..) as this engine means it
                                   * (its label, names, range: P_ED_SHP, P_LD_SHP ...; "--": nothing here), 0: as every engine's */
     const int8_t *xpk;           /* (2.7) its own values packed in a USER record (lnp_xpack.h): {x, bits, min} each, x < 0

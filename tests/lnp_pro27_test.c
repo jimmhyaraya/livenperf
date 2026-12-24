@@ -18,6 +18,7 @@ static int fails;
 enum { N = 16384 };
 static int32_t A[N], B[N], C[N];
 static int32_t wheel;                                   /* the mod wheel for the next render (the SMK-37's) */
+static void (*after)(int16_t *p);                       /* run on the sound once its settings are in, for the next render */
 typedef struct { uint8_t id; int16_t v; } set_t;
 #define END {0xFF, 0}
 /* INIT, one saw, the filter half open; the settings; a note; N samples */
@@ -34,6 +35,9 @@ static void play(int32_t *x, const set_t *s)
     t->p[P_LD_PIT] = t->p[P_LD_FLT] = t->p[P_LD_SHP] = t->p[P_LD_AMP] = 0, t->p[P_LRATE] = 90, t->p[P_LFADE] = 0, t->p[P_LWAVE] = 0;
     for (; s && s->id != 0xFF; s++)
         t->p[s->id] = s->v;
+    if (after)
+        after(t->p);
+    after = 0;
 #if BOARD_SMK37
     perf_modw = wheel;
 #endif
@@ -148,6 +152,48 @@ static void vib(void)
     CHK(ups(A) > 30 && ups(B) > ups(A) * 113 / 100 && ups(B) < ups(A) * 125 / 100,
         "B's KEYBOARD the other way: B at middle C whatever the key (%u crossings, %u by the key)", (unsigned)ups(B), (unsigned)ups(A));
 }
+/* the switches as groups (shared/engines/je_pro_sw.h): a sound of before made the original's kind by its first switch
+ * plays as it did (the route ALL apart: the original has no such thing); a group set to what it shows changes nothing; the cutoff as one dial */
+static void sw_new(int16_t *p) { pro_sw_new(p); }
+static void sw_same(int16_t *p)
+{
+    const char *old;
+    uint32_t g;
+    for (g = 0; g < PRO_SW_N; g++)
+        if (g != PRO_SW_WMFREQ && g != PRO_SW_WMREST && g != PRO_SW_REL && (g != PRO_SW_FKBD || p[P_X1] != 1) &&
+            (g != PRO_SW_LFO || (p[P_LWAVE] >= 1 && p[P_LWAVE] <= 3)))
+            polymod_swv(p, g, polymod_swv(p, g, -1, &old), &old);
+}
+static void sw_cut(int16_t *p) { const char *o; polymod_swv(p, PRO_CUTALL - P_SW0, polymod_swv(p, PRO_CUTALL - P_SW0, -1, &o), &o); }
+static void sw_lo(int16_t *p)
+{
+    const char *o;
+    uint32_t m = (uint32_t)polymod_swv(p, PRO_SW_BMODE, -1, &o);
+    polymod_swv(p, PRO_SW_BMODE, (int32_t)(m ^ 1u), &o);
+    polymod_swv(p, PRO_SW_BMODE, (int32_t)m, &o);
+}
+static void switches(void)
+{
+    uint32_t rt, wb, bad = 0, bad2 = 0, bad3 = 0;
+    for (rt = 0; rt < 5u; rt++)                         /* (ALL apart: je_pro_sw.h) */
+        for (wb = 0; wb < 4u; wb++) {
+            const set_t s[] = {{P_E5, (int16_t)rt}, {P_E4, 70}, {P_E3, 60}, {P_E1, (int16_t)wb}, {P_E0, (int16_t)(rt & 3u)}, {P_E2, 7},
+                               {P_LD_FLT, 30}, {P_LWAVE, (int16_t)(1 + rt % 3u)}, END};
+            play(A, s);
+            after = sw_new, play(B, s);
+            bad += !same(A, B);
+            after = sw_same, play(B, s);
+            bad2 += !same(A, B);
+            after = sw_lo, play(B, s);
+            bad3 += !same(A, B);
+        }
+    CHK(!bad, "a sound of before made the original's kind: the same samples, every route but ALL and every wave of B (%u of 20 differ)", bad);
+    CHK(!bad2, "every group set to what it shows: the same samples (%u of 20 differ)", bad2);
+    CHK(!bad3, "LO FREQ on and off again: the same samples (%u of 20 differ)", bad3);
+    { const set_t s[] = {{P_E6, 100}, {P_X17, 10}, END}, s2[] = {{P_E6, 110}, END};
+      play(A, s); after = sw_cut, play(B, s); play(C, s2);
+      CHK(same(A, B) && same(A, C), "the cutoff as one dial: 100 and 10 more is 110 (%.4f)", dif(A, C)); }
+}
 static uint32_t rs = 2727u;
 static uint32_t rnd(uint32_t n) { return ((rs = rs * 1664525u + 1013904223u) >> 12) % n; }
 static void bounded(void)
@@ -185,6 +231,7 @@ int main(void)
     lfo();
     wheelmod();
     vib();
+    switches();
     bounded();
     printf(fails ? "pro27: %d FAILED\n" : "pro27: passed\n", fails);
     return fails != 0;
