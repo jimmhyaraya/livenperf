@@ -2062,7 +2062,7 @@ UI_SMALL static int lnp_bok(uint32_t v)                  /* row v shown (TYPE, E
     } else if (v < LNP_BF) {
         if (t == 1u || !up_used(v - LNP_BO))
             return 0;
-        kd = up_crec(v - LNP_BO)->kind;
+        kd = up_kind(v - LNP_BO);                        /* (2.7, Port: without the record's marks) */
         if (t >= 3u && kd != (t == 11u ? 0u : t - 2u))
             return 0;
     } else if (v >= LNP_BN || v - LNP_BF >= bank_n || (t && (t < 3u || t > 10u || BANK[bank_list[v - LNP_BF]].kind != t - 3u))) {
@@ -2552,7 +2552,7 @@ UI_SMALL static void lnp_brw_knob(uint32_t k, int32_t s)  /* (lnp_ui.c lnp_on_kn
         uint32_t i = 0, u, none = 1;
         int32_t n = s < 0 ? -s : s, j;
         for (u = 0; u < UP_SLOTS && none; u++)           /* (2.1, QA F21-04: ---- is a USER preset with no type; */
-            none = !up_used(u) || up_crec(u)->kind != 0u;   /* with none, not a stop of its own: 0/0 there said nothing) */
+            none = !up_used(u) || up_kind(u) != 0u;   /* with none, not a stop of its own: 0/0 there said nothing) */
         while (i < 11u && ORD[i] != lnp_btype)
             i++;
         for (; n > 0; n--) {
@@ -2649,7 +2649,7 @@ static void lnp_graph_browse(void)                       /* the rows: the kind (
         }
         if (s & 0x8000u) {
             up_name(s & 0x7FFFu, nm);
-            str_cpy(tag, lnp_u_kind(up_crec(s & 0x7FFFu)->kind), sizeof tag);
+            str_cpy(tag, lnp_u_kind(up_kind(s & 0x7FFFu)), sizeof tag);
         } else {
             b = bank_list[s % NBANK];
             str_cpy(nm, ENGINES[BANK[b].e]->presets[bank_pi[b]].name, 13);

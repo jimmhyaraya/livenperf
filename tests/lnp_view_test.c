@@ -167,6 +167,24 @@ static void lists(void)
     for (i = 0, eng = 0; i < lnp_view.nrows; i++)
         eng += lnp_view.row[i].eng[0] != 0;
     CHECK(eng >= 5u, "BROWSE: engines (%u of %u)", eng, lnp_view.nrows);
+    {   /* (2.7, found by Port) a J- engine's USER sound keeps marks in its kind byte: its TYPE is still its own, in the
+         * filter and on its row; never "----" */
+        uint32_t k = UP_SLOTS - 1u, was = TSEL->eng_req, wp = TSEL->preset;
+        uint16_t wu = TSEL->user;
+        set_engine_of(TSEL, ENGI_DCO), apply_preset_to(TSEL, 0), TSEL->engine = TSEL->eng_req;
+        CHECK(up_store(k, "JTYPE") == 0 || up_used(k), "a J-106 sound stored in USER");
+        CHECK(up_used(k) && (up_crec(k)->kind & 0xC0u), "its record carries the marks (%02x)", up_crec(k)->kind);
+        if (up_used(k) && up_kind(k)) {
+            lnp_btype = up_kind(k) + 2u;
+            CHECK(lnp_bok(LNP_BO + k), "BROWSE: TYPE %u shows the J-106 USER sound", lnp_btype - 2u);
+            lnp_btype = 11u;
+            CHECK(!lnp_bok(LNP_BO + k), "BROWSE: not under ----");
+            CHECK(strcmp(lnp_u_kind(up_kind(k)), "----") != 0, "its tag is its type");
+        }
+        up_put(k, 0, 0);
+        set_engine_of(TSEL, was), apply_preset_to(TSEL, wp), TSEL->engine = TSEL->eng_req, TSEL->user = wu;
+        lnp_btype = 0;
+    }
     lnp_btype = 1, lnp_bnf = 0;                          /* FAV, none yet: the graph says so, no rows */
     ui.force = 1;
     ui_frame();
