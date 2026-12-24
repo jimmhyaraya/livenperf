@@ -18,12 +18,18 @@ static int32_t lfo_wave(track_t *t, uint32_t ph)
      * SAW, 1 TRI, 2 SQUARE, none: no LFO; any other value, what every store had: P_LWAVE's one, as before) */
     if (t->engine == ENGI_POLYMOD && (t->p[P_FM3_SUS] & 0x70) == 0x30) {
         int32_t w = t->p[P_FM3_SUS], s = 0;
+        /* (0.7.5, JJ: a trill went a semitone under the key too) the original's square and sawtooth "generate only positive
+         * values" (its manual): up from the note and back to it, as far as they went from end to end; the triangle is the
+         * one about the centre. Its programs from 0.7.2 on (eng_polymod.c PRO_WFULL); the others as they were */
+        int one = t->p[P_FM2_ATK] == 3 && t->p[P_FM1_LEVEL] != 127;
         if (w & 1)
-            s += (int32_t)(ph >> 16) - 32768;
+            s += (int32_t)(ph >> 16) - (one ? 0 : 32768);
         if (w & 2)
             s += osc_tri(ph);
         if (w & 4)
-            s += ph < 0x80000000u ? 32767 : -32767;
+            s += ph < 0x80000000u ? (one ? 65534 : 32767) : (one ? 0 : -32767);
+        if (one)
+            return clamp(s, -32767, 65534);
         return clamp(s, -32767, 32767);
     }
 #endif

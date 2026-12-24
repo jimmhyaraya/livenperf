@@ -1,6 +1,8 @@
 # Changelog
 
 ## Next 
+- (0.7.5) J-PRO, the original's programs: the LFO's square and sawtooth go one way, up from the note and back to it, as the original's (its manual: they "generate only positive values"); a trill went a semitone under the key played as well. The triangle stays about the centre. Heard with the wheel up: Flutes, Slow Sync Sweep (square), Random Arpeggiator, Descending PW Mod (sawtooth).
+
 - FX also turns the four faders to their FX bank (REVERB, DELAY, CHORUS, DRIVE), as FADER BANK would.
 - J-PRO: F-ATTACK goes on from the original's 8.4 to its 10 (the value stopped at 8.4 and the number jumped); an older build opens such a sound at 8.4. What is saved sounds the same; the times past 6 follow the service manual's law and are not measured (about 42 s at 10).
 
