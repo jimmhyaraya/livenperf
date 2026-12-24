@@ -31,8 +31,8 @@
 .psec { border: 1px solid #d9d4c855; border-radius: 4px; padding: 0 6px 8px; min-width: 0; display: flex; flex-direction: column; }
 .prows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
 .psec h4 { margin: 0 -6px 8px; padding: 3px 8px; background: var(--th); color: var(--tt); font: 600 12px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-align: center; border-radius: 2px 2px 0 0; }
-.prow { display: flex; justify-content: space-evenly; align-items: flex-start; gap: 4px 0; flex-wrap: wrap; }
-.prow + .prow { margin-top: 10px; }
+.panel .prow { display: flex; justify-content: space-evenly; align-items: flex-start; gap: 4px 0; flex-wrap: wrap; }
+.panel .prow + .prow { margin-top: 10px; }
 .prcap { flex: 0 0 100%; text-align: center; font: 10px/1.2 system-ui, sans-serif; letter-spacing: .1em; color: #b9b4a8; }
 .panel .vc.pcell { background: none; border: 0; padding: 0; width: 66px; min-width: 0; min-height: 0; flex: 0 1 66px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; position: relative; }
 .panel .pcell .vclab, .pcap, .psw span { font: 10.5px/1.2 system-ui, sans-serif; letter-spacing: .02em; color: var(--ink); text-align: center; text-transform: none; white-space: normal; }
@@ -66,3 +66,6 @@
   .p-j-pro .psec { grid-area: auto !important; }
 }
 @media (pointer: coarse) { .psw { min-width: 44px; min-height: 48px; } }
+.pgap { width: 66px; flex: 0 0 66px; }
+.p-j-mini .prows { justify-content: flex-start; }
+@media (max-width: 860px) { .yesed .panel .pgap { width: 80px; flex: 0 0 80px; } }
