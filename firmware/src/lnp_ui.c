@@ -400,7 +400,7 @@ UI_SMALL static void lnp_panel_tick(void)                /* before a frame is dr
 UI_SMALL static void lnp_panel_draw(int row)
 {
     static uint32_t was;
-    static int16_t val[8];
+    static uint16_t val[8];
     const page_t *p0 = cur_page() - (row & 1);           /* (the page's two rows: two pages of PAGES, one after the other) */
     uint32_t pg0 = (uint32_t)row / 2u * 8u, on = (uint32_t)row & 1u, hot = on * 4u + (ui.hot_col & 3u), r, i;
     uint32_t sig = (uint32_t)row * 977u + song.sel * 131u + TSEL->eng_req * 7919u + hot * 31u + (ui.hot_t != 0) * 17u;
@@ -408,13 +408,21 @@ UI_SMALL static void lnp_panel_draw(int row)
     const char *nm, *sec = 0;
     char s[12];
     was = sig;
-    for (i = 0; i < 8u; i++) {
-        int16_t *vp, v = 0;
-        if (page_desc(p0 + i / 4u, i & 3u, &vp) && vp)
-            v = *vp;
-        if (all || v != val[i])
+    for (i = 0; i < 8u; i++) {                           /* (QA S27-02: what a knob shows, not its value alone: its words */
+        int16_t *vp;                                     /* may hang on another's, PHYS's STRC / ROOT, NOISE's DENS) */
+        uint32_t h = 0, j;
+        if (page_desc(p0 + i / 4u, i & 3u, &vp) && vp && (nm = lnp_panel_name(pg0 + i, &sec)) != 0) {
+            h = (uint16_t)*vp;
+            lnp_panel_val(p0 + i / 4u, i & 3u, s, 1);
+            for (j = 0; s[j]; j++)
+                h = h * 33u + (uint8_t)s[j];
+            for (j = 0; nm[j]; j++)
+                h = h * 33u + (uint8_t)nm[j];
+        }
+        h = (h ^ h >> 16) & 0xFFFFu;
+        if (all || h != val[i])
             ch |= 1u << i;
-        val[i] = v;
+        val[i] = (uint16_t)h;
     }
     if (!ch)
         return;
