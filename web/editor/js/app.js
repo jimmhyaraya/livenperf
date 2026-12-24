@@ -53,6 +53,7 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 import { YE_STR } from "./i18n-ye.js";
 import * as PASS from "./passport.js";
+import * as PN from "./panel.js";
 import { keeper, EDITIONS } from "./keep.js";
 import { unitVers, stamp, newer } from "./soundver.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
@@ -1959,11 +1960,24 @@ function soundEditor(s) {
   // (2.7) J-PRO as its panel: groups of the original's switches, dials over more than a value (jpro27.js); what each one moves goes to the unit value by value
   const jp = eName === "J-PRO" && ownOn(d) && is27u(st.info);
   const jpSet = (f) => { const p = d.p.slice(); f(p); let n = 0; p.forEach((v, i) => { if (v !== d.p[i]) { d.p[i] = v; live(i, v); n++; } }); if (n) redrawViz(sed); return n; };
+  // (Jim, 24-dic) the engine's panel drawn as the original's (js/panel.js): the same values, in its sections; its cells are the ones below, with a knob on them
+  const hasPanel = jp && !!PN.PANELS[eName], panelOn = hasPanel && (localStorage.getItem("lnp-ed-panel") || (s.slot === "YE" ? "1" : "0")) === "1"; let kn = VZ.knob;
+  const viewCtl = () => (hasPanel ? h("div", { class: "pview", role: "group", "aria-label": T("pnView") }, [["1", "pnPanel"], ["0", "pnGraphs"]].map(([v, k]) => h("button", { class: "small" + (panelOn === (v === "1") ? " primary" : ""), "aria-pressed": panelOn === (v === "1") ? "true" : "false", onclick: () => { localStorage.setItem("lnp-ed-panel", v); render(); } }, T(k)))) : null);
+  const panel = () => {
+    kn = PN.knob;
+    try {
+      const jpGo = (f) => { if (jpSet(f)) render(); };
+      return PN.draw(eName, { h, wheel: st.info.board === 1 || s.slot === "YE",
+        cell: (label, key) => { const el = JP.DIAL[key] || key >= 64 || key === 5 ? jpCell([key, label]) : [].concat(ctl(key) || [])[0]; if (!el) return null; const l = el.querySelector(".vclab"); if (l) l.textContent = label; el.setAttribute("aria-label", label); return el; },
+        sw: (key) => { const g = JP.SW[key]; return { mask: g.get(d.p), old: g.old && g.old(d.p), flip: (i) => jpGo((p) => g.set(p, g.get(p) ^ (1 << i))) }; },
+        voice: () => { const q = sed.desc[37], at = (re) => q.names.findIndex((n) => re.test(n)), u = at(/^UNI/i), v = d.p[37] - q.min; return { on: v === u, word: v === u || v === at(/^POLY/i) ? null : q.names[v], flip: () => { const x = q.min + (v === u ? Math.max(0, at(/^POLY/i)) : u); d.p[37] = x; live(37, x); render(); } }; } });
+    } finally { kn = VZ.knob; }
+  };
   const jpCell = ([key, label]) => {
     const tip = (el, k) => el.classList.remove("vc-txt") || hp(el, "sed.jp." + k, { corner: true });
-    if (typeof key === "number") { const q = sed.desc[key]; return q && q.max > q.min ? tip(VZ.knob({ ...q, text: (x) => JP.panelText(q, x), label, short: label, orig: sed.snap && sed.snap.p ? sed.snap.p[key] : undefined }, d.p[key], (x) => { d.p[key] = x; live(key, x); redrawViz(sed); }), key) : h("span", { class: "vcnone", "aria-hidden": "true" }); }
+    if (typeof key === "number") { const q = sed.desc[key]; return q && q.max > q.min ? tip(kn({ ...q, text: (x) => JP.panelText(q, x), label, short: label, orig: sed.snap && sed.snap.p ? sed.snap.p[key] : undefined }, d.p[key], (x) => { d.p[key] = x; live(key, x); redrawViz(sed); }), key) : h("span", { class: "vcnone", "aria-hidden": "true" }); }
     const dl = JP.DIAL[key], sw = JP.SW[key];
-    if (dl) return tip(VZ.knob({ min: dl.min || 0, max: dl.max, mid: dl.min, names: [], label, short: label, def: dl.def, text: dl.text, orig: sed.snap && sed.snap.p ? dl.get(sed.snap.p) : undefined }, dl.get(d.p), (x) => jpSet((p) => dl.set(p, x))), key);
+    if (dl) return tip(kn({ min: dl.min || 0, max: dl.max, mid: dl.min, names: [], label, short: label, def: dl.def, text: dl.text, orig: sed.snap && sed.snap.p ? dl.get(sed.snap.p) : undefined }, dl.get(d.p), (x) => jpSet((p) => dl.set(p, x))), key);
     const m = sw.get(d.p), old = sw.old && sw.old(d.p);
     return tip(h("div", { class: "vc jpsw", role: "group", "aria-label": label, "data-jp": key }, h("span", { class: "vclab" }, label + (old ? " " + old : "")), h("span", { class: "opbs", style: `grid-template-columns:repeat(${sw.n.length},1fr)` }, sw.n.map((n, i) => {
       const on = !!(m >> i & 1), w = sw.n.length === 1 ? (old || (on ? "ON" : "OFF")) : n;
@@ -1998,10 +2012,10 @@ function soundEditor(s) {
     if (q.fmt === 8 && q.names.length) { const nm = d.kind === 1 && is27u(st.info) ? panelName(eName, id, scc) : null, el = tip(selCell(nm || full, q.names.map((n, i) => [q.min + i, n]), v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); })); if (nm && el.dataset.help) el.dataset.hname = nm; return el; }
     const text = eName === "J-DX7" && id === st.info.pe0 + 7 && GR ? (x) => GR.voiceName(x, gdata()) : undefined;   // (its voice by its name)
     if (d.kind === 1 && is27u(st.info)) {                  // (what the unit says: its panel's 0.0 .. 10, or its common pages' ms, Hz, %; js/say27.js)
-      const nm = panelName(eName, id, scc), el = tip(VZ.knob({ ...q, text: text || sayer(eName, id, q, d.p, st.info.pe0) || undefined, label: nm || full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));
+      const nm = panelName(eName, id, scc), el = tip(kn({ ...q, text: text || sayer(eName, id, q, d.p, st.info.pe0) || undefined, label: nm || full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));
       if (!text) el.classList.remove("vc-txt"); if (nm && el.dataset.help) el.dataset.hname = nm; return el;
     }
-    return tip(VZ.knob({ ...q, text, label: full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));   // (0.19: knobs, the pictures follow them)
+    return tip(kn({ ...q, text, label: full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));   // (0.19: knobs, the pictures follow them)
   };
   // (0.21.4, Jim: "where do I set how high or low it plays") TRANSPOSE / OCTAVE at the top of every engine's sound:
   // the sound's TRANS (28, semitones), with octave and semitone steps
@@ -2178,7 +2192,7 @@ function soundEditor(s) {
         d.kind === 1 && st.lay.v !== 5 ? hp(h("select", { class: "chipsel on", "aria-label": T("playsOn"), title: T("playsOn"), onchange: (e) => { const t = +e.target.value, k = sed.k; sq(async () => { await soundClose1(); }); soundOpen(s, k, false, t); } }, [0, 1, 2].map((t) => opt(t, T("track", { n: t + 1 }), sed.t))), "sed.playsOn") : null,
         cat ? h("span", { class: "chip cat", style: KCOL[cat] ? "border-color:" + KCOL[cat] + ";color:" + KCOL[cat] : "" }, cat) : null)),
       h("div", { class: "sedact" },
-        abCtl(), hp(h("button", { class: "small", title: T("tipRevert"), onclick: revert }, T("revert")), "sed.revert"),
+        viewCtl(), abCtl(), hp(h("button", { class: "small", title: T("tipRevert"), onclick: revert }, T("revert")), "sed.revert"),
         isU ? hp(h("button", { class: "small ghost", title: T("tipUEdDiscard"), onclick: () => sq(async () => { pat5Restore(); Object.assign(d, structuredClone(sed.snap)); if (sed.edited) sed.edited.clear(); await soundClose1(); uSong = null; render(); }) }, T("uEdDiscard")), "sed.discard") : null,
         hp(h("button", { class: "small primary", title: T(isU ? "tipUEdSave" : "tipDone"), onclick: soundClose }, isU ? T("uEdSave", { u: uLabel(s.ui) }) : T("done")), isU ? "sed.save" : "sed.done")));
   };
@@ -2205,13 +2219,16 @@ function soundEditor(s) {
     const m = groups.findIndex((g) => g[3] === "gMore");
     if (m >= 0) { if (st.info.board === 1) groups[m] = ["WHEEL-MOD", JP.ROWS.wheel.map((x) => ({ jp: x })), "sc-more", "gWheel"]; else groups.splice(m, 1); const o = groups.findIndex((g) => g[3] === "gOwn"); if (o >= 0) groups.splice(o, 1); }   // (the FM-1 has no wheel: nor its panel)
   }
+  if (panelOn) {                                             // (what the panel does not have goes below it, in the strip)
+    const on = PN.shown(eName); for (const g of groups) g[1] = g[1].filter((x) => !on.has(x)); for (const k of ["gEngine", "gWheel", "gMore", "gOwn"]) for (let i; (i = groups.findIndex((g) => g[3] === k)) >= 0;) groups.splice(i, 1);
+  }
   const parts = groups.filter((g) => g[3] !== "gFenv").flatMap((g) => (g[3] === "gMore" ? [[g[0], g[1].slice(0, 4), g[2], g[3], 0], [g[0], g[1].slice(4), g[2], g[3], 1]] : [g])).flatMap((grp0) => {
     const [title, ids, scc, gk, pgi] = grp0;
     const isArp = d.kind === 1 && ids[0] === 17;
     const cellOf = new Map();                                   // (a cell -> the engine's value 0..7 it sets, for the pictures that wait for it)
     const c = isArp ? arpCells(ids) : ids.filter((id) => !(d.kind === 1 && id === P_TRANS)).flatMap((id) => { const e = ctl(id, scc) || []; if (id >= st.info.pe0 && id < st.info.pe0 + 8) [].concat(e).forEach((x) => cellOf.set(x, id - st.info.pe0)); return e; });   // (TRANS: at the top, transCtl)
     if (!c.length) return [];
-    if (!MAIN.includes(scc)) {                                  // the strip: one row of cells, a coloured label over each group
+    if (panelOn || !MAIN.includes(scc)) {                                  // the strip: one row of cells, a coloured label over each group
       const lk = "sg" + String(gk || "").slice(1), pgs = PAGES26[eName] || {}, lt = [].concat(pgs[gk] || T(lk))[pgi || 0] || T(lk);
       const grp = h("div", { class: "sgrp " + (scc || "sc-mix") }, h("div", { class: "slab" }, lt !== lk ? lt : title, hq("sed.sg." + String(gk || "").slice(1), lt !== lk ? lt : title)), h("div", { class: "scells" }, c));
       return isArp ? [[scc, grp], ["arppat", patEditor(s, sed.k, d)]] : [[scc, grp]];
@@ -2239,9 +2256,9 @@ function soundEditor(s) {
     return [[scc, h("fieldset", { class: "pg" + (wells ? " vzp" : "") + (gr ? " grp" : "") + (scc ? " " + scc : "") }, gr ? gr.head : h("legend", {}, cap, pgHelp(scc, cap)),
       ...(SFIRST.has(scc) && !gr ? [ctls, wells] : [wells, ctls, nenote]))]];
   }).map(([scc, el]) => [scc, [].concat(el).filter(Boolean)]);
-  return h("div", { class: "sed" }, s.slot === "YE" ? ye.head(d, revert, abCtl()) : sndHead(), sed.waitEl,
-    h("div", { class: "sedgrid" }, parts.filter(([c]) => MAIN.includes(c)).flatMap(([, el]) => el)),
-    h("div", { class: "sedstrip" }, parts.filter(([c]) => !MAIN.includes(c) && c !== "arppat").flatMap(([, el]) => el),
+  return h("div", { class: "sed" }, s.slot === "YE" ? ye.head(d, revert, [viewCtl(), abCtl()]) : sndHead(), sed.waitEl,
+    panelOn ? panel() : h("div", { class: "sedgrid" }, parts.filter(([c]) => MAIN.includes(c)).flatMap(([, el]) => el)),
+    h("div", { class: "sedstrip" }, parts.filter(([c]) => (panelOn || !MAIN.includes(c)) && c !== "arppat").flatMap(([, el]) => el),
       // (2.0) the keyboard is folded in the editor too: its button ends the strip, the keys open below it
       hp(h("button", { class: "small kbtn skb", "aria-expanded": kbOpen ? "true" : "false", title: T("tipKb"), onclick: () => { kbOpen = !kbOpen; render(); } }, ic(kbOpen ? "dn" : "rt"), " " + T("kbBtn")), "snd.kb")),
     ...parts.filter(([c]) => c === "arppat").flatMap(([, el]) => el),

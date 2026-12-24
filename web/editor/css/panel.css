@@ -1,0 +1,42 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* An engine's panel drawn as the original's (js/panel.js) */
+.panel { container-type: inline-size; padding: 0 14px; border-radius: 6px; background: linear-gradient(90deg, #4a2412, #7a4220 6px, #5c2e16 13px, transparent 14px, transparent calc(100% - 14px), #5c2e16 calc(100% - 13px), #7a4220 calc(100% - 6px), #4a2412); margin: 0 0 12px; }
+.pface { background: linear-gradient(#1d1d1f, #131314); border-block: 1px solid #3a3a3d; padding: 12px; display: grid; gap: 8px; grid-template-columns: minmax(0, 27fr) minmax(0, 42fr) minmax(0, 31fr); grid-template-areas: "pm a flt" "lfo b flt" "wm low amp"; }
+.p-j-pro .pface { grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-areas: "pm pm pm pm pm pm a a a a a a a a a a flt flt flt flt flt flt flt flt" "lfo lfo lfo lfo lfo lfo b b b b b b b b b b flt flt flt flt flt flt flt flt" "wm wm wm wm wm wm mix mix mix mix mix mix gl gl gl gl amp amp amp amp amp amp amp amp"; }
+.p-j-pro.nowheel .pface { grid-template-areas: "pm pm pm pm pm pm a a a a a a a a a a flt flt flt flt flt flt flt flt" "pm pm pm pm pm pm b b b b b b b b b b flt flt flt flt flt flt flt flt" "lfo lfo lfo lfo lfo lfo mix mix mix mix mix mix gl gl gl gl amp amp amp amp amp amp amp amp"; }
+.psec { border: 1px solid #d9d4c855; border-radius: 4px; padding: 0 6px 8px; min-width: 0; display: flex; flex-direction: column; }
+.prows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
+.psec h4 { margin: 0 -6px 8px; padding: 3px 8px; background: #d9d4c8; color: #161617; font: 600 12px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-align: center; border-radius: 2px 2px 0 0; }
+.prow { display: flex; justify-content: space-evenly; align-items: flex-start; gap: 4px 0; flex-wrap: wrap; }
+.prow + .prow { margin-top: 10px; }
+.prcap { flex: 0 0 100%; text-align: center; font: 10px/1.2 system-ui, sans-serif; letter-spacing: .1em; color: #b9b4a8; }
+.panel .vc.pcell { background: none; border: 0; padding: 0; width: 66px; min-width: 0; min-height: 0; flex: 0 1 66px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; position: relative; }
+.panel .pcell .vclab, .pcap, .psw span { font: 10.5px/1.2 system-ui, sans-serif; letter-spacing: .02em; color: #e8e4da; text-align: center; text-transform: none; white-space: normal; }
+.panel .pcell .vclab { height: 13px; white-space: nowrap; overflow: visible; }
+.panel .pcell .vcval { font: 13px/1.2 LNP, monospace; color: #ffb54a; text-align: center; margin: 0; white-space: nowrap; }
+.panel .pcell .vcbar { display: none; }
+.pk { width: 58px; height: 54px; display: block; }
+.pkm path { stroke: #cfcabd; stroke-width: 1.2; }
+.pks { fill: #0b0b0c; stroke: #3c3c40; stroke-width: 1.5; }
+.pkc { fill: #b9babd; stroke: #77787c; }
+.pkp { stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
+.panel .pcell:focus-visible { outline: none; }
+.panel .pcell:focus-visible .pks, .panel .pcell.on .pks { stroke: #ffb54a; stroke-width: 2.5; }
+.pgrp { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.pcap { min-height: 13px; }
+.psws { display: flex; gap: 6px; }
+.psw { background: none; border: 0; padding: 0; min-width: 32px; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+.pled { width: 8px; height: 8px; border-radius: 50%; background: #3d0f0c; border: 1px solid #000; }
+.psw.on .pled { background: #ff4030; box-shadow: 0 0 7px 1px #ff403099; }
+.pkey { width: 22px; height: 20px; border-radius: 3px; background: linear-gradient(#6c6d72, #47484c); border: 1px solid #08080a; box-shadow: 0 2px 0 #000; }
+.psw:hover .pkey { background: linear-gradient(#7d7e84, #55565b); }
+.psw:active .pkey { transform: translateY(1px); box-shadow: 0 1px 0 #000; }
+.psw:focus-visible { outline: 2px solid #ffb54a; outline-offset: 2px; border-radius: 3px; }
+.pwv { width: 14px; height: 12px; display: block; margin: 0 auto 2px; }
+.pwv path { fill: none; stroke: #e8e4da; stroke-width: 1.4; }
+.pview { display: inline-flex; gap: 0; }
+@container (max-width: 860px) {
+  .p-j-pro .pface, .p-j-pro.nowheel .pface { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
+  .p-j-pro .psec { grid-area: auto !important; }
+}
+@media (pointer: coarse) { .psw { min-width: 44px; min-height: 48px; } }
