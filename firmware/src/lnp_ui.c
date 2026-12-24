@@ -632,6 +632,35 @@ static int lnp_row_graph(uint32_t r)                     /* a row with its drawi
 {
     return r == 8u || r == 12u || r == 20u || r == 26u || r == 28u || (r == 10u && !page_shown(&PAGES[0]));
 }
+/* a round knob in its cell of 60 x 62 (cv_begin done): the arc, 270 degrees from the lower left, ratio of it lit in c;
+ * s inside it, nm under it; lit: just turned; on: its row is the one the knobs turn. ratio -2: a word in a frame */
+UI_SMALL static void lnp_round(int32_t ratio, uint16_t c, const char *s, const char *nm, int lit, int on)
+{
+    int32_t a, q, end = ratio * 768 / 1000;
+    if (ratio < -1) {
+        cv_rect(1, 11, 58, 22, c);
+        if (!lit)
+            cv_rect(2, 12, 56, 20, C_BLACK);
+    }
+    for (a = 0; a <= 768 && ratio >= -1; a += 3) {
+        uint32_t t = (uint32_t)(384 + a) & 1023u;
+        int32_t co = SINE[(t + 256u) & 1023u], si = SINE[t];
+        for (q = 2 * 17; q <= 2 * 21; q++)
+            cv_pset(30 + ((co * q + 32768) >> 16), 22 + ((si * q + 32768) >> 16), end > 0 && a <= end ? c : C_LINE);
+    }
+    if (lit && ratio >= -1)
+        te_disc(30, 22, 15, c);
+    cv_text(30 - (int32_t)text_w(&FONT_S, s) / 2, 15, &FONT_S, s, on ? (lit ? C_BLACK : C_HI) : C_GRAY);
+    cv_text(30 - (int32_t)text_w(&FONT_S, nm) / 2, 45, &FONT_S, nm, on ? C_HI : C_GRAY);
+}
+UI_SMALL static void lnp_big_row(const char *nm, const char *s, uint16_t c)   /* over the knobs: the one last turned, large */
+{
+    int32_t w = (int32_t)text_w(&FONT_S, s) * 2;
+    cv_begin(240, 28, C_BLACK);
+    lnp_textk(236 - w, 3, s, C_HI, 2, 2);
+    lnp_textk(5, 3, nm, c, (int32_t)text_w(&FONT_S, nm) * 2 < 224 - w ? 2 : 1, 2);
+    cv_blit(0, 22);
+}
 UI_SMALL static void lnp_panel_draw(int row)
 {
     static uint32_t was;
@@ -676,15 +705,10 @@ UI_SMALL static void lnp_panel_draw(int row)
     if (!ch)
         return;
     if (all || (ch >> hot & 1u)) {
-        cv_begin(240, 28, C_BLACK);                      /* the knob last turned, large */
-        if ((nm = lnp_row_name(pg0 + hot, &sec)) != 0) {
-            int32_t w;
+        s[0] = 0;                                        /* the knob last turned, large */
+        if ((nm = lnp_row_name(pg0 + hot, &sec)) != 0)
             lnp_row_val(p0 + on, hot & 3u, s, 1);
-            w = (int32_t)text_w(&FONT_S, s) * 2;
-            lnp_textk(236 - w, 3, s, C_HI, 2, 2);
-            lnp_textk(5, 3, nm, TE_COL[hot & 3u], (int32_t)text_w(&FONT_S, nm) * 2 < 224 - w ? 2 : 1, 2);
-        }
-        cv_blit(0, 22);
+        lnp_big_row(nm ? nm : "", s, TE_COL[hot & 3u]);
     }
     if (all && row == LNP_VP0 + 4) {                     /* (PRESSURE: what it said below, in the empty row) */
         cv_begin(240, 76, C_BLACK);
@@ -731,7 +755,7 @@ UI_SMALL static void lnp_panel_draw(int row)
             cv_blit(0, 50 + (int32_t)r * 76);
         }
         for (i = 0; i < 4u; i++) {
-            int32_t x = 30, cy = 22, a, q, end;
+            int32_t x = 30, end;
             uint16_t c = r == on ? TE_COL[i] : C_DIM;
             int lit = r == on && r * 4u + i == hot && ui.hot_t;
             if (!(ch >> (r * 4u + i) & 1u))
@@ -745,17 +769,8 @@ UI_SMALL static void lnp_panel_draw(int row)
                 lnp_sw_cell(sw->w, sw->n, m, r == on, c, old);
                 cv_text(x - (int32_t)text_w(&FONT_S, nm) / 2, 45, &FONT_S, nm, r == on ? C_HI : C_GRAY);
             } else if ((nm = lnp_row_name(pg0 + r * 4u + i, &sec)) != 0) {
-                end = lnp_row_val(p0 + r, i, s, 0) * 768 / 1000;
-                for (a = 0; a <= 768; a += 3) {          /* the arc: 270 degrees from the lower left */
-                    uint32_t t = (uint32_t)(384 + a) & 1023u;
-                    int32_t co = SINE[(t + 256u) & 1023u], si = SINE[t];
-                    for (q = 2 * 17; q <= 2 * 21; q++)
-                        cv_pset(x + ((co * q + 32768) >> 16), cy + ((si * q + 32768) >> 16), end > 0 && a <= end ? c : C_LINE);
-                }
-                if (lit)
-                    te_disc(x, cy, 15, c);
-                cv_text(x - (int32_t)text_w(&FONT_S, s) / 2, cy - 7, &FONT_S, s, r == on ? (lit ? C_BLACK : C_HI) : C_GRAY);
-                cv_text(x - (int32_t)text_w(&FONT_S, nm) / 2, 45, &FONT_S, nm, r == on ? C_HI : C_GRAY);
+                end = lnp_row_val(p0 + r, i, s, 0);
+                lnp_round(end, c, s, nm, lit, r == on);
             }
             cv_blit((int32_t)i * 60, 64 + (int32_t)r * 76);
         }
@@ -815,10 +830,12 @@ UI_SMALL static int lnp_on_columns_top(void)
     }
     if (!on_drum_page())
         return 0;
+    lnp_dk = drum_page != 0u;                            /* (GRID: its columns) */
     if (lnp_kin())
         lnp_kit_cols();
     else
         drum_std_cols();
+    lnp_dk = 0;
     return 1;
 }
 /* a page the drum track has no use for, its second line (C1-5: FX, the drums' sends are on KIT) */
@@ -1289,10 +1306,62 @@ UI_SMALL static void drum_std_grid(void)               /* GRID (Jim F1): the 16 
     }
     cv_blit(0, Y_GRAPH);
 }
+/* (UX 24-Dec) KIT, DRUM and a user's kit: a row of round knobs over the 16 drums. KNOB 4 with no gauge is what SAVE does,
+ * a key: filled when there is something to do. A drum's or a kit's name (DRUM, FROM) whole, in a frame */
+UI_SMALL static void lnp_dk_col(uint32_t c, const char *nm, const char *val, int32_t ratio)
+{
+    static uint32_t was[4], big;
+    uint32_t h = str_hash(str_hash(drum_page * 31u + (uint32_t)ratio, nm), val), i;
+    int lit = ui.hot_t && ui.hot_col == c, kit = nm[0] == 'K';
+    char s[10];
+    if (c == (ui.hot_col & 3u) && (ui.force || big != h)) {
+        big = h;
+        lnp_big_row(nm, kit ? lnp_kit_nm(drum_kit()) : val, TE_COL[c]);
+    }
+    h += (uint32_t)lit * 7919u;
+    if (!ui.force && was[c] == h)
+        return;
+    was[c] = h;
+    str_cpy(s, val[0] ? val : "--", sizeof s);
+    for (i = 0; kit && s[i]; i++)                        /* (11/21: its place alone, 11) */
+        if (s[i] == '/')
+            s[i] = 0;
+    if ((nm[0] && nm[1] == 'R') || (c == 3u && ratio < 0))          /* DRUM, FROM; what SAVE does */
+        lit |= c == 3u && val[0], ratio = -2;
+    cv_begin(60, 62, C_BLACK);
+    if (nm[0])
+        lnp_round(ratio, val[0] ? TE_COL[c] : C_LINE, s, nm, lit, 1);
+    cv_blit((int32_t)c * 60, 64);
+}
+/* their section: what kit it is, what there is to know of it on the right */
+UI_SMALL static void lnp_dk_head(const char *l, const char *r, uint16_t lc, uint16_t rc)
+{
+    cv_begin(240, 14, C_BLACK);
+    cv_text(4, -1, &FONT_S, l, lc);
+    cv_text(236 - (int32_t)text_w(&FONT_S, r), -1, &FONT_S, r, rc);
+    cv_rect(3, 13, 234, 1, lc);
+    cv_blit(0, 50);
+}
+/* and under the knobs the 16 drums, 15 px a row (sel: the one on KNOB 1, 16 none; m: marked, in mc), a line of text */
+UI_SMALL static void lnp_dk_pads(uint32_t sel, uint32_t m, uint16_t mc, const char *s, uint16_t sc)
+{
+    uint32_t i;
+    cv_begin(240, 76, C_BLACK);
+    for (i = 0; i < DRUM_LANES; i++) {
+        int32_t x = 2 + (int32_t)(i % 4u) * 60, y = (int32_t)(i / 4u) * 15;
+        int on = i == sel || pad_lit[i];
+        cv_rect(x, y, 56, 14, pad_lit[i] ? TE_COL[3] : on ? C_AMB : TE_G1);
+        if (m >> i & 1u)
+            cv_rect(x + 2, y + 5, 4, 4, on ? C_BLACK : mc);
+        te_text_c(x + 28, y - 1, LANE_SHORT[i], on ? C_BLACK : TE_G3);
+    }
+    cv_text(120 - (int32_t)text_w(&FONT_S, s) / 2, 60, &FONT_S, s, sc);
+    cv_blit(0, 126);
+}
 UI_SMALL static void drum_std_pads(void)
 {
     static uint32_t psig;
-    uint32_t i, sig = drum_page * 7u + drum_lane * 977u + drum_kit() * 131u;
+    uint32_t i, m = 0, sig = drum_page * 7u + drum_lane * 977u + drum_kit() * 131u;
     if (!drum_page) {
         drum_std_grid();
         return;
@@ -1311,23 +1380,12 @@ UI_SMALL static void drum_std_pads(void)
     if (!ui.force && sig == psig)
         return;
     psig = sig;
-    cv_begin(240, H_GRAPH, C_BLACK);
-    cv_text(12, 1, &FONT_S, tt, C_HI);                  /* (2.3, UX K1 / K2: the kit by its name, whole) */
-    if (tg[0])                                          /* (2.3, Jim: TUNED, this kit's TUNE / DECAY kept, lnp_dtw.c) */
-        cv_text(236 - (int32_t)text_w(&FONT_S, tg), 1, &FONT_S, tg, tg[1] == 'U' ? TE_COL[3] : C_AMB);
-    for (i = 0; i < DRUM_LANES; i++) {                  /* (2.3: below the title, 22 px a row; 2.2: 27 from 6) */
-        int32_t x = 2 + (int32_t)(i % 4u) * 60, y = 18 + (int32_t)(i / 4u) * 22;
-        int sel = drum_page == 2u && i == drum_lane;
-        cv_rect(x, y, 56, 20, pad_lit[i] ? TE_COL[3] : sel ? C_AMB : TE_G1);
-        if (drum_page == 2u && (drum_tune[i] || drum_dec[i]))   /* (UX K2: TUNE or DECAY moved, marked) */
-            cv_rect(x + 3, y + 3, 4, 4, sel ? C_BLACK : TE_COL[3]);
-        te_text_c(x + 28, y + 2, LANE_SHORT[i], pad_lit[i] || sel ? C_BLACK : TE_G3);
-    }
-    if (drum_page == 2u)                                /* (2.3, Jim: a kit's, in every bank; lnp_dtw.c) */
-        cv_text(12, 106, &FONT_S, "TUNE, DECAY: THIS BANK", C_DIM);
-    else if (hi[0])                                     /* (2.5, UX: what SAVE does with this kit) */
-        cv_text(120 - (int32_t)text_w(&FONT_S, hi) / 2, 106, &FONT_S, hi, C_GRAY);
-    cv_blit(0, Y_GRAPH);
+    for (i = 0; i < DRUM_LANES && drum_page == 2u; i++)  /* (UX K2: TUNE or DECAY moved, marked) */
+        m |= (uint32_t)(drum_tune[i] || drum_dec[i]) << i;
+    lnp_dk_head(tt, tg, C_AMB, tg[0] == 'T' ? TE_COL[3] : C_HI);   /* (2.3, UX K1 / K2: the kit by its name, whole; Jim:
+                                                          * TUNED, this kit's TUNE / DECAY kept, lnp_dtw.c) */
+    lnp_dk_pads(drum_page == 2u ? drum_lane : DRUM_LANES, m, TE_COL[3], drum_page == 2u ? "TUNE, DECAY: THIS BANK" : hi,
+                C_GRAY);                                 /* (2.5, UX: on KIT what SAVE does with it) */
 }
 
 /* ui_draw: the stage screen (lnp_stage.c) up, or just left */

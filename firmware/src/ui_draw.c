@@ -153,6 +153,8 @@ UI_SMALL static void draw_frame(void)
 /* one column: [icon] LABEL / value unit / gauge, redrawn only when it changed.
  * ratio: 0..1000 for the gauge, -1 = no gauge. icon: ICON_* (icons.c), ICON_AUTO = by label */
 #define LABEL_X (FELUCCA_ICONS ? ICON_CELL + ICON_GAP : 0)
+static uint8_t lnp_dk;                                  /* (LIVEnPERF, UX 24-Dec) the drums' KIT and DRUM: round knobs */
+static void lnp_dk_col(uint32_t c, const char *nm, const char *val, int32_t ratio);   /* (lnp_ui.c) */
 UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val, const char *unit, uint16_t vc,
                         int32_t ratio, uint32_t icon)
 {
@@ -162,6 +164,10 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
     LNP_COL_HOOK(c, label, val, unit, vc);              /* LIVEnPERF 2.0: a port reads each column (the VIBE's GLO) */
 #endif
     LNP_VIEW_COL(c, label, val, unit, vc, ratio);        /* LIVEnPERF 2.0-A: the page's model for a port (lnp_view.h) */
+    if (lnp_dk) {
+        lnp_dk_col(c, label, val, ratio);
+        return;
+    }
     if (icon == ICON_AUTO)
         icon = icon_for_label(label);
     if (FELUCCA_ICONS && text_w(&FONT_S, label) > 54 - LABEL_X)

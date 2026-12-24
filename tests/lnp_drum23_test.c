@@ -631,11 +631,11 @@ int main(void)
          CHECK(on_drum_page() && drum_page == 1u, "K1: KIT");
          snprintf(t, sizeof t, "KIT %s", DRUM_KIT_NAMES[drum_kit()]);
          ui.force = 1; frames(2);
-         CHECK(ink_at(t, 12, Y_GRAPH + 1, C_HI) && 12 + text_w(&FONT_S, t) <= 238, "K1: KIT's title \"%s\"", t);
+         CHECK(ink_at(t, 4, 49, C_AMB) && 4 + text_w(&FONT_S, t) <= 238, "K1: KIT's title \"%s\"", t);
          press(B_SEQ); drum_lane = 0; ui.force = 1; frames(2);
          lnp_lane_up(t, 0); snprintf(t + strlen(t), sizeof t - strlen(t), " - %s", DRUM_KIT_NAMES[drum_kit()]);
-         CHECK(drum_page == 2u && ink_at(t, 12, Y_GRAPH + 1, C_HI), "K2: DRUM's title \"%s\"", t);
-         CHECK(ink_at("TUNE, DECAY: THIS BANK", 12, Y_GRAPH + 106, C_DIM), "K3 B: DRUM says TUNE, DECAY are the bank's"));   /* (2.4; was THIS KIT) */
+         CHECK(drum_page == 2u && ink_at(t, 4, 49, C_AMB), "K2: DRUM's title \"%s\"", t);
+         CHECK(ink_at("TUNE, DECAY: THIS BANK", 120 - text_w(&FONT_S, "TUNE, DECAY: THIS BANK") / 2, 186, C_GRAY), "K3 B: DRUM says TUNE, DECAY are the bank's"));   /* (2.4; was THIS KIT) */
     {   /* K1 / K2: every kit's and drum's title fits */
         char t[32];
         uint32_t k, l, w = 0;

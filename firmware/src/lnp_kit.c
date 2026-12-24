@@ -337,7 +337,7 @@ UI_SMALL static int lnp_kit_name_done(void)              /* 1 taken */
     }
     memset(lnp_ukw + LNP_UKT_NAME, 0, 8);
     memcpy(lnp_ukw + LNP_UKT_NAME, lnp_knb, n);
-    lnp_kpg = LNP_KP_MORE;
+    lnp_kpg = LNP_KP_MORE, ui.hot_col = 0;
     return 1;
 }
 UI_SMALL static int lnp_kit_save_tap(void)               /* SAVE tapped on KIT 3/4 or in the kit: 1 done here */
@@ -355,7 +355,7 @@ UI_SMALL static int lnp_kit_save_tap(void)               /* SAVE tapped on KIT 3
             memset(lnp_knb, ' ', 8), lnp_knb[8] = 0;
             for (i = 0; i < 8u && lnp_ukw[LNP_UKT_NAME + i]; i++)
                 lnp_knb[i] = lnp_char_step((char)lnp_ukw[LNP_UKT_NAME + i], 0);
-            lnp_kpos = 0, lnp_kpg = LNP_KP_NAME;
+            lnp_kpos = 0, lnp_kpg = LNP_KP_NAME, ui.hot_col = 1;
         } else if (lnp_audio_busy()) {
             ui_message(lnp_kact == 1u ? "STOP TO COPY" : "STOP TO DELETE");
         } else {
@@ -396,7 +396,7 @@ UI_SMALL static int lnp_kit_home(void)                   /* HOME tapped in the k
     if (lnp_kpg == LNP_KP_NAME) {
         if (lnp_kit_nm_dirty())
             ui_message("NAME NOT SAVED");                /* (UX K2, as the bank's) */
-        lnp_kpg = LNP_KP_MORE;
+        lnp_kpg = LNP_KP_MORE, ui.hot_col = 0;
         return 1;
     }
     if (lnp_kit_dirty() && !lnp_kit_again(id)) {
@@ -482,7 +482,7 @@ UI_SMALL static int lnp_kit_page(int32_t s)              /* SELECT: SOUND <-> MO
     if (!lnp_kin())
         return 0;
     if (lnp_kpg != LNP_KP_NAME && p != lnp_kpg)
-        lnp_kpg = (uint8_t)p, ui.msg_t = 0, ui.force = 1;
+        lnp_kpg = (uint8_t)p, ui.msg_t = 0, ui.force = 1, ui.hot_col = 0;
     return 1;
 }
 
@@ -541,8 +541,9 @@ UI_SMALL static void lnp_kit_used(char *b, uint32_t sz, const char *pre, uint32_
 UI_SMALL static void lnp_kit_graph(void)
 {
     static uint32_t psig;
-    uint32_t i, sig = lnp_kpg * 7u + drum_lane * 977u + lnp_uke * 131u + lnp_kpos * 31u + lnp_kused * 3001u;
+    uint32_t i, m = 0, sig = lnp_kpg * 7u + drum_lane * 977u + lnp_uke * 131u + lnp_kpos * 31u + lnp_kused * 3001u;
     char tt[32], b[32];
+    uint16_t lc = C_GRAY;
     for (i = 0; i < LNP_UKT_SZ; i++)
         sig = sig * 31u + lnp_ukw[i];
     for (i = 0; i < DRUM_LANES; i++)
@@ -550,9 +551,14 @@ UI_SMALL static void lnp_kit_graph(void)
     if (!ui.force && sig == psig)
         return;
     psig = sig;
-    cv_begin(240, H_GRAPH, C_BLACK);
+    str_cpy(tt, lnp_kit_nm(DRUM_UKT + lnp_uke - 1u), sizeof tt);
+    lnp_kit_used(b, sizeof b, "USED IN ", lnp_kused);
+    if ((int32_t)(4 + text_w(&FONT_S, tt) + 8 + text_w(&FONT_S, b)) > 236)
+        lnp_kit_used(b, sizeof b, "IN ", lnp_kused);
+    lnp_dk_head(tt, b, LNP_KIT_VIO, C_GRAY);
     if (lnp_kpg == LNP_KP_NAME) {
         int32_t x = 12;
+        cv_begin(240, 76, C_BLACK);
         for (i = 0; i < 8u; i++, x += 18) {
             char c[2] = {lnp_knb[i], 0};
             if (i == lnp_kpos)
@@ -564,28 +570,17 @@ UI_SMALL static void lnp_kit_graph(void)
         }
         str_cpy(b, DRUM_KIT_NAMES[DRUM_UKT + lnp_uke - 1u], sizeof b);
         str_cpy(b + str_len(b), " ALWAYS SHOWS WITH IT", sizeof b - str_len(b));
-        cv_text(14, 60, &FONT_S, b, C_DIM);
-        cv_blit(0, Y_GRAPH);
+        cv_text(14, 60, &FONT_S, b, C_GRAY);
+        cv_blit(0, 126);
         return;
     }
-    str_cpy(tt, lnp_kit_nm(DRUM_UKT + lnp_uke - 1u), sizeof tt);
-    lnp_kit_used(b, sizeof b, "USED IN ", lnp_kused);
-    if ((int32_t)(12 + text_w(&FONT_S, tt) + 8 + text_w(&FONT_S, b)) > 236)
-        lnp_kit_used(b, sizeof b, "IN ", lnp_kused);
-    cv_text(12, 1, &FONT_S, tt, LNP_KIT_VIO);
-    cv_text(236 - (int32_t)text_w(&FONT_S, b), 1, &FONT_S, b, C_GRAY);
-    for (i = 0; i < DRUM_LANES; i++) {
-        int32_t x = 2 + (int32_t)(i % 4u) * 60, y = 18 + (int32_t)(i / 4u) * 22;
+    for (i = 0; i < DRUM_LANES; i++) {                   /* (marked: not as the kit it came from) */
         const uint8_t *d = lnp_ukw + LNP_UKT_DR + 3u * i;
-        int sel = i == drum_lane;
-        cv_rect(x, y, 56, 20, pad_lit[i] ? TE_COL[3] : sel ? C_AMB : TE_G1);
-        if (d[0] != lnp_ukw[1] || d[1] || d[2])          /* (not as the kit it came from) */
-            cv_rect(x + 3, y + 3, 4, 4, sel || pad_lit[i] ? C_BLACK : LNP_KIT_VIO);
-        te_text_c(x + 28, y + 2, LANE_SHORT[i], pad_lit[i] || sel ? C_BLACK : TE_G3);
+        m |= (uint32_t)(d[0] != lnp_ukw[1] || d[1] || d[2]) << i;
     }
     if (lnp_kpg == LNP_KP_MORE) {
         str_cpy(b, "KNOB 4: NAME COPY DELETE", sizeof b);
-        lnp_mid(106, lnp_bw(b), C_GRAY);
+        str_cpy(b, lnp_bw(b), sizeof b);
     } else if (drum_tune[drum_lane] || drum_dec[drum_lane]) {   /* (the bank's own under it, DRUM 4/4) */
         int32_t t = drum_tune[drum_lane], e = drum_dec[drum_lane];
         str_cpy(b, t && e ? "BANK ADDS TUNE " : t ? "THIS BANK ADDS TUNE " : "THIS BANK ADDS DECAY ", sizeof b);
@@ -596,11 +591,11 @@ UI_SMALL static void lnp_kit_graph(void)
             lnp_signed(tt, e);
             str_cpy(b + str_len(b), tt, sizeof b - str_len(b));
         }
-        lnp_mid(106, b, C_AMB);
+        lc = C_AMB;
     } else {
-        lnp_mid(106, "THE KIT ITSELF: ALL ITS BANKS", C_GRAY);
+        str_cpy(b, "THE KIT ITSELF: ALL ITS BANKS", sizeof b);
     }
-    cv_blit(0, Y_GRAPH);
+    lnp_dk_pads(drum_lane, m, LNP_KIT_VIO, b, lc);
 }
 /* KIT 3/4's last line: what SAVE does there, or how to get the bank's own kit back */
 UI_SMALL static const char *lnp_kit_hint(char *b, uint32_t sz)
