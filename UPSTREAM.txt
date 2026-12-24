@@ -936,3 +936,6 @@ app.ld        .text               *(.text.lnp_a) .. (.text.lnp_d) (2.7, the J-10
   JieLi's clang 4.0.1 does not know that pragma (QA): app.ld also lists each function of the groups by its own
   section, .text.<name>, made by tools/lnp_order.py from the source (tests/run_tests.sh: --check; release.yml: --syms on
   each linked image, no packages if a listed function lies after one that is not).
+  First in the list, the functions a block of audio was counted to run on the host (firmware/lnp_hot.txt, made by
+  tools/lnp_hot.py): the common ones together, then each engine's own (DevOps, test A: the same code moved 2.9 KB changed
+  the load on the SMK-37 Pro).

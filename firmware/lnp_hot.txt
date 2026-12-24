@@ -1,0 +1,23 @@
+# made by tools/lnp_hot.py: the functions a block of audio runs (host count), for tools/lnp_order.py
+common: fm1_alnk0_irq audio_block audio_gate mix_block djf_lp knee softclip dc_block sine_i master_pre punch_rec trk_len micro_units trk_div mix_glide div_units is_drum trk_index trk_silent djf_fine djf_run gain_next grid_at grid_den grid_swing kh_any mclk_on seq_ratchets seq_tick slicer_track swing_units swings tflt_run trk_grid drum_zone_of djf_block lfo_wave arp_tick engine_block esync_coef lnp_at_glide mix_part mix_part_run track_lfo_tick track_render lnp_no_voice dstep_rat tflt_reso lnp_thr out_fade slicer_busy tsvf_coef sl_pattern dstep_mask lnp_dmask lnp_six roll_lanes sl_seg cpu1_host_init audition_block click_render click_tick clkout_block cpu1_on delay_samples djf_process dly_samples dly_units drum_audition_poll drum_insert drums_mix drums_render_mono duck_block dust_process events_block ft_block fx_buses keyboard_block layer_buttons lim_block lnp_bg_block lnp_ly_mask lnp_on_ui_req lnp_pled_blk mix_drums mix_units punch_freeze_feed punch_process roll_block roll_den slicer_drums strum_block texture_mix units_split lnp_inbar ds_inc ds_alive ds_control ds_render dr_ramps env_tick expr_gain lnp_side_of track_dist bbd_side_of blep eng_arena_of lad4 osc_pulse lnp_side_mix voice_amp tsvf_lp je_cut_glide cents_inc lad_gk lad_k organ_block organ_render drw_side organ_side
+J-106: jch_pre dco_of dco_amp dco_fenv dco_render juno_div24 juno_render juno_env juno_amp jenv_atk dco_block juno_loop_adv juno_lfo_smooth juno_vib juno_lfo_fade dco_post juno_chorus juno_env_step juno_mul jenv_dr juno_lfo_inc jlfo_pass
+ANALOG: analog_body analog_render
+J-CZ1: cz_cos cz_segs cz_line cz_exp cz_levels cz_kfa cz_amp1 cz_amp cz_lines cz_sig cz_cfg cz_render cz_osc
+VOICE: fres_coef fmt_ratio vowel_at formant_render formant_block
+J-B3: tone_map
+J-DX7: fm6_sin fm6_mant fm6_exp2 fm6_freq fm6_env_get fm6_op_run fm6_carriers fm6_note_of fm6_done fm6_note_done fm6_render fm6_penv_get fm6_core_render fm6_note_logfreq fm6_note_compute fm6_op_fb fm6_sync fm6_block fm6_lfo_sample fm6_lfo_delay fm6_max
+PHYS: px_fasttan px_svf_coef px_sin px_exp2 phys_poly phys_slot_of phys_render px_modal_exciter px_modal_q px_modal_run px_stiff px_modal_block px_memb_block
+NOISE: soft_knee isqrt32 noise_lvl noise_render
+J-MINI: mini_saw mini_wave mini_part mini_contour mini_render
+J-PRO: pro_saw pro_filter pro_osc pro_coef pro_fenv pro_amp pro_render_new pro_render lnp_pro_cutn lnp_pro_block lnp_pro_fak
+STRINGS: bbd_read strings_amp strings_render bbd_ensemble strings_post
+TINE: tine_render tine_post
+CLAV: clav_render
+SLICE: slc_dec_next slc_fwd slc_get slc_rb slice_amp slice_render pow2_q16
+WAVE: wt_read wt_at wave_render
+SUPERSAW: ssw_of supersaw_render
+LA: la_osc la_step la_render
+REED: reed_of reed_render
+J-C80: c80_saw c80_g c80_coef c80_wave c80_k c80_render c80_block blade_post c80_ring
+J-8: ju8_satq ju8_inc64 ju8_blep ju8_voice ju8_inc ju8_inc_mul ju8_sine ju8_wave ju8_g_of ju8_vcf ju8_amp ju8_env1 ju8_render ju8_osc2 ju8_block
+J-OBX: obx_clip obx_amped obx_run obx_saw obx_g obx_nofenv obx_amp obx_soft obx_level obx_voice obx_render obx_blk obx_k2 obx_block obx_lp4 obx_lp2 obx_post obx_saws

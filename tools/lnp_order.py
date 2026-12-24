@@ -9,6 +9,8 @@ groups are named in the source, around the includes of engines.c and felucca.c (
 .. "_d"); JieLi's compiler (clang 4.0.1) does not know that pragma and gives every function its own section,
 .text.<name> (-ffunction-sections), so app.ld names each one. This makes that list with the host's clang (5 or later):
 every function of each group, either board, compiled without optimizing so none is missing for being inlined here.
+Before the groups go the functions a block of audio was counted to run (firmware/lnp_hot.txt, tools/lnp_hot.py): the
+common ones together, then each engine's own together, so that what one block needs lies in as few places as it can.
 
     python3 tools/lnp_order.py           write the list into firmware/app.ld
     python3 tools/lnp_order.py --check   1 if app.ld's list is not the one the source gives (tests/run_tests.sh)
@@ -72,11 +74,25 @@ def groups():
     return g
 
 
+def hot():                                  # firmware/lnp_hot.txt (tools/lnp_hot.py): what a block runs, first and together
+    g = collections.OrderedDict()
+    for l in (ROOT / "firmware/lnp_hot.txt").read_text().splitlines():
+        if l and not l.startswith("#"):
+            k, names = l.split(":", 1)
+            g["hot, " + k.strip()] = collections.OrderedDict((n, 1) for n in names.split())
+    return g
+
+
 def text(g):
-    out = [BEGIN]
-    for k, names in g.items():
+    out, seen = [BEGIN], set()
+    h = hot()
+    h.update(g)
+    for k, names in h.items():
         line = f"        /* {k} */"
         for n in names:
+            if n in seen:
+                continue
+            seen.add(n)
             w = f" *(.text.{n})"
             if len(line) + len(w) > 118:
                 out.append(line + "\n")
