@@ -17,7 +17,7 @@
  --nueva:#8db4f0;--revision:#e3cf5c;--dato:#ff8d70;--corregida:#7fd3a0;--nofalla:#bfa78a}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "IBM Plex Sans",system-ui,sans-serif;padding-bottom:96px;overflow-wrap:anywhere}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "IBM Plex Sans",system-ui,sans-serif;padding-bottom:40px;overflow-wrap:anywhere}
 button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{width:100%;background:var(--bg);border:1px solid #6b4f33;border-radius:8px;padding:10px 12px;min-height:46px}
 textarea{min-height:104px;resize:vertical;display:block}
@@ -31,13 +31,18 @@ button:disabled{opacity:.55;cursor:default}
 header{padding:22px 0 8px;display:flex;align-items:end;gap:16px;flex-wrap:wrap}
 h1{font:900 46px/.95 "Big Shoulders Display",Impact,sans-serif;text-transform:uppercase;margin:0;color:var(--pale)}
 .who{color:var(--mute);margin-left:auto;font-size:15px}
-.tools{position:sticky;top:0;z-index:4;background:var(--bg);border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:16px}
+#app{display:contents}
+.bar{position:sticky;top:0;z-index:4;background:var(--bg);padding:10px 0}
+.tools{border-bottom:1px solid var(--line);padding:10px 0;margin-bottom:16px}
 .tools .wrap{display:flex;gap:10px;flex-wrap:wrap}
 .tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:2px 16px}
 .tabs button{flex:none;white-space:nowrap;border-radius:99px;padding:0 14px}
 .tabs button[aria-pressed=true]{background:var(--pale);border-color:var(--pale);color:#1a0f02;font-weight:600}
 .tools input{flex:1 1 220px}
-.new{position:fixed;right:16px;bottom:16px;z-index:5;min-height:56px;padding:0 24px;border-radius:99px;box-shadow:0 6px 24px #000c}
+.new{flex:none;min-height:46px;padding:0 20px}
+#enter{max-width:520px;margin:20px 0}
+#enter h2{font:900 34px/1 "Big Shoulders Display",Impact,sans-serif;text-transform:uppercase;margin:0;color:var(--pale)}
+#enter p{margin:0}
 .msg{border-radius:8px;padding:12px 14px;background:#4a1f14;color:#ffe3d9;margin:0 0 14px}
 .item{background:var(--bg2);border:1px solid var(--line);border-radius:12px;margin-bottom:14px;display:grid}
 .item>div{padding:16px}
@@ -80,11 +85,14 @@ dialog h2{font:900 34px/1 "Big Shoulders Display",Impact,sans-serif;text-transfo
 <body>
 <div class="wrap"><header><h1>Bitácora</h1><span class="who" id="who"></span></header></div>
 <div id="app" hidden>
+<div class="bar"><div class="wrap"><button class="main new" id="new">Nueva observación</button></div></div>
 <div class="tools"><div class="wrap"><div class="tabs" id="tabs" role="group" aria-label="Filtrar por estado"></div>
 <input id="q" type="search" placeholder="Buscar por sinte, sonido o texto" aria-label="Buscar"></div></div>
 </div>
-<main class="wrap"><p class="msg" id="msg" role="alert" hidden></p><div id="list"><p class="none">Cargando…</p></div></main>
-<button class="main new" id="new" hidden>Nueva observación</button>
+<main class="wrap"><p class="msg" id="msg" role="alert" hidden></p><form id="enter" hidden><h2>Falta tu enlace personal</h2><p>Esta dirección se abrió sin tu clave, por eso no se ven las observaciones ni el botón para crear una. Abre el enlace completo que te enviaron (termina en <b>#k=</b> y varias letras), o pégalo aquí:</p>
+<label>Tu enlace<input id="link" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…/bitacora/#k=…"></label><div><button class="main">Entrar</button></div></form>
+<div id="list"><p class="none">Cargando…</p></div></main>
+<noscript><p class="msg">Esta página necesita JavaScript. Ábrela en Chrome o en Safari.</p></noscript>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><form id="f">
 <div class="two"><label>Firmware<select name="product"><option>Yei Edition</option><option>LIVEnPERF</option><option>Otro</option></select></label>
 <label>Versión<input name="version" maxlength="40" placeholder="0.7.5" autocomplete="off"></label></div>
@@ -118,12 +126,12 @@ let items = [], me = "", tab = "abiertas", seen = null, editing = 0, busy = fals
 const open = new Set(), thumbs = new Map();
 
 async function rpc(fn, args, ms = 45000) {
-  let r;
-  try { r = await fetch(DB.url + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: DB.key, "Content-Type": "application/json" }, body: JSON.stringify({ k: key, ...args }), signal: AbortSignal.timeout(ms) }); }
-  catch { throw new Error("Sin conexión. Lo escrito sigue aquí; intenta de nuevo."); }
+  let r; const ab = new AbortController(), late = setTimeout(() => ab.abort(), ms);       // (AbortSignal.timeout is missing in older phones)
+  try { r = await fetch(DB.url + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: DB.key, "Content-Type": "application/json" }, body: JSON.stringify({ k: key, ...args }), signal: ab.signal }); }
+  catch { throw new Error("Sin conexión. Lo escrito sigue aquí; intenta de nuevo."); } finally { clearTimeout(late); }
   if (r.ok) return r.json();
   const e = await r.json().catch(() => ({}));
-  if (e.code === "42501") throw Object.assign(new Error("Este enlace no da acceso. Pide uno nuevo a Jim."), { denied: true });
+  if (e.code === "42501") throw Object.assign(new Error("Ese enlace no da acceso. Revisa que esté completo o pide uno nuevo a Jim."), { denied: true });
   if (e.code === "P0002") throw new Error("Esa observación ya no existe.");
   if (e.code === "53100") throw new Error("No queda espacio para más imágenes o audios.");
   throw new Error("No se pudo completar (" + (e.code || r.status) + "). Intenta de nuevo.");
@@ -139,11 +147,11 @@ async function load(quiet) {
     mem.set("key", key);
     items = d.items; me = d.me;
     if (!seen) { try { seen = JSON.parse(mem.get("seen")); } catch { /* damaged: start again */ } if (!seen) { seen = {}; items.forEach(mark); } }
-    $("who").textContent = "Entraste como " + me; $("app").hidden = $("new").hidden = false;
+    $("who").textContent = "Entraste como " + me; $("app").hidden = false; $("enter").hidden = true;
     if (!$("dlg").open) say("");
     if (!editing) draw();
   } catch (e) {
-    if (e.denied) { items = []; $("app").hidden = $("new").hidden = true; }
+    if (e.denied) { items = []; $("app").hidden = true; $("enter").hidden = false; mem.set("key", null); }
     if (e.denied || !items.length) $("list").replaceChildren();
     if (!quiet || e.denied) say(e.message);
   } finally { busy = false; }
@@ -356,7 +364,12 @@ addEventListener("hashchange", () => { key = readKey(); seen = null; load(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && key) load(true); });
 addEventListener("beforeunload", e => { if (recording || R?.clip) e.preventDefault(); });
 setInterval(() => { if (!document.hidden && key && !editing) load(true); }, 60000);
-if (key) load(); else { $("list").replaceChildren(); say("Para entrar, abre el enlace personal que te enviaron."); }
+$("enter").onsubmit = ev => {
+  ev.preventDefault(); const v = $("link").value.trim(), k = (v.match(/k=([\w-]+)/) || v.match(/^([\w-]{20,})$/) || [])[1];
+  if (!k) return say("Ese enlace no trae la clave. Debe terminar en #k= y varias letras.");
+  if (location.hash === "#k=" + k) load(); else location.hash = "k=" + k;
+};
+if (key) load(); else { $("list").replaceChildren(); $("enter").hidden = false; }
 </script>
 </body>
 </html>
