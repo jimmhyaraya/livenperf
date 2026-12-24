@@ -30,6 +30,11 @@ PARTES = [[48, 52, 55, 59, 62], [60, 64, 67, 71, 74], [36, 43, 47, 50, 53]]
 PUNCH = {"LOOP 8": 1, "STUTTER": 4, "GATE": 13, "KILL MID": 17, "REWIND": 19, "AUTO-PAN": 22, "FADE OUT": 26}
 
 
+def nucleo1(s):
+    """lo que el segundo nucleo trabaja y lo que el primero lo espera, en % del bloque"""
+    return {k: round(s.get(k + "_q8", 0) / 2.56, 1) for k in ("c1_busy", "c1_wait")}
+
+
 class Medidor:
     def __init__(self, t, canal, salida):
         self.t, self.q, self.filas, self.salida = t, Equipo(t, canal, 8), [], salida
@@ -89,9 +94,9 @@ class Medidor:
         f = {"grupo": grupo, "sonido": sonido, "caso": caso, "pico": round(100 * s.get("audio_max_us", 0) / BLOQUE_US, 1),
              "media": round(media, 1), "voces": voces, "late": s.get("late", 0), "shed": s.get("shed", 0),
              "given_up": s.get("given_up", 0),
-             "erases": s.get("erases", 0)}                # (un guardado propio a mitad de la medida tambien da late)
+             "erases": s.get("erases", 0), **nucleo1(s)}  # (un guardado propio a mitad de la medida tambien da late)
         self.filas.append(f)
-        print("%-8s %-12s %-22s pico %5.1f  media %5.1f  voces %d  late %d  shed %d  given_up %d  erases %d  %s" % (
+        print("%-8s %-12s %-22s pico %5.1f  media %5.1f  voces %d  late %d  shed %d  given_up %d  erases %d  c1 %.1f espera %.1f  %s" % (
             *list(f.values()), "FALLA" if f["late"] or f["shed"] else ""), flush=True)
 
     def play(self, on):
@@ -177,6 +182,7 @@ class Medidor:
                     for k, s in (("antes", antes), ("ataque", a), ("resto", b)):
                         f["pico_" + k] = round(100 * s.get("audio_max_us", 0) / BLOQUE_US, 1)
                         f["shed_" + k] = s.get("shed", 0)
+                    f.update(nucleo1(antes))              # (en reposo o con el banco solo)
                     self.filas.append(f)
                     print("  ".join("%s %s" % z for z in f.items()), flush=True)
         self.play(False)
@@ -187,6 +193,12 @@ class Medidor:
                     print("%-10s %d notas, bateria %d: " % (son, n, d) + "  ".join("%s %.1f (max %.1f) shed %d" % (
                         k, sum(f["pico_" + k] for f in v) / len(v), max(f["pico_" + k] for f in v),
                         sum(f["shed_" + k] for f in v)) for k in ("antes", "ataque", "resto")))
+
+    def nucleo(self, cuando):
+        """el segundo nucleo: 0 vencimientos no dice nada si esta apagado (c1_state 3 = en marcha, 0 = 2ND CORE OFF)"""
+        s = self.t.stats() or {}
+        print("segundo nucleo, %s: " % cuando + "  ".join("%s %s" % (k, s.get(k, "?")) for k in (
+            "c1_state", "c1_gave_up", "c1_timeouts", "c1_busy_q8", "c1_wait_q8", "stack_c1", "crashes")), flush=True)
 
     def estado(self):
         """la parte elegida, el motor y el sonido de cada pista y todos los valores de la bateria: lo que PLAY hara sonar"""
@@ -205,8 +217,6 @@ class Medidor:
                     self.q.carga(*x)
                     self.t.wait(1200)
                     self.toca("curva", "%d notas, vez %d" % (n, i + 1), 1, son, n=n)
-                    s = self.t.stats()
-                    self.filas[-1].update({k: round(s.get(k + "_q8", 0) / 2.56, 1) for k in ("c1_busy", "c1_wait")})
         for k in dict.fromkeys((f["sonido"], f["caso"].split(",")[0]) for f in self.filas):
             v = [f for f in self.filas if (f["sonido"], f["caso"].split(",")[0]) == k]
             print("%-11s %s: " % k + "  ".join("%s %.1f" % (z, sum(f[z] for f in v) / len(v))
@@ -347,10 +357,12 @@ def main():
     print("%s, reposo %.1f %%" % (i["text"], s["cpu_pct"]))
     m = Medidor(t, o.canal, o.salida)
     m.estado()
+    m.nucleo("al partir")
     try:
         m.curva(o.veces) if o.curva else m.ataque(o.veces) if o.ataque else m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
     finally:
         m.cierra()
+        m.nucleo("al terminar")
 
 
 if __name__ == "__main__":
