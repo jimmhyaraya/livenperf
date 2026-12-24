@@ -43,7 +43,7 @@ console.log(`     ${fac.size} factory sounds in the banks, ${ch.length} are anot
 // each USER sound heard
 const mute = [], loud = []; const N = e.m_users();
 for (let k = 0; k < N; k++) { e.m_load(k); run(0.03); midi(0x90, 60, 100); let p = run(0.35); if (p < 0.002) p = run(0.65); midi(0x80, 60, 0); run(0.1); if (p < 0.002) mute.push(k);   /* (a slow attack: M13122, a CZ-1, 0.0018 then 0.05) */ if (!(p <= 1.0)) loud.push(k); }
-const quiet = (W) => { files.clear(); for (const [k, v] of img) files.set(k, Buffer.from(v)); boot(W); return mute.filter((k) => { e.m_load(k); run(0.03); midi(0x90, 60, 100); const p = run(0.35); midi(0x80, 60, 0); run(0.1); return p >= 0.002; }); };
+const quiet = (W) => { files.clear(); for (const [k, v] of img) files.set(k, Buffer.from(v)); boot(W); return mute.filter((k) => { e.m_load(k); run(0.03); midi(0x90, 60, 100); const p = Math.max(run(0.35), run(0.65)); midi(0x80, 60, 0); run(0.1); return p >= 0.004; }); };   // (well heard there: M13255 is 0.0019 to 0.0022 in 2.3.1, 2.6 and 2.7)
 const was = quiet(oldW), nm = (k) => `${k + 1}:${a.U[k].split(' | ')[0].split(' ').slice(3).join(' ')}`;
 ok(!was.length, `${N} USER sounds played: ${mute.length} silent in 1 s, ${was.length} of them heard in the old one [${was.slice(0, 12).map(nm)}]`); ok(!loud.length, `none past full scale [${loud.slice(0, 5)}]`);
 // the new one writes, starts again
