@@ -8,15 +8,17 @@
   1 fabrica   cada preset del J-PRO, 8 notas; al lado, los pesados del J-106 y ANTHEM
   2 peor      INIT con los valores de CASOS (los sonidos mas caros de 150 al azar en computador, y todo al tope), 8 a 4 notas,
               sin y con el banco tocando
-  3 partes    el peor y INIT en 1, 2 y 3 partes, 5 notas cada una (las 8 voces se reparten: given_up sube por diseno)
+  3 partes    INIT, el peor y TOPE en 1, 2 y 3 partes, 4 notas cada una (las 8 voces se reparten: given_up sube por diseno)
+  --base      con una 2.6 en el teclado: los valores que esa version no tiene se saltan, para comparar la misma escena
 SUENA, bajo (LEVEL 40 en los casos), y cambia el sonido vivo; no escribe presets ni bancos. El grupo 3 enciende MULTI y al
-final repone el objeto 40, como medicion_26.py. FALLA: late o shed."""
+final repone el objeto 40, como medicion_26.py. FALLA: late, shed o un vencimiento del segundo nucleo (c1_timeouts)."""
 import argparse
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from cpu_motores import s14, v14  # noqa: E402
+import medicion_26  # noqa: E402
 from medicion_26 import P_MUTE, TRACK_PARAM, Medidor  # noqa: E402
 from targets import EmuTarget, FM1Target, TargetError  # noqa: E402
 
@@ -34,10 +36,26 @@ CASOS = {
 
 
 class Medidor27(Medidor):
+    base = False
+    saltados = set()
+
+    def toca(self, *a, **k):
+        antes = self.t.stats() or {}
+        super().toca(*a, **k)
+        s = self.t.stats() or {}
+        f = self.filas[-1]
+        f["c1_vence"] = s.get("c1_timeouts", 0) - antes.get("c1_timeouts", 0)
+        f["c1_ocupado"], f["pila_c1"] = s.get("c1_busy_q8", 0), s.get("stack_c1", 0)
+        if f["c1_vence"]:
+            print("         FALLA: el segundo nucleo vencio %d veces" % f["c1_vence"], flush=True)
+
     def pon(self, k, vals):
         """los valores en la parte k, leidos de vuelta"""
         for i, v in vals.items():
             b = self.q.pide(TRACK_PARAM, bytes([k, i]) + v14(v))
+            if self.base and b is not None and s14(b, 2) != v:
+                self.saltados.add(i)
+                continue
             if b is None or s14(b, 2) != v:
                 raise TargetError("parte %d, valor %d: pedido %d, quedo %s" % (k + 1, i, v, b and s14(b, 2)))
 
@@ -71,13 +89,13 @@ class Medidor27(Medidor):
             return
         for tocando in (False, True):
             self.play(tocando)
-            for caso in ("INIT", next(iter(CASOS))):
+            for caso in ("INIT", "PEOR", "TOPE"):
                 for n in (1, 2, 3):
                     for k in range(n):
                         self.sonido(k, caso)
                     for i in range(veces):
                         t.wait(1500)
-                        self.toca("partes", "%d x 5 notas%s" % (n, ", bateria" if tocando else ""), n, caso)
+                        self.toca("partes", "%d x 4 notas%s" % (n, ", bateria" if tocando else ""), n, caso)
 
 
 def main():
@@ -87,6 +105,7 @@ def main():
     a.add_argument("--port")
     a.add_argument("--canal", type=int, default=1)
     a.add_argument("--veces", type=int, default=2)
+    a.add_argument("--base", action="store_true", help="el teclado tiene la 2.6: saltar los valores que no conoce")
     a.add_argument("--salida", default="medicion-27")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
@@ -96,9 +115,13 @@ def main():
     if not s or not i or s.get("playing") or s.get("show"):
         raise SystemExit("no contesta, esta tocando o en SHOW")
     print("%s, reposo %.1f %%" % (i["text"], s["cpu_pct"]))
+    medicion_26.PARTES = [p[:4] for p in medicion_26.PARTES]
     m = Medidor27(t, o.canal, o.salida)
+    m.base = o.base
     try:
         m.corre(o.veces)
+        if o.base:
+            print("valores que esta version no tiene: %s" % sorted(m.saltados))
     finally:
         m.cierra()
 
