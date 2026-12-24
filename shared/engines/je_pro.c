@@ -298,7 +298,7 @@ static inline __attribute__((always_inline)) int32_t pro_filter(int32_t x, int32
     x = pro_tpt(x, &st[0], (int32_t)g);
     x = pro_tpt(x, &st[1], (int32_t)g);
     x = pro_tpt(x, &st[2], (int32_t)g);
-    return pro_tpt(x, &st[3], (int32_t)g) >> 7;
+    return pro_tpt(x, &st[3], (int32_t)g) >> (JE_FINE == 2 || JE_FINE == 5 || JE_FINE == 12 ? 0 : 7);
 }
 /* inc up d octaves (Q15, -1 .. 1.99), at most 3/8 of a turn a sample: 2^f by a parabola, exact at whole octaves */
 static inline uint32_t pro_exp(uint32_t inc, int32_t d)
@@ -638,11 +638,22 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
             int32_t x = pro_filter(mix[i], st, &q);
             if (bl) {
                 int32_t d = dc >> 9;
+#if JE_FINE == 2 || JE_FINE == 5 || JE_FINE == 12
+                dc += bl == 2 ? (x >> 7) - d : -d;
+                x = clamp(x - d * 128, -65000 * 128, 65000 * 128);
+#else
                 dc += bl == 2 ? x - d : -d;             /* (just off: it lets go) */
                 x = clamp(x - d, -65000, 65000);
+#endif
             }
-#if JE_FINE == 12                                       /* (measuring only: the reference, 12 more bits) */
-            out[i] += (int32_t)(((int64_t)x * (((amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)) * VOICE_FS) >> 11)) >> 6);
+#if JE_FINE == 2 || JE_FINE == 5                        /* (the filter's 7 bits kept: Q22 by the gain in two halves, no 64 bits) */
+            {
+                int32_t ga = ((amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)) * VOICE_FS) >> 15;
+                int32_t y = (x >> 7) * ga + (((x & 127) * ga) >> 7);
+                out[i] += JE_FINE == 5 ? y >> 10 : (y + (1 << 13)) >> 14;
+            }
+#elif JE_FINE == 12                                       /* (measuring only: the reference, 12 more bits) */
+            out[i] += (int32_t)(((int64_t)x * (((amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)) * VOICE_FS) >> 11)) >> 13);
 #elif JE_FINE == 1                                      /* (one product, rounded, straight to the bus: no more bits) */
             out[i] += (x * (((amp0 + ((ax + ((ax >> 31) & (CTL - 1))) >> CTL_LOG2)) * VOICE_FS) >> 15) + (1 << 13)) >> 14;
 #elif JE_FINE

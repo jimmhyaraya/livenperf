@@ -1254,16 +1254,16 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         e->render(t, v, out, n, &m);
         nr++;
     }
-#if JE_FINE > 1 && JE_FINE != 12                            /* (prototype: the voices' sum has JE_FINE more bits; down to the bus) */
+#if JE_FINE > 2 && JE_FINE != 12                            /* (prototype: the voices' sum has JE_FINE more bits; down to the bus) */
     if (t->engine == ENGI_POLYMOD) {
         static int32_t fe[NTRK];
         int32_t er = fe[(uint32_t)(t - trk) % NTRK];
         for (i = 0; i < n; i++) {
 #if JE_FINE_FB
             int32_t y;
-            er += out[i], y = er >> JE_FINE, er -= y << JE_FINE, out[i] = y;
+            er += out[i], y = er >> 4, er -= y << 4, out[i] = y;
 #else
-            out[i] = (out[i] + (1 << (JE_FINE - 1))) >> JE_FINE;
+            out[i] = (out[i] + 8) >> 4;
 #endif
         }
         fe[(uint32_t)(t - trk) % NTRK] = er;
