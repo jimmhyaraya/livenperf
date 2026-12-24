@@ -13,7 +13,8 @@
  *   7. the list itself: three letters a knob, pages of eight; the words: a name under a knob at most 7 letters
  *   8. LNP_PANEL_SHORT (the FM-1, Jim 2026-12-23): no name under a knob is built; there the value's own short label
  *      (CUT); the sections' names as the list has them. Run both ways (run_tests.sh)
- *   9. a value turned draws its own knob and the large line only */
+ *   9. a value turned draws its own knob and the large line only
+ *  10. .. and every knob whose words changed with it: the pieces drawn are what the whole screen drawn again gives */
 #define LNP_ATUN 1
 #define LNP_VIEW 1
 #define LNP_NO_CALIB 1
@@ -230,6 +231,43 @@ int main(void)
       encs[panel.enc[EN_K1]] += 1; frames(2);
       px = host_blit_px - px;
       CHECK(px >= 240u * 28u + 60u * 62u && px < 240u * 180u / 3u, "a turn's pixels: one knob and the large line (%u)", (unsigned)px); }
+    /* 10 (QA S27-02): drawn in pieces, the screen is what all of it drawn again gives: a knob whose words hang on
+     * another's value (PHYS's STRC is ROOT with MODEL at SYMP, NOISE's DENS by its MODE) is drawn again with it.
+     * Every engine, every row, each value to its least and its most */
+    { uint32_t bad = 0, n = 0;
+      static uint16_t was[240 * 240];
+      for (e = 0; e < NENGINES; e++) {
+          uint32_t r;
+          if (ENG_HIDDEN(e))
+              continue;
+          press(B_HOME); engine(e); press(B_EDIT);
+          count();
+          for (r = 0; r < rows; r++) {
+              for (k = 0; k < 8u; k++) {
+                  uint32_t id = page_id(cur_page(), k & 3u), id2;
+                  int16_t *vp, keep;
+                  const param_desc_t *d = page_desc(cur_page(), k & 3u, &vp);
+                  if (id == 0xFFu || !d || !vp)
+                      continue;
+                  keep = *vp;
+                  *vp = (int16_t)(k < 4u ? d->min : d->max);
+                  frames(2);
+                  memcpy(was, screen, sizeof was);
+                  ui.force = 1; frames(2);
+                  if (memcmp(was + 22 * 240, screen + 22 * 240, 196u * 240u * sizeof was[0])) {
+                      if (bad++ < 6u)
+                          printf("   %s row %u knob %u to its %s: the pieces are not the whole\n", ENGINES[e]->name, r, k & 3u, k < 4u ? "least" : "most");
+                  }
+                  n++;
+                  (void)id2;
+                  *vp = keep;
+                  frames(2);
+              }
+              if (r + 1u < rows)
+                  knob(EN_PRESET, 1);
+          }
+      }
+      CHECK(!bad && n > 300u, "drawn in pieces: the screen all of it drawn again gives (%u of %u turns differ)", bad, n); }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }
