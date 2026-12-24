@@ -939,3 +939,6 @@ app.ld        .text               *(.text.lnp_a) .. (.text.lnp_d) (2.7, the J-10
   First in the list, the functions a block of audio was counted to run on the host (firmware/lnp_hot.txt, made by
   tools/lnp_hot.py): the common ones together, then each engine's own (DevOps, test A: the same code moved 2.9 KB changed
   the load on the SMK-37 Pro).
+- (2.7, plan B, branch claude/v27-ram, not built) the audio's inner loops run from RAM: app.ld .hot_text (after .c1_text,
+  inside the guard's RAM code window: _rt_end = _ht_end), main.c copies it at boot, tools/build.py renames the sections
+  of firmware/lnp_hot.txt's "ram:" line in felucca.o before the link and adds the section to the image.

@@ -212,7 +212,13 @@ SECTIONS
     _rt_load = LOADADDR(.ram_text);
     .c1_text : { _c1_start = .; KEEP(*(.c1_text*)) . = ALIGN(4); _c1_end = .; } > RAMTEXT AT > XIP
     _c1_load = LOADADDR(.c1_text);
-    _rt_end = _c1_end;                  /* the guard's RAM code window covers both (fm1_cpu1.h) */
+    /* LIVEnPERF 2.7: the inner loops of a block of audio, run from RAM: the flash's cache is not asked for them, so
+     * where the rest of the code falls in the flash no longer moves the load. Which: the "ram:" line of
+     * firmware/lnp_hot.txt; tools/build.py renames their sections .text.NAME to .hot_text.NAME before the link. main.c
+     * copies them at boot as it does the two above; they call into the flash and are called from it */
+    .hot_text : { . = ALIGN(4); _ht_start = .; *(.hot_text*) . = ALIGN(4); _ht_end = .; } > RAMTEXT AT > XIP
+    _ht_load = LOADADDR(.hot_text);
+    _rt_end = _ht_end;                  /* the guard's RAM code window covers the three (fm1_cpu1.h) */
     /* the SRAM left below the RAM region: section(".lowram") buffers and the second core's stacks (fm1_cpu1.S
      * .bss.c1stack), outside the guard's RAM code window; zeroed at boot as .pool is (main.c lowram_test) */
     .lowram (NOLOAD) : { . = ALIGN(8); _lr_start = .; *(.bss.c1stack) *(.lowram*) . = ALIGN(4); _lr_end = .; } > RAMTEXT

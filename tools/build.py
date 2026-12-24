@@ -223,6 +223,13 @@ def build_app():
            ("cc", "-c", FW / "hal" / "fm1_isr.S", "-o", OUT / "fm1_isr.o"),
            ("cc", "-c", FW / "hal" / "fm1_cpu1.S", "-o", OUT / "fm1_cpu1.o"),
            ("cc", *flags, "-c", FW / "src" / "felucca.c", "-o", OUT / "felucca.o"))
+    # LIVEnPERF 2.7: the functions of firmware/lnp_hot.txt's "ram:" line go to .hot_text (app.ld: run from RAM). Their
+    # sections are renamed in the object, so no source says where it runs; a name the compiler inlined away is no section
+    # and nothing happens
+    hot_ram = [n for l in (FW / "lnp_hot.txt").read_text().splitlines() if l.startswith("ram:") for n in l[4:].split()]
+    if hot_ram:
+        tc("common/bin/objcopy", *[a for n in hot_ram for a in ("--rename-section", f".text.{n}=.hot_text.{n}")],
+           OUT / "felucca.o")
     elf = OUT / "felucca.elf"
     ld = FW / "app.ld"
     if APP_SLOT != 0x85FBC:          # another board's app slot (SMK-37 Pro): the same script, its XIP length
@@ -233,12 +240,13 @@ def build_app():
         ld.write_text(txt.replace("LENGTH = 0x85FBC", f"LENGTH = {APP_SLOT:#X}".replace("0X", "0x")))
     tc("pi32v2/bin/ld", "-T", ld, OUT / "crt0.o", OUT / "fm1_vec.o", OUT / "fm1_isr.o",
        OUT / "fm1_cpu1.o", OUT / "felucca.o", "-o", elf)
-    for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin"):
+    for sect in ("text.bin", "data.bin", "ramtext.bin", "c1text.bin", "hottext.bin"):
         (OUT / sect).unlink(missing_ok=True)
     *_, syms, dis, rt = tc_all(("common/bin/objcopy", "-O", "binary", "-j", ".text", elf, OUT / "text.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".data", elf, OUT / "data.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".ram_text", elf, OUT / "ramtext.bin"),
                                ("common/bin/objcopy", "-O", "binary", "-j", ".c1_text", elf, OUT / "c1text.bin"),
+                               ("common/bin/objcopy", "-O", "binary", "-j", ".hot_text", elf, OUT / "hottext.bin"),
                                ("common/bin/objdump", "-t", elf),
                                ("common/bin/objdump", "-d", elf),
                                ("common/bin/objdump", "-d", "-j", ".ram_text", elf))
@@ -249,7 +257,8 @@ def build_app():
     img = bytearray((OUT / "text.bin").read_bytes())
     # .ram_text, .c1_text (the second core's loop) and .data follow .text at their load addresses, in
     # that order; main.c copies them by words at boot
-    for sect, lname in (("ramtext.bin", "_rt_load"), ("c1text.bin", "_c1_load"), ("data.bin", "_data_load")):
+    for sect, lname in (("ramtext.bin", "_rt_load"), ("c1text.bin", "_c1_load"), ("hottext.bin", "_ht_load"),
+                        ("data.bin", "_data_load")):
         load = symv(lname)
         if load % 4:
             raise SystemExit(f"{lname} {load:#x} is not word aligned")

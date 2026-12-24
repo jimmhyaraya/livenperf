@@ -21,3 +21,4 @@ REED: reed_of reed_render
 J-C80: c80_saw c80_g c80_coef c80_wave c80_k c80_render c80_block blade_post c80_ring
 J-8: ju8_satq ju8_inc64 ju8_blep ju8_voice ju8_inc ju8_inc_mul ju8_sine ju8_wave ju8_g_of ju8_vcf ju8_amp ju8_env1 ju8_render ju8_osc2 ju8_block
 J-OBX: obx_clip obx_amped obx_run obx_saw obx_g obx_nofenv obx_amp obx_soft obx_level obx_voice obx_render obx_blk obx_k2 obx_block obx_lp4 obx_lp2 obx_post obx_saws
+ram: dco_render dco_post dco_amp

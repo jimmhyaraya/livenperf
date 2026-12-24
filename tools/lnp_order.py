@@ -79,6 +79,8 @@ def hot():                                  # firmware/lnp_hot.txt (tools/lnp_ho
     for l in (ROOT / "firmware/lnp_hot.txt").read_text().splitlines():
         if l and not l.startswith("#"):
             k, names = l.split(":", 1)
+            if k.strip() == "ram":          # (the functions run from RAM: tools/build.py, app.ld .hot_text)
+                continue
             g["hot, " + k.strip()] = collections.OrderedDict((n, 1) for n in names.split())
     return g
 
