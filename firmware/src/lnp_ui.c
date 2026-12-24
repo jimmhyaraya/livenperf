@@ -455,8 +455,6 @@ UI_SMALL static int32_t lnp_panel_val(const page_t *pg, uint32_t slot, char *s, 
     if (!d || !vp)
         return -1;
     v = *vp, r = d->max - d->min;
-    if (TSEL->eng_req == ENGI_POLYMOD && LNP_PRO_PM_OLD(TSEL->p, (uint32_t)(vp - TSEL->p)))   /* (QA S27-10, eng_polymod.c) */
-        v = lnp_pro_pm_old(TSEL->p, (uint32_t)(vp - TSEL->p));
     if (page_id(pg, slot) == P_TRANS && (v == 0 || v == 12 || v == -12)) {
         str_cpy(s, v ? v > 0 ? "4'" : "16'" : "8'", 4);
         return -1;
@@ -1599,8 +1597,6 @@ UI_SMALL static int lnp_on_tracks_knob(uint32_t *slot, int32_t steps)
 /* edit_param: KNOB 4 is ACTION, SAVE runs it (lnp_pages.c); its pages' knobs */
 UI_SMALL static int lnp_on_edit_param(const page_t *pg, uint32_t slot, int32_t steps)
 {
-    if (steps && TSEL->eng_req == ENGI_POLYMOD && lnp_panel_row(pg) >= 0 && LNP_PRO_PM_OLD(TSEL->p, page_id(pg, slot)))
-        pro_sw_new(TSEL->p);                             /* (2.7, QA S27-10: POLY MOD's two knobs, a sound of before) */
     if (lnp_panel_range(pg, slot, steps))                /* (2.7) */
         return 1;
     if (!LNP_SEQ_UI && lnp_act_knob(slot, steps))

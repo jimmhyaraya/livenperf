@@ -197,22 +197,41 @@ static void sw_lo(int16_t *p)
     polymod_swv(p, PRO_SW_BMODE, (int32_t)(m ^ 1u), &o);
     polymod_swv(p, PRO_SW_BMODE, (int32_t)m, &o);
 }
+/* (after 2.7) no part holds a sound of the kind of before: the factory ones are the original's kind as they are, and
+ * one that a song or the web app brings is made it where the part takes it (engines.c) */
+static void loaded(void)
+{
+    uint32_t i, bad = 0;
+    track_t *t = &trk[0];
+    host_tracks_init();
+    for (i = 0; i < ENG_POLYMOD.npresets; i++) {
+        host_preset(t, ENGI_POLYMOD, i);
+        bad += !(t->p[P_X5] & 8) || ((t->p[P_E1] & 3) == 3 && t->p[P_E3]);
+    }
+    CHK(!bad, "every factory sound: the original's kind (%u not)", bad);
+    host_preset(t, ENGI_POLYMOD, 4);
+    t->p[P_X5] = 0, t->p[P_X6] = 0, t->p[P_E4] = 44, t->p[P_E5] = 3, t->p[P_E1] = 3, t->p[P_E3] = 60;
+    fm6_track_loaded(t);
+    CHK(t->p[P_X5] == 10 && t->p[P_X6] == 44 && !t->p[P_E4] && !t->p[P_E3], "one of before into a part: the original's kind (%d %d %d %d)",
+        t->p[P_X5], t->p[P_X6], t->p[P_E4], t->p[P_E3]);
+}
 static void switches(void)
 {
     uint32_t rt, wb, bad = 0, bad2 = 0, bad3 = 0;
     for (rt = 0; rt < 5u; rt++)                         /* (ALL apart: je_pro_sw.h) */
         for (wb = 0; wb < 4u; wb++) {
             const set_t s[] = {{P_E5, (int16_t)rt}, {P_E4, 70}, {P_E3, 60}, {P_E1, (int16_t)wb}, {P_E0, (int16_t)(rt & 3u)}, {P_E2, 7},
-                               {P_LD_FLT, 30}, {P_LWAVE, (int16_t)(1 + rt % 3u)}, END};
-            play(A, s);
-            after = sw_new, play(B, s);
-            bad += !same(A, B);
+                               {P_LD_FLT, 30}, {P_LWAVE, (int16_t)(1 + rt % 3u)}, {P_X5, 0}, END};
+            /* (after 2.7: this build plays no sound of before, PRO_NO_ROUT; that the one made from it has the same
+             * samples: tests/shared_pro_test.c, with the engine whole. Here the made one against itself) */
+            after = sw_new, play(A, s);
+            bad += !trk[0].p[P_X5] || (rt != 2u && wb == 3u && trk[0].p[P_E3]);
             after = sw_same, play(B, s);
             bad2 += !same(A, B);
             after = sw_lo, play(B, s);
             bad3 += !same(A, B);
         }
-    CHK(!bad, "a sound of before made the original's kind: the same samples, every route but ALL and every wave of B (%u of 20 differ)", bad);
+    CHK(!bad, "a sound of before made the original's kind: marked, LO FREQ's B out of the mixer (%u of 20 not)", bad);
     CHK(!bad2, "every group set to what it shows: the same samples (%u of 20 differ)", bad2);
     CHK(!bad3, "LO FREQ on and off again: the same samples (%u of 20 differ)", bad3);
     { const set_t s[] = {{P_E6, 127}, {P_X17, 10}, END}, s0[] = {{P_E6, 0}, {P_X17, 50}, END};
@@ -480,6 +499,7 @@ int main(void)
     yei074();
     noises();
     bounded();
+    loaded();
     printf(fails ? "pro27: %d FAILED\n" : "pro27: passed\n", fails);
     return fails != 0;
 }

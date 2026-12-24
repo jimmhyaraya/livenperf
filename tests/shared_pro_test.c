@@ -9,6 +9,8 @@
  *   a USER sound stored and read: the same values.
  *   -DPRO_TEST_OLD: the engine with JE_OLD_LAW 1 (the J Edition's build), the sounds of before 0.6.4 too.
  *   gcc -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o out tests/shared_pro_test.c -lm */
+#define PRO_TEST_ROUT 1                 /* (after 2.7) LIVEnPERF plays no sound of PRO_ROUT's kind and builds je_pro.c
+                                        * without it (PRO_NO_ROUT); here the file whole, against the J Edition's samples */
 #include "editor_host.c"
 #include <math.h>
 #include "shared_pro_drive.h"
@@ -163,7 +165,7 @@ static void figures(void)
         uint32_t j;
         for (j = 0; j < 2u; j++) {
             t = plain();
-            t->p[P_E4] = j ? (int16_t)k : 0;
+            t->p[P_E4] = j ? (int16_t)k : 0, t->p[P_X5] = 9;   /* (after 2.7: the sound the original's kind, FREQ A lit) */
             trk_note_on(t, 24, 100);
             render(t, 0, 640);
             for (i = 0, was = vo(t)->ph[0]; i < 1000u; i++)
@@ -323,6 +325,31 @@ static const struct { int8_t e[8]; uint8_t env[4]; int8_t f, trim; double db; } 
     {{1, 1, 24, 40, 80, 3, 70, 20}, {0, 70, 40, 50}, 20, 18, 74.5},   /* METAL KEYS */
     {{2, 2, 12, 0, 100, 0, 70, 30}, {2, 80, 110, 36}, 30, 11, 77.9},   /* SWEEP LEAD */
 };
+/* (after 2.7) LIVEnPERF makes every sound of PRO_ROUT's kind the original's as it loads it (pro_sw_new) and plays none
+ * (PRO_NO_ROUT): here, with the engine whole, the two are the same samples, every route but ALL (the original has no
+ * such thing) and every wave of B */
+static void made_new(void)
+{
+    static double x[2][4800];
+    uint32_t rt, wb, k, i, bad = 0;
+    for (rt = 0; rt < 5u; rt++)
+        for (wb = 0; wb < 4u; wb++) {
+            for (k = 0; k < 4u; k++) {                  /* (each twice: the first, after another sound's values) */
+                track_t *t = plain();
+                memset(t->v, 0, sizeof t->v);
+                t->p[P_E0] = (int16_t)(rt & 3u), t->p[P_E1] = (int16_t)wb, t->p[P_E2] = 7, t->p[P_E3] = 60, t->p[P_E4] = 70;
+                t->p[P_E5] = (int16_t)rt, t->p[P_E6] = 70, t->p[P_X5] = 0, t->p[P_X6] = 0;
+                if (k >= 2u)
+                    pro_sw_new(t->p);
+                trk_note_on(t, 57, 100);
+                render(t, x[k / 2u], 4800);
+            }
+            for (i = 0; i < 4800u && x[0][i] == x[1][i]; i++)
+                ;
+            bad += i < 4800u || !trk[0].p[P_X5];
+        }
+    CHK(!bad, "a sound of before made the original's kind: the same samples (%u of 20 differ)", bad);
+}
 static void old_sounds(void)
 {
     uint32_t i, j, n = 0, quiet = 0, bad = 0;
@@ -403,15 +430,26 @@ static void store(void)
             const param_desc_t *d = up_desc(ENGI_POLYMOD, j);
             v[j] = (int16_t)(d->min + (int32_t)rnd((uint32_t)(d->max - d->min + 1)));
         }
+        pro_sw_new(v);                                  /* (after 2.7: read, a sound is never the kind of before) */
         up_pack(&c, ENGI_POLYMOD, "TEST", v, 1);
         up_cvalues(&c, r);
         for (j = 0; j < sizeof KN; j++)
             bad += r[KN[j]] != v[KN[j]];
+        bad += !r[P_X5];
         c.kind &= (uint8_t)~UP_KIND_X;                  /* (as one of before: through from25) */
         up_cvalues(&c, r);
         oldbad += r[P_X8] != v[P_ATK] || r[P_X11] != v[P_REL] || r[P_ED_FLT] != v[P_ED_FLT] / 2;
     }
     CHK(!bad, "300 USER sounds stored and read: %u values changed", (unsigned)bad);
+    {   /* (after 2.7) one stored as the kind of before, B on A's pitch: read, the original's kind, B's amount its own */
+        int16_t v[P_NALL], r[P_NALL];
+        up_crec_t c;
+        up_defs(ENGI_POLYMOD, v);
+        v[P_E4] = 70, v[P_E5] = PRO_R_BA, v[P_X5] = 0, v[P_X6] = 0;
+        up_pack(&c, ENGI_POLYMOD, "TEST", v, 1);
+        up_cvalues(&c, r);
+        CHK(r[P_X5] == 9 && r[P_X6] == 70 && !r[P_E4], "a USER sound of the kind of before, read: the original's (%d %d %d)", r[P_X5], r[P_X6], r[P_E4]);
+    }
     CHK(!oldbad, ".. and the same records without 2.6's mark: made this engine's (%u not)", (unsigned)oldbad);
 }
 static void factory(void)
@@ -438,6 +476,7 @@ int main(void)
     factory();
     ranges();
     clicks();
+    made_new();
     old_sounds();
     chord();
     store();

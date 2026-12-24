@@ -369,7 +369,11 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     uint32_t wbw = (1u << 31) + ((uint32_t)clamp(PRO_PWBV(p) * 256, -PRO_WLIM(p), PRO_WLIM(p)) << 17), pa0, w0;
     int32_t acut = PRO_ACUT(p), nl = clamp(p[PRO_NOISE], 0, 127) * 258, mixb0, dmix0, m0 = 0, bs[CTL];
     uint32_t rk = 22222u + (uint32_t)((t - trk) % NTRK) * 0x9E3779B9u, rng = pro_rngs[(t - trk) % NTRK] ^ rk;
+#ifdef PRO_NO_ROUT                                      /* a host with no sound of PRO_ROUT's kind left (each made the */
+    uint32_t pmn = 8u, pmd = (uint32_t)p[PRO_PMDST] & 7u;   /* original's as it is loaded, je_pro_sw.h pro_sw_new) */
+#else
     uint32_t pmn = (uint32_t)p[PRO_PMDST], pmd = pmn & 7u;   /* (pmn: POLY MOD as the original's, with no destination too) */
+#endif
     uint32_t kbd = (uint32_t)p[PRO_FRQA] & 64u, lmx = low && pmn && PRO_LOWAVE(p);   /* (B's KEYBOARD the other way; LO FREQ's B in the mixer) */
     int32_t la = more & 96u && !(more & 32u) ? PRO_LFO16 : 0, lb = more & 96u && !(more & 64u) ? PRO_LFO16 : 0;
     int32_t ab = pmn ? clamp(p[PRO_PMB], 0, 127) : amt, ab0 = pmn ? ab : am0;

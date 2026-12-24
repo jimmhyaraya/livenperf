@@ -86,6 +86,7 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #include "eng_ladder.c"         /* LADDER: LIVEnPERF 1.1, the first classic engine */
 #include "eng_bbd.c"            /* LIVEnPERF 1.1: STRINGS' ensemble; the parts' side channels */
 #include "eng_polymod.c"
+#define fm6_track_loaded(t) (lnp_pro_loaded(t), fm6_track_loaded(t))   /* (after 2.7: a sound into a part, J-PRO's too) */
 #include "eng_dco.c"
 #include "eng_acid.c"
 #include "eng_strings.c"

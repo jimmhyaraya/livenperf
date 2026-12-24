@@ -26,6 +26,9 @@
  * B (PRO_WMORE bits 5, 6: taken out of the pitch and given here, 1/16 semitones). CUTOFF past the value's 127: PRO_CUTP,
  * 0 .. 40 steps more */
 #define PRO_MORE 1
+#ifndef PRO_TEST_ROUT                  /* (tests/shared_pro_test.c: the engine whole, as the J Edition builds it) */
+#define PRO_NO_ROUT 1
+#endif
 static int32_t lnp_pro_lfo16[NTRK];                    /* (a part each: two J-PRO parts render at once, one a core) */
 #define PRO_TI ((uint32_t)(t - trk) % NTRK)
 #define PRO_LFO16 lnp_pro_lfo16[PRO_TI]
@@ -124,47 +127,49 @@ static const char *const N_PM_RT[] = {"E>A", "B>A", "E>PW", "B>PW", "B>FL", "ALL
 static const char *const N_PM_TK[] = {"OFF", "1/2", "1/1"};
 
 static const preset_t POLYMOD_PRESETS[] = {
-    /* name, {WAVA, WAVB, TUNB, MIXB, PMOD, ROUT, CUT, RES}, {A D S R}, fenv, mono. (2.6) The J Edition's, by its table;
+    /* name, {WAVA, WAVB, TUNB, MIXB, PMOD, ROUT, CUT, RES}, {A D S R}, fenv, mono. (2.6) The J Edition's, by its table
+     * (after 2.7: each the original's kind, as je_pro_sw.h pro_sw_new makes it: POLY MOD's two amounts, PMOD the
+     * envelope's and PMX's the oscillator B's, and its destinations; ROUT, what it had, read by nothing);
      * 0 .. 11 are the numbers 2.5's banks name: each has the sound nearest to what it had. GLIDE: its ms an octave (39
      * 49 56) on this scale */
     {"SYNC SWEEP", {2, 0, 7, 0, 70, 0, 100, 24}, {0, 96, 94, 36}, 10, 1, FX(0, 10, 0, 0), XP(P_GLIDE + 1, 50)},
     {"POLY BRASS", {0, 0, 7, 70, 0, 0, 52, 20}, {18, 86, 103, 46}, 22, 0, FX(0, 20, 0, 0)},
-    {"BELL MOD", {1, 1, 19, 60, 44, 3, 80, 16}, {0, 78, 64, 68}, 6, 0, FX(0, 20, 0, 0)},
-    {"CHOIR PAD", {0, 3, 20, 0, 15, 4, 58, 34}, {56, 94, 112, 87}, 10, 0, FX(0, 40, 0, 0)},
+    {"BELL MOD", {1, 1, 19, 60, 0, 3, 80, 16}, {0, 78, 64, 68}, 6, 0, FX(0, 20, 0, 0)},
+    {"CHOIR PAD", {0, 3, 20, 0, 0, 4, 58, 34}, {56, 94, 112, 87}, 10, 0, FX(0, 40, 0, 0)},
     {"INIT", {0, 0, 7, 60, 0, 0, 70, 16}, {0, 64, 127, 20}, 0, 0, FX(0, 0, 0, 0)},
     {"POLY PAD", {0, 0, 12, 50, 0, 0, 56, 8}, {66, 94, 116, 87}, 10, 0, FX(0, 40, 0, 0)},
-    {"PWM STRING", {1, 3, 0, 0, 26, 3, 64, 8}, {47, 94, 121, 77}, 5, 0, FX(0, 30, 0, 0)},
-    {"BELL HAZE", {0, 1, 19, 40, 24, 4, 66, 16}, {37, 94, 103, 96}, 5, 0, FX(0, 30, 0, 0)},
+    {"PWM STRING", {1, 3, 0, 0, 0, 3, 64, 8}, {47, 94, 121, 77}, 5, 0, FX(0, 30, 0, 0)},
+    {"BELL HAZE", {0, 1, 19, 40, 0, 4, 66, 16}, {37, 94, 103, 96}, 5, 0, FX(0, 30, 0, 0)},
     {"SYNC BRASS", {2, 0, 5, 0, 36, 0, 60, 16}, {10, 86, 103, 46}, 18, 0, FX(0, 20, 0, 0)},
-    {"GROWL BASS", {2, 0, 7, 40, 76, 1, 78, 32}, {0, 76, 94, 24}, 25, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
+    {"GROWL BASS", {2, 0, 7, 40, 0, 1, 78, 32}, {0, 76, 94, 24}, 25, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},
     {"SNAP KEYS", {1, 0, 12, 40, 0, 0, 80, 24}, {0, 94, 0, 24}, 25, 0, FX(0, 0, 0, 0)},
     {"SWEEP LEAD", {2, 2, 12, 0, 84, 0, 70, 24}, {2, 86, 112, 40}, 15, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 56)},
     {"SCREAM", {2, 0, 0, 0, 110, 0, 84, 36}, {0, 86, 103, 36}, 15, 1, FX(0, 0, 0, 0), XP(P_GLIDE + 1, 54)},
-    {"SHARD BELL", {1, 1, 24, 30, 110, 1, 95, 8}, {0, 86, 0, 90}, 0, 0, FX(0, 20, 0, 0)},
+    {"SHARD BELL", {1, 1, 24, 30, 0, 1, 95, 8}, {0, 86, 0, 90}, 0, 0, FX(0, 20, 0, 0)},
     {"80S SYNC", {2, 2, 0, 40, 64, 0, 80, 16}, {2, 78, 94, 36}, 10, 1, FX(0, 10, 0, 0), XP(P_GLIDE + 1, 50)},
-    {"WAH CHORD", {0, 3, 30, 0, 30, 4, 60, 40}, {0, 64, 127, 36}, 0, 0, FX(0, 20, 0, 0)},
+    {"WAH CHORD", {0, 3, 30, 0, 0, 4, 60, 40}, {0, 64, 127, 36}, 0, 0, FX(0, 20, 0, 0)},
     {"QUACK BASS", {0, 0, 12, 80, 0, 0, 30, 50}, {0, 70, 77, 24}, 30, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},   /* (MIXB 60 there: its level) */
 };
-#define PMX(pw, trk, a, d, s, r) {pw, trk, 0, 0, 0, 0, 0, 0, a, d, s, r}
+#define PMX(pw, trk, dst, pmb, a, d, s, r) {pw, trk, 0, 0, 0, dst, pmb, 0, a, d, s, r}
 enum { POLYMOD_NX = 12 };                 /* how many P_X a preset's row has (2.7: 24 in all, the rest at their defaults) */
-static const int8_t POLYMOD_X[][POLYMOD_NX] = {               /* PW TRK, ENV FLT's ATK DEC SUS REL */
-    PMX(0, 2, 0, 102, 30, 60),       /* SYNC SWEEP */
-    PMX(0, 1, 50, 92, 86, 50),       /* POLY BRASS */
-    PMX(0, 2, 0, 86, 40, 74),        /* BELL MOD */
-    PMX(0, 1, 70, 98, 96, 86),       /* CHOIR PAD */
-    PMX(0, 1, 0, 84, 64, 50),        /* INIT */
-    PMX(0, 1, 80, 102, 100, 88),     /* POLY PAD */
-    PMX(0, 1, 60, 96, 100, 78),      /* PWM STRING */
-    PMX(0, 2, 50, 100, 80, 96),      /* BELL HAZE */
-    PMX(0, 1, 46, 94, 72, 50),       /* SYNC BRASS */
-    PMX(0, 1, 0, 86, 70, 40),        /* GROWL BASS */
-    PMX(40, 2, 0, 90, 0, 30),        /* SNAP KEYS */
-    PMX(0, 1, 76, 112, 40, 60),      /* SWEEP LEAD */
-    PMX(0, 1, 0, 110, 50, 50),       /* SCREAM */
-    PMX(0, 2, 0, 90, 0, 90),         /* SHARD BELL */
-    PMX(0, 1, 0, 98, 0, 50),         /* 80S SYNC */
-    PMX(0, 1, 0, 84, 64, 50),        /* WAH CHORD */
-    PMX(0, 1, 56, 84, 60, 30),       /* QUACK BASS */
+static const int8_t POLYMOD_X[][POLYMOD_NX] = {               /* PW TRK, POLY MOD's destinations (8: the kind) and B's amount, ENV FLT's ATK DEC SUS REL */
+    PMX(0, 2, 9, 0, 0, 102, 30, 60), /* SYNC SWEEP */
+    PMX(0, 1, 8, 0, 50, 92, 86, 50), /* POLY BRASS */
+    PMX(0, 2, 10, 44, 0, 86, 40, 74), /* BELL MOD */
+    PMX(0, 1, 12, 15, 70, 98, 96, 86), /* CHOIR PAD */
+    PMX(0, 1, 8, 0, 0, 84, 64, 50), /* INIT */
+    PMX(0, 1, 8, 0, 80, 102, 100, 88), /* POLY PAD */
+    PMX(0, 1, 10, 26, 60, 96, 100, 78), /* PWM STRING */
+    PMX(0, 2, 12, 24, 50, 100, 80, 96), /* BELL HAZE */
+    PMX(0, 1, 9, 0, 46, 94, 72, 50), /* SYNC BRASS */
+    PMX(0, 1, 9, 76, 0, 86, 70, 40), /* GROWL BASS */
+    PMX(40, 2, 8, 0, 0, 90, 0, 30), /* SNAP KEYS */
+    PMX(0, 1, 9, 0, 76, 112, 40, 60), /* SWEEP LEAD */
+    PMX(0, 1, 9, 0, 0, 110, 50, 50), /* SCREAM */
+    PMX(0, 2, 9, 110, 0, 90, 0, 90), /* SHARD BELL */
+    PMX(0, 1, 9, 0, 0, 98, 0, 50), /* 80S SYNC */
+    PMX(0, 1, 12, 30, 0, 84, 64, 50), /* WAH CHORD */
+    PMX(0, 1, 8, 0, 56, 84, 60, 30), /* QUACK BASS */
 };
 #undef PMX
 _Static_assert(NELEM(POLYMOD_X) == NELEM(POLYMOD_PRESETS), "a row of P_X a preset");
@@ -265,16 +270,15 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
 #endif
 #include "../../shared/engines/je_pro_sw.h"
 #undef JE_NO_WHEEL
-/* (2.7, QA S27-10) a sound of before has one POLY MOD amount, the envelope's or B's by its route, and reads no P_X6: the
- * panel's two knobs show that amount where the original's kind will have it (the envelope's, id P_E4; B's: P_X6), and
- * the first turn of either makes the sound that kind (lnp_ui.c), so OSC B turned is heard and a switch set after it
- * does not take the turn back */
-static int32_t lnp_pro_pm_old(const int16_t *p, uint32_t id)
+/* (after 2.7) no sound of PRO_ROUT's kind is played: one amount and a route, 2.6's and every factory sound's. Each is
+ * made the original's kind as it comes into a part (a preset, a USER sound, a song, the web app: wherever J-DX7's patch
+ * is fetched, engines.c), the same sound but the route ALL, and je_pro.c has none of that kind's code (PRO_NO_ROUT) */
+static void lnp_pro_loaded(const track_t *t)
 {
-    int32_t rt = p[PRO_ROUT];
-    return (id == P_E4 ? rt == PRO_R_BA || rt == PRO_R_BPW || rt == PRO_R_BFL : rt == PRO_R_EA || rt == PRO_R_EPW) ? 0 : p[PRO_PMOD];
+    uint32_t tr = (uint32_t)(t - trk);
+    if (tr < NTRK && t->eng_req == ENGI_POLYMOD)
+        pro_sw_new(trk[tr].p);
 }
-#define LNP_PRO_PM_OLD(p, id) (!(p)[PRO_PMDST] && ((id) == P_E4 || (id) == P_X6))
 enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK, PRO_PWAK, PRO_PWBK, PRO_MIXA, PRO_FATKD };
 _Static_assert(PRO_FATKD < P_SW0 + P_SWN, "the groups' ids");
 #if LNP_PANEL_SHORT

@@ -324,6 +324,8 @@ UI_SMALL static void up_xvals(uint32_t e, const up_crec_t *c, const int16_t *x, 
     }
     if (e == ENGI_FM6)                               /* (its bank voice may be another since it was stored) */
         fm6_relink(v);
+    if (e == ENGI_POLYMOD)                           /* (LIVEnPERF after 2.7: a J-PRO of before, the original's kind) */
+        pro_sw_new(v);
 }
 UI_SMALL static uint32_t up_weng(const up_rec_t *r)   /* (2.6) up_eng, of a wide record */
 {
