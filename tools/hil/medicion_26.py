@@ -149,6 +149,43 @@ class Medidor:
                 c, sum(f["pico"] for f in v) / len(v), sum(f["shed"] for f in v), sum(f["late"] for f in v))
                 for c, v in m.items()))
 
+    def ataque(self, veces):
+        """el pico de los primeros 100 ms del acorde contra el del resto, sin y con el banco: dice si lo caro es empezar
+        las notas o sostenerlas"""
+        casos = [("INIT", 14, 5), ("HARD STAB", 14, 4), ("SHARD BELL", 13, 6), ("HARPSI", 27, 6)]
+        for tocando in (False, True):
+            self.play(tocando)
+            for i in range(veces):
+                for son, e, n in casos:
+                    x = self.busca(son, e)
+                    if not x:
+                        continue
+                    self.q.carga(*x)
+                    self.t.wait(1500)                     # (la cola del sonido anterior y el banco: su propio pico)
+                    self.t.stats(clear=True)
+                    self.t.wait(1000)
+                    antes = self.t.stats(clear=True)
+                    self.notas(OCHO[:n], 100)
+                    self.t.wait(100)
+                    a = self.t.stats(clear=True)
+                    self.t.wait(1000)
+                    b = self.t.stats()
+                    self.notas(OCHO[:n], 0)
+                    f = {"grupo": "ataque", "sonido": son, "notas": n, "bateria": int(tocando), "vez": i + 1}
+                    for k, s in (("antes", antes), ("ataque", a), ("resto", b)):
+                        f["pico_" + k] = round(100 * s.get("audio_max_us", 0) / BLOQUE_US, 1)
+                        f["shed_" + k] = s.get("shed", 0)
+                    self.filas.append(f)
+                    print("  ".join("%s %s" % z for z in f.items()), flush=True)
+        self.play(False)
+        for son, e, n in casos:
+            for d in (0, 1):
+                v = [f for f in self.filas if f["sonido"] == son and f["bateria"] == d]
+                if v:
+                    print("%-10s %d notas, bateria %d: " % (son, n, d) + "  ".join("%s %.1f (max %.1f) shed %d" % (
+                        k, sum(f["pico_" + k] for f in v) / len(v), max(f["pico_" + k] for f in v),
+                        sum(f["shed_" + k] for f in v)) for k in ("antes", "ataque", "resto")))
+
     def otros(self, veces, nums):
         """todos los sonidos de fabrica de esos motores con el banco tocando, en 6 y 4 notas: para comparar por nombre"""
         self.play(True)
@@ -270,6 +307,7 @@ def main():
     a.add_argument("--referencia", action="store_true", help="solo con bateria y sin PUNCH: los pesados de antes y los del J-106")
     a.add_argument("--tono", action="store_true", help="solo TONE y el FILTER de GLO, unos 7 minutos con --veces 2")
     a.add_argument("--pantallas", action="store_true", help="la carga con STAGE y con EDIT a la vista, unos 5 minutos con --veces 2")
+    a.add_argument("--ataque", action="store_true", help="el pico del ataque contra el del sostenido, unos 3 minutos con --veces 6")
     a.add_argument("--motores", metavar="13,27", help="todos los sonidos de esos motores, con bateria, en 6 y 4 notas")
     a.add_argument("--salida", default="medicion-26")
     o = a.parse_args()
@@ -282,7 +320,7 @@ def main():
     print("%s, reposo %.1f %%" % (i["text"], s["cpu_pct"]))
     m = Medidor(t, o.canal, o.salida)
     try:
-        m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
+        m.ataque(o.veces) if o.ataque else m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
     finally:
         m.cierra()
 
