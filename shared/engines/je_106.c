@@ -269,7 +269,12 @@ static void juno_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const 
     int32_t cb = (int32_t)v->ph[2], cs;
     /* the FREQ slider glides (JUNO_CGL q8 a block, ~0.35 step a ms): the knob's steps become a sweep (ph[2]: where
      * this voice's slider is, note_on puts it at the slider) */
-    cb += clamp((clamp(p[JUNO_CUTF], 0, 127) << 8) - cb, -JUNO_CGL, JUNO_CGL);
+    {                                                 /* (JJ: a click of the knob was a 3 ms step: a ramp of ~37 ms, and a jump
+                                                       * a 32nd of what is left a block, no slower than JUNO_CGL had it) */
+        int32_t d = (clamp(p[JUNO_CUTF], 0, 127) << 8) - cb, r = (d < 0 ? -d : d) >> 5;
+        r = r < 5 ? 5 : r;
+        cb += clamp(d, -r, r);
+    }
     v->ph[2] = (uint32_t)cb;
     cs = clamp(cb + m->cutoff + ((p[JUNO_KYBD] * (je_key16(t, v) - p[P_TRANS] * 16 - 60 * 16) * 3) >> 5), 0, (127 << 8) - 1);
     int32_t c0 = JUNO_CUT_AT(p, cs >> 8), c1 = JUNO_CUT_AT(p, (cs >> 8) + 1);

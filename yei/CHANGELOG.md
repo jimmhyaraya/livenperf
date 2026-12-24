@@ -1,6 +1,8 @@
 # Changelog
 
 ## Next 
+- J-C80's HPF, J-106's FREQ and J-OBX's CUTOFF: a turn of the knob is a smooth ramp, as J-PRO's CUTOFF since 0.7.3 (each click was heard as a step).
+
 - J-PRO, the original's programs: CUTOFF goes on under its old bottom to the original's 0.0, a step at a time (with KEYBOARD it stopped at 1.9 and jumped to 0.0).
 - SEQ PLAY and SEQ REC blink, about once a second, while something plays or records (0.7.3 said they breathe: those LEDs are on / off).
 
