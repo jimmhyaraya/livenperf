@@ -965,6 +965,10 @@ static void mix_part_run(track_t *t, uint32_t n, mixacc_t *mx, int32_t *b)
             memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);
             *tl = t->tail ? t->tail : 1u;
         }
+        if (t->p[P_TFLT] < 0 && !hold)                  /* (2.7, SV26-08: to the left, the DRIVE and the organ's rotary: not */
+            memset(tflt[(uint32_t)(t - trk) % NTRK].z, 0, sizeof tflt[0].z);   /* run here, they kept this instant's */
+        t->dist_hp = t->dist_lp1 = t->dist_lp2 = 0;     /* state: a thump under the first note after MUTE. Only */
+        lnp_side_rest(t);                               /* here: a part not muted, the same samples) */
         snd_rest[(uint32_t)(t - trk) % NPART] = 1;
         *quiet = hold ? 2u : *quiet;
         return;
