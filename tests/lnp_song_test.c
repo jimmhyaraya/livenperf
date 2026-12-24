@@ -3428,14 +3428,14 @@ int main(void)
         lnp_stage = 0;
         song.sel = 0;
         host_preset(&trk[0], 0, 0);                      /* (ANALOG, engine 0) */
-        open_family(FAM_EDIT);
+        open_family(FAM_FX);                             /* (after 2.7: EDIT's pages are all drawn as the panel, VOICE too;
+                                                         * the knob view is the other families', FX's DLY here) */
         frames(2);
-        while (lnp_panel_row(cur_page()) >= 0 || page_id(cur_page(), 3) == 0xFFu) {   /* (2.7: EDIT's first pages are the
-                                                         * panel's rows; the first page after with four knobs: VOICE) */
-            open_family(FAM_EDIT);
+        while (page_id(cur_page(), 0) != G_DTIME) {      /* (DLY: four knobs, nothing drawn in its middle) */
+            open_family(FAM_FX);
             frames(2);
         }
-        CHECK(big_page(cur_page()) && lnp_fk == 0xFFu && !lnp_focus_draw(), "knob view: an EDIT page, the 2 x 2 first");
+        CHECK(big_page(cur_page()) && lnp_fk == 0xFFu && !lnp_focus_draw(), "knob view: an FX page, the 2 x 2 first");
         memcpy(g4, screen + 240 * Y_GRAPH, sizeof g4);
         encs[panel.enc[EN_K3]] += 1;
         frames(2);

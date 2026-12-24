@@ -280,7 +280,7 @@ static int32_t names_turn(const param_desc_t *d, int32_t v, int32_t steps)
     return d->min + (k * range + n - 1) / n;
 }
 
-/* -100 .. 100 as 0.0 .. 10 */
+/* (LIVEnPERF, after 2.7) -100 .. 100 as 0.0 .. 10 */
 UI_SMALL static void fmt_ten(char *s, int32_t t)
 {
     uint32_t a = (uint32_t)(t < 0 ? -t : t);
@@ -298,7 +298,7 @@ UI_SMALL static void param_format(const param_desc_t *d, int32_t v, char *val, c
     *unit = "";
     switch (d->fmt) {
     case F_PCT:                                       /* of the range: 0 .. 100 % */
-        if (!(d >= GP && d < GP + G_COUNT)) {        /* a sound's value: 0.0 .. 10, as on the panels (Jim, 24-Dec) */
+        if (!(d >= GP && d < GP + G_COUNT)) {        /* (LIVEnPERF, after 2.7) a sound's value: 0.0 .. 10, as on the panels (Jim, 24-Dec) */
             fmt_ten(val, d->max > 0 ? (v * 100 + d->max / 2) / d->max : v);
             break;
         }
@@ -326,7 +326,7 @@ UI_SMALL static void param_format(const param_desc_t *d, int32_t v, char *val, c
     case F_BIPCT:
         if (!d->min)                                  /* (2.6) 0..127, the middle 0 %: J-DX7's DEC SUS REL */
             v -= 64;
-        if (!(d >= GP && d < GP + G_COUNT)) {        /* -10 .. +10: both ends reached (63 is +10, not +9.8) */
+        if (!(d >= GP && d < GP + G_COUNT)) {        /* (LIVEnPERF, after 2.7) -10 .. +10: both ends reached (63 is +10, not +9.8) */
             if (v > 0)
                 *val++ = '+';
             fmt_ten(val, v < 0 ? v * 100 / 64 : v * 100 / 63);
