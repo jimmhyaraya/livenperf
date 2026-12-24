@@ -262,6 +262,9 @@ UI_SMALL static void graph_lfo(const track_t *t, uint16_t c)
     uint32_t ph = (uint32_t)t->p[P_LPHASE] << 25;
     for (x = 0; x < 240; x++) {                      /* (lfo_wave only reads the track) */
         int32_t y = m - lfo_wave((track_t *)t, ph + (uint32_t)x * (0xFFFFFFFFu / 120u)) * h / 32768;
+        if (t->engine == ENGI_POLYMOD && (t->p[P_X14] & 0x70) == 0x30)   /* LIVEnPERF 2.8 (QA S28-04): J-PRO's lit waves go up from
+                                                                          * the note, to twice the height: drawn at half */
+            y = m - (m - y) / 2;
         if (t->p[P_LWAVE] == 4)
             y = m - ((int32_t)((x / 20 * 2654435761u) >> 16) - 32768) * h / 32768;
         if (x)

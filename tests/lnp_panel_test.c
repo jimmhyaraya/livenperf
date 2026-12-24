@@ -711,6 +711,26 @@ int main(void)
         }
         TSEL->p[P_ITYPE] = 0;
     }
+    /* (2.8, QA S28-04) J-PRO, the LFO's page with SQUARE lit: the wave goes up from the note, to twice a wave's height;
+     * its top is on the screen (it was above the drawing: only the upright lines were seen) */
+    {
+        uint32_t x, y, run, top = 0;
+        for (k = 0; k < 6u && !lnp_stage; k++)
+            press(B_HOME);
+        engine(ENGI_POLYMOD);
+        TSEL->p[P_X14] = (int16_t)((TSEL->p[P_X14] & ~0x7F) | 0x30 | 4);
+        for (k = 0; k < 12u && !(cur_page()->fam == FAM_LFO && cur_page()->id[0] == P_LSYNC); k++)
+            press(B_LFO);
+        CHECK(cur_page()->id[0] == P_LSYNC, "J-PRO's second LFO page reached (%s)", cur_page()->title);
+        ui.force = 1, frames(6);
+        for (y = 24; y < 70u; y++)
+            for (x = 1, run = 0; x < 240u; x++) {
+                run = screen[y * 240u + x] && screen[y * 240u + x] == screen[y * 240u + x - 1u] ? run + 1u : 0;
+                if (run == 40u)
+                    top++;
+            }
+        CHECK(top >= 1u, "the square's top is drawn (%u long lines above the centre)", (unsigned)top);
+    }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }

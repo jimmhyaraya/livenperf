@@ -943,3 +943,4 @@ same function, apply it by hand, add a test that fails without it, and add a lin
   Stages 2 and 3 (ENV, LFO, FX, SEL, ARP as panels): params.c PAGES, ENV FLT before ENV (the two rows of one page);
   ui_draw.c lnp_gk (the ADSR, the LFO and the keys drawn lower under a row of knobs).
   Stage 4 (the drums' KIT and DRUM pages): ui_draw.c lnp_dk, draw_column hands a column to lnp_ui.c lnp_dk_col.
+  ui_draw.c graph_lfo: J-PRO's lit waves (0 to twice the height) drawn at half (2.8, QA S28-04).
