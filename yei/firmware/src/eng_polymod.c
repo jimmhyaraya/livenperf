@@ -51,23 +51,34 @@
 /* (0.7.2) the same programs: B on the filter 1.8 octaves each way at its most, not 3.5 (measured on the rev. 2: Sawtooth
  * Arpeggiator's slow saw takes the filter from a note's 8th harmonic to its first and the note never goes silent;
  * Random Arpeggiator's pulse jumps it 1.9 octaves) */
-/* (0.7.3) .. in LO FREQ, and there less than in proportion at a low amount (Flutes, POLY-MOD OSC B at 2: the rev. 2's
- * level sways 1.5 to 2 dB at 3.6 Hz; in proportion ours swayed 7.4): a third at 2, the whole at 10. With B at audio rate
- * it is the other way, 5.7 octaves: Filter Modulation and Echo-Repeat against the rev. 2, in third octaves, are 19 and
- * 14 dB (rms) off with 1.8 octaves, 14 and 5 with 3.5, 3 and 4 with 5.7 (their highs come from it) */
-#define PRO_BFILT(p) (!PRO_WFULL(p) ? 99 : ((p)[P_E1] & 3) == 3 ? 50 * ((p)[PRO_PMB] + 13) / 140 : 160)
+/* (0.7.3) .. With B at audio rate it is the other way, 5.7 octaves: Filter Modulation and Echo-Repeat against the rev. 2,
+ * in third octaves, are 19 and 14 dB (rms) off with 1.8 octaves, 14 and 5 with 3.5, 3 and 4 with 5.7 (their highs come
+ * from it). (0.7.5) In LO FREQ a low amount does less than in proportion: Flutes, POLY-MOD OSC B at 2.1 and B at 25 Hz,
+ * leaves nothing beside a held E6 on the rev. 2 (sidebands under -70 dB; ours left -24 dB, a flutter; now -41). This factor
+ * the square of the amount, over je_pro.c's own in proportion: the whole at 10, a twentieth at 2.1; between them not
+ * measured, an estimate. (0.7.3's "a third at 2" came
+ * from a 3.6 Hz sway that is not B's: B runs 25 Hz there) */
+#define PRO_BFILT(p) (!PRO_WFULL(p) ? 99 : ((p)[P_E1] & 3) == 3 ? 50 * (p)[PRO_PMB] * (p)[PRO_PMB] / 16129 : 160)
 /* (.. and B on A's pulse width 0.4 of what it was: at its most the original's pulse gets narrow and never closes: the
  * same note, 4 to 6 dB down at the end of the saw and no silence; ours was silent over half of it) */
 #define PRO_BPW(p) (PRO_WFULL(p) ? 57 : 142)
-/* (.. and LO FREQ's rate as the original's knob has it, a pitch like any other: 0.53 Hz at 0 and twice that every two marks
- * of B's FREQUENCY knob (measured on the rev. 2: Sawtooth Arpeggiator, FREQUENCY 0, a saw every 1.9 s; Random
- * Arpeggiator, 4, about 2 Hz; ours ran 0.25 Hz at 0 and 36 Hz at 4, a square law) */
+/* (.. and LO FREQ's rate as the original's knob has it. (0.7.5) Measured on the rev. 2, on the sidebands B leaves around
+ * a held note: FREQUENCY 0, 0.53 Hz (Sawtooth Arpeggiator: a saw every 1.9 s); 3, 7.75 Hz (Pulse Width Mod); 4, 12.5 Hz
+ * (Random Arpeggiator); 5.5, 25.25 Hz (Sweeping Harmonics): 8.2 semitones a mark from 3 up, and so past 5.5 (not
+ * measured there, nor between 0 and 3: a straight line in semitones). 0.7.2 to 0.7.4 had 0.53 Hz doubling every two
+ * marks, from a wrong reading of the Random Arpeggiator (its pattern's 0.4 s for B's period): 2.1 Hz at 4 */
 static inline uint32_t yei_pro_lo(int32_t t)
 {
-    static const uint16_t st[12] = { 32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386, 61858 };
-    t = t < 0 ? 0 : t > 43 ? 43 : t;                    /* (LO FREQ's value: 3.6 a mark of the knob; the knob: 6 semitones) */
-    t = (t * 5 + 1) / 3;
-    return (uint32_t)(((uint64_t)51617u * st[t % 12]) >> 15) << (t / 12);
+    static const uint16_t st[13] = { 32768, 34716, 36781, 38968, 41285, 43740, 46341, 49097, 52016, 55109, 58386, 61858, 65535 };
+    static const int16_t K[5][2] = { {0, 0}, {110, 745}, {140, 878}, {200, 1072}, {430, 1908} };   /* (the value x 10, as the sheets store 3, 4 and 5.5: 3.6 a mark; 1/16 semitones over 0.526 Hz) */
+    int32_t n, i = 1;
+    uint32_t m;
+    t = (t < 0 ? 0 : t > 43 ? 43 : t) * 10;
+    while (i < 4 && t > K[i][0])
+        i++;
+    n = K[i - 1][1] + (K[i][1] - K[i - 1][1]) * (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]);
+    m = st[n % 192 / 16] + ((uint32_t)(st[n % 192 / 16 + 1] - st[n % 192 / 16]) * (uint32_t)(n % 16)) / 16u;
+    return (uint32_t)(((uint64_t)51227u * m) >> 15) << (n / 192);
 }
 #define PRO_LORATE(p, t) (PRO_WFULL(p) ? yei_pro_lo(t) : (uint32_t)((t) * (t) / 4 + 1) * 24348u)
 /* (0.7.5, QA Y74-4) WHEEL-MOD's FREQ B with B in LO FREQ: the LFO moves B's rate as it moves its pitch (the original's
