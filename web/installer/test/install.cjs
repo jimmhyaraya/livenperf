@@ -47,6 +47,11 @@ function serve(dir) {
 // the fake Web MIDI with simulated units (each: identity, port name, the package file it expects, what it reports
 // after the write, unplug after n replies); window.__units for the checks
 function fakeMidi(cfg) {
+  const setTimeout = window.setTimeout.bind(window);       // (the unit's own time: not the page's)
+  if (cfg.hidden) {                                        // a tab not in view: the page's timers at most once a second
+    window.setTimeout = (f, ms = 0, ...a) => setTimeout(f, Math.max(1000, Math.ceil(ms / 1000) * 1000), ...a);
+    window.__waits = [];
+  }
   const HS = [0xF0, 0x00, 0x32, 0x45, 0x00, 0x00, 0x00, 0x40, 0x7F, 0xF7], UP = [0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7];
   const eq = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   const pack7 = (d) => { const o = []; let a = 0, n = 0; for (const b of d) { a |= b << n; n += 8; while (n >= 7) { o.push(a & 127); a >>>= 7; n -= 7; } } if (n) o.push(a & 127); return o; };
@@ -111,6 +116,7 @@ function fakeMidi(cfg) {
         const fin = addr >= 0xE0000000;
         const want = fin ? [...new TextEncoder().encode("success"), 0] : Array.from(this.image.subarray(addr, addr + len));
         if (!eq(u.slice(14, 14 + want.length), want)) this.bad++;
+        if (window.__waits) window.__waits.push(performance.now() - this.asked);
         this.waiting = null; this.served++;
         if (this.served >= (this.unplugAfter || Infinity)) { this.input.state = this.output.state = "disconnected"; this.unplugAfter = 0; return; }
         if (addr === 0xE0000000) setTimeout(() => this.boot(this.loaderId, this.loaderName || "USB MIDI Device"), 300);
@@ -120,7 +126,7 @@ function fakeMidi(cfg) {
     }
     next() {
       const r = this.queue.shift(); if (!r) return;
-      this.waiting = r;
+      this.waiting = r; this.asked = performance.now();
       const [a, l] = r;
       const u = [0, 0x59, 0x30, 0, 0, 0, 0, a & 255, (a >>> 8) & 255, (a >>> 16) & 255, (a >>> 24) & 255, l & 255, l >> 8, 0];
       let s = 0; for (let i = 6; i < 14; i++) s += u[i]; u.push(~s & 255);
@@ -181,7 +187,7 @@ async function exampleFiles() {
     const ctx = await browser.newContext(opts.ctx || {});
     const page = await ctx.newPage();
     page.on("pageerror", (e) => { console.log("pageerror:", e.message); failed++; });
-    await page.addInitScript(fakeMidi, { units, midi: opts.midi });
+    await page.addInitScript(fakeMidi, { units, midi: opts.midi, hidden: opts.hidden });
     await page.goto(url(k, opts.q));
     await page.waitForFunction(() => document.getElementById("ver").textContent !== "");
     return { page, ctx };
@@ -210,6 +216,19 @@ async function exampleFiles() {
     const r = await text(page, "#result");
     ok(NEW("fm1").test(r) && u[0].bad === 0 && u[0].writes === 1 && await page.isHidden("#busy") && await page.evaluate(() => window.__wake) > 0,
       `installed: the unit runs the new FM-1 identity (${u[0].served} replies, all bytes right, screen kept awake)`);
+    await ctx.close();
+  }
+  {   /* (2026-12-24) a tab not in view, its timers held to one a second: the answers keep their 10 ms, a Web Lock is held */
+    const { page, ctx } = await open("base", [{ ...FM1, identity: "FM-1_015", name: "FM-1" }], { hidden: true });
+    await connect(page);
+    await pick(page, "fm1");
+    await page.click("#go");
+    await page.waitForSelector("#busy", { state: "visible", timeout: 20000 });
+    const busy = await text(page, "#busy"), held = await page.evaluate(async () => (await navigator.locks.query()).held.map((x) => x.name).join());
+    await finish(page);
+    const w = (await page.evaluate(() => window.__waits)).sort((a, b) => a - b), left = await page.evaluate(async () => (await navigator.locks.query()).held.length);
+    ok(NEW("fm1").test(await text(page, "#result")) && w[w.length >> 1] < 200 && w[w.length >> 1] >= 10, "a hidden tab: installed, each answer after its 10 ms", w[w.length >> 1]);
+    ok(held === "livenperf-install" && left === 0 && /Keep this tab in view/.test(busy), "a hidden tab: a Web Lock while it writes, let go after; the banner says to keep it in view");
     await ctx.close();
   }
   {   /* (Auditor 3 B1) a double click on Install, and Connect during the install: one session only */

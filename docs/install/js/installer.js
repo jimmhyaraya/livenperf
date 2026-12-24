@@ -5,14 +5,13 @@
 // factory unit: an SMK-37 Elite with an older firmware reports itself as a Pro). A model whose package is not
 // enabled in the manifest is never installed here ("with assistance only").
 
-import { Updater, OUR_LOADER, FM1_PORT } from "./fm1ota.js?v=dfaea838";
-import { checkPackage, modelOf } from "./pkg.js?v=dfaea838";
-import * as EX from "./examples.js?v=dfaea838";
-import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=dfaea838";
-import { FM6 } from "./fm6.js?v=dfaea838";
+import { Updater, OUR_LOADER, FM1_PORT, sleep } from "./fm1ota.js?v=fef65650";
+import { checkPackage, modelOf } from "./pkg.js?v=fef65650";
+import * as EX from "./examples.js?v=fef65650";
+import { Link, CMD, req, parse, bkList, bkRead, bkWrite } from "./proto.js?v=fef65650";
+import { FM6 } from "./fm6.js?v=fef65650";
 
 const $ = (id) => document.getElementById(id);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const IS_OTA = (id) => /^ota-/i.test(id.model);
 const KEY = { "fm-1": "fm1", "smk-37 pro": "pro", "smk-37 elite": "elite" };
 const keyOf = (model) => KEY[(model || "").toLowerCase()] || null;
@@ -62,7 +61,7 @@ const T = {
     fm1NotSmk: "The unit reports an FM-1. If it is an SMK-37 running an FM-1 firmware, do not install here: ask for assistance.",
     unknownModel: (dev) => `The unit reports ${dev}. This installer only knows the FM-1, the SMK-37 Pro and the SMK-37 Elite: ask for assistance.`,
     many: (list) => `More than one unit answered (${list}). Unplug all but one and press Connect again.`,
-    busy: "Writing the firmware. Do not unplug the unit or close this tab.",
+    busy: "Writing the firmware. Do not unplug the unit or close this tab. Keep this tab in view and the computer awake until it ends.",
     leave: "The firmware is being written. Leaving now interrupts the update.",
     fetch: "Downloading and checking the package…", start: "Starting the update…", verify: "The unit checks the package…",
     loader: "Switching to update mode (the unit restarts)…", write: (p) => `Writing… ${p}%`, reboot: "Restarting…",
@@ -154,7 +153,7 @@ const T = {
     fm1NotSmk: "El equipo dice FM-1. Si es un SMK-37 con firmware de FM-1, no instales aquí: pide asistencia.",
     unknownModel: (dev) => `El equipo dice ${dev}. Este instalador solo conoce el FM-1, el SMK-37 Pro y el SMK-37 Elite: pide asistencia.`,
     many: (list) => `Respondió más de un equipo (${list}). Deja uno solo conectado y presiona Conectar otra vez.`,
-    busy: "Escribiendo el firmware. No desconectes el equipo ni cierres esta pestaña.",
+    busy: "Escribiendo el firmware. No desconectes el equipo ni cierres esta pestaña. Déjala a la vista y el computador encendido hasta que termine.",
     leave: "Se está escribiendo el firmware. Si sales ahora, la actualización se interrumpe.",
     fetch: "Descargando y revisando el paquete…", start: "Iniciando la actualización…", verify: "El equipo revisa el paquete…",
     loader: "Pasando a modo de actualización (el equipo se reinicia)…", write: (p) => `Escribiendo… ${p}%`, reboot: "Reiniciando…",
@@ -432,6 +431,15 @@ async function connect() {
 
 /* ---------------------------------------------------------------- writing --- */
 async function wake() { try { wakeLock = await navigator.wakeLock?.request("screen"); } catch (_) { wakeLock = null; } }
+// (2026-12-24) a Web Lock held while writing: Chrome does not freeze a hidden tab that holds one (Energy Saver, after five
+// minutes). The waits are on a worker's clock (fm1ota.js). A computer that sleeps, or a phone that closes the tab, still cuts it
+let unhold = null;
+function hold(on) {
+  if (!on) { if (unhold) unhold(); unhold = null; return; }
+  if (unhold || !navigator.locks) return;
+  const until = new Promise((r) => { unhold = r; });
+  try { navigator.locks.request("livenperf-install", { mode: "shared" }, () => until).catch(() => {}); } catch (_) {}
+}
 function onLeave(e) { if (writing) { e.preventDefault(); e.returnValue = t("leave"); return t("leave"); } }
 function lock(on, busy = "busy") {
   writing = on;
@@ -439,6 +447,7 @@ function lock(on, busy = "busy") {
   document.body.classList.toggle("writing", on);
   $("busy").hidden = !on;
   $("connect").disabled = on || installing;
+  hold(on);
   if (on) wake(); else { try { wakeLock?.release(); } catch (_) {} wakeLock = null; }
   renderModels();
 }
