@@ -48,7 +48,7 @@
 #define PRO_LOWAVE(p) ((p)[PRO_CUTP] != 127)   /* (.. and the mark of LO FREQ by B's lit wave, B in the mixer: any value but
                                                 * every store's 127; the pads set it, yei_panels_five.c) */
 #define PRO_WFULL(p) ((p)[PM_LAW] == 3 && (p)[PRO_CUTP] != 127)   /* (the original's programs, from this build on) */
-#define PRO_CUTN(p) ((p)[PM_LAW] == 3 && (p)[PRO_CUTP] >= 1 && (p)[PRO_CUTP] <= 40 ? (p)[PRO_CUTP] : 0)
+#define PRO_CUTN(p) ((p)[PM_LAW] == 3 && (p)[P_E6] == 127 && (p)[PRO_CUTP] >= 1 && (p)[PRO_CUTP] <= 40 ? (p)[PRO_CUTP] : 0)   /* (QA Y70-29: only over a CUTOFF at its top: a CC that brings it down drops the steps more) */
 #define PRO_CUTX(p) (PRO_CUTN(p) << 8)
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
 int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch, when A or B does without it) */

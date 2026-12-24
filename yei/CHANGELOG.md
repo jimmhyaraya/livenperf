@@ -1,6 +1,8 @@
 # Changelog
 
 ## Next (in development)
+- J-PRO: a sound saved before keeps its sound when CUTOFF is turned below its old top; a CC on CUTOFF drops the steps past the top.
+- Round knobs: a page with a name wider than its cell (MOD MIX, CUTOFF pages) redraws by cell too.
 - J-PRO: on the original's programs the pulse closes at the ends of PULSE WIDTH, as the original's: silent at 0 and at 10 and where POLY-MOD or the wheel push it past. Release Repeat (oscillator A is heard on the release only), Delayed Harmonics and Pulse Width Mod change.
 - J-PRO: oscillator B in LO FREQ modulates with the wave that is lit (SAW, TRI, PULSE), as the original; before it was always the triangle. Random Arp, Saw Arp and Desc PW Mod change. A sound saved before keeps the triangle until LO FREQ, B's KEYBOARD or one of B's waves is pressed.
 - J-PRO: B's KEYBOARD switch, a pad (PADS 2, OSC B).

@@ -543,8 +543,11 @@ static void jr_gstep(uint32_t id, int32_t s, uint32_t j)
 static void jr_pro_cut(track_t *t, int32_t s, uint32_t j)
 {
     int32_t off = t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6, top = clamp(148 - off, 127, 167);
-    int32_t c = clamp(jr_target(t, P_E6) + PRO_CUTN(t->p) + jr_kaccel(j, s, 127), 0, top);
-    jr_put(t, PRO_CUTP, c > 127 ? c - 127 : 0);
+    int32_t e = jr_target(t, P_E6), n = t->p[PRO_CUTP];     /* (the steps more count over a CUTOFF going to its top) */
+    int32_t c = clamp(e + (e == 127 && n >= 1 && n <= 40 ? n : 0) + jr_kaccel(j, s, 127), 0, top);
+    if (c > 127 || t->p[PRO_CUTP] != 127)               /* (QA Y70-28: a sound saved before the mark keeps its 127, and
+                                                         * its sound, until the knob goes past the old top) */
+        jr_put(t, PRO_CUTP, c > 127 ? c - 127 : 0);
     jr_glide(t, P_E6, c > 127 ? 127 : c);
 }
 static void jr_turn(uint32_t j, int32_t s)
@@ -2752,9 +2755,10 @@ static void jr_center_list(const yei_panel_t *pn)
 static void jr_draw_center(const yei_panel_t *pn)
 {
     static uint32_t last, dlast, dsig[8];
+    static uint8_t dhot = 0xFF;                         /* (the knob drawn as moved last) */
     static uint8_t dok;                                 /* the round knobs are on the screen, drawn whole, as dlast / dsig say */
     uint32_t v = jr_patch || jr_write ? 3u : jr_view_t && jr_view == 2u ? 2u : jr_plv ? 4u : jr_pads ? 1u : 0u, h, k, l;
-    uint32_t dial = v == 0u && jr_dial(), dh = 0, ds[8] = { 0 }, dfit = 1;
+    uint32_t dial = v == 0u && jr_dial(), dh = 0, ds[8] = { 0 };
     h = jr_h(jr_h(jr_h(jr_h(jr_h(2166136261u, v), jr_page), jr_hot), (uint32_t)(uintptr_t)pn), (uint32_t)jr_cmp());
     if (v <= 1u || v == 4u) {                           /* the bars (PADS: its knob's line): what they show */
         char n[16], s[24];
@@ -2766,8 +2770,6 @@ static void jr_draw_center(const yei_panel_t *pn)
                 const char *nm = pn->kdial[jr_page % YEI_NPG][k];
                 ds[k] = jr_hs(jr_h(jr_h(jr_h(2166136261u, nv), (uint32_t)(k == jr_hot) | (jr_knob(k) ? 2u : 0u)),
                                    (uint32_t)(uintptr_t)nm), s);
-                if (nm && text_w(&AF_M, nm) > 60)       /* (a name wider than its cell: the page whole, always) */
-                    dfit = 0;
             }
         }
         if (dial)                                       /* (and what is not a cell's: the synth, the page) */
@@ -2791,18 +2793,35 @@ static void jr_draw_center(const yei_panel_t *pn)
     if (h == last && !ui.force)
         return;
     last = h;
-    if (dial && dok && dfit && dh == dlast && !ui.force) {
+    if (dial && dok && dh == dlast && !ui.force) {
         /* (0.7, JJ: the knobs felt late; as LIVEnPERF 2.7's lnp_panel_draw) the same page of round knobs and only
          * values moved: each cell that changed, alone: 60 x 60 from the strip's top (17, 94), the circle, the value
          * in it and the name under it; the sections' names and lines are over the cells and stay */
+        uint32_t ch = 0;
+        for (k = 0; k < 8u; k++) {
+            const char *nm = pn->kdial[jr_page % YEI_NPG][k];
+            if (ds[k] == dsig[k])
+                continue;
+            ch |= 1u << k;
+            /* (QA Y70-27: a name wider than its cell reaches 2 px into the next ones, and its colour says if its knob
+             * was the one moved last: then those cells too) */
+            if (nm && (k == jr_hot) != (k == dhot) && text_w(&AF_M, nm) > 60)
+                ch |= (k % 4u ? 1u << (k - 1u) : 0u) | (k % 4u != 3u ? 1u << (k + 1u) : 0u);
+        }
+        dhot = jr_hot;
         for (k = 0; k < 8u; k++) {
             int32_t y0 = 17 + (int32_t)(k / 4u) * 77;
-            if (ds[k] == dsig[k])
+            if (!(ch >> k & 1u))
                 continue;
             dsig[k] = ds[k];
             cv_begin(60, 60, JR_BLACK);
             cv_oy = -y0;
-            jr_dmask = (uint8_t)(1u << k);
+            jr_dmask = (uint8_t)(1u << k);              /* (QA Y70-27: with its row's neighbours, cut by the canvas: a name
+                                                         * wider than its cell, MOD MIX, reaches into the next one) */
+            if (k % 4u)
+                jr_dmask |= (uint8_t)(1u << (k - 1u));
+            if (k % 4u != 3u)
+                jr_dmask |= (uint8_t)(1u << (k + 1u));
             jr_dx = (int32_t)(k % 4u) * 60;
             jr_center_dials(pn);
             jr_dmask = 0xFF;
@@ -2814,6 +2833,7 @@ static void jr_draw_center(const yei_panel_t *pn)
     }
     dok = (uint8_t)dial;
     dlast = dh;
+    dhot = jr_hot;
     for (k = 0; k < 8u; k++)
         dsig[k] = ds[k];
     /* 125 rows, more than the canvas (CV_MAX, 124): two strips, the line of the knob's name and value (rows 0..22)
