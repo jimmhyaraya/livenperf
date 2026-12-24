@@ -158,6 +158,16 @@ static const uint8_t JR_RTG[JR_NRT] = {0, 2, 1, 2, 2, 0, 0, 3}, JR_RSZ[JR_NRT] =
                      JR_RDP[JR_NRT] = {70, 60, 45, 20, 40, 85, 55, 60};   /* (PLATE II: fx.c rev_plate, a prototype) */
 static uint8_t jr_caught, jr_fpos[4] = {0xFF, 0xFF, 0xFF, 0xFF};   /* the faders that took over the ADSR; where they stand */
 static uint16_t jr_caught_of = 0xFFFF;                           /* .. for this patch (another one: none) */
+#ifndef JR_SEQ_FN                       /* (0.7.9, JJ) SEQ does nothing for now, on every synth, its light off: what it did is
+                                        * on the pads where the original had it (ROTARY, GLIDE) or on the mod wheel (the
+                                        * vibrato). The panels keep their seq_btn for the day it gets a function again */
+#ifdef JR_HOST
+static uint8_t jr_seq_fn;               /* (a host test may turn the panels' SEQ on: tests/yei_render.c keeps them tested) */
+#define JR_SEQ_FN jr_seq_fn
+#else
+#define JR_SEQ_FN 0
+#endif
+#endif
 static uint8_t jr_seq_mw;              /* (0.7) 1 + the track whose wheel a panel's SEQ holds all the way: a load lets go of it */
 static uint32_t jr_bpm_ms;             /* (0.7.6, JJ) the BPM knob's last turn: pad 16 blinks red on the beat until 3 s after it */
 static uint8_t jr_bpm_on;
@@ -1589,7 +1599,7 @@ static void jr_buttons_m(uint32_t *pressed, uint32_t mask)
                 jr_fav_jump();
                 continue;
             }
-            if (i == 2u && pn && pn->seq_btn) {
+            if (i == 2u && JR_SEQ_FN && pn && pn->seq_btn) {
                 jr_sq[i - 2u].pn = pn;                  /* SEQ / SEQ PLAY: pressed, on this panel and patch */
                 jr_sq[i - 2u].of = (uint16_t)jr_cur(TSEL);
                 jr_sq[i - 2u].gen = jr_load_gen;
@@ -2064,8 +2074,8 @@ static void jr_pad_leds(void)
  * that much taller (rows 52..211, 160); UX's measures, here alone */
 #define JR_BAND_HC 28
 #define JR_FOOT_HC 30
-#define JR_PADS_PITCH 61               /* .. its two rows of pads: a section's name at 22, its line at 32, the pads at 36, */
-#define JR_PADS_TOP 36                 /* their labels a size up (AF_M) 21 and 33 under the pad's top; SEQ's line at 142 */
+#define JR_PADS_PITCH 67               /* .. its two rows of pads: a section's name at 22, its line at 32, the pads at 36, */
+#define JR_PADS_TOP 36                 /* 24 px square (0.7.9, JJ 31: SEQ's line gave its place), their labels 27 and 39 under the pad's top */
 static const yei_panel_t *jr_pn(void);
 /* (0.7, JJ) the knob page shown as round knobs (yei_panel_t.kdial) */
 static int jr_dial(void) { return jr_pn() && jr_pn()->kdial && !jr_pads && !jr_patch && !jr_write && !jr_plv && !(jr_view_t && jr_view == 2); }
@@ -2778,8 +2788,8 @@ static int jr_wave(int32_t x, int32_t y, const char *s)
 static void jr_center_pads(const yei_panel_t *pn)
 {
     uint32_t p, lit, c;
-    int32_t cm = jr_cmp(), top = cm ? JR_PADS_TOP : 24, pitch = cm ? JR_PADS_PITCH : 43, sq = 18;
-    int32_t sx = (30 - sq) / 2, sy = cm ? 142 : 113, big = cm;
+    int32_t cm = jr_cmp(), top = cm ? JR_PADS_TOP : 24, pitch = cm ? JR_PADS_PITCH : 43, sq = cm ? 24 : 18;
+    int32_t sx = (30 - sq) / 2, big = cm;
     if (!jr_cstrip) {
         jr_center_knobs(pn);
         return;
@@ -2836,14 +2846,14 @@ static void jr_center_pads(const yei_panel_t *pn)
                 sp = i;                                 /* (two words: a line each; three: split at the first space, 0.7) */
         if (sp >= 0)
             b[sp] = 0;
-        if (cm && jr_wave(x + 5, y + 22, b))            /* (a wave: drawn, as on the panel) */
+        if (cm && jr_wave(x + 5, y + 28, b))            /* (a wave: drawn, as on the panel) */
             continue;
         if (cm) {
             const aafont_t *lf = big ? &AF_M : &AF_S;
             int32_t cy = big ? (int32_t)AF_M_CAP_Y : (int32_t)AF_S_CAP_Y, bx = big && p % 8u && p % 8u != 7u ? 8 : 0;
-            cv_text_in(x - bx, y + 21 - cy, 30 + 2 * bx, lf, b, JR_WHITE, JR_BLACK);
+            cv_text_in(x - bx, y + 27 - cy, 30 + 2 * bx, lf, b, JR_WHITE, JR_BLACK);
             if (sp >= 0)
-                cv_text_in(x - bx, y + 33 - cy, 30 + 2 * bx, lf, b + sp + 1, JR_WHITE, JR_BLACK);
+                cv_text_in(x - bx, y + 39 - cy, 30 + 2 * bx, lf, b + sp + 1, JR_WHITE, JR_BLACK);
             continue;
         }
         y += 20 - (int32_t)AF_S_CAP_Y;                  /* (the capitals 2 px under the square) */
@@ -2859,13 +2869,6 @@ static void jr_center_pads(const yei_panel_t *pn)
                 cv_text_in((x0 + x1) / 2 - 40, y0 - (cm ? (int32_t)AF_S_CAP_Y : 3), 80, &AF_S, e->name, pn->pg[0].col, JR_BLACK);
                 cv_rect(x0, y0 + 10, x1 - x0, 1, pn->pg[0].col);
             }
-    }
-    {                                                   /* (0.4, QA UI-05) SEQ: the synth's; (0.6, JJ) PLAY / REC: */
-        int32_t x = cv_text(6, sy, &AF_S, "SEQ", JR_GRAY) + 4;   /* the synth before / after, both: J-FAV */
-        x = cv_text(x, sy, &AF_S, (pn == &YEI_PFIVE && TSEL->p[P_FM4_LEVEL] < 8 ? "WHEEL" :   /* (J-PRO with WHEEL-MOD: SEQ is the wheel, yfive_seq) */
-                                         pn->seq_name[0] ? pn->seq_name[0] : "-"), JR_WHITE) + 12;
-        x = cv_text(x, sy, &AF_S, "PLAY/REC", JR_GRAY) + 4;
-        cv_text(x, sy, &AF_S, "SYNTH", JR_WHITE);
     }
 }
 

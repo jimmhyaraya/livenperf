@@ -674,6 +674,23 @@ int main(int argc, char **argv)
     ysetup();
     ycheck(eng_idx(TSEL->eng_req) == ENGI_JUNO && jr_pn() == &YEI_P106 && jr_cur(TSEL) == 0u,
            "power-on: track 1 J-106, A11 (preset number 0)");
+    {   /* (0.7.9, JJ) SEQ does nothing, on every synth: no value moves, no pressure, no wheel, its light off */
+        uint32_t g, bad = 0;
+        for (g = 0; g < 16u; g++) {
+            track_t *t;
+            int16_t was[P_COUNT];
+            yload(g * YEI_GSIZE);
+            t = TSEL;
+            memcpy(was, t->p, sizeof was);
+            ybtn_down(B_SEQ);
+            bad += memcmp(was, t->p, sizeof was) != 0 || t->at || t->mw || ypn_seq_lit(0);
+            ybtn_up(B_SEQ);
+            bad += memcmp(was, t->p, sizeof was) != 0 || t->at || t->mw || ypn_seq_lit(0) || jr_dirty;
+        }
+        ycheck(!bad, "0.7.9 (JJ): SEQ has no function on any synth: nothing moves, its light off, no asterisk");
+        yload(0);
+        jr_seq_fn = 1;                  /* (the panels keep their seq_btn: what follows still tests it) */
+    }
     ycheck(yei_panel_for(ENGI_JUNO) == &YEI_P106 && yei_panel_for(ENGI_WHEEL) == &YEI_PCOMBO &&
            yei_panel_for(ENGI_DUAL) == &YEI_P80 && yei_panel_for(ENGI_FM6) == &YEI_PDX7,
            "yei_panel_for: JUNO J-106, WHEEL J-FISA, DUAL J-C80, FM6 J-DX7");
