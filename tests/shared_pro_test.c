@@ -432,7 +432,11 @@ static void factory(void)
 static void slowb(void)
 {
     static const uint8_t ch[6] = {40, 47, 52, 55, 59, 64};
+#if defined(BOARD_SMK37) && BOARD_SMK37
+    static const uint32_t H[4] = {0x76088B43u, 0x34D23F01u, 0xF84C0EC3u, 0x74A0C84Fu};   /* (the SMK-37's build of 0344b94c) */
+#else
     static const uint32_t H[4] = {0xFB56B645u, 0xD54392DBu, 0xA1FB0087u, 0xDB63F7DBu};
+#endif
     uint32_t c, f, i;
     for (c = 0; c < 4u; c++) {
         track_t *t = &trk[0];
