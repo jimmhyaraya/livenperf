@@ -58,7 +58,7 @@ for (const [what, f, i, w] of [['A', () => e.vibe_wasm_event(4, 4, 0, -1, 0), 0,
   const a = lv(); txt[3] = txt[5] = ''; f(); step(0.35); const b = lv();
   ok(b[i] < a[i] && b[1 - i] === a[1 - i], `SHOW, ${what}: ${a} > ${b}`); ok([txt[3], txt[5]].includes(`${w} VOL ${Math.trunc(b[i] * 100 / 127)}%`), `  said: "${txt[3]}" / "${txt[5]}"`);
 }
-for (const [what, f] of [['B', () => e.vibe_wasm_event(4, 5, 0, 1, 0)], ["the controller's second", () => midi(0xBF, 93, 1)]]) {
+for (const [what, f] of [['B', () => e.vibe_wasm_event(4, 5, 0, 1, 0)], ["the controller's second", () => midi(0xBF, 93, 1)], ['>', () => btn(20)], ['<', () => btn(18)]]) {   // (< >: QA S27-09)
   const p = txt[4]; f(); step(0.5); ok(txt[4] !== p, `SHOW, ${what}: the preset, ${p} > ${txt[4]}`);
 }
 btn(16, 3.3); step(0.3); ok(lv().join() === was.join(), `SHOW left: ${lv()}, as before (${was})`);
