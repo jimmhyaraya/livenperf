@@ -44,7 +44,7 @@ const login = async (o = {}) => { const w = await WS.open(); await w.next(); w.j
   const idx = await get("/");
   ok(idx.st === 200 && /html/.test(idx.h["content-type"]) && /default-src 'self'/.test(idx.h["content-security-policy"]), "/ is the editor, with its policy");
   ok((await get("/", { "If-None-Match": idx.h.etag })).st === 304, "the same again: 304");
-  ok((await get("/js/app.js")).h["content-type"].startsWith("text/javascript") || fs.existsSync(WWW + "/app.js"), "a script's type");
+  ok((await get(fs.existsSync(WWW + "/editor.js") ? "/editor.js" : "/js/app.js")).h["content-type"].startsWith("text/javascript") || fs.existsSync(WWW + "/app.js"), "a script's type");
   for (const p of ["/../../etc/passwd", "/..%2f..%2fetc/passwd", "//etc/passwd", "/%2e%2e/x", "/js/", "/nothing"]) ok((await get(p)).st === 404, "404: " + p);
   ok((await get("/", {}, "POST")).st === 405, "POST: 405");
   ok((await get("/", { Host: "evil.example" })).st === 421, "another site's name that leads here (DNS rebinding): 421");
@@ -97,9 +97,9 @@ const login = async (o = {}) => { const w = await WS.open(); await w.next(); w.j
 { // ---- the page's keys sound, and are let go when it leaves; the same name and key as before; SHOW: off
   fs.writeFileSync(T + "/net.log", ""); const key = fs.readFileSync(T + "/keep/ap.txt", "utf8");
   ok((fs.statSync(T + "/keep/ap.txt").mode & 0o77) === 0 && /^LIVEnPERF-[0-9A-F]{4} [a-z2-9]{10}\n$/.test(key), "the network's name and key, kept for root only");
-  const W = web(), H = host(GLO + "2700 touch 360 300\n9000 btn RETURN 1\n9050 btn RETURN 0\n9300 btn RETURN 1\n12800 btn RETURN 0\n", ["--wav", T + "/k.wav", "--seconds", "14"]);
+  const W = web(), t0 = Date.now(), H = host(GLO + "2700 touch 360 300\n9000 btn RETURN 1\n9050 btn RETURN 0\n9300 btn RETURN 1\n12800 btn RETURN 0\n", ["--wav", T + "/k.wav", "--seconds", "14"]);
   await up(); const w = await login(); ok(w.r.t === "ok", "on again");
-  await wait(300); w.send(2, [0x90, 60, 100]); w.send(2, [0x90, 64, 100]); await wait(1500); w.close();
+  await wait(300); const tap = (Date.now() - t0) / 1000; w.send(2, [0x90, 67, 100]); w.send(2, [0x80, 67, 0]); await wait(1200); w.send(2, [0x90, 60, 100]); w.send(2, [0x90, 64, 100]); await wait(1500); w.close();
   const v = await login(); let bye; for (let i = 0; i < 40 && !bye; i++) { const m = await v.next(300); if (m === null) break; if (m && m.t === "bye") bye = m; }
   ok(bye && bye.why === "off", "SHOW: the page is told, off"); await wait(400);
   ok(await get("/").then(() => 0, () => 1), "SHOW: nothing listens");
@@ -107,7 +107,8 @@ const login = async (o = {}) => { const w = await WS.open(); await w.next(); w.j
   ok(fs.readFileSync(T + "/net.log", "utf8").split("\n").filter((l) => l).every((l) => l.includes(key.trim())), "the same name and key at each start");
   const wav = fs.readFileSync(T + "/k.wav"), s = new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) >> 1), pk = (a, b) => { let m = 0; for (let i = a * 96000 | 0; i < Math.min(s.length, b * 96000); i++) m = Math.max(m, Math.abs(s[i])); return m; };
   let first = 0; while (first < s.length && Math.abs(s[first]) < 200) first++; first /= 96000;
-  ok(first > 2 && first < 8, `its keys sound (at ${first.toFixed(1)} s)`); ok(pk(13, 14) < pk(first, first + 1) / 20, `and stop when it leaves (${pk(first, first + 1)} -> ${pk(13, 14)})`);
+  ok(first > tap - 0.6 && first < tap + 0.6, `a tap whose on and off come together sounds (${tap.toFixed(1)} s, heard at ${first.toFixed(1)} s)`);
+  ok(first > 2 && first < 8, `its keys sound (at ${first.toFixed(1)} s)`); ok(pk(13, 14) < pk(first + 1.2, first + 2.2) / 20, `and stop when it leaves (${pk(first + 1.2, first + 2.2)} -> ${pk(13, 14)})`);
 }
 { // ---- no Wi-Fi: said, not hung
   fs.writeFileSync(T + "/broken", ""); const W = web(), H = host(GLO + "2700 touch 360 300\n4000 shot " + T + "/err.ppm\n", ["--seconds", "4.5"], "data2");   // (another folder: the last one was left in SHOW)

@@ -1,0 +1,9 @@
+# Wi-Fi (README.txt, "Wi-Fi"): all modules, loaded only while GLO > WI-FI is ON
+CONFIG_WIRELESS=y
+CONFIG_CFG80211=m
+CONFIG_MAC80211=m
+CONFIG_WLAN=y
+CONFIG_WLAN_VENDOR_MEDIATEK=y
+# USB adapters (MediaTek: in mainline)
+CONFIG_MT7921U=m
+CONFIG_MT76x2U=m

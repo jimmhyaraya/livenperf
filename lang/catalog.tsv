@@ -737,3 +737,17 @@ PRESET: ENTER, HOLD DATA PUSH	0:300	STAGE's last line, red: a preset edited (ENT
 GRID, BPM, NAME  THE REST: HOLD DATA PUSH	0:380	GLO, under SAVING: what saves by itself, and the rest
 IT STARTS DRUMS MUTED	1:466	white message bar: the bank saved with its drums muted
 IT STARTS DRUMS ON	1:466	white message bar: the bank saved with its drums on
+WI-FI	1:340,2:212	GLO: page title, centred or in the index
+JOIN THE WI-FI	1:144	GLO > WI-FI: over the network's name, step 1
+PASSWORD	0:66	GLO > WI-FI: left of the Wi-Fi's password
+OPEN THE EDITOR	1:144	GLO > WI-FI: over the editor's address, step 2
+PIN	0:60	GLO > WI-FI: left of the six figures the page asks for
+THE EDITOR ON YOUR PHONE, NO CABLE	1:460	GLO > WI-FI: centred line
+STARTING	3:460	GLO > WI-FI: the network is being made
+WI-FI IS OFF	3:460	GLO > WI-FI
+OFF AT EACH START, AND ALWAYS IN SHOW	0:460	GLO > WI-FI: small centred line
+WI-FI IS OFF IN SHOW	1:460	message bar: WI-FI not turned on
+NO WI-FI	3:460	GLO > WI-FI, red: none found
+WI-FI FILE MISSING	3:460	GLO > WI-FI, red: the maker's file is not on the card
+WI-FI DID NOT START	3:460	GLO > WI-FI, red
+WEB SERVER	3:460	GLO > WI-FI, red: the editor's page could not be served

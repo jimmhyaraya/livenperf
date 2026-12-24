@@ -4,6 +4,7 @@
 # The sound card: the first USB audio interface, or after 5 s without one the I2S module (LNPI2S); the display /dev/fb0; the touch panel (ft5x06).
 
 DATA=/data/livenperf
+WEB=/run/lnp-web.sock
 LOG=/log    # FAT partition 3 (LNPLOG): read with the card in a Mac or PC
 PIDS=/run/livenperf.pids
 . /usr/lib/livenperf/cards.sh              # usb_card, find_card
@@ -60,6 +61,16 @@ logcopy() {
 	done
 }
 
+# The editor on the box: a program of its own beside lnp-host (only in an image with Wi-Fi). It ends: again, 2 s later.
+web() {
+	while :; do
+		lnp-web --sock "$WEB" >> /tmp/lnp-web.log 2>&1
+		echo "lnp-web exited $?" >> /tmp/lnp-web.log
+		[ "$(wc -c < /tmp/lnp-web.log)" -gt 65536 ] && : > /tmp/lnp-web.log
+		sleep 2
+	done
+}
+
 run() {
 	mkdir -p "$DATA"
 	for g in /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor; do echo performance > "$g" 2>/dev/null; done
@@ -83,6 +94,7 @@ run() {
 	[ -n "$fw" ] && fw_card >> /tmp/lnp-host.log 2>&1 && fw_id "$fw" > "$FW_RUN"
 	fw_menu_here && export LNP_FW_MENU=1       # (LIVEnPERF then shows the key: GLO > INFO, F6)
 	export LNP_MASTER="$DATA/store/livenperf/master.cfg"   # (the volume another firmware starts at)
+	web=""; command -v lnp-web > /dev/null && web=1
 	menu=""; chosen=""                         # (chosen: on the list, not by livenperf.conf)
 	fails=0                                    # quick exits in a row: wait longer each time (1 s .. 30 s)
 	while :; do
@@ -124,7 +136,7 @@ run() {
 		fi
 		started=$(cut -d. -f1 /proc/uptime)
 		lnp-host --data "$DATA" --audio "plughw:$card" $fb ${touch_dev:+--touch $touch_dev} \
-			${key_dev:+--power-key $key_dev} --thru-gpio /dev/gpiochip0:268 --cpu 3 -v $load $args >> /tmp/lnp-host.log 2>&1
+			${key_dev:+--power-key $key_dev} --thru-gpio /dev/gpiochip0:268 --cpu 3 -v $load ${web:+--web $WEB} $args >> /tmp/lnp-host.log 2>&1
 		rc=$?
 		echo "lnp-host exited $rc" >> /tmp/lnp-host.log
 		sync
@@ -150,13 +162,14 @@ start)
 	# (LNPLOG/livenperf.conf, written on a Mac or PC, is read by conf_args, never run)
 	logcopy &
 	echo $! > "$PIDS"
+	command -v lnp-web > /dev/null && { web & echo $! >> "$PIDS"; }
 	run &
 	echo $! >> "$PIDS"
 	;;
 stop)
 	[ -f "$PIDS" ] && kill $(cat "$PIDS") 2>/dev/null
 	rm -f "$PIDS"
-	killall lnp-host fw-host fw-menu 2>/dev/null   # (one runs; not found, the others)
+	killall lnp-web lnp-host fw-host fw-menu 2>/dev/null   # (one runs; not found, the others)
 	n=0                                        # (it ends what it is saving: 60 s at most)
 	while sleep 1; { killall -0 lnp-host || killall -0 fw-host || killall -0 fw-menu; } 2>/dev/null && [ $n -lt 60 ]; do n=$((n + 1)); done
 	sync

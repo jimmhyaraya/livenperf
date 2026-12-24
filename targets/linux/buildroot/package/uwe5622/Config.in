@@ -1,0 +1,12 @@
+config BR2_PACKAGE_UWE5622
+	bool "uwe5622"
+	depends on BR2_LINUX_KERNEL
+	depends on BR2_aarch64
+	help
+	  The driver of the Orange Pi Zero 2W's own Wi-Fi chip (Unisoc UWE5622), out of tree: Armbian's, GPL-2.0. NOT built nor
+	  tried yet with this image's kernel (README.txt, "Wi-Fi"). It needs the maker's closed files, which are not here.
+
+	  https://github.com/armbian/uwe5622
+
+comment "uwe5622 needs a Linux kernel to be built"
+	depends on !BR2_LINUX_KERNEL

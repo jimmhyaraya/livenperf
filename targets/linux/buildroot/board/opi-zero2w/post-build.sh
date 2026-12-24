@@ -3,11 +3,13 @@
 set -e
 BOARD="$(dirname "$0")"
 PARTUUID="$("$HOST_DIR/bin/uuidgen")"
+DTB=sun50i-h618-orangepi-zero2w-livenperf
+grep -q '^BR2_PACKAGE_UWE5622=y' "$BR2_CONFIG" && DTB=$DTB-wifi          # (the board's own Wi-Fi chip: README.txt, "Wi-Fi")
 install -d "$TARGET_DIR/boot/extlinux"
 cat > "$TARGET_DIR/boot/extlinux/extlinux.conf" <<EOT
 LABEL livenperf
   kernel /boot/Image
-  fdt /boot/sun50i-h618-orangepi-zero2w-livenperf.dtb
+  fdt /boot/$DTB.dtb
   append root=PARTUUID=$PARTUUID ro rootwait rootfstype=ext4 console=ttyS0,115200 quiet panic=10 isolcpus=3 irqaffinity=0-2
 EOT
 sed "s/%PARTUUID%/$PARTUUID/g" "$BOARD/genimage.cfg.in" > "$BINARIES_DIR/genimage.cfg"

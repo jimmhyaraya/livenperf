@@ -157,6 +157,30 @@ Tested on a PC and, for ARM64, under qemu with the image's own libraries: OberVa
 A firmware's licence is its author's: none is in this repository nor in the image. "VIBE FM compatible" is a name that needs its
 owner's permission (the SDK's NOTICE): not used here.
 
+The editor on the box (--web PATH, lnp-web)
+-------------------------------------------
+GLO > WI-FI makes the box its own Wi-Fi network and serves the web editor: a phone reads two QR codes (join, open) and edits
+without a cable, a computer or the internet. Off at each start and in SHOW (entering SHOW turns it off); GLO > WI-FI is only there
+when lnp-host has --web, so an image without Wi-Fi does not show it.
+  lnp-web (lnp_web.c) is a program of its own, on cores 0-2: nothing from the network is read in the program that makes the
+            sound, and if it fails the music goes on. Its parent (root) talks to lnp-host by a Unix socket (one packet a message)
+            and runs the network's script (--hook: up, down); its child (nobody, an empty root folder, no capabilities) lives
+            only while the Wi-Fi is on: HTTP and the WebSocket, the files in memory.
+  Who gets in: the network's key (WPA2, made at the first use, kept in <keep>/ap.txt) and a PIN of six figures, new each time it is
+            turned on (it is inside the second QR). Five wrong ones: 30 s of waiting, doubled each time. One editor at a time;
+            another one may take its place.
+  What gets in: whole frames of the editor's protocol (F0 7D 46 4C .. F7, 1024 bytes at most), notes and CCs, never channel 16
+            (the controller's). A phone that goes: the notes it held are let go.
+  The WebSocket, /ws: binary = one frame, or a note or CC of 3 bytes; text = JSON: {t: hello, proto, model, fw} ->
+            {t: auth, pin, take} -> {t: ok} | {t: no, why: pin | wait | busy, s}; {t: ping} -> {t: pong}; {t: bye, why: taken |
+            off | idle}. GET /lnp-box.json says it is a box. The page: web/editor/box.sh OUT (OUT/box).
+  On a VIBE: its device shows no page of a firmware; VIBE FM VST and the SDK's emulator do (SDK 16, an Editor page). The same editor,
+            by the firmware's vibe_editor_post and without a network: VIBE_EDITOR=OUT/vibe sh tools/build_vibe.sh.
+  On a computer, with no Wi-Fi touched:   sh targets/linux/tests/web_try.sh OUT/box
+  Tests: tests/web.mjs (the server: 60 checks), tests/web_load.mjs (the sound while it is flooded), tests/web_page.cjs (the real page
+            in Chromium), tests/wifi_hook.sh (the image's network script), targets/vibe/tests/edpage.mjs (the VIBE's side).
+  Not tried on the board yet: buildroot/README.txt, "Wi-Fi".
+
 Build
   Generators first (as in .github/workflows/vibe.yml), then
     VIBE_SDK=<vibe-fm-sdk checkout> sh tools/build_linux.sh                       PC: ALSA and SDL when installed

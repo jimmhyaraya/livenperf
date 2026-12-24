@@ -12,3 +12,12 @@ config BR2_PACKAGE_LNP_HOST
 	help
 	  LIVEnPERF as a native program (targets/linux/LNP-HOST.txt), built from this repository. Run the generators
 	  (build/gen) before Buildroot.
+
+config BR2_PACKAGE_LNP_WIFI
+	bool "the editor on the box, by its own Wi-Fi (off at each start)"
+	depends on BR2_PACKAGE_LNP_HOST
+	select BR2_PACKAGE_HOSTAPD
+	select BR2_PACKAGE_HOSTAPD_DRIVER_NL80211
+	help
+	  lnp-web, the editor's files, hostapd and GLO > WI-FI (README.txt, "Wi-Fi"). Merge board/opi-zero2w/wifi/buildroot.fragment
+	  rather than choosing this alone: the kernel, BusyBox and the board's file need their parts too.

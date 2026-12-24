@@ -1,0 +1,81 @@
+#!/bin/sh
+# The box's own Wi-Fi network, for the editor (lnp-web runs this as root): wifi up | wifi down. Name and key in LNP_SSID, LNP_KEY.
+#   up    prints our address and ends 0, or prints why not (23 letters at most: it goes on the screen) and ends 1
+#   down  the radio off, and its driver out of the kernel
+# 2.4 GHz, WPA2 (AES) only, the phones not seeing each other. No way to the internet: the box has none.
+# The board's own chip (UWE5622) needs the maker's closed files, which are NOT in the image (README.txt, "Wi-Fi"): wcnmodem.bin and
+# wifi_2355b001_1ant.ini, in the folder "wifi" of the LNPLOG partition. A USB adapter (MediaTek) goes first if there is one.
+RUN="${RUN:-/run/livenperf-wifi}" SYS="${SYS:-/sys}" FW="${FW:-/lib/firmware/uwe5622}" CARD="${CARD:-/log/wifi}"
+IP=192.168.42.1
+USB="mt7921u mt76x2u" CHIP="sprdwl_ng"
+
+no() { echo "$1"; down > /dev/null 2>&1; exit 1; }
+wlan() {                                      # the first interface with a radio, waiting $1 tenths of a second
+	n=0
+	while :; do
+		for d in "$SYS"/class/net/*; do [ -e "$d/phy80211" ] && { echo "${d##*/}"; return 0; }; done
+		[ "$n" -ge "$1" ] && return 1
+		n=$((n + 1)); sleep 0.1
+	done
+}
+end() {                                       # the program whose number is in $RUN/$1.pid
+	[ -f "$RUN/$1.pid" ] || return 0
+	p=$(cat "$RUN/$1.pid"); rm -f "$RUN/$1.pid"
+	case "$p" in ''|*[!0-9]*) return 0 ;; esac
+	[ "$(cat "${PROC:-/proc}/$p/comm" 2>/dev/null)" = "$1" ] && kill "$p" 2>/dev/null
+	return 0
+}
+down() {
+	end udhcpd; end hostapd
+	w=$(wlan 0) && { ip addr flush dev "$w"; ip link set "$w" down; }
+	for m in $CHIP uwe5622_bsp_sdio $USB; do modprobe -r "$m"; done
+	umount "$FW"
+	rm -rf "$RUN"
+} 2> /dev/null
+
+up() {
+	case "$LNP_SSID$LNP_KEY" in *[!A-Za-z0-9-]*|'') no "NO WI-FI" ;; esac    # (they go into a file of settings)
+	[ "${#LNP_KEY}" -ge 8 ] || no "NO WI-FI"
+	command -v hostapd > /dev/null || no "NO WI-FI"
+	umask 077; mkdir -p "$RUN"
+	for m in $USB; do modprobe "$m"; done 2> /dev/null
+	if ! w=$(wlan 5); then                     # (no adapter: the board's own)
+		if [ ! -f "$FW/wcnmodem.bin" ]; then
+			[ -f "$CARD/wcnmodem.bin" ] && [ -d "$FW" ] && mount --bind "$CARD" "$FW" 2> /dev/null || no "WI-FI FILE MISSING"
+		fi
+		modprobe "$CHIP" disable_powersave=1 2> /dev/null || no "NO WI-FI"
+		w=$(wlan 100) || no "NO WI-FI"
+	fi
+	ip link set "$w" down; ip addr flush dev "$w"; ip addr add "$IP/24" dev "$w" || no "WI-FI DID NOT START"
+	cat > "$RUN/hostapd.conf" <<-X
+		interface=$w
+		driver=nl80211
+		ssid=$LNP_SSID
+		hw_mode=g
+		channel=6
+		ieee80211n=1
+		wmm_enabled=1
+		auth_algs=1
+		wpa=2
+		wpa_key_mgmt=WPA-PSK
+		rsn_pairwise=CCMP
+		wpa_passphrase=$LNP_KEY
+		ap_isolate=1
+		max_num_sta=4
+	X
+	cat > "$RUN/udhcpd.conf" <<-X
+		start 192.168.42.10
+		end 192.168.42.40
+		interface $w
+		max_leases 31
+		lease_file $RUN/leases
+		pidfile $RUN/udhcpd.pid
+		option subnet 255.255.255.0
+		option lease 3600
+	X
+	: > "$RUN/leases"
+	hostapd -B -P "$RUN/hostapd.pid" "$RUN/hostapd.conf" >&2 || no "WI-FI DID NOT START"
+	udhcpd -S "$RUN/udhcpd.conf" >&2 < /dev/null || no "WI-FI DID NOT START"
+	echo "$IP"
+}
+case "$1" in up) up ;; down) down; exit 0 ;; *) echo "wifi up|down" >&2; exit 2 ;; esac

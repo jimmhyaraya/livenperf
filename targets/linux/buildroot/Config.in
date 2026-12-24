@@ -1,3 +1,4 @@
 source "$BR2_EXTERNAL_LIVENPERF_PATH/package/vibe-fm-sdk/Config.in"
 source "$BR2_EXTERNAL_LIVENPERF_PATH/package/wasmtime-c-api-impl/Config.in"
 source "$BR2_EXTERNAL_LIVENPERF_PATH/package/lnp-host/Config.in"
+source "$BR2_EXTERNAL_LIVENPERF_PATH/package/uwe5622/Config.in"

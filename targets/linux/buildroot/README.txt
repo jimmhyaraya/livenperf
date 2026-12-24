@@ -33,7 +33,7 @@ What is in it
     line every 5 s with blocks, worst block and xruns). Read it with the card in a Mac or PC (ignore the warning
     about the other partitions).
   - Serial console on ttyS0, 115200 8N1 (pins 8 TX, 10 RX, 6 GND), root login without a password (a development
-    image). No network, no Wi-Fi: the Wi-Fi chip (UWE5622) has no mainline driver.
+    image). No network, no Wi-Fi (unless built in: "Wi-Fi", below).
   - Tools for the first tests: aplay, speaker-test, amidi, aconnect, aseqdump, evtest.
 
 Pins (a PROPOSAL, in board/opi-zero2w/dts/allwinner/sun50i-h618-orangepi-zero2w-livenperf.dts; check against the panel's own
@@ -74,6 +74,28 @@ To check on the hardware (marked [check] in the files)
 A Launchkey's round trip, and how many lights and texts a second it takes: lnp-ping (lnp-latency runs it first).
 From the key to the sound: the command lnp-latency (serial console), or LNP_TEST=latency in livenperf.conf on LNPLOG:
 measured once at the next start, about 2 minutes, in latency.txt there (targets/linux/lnp_latency.h says what it times).
+
+Wi-Fi (NOT in the image unless asked for; never tried on the board)
+  For the editor on the box (LNP-HOST.txt, "The editor on the box"): the box makes its own network, 2.4 GHz, WPA2, off at each start.
+    sh web/editor/box.sh /tmp/ed && mkdir -p build && cp -r /tmp/ed/box build/editor-box          # the page
+    cat targets/linux/buildroot/configs/livenperf_opi_zero2w_defconfig \
+        targets/linux/buildroot/board/opi-zero2w/wifi/buildroot.fragment > /tmp/wifi_defconfig
+    make -C /tmp/buildroot BR2_EXTERNAL=$PWD/targets/linux/buildroot O=/tmp/br defconfig BR2_DEFCONFIG=/tmp/wifi_defconfig
+  It adds hostapd, BusyBox's udhcpd, the kernel's Wi-Fi as modules (loaded only while it is ON), the board file with the chip's
+  nodes (wifi/dts) and the driver (package/uwe5622: Armbian's, GPL-2.0, out of tree). The network is made by
+  /usr/lib/livenperf/wifi (up, down); 192.168.42.1, no way to the internet.
+  The chip needs the maker's CLOSED files, which are not in this repository nor in the image: wcnmodem.bin and
+  wifi_2355b001_1ant.ini, copied by the owner into a folder "wifi" on the LNPLOG partition. Without them the screen says WI-FI FILE
+  MISSING. No licence to pass them on was found: do not put them in an image for others. The driver's own sources carry a copy of
+  that firmware (unisocwcn/fw/*.hex, not used here): legal-info leaves them out, and whoever is given the image is also owed the
+  sources without that folder.
+  A USB adapter with a MediaTek MT7921U or MT76x2U goes first if there is one: driver in mainline, firmware in linux-firmware
+  (choose BR2_PACKAGE_LINUX_FIRMWARE_MEDIATEK_MT7921 and read its licence first).
+  Checked without a board: the script (tests/wifi_hook.sh; and with real addresses between two network namespaces), hostapd takes its
+  settings, the board file and the driver compile against 6.12.3 with this kernel's settings, the options resolve in Buildroot.
+  To check on the board [check]: the driver under PREEMPT_RT; audio cuts and noise in LINE IN with the Wi-Fi on, and when it goes on
+  and off; unloading the driver (down) ten times; an iPhone and an Android that keep the network though it has no internet; both QR
+  codes read from the 4" screen; range inside the box; the current it takes; the board's antenna.
 
 Build (Linux, about 1 hour the first time)
   python3 tools/gen_*.py ... (the generators, as in .github/workflows/linux.yml)

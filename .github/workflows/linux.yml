@@ -64,6 +64,8 @@ jobs:
           sh targets/linux/tests/master.sh build/linux/lnp-host
           sh targets/linux/tests/stick.sh
           sh targets/linux/tests/fw_service.sh
+          sh targets/linux/tests/wifi_hook.sh
+          sudo -E env "PATH=$PATH" node targets/linux/tests/web.mjs build/linux web/editor     # (root: it checks that the server lets go of it)
           sh targets/linux/tests/fw_menu.sh build/linux
           sh targets/linux/tests/ctlr_launchkey.sh build/linux/lnp-host
           python3 targets/linux/tests/ctlr_knobs.py build/linux/lnp-host

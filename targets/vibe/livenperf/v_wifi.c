@@ -262,7 +262,7 @@ static void vwf_draw(void)
         vg_text("1", 160, 74, VG_BIG, VS_TCOL[0], VG_LEFT);
         vg_text("JOIN THE WI-FI", 176, 80, VG_BOLD, VS_HI, VG_LEFT);
         vg_text(VR(vwf_ssid), 160, 100, VG_MED, VS_AM, VG_LEFT);
-        vg_text("KEY", 160, 121, VG_SMALL, VS_MID, VG_LEFT);
+        vg_text("PASSWORD", 160, 121, VG_SMALL, VS_MID, VG_LEFT);
         vg_text(VR(vwf_key), 320, 120, VG_MED, VS_HI, VG_RIGHT);
         vg_rect(160, 143, 160, 1, VS_SEP);
         vg_text("2", 160, 148, VG_BIG, VS_TCOL[0], VG_LEFT);

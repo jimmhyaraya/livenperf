@@ -1653,10 +1653,45 @@ static int web_state(char *o, int n)
     memcpy(o, web_st, (size_t)l);
     return l;
 }
+/* A tap whose on and off come together (the radio hands them over in one go) would make no sound: its off waits till the key
+ * has been down for 30 ms. By the clock here, never by the page's */
+#define WEB_TAP 0.030
+static struct { double on, due; uint8_t m[3]; } web_key[128];
 static void web_gone(void)                            /* the page went: its keys let go, no reader for the pushes */
 {
+    memset(web_key, 0, sizeof web_key);
     held_gone(WEB_C, -1);
     lnp_route_gone(&seq_route, WEB_C, -1);
+}
+static void web_in(const uint8_t *m, int n)
+{
+    in_c = WEB_C, in_p = 0;
+    lnp_route_in(&seq_route, m, n, WEB_C, 0, (uint32_t)(now_s() * 1000.0));
+    midi_in_bytes(m, n);
+    in_c = in_p = -1;
+}
+static void web_taps(double t)
+{
+    int k;
+    for (k = 0; k < 128; k++)
+        if (web_key[k].due > 0 && t >= web_key[k].due)
+            web_key[k].due = 0, web_in(web_key[k].m, 3);
+}
+static void web_note(const uint8_t *m)
+{
+    int on = (m[0] & 0xF0) == 0x90 && m[2], k = m[1] & 127;
+    double t = now_s();
+    if ((m[0] & 0xF0) != 0xB0) {
+        if (web_key[k].due > 0)                      /* (again before its off: the off first) */
+            web_key[k].due = 0, web_in(web_key[k].m, 3);
+        if (on)
+            web_key[k].on = t;
+        else if (t - web_key[k].on < WEB_TAP) {
+            memcpy(web_key[k].m, m, 3), web_key[k].due = web_key[k].on + WEB_TAP;
+            return;
+        }
+    }
+    web_in(m, 3);
 }
 static void web_poll(void)
 {
@@ -1664,6 +1699,7 @@ static void web_poll(void)
     int k;
     if (web_lfd < 0)
         return;
+    web_taps(now_s());
     if (web_fd < 0) {
         if ((web_fd = accept4(web_lfd, 0, 0, SOCK_NONBLOCK | SOCK_CLOEXEC)) < 0)
             return;
@@ -1687,10 +1723,10 @@ static void web_poll(void)
         } else if (b[0] == 'G') {
             web_gone();
         } else if (b[0] == 'S' && web_on && n > 3 && (lnp_rt_kind(b + 1, (int)n - 1) == 2 || (n == 4 && b[1] >= 0x80 && b[1] < 0xC0 && (b[1] & 15) != 15))) {
-            in_c = WEB_C, in_p = 0;
-            lnp_route_in(&seq_route, b + 1, (int)n - 1, WEB_C, 0, (uint32_t)(now_s() * 1000.0));
-            midi_in_bytes(b + 1, (int)n - 1);
-            in_c = in_p = -1;
+            if (n == 4)
+                web_note(b + 1);
+            else
+                web_in(b + 1, (int)n - 1);
             web_in_n++;
         }
     }

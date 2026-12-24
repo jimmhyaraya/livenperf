@@ -14,7 +14,8 @@ SDL="${SDL:-$(${PKG_CONFIG:-pkg-config} --exists sdl2 2>/dev/null && echo 1 || e
 # the version on the splash and in INFO: LNP_VERSION, or the core's own (lnp_ver.h, "2.4-DEV": 2.4)
 VER="${LNP_VERSION:-$(sed -n 's/^#define LNP_DEV_VERSION "\([0-9.]*\).*/\1/p' firmware/src/lnp_ver.h)}"
 case "$VER" in ''|*[!0-9.]*) echo "linux: LNP_VERSION '$VER' is not X.Y.Z"; exit 1 ;; esac
-CF="-O2 -ffast-math -g -w -DLNP_VERSION=\"$VER\" -I$SDK/sdk/include -I$SDK/sdk/src $CFLAGS_EXTRA"
+REL=; case "${LNP_VERSION:-}" in [0-9].[0-9]|[0-9].[0-9].*) R="${VER#*.}"; REL="-DLNP_REL=${VER%%.*}${R%%.*}u" ;; esac   # (a release: what the web editor is told, lnp_ver.h)
+CF="-O2 -ffast-math -g -w -DLNP_VERSION=\"$VER\" $REL -I$SDK/sdk/include -I$SDK/sdk/src $CFLAGS_EXTRA"
 LIBS="-lm -lpthread"
 [ -n "$SAN" ] && CF="$CF -fsanitize=$SAN -fno-omit-frame-pointer -O1" && LIBS="$LIBS -fsanitize=$SAN"
 HF="-DLNP_ALSA=$ALSA -DLNP_SDL=$SDL"

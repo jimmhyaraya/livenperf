@@ -22,6 +22,7 @@ case "${VER:-${GITHUB_REF_NAME:-}}" in
 esac
 case "$VER" in *[!0-9.]*) echo "vibe: LNP_VERSION '$VER' is not X.Y.Z"; exit 1 ;; esac
 VDEF=; [ -n "$VER" ] && VDEF="-DLNP_VERSION=\"$VER\""
+case "$VER" in [0-9].[0-9]|[0-9].[0-9].*) R="${VER#*.}"; VDEF="$VDEF -DLNP_REL=${VER%%.*}${R%%.*}u" ;; esac   # (what the web editor is told: lnp_ver.h)
 CF="-target wasm32-freestanding -O2 -ffast-math -fno-builtin-memset -matomics -mbulk-memory -I$SDK/sdk/include -I$SDK/sdk/src $VDEF ${VIBE_CFLAGS:-}"   # (VIBE_CFLAGS: e.g. -DLNP_V21=1)
 "$ZIG" cc $CF -w -I$DIR/freestanding -Ibuild/gen -Ifirmware/src -Ifirmware/hal -c -o "$T/livenperf.o" "$DIR/livenperf.c"
 "$ZIG" cc $CF -w -c -o "$T/vibe_sdk.o" "$SDK/sdk/src/vibe_sdk.c"

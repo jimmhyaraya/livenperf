@@ -737,3 +737,17 @@ PRESET: ENTER, HOLD DATA PUSH	ПРЕСЕТ: {ENTER}, ЗАТЕМ ДЕРЖАТЬ {
 GRID, BPM, NAME  THE REST: HOLD DATA PUSH	GRID, BPM, ИМЯ  ОСТАЛЬНОЕ: ДЕРЖАТЬ {DATA PUSH}	
 IT STARTS DRUMS MUTED	СТАРТ БЕЗ УДАРНЫХ	
 IT STARTS DRUMS ON	СТАРТ С УДАРНЫМИ	
+WI-FI	WI-FI	
+JOIN THE WI-FI	ВОЙДИ В WI-FI	?
+PASSWORD	ПАРОЛЬ	?
+OPEN THE EDITOR	ОТКРОЙ РЕДАКТОР	?
+PIN	PIN	
+THE EDITOR ON YOUR PHONE, NO CABLE	РЕДАКТОР НА ТЕЛЕФОНЕ, БЕЗ КАБЕЛЯ	?
+STARTING	ЗАПУСК	?
+WI-FI IS OFF	WI-FI ВЫКЛЮЧЕН	?
+OFF AT EACH START, AND ALWAYS IN SHOW	ВЫКЛЮЧЕН ПРИ КАЖДОМ ЗАПУСКЕ И ВСЕГДА В SHOW	?
+WI-FI IS OFF IN SHOW	В SHOW WI-FI ВЫКЛЮЧЕН	?
+NO WI-FI	НЕТ WI-FI	?
+WI-FI FILE MISSING	НЕТ ФАЙЛА WI-FI	?
+WI-FI DID NOT START	WI-FI НЕ ЗАПУСТИЛСЯ	?
+WEB SERVER	ОШИБКА ВЕБ-СЕРВЕРА	?

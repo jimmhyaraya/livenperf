@@ -1,0 +1,6 @@
+# The image with Wi-Fi, for the editor on the box (README.txt, "Wi-Fi"). Merged over livenperf_opi_zero2w_defconfig.
+BR2_PACKAGE_LNP_WIFI=y
+BR2_PACKAGE_UWE5622=y
+BR2_LINUX_KERNEL_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_LIVENPERF_PATH)/board/opi-zero2w/linux.fragment $(BR2_EXTERNAL_LIVENPERF_PATH)/board/opi-zero2w/wifi/linux.fragment"
+BR2_LINUX_KERNEL_CUSTOM_DTS_DIR="$(BR2_EXTERNAL_LIVENPERF_PATH)/board/opi-zero2w/dts $(BR2_EXTERNAL_LIVENPERF_PATH)/board/opi-zero2w/wifi/dts"
+BR2_PACKAGE_BUSYBOX_CONFIG_FRAGMENT_FILES="$(BR2_EXTERNAL_LIVENPERF_PATH)/board/opi-zero2w/wifi/busybox.fragment"
