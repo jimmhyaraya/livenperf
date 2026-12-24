@@ -239,6 +239,8 @@ export const SYNTHS = { "J-PRO": PRO, "J-106": J106, "J-MINI": MINI, "J-8": J8, 
 export const synthOf = (yeEngine) => Object.values(SYNTHS).find((s) => s.ye === yeEngine);
 
 const groups = (s) => { const own = new Set(s.groups.flatMap((g) => g.ye)); return [...COMMON.filter((g) => !g.ye.some((n) => own.has(n)) || g.k === "LEVEL"), ...s.groups]; };
+// the ids of LIVEnPERF's values that the YE's record of this synth has
+export const idsOf = (s) => [...new Set(groups(s).flatMap((g) => g.lnp))];
 const up = (s, o) => s.louder + Math.round(s.lift ? s.lift(o) : 0);
 const noter = () => { const l = []; return [l, (why, what, was, now, x) => l.push({ why, what, was, now, ...(x === undefined ? {} : { by: x }) })]; };
 const copy = (o, y0, n) => { if (n === "relOff") o.P_FM3_REL = (o.P_FM3_REL & ~64) | (y0.P_FM3_REL & 64); else if (n === "dst") o.P_FM3_REL = (o.P_FM3_REL & 64) | (y0.P_FM3_REL & ~64); else o[n] = y0[n]; };
