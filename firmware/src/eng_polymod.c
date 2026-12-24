@@ -78,11 +78,19 @@ static inline uint32_t lnp_pro_fak(const int16_t *p, uint32_t ti) { return je_pr
 #define PRO_BPW(p) (LNP_PRO_ORIG(p) ? JE_PRO_BPW : 142)
 #define PRO_LORATE(p, t) (LNP_PRO_ORIG(p) ? je_pro_lo(t) : (uint32_t)((t) * (t) / 4 + 1) * 24348u)
 #define PRO_LOMOD(p, r, l) (LNP_PRO_ORIG(p) && (l) ? je_pro_lomod(r, l) : (r))
-static inline uint32_t lnp_pro_envk(const int16_t *p, uint32_t id, uint32_t ti)
+/* the RELEASE switch off (P_X19's bit 1; the Yei Edition's PRO_PMDST bit 6): the two envelopes' RELEASE the short
+ * one, never past the table's 40, the knobs' values kept. Its 0, every sound of before: RELEASE on */
+#define LNP_PRO_RELOFF(p) (((p)[P_X19] & 2) != 0)
+#define PRO_SW_RELOFF(p) LNP_PRO_RELOFF(p)
+#define PRO_SW_RELSET(p, off) ((p)[P_X19] = (int16_t)(((p)[P_X19] & ~2) | ((off) ? 2 : 0)))
+static inline uint32_t lnp_pro_envk(const int16_t *p, uint32_t id, uint32_t ti, int rel)
 {
-    return LNP_PRO_ORIG(p) ? je_pro_envk((uint32_t)p[id], lnp_pro_tk[ti]) : ENV_EXP[p[id] & 127];
+    uint32_t i = (uint32_t)p[id] & 127u, x = LNP_PRO_ORIG(p) ? i * 165u / 127u : i;
+    if (rel && LNP_PRO_RELOFF(p))
+        return ENV_EXP[x < 40u ? x : 40u];
+    return LNP_PRO_ORIG(p) ? je_pro_envk(i, lnp_pro_tk[ti]) : ENV_EXP[i];
 }
-#define PRO_EXPK(p, id, rel) lnp_pro_envk(p, id, PRO_TI)
+#define PRO_EXPK(p, id, rel) lnp_pro_envk(p, id, PRO_TI, rel)
 #define PRO_FENV(e, p) (LNP_PRO_ORIG(p) ? JE_PRO_FENV(e, lnp_pro_g[PRO_TI][0]) : (int32_t)(((int64_t)(e) * lnp_pro_g[PRO_TI][0]) >> 15))
 #define LNP_PRO_WM(p) ((p)[P_X16] >= 8)
 #define PRO_NOISE P_X2
@@ -236,7 +244,7 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
     [5] = {"DEST", F_INT, 0, 63, 0, 0, 0}, [6] = {"OSCB", F_PCT, 0, 127, 0, 0, 0}, [7] = {"FINB", F_PCT, 0, 127, 0, 0, 0},
     [12] = {"ACUT", F_PCT, 0, 127, 0, 0, 0}, [13] = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, [14] = {"LFS", F_INT, 0, 63, 0, 0, 0},
     [15] = {"MIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 80, 0, 0, 0}, [18] = {"ATK+", F_INT, 0, 27, 0, 0, 0},
-    [19] = {"ORIG", F_INT, 0, 1, 0, 0, 0},              /* (LNP_PRO_ORIG: the original's laws) */
+    [19] = {"ORIG", F_INT, 0, 3, 0, 0, 0},              /* (LNP_PRO_ORIG: the original's laws) */
 };
 
 /* (2.7, UX 24-Dec) the original's switches as groups, a knob each (shared/engines/je_pro_sw.h: what each means in the
@@ -257,7 +265,6 @@ static const param_desc_t POLYMOD_XEDIT[NPX] = {
 #endif
 #include "../../shared/engines/je_pro_sw.h"
 #undef JE_NO_WHEEL
-#define PRO_NO_REL 1
 enum { PRO_CUTALL = P_SW0 + PRO_SW_N, PRO_FRQAK, PRO_PWAK, PRO_PWBK, PRO_MIXA, PRO_FATKD };
 _Static_assert(PRO_FATKD < P_SW0 + P_SWN, "the groups' ids");
 #if LNP_PANEL_SHORT

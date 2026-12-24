@@ -430,7 +430,15 @@ int main(void)
 #else
       CHECK(go(P_SW0 + PRO_SW_WMFREQ) < 4u && go(P_SW0 + PRO_SW_WMREST) < 4u && go(P_X15) < 4u, "the SMK-37: WHEEL-MOD's three places");
 #endif
-      CHECK(go(P_SW0 + PRO_SW_REL) == 9u, "no RELEASE switch yet"); }
+      /* (after 2.7) the RELEASE switch: lit in every sound of before; off, the mark in P_X19's bit 1, the knobs kept */
+      k = go(P_SW0 + PRO_SW_REL);
+      CHECK(k < 4u && grp(PRO_SW_REL) == 1 && !(p[P_X19] & 2) && !strcmp(shown(k), "ON"), "the RELEASE switch has its place, lit (%u, %s)", k, k < 4u ? shown(k) : "-");
+      { int16_t rel = p[P_REL], fr = p[P_X11], x5 = p[P_X5];
+        knob(EN_K1 + k, -1);
+        CHECK(grp(PRO_SW_REL) == 0 && (p[P_X19] & 2) && p[P_REL] == rel && p[P_X11] == fr && p[P_X5] == x5 && !strcmp(shown(k), "OFF"),
+              "turned left: off, both RELEASE knobs and POLY MOD as they were (%d, %s)", p[P_X19], shown(k));
+        knob(EN_K1 + k, 1);
+        CHECK(grp(PRO_SW_REL) == 1 && !(p[P_X19] & 2), "and on again (%d)", p[P_X19]); } }
     {   /* (QA S27-05) the filter's ATTACK at its end, then turned on ENV > ENV FLT: no steps past 127 left under it */
         int16_t *p = TSEL->p;
         uint32_t k = 9u, r, j;

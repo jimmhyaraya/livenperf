@@ -312,7 +312,7 @@ static void yei074(void)
         memset(q, 0, sizeof q);
         for (d = 0; d < 128u; d++) {
             q[P_DEC] = q[P_REL] = (int16_t)d;
-            bad += lnp_pro_envk(q, P_DEC, 2) != ENV_EXP[d] || lnp_pro_envk(q, P_REL, 2) != ENV_EXP[d];
+            bad += lnp_pro_envk(q, P_DEC, 2, 0) != ENV_EXP[d] || lnp_pro_envk(q, P_REL, 2, 1) != ENV_EXP[d];
         }
         CHK(!bad, "no mark: DECAY and RELEASE by the table, every value (%u differ)", bad);
         q[P_X19] = 1;
@@ -320,7 +320,7 @@ static void yei074(void)
             uint32_t ix = d * 165u / 127u, k;
             q[P_DEC] = (int16_t)d;
             for (mv = 0, i = 0; i < 16u; i++)
-                lnp_pro_block(2, q, 0), k = lnp_pro_envk(q, P_DEC, 2), mv += k != 0,
+                lnp_pro_block(2, q, 0), k = lnp_pro_envk(q, P_DEC, 2, 0), mv += k != 0,
                 bad += k != 0 && k != (ix <= 127u ? ENV_EXP[ix] : ENV_EXP[ix - 38u]);
             bad += mv != (ix <= 127u ? 16u : 1u);
         }
@@ -329,12 +329,46 @@ static void yei074(void)
         {
             uint32_t m[2] = {0, 0};
             for (i = 0; i < 64u; i++)
-                lnp_pro_block(i & 1u, q, 0), m[i & 1u] += lnp_pro_envk(q, P_DEC, i & 1u) != 0;
+                lnp_pro_block(i & 1u, q, 0), m[i & 1u] += lnp_pro_envk(q, P_DEC, i & 1u, 0) != 0;
             CHK(m[0] == 2 && m[1] == 2, "the mark, two J-PRO parts: each has its one block in 16 (%u and %u of 32)", m[0], m[1]);
         }
         fe0 = (int32_t)(((int64_t)32767 * 1280) >> 15), fe1 = JE_PRO_FENV(32767, 1280);
         CHK(fe1 > fe0 && PRO_BPW(q) == JE_PRO_BPW && PRO_WFULL(q) && PRO_BFILT(q) == JE_PRO_BFILT_AUDIO,
             "the mark: the filter envelope reaches further (%d over %d), the pulse goes all the way, B's own reach", fe1, fe0);
+        /* the RELEASE switch off: RELEASE never past the table's 40, DECAY untouched; with the laws, by their scale */
+        q[P_X19] = 2;
+        for (bad = 0, d = 0; d < 128u; d++) {
+            q[P_DEC] = q[P_REL] = (int16_t)d;
+            bad += lnp_pro_envk(q, P_REL, 2, 1) != ENV_EXP[d < 40u ? d : 40u] || lnp_pro_envk(q, P_DEC, 2, 0) != ENV_EXP[d];
+        }
+        CHK(!bad, "RELEASE off: the short one, the table's 40 at the most; DECAY as it was (%u differ)", bad);
+        q[P_X19] = 3;
+        for (bad = 0, d = 0; d < 128u; d++) {
+            uint32_t ix = d * 165u / 127u;
+            q[P_REL] = (int16_t)d;
+            bad += lnp_pro_envk(q, P_REL, 2, 1) != ENV_EXP[ix < 40u ? ix : 40u];
+        }
+        CHK(!bad, "RELEASE off with the original's laws: the short one on their scale (%u differ)", bad);
+        {   /* heard: a note let go, the tail a second later */
+            static const set_t SR[] = {{P_REL, 110}, {P_X11, 110}, {P_SUS, 127}, END};
+            double e[2];
+            uint32_t z;
+            for (z = 0; z < 2u; z++) {
+                track_t *tt = &trk[0];
+                int32_t o[CTL];
+                uint32_t ff, j;
+                play(A, SR);
+                tt->p[P_X19] = (int16_t)(z ? 2 : 0);
+                trk_note_off(tt, 57 - tt->p[P_TRANS]);
+                for (e[z] = 0, ff = 0; ff < 48000u; ff += CTL) {
+                    track_render(tt, o, CTL);
+                    if (ff >= 24000u)
+                        for (j = 0; j < CTL; j++)
+                            e[z] += (double)o[j] * o[j];
+                }
+            }
+            CHK(e[0] > 1e6 && e[1] < e[0] / 100, "RELEASE at 110: the tail rings half a second on; the switch off, gone (%.0f, %.0f)", e[0], e[1]);
+        }
         q[P_X19] = 0;
         CHK(!PRO_WFULL(q) && PRO_BPW(q) == 142 && PRO_BFILT(q) == 99 && PRO_LORATE(q, 40) == (uint32_t)(40 * 40 / 4 + 1) * 24348u,
             "no mark: the pulse, B's reach and LO FREQ's rate of 2.7");
