@@ -271,7 +271,10 @@ static void pro_render_063(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 
 /* a stage's coefficient g / (1 + g), g = tan(pi fc / FS), Q16, of the cutoff steps 0 .. 127 (30 Hz .. 16 kHz, CUTOFF_HZ):
  * straight from the frequency (SVF_G's Q12 is up to 3 % off at the bottom: half a semitone of a singing filter) */
-static const uint16_t PRO_G[129] = {
+#ifndef LNP_TAB_HOT                     /* (a host that orders its image: a place for the table every block reads) */
+#define LNP_TAB_HOT
+#endif
+static const uint16_t PRO_G[129] LNP_TAB_HOT = {
     140, 147, 154, 162, 170, 179, 188, 197, 207, 218, 229, 240,
     253, 265, 279, 293, 307, 323, 339, 356, 374, 393, 413, 434,
     456, 479, 503, 528, 554, 582, 612, 642, 674, 708, 744, 781,
@@ -333,6 +336,49 @@ static inline int32_t pro_plain(uint32_t pls, uint32_t ph, uint32_t w)
     int32_t s = (int32_t)(ph >> 16) - 32768;
     return (pls ? s - ((int32_t)((ph + w) >> 16) - 32768) : s) >> 1;
 }
+
+/* A's loop with B bending it, sample by sample. BOTH: A's two waves at once; BLIM: B's reach on A's pitch kept within
+ * pro_exp's -1 .. 1.99 octaves, which one wave of B at a pitch never leaves (its 0 .. 65535 or -32768 .. 32767 times at
+ * most 20447 of 32768; QA swept every pitch and width: -20128 .. 61021) and two or three summed, or a very slow B, do. Twice below, so a sound with neither pays for neither (LIVEnPERF 2.7: the Pro's
+ * load; the same to the last bit) */
+#define PRO_BEND(BOTH, BLIM) \
+        for (i = 0; i < n; i++) {                                                                                                \
+            uint32_t inc = sb ? pro_exp(ia, BLIM(mulq15(bb[i], sb))) : ia;   /* (pro_exp: -1 .. 1.99 octaves) */                 \
+            int32_t a;                                                                                                           \
+            ia += (uint32_t)dia;                                                                                                 \
+            if (wm | dwm) {                                                                                                      \
+                w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(bb[i], wm), -PRO_WLIM(p), PRO_WLIM(p)) << 17);                    \
+                pw0 += dw, wm += dwm;                                                                                            \
+            } else {                                                                                                             \
+                w += (uint32_t)dw;                                                                                               \
+            }                                                                                                                    \
+            if (sync && pb < ib) {                      /* B wrapped since the last sample: A starts over there */               \
+                uint32_t d = ib >> 15, tq = d ? pb / d : 0u, i2 = inc >> 15, pre, u;                                             \
+                int32_t h;                                                                                                       \
+                tq = tq > 32767u ? 32767u : tq;         /* how long ago, Q15 of a sample */                                      \
+                pre = pa - tq * i2;                     /* where A was then */                                                   \
+                h = pro_plain(pls, 0, w) - pro_plain(pls, pre, w);   /* the step */                                              \
+                if (BOTH)                                                                                                        \
+                    h += pro_plain(!pls, 0, w) - pro_plain(!pls, pre, w);                                                        \
+                if (pa >= inc)                          /* (A about to wrap by itself: its own is in already) */                 \
+                    mix[i] += ((h >> 2) * (int32_t)((tq * tq) >> 15)) >> 14;                                                     \
+                pa = tq * i2;                                                                                                    \
+                u = 32767u - tq;                                                                                                 \
+                a = pro_plain(pls, pa, w) + (BOTH ? pro_plain(!pls, pa, w) : 0) - (((h >> 2) * (int32_t)((u * u) >> 15)) >> 14); \
+            } else {                                                                                                             \
+                if (BOTH) {                             /* (the two waves: A's saw computed once, the same sample) */            \
+                    int32_t s_ = pro_saw(pa, inc);                                                                               \
+                    a = ((s_ - pro_saw(pa + w, inc)) >> 1) + (s_ >> 1);                                                          \
+                } else {                                                                                                         \
+                    a = pro_osc(pls, pa, inc, w);                                                                                \
+                }                                                                                                                \
+            }                                                                                                                    \
+            pa += inc;                                                                                                           \
+            pb += ib;                                                                                                            \
+            mix[i + 1u] += a;                                                                                                    \
+        }
+#define PRO_LIM1(x) (x)
+#define PRO_LIM3(x) clamp(x, -32768, 65535)
 
 /* s[4]: the mix's last sample and, below bit 8, PW, which goes from the last block's to this one's sample by sample. With
  * JE_OLD_LAW the mix's alone, as 0.6.5's sounds have it: PW moves at the block's edge, and s[4] is pro_render_063's too */
@@ -478,7 +524,7 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     if (!wm && !dwm) {
         pw = clamp(pw, -PRO_WLIM(p), PRO_WLIM(p)), pw0 = clamp(pw0, -PRO_WLIM(p), PRO_WLIM(p));
         w += (uint32_t)pw0 << 17;
-        dw = (pw - pw0) * (1 << 14) / (int32_t)n * 8;
+        dw = pw == pw0 ? 0 : (pw - pw0) * (1 << 14) / (int32_t)n * 8;   /* (no division for a width at rest) */
     } else {
         dw = (pw - pw0) / (int32_t)n;
     }
@@ -580,40 +626,11 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
 #endif
         pb += ib * n;
     } else {
-        for (i = 0; i < n; i++) {
-            uint32_t inc = sb ? pro_exp(ia, clamp(mulq15(bb[i], sb), -32768, 65535)) : ia;   /* (pro_exp: -1 .. 1.99 octaves) */
-            int32_t a;
-            ia += (uint32_t)dia;
-            if (wm | dwm) {
-                w = (1u << 31) + ((uint32_t)clamp(pw0 + mulq15(bb[i], wm), -PRO_WLIM(p), PRO_WLIM(p)) << 17);
-                pw0 += dw, wm += dwm;
-            } else {
-                w += (uint32_t)dw;
-            }
-            if (sync && pb < ib) {                      /* B wrapped since the last sample: A starts over there */
-                uint32_t d = ib >> 15, tq = d ? pb / d : 0u, i2 = inc >> 15, pre, u;
-                int32_t h;
-                tq = tq > 32767u ? 32767u : tq;         /* how long ago, Q15 of a sample */
-                pre = pa - tq * i2;                     /* where A was then */
-                h = pro_plain(pls, 0, w) - pro_plain(pls, pre, w);   /* the step */
-                if (both)
-                    h += pro_plain(!pls, 0, w) - pro_plain(!pls, pre, w);
-                if (pa >= inc)                          /* (A about to wrap by itself: its own is in already) */
-                    mix[i] += ((h >> 2) * (int32_t)((tq * tq) >> 15)) >> 14;
-                pa = tq * i2;
-                u = 32767u - tq;
-                a = pro_plain(pls, pa, w) + (both ? pro_plain(!pls, pa, w) : 0) - (((h >> 2) * (int32_t)((u * u) >> 15)) >> 14);
-            } else {
-                if (both) {                             /* (the two waves: A's saw computed once, the same sample) */
-                    int32_t s = pro_saw(pa, inc);
-                    a = ((s - pro_saw(pa + w, inc)) >> 1) + (s >> 1);
-                } else {
-                    a = pro_osc(pls, pa, inc, w);
-                }
-            }
-            pa += inc;
-            pb += ib;
-            mix[i + 1u] += a;
+        if (!both && !xb && ib >= 0x18000u) {            /* (QA S27-18: a B this slow, LO FREQ's 2, takes blep past 32 bits
+                                                         * at its wrap and B past its range: the bound stays) */
+    PRO_BEND(0, PRO_LIM1)
+        } else {
+    PRO_BEND(both, PRO_LIM3)
         }
     }
 #ifdef PRO_MORE

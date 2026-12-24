@@ -744,7 +744,7 @@ static __attribute__((noinline)) void rev_plate(const int32_t *rev_in, int32_t *
             v = x - PL_TZ(y, gi);
             a[pl.iw[k]] = PL_S16(v);
             pl.iw[k] = pl.iw[k] + 1u >= PL_IN[k] ? 0u : pl.iw[k] + 1u;
-            x = y + PL_TZ(v, gi);
+            x = y + PL_TZ(PL_S16(v), gi);       /* (QA Y79-1: v as the line took it; 32 bits) */
         }
         ea = PL_TAP(PL_D4, PL_LEN[PL_D4]);              /* the halves' ends, into each other */
         eb = PL_TAP(PL_D2, PL_LEN[PL_D2]);
