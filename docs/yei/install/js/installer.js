@@ -51,7 +51,7 @@ const T = {
     famAck: "I have a backup, or I accept losing that data.",
     xiaoLink: "Recovery", xiaoAck: "I understand, and I know where the recovery guide is.",
     found: (t) => `Found: <span class="dev">${t}</span>`,
-    found1: (cur) => `It runs ${cur}.`, onlySmk: "The Yei Edition is only for the SMK-37 Pro and the SMK-37 Elite. For an FM-1, install LIVEnPERF: ", foundFam: (cur, pkg) => `It runs ${cur}. This page installs ${pkg}: read the notice below.`,
+    found1: (cur) => `It runs ${cur}.`, found2: "It runs another firmware (factory or third party).", onlySmk: "The Yei Edition is only for the SMK-37 Pro and the SMK-37 Elite. For an FM-1, install LIVEnPERF: ", foundFam: (cur, pkg) => `It runs ${cur}. This page installs ${pkg}: read the notice below.`,
     foundOurs: "It runs LIVEnPERF (or SLOOP on an FM-1): it will be updated with the package for its model.",
     foundStock: "It runs another firmware (factory or third party). Choose the model in your hands.",
     foundLoader: "An earlier update was interrupted: the unit is waiting in update mode. Install to finish it.",
@@ -141,7 +141,7 @@ const T = {
     famAck: "Tengo un respaldo, o acepto perder esos datos.",
     xiaoLink: "Recuperación", xiaoAck: "Entiendo, y sé dónde está la guía de recuperación.",
     found: (t) => `Encontrado: <span class="dev">${t}</span>`,
-    found1: (cur) => `Tiene ${cur}.`, onlySmk: "La Yei Edition es solo para SMK-37 Pro y SMK-37 Elite. Para un FM-1, instala LIVEnPERF: ", foundFam: (cur, pkg) => `Tiene ${cur}. Esta página instala ${pkg}: lee el aviso de más abajo.`,
+    found1: (cur) => `Tiene ${cur}.`, found2: "Tiene otro firmware (de fábrica o de terceros).", onlySmk: "La Yei Edition es solo para SMK-37 Pro y SMK-37 Elite. Para un FM-1, instala LIVEnPERF: ", foundFam: (cur, pkg) => `Tiene ${cur}. Esta página instala ${pkg}: lee el aviso de más abajo.`,
     foundOurs: "Tiene LIVEnPERF (o SLOOP en un FM-1): se actualizará con el paquete de su modelo.",
     foundStock: "Tiene otro firmware (de fábrica o de terceros). Elige el modelo que tienes en las manos.",
     foundLoader: "Una actualización anterior se interrumpió: el equipo espera en modo de actualización. Instala para terminarla.",
@@ -287,7 +287,7 @@ function renderFound() {
   const k = devKind();
   f.className = "msg" + (k === "foreign" ? " err" : "");
   const fd = famOf(dev.text), fp = famOf(((manifest && Object.values(manifest.models).find((m) => m.product)) || {}).product);   // (this page's edition)
-  const note = k === "foreign" ? t("foreign", dev.text) : noFm1() ? t("found1", famName(fd)) : k === "ours" && fd && fp && fd !== fp ? t("foundFam", famName(fd), famName(fp)) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
+  const note = k === "foreign" ? t("foreign", dev.text) : noFm1() && k !== "loader" ? (k === "ours" ? t("found1", famName(fd)) : t("found2")) : k === "ours" && fd && fp && fd !== fp ? t("foundFam", famName(fd), famName(fp)) : t({ ours: "foundOurs", stock: "foundStock", loader: "foundLoader" }[k]);
   f.innerHTML = t("found", dev.text.replace(/</g, "&lt;")) + "<br>";
   f.append(note);
 }

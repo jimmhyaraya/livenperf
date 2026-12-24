@@ -146,6 +146,7 @@ badSha.models.fm1.sha256 = "0".repeat(64);
 
 // (the identities follow packages.json: a unit that comes back with another one is a "Written, but…" error)
 const v27 = JSON.parse(JSON.stringify(allOn)); v27.version = "2.7"; for (const m of Object.values(v27.models)) { m.note = "v27Note"; m.product = m.product.replace(/_567\d{3}$/, "_567270"); }
+const v210 = JSON.parse(JSON.stringify(v27)); v210.version = "2.10";
 const yeiOn = JSON.parse(JSON.stringify(allOn)); for (const m of Object.values(yeiOn.models)) m.product = m.product.replace(/_567\d{3}$/, "_568067"); delete yeiOn.models.fm1;   // (the Yei's page, for what it says before Install)
 const unitOf = (k) => ({ file: base.models[k].file, loaderId: "ota-" + base.models[k].product.split("_")[0] + "_900", after: base.models[k].product });
 const FM1 = unitOf("fm1"), PRO = unitOf("pro"), ELITE = unitOf("elite");
@@ -173,7 +174,7 @@ async function exampleFiles() {
   const FM6SYX = fs.readFileSync(path.join(HERE, "..", "..", "docs", "fm6", "examples", "livenperf-fm6.syx"));
   const REAL = path.join(HERE, "..", "..", "docs", "samples", "examples");   // (Core's build, when present)
   const real = fs.existsSync(path.join(REAL, "index.json")) ? { index: JSON.parse(fs.readFileSync(path.join(REAL, "index.json"))), files: Object.fromEntries(fs.readdirSync(REAL).filter((f) => f.endsWith(".bin")).map((f) => [f, fs.readFileSync(path.join(REAL, f))])) } : null;
-  const sites = { ...(real ? { real: site(base, real) } : {}), base: site(base), all: site(allOn), off: site(offSmk), noted: site(noted), yei: site(yeiOn), v27: site(v27), bad: site(badSha), ex: site(base, EXF.good), exBad: site(base, EXF.broken),
+  const sites = { ...(real ? { real: site(base, real) } : {}), base: site(base), all: site(allOn), off: site(offSmk), noted: site(noted), yei: site(yeiOn), v27: site(v27), v210: site(v210), bad: site(badSha), ex: site(base, EXF.good), exBad: site(base, EXF.broken),
     fm6: site(base, EXF.good, FM6SYX), fm6Only: site(base, null, FM6SYX) };
   const srv = {};
   for (const [k, d] of Object.entries(sites)) srv[k] = await serve(d);
@@ -241,13 +242,13 @@ async function exampleFiles() {
     ok((await text(page, "#found")).includes(`It runs ${cur}. This page installs ${pkg}:`) && w.includes(`runs ${cur}. This package is ${pkg}.`) && w.includes(cur === "LIVEnPERF" ? ": banks, presets and settings." : ": presets and settings.") && w.includes(`only loads in ${cur}:`) && await page.isVisible("#famLink") && ed.test(await page.getAttribute("#famLink", "href")) && !/presets stay/.test(await text(page, "#warnBox")) && off, `${on} on the unit, the other edition's package: said, its own editor linked, Install off`);
     await page.check("#ack"); ok(!(await page.isDisabled("#go")), "  ticked: Install on"); await ctx.close();
   }
-  for (const [id, both] of [["567260", false], ["567251", true]]) {   /* the 2.7 package: 2.6's USER > NAME notice says it is fixed; its own note, and 2.6's too for a unit from before */
-    const { page, ctx } = await open("v27", [{ ...ELITE, identity: "SMK-37 Elite_" + id, name: "SMK-37 Elite" }]); await connect(page); const w = await text(page, "#warnBox"), t26 = await text(page, "#note26");
-    ok(/Fixed in 2\.7/.test(t26) && /backup made before/.test(t26) && /CHIP and OPS4 are retired/.test(w) && /2\.6 renews/.test(w) === both, `the 2.7 package over ${id}: its notes`); await ctx.close();
+  for (const [id, both, at = "v27"] of [["567260", false], ["567251", true], ["567270", false, "v210"]]) {   /* the 2.7 package: 2.6's USER > NAME notice says it is fixed; its own note, and 2.6's too for a unit from before */
+    const { page, ctx } = await open(at, [{ ...ELITE, identity: "SMK-37 Elite_" + id, name: "SMK-37 Elite" }]); await connect(page); const w = await text(page, "#warnBox"), t26 = await text(page, "#note26");
+    ok(/Fixed in 2\.7/.test(t26) && /backup made before/.test(t26) && /CHIP and OPS4 are retired/.test(w) && /2\.6 renews/.test(w) === both, `the ${at} package over ${id}: its notes`); await ctx.close();
   }
-  {   /* (QW-27-10) an FM-1 on the Yei Edition's page: it has no package for it, and says where to go */
-    const { page, ctx } = await open("yei", [{ ...FM1, file: null, identity: "FM-1_567260", name: "LIVEnPERF FM-1" }]); await connect(page); const w = await text(page, "#modelMsg");
-    ok(/only for the SMK-37 Pro and the SMK-37 Elite/.test(w) && /\/install\/$/.test(await page.getAttribute("#modelMsg a", "href")) && !/notice below/.test(await text(page, "#found")) && await page.isDisabled("#go"), "an FM-1 on the Yei Edition's page: only for the SMK-37, with the link"); await ctx.close();
+  for (const [id, says] of [["567260", /It runs LIVEnPERF\./], ["016", /It runs another firmware \(factory or third party\)\.$/]]) {   /* (QW-27-10, 11) an FM-1 on the Yei Edition's page: it has no package for it, and says where to go */
+    const { page, ctx } = await open("yei", [{ ...FM1, file: null, identity: "FM-1_" + id, name: "FM-1" }]); await connect(page); const w = await text(page, "#modelMsg"), f = (await text(page, "#found")).trim();
+    ok(/only for the SMK-37 Pro and the SMK-37 Elite/.test(w) && /\/install\/$/.test(await page.getAttribute("#modelMsg a", "href")) && says.test(f) && !/notice below/.test(f) && await page.isDisabled("#go"), `an FM-1_${id} on the Yei Edition's page: only for the SMK-37, with the link`); await ctx.close();
   }
   for (const [site, id] of [["base", "910"], ["base", "567250"], ["yei", "568060"]]) {
     const { page, ctx } = await open(site, [{ ...ELITE, identity: "SMK-37 Elite_" + id, name: "SMK-37 Elite" }]);
