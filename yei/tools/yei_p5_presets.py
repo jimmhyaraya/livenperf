@@ -127,6 +127,12 @@ for n, row, lv, tn in zip(NAMES, rows[4:42], LV, TUNE):
              P_TRANS=cl(base - 12, -24, 24), P_LEVEL=lv,
              # CUTOFF past the value's 127 (the sheet's 8.6 with KEYBOARD and up): the rest, PRO_CUTP (eng_polymod.c)
              P_FM1_LEVEL=cl(cut(r["CUTOFF"], cl(base - 12, -24, 24)) - 127, 0, 40) if r["F KBD"] else 0)
+    if n == "Delayed Harm":     # (0.7.7, chosen by ear on the third page, Jim: "the delay and the video's values") the rev. 2
+        # of the video has A 39 semitones over B (its sheet's text: 36), B a triangle alone (the sheet's drawing read
+        # as all three), A's pulse narrower and the top a little more open: measured by bands against its chords
+        v["P_FM4_DEC"] = (v["P_FM4_DEC"] & 64) | 39
+        v["P_E1"], v["P_FM3_ATK"] = 1, (v["P_FM3_ATK"] & ~14) | 4
+        v["P_ED_FX"], v["P_E6"] = 38, v["P_E6"] + 3     # (PW A 5.1 and CUTOFF 5.9 on the sheet)
     out.append((n, [v[i] for i in IDS]))
 print("/* SPDX-License-Identifier: GPL-3.0-only */")
 print("/* J-PRO: the original's factory programs as its panel had them (tools/yei_p5_presets.py; do not edit) */")
