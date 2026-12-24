@@ -41,6 +41,12 @@ h1{font:900 46px/.95 "Big Shoulders Display",Impact,sans-serif;text-transform:up
 .tabs button[aria-pressed=true]{background:var(--pale);border-color:var(--pale);color:#1a0f02;font-weight:600}
 .tools input{flex:1 1 220px}
 .new{flex:none;min-height:46px;padding:0 20px}
+#fw{display:grid;grid-template-columns:auto auto auto;border:1px solid #6b4f33;border-radius:10px;overflow:hidden;margin:2px 0 14px;max-width:460px}
+#fw button{border:0;border-radius:0;padding:0 8px;min-height:46px;white-space:nowrap}
+#fw button+button{border-left:1px solid #6b4f33}
+#fw button:focus-visible{outline-offset:-3px}
+#fw button[aria-pressed=true]{background:var(--pale);color:#1a0f02;font-weight:600}
+#fw b{background:var(--amb);color:#1a0f02;border-radius:99px;padding:1px 8px;margin-left:7px;font-weight:600;font-size:15px}
 #bell{margin-left:auto;white-space:nowrap;padding:0 12px;min-height:46px;background:var(--bg)}
 #bell b{background:var(--amb);color:#1a0f02;border-radius:99px;padding:1px 9px;margin-left:8px;font-weight:600}
 .al{background:var(--bg3);border:1px solid var(--amb);border-radius:12px;padding:14px 16px;margin:0 0 12px}
@@ -110,6 +116,7 @@ dialog h2{font:900 34px/1 "Big Shoulders Display",Impact,sans-serif;text-transfo
 <div class="wrap"><header><h1>Bitácora</h1><span class="who" id="who"></span></header></div>
 <div id="app" hidden>
 <div class="bar"><div class="wrap"><button class="main new" id="new">Nueva observación</button><button id="bell" hidden></button></div></div>
+<div class="wrap"><div id="fw" role="group" aria-label="Firmware"></div></div>
 <div class="wrap" id="decs" role="region" aria-label="Decisiones pendientes"></div>
 <div class="wrap" id="alerts" role="region" aria-label="Avisos nuevos"></div>
 <div class="tools"><div class="wrap"><div class="tabs" id="tabs" role="group" aria-label="Filtrar por estado"></div>
@@ -121,7 +128,7 @@ dialog h2{font:900 34px/1 "Big Shoulders Display",Impact,sans-serif;text-transfo
 <noscript><p class="msg">Esta página necesita JavaScript. Ábrela en Chrome o en Safari.</p></noscript>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt"></h2><form id="f">
 <div class="kinds" id="kinds" role="group" aria-label="Tipo"><button type="button" data-k="observacion">Observación</button><button type="button" data-k="consulta">Consulta</button></div>
-<div class="two"><label>Firmware<select name="product"><option>Yei Edition</option><option>LIVEnPERF</option><option>Otro</option></select></label>
+<div class="two"><label>Firmware<select name="product"><option>Yei Edition</option><option>LIVEnPERF</option><option>Ambos</option><option>Otro</option></select></label>
 <label>Versión<input name="version" maxlength="40" placeholder="0.7.5" autocomplete="off"></label></div>
 <div class="two"><label>Sinte<input name="synth" list="synths" maxlength="40" placeholder="J-PRO" autocomplete="off"></label>
 <label>Sonido o pantalla<input name="sound" maxlength="80" autocomplete="off"></label></div>
@@ -182,7 +189,7 @@ async function load(quiet) {
   try {
     const d = await rpc("obs_list", {});
     mem.set("key", key);
-    items = d.items; me = d.me; alerts = d.alerts || []; decs = d.decisions || []; hasPin = d.pin; drawAlerts();
+    items = d.items; me = d.me; alerts = d.alerts || []; decs = d.decisions || []; hasPin = d.pin; fw ??= firstFw(); drawAlerts();
     if (!seen) { try { seen = JSON.parse(mem.get("seen")); } catch { /* damaged: start again */ } if (!seen) { seen = {}; items.forEach(mark); } }
     $("who").textContent = "Entraste como " + me; $("app").hidden = false; $("enter").hidden = true;
     if (!$("dlg").open) say("");
@@ -194,6 +201,14 @@ async function load(quiet) {
   } finally { busy = false; }
 }
 const when = t => new Date(t).toLocaleString("es-CL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+// which firmware is on view. What names neither of the two concerns both. A decision is about the firmware of its observation
+const FW = ["Yei Edition", "LIVEnPERF"]; let fw = null;
+const inFw = (p, f = fw) => !f || !FW.includes(p) || p === f, decFw = d => items.find(i => i.id === d.item)?.product || FW[0];
+function setFw(f, keep = true) { fw = f; if (keep) mem.set("fw", f || "todo"); drawAlerts(); if (!editing) draw(); }
+function firstFw() {                                     // (until the person chooses: who writes only about one of them starts there)
+  const m = mem.get("fw"), own = [...new Set(items.filter(i => i.author === me).map(i => i.product))];
+  return m ? (FW.includes(m) ? m : "") : own.length === 1 && FW.includes(own[0]) && items.filter(i => i.author === me).length > 4 ? own[0] : "";
+}
 const isNew = i => i.updated_by !== me && (seen[i.id] || 0) < i.rev;
 
 async function act(btn, fn) {
@@ -351,14 +366,19 @@ function notice(a, full) {
     h("h3", {}, a.title), a.body ? h("p", { className: "body" }, a.body) : null, kids.length ? h("div", { className: "row" }, kids) : null);
 }
 function drawAlerts() {
-  const sig = JSON.stringify([alerts, [...gone], decs, me]); if (sig === drawn) return; drawn = sig;       // (untouched while nothing changed: a button is not replaced under the finger)
-  const p = alerts.filter(a => !a.old && !a.seen && !gone.has(a.id)), more = p.length - 3;
+  const sig = JSON.stringify([alerts, [...gone], decs, me, fw]); if (sig === drawn) return; drawn = sig;       // (untouched while nothing changed: a button is not replaced under the finger)
+  const live = alerts.filter(a => !a.old && !a.seen && !gone.has(a.id)), p = live.filter(a => inFw(a.product)), more = p.length - 3, todo = decs.filter(mine), w = todo.filter(d => inFw(decFw(d)));
+  // what waits in the firmware that is not on view shows as a number on its button
+  const away = f => f && fw && f !== fw ? live.filter(a => a.product === f).length + todo.filter(d => decFw(d) === f).length : 0;
+  $("fw").replaceChildren(...[...FW, ""].map(f => { const n = away(f), b = h("button", { type: "button", "aria-pressed": String(f === fw) }, f || "Todo", n ? h("b", {}, String(n)) : null);
+    if (n) b.setAttribute("aria-label", `${f}, ${n} sin ver`); b.onclick = () => { if (editing) return say("Guarda o cancela lo que estás escribiendo."); say(""); setFw(f); }; return b; }));
   $("alerts").replaceChildren(...p.slice(0, 3).map(a => notice(a)));
   if (more > 0) { const b = h("button", { type: "button", className: "link", style: "margin-bottom:12px" }, more === 1 ? "Ver 1 aviso más" : `Ver ${more} avisos más`); b.onclick = () => $("bell").click(); $("alerts").append(b); }
   $("bell").hidden = !alerts.length; $("bell").replaceChildren("Avisos", ...p.length ? [h("b", {}, String(p.length))] : []); $("bell").setAttribute("aria-label", p.length ? `Avisos, ${p.length} sin descartar` : "Avisos");
-  $("all").replaceChildren(...alerts.map(a => notice(a, true)));
-  const w = decs.filter(mine), all = p.length + w.length; $("decs").replaceChildren(...w.slice(0, 2).map(decision));
-  if (w.length > 2) { const b = h("button", { type: "button", className: "link", style: "margin-bottom:12px" }, `Ver las ${w.length} decisiones`); b.onclick = () => { if (editing) return say("Guarda o cancela lo que estás escribiendo."); tab = "decisiones"; draw(); $("tabs").scrollIntoView(); }; $("decs").append(b); }
+  const l = alerts.filter(a => inFw(a.product)); $("all").replaceChildren(...l.length ? l.map(a => notice(a, true)) : [h("p", { className: "none" }, "No hay avisos de " + fw + ".")]);
+  $("decs").replaceChildren(...w.length === 1 ? w.map(decision) : []);
+  if (w.length > 1) { const b = h("button", { type: "button", className: "main" }, "Ver y responder"); b.onclick = () => { if (editing) return say("Guarda o cancela lo que estás escribiendo."); tab = "decisiones"; draw(); $("tabs").scrollIntoView(); scrollBy(0, -70); }; $("decs").append(h("article", { className: "al" }, h("h3", { style: "margin-bottom:10px" }, `Te tocan ${w.length} decisiones`), b)); }
+  const all = live.length + todo.length;
   document.title = (all ? `(${all}) ` : "") + "Bitácora";
 }
 $("bell").onclick = () => { $("amsg").hidden = true; $("adlg").showModal(); $("adlg").scrollTop = 0; };
@@ -396,12 +416,12 @@ function card(i) {
   return h("article", { className: "item" }, left, h("div", { className: "ans" }, st, ansBox, ul, noteBox));
 }
 function draw() {
-  const inTab = (k, i) => TABS[k][1].includes(i.status) && (!TABS[k][2] || i.kind === TABS[k][2]);
-  $("tabs").replaceChildren(...[...Object.keys(TABS), "decisiones"].map(k => { const b = h("button", { type: "button", "aria-pressed": String(k === tab) }, k === "decisiones" ? `Decisiones ${decs.length}` : `${TABS[k][0]} ${items.filter(i => inTab(k, i)).length}`);
+  const its = items.filter(i => inFw(i.product)), ds = decs.filter(d => inFw(decFw(d))), inTab = (k, i) => TABS[k][1].includes(i.status) && (!TABS[k][2] || i.kind === TABS[k][2]);
+  $("tabs").replaceChildren(...[...Object.keys(TABS), "decisiones"].map(k => { const b = h("button", { type: "button", "aria-pressed": String(k === tab) }, k === "decisiones" ? `Decisiones ${ds.length}` : `${TABS[k][0]} ${its.filter(i => inTab(k, i)).length}`);
     b.onclick = () => { if (editing) return say("Guarda o cancela lo que estás escribiendo."); tab = k; draw(); }; return b; }));
   const q = $("q").value.trim().toLowerCase(), hit = i => !q || [i.id, i.product, i.version, i.synth, i.sound, i.body, i.answer, i.author, ...i.notes.map(n => n.body), ...i.audios.map(u => u.text)].join(" ").toLowerCase().includes(q);
-  if (tab === "decisiones") { const l = decs.filter(d => !q || JSON.stringify([d.id, d.question, d.context, d.options, d.comment]).toLowerCase().includes(q)).sort((a, b) => mine(b) - mine(a) || b.id - a.id); return $("list").replaceChildren(...l.length ? l.map(decision) : [h("p", { className: "none" }, q ? "Nada coincide con la búsqueda." : "Todavía no hay decisiones.")]); }
-  const l = items.filter(i => inTab(tab, i) && hit(i)).sort((a, b) => isNew(b) - isNew(a) || b.id - a.id);
+  if (tab === "decisiones") { const l = ds.filter(d => !q || JSON.stringify([d.id, d.question, d.context, d.options, d.comment]).toLowerCase().includes(q)).sort((a, b) => mine(b) - mine(a) || b.id - a.id); return $("list").replaceChildren(...l.length ? l.map(decision) : [h("p", { className: "none" }, q ? "Nada coincide con la búsqueda." : "Todavía no hay decisiones.")]); }
+  const l = its.filter(i => inTab(tab, i) && hit(i)).sort((a, b) => isNew(b) - isNew(a) || b.id - a.id);
   $("list").replaceChildren(...l.length ? l.map(card) : [h("p", { className: "none" }, q ? "Nada coincide con la búsqueda en esta lista." : tab === "abiertas" ? "No hay observaciones abiertas." : tab === "consultas" ? "No hay consultas. Para hacer una, toca «Nueva observación» y elige «Consulta»." : "No hay observaciones aquí.")]);
   $("synths").replaceChildren(...[...new Set([...SYNTHS, ...items.map(i => i.synth)])].filter(Boolean).map(value => h("option", { value })));
 }
@@ -438,6 +458,7 @@ async function addPend(fs) { ferr(""); for (const f of fs) try { pend.push({ cid
 function form(i) {
   editItem = i ? { i } : null; sending = null; pend = []; drawPend(); ferr(""); R = recorder(ferr); $("recbox").replaceChildren(R.box); $("pick").hidden = !!i;
   let d = i; if (!i) { try { d = JSON.parse(mem.get("draft")) || {}; } catch { d = {}; } }
+  if (!i && fw && !d.body) { if (d.product !== fw) d.version = ""; d.product = fw; }
   for (const n of ["product", "version", "synth", "sound", "body"]) F[n].value = d[n] || "";
   setKind(d.kind || "observacion");
   if (!F.product.value) F.product.value = i ? "Otro" : "Yei Edition";
@@ -464,12 +485,13 @@ $("f").onsubmit = async ev => {
       while (pend.length) { const r = await rpc("obs_image_add", { id: sending.id, ...pend[0] }); put(r); mark(r); sending.i = r; pend.shift(); drawPend(); }
       tab = "abiertas"; $("q").value = "";
     }
+    if (!inFw(d.product)) setFw(d.product, false);         // (it would not be on view)
     $("dlg").close();
   } catch (e) { ferr(sending?.id && !editItem ? "La observación se guardó, pero falta subir el audio o una imagen. Presiona Guardar otra vez. " + e.message : e.message); }
   finally { $("send").disabled = $("cancel").disabled = false; $("send").textContent = "Guardar"; }
 };
 $("new").onclick = () => form();
-addEventListener("hashchange", () => { key = readKey(); seen = null; gone.clear(); load(); });
+addEventListener("hashchange", () => { key = readKey(); seen = null; fw = null; gone.clear(); load(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && key) load(true); });
 addEventListener("beforeunload", e => { if (recording || R?.clip) e.preventDefault(); });
 setInterval(() => { if (!document.hidden && key && !editing) load(true); }, 60000);
