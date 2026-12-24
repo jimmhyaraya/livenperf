@@ -36,6 +36,8 @@
  * (ui.c param_kept: the key, the scale, the pattern's, CHORD, the track's FILTER, STRUM, VLEAD, MUTE), told by the kind's
  * top bit. A record of an engine without them, or stored before 2.6, has none: they start at its engine's defaults */
 #define UP_KIND_X 0x80u
+#define UP_KIND_PK 0x40u                          /* (2.7) .. packed by the engine's list (lnp_xpack.h, engine_t.xpk) */
+#define UP_KIND_FL (UP_KIND_X | UP_KIND_PK)
 static const uint8_t UP_XAT[12] = {P_ROOT, P_SCALE, P_QUANT, P_SLEN, P_SDIV, P_SSWING, P_SGATE, P_CHORD, P_TFLT, P_STRUM,
                                     P_VLEAD, P_MUTE};
 #define UP_KIND_KEEP 0xFFu                       /* up_put: the slot's kind as it is */
@@ -96,7 +98,7 @@ UI_SMALL static int up_valid(const up_rec_t *r, uint32_t ver)  /* an old record 
 UI_SMALL static int up_cvalid(const up_crec_t *r)
 {
     return r->used == UP_USED && r->ver == UP_VER && r->engine < NENGINES && r->np >= UP_ATI + 9u &&
-           r->np <= UP_PMAX && r->name[0] && (r->kind & ~UP_KIND_X) <= 8u;
+           r->np <= UP_PMAX && r->name[0] && (r->kind & ~UP_KIND_FL) <= 8u && (r->kind & UP_KIND_FL) != UP_KIND_PK;   /* (packed is 2.6's mark too) */
 }
 
 UI_SMALL static int up_used(uint32_t k) { return k < UP_SLOTS && up_cvalid(up_crec(k)); }
@@ -153,12 +155,27 @@ UI_SMALL static uint32_t up_eng(const up_crec_t *c)
 #ifndef UP_HOST
 static uint32_t up_xn(uint32_t e) { return !ENGINES[e]->xedit ? 0u : ENGINES[e]->xat ? NPX : 12u; }
 static uint32_t up_xat(uint32_t e, uint32_t i) { return i < 12u ? UP_XAT[i] : ENGINES[e]->xat[i - 12u]; }
+/* (2.7) the packed way (lnp_xpack.h): the 15 places, a value's bits there (get: v < 0; put: v its bits) */
+static const uint8_t UP_PKAT[15] = {P_ROOT, P_SCALE, P_QUANT, P_SLEN, P_SDIV, P_SSWING, P_SGATE, P_CHORD, P_TFLT, P_STRUM,
+                                    P_VLEAD, P_MUTE, P_LEVEL, P_PAN, P_FTYPE};
+_Static_assert(sizeof UP_PKAT * 8u == LNP_XPK_BITS, "the packed values' places");
+UI_SMALL static uint32_t up_pk_bits(int8_t *p, uint32_t at, uint32_t n, int32_t v)
+{
+    uint32_t r = 0, i;
+    for (i = 0; i < n; i++, at++) {
+        uint8_t *b = (uint8_t *)&p[UP_PKAT[at >> 3]], m = (uint8_t)(1u << (at & 7u));
+        if (v >= 0)
+            *b = (uint8_t)((uint32_t)v >> i & 1u ? *b | m : *b & ~m);
+        r |= (uint32_t)(*b & m ? 1u : 0u) << i;
+    }
+    return r;
+}
 #endif
 UI_SMALL static void up_pack(up_crec_t *c, uint32_t e, const char *name, const int16_t *v, uint32_t kind)
 {
     uint32_t i;
     memset(c, 0, sizeof *c);
-    kind &= ~UP_KIND_X;
+    kind &= ~UP_KIND_FL;
     c->used = UP_USED, c->ver = UP_VER, c->engine = (uint8_t)e, c->np = P_COUNT, c->kind = (uint8_t)(kind <= 8u ? kind : 0u);
     for (i = 0; i < 12u && name[i]; i++)
         c->name[i] = name[i];
@@ -170,6 +187,15 @@ UI_SMALL static void up_pack(up_crec_t *c, uint32_t e, const char *name, const i
     if (LNP_FISA && e == ENGI_FISA)                  /* (2.6: as 2.5 kept it, up_eng) */
         c->engine = ENGI_DRAWBAR, c->p[P_E0] = (int8_t)(v[P_E0] + 16);
     if (e < NENGINES && ENGINES[e]->xedit) {         /* (2.6) */
+        const int8_t *k = ENGINES[e]->xpk;
+        if (k) {                                     /* (2.7) packed */
+            uint32_t at = 0;
+            for (i = 0; i < sizeof UP_PKAT; i++)
+                c->p[UP_PKAT[i]] = 0;
+            for (; k[0] >= 0; at += (uint32_t)k[1], k += 3)
+                up_pk_bits(c->p, at, (uint32_t)k[1], clamp(v[P_X0 + k[0]] - k[2], 0, (1 << k[1]) - 1));
+            c->kind |= UP_KIND_PK;
+        } else
         for (i = 0; i < up_xn(e); i++)
             c->p[up_xat(e, i)] = (int8_t)clamp(v[P_X0 + i], -128, 127);
         c->kind |= UP_KIND_X;
@@ -263,6 +289,17 @@ UI_SMALL static void up_defs(uint32_t e, int16_t *def)
 UI_SMALL static void up_xvals(uint32_t e, const up_crec_t *c, const int16_t *x, int16_t *v, const int16_t *def)
 {
     uint32_t i;
+    if (c && (c->kind & UP_KIND_FL) == UP_KIND_FL) {               /* (2.7) packed: the listed ones from their bits, the rest and the
+                                                      * places at their defaults; an engine without a list: all of them */
+        const int8_t *k = ENGINES[e]->xpk;
+        uint32_t at = 0;
+        for (i = 0; i < NPX; i++)
+            v[P_X0 + i] = def[P_X0 + i];
+        for (; k && k[0] >= 0; at += (uint32_t)k[1], k += 3)
+            v[P_X0 + k[0]] = (int16_t)(k[2] + (int32_t)up_pk_bits((int8_t *)c->p, at, (uint32_t)k[1], -1));   /* (-1: read only) */
+        for (i = 0; i < sizeof UP_PKAT; i++)
+            v[UP_PKAT[i]] = def[UP_PKAT[i]];
+    } else {
     for (i = 0; i < NPX; i++)
         v[P_X0 + i] = c && (c->kind & UP_KIND_X) && i < up_xn(e) ? c->p[up_xat(e, i)] : x ? x[i] : def[P_X0 + i];
     if (c && (c->kind & UP_KIND_X))
@@ -270,6 +307,7 @@ UI_SMALL static void up_xvals(uint32_t e, const up_crec_t *c, const int16_t *x, 
             v[up_xat(e, i)] = def[up_xat(e, i)];
     else if (!x && ENGINES[e]->from25)
         ENGINES[e]->from25(v);
+    }
     if (e == ENGI_FM6)                               /* (its bank voice may be another since it was stored) */
         fm6_relink(v);
 }
@@ -310,7 +348,7 @@ UI_SMALL static void up_get(uint32_t k, up_rec_t *r)           /* (1.4) slot k i
     for (i = 0; i < c->np && i < UP_PMAX; i++)
         r->p[i] = (int16_t)up_at(0, c, i);
 }
-UI_SMALL static uint32_t up_kind(uint32_t k) { return up_used(k) ? up_crec(k)->kind & ~UP_KIND_X : 0u; }   /* (1.4) 0: UNKNOWN */
+UI_SMALL static uint32_t up_kind(uint32_t k) { return up_used(k) ? up_crec(k)->kind & ~UP_KIND_FL : 0u; }   /* (1.4) 0: UNKNOWN */
 UI_SMALL static uint32_t up_kind_of(uint32_t e, uint32_t pi)   /* (1.4) a factory sound's kind, as PRESETS lists it */
 {
     uint32_t i;

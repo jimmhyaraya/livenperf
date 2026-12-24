@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Shared panels: J-PRO's. The form: je_106_panel.h; the words: je_panel_names.h. The order: UX's (23-Dec,
  * paginas-y-pads-2.7), the original's panel from the left, the switches last. The three letters, the long names and
- * the switches (JE_PAD) are the J Edition's to complete from its own tables. */
+ * the switches (JE_PAD) are the J Edition's to complete from its own tables.
+ * From A LEVEL on: the original's mixer, waves and WHEEL-MOD (je_pro.c's optional values), in no order of UX's yet;
+ * the values made of switches (WAVES, the two DEST, SHAPE) go as numbers until they are pads or switches of their own. */
 JE_PANEL("J-PRO", "PRO")
 JE_PAGE("PAGE 1")
 JE_KNOB("AMO", "POLYMOD AMOUNT", PRO_PMOD, 0) JE_DIAL(POLYMOD, AMOUNT)
@@ -26,7 +28,16 @@ JE_KNOB("ROU", "POLYMOD ROUTE", PRO_ROUT, 0) JE_DIAL(POLYMOD, ROUTE)
 JE_KNOB("WAV", "OSC WAVE A", PRO_WAVA, 0) JE_DIAL(OSC, WAVE_A)
 JE_KNOB("WAV", "OSC WAVE B", PRO_WAVB, 0) JE_DIAL(OSC, WAVE_B)
 JE_KNOB("KEY", "FILTER KEYB", PRO_KTRK, 0) JE_DIAL(FILTER, KEYB)
-JE_KNOB_NONE
-JE_KNOB_NONE
-JE_KNOB_NONE
-JE_KNOB_NONE
+JE_KNOB("ALE", "MIXER A LEVEL", PRO_MIXA, 0) JE_DIAL(MIXER, A_LEVEL)
+JE_KNOB("NOI", "MIXER NOISE", PRO_NOISE, 0) JE_DIAL(MIXER, NOISE)
+JE_KNOB("FRA", "OSC FREQ A", PRO_FRQA, 0) JE_DIAL(OSC, FREQ_A)
+JE_KNOB("BFI", "OSC B FINE", PRO_FINEB, 0) JE_DIAL(OSC, B_FINE)
+JE_PAGE("PAGE 4")
+JE_KNOB("BWI", "OSC B WIDTH", PRO_PWB, 0) JE_DIAL(OSC, B_WIDTH)
+JE_KNOB("WAV", "OSC WAVES", PRO_WMORE, 0) JE_DIAL(OSC, WAVES)
+JE_KNOB("OSB", "POLYMOD OSC B", PRO_PMB, 0) JE_DIAL(POLYMOD, OSC_B)
+JE_KNOB("DES", "POLYMOD DEST", PRO_PMDST, 0) JE_DIAL(POLYMOD, DEST)
+JE_KNOB("SHA", "LFO SHAPE", PRO_LFS, 0) JE_DIAL(LFO, SHAPE)
+JE_KNOB("MIX", "WHEEL-MOD SRC MIX", PRO_WMIX, 0) JE_DIAL(WHEEL_MOD, SRC_MIX)
+JE_KNOB("DES", "WHEEL-MOD DEST", PRO_WM, 0) JE_DIAL(WHEEL_MOD, DEST)
+JE_KNOB("CU+", "FILTER CUT +", PRO_CUTP, 0) JE_DIAL(FILTER, CUT_10)

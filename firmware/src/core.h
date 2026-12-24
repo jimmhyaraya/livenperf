@@ -160,6 +160,7 @@ enum {                          /* per-track parameters */
     P_NALL
 };
 #define NPX 24u
+#include "lnp_xpack.h"
 
 enum {                          /* global parameters */
     G_BPM, G_SWING, G_CLOCK, G_TUNE,
@@ -335,6 +336,9 @@ typedef struct {
     const struct synpanel *panel;
     const param_desc_t *(*cdesc)(const struct track *t, uint32_t id);   /* a common value (not P_E0..) as this engine means it
                                   * (its label, names, range: P_ED_SHP, P_LD_SHP ...; "--": nothing here), 0: as every engine's */
+    const int8_t *xpk;           /* (2.7) its own values packed in a USER record (lnp_xpack.h): {x, bits, min} each, x < 0
+                                  * the end; 0: a byte each (UP_XAT, xat) */
+    uint8_t xpw;                 /* (2.7) how many of them a row of xpre has (0: xn) */
     const uint8_t *xat;          /* an engine with more than 12 of them: 12 P_* ids it does not use, where a USER record
                                   * keeps P_X12..23 (those read back at their defaults); 0: P_X12.. are not stored */
     uint8_t fltv;                /* (2.6) the P_* value ENV DEST's FLT shows and turns (J-8: EDIT 1's ENV; .cdesc its label,

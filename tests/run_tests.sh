@@ -184,6 +184,8 @@ run "1.2 GLO > VELO on the SMK-37: HARD from the factory, a MIN per engine" "$OU
 $CC -O1 -g -w -DLNP_CHIP=1 -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_chip_test" tests/lnp_chip_test.c -lm
 run "LIVEnPERF 1.1: CHIP plays TRIO's sounds as they were; retired engines' sounds to the nearest; none offered" \
     "$OUT/lnp_chip_test"
+$CC -O2 -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -Itests -o "$OUT/lnp_xpack_test" tests/lnp_xpack_test.c -lm
+run "LIVEnPERF 2.7: an engine's own values packed in a USER record (J-PRO: every value at its ends, 20000 at random, the layout by the spec, records of 2.6 as 2.6 read them, damaged records in range)" "$OUT/lnp_xpack_test"
 $CC -O1 -g -w -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o "$OUT/lnp_nochip_test" tests/lnp_nochip_test.c -lm
 run "LIVEnPERF 2.7: CHIP and OPS4 retired: their sounds to the nearest, the bank's numbers kept, offered nowhere" \
     "$OUT/lnp_nochip_test"

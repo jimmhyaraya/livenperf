@@ -306,7 +306,8 @@ static void preset_x(int16_t *v, uint32_t e, uint32_t pi)
     const engine_t *en = ENGINES[e % NENGINES];
     uint32_t i;
     for (i = 0; i < NPX; i++)
-        v[P_X0 + i] = (int16_t)(en->xpre && pi < en->npresets && i < en->xn ? en->xpre[pi * en->xn + i] : eng_x(en, i)->def);
+        v[P_X0 + i] = (int16_t)(en->xpre && pi < en->npresets && i < (en->xpw ? en->xpw : en->xn) ?
+                                en->xpre[pi * (en->xpw ? en->xpw : en->xn) + i] : eng_x(en, i)->def);
 }
 static int16_t preset_trim(uint32_t e, uint32_t pi)
 {

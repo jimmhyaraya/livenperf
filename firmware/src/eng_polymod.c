@@ -19,6 +19,19 @@
 #define PRO_FSUS P_X10
 #define PRO_FREL P_X11
 #define PRO_WAS(t, id) pe_was(t, id)
+/* (2.7) the places of je_pro.c's optional values (below: POLYMOD_XEDIT) */
+#define PRO_NOISE P_X2
+#define PRO_WMORE P_X3
+#define PRO_PWB P_X4
+#define PRO_PMDST P_X5
+#define PRO_PMB P_X6
+#define PRO_FINEB P_X7
+#define PRO_MIXA P_X12
+#define PRO_FRQA P_X13
+#define PRO_LFS P_X14
+#define PRO_WMIX P_X15
+#define PRO_WM P_X16
+#define PRO_CUTP P_X17
 #ifdef PRO_TEST_OLD                    /* (tests/shared_pro_test.c: the engine as the J Edition builds it, every law) */
 #undef JE_OLD_LAW
 #define JE_OLD_LAW 1
@@ -58,7 +71,7 @@ static const preset_t POLYMOD_PRESETS[] = {
     {"QUACK BASS", {0, 0, 12, 80, 0, 0, 30, 50}, {0, 70, 77, 24}, 30, 1, FX(0, 0, 0, 0), XP(P_TRANS + 1, -24)},   /* (MIXB 60 there: its level) */
 };
 #define PMX(pw, trk, a, d, s, r) {pw, trk, 0, 0, 0, 0, 0, 0, a, d, s, r}
-enum { POLYMOD_NX = 12 };                 /* how many P_X it has */
+enum { POLYMOD_NX = 12 };                 /* how many P_X a preset's row has (2.7: 24 in all, the rest at their defaults) */
 static const int8_t POLYMOD_X[][POLYMOD_NX] = {               /* PW TRK, ENV FLT's ATK DEC SUS REL */
     PMX(0, 2, 0, 102, 30, 60),       /* SYNC SWEEP */
     PMX(0, 1, 50, 92, 86, 50),       /* POLY BRASS */
@@ -144,10 +157,18 @@ UI_SMALL static void polymod_from25(int16_t *p)
     p[P_ED_FX] = (int16_t)clamp(tr, -64, 63);
 }
 
-static const param_desc_t POLYMOD_XEDIT[POLYMOD_NX] = {
+/* (2.7) the original's mixer, waves and WHEEL-MOD (je_pro.c's optional values; voice.c): P_X2 .. 7 and 12 .. 17. Every one
+ * at its default is the sound of 2.6. A USER record keeps them packed (lnp_xpack.h LNP_XPK_PRO) */
+static const int8_t POLYMOD_XPK[] = {LNP_XPK_PRO(LNP_XPK_ROW) -1};
+_Static_assert(0 LNP_XPK_PRO(LNP_XPK_SUM) <= LNP_XPK_BITS, "J-PRO's packed values fit");
+static const param_desc_t POLYMOD_XEDIT[NPX] = {
     [0] = {"PW", F_PW, -64, 63, 0, 0, "\143"}, [1] = {"TRK", F_ENUM, 0, 2, 1, N_PM_TK, 0},
     [8] = {"ATK", F_TIME, 0, 127, 0, 0, 0}, [9] = {"DEC", F_TIME, 0, 127, 84, 0, 0},
     [10] = {"SUS", F_PCT, 0, 127, 64, 0, 0}, [11] = {"REL", F_TIME, 0, 127, 50, 0, 0},
+    [2] = {"NOIS", F_PCT, 0, 127, 0, 0, 0}, [3] = {"WAV+", F_INT, 0, 127, 0, 0, 0}, [4] = {"PWB", F_PCT, 0, 127, 0, 0, 0},
+    [5] = {"DEST", F_INT, 0, 63, 0, 0, 0}, [6] = {"PMB", F_PCT, 0, 127, 0, 0, 0}, [7] = {"FINB", F_PCT, 0, 127, 0, 0, 0},
+    [12] = {"LVLA", F_PCT, 0, 127, 127, 0, 0}, [13] = {"FRQA", F_INT, 0, 112, 0, 0, "st"}, [14] = {"LFS", F_INT, 0, 63, 0, 0, 0},
+    [15] = {"SMIX", F_INT, 0, 100, 0, 0, "%"}, [16] = {"WMOD", F_INT, 0, 15, 0, 0, 0}, [17] = {"CUT+", F_INT, 0, 40, 0, 0, 0},
 };
 
 /* (2.7) the panel, from the shared list (lnp_panel.h) */
@@ -170,6 +191,6 @@ static const engine_t ENG_POLYMOD = {
     },
     POLYMOD_PRESETS, NELEM(POLYMOD_PRESETS), 1, pro_note_on, pro_render,
     0xE8A4, {P_E4, P_E6, P_E7, P_REL}, .amp = pro_amp, .spread = polymod_spread,
-    .xedit = POLYMOD_XEDIT, .xn = POLYMOD_NX, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"},
+    .xedit = POLYMOD_XEDIT, .xn = NPX, .xpw = POLYMOD_NX, .xpk = POLYMOD_XPK, .xpre = POLYMOD_X[0], .fenv = pro_fenv, .from25 = polymod_from25, .xtitle = {"MORE"},
     .panel = &POLYMOD_PANEL,
 };
