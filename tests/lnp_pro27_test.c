@@ -137,6 +137,7 @@ static void wheelmod(void)
     static const set_t NOLFO[] = {END}, PLAIN[] = {{P_LD_FLT, 40}, END}, WF[] = {{P_LD_FLT, 40}, {P_X16, 8 | 4}, END};
     static const set_t WP[] = {{P_LD_FLT, 40}, {P_X16, 8 | 1}, END}, WN[] = {{P_LD_FLT, 40}, {P_X16, 8 | 4}, {P_X15, 100}, END};
     static const set_t OFFMIX[] = {{P_LD_FLT, 40}, {P_X15, 100}, END};
+    static const set_t AM0[] = {{P_LD_AMP, 60}, {P_X16, 8 | 4}, END}, AM100[] = {{P_LD_AMP, 60}, {P_X16, 8 | 4}, {P_X15, 100}, END};
     play(A, NOLFO), play(B, PLAIN);
     play(C, WF);
     CHK(same(A, C), "WHEEL-MOD on, the wheel down: no LFO to the filter");
@@ -158,6 +159,8 @@ static void wheelmod(void)
     play(C, WN);
     CHK(same(A, C), "a keyboard without a wheel: WHEEL-MOD brings nothing, SOURCE MIX neither");
 #endif
+    play(A, AM0), play(B, AM100);                       /* (QA S27-07) the wheel at 0 */
+    CHK(same(A, B), "WHEEL-MOD on, the wheel at 0, LFO > AMP: SOURCE MIX's noise is not in the volume (%.4f apart)", dif(A, B));
 }
 static void vib(void)
 {

@@ -1025,16 +1025,19 @@ static uint32_t track_render(track_t *t, int32_t *out, uint32_t n)
         lnp_pro_block((uint32_t)(t - trk) % NTRK, p, on);
     }
     if (t->engine == ENGI_POLYMOD && LNP_PRO_WM(p)) {
+        int32_t wl = lfo;                               /* (QA S27-07: the wheel's source apart: SOURCE MIX's noise went with
+                                                         * the LFO to LFO > AMP too, the wheel at 0 or not) */
         if (p[P_X15] > 0) {
             static uint32_t wn = 90001u;
             int32_t mix = clamp(p[P_X15], 0, 100);
             wn = wn * 1664525u + 1013904223u;
-            lfo = (lfo * (100 - mix) + ((int32_t)(wn >> 16) - 32768) * mix) / 100;
+            wl = (lfo * (100 - mix) + ((int32_t)(wn >> 16) - 32768) * mix) / 100;
         }
         lnp_wm = p[P_X16];
 #if BOARD_SMK37
-        lnp_lf = t == TSEL ? lfo * clamp(perf_modw, 0, 127) / 127 : 0;
+        lnp_lf = t == TSEL ? wl * clamp(perf_modw, 0, 127) / 127 : 0;
 #else
+        (void)wl;
         lnp_lf = 0;
 #endif
         lnp_ls = lnp_wm & 2 ? lnp_lf : 0;
