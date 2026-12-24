@@ -70,7 +70,9 @@ static inline uint32_t yei_pro_lo(int32_t t)
     return (uint32_t)(((uint64_t)51617u * st[t % 12]) >> 15) << (t / 12);
 }
 #define PRO_LORATE(p, t) (PRO_WFULL(p) ? yei_pro_lo(t) : (uint32_t)((t) * (t) / 4 + 1) * 24348u)
-#define PRO_CUTN(p) ((p)[PM_LAW] == 3 && (p)[P_E6] == 127 && (p)[PRO_CUTP] >= 1 && (p)[PRO_CUTP] <= 40 ? (p)[PRO_CUTP] : 0)   /* (QA Y70-29: only over a CUTOFF at its top: a CC that brings it down drops the steps more) */
+#define PRO_CUTN(p) ((p)[PM_LAW] == 3 && (p)[P_E6] == 127 && (p)[PRO_CUTP] >= 1 && (p)[PRO_CUTP] <= 40 ? (p)[PRO_CUTP] : \
+    (p)[PM_LAW] == 3 && (p)[P_E6] == 0 && (p)[PRO_CUTP] >= 41 && (p)[PRO_CUTP] <= 80 ? 40 - (p)[PRO_CUTP] : 0)   /* (0.7.4: 41 .. 80, the steps under a CUTOFF at 0, to the original's 0.0) */ \
+      /* (QA Y70-29: only over a CUTOFF at its top: a CC that brings it down drops the steps more) */
 #define PRO_CUTX(p) (PRO_CUTN(p) << 8)
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
 int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch, when A or B does without it) */

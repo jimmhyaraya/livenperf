@@ -338,12 +338,10 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
     case P_E6:                                          /* (PM_LAW 3: the original's CUTOFF as measured; with KEYBOARD it
                                                          * follows the key, not TRANS; before: 118 at 5.6, 14 a mark) */
         if (t->p[PM_LAW] == 3) {
-            if (t->p[P_E6] <= 0)                        /* (JJ: "stuck at 1.9" with KEYBOARD off) the knob's bottom reads 0.0: */
-                return yf_tenths(v, 0);                 /* the filter is shut there (30 Hz), whatever the original's number */
             x = t->p[P_E6] + PRO_CUTN(t->p) + (t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6);
             if (x >= 127)                               /* (past the table's 127: the law itself, 7.1 + 14.02 a mark) */
                 return yf_tenths(v, clamp((x * 1000 - 6399) / 1402, 0, 100));
-            return yf_tenths(v, yf_inv(P5_T_CUT, x));
+            return yf_tenths(v, x <= 7 ? 0 : yf_inv(P5_T_CUT, x));   /* (0.7.4: the knob goes on under the value's 0: PRO_CUTN) */
         }
         return yf_tenths(v, clamp((t->p[P_E6] + (t->p[PM_TRK] == 1 ? 28 : 0) - 40) * 5 / 7, 0, 100));
     case PM_FATK: return yf_tenths(v, yf_inv(P5_T_FATK, t->p[PM_FATK]));
@@ -371,11 +369,11 @@ static void yfive_kturn(track_t *t, uint32_t id, int32_t s)
         base = clamp(base, 0, 36) / 12 * 12;
         if (t->p[PM_LAW] == 3 && t->p[PM_TRK] != 1 && base - 12 != t->p[P_TRANS]) {   /* (QA Y70-34) the filter follows the key, not
                                                          * these two knobs: what TRANS moves it, CUTOFF takes back (14 steps an octave) */
-            int32_t n = t->p[PRO_CUTP], c = t->p[P_E6] + (t->p[P_E6] == 127 && n >= 1 && n <= 40 ? n : 0);
-            c = clamp(c - (base - 12 - t->p[P_TRANS]) * 7 / 6, 0, 167);
-            if (c > 127 || n != 127)
-                yei_put(t, PRO_CUTP, c > 127 ? c - 127 : 0);
-            yei_put(t, P_E6, c > 127 ? 127 : c);
+            int32_t n = t->p[PRO_CUTP], c = t->p[P_E6] + PRO_CUTN(t->p);
+            c = clamp(c - (base - 12 - t->p[P_TRANS]) * 7 / 6, -40, 167);
+            if (c > 127 || c < 0 || n != 127)
+                yei_put(t, PRO_CUTP, c > 127 ? c - 127 : c < 0 ? 40 - c : 0);
+            yei_put(t, P_E6, clamp(c, 0, 127));
         }
         yei_put(t, P_TRANS, base - 12);
         yei_put(t, PRO_FRQA, (t->p[PRO_FRQA] & 64) | clamp(a - base, 0, YF_FMAX));

@@ -544,10 +544,12 @@ static void ui_leds(void)
         led_put(nl, panel.btn[B_PLAY], 1);
 #if FELUCCA_JUNO
     if (jr_track()) {                                   /* (Yei 0.7.3, JJ) SEQ PLAY and SEQ REC step the synths: always lit, to be
-                                                         * found without reading; while something plays or records, breathing */
+                                                         * found without reading; while something plays or records, blinking */
         int busy = song.playing || seq_counting() || song.rec != 0u;
-        led_put(nl, panel.btn[B_PLAY], !busy), led_put(nl, panel.btn[B_REC], !busy);
-        led_put(nb, panel.btn[B_PLAY], busy), led_put(nb, panel.btn[B_REC], busy);
+        int on = !busy || ((fm1_ms >> 9) & 1u);          /* (0.7.4, QA Y73-1: these LEDs are on / off: a blink of ~1 s) */
+        led_clear(nl, panel.btn[B_PLAY]), led_clear(nl, panel.btn[B_REC]);
+        led_clear(nb, panel.btn[B_PLAY]), led_clear(nb, panel.btn[B_REC]);
+        led_put(nl, panel.btn[B_PLAY], on), led_put(nl, panel.btn[B_REC], on);
     }
 #endif
     smk_leds(nl, nb, nm, og, sg);

@@ -1,6 +1,9 @@
 # Changelog
 
 ## Next 
+- J-PRO, the original's programs: CUTOFF goes on under its old bottom to the original's 0.0, a step at a time (with KEYBOARD it stopped at 1.9 and jumped to 0.0).
+- SEQ PLAY and SEQ REC blink, about once a second, while something plays or records (0.7.3 said they breathe: those LEDs are on / off).
+
 - A pad pressed from a knob page shows its page of pads at once (the screen only: the knobs keep editing their page, and the first knob turned, or KNOB BANK, shows that page again). The pad acts on that first press.
 - (0.7.3-test, JJ) The pages with four knobs (ARP held, ..) name them K5 .. K8, the knobs that turn them on the SMK-37 (they said K1 .. K4).
 - (0.7.3-test, JJ) A cutoff knob turned slowly is no longer a staircase (J-PRO, J-MINI, J-C80: a step of the knob was a semitone, applied at once; now a ramp of ~37 ms, and a fast turn lands sooner than before), nor J-PRO's ENVELOPE AMT (1.5 to 2.5 semitones a step).

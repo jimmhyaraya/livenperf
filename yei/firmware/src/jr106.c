@@ -544,13 +544,13 @@ static void jr_gstep(uint32_t id, int32_t s, uint32_t j)
  * (PRO_CUTP, eng_polymod.c: the steps more) */
 static void jr_pro_cut(track_t *t, int32_t s, uint32_t j)
 {
-    int32_t off = t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6, top = clamp(148 - off, 127, 167);
+    int32_t off = t->p[PM_TRK] == 1 ? 33 : t->p[P_TRANS] * 7 / 6, top = clamp(148 - off, 127, 167), bot = -clamp(off, 0, 40);
     int32_t e = jr_target(t, P_E6), n = t->p[PRO_CUTP];     /* (the steps more count over a CUTOFF going to its top) */
-    int32_t c = clamp(e + (e == 127 && n >= 1 && n <= 40 ? n : 0) + jr_kaccel(j, s, 127), 0, top);
-    if (c > 127 || t->p[PRO_CUTP] != 127)               /* (QA Y70-28: a sound saved before the mark keeps its 127, and
+    int32_t c = clamp(e + (e == 127 && n >= 1 && n <= 40 ? n : e == 0 && n >= 41 && n <= 80 ? 40 - n : 0) + jr_kaccel(j, s, 127), bot, top);
+    if (c > 127 || c < 0 || t->p[PRO_CUTP] != 127)      /* (0.7.4: .. and under 0, to the original's 0.0: 41 .. 80) */               /* (QA Y70-28: a sound saved before the mark keeps its 127, and
                                                          * its sound, until the knob goes past the old top) */
-        jr_put(t, PRO_CUTP, c > 127 ? c - 127 : 0);
-    jr_glide(t, P_E6, c > 127 ? 127 : c);
+        jr_put(t, PRO_CUTP, c > 127 ? c - 127 : c < 0 ? 40 - c : 0);
+    jr_glide(t, P_E6, clamp(c, 0, 127));
 }
 static void jr_turn(uint32_t j, int32_t s)
 {
