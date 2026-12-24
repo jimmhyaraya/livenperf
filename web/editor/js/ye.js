@@ -22,6 +22,7 @@ export const yeNamed = (p) => Object.fromEntries(YE_NAMES.map((n, i) => [n, p[i]
 export const yeValues = (o) => YE_NAMES.map((n) => (o[n] ?? DEF[n] ?? 0));
 
 import { J106_LAW } from "./gr-j106.js";
+import { FM6 } from "./fm6.js";
 const clamp = (v, a, b) => Math.max(a, Math.min(b, Math.round(v))), LNP_LEVEL = 104, AT0 = 2085, X = (k) => 72 + k;
 const near = (f, want, a, b) => { let r = a; for (let i = a; i <= b; i++) if (Math.abs(Math.log(f(i) / want)) < Math.abs(Math.log(f(r) / want)) - 1e-9) r = i; return r; };
 // GLIDE, ms an octave: the YE's twice every 15.4 steps (voice.c gl_rate), LIVEnPERF's TIME_MS (tools/gen_tables.py)
@@ -124,56 +125,180 @@ const J106 = {
   after(o, x, note) { if (J(o) === 3) note("sixty", "MODEL", 3, 2); else if (J(o) < 2) note("law0", "MODEL", J(o), 2); },
   born: (o) => { o.P_ED_FX = 2; },
 };
-export const SYNTHS = { "J-PRO": PRO, "J-106": J106 };
+// ---- J-MINI (YE eng_ladder.c, engine 14; LIVEnPERF 12). MINI_LAW 1: the shared engine's, as LIVEnPERF; 2: the original's panel, value by value
+// (what the YE makes of a sound when one of its switches is turned: mini_up); 0: a sound saved before the YE's 0.6.4
+const V2 = (o) => o.P_FM2_ATK === 2, ROFF = [-60, -24, -12, 0, 12, 24], IV2 = [0, 7, 12, -12, 19, 24], IV3 = [-12, 0, 7, 12];
+const MW = [2, 0, 3, 6], MW1 = [1, 1, 0, 2, 3, 3, 3], MR2 = [3, 3, 4, 2, 4, 5], MF2 = [64, 120, 64, 64, 120, 64], MR3 = [2, 3, 3, 4], MF3 = [64, 64, 120, 64];      // (mini_up's: SAW TRI SQR PLS as WAVEFORM; the intervals as RANGE and FREQUENCY)
+// the panel's three oscillators as LIVEnPERF's: its first is always on, at full, and the other two stand at some intervals above it: which one is the first, and in what order the others, by what comes closest
+function miniOsc(o) {
+  const os = [["P_FM1_REL", 64, "P_FM3_REL", 1], ["P_FM2_SUS", o.P_FM3_DEC, "P_E3", 2], ["P_FM3_ATK", o.P_FM3_SUS, "P_E4", 4]].map(([s, f, l, b], i) => { const c = o[s] % 7;
+    return { i, c, w: i === 2 && c === 1 ? 0 : MW1[c], at: ROFF[Math.trunc(o[s] / 7) % 6] + (f - 64) / 8 + (i === 1 ? o.P_E2 / 100 : 0), l: o.P_FM4_DEC & b ? o[l] : 0, pw: c === 4 ? 38 : c === 5 ? 63 : c === 6 ? o.P_ED_FX : null }; });
+  let best = null;
+  for (const [a, b, c] of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].map((q) => q.map((i) => os[i]))) {
+    let e2 = 1e9, iv = 0, dt = 0; IV2.forEach((v, k) => { const d = clamp((b.at - a.at - v) * 100, 0, 127), e = Math.abs(b.at - a.at - v - d / 100); if (e < e2 - 1e-9) [e2, iv, dt] = [e, k, d]; });
+    let e3 = 1e9, i3 = 0; IV3.forEach((v, k) => { const e = Math.abs(c.at - a.at - v); if (e < e3 - 1e-9) [e3, i3] = [e, k]; });
+    const g = (q) => (a.l ? (q.l * 127) / a.l : 0), err = Math.max(b.l ? e2 : 0, c.l ? e3 : 0), cost = (a.l ? 0 : 1e6) + 100 * err + Math.max(0, g(b) - 127) + Math.max(0, g(c) - 127);
+    if (!best || cost < best.cost - 1e-9) best = { cost, err, a, b, c, iv, dt, i3, l2: clamp(g(b), 0, 127), l3: clamp(g(c), 0, 127) };
+  }
+  return best;
+}
+const miniCut = (o) => (V2(o) ? (miniOsc(o).a.at / 12) * 14.02 * clamp(o.P_FM2_DEC - 1, 0, 3) / 3 : 0);      // (the filter follows RANGE too, where it was the oscillator's own octave)
+const MINI = {
+  ye: 14, lnp: "J-MINI", own: 11, np: 72, louder: 26, max: [3, 23, 127, 127, 127, 127, 127, 127],
+  lift: (o) => { if (!V2(o)) return 0; const l = miniOsc(o).a.l; return l ? -clamp(40 * Math.log10(127 / l), 0, 60) : 0; },
+  groups: [
+    { k: "OSC", ye: ["P_E0", "P_E1", "P_E2", "P_FM2_REL", "P_ED_FX", "P_TRANS", "P_E3", "P_E4", "P_FM1_REL", "P_FM2_SUS", "P_FM3_ATK", "P_FM3_DEC", "P_FM3_SUS", "P_FM3_REL", "P_FM4_DEC", "P_FM4_SUS"], lnp: [64, 65, 66, X(0), X(1), 28, 67, 68],
+      to(o, x, note) {
+        if (!V2(o)) { [x[64], x[65], x[66], x[67], x[68], x[28]] = [o.P_E0, o.P_E1, o.P_E2, o.P_E3, o.P_E4, o.P_TRANS]; x[X(0)] = o.P_FM2_REL ? (o.P_FM2_REL - 1) & 15 : o.P_E1 & 3; x[X(1)] = stay(o.P_ED_FX, note, "PW", o.P_ED_FX, 0, 63); return; }
+        const m = miniOsc(o), on = [m.a, m.b, m.c].filter((q) => q.l), pw = [...new Set(on.map((q) => q.pw).filter((v) => v !== null))], up = o.P_TRANS + m.a.at;
+        [x[64], x[65], x[66], x[67], x[68], x[X(0)]] = [m.a.w, m.b.w + 4 * m.iv, m.dt, m.l2, m.l3, m.c.w + 4 * m.i3]; x[28] = clamp(up, -24, 24); x[X(1)] = clamp(pw[0] ?? o.P_ED_FX, 0, 63);
+        if (!on.length) note("silent", "OSC 1", 0, 127); else if (Math.abs(x[28] - up) > 0.02 || m.err > 0.02) note("interval", "FREQUENCY", +up.toFixed(2), x[28], +Math.max(m.err, Math.abs(x[28] - up)).toFixed(2));
+        if (on.some((q) => q.c === 1)) note("wave", "WAVEFORM", 1, 0); if (pw.length > 1) note("widths", "PW", pw.join("+"), x[X(1)]);
+        if (o.P_FM4_DEC & 4 && o.P_E4 && !(o.P_FM4_SUS & 1)) note("osc3", "OSC. 3 CONTROL", 0, 1);
+      },
+      from(x, o) {
+        const lift = MINI.lift(o), [w1, w2, w3] = [x[64], x[65], x[X(0)]], i2 = w2 >> 2, i3 = w3 >> 2; [o.P_E0, o.P_E1, o.P_E2, o.P_E3, o.P_E4, o.P_TRANS, o.P_FM2_REL, o.P_ED_FX] = [w1, w2, x[66], x[67], x[68], x[28], w3 + 1, x[X(1)]];
+        if (V2(o)) Object.assign(o, { P_LEVEL: clamp(o.P_LEVEL + lift, 0, 127), P_FM1_REL: MW[w1] + 21, P_FM2_SUS: MW[w2 & 3] + 7 * MR2[i2], P_FM3_DEC: MF2[i2], P_FM3_ATK: MW[w3 & 3] + 7 * MR3[i3], P_FM3_SUS: MF3[i3], P_FM3_REL: 127, P_FM4_DEC: o.P_FM4_DEC | 7, P_FM4_SUS: o.P_FM4_SUS | 1 });
+      } },
+    place("P_E6", 70), place("P_E7", 71), place("P_DEC", 2), place("P_REL", 4), one("P_FM1_ATK", 8), one("P_FM1_DEC", 9), one("P_FM1_SUS", 10),
+    { k: "CONTOUR", ye: ["P_ED_FLT"], lnp: [5], to(o, x) { x[5] = o.P_FM2_ATK ? o.P_ED_FLT : clamp(o.P_ED_FLT * 35 / 64, -64, 63); }, from(x, o) { o.P_ED_FLT = o.P_FM2_ATK ? x[5] : clamp(x[5] * 64 / 35, -64, 63); } },
+    { k: "TRACK", ye: ["P_FM2_DEC"], lnp: [X(2)], to(o, x) { x[X(2)] = clamp(o.P_FM2_DEC - 1, 0, 3); if (!o.P_FM2_DEC) x[X(2)] = 1; }, from(x, o) { o.P_FM2_DEC = x[X(2)] + 1; } },
+    { k: "CUTOFF", ye: ["P_E5"], lnp: [69], on: [X(2), 64, 65, 66, X(0), 67, 68, 28], to(o, x) { x[69] = clamp(o.P_E5 + miniCut(o), 0, 127); }, from(x, o) { o.P_E5 = clamp(x[69] - miniCut(o), 0, 127); } },
+  ],
+  after(o, x, note) {
+    if (!o.P_FM2_ATK) { note("law0", "MINI_LAW", 0, 1); if (!o.P_FM1_ATK && !o.P_FM1_DEC && o.P_FM1_SUS === 127) for (let k = 0; k < 3; k++) x[X(8 + k)] = x[1 + k]; }
+    if (V2(o)) { if (o.P_FM4_DEC & 8 && o.P_FM4_ATK) note("noise", "NOISE", o.P_FM4_ATK, 0); if (o.P_FM4_DEC & 96) note(o.P_FM4_LEVEL ? "mod" : "wheel", "MODULATION", o.P_FM4_LEVEL, 0); }
+  },
+  born: (o) => { o.P_FM2_ATK = 1; },
+};
+// ---- J-8 (YE eng_ju8.c, engine 20; LIVEnPERF 27). VCO MOD's two depths (squared, both) have half the steps there, and VCF LFO is the host's, a straight line
+const SRC = [0, 1, 3, 2], sq = (k, oct, n, id, host) => ({ k, ye: [n, ...host], lnp: [id], to(o, x, note) { const v = o[n]; let r = clamp(v / 2, 0, 63); if (v && !r) r = 1; x[id] = r; const e = oct * 1200 * Math.abs(v * v - 4 * r * r) / 16129; if (e > 3 && Math.abs(Math.log(4 * r * r / v / v)) > 0.14) note("near", k, v, r, +e.toFixed(0)); },
+  from(x, o, note) { o[n] = Math.min(127, 2 * Math.abs(x[id])); if (x[id] < 0) note("sign", k, x[id], o[n]); } });
+const J8 = {
+  ye: 20, lnp: "J-8", own: 12, np: 72, louder: 25, only: [["host", ["P_LD_PIT", "P_LD_SHP", "P_ED_SHP"]]], max: [127, 127, 127, 127, 3, 3, 24, 50],
+  groups: [
+    place("P_E4", 64), place("P_E5", 65), { k: "ENV MOD", ye: ["P_FM3_DEC"], lnp: [66], to(o, x) { x[66] = o.P_FM3_DEC; }, from(x, o) { o.P_FM3_DEC = x[66]; } }, place("P_E6", 67), place("P_E0", 68), place("P_E1", 69), place("P_E2", 70), place("P_E3", 71),
+    one("P_E7", 0), one("P_FM4_DEC", 1, (v) => v % 3), one("P_FM2_REL", 2), one("P_FM3_REL", 3), one("P_FM2_SUS", 4, (v) => v % 3), one("P_FM2_LEVEL", 5, (v) => +!!v, (v) => (v ? 127 : 0)), one("P_FM1_LEVEL", 6), one("P_FM4_REL", 7, (v) => SRC[v & 3]),
+    one("P_FM1_ATK", 8), one("P_FM1_DEC", 9), one("P_FM1_SUS", 10), one("P_FM1_REL", 11), place("P_DEC", 2), place("P_REL", 4), place("P_ED_FLT", 5),
+    sq("VCO LFO", 3, "P_FM2_ATK", 13, ["P_LD_PIT"]), sq("VCO ENV-1", 5, "P_FM2_DEC", 6, ["P_ED_PIT"]),
+    { k: "VCO DEST", ye: ["P_FM4_ATK", "P_LD_SHP", "P_ED_SHP"], lnp: [15], to(o, x) { x[15] = o.P_FM4_ATK % 3; }, from(x, o) { o.P_FM4_ATK = clamp(x[15], 0, 2); } },
+    { k: "VCF LFO", ye: ["P_FM3_ATK", "P_LD_FLT"], lnp: [14], to(o, x, note) { const v = o.P_FM3_ATK, w = o.P_LD_FLT + 49.38 * (v / 127) ** 2; x[14] = stay(w, note, "VCF LFO", v, -64, 63); if (v && Math.abs(x[14] - w) > Math.max(0.35, w * 0.1)) note("near", "VCF LFO", v, x[14]); },
+      from(x, o) { const v = x[14]; o.P_LD_FLT = 0; o.P_FM3_ATK = 0; if (v >= 0 && v <= 49) o.P_FM3_ATK = clamp(127 * Math.sqrt(v / 49.38), 0, 127); else o.P_LD_FLT = v; } },
+  ],
+  after(o, x, note) { if (o.P_FM3_LEVEL !== 1 && o.P_FM4_DEC % 3 === 1) note("law0", "SYNC", o.P_FM3_LEVEL, 1); },
+  born: (o) => { o.P_FM3_LEVEL = 1; },
+};
+// ---- J-OBX (YE eng_obx.c, engine 19; LIVEnPERF 28). SWEEP: 2/7 semitone a step there, a semitone here. The voices' places: SPREAD there, always 40 here
+const OBX = {
+  ye: 19, lnp: "J-OBX", own: 12, np: 72, louder: 21, only: [["host", ["P_ED_SHP", "P_ED_FLT"]]], has: ["P_SPRD"], max: [127, 127, 63, 127, 3, 3, 36, 60],
+  groups: [
+    place("P_E4", 64), place("P_E5", 65), place("P_E7", 66), place("P_E6", 67), place("P_E0", 68), place("P_E1", 69), place("P_E2", 70), place("P_E3", 71),
+    { ...one("P_FM2_REL", 0), to(o, x, note) { const v = 2 * o.P_FM2_REL / 7; x[X(0)] = clamp(v, 0, 36); if (Math.abs(v - x[X(0)]) > 0.3) note("near", "SWEEP", o.P_FM2_REL, x[X(0)], +(100 * Math.abs(v - x[X(0)])).toFixed(0)); }, from(x, o) { o.P_FM2_REL = clamp(3.5 * x[X(0)], 0, 127); } },
+    one("P_FM2_ATK", 1, (v) => +!!v), one("P_ED_FX", 2), one("P_FM2_DEC", 3), one("P_FM3_ATK", 4, (v) => (v > 2 ? 0 : v)), one("P_FTYPE", 5, (v) => +!!v), one("P_FM1_LEVEL", 6), one("P_FM3_DEC", 7),
+    one("P_FM1_ATK", 8), one("P_FM1_DEC", 9), one("P_FM1_SUS", 10), one("P_FM1_REL", 11), place("P_DEC", 2), place("P_REL", 4), place("P_ED_FLT", 5),
+  ],
+  after(o, x, note) { if (!o.P_FM4_DEC) note("law0", "OBX_HW", 0, 2); if ((o.P_VOICE === 0 || o.P_VOICE === 3) && Math.abs(o.P_SPRD - 40) > 24) note("width", "SPREAD", o.P_SPRD, 40); },
+  born: (o) => { o.P_FM4_DEC = 2; o.P_SPRD = 40; },
+};
+// ---- J-C80 (YE eng_dual.c, engine 16; LIVEnPERF eng_blade.c, 25)
+const C80 = {
+  ye: 16, lnp: "J-C80", own: 14, np: 72, louder: 22, max: [127, 6, 6, 50, 127, 127, 127, 127],
+  groups: [
+    place("P_E3", 64), place("P_E0", 65), place("P_E1", 66), place("P_E2", 67), place("P_FM2_DEC", 69), place("P_E4", 70), place("P_E5", 71), one("P_E6", 0), one("P_ED_FX", 1), one("P_FM1_LEVEL", 2), one("P_FM2_REL", 3), one("P_FM3_ATK", 4), one("P_FM3_DEC", 5), one("P_FM1_SUS", 6),
+    one("P_FM1_ATK", 8), one("P_FM1_DEC", 9), one("P_E7", 10), one("P_FM1_REL", 11), one("P_FM3_REL", 12), one("P_FM4_ATK", 13), place("P_DEC", 2), place("P_REL", 4), place("P_ED_FLT", 5),
+  ],
+  after(o, x, note) { if (o.P_FM2_ATK < 2) note("law0", "C80_LAW", o.P_FM2_ATK, 2); },
+  lost: [[68, "SLOW"]], born: (o) => { o.P_FM2_ATK = 2; },
+};
+// ---- J-CZ1 (YE eng_phase.c, engine 2; LIVEnPERF 2). The LFO's and the envelope's two ways to DCW are one here
+const two = (k, a, b, id) => ({ k, ye: [a, b], lnp: [id, id + (id === 5 ? 2 : 1)], to(o, x, note) { x[id] = stay(o[a] + o[b], note, k, o[a] + o[b], -64, 63); }, from(x, o) { o[a] = x[id]; o[b] = 0; } });
+const CZ1 = {
+  ye: 2, lnp: "J-CZ1", own: 20, np: 72, louder: 25, max: [7, 8, 127, 127, 127, 2, 127, 127],
+  groups: [
+    ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => place("P_E" + k, 64 + k)), one("P_FM2_ATK", 0), one("P_FM2_DEC", 1), one("P_FM2_SUS", 2), one("P_FM2_REL", 3), one("P_FM1_ATK", 8), one("P_FM1_DEC", 9), one("P_FM1_SUS", 10), one("P_FM1_REL", 11), one("P_FM1_LEVEL", 12),
+    one("P_FM4_LEVEL", 13), one("P_FM3_LEVEL", 14), one("P_FM2_LEVEL", 15), one("P_FM3_SUS", 16), one("P_FM3_ATK", 17), one("P_FM3_DEC", 18), one("P_FM3_REL", 19), place("P_DEC", 2), place("P_REL", 4), two("DCW ENV", "P_ED_FLT", "P_ED_SHP", 5), two("DCW LFO", "P_LD_FLT", "P_LD_SHP", 14),
+  ],
+  after(o, x, note) { if (!o.P_FM4_DEC) note("law0", "CZ_HW", 0, 1); }, born: (o) => { o.P_FM4_DEC = 1; },
+};
+// ---- J-DX7 (YE eng_fm6.c, engine 12; LIVEnPERF 9). The sound is its voice, 128 bytes: it goes with it (file: attach). ALGORITHM and FEEDBACK are the preset's own, in both
+const DX7 = {
+  ye: 12, lnp: "J-DX7", own: 15, np: 72, louder: 27, voice: true, max: [32, 7, 63, 16, 63, 7, 127, 42],
+  groups: [...[0, 1, 2, 3, 4, 5, 6].map((k) => place("P_E" + k, 64 + k)), { ...one("P_ED_FX", 12, (v) => v & 63), to(o, x) { const v = o.P_ED_FX & 63; x[X(12)] = v; x[X(0)] = 1; x[X(1)] = +!(v & 1); } }, place("P_DEC", 2), place("P_REL", 4), place("P_ED_FLT", 5)],
+  after(o, x, note) { if (o.P_VOICE === 3) note("unison", "VOICES", 8, 6); }, born: () => {},
+};
+// ---- the organs (YE eng_tone.c 17 and eng_wheel.c 7; LIVEnPERF eng_drawbar.c 7 and 29): the same eight values; J-FISA's REG counts from the combo's first here
+const bars = (from) => [{ ...place("P_E0", 64), to(o, x, note) { x[64] = stay(o.P_E0 - from, note, "REG", o.P_E0, 0, from ? 7 : 15); }, from(x, o) { o.P_E0 = x[64] + from; } }, ...[1, 2, 3, 4, 5, 6, 7].map((k) => place("P_E" + k, 64 + k)), place("P_DEC", 2), place("P_REL", 4), place("P_ED_FLT", 5)];
+const B3 = {
+  ye: 17, lnp: "J-B3", own: 0, np: 72, louder: 21, max: [15, 8, 8, 8, 6, 127, 127, 2],
+  // (LFO > PITCH: the vibrato scanner's, 8.8 cents a step; saved before the YE's 0.6.5: 18.75)
+  groups: [...bars(0), { ...place("P_LD_PIT", 13), to(o, x, note) { x[13] = o.P_FM2_ATK ? o.P_LD_PIT : stay(o.P_LD_PIT * 32 / 15, note, "VIBRATO", o.P_LD_PIT, -64, 63); }, from(x, o) { o.P_LD_PIT = o.P_FM2_ATK ? x[13] : clamp(x[13] * 15 / 32, -64, 63); } }],
+  after(o, x, note) { if (!o.P_FM2_ATK) note("law0", "TONE_LAW", 0, 1); }, born: (o) => { o.P_FM2_ATK = 1; },
+};
+const FISA = { ye: 7, lnp: "J-FISA", own: 0, np: 72, louder: 23, max: [7, 8, 8, 8, 6, 127, 127, 2], groups: bars(16), after() {}, born: () => {} };
+export const SYNTHS = { "J-PRO": PRO, "J-106": J106, "J-MINI": MINI, "J-8": J8, "J-OBX": OBX, "J-C80": C80, "J-CZ1": CZ1, "J-DX7": DX7, "J-B3": B3, "J-FISA": FISA };
 export const synthOf = (yeEngine) => Object.values(SYNTHS).find((s) => s.ye === yeEngine);
 
 const groups = (s) => { const own = new Set(s.groups.flatMap((g) => g.ye)); return [...COMMON.filter((g) => !g.ye.some((n) => own.has(n)) || g.k === "LEVEL"), ...s.groups]; };
+const up = (s, o) => s.louder + Math.round(s.lift ? s.lift(o) : 0);
 const noter = () => { const l = []; return [l, (why, what, was, now, x) => l.push({ why, what, was, now, ...(x === undefined ? {} : { by: x }) })]; };
 const copy = (o, y0, n) => { if (n === "relOff") o.P_FM3_REL = (o.P_FM3_REL & ~64) | (y0.P_FM3_REL & 64); else if (n === "dst") o.P_FM3_REL = (o.P_FM3_REL & 64) | (y0.P_FM3_REL & ~64); else o[n] = y0[n]; };
 
 // a YE's values (by name) -> {p: LIVEnPERF's 96, notes}
 export function toLnp(s, o) {
   const x = new Array(96).fill(0), [notes, note] = noter(); x[0] = LNP_LEVEL; x[63] = AT0;
-  for (const g of groups(s)) g.to(o, x, note, s.louder);
+  for (const g of groups(s)) g.to(o, x, note, up(s, o));
   s.after(o, x, note);
-  for (const [why, ns] of ONLY) if (ns.some((n) => o[n])) note("only", why, ns.map((n) => o[n]).join(), 0);
+  if (x[38] && o.P_VOICE >= 2) note("glide", "GLIDE", o.P_GLIDE, x[38]);      // (LEGATO, UNISON: the YE glides from the last note too; LIVEnPERF between held keys only)
+  for (const [why, ns] of [...ONLY, ...(s.only || [])]) if (ns.some((n) => o[n] && !(s.has || []).includes(n))) note("only", why, ns.map((n) => o[n]).join(), 0);
   return { p: x, notes };
 }
 // LIVEnPERF's 96 -> {values (by name), notes}. ye: the record it came from (its law, what LIVEnPERF has no place for); made: the 96 that were made of it: what is still so goes back as it was
 export function toYe(s, x, ye = null, made = null) {
   const o = yeNamed(yeValues(ye || {})), [notes, note] = noter(); if (!ye) s.born(o);
-  for (const g of groups(s)) if (!made || [...g.lnp, ...(g.on || [])].some((id) => x[id] !== made[id])) g.from(x, o, note, s.louder);
+  for (const g of groups(s)) if (!made || [...g.lnp, ...(g.on || [])].some((id) => x[id] !== made[id])) g.from(x, o, note, up(s, o));
   if (!ye || (made && x[63] !== made[63])) if (x[63] !== AT0) note("only", "aftertouch", x[63], 0);
-  for (const id of [50, 51, 52]) if (x[id] && (!made || x[id] !== made[id])) note("only", ["TONE", "STRUM", "VLEAD"][id - 50], x[id], 0);
+  for (const [id, k] of [[50, "TONE"], [51, "STRUM"], [52, "VLEAD"], [6, "ENV PITCH"], ...(s.lost || [])]) if (x[id] && (!made || x[id] !== made[id]) && !s.groups.some((g) => g.lnp.includes(id))) note("only", k, x[id], 0);
   return { values: o, notes };
 }
 // a LIVEnPERF preset that went to the YE and comes back: x0, its own 96; made, the YE's values that were made of it
 export function backToLnp(s, o, x0, made) {
   const x = x0.slice(), t = new Array(96).fill(0), [notes, note] = noter();
   for (const g of groups(s)) { const mv = (n) => (n === "relOff" ? [o.P_FM3_REL & 64, made.P_FM3_REL & 64] : n === "dst" ? [o.P_FM3_REL & 63, made.P_FM3_REL & 63] : [o[n], made[n]]);
-    if (g.ye.some((n) => { const [a, b] = mv(n); return a !== b; }) || (g.on || []).some((id) => groups(s).some((h) => h.lnp.includes(id) && h.ye.some((n) => { const [a, b] = mv(n); return a !== b; })))) { g.to(o, t, note, s.louder); for (const id of g.lnp) x[id] = t[id]; } }
+    if (g.ye.some((n) => { const [a, b] = mv(n); return a !== b; }) || (g.on || []).some((id) => groups(s).some((h) => h.lnp.includes(id) && h.ye.some((n) => { const [a, b] = mv(n); return a !== b; })))) { g.to(o, t, note, up(s, o)); for (const id of g.lnp) x[id] = t[id]; } }
   return { p: x, notes };
 }
+
+// ---- J-DX7's voice: PTCH's own ones (F1..F8, F9..F16) or, from anywhere else, one that travels with the sound (B1; the editor gives it a free place)
+const bin = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0)), txt = (u) => btoa(String.fromCharCode(...u)), OWN = 64;
+const ptchVoice = (k) => (k < 8 || (k >= 35 && k < 43) ? FM6.pack(FM6.factory(k)) : null), sameVoice = (a, b) => { for (let i = 0; i < 118; i++) if (a[i] !== b[i]) return false; return true; };
+function bring(p, voice) {      // (P_X13, P_X14: a bank voice's own ALGORITHM and FEEDBACK + 1, as LIVEnPERF keeps them)
+  const v = bin(voice), k = [0, 1, 2, 3, 4, 5, 6, 7, 35, 36, 37, 38, 39, 40, 41, 42].find((i) => sameVoice(ptchVoice(i), v)); p[71] = k ?? 8; p[X(13)] = k === undefined ? (v[110] & 31) + 1 : 0; p[X(14)] = k === undefined ? (v[111] & 7) + 1 : 0;
+  return k === undefined ? { attach: [{ type: "fm6", from: "B1", id: 71, value: 8, data: voice }] } : {};
+}
+const voiceOf = (f) => { const u = ptchVoice(f.p[71]), a = (f.attach || []).find((q) => q.type === "fm6"); return u ? txt(u) : a ? a.data : null; };
 
 // ---- the exchange file's sound (js/soundfile.js: {name, kind, engine, np, p: 72, x: 24}) with its ye
 const snd = (s, name, p, cat) => ({ name, kind: 1, ...(cat ? { cat } : {}), engine: s.lnp, np: s.np, p: p.slice(0, 72), x: p.slice(72) });
 export const FILE = (sounds) => ({ format: "livenperf-sound", version: 1, from: { firmware: "2.7", board: 1, pcount: 72, pe0: 64 }, sounds });
-// r: the YE's record {engine, name, p, note, flags, cat}
+// r: the YE's record {engine, name, p, note, flags, cat, voice: J-DX7's, base64 of its 128 bytes}
 export function fileFromYe(r) {
-  const s = synthOf(r.engine); if (!s) return null; const values = yeNamed(r.p), c = toLnp(s, values);
-  return { ...snd(s, r.name, c.p), ye: { v: 1, home: "ye", engine: r.engine, name: r.name, values, note: r.note || [], flags: r.flags || [], cat: r.cat || 0, made: c.p }, notes: c.notes };
+  const s = synthOf(r.engine); if (!s) return null; const values = yeNamed(r.p), c = toLnp(s, values), v = s.voice && r.voice ? bring(c.p, r.voice) : {};
+  return { ...snd(s, r.name, c.p), ...v, ye: { v: 1, home: "ye", engine: r.engine, name: r.name, values, note: r.note || [], flags: r.flags || [], cat: r.cat || 0, ...(s.voice ? { voice: r.voice } : {}), made: c.p }, notes: c.notes };
 }
 export function fileFromLnp(d) {
-  const s = SYNTHS[d.engine]; if (!s) return null; const c = toYe(s, d.p);
-  return { ...snd(s, d.name, d.p, d.cat), ye: { v: 1, home: "lnp", engine: s.ye, name: d.name, values: c.values, note: [], flags: [], cat: 0, made: d.p.slice() }, notes: c.notes };
+  const s = SYNTHS[d.engine]; if (!s) return null; const c = toYe(s, d.p), voice = s.voice ? voiceOf(d) : null; if (s.voice) c.values.P_E7 = OWN;
+  return { ...snd(s, d.name, d.p, d.cat), ...(d.attach ? { attach: d.attach } : {}), ye: { v: 1, home: "lnp", engine: s.ye, name: d.name, values: c.values, note: [], flags: [], cat: 0, ...(s.voice ? { voice } : {}), made: d.p.slice() }, notes: c.notes };
 }
 // a file's sound (its p and x maybe edited on a LIVEnPERF) as the YE's record
 export function yeOfFile(f) {
   const s = SYNTHS[f.engine], x = [...f.p, ...f.x]; const c = f.ye ? (f.ye.home === "ye" ? toYe(s, x, f.ye.values, f.ye.made) : toYe(s, x)) : toYe(s, x);
-  return { engine: s.ye, name: f.name, p: yeValues(c.values), note: f.ye ? f.ye.note : [], flags: f.ye ? f.ye.flags : [], cat: f.ye ? f.ye.cat : 0, notes: c.notes };
+  let voice = null; if (s.voice) { voice = voiceOf(f); const was = f.ye && f.ye.home === "ye" ? f.ye.voice : null; if (!voice) c.notes.push({ why: "voice", what: "PTCH", was: f.p[71], now: 0 }); if (was && voice && sameVoice(bin(was), bin(voice))) voice = was; else c.values.P_E7 = OWN; }
+  return { engine: s.ye, name: f.name, p: yeValues(c.values), ...(s.voice ? { voice } : {}), note: f.ye ? f.ye.note : [], flags: f.ye ? f.ye.flags : [], cat: f.ye ? f.ye.cat : 0, notes: c.notes };
 }
 // the YE's record of a preset whose file is f, maybe edited there, as LIVEnPERF's
 export function lnpOfYe(r, f = null) {
   const s = synthOf(r.engine), o = yeNamed(r.p);
-  return f && f.ye && f.ye.home === "lnp" ? backToLnp(s, o, f.ye.made, f.ye.values) : toLnp(s, o);
+  const c = f && f.ye && f.ye.home === "lnp" ? backToLnp(s, o, f.ye.made, f.ye.values) : toLnp(s, o);
+  if (s.voice && r.voice) { if (f && f.ye && f.ye.home === "lnp" && f.ye.voice && sameVoice(bin(f.ye.voice), bin(r.voice))) { if (f.attach) c.attach = f.attach; } else Object.assign(c, bring(c.p, r.voice)); }
+  return c;
 }

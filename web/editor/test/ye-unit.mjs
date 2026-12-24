@@ -7,6 +7,6 @@ export async function yeUnit(path) {
   const run = (ms) => { for (let k = 0; k < ms * 44.1; k += 512) ex.web_render(512); }; run(3000);
   const buf = () => new Int16Array(ex.memory.buffer, ex.x_buf(), ex.x_np()), str = (o) => { const b = new Uint8Array(ex.memory.buffer, o); let s = ""; for (let i = 0; b[i]; i++) s += String.fromCharCode(b[i]); return s; };
   const load = (i) => { const r = ex.x_load(i); run(400); return r; };
-  return { ex, run, load, name: (i) => str(ex.x_name(i)), dump: () => ({ engine: ex.x_dump(), p: [...buf()] }),
+  return { ex, run, load, name: (i) => str(ex.x_name(i)), voice: () => { ex.x_vget(); return Buffer.from(new Uint8Array(ex.memory.buffer, ex.x_vb(), 128)).toString("base64"); }, dump: () => ({ engine: ex.x_dump(), p: [...buf()] }),
     put(at, engine, p) { buf().set(p); const rc = ex.x_store(at, engine); if (rc < 0) throw new Error("store " + rc); return load(at); } };
 }

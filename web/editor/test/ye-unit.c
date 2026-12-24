@@ -31,3 +31,8 @@ EXPORT(x_velo) void x_velo(uint32_t c) { uint32_t i; for (i = 0; i < VELO_NSYN; 
 EXPORT(x_gp) uint32_t x_gp(uint32_t j) { return (j ? YEI_GJ : YEI_GP) * YEI_GSIZE; }
 EXPORT(x_g) uint32_t x_g(uint32_t g) { return g < G_COUNT ? (uint32_t)song.g[g] : G_COUNT; }
 EXPORT(x_n) uint32_t x_n(void) { return NELEM(POLYMOD_PRESETS); }
+/* J-DX7: the selected track's voice, packed (128 bytes), out and in */
+static uint8_t xpk[FM6_PACKED];
+EXPORT(x_vb) uint8_t *x_vb(void) { return xpk; }
+EXPORT(x_vget) void x_vget(void) { fm6_pack(fm6_patch[TSEL - trk], xpk); }
+EXPORT(x_vset) void x_vset(void) { uint8_t v[FP_SIZE + 1u]; uint32_t tr = (uint32_t)(TSEL - trk); fm6_unpack(xpk, v); fm6_set_patch(tr, v); fm6_adopt(tr); }
