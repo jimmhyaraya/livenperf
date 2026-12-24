@@ -149,6 +149,18 @@ class Medidor:
                 c, sum(f["pico"] for f in v) / len(v), sum(f["shed"] for f in v), sum(f["late"] for f in v))
                 for c, v in m.items()))
 
+    def otros(self, veces, nums):
+        """todos los sonidos de fabrica de esos motores con el banco tocando, en 6 y 4 notas: para comparar por nombre"""
+        self.play(True)
+        for e in nums:
+            for k, son in enumerate(self.tabla.get(e, [])):
+                for n in (6, 4):
+                    for i in range(veces):
+                        self.q.carga(e, k)
+                        self.t.wait(700)
+                        self.toca("motor %d" % e, "%d notas, vez %d" % (n, i + 1), 1, son, n=n)
+        self.play(False)
+
     def filtros(self, parte, bateria, glo):
         """TONE de la parte 1, TONE de la bateria y FILTER de GLO, leidos de vuelta"""
         for cmd, a, v in ((TRACK_PARAM, (0, P_TFLT), parte), (TRACK_PARAM, (BATERIA, P_TFLT), bateria), (SET, (1, G_FILT), glo)):
@@ -258,6 +270,7 @@ def main():
     a.add_argument("--referencia", action="store_true", help="solo con bateria y sin PUNCH: los pesados de antes y los del J-106")
     a.add_argument("--tono", action="store_true", help="solo TONE y el FILTER de GLO, unos 7 minutos con --veces 2")
     a.add_argument("--pantallas", action="store_true", help="la carga con STAGE y con EDIT a la vista, unos 5 minutos con --veces 2")
+    a.add_argument("--motores", metavar="13,27", help="todos los sonidos de esos motores, con bateria, en 6 y 4 notas")
     a.add_argument("--salida", default="medicion-26")
     o = a.parse_args()
     if not o.emulador and not o.jim_dijo_si:
@@ -269,7 +282,7 @@ def main():
     print("%s, reposo %.1f %%" % (i["text"], s["cpu_pct"]))
     m = Medidor(t, o.canal, o.salida)
     try:
-        m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
+        m.otros(o.veces, [int(x) for x in o.motores.split(",")]) if o.motores else m.pantallas(o.veces) if o.pantallas else m.tono(o.veces) if o.tono else m.referencia(o.veces) if o.referencia else m.corre(o.veces)
     finally:
         m.cierra()
 
