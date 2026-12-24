@@ -346,7 +346,7 @@ static int yfive_kshow(const track_t *t, uint32_t id, char *v)
         return yf_tenths(v, clamp((t->p[P_E6] + (t->p[PM_TRK] == 1 ? 28 : 0) - 40) * 5 / 7, 0, 100));
     case PM_FATK: {                                     /* (0.7.4: to the original's 10, the value's 154) */
         int32_t i;
-        x = t->p[PM_FATK];
+        x = PRO_FAX(t->p);
         for (i = 0; i < 100 && P5_T_FATK[i] < x; i++)
             ;
         return yf_tenths(v, i && x - P5_T_FATK[i - 1] < P5_T_FATK[i] - x ? i - 1 : i);

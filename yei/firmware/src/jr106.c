@@ -615,6 +615,14 @@ static void jr_turn(uint32_t j, int32_t s)
     default:
         if (k->param == P_E6 && eng_idx(t->eng_req) == ENGI_POLYMOD && t->p[PM_LAW] == 3)
             jr_pro_cut(t, s, j);
+        else if (k->param == PM_FATK && eng_idx(t->eng_req) == ENGI_POLYMOD) {   /* (0.7.4) F-ATTACK past the value's 127:
+                                                         * PRO_FAP, the steps more (eng_polymod.c) */
+            int32_t e = jr_target(t, PM_FATK), n = t->p[PRO_FAP];
+            int32_t c = clamp(e + (e == 127 && n >= 1 && n <= 27 ? n : 0) + jr_kaccel(j, s, 127), 0, 154);
+            if (c > 127 || (n >= 1 && n <= 27))
+                jr_put(t, PRO_FAP, c > 127 ? c - 127 : 0);
+            jr_glide(t, PM_FATK, c > 127 ? 127 : c);
+        }
         else if (k->param < P_COUNT)
             jr_step(t, k->param, s, j, k->show);
         else if (k->param >= YEI_K_OWN && k->param < YEI_K_OWN + 16u && jr_pn() && jr_pn()->kturn)
@@ -1406,6 +1414,7 @@ static void jr_fx_reset(void)                   /* (a new bank: every fader has 
     uint32_t i;
     for (i = 0; i < 4u; i++)
         jr_fxw[i] = -1;
+    jr_caught = 0;                                      /* (QA Y74-2: .. the ADSR's too: back from FX a fader took its value at once) */
 }
 /* (main.c smk_faders) where fader i stands before it moves (power-on, a new bank): a fast first push from there that
  * crosses the value takes it over (QA YEI-F-01: the first reading past it was taken as "no position yet") */
