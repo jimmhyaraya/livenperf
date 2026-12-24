@@ -237,7 +237,7 @@ async function exampleFiles() {
   for (const [on, site, id, cur, pkg, ed] of [["the Yei Edition", "base", "568067", "LIVEnPERF Yei Edition", "LIVEnPERF", /\.band\/yei\/editor\/$/], ["1.0", "yei", "910", "LIVEnPERF", "LIVEnPERF Yei Edition", /\.band\/editor\/$/], ["2.6", "yei", "567260", "LIVEnPERF", "LIVEnPERF Yei Edition", /\.band\/editor\/$/]]) {
     const { page, ctx } = await open(site, [{ ...ELITE, identity: "SMK-37 Elite_" + id, name: "SMK-37 Elite" }]);
     await connect(page); const w = await text(page, "#famT"), off = await page.isDisabled("#go");
-    ok(w.includes(`runs ${cur}. This package is ${pkg}.`) && w.includes(`only loads in ${cur}:`) && await page.isVisible("#famLink") && ed.test(await page.getAttribute("#famLink", "href")) && !/presets stay/.test(await text(page, "#warnBox")) && off, `${on} on the unit, the other edition's package: said, its own editor linked, Install off`);
+    ok((await text(page, "#found")).includes(`It runs ${cur}. This page installs ${pkg}:`) && w.includes(`runs ${cur}. This package is ${pkg}.`) && w.includes(cur === "LIVEnPERF" ? ": banks, presets and settings." : ": presets and settings.") && w.includes(`only loads in ${cur}:`) && await page.isVisible("#famLink") && ed.test(await page.getAttribute("#famLink", "href")) && !/presets stay/.test(await text(page, "#warnBox")) && off, `${on} on the unit, the other edition's package: said, its own editor linked, Install off`);
     await page.check("#ack"); ok(!(await page.isDisabled("#go")), "  ticked: Install on"); await ctx.close();
   }
   for (const [site, id] of [["base", "910"], ["base", "567250"], ["yei", "568060"]]) {
