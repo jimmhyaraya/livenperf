@@ -1,24 +1,48 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* An engine's panel drawn as the original's (js/panel.js) */
-.panel { container-type: inline-size; padding: 0 14px; border-radius: 6px; background: linear-gradient(90deg, #4a2412, #7a4220 6px, #5c2e16 13px, transparent 14px, transparent calc(100% - 14px), #5c2e16 calc(100% - 13px), #7a4220 calc(100% - 6px), #4a2412); margin: 0 0 12px; }
-.pface { background: linear-gradient(#1d1d1f, #131314); border-block: 1px solid #3a3a3d; padding: 12px; display: grid; gap: 8px; grid-template-columns: minmax(0, 27fr) minmax(0, 42fr) minmax(0, 31fr); grid-template-areas: "pm a flt" "lfo b flt" "wm low amp"; }
+.panel { --face: #1d1d1f; --face2: #131314; --side: #5c2e16; --side2: #7a4220; --th: #d9d4c8; --tt: #161617; --ink: #e8e4da; --led: #ff4030; --cap: #b9babd; --val: #ffb54a; --key: #6c6d72; }
+.p-j-106 { --face: #26282b; --face2: #1b1c1f; --side: #101113; --side2: #2b2d31; --th: #2f62ae; --tt: #fff; --cap: #d8d9dc; --key: #8b8f96; }
+.p-j-mini { --face: #161616; --face2: #0d0d0d; --side: #6b3a1a; --side2: #8d5128; --th: #0d0d0d; --tt: #fff; --key: #c9702b; }
+.p-j-8 { --face: #202225; --face2: #17181b; --side: #2c2e32; --side2: #4a4d53; --th: #e0702c; --tt: #14100c; --cap: #dddee0; --key: #d8a03a; }
+.p-j-obx { --face: #17191d; --face2: #0f1114; --side: #5a3015; --side2: #7d4722; --th: #31486e; --tt: #e9efff; }
+.p-j-c80 { --face: #3a3c40; --face2: #2b2d30; --side: #1a1b1d; --side2: #3d3f43; --th: #2e6b52; --tt: #f2fff8; --cap: #e6b13d; --key: #b04a3a; }
+.p-j-cz1 { --face: #1a1e22; --face2: #12151a; --side: #0c0e10; --side2: #262b31; --th: #157f8c; --tt: #effdff; --led: #35e07a; --cap: #c9d3d8; }
+.p-j-b3 { --face: #4a2614; --face2: #33190c; --side: #6e3b1c; --side2: #93562c; --th: #1b0e07; --tt: #f3dfb8; --ink: #f6e8cd; --cap: #7a2d1c; --key: #efe3c6; }
+.p-j-fisa { --face: #2c3036; --face2: #1f2227; --side: #8f2a20; --side2: #b63a2c; --th: #b63a2c; --tt: #fff5e8; --cap: #efe3c6; --key: #7da7c4; }
+.p-j-dx7 { --face: #2a211c; --face2: #1d1713; --side: #14100d; --side2: #3a2f28; --th: #1f9e8a; --tt: #04211c; --led: #ff5040; --cap: #d9d2c8; --key: #4d8f86; }
+.plines { display: flex !important; flex-direction: column; }
+.pline { display: flex; flex-wrap: wrap; gap: 8px; }
+.plines .prow { flex-wrap: nowrap; } .plines .psec { min-width: max-content; } .plines .psec h4 { white-space: nowrap; } .plines .pcell { flex-shrink: 0 !important; } .plines .pgrp { flex: none; margin: 0 4px; }
+.panel .pcell.pfad { width: 46px; flex: 0 1 46px; }
+.pf { width: 40px; height: 92px; display: block; }
+.pfs { fill: #050506; stroke: #000; }
+.pfc { fill: var(--cap); stroke: #000; }
+.pfl { stroke: #111; stroke-width: 1.6; }
+.pbar .pfs { fill: #00000088; }
+.pbar .pfc { fill: var(--cap); stroke: #f3dfb8; stroke-width: .8; }
+.p-j-b3 .pbar:nth-of-type(3n + 2) .pfc { fill: #f3ead6; } .p-j-b3 .pbar:nth-of-type(3n + 1) .pfc { fill: #1a1a1a; }
+.panel .pcell:focus-visible .pfc, .panel .pcell.on .pfc { stroke: #ffb54a; stroke-width: 2; }
+.ptabs .psws { display: grid; grid-template-columns: repeat(4, auto); gap: 8px 10px; }
+.ptabs .pkey { width: 34px; height: 24px; } .ptabs .psw:nth-child(3n + 1) .pkey { background: #d9b64a; } .ptabs .psw:nth-child(3n + 2) .pkey { background: #efe3c6; }
+.panel { container-type: inline-size; padding: 0 14px; border-radius: 6px; background: linear-gradient(90deg, var(--side), var(--side2) 6px, var(--side) 13px, transparent 14px, transparent calc(100% - 14px), var(--side) calc(100% - 13px), var(--side2) calc(100% - 6px), var(--side)); margin: 0 0 12px; }
+.pface { background: linear-gradient(var(--face), var(--face2)); border-block: 1px solid #3a3a3d; padding: 12px; display: grid; gap: 8px; grid-template-columns: minmax(0, 27fr) minmax(0, 42fr) minmax(0, 31fr); grid-template-areas: "pm a flt" "lfo b flt" "wm low amp"; }
 .p-j-pro .pface { grid-template-columns: repeat(24, minmax(0, 1fr)); grid-template-areas: "pm pm pm pm pm pm a a a a a a a a a a flt flt flt flt flt flt flt flt" "lfo lfo lfo lfo lfo lfo b b b b b b b b b b flt flt flt flt flt flt flt flt" "wm wm wm wm wm wm mix mix mix mix mix mix gl gl gl gl amp amp amp amp amp amp amp amp"; }
 .p-j-pro.nowheel .pface { grid-template-areas: "pm pm pm pm pm pm a a a a a a a a a a flt flt flt flt flt flt flt flt" "pm pm pm pm pm pm b b b b b b b b b b flt flt flt flt flt flt flt flt" "lfo lfo lfo lfo lfo lfo mix mix mix mix mix mix gl gl gl gl amp amp amp amp amp amp amp amp"; }
 .psec { border: 1px solid #d9d4c855; border-radius: 4px; padding: 0 6px 8px; min-width: 0; display: flex; flex-direction: column; }
 .prows { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; }
-.psec h4 { margin: 0 -6px 8px; padding: 3px 8px; background: #d9d4c8; color: #161617; font: 600 12px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-align: center; border-radius: 2px 2px 0 0; }
+.psec h4 { margin: 0 -6px 8px; padding: 3px 8px; background: var(--th); color: var(--tt); font: 600 12px/1.2 system-ui, sans-serif; letter-spacing: .08em; text-align: center; border-radius: 2px 2px 0 0; }
 .prow { display: flex; justify-content: space-evenly; align-items: flex-start; gap: 4px 0; flex-wrap: wrap; }
 .prow + .prow { margin-top: 10px; }
 .prcap { flex: 0 0 100%; text-align: center; font: 10px/1.2 system-ui, sans-serif; letter-spacing: .1em; color: #b9b4a8; }
 .panel .vc.pcell { background: none; border: 0; padding: 0; width: 66px; min-width: 0; min-height: 0; flex: 0 1 66px; display: flex; flex-direction: column; align-items: center; cursor: ns-resize; position: relative; }
-.panel .pcell .vclab, .pcap, .psw span { font: 10.5px/1.2 system-ui, sans-serif; letter-spacing: .02em; color: #e8e4da; text-align: center; text-transform: none; white-space: normal; }
+.panel .pcell .vclab, .pcap, .psw span { font: 10.5px/1.2 system-ui, sans-serif; letter-spacing: .02em; color: var(--ink); text-align: center; text-transform: none; white-space: normal; }
 .panel .pcell .vclab { height: 13px; white-space: nowrap; overflow: visible; }
 .panel .pcell .vcval { font: 13px/1.2 LNP, monospace; color: #ffb54a; text-align: center; margin: 0; white-space: nowrap; }
 .panel .pcell .vcbar { display: none; }
 .pk { width: 58px; height: 54px; display: block; }
 .pkm path { stroke: #cfcabd; stroke-width: 1.2; }
 .pks { fill: #0b0b0c; stroke: #3c3c40; stroke-width: 1.5; }
-.pkc { fill: #b9babd; stroke: #77787c; }
+.pkc { fill: var(--cap); stroke: #77787c; }
 .pkp { stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
 .panel .pcell:focus-visible { outline: none; }
 .panel .pcell:focus-visible .pks, .panel .pcell.on .pks { stroke: #ffb54a; stroke-width: 2.5; }
@@ -27,15 +51,17 @@
 .psws { display: flex; gap: 6px; }
 .psw { background: none; border: 0; padding: 0; min-width: 32px; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
 .pled { width: 8px; height: 8px; border-radius: 50%; background: #3d0f0c; border: 1px solid #000; }
-.psw.on .pled { background: #ff4030; box-shadow: 0 0 7px 1px #ff403099; }
-.pkey { width: 22px; height: 20px; border-radius: 3px; background: linear-gradient(#6c6d72, #47484c); border: 1px solid #08080a; box-shadow: 0 2px 0 #000; }
-.psw:hover .pkey { background: linear-gradient(#7d7e84, #55565b); }
+.psw.on .pled { background: var(--led); box-shadow: 0 0 7px 1px var(--led); }
+.pkey { width: 22px; height: 20px; border-radius: 3px; background: linear-gradient(var(--key), color-mix(in srgb, var(--key) 65%, #000)); border: 1px solid #08080a; box-shadow: 0 2px 0 #000; }
+.psw:hover .pkey { background: var(--key); }
 .psw:active .pkey { transform: translateY(1px); box-shadow: 0 1px 0 #000; }
 .psw:focus-visible { outline: 2px solid #ffb54a; outline-offset: 2px; border-radius: 3px; }
 .pwv { width: 14px; height: 12px; display: block; margin: 0 auto 2px; }
 .pwv path { fill: none; stroke: #e8e4da; stroke-width: 1.4; }
 .pview { display: inline-flex; gap: 0; }
 @container (max-width: 860px) {
+  .plines .prow { flex-wrap: wrap; } .plines .psec { min-width: 0; }
+  .pline { flex-direction: column; } .pline .psec { flex: none !important; }
   .p-j-pro .pface, .p-j-pro.nowheel .pface { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
   .p-j-pro .psec { grid-area: auto !important; }
 }

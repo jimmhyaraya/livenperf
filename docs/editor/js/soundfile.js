@@ -13,8 +13,8 @@
 //            attach?: [{type: "sample" | "fm6", from: "USR1" | "B3", id, value, data (base64)}] (what it uses, with it),
 //            x?: [24 values] (2.6: the engine's own values past its eight, ids 72..95; none: a sound of before 2.6) }
 // A value the target firmware lacks takes its default; one it has more of is left out (said in the warnings).
-import { LNP, P_AT, P_AT_DEF } from "./format.js?v=7a06d254";
-import { XPK } from "./xpack.js?v=7a06d254";
+import { LNP, P_AT, P_AT_DEF } from "./format.js?v=7bffa944";
+import { XPK } from "./xpack.js?v=7bffa944";
 
 export const SOUND_FORMAT = "livenperf-sound", SOUND_VERSION = 1;
 export const UP = { MAGIC: 0x31425055, RSIZE: 192, NSLOT: 16, BANK: 8 + 16 * 192, SLOTS: 32, USED: 0xA5, VER: 1, PMAX: 72, OBJ0: 6 };
@@ -342,7 +342,7 @@ export function readSoundFile(f, info) {
     const attach = Array.isArray(x.attach) ? x.attach.filter((a) => a && (a.type === "sample" ? /^USR\d$/.test(a.from) : a.type === "fm6" && /^B\d+$/.test(a.from))
       && Number.isInteger(a.id) && a.id >= np - 8 && a.id < np && Number.isInteger(a.value) && typeof a.data === "string").map((a) => ({ ...a, id: a.id - np + np2 })) : [];
     sounds.push({ name: String(x.name || "").slice(0, 12), kind, cat: USER_KINDS.includes(x.cat) ? x.cat : "", engine, np: np2, p: p1, pat, seq, needs, attach,
-      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine),
+      engineName: kind === 2 ? "DRUM" : engineLabel(info, engine), ...(kind === 1 && x.ye && typeof x.ye === "object" ? { ye: x.ye } : {}),   // (what it is on the Yei Edition: js/ye.js)
       ...(typeof x.credit === "string" && x.credit ? { credit: x.credit.slice(0, 200) } : {}), ...(typeof x.license === "string" && x.license ? { license: x.license.slice(0, 32) } : {}) });
   }
   if (f.from && f.from.board === 1 && !info.board && sounds.some((d) => d.kind === 1 && d.p[P_AT] !== P_AT_DEF && np2 > P_AT))

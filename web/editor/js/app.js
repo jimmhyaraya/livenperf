@@ -1961,16 +1961,20 @@ function soundEditor(s) {
   const jp = eName === "J-PRO" && ownOn(d) && is27u(st.info);
   const jpSet = (f) => { const p = d.p.slice(); f(p); let n = 0; p.forEach((v, i) => { if (v !== d.p[i]) { d.p[i] = v; live(i, v); n++; } }); if (n) redrawViz(sed); return n; };
   // (Jim, 24-dic) the engine's panel drawn as the original's (js/panel.js): the same values, in its sections; its cells are the ones below, with a knob on them
-  const hasPanel = jp && !!PN.PANELS[eName], panelOn = hasPanel && (localStorage.getItem("lnp-ed-panel") || (s.slot === "YE" ? "1" : "0")) === "1"; let kn = VZ.knob;
+  const hasPanel = d.kind === 1 && is27u(st.info) && ownOn(d) && !!PN.PANELS[eName] && (eName !== "J-PRO" || jp), panelOn = hasPanel && (localStorage.getItem("lnp-ed-panel") || (s.slot === "YE" ? "1" : "0")) === "1"; let kn = VZ.knob;
   const viewCtl = () => (hasPanel ? h("div", { class: "pview", role: "group", "aria-label": T("pnView") }, [["1", "pnPanel"], ["0", "pnGraphs"]].map(([v, k]) => h("button", { class: "small" + (panelOn === (v === "1") ? " primary" : ""), "aria-pressed": panelOn === (v === "1") ? "true" : "false", onclick: () => { localStorage.setItem("lnp-ed-panel", v); render(); } }, T(k)))) : null);
   const panel = () => {
-    kn = PN.knob;
+    const jpGo = (f) => { if (jpSet(f)) render(); }, desc = (id) => { const q = sed.desc[id]; return id === P_TRANS ? q || { min: -24, max: 24, names: [] } : q && q.label && q.max > q.min ? q : null; }, put = (id, x, still) => { d.p[id] = x; live(id, x); redrawViz(sed); if (!still) render(); };
     try {
-      const jpGo = (f) => { if (jpSet(f)) render(); };
-      return PN.draw(eName, { h, wheel: st.info.board === 1 || s.slot === "YE",
-        cell: (label, key) => { const el = JP.DIAL[key] || key >= 64 || key === 5 ? jpCell([key, label]) : [].concat(ctl(key) || [])[0]; if (!el) return null; const l = el.querySelector(".vclab"); if (l) l.textContent = label; el.setAttribute("aria-label", label); return el; },
+      return PN.draw(eName, { h, wheel: st.info.board === 1 || s.slot === "YE", desc, put, get: (id) => d.p[id],
+        cell: (label, key, skin) => {
+          const q = typeof key === "number" ? desc(key) : null; if (typeof key === "number" && !q) return null; kn = { f: PN.fader, b: PN.drawbar }[skin] || PN.knob;
+          const el = q && q.names.length ? cellHelp(kn({ ...q, label }, d.p[key], (x) => put(key, x, true)), key) : jp && (JP.DIAL[key] || key >= 64 || key === 5) ? jpCell([key, label]) : [].concat(ctl(key) || [])[0];
+          if (!el) return null; const l = el.querySelector(".vclab"); if (l) l.textContent = label; el.setAttribute("aria-label", label); return el;
+        },
+        turn: (label, words, i, set) => PN.knob({ min: 0, max: words.length - 1, names: words, label }, i, set),
         sw: (key) => { const g = JP.SW[key]; return { mask: g.get(d.p), old: g.old && g.old(d.p), flip: (i) => jpGo((p) => g.set(p, g.get(p) ^ (1 << i))) }; },
-        voice: () => { const q = sed.desc[37], at = (re) => q.names.findIndex((n) => re.test(n)), u = at(/^UNI/i), v = d.p[37] - q.min; return { on: v === u, word: v === u || v === at(/^POLY/i) ? null : q.names[v], flip: () => { const x = q.min + (v === u ? Math.max(0, at(/^POLY/i)) : u); d.p[37] = x; live(37, x); render(); } }; } });
+        voice: () => { const q = sed.desc[37], at = (re) => q.names.findIndex((n) => re.test(n)), u = at(/^UNI/i), v = d.p[37] - q.min; return { on: v === u, word: v === u || v === at(/^POLY/i) ? null : q.names[v], flip: () => put(37, q.min + (v === u ? Math.max(0, at(/^POLY/i)) : u)) }; } });
     } finally { kn = VZ.knob; }
   };
   const jpCell = ([key, label]) => {
@@ -2220,7 +2224,7 @@ function soundEditor(s) {
     if (m >= 0) { if (st.info.board === 1) groups[m] = ["WHEEL-MOD", JP.ROWS.wheel.map((x) => ({ jp: x })), "sc-more", "gWheel"]; else groups.splice(m, 1); const o = groups.findIndex((g) => g[3] === "gOwn"); if (o >= 0) groups.splice(o, 1); }   // (the FM-1 has no wheel: nor its panel)
   }
   if (panelOn) {                                             // (what the panel does not have goes below it, in the strip)
-    const on = PN.shown(eName); for (const g of groups) g[1] = g[1].filter((x) => !on.has(x)); for (const k of ["gEngine", "gWheel", "gMore", "gOwn"]) for (let i; (i = groups.findIndex((g) => g[3] === k)) >= 0;) groups.splice(i, 1);
+    const on = PN.shown(eName); for (const g of groups) g[1] = g[1].filter((x) => !on.has(x)); if (jp) for (const k of ["gEngine", "gWheel", "gMore", "gOwn"]) for (let i; (i = groups.findIndex((g) => g[3] === k)) >= 0;) groups.splice(i, 1);
   }
   const parts = groups.filter((g) => g[3] !== "gFenv").flatMap((g) => (g[3] === "gMore" ? [[g[0], g[1].slice(0, 4), g[2], g[3], 0], [g[0], g[1].slice(4), g[2], g[3], 1]] : [g])).flatMap((grp0) => {
     const [title, ids, scc, gk, pgi] = grp0;
