@@ -80,6 +80,18 @@ static void all_on(uint32_t e)                           /* every value of the e
     }
 }
 static const char *shown(uint32_t slot) { static char s[16]; lnp_panel_val(cur_page(), slot, s, 0); return s; }
+static uint32_t go(uint32_t id)                          /* (EDIT's row with the value id; its knob, 9: none) */
+{
+    uint32_t r, k;
+    press(B_HOME); press(B_EDIT);
+    for (r = 0; r < 12u; r++) {
+        for (k = 0; k < 4u; k++)
+            if (page_id(cur_page(), k) == id)
+                return k;
+        knob(EN_PRESET, 1);
+    }
+    return 9u;
+}
 
 int main(void)
 {
@@ -286,6 +298,29 @@ int main(void)
           }
       }
       CHECK(!bad && n > 300u, "drawn in pieces: the screen all of it drawn again gives (%u of %u turns differ)", bad, n); }
+    {   /* (QA S27-04) a list of names over a 0 .. 127: a name a detent (16 detents a name before) */
+        int16_t *p;
+        uint32_t k, j;
+        char a[16];
+        press(B_HOME); engine(ENGI_PHYS);
+        p = TSEL->p, p[P_E0] = PM_SYMP, p[P_E1] = 0; frames(4);
+        k = go(P_E1);
+        strcpy(a, k < 4u ? shown(k) : "?");
+        knob(EN_K1 + k, 1);
+        CHECK(k < 4u && !strcmp(a, "OCT") && !strcmp(shown(k), "5TH") && p[P_E1] == 16, "PHYS SYMP, CHRD: a detent, the next chord (%s, %s, %d)", a, shown(k), p[P_E1]);
+        for (j = 0; j < 6u; j++) knob(EN_K1 + k, 1);
+        CHECK(!strcmp(shown(k), "ROOT"), "7 detents: the last (%s)", shown(k));
+        knob(EN_K1 + k, 1); knob(EN_K1 + k, -1);
+        CHECK(!strcmp(shown(k), "7TH"), "one back from the end: the one before (%s)", shown(k));
+        press(B_HOME); engine(ENGI_NOISE);
+        p = TSEL->p, p[P_E0] = NZ_META, p[P_E5] = 0; frames(4);
+        k = go(P_E5);
+        strcpy(a, k < 4u ? shown(k) : "?");
+        knob(EN_K1 + k, 1);
+        CHECK(k < 4u && !strcmp(a, "127") && !strcmp(shown(k), "127B"), "NOISE META, LEN: a detent, the next register (%s, %s)", a, shown(k));
+        for (j = 0; j < 6u; j++) knob(EN_K1 + k, 1);
+        CHECK(!strcmp(shown(k), "7"), "7 detents: the last (%s)", shown(k));
+    }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }

@@ -620,7 +620,8 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         return;
     if (pg->scope != SC_GLOBAL)
         id = (uint32_t)(vp - TSEL->p);                    /* (2.6: the value it turns, engine_t.fltv) */
-    v = d->names == ESYNC_NAMES || d->names == N_IBITS || d->names == N_IRATE ? names_turn(d, *vp, steps)   /* (a name a detent) */
+    /* (LIVEnPERF 2.7, QA S27-04: every list of names over a range, PHYS's CHRD and NOISE's LEN too: they took 16 detents a name) */
+    v = d->fmt == F_INT && d->names ? names_turn(d, *vp, steps)   /* (a name a detent) */
                                     : clamp(*vp + accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
     *vp = (int16_t)v;
     if (pg->scope != SC_GLOBAL && p_lockable(id))
