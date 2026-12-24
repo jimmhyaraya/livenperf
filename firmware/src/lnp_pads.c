@@ -475,7 +475,9 @@ static const lnp_eg_t LNP_EG[] = {
     EG(SUPERSAW, 1, 4, S_, 2, LNP_EC_G, LNP_EV_P4), EG(SUPERSAW, 5, 4, S_, 4, LNP_EC_B, LNP_EV_P4),
     EG(TINE, 9, 2, R_, 1, LNP_EC_B, 0), EG(TINE, 11, 3, S_, 5, LNP_EC_A, LNP_EV_P3), EG(TINE, 14, 1, T_, 3, LNP_EC_O, LNP_EV_BARK),
     EG(TINE, 1, 4, S_, 2, LNP_EC_G, LNP_EV_P4), EG(TINE, 5, 4, S_, 4, LNP_EC_A, LNP_EV_P4),
+#if LNP_WAVE
     EG(WAVE, 9, 7, R_, 1, LNP_EC_B, 0), EG(WAVE, 1, 4, S_, 2, LNP_EC_A, LNP_EV_P4), EG(WAVE, 5, 4, S_, 5, LNP_EC_C, LNP_EV_P4),
+#endif
 #if LNP_OBX
     EG(OBX, 9, 4, R_, 5, LNP_EC_B, 0), EG(OBX, 13, 3, S_, 4, LNP_EC_G, LNP_EV_P3), EG(OBX, 1, 4, R_, 6, LNP_EC_B, 0),
     EG(OBX, 5, 4, S_, 2, LNP_EC_O, LNP_EV_RES),

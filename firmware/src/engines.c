@@ -95,7 +95,9 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
 #if LNP_OPS4
 #include "eng_ops4.c"           /* (LIVEnPERF after 1.2.3) OPS4: SLOOP's DIGITAL, its own number and sounds */
 #endif
+#if LNP_WAVE                    /* (after 2.7: not on the FM-1, core.h) */
 #include "eng_wave.c"           /* (after 1.2.3) WAVE: wavetables and vector, our own tables */
+#endif
 #include "eng_supersaw.c"       /* (after 1.2.3) SUPERSAW: seven saws a voice */
 #include "eng_la.c"             /* (after 1.3, lot B) LA: an attack over a sustain */
 #include "eng_reed.c"           /* (after 1.3) REED: accordion, bandoneon, harmonica */
@@ -197,6 +199,9 @@ static const engine_t ENG_RETIRED = {
 #if !LNP_OPS4                     /* (2.7: OPS4 retired; its place stays) */
 #define ENG_OPS4 ENG_RETIRED
 #endif
+#if !LNP_WAVE                     /* (after 2.7: WAVE off the FM-1; its place stays) */
+#define ENG_WAVE ENG_RETIRED
+#endif
 #if !LNP_CHIP                     /* (2.7: CHIP and its TRIO retired; their places stay) */
 #define ENG_CHIP ENG_RETIRED
 #define ENG_TRIO ENG_RETIRED
@@ -251,6 +256,8 @@ static uint32_t eng_live(uint32_t e)
         return 0u;
     if (!LNP_OPS4 && e == ENGI_OPS4)                     /* (2.7: OPS4's to J-DX7) */
         return ENGI_FM6;
+    if (!LNP_WAVE && e == ENGI_WAVE)                     /* (after 2.7, the FM-1: WAVE's to J-CZ1, the other digital one) */
+        return 2u;
     return e == ENGI_DIGITAL ? ENGI_FM6 : e == ENGI_TRIO ? ENGI_CHIP : e == ENGI_GRAIN ? ENGI_SAMPLE :
            ENG_LACK(e) ? ENGI_PHYS : e;   /* (REZO's number, never published) */
 }
@@ -260,7 +267,8 @@ static uint32_t eng_live(uint32_t e)
 #if LNP_CHIP
 #define LNP_LIVE_P(e) 0u
 #else
-#define LNP_LIVE_P(e) ((e) == ENGI_CHIP || (e) == ENGI_TRIO ? (uint32_t)(sizeof ANALOG_PRESETS / sizeof ANALOG_PRESETS[0]) - 1u : 0u)
+#define LNP_LIVE_P(e) ((e) == ENGI_CHIP || (e) == ENGI_TRIO ? (uint32_t)(sizeof ANALOG_PRESETS / sizeof ANALOG_PRESETS[0]) - 1u : \
+                       !LNP_WAVE && (e) == ENGI_WAVE ? 10u /* J-CZ1's INIT (tests/lnp_nochip_test.c) */ : 0u)
 #endif
 /* (2.6, UX, Jim 2026-12-23) the engines in the order the player meets them: ENGINE of ALL PRESETS, NEW PRESET, VELO, and
  * each kind's rows: the classic synths, the keys, the digital ones, the rest. The numbers stay (stored) */
@@ -270,7 +278,10 @@ static const uint8_t ENG_ORDER[] = {
 #if LNP_OPS4
     ENGI_OPS4,
 #endif
-    ENGI_WAVE, ENGI_LA,
+#if LNP_WAVE
+    ENGI_WAVE,
+#endif
+    ENGI_LA,
 #if LNP_CHIP
     ENGI_CHIP,
 #endif

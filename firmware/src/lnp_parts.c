@@ -1042,6 +1042,14 @@ static const lnp_near_t LNP_NEAR_OPS4[] = {
     {ENGI_FM6, "GLASS BELL"}, {ENGI_FM6, "WOOD BARS"}, {ENGI_FM6, "TINE EP"},
 };   /* HOUSE BASS, FM BASS, SLAP BASS, FM EP, HOUSE PNO, AFRO KEYS, FM BRASS, TUBE BELL, MUSIC BOX, FM MARIMBA, INIT */
 #endif
+#if !LNP_WAVE
+/* (after 2.7, Jim 2026-12-24: WAVE off the FM-1) its 10 in its order, each the nearest there is: none has its tables'
+ * sweep or its vector; the kind of sound and its place in a song are kept */
+static const lnp_near_t LNP_NEAR_WAVE[] = {
+    {2, "PHASE PAD"}, {ENGI_LA, "DREAM BELL"}, {2, "RESO LEAD"}, {ENGI_LA, "VOX PAD"}, {2, "RESO PAD"},
+    {2, "DIGI BASS"}, {ENGI_LA, "GLASS KEYS"}, {ENGI_DCO, "SLOW DAWN"}, {2, "ICE BELL"}, {2, "INIT"},
+};   /* WAVE PAD, DIGI BELL, SYNC WAVE, CHOIR WAVE, VECTOR PAD, RESO BASS, DIGI KEYS, SLOW PWM, GLASS WAVE, INIT */
+#endif
 #if !LNP_CHIP
 /* (2.7, Jim 2026-12-23: CHIP retired) its 23 in its order: the consoles' eight, TRIO's fourteen, INIT. The pulses and
  * the three-oscillator sounds have a near one; the chip arpeggios, the RAM waves and the one-key chords have none */
@@ -1090,6 +1098,10 @@ UI_SMALL static int lnp_fac_live(uint32_t *e, uint32_t *p)
 #if !LNP_OPS4
     else if (*e == ENGI_OPS4)
         m = &LNP_NEAR_OPS4[*p < NELEM(LNP_NEAR_OPS4) ? *p : NELEM(LNP_NEAR_OPS4) - 1u];
+#endif
+#if !LNP_WAVE
+    else if (*e == ENGI_WAVE)
+        m = &LNP_NEAR_WAVE[*p < NELEM(LNP_NEAR_WAVE) ? *p : NELEM(LNP_NEAR_WAVE) - 1u];
 #endif
     else if (!m)
         return 0;
@@ -1144,7 +1156,8 @@ UI_SMALL static void lnp_retired(void)
         set_engine_of(t, e);
         apply_preset_to(t, p);
         str_cpy(b, ENGINES[e]->presets[p % ENGINES[e]->npresets].name, 12);
-        str_cpy(b + str_len(b), i == ENGI_DIGITAL ? " (WAS DIGITAL)" : i == ENGI_GRAIN ? " (WAS GRAIN)" : i == ENGI_OPS4 ? " (WAS OPS4)" : " (WAS CHIP)", 15);
+        str_cpy(b + str_len(b), i == ENGI_DIGITAL ? " (WAS DIGITAL)" : i == ENGI_GRAIN ? " (WAS GRAIN)" : i == ENGI_OPS4 ? " (WAS OPS4)" :
+                !LNP_WAVE && i == ENGI_WAVE ? " (WAS WAVE)" : " (WAS CHIP)", 15);
         ui_message(b);
         ui.msg_t = 120;
     }
