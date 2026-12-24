@@ -1386,15 +1386,15 @@ static void jr_pad(uint32_t p)
     }
     if (p == JR_PAD_TAP) {                              /* (0.7.3) INS: the stored INSERT out / back (jr_pad_def) */
         int32_t now = TSEL->p[P_ITYPE];
-        if (!jr_ins_on())
-            return;
-        if (now)
-            jr_ins.gen = jr_load_gen, jr_ins.v = (int16_t)now;
-        jr_put(TSEL, P_ITYPE, now ? 0 : jr_ins.v);
-        ui_say("INSERT ", now ? "OFF" : "ON");
+        if (jr_ins_on()) {                              /* (0.7.7, JJ: free, it shows the pads' page all the same) */
+            if (now)
+                jr_ins.gen = jr_load_gen, jr_ins.v = (int16_t)now;
+            jr_put(TSEL, P_ITYPE, now ? 0 : jr_ins.v);
+            ui_say("INSERT ", now ? "OFF" : "ON");
+        }
     }
-    else if (!jr_pad_def(pn, p)->name)                  /* a free pad: nothing */
-        return;
+    else if (!jr_pad_def(pn, p)->name)                  /* a free pad: nothing but the pads' page (0.7.7, JJ) */
+        ;
     else if (pn->pad_press)
         pn->pad_press((int)JR_PX(pn, p));
     if (!jr_pads && !jr_plv) {                          /* (0.7.4, JJ) a pad shows its page of pads at once: the screen only */
