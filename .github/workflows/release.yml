@@ -16,7 +16,7 @@ on:
         type: choice
         options: ['none', 'LNP_CUERPO']
         default: 'none'
-      measure:                   # (2.6.1, the load on the SMK-37 Pro) a build to MEASURE where the code lies: X.Y.Z, Z 1..9
+      measure:                   # (2.6.1, the load on the SMK-37 Pro) a build to MEASURE where the code lies: X.Y.Z, Z 5..9
         description: 'Measuring build X.Y.Z: packages named -MEDIDA-<sha>, symbol tables, NO tests'
         type: string
         default: ''
@@ -53,7 +53,10 @@ jobs:
         # released is built again on release/v* with the whole suite
         M="${{ github.event_name == 'workflow_dispatch' && inputs.measure || '' }}"
         if [ -n "$M" ]; then
-          case "$M" in [0-9].[0-9].[1-9]) ;; *) echo "measure: X.Y.Z, one digit each, Z 1..9"; exit 1 ;; esac
+          # (QA M262-1, M262-2) Z 5..9 only, kept for measuring: 1..4 are a corrective release's identity (2.6.1 is
+          # 567261); and on a branch only: on a tag the shared workflow would attach the packages to the release
+          case "$M" in [0-9].[0-9].[5-9]) ;; *) echo "measure: X.Y.Z, one digit each, Z 5..9"; exit 1 ;; esac
+          [ "$GITHUB_REF_TYPE" = branch ] || { echo "measure: on a branch only"; exit 1; }
           # (the version it shows is X.Y, as long as the release's: Z is in the identity alone, tools/build.py LNP_ID_Z)
           export LNP_ID_Z="${M##*.}"; M="${M%.*}"
           # the two that are measured first, and they must build; a -test image that does not fit is said and is not

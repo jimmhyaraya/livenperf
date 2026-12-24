@@ -401,8 +401,8 @@ def main():
         # string of the image are the release's own, byte for byte as long: nothing lies elsewhere for it
         z = os.environ.get("LNP_ID_Z", "")
         if z:
-            if not re.fullmatch(r"[1-9]", z) or m[3]:
-                raise SystemExit(f"LNP_ID_Z={z}: one digit 1..9, with --release X.Y")
+            if not re.fullmatch(r"[5-9]", z) or m[3]:       # (QA M262-1: 1..4 are a corrective release's)
+                raise SystemExit(f"LNP_ID_Z={z}: one digit 5..9, with --release X.Y")
             PRODUCT = PRODUCT[:-1] + z
         VERSION = a.release.upper()   # (1.0.1, Jim 2026-12-11: a stable release; " BETA" only when its --release says
                                       # so, X.Y-beta; up to 1.0.1 every release had it)
