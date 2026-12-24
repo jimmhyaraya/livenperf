@@ -272,10 +272,22 @@ export class Store {
   // A failure in the middle tells what was written (error.done): banks go before the set, so that state is valid
   // only: stop before the first write (what Send asks first): -> the ids to write, or the same error; the copy stays as it was.
   // error.fell: the banks that leave a kit emptied here or there, [{slot, name, place, origin}]
-  async send(rq, progress = () => {}, force = false, only = false) {
+  // error "enginesGone" (QW-26-22), before the first write: the unit would make presets of engines it does not have PHYS INIT,
+  // error.gone says which (goneIn); gone: send all the same
+  async send(rq, progress = () => {}, force = false, only = false, gone = false) {
     const back = this.snap();
-    try { const r = await this.sendNow(rq, progress, force, only); if (only) back(); return r; }
-    catch (e) { if (only || e.key === "changedOnDevice") back(); throw e; }
+    try { const r = await this.sendNow(rq, progress, force, only, gone); if (only) back(); return r; }
+    catch (e) { if (only || e.key === "changedOnDevice" || e.key === "enginesGone") back(); throw e; }
+  }
+  // (QW-26-22) a unit gone back to an older firmware keeps the factory presets of engines it does not have, until any bank of their
+  // object is written: then its firmware makes them PHYS INIT for good, in every bank of the object. -> [{id, slot, name, engines}]
+  goneIn(ids) {
+    const n = this.info && this.info.nengines; if (!n || this.lay.v < 5) return [];
+    return this.songs.flatMap((s) => {
+      if (!s || !s.used || !s.v5) return [];
+      const id = this.songAt(s.slot).id, engines = ids.includes(id) ? s.v5.pl.filter((x) => x.on && !x.user && x.e >= n).map((x) => x.e) : [];
+      return engines.length ? [{ id, slot: s.slot, name: s.name, engines }] : [];
+    });
   }
   // -> a function that undoes what comparing with the unit takes in (QW-25-5: after Cancel nothing changed)
   snap() {
@@ -331,7 +343,7 @@ export class Store {
     for (const i of gone) back(i, base[i][1]);
     return out;
   }
-  async sendNow(rq, progress, force, only) {
+  async sendNow(rq, progress, force, only, okGone) {
     this.setobj.set.slot = this.setobj.set.slot.filter((k) => this.songs[k] && this.songs[k].used);
     const ord = (id) => (id === KITS.OBJ ? -2 : id === PATS ? -1 : id === TUNES.OBJ ? 0.5 : id === LNP.OBJ_SETLIST ? 1 : 0);   // (the patterns before the songs that name them)
     this.setTrimmed = false;
@@ -385,6 +397,8 @@ export class Store {
       if (moved.length && !force) throw Object.assign(new DeviceError("changedOnDevice", `changed on the device: ${moved.join(", ")}`), { ids: moved, fell });
     }
     if (only) return ids;
+    const gone = this.source === "device" ? this.goneIn(ids) : [];
+    if (gone.length && !okGone) throw Object.assign(new DeviceError("enginesGone", "presets of engines the unit does not have"), { gone });
     const blobs = ids.map((id) => [id, this.objectBytes(id)]);
     // (2.5) the kits emptied here go last: until their banks are written the unit keeps them, so a cut leaves no bank on an empty place
     if (ids[0] === KITS.OBJ && this.source === "device") {
@@ -411,7 +425,15 @@ export class Store {
         else await bkWrite(rq, id, d, (n) => progress((done += n) / total));
       } catch (e) { throw cut(e); }
       if (on !== d) { this.setobj = decodeSetobj(on); this.setTrimmed = setLeftOut(d, on); }   // (a unit before 2.4: what it does not take left out, said)
-      this.base.set(id, on);
+      if (gone.some((g) => g.id === id)) {                       // (what the unit made of it is what is shown)
+        try {
+          on = await bkRead(rq, (await bkList(rq)).find((x) => x.id === id));
+          const got = decodeBank(on, id - LNP.OBJ_SONG0, this.lay); this.songs = this.songs.slice(); for (const s of got) this.songs[s.slot] = s;
+        } catch (e) {                                             // (QW-26-26: written, only not seen; the next Send finds that the unit has something else, and asks)
+          this.base.set(id, d); this.devCrc.set(id, crc32(d)); this.devRaw.set(id, d); written.push(id); e.done = written; e.left = blobs.slice(q + 1).map(([x]) => x); throw e;
+        }
+        this.base.set(id, this.objectBytes(id));
+      } else this.base.set(id, on);
       this.devCrc.set(id, crc32(on)); this.devRaw.set(id, on);
       written.push(id);
     }
