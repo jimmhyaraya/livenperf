@@ -6,6 +6,7 @@
  * (editor.c ed_service: every cmd from 11 up). */
 enum { ED_YEI_INFO = 82, ED_YEI_ORDER_GET, ED_YEI_ORDER_SET, ED_YEI_LIST, ED_YEI_GET, ED_YEI_PUT, ED_YEI_RESET,
        ED_YEI_RESET_ALL, ED_YEI_LOAD, ED_YEI_STORE, ED_YEI_NOW,   /* (0.7.6, format 2) 90 .. 92: only where jr106.c is built */
+       ED_YEI_LOADSTAT,                                             /* (0.7.6) 93: the processor's load, for measuring */
        ED_SOUND_VER = 103 };                                        /* (0.7.6) the engines' sound versions: LIVEnPERF's too */
 #include JE_SRC(je_sound_ver.h)
 
@@ -213,6 +214,25 @@ static int ed_yei_handle(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 1 = h
         p = jr_ed_now(&d);
         ed_yei_b14(p == YEI_NONE ? 16383u : p);
         ed_b(d);
+        return 1;
+    }
+#endif
+#ifdef DBG_MAGIC                                           /* (audio.c: not in the host tests without it) */
+    case ED_YEI_LOADSTAT: {                                /* reset (0: read, 1: read, then count from zero) -> 1, load %,
+                                                            * then 2 bytes each (LSB first, 16383 the most): the longest
+                                                            * buffer in us, the buffer's time in us, late buffers, voices
+                                                            * shed, voices given up. Measuring only: no sound path */
+        uint32_t v[5], k;
+        if (na != 1u || a[0] > 1u)
+            return 0;
+        v[0] = felucca_dbg.max_us, v[1] = HALF_FRAMES * 1000000u / FS, v[2] = felucca_dbg.late, v[3] = shed_count;
+        v[4] = voice_kills;
+        ed_b(1);
+        ed_b(song.cpu_q8 * 100u / 256u > 127u ? 127u : song.cpu_q8 * 100u / 256u);
+        for (k = 0; k < 5u; k++)
+            ed_yei_b14(v[k] > 16383u ? 16383u : v[k]);
+        if (a[0])
+            felucca_dbg.max_us = 0, felucca_dbg.late = 0, shed_count = 0, voice_kills = 0;
         return 1;
     }
 #endif

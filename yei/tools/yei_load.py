@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""LIVEnPERF Yei Edition: how many notes each synth holds on the keyboard's one processor.
+
+Needs Yei 0.7.6 or later on the keyboard (the editor's commands 90 YEI_LOAD and 93 YEI_LOADSTAT, web/EDITOR_PROTOCOL.md)
+and, on the computer, mido and python-rtmidi (tools/hil/requirements.txt). It only loads sounds and plays notes over
+USB-MIDI: nothing is saved, nothing is installed, the keyboard's memory is not written.
+
+  python3 yei/tools/yei_load.py --list                     the MIDI ports
+  python3 yei/tools/yei_load.py --quick  -o yei-load.csv   ~20 min: 3 sounds a synth, 1 .. 8 notes, once
+  python3 yei/tools/yei_load.py          -o yei-load.csv   ~65 min: every sound with 8 notes, then the two that cost
+                                                           the most of each synth with 1 .. 8 notes, twice
+  python3 yei/tools/yei_load.py --synth J-PRO              one synth alone (~8 min)
+  options: --port NAME (default: the first port with "Felucca" or "LIVEnPERF" in its name), --synth J-PRO (one synth),
+           --hold 3.0 (seconds a chord sounds), --reps 2
+
+A case: the sound is loaded, the counters are set to zero, the notes go down together (velocity 110), sound for --hold
+seconds and go up; then the counters are read. Per case the CSV has: the load the screen's MENU shows (cpu, %), the
+longest audio buffer as a share of the time it has (peak, %: 100 is the limit), the buffers that came late (late: each
+can be heard as a click), the notes the keyboard let go to keep up (shed, given_up). A sound "holds n notes" when the
+case with n notes has late = 0, shed = 0 and given_up = 0 in every repetition.
+
+Do not touch the keyboard while it runs: a knob or a pad changes the sound being measured.
+"""
+import argparse
+import csv
+import sys
+import time
+
+HDR = [0x7D, 0x46, 0x4C]
+PING, YEI_INFO, YEI_LOAD, YEI_NOW, YEI_LOADSTAT = 25, 82, 90, 92, 93
+# yei_panel.h YEI_G*: the first preset number of each synth (64 a group; J-106 has four groups)
+SYNTHS = [("J-106", 0, 256), ("J-MINI", 256, 64), ("J-PRO", 320, 64), ("J-FISA", 384, 64), ("J-C80", 448, 64),
+          ("J-CZ1", 576, 64), ("J-B3", 640, 64), ("J-BEAT", 704, 64), ("J-8", 832, 64), ("J-OBX", 896, 64),
+          ("J-DX7", 960, 64)]
+CHORD = [48, 55, 60, 64, 67, 72, 76, 79]            # the notes of a case, in this order (C3 G3 C4 E4 G4 C5 E5 G5)
+FIELDS = ["synth", "preset", "notes", "rep", "cpu", "peak", "peak_us", "late", "shed", "given_up"]
+
+
+class Unit:
+    def __init__(self, name):
+        import mido
+        self.mido = mido
+        ins, outs = mido.get_input_names(), mido.get_output_names()
+
+        def pick(names):
+            for n in names:
+                if name and name.lower() in n.lower():
+                    return n
+            for n in names:
+                if not name and ("felucca" in n.lower() or "livenperf" in n.lower()):
+                    return n
+            sys.exit("no MIDI port for the keyboard (see --list, give --port)")
+        self.i = mido.open_input(pick(ins))
+        self.o = mido.open_output(pick(outs))
+
+    def ask(self, cmd, args=(), wait=2.0):
+        """one request, its reply's bytes after the command (None: no reply)"""
+        for _ in self.i.iter_pending():
+            pass
+        self.o.send(self.mido.Message("sysex", data=HDR + [cmd] + list(args)))
+        end = time.time() + wait
+        while time.time() < end:
+            m = self.i.poll()
+            if m is None:
+                time.sleep(0.002)
+            elif m.type == "sysex" and list(m.data[:3]) == HDR and len(m.data) > 3 and m.data[3] == cmd:
+                return list(m.data[4:])
+        return None
+
+    def load(self, p):
+        r = self.ask(YEI_LOAD, [p & 127, p >> 7])
+        return r is not None and len(r) >= 3 and r[2] == 0
+
+    def stat(self, reset):
+        r = self.ask(YEI_LOADSTAT, [1 if reset else 0])
+        if r is None or len(r) < 12 or r[0] != 1:
+            sys.exit("the keyboard does not answer command 93: it needs Yei Edition 0.7.6 or later")
+        v = [r[2 + 2 * k] | r[3 + 2 * k] << 7 for k in range(5)]
+        return {"cpu": r[1], "peak_us": v[0], "peak": round(100.0 * v[0] / max(v[1], 1), 1), "late": v[2],
+                "shed": v[3], "given_up": v[4]}
+
+    def notes(self, n, on):
+        for k in CHORD[:n]:
+            self.o.send(self.mido.Message("note_on" if on else "note_off", note=k, velocity=110 if on else 0))
+
+
+def case(u, w, synth, p, n, rep, hold):
+    if not u.load(p):
+        return None
+    time.sleep(0.4)                                  # (the sound's load, its voice, the screen)
+    u.stat(True)
+    u.notes(n, True)
+    time.sleep(hold)
+    s = u.stat(False)
+    u.notes(n, False)
+    time.sleep(1.2)                                  # (the release, before the next sound)
+    row = dict(synth=synth, preset=p, notes=n, rep=rep, **s)
+    w.writerow(row)
+    return row
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--port", default="")
+    ap.add_argument("--quick", action="store_true")
+    ap.add_argument("--synth", default="")
+    ap.add_argument("--hold", type=float, default=3.0)
+    ap.add_argument("--reps", type=int, default=2)
+    ap.add_argument("-o", "--out", default="yei-load.csv")
+    a = ap.parse_args()
+    if a.list:
+        import mido
+        print("in: ", mido.get_input_names())
+        print("out:", mido.get_output_names())
+        return
+    u = Unit(a.port)
+    if u.ask(PING) is None:
+        sys.exit("the keyboard does not answer (is it the Yei Edition, by USB, with no editor page open?)")
+    now = u.ask(YEI_NOW)
+    back = (now[0] | now[1] << 7) if now and len(now) >= 2 else 16383
+    f = open(a.out, "w", newline="")
+    w = csv.DictWriter(f, fieldnames=FIELDS)
+    w.writeheader()
+    summary = []
+    try:
+        for name, first, span in SYNTHS:
+            if a.synth and a.synth.upper() != name:
+                continue
+            have = [p for p in range(first, first + span) if u.load(p)]   # (the presets this synth has)
+            if not have:
+                continue
+            if a.quick:
+                pick = [have[0], have[len(have) // 2], have[-1]]
+                a.reps = 1
+            else:                                    # every sound with the whole chord, the two dearest picked
+                cost = []
+                for p in have:
+                    r = case(u, w, name, p, 8, 0, min(a.hold, 2.0))
+                    if r:
+                        cost.append((r["shed"] + r["given_up"] + r["late"], r["peak"], p))
+                    f.flush()
+                pick = [p for _, _, p in sorted(cost, reverse=True)[:2]]
+            for p in pick:
+                holds = 0
+                for n in range(1, 9):
+                    ok = True
+                    for rep in range(1, a.reps + 1):
+                        r = case(u, w, name, p, n, rep, a.hold)
+                        ok = ok and r is not None and not (r["late"] or r["shed"] or r["given_up"])
+                    f.flush()
+                    if ok and holds == n - 1:
+                        holds = n
+                summary.append((name, p, holds))
+                print("%-7s preset %4d: holds %d notes" % (name, p, holds), flush=True)
+    finally:
+        u.notes(8, False)
+        if back != 16383:
+            u.load(back)                             # (the sound it was playing)
+        f.close()
+    print("\nwritten:", a.out)
+    for name in dict.fromkeys(s[0] for s in summary):
+        print("%-7s holds %d notes with its dearest sound measured" % (name, min(h for s, _, h in summary if s == name)))
+
+
+if __name__ == "__main__":
+    main()

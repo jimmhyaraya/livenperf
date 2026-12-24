@@ -2,6 +2,7 @@
 
 ## Next 
 - ARP held: the arpeggiator's eight controls are now one page of round knobs in the synth's own panel and colour (ARP: MODE, RATE, OCT, GATE; FEEL: SWING, PROB; KEYS: HOLD, ORDER), instead of the two older pages. KNOB BANK, FX, PATCH or ARP held again go back. A short press of ARP still turns the arpeggio on and off.
+- (0.7.6) Editor protocol: YEI_LOADSTAT (93) reads the processor's load, the longest audio buffer and the notes let go since its last reset, for measuring how many notes each synth holds (`tools/yei_load.py`, over USB-MIDI; nothing is saved).
 - (0.7.6) J-MINI: the RANGE and WAVE selectors of the three oscillators move one position a click however fast they turn (a quick turn jumped from the first position to the last).
 - (0.7.6) LIM on the pages of round knobs and PADS: a reduction of 10 dB or more is drawn whole (its last digit was cut on redraw and reached FADERS).
 - (0.7.6) J-106, PADS page: PULSE is drawn as its wave, as SAW (the word touched LFO's).

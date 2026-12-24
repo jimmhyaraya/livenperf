@@ -1104,6 +1104,63 @@ static void t_ed76(void)
     a[0] = (uint8_t)((u + 17u) & 127u), a[1] = (uint8_t)((u + 17u) >> 7);
     ask(ED_YEI_LOAD, a, 2, &rc);
     CK(rc == 1 && jr_cur(TSEL) == u, "90 YEI_LOAD of an empty J-FAV: rc 1 (%d), the sound stays", rc);
+    {   /* (Web, 24-Dec) a J-DX7 voice that is none of the Yei's 64 (LIVEnPERF's TINE EP ..): 91 saves it on a J-FAV slot
+         * with its voice, and it comes back the same after another sound */
+        uint32_t x = YEI_GQ * YEI_GSIZE, f = YEI_GU * YEI_GSIZE + 9u, tr = (uint32_t)(TSEL - trk), i;
+        uint8_t v[FP_SIZE];
+        a[0] = (uint8_t)(x & 127u), a[1] = (uint8_t)(x >> 7);
+        ask(ED_YEI_LOAD, a, 2, &rc);
+        fm6_patch[tr][FP_FB] = (uint8_t)((fm6_patch[tr][FP_FB] + 3u) & 7u);
+        fm6_patch[tr][FP_ALG] = (uint8_t)((fm6_patch[tr][FP_ALG] + 5u) & 31u);
+        fm6_adopt(tr);
+        memcpy(v, fm6_patch[tr], sizeof v);
+        a[0] = (uint8_t)(f & 127u), a[1] = (uint8_t)(f >> 7), a[2] = 'O', a[3] = 'W', a[4] = 'N', a[5] = 0;
+        ask(ED_YEI_STORE, a, 6, &rc);
+        CK(rc == 0 && TSEL->user == 10, "91 YEI_STORE of a J-DX7 voice of its own on J-FAV 10: rc %d", rc);
+        for (i = 0; i < 4000u; i++)
+            pass();
+        a[0] = (uint8_t)((x + 7u) & 127u), a[1] = (uint8_t)((x + 7u) >> 7);
+        ask(ED_YEI_LOAD, a, 2, &rc);
+        for (i = 0; i < 200u; i++)
+            pass();
+        CK(memcmp(v, fm6_patch[tr], sizeof v) != 0, "another J-DX7 sound: another voice (%d)", rc);
+        a[0] = (uint8_t)(f & 127u), a[1] = (uint8_t)(f >> 7);
+        ask(ED_YEI_LOAD, a, 2, &rc);
+        for (i = 0; i < 200u; i++)
+            pass();
+        CK(rc == 0 && !memcmp(v, fm6_patch[tr], sizeof v), "J-FAV 10 again: the voice saved, byte for byte (rc %d)", rc);
+        /* .. and as the user's version of the factory preset it plays */
+        a[0] = (uint8_t)((x + 3u) & 127u), a[1] = (uint8_t)((x + 3u) >> 7);
+        ask(ED_YEI_LOAD, a, 2, &rc);
+        for (i = 0; i < 200u; i++)
+            pass();
+        fm6_patch[tr][FP_FB] = (uint8_t)((fm6_patch[tr][FP_FB] + 2u) & 7u);
+        fm6_patch[tr][FP_ALG] = (uint8_t)((fm6_patch[tr][FP_ALG] + 9u) & 31u);
+        fm6_adopt(tr);
+        memcpy(v, fm6_patch[tr], sizeof v);
+        a[2] = 0;
+        ask(ED_YEI_STORE, a, 3, &rc);
+        CK(rc == 0, "91 YEI_STORE of a J-DX7 voice of its own as its factory preset's version: rc %d", rc);
+        for (i = 0; i < 4000u; i++)
+            pass();
+        a[0] = (uint8_t)((x + 7u) & 127u), a[1] = (uint8_t)((x + 7u) >> 7);
+        ask(ED_YEI_LOAD, a, 2, &rc);
+        for (i = 0; i < 200u; i++)
+            pass();
+        CK(memcmp(v, fm6_patch[tr], sizeof v) != 0, "another J-DX7 sound in between (%d)", rc);
+        a[0] = (uint8_t)((x + 3u) & 127u), a[1] = (uint8_t)((x + 3u) >> 7);
+        ask(ED_YEI_LOAD, a, 2, &rc);
+        for (i = 0; i < 200u; i++)
+            pass();
+        CK(rc == 0 && !memcmp(v, fm6_patch[tr], sizeof v), "the preset again: its version's voice, byte for byte (rc %d)", rc);
+        ask(ED_YEI_RESET, a, 2, &rc);
+        for (i = 0; i < 4000u; i++)
+            pass();
+    }
+    shed_count = 5, voice_kills = 3;
+    a[0] = 1;
+    ask(ED_YEI_LOADSTAT, a, 1, &rc);
+    CK(rc == 0 && !shed_count && !voice_kills, "93 YEI_LOADSTAT 1: answers (given up's high byte %d), then the counters from zero", rc);
     ask(ED_SOUND_VER, a, 0, &rc);
     CK(rc == 1, "103 SOUND_VER answers, the last engine's version 1 (%d)", rc);
     ask(ED_YEI_INFO, a, 0, &rc);
