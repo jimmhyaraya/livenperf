@@ -98,8 +98,13 @@ static int32_t yei_pro_pmodc(const track_t *t)
       /* (QA Y70-29: only over a CUTOFF at its top: a CC that brings it down drops the steps more) */
 #define PRO_CUTX(p) (PRO_CUTN(p) << 8)
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
+#if FELUCCA_CPU2                        /* (two cores: voices render at once, each its own; voice.c) */
+extern int32_t yei_pro_l16[NVOICE];
+#define PRO_LFO16 yei_pro_l16[(uint32_t)(v - t->v) % NVOICE]
+#else
 int32_t yei_pro_lfo16;                  /* (voice.c: the LFO's part of the pitch, when A or B does without it) */
 #define PRO_LFO16 yei_pro_lfo16
+#endif
 /* (0.7) DECAY and RELEASE in a sound with PM_LAW 2 (the original's programs): the original's knob at 10 is some 30 s to a tenth (one recording: 5.8 = 0.6 s, x 2.5 a step), the
  * tables' 127 a tenth of that. Its 0 .. 127 are 165 steps of the tables'; past their end the same curve 16 times
  * slower: the table 38 steps back (a sixteenth of the time), one block in 16 (0: no step this block). RELEASE off

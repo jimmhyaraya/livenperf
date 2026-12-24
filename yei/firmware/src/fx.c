@@ -1960,7 +1960,11 @@ static __attribute__((noinline)) void perf_master(int32_t *out, uint32_t n)
 #define C1_WAIT() 0                                     /* wait for it: 0 = done */
 #endif
 #ifndef C1_SPLIT
+#if YEI
+#define C1_SPLIT() 0u                                    /* the Yei: the second core takes voices of the part played (voice.c c1v_job), not parts */
+#else
 #define C1_SPLIT() mix_split()
+#endif
 #endif
 static uint32_t c1_blocks;                              /* blocks the second core took parts of (console) */
 
