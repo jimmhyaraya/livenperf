@@ -338,6 +338,7 @@ export function makeMockDevice(opts = {}) {
           ...(opts.legacy ? [] : [opts.lnp ?? (opts.s3 >= 5 ? 2 : 1), opts.s3 >= 4 ? opts.s3 : opts.s3 ? 3 : LNP.VER, 3, ...(opts.board != null || D26 ? [opts.board || 0] : []), ...(D26 ? [opts.d27 ? 27 : 26] : [])])]);
         return;
       }
+      case 103: if (opts.sv) reply(103, [1, Object.keys(opts.sv).length, ...Object.entries(opts.sv).flatMap(([e, v]) => [...str(e), v])]); return;   // (after 2.7: each engine's sound version)
       case 102: {                                                  // (2.5, editor_lang.c: the loaded language)
         if (!opts.kits) return;
         const n7 = (v, n) => Array.from({ length: n }, (_, i) => Math.floor(v / 2 ** (7 * i)) & 127), L = dev.lang ??= { file: null, on: false, at: 0, buf: null, texts: 0xB25E848C, bad: false }, op = f.a[0], stop = dev.playing ? 3 : dev.show ? 6 : 0;

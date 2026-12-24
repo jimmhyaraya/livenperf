@@ -53,7 +53,8 @@ import { LANG_STR } from "./i18n-lang.js";
 import { langCard } from "./langcard.js";
 import { YE_STR } from "./i18n-ye.js";
 import * as PASS from "./passport.js";
-import { keeper } from "./keep.js";
+import { keeper, EDITIONS } from "./keep.js";
+import { unitVers, stamp, newer } from "./soundver.js";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
 
 export const EDITOR_VERSION = "0.41.0";
@@ -357,7 +358,7 @@ async function connect(how) {
     const fw0 = new URLSearchParams(location.search).get("fw") || "2.6", d27 = fw0 === "2.7", demoFw = d27 ? "2.6" : fw0;   // (2.7: 2.6's demo without CHIP and OPS4)
       // (the demo is the published firmware; ?demo&fw=0.9 and on: an older one)
     const demo2 = parseFloat(demoFw) >= 2.4;                  // (its engines and preset names are the firmware's)
-    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn wait"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2", "2.4", "2.5", "2.6"].includes(demoFw), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5, "2.4": 5, "2.5": 5, "2.6": 5 }[demoFw] || 0, d26: how === "demo" && demoFw === "2.6" ? await import("./mock26.js" + new URL(import.meta.url).search) : null, d27, kits: (demoFw === "2.5" || demoFw === "2.6") && "demo", vel: ["2.0", "2.1", "2.2", "2.4", "2.5", "2.6"].includes(demoFw), engines: new URLSearchParams(location.search).get("engines") || (demo2 ? "all" : null), presets: demo2 ? DEMO_PRESETS : null });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
+    dev = how === "usb" ? await openUsb({ onLost }) : how === "emu" ? await openEmu({ onWaiting: () => sayK("emuWaiting", null, "warn wait"), onRestart: () => sayK("emuRestarted", null, "warn") }) : await openDemo({ sv: demoSv, board: new URLSearchParams(location.search).get("board") === "1" ? 1 : 0, u2: ["1.0", "1.1", "1.4", "1.4.1", "2.0", "2.1", "2.2", "2.4", "2.5", "2.6"].includes(demoFw), s3: { "1.4": 3, "1.4.1": 4, "2.0": 5, "2.1": 5, "2.2": 5, "2.4": 5, "2.5": 5, "2.6": 5 }[demoFw] || 0, d26: how === "demo" && demoFw === "2.6" ? await import("./mock26.js" + new URL(import.meta.url).search) : null, d27, kits: (demoFw === "2.5" || demoFw === "2.6") && "demo", vel: ["2.0", "2.1", "2.2", "2.4", "2.5", "2.6"].includes(demoFw), engines: new URLSearchParams(location.search).get("engines") || (demo2 ? "all" : null), presets: demo2 ? DEMO_PRESETS : null });   // (?demo&fw=1.0: USER 144/240; fw=1.4: songs 7 x 4)
     if (how === "demo" && ["2.6", "2.5", "2.4"].includes(demoFw)) { const m = new URLSearchParams(location.search).get("board") === "1" ? "SMK-37" : "FM-1", v = 567000 + fw0.replace(".", "") * 10; dev.id = { text: m + "_" + v, model: m, version: v }; }   // (2.4: BANK#; 2.5: the user drum kits)
     if (how === "demo" && demoFw === "2.2") dev.id = { text: "FM-1_567220", model: "FM-1", version: 567220 };   // (2.2: BANK ORDER)
     if (how === "demo" && demoFw === "2.1") dev.id = { text: "FM-1_567210", model: "FM-1", version: 567210 };   // (2.1: PRESET, BANK, BANK LIST)
@@ -408,6 +409,7 @@ async function read(force, keep = false) {
   finally { busy = false; progress(null); render(); }
 }
 // (an SMK-37 that goes to the Yei Edition and comes back: js/keep.js)
+const demoSv = (() => { const t = new URLSearchParams(location.search).get("sv"); return t ? Object.fromEntries(t.split(",").map((x) => { const [e, v] = x.split(":"); return [e, +v]; })) : null; })();   // (tests: ?demo&sv=J-PRO:1)
 let kp = null;
 async function keepOn() {
   kp = null; if (!dev || !dev.id || !st.info || st.info.board !== 1) return;
@@ -2607,7 +2609,14 @@ async function buildSounds(list) {
       out.push(x);
     }
     const file = (f) => { f.sounds.forEach((x, i) => { const y = out[i].kind === 1 && PASS.get(PASS.lnpKey(x.engine, [...x.p, ...(x.x || [])])); if (y) x.ye = y; }); return f; };   // (what it was on the Yei Edition goes with it)
-    return { f: file(soundFile(out, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 })), out };
+    const vers = dev ? await unitVers(dev) : {};
+    return { f: stamp(file(soundFile(out, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 })), vers), out };
+}
+// a file whose engines are newer than this keyboard's (js/soundver.js): the update first; -> true to go on
+async function verOk(f) {
+  const l = dev ? newer(f, await unitVers(dev)) : []; if (!l.length) return true;
+  if (confirm(T("svOlder", { list: l.join(", ") }))) return true;
+  sayK("svUpdate", { to: EDITIONS.lnp.name }, "warn"); return false;
 }
 function exportSounds(list, name) {
   if (list.some(newerU)) return;
@@ -2764,6 +2773,9 @@ function importToSong(s, f) {
     f.text().then((txt) => { let j; try { j = JSON.parse(txt); } catch { sayK("badSound", null, "err"); return; } importToSong(s, j); });
     return;
   }
+  verOk(f).then((ok) => ok && importToSongOk(s, f));
+}
+function importToSongOk(s, f) {
   if (v5on(s)) { importToSong5(s, f); return; }
   const r = readSounds(f);
   if (!r) return;
@@ -2909,7 +2921,7 @@ function freeUsers(n) {
   return clean.concat(used).slice(0, n).sort((x, y) => x - y);
 }
 async function importToUsers(f) {
-  if (!users || users.err) return;
+  if (!users || users.err || !(await verOk(f))) return;
   const r = readSounds(f);
   if (!r) return;
   const synth0 = r.sounds.filter((d) => d.kind === 1), extra = [];

@@ -4,7 +4,7 @@
 // edited, saved as the player's version of it, its order, a backup and back. A sound is edited as LIVEnPERF's (js/ye.js: the same engine,
 // the same panel); what goes to the unit is what that changes in the YE's own record, so what LIVEnPERF has no place for stays as it was.
 // Commands (web/EDITOR_PROTOCOL.md, "Yei Edition"): INFO 1, PRESET 8, NAMES 10, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, FM6_GET 68,
-// FM6_PUT 69, YEI_INFO 82 .. YEI_RESET_ALL 89; from format 2 YEI_LOAD 90, YEI_STORE 91, YEI_NOW 92, SOUND_VER 102. J-FAV's 32 places (numbers
+// FM6_PUT 69, YEI_INFO 82 .. YEI_RESET_ALL 89; from format 2 YEI_LOAD 90, YEI_STORE 91, YEI_NOW 92, SOUND_VER 103. J-FAV's 32 places (numbers
 // 512..543, a sound of any synth) are the unit's user presets: UP_LIST 16, UP_GET 17, UP_PUT 18.
 import { Reader, parse, v14enc, v14dec, DeviceError } from "./proto.js";
 import { SoundEditor } from "./sound.js";
@@ -14,7 +14,7 @@ import { J106 } from "./yenames.js";
 
 export const isYei = (id) => !!id && ((id.version >= 568000 && id.version <= 568999) || /yei/i.test(id.text || ""));
 export const yeiVersion = (n) => (n >= 568000 && n <= 568999 ? `${Math.floor(n / 100) % 10}.${Math.floor(n / 10) % 10}.${n % 10}` : "");
-const C = { INFO: 1, PRESET: 8, NAMES: 10, UP_LIST: 16, UP_GET: 17, UP_PUT: 18, TRACK: 27, DUMP: 29, PARAM: 31, FM6_GET: 68, FM6_PUT: 69, YINFO: 82, ORDER_GET: 83, ORDER_SET: 84, LIST: 85, GET: 86, PUT: 87, RESET: 88, RESET_ALL: 89, LOAD: 90, STORE: 91, NOW: 92, VER: 102 };
+const C = { INFO: 1, PRESET: 8, NAMES: 10, UP_LIST: 16, UP_GET: 17, UP_PUT: 18, TRACK: 27, DUMP: 29, PARAM: 31, FM6_GET: 68, FM6_PUT: 69, YINFO: 82, ORDER_GET: 83, ORDER_SET: 84, LIST: 85, GET: 86, PUT: 87, RESET: 88, RESET_ALL: 89, LOAD: 90, STORE: 91, NOW: 92, VER: 103 };
 const GS = 64, NP = Y.YE_NAMES.length, OWN_VOICE = 64, at = (n) => Y.YE_NAMES.indexOf(n), DRY = ["P_REV", "P_DLY", "P_DIST"].map(at), E7 = at("P_E7");
 // the groups of 64 preset numbers (yei_panel.h): the synth, its engine's name in INFO, its first preset there; dry: its originals had no
 // effects, so their sends are 0 when it loads (jr106.c jr_apply)

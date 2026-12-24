@@ -5,7 +5,8 @@
 import { YeUnit, YeSound, SYNTHS, FAV, NFAV, isYei, yeiVersion } from "./yeunit.js";
 import * as Y from "./ye.js";
 import * as PASS from "./passport.js";
-import { keeper } from "./keep.js";
+import { keeper, EDITIONS } from "./keep.js";
+import { newer } from "./soundver.js";
 export { isYei, yeiVersion };
 
 const COLORS = { "J-106": "#ff6e14", "J-MINI": "#c98a4b", "J-PRO": "#f2c94c", "J-FISA": "#e05252", "J-C80": "#d0627f", "J-CZ1": "#00d2d2", "J-B3": "#ff8c1e", "J-8": "#ff5050", "J-OBX": "#9696ff", "J-DX7": "#50ffb4", "J-BEAT": "#ff2d8c", "J-FAV": "#e8e8ea" };
@@ -46,7 +47,7 @@ export async function yePage(c, dev) {
   }
   // a sound of a file: it plays on the unit, and Save puts it in J-FAV's first free place (nothing of the unit's is replaced)
   const bring = (f) => {
-    if (!leave()) return;
+    if (!leave()) return; const l = newer({ sounds: [f] }, unit.vers || {}); if (l.length && !confirm(T("svOlder", { list: l.join(", ") }))) { sayK("svUpdate", { to: EDITIONS.ye.name }, "warn"); return; }
     sq(async () => {
       const s = Y.SYNTHS[f.engine], base = unit.list(f.engine).find((p) => unit.opens(p)); await unit.read(base);
       const { notes, ...o } = Y.yeOfFile(f); if (s.voice) o.p[110] = o.voice ? await unit.voiceNo(o.voice) : 0;
@@ -59,7 +60,7 @@ export async function yePage(c, dev) {
   // ---- what changes on the other side, in words
   const { why, heard } = W, said = (k, name, notes) => { const t = W.differ(notes); say(T(k, { name }) + " " + (t || T("yeSameVal")), t ? "warn" : "ok"); };
   // the sound open, as LIVEnPERF's editor takes it
-  async function lnpFile(d) { const r = await se.record(d), f = Y.fileFromYe(r), back = d.base.file && d.base.file.ye && d.base.file.ye.home === "lnp" ? Y.lnpOfYe(r, d.base.file) : null; if (back) { f.ye.made = back.p.slice(); f.p = back.p.slice(0, 72); f.x = back.p.slice(72); f.notes = back.notes; if (back.attach) f.attach = back.attach; } return f; }
+  async function lnpFile(d) { const r = await se.record(d), f = Y.fileFromYe(r), back = d.base.file && d.base.file.ye && d.base.file.ye.home === "lnp" ? Y.lnpOfYe(r, d.base.file) : null; if (back) { f.ye.made = back.p.slice(); f.p = back.p.slice(0, 72); f.x = back.p.slice(72); f.notes = back.notes; if (back.attach) f.attach = back.attach; } if (unit.vers && unit.vers[f.engine]) f.sv = unit.vers[f.engine]; return f; }
   const give = (d) => sq(async () => { const { notes, ...f } = await lnpFile(d); c.download(JSON.stringify(Y.FILE([f]), null, 1), `${c.fileSafe(d.name)}.lnpsound`, "application/json"); said("yeGave", d.name, notes); });
 
   async function openFile(file) {
