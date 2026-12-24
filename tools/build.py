@@ -397,6 +397,13 @@ def main():
         if not m:                                                        # identity has Z too from 1.1; X.Y up to 1.0.1)
             raise SystemExit(f"--release {a.release}: use X.Y, X.Y.Z or X.Y-suffix, one digit each")
         PRODUCT = BOARD_PREFIX[BOARD] + m[1] + m[2] + (m[3][1:] if m[3] else "0")
+        # (2.6.1) a measuring build (release.yml "measure"): the identity's last digit alone, so INFO's text and every
+        # string of the image are the release's own, byte for byte as long: nothing lies elsewhere for it
+        z = os.environ.get("LNP_ID_Z", "")
+        if z:
+            if not re.fullmatch(r"[1-9]", z) or m[3]:
+                raise SystemExit(f"LNP_ID_Z={z}: one digit 1..9, with --release X.Y")
+            PRODUCT = PRODUCT[:-1] + z
         VERSION = a.release.upper()   # (1.0.1, Jim 2026-12-11: a stable release; " BETA" only when its --release says
                                       # so, X.Y-beta; up to 1.0.1 every release had it)
         LNP_VER = a.release.upper()
