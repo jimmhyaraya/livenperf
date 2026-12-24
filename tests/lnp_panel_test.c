@@ -259,6 +259,24 @@ int main(void)
         if (pn->k[i].id == JUNO_CUTF) CHECK(!strcmp(nm, "FREQ") && !strcmp(sec, "VCF"), "VCF's FREQ (%s)", nm);
 #endif
     }
+#if LNP_PANEL_SHORT
+    {   /* (Marketing, 2.7) PWLFO is the pulse width's LFO only: J-8's knob picks the VCOs, J-DX7's is the vibrato */
+        static const uint8_t E2[2] = {ENGI_JU8, ENGI_FM6};
+        static const char *const W2[2] = {"VCO", "VIB"};
+        for (e = 0; e < 2u; e++) {
+            const synpanel_t *q = ENGINES[E2[e]]->panel;
+            int seen = 0;
+            engine(E2[e]);
+            for (i = 0; q && i < q->n; i++)
+                if (q->k[i].id == P_LD_SHP) {
+                    const char *sec = 0, *nm = lnp_panel_name(i, &sec);
+                    seen = 1;
+                    CHECK(nm && !strcmp(nm, W2[e]), "%s: LFO > SHP's own name, not PWLFO (%s)", ENGINES[E2[e]]->name, nm ? nm : "-");
+                }
+            CHECK(seen, "%s has the knob", ENGINES[E2[e]]->name);
+        }
+    }
+#endif
     for (e = 0; e < NENGINES; e++) {                     /* (UX) in a row no section has two knobs of one name */
         const synpanel_t *q = ENGINES[e]->panel;
         if (!q)
