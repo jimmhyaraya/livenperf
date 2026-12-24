@@ -72,6 +72,13 @@
 #define PRO_WFULL(p) 0
 #endif
 #define PRO_WLIM(p) (PRO_WFULL(p) ? 16383 : PRO_WMAX)
+#ifndef PRO_BFILT                       /* optional: B's most on the filter with POLY MOD as the original has it, in q8
+                                         * steps a unit of its amount: 99 = 3.5 octaves each way (what it was) */
+#define PRO_BFILT(p) 99
+#endif
+#ifndef PRO_BPW                         /* optional: B's most on A's pulse width, a unit of its amount (142: 0.55 of a turn) */
+#define PRO_BPW(p) 142
+#endif
 enum { PRO_R_EA, PRO_R_BA, PRO_R_EPW, PRO_R_BPW, PRO_R_BFL, PRO_R_ALL };   /* E>A B>A E>PW B>PW B>FL ALL */
 
 static void pro_note_on(track_t *t, voice_t *v)
@@ -429,13 +436,13 @@ static void pro_render_new(track_t *t, voice_t *v, int32_t *out, uint32_t n, con
     if (ePW)
         pw += mulq15(m->envq15, amt * 258), pw0 += mulq15(m->envq15, am0 * 258);   /* (the envelope narrows the pulse: */
     if (bPW && (pls || both))                           /* a whole turn) */
-        wm = ab0 * 142, dwm = (ab - ab0) * 142 / (int32_t)n;   /* 0.55 of a turn */
+        wm = ab0 * PRO_BPW(p), dwm = (ab - ab0) * PRO_BPW(p) / (int32_t)n;   /* 0.55 of a turn */
     i = (uint32_t)v->s[7] >> 26;                        /* (QA Y64-03) the filter's share, 0 .. 60: a pad brings it in and */
     i = c0 == -32513 ? (fp ? 60u : 0u) : fp ? (i < 60u ? i + 4u : 60u) : i ? i - 4u : 0u;   /* out in 11 ms, no step */
     v->s[7] = (int32_t)((uint32_t)(v->s[7] & (PRO_FE_ATK | PRO_FE_VAL)) | i << 26);
-    fm = ab * 99 * (int32_t)i / 60;                     /* 12573: 3.5 octaves (q8 steps) */
+    fm = ab * PRO_BFILT(p) * (int32_t)i / 60;           /* 12573: 3.5 octaves (q8 steps) */
     if (ab != ab0 && i)
-        dfm = fm, fm = ab0 * 99 * (int32_t)i / 60, dfm = (dfm - fm) / (int32_t)n;
+        dfm = fm, fm = ab0 * PRO_BFILT(p) * (int32_t)i / 60, dfm = (dfm - fm) / (int32_t)n;
     bl = sync || fm || dfm ? 2 : dc != 0;               /* a synced A has DC, and so has a filter that B moves: out (~14 Hz) */
     if (!wm && !dwm) {
         pw = clamp(pw, -PRO_WLIM(p), PRO_WLIM(p)), pw0 = clamp(pw0, -PRO_WLIM(p), PRO_WLIM(p));

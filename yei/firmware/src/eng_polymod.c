@@ -48,6 +48,13 @@
 #define PRO_LOWAVE(p) ((p)[PRO_CUTP] != 127)   /* (.. and the mark of LO FREQ by B's lit wave, B in the mixer: any value but
                                                 * every store's 127; the pads set it, yei_panels_five.c) */
 #define PRO_WFULL(p) ((p)[PM_LAW] == 3 && (p)[PRO_CUTP] != 127)   /* (the original's programs, from this build on) */
+/* (0.7.2) the same programs: B on the filter 1.8 octaves each way at its most, not 3.5 (measured on the rev. 2: Sawtooth
+ * Arpeggiator's slow saw takes the filter from a note's 8th harmonic to its first and the note never goes silent;
+ * Random Arpeggiator's pulse jumps it 1.9 octaves) */
+#define PRO_BFILT(p) (PRO_WFULL(p) ? 50 : 99)
+/* (.. and B on A's pulse width 0.4 of what it was: at its most the original's pulse gets narrow and never closes: the
+ * same note, 4 to 6 dB down at the end of the saw and no silence; ours was silent over half of it) */
+#define PRO_BPW(p) (PRO_WFULL(p) ? 57 : 142)
 #define PRO_CUTN(p) ((p)[PM_LAW] == 3 && (p)[P_E6] == 127 && (p)[PRO_CUTP] >= 1 && (p)[PRO_CUTP] <= 40 ? (p)[PRO_CUTP] : 0)   /* (QA Y70-29: only over a CUTOFF at its top: a CC that brings it down drops the steps more) */
 #define PRO_CUTX(p) (PRO_CUTN(p) << 8)
 #define PRO_WM P_FM4_LEVEL            /* WHEEL-MOD (voice.c): 127, every store's: none (the wheel a vibrato); else bit 0 FREQ, 1 PW, 2 FILTER */
