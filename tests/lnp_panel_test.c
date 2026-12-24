@@ -683,6 +683,34 @@ int main(void)
             CHECK(st[0] == st[1], "%s: EDIT's other row, LFO, HOME: where HOME went from that row (%x, %x)", ENGINES[EJ[e]]->name, (unsigned)st[0], (unsigned)st[1]);
         }
     }
+    /* (2.8, QA S28-02, S28-03) FX SENDS is drawn with TONE under it: each row says whose its own values are, whichever of
+     * the two pages is the one turned (the sends are the preset's, TONE the bank's); a name over one knob alone is
+     * whose only (INSERT: PRESET over WET was cut at the screen's edge) */
+    {
+        static const uint8_t PG[3] = {P_DIST, P_TFLT, P_IMIX};
+        for (k = 0; k < 6u && !lnp_stage; k++)
+            press(B_HOME);
+        engine(0);
+        TSEL->p[P_ITYPE] = 1;
+        for (e = 0; e < 3u; e++) {
+            const char *s1 = "", *s2 = "", *s3 = "";
+            for (k = 0; k < 12u && !(cur_page()->fam == FAM_FX && cur_page()->scope == SC_TRACK && cur_page()->id[0] == PG[e]); k++)
+                press(B_FX);
+            CHECK(cur_page()->id[0] == PG[e], "the FX page of value %u reached (%s)", (unsigned)PG[e], cur_page()->title);
+            if (e < 2u) {
+                lnp_row_name(LNP_VP0 * 4u + 16u * 4u, &s1);
+                lnp_row_name(LNP_VP0 * 4u + 17u * 4u, &s2);
+                CHECK(strstr(s1, "PRESET") && !strstr(s1, "BANK") && !strcmp(s2, "BANK"),
+                      "FX SENDS on %s: the sends say PRESET, TONE says BANK (%s; %s)", cur_page()->title, s1, s2);
+            } else {
+                lnp_row_name(LNP_VP0 * 4u + 23u * 4u, &s3);
+                CHECK(!strcmp(s3, "PRESET"), "FX COLOR: over WET alone, whose only (%s)", s3);
+                lnp_row_name(LNP_VP0 * 4u + 22u * 4u + 1u, &s3);
+                CHECK(strstr(s3, ": PRESET") != 0, "over the INSERT's knobs: its name and whose (%s)", s3);
+            }
+        }
+        TSEL->p[P_ITYPE] = 0;
+    }
     printf(fails ? "FAILED: %d\n" : "PASS: the synths' panels on the pages\n", fails);
     return fails != 0;
 }

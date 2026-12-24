@@ -274,6 +274,7 @@ UI_SMALL static const char *lnp_bw(const char *s)
 }
 static int lnp_vp_row(const page_t *pg);
 static const char *lnp_fx_whose(void);                   /* (lnp_pages.c) */
+static const char *lnp_fx_whose_pg(const page_t *pg);
 UI_SMALL static int lnp_on_draw_graph(void)
 {
     if (lnp_vp_row(cur_page()) >= 0)
@@ -583,14 +584,16 @@ UI_SMALL static const char *lnp_row_name(uint32_t i, const char **sec)
         static char fb[2][20];
         static uint8_t fk;
         char *b = fb[fk ^= 1u];
-        uint32_t n = 0;
-        if ((*sec)[0] && !(r == 22u && !TSEL->p[P_ITYPE])) {
+        uint32_t n = 0, one = 0;
+        for (j = 0; j < 4u; j++)                         /* (2.8, QA S28-03: one knob under it: no room for both) */
+            one += LNP_VPN[r][j][0] == LNP_VPN[r][i][0];
+        if ((*sec)[0] && one > 1u && !(r == 22u && !TSEL->p[P_ITYPE])) {
             str_cpy(b, *sec, 8);
             for (n = 0; b[n]; n++)
                 ;
             b[n++] = ':', b[n++] = ' ';
         }
-        str_cpy(b + n, lnp_fx_whose(), 8);
+        str_cpy(b + n, lnp_fx_whose_pg(cur_page() - (lnp_vp_row(cur_page()) & 1) + (r & 1u)), 8);   /* (S28-02: the row's page) */
         *sec = b;
     }
     if (LNP_VPN[r][i][1])

@@ -907,11 +907,11 @@ UI_SMALL static int lnp_focus_draw(void)
 }
 /* (1.2.2, Jim 2026-12-12) an FX page says whose its values are: the sound's (stored with it), the song's (its
  * track's TONE; the drums': the song's drum track), the unit's (one DELAY, one REVERB) */
-UI_SMALL static const char *lnp_fx_whose(void)
+UI_SMALL static const char *lnp_fx_whose_pg(const page_t *pg)   /* (2.8, QA S28-02: a page's, not only the one turned) */
 {
-    const page_t *pg = cur_page();
     return pg->scope == SC_GLOBAL ? "GLOBAL" : pg->id[0] == P_TFLT || is_drum(TSEL) ? "BANK" : "PRESET";
 }
+UI_SMALL static const char *lnp_fx_whose(void) { return lnp_fx_whose_pg(cur_page()); }
 UI_SMALL static void lnp_fx_tag(void)
 {
     const char *w = lnp_fx_whose();
