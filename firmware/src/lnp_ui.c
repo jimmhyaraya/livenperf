@@ -247,6 +247,7 @@ UI_SMALL static const char *lnp_bw(const char *s)
 #endif
 }
 static int lnp_vp_row(const page_t *pg);
+static const char *lnp_fx_whose(void);                   /* (lnp_pages.c) */
 UI_SMALL static int lnp_on_draw_graph(void)
 {
     if (lnp_vp_row(cur_page()) >= 0)
@@ -281,11 +282,27 @@ static int lnp_panel_row(const page_t *pg)               /* the row of the panel
     return !LNP_SEQ_UI && !ui.home && pg->scope == SC_TRACK && pg->id[0] >= P_PK0 && pg->id[0] < P_PK0 + P_PKN &&
            !is_drum(TSEL) ? (int)((pg->id[0] - P_PK0) / 4u) : -1;
 }
-static int lnp_vp_row(const page_t *pg)                  /* 0 VOICE, 1 VOICE 2, 2 FILTER, 4 PRESSURE, or -1 */
+/* (UX 24-Dec) a page drawn as the panel's rows: its row (an even one and the next: two rows of one page), or -1 */
+static int lnp_vp_row(const page_t *pg)
 {
-    if (LNP_SEQ_UI || ui.home || pg->fam != FAM_EDIT || pg->scope != SC_TRACK || is_drum(TSEL))
+    static const uint8_t R[][3] = {{FAM_EDIT, P_VOICE, 0}, {FAM_EDIT, P_ALLOC, 1}, {FAM_EDIT, P_FTYPE, 2},
+        {FAM_ENV, P_X8, 6}, {FAM_ENV, P_ATK, 8}, {FAM_ENV, P_ED_FLT, 10}, {FAM_LFO, P_LRATE, 12},
+        {FAM_LFO, P_LSYNC, 14}, {FAM_LFO, P_LD_PIT, 15}, {FAM_FX, P_DIST, 16}, {FAM_FX, P_TFLT, 17},
+        {FAM_FX, P_SLCR, 20}, {FAM_FX, P_ITYPE, 22}, {FAM_FX, P_IMIX, 23}, {FAM_SCL, P_ROOT, 26},
+        {FAM_SCL, P_TRANS, 28}, {FAM_ARP, P_AMODE, 30}, {FAM_ARP, P_ASWING, 31}};
+    uint32_t i;
+    if (LNP_SEQ_UI || ui.home || (is_drum(TSEL) && !page_for_drum(pg)))
         return -1;
-    return pg->id[0] == P_VOICE ? 0 : pg->id[0] == P_ALLOC ? 1 : pg->id[0] == P_FTYPE ? 2 : pg->graph == GR_LAT ? 4 : -1;
+    if (pg->graph == GR_LAT)
+        return is_drum(TSEL) ? -1 : 4;
+    if (pg->scope == SC_GLOBAL)
+        return pg->fam != FAM_FX ? -1 : pg->id[0] == G_DTIME ? 24 : 25;
+    if (pg->scope != SC_TRACK)
+        return -1;
+    for (i = 0; i < NELEM(R); i++)
+        if (pg->fam == R[i][0] && pg->id[0] == R[i][1])
+            return R[i][2] == 8u && page_shown(pg - 1) ? 7 : R[i][2] == 17u && is_drum(TSEL) ? 18 : R[i][2];
+    return -1;
 }
 static uint32_t lnp_panel_pages(const synpanel_t *pn) { return pn ? (pn->n + 7u) / 8u : 1u; }
 /* knob i of the engine's panel: its section and the name under it (0: an empty place) */
@@ -370,6 +387,17 @@ static const char *lnp_panel_name(uint32_t i, const char **sec)
 UI_SMALL static void lnp_panel_count(const page_t *pg, char *ti, uint32_t *k, uint32_t *n)
 {
     uint32_t i, rows = 0, pgs = lnp_panel_pages(ENGINES[TSEL->eng_req % NENGINES]->panel);
+    if (!LNP_SEQ_UI && !ui.home && (pg->fam == FAM_ENV || pg->fam == FAM_LFO || pg->fam == FAM_FX || pg->fam == FAM_ARP)) {
+        static const char *const T[32] = {[6] = "ENV", [14] = "LFO TO", [16] = "FX SENDS", [22] = "FX COLOR",
+                                          [24] = "FX DLY/REV", [30] = "ARP"};   /* (two rows: one page) */
+        int r = lnp_vp_row(pg);
+        if (r >= 0 && T[r & ~1])
+            str_cpy(ti, T[r & ~1], 12);
+        for (i = 0, *k = *n = 0; i < NPAGES; i++)
+            if (PAGES[i].fam == pg->fam && page_shown(&PAGES[i]) && ((r = lnp_vp_row(&PAGES[i])) < 0 || !(r & 1)))
+                ++*n, *k += &PAGES[i] <= pg;
+        return;
+    }
     if (LNP_SEQ_UI || ui.home || pg->fam != FAM_EDIT || is_drum(TSEL))
         return;
     for (i = 0; i < NPAGES; i++)
@@ -435,7 +463,7 @@ UI_SMALL static int32_t lnp_panel_val(const page_t *pg, uint32_t slot, char *s, 
     }
     if (d->names || d->fmt == F_ENUM || d->fmt == F_ONOFF || d->fmt == F_SEMI || (d->fmt == F_INT && r <= 64)) {
         param_format(d, (int16_t)v, b, &unit);
-        str_cpy(s, b, full ? 12 : 5);
+        str_cpy(s, !full && str_len(b) > 4u && b[0] == '1' && b[1] == '/' ? b + 2 : b, full ? 12 : 5);   /* (1/16D in a knob: 16D, never 1/16) */
         for (a = (int32_t)str_len(s); !full && a > 1 && (s[a - 1] == '-' || s[a - 1] == ' '); a--)
             s[a - 1] = 0;
         return d->names || d->fmt != F_SEMI ? (d->fmt == F_INT && !d->names ? RATIO(d, v) : -1) : RATIO(d, v);
@@ -485,21 +513,71 @@ UI_SMALL static void lnp_panel_tick(void)                /* before a frame is dr
 /* (UX 24-Dec, Jim's voice note) EDIT's pages after the synth's panel, drawn as it: FILTER (ANALOG's TYPE), VOICE with
  * VOICE 2 (two rows, one page), PRESSURE. Their sections and names; 0: an empty place */
 #define LNP_VP0 8                                        /* (a row past any engine's) */
-static const char *const LNP_VPN[4][4][2] = {
-    {{"VOICE", "MODE"}, {"GLIDE", "AMOUNT"}, {"GLIDE", "MODE"}, {"KEYS", "PRIO"}},
-    {{"VOICES", "ALLOC"}, {"VOICES", "DETUNE"}, {"OUTPUT", "PAN"}, {"OUTPUT", "MUTE"}},
-    {{"FILTER", "TYPE"}, {0, 0}, {0, 0}, {0, 0}},
-    {{"PRESSURE", "SENS"}, {"PRESSURE", "DEST"}, {"PRESSURE", "AMOUNT"}, {0, 0}}};
-static const char *lnp_row_name(uint32_t i, const char **sec)
+/* section, name (0: the value's own label); no section: an empty place */
+/* (a byte a word: LNP_VPW's place; 0 none. A table of pointers was 1 KB of the FM-1's flash) */
+static const uint8_t LNP_VPN[32][4][2] = {
+    [0] = {{1, 2}, {3, 4}, {3, 2}, {5, 6}},
+    [1] = {{7, 8}, {7, 9}, {10, 11}, {10, 12}},
+    [2] = {{13, 14}},
+    [4] = {{15, 16}, {15, 17}, {15, 4}},
+    [6] = {{13, 0}, {13, 0}, {13, 0}, {13, 0}},
+    [7] = {{18, 0}, {18, 0}, {18, 0}, {18, 0}},
+    [8] = {{18, 0}, {18, 0}, {18, 0}, {18, 0}},
+    [10] = {{19, 0}, {19, 0}, {19, 0}, {20, 21}},
+    [12] = {{22, 0}, {22, 0}, {22, 0}, {22, 0}},
+    [14] = {{23, 0}, {23, 0}, {24, 0}},
+    [15] = {{25, 0}, {25, 0}, {25, 0}, {25, 0}},
+    [16] = {{26, 0}, {26, 0}, {26, 0}, {26, 0}},
+    [17] = {{27, 0}},
+    [18] = {{27, 0}},
+    [20] = {{28, 0}, {28, 0}, {28, 0}, {28, 0}},
+    [22] = {{29, 0}, {29, 0}, {29, 0}, {29, 0}},
+    [23] = {{29, 0}},
+    [24] = {{30, 0}, {30, 0}, {30, 0}, {30, 0}},
+    [25] = {{31, 0}, {31, 0}, {32, 0}, {32, 0}},
+    [26] = {{33, 0}, {33, 0}, {33, 0}, {5, 0}},
+    [28] = {{5, 0}, {34, 0}, {34, 0}},
+    [30] = {{35, 0}, {35, 0}, {35, 0}, {35, 0}},
+    [31] = {{36, 0}, {36, 0}, {5, 0}, {5, 0}},
+};
+static const char *const LNP_VPW[] = {0, "VOICE", "MODE", "GLIDE", "AMOUNT", "KEYS", "PRIO", "VOICES", "ALLOC", "DETUNE", "OUTPUT", "PAN", "MUTE", "FILTER", "TYPE", "PRESSURE", "SENS", "DEST", "VOLUME", "ENV TO", "TIMES", "SYNC", "LFO", "START", "RANGE", "LFO TO", "SENDS", "", "SLICER", "INSERT", "DELAY", "REVERB", "CHORUS", "SCALE", "CHORD", "ARP", "FEEL"};
+UI_SMALL static const char *lnp_row_name(uint32_t i, const char **sec)
 {
+    static const char *const W[][2] = {{"PIT", "PITCH"}, {"FLT", "FILTER"}, {"SHP", "SHAPE"}, {"PHS", "PHASE"},
+        {"SCL", "SCALE"}, {"QNT", "QUANT"}, {"TRN", "TRANS"}, {"SWG", "SWING"}, {"ORD", "ORDER"}};
+    const param_desc_t *d;
+    int16_t *vp;
+    uint32_t r, j;
     if (i < LNP_VP0 * 4u)
         return lnp_panel_name(i, sec);
-    i -= LNP_VP0 * 4u;
-    if (i >= 20u || (i >= 12u && i < 16u))               /* (the rows under FILTER and PRESSURE: none) */
+    i -= LNP_VP0 * 4u, r = i / 4u, i &= 3u;
+    if (r >= 32u || !LNP_VPN[r][i][0] || (r == 22u && i && !TSEL->p[P_ITYPE]))   /* (INSERT OFF: its three do nothing) */
         return 0;
-    i = i >= 16u ? i - 4u : i;
-    *sec = LNP_VPN[i / 4u][i & 3u][0];
-    return LNP_VPN[i / 4u][i & 3u][1];
+    *sec = LNP_VPW[LNP_VPN[r][i][0]];
+    if (r >= 16u && r <= 25u) {             /* an FX page says whose its values are (1.2.2, lnp_fx_whose): the
+                                                         * section's name with it; one knob, or INSERT off: that alone */
+        static char fb[2][20];
+        static uint8_t fk;
+        char *b = fb[fk ^= 1u];
+        uint32_t n = 0;
+        if ((*sec)[0] && !(r == 22u && !TSEL->p[P_ITYPE])) {
+            str_cpy(b, *sec, 8);
+            for (n = 0; b[n]; n++)
+                ;
+            b[n++] = ':', b[n++] = ' ';
+        }
+        str_cpy(b + n, lnp_fx_whose(), 8);
+        *sec = b;
+    }
+    if (LNP_VPN[r][i][1])
+        return LNP_VPW[LNP_VPN[r][i][1]];
+    d = page_desc(cur_page() - (lnp_vp_row(cur_page()) & 1) + (r & 1u), i, &vp);
+    if (!d || !vp || !d->label || d->label[0] == '-')
+        return 0;
+    for (j = 0; j < NELEM(W); j++)
+        if (str_eq(d->label, W[j][0]))
+            return W[j][1];
+    return d->label;
 }
 #if BOARD_SMK37
 static const char *lnp_at_name(uint32_t v);              /* (lnp_smk.c) */
@@ -530,7 +608,31 @@ UI_SMALL static int32_t lnp_row_val(const page_t *pg, uint32_t slot, char *s, in
         return -1;
     }
 #endif
+    {
+        int16_t *vp;
+        const char *u;
+        const param_desc_t *d = page_desc(pg, slot, &vp);
+        char b[12];
+        if (d && vp && (pg->fam == FAM_ARP || pg->fam == FAM_SCL)) {   /* (rhythm and keys: as they are) */
+            param_format(d, *vp, b, &u);
+            if (pg->fam == FAM_ARP && d->fmt == F_PCT)
+                fmt_int(b, (*vp * 100 + d->max / 2) / d->max), str_cpy(b + str_len(b), "%", 2);
+            str_cpy(s, !full && str_len(b) > 4u && b[0] == '1' && b[1] == '/' ? b + 2 : b, full ? 12 : 5);   /* (1/16D in a knob: 16D, never 1/16) */
+            return d->names || d->fmt == F_ENUM || d->fmt == F_ONOFF ? -1 : RATIO(d, *vp);
+        }
+        if (d && vp && d->fmt == F_FILT) {               /* TONE: OPEN in the middle, LP and HP to its sides */
+            int32_t v = *vp, a = v < 0 ? v * 100 / 64 : v * 100 / 63;
+            str_cpy(s, v ? full ? v < 0 ? "LP " : "HP " : "" : "OPEN", 8);
+            if (v)
+                fmt_ten(s + str_len(s), full && a < 0 ? -a : a);
+            return 500 + a * 5;
+        }
+    }
     return lnp_panel_val(pg, slot, s, full);
+}
+static int lnp_row_graph(uint32_t r)                     /* a row with its drawing under it */
+{
+    return r == 8u || r == 12u || r == 20u || r == 26u || r == 28u || (r == 10u && !page_shown(&PAGES[0]));
 }
 UI_SMALL static void lnp_panel_draw(int row)
 {
@@ -538,7 +640,7 @@ UI_SMALL static void lnp_panel_draw(int row)
     static uint16_t val[8];
     const page_t *p0 = cur_page() - (row & 1);           /* (the page's two rows: two pages of PAGES, one after the other) */
     uint32_t pg0 = (uint32_t)row / 2u * 8u, on = (uint32_t)row & 1u, hot = on * 4u + (ui.hot_col & 3u), r, i;
-    uint32_t sig = (uint32_t)row * 977u + song.sel * 131u + TSEL->eng_req * 7919u + (ui.hot_t != 0) * 17u;
+    uint32_t sig = (uint32_t)row * 977u + (row == LNP_VP0 + 22) * (TSEL->p[P_ITYPE] != 0) * 7u + song.sel * 131u + TSEL->eng_req * 7919u + (ui.hot_t != 0) * 17u;
     uint32_t all, ch = 0;
     const char *nm, *sec = 0;
     char s[12];
@@ -592,7 +694,27 @@ UI_SMALL static void lnp_panel_draw(int row)
         cv_text(9, 38, &FONT_S, "MIDI OUT: AFTERTOUCH", C_GRAY);
         cv_blit(0, 126);
     }
-    for (r = 0; r < (row == LNP_VP0 + 4 ? 1u : 2u); r++) {
+    if (row >= LNP_VP0 && lnp_row_graph((uint32_t)row - LNP_VP0)) {
+        static uint8_t at;
+        uint32_t g = (uint32_t)row - LNP_VP0;
+        if (all || ch || (g == 20u && at != sl[TSEL - trk].idx)) {
+            uint16_t c = TE_COL[song.sel & 3u];
+            at = (uint8_t)sl[TSEL - trk].idx;
+            cv_begin(240, 76, C_BLACK);
+            cv_oy = -6, lnp_gk = 14;
+            if (g == 12u)
+                graph_lfo(TSEL, c);
+            else if (g == 20u)
+                graph_slicer(TSEL, c);
+            else if (g >= 26u)
+                graph_scale(TSEL, c);
+            else
+                graph_adsr(TSEL, c);
+            cv_oy = 0, lnp_gk = 0;
+            cv_blit(0, 126);
+        }
+    }
+    for (r = 0; r < (row == LNP_VP0 + 4 || (row >= LNP_VP0 && lnp_row_graph((uint32_t)row - LNP_VP0)) ? 1u : 2u); r++) {
         uint32_t a4, b4;
         const char *s2;
         if (all) {
@@ -1083,11 +1205,11 @@ UI_SMALL static void drum_std_cols(void)               /* (2.1, QA M21-10 / M21-
         draw_column(0, "KIT", p ? v : "--", "", VAL(0u), p ? ((int32_t)p - 1) * 1000 / (int32_t)(n > 1u ? n - 1u : 1u) : -1,
                     ICON_AUTO);
     }
-    lnp_pct1(v, song.g[G_DRLVL]);   /* (a decimal: every step seen, Jim J1) */
-    draw_column(1, "LEVEL", v, "%", VAL(1u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
-    lnp_pct1(v, song.g[G_DRREV]);
-    draw_column(2, "REVERB", v, "%", VAL(2u), song.g[G_DRREV] * 1000 / 127, ICON_AUTO);
-    fmt_int(v, TDRUM->p[P_PAN]);
+    fmt_ten(v, song.g[G_DRLVL] * 100 / 127);
+    draw_column(1, "LEVEL", v, "", VAL(1u), song.g[G_DRLVL] * 1000 / 127, ICON_AUTO);
+    fmt_ten(v, song.g[G_DRREV] * 100 / 127);
+    draw_column(2, "REVERB", v, "", VAL(2u), song.g[G_DRREV] * 1000 / 127, ICON_AUTO);
+    fmt_ten(v, TDRUM->p[P_PAN] < 0 ? TDRUM->p[P_PAN] * 100 / 64 : TDRUM->p[P_PAN] * 100 / 63);
     draw_column(3, "PAN", v, "", VAL(3u), (TDRUM->p[P_PAN] + 64) * 1000 / 127, ICON_AUTO);
 }
 UI_SMALL static void drum_std_grid(void)               /* GRID (Jim F1): the 16 lanes x 16 steps of this bank */

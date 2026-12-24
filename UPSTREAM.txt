@@ -932,3 +932,5 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - (2.7, Auditor A4) shared/engines/je_mini.c: the cutoff's index kept inside MINI_G (a voice that began in another engine).
 - (after 2.7) a sound's values read 0.0 .. 10 on every page: params.c fmt_ten, param_format's F_PCT and F_BIPCT (the
   global settings keep their %). EDIT's VOICE, VOICE 2, FILTER and PRESSURE drawn as the panel: lnp_ui.c (ours).
+  Stages 2 and 3 (ENV, LFO, FX, SEL, ARP as panels): params.c PAGES, ENV FLT before ENV (the two rows of one page);
+  ui_draw.c lnp_gk (the ADSR, the LFO and the keys drawn lower under a row of knobs).

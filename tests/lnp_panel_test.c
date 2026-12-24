@@ -196,6 +196,36 @@ int main(void)
             fm1_ms += 3000; frames(2); ui.msg_t = 0; ui.force = 1; frames(3);
             CHECK(lnp_vp_row(cur_page()) == 0, "and back");
         }
+        {   /* (stages 2 and 3) ENV, LFO, FX, SEL and ARP: every page of the sound drawn as a panel, each knob that moves
+             * something under a name and a section */
+            static const uint8_t F[] = {FAM_ENV, FAM_LFO, FAM_FX, FAM_SCL, FAM_ARP};
+            uint32_t fi, pi, c, np = 0, bad = 0, un = 0;
+            uint8_t pg0 = ui.page;
+            for (fi = 0; fi < NELEM(F); fi++)
+                for (pi = 0; pi < NPAGES; pi++) {
+                    const page_t *pg = &PAGES[pi];
+                    int r;
+                    if (pg->fam != F[fi] || !page_shown(pg) || pg->scope == SC_SONG || pg->scope == SC_DRUM)
+                        continue;
+                    ui.page = (uint8_t)pi, ui.home = 0;
+                    r = lnp_vp_row(pg);
+                    if (r < 0) {
+                        if (pg->graph == GR_NONE || pg->graph == GR_INS || pg->graph == GR_ADSR || pg->graph == GR_LFO || pg->graph == GR_FX)
+                            bad++, printf("  not a panel: %s\n", pg->title);
+                        continue;
+                    }
+                    np++;
+                    for (c = 0; c < 4u; c++) {
+                        int16_t *vp = 0;
+                        const char *sec = 0, *nm = lnp_row_name((uint32_t)(LNP_VP0 + r) * 4u + c, &sec);
+                        const param_desc_t *d = page_desc(pg, c, &vp);
+                        if (d && vp && d->label && d->label[0] != '-' && !(nm && sec) && !(r == 22 && c && !TSEL->p[P_ITYPE]))
+                            un++, printf("  no name: %s knob %u\n", pg->title, c + 1u);
+                    }
+                }
+            ui.page = pg0;
+            CHECK(np >= 10u && !bad && !un, "ENV, LFO, FX, SEL, ARP: %u pages drawn as panels (%u not, %u knobs without a name)", np, bad, un);
+        }
         knob(EN_PRESET, -1);
     }
     for (i = 1; i < rows; i++)

@@ -217,10 +217,11 @@ UI_SMALL static void draw_column(uint32_t c, const char *label, const char *val,
 /* Matches voice.c: attack is linear, decay and release are exponential
  * (env += (target - env) * k each tick, ~99 % after the set time). Time
  * axis is the parameter value (the times themselves are exponential). */
+static int32_t lnp_gk;                                  /* (LIVEnPERF, after 2.7, UX) a graph under a row of knobs: this much lower */
 UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
 {
     int32_t a = 4 + t->p[P_ATK] * 50 / 127, d = 6 + t->p[P_DEC] * 50 / 127, r = 6 + t->p[P_REL] * 60 / 127;
-    int32_t top = 8, bot = 90, sus = t->p[P_SUS] * 1000 / 127;          /* 0..1000 */
+    int32_t top = 8, bot = 90 - lnp_gk, sus = t->p[P_SUS] * 1000 / 127;          /* 0..1000 */
     int32_t x0 = 6, x1 = x0 + a, x3 = 232 - r, i, px, py;
     int32_t e = 32768;                                                  /* exp(-4.6 u), Q15 */
 #define EGY(lvl) (bot - (lvl) * (bot - top) / 1000)
@@ -251,17 +252,17 @@ UI_SMALL static void graph_adsr(const track_t *t, uint16_t c)
 
 UI_SMALL static void graph_lfo(const track_t *t, uint16_t c)
 {
-    int32_t x, py = 50;
+    int32_t x, m = 50 - lnp_gk / 2, h = 38 - lnp_gk / 2, py = m;
     uint32_t ph = (uint32_t)t->p[P_LPHASE] << 25;
     for (x = 0; x < 240; x++) {                      /* (lfo_wave only reads the track) */
-        int32_t y = 50 - lfo_wave((track_t *)t, ph + (uint32_t)x * (0xFFFFFFFFu / 120u)) * 38 / 32768;
+        int32_t y = m - lfo_wave((track_t *)t, ph + (uint32_t)x * (0xFFFFFFFFu / 120u)) * h / 32768;
         if (t->p[P_LWAVE] == 4)
-            y = 50 - ((int32_t)((x / 20 * 2654435761u) >> 16) - 32768) * 38 / 32768;
+            y = m - ((int32_t)((x / 20 * 2654435761u) >> 16) - 32768) * h / 32768;
         if (x)
             cv_line(x - 1, py, x, y, c);
         py = y;
     }
-    cv_line(0, 50, 239, 50, C_LINE);
+    cv_line(0, m, 239, m, C_LINE);
 }
 
 UI_SMALL static void graph_steps(const track_t *t, uint16_t c)
@@ -397,8 +398,8 @@ UI_SMALL static void graph_scale(const track_t *t, uint16_t c)
         uint32_t deg = (i + 12u - (uint32_t)t->p[P_ROOT]) % 12u;
         int32_t x = 6 + (int32_t)i * 19;
         uint16_t col = (mask >> deg) & 1u ? (deg == 0u ? C_WHITE : c) : C_DIM;
-        cv_rect(x, BLACK[i] ? 10 : 40, 16, 1, col);
-        cv_rect(x + 7, BLACK[i] ? 10 : 40, 1, 40, col);
+        cv_rect(x, BLACK[i] ? 10 : 40 - lnp_gk / 2, 16, 1, col);
+        cv_rect(x + 7, BLACK[i] ? 10 : 40 - lnp_gk / 2, 1, 40 - lnp_gk / 2, col);
     }
 }
 
