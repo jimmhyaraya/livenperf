@@ -1,6 +1,7 @@
 # Changelog
 
 ## Next (in development)
+- Test builds are numbered (0.7.1-test, 0.7.2-test ..), in INFO and in the unit's name; the test page says which build the unit has and if the page's is the same one.
 - J-PRO: a sound saved before keeps its sound when CUTOFF is turned below its old top; a CC on CUTOFF drops the steps past the top.
 - Round knobs: a page with a name wider than its cell (MOD MIX, CUTOFF pages) redraws by cell too.
 - J-PRO: on the original's programs the pulse closes at the ends of PULSE WIDTH, as the original's: silent at 0 and at 10 and where POLY-MOD or the wheel push it past. Release Repeat (oscillator A is heard on the release only), Delayed Harmonics and Pulse Width Mod change.
