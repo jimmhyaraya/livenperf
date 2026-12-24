@@ -182,6 +182,34 @@ static void lists(void)
             CHECK(strcmp(lnp_u_kind(up_kind(k)), "----") != 0, "its tag is its type");
         }
         up_put(k, 0, 0);
+        {   /* (2.7, QA S27-08; in 2.6 too) USER > NAME saved: the record's marks stay, the sound loads as it was stored.
+             * Every engine, its first presets: stored, renamed and its TYPE set, another sound on, loaded, compared */
+            uint32_t e, pi, i;
+            for (e = 0; e < NENGINES; e++) {
+                int bad = 0;
+                uint32_t k0 = 0, k1 = 0;
+                if (ENG_HIDDEN(e) || !ENGINES[e]->npresets)
+                    continue;
+                for (pi = 0; pi < ENGINES[e]->npresets && pi < 4u; pi++) {
+                    int16_t a[P_NALL];
+                    set_engine_of(TSEL, e), apply_preset_to(TSEL, pi), TSEL->engine = TSEL->eng_req;
+                    memcpy(a, TSEL->p, sizeof a);
+                    if (up_store(k, "RENAME"))
+                        continue;
+                    k0 = up_crec(k)->kind;
+                    lnp_urn_start(k), lnp_urn_nm[0] = 'X', lnp_urn_k = 3, lnp_urn_save();
+                    k1 = up_crec(k)->kind;
+                    bad += (k0 & 0xC0u) != (k1 & 0xC0u) || up_kind(k) != 3u;
+                    set_engine_of(TSEL, e ? 0u : 21u), apply_preset_to(TSEL, 1), TSEL->engine = TSEL->eng_req;
+                    bad += up_load(k) != 0 || TSEL->eng_req != e;
+                    for (i = 0; i < P_NALL; i++)
+                        bad += TSEL->p[i] != a[i] && !param_kept(i);
+                    up_put(k, 0, 0);
+                }
+                CHECK(!bad, "%s: a USER sound renamed is the sound stored (%d off, marks %02x -> %02x)", ENGINES[e]->name, bad, k0, k1);
+            }
+            lnp_urn = 0;
+        }
         set_engine_of(TSEL, was), apply_preset_to(TSEL, wp), TSEL->engine = TSEL->eng_req, TSEL->user = wu;
         lnp_btype = 0;
     }

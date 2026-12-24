@@ -1967,7 +1967,8 @@ UI_SMALL static void lnp_urn_save(void)
     r = *up_crec(k);
     memset(r.name, 0, sizeof r.name);
     memcpy(r.name, lnp_urn_nm, n);
-    r.kind = lnp_urn_k;                                  /* (1.4: and its kind) */
+    r.kind = (uint8_t)(lnp_urn_k | (r.kind & UP_KIND_FL));   /* (1.4: and its kind; 2.7, QA S27-08: the record's marks
+                                                          * stay: without them a J- engine's own values read as 2.5's) */
     lnp_urn = 0, lnp_act = 0;
     ui_message(up_putc(k, &r) ? "SAVE FAILED" : "NAME SAVED");
 }
