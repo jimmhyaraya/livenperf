@@ -1,0 +1,191 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Copyright (C) 2026 Jimmhy Araya */
+/* LIVEnPERF 2.7: J-PRO's new controls (eng_polymod.c P_X2 .. 7, 12 .. 17; shared/engines/je_pro.c PRO_MORE; voice.c),
+ * through the whole voice (track_render). A sound of 2.6 the same: tests/regress.c and shared_pro_test.c.
+ *   the same sound twice: the same samples (what the checks below stand on);
+ *   the mixer: A's level, NOISE; A's FREQUENCY; CUTOFF past 10; B's KEYBOARD;
+ *   the LFO's SHAPE switches: none lit is no LFO, one lit another wave;
+ *   WHEEL-MOD: on, the LFO goes only where it is lit and only by the wheel (a keyboard without one, or a part not
+ *   selected: none); with the wheel up, what the LFO alone does; SOURCE MIX: noise in it; the wheel no vibrato then;
+ *   the vibrato kept off A;
+ *   300 sounds with every new value at random: bounded. (Not under UBSan: with two or three of B's waves lit and POLY MOD
+ *   deep, je_pro.c's pro_exp and mulq15 go past their ranges: the shared engine's, reported to the Yei Edition.)
+ *   gcc -O2 -w [-DBOARD_SMK37=1] -Ibuild/gen -Ifirmware/src -Ifirmware/hal -o out tests/lnp_pro27_test.c -lm */
+#include "editor_host.c"
+#include <math.h>
+static int fails;
+#define CHK(ok, ...) do { int ok_ = (ok); printf("pro27: "); printf(__VA_ARGS__); printf("  %s\n", ok_ ? "ok" : "FAIL"); fails += !ok_; } while (0)
+enum { N = 16384 };
+static int32_t A[N], B[N], C[N];
+static int32_t wheel;                                   /* the mod wheel for the next render (the SMK-37's) */
+typedef struct { uint8_t id; int16_t v; } set_t;
+#define END {0xFF, 0}
+/* INIT, one saw, the filter half open; the settings; a note; N samples */
+static void play(int32_t *x, const set_t *s)
+{
+    track_t *t = &trk[0];
+    int32_t o[CTL];
+    uint32_t f, i;
+    host_tracks_init();
+    memset(t->v, 0, sizeof t->v);
+    host_preset(t, ENGI_POLYMOD, 4);
+    song.sel = 0;
+    t->p[P_AMODE] = 0, t->p[P_E3] = 0, t->p[P_E4] = 0, t->p[P_E6] = 70, t->p[P_E7] = 0, t->p[P_ED_FLT] = 0;
+    t->p[P_LD_PIT] = t->p[P_LD_FLT] = t->p[P_LD_SHP] = t->p[P_LD_AMP] = 0, t->p[P_LRATE] = 90, t->p[P_LFADE] = 0, t->p[P_LWAVE] = 0;
+    for (; s && s->id != 0xFF; s++)
+        t->p[s->id] = s->v;
+#if BOARD_SMK37
+    perf_modw = wheel;
+#endif
+    trk_note_on(t, 57 - t->p[P_TRANS], 100);
+    for (f = 0; f < N; f += CTL) {
+        track_render(t, o, CTL);
+        for (i = 0; i < CTL; i++)
+            x[f + i] = o[i];
+    }
+    wheel = 0;
+}
+static double rms(const int32_t *x)
+{
+    double q = 0;
+    uint32_t i;
+    for (i = N / 4; i < N; i++)
+        q += (double)x[i] * x[i];
+    return sqrt(q / (N - N / 4));
+}
+static double dif(const int32_t *x, const int32_t *y)   /* how far apart, against the first's level */
+{
+    double q = 0;
+    uint32_t i;
+    for (i = N / 4; i < N; i++)
+        q += ((double)x[i] - y[i]) * ((double)x[i] - y[i]);
+    return sqrt(q / (N - N / 4)) / (rms(x) + 1.0);
+}
+static uint32_t ups(const int32_t *x)                   /* upward crossings of 0 */
+{
+    uint32_t i, n = 0;
+    for (i = N / 4 + 1; i < N; i++)
+        n += x[i - 1] < 0 && x[i] >= 0;
+    return n;
+}
+static int same(const int32_t *x, const int32_t *y) { return !memcmp(x, y, sizeof A); }
+
+static void mixer(void)
+{
+    static const set_t S0[] = {END}, A127[] = {{P_X12, 127}, END}, A0[] = {{P_X12, 0}, END}, A60[] = {{P_X12, 60}, END};
+    static const set_t NZ[] = {{P_X12, 0}, {P_X2, 100}, END}, F12[] = {{P_X13, 12}, END};
+    static const set_t CP[] = {{P_E6, 90}, {P_X1, 2}, END}, CP40[] = {{P_E6, 90}, {P_X1, 2}, {P_X17, 40}, END};
+    double r0, r;
+    play(A, S0), play(B, S0);
+    r0 = rms(A);
+    CHK(same(A, B) && r0 > 500, "the same sound twice: the same samples (rms %.0f)", r0);
+    play(B, A127);
+    CHK(same(A, B), "A's level 127: the sound of 2.6");
+    play(B, A0), r = rms(B);
+    CHK(r < 2.0, "A's level 0, B and NOISE at 0: silence (rms %.2f)", r);
+    play(B, A60), r = rms(B);
+    CHK(r > r0 * 0.1 && r < r0 * 0.8, "A's level 60: lower (rms %.0f of %.0f)", r, r0);
+    play(B, NZ), r = rms(B);
+    CHK(r > 200, "NOISE 100 with A at 0: noise (rms %.0f)", r);
+    play(B, F12);
+    CHK(ups(B) > ups(A) * 19 / 10 && ups(B) < ups(A) * 21 / 10, "A's FREQUENCY 12: an octave up (%u crossings, %u)", (unsigned)ups(B), (unsigned)ups(A));
+    play(A, CP), play(B, CP40);
+    CHK(!same(A, B) && dif(A, B) > 0.002, "CUTOFF's 40 steps more: a brighter sound (%.4f apart)", dif(A, B));
+}
+static void lfo(void)
+{
+    static const set_t PLAIN[] = {{P_LD_FLT, 40}, END}, NOLFO[] = {END}, NONE[] = {{P_LD_FLT, 40}, {P_X14, 0x30}, END};
+    static const set_t SQ[] = {{P_LD_FLT, 40}, {P_X14, 0x34}, END}, TRI[] = {{P_LD_FLT, 40}, {P_X14, 0x32}, END};
+    static const set_t LTRI[] = {{P_LD_FLT, 40}, {P_LWAVE, 1}, END};
+    play(A, NOLFO), play(B, PLAIN);
+    CHK(dif(A, B) > 0.05, "LFO > FILTER 40: heard (%.3f apart from none)", dif(A, B));
+    play(C, NONE);
+    CHK(same(A, C), "SHAPE with no switch lit: no LFO");
+    play(C, SQ);
+    CHK(dif(B, C) > 0.05 && dif(A, C) > 0.05, "SHAPE's SQUARE: another wave than the sound's own (%.3f apart)", dif(B, C));
+    play(B, TRI), play(C, LTRI);
+    CHK(same(B, C), "SHAPE's TRI alone: the LFO's triangle");
+}
+static void wheelmod(void)
+{
+    static const set_t NOLFO[] = {END}, PLAIN[] = {{P_LD_FLT, 40}, END}, WF[] = {{P_LD_FLT, 40}, {P_X16, 8 | 4}, END};
+    static const set_t WP[] = {{P_LD_FLT, 40}, {P_X16, 8 | 1}, END}, WN[] = {{P_LD_FLT, 40}, {P_X16, 8 | 4}, {P_X15, 100}, END};
+    static const set_t OFFMIX[] = {{P_LD_FLT, 40}, {P_X15, 100}, END};
+    play(A, NOLFO), play(B, PLAIN);
+    play(C, WF);
+    CHK(same(A, C), "WHEEL-MOD on, the wheel down: no LFO to the filter");
+    play(C, OFFMIX);
+    CHK(same(B, C), "SOURCE MIX with WHEEL-MOD off: nothing");
+#if BOARD_SMK37
+    wheel = 127, play(C, WF);
+    CHK(same(B, C), "WHEEL-MOD's FILTER lit, the wheel up: the LFO to the filter as without WHEEL-MOD, and no vibrato");
+    wheel = 127, play(C, NOLFO);
+    CHK(!same(A, C), "(without WHEEL-MOD the wheel is the vibrato)");
+    wheel = 64, play(C, WF);
+    CHK(dif(A, C) > 0.02 && dif(B, C) > 0.02, "the wheel half up: between the two (%.3f, %.3f)", dif(A, C), dif(B, C));
+    wheel = 127, play(C, WP);
+    CHK(same(A, C), "FILTER not lit: the wheel brings nothing to it");
+    wheel = 127, play(C, WN);
+    CHK(dif(B, C) > 0.05 && dif(A, C) > 0.05, "SOURCE MIX 100: noise moves the filter (%.3f from the LFO's)", dif(B, C));
+    song.sel = 0;
+#else
+    play(C, WN);
+    CHK(same(A, C), "a keyboard without a wheel: WHEEL-MOD brings nothing, SOURCE MIX neither");
+#endif
+}
+static void vib(void)
+{
+    static const set_t NOLFO[] = {{P_E3, 100}, {P_E2, 0}, END}, V[] = {{P_E3, 100}, {P_E2, 0}, {P_LD_PIT, 30}, END};
+    static const set_t VA[] = {{P_E3, 100}, {P_E2, 0}, {P_LD_PIT, 30}, {P_X3, 32}, END};
+    static const set_t VAB[] = {{P_E3, 100}, {P_E2, 0}, {P_LD_PIT, 30}, {P_X3, 96}, END};
+    static const set_t KB[] = {{P_E3, 100}, {P_E2, 0}, {P_X12, 0}, END}, KB1[] = {{P_E3, 100}, {P_E2, 0}, {P_X12, 0}, {P_X13, 64}, END};
+    play(A, NOLFO), play(B, V), play(C, VA);
+    CHK(dif(A, B) > 0.05 && dif(A, C) > 0.05 && dif(B, C) > 0.05, "the vibrato kept off A: on B alone (%.3f from none, %.3f from both)",
+        dif(A, C), dif(B, C));
+    play(C, VAB);
+    CHK(dif(A, C) < 0.001, "off A and off B: none (%.4f)", dif(A, C));
+    play(A, KB), play(B, KB1);
+    CHK(ups(A) > 30 && ups(B) > ups(A) * 113 / 100 && ups(B) < ups(A) * 125 / 100,
+        "B's KEYBOARD the other way: B at middle C whatever the key (%u crossings, %u by the key)", (unsigned)ups(B), (unsigned)ups(A));
+}
+static uint32_t rs = 2727u;
+static uint32_t rnd(uint32_t n) { return ((rs = rs * 1664525u + 1013904223u) >> 12) % n; }
+static void bounded(void)
+{
+    uint32_t i, j, k, bad = 0;
+    int32_t pk = 0;
+    for (i = 0; i < 300u; i++) {
+        set_t s[40];
+        for (j = 0, k = 0; j < NPX; j++) {
+            const param_desc_t *d = eng_x(ENGINES[ENGI_POLYMOD], j);
+            if (d->label[0] != '-')
+                s[k].id = (uint8_t)(P_X0 + j), s[k++].v = (int16_t)(d->min + (int32_t)rnd((uint32_t)(d->max - d->min + 1)));
+        }
+        for (j = 0; j < 8u; j++) {
+            const param_desc_t *d = &ENGINES[ENGI_POLYMOD]->edit[j];
+            s[k].id = (uint8_t)(P_E0 + j), s[k++].v = (int16_t)(d->min + (int32_t)rnd((uint32_t)(d->max - d->min + 1)));
+        }
+        s[k].id = P_LD_PIT, s[k++].v = (int16_t)rnd(64);
+        s[k].id = P_LD_FLT, s[k++].v = (int16_t)rnd(64);
+        s[k].id = P_LD_SHP, s[k++].v = (int16_t)rnd(64);
+        s[k].id = 0xFF;
+        wheel = (int32_t)rnd(128);
+        play(A, s);
+        for (j = 0; j < N; j++) {
+            int32_t a = A[j] < 0 ? -A[j] : A[j];
+            pk = a > pk ? a : pk;
+        }
+        bad += pk > 400000;
+    }
+    CHK(!bad && pk > 1000, "300 sounds, every new value at random: bounded (peak %d)", pk);
+}
+int main(void)
+{
+    mixer();
+    lfo();
+    wheelmod();
+    vib();
+    bounded();
+    printf(fails ? "pro27: %d FAILED\n" : "pro27: passed\n", fails);
+    return fails != 0;
+}

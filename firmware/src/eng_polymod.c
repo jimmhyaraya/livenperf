@@ -19,7 +19,17 @@
 #define PRO_FSUS P_X10
 #define PRO_FREL P_X11
 #define PRO_WAS(t, id) pe_was(t, id)
-/* (2.7) the places of je_pro.c's optional values (below: POLYMOD_XEDIT) */
+/* (2.7) the places of je_pro.c's optional values (below: POLYMOD_XEDIT): the original's mixer and waves. Each 0, and A's
+ * level 127, is the sound of 2.6. voice.c's part: the LFO's shapes (PRO_LFS 48 .. 63: bits 0 SAW, 1 TRI, 2 SQUARE summed;
+ * with bit 3 in 16 .. 63, WHEEL-MOD's PW not on A), WHEEL-MOD (PRO_WM 8 .. 15: the wheel brings the LFO to bit 0 FREQ, 1 PW,
+ * 2 FILTER, and is no vibrato; under 8: as 2.6), its SOURCE MIX (PRO_WMIX 1 .. 100 % noise), and the vibrato kept off A or
+ * B (PRO_WMORE bits 5, 6: taken out of the pitch and given here, 1/16 semitones). CUTOFF past the value's 127: PRO_CUTP,
+ * 0 .. 40 steps more */
+#define PRO_MORE 1
+static int32_t lnp_pro_lfo16;
+#define PRO_LFO16 lnp_pro_lfo16
+#define PRO_CUTX(p) (clamp((p)[P_X17], 0, 40) << 8)
+#define LNP_PRO_WM(p) ((p)[P_X16] >= 8)
 #define PRO_NOISE P_X2
 #define PRO_WMORE P_X3
 #define PRO_PWB P_X4
@@ -35,7 +45,7 @@
 #ifdef PRO_TEST_OLD                    /* (tests/shared_pro_test.c: the engine as the J Edition builds it, every law) */
 #undef JE_OLD_LAW
 #define JE_OLD_LAW 1
-#define PRO_LAW P_X12
+#define PRO_LAW P_X23                  /* (no value of the engine's here) */
 #endif
 #include "../../shared/engines/je_pro.c"
 #ifdef PRO_TEST_OLD

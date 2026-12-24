@@ -912,6 +912,10 @@ SLOOP's dual-core branch (Andre Rezemini) and X0X (Charles Vestal, after Melodee
   synpanel_t, JE_N_* and engine_t.panel, params.c JE_NAMES and PK_HAS, eng_dco.c DCO_PANEL. The lists and their words:
   shared/engines/je_<engine>_panel.h, je_panel_names.h; lnp_panel.h, lnp_ui.c.
   icons.c ICON_MAP: the engines' EDIT labels only with LNP_SEQ_UI (no icon on the rows).
+- (2.7) J-PRO's new controls, from the Yei Edition (its voice.c 4fecd91a, e4f524f6, 225bbc19). voice.c lfo_wave: the
+  three SHAPE switches summed (marked). track_render: lnp_lp / lnp_lf / lnp_ls, the LFO to pitch, filter and shape, which
+  WHEEL-MOD gates by the wheel and SOURCE MIX mixes with noise (marked; every other sound: the LFO as it was); the SMK's
+  wheel vibrato not with WHEEL-MOD on. The values: eng_polymod.c, packed in a USER record (lnp_xpack.h).
 
 To port the next fix: read its diff, find the file in section 5, check section 3 / 4 for a LIVEnPERF line in the
 same function, apply it by hand, add a test that fails without it, and add a line to this section.
