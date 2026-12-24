@@ -58,7 +58,7 @@ import { keeper, EDITIONS } from "./keep.js?v=c56fb4b4";
 import { unitVers, stamp, newer } from "./soundver.js?v=c56fb4b4";
 for (const k of Object.keys(KIT_STR)) Object.assign(STR[k], KIT_STR[k], LANG_STR[k], YE_STR[k]);   // (the user drum kits' page, kept apart)
 
-export const EDITOR_VERSION = "0.41.0";
+export const EDITOR_VERSION = "0.42.0";
 const $ = (id) => document.getElementById(id);
 let lang = localStorage.getItem("lnp-ed-lang") || "en";   // (Jim: English by default; Spanish only when chosen)
 // the unit's name in every text: its model once connected ("SMK-37 Pro"), "device" / "equipo" before (the texts say FM-1;
@@ -124,6 +124,8 @@ const relOf = () => {
   return (lastRel = m ? +m[1] * 10 + +m[2] : 10);
 };
 const is21 = () => relOf() >= 21;
+// (after 2.7) J-PRO with the original's laws and RELEASE switch, and one kind of POLY MOD: the unit's own word, never the YE's
+const is28u = () => !!dev && !ye && !!st.info && st.info.rel % 100 >= 28;
 // (2.2, Core: the page BANK LIST is BANK ORDER; BANK PRESETS, BANKS and ALL PRESETS are the other lists) a unit that says 2.2 or later
 const is22 = () => relOf() >= 22;
 // (2.4, Core: PEDAL action 5 is BANK#) a unit that says 2.4 or later
@@ -800,14 +802,14 @@ const NEAR_DIG = [["TINE", "STAGE EP"], ["FM6", "TINE EP"], ["TINE", "REED EP"],
   ["PHYS", "PLUCK BASS"], ["PHYS", "CHIMES"], ["FM6", "NYLON PICK"], ["FM6", "TINE EP"]];
 const NEAR_GRN = [["SAMPLE", "LOFI KEYS"], ["PHYS", "VIBRA BAR"], ["SAMPLE", "LOFI FLUTE"], ["STRINGS", "BIG STRING"], ["DCO", "DCO PAD"],
   ["PHYS", "TANPURA"], ["SAMPLE", "GRAND PNO"], ["SAMPLE", "HORN STAB"]];
-const NEAR = { DIGITAL: NEAR_DIG, GRAIN: NEAR_GRN, CHIP: NEAR_CHIP, OPS4: NEAR_OPS4 };   // (the last two 2.7's, soundfile.js)
+const NEAR = { DIGITAL: NEAR_DIG, GRAIN: NEAR_GRN, CHIP: NEAR_CHIP, OPS4: NEAR_OPS4, WAVE: NEAR_WAVE };   // (the last two 2.7's, soundfile.js)
 // (QW-26-14) on 2.6 the combos among J-B3's presets (2.5's WHEEL 9..15) are J-FISA's first seven: same: nothing was retired
 function facLive(e, p) {
   if (st.info && is26u(st.info) && st.info.engines[e] === "J-B3" && p >= 9 && p <= 15 && engineAt(st.info, "J-FISA") >= 0) return { e: engineAt(st.info, "J-FISA"), p: p - 9, same: true };
   if (!st.info || st.info.engines[e] !== "-") return null;
   const old = RETIRED[e], at = (n) => engineAt(st.info, n);
   if (old === "TRIO" && at("CHIP") >= 0) return { e: at("CHIP"), p: p + 8 };
-  const l0 = NEAR[old === "TRIO" ? "CHIP" : old] || [], q = old === "TRIO" ? (p < 14 ? p + 8 : 22) : p, m = l0[q] || (l0 === NEAR_CHIP || l0 === NEAR_OPS4 ? l0[l0.length - 1] : null);
+  const l0 = NEAR[old === "TRIO" ? "CHIP" : old] || [], q = old === "TRIO" ? (p < 14 ? p + 8 : 22) : p, m = l0[q] || (l0 === NEAR_CHIP || l0 === NEAR_OPS4 || l0 === NEAR_WAVE ? l0[l0.length - 1] : null);
   if (!m || at(m[0]) < 0) return null;
   const e2 = at(m[0]), l = pnOf().map.get(e2), p2 = l ? l.indexOf(m[1]) : -1;
   return { e: e2, p: p2 >= 0 ? p2 : 0, name: m[1] };
@@ -820,9 +822,10 @@ async function goneSound(e) {
   const engine = engineAt(st.info, u.eng); await facNameNow(engine, 0);
   return { engine, preset: Math.max(0, (pnOf().map.get(engine) || []).indexOf(u.name)), p: null, warn: T("uGoneHear", { e: engineLabel(st.info, e), as: `${u.eng} ${u.name}` }) };
 }
-const goneU = (r) => { const u = r && !r.newer && userNow(st.info, r.engine); if (u) sayK("uGoneEdit", { name: r.name, e: engineLabel(st.info, r.engine), as: `${u.eng} ${u.name}` }, "warn"); return !!u; };
+const goneU = (r) => { const u = r && !r.newer && userNow(st.info, r.engine); if (u) sayK(RETIRED[r.engine] === "WAVE" ? "uGoneEditW" : "uGoneEdit", { name: r.name, e: engineLabel(st.info, r.engine), as: `${u.eng} ${u.name}` }, "warn"); return !!u; };
 // ... asked before such sounds are written to the unit: the question first, the list last and short (a native box: QW-26-23)
-const goneUQ = (l) => T("uGoneQ", { list: l.slice(0, 3).map((x) => `${uLabel(x.slot)} ${x.name} (${x.engine})`).join(", ") + (l.length > 3 ? " " + T("goneMore", { n: l.length - 3 }) : "") });
+// (after 2.7: WAVE left the FM-1 only, and its presets are not converted: no other engine has its tables)
+const goneUQ = (l) => T(l.every((x) => x.engine === "WAVE") ? "uGoneQW" : l.some((x) => x.engine === "WAVE") ? "uGoneQ2" : "uGoneQ", { list: l.slice(0, 3).map((x) => `${uLabel(x.slot)} ${x.name} (${x.engine})`).join(", ") + (l.length > 3 ? " " + T("goneMore", { n: l.length - 3 }) : "") });
 // a reference's {name, eng, src}
 // (0.21.7, Jim: "I can't tell a factory preset from a USER sound") where a place's sound comes from, as a badge
 function origBadge(d, ref = false) {
@@ -1967,7 +1970,7 @@ function soundEditor(s) {
   const panel = () => {
     const jpGo = (f) => { if (jpSet(f)) render(); }, desc = (id) => { const q = sed.desc[id]; return id === P_TRANS ? q || { min: -24, max: 24, names: [] } : q && q.label && q.max > q.min ? q : null; }, put = (id, x, still) => { d.p[id] = x; live(id, x); redrawViz(sed); if (!still) render(); };
     try {
-      return PN.draw(eName, { h, wheel: st.info.board === 1 || s.slot === "YE", desc, put, get: (id) => d.p[id],
+      return PN.draw(eName, { h, rel: is28u() ? 28 : 27, wheel: st.info.board === 1 || s.slot === "YE", desc, put, get: (id) => d.p[id],
         cell: (label, key, skin) => {
           const q = typeof key === "number" ? desc(key) : null; if (typeof key === "number" && !q) return null; kn = { f: PN.fader, b: PN.drawbar }[skin] || PN.knob;
           const el = q && q.names.length ? cellHelp(kn({ ...q, label }, d.p[key], (x) => put(key, x, true)), key) : jp && (JP.DIAL[key] || key >= 64 || key === 5) ? jpCell([key, label]) : [].concat(ctl(key) || [])[0];
@@ -2017,10 +2020,10 @@ function soundEditor(s) {
     if (q.fmt === 8 && q.names.length) { const nm = d.kind === 1 && is27u(st.info) ? panelName(eName, id, scc) : null, el = tip(selCell(nm || full, q.names.map((n, i) => [q.min + i, n]), v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); })); if (nm && el.dataset.help) el.dataset.hname = nm; return el; }
     const text = eName === "J-DX7" && id === st.info.pe0 + 7 && GR ? (x) => GR.voiceName(x, gdata()) : undefined;   // (its voice by its name)
     if (d.kind === 1 && is27u(st.info)) {                  // (what the unit says: its panel's 0.0 .. 10, or its common pages' ms, Hz, %; js/say27.js)
-      const nm = panelName(eName, id, scc), el = tip(kn({ ...q, text: text || sayer(eName, id, q, d.p, st.info.pe0) || undefined, label: nm || full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));
+      const nm = panelName(eName, id, scc), el = tip(kn({ ...q, text: text || sayer(eName, id, q, d.p, st.info.pe0, is28u()) || undefined, label: nm || full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));
       if (!text) el.classList.remove("vc-txt"); if (nm && el.dataset.help) el.dataset.hname = nm; return el;
     }
-    return tip(kn({ ...q, text, label: full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));   // (0.19: knobs, the pictures follow them)
+    return tip(kn({ ...q, text: text || (is28u() && (q.fmt === 1 || q.fmt === 2) && !q.names.length ? (x) => unitText(q, x, true) : undefined), label: full, short: q.label, orig: sed.snap && sed.snap.p ? sed.snap.p[id] : undefined }, v, (x) => { d.p[id] = x; live(id, x); redrawViz(sed); }));   // (0.19: knobs, the pictures follow them)
   };
   // (0.21.4, Jim: "where do I set how high or low it plays") TRANSPOSE / OCTAVE at the top of every engine's sound:
   // the sound's TRANS (28, semitones), with octave and semitone steps
@@ -2221,6 +2224,7 @@ function soundEditor(s) {
   if (jp) {
     const own = (r) => r.flatMap(([, ...c]) => c.map((x) => ({ jp: x })));
     for (const [scc, k] of [["sc-osc", "osc"], ["sc-flt", "flt"]]) { const g = groups.find((x) => x[2] === scc); g[1] = own(JP.ROWS[k]); g.rows = JP.ROWS[k].map((r) => r[0]); }
+    if (is28u() && !panelOn) { const g = groups.find((x) => x[3] === "gVoice"); if (g) g[1] = g[1].flatMap((id) => (id === 38 ? [38, { jp: ["rel", "RELEASE"] }] : [id])); }   // (beside GLIDE, as on the unit)
     const m = groups.findIndex((g) => g[3] === "gMore");
     if (m >= 0) { if (st.info.board === 1) groups[m] = ["WHEEL-MOD", JP.ROWS.wheel.map((x) => ({ jp: x })), "sc-more", "gWheel"]; else groups.splice(m, 1); const o = groups.findIndex((g) => g[3] === "gOwn"); if (o >= 0) groups.splice(o, 1); }   // (the FM-1 has no wheel: nor its panel)
   }
@@ -2626,6 +2630,18 @@ async function linksOf(d) {
   return soundLinks({ p: pv }, descs, pe0);
 }
 // list: [{name, kind, engine, np, p, pat?, seq?}] -> a .lnpsound file (asks whether to take the samples / patches along)
+// (after 2.7) a J-PRO sound with the original's laws goes in a file as 2.7 plays it, its own values beside (js/ye.js plain); and comes in as this unit has it
+function proOut(x) {
+  const c = x.engine === "J-PRO" && x.x ? YV.plain([...x.p, ...x.x]) : null; if (!c) return;
+  x.p = c.p.slice(0, 72); x.x = c.p.slice(72); x.p28 = c.p28; if (x.ye) { const m = YV.plain(x.ye.made); if (m) x.ye = { ...x.ye, made: m.p }; }
+}
+function proIn(r) {
+  if (is28u()) for (const d of r.sounds) if (d.kind === 1 && d.engineName === "J-PRO" && d.p.length === 96) {
+    const y = d.ye ? YV.soundOf({ engine: "J-PRO", p: d.p.slice(0, 72), x: d.p.slice(72), ye: d.ye }) : null, c = YV.at28({ engine: "J-PRO", p: d.p.slice(0, 72), x: d.p.slice(72), p28: d.p28, ye: y && y.ye });
+    JP.newKind(c.p); d.p = c.p; if (d.ye) { if (c.ye) { JP.newKind(c.ye.made); d.ye = c.ye; } else delete d.ye; }
+  }
+  return r;
+}
 // the .lnpsound file of these sounds, with what they use when the person says so -> {f, out}
 async function buildSounds(list) {
     const out = [];
@@ -2643,7 +2659,7 @@ async function buildSounds(list) {
       if (x.attach.length) x.needs = x.needs.filter((n) => !x.attach.some((a) => a.from === n || (a.type === "fm6" && n === "FM6 bank")));
       out.push(x);
     }
-    const file = (f) => { f.sounds.forEach((x, i) => { const y = out[i].kind === 1 && PASS.get(PASS.lnpKey(x.engine, [...x.p, ...(x.x || [])])); if (y) x.ye = y; }); return f; };   // (what it was on the Yei Edition goes with it)
+    const file = (f) => { f.sounds.forEach((x, i) => { const y = out[i].kind === 1 && PASS.get(PASS.lnpKey(x.engine, [...x.p, ...(x.x || [])])); if (y) x.ye = y; if (out[i].kind === 1) proOut(x); }); return f; };   // (what it was on the Yei Edition goes with it)
     const vers = dev ? await unitVers(dev) : {};
     return { f: stamp(file(soundFile(out, st.info || { engines: [], pcount: list[0].np, pe0: list[0].np - 8 })), vers), out };
 }
@@ -2694,7 +2710,7 @@ function ownVoices(r) {
 }
 // (2.7) a file's CHIP and OPS4 sounds, on a unit that no longer has them: as ANALOG's and J-DX7's (conv27.js), their voice to a place of the bank by
 // itself (auto). The file stays as it is: a 2.6 takes the same one whole
-const cvWas = (e) => (st.info && userNow(st.info, e) ? RETIRED[e] : null);
+const cvWas = (e) => (st.info && RETIRED[e] !== "WAVE" && userNow(st.info, e) ? RETIRED[e] : null);
 const cvMemo = new Map(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function convOf(r) {
   const was = cvWas(r.engine); if (!was) return null;
@@ -2721,7 +2737,7 @@ const nameList = (l, n = 6) => l.slice(0, n).map((d) => d.name).join(", ") + (l.
 const convSaid = (l) => { const c = l.filter((d) => d.was), far = c.filter((d) => d.far); return c.length ? T("cvIn", { n: c.length }) + (far.length ? " " + T("cvFar", { list: nameList(far) }) : "") : ""; };
 function readSounds(f) {                               // -> {sounds, warnings} or null (said)
   if (!st.info) { sayK("soundNeedsDevice", null, "warn"); return null; }
-  try { return was26(ownVoices(readSoundFile(f, st.info))); }
+  try { return proIn(was26(ownVoices(readSoundFile(f, st.info)))); }
   catch (e) { sayK(e.message === "soundNewer" ? "soundNewer" : "badSound", null, "err"); return null; }
 }
 function importNotes(r, extra = []) {                  // the warnings, in the person's language
@@ -2964,7 +2980,7 @@ async function importToUsers(f) {
   let synth = synth0; try { synth = await convFit(synth0, extra); } catch (e) { sayErr(e); return; }
   const slots = freeUsers(synth.length);
   if (slots.length < synth.length) extra.push(T("importFull", { n: synth.length - slots.length }));
-  if (synth.some((d) => d.ye)) { const YP = await import("./yepage.js" + new URL(import.meta.url).search); synth.forEach((d) => { const t = YP.cameFromYe(T, d); if (t) extra.push(`${d.name}: ${t}`); }); }
+  if (synth.some((d) => d.ye)) { const YP = await import("./yepage.js" + new URL(import.meta.url).search); synth.forEach((d) => { const t = YP.cameFromYe(T, d, is28u()); if (t) extra.push(`${d.name}: ${t}`); }); }
   if (!slots.length) { say(importNotes(r, extra).join(" "), "warn"); return; }
   const take = synth.slice(0, slots.length), conv = convSaid(take);
   if (!confirm(T("toUserQ", { n: slots.length, list: slots.map((i) => i + 1).join(", ") }) + (conv ? "\n\n" + conv : ""))) return;
@@ -3517,7 +3533,7 @@ const cmGetFor = (x) => async () => {
   return { engine: d.engine, name: d.name, p: d.p, voice: d.voice, warn: d.was ? T(d.far ? "cvHearFar" : "cvHear", { e: d.was, as: d.engineName }) : needs.length || att.length ? T("cmHearNeeds", { list: needs.join(", ") || "?" }) : "" };
 };
 // a Community sound's engine, and the one it will have here when this firmware retired it
-const cmEng = (x) => { const was = st.info ? cvWas(engineIndex(st.info, x.engine)) : null; return was ? [`${x.engine} → ${was === "OPS4" ? "J-DX7" : "ANALOG"}`, farName(was, x.name) ? cvBadge() : null] : [x.engine]; };
+const cmEng = (x) => { const was = st.info ? cvWas(engineIndex(st.info, x.engine)) : null; return was ? [`${x.engine} → ${was === "OPS4" ? "J-DX7" : "ANALOG"}`, farName(was, x.name) ? cvBadge() : null] : [x.engine === "WAVE" && userNow(st.info, 21) ? T("uGoneAs", { e: "WAVE", as: "J-CZ1 INIT" }) : x.engine]; };
 const cvBadge = () => h("span", { class: "orig cvfar", title: T("cvFarT") }, T("cvFarB"));
 const sbGet = (x) => async () => {
   if (x.user == null) return { engine: x.e, preset: x.p, name: x.name, p: null };
