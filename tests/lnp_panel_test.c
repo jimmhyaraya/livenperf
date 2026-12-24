@@ -263,9 +263,11 @@ int main(void)
     /* 9: a turn draws its knob and the large line, not the screen (the first lights the knob: all of it) */
     engine(ENGI_DCO);
     encs[panel.enc[EN_K1]] += 1; frames(3);
-    { uint32_t px = host_blit_px;
+    { uint32_t px = host_blit_px, p2;                    /* (2.8: the smaller of two turns: the header's own 240 x 20, */
+      encs[panel.enc[EN_K1]] += 1; frames(2);            /* drawn when one of its marks changes, fell in the first one's */
+      px = host_blit_px - px, p2 = host_blit_px;         /* frames with the long names and no WAVE, the SMK-37's now) */
       encs[panel.enc[EN_K1]] += 1; frames(2);
-      px = host_blit_px - px;
+      p2 = host_blit_px - p2, px = p2 < px ? p2 : px;
       CHECK(px >= 240u * 28u + 60u * 62u && px < 240u * 180u / 3u, "a turn's pixels: one knob and the large line (%u)", (unsigned)px); }
     /* 10 (QA S27-02): drawn in pieces, the screen is what all of it drawn again gives: a knob whose words hang on
      * another's value (PHYS's STRC is ROOT with MODEL at SYMP, NOISE's DENS by its MODE) is drawn again with it.
