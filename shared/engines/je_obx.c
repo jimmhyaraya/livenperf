@@ -315,7 +315,12 @@ static void obx_block(track_t *t)
         ps->on = 1;
     }
     ps->feg += clamp((p[OBX_FENV] << 8) - ps->feg, -OBX_FGL, OBX_FGL);
-    ps->cutg += clamp((p[OBX_CUT] << 8) - ps->cutg, -OBX_CGL, OBX_CGL);
+    {                                                /* (JJ: a knob's click was a step: as je_common.h's je_cut_glide, a ramp of
+                                                      * ~37 ms a click, a 32nd of what is left a block on a jump) */
+        int32_t d = (p[OBX_CUT] << 8) - ps->cutg, r = (d < 0 ? -d : d) >> 5;
+        r = r < 5 ? 5 : r;
+        ps->cutg += clamp(d, -r, r);
+    }
     ps->resg += clamp((p[OBX_RES] << 8) - ps->resg, -OBX_RGL, OBX_RGL);
     res = clamp(ps->resg, 0, 127 << 8);
     ps->k[0] = obx_k2(res, OBX_LAW(p)) << 2;

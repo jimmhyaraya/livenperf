@@ -1,0 +1,57 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Shared panels: J-PRO's. The form: je_106_panel.h; the words: je_panel_names.h. The order: UX's (24-Dec,
+ * j-pro-interruptores), the original's panel from the left.
+ * JE_SW(lab, name, GROUP, n, "word", ..) JE_DIAL(section, name): a group of the original's switches in a knob's place
+ * (je_pro_sw.h: GROUP, its n switches, bit 0 the first word; one switch: ON / OFF, no word).
+ * PRO_CUTALL: the cutoff as one knob over PRO_CUT and what PRO_CUTX adds; PRO_FRQAK: A's FREQUENCY, PRO_FRQA without
+ * the bit of B's KEYBOARD; PRO_PWAK, PRO_PWBK: the two widths as the original's 0 .. 10, the square at 5 (PRO_PWB's 0
+ * is the square too). The firmware's own.
+ * A firmware may define JE_NO_WHEEL (a keyboard with no wheel: WHEEL-MOD's three places are left empty) and
+ * PRO_NO_REL (no RELEASE switch yet: its place empty). */
+JE_PANEL("J-PRO", "PRO")
+JE_PAGE("MOD")
+JE_KNOB("ENV", "POLYMOD FILT ENV", PRO_PMOD, 0) JE_DIAL(POLYMOD, FLT_ENV)
+JE_KNOB("OSB", "POLYMOD OSC B", PRO_PMB, 0) JE_DIAL(POLYMOD, OSC_B)
+JE_SW("DES", "POLYMOD DEST", PRO_SW_PMDST, 3, "FRQ A", "PW A", "FILT") JE_DIAL(POLYMOD, DEST)
+JE_KNOB("RAT", "LFO RATE", P_LRATE, 0) JE_DIAL(LFO, RATE)
+JE_SW("SHA", "LFO SHAPE", PRO_SW_LFO, 3, "SAW", "TRI", "SQR") JE_DIAL(LFO, SHAPE)
+#ifndef JE_NO_WHEEL
+JE_KNOB("MIX", "SOURCE MIX", PRO_WMIX, 0) JE_DIAL(WHEEL_MOD, MIX)
+JE_SW("FRQ", "WHEEL FREQ", PRO_SW_WMFREQ, 2, "FRQ A", "FRQ B") JE_DIAL(WHEEL_MOD, FREQ)
+JE_SW("PWF", "WHEEL DEST", PRO_SW_WMREST, 3, "PW A", "PW B", "FILT") JE_DIAL(WHEEL_MOD, PW_FLT)
+#else
+JE_KNOB_NONE
+JE_KNOB_NONE
+JE_KNOB_NONE
+#endif
+JE_PAGE("OSC")
+JE_KNOB("FRQ", "FREQ A", PRO_FRQAK, 0) JE_DIAL(OSC_A, FREQ)
+JE_SW("WAV", "WAVE A", PRO_SW_WAVA, 2, "SAW", "PLS") JE_DIAL(OSC_A, WAVE)
+JE_KNOB("WID", "WIDTH A", PRO_PWAK, 0) JE_DIAL(OSC_A, WIDTH)
+JE_SW("SYN", "SYNC", PRO_SW_SYNC, 1, "") JE_DIAL(OSC_A, SYNC)
+JE_KNOB("FRQ", "FREQ B", PRO_TUNB, 0) JE_DIAL(OSC_B, FREQ)
+JE_KNOB("FIN", "FINE B", PRO_FINEB, 0) JE_DIAL(OSC_B, FINE)
+JE_SW("WAV", "WAVE B", PRO_SW_WAVB, 3, "SAW", "TRI", "PLS") JE_DIAL(OSC_B, WAVE)
+JE_KNOB("WID", "WIDTH B", PRO_PWBK, 0) JE_DIAL(OSC_B, WIDTH)
+JE_PAGE("MIX FILTER")
+JE_SW("MOD", "OSC B MODE", PRO_SW_BMODE, 2, "LO FRQ", "KBD") JE_DIAL(OSC_B, MODE)
+JE_KNOB("MXA", "MIXER OSC A", PRO_MIXA, 0) JE_DIAL(MIXER, OSC_A)
+JE_KNOB("MXB", "MIXER OSC B", PRO_MIXB, 0) JE_DIAL(MIXER, OSC_B)
+JE_KNOB("NOI", "NOISE", PRO_NOISE, 0) JE_DIAL(MIXER, NOISE)
+JE_KNOB("CUT", "CUTOFF", PRO_CUTALL, 0) JE_DIAL(FILTER, CUTOFF)
+JE_KNOB("RES", "RESONANCE", PRO_RES, 0) JE_DIAL(FILTER, RESO)
+JE_KNOB("ENV", "ENV AMOUNT", P_ED_FLT, 0) JE_DIAL(FILTER, ENV_AMT)
+JE_SW("KBD", "FILTER KEYBOARD", PRO_SW_FKBD, 1, "") JE_DIAL(FILTER, KEYB)
+JE_PAGE("ENV")
+JE_KNOB("ATT", "FILTER ENV ATTACK", PRO_FATKD, 0) JE_DIAL(FILTER_ENV, ATTACK)
+JE_KNOB("DEC", "FILTER ENV DECAY", PRO_FDEC, 0) JE_DIAL(FILTER_ENV, DECAY)
+JE_KNOB("SUS", "FILTER ENV SUST", PRO_FSUS, 0) JE_DIAL(FILTER_ENV, SUST)
+JE_KNOB("REL", "FILTER ENV RELEASE", PRO_FREL, 0) JE_DIAL(FILTER_ENV, RELEASE)
+JE_KNOB("GLI", "GLIDE", P_GLIDE, 0) JE_DIAL(GLIDE, RATE)
+#ifndef PRO_NO_REL
+JE_SW("REL", "RELEASE", PRO_SW_REL, 1, "") JE_DIAL(ENV, RELEASE)
+#else
+JE_KNOB_NONE
+#endif
+JE_KNOB_NONE
+JE_KNOB_NONE

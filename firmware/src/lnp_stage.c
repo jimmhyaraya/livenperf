@@ -320,41 +320,191 @@ UI_SMALL static void lnp_stage_play_tri(int32_t x, int32_t y, uint16_t c)   /* "
     for (k = 0; k < 6; k++)
         cv_rect(x + k, y + k, 1, 11 - 2 * k, c);
 }
+/* (LIVEnPERF 2.7, Jim 2026-12-23, ux/show-volumen) SHOW's volumes by knob: PRESETS (K3) the chosen preset's, its layer the
+ * same steps with it; ALGORITHM (K4) the drums' (muted: still muted). Not kept: the levels as Show found the bank
+ * (lnp_vol_sv, lnp_song.c) are given back when Show ends, another bank loads as saved; in the bank each preset keeps
+ * what was turned (its player's level, MIX's kept row: lnp_snd_on). The value turned (a fader's too) shows big over rows
+ * 120..174 for LNP_VOL_MS, its saved one a white mark; then small, while it is not the saved one */
+#define LNP_VOL_MS 1500u
+#ifndef LNP_VOL_SMALL
+#if defined(BOARD_SMK37) && BOARD_SMK37
+#define LNP_VOL_SMALL 1
+#else
+#define LNP_VOL_SMALL 0                                  /* (the FM-1's room, 2.7: no "VOL 62" at rest; UX's order) */
+#endif
+#endif
+static uint32_t lnp_mix_val(uint32_t n, int32_t *pan);   /* (lnp_play.c) */
+static uint8_t lnp_vol_who;                              /* shown big: 1 the preset's, 2 the drums' */
+static uint32_t lnp_vol_t;                               /* ... until (odd; 0: not shown) */
+UI_SMALL static uint32_t lnp_vol_on(void)
+{
+    if (lnp_vol_t && (int32_t)(fm1_ms - lnp_vol_t) >= 0)
+        lnp_vol_t = 0;
+    return lnp_show && lnp_vol_t ? lnp_vol_who : 0u;
+}
+UI_SMALL static int32_t lnp_vol_get(uint32_t dr, int32_t *sv)   /* the level now, 0..127, and as saved; -1: no preset */
+{
+    uint32_t n = dr ? LNP_SNDS : lnp_place;
+    int32_t pan;
+    if (n > LNP_SNDS || lnp_cur == LNP_NONE || lnp_vol_k != lnp_cur + 1u)
+        return -1;
+    *sv = lnp_vol_sv[n];
+    return (int32_t)lnp_mix_val(n, &pan);
+}
+UI_SMALL static void lnp_vol_sync(void)                  /* every pass in Show: a bank just loaded, Show just entered */
+{
+    uint32_t n;
+    int32_t pan;
+    if (lnp_cur == LNP_NONE || lnp_vol_k == lnp_cur + 1u)
+        return;
+    for (n = 0; n <= LNP_SNDS; n++)
+        lnp_vol_sv[n] = (int8_t)lnp_mix_val(n, &pan);
+    lnp_vol_k = (uint8_t)(lnp_cur + 1u);
+    lnp_vol_t = 0;
+}
+UI_SMALL static void lnp_vol_put(uint32_t n, int32_t v)  /* place n's level where it is: its player, MIX's kept row */
+{
+    uint32_t t;
+    if (n >= LNP_SNDS) {
+        song.g[G_DRLVL] = TDRUM->p[P_LEVEL] = (int16_t)v;
+        lnp_drlink();
+        return;
+    }
+    for (t = 0; t < NPART; t++)
+        if (lnp_tsnd[t] == n)
+            trk[t].p[P_LEVEL] = (int16_t)v;
+    if (lnp_mix_k == lnp_cur + 1u && ((lnp_mix_has >> n) & 1u))
+        lnp_mix_lv[n] = (int8_t)v;
+}
+UI_SMALL static void lnp_vol_back(void)                  /* Show ends: every level as it found them */
+{
+    uint32_t n;
+    if (lnp_cur != LNP_NONE && lnp_vol_k == lnp_cur + 1u)
+        for (n = 0; n <= LNP_SNDS; n++)
+            lnp_vol_put(n, lnp_vol_sv[n]);
+    lnp_vol_k = 0, lnp_vol_t = 0;
+}
+UI_SMALL static void lnp_vol_view(uint32_t dr)
+{
+    lnp_vol_who = (uint8_t)(dr ? 2u : 1u);
+    lnp_vol_t = (fm1_ms + LNP_VOL_MS) | 1u;
+}
+#if LNP_FADERS
+static void lnp_fader_free(uint32_t dr);                /* (lnp_pads.c) */
+#endif
+UI_SMALL static int lnp_vol_knob(uint32_t dr, int32_t d) /* 0: no preset to turn */
+{
+    char b[24];
+    int32_t sv, v = lnp_vol_get(dr, &sv), nv, lv = -1;
+    uint32_t l = dr ? LNP_NONE : lnp_place_layer(lnp_place);
+    if (v < 0)
+        return 0;
+    if (l != LNP_NONE) {                                 /* (UX: one of the two at an end, both stop: their balance kept) */
+        lv = (int32_t)lnp_mix_val(l, &sv);
+        d = clamp(d, -(v < lv ? v : lv), 127 - (v > lv ? v : lv));
+    }
+    nv = clamp(v + d, 0, 127);
+    lnp_vol_put(dr ? LNP_SNDS : lnp_place, nv);
+    if (l != LNP_NONE)
+        lnp_vol_put(l, clamp(lv + nv - v, 0, 127));
+#if LNP_FADERS
+    lnp_fader_free(dr);
+#endif
+    lnp_vol_view(dr);
+    if (lnp_show_list) {                                 /* (HOME's list: no STAGE under it, said) */
+        str_cpy(b, dr ? "DRUMS VOL " : "PRESET VOL ", sizeof b);
+        fmt_int(b + str_len(b), nv * 100 / 127);
+        ui_message(b);
+    }
+    lnp_gen++;
+    return 1;
+}
+UI_SMALL static void lnp_vol_big(uint32_t dr)            /* rows 120..174: the name, the value 0..100, its bar */
+{
+    char b[8];
+    int32_t sv, v = lnp_vol_get(dr, &sv);
+    uint16_t c = dr ? RGB(255, 60, 60) : C_AMB;
+    if (v < 0)
+        return;
+    cv_rect(0, 120, 240, 55, C_BLACK);
+    fmt_int(b, v * 100 / 127);
+    lnp_textk(4, 121, dr ? "DRUMS VOL" : "PRESET VOL", c, 2, 3);
+    lnp_textk(236 - text_w(&FONT_S, b) * 3, 121, b, C_WHITE, 3, 3);
+    cv_rect(4, 162, 232, 10, RGB(48, 32, 8));
+    cv_rect(4, 162, 232 * v / 127, 10, c);
+    cv_rect(4 + 232 * sv / 127, 159, 2, 15, C_WHITE);    /* (as saved) */
+}
+#if LNP_VOL_SMALL
+UI_SMALL static int lnp_vol_small(uint32_t dr, char *b)  /* "VOL 62" while it is not the saved one */
+{
+    int32_t sv, v = lnp_vol_get(dr, &sv);
+    if (!lnp_show || v < 0 || v == sv)
+        return 0;
+    str_cpy(b, "VOL ", 5);
+    fmt_int(b + 4, v * 100 / 127);
+    return 1;
+}
+#endif
 /* the engine's line (107): the engine (a layer: "+ LAYER" and its name instead), Show's counter, OCT, dim, left; the next preset (or
  * the part waiting for the bar, END) right, when it fits. st: the states alone (OCT, what waits), the list's last row
  * (y: the capitals') */
 UI_SMALL static void lnp_stage_engl(uint32_t sel, uint32_t n, const char *eng, uint32_t lay, int32_t y, int st)
 {
-    char b[24], e2[10];
-    int32_t x = 6, w;
-    uint16_t rc = C_DIM;
+    char b[24], e2[10], cb[8], vb[8], ob[8];
+    int32_t x = 6, w, fit, vx = 0;
+    uint16_t rc = C_DIM, lc = C_DIM;
     y -= 2;
-    if (st || lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (something waits for the bar: the engine left out,
-                                                          * the room for what waits) */
-        x = 6 - 16;
-    } else if (lay != LNP_NONE && lay < LNP_SNDS) {             /* (2.0: the layer, in its purple) */
-        lnp_lbl_n = 12;
-        str_cpy(b, "+ LAYER ", sizeof b);
-        w = (int32_t)lnp_place_info(lay, b + 8, e2);
-        lnp_lbl_n = 8;
-        if (w)
-            x = cv_text(x, y, &FONT_S, b, RGB(190, 120, 255));
+    /* (QA S27-01) the line's left side, in forms each shorter until it fits the screen: as it was; the volume its number
+     * alone; a layer "+ NAME" without the word; OCT its number alone. Measured, then drawn */
+    for (fit = 0;; fit++) {
+        b[0] = cb[0] = vb[0] = ob[0] = 0;
+        if (st || lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (something waits for the bar: the engine left
+                                                          * out, the room for what waits) */
+            x = 6 - 16;
+        } else {
+            x = 6;
+            if (lay != LNP_NONE && lay < LNP_SNDS) {            /* (2.0: the layer, in its purple) */
+                lnp_lbl_n = 12;
+                str_cpy(b, fit >= 2 ? "+ " : "+ LAYER ", sizeof b);
+                w = (int32_t)lnp_place_info(lay, b + str_len(b), e2);
+                lnp_lbl_n = 8;
+                lc = RGB(190, 120, 255);
+                if (!w)
+                    b[0] = 0;
+            }
+            if (!b[0])
+                str_cpy(b, eng, 10), lc = C_DIM;
+            x += (int32_t)text_w(&FONT_S, b);
+        }
+        if (lnp_show && !st) {                                  /* (13: "WHEEL  3/12", the counter left the header) */
+            fmt_int(cb, (int32_t)sel + 1);
+            str_cpy(cb + str_len(cb), "/", 2);
+            fmt_int(cb + str_len(cb), (int32_t)n);
+            x += 16 + (int32_t)text_w(&FONT_S, cb);
+        }
+#if LNP_VOL_SMALL
+        if (!st && lnp_vol_small(0, vb)) {               /* (2.7: Show's preset volume turned, amber, from x 82) */
+            if (fit >= 1)
+                str_cpy(vb, vb + 4, 4);
+            vx = x + 8 > 82 ? x + 8 : 82;
+            x = vx + (int32_t)text_w(&FONT_S, vb);
+        }
+#endif
+        if (song.octave) {                               /* (the keys' octave, when moved: was on the beat's line) */
+            str_cpy(ob, fit >= 3 ? song.octave > 0 ? "+" : "-" : song.octave > 0 ? "OCT +" : "OCT -", sizeof ob);
+            fmt_int(ob + str_len(ob), song.octave > 0 ? song.octave : -song.octave);
+            x += (fit >= 3 ? 8 : 16) + (int32_t)text_w(&FONT_S, ob);
+        }
+        if (x <= 236 || fit >= 3)
+            break;
     }
-    if (x == 6) {
-        str_cpy(b, eng, 10);
-        x = cv_text(x, y, &FONT_S, b, C_DIM);
-    }
-    if (lnp_show && !st) {                                      /* (13: "WHEEL  3/12", the counter left the header) */
-        fmt_int(b, (int32_t)sel + 1);
-        str_cpy(b + str_len(b), "/", 2);
-        fmt_int(b + str_len(b), (int32_t)n);
-        x = cv_text(x + 16, y, &FONT_S, b, C_DIM);
-    }
-    if (song.octave) {                                   /* (the keys' octave, when moved: was on the beat's line) */
-        str_cpy(b, song.octave > 0 ? "OCT +" : "OCT -", sizeof b);
-        fmt_int(b + 5, song.octave > 0 ? song.octave : -song.octave);
-        x = cv_text(x + 16, y, &FONT_S, b, C_AMB);
-    }
+    x = b[0] ? cv_text(6, y, &FONT_S, b, lc) : 6 - 16;
+    if (cb[0])
+        x = cv_text(x + 16, y, &FONT_S, cb, C_DIM);
+    if (vb[0])
+        x = cv_text(vx, y, &FONT_S, vb, C_AMB);
+    if (ob[0])
+        x = cv_text(x + (fit >= 3 ? 8 : 16), y, &FONT_S, ob, C_AMB);
     b[0] = 0;
     if (lnp_qscn != LNP_NONE || lnp_end_s != LNP_S_NONE) {   /* (v0.3) what waits for the bar, blinking */
         int e = lnp_end_s != LNP_S_NONE;
@@ -510,6 +660,14 @@ UI_SMALL static void lnp_stage_drums(int32_t y)          /* DRUMS (red, muted), 
     str_cpy(k + str_len(k), lnp_kit_nm(drum_kit()), sizeof k - str_len(k));
     lnp_fitn(k, 12);
     cv_text(x, y + 2, &FONT_S, k, m ? C_DIM : C_AMB);
+#if LNP_VOL_SMALL
+    if (lnp_vol_small(1, k)) {                           /* (2.7: Show's drums volume turned, red, right; over the mark) */
+        x = 232 - text_w(&FONT_S, k);
+        cv_rect(x, y, 240 - x, 19, C_BLACK);
+        cv_text(x + 4, y + 2, &FONT_S, k, RGB(255, 60, 60));
+        return;
+    }
+#endif
     if (song.playing && !m && (lnp_scn[lnp_scene % LNP_SCN].drum & 1u))
         lnp_stage_play_tri(226, y + 4, RGB(60, 220, 120));
 }
@@ -671,10 +829,12 @@ UI_SMALL static void lnp_stage_half(uint32_t h, int32_t at, const char *tip, cha
     }
     if (lnp_cur != LNP_NONE && LNP_VIS(m->line, m->line + 20))
         lnp_stage_banks(at, m->line);
+    if ((i = lnp_vol_on()) != 0u && LNP_VIS(120, 175))   /* (2.7: Show's volume turned, over the knobs and the banks) */
+        lnp_vol_big(i - 1u);
     if (ring)                                            /* HOME held: the 3 s to the other mode, a bar, the beat's place */
         cv_rect(0, m->dots + (m->doth - 3) / 2, 240, 3, C_DIM),
         cv_rect(0, m->dots + (m->doth - 3) / 2, (int32_t)(ring * 240u / 1000u), 3, lnp_show ? C_AMB : RGB(255, 60, 60));
-    else
+    else if (!i)
         lnp_stage_dots();
     lnp_stage_drums(m->drum);
 #if BOARD_SMK37
@@ -750,6 +910,11 @@ UI_SMALL static void lnp_stage_strip(uint32_t h, int32_t at, const char *tip, ch
     cv_oy = 0;
     cv_blit(0, (uint32_t)y);
 }
+UI_SMALL static uint32_t lnp_vol_sig(void)
+{
+    int32_t sv;
+    return (uint32_t)(lnp_vol_get(0, &sv) + 1) << 10 | (uint32_t)(lnp_vol_get(1, &sv) + 1) << 2 | lnp_vol_on();
+}
 UI_SMALL static void lnp_stage_draw(void)
 {
     const char *tip = lnp_tip();                         /* (1.0) */
@@ -782,7 +947,8 @@ UI_SMALL static void lnp_stage_draw(void)
                    (uint32_t)lnp_place * 0x2F1D3u ^ (uint32_t)lnp_drums_muted() * 0x6A09Eu ^ lnp_nsounds() * 0x3C6Fu ^
                    (uint32_t)(lnp_trk_rings(0) | lnp_trk_rings(1) << 1 | lnp_trk_rings(2) << 2) * 0x1A2B3u ^
                    (uint32_t)song.g[G_BPM] * 0x9F3Bu ^   /* (2.0: the sounds, the drums, the tempo in the right column) */
-                   (uint32_t)lnp_snd_listing() * 0x5A5A3u;   /* (2.0.1: the sounds' list or the chosen one big) */
+                   (uint32_t)lnp_snd_listing() * 0x5A5A3u ^   /* (2.0.1: the sounds' list or the chosen one big) */
+                   lnp_vol_sig() * 0x2545Fu;             /* (2.7: Show's volumes) */
     uint32_t bt = lnp_beat_now(&x);                      /* (1.2: the beat) */
     int32_t at = lnp_at(lnp_cur, lnp_spos);
     uint32_t sb = (uint32_t)batt_shown(), sh = fm1_ms / 4000u % 6u;   /* (the battery, the hint's turn, the tip moving:) */
@@ -799,7 +965,7 @@ UI_SMALL static void lnp_stage_draw(void)
         if (mo != lnp_stage_mo && tip && !lnp_ask && !ui.msg_t && !(lnp_show && lnp_show_list))
             lnp_stage_strip(1, at, tip, tb, mo, ring, LNP_SY_FOOT, 20);   /* (2.2: the tip in the footer) */
         lnp_stage_sb = (uint8_t)sb, lnp_stage_sh = (uint8_t)sh, lnp_stage_mo = (int16_t)mo;
-        if (bt != lnp_stage_bt && !ring && !lnp_ask && !(lnp_show && lnp_show_list)) {   /* (Auditor M1: not over the
+        if (bt != lnp_stage_bt && !ring && !lnp_ask && !(lnp_show && lnp_show_list) && !lnp_vol_on()) {   /* (Auditor M1: not over the
                                                           * Show list's rows; 2.2: their own gap, under no tip) */
             cv_begin(240, LNP_SYM->doth, C_BLACK);
             cv_oy = -LNP_SY_DOTS;
@@ -842,7 +1008,8 @@ UI_SMALL static int lnp_stage_tap(uint32_t layer)    /* (Jim, 2026-12-04: in reh
  *   EDIT / GLO     the previous / next song of the set (playing: it waits for STOP; the same button again: at once)
  *   REC            tap tempo (from the second tap)
  *   PLAY, OCT- / OCT+, MASTER, the keys   as always
- *   ALGORITHM, PRESETS   the track, the song's sounds on it (not saved; Show left: the song as saved)
+ *   SELECT         the bank's presets (not saved; Show left: the bank as saved)
+ *   PRESETS, ALGORITHM   (2.7) the preset's and the drums' volume (lnp_vol_knob; Show left: as saved)
  *   FX / SEL held  PUNCH (KNOB 4's effect) / DROP, as their pedals; ARP tapped: LATCH on / off (let go leaving Show)
  *   HOME           tapped: the setlist (to look at), again: the stage; held 3 s: back to rehearsal (REH)
  *   the rest       "SHOW LOCK" (ENV / LFO and SEQ: the scenes, phase 3)
@@ -894,6 +1061,7 @@ UI_SMALL static void lnp_show_enter(void)
     if (on_drum_page())
         go_home();                                       /* (1.4.3, QA QF-06) not the drum page under STAGE: KNOB 1 FILTER */
     lnp_show = 1;
+    lnp_vol_k = 0;                                       /* (2.7: the levels as Show finds them, lnp_vol_sync) */
     lnp_dirty_c = 0;                                     /* (2.0.1, QA OBS-1: no red mark in Show, not 300 ms of it) */
     lnp_ly_off = 0xFEu;                                  /* (no layer under the stage controls: seq.c) */
     ly_lock = LY_PLAY;
@@ -932,6 +1100,7 @@ UI_SMALL static void lnp_show_exit(void)
 #if LNP_PADS
     lnp_eg_back();                                       /* (2.0.1: ENGINE's pads' too) */
 #endif
+    lnp_vol_back();                                      /* (2.7: the volumes Show's knobs turned) */
     if (lnp_cur != LNP_NONE) {                           /* what Show did does not stay (Jim, UX Expert 2026-12-05): the
                                                          * song's tempo and swing as saved, the STAGE knobs clean, the
                                                          * part as designed (only the tracks changed reload) */
@@ -1232,20 +1401,22 @@ UI_SMALL static void lnp_stage_knob(uint32_t k, int32_t st)
     ui.force = 1;
 }
 
-/* ui_input in Show: the buttons pressed (matrix bits), HOME's tap; the STAGE's knobs, ALGORITHM the track, PRESETS its
- * sound from the song's (the others read and dropped) */
+/* ui_input in Show: the buttons pressed (matrix bits), HOME's tap; the STAGE's knobs, SELECT (the banks' wheel, K2) the
+ * bank's presets, PRESETS and ALGORITHM (K3, K4) the preset's and the drums' volume (2.7) */
 UI_SMALL static void lnp_show_input(uint32_t pressed, uint32_t home)
 {
     uint32_t id, k, locked = 0;
     lnp_show_btn_off();
+    lnp_vol_sync();
     for (k = 0; k < NE; k++) {
         int32_t st = panel_enc(k);
         if (st && k >= EN_K1 && k <= EN_K4 && !lnp_show_list)
             lnp_stage_knob(k - EN_K1, st);
-        else if (st && k == EN_ALGO) {                   /* (2.0, Jim) the tempo; not saved: Show writes nothing */
-            lnp_tempo_step(accel(EN_ALGO, st, 200));
-            lnp_gen++;
-        } else if (st && (k == EN_SELECT || k == EN_PRESET) && !lnp_show_list) {
+        else if (st && (k == EN_ALGO || k == EN_SELECT)) {   /* (2.7, Jim 2026-12-23: DRUMS VOL, PRESET VOL; the tempo
+                                                          * TAP's and the pedal's. 2.0: ALGORITHM the tempo) */
+            if (!lnp_vol_knob(k == EN_ALGO, accel(k, st, 127)))
+                locked = 1;
+        } else if (st && k == EN_PRESET && !lnp_show_list) {
             lnp_sound_knob(st);                          /* (2.0, Jim) the song's sounds; nothing saved (D3: every detent;
                                                           * 2.0.1: the list shown while searching) */
             ui.force = 1;

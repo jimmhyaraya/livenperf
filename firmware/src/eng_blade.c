@@ -149,6 +149,11 @@ static const param_desc_t BLADE_XD[BLADE_NX] = {
 static const uint8_t BLADE_XAT[12] = {P_FTYPE, P_PAN, P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL, P_LEVEL,
                                       P_LEVEL, P_LEVEL, P_LEVEL};   /* (X14..: none, 0) */
 
+/* (2.7) the panel, from the shared list (lnp_panel.h) */
+static const synpanel_t BLADE_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_c80_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_BLADE = {
     .name = "J-C80",
     .page_title = {"LAYERS", "TOUCH"},
@@ -178,4 +183,5 @@ static const engine_t ENG_BLADE = {
     .from25 = blade_from25,
     .xtitle = {"COLOR", "RING MOD", 0},
     .xat = BLADE_XAT,
+    .panel = &BLADE_PANEL,
 };

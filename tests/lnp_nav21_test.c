@@ -1365,6 +1365,7 @@ int main(int argc, char **argv)
          CHECK(lnp_cur == w && !NSV_ASKED() && !lnp_snd_edited(0), "20 again: the same side: at once (%u, %s)", lnp_cur,
                MSG_NOW()));
 
+#if LNP_CHIP                     /* (2.7: CHIP retired: with -DLNP_CHIP=1) */
     /* 24. (2.1, QA fuzz, UBSan) CHIP picks LOFI or TRIO by its sid every block: a voice TRIO started (its s[5] the
      *     cutoff's drift, below 0 possible) rendered by LOFI after a sid turned down: the arp's step read in the table
      *     (eng_lofi.c lofi_render, was ARPS[ar][-1]); as the counter's same step above 0 */
@@ -1388,6 +1389,7 @@ int main(int argc, char **argv)
          CHECK(!memcmp(o1, o2, sizeof o1) && v1.ph[0] == v2.ph[0], "21: LOFI on TRIO's voice: the arp's third step "
                "(the same sound as its counter above 0)"));
 
+#endif
     /* 25. (2.1, QA fuzz, the coordinator) a row only tried on PRESETS is not "NOT SAVED": the pedal's BANK+ and a PC
      *     there change the bank at once (the preset tried given back first, as HOME does); a preset edited before
      *     PRESETS still asks, its edit kept, and again goes: the new bank clean, the edit not given back to it */

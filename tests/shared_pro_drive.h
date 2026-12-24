@@ -44,11 +44,17 @@ static uint32_t pd_case(uint32_t c, int32_t *peak)
 #ifdef PRO_TEST_OLD
     t->p[PRO_LAW] = pd_law;
 #endif
+    for (i = 2; i < NPX; i++)                           /* (2.7) the values 2.6 had not, as a sound of 2.6 has them */
+        if (i < 8u || (i >= 12u && i < 18u))
+            t->p[P_X0 + i] = 0;
     memset(pe_last[0], 0, sizeof pe_last[0]);
     for (i = 0; i < 8u; i++)
         pe_last[0][i] = t->p[P_E0 + i];                 /* (nothing moves) */
 #endif
     t->p[P_GLIDE] = 0;
+#ifndef PD_YEI
+    lnp_pro_block(0, t->p, 0);                          /* (2.7: ENV AMOUNT's glide, voice.c's part: at the knob) */
+#endif
     v->active = v->gate = 1, v->note = 60, v->vel = 100, v->stage = 1;
     v->pitch16 = v->pitch_cur = (int32_t)(24u + pd_rnd(80)) * 16 + (int32_t)pd_rnd(16);
     dl = (int32_t)pd_rnd(600) - 300;

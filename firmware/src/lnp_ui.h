@@ -247,6 +247,12 @@ static uint8_t lnp_smk_play;                     /* the pads' mode: 0 the stage'
 #define LNP_SMK_PLAY 0u
 #endif
 static int lnp_on_columns_top(void);
+static int lnp_panel_row(const page_t *pg);                     /* (2.7) the synths' panels (lnp_ui.c) */
+static uint32_t lnp_panel_pages(const synpanel_t *pn);
+static int lnp_panel_pic(void);
+static void lnp_panel_tick(void);
+static uint32_t lnp_wave_k(const char *v);                       /* (lnp_pages.c) */
+static void lnp_panel_count(const page_t *pg, char *ti, uint32_t *k, uint32_t *n);
 static int lnp_on_columns(const page_t *pg);
 static int lnp_on_user_cols(void);
 static int lnp_on_user_graph(void);                             /* (1.0) USER > NAME (lnp_pages.c lnp_urn_*) */

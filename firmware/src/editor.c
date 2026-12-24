@@ -735,7 +735,7 @@ UI_SMALL static int ed_backup(uint32_t cmd, const uint8_t *a, uint32_t na)   /* 
 }
 #endif
 
-#if LNP_TEST && !BOARD_SMK37   /* (LIVEnPERF 1.0.1, Jim 2026-12-10: the FM-1's -test fits again: no FM6 patches' or SYN */
+#if LNP_TEST   /* (2.7: the SMK's -test too) */ /* (LIVEnPERF 1.0.1, Jim 2026-12-10: the FM-1's -test fits again: no FM6 patches' or SYN */
 #define LNP_ED_KITS 0          /* kits' commands; tools/hil uses neither, backups keep both; the release has them) */
 #else
 #define LNP_ED_KITS 1

@@ -428,8 +428,10 @@ static const lnp_eg_t LNP_EG[] = {
     EG(ACID, 1, 4, S_, 5, LNP_EC_A, LNP_EV_P4), EG(ACID, 5, 4, S_, 4, LNP_EC_O, LNP_EV_P4),
     EG(BLADE, 9, 4, S_, 1, LNP_EC_C, LNP_EV_P4), EG(BLADE, 13, 3, S_, 5, LNP_EC_A, LNP_EV_P3),
     EG(BLADE, 1, 4, S_, 4, LNP_EC_B, LNP_EV_CT), EG(BLADE, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
+#if LNP_CHIP
     EG(CHIP, 9, 1, R_, 1, LNP_EC_B, 0), EG(CHIP, 10, 6, R_, 1, LNP_EC_B, 2),   /* (4BIT, 8BIT .. SIDHP: 4B/2, SIDNT the knob's) */
     EG(CHIP, 1, 8, R_, 2, LNP_EC_B, 0),                                       /* (SID: TRIO's first 8; the others: LOFI's 5) */
+#endif
     EG(CLAV, 9, 4, R_, 1, LNP_EC_B, 0), EG(CLAV, 13, 3, R_, 2, LNP_EC_O, 0), EG(CLAV, 1, 4, S_, 4, LNP_EC_A, LNP_EV_P4),
     EG(CLAV, 5, 4, S_, 8, LNP_EC_O, LNP_EV_P4),
     EG(DCO, 9, 2, LNP_EG_W, 1, LNP_EC_B, 0), EG(DCO, 11, 1, T_, 3, LNP_EC_B, LNP_EV_SUB),
@@ -451,7 +453,9 @@ static const lnp_eg_t LNP_EG[] = {
     EG(LADDER, 1, 4, S_, 7, LNP_EC_O, LNP_EV_P4), EG(LADDER, 5, 4, S_, 8, LNP_EC_O, LNP_EV_P4),   /* (DRV orange as elsewhere, QA ENG-04) */
     EG(NOISE, 9, 4, R_, 1, LNP_EC_B, 0), EG(NOISE, 13, 3, S_, 7, LNP_EC_A, LNP_EV_P3), EG(NOISE, 1, 4, S_, 2, LNP_EC_O, LNP_EV_P4),
     EG(NOISE, 5, 4, S_, 6, LNP_EC_G, LNP_EV_P4),
+#if LNP_OPS4
     EG(OPS4, 9, 7, R_, 1, LNP_EC_B, 0), EG(OPS4, 1, 4, S_, 5, LNP_EC_O, LNP_EV_P4), EG(OPS4, 5, 4, S_, 6, LNP_EC_A, LNP_EV_P4),
+#endif
     EG(PHASE, 9, 7, R_, 1, LNP_EC_B, 0), EG(PHASE, 1, 4, S_, 3, LNP_EC_O, LNP_EV_P4), EG(PHASE, 5, 1, T_, 6, LNP_EC_B, LNP_EV_ON),
     EG(PHASE, 6, 3, S_, 8, LNP_EC_G, LNP_EV_P3),
     EG(PHYS, 9, 4, R_, 1, LNP_EC_B, 0), EG(PHYS, 13, 3, S_, 8, LNP_EC_G, LNP_EV_P3), EG(PHYS, 1, 4, S_, 4, LNP_EC_A, LNP_EV_P4),
@@ -1206,7 +1210,7 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
     default:
         if (!(vp = lnp_fd_ptr(i, &pd)))
             return;
-        if (d != LNP_FD_PARAM && cur_page()->scope == SC_TRACK && param_touch(TSEL, cur_page()->id[d - LNP_FD_K1]))
+        if (d != LNP_FD_PARAM && cur_page()->scope == SC_TRACK && param_touch(TSEL, page_id(cur_page(), d - LNP_FD_K1)))
             vp = lnp_fd_ptr(i, &pd);                     /* (2.6: its own from here) */
         lnp_fsv_keep(vp);
         *vp = (int16_t)(pd->min + (int32_t)v * (pd->max - pd->min) / 127);
@@ -1223,6 +1227,8 @@ static void lnp_fd_set(uint32_t i, uint32_t v)
     fmt_int(b + str_len(b), (int32_t)v * 100 / 127);
     str_cpy(b + str_len(b), "%", 2);
     ui_message(b);
+    if (lnp_show && d == LNP_FD_LEVEL && !lnp_show_list)   /* (2.7: Show's volume, big on STAGE; the list: said) */
+        ui.msg_t = 0, lnp_vol_view(t != 0u);
 }
 
 /* (2.0) a fader at v (0..127), slot i (0..7, bank A 0-3, B 4-7), the main loop; from the SMK's own (lnp_smk.c
@@ -1306,6 +1312,14 @@ UI_SMALL static int32_t lnp_fader_rel(uint32_t i, int32_t s)
     lnp_flast[i] = (uint8_t)v;
     lnp_fd_set(i, (uint32_t)v);
     return v;
+}
+/* (2.7) SHOW's knob moved the chosen preset's level (dr: the drums'): a fader on it catches it again, no jump back */
+UI_SMALL static void lnp_fader_free(uint32_t dr)
+{
+    uint32_t i;
+    for (i = 0; i < 8u; i++)
+        if (lnp_fd_dest(i) == LNP_FD_LEVEL && !lnp_fd_trk(i) == !dr)
+            lnp_fcaught &= (uint8_t)~(1u << i);
 }
 
 /* GLO > FADERS: the 8 slots, KNOB 1 the slot, 2 the destination, 3 the track (or the CC), 4 the parameter */

@@ -125,6 +125,12 @@ static const param_desc_t *obx_cdesc(const track_t *t, uint32_t id)
     return id == P_ED_SHP ? &NONE : 0;
 }
 
+/* (2.7) the panel, from the shared list (lnp_panel.h) */
+#define OBX_SWP P_X0
+static const synpanel_t OBX_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_obx_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_OBX = {
     .name = "J-OBX",
     .page_title = {"FILTER", "OSC"},
@@ -160,4 +166,5 @@ static const engine_t ENG_OBX = {
     .xtitle = {"MOD", "MORE", 0},
     .cdesc = obx_cdesc,
     .fltv = P_E2,
+    .panel = &OBX_PANEL,
 };

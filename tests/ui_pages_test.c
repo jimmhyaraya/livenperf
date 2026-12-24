@@ -93,6 +93,7 @@ static uint32_t lnp_sig(void) { return 0; }
 static int lnp_focus_draw(void) { return 0; }   /* (the knob's view: lnp_song_test runs the real one) */
 static int lnp_alg_cell(uint32_t c, int32_t x0, int32_t y0) { (void)c; (void)x0; (void)y0; return 0; }   /* (2.0: lnp_alg_test) */
 static void lnp_ops_draw(void) {}                       /* (2.6: J-DX7 OPS, lnp_pages.c) */
+static uint32_t lnp_wave_k(const char *v) { (void)v; return 0; }   /* (2.7: a wave's shape, lnp_pages.c; lnp_song_test the real one) */
 static void lnp_fx_tag(void) {}
 static uint32_t lnp_focus_sig(void) { return 0; }
 static void lnp_graph(uint32_t g) { (void)g; }
@@ -261,7 +262,8 @@ int main(int argc, char **argv)
                 }
             }
         for (n = 0; n < NOLD; n++)                   /* (1.1) the INITs: 1.2.3's last NINIT entries */
-            if ((BANK[n].kind == BK_INIT) != (n >= NBASE)) {
+            if ((BANK[n].kind == BK_INIT || (n >= NBASE && BANK[n].kind == BK_GONE)) != (n >= NBASE)) {   /* (2.7: a retired
+                                                      * engine's INIT keeps its place there, GONE: CHIP's is ANALOG's) */
                 printf("ui: BANK %s (engine %u): the INITs must be the last %u entries\n", BANK[n].name, BANK[n].e, NINIT);
                 fails++;
             }
@@ -1078,7 +1080,8 @@ int main(int argc, char **argv)
                 uint8_t er = t->eng_req;
                 t->eng_req = (uint8_t)eng;
                 apply_preset_to(t, pi);
-                ok &= eng < NENGINES && t->p[P_AMODE] == 1 && t->p[P_ARATE] == 2;
+                /* (2.7: CHIP retired, and 8BIT ARP was the one factory sound with an arp of its own: with LNP_CHIP) */
+                ok &= eng < NENGINES ? t->p[P_AMODE] == 1 && t->p[P_ARATE] == 2 : !LNP_CHIP;
                 t->eng_req = er;
                 t->p[P_AMODE] = 0, t->p[P_AHOLD] = 0, t->nheld = 0;
                 apply_preset_to(t, 0);
@@ -1993,10 +1996,12 @@ int main(int argc, char **argv)
             preset_go_to(&trk[2], 0);
         }
         {   /* (after 1.2.3) the sounds after 1.2.3's BANK: Program Change from LNP_PC_NEW (bank 4), the INITs left out */
-            ok &= preset_go_to(&trk[2], LNP_PC_NEW) == 0 && trk[2].eng_req == ENGI_OPS4 &&
-                  !strcmp(ENGINES[ENGI_OPS4]->presets[trk[2].preset].name, "HOUSE BASS");
-            ok &= preset_go_to(&trk[2], LNP_PC_NEW + 9u) == 0 && trk[2].eng_req == ENGI_OPS4 &&
-                  !strcmp(ENGINES[ENGI_OPS4]->presets[trk[2].preset].name, "FM MARIMBA");
+            /* (2.7: OPS4 retired: its numbers stay, each J-DX7's nearest: HOUSE BASS's ROUND BASS, FM MARIMBA's WOOD BARS) */
+            const uint32_t oe = LNP_OPS4 ? ENGI_OPS4 : ENGI_FM6;
+            ok &= preset_go_to(&trk[2], LNP_PC_NEW) == 0 && trk[2].eng_req == oe &&
+                  !strcmp(ENGINES[oe]->presets[trk[2].preset].name, LNP_OPS4 ? "HOUSE BASS" : "ROUND BASS");
+            ok &= preset_go_to(&trk[2], LNP_PC_NEW + 9u) == 0 && trk[2].eng_req == oe &&
+                  !strcmp(ENGINES[oe]->presets[trk[2].preset].name, LNP_OPS4 ? "FM MARIMBA" : "WOOD BARS");
             ok &= preset_go_to(&trk[2], LNP_PC_NEW + (uint32_t)(NBANK - NOLD)) != 0;   /* (past the end: the INIT not one) */
             preset_go_to(&trk[2], 0);
         }

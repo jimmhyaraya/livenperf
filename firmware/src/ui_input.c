@@ -545,7 +545,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     int16_t *vp;
     const page_t *pg = cur_page();
     const param_desc_t *d;
-    uint32_t id = pg->id[slot];
+    uint32_t id = page_id(pg, slot);                      /* (LIVEnPERF 2.7: a row of the panel, its knob's value) */
     int32_t v;
     if (is_drum(TSEL) && !page_for_drum(pg))
         return;                                           /* "DRUM TRACK": nothing to edit here */
@@ -620,9 +620,12 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
         return;
     if (pg->scope != SC_GLOBAL)
         id = (uint32_t)(vp - TSEL->p);                    /* (2.6: the value it turns, engine_t.fltv) */
-    v = d->names == ESYNC_NAMES || d->names == N_IBITS || d->names == N_IRATE ? names_turn(d, *vp, steps)   /* (a name a detent) */
+    /* (LIVEnPERF 2.7, QA S27-04: every list of names over a range, PHYS's CHRD and NOISE's LEN too: they took 16 detents a name) */
+    v = d->fmt == F_INT && d->names ? names_turn(d, *vp, steps)   /* (a name a detent) */
                                     : clamp(*vp + accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
     *vp = (int16_t)v;
+    if (pg->scope != SC_GLOBAL && TSEL->engine == ENGI_POLYMOD && id == P_X8)
+        TSEL->p[P_X18] = 0;                               /* (LIVEnPERF 2.7, QA S27-05: J-PRO's ATTACK turned outside its panel: no steps past 127 kept under it) */
     if (pg->scope != SC_GLOBAL && p_lockable(id))
         ui.lock_par = (uint8_t)id;                        /* the SEQ layer's lock parameter: the last one touched */
     if (pg->scope != SC_GLOBAL)

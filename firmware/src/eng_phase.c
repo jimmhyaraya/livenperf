@@ -167,6 +167,11 @@ static void phase_spread(track_t *t, voice_t *v, uint32_t r)
     v->ph[2] += r >> 1;
 }
 
+/* (2.7) the panel, from the shared list (lnp_panel.h) */
+static const synpanel_t PHASE_PANEL = {
+#define JE_PANEL_LIST "../../shared/engines/je_cz1_panel.h"
+#include "lnp_panel.h"
+};
 static const engine_t ENG_PHASE = {
     "J-CZ1", {"PHS", "LINE"},
     {
@@ -184,4 +189,5 @@ static const engine_t ENG_PHASE = {
     .poly = CZ_POLY, .amp = cz_amp, .spread = phase_spread,
     .xedit = PHASE_XEDIT, .xn = PHASE_NX, .xpre = PHASE_X[0], .from25 = phase_from25, .xtitle = {"LINE 2", 0, "ENV DCW"}, .cdesc = phase_cdesc,
     .xat = PHASE_XAT, .xshow = phase_xshow, .touch = phase_touch,
+    .panel = &PHASE_PANEL,
 };

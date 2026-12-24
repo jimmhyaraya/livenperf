@@ -31,7 +31,18 @@ enum { V_POLY, V_MONO, V_LEGATO, V_UNISON };   /* P_VOICE */
 #define ENGI_CHIP 3u             /* CHIP takes LOFI's number (a LOFI sound is a CHIP sound) */
 #define ENGI_TRIO 6u
 #define ENGI_SAMPLE 4u
-#define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN || \
+/* (2.7, Jim 2026-12-23: CHIP leaves, with the TRIO it plays, for the room the classic synths need: its sounds become
+ * the nearest of another engine, lnp_parts.c lnp_retired; the numbers, the favourites and the Program Changes stay.
+ * 1 brings it back as it was) */
+#ifndef LNP_CHIP
+#define LNP_CHIP 0
+#endif
+/* (2.7, Jim 2026-12-23: OPS4 leaves too: J-DX7 has that FM; its sounds become J-DX7's nearest. 1 brings it back) */
+#ifndef LNP_OPS4
+#define LNP_OPS4 0
+#endif
+#define ENG_HIDDEN(e) ((e) == ENGI_DIGITAL || (e) == ENGI_TRIO || (e) == ENGI_GRAIN || (!LNP_CHIP && (e) == ENGI_CHIP) || \
+                       (!LNP_OPS4 && (e) == 19u /* ENGI_OPS4 */) || \
                        (!LNP_CUERPO && (e) == ENGI_CUERPO) || ((e) >= ENGI_JU8 && !LNP_NEW26(e)) || (!FELUCCA_SLICE && (e) == ENGI_SLICE))   /* never offered (engines.c) */
 #define ENGI_PHYS 10u
 #define ENGI_NOISE 11u
@@ -149,6 +160,7 @@ enum {                          /* per-track parameters */
     P_NALL
 };
 #define NPX 24u
+#include "lnp_xpack.h"
 
 enum {                          /* global parameters */
     G_BPM, G_SWING, G_CLOCK, G_TUNE,
@@ -217,6 +229,65 @@ typedef struct {                 /* per-voice control-rate modulation, computed 
     int32_t at_shp;              /* (2.6) AFTERTOUCH's part of shape (J-DX7: the feedback; the LFO's is its vibrato) */
 } vmod_t;
 
+/* LIVEnPERF 2.7: a synth's panel as this firmware keeps it (lnp_panel.h): n knobs, eight a page, two rows of four; a
+ * knob: the value it turns (a track value; 0xFF: an empty place, or one this firmware has no value for yet), its section
+ * (drawn once over the knobs side by side that share it) and the name under it, both words of JE_NAMES (params.c).
+ * An engine with none (.panel 0) shows its EDIT 1 and EDIT 2 the same way, from its own page_title and edit[].
+ * P_PK0 + n: the panel's knob n as a page's id (params.c page_id): past every track value, and not 0xFF */
+/* LNP_PANEL_SHORT (Jim 2026-12-23, the FM-1's room): the words only under a knob (JE_NAME_K) are not built and a knob
+ * keeps no name: under it goes the value's own short label, the one its page had (CUT for CUTOFF). The sections' names
+ * stay. The words are numbered the sections' first, so the short table is the long one's start. */
+#ifndef LNP_PANEL_SHORT
+#if defined(BOARD_SMK37) && BOARD_SMK37
+#define LNP_PANEL_SHORT 0
+#else
+#define LNP_PANEL_SHORT 1
+#endif
+#endif
+enum {
+#define JE_NAME(t, s) JE_N_##t,
+#define JE_NAME_K(t, s)
+#include "../../shared/engines/je_panel_names.h"
+#undef JE_NAME
+#undef JE_NAME_K
+    JE_N_SEC,
+    JE_N_SEC_ = JE_N_SEC - 1,
+#define JE_NAME(t, s)
+#define JE_NAME_K(t, s) JE_N_##t,
+#include "../../shared/engines/je_panel_names.h"
+#undef JE_NAME
+#undef JE_NAME_K
+    JE_N_N
+};
+#if LNP_PANEL_SHORT
+/* (UX 2026-12-23) a short label that would say the wrong thing, or the same as its neighbour's (J-106's VCF: ENV and LFO
+ * both FLT): the section's two high bits, from the list's own name, put one of three words there instead */
+#define JE_NC(n) ((n) == JE_N_ENV || (n) == JE_N_ENV_AMT || (n) == JE_N_AMOUNT ? 0x40 : (n) == JE_N_LFO ? 0x80 : \
+                  (n) == JE_N_DEPTH || (n) == JE_N_ATT_LVL ? 0xC0 : 0)
+_Static_assert(JE_N_SEC <= 64, "a section's number: six bits");
+typedef struct { uint8_t id, s; } synknob_t;
+#else
+typedef struct { uint8_t id, s, n; } synknob_t;
+#endif
+typedef struct synpanel { uint8_t n; synknob_t k[]; } synpanel_t;
+#define P_PK0 0xC0u
+#define P_PKN 32u
+/* (2.7, UX 24-Dec) a knob of a panel that is no single value: a group of the original's switches (its n lamps, their
+ * words; one switch: ON / OFF), or with n 0 a dial 0 .. top over more than one value. Its id on the panel: P_SW0 + its
+ * number in the engine's table (engine_t.sw); no page reads a value by such an id (params.c page_desc: none) */
+#define P_SW0 0x60u
+#define P_SWN 16u
+typedef struct {
+    uint8_t n, top;
+    uint8_t ml;                                          /* a dial: the value MIDI LEARN takes when it is turned (0: none) */
+#if LNP_PANEL_SHORT
+    const char *lab;                                     /* (the FM-1: the name under it) */
+#endif
+    const char *w[3];
+} synsw_t;
+/* .. and an engine's: v reads group g of the sound p (set < 0) or sets it to `set`; old: a word a sound of before
+ * shows in the group's place until it is set (0: none) */
+typedef struct { int32_t (*v)(int16_t *p, uint32_t g, int32_t set, const char **old); synsw_t sw[]; } synsws_t;
 typedef struct {
     const char *name;
     int8_t e[8];                 /* P_E0..P_E7 (signed: an interval below the note; every value fits) */
@@ -276,8 +347,15 @@ typedef struct {
     void (*from25)(int16_t *p);
     const char *xtitle[3];       /* the pages' titles: P_X0..3 EDIT 3, P_X4..7 EDIT 4, P_X8..11 ENV FLT (0: those); a page is
                                   * shown if any of its four has a label; P_X12.. are on no page (the web editor's) */
+    /* (LIVEnPERF 2.7; optional) the synth's panel, from the list both firmwares read (shared/engines/je_<engine>_panel.h):
+     * its knobs in the original's order, pages of eight, each shown as two rows of four (PAGES' PANEL rows, P_PK0 ..) */
+    const struct synpanel *panel;
+    const synsws_t *sw;          /* (2.7) the panel's groups of switches and dials over several values */
     const param_desc_t *(*cdesc)(const struct track *t, uint32_t id);   /* a common value (not P_E0..) as this engine means it
                                   * (its label, names, range: P_ED_SHP, P_LD_SHP ...; "--": nothing here), 0: as every engine's */
+    const int8_t *xpk;           /* (2.7) its own values packed in a USER record (lnp_xpack.h): {x, bits, min} each, x < 0
+                                  * the end; 0: a byte each (UP_XAT, xat) */
+    uint8_t xpw;                 /* (2.7) how many of them a row of xpre has (0: xn) */
     const uint8_t *xat;          /* an engine with more than 12 of them: 12 P_* ids it does not use, where a USER record
                                   * keeps P_X12..23 (those read back at their defaults); 0: P_X12.. are not stored */
     uint8_t fltv;                /* (2.6) the P_* value ENV DEST's FLT shows and turns (J-8: EDIT 1's ENV; .cdesc its label,
