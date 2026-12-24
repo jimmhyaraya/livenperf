@@ -290,7 +290,22 @@ static void con_exec(const char *p)
                 return;
             }
         }
+        else if (con_word(&p, "voices")) {               /* LIVEnPERF: cpu1 voices N | auto (fx.c vsp), live */
+            int ok;
+            uint32_t v;
+            if (con_word(&p, "auto"))
+                cpu1_voices = -1;
+            else if ((v = con_num(&p, &ok)), ok && v <= NVOICE)
+                cpu1_voices = (int32_t)v;
+            else {
+                con_puts("usage: cpu1 voices N(0-8)|auto\r\n");
+                return;
+            }
+        }
         con_kv("cpu1_units", cpu1_units);
+        con_kv("cpu1_voices", cpu1_voices);
+        con_kv("cpu1_job_max_us", (int32_t)(cpu1_job_max / CPU1_TICKS_PER_US));
+        con_kv("cpu1_wait_max_us", (int32_t)(cpu1_wait_max / CPU1_TICKS_PER_US));
     }
 #endif
 #if FELUCCA_FLASH

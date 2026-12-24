@@ -124,7 +124,7 @@ static int32_t dco_fenv(track_t *t, voice_t *v, int32_t env)   /* (the VCF follo
     return v->s[7] >> 9;
 }
 
-static void dco_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m)
+static void dco_render_x(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m, int m_vs)   /* (LIVEnPERF: m_vs) */
 {
     dco_part_t *M = dco_of(t);
     const int16_t *p = t->p;
@@ -140,11 +140,19 @@ static void dco_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const v
         q.inc += (uint32_t)((int32_t)(q.inc >> 12) * f);
     }
     juno_render(t, v, out, n, &q);
-    if ((M->re >> k) & 1u) {
+    if (!m_vs && ((M->re >> k) & 1u)) {                /* (LIVEnPERF: not a voice core 1 renders: dco_vs_ok) */
         M->re &= (uint8_t)~(1u << k);
         M->fix += M->nx[k] - (out[0] - b0);
     }
     M->nx[k] = 2 * out[n - 1u] - out[n - 2u] - b1;
+}
+static void dco_render(track_t *t, voice_t *v, int32_t *out, uint32_t n, const vmod_t *m) { dco_render_x(t, v, out, n, m, 0); }
+/* LIVEnPERF (fx.c vsp): a voice the second core may render while this core renders the part's others: all it writes is
+ * its own (voice_t, and its own places in nx[] and juno_part_t.nf[]); the part's (re, fix) only this core's voices touch.
+ * Not a voice drained under a note: its step goes into the part's fix */
+static int dco_vs_ok(const track_t *t, const voice_t *v)
+{
+    return !((dco_of(t)->re >> ((uint32_t)(v - t->v) % NVOICE)) & 1u);
 }
 
 /* the part's voices: the chorus, its two lines averaged into the part's block (mono until its PAN), their half difference into its side

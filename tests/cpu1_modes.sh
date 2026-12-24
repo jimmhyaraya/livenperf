@@ -41,13 +41,32 @@ echo "== the render split, the second core as the host double has it"
 golden "CORES=1 (the job inline, at the wait)" CORES=1
 golden "CORES=2 (a thread)" CORES=2
 golden "CORES=2 CHAOS=7 (a slow, erratic thread)" CORES=2 CHAOS=7
-golden "CORES=2 CPU1_TIMEOUT_AT=300 (a lost job: the fallback, then one core)" CORES=2 CPU1_TIMEOUT_AT=300
+# (LIVEnPERF, a part's voices over the two cores: a lost job gives up the voices core 1 had, by design not the same output:
+# the units' fallback is asked for alone here, the voices' in tests/lnp_vsplit_test.c below)
+golden "CORES=2 CPU1_TIMEOUT_AT=300 (a lost job: the fallback, then one core)" CORES=2 CPU1_TIMEOUT_AT=300 CPU1_VOICES=0
+golden "CORES=2 CPU1_VOICES=8 (LIVEnPERF: every voice that may go, goes)" CORES=2 CPU1_VOICES=8
+golden "CORES=2 CHAOS=7 CPU1_VOICES=3" CORES=2 CHAOS=7 CPU1_VOICES=3
 golden "CPU1_UNITS=0 (no split)" CORES=1 CPU1_UNITS=0
 golden "CORES=2 CPU1_UNITS=15 (every unit that may go, goes)" CORES=2 CPU1_UNITS=15
 split "CORES=1" CORES=1
 split "CORES=2" CORES=2
 split "CORES=2 CHAOS=7" CORES=2 CHAOS=7
-split "CORES=2 CPU1_TIMEOUT_AT=700" CORES=2 CPU1_TIMEOUT_AT=700
+split "CORES=2 CPU1_TIMEOUT_AT=700" CORES=2 CPU1_TIMEOUT_AT=700 CPU1_VOICES=0
+# LIVEnPERF: a part's voices over the two cores (fx.c vsp, tests/lnp_vsplit_test.c)
+$CC -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/lnp_vsplit_test" tests/lnp_vsplit_test.c -lm || exit 1
+voices() {
+    name=$1; shift
+    if env "$@" "$OUT/lnp_vsplit_test" > "$OUT/vsplit_mode.log" 2>&1; then
+        echo "   every share of a part's voices, $name: $(tail -n 1 "$OUT/vsplit_mode.log" | sed 's/.*: //')"
+    else
+        echo "   every share of a part's voices, $name: FAIL"; grep -v " same$\| ended$" "$OUT/vsplit_mode.log" | head -20; fail=1
+    fi
+}
+voices "CORES=1" CORES=1
+voices "CORES=2" CORES=2
+voices "CORES=2 CHAOS=7" CORES=2 CHAOS=7
+voices "CORES=1 CPU1_TIMEOUT_AT=333 (a lost job: its voices given up, one core)" CORES=1 CPU1_TIMEOUT_AT=333
+voices "CORES=2 CPU1_TIMEOUT_AT=700" CORES=2 CPU1_TIMEOUT_AT=700
 TSAN="${CC_UB:-cc} -O1 -g -w -fsanitize=thread -Ibuild/gen -Ifirmware/src"
 if $TSAN -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/mix_split_tsan" tests/mix_split_test.c -lm 2>/dev/null; then
     if env CORES=2 CHAOS=3 TSAN_OPTIONS="halt_on_error=1" "$OUT/mix_split_tsan" QUICK > "$OUT/split_tsan.log" 2>&1; then
@@ -57,5 +76,12 @@ if $TSAN -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/mix_split_tsan" tests/mix_split
     fi
 else
     echo "   (under ThreadSanitizer: this compiler has none, skipped)"
+fi
+if $TSAN -DLNP_TEXTURE=1 -DLNP_SEQ_UI=1 -o "$OUT/lnp_vsplit_tsan" tests/lnp_vsplit_test.c -lm 2>/dev/null; then   # (LIVEnPERF)
+    if env CORES=2 CHAOS=3 TSAN_OPTIONS="halt_on_error=1" "$OUT/lnp_vsplit_tsan" QUICK > "$OUT/vsplit_tsan.log" 2>&1; then
+        echo "   a part's voices under ThreadSanitizer (CORES=2 CHAOS=3, the shares 0, -1, 8): $(tail -n 1 "$OUT/vsplit_tsan.log" | sed 's/.*: //'), no race"
+    else
+        echo "   a part's voices under ThreadSanitizer: FAIL"; grep -A 12 "WARNING: ThreadSanitizer" "$OUT/vsplit_tsan.log" | head -40; fail=1
+    fi
 fi
 [ $fail -eq 0 ] && echo "   the render split: every mode gives the same output" || { echo "   the render split: FAILED"; exit 1; }
