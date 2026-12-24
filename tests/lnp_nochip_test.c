@@ -108,6 +108,20 @@ int main(void)
     for (e = 0, bad = 0; e < NENGINES; e++)
         bad += ENG_HIDDEN(eng_live(e));
     CHECK(!bad && eng_live(ENGI_CHIP) == 0u && eng_live(ENGI_TRIO) == 0u, "eng_live: CHIP's and TRIO's go to ANALOG");
+    /* (2.7) a stored sound of a retired engine read back (the editor's USER read, up_cvalues): its own eight values as
+     * stored, not 0 by the empty place's ranges; the common ones inside their ranges as ever; a live engine's clamped */
+    { int16_t v[P_NALL];
+      static const uint8_t RET[3] = {ENGI_OPS4, ENGI_CHIP, ENGI_TRIO};
+      for (k = 0; k < 3u; k++) {
+          memset(v, 0, sizeof v);
+          for (i = 0; i < 8u; i++) v[P_E0 + i] = (int16_t)(10 + i * 7);
+          v[P_ATK] = 999;
+          up_clampv(RET[k], v);
+          for (i = 0, bad = 0; i < 8u; i++) bad += v[P_E0 + i] != (int16_t)(10 + i * 7);
+          CHECK(!bad && v[P_ATK] <= 127, "a stored sound of retired engine %u: its eight values kept (%u lost), ATK in range (%d)", RET[k], bad, v[P_ATK]);
+      }
+      memset(v, 0, sizeof v); v[P_E0] = 999; up_clampv(0, v);
+      CHECK(v[P_E0] == ENGINES[0]->edit[0].max, "a live engine: clamped (%d)", v[P_E0]); }
     printf("lnp_nochip: %s\n", fails ? "FAILED" : "ok");
     return fails != 0;
 }

@@ -251,7 +251,11 @@ UI_SMALL static void up_clampv(uint32_t e, int16_t *v)        /* each value insi
 {
     uint32_t i;
     for (i = 0; i < P_NALL; i++)
-        v[i] = (int16_t)clamp(v[i], up_desc(e, i)->min, up_desc(e, i)->max);
+        if (ENGINES[e] != &ENG_RETIRED || i < P_E0 || i >= P_E0 + 8u)   /* (2.7: a retired engine's own eight as they
+                                                          * were stored: its place has no ranges, they all read 0, and
+                                                          * the web editor makes the sound of them, a J-DX7 voice of an
+                                                          * OPS4's) */
+            v[i] = (int16_t)clamp(v[i], up_desc(e, i)->min, up_desc(e, i)->max);
 }
 UI_SMALL static void up_defs(uint32_t e, int16_t *def)
 {
