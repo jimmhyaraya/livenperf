@@ -23,6 +23,9 @@
  *              ATTACK past 127 and the LFO kept off oscillator A; ENV AMOUNT turned under the notes (the glides and
  *              the attack's count are a part's each: one copy for all, two cores mixed them); NOISE and the wheel's
  *              SOURCE MIX on every part (QA S27-06: a noise generator a part)
+ *   glide3     (LIVEnPERF 2.8) three J- parts with GLIDE: J-MINI in MONO, J-OBX in POLY with TIME, J-PRO in UNISON,
+ *              each its own time; GLIDE and the VOICE mode turned under the notes (where each voice's pitch is and
+ *              where a note starts from are a part's: voice.c lnp_glf, lnp_glp, lnp_glo)
  * Runs under every mode of the host double of core 1 (tests/cpu1_host.c: CORES, CHAOS, CPU1_TIMEOUT_AT) and
  * under ThreadSanitizer (tests/cpu1_modes.sh). Prints the jobs handed to core 1, to show the split happened.
  *   build/host/mix_split_test [QUICK]       QUICK: the splits 0, 15 and -1 only (the TSan run) */
@@ -33,8 +36,8 @@
 #define BLOCKS 1500u                                     /* ~2.2 s at 44.1 kHz */
 static const int32_t MASKS[] = {0, -1, 1, 2, 4, 8, 3, 5, 12, 7, 15};
 static const int32_t MASKS_QUICK[] = {0, 15, -1};
-static const char *const SCENE_NAME[] = {"formant3", "fm6x3", "phys_lfo", "mix", "fx26", "jpro3"};
-#define NSCENE 6u
+static const char *const SCENE_NAME[] = {"formant3", "fm6x3", "phys_lfo", "mix", "fx26", "jpro3", "glide3"};
+#define NSCENE 7u
 
 static void drums_pattern(void)                          /* kick 4 on the floor, snare 4 / 12, hats, a clap */
 {
@@ -74,6 +77,16 @@ static void scene_setup(uint32_t s)
     song.g[G_DRDLY] = 30;
     drums_pattern();
     switch (s) {
+    case 6:                                              /* (LIVEnPERF 2.8) */
+        host_preset(&trk[0], ENGI_LADDER, 1);
+        host_preset(&trk[1], ENGI_OBX, 2);
+        host_preset(&trk[2], ENGI_POLYMOD, 3);
+        for (k = 0; k < NPART; k++) {
+            trk[k].p[P_VOICE] = (int16_t)(k == 0u ? V_MONO : k == 1u ? V_POLY : V_UNISON);
+            trk[k].p[P_GLIDE] = (int16_t)(70 + 12 * k), trk[k].p[P_GLMODE] = (int16_t)(k == 1u);
+            chords(&trk[k], k, 2, 40 + 9 * k);
+        }
+        break;
     case 5:                                              /* (LIVEnPERF 2.7) */
         for (k = 0; k < NPART; k++) {
             host_preset(&trk[k], ENGI_POLYMOD, k);
@@ -176,6 +189,12 @@ static void scene_setup(uint32_t s)
 static void scene_block(uint32_t s, uint32_t b)          /* what the UI would do between blocks */
 {
     uint32_t k;
+    if (s == 6u && b >= 200u && b % 90u == 0u) {         /* (2.8: GLIDE and the mode turned, a part each) */
+        k = (b / 90u) % NPART;
+        trk[k].p[P_GLIDE] = (int16_t)(b % 180u ? 30 + 20 * k : 100 - 10 * k);
+        if (b % 270u == 0u)
+            trk[k].p[P_VOICE] = (int16_t)(trk[k].p[P_VOICE] == V_LEGATO ? V_POLY : V_LEGATO);
+    }
     if (s == 5u && b >= 300u && b % 100u == 0u)          /* (LIVEnPERF 2.7: ENV AMOUNT and CUTOFF's steps turned, a part each) */
         k = (b / 100u) % NPART, trk[k].p[P_ED_FLT] = (int16_t)(63 - trk[k].p[P_ED_FLT]), trk[k].p[P_X17] = (int16_t)(40 - trk[k].p[P_X17]);
     if (s == 2u && (b == 400u || b == 900u))
