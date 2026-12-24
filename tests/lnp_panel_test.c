@@ -142,8 +142,9 @@ int main(void)
     CHECK(rows && cur_page() == &PAGES[rowpg[0]] && row() >= 0, "EDIT: the first row with a knob (%d)", row());
     CHECK(rows > lnp_panel_pages(pn) - 1u && rows <= 2u * lnp_panel_pages(pn), "its rows (%u, %u pages)", rows, lnp_panel_pages(pn));
     lnp_view_foot_now();
-    CHECK(!strcmp(lnp_view.title, "EDIT") && lnp_view.k == 1u && lnp_view.n == lnp_panel_pages(pn) + npages - rows,
-          "the footer: EDIT 1/%u (%s %u/%u)", lnp_panel_pages(pn) + npages - rows, lnp_view.title, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
+    /* (after 2.7, UX: the engine's name at the foot; VOICE and VOICE 2 one page) */
+    CHECK(!strcmp(lnp_view.title, "J-106") && lnp_view.k == 1u && lnp_view.n == lnp_panel_pages(pn) + npages - rows - 1u,
+          "the footer: J-106 1/%u (%s %u/%u)", lnp_panel_pages(pn) + npages - rows - 1u, lnp_view.title, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
     /* 2 */
     for (k = 0; k < 4u; k++) {
         uint32_t id = page_id(cur_page(), k), h = sum();
@@ -170,8 +171,31 @@ int main(void)
         knob(EN_PRESET, 1);
         fm1_ms += 3000; frames(2); ui.msg_t = 0; ui.force = 1; frames(3);
         lnp_view_foot_now();
-        CHECK(row() < 0 && lnp_view.k == lnp_panel_pages(pn) + 1u && lnp_view.n == lnp_panel_pages(pn) + npages - rows,
+        CHECK(row() < 0 && lnp_view.k == lnp_panel_pages(pn) + 1u && lnp_view.n == lnp_panel_pages(pn) + npages - rows - 1u,
               "after the panel: the next page, counted on (%s %u/%u)", lnp_view.title, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
+        {   /* (after 2.7, UX 24-Dec, Jim: the pages after the panel drawn as it) VOICE and VOICE 2: one page of two rows */
+            const char *sec = 0, *nm;
+            uint32_t k0 = lnp_view.k;
+            char v[16];
+            CHECK(lnp_vp_row(cur_page()) == 0 && !strcmp(lnp_view.title, "VOICE"), "after the panel: VOICE, drawn as the panel (%d, %s)", lnp_vp_row(cur_page()), lnp_view.title);
+            nm = lnp_row_name(LNP_VP0 * 4u + 1u, &sec);
+            CHECK(nm && !strcmp(nm, "AMOUNT") && !strcmp(sec, "GLIDE"), "its second knob: GLIDE AMOUNT (%s)", nm ? nm : "-");
+            nm = lnp_row_name(LNP_VP0 * 4u + 5u, &sec);
+            CHECK(nm && !strcmp(nm, "DETUNE") && !strcmp(sec, "VOICES"), "the row below: VOICES DETUNE (%s)", nm ? nm : "-");
+            CHECK(!lnp_row_name(LNP_VP0 * 4u + 9u, &sec) && !lnp_row_name(LNP_VP0 * 4u + 12u, &sec), "FILTER: one knob, no row below");
+            TSEL->p[P_GLIDE] = 127; lnp_row_val(cur_page(), 1, v, 1);
+            CHECK(!strcmp(v, "10"), "GLIDE at its end: 10 (%s)", v);
+            TSEL->p[P_GLIDE] = 64; lnp_row_val(cur_page(), 1, v, 1);
+            CHECK(!strcmp(v, "5.0"), "half way: 5.0 (%s)", v);
+            TSEL->p[P_GLIDE] = 0;
+            knob(EN_PRESET, 1);
+            fm1_ms += 3000; frames(2); ui.msg_t = 0; ui.force = 1; frames(3);
+            lnp_view_foot_now();
+            CHECK(lnp_vp_row(cur_page()) == 1 && !strcmp(lnp_view.title, "VOICE") && lnp_view.k == k0, "PAGES on: its second row, the same page of the count (%d, %s %u)", lnp_vp_row(cur_page()), lnp_view.title, (unsigned)lnp_view.k);
+            knob(EN_PRESET, -1);
+            fm1_ms += 3000; frames(2); ui.msg_t = 0; ui.force = 1; frames(3);
+            CHECK(lnp_vp_row(cur_page()) == 0, "and back");
+        }
         knob(EN_PRESET, -1);
     }
     for (i = 1; i < rows; i++)
@@ -232,9 +256,9 @@ int main(void)
         CHECK(rows >= 1u && rows <= 2u && row() == 0 && page_id(cur_page(), 0) == P_E0, "%s: EDIT 1 is the first row (%u rows, %d)", ENGINES[e]->name, rows, row());
         all_on(e);
         lnp_view_foot_now();
-        CHECK(!strcmp(lnp_view.title, "EDIT") && lnp_view.k == 1u && lnp_view.n == 1u + npages - rows, "%s: EDIT 1/%u (%u/%u)", ENGINES[e]->name, 1u + npages - rows, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
+        CHECK(!strcmp(lnp_view.title, ENGINES[e]->name) && lnp_view.k == 1u && lnp_view.n == npages - rows, "%s: its name, 1/%u (%u/%u)", ENGINES[e]->name, npages - rows, (unsigned)lnp_view.k, (unsigned)lnp_view.n);
         { const param_desc_t *d = &ENGINES[e]->edit[0];
-          if (!d->names && d->fmt == F_PCT && d->min == 0) { TSEL->p[P_E0] = d->max; CHECK(!strcmp(shown(0), "100"), "%s: 0 .. 100 (%s)", ENGINES[e]->name, shown(0)); } }
+          if (!d->names && d->fmt == F_PCT && d->min == 0) { TSEL->p[P_E0] = d->max; CHECK(!strcmp(shown(0), "10"), "%s: 0.0 .. 10 (%s)", ENGINES[e]->name, shown(0)); } }
     }
     /* 7 */
     list_check();
