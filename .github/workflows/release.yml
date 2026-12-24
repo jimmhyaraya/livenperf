@@ -49,8 +49,9 @@ jobs:
         # (2.7, the J-106's load on the SMK-37 Pro) where each function lies in a package's image, in the run's log: the
         # artifact has the packages alone, and what a block of audio costs goes with where its code is (app.ld)
         syms() { echo "::group::lnp_syms $1"
-                 "${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump" -t build/felucca.elf | grep -E ' (\.text|\.ram_text|\.c1_text)[[:space:]]' | sort || true
-                 echo "::endgroup::"; }
+                 "${JIELI_TOOLCHAIN:-$HOME/.jieli/toolchain}/common/bin/objdump" -t build/felucca.elf | grep -E ' (\.text|\.ram_text|\.c1_text)[[:space:]]' | sort > /tmp/lnp_syms.txt || true
+                 cat /tmp/lnp_syms.txt; echo "::endgroup::"
+                 python3 tools/lnp_order.py --syms /tmp/lnp_syms.txt; }   # the audio's code first (app.ld), or no packages
         case "$GITHUB_REF_NAME" in
         release/v*) V="${GITHUB_REF_NAME#release/v}"
                     LNP_TEST=1 BOARD=smk37 sh ./build.sh --release "$V" && syms smk37-test &&

@@ -933,3 +933,6 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 app.ld        .text               *(.text.lnp_a) .. (.text.lnp_d) (2.7, the J-106's load on the SMK-37 Pro) the code a block of audio runs
   first in the image and in a fixed order; felucca.c and engines.c name the groups (#pragma clang section) around their
   includes: no function's text changes, only where the linker puts it. release.yml prints each package's symbols.
+  JieLi's clang 4.0.1 does not know that pragma (QA): app.ld also lists each function of the groups by its own
+  section, .text.<name>, made by tools/lnp_order.py from the source (tests/run_tests.sh: --check; release.yml: --syms on
+  each linked image, no packages if a listed function lies after one that is not).

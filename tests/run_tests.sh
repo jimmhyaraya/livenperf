@@ -445,6 +445,11 @@ $CC -O2 -w -Ibuild/gen -Ifirmware/src -o "$OUT/regress" tests/regress.c -lm
 # SKIP_CPU_VALGRIND=1 to time instead, which is only a rough check)
 if [ -z "$SKIP_CPU_VALGRIND" ] && command -v valgrind >/dev/null 2>&1; then export CPU_VALGRIND=1; fi
 run "regression: golden renders, health, voices, CPU budget" "$OUT/regress" tests/golden.txt tests/cpu_baseline.txt
+# LIVEnPERF 2.7: app.ld's list of the audio's functions is the one the source gives (tools/lnp_order.py; it needs a
+# clang that builds for the ARM and knows the pragma, 5 or later: without one, said and not run)
+if clang --target=thumbv7m-none-eabi -x c -fsyntax-only /dev/null 2>/dev/null && command -v llvm-objdump >/dev/null; then
+    run "app.ld: the audio's functions, listed as in the source" python3 tools/lnp_order.py --check
+else echo "SKIP  app.ld's list against the source: no clang for thumbv7m here (python3 tools/lnp_order.py --check)"; fi
 # SLOOP's step sequencer (song/4track_mix, slicer/song_gate_stut): rendered only with LNP_SEQ_UI=1 (CPU timed here)
 # (2.7: with CHIP, whose sound a track of those two songs has: retired from the product, not from this build)
 $CC -O2 -w -DLNP_SEQ_UI=1 -DLNP_CHIP=1 -DLNP_OPS4=1 -Ibuild/gen -Ifirmware/src -o "$OUT/regress_seq" tests/regress.c -lm
