@@ -213,6 +213,8 @@ export class YeUnit {
 
 // ---- one open sound, with the methods the sound editor (app.js) uses of a SoundEditor: its values are LIVEnPERF's 96, each change goes to
 // the YE as what it changes in the record
+// LEVEL is a preset's own on the YE (its FX page's too): the page has it as it is, in the place where LIVEnPERF has its part's; TRIM, what LIVEnPERF makes of it, is not shown
+const LEVEL = 0, TRIM = 8, P_LEVEL = Y.YE_NAMES.indexOf("P_LEVEL");
 export class YeSound {
   constructor(unit, look, info) { this.u = unit; this.look = look; this.info = info; this.t = unit.t; this.names = new Map(); }
   static async make(unit, demo) {                          // demo: a simulated 2.7 (js/mock.js): it says what each value is called and its range
@@ -221,10 +223,10 @@ export class YeSound {
   }
   // preset p -> d, the sound as the page has it
   async openPreset(p, keep) { return this.shown(await this.u.read(p, keep)); }
-  shown(r) { this.r = r; const f = Y.fileFromYe(r); this.f = f; this.s = Y.SYNTHS[f.engine]; const d = { kind: 1, engine: this.info.engines.indexOf(f.engine), preset: 0, user: 0, name: r.name, p: [...f.p, ...f.x], np: 72, anyPre: true }; if (f.attach) d.attach = f.attach; d.base = { r, f }; return this.d = d; }
+  shown(r) { this.r = r; const f = Y.fileFromYe(r); this.f = f; this.s = Y.SYNTHS[f.engine]; const d = { kind: 1, engine: this.info.engines.indexOf(f.engine), preset: 0, user: 0, name: r.name, p: [...f.p, ...f.x], np: 72, anyPre: true }; d.p[LEVEL] = r.p[P_LEVEL]; if (f.attach) d.attach = f.attach; d.base = { r, f }; return this.d = d; }
   // d as the YE's record: what was not touched is as it was read (d.base: that record and what LIVEnPERF makes of it, with the sound and its copies)
   async record(d) {
-    const { r, f } = d.base, g = { ...f, name: d.name, p: d.p.slice(0, 72), x: d.p.slice(72), attach: d.attach }, q = Y.yeOfFile(g), o = { ...r, name: d.name, p: q.p };
+    const { r, f } = d.base, g = { ...f, name: d.name, p: d.p.slice(0, 72), x: d.p.slice(72), attach: d.attach }, q = Y.yeOfFile(g), o = { ...r, name: d.name, p: q.p }; o.p[P_LEVEL] = d.p[LEVEL];
     if (this.s.voice) { o.voice = q.voice || r.voice; o.p[E7] = o.voice === r.voice ? r.p[E7] : await this.u.voiceNo(o.voice); }
     return o;
   }
@@ -234,7 +236,7 @@ export class YeSound {
     const o = await this.record(d); await this.u.voiceNo(""); o.voice = this.u.voices[k]; o.p[E7] = k;
     await this.u.put1(E7, k); const now = await this.u.dump(); this.u.sent = now.p; this.u.sentVoice = o.voice; o.p = now.p.slice(); const x = this.shown(o); Object.assign(d, x); this.d = d; return d;
   }
-  ids() { return Y.idsOf(this.s); }
+  ids() { return Y.idsOf(this.s).map((id) => (id === TRIM ? LEVEL : id)); }
   async presetNames(e) { const g = GROUPS.findIndex((G) => G.synth === this.info.engines[e]); return { list: this.u.names[g] || [], titles: ["", ""] }; }
   async describe(e, ids, fresh) { await this.look.put({ engine: e, preset: 0, p: this.d ? this.d.p : new Array(96).fill(0) }); const all = await this.look.describe(e, ids, fresh), ok = new Set(this.ids()); for (const id of ids) if (!ok.has(id)) all[id] = null; return all; }
   async set(d, id, v) {
