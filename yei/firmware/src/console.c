@@ -213,6 +213,13 @@ static void con_status(void)
     con_kv("cpu2_blocks", (int32_t)c1_blocks);          /* blocks it took parts of (fx.c mix_block) */
     con_kv("cpu2_wait_max_us", (int32_t)(fm1_c1_wait_max / 24u));
     con_kv("cpu2_stack", (int32_t)fm1_cpu1_stack_used());
+#if YEI                                                 /* the part's voices on both cores (voice.c) */
+    con_kv("c1v_set", c1v_set);                         /* "c1v N": -1 its share, 0 none, N at most N voices */
+    con_kv("c1v_blocks", (int32_t)c1v_blocks);
+    con_kv("c1v_lost", (int32_t)c1v_lost);
+    con_kv("c1v_job_max_us", (int32_t)(c1v_job_max / 24u));
+    con_kv("c1v_wait_max_us", (int32_t)(c1v_wait_max / 24u));
+#endif
 #endif
     con_kv("voices_given_up", (int32_t)voice_kills);
     con_kv("track", (int32_t)song.sel + 1);
@@ -445,6 +452,17 @@ static void con_exec(const char *p)
         con_padtest();
     else if (con_word(&p, "leds"))
         con_leds();
+#endif
+#if FELUCCA_CPU2 && YEI
+    else if (con_word(&p, "c1v")) {                     /* c1v N: the voices the second core takes (-1 its share, 0 none) */
+        int neg = *p == '-';
+        int32_t v = 0;
+        for (p += neg; *p >= '0' && *p <= '9'; p++)
+            v = v * 10 + (*p - '0');
+        c1v_set = (int8_t)(neg ? -1 : v > NVOICE ? NVOICE : v);
+        c1v_job_max = c1v_wait_max = 0;
+        con_kv("c1v_set", c1v_set);
+    }
 #endif
     else if (con_word(&p, "memr"))
         con_memr(p);

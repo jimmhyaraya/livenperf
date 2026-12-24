@@ -258,6 +258,30 @@ static void boot_leds(void)
         fm1_led_anim_start(settings_leds == LEDS_DIM || settings_leds == LEDS_DIM_LO);
 }
 
+#if FELUCCA_CPU2 && YEI
+/* the second core's test at power-on (after LIVEnPERF's cpu1.c, SLOOP's dualcore branch): 64 steps of an LCG, run
+ * from the flash as the render will; a wrong or late answer holds it: one core, as ever */
+static volatile uint32_t c1_test_out;
+static uint8_t c1_test_bad;                             /* (console) */
+static uint32_t c1_lcg(uint32_t x)
+{
+    uint32_t i;
+    for (i = 0; i < 64u; i++)
+        x = x * 1664525u + 1013904223u;
+    return x;
+}
+static void c1_test_job(uint32_t arg) { c1_test_out = c1_lcg(arg); }
+static void c1_selftest(void)
+{
+    if (!fm1_c1_on)
+        return;
+    c1_test_out = 0;
+    if (!fm1_cpu1_run(c1_test_job, 20261224u) || fm1_cpu1_wait() != 0 || c1_test_out != c1_lcg(20261224u)) {
+        fm1_cpu1_hold();
+        c1_test_bad = 1;
+    }
+}
+#endif
 static void fm1_main(void)
 {
     uint32_t ms;
@@ -297,7 +321,7 @@ static void fm1_main(void)
     master_boot();
     kb_boot_hold = 1;                         /* #137: no notes from the keys before the UI (seq.c keyboard_block) */
 #if FELUCCA_CPU2
-    if (!bootguard.failed && (ui_prefs2 & (PREF_CPU2_ON >> 16))) {
+    if (!bootguard.failed && (YEI || (ui_prefs2 & (PREF_CPU2_ON >> 16)))) {   /* (the Yei: at every power-on) */
         /* the second core (hal/fm1_cpu1.h; fx.c mix_block hands it parts), at power-on, before the audio and
          * the timers (started later it never reaches its entry). It starts in the chip's ROM: the PC limits open
          * meanwhile. MENU > 2ND CORE OFF (the default), a crash in the last boot's first 30 s, or no answer: it is
@@ -305,6 +329,9 @@ static void fm1_main(void)
         fm1_guard_pc_open();
         fm1_cpu1_start();
         fm1_guard_enable(FM1_GUARD_PC);
+#if YEI
+        c1_selftest();                                  /* (as LIVEnPERF's cpu1_boot) a job it must answer right, or one core */
+#endif
     }
 #endif
     audio_init();
@@ -475,6 +502,11 @@ void fm1_cstart(void)
                                                 * cleared below */
 #endif
     fm1_time_init();
+#if FELUCCA_CPU2 && YEI
+    fm1_supplies_stock();                       /* (two cores, as LIVEnPERF 2.7 and M-VAVE's own firmware) VDC14 1.60 V,
+                                                 * SYSVDD 1.38 V: at the boot loader's lower ones, with both cores
+                                                 * running, some units read the flash and the SRAM wrong (fm1_sys.h) */
+#endif
     fm1_reset_reason();
     p3 = fm1_boot.p3_rst;
     src = fm1_boot.rst_src;
