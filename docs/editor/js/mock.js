@@ -3,13 +3,13 @@
 // LIVEnPERF editor: a simulated FM-1 that answers the contract v1 (INFO, PING, BK_LIST / GET / PUT of objects 40..49) with
 // the firmware's structural checks (Developer's reply to the contract, 7a). For the DEMO mode and the tests; the real
 // check is the emulator (docs/emu), which runs the firmware itself.
-import { XPK } from "./xpack.js?v=2d0700d2";
-import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=2d0700d2";
-import { UP3, encodeUpBank3 } from "./soundfile.js?v=2d0700d2";
-import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=2d0700d2";
-import { encodeVel, decodeVel } from "./glo.js?v=2d0700d2";
-import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=2d0700d2";
-import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=2d0700d2";
+import { XPK } from "./xpack.js?v=bdb0ba67";
+import { CMD, Reader, frame, unframe, crc32, u35enc, u35dec, pack7, unpack7 } from "./proto.js?v=bdb0ba67";
+import { UP3, encodeUpBank3 } from "./soundfile.js?v=bdb0ba67";
+import { KITS, TUNES, kitBytes, tuneSig, tuneRows, tuneBytes, tuningAt } from "./kits.js?v=bdb0ba67";
+import { encodeVel, decodeVel } from "./glo.js?v=bdb0ba67";
+import { ENGINE_LABELS, ENGINE_NAMES } from "./gr-labels.js?v=bdb0ba67";
+import { LNP, OFF, PBANK, PBANK_L, SDIV, SIG, SCALE, encodeSong, encodeBank, encodeSetobj, decodeSetobj, emptySong, SONG_LAY, SONG4, SONG5, songUnpack, song4to5, decodeBank } from "./format.js?v=bdb0ba67";
 
 const PCOUNT = 72, PE0 = 64;                    // (0.6: P_AT 63, before P_E0; NENG: the demo's engines in INFO)
 const DEMO_ENGS = ["ANALOG", "FM", "WAVE", "PLUCK", "SAMPLE", "GRAIN", "FM6", "LOFI", "PHYS", "CHIP", "ORGAN", "STRING"];   // (the demo's engines in INFO)

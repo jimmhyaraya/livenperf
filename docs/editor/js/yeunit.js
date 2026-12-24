@@ -6,11 +6,11 @@
 // Commands (web/EDITOR_PROTOCOL.md, "Yei Edition"): INFO 1, PRESET 8, NAMES 10, TRACK 27, TRACK_DUMP 29, TRACK_PARAM 31, FM6_GET 68,
 // FM6_PUT 69, YEI_INFO 82 .. YEI_RESET_ALL 89; from format 2 YEI_LOAD 90, YEI_STORE 91, YEI_NOW 92, SOUND_VER 103. J-FAV's 32 places (numbers
 // 512..543, a sound of any synth) are the unit's user presets: UP_LIST 16, UP_GET 17, UP_PUT 18.
-import { Reader, parse, v14enc, v14dec, DeviceError } from "./proto.js?v=2d0700d2";
-import { SoundEditor } from "./sound.js?v=2d0700d2";
-import * as Y from "./ye.js?v=2d0700d2";
-import { FM6 } from "./fm6.js?v=2d0700d2";
-import { J106 } from "./yenames.js?v=2d0700d2";
+import { Reader, parse, v14enc, v14dec, DeviceError } from "./proto.js?v=bdb0ba67";
+import { SoundEditor } from "./sound.js?v=bdb0ba67";
+import * as Y from "./ye.js?v=bdb0ba67";
+import { FM6 } from "./fm6.js?v=bdb0ba67";
+import { J106 } from "./yenames.js?v=bdb0ba67";
 
 export const isYei = (id) => !!id && ((id.version >= 568000 && id.version <= 568999) || /yei/i.test(id.text || ""));
 export const yeiVersion = (n) => (n >= 568000 && n <= 568999 ? `${Math.floor(n / 100) % 10}.${Math.floor(n / 10) % 10}.${n % 10}` : "");
@@ -124,7 +124,7 @@ export class YeUnit {
   async read(p, keep = false) {
     if (!this.opens(p)) throw new DeviceError("yeNoOpen", String(p));
     const fav = isFav(p), G = fav ? { synth: this.synthAt(p), first: -(p % GS) } : groupOf(p), r = fav || this.edited.has(p) ? await this.raw(p) : null, mine = r && r.used ? r : null, e = fav ? mine.engine : this.engineOf(p >> 6); this.t = (await this.ask(C.TRACK))[0]; this.cur = null;
-    if (keep) { /* as it is */ } else if (this.info.format >= 2) { const a = await this.ask(C.LOAD, b14(p), slow); if (a[2]) throw fail(a[2]); }
+    if (keep) { /* as it is */ } else if (this.info.format >= 2) { const a = await this.ask(C.LOAD, b14(p), slow); if (a[2]) throw fail(a[2]); if (this.synthAt(p) === "J-DX7") await new Promise((r) => setTimeout(r, 60)); }   // (its voice is on the track some ms after the answer)
     else {
       await this.ask(C.PRESET, [e, G.first + p % GS], slow); if (G.dry) for (const i of DRY) await this.put1(i, 0);
       const own = fav ? await this.savedVoice(p, mine) : null; if (own) { const a = await this.ask(C.FM6_PUT, [0, this.t, ...bin(own)], slow); if (a[2]) throw fail(2); }   // (before its values: SLOT is OWN from here)
