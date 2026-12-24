@@ -18,7 +18,7 @@ export const OWN_PANELS = {
     [S("SUPER SAW", 8, [{ pick: 66, label: "SAWS", n: ["3", "5", "7"] }, ["DETUNE", 64], ["MIX", 65], ["SUB", 67]]), S("FILTER", 8, [["HPF", 68], ["CUTOFF", 69], ["RESO", 70], ["ENV", 5], ["DRIVE", 71]])],
     [ENV(), LFO(9, PITCH, FILT, AMP), GLIDE]] },
   ACID: { rows: [
-    [S("BASS LINE", 12, [["TUNING", 71], ["CUT OFF FREQ", 65], ["RESONANCE", 66], ["ENV MOD", 67], ["DECAY", 68], ["ACCENT", 69]])],
+    [S("BASS LINE", 12, [["TUNING", 71], ["CUTOFF", 65], ["RESONANCE", 66], ["ENV MOD", 67], ["DECAY", 68], ["ACCENT", 69]])],
     [S("WAVEFORM", 4, [{ pick: 64, n: ["SAW", "SQUARE"], ic: ["saw", "sqr"] }]), S("OUTPUT", 3, [["DRIVE", 70]]), S("SLIDE", 3, [["TIME", 38]]), ENV(5, "VOLUME")]] },
   STRINGS: { skin: "f", rows: [
     [S("SECTIONS", 7, [["VIOLIN", 64], ["VIOLA", 65], ["CELLO", 66], ["BASS", 67]]), S("CRESCENDO", 2.4, [["TIME", 70]]), S("ENSEMBLE", 4, [["DEPTH", 69], ["SPEED", 71]]), S("TONE", 2, [["BRIGHT", 68]])],

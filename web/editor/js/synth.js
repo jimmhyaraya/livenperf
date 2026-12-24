@@ -46,6 +46,7 @@ export function synthPage(c) {
     d.name = name; d.anyPre = true; cur = { u: i }; x.snap = structuredClone(d); if (x.edited) x.edited.clear(); render();
   }
 
+  const help = () => h("button", { type: "button", class: "small syq" + (qs ? " on" : ""), "aria-pressed": String(qs), "aria-label": T("syHelp"), title: T("syHelp"), onclick: () => { qs = !qs; render(); } }, "?");
   function head(d, revert, tools) {
     tl = tools;
     const l = all(), i = l.findIndex((x) => same(x, cur)), b = (k) => h("button", { class: "stp", type: "button", "aria-label": T(k < 0 ? "syPrev" : "syNext"), title: T(k < 0 ? "syPrev" : "syNext"), disabled: i >= 0 && !l[i + k], onclick: () => step(k) }, k < 0 ? "<" : ">"), on = dirty();
@@ -53,7 +54,7 @@ export function synthPage(c) {
     return h("header", { class: "sedhead synhead" },
       h("div", { class: "syname" }, b(-1), h("div", { class: "synm" }, h("input", { type: "text", class: "sedname", "aria-label": T("name"), maxLength: 12, value: d.name, oninput: (e) => { d.name = c.upName(e.target.value); x.dirtyEl(); }, onchange: (e) => { e.target.value = d.name; } }),
         h("button", { class: "sywh", type: "button", "aria-expanded": String(list), onclick: () => { list = !list; render(); } }, h("i", { class: "sydot", style: `--s:${COLORS[c.info().engines[d.engine]] || "#ffb54a"}` }), `${c.info().engines[d.engine]} · ${label(cur)}`, " ", st, h("span", { class: "sych", "aria-hidden": "true" }))), b(1)),
-      h("div", { class: "sedact" }, tools.view, tools.ab, tools.tr, h("button", { class: "small", title: T("tipRevert"), onclick: revert }, T("syUndo")), cur.u != null ? h("button", { class: "small", title: T("sySaveNew"), onclick: () => sq(() => save(true)) }, T("sySaveNewS")) : null, h("button", { class: "small primary", onclick: () => sq(() => save(false)) }, T("sySave"))));
+      h("div", { class: "sedact" }, tools.view, tools.ab, tools.tr, h("button", { class: "small", title: T("tipRevert"), onclick: revert }, T("syUndo")), cur.u != null ? h("button", { class: "small", title: T("sySaveNew"), onclick: () => sq(() => save(true)) }, T("sySaveNewS")) : null, h("button", { class: "small primary", onclick: () => sq(() => save(false)) }, T("sySave")), help()));
   }
   function aside() {
     const { fac, user } = items(eng), row = (x) => h("li", { class: same(x, cur) ? "on" : "" }, h("button", { type: "button", "aria-current": same(x, cur) ? "true" : null, onclick: () => pick(x) }, h("span", { class: "n" }, x.u != null ? c.uLabel(x.u) : TWO(x.p)), " ", h("span", { class: "nm" }, x.name), x.kind && x.kind !== "INIT" ? h("i", { class: "kd", style: `color:${c.colors[x.kind] || "inherit"}` }, x.kind) : null));
@@ -64,7 +65,7 @@ export function synthPage(c) {
   // the panel's sections by name: a tap goes to it (on a phone they are one under another)
   function rail(ed) {
     const l = [...ed.querySelectorAll(".psec")].map((e) => [e.getAttribute("aria-label"), e]).concat([...ed.querySelectorAll(".sedgrid > fieldset, .sedstrip > .sgrp")].map((e) => { const t = e.querySelector(".grt, legend, .slab"); return [t ? (t.firstChild.nodeType === 3 ? t.firstChild.textContent : t.textContent).trim() : "", e]; })).filter(([t]) => t);
-    return h("nav", { class: "syrail", "aria-label": T("sySections") }, h("button", { type: "button", class: "syq" + (qs ? " on" : ""), "aria-pressed": String(qs), "aria-label": T("syHelp"), title: T("syHelp"), onclick: () => { qs = !qs; render(); } }, "?"), tl && tl.turn ? h("button", { type: "button", class: "syg", onclick: tl.turn }, T(tl.on ? "pnGraphs" : "pnPanel")) : null, l.map(([t, e]) => h("button", { type: "button", onclick: () => e.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }) }, t)));
+    return h("nav", { class: "syrail", "aria-label": T("sySections") }, help(), tl && tl.turn ? h("button", { type: "button", class: "syg", onclick: tl.turn }, T(tl.on ? "pnGraphs" : "pnPanel")) : null, l.map(([t, e]) => h("button", { type: "button", onclick: () => e.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }) }, t)));
   }
   let scroll = 0, last = null, qs = false;
   return {
