@@ -294,6 +294,13 @@ static void yei074(void)
         lnp_pro_block(2, p, 0), f = (int32_t)lnp_pro_fak(p, 2), k1 += f, n1 += f != 0;
     n0 = (int32_t)(1u + ((ENV_EXP[115] * 21u) >> 6));
     CHK(n1 == 1 && k1 == n0 && k1 < k0 / 4, "at 154: one block in 16 moves, by the table's 115 (%d of 16, %d against %d; 127's sum %d)", n1, k1, n0, k0);
+    {   /* (the Yei's reading of its own count: one for all the parts, a second J-PRO part stopped the first's attack)
+         * two parts a block each, in turn: each has its one block in 16 */
+        int32_t m[2] = {0, 0};
+        for (i = 0; i < 64u; i++)
+            lnp_pro_block(i & 1u, p, 0), m[i & 1u] += lnp_pro_fak(p, i & 1u) != 0;
+        CHK(m[0] == 2 && m[1] == 2, "two J-PRO parts, the attack past 127: each moves one block in 16 (%d and %d of 32)", m[0], m[1]);
+    }
     memset(t->p, 0, sizeof t->p);
     t->engine = ENGI_POLYMOD;
     for (w = 0; w < 3; w++) {
