@@ -621,7 +621,7 @@ UI_SMALL static void edit_param(uint32_t slot, int32_t steps)
     if (pg->scope != SC_GLOBAL)
         id = (uint32_t)(vp - TSEL->p);                    /* (2.6: the value it turns, engine_t.fltv) */
     /* (LIVEnPERF 2.7, QA S27-04: every list of names over a range, PHYS's CHRD and NOISE's LEN too: they took 16 detents a name) */
-    v = d->fmt == F_INT && d->names ? names_turn(d, *vp, steps)   /* (a name a detent) */
+    v = d->fmt == F_INT && d->names && d->names[1] ? names_turn(d, *vp, steps)   /* (a name a detent; QA S262-2: not J-8's Hz, one name that is the value's text) */
                                     : clamp(*vp + accel(EN_K1 + slot, steps, d->names ? 0 : d->max - d->min), d->min, d->max);
     *vp = (int16_t)v;
     if (pg->scope != SC_GLOBAL && TSEL->engine == ENGI_POLYMOD && id == P_X8)
