@@ -21,7 +21,9 @@ MEMORY
 }
 SECTIONS
 {
-    .text : { KEEP(*(.text.crt0)) *(.text*) *(.rodata*) . = ALIGN(4); _etext = .; } > XIP
+    /* LIVEnPERF 2.7: after crt0, the code every block of audio runs, in a fixed order (engines.c, felucca.c: #pragma
+     * clang section): no screen made larger moves it */
+    .text : { KEEP(*(.text.crt0)) *(.text.lnp_a) *(.text.lnp_b) *(.text.lnp_c) *(.text.lnp_d) *(.text*) *(.rodata*) . = ALIGN(4); _etext = .; } > XIP
     .ram_text : { _rt_start = .; KEEP(*(.ram_text*)) . = ALIGN(4); } > RAMTEXT AT > XIP
     _rt_load = LOADADDR(.ram_text);
     .c1_text : { _c1_start = .; KEEP(*(.c1_text*)) . = ALIGN(4); _c1_end = .; } > RAMTEXT AT > XIP

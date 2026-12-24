@@ -930,3 +930,6 @@ same function, apply it by hand, add a test that fails without it, and add a lin
 - (2.7, Auditor A1) eng_polymod.c, voice.c: J-PRO's glides, attack count and the LFO it keeps off an oscillator are a
   part's each (lnp_pro_g, lnp_pro_tk, lnp_pro_lfo16[NTRK]): two J-PRO parts render at once, one a core.
 - (2.7, Auditor A4) shared/engines/je_mini.c: the cutoff's index kept inside MINI_G (a voice that began in another engine).
+app.ld        .text               *(.text.lnp_a) .. (.text.lnp_d) (2.7, the J-106's load on the SMK-37 Pro) the code a block of audio runs
+  first in the image and in a fixed order; felucca.c and engines.c name the groups (#pragma clang section) around their
+  includes: no function's text changes, only where the linker puts it. release.yml prints each package's symbols.

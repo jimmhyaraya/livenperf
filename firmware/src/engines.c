@@ -1,9 +1,17 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright (C) 2026 Leo Kuroshita (@kurogedelic), Hügelton Instruments */
 /* Engine table: order = PRESETS browsing order (and the engine numbers of the editor protocol). */
+/* LIVEnPERF 2.7 (the J-106 on the SMK-37 Pro, DevOps 2026-12-24): where the code that runs every block of audio lies in
+ * the image. It came out in the order it is included, one function after another, so a version that made one engine or a
+ * screen larger moved every function after it, and what a block costs with them (the code is read from the flash through
+ * a small cache). Now in groups the linker places first and in this order (app.ld): .text.lnp_a what every block runs
+ * (dsp.c, the ladder and the ensemble the engines share; felucca.c: the drums, the voices, the effects, the sequencer,
+ * the audio interrupt, the second core), _b this firmware's own engines, _c the classic synths', _d J-PRO's, the one
+ * being made. A change to the screens moves none of them; an engine made larger moves only the groups after its own. */
 #ifndef UI_SMALL                 /* LIVEnPERF 2.6: gfx.c's, for what runs once a sound (from25); the host tests: nothing */
 #define UI_SMALL
 #endif
+#pragma clang section text=".text.lnp_a"
 #include "dsp.c"
 /* SLOOP 2.5: the big per-part state of GRAIN, FM6 and PHYS shares one arena per synth part (a part plays one
  * engine at a time: on a switch the old engine fades out, its voices end, then the new one starts, voice.c
@@ -60,15 +68,22 @@ static uint32_t uni_turns(uint32_t r, int32_t p16, int32_t d16)
 static const int16_t *chip_trio_p(const track_t *t);
 #define TRIO_P(t) chip_trio_p(t)
 #endif
+#pragma clang section text=".text.lnp_b"
 #include "eng_analog.c"
+#pragma clang section text=".text.lnp_c"
 #include "eng_phase.c"
 #if LNP_CHIP
+#pragma clang section text=".text.lnp_b"
 #include "eng_lofi.c"
 #endif
+#pragma clang section text=".text.lnp_b"
 #include "eng_sample.c"
+#pragma clang section text=".text.lnp_b"
 #include "eng_formant.c"
 #if LNP_CHIP
+#pragma clang section text=".text.lnp_b"
 #include "eng_trio.c"
+#pragma clang section text=".text.lnp_b"
 #include "eng_chip.c"           /* LIVEnPERF 1.1: LOFI + TRIO */
 #endif
 #include "../../shared/engines/je_common.h"   /* (2.6) the engines shared with the J Edition */
@@ -78,36 +93,59 @@ static inline uint32_t cents_inc(int32_t pitch16, int32_t ct, int32_t fine)   /*
     uint32_t inc = pitch_inc((uint32_t)clamp(pitch16 + d16, 0, 2047));
     return inc + (uint32_t)((int32_t)(inc >> 12) * (rem * 2367 / 16000 + fine));
 }
+#pragma clang section text=".text.lnp_c"
 #include "eng_drawbar.c"
+#pragma clang section text=".text.lnp_c"
 #include "eng_fm6.c"            /* FM6: J-DX7, 6-operator FM (shared/engines/je_dx7.c; msfa, Apache-2.0) */
+#pragma clang section text=".text.lnp_b"
 #include "eng_phys.c"           /* PHYS: physical models, from Felucca 1.0 (DaisySP, Rings: MIT); SLOOP 2.5 */
+#pragma clang section text=".text.lnp_b"
 #include "eng_noise.c"          /* NOISE: from Felucca 1.0; SLOOP 2.5 */
+#pragma clang section text=".text.lnp_a"
 #include "eng_lad4.c"           /* the ladder ACID, LA, SUPERSAW and WAVE share */
+#pragma clang section text=".text.lnp_c"
 #include "eng_ladder.c"         /* LADDER: LIVEnPERF 1.1, the first classic engine */
+#pragma clang section text=".text.lnp_a"
 #include "eng_bbd.c"            /* LIVEnPERF 1.1: STRINGS' ensemble; the parts' side channels */
+#pragma clang section text=".text.lnp_d"
 #include "eng_polymod.c"
+#pragma clang section text=".text.lnp_c"
 #include "eng_dco.c"
+#pragma clang section text=".text.lnp_b"
 #include "eng_acid.c"
+#pragma clang section text=".text.lnp_b"
 #include "eng_strings.c"
+#pragma clang section text=".text.lnp_b"
 #include "eng_tine.c"
+#pragma clang section text=".text.lnp_b"
 #include "eng_clav.c"
 #if LNP_OPS4
+#pragma clang section text=".text.lnp_b"
 #include "eng_ops4.c"           /* (LIVEnPERF after 1.2.3) OPS4: SLOOP's DIGITAL, its own number and sounds */
 #endif
+#pragma clang section text=".text.lnp_b"
 #include "eng_wave.c"           /* (after 1.2.3) WAVE: wavetables and vector, our own tables */
+#pragma clang section text=".text.lnp_b"
 #include "eng_supersaw.c"       /* (after 1.2.3) SUPERSAW: seven saws a voice */
+#pragma clang section text=".text.lnp_b"
 #include "eng_la.c"             /* (after 1.3, lot B) LA: an attack over a sustain */
+#pragma clang section text=".text.lnp_b"
 #include "eng_reed.c"           /* (after 1.3) REED: accordion, bandoneon, harmonica */
 #if LNP_OBX
+#pragma clang section text=".text.lnp_c"
 #include "eng_obx.c"            /* (2.6) J-OBX: the J Edition's */
 #endif
+#pragma clang section text=".text.lnp_c"
 #include "eng_blade.c"          /* (after 1.3; 2.6: the J Edition's, shared) BLADE: two layers a voice */
 #if LNP_JU8
+#pragma clang section text=".text.lnp_c"
 #include "eng_ju8.c"            /* (2.6) J-8, shared with the J Edition */
 #endif
 #if LNP_CUERPO
+#pragma clang section text=".text.lnp_b"
 #include "eng_cuerpo.c"         /* (2.1 prototype) CUERPO: a source that excites a ringing body (PHYS's modal bank) */
 #endif
+#pragma clang section text=""
 
 typedef union {
     organ_part_t organ;                  /* eng_drawbar.c, J-B3 and J-FISA: the part's wheels, percussion and rotary */
@@ -172,7 +210,9 @@ static int phys_render_draws(const track_t *t, int32_t model)   /* model: the MO
     return 0;
 }
 #if FELUCCA_SLICE
+#pragma clang section text=".text.lnp_b"
 #include "eng_slice.c"
+#pragma clang section text=""
 #endif
 
 /* (LIVEnPERF 1.1, Jim 2026-12-11) retired engines: DIGITAL (1), TRIO (6: in CHIP) and GRAIN (8). The stores keep
