@@ -2703,23 +2703,37 @@ static void jr_center_patch(void)
 {
     const track_t *t = TSEL;
     uint32_t k, cur = jr_cur(t), l = jr_write ? JR_LUSER : jr_plist % JR_NLIST, n = jr_list_len(l);
-    if (!jr_cstrip)
-        return;                                         /* (all of it below the line of the bars' frame) */
+    if (!jr_cstrip) {                                   /* (0.7.8, UX, JJ 28) the pages of 8 as the top row of pads has */
+        uint32_t w = jr_ppage / 8u * 8u;                /* them: each its first number, the one shown filled */
+        for (k = 0; k < 8u; k++) {
+            uint32_t a = (w + k) * 8u, on = w + k == jr_ppage;
+            char nb[8];
+            if (a >= n)
+                break;
+            fmt_int(nb, (int32_t)a + 1);
+            uint16_t oc = !on ? JR_TRACK : jr_write ? JR_LED_ON : JR_PURPLE;   /* (WRITE: red, as its screen) */
+            cv_rrect(1 + (int32_t)k * 30, 2, 28, 18, 4, oc, JR_BLACK);
+            cv_text_in(1 + (int32_t)k * 30, 2 + CAP_IN(S, 18), 28, &AF_S, nb, on ? JR_BLACK : JR_WHITE, oc);
+        }
+        return;
+    }
     for (k = 0; k < 8u; k++) {
         uint32_t lin = jr_ppage * 8u + k, idx = lin < n ? jr_list_at(l, lin) : YEI_NONE;
-        int32_t x = k < 4u ? 6 : 122, y = JR_BAR_Y + 2 + (int32_t)(k % 4u) * 24;
+        int32_t x = k < 4u ? 0 : 121, y = JR_BAR_Y + 1 + (int32_t)(k % 4u) * 26, nw;
         char nm[17], nb[8], nf[20];
         int cur1 = idx != YEI_NONE && idx == cur, has = idx != YEI_NONE && jr_name_of(idx, nm);
+        uint16_t bg = cur1 ? (jr_write ? RGB(70, 14, 20) : RGB(42, 35, 56)) : JR_BLACK;
+        const aafont_t *f;
         if (idx == YEI_NONE)
-            continue;                                   /* (past the list's last: nothing) */
+            continue;
         fmt_int(nb, (int32_t)lin + 1);
         if (cur1)
-            cv_rrect(x, y, 112, 22, 4, jr_write ? RGB(70, 14, 20) : RGB(42, 35, 56), JR_BLACK);
-        cv_text_r(x + 24, y + CAP_IN(S, 22), &AF_S, nb, jr_write ? JR_LED_ON : cur1 ? JR_LED_ON : JR_GRAY,
-                  cur1 ? (jr_write ? RGB(70, 14, 20) : RGB(42, 35, 56)) : JR_BLACK);
-        text_fit(nf, sizeof nf, has ? nm : "(empty)", &AF_S, 82);   /* (the name: what fits in the row, ...) */
-        cv_text_on(x + 28, y + CAP_IN(S, 22), &AF_S, nf, cur1 ? JR_WHITE : has ? JR_GRAY : JR_TRACK,
-                   cur1 ? (jr_write ? RGB(70, 14, 20) : RGB(42, 35, 56)) : JR_BLACK);
+            cv_rrect(x, y, 119, 24, 4, bg, JR_BLACK);
+        nw = lin >= 99u ? 23 : 16;
+        cv_text_r(x + nw, y + CAP_IN(S, 24), &AF_S, nb, jr_write || cur1 ? JR_LED_ON : JR_GRAY, bg);
+        f = !has || text_w(&AF_M, nm) > 116 - nw - 3 ? &AF_S : &AF_M;   /* (a long name: whole, in the small letters) */
+        text_fit(nf, sizeof nf, has ? nm : "(empty)", f, 116 - nw - 3);
+        cv_text_on(x + nw + 3, y + (f == &AF_M ? CAP_IN(M, 24) : CAP_IN(S, 24)), f, nf, has ? JR_WHITE : JR_TRACK, bg);
     }
 }
 
